@@ -17,6 +17,27 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `sync.Map` has no model: its `HashTrieMap` field's generated instances are `sorry` (2026-11-27, pr-nocrash etcd#22261)
+
+- **Limitation.** Perennial translates `sync.Map` (names only: no method bodies, no specs) with its field
+  `m internal/sync.HashTrieMap[any, any]`, a type `Code/internal/sync.toml` leaves untranslated, so
+  proofgen's `HashTrieMap_typed_pointsto` and `HashTrieMap_into_val_typed` are `sorry -- axiomatized type`,
+  and `sync.Map`'s generated `Map_into_val_typed`/`Map_typed_pointsto` are built over them. Any struct
+  with a `sync.Map` field inherits them: its `IntoValTyped`, which every proof that takes a field
+  reference of the struct uses, reaches `sorryAx`.
+- **Who needs it.** etcd-io/etcd#22261 adds `peerVersions sync.Map` to `rafthttp.Transport`; with it,
+  `Transport_into_val_typed` reaches both `sorry`s (path: `etcd_safe_nocrash` ... `rafthttp.startPeer.wp_proof`
+  → `Transport_into_val_typed` → `sync.Map.Map_into_val_typed` → `HashTrieMap_typed_pointsto`), so the
+  PR's code cannot be verified without a `sorry` (branch `pr-nocrash/etcd-22261`,
+  `notes/pr-nocrash/etcd-22261.md`).
+- **Workaround here.** None possible in this repository: the instances are fixed in Perennial's compiled
+  `GeneratedProof.sync`. The methods' behaviour is a local trust boundary (`Proof/sync/MapDefs.lean`,
+  `Spec/sync/Map__{Load,Store,Delete}.lean` on that branch).
+- **Proposed general fix.** Translate `HashTrieMap`'s type (types only; its fields are `atomic.Uint32`,
+  `Mutex`, `atomic.Pointer[indirect[K, V]]`, two function types and a `uintptr`), or give an axiomatized
+  generic type a typed points-to (an opaque predicate) instead of `sorry`; then specs of `Load`, `Store`,
+  `Delete` over an invariant predicate (as `Proof/sync/MapDefs.lean`'s `isMap`).
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`
