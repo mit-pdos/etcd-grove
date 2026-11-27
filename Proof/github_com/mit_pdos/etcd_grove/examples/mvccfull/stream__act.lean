@@ -213,7 +213,7 @@ theorem stream.act.wp_proof
     wp_apply (hWatch T.ep.ι.kv T.σs.ws todoCtxVal
         { Values := GMap.empty, Deadline := none, Done_gn := ⟨0, 0⟩, PDone := iprop(True) }
         sk sk slice.nil k k [] (W64 0) (fun _ _ _ => iprop(True)))
-      $$ [Hrdr] as %id %err ⟨Hrdr, Hres⟩
+      $$ [Hrdr] as %id %wrev %err ⟨Hrdr, Hres⟩
     · iframe #
       iframe Hrdr
       isplitl []

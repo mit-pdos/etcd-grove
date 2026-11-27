@@ -215,7 +215,7 @@ theorem mvcc.watchStream.Watch.wp_proof (hspan : trace.SpanFromContext.spec (GF 
       iapply fupd_wp
       imod mvcc.watchTokPool_take γw $$ Htp Hrc with HPT
       imodintro
-      wp_apply Hwatch $$ [HCR HPR HPT Hreg] as %w' %c
+      wp_apply Hwatch $$ [HCR HPR HPT Hreg] as %w' %rv %c
         ⟨%hwnn, #HIW, #HOC, #Hcspec, HCR, HPR, ⟨%lo, #HIWF⟩, %Hbnd, #HWS, HBack⟩
       · simp only [mvcc.storeWatchParams]
         iframe HCR HPR HPT Hreg

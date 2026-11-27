@@ -320,7 +320,8 @@ def progCompl (P : WatchParams GF) (γc : WatchChanNames) (M : GMap w64 Loc) (o 
 /-- **The `watchable` the stream uses** (persistent), the interface value `wa`:
 `watch(key, end, startRev, id, ch, fcs)` registers a watcher on `ch` (the stream's channel,
 converted to send-only, names `γc`) with the range `key`/`end` and the filters `fcs`, all
-read-only for good (the watcher keeps them), and returns it with its cancel closure, adding it
+read-only for good (the watcher keeps them), and returns it with the revision of the registration (etcd-io/etcd#22797; nothing said of it) and
+its cancel closure, adding it
 to the close right's watchers (a start revision at least `0`: `0` is "now", the documented
 domain; an id other than `-1`, `clientv3.InvalidWatchID`), at the cost of the caller's `P.T`
 (consumed), with what it says of the watcher (`P.IWF`, the range `watchRangeOf`; `P.OC`, on
@@ -344,7 +345,7 @@ def isWatchable (wa : GoInterface) (P : WatchParams GF) : IProp GF :=
           P.RegCb ch γc (watchRangeOf k e endk startRev id) fs Back }}
         (App (App (App (App (App (App (Val #(methods wi.ty go!"watch" wi.v)) (Val #key))
           (Val #endk)) (Val #startRev)) (Val #id)) (Val #ch)) (Val #fcs))
-      {{ (w : Loc) (c : GoFunc), RET (PairV #w #c);
+      {{ (w : Loc) (r : w64) (c : GoFunc), RET (PairV (PairV #w #r) #c);
           ⌜w ≠ null⌝ ∗ P.IW w ∗ P.OC w γc ∗ cancelSpec P c w ∗ P.CR ch γc (w :: L) ∗ P.R ∗
           (∃ lo : Nat, P.IWF w (watchRangeOf k e endk startRev id) fcs lo) ∗
           ⌜(w :: L).length + 3 ≤ 2 ^ 63⌝ ∗ P.WS w ∗ Back w }}) ∗

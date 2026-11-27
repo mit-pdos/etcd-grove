@@ -341,7 +341,7 @@ theorem stream.watch.wp_proof
   wp_apply (hWatch T.ep.ι.kv T.σs.ws todoCtxVal
       { Values := GMap.empty, Deadline := none, Done_gn := ⟨0, 0⟩, PDone := iprop(True) }
       ksl endk fcsl kk e (filterFs flt) st (regQ' T q W wpl kk e endk st flt nn))
-    $$ [Hrdr Hret Hcl Hreg] as %id %err ⟨Hrdr, Hres⟩
+    $$ [Hrdr Hret Hcl Hreg] as %id %wrev %err ⟨Hrdr, Hres⟩
   · ihave #Hws2 : isMvccWatchStream (interface.mkOk tyW vW) T.ep.ι.kv T.σs.ws $$ []
     · rw [← hwsv]; iexact Hws
     iframe #

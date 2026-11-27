@@ -34,7 +34,9 @@ invariant keeps (`chanRegFact`); the watcher is on `γc` (`P.OC`). Stage 2 of th
 (2026-11-05): the filters decide the caller's predicates `fs` (`P.FI`, `filtersImpl`), and the
 callback is the store's (`regCb`): run with the channel's invariant open, it appends the
 registration to the stream's history, with `s.revMu`'s part of the API's view and the lock's
-pending revision (at `none`) in hand, for the caller's `Watch` update. -/
+pending revision (at `none`) in hand, for the caller's `Watch` update. (etcd-io/etcd#22797,
+2026-11-27: `watch` also returns the store's revision read at the registration, `r`, of which the
+spec says nothing: no proof needs it.) -/
 abbrev mvcc.watchableStore.watch.spec : Prop :=
   ∀ (s st : Loc) (γ : mvcc.WsNames) (key endk fcs : GoSlice) (k e : List w8) (fs : List (mvcc.EvM → Bool))
     (startRev id : w64) (ch : GoChan) (γc : mvcc.WatchChanNames) (L : List Loc)
@@ -48,7 +50,7 @@ abbrev mvcc.watchableStore.watch.spec : Prop :=
     (App (App (App (App (App (App
       (Val (s @!! go.GoType.PointerType watchableStore.ty @!! go!"watch")) (Val #key))
       (Val #endk)) (Val #startRev)) (Val #id)) (Val #ch)) (Val #fcs))
-  {{ (w : Loc) (c : GoFunc), RET (PairV #w #c);
+  {{ (w : Loc) (r : w64) (c : GoFunc), RET (PairV (PairV #w #r) #c);
       ⌜w ≠ null⌝ ∗ P.IW w ∗ P.OC w γc ∗ mvcc.cancelSpec P c w ∗ P.CR ch γc (w :: L) ∗ P.R ∗
       (∃ lo : Nat, P.IWF w (mvcc.watchRangeOf k e endk startRev id) fcs lo) ∗
       ⌜(w :: L).length + 3 ≤ 2 ^ 63⌝ ∗ P.WS w ∗ Back w }}

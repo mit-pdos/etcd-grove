@@ -192,7 +192,7 @@ theorem runner.endEpoch.wp_proof
             sk slice.nil slice.nil k [] [] (W64 0)
             (fun _ S _ => iprop(epLive (GF := GF) E qw ∗ ghostVar T.σs.cl (1 : Qp).half true ∗
               ⌜S.closed = true⌝)))
-          $$ [Hrdw Hlive Hcl] as %id %err ⟨Hrdw, Hres⟩
+          $$ [Hrdw Hlive Hcl] as %id %wrev %err ⟨Hrdw, Hres⟩
         · iframe #
           iframe Hrdw
           isplitl []

@@ -2,7 +2,8 @@
 `(*watchableStore).watch(key, end, startRev, id, ch, fcs...)` (internal; `watchStream.Watch`'s
 callee, under `ws.mu`): a watcher record added to the synced group (a start revision `0` or past
 the current one: `minRev` the next revision, or the start) or the unsynced one, under `s.mu` and
-`revMu`'s read side (the reader token); the cancel closure.
+`revMu`'s read side (the reader token); the revision read there (etcd-io/etcd#22797: the
+registration's revision, `σ.rev`); the cancel closure.
 
 **Proof sketch.** Under `s.mu` (`wsMu`) and `revMu.RLock` (3e's: the current revision `R`, nothing
 pending; the caller's read update fired at the state `σ` read, `σ.rev = R`): the record (`wRecAt`), `synced.add` or `unsynced.add`
@@ -39,10 +40,10 @@ def watchableStore.watch.spec : Prop :=
       AU <{ ∃∃ (σ : MvccState), mvccState γ σ }> @ ⊤ \ ↑mvccN, ∅ <{ mvccState γ σ, COMM Q σ }> }}
     (App (App (App (App (App (App (Val (s @!! go.GoType.PointerType watchableStore.ty @!! go!"watch")) (Val #key)) (Val #endk))
       (Val #startRev)) (Val #id)) (Val #(wsChanOf ι))) (Val #fcs))
-  {{ (wa : Loc) (c : GoFunc), RET (PairV #wa #c); mvccReaders γ 1 ∗
+  {{ (wa : Loc) (rev : w64) (c : GoFunc), RET (PairV (PairV #wa #rev) #c); mvccReaders γ 1 ∗
       ∃ (W : WatcherM) (σ : MvccState), Q σ ∗ watcherAt wa ι id W ∗ wsReg ι id W ∗
         wsSentLb ι W.stamp ∗ mvccLb γ σ.kv ∗
-        ⌜σ.pending = [] ∧ W.range = { key := k, endNil := decide (endk = slice.nil), rangeEnd := e } ∧
+        ⌜σ.pending = [] ∧ sint.Z rev = (σ.rev : Int) ∧ W.range = { key := k, endNil := decide (endk = slice.nil), rangeEnd := e } ∧
           W.drops = ds ∧ W.startRev = sint.Z startRev ∧
           W.pos = (if startRev = W64 0 then σ.rev else (sint.Z startRev).toNat - 1)⌝ ∗
         □ {{ True }} (App (Val #c) (Val #())) {{ RET #(); ∃ n : Nat, wsCanceled ι id n }} }}

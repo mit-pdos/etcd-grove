@@ -20,7 +20,7 @@ import (
 func ReqStoreWrites(kv mvcc.WatchableKV, k []byte) {
 	ws := kv.NewWatchStream()
 	defer ws.Close()
-	id, err := ws.Watch(context.TODO(), 0, k, nil, 0)
+	id, _, err := ws.Watch(context.TODO(), 0, k, nil, 0)
 	if err != nil {
 		panic("store-writes: refused")
 	}
@@ -48,7 +48,7 @@ func ReqRestore(kv mvcc.WatchableKV, b backend.Backend, k []byte) {
 	ws := kv.NewWatchStream()
 	defer ws.Close()
 	rev0 := kv.Rev()
-	id, err := ws.Watch(context.TODO(), 0, k, nil, rev0+1)
+	id, _, err := ws.Watch(context.TODO(), 0, k, nil, rev0+1)
 	if err != nil {
 		panic("restore: refused")
 	}

@@ -478,7 +478,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
           (if c.key = [] then [W8 0] else c.key) (if c.rangeEnd = [W8 0] then [] else c.rangeEnd) []
           c.startRev (v3rpc.watchQ r.W r.ι r.γreg r.γtok r.γpk c.prevKv (if c.key = [] then [W8 0] else c.key)
             (if c.rangeEnd = [W8 0] then [] else c.rangeEnd) es2 c.startRev))
-          $$ [$Hrdr $Hwau] as %id' %werr ⟨Hrdr, Hwres⟩
+          $$ [$Hrdr $Hwau] as %id' %wrev %werr ⟨Hrdr, Hwres⟩
         · iframe #
           ipureintro; exact hsr0
         have Hid : c.watchId ≠ W64 0 → id' = c.watchId := fun h => absurd Hwid0 h
@@ -569,14 +569,13 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
             iframe
             iframe #
             ipureintro; exact HVF
-          ws_rev
           wp_apply +noauto (hHdr sws r Up Dn _ ci tok cd) $$ [] as %h ⟨%t, %ld, #Hh⟩
           · iframe #
           wp_auto_lc 3
           irename «$r0» => Hwr
           ihave %Hwrn := typedPointsto_not_null _ _ _ $$ Hwr
           ipersist Hwr
-          let m : v3rpc.WatchRespM := ⟨⟨r.srv.cid, r.srv.mid, rv, t, ld⟩, id', true, false, 0,
+          let m : v3rpc.WatchRespM := ⟨⟨r.srv.cid, r.srv.mid, wrev, t, ld⟩, id', true, false, 0,
             [], false, [], none⟩
           ihave #Hmsg : v3rpc.watchRespMsg «$r0_ptr» m $$ []
           · iapply v3rpc.ctrlMsg_intro

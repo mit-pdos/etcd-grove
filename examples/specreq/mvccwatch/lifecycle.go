@@ -17,7 +17,7 @@ func ReqFreshIds(kv mvcc.WatchableKV, k []byte) {
 	defer ws.Close()
 	seen := map[mvcc.WatchID]bool{}
 	for i := 0; i < 3; i++ {
-		id, err := ws.Watch(context.TODO(), 0, k, nil, 0)
+		id, _, err := ws.Watch(context.TODO(), 0, k, nil, 0)
 		if err != nil {
 			panic("fresh-ids: refused")
 		}
@@ -40,7 +40,7 @@ func ReqFreshIds(kv mvcc.WatchableKV, k []byte) {
 func ReqEmptyRange(kv mvcc.WatchableKV) {
 	ws := kv.NewWatchStream()
 	defer ws.Close()
-	id, err := ws.Watch(context.TODO(), 0, []byte("b"), []byte("a"), 0)
+	id, _, err := ws.Watch(context.TODO(), 0, []byte("b"), []byte("a"), 0)
 	if err == nil || id != -1 {
 		panic("empty-range: an empty range registered")
 	}
@@ -62,7 +62,7 @@ func ReqEmptyRange(kv mvcc.WatchableKV) {
 func ReqCancel(kv mvcc.WatchableKV, k, other []byte) {
 	ws := kv.NewWatchStream()
 	defer ws.Close()
-	id, err := ws.Watch(context.TODO(), 0, k, nil, 0)
+	id, _, err := ws.Watch(context.TODO(), 0, k, nil, 0)
 	if err != nil {
 		panic("cancel: refused")
 	}
@@ -87,7 +87,7 @@ func ReqCancel(kv mvcc.WatchableKV, k, other []byte) {
 // watchStream.RequestProgressAll.spec, wsCons_recv.spec (!ok).
 func ReqClose(kv mvcc.WatchableKV, k []byte) {
 	ws := kv.NewWatchStream()
-	id, err := ws.Watch(context.TODO(), 0, k, nil, 0)
+	id, _, err := ws.Watch(context.TODO(), 0, k, nil, 0)
 	if err != nil {
 		panic("close: refused")
 	}

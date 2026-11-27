@@ -1238,7 +1238,7 @@ func (x *runner) endEpoch(m *member) {
 	for _, s := range m.streams {
 		s.ws.Close()
 		s.recvDone.Wait()
-		_, err := s.ws.Watch(context.TODO(), 0, x.genKey(), nil, 0)
+		_, _, err := s.ws.Watch(context.TODO(), 0, x.genKey(), nil, 0)
 		check(err == mvcc.ErrEmptyWatcherRange, "a watch on a closed stream did not fail")
 		check(s.ws.Cancel(0) == mvcc.ErrWatcherNotExist, "a cancel on a closed stream did not fail")
 	}
@@ -1268,7 +1268,7 @@ func (s *stream) act() {
 		inBounds(lo, s.ws.Rev(), &s.m.revHi, "a watch stream's revision")
 	default:
 		k := s.x.genKey()
-		id, err := s.ws.Watch(context.TODO(), 0, k, k, 0)
+		id, _, err := s.ws.Watch(context.TODO(), 0, k, k, 0)
 		check(id == -1 && err == mvcc.ErrEmptyWatcherRange, "a watch of an empty range did not fail")
 	}
 }
@@ -1317,7 +1317,7 @@ func (s *stream) watch() {
 	}
 	s.mu.Lock()
 	lo := s.m.revLo.Load()
-	id, err := s.ws.Watch(context.TODO(), 0, w.key, w.end, w.start, fcs...)
+	id, _, err := s.ws.Watch(context.TODO(), 0, w.key, w.end, w.start, fcs...)
 	hi := s.m.revHi.Load()
 	check(err == nil, "a watch failed")
 	check(s.watchers[id] == nil, "a watch id was reused")

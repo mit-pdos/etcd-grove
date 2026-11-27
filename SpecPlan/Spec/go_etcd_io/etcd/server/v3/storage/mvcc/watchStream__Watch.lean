@@ -69,7 +69,8 @@ empty, and not above `key`), or a closed stream (`wsClosed`, which a holder of `
 `ErrEmptyWatcherRange`, the caller's update back); else, by the caller's read update fired at the
 state `σ` the registration reads (nothing pending: under `s.mu`), a watcher registered under the
 stream's next id `n`, as `W`: its range, its filters, its start revision, its position
-(`startRev - 1`, or `σ.rev` for `0`), stamped with the stream's send count (`wsSentLb`). -/
+(`startRev - 1`, or `σ.rev` for `0`), stamped with the stream's send count (`wsSentLb`); the registration's revision `rev`, `σ.rev`
+(etcd-io/etcd#22797; `0` when refused). -/
 def watchStream.Watch.spec : Prop :=
   ∀ [ReceiptBoundLe GF (2 ^ 48)] (w : Loc) (γ : MvccName) (ι : WsNames) (n : Int)
     (ctx : GoInterface) (key endk fcs : GoSlice) (k e : GoString) (ds : List (EvM → Bool))
@@ -81,13 +82,13 @@ def watchStream.Watch.spec : Prop :=
       filtersAt fcs ds ∗ ⌜0 ≤ sint.Z startRev⌝ ∗ mvccReaders γ 1 ∗ au }}
     (App (App (App (App (App (App (Val (w @!! go.GoType.PointerType watchStream.ty @!! go!"Watch")) (Val #ctx)) (Val #(W64 0)))
       (Val #key)) (Val #endk)) (Val #startRev)) (Val #fcs))
-  {{ (id : w64) (err : GoInterface), RET (PairV #id #err); mvccReaders γ 1 ∗
-      ((⌜id = W64 (-1)⌝ ∗ globalAddr ErrEmptyWatcherRange ↦□ err ∗ wsCtl ι n ∗ au ∗
+  {{ (id rev : w64) (err : GoInterface), RET (PairV (PairV #id #rev) #err); mvccReaders γ 1 ∗
+      ((⌜id = W64 (-1) ∧ rev = W64 0⌝ ∗ globalAddr ErrEmptyWatcherRange ↦□ err ∗ wsCtl ι n ∗ au ∗
           (⌜empty⌝ ∨ wsClosed ι)) ∨
        (⌜err = GoInterface.nil ∧ sint.Z id = n ∧ ¬ empty⌝ ∗ wsCtl ι (n + 1) ∗
           ∃ (W : WatcherM) (σ : MvccState), Q σ ∗ wsReg ι id W ∗ wsSentLb ι W.stamp ∗
             mvccLb γ σ.kv ∗
-            ⌜σ.pending = [] ∧
+            ⌜σ.pending = [] ∧ sint.Z rev = (σ.rev : Int) ∧
               W.range = { key := k, endNil := decide (endk = slice.nil), rangeEnd := e } ∧
               W.drops = ds ∧ W.startRev = sint.Z startRev ∧
               W.pos = (if startRev = W64 0 then σ.rev else (sint.Z startRev).toNat - 1)⌝)) }}

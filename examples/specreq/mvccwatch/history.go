@@ -75,7 +75,7 @@ func ReqFromStart(kv mvcc.WatchableKV, k []byte) {
 	rev0 := kv.Rev()
 	ws := kv.NewWatchStream()
 	defer ws.Close()
-	id, err := ws.Watch(context.TODO(), 0, k, nil, rev0+1)
+	id, _, err := ws.Watch(context.TODO(), 0, k, nil, rev0+1)
 	if err != nil || id == -1 {
 		panic("from-start: a valid watch refused")
 	}
@@ -107,7 +107,7 @@ func ReqFromStart(kv mvcc.WatchableKV, k []byte) {
 func ReqFromCurrent(kv mvcc.WatchableKV, k []byte) {
 	ws := kv.NewWatchStream()
 	defer ws.Close()
-	id, err := ws.Watch(context.TODO(), 0, k, nil, 0)
+	id, _, err := ws.Watch(context.TODO(), 0, k, nil, 0)
 	if err != nil {
 		panic("from-current: refused")
 	}
@@ -131,7 +131,7 @@ func ReqFromCurrent(kv mvcc.WatchableKV, k []byte) {
 func ReqWholeRevision(kv mvcc.WatchableKV) {
 	ws := kv.NewWatchStream()
 	defer ws.Close()
-	id, err := ws.Watch(context.TODO(), 0, []byte("a"), []byte{}, 0)
+	id, _, err := ws.Watch(context.TODO(), 0, []byte("a"), []byte{}, 0)
 	if err != nil {
 		panic("whole-revision: refused")
 	}
@@ -154,7 +154,7 @@ func ReqFilters(kv mvcc.WatchableKV, k []byte) {
 	noPut := func(e *mvccpb.Event) bool { return e.Type == mvccpb.PUT }
 	ws := kv.NewWatchStream()
 	defer ws.Close()
-	id, err := ws.Watch(context.TODO(), 0, k, nil, 0, noPut)
+	id, _, err := ws.Watch(context.TODO(), 0, k, nil, 0, noPut)
 	if err != nil {
 		panic("filters: refused")
 	}
@@ -183,7 +183,7 @@ func ReqCompaction(kv mvcc.WatchableKV, k []byte) {
 	}
 	ws := kv.NewWatchStream()
 	defer ws.Close()
-	id, err := ws.Watch(context.TODO(), 0, k, nil, 1)
+	id, _, err := ws.Watch(context.TODO(), 0, k, nil, 1)
 	if err != nil {
 		panic("compaction: refused")
 	}

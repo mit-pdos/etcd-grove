@@ -14,8 +14,9 @@ the `default:` branch, stuck in the translation, is unreachable):
   `wq.range.key` (`createRange`). The answer goes on the control channel (`select` with `closec`:
   `closec` closed ends the loop, `nil`), and is, by the channel's protocol, the answer of this, the
   `k`-th, create: when the send loop sends it the client's state has answered `k` creates. Its
-  header is `newResponseHeader(sws.watchStream.Rev())` (mvcc's `Rev`, 3f, with the thread token:
-  a revision the member applied, so reached). `s < 0`: refused (`-1`, `Created`, `Canceled`,
+  header is `newResponseHeader(rev)`, `rev` the registration's revision `Watch` returns
+  (etcd-io/etcd#22797), or on a refusal `sws.watchStream.Rev()` (mvcc's `Rev`, 3f, with the
+  thread token): a revision the member applied, so reached. `s < 0`: refused (`-1`, `Created`, `Canceled`,
   `rpctypes.ErrCompacted.Error()`, a non-empty string: 2a's rpctypes). Else
   `isWatchPermitted(creq)` (its spec): an error refuses (its reason by `errors.Is` against auth's
   errors, each `rpctypes.ErrGRPC*.Error()` non-empty; the `Error` log, zap); a pass gives `σa`

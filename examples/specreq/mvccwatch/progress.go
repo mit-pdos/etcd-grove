@@ -18,7 +18,7 @@ import (
 func ReqProgressOne(kv mvcc.WatchableKV, k []byte) {
 	ws := kv.NewWatchStream()
 	defer ws.Close()
-	id, err := ws.Watch(context.TODO(), 0, k, nil, 0)
+	id, _, err := ws.Watch(context.TODO(), 0, k, nil, 0)
 	if err != nil {
 		panic("progress-one: refused")
 	}
@@ -51,8 +51,8 @@ func ReqProgressOne(kv mvcc.WatchableKV, k []byte) {
 func ReqProgressAll(kv mvcc.WatchableKV, k1, k2 []byte) {
 	ws := kv.NewWatchStream()
 	defer ws.Close()
-	id1, err1 := ws.Watch(context.TODO(), 0, k1, nil, 0)
-	id2, err2 := ws.Watch(context.TODO(), 0, k2, nil, 0)
+	id1, _, err1 := ws.Watch(context.TODO(), 0, k1, nil, 0)
+	id2, _, err2 := ws.Watch(context.TODO(), 0, k2, nil, 0)
 	if err1 != nil || err2 != nil {
 		panic("progress-all: refused")
 	}
@@ -85,7 +85,7 @@ func ReqDrainBeforeCreated(kv mvcc.WatchableKV, k []byte) {
 	ws := kv.NewWatchStream()
 	defer ws.Close()
 	rev0 := kv.Rev()
-	id, err := ws.Watch(context.TODO(), 0, k, nil, 0)
+	id, _, err := ws.Watch(context.TODO(), 0, k, nil, 0)
 	if err != nil {
 		panic("drain: refused")
 	}

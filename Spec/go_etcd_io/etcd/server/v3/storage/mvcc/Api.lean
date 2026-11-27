@@ -786,7 +786,9 @@ first statement, before the lock, `watcher.go` l.118-120; mvccfull's Freeze, 202
 `au` was asked always and handed back unused on an empty range). The context: `context.TODO()` or
 one whose span is a span (`trace.spanCtxOk`; `Watch` reads only `trace.SpanFromContext(ctx)`; k8s
 7f-4, Addendum T-g: no `isContext`, the binder `cd` kept, so that etcd's stream handlers may pass a
-weak context). -/
+weak context). (etcd-io/etcd#22797, 2026-11-27: `Watch` also returns the registration's revision
+`rev`, `0` on an error, which the server puts in the created response's header; the contract says
+nothing of it: the no-crash proofs need nothing of a header's revision.) -/
 abbrev WatchStream.Watch.contract (ty : go.GoType) (v : val) : Prop :=
   ∀ (γ : MvccName) (ι : WsName) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key endk fcs : GoSlice) (kk e : List w8) (fs : List (EvM → Bool)) (startRev : w64)
@@ -806,7 +808,7 @@ abbrev WatchStream.Watch.contract (ty : go.GoType) (v : val) : Prop :=
       (⌜e ≠ [] ∧ ¬ go.GoStringLt kk e⌝ ∨ au) }}
     (App (App (App (App (App (App (Val #(methods ty go!"Watch" v)) (Val #(GoInterface.ok ctx)))
       (Val #(W64 0))) (Val #key)) (Val #endk)) (Val #startRev)) (Val #fcs))
-  {{ (id : w64) (err : GoInterface), RET (PairV #id #err); mvccReaders γ 1 ∗
+  {{ (id rev : w64) (err : GoInterface), RET (PairV (PairV #id #rev) #err); mvccReaders γ 1 ∗
       ((⌜e ≠ [] ∧ ¬ go.GoStringLt kk e ∧ id = W64 (-1)⌝ ∗ globalAddr ErrEmptyWatcherRange ↦□ err) ∨
        (⌜e = [] ∨ go.GoStringLt kk e⌝ ∗ ∃ (σ : MvccState) (S : StreamState), Q σ S id ∗
           (if S.closed then globalAddr ErrEmptyWatcherRange ↦□ err
