@@ -120,14 +120,15 @@ theorem ck_get_opts (m : w64) :
     simp [opGetModel, opGetPanics, op_simps, h]
 
 /-- The cache watch's options (`WithPrefix()`, `WithRev(2)`): the range of the prefix, from
-revision `2`; `OpWatch` does not panic (`ckWatch_opts`, copied). -/
+revision `2`; `OpWatch` does not panic; no `WithPrevKV` (`ckWatch_opts`, copied). -/
 theorem ck_watch_opts :
     (opWatchModel etcd_cache.ckPfx [withPrefixM, withRevM (W64 2)]).base.rangeEnd =
         prefixRangeEnd etcd_cache.ckPfx ∧
       (opWatchModel etcd_cache.ckPfx [withPrefixM, withRevM (W64 2)]).base.rev = W64 2 ∧
-      ¬ opWatchPanics etcd_cache.ckPfx [withPrefixM, withRevM (W64 2)] := by
+      ¬ opWatchPanics etcd_cache.ckPfx [withPrefixM, withRevM (W64 2)] ∧
+      (opWatchModel etcd_cache.ckPfx [withPrefixM, withRevM (W64 2)]).base.prevKV = false := by
   have h : etcd_cache.ckPfx ≠ [] := by decide
-  refine ⟨?_, ?_, ?_⟩ <;>
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
     simp [opWatchModel, opWatchPanics, OpFull.watchPanics, op_simps, h]
 
 end pure

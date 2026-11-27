@@ -82,6 +82,7 @@ public import Proof.google_golang_org.grpc.codes.Code__String
 public import Proof.go_etcd_io.etcd.cache.v3.conditionalProgressRequestor__add
 public import Proof.go_etcd_io.etcd.cache.v3.conditionalProgressRequestor__remove
 public import Proof.go_etcd_io.etcd.cache.v3.conditionalProgressRequestor__run
+public import Proof.context.AfterFunc
 public import Proof.go_etcd_io.etcd.cache.v3.defaultConfig
 public import Proof.go_etcd_io.etcd.cache.v3.demux__Broadcast
 public import Proof.go_etcd_io.etcd.cache.v3.demux__BroadcastProgress
@@ -622,7 +623,7 @@ theorem Cache.wp_WaitForRevision :
 
 theorem Cache.wp_validateWatch :
     Cache.validateWatch.spec (GF := GF) (hG := hG) :=
-  Cache.validateWatch.wp_proof Op.wp_IsPrevKV Op.wp_IsFragment Op.wp_IsCreatedNotify Op.wp_IsFilterPut Op.wp_IsFilterDelete Op.wp_RangeBytes Cache.wp_validateRange wp_KeyPredForRange fmt.wp_Errorf
+  Cache.validateWatch.wp_proof Op.wp_IsFragment Op.wp_IsCreatedNotify Op.wp_IsFilterPut Op.wp_IsFilterDelete Op.wp_RangeBytes Cache.wp_validateRange wp_KeyPredForRange fmt.wp_Errorf
 
 theorem wp_newWatcher :
     newWatcher.spec (GF := GF) (hG := hG) :=
@@ -644,9 +645,13 @@ theorem demux.wp_Unregister :
     demux.Unregister.spec (GF := GF) (hG := hG) :=
   demux.Unregister.wp_proof watcher.wp_Stop
 
+theorem context.wp_AfterFunc :
+    context.AfterFunc.spec (GF := GF) (hG := hG) :=
+  context.AfterFunc.wp_proof
+
 theorem Cache.wp_Watch :
     Cache.Watch.spec (GF := GF) (hG := hG) :=
-  Cache.Watch.wp_proof Cache.wp_WaitReady wp_OpWatch Op.wp_Rev Cache.wp_validateWatch wp_newWatcher demux.wp_Register Op.wp_IsProgressNotify demux.wp_BroadcastProgressTo demux.wp_Unregister
+  Cache.Watch.wp_proof Cache.wp_WaitReady wp_OpWatch Op.wp_Rev Cache.wp_validateWatch wp_newWatcher demux.wp_Register Op.wp_IsProgressNotify demux.wp_BroadcastProgressTo demux.wp_Unregister Op.wp_IsPrevKV context.wp_AfterFunc
 
 theorem Cache.wp_applyStorage :
     Cache.applyStorage.spec (GF := GF) (hG := hG) :=

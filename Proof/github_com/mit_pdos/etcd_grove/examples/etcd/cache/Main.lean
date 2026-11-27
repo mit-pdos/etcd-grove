@@ -123,13 +123,14 @@ theorem ckGet_opts (m : w64) :
 
 omit package_sem in
 /-- The cache watch's options (`WithPrefix()`, `WithRev(2)`): the range of the prefix, from
-revision `2`; `OpWatch` does not panic. -/
+revision `2`; `OpWatch` does not panic; no `WithPrevKV`. -/
 theorem ckWatch_opts :
     (opWatchModel ckPfx [withPrefixM, withRevM (W64 2)]).base.rangeEnd = prefixRangeEnd ckPfx ∧
       (opWatchModel ckPfx [withPrefixM, withRevM (W64 2)]).base.rev = W64 2 ∧
-      ¬ opWatchPanics ckPfx [withPrefixM, withRevM (W64 2)] := by
+      ¬ opWatchPanics ckPfx [withPrefixM, withRevM (W64 2)] ∧
+      (opWatchModel ckPfx [withPrefixM, withRevM (W64 2)]).base.prevKV = false := by
   have h : ckPfx ≠ [] := by decide
-  refine ⟨?_, ?_, ?_⟩ <;>
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
     simp [opWatchModel, opWatchPanics, OpFull.watchPanics, op_simps, h]
 
 set_option maxHeartbeats 1600000 in

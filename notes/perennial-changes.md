@@ -17,6 +17,21 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `context.AfterFunc` has no spec (2026-11-27, pr-nocrash/etcd-21600)
+
+- **Limitation.** Perennial translates `context.AfterFunc` with its body (and `*afterFuncCtx`), but has no
+  spec of it: no `childCancelSpec` for `*afterFuncCtx` (its `cancel` cancels the embedded `cancelCtx` and
+  runs `a.once.Do(func() { go a.f() })`), which `propagateCancel` takes (`wp_propagateCancel_any`).
+- **Who needs it.** `Cache.Watch` with etcd-io/etcd#21600 applied (`stop := context.AfterFunc(c.internalCtx,
+  mergedCancel)`, the watch goroutine's merged context; branch `pr-nocrash/etcd-21600`, not landed).
+- **Workaround here.** The trust-boundary axiom `context.AfterFunc.wp_proof` (`Spec/context/AfterFunc.lean`),
+  for a parent that is a `*cancelCtx` made by `WithCancel` (`isCancelCtxCtx`: no `afterFuncer` case), `f`
+  safe to run (not panicking) at any time, `stop()` returning some `bool`.
+- **Proposed change.** `context.AfterFunc.spec` in Perennial, proved over its translation: the
+  `childCancelSpec` of `*afterFuncCtx` from `cancelCtx.cancel`'s and `sync.Once.Do`'s specs, and the stop
+  closure's from `removeChild`'s.
+- **Status.** Open (only on the unlanded PR branch).
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`

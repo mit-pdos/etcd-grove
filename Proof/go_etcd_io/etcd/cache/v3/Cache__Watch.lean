@@ -10,6 +10,12 @@ response's `cacheWatchLog`), then the compaction's cancel response after the clo
 wait group's `Add`/`Done` are `wp_cacheWg_Add`/`wp_cacheWg_Done`; the deferred calls are joined
 over the `IsProgressNotify` branch as `watchDeferOk`, the timer as `watchTimerOk`.
 
+(etcd-io/etcd#21600) The goroutine waits on one merged context, `mergedCtx, mergedCancel :=
+context.WithCancel(ctx)` (Perennial's `wp_WithCancel_any`) canceled also by `context.AfterFunc(
+c.internalCtx, mergedCancel)` (the trust boundary `Spec/context/AfterFunc.lean`), both deferred
+calls joined into `watchDeferOk`; `needPrevKV` is `false` (the spec's premise), so `attachPrevKV`
+is never called.
+
 The rejected request's cancel response calls `err.Error()` on `validateWatch`'s error:
 `validateResult` gives `errorStringSpec` for `fmt.Errorf`'s error (Perennial's `wp_Errorf`), and
 the package facts give it for `ErrKeyRangeInvalid` (`validateErrorString_holds`).
@@ -26,6 +32,8 @@ public import Spec.go_etcd_io.etcd.cache.v3.newWatcher
 public import Spec.go_etcd_io.etcd.cache.v3.demux__Register
 public import Spec.go_etcd_io.etcd.cache.v3.demux__Unregister
 public import Spec.go_etcd_io.etcd.cache.v3.demux__BroadcastProgressTo
+public import Spec.go_etcd_io.etcd.client.v3.Op__IsPrevKV
+public import Spec.context.AfterFunc
 
 @[expose] public section
 
@@ -164,10 +172,12 @@ theorem Cache.Watch.wp_proof
     (wp_Register : demux.Register.spec (GF := GF) (hG := hG))
     (wp_IsProgressNotify : Op.IsProgressNotify.spec (GF := GF) (hG := hG))
     (wp_BroadcastProgressTo : demux.BroadcastProgressTo.spec (GF := GF) (hG := hG))
-    (wp_Unregister : demux.Unregister.spec (GF := GF) (hG := hG)) :
+    (wp_Unregister : demux.Unregister.spec (GF := GF) (hG := hG))
+    (wp_IsPrevKV : Op.IsPrevKV.spec (GF := GF) (hG := hG))
+    (wp_AfterFunc : context.AfterFunc.spec (GF := GF) (hG := hG)) :
     Cache.Watch.spec (GF := GF) (hG := hG) := by
   intro c cf γr γd cap ctx s key sl gs q
-  wp_start as ⟨#Hc, #Hctx, #Hopts, %Hnp, Hslot, Hopen, Htok⟩
+  wp_start as ⟨#Hc, #Hctx, #Hopts, %Hnp, %Hpkv, Hslot, Hopen, Htok⟩
   ihave #Hcl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -236,9 +246,12 @@ theorem Cache.Watch.wp_proof
         icases Hval with ⟨-, %e, %he, -⟩
         cases he
     icases Hpred with ⟨%Hfnn, #Hks⟩
+    -- `needPrevKV := op.IsPrevKV()`: `false` (the spec's premise)
+    wp_apply wp_IsPrevKV op_ptr op of.base (DFrac.own 1) $$ [$op $HopAt] as op
+    rw [Hpkv]
     ihave #Hcfg' := Hcfg
     iStructNamedPrefix Hcfg' "Cfg"
-    wp_auto
+    try wp_auto
     wp_apply wp_newWatcher cf.cfg.PerWatcherBufferSize' f (some (keyPredForRange key of.base.rangeEnd))
       (demuxPub (cacheCert cf) (some (keyPredForRange key of.base.rangeEnd)) of.base.rev)
       as %w %γw ⟨#Hw, Hwopen, Hwcons, Hwuniq⟩
@@ -268,6 +281,7 @@ theorem Cache.Watch.wp_proof
     ipersist op
     ipersist w
     ipersist responseChan
+    ipersist needPrevKV
     wp_apply wp_fork_tok_self $$ [Hrtok Hh Hreg Hwcons Hprod Hauth] as Htok
     · wp_auto
       wp_apply wp_with_defer as %defer defer
@@ -289,7 +303,53 @@ theorem Cache.Watch.wp_proof
         wp_apply wp_cacheWg_Done c cf $$ [$Hsync $HisWg $HwgInv $Hrtok] as Htok
         iapply HΨ
         iexact Htok
-      icases Hdef with ⟨%d0, defer, #Hd0⟩
+      icases Hdef with ⟨%d00, defer, #Hd00⟩
+      -- `mergedCtx, mergedCancel := context.WithCancel(ctx)`, `defer mergedCancel()`
+      ihave #Hctxp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+      · iPkgInit
+      wp_apply (context.wp_WithCancel_any ctx s) $$ [$Hctxp $Hctx] as %mctx %γm %mcancel ⟨#Hmcancel, #Hmctx, -⟩
+      ihave #Hmc := Hmcancel
+      iunfold context.cancelSpec at Hmc
+      try wp_auto
+      ihave Hdef1 : iprop(∃ d, defer ↦ d ∗ watchDeferOk cf γd cap w γw
+          (some (keyPredForRange key of.base.rangeEnd)) sR γ.spsc d) $$ [defer]
+      · iexists _
+        iframe defer
+        unfold watchDeferOk
+        imodintro
+        iintro %Ψ Hpre HΨ
+        wp_auto
+        wp_apply Hmc
+        · imodintro; itrivial
+        iintro -
+        wp_apply Hd00 $$ [$Hpre] as Htok
+        iapply HΨ
+        iexact Htok
+      icases Hdef1 with ⟨%d01, defer, #Hd01⟩
+      -- `stop := context.AfterFunc(c.internalCtx, mergedCancel)`, `defer stop()`
+      ihave #HisICtx' := HisICtx
+      icases HisICtx' with ⟨%ics, #Hictx2, -, #Hicc⟩
+      wp_apply (wp_AfterFunc cf.ictx ics mcancel) $$ [$Hctxp $Hictx2 $Hicc] as %stop #Hstop
+      · iapply Hmc
+        · imodintro; itrivial
+        inext
+        iintro -
+        ipureintro; exact isPanic_intoVal ()
+      try wp_auto
+      ihave Hdef2 : iprop(∃ d, defer ↦ d ∗ watchDeferOk cf γd cap w γw
+          (some (keyPredForRange key of.base.rangeEnd)) sR γ.spsc d) $$ [defer]
+      · iexists _
+        iframe defer
+        unfold watchDeferOk
+        imodintro
+        iintro %Ψ Hpre HΨ
+        wp_auto
+        wp_apply Hstop
+        iintro %b
+        wp_apply Hd01 $$ [$Hpre] as Htok
+        iapply HΨ
+        iexact Htok
+      icases Hdef2 with ⟨%d0, defer, #Hd0⟩
       wp_join iprop(∃ (pt : GoInterface) (pc : Loc) (d : GoFunc), progressTimer_ptr ↦ pt ∗
           progressChan_ptr ↦ pc ∗ defer ↦ d ∗ watchTimerOk pt pc ∗
           watchDeferOk cf γd cap w γw (some (keyPredForRange key of.base.rangeEnd)) sR γ.spsc d)
@@ -350,10 +410,8 @@ theorem Cache.Watch.wp_proof
       iunfold isWatcher at Hw'
       icases Hw' with ⟨%wch, %wf, #HrespCh, -⟩
       unfold context.isContext context.isContextDef
-      ihave #Hctx1 := Hctx
-      icases Hctx1 with ⟨-, #HDone1, -, -⟩
-      icases HisICtx with ⟨%ics, #Hictx2, -⟩
-      icases Hictx2 with ⟨-, #HDone2, -, -⟩
+      ihave #Hmctx1 := Hmctx
+      icases Hmctx1 with ⟨-, #HDone1, -, -⟩
       ihave HI : iprop(∃ (rcv : List RespModel) (vs : List go_etcd_io.etcd.client.v3.WatchResponse),
           watcherConsumer γw rcv ∗ spscProducer γ.spsc vs ∗ ⌜vs.length = rcv.length⌝ ∗
           monoListAuthOwn γ.fwd 1 rcv ∗ demuxHandle cf.demux γd cap (cacheCert cf) ∗
@@ -364,13 +422,12 @@ theorem Cache.Watch.wp_proof
         ipureintro; rfl
       wp_for HI
       icases HI with ⟨Hwcons, Hprod, %Hlen, Hauth, Hh, Hreg, Hrtok⟩
-      wp_apply HDone1 as %ch1 %γ1 #Hdone1
-      wp_apply +noauto HDone2 as %ch2 %γ2 #Hdone2
+      wp_apply +noauto HDone1 as %ch1 %γ1 #Hdone1
       wp_auto_lc 2
       wp_apply_core chan.wp_select_blocking_nil
       iapply BigAndL.bigAndL_cons.2
       isplit
-      · -- `<-ctx.Done()`: return
+      · -- `<-mergedCtx.Done()`: return
         ileft
         simp only [chan.blockingClausePre]
         iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, ch1, γ1
@@ -379,23 +436,6 @@ theorem Cache.Watch.wp_proof
         isplit
         · iapply context.isContextDone_is_chan $$ Hdone1
         iapply context.isContextDone_receive _ _ _ _ $$ Hdone1
-        iintro -
-        wp_auto
-        wp_for_post
-        wp_apply Hd $$ [$Hrtok $Hh $Hreg Hprod] as Htok
-        · iexists vs; iexact Hprod
-        iexact Htok
-      iapply BigAndL.bigAndL_cons.2
-      isplit
-      · -- `<-c.internalCtx.Done()`: return
-        ileft
-        simp only [chan.blockingClausePre]
-        iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, ch2, γ2
-        isplit
-        · ipureintro; rfl
-        isplit
-        · iapply context.isContextDone_is_chan $$ Hdone2
-        iapply context.isContextDone_receive _ _ _ _ $$ Hdone2
         iintro -
         wp_auto
         wp_for_post
@@ -466,7 +506,6 @@ theorem Cache.Watch.wp_proof
           iunfold cancelAt at Hp
           icases Hp with ⟨%cv, #Hpv, #Hcv⟩
           wp_apply HDone1 as %ch3 %γ3 #Hdone3
-          wp_apply HDone2 as %ch4 %γ4 #Hdone4
           wp_apply +noauto wp_watcher_cancelResp w γw _ _ rcv (some n) $$ Hw Hclosed as %p' #Hp'
           iunfold cancelAt at Hp'
           icases Hp' with ⟨%cv', #Hpv', #Hcv'⟩
@@ -475,7 +514,7 @@ theorem Cache.Watch.wp_proof
           wp_apply_core chan.wp_select_blocking
           iapply BigAndL.bigAndL_cons.2
           isplit
-          · -- `<-ctx.Done()`
+          · -- `<-mergedCtx.Done()`
             simp only [chan.blockingClausePre]
             iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, ch3, γ3
             isplit
@@ -483,22 +522,6 @@ theorem Cache.Watch.wp_proof
             isplit
             · iapply context.isContextDone_is_chan $$ Hdone3
             iapply context.isContextDone_receive _ _ _ _ $$ Hdone3
-            iintro -
-            wp_auto
-            wp_for_post
-            wp_apply Hd $$ [$Hrtok $Hh $Hreg Hprod] as Htok
-            · iexists vs; iexact Hprod
-            iexact Htok
-          iapply BigAndL.bigAndL_cons.2
-          isplit
-          · -- `<-c.internalCtx.Done()`
-            simp only [chan.blockingClausePre]
-            iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, ch4, γ4
-            isplit
-            · ipureintro; rfl
-            isplit
-            · iapply context.isContextDone_is_chan $$ Hdone4
-            iapply context.isContextDone_receive _ _ _ _ $$ Hdone4
             iintro -
             wp_auto
             wp_for_post
@@ -541,14 +564,13 @@ theorem Cache.Watch.wp_proof
         · simp only [↓reduceIte]
           icases Hres with ⟨%r, #Hr, Hwcons, #Hpub⟩
           wp_auto
-          wp_apply HDone1 as %ch3 %γ3 #Hdone3
-          wp_apply +noauto HDone2 as %ch4 %γ4 #Hdone4
+          wp_apply +noauto HDone1 as %ch3 %γ3 #Hdone3
           wp_auto_lc 3
           imod monoListAuthOwn_update_app (GF := GF) [r] $$ Hauth with ⟨Hauth, #Hlb⟩
           wp_apply_core chan.wp_select_blocking
           iapply BigAndL.bigAndL_cons.2
           isplit
-          · -- `<-ctx.Done()`: return
+          · -- `<-mergedCtx.Done()`: return
             simp only [chan.blockingClausePre]
             iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, ch3, γ3
             isplit
@@ -556,22 +578,6 @@ theorem Cache.Watch.wp_proof
             isplit
             · iapply context.isContextDone_is_chan $$ Hdone3
             iapply context.isContextDone_receive _ _ _ _ $$ Hdone3
-            iintro -
-            wp_auto
-            wp_for_post
-            wp_apply Hd $$ [$Hrtok $Hh $Hreg Hprod] as Htok
-            · iexists vs; iexact Hprod
-            iexact Htok
-          iapply BigAndL.bigAndL_cons.2
-          isplit
-          · -- `<-c.internalCtx.Done()`: return
-            simp only [chan.blockingClausePre]
-            iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, ch4, γ4
-            isplit
-            · ipureintro; rfl
-            isplit
-            · iapply context.isContextDone_is_chan $$ Hdone4
-            iapply context.isContextDone_receive _ _ _ _ $$ Hdone4
             iintro -
             wp_auto
             wp_for_post

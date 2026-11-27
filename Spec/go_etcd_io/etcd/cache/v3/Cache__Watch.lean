@@ -25,8 +25,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
 /-- `c.Watch(ctx, key, opts...)`, with options whose closures have the model transformers `gs`
-(`optsAt`; `OpWatch` must not panic), a demux token and a goroutine slot (`cacheWatchSlot`,
-kept by the watch's goroutine), and a fraction `q` of the "open" token (`cacheOpen`, given back:
+(`optsAt`; `OpWatch` must not panic) and without `WithPrevKV` (etcd-io/etcd#21600 supports it, by
+`attachPrevKV`, which this spec does not cover: its responses are not the demux's), a demux token
+and a goroutine slot (`cacheWatchSlot`, kept by the watch's goroutine), and a fraction `q` of the "open" token (`cacheOpen`, given back:
 no `Close` runs meanwhile): returns a channel `rc` (`isCacheWatchChan`) with its consumer,
 nothing received yet. For the request's `Op` `o := opWatchModel key gs`, every response received
 on `rc` is, with those before it, a `cacheWatchLog` for the key filter
@@ -41,7 +42,8 @@ abbrev Cache.Watch.spec : Prop :=
     (gs : List (OpFull → OpFull)) (q : Qp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.cache.v3 ∗
       isCacheFields c cf γr γd cap ∗ context.isContext ctx s ∗ optsAt sl gs ∗
-      ⌜¬ opWatchPanics key gs⌝ ∗ cacheWatchSlot cf γd cap ∗ cacheOpen cf q ∗ threadTok }}
+      ⌜¬ opWatchPanics key gs⌝ ∗ ⌜(opWatchModel key gs).base.prevKV = false⌝ ∗
+      cacheWatchSlot cf γd cap ∗ cacheOpen cf q ∗ threadTok }}
     (App (App (App (Val (c @!! go.GoType.PointerType Cache.ty @!! go!"Watch"))
       (Val #(GoInterface.ok ctx))) (Val #key)) (Val #sl))
   {{ (rc : Loc), RET #rc; cacheOpen cf q ∗ threadTok ∗ ∃ γ : CacheWatchNames,

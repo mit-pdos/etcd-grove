@@ -139,6 +139,9 @@ fmt_Printf: @
 # prints the internal context's error).
 time_Duration__String:
 context_Err: @
+# (etcd-io/etcd#21600) `context.AfterFunc` of a `*cancelCtx`, the watch's merged context
+# (`Spec/context/AfterFunc.lean`, an etcd-grove axiom)
+context_AfterFunc:
 # Key predicates (cache/predicate.go) and the Cache's request validation and delegations
 # (cache/cache.go), see InvCache.lean.
 ExactKey:
@@ -148,7 +151,7 @@ KeyPredForRange: ExactKey FromKey v3_Range
 Prefix__Match:
 Cache__validateRange: GetPrefixRangeEnd
 Cache__validateGet: Op__IsCountOnly Op__IsPrevKV Op__IsSortSet Op__Limit Op__MinModRev Op__MaxModRev Op__MinCreateRev Op__MaxCreateRev Op__RangeBytes Cache__validateRange KeyPredForRange fmt_Errorf
-Cache__validateWatch: Op__IsPrevKV Op__IsFragment Op__IsCreatedNotify Op__IsFilterPut Op__IsFilterDelete Op__RangeBytes Cache__validateRange KeyPredForRange fmt_Errorf
+Cache__validateWatch: Op__IsFragment Op__IsCreatedNotify Op__IsFilterPut Op__IsFilterDelete Op__RangeBytes Cache__validateRange KeyPredForRange fmt_Errorf
 Cache__Ready: ready__Ready
 Cache__WaitReady: ready__WaitReady
 Cache__RequestProgress: demux__BroadcastProgress
@@ -169,7 +172,7 @@ Cache__watch: demux__Init newWatcher demux__Register Cache__applyStorage Cache__
 Cache__getWatch: Cache__get Cache__watch
 defaultConfig:
 Cache__getWatchLoop: defaultConfig Cache__getWatch fmt_Printf time_Duration__String
-Cache__Watch: Cache__WaitReady OpWatch Op__Rev Cache__validateWatch newWatcher demux__Register Op__IsProgressNotify demux__BroadcastProgressTo demux__Unregister
+Cache__Watch: Cache__WaitReady OpWatch Op__Rev Cache__validateWatch newWatcher demux__Register Op__IsProgressNotify demux__BroadcastProgressTo demux__Unregister Op__IsPrevKV context_AfterFunc
 # The rest of the package (2026-10-09): the configuration's options (cache/config.go, see
 # InvConfig.lean), the real clock (cache/clock.go; Perennial's time.NewTimer, Timer.Stop,
 # Timer.Reset are its trust boundary), the progress requestor's loop
