@@ -1,0 +1,21 @@
+{
+  "pr": 18184,
+  "outcome": "pr-bug",
+  "branch": "pr-nocrash/etcd-18184",
+  "fork_branch": "pr-18184-nocrash-goose-lean",
+  "start_utc": "2026-11-27T23:29:03Z",
+  "end_utc": "2026-11-27T23:35:00Z",
+  "vm_builds": 0,
+  "vm_build_seconds": 0,
+  "lean_files_changed": 0,
+  "lean_lines_added": 0,
+  "lean_lines_removed": 0,
+  "generated_lines_added": 546,
+  "generated_lines_removed": 715,
+  "go_conflicts": 5,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "functions_reproved": [],
+  "spec_changes": []
+}

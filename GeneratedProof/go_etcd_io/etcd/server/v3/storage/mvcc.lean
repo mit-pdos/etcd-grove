@@ -310,8 +310,8 @@ variable [package_sem' : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 noncomputable instance treeIndex_typed_pointsto :
     TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex where
   typedPointstoDef l v dq := iprop(
-    "RWMutex" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"RWMutex" l) v.RWMutex' dq ∗
-    "tree" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"tree" l) v.tree' dq ∗
+    "baseRev" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"baseRev" l) v.baseRev' dq ∗
+    "revisionTree" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"revisionTree" l) v.revisionTree' dq ∗
     "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"lg" l) v.lg' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
@@ -322,35 +322,35 @@ noncomputable instance treeIndex_into_val_typed :
     IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex.underlying := by
   solve_into_val_typed_struct
 
-noncomputable instance treeIndex_access_load_RWMutex (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (dq : DFrac) :
+noncomputable instance treeIndex_access_load_baseRev (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"RWMutex" l) v.RWMutex' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"RWMutex" l) v.RWMutex' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"baseRev" l) v.baseRev' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"baseRev" l) v.baseRev' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance treeIndex_access_store_RWMutex (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (RWMutex' : _root_.Perennial.sync.RWMutex) :
+noncomputable instance treeIndex_access_store_baseRev (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (baseRev' : w64) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"RWMutex" l) v.RWMutex' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"RWMutex" l) RWMutex' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with RWMutex' := RWMutex' } : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"baseRev" l) v.baseRev' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"baseRev" l) baseRev' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with baseRev' := baseRev' } : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance treeIndex_access_load_tree (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (dq : DFrac) :
+noncomputable instance treeIndex_access_load_revisionTree (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"tree" l) v.tree' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"tree" l) v.tree' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"revisionTree" l) v.revisionTree' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"revisionTree" l) v.revisionTree' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance treeIndex_access_store_tree (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (tree' : Loc) :
+noncomputable instance treeIndex_access_store_revisionTree (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (revisionTree' : GoSlice) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"tree" l) v.tree' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"tree" l) tree' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with tree' := tree' } : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"revisionTree" l) v.revisionTree' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex go!"revisionTree" l) revisionTree' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with revisionTree' := revisionTree' } : go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -429,6 +429,97 @@ noncomputable instance Revision_access_store_Sub (l : Loc) (v : go_etcd_io.etcd.
 
 end def_
 end Revision
+
+namespace keyRev
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+
+noncomputable instance keyRev_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.keyRev where
+  typedPointstoDef l v dq := iprop(
+    "key" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"key" l) v.key' dq ∗
+    "mod" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"mod" l) v.mod' dq ∗
+    "created" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"created" l) v.created' dq ∗
+    "version" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"version" l) v.version' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance keyRev_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go_etcd_io.etcd.server.v3.storage.mvcc.keyRev.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance keyRev_access_load_key (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"key" l) v.key' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"key" l) v.key' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance keyRev_access_store_key (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (key' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"key" l) v.key' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"key" l) key' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with key' := key' } : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance keyRev_access_load_mod (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"mod" l) v.mod' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"mod" l) v.mod' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance keyRev_access_store_mod (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (mod' : go_etcd_io.etcd.server.v3.storage.mvcc.Revision) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"mod" l) v.mod' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"mod" l) mod' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mod' := mod' } : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance keyRev_access_load_created (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"created" l) v.created' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"created" l) v.created' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance keyRev_access_store_created (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (created' : go_etcd_io.etcd.server.v3.storage.mvcc.Revision) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"created" l) v.created' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"created" l) created' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with created' := created' } : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance keyRev_access_load_version (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"version" l) v.version' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"version" l) v.version' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance keyRev_access_store_version (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (version' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"version" l) v.version' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyRev go!"version" l) version' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with version' := version' } : go_etcd_io.etcd.server.v3.storage.mvcc.keyRev) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end keyRev
 
 namespace keyIndex
 section def_
