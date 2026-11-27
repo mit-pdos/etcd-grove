@@ -614,9 +614,8 @@ noncomputable def kvHasher.WriteKeyValue.impl [GooseExts] [GoGlobalContext] : va
   (Val #()))
   (App (Val doExecute)
   (Val #()))))))
-  (If (If (Let "$a0" (App (Val (GoInstruction (GoLoad Revision.ty))) (Var "kr"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Revision.ty) go!"GreaterThan"))) (Var "lower")) (Var "$a0"))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef kvHasher.ty go!"keep"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType kvHasher.ty)))) (Var "h"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType Revision.ty (go.GoType.StructType []))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))) (Val #false))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad Revision.ty))) (Var "kr"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Revision.ty) go!"GreaterThan"))) (Var "lower")) (Var "$a0")))
   (Let "__p" (App (App (Val (map.lookup2 Revision.ty (go.GoType.StructType []))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef kvHasher.ty go!"keep"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType kvHasher.ty)))) (Var "h"))))) (App (Val (GoInstruction (GoLoad Revision.ty))) (Var "kr")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -652,7 +651,7 @@ noncomputable def kvHasher.WriteKeyValue.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore Revision.ty))) (Pair (Var "kr") (Var "$r0")))))))))))
   (Val #())))))
 
-/-- go: hash.go:93:20 -/
+/-- go: hash.go:91:20 -/
 noncomputable def kvHasher.Hash.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam BAnon
@@ -670,7 +669,7 @@ noncomputable def kvHasher.Hash.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore KeyValueHash.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad KeyValueHash.ty))) (Var "$res0"))))))
 
-/-- go: hash.go:129:6 -/
+/-- go: hash.go:127:6 -/
 noncomputable def NewHashStorage.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "s"
@@ -688,7 +687,7 @@ noncomputable def NewHashStorage.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore HashStorage.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad HashStorage.ty))) (Var "$res0"))))))
 
-/-- go: hash.go:157:23 -/
+/-- go: hash.go:155:23 -/
 noncomputable def hashStorage.Store.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "hash"

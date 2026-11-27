@@ -104,56 +104,9 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
       ipureintro; exact Hhash
   · wp_auto
     rw [hkeep]
-    wp_apply (wp_map_len keep K dq) $$ [$Hkeep] as Hkeep
+    wp_apply (wp_map_lookup2 Revision.ty (go.GoType.StructType []) keep K (mvcc.revVal r) dq)
+      $$ [$Hkeep] as Hkeep
     wp_if_destruct
-    · rw [hkeep]
-      wp_apply (wp_map_lookup2 Revision.ty (go.GoType.StructType []) keep K (mvcc.revVal r) dq)
-        $$ [$Hkeep] as Hkeep
-      wp_if_destruct
-      · wp_if_destruct
-        · wp_if_destruct
-          · iapply HΦ
-            iframe Hh Hkeep Hkey Hval
-            iunfold mvcc.kvHasherOk
-            iexists d, tab, _
-            iframe Hd Ht
-            ipureintro; exact Hhash
-          · rw [Hhash]
-            wp_auto
-            wp_apply hWrite $$ [Hd Hkey] as ⟨Hd, Hkey⟩
-            · iframe Ht; iframe
-            wp_auto
-            rw [Hhash]
-            wp_auto
-            wp_apply hWrite $$ [Hd Hval] as ⟨Hd, Hval⟩
-            · iframe Ht; iframe
-            iapply HΦ
-            iframe Hh Hkeep Hkey Hval
-            iunfold mvcc.kvHasherOk
-            iexists d, tab, _
-            iframe Hd Ht
-            ipureintro; exact Hhash
-        · rw [Hhash]
-          wp_auto
-          wp_apply hWrite $$ [Hd Hkey] as ⟨Hd, Hkey⟩
-          · iframe Ht; iframe
-          wp_auto
-          rw [Hhash]
-          wp_auto
-          wp_apply hWrite $$ [Hd Hval] as ⟨Hd, Hval⟩
-          · iframe Ht; iframe
-          iapply HΦ
-          iframe Hh Hkeep Hkey Hval
-          iunfold mvcc.kvHasherOk
-          iexists d, tab, _
-          iframe Hd Ht
-          ipureintro; exact Hhash
-      · iapply HΦ
-        iframe Hh Hkeep Hkey Hval
-        iunfold mvcc.kvHasherOk
-        iexists d, tab, _
-        iframe Hd Ht
-        ipureintro; exact Hhash
     · wp_if_destruct
       · wp_if_destruct
         · iapply HΦ
@@ -192,6 +145,12 @@ theorem mvcc.kvHasher.WriteKeyValue.wp_proof (hBR : mvcc.BytesToRev.spec (GF := 
         iexists d, tab, _
         iframe Hd Ht
         ipureintro; exact Hhash
+    · iapply HΦ
+      iframe Hh Hkeep Hkey Hval
+      iunfold mvcc.kvHasherOk
+      iexists d, tab, _
+      iframe Hd Ht
+      ipureintro; exact Hhash
 
 end proof
 

@@ -1,0 +1,24 @@
+{
+  "pr": 22562,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22562",
+  "fork_branch": "pr-22562-nocrash-goose-lean",
+  "start_utc": "2026-11-27T17:53:32Z",
+  "end_utc": "2026-11-27T18:41:35Z",
+  "vm_builds": 1,
+  "vm_build_seconds": 2194,
+  "lean_files_changed": 1,
+  "lean_lines_added": 8,
+  "lean_lines_removed": 49,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "etcd_dist.KV_Compact_dist.wp_proof: still true (claims only a compaction response, nothing of the hash)"
+  ],
+  "functions_reproved": [
+    "mvcc.kvHasher.WriteKeyValue"
+  ],
+  "spec_changes": [],
+  "summary": "PR drops the len(h.keep)>0 guard in kvHasher.WriteKeyValue. Applied cleanly (0 conflicts), retranslated (Code mvcc.lean +5 -6). The spec says nothing about digest contents, so it holds unchanged; the proof drops the wp_map_len step and the empty-keep branch (+8 -49). Full lake build green, etcd-dist TCB check passes (142 axioms, 0 sorries), statement and TopLevelDefs unchanged."
+}
