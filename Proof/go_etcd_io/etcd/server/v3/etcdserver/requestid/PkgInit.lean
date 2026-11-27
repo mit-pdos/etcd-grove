@@ -6,6 +6,7 @@ module
 
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.requestid
 public import Perennial.Proof.ProofPrelude
+public import Perennial.Proof.context
 
 @[expose] public section
 
