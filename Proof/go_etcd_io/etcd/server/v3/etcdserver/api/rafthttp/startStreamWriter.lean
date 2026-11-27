@@ -50,6 +50,11 @@ theorem rafthttp.startStreamWriter.wp_proof
   iStructNamed «$r0»
   ipersist lg; ipersist localID; ipersist peerID; ipersist status; ipersist fs; ipersist r
   ipersist connc; ipersist stopc; ipersist done
+  -- (etcd-io/etcd#22051) the pending-byte counter, zero, into its invariant
+  imod (inv_alloc swPendN ⊤
+      iprop(∃ v : w64, «$r0_ptr».[rafthttp.streamWriter, go!"pendingBytes"] ↦ v)) $$ [pendingBytes]
+    with #Hpend
+  · iexists _; iexact pendingBytes
   ihave ⟨msgc, msgc0⟩ := (typedPointsto_halves _ _).1 $$ msgc
   ihave ⟨working, working0⟩ := (typedPointsto_halves _ _).1 $$ working
   ihave ⟨closer, closer0⟩ := (typedPointsto_halves _ _).1 $$ closer
@@ -73,6 +78,7 @@ theorem rafthttp.startStreamWriter.wp_proof
   ihave #Hfixed : swFixed Rh ty lid pid Rr «$r0_ptr» $$ []
   · iunfold swFixed
     iexists lg, ps, fs, r, γd, cc, sc, dc, γc, γs, γdn
+    iunfold swPendAt
     iframe #
     ipureintro; exact Hfsnn
   wp_apply wp_fork $$ [msgc working closer Hdb]

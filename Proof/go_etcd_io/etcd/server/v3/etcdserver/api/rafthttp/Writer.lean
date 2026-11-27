@@ -21,6 +21,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Stream
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.PeerStatus
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
+public import Perennial.Spec.sync.atomic.AddInt64
+public import Perennial.Spec.sync.atomic.LoadInt64
 
 @[expose] public section
 
@@ -131,10 +133,24 @@ def swRunOwn (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (cw : Loc) (mc :
     typedPointsto (cw.[rafthttp.streamWriter, go!"closer"]) cl (DFrac.own (1 : Qp).half) ∗
     isChanBag γm mc (swMsg Rh ty lid pid))
 
+/-- The namespace of a stream writer's pending-byte counter. -/
+def swPendN : Namespace := nroot.@"rafthttp_sw_pending"
+
+/-- **A pending-byte counter at `pb`** (persistent; etcd-io/etcd#22051): an `int64` that is only
+read and updated atomically (`peer.send` loads it and adds a message's size before queuing it, and
+subtracts it again on a full channel; the writer's `run` subtracts it on dequeue), at any value: Go's
+`int64` arithmetic wraps, so nothing about the value is needed for the absence of panics. -/
+def swPendAt (pb : Loc) : IProp GF :=
+  iprop(inv swPendN (∃ v : w64, pb ↦ v))
+
+instance swPendAt_persistent (pb : Loc) : Persistent (swPendAt (GF := GF) pb) := by
+  unfold swPendAt; infer_instance
+
 /-- **A stream writer's fixed fields** (persistent): its logger (a zap logger), ids, peer status,
 follower stats (not `nil`, with their mutex: the msgappv2 encoder counts into it), `Raft` (whose calls take one of
 the resources `Rr`), mutex, and channels: `connc` a bag of attached connections, `stopc` and
-`done` broadcast channels (`stop` closes the one, `run` the other). -/
+`done` broadcast channels (`stop` closes the one, `run` the other); (etcd-io/etcd#22051) its
+pending-byte counter (`swPendAt`). -/
 def swFixed (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (Rr : IProp GF) (cw : Loc) :
     IProp GF :=
   iprop(∃ (lg ps fs : Loc) (r : GoInterface) (γd : GName) (cc sc dc : GoChan)
@@ -148,10 +164,11 @@ def swFixed (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (Rr : IProp GF) (
     sync.isMutex (cw.[rafthttp.streamWriter, go!"mu"]) (swLockInv Rh ty lid pid cw) ∗
     cw.[rafthttp.streamWriter, go!"connc"] ↦□ cc ∗ isChanBag γc cc (outConnOk Rh ty lid pid) ∗
     cw.[rafthttp.streamWriter, go!"stopc"] ↦□ sc ∗ ownBroadcastChan sc γs iprop(True) .Unknown ∗
-    cw.[rafthttp.streamWriter, go!"done"] ↦□ dc ∗ ownBroadcastChan dc γdn iprop(True) .Unknown)
+    cw.[rafthttp.streamWriter, go!"done"] ↦□ dc ∗ ownBroadcastChan dc γdn iprop(True) .Unknown ∗
+    swPendAt (cw.[rafthttp.streamWriter, go!"pendingBytes"]))
 
-set_option synthInstance.maxHeartbeats 2000000 in
-set_option synthInstance.maxSize 16384 in
+set_option synthInstance.maxHeartbeats 4000000 in
+set_option synthInstance.maxSize 32768 in
 instance swFixed_persistent (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (Rr : IProp GF)
     (cw : Loc) : Persistent (swFixed Rh ty lid pid Rr cw) := by
   unfold swFixed; infer_instance
@@ -233,7 +250,73 @@ theorem swRunOwn_split (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (cw : 
     iexists mc, γm, wk, cl
     iframe; iframe #
 
+/-- A writer's pending-byte counter, from its fixed fields. -/
+theorem swFixed_pend (Rh : RaftHttp GF) (ty : StreamTy) (lid pid : w64) (Rr : IProp GF)
+    (cw : Loc) :
+    swFixed Rh ty lid pid Rr cw ⊢ swPendAt (cw.[rafthttp.streamWriter, go!"pendingBytes"]) := by
+  iintro Hf
+  iunfold swFixed at Hf
+  icases Hf with ⟨%lg, %ps, %fs, %r, %γd, %cc, %sc, %dc, %γc, %γs, %γdn, -, -, -, -, -, -, -, -,
+    -, -, -, -, -, -, -, -, -, -, Hp⟩
+  iexact Hp
+
 end lemmas
+
+section atomics
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assumptions]
+
+/-- `atomic.AddInt64` on a pending-byte counter: any delta, any result. -/
+theorem wp_swPend_add (hAdd : sync.atomic.AddInt64.spec (GF := GF) (hG := hG)) (pb : Loc)
+    (d : w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ swPendAt pb }}
+      (App (App (Val (@! sync.atomic.AddInt64)) (Val #pb)) (Val #d))
+    {{ (v : w64), RET #v; True }} := by
+  wp_start_folded as #Hinv
+  wp_apply_core hAdd pb d $$ [] [HΦ]
+  · iexact Hpkg
+  iunfold swPendAt at Hinv
+  imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hi, Hclose⟩
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  inext
+  icases Hi with ⟨%v, Hv⟩
+  iexists v
+  iframe Hv
+  iintro Hv
+  imod Hmask with -
+  imod Hclose $$ [Hv] with -
+  · inext; iexists _; iexact Hv
+  imodintro
+  iapply HΦ; itrivial
+
+/-- `atomic.LoadInt64` of a pending-byte counter: some value. -/
+theorem wp_swPend_load (hLoad : sync.atomic.LoadInt64.spec (GF := GF) (hG := hG)) (pb : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ swPendAt pb }}
+      (App (Val (@! sync.atomic.LoadInt64)) (Val #pb))
+    {{ (v : w64), RET #v; True }} := by
+  wp_start_folded as #Hinv
+  wp_apply_core hLoad pb (DFrac.own 1) $$ [] [HΦ]
+  · iexact Hpkg
+  iunfold swPendAt at Hinv
+  imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hi, Hclose⟩
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  inext
+  icases Hi with ⟨%v, Hv⟩
+  iexists v
+  iframe Hv
+  iintro Hv
+  imod Hmask with -
+  imod Hclose $$ [Hv] with -
+  · inext; iexists _; iexact Hv
+  imodintro
+  iapply HΦ; itrivial
+
+end atomics
 
 end EtcdGrove
 end Perennial

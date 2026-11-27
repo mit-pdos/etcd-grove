@@ -766,6 +766,7 @@ public import Perennial.Proof.crypto.rand.Link
 public import Perennial.Proof.math.big.Link
 public import Perennial.Proof.math.Link
 public import Perennial.Proof.internal.bytealg.Link
+public import Perennial.Proof.sync.atomic.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Lemmas
 public import Proof.bytes.Buffer__Write
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.NetErr
@@ -2927,7 +2928,7 @@ theorem rafthttp.streamType.wp_String_ptr :
 
 theorem rafthttp.streamWriter.wp_run :
     rafthttp.streamWriter.run.spec (GF := GF) (hG := hG) :=
-  rafthttp.streamWriter.run.wp_proof rafthttp.streamWriter.wp_close rafthttp.streamWriter.wp_closeUnlocked rafthttp.wp_newMsgAppV2Encoder rafthttp.messageEncoder.wp_encode rafthttp.msgAppV2Encoder.wp_encode http.respWrite_ok http.Flush_ok rafthttp.streamType.wp_String_ptr rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate proto.wp_SizePb proto.wp_ClonePb raftpb.Message.wp_GetTo types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop
+  rafthttp.streamWriter.run.wp_proof rafthttp.streamWriter.wp_close rafthttp.streamWriter.wp_closeUnlocked rafthttp.wp_newMsgAppV2Encoder rafthttp.messageEncoder.wp_encode rafthttp.msgAppV2Encoder.wp_encode http.respWrite_ok http.Flush_ok rafthttp.streamType.wp_String_ptr rafthttp.peerStatus.wp_activate rafthttp.peerStatus.wp_deactivate proto.wp_SizePb proto.wp_ClonePb raftpb.Message.wp_GetTo types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Info zap.Logger.wp_Warn zap.wp_String _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.sync.atomic.wp_AddInt64
 
 theorem rafthttp.wp_startStreamWriter :
     rafthttp.startStreamWriter.spec (GF := GF) (hG := hG) :=
@@ -3667,7 +3668,7 @@ theorem rafthttp.peer.wp_pick :
 
 theorem rafthttp.peer.wp_send :
     rafthttp.peer.send.spec (GF := GF) (hG := hG) :=
-  rafthttp.peer.send.wp_proof rafthttp.peer.wp_pick rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool
+  rafthttp.peer.send.wp_proof rafthttp.peer.wp_pick rafthttp.wp_isMsgSnap rafthttp.peerStatus.wp_isActive raftpb.MessageType.wp_String raftpb.Message.wp_GetFrom raftpb.Message.wp_GetTo raftpb.Message.wp_GetType types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues zap.Logger.wp_Warn zap.wp_String zap.wp_Bool proto.wp_SizeMessage _root_.Perennial.sync.atomic.wp_LoadInt64 _root_.Perennial.sync.atomic.wp_AddInt64
 
 theorem rafthttp.remote.wp_send :
     rafthttp.remote.send.spec (GF := GF) (hG := hG) :=

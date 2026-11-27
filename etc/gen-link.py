@@ -670,6 +670,9 @@ EXTRA_IMPORTS = {"--consistency": ["Perennial.Proof.strings.Link"],
                               # (2026-11-23) `path.Split`/`Base`'s `bytealg.LastIndexByteString`,
                               # Perennial's since its pin 940c686dd (until then translated here)
                               "Perennial.Proof.internal.bytealg.Link",
+                              # (etcd-io/etcd#22051) the stream writers' pending-byte counters:
+                              # `atomic.LoadInt64`/`AddInt64` (`=_root_.Perennial.sync.atomic.*`)
+                              "Perennial.Proof.sync.atomic.Link",
                               "Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Lemmas",
                               # (rafthttp stage 7d) the snapshot sender's: `bytes.Buffer.Write`'s
                               # axiom, net/http's errors not `errMemberRemoved`

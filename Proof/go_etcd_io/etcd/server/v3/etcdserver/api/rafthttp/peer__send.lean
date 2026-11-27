@@ -17,6 +17,10 @@ public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__Wi
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Bool
+public import Spec.google_golang_org.protobuf.proto.SizeMessage
+public import Perennial.Spec.sync.atomic.AddInt64
+public import Perennial.Spec.sync.atomic.LoadInt64
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Writer
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 
 @[expose] public section
@@ -39,7 +43,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assump
 
 set_option hygiene false in
 /-- The drop: `ReportUnreachable`, not a snapshot, the log, `sentFailures` counted. -/
-local macro "send_drop" : tactic => `(tactic| (
+local macro "send_drop_body" : tactic => `(tactic| (
   haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
   haveI : go.NotInterface go.uint64 := ⟨by unfold go.uint64; trivial⟩
   (try wp_auto)
@@ -90,6 +94,23 @@ local macro "send_drop" : tactic => `(tactic| (
   iapply HΦ; itrivial))
 
 set_option hygiene false in
+/-- (etcd-io/etcd#22051) The full channel's drop: the message's size given back to the stream
+writer's pending-byte counter (when it was added to one: `Hpbo`), then the drop. -/
+local macro "send_drop" : tactic => `(tactic| (
+  (try wp_auto)
+  (try (wp_if_destruct
+        rotate_left
+        ihave #Hpbc := Hpbo
+        icases Hpbc with (%Hnull | #Hpa)
+        · exfalso; simp_all
+        wp_apply hSize.1 ml _ _ _ st $$ [] as %sz2 -
+        · iframe #
+        (try wp_auto)
+        wp_apply wp_swPend_add hAdd _ _ $$ [] as %_ -
+        · iframe #))
+  all_goals send_drop_body))
+
+set_option hygiene false in
 /-- `select { case writec <- m: default: drop }` on the bag `Hb` of `V`-payloads, `Hpay` the
 message's. -/
 local macro "send_sel" : tactic => `(tactic| (
@@ -113,6 +134,44 @@ local macro "send_sel" : tactic => `(tactic| (
     · iapply BigAndL.bigAndL_nil.2; itrivial
   · send_drop))
 
+set_option hygiene false in
+/-- The three channels `pick` gives, each sent on. -/
+local macro "send_cases" : tactic => `(tactic| (
+  icases Hwc with (⟨%γ, #Hb, %Hty⟩ | ⟨%γ, #Hb⟩ | ⟨%γ, #Hb⟩)
+  · ihave Hpay := swMsg_v2_of_peerMsg Rh lid pid ml st Hst Hty $$ Hm Hbd HP HO
+    send_sel
+  · ihave Hpay : swMsg Rh .message lid pid ml $$ [HO]
+    · iapply swMsg_message_of_peerMsg
+      iunfold peerMsg; iexists st; iframe; iframe #; ipureintro; exact Hst
+    send_sel
+  · ihave Hpay : pipeMsg Rh pid ml $$ [HO]
+    · iapply pipeMsg_of_peerMsg
+      iunfold peerMsg; iexists st; iframe; iframe #; ipureintro; exact Hst
+    send_sel))
+
+set_option hygiene false in
+/-- (etcd-io/etcd#22051) The byte limit, on a stream writer's pending-byte counter `Hpbo` (none for
+the pipeline): over it, the drop; under it, the message's size added, then the send. -/
+local macro "send_pend" : tactic => `(tactic| (
+  (try wp_auto)
+  wp_if_destruct
+  · send_cases
+  · ihave #Hpbc := Hpbo
+    icases Hpbc with (%Hnull | #Hpa)
+    · exfalso; simp_all
+    wp_apply hSize.1 ml _ _ _ st $$ [] as %sz -
+    · iframe #
+    (try wp_auto)
+    wp_apply wp_swPend_load hLoad _ $$ [] as %pv -
+    · iframe #
+    (try wp_auto)
+    wp_if_destruct
+    · send_drop_body
+    · (try wp_auto)
+      wp_apply wp_swPend_add hAdd _ _ $$ [] as %_ -
+      · iframe #
+      send_cases))
+
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 4000000 in
 theorem rafthttp.peer.send.wp_proof
@@ -128,7 +187,10 @@ theorem rafthttp.peer.send.wp_proof
     (hWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
-    (hZBool : zap.Bool.spec (GF := GF) (hG := hG)) :
+    (hZBool : zap.Bool.spec (GF := GF) (hG := hG))
+    (hSize : proto.SizeMessage.spec (GF := GF) (hG := hG))
+    (hLoad : sync.atomic.LoadInt64.spec (GF := GF) (hG := hG))
+    (hAdd : sync.atomic.AddInt64.spec (GF := GF) (hG := hG)) :
     rafthttp.peer.send.spec (GF := GF) (hG := hG) := by
   intro Rh lid pid γd R p ml
   wp_start as ⟨#Hp, Hpm⟩
@@ -138,8 +200,8 @@ theorem rafthttp.peer.send.wp_proof
   ihave #Hp' := Hp
   iunfold peerOk at Hp'
   icases Hp' with ⟨%lg, %ps, %pk, %cw2, %cw1, %pl, %ss, %cr2, %cr1, %r, %rc, %pc, #Hlg, #Hlgz,
-    #Hlid, #Hpid, #Hr, #Hraft, #Hps, #Hpsok, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    #Hmu⟩
+    #Hlid, #Hpid, #Hr, #Hraft, #Hps, #Hpsok, -, -, #Hw2p, #Hsf2, #Hw1p, #Hsf1, -, -, -, -, -, -,
+    -, -, -, -, -, -, #Hmu⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   iunfold peerMsg at Hpm
   icases Hpm with ⟨%st, #Hm, #Hbd, #HP, HO, %Hst⟩
@@ -168,17 +230,31 @@ theorem rafthttp.peer.send.wp_proof
   iunfold netRaftOk at Hraft
   icases Hraft with ⟨%ri, %Hri, -, -, #HRU, -⟩
   subst Hri
-  icases Hwc with (⟨%γ, #Hb, %Hty⟩ | ⟨%γ, #Hb⟩ | ⟨%γ, #Hb⟩)
-  · ihave Hpay := swMsg_v2_of_peerMsg Rh lid pid ml st Hst Hty $$ Hm Hbd HP HO
-    send_sel
-  · ihave Hpay : swMsg Rh .message lid pid ml $$ [HO]
-    · iapply swMsg_message_of_peerMsg
-      iunfold peerMsg; iexists st; iframe; iframe #; ipureintro; exact Hst
-    send_sel
-  · ihave Hpay : pipeMsg Rh pid ml $$ [HO]
-    · iapply pipeMsg_of_peerMsg
-      iunfold peerMsg; iexists st; iframe; iframe #; ipureintro; exact Hst
-    send_sel
+  -- (etcd-io/etcd#22051) the counter of the writer `pick` named (`streamAppV2`, `streamMsg`; none
+  -- for the pipeline)
+  ihave #Hpe2 := swFixed_pend _ _ _ _ _ _ $$ Hsf2
+  ihave #Hpe1 := swFixed_pend _ _ _ _ _ _ $$ Hsf1
+  ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
+  ihave #Hpp : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
+  · iPkgInit
+  (try wp_auto)
+  wp_if_destruct
+  · ihave #Hpbo : iprop(⌜cw2.[rafthttp.streamWriter, go!"pendingBytes"] = null⌝ ∨
+        swPendAt (cw2.[rafthttp.streamWriter, go!"pendingBytes"])) $$ []
+    · iright; iexact Hpe2
+    send_pend
+  · (try wp_auto)
+    wp_if_destruct
+    · ihave #Hpbo : iprop(⌜cw1.[rafthttp.streamWriter, go!"pendingBytes"] = null⌝ ∨
+          swPendAt (cw1.[rafthttp.streamWriter, go!"pendingBytes"])) $$ []
+      · iright; iexact Hpe1
+      send_pend
+    · ihave #Hpbo : iprop(⌜(null : Loc) = null⌝ ∨ swPendAt null) $$ []
+      · ileft; ipureintro; rfl
+      -- the pipeline: no counter (`pendingBytes` nil, its checks decided)
+      (try wp_auto)
+      send_cases
 
 end proof
 

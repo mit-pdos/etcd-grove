@@ -875,7 +875,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h158 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h143, h56, h1, h25, h8, h59, h149, h46, h22, h126, h50, h89, h124, h55, h152, h153, h129, h100, h141, h154, h7, h155, h147, h26, h31, h156, h157, h123, h78, h49, h57, True.intro⟩
+    exact ⟨h143, h56, h1, h25, h8, h59, h149, h46, h22, h126, h50, h89, h124, h55, h152, h153, h129, h100, h141, h154, h7, h2, h155, h147, h26, h31, h156, h157, h123, h78, h49, h57, True.intro⟩
   have h159 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

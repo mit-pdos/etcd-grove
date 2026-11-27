@@ -14,6 +14,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peerStatus_
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.WriterRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport
 public import Spec.google_golang_org.protobuf.proto.SizePb
+public import Perennial.Spec.sync.atomic.AddInt64
 public import Spec.google_golang_org.protobuf.proto.ClonePb
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetTo
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
@@ -198,6 +199,15 @@ local macro "run_msg" : tactic => `(tactic| (
   ihave #Hbd' := Hbd
   iunfold msgSzC at Hbd'
   icases Hbd' with ⟨%cm, #Hcm, %Hcmb⟩
+  -- (etcd-io/etcd#22051) the message's size taken off the writer's pending-byte counter
+  (try wp_auto)
+  have wpS0 := hSize pbMessageC pbMessageC_reg ml cm
+  simp only [pbMessageC_ty, pbMessageC_roC, pbMessageC_size] at wpS0
+  wp_apply wpS0 $$ [] as %n0 -
+  · iexact Hcm
+  (try wp_auto)
+  wp_apply wp_swPend_add hAdd _ _ $$ [] as %_ -
+  · iframe #
   ihave #Hbd := msgSzC_mono (Sz' := True ∧ ¬isHB st.msg) (fun h => h.1) _ _ $$ Hbd
   iunfold swLive at Hlive
   icases Hlive with ⟨%wi, %a, %R, %γk, %γw, %fr, %s, %Hfl, HencO, Hrw, %Hc, #Hfs, #Hreg, %HR3, Hclr⟩
@@ -510,7 +520,8 @@ theorem rafthttp.streamWriter.run.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hNewTicker : time.NewTicker.spec (GF := GF) (hG := hG))
-    (hTickStop : time.Ticker.Stop.spec (GF := GF) (hG := hG)) :
+    (hTickStop : time.Ticker.Stop.spec (GF := GF) (hG := hG))
+    (hAdd : sync.atomic.AddInt64.spec (GF := GF) (hG := hG)) :
     rafthttp.streamWriter.run.spec (GF := GF) (hG := hG) := by
   intro Rh ty lid pid Rr cw mc
   wp_start as ⟨#Hf, Hrun, Hdone⟩
@@ -518,8 +529,10 @@ theorem rafthttp.streamWriter.run.wp_proof
   iunfold swFixed at Hf'
   icases Hf' with ⟨%lg, %ps, %fs, %r, %γd, %cc, %sc, %dc, %γc, %γs, %γdn, #Hlg, #Hlgz, #Hlid,
     #Hpid, #Hps, #Hpsok, #Hfs, %Hfsnn, #Hfsi, #Hr, #Hraft, #Hmu, #Hcc, #Hcbag, #Hsc, #Hstop, #Hdc,
-    #Hdunk⟩
+    #Hdunk, #Hpend⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
+  ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, #Hhb, -, -, -, -, -, -, -, -, -, -, ⟨%vSB, #HSB, %HSBl⟩, ⟨%vSF, #HSF, %HSFl⟩, -, -,
