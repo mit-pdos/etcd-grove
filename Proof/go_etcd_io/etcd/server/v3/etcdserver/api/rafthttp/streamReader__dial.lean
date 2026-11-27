@@ -28,6 +28,9 @@ public import Spec.fmt.ErrorfPlain
 public import Proof.github_com.Masterminds.semver.v3.Simple
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.IDStr
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__getPeerVersion
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__setPeerVersion
+public import Spec.go_etcd_io.etcd.api.v3.version.VersionForPeer
 
 @[expose] public section
 
@@ -291,7 +294,10 @@ theorem rafthttp.streamReader.dial.wp_proof
     (hDebug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
-    (hZError : zap.Error.spec (GF := GF) (hG := hG)) :
+    (hZError : zap.Error.spec (GF := GF) (hG := hG))
+    (hGetPV : rafthttp.Transport.getPeerVersion.spec (GF := GF) (hG := hG))
+    (hSetPV : rafthttp.Transport.setPeerVersion.spec (GF := GF) (hG := hG))
+    (hVFP : version.VersionForPeer.spec (GF := GF) (hG := hG)) :
     rafthttp.streamReader.dial.spec (GF := GF) (hG := hG) := by
   intro Rh lid pid γd cr ty Hmem Hnp
   wp_start as ⟨#Hf, #Hd⟩
@@ -304,7 +310,7 @@ theorem rafthttp.streamReader.dial.wp_proof
   icases Hd with ⟨#Hcfg, %ec, #Herrc⟩
   iunfold srCfg at Hcfg
   icases Hcfg with ⟨%rl, %pk, %tr', %urls, %uvs, %cid, %rt, %ec', #Htyp, -, -, #Hpk, #Hpick,
-    #Htr2, #Hurls, #Huvs, #Hcid, #Hrtf, #Hrt, -, ⟨%lidT, #HtrID, %Hturls⟩, #Hreg, #Hpreg, #HPfx⟩
+    #Htr2, #Hurls, #Huvs, #Hcid, #Hrtf, #Hrt, -, ⟨%lidT, #HtrID, %Hturls⟩, #Hreg, #Hpreg, #HPfx, #Hpv⟩
   icombine Htr Htr2 gives %Htreq
   subst Htreq
   icombine Hlid HtrID gives %Hlideq
@@ -372,6 +378,11 @@ theorem rafthttp.streamReader.dial.wp_proof
   iunfold http.reqOwn at Hreq
   icases Hreq with ⟨%hm, #HHm, Hho, Hrest⟩
   req_set
+  -- (etcd-io/etcd#20915) the version header for the peer: `Version` whatever its version
+  wp_apply hGetPV _ pid $$ [] as %pv #Hpvv
+  · iframe #
+  wp_apply hVFP pv $$ []
+  · iframe #; iunfold semverPtrOk at Hpvv; iexact Hpvv
   req_set
   req_set
   req_set
@@ -472,6 +483,10 @@ theorem rafthttp.streamReader.dial.wp_proof
     rotate_left
     · exact absurd Hvh Hn.1
     obtain ⟨rfl, Hrv⟩ := Hc
+    (try wp_auto)
+    -- (etcd-io/etcd#20915) the peer's version recorded: read-only
+    wp_apply hSetPV _ pid rv $$ []
+    · iframe #; iunfold semverPtrOk; iright; iexists xrv; iexact Hxrv
     (try wp_auto)
     ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
     · iPkgInit

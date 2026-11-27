@@ -4878,3 +4878,26 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   #(discard.mk)`; raft's initializer, which loads it, is unaffected), and specs of `discard.Write`,
   `WriteString` and `ReadFrom` (`Write` returns `(len p, nil)` and reads nothing of `p`).
 - **Status.** Open.
+
+## `sync.Map` has no model: its `internal/sync.HashTrieMap` field is an axiomatized type (2026-11-27, pr-nocrash/etcd-20915)
+
+- **Limitation.** Perennial translates `sync.Map`'s struct (`_ noCopy; m internal/sync.HashTrieMap[any,
+  any]`) but not `internal/sync` beyond `Mutex` (`Code/internal/sync.toml`), so `HashTrieMap` is an
+  axiomatized type whose generated `TypedPointsto` and `IntoValTypedUnderlying` instances are
+  `sorry -- axiomatized type` (`GeneratedProof/internal/sync.lean`), and `Load`/`Store`/`Delete` are
+  names only. Any Go struct with a `sync.Map` field inherits the `sorry` through its own generated
+  instances: a proof that allocates it (`&T{...}`) or holds its whole points-to reaches them.
+- **Who needs it.** etcd-io/etcd#20915 adds `peerVersions sync.Map` to rafthttp's `Transport`
+  (`NewServer`'s literal, `Transport.Start`'s `t ↦ tv`): over that PR `etcd_safe_nocrash`'s trust base
+  gains `sorry HashTrieMap_typed_pointsto` and `sorry HashTrieMap_into_val_typed`
+  (`notes/pr-nocrash/etcd-20915.md`; branch `pr-nocrash/etcd-20915`, not landed).
+- **Workaround here.** None that keeps the `sorry` out (a local instance cannot replace the one the
+  generated `Transport` instance was elaborated with). The branch states the map's methods as
+  trust-boundary axioms (`Proof/sync/MapDefs.lean`, `Spec/sync/Map__{Load,Store,Delete}.lean`: an opaque
+  `sync.mapOk l P`, made from the whole zero map, every value satisfying `P`).
+- **Proposed change.** A Go model of `sync.Map` in Perennial's overlay (`goose/model/overlay/sync`, as
+  `Pool` has one): a `Mutex` and a `map[any]any`, with `Load`/`Store`/`Delete`/`LoadOrStore`/`Range`
+  translated, so the struct has no axiomatized field, and specs over a ghost map with keys of
+  comparable dynamic type (Perennial's `MapKeys` for interface keys covers only `nil` and pointers
+  today: integer-typed interface keys need an instance too).
+- **Status.** Open; not started.

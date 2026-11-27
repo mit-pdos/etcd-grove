@@ -66,7 +66,9 @@ def srCfg (Rh : RaftHttp GF) (pid : w64) (ty : StreamTy) (cr : Loc) : IProp GF :
     (∃ lidT : w64, tr.[rafthttp.Transport, go!"ID"] ↦□ lidT ∗ ⌜trURLsOk Rh lidT uvs⌝) ∗
     streamRegInv Rh ∗ pipeReg Rh pid ∗
     -- (stage 5e-3) the stream endpoints' prefix, `streamType.endpoint`'s premise (stage 6)
-    globalAddr rafthttp.RaftStreamPrefix ↦□ go!"/raft/stream")
+    globalAddr rafthttp.RaftStreamPrefix ↦□ go!"/raft/stream" ∗
+    -- (etcd-io/etcd#20915) the transport's peers' versions (`getPeerVersion`'s, `setPeerVersion`'s)
+    peerVersionsOk tr)
 
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 4096 in

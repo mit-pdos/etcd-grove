@@ -91,6 +91,9 @@ noncomputable def LessThan [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def Equal [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/api/v3/version.Equal"
 
+noncomputable def VersionForPeer [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/api/v3/version.VersionForPeer"
+
 /-- go: version.go:54:6 -/
 noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -203,6 +206,38 @@ noncomputable def LessThan.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- VersionForPeer returns the version string to use in the X-Server-Version header
+    when communicating with a peer. Peers older than v3.8 use github.com/coreos/go-semver
+    which does not accept a leading "v" prefix and will panic when parsing it.
+    If the peer version is unknown (nil) or less than v3.8, the "v" prefix is stripped.
+
+    go: version.go:96:6 -/
+noncomputable def VersionForPeer.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "peerVer"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "peerVer" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "peerVer"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (GlobalVarAddr Version))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "peerVer")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Val UntypedNil)))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GlobalVarAddr V3_8))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty) go!"LessThan"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Var "peerVer"))) (Var "$a0"))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (GlobalVarAddr Version))) (Val #())))
+  (Let "$a1" (Val #(go!"v"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strings.TrimPrefix []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.api.v3.version where
   pkgImportedPkgs := [pkg_id.fmt, pkg_id.strings, pkg_id.github_com.Masterminds.semver.v3]
@@ -454,6 +489,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   «init.0_unfold» : FuncUnfold init.«0» [] init.«0».impl
   Cluster_unfold : FuncUnfold Cluster [] Cluster.impl
   LessThan_unfold : FuncUnfold LessThan [] LessThan.impl
+  VersionForPeer_unfold : FuncUnfold VersionForPeer [] VersionForPeer.impl
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_semver_Assumption : _root_.Perennial.github_com.Masterminds.semver.v3.Assumptions
@@ -462,6 +498,7 @@ attribute [instance] Assumptions.Versions_instance
   Assumptions.«init.0_unfold»
   Assumptions.Cluster_unfold
   Assumptions.LessThan_unfold
+  Assumptions.VersionForPeer_unfold
   Assumptions.import_fmt_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_semver_Assumption

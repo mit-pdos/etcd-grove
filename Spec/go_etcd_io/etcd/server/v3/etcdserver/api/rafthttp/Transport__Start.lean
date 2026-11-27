@@ -52,7 +52,8 @@ abbrev rafthttp.Transport.Start.spec : Prop :=
       zapLoggerOk tv.Logger' ∗
       ⌜tv.ServerStats' ≠ null ∧ tv.LeaderStats' ≠ null ∧
         tv.mu' = zero_val _root_.Perennial.sync.RWMutex ∧ γn.dir tv.ID' ≠ [] ∧ L.Nodup ∧
-        trURLsOk (netRh γn) tv.ID' uvs ∧ transport.tlsEmpty tv.TLSInfo'⌝ ∗
+        trURLsOk (netRh γn) tv.ID' uvs ∧ transport.tlsEmpty tv.TLSInfo' ∧
+        tv.peerVersions' = zero_val _root_.Perennial.sync.Map⌝ ∗
       tv.URLs' ↦*□ uvs ∗ □ netRaftOk γn tv.ID' γd R tv.Raft' ∗
       snap.isSnapshotter tv.Snapshotter' sd ∗
       inv snapDirN (snapDirInv sd γd γn.N.img Rm) ∗ netHttpOk γn tv.ID' ∗

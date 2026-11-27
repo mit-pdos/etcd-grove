@@ -13,6 +13,7 @@ public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Logger__Warn
 public import Spec.go_uber_org.zap.String
+public import Spec.sync.Map__Delete
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 
 @[expose] public section
@@ -92,6 +93,7 @@ theorem rafthttp.Transport.removePeer_core
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
+    (hDelete : sync.Map.Delete.spec (GF := GF) (hG := hG))
     (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) (γs : GName)
     (L : List w64) (pm rm : Loc) (PM : GMap w64 GoInterface) (RM : GMap w64 Loc)
     (T : List w64) (id : w64) :
@@ -108,7 +110,7 @@ theorem rafthttp.Transport.removePeer_core
   iunfold trFixed at Htr'
   icases Htr' with ⟨%lg, %ls, %ss0, %turls, %tuvs, %cid, %r, %ec, %srt, %prt, %drf, %ppr, %spr,
     #Hlg, #Hlgz, #Hlid, #HtURLs, #Htuvs, #Hcid, #Hr, #Hraft, #Hec, #Hsrt, #Hsrtok, #Hprt, #Hprtok,
-    #Hdrf, #Hls, %Hlsnn, #Hss, %Hssnn, #HssI, #Hppr, #Hspr, #Hreg, #Hpreg, #HPfx, %HmemU, #HrPool⟩
+    #Hdrf, #Hls, %Hlsnn, #Hss, %Hssnn, #HssI, #Hppr, #Hspr, #Hreg, #Hpreg, #HPfx, %HmemU, #HrPool, #HpvT⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   obtain ⟨Hmem, Hturls⟩ := HmemU
   iunfold trProbers at Hprb
@@ -126,6 +128,14 @@ theorem rafthttp.Transport.removePeer_core
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   wp_auto_lc 1
+  -- (etcd-io/etcd#20915) `t.peerVersions.Delete(id)`
+  ihave #Hsyn : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
+  · iPkgInit
+  iunfold peerVersionsOk at HpvT
+  wp_apply hDelete _ _ go_etcd_io.etcd.client.pkg.v3.types.ID.ty id
+      (by exact go.IsUnderlying.is_underlying) $$ []
+  · iframe #
+  (try wp_auto)
   wp_apply wp_map_lookup2 $$ [$Hpm] as Hpm
   (try wp_auto)
   cases hp : PM !! id with
@@ -210,6 +220,7 @@ theorem rafthttp.Transport.RemovePeer_core
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
+    (hDelete : sync.Map.Delete.spec (GF := GF) (hG := hG))
     (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) (γs γr : GName)
     (L : List w64) (rs : trIds) (id : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
@@ -240,7 +251,7 @@ theorem rafthttp.Transport.RemovePeer_core
   icases Hpm with (⟨%Hpn, -⟩ | Hpm)
   · exact absurd Hpn Hpmnn
   (try wp_auto)
-  wp_apply (rafthttp.Transport.removePeer_core hPeerStop hIDStringPtr hInfo hWarn hZString Rh t lid
+  wp_apply (rafthttp.Transport.removePeer_core hPeerStop hIDStringPtr hInfo hWarn hZString hDelete Rh t lid
       γd R γs L pm rm PM RM T id) $$ [Hp Hpm Hg Hts] as ⟨Hp, Hpm, Hg, Hts⟩
   · iframe; iframe #
   (try wp_auto)
@@ -280,6 +291,7 @@ theorem rafthttp.Transport.RemoveAllPeers_core
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
+    (hDelete : sync.Map.Delete.spec (GF := GF) (hG := hG))
     (Rh : RaftHttp GF) (t : Loc) (lid : w64) (γd : GName) (R : IProp GF) (γs γr : GName)
     (L : List w64) (rs : trIds) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp ∗
@@ -331,7 +343,7 @@ theorem rafthttp.Transport.RemoveAllPeers_core
     have hdrop : keys.drop i = key :: keys.drop (i + 1) := by
       rw [List.drop_eq_getElem_cons hlt, hget]
     (try wp_auto)
-    wp_apply (rafthttp.Transport.removePeer_core hPeerStop hIDStringPtr hInfo hWarn hZString Rh t
+    wp_apply (rafthttp.Transport.removePeer_core hPeerStop hIDStringPtr hInfo hWarn hZString hDelete Rh t
         lid γd R γs L pm rm m' RM T key) $$ [Hp Hpm Hg Hts] as ⟨Hp, Hpm, Hg, Hts⟩
     · iframe; iframe #
     (try wp_auto)

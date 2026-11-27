@@ -1,0 +1,46 @@
+{
+ "pr": 20915,
+ "outcome": "stuck",
+ "branch": "pr-nocrash/etcd-20915",
+ "fork_branch": "pr-20915-nocrash-goose-lean",
+ "start_utc": "2026-11-27T22:40:54Z",
+ "end_utc": "2026-11-27T23:30:00Z",
+ "vm_builds": 4,
+ "vm_build_seconds": 1003,
+ "lean_files_changed": 42,
+ "lean_lines_added": 793,
+ "lean_lines_removed": 48,
+ "go_conflicts": 9,
+ "theorem_axioms_unchanged": false,
+ "functions_reproved": [
+  "version.VersionForPeer (new)",
+  "rafthttp.Transport.getPeerVersion (new)",
+  "rafthttp.Transport.setPeerVersion (new)",
+  "rafthttp.createPostRequest",
+  "rafthttp.pipeline.post",
+  "rafthttp.snapshotSender.send",
+  "rafthttp.streamReader.dial",
+  "rafthttp.streamHandler.ServeHTTP",
+  "rafthttp.Transport.removePeer (RemovePeer, RemoveAllPeers)",
+  "rafthttp.Transport.Start"
+ ],
+ "spec_changes": [
+  "rafthttp.createPostRequest: new parameter sv (header value), unconstrained",
+  "rafthttp.Transport.Start: premise tv.peerVersions' = zero_val sync.Map",
+  "trFixed/pipeSenderOk/pipeFixed/snapSenderOk/srCfg: + peerVersionsOk tr"
+ ],
+ "new_axioms": [
+  "sync.Map.Load.wp_proof",
+  "sync.Map.Store.wp_proof",
+  "sync.Map.Delete.wp_proof",
+  "sync.mapOk_persistent",
+  "sync.mapOk_alloc",
+  "opaque sync.mapOk"
+ ],
+ "axioms_rereviewed": [
+  "etcd_dist.NewServer_dist.wp_proof: still true",
+  "etcd_dist.PeerServe_dist.wp_proof: still true",
+  "etcd_dist.NewPeerHandler_dist.wp_proof: unaffected"
+ ],
+ "summary": "All changed functions re-proved and full lake build green, but Transport's new sync.Map field brings Perennial's axiomatized internal/sync.HashTrieMap instances (two sorry) into etcd_safe_nocrash's trust base; needs a Perennial sync.Map model. Collection check fails; baseline not updated."
+}

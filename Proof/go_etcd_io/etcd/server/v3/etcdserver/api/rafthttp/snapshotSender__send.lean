@@ -8,6 +8,8 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__send
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__post
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__getPeerVersion
+public import Spec.go_etcd_io.etcd.api.v3.version.VersionForPeer
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.createSnapBody
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.createPostRequest
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.urlPicker__pick
@@ -145,7 +147,9 @@ theorem rafthttp.snapshotSender.send.wp_proof
     (hNE : netErrNotRemoved_spec (GF := GF))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Since : time.Since.spec (GF := GF) (hG := hG))
-    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
+    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
+    (hGetPV : rafthttp.Transport.getPeerVersion.spec (GF := GF) (hG := hG))
+    (hVFP : version.VersionForPeer.spec (GF := GF) (hG := hG)) :
     rafthttp.snapshotSender.send.spec (GF := GF) (hG := hG) := by
   intro Rh pid s m ml rc
   wp_start as ⟨#Hs, #Hmsg, Hb⟩
@@ -156,7 +160,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
   iunfold snapSenderOk at Hs'
   icases Hs' with ⟨%tr, %pk, %ps, %r, %ec, %sc, %γs, %lg, %urls, %uvs, %lid, %cid, %rt, %γd, %Rr,
     #Hfrom, #Hto, #Hcid, #Htr, #Hpk, #Hps, #Hr, #Hec, #Hsc, #Hlg, #Hlgz, #Hurls, #Huvs, #Hrtf,
-    #Hrt, #Hpick, #Hpst, #Hraft, #Hstop, #Hreg, %Hmem, %Hturls⟩
+    #Hrt, #Hpick, #Hpst, #Hraft, #Hstop, #Hreg, %Hmem, %Hturls, #Hpv⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   ihave ⟨#HfM, ⟨%tsz, #HfT, %Htsz⟩, %rd, %ri, #HfR, %Hrd, #Hwrap, #Hclose⟩ := hFields m ml rc $$ Hmsg
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
@@ -179,8 +183,16 @@ theorem rafthttp.snapshotSender.send.wp_proof
   (try wp_auto)
   wp_apply hPick pk (peerURL Rh pid) $$ [$Hpick] as %u %Hu
   (try wp_auto)
+  -- (etcd-io/etcd#20915) the version header for the peer: `Version` whatever its version
+  ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
+  · iPkgInit
+  wp_apply hGetPV tr pid $$ [] as %pv #Hpvv
+  · iframe #
+  wp_apply hVFP pv $$ []
+  · iframe #; iunfold semverPtrOk at Hpvv; iexact Hpvv
+  (try wp_auto)
   wp_apply hCreate lg u go!"/raft/snapshot" _ (.stream (snapPre bs) (snapPhi bs (fun t => backend.boltImage t D)))
-      _ urls uvs lid cid Hlgnn Hu.1 rfl Hturls.fit $$ [Hbody $Huvs] as %req ⟨%hdrs, Hreq, Hstr, %Hfrom⟩
+      _ urls uvs lid cid go!"3.8.0-alpha.0" Hlgnn Hu.1 rfl Hturls.fit $$ [Hbody $Huvs] as %req ⟨%hdrs, Hreq, Hstr, %Hfrom⟩
   · unfold http.bodyHas; iexact Hbody
   (try wp_auto)
   wp_apply hBytes as %ssz -

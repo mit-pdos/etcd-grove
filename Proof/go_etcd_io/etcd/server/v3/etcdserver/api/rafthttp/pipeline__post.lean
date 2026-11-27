@@ -7,6 +7,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__p
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.urlPicker__pick
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.urlPicker__unreachable
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.createPostRequest
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__getPeerVersion
+public import Spec.go_etcd_io.etcd.api.v3.version.VersionForPeer
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.checkPostResponse
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.waitSchedule
 public import Spec.context.WithCancelBackground
@@ -47,13 +49,15 @@ theorem rafthttp.pipeline.post.wp_proof
     (hClose : ∀ H : http.HttpNet GF, http.RespClose_spec H)
     (hWithCancel : context.WithCancelBackground.spec (GF := GF) (hG := hG))
     (hBackground : context.Background.spec (GF := GF) (hG := hG))
-    (hIs : errors.Is.spec (GF := GF) (hG := hG)) :
+    (hIs : errors.Is.spec (GF := GF) (hG := hG))
+    (hGetPV : rafthttp.Transport.getPeerVersion.spec (GF := GF) (hG := hG))
+    (hVFP : version.VersionForPeer.spec (GF := GF) (hG := hG)) :
     rafthttp.pipeline.post.spec (GF := GF) (hG := hG) := by
   intro Rh p to d bs st Hw Hwe Hto Hns Hrs
   wp_start as ⟨#Hs, Hd, #HP, HO⟩
   iunfold pipeSenderOk at Hs
   icases Hs with ⟨%tr, %pk, %sc, %ec, %γs, %lg, %urls, %uvs, %lid, %cid, %rt, #Htr, #Hpk, #Hsc, #Hec,
-    #Hto, #Hlg, #Hlgz, #Hurls, #Huvs, #Hlid, #Hcid, #Hrtf, #Hrt, #Hpick, #Hstop, #Hreg, %Hmem, %Hturls⟩
+    #Hto, #Hlg, #Hlgz, #Hurls, #Huvs, #Hlid, #Hcid, #Hrtf, #Hrt, #Hpick, #Hstop, #Hreg, %Hmem, %Hturls, #Hpv⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -64,7 +68,15 @@ theorem rafthttp.pipeline.post.wp_proof
   (try wp_auto)
   wp_apply hNewBuffer d bs $$ [$Hd] as %bf Hbf
   (try wp_auto)
-  wp_apply hCreate lg u go!"/raft" _ (.fixed bs) _ urls uvs lid cid Hlgnn Hu.1 rfl Hturls.fit $$ [Hbf $Huvs]
+  -- (etcd-io/etcd#20915) the version header for the peer: `Version` whatever its version
+  ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
+  · iPkgInit
+  wp_apply hGetPV tr to $$ [] as %pv #Hpvv
+  · iframe #
+  wp_apply hVFP pv $$ []
+  · iframe #; iunfold semverPtrOk at Hpvv; iexact Hpvv
+  (try wp_auto)
+  wp_apply hCreate lg u go!"/raft" _ (.fixed bs) _ urls uvs lid cid go!"3.8.0-alpha.0" Hlgnn Hu.1 rfl Hturls.fit $$ [Hbf $Huvs]
     as %req ⟨%hdrs, Hreq, Hstr, %Hfrom⟩
   · rw [http.bodyHas_fixed]; iexact Hbf
   wp_apply (chan.wp_make2 (V := Unit) (W64 1))
