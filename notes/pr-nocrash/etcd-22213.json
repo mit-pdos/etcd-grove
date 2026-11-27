@@ -1,0 +1,5 @@
+{"pr": 22213, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-22213", "fork_branch": "pr-22213-nocrash-goose-lean",
+ "start_utc": "2026-11-27T18:21:54Z", "end_utc": "2026-11-27T18:34:10Z", "vm_builds": 1, "vm_build_seconds": 621,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "go_conflicts": 0,
+ "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "spec_changes": [], "functions_reproved": [],
+ "summary": "Backport of #21422; the fork's pin d26dd5da6 already contains both cherry-picked commits (b35f739fa, 3d7833c26), so git apply -3 changes nothing, retranslation updates 0 files, the full build is green and the etcd-dist collection check passes with no Lean change."}
