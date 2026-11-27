@@ -2295,7 +2295,7 @@ theorem EtcdServer.wp_FirstCommitInTermNotify :
 
 theorem EtcdServer.wp_ForceSnapshot :
     EtcdServer.ForceSnapshot.spec (GF := GF) (hG := hG) :=
-  EtcdServer.ForceSnapshot.wp_proof
+  EtcdServer.ForceSnapshot.wp_proof EtcdServer.wp_Backend backend.backend.wp_ForceCommit
 
 theorem EtcdServer.wp_GoAttach :
     EtcdServer.GoAttach.spec (GF := GF) (hG := hG) :=
@@ -3131,7 +3131,7 @@ theorem wp_verifyConsistentIndexIsLatest :
 
 theorem EtcdServer.wp_snapshot [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) :=
-  EtcdServer.snapshot.wp_proof EtcdServer.wp_Logger EtcdServer.wp_MemberID types.ID.wp_String EtcdServer.wp_KV mvcc.api.mvccApi_shapes_law MemoryStorage.wp_CreateSnapshot errors.wp_Is consistentIndex.wp_ConsistentIndex wp_verifyConsistentIndexIsLatest raftpb.SnapshotMetadata.wp_GetIndex zap.Logger.wp_Info zap.wp_Uint64 zap.wp_String zap.wp_Bool
+  EtcdServer.snapshot.wp_proof EtcdServer.wp_Logger EtcdServer.wp_MemberID types.ID.wp_String EtcdServer.wp_KV mvcc.api.mvccApi_shapes_law MemoryStorage.wp_CreateSnapshot errors.wp_Is consistentIndex.wp_ConsistentIndex wp_verifyConsistentIndexIsLatest raftpb.SnapshotMetadata.wp_GetIndex zap.Logger.wp_Info zap.wp_Uint64 zap.wp_String
 
 theorem EtcdServer.wp_compactRaftLog :
     EtcdServer.compactRaftLog.spec (GF := GF) (hG := hG) :=

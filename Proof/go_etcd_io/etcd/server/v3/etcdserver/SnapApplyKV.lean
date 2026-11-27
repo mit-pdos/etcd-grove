@@ -64,7 +64,7 @@ theorem snap_applyKV (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) 
       (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗ E.RD ∗
       srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
       dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d') ∗
-      srvBeRO d' ∗ backend.bkRPool d'.γB d'.P d'.be ∗ apply.bkRT d' ∗
+      srvBeRO d' ∗ srvWbSup d' ∗ backend.bkRPool d'.γB d'.P d'.be ∗ apply.bkRT d' ∗
       revAuth E x.log ∗
       kvAuthM on s (snapE E (snapγ γ π0 d'.γB) (metaTM d'.γB P) ci d' g d'.γB al ast lp cl d'.be) (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) st ∗
       srvWAddr s ↦□ w0 ∗
@@ -75,7 +75,7 @@ theorem snap_applyKV (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) 
         x'.crev = crevOf γr.kv A'⌝ ∗
       srvApplyKVM on s (snapE E (snapγ γ π0 d'.γB) (metaTM d'.γB P) ci d' g d'.γB al ast lp cl d'.be) ρ.wait x' st := by
   iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, #Hhk, Hlo, Hlr, Hrv, HLt, Hrdat, HRD, Hbe, Hγbe, #Hro,
-    Hpl, Hrt, Hra, Hauar, #Hw, #Hwok, HRD0⟩
+    #Hsup, Hpl, Hrt, Hra, Hauar, #Hw, #Hwok, HRD0⟩
   ihave #Hlk := leasesKnown_of_items (GF := GF) L _ hnl
   imodintro
   iexists ⟨kvModelM on γr.kv A', apply.alarmChain E.authOn false false, crevOf γr.kv A'⟩
@@ -131,7 +131,7 @@ theorem snap_applyKV (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) 
   · iunfold srvBeOwn
     iexists d'
     simp only [snapE_γbe, snapE_BkTie]
-    iframe Hbe Hγbe Hro Hpl Hrt
+    iframe Hbe Hγbe Hro Hpl Hrt Hsup
   isplitl [Hra]
   · rw [revAuth_snapE]
     iunfold revAuth at Hra

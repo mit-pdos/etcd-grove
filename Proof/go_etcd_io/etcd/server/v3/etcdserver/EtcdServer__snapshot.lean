@@ -4,8 +4,8 @@
 registry-free spec, the snapshot certified by `srv_snap_make`).
 
 The walk (`server.go:2107-2160`): with `toDisk`, the `Info` log (the member id's string, the
-applied and disk snapshot indices, `SnapshotCount`, `forceDiskSnapshot`), `forceDiskSnapshot :=
-false`, `s.KV().Commit()` (its contract); `CreateSnapshot(ep.appliedi, ep.confState, nil)`, its
+applied and disk snapshot indices, `SnapshotCount`; etcd-io/etcd#21574 dropped `forceDiskSnapshot`, its
+field and its reset), `s.KV().Commit()` (its contract); `CreateSnapshot(ep.appliedi, ep.confState, nil)`, its
 snapshot certified first (`srv_snap_make`: registered in the cluster's registry, so valid):
 `ErrSnapOutOfDate` returns (`errors.Is` of a leaf error), any other error is not returned, so the
 `Panic` is dead; `ep.memorySnapshotIndex := ep.appliedi`; `verifyConsistentIndexIsLatest(snap,
@@ -28,7 +28,6 @@ public import Spec.errors.Is
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.Uint64
 public import Spec.go_uber_org.zap.String
-public import Spec.go_uber_org.zap.Bool
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapCert
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyKVCore
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBuild
@@ -104,8 +103,7 @@ theorem EtcdServer.snapshot.wp_proof
     (hGI : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
-    (hStr : zap.String.spec (GF := GF) (hG := hG))
-    (hBool : zap.Bool.spec (GF := GF) (hG := hG)) :
+    (hStr : zap.String.spec (GF := GF) (hG := hG)) :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) := by
   intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn γm Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
@@ -221,7 +219,7 @@ theorem EtcdServer.snapshot.wp_proof
       · iunfold epConfState; iframe Hcs Hcsok
       ipureintro
       refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2⟩, hlc⟩
-  · -- `toDisk`: the `Info` log, `forceDiskSnapshot := false`, `KV().Commit()`
+  · -- `toDisk`: the `Info` log, `KV().Commit()` (etcd-io/etcd#21574: no `forceDiskSnapshot` any more)
     wp_apply hMID s sv.memberID $$ []
     · iframe #
     (try wp_auto)
@@ -246,8 +244,6 @@ theorem EtcdServer.snapshot.wp_proof
     wp_apply hU64 as %f2 -
     (try wp_auto)
     wp_apply hU64 as %f3 -
-    (try wp_auto)
-    wp_apply hBool as %f4 -
     (try wp_auto)
     wp_apply wp_slice_literal
     isplitr
@@ -324,7 +320,7 @@ theorem EtcdServer.snapshot.wp_proof
       iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt
       isplitl [Hd Hm Hf]
       · iunfold srvSnapState
-        iexists d, m, false
+        iexists d, m, f
         iframe Hd Hm Hf Hms Hlbi
         ipureintro; exact Hdm
       isplitl [Hcs]
@@ -478,7 +474,7 @@ theorem EtcdServer.snapshot.wp_proof
       iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt
       isplitl [Hd Hm Hf]
       · iunfold srvSnapState
-        iexists ai, ai, false
+        iexists ai, ai, f
         iframe Hd Hm Hf Hms Hlbi
         ipureintro; exact ⟨Int.le_refl _, Int.le_refl _⟩
       isplitl [Hcs]

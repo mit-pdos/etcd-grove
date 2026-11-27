@@ -625,20 +625,119 @@ instance lessorOk_persistent (lg on : Bool) (l : GoInterface) :
     Persistent (lessorOk (GF := GF) lg on l) := by
   unfold lessorOk; infer_instance
 
-/-- **The apply thread's right to `s.forceDiskSnapshot`** (D14i, 2026-10-17): what the applier's
-`ForceSnapshot` takes (`apply.isSnapshotServer`, the environment's `E.FS`). -/
+/-- **A backend's key** (strict M1, 2026-11-05): what the ghost variable `E.γbe` of the server's
+current backend records (until then mvcc's `KBReal`, countable; a `mvcc.KBReal`'s parameters hold
+functions, so its value is the backend's names and location). -/
+def bkKey (B : mvcc.KBReal) : backend.BNames × Loc := (B.γB, B.be)
+
+/-- The real backend `be` as the server's `s.be` holds it. -/
+abbrev srvBeIface (be : Loc) : GoInterface :=
+  interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be
+
+/-- **What a reader of `s.be` knows of the backend `d`** (persistent; D22 receiver epochs, S7b,
+2026-10-23): its contract at the store's late-bound writer resource and some hooks' resource
+(`backend.isBackend`), what the storage-version monitor writes it through. True of every backend
+the server ever holds, so it is kept in `s.bemu`'s lock invariant with the field (`bemuP`). -/
+def srvBeRO (d : mvcc.KBReal) : IProp GF :=
+  iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be)
+
+instance srvBeRO_persistent (d : mvcc.KBReal) : Persistent (srvBeRO (GF := GF) d) := by
+  unfold srvBeRO; infer_instance
+
+/-- (Sweep repairs 1, B4) **The server's backend's `ETCD_VERIFY` off** (`isBackend`'s; what
+`VerifyBackendConsistency` takes). -/
+theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜EtcdVerifyOff⌝ := by
+  iintro #H
+  iunfold srvBeRO at H
+  icases H with ⟨%gx, %Pk, #Hb⟩
+  iapply backend.isBackend_etcdVerifyOff $$ Hb
+
+/-- `s.bemu`'s lock invariant at fraction `q`: `s.be` at half the fraction, holding the real
+backend `d`, the current backend's ghost variable `γbe` at `d` at half the fraction, and
+`d`'s persistent facts (`srvBeRO`). (D22 receiver epochs, S7b, 2026-10-23: the other half of `s.be`
+and a quarter of `γbe` are the apply thread's, `srvBeOwn`, a quarter of `γbe` the write budget's,
+`srvWTPool`; `applySnapshot` holds all of them to swap the backend. Until then (D19i part 2) the
+other half of `s.be` was `↦□`, `NewServer`'s, so the backend was known for good, which
+`applySnapshot`'s store refutes.) (Strict M1, 2026-11-06: the backend a `mvcc.KBReal`, the ghost
+variable at its key `bkKey d`, as `srvBeOwn`.) -/
+def bemuP (s : Loc) (γbe : GName) (q : Qp) : IProp GF :=
+  iprop(∃ d : mvcc.KBReal, srvBeAddr s ↦{DFrac.own q.half} srvBeIface d.be ∗
+    dghostVar γbe (DFrac.own q.half) (bkKey d) ∗ srvBeRO d)
+
+/-- **A reader slot of `s.bemu`** at its lock invariant over the current backend's ghost variable
+`γbe` (D22 receiver epochs, S7b: the apply thread's, for `Backend` and, for `applySnapshot`, the
+lock's write side; the storage-version monitor's, `srvSVRes`). -/
+def srvBemuReaderAt (s : Loc) (γbe : GName) : IProp GF :=
+  sync.ownRWMutex (srvBemuAddr s) (bemuP s γbe)
+
+/-- **A reader slot of `s.bemu`** (for `Backend`: the quota checks' and `v3rpc.Server`'s), at
+some current backend's ghost variable. -/
+def srvBemuReader (s : Loc) : IProp GF :=
+  iprop(∃ γbe : GName, srvBemuReaderAt s γbe)
+
+/-- **The apply thread's reader slot for `ForceSnapshot`** (etcd-io/etcd#21574, 2026-11-27: until then
+`s.forceDiskSnapshot`, which the PR removes; `ForceSnapshot` is now `s.Backend().ForceCommit()`, whose
+`Backend` takes a reader slot of `s.bemu`). The flag `_f` is unused, kept so the run state's
+statements keep their shape. -/
+def srvFSR (s : Loc) (_f : Bool) : IProp GF := iprop(∃ γ : GName, srvBemuReaderAt s γ)
+
+/-- **A part of `s.be` the caller of `s.Backend()` may hold** (etcd-io/etcd#21574, 2026-11-27): none,
+or `s.be` at `v` at the fraction `dq` (the apply thread's, lent to `ForceSnapshot`: `Backend` then
+returns `v`). -/
+def srvBeAt (s : Loc) : Option (DFrac × GoInterface) → IProp GF
+  | none => iprop(True)
+  | some (dq, v) => iprop(srvBeAddr s ↦{dq} v)
+
+omit package_sem in
+/-- A part of `s.be` agrees with any other. -/
+theorem srvBeAt_agree (s : Loc) (o : Option (DFrac × GoInterface)) (dq : DFrac) (w : GoInterface) :
+    ⊢ srvBeAddr s ↦{dq} w -∗ srvBeAt (GF := GF) s o -∗
+      ⌜∀ (dq' : DFrac) (v : GoInterface), o = some (dq', v) → w = v⌝ ∗ srvBeAddr s ↦{dq} w ∗
+        srvBeAt s o := by
+  iintro Hb Ho
+  rcases o with _ | ⟨dq', v⟩
+  · iframe Hb Ho
+    ipureintro; intro dq'' v' h; cases h
+  · simp only [srvBeAt]
+    icombine Hb Ho gives %Heq
+    iframe Hb Ho
+    ipureintro; intro dq'' v' h; cases h; exact Heq
+
+/-- **The apply thread's right to `ForceSnapshot`, between entries** (D14i, 2026-10-17; since
+etcd-io/etcd#21574 a reader slot of `s.bemu`, `srvFSR`): what the apply loop threads to each
+entry, which lends it, with its part of the backend, to the applier as the environment's `E.FS`
+(`srvFSA`). -/
 def srvFS (s : Loc) : IProp GF :=
-  iprop(∃ f : Bool, structFieldRef EtcdServer go!"forceDiskSnapshot" s ↦ f)
+  iprop(∃ f : Bool, srvFSR s f)
 
 /-- **The server's backend tie** (strict M1, 2026-11-05; the chain's `E.BkTie`, persistent): the
 backend is the epoch's `B₀` (an epoch's environment is fixed: `applySnapshot` makes the next one,
 `beSucc`). -/
 def srvBkTie (B₀ : mvcc.KBReal) (B : mvcc.KBReal) : IProp GF := iprop(⌜B = B₀⌝)
 
-/-- **A backend's key** (strict M1, 2026-11-05): what the ghost variable `E.γbe` of the server's
-current backend records (until then mvcc's `KBReal`, countable; a `mvcc.KBReal`'s parameters hold
-functions, so its value is the backend's names and location). -/
-def bkKey (B : mvcc.KBReal) : backend.BNames × Loc := (B.γB, B.be)
+
+/-- **A write-back supply of the backend `d`** (persistent; etcd-io/etcd#21574, 2026-11-27): a time
+receipt buys one of its write-back tokens (`wbSupply_of_stock`, of the write budget's stock of `d`),
+what `ForceSnapshot`'s `ForceCommit` spends. -/
+def srvWbSup (d : mvcc.KBReal) : IProp GF :=
+  iprop(□ (⧗ 1 ={⊤}=∗ backend.wbTok d.γB))
+
+instance srvWbSup_persistent (d : mvcc.KBReal) : Persistent (srvWbSup (GF := GF) d) := by
+  unfold srvWbSup; infer_instance
+
+/-- **The apply thread's part of the backend lent with `ForceSnapshot`'s right** (etcd-io/etcd#21574,
+2026-11-27): at the current backend `d`, a quarter of `s.be` (from `srvBeOwn`'s half: so
+`s.Backend()` returns `d`), an eighth of the ghost variable `γbe` (from `srvBeOwn`'s quarter, which
+the loan's return agrees with), `d`'s facts, one open share of `d` (from its pool of readers) and
+`d`'s write-back supply: what `ForceCommit` on `d` takes. -/
+def srvFSP (s : Loc) (γbe : GName) : IProp GF :=
+  iprop(∃ d : mvcc.KBReal, srvBeAddr s ↦{DFrac.own (1 : Qp).half.half} srvBeIface d.be ∗
+    dghostVar γbe (DFrac.own (1 : Qp).half.half.half) (bkKey d) ∗ srvBeRO d ∗
+    backend.bOpen d.γB backend.rdOpen ∗ srvWbSup d)
+
+/-- **The applier's `E.FS`** (etcd-io/etcd#21574): the apply loop's right (`srvFS`) with the part of
+the backend each entry lends it (`srvFSP`). -/
+def srvFSA (s : Loc) (γbe : GName) : IProp GF := iprop(srvFS s ∗ srvFSP s γbe)
 
 instance srvBkTie_persistent (B₀ B : mvcc.KBReal) : Persistent (srvBkTie (GF := GF) B₀ B) := by
   unfold srvBkTie; infer_instance
@@ -672,7 +771,7 @@ and the store having no mode.) (Auth-lease S4 item 7b) No lessor window open (`E
 entry, on a copy of `E`; and (K1, F4) the apply thread's share of the store's state a quarter (`E.stq = ¼`), the
 lessor-window tie (`srvApi.winTieRes`, in `srvKVInvs`) holding the other quarter. -/
 def srvEnvOk (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) (cl : Loc) : Prop :=
-  E.FS = srvFS s ∧ E.ciC = srvCiC γ ci ∧ (E.win = none ∧ E.stq = (1 : Qp).half.half) ∧
+  E.FS = srvFSA s E.γbe ∧ E.ciC = srvCiC γ ci ∧ (E.win = none ∧ E.stq = (1 : Qp).half.half) ∧
     ∃ (γB : backend.BNames) (H : IProp GF), E.RO = srvRestOwnH E.authMode γB cl H ∧ E.RW = srvRestRWH γB H ∧
       ∃ (B : mvcc.KBReal) (al st lp : Loc), E.BkTie = srvBkTie B ∧ B.γB = γB ∧
         H = srvObjsOn al st lp cl B.be
@@ -794,28 +893,6 @@ theorem isServer_lm (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IPro
   icases Hk with ⟨-, -, -, -, -, -, %hl, -⟩
   ipureintro; exact ⟨hr, hl⟩
 
-/-- The real backend `be` as the server's `s.be` holds it. -/
-abbrev srvBeIface (be : Loc) : GoInterface :=
-  interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #be
-
-/-- **What a reader of `s.be` knows of the backend `d`** (persistent; D22 receiver epochs, S7b,
-2026-10-23): its contract at the store's late-bound writer resource and some hooks' resource
-(`backend.isBackend`), what the storage-version monitor writes it through. True of every backend
-the server ever holds, so it is kept in `s.bemu`'s lock invariant with the field (`bemuP`). -/
-def srvBeRO (d : mvcc.KBReal) : IProp GF :=
-  iprop(∃ (gx : GName) (Pk : IProp GF), backend.isBackend d.γB d.P (mvccW gx) Pk d.be)
-
-instance srvBeRO_persistent (d : mvcc.KBReal) : Persistent (srvBeRO (GF := GF) d) := by
-  unfold srvBeRO; infer_instance
-
-/-- (Sweep repairs 1, B4) **The server's backend's `ETCD_VERIFY` off** (`isBackend`'s; what
-`VerifyBackendConsistency` takes). -/
-theorem srvBeRO_etcdVerifyOff (d : mvcc.KBReal) : srvBeRO (GF := GF) d ⊢ ⌜EtcdVerifyOff⌝ := by
-  iintro #H
-  iunfold srvBeRO at H
-  icases H with ⟨%gx, %Pk, #Hb⟩
-  iapply backend.isBackend_etcdVerifyOff $$ Hb
-
 /-- **The apply thread's part of the server's backend** (D22 receiver epochs, S7b, 2026-10-23;
 until then `NewServer` kept half of `s.be` read-only for good): half of `s.be` (the other half is
 `s.bemu`'s lock invariant's, `bemuP`), at the real backend `d` of the store's names `E.γ`, and a
@@ -836,7 +913,7 @@ def srvBeOwn (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
     dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) ∗
-    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d)
+    srvBeRO d ∗ backend.bkRPool d.γB d.P d.be ∗ apply.bkRT d ∗ srvWbSup d)
 
 /-- **The apply thread's applier state at its current lessor window** (auth-lease S4 item 7b F4, option (A)): the apply
 package's `applyKV` at a copy of `E` with the window `w` the apply thread holds open between entries (the server's base
@@ -1449,7 +1526,7 @@ theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
       (dghostVar E.γbe (DFrac.own (1 : Qp).half.half) (bkKey d) -∗ srvBeOwn s E) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, #Hsup⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
@@ -1457,7 +1534,7 @@ theorem srvBeOwn_frag (s : Loc) (E : apply.AEnv GF) :
   iintro Hg
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt
+  iframe Hbe Hg Hro Hpl Hrt Hsup
   ipureintro; exact Hd
 
 /-- **The apply thread's backend facts and pool of readers, lent from its part of `s.be`**
@@ -1469,7 +1546,7 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
       (backend.bkRPool d.γB d.P d.be -∗ apply.bkRT d -∗ srvBeOwn s E) := by
   iintro H
   iunfold srvBeOwn at H
-  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt⟩
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, #Hsup⟩
   iexists d
   isplitr
   · ipureintro; exact Hd
@@ -1477,7 +1554,74 @@ theorem srvBeOwn_pool (s : Loc) (E : apply.AEnv GF) :
   iintro Hpl Hrt
   iunfold srvBeOwn
   iexists d
-  iframe Hbe Hg Hro Hpl Hrt
+  iframe Hbe Hg Hro Hpl Hrt Hsup
+  ipureintro; exact Hd
+
+omit package_sem in
+/-- **One open share of a backend's pool of readers, lent** (etcd-io/etcd#21574, 2026-11-27). -/
+theorem bkRPool_lend (γ : backend.BNames) (P : backend.BParams) (b : Loc) :
+    backend.bkRPool (GF := GF) γ P b ⊢ backend.bOpen γ backend.rdOpen ∗
+      (backend.bOpen γ backend.rdOpen -∗ backend.bkRPool γ P b) := by
+  unfold backend.bkRPool
+  obtain ⟨m, hm⟩ : ∃ m, backend.rdPoolN + backend.authRdN = m + 1 :=
+    ⟨backend.rdPoolN + backend.authRdN - 1, by unfold backend.rdPoolN; omega⟩
+  rw [hm, List.replicate_succ]
+  iintro ⟨Hp, Hs⟩
+  icases BigSepL.bigSepL_cons.1 $$ Hs with ⟨H1, Hs⟩
+  isplitl [H1]
+  · iexact H1
+  iintro H1
+  isplitl [Hp]
+  · iexact Hp
+  iapply BigSepL.bigSepL_cons.2
+  isplitl [H1]
+  · iexact H1
+  iexact Hs
+
+/-- **The apply thread's backend part, with what `ForceSnapshot` takes lent out** (etcd-io/etcd#21574,
+2026-11-27): `srvBeOwn_pool`'s reader token, with the part of the backend the applier's `E.FS`
+holds (`srvFSP`: a quarter of `s.be`, an eighth of `E.γbe`, an open share out of the pool, the
+facts and the write-back supply); the pool stays in the closing wand, which takes any `srvFSP` back
+(its eighth of `E.γbe` agrees with the one kept: the same backend). -/
+theorem srvBeOwn_poolFS (s : Loc) (E : apply.AEnv GF) :
+    srvBeOwn (GF := GF) s E ⊢ ∃ d : mvcc.KBReal, ⌜E.BkTie = srvBkTie d⌝ ∗ srvBeRO d ∗
+      apply.bkRT d ∗ srvFSP s E.γbe ∗
+      (apply.bkRT d -∗ srvFSP s E.γbe -∗ srvBeOwn s E) := by
+  iintro H
+  iunfold srvBeOwn at H
+  icases H with ⟨%d, %Hd, Hbe, Hg, #Hro, Hpl, Hrt, #Hsup⟩
+  icases (typedPointsto_half_split (srvBeAddr s) (srvBeIface d.be) (1 : Qp).half).1 $$ Hbe
+    with ⟨Hbe1, Hbe2⟩
+  icases (dghostVar_split (GF := GF) E.γbe (bkKey d) (DFrac.own (1 : Qp).half.half.half)
+      (DFrac.own (1 : Qp).half.half.half)) $$ [Hg] with ⟨Hg1, Hg2⟩
+  · rw [DFrac.op_own, Qp.half_add_half]; iexact Hg
+  icases bkRPool_lend d.γB d.P d.be $$ Hpl with ⟨Hop, Hpl⟩
+  iexists d
+  isplitr
+  · ipureintro; exact Hd
+  iframe Hro Hrt
+  isplitl [Hbe2 Hg2 Hop]
+  · iunfold srvFSP
+    iexists d
+    iframe Hbe2 Hg2 Hro Hop Hsup
+  iintro Hrt HF
+  iunfold srvFSP at HF
+  icases HF with ⟨%d', Hbe2, Hg2, -, Hop, -⟩
+  icombine Hg1 Hg2 gives %Hag
+  obtain ⟨-, hk⟩ := Hag
+  have h1 : d'.γB = d.γB := (congrArg Prod.fst hk).symm
+  have h2 : d'.be = d.be := (congrArg Prod.snd hk).symm
+  irevert Hbe2 Hg2 Hop
+  rw [h1, h2, show bkKey d' = bkKey d from hk.symm]
+  iintro Hbe2 Hg2 Hop
+  ihave Hpl := Hpl $$ Hop
+  icases (typedPointsto_half_combine (srvBeAddr s) (srvBeIface d.be) (srvBeIface d.be)
+    (1 : Qp).half) $$ [Hbe1 Hbe2] with ⟨-, Hbe⟩
+  · iframe Hbe1 Hbe2
+  icombine Hg1 Hg2 as Hg
+  iunfold srvBeOwn
+  iexists d
+  iframe Hbe Hg Hro Hpl Hrt Hsup
   ipureintro; exact Hd
 
 omit package_sem in

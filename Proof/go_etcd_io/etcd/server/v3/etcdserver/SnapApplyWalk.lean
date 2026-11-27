@@ -1196,6 +1196,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     obtain ⟨h1, h2, h3⟩ := Hopts'
     exact ⟨hP', hcm', rfl, hbr', Hcov, Hgnn, h1, h2.trans Hkveq.symm, h3⟩
   iunfold srvBemuReaderAt
+  iunfold srvWbSup
   iframe
   iframe #
 

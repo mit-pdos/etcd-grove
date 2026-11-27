@@ -57,7 +57,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
   iunfold srvSnapFrozen at Hfz'
   icases Hfz' with ⟨#Hfa, #Hfb⟩
   (try wp_auto)
-  wp_apply hD s ep f ai d sc $$ [Hf Hai Hd] as %r1 ⟨Hf, Hai, Hd, %Hr1⟩
+  wp_apply hD s ep ai d sc $$ [Hai Hd] as %r1 ⟨Hai, Hd, %Hr1⟩
   · iframe #; iframe
   (try wp_auto)
   wp_apply hM s ep ai m $$ [Hai Hm] as %r2 ⟨Hai, Hm, %Hr2⟩
@@ -146,7 +146,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofNoop
   iunfold srvFS at Hfs
   icases Hfs with ⟨%f, Hf⟩
   (try wp_auto)
-  wp_apply hD s ep f ai ai sc $$ [Hf Hai Hd] as %r1 ⟨Hf, Hai, Hd, %Hr1⟩
+  wp_apply hD s ep ai ai sc $$ [Hai Hd] as %r1 ⟨Hai, Hd, %Hr1⟩
   · iframe #; iframe
   (try wp_auto)
   wp_apply hM s ep ai ai $$ [Hai Hm] as %r2 ⟨Hai, Hm, %Hr2⟩

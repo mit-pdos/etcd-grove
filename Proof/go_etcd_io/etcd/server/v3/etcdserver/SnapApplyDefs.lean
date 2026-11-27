@@ -248,7 +248,7 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     isServerCI s (γ.withPh (futPhys π0 d'.γB)) ci ∗
     hookSpec (γ.withPh (futPhys π0 d'.γB)) ci (metaTM d'.γB d.P) #g ∗
     monoListIdxOwn γ.fut jf (futPhys π0 d'.γB, γcf) ∗ applyRegd (γ.withPh (futPhys π0 d'.γB)) ∗
-    srvBeRO d' ∗
+    srvBeRO d' ∗ srvWbSup d' ∗
     srvWAddr s ↦□ w0 ∗ srvLgAddr s ↦□ lg ∗
     waitOk w0 RD0 (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ∗
     -- the apply thread's own (spatial); (P6.2) the hook frozen at `g` (strict M1 had the exclusive

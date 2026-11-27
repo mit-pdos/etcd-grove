@@ -130,7 +130,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
   wp_apply hASnap.1 s ep ap $$ []
   · iframe #
   (try wp_auto)
-  -- `s.applyEntries(ep, apply)`, lending it `forceDiskSnapshot` (D14i)
+  -- `s.applyEntries(ep, apply)`, lending it the right to `ForceSnapshot` (D14i; `srvFSR`)
   iunfold srvSnapState at Hss
   icases Hss with ⟨%sd0, %sm0, %sf0, Hsd0, Hsm0, Hsf0, %Hdm0, #Hmst, #Hslb0⟩
   ihave Hfs : srvFS s $$ [Hsf0]
@@ -186,8 +186,8 @@ theorem EtcdServer.applyAll.wp_proofBatch
     ipureintro; exact ⟨by have := Hdm0.1; omega, by have := Hdm0.2; omega⟩
   (try wp_auto)
   -- `backend.VerifyBackendConsistency(s.Backend(), s.Logger(), true, schema.AllBuckets...)`
-  wp_apply hBk s E.γbe $$ [Hbr] as %be ⟨Hbr, %dB, -, #HbRO⟩
-  · iframe #; iframe Hbr
+  wp_apply hBk s E.γbe none $$ [Hbr] as %be ⟨Hbr, -, %dB, -, #HbRO, -⟩
+  · iframe #; iframe Hbr; (try simp only [srvBeAt]); (try itrivial)
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's
   ihave #Hvoff := srvBeRO_etcdVerifyOff dB $$ HbRO
   wp_apply hLg s sv.lg $$ [Hlr] as ⟨-, Hlr⟩

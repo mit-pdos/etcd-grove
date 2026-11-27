@@ -15,8 +15,8 @@ at `srvNet`, for `sendMergedSnap`), the KV's start values, the configuration's
 `SnapshotCount`.
 
 **The apply thread's own snapshot state** (`srvSnapState s ep`): `ep.diskSnapshotIndex`,
-`ep.memorySnapshotIndex`, `s.forceDiskSnapshot` (the apply thread's: `ForceSnapshot` is called by
-the apply package, `snapshot` resets it), and a reader slot of `s.bemu` (`Backend` read-locks it;
+`ep.memorySnapshotIndex`, the apply thread's reader slot for `ForceSnapshot` (`srvFSR`; until
+etcd-io/etcd#21574 the field `s.forceDiskSnapshot`, which `snapshot` reset), and a reader slot of `s.bemu` (`Backend` read-locks it;
 `applySnapshot`, the writer, does not run: raft's contract hands over no snapshot).
 -/
 module
@@ -45,7 +45,6 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 section addrs
 variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 
-abbrev srvForceSnapAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"forceDiskSnapshot" s
 abbrev epDiskSnapAddr (ep : Loc) : Loc := structFieldRef etcdProgress go!"diskSnapshotIndex" ep
 abbrev epMemSnapAddr (ep : Loc) : Loc := structFieldRef etcdProgress go!"memorySnapshotIndex" ep
 abbrev taSnapshotAddr (ta : Loc) : Loc := structFieldRef toApply go!"snapshot" ta
@@ -76,18 +75,6 @@ def taReplayBatch (ta : Loc) (γ : RNNames GF) (rt : w64) (n : Nat) : IProp GF :
 
 instance taReplayBatch_persistent (ta : Loc) (γ : RNNames GF) (rt : w64) (n : Nat) :
     Persistent (taReplayBatch ta γ rt n) := by unfold taReplayBatch; infer_instance
-
-/-- `s.bemu`'s lock invariant at fraction `q`: `s.be` at half the fraction, holding the real
-backend `d`, the current backend's ghost variable `γbe` at `d` at half the fraction, and
-`d`'s persistent facts (`srvBeRO`). (D22 receiver epochs, S7b, 2026-10-23: the other half of `s.be`
-and a quarter of `γbe` are the apply thread's, `srvBeOwn`, a quarter of `γbe` the write budget's,
-`srvWTPool`; `applySnapshot` holds all of them to swap the backend. Until then (D19i part 2) the
-other half of `s.be` was `↦□`, `NewServer`'s, so the backend was known for good, which
-`applySnapshot`'s store refutes.) (Strict M1, 2026-11-06: the backend a `mvcc.KBReal`, the ghost
-variable at its key `bkKey d`, as `srvBeOwn`.) -/
-def bemuP (s : Loc) (γbe : GName) (q : Qp) : IProp GF :=
-  iprop(∃ d : mvcc.KBReal, srvBeAddr s ↦{DFrac.own q.half} srvBeIface d.be ∗
-    dghostVar γbe (DFrac.own q.half) (bkKey d) ∗ srvBeRO d)
 
 /-- **What the server's messages carry over the network** (D21 M2, 2026-10-19; the network's
 payload, `NetPayload`; 2026-10-27: the node API's): persistently, the protocol facts
@@ -122,17 +109,6 @@ def srvInflight (s : Loc) : IProp GF :=
 
 instance srvInflight_persistent (s : Loc) : Persistent (srvInflight (GF := GF) s) := by
   unfold srvInflight; infer_instance
-
-/-- **A reader slot of `s.bemu`** at its lock invariant over the current backend's ghost variable
-`γbe` (D22 receiver epochs, S7b: the apply thread's, for `Backend` and, for `applySnapshot`, the
-lock's write side; the storage-version monitor's, `srvSVRes`). -/
-def srvBemuReaderAt (s : Loc) (γbe : GName) : IProp GF :=
-  sync.ownRWMutex (srvBemuAddr s) (bemuP s γbe)
-
-/-- **A reader slot of `s.bemu`** (for `Backend`: the quota checks' and `v3rpc.Server`'s), at
-some current backend's ghost variable. -/
-def srvBemuReader (s : Loc) : IProp GF :=
-  iprop(∃ γbe : GName, srvBemuReaderAt s γbe)
 
 /-- The outgoing snapshot channel and storage certificate of the node whose
 Ready batch the apply worker received. -/
@@ -215,7 +191,7 @@ registry (`srvSnapStor`, `srvClusterOk`); the frozen entry at the applied index 
 `srvSnapFrozen`'s (P8: its own predicate). -/
 def srvSnapState (s ep ms : Loc) (γs : MemStorNames) (ai sl : w64) : IProp GF :=
   iprop(∃ (d m : w64) (f : Bool), epDiskSnapAddr ep ↦ d ∗ epMemSnapAddr ep ↦ m ∗
-    srvForceSnapAddr s ↦ f ∗ ⌜uint.Z d ≤ uint.Z ai ∧ uint.Z m ≤ uint.Z ai⌝ ∗
+    srvFSR s f ∗ ⌜uint.Z d ≤ uint.Z ai ∧ uint.Z m ≤ uint.Z ai⌝ ∗
     rnRaftStorageAddr (srvRAddr s) ↦□ ms ∗ memSnapLb γs (uint.nat sl))
 
 /-- (2026-10-30, stage P's P8) **The storage's entries frozen through the applied index `ai`**

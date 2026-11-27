@@ -613,7 +613,7 @@ theorem mergedCreate_window_replay
   ihave Hws : srvApi.wStQ (GF := GF) E.γs E.stq x.log x.crev $$ [Hws1 Hws2]
   · iunfold srvApi.wStQ; iframe Hws1 Hws2
   iunfold srvBeOwn at Hbo
-  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt⟩
+  icases Hbo with ⟨%d, %hd, Hbe, Hg, #HbRO, HbPl, Hrt, #HbSup⟩
   have hdB : d = B' := srvBkTie_inj d B' (hd.symm.trans hBT)
   subst B'
   iunfold apply.bkRT at Hrt
@@ -774,6 +774,7 @@ theorem mergedCreate_window_replay
         iframe Hbe Hg HbRO HbPl
         isplitr
         · ipureintro; exact hd
+        iframe HbSup
         iunfold apply.bkRT
         iframe Hrdt Hopn
       isplitl [Hra]

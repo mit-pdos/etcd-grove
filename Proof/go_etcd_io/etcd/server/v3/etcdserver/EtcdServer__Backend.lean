@@ -27,8 +27,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem EtcdServer.Backend.wp_proof : EtcdServer.Backend.spec (GF := GF) (hG := hG) := by
-  intro s γbe
-  wp_start as Hrd
+  intro s γbe o
+  wp_start as ⟨Hrd, Ho⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold srvBemuReaderAt at Hrd
@@ -38,15 +38,17 @@ theorem EtcdServer.Backend.wp_proof : EtcdServer.Backend.spec (GF := GF) (hG := 
   wp_apply sync.RWMutex.wp_RLock $$ [$Hrd] as ⟨Hlk, HP⟩
   iunfold bemuP at HP
   icases HP with ⟨%d, Hb, Hg, #Hro⟩
+  -- the caller's part of `s.be`, if any, agrees with the lock's
+  icases srvBeAt_agree s o _ _ $$ Hb Ho with ⟨%Hag, Hb, Ho⟩
   (try wp_auto)
   wp_apply sync.RWMutex.wp_RUnlock $$ [$Hlk Hb Hg] as Hrd
   · inext; iunfold bemuP; iexists d; iframe Hb Hg Hro
   iapply HΦ
   iunfold srvBemuReaderAt
-  iframe Hrd
+  iframe Hrd Ho
   iexists d
   iframe Hro
-  ipureintro; rfl
+  ipureintro; exact ⟨rfl, Hag⟩
 
 end proof
 

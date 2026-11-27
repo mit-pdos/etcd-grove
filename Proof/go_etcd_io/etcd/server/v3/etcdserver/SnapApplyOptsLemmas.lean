@@ -344,7 +344,7 @@ theorem snap_isSnapshotServer
   isplitr
   · ipureintro; rfl
   iintro !> !> %Φ' Hfs HΦ'
-  iapply (hFS s) $$ [Hfs] [HΦ']
+  iapply (hFS s E.γbe) $$ [Hfs] [HΦ']
   · iframe Hpkg; iframe Hfs
   inext; iintro Hfs; iapply HΦ'; iexact Hfs
 

@@ -229,8 +229,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     · iframe #
     (try wp_auto)
     -- `backend.VerifyBackendConsistency(s.Backend(), s.Logger(), true, schema.AllBuckets...)`
-    wp_apply hBk s E.γbe $$ [Hbr] as %be ⟨Hbr, %dB, -, #HbRO⟩
-    · iframe #; iframe Hbr
+    wp_apply hBk s E.γbe none $$ [Hbr] as %be ⟨Hbr, -, %dB, -, #HbRO, -⟩
+    · iframe #; iframe Hbr; (try simp only [srvBeAt]); (try itrivial)
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's
     ihave #Hvoff := srvBeRO_etcdVerifyOff dB $$ HbRO
     wp_apply hLg s fv.lg $$ [Hlr] as ⟨-, Hlr⟩
@@ -741,8 +741,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   · iframe #
   (try wp_auto)
   -- `backend.VerifyBackendConsistency(s.Backend(), s.Logger(), true, schema.AllBuckets...)`
-  wp_apply hBk s E.γbe $$ [Hbr] as %be ⟨Hbr, %dB, -, #HbRO⟩
-  · iframe #; iframe Hbr
+  wp_apply hBk s E.γbe none $$ [Hbr] as %be ⟨Hbr, -, %dB, -, #HbRO, -⟩
+  · iframe #; iframe Hbr; (try simp only [srvBeAt]); (try itrivial)
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's
   ihave #Hvoff := srvBeRO_etcdVerifyOff dB $$ HbRO
   wp_apply hLg s fv.lg $$ [Hlr] as ⟨-, Hlr⟩

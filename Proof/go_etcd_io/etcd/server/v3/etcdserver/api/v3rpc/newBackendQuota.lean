@@ -41,8 +41,8 @@ theorem v3rpc.newBackendQuota.wp_proof
   · iframe; iframe #
   iunfold srvBemuReader at Hbr
   icases Hbr with ⟨%γbe, Hbr⟩
-  wp_apply wp_Backend s γbe $$ [Hbr] as %be ⟨Hbr, %d, %Heq, #Hro⟩
-  · iframe
+  wp_apply wp_Backend s γbe none $$ [Hbr] as %be ⟨Hbr, -, %d, %Heq, #Hro, -⟩
+  · iframe; (try simp only [srvBeAt]); (try itrivial)
   subst be
   iunfold srvBeRO at Hro
   icases Hro with ⟨%gx, %Pk, #Hb⟩

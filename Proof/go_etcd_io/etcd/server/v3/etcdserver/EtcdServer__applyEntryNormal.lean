@@ -582,8 +582,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       ihave ⟨HKV, %HaOn⟩ := srvApplyKVW_authOn E ua x $$ HKV
       ihave #Hcp : apply.certPreV false E x.chain rq x.log $$ []
       · iunfold apply.certPreV; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
-      ihave HFSE : E.FS $$ [HFS]
-      · rw [HEo.1]; iexact HFS
+      icases srvBeOwn_poolFS s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hrt, HFp, Hbo⟩
+      ihave HFSE : E.FS $$ [HFS HFp]
+      · rw [HEo.1]; iunfold srvFSA; iframe HFS HFp
       ihave HSpF : iprop(if false = true then apply.ciSplit E iprop(True) else iprop(True)) $$ []
       · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
       iapply wp_fupd
@@ -608,7 +609,6 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       · iframe Hrdat HGI
       -- (strict M1) the tie's backend's tokens: the write-back token from the budget, the apply
       -- thread's reader token (`srvBeOwn`'s), given back by `bkRTOf_srv`
-      icases srvBeOwn_pool s E $$ Hbo with ⟨%dB, %Hd, #Hbro, HplB, Hrt, Hbo⟩
       ihave Hwt := srvWT_at E dB Hd $$ Hwt
       ihave Htk := bkToks_srv false E dB Hd iprop(True) iprop(True) iprop(True) $$ [Hwt Hrt]
       · iframe Hwt Hrt; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
@@ -632,11 +632,13 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
         ipureintro
         exact ⟨⟨hdec, hid, hrq, HaOn ▸ hdk, fun h => absurd h (by decide), by
           unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩, ⟨fun _ h => absurd h (by decide), Hwn⟩⟩
-      ihave HFS : srvFS s $$ [HFS]
+      ihave HFS : srvFSA s E.γbe $$ [HFS]
       · rw [← HEo.1]; iexact HFS
+      iunfold srvFSA at HFS
+      icases HFS with ⟨HFS, HFp⟩
       have Hstep := Hstep0.1
       ihave Hrt := bkRTOf_srv E dB Hd $$ Hrt
-      ihave Hbo := Hbo $$ HplB Hrt
+      ihave Hbo := Hbo $$ Hrt HFp
       iunfold apply.applyTok at Htt
       irename Htt => Hmr
       ihave Hrdat := Hrdb $$ Hrv
@@ -884,8 +886,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
           exact absurd hpx' hpx
       imod Hfl with ⟨%F, #HcF, #HfFo⟩
       -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
-      ihave HFSE : E.FS $$ [HFS]
-      · rw [HEo.1]; iexact HFS
+      icases srvBeOwn_poolFS s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hrt, HFp, Hbo⟩
+      ihave HFSE : E.FS $$ [HFS HFp]
+      · rw [HEo.1]; iunfold srvFSA; iframe HFS HFp
       ihave #HSp : apply.ciSplit E iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗
           applyBackend γ ci b ∗ ⌜st.pending = false ∧ m.index = st.p + 1 ∧
             uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index⌝) $$ []
@@ -917,7 +920,6 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       ihave #HGf := apply.v3Gate true _ $$ HGf
       ihave #Hgpq := apply.v3Gate true _ $$ Hgpq
       -- (strict M1) the tie's backend's tokens and the hook's run at its batch lock
-      icases srvBeOwn_pool s E $$ Hbo with ⟨%dB, %Hd, #Hbro, HplB, Hrt, Hbo⟩
       ihave Hwt := srvWT_at E dB Hd $$ Hwt
       ihave Htk := bkToks_srv true E dB Hd
         iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ applyBackend γ ci b ∗
@@ -981,11 +983,13 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
         iframe Hst Happ Hbe HcF
         iframe Hcpq
         ipureintro; exact ⟨hpre, ⟨hdec, hid, hrq, HaOn ▸ hdk, fun _ => Hca rq hdata hdec, by unfold apply.restReqOk; rw [apply.restLeasesWith_mem]; exact Hrr⟩, ⟨fun h _ => Hwt _ h rfl, Hwn.1⟩⟩
-      ihave HFS : srvFS s $$ [HFS]
+      ihave HFS : srvFSA s E.γbe $$ [HFS]
       · rw [← HEo.1]; iexact HFS
+      iunfold srvFSA at HFS
+      icases HFS with ⟨HFS, HFp⟩
       have Hstep := Hstep0.1
       ihave Hrt := bkRTOf_srv E dB Hd $$ Hrt
-      ihave Hbo := Hbo $$ HplB Hrt
+      ihave Hbo := Hbo $$ Hrt HFp
       iunfold apply.applyTok at Htt
       irename Htt => Hmr
       ihave Hrdat := Hrdb $$ Hrv
@@ -1148,7 +1152,7 @@ local macro "repack" : tactic => `(tactic| (
 set_option hygiene false in
 /-- The hook's triple and the closing of `Q` (the premise `apply.Apply`'s triples take with `v3`). -/
 local macro "hook_pre" : tactic => `(tactic| (
-  icases srvBeOwn_pool s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hpl, Hrt, Hbo⟩
+  icases srvBeOwn_poolFS s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hrt, HFp, Hbo⟩
   ihave Hwt := srvWT_at E dB Hd $$ Hwt
   ihave Hhk := bkToks_srv true E dB Hd
     iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ applyBackend γ ci b ∗
@@ -1183,10 +1187,12 @@ set_option hygiene false in
 /-- A replayed entry's application (`v3` false) to the postcondition: the log and the chain kept
 (`hkeep`), the auth state too (`HAR` at `sa`), the rest buckets one entry later (`HRS`). -/
 local macro "tail_off" : tactic => `(tactic| (
-  ihave HFS : srvFS s $$ [HFS]
+  ihave HFS : srvFSA s E.γbe $$ [HFS]
   · rw [← HEo.1]; iexact HFS
+  iunfold srvFSA at HFS
+  icases HFS with ⟨HFS, HFp⟩
   ihave Hrt := bkRTOf_srv E dB Hd $$ Hrt
-  ihave Hbo := Hbo $$ Hpl Hrt
+  ihave Hbo := Hbo $$ Hrt HFp
   iunfold apply.applyTok at Htt
   irename Htt => Hmr
   imod applyKV_writer hPers hReach E HwOk ua x' $$ HsI HKV with ⟨HKV, #Hcert, #Hcx', #Hrcx', %Hwf'⟩
@@ -1278,7 +1284,7 @@ local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
       imodintro; iexists _; iframe Hst Happ Hbe; ipureintro; right; rfl
   imod Hj with ⟨%st1, Hst, Happ, Hbe, %hst1⟩
   ihave Hrt := bkRTOf_srv E dB Hd $$ Hrt
-  ihave Hbo := Hbo $$ Hpl Hrt
+  ihave Hbo := Hbo $$ Hrt HFp
   iunfold apply.applyTok at Htt
   irename Htt => Hmr
   imod applyKV_writer hPers hReach E HwOk ua x' $$ HsI HKV with ⟨HKV, #Hcert, #Hcx', #Hrcx', %Hwf'⟩
@@ -1404,8 +1410,6 @@ local macro "repackR" : tactic => `(tactic| (
 set_option hygiene false in
 /-- After `apply.Apply`: the KV row's certificate, its revision authority, the return. -/
 local macro "tailR" : tactic => `(tactic| (
-  ihave HFS : srvFS s $$ [HFS]
-  · rw [← HEo.1]; iexact HFS
   imod applyKV_writer hPers hReach E HwOk ua x' $$ HsI HKV with ⟨HKV, -, -, -, %Hwf'⟩
   have Hlen : x'.log.length < 2 ^ 63 := by obtain ⟨_, -, h⟩ := Hwf'; omega
   imod revAuth_step E x.log x'.log (applyStep_grow Hstep) Hlen ⊤ $$ HRA with ⟨HRA, -⟩
@@ -1652,7 +1656,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       ihave ⟨%f, %Hfb, HRS, HLt, #HGI, #HRq⟩ := (srvRestAt_open E _ _).1 $$ HRS
       ihave ⟨%U, HEv, %HUok⟩ := srvEver_open E A₀ $$ HEv
       -- (strict M1) the tie's backend's tokens, the thread's token
-      icases srvBeOwn_pool s E $$ Hbo with ⟨%dB, %Hd, #Hbro, HplB, Hrt, Hbo⟩
+      icases srvBeOwn_poolFS s E $$ Hbo with ⟨%dB, %Hd, #Hbro, Hrt, HFp, Hbo⟩
       ihave Hwt := srvWT_at E dB Hd $$ Hwt
       ihave Htk := bkToks_srv false E dB Hd iprop(True) iprop(True) iprop(True) $$ [Hwt Hrt]
       · iframe Hwt Hrt; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
@@ -1664,8 +1668,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         have hrq' : apply.rqOk E.lm x.log rq := hrq.resolve_right hnadm
         ihave #Hcp : apply.certPreV false E x.chain rq x.log $$ []
         · simp only [apply.certPreV, Bool.false_eq_true, ↓reduceIte]; itrivial
-        ihave HFSE : E.FS $$ [HFS]
-        · rw [HEo.1]; iexact HFS
+        ihave HFSE : E.FS $$ [HFS HFp]
+        · rw [HEo.1]; iunfold srvFSA; iframe HFS HFp
         ihave HSpF : iprop(if false = true then apply.ciSplit E iprop(True) else iprop(True)) $$ []
         · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
         ihave #HGf : iprop(□ (⌜false = true⌝ → apply.grantFresh E rq U)) $$ []
@@ -1704,7 +1708,11 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         have Hstep := Hstep0.1
         ihave Hrdat := Hrdb $$ Hrv
         ihave Hrt := bkRTOf_srv E dB Hd $$ Hrt
-        ihave Hbo := Hbo $$ HplB Hrt
+        ihave HFS : srvFSA s E.γbe $$ [HFS]
+        · rw [← HEo.1]; iexact HFS
+        iunfold srvFSA at HFS
+        icases HFS with ⟨HFS, HFp⟩
+        ihave Hbo := Hbo $$ Hrt HFp
         iunfold apply.applyTok at Htt
         irename Htt => Hmr
         rw [(idsA_false rq out _).1, (idsA_false rq out U).2]
@@ -1747,7 +1755,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn $$ HKV
         obtain ⟨Hstep, -, -⟩ := Hstep0
         ihave Hrt := bkRTOf_srv E dB Hd $$ Hrt
-        ihave Hbo := Hbo $$ HplB Hrt
+        ihave Hbo := Hbo $$ Hrt HFp
         iunfold apply.applyTok at Htt
         irename Htt => Hmr
         have hsa' : sa' = sa := by simpa using Hsa'.2
@@ -1764,8 +1772,6 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
             iframe HRS HLt HGI HRq
             ipureintro; exact Hfb
           iunfold srvEver; iexists U; iframe HEv; ipureintro; exact HUok
-        ihave HFS : E.FS $$ [HFS]
-        · rw [HEo.1]; iexact HFS
         tailR
   simp only [↓reduceIte]
   wp_start as ⟨#Hsrv, #Hewo, #Hreg, #He, Hst, Hbe, Hlr, Hgr, Hmr, HKV, Hwt, HFS, Hlc, Hawt, Hao, #HLv,
@@ -1991,8 +1997,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         have hrq' : apply.rqOk E.lm x.log rq :=
           hrq.resolve_right (fun h => adminKindOk_nonGrant rq h hg.1)
         -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
-        ihave HFSE : E.FS $$ [HFS]
-        · rw [HEo.1]; iexact HFS
+        ihave HFSE : E.FS $$ [HFS HFp]
+        · rw [HEo.1]; iunfold srvFSA; iframe HFS HFp
         ihave #HSp : apply.ciSplit E iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗
             applyBackend γ ci b ∗ ⌜st.pending = false ∧ m.index = st.p + 1 ∧
               uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index⌝) $$ []
@@ -2071,8 +2077,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           authTie_nonAuthKV sa x.log _ rq out (by rw [hg.1]; rfl)
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
-        ihave HFS : srvFS s $$ [HFS]
+        ihave HFS : srvFSA s E.γbe $$ [HFS]
         · rw [← HEo.1]; iexact HFS
+        iunfold srvFSA at HFS
+        icases HFS with ⟨HFS, HFp⟩
         ihave ⟨HLt, HRS⟩ := revokeA_drop E rq _ out _ _ _ (by rw [hg.1]; decide) $$ [$HLt $HRS]
         ihave HEv := srvEver_grant E A m rq true out U Htyp hdata hdec (plainOrCmpG_lg E rq hpG) HUok
           $$ HEv
@@ -2113,8 +2121,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         have hrq' : apply.rqOk E.lm x.log rq :=
           hrq.resolve_right (fun h => adminKindOk_nonRevoke rq h hk)
         -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
-        ihave HFSE : E.FS $$ [HFS]
-        · rw [HEo.1]; iexact HFS
+        ihave HFSE : E.FS $$ [HFS HFp]
+        · rw [HEo.1]; iunfold srvFSA; iframe HFS HFp
         ihave #HSp : apply.ciSplit E iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗
             applyBackend γ ci b ∗ ⌜st.pending = false ∧ m.index = st.p + 1 ∧
               uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index⌝) $$ []
@@ -2229,8 +2237,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         simp only [auth.authWHeldM]
         ihave ⟨Hfu, Htie'⟩ := HLback $$ HL
         ihave HAR := Hcl $$ %hs %sa Hfu Htie' %Hhl HT Htp
-        ihave HFS : srvFS s $$ [HFS]
+        ihave HFS : srvFSA s E.γbe $$ [HFS]
         · rw [← HEo.1]; iexact HFS
+        iunfold srvFSA at HFS
+        icases HFS with ⟨HFS, HFp⟩
         ihave HEv := srvEver_snoc E A m $$ HEv
         ihave Hrdat := Hrdb $$ Hrv
         -- the auth-on table before and after: the model's (an empty raft prefix, `srvKVInvsOn`)
@@ -2275,8 +2285,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           hrq.resolve_right (fun h => adminKindOk_notPutget rq h hpk)
         ihave #Hgpq := srvGrantIf_perm E rq (fun h => absurd h hnl.1) $$ HGI
         -- D14i: the snapshot right and the consistent index's resources, lent out of `Pre`
-        ihave HFSE : E.FS $$ [HFS]
-        · rw [HEo.1]; iexact HFS
+        ihave HFSE : E.FS $$ [HFS HFp]
+        · rw [HEo.1]; iunfold srvFSA; iframe HFS HFp
         ihave #HSp : apply.ciSplit E iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗
             applyBackend γ ci b ∗ ⌜st.pending = false ∧ m.index = st.p + 1 ∧
               uint.Z st.p < uint.Z m.index ∧ uint.Z (ciEff γ st.k) < uint.Z m.index⌝) $$ []
@@ -2409,8 +2419,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           simp only [auth.authWHeldM]
           ihave ⟨Hfu, Htie'⟩ := HLback $$ HL
           ihave HAR := Hcl $$ %hs %sa Hfu Htie' %Hhl HT Htp
-          ihave HFS : srvFS s $$ [HFS]
+          ihave HFS : srvFSA s E.γbe $$ [HFS]
           · rw [← HEo.1]; iexact HFS
+          iunfold srvFSA at HFS
+          icases HFS with ⟨HFS, HFp⟩
           ihave HEv := srvEver_snoc E A m $$ HEv
           ihave HRS := srvRestM_applyP0 E γr A m rq true x x' out f Htyp hdata hdec HkA.2
             (Or.inr hcv) Hstep0.1 Hfb $$ [HLt HRS HEv]
@@ -2482,8 +2494,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
               rcases hk with hk | hk | hk | hk | hk <;> rw [hk] <;> rfl)
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
-          ihave HFS : srvFS s $$ [HFS]
+          ihave HFS : srvFSA s E.γbe $$ [HFS]
           · rw [← HEo.1]; iexact HFS
+          iunfold srvFSA at HFS
+          icases HFS with ⟨HFS, HFp⟩
           ihave ⟨HLt, HRS⟩ := revokeA_drop E rq _ out _ _ _ (by first | exact plainOrCmpG_rev _ rq (Hpl rq hdata hdec) | exact plainOrCmpG_rev .none rq (Or.inl (Or.inl hp))) $$ [$HLt $HRS]
           ihave HEv := srvEver_grant E A m rq true out U Htyp hdata hdec (fun hk => absurd hk (plainOrCmp_nonLease rq (Or.inl hp)).1) HUok $$ HEv
           ihave HRS := srvRestM_applyP E γr A m rq true x x' out f Htyp hdata hdec HkA.2
