@@ -93,6 +93,7 @@ axiom http.respWrite_ok
 axiom httputil.GracefulClose.wp_proof
 axiom io.Pipe.wp_proof
 axiom io.PipeWriter.CloseWithError.wp_proof
+axiom math.Min.wp_proof
 axiom membership.RaftCluster.Recover.wp_proof
 axiom membership.clusterImageOk_restModel.wp_proof
 axiom membership.membersOfBk_empty

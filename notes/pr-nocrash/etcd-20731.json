@@ -1,0 +1,19 @@
+{
+  "pr": 20731,
+  "outcome": "proved-new-axioms",
+  "branch": "pr-nocrash/etcd-20731",
+  "fork_branch": "pr-20731-nocrash-goose-lean",
+  "start_utc": "2026-11-27T21:45:22Z",
+  "end_utc": "2026-11-27T22:56:00Z",
+  "vm_builds": 4,
+  "vm_build_seconds": 3072,
+  "lean_files_changed": 20,
+  "lean_lines_added": 251,
+  "lean_lines_removed": 30,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": false,
+  "new_axioms": ["math.Min.wp_proof"],
+  "axioms_rereviewed": ["Perennial.go_etcd_io.etcd.client.v3.initFuncsOk: still true (PR adds no init())", "Client.Close.wp_proof: untouched, still true", "grpc.NewClient.wp_proof: untouched, still true"],
+  "functions_reproved": ["expBackoff (new)", "Client.roundRobinQuorumBackoff", "Client.dialSetupOpts", "client/v3 wp_initialize' (InitLinked, regenerated)"],
+  "spec_changes": ["Client.roundRobinQuorumBackoff.spec: two new arguments (exponent, maxWaitBetween), post unchanged", "new expBackoff.spec", "new math.Min.spec", "clientv3Init and clientNewVars: the two new package variables"]
+}
