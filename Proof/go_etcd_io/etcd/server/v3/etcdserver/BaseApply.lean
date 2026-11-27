@@ -32,6 +32,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Base
 public import Proof.go_etcd_io.etcd.cache.v3.Base
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.errors.Base
+-- (pr-nocrash etcd#21401) `read` and the server import `requestid`
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.requestid.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.raft.v3.InvPbMsg
 -- (the auth plan's E2x, 2026-10-26) `UserAdd`'s `base64.StdEncoding`: the server imports it
