@@ -346,8 +346,8 @@ func (c *Cache) get(ctx context.Context) (*clientv3.GetResponse, error) {
 }
 
 func (c *Cache) watch(rev int64) error {
-	// Init must run before storeW is registered: if it purges the demux, it
-	// stops every registered watcher, and must not stop this call's storeW.
+	// Init may purge the demux, which stops every registered watcher, so it
+	// must run before storeW is registered.
 	c.demux.Init(rev)
 	readyOnce := sync.Once{}
 	for {
