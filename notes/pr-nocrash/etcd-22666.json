@@ -1,0 +1,21 @@
+{
+  "pr": 22666,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22666",
+  "fork_branch": "pr-22666-nocrash-goose-lean",
+  "start_utc": "2026-11-27T17:52:32Z",
+  "end_utc": "2026-11-27T18:50:00Z",
+  "vm_builds": 7,
+  "vm_build_seconds": 2404,
+  "lean_files_changed": 2,
+  "lean_lines_added": 61,
+  "lean_lines_removed": 37,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "functions_reproved": ["authStore.Recover"],
+  "spec_changes": [],
+  "new_axioms": [],
+  "axioms_rereviewed": ["etcd_dist.authd.*_dist (KV/Txn/Watch/Lease/Auth/New_user): still true, error arms admit invalidated tokens"],
+  "generated_lines_added": 49,
+  "generated_lines_removed": 38
+}

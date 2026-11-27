@@ -1530,6 +1530,10 @@ theorem schema.wp_UnsafeDeleteLease :
     schema.UnsafeDeleteLease.spec (GF := GF) (hG := hG) :=
   schema.UnsafeDeleteLease.wp_proof schema.wp_leaseIDToBytes
 
+theorem auth.authStore.wp_Revision :
+    auth.authStore.Revision.spec (GF := GF) (hG := hG) :=
+  auth.authStore.Revision.wp_proof
+
 theorem auth.wp_getMergedPerms :
     auth.getMergedPerms.spec (GF := GF) (hG := hG) :=
   auth.getMergedPerms.wp_proof adt.wp_NewIntervalTree adt.wp_NewBytesAffineInterval adt.wp_NewBytesAffinePoint adt.intervalTree.wp_Insert_bytes
@@ -1681,10 +1685,6 @@ theorem auth.wp_newTokenProviderJWT :
 theorem auth.wp_newTokenProviderNop :
     auth.newTokenProviderNop.spec (GF := GF) (hG := hG) :=
   auth.newTokenProviderNop.wp_proof
-
-theorem auth.authStore.wp_Revision :
-    auth.authStore.Revision.spec (GF := GF) (hG := hG) :=
-  auth.authStore.Revision.wp_proof
 
 theorem auth.wp_hasRootRole :
     auth.hasRootRole.spec (GF := GF) (hG := hG) :=
@@ -3055,7 +3055,7 @@ theorem lease.lessor.wp_Revoke [go_etcd_io.etcd.cache.v3.Assumptions] :
 
 theorem auth.authStore.wp_Recover :
     auth.authStore.Recover.spec (GF := GF) (hG := hG) :=
-  auth.authStore.Recover.wp_proof auth.authStore.wp_refreshRangePermCache auth.authStore.wp_setRevision
+  auth.authStore.Recover.wp_proof auth.authStore.wp_Revision auth.authStore.wp_refreshRangePermCache auth.authStore.wp_setRevision
 
 theorem EtcdServer.wp_applySnapshot [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdServer.applySnapshot.spec (GF := GF) (hG := hG) :=

@@ -4,6 +4,7 @@ Proof of the spec of the same name (the auth plan's S4, 2026-10-24). Lean-first 
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__Recover
+public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__Revision
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__refreshRangePermCache
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__setRevision
 public import Proof.go_etcd_io.etcd.server.v3.auth.VerdictLemmas
@@ -29,6 +30,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
 theorem auth.authStore.Recover.wp_proof
+    (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
     (h_refresh : auth.authStore.refreshRangePermCache.spec (GF := GF) (hG := hG))
     (h_setRevision : auth.authStore.setRevision.spec (GF := GF) (hG := hG)) :
     auth.authStore.Recover.spec (GF := GF) (hG := hG) := by
@@ -43,7 +45,7 @@ theorem auth.authStore.Recover.wp_proof
   icases Htpa with ⟨%tp, %Atp, #Htp, #HtpokA, HA⟩
   ihave #Htpok := HtpokA
   iunfold tokenProviderOkA at Htpok
-  icases Htpok with ⟨%tpi, %Htpi, -, #HEnable, -, -, -, -⟩
+  icases Htpok with ⟨%tpi, %Htpi, -, #HEnable, #HDisable, -, -, -⟩
   subst Htpi
   iunfold enabledHalf at Hen
   icases Hen with ⟨%en, Hen, -⟩
@@ -107,6 +109,16 @@ theorem auth.authStore.Recover.wp_proof
   inext
   iintro %enb ⟨Htok, %Henb⟩
   (try wp_auto)
+  -- (etcd#22666) `stale := as.Revision() != tx.UnsafeReadAuthRevision()`: the atomic's value,
+  -- read without the authority (nothing is claimed of it), against the backend's revision
+  wp_apply (h_Revision st R M none) as %xr -
+  · iframe #; iunfold authOwnOpt; itrivial
+  (try wp_auto)
+  wp_bind (App (Val #(methods ti.ty go!"UnsafeReadAuthRevision" ti.v)) (Val #()))
+  iapply HRR $$ %sta Htok
+  inext
+  iintro %rv0 ⟨Htok, -⟩
+  (try wp_auto)
   wp_bind (App (Val #(methods ti.ty go!"UnsafeReadAuthRevision" ti.v)) (Val #()))
   iapply HRR $$ %sta Htok
   inext
@@ -149,41 +161,53 @@ theorem auth.authStore.Recover.wp_proof
   ihave Hen := (typedPointsto_half_split _ _ (1 : Qp)).2 $$ [Hen Hen']
   · iframe
   (try wp_auto)
-  ihave #Hev : enabledVerdict M enb $$ []
-  · rw [Henb]; iapply enabledVerdict_of_snap M sta $$ Hsnap
-  wp_join with [Hen «as» HA]
-  · (try wp_auto)
-    wp_bind (App (Val #(methods tpi.ty go!"enable" tpi.v)) (Val #()))
-    iapply HEnable $$ [HA] [-]
+  -- (etcd#22666) `if stale && as.tokenProvider != nil { as.tokenProvider.disable() }`: in the
+  -- stale case (the atomic's value differs from the backend's) the provider (not nil) disables
+  -- its tokens, at its admin resource; the rest is the same in both cases
+  cases hst : decide (xr = rv0) <;> simp only [Bool.not_false, Bool.not_true] <;> (try wp_auto)
+  focus
+    wp_bind (App (Val #(methods tpi.ty go!"disable" tpi.v)) (Val #()))
+    iapply HDisable $$ [HA] [-]
     · iexact HA
     inext
     iintro HA
     (try wp_auto)
-    wp_join_done
-  ihave ⟨Hen, Hen'⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hen
-  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hen' Hg]
-  · inext; iunfold enabledP; iexists enb; iframe Hen' Hg; iexact Hev
-  (try wp_auto)
-  iapply HΦ
-  isplitl [HA]
-  · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
-  simp only [authOwnT]
-  iframe HR Hbe Hown Hout
-  iunfold tieRes
-  iexists enb, sta
-  iframe Hev Hca Hsnap
-  isplitl [Hen HenQ]
-  · iunfold flagAt; iframe Hen HenQ
-  ipureintro
-  cases M with
-  | on γa =>
-    intro stl hl
-    simp only [histLast] at Hlast
-    rw [Hlast] at hl
-    cases hl
-    exact ⟨Henb, fun _ => rfl, rfl⟩
-  | off => trivial
-  | any => trivial
+  all_goals
+    ihave #Hev : enabledVerdict M enb $$ []
+    · rw [Henb]; iapply enabledVerdict_of_snap M sta $$ Hsnap
+    wp_join with [Hen «as» HA]
+    · (try wp_auto)
+      wp_bind (App (Val #(methods tpi.ty go!"enable" tpi.v)) (Val #()))
+      iapply HEnable $$ [HA] [-]
+      · iexact HA
+      inext
+      iintro HA
+      (try wp_auto)
+      wp_join_done
+    ihave ⟨Hen, Hen'⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hen
+    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hen' Hg]
+    · inext; iunfold enabledP; iexists enb; iframe Hen' Hg; iexact Hev
+    (try wp_auto)
+    iapply HΦ
+    isplitl [HA]
+    · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
+    simp only [authOwnT]
+    iframe HR Hbe Hown Hout
+    iunfold tieRes
+    iexists enb, sta
+    iframe Hev Hca Hsnap
+    isplitl [Hen HenQ]
+    · iunfold flagAt; iframe Hen HenQ
+    ipureintro
+    cases M with
+    | on γa =>
+      intro stl hl
+      simp only [histLast] at Hlast
+      rw [Hlast] at hl
+      cases hl
+      exact ⟨Henb, fun _ => rfl, rfl⟩
+    | off => trivial
+    | any => trivial
 
 end proof
 
