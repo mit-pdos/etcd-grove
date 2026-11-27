@@ -1,0 +1,6 @@
+{"pr": 22967, "outcome": "proved", "branch": "pr-nocrash/etcd-22967", "fork_branch": "pr-22967-nocrash-goose-lean",
+ "start_utc": "2026-11-27T17:16:51Z", "end_utc": "2026-11-27T17:52:31Z", "vm_builds": 4, "vm_build_seconds": 1997,
+ "lean_files_changed": 1, "lean_lines_added": 3, "lean_lines_removed": 0, "go_conflicts": 0,
+ "functions_reproved": ["schedule.fifo.Stop"], "spec_changes": [], "new_axioms": [], "axioms_rereviewed": [],
+ "theorem_axioms_unchanged": true,
+ "summary": "fifo.Stop gains an early return when cancel is nil; the existing spec (which takes the stop token) excludes it since cancel = F.cf != nil; 3-line proof fix (decide_eq_false Hcfnn). Translation +16 -3. Full build green, TCB collection check matches."}
