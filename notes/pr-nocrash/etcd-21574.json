@@ -1,0 +1,7 @@
+{"pr": 21574, "outcome": "proved", "branch": "pr-nocrash/etcd-21574", "fork_branch": "pr-21574-nocrash-goose-lean",
+ "start_utc": "2026-11-27T20:34:30Z", "end_utc": "2026-11-27T21:45:00Z", "vm_builds": 12, "vm_build_seconds": 2853,
+ "lean_files_changed": 32, "lean_lines_added": 422, "lean_lines_removed": 232, "go_conflicts": 0,
+ "functions_reproved": ["EtcdServer.ForceSnapshot", "EtcdServer.Backend", "EtcdServer.shouldSnapshotToDisk", "EtcdServer.snapshot", "EtcdServer.snapshotIfNeededAndCompactRaftLog", "EtcdServer.applyEntryNormal", "EtcdServer.applyAll", "EtcdServer.applySnapshot (walk/post lemmas)", "NewServer", "newBackendQuota"],
+ "spec_changes": ["EtcdServer.ForceSnapshot.spec: pre/post srvFS s -> srvFSA s γbe", "EtcdServer.Backend.spec: optional s.be part srvBeAt s o, result agrees", "EtcdServer.shouldSnapshotToDisk.spec: field dropped", "srvEnvOk: E.FS = srvFSA s E.γbe", "srvFS: reader slot (srvFSR) in place of the field", "srvBeOwn: + srvWbSup d"],
+ "new_axioms": [], "axioms_rereviewed": ["EtcdServer.monitorClusterVersions.wp_proof: unaffected", "EtcdServer.monitorStorageVersion.wp_proof: unaffected", "etcdserver.initFuncsOk: unaffected"],
+ "theorem_axioms_unchanged": true}
