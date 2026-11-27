@@ -1,0 +1,44 @@
+{
+ "pr": 22261,
+ "outcome": "stuck",
+ "branch": "pr-nocrash/etcd-22261",
+ "fork_branch": "pr-22261-nocrash-goose-lean",
+ "start_utc": "2026-11-27T22:18:54Z",
+ "end_utc": "2026-11-27T23:36:40Z",
+ "vm_builds": 6,
+ "vm_build_seconds": 1657,
+ "lean_files_changed": 42,
+ "lean_lines_added": 826,
+ "lean_lines_removed": 47,
+ "go_conflicts": 0,
+ "theorem_axioms_unchanged": false,
+ "new_axioms": [
+  "sync.Map.Load.wp_proof",
+  "sync.Map.Store.wp_proof",
+  "sync.Map.Delete.wp_proof",
+  "sync.Map.init"
+ ],
+ "axioms_rereviewed": [
+  "rafthttp.addPeerToProber.wp_proof: code unchanged by the PR, still true"
+ ],
+ "functions_reproved": [
+  "version.VersionForPeer (new)",
+  "rafthttp.Transport.getPeerVersion (new)",
+  "rafthttp.Transport.setPeerVersion (new)",
+  "rafthttp.createPostRequest",
+  "rafthttp.pipeline.post",
+  "rafthttp.snapshotSender.send",
+  "rafthttp.streamReader.dial",
+  "rafthttp.streamHandler.ServeHTTP",
+  "rafthttp.Transport.removePeer_core/RemovePeer/RemoveAllPeers",
+  "rafthttp.Transport.Start (Start_full)",
+  "NewServer/NewServerR (Start premise)"
+ ],
+ "spec_changes": [
+  "createPostRequest.spec: extra argument sv (the X-Server-Version string)",
+  "Transport.Start.spec: premise tv.peerVersions' = zero_val sync.Map",
+  "trFixed/pipeFixed/pipeSenderOk/snapSenderOk/srCfg: + trPeerVers tr",
+  "new specs: version.VersionForPeer, Transport.getPeerVersion/setPeerVersion, sync.Map.Load/Store/Delete"
+ ],
+ "summary": "All changed functions re-proved and full lake build green, but etcd_safe_nocrash now reaches two Perennial sorrys (HashTrieMap_typed_pointsto/into_val_typed: sync.Map's field type is axiomatized in Perennial) through rafthttp.Transport's generated IntoValTyped instance, because the PR adds a sync.Map field to Transport; not fixable in this repository (needs a Perennial change). Collection check fails on those sorrys and the three new sync.Map axioms."
+}
