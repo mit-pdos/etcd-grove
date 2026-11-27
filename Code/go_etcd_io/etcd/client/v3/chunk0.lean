@@ -8094,6 +8094,24 @@ noncomputable def Client.unaryClientInterceptor.impl [GooseExts] [GoGlobalContex
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "gtErr") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"retrying of unary invoker failed"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"target"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.ClientConn.ty) go!"Target"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.ClientConn.ty)))) (Var "cc"))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl1" (Let "$a0" (Val #(go!"peer"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.peer.Peer.ty) go!"String"))) (Var "p")) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl2" (Let "$a0" (Val #(go!"method"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "method"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl3" (Let "$a0" (Val #(go!"attempt"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint))) (Var "attempt"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Uint []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl4" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "lastErr"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl2"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl3"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl4")))])))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Client.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
   (If (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "lastErr"))
   (App (App (Val (GoInstruction (FuncResolve isContextError []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -8119,24 +8137,6 @@ noncomputable def Client.unaryClientInterceptor.impl [GooseExts] [GoGlobalContex
   (Val #()))))
   (App (Val doExecute)
   (Val #()))))))
-  (App (Val doExecute)
-  (Let "$a0" (Val #(go!"retrying of unary invoker failed"))
-  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"target"))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.ClientConn.ty) go!"Target"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.ClientConn.ty)))) (Var "cc"))) (Val #()))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "$sl1" (Let "$a0" (Val #(go!"peer"))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.peer.Peer.ty) go!"String"))) (Var "p")) (Val #()))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "$sl2" (Let "$a0" (Val #(go!"method"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "method"))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "$sl3" (Let "$a0" (Val #(go!"attempt"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint))) (Var "attempt"))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Uint []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "$sl4" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "lastErr"))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl2"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl3"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl4")))])))))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Client.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "lastErr")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -8349,12 +8349,16 @@ noncomputable def Client.streamClientInterceptor.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.ClientStream.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve isContextError []))) (Val #())) (Var "$a0")))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Err"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))) (Val #())) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"streamer failed to create ClientStream"))
   (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Error"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Client.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (Val #()))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Error"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Client.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (Val #()))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #()))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -8416,12 +8420,16 @@ noncomputable def Client.streamClientInterceptor.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.ClientStream.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve isContextError []))) (Val #())) (Var "$a0")))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Err"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))) (Val #())) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"clientv3/retry_interceptor: getToken failed"))
   (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Error"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Client.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (Val #()))) (Var "$a0")) (Var "$a1"))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Error"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Client.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (Val #()))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #()))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -8441,7 +8449,7 @@ noncomputable def Client.streamClientInterceptor.impl [GooseExts] [GoGlobalConte
 /-- shouldRefreshToken checks whether there's a need to refresh the token based on the error and callOptions,
     and returns a boolean value.
 
-    go: retry_interceptor.go:157:18 -/
+    go: retry_interceptor.go:161:18 -/
 noncomputable def Client.shouldRefreshToken.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "err"
@@ -8488,7 +8496,7 @@ noncomputable def Client.shouldRefreshToken.impl [GooseExts] [GoGlobalContext] :
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: retry_interceptor.go:173:18 -/
+/-- go: retry_interceptor.go:177:18 -/
 noncomputable def Client.refreshToken.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "ctx"
@@ -8515,7 +8523,7 @@ noncomputable def Client.refreshToken.impl [GooseExts] [GoGlobalContext] : val :
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: retry_interceptor.go:317:6 -/
+/-- go: retry_interceptor.go:321:6 -/
 noncomputable def waitRetryBackoff.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Lam "attempt"
@@ -8574,7 +8582,7 @@ noncomputable def waitRetryBackoff.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- isSafeRetry returns "true", if request is safe for retry with the given error.
 
-    go: retry_interceptor.go:335:6 -/
+    go: retry_interceptor.go:339:6 -/
 noncomputable def isSafeRetry.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "err"
@@ -8641,7 +8649,7 @@ noncomputable def isSafeRetry.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: retry_interceptor.go:361:6 -/
+/-- go: retry_interceptor.go:365:6 -/
 noncomputable def isContextError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -8657,7 +8665,7 @@ noncomputable def isContextError.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: retry_interceptor.go:365:6 -/
+/-- go: retry_interceptor.go:369:6 -/
 noncomputable def contextErrToGRPCErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -8698,7 +8706,7 @@ noncomputable def contextErrToGRPCErr.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- withRepeatablePolicy sets the repeatable policy of this call.
 
-    go: retry_interceptor.go:392:6 -/
+    go: retry_interceptor.go:396:6 -/
 noncomputable def withRepeatablePolicy.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc retryOption.ty))) (App (Val (GoInstruction (GoZeroVal retryOption.ty))) (Val #())))
@@ -8720,7 +8728,7 @@ noncomputable def withRepeatablePolicy.impl [GooseExts] [GoGlobalContext] : val 
 
 /-- withMax sets the maximum number of retries on this call, or this interceptor.
 
-    go: retry_interceptor.go:399:6 -/
+    go: retry_interceptor.go:403:6 -/
 noncomputable def withMax.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "maxRetries"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc retryOption.ty))) (App (Val (GoInstruction (GoZeroVal retryOption.ty))) (Val #())))
@@ -8743,7 +8751,7 @@ noncomputable def withMax.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- WithBackoff sets the `BackoffFunc` used to control time between retries.
 
-    go: retry_interceptor.go:406:6 -/
+    go: retry_interceptor.go:410:6 -/
 noncomputable def withBackoff.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bf"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc retryOption.ty))) (App (Val (GoInstruction (GoZeroVal retryOption.ty))) (Val #())))
@@ -8764,7 +8772,7 @@ noncomputable def withBackoff.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore retryOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad retryOption.ty))) (Var "$res0")))))
 
-/-- go: retry_interceptor.go:425:6 -/
+/-- go: retry_interceptor.go:429:6 -/
 noncomputable def reuseOrNewWithCallOptions.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "opt"
   (Lam "retryOptions"
@@ -8815,7 +8823,7 @@ noncomputable def reuseOrNewWithCallOptions.impl [GooseExts] [GoGlobalContext] :
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType options.ty)))) (Var "$res0"))))))
 
-/-- go: retry_interceptor.go:437:6 -/
+/-- go: retry_interceptor.go:441:6 -/
 noncomputable def filterCallOptions.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "callOptions"
   (Let "grpcOptions" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Val #())))
@@ -8878,7 +8886,7 @@ noncomputable def filterCallOptions.impl [GooseExts] [GoGlobalContext] : val :=
 
     For example waitBetween=1s and jitter=0.10 can generate waits between 900ms and 1100ms.
 
-    go: retry_interceptor.go:451:6 -/
+    go: retry_interceptor.go:455:6 -/
 noncomputable def backoffLinearWithJitter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "waitBetween"
   (Lam "jitterFraction"

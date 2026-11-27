@@ -315,22 +315,6 @@ theorem Client.unaryClientInterceptor.wp_proof
       | nil => exact absurd rfl Hne
       | ok ei =>
       (try wp_auto)
-      -- the warning
-      wp_apply wp_Target conn addr ics dopts clientRes $$ [$Hgc] as %ts2 -
-      wp_apply wp_zapString as %g1 -
-      wp_apply wp_PeerString p_ptr $$ [$Hpb] as %pstr Hpb
-      wp_apply wp_zapString as %g2 -
-      wp_apply wp_zapString as %g3 -
-      wp_apply wp_zapUint as %g4 -
-      wp_apply wp_zapError as %g5 -
-      wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [g1, g2, g3, g4, g5]
-      isplitr
-      · ipureintro; rfl
-      iintro %fsl2 ⟨-, -⟩
-      (try wp_auto)
-      wp_apply wp_GetLogger c $$ [$Hlg] as %lg2 #Hlgn2
-      wp_apply wp_Warn lg2 _ _ $$ []
-      · iexact Hlgn2
       wp_apply wp_isContextError (GoInterface.ok ei) $$ [$Hse] as %b1 -
       cases b1
       rotate_left
@@ -457,6 +441,23 @@ theorem Client.unaryClientInterceptor.wp_proof
           isplitl []
           · iright; iframe Hcl Hse; ipureintro; exact ⟨Hne, Hce⟩
           · iright; iapply ifcErrOut_of_attempt $$ Hd Heo'
+      (try wp_auto)
+      -- the warning (etcd#21739: only of an error that is not a context error)
+      wp_apply wp_Target conn addr ics dopts clientRes $$ [$Hgc] as %ts2 -
+      wp_apply wp_zapString as %g1 -
+      wp_apply wp_PeerString p_ptr $$ [$Hpb] as %pstr Hpb
+      wp_apply wp_zapString as %g2 -
+      wp_apply wp_zapString as %g3 -
+      wp_apply wp_zapUint as %g4 -
+      wp_apply wp_zapError as %g5 -
+      wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [g1, g2, g3, g4, g5]
+      isplitr
+      · ipureintro; rfl
+      iintro %fsl2 ⟨-, -⟩
+      (try wp_auto)
+      wp_apply wp_GetLogger c $$ [$Hlg] as %lg2 #Hlgn2
+      wp_apply wp_Warn lg2 _ _ $$ []
+      · iexact Hlgn2
       (try wp_auto)
       wp_apply wp_shouldRefresh c (GoInterface.ok ei) co d $$ [$Hc $Hco $Hse $Hd] as %b2 %Hb2
       · ipureintro; exact ⟨Hne, Hce⟩

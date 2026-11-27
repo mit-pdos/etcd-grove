@@ -19,6 +19,7 @@ public import Spec.go_etcd_io.etcd.client.v3.withVersion
 public import Spec.go_etcd_io.etcd.client.v3.filterCallOptions
 public import Spec.go_etcd_io.etcd.client.v3.Client__getToken
 public import Spec.go_etcd_io.etcd.client.v3.Client__GetLogger
+public import Spec.go_etcd_io.etcd.client.v3.isContextError
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Error
 public import Spec.google_golang_org.grpc.status.Errorf
@@ -41,6 +42,41 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
+/-- **`ctx.Err()`** of a context a client call takes (`ctxOk`, each of its three cases): some
+error (etcd#21739: the interceptor reads it after a failed token fetch). -/
+private theorem wp_ctxOk_Err (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) :
+    {{ ctxOk ci cd }}
+      (App (Val #(methods ci.ty go!"Err" ci.v)) (Val #()))
+    {{ (err : GoInterface), RET #err; True }} := by
+  iintro %Φ #Hc HΦ
+  iunfold ctxOk at Hc
+  icases Hc with ⟨(#HC | #HQ | #HE), -⟩
+  · iunfold _root_.Perennial.context.isContext at HC
+    iunfold _root_.Perennial.context.isContextDef at HC
+    iNamed HC
+    ihave #HE := HErr $$ %Broadcast.Unknown
+    iapply HE
+    · itrivial
+    inext
+    iintro %err - -
+    iapply HΦ
+    itrivial
+  · iunfold ctxQuiet at HQ
+    icases HQ with ⟨-, #HQ, -⟩
+    iapply HQ
+    inext
+    iapply HΦ
+    itrivial
+  · iunfold ctxErrs at HE
+    icases HE with ⟨-, #HE, -, -⟩
+    iunfold ctxErrsErr at HE
+    iapply HE $$ %Broadcast.Pending
+    · itrivial
+    inext
+    iintro %err - - - - -
+    iapply HΦ
+    itrivial
+
 set_option maxHeartbeats 1600000 in
 theorem Client.streamClientInterceptor.wp_proof
     (wp_reuse : reuseOrNewWithCallOptions.spec (GF := GF) (hG := hG))
@@ -48,6 +84,7 @@ theorem Client.streamClientInterceptor.wp_proof
     (wp_getToken : Client.getToken.spec (GF := GF) (hG := hG))
     (wp_filter : filterCallOptions.spec (GF := GF) (hG := hG))
     (wp_GetLogger : Client.GetLogger.spec (GF := GF) (hG := hG))
+    (wp_isContextError : isContextError.spec (GF := GF) (hG := hG))
     (wp_zapError : zap.Error.spec (GF := GF) (hG := hG))
     (wp_Error : zap.Logger.Error.spec (GF := GF) (hG := hG))
     (wp_Errorf : status.Errorf.spec (GF := GF) (hG := hG)) :
@@ -105,27 +142,66 @@ theorem Client.streamClientInterceptor.wp_proof
   cases err with
   | ok e =>
     (try wp_auto)
-    wp_apply wp_zapError as %f1 -
-    wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1]
-    isplitr
-    · ipureintro; rfl
-    iintro %fsl ⟨-, -⟩
-    (try wp_auto)
-    wp_apply wp_GetLogger c $$ [$Hlg] as %lg #Hlgn
-    wp_apply wp_Error lg _ _ $$ []
-    · iexact Hlgn
-    (try wp_auto)
-    iapply HΨ
-    iframe HRr
-    iright
-    isplitr
-    · ipureintro; rfl
     iunfold clientErrOk at Herr
-    unfold cliOpenErr
     icases Herr with ⟨%Hce, #Hse, #Hcl⟩
-    iframe Hse Hcl
-    ipureintro
-    exact ⟨(by intro h; cases h), Hce (by intro h; cases h)⟩
+    -- (etcd#21739) logged unless a context error of a done context
+    wp_apply wp_isContextError (GoInterface.ok e) $$ [$Hse] as %b1 -
+    cases b1
+    · (try wp_auto)
+      wp_apply wp_zapError as %f1 -
+      wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1]
+      isplitr
+      · ipureintro; rfl
+      iintro %fsl ⟨-, -⟩
+      (try wp_auto)
+      wp_apply wp_GetLogger c $$ [$Hlg] as %lg #Hlgn
+      wp_apply wp_Error lg _ _ $$ []
+      · iexact Hlgn
+      (try wp_auto)
+      iapply HΨ
+      iframe HRr
+      iright
+      isplitr
+      · ipureintro; rfl
+      unfold cliOpenErr
+      iframe Hse Hcl
+      ipureintro
+      exact ⟨(by intro h; cases h), Hce (by intro h; cases h)⟩
+    · (try wp_auto)
+      wp_apply wp_ctxOk_Err ci _ $$ [$Hctx'] as %ce -
+      cases ce with
+      | ok cei =>
+        (try wp_auto)
+        iapply HΨ
+        iframe HRr
+        iright
+        isplitr
+        · ipureintro; rfl
+        unfold cliOpenErr
+        iframe Hse Hcl
+        ipureintro
+        exact ⟨(by intro h; cases h), Hce (by intro h; cases h)⟩
+      | nil =>
+        (try wp_auto)
+        wp_apply wp_zapError as %f1 -
+        wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1]
+        isplitr
+        · ipureintro; rfl
+        iintro %fsl ⟨-, -⟩
+        (try wp_auto)
+        wp_apply wp_GetLogger c $$ [$Hlg] as %lg #Hlgn
+        wp_apply wp_Error lg _ _ $$ []
+        · iexact Hlgn
+        (try wp_auto)
+        iapply HΨ
+        iframe HRr
+        iright
+        isplitr
+        · ipureintro; rfl
+        unfold cliOpenErr
+        iframe Hse Hcl
+        ipureintro
+        exact ⟨(by intro h; cases h), Hce (by intro h; cases h)⟩
   | nil =>
     (try wp_auto)
     wp_apply wp_filter opts vs (fun f => optApplyKeep f false) (fun _ => inferInstance) $$ [$Hopts]

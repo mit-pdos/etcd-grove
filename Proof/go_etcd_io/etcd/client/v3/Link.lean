@@ -325,6 +325,10 @@ theorem rpctypes.wp_Error :
     EtcdGrove.rpctypes.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.Error.wp_proof rpctypes.wp_ErrorDesc status.wp_FromError rpctypes.EtcdError.wp_Error
 
+theorem status.wp_Code :
+    EtcdGrove.status.Code.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.status.Code.wp_proof status.wp_FromError
+
 theorem zap.wp_Error :
     EtcdGrove.zap.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Error.wp_proof
@@ -372,10 +376,6 @@ theorem zap.wp_String :
 theorem zap.Logger.wp_Warn :
     EtcdGrove.zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
-
-theorem status.wp_Code :
-    EtcdGrove.status.Code.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.status.Code.wp_proof status.wp_FromError
 
 theorem rpctypes.EtcdError.wp_Code :
     EtcdGrove.rpctypes.EtcdError.Code.spec (GF := GF) (hG := hG) :=
@@ -580,9 +580,13 @@ theorem v3.wp_filterCallOptions :
     EtcdGrove.filterCallOptions.spec (GF := GF) (hG := hG) :=
   EtcdGrove.filterCallOptions.wp_proof
 
+theorem v3.wp_isContextError :
+    EtcdGrove.isContextError.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.isContextError.wp_proof status.wp_Code
+
 theorem v3.Client.wp_streamClientInterceptor :
     EtcdGrove.Client.streamClientInterceptor.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Client.streamClientInterceptor.wp_proof v3.wp_reuseOrNewWithCallOptions v3.wp_withVersion v3.Client.wp_getToken v3.wp_filterCallOptions v3.Client.wp_GetLogger zap.wp_Error zap.Logger.wp_Error status.wp_Errorf
+  EtcdGrove.Client.streamClientInterceptor.wp_proof v3.wp_reuseOrNewWithCallOptions v3.wp_withVersion v3.Client.wp_getToken v3.wp_filterCallOptions v3.Client.wp_GetLogger v3.wp_isContextError zap.wp_Error zap.Logger.wp_Error status.wp_Errorf
 
 theorem v3.wp_contextErrToGRPCErr :
     EtcdGrove.contextErrToGRPCErr.spec (GF := GF) (hG := hG) :=
@@ -595,10 +599,6 @@ theorem v3.wp_waitRetryBackoff :
 theorem peer.Peer.wp_String :
     EtcdGrove.peer.Peer.String.spec (GF := GF) (hG := hG) :=
   EtcdGrove.peer.Peer.String.wp_proof
-
-theorem v3.wp_isContextError :
-    EtcdGrove.isContextError.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.isContextError.wp_proof status.wp_Code
 
 theorem v3.Client.wp_shouldRefreshToken :
     EtcdGrove.Client.shouldRefreshToken.spec (GF := GF) (hG := hG) :=
