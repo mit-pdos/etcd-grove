@@ -10,6 +10,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ClientLaws
 -- (the lease-expiry plan's step 2) the range deleter's argument, `traceutil.TODO()`
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.TODO
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyApplied
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__setAppliedIndex
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__setTerm
 
 @[expose] public section
 
@@ -153,7 +156,15 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     -- store's `Write` being `KV.Write.contract` at the handle's type, `shapes.law`)
     (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     -- (auth-lease S4 item 7b F4) outside the no-snapshot mode: the lessor window freed before `Recover`
-    (hns : ¬ clusterNoSnap γr.raft.raft.cl) :
+    (hns : ¬ clusterNoSnap γr.raft.raft.cl)
+    -- (pr-nocrash/etcd-22529, 2026-11-27) etcd-io/etcd#22529's `s.setAppliedIndex(ep.appliedi)` and
+    -- `s.setTerm(ep.appliedt)`: the apply thread's half of the ghost applied index at `ag`, below the
+    -- snapshot's, with its log `x.log`, and the snapshot's index the image's log's end (`hiL`); the
+    -- ghost index jumps to the snapshot's before the store (`applied_jumpM`)
+    (hSAI : EtcdServer.setAppliedIndex.spec (GF := GF) (hG := hG))
+    (hSTm : EtcdServer.setTerm.spec (GF := GF) (hG := hG))
+    (ag : w64) (hgi : uint.Z ag < uint.Z sv.Metadata'.Index')
+    (hiL : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        isServerM E.authOn s γ ci TM E ρ γr ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
@@ -230,12 +241,15 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
            backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTM γB P)) b -∗
            isMetaBackend (interface.mkOk (go.GoType.PointerType
              go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (⊤ \ ↑applyN)
-             (readView (γ.withPh π))) }}
+             (readView (γ.withPh π))) ∗
+       srvAppliedOwn γr ag ∗ appliedLogAt γr ag x.log }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
         (Val #ap))
     {{ RET #(); snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
-        quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q }} := by
-  wp_start as ⟨#Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
+        quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
+        srvAppliedOwn γr sv.Metadata'.Index' ∗ appliedAtLeast γr sv.Metadata'.Index' ∗
+        appliedLogAt γr sv.Metadata'.Index' (kvModelM E.authOn γr.kv A') }} := by
+  wp_start as ⟨#Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB, Hao, #Hlog⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -1130,6 +1144,29 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iunfold epConfState at Hcs0
   icases Hcs0 with ⟨Hcs0, -⟩
   (try wp_auto)
+  -- (pr-nocrash/etcd-22529) `s.setAppliedIndex(ep.appliedi)`: the ghost applied index first jumps to
+  -- the snapshot's (`applied_jumpM`), the store and the auth store being at the image's log
+  -- (`wStQ_kvLogLb`, `snapAuthRowM_pub`); the store then lags it by nothing (a replay's store, `rep`)
+  ihave #HatmJ := Hatm
+  iunfold srvAtomicsM at HatmJ
+  icases HatmJ with ⟨#HainvJ, -, -⟩
+  imod (wStQ_kvLogLb Hp _ E.γ E.γs (kvModelM E.authOn γr.kv A') (crevOf γr.kv A')) $$ HkS HwSt
+    with ⟨HwSt, #HicJ⟩
+  imod (snapAuthRowM_pub s E ua ast γr A' d'
+      (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTM d'.γB d.P)) g sv.Metadata'.Index' hiL)
+    $$ Haustf HA' Hauar with ⟨Hauar, #HpubJ⟩
+  ihave #HkLJ : kvLogAtM (GF := GF) E.authOn γr sv.Metadata'.Index' (kvModelM E.authOn γr.kv A') $$ []
+  · iunfold kvLogAtM; iexists A'; iframe HA'; ipureintro; exact ⟨hiL, rfl⟩
+  imod applied_jumpM E.authOn s E γr ag sv.Metadata'.Index' x.log (kvModelM E.authOn γr.kv A') hgi hlA
+    $$ HainvJ Hao Hlog HkLJ HicJ HpubJ with ⟨Hao, #HlbJ, #HlogJ⟩
+  wp_apply hSAI s E γr sv.Metadata'.Index' sv.Metadata'.Index' [] true $$ [Hao] as Hao
+  · simp only [↓reduceIte]; iframe #; iframe Hao; ipureintro; exact Int.le_refl _
+  simp only [↓reduceIte]
+  (try wp_auto)
+  -- `s.setTerm(ep.appliedt)`
+  wp_apply hSTm s E γr $$ []
+  · iframe #
+  (try wp_auto)
   -- `s.uberApply = s.NewUberApplier()`
   -- (2026-11-01, J8a-5) the store recovered has no alarm: `Get` returns none (`alarmEmpty`)
   ihave #HalG := alarmGetIs_empty hAG al d'.be $$ [$Halpkg $HisAl]
@@ -1170,7 +1207,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imodintro
   wp_pures
   iapply HΦ
-  iframe Hrcv HthT Hboot
+  iframe Hrcv HthT Hboot Hao HlbJ HlogJ
   ihave HnPl : backend.bkRPool (GF := GF) d'.γB d'.P d'.be $$ [HnPl]
   · rw [hP']; iexact HnPl
   ihave #HnB2 : backend.isBackend (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
