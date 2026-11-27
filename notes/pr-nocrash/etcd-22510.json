@@ -1,0 +1,20 @@
+{
+  "pr": 22510,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22510",
+  "fork_branch": "pr-22510-nocrash-goose-lean",
+  "start_utc": "2026-11-27T17:55:06Z",
+  "end_utc": "2026-11-27T18:47:00Z",
+  "vm_builds": 7,
+  "vm_build_seconds": 2321,
+  "lean_files_changed": 5,
+  "lean_lines_added": 187,
+  "lean_lines_removed": 67,
+  "go_conflicts": 1,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "functions_reproved": ["EtcdServer.applySnapshot", "EtcdServer.applyAll"],
+  "spec_changes": ["EtcdServer.applySnapshot.specSnapM: takes the apply thread's ghost applied index half (srvAppliedOwn γr ag, appliedLogAt γr ag x.log, ag < Index, Index = ai0 + |A'|) and returns it at the snapshot's index (srvAppliedOwn, appliedAtLeast, appliedLogAt of the image's model), since the code now sets the applied index; applyAll's snapshot case no longer jumps the ghost index itself"],
+  "summary": "applySnapshot now calls setAppliedIndex/setTerm. The ghost applied index jump (applied_jumpM) moved from applyAll into applySnapshot's walk, before the store, using the restored store's certificate (new lemma kvStore_wStLb) and, with auth on, the image's published auth state (new lemma snapAuthRowM_pub); the store is setAppliedIndex's existing replay case. One trivial fork conflict (ep.replayConf = nil beside the PR's calls). Full build green, TCB collection unchanged, statement unchanged."
+}
