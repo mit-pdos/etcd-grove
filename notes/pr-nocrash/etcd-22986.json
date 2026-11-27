@@ -1,0 +1,8 @@
+{"pr": 22986, "outcome": "proved", "branch": "pr-nocrash/etcd-22986", "fork_branch": "pr-22986-nocrash-goose-lean",
+ "start_utc": "2026-11-27T17:16:50Z", "end_utc": "2026-11-27T17:54:00Z", "vm_builds": 2, "vm_build_seconds": 1986,
+ "lean_files_changed": 1, "lean_lines_added": 6, "lean_lines_removed": 3, "go_conflicts": 0,
+ "theorem_axioms_unchanged": true, "new_axioms": [], "spec_changes": [],
+ "functions_reproved": ["mvcc.store.Compact"],
+ "axioms_rereviewed": ["etcd_dist.KV_Compact_dist.wp_proof: still true (client-side cross-machine Compact; server store.Compact spec unchanged and re-proved)"],
+ "generated_lines_added": 11, "generated_lines_removed": 9,
+ "summary": "PR defers s.mu.Unlock in store.Compact so the compaction job is scheduled under the lock. Clean apply, one translated function changed; store.Compact re-proved with spec unchanged by adding wp_with_defer and moving the Unlock after s.compact (+6/-3 Lean). Full build green, TCB collection unchanged."}
