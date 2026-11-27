@@ -541,7 +541,7 @@ noncomputable def newWatcherBatch [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def newWatcherGroup [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/mvcc.newWatcherGroup"
 
-/-- go: hash.go:50:6 -/
+/-- go: hash.go:54:6 -/
 noncomputable def newKVHasher.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "compactRev"
   (Lam "rev"
@@ -574,7 +574,7 @@ noncomputable def newKVHasher.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.hash.Hash32.ty))) (Pair (Var "h") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad kvHasher.ty))) (Var "$res0")))))))
 
-/-- go: hash.go:61:20 -/
+/-- go: hash.go:65:20 -/
 noncomputable def kvHasher.WriteKeyValue.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "k"
@@ -615,8 +615,8 @@ noncomputable def kvHasher.WriteKeyValue.impl [GooseExts] [GoGlobalContext] : va
   (App (Val doExecute)
   (Val #()))))))
   (If (If (Let "$a0" (App (Val (GoInstruction (GoLoad Revision.ty))) (Var "kr"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Revision.ty) go!"GreaterThan"))) (Var "lower")) (Var "$a0"))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef kvHasher.ty go!"keep"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType kvHasher.ty)))) (Var "h"))))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType Revision.ty (go.GoType.StructType []))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))) (Val #false))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Revision.ty) go!"GreaterThan"))) (Var "lower")) (Var "$a0"))) (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef kvHasher.ty go!"exactKeep"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType kvHasher.ty)))) (Var "h")))) (Val #true) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef kvHasher.ty go!"keep"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType kvHasher.ty)))) (Var "h"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType Revision.ty (go.GoType.StructType []))]))) (Val #())) (Var "$a0"))) (Val #(W64 0))))) (Val #false))
   (Let "__p" (App (App (Val (map.lookup2 Revision.ty (go.GoType.StructType []))) (App (Val (GoInstruction (GoLoad (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef kvHasher.ty go!"keep"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType kvHasher.ty)))) (Var "h"))))) (App (Val (GoInstruction (GoLoad Revision.ty))) (Var "kr")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -652,7 +652,7 @@ noncomputable def kvHasher.WriteKeyValue.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore Revision.ty))) (Pair (Var "kr") (Var "$r0")))))))))))
   (Val #())))))
 
-/-- go: hash.go:93:20 -/
+/-- go: hash.go:97:20 -/
 noncomputable def kvHasher.Hash.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam BAnon
@@ -670,7 +670,7 @@ noncomputable def kvHasher.Hash.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore KeyValueHash.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad KeyValueHash.ty))) (Var "$res0"))))))
 
-/-- go: hash.go:129:6 -/
+/-- go: hash.go:133:6 -/
 noncomputable def NewHashStorage.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "s"
@@ -688,7 +688,7 @@ noncomputable def NewHashStorage.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore HashStorage.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad HashStorage.ty))) (Var "$res0"))))))
 
-/-- go: hash.go:157:23 -/
+/-- go: hash.go:161:23 -/
 noncomputable def hashStorage.Store.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "hash"
@@ -3089,7 +3089,7 @@ noncomputable def store.compactBarrier.impl [GooseExts] [GoGlobalContext] : val 
   (Val #()))))))))
   (Val #())))))
 
-/-- go: kvstore.go:197:17 -/
+/-- go: kvstore.go:208:17 -/
 noncomputable def store.updateCompactRev.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "rev"
@@ -3205,7 +3205,7 @@ noncomputable def store.updateCompactRev.impl [GooseExts] [GoGlobalContext] : va
 
 /-- checkPrevCompactionCompleted checks whether the previous scheduled compaction is completed.
 
-    go: kvstore.go:225:17 -/
+    go: kvstore.go:236:17 -/
 noncomputable def store.checkPrevCompactionCompleted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -3264,7 +3264,7 @@ noncomputable def store.checkPrevCompactionCompleted.impl [GooseExts] [GoGlobalC
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty))) (Pair (Var "tx") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: kvstore.go:234:17 -/
+/-- go: kvstore.go:245:17 -/
 noncomputable def store.compact.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "trace"
@@ -3366,7 +3366,7 @@ noncomputable def store.compact.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Pair (Var "ch") (Var "$r0")))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Var "$res0")))))))))
 
-/-- go: kvstore.go:262:17 -/
+/-- go: kvstore.go:273:17 -/
 noncomputable def store.compactLockfree.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "rev"
@@ -3430,7 +3430,7 @@ noncomputable def store.compactLockfree.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "prevCompactionCompleted") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: kvstore.go:272:17 -/
+/-- go: kvstore.go:283:17 -/
 noncomputable def store.Compact.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "trace"
@@ -3510,7 +3510,7 @@ noncomputable def store.Compact.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef store.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s")))) (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: kvstore.go:286:17 -/
+/-- go: kvstore.go:297:17 -/
 noncomputable def store.Commit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -3531,7 +3531,7 @@ noncomputable def store.Commit.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef store.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s")))) (Val #())))))))
   (Val #()))))
 
-/-- go: kvstore.go:292:17 -/
+/-- go: kvstore.go:303:17 -/
 noncomputable def store.Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "b"
@@ -3597,7 +3597,7 @@ noncomputable def store.Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef store.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: kvstore.go:317:17 -/
+/-- go: kvstore.go:328:17 -/
 noncomputable def store.restore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -3907,7 +3907,7 @@ noncomputable def store.restore.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType store.ty) go!"setupMetricsReporter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s"))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: kvstore.go:434:6 -/
+/-- go: kvstore.go:445:6 -/
 noncomputable def restoreIntoIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "idx"
@@ -4135,7 +4135,7 @@ noncomputable def restoreIntoIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv revKeyValue.ty)))) (Pair (Var "rkvc") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly revKeyValue.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly go.int64)))) (Var "$res1"))))))))
 
-/-- go: kvstore.go:493:6 -/
+/-- go: kvstore.go:504:6 -/
 noncomputable def restoreChunk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "kvc"
@@ -4222,7 +4222,7 @@ noncomputable def restoreChunk.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "key") (Var "$value")))))))))))))))))
   (Val #())))))))
 
-/-- go: kvstore.go:515:17 -/
+/-- go: kvstore.go:526:17 -/
 noncomputable def store.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4244,7 +4244,7 @@ noncomputable def store.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: kvstore.go:521:17 -/
+/-- go: kvstore.go:532:17 -/
 noncomputable def store.setupMetricsReporter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4373,7 +4373,7 @@ noncomputable def store.setupMetricsReporter.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty))) (Pair (Var "b") (Var "$r0")))))))))
   (Val #()))))
 
-/-- go: kvstore.go:548:17 -/
+/-- go: kvstore.go:559:17 -/
 noncomputable def store.HashStorage.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -10264,15 +10264,17 @@ structure kvHasher [GooseExts] where
   compactRevision' : w64
   revision' : w64
   keep' : GoMap
+  exactKeep' : Bool
 
 noncomputable instance kvHasher.zero_val [GooseExts] : ZeroVal kvHasher :=
-  ⟨kvHasher.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨kvHasher.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def kvHasher.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"hash" _root_.Perennial.hash.Hash32.ty),
 (go.field_decl.FieldDecl go!"compactRevision" go.int64),
 (go.field_decl.FieldDecl go!"revision" go.int64),
-(go.field_decl.FieldDecl go!"keep" (go.GoType.MapType Revision.ty (go.GoType.StructType [])))]
+(go.field_decl.FieldDecl go!"keep" (go.GoType.MapType Revision.ty (go.GoType.StructType []))),
+(go.field_decl.FieldDecl go!"exactKeep" go.bool)]
 
 @[irreducible] noncomputable def kvHasher.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   kvHasher.fieldsUnsealed
@@ -10295,6 +10297,8 @@ class kvHasher.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   set_revision : ∀ (x : kvHasher) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet kvHasher.underlying go!"revision") (PairV #x #y) (Val #(({ x with revision' := y } : kvHasher)))
   get_keep : ∀ (x : kvHasher), go.IsGoStepPureDetTagged under (StructFieldGet kvHasher.underlying go!"keep") #x (Val #(x.keep'))
   set_keep : ∀ (x : kvHasher) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet kvHasher.underlying go!"keep") (PairV #x #y) (Val #(({ x with keep' := y } : kvHasher)))
+  get_exactKeep : ∀ (x : kvHasher), go.IsGoStepPureDetTagged under (StructFieldGet kvHasher.underlying go!"exactKeep") #x (Val #(x.exactKeep'))
+  set_exactKeep : ∀ (x : kvHasher) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet kvHasher.underlying go!"exactKeep") (PairV #x #y) (Val #(({ x with exactKeep' := y } : kvHasher)))
   method_set : go.MethodSetIs kvHasher.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType kvHasher.ty) [(go!"Hash", (some (go.signature.Signature [] false [KeyValueHash.ty]))), (go!"WriteKeyValue", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [])))]
   ptr_Hash_unfold : MethodUnfold (go.GoType.PointerType kvHasher.ty) go!"Hash" kvHasher.Hash.impl
@@ -10310,6 +10314,8 @@ attribute [instance] kvHasher.TypeAssumptions.type_repr
   kvHasher.TypeAssumptions.set_revision
   kvHasher.TypeAssumptions.get_keep
   kvHasher.TypeAssumptions.set_keep
+  kvHasher.TypeAssumptions.get_exactKeep
+  kvHasher.TypeAssumptions.set_exactKeep
   kvHasher.TypeAssumptions.method_set
   kvHasher.TypeAssumptions.ptr_method_set
   kvHasher.TypeAssumptions.ptr_Hash_unfold

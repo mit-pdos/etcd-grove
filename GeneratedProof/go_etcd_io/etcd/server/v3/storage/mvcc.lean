@@ -58,6 +58,7 @@ noncomputable instance kvHasher_typed_pointsto :
     "compactRevision" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher go!"compactRevision" l) v.compactRevision' dq ∗
     "revision" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher go!"revision" l) v.revision' dq ∗
     "keep" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher go!"keep" l) v.keep' dq ∗
+    "exactKeep" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher go!"exactKeep" l) v.exactKeep' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -128,6 +129,22 @@ noncomputable instance kvHasher_access_store_keep (l : Loc) (v : go_etcd_io.etcd
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher go!"keep" l) v.keep' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher go!"keep" l) keep' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with keep' := keep' } : go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kvHasher_access_load_exactKeep (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher go!"exactKeep" l) v.exactKeep' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher go!"exactKeep" l) v.exactKeep' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance kvHasher_access_store_exactKeep (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher) (exactKeep' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher go!"exactKeep" l) v.exactKeep' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher go!"exactKeep" l) exactKeep' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with exactKeep' := exactKeep' } : go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

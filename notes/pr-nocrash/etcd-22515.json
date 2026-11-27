@@ -1,0 +1,6 @@
+{"pr": 22515, "outcome": "proved", "branch": "pr-nocrash/etcd-22515", "fork_branch": "pr-22515-nocrash-goose-lean",
+ "start_utc": "2026-11-27T20:24:25Z", "end_utc": "2026-11-27T20:55:39Z", "vm_builds": 4, "vm_build_seconds": 1647,
+ "lean_files_changed": 1, "lean_lines_added": 71, "lean_lines_removed": 21, "go_conflicts": 0,
+ "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "spec_changes": [],
+ "functions_reproved": ["mvcc.kvHasher.WriteKeyValue"],
+ "summary": "WriteKeyValue's spec unchanged; its proof gets one case split on the new exactKeep field (true: the map-lookup branch). hashByRev/unsafeHashByRev are names-only, not reached. 0 conflicts; full build and etcd-dist tcb check green."}
