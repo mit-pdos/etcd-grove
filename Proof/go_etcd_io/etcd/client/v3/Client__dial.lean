@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.Client__dial
+public import Spec.go_etcd_io.etcd.client.v3.Client__Endpoints
 public import Spec.go_etcd_io.etcd.client.v3.Client__dialSetupOpts
 public import Spec.go_etcd_io.etcd.client.v3.authority
 public import Spec.google_golang_org.grpc.NewClient
@@ -32,6 +33,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem Client.dial.wp_proof
+    (wp_Endpoints : Client.Endpoints.spec (GF := GF) (hG := hG))
     (wp_dialSetupOpts : Client.dialSetupOpts.spec (GF := GF) (hG := hG))
     (wp_authority : authority.spec (GF := GF) (hG := hG))
     (wp_NewClient : grpc.NewClient.spec (GF := GF) (hG := hG))
@@ -142,10 +144,14 @@ theorem Client.dial.wp_proof
   · inext; iexists _; iexact Hn
   imodintro
   (try wp_auto)
-  ihave %Hlen := ownSlice_len _ _ _ $$ Hesl
+  -- (etcd-io/etcd#22731) `c.Endpoints()[0]`: a copy of the endpoints, under `epMu`'s read lock
+  wp_apply wp_Endpoints c $$ [$Hc $Hlt] as %esl' ⟨Hlt, %eps', Hesl', Heq⟩
+  ihave %Heq' := Heq $$ Heps Hesl
+  subst Heq'
+  ihave %Hlen := ownSlice_len _ _ _ $$ Hesl'
   rw [ite_eq_left (by simp at Hlen; word)]
-  wp_apply wp_load_slice_index esl (sint.Z (W64 0)) (ep :: rest) DFrac.discard ep (by decide) $$ [$Hesl]
-    as -
+  wp_apply wp_load_slice_index esl' (sint.Z (W64 0)) (ep :: rest) (DFrac.own 1) ep (by decide)
+    $$ [$Hesl'] as -
   · ipureintro; rfl
   wp_apply wp_authority ep as %a -
   · ipureintro; exact Hp1
