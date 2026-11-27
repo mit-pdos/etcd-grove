@@ -3351,7 +3351,7 @@ theorem EtcdServer.wp_restoreAlarms :
 
 theorem EtcdServer.wp_revokeExpiredLeases :
     EtcdServer.revokeExpiredLeases.spec (GF := GF) (hG := hG) :=
-  EtcdServer.revokeExpiredLeases.wp_proof EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_ensureLeadership EtcdServer.wp_MemberID EtcdServer.wp_LeaseRevoke auth.authStore.wp_WithRoot zap.wp_Uint64 zap.wp_String zap.wp_Error zap.Logger.wp_Warn
+  EtcdServer.revokeExpiredLeases.wp_proof EtcdServer.wp_GoAttach EtcdServer.wp_Logger EtcdServer.wp_ensureLeadership EtcdServer.wp_MemberID EtcdServer.wp_LeaseRevoke auth.authStore.wp_WithRoot zap.wp_Uint64 zap.wp_String zap.wp_Error zap.Logger.wp_Warn EtcdServer.wp_isLeader lease.lessor.wp_Lookup lease.Lease.wp_Remaining zap.Logger.wp_Debug
 
 theorem wp_NewRaftLoggerZap :
     NewRaftLoggerZap.spec (GF := GF) (hG := hG) :=

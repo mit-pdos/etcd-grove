@@ -169,8 +169,8 @@ theorem lease.lessor.Renew.wp_proof
     wp_method_call
     wp_call
     (try wp_auto)
-    wp_apply (hRem γl l) $$ [$Hpkg $Hlo $Htt] as %d Htt
-    · ipureintro; exact Hb
+    wp_apply (hRem γl l leaseLvl) $$ [$Hpkg $Hlo $Htt] as %d Htt
+    · ipureintro; exact Or.inl ⟨rfl, Hb⟩
     (try wp_auto)
     wp_if_destruct
     · -- expired: wait for the revocation, the demotion or the stop

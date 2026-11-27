@@ -1126,6 +1126,22 @@ def leasePoolN : Namespace := nroot .@ "lease_pool"
 /-- The namespace of a lease's pool of `expiryMu`'s reader slots (the lease-read plan). -/
 def leaseExpPoolN : Namespace := nroot .@ "lease_exp_pool"
 
+/-- The level of a lease's second pool of `expiryMu`'s reader slots (etcd-io/etcd#22730, 2026-11-27):
+level 1, for a reader that holds no level-0 token. The server's revocation goroutines are such
+readers: `GoAttach` keeps a goroutine's level 0 for its slot in the wait group, and since the PR
+each of them calls `Remaining()` on the lease it is about to revoke (`revokeExpiredLeases`). -/
+abbrev leaseRvkLvl : Nat := 1
+
+/-- The namespace of a lease's second pool of `expiryMu`'s reader slots (`leaseRvkLvl`). -/
+def leaseExpRvkPoolN : Namespace := nroot .@ "lease_exp_rvk_pool"
+
+/-- **The level and bound at which `Remaining()` borrows a reader slot of `l.expiryMu`**
+(etcd-io/etcd#22730): the first pool's, level `leaseLvl` (0) with at most `2^30 - 1` live threads,
+or the second's, level `leaseRvkLvl` (1) with at most `2^28` (the pools share the lock's
+`2^30 - 2` spare slots, `slotsPoolExp`). -/
+def leaseExpLvlOk (k : Nat) : Prop :=
+  (k = leaseLvl ∧ threadBound GF ≤ 2 ^ 30 - 1) ∨ (k = leaseRvkLvl ∧ threadBound GF ≤ 2 ^ 28)
+
 /-- A lease of the map (persistent): not nil, its lock guarding its item set, the lessor's
 reader-side invariant, and (Part B) a thread pool of its lock's reader slots, at level `leaseLvl`
 (0), from which a reader borrows one with its level-0 token (`threadPool.isThreadPoolL`,
@@ -1135,7 +1151,10 @@ most `2^30 - 1` threads are live (`threadBound GF ≤ 2^30 - 1`, the premise und
 exists: `threadPool.initL` needs `threadBound ≤ n + 1`; found by Part B's Probe). (The lease-read
 plan, 2026-10-31) The same of `l.expiryMu`: its guard (`leaseExpiry`) and a pool of its reader
 slots, from which `Remaining()` borrows one (`LeaseLeases`' sort, on a gRPC goroutine); `Grant`
-gives it every slot but the one whose guard it keeps. -/
+gives it every slot but the one whose guard it keeps. (etcd-io/etcd#22730, 2026-11-27) And, with at
+most `2^28` live threads, a second pool of `l.expiryMu`'s reader slots at level `leaseRvkLvl` (1),
+for readers without a level-0 token (the server's revocation goroutines); the two pools share the
+spare slots (`slotsPoolExp`). -/
 def isLeaseObj (γl : GName) (l : Loc) : IProp GF :=
   iprop(⌜l ≠ null⌝ ∗ sync.isRWMutexGuard (lsF go!"mu" l) (leaseItems γl l) ∗ lessorRdInv γl ∗
     sync.isRWMutexGuard (lsF go!"expiryMu" l) (leaseExpiry l) ∗
@@ -1143,6 +1162,9 @@ def isLeaseObj (γl : GName) (l : Loc) : IProp GF :=
       threadPool.isThreadPoolL leasePoolN leaseLvl γp (sync.ownRWMutex (lsF go!"mu" l) (leaseItems γl l))) ∗
     □ (⌜threadBound GF ≤ 2 ^ 30 - 1⌝ → ∃ γe : GName,
       threadPool.isThreadPoolL leaseExpPoolN leaseLvl γe
+        (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))) ∗
+    □ (⌜threadBound GF ≤ 2 ^ 28⌝ → ∃ γe : GName,
+      threadPool.isThreadPoolL leaseExpRvkPoolN leaseRvkLvl γe
         (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))))
 
 instance isLeaseObj_persistent (γl : GName) (l : Loc) : Persistent (isLeaseObj (GF := GF) γl l) := by

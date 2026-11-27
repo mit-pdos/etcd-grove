@@ -1248,9 +1248,10 @@ path_lazybuf__index:
 path_lazybuf__append:
 path_lazybuf__string:
 # (revoke-open pass 2, 2026-11-06) the revocation of expired leases (`run`'s expiry arm), and the
-# auth store's `WithRoot` its inner goroutines call
+# auth store's `WithRoot` its inner goroutines call; (etcd-io/etcd#22730, 2026-11-27) and the
+# per-lease re-check before each revocation: `isLeader`, the lessor's `Lookup`, the lease's `Remaining`, `Debug`
 auth_authStore__WithRoot:
-EtcdServer__revokeExpiredLeases: EtcdServer__GoAttach EtcdServer__Logger EtcdServer__ensureLeadership EtcdServer__MemberID EtcdServer__LeaseRevoke auth_authStore__WithRoot zap_Uint64 zap_String zap_Error zap_Logger__Warn
+EtcdServer__revokeExpiredLeases: EtcdServer__GoAttach EtcdServer__Logger EtcdServer__ensureLeadership EtcdServer__MemberID EtcdServer__LeaseRevoke auth_authStore__WithRoot zap_Uint64 zap_String zap_Error zap_Logger__Warn EtcdServer__isLeader lease_lessor__Lookup lease_Lease__Remaining zap_Logger__Debug
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:

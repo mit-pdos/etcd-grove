@@ -152,8 +152,8 @@ theorem recover_locks (γl : GName) (γr : LessorRdNames) (mt : w64) (x : w64 ×
   rw [hmax, List.replicate_succ]
   icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ HexRs with ⟨HexR, HexRest⟩
   icases sync.ownRWMutex_guard _ _ $$ HexR with ⟨-, #HexG⟩
-  imod slotsPool leaseExpPoolN (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E $$ HexRest
-    with #Hpe
+  imod slotsPoolExp leaseExpPoolN leaseExpRvkPoolN (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E $$ HexRest
+    with ⟨#Hpe, #Hpe2⟩
   -- the lease's lock, its slots: the owner's and the pool's
   icases ptsto_halves_split _ sm $$ HiS with ⟨HiS, HiS'⟩
   icases ownMap_halves_split sm (∅ : GMap LeaseItem Unit) $$ Hsm with ⟨Hsm, Hsm'⟩
@@ -171,7 +171,7 @@ theorem recover_locks (γl : GName) (γr : LessorRdNames) (mt : w64) (x : w64 ×
   iunfold recCore
   iframe HmuR
   isplitr
-  · iunfold isLeaseObj; iframe HmuG Hrd HexG Hpo Hpe; ipureintro; exact Hlnn
+  · iunfold isLeaseObj; iframe HmuG Hrd HexG Hpo Hpe Hpe2; ipureintro; exact Hlnn
   isplitl [Hrem Hexp]
   · iunfold leaseMeta
     iframe HID HexG

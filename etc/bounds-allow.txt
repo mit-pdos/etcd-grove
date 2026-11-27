@@ -226,3 +226,7 @@ stock ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/MemberLessor\.lea
 # `threadBound GF ≤ 2 ^ 30` is the client machine's, discharged by its boot at `etcdThreads` (`2 ^ 28`), as
 # kvremote's `Node` (above).
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(newClient|newUserClient|barrier|barriers|leaseReadCheck|RunLeaseRead|RunLeaseExpiry|RunLeaseCatchup|RunAuthLease)\.lean$
+# (pr-nocrash/etcd-22730, 2026-11-27) The revocation's level-1 pool of lessor readers: `NewServer`, the owner of
+# the lessor slots `NewLessor` hands it, carves `2 ^ 28` of them into the pool its revocation goroutines borrow
+# from (`srvRevokeLessorSlots_init`), as it does the lessor's own pool (`lease.lessorRdPool_init`).
+stock ^Proof/go_etcd_io/etcd/server/v3/etcdserver/RevokeCtx\.lean$

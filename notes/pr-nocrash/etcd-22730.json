@@ -1,0 +1,21 @@
+{
+  "pr": 22730,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22730",
+  "fork_branch": "pr-22730-nocrash-goose-lean",
+  "start_utc": "2026-11-27T17:50:41Z",
+  "end_utc": "2026-11-27T18:50:00Z",
+  "vm_builds": 3,
+  "vm_build_seconds": 2594,
+  "lean_files_changed": 15,
+  "lean_lines_added": 428,
+  "lean_lines_removed": 63,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "functions_reproved": ["EtcdServer.revokeExpiredLeases", "lease.Lease.Remaining", "lease.leasesByExpiry.Less", "lease.lessor.Promote", "lease.lessor.Renew", "NewServer", "NewServerR"],
+  "spec_changes": ["lease.Lease.Remaining.spec: takes a level k with leaseExpLvlOk k (level 0 at threadBound <= 2^30-1, or level 1 at <= 2^28); old spec = k := leaseLvl", "lease.isLeaseObj: second expiryMu reader pool at level leaseRvkLvl=1 under threadBound <= 2^28", "srvRevokeBuilt (sealed): + srvRevokeLessorPool (level-1 pool of lessor readers)"],
+  "axioms_rereviewed": ["etcd_dist lease client axioms (Lease_*_dist, Lease_*On_dist, Client_Lease*_dist): still true, the PR only skips revocations and none claims when an expired lease is revoked"],
+  "generated_lines_added": 117,
+  "generated_lines_removed": 68
+}

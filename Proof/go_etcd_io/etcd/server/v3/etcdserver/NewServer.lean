@@ -894,6 +894,10 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   icases replicate_take1 _ _ (by omega) $$ Hlrds with ⟨Hlrd2, Hlrds⟩
   -- (the lease-src plan) the rest in the lessor's reader pool, which the lease service's calls
   -- borrow from with their thread tokens (`threadBound GF ≤ 2 ^ 28`)
+  -- (etcd-io/etcd#22730) `2 ^ 28` of them first, in the revocation's level-1 pool of lessor readers
+  -- (its inner goroutines' `Lookup`s: they have no level-0 token)
+  icases bigSepL_replicate_le _ _ (2 ^ 28) (by omega) $$ Hlrds with ⟨HlrdR, Hlrds⟩
+  imod srvRevokeLessorSlots_init γl ⊤ (2 ^ 28) (by omega) $$ HlrdR with ⟨%γRL, #HrvL⟩
   imod lease.lessorRdPool_init γl ⊤ _ (by omega) $$ Hlrds with #HlPool
   have HstN := backend.rdStockN_val
   have hsv : mvcc.api.storageVal (mvcc.api.etcdStorage ({ d with cm := true } : mvcc.KBReal)) =
@@ -2157,7 +2161,15 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
     iframe HrPool
     rw [← Hastl]
     iframe authStore
-    ipureintro; unfold backend.rdPoolN; omega
+    isplitr
+    · ipureintro; unfold backend.rdPoolN; omega
+    -- (etcd-io/etcd#22730) the revocation's lessor readers
+    iapply srvRevokeLessorPool_intro s _ γRL
+    ihave #HlessRd2 := HlessRd
+    iunfold srvLessorRd at HlessRd2
+    simp only
+    rw [Hγl]
+    iframe HrvL HlessRd2
   -- (per-type stage B2, r5 §4.2) the raw serving stocks (`srvServeStock`): the revocation's built
   -- part, the run pool's store tokens with `bemu` slots (`HstkP`)
   ihave HsvStk : srvServeStock s (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd on, Pk := fun _ => batchLockInv γA (metaTM d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cmp := E₀.cmp, cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) : apply.AEnv GF) $$ [HstkP]

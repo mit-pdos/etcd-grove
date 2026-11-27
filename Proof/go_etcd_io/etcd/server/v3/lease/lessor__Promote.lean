@@ -240,8 +240,8 @@ theorem lease.lessor.Promote.wp_proof
     $$ [$Hsl] as Hsl
   · ipureintro; rw [List.getElem?_map]; show (ls'[0]?).map _ = _; rw [Ha0]; rfl
   ihave #Ho0 := BigSepL.bigSepL_lookup Ha0 $$ Hobjs'
-  wp_apply (hRem γl a0.1) $$ [$Hpkg $Ho0 $Htt] as %rem0 Htt
-  · ipureintro; exact Hb
+  wp_apply (hRem γl a0.1 leaseLvl) $$ [$Hpkg $Ho0 $Htt] as %rem0 Htt
+  · ipureintro; exact Or.inl ⟨rfl, Hb⟩
   (try wp_auto)
   ipersist targetExpiresPerSecond
   -- the pass over the sorted leases
@@ -267,8 +267,8 @@ theorem lease.lessor.Promote.wp_proof
     · ipureintro; rw [List.getElem?_map]; show (ls'[sint.nat n]?).map _ = _; rw [Ha]; rfl
     ihave #Hoa := BigSepL.bigSepL_lookup Ha $$ Hobjs'
     (try wp_auto)
-    wp_apply (hRem γl a.1) $$ [$Hpkg $Hoa $Htt] as %rem Htt
-    · ipureintro; exact Hb
+    wp_apply (hRem γl a.1 leaseLvl) $$ [$Hpkg $Hoa $Htt] as %rem Htt
+    · ipureintro; exact Or.inl ⟨rfl, Hb⟩
     (try wp_auto)
     wp_if_destruct
     · -- past the window: a new window from this lease

@@ -10,6 +10,16 @@ of its token) borrows `raftPool` with level 1 for `Logger()`, `B` with level 2 f
 the inner pool `I` with level 1 (`leadTimeMu`, `E.RD`: `WithRoot` and `LeaseRevoke`). The channel
 `c` (capacity `maxPendingRevokes`) only bounds the pending revocations: a bag of `()` with `True`.
 The error `LeaseRevoke` returns is only passed to `zap.Error` (no `fmt.Errorf` here).
+
+(etcd-io/etcd#22730, 2026-11-27) An inner goroutine now defers its `<-c` and, before `WithRoot`,
+returns early (a `Debug` line) unless the member still leads (`isLeader`, over `s.memberID` and the
+atomic `s.lead`: no token) and the lease is still expired (`s.lessor.Lookup(id)` is not nil and its
+`Remaining()` is not positive). `Lookup` takes a reader slot of the lessor and `Remaining` one of
+the lease's `expiryMu`; both come from level-0 pools elsewhere, and this goroutine has no level 0
+(`GoAttach` keeps it), so it borrows them with its level 1, which nothing else of it uses: the
+lessor's from the revocation's pool `srvRevokeLessorPool`, the lease's from the lease's second pool
+(`lease.leaseRvkLvl`, at most `2 ^ 28` live threads: `srvRevokeCtx_lessor`). Each of the three exits
+runs the deferred receive and `Hfin` (the inner pool back, the token recombined).
 -/
 module
 
@@ -24,6 +34,11 @@ public import Spec.go_uber_org.zap.Uint64
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Warn
+public import Spec.go_uber_org.zap.Logger__Debug
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isLeader
+public import Spec.go_etcd_io.etcd.server.v3.lease.lessor__Lookup
+public import Spec.go_etcd_io.etcd.server.v3.lease.Lease__Remaining
+public import Proof.go_etcd_io.etcd.server.v3.lease.LessorHist
 public import Perennial.Proof.fmt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
@@ -60,7 +75,11 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
-    (hW : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
+    (hW : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (hIL : EtcdServer.isLeader.spec (GF := GF) (hG := hG))
+    (hLk : lease.lessor.Lookup.spec (GF := GF) (hG := hG))
+    (hRem : lease.Lease.Remaining.spec (GF := GF) (hG := hG))
+    (hDbg : zap.Logger.Debug.spec (GF := GF) (hG := hG)) :
     EtcdServer.revokeExpiredLeases.spec (GF := GF) (hG := hG) := by
   intro s γ ci TM E ρ v γr γg γcx rv SP ls
   wp_start as ⟨#Hf, #Hrf, #Hexp, #Hrvk, %Hpre, Htok⟩
@@ -78,7 +97,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
   ihave ⟨%ctx, %cd, #Hctxf, #Hctx, #Hlib, #Hspc, #Hcst⟩ := srvRevokeCtx_ctx s E ρ γr γg $$ Hrvk
   ihave ⟨%stl, #Hauf, #HEn⟩ := srvRevokeCtx_withRoot s E ρ γr γg hoff $$ Hrvk
   iunfold srvFieldsAt at Hf
-  icases Hf with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -, -, -, -, -, -⟩
+  icases Hf with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, #Hlead, -, -, -, -, -⟩
   iunfold srvRunFieldsAt at Hrf
   icases Hrf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hgok⟩
   ihave ⟨%sch, #Hsch, #Hstop⟩ := srvGoAttachOk_stopping s γg $$ Hgok
@@ -87,6 +106,8 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
   ihave #Hauthpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []
+  · iPkgInit
+  ihave #Hlspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []
   · iPkgInit
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -212,13 +233,161 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           iapply wp_fupd
           icases (threadTokFrom_succ (GF := GF) 1 (by word)).1 $$ Ifr with ⟨I1, It2⟩
           icases (threadTokFrom_succ (GF := GF) 2 (by word)).1 $$ It2 with ⟨I2, It3⟩
-          wp_auto_lc 1
+          wp_auto_lc 2
           imod srvRevokeCtx_innerBorrow s E ρ γr γg ⊤ (fun _ _ => CoPset.mem_full)
             $$ [Hlc1 Hrvk I2] with ⟨⟨Ilt, IRD⟩, IloanI⟩
           · iframe Hlc1 I2; iexact Hrvk
+          -- the goroutine's exit, on each of its three paths: the inner pool given back, its token
+          -- recombined
+          ihave Hfin : iprop(srvLeadTimeReader s ∗ E.RD ∗ levelTok 1 -∗ |={⊤}=> Ψ #())
+            $$ [HΨ Irun It3 IloanI]
+          · iintro ⟨Ilt, IRD, I1⟩
+            imod srvRevokeInnerLoan_giveBack s E ⊤ (fun _ _ => CoPset.mem_full)
+              $$ [IloanI Ilt IRD] with I2
+            · iframe IloanI Ilt IRD
+            imodintro
+            iapply HΨ
+            iframe Irun
+            iapply (threadTokFrom_succ (GF := GF) 1 (by word)).2
+            iframe I1
+            iapply (threadTokFrom_succ (GF := GF) 2 (by word)).2
+            iframe
+          -- (etcd-io/etcd#22730) `defer func() { <-c }()`
+          wp_apply wp_with_defer as %defer defer
+          (try wp_auto)
+          -- `if !s.isLeader() { lg.Debug(…); return }`
+          wp_apply hIL s v.memberID $$ [] as %isl -
+          · iframe #
+          cases isl
+          · -- no longer the leader
+            -- `lg.Debug("skip revoking lease: …", zap.String("lease-id", fmt.Sprintf("%016x", lid)))`
+            (try wp_auto)
+            wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.int64 #id]
+            isplitr
+            · ipureintro; rfl
+            iintro %al ⟨Hal, -⟩
+            (try wp_auto)
+            wp_apply fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf go!"%016x"
+              [.dir (some 16) _root_.Perennial.fmt.verb_x] _ _ _ (DFrac.own 1) (by fmt_encode)
+              (by fmt_fits) (.int _ _ _ _ (.int64 id) .nil) $$ [$Hal] as %msg ⟨-, -⟩
+            wp_apply hStr $$ [] as %f1 -
+            wp_apply wp_slice_literal (V := zap.zapcore.Field) [f1]
+            isplitr
+            · ipureintro; rfl
+            iintro %fl ⟨-, -⟩
+            (try wp_auto)
+            wp_apply hDbg v.lg _ _ $$ []
+            · iexact Hl
+            (try wp_auto)
+            -- the deferred `<-c`
+            wp_apply (wp_bag_receive γc ch (fun _ : Unit => iprop(True))) $$ [] as %u -
+            · iexact Hbag
+            (try wp_auto)
+            iapply Hfin
+            iframe
+          (try wp_auto)
+          -- `l := s.lessor.Lookup(lease.LeaseID(lid))`: a reader slot of the lessor, borrowed with
+          -- level 1 from the revocation's pool (no level 0 here: `GoAttach` keeps it)
+          ihave ⟨⟨%lp, #Hlf, #Hlinv⟩, %Hb28⟩ := srvRevokeCtx_lessor s E ρ γr γg $$ Hrvk
+          ihave #HlrI := lease.lessorInv_rdInv lp (mvcc.api.mvccLeases E.γ) $$ Hlinv
+          iapply fupd_wp
+          imod lease.lessorLb_get (mvcc.api.mvccLeases E.γ) ⊤ (fun _ _ => CoPset.mem_full) $$ HlrI
+            with ⟨%m, #Hmlb⟩
+          imod srvRevokeCtx_lessorBorrow s E ρ γr γg ⊤ (fun _ _ => CoPset.mem_full)
+            $$ [Hlc2 Hrvk I1] with ⟨Hrdo, HloanL⟩
+          · iframe Hlc2 I1; iexact Hrvk
+          imodintro
+          iunfold lease.lessorRdOf at Hrdo
+          icases Hrdo with ⟨%lp', #Hpin', Hrd⟩
+          ihave #Hinv' := Hlinv
+          iunfold lease.lessorInv at Hinv'
+          icases Hinv' with ⟨-, #Hpin, -, -⟩
+          ihave %Heq := lease.lessorPin_agree (mvcc.api.mvccLeases E.γ) lp lp' $$ [$Hpin $Hpin']
+          subst Heq
+          (try wp_auto)
+          wp_apply (hLk lp (mvcc.api.mvccLeases E.γ) id m none none) $$ [$Hrd] as %l ⟨Hrd, Hlk, -⟩
+          · iframe Hlinv Hmlb
+            rw [show lease.lookupViewW (GF := GF) (mvcc.api.mvccLeases E.γ) none none = iprop(True)
+              from rfl]
+            itrivial
+          -- the slot back, for level 1
+          iapply fupd_wp
+          imod srvRevokeLessorLoan_giveBack E ⊤ (fun _ _ => CoPset.mem_full) $$ [HloanL Hrd] with I1
+          · iframe HloanL
+            iunfold lease.lessorRdOf; iexists lp; iframe Hpin Hrd
+          imodintro
+          icases Hlk with (⟨%Hnull, -⟩ | ⟨#Hlo, -⟩)
+          · -- `l == nil`: no longer a lease
+            subst Hnull
+            -- `lg.Debug("skip revoking lease: …", zap.String("lease-id", fmt.Sprintf("%016x", lid)))`
+            (try wp_auto)
+            wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.int64 #id]
+            isplitr
+            · ipureintro; rfl
+            iintro %al ⟨Hal, -⟩
+            (try wp_auto)
+            wp_apply fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf go!"%016x"
+              [.dir (some 16) _root_.Perennial.fmt.verb_x] _ _ _ (DFrac.own 1) (by fmt_encode)
+              (by fmt_fits) (.int _ _ _ _ (.int64 id) .nil) $$ [$Hal] as %msg ⟨-, -⟩
+            wp_apply hStr $$ [] as %f1 -
+            wp_apply wp_slice_literal (V := zap.zapcore.Field) [f1]
+            isplitr
+            · ipureintro; rfl
+            iintro %fl ⟨-, -⟩
+            (try wp_auto)
+            wp_apply hDbg v.lg _ _ $$ []
+            · iexact Hl
+            (try wp_auto)
+            -- the deferred `<-c`
+            wp_apply (wp_bag_receive γc ch (fun _ : Unit => iprop(True))) $$ [] as %u -
+            · iexact Hbag
+            (try wp_auto)
+            iapply Hfin
+            iframe
+          -- `l.Remaining() > 0`: a reader slot of `l.expiryMu`, from the lease's level-1 pool
+          ihave #Hlo' := Hlo
+          iunfold lease.isLeaseObj at Hlo'
+          icases Hlo' with ⟨%Hnn, -⟩
+          simp only [Hnn, decide_false]
+          (try wp_auto)
+          wp_apply (hRem (mvcc.api.mvccLeases E.γ) l lease.leaseRvkLvl) $$ [I1] as %d I1
+          · iframe Hlo I1
+            ipureintro
+            right
+            exact ⟨rfl, by unfold backend.rdPoolN at Hb28; exact Hb28⟩
+          (try wp_auto)
+          wp_if_destruct
+          · -- still has time left
+            -- `lg.Debug("skip revoking lease: …", zap.String("lease-id", fmt.Sprintf("%016x", lid)))`
+            (try wp_auto)
+            wp_apply wp_slice_literal (V := GoInterface) [interface.mkOk go.int64 #id]
+            isplitr
+            · ipureintro; rfl
+            iintro %al ⟨Hal, -⟩
+            (try wp_auto)
+            wp_apply fmt.wp_Sprintf_pure _root_.Perennial.fmt.wp_Sprintf go!"%016x"
+              [.dir (some 16) _root_.Perennial.fmt.verb_x] _ _ _ (DFrac.own 1) (by fmt_encode)
+              (by fmt_fits) (.int _ _ _ _ (.int64 id) .nil) $$ [$Hal] as %msg ⟨-, -⟩
+            wp_apply hStr $$ [] as %f1 -
+            wp_apply wp_slice_literal (V := zap.zapcore.Field) [f1]
+            isplitr
+            · ipureintro; rfl
+            iintro %fl ⟨-, -⟩
+            (try wp_auto)
+            wp_apply hDbg v.lg _ _ $$ []
+            · iexact Hl
+            (try wp_auto)
+            -- the deferred `<-c`
+            wp_apply (wp_bag_receive γc ch (fun _ : Unit => iprop(True))) $$ [] as %u -
+            · iexact Hbag
+            (try wp_auto)
+            iapply Hfin
+            iframe
+          -- still expired: the revocation, as before the PR
+          (try wp_auto)
           -- (`wp_apply hWR stl E.RD …` aborts without an error: the call by hand)
           wp_bind (App (Val _) (Val #(GoInterface.ok ctx)))
-          iapply hWR stl E.RD (GoInterface.ok ctx) $$ [IRD] [Irun HΨ I1 It3 Ilt IloanI]
+          iapply hWR stl E.RD (GoInterface.ok ctx) $$ [IRD] [I1 Ilt Hfin defer]
           · iframe #; iframe IRD
           inext
           iintro IRD
@@ -241,17 +410,6 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
               ipureintro; exact Hrnn
             iapply leaseRevokePermitM_false
           (try wp_auto)
-          ihave Hdone : iprop(|={⊤}=> Ψ #()) $$ [HΨ Irun I1 It3 IloanI Ilt IRD]
-          · imod srvRevokeInnerLoan_giveBack s E ⊤ (fun _ _ => CoPset.mem_full)
-              $$ [IloanI Ilt IRD] with I2
-            · iframe IloanI Ilt IRD
-            imodintro
-            iapply HΨ
-            iframe Irun
-            iapply (threadTokFrom_succ (GF := GF) 1 (by word)).2
-            iframe I1
-            iapply (threadTokFrom_succ (GF := GF) 2 (by word)).2
-            iframe
           icases Hres with (⟨%Herr, -⟩ | ⟨%Herr, -⟩)
           · -- revoked: the counter
             obtain ⟨rfl, -⟩ := Herr
@@ -264,7 +422,8 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
             wp_apply (wp_bag_receive γc ch (fun _ : Unit => iprop(True))) $$ [] as %u -
             · iexact Hbag
             (try wp_auto)
-            iexact Hdone
+            iapply Hfin
+            iframe
           · -- not revoked: a warning with the lease's id and the error
             obtain ⟨-, Hne⟩ := Herr
             cases err with
@@ -293,7 +452,8 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
             wp_apply (wp_bag_receive γc ch (fun _ : Unit => iprop(True))) $$ [] as %u -
             · iexact Hbag
             (try wp_auto)
-            iexact Hdone
+            iapply Hfin
+            iframe
         (try wp_auto)
         wp_for_post
         iframe

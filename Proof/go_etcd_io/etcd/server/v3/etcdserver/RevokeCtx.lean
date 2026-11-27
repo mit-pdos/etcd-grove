@@ -14,6 +14,14 @@ pools backed by thread tokens (`threadPool.isThreadPoolL`), borrowed with one le
 | 2 | the outer pool `B` (`wgMu` ∗ `read.mux`); the inner pool `I` (`leadTimeMu` ∗ `E.RD`; per-type stage B: moved from 1, so that a gRPC run holds `raftPool` and `I` at once) |
 | 3 | `ensureLeadership`'s token (`tickMu`'s pool at level 3, `rnTickPool`; srvloops2); (per-type stage B) the gRPC run pool |
 
+(etcd-io/etcd#22730, 2026-11-27) Since the PR an inner goroutine also re-checks, before its
+`LeaseRevoke`, that the member still leads (`isLeader`, no token) and that the lease is still expired
+(`s.lessor.Lookup`, `l.Remaining()`). Both borrow reader slots from level-0 pools
+(`lease.lessorRdPool`, the lease's `expiryMu` pool), and a `GoAttach`ed goroutine has no level 0, so
+it borrows them with its level 1 (free while it runs: `GoAttach` takes the caller's): the lessor's slot
+from the revocation's own pool `srvRevokeLessorPool` (level 1, `NewServer` carves it out of the
+lessor's spare slots), the lease's from the lease's second pool (`lease.leaseRvkLvl`).
+
 Levels 0–1 exist at every thread bound; levels 2–3 need `srvRevokeLevels` (`srvRevokeK` levels,
 `RevokeLevels.lean`), which only the revocable run configuration carries (`lease.runCfg`,
 `LeaseRun.lean`). Below `revokeExpiredLeases`'s spec, which names `srvRevokesLeases`,
@@ -153,14 +161,68 @@ theorem srvRevokeInnerPool_intro (s : Loc) (E : apply.AEnv GF) (γ : GName) :
   iexists γ
   iexact H
 
+/-- The namespace of the revocation's pool of lessor readers. -/
+def srvRevokeLessorN : Namespace := nroot .@ "srvRevokeLessor"
+
+/-- **The revocation's lessor readers** (etcd-io/etcd#22730, 2026-11-27; sealed, persistent): the
+server's `lessor` field the real lessor of `mvcc.api.mvccLeases E.γ` (`srvLessorRd`'s body) and a
+level-1 pool of its reader slots, from which an inner goroutine borrows one for its `Lookup` (it
+has no level-0 token for the lessor's own pool, `lease.lessorRdPool`: `GoAttach` keeps it). -/
+@[no_expose] def srvRevokeLessorPool (s : Loc) (E : apply.AEnv GF) : IProp GF :=
+  iprop((∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗
+      lease.lessorInv lp (mvcc.api.mvccLeases E.γ)) ∗
+    ∃ γ : GName, threadPool.isThreadPoolL srvRevokeLessorN 1 γ
+      (lease.lessorRdOf (mvcc.api.mvccLeases E.γ)))
+
+instance srvRevokeLessorPool_persistent (s : Loc) (E : apply.AEnv GF) :
+    Persistent (srvRevokeLessorPool (GF := GF) s E) := by
+  unfold srvRevokeLessorPool; infer_instance
+
+/-- **A loan of the revocation's lessor readers** (sealed; exclusive). -/
+@[no_expose] def srvRevokeLessorLoan (E : apply.AEnv GF) : IProp GF :=
+  iprop(∃ γ : GName, threadPool.isThreadPoolL srvRevokeLessorN 1 γ
+      (lease.lessorRdOf (mvcc.api.mvccLeases E.γ)) ∗ threadPool.ownThreadLoan γ)
+
+/-- `n ≥ k` copies of `R` are `k` copies and `n - k` copies. -/
+theorem bigSepL_replicate_le (R : IProp GF) (n k : Nat) (h : k ≤ n) :
+    ([∗list] _x ∈ List.replicate n (), R) ⊢
+      ([∗list] _x ∈ List.replicate k (), R) ∗ [∗list] _x ∈ List.replicate (n - k) (), R := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = k + m := ⟨n - k, by omega⟩
+  rw [Nat.add_sub_cancel_left]
+  exact (backend.bigSepL_replicate_add R k m).1
+
+/-- **The revocation's level-1 pool of lessor readers, from `n` of them** (`NewServer`). -/
+theorem srvRevokeLessorSlots_init (γl : GName) (Em : CoPset) (n : Nat) (hn : threadBound GF ≤ n + 1) :
+    ([∗list] _x ∈ List.replicate n (), lease.lessorRdOf (GF := GF) γl) ⊢
+      |={Em}=> ∃ γ : GName, threadPool.isThreadPoolL srvRevokeLessorN 1 γ (lease.lessorRdOf γl) := by
+  iintro Hs
+  imod threadPool.initL srvRevokeLessorN 1 (lease.lessorRdOf γl) Em n hn $$ Hs with ⟨%γ, #Hp⟩
+  imodintro
+  iexists γ
+  iexact Hp
+
+/-- **The revocation's lessor readers, from their pieces** (`NewServer`). -/
+theorem srvRevokeLessorPool_intro (s : Loc) (E : apply.AEnv GF) (γ : GName) :
+    (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗
+        lease.lessorInv lp (mvcc.api.mvccLeases E.γ)) ∗
+      threadPool.isThreadPoolL srvRevokeLessorN 1 γ (lease.lessorRdOf (mvcc.api.mvccLeases E.γ)) ⊢
+    srvRevokeLessorPool (GF := GF) s E := by
+  iintro ⟨#Hl, #Hp⟩
+  iunfold srvRevokeLessorPool
+  iframe Hl
+  iexists γ
+  iexact Hp
+
 /-- **What `NewServer` builds for the revocation** (sealed; persistent): the inner pool, the
 transport's pool of `lgMu` readers (`raftPool`, leveled at 1, Q3), the auth store's concrete
 pointer (`WithRoot`'s receiver) and (revoke-open pass 2, 2026-11-06) the server's thread bound
 within the backend's pool of readers (`NewServer`'s premise: what `ensureLeadership`'s bound
-`threadBound GF ≤ 2 ^ 30 - 1` comes from in the revocation's outer goroutine). -/
+`threadBound GF ≤ 2 ^ 30 - 1` comes from in the revocation's outer goroutine); (etcd-io/etcd#22730,
+2026-11-27) the revocation's lessor readers (`srvRevokeLessorPool`). -/
 @[no_expose] def srvRevokeBuilt (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(srvRevokeInnerPool s E ∗ raftPool (srvLgReader s) ∗
-    (∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl) ∗ ⌜threadBound GF ≤ backend.rdPoolN⌝)
+    (∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl) ∗ ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
+    srvRevokeLessorPool s E)
 
 instance srvRevokeBuilt_persistent (s : Loc) (E : apply.AEnv GF) :
     Persistent (srvRevokeBuilt (GF := GF) s E) := by
@@ -178,11 +240,12 @@ theorem srvRevokeBuilt_raftPool (s : Loc) (E : apply.AEnv GF) :
 /-- **The revocation's built part, from its pieces** (`NewServer`). -/
 theorem srvRevokeBuilt_intro (s : Loc) (E : apply.AEnv GF) (stl : Loc) :
     srvRevokeInnerPool (GF := GF) s E ∗ raftPool (srvLgReader s) ∗
-      srvAuthStoreAddr s ↦□ auth.authIface stl ∗ ⌜threadBound GF ≤ backend.rdPoolN⌝ ⊢
+      srvAuthStoreAddr s ↦□ auth.authIface stl ∗ ⌜threadBound GF ≤ backend.rdPoolN⌝ ∗
+      srvRevokeLessorPool s E ⊢
     srvRevokeBuilt s E := by
-  iintro ⟨#HI, #Hp, #Ha, %Hb⟩
+  iintro ⟨#HI, #Hp, #Ha, %Hb, #HL⟩
   iunfold srvRevokeBuilt
-  iframe HI Hp
+  iframe HI Hp HL
   isplitl
   · iexists stl; iexact Ha
   ipureintro; exact Hb
@@ -333,7 +396,7 @@ theorem srvRevokeBuilt_bound (s : Loc) (E : apply.AEnv GF) :
     srvRevokeBuilt (GF := GF) s E ⊢ ⌜threadBound GF ≤ backend.rdPoolN⌝ := by
   iintro #Hb
   iunfold srvRevokeBuilt at Hb
-  icases Hb with ⟨-, -, -, %Hbnd⟩
+  icases Hb with ⟨-, -, -, %Hbnd, -⟩
   ipureintro
   exact Hbnd
 
@@ -354,7 +417,7 @@ theorem srvRevokeCtx_bound (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
   iunfold srvRevokeCtx at H
   icases H with ⟨#Hb, -, -, -, -⟩
   iunfold srvRevokeBuilt at Hb
-  icases Hb with ⟨-, -, -, %Hbnd⟩
+  icases Hb with ⟨-, -, -, %Hbnd, -⟩
   ipureintro
   word
 
@@ -387,7 +450,7 @@ theorem srvRevokeCtx_withRoot (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   iunfold srvRevokeCtx at H
   icases H with ⟨#Hb, -, -, -, -⟩
   iunfold srvRevokeBuilt at Hb
-  icases Hb with ⟨-, -, ⟨%stl, #Hauf⟩, -⟩
+  icases Hb with ⟨-, -, ⟨%stl, #Hauf⟩, -, -⟩
   ihave ⟨%st, #Hst, #HAS⟩ := srvAuthAt_isAuthStore s E $$ Hauth
   icombine Hauf Hst gives %e0
   subst e0
@@ -419,6 +482,60 @@ theorem srvRevokeCtx_ctx (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
   iunfold srvRevokeCtx at H
   icases H with ⟨-, -, -, -, Hc⟩
   iexact Hc
+
+/-- (etcd-io/etcd#22730, 2026-11-27) **The server's lessor**, out of the revocation's bundle: its
+`lessor` field the real lessor of `mvcc.api.mvccLeases E.γ` (an inner goroutine's `Lookup`), and the
+server's thread bound within the backend's pool of readers (`2 ^ 28`: the lease's second pool of
+`expiryMu` readers exists, `lease.leaseExpLvlOk`). -/
+theorem srvRevokeCtx_lessor (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (γg : GoNames) :
+    srvRevokeCtx (GF := GF) s E ρ γr γg ⊢
+      (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗
+        lease.lessorInv lp (mvcc.api.mvccLeases E.γ)) ∗ ⌜threadBound GF ≤ backend.rdPoolN⌝ := by
+  iintro #H
+  iunfold srvRevokeCtx at H
+  icases H with ⟨#Hb, -, -, -, -⟩
+  iunfold srvRevokeBuilt at Hb
+  icases Hb with ⟨-, -, -, %Hbnd, #HL⟩
+  iunfold srvRevokeLessorPool at HL
+  icases HL with ⟨#Hl, -⟩
+  iframe Hl
+  ipureintro; exact Hbnd
+
+/-- (etcd-io/etcd#22730) **Borrow a lessor reader** from the revocation's pool, with level 1 of a
+thread token (and a later credit): an inner goroutine's, for its `Lookup`. -/
+theorem srvRevokeCtx_lessorBorrow (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+    (γg : GoNames) (Em : CoPset) (HN : ↑srvRevokeLessorN ⊆ Em) :
+    £ 1 ∗ srvRevokeCtx (GF := GF) s E ρ γr γg ∗ levelTok 1 ⊢
+      |={Em}=> lease.lessorRdOf (mvcc.api.mvccLeases E.γ) ∗ srvRevokeLessorLoan E := by
+  iintro ⟨Hlc, #H, H1⟩
+  iunfold srvRevokeCtx at H
+  icases H with ⟨#Hb, -, -, -, -⟩
+  iunfold srvRevokeBuilt at Hb
+  icases Hb with ⟨-, -, -, -, #HL⟩
+  iunfold srvRevokeLessorPool at HL
+  icases HL with ⟨-, %γ, #Hp⟩
+  imod threadPool.borrowL_lc srvRevokeLessorN 1 γ (lease.lessorRdOf (mvcc.api.mvccLeases E.γ)) Em HN
+    $$ [Hlc Hp H1] with ⟨HR, Hl⟩
+  · iframe Hlc H1; iexact Hp
+  imodintro
+  iframe HR
+  iunfold srvRevokeLessorLoan
+  iexists γ
+  iframe Hl
+  iexact Hp
+
+/-- (etcd-io/etcd#22730) **Give the lessor reader back**, for level 1 of the token. -/
+theorem srvRevokeLessorLoan_giveBack (E : apply.AEnv GF) (Em : CoPset)
+    (HN : ↑srvRevokeLessorN ⊆ Em) :
+    srvRevokeLessorLoan (GF := GF) E ∗ lease.lessorRdOf (mvcc.api.mvccLeases E.γ) ⊢
+      |={Em}=> levelTok 1 := by
+  iintro ⟨Hl, HR⟩
+  iunfold srvRevokeLessorLoan at Hl
+  icases Hl with ⟨%γ, #Hp, Hl⟩
+  iapply threadPool.giveBackL srvRevokeLessorN 1 γ (lease.lessorRdOf (mvcc.api.mvccLeases E.γ)) Em HN
+  iframe Hl HR
+  iexact Hp
 
 end defs
 

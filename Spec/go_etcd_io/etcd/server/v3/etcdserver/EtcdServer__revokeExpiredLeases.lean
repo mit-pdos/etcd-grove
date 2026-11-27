@@ -31,7 +31,11 @@ point of `run` (its fields with auth off, `srvFieldsAt`, and its run fields, `sr
 the stop channel, the server context, `GoAttach`'s protocol) and a slice `ls` of expired leases
 as the lessor's `expiredC` delivers it (`lease.expiredLeases`: read-only, non-empty, each lease's
 `ID` read-only, each id meeting the server's grant guard, which says the cluster grants leases), it returns (Go: `s.GoAttach` of the round, which checks leadership and proposes one
-`LeaseRevoke` per lease, each in a goroutine of its own; the caller waits for none).
+`LeaseRevoke` per lease, each in a goroutine of its own; the caller waits for none; since
+etcd-io/etcd#22730, 2026-11-27, each goroutine first re-checks that the member still leads,
+`isLeader`, and that the lease is still expired, `s.lessor.Lookup` and `l.Remaining()`, and skips
+the revocation otherwise: the statement is unchanged, its proof borrows the re-check's reader slots
+with the goroutine's level 1, `RevokeCtx.lean`).
 
 (revoke-open, 2026-11-06, Q8; `notes/revoke-open-plan.md`, "Draft pass 1", I.1) In a cluster that
 revokes leases (the KV names' lease mode `revocable`, with it `srvRevokesLeases`) with auth off (a premise, auth-lease

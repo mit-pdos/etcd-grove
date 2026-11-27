@@ -705,6 +705,32 @@ theorem slotsPool (N : Namespace) (Q : IProp GF) (E : CoPset) :
     iintro !> %h
     iexfalso; ipureintro; exact hb h
 
+/-- **A lease's `expiryMu` spare reader slots make its two pools** (etcd-io/etcd#22730,
+2026-11-27): with at most `2^28` live threads, `2^28` of the `2^30 - 2` slots in a level-`leaseRvkLvl`
+(1) pool at `N2` and the rest in the level-`leaseLvl` (0) one at `N` (still enough for every thread
+but one); otherwise all of them in the latter (`slotsPool`), the former's guard false. -/
+theorem slotsPoolExp (N N2 : Namespace) (Q : IProp GF) (E : CoPset) :
+    ([∗list] _x ∈ List.replicate (sync.rwmutex.actualMaxReaders.toNat - 1) (), Q) ⊢
+      |={E}=> □ (⌜threadBound GF ≤ 2 ^ 30 - 1⌝ → ∃ γp : GName, threadPool.isThreadPoolL N leaseLvl γp Q) ∗
+        □ (⌜threadBound GF ≤ 2 ^ 28⌝ → ∃ γp : GName, threadPool.isThreadPoolL N2 leaseRvkLvl γp Q) := by
+  iintro Hrest
+  by_cases hb : threadBound GF ≤ 2 ^ 28
+  · have hn : sync.rwmutex.actualMaxReaders.toNat - 1 = 2 ^ 28 + (2 ^ 30 - 2 - 2 ^ 28) := by
+      rw [sync.rwmutex.actualMaxReaders_unseal]; decide
+    rw [hn, ← List.replicate_append_replicate]
+    icases (BigSepL.bigSepL_append (PROP := IProp GF)).1 $$ Hrest with ⟨H2, H1⟩
+    imod threadPool.initL N2 leaseRvkLvl Q E (2 ^ 28) (by omega) $$ H2 with ⟨%γ2, #Hp2⟩
+    imod threadPool.initL N leaseLvl Q E (2 ^ 30 - 2 - 2 ^ 28) (by omega) $$ H1 with ⟨%γ1, #Hp1⟩
+    imodintro
+    isplitr
+    · iintro !> %_; iexists γ1; iexact Hp1
+    · iintro !> %_; iexists γ2; iexact Hp2
+  · imod slotsPool N Q E $$ Hrest with #Hp
+    imodintro
+    iframe Hp
+    iintro !> %h
+    iexfalso; ipureintro; exact hb h
+
 /-- **`Grant`'s ghost step, a granted lease joining the lessor and the owner** (unit T3; Part B):
 the closers' map gains the lease (with the lessor's map), the owner its element (half in
 `leaseOwn`'s closers, half in the revokers, with the right to close its `revokec`) and (L2b) its
@@ -782,8 +808,8 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
     · ipureintro; exact ⟨Nat.zero_le _, by simp [GMap.lookup_insert_eq_iff]⟩
     iunfold lessorAt; iexists γr; iframe Hpr Hidx0
   -- the expiry lock's spare slots, in the lease's other pool
-  imod slotsPool leaseExpPoolN (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E $$ HexRest
-    with #Hpe
+  imod slotsPoolExp leaseExpPoolN leaseExpRvkPoolN (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) E
+    $$ HexRest with ⟨#Hpe, #Hpe2⟩
   -- the lease's lock, its slots: the owner's and the pool's
   icases ptsto_halves_split _ sm $$ HiS with ⟨HiS, HiS'⟩
   icases ownMap_halves_split sm (∅ : GMap LeaseItem Unit) $$ Hsm with ⟨Hsm, Hsm'⟩
@@ -799,7 +825,7 @@ theorem closers_grant (γl : GName) (lp : Loc) (L : List w64) (M : GMap w64 Loc)
   imod slotsPool leasePoolN (sync.ownRWMutex (lsF go!"mu" l) (leaseItems γl l)) E $$ HmuRest
     with #Hpo
   ihave #Hlo : isLeaseObj γl l $$ []
-  · iunfold isLeaseObj; iframe HmuG Hrd HexG Hpo Hpe; ipureintro; exact hl
+  · iunfold isLeaseObj; iframe HmuG Hrd HexG Hpo Hpe Hpe2; ipureintro; exact hl
   -- the closers' map
   imod ghost_map_insert id l hM $$ Hcl with ⟨Hcl, He2⟩
   icases (ghostMapElem_fractional (GF := GF) id γcl l).fractional (1 : Qp).half (1 : Qp).half |>.1

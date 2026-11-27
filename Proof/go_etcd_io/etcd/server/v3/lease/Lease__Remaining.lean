@@ -29,17 +29,26 @@ variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 theorem lease.Lease.Remaining.wp_proof
     (hIZ : time.Time.IsZero.spec (GF := GF) (hG := hG)) :
     lease.Lease.Remaining.spec (GF := GF) (hG := hG) := by
-  intro γl l
-  wp_start as ⟨#Hlo, Htt, %Hb⟩
+  intro γl l k
+  wp_start as ⟨#Hlo, Htt, %Hk⟩
+  unfold leaseExpLvlOk at Hk
   iunfold isLeaseObj at Hlo
-  icases Hlo with ⟨%Hnn, -, -, #HexG, -, #Hpe⟩
-  icases Hpe $$ %Hb with ⟨%γe, #Hpe⟩
+  icases Hlo with ⟨%Hnn, -, -, #HexG, -, #Hpe0, #Hpe1⟩
+  -- (etcd-io/etcd#22730) the pool of the level `k`: the same proof at either, by name
+  ihave #Hpe : ∃ (N : Namespace) (γe : GName), threadPool.isThreadPoolL N k γe
+      (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) $$ []
+  · rcases Hk with ⟨rfl, Hb⟩ | ⟨rfl, Hb⟩
+    · icases Hpe0 $$ %Hb with ⟨%γe, #Hp⟩
+      iexists leaseExpPoolN, γe; iexact Hp
+    · icases Hpe1 $$ %Hb with ⟨%γe, #Hp⟩
+      iexists leaseExpRvkPoolN, γe; iexact Hp
+  icases Hpe with ⟨%N, %γe, #Hpe⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
   iapply fupd_wp
-  imod threadPool.borrowL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) ⊤
+  imod threadPool.borrowL N k γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l)) ⊤
     (fun _ _ => CoPset.mem_full) $$ [Hpe Htt] with ⟨Hslot, Hloan⟩
   · iframe #; iframe
   imodintro
@@ -55,7 +64,7 @@ theorem lease.Lease.Remaining.wp_proof
     iapply wp_fupd
     wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
     · inext; iunfold leaseExpiry; iexists e; iexact He
-    imod threadPool.giveBackL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
+    imod threadPool.giveBackL N k γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
       ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpe Hloan Hslot] with Htt
     · iframe #; iframe
     imodintro
@@ -66,7 +75,7 @@ theorem lease.Lease.Remaining.wp_proof
     iapply wp_fupd
     wp_apply (sync.RWMutex.wp_RUnlock (lsF go!"expiryMu" l) (leaseExpiry l)) $$ [$Hlk He] as Hslot
     · inext; iunfold leaseExpiry; iexists e; iexact He
-    imod threadPool.giveBackL leaseExpPoolN leaseLvl γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
+    imod threadPool.giveBackL N k γe (sync.ownRWMutex (lsF go!"expiryMu" l) (leaseExpiry l))
       ⊤ (fun _ _ => CoPset.mem_full) $$ [Hpe Hloan Hslot] with Htt
     · iframe #; iframe
     imodintro

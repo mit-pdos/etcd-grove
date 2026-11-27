@@ -7664,3 +7664,17 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retryApplyOk`). No top-level statement changes.
 - **Decision.** (1) option (a) and (2) decided by the user (through the coordinator, 2026-11-26); (2) with an
   independent axiom review before landing (`notes/axiom-review/s3-interceptor.md`).
+
+## 2026-11-27: `lease.Lease.Remaining.spec` takes either of two levels (pr-nocrash/etcd-22730)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/lease/Lease__Remaining.lean` (and the lease's `isLeaseObj`).
+- **Defect.** The spec borrows a reader slot of `l.expiryMu` with `levelTok leaseLvl` (level 0) only. etcd-io/etcd#22730
+  makes each of the server's revocation goroutines call `l.Remaining()`; those are `GoAttach`ed, and `GoAttach` keeps
+  a goroutine's level 0 (its wait-group slot), so no caller there can meet the premise.
+- **Evidence.** `EtcdServer.GoAttach.spec` gives the closure `threadTokFrom 1`; the PR's inner goroutine
+  (`server.go`, `revokeExpiredLeases`) calls `s.lessor.Lookup` and `l.Remaining()` before `LeaseRevoke`.
+- **Change.** `isLeaseObj` gains a second pool of `expiryMu` reader slots at level `leaseRvkLvl` (1) under
+  `threadBound GF ≤ 2 ^ 28` (`Grant`/recovery split the `2^30 - 2` spare slots, `slotsPoolExp`); `Remaining.spec`
+  takes a level `k` with `leaseExpLvlOk k` (level 0 at `≤ 2^30 - 1`, or level 1 at `≤ 2^28`); the old spec is
+  `k := leaseLvl` (its callers pass that). SpecPlan's `Remaining` (no levels) is unaffected.
+- **Decision.** Taken on the PR's branch (an experiment branch, not landed).
