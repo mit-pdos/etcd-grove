@@ -1,0 +1,6 @@
+{"pr": 22658, "outcome": "proved", "branch": "pr-nocrash/etcd-22658", "fork_branch": "pr-22658-nocrash-goose-lean",
+ "start_utc": "2026-11-27T17:53:22Z", "end_utc": "2026-11-27T18:45:00Z", "vm_builds": 4, "vm_build_seconds": 2360,
+ "lean_files_changed": 1, "lean_lines_added": 12, "lean_lines_removed": 0, "go_conflicts": 0,
+ "functions_reproved": ["Client.SetEndpoints"], "spec_changes": [], "new_axioms": [], "axioms_rereviewed": [],
+ "theorem_axioms_unchanged": true,
+ "summary": "PR adds a nil check on c.resolver in Client.SetEndpoints. Clean apply, one generated file changed. Spec unchanged: etcdResolverOwn gives r != null, so the proof excludes the nil branch by contradiction (+12 lines). Full build green, etcd-dist TCB check passes, statement unchanged."}
