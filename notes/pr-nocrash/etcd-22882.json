@@ -1,0 +1,29 @@
+{
+  "pr": 22882,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22882",
+  "fork_branch": "pr-22882-nocrash-goose-lean",
+  "start_utc": "2026-11-27T17:16:51Z",
+  "end_utc": "2026-11-27T18:52:30Z",
+  "vm_builds": 30,
+  "vm_build_seconds": 3109,
+  "lean_files_changed": 5,
+  "lean_lines_added": 577,
+  "lean_lines_removed": 86,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "etcd_dist.KV_Get_dist.wp_proof: still true (argued from the in-process handler proofs, re-proved here with unchanged specs)",
+    "etcd_dist.Serve_dist.wp_proof: still true (same argument)",
+    "schema.* (MustUnsafeGetAllLeases, MustReadMembersFromBackend): unaffected (UnsafeForEach, not the changed UnsafeRange)"
+  ],
+  "functions_reproved": [
+    "backend.baseReadTx.UnsafeRange (new merge loop)",
+    "lemmas over rtRange, statements unchanged: rtRange_single, rtRange_fkAbs, rtRange_sublist, rtRange_clean, rtRange_safe"
+  ],
+  "spec_changes": [
+    "backend.rtRange (Model2.lean), the model in baseReadTx/readTx/concurrentReadTx.UnsafeRange's specs: from 'buffer if full, else bbolt(limit-n) ++ buffer' to the PR's key-ordered merge entMerge (buffer wins on equal keys) cut at the limit; single key: buffer's entry if any. No Spec/ file text changed."
+  ],
+  "summary": "etcd#22882 changes one verified function, baseReadTx.UnsafeRange (merge bbolt's and the read buffer's ranges in key order instead of appending). Applied with 0 conflicts, retranslated (Code backend.lean +149/-34). The model rtRange was redefined to the merge (new pure entMerge with step lemmas); the proof of UnsafeRange re-proved with a loop invariant over the merge; the five lemmas callers use over rtRange re-proved with unchanged statements, so no caller changed. Full lake build green, tcb --check passes (142 axioms, same set), statement byte-identical. Generated-translation lines: +149/-34."
+}
