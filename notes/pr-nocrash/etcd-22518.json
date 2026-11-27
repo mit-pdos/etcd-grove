@@ -1,0 +1,39 @@
+{
+ "pr": 22518,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-22518",
+ "fork_branch": "pr-22518-nocrash-goose-lean",
+ "start_utc": "2026-11-27T18:53:20Z",
+ "end_utc": "2026-11-27T19:53:00Z",
+ "vm_builds": 5,
+ "vm_build_seconds": 1238,
+ "lean_files_changed": 21,
+ "lean_lines_added": 726,
+ "lean_lines_removed": 38,
+ "go_conflicts": 0,
+ "theorem_axioms_unchanged": true,
+ "new_axioms": [],
+ "functions_reproved": [
+  "storage.OpenSnapshotBackend",
+  "storage.syncSnapDir (new)",
+  "fileutil.OpenDir (new spec specNE)",
+  "fileutil.Fsync (specAll wrapper)",
+  "os.File.Sync (specAll wrapper)"
+ ],
+ "spec_changes": [
+  "new storage.syncSnapDir.spec (no error, fileFree of the renamed file's old name back)",
+  "new fileutil.OpenDir.specNE (no error under NoIoErr/NoMapLockErr, instances bound in the triple)",
+  "new fileutil.Fsync.specAll and os.File.Sync.specAll (specDirS at every instance of the file extension)",
+  "OpenSnapshotBackend.spec unchanged"
+ ],
+ "axioms_rereviewed": [
+  "storage.OpenBackend.wp_proof / storage.dbOpensOk / snap.Snapshotter.DBFilePath.wp_proof: not changed by the PR, still true",
+  "bootstrap.wp_proof_dist: first start only, RecoverSnapshotBackend unreachable, still true",
+  "etcd_dist.NewServer_dist.wp_proof: justified by the in-process NewServer proof, which now links the re-proved OpenSnapshotBackend; still true"
+ ],
+ "generated_translation_lines": {
+  "added": 103,
+  "removed": 2
+ },
+ "summary": "PR adds syncSnapDir after OpenSnapshotBackend's rename (0 conflicts). Proved syncSnapDir never fails under theFs's FsNoErrAll (new no-error OpenDir spec over a new Fs extension lemma, open of an existing dir fails only with EINTR), so OpenSnapshotBackend's spec and all callers are unchanged. Full build green, etcd-dist TCB unchanged, statement files unchanged."
+}
