@@ -628,7 +628,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h94 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3 (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h8, h19, h40, h80, h81, h84, h6, h7, h0, h1, h44, h49, h69, h85, h59, h58, h86, h87, h88, h89, h91, h56, h92, h70, h16, h77, h93, h83, True.intro⟩
+    exact ⟨h8, h19, h40, h80, h81, h84, h6, h7, h0, h1, h44, h49, h69, h85, h59, h58, h86, h87, h88, h89, h91, h56, h92, h70, h16, h37, h77, h93, h83, True.intro⟩
   have h95 : GetIsPkgInitProp pkg_id.sort (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

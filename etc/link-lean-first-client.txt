@@ -301,8 +301,13 @@ Client__streamClientInterceptor: reuseOrNewWithCallOptions withVersion Client__g
 rand_Float64:
 jitterUp: rand_Float64
 backoffLinearWithJitter: jitterUp
+# (pr-nocrash/etcd-20731) etcd-io/etcd#20731's exponential backoff: `expBackoff`'s float arithmetic over
+# `math.Pow` (Perennial's proof of the real Go) and `math.Min` (the trust boundary: names only in Perennial)
+math_Pow:
+math_Min:
+expBackoff: math_Pow math_Min
 zap_Float64: =_root_.Perennial.math.wp_Float64bits
-Client__roundRobinQuorumBackoff: Client__Endpoints Client__GetLogger jitterUp zap_Uint zap_Duration zap_Float64 zap_Logger__Debug
+Client__roundRobinQuorumBackoff: Client__Endpoints Client__GetLogger jitterUp expBackoff zap_Uint zap_Duration zap_Float64 zap_Logger__Debug
 NewClusterClient:
 RetryClusterClient: NewClusterClient
 v3_NewCluster: RetryClusterClient

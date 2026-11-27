@@ -25,7 +25,8 @@ adds grpc's keepalive option, `kaOpts`).
 
 **The package's variables** (`clientNewVars`): `defaultCallOpts` (a full slice of grpc's scalar
 call options, `callOptsAt`) and the retry defaults `defaultUnaryMaxRetries`,
-`defaultBackoffWaitBetween`, `defaultBackoffJitterFraction`, never written: a premise until
+`defaultBackoffWaitBetween`, `defaultBackoffJitterFraction` (with, since etcd-io/etcd#20731,
+`defaultBackoffExponent` and `defaultBackoffMaxWaitBetween`), never written: a premise until
 package initialization (item 8) proves them part of `clientv3`'s fact.
 
 **The resolver** (`etcdResolverOwn r eps`, exclusive; prove-grpc3, 2026-11-21: until then
@@ -172,7 +173,9 @@ def clientNewVars : IProp GF :=
       globalAddr go_etcd_io.etcd.client.v3.defaultCallOpts ↦□ sl ∗ callOptsAt sl) ∗
     (∃ n : w64, globalAddr go_etcd_io.etcd.client.v3.defaultUnaryMaxRetries ↦□ n) ∗
     (∃ d : time.Duration, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffWaitBetween ↦□ d) ∗
-    (∃ f : w64, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffJitterFraction ↦□ f))
+    ((∃ f : w64, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffJitterFraction ↦□ f) ∗
+      (∃ e : w64, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffExponent ↦□ e) ∗
+      (∃ d : time.Duration, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffMaxWaitBetween ↦□ d)))
 
 instance clientNewVars_persistent : Persistent (clientNewVars (GF := GF)) := by
   unfold clientNewVars; infer_instance

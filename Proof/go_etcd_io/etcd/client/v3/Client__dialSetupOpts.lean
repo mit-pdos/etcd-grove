@@ -55,7 +55,7 @@ theorem Client.dialSetupOpts.wp_proof
   ihave #Hins : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.credentials.insecure $$ []
   · iPkgInit
   iunfold clientNewVars at Hvars
-  icases Hvars with ⟨-, ⟨%n0, #Hn0⟩, ⟨%w0, #Hw0⟩, ⟨%j0, #Hj0⟩⟩
+  icases Hvars with ⟨-, ⟨%n0, #Hn0⟩, ⟨%w0, #Hw0⟩, ⟨%j0, #Hj0⟩, ⟨%e0, #He0⟩, ⟨%m0, #Hm0⟩⟩
   iunfold dialOptsAt at Hds
   icases Hds with ⟨%os, #Hos, #Hosds⟩
   iStructNamed Hcfg
@@ -143,7 +143,20 @@ theorem Client.dialSetupOpts.wp_proof
     all_goals wp_auto
     all_goals wp_join_done
     all_goals (iframe; iexists _; iframe)
-  wp_apply wp_rrBackoff c wb jf $$ [$Hc] as %bf #Hbf
+  -- (pr-nocrash/etcd-20731) the exponential backoff's factor and cap, the configuration's if
+  -- positive, else the defaults
+  wp_join iprop(c_ptr ↦ c ∗ ∃ e : w64, backoffExponent_ptr ↦ e) at next
+    with [c backoffExponent] as ⟨c, %be, backoffExponent⟩
+  · generalize (float64Leb (W64 0) cfg.BackoffExponent' &&
+      !float64Eq cfg.BackoffExponent' (W64 0)) = b
+    cases b
+    all_goals wp_auto
+    all_goals wp_join_done
+    all_goals (iframe; iexists _; iframe)
+  wp_join iprop(c_ptr ↦ c ∗ ∃ d : time.Duration, backoffMaxWaitBetween_ptr ↦ d)
+    with [c backoffMaxWaitBetween] as ⟨c, %bm, backoffMaxWaitBetween⟩
+  all_goals try (iframe; iexists _; iframe)
+  wp_apply wp_rrBackoff c wb jf be bm $$ [$Hc] as %bf #Hbf
   wp_apply wp_withBackoff bf $$ [$Hbf] as %rro #Hrro'
   ihave #Hrro := optApplyKeep_ok _ _ $$ Hrro'
   wp_apply wp_withMax (W64 0) as %m0 #Hm0'

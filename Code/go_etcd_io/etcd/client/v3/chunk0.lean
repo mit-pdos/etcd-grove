@@ -26,6 +26,7 @@ public import Code.google_golang_org.protobuf.proto
 public import Code.crypto.tls
 public import Code.google_golang_org.grpc.metadata
 public import Perennial.Code.io
+public import Perennial.Code.math
 public import Code.google_golang_org.grpc.peer
 public import Perennial.Code.math.rand
 public import Code.go_etcd_io.etcd.api.v3.mvccpb
@@ -715,6 +716,12 @@ noncomputable def defaultBackoffWaitBetween [GooseExts] [GoGlobalContext] : GoSt
 noncomputable def defaultBackoffJitterFraction [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/v3.defaultBackoffJitterFraction"
 
+noncomputable def defaultBackoffExponent [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/client/v3.defaultBackoffExponent"
+
+noncomputable def defaultBackoffMaxWaitBetween [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/client/v3.defaultBackoffMaxWaitBetween"
+
 noncomputable def defaultCallOpts [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/v3.defaultCallOpts"
 
@@ -1044,6 +1051,9 @@ noncomputable def backoffLinearWithJitter [GooseExts] [GoGlobalContext] : GoStri
 
 noncomputable def jitterUp [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/v3.jitterUp"
+
+noncomputable def expBackoff [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/client/v3.expBackoff"
 
 noncomputable def ensureWatchHeader [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/v3.ensureWatchHeader"
@@ -1699,9 +1709,19 @@ noncomputable def Client.dialSetupOpts.impl [GooseExts] [GoGlobalContext] : val 
   (Let "backoffJitterFraction" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.float64))) (App (Val (GoInstruction (GlobalVarAddr defaultBackoffExponent))) (Val #())))
+  (Let "backoffExponent" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultBackoffMaxWaitBetween))) (Val #())))
+  (Let "backoffMaxWaitBetween" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "backoffWaitBetween"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.float64))) (Var "backoffJitterFraction"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Client.ty) go!"roundRobinQuorumBackoff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.float64))) (Var "backoffExponent"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "backoffMaxWaitBetween"))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Client.ty) go!"roundRobinQuorumBackoff"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (App (App (Val (GoInstruction (FuncResolve withBackoff []))) (Val #())) (Var "$a0")))
   (Let "rrBackoff" (App (Val (GoInstruction (GoAlloc retryOption.ty))) (App (Val (GoInstruction (GoZeroVal retryOption.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1731,6 +1751,22 @@ noncomputable def Client.dialSetupOpts.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.DialOption.ty)))) (Pair (Var "opts") (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore retryOption.ty))) (Pair (Var "rrBackoff") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"BackoffMaxWaitBetween"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"BackoffMaxWaitBetween"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "backoffMaxWaitBetween") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "backoffMaxWaitBetween") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"BackoffExponent"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.float64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"BackoffExponent"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "backoffExponent") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "backoffExponent") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.float64))) (Pair (App (Val (GoInstruction (GoLoad go.float64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"BackoffJitterFraction"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))))) (Val #(W64 0)))))
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.float64))) (App (Val (GoInstruction (StructFieldRef Config.ty go!"BackoffJitterFraction"))) (App (Val (GoInstruction (StructFieldRef Client.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c")))))
   (App (Val doExecute)
@@ -1792,7 +1828,7 @@ noncomputable def Client.dialSetupOpts.impl [GooseExts] [GoGlobalContext] : val 
   (Val #())))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.DialOption.ty)))) (Var "$res0")))))))
 
-/-- go: client.go:285:18 -/
+/-- go: client.go:295:18 -/
 noncomputable def Client.getToken.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "ctx"
@@ -1881,7 +1917,7 @@ noncomputable def Client.getToken.impl [GooseExts] [GoGlobalContext] : val :=
 /-- dialWithBalancer dials the client's current load balanced resolver group.  The scheme of the host
     of the provided endpoint determines the scheme used for all endpoints of the client connection.
 
-    go: client.go:311:18 -/
+    go: client.go:321:18 -/
 noncomputable def Client.dialWithBalancer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "dopts"
@@ -1925,7 +1961,7 @@ noncomputable def Client.dialWithBalancer.impl [GooseExts] [GoGlobalContext] : v
 
 /-- dial configures and dials any grpc balancer target.
 
-    go: client.go:322:18 -/
+    go: client.go:332:18 -/
 noncomputable def Client.dial.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "creds"
@@ -1989,7 +2025,7 @@ noncomputable def Client.dial.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.DialOption.ty)))) (Pair (Var "opts") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.ClientConn.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: client.go:335:6 -/
+/-- go: client.go:345:6 -/
 noncomputable def authority.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "endpoint"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2048,7 +2084,7 @@ noncomputable def authority.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "spl") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
-/-- go: client.go:349:18 -/
+/-- go: client.go:359:18 -/
 noncomputable def Client.credentialsForEndpoint.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "ep"
@@ -2103,7 +2139,7 @@ noncomputable def Client.credentialsForEndpoint.impl [GooseExts] [GoGlobalContex
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.v3.internal.endpoint.CredsRequirement.ty))) (Pair (Var "r") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Var "$res0"))))))
 
-/-- go: client.go:366:6 -/
+/-- go: client.go:376:6 -/
 noncomputable def newClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cfg"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Client.ty)))) (Val #())))
@@ -2505,14 +2541,18 @@ noncomputable def newClient.impl [GooseExts] [GoGlobalContext] : val :=
 /-- roundRobinQuorumBackoff retries against quorum between each backoff.
     This is intended for use with a round robin load balancer.
 
-    go: client.go:495:18 -/
+    go: client.go:505:18 -/
 noncomputable def Client.roundRobinQuorumBackoff.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "waitBetween"
   (Lam "jitterFraction"
+  (Lam "backoffExponent"
+  (Lam "maxWaitBetween"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc backoffFunc.ty))) (App (Val (GoInstruction (GoZeroVal backoffFunc.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "c" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Client.ty)))) (Var "c"))
+  (Let "maxWaitBetween" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "maxWaitBetween"))
+  (Let "backoffExponent" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "backoffExponent"))
   (Let "jitterFraction" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "jitterFraction"))
   (Let "waitBetween" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "waitBetween"))
   (Let "$r0" (Lam "attempt"
@@ -2545,8 +2585,15 @@ noncomputable def Client.roundRobinQuorumBackoff.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Debug"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Client.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint))) (Pair (App (Val (GoInstruction (GoOp GoRemainder go.uint))) (Pair (App (Val (GoInstruction (GoLoad go.uint))) (Var "attempt")) (App (Val (GoInstruction (GoLoad go.uint))) (Var "quorum")))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoDiv go.uint))) (Pair (App (Val (GoInstruction (GoLoad go.uint))) (Var "attempt")) (App (Val (GoInstruction (GoLoad go.uint))) (Var "quorum"))))
+  (Let "generation" (App (Val (GoInstruction (GoAlloc go.uint))) (App (Val (GoInstruction (GoZeroVal go.uint))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "waitBetween"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint))) (Var "generation"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.float64))) (Var "backoffExponent"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "waitBetween"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "maxWaitBetween"))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve expBackoff []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.float64))) (Var "jitterFraction"))
   (App (App (App (Val (GoInstruction (FuncResolve jitterUp []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2562,14 +2609,25 @@ noncomputable def Client.roundRobinQuorumBackoff.impl [GooseExts] [GoGlobalConte
   (Let "$sl1" (Let "$a0" (Val #(go!"quorum"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint))) (Var "quorum"))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Uint []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "$sl2" (Let "$a0" (Val #(go!"waitBetween"))
+  (Let "$sl2" (Let "$a0" (Val #(go!"generation"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint))) (Var "generation"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Uint []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl3" (Let "$a0" (Val #(go!"waitBetween"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "waitBetween"))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Duration []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "$sl3" (Let "$a0" (Val #(go!"jitterFraction"))
+  (Let "$sl4" (Let "$a0" (Val #(go!"jitterFraction"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.float64))) (Var "jitterFraction"))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Float64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl2"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl3")))]))))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Debug"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Client.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (Val #()))) (Var "$a0")) (Var "$a1"))))))
+  (Let "$sl5" (Let "$a0" (Val #(go!"backoffExponent"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.float64))) (Var "backoffExponent"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Float64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl6" (Let "$a0" (Val #(go!"maxWaitBetween"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "maxWaitBetween"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Duration []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl2"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl3"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl4"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl5"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl6")))])))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Debug"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Client.ty) go!"GetLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Client.ty)))) (Var "c"))) (Val #()))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint))) (Pair (Var "generation") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2581,13 +2639,13 @@ noncomputable def Client.roundRobinQuorumBackoff.impl [GooseExts] [GoGlobalConte
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore backoffFunc.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad backoffFunc.ty))) (Var "$res0")))))))
+  (App (Val (GoInstruction (GoStore backoffFunc.ty))) (Pair (Var "$res0") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad backoffFunc.ty))) (Var "$res0")))))))))
 
 /-- isHaltErr returns true if the given error and context indicate no forward
     progress can be made, even after reconnecting.
 
-    go: client.go:574:6 -/
+    go: client.go:594:6 -/
 noncomputable def isHaltErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Lam "err"
@@ -2638,7 +2696,7 @@ noncomputable def isHaltErr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- isUnavailableErr returns true if the given error is an unavailable error
 
-    go: client.go:592:6 -/
+    go: client.go:612:6 -/
 noncomputable def isUnavailableErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Lam "err"
@@ -2701,7 +2759,7 @@ noncomputable def isUnavailableErr.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ContextError converts the error into an EtcdError if the error message matches one of
     the defined messages; otherwise, it tries to retrieve the context error.
 
-    go: client.go:610:6 -/
+    go: client.go:630:6 -/
 noncomputable def ContextError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Lam "err"
@@ -2795,7 +2853,7 @@ noncomputable def ContextError.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: client.go:632:6 -/
+/-- go: client.go:652:6 -/
 noncomputable def canceledByCaller.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "stopCtx"
   (Lam "err"
@@ -9183,7 +9241,7 @@ noncomputable def txn.Commit.impl [GooseExts] [GoGlobalContext] : val :=
 
     Reference: https://godoc.org/github.com/grpc-ecosystem/go-grpc-middleware/util/backoffutils
 
-    go: utils.go:28:6 -/
+    go: utils.go:29:6 -/
 noncomputable def jitterUp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "duration"
   (Lam "jitter"
@@ -9203,6 +9261,41 @@ noncomputable def jitterUp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "multiplier") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
+
+/-- expBackoff returns an exponential backoff duration.
+
+    This will calculate exponential backoff based upon generation and exponent. The backoff is within [minDelay, maxDelay].
+    For example, an exponent of 2.0 will double the backoff duration every subsequent generation. A generation of 0 will
+    return minDelay.
+
+    go: utils.go:39:6 -/
+noncomputable def expBackoff.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "generation"
+  (Lam "exponent"
+  (Lam "minDelay"
+  (Lam "maxDelay"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "maxDelay" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "maxDelay"))
+  (Let "minDelay" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "minDelay"))
+  (Let "exponent" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "exponent"))
+  (Let "generation" (App (Val (GoInstruction (GoAlloc go.uint))) (Var "generation"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoMul go.float64))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.float64))) (Var "exponent"))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.uint go.float64))) (App (Val (GoInstruction (GoLoad go.uint))) (Var "generation")))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.Pow []))) (Val #())) (Var "$a0")) (Var "$a1")))) (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.float64))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "minDelay")))))
+  (Let "$a1" (App (Val (GoInstruction (Convert _root_.Perennial.time.Duration.ty go.float64))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "maxDelay")))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.math.Min []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "delay" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.float64 _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoLoad go.float64))) (Var "delay")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (Var "delay") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))))
 
 /-- go: watch.go:56:6 -/
 noncomputable def ensureWatchHeader.impl [GooseExts] [GoGlobalContext] : val :=
@@ -11739,7 +11832,7 @@ noncomputable def progressRequest.toPB.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty)))) (Var "$res0"))))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.client.v3 where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.fmt, pkg_id.strings, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.sync, pkg_id.time, pkg_id.errors, pkg_id.sync.atomic, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.credentials, pkg_id.google_golang_org.grpc.credentials.insecure, pkg_id.google_golang_org.grpc.keepalive, pkg_id.google_golang_org.grpc.status, pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes, pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil, pkg_id.go_etcd_io.etcd.client.v3.credentials, pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint, pkg_id.go_etcd_io.etcd.client.v3.internal.resolver, pkg_id.google_golang_org.protobuf.proto, pkg_id.crypto.tls, pkg_id.google_golang_org.grpc.metadata, pkg_id.io, pkg_id.google_golang_org.grpc.peer, pkg_id.math.rand, pkg_id.go_etcd_io.etcd.api.v3.mvccpb]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.fmt, pkg_id.strings, pkg_id.google_golang_org.grpc, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.sync, pkg_id.time, pkg_id.errors, pkg_id.sync.atomic, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.credentials, pkg_id.google_golang_org.grpc.credentials.insecure, pkg_id.google_golang_org.grpc.keepalive, pkg_id.google_golang_org.grpc.status, pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes, pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil, pkg_id.go_etcd_io.etcd.client.v3.credentials, pkg_id.go_etcd_io.etcd.client.v3.internal.endpoint, pkg_id.go_etcd_io.etcd.client.v3.internal.resolver, pkg_id.google_golang_org.protobuf.proto, pkg_id.crypto.tls, pkg_id.google_golang_org.grpc.metadata, pkg_id.io, pkg_id.math, pkg_id.google_golang_org.grpc.peer, pkg_id.math.rand, pkg_id.go_etcd_io.etcd.api.v3.mvccpb]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -11747,6 +11840,9 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.client.v3)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -11824,6 +11920,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(W64 4591870180066957722))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 4607182418800017408))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 5)) (Val #(W64 1000000000))))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.CallOption.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultWaitForReady))) (Val #())))
   (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.CallOption.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultMaxCallSendMsgSize))) (Val #())))
   (Let "$v2" (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.CallOption.ty))) (App (Val (GoInstruction (GlobalVarAddr defaultMaxCallRecvMsgSize))) (Val #())))
@@ -11857,6 +11957,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType options.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultOptions))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultCallOpts))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultBackoffMaxWaitBetween))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.float64))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultBackoffExponent))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.float64))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultBackoffJitterFraction))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -11932,6 +12036,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.io.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.math.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.google_golang_org.grpc.peer.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.math.rand.initialize') (Val #()))))))
@@ -11963,6 +12069,10 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc defaultBackoffWaitBetween _root_.Perennial.time.Duration.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc defaultBackoffJitterFraction go.float64)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc defaultBackoffExponent go.float64)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc defaultBackoffMaxWaitBetween _root_.Perennial.time.Duration.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc defaultCallOpts (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty))) (Val #()))))))
   (App (Val doExecute)
@@ -12182,9 +12292,11 @@ structure Config [GooseExts] where
   MaxUnaryRetries' : w64
   BackoffWaitBetween' : _root_.Perennial.time.Duration
   BackoffJitterFraction' : w64
+  BackoffExponent' : w64
+  BackoffMaxWaitBetween' : _root_.Perennial.time.Duration
 
 noncomputable instance Config.zero_val [GooseExts] : ZeroVal Config :=
-  ⟨Config.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Config.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Config.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Endpoints" (go.GoType.SliceType go.string)),
@@ -12206,7 +12318,9 @@ noncomputable instance Config.zero_val [GooseExts] : ZeroVal Config :=
 (go.field_decl.FieldDecl go!"PermitWithoutStream" go.bool),
 (go.field_decl.FieldDecl go!"MaxUnaryRetries" go.uint),
 (go.field_decl.FieldDecl go!"BackoffWaitBetween" _root_.Perennial.time.Duration.ty),
-(go.field_decl.FieldDecl go!"BackoffJitterFraction" go.float64)]
+(go.field_decl.FieldDecl go!"BackoffJitterFraction" go.float64),
+(go.field_decl.FieldDecl go!"BackoffExponent" go.float64),
+(go.field_decl.FieldDecl go!"BackoffMaxWaitBetween" _root_.Perennial.time.Duration.ty)]
 
 @[irreducible] noncomputable def Config.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Config.fieldsUnsealed

@@ -1410,7 +1410,11 @@ abbrev clientv3Init : IProp GF :=
           google_golang_org.grpc.MaxRecvMsgSizeCallOption.ty]⌝) ∗
     (∃ n : w64, globalAddr go_etcd_io.etcd.client.v3.defaultUnaryMaxRetries ↦□ n) ∗
     (∃ d : time.Duration, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffWaitBetween ↦□ d) ∗
-    (∃ f : w64, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffJitterFraction ↦□ f) ∗
+    -- (pr-nocrash/etcd-20731) with the exponential backoff's defaults `defaultBackoffExponent` and
+    -- `defaultBackoffMaxWaitBetween` (never written), nested so the conjuncts keep their positions
+    ((∃ f : w64, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffJitterFraction ↦□ f) ∗
+      (∃ e : w64, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffExponent ↦□ e) ∗
+      (∃ d : time.Duration, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffMaxWaitBetween ↦□ d)) ∗
     -- (2026-10-18: `client/v3`'s `clientWatchVars`, which the watcher took as a premise)
     -- `watch.go`'s `valCtxCh`, `zeroTime`, `maxBackoff`
     (∃ (ch : GoChan) (t : time.Time) (d : time.Duration),

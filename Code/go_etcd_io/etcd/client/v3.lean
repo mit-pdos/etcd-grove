@@ -204,6 +204,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   filterCallOptions_unfold : FuncUnfold filterCallOptions [] filterCallOptions.impl
   backoffLinearWithJitter_unfold : FuncUnfold backoffLinearWithJitter [] backoffLinearWithJitter.impl
   jitterUp_unfold : FuncUnfold jitterUp [] jitterUp.impl
+  expBackoff_unfold : FuncUnfold expBackoff [] expBackoff.impl
   ensureWatchHeader_unfold : FuncUnfold ensureWatchHeader [] ensureWatchHeader.impl
   NewWatcher_unfold : FuncUnfold NewWatcher [] NewWatcher.impl
   NewWatchFromWatchClient_unfold : FuncUnfold NewWatchFromWatchClient [] NewWatchFromWatchClient.impl
@@ -232,6 +233,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
+  import_math_Assumption : _root_.Perennial.math.Assumptions
   import_peer_Assumption : _root_.Perennial.google_golang_org.grpc.peer.Assumptions
   import_rand_Assumption : _root_.Perennial.math.rand.Assumptions
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
@@ -420,6 +422,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.filterCallOptions_unfold
   Assumptions.backoffLinearWithJitter_unfold
   Assumptions.jitterUp_unfold
+  Assumptions.expBackoff_unfold
   Assumptions.ensureWatchHeader_unfold
   Assumptions.NewWatcher_unfold
   Assumptions.NewWatchFromWatchClient_unfold
@@ -448,6 +451,7 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.import_tls_Assumption
   Assumptions.import_metadata_Assumption
   Assumptions.import_io_Assumption
+  Assumptions.import_math_Assumption
   Assumptions.import_peer_Assumption
   Assumptions.import_rand_Assumption
   Assumptions.import_mvccpb_Assumption

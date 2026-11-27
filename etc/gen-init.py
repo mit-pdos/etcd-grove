@@ -3224,10 +3224,13 @@ _C['before']['defaultOptions'] = [
 _C['alloc_types'].update({'clientTargetSeq': '_root_.Perennial.sync.atomic.Uint64',
                           'defaultWaitForReady': 'GoInterface', 'defaultMaxCallSendMsgSize': 'GoInterface',
                           'defaultMaxCallRecvMsgSize': 'GoInterface', 'defaultCallOpts': 'GoSlice',
-                          'defaultBackoffJitterFraction': 'w64'})
+                          'defaultBackoffJitterFraction': 'w64',
+                          # (pr-nocrash/etcd-20731) the exponential backoff's defaults
+                          'defaultBackoffExponent': 'w64', 'defaultBackoffMaxWaitBetween': 'w64'})
 _C['finish'] = (['ipersist Hsnp', 'ipersist HnoPrefixEnd', 'ipersist HdefaultOptions', 'ipersist «$r0»', 'ipersist HdefaultCallOpts',
                  'ipersist HdefaultUnaryMaxRetries', 'ipersist HdefaultBackoffWaitBetween',
-                 'ipersist HdefaultBackoffJitterFraction', 'ipersist HvalCtxCh', 'ipersist HzeroTime',
+                 'ipersist HdefaultBackoffJitterFraction', 'ipersist HdefaultBackoffExponent',
+                 'ipersist HdefaultBackoffMaxWaitBetween', 'ipersist HvalCtxCh', 'ipersist HzeroTime',
                  'ipersist HmaxBackoff', 'ipersist HLeaseResponseChSize', 'ipersist Sco'] +
                 # (real fmt stage 1, 2026-11-24) `clientTargetSeq`'s invariant (`Client.dial`'s counter)
                 ['ihave Hcts : _root_.Perennial.sync.atomic.ownUint64 (GF := GF) (globalAddr go_etcd_io.etcd.client.v3.clientTargetSeq) (DFrac.own 1) (W64 0) $$ [HclientTargetSeq]',

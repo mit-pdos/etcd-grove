@@ -96,6 +96,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__RoleAdd
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__RoleGrantPermission
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__UserAdd
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__UserGrantRole
+public import Proof.go_etcd_io.etcd.client.v3.expBackoff
 public import Proof.go_etcd_io.etcd.client.v3.filterCallOptions
 public import Proof.fmt.SprintfArgs
 public import Proof.google_golang_org.grpc.ClientConn__Invoke
@@ -139,6 +140,8 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseKeepAl
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseLeases
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseRevoke
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.leaseClient__LeaseTimeToLive
+public import Proof.math.Min
+public import Proof.math.Pow
 public import Proof.google_golang_org.grpc.metadata.FromOutgoingContext
 public import Proof.go_etcd_io.etcd.client.v3.newBlockLogger
 public import Proof.go_etcd_io.etcd.client.v3.newClient
@@ -280,6 +283,14 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 theorem rand.wp_Float64 :
     EtcdGrove.rand.Float64.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rand.Float64.wp_proof
+
+theorem math.wp_Pow :
+    EtcdGrove.math.Pow.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.math.Pow.wp_proof
+
+theorem math.wp_Min :
+    EtcdGrove.math.Min.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.math.Min.wp_proof
 
 theorem zap.wp_Uint :
     EtcdGrove.zap.Uint.spec (GF := GF) (hG := hG) :=
@@ -516,9 +527,13 @@ theorem v3.wp_jitterUp :
     EtcdGrove.jitterUp.spec (GF := GF) (hG := hG) :=
   EtcdGrove.jitterUp.wp_proof rand.wp_Float64
 
+theorem v3.wp_expBackoff :
+    EtcdGrove.expBackoff.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.expBackoff.wp_proof math.wp_Pow math.wp_Min
+
 theorem v3.Client.wp_roundRobinQuorumBackoff :
     EtcdGrove.Client.roundRobinQuorumBackoff.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Client.roundRobinQuorumBackoff.wp_proof v3.Client.wp_Endpoints v3.Client.wp_GetLogger v3.wp_jitterUp zap.wp_Uint zap.wp_Duration zap.wp_Float64 zap.Logger.wp_Debug
+  EtcdGrove.Client.roundRobinQuorumBackoff.wp_proof v3.Client.wp_Endpoints v3.Client.wp_GetLogger v3.wp_jitterUp v3.wp_expBackoff zap.wp_Uint zap.wp_Duration zap.wp_Float64 zap.Logger.wp_Debug
 
 theorem v3.wp_withBackoff :
     EtcdGrove.withBackoff.spec (GF := GF) (hG := hG) :=
