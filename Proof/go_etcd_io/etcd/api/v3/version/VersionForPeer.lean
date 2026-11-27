@@ -31,7 +31,7 @@ theorem version.VersionForPeer.wp_proof
     (wp_TrimPrefix : strings.TrimPrefix.spec (GF := GF) (hG := hG)) :
     version.VersionForPeer.spec (GF := GF) (hG := hG) := by
   intro p
-  wp_start as ⟨#Hpkg, Hp⟩
+  wp_start as Hp
   ihave #Hvi : iprop(globalAddr go_etcd_io.etcd.api.v3.version.Version ↦□ go!"3.8.0-alpha.0" ∗
       (∃ v : github_com.Masterminds.semver.v3.Version,
         globalAddr go_etcd_io.etcd.api.v3.version.V3_6 ↦□ v) ∗
@@ -46,34 +46,34 @@ theorem version.VersionForPeer.wp_proof
   ihave #Hstr : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
   · iPkgInit
   -- `Version` has no leading `v`: stripping it is the identity
-  have Htrim : trimPrefix go!"3.8.0-alpha.0" go!"v" = go!"3.8.0-alpha.0" := by decide
-  wp_auto
+  have Htrim : _root_.Perennial.strings.trimPrefix go!"3.8.0-alpha.0" go!"v" = go!"3.8.0-alpha.0" := by decide
+  (try wp_auto)
   by_cases hpn : p = null
   · -- an unknown peer: the stripped version
     subst hpn
-    wp_auto
+    (try wp_auto)
     wp_apply wp_TrimPrefix
     rw [Htrim]
-    wp_auto
+    (try wp_auto)
     iapply HΦ
     itrivial
   · icases Hp with (%Hpn | ⟨%x, #Hx⟩)
     · exact absurd Hpn hpn
     rw [_root_.decide_eq_false hpn]
-    wp_auto
+    (try wp_auto)
     wp_apply wp_LessThan p (globalAddr go_etcd_io.etcd.api.v3.version.V3_8) DFrac.discard
       DFrac.discard x v8 $$ [] as -
     · iframe #
     cases decide (semver.lessThan x v8)
     · -- a peer at v3.8 or later: `Version`
-      wp_auto
+      (try wp_auto)
       iapply HΦ
       itrivial
     · -- an older peer: the stripped version
-      wp_auto
+      (try wp_auto)
       wp_apply wp_TrimPrefix
       rw [Htrim]
-      wp_auto
+      (try wp_auto)
       iapply HΦ
       itrivial
 
