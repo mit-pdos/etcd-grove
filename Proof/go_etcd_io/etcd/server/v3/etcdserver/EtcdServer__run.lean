@@ -611,7 +611,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   · rw [← hRS]; iexact HRS
   ihave #Hsa' := Hsa
   iunfold isServerApplyAll at Hsa'
-  icases Hsa' with ⟨%wt0, %msc, %sc, -, -, -, -, -, -, -, -, -, -, -, %Hlog0⟩
+  icases Hsa' with ⟨%wt0, %msc, %sc, -, -, -, -, -, -, -, -, -, -, -, -, %Hlog0⟩
   have hn : uint.nat sv.Metadata'.Index' = (rnLogOf γn A').length := by
     simp only [rnLogOf, List.length_map]; omega
   -- the job's resources at the current backend `B`

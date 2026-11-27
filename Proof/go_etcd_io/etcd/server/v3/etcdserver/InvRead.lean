@@ -75,6 +75,9 @@ variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 abbrev srvApplyWaitAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"applyWait" s
 abbrev srvLeaderChangedAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"leaderChanged" s
 abbrev srvStoppingAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"stopping" s
+/-- (pr-nocrash/etcd-22525) `s.snapshotApplied`, the notifier `applySnapshot` notifies after a leader
+snapshot is applied and `publishV3`'s watcher receives from (`srvSnapNotify`). -/
+abbrev srvSnapAppliedAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"snapshotApplied" s
 
 end addrs
 

@@ -61,7 +61,8 @@ protocol's names move to `futPhys π0 γB`), the KV, the lessor, the alarm and a
 cluster recover from it, `s.be` is swapped under `bemu`, the old backend is closed in a goroutine
 (with its stop channels and the constructors' half of its open token, W7, and the readers' and the
 monitor's shares the swap gathers), the transport's peers are removed and the members re-added
-(W8), and `NewUberApplier` rebuilds the applier: `srvSnapApplied`. Named premises (S-j1's to
+(W8), and `NewUberApplier` rebuilds the applier: `srvSnapApplied`; (pr-nocrash/etcd-22525, etcd-io/etcd#22525)
+then it notifies the snapshot notifier `s.snapshotApplied` (`srvSnapNotify`, its only new premise). Named premises (S-j1's to
 discharge): the image's facts (`hmeta`, `hxA`, `hst`, `hnl`, `hlease`, `hlp`, `halarm`,
 `hmemb`, `himg`, `hA'`, `hAA'`, `hauthI`), the applied log's prefix and lease mode (`hpre0`, `hlmk`),
 the server's auth mode (`hany`), the auth store's `Recover` facts
@@ -180,6 +181,9 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     (hns : ¬ clusterNoSnap γr.raft.raft.cl),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        isServerM E.authOn s γ ci TM E ρ γr ∗
+       -- (pr-nocrash/etcd-22525, etcd-io/etcd#22525) the snapshot notifier, which `applySnapshot`
+       -- notifies once the snapshot is applied (`s.snapshotApplied.Notify()`)
+       srvSnapNotify s ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
        -- (sweep repairs 1, W2) the first receive's payload: the storage's WAL records at or
        -- above the snapshot's index (what `Release` takes)

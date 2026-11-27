@@ -2433,8 +2433,10 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   · iexists _; iexact cancel
   isplitl [read]
   · iexists _; iexact read
-  isplitl [leaderChanged]
-  · iexists _; iexact leaderChanged
+  isplitl [leaderChanged snapshotApplied]
+  · isplitl [leaderChanged]
+    · iexists _; iexact leaderChanged
+    · iexists _; iexact snapshotApplied
   isplitl [SnapshotCountS]
   · iexists _; iexact SnapshotCountS
   isplitl [SnapshotCatchUpEntriesS]

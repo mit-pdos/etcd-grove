@@ -276,9 +276,22 @@ theorem EtcdServer.start.wp_proof
   ihave #Hpnot : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.notify $$ []
   · iPkgInit
   wp_apply hNN as %lcn ⟨#Hlcn, Hlcslots⟩
-  icases Hlc with ⟨%lc0, Hlc⟩
+  icases Hlc with ⟨⟨%lc0, Hlc⟩, ⟨%sa0, Hsna⟩⟩
   wp_auto
   ipersist Hlc
+  -- (pr-nocrash/etcd-22525, etcd-io/etcd#22525) `s.snapshotApplied = notify.NewNotifier()`, its
+  -- reader slots in a pool (`srvSnapNotify`) for `publishV3` and its watchers
+  wp_apply hNN as %san ⟨#Hsan, Hsaslots⟩
+  wp_auto
+  ipersist Hsna
+  imod raftPool_init (notifyReader san) ⊤ _ (by
+      have h : backend.rdPoolN ≤ Int.toNat sync.rwmutex.actualMaxReaders := by
+        unfold backend.rdPoolN; rw [sync.rwmutex.actualMaxReaders_unseal]; decide
+      omega) $$ Hsaslots with #HsaP
+  ihave #HsnA : srvSnapNotify (GF := GF) s $$ []
+  · iunfold srvSnapNotify
+    iexists san
+    iframe Hsna Hsan HsaP
   -- the start's log line (and the cluster version gauge, if the version is known)
   ihave #Hcv' := Hcv
   iunfold clusterVersionOk at Hcv'
@@ -716,7 +729,7 @@ theorem EtcdServer.start.wp_proof
   iapply HΦ
   iexists γw
   ihave #HauLb := acRead_lb C s E $$ HaR
-  iframe Hreq Hrd HauLb HWBx
+  iframe Hreq Hrd HsnA HauLb HWBx
   iunfold srvStarted
   iframe Hwgs HNR
   isplitr

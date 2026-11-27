@@ -127,7 +127,7 @@ theorem EtcdServer.snapshot.wp_proof
   icases Hfl' with ⟨#Hlg, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -, -, -, -, -⟩
   ihave #Hsa' := Hsa
   iunfold isServerApplyAll at Hsa'
-  icases Hsa' with ⟨%wt, %msc, %sc, -, -, -, -, #Hsc, -, -, -, -⟩
+  icases Hsa' with ⟨%wt, %msc, %sc, -, -, -, -, -, #Hsc, -, -, -, -⟩
   iunfold srvSnapState at Hss
   icases Hss with ⟨%d, %m, %f, Hd, Hm, Hf, %Hdm, #Hms, #Hlb⟩
   ihave #Hlb0 := memSnapLb_mono γs (uint.nat sl) 0 (Nat.zero_le _) $$ Hlb

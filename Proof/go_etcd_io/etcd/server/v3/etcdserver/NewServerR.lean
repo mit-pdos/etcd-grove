@@ -2286,7 +2286,7 @@ theorem NewServer.wp_proofRG
     exact Hrmem
   isplitr
   · unfold srvMetaSnap; iexact HmetaSnap
-  isplitr [Hsend w applyWait done stop stopping ctx cancel read leaderChanged SnapshotCountS SnapshotCatchUpEntriesS wg wgMu Hcmown Hnot Hlr3 Hlr4 Hfcr HWreg Hwtok]
+  isplitr [Hsend w applyWait done stop stopping ctx cancel read leaderChanged snapshotApplied SnapshotCountS SnapshotCatchUpEntriesS wg wgMu Hcmown Hnot Hlr3 Hlr4 Hfcr HWreg Hwtok]
   · -- `HBr`: the restart point (`srvBuiltRestartR .off` at `P := A.take σ.b`)
     iunfold srvBuiltRestartR
     iexists List.take σ.b A
@@ -2637,8 +2637,10 @@ theorem NewServer.wp_proofRG
   · iexists _; iexact cancel
   isplitl [read]
   · iexists _; iexact read
-  isplitl [leaderChanged]
-  · iexists _; iexact leaderChanged
+  isplitl [leaderChanged snapshotApplied]
+  · isplitl [leaderChanged]
+    · iexists _; iexact leaderChanged
+    · iexists _; iexact snapshotApplied
   isplitl [SnapshotCountS]
   · iexists _; iexact SnapshotCountS
   isplitl [SnapshotCatchUpEntriesS]

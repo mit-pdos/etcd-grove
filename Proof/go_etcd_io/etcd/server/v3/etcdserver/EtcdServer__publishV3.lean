@@ -14,6 +14,9 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__publishV3
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__hasPublishedAttributes
+public import Spec.go_etcd_io.etcd.pkg.v3.notify.Notifier__Receive
+public import Perennial.Proof.sync.atomic.Link
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ID
 public import Spec.go_uber_org.zap.String
@@ -130,10 +133,15 @@ theorem EtcdServer.publishV3.wp_proof
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
-    (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG)) :
+    (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG))
+    -- (pr-nocrash/etcd-22525) the snapshot watcher's: the notifier's `Receive`, the attribute check
+    (hRecv : notify.Notifier.Receive.spec (GF := GF) (hG := hG))
+    (hHPA : EtcdServer.hasPublishedAttributes.spec (GF := GF) (hG := hG)) :
     EtcdServer.publishV3.spec (GF := GF) (hG := hG) := by
   intro on s d E ρ γr
-  wp_start as ⟨%Hon, Hperm, Hrc, #HrP, G1, #Hrd, #HNR⟩
+  wp_start as ⟨%Hon, Hperm, Hrc, #HrP, G1, #Hrd, #HsnA, #HNR⟩
+  iunfold srvSnapNotify at HsnA
+  icases HsnA with ⟨%san, #Hsaf, #Hsan, #HsaP⟩
   subst Hon
   iunfold srvMonitorPermitM at Hperm
   icases Hperm with ⟨#Hreq, #HlgOk, ⟨%lid, #Hmid, #Hprop⟩⟩
@@ -141,6 +149,7 @@ theorem EtcdServer.publishV3.wp_proof
   icases HlgOk with ⟨%l, #Hlgf, #Hlgok⟩
   iunfold srvReadyCloser at Hrc
   icases Hrc with ⟨Hch, #Hattr, Hlt, HRD⟩
+  ihave #HattrRO := Hattr
   iunfold srvAttrsRO at Hattr
   icases Hattr with ⟨%name, %sl, %urls, #Hname, #Hcu, #Hsl, %Hufit⟩
   iunfold isServerReadM at Hrd
@@ -192,7 +201,7 @@ theorem EtcdServer.publishV3.wp_proof
   iunfold srvReqFieldsAtM at Hvq
   icases Hvq with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hcl, -, #Hpeers, -⟩
   iunfold srvPeersOk at Hpeers
-  icases Hpeers with ⟨#Hcid, -⟩
+  icases Hpeers with ⟨#Hcid, #Hrcl, -⟩
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -205,6 +214,11 @@ theorem EtcdServer.publishV3.wp_proof
   · iPkgInit
   ihave #Hmemp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
+  ihave #Hnpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.notify $$ []
+  · iPkgInit
+  ihave #Hapkg : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
+  · iPkgInit
+  ipersist s
   wp_for
   (try wp_auto)
   -- `select { case <-s.stopping: ...; return; default: }`
@@ -279,6 +293,128 @@ theorem EtcdServer.publishV3.wp_proof
   ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk cctx $$ Hlib
   ihave #HtokR : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok cctx) tok) $$ []
   · iintro !> -; iexact Htk
+  wp_auto_lc 1
+  -- (pr-nocrash/etcd-22525, etcd-io/etcd#22525) the snapshot watcher. `var publishedBySnapshot
+  -- atomic.Bool`, in an invariant (the watcher stores, this thread loads); `ctx` and `cancel` read-only
+  ipersist ctx
+  ipersist cancel
+  ihave HpB : _root_.Perennial.sync.atomic.ownBool (GF := GF) publishedBySnapshot_ptr (DFrac.own 1) false
+      $$ [publishedBySnapshot]
+  · rw [_root_.Perennial.sync.atomic.ownBool_unseal]
+    unfold _root_.Perennial.sync.atomic.ownBoolDef
+    have e : (zero_val _root_.Perennial.sync.atomic.Bool') =
+        ({ «_#0'» := zero_val _, v' := _root_.Perennial.sync.atomic.b32w false } :
+          _root_.Perennial.sync.atomic.Bool') := rfl
+    rw [← e]; iexact publishedBySnapshot
+  imod inv_alloc (nroot .@ "etcdserver_publishV3_snap") ⊤
+      iprop(∃ b : Bool, _root_.Perennial.sync.atomic.ownBool (GF := GF) publishedBySnapshot_ptr (DFrac.own 1) b)
+      $$ [HpB] with #HpbI
+  · iexists false; iexact HpB
+  -- `s.snapshotApplied.Receive()`, the watcher's argument, with a slot of the pool (this thread's level 1)
+  imod raftPool_borrowL (notifyReader san) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc1 G1] with ⟨Hnr, Hloan⟩
+  · iframe Hlc1 G1; iexact HsaP
+  wp_apply hRecv san $$ [Hnr] as %ach ⟨Hnr, #Hach⟩
+  · iframe #; iframe Hnr
+  iapply fupd_wp
+  imod raftLoanL_giveBack (notifyReader san) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hloan Hnr] with G1
+  · iframe
+  imodintro
+  (try wp_auto)
+  -- `go func(applied) { ... }(...)`: the watcher, with a slot of the pool for its life (its thread
+  -- token's level 1)
+  ihave #Hcctx' := Hcctx
+  iNamed Hcctx'
+  wp_apply wp_fork_tok_body $$ []
+  · iintro Htok
+    wp_auto_lc 1
+    imod raftPool_borrow (notifyReader san) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc1 Htok] with ⟨Hnr, Hloan⟩
+    · iframe Hlc1 Htok; iexact HsaP
+    ihave IH : iprop(∃ ch : Loc, "applied" ∷ applied_ptr ↦ ch ∗ "#Hch" ∷ notifyChan (GF := GF) ch ∗
+        "Hnr" ∷ notifyReader (GF := GF) san ∗ "Hloan" ∷ raftLoan (GF := GF) (notifyReader san))
+        $$ [applied Hnr Hloan]
+    · iexists ach; simp only [named]; iframe; iframe #
+    wp_for IH
+    (try wp_auto)
+    wp_apply HDone as %chD %γD #HcD
+    (try wp_auto)
+    ihave #Hchc := Hch
+    iunfold notifyChan at Hchc
+    icases Hchc with ⟨%γch, #Hchb⟩
+    wp_apply_core chan.wp_select_blocking
+    iapply BigAndL.bigAndL_cons.2
+    isplit
+    · -- `<-applied`: a snapshot applied (or a `Notify` before this receive)
+      simp only [chan.blockingClausePre]
+      iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, ch, γch
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · iapply ownBroadcastChan_is_chan $$ Hchb
+      iapply broadcast_chan_receive _ _ _ _ _ $$ Hchb
+      iintro ⟨-, -⟩
+      (try wp_auto)
+      -- `applied = s.snapshotApplied.Receive()`
+      wp_apply hRecv san $$ [Hnr] as %ch' ⟨Hnr, #Hch'⟩
+      · iframe #; iframe Hnr
+      (try wp_auto)
+      wp_apply hHPA s lid vq.cluster $$ [] as %b -
+      · iframe #
+      (try wp_auto)
+      wp_if_destruct
+      · -- published by the snapshot: `publishedBySnapshot.Store(true)`, `cancel()`, return
+        wp_apply_core _root_.Perennial.sync.atomic.Bool.wp_Store $$ [] [-]
+        · iexact Hapkg
+        iinv HpbI with Hi Hclose
+        iapply fupd_mask_intro Std.LawfulSet.empty_subset
+        iintro Hmask
+        inext
+        icases Hi with ⟨%bv, Hb⟩
+        iexists bv
+        iframe Hb
+        iintro Hb
+        imod Hmask with _
+        imod Hclose $$ [Hb] with _
+        · inext; iexists true; iexact Hb
+        imodintro
+        (try wp_auto)
+        wp_apply Hcancel
+        (try wp_auto)
+        wp_for_post
+        iapply fupd_wp
+        imod raftLoan_giveBack (notifyReader san) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hloan Hnr] with Htok
+        · iframe
+        imodintro
+        (try wp_auto)
+        iframe Htok
+        try (ipureintro; rfl)
+      · (try wp_auto)
+        wp_for_post
+        iframe
+        iexists ch'
+        simp only [named]
+        iframe; iframe #
+    iapply BigAndL.bigAndL_cons.2
+    isplit
+    · -- `<-ctx.Done()`: the attempt is over, return
+      simp only [chan.blockingClausePre]
+      iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, chD, γD
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · iapply context.isContextDone_is_chan $$ HcD
+      iapply context.isContextDone_receive _ _ _ _ $$ HcD
+      iintro ⟨-, -⟩
+      (try wp_auto)
+      wp_for_post
+      iapply fupd_wp
+      imod raftLoan_giveBack (notifyReader san) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hloan Hnr] with Htok
+      · iframe
+      imodintro
+      (try wp_auto)
+      iframe Htok
+      try (ipureintro; rfl)
+    iapply BigAndL.bigAndL_nil.2
+    itrivial
   (try wp_auto)
   -- `&pb.InternalRaftRequest{ClusterMemberAttrSet: req}`, every field but `Header` read-only
   ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
@@ -334,6 +470,35 @@ theorem EtcdServer.publishV3.wp_proof
     ipureintro; exact monitorReq_irrMemberAttrSet lid name urls
   (try wp_auto)
   wp_apply Hcancel
+  -- (pr-nocrash/etcd-22525) `if err != nil && publishedBySnapshot.Load() { err = nil }`
+  wp_join iprop(∃ e : GoInterface, err_ptr ↦ e) at next with [err] as ⟨%err, err⟩
+  · (try wp_auto)
+    wp_if_destruct
+    · wp_apply_core _root_.Perennial.sync.atomic.Bool.wp_Load $$ [] [-]
+      · iexact Hapkg
+      iinv HpbI with Hi Hclose
+      iapply fupd_mask_intro Std.LawfulSet.empty_subset
+      iintro Hmask
+      inext
+      icases Hi with ⟨%bv, Hb⟩
+      iexists bv
+      iframe Hb
+      iintro Hb
+      imod Hmask with _
+      imod Hclose $$ [Hb] with _
+      · inext; iexists bv; iexact Hb
+      imodintro
+      (try wp_auto)
+      wp_if_destruct
+      · (try wp_auto)
+        wp_join_done
+        iexists _; iframe
+      · (try wp_auto)
+        wp_join_done
+        iexists _; iframe
+    · (try wp_auto)
+      wp_join_done
+      iexists _; iframe
   (try wp_auto)
   by_cases he : err = GoInterface.nil
   · -- published: `close(s.readych)`, a log line, return

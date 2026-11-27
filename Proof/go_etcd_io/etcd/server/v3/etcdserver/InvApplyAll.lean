@@ -146,9 +146,22 @@ instance (s : Loc) (rd : ReadNames) (γ : RNNames GF) :
     Persistent (srvMergeAttachment (GF := GF) s rd γ) := by
   unfold srvMergeAttachment; infer_instance
 
-/-- **The server, as `applyAll` sees it** (persistent; see the file header). -/
+/-- (pr-nocrash/etcd-22525, etcd-io/etcd#22525) **The snapshot notifier** (persistent):
+`s.snapshotApplied`, which `start` sets to a fresh `notify.NewNotifier()` before it starts `run`, read-only
+from then on, a notifier (`isNotifier`, for `applySnapshot`'s `Notify`), and a pool of its reader slots
+(`raftPool`, from which `publishV3` and its watcher goroutines borrow one for each `Receive`, with a
+level-1 token or a thread token, and give it back). -/
+def srvSnapNotify (s : Loc) : IProp GF :=
+  iprop(∃ n : Loc, srvSnapAppliedAddr s ↦□ n ∗ isNotifier n ∗ raftPool (notifyReader n))
+
+instance srvSnapNotify_persistent (s : Loc) : Persistent (srvSnapNotify (GF := GF) s) := by
+  unfold srvSnapNotify; infer_instance
+
+/-- **The server, as `applyAll` sees it** (persistent; see the file header); (pr-nocrash/etcd-22525)
+with the snapshot notifier `applySnapshot` notifies (`srvSnapNotify`). -/
 def isServerApplyAll (s : Loc) (γr : ReadNames) : IProp GF :=
   iprop(∃ (wt : GoInterface) (msc : Loc) (sc : w64),
+    srvSnapNotify s ∗
     srvApplyWaitAddr s ↦□ wt ∗ isWaitTime wt (appliedAtLeast γr) ∗
     rnMsgSnapCAddr (srvRAddr s) ↦□ msc ∗
     -- (2026-10-30, the repair: snapshots allowed) a bag of raft's `MsgSnap`s (`rnSnapMsg`, the

@@ -630,7 +630,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold kvRun at Hkr
   icases Hkr with ⟨Hka, %hk0⟩
   iunfold isServerApplyAll at Hsa
-  icases Hsa with ⟨%wt0, %msc, %sc, -, -, -, -, -, -, -, -, -, -, -, %Hlog0⟩
+  icases Hsa with ⟨%wt0, %msc, %sc, -, -, -, -, -, -, -, -, -, -, -, -, %Hlog0⟩
   have hc0' : C.γr.kv.c0 = W64 0 := hk0.1.trans hc00
   imod stop_imageAt C.s B.γ C.ci B.TM B.E C.ρ C.γr ai G x D hBam ⟨hc0', Hlog0⟩ $$ [HsrvI Hka]
     with ⟨Hka, %himg, %u', #Him'⟩

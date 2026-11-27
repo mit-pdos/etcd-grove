@@ -44,7 +44,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofBatch
     Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, #Hwh, Htt⟩
   ihave #Hsa' := Hsa
   iunfold isServerApplyAll at Hsa'
-  icases Hsa' with ⟨%wt, %msc, %sc, -, -, -, -, #Hsc, -, ⟨%scu, #Hscu, %Hscub⟩, #Hinf,
+  icases Hsa' with ⟨%wt, %msc, %sc, -, -, -, -, -, #Hsc, -, ⟨%scu, #Hscu, %Hscub⟩, #Hinf,
     ⟨%lg, #Hlgf, #Hlgn⟩, -, -⟩
   ihave #Hss' := Hss
   iunfold srvSnapStor at Hss'
@@ -142,7 +142,7 @@ theorem EtcdServer.snapshotIfNeededAndCompactRaftLog.wp_proofNoop
   wp_start as ⟨#Hsa, Hfs, Hai, Hd, Hm⟩
   ihave #Hsa' := Hsa
   iunfold isServerApplyAll at Hsa'
-  icases Hsa' with ⟨%wt, %msc, %sc, -, -, -, -, #Hsc, -, -, -, -, -, -⟩
+  icases Hsa' with ⟨%wt, %msc, %sc, -, -, -, -, -, #Hsc, -, -, -, -, -, -⟩
   iunfold srvFS at Hfs
   icases Hfs with ⟨%f, Hf⟩
   (try wp_auto)

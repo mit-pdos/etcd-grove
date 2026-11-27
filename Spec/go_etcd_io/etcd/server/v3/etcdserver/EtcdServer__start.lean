@@ -36,7 +36,8 @@ from the construction premise in the component `C` (`isServerBuiltC`; until auth
 `*Read` and the leader-change notifier, sets up `GoAttach`'s protocol, and starts `run`
 (`isServerRunC C`, with the write budget `srvWTPool E` made of the `N` write tokens, D19b: under
 the pure premise `receiptBound GF ≤ N + 1`); it returns the server's persistent views in the
-mode (`isServerReqM`, at the wait's fresh names, and `isServerReadM`), the store's range check at a
+mode (`isServerReqM`, at the wait's fresh names, and `isServerReadM`), (pr-nocrash/etcd-22525,
+etcd-io/etcd#22525) the snapshot notifier it sets (`srvSnapNotify`, for `publishV3`), the store's range check at a
 reader's lower bound (`srvAuthLb`, trivial with auth off), and what `Start`'s goroutines and the
 request path's get (`srvStarted`, at the mode's model state), and (H2, 2026-11-05) the write
 budget with its register set to `GoAttach`'s receipts' name `γg.run`, with `Start`'s reader slot of
@@ -58,7 +59,7 @@ abbrev EtcdServer.start.spec : Prop :=
       isServerBuiltC C s γ ci TM E ρ γr Er γn b ai₀ at₀ c₀ x₀ N }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"start")) (Val #()))
   {{ RET #(); ∃ γw : GName, isServerReqM C.isOn s E { ρ with wait := γw } ∗
-      isServerReadM C.isOn s E γr ∗ srvAuthLb s E ∗
+      isServerReadM C.isOn s E γr ∗ srvSnapNotify s ∗ srvAuthLb s E ∗
       srvStarted s γr ρ Er.RQ (kvStM C.isOn γr.kv) ∗
       ∃ (γp : WTNames) (γg : GoNames), srvWTPool E γp ∗
         dghostVar γp.reg DFrac.discard (some γg.run) ∗ srvWgReaderAt s γg ∗
