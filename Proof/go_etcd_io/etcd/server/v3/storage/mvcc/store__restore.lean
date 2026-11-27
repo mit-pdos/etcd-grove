@@ -13,6 +13,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.UnsafeReadScheduledCom
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.restoreIntoIndex
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.restoreChunk
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.BytesToRev
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Revision__GreaterThan
 public import Spec.go_uber_org.zap.Int64
 public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
@@ -50,6 +51,7 @@ theorem mvcc.store.restore.wp_proof
     (hRII : mvcc.restoreIntoIndex.spec (GF := GF) (hG := hG))
     (hRC : mvcc.restoreChunk.spec (GF := GF) (hG := hG))
     (hB2R : mvcc.BytesToRev.spec (GF := GF) (hG := hG))
+    (hGT : mvcc.Revision.GreaterThan.spec (GF := GF) (hG := hG))
     (hZI64 : zap.Int64.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZS : zap.String.spec (GF := GF) (hG := hG))
@@ -203,18 +205,28 @@ theorem mvcc.store.restore.wp_proof
     rw [hmx] at *
     rw [hmn] at *
     have hE0 : mvcc.entsFromE ents ⟨W64 1, W64 0⟩ = ents := mvcc.entsFromE_one _ hb rfl hsub
-    ihave IH : iprop(∃ (rv : mvcc.Rev) (mnS : GoSlice) (sent : List revKeyValue),
+    -- (etcd#22866) `previousRev`: below every entry not sent yet (the entries' order, `hokE`)
+    ihave IH : iprop(∃ (rv : mvcc.Rev) (mnS : GoSlice) (sent : List revKeyValue) (pv : Revision),
         "min" ∷ min_ptr ↦ mnS ∗ "Hmn" ∷ mnS ↦* mvcc.revBytes rv false ∗
         "Hmnc" ∷ ownSliceCap w8 mnS (DFrac.own 1) ∗ "HtA" ∷ TokA ∗
         "Hprod" ∷ spscProducer γk sent ∗
         "Hktl" ∷ ktl ↦$ mvcc.ktlApply (∅ : GMap GoString w64) (ents.take sent.length) ∗
+        "previousRev" ∷ previousRev_ptr ↦ pv ∗
         "%Hr" ∷ ⌜mvcc.entsFromE ents rv = ents.drop sent.length ∧ sent.length ≤ ents.length ∧
-          0 ≤ sint.Z rv.main ∧ 0 ≤ sint.Z rv.sub⌝) $$ [min Hmn Hmnc HtA Hprod Hktl]
-    · iexists ⟨W64 1, W64 0⟩, mn, []
+          0 ≤ sint.Z rv.main ∧ 0 ≤ sint.Z rv.sub ∧
+          ∀ e ∈ ents.drop sent.length, mvcc.Rev.lt (mvcc.revOf pv) e.rev⌝)
+        $$ [min Hmn Hmnc HtA Hprod Hktl previousRev]
+    · iexists ⟨W64 1, W64 0⟩, mn, [], _
       simp only [List.length_nil, List.take_zero, mvcc.ktlApply_nil]
       iframe
       ipureintro
-      refine ⟨by rw [hE0]; rfl, by simp, by word, by word⟩
+      refine ⟨by rw [hE0]; rfl, by simp, by word, by word, ?_⟩
+      intro e he
+      have h1 := (hokE.2 e (List.mem_of_mem_drop he)).1
+      left
+      show sint.Z (W64 0) < sint.Z e.rev.main
+      have : sint.Z (W64 0) = 0 := rfl
+      omega
     wp_join (iprop(∃ (mnS : GoSlice) (sent : List revKeyValue),
         "min" ∷ min_ptr ↦ mnS ∗ "HtA" ∷ TokA ∗ "Hprod" ∷ spscProducer γk sent ∗
         "%Hall" ∷ ⌜sent.length = ents.length⌝ ∗
@@ -264,6 +276,91 @@ theorem mvcc.store.restore.wp_proof
         intro h; rw [h] at hCl; simp at hCl; exact hC0 (List.eq_nil_of_length_eq_zero hCl)
       rw [decide_eq_false hkn]
       (try wp_auto)
+      -- (etcd#22866) the order check: every key of the chunk above `previousRev`, in turn
+      have hCget : ∀ j (hj : j < C.length), C[j] = ents[sent.length + j]'(by
+          rw [hC, List.length_take, List.length_drop] at hj; omega) := by
+        intro j hj; simp only [hC, List.getElem_take, List.getElem_drop]
+      ihave IHc : iprop(∃ (n : w64) (kk : GoSlice) (pv' : Revision),
+          "i" ∷ i_ptr ↦ n ∗ "key" ∷ key_ptr ↦ kk ∗ "previousRev" ∷ previousRev_ptr ↦ pv' ∗
+          "HtA" ∷ TokA ∗
+          "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.nat n ≤ C.length ∧
+            ∀ e ∈ ents.drop (sent.length + sint.nat n), mvcc.Rev.lt (mvcc.revOf pv') e.rev⌝)
+          $$ [i key previousRev HtA]
+      · iexists W64 0, _, pv
+        iframe
+        ipureintro
+        refine ⟨by decide, by simp, ?_⟩
+        rw [show sint.nat (W64 0) = 0 from rfl, Nat.add_zero]; exact Hr.2.2.2.2
+      wp_join (iprop(∃ (pv' : Revision), "previousRev" ∷ previousRev_ptr ↦ pv' ∗ "HtA" ∷ TokA ∗
+          "%Hpv" ∷ ⌜∀ e ∈ ents.drop (sent.length + C.length), mvcc.Rev.lt (mvcc.revOf pv') e.rev⌝))
+        at (App (App (App (Val doFor) _) _) _) with [IHc]
+        as ⟨%pv', previousRev, HtA, %Hpv⟩
+      · wp_for IHc
+        wp_if_destruct
+        · have Hlt : sint.nat n < C.length := by rw [hCl]; word
+          have Hbnd : 0 ≤ sint.Z n ∧ sint.Z n < sint.Z ks.len := ⟨Hn.1, Hif⟩
+          simp only [Hbnd, _root_.and_self, ↓reduceIte]
+          obtain ⟨e, He⟩ : ∃ e, C[sint.nat n]? = some e := ⟨_, List.getElem?_eq_getElem Hlt⟩
+          have hep : (C.map mvcc.KvEnt.pair)[sint.nat n]? = some e.pair := by
+            rw [List.getElem?_map, He]; rfl
+          icases (BigSepL.bigSepL_lookup_acc hep).1 $$ Hels with ⟨⟨%ksl, %vsl, %Hkv, #HRdk, -⟩, -⟩
+          wp_apply (wp_load_slice_index ks (sint.Z n) kss DFrac.discard ksl Hn.1) $$ [$Hks] as -
+          · ipureintro; exact Hkv.1
+          (try wp_auto)
+          -- `BytesToRev(key)`: the key's bytes, borrowed from the ranging part of the read
+          ihave #HcapA' := HcapA
+          iunfold mvcc.rdCap at HcapA'
+          icases HcapA' $$ %ksl %e.pair.1 HRdk HtA with ⟨%dqk, Hkb, Hkback⟩
+          have heq : e = ents[sent.length + sint.nat n]'(by
+              have := hCget (sint.nat n) Hlt; rw [hC, List.length_take, List.length_drop] at Hlt
+              omega) := by
+            rw [← hCget (sint.nat n) Hlt]; exact (List.getElem?_eq_some_iff.1 He).2.symm
+          have heE : e ∈ ents := by rw [heq]; exact List.getElem_mem _
+          have hbnd := hokE.2 e heE
+          obtain ⟨rest, hrest, hrl⟩ : ∃ rest : List w8,
+              e.pair.1 = mvcc.revBytes e.rev false ++ rest ∧ rest.length ≤ 1 := by
+            show ∃ rest : List w8, mvcc.revBytes e.rev e.tomb = _ ∧ _
+            cases e.tomb
+            · exact ⟨[], by simp, by simp⟩
+            · exact ⟨_, mvcc.revBytes_true _, by simp⟩
+          rw [hrest]
+          wp_apply (hB2R ksl e.rev rest dqk hrl (by have := hbnd.1; omega) hbnd.2) $$ [$Hkb] as Hkb
+          rw [← hrest]
+          ihave HtA := Hkback $$ Hkb
+          (try wp_auto)
+          -- `rev.GreaterThan(previousRev)`: true, `previousRev` is below every entry not checked
+          rw [method_unfold (t := go.GoType.PointerType Revision.ty) (m := go!"GreaterThan")]
+          wp_auto
+          wp_apply hGT
+          have hdropE : ents.drop (sent.length + sint.nat n) =
+              e :: ents.drop (sent.length + sint.nat n + 1) := by
+            rw [heq]; exact List.drop_eq_getElem_cons _
+          have hgt : mvcc.Rev.gt (mvcc.revOf (mvcc.revVal e.rev)) (mvcc.revOf pv') = true := by
+            rw [mvcc.revOf_revVal, mvcc.Rev.gt_iff]
+            exact Hn.2.2 e (by rw [hdropE]; exact List.mem_cons_self ..)
+          rw [hgt]
+          wp_auto
+          wp_for_post
+          iframe
+          iexists n + W64 1, ksl, mvcc.revVal e.rev
+          have hn1 : sint.nat (n + W64 1) = sint.nat n + 1 := by word
+          rw [hn1]
+          iframe
+          ipureintro
+          refine ⟨by word, by omega, ?_⟩
+          intro e' he'
+          rw [mvcc.revOf_revVal]
+          have hpw := hokE.1.sublist (List.drop_sublist (sent.length + sint.nat n) ents)
+          rw [hdropE] at hpw
+          exact List.rel_of_pairwise_cons hpw (by rw [Nat.add_assoc]; exact he')
+        · have Heq : sint.nat n = C.length := by rw [hCl]; word
+          (try wp_for_post)
+          isplitr
+          · ipureintro; trivial
+          iexists pv'
+          iframe
+          ipureintro
+          rw [← Heq]; exact Hn.2.2
       -- `restoreChunk(s.lg, rkvc, keys, vals, keyToLease)`: the chunk's entries sent in order
       have hCsub : ∀ e ∈ C, e ∈ mvcc.logEnts ([[], []] ++ R) 0 ([[], []] ++ R).length := by
         intro e he; rw [hC] at he
@@ -384,7 +481,7 @@ theorem mvcc.store.restore.wp_proof
       (try wp_auto)
       wp_for_post
       iframe
-      iexists mvcc.revNext e.rev, mnS', sent ++ new
+      iexists mvcc.revNext e.rev, mnS', sent ++ new, pv'
       have hdrop : (mvcc.revBytes rv false).drop 17 = [] := by
         rw [List.drop_eq_nil_iff, mvcc.revBytes_false_length]; omega
       rw [hdrop, List.append_nil]
@@ -398,7 +495,7 @@ theorem mvcc.store.restore.wp_proof
         rw [hC, List.length_take, List.length_drop] at hC10
         omega
       ipureintro
-      refine ⟨?_, ?_, ?_, ?_⟩
+      refine ⟨?_, ?_, ?_, ?_, ?_⟩
       · rw [hnext, Hr.1, List.drop_drop]
         simp only [List.length_append, Hnew, hC10]
       · simp only [List.length_append, Hnew, hC10] at hlen2 ⊢; exact hlen2
@@ -414,6 +511,7 @@ theorem mvcc.store.restore.wp_proof
           show (W64 i).toNat < 2 ^ 63 - 1
           rw [mvcc.w64_toNat_of_lt i (by omega)]; omega
         exact mvcc.sub_succ_nonneg _ h2
+      · simp only [List.length_append, Hnew, hC10] at Hpv ⊢; exact Hpv
     -- `close(rkvc)`: every entry sent
     wp_apply (wp_spsc_close γk rkvc (mvcc.rkvProt Rd ents)
       (fun sent => iprop(⌜sent.length = ents.length⌝)) _) $$ [$Hsk $Hprod]

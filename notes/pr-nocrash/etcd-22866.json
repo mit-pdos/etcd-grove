@@ -1,0 +1,20 @@
+{
+  "pr": 22866,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22866",
+  "fork_branch": "pr-22866-nocrash-goose-lean",
+  "start_utc": "2026-11-27T18:47:14Z",
+  "end_utc": "2026-11-27T19:28:00Z",
+  "vm_builds": 8,
+  "vm_build_seconds": 1976,
+  "go_conflicts": 0,
+  "lean_files_changed": 2,
+  "lean_lines_added": 105,
+  "lean_lines_removed": 7,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "spec_changes": [],
+  "functions_reproved": ["mvcc.store.restore", "mvcc.NewStore (no proof change)"],
+  "summary": "The PR adds a strict-increase check of the restored revisions in store.restore (error return) and turns NewStore's panic on restore failure into lg.Fatal. store.restore's spec already assumes RestoreEntsOk (strictly increasing revisions, main >= 1), so the check is proved never to fail: a new inner loop invariant on previousRev, with GreaterThan's spec as a new callee (link list updated, Link regenerated). NewStore unchanged (restore returns nil). Full build green, etcd-dist TCB check passes, statement unchanged."
+}
