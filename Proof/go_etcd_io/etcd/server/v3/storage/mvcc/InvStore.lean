@@ -1565,6 +1565,15 @@ stays within the backend's count; Go has no such bound, so it is a restriction o
 the results cover, `notes/decisions.md`). -/
 def batchLimitOk (x : w64) : Prop := 0 ≤ sint.Z x ∧ sint.Z x ≤ rangeLimitMax
 
+/-- **The store's configuration** (`NewStore`'s premise; pr-nocrash etcd#21951, 2026-11-27): its batch
+limit `batchLimitOk`, and the alpha feature `IndexDrivenCompaction` (etcd-io/etcd#21951's
+`StoreConfig.IndexDrivenCompaction`) off, so that the compaction job is `scheduleCompaction`'s
+range-driven pass, the one the store's compaction proof covers (`store.compact`); the server sets it
+from its feature gate, whose default is off (`isFeatureGate`). A restriction of the configurations
+the results cover: `scheduleCompactionIndexDriven` is not verified. -/
+def storeCfgOk (cfg : StoreConfig) : Prop :=
+  batchLimitOk cfg.CompactionBatchLimit' ∧ cfg.IndexDrivenCompaction' = false
+
 /-- **`LockInsideApply` with no hook set** (M2, the storage side, item 31; moved from `LockArm.lean`,
 2026-10-30, as `batchTxSpecG`'s clause): from the session's tokens and the unset hook `HN`, the
 lock, its resource `W` and the batch lock's invariant `P` itself (no hook ran). -/
@@ -5198,6 +5207,8 @@ def isStore (s : Loc) (γ : StoreNames) : IProp GF :=
     "#HrevMu" ∷ sync.isRWMutexGuard (revMuAddr s) (revMuInv s γ) ∗
     "#Hcfg" ∷ s.[store, go!"cfg"] ↦□ scfg ∗
     "%Hcfgl" ∷ ⌜0 < sint.Z scfg.CompactionBatchLimit' ∧ sint.Z scfg.CompactionBatchLimit' ≤ rangeLimitMax⌝ ∗
+    -- (pr-nocrash etcd#21951) the index-driven compaction off (`storeCfgOk`)
+    "%Hidc" ∷ ⌜scfg.IndexDrivenCompaction' = false⌝ ∗
     "#Hhashes" ∷ s.[store, go!"hashes"] ↦□
       (interface.mkOk (go.GoType.PointerType hashStorage.ty) #shs : GoInterface) ∗
     "#HhsOk" ∷ mvcc.hashStorageOk shs ∗

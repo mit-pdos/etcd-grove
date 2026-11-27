@@ -65,7 +65,7 @@ abbrev mvcc.New.spec : Prop :=
     (γi : mvcc.IdxNames) (γok γtag : GName) (M : GMap w64 mvcc.Log) (Perm : Int → IProp GF)
     (R : mvcc.Log) (r : mvcc.CmpRecs) (Ls : List w64)
     (hk : Option val) (Pre Q Post X Y : IProp GF) (dq : DFrac),
-  {{ ⌜mvcc.batchLimitOk cfg.CompactionBatchLimit' ∧ mvcc.restoreLogOk R⌝ ∗
+  {{ ⌜mvcc.storeCfgOk cfg ∧ mvcc.restoreLogOk R⌝ ∗
       -- (premise fixes 6) the logger nil (replaced by `zap.NewNop()`) or a zap logger
       zapLoggerOrNil lg ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗

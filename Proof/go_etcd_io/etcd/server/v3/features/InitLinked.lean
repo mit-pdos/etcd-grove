@@ -76,6 +76,8 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   try wp_auto
   wp_apply (wp_mapInsert (K := GoString) (V := go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty) $$ Hfg as Hfg
   try wp_auto
+  wp_apply (wp_mapInsert (K := GoString) (V := go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec) go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty) $$ Hfg as Hfg
+  try wp_auto
   ipersist HDefaultEtcdServerFeatureGates
   ipersist Hfg
   iframe Hown

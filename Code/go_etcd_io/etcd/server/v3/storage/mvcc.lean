@@ -1721,11 +1721,15 @@ noncomputable def treeIndex.Compact.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ti"
   (Lam "rev"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "ti" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType treeIndex.ty)))) (Var "ti"))
   (Let "rev" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "rev"))
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType Revision.ty (go.GoType.StructType []))]))) (Val #())) (Val #()))
   (Let "available" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType BucketKey.ty (go.GoType.StructType []))]))) (Val #())) (Val #()))
+  (Let "del" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1735,11 +1739,15 @@ noncomputable def treeIndex.Compact.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Var "available"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Var "del"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val doExecute)
   (Let "$a0" (Lam "keyi"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1784,7 +1792,8 @@ noncomputable def treeIndex.Compact.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef treeIndex.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType treeIndex.ty)))) (Var "ti"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "rev"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Var "available"))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType keyIndex.ty) go!"compact"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keyIndex.ty)))) (Var "keyi"))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Var "del"))
+  (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType keyIndex.ty) go!"compact"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keyIndex.ty)))) (Var "keyi"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType treeIndex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType treeIndex.ty)))) (Var "ti"))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
@@ -1803,12 +1812,14 @@ noncomputable def treeIndex.Compact.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef treeIndex.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType treeIndex.ty)))) (Var "ti"))))) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Pair (Var "del") (Var "$r0")))))))))
+  (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Pair (Var "available") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Var "$res0"))))))
+  (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Var "$res1"))))))))
 
 /-- Keep finds all revisions to be kept for a Compaction at the given rev.
 
-    go: index.go:230:22 -/
+    go: index.go:231:22 -/
 noncomputable def treeIndex.Keep.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ti"
   (Lam "rev"
@@ -1859,7 +1870,7 @@ noncomputable def treeIndex.Keep.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Pair (Var "available") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Var "$res0"))))))
 
-/-- go: index.go:262:22 -/
+/-- go: index.go:263:22 -/
 noncomputable def treeIndex.Insert.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ti"
   (Lam "ki"
@@ -2241,8 +2252,10 @@ noncomputable def keyIndex.compact.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "lg"
   (Lam "atRev"
   (Lam "available"
+  (Lam "del"
   (Seq (App (Val exceptionDo)
   (Let "ki" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType keyIndex.ty)))) (Var "ki"))
+  (Let "del" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Var "del"))
   (Let "available" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Var "available"))
   (Let "atRev" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "atRev"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
@@ -2256,6 +2269,7 @@ noncomputable def keyIndex.compact.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r1" (Var "$ret1")
   (Let "revIndex" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Let "genIdx" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType generation.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType generation.ty)))) (App (Val (GoInstruction (StructFieldRef keyIndex.ty go!"generations"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keyIndex.ty)))) (Var "ki")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "genIdx"))))
@@ -2278,6 +2292,70 @@ noncomputable def keyIndex.compact.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType generation.ty)))) (Pair (Var "g") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Var "del")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType generation.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType generation.ty)))) (App (Val (GoInstruction (StructFieldRef keyIndex.ty go!"generations"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keyIndex.ty)))) (Var "ki")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "genIdx"))))
+  (Let "g" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType generation.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType generation.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType generation.ty) go!"isEmpty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType generation.ty)))) (Var "g"))) (Val #()))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "revIndex")) (Val #(W64 0)))) (Val #false))
+  (Let "$range" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Revision.ty)))) (App (Val (GoInstruction (StructFieldRef generation.ty go!"revs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType generation.ty)))) (Var "g"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType Revision.ty)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "revIndex")))))
+  (Let "r" (App (Val (GoInstruction (GoAlloc Revision.ty))) (App (Val (GoInstruction (GoZeroVal Revision.ty))) (Val #())))
+  (App (App (Val (slice.forRange Revision.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.StructType [])))) (LiteralValue []))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert BucketKey.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Var "del"))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Revision.ty go!"Main"))) (Var "r")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Revision.ty go!"Sub"))) (Var "r")))
+  (Let "$a2" (Val #false)
+  (App (App (App (App (Val (GoInstruction (FuncResolve newBucketKey []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Revision.ty))) (Pair (Var "r") (Var "$value"))))))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType generation.ty)))) (Pair (Var "g") (Var "$r0")))))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (App (Val (GoInstruction (GoLoad go.int))) (Var "genIdx")))))) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Revision.ty)))) (App (Val (GoInstruction (StructFieldRef generation.ty go!"revs"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType generation.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType generation.ty)))) (App (Val (GoInstruction (StructFieldRef keyIndex.ty go!"generations"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keyIndex.ty)))) (Var "ki")))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
+  (Let "revs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Revision.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType Revision.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Revision.ty)))) (Var "revs"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc Revision.ty))) (App (Val (GoInstruction (GoZeroVal Revision.ty))) (Val #())))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange Revision.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral (go.GoType.StructType [])))) (LiteralValue []))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert BucketKey.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))))) (Var "del"))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Revision.ty go!"Main"))) (Var "r")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Revision.ty go!"Sub"))) (Var "r")))
+  (Let "$a2" (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Revision.ty)))) (Var "revs"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType Revision.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 1))))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve newBucketKey []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Revision.ty))) (Pair (Var "r") (Var "$value")))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType Revision.ty)))) (Pair (Var "revs") (Var "$r0")))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "revIndex") (Var "$r1")))))))
   (App (Val doExecute)
@@ -2291,12 +2369,12 @@ noncomputable def keyIndex.compact.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Panic"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1")))))
   (App (Val doExecute)
-  (Val #())))))))))
-  (Val #()))))))
+  (Val #()))))))))))
+  (Val #())))))))
 
 /-- keep finds the revision to be kept if compact is called at given atRev.
 
-    go: key_index.go:238:21 -/
+    go: key_index.go:253:21 -/
 noncomputable def keyIndex.keep.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ki"
   (Lam "atRev"
@@ -2345,7 +2423,7 @@ noncomputable def keyIndex.keep.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Val #())))))
 
-/-- go: key_index.go:258:21 -/
+/-- go: key_index.go:273:21 -/
 noncomputable def keyIndex.doCompact.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ki"
   (Lam "atRev"
@@ -2442,7 +2520,7 @@ noncomputable def keyIndex.doCompact.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [Revision.ty] false [go.bool]))))) (Pair (Var "f") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.int))) (Var "$res1")))))))))))
 
-/-- go: key_index.go:293:21 -/
+/-- go: key_index.go:308:21 -/
 noncomputable def keyIndex.isEmpty.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ki"
   (Lam BAnon
@@ -2462,7 +2540,7 @@ noncomputable def keyIndex.isEmpty.impl [GooseExts] [GoGlobalContext] : val :=
     given rev belongs to. If the given rev is at the gap of two generations,
     which means that the key does not exist at the given rev, it returns nil.
 
-    go: key_index.go:300:21 -/
+    go: key_index.go:315:21 -/
 noncomputable def keyIndex.findGeneration.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ki"
   (Lam "rev"
@@ -2539,7 +2617,7 @@ noncomputable def keyIndex.findGeneration.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "lastg") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType generation.ty)))) (Var "$res0"))))))
 
-/-- go: key_index.go:323:21 -/
+/-- go: key_index.go:338:21 -/
 noncomputable def keyIndex.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ki"
   (Lam "bki"
@@ -2557,7 +2635,7 @@ noncomputable def keyIndex.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: key_index.go:361:22 -/
+/-- go: key_index.go:376:22 -/
 noncomputable def generation.isEmpty.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam BAnon
@@ -2576,7 +2654,7 @@ noncomputable def generation.isEmpty.impl [GooseExts] [GoGlobalContext] : val :=
 /-- isRecreatedAt reports whether this generation was created by a put in main
     revision rev, i.e. the key was deleted and re-created within that revision.
 
-    go: key_index.go:365:22 -/
+    go: key_index.go:380:22 -/
 noncomputable def generation.isRecreatedAt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "rev"
@@ -2598,7 +2676,7 @@ noncomputable def generation.isRecreatedAt.impl [GooseExts] [GoGlobalContext] : 
     walk returns the position at where it stopped. If it stopped after
     finishing walking, -1 will be returned.
 
-    go: key_index.go:374:22 -/
+    go: key_index.go:389:22 -/
 noncomputable def generation.walk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "g"
   (Lam "f"
@@ -2907,7 +2985,7 @@ noncomputable def writeView.Put.impl [GooseExts] [GoGlobalContext] : val :=
     mvcc pkg. It should only be used for testing externally.
     revive:disable-next-line:unexported-return this is used internally in the mvcc pkg
 
-    go: kvstore.go:87:6 -/
+    go: kvstore.go:88:6 -/
 noncomputable def NewStore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "b"
@@ -3042,7 +3120,7 @@ noncomputable def NewStore.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "$res0"))))))))
 
-/-- go: kvstore.go:137:17 -/
+/-- go: kvstore.go:138:17 -/
 noncomputable def store.compactBarrier.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ctx"
@@ -3089,7 +3167,7 @@ noncomputable def store.compactBarrier.impl [GooseExts] [GoGlobalContext] : val 
   (Val #()))))))))
   (Val #())))))
 
-/-- go: kvstore.go:197:17 -/
+/-- go: kvstore.go:198:17 -/
 noncomputable def store.updateCompactRev.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "rev"
@@ -3205,7 +3283,7 @@ noncomputable def store.updateCompactRev.impl [GooseExts] [GoGlobalContext] : va
 
 /-- checkPrevCompactionCompleted checks whether the previous scheduled compaction is completed.
 
-    go: kvstore.go:225:17 -/
+    go: kvstore.go:226:17 -/
 noncomputable def store.checkPrevCompactionCompleted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -3264,7 +3342,7 @@ noncomputable def store.checkPrevCompactionCompleted.impl [GooseExts] [GoGlobalC
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty))) (Pair (Var "tx") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: kvstore.go:234:17 -/
+/-- go: kvstore.go:235:17 -/
 noncomputable def store.compact.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "trace"
@@ -3286,30 +3364,28 @@ noncomputable def store.compact.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "rev"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "prevCompactRev"))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType store.ty) go!"scheduleCompaction"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s"))) (Var "$a0")) (Var "$a1"))))
-  (Let "$ret0" (Fst (Var "__p"))
-  (Let "$ret1" (Snd (Var "__p"))
-  (Let "$r0" (Var "$ret0")
-  (Let "$r1" (Var "$ret1")
-  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Let "hash" (App (Val (GoInstruction (GoAlloc KeyValueHash.ty))) (App (Val (GoInstruction (GoZeroVal KeyValueHash.ty))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Var "ch"))
   (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0"))))))
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "prevCompactionCompleted"))
+  (Let "$sw" (Val #true)
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef StoreConfig.ty go!"IndexDrivenCompaction"))) (App (Val (GoInstruction (StructFieldRef store.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s")))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"index-driven compaction enabled, skip storing compaction hash value"))
+  (Let "$a1" (Val #slice.nil)
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef store.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1")))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (Var "$sw") (App (Val (GoInstruction (GoLoad go.bool))) (Var "prevCompactionCompleted"))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad KeyValueHash.ty))) (Var "hash"))
   (App (App (Val (GoInstruction (MethodResolve HashStorage.ty go!"Store"))) (App (Val (GoInstruction (GoLoad HashStorage.ty))) (App (Val (GoInstruction (StructFieldRef store.ty go!"hashes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s"))))) (Var "$a0"))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"previous compaction was interrupted, skip storing compaction hash value"))
   (Let "$a1" (Val #slice.nil)
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef store.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1")))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef store.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1")))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3327,10 +3403,31 @@ noncomputable def store.compact.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef store.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s"))))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef StoreConfig.ty go!"IndexDrivenCompaction"))) (App (Val (GoInstruction (StructFieldRef store.ty go!"cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s")))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "rev"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "prevCompactRev"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType store.ty) go!"scheduleCompactionIndexDriven"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1"))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore KeyValueHash.ty))) (Pair (Var "hash") (Var "$r0"))))))))))))))
+  (App (Val (GoInstruction (GoStore KeyValueHash.ty))) (Pair (Var "hash") (Var "$r0"))))))))))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "rev"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "prevCompactRev"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType store.ty) go!"scheduleCompaction"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s"))) (Var "$a0")) (Var "$a1"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore KeyValueHash.ty))) (Pair (Var "hash") (Var "$r0"))))))))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Err"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))) (Val #())) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -3366,7 +3463,7 @@ noncomputable def store.compact.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Pair (Var "ch") (Var "$r0")))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Var "$res0")))))))))
 
-/-- go: kvstore.go:262:17 -/
+/-- go: kvstore.go:272:17 -/
 noncomputable def store.compactLockfree.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "rev"
@@ -3430,7 +3527,7 @@ noncomputable def store.compactLockfree.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "prevCompactionCompleted") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: kvstore.go:272:17 -/
+/-- go: kvstore.go:282:17 -/
 noncomputable def store.Compact.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "trace"
@@ -3510,7 +3607,7 @@ noncomputable def store.Compact.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef store.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s")))) (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: kvstore.go:286:17 -/
+/-- go: kvstore.go:296:17 -/
 noncomputable def store.Commit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -3531,7 +3628,7 @@ noncomputable def store.Commit.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef store.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s")))) (Val #())))))))
   (Val #()))))
 
-/-- go: kvstore.go:292:17 -/
+/-- go: kvstore.go:302:17 -/
 noncomputable def store.Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "b"
@@ -3597,7 +3694,7 @@ noncomputable def store.Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef store.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: kvstore.go:317:17 -/
+/-- go: kvstore.go:327:17 -/
 noncomputable def store.restore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -3907,7 +4004,7 @@ noncomputable def store.restore.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType store.ty) go!"setupMetricsReporter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s"))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: kvstore.go:434:6 -/
+/-- go: kvstore.go:444:6 -/
 noncomputable def restoreIntoIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "idx"
@@ -4135,7 +4232,7 @@ noncomputable def restoreIntoIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv revKeyValue.ty)))) (Pair (Var "rkvc") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly revKeyValue.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly go.int64)))) (Var "$res1"))))))))
 
-/-- go: kvstore.go:493:6 -/
+/-- go: kvstore.go:503:6 -/
 noncomputable def restoreChunk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "kvc"
@@ -4222,7 +4319,7 @@ noncomputable def restoreChunk.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "key") (Var "$value")))))))))))))))))
   (Val #())))))))
 
-/-- go: kvstore.go:515:17 -/
+/-- go: kvstore.go:525:17 -/
 noncomputable def store.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4244,7 +4341,7 @@ noncomputable def store.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: kvstore.go:521:17 -/
+/-- go: kvstore.go:531:17 -/
 noncomputable def store.setupMetricsReporter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4373,7 +4470,7 @@ noncomputable def store.setupMetricsReporter.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty))) (Pair (Var "b") (Var "$r0")))))))))
   (Val #()))))
 
-/-- go: kvstore.go:548:17 -/
+/-- go: kvstore.go:558:17 -/
 noncomputable def store.HashStorage.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4388,7 +4485,7 @@ noncomputable def store.HashStorage.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore HashStorage.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad HashStorage.ty))) (Var "$res0"))))))
 
-/-- go: kvstore_compaction.go:28:17 -/
+/-- go: kvstore_compaction.go:29:17 -/
 noncomputable def store.scheduleCompaction.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "compactMainRev"
@@ -4405,9 +4502,14 @@ noncomputable def store.scheduleCompaction.impl [GooseExts] [GoGlobalContext] : 
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))
   (Let "totalStart" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "compactMainRev"))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad go.int64))) (Var "compactMainRev"))
   (App (App (Val (GoInstruction (MethodResolve index.ty go!"Compact"))) (App (Val (GoInstruction (GoLoad index.ty))) (App (Val (GoInstruction (StructFieldRef store.ty go!"kvindex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s"))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
   (Let "keep" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))
@@ -4678,7 +4780,9 @@ noncomputable def store.scheduleCompaction.impl [GooseExts] [GoGlobalContext] : 
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0"))) (Val #(W64 1000000)))))
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.Histogram.ty go!"Observe"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.prometheus.client_golang.prometheus.Histogram.ty))) (App (Val (GoInstruction (GlobalVarAddr indexCompactionPauseMs))) (Val #())))) (Var "$a0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Pair (Var "keep") (Var "$r0")))))))))
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType Revision.ty (go.GoType.StructType []))))) (Pair (Var "keep") (Var "$r0")))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "totalStart") (Var "$r0")))))))))
   (App (Val doExecute)
@@ -10434,11 +10538,11 @@ attribute [instance] hashStorage.TypeAssumptions.type_repr
 abbrev index [GooseExts] : Type := GoInterface
 
 @[reducible] noncomputable def index.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Compact" (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType []))])), (go.InterfaceElem.MethodElem go!"CountRevisions" (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [go.int])), (go.InterfaceElem.MethodElem go!"Equal" (go.signature.Signature [index.ty] false [go.bool])), (go.InterfaceElem.MethodElem go!"Get" (go.signature.Signature [(go.GoType.SliceType go.byte), go.int64] false [Revision.ty, Revision.ty, go.int64, go.error])), (go.InterfaceElem.MethodElem go!"Insert" (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [])), (go.InterfaceElem.MethodElem go!"Keep" (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType []))])), (go.InterfaceElem.MethodElem go!"KeyIndex" (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [(go.GoType.PointerType keyIndex.ty)])), (go.InterfaceElem.MethodElem go!"Put" (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false [])), (go.InterfaceElem.MethodElem go!"Range" (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType go.int64), go.int])), (go.InterfaceElem.MethodElem go!"Revisions" (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType Revision.ty), go.int])), (go.InterfaceElem.MethodElem go!"Tombstone" (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false [go.error]))])
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Compact" (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType [])), (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))])), (go.InterfaceElem.MethodElem go!"CountRevisions" (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [go.int])), (go.InterfaceElem.MethodElem go!"Equal" (go.signature.Signature [index.ty] false [go.bool])), (go.InterfaceElem.MethodElem go!"Get" (go.signature.Signature [(go.GoType.SliceType go.byte), go.int64] false [Revision.ty, Revision.ty, go.int64, go.error])), (go.InterfaceElem.MethodElem go!"Insert" (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [])), (go.InterfaceElem.MethodElem go!"Keep" (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType []))])), (go.InterfaceElem.MethodElem go!"KeyIndex" (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [(go.GoType.PointerType keyIndex.ty)])), (go.InterfaceElem.MethodElem go!"Put" (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false [])), (go.InterfaceElem.MethodElem go!"Range" (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType go.int64), go.int])), (go.InterfaceElem.MethodElem go!"Revisions" (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType Revision.ty), go.int])), (go.InterfaceElem.MethodElem go!"Tombstone" (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false [go.error]))])
 
 class index.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq index.ty index.underlying
-  method_set : go.MethodSetIs index.ty [(go!"Compact", (some (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType []))]))), (go!"CountRevisions", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [go.int]))), (go!"Equal", (some (go.signature.Signature [index.ty] false [go.bool]))), (go!"Get", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.int64] false [Revision.ty, Revision.ty, go.int64, go.error]))), (go!"Insert", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false []))), (go!"Keep", (some (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType []))]))), (go!"KeyIndex", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [(go.GoType.PointerType keyIndex.ty)]))), (go!"Put", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false []))), (go!"Range", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType go.int64), go.int]))), (go!"Revisions", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType Revision.ty), go.int]))), (go!"Tombstone", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false [go.error])))]
+  method_set : go.MethodSetIs index.ty [(go!"Compact", (some (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType [])), (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))]))), (go!"CountRevisions", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [go.int]))), (go!"Equal", (some (go.signature.Signature [index.ty] false [go.bool]))), (go!"Get", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.int64] false [Revision.ty, Revision.ty, go.int64, go.error]))), (go!"Insert", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false []))), (go!"Keep", (some (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType []))]))), (go!"KeyIndex", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [(go.GoType.PointerType keyIndex.ty)]))), (go!"Put", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false []))), (go!"Range", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType go.int64), go.int]))), (go!"Revisions", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType Revision.ty), go.int]))), (go!"Tombstone", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType index.ty) []
 
 attribute [instance] index.TypeAssumptions.underlying
@@ -10479,7 +10583,7 @@ class treeIndex.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [
   get_lg : ∀ (x : treeIndex), go.IsGoStepPureDetTagged under (StructFieldGet treeIndex.underlying go!"lg") #x (Val #(x.lg'))
   set_lg : ∀ (x : treeIndex) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet treeIndex.underlying go!"lg") (PairV #x #y) (Val #(({ x with lg' := y } : treeIndex)))
   method_set : go.MethodSetIs treeIndex.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType treeIndex.ty) [(go!"Compact", (some (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType []))]))), (go!"CountRevisions", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [go.int]))), (go!"Equal", (some (go.signature.Signature [index.ty] false [go.bool]))), (go!"Get", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.int64] false [Revision.ty, Revision.ty, go.int64, go.error]))), (go!"Insert", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false []))), (go!"Keep", (some (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType []))]))), (go!"KeyIndex", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [(go.GoType.PointerType keyIndex.ty)]))), (go!"Lock", (some (go.signature.Signature [] false []))), (go!"Put", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false []))), (go!"RLock", (some (go.signature.Signature [] false []))), (go!"RLocker", (some (go.signature.Signature [] false [_root_.Perennial.sync.Locker.ty]))), (go!"RUnlock", (some (go.signature.Signature [] false []))), (go!"Range", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType go.int64), go.int]))), (go!"Revisions", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType Revision.ty), go.int]))), (go!"Tombstone", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false [go.error]))), (go!"TryLock", (some (go.signature.Signature [] false [go.bool]))), (go!"TryRLock", (some (go.signature.Signature [] false [go.bool]))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.keyIndex", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [(go.GoType.PointerType keyIndex.ty)]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.unsafeGet", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.int64] false [Revision.ty, Revision.ty, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.unsafeVisit", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [go.bool]))] false []))), (go!"sync.rUnlockSlow", (some (go.signature.Signature [go.int32] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType treeIndex.ty) [(go!"Compact", (some (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType [])), (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))]))), (go!"CountRevisions", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [go.int]))), (go!"Equal", (some (go.signature.Signature [index.ty] false [go.bool]))), (go!"Get", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.int64] false [Revision.ty, Revision.ty, go.int64, go.error]))), (go!"Insert", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false []))), (go!"Keep", (some (go.signature.Signature [go.int64] false [(go.GoType.MapType Revision.ty (go.GoType.StructType []))]))), (go!"KeyIndex", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [(go.GoType.PointerType keyIndex.ty)]))), (go!"Lock", (some (go.signature.Signature [] false []))), (go!"Put", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false []))), (go!"RLock", (some (go.signature.Signature [] false []))), (go!"RLocker", (some (go.signature.Signature [] false [_root_.Perennial.sync.Locker.ty]))), (go!"RUnlock", (some (go.signature.Signature [] false []))), (go!"Range", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType Revision.ty), (go.GoType.SliceType go.int64), go.int]))), (go!"Revisions", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, go.int, go.bool] false [(go.GoType.SliceType Revision.ty), go.int]))), (go!"Tombstone", (some (go.signature.Signature [(go.GoType.SliceType go.byte), Revision.ty] false [go.error]))), (go!"TryLock", (some (go.signature.Signature [] false [go.bool]))), (go!"TryRLock", (some (go.signature.Signature [] false [go.bool]))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.keyIndex", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [(go.GoType.PointerType keyIndex.ty)]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.unsafeGet", (some (go.signature.Signature [(go.GoType.SliceType go.byte), go.int64] false [Revision.ty, Revision.ty, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.unsafeVisit", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [go.bool]))] false []))), (go!"sync.rUnlockSlow", (some (go.signature.Signature [go.int32] false [])))]
   ptr_Compact_unfold : MethodUnfold (go.GoType.PointerType treeIndex.ty) go!"Compact" treeIndex.Compact.impl
   ptr_CountRevisions_unfold : MethodUnfold (go.GoType.PointerType treeIndex.ty) go!"CountRevisions" treeIndex.CountRevisions.impl
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType treeIndex.ty) go!"Get" treeIndex.Get.impl
@@ -10619,7 +10723,7 @@ class keyIndex.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   get_generations : ∀ (x : keyIndex), go.IsGoStepPureDetTagged under (StructFieldGet keyIndex.underlying go!"generations") #x (Val #(x.generations'))
   set_generations : ∀ (x : keyIndex) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet keyIndex.underlying go!"generations") (PairV #x #y) (Val #(({ x with generations' := y } : keyIndex)))
   method_set : go.MethodSetIs keyIndex.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType keyIndex.ty) [(go!"Less", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [go.bool]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64, (go.GoType.MapType Revision.ty (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.doCompact", (some (go.signature.Signature [go.int64, (go.GoType.MapType Revision.ty (go.GoType.StructType []))] false [go.int, go.int]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.equal", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.findGeneration", (some (go.signature.Signature [go.int64] false [(go.GoType.PointerType generation.ty)]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.get", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64] false [Revision.ty, Revision.ty, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.isEmpty", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.keep", (some (go.signature.Signature [go.int64, (go.GoType.MapType Revision.ty (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.put", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64, go.int64] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.restore", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), Revision.ty, Revision.ty, go.int64] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.restoreTombstone", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64, go.int64] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.since", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64] false [(go.GoType.SliceType Revision.ty)]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.tombstone", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64, go.int64] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType keyIndex.ty) [(go!"Less", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [go.bool]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64, (go.GoType.MapType Revision.ty (go.GoType.StructType [])), (go.GoType.MapType BucketKey.ty (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.doCompact", (some (go.signature.Signature [go.int64, (go.GoType.MapType Revision.ty (go.GoType.StructType []))] false [go.int, go.int]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.equal", (some (go.signature.Signature [(go.GoType.PointerType keyIndex.ty)] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.findGeneration", (some (go.signature.Signature [go.int64] false [(go.GoType.PointerType generation.ty)]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.get", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64] false [Revision.ty, Revision.ty, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.isEmpty", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.keep", (some (go.signature.Signature [go.int64, (go.GoType.MapType Revision.ty (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.put", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64, go.int64] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.restore", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), Revision.ty, Revision.ty, go.int64] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.restoreTombstone", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64, go.int64] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.since", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64] false [(go.GoType.SliceType Revision.ty)]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.tombstone", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), go.int64, go.int64] false [go.error])))]
   ptr_Less_unfold : MethodUnfold (go.GoType.PointerType keyIndex.ty) go!"Less" keyIndex.Less.impl
   ptr_compact_unfold : MethodUnfold (go.GoType.PointerType keyIndex.ty) go!"compact" keyIndex.compact.impl
   ptr_doCompact_unfold : MethodUnfold (go.GoType.PointerType keyIndex.ty) go!"doCompact" keyIndex.doCompact.impl
@@ -11074,13 +11178,15 @@ structure StoreConfig [GooseExts] where
   mk ::
   CompactionBatchLimit' : w64
   CompactionSleepInterval' : _root_.Perennial.time.Duration
+  IndexDrivenCompaction' : Bool
 
 noncomputable instance StoreConfig.zero_val [GooseExts] : ZeroVal StoreConfig :=
-  ⟨StoreConfig.mk zeroValDef zeroValDef⟩
+  ⟨StoreConfig.mk zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def StoreConfig.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"CompactionBatchLimit" go.int),
-(go.field_decl.FieldDecl go!"CompactionSleepInterval" _root_.Perennial.time.Duration.ty)]
+(go.field_decl.FieldDecl go!"CompactionSleepInterval" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"IndexDrivenCompaction" go.bool)]
 
 @[irreducible] noncomputable def StoreConfig.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   StoreConfig.fieldsUnsealed
@@ -11099,6 +11205,8 @@ class StoreConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   set_CompactionBatchLimit : ∀ (x : StoreConfig) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet StoreConfig.underlying go!"CompactionBatchLimit") (PairV #x #y) (Val #(({ x with CompactionBatchLimit' := y } : StoreConfig)))
   get_CompactionSleepInterval : ∀ (x : StoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet StoreConfig.underlying go!"CompactionSleepInterval") #x (Val #(x.CompactionSleepInterval'))
   set_CompactionSleepInterval : ∀ (x : StoreConfig) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet StoreConfig.underlying go!"CompactionSleepInterval") (PairV #x #y) (Val #(({ x with CompactionSleepInterval' := y } : StoreConfig)))
+  get_IndexDrivenCompaction : ∀ (x : StoreConfig), go.IsGoStepPureDetTagged under (StructFieldGet StoreConfig.underlying go!"IndexDrivenCompaction") #x (Val #(x.IndexDrivenCompaction'))
+  set_IndexDrivenCompaction : ∀ (x : StoreConfig) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet StoreConfig.underlying go!"IndexDrivenCompaction") (PairV #x #y) (Val #(({ x with IndexDrivenCompaction' := y } : StoreConfig)))
   method_set : go.MethodSetIs StoreConfig.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType StoreConfig.ty) []
 
@@ -11108,6 +11216,8 @@ attribute [instance] StoreConfig.TypeAssumptions.type_repr
   StoreConfig.TypeAssumptions.set_CompactionBatchLimit
   StoreConfig.TypeAssumptions.get_CompactionSleepInterval
   StoreConfig.TypeAssumptions.set_CompactionSleepInterval
+  StoreConfig.TypeAssumptions.get_IndexDrivenCompaction
+  StoreConfig.TypeAssumptions.set_IndexDrivenCompaction
   StoreConfig.TypeAssumptions.method_set
   StoreConfig.TypeAssumptions.ptr_method_set
 
@@ -11189,7 +11299,7 @@ class store.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   get_hashes : ∀ (x : store), go.IsGoStepPureDetTagged under (StructFieldGet store.underlying go!"hashes") #x (Val #(x.hashes'))
   set_hashes : ∀ (x : store) (y : HashStorage), go.IsGoStepPureDetTagged under (StructFieldSet store.underlying go!"hashes") (PairV #x #y) (Val #(({ x with hashes' := y } : store)))
   method_set : go.MethodSetIs store.ty [(go!"DeleteRange", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.int64, go.int64]))), (go!"FirstRev", (some (go.signature.Signature [] false [go.int64]))), (go!"Put", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), _root_.Perennial.go_etcd_io.etcd.server.v3.lease.LeaseID.ty] false [go.int64]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), RangeOptions.ty] false [(go.GoType.PointerType RangeResult.ty), go.error]))), (go!"Rev", (some (go.signature.Signature [] false [go.int64])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType store.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Commit", (some (go.signature.Signature [] false []))), (go!"Compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.int64, go.int64]))), (go!"FirstRev", (some (go.signature.Signature [] false [go.int64]))), (go!"HashStorage", (some (go.signature.Signature [] false [HashStorage.ty]))), (go!"Put", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), _root_.Perennial.go_etcd_io.etcd.server.v3.lease.LeaseID.ty] false [go.int64]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), RangeOptions.ty] false [(go.GoType.PointerType RangeResult.ty), go.error]))), (go!"Read", (some (go.signature.Signature [ReadTxMode.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty)] false [TxnRead.ty]))), (go!"Restore", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty] false [go.error]))), (go!"Rev", (some (go.signature.Signature [] false [go.int64]))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty)] false [TxnWrite.ty]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.checkPrevCompactionCompleted", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64, go.int64, go.bool] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactBarrier", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactLockfree", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hash", (some (go.signature.Signature [] false [go.uint32, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hashByRev", (some (go.signature.Signature [go.int64] false [KeyValueHash.ty, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.restore", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.scheduleCompaction", (some (go.signature.Signature [go.int64, go.int64] false [KeyValueHash.ty, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.setupMetricsReporter", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.updateCompactRev", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.int64, go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType store.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Commit", (some (go.signature.Signature [] false []))), (go!"Compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.int64, go.int64]))), (go!"FirstRev", (some (go.signature.Signature [] false [go.int64]))), (go!"HashStorage", (some (go.signature.Signature [] false [HashStorage.ty]))), (go!"Put", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), _root_.Perennial.go_etcd_io.etcd.server.v3.lease.LeaseID.ty] false [go.int64]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), RangeOptions.ty] false [(go.GoType.PointerType RangeResult.ty), go.error]))), (go!"Read", (some (go.signature.Signature [ReadTxMode.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty)] false [TxnRead.ty]))), (go!"Restore", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty] false [go.error]))), (go!"Rev", (some (go.signature.Signature [] false [go.int64]))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty)] false [TxnWrite.ty]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.checkPrevCompactionCompleted", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64, go.int64, go.bool] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactBarrier", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactLockfree", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hash", (some (go.signature.Signature [] false [go.uint32, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hashByRev", (some (go.signature.Signature [go.int64] false [KeyValueHash.ty, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.restore", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.scheduleCompaction", (some (go.signature.Signature [go.int64, go.int64] false [KeyValueHash.ty, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.scheduleCompactionIndexDriven", (some (go.signature.Signature [go.int64, go.int64] false [KeyValueHash.ty, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.setupMetricsReporter", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.updateCompactRev", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.int64, go.error])))]
   DeleteRange_unfold : MethodUnfold store.ty go!"DeleteRange" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve WriteView.ty go!"DeleteRange"))) (App (Val (GoInstruction (StructFieldGet store.ty go!"WriteView"))) (Var "$r"))))
   FirstRev_unfold : MethodUnfold store.ty go!"FirstRev" (LamV "$r"
@@ -11843,8 +11953,8 @@ class watchableStore.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   set_stopc : ∀ (x : watchableStore) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watchableStore.underlying go!"stopc") (PairV #x #y) (Val #(({ x with stopc' := y } : watchableStore)))
   get_wg : ∀ (x : watchableStore), go.IsGoStepPureDetTagged under (StructFieldGet watchableStore.underlying go!"wg") #x (Val #(x.wg'))
   set_wg : ∀ (x : watchableStore) (y : _root_.Perennial.sync.WaitGroup), go.IsGoStepPureDetTagged under (StructFieldSet watchableStore.underlying go!"wg") (PairV #x #y) (Val #(({ x with wg' := y } : watchableStore)))
-  method_set : go.MethodSetIs watchableStore.ty [(go!"Commit", (some (go.signature.Signature [] false []))), (go!"Compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.int64, go.int64]))), (go!"FirstRev", (some (go.signature.Signature [] false [go.int64]))), (go!"HashStorage", (some (go.signature.Signature [] false [HashStorage.ty]))), (go!"Put", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), _root_.Perennial.go_etcd_io.etcd.server.v3.lease.LeaseID.ty] false [go.int64]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), RangeOptions.ty] false [(go.GoType.PointerType RangeResult.ty), go.error]))), (go!"Read", (some (go.signature.Signature [ReadTxMode.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty)] false [TxnRead.ty]))), (go!"Rev", (some (go.signature.Signature [] false [go.int64]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.checkPrevCompactionCompleted", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64, go.int64, go.bool] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactBarrier", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactLockfree", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hash", (some (go.signature.Signature [] false [go.uint32, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hashByRev", (some (go.signature.Signature [go.int64] false [KeyValueHash.ty, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.restore", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.scheduleCompaction", (some (go.signature.Signature [go.int64, go.int64] false [KeyValueHash.ty, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.setupMetricsReporter", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.updateCompactRev", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.int64, go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType watchableStore.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Commit", (some (go.signature.Signature [] false []))), (go!"Compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.int64, go.int64]))), (go!"FirstRev", (some (go.signature.Signature [] false [go.int64]))), (go!"HashStorage", (some (go.signature.Signature [] false [HashStorage.ty]))), (go!"NewWatchStream", (some (go.signature.Signature [] false [WatchStream.ty]))), (go!"Put", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), _root_.Perennial.go_etcd_io.etcd.server.v3.lease.LeaseID.ty] false [go.int64]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), RangeOptions.ty] false [(go.GoType.PointerType RangeResult.ty), go.error]))), (go!"Read", (some (go.signature.Signature [ReadTxMode.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty)] false [TxnRead.ty]))), (go!"Restore", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty] false [go.error]))), (go!"Rev", (some (go.signature.Signature [] false [go.int64]))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty)] false [TxnWrite.ty]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.addVictim", (some (go.signature.Signature [watcherBatch.ty] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.cancelWatcher", (some (go.signature.Signature [(go.GoType.PointerType watcher.ty)] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.checkPrevCompactionCompleted", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64, go.int64, go.bool] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactBarrier", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactLockfree", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hash", (some (go.signature.Signature [] false [go.uint32, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hashByRev", (some (go.signature.Signature [go.int64] false [KeyValueHash.ty, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.moveVictims", (some (go.signature.Signature [] false [go.int]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.notify", (some (go.signature.Signature [go.int64, (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Event.ty))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.progress", (some (go.signature.Signature [(go.GoType.PointerType watcher.ty)] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.progressAll", (some (go.signature.Signature [(go.GoType.MapType WatchID.ty (go.GoType.PointerType watcher.ty))] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.progressIfSync", (some (go.signature.Signature [(go.GoType.MapType WatchID.ty (go.GoType.PointerType watcher.ty)), WatchID.ty] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.restore", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.rev", (some (go.signature.Signature [] false [go.int64]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.scheduleCompaction", (some (go.signature.Signature [go.int64, go.int64] false [KeyValueHash.ty, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.setupMetricsReporter", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.syncVictimsLoop", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.syncWatchers", (some (go.signature.Signature [] false [go.int]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.syncWatchersLoop", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.updateCompactRev", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.watch", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, WatchID.ty, (go.GoType.ChannelType go.ChanDir.sendonly WatchResponse.ty), (go.GoType.SliceType FilterFunc.ty)] true [(go.GoType.PointerType watcher.ty), cancelFunc.ty])))]
+  method_set : go.MethodSetIs watchableStore.ty [(go!"Commit", (some (go.signature.Signature [] false []))), (go!"Compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.int64, go.int64]))), (go!"FirstRev", (some (go.signature.Signature [] false [go.int64]))), (go!"HashStorage", (some (go.signature.Signature [] false [HashStorage.ty]))), (go!"Put", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), _root_.Perennial.go_etcd_io.etcd.server.v3.lease.LeaseID.ty] false [go.int64]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), RangeOptions.ty] false [(go.GoType.PointerType RangeResult.ty), go.error]))), (go!"Read", (some (go.signature.Signature [ReadTxMode.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty)] false [TxnRead.ty]))), (go!"Rev", (some (go.signature.Signature [] false [go.int64]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.checkPrevCompactionCompleted", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64, go.int64, go.bool] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactBarrier", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactLockfree", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hash", (some (go.signature.Signature [] false [go.uint32, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hashByRev", (some (go.signature.Signature [go.int64] false [KeyValueHash.ty, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.restore", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.scheduleCompaction", (some (go.signature.Signature [go.int64, go.int64] false [KeyValueHash.ty, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.scheduleCompactionIndexDriven", (some (go.signature.Signature [go.int64, go.int64] false [KeyValueHash.ty, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.setupMetricsReporter", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.updateCompactRev", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.int64, go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType watchableStore.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Commit", (some (go.signature.Signature [] false []))), (go!"Compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"DeleteRange", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.int64, go.int64]))), (go!"FirstRev", (some (go.signature.Signature [] false [go.int64]))), (go!"HashStorage", (some (go.signature.Signature [] false [HashStorage.ty]))), (go!"NewWatchStream", (some (go.signature.Signature [] false [WatchStream.ty]))), (go!"Put", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), _root_.Perennial.go_etcd_io.etcd.server.v3.lease.LeaseID.ty] false [go.int64]))), (go!"Range", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), RangeOptions.ty] false [(go.GoType.PointerType RangeResult.ty), go.error]))), (go!"Read", (some (go.signature.Signature [ReadTxMode.ty, (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty)] false [TxnRead.ty]))), (go!"Restore", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty] false [go.error]))), (go!"Rev", (some (go.signature.Signature [] false [go.int64]))), (go!"Write", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty)] false [TxnWrite.ty]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.addVictim", (some (go.signature.Signature [watcherBatch.ty] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.cancelWatcher", (some (go.signature.Signature [(go.GoType.PointerType watcher.ty)] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.checkPrevCompactionCompleted", (some (go.signature.Signature [] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compact", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty), go.int64, go.int64, go.bool] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactBarrier", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.compactLockfree", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hash", (some (go.signature.Signature [] false [go.uint32, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.hashByRev", (some (go.signature.Signature [go.int64] false [KeyValueHash.ty, go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.moveVictims", (some (go.signature.Signature [] false [go.int]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.notify", (some (go.signature.Signature [go.int64, (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Event.ty))] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.progress", (some (go.signature.Signature [(go.GoType.PointerType watcher.ty)] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.progressAll", (some (go.signature.Signature [(go.GoType.MapType WatchID.ty (go.GoType.PointerType watcher.ty))] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.progressIfSync", (some (go.signature.Signature [(go.GoType.MapType WatchID.ty (go.GoType.PointerType watcher.ty)), WatchID.ty] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.restore", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.rev", (some (go.signature.Signature [] false [go.int64]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.scheduleCompaction", (some (go.signature.Signature [go.int64, go.int64] false [KeyValueHash.ty, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.scheduleCompactionIndexDriven", (some (go.signature.Signature [go.int64, go.int64] false [KeyValueHash.ty, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.setupMetricsReporter", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.syncVictimsLoop", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.syncWatchers", (some (go.signature.Signature [] false [go.int]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.syncWatchersLoop", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.updateCompactRev", (some (go.signature.Signature [go.int64] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType [])), go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/mvcc.watch", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64, WatchID.ty, (go.GoType.ChannelType go.ChanDir.sendonly WatchResponse.ty), (go.GoType.SliceType FilterFunc.ty)] true [(go.GoType.PointerType watcher.ty), cancelFunc.ty])))]
   Commit_unfold : MethodUnfold watchableStore.ty go!"Commit" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType store.ty) go!"Commit"))) (App (Val (GoInstruction (StructFieldGet watchableStore.ty go!"store"))) (Var "$r"))))
   Compact_unfold : MethodUnfold watchableStore.ty go!"Compact" (LamV "$r"

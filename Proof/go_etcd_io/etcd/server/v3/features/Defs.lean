@@ -49,7 +49,8 @@ variable [sem : go.Semantics]
 /-- `DefaultEtcdServerFeatureGates` (`server/features/etcd_features.go`), in the initializer's
 insertion order (featuregate-3, 2026-11-23). -/
 def serverFeatureSpecs [GooseExts] : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec :=
-  <[go!"NonBlockingDefrag" := featuregate.spec true go!"BETA"]>
+  <[go!"IndexDrivenCompaction" := featuregate.spec false go!"ALPHA"]>
+  (<[go!"NonBlockingDefrag" := featuregate.spec true go!"BETA"]>
   (<[go!"PriorityRequest" := featuregate.spec false go!"ALPHA"]>
   (<[go!"FastLeaseKeepAlive" := featuregate.spec true go!"BETA"]>
   (<[go!"SetMemberLocalAddr" := featuregate.spec false go!"ALPHA"]>
@@ -58,7 +59,7 @@ def serverFeatureSpecs [GooseExts] : GMap GoString go_etcd_io.etcd.pkg.v3.featur
   (<[go!"TxnModeWriteWithSharedBuffer" := featuregate.spec true go!"BETA"]>
   (<[go!"CompactHashCheck" := featuregate.spec false go!"ALPHA"]>
   (<[go!"InitialCorruptCheck" := featuregate.spec false go!"ALPHA"]>
-  (<[go!"StopGRPCServiceOnDefrag" := featuregate.spec false go!"ALPHA"]> ∅)))))))))
+  (<[go!"StopGRPCServiceOnDefrag" := featuregate.spec false go!"ALPHA"]> ∅))))))))))
 
 /-- **`server/v3/features`' package fact** (featuregate-3, 2026-11-23; until then `True`):
 `DefaultEtcdServerFeatureGates` holds a read-only map of `serverFeatureSpecs`, for good (nothing
@@ -110,12 +111,15 @@ def serverFeatures : List GoString :=
   [go!"StopGRPCServiceOnDefrag", go!"InitialCorruptCheck", go!"CompactHashCheck",
    go!"TxnModeWriteWithSharedBuffer", go!"LeaseCheckpoint", go!"LeaseCheckpointPersist",
    go!"SetMemberLocalAddr", go!"FastLeaseKeepAlive", go!"PriorityRequest",
-   go!"NonBlockingDefrag"]
+   go!"NonBlockingDefrag", go!"IndexDrivenCompaction"]
 
 /-- **The feature gate** `fg` (`featuregate.FeatureGate`, a contract), with some registered features
 `K`, the server's among them, whose names and `PreRelease`s are valid UTF-8: `Enabled(f)` of a
 registered feature returns some boolean, and `GetAll()` returns a fresh map of `K` (featuregate-4,
-2026-11-23; until then only `Enabled`, of the server's features). -/
+2026-11-23; until then only `Enabled`, of the server's features). (pr-nocrash etcd#21951) And the
+alpha feature `IndexDrivenCompaction` off (its default, which nothing in the program changes):
+`NewServer` passes it to the store's configuration, whose index-driven compaction is not verified
+(`mvcc.storeCfgOk`). A restriction of the gates the results cover. -/
 def isFeatureGate (fg : GoInterface) : IProp GF :=
   iprop(∃ (fi : GoInterfaceOk) (K : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec),
     ⌜fg = GoInterface.ok fi⌝ ∗
@@ -124,7 +128,9 @@ def isFeatureGate (fg : GoInterface) : IProp GF :=
       {{ ⌜(K !! f).isSome⌝ }} (App (Val #(methods fi.ty go!"Enabled" fi.v)) (Val #f))
       {{ (b : Bool), RET #b; True }}) ∗
     □ ({{ True }} (App (Val #(methods fi.ty go!"GetAll" fi.v)) (Val #()))
-      {{ (m : Loc), RET #m; m ↦$ K }}))
+      {{ (m : Loc), RET #m; m ↦$ K }}) ∗
+    □ ({{ True }} (App (Val #(methods fi.ty go!"Enabled" fi.v)) (Val #(go!"IndexDrivenCompaction")))
+      {{ RET #false; True }}))
 
 instance isFeatureGate_persistent (fg : GoInterface) : Persistent (isFeatureGate (GF := GF) fg) := by
   unfold isFeatureGate; infer_instance

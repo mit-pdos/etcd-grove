@@ -87,6 +87,30 @@ instance revision_intoValInj : go.IntoValInj Revision where
     simp only [Revision.mk.injEq]
     exact ⟨GoGlobalContext.intoVal_inj_w64 f1, GoGlobalContext.intoVal_inj_w64 f2⟩
 
+/-- A `BucketKey` value determines its fields (pr-nocrash etcd#21951: the keys of
+`treeIndex.Compact`'s `del` map, `map[BucketKey]struct{}`). -/
+instance bucketKey_intoValInj : go.IntoValInj BucketKey where
+  intoVal_inj x y h := by
+    have hm : ∀ z : BucketKey, is_go_step_pure (StructFieldGet BucketKey.underlying go!"Revision")
+        #z = Eq (Val #(z.Revision')) := fun z =>
+      (BucketKey.TypeAssumptions.get_Revision z).isGoStep_det_internal.isGoStep_pure_det
+    have hs : ∀ z : BucketKey, is_go_step_pure (StructFieldGet BucketKey.underlying go!"tombstone")
+        #z = Eq (Val #(z.tombstone')) := fun z =>
+      (BucketKey.TypeAssumptions.get_tombstone z).isGoStep_det_internal.isGoStep_pure_det
+    have e1 := hm x
+    rw [h, hm y] at e1
+    have e2 := hs x
+    rw [h, hs y] at e2
+    have f1 : Val #(x.Revision') = Val #(y.Revision') := by
+      have := congrFun e1 (Val #(x.Revision')); simp only [eq_iff_iff, iff_true] at this; exact this.symm
+    have f2 : Val #(x.tombstone') = Val #(y.tombstone') := by
+      have := congrFun e2 (Val #(x.tombstone')); simp only [eq_iff_iff, iff_true] at this; exact this.symm
+    injection f1 with f1
+    injection f2 with f2
+    cases x; cases y
+    simp only [BucketKey.mk.injEq]
+    exact ⟨go.IntoValInj.intoVal_inj (V := Revision) f1, GoGlobalContext.intoVal_inj_bool f2⟩
+
 end inj
 
 /-! ## Key indexes (`key_index.go`) -/
@@ -326,6 +350,40 @@ instance revision_safeMapKey (r : Revision) : SafeMapKey (GF := GF) Revision.ty 
     · rw [decide_eq_false h1]
       wp_pures
       rw [show (false : Bool) = decide (r = k') by cases r; cases k'; simp_all]
+      iapply HΦ
+
+/-- `BucketKey`s are compared by their fields (pr-nocrash etcd#21951: the keys of `treeIndex.Compact`'s
+`del` map). -/
+instance bucketKey_decEq : DecidableEq BucketKey := fun a b =>
+  if h : a.Revision' = b.Revision' ∧ a.tombstone' = b.tombstone' then
+    isTrue (by cases a; cases b; simp only at h; rw [h.1, h.2])
+  else isFalse (by intro e; subst e; exact h ⟨rfl, rfl⟩)
+
+/-- A `BucketKey` is a safe map key: comparing it with another (field by field, its revision's
+then its tombstone mark) does not panic and is equality of values. -/
+instance bucketKey_safeMapKey (k : BucketKey) : SafeMapKey (GF := GF) BucketKey.ty k where
+  key_ok := trivial
+  wp_go_eq_map_key k' _ s E Φ := by
+    iintro HΦ
+    wp_pures
+    obtain ⟨⟨m1, s1⟩, t1⟩ := k
+    obtain ⟨⟨m2, s2⟩, t2⟩ := k'
+    by_cases h1 : m1 = m2
+    · rw [decide_eq_true h1]
+      wp_pures
+      by_cases h2 : s1 = s2
+      · rw [decide_eq_true h2]
+        wp_pures
+        rw [show decide (t1 = t2) = decide ((⟨⟨m1, s1⟩, t1⟩ : BucketKey) = ⟨⟨m2, s2⟩, t2⟩) by
+          subst h1 h2; by_cases h3 : t1 = t2 <;> simp [h3]]
+        iapply HΦ
+      · rw [decide_eq_false h2]
+        wp_pures
+        rw [show (false : Bool) = decide ((⟨⟨m1, s1⟩, t1⟩ : BucketKey) = ⟨⟨m2, s2⟩, t2⟩) by simp_all]
+        iapply HΦ
+    · rw [decide_eq_false h1]
+      wp_pures
+      rw [show (false : Bool) = decide ((⟨⟨m1, s1⟩, t1⟩ : BucketKey) = ⟨⟨m2, s2⟩, t2⟩) by simp_all]
       iapply HΦ
 
 /-- The triple of the function `walk` is given (`get`'s closure): on a revision, it returns

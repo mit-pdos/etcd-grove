@@ -266,7 +266,9 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   (try wp_auto)
   wp_apply time.wp_Now as %t0 -
   (try wp_auto)
-  wp_apply h0 ti γ.idx rev log c' $$ [$Htok] as %keep ⟨Htok, %A, Hkeep, %HA⟩
+  -- (pr-nocrash etcd#21951) `keep, _ := s.kvindex.Compact(rev)`: the map of the revisions to delete
+  -- is the index-driven compaction's, unused here
+  wp_apply h0 ti γ.idx rev log c' $$ [$Htok] as %keep %dm ⟨Htok, ⟨%A, Hkeep, %HA⟩, -⟩
   · iframe #; ipureintro; exact ⟨hc', Hrev.1, Hrev.2⟩
   (try wp_auto)
   iunfold histSpec at HIdx HPause HTot

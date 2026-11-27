@@ -82,6 +82,9 @@ theorem mvcc.store.compact.wp_proof
   ihave #Hs' := Hs
   iunfold mvcc.isStore at Hs'
   iNamed Hs'
+  -- (pr-nocrash etcd#21951) the configuration's fields, for the job's `s.cfg.IndexDrivenCompaction`
+  ihave #HcfgS := Hcfg
+  iStructNamedSuffix HcfgS "C"
   -- the scheduler, read through the caller's share of the fields (M2, the storage side, item 17)
   icases mvcc.fieldShareAt_acc s γ q o $$ Hfs with ⟨Hflds, #Hph, Hfclose⟩
   iunfold mvcc.storeFields at Hflds
@@ -125,6 +128,10 @@ theorem mvcc.store.compact.wp_proof
     | nil =>
     simp only [↓reduceIte]
     wp_auto
+    -- (pr-nocrash etcd#21951) `s.cfg.IndexDrivenCompaction` off (`isStore`'s `Hidc`): the
+    -- range-driven pass, `scheduleCompaction`
+    try simp only [Hidc]
+    (try wp_auto)
     ihave Htok := Hw $$ [HQ HR]
     · iframe HQ HR
     wp_apply (h3 s γ rev prev mvcc.q8 oj) $$ [$Htok $Hfj] as %h %err ⟨Hfj, Hidx, Hjr, Hjc, Hres⟩
@@ -134,15 +141,19 @@ theorem mvcc.store.compact.wp_proof
     icases Hres with (⟨%Herr, #Hdone⟩ | ⟨Herr, #Hstopped⟩)
     · subst Herr
       wp_auto
+      try simp only [Hidc]
+      (try wp_auto)
       ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
       · iPkgInit
+      -- (pr-nocrash etcd#21951) the `switch`: the index-driven case off (`Hidc`), then the hash
+      -- stored if the previous compaction completed, else logged
       wp_join with [hash]
+      · (try wp_auto)
+        wp_apply (h6 shs h) $$ [$HhsOk]
+        wp_join_done
       · (try wp_auto)
         wp_apply (h7 lg) $$ []
         · iframe #
-        wp_join_done
-      · (try wp_auto)
-        wp_apply (h6 shs h) $$ [$HhsOk]
         wp_join_done
       iunfold mvcc.compactCloser at Hcl
       icases Hcl with ⟨%γc', Hcl⟩

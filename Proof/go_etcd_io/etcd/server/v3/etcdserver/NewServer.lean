@@ -650,7 +650,7 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   (try wp_auto)
   ihave #Hfg' := Hfg
   iunfold isFeatureGate at Hfg'
-  icases Hfg' with ⟨%fgi, %K, %Hfgi, ⟨%HKs, -⟩, #Hen, -⟩
+  icases Hfg' with ⟨%fgi, %K, %Hfgi, ⟨%HKs, -⟩, #Hen, -, #HidcF⟩
   rw [Hfgi]
   (try wp_auto)
   wp_apply +noauto Hen $$ [] as %ckpp -
@@ -881,6 +881,12 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   -- `server_kv_watchable_ofM`): the watchable store at the boot instance `{ d with cm := true }`, its
   -- state at `mvccStart`, its open token, its backend's whole share, its reader tokens, the range
   -- deleter
+  -- (pr-nocrash etcd#21951) the store's configuration: `IndexDrivenCompaction` from the feature gate,
+  -- off (`isFeatureGate`)
+  try rw [Hfgi]
+  (try wp_auto)
+  wp_apply +noauto HidcF $$ []
+  (try wp_auto)
   icases replicate_take1 _ _ (by omega) $$ Hlgrs with ⟨Hlr2, Hlgrs⟩
   wp_apply h19 $$ [Hlr2] as ⟨-, Hlr2⟩
   · iframe lg; iframe Hlr2; iexact Hzlg
@@ -912,7 +918,7 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
     isplitr
     · iapply zapLoggerOk_orNil; iexact Hzlg
     isplitr
-    · ipureintro; exact ⟨Hcbl, .start, rfl⟩
+    · ipureintro; exact ⟨⟨Hcbl, rfl⟩, .start, rfl⟩
     isplitr
     · ipureintro; intro it lid hl; rw [mvcc.api.pendItems_mvccStart] at hl; cases hl
     simp only [Bool.false_eq_true, ↓reduceIte]; itrivial

@@ -192,7 +192,8 @@ theorem runner.open.wp_proof
     · iframe #; iframe
       isplitr
       · ipureintro
-        refine ⟨?_, hσh.2.2, rfl⟩
+        -- (pr-nocrash etcd#21951) the runner's configuration leaves `IndexDrivenCompaction` off
+        refine ⟨⟨?_, rfl⟩, hσh.2.2, rfl⟩
         first
           | (unfold cblOf at hcbl; simp only [hb, ↓reduceIte] at hcbl; exact hcbl)
           | (simp only [cblOf, hb, ↓reduceIte] at hcbl; exact hcbl)

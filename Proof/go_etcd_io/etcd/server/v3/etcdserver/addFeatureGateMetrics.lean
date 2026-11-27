@@ -60,7 +60,7 @@ theorem addFeatureGateMetrics.wp_proof
   ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ Hgv Hgvf
   subst Hag
   iunfold isFeatureGate at Hgate
-  icases Hgate with ⟨%fi, %K, %Hfi, ⟨%HKs, %HKl⟩, #HEn, #HGetAll⟩
+  icases Hgate with ⟨%fi, %K, %Hfi, ⟨%HKs, %HKl⟩, #HEn, #HGetAll, -⟩
   ihave #Hppkg : isPkgInitSome (PROP := IProp GF)
       pkg_id.github_com.prometheus.client_golang.prometheus $$ []
   · iPkgInit

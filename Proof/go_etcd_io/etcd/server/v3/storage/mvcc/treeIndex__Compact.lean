@@ -94,6 +94,9 @@ theorem mvcc.treeIndex.Compact.wp_proof
   wp_auto
   wp_apply (wp_map_make1 (K := Revision) (V := Unit)) as %m Hm
   (try wp_auto)
+  -- (pr-nocrash etcd#21951) the map of the revisions to delete
+  wp_apply (wp_map_make1 (K := BucketKey) (V := Unit)) as %dm Hdm
+  (try wp_auto)
   wp_apply h0 _ _ as %f1 -
   (try wp_auto)
   wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1]
@@ -176,18 +179,21 @@ theorem mvcc.treeIndex.Compact.wp_proof
   (try wp_auto)
   -- the iteration over the clone: each key index compacted under the lock
   wp_apply (h3 mvcc.kiPtrT t2 mvcc.kiItemIs mvcc.kiItemLess (mvcc.itemsOfEntries L0) (DFrac.own 1) _
-    (fun i => iprop(ti_ptr ↦ ti ∗ rev_ptr ↦ rev ∗ available_ptr ↦ m ∗
+    (fun i => iprop(ti_ptr ↦ ti ∗ rev_ptr ↦ rev ∗ available_ptr ↦ m ∗ del_ptr ↦ dm ∗
+      (∃ D : GMap BucketKey Unit, ownMap dm (DFrac.own 1) D) ∗
       ghostVar γ.cmp (1 : Qp).half (sint.Z rev, (L0.drop i).map Prod.fst) ∗
       ∃ A : GMap Revision Unit, ownMap m (DFrac.own 1) A ∗
         ⌜∀ r, (A.lookup (mvcc.revVal r)).isSome ↔
           ∃ z ∈ L0.take i, mvcc.kiAvail (W64 (sint.Z rev)) (mvcc.kiOfKey (mvcc.evsOf log) z.2.1) = some r⌝))
     iprop(False))
-    $$ [Ht2 ti rev available Hcmp Hm] as ⟨Ht2, Hpost⟩
+    $$ [Ht2 ti rev available del Hdm Hcmp Hm] as ⟨Ht2, Hpost⟩
   · isplitr
     · ipureintro; exact mvcc.kiItemLess_swo
-    iframe Ht2 ti rev available
-    isplitl [Hcmp Hm]
-    · rw [List.drop_zero]
+    iframe Ht2 ti rev available del
+    isplitl [Hdm Hcmp Hm]
+    · isplitl [Hdm]
+      · iexists _; iexact Hdm
+      rw [List.drop_zero]
       iframe Hcmp
       iexists ∅
       iframe Hm
@@ -196,7 +202,7 @@ theorem mvcc.treeIndex.Compact.wp_proof
       simp
     unfold btIterSpec
     iintro %i %p %v %Hv
-    wp_start_folded as ⟨⟨Hti, Hrev, Hav, Hcmp, %A, Hm, %HA⟩, #Hitv⟩
+    wp_start_folded as ⟨⟨Hti, Hrev, Hav, Hdel, ⟨%D, Hdm⟩, Hcmp, %A, Hm, %HA⟩, #Hitv⟩
     -- the item: the clone's `i`-th entry
     unfold mvcc.itemsOfEntries at Hv
     rw [List.getElem?_map] at Hv
@@ -253,8 +259,9 @@ theorem mvcc.treeIndex.Compact.wp_proof
       with ⟨Hz, Hback⟩
     iunfold mvcc.ownEntry at Hz
     icases Hz with ⟨-, %gs, Hzki⟩
-    wp_apply (h4 z.1 gs z.2.2 lg rev m A Hlgnn Hok Hzne) $$ [Hzki Hm] as ⟨%gs', Hzki, Hm⟩
-    · iframe Hzki Hm
+    wp_apply (h4 z.1 gs z.2.2 lg rev m A dm D Hlgnn Hok Hzne) $$ [Hzki Hm Hdm]
+      as ⟨%gs', Hzki, Hm, Hdm⟩
+    · iframe Hzki Hm Hdm
     wp_apply (h5 z.1 gs' (mvcc.kiCompact rev z.2.2) (DFrac.own 1)) $$ [Hzki] as Hzki
     · iframe Hzki
     ispecialize Hback $$ %(z.1, z.2.1, mvcc.kiCompact rev z.2.2) [Hzki]
@@ -336,7 +343,7 @@ theorem mvcc.treeIndex.Compact.wp_proof
       (try wp_auto)
       iapply HΦ
       simp only [↓reduceIte]
-      iframe Hti Hrev Hav Hcmp
+      iframe Hti Hrev Hav Hdel Hdm Hcmp
       iexists _
       iframe Hm
       ipureintro; exact HA'
@@ -407,16 +414,17 @@ theorem mvcc.treeIndex.Compact.wp_proof
       (try wp_auto)
       iapply HΦ
       simp only [↓reduceIte]
-      iframe Hti Hrev Hav Hcmp
+      iframe Hti Hrev Hav Hdel Hdm Hcmp
       iexists _
       iframe Hm
       ipureintro; exact HA'
-  icases Hpost with (%Hf | ⟨Hti, Hrev, Hav, Hcmp, %A, Hm, %HA⟩)
+  icases Hpost with (%Hf | ⟨Hti, Hrev, Hav, Hdel, Hdm, Hcmp, %A, Hm, %HA⟩)
   · exact Hf.elim
   have Hlen : (mvcc.itemsOfEntries L0).length = L0.length := by unfold mvcc.itemsOfEntries; simp
   simp only [Hlen, List.drop_length, List.take_length, List.map_nil] at HA ⊢
   wp_auto
   iapply HΦ
+  iframe Hdm
   iunfold mvcc.idxCompactor
   iframe Hcmp
   iexists A

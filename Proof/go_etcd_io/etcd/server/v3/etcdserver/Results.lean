@@ -918,7 +918,8 @@ read transaction holds, assumed; now proved, `mvcc.keySized_at`, from bbolt's ad
 `Key` bucket, the lock resource's registration right, `N + 2` write-back tokens (`NewStore`
 spends two) and a reader token per reader slot; and, since the merge with the store's compaction
 (unit 5a, 2026-10-13), `NewStore`'s premise on its configuration (`mvcc.batchLimitOk`:
-`0 ≤ CompactionBatchLimit ≤ 2^56`, the backend-compaction stage's scope premise).
+`0 ≤ CompactionBatchLimit ≤ 2^56`, the backend-compaction stage's scope premise; and, pr-nocrash
+etcd#21951, `IndexDrivenCompaction` off: `mvcc.storeCfgOk`).
 The store is never compacted here: `NewStore`'s half of the compaction revision's authority is
 given up (`crevFrozen_alloc`), so its readers are those of a never-compacted store
 (`storeReader`); the backend records no compaction (`bkNoCmp`, `NewStore`'s: D19l (v) (A), D22 S-g),
@@ -952,7 +953,7 @@ theorem server_kv_backend (lg : Loc) (le : GoInterface)
     (hk : ∀ k, backend.dget D mvcc.keyName k = none)
     (hsch : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.schedKeyBytes = none)
     (hfin : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.finKeyBytes = none)
-    (γl : GName) (f : GoFunc) (rd0 : GoFunc) (hcfg : mvcc.batchLimitOk cfg.CompactionBatchLimit')
+    (γl : GName) (f : GoFunc) (rd0 : GoFunc) (hcfg : mvcc.storeCfgOk cfg)
     (hrb : receiptBound GF ≤ 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -1023,7 +1024,7 @@ theorem server_kv_watchable (lg : Loc) (le : GoInterface)
     (hk : ∀ k, backend.dget D mvcc.keyName k = none)
     (hsch : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.schedKeyBytes = none)
     (hfin : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.finKeyBytes = none)
-    (γl : GName) (f : GoFunc) (rd0 : GoFunc) (hcfg : mvcc.batchLimitOk cfg.CompactionBatchLimit')
+    (γl : GName) (f : GoFunc) (rd0 : GoFunc) (hcfg : mvcc.storeCfgOk cfg)
     (hrb : receiptBound GF ≤ 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -1169,7 +1170,7 @@ theorem server_kv_backend_hooks (lg : Loc) (le : GoInterface) (γA : ApplyNames)
     (hk : ∀ k, backend.dget D mvcc.keyName k = none)
     (hsch : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.schedKeyBytes = none)
     (hfin : backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName mvcc.finKeyBytes = none)
-    (γl : GName) (f : GoFunc) (rd0 : GoFunc) (hcfg : mvcc.batchLimitOk cfg.CompactionBatchLimit')
+    (γl : GName) (f : GoFunc) (rd0 : GoFunc) (hcfg : mvcc.storeCfgOk cfg)
     (hrb : receiptBound GF ≤ 2 ^ 48) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗

@@ -257,16 +257,20 @@ theorem mvcc.NewStore.wp_proofR
   ihave %Hlgnn := zapLoggerOk_ne_null lg' $$ Hlz
   -- the configuration's defaults: a zero batch limit is the default's (`1000`), so positive, and
   -- at most `rangeLimitMax` (the premise `batchLimitOk`)
+  -- (pr-nocrash etcd#21951) and the index-driven compaction off (`storeCfgOk`), kept
+  obtain ⟨Hcfg0, Hidc0⟩ := Hcfg0
   wp_join iprop(∃ c : StoreConfig, cfg_ptr ↦ c ∗
-      ⌜0 < sint.Z c.CompactionBatchLimit' ∧ sint.Z c.CompactionBatchLimit' ≤ rangeLimitMax⌝) with [cfg]
+      ⌜(0 < sint.Z c.CompactionBatchLimit' ∧ sint.Z c.CompactionBatchLimit' ≤ rangeLimitMax) ∧
+        c.IndexDrivenCompaction' = false⌝) with [cfg]
     as ⟨%cfg1, cfg, %Hcfg1⟩
-  · iexists _; iframe cfg; ipureintro; simp only; decide
+  · iexists _; iframe cfg; ipureintro; exact ⟨by simp only; decide, Hidc0⟩
   · iexists _; iframe cfg; ipureintro
     have h0 : sint.Z cfg.CompactionBatchLimit' ≠ 0 := by intro h; apply Hif; word
     unfold batchLimitOk at Hcfg0
-    omega
+    exact ⟨by omega, Hidc0⟩
   wp_join iprop(∃ c : StoreConfig, cfg_ptr ↦ c ∗
-      ⌜0 < sint.Z c.CompactionBatchLimit' ∧ sint.Z c.CompactionBatchLimit' ≤ rangeLimitMax⌝) with [cfg]
+      ⌜(0 < sint.Z c.CompactionBatchLimit' ∧ sint.Z c.CompactionBatchLimit' ≤ rangeLimitMax) ∧
+        c.IndexDrivenCompaction' = false⌝) with [cfg]
     as ⟨%cfg2, cfg, %Hcfg2⟩
   · iexists _; iframe cfg; ipureintro; exact Hcfg1
   · iexists _; iframe cfg; ipureintro; exact Hcfg1
@@ -850,7 +854,7 @@ theorem mvcc.NewStore.wp_proofR
       iexists (lease.lessorIface lp), lg', cfg2, hp
       simp only [named]
       iframe #
-      ipureintro; exact ⟨Hcfg2, Hrb0⟩
+      ipureintro; exact ⟨Hcfg2.1, Hcfg2.2, Hrb0⟩
     -- `s.mu`'s resource with the lag
     ihave Hmu' : mvcc.muInvLag (GF := GF) «$r0_ptr» γ r.crev r.finRev $$ [HcmA HcuM HwM]
     · iunfold mvcc.muInvLag

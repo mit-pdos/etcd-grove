@@ -431,7 +431,7 @@ theorem mvcc.keyIndex.wp_doCompact :
 
 theorem mvcc.keyIndex.wp_compact :
     mvcc.keyIndex.compact.spec (GF := GF) (hG := hG) :=
-  mvcc.keyIndex.compact.wp_proof mvcc.keyIndex.wp_isEmpty zap.wp_String zap.Logger.wp_Panic mvcc.keyIndex.wp_doCompact mvcc.generation.wp_isEmpty
+  mvcc.keyIndex.compact.wp_proof mvcc.keyIndex.wp_isEmpty zap.wp_String zap.Logger.wp_Panic mvcc.keyIndex.wp_doCompact mvcc.generation.wp_isEmpty mvcc.wp_newBucketKey
 
 theorem mvcc.treeIndex.wp_Compact [go_etcd_io.etcd.cache.v3.Assumptions] :
     mvcc.treeIndex.Compact.spec (GF := GF) (hG := hG) :=

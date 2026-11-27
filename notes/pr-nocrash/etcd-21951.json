@@ -1,0 +1,20 @@
+{
+  "pr": 21951,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21951",
+  "fork_branch": "pr-21951-nocrash-goose-lean",
+  "start_utc": "2026-11-27T21:47:34Z",
+  "end_utc": "2026-11-27T23:25:00Z",
+  "vm_builds": 36,
+  "vm_build_seconds": 3600,
+  "go_conflicts": 1,
+  "lean_files_changed": 22,
+  "lean_lines_added": 378,
+  "lean_lines_removed": 77,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["etcd_dist.KV_Compact_dist.wp_proof: still true (the server handler's spec it relies on is re-proved over the PR's code; with the gate at its default the compaction pass is unchanged)"],
+  "functions_reproved": ["keyIndex.compact", "treeIndex.Compact", "store.scheduleCompaction", "store.compact", "NewServer (NewServer.spec, NewServerR.spec)", "NewStore (NewStoreR)", "features.NewDefaultServerFeatureGate", "features initializer", "mvccfull runner.open"],
+  "spec_changes": ["mvcc.storeCfgOk (batch limit and IndexDrivenCompaction off) replaces batchLimitOk as the store constructors' premise; isStore gains Hidc", "isFeatureGate: Enabled(IndexDrivenCompaction) answers false; serverFeatures/serverFeatureSpecs gain the feature", "keyIndex.compact.spec takes and returns the owned del map (contents unstated)", "treeIndex.Compact.spec returns (available, del)", "etcdserver Results server_kv_backend/server_kv_watchable/server_kv_backend_hooks take storeCfgOk"],
+  "summary": "Proved. The PR's index-driven compaction is gated by an alpha feature off by default; the deployment's gate is the default one, so the proof carries IndexDrivenCompaction=false from the gate contract into the store invariant and store.compact takes the range-driven branch. keyIndex.compact's new del-map loops and treeIndex.Compact's pair return were re-proved; scheduleCompactionIndexDriven is unverified (untranslated). Full build green, etcd-dist TCB unchanged, statement files unchanged. One Go conflict (feature list)."
+}

@@ -105,7 +105,9 @@ handed back; 2026-10-16, D13a: the etcd server chooses them before `newRaftNode`
   `CompactionBatchLimit` is replaced by the default (1000): a negative one is excluded by the
   premise `0 ≤ cfg.CompactionBatchLimit` (`NewStore` keeps it, and the compaction job would
   loop forever: `nonissues/etcd-compaction-negative-batch-limit.md`), so `isStore`'s limit is
-  positive.
+  positive; and `IndexDrivenCompaction` is off (`storeCfgOk`, pr-nocrash etcd#21951: the job is
+  then `scheduleCompaction`'s pass, the index-driven one, `scheduleCompactionIndexDriven`, being
+  unverified).
 * A quarter of the four fields `store.Restore` writes (`fieldShare`; D22 receiver epochs, S3,
   2026-10-22: until then `isStore` held them `↦□`, and `NewStore` returned the stop channel's,
   `storeStop`): the watchable store's share (`newWatchableStore` keeps it under its `s.mu`), and
@@ -161,7 +163,7 @@ abbrev mvcc.NewStore.spec : Prop :=
     (γi : mvcc.IdxNames) (γok : GName) (M : GMap w64 mvcc.Log) (Perm : Int → IProp GF)
     (R : mvcc.Log) (r : mvcc.CmpRecs) (Ls : List w64)
     (hk : Option val) (Pre Q Post X Y : IProp GF) (dq : DFrac),
-  {{ ⌜mvcc.batchLimitOk cfg.CompactionBatchLimit' ∧ mvcc.restoreLogOk R⌝ ∗
+  {{ ⌜mvcc.storeCfgOk cfg ∧ mvcc.restoreLogOk R⌝ ∗
       -- (premise fixes 6) the logger nil (replaced by `zap.NewNop()`) or a zap logger
       zapLoggerOrNil lg ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗

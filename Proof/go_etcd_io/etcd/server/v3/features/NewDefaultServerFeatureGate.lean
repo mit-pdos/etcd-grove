@@ -42,7 +42,7 @@ theorem serverFeatureSpecs_addCompat [GooseExts] :
 theorem serverFeatures_registered [GooseExts] (f : GoString) (hf : f ∈ serverFeatures) :
     ((serverFeatureSpecs ∪ featuregate.defaultKnown) !! f).isSome := by
   simp only [serverFeatures, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with h|h|h|h|h|h|h|h|h|h <;> subst h <;>
+  rcases hf with h|h|h|h|h|h|h|h|h|h|h <;> subst h <;>
     simp (config := { decide := true }) [serverFeatureSpecs, GMap.lookup_insert_eq_iff]
 
 /-- The gate's features (the server's and featuregate's own) make valid metric labels: ASCII names
@@ -60,6 +60,12 @@ theorem serverGate_featureLabelsOk [GooseExts] :
 theorem gateValue_CompactHashCheck [GooseExts] :
     featuregate.gateValue (serverFeatureSpecs ∪ featuregate.defaultKnown) ∅ go!"CompactHashCheck" =
       false := by
+  simp (config := { decide := true }) [featuregate.gateValue, serverFeatureSpecs,
+    GMap.lookup_insert_eq_iff, featuregate.spec]
+
+theorem gateValue_IndexDrivenCompaction [GooseExts] :
+    featuregate.gateValue (serverFeatureSpecs ∪ featuregate.defaultKnown) ∅
+      go!"IndexDrivenCompaction" = false := by
   simp (config := { decide := true }) [featuregate.gateValue, serverFeatureSpecs,
     GMap.lookup_insert_eq_iff, featuregate.spec]
 
@@ -125,6 +131,7 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
       · iexact Hgate
       iapply HΦ'
       itrivial
+    isplitr
     · iintro !> %Φ'
       imodintro
       iintro - HΦ'
@@ -132,6 +139,16 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
       · iexact Hgate
       iapply HΦ'
       iexact Hm
+    -- (pr-nocrash etcd#21951) `IndexDrivenCompaction` at its default, off
+    · iintro !> %Φ'
+      imodintro
+      iintro - HΦ'
+      wp_apply (wp_Enabled p _ ∅ go!"IndexDrivenCompaction"
+        (Or.inr (serverFeatures_registered _ (by simp [serverFeatures]))))
+      · iexact Hgate
+      rw [gateValue_IndexDrivenCompaction]
+      iapply HΦ'
+      itrivial
   isplitl []
   · unfold featureIs
     iexists _

@@ -34,15 +34,19 @@ it, `reader_avail`, `kiAvail_kiCompact`; a key put after the clone has none, `ke
 The compactor's token is what makes the clone's key indexes stay in the tree until visited (the
 lock's `idxCmpOwn`): two concurrent passes could each delete a key index the other then
 compacts, or delete a key put again in between. The index's count of the log's events
-(`idxNevLb`) is the caller's, beside the certificate (D22 receiver epochs, S1). -/
+(`idxNevLb`) is the caller's, beside the certificate (D22 receiver epochs, S1). (pr-nocrash
+etcd#21951) Also a fresh map of bucket keys, `del` (the revisions compaction drops, for the
+index-driven compaction, which the store's proof does not run: `storeCfgOk`; so its contents are not
+stated). -/
 abbrev mvcc.treeIndex.Compact.spec : Prop :=
   ∀ (ti : Loc) (γ : mvcc.IdxNames) (rev : w64) (log : mvcc.Log) (c : Int),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       mvcc.isTreeIndex ti γ ∗ mvcc.crevLb γ (sint.Z rev) ∗ mvcc.idxCert γ log ∗ mvcc.idxNevLb γ log ∗
       mvcc.idxCompactor γ c ∗ ⌜c ≤ sint.Z rev ∧ 0 ≤ sint.Z rev ∧ sint.Z rev < log.length⌝ }}
     (App (Val (ti @!! go.GoType.PointerType treeIndex.ty @!! go!"Compact")) (Val #rev))
-  {{ (m : GoMap), RET #m; mvcc.idxCompactor γ (sint.Z rev) ∗
-      ∃ A : GMap Revision Unit, ownMap m (DFrac.own 1) A ∗ ⌜mvcc.keepSetIs A log (sint.Z rev)⌝ }}
+  {{ (m dm : GoMap), RET (PairV #m #dm); mvcc.idxCompactor γ (sint.Z rev) ∗
+      (∃ A : GMap Revision Unit, ownMap m (DFrac.own 1) A ∗ ⌜mvcc.keepSetIs A log (sint.Z rev)⌝) ∗
+      ∃ D : GMap BucketKey Unit, ownMap dm (DFrac.own 1) D }}
 
 end spec
 

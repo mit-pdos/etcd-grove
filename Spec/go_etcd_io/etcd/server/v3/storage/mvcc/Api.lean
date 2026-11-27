@@ -991,7 +991,7 @@ abbrev New.spec : Prop :=
       -- (premise fixes 6, D2b) the logger nil (replaced by `zap.NewNop()`) or a zap logger
       zapLoggerOrNil lg ∗
       mvccStorageFor B Pk σ.log σ.crev u ∗
-      ⌜batchLimitOk cfg.CompactionBatchLimit' ∧ MvccReachable σ ∧ σ.pending = none⌝ ∗
+      ⌜storeCfgOk cfg ∧ MvccReachable σ ∧ σ.pending = none⌝ ∗
       lease.lessorRdOf γl ∗ isLessor le γl ∗ lease.rdOwn γl rd0 ∗
       lease.leaseOwn γl Ls ∅ ∗
       ⌜∀ it lid, (pendItems σ.log []).lookup it = some lid →
@@ -1021,7 +1021,7 @@ abbrev NewStore.spec : Prop :=
       -- (premise fixes 6, D2b) the logger nil (replaced by `zap.NewNop()`) or a zap logger
       zapLoggerOrNil lg ∗
       mvccStorageFor B Pk σ.log σ.crev u ∗
-      ⌜batchLimitOk cfg.CompactionBatchLimit' ∧ MvccReachable σ ∧ σ.pending = none⌝ ∗
+      ⌜storeCfgOk cfg ∧ MvccReachable σ ∧ σ.pending = none⌝ ∗
       lease.lessorRdOf γl ∗ isLessor le γl ∗ lease.rdOwn γl rd0 ∗
       lease.leaseOwn γl Ls ∅ ∗
       ⌜∀ it lid, (pendItems σ.log []).lookup it = some lid →
