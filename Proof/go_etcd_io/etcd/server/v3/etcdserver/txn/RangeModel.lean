@@ -9,7 +9,8 @@ relates it to the client model's `rangeSel`/`rangeKvsOk` (`InvEtcd.lean`).
 
 * **The limit mvcc reads with** (`rangeLimitOf`, `rangeLimit`): the request's limit plus one
   when it is positive and below `MaxInt64`, the ordering is the default (`isDefaultOrd` of the
-  request's raw target and order) and there is no revision filter; else no limit (`0`).
+  request's target and adjusted order, `rangeSortOrderOf`: etcd-io/etcd#22615) and there is no
+  revision filter; else no limit (`0`).
 * **What mvcc reads** (`kvRead`): with `FastKeysOnly` (`fastKeysOnly`: keys-only and not sorted
   by value) a key-value without its value *and its lease* (mvcc's `kvPtrIs false`): the
   server's keys-only responses carry lease `0` unless sorted by value.
@@ -22,12 +23,14 @@ relates it to the client model's `rangeSel`/`rangeKvsOk` (`InvEtcd.lean`).
   more remained, values dropped if keys-only.
 
 **Where the server and the client model differ** (`srvRangeOk_rangeKvsOk`): (1) a fast keys-only
-response's key-values have lease `0` (`leaseZ`); (2) a sort by a target other than the key with
-no order (`SortOrder = NONE`: the server sorts ascending) and a positive limit (no revision
-filter) sorts only the first `limit + 1` keys of the range, since `rangeLimit` tests the
-request's raw order (`IsDefaultOrdering(target, NONE)` is true) while `sortRangeResults` tests
-the adjusted one (`cutEarly`): the response is not the first `limit` of the sorted range
-(`issues/etcd-range-sort-none-limit.md`). Outside these, the response is `rangeKvsOk` of `rangeSel`.
+response's key-values have lease `0` (`leaseZ`); (2) a sort cut early by the limit (`cutEarly`):
+before etcd-io/etcd#22615, a sort by a target other than the key with no order (`SortOrder =
+NONE`: the server sorts ascending) and a positive limit (no revision filter) sorted only the first
+`limit + 1` keys of the range, since `rangeLimit` tested the request's raw order while
+`sortRangeResults` tested the adjusted one (`issues/etcd-range-sort-none-limit.md`). With the PR
+both test the adjusted order (`rangeSortOrder`), and no request is cut early (`not_cutEarly`); the
+premises `¬ cutEarly` stay, now always true. Outside (1), the response is `rangeKvsOk` of
+`rangeSel`.
 
 **The sort's premises**: `sort.Sort`'s axiom wants at most `2 ^ 62` elements and a strict weak
 order; the comparators `(a - b) < 0` on versions and revisions are the signed order only for
@@ -85,11 +88,69 @@ def hasRevFilters (o : OpFull) : Bool :=
   decide (o.base.minModRev ≠ W64 0 ∨ o.base.maxModRev ≠ W64 0 ∨
     o.base.minCreateRev ≠ W64 0 ∨ o.base.maxCreateRev ≠ W64 0)
 
-/-- `rangeLimit(r)`: the limit `executeRange` reads with: none (`0`) if the ordering is not the
-default or there is a revision filter; one more than the request's (to tell `More`) if it is
+/-- `rangeSortOrder(r)`: the order the server sorts by, ascending for a target other than the key
+with no order (`NONE`). Simp-unfolded, so that a `simp [rangeLimitOf]` on a concrete request sees
+through it. -/
+@[simp] def rangeSortOrderOf (o : OpFull) : w64 :=
+  if o.sortTarget ≠ W64 0 ∧ o.sortOrder = W64 0 then W64 1 else o.sortOrder
+
+/-- `rangeSortOrderOf` of a request's sign-extended fields is the sign-extended adjusted order. -/
+theorem rangeSortOrderOf_sext (o : OpFull) (target order : w32)
+    (ht : o.sortTarget = W64 (sint.Z target)) (ho : o.sortOrder = W64 (sint.Z order)) :
+    rangeSortOrderOf o =
+      W64 (sint.Z (if target ≠ W32 0 ∧ order = W32 0 then W32 1 else order)) := by
+  unfold rangeSortOrderOf
+  rw [ht, ho]
+  have et := sext32_eq target 0 (by omega) (by omega)
+  have eo := sext32_eq order 0 (by omega) (by omega)
+  by_cases hc : target ≠ W32 0 ∧ order = W32 0
+  · have hc' : W64 (sint.Z target) ≠ W64 0 ∧ W64 (sint.Z order) = W64 0 :=
+      ⟨fun h => hc.1 (et.1 h), eo.2 hc.2⟩
+    simp only [hc, hc', ne_eq, not_false_eq_true, and_self, ↓reduceIte]
+    rfl
+  · have hc' : ¬ (W64 (sint.Z target) ≠ W64 0 ∧ W64 (sint.Z order) = W64 0) :=
+      fun h => hc ⟨fun h' => h.1 (et.2 h'), eo.1 h.2⟩
+    simp only [hc, hc', ↓reduceIte]
+
+/-- A sign-extended `int32` truncated back. -/
+theorem trunc_sext32 (x : w32) : W32 (sint.Z (W64 (sint.Z x))) = x := by
+  have h : sint.Z (W64 (sint.Z x)) = sint.Z x := by word
+  rw [h]
+  apply BitVec.eq_of_toInt_eq
+  have : sint.Z (W32 (sint.Z x)) = sint.Z x := by word
+  unfold sint.Z at this
+  exact this
+
+/-- `rangeSortOrder`'s result (`int32`) for a request's sign-extended fields. -/
+theorem rangeSortOrderOf_w32 (o : OpFull) (target order : w32)
+    (ht : o.sortTarget = W64 (sint.Z target)) (ho : o.sortOrder = W64 (sint.Z order)) :
+    W32 (sint.Z (rangeSortOrderOf o)) =
+      (if target ≠ W32 0 ∧ order = W32 0 then W32 1 else order) := by
+  rw [rangeSortOrderOf_sext o target order ht ho, trunc_sext32]
+
+/-- The default ordering of the adjusted order is the default ordering of the raw one (the
+adjusted order differs only for a target other than the key, where `ASCEND` is no default). -/
+theorem isDefaultOrd_rangeSortOrderOf (o : OpFull)
+    (h : isDefaultOrd o.sortTarget (rangeSortOrderOf o) = true) :
+    rangeSortOrderOf o = o.sortOrder ∧ isDefaultOrd o.sortTarget o.sortOrder = true := by
+  unfold rangeSortOrderOf at h ⊢
+  by_cases hc : o.sortTarget ≠ W64 0 ∧ o.sortOrder = W64 0
+  · exfalso
+    simp only [hc, ne_eq, not_false_eq_true, and_self, ↓reduceIte] at h
+    unfold isDefaultOrd at h
+    simp only [decide_eq_true_eq] at h
+    rcases h with h | ⟨h, -⟩
+    · exact absurd h (by decide)
+    · exact hc.1 h
+  · simp only [hc, ↓reduceIte] at h ⊢
+    exact ⟨trivial, h⟩
+
+/-- `rangeLimit(r)`: the limit `executeRange` reads with: none (`0`) if the ordering (of the
+adjusted order) is not the default or there is a revision filter; one more than the request's (to tell `More`) if it is
 positive and below `MaxInt64`. -/
 def rangeLimitOf (o : OpFull) : w64 :=
-  let l := if isDefaultOrd o.sortTarget o.sortOrder = false ∨ hasRevFilters o = true then W64 0
+  let l := if isDefaultOrd o.sortTarget (rangeSortOrderOf o) = false ∨ hasRevFilters o = true
+    then W64 0
     else o.base.limit
   if 0 < sint.Z l ∧ sint.Z l < 2 ^ 63 - 1 then l + W64 1 else l
 
@@ -558,12 +619,13 @@ theorem rangeLimitOf_pos (o : OpFull) (h : 0 < sint.Z (rangeLimitOf o)) :
         (sint.Z (rangeLimitOf o) = sint.Z o.base.limit ∧ sint.Z o.base.limit = 2 ^ 63 - 1)) := by
   unfold rangeLimitOf at h ⊢
   simp only at h ⊢
-  by_cases hc : isDefaultOrd o.sortTarget o.sortOrder = false ∨ hasRevFilters o = true
+  by_cases hc : isDefaultOrd o.sortTarget (rangeSortOrderOf o) = false ∨ hasRevFilters o = true
   · simp only [hc, ↓reduceIte] at h
     exfalso
     split at h <;> word
-  · have hd : isDefaultOrd o.sortTarget o.sortOrder = true := by
-      cases h' : isDefaultOrd o.sortTarget o.sortOrder <;> simp_all
+  · have hd' : isDefaultOrd o.sortTarget (rangeSortOrderOf o) = true := by
+      cases h' : isDefaultOrd o.sortTarget (rangeSortOrderOf o) <;> simp_all
+    have hd := (isDefaultOrd_rangeSortOrderOf o hd').2
     have hn : hasRevFilters o = false := by cases h' : hasRevFilters o <;> simp_all
     simp only [hc, ↓reduceIte] at h ⊢
     refine ⟨hd, hn, ?_⟩
@@ -576,6 +638,25 @@ theorem rangeLimitOf_pos (o : OpFull) (h : 0 < sint.Z (rangeLimitOf o)) :
       refine ⟨h, Or.inr ?_⟩
       simp only [hl, ↓reduceIte]
       refine ⟨?_, ?_⟩ <;> (first | trivial | rfl | word)
+
+/-- **No sort is cut early** (etcd-io/etcd#22615): a sort (`effSortOrder` `1` or `2`) is off the
+default ordering of the adjusted order, so mvcc reads with no limit. -/
+theorem not_cutEarly (o : OpFull) : ¬ cutEarly o := by
+  rintro ⟨he, hl⟩
+  unfold rangeLimitOf at hl
+  simp only at hl
+  by_cases hc : isDefaultOrd o.sortTarget (rangeSortOrderOf o) = false ∨ hasRevFilters o = true
+  · simp only [hc, ↓reduceIte] at hl
+    split at hl <;> word
+  · have hd : isDefaultOrd o.sortTarget (rangeSortOrderOf o) = true := by
+      cases h' : isDefaultOrd o.sortTarget (rangeSortOrderOf o) <;> simp_all
+    unfold isDefaultOrd rangeSortOrderOf at hd
+    unfold OpFull.effSortOrder at he
+    cases hs : o.base.sortSet
+    · simp [hs] at he
+    · simp only [hs, Bool.true_eq_false, ↓reduceIte] at he
+      by_cases a : o.sortOrder = W64 0 <;> by_cases b : o.sortTarget = W64 0 <;>
+        by_cases c : o.sortOrder = W64 1 <;> simp_all
 
 theorem srvTrunc_map (o : OpFull) (f : EtcdKv → EtcdKv) (L : List EtcdKv) :
     srvTrunc o (L.map f) = (srvTrunc o L).map f := by

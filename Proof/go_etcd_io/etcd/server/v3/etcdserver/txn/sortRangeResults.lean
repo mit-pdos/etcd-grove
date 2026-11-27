@@ -11,6 +11,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.sortRangeResults
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.IsDefaultOrdering
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.rangeSortOrder
 public import Spec.sort.Sort
 public import Spec.sort.Reverse
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.kvSort__Len
@@ -203,6 +204,7 @@ theorem txn.swo_flip {E : Type} {R : E → E → Prop} (h : slices.StrictWeakOrd
 
 theorem txn.sortRangeResults.wp_proof
     (hIsDef : txn.IsDefaultOrdering.spec (GF := GF) (hG := hG))
+    (hRSO : txn.rangeSortOrder.spec (GF := GF) (hG := hG))
     (hSort : sort.«Sort».spec (GF := GF) (hG := hG))
     (hRev : sort.Reverse.spec (GF := GF) (hG := hG))
     (hLen : txn.kvSort.Len.spec (GF := GF) (hG := hG))
@@ -222,18 +224,14 @@ theorem txn.sortRangeResults.wp_proof
   icases Hrr with ⟨%sl, %l, %Hl, Hrr, Hsl⟩
   iunfold txn.kvsOwnAt at Hsl
   icases Hsl with ⟨Hs, Hkv⟩
+  have ht0 : o.sortTarget = W64 (sint.Z target) := by subst Ho; rfl
+  have ho0 : o.sortOrder = W64 (sint.Z order) := by subst Ho; rfl
   wp_auto
-  wp_join iprop(∃ so : w32, sortOrder_ptr ↦ so ∗
-      ⌜so = if target ≠ W32 0 ∧ order = W32 0 then W32 1 else order⌝) with [sortOrder]
-    as ⟨%so, sortOrder, %Hso⟩
-  · iexists order; iframe; ipureintro; simp
-  · wp_if_destruct
-    · isplitl []
-      · ipureintro; trivial
-      iexists (W32 1); iframe; ipureintro; exact (ite_eq_left ⟨Hif, trivial⟩).symm
-    · isplitl []
-      · ipureintro; trivial
-      iexists order; iframe; ipureintro; exact (ite_eq_right (fun h => Hif h.2)).symm
+  wp_apply (hRSO r o)
+  · iexact Hr
+  rw [txn.rangeSortOrderOf_w32 o target order ht0 ho0]
+  generalize Hso' : (if target ≠ W32 0 ∧ order = W32 0 then W32 1 else order) = so
+  have Hso := Hso'.symm
   wp_apply hIsDef
   have Heff : o.effSortOrder =
       if so = W32 0 ∨ (target = W32 0 ∧ so = W32 1) then W64 0 else W64 (sint.Z so) := by
