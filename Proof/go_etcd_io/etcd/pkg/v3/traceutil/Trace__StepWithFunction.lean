@@ -34,6 +34,8 @@ theorem traceutil.Trace.StepWithFunction.wp_proof
   intro t e f msg fields Q
   wp_start as ⟨Ht, Hf, Hwp⟩
   (try wp_auto)
+  wp_apply wp_with_defer as %defer defer
+  (try wp_auto)
   wp_apply hDis t e $$ [Ht] as Ht
   · iframe #; iframe Ht
   (try wp_auto)
@@ -48,6 +50,10 @@ theorem traceutil.Trace.StepWithFunction.wp_proof
   (try wp_auto)
   wp_apply hStep t e msg fields $$ [Ht Hf] as Ht
   · iframe #; iframe
+  (try wp_auto)
+  -- the deferred `t.enableStep()` (etcd-io/etcd#22948)
+  wp_apply hEn t e $$ [Ht] as Ht
+  · iframe #; iframe Ht
   (try wp_auto)
   iapply HΦ
   iframe HQ

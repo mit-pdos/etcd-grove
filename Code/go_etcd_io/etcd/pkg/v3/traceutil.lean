@@ -410,11 +410,13 @@ noncomputable def Trace.StepWithFunction.impl [GooseExts] [GoGlobalContext] : va
   (Lam "f"
   (Lam "msg"
   (Lam "fields"
-  (Seq (App (Val exceptionDo)
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
   (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (Var "t"))
   (Let "fields" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Field.ty)))) (Var "fields"))
   (Let "msg" (App (Val (GoInstruction (GoAlloc go.string))) (Var "msg"))
   (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "f"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -427,10 +429,16 @@ noncomputable def Trace.StepWithFunction.impl [GooseExts] [GoGlobalContext] : va
   (App (Val doExecute)
   (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false []))))) (Var "f")) (Val #()))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"disableStep"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Val #())))))))))
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"enableStep"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t")))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"disableStep"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Val #()))))))))))
   (Val #()))))))
 
-/-- go: trace.go:159:17 -/
+/-- go: trace.go:160:17 -/
 noncomputable def Trace.AddField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "fields"
@@ -460,7 +468,7 @@ noncomputable def Trace.AddField.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Field.ty))) (Pair (Var "f") (Var "$value")))))))))))))
   (Val #()))))
 
-/-- go: trace.go:167:17 -/
+/-- go: trace.go:168:17 -/
 noncomputable def Trace.IsEmpty.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -477,7 +485,7 @@ noncomputable def Trace.IsEmpty.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- LogIfLong dumps logs if the duration is longer than threshold
 
-    go: trace.go:177:17 -/
+    go: trace.go:178:17 -/
 noncomputable def Trace.LogIfLong.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "threshold"
@@ -501,7 +509,7 @@ noncomputable def Trace.LogIfLong.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- LogAllStepsIfLong dumps all logs if the duration is longer than threshold
 
-    go: trace.go:185:17 -/
+    go: trace.go:186:17 -/
 noncomputable def Trace.LogAllStepsIfLong.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "threshold"
@@ -519,7 +527,7 @@ noncomputable def Trace.LogAllStepsIfLong.impl [GooseExts] [GoGlobalContext] : v
 
 /-- LogWithStepThreshold only dumps step whose duration is longer than step threshold
 
-    go: trace.go:192:17 -/
+    go: trace.go:193:17 -/
 noncomputable def Trace.LogWithStepThreshold.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "threshold"
@@ -549,7 +557,7 @@ noncomputable def Trace.LogWithStepThreshold.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "msg") (Var "$r0")))))))))))))))
   (Val #()))))
 
-/-- go: trace.go:199:17 -/
+/-- go: trace.go:200:17 -/
 noncomputable def Trace.logInfo.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "threshold"
@@ -729,7 +737,7 @@ noncomputable def Trace.logInfo.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "endTime") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (Var "$res1"))))))))
 
-/-- go: trace.go:249:17 -/
+/-- go: trace.go:250:17 -/
 noncomputable def Trace.updateFieldIfExist.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "f"
@@ -773,7 +781,7 @@ noncomputable def Trace.updateFieldIfExist.impl [GooseExts] [GoGlobalContext] : 
 
 /-- disableStep sets the flag to prevent the trace from adding steps
 
-    go: trace.go:260:17 -/
+    go: trace.go:261:17 -/
 noncomputable def Trace.disableStep.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -786,7 +794,7 @@ noncomputable def Trace.disableStep.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- enableStep re-enable the trace to add steps
 
-    go: trace.go:265:17 -/
+    go: trace.go:266:17 -/
 noncomputable def Trace.enableStep.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon

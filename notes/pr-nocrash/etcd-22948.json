@@ -1,0 +1,6 @@
+{"pr": 22948, "outcome": "proved", "branch": "pr-nocrash/etcd-22948", "fork_branch": "pr-22948-nocrash-goose-lean",
+ "start_utc": "2026-11-27T17:16:51Z", "end_utc": "2026-11-27T17:52:00Z", "vm_builds": 2, "vm_build_seconds": 1954,
+ "lean_files_changed": 1, "lean_lines_added": 6, "lean_lines_removed": 0, "go_conflicts": 0,
+ "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "spec_changes": [],
+ "functions_reproved": ["traceutil.Trace.StepWithFunction"],
+ "summary": "PR adds `defer t.enableStep()` to Trace.StepWithFunction; applied cleanly, retranslated (wrapDefer); proof gained wp_with_defer and a second enableStep call (+6 lines), spec unchanged; full build green, etcd-dist TCB check passes."}
