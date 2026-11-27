@@ -44,12 +44,19 @@ theorem snap.New.wp_proof (hNewNop : zap.NewNop.spec (GF := GF) (hG := hG)) :
     · wp_join_done
       iexists lg; iframe
       iapply zapLoggerOrNil_ok _ Hif; iexact Hlg0
+  -- (pr-nocrash etcd#22046) `pendingDBs: make(map[uint64]struct{})`
+  wp_apply (wp_map_make1 (K := w64) (V := Unit) go.uint64 (go.StructType [])) as %mp Hmp
   iStructNamed «$r0»
   ipersist «lg»
   ipersist dir
   ipersist fsyncDir
+  ipersist pendingDBs
+  imod (sync.init_Mutex iprop(∃ m : GMap w64 Unit, ownMap mp (DFrac.own 1) m) ⊤
+    (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter
+      go!"pendingDBsMu" «$r0_ptr»)) $$ pendingDBsMu [Hmp] with #Hmu
+  · inext; iexists _; iexact Hmp
   imodintro
   iapply HΦ
-  unfold isSnapshotter snapshotterRO
+  unfold isSnapshotter snapshotterRO snapPendingRO
   iframe #
   ipureintro; exact hdir

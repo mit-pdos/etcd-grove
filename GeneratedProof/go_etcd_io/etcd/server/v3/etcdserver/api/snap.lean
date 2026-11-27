@@ -7,6 +7,7 @@ public import GeneratedProof.github_com.prometheus.client_golang.prometheus
 public import GeneratedProof.go_etcd_io.raft.v3.raftpb
 public import GeneratedProof.go_uber_org.zap
 public import Perennial.GeneratedProof.io
+public import Perennial.GeneratedProof.sync
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.snap
 
@@ -126,6 +127,8 @@ noncomputable instance Snapshotter_typed_pointsto :
     "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"lg" l) v.lg' dq ∗
     "dir" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"dir" l) v.dir' dq ∗
     "fsyncDir" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"fsyncDir" l) v.fsyncDir' dq ∗
+    "pendingDBsMu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"pendingDBsMu" l) v.pendingDBsMu' dq ∗
+    "pendingDBs" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"pendingDBs" l) v.pendingDBs' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -180,6 +183,38 @@ noncomputable instance Snapshotter_access_store_fsyncDir (l : Loc) (v : go_etcd_
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"fsyncDir" l) v.fsyncDir' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"fsyncDir" l) fsyncDir' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with fsyncDir' := fsyncDir' } : go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Snapshotter_access_load_pendingDBsMu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"pendingDBsMu" l) v.pendingDBsMu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"pendingDBsMu" l) v.pendingDBsMu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Snapshotter_access_store_pendingDBsMu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter) (pendingDBsMu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"pendingDBsMu" l) v.pendingDBsMu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"pendingDBsMu" l) pendingDBsMu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pendingDBsMu' := pendingDBsMu' } : go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Snapshotter_access_load_pendingDBs (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"pendingDBs" l) v.pendingDBs' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"pendingDBs" l) v.pendingDBs' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Snapshotter_access_store_pendingDBs (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter) (pendingDBs' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"pendingDBs" l) v.pendingDBs' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter go!"pendingDBs" l) pendingDBs' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pendingDBs' := pendingDBs' } : go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

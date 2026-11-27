@@ -11,11 +11,14 @@ translate = ["!*", "New", "Message.GetTo", "Message.CloseNotify", "Message.Close
   "snapDBFsyncSec",
   # (mustreg, 2026-11-20) metrics.go's `init.0` (`prometheus.MustRegister` of the metrics), translated:
   # proved by `etc/gen-init.py` over `MustRegister`'s spec with the names' registration rights
-  "init.0"]
+  "init.0",
+  # (pr-nocrash etcd#22046, 2026-11-27) the pending-apply protection's release, which
+  # `storage.OpenSnapshotBackend` now calls after its rename (`sync` for the struct's mutex)
+  "Snapshotter.ReleaseDBSnapshot"]
 imports = ["!*", "errors", "io", "github.com/prometheus/client_golang/prometheus",
   "go.etcd.io/raft/v3/raftpb",
   # (claim #34 stage 4) `New`'s `zap.NewNop`
-  "go.uber.org/zap"]
+  "go.uber.org/zap", "sync"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

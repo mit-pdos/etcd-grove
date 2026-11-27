@@ -8,6 +8,7 @@ public import Perennial.Proof.io.Base
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap
 public import SpecPlan.Spec.PkgInit.go_etcd_io.raft.v3.raftpb
 public import SpecPlan.Spec.PkgInit.github_com.prometheus.client_golang.prometheus
+public import Perennial.Proof.sync.Base
 
 @[expose] public section
 noncomputable section

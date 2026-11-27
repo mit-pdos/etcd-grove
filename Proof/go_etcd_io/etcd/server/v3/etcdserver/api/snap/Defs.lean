@@ -41,6 +41,7 @@ public import Proof.go_etcd_io.etcd.server.v3.config.Defs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Hex16
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvSnapshot
 public import Proof.go_etcd_io.raft.v3.InvPb
+public import Perennial.Proof.sync.Base
 
 @[expose] public section
 
@@ -150,13 +151,31 @@ def snapshotterRO (ss : Loc) : IProp GF :=
 instance snapshotterRO_persistent (ss : Loc) : Persistent (snapshotterRO (GF := GF) ss) := by
   unfold snapshotterRO; infer_instance
 
+/-- **`ss`'s pending-apply set, under its lock** (pr-nocrash etcd#22046, 2026-11-27: the PR's
+`pendingDBsMu`/`pendingDBs` fields): the `pendingDBs` field holds, read-only, the map `snap.New`
+makes (`make(map[uint64]struct{})`, `snapshotter.go`), which nothing reassigns (the field is
+unexported, and the package writes it nowhere else); the map itself is the lock `pendingDBsMu`'s
+(`markPendingDB`, `isPendingDB` and `ReleaseDBSnapshot`, `db.go`, take the lock around their
+access, and nothing else touches it). The set's contents matter to no spec: a pending index only
+keeps `ReleaseSnapDBs` from removing a file, and that function's spec promises no removal. -/
+def snapPendingRO (ss : Loc) : IProp GF :=
+  iprop(∃ mp : Loc,
+    structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter
+      go!"pendingDBs" ss ↦□ mp ∗
+    sync.isMutex (structFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter
+      go!"pendingDBsMu" ss) iprop(∃ m : GMap w64 Unit, ownMap mp (DFrac.own 1) m))
+
+instance snapPendingRO_persistent (ss : Loc) : Persistent (snapPendingRO (GF := GF) ss) := by
+  unfold snapPendingRO; infer_instance
+
 /-- **`ss` is a snapshotter of the directory `sd`** (persistent; see the file header): its `dir`
 field `sd` (wal-link, 2026-11-19), a snapshot directory of etcd's (`cfg.SnapDir()` of some data
 directory: `bootstrapSnapshot`'s `snap.New(cfg.Logger, cfg.SnapDir())`, the only snapshotter etcd
-makes, `server/etcdserver/bootstrap.go:252`), its logger a zap logger (`zapLoggerOk`; premise fixes 6:
+makes, `server/etcdserver/bootstrap.go:252`), its pending-apply set under its lock (`snapPendingRO`;
+pr-nocrash etcd#22046, 2026-11-27), its logger a zap logger (`zapLoggerOk`; premise fixes 6:
 `SaveDBFrom` logs through it; `snap.New(lg, dir)` stores `lg`, nil replaced by `zap.NewNop()`). -/
 def isSnapshotter (ss : Loc) (sd : GoString) : IProp GF :=
-  iprop(□ snapshotterRO ss ∗ snapDirAddr ss ↦□ sd ∗ ⌜∃ dd, sd = config.snapDirOf dd⌝ ∗
+  iprop(□ snapshotterRO ss ∗ □ snapPendingRO ss ∗ snapDirAddr ss ↦□ sd ∗ ⌜∃ dd, sd = config.snapDirOf dd⌝ ∗
     ∃ lg : Loc, snapLgAddr ss ↦□ lg ∗ zapLoggerOk lg)
 
 /-- **The snapshotter `ss`'s directory reads** (opaque, a named premise about the program's

@@ -7,6 +7,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend
 public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__DBFilePath
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__ReleaseDBSnapshot
 public import Spec.fmt.Errorf
 public import Spec.os.Rename
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__BackendPath
@@ -50,7 +51,8 @@ theorem storage.OpenSnapshotBackend.wp_proof
     (wp_Errorf : EtcdGrove.fmt.Errorf.spec (GF := GF) (hG := hG))
     (wp_Rename : os.Rename.spec (GF := GF) (hG := hG))
     (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
-    (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG)) :
+    (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG))
+    (wp_ReleaseDBSnapshot : snap.Snapshotter.ReleaseDBSnapshot.spec (GF := GF) (hG := hG)) :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) := by
   intro _ _ cfg ss sn mp hk dq dq' md P D W Pk K γo R' hdd
   wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre⟩
@@ -75,6 +77,11 @@ theorem storage.OpenSnapshotBackend.wp_proof
     wp_apply (wp_Rename _ _ _ _ hpar) $$ [$Hf $Hpo] as %err2 ⟨%Hr, Hf, -⟩
     subst Hr
     wp_auto
+    -- (pr-nocrash etcd#22046) the file consumed: its pending-apply protection dropped
+    wp_apply wp_GetIndex $$ [$Hraftpb $Hsm] as Hsm
+    ihave #Hsnap : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap $$ []
+    · iPkgInit
+    wp_apply wp_ReleaseDBSnapshot $$ [$Hsnap $Hss]
     ihave Hf := backend.fileAt_fileHolds _ _ $$ Hf
     wp_apply wp_OpenBackend cfg _ P D W Pk K $$ [$Hpkg $Hf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hpo⟩
     iapply HΦ

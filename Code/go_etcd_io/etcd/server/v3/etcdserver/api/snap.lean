@@ -6,6 +6,7 @@ public import Perennial.Code.io
 public import Code.go_uber_org.zap
 public import Code.go_etcd_io.raft.v3.raftpb
 public import Code.github_com.prometheus.client_golang.prometheus
+public import Perennial.Code.sync
 public import Perennial.Golang.Defn
 
 @[expose] public section
@@ -64,6 +65,36 @@ noncomputable def init.«0» [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def New [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/snap.New"
+
+/-- ReleaseDBSnapshot removes the pending-apply protection from the snapshot
+    database file with the given id. It must be called once the file has been
+    consumed by the apply path, so that ReleaseSnapDBs can clean up any file
+    that is left behind (for example when the same snapshot db is received
+    again).
+
+    go: db.go:123:23 -/
+noncomputable def Snapshotter.ReleaseDBSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "id"
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Snapshotter.ty)))) (Var "s"))
+  (Let "id" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "id"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.uint64 (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef Snapshotter.ty go!"pendingDBs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Snapshotter.ty)))) (Var "s"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "id"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.delete [(go.GoType.MapType go.uint64 (go.GoType.StructType []))]))) (Val #())) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Snapshotter.ty go!"pendingDBsMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Snapshotter.ty)))) (Var "s"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Snapshotter.ty go!"pendingDBsMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Snapshotter.ty)))) (Var "s")))) (Val #()))))))))
+  (Val #()))))
 
 /-- CloseNotify returns a channel that receives a single value
     when the message sent is finished. true indicates the sent
@@ -144,7 +175,7 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.MustRegister []))) (Val #())) (Var "$a0"))))))
   (Val #())))
 
-/-- go: snapshotter.go:34:6 -/
+/-- go: snapshotter.go:45:6 -/
 noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "dir"
@@ -156,7 +187,8 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoAlloc Snapshotter.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "dir"))
   (Let "$v2" (App (Val (GoInstruction (FuncResolve fsyncSnapDir []))) (Val #()))
-  (App (Val (GoInstruction (CompositeLiteral Snapshotter.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"dir")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"fsyncDir")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [go.string] false [go.error])) (Var "$v2")))]))))))
+  (Let "$v3" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.uint64 (go.GoType.StructType []))]))) (Val #())) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral Snapshotter.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"dir")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"fsyncDir")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [go.string] false [go.error])) (Var "$v2"))), (KeyedElement (some (KeyField go!"pendingDBs")) (ElementExpression (go.GoType.MapType go.uint64 (go.GoType.StructType [])) (Var "$v3")))])))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -171,7 +203,7 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Snapshotter.ty)))) (Var "$res0"))))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap where
-  pkgImportedPkgs := [pkg_id.errors, pkg_id.io, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.raft.v3.raftpb, pkg_id.github_com.prometheus.client_golang.prometheus]
+  pkgImportedPkgs := [pkg_id.errors, pkg_id.io, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.raft.v3.raftpb, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.sync]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -179,6 +211,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -273,6 +306,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.prometheus.client_golang.prometheus.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val (go.GlobalAlloc ErrNoDBSnapshot go.error)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc snapMarshallingSec _root_.Perennial.github_com.prometheus.client_golang.prometheus.Histogram.ty)) (Val #()))))))
@@ -353,14 +388,18 @@ structure Snapshotter [GooseExts] where
   lg' : Loc
   dir' : GoString
   fsyncDir' : GoFunc
+  pendingDBsMu' : _root_.Perennial.sync.Mutex
+  pendingDBs' : GoMap
 
 noncomputable instance Snapshotter.zero_val [GooseExts] : ZeroVal Snapshotter :=
-  ⟨Snapshotter.mk zeroValDef zeroValDef zeroValDef⟩
+  ⟨Snapshotter.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Snapshotter.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"lg" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)),
 (go.field_decl.FieldDecl go!"dir" go.string),
-(go.field_decl.FieldDecl go!"fsyncDir" (go.GoType.FunctionType (go.signature.Signature [go.string] false [go.error])))]
+(go.field_decl.FieldDecl go!"fsyncDir" (go.GoType.FunctionType (go.signature.Signature [go.string] false [go.error]))),
+(go.field_decl.FieldDecl go!"pendingDBsMu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"pendingDBs" (go.GoType.MapType go.uint64 (go.GoType.StructType [])))]
 
 @[irreducible] noncomputable def Snapshotter.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Snapshotter.fieldsUnsealed
@@ -381,8 +420,13 @@ class Snapshotter.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   set_dir : ∀ (x : Snapshotter) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Snapshotter.underlying go!"dir") (PairV #x #y) (Val #(({ x with dir' := y } : Snapshotter)))
   get_fsyncDir : ∀ (x : Snapshotter), go.IsGoStepPureDetTagged under (StructFieldGet Snapshotter.underlying go!"fsyncDir") #x (Val #(x.fsyncDir'))
   set_fsyncDir : ∀ (x : Snapshotter) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet Snapshotter.underlying go!"fsyncDir") (PairV #x #y) (Val #(({ x with fsyncDir' := y } : Snapshotter)))
+  get_pendingDBsMu : ∀ (x : Snapshotter), go.IsGoStepPureDetTagged under (StructFieldGet Snapshotter.underlying go!"pendingDBsMu") #x (Val #(x.pendingDBsMu'))
+  set_pendingDBsMu : ∀ (x : Snapshotter) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet Snapshotter.underlying go!"pendingDBsMu") (PairV #x #y) (Val #(({ x with pendingDBsMu' := y } : Snapshotter)))
+  get_pendingDBs : ∀ (x : Snapshotter), go.IsGoStepPureDetTagged under (StructFieldGet Snapshotter.underlying go!"pendingDBs") #x (Val #(x.pendingDBs'))
+  set_pendingDBs : ∀ (x : Snapshotter) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet Snapshotter.underlying go!"pendingDBs") (PairV #x #y) (Val #(({ x with pendingDBs' := y } : Snapshotter)))
   method_set : go.MethodSetIs Snapshotter.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Snapshotter.ty) [(go!"DBFilePath", (some (go.signature.Signature [go.uint64] false [go.string, go.error]))), (go!"ReleaseSnapDBs", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)] false [go.error]))), (go!"SaveDBFrom", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, go.uint64] false [go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/snap.dbFilePath", (some (go.signature.Signature [go.uint64] false [go.string])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Snapshotter.ty) [(go!"DBFilePath", (some (go.signature.Signature [go.uint64] false [go.string, go.error]))), (go!"ReleaseDBSnapshot", (some (go.signature.Signature [go.uint64] false []))), (go!"ReleaseSnapDBs", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)] false [go.error]))), (go!"SaveDBFrom", (some (go.signature.Signature [_root_.Perennial.io.Reader.ty, go.uint64] false [go.int64, go.error]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/snap.dbFilePath", (some (go.signature.Signature [go.uint64] false [go.string]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/snap.isPendingDB", (some (go.signature.Signature [go.uint64] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/snap.markPendingDB", (some (go.signature.Signature [go.uint64] false [])))]
+  ptr_ReleaseDBSnapshot_unfold : MethodUnfold (go.GoType.PointerType Snapshotter.ty) go!"ReleaseDBSnapshot" Snapshotter.ReleaseDBSnapshot.impl
 
 attribute [instance] Snapshotter.TypeAssumptions.type_repr
   Snapshotter.TypeAssumptions.underlying
@@ -392,8 +436,13 @@ attribute [instance] Snapshotter.TypeAssumptions.type_repr
   Snapshotter.TypeAssumptions.set_dir
   Snapshotter.TypeAssumptions.get_fsyncDir
   Snapshotter.TypeAssumptions.set_fsyncDir
+  Snapshotter.TypeAssumptions.get_pendingDBsMu
+  Snapshotter.TypeAssumptions.set_pendingDBsMu
+  Snapshotter.TypeAssumptions.get_pendingDBs
+  Snapshotter.TypeAssumptions.set_pendingDBs
   Snapshotter.TypeAssumptions.method_set
   Snapshotter.TypeAssumptions.ptr_method_set
+  Snapshotter.TypeAssumptions.ptr_ReleaseDBSnapshot_unfold
 
 class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   Message_instance : Message.TypeAssumptions
@@ -405,6 +454,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
   import_raftpb_Assumption : _root_.Perennial.go_etcd_io.raft.v3.raftpb.Assumptions
   import_prometheus_Assumption : _root_.Perennial.github_com.prometheus.client_golang.prometheus.Assumptions
+  import_sync_Assumption : _root_.Perennial.sync.Assumptions
 
 attribute [instance] Assumptions.Message_instance
   Assumptions.Snapshotter_instance
@@ -415,6 +465,7 @@ attribute [instance] Assumptions.Message_instance
   Assumptions.import_zap_Assumption
   Assumptions.import_raftpb_Assumption
   Assumptions.import_prometheus_Assumption
+  Assumptions.import_sync_Assumption
 
 end go_etcd_io.etcd.server.v3.etcdserver.api.snap
 

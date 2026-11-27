@@ -1010,6 +1010,9 @@ snap_Snapshotter__DBFilePath:
 # (claim #34, 2026-11-23) the snapshotter's constructor, proved (`snapshotterRO` defined, the
 # `fsyncDir` field: axiom review in notes/axiom-review/)
 snap_New: zap_NewNop
+# (pr-nocrash etcd#22046, 2026-11-27) the pending-apply protection's release (db.go), with its body:
+# `OpenSnapshotBackend` calls it after its rename
+snap_Snapshotter__ReleaseDBSnapshot: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock
 os_Rename:
 # (bkarea, 2026-11-22) `BackendPath` proved over `datadir` (translated with its bodies) and
 # `filepath.Join` (the part's translation, proved; the WAL's Link links it in its own namespace)
@@ -1029,7 +1032,7 @@ datadir_ToSnapDir: filepath_Join datadir_ToMemberDir
 datadir_ToBackendFileName: filepath_Join datadir_ToSnapDir
 config_ServerConfig__BackendPath: datadir_ToBackendFileName
 storage_OpenBackend:
-storage_OpenSnapshotBackend: SnapshotMetadata__GetIndex snap_Snapshotter__DBFilePath fmt_Errorf os_Rename config_ServerConfig__BackendPath storage_OpenBackend
+storage_OpenSnapshotBackend: SnapshotMetadata__GetIndex snap_Snapshotter__DBFilePath fmt_Errorf os_Rename config_ServerConfig__BackendPath storage_OpenBackend snap_Snapshotter__ReleaseDBSnapshot
 # (D22 S-h, 2026-10-20) the merged snapshot's sender (snapshot_merge.go, server.go; InvSnapSend.lean,
 # SnapSendBranch.lean): `newSnapshotReaderCloser`, `createMergedSnapshotMessage`
 # and `sendMergedSnap` with their bodies; the trust boundary: `io.Pipe` and its writer's
