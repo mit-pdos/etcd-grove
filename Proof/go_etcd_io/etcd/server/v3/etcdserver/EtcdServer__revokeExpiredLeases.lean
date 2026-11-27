@@ -5,8 +5,9 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__revokeExpiredLea
 The thread levels (`RevokeCtx.lean`'s header): the caller lends level 1 to the round's `GoAttach`
 and borrows the outer pool `B` with level 2 for its `wgMu` slot. The outer goroutine (levels 1–3
 of its token) borrows `raftPool` with level 1 for `Logger()`, `B` with level 2 for its loop
-(`wgMu` for its `GoAttach`es, the read loop's lock for `ensureLeadership`), and gives
-`ensureLeadership` level 3; it lends level 1 to each inner `GoAttach`. An inner goroutine borrows
+(`wgMu` for its `GoAttach`es, the read loop's lock for `confirmLeadership`), and keeps level 3
+(`ensureLeadership` took it until etcd-io/etcd#22850, which calls `confirmLeadership`, reading no tick,
+instead); it lends level 1 to each inner `GoAttach`. An inner goroutine borrows
 the inner pool `I` with level 1 (`leadTimeMu`, `E.RD`: `WithRoot` and `LeaseRevoke`). The channel
 `c` (capacity `maxPendingRevokes`) only bounds the pending revocations: a bag of `()` with `True`.
 The error `LeaseRevoke` returns is only passed to `zap.Error` (no `fmt.Errorf` here).
@@ -16,7 +17,7 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLeases
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__GoAttach
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ensureLeadership
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__confirmLeadership
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRevoke
 public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__WithRoot
@@ -53,7 +54,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 theorem EtcdServer.revokeExpiredLeases.wp_proof
     (hGA : EtcdServer.GoAttach.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
-    (hEL : EtcdServer.ensureLeadership.spec (GF := GF) (hG := hG))
+    (hCL : EtcdServer.confirmLeadership.spec (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLR : EtcdServer.LeaseRevoke.spec (GF := GF) (hG := hG))
     (hWR : auth.authStore.WithRoot.spec (GF := GF) (hG := hG))
@@ -122,10 +123,9 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
     wp_apply hLg s v.lg $$ [Glr] as ⟨#Hl, Glr⟩
     · iframe #; iframe Glr
     (try wp_auto)
-    wp_apply hEL s E ρ γr 3 $$ [Glr Grdr G3] as %b ⟨Glr, Grdr, G3⟩
+    wp_apply hCL s E ρ γr $$ [Glr Grdr] as %b ⟨Glr, Grdr⟩
     · rw [hoff, isServerReqM_false, isServerReadM_false]
-      iframe #; iframe Glr Grdr G3
-      ipureintro; left; rfl
+      iframe #; iframe Glr Grdr
     imod raftLoanL_giveBack (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [GloanR Glr]
       with G1
     · iframe

@@ -212,6 +212,9 @@ translate = ["!*",
   # over `isActive` (the latest tick under `tickMu`'s read lock) and `raftStatus` (raft's
   # `Node.Status`); until then a names-only contract (the lease-renew plan's C2)
   "EtcdServer.ensureLeadership", "EtcdServer.isActive", "EtcdServer.raftStatus",
+  # (pr-nocrash/etcd-22850) the read-index half of `ensureLeadership`, which etcd-io/etcd#22850 moves
+  # into its own function for `revokeExpiredLeases`
+  "EtcdServer.confirmLeadership",
   # (prove-ps2-srv, 2026-11-22) the tick advance goroutine `Start` attaches (`adjustTicks`, with the
   # duration's formatting `tickToDur`): until then a names-only axiom
   "EtcdServer.adjustTicks", "tickToDur",
