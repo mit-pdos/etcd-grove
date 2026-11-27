@@ -103,6 +103,7 @@ private theorem restore_of_storage
     (hLSR : backend.backend.LockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUSR : backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hDelC : backend.batchTxBuffered.UnsafeDeleteForCompaction.spec (GF := GF) (hG := hG))
     (hrb : receiptBound GF ≤ 2 ^ 48)
     (B' : MvccStorage) (Pk' : IProp GF) (L : Log) (c : Int) (u : Bool) (s : Loc) (γ : StoreNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -166,7 +167,7 @@ private theorem restore_of_storage
     rw [hfx]
     iintro Hfix
     ihave HbkTR := storeBackendTR_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
-      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk' γ.bucket
+      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hDelC bk hP Pk' γ.bucket
       (γ.withPhys p).idx r hsign $$ [$Hbpkg $Hsch $Hb $Hsz1 $Hfix $Hfv]
     iapply HbkTR $$ %s %(γ.withPhys p)
     ipureintro; exact ⟨hp.1, hp.2, rfl⟩
@@ -232,7 +233,8 @@ theorem watchableStore.Restore.wp_api
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hLSR : backend.backend.LockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUSR : backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG))
-    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG)) :
+    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hDelC : backend.batchTxBuffered.UnsafeDeleteForCompaction.spec (GF := GF) (hG := hG)) :
     watchableStore.Restore.spec (GF := GF) := by
   intro s (γ : StoreNames) B B' Pk Pk' σ' u L dq f Pre Q' Post X Y Q
   iintro %Φ ⟨#Hpkg, Hmv, Hopen, HB, Hfor, %Hσ', Hhook, %Hfdq, HPre, Hrun, Hupd, HX, #Hreq,
@@ -288,7 +290,7 @@ theorem watchableStore.Restore.wp_api
     iframe Hfs Hsc Hstc Htok Hstop
   -- the new storage
   icases restore_of_storage hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
-      hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hrb B' Pk' σ'.log σ'.crev u st (γ : StoreNames)
+      hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hDelC hrb B' Pk' σ'.log σ'.crev u st (γ : StoreNames)
       $$ [$Hbpkg $Hspkg $Hfor]
     with ⟨%d', %r, %R, %Hb, #Hrc, #Hrc2, HbkT, HcrT, Himg, #HndO, Hrr, Hreg, Hsr, #Hwts',
       Hrts, #Hbk', #Hsup'⟩
@@ -528,7 +530,8 @@ theorem store.Restore.wp_api
     (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG))
     (hLSR : backend.backend.LockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUSR : backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG))
-    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG)) :
+    (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hDelC : backend.batchTxBuffered.UnsafeDeleteForCompaction.spec (GF := GF) (hG := hG)) :
     store.Restore.spec (GF := GF) := by
   intro s (γ : StoreNames) B B' Pk Pk' σ' u L dq f Pre Q' Post X Y Q
   iintro %Φ ⟨#Hpkg, Hmv, Hopen, HB, Hfor, %Hσ', Hhook, %Hfdq, HPre, Hrun, Hupd, HX, #Hreq,
@@ -584,7 +587,7 @@ theorem store.Restore.wp_api
     iframe Hfs Hsc Hstc Htok Hstop
   -- the new storage
   icases restore_of_storage hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
-      hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hrb B' Pk' σ'.log σ'.crev u s (γ : StoreNames)
+      hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hDelC hrb B' Pk' σ'.log σ'.crev u s (γ : StoreNames)
       $$ [$Hbpkg $Hspkg $Hfor]
     with ⟨%d', %r, %R, %Hb, #Hrc, #Hrc2, HbkT, HcrT, Himg, #HndO, Hrr, Hreg, Hsr, #Hwts',
       Hrts, #Hbk', #Hsup'⟩

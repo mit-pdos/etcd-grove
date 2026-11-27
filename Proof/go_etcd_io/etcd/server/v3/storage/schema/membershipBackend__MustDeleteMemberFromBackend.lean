@@ -103,7 +103,7 @@ theorem schema.membershipBackend.MustDeleteMemberFromBackend.wp_proof
   have hDel' := hDel d.γB d.P W P d.be t st bm mvcc.membersBI ks (types.idStr id) DFrac.discard true
     hm (by omega) (schema.kb_hk d _ _ (by decide))
     (fun h => by unfold backend.fkKey at h; exact absurd h.1 (by decide))
-    (fun h => absurd h (by rw [hSBm]; decide)) false false (_hkc := by decide)
+    hSBm false false (_hkc := by decide)
   simp only [↓reduceIte] at hDel'
   wp_apply hDel' $$ [$Hbpkg $HB $Ht $Hl $Hbm $Hks $Hm $Hdlp] as ⟨Hl, -, Hm, -⟩
   -- the part of `members`, at the entry deleted

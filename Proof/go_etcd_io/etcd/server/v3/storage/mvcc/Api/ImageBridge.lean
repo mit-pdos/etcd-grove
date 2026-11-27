@@ -129,6 +129,7 @@ theorem newStore_of_storage
     (hLSR : backend.backend.LockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUSR : backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hDelC : backend.batchTxBuffered.UnsafeDeleteForCompaction.spec (GF := GF) (hG := hG))
     (hrb : receiptBound GF ≤ 2 ^ 48) (B : MvccStorage) (Pk : IProp GF) (L : Log) (c : Int) (u : Bool) (γb : GName)
     (γi : IdxNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
@@ -178,7 +179,7 @@ theorem newStore_of_storage
   ihave #Hkc := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe bk hP Pk γb r hsign
     $$ [$Hbpkg $Hsch $Hb $Hsz1]
   ihave #Hsess := storeSessT_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
-    hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi
+    hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hDelC bk hP Pk γb γi
     $$ [$Hbpkg $Hsch $Hb $Hsz1 $Hfv]
   ihave Hrts := imgRdToks bk.γB bk.P bk.be nReaders $$ [Hrs Hopen]
   · iframe Hrs Hopen
@@ -197,7 +198,7 @@ theorem newStore_of_storage
     rw [hfx]
     iintro Hfix
     ihave HbkTR := storeBackendTR_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
-      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP bk hP Pk γb γi r hsign
+      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hDelC bk hP Pk γb γi r hsign
       $$ [$Hbpkg $Hsch $Hb $Hsz1 $Hfix $Hfv]
     iapply HbkTR $$ %s %γ
     ipureintro; exact hγ

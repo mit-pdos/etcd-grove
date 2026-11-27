@@ -88,6 +88,7 @@ theorem NewStore.wp_proof
     (hLSR : backend.backend.LockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUSR : backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hDelC : backend.batchTxBuffered.UnsafeDeleteForCompaction.spec (GF := GF) (hG := hG))
     (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     (hWr : mvcc.store.Write.spec (GF := GF) (hG := hG)) :
     NewStore.spec (GF := GF) (hG := hG) := by
@@ -98,7 +99,7 @@ theorem NewStore.wp_proof
   -- the index's names; the storage at its image
   imod idxFresh_alloc (GF := GF) with ⟨%γi, Hifresh⟩
   icases newStore_of_storage hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI hLO hSP hUL
-      hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hrb B Pk σ.log σ.crev u γl γi
+      hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hDelC hrb B Pk σ.log σ.crev u γl γi
       $$ [$Hbpkg $Hsch $Hfor]
     with ⟨%bk, %r, %R, %Hb, Hrcpt, #Hrc, #Hsess, HbkT, HcrT, Himg, HndO, Hrg, Hreg, Hw1, Hw2,
       Hsr, #Hsup, Hrts, #Hb, #Hwbs⟩

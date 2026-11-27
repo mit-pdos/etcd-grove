@@ -74,6 +74,7 @@ theorem backendC_newStoreR_pre
     (hLSR : backend.backend.LockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUSR : backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hDelC : backend.batchTxBuffered.UnsafeDeleteForCompaction.spec (GF := GF) (hG := hG))
     (d : KBReal) (hP : bridgeParams d.P) (Pk : IProp GF) (γb : GName) (γi : IdxNames) :
     let b : GoInterface :=
       interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
@@ -97,7 +98,7 @@ theorem backendC_newStoreR_pre
     ihave #Hfv' := Hfv $$ []
     · ipureintro; rfl
     ihave #Hsess := storeSessT_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
-      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi
+      hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hDelC d hP Pk γb γi
       $$ [$Hpkg $Hsch $Hb $Hsz $Hfv']
     ihave #Hcr := keyCleanRead_of_backendC hRT hrRL hrRU hrUR hID hName hSafe d hP Pk γb
       CmpRecs.empty (by simp [recsSign, CmpRecs.empty]) $$ [$Hpkg $Hsch $Hb $Hsz]
@@ -110,7 +111,7 @@ theorem backendC_newStoreR_pre
       simp only [↓reduceIte]
       rw [← hγ.2.2]
       iapply storeBackendT_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
-        hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γ.idx
+        hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hDelC d hP Pk γb γ.idx
         $$ [$Hpkg $Hsch $Hb $Hsz $HFix $Hfv']
       ipureintro; exact ⟨hγ.1, hγ.2.1, rfl⟩
     isplitl []

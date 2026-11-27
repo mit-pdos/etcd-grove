@@ -64,6 +64,8 @@ importable Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__LockO
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Unlock
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeCreateBucket
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeDelete
+# (etcd-io/etcd#21982) the compaction's delete, which mvcc's bridge takes
+importable Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeDeleteForCompaction
 # (auth-schema-srv A6 (c), 2026-11-18) the auth realization's batch reader walks the users' bucket
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeForEach
 importable Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafePut

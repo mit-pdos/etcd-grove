@@ -1309,7 +1309,7 @@ theorem lk_del (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG 
   ihave Hkey : (if true then key ↦*{DFrac.own 1} kb else txBytes bs.tx d.γB.db key kb : IProp GF) $$ [Hkey]
   · simp only [↓reduceIte]; iexact Hkey
   wp_apply (@hDel d.γB d.P W Pk d.be t bs bk bi key kb (DFrac.own 1) true hhas hpend
-      (hkb_auth d _ kb hbi) (fk_auth _ kb hbi) (fun h => absurd h (by rw [sb_auth d _ hbi]; decide))
+      (hkb_auth d _ kb hbi) (fk_auth _ kb hbi) (sb_auth d _ hbi)
       true true (by decide))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hrbp $Hdl] as ⟨Hl, -, Hrbp, -⟩
   have hS : (bs.del bi kb true).S = bs.S.insert bi.name ((bktOf bs.S bi.name).delete kb) := rfl
