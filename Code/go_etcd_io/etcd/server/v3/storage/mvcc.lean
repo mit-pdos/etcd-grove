@@ -4864,6 +4864,9 @@ noncomputable def storeTxnCommon.rangeKeys.impl [GooseExts] [GoGlobalContext] : 
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))]))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "cappedEntriesCount")))
   (Let "kvs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)]))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "cappedEntriesCount")))
+  (Let "kvBuf" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve NewRevBytes []))) (Val #())) (Val #()))
   (Let "revBytes" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4914,7 +4917,7 @@ noncomputable def storeTxnCommon.rangeKeys.impl [GooseExts] [GoGlobalContext] : 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))) (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))) (LiteralValue [])))
+  (Let "$r0" (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Var "kvBuf")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))
   (Let "kv" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5004,6 +5007,8 @@ noncomputable def storeTxnCommon.rangeKeys.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore Revision.ty))) (Pair (Var "revpair") (Var "$value"))))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "revBytes") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty)))) (Pair (Var "kvBuf") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (Pair (Var "kvs") (Var "$r0")))))))))
   (App (Val doExecute)
@@ -5208,7 +5213,7 @@ noncomputable def storeTxnCommon.rangeKeys.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "rev") (Var "$r0"))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RangeResult.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))))
 
-/-- go: kvstore_txn.go:154:6 -/
+/-- go: kvstore_txn.go:155:6 -/
 noncomputable def sliceCapWithLimit.impl [GooseExts] [GoGlobalContext] (S : go.GoType) : val :=
   (LamV "limit"
   (Lam "s"
@@ -5236,7 +5241,7 @@ noncomputable def sliceCapWithLimit.impl [GooseExts] [GoGlobalContext] (S : go.G
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: kvstore_txn.go:161:25 -/
+/-- go: kvstore_txn.go:162:25 -/
 noncomputable def storeTxnRead.End.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tr"
   (Lam BAnon
@@ -5249,7 +5254,7 @@ noncomputable def storeTxnRead.End.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty go!"RUnlock"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.ReadTx.ty))) (App (Val (GoInstruction (StructFieldRef storeTxnRead.ty go!"tx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType storeTxnRead.ty)))) (Var "tr"))))) (Val #()))))))
   (Val #()))))
 
-/-- go: kvstore_txn.go:174:17 -/
+/-- go: kvstore_txn.go:175:17 -/
 noncomputable def store.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "trace"
@@ -5291,7 +5296,7 @@ noncomputable def store.Write.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef store.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType store.ty)))) (Var "s")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad TxnWrite.ty))) (Var "$res0"))))))
 
-/-- go: kvstore_txn.go:187:26 -/
+/-- go: kvstore_txn.go:188:26 -/
 noncomputable def storeTxnWrite.Rev.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tw"
   (Lam BAnon
@@ -5306,7 +5311,7 @@ noncomputable def storeTxnWrite.Rev.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0"))))))
 
-/-- go: kvstore_txn.go:189:26 -/
+/-- go: kvstore_txn.go:190:26 -/
 noncomputable def storeTxnWrite.Range.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tw"
   (Lam "ctx"
@@ -5355,7 +5360,7 @@ noncomputable def storeTxnWrite.Range.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "rev") (Var "$r0")))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RangeResult.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))))))
 
-/-- go: kvstore_txn.go:197:26 -/
+/-- go: kvstore_txn.go:198:26 -/
 noncomputable def storeTxnWrite.DeleteRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tw"
   (Lam "key"
@@ -5400,7 +5405,7 @@ noncomputable def storeTxnWrite.DeleteRange.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "n") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res1")))))))))
 
-/-- go: kvstore_txn.go:204:26 -/
+/-- go: kvstore_txn.go:205:26 -/
 noncomputable def storeTxnWrite.Put.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tw"
   (Lam "key"
@@ -5426,7 +5431,7 @@ noncomputable def storeTxnWrite.Put.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType storeTxnWrite.ty) go!"put"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType storeTxnWrite.ty)))) (Var "tw"))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0"))))))))
 
-/-- go: kvstore_txn.go:209:26 -/
+/-- go: kvstore_txn.go:210:26 -/
 noncomputable def storeTxnWrite.End.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tw"
   (Lam BAnon
@@ -5456,7 +5461,7 @@ noncomputable def storeTxnWrite.End.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Val #()))))
 
-/-- go: kvstore_txn.go:223:26 -/
+/-- go: kvstore_txn.go:224:26 -/
 noncomputable def storeTxnWrite.put.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tw"
   (Lam "key"
@@ -5679,7 +5684,7 @@ noncomputable def storeTxnWrite.put.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "rev") (Var "$r0"))))))))))))
   (Val #()))))))
 
-/-- go: kvstore_txn.go:293:26 -/
+/-- go: kvstore_txn.go:294:26 -/
 noncomputable def storeTxnWrite.deleteRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tw"
   (Lam "key"
@@ -5768,7 +5773,7 @@ noncomputable def storeTxnWrite.deleteRange.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "rrev") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")))))))
 
-/-- go: kvstore_txn.go:308:26 -/
+/-- go: kvstore_txn.go:309:26 -/
 noncomputable def storeTxnWrite.delete.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tw"
   (Lam "key"
@@ -5890,7 +5895,7 @@ noncomputable def storeTxnWrite.delete.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ibytes") (Var "$r0"))))))))))
   (Val #()))))
 
-/-- go: kvstore_txn.go:348:26 -/
+/-- go: kvstore_txn.go:349:26 -/
 noncomputable def storeTxnWrite.Changes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tw"
   (Lam BAnon
