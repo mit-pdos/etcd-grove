@@ -52,7 +52,8 @@ namespace go_etcd_io.etcd.server.v3.features
 @[reducible] noncomputable def NonBlockingDefrag [GooseExts] [GoGlobalContext] : val :=
   #(go!"NonBlockingDefrag")
 
-opaque RaftAsyncStorageWrites [GooseExts] [GoGlobalContext] : val
+@[reducible] noncomputable def RaftAsyncStorageWrites [GooseExts] [GoGlobalContext] : val :=
+  #(go!"RaftAsyncStorageWrites")
 
 noncomputable def DefaultEtcdServerFeatureGates [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/features.DefaultEtcdServerFeatureGates"

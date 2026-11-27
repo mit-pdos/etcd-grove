@@ -4786,7 +4786,7 @@ its translated initializer, a map literal of `featuregate.FeatureSpec` literals 
 2026-11-20; until then the trust-boundary axiom `opaqueInitsOk`).''',
     alloc_types={'DefaultEtcdServerFeatureGates': 'Loc'},
     before={'DefaultEtcdServerFeatureGates': map_lit_steps('Hfg', 'GoString', f'{_FG}.FeatureSpec',
-        f'{_FG}.Feature.ty', f'{_FG}.FeatureSpec.ty', 10)},
+        f'{_FG}.Feature.ty', f'{_FG}.FeatureSpec.ty', 11)},  # (pr-nocrash etcd#22223: + RaftAsyncStorageWrites)
     finish=['ipersist HDefaultEtcdServerFeatureGates', 'ipersist Hfg',
             'iframe Hown', 'is_pkg_init_finish', 'isplitr', '· ipureintro', '  exact isPanic_intoVal _',
             'imodintro', 'imodintro', 'unfold EtcdGrove.featuresInit',
