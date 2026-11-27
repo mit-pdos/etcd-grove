@@ -44,6 +44,7 @@ axiom bridge.bridge.DropConnections.wp_proof
 axiom bridge.bridge.Unblackhole.wp_proof
 axiom bridge.bridgeAt
 axiom contention.NewTimeoutDetector.wp_proof
+axiom context.AfterFunc.wp_proof
 axiom context.WithCancelValCtx.wp_proof
 axiom context.WithValue.wp_proof
 axiom dataDirAbsent
