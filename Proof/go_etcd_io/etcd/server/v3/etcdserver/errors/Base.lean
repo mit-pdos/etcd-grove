@@ -56,7 +56,9 @@ def errorsMsgs : List (GoString × GoString) :=
     (ErrBadLeaderTransferee, go!"etcdserver: bad leader transferee"),
     (ErrClusterVersionUnavailable, go!"etcdserver: cluster version not found during downgrade"),
     (ErrWrongDowngradeVersionFormat, go!"etcdserver: wrong downgrade target version format"),
-    (ErrKeyNotFound, go!"etcdserver: key not found")]
+    (ErrKeyNotFound, go!"etcdserver: key not found"),
+    -- (etcd#22941) last, so that the positions of the others stay
+    (ErrUnknownAlarmAction, go!"etcdserver: unknown alarm action")]
 
 /-- `etcdserver/errors`' package facts: `ErrNoSpace` is a fixed non-nil error, an
 `errors.New` error (a pointer error); and (item 8, 2026-10-17) every error variable holds its

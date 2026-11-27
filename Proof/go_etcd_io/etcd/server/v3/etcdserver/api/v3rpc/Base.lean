@@ -61,7 +61,7 @@ def errVarSet (g : GoString) : IProp GF :=
 instance errVarSet_persistent (g : GoString) : Persistent (errVarSet (GF := GF) g) := by
   unfold errVarSet; infer_instance
 
-/-- **The gRPC error map's keys** (k8s etcd3 7c-2 part 2, S2): the 53 error variables the literal
+/-- **The gRPC error map's keys** (k8s etcd3 7c-2 part 2, S2): the 54 error variables (53 until etcd#22941) the literal
 `toGRPCErrorMap` (`util.go:35-93`) maps, in its order: membership's, `etcdserver/errors`', mvcc's,
 `version`'s, lease's, auth's and `context`'s. -/
 def grpcErrKeyGlobals [GooseExts] [GoGlobalContext] : List GoString :=
@@ -89,6 +89,7 @@ def grpcErrKeyGlobals [GooseExts] [GoGlobalContext] : List GoString :=
    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTimeoutWaitAppliedIndex,
    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrUnhealthy,
    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound,
+   go_etcd_io.etcd.server.v3.etcdserver.errors.ErrUnknownAlarmAction,
    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt,
    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrBadLeaderTransferee,
    go_etcd_io.etcd.server.v3.etcdserver.errors.ErrClusterVersionUnavailable,

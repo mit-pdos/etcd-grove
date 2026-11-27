@@ -478,193 +478,200 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
     ihave #Hx := EtcdGrove.errorsNewVars_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))))))))))))) : (go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound, go!"etcdserver: key not found") ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_newVar $$ Hx
   icases KV23 with ⟨%k23, #KP23, %KO23, #KD23⟩
-  ihave #KV24 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt go!"etcdserver: corrupt cluster" : IProp GF) $$ []
+  ihave #KV24 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.errors.ErrUnknownAlarmAction go!"etcdserver: unknown alarm action" : IProp GF) $$ []
+  · ihave Hf : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+    · iapply isPkgInit_access $$ Hd34
+    icases Hf with ⟨-, #Hl, -⟩
+    ihave #Hx := EtcdGrove.errorsNewVars_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))))))))))) : (go_etcd_io.etcd.server.v3.etcdserver.errors.ErrUnknownAlarmAction, go!"etcdserver: unknown alarm action") ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) $$ Hl
+    iapply EtcdGrove.v3rpc.keyVar_of_newVar $$ Hx
+  icases KV24 with ⟨%k24, #KP24, %KO24, #KD24⟩
+  ihave #KV25 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt go!"etcdserver: corrupt cluster" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd34
     icases Hf with ⟨-, #Hl, -⟩
     ihave #Hx := EtcdGrove.errorsNewVars_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))))))))) : (go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt, go!"etcdserver: corrupt cluster") ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_newVar $$ Hx
-  icases KV24 with ⟨%k24, #KP24, %KO24, #KD24⟩
-  ihave #KV25 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.errors.ErrBadLeaderTransferee go!"etcdserver: bad leader transferee" : IProp GF) $$ []
+  icases KV25 with ⟨%k25, #KP25, %KO25, #KD25⟩
+  ihave #KV26 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.errors.ErrBadLeaderTransferee go!"etcdserver: bad leader transferee" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd34
     icases Hf with ⟨-, #Hl, -⟩
     ihave #Hx := EtcdGrove.errorsNewVars_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))))))) : (go_etcd_io.etcd.server.v3.etcdserver.errors.ErrBadLeaderTransferee, go!"etcdserver: bad leader transferee") ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_newVar $$ Hx
-  icases KV25 with ⟨%k25, #KP25, %KO25, #KD25⟩
-  ihave #KV26 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.errors.ErrClusterVersionUnavailable go!"etcdserver: cluster version not found during downgrade" : IProp GF) $$ []
+  icases KV26 with ⟨%k26, #KP26, %KO26, #KD26⟩
+  ihave #KV27 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.errors.ErrClusterVersionUnavailable go!"etcdserver: cluster version not found during downgrade" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd34
     icases Hf with ⟨-, #Hl, -⟩
     ihave #Hx := EtcdGrove.errorsNewVars_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))))))))))) : (go_etcd_io.etcd.server.v3.etcdserver.errors.ErrClusterVersionUnavailable, go!"etcdserver: cluster version not found during downgrade") ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_newVar $$ Hx
-  icases KV26 with ⟨%k26, #KP26, %KO26, #KD26⟩
-  ihave #KV27 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.errors.ErrWrongDowngradeVersionFormat go!"etcdserver: wrong downgrade target version format" : IProp GF) $$ []
+  icases KV27 with ⟨%k27, #KP27, %KO27, #KD27⟩
+  ihave #KV28 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.errors.ErrWrongDowngradeVersionFormat go!"etcdserver: wrong downgrade target version format" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd34
     icases Hf with ⟨-, #Hl, -⟩
     ihave #Hx := EtcdGrove.errorsNewVars_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))))))))) : (go_etcd_io.etcd.server.v3.etcdserver.errors.ErrWrongDowngradeVersionFormat, go!"etcdserver: wrong downgrade target version format") ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_newVar $$ Hx
-  icases KV27 with ⟨%k27, #KP27, %KO27, #KD27⟩
-  ihave #KV28 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.version.ErrInvalidDowngradeTargetVersion go!"etcdserver: invalid downgrade target version" : IProp GF) $$ []
+  icases KV28 with ⟨%k28, #KP28, %KO28, #KD28⟩
+  ihave #KV29 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.version.ErrInvalidDowngradeTargetVersion go!"etcdserver: invalid downgrade target version" : IProp GF) $$ []
   · ihave Hf : (EtcdGrove.errorsNewVars go_etcd_io.etcd.server.v3.etcdserver.version.versionErrMsgs : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd35
     ihave #Hl := Hf
     ihave #Hx := EtcdGrove.errorsNewVars_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.etcdserver.version.versionErrMsgs) (List.Mem.head _ : (go_etcd_io.etcd.server.v3.etcdserver.version.ErrInvalidDowngradeTargetVersion, go!"etcdserver: invalid downgrade target version") ∈ go_etcd_io.etcd.server.v3.etcdserver.version.versionErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_newVar $$ Hx
-  icases KV28 with ⟨%k28, #KP28, %KO28, #KD28⟩
-  ihave #KV29 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.version.ErrDowngradeInProcess go!"etcdserver: cluster has a downgrade job in progress" : IProp GF) $$ []
+  icases KV29 with ⟨%k29, #KP29, %KO29, #KD29⟩
+  ihave #KV30 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.version.ErrDowngradeInProcess go!"etcdserver: cluster has a downgrade job in progress" : IProp GF) $$ []
   · ihave Hf : (EtcdGrove.errorsNewVars go_etcd_io.etcd.server.v3.etcdserver.version.versionErrMsgs : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd35
     ihave #Hl := Hf
     ihave #Hx := EtcdGrove.errorsNewVars_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.etcdserver.version.versionErrMsgs) (List.Mem.tail _ (List.Mem.head _) : (go_etcd_io.etcd.server.v3.etcdserver.version.ErrDowngradeInProcess, go!"etcdserver: cluster has a downgrade job in progress") ∈ go_etcd_io.etcd.server.v3.etcdserver.version.versionErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_newVar $$ Hx
-  icases KV29 with ⟨%k29, #KP29, %KO29, #KD29⟩
-  ihave #KV30 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.version.ErrNoInflightDowngrade go!"etcdserver: no inflight downgrade job" : IProp GF) $$ []
+  icases KV30 with ⟨%k30, #KP30, %KO30, #KD30⟩
+  ihave #KV31 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.etcdserver.version.ErrNoInflightDowngrade go!"etcdserver: no inflight downgrade job" : IProp GF) $$ []
   · ihave Hf : (EtcdGrove.errorsNewVars go_etcd_io.etcd.server.v3.etcdserver.version.versionErrMsgs : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd35
     ihave #Hl := Hf
     ihave #Hx := EtcdGrove.errorsNewVars_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.etcdserver.version.versionErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)) : (go_etcd_io.etcd.server.v3.etcdserver.version.ErrNoInflightDowngrade, go!"etcdserver: no inflight downgrade job") ∈ go_etcd_io.etcd.server.v3.etcdserver.version.versionErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_newVar $$ Hx
-  icases KV30 with ⟨%k30, #KP30, %KO30, #KD30⟩
-  ihave #KV31 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound go!"lease not found" : IProp GF) $$ []
+  icases KV31 with ⟨%k31, #KP31, %KO31, #KD31⟩
+  ihave #KV32 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound go!"lease not found" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd32
     icases Hf with ⟨-, -, -, -, -, -, -, #Hx, -⟩
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV31 with ⟨%k31, #KP31, %KO31, #KD31⟩
-  ihave #KV32 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.lease.ErrLeaseExists go!"lease already exists" : IProp GF) $$ []
+  icases KV32 with ⟨%k32, #KP32, %KO32, #KD32⟩
+  ihave #KV33 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.lease.ErrLeaseExists go!"lease already exists" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd32
     icases Hf with ⟨-, -, -, -, -, -, -, -, #Hx, -⟩
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV32 with ⟨%k32, #KP32, %KO32, #KD32⟩
-  ihave #KV33 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.lease.ErrLeaseTTLTooLarge go!"too large lease TTL" : IProp GF) $$ []
+  icases KV33 with ⟨%k33, #KP33, %KO33, #KD33⟩
+  ihave #KV34 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.lease.ErrLeaseTTLTooLarge go!"too large lease TTL" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd32
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, #Hx, -⟩
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV33 with ⟨%k33, #KP33, %KO33, #KD33⟩
-  ihave #KV34 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRootUserNotExist go!"auth: root user does not exist" : IProp GF) $$ []
+  icases KV34 with ⟨%k34, #KP34, %KO34, #KD34⟩
+  ihave #KV35 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRootUserNotExist go!"auth: root user does not exist" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.head _ : (go_etcd_io.etcd.server.v3.auth.ErrRootUserNotExist, go!"auth: root user does not exist") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV34 with ⟨%k34, #KP34, %KO34, #KD34⟩
-  ihave #KV35 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRootRoleNotExist go!"auth: root user does not have root role" : IProp GF) $$ []
+  icases KV35 with ⟨%k35, #KP35, %KO35, #KD35⟩
+  ihave #KV36 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRootRoleNotExist go!"auth: root user does not have root role" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.head _) : (go_etcd_io.etcd.server.v3.auth.ErrRootRoleNotExist, go!"auth: root user does not have root role") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV35 with ⟨%k35, #KP35, %KO35, #KD35⟩
-  ihave #KV36 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrUserAlreadyExist go!"auth: user already exists" : IProp GF) $$ []
+  icases KV36 with ⟨%k36, #KP36, %KO36, #KD36⟩
+  ihave #KV37 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrUserAlreadyExist go!"auth: user already exists" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)) : (go_etcd_io.etcd.server.v3.auth.ErrUserAlreadyExist, go!"auth: user already exists") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV36 with ⟨%k36, #KP36, %KO36, #KD36⟩
-  ihave #KV37 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrUserEmpty go!"auth: user name is empty" : IProp GF) $$ []
+  icases KV37 with ⟨%k37, #KP37, %KO37, #KD37⟩
+  ihave #KV38 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrUserEmpty go!"auth: user name is empty" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))) : (go_etcd_io.etcd.server.v3.auth.ErrUserEmpty, go!"auth: user name is empty") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV37 with ⟨%k37, #KP37, %KO37, #KD37⟩
-  ihave #KV38 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrUserNotFound go!"auth: user not found" : IProp GF) $$ []
+  icases KV38 with ⟨%k38, #KP38, %KO38, #KD38⟩
+  ihave #KV39 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrUserNotFound go!"auth: user not found" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))) : (go_etcd_io.etcd.server.v3.auth.ErrUserNotFound, go!"auth: user not found") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV38 with ⟨%k38, #KP38, %KO38, #KD38⟩
-  ihave #KV39 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRoleAlreadyExist go!"auth: role already exists" : IProp GF) $$ []
+  icases KV39 with ⟨%k39, #KP39, %KO39, #KD39⟩
+  ihave #KV40 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRoleAlreadyExist go!"auth: role already exists" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))) : (go_etcd_io.etcd.server.v3.auth.ErrRoleAlreadyExist, go!"auth: role already exists") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV39 with ⟨%k39, #KP39, %KO39, #KD39⟩
-  ihave #KV40 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRoleNotFound go!"auth: role not found" : IProp GF) $$ []
+  icases KV40 with ⟨%k40, #KP40, %KO40, #KD40⟩
+  ihave #KV41 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRoleNotFound go!"auth: role not found" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))) : (go_etcd_io.etcd.server.v3.auth.ErrRoleNotFound, go!"auth: role not found") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV40 with ⟨%k40, #KP40, %KO40, #KD40⟩
-  ihave #KV41 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRoleEmpty go!"auth: role name is empty" : IProp GF) $$ []
+  icases KV41 with ⟨%k41, #KP41, %KO41, #KD41⟩
+  ihave #KV42 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRoleEmpty go!"auth: role name is empty" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))) : (go_etcd_io.etcd.server.v3.auth.ErrRoleEmpty, go!"auth: role name is empty") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV41 with ⟨%k41, #KP41, %KO41, #KD41⟩
-  ihave #KV42 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrAuthFailed go!"auth: authentication failed, invalid user ID or password" : IProp GF) $$ []
+  icases KV42 with ⟨%k42, #KP42, %KO42, #KD42⟩
+  ihave #KV43 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrAuthFailed go!"auth: authentication failed, invalid user ID or password" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))) : (go_etcd_io.etcd.server.v3.auth.ErrAuthFailed, go!"auth: authentication failed, invalid user ID or password") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV42 with ⟨%k42, #KP42, %KO42, #KD42⟩
-  ihave #KV43 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGiven go!"auth: permission not given" : IProp GF) $$ []
+  icases KV43 with ⟨%k43, #KP43, %KO43, #KD43⟩
+  ihave #KV44 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGiven go!"auth: permission not given" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))) : (go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGiven, go!"auth: permission not given") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV43 with ⟨%k43, #KP43, %KO43, #KD43⟩
-  ihave #KV44 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied go!"auth: permission denied" : IProp GF) $$ []
+  icases KV44 with ⟨%k44, #KP44, %KO44, #KD44⟩
+  ihave #KV45 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied go!"auth: permission denied" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))) : (go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied, go!"auth: permission denied") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV44 with ⟨%k44, #KP44, %KO44, #KD44⟩
-  ihave #KV45 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRoleNotGranted go!"auth: role is not granted to the user" : IProp GF) $$ []
+  icases KV45 with ⟨%k45, #KP45, %KO45, #KD45⟩
+  ihave #KV46 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrRoleNotGranted go!"auth: role is not granted to the user" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))) : (go_etcd_io.etcd.server.v3.auth.ErrRoleNotGranted, go!"auth: role is not granted to the user") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV45 with ⟨%k45, #KP45, %KO45, #KD45⟩
-  ihave #KV46 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGranted go!"auth: permission is not granted to the role" : IProp GF) $$ []
+  icases KV46 with ⟨%k46, #KP46, %KO46, #KD46⟩
+  ihave #KV47 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGranted go!"auth: permission is not granted to the role" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))))) : (go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGranted, go!"auth: permission is not granted to the role") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV46 with ⟨%k46, #KP46, %KO46, #KD46⟩
-  ihave #KV47 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled go!"auth: authentication is not enabled" : IProp GF) $$ []
+  icases KV47 with ⟨%k47, #KP47, %KO47, #KD47⟩
+  ihave #KV48 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled go!"auth: authentication is not enabled" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))) : (go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled, go!"auth: authentication is not enabled") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV47 with ⟨%k47, #KP47, %KO47, #KD47⟩
-  ihave #KV48 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken go!"auth: invalid auth token" : IProp GF) $$ []
+  icases KV48 with ⟨%k48, #KP48, %KO48, #KD48⟩
+  ihave #KV49 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken go!"auth: invalid auth token" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))))) : (go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken, go!"auth: invalid auth token") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV48 with ⟨%k48, #KP48, %KO48, #KD48⟩
-  ihave #KV49 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthMgmt go!"auth: invalid auth management" : IProp GF) $$ []
+  icases KV49 with ⟨%k49, #KP49, %KO49, #KD49⟩
+  ihave #KV50 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthMgmt go!"auth: invalid auth management" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))))))) : (go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthMgmt, go!"auth: invalid auth management") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV49 with ⟨%k49, #KP49, %KO49, #KD49⟩
-  ihave #KV50 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision go!"auth: revision in header is old" : IProp GF) $$ []
+  icases KV50 with ⟨%k50, #KP50, %KO50, #KD50⟩
+  ihave #KV51 : (EtcdGrove.v3rpc.errMapKeyVar go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision go!"auth: revision in header is old" : IProp GF) $$ []
   · ihave Hf : (go_etcd_io.etcd.server.v3.auth.authInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hd3
     icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hl⟩
     ihave #Hx := EtcdGrove.errVarCells_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.auth.authErrMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _))))))))))))))) : (go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision, go!"auth: revision in header is old") ∈ go_etcd_io.etcd.server.v3.auth.authErrMsgs) $$ Hl
     iapply EtcdGrove.v3rpc.keyVar_of_cell $$ Hx
-  icases KV50 with ⟨%k50, #KP50, %KO50, #KD50⟩
-  ihave #KV51 : (EtcdGrove.v3rpc.errMapKeyVar _root_.Perennial.context.Canceled go!"context canceled" : IProp GF) $$ []
+  icases KV51 with ⟨%k51, #KP51, %KO51, #KD51⟩
+  ihave #KV52 : (EtcdGrove.v3rpc.errMapKeyVar _root_.Perennial.context.Canceled go!"context canceled" : IProp GF) $$ []
   · ihave Hci : (_root_.Perennial.context.isInit : IProp GF) $$ []
     · iapply _root_.Perennial.context.isInit_access $$ Hd1
     iNamed Hci
@@ -672,13 +679,13 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
     iapply EtcdGrove.v3rpc.keyVar_of_cell
     unfold EtcdGrove.errVarCell EtcdGrove.errStrCell
     iexists xc; iframe Hxc Hxs
-  icases KV51 with ⟨%k51, #KP51, %KO51, #KD51⟩
-  ihave #KV52 : (EtcdGrove.v3rpc.errMapKeyVar _root_.Perennial.context.DeadlineExceeded go!"context deadline exceeded" : IProp GF) $$ []
+  icases KV52 with ⟨%k52, #KP52, %KO52, #KD52⟩
+  ihave #KV53 : (EtcdGrove.v3rpc.errMapKeyVar _root_.Perennial.context.DeadlineExceeded go!"context deadline exceeded" : IProp GF) $$ []
   · ihave Hci : (_root_.Perennial.context.isInit : IProp GF) $$ []
     · iapply _root_.Perennial.context.isInit_access $$ Hd1
     iNamed Hci
     iapply EtcdGrove.v3rpc.keyVar_deadline $$ HDeadlineExceededTy
-  icases KV52 with ⟨%k52, #KP52, %KO52, #KD52⟩
+  icases KV53 with ⟨%k53, #KP53, %KO53, #KD53⟩
   -- the values, from `rpctypes`' fact
   ihave Hrmv : (go_etcd_io.etcd.cache.v3.rpctypesMapVals : IProp GF) $$ []
   · ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
@@ -687,6 +694,23 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
     iexact R
   icases Hrmv with ⟨⟨%v0, #VP0, #VS0, #VD0⟩, ⟨%v1, #VP1, #VS1, #VD1⟩, ⟨%v2, #VP2, #VS2, #VD2⟩, ⟨%v3, #VP3, #VS3, #VD3⟩, ⟨%v4, #VP4, #VS4, #VD4⟩, ⟨%v5, #VP5, #VS5, #VD5⟩, ⟨%v6, #VP6, #VS6, #VD6⟩, ⟨%v7, #VP7, #VS7, #VD7⟩, ⟨%v8, #VP8, #VS8, #VD8⟩, ⟨%v9, #VP9, #VS9, #VD9⟩, ⟨%v10, #VP10, #VS10, #VD10⟩, ⟨%v11, #VP11, #VS11, #VD11⟩, ⟨%v12, #VP12, #VS12, #VD12⟩, ⟨%v13, #VP13, #VS13, #VD13⟩, ⟨%v14, #VP14, #VS14, #VD14⟩, ⟨%v15, #VP15, #VS15, #VD15⟩, ⟨%v16, #VP16, #VS16, #VD16⟩, ⟨%v17, #VP17, #VS17, #VD17⟩, ⟨%v18, #VP18, #VS18, #VD18⟩, ⟨%v19, #VP19, #VS19, #VD19⟩, ⟨%v20, #VP20, #VS20, #VD20⟩, ⟨%v21, #VP21, #VS21, #VD21⟩, ⟨%v22, #VP22, #VS22, #VD22⟩, ⟨%v23, #VP23, #VS23, #VD23⟩, ⟨%v24, #VP24, #VS24, #VD24⟩, ⟨%v25, #VP25, #VS25, #VD25⟩, ⟨%v26, #VP26, #VS26, #VD26⟩, ⟨%v27, #VP27, #VS27, #VD27⟩, ⟨%v28, #VP28, #VS28, #VD28⟩, ⟨%v29, #VP29, #VS29, #VD29⟩, ⟨%v30, #VP30, #VS30, #VD30⟩, ⟨%v31, #VP31, #VS31, #VD31⟩, ⟨%v32, #VP32, #VS32, #VD32⟩, ⟨%v33, #VP33, #VS33, #VD33⟩, ⟨%v34, #VP34, #VS34, #VD34⟩, ⟨%v35, #VP35, #VS35, #VD35⟩, ⟨%v36, #VP36, #VS36, #VD36⟩, ⟨%v37, #VP37, #VS37, #VD37⟩, ⟨%v38, #VP38, #VS38, #VD38⟩, ⟨%v39, #VP39, #VS39, #VD39⟩, ⟨%v40, #VP40, #VS40, #VD40⟩, ⟨%v41, #VP41, #VS41, #VD41⟩, ⟨%v42, #VP42, #VS42, #VD42⟩, ⟨%v43, #VP43, #VS43, #VD43⟩, ⟨%v44, #VP44, #VS44, #VD44⟩, ⟨%v45, #VP45, #VS45, #VD45⟩, ⟨%v46, #VP46, #VS46, #VD46⟩, ⟨%v47, #VP47, #VS47, #VD47⟩, ⟨%v48, #VP48, #VS48, #VD48⟩, ⟨%v49, #VP49, #VS49, #VD49⟩, ⟨%v50, #VP50, #VS50, #VD50⟩⟩
   -- the loads, then the map
+  try wp_auto
+  ihave #NV24 : (EtcdGrove.errorsNewVar go_etcd_io.etcd.server.v3.etcdserver.errors.ErrUnknownAlarmAction go!"etcdserver: unknown alarm action" : IProp GF) $$ []
+  · ihave Hf : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+    · iapply isPkgInit_access $$ Hd34
+    icases Hf with ⟨-, #Hl, -⟩
+    iapply EtcdGrove.errorsNewVars_mem (GF := GF) (l := go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.tail _ (List.Mem.head _)))))))))))))))))))))) : (go_etcd_io.etcd.server.v3.etcdserver.errors.ErrUnknownAlarmAction, go!"etcdserver: unknown alarm action") ∈ go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs) $$ Hl
+  iunfold EtcdGrove.errorsNewVar at NV24
+  icases NV24 with ⟨%xe24, #XG24, #XE24⟩
+  icombine KP24 XG24 gives %HQ24
+  subst HQ24
+  iclear XG24
+  try wp_auto
+  wp_apply XE24
+  try wp_auto
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rSV24 ⟨%NSV24, #OSV24, #DRSV24, -⟩
+  · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
+  obtain ⟨eSV24, rfl⟩ : ∃ e, rSV24 = GoInterface.ok e := match rSV24, NSV24 with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
   try wp_auto
   wp_apply (EtcdGrove.v3rpc.wp_errMap_make k9 k8) as %mpE HmE
   try wp_auto
@@ -786,124 +810,128 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
       go!"etcdserver: key not found" go!"etcdserver: key not found" rfl KO23 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
       $$ [$HmE $KP23 $KD23 $VS22 $VD22] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 24 go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt k24 v23
-      go!"etcdserver: corrupt cluster" go!"etcdserver: corrupt cluster" rfl KO24 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP24 $KD24 $VS23 $VD23] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 24 go_etcd_io.etcd.server.v3.etcdserver.errors.ErrUnknownAlarmAction _ eSV24
+      go!"etcdserver: unknown alarm action" go!"etcdserver: unknown alarm action" rfl KO24 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP24 $KD24 $OSV24 $DRSV24] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 25 go_etcd_io.etcd.server.v3.etcdserver.errors.ErrBadLeaderTransferee k25 v24
-      go!"etcdserver: bad leader transferee" go!"etcdserver: bad leader transferee" rfl KO25 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP25 $KD25 $VS24 $VD24] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 25 go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt k25 v23
+      go!"etcdserver: corrupt cluster" go!"etcdserver: corrupt cluster" rfl KO25 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP25 $KD25 $VS23 $VD23] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 26 go_etcd_io.etcd.server.v3.etcdserver.errors.ErrClusterVersionUnavailable k26 v25
-      go!"etcdserver: cluster version not found during downgrade" go!"etcdserver: cluster version not found during downgrade" rfl KO26 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP26 $KD26 $VS25 $VD25] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 26 go_etcd_io.etcd.server.v3.etcdserver.errors.ErrBadLeaderTransferee k26 v24
+      go!"etcdserver: bad leader transferee" go!"etcdserver: bad leader transferee" rfl KO26 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP26 $KD26 $VS24 $VD24] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 27 go_etcd_io.etcd.server.v3.etcdserver.errors.ErrWrongDowngradeVersionFormat k27 v26
-      go!"etcdserver: wrong downgrade target version format" go!"etcdserver: wrong downgrade target version format" rfl KO27 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP27 $KD27 $VS26 $VD26] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 27 go_etcd_io.etcd.server.v3.etcdserver.errors.ErrClusterVersionUnavailable k27 v25
+      go!"etcdserver: cluster version not found during downgrade" go!"etcdserver: cluster version not found during downgrade" rfl KO27 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP27 $KD27 $VS25 $VD25] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 28 go_etcd_io.etcd.server.v3.etcdserver.version.ErrInvalidDowngradeTargetVersion k28 v27
-      go!"etcdserver: invalid downgrade target version" go!"etcdserver: invalid downgrade target version" rfl KO28 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP28 $KD28 $VS27 $VD27] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 28 go_etcd_io.etcd.server.v3.etcdserver.errors.ErrWrongDowngradeVersionFormat k28 v26
+      go!"etcdserver: wrong downgrade target version format" go!"etcdserver: wrong downgrade target version format" rfl KO28 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP28 $KD28 $VS26 $VD26] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 29 go_etcd_io.etcd.server.v3.etcdserver.version.ErrDowngradeInProcess k29 v28
-      go!"etcdserver: cluster has a downgrade job in progress" go!"etcdserver: cluster has a downgrade job in progress" rfl KO29 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP29 $KD29 $VS28 $VD28] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 29 go_etcd_io.etcd.server.v3.etcdserver.version.ErrInvalidDowngradeTargetVersion k29 v27
+      go!"etcdserver: invalid downgrade target version" go!"etcdserver: invalid downgrade target version" rfl KO29 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP29 $KD29 $VS27 $VD27] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 30 go_etcd_io.etcd.server.v3.etcdserver.version.ErrNoInflightDowngrade k30 v29
-      go!"etcdserver: no inflight downgrade job" go!"etcdserver: no inflight downgrade job" rfl KO30 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP30 $KD30 $VS29 $VD29] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 30 go_etcd_io.etcd.server.v3.etcdserver.version.ErrDowngradeInProcess k30 v28
+      go!"etcdserver: cluster has a downgrade job in progress" go!"etcdserver: cluster has a downgrade job in progress" rfl KO30 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP30 $KD30 $VS28 $VD28] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 31 go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound k31 v30
-      go!"lease not found" go!"etcdserver: requested lease not found" rfl KO31 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP31 $KD31 $VS30 $VD30] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 31 go_etcd_io.etcd.server.v3.etcdserver.version.ErrNoInflightDowngrade k31 v29
+      go!"etcdserver: no inflight downgrade job" go!"etcdserver: no inflight downgrade job" rfl KO31 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP31 $KD31 $VS29 $VD29] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 32 go_etcd_io.etcd.server.v3.lease.ErrLeaseExists k32 v31
-      go!"lease already exists" go!"etcdserver: lease already exists" rfl KO32 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP32 $KD32 $VS31 $VD31] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 32 go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound k32 v30
+      go!"lease not found" go!"etcdserver: requested lease not found" rfl KO32 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP32 $KD32 $VS30 $VD30] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 33 go_etcd_io.etcd.server.v3.lease.ErrLeaseTTLTooLarge k33 v32
-      go!"too large lease TTL" go!"etcdserver: too large lease TTL" rfl KO33 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP33 $KD33 $VS32 $VD32] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 33 go_etcd_io.etcd.server.v3.lease.ErrLeaseExists k33 v31
+      go!"lease already exists" go!"etcdserver: lease already exists" rfl KO33 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP33 $KD33 $VS31 $VD31] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 34 go_etcd_io.etcd.server.v3.auth.ErrRootUserNotExist k34 v33
-      go!"auth: root user does not exist" go!"etcdserver: root user does not exist" rfl KO34 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP34 $KD34 $VS33 $VD33] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 34 go_etcd_io.etcd.server.v3.lease.ErrLeaseTTLTooLarge k34 v32
+      go!"too large lease TTL" go!"etcdserver: too large lease TTL" rfl KO34 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP34 $KD34 $VS32 $VD32] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 35 go_etcd_io.etcd.server.v3.auth.ErrRootRoleNotExist k35 v34
-      go!"auth: root user does not have root role" go!"etcdserver: root user does not have root role" rfl KO35 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP35 $KD35 $VS34 $VD34] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 35 go_etcd_io.etcd.server.v3.auth.ErrRootUserNotExist k35 v33
+      go!"auth: root user does not exist" go!"etcdserver: root user does not exist" rfl KO35 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP35 $KD35 $VS33 $VD33] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 36 go_etcd_io.etcd.server.v3.auth.ErrUserAlreadyExist k36 v35
-      go!"auth: user already exists" go!"etcdserver: user name already exists" rfl KO36 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP36 $KD36 $VS35 $VD35] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 36 go_etcd_io.etcd.server.v3.auth.ErrRootRoleNotExist k36 v34
+      go!"auth: root user does not have root role" go!"etcdserver: root user does not have root role" rfl KO36 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP36 $KD36 $VS34 $VD34] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 37 go_etcd_io.etcd.server.v3.auth.ErrUserEmpty k37 v36
-      go!"auth: user name is empty" go!"etcdserver: user name is empty" rfl KO37 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP37 $KD37 $VS36 $VD36] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 37 go_etcd_io.etcd.server.v3.auth.ErrUserAlreadyExist k37 v35
+      go!"auth: user already exists" go!"etcdserver: user name already exists" rfl KO37 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP37 $KD37 $VS35 $VD35] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 38 go_etcd_io.etcd.server.v3.auth.ErrUserNotFound k38 v37
-      go!"auth: user not found" go!"etcdserver: user name not found" rfl KO38 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP38 $KD38 $VS37 $VD37] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 38 go_etcd_io.etcd.server.v3.auth.ErrUserEmpty k38 v36
+      go!"auth: user name is empty" go!"etcdserver: user name is empty" rfl KO38 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP38 $KD38 $VS36 $VD36] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 39 go_etcd_io.etcd.server.v3.auth.ErrRoleAlreadyExist k39 v38
-      go!"auth: role already exists" go!"etcdserver: role name already exists" rfl KO39 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP39 $KD39 $VS38 $VD38] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 39 go_etcd_io.etcd.server.v3.auth.ErrUserNotFound k39 v37
+      go!"auth: user not found" go!"etcdserver: user name not found" rfl KO39 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP39 $KD39 $VS37 $VD37] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 40 go_etcd_io.etcd.server.v3.auth.ErrRoleNotFound k40 v39
-      go!"auth: role not found" go!"etcdserver: role name not found" rfl KO40 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP40 $KD40 $VS39 $VD39] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 40 go_etcd_io.etcd.server.v3.auth.ErrRoleAlreadyExist k40 v38
+      go!"auth: role already exists" go!"etcdserver: role name already exists" rfl KO40 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP40 $KD40 $VS38 $VD38] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 41 go_etcd_io.etcd.server.v3.auth.ErrRoleEmpty k41 v40
-      go!"auth: role name is empty" go!"etcdserver: role name is empty" rfl KO41 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP41 $KD41 $VS40 $VD40] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 41 go_etcd_io.etcd.server.v3.auth.ErrRoleNotFound k41 v39
+      go!"auth: role not found" go!"etcdserver: role name not found" rfl KO41 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP41 $KD41 $VS39 $VD39] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 42 go_etcd_io.etcd.server.v3.auth.ErrAuthFailed k42 v41
-      go!"auth: authentication failed, invalid user ID or password" go!"etcdserver: authentication failed, invalid user ID or password" rfl KO42 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP42 $KD42 $VS41 $VD41] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 42 go_etcd_io.etcd.server.v3.auth.ErrRoleEmpty k42 v40
+      go!"auth: role name is empty" go!"etcdserver: role name is empty" rfl KO42 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP42 $KD42 $VS40 $VD40] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 43 go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGiven k43 v42
-      go!"auth: permission not given" go!"etcdserver: permission not given" rfl KO43 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP43 $KD43 $VS42 $VD42] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 43 go_etcd_io.etcd.server.v3.auth.ErrAuthFailed k43 v41
+      go!"auth: authentication failed, invalid user ID or password" go!"etcdserver: authentication failed, invalid user ID or password" rfl KO43 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP43 $KD43 $VS41 $VD41] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 44 go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied k44 v43
-      go!"auth: permission denied" go!"etcdserver: permission denied" rfl KO44 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP44 $KD44 $VS43 $VD43] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 44 go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGiven k44 v42
+      go!"auth: permission not given" go!"etcdserver: permission not given" rfl KO44 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP44 $KD44 $VS42 $VD42] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 45 go_etcd_io.etcd.server.v3.auth.ErrRoleNotGranted k45 v44
-      go!"auth: role is not granted to the user" go!"etcdserver: role is not granted to the user" rfl KO45 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP45 $KD45 $VS44 $VD44] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 45 go_etcd_io.etcd.server.v3.auth.ErrPermissionDenied k45 v43
+      go!"auth: permission denied" go!"etcdserver: permission denied" rfl KO45 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP45 $KD45 $VS43 $VD43] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 46 go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGranted k46 v45
-      go!"auth: permission is not granted to the role" go!"etcdserver: permission is not granted to the role" rfl KO46 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP46 $KD46 $VS45 $VD45] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 46 go_etcd_io.etcd.server.v3.auth.ErrRoleNotGranted k46 v44
+      go!"auth: role is not granted to the user" go!"etcdserver: role is not granted to the user" rfl KO46 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP46 $KD46 $VS44 $VD44] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 47 go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled k47 v46
-      go!"auth: authentication is not enabled" go!"etcdserver: authentication is not enabled" rfl KO47 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP47 $KD47 $VS46 $VD46] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 47 go_etcd_io.etcd.server.v3.auth.ErrPermissionNotGranted k47 v45
+      go!"auth: permission is not granted to the role" go!"etcdserver: permission is not granted to the role" rfl KO47 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP47 $KD47 $VS45 $VD45] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 48 go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken k48 v47
-      go!"auth: invalid auth token" go!"etcdserver: invalid auth token" rfl KO48 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP48 $KD48 $VS47 $VD47] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 48 go_etcd_io.etcd.server.v3.auth.ErrAuthNotEnabled k48 v46
+      go!"auth: authentication is not enabled" go!"etcdserver: authentication is not enabled" rfl KO48 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP48 $KD48 $VS46 $VD46] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 49 go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthMgmt k49 v48
-      go!"auth: invalid auth management" go!"etcdserver: invalid auth management" rfl KO49 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP49 $KD49 $VS48 $VD48] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 49 go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthToken k49 v47
+      go!"auth: invalid auth token" go!"etcdserver: invalid auth token" rfl KO49 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP49 $KD49 $VS47 $VD47] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 50 go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision k50 v49
-      go!"auth: revision in header is old" go!"etcdserver: revision of auth store is old" rfl KO50 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP50 $KD50 $VS49 $VD49] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 50 go_etcd_io.etcd.server.v3.auth.ErrInvalidAuthMgmt k50 v48
+      go!"auth: invalid auth management" go!"etcdserver: invalid auth management" rfl KO50 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP50 $KD50 $VS48 $VD48] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 51 _root_.Perennial.context.Canceled k51 v15
-      go!"context canceled" go!"etcdserver: request canceled" rfl KO51 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP51 $KD51 $VS15 $VD15] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 51 go_etcd_io.etcd.server.v3.auth.ErrAuthOldRevision k51 v49
+      go!"auth: revision in header is old" go!"etcdserver: revision of auth store is old" rfl KO51 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP51 $KD51 $VS49 $VD49] as HmE
   try wp_auto
-  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 52 _root_.Perennial.context.DeadlineExceeded k52 v50
-      go!"context deadline exceeded" go!"etcdserver: context deadline exceeded" rfl KO52 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
-      $$ [$HmE $KP52 $KD52 $VS50 $VD50] as HmE
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 52 _root_.Perennial.context.Canceled k52 v15
+      go!"context canceled" go!"etcdserver: request canceled" rfl KO52 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP52 $KD52 $VS15 $VD15] as HmE
+  try wp_auto
+  wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k9 k8 53 _root_.Perennial.context.DeadlineExceeded k53 v50
+      go!"context deadline exceeded" go!"etcdserver: context deadline exceeded" rfl KO53 ⟨by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide, by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide⟩ ⟨fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.futureRevDesc; decide), fun h => absurd h (by unfold go_etcd_io.etcd.cache.v3.compactedDesc; decide)⟩)
+      $$ [$HmE $KP53 $KD53 $VS50 $VD50] as HmE
   try wp_auto
   -- the map built: the fact's pieces
-  ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP9 KP8
+  ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ 54 (Nat.le_of_eq rfl) $$ HmE KP9 KP8
   ipersist StoGRPCErrorMap
   -- translated initializer of progressReportInterval))
   -- the translated init.«0»
@@ -968,6 +996,8 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.ErrBadLeaderTransferee))
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCCorrupt))
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt))
+  -- translated initializer of _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.ErrUnknownAlarmAction))
+  -- translated initializer of _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.ErrUnknownAlarmAction))
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCKeyNotFound))
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.errors.ErrKeyNotFound))
   -- translated initializer of _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCUnhealthy))

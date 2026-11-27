@@ -1,0 +1,8 @@
+{"pr": 22941, "outcome": "proved", "branch": "pr-nocrash/etcd-22941", "fork_branch": "pr-22941-nocrash-goose-lean",
+ "start_utc": "2026-11-27T16:41:29Z", "end_utc": "2026-11-27T17:16:00Z",
+ "vm_builds": 10, "vm_build_seconds": 1418,
+ "lean_files_changed": 16, "lean_lines_added": 232, "lean_lines_removed": 172,
+ "go_conflicts": 0, "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [],
+ "functions_reproved": ["apply.applierV3backend.Alarm", "v3rpc package initializer (toGRPCErrorMap, 54 entries)", "etcdserver/errors package initializer (ErrUnknownAlarmAction)", "apply package initializer (applyErrVars)"],
+ "spec_changes": ["apply.applierV3backend.Alarm.spec: docstring only", "applyErrVars: + errVarLeaf ErrUnknownAlarmAction", "errorsMsgs: + ErrUnknownAlarmAction", "grpcErrKeyGlobals: + ErrUnknownAlarmAction"],
+ "summary": "PR adds ErrUnknownAlarmAction, returns it from applierV3backend.Alarm for nil/unknown actions, maps it in toGRPCErrorMap via status.Error(InvalidArgument, ...), and checks the request in (names-only) maintenanceServer.Alarm. No Go conflicts. Re-proved Alarm (nil branch refuted by alarmRequestIs; default branch's error from a new applyErrVars conjunct), extended errorsMsgs/grpcErrKeyGlobals, and taught gen-init.py to prove a status.Error(...) map value; full build green, TCB unchanged (142 axioms, 0 sorries), statement unchanged."}

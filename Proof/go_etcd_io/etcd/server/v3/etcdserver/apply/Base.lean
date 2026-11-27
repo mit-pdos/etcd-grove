@@ -1019,7 +1019,9 @@ abbrev applyErrVars : IProp GF :=
     EtcdGrove.errVarApart go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace
       go_etcd_io.etcd.server.v3.lease.ErrLeaseExists ∗
     EtcdGrove.errVarApart go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace
-      go_etcd_io.etcd.server.v3.lease.ErrLeaseTTLTooLarge)
+      go_etcd_io.etcd.server.v3.lease.ErrLeaseTTLTooLarge ∗
+    -- (etcd#22941) the error `Alarm` returns for an unknown action
+    EtcdGrove.errVarLeaf go_etcd_io.etcd.server.v3.etcdserver.errors.ErrUnknownAlarmAction)
 
 /-- The apply package's facts: its gauge `alarms` holds a fixed `*prometheus.GaugeVec` (whose
 `WithLabelValues` is the trust boundary, `Spec/github_com/prometheus/client_golang/prometheus/
@@ -1065,6 +1067,14 @@ theorem applyErrVars_noSpace :
       ∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrNoSpace ↦□
         GoInterface.ok e ∗ applyErrIs (GoInterface.ok e) := by
   iintro ⟨-, H, -⟩
+  iapply errVarLeaf_get $$ H
+
+/-- (etcd#22941) `ErrUnknownAlarmAction`'s error, one `errors.Is` can take (`applyErrVars`' last). -/
+theorem applyErrVars_unknownAlarmAction :
+    go_etcd_io.etcd.server.v3.etcdserver.apply.applyErrVars (GF := GF) ⊢
+      ∃ e : GoInterfaceOk, globalAddr go_etcd_io.etcd.server.v3.etcdserver.errors.ErrUnknownAlarmAction ↦□
+        GoInterface.ok e ∗ applyErrIs (GoInterface.ok e) := by
+  iintro ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, H⟩
   iapply errVarLeaf_get $$ H
 
 end errVars

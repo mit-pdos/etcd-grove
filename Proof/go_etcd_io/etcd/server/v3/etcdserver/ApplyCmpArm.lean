@@ -1388,7 +1388,7 @@ theorem lessorErrIs_notNoSpace (err : GoInterface) :
   iintro #Hv #Hli #Hle
   iunfold lease.lessorErrIs at Hle
   icases Hle with ⟨%g, %e, %hg, #He, %heq⟩
-  icases Hv with ⟨-, -, -, #LNF, -, -, -, #ANF, -, -, -, #AEx, #ATL⟩
+  icases Hv with ⟨-, -, -, #LNF, -, -, -, #ANF, -, -, -, #AEx, #ATL, -⟩
   icases Hli with ⟨#VNF, #VEx, #VTL, -⟩
   rcases hg with rfl | rfl | rfl
   · iapply errVarIs_notNoSpace _ err $$ LNF ANF

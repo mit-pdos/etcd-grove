@@ -40,7 +40,8 @@ theorem apply.applierV3backend.Alarm.wp_proof
   wp_start as ⟨#Hb, ⟨⟨%am, #Hr⟩, HRW⟩, Hpre⟩
   ihave Hai : (applyInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hai with ⟨⟨%gv, #Hgv, %Hgvl⟩, -⟩
+  icases Hai with ⟨⟨%gv, #Hgv, %Hgvl⟩, -, #Hev⟩
+  icases applyErrVars_unknownAlarmAction $$ Hev with ⟨%eU, #HeU, #HeUI⟩
   icases apply.mPreW_split $$ Hpre with ⟨%cr, %B, Hsw, Hcs, Hwt, Hrt, Htie, Hres, Hkv⟩
   iunfold apply.backendIs at Hb
   icases Hb with ⟨%opts, #Hopts, #Hok⟩
@@ -52,6 +53,10 @@ theorem apply.applierV3backend.Alarm.wp_proof
   icases Hr with ⟨%Hrnn, #Hact, #Halarm, #Hmid⟩
   iStructNamed Hopts
   wp_auto
+  wp_if_destruct
+  · -- (etcd#22941) `ar == nil`: `alarmRequestIs` says it is not
+    exact absurd rfl Hrnn
+  try wp_auto
   iStructNamed «$r0»
   wp_if_destruct
   · -- GET
@@ -165,10 +170,10 @@ theorem apply.applierV3backend.Alarm.wp_proof
     · first | iexact HeI | iapply applyErrIs_nil
     iapply (apply.mPostW_backend _ _ _ _ _ B cr)
     iframe
-  · -- any other action
+  · -- any other action: (etcd#22941) `ErrUnknownAlarmAction`
     iapply HΦ
     isplitl; rotate_left
-    · first | iexact HeI | iapply applyErrIs_nil
+    · iexact HeUI
     iapply (apply.mPostW_backend _ _ _ _ _ B cr)
     iframe
     iright

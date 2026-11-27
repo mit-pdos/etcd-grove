@@ -74,12 +74,16 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrTimeout _ as HErrTimeout
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrCanceled _ as HErrCanceled
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrStopped _ as HErrStopped
+  wp_apply wp_GlobalAlloc (V := GoInterface) ErrUnknownAlarmAction _ as HErrUnknownAlarmAction
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrUnknownMethod _ as HErrUnknownMethod
   wp_apply (EtcdGrove.initLb_of_spec pkg_id.errors _root_.Perennial.errors.initialize'
       EtcdGrove.ExternalInit.errors _root_.Perennial.errors.wp_initialize' _ Hinit.2.1) _ $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of ErrUnknownMethod))
   try wp_auto
   wp_apply EtcdGrove.wp_New_errorString_cell as %xErrUnknownMethod ⟨#MErrUnknownMethod, #CErrUnknownMethod⟩
+  -- translated initializer of ErrUnknownAlarmAction))
+  try wp_auto
+  wp_apply EtcdGrove.wp_New_errorString_cell as %xErrUnknownAlarmAction ⟨#MErrUnknownAlarmAction, #CErrUnknownAlarmAction⟩
   -- translated initializer of ErrStopped))
   try wp_auto
   wp_apply EtcdGrove.wp_New_errorString_cell as %xErrStopped ⟨#MErrStopped, #CErrStopped⟩
@@ -165,6 +169,7 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   ipersist HErrClusterVersionUnavailable
   ipersist HErrWrongDowngradeVersionFormat
   ipersist HErrKeyNotFound
+  ipersist HErrUnknownAlarmAction
   iframe Hown
   imodintro
   isplitr

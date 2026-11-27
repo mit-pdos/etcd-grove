@@ -385,7 +385,9 @@ _ETCD_ERRMSGS = dict(ErrUnknownMethod="etcdserver: unknown method",
         ErrBadLeaderTransferee="etcdserver: bad leader transferee",
         ErrClusterVersionUnavailable="etcdserver: cluster version not found during downgrade",
         ErrWrongDowngradeVersionFormat="etcdserver: wrong downgrade target version format",
-        ErrKeyNotFound="etcdserver: key not found")
+        ErrKeyNotFound="etcdserver: key not found",
+        # (etcd#22941)
+        ErrUnknownAlarmAction="etcdserver: unknown alarm action")
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.errors'] = newvars_cfg(dict(
     doc='''Its fact (`errorsInit`, `errors/Base.lean`): `ErrNoSpace` holds a pointer error. Its
 initializer allocates its variables and runs their translated initializers, `errors.New` calls
@@ -3418,7 +3420,7 @@ def _noSpaceApart():
         return (f'ihave #A{tag} := EtcdGrove.errVarApart_of {E}.ErrNoSpace {h} go!"etcdserver: no space"'
                 f' go!"{mh}" (by decide) $$ CNSP C{tag}')
     return [f'ihave HeiE : ({E}.errorsInit : IProp GF) $$ []',
-            '· iapply isPkgInit_access $$ Hd19',
+            '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.etcdserver.errors}',
             'icases HeiE with ⟨-, -, #HcE⟩',
             cell('ErrNoSpace', 'etcdserver: no space', 'NSP'),
             cell('ErrKeyNotFound', 'etcdserver: key not found', 'KNF'),
@@ -3440,18 +3442,20 @@ trust-boundary axiom `alarms_init`), and the error variables it returns or compa
 errors by `EtcdGrove.ErrorStringLeaf`.""",
     pre=_ERRLEAF_PRE,
     finish=(['ipersist Halarms'] +
-            errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', 'ErrCorrupt', 'etcdserver: corrupt cluster', 'Hd19', 'COR') +
-            errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', 'ErrNoSpace', 'etcdserver: no space', 'Hd19', 'NSP') +
-            errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', 'ErrKeyNotFound', 'etcdserver: key not found', 'Hd19', 'KNF') +
+            errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', 'ErrCorrupt', 'etcdserver: corrupt cluster', '{Hd:go_etcd_io.etcd.server.v3.etcdserver.errors}', 'COR') +
+            errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', 'ErrNoSpace', 'etcdserver: no space', '{Hd:go_etcd_io.etcd.server.v3.etcdserver.errors}', 'NSP') +
+            errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', 'ErrKeyNotFound', 'etcdserver: key not found', '{Hd:go_etcd_io.etcd.server.v3.etcdserver.errors}', 'KNF') +
+            # (etcd#22941) `Alarm`'s error for an unknown action
+            errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', 'ErrUnknownAlarmAction', 'etcdserver: unknown alarm action', '{Hd:go_etcd_io.etcd.server.v3.etcdserver.errors}', 'UAA') +
             ['ihave Hli : (go_etcd_io.etcd.server.v3.lease.leaseInit : IProp GF) $$ []',
-             '· iapply isPkgInit_access $$ Hd10',
+             '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.lease}',
              'icases Hli with ⟨#HLNF0, -, -, -, -, -, -, #CLNF, #CLEx, #CLTL, -⟩',
              'ihave #LLNF : (EtcdGrove.errVarLeaf go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound : IProp GF) $$ []',
              '· unfold EtcdGrove.errVarLeaf EtcdGrove.errLeaf EtcdGrove.errMsgOk',
              '  iunfold go_etcd_io.etcd.server.v3.lease.leaseErrVar at HLNF0',
              '  iexact HLNF0',
              'ihave Hmi : (go_etcd_io.etcd.server.v3.storage.mvcc.mvccInit : IProp GF) $$ []',
-             '· iapply isPkgInit_access $$ Hd18',
+             '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.storage.mvcc}',
              'icases Hmi with ⟨' + '-, ' * 30 + '#NMC, #NMF, -, -, #CMC, #CMF, -⟩',
              'ihave #LMC := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NMC',
              'ihave #LMF := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NMF'] +
@@ -3707,7 +3711,7 @@ promvec(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc'], 'streamFailur
 
 # (grpcerrmap, 2026-11-26) `toGRPCErrorMap` translated (`util.go:35-93`; until then the trust-boundary
 # axiom `toGRPCErrorMap_init`, whose post owned the map at Perennial's interface keys and so could not
-# hold, `notes/axiom-review/togrpcerrormap-keys.md`): the literal's 53 keys, each an `errKeyOk` error
+# hold, `notes/axiom-review/togrpcerrormap-keys.md`): the literal's 54 keys (53 until etcd#22941), each an `errKeyOk` error
 # with its description (`v3rpc.errMapKeyVar`, from its package's fact), and its values, `rpctypes`'
 # (`rpctypesMapVals`, from `rpctypes`' fact); after the 106 loads, the map made and the entries
 # inserted under `v3rpc.errMapInv` (`ErrMapInit.lean`), whose end gives the fact's map (`errMap_done`).
@@ -3804,8 +3808,26 @@ def _v3rpc_code():
 _V3C = _v3rpc_code()
 _GA = r'\(App \(Val \(GoInstruction \(GoLoad go\.error\)\)\) \(App \(Val \(GoInstruction \(GlobalVarAddr _root_\.Perennial\.([\w.]+)\)\)\) \(Val #\(\)\)\)\)'
 _EMKEYS = re.findall(r'\(Let "\$k\d+" ' + _GA, _V3C)
-_EMVALS = re.findall(r'\(Let "\$v\d+" ' + _GA, _V3C)
-assert len(_EMKEYS) == 53 and len(_EMVALS) == 53, (len(_EMKEYS), len(_EMVALS))
+# (pr-nocrash etcd#22941) a value is an `rpctypes` variable, or `status.Error(codes.C, X.Error())` of
+# a key's `errors.New` variable `X` (`ErrUnknownAlarmAction`): `('status', C, X)`
+_GSTAT = (r'\(Let "\$a0" \(Val #\(W32 (\d+)\)\)\s*\(Let "\$a1" \(App \(App \(Val \(GoInstruction '
+          r'\(MethodResolve go\.error go!"Error"\)\)\) ' + _GA + r'\) \(Val #\(\)\)\)\s*'
+          r'\(App \(App \(App \(Val \(GoInstruction \(FuncResolve _root_\.Perennial\.google_golang_org\.grpc\.status\.Error \[\]\)\)\)')
+_EMVALS = []
+_V3M = _V3C[_V3C.index("noncomputable def initialize' "):]
+_V3M = _V3M[:_V3M.index('(CompositeLiteral (go.GoType.MapType go.error go.error))')]
+_V3M = _V3M[_V3M.rindex('(Let "$k0" '):]
+for _mv in re.finditer(r'\(Let "\$v\d+" ', _V3M):
+    _t = _V3M[_mv.end():]
+    _m1 = re.match(_GA, _t)
+    if _m1:
+        _EMVALS.append(_m1.group(1))
+        continue
+    _m2 = re.match(_GSTAT, _t)
+    assert _m2, _t[:300]
+    _EMVALS.append(('status', int(_m2.group(1)), _m2.group(2)))
+_NEM = len(_EMKEYS)
+assert _NEM == 54 and len(_EMVALS) == _NEM, (len(_EMKEYS), len(_EMVALS))
 _RT = 'go_etcd_io.etcd.api.v3.v3rpc.rpctypes.'
 _VIDX = {x: j for j, (x, _) in enumerate(_RPC_MAPVALS)}
 _VMSG = dict(_RPC_MAPVALS)
@@ -3825,10 +3847,56 @@ _st += ['-- the values, from `rpctypes`\' fact',
         '  iexact R',
         'icases Hrmv with ⟨' + ', '.join(f'⟨%v{j}, #VP{j}, #VS{j}, #VD{j}⟩' for j in range(len(_RPC_MAPVALS))) + '⟩',
         '-- the loads, then the map',
-        'try wp_auto',
+        'try wp_auto']
+# the `status.Error(codes.C, X.Error())` values: `X`'s `errors.New` error (its key's, `subst`: the
+# loads read one cell), its `Error()`, then `status.Error`'s spec
+_KSUB = set()
+_SVAL = {}
+_pre = []
+_call = []
+for _i, _vg in enumerate(_EMVALS):
+    if not isinstance(_vg, tuple):
+        continue
+    _, _c, _y = _vg
+    _ypkg, _yx = _y.rsplit('.', 1)
+    _lname, _pairs = _EMK_LISTS[_ypkg]
+    _yj = [p[0] for p in _pairs].index(_yx)
+    _ym = _pairs[_yj][1]
+    _fact, _n, _at = _EMK_FACT[_ypkg]
+    assert _ypkg == _ER and _EMKEYS[_i] == _y
+    _pre += [f'ihave #NV{_i} : (EtcdGrove.errorsNewVar {_y} go!"{_ym}" : IProp GF) $$ []',
+             f'· ihave Hf : ({_fact} : IProp GF) $$ []',
+             f'  · iapply isPkgInit_access $$ {{Hd:{_ypkg}}}',
+             f'  icases Hf with {_icases_nth(_n, _at, "Hl")}',
+             f'  iapply EtcdGrove.errorsNewVars_mem (GF := GF) (l := {_lname}) ({_mem_term(_yj)} : ({_y}, go!"{_ym}") ∈ {_lname}) $$ Hl',
+             f'iunfold EtcdGrove.errorsNewVar at NV{_i}',
+             f'icases NV{_i} with ⟨%xe{_i}, #XG{_i}, #XE{_i}⟩',
+             f'icombine KP{_i} XG{_i} gives %HQ{_i}',
+             f'subst HQ{_i}',
+             f'iclear XG{_i}']
+    _KSUB.add(_i)
+    _x = f'SV{_i}'
+    _call += ['try wp_auto',
+              f'wp_apply XE{_i}',
+              'try wp_auto',
+              f'wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %r{_x} ⟨%N{_x}, #O{_x}, #DR{_x}, -⟩',
+              '· ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)',
+              f'obtain ⟨e{_x}, rfl⟩ : ∃ e, r{_x} = GoInterface.ok e := match r{_x}, N{_x} with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h']
+    _SVAL[_i] = (_x, _ym)
+_st += _pre + _call + ['try wp_auto',
         f'wp_apply (EtcdGrove.v3rpc.wp_errMap_make k{_ifr} k{_icp}) as %mpE HmE',
         'try wp_auto']
 for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
+    _ki = '_' if _i in _KSUB else f'k{_i}'
+    if _i in _SVAL:
+        _x, _mv = _SVAL[_i]
+        _hmv = f'⟨fun h => absurd h (by {_UNFF}), fun h => absurd h (by {_UNFC})⟩'
+        _xg = _g if _g.startswith('go_etcd_io') else f'_root_.Perennial.{_g}'
+        _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} {_i} {_xg} {_ki} e{_x}',
+                f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv})',
+                f'    $$ [$HmE $KP{_i} $KD{_i} $O{_x} $DR{_x}] as HmE',
+                'try wp_auto']
+        continue
     assert _vg.startswith(_RT), _vg
     _vx = _vg[len(_RT):]
     _j = _VIDX[_vx]
@@ -3842,12 +3910,12 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
     else:
         _hmv = f'⟨fun h => absurd h (by {_UNFF}), fun h => absurd h (by {_UNFC})⟩'
     _xg = _g if _g.startswith('go_etcd_io') else f'_root_.Perennial.{_g}'
-    _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} {_i} {_xg} k{_i} v{_j}',
+    _st += [f'wp_apply (EtcdGrove.v3rpc.wp_errMapInsert mpE _ k{_ifr} k{_icp} {_i} {_xg} {_ki} v{_j}',
             f'    go!"{_kmsg[_i]}" go!"{_mv}" rfl KO{_i} ⟨by {_UNFF}, by {_UNFC}⟩ {_hmv})',
             f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',
-        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
+        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ {_NEM} (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
         'ipersist StoGRPCErrorMap']
 _V['before']['toGRPCErrorMap'] = _st
 _V['rec_depth'] = 200000
