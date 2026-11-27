@@ -166,7 +166,7 @@ theorem Client.wp_proof
       ipureintro; exact drvAddr_passthrough
     rw [show credsOfDial [GrpcDialOpt.transportCreds] = [] from rfl]
     iapply BigSepL.bigSepL_nil.2; itrivial
-  icases Hd with (⟨%He, #Hconn, #Hcreds, #Hopts⟩ | %He)
+  icases Hd with (⟨%He, #Hconn, #Hcreds, #Hopts⟩ | ⟨%He, -⟩)
   simp only [show unaryIcsOf [GrpcDialOpt.transportCreds] = [] from rfl,
     show credsOfDial [GrpcDialOpt.transportCreds] = [] from rfl]
   rotate_left

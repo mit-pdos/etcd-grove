@@ -500,7 +500,7 @@ theorem startCluster.wp_proof
     imod ownSlice_persist _ _ _ $$ Hbrsl with #Hbrsl
     (try wp_auto)
     have Htb31 : threadBound GF ≤ 2 ^ 31 := by omega
-    have Hpl := bridges_plain k hk1
+    have Hpl := bridges_plain k hk1 hk
     wp_apply (wp_slice_make2 (V := Loc) (W64 k)) as %clsl ⟨Hclsl, -⟩
     · ipureintro; word
     (try wp_auto)

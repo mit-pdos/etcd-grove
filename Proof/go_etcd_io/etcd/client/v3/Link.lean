@@ -97,6 +97,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__RoleGrantPer
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__UserAdd
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__UserGrantRole
 public import Proof.go_etcd_io.etcd.client.v3.filterCallOptions
+public import Proof.fmt.ErrorfErrs
 public import Proof.fmt.SprintfArgs
 public import Proof.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.google_golang_org.grpc.ClientConn__NewStream
@@ -452,6 +453,10 @@ theorem v3.WatchResponse.wp_IsProgressNotify :
 theorem context.wp_TODO :
     EtcdGrove.context.TODO.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.TODO.wp_proof
+
+theorem fmt.wp_ErrorfErrs :
+    EtcdGrove.fmt.ErrorfErrs.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.fmt.ErrorfErrs.wp_proof
 
 theorem time.Time.wp_IsZero :
     EtcdGrove.time.Time.IsZero.spec (GF := GF) (hG := hG) :=
@@ -854,7 +859,7 @@ theorem credentials.wp_NewPerRPCCredentialBundle :
 
 theorem v3.wp_newClient [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.newClient.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.newClient.wp_proof context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints resolver.EtcdManualResolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getToken v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle
+  EtcdGrove.newClient.wp_proof context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints resolver.EtcdManualResolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getToken v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle _root_.Perennial.strings.wp_Join fmt.wp_ErrorfErrs
 
 theorem v3.clientv3.wp_New [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.clientv3.New.spec (GF := GF) (hG := hG) :=

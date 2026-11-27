@@ -474,7 +474,7 @@ theorem startCluster.wp_proof
     imod ownSlice_persist _ _ _ $$ Hbrsl with #Hbrsl
     (try wp_auto)
     haveI : ThreadBoundLe GF (2 ^ 31) := ⟨by omega⟩
-    have Hpl := bridges_plain k hk1
+    have Hpl := bridges_plain k hk1 hk
     -- `kubernetes.New(Config{Endpoints: baddrs, DialTimeout, keepalive, Logger: lg})`
     ihave #Pkc : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.kubernetes $$ []
     · iPkgInit

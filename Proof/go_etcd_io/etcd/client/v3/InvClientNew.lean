@@ -71,18 +71,28 @@ open go_etcd_io.etcd.cache.v3 (backoffOk)
 section pure
 variable [GooseExts]
 
+/-- **The longest endpoint, and the most endpoints, `New` is given** (etcd-io/etcd#21714, 2026-11-27):
+`newClient`'s errors name the endpoints, `strings.Join(cfg.Endpoints, ";")`, and Go's `Join` panics when
+its output's length overflows an `int`. A persistent slice bounds neither its length nor its elements'
+(Perennial's `SliceBounds.lean`), so `plainEndpoints` bounds both: `4096 * (4096 + 1) < 2^61`, the bound
+of Perennial's `strings.wp_Join_bounded`. -/
+def endpointSizeMax : Nat := 4096
+
 /-- **A plain endpoint** (`host:port`): no `://` in it, and not a unix socket's (`unix:`,
-`unixs:`); `endpoint.translateEndpoint` returns it unchanged, with `CredsOptional`. -/
+`unixs:`); `endpoint.translateEndpoint` returns it unchanged, with `CredsOptional`. At most
+`endpointSizeMax` bytes (etcd-io/etcd#21714: `newClient` joins the endpoints into its errors). -/
 def plainEndpoint (ep : GoString) : Prop :=
-  ¬ (go!"://" <:+: ep) ∧ ¬ (go!"unix:" <+: ep) ∧ ¬ (go!"unixs:" <+: ep)
+  ¬ (go!"://" <:+: ep) ∧ ¬ (go!"unix:" <+: ep) ∧ ¬ (go!"unixs:" <+: ep) ∧ ep.length ≤ endpointSizeMax
 
 /-- **Plain endpoints** (D27, 2026-10-21: a client of several endpoints): at least one, each
-plain. -/
+plain; at most `endpointSizeMax` of them (etcd-io/etcd#21714). -/
 def plainEndpoints (eps : List GoString) : Prop :=
-  eps ≠ [] ∧ ∀ ep ∈ eps, plainEndpoint ep
+  eps ≠ [] ∧ (∀ ep ∈ eps, plainEndpoint ep) ∧ eps.length ≤ endpointSizeMax
 
 theorem plainEndpoints_singleton (ep : GoString) : plainEndpoint ep → plainEndpoints [ep] := by
-  intro h; exact ⟨List.cons_ne_nil _ _, fun e he => by simp at he; subst he; exact h⟩
+  intro h
+  exact ⟨List.cons_ne_nil _ _, fun e he => by simp at he; subst he; exact h,
+    by simp [endpointSizeMax]⟩
 
 /-- The scheme of etcd's manual resolver (`internal/resolver.Schema`). -/
 def etcdScheme : GoString := go!"etcd-endpoints"

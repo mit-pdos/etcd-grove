@@ -200,7 +200,12 @@ theorem members_peer_plain (k : Nat) : ∀ m ∈ members k, types.plainPeerURL (
 /-- A loopback address is a plain endpoint (`clientv3.New`'s premise). -/
 theorem loopback_plainEndpoint (p : w64) : plainEndpoint (go!"127.0.0.1:" ++ decStr p) := by
   have hd := decStr_digits p
-  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩
+  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, ?_⟩
+  rotate_right
+  · have := decStr_length_le p
+    simp only [List.length_append]
+    have : (go!"127.0.0.1:").length = 10 := rfl
+    unfold endpointSizeMax; omega
   · have hm : (47 : w8) ∈ (go!"127.0.0.1:" ++ decStr p : List w8) := h.subset (by decide)
     rcases List.mem_append.1 hm with h1 | h1
     · revert h1; decide

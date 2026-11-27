@@ -32,7 +32,7 @@ theorem authority.wp_proof (wp_SplitN : strings.SplitN.spec (GF := GF) (hG := hG
     authority.spec (GF := GF) (hG := hG) := by
   intro ep
   wp_start as %Hplain
-  obtain ⟨-, Hu, Hus⟩ := Hplain
+  obtain ⟨-, Hu, Hus, -⟩ := Hplain
   ihave #Hstr : isPkgInit (PROP := IProp GF) pkg_id.strings $$ []
   · iPkgInit
   wp_auto

@@ -50,7 +50,7 @@ theorem principalClient.wp_proof
   have hmodZ := fun c hc => mod_len_sintD eps.len addrs.length c hkl hpos hk63 hc
   have hepsZ : sint.Z eps.len = (addrs.length : Int) := by word
   have hk0' : ¬ (sint.Z eps.len = 0) := by word
-  have hpe : ∀ a ∈ addrs, plainEndpoint a := Hpe.2
+  have hpe : ∀ a ∈ addrs, plainEndpoint a := Hpe.2.1
   have hsr : ∀ c : Nat, c < 2 ^ 32 → BitVec.srem (W64 (c : Int)) eps.len = W64 (c : Int) % eps.len :=
     fun c hc => srem_eq_umodD _ _ (by simp [W64]; omega) (by word)
   have hbd : ∀ c : Nat, c < 2 ^ 32 →

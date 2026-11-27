@@ -101,12 +101,13 @@ theorem bridge_port (k : Nat) (b : GoString) (hb : b ∈ bridges k) :
   simp [W64]
   omega
 
-theorem bridges_plain (k : Nat) (hk : 1 ≤ k) : plainEndpoints (bridges k) := by
-  refine ⟨fun h => ?_, fun b hb => ?_⟩
+theorem bridges_plain (k : Nat) (hk : 1 ≤ k) (hk' : k ≤ 1000) : plainEndpoints (bridges k) := by
+  refine ⟨fun h => ?_, fun b hb => ?_, ?_⟩
   · have := congrArg List.length h
     rw [bridges_length] at this; simp at this; omega
-  obtain ⟨i, -, rfl⟩ := bridge_port k b hb
-  exact loopback_plainEndpoint _
+  · obtain ⟨i, -, rfl⟩ := bridge_port k b hb
+    exact loopback_plainEndpoint _
+  · rw [bridges_length]; unfold endpointSizeMax; omega
 
 theorem bridges_nodup (k : Nat) (hk : k ≤ 1000) : (bridges k).Nodup := by
   unfold bridges

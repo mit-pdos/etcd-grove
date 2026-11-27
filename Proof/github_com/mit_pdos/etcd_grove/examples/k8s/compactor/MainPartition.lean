@@ -176,7 +176,7 @@ theorem MainPartition.wp_proof
     rw [Hsva]; exact k8s_compactorN.bridges_nodup k hk
   have hhs : kvSame γrc.kv sv0.γr.kv := kvSame_trans hsrc (kvSame_symm hs0)
   imod (client.srvStart_alloc (GF := GF) ms) with #Hst
-  have Hpl := k8s_compactorN.bridges_plain k hk1
+  have Hpl := k8s_compactorN.bridges_plain k hk1 hk
   -- `wcli, err := etcdstart.NewClients(baddrs, lg)`
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, -⟩
   wp_apply (wp_NewClients baddrs (k8s_compactorN.bridges k) lg V htb Hpl) $$ [$Hlt] as %wcl %werr ⟨Hlt, Hwc⟩

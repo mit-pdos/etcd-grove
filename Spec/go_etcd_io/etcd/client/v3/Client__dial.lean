@@ -5,6 +5,7 @@ counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvClientNew
+public import Spec.fmt.ErrorOk
 public import Proof.go_etcd_io.etcd.client.v3.InvClientAuth
 
 @[expose] public section
@@ -41,7 +42,7 @@ abbrev Client.dial.spec : Prop :=
       dialOptsAt sl [.resolvers [rb]] ∗ grpcResolverAt rb etcdScheme eps) }}
     (App (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!! go!"dial")) (Val #cr)) (Val #sl))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err); levelTok 0 ∗ ((⌜err = GoInterface.nil⌝ ∗ isEtcdConnG c conn eps ∗ connTokOk conn P) ∨
-        ⌜err ≠ GoInterface.nil⌝) }}
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err)) }}
 
 end spec
 

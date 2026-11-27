@@ -24,6 +24,8 @@ public import Spec.go_etcd_io.etcd.client.v3.Client__autoSync
 public import Perennial.Proof.sync
 public import Perennial.Proof.context
 public import Perennial.Proof.sync.RWMutexGuard
+public import Perennial.Proof.strings.JoinBounded
+public import Spec.fmt.ErrorfErrs
 
 @[expose] public section
 
@@ -63,7 +65,11 @@ theorem newClient.wp_proof
     (wp_getToken : Client.getToken.spec (GF := GF) (hG := hG))
     (wp_autoSync : Client.autoSync.spec (GF := GF) (hG := hG))
     (wp_Close : Client.Close.spec (GF := GF) (hG := hG))
-    (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG)) :
+    (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG))
+    -- (etcd-io/etcd#21714) the errors name the endpoints: `fmt.Errorf("...[%s]...: %w",
+    -- strings.Join(cfg.Endpoints, ";"), err)`
+    (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG))
+    (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG)) :
     newClient.spec (GF := GF) (hG := hG) := by
   intro _ p cfg eps V P
   wp_start as ⟨Hlt, #Hp, #Hcfg, #Hauth⟩
@@ -72,6 +78,10 @@ theorem newClient.wp_proof
   iunfold clientCfgOk at Hcfg
   icases Hcfg with ⟨#Heps, ⟨%nd, #Hdo⟩, %Hc, #Hzlg⟩
   obtain ⟨Hplain, Htls, Htok, Hctx, Hms, Hmr, Hrej, Has⟩ := Hc
+  -- (etcd-io/etcd#21714) `strings.Join(cfg.Endpoints, ";")` does not overflow: `plainEndpoints`' bounds
+  have HjB : ∀ x ∈ eps, x.length ≤ endpointSizeMax := fun x hx => (Hplain.2.1 x hx).2.2.2
+  have HjN : eps.length * (endpointSizeMax + 1) < _root_.Perennial.strings.joinMax :=
+    Nat.lt_of_le_of_lt (Nat.mul_le_mul_right (endpointSizeMax + 1) Hplain.2.2) (by decide)
   ihave %Hlg := zapLoggerOk_ne_null _ $$ Hzlg
   ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
   ihave #Hpf := Hp
@@ -230,7 +240,7 @@ theorem newClient.wp_proof
     $$ [$Hlt $Hrc $cfg $Hdo $authTokenBundle $Htb $creds $endpoints $Heps $resolver $Hro]
     as %conn %derr ⟨Hlt, Hres⟩
   · ipureintro; exact Hplain
-  icases Hres with (⟨%Hderr, #HconnG, #Hctok⟩ | %Hderr)
+  icases Hres with (⟨%Hderr, #HconnG, #Hctok⟩ | ⟨%Hderr, #Hderrok⟩)
   · subst Hderr
     wp_auto
     ipersist conn
@@ -333,7 +343,7 @@ theorem newClient.wp_proof
       iintro !> %Φ' HΦ'
       wp_auto
       iexact HΦ'
-    wp_apply wp_getToken «$r0_ptr» conn eps cx cd $$ [$Hlt $Hrc $Hready] as %terr ⟨Hlt, -, -⟩
+    wp_apply wp_getToken «$r0_ptr» conn eps cx cd $$ [$Hlt $Hrc $Hready] as %terr ⟨Hlt, #Hterr, -⟩
     · isplitr
       · inext; iexact Hconn
       iapply ctxOk_of_isContext; iframe Hcx HcxO
@@ -346,6 +356,36 @@ theorem newClient.wp_proof
       iapply Hcf
       inext
       wp_auto
+      -- (etcd-io/etcd#21714) `fmt.Errorf("etcdclient: communicating with [%s] failed: %w", ...)`:
+      -- the token's error is a status error (`clientErrOk`), which `fmt` formats by its `Error()`
+      iunfold clientErrOk at Hterr
+      icases Hterr with ⟨-, #Hst, -⟩
+      iunfold go_etcd_io.etcd.cache.v3.statusErrOk at Hst
+      ihave ⟨⟨%m, #Hm⟩, -, -, %Hty, -⟩ := Hst $$ %e %rfl
+      ihave #Heok : errOk (GF := GF) e $$ []
+      · iunfold errOk
+        isplitr
+        · ipureintro; exact Hty
+        iintro !> %Φ0 HΦ0
+        iunfold go_etcd_io.etcd.cache.v3.errorMsgIs at Hm
+        iapply Hm
+        inext; iapply HΦ0
+      wp_apply (_root_.Perennial.strings.Join_bounded_of wp_Join cfg.Endpoints' eps DFrac.discard go!";"
+        endpointSizeMax HjB HjN) $$ [$Heps] as -
+      (try wp_auto)
+      wp_apply wp_slice_literal (V := GoAny)
+        [interface.mkOk go.string #((go!";" : GoString).intercalate eps), interface.ok e]
+      isplitr
+      · ipureintro; rfl
+      iintro %asl ⟨Hasl, -⟩
+      wp_apply wp_Errorf _ _
+        [interface.mkOk go.string #((go!";" : GoString).intercalate eps), interface.ok e] [e] ?wf
+        $$ [Hasl] as %e1 -
+      case wf => errargs_wf
+      · iframe
+        iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
+        iexact Heok
+      (try wp_auto)
       iapply HΦ
       iframe Hlt
       iright
@@ -445,10 +485,28 @@ theorem newClient.wp_proof
       iintro -
       wp_auto
       wp_apply wp_rClose r $$ [$Hcloser]
+      -- (etcd-io/etcd#21714) `fmt.Errorf("etcdclient: dialing [%s] failed: %w", ...)`: grpc's
+      -- error, which `fmt` formats by its `Error()` (`grpc.NewClient`'s post)
+      wp_apply (_root_.Perennial.strings.Join_bounded_of wp_Join cfg.Endpoints' eps DFrac.discard go!";"
+        endpointSizeMax HjB HjN) $$ [$Heps] as -
+      (try wp_auto)
+      wp_apply wp_slice_literal (V := GoAny)
+        [interface.mkOk go.string #((go!";" : GoString).intercalate eps), interface.ok e]
+      isplitr
+      · ipureintro; rfl
+      iintro %asl ⟨Hasl, -⟩
+      wp_apply wp_Errorf _ _
+        [interface.mkOk go.string #((go!";" : GoString).intercalate eps), interface.ok e] [e] ?wf
+        $$ [Hasl] as %e1 -
+      case wf => errargs_wf
+      · iframe
+        iapply (BigSepL.bigSepL_singleton (Φ := fun _ e => errOk (GF := GF) e)).2
+        iapply errOk_of_fmtErrorOk; iexact Hderrok
+      (try wp_auto)
       iapply HΦ
       iframe Hlt
       iright
-      try (ipureintro; exact ⟨Hderr, rfl⟩)
+      ipureintro; exact ⟨by simp, rfl⟩
 
 end proof
 

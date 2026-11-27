@@ -288,6 +288,8 @@ resolver_EtcdManualResolver__Close:
 endpoint_RequiresCredentials:
 strings_SplitN:
 fmt_SprintfArgs:
+# (etcd-io/etcd#21714) `newClient` wraps its errors with `fmt.Errorf(... %w ...)`
+fmt_ErrorfErrs:
 context_TODO:
 context_WithCancelTodo: =_root_.Perennial.context.wp_withCancel =_root_.Perennial.context.cancelCtx.wp_cancel =_root_.Perennial.context.cancelCtx.wp_propagateCancel =_root_.Perennial.context.cancelCtx.wp_Done =_root_.Perennial.context.cancelCtx.wp_Err =_root_.Perennial.context.cancelCtx.wp_Value =_root_.Perennial.sync.atomic.Value.wp_Load
 # (phase7-s3-interceptor, 2026-11-26) proved over retry_interceptor.go's body (until then an axiom):
@@ -318,7 +320,7 @@ Client__dialSetupOpts: Client__roundRobinQuorumBackoff withBackoff withMax Clien
 Client__dial: Client__dialSetupOpts authority grpc_NewClient fmt_SprintfArgs credentials_perRPCCredentialBundle__PerRPCCredentials grpc_WithPerRPCCredentials
 Client__dialWithBalancer: Client__Endpoints Client__credentialsForEndpoint grpc_WithResolvers Client__dial
 Client__autoSync:
-newClient: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints resolver_EtcdManualResolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle
+newClient: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints resolver_EtcdManualResolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle =_root_.Perennial.strings.wp_Join fmt_ErrorfErrs
 client_v3_New: newClient
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)

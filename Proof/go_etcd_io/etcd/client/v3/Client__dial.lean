@@ -51,7 +51,7 @@ theorem Client.dial.wp_proof
     cases eps with
     | nil => exact absurd rfl Hplain.1
     | cons a l => exact ⟨a, l, rfl⟩
-  have Hp1 : plainEndpoint ep := Hplain.2 ep List.mem_cons_self
+  have Hp1 : plainEndpoint ep := Hplain.2.1 ep List.mem_cons_self
   ihave #Hgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -207,7 +207,7 @@ theorem Client.dial.wp_proof
       iapply BigSepL.bigSepL_nil.2; itrivial
     iapply HΦ
     iframe Hlt
-    icases Hres with (⟨%Herr, #Hconn, #Hcc, #Hco⟩ | %Herr)
+    icases Hres with (⟨%Herr, #Hconn, #Hcc, #Hco⟩ | ⟨%Herr, #Herrok⟩)
     · ileft
       isplitr
       · ipureintro; exact Herr
@@ -230,6 +230,7 @@ theorem Client.dial.wp_proof
       · iapply connTokOk_none conn _ P
         iexact Hcc
     · iright
+      iframe Herrok
       ipureintro; exact Herr
   · have Hdok : dialOk (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
         [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++
@@ -251,7 +252,7 @@ theorem Client.dial.wp_proof
       iexact Hpc
     iapply HΦ
     iframe Hlt
-    icases Hres with (⟨%Herr, #Hconn, #Hcc, #Hco⟩ | %Herr)
+    icases Hres with (⟨%Herr, #Hconn, #Hcc, #Hco⟩ | ⟨%Herr, #Herrok⟩)
     · ileft
       isplitr
       · ipureintro; exact Herr
@@ -274,6 +275,7 @@ theorem Client.dial.wp_proof
       · iapply connTokOk_one conn pc P
         iexact Hcc
     · iright
+      iframe Herrok
       ipureintro; exact Herr
 
 end proof

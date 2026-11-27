@@ -6,6 +6,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Proof.google_golang_org.grpc.InvDial
+public import Spec.fmt.ErrorOk
 
 @[expose] public section
 
@@ -36,7 +37,12 @@ what they return to the connection's attempts (`connCredsOk`; every attempt is a
 the contract holds). Since 2026-11-23 (#24's S2 signatures): the credentials' contract holds for the
 resources of a family `Ok`, and the connection's calls take one of them from their callers
 (`grpcConn … Ok`). (grpc-trusted-T, T7, 2026-11-24) Any stream interceptor (until then etcd's, and one,
-`dialOk`), the passthrough resolver, and the connection's options in the post. -/
+`dialOk`), the passthrough resolver, and the connection's options in the post. (etcd-io/etcd#21714,
+2026-11-27) The error is one `fmt` formats by its `Error()` (`fmtErrorOk`): `newClient` now wraps it
+with `fmt.Errorf("...%w", ...)`. Every error `NewClient` returns (grpc v1.84.0 `clientconn.go`) is an
+`errors.New` value (`errNoTransportSecurity`, ...), an unwrapping `fmt.Errorf` (`%v`/`%q` only: an
+`*errors.errorString`) or `url.Parse`'s `*url.Error` (`Error()` a `fmt.Sprintf` of its fields): each has
+`Error() string`, no `Format`, and an `Error()` that reads only immutable fields. -/
 abbrev grpc.NewClient.spec : Prop :=
   ∀ (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt) (rb : GoInterface)
     (scheme : GoString) (addrs : List GoString) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF),
@@ -47,7 +53,7 @@ abbrev grpc.NewClient.spec : Prop :=
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err);
       (⌜err = GoInterface.nil⌝ ∗ grpcConn conn addrs (unaryIcsOf ds) [] Ok ∗
           connCredsOk conn (credsOfDial ds) Q ∗ grpcConnOpts conn (connOptsOf ds)) ∨
-        ⌜err ≠ GoInterface.nil⌝ }}
+        (⌜err ≠ GoInterface.nil⌝ ∗ fmtErrorOk err) }}
 
 end spec
 

@@ -110,7 +110,7 @@ abbrev bridges (cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Confi
 
 theorem cfgOk.plainBridges {cfg : github_com.mit_pdos.etcd_grove.examples.lib.cluster3.Config}
     (h : cfgOk cfg) : plainEndpoints (bridges cfg) := by
-  refine ⟨by simp, fun e he => ?_⟩
+  refine ⟨by simp, fun e he => ?_, by simp [bridges, endpointSizeMax]⟩
   simp only [bridges, List.mem_cons, List.not_mem_nil, _root_.or_false] at he
   rcases he with rfl | rfl | rfl
   · exact h.bp1

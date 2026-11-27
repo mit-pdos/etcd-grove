@@ -40,7 +40,7 @@ theorem Client.dialWithBalancer.wp_proof
     cases eps with
     | nil => exact absurd rfl Hplain.1
     | cons a l => exact ⟨a, l, rfl⟩
-  have Hp1 : plainEndpoint ep := Hplain.2 ep List.mem_cons_self
+  have Hp1 : plainEndpoint ep := Hplain.2.1 ep List.mem_cons_self
   ihave #Hgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
   wp_auto

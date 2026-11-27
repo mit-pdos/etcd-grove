@@ -1,0 +1,46 @@
+{
+ "pr": 21714,
+ "outcome": "proved-new-axioms",
+ "branch": "pr-nocrash/etcd-21714",
+ "fork_branch": "pr-21714-nocrash-goose-lean",
+ "start_utc": "2026-11-27T19:27:07Z",
+ "end_utc": "2026-11-27T20:28:00Z",
+ "vm_builds": 11,
+ "vm_build_seconds": 2415,
+ "lean_files_changed": 21,
+ "lean_lines_added": 148,
+ "lean_lines_removed": 54,
+ "go_conflicts": 0,
+ "theorem_axioms_unchanged": true,
+ "functions_reproved": [
+  "newClient",
+  "Client.dial",
+  "Client.dialWithBalancer",
+  "authority",
+  "grpcdriver Client",
+  "addrOk_plainEndpoint",
+  "loopback_plainEndpoint",
+  "bridges_plain (x3)",
+  "members_plain",
+  "plainEndpoints_rotateL",
+  "cfgOk.plainBridges",
+  "plainEndpoints_singleton",
+  "principalClient"
+ ],
+ "spec_changes": [
+  "plainEndpoint: + ep.length <= endpointSizeMax (4096); plainEndpoints: + eps.length <= endpointSizeMax (strings.Join overflow)",
+  "grpc.NewClient.spec: error disjunct adds fmtErrorOk err",
+  "Client.dial.spec / Client.dialWithBalancer.spec: error disjunct adds fmtErrorOk err",
+  "newClient.wp_proof takes Perennial strings.Join.spec and fmt.ErrorfErrs.spec (newClient.spec unchanged)",
+  "bridges_plain takes k <= 1000"
+ ],
+ "new_axioms": [
+  "grpc.NewClient.wp_proof (existing axiom strengthened: its errors are fmtErrorOk; reviewed true of grpc v1.84.0)"
+ ],
+ "axioms_rereviewed": [
+  "grpc.NewClient.wp_proof: strengthened, true of grpc v1.84.0 NewClient's errors",
+  "endpoint.RequiresCredentials.wp_proof: premise plainEndpoint stronger, axiom weaker, still true",
+  "etcdResolver_grpc: premise plainEndpoints stronger, still true"
+ ],
+ "summary": "PR wraps newClient's dial and getToken errors in fmt.Errorf with strings.Join(cfg.Endpoints). Proof needed a size bound on the endpoints (added to plainEndpoint(s), discharged at every caller) and that grpc.NewClient's error formats safely (grpc.NewClient axiom post strengthened with fmtErrorOk). Full build green, etcd-dist TCB check passes, statement unchanged."
+}

@@ -143,8 +143,9 @@ theorem mem_rotateL {α : Type} [Inhabited α] {xs : List α} {i : Nat} {x : α}
 /-- The client addresses of a well-formed deployment's members are plain endpoints. -/
 theorem members_plain {d : Deployment} (Hd : d.WellFormed) :
     plainEndpoints (d.members.map Member.client) := by
-  obtain ⟨hne, -⟩ := Hd.members
-  refine ⟨fun h => hne (List.map_eq_nil_iff.1 h), fun ep hep => ?_⟩
+  obtain ⟨hne, -, -, hlen, -⟩ := Hd.members
+  refine ⟨fun h => hne (List.map_eq_nil_iff.1 h), fun ep hep => ?_,
+    by rw [List.length_map]; unfold endpointSizeMax; unfold typed.maxMembers at hlen; omega⟩
   obtain ⟨m, hm', rfl⟩ := List.mem_map.1 hep
   apply addrOk_plainEndpoint
   apply Hd.addrs.2
@@ -154,8 +155,8 @@ theorem members_plain {d : Deployment} (Hd : d.WellFormed) :
 /-- A rotation of plain endpoints is plain. -/
 theorem plainEndpoints_rotateL {eps : List GoString} (h : plainEndpoints eps) (c : Nat) :
     plainEndpoints (rotateL eps c) := by
-  obtain ⟨hne, hpl⟩ := h
-  refine ⟨fun h => ?_, fun ep hep => hpl ep (mem_rotateL hep)⟩
+  obtain ⟨hne, hpl, hlen⟩ := h
+  refine ⟨fun h => ?_, fun ep hep => hpl ep (mem_rotateL hep), by rw [rotateL_length]; exact hlen⟩
   have := congrArg List.length h
   rw [rotateL_length] at this
   exact hne (List.eq_nil_of_length_eq_zero this)
