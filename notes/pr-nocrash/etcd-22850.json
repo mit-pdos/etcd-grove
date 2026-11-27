@@ -1,0 +1,20 @@
+{
+  "pr": 22850,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22850",
+  "fork_branch": "pr-22850-nocrash-goose-lean",
+  "start_utc": "2026-11-27T19:54:38Z",
+  "end_utc": "2026-11-27T20:24:00Z",
+  "vm_builds": 2,
+  "vm_build_seconds": 1520,
+  "go_conflicts": 0,
+  "lean_files_changed": 5,
+  "lean_lines_added": 243,
+  "lean_lines_removed": 113,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "functions_reproved": ["EtcdServer.confirmLeadership (new)", "EtcdServer.ensureLeadership", "EtcdServer.revokeExpiredLeases"],
+  "spec_changes": ["new Spec EtcdServer.confirmLeadership.spec (ensureLeadership.spec without the thread-token level)"],
+  "summary": "PR moves ensureLeadership's read-index half into confirmLeadership and makes revokeExpiredLeases call it. 0 Go conflicts; confirmLeadership added to etcdserver.toml; new spec+proof for confirmLeadership (moved from ensureLeadership's proof), ensureLeadership and revokeExpiredLeases re-proved over it, Link regenerated. Full build green, etcd-dist TCB check passes, statement unchanged."
+}
