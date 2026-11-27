@@ -1,0 +1,21 @@
+{
+  "pr": 22190,
+  "outcome": "no-proof-change",
+  "branch": "pr-nocrash/etcd-22190",
+  "fork_branch": "pr-22190-nocrash-goose-lean",
+  "start_utc": "2026-11-27T19:13:59Z",
+  "end_utc": "2026-11-27T19:25:00Z",
+  "vm_builds": 1,
+  "vm_build_seconds": 413,
+  "lean_files_changed": 0,
+  "lean_lines_added": 0,
+  "lean_lines_removed": 0,
+  "generated_lines_added": 59,
+  "generated_lines_removed": 59,
+  "go_conflicts": 1,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["EtcdServer.monitorStorageVersion.wp_proof: still true (StorageVersion's nil-when-stopping return only leads the monitor to UpdateStorageVersion under the same bemu read lock, a path the contract already allows; the backend is still open since Cleanup runs after wg.Wait)"],
+  "functions_reproved": [],
+  "spec_changes": []
+}
