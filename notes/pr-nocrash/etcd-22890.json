@@ -1,0 +1,6 @@
+{"pr": 22890, "outcome": "proved", "branch": "pr-nocrash/etcd-22890", "fork_branch": "pr-22890-nocrash-goose-lean",
+ "start_utc": "2026-11-27T17:16:54Z", "end_utc": "2026-11-27T17:53:30Z", "vm_builds": 2, "vm_build_seconds": 1981,
+ "lean_files_changed": 1, "lean_lines_added": 10, "lean_lines_removed": 2, "go_conflicts": 0,
+ "functions_reproved": ["mvcc.storeTxnWrite.put"], "spec_changes": [], "new_axioms": [], "axioms_rereviewed": [],
+ "theorem_axioms_unchanged": true,
+ "summary": "One-line PR (kv.Value copied before appending to tw.changes). Applied cleanly, retranslated mvcc; storeTxnWrite.put re-proved with an unchanged spec (wp_slice_append onto nil, the fresh copy persisted and used as the kvPtrIs witness), +10/-2 Lean lines; full build green, etcd-dist TCB unchanged."}
