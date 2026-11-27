@@ -1169,6 +1169,61 @@ instance thinVs_persistent (γ : BNames) (P : BParams) (st : BSess) :
     Persistent (thinVs (GF := GF) γ P st) := by
   unfold thinVs; infer_instance
 
+theorem thinVs_sub (γ : BNames) (P : BParams) (st : BSess) :
+    thinVs (GF := GF) γ P st ⊢
+      ⌜∀ nk v, (sData P st.S).lookup nk = some v → (vData P (st.C, st.R)).lookup nk = some v⌝ := by
+  unfold thinVs
+  iintro ⟨%H, -⟩
+  ipureintro; exact H
+
+/-- `thinVs` reads only the writer's contents (through `sData`) and the readers' state. -/
+theorem thinVs_congr (γ : BNames) (P : BParams) {st st' : BSess}
+    (hS : sData P st'.S = sData P st.S) (hC : st'.C = st.C) (hR : st'.R = st.R) :
+    thinVs (GF := GF) γ P st ⊢ thinVs γ P st' := by
+  unfold thinVs; rw [hS, hC, hR]
+
+/-- A delete from a safe-range bucket keeps `thinVs` (it is about the other buckets). -/
+theorem thinVs_del_sb (γ : BNames) (P : BParams) (st : BSess) (bi : BucketInfo) (k : GoString)
+    (hsb : P.SB bi.name = true) :
+    thinVs (GF := GF) γ P st ⊢ thinVs γ P (st.delC bi k) := by
+  unfold thinVs
+  iintro ⟨%H, #D⟩
+  have hl : ∀ nk, (sData P (st.delC bi k).S).lookup nk =
+      if nk = (bi.name, k) then none else (sData P st.S).lookup nk := by
+    intro nk
+    obtain ⟨n', k'⟩ := nk
+    rw [sData_lookupD, sData_lookupD]
+    show (if P.HB n' then none else dget (st.S.insert bi.name ((bktOf st.S bi.name).delete k)) n' k') = _
+    rw [dget_del]
+    by_cases he : bi.name = n' ∧ k = k'
+    · obtain ⟨rfl, rfl⟩ := he
+      simp
+    · have hne : ¬ ((n', k') = (bi.name, k)) := fun h =>
+        he ⟨(Prod.mk.inj h).1.symm, (Prod.mk.inj h).2.symm⟩
+      simp only [hne, ↓reduceIte]
+      by_cases hn : bi.name = n'
+      · have hk : k ≠ k' := fun e => he ⟨hn, e⟩
+        simp [hn, hk]
+      · simp [hn]
+  isplitr
+  · ipureintro
+    intro nk v hv
+    rw [hl] at hv
+    split at hv
+    · cases hv
+    · exact H nk v hv
+  · iintro !> %nk %h
+    iapply D
+    ipureintro
+    refine ⟨h.1, h.2.1, ?_⟩
+    have h3 := h.2.2
+    rw [hl] at h3
+    split at h3
+    · rename_i he
+      subst he
+      rw [hsb] at h; cases h.1
+    · exact h3
+
 /-- A thin view is thin off the safe-range buckets. -/
 theorem thinVs_of_thinV (γ : BNames) (P : BParams) (st : BSess) :
     thinV (GF := GF) γ (sData P st.S) (vData P (st.C, st.R)) ⊢ thinVs γ P st := by
@@ -1664,6 +1719,18 @@ theorem viewSame_thin (γ : BNames) (P : BParams) (st : BSess) (h : viewSame P s
       · exact hn.2.1 (by rw [← e]; exact hn.2.2)
       · rw [e] at hn; cases hn.1
   · ipureintro; exact h.2
+
+/-- **The batch lock knows its deleted entries registered** (`dlAll`; etcd-io/etcd#21982). -/
+theorem batchLocked_dlAll (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (c : Bool := false) :
+    batchLocked (GF := GF) γ P b st c ⊢ batchLocked γ P b st c ∗ dlAll γ P st := by
+  unfold batchLocked batchLockedAt batchGhost batchGhostAt
+  iintro ⟨%t, %db, #Ht, Hown, Hph, ⟨Hv, Hrest⟩, %Hwf⟩
+  ihave ⟨Hv, #Hda⟩ := batchViewQ_dlAll γ P st $$ Hv
+  iframe Hda
+  iexists t, db
+  iframe
+  iframe #
+  ipureintro; exact Hwf
 
 /-- **A commit from a free state leaves the physical view thin of the old** (etcd-io/etcd#21982,
 2026-11-27): the writer's contents are the readers' view but for the safe-range keys they lack (the

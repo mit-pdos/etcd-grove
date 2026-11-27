@@ -74,6 +74,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Un
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeRange
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeCreateBucket
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeDelete
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeDeleteForCompaction
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.bucket__ID
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.bucket__Name
 public import Spec.go_etcd_io.etcd.server.v3.storage.schema.bucket__IsSafeRangeBucket
@@ -206,27 +207,38 @@ theorem vOf_key {P : BParams} (hP : bridgeParams P) {rv : RView} {m : Bucket}
   show vOf P rv _ k = (if P.HB _ then none else vOf P rv _ k)
   rw [key_not_HB hP]; rfl
 
-/-- The writer's contents off the hook's buckets, of a session holding the puts `l` over a
-view `m`: `m` with the puts applied. -/
-theorem sData_puts {P : BParams} (hP : bridgeParams P) {st : BSess} {l : Puts} {m : Bucket}
-    (hst : sessWf P st) (hs : sessPuts P st l) (hv : keyView (vData P (st.C, st.R)) m) :
-    keyView (sData P st.S) (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) := by
-  intro n k
+/-- **The writer's `Key` bucket, of a session holding the puts `l`** (etcd-io/etcd#21982, 2026-11-27; until then
+`sData_puts`, the puts over the readers' bucket): the puts over the readers' bucket, or nothing at a key the
+puts do not hold (a compaction delete not committed yet: the writer's contents lack it, the readers may not). -/
+theorem sData_puts_or {P : BParams} (hP : bridgeParams P) {st : BSess} {l : Puts}
+    (hst : sessWf P st) (hs : sessPuts P st l) (k : GoString) :
+    (bktOf st.S keyName).lookup k = (lastVal l k).or ((vData P (st.C, st.R)).lookup (keyName, k)) ∨
+      ((bktOf st.S keyName).lookup k = none ∧ lastVal l k = none) := by
   have hag := hst.2.2.2.2.2.2.2.2.2.1 hs.1
-  show (if P.HB (n, k).1 then none else vOf P (st.S, ⟨∅, W64 0⟩) (n, k).1 (n, k).2) = _
-  rw [vOf_emptyR]
-  by_cases hn : n = go_etcd_io.etcd.server.v3.storage.schema.keyName
-  · subst hn
-    simp only [key_not_HB hP, Bool.false_eq_true, ↓reduceIte]
-    rw [hag _ (key_not_HB hP) k, foldl_insert_lookup, ← vOf_key hP hv k]
+  have hk := hP.1
+  unfold BParams.has keyBI at hk
+  simp only at hk
+  rw [← dget_eq_bktOf]
+  rcases hag keyName (key_not_HB hP) k with h | ⟨-, h, hW⟩
+  · left
+    rw [h]
     unfold ovB
-    have hk := hP.1
-    unfold BParams.has keyBI at hk
-    simp only at hk
     rw [hk, Option.bind_some, hs.2.2.1]
+    show _ = (lastVal l k).or (if P.HB keyName then none else vOf P (st.C, st.R) keyName k)
+    rw [key_not_HB hP]
     rfl
-  · simp only [hn, ↓reduceIte, hP.2.2.1]
-    simp [hn]
+  · right
+    rw [hk, Option.bind_some, hs.2.2.1] at hW
+    exact ⟨h, hW⟩
+
+/-- A committed key of the `Key` bucket is one the readers see. -/
+theorem vData_of_C {P : BParams} (hP : bridgeParams P) {C : Data} {R : RBuf} {kc vc : GoString}
+    (hc : (bktOf C keyName).lookup kc = some vc) : (vData P (C, R)).lookup (keyName, kc) ≠ none := by
+  show (if P.HB keyName then none else vOf P (C, R) keyName kc) ≠ none
+  rw [key_not_HB hP]
+  show ((P.BT.lookup keyName).bind fun i => lastVal (bkOf R.bks i) kc).or (dget C keyName kc) ≠ none
+  rw [dget_eq_bktOf, hc]
+  cases ((P.BT.lookup keyName).bind fun i => lastVal (bkOf R.bks i) kc) <;> simp
 
 /-- **The physical `Key` bucket under a logical one** (question 2, 2026-10-29): over a physical
 view included in the logical view `vd` whose `Key` bucket is `m`, the physical view's `Key` bucket
@@ -264,29 +276,43 @@ theorem keyView_relog {P : BParams} (hP : bridgeParams P) {st : BSess} {l : Puts
     {vd : backend.VData} {m : Bucket} (hst : sessWf P st) (hs : sessPuts P st l) (hv : keyView vd m)
     (hsub : ∀ nk v, (vData P (st.C, st.R)).lookup nk = some v → vd.lookup nk = some v) :
     keyView (relog P vd st) (l.foldl (fun m p => GMap.insert p.1 p.2 m) m) := by
-  have hph := keyView_sub (P := P) (rv := (st.C, st.R)) hv hsub
-  have hS := sData_puts hP hst hs hph
+  -- (etcd-io/etcd#21982, 2026-11-27) the writer's `Key` bucket is the puts over the readers' one, but
+  -- at keys it lacks (the compaction's deletes not committed yet), where `relog` keeps the logical
+  -- view's entry
+  have hag := hst.2.2.2.2.2.2.2.2.2.1 hs.1
+  have hk := hP.1
+  unfold BParams.has keyBI at hk
+  simp only at hk
   intro n k
-  rw [relog_lookup, hS n k, hph n k, hv n k]
+  rw [relog_lookup, hv n k]
   by_cases hn : n = keyName
   · subst hn
     simp only [if_true]
-    rw [foldl_insert_lookup, foldl_insert_lookup]
-    have hpk := hph keyName k
-    simp only [if_true] at hpk
-    cases hl : (vData P (st.C, st.R)).lookup (keyName, k) with
-    | none =>
-      rw [hl] at hpk
-      rw [← hpk]
-      cases lastVal l k <;> simp
-    | some v =>
-      rw [hl] at hpk
-      have h1 := hsub _ _ hl
-      rw [hv] at h1
-      simp only [if_true] at h1
-      rw [← hpk, h1]
-      cases lastVal l k <;> simp
-  · simp [hn]
+    have hsb : P.SB keyName = true := by rw [hP.2.2.2.1]; exact decide_eq_true rfl
+    simp only [hsb, or_true, ↓reduceIte]
+    rw [foldl_insert_lookup, sData_lookupD, key_not_HB hP]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    rcases hag keyName (key_not_HB hP) k with h | ⟨-, h, hW⟩
+    · rw [h]
+      unfold ovB
+      rw [hk, Option.bind_some, hs.2.2.1]
+      have hvo : viewOf P st keyName k = (vData P (st.C, st.R)).lookup (keyName, k) := by
+        show viewOf P st keyName k = (if P.HB keyName then none else vOf P (st.C, st.R) keyName k)
+        rw [key_not_HB hP]; rfl
+      rw [hvo]
+      cases hl : (vData P (st.C, st.R)).lookup (keyName, k) with
+      | none => cases lastVal l k <;> simp [hl]
+      | some v =>
+        have h1 := hsub _ _ hl
+        rw [hv] at h1
+        simp only [if_true] at h1
+        rw [h1]
+        cases lastVal l k <;> simp
+    · rw [hk, Option.bind_some, hs.2.2.1] at hW
+      rw [h, hW]
+      try simp
+  · have hHB : P.HB n = true := by rw [hP.2.2.1]; simp [hn]
+    simp [hn, sData_lookupD, hHB]
 
 /-- A session with no puts in the `Key` bucket changed nothing the readers see. -/
 theorem viewSame_noPuts {P : BParams} (hP : bridgeParams P) {st : BSess} (hst : sessWf P st)
@@ -364,7 +390,9 @@ theorem sData_del_HB {P : BParams} {S : Data} {n k : GoString} (h : P.HB n = tru
 theorem viewSame_del {P : BParams} {st : BSess} {bi : BucketInfo} {k : GoString} {cl : Bool}
     (hb : P.HB bi.name = true) (h : viewSame P st) : viewSame P (st.del bi k cl) := by
   refine ⟨?_, h.2⟩
-  show vData P (st.C, st.R) = sData P (st.S.insert bi.name ((bktOf st.S bi.name).delete k))
+  show ∀ nk, (sData P (st.S.insert bi.name ((bktOf st.S bi.name).delete k))).lookup nk =
+      (vData P (st.C, st.R)).lookup nk ∨
+    (P.SB nk.1 = true ∧ (sData P (st.S.insert bi.name ((bktOf st.S bi.name).delete k))).lookup nk = none)
   rw [sData_del_HB hb]
   exact h.1
 
@@ -386,7 +414,9 @@ theorem viewSame_putHB {P : BParams} (hWf : P.Wf) {st : BSess} {bi : BucketInfo}
     {cl : Bool} (hb : P.HB bi.name = true) (hhas : P.has bi) (h : viewSame P st) :
     viewSame P (st.put bi k v false cl) := by
   refine ⟨?_, ?_⟩
-  · show vData P (st.C, st.R) = sData P (st.S.insert bi.name ((bktOf st.S bi.name).insert k v))
+  · show ∀ nk, (sData P (st.S.insert bi.name ((bktOf st.S bi.name).insert k v))).lookup nk =
+        (vData P (st.C, st.R)).lookup nk ∨
+      (P.SB nk.1 = true ∧ (sData P (st.S.insert bi.name ((bktOf st.S bi.name).insert k v))).lookup nk = none)
     rw [sData_insert_HB _ hb]
     exact h.1
   · intro n i hn hnb
@@ -514,6 +544,15 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+theorem keyVals_congr (Rd : GoSlice → GoString → IProp GF) (ks vs : GoSlice) {B B' : Bucket} {k : GoString}
+    (h : B.lookup k = B'.lookup k) : keyVals Rd ks vs B k ⊢ keyVals Rd ks vs B' k := by
+  unfold keyVals; rw [h]
+
+theorem keyVals_none (Rd : GoSlice → GoString → IProp GF) (ks vs : GoSlice) {B : Bucket} {k : GoString}
+    (h : B.lookup k = none) :
+    keyVals Rd ks vs B k ⊢ ks ↦*□ ([] : List GoSlice) ∗ vs ↦*□ ([] : List GoSlice) := by
+  unfold keyVals; rw [h]
 
 /-- A single key's read, its slices made read-only: mvcc's `keyVals`. -/
 theorem kvsOutRd_keyVals (γd : DBNames) (rtx : Loc) (keys vals : GoSlice) (m : Bucket) (k : GoString) :
@@ -1757,12 +1796,32 @@ theorem bktOf_of_sData {P : BParams} (hP : bridgeParams P) {S : Data} {m : Bucke
 theorem viewSame_create {P : BParams} {st : BSess} (bi : BucketInfo) (h : viewSame P st) :
     viewSame P (st.create bi) := by
   refine ⟨?_, h.2⟩
-  show vData P (st.C, st.R) = sData P (if st.S.lookup bi.name = none then st.S.insert bi.name ∅ else st.S)
-  rw [h.1]
-  unfold sData
-  apply vData_eq_of_agree
-  rw [vOf_emptyR, vOf_emptyR, dget_create]
-  intro _ _ _; rfl
+  have hc : sData P (if st.S.lookup bi.name = none then st.S.insert bi.name ∅ else st.S) = sData P st.S := by
+    unfold sData
+    apply vData_eq_of_agree
+    rw [vOf_emptyR, vOf_emptyR, dget_create]
+    intro _ _ _; rfl
+  show ∀ nk, (sData P (if st.S.lookup bi.name = none then st.S.insert bi.name ∅ else st.S)).lookup nk =
+      (vData P (st.C, st.R)).lookup nk ∨
+    (P.SB nk.1 = true ∧ (sData P (if st.S.lookup bi.name = none then st.S.insert bi.name ∅ else st.S)).lookup nk = none)
+  rw [hc]
+  exact h.1
+
+/-- **The deleted entries agree with a client's view, under the batch lock** (`batchViewQ_bView_dl`
+at the held lock). -/
+theorem batchLocked_dlsW (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (q : Qp) (vd : VData) :
+    batchLocked (GF := GF) γ P b st ∗ bView γ q vd ⊢
+      batchLocked γ P b st ∗ bView γ q vd ∗ ⌜dlsW P st vd⌝ := by
+  unfold batchLocked batchLockedAt batchGhost batchGhostAt
+  iintro ⟨⟨%t, %db, #Ht, Hown, Hph, ⟨Hv, Hrest⟩, %Hwf⟩, Hc⟩
+  ihave ⟨Hv, Hc, %Hd⟩ := batchViewQ_bView_dl γ P st q vd $$ [$Hv $Hc]
+  iframe Hc
+  isplitl
+  · iexists t, db
+    iframe
+    iframe #
+    ipureintro; exact Hwf
+  ipureintro; exact Hd
 
 /-- The batch lock's state is well formed. -/
 theorem batchLocked_wf (γ : BNames) (P : BParams) (b : Loc) (st : BSess) :
@@ -1880,7 +1939,6 @@ theorem bt_seqPut (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (h
   obtain ⟨hs', hpend⟩ := sessPuts_put HPw Hs hl
   have hW : ∀ e ∈ bkOf st.W.bks keyBI.id, strLt e.1 k := by
     rw [show keyBI.id = W64 1 from rfl, Hs.2.2.1]; exact hord
-  have hS := sData_puts hP Hwf Hs (keyView_sub (rv := (st.C, st.R)) Hvd Hsub)
   -- (the backend-compaction stage's thin-view round) the premise names the committed keys: with no
   -- pending delete (`sessPuts`), a committed key of `Key` (off the hook's buckets) is in the
   -- writer's contents (`sessWf_C_in_S`), above which the puts are (the physical `Key` bucket is
@@ -1897,18 +1955,13 @@ theorem bt_seqPut (hSP : backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (h
       rw [Hvd keyBI.name k'] at h'
       simp only [show keyBI.name = keyName from rfl, ↓reduceIte] at h'
       exact hbm k' v' h'
-    obtain ⟨vc, hc⟩ := sessWf_C_in_S Hwf Hs.1 (key_not_HB hP) hc0
-    rw [bktOf_of_sData hP hS, foldl_insert_lookup] at hc
-    cases hlv : lastVal l kc with
-    | some v' =>
-      obtain ⟨e, he, hek⟩ := lastVal_isSome_mem (l := l) (k := kc) (by rw [hlv]; rfl)
-      rw [← hek]; exact hord e he
-    | none =>
-      rw [hlv, Option.none_or] at hc
-      have hc' : (m.lookup kc).filter _ = some vc := hc
-      cases hm : m.lookup kc with
-      | none => rw [hm] at hc'; simp [Option.filter] at hc'
-      | some w => exact hbm kc w hm
+    -- (etcd-io/etcd#21982) a committed key is one the readers see (the writer's contents may lack it:
+    -- a compaction delete not committed yet), so the logical bucket's, below the put
+    obtain ⟨w, hw⟩ := Option.ne_none_iff_exists'.1 (vData_of_C (R := st.R) hP hc0)
+    have h1 := Hsub _ _ hw
+    rw [Hvd keyName kc] at h1
+    simp only [if_true] at h1
+    exact hbm kc w h1
   wp_apply (hSP γ P W Pk b t st bk keyBI key val k v hP.1 hk0 hk1 hW hpend (key_not_hk hP k)
     hP.2.2.2.2.1 (key_not_fk k) hSB)
     $$ [$Hb $Ht $Hl $Hbk $Hk $Hv] as Hl
@@ -1977,8 +2030,6 @@ theorem bt_unlock (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := h
   iright
   iexists vd
   iframe Hv HPk
-  isplitr
-  · ipureintro; exact sbKept_of_ndel0 Hwf Hs.1
   iintro Hbv
   iapply Hwand
   iunfold bkView
@@ -2026,8 +2077,6 @@ theorem bt_unlockD (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := 
     iright
     iexists vd
     iframe Hv HPk
-    isplitr
-    · ipureintro; exact sbKept_del_hook hb (sbKept_of_ndel0 hwf hs.1)
     iintro Hbv
     iapply Hwand
     iunfold bkView
@@ -2099,7 +2148,7 @@ theorem bt_leaseDel (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF)
   have hsbL : P.SB leaseBI.name = false := by
     rw [hP.2.2.2.1]; exact decide_eq_false (by decide)
   have hDel' := hDel γ P W Pk b t st bk leaseBI key k dq true hhas hroom (hhk k) (lease_not_fk k)
-    (fun h => absurd h (by rw [hsbL]; decide))
+    hsbL
   simp only [↓reduceIte] at hDel'
   ihave Hdlp := dlPut_other (GF := GF) γ P leaseBI.name hsbL
   wp_apply hDel' $$ [$Hb $Ht $Hl $Hbk $Hkey $Hrb $Hdlp] as ⟨Hl, Hkey, Hrb, -⟩
@@ -2167,17 +2216,17 @@ theorem bt_range (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
   icases batchLocked_thin γ P b st q vd $$ [$Hl $Hv] with ⟨Hl, Hv, #Hth⟩
   ihave %Hsub := thinV_sub γ _ _ $$ Hth
   ihave #Hdl := thinV_dl γ _ _ $$ Hth
-  have hph := keyView_sub (rv := (st.C, st.R)) Hvd Hsub
+  -- (etcd-io/etcd#21982) the deleted entries registered, and the clients' view's
+  icases batchLocked_dlAll γ P b st $$ Hl with ⟨Hl, #HdA⟩
+  icases batchLocked_dlsW γ P b st q vd $$ [$Hl $Hv] with ⟨Hl, Hv, %HdW⟩
   ihave #Hbk := key_isBucket hID hName hSafe bk $$ [$Hsch $HK]
   ihave #Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
   · iapply ownSlice_nil
   iapply wp_fupd
   wp_apply (hUR γ P W Pk b t st bk keyBI key slice.nil k [] dq DFrac.discard (W64 0) (by simp))
     $$ [$Hb $Ht $Hl $Hbk $Hkey $Hnil] as %ks %vs ⟨Hl, Hkey, -, Hout, #Hcap⟩
-  have hS := sData_puts hP Hwf Hs hph
   irevert Hout
   rw [cursorRange_single _ _ _ (bktEnts_sorted _), lastVal_bktEnts]
-  erw [bktOf_of_sData hP hS]
   iintro Hout
   imod kvsOutRd_keyVals γ.db st.tx ks vs _ k $$ Hout with #Hkv
   imodintro
@@ -2214,43 +2263,62 @@ theorem bt_range (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
     iexists vd
     iframe Hv
     ipureintro; exact Hvd
-  -- the session's puts over the physical `Key` bucket (`keyView_sub`): the logical bucket's at `k`,
-  -- or nothing at a key the readers no longer see, registered as deletable (question 2, R11-3)
-  have hmpf : (GMap.filter (fun k _ => ((vData P (st.C, st.R)).lookup (keyName, k)).isSome) m).lookup k =
-      (m.lookup k).filter (fun _ => ((vData P (st.C, st.R)).lookup (keyName, k)).isSome) := rfl
-  by_cases heq : (lastVal l k).or ((m.lookup k).filter
-      (fun _ => ((vData P (st.C, st.R)).lookup (keyName, k)).isSome)) = (lastVal l k).or (m.lookup k)
+  -- the session's puts over the physical `Key` bucket: the logical bucket's at `k`, or nothing at a
+  -- key the writer's contents lack, registered as deletable (question 2, R11-3; etcd-io/etcd#21982:
+  -- also a key the readers see, a compaction delete not committed yet)
+  have hsb : P.SB keyName = true := by rw [hP.2.2.2.1]; exact decide_eq_true rfl
+  have hvm : ∀ w, (vData P (st.C, st.R)).lookup (keyName, k) = some w → m.lookup k = some w := by
+    intro w hw
+    have h1 := Hsub _ _ hw
+    rw [Hvd keyName k] at h1
+    simpa using h1
+  by_cases heq : (bktOf st.S keyName).lookup k = (lastVal l k).or (m.lookup k)
   · ileft
-    unfold keyVals
-    simp only [foldl_insert_lookup, hmpf]
-    rw [heq]
+    iapply (keyVals_congr (rdB γ.db st.tx) ks vs (B := bktOf st.S keyName)
+      (B' := l.foldl (fun m p => GMap.insert p.1 p.2 m) m) (by rw [foldl_insert_lookup]; exact heq))
     iexact Hkv
   · iright
-    cases hlv : lastVal l k with
-    | some v => rw [hlv] at heq; exact absurd rfl heq
-    | none =>
-      rw [hlv] at heq
-      simp only [Option.none_or] at heq
-      cases hm : m.lookup k with
-      | none => rw [hm] at heq; exact absurd rfl heq
-      | some v =>
-        rw [hm] at heq
-        cases hq : (vData P (st.C, st.R)).lookup (keyName, k) with
-        | some w => rw [hq] at heq; simp [Option.filter] at heq
+    have hnone : (bktOf st.S keyName).lookup k = none ∧ (∃ v, m.lookup k = some v) := by
+      rcases sData_puts_or hP Hwf Hs k with h | ⟨h, hl⟩
+      · cases hlv : lastVal l k with
+        | some v => rw [h, hlv] at heq; exact absurd rfl heq
         | none =>
-          have hkn : (go!"key" : GoString) = keyName := by rfl
-          ihave #Hdk : backend.dlIs γ (go!"key", k) $$ []
-          · rw [hkn]
-            iapply Hdl
-            ipureintro
-            refine ⟨?_, hq⟩
-            rw [Hvd]; simp [hm]
-          isplitr
-          · iapply HD $$ Hdk
-          unfold keyVals
-          simp only [foldl_insert_lookup, hmpf, hlv, hm, hq, Option.none_or, Option.filter,
-            Option.isSome_none, Bool.false_eq_true, ↓reduceIte]
-          iexact Hkv
+          rw [hlv, Option.none_or] at h
+          cases hq : (vData P (st.C, st.R)).lookup (keyName, k) with
+          | some w => rw [h, hq, hlv, hvm w hq] at heq; exact absurd rfl heq
+          | none =>
+            rw [hq] at h
+            refine ⟨h, ?_⟩
+            cases hm : m.lookup k with
+            | none => rw [h, hlv, hm] at heq; exact absurd rfl heq
+            | some v => exact ⟨v, rfl⟩
+      · refine ⟨h, ?_⟩
+        cases hm : m.lookup k with
+        | none => rw [h, hl, hm] at heq; exact absurd rfl heq
+        | some v => exact ⟨v, rfl⟩
+    obtain ⟨hS0, v, hm⟩ := hnone
+    have hkn : (go!"key" : GoString) = keyName := by rfl
+    ihave #Hdk : backend.dlIs γ (go!"key", k) $$ []
+    · rw [hkn]
+      cases hq : (vData P (st.C, st.R)).lookup (keyName, k) with
+      | none =>
+        iapply Hdl
+        ipureintro
+        refine ⟨?_, hq⟩
+        rw [Hvd]; simp [hm]
+      | some w =>
+        iunfold dlAll at HdA
+        iapply HdA
+        ipureintro
+        rw [dlR_lookup, if_pos ⟨hsb, key_not_HB hP⟩]
+        refine (HdW.2.1 (HdW.2.2 Hs.2.2.2.2)).1 (keyName, k) hsb (key_not_HB hP) (by rw [Hvd]; simp [hm]) ?_
+        rw [sData_lookupD, key_not_HB hP]
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        rw [dget_eq_bktOf]; exact hS0
+    isplitr
+    · iapply HD $$ Hdk
+    iapply (keyVals_none (rdB γ.db st.tx) ks vs (B := bktOf st.S keyName) hS0)
+    iexact Hkv
 
 /-- The batch transaction's `LockOutsideApply()` (`NewStore`'s): the lock, its resource `W`
 dropped (`NewStore`'s first `Unlock` deposits its own). -/
@@ -2948,22 +3016,6 @@ theorem cursorRange_bucket (B : BktData) (klo khi : GoString) (lim : w64) (hne :
   unfold window
   rw [h]
 
-/-- **The deleted entries agree with a client's view, under the batch lock** (`batchViewQ_bView_dl`
-at the held lock). -/
-theorem batchLocked_dlsW (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (q : Qp) (vd : VData) :
-    batchLocked (GF := GF) γ P b st ∗ bView γ q vd ⊢
-      batchLocked γ P b st ∗ bView γ q vd ∗ ⌜dlsW P st vd⌝ := by
-  unfold batchLocked batchLockedAt batchGhost batchGhostAt
-  iintro ⟨⟨%t, %db, #Ht, Hown, Hph, ⟨Hv, Hrest⟩, %Hwf⟩, Hc⟩
-  ihave ⟨Hv, Hc, %Hd⟩ := batchViewQ_bView_dl γ P st q vd $$ [$Hv $Hc]
-  iframe Hc
-  isplitl
-  · iexists t, db
-    iframe
-    iframe #
-    ipureintro; exact Hwf
-  ipureintro; exact Hd
-
 /-- **The session's `Key` bucket holds every entry of the physical one** (the logical view `m` but
 the deleted entries the session records): what the compacting range reads (the job's cursor; the
 snapshot image's tracking, 2026-11-06). -/
@@ -2996,7 +3048,7 @@ hook, and a write-back's budget: what `Unlock`'s first branch (nothing the reade
 but registered deletes) takes. -/
 def bkLockedC (γ : BNames) (P : BParams) (b : Loc) (tx : Loc) (m' : Bucket) (n : Nat) : IProp GF :=
   iprop(∃ st : BSess, batchLocked γ P b st ∗ wbTok γ ∗
-    thinV γ (sData P st.S) (vData P (st.C, st.R)) ∗
+    thinVs γ P st ∗
     ⌜st.tx = tx ∧ st.cnt.hw = false ∧ sint.Z st.pend + n + P.hookMax < 2 ^ 58 ∧
       (∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = []) ∧
       keysKept m' st⌝)
@@ -3009,7 +3061,7 @@ write transaction, whose slices stay readable under it, through deletes of regis
 returned and compaction-key puts into `Meta` (with the client's half of the compaction keys' flag,
 given back), each one step of the budget, to `Unlock`. -/
 theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
-    (hDel : backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG))
+    (hDelC : backend.batchTxBuffered.UnsafeDeleteForCompaction.spec (GF := GF) (hG := hG))
     (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
     (hUL : backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG))
     (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
@@ -3069,20 +3121,43 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
   icases batchLocked_thin γ P b st q vd $$ [$Hl $Hv] with ⟨Hl, Hv, #Hth⟩
   ihave %Hsub := thinV_sub γ _ _ $$ Hth
   ihave #Hdl := thinV_dl γ _ _ $$ Hth
-  have hph := keyView_sub (rv := (st.C, st.R)) Hvd Hsub
-  have hS := sData_puts hP Hwf Hs hph
+  -- (etcd-io/etcd#21982) the writer's `Key` bucket: the logical one's entries the writer's contents
+  -- have (they are the readers': the session has no puts), the others registered as deletable (seen
+  -- by the readers or not: a compaction delete not committed yet is a deleted entry, `dlAll`)
+  have hsubS : ∀ nk v, (vData P (st.S, ⟨∅, W64 0⟩)).lookup nk = some v → vd.lookup nk = some v := by
+    intro nk v hv
+    apply Hsub
+    have hag := Hwf.2.2.2.2.2.2.2.2.2.1 Hs.1
+    have hv' : (sData P st.S).lookup nk = some v := hv
+    rw [sData_lookupD] at hv'
+    rw [vData_lookup]
+    cases hHB : P.HB nk.1
+    · simp only [hHB, Bool.false_eq_true, ↓reduceIte] at hv' ⊢
+      rcases hag nk.1 hHB nk.2 with h | ⟨-, h, -⟩
+      · rw [h] at hv'
+        have hW0 : ∀ i, P.BT.lookup nk.1 = some i → bkOf st.W.bks i = [] := fun i hi => by
+          rw [nonHB_key hP hi hHB]; exact Hs.2.2.1
+        unfold ovB at hv'
+        cases hl : P.BT.lookup nk.1 with
+        | none => rw [hl, Option.bind_none, Option.none_or] at hv'; exact hv'
+        | some i =>
+          have h0 : lastVal ([] : List Ent) nk.2 = none := rfl
+          rw [hl, Option.bind_some, hW0 i hl, h0, Option.none_or] at hv'; exact hv'
+      · rw [h] at hv'; cases hv'
+    · simp [hHB] at hv'
+  have hS := keyView_sub (P := P) (rv := (st.S, ⟨∅, W64 0⟩)) Hvd hsubS
   have hB : bktOf st.S go_etcd_io.etcd.server.v3.storage.schema.keyName =
-      GMap.filter (fun k _ => ((vData P (st.C, st.R)).lookup (keyName, k)).isSome) m :=
+      GMap.filter (fun k _ => ((sData P st.S).lookup (keyName, k)).isSome) m :=
     GMap.ext (fun k => bktOf_of_sData hP hS k)
   -- (the job's cursor) the range reads every entry of the physical bucket
   icases batchLocked_bkMW γ P b st w0 X0 $$ [$Hl $HMW] with ⟨Hl, HMW, %HwX⟩
   icases batchLocked_dlsW γ P b st q vd $$ [$Hl $Hv] with ⟨Hl, Hv, %HdW⟩
+  icases batchLocked_dlAll γ P b st $$ Hl with ⟨Hl, #HdA⟩
   have Hphys : ∀ k, snap.physLookup m X0 k ≠ none →
-      ((GMap.filter (fun k _ => ((vData P (st.C, st.R)).lookup (keyName, k)).isSome) m).lookup k).isSome := by
+      ((GMap.filter (fun k _ => ((sData P st.S).lookup (keyName, k)).isSome) m).lookup k).isSome := by
     intro k hk
     rw [HwX.2] at hk
-    have := key_phys_sub hP Hvd hS (HdW.2.1 (HdW.2.2 Hs.2.2.2.2)) k hk
-    simpa using this
+    exact key_phys_sub hP Hvd hS (HdW.2.1 (HdW.2.2 Hs.2.2.2.2)) k hk
   ihave #Hbk := key_isBucket hID hName hSafe bk $$ [$Hsch $HK]
   ihave %Hiff := endKey_nil_iff hi khi dqhi hne $$ Hhi
   iapply wp_fupd
@@ -3100,9 +3175,9 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     iexists vd
     iframe Hv
     ipureintro; exact Hvd
-  iexists (GMap.filter (fun k _ => ((vData P (st.C, st.R)).lookup (keyName, k)).isSome) m),
+  iexists (GMap.filter (fun k _ => ((sData P st.S).lookup (keyName, k)).isSome) m),
     (rdB γ.db st.tx), (bkLockedC γ P b st.tx
-      (GMap.filter (fun k _ => ((vData P (st.C, st.R)).lookup (keyName, k)).isSome) m))
+      (GMap.filter (fun k _ => ((sData P st.S).lookup (keyName, k)).isSome) m))
   have hroom0 := HPw.2.2.1
   have hhm := HPw.2.2.2.1
   have hp0 := Hs.2.1
@@ -3143,15 +3218,25 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     · iintro !> %k %v %h
       obtain ⟨hm, hm'⟩ := h
       simp only [GMap.lookup_filter, hm, Option.filter] at hm'
-      cases hq : (vData P (st.C, st.R)).lookup (keyName, k) with
-      | some w => rw [hq] at hm'; simp at hm'
+      cases hs : (sData P st.S).lookup (keyName, k) with
+      | some w => rw [hs] at hm'; simp at hm'
       | none =>
         iunfold bkDel
         rw [hkn]
-        iapply Hdl
-        ipureintro
-        refine ⟨?_, hq⟩
-        rw [Hvd]; simp [hm]
+        cases hq : (vData P (st.C, st.R)).lookup (keyName, k) with
+        | none =>
+          iapply Hdl
+          ipureintro
+          refine ⟨?_, hq⟩
+          rw [Hvd]; simp [hm]
+        | some w =>
+          have hsb : P.SB keyName = true := by rw [hP.2.2.2.1]; exact decide_eq_true rfl
+          iunfold dlAll at HdA
+          iapply HdA
+          ipureintro
+          rw [dlR_key hP]
+          exact (HdW.2.1 (HdW.2.2 Hs.2.2.2.2)).1 (keyName, k) hsb (key_not_HB hP)
+            (by rw [Hvd]; simp [hm]) hs
   isplitr
   · ipureintro; exact Hphys
   -- its slices, readable under the token
@@ -3195,7 +3280,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
   · iintro !> %key %k %n %w %X %Φ' !> ⟨#HK', HU, Hd, #HRd, %Hmk, Hmw⟩ HΦ'
     iunfold bkLockedC at HU
     icases HU with ⟨%st', Hl', Hwb', #Hth', %Hc⟩
-    ihave %Hsub' := thinV_sub γ _ _ $$ Hth'
+    ihave %Hsub' := thinVs_sub γ _ _ $$ Hth'
     have hsbK : P.SB keyBI.name = true := by
       rw [hP.2.2.2.1]; exact decide_eq_true rfl
     icases batchLocked_bkMW γ P b st' w X $$ [$Hl' $Hmw] with ⟨Hl', Hmw, %Hwx⟩
@@ -3206,7 +3291,6 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     icases batchLocked_wf γ P b st' $$ Hl' with ⟨Hl', %Hwf'⟩
     have hp0' : 0 ≤ sint.Z st'.pend := Hwf'.2.2.2.2.1
     have hpend : sint.Z st'.pend + 1 < 2 ^ 58 := by push_cast at hroom; omega
-    ihave Hrb := rbPut_other (GF := GF) γ P keyBI.name st'.S hP.2.2.2.2.1
     ihave Harg : iprop(∃ own : Bool,
         if own then key ↦*{DFrac.discard} k else txBytes st'.tx γ.db key k) $$ [HRd]
     · icases (rdB_iff _ _ _ _).1 $$ HRd with (#Hks | #Hks)
@@ -3218,18 +3302,24 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
         rw [htx]
         iexact Hks
     icases Harg with ⟨%own, Harg⟩
-    wp_apply (hDel γ P W Pk b t st' bk keyBI key k DFrac.discard own hP.1 hpend (key_not_hk hP k)
-        (key_not_fk k) (fun _ hs => by
+    -- (etcd-io/etcd#21982) the compaction's delete, its key registered (`bkDel`)
+    ihave #Hreg : backend.dlIs γ (keyBI.name, k) $$ [Hd]
+    · iunfold bkDel at Hd
+      rw [show (keyBI.name, k) = ((go!"key" : GoString), k) from rfl]
+      iexact Hd
+    wp_apply (hDelC γ P W Pk b t st' bk keyBI key k DFrac.discard own hP.1 hpend (key_not_hk hP k)
+        (key_not_fk k) hsbK hP.2.2.2.2.1
+        (fun i hi => hW keyBI.name i hi (key_not_HB hP)) (fun hs => by
           cases hq : (sData P st'.S).lookup (keyBI.name, k) with
           | none => exact absurd hq hs
           | some v => rw [Hsub' _ v hq]; simp))
-      $$ [$Hb $Ht $Hl' $Hbk $Harg $Hrb $Hdlp] as ⟨Hl', -, -, Hdlp⟩
+      $$ [$Hb $Ht $Hl' $Hbk $Harg $Hdlp $Hreg] as ⟨Hl', -, Hdlp⟩
     ihave Hmw := dlPut_sb_elim (GF := GF) γ P go_etcd_io.etcd.server.v3.storage.schema.keyName hsbK $$ Hdlp
     icases Hmw with ⟨%f', Hmw⟩
     icases fkOwn_bkMW γ f' $$ Hmw with ⟨%w', %X', Hmw⟩
     icases batchLocked_bkMW γ P b _ w' X' $$ [$Hl' $Hmw] with ⟨Hl', Hmw, %Hwx'⟩
     obtain ⟨rfl, rfl⟩ := Hwx'
-    have he : fkVals (st'.del keyBI k).S = fkVals st'.S := fkVals_delKey st'.S k
+    have he : fkVals (st'.delC keyBI k).S = fkVals st'.S := fkVals_delKey st'.S k
     rw [he]
     iapply HΦ'
     isplitr [Hmw]
@@ -3238,18 +3328,11 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
       iframe Hmw
       ipureintro; exact dlStep_del hP (hK k Hmk)
     iunfold bkLockedC
-    iexists (st'.del keyBI k)
+    iexists (st'.delC keyBI k)
     iframe Hl' Hwb'
-    isplitl [Hd]
-    · have hS' : (st'.del keyBI k).S = st'.S.insert keyName ((bktOf st'.S keyName).delete k) := rfl
-      have hC' : (st'.del keyBI k).C = st'.C := rfl
-      have hR' : (st'.del keyBI k).R = st'.R := rfl
-      rw [hS', hC', hR']
-      iapply thinV_delKey hP γ st'.S _ k
-      iframe Hth'
-      iunfold bkDel at Hd
-      rw [← hkn]
-      iexact Hd
+    isplitr
+    · iapply (thinVs_del_sb γ P st' keyBI k hsbK)
+      iexact Hth'
     · ipureintro
       refine ⟨htx, hhw, ?_, hW, keysKept_del k hK⟩
       show sint.Z (st'.pend + W64 1) + n + P.hookMax < _
@@ -3310,7 +3393,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
     · have hsd : sData P (st'.put metaBI k v false).S = sData P st'.S := sData_insert_HB _ hHB
       have hC' : (st'.put metaBI k v false).C = st'.C := rfl
       have hR' : (st'.put metaBI k v false).R = st'.R := rfl
-      rw [hsd, hC', hR']
+      iapply (thinVs_congr γ P (st := st') hsd hC' hR')
       iexact Hth'
     · ipureintro
       refine ⟨htx, hhw, ?_, wbNoKey_putHB HPw hHB hP.2.1 hW, keysKept_putMeta k v hK⟩
@@ -3372,6 +3455,7 @@ theorem isKeyBackendG_of_backendC
     (hLSR : Cmp → backend.backend.LockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUSR : Cmp → backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUP : Cmp → backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hDelC : Cmp → backend.batchTxBuffered.UnsafeDeleteForCompaction.spec (GF := GF) (hG := hG))
     {P : BParams} (hP : bridgeParams P)
     (hHK : Cmp → ∀ k, metaCompactKey k →
       P.HK go_etcd_io.etcd.server.v3.storage.schema.metaName k = false)
@@ -3423,7 +3507,7 @@ theorem isKeyBackendG_of_backendC
         -- against the range's token `bkLockedC`, the delete of a registered key it returned, the
         -- `Meta` put and `Unlock` from it, the budget local to the call (3.1-3.5; R2-3)
         iintro !> %hc
-        iapply bt_rangeC hbUR hDel (hUP hc) hUL hID hName hSafe hP (hHK hc) (fun v h => (hFV hc v).2 h)
+        iapply bt_rangeC hbUR (hDelC hc) (hUP hc) hUL hID hName hSafe hP (hHK hc) (fun v h => (hFV hc v).2 h)
           γ W Pk b t
           $$ [$Hpkg $Hsch $Hb $Ht]
       isplitr
@@ -3570,7 +3654,7 @@ theorem isKeyBackendG_of_backend
         (bkBt b) (MW := bkMW γ) (HN := fun dq => plHookAt γ dq func.nil) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Hsafe, #Hnd⟩
   ihave #HC := isKeyBackendG_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
-    hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe False False.elim False.elim False.elim hP
+    hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe False False.elim False.elim False.elim False.elim hP
     False.elim False.elim γ W Pk b $$ [$Hpkg $Hsch $Hb $Hsafe]
   · iintro !> %hf; exact hf.elim
   iapply isKeyBackendG_weaken_noDel (hC := hC)
@@ -3746,6 +3830,7 @@ theorem storeBackendT_of_backendC
     (hLSR : backend.backend.LockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUSR : backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hDelC : backend.batchTxBuffered.UnsafeDeleteForCompaction.spec (GF := GF) (hG := hG))
     (d : KBReal) (hP : bridgeParams d.P) (Pk : IProp GF) (γb : GName) (γi : IdxNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -3787,7 +3872,7 @@ theorem storeBackendT_of_backendC
   -- the new bridge at the store's compaction condition, over the backend's deletable keys
   ihave #HC := isKeyBackendG_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR
     hLI hLO hSP hUL hbUR hCB hDel hID hName hSafe (storeCmp γ) (fun _ => hLSR) (fun _ => hUSR)
-    (fun _ => hUP) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be
+    (fun _ => hUP) (fun _ => hDelC) hP (fun _ k h => KBReal_P_HK d k h) (fun _ _ => Iff.rfl) d.γB (lateW d.gx) Pk d.be
     $$ [$Hpkg $Hsch $Hb $Hsz]
   · iintro !> -; iexact Hfv
   -- the backend's deletable keys are the store's (the registration, `storeDlReg_congr`)
@@ -3825,6 +3910,7 @@ theorem storeBackend_of_backendC
     (hLSR : backend.backend.LockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUSR : backend.backend.UnlockForSafeRangeDelete.spec (GF := GF) (hG := hG))
     (hUP : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hDelC : backend.batchTxBuffered.UnsafeDeleteForCompaction.spec (GF := GF) (hG := hG))
     (d : KBReal) (hP : bridgeParams d.P) (Pk : IProp GF) (γb : GName) (γi : IdxNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
@@ -3836,7 +3922,7 @@ theorem storeBackend_of_backendC
             #d.be) s γ Pk := by
   iintro #H %s %γ %hγ
   ihave #HT := (storeBackendT_of_backendC hCRT hRT hBT hFC hSz hSzU hcRL hcRU hcUR hrRL hrRU hrUR hLI
-    hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP d hP Pk γb γi) $$ H %s %γ %hγ
+    hLO hSP hUL hbUR hCB hDel hID hName hSafe hLSR hUSR hUP hDelC d hP Pk γb γi) $$ H %s %γ %hγ
   iunfold storeBackendT at HT
   iunfold storeBackend
   iexists iprop(True)
