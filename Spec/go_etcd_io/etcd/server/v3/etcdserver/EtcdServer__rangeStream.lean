@@ -47,7 +47,7 @@ Why it is true of Go (`v3_server.go:199-275`, the fork's `goose-lean` branch): i
 `rs` are `rs.Send(&pb.RangeStreamResponse{RangeResponse: out})`, after which it returns that call's
 error if not `nil`. `out` is a fresh `&pb.RangeResponse{Kvs: resp.Kvs}` (or, count-only, with no
 key-values), its `Header` set only on the last chunk, to a fresh `&pb.ResponseHeader{Revision: ..}`.
-`resp` is `txn.Range(ctx, s.Logger(), s.KV(), r, false)` of the request as rewritten: the first
+`resp` is `txn.Range(ctx, txn.TxnContext{Logger: s.Logger(), KV: s.KV()}, r, false)` of the request as rewritten: the first
 page at `o`'s key, each later page at `nextKey = append(bytes.Clone(lastKey), 0)`, the smallest key after the
 previous page's last, with `o`'s range end and every other field unchanged (only `Key`, `Limit` and
 `Revision` are written), so each page's keys are in `o`'s range; mvcc reads a `nil` range end as the

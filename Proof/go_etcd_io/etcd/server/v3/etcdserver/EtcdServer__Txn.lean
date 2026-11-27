@@ -224,13 +224,14 @@ local macro "txn_tail" : tactic => `(tactic| (
       wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
       · iframe #; iframe Hlr
       (try wp_auto)
+      -- (etcd-io/etcd#19809) the `TxnContext` literal: the logger, the KV, the lessor, the gate
+      wp_apply hKV s w.kv $$ []
+      · iframe #
+      (try wp_auto)
       rw [Hfi]
       (try wp_auto)
       wp_apply HEn $$ [] as %en -
       · ipureintro; exact HKs _ (by simp [serverFeatures])
-      (try wp_auto)
-      wp_apply hKV s w.kv $$ []
-      · iframe #
       (try wp_auto)
       -- (the `lean` merge, R6) `txn.Txn` over mvcc's API, at the store invariant's read update
       -- from the read's floor `logR`, with the call's reader token
@@ -486,13 +487,14 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
       · iframe #; iframe Hlr
       (try wp_auto)
+      -- (etcd-io/etcd#19809) the `TxnContext` literal: the logger, the KV, the lessor, the gate
+      wp_apply hKV s w.kv $$ []
+      · iframe #
+      (try wp_auto)
       rw [Hfi]
       (try wp_auto)
       wp_apply HEn $$ [] as %en -
       · ipureintro; exact HKs _ (by simp [serverFeatures])
-      (try wp_auto)
-      wp_apply hKV s w.kv $$ []
-      · iframe #
       (try wp_auto)
       -- (the `lean` merge, R6) `txn.Txn` over mvcc's API, at the store invariant's read update
       -- from the read's floor `logR`, with the call's reader token

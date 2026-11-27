@@ -14,7 +14,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.compareToPath
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__AddField
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.checkTxn
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__Step
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.txn
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.assembleTxnResponse
 
 @[expose] public section
 
@@ -94,7 +94,7 @@ theorem txn.Txn_sole
     (hCheck : txn.checkTxn.spec (GF := GF) (hG := hG))
     (hStep : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
     (hNewRo : mvcc.api.NewReadOnlyTxnWrite.spec (GF := GF) (hG := hG))
-    (htxn : txn.txn.spec (GF := GF) (hG := hG)) :
+    (htxn : txn.assembleTxnResponse.spec (GF := GF) (hG := hG)) :
     txn.Txn.specSole (GF := GF) (hG := hG) := by
   intro ctx cd lg rt shared kv le skip γ log t q B P Pre Q Post f L ot te Qr Qw wn
   haveI := hpers.1 kv γ
@@ -114,8 +114,9 @@ theorem txn.Txn_sole
   · iapply traceutil.ownFields_nil
   wp_apply (hRO rt t) $$ [$Hrt]
   generalize hw : (!txnReadonly t) = isW
-  wp_join iprop(∃ md : w32, mode_ptr ↦ md ∗ txnModeWriteWithSharedBuffer_ptr ↦ shared)
-    at (if: _ then _ else _) with [mode txnModeWriteWithSharedBuffer] as ⟨%md, mode, sh⟩
+  wp_join iprop(∃ md : w32, mode_ptr ↦ md ∗
+      txn_ptr ↦ txn.TxnContext.mk lg le (interface.mkOk kty kvv) shared)
+    at (if: _ then _ else _) with [mode txn] as ⟨%md, mode, txn⟩
   · cases isW <;> (try cases shared) <;>
       (try simp only [SharedBufReadTxMode, ConcurrentReadTxMode]) <;> wp_auto <;>
       (isplitl []; · itrivial) <;> iexists _ <;> iframe
@@ -366,7 +367,7 @@ theorem txn.Txn_read
     (hCheck : txn.checkTxn.spec (GF := GF) (hG := hG))
     (hStep : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
     (hNewRo : mvcc.api.NewReadOnlyTxnWrite.spec (GF := GF) (hG := hG))
-    (htxn : txn.txn.spec (GF := GF) (hG := hG)) :
+    (htxn : txn.assembleTxnResponse.spec (GF := GF) (hG := hG)) :
     txn.Txn.specRead (GF := GF) (hG := hG) := by
   intro ctx cd lg rt shared kv le skip γ t ot te Q
   haveI := hpers.1 kv γ
@@ -384,8 +385,9 @@ theorem txn.Txn_read
   · iapply traceutil.ownFields_nil
   wp_apply (hRO rt t) $$ [$Hrt]
   rw [hro]
-  wp_join iprop(∃ md : w32, mode_ptr ↦ md ∗ txnModeWriteWithSharedBuffer_ptr ↦ shared)
-    at (if: _ then _ else _) with [mode txnModeWriteWithSharedBuffer] as ⟨%md, mode, sh⟩
+  wp_join iprop(∃ md : w32, mode_ptr ↦ md ∗
+      txn_ptr ↦ txn.TxnContext.mk lg le (interface.mkOk kty kvv) shared)
+    at (if: _ then _ else _) with [mode txn] as ⟨%md, mode, txn⟩
   · (try cases shared) <;>
       (try simp only [SharedBufReadTxMode, ConcurrentReadTxMode]) <;> wp_auto <;>
       (isplitl []; · itrivial) <;> iexists _ <;> iframe
@@ -555,7 +557,7 @@ theorem txn.Txn.wp_proof
     (hCheck : txn.checkTxn.spec (GF := GF) (hG := hG))
     (hStep : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
     (hNewRo : mvcc.api.NewReadOnlyTxnWrite.spec (GF := GF) (hG := hG))
-    (htxn : txn.txn.spec (GF := GF) (hG := hG)) :
+    (htxn : txn.assembleTxnResponse.spec (GF := GF) (hG := hG)) :
     txn.Txn.spec (GF := GF) (hG := hG) :=
   ⟨txn.Txn_sole hsh hpers hreach hEnsure hRO hStepF hPath hAdd hCheck hStep hNewRo htxn,
     txn.Txn_read hsh hpers hreach hEnsure hRO hStepF hPath hAdd hCheck hStep hNewRo htxn⟩

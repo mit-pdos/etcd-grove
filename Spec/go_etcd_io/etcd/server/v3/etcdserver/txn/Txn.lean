@@ -67,8 +67,8 @@ abbrev txn.Txn.specSole : Prop :=
          ⌜txn.PathsIgnOk (mvcc.stateAfter log) (t.branch (txn.txnOk (mvcc.stateAfter log) t)) ∧
            txn.PathsLeaseOk (mvcc.stateAfter log) L (t.branch (txn.txnOk (mvcc.stateAfter log) t))⌝ -∗
          Qr σ -∗ txn.txnBeginAUW γ w log t Qw)) }}
-    (App (App (App (App (App (App (App (Val (@! txn.Txn)) (Val #(GoInterface.ok ctx))) (Val #lg))
-      (Val #rt)) (Val #shared)) (Val #kv)) (Val #le)) (Val #skip))
+    (App (App (App (App (Val (@! txn.Txn)) (Val #(GoInterface.ok ctx)))
+      (Val #(txn.TxnContext.mk lg le kv shared))) (Val #rt)) (Val #skip))
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
       mvcc.api.mvccReaders γ 1 ∗ txn.kvBackend γ q B P f ∗
       ∃ σr : MvccState, ⌜σr.log = log ∧ txn.Reach σr⌝ ∗
@@ -113,8 +113,8 @@ abbrev txn.Txn.specRead : Prop :=
       txn.txnRequestIs rt t ∗ mvcc.txnCtx ctx cd ∗ traceutil.ctxTraceIs ctx ot ∗
       traceutil.ownTraceOpt ot te ∗ zapLoggerOk lg ∗ ⌜txn.txnReadonly t = true ∧ txn.txnGetsOk t⌝ ∗
       txn.readAU γ Q }}
-    (App (App (App (App (App (App (App (Val (@! txn.Txn)) (Val #(GoInterface.ok ctx))) (Val #lg))
-      (Val #rt)) (Val #shared)) (Val #kv)) (Val #le)) (Val #skip))
+    (App (App (App (App (Val (@! txn.Txn)) (Val #(GoInterface.ok ctx)))
+      (Val #(txn.TxnContext.mk lg le kv shared))) (Val #rt)) (Val #skip))
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
       mvcc.api.mvccReaders γ 1 ∗ ∃ σ : MvccState, Q σ ∗ ⌜txn.Reach σ⌝ ∗
         ((⌜resp = null ∧ trace = null ∧ err ≠ GoInterface.nil⌝ ∗ txn.checkErrIs err ∗

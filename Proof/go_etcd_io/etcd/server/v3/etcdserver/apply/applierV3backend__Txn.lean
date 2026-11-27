@@ -8,6 +8,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__Txn
 public import Spec.context.TODO
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__context
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.KVLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.KVBuild
@@ -37,6 +38,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.applierV3backend.Txn.wp_proof
     (hTODO : context.TODO.spec (GF := GF) (hG := hG))
+    (hCtx : apply.applierV3backend.context.spec (GF := GF) (hG := hG))
     (hTxn : txn.Txn.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.Txn.spec (GF := GF) (hG := hG) := by
   intro E p r skip rq t log F Pre Q Post info
@@ -126,9 +128,9 @@ theorem apply.applierV3backend.Txn.wp_proof
   · iunfold txn.kvBackend; iframe Hbk Hhk
   ihave Hcs : txn.csA (E.Pk B) E.f Pre Q Post $$ [Hcs]
   · iunfold srvApi.csContractA at Hcs; iunfold txn.csA; iexact Hcs
-  iStructNamed Hopts
   wp_auto
   wp_apply hTODO
+  wp_apply (hCtx p opts) $$ [$Hopts]
   ihave #HlgN := zapLoggerOk_orNil _ $$ Hlg
   wp_apply (hTxn.1 todoCtxVal mvcc.neverCd opts.Logger' r opts.TxnModeWriteWithSharedBuffer'
       opts.KV' opts.Lessor' skip E.γ log t 1 B (E.Pk B) Pre Q Post E.f L none false _ _ E.win)

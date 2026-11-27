@@ -61,7 +61,7 @@ leases of the lessor's state `ls`, W0's put (`putAns`): the key written at revis
 (the update fired in its two steps, the lessor's attachments moved), its previous key-value if
 asked; or `ErrLeaseNotFound`/`ErrKeyNotFound`, nothing written, the update given back. -/
 def Put.spec : Prop :=
-  ∀ (ctx : GoInterface) (o : Option Loc) (lg : Loc) (leL : Loc) (kv : GoInterface)
+  ∀ (ctx : GoInterface) (o : Option Loc) (lg : Loc) (leL : Loc) (kv : GoInterface) (shared : Bool)
     (γ : Mvcc.MvccName) (γl : Lease.Names) (c : Lease.Cfg) (n : Nat) (ls : Lease.LessorState)
     (p : Loc) (dq : DFrac) (pr : PutReq) (σ₀ : Mvcc.MvccState) (q : Qp) (B : Mvcc.MvccStorage)
     (Pk Post Q : IProp GF),
@@ -73,7 +73,7 @@ def Put.spec : Prop :=
       Mvcc.isMvcc kv γ ∗ Mvcc.mvccLessorIs γ γl ∗ Lease.isLessor leL γl c ∗ Mvcc.mvccReaders γ 1 ∗
       Lease.lessorState γl n ls ∗ putReqOwn p dq pr ∗ Mvcc.mvccBackend γ q B Pk ∗ txnWriter B Pk Post ∗
       ⌜σ₀.pending = [] ∧ leasesLive σ₀.kv.store ls⌝ ∗ au }}
-    (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.Put)) (Val #ctx)) (Val #lg)) (Val #(Lease.lessorIface leL))) (Val #kv)) (Val #p))
+    (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.Put)) (Val #ctx)) (Val #(go_etcd_io.etcd.server.v3.etcdserver.txn.TxnContext.mk lg (Lease.lessorIface leL) kv shared))) (Val #p))
   {{ (resp tr : Loc) (err : GoInterface), RET (PairV (PairV #resp #tr) #err);
       Mvcc.mvccReaders γ 1 ∗ Mvcc.mvccBackend γ q B Pk ∗ putReqOwn p dq pr ∗ traceBack o tr ∗
       (match putAns pr σ₀.kv ls.table with

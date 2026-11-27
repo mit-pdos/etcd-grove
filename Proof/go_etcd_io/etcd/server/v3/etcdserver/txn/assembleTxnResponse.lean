@@ -3,7 +3,7 @@ Proof of the spec of the same name. Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.txn
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.assembleTxnResponse
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.newTxnResp
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.executeTxn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.TxnLemmas
@@ -32,13 +32,13 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
-theorem txn.txn.wp_proof
+theorem txn.assembleTxnResponse.wp_proof
     (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
     (hNew : txn.newTxnResp.spec (GF := GF) (hG := hG))
     (hExec : txn.executeTxn.spec (GF := GF) (hG := hG))
     (hZErr : zap.Error.spec (GF := GF) (hG := hG))
     (hLgErr : zap.Logger.Error.spec (GF := GF) (hG := hG)) :
-    txn.txn.spec (GF := GF) (hG := hG) := by
+    txn.assembleTxnResponse.spec (GF := GF) (hG := hG) := by
   intro ctx cd nd lg γ trace te tw ro σ rt t pl skip L wn k chs
   wp_start as ⟨Htw, Htrc, #Hctx, #Hct, #Hnd, #Hrt, #Hpl, #Hleases, #Hknown, Hown, %Hpre, #Hlgo⟩
   obtain ⟨hreach, hpend, hops, hwin, hro, hndro, hfit⟩ := Hpre

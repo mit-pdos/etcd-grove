@@ -35,7 +35,7 @@ theorem txn.DeleteRange.wp_proof
     (hEnsure : traceutil.EnsureTrace.spec (GF := GF) (hG := hG))
     (hdel : txn.deleteRange.spec (GF := GF) (hG := hG)) :
     txn.DeleteRange.spec (GF := GF) (hG := hG) := by
-  intro ctx cd nd lg kv γ dr o q B P Pre Q Post f ot te L I R wn
+  intro ctx cd nd lg le kv shared γ dr o q B P Pre Q Post f ot te L I R wn
   haveI := hpers.1 kv γ
   wp_start as ⟨#Hkv, Hrd, #Hdr, Hown, #Hwit, %Hwin, #Hctx, #Hct, Hto, #Hnd, #Hlg, Hbk, Hcs, Hau⟩
   iunfold txn.kvBackend at Hbk

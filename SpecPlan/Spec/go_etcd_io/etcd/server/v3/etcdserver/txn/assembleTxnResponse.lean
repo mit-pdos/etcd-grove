@@ -1,5 +1,5 @@
 /-
-`txn(ctx, lg, txnWrite, rt, isWrite, txnPath, skip)` (`txn.go`), internal (`Txn`). **Proof sketch.**
+`assembleTxnResponse(ctx, lg, txnWrite, rt, isWrite, txnPath, skip)` (`txn.go`; `txn` until etcd-io/etcd#19809), internal (`Txn`). **Proof sketch.**
 `newTxnResp`, `executeTxn` (from the begin state, no events), an error: `lg.Panic` for a write
 (excluded: the context never done, so `executeTxn` returns none), `lg.Error` for a read-only one;
 the header's revision from the transaction's `Rev()` and `Changes()` (3e: `σ.rev`, the events).
@@ -29,10 +29,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 open Classical in
-/-- `txn(ctx, lg, tw, rt, isWrite, path, skip)` on an open transaction begun at `σ` (a write one, or
+/-- `assembleTxnResponse(ctx, lg, tw, rt, isWrite, path, skip)` on an open transaction begun at `σ` (a write one, or
 the read-only wrapper), the checks passed: the responses of `execOps` on the taken branch, the
 header's revision `runRev`; or a read-only transaction's context error. -/
-def txn.spec : Prop :=
+def assembleTxnResponse.spec : Prop :=
   ∀ (ctx : GoInterface) (lg : Loc) (tw : GoInterface) (γ : Mvcc.MvccName) (tr : Loc)
     (σ : Mvcc.MvccState) (rt : Loc) (dq : DFrac) (t : TxnReq) (isWrite : Bool) (path : GoSlice)
     (skip : Bool) (γl : Lease.Names) (n : Nat) (ls : Lease.LessorState),
@@ -43,7 +43,7 @@ def txn.spec : Prop :=
       (if isWrite then iprop(Mvcc.mvccLessorIs γ γl ∗ Lease.lessorState γl n ls ∗
          ⌜leasesLive σ.kv.store ls⌝ ∗ (Context.ctxDone ctx -∗ False))
        else iprop(True)) }}
-    (App (App (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.txn)) (Val #ctx)) (Val #lg)) (Val #tw)) (Val #rt)) (Val #isWrite)) (Val #path)) (Val #skip))
+    (App (App (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.assembleTxnResponse)) (Val #ctx)) (Val #lg)) (Val #tw)) (Val #rt)) (Val #isWrite)) (Val #path)) (Val #skip))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); TraceUtil.traceOwn tr ∗
       txnReqOwn rt dq t ∗ Mvcc.mvccTxn tw γ tr (txnK isWrite σ (execOps σ.kv skip (σ.kv.store, []) (if cmpsHold t.compare σ.kv.store then t.success else t.failure)).1.2) ∗
       (if isWrite then iprop(∃ n' : Nat, Lease.lessorState γl n' (evsLs ls σ.kv.store (execOps σ.kv skip (σ.kv.store, []) (if cmpsHold t.compare σ.kv.store then t.success else t.failure)).1.2))

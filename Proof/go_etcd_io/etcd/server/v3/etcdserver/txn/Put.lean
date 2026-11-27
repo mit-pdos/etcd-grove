@@ -41,7 +41,7 @@ theorem txn.Put.wp_proof
     (hCheck : txn.checkAndGetPrevKV.spec (GF := GF) (hG := hG))
     (hput : txn.put.spec (GF := GF) (hG := hG)) :
     txn.Put.spec (GF := GF) (hG := hG) := by
-  intro ctx cd lg le kv γ p o q B P Pre Q Post f L I ot te R wn
+  intro ctx cd lg le kv shared γ p o q B P Pre Q Post f L I ot te R wn
   haveI := hpers.1 kv γ
   wp_start as ⟨#Hkv, Hrd, #Hle, Hu, #Hp, #Hctx, #Hct, Hto, #Hlg, Hbk, Hcs, Hau, %Hob⟩
   iunfold txn.kvBackend at Hbk

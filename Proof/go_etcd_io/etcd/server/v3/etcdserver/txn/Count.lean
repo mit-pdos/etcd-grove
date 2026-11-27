@@ -32,12 +32,12 @@ theorem txn.Count.wp_proof
   intro ctx cd lg kv γ key rangeEnd k e revision ot te Q
   wp_start as ⟨Hkv, Hrd, #Hk, #He, #Hctx, #Hct, Hto, #Hlg, %Hklen, Hau⟩
   wp_auto
-  ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$a3»
-  iStructNamed «$a3»
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$a2»
+  iStructNamed «$a2»
   ipersist Key; ipersist RangeEnd; ipersist Limit; ipersist Revision; ipersist SortOrder
   ipersist SortTarget; ipersist Serializable; ipersist KeysOnly; ipersist CountOnly
   ipersist MinModRevision; ipersist MaxModRevision; ipersist MinCreateRevision; ipersist MaxCreateRevision
-  ihave #Hreq : txn.rangeRequestIs «$a3_ptr» (txn.countOp k (txn.rangeEndOf rangeEnd e) revision) $$ []
+  ihave #Hreq : txn.rangeRequestIs «$a2_ptr» (txn.countOp k (txn.rangeEndOf rangeEnd e) revision) $$ []
   · iunfold txn.rangeRequestIs
     isplitr
     · ipureintro; exact Hnn
@@ -47,7 +47,7 @@ theorem txn.Count.wp_proof
     ipureintro; exact ⟨rfl, Hklen⟩
   have heff : (txn.countOp k (txn.rangeEndOf rangeEnd e) revision).effSortOrder = W64 0 := by
     simp [txn.countOp, txn.rangeOpOf, OpFull.effSortOrder]
-  wp_apply (hRange ctx cd false lg kv γ «$a3_ptr» _ false ot te Q)
+  wp_apply (hRange ctx cd false lg _ kv false γ «$a2_ptr» _ false ot te Q)
       $$ [$Hkv $Hrd $Hreq $Hctx $Hct $Hto $Hau]
     as %resp %tr %err ⟨Hrd, %Htr, -, -, %σ, HQ, %Hreachσ, #Hres, -, -⟩
   · isplitr

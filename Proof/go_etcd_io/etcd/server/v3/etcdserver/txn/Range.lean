@@ -37,7 +37,7 @@ theorem txn.Range.wp_proof
     (hObs : txn.RangeSecObserve.spec (GF := GF) (hG := hG))
     (hExec : txn.executeRange.spec (GF := GF) (hG := hG)) :
     txn.Range.spec (GF := GF) (hG := hG) := by
-  intro ctx cd nd lg kv γ r o withTotal ot te Q
+  intro ctx cd nd lg le kv shared γ r o withTotal ot te Q
   haveI := hpers.1 kv γ
   wp_start as ⟨#Hkv, Hrd, #Hr, #Hctx, #Hct, Hto, #Hnd, #Hlg, %Hvst, Hau⟩
   icases txn.isMvcc_shape hsh kv γ $$ Hkv with ⟨%Hsh, -⟩

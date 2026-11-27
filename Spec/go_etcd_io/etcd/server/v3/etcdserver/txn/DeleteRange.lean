@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn
 
-/-- **`DeleteRange(ctx, lg, kv, dr)`**: one write transaction, begun at the state `σ₀` of the
+/-- **`DeleteRange(ctx, TxnContext{lg, le, kv, shared}, dr)`** (etcd-io/etcd#19809: the context struct; `le`, `shared` unused): one write transaction, begun at the state `σ₀` of the
 caller's update (`delAU`), the range's keys at `σ₀` deleted, committed by the caller's two
 updates (`delPend o σ₀ true`), the response; or, with `PrevKv`, the range read's context error
 (not at a context never canceled), nothing deleted (`delPend o σ₀ false = []`). `Post` either way.
@@ -40,7 +40,7 @@ drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`.) Auth-lease S4 item 
 -/
 abbrev txn.DeleteRange.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool) (lg : Loc)
-    (kv : GoInterface) (γ : MvccName) (dr : Loc) (o : OpFull) (q : Qp) (B : MvccStorage)
+    (le kv : GoInterface) (shared : Bool) (γ : MvccName) (dr : Loc) (o : OpFull) (q : Qp) (B : MvccStorage)
     (P Pre Q Post : IProp GF) (f : GoFunc) (ot : Option Loc) (te : Bool) (L : List w64)
     (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64) (R : MvccState → Bool → IProp GF)
     (w : Option lease.LWin),
@@ -50,8 +50,8 @@ abbrev txn.DeleteRange.spec : Prop :=
       ⌜lease.winDrops w I (txn.delSelOf o)⌝ ∗ mvcc.txnCtx ctx cd ∗ traceutil.ctxTraceIs ctx ot ∗
       traceutil.ownTraceOpt ot te ∗ (if nd then mvcc.neverDone cd else iprop(True)) ∗
       zapLoggerOrNil lg ∗ txn.kvBackend γ q B P f ∗ txn.csA P f Pre Q Post ∗ txn.delAUW γ w o I R }}
-    (App (App (App (App (Val (@! txn.DeleteRange)) (Val #(GoInterface.ok ctx))) (Val #lg))
-      (Val #kv)) (Val #dr))
+    (App (App (App (Val (@! txn.DeleteRange)) (Val #(GoInterface.ok ctx)))
+      (Val #(txn.TxnContext.mk lg le kv shared))) (Val #dr))
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
       mvcc.api.mvccReaders γ 1 ∗ txn.kvBackend γ q B P f ∗ ⌜trace ≠ null⌝ ∗ Post ∗
       (∃ te' : Bool, traceutil.ownTrace trace te') ∗ ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗

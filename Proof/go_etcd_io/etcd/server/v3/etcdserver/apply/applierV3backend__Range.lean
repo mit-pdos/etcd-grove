@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__Range
 public import Spec.context.TODO
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__context
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.txn.Range
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.KVLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiLemmas
@@ -33,6 +34,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 
 theorem apply.applierV3backend.Range.wp_proof
     (hTODO : context.TODO.spec (GF := GF) (hG := hG))
+    (hCtx : apply.applierV3backend.context.spec (GF := GF) (hG := hG))
     (hRange : txn.Range.spec (GF := GF) (hG := hG)) :
     apply.applierV3backend.Range.spec (GF := GF) (hG := hG) := by
   intro E p r rq o log info
@@ -53,11 +55,12 @@ theorem apply.applierV3backend.Range.wp_proof
   ihave Hau := HauR $$ %log %c %(srvApi.wStQ E.γs E.stq log c) Hw []
   · iintro Hw; iexact Hw
   iunfold srvApi.auRead at Hau
-  iStructNamed Hopts
   wp_auto
   wp_apply hTODO
+  wp_apply (hCtx p opts) $$ [$Hopts]
   obtain ⟨hr, hk, hlen, hsort⟩ := Hrq
-  wp_apply (hRange todoCtxVal mvcc.neverCd true opts.Logger' opts.KV' E.γ r o true none false _)
+  wp_apply (hRange todoCtxVal mvcc.neverCd true opts.Logger' opts.Lessor' opts.KV'
+      opts.TxnModeWriteWithSharedBuffer' E.γ r o true none false _)
       $$ [$Hkv $Hmr $Hr $Hau]
     as %resp %trace %err ⟨Hmr, %Htr, ⟨%te', Htrc⟩, -, %σ, ⟨%Hσ, Hw⟩, %Hreach, Hout, -, %Hnd⟩
   · isplitr

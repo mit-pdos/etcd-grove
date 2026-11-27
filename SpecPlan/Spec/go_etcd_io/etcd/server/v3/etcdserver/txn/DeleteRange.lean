@@ -54,7 +54,7 @@ present keys deleted at one revision (none if there are none), the reply countin
 them with `PrevKv`); or, with `PrevKv` and the context done, its error, nothing written and the
 update given back. -/
 def DeleteRange.spec : Prop :=
-  ∀ (ctx : GoInterface) (o : Option Loc) (lg : Loc) (kv : GoInterface) (γ : Mvcc.MvccName)
+  ∀ (ctx : GoInterface) (o : Option Loc) (lg : Loc) (le kv : GoInterface) (shared : Bool) (γ : Mvcc.MvccName)
     (γl : Lease.Names) (n : Nat) (ls : Lease.LessorState) (d : Loc) (dq : DFrac) (dm : DeleteReq)
     (σ₀ : Mvcc.MvccState) (q : Qp) (B : Mvcc.MvccStorage) (Pk Post Q : IProp GF),
   let au : IProp GF := iprop(AU <{ Mvcc.mvccState γ σ₀ }> @ ⊤ \ ↑Mvcc.mvccN, ∅
@@ -65,7 +65,7 @@ def DeleteRange.spec : Prop :=
       Mvcc.isMvcc kv γ ∗ Mvcc.mvccLessorIs γ γl ∗ Mvcc.mvccReaders γ 1 ∗ Lease.lessorState γl n ls ∗
       deleteReqOwn d dq dm ∗ Mvcc.mvccBackend γ q B Pk ∗ txnWriter B Pk Post ∗
       ⌜σ₀.pending = []⌝ ∗ au }}
-    (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.DeleteRange)) (Val #ctx)) (Val #lg)) (Val #kv)) (Val #d))
+    (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.DeleteRange)) (Val #ctx)) (Val #(go_etcd_io.etcd.server.v3.etcdserver.txn.TxnContext.mk lg le kv shared))) (Val #d))
   {{ (resp tr : Loc) (err : GoInterface), RET (PairV (PairV #resp #tr) #err);
       Mvcc.mvccReaders γ 1 ∗ Mvcc.mvccBackend γ q B Pk ∗ deleteReqOwn d dq dm ∗ traceBack o tr ∗ Post ∗
       ((⌜err = GoInterface.nil⌝ ∗ Q ∗

@@ -53,13 +53,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 answer `rangeOut` from the range's present keys at the revision read, header revision `σ.rev`; or,
 once the context is done, its error. -/
 def Range.spec : Prop :=
-  ∀ (ctx : GoInterface) (o : Option Loc) (lg : Loc) (kv : GoInterface) (γ : Mvcc.MvccName) (r : Loc)
+  ∀ (ctx : GoInterface) (o : Option Loc) (lg : Loc) (le kv : GoInterface) (shared : Bool) (γ : Mvcc.MvccName) (r : Loc)
     (dq : DFrac) (rm : RangeReq) (wtc : Bool) (Q : Mvcc.MvccState → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗ Context.ctxOk ctx ∗ TraceUtil.ctxTraceIs ctx o ∗ ctxTraceOwn o ∗ Zap.isLogger lg ∗
       Mvcc.isMvcc kv γ ∗ Mvcc.mvccReaders γ 1 ∗ rangeReqOwn r dq rm ∗ ⌜targetOk rm⌝ ∗
       AU <{ ∃∃ (σ : Mvcc.MvccState), Mvcc.mvccState γ σ }> @ ⊤ \ ↑Mvcc.mvccN, ∅
         <{ Mvcc.mvccState γ σ, COMM Q σ }> }}
-    (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.Range)) (Val #ctx)) (Val #lg)) (Val #kv)) (Val #r)) (Val #wtc))
+    (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.Range)) (Val #ctx)) (Val #(go_etcd_io.etcd.server.v3.etcdserver.txn.TxnContext.mk lg le kv shared))) (Val #r)) (Val #wtc))
   {{ (resp tr : Loc) (err : GoInterface), RET (PairV (PairV #resp #tr) #err);
       Mvcc.mvccReaders γ 1 ∗ rangeReqOwn r dq rm ∗ traceBack o tr ∗ ∃ σ : Mvcc.MvccState, Q σ ∗
       ((∃ e : EtcdErr, ⌜rm.revErr σ.kv = some e ∧ resp = null⌝ ∗ errIs err e) ∨

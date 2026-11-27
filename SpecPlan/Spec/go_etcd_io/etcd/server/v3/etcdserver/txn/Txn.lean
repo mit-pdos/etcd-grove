@@ -82,7 +82,7 @@ def Txn.spec : Prop :=
        else iprop(⌜le = Lease.lessorIface leL ∧ σ₀.pending = [] ∧ leasesLive σ₀.kv.store ls⌝ ∗
          Lease.isLessor leL γl c ∗ Mvcc.mvccLessorIs γ γl ∗ Lease.lessorState γl n ls ∗
          Mvcc.mvccBackend γ q B Pk ∗ txnWriter B Pk Post ∗ (Context.ctxDone ctx -∗ False) ∗ au)) }}
-    (App (App (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.Txn)) (Val #ctx)) (Val #lg)) (Val #rt)) (Val #shared)) (Val #kv)) (Val #le)) (Val #skip))
+    (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.txn.Txn)) (Val #ctx)) (Val #(go_etcd_io.etcd.server.v3.etcdserver.txn.TxnContext.mk lg le kv shared))) (Val #rt)) (Val #skip))
   {{ (resp tr : Loc) (err : GoInterface), RET (PairV (PairV #resp #tr) #err);
       Mvcc.mvccReaders γ 1 ∗ txnReqOwn rt dq t ∗
       (if t.readonly then

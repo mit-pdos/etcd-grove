@@ -80,8 +80,8 @@ newTxnResp:
 # `fmt.Errorf`'s `%w` of `rangeKeys`' error (errorf-wrap, 2026-11-06): the trust boundary.
 fmt_ErrorfWrap:
 executeTxn: =mvcc.api.mvccApi_shapes_law traceutil_Get traceutil_Trace__StartSubTrace executeRange traceutil_Trace__StopSubTrace proto_Size getPrevKV put deleteRange fmt_ErrorfWrap
-txn: =mvcc.api.mvccApi_shapes_law newTxnResp executeTxn zap_Error zap_Logger__Error
-Txn: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds traceutil_EnsureTrace IsTxnReadonly traceutil_Trace__StepWithFunction compareToPath traceutil_Trace__AddField checkTxn traceutil_Trace__Step =mvcc.api.mvccApi_NewReadOnlyTxnWrite_wp_api txn
+assembleTxnResponse: =mvcc.api.mvccApi_shapes_law newTxnResp executeTxn zap_Error zap_Logger__Error
+Txn: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds traceutil_EnsureTrace IsTxnReadonly traceutil_Trace__StepWithFunction compareToPath traceutil_Trace__AddField checkTxn traceutil_Trace__Step =mvcc.api.mvccApi_NewReadOnlyTxnWrite_wp_api assembleTxnResponse
 #
 # traceutil, proved (unit P1b; `notes/decisions.md`, "Traces on the request path"): the
 # callees of the functions above, and `context.WithValue` (an axiom, `EnsureTrace`'s).

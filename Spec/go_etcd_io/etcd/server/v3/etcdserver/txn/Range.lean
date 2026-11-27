@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn
 
-/-- **`Range(ctx, lg, kv, r, withTotalCount)`**: a read transaction at the state `σ` of the
+/-- **`Range(ctx, TxnContext{lg, le, kv, shared}, r, withTotalCount)`**: a read transaction at the state `σ` of the
 caller's update (`Q σ`), and `rangeResult` there (the sort's premise from `Txn.Range`'s
 `stateOk`). Callers: the apply thread (its `Q` pins `σ.log`
 to its log), the server's read path (its `Q` gives the floor and its model of `σ.log`). The logger
@@ -40,15 +40,15 @@ premise fixes 6, for `lg ≠ null`).
 drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`.) -/
 abbrev txn.Range.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool) (lg : Loc)
-    (kv : GoInterface) (γ : MvccName) (r : Loc) (o : OpFull) (withTotal : Bool) (ot : Option Loc)
+    (le kv : GoInterface) (shared : Bool) (γ : MvccName) (r : Loc) (o : OpFull) (withTotal : Bool) (ot : Option Loc)
     (te : Bool) (Q : MvccState → IProp GF),
   {{ pkgInit ∗ mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗
       txn.rangeRequestIs r o ∗ mvcc.txnCtx ctx cd ∗
       traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
       (if nd then mvcc.neverDone cd else iprop(True)) ∗ zapLoggerOrNil lg ∗ ⌜txn.validSortTarget o⌝ ∗
       txn.readAU γ Q }}
-    (App (App (App (App (App (Val (@! txn.Range)) (Val #(GoInterface.ok ctx))) (Val #lg)) (Val #kv))
-      (Val #r)) (Val #withTotal))
+    (App (App (App (App (Val (@! txn.Range)) (Val #(GoInterface.ok ctx)))
+      (Val #(txn.TxnContext.mk lg le kv shared))) (Val #r)) (Val #withTotal))
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
       mvcc.api.mvccReaders γ 1 ∗
       ⌜trace ≠ null⌝ ∗ (∃ te' : Bool, traceutil.ownTrace trace te') ∗

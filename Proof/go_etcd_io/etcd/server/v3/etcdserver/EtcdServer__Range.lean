@@ -333,14 +333,20 @@ local macro "range_tail" : tactic => `(tactic| (
       wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
       · iframe #; iframe Hlr
       (try wp_auto)
+      -- (etcd-io/etcd#19809) the `TxnContext` literal: the KV, the lessor, the gate
       wp_apply hKV s w.kv $$ []
       · iframe #
+      (try wp_auto)
+      rw [Hfi]
+      (try wp_auto)
+      wp_apply HEn $$ [] as %en -
+      · ipureintro; exact HKs _ (by simp [serverFeatures])
       (try wp_auto)
       -- (the `lean` merge, R6) `txn.Range` over mvcc's API, at the store invariant's read
       -- update from the read's floor `logR`, with the call's reader token
       irename Hsr => Hmr
       ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs logR $$ HkS HcR
-      wp_apply (hRange ctx2 _ false w.lg w.kv E.γ r o true (some trc) false
+      wp_apply (hRange ctx2 _ false w.lg w.lessor w.kv en E.γ r o true (some trc) false
           (srvApi.kvReadAtG E.Nx E.Cp E.γs logR)) $$ [Hmr Hown0 HAU]
         as %respv %trv %errv ⟨Hmr, %Htrv, Hown, %Hteq, %σ, Hq, -, #Hres, Hhdr, -⟩
       · iframe # Hmr
@@ -556,14 +562,20 @@ local macro "range_tailOn" : tactic => `(tactic| (
       wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
       · iframe #; iframe Hlr
       (try wp_auto)
+      -- (etcd-io/etcd#19809) the `TxnContext` literal: the KV, the lessor, the gate
       wp_apply hKV s w.kv $$ []
       · iframe #
+      (try wp_auto)
+      rw [Hfi]
+      (try wp_auto)
+      wp_apply HEn $$ [] as %en -
+      · ipureintro; exact HKs _ (by simp [serverFeatures])
       (try wp_auto)
       -- (the `lean` merge, R6) `txn.Range` over mvcc's API, at the store invariant's read
       -- update from the read's floor `logR`, with the call's reader token
       irename Hsr => Hmr
       ihave HAU := srvApi.au_read (Nx := E.Nx) (Cp := E.Cp) HpL HrL E.kv E.γ E.γs logR $$ HkS HcR
-      wp_apply (hRange ctx2 _ false w.lg w.kv E.γ r o true (some trc) false
+      wp_apply (hRange ctx2 _ false w.lg w.lessor w.kv en E.γ r o true (some trc) false
           (srvApi.kvReadAtG E.Nx E.Cp E.γs logR)) $$ [Hmr Hown0 HAU]
         as %respv %trv %errv ⟨Hmr, %Htrv, Hown, %Hteq, %σ, Hq, -, #Hres, Hhdr, -⟩
       · iframe # Hmr
@@ -785,6 +797,13 @@ theorem EtcdServer.Range.wp_proof
   icases Hcall with ⟨Hmr, Hlr, #Hcal, Hrr, Hard⟩
   ihave Hsr : iprop(mvcc.api.mvccReaders E.γ 1) $$ [Hmr]
   · iexact Hmr
+  -- (etcd-io/etcd#19809) the feature gate, for the `TxnContext` literal (as `Txn`'s)
+  ihave #Hsrv' := Hsrv
+  ihave ⟨⟨%v, #Hv⟩, #HsrvB⟩ := (isServerReqM_split _ _ _ _).1 $$ Hsrv'
+  iunfold srvReqFieldsAtM at Hv
+  icases Hv with ⟨-, -, -, -, -, -, #Hfgf, #Hfg, -⟩
+  iunfold isFeatureGate at Hfg
+  icases Hfg with ⟨%fi, %K, %Hfi, ⟨%HKs, -⟩, #HEn, -⟩
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, ⟨⟨%hist, #Hhist, %Hhl⟩, -, -, ⟨%tr, #Htr⟩, ⟨-, -, -, -, -, -, -, -, -, %Hleaf⟩⟩, -⟩

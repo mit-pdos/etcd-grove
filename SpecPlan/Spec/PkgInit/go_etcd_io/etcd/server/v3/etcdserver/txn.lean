@@ -4,7 +4,6 @@ module
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.txn
 public import SpecPlan.Spec.PkgInit.Base
 public import Perennial.Proof.context.Base
-public import SpecPlan.Spec.PkgInit.go_uber_org.zap
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.etcdserverpb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.mvccpb
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.pkg.v3.traceutil
@@ -18,6 +17,7 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.lease
 public import Perennial.Proof.bytes.Base
 public import Perennial.Proof.math.Base
 public import Perennial.Proof.sort.Base
+public import SpecPlan.Spec.PkgInit.go_uber_org.zap
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.reflect.Base
 public import Perennial.Proof.strings.Base

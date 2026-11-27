@@ -113,7 +113,8 @@ stated over the client model's selection (`rangeResultClient`: `rangeKvsOk` of `
 state read, up to a fast keys-only read's zero lease), for a request whose sort is not cut early
 (`cutEarly`, `issues/etcd-range-sort-none-limit.md`). -/
 theorem range_rangeSel (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool)
-    (lg : Loc) (kv : GoInterface) (γ : MvccName) (r : Loc) (o : OpFull) (withTotal : Bool)
+    (lg : Loc) (le kv : GoInterface) (shared : Bool) (γ : MvccName) (r : Loc) (o : OpFull)
+    (withTotal : Bool)
     (ot : Option Loc) (te : Bool) (Q : MvccState → IProp GF) (hcut : ¬ cutEarly o) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
         mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗ rangeRequestIs r o ∗
@@ -121,15 +122,15 @@ theorem range_rangeSel (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF
         traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
         (if nd then mvcc.neverDone cd else iprop(True)) ∗ zapLoggerOrNil lg ∗ ⌜validSortTarget o⌝ ∗
         readAU γ Q }}
-      (App (App (App (App (App (Val (@! txn.Range)) (Val #(GoInterface.ok ctx))) (Val #lg))
-        (Val #kv)) (Val #r)) (Val #withTotal))
+      (App (App (App (App (Val (@! txn.Range)) (Val #(GoInterface.ok ctx)))
+        (Val #(txn.TxnContext.mk lg le kv shared))) (Val #r)) (Val #withTotal))
     {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
         mvcc.api.mvccReaders γ 1 ∗ ⌜trace ≠ null⌝ ∗
         (∃ te' : Bool, traceutil.ownTrace trace te') ∗ ∃ σ : MvccState, Q σ ∗ ⌜Reach σ⌝ ∗
           rangeResultClient resp err σ.log (W64 (σ.rev : Int)) σ.crev o withTotal }} := by
   wp_start_folded as ⟨#Hkv, Hrd, #Hr, #Hctx, #Hct, Hto, Hnd, #Hlg, %Hvs, Hau⟩
   ihave %Hset := rangeRequestIs_sortSet r o $$ Hr
-  iapply (wp_Range ctx cd nd lg kv γ r o withTotal ot te Q) $$ [Hrd Hto Hnd Hau]
+  iapply (wp_Range ctx cd nd lg le kv shared γ r o withTotal ot te Q) $$ [Hrd Hto Hnd Hau]
   · iframe # ∗
     ipureintro; exact Hvs
   inext
@@ -225,8 +226,8 @@ theorem txn_runTxn (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (
          else iprop(∀ σ : MvccState,
            ⌜PathsIgnOk (mvcc.stateAfter log) (t.branch (txnOk (mvcc.stateAfter log) t))⌝ -∗
            Qr σ -∗ txnBeginAU γ log t Qw)) }}
-      (App (App (App (App (App (App (App (Val (@! txn.Txn)) (Val #(GoInterface.ok ctx)))
-        (Val #lg)) (Val #rt)) (Val #shared)) (Val #kv)) (Val #le)) (Val #skip))
+      (App (App (App (App (Val (@! txn.Txn)) (Val #(GoInterface.ok ctx)))
+        (Val #(txn.TxnContext.mk lg le kv shared))) (Val #rt)) (Val #skip))
     {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
         mvcc.api.mvccReaders γ 1 ∗ kvBackend γ q B P f ∗
         ∃ σr : MvccState, ⌜σr.log = log ∧ Reach σr⌝ ∗
@@ -300,7 +301,7 @@ end unit3
 #print axioms Perennial.EtcdGrove.txn.compareToPath_txnPath
 #print axioms Perennial.EtcdGrove.txn.txn_serializable_iff
 #print axioms Perennial.EtcdGrove.txn.srvRunTxn_runTxn_flat
-#print axioms Perennial.EtcdGrove.txn.wp_txn
+#print axioms Perennial.EtcdGrove.txn.wp_assembleTxnResponse
 #print axioms Perennial.EtcdGrove.txn.wp_executeTxn
 #print axioms Perennial.EtcdGrove.txn.wp_checkTxn
 #print axioms Perennial.EtcdGrove.txn.wp_newTxnResp

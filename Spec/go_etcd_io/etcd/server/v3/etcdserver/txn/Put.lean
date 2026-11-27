@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
 local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn
 
-/-- **`Put(ctx, lg, lessor, kv, p)`**: the lease check first (the lessor's owner `L I`); not found,
+/-- **`Put(ctx, TxnContext{lg, lessor, kv, shared}, p)`** (etcd-io/etcd#19809: the context struct; `shared` unused): the lease check first (the lessor's owner `L I`); not found,
 `ErrLeaseNotFound`, no transaction (`Pre` back; the caller gives its updates only for a live
 lease, which it knows from `L`: so none is left unused); else one write
 transaction, begun at the state `σ₀` of the caller's update (`putAU`), its `ErrKeyNotFound` (no
@@ -41,7 +41,7 @@ drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`. Auth-lease S4 item 7
 lessor window `w`, the put moving the items toward its target, `putItemsOf`, the caller's at the begin: `putAUW`.) -/
 abbrev txn.Put.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (lg : Loc) (le kv : GoInterface)
-    (γ : MvccName) (p : Loc) (o : OpFull) (q : Qp) (B : MvccStorage) (P Pre Q Post : IProp GF)
+    (shared : Bool) (γ : MvccName) (p : Loc) (o : OpFull) (q : Qp) (B : MvccStorage) (P Pre Q Post : IProp GF)
     (f : GoFunc) (L : List w64) (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
     (ot : Option Loc) (te : Bool) (R : MvccState → IProp GF) (w : Option lease.LWin),
   {{ pkgInit ∗ mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗
@@ -53,8 +53,8 @@ abbrev txn.Put.spec : Prop :=
       (if decide (o.leaseID = W64 0 ∨ o.leaseID ∈ L) then txn.putAUW γ w o L I R
        else iprop(True)) ∗
       ⌜o.key.length ≤ etcdKeyMax ∧ o.val.length ≤ etcdKeyMax⌝ }}
-    (App (App (App (App (App (Val (@! txn.Put)) (Val #(GoInterface.ok ctx))) (Val #lg)) (Val #le))
-      (Val #kv)) (Val #p))
+    (App (App (App (Val (@! txn.Put)) (Val #(GoInterface.ok ctx)))
+      (Val #(txn.TxnContext.mk lg le kv shared))) (Val #p))
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
       mvcc.api.mvccReaders γ 1 ∗ txn.kvBackend γ q B P f ∗ ⌜trace ≠ null⌝ ∗
       (∃ te' : Bool, traceutil.ownTrace trace te') ∗ ⌜∀ t0, ot = some t0 → te = false → trace = t0⌝ ∗

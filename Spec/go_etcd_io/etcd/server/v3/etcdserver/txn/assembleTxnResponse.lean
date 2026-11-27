@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 local notation "pkgInit" => isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn
 
 set_option linter.iris.dupNamespace false in
-/-- `txn(ctx, lg, txnWrite, rt, isWrite, txnPath, skip)` on a fresh write transaction begun at `σ`
+/-- `assembleTxnResponse(ctx, lg, txnWrite, rt, isWrite, txnPath, skip)` on a fresh write transaction begun at `σ`
 (`isWrite`), or the read-only wrapper of a read transaction at `σ`.
 
 (Strict M1, 2026-11-05: restated over mvcc's API as `notes/mvcc-api-clients/TxnSpecs.lean`
@@ -38,7 +38,7 @@ drafts it, frozen; `notes/mvcc-api-clients/clients-txn.md`. The pending premise 
 transaction, `ro = false → σ.pending = none`, decided by the coordinator, 2026-11-05: a read
 transaction's state may have a pending revision.) At a context that may be canceled (read-only),
 a zap logger: `txn` logs the error through it (premise fixes 6). -/
-abbrev txn.txn.spec : Prop :=
+abbrev txn.assembleTxnResponse.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (nd : Bool) (lg : Loc)
     (γ : MvccName) (trace : Loc) (te : Bool) (tw : GoInterface) (ro : Bool) (σ : MvccState)
     (rt : Loc) (t : TxnModel) (pl : GoSlice) (skip : Bool) (L : List w64) (w : Option lease.LWin),
@@ -59,7 +59,7 @@ abbrev txn.txn.spec : Prop :=
         (ro = true → txn.txnReadonly t = true) ∧ (nd = false → ro = true) ∧
         (∀ op ∈ t.branch (txn.txnOk (mvcc.stateAfter σ.log) t), op.putsLe etcdKeyMax)⌝ ∗
       (if nd then iprop(True) else zapLoggerOk lg) }}
-    (App (App (App (App (App (App (App (Val (@! txn.txn)) (Val #(GoInterface.ok ctx))) (Val #lg))
+    (App (App (App (App (App (App (App (Val (@! txn.assembleTxnResponse)) (Val #(GoInterface.ok ctx))) (Val #lg))
       (Val #tw)) (Val #rt)) (Val #(!ro))) (Val #pl)) (Val #skip))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); traceutil.ownTrace trace te ∗
       ((⌜err = GoInterface.nil ∧ (ro = true → chs = [])⌝ ∗
