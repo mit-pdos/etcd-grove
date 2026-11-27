@@ -369,6 +369,8 @@ class Config.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   set_BackoffWaitBetween : ∀ (x : Config) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"BackoffWaitBetween") (PairV #x #y) (Val #(({ x with BackoffWaitBetween' := y } : Config)))
   get_BackoffJitterFraction : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"BackoffJitterFraction") #x (Val #(x.BackoffJitterFraction'))
   set_BackoffJitterFraction : ∀ (x : Config) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"BackoffJitterFraction") (PairV #x #y) (Val #(({ x with BackoffJitterFraction' := y } : Config)))
+  get_MaxWatcherBufferSize : ∀ (x : Config), go.IsGoStepPureDetTagged under (StructFieldGet Config.underlying go!"MaxWatcherBufferSize") #x (Val #(x.MaxWatcherBufferSize'))
+  set_MaxWatcherBufferSize : ∀ (x : Config) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Config.underlying go!"MaxWatcherBufferSize") (PairV #x #y) (Val #(({ x with MaxWatcherBufferSize' := y } : Config)))
   method_set : go.MethodSetIs Config.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Config.ty) []
 
@@ -414,6 +416,8 @@ attribute [instance] Config.TypeAssumptions.type_repr
   Config.TypeAssumptions.set_BackoffWaitBetween
   Config.TypeAssumptions.get_BackoffJitterFraction
   Config.TypeAssumptions.set_BackoffJitterFraction
+  Config.TypeAssumptions.get_MaxWatcherBufferSize
+  Config.TypeAssumptions.set_MaxWatcherBufferSize
   Config.TypeAssumptions.method_set
   Config.TypeAssumptions.ptr_method_set
 

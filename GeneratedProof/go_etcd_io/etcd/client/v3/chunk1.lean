@@ -291,6 +291,7 @@ noncomputable instance Config_typed_pointsto :
     "MaxUnaryRetries" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"MaxUnaryRetries" l) v.MaxUnaryRetries' dq ∗
     "BackoffWaitBetween" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"BackoffWaitBetween" l) v.BackoffWaitBetween' dq ∗
     "BackoffJitterFraction" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"BackoffJitterFraction" l) v.BackoffJitterFraction' dq ∗
+    "MaxWatcherBufferSize" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"MaxWatcherBufferSize" l) v.MaxWatcherBufferSize' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -617,6 +618,22 @@ noncomputable instance Config_access_store_BackoffJitterFraction (l : Loc) (v : 
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"BackoffJitterFraction" l) v.BackoffJitterFraction' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"BackoffJitterFraction" l) BackoffJitterFraction' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with BackoffJitterFraction' := BackoffJitterFraction' } : go_etcd_io.etcd.client.v3.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_MaxWatcherBufferSize (l : Loc) (v : go_etcd_io.etcd.client.v3.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"MaxWatcherBufferSize" l) v.MaxWatcherBufferSize' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"MaxWatcherBufferSize" l) v.MaxWatcherBufferSize' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_MaxWatcherBufferSize (l : Loc) (v : go_etcd_io.etcd.client.v3.Config) (MaxWatcherBufferSize' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"MaxWatcherBufferSize" l) v.MaxWatcherBufferSize' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"MaxWatcherBufferSize" l) MaxWatcherBufferSize' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with MaxWatcherBufferSize' := MaxWatcherBufferSize' } : go_etcd_io.etcd.client.v3.Config) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

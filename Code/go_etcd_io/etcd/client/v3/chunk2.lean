@@ -920,6 +920,8 @@ class watcher.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_streams : ∀ (x : watcher) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet watcher.underlying go!"streams") (PairV #x #y) (Val #(({ x with streams' := y } : watcher)))
   get_lg : ∀ (x : watcher), go.IsGoStepPureDetTagged under (StructFieldGet watcher.underlying go!"lg") #x (Val #(x.lg'))
   set_lg : ∀ (x : watcher) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet watcher.underlying go!"lg") (PairV #x #y) (Val #(({ x with lg' := y } : watcher)))
+  get_maxBufferSize : ∀ (x : watcher), go.IsGoStepPureDetTagged under (StructFieldGet watcher.underlying go!"maxBufferSize") #x (Val #(x.maxBufferSize'))
+  set_maxBufferSize : ∀ (x : watcher) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet watcher.underlying go!"maxBufferSize") (PairV #x #y) (Val #(({ x with maxBufferSize' := y } : watcher)))
   method_set : go.MethodSetIs watcher.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType watcher.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"RequestProgress", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [go.error]))), (go!"Watch", (some (go.signature.Signature [_root_.Perennial.context.Context.ty, go.string, (go.GoType.SliceType OpOption.ty)] true [WatchChan.ty]))), (go!"go.etcd.io/etcd/client/v3.closeStream", (some (go.signature.Signature [(go.GoType.PointerType watchGRPCStream.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.newWatcherGRPCStream", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType watchGRPCStream.ty)])))]
   ptr_Close_unfold : MethodUnfold (go.GoType.PointerType watcher.ty) go!"Close" watcher.Close.impl
@@ -940,6 +942,8 @@ attribute [instance] watcher.TypeAssumptions.type_repr
   watcher.TypeAssumptions.set_streams
   watcher.TypeAssumptions.get_lg
   watcher.TypeAssumptions.set_lg
+  watcher.TypeAssumptions.get_maxBufferSize
+  watcher.TypeAssumptions.set_maxBufferSize
   watcher.TypeAssumptions.method_set
   watcher.TypeAssumptions.ptr_method_set
   watcher.TypeAssumptions.ptr_Close_unfold
@@ -1165,6 +1169,12 @@ class watcherStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_bufLogger : ∀ (x : watcherStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"bufLogger") (PairV #x #y) (Val #(({ x with bufLogger' := y } : watcherStream)))
   get_bufWaitStartTime : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"bufWaitStartTime") #x (Val #(x.bufWaitStartTime'))
   set_bufWaitStartTime : ∀ (x : watcherStream) (y : _root_.Perennial.time.Time), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"bufWaitStartTime") (PairV #x #y) (Val #(({ x with bufWaitStartTime' := y } : watcherStream)))
+  get_maxBufferSize : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"maxBufferSize") #x (Val #(x.maxBufferSize'))
+  set_maxBufferSize : ∀ (x : watcherStream) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"maxBufferSize") (PairV #x #y) (Val #(({ x with maxBufferSize' := y } : watcherStream)))
+  get_bufferWarningThreshold : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"bufferWarningThreshold") #x (Val #(x.bufferWarningThreshold'))
+  set_bufferWarningThreshold : ∀ (x : watcherStream) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"bufferWarningThreshold") (PairV #x #y) (Val #(({ x with bufferWarningThreshold' := y } : watcherStream)))
+  get_bufferWarningLogged : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"bufferWarningLogged") #x (Val #(x.bufferWarningLogged'))
+  set_bufferWarningLogged : ∀ (x : watcherStream) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"bufferWarningLogged") (PairV #x #y) (Val #(({ x with bufferWarningLogged' := y } : watcherStream)))
   method_set : go.MethodSetIs watcherStream.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType watcherStream.ty) [(go!"go.etcd.io/etcd/client/v3.resetBufWait", (some (go.signature.Signature [] false [])))]
   ptr_resetBufWait_unfold : MethodUnfold (go.GoType.PointerType watcherStream.ty) go!"resetBufWait" watcherStream.resetBufWait.impl
@@ -1189,6 +1199,12 @@ attribute [instance] watcherStream.TypeAssumptions.type_repr
   watcherStream.TypeAssumptions.set_bufLogger
   watcherStream.TypeAssumptions.get_bufWaitStartTime
   watcherStream.TypeAssumptions.set_bufWaitStartTime
+  watcherStream.TypeAssumptions.get_maxBufferSize
+  watcherStream.TypeAssumptions.set_maxBufferSize
+  watcherStream.TypeAssumptions.get_bufferWarningThreshold
+  watcherStream.TypeAssumptions.set_bufferWarningThreshold
+  watcherStream.TypeAssumptions.get_bufferWarningLogged
+  watcherStream.TypeAssumptions.set_bufferWarningLogged
   watcherStream.TypeAssumptions.method_set
   watcherStream.TypeAssumptions.ptr_method_set
   watcherStream.TypeAssumptions.ptr_resetBufWait_unfold
