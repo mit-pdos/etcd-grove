@@ -36,6 +36,7 @@ import (
 	"go.etcd.io/etcd/server/v3/etcdserver/api/membership"
 	apply2 "go.etcd.io/etcd/server/v3/etcdserver/apply"
 	"go.etcd.io/etcd/server/v3/etcdserver/errors"
+	"go.etcd.io/etcd/server/v3/etcdserver/requestid"
 	"go.etcd.io/etcd/server/v3/etcdserver/txn"
 	"go.etcd.io/etcd/server/v3/features"
 	"go.etcd.io/etcd/server/v3/lease"
@@ -1096,9 +1097,15 @@ func (s *EtcdServer) processInternalRaftRequestOnce(ctx context.Context, r *pb.I
 	if exceedsRequestLimit(ai, ci, r, s.FeatureEnabled(features.PriorityRequest)) {
 		return nil, errors.ErrTooManyRequests
 	}
+	lg := s.Logger()
+	requestID := requestid.FromContext(ctx)
+	if requestID == 0 {
+		lg.Warn("request ID not found in context, log correlation might not work, generating new")
+		requestID = s.reqIDGen.Next()
+	}
 
 	r.Header = &pb.RequestHeader{
-		ID: s.reqIDGen.Next(),
+		ID: requestID,
 	}
 
 	// check authinfo if it is not InternalAuthenticateRequest
@@ -1143,6 +1150,7 @@ func (s *EtcdServer) processInternalRaftRequestOnce(ctx context.Context, r *pb.I
 	defer cancel()
 
 	span := trace.SpanFromContext(ctx)
+	lg.Debug("Send raft proposal", zap.String("request_type", reqType), zap.Uint64("request_id", requestID))
 	span.AddEvent("Send raft proposal")
 	err = s.r.Propose(cctx, data)
 	if err != nil {
@@ -1156,6 +1164,7 @@ func (s *EtcdServer) processInternalRaftRequestOnce(ctx context.Context, r *pb.I
 	select {
 	case x := <-ch:
 		span.AddEvent("Receive raft result")
+		lg.Debug("Receive raft result", zap.String("request_type", reqType), zap.Uint64("request_id", requestID))
 		return x.(*apply2.Result), nil
 	case <-cctx.Done():
 		proposalsFailed.Inc()

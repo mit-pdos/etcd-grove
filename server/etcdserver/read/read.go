@@ -26,6 +26,7 @@ import (
 
 	"go.etcd.io/etcd/pkg/v3/traceutil"
 	"go.etcd.io/etcd/server/v3/etcdserver/errors"
+	"go.etcd.io/etcd/server/v3/etcdserver/requestid"
 	"go.etcd.io/raft/v3"
 )
 
@@ -85,6 +86,8 @@ func (r *Read) LinearizableReadNotify(ctx context.Context) error {
 	// wait for read state notification
 	select {
 	case <-nc.c:
+		requestID := requestid.FromContext(ctx)
+		r.server.Logger().Debug("linearizable read notify", zap.Uint64("read-index-id", nc.readIndexID), zap.Uint64("request-id", requestID))
 		return nc.err
 	case <-ctx.Done():
 		return ctx.Err()
@@ -114,12 +117,12 @@ func (r *Read) LinearizableReadLoop() {
 		r.notifier = nextnr
 		r.mux.Unlock()
 
-		confirmedIndex, err := r.requestCurrentIndex(leaderChangedNotifier)
+		confirmedIndex, requestID, err := r.requestCurrentIndex(leaderChangedNotifier)
 		if isStopped(err) {
 			return
 		}
 		if err != nil {
-			nr.notify(err)
+			nr.notify(err, requestID)
 			continue
 		}
 
@@ -138,20 +141,20 @@ func (r *Read) LinearizableReadLoop() {
 			}
 		}
 		// unblock all l-reads requested at indices before confirmedIndex
-		nr.notify(nil)
+		nr.notify(nil, requestID)
 		trace.Step("applied index is now lower than readState.Index")
 
 		trace.LogAllStepsIfLong(100 * time.Millisecond)
 	}
 }
 
-func (r *Read) requestCurrentIndex(leaderChangedNotifier <-chan struct{}) (uint64, error) {
+func (r *Read) requestCurrentIndex(leaderChangedNotifier <-chan struct{}) (uint64, uint64, error) {
 	requestIDs := map[uint64]struct{}{}
 	requestID := r.server.NextRequestID()
 	requestIDs[requestID] = struct{}{}
 	err := r.sendReadIndex(requestID)
 	if err != nil {
-		return 0, err
+		return 0, requestID, err
 	}
 
 	lg := r.server.Logger()
@@ -169,7 +172,7 @@ func (r *Read) requestCurrentIndex(leaderChangedNotifier <-chan struct{}) (uint6
 			select {
 			case <-leaderChangedNotifier:
 				readIndexFailed.Inc()
-				return 0, errors.ErrLeaderChanged
+				return 0, requestID, errors.ErrLeaderChanged
 			default:
 			}
 			responseID := uint64(0)
@@ -186,11 +189,11 @@ func (r *Read) requestCurrentIndex(leaderChangedNotifier <-chan struct{}) (uint6
 				slowReadIndex.Inc()
 				continue
 			}
-			return rs.Index, nil
+			return rs.Index, responseID, nil
 		case <-leaderChangedNotifier:
 			readIndexFailed.Inc()
 			// return a retryable error.
-			return 0, errors.ErrLeaderChanged
+			return 0, requestID, errors.ErrLeaderChanged
 		case <-firstCommitInTermNotifier:
 			firstCommitInTermNotifier = r.server.FirstCommitInTermNotify()
 			lg.Info("first commit in current term: resending ReadIndex request")
@@ -198,7 +201,7 @@ func (r *Read) requestCurrentIndex(leaderChangedNotifier <-chan struct{}) (uint6
 			requestIDs[requestID] = struct{}{}
 			err := r.sendReadIndex(requestID)
 			if err != nil {
-				return 0, err
+				return 0, requestID, err
 			}
 			retryTimer.Reset(readIndexRetryTime)
 			continue
@@ -212,7 +215,7 @@ func (r *Read) requestCurrentIndex(leaderChangedNotifier <-chan struct{}) (uint6
 			requestIDs[requestID] = struct{}{}
 			err := r.sendReadIndex(requestID)
 			if err != nil {
-				return 0, err
+				return 0, requestID, err
 			}
 			retryTimer.Reset(readIndexRetryTime)
 			continue
@@ -222,24 +225,26 @@ func (r *Read) requestCurrentIndex(leaderChangedNotifier <-chan struct{}) (uint6
 				zap.Duration("timeout", r.server.RequestTimeout()),
 			)
 			slowReadIndex.Inc()
-			return 0, errors.ErrTimeout
+			return 0, requestID, errors.ErrTimeout
 		case <-r.server.Stopping():
-			return 0, errors.ErrStopped
+			return 0, requestID, errors.ErrStopped
 		}
 	}
 }
 
-func (r *Read) sendReadIndex(requestIndex uint64) error {
-	ctxToSend := uint64ToBigEndianBytes(requestIndex)
+func (r *Read) sendReadIndex(requestID uint64) error {
+	lg := r.server.Logger()
+	timeout := r.server.RequestTimeout()
+	lg.Debug("sending read index request", zap.Uint64("read-request-id", requestID), zap.Duration("timeout", timeout))
+	ctxToSend := uint64ToBigEndianBytes(requestID)
 
-	cctx, cancel := context.WithTimeout(context.Background(), r.server.RequestTimeout())
+	cctx, cancel := context.WithTimeout(context.Background(), timeout)
 	err := r.raft.ReadIndex(cctx, ctxToSend)
 	cancel()
 	if errorspkg.Is(err, raft.ErrStopped) {
 		return err
 	}
 	if err != nil {
-		lg := r.server.Logger()
 		lg.Warn("failed to get read index from Raft", zap.Error(err))
 		readIndexFailed.Inc()
 		return err

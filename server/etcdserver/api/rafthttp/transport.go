@@ -16,6 +16,7 @@ package rafthttp
 
 import (
 	"context"
+	"encoding/binary"
 	"net/http"
 	"sync"
 	"time"
@@ -25,6 +26,7 @@ import (
 	"golang.org/x/time/rate"
 	"google.golang.org/protobuf/proto"
 
+	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
 	"go.etcd.io/etcd/client/pkg/v3/transport"
 	"go.etcd.io/etcd/client/pkg/v3/types"
 	"go.etcd.io/etcd/server/v3/etcdserver/api/snap"
@@ -451,4 +453,41 @@ func (t *Transport) ActivePeers() (cnt int) {
 		}
 	}
 	return cnt
+}
+
+func logRaftCommunication(lg *zap.Logger, localID types.ID, m *raftpb.Message, remote types.ID, direction string) {
+	if !lg.Core().Enabled(zap.DebugLevel) {
+		return
+	}
+	var requestID uint64
+	switch m.GetType() {
+	case raftpb.MsgBeat, raftpb.MsgHeartbeat, raftpb.MsgHeartbeatResp:
+		if len(m.GetContext()) != 8 {
+			return
+		}
+		requestID = binary.BigEndian.Uint64(m.GetContext())
+	case raftpb.MsgReadIndex, raftpb.MsgReadIndexResp:
+		if len(m.GetEntries()) > 0 && len(m.GetEntries()[0].GetData()) == 8 {
+			requestID = binary.BigEndian.Uint64(m.GetEntries()[0].GetData())
+		}
+	case raftpb.MsgProp:
+		if len(m.GetEntries()) > 0 {
+			r := &pb.InternalRaftRequest{}
+			if err := proto.Unmarshal(m.GetEntries()[0].GetData(), r); err == nil {
+				requestID = r.Header.ID
+			}
+		}
+	default:
+	}
+	lg.Debug(
+		"Raft communication",
+		zap.String("direction", direction),
+		zap.String("message-type", m.GetType().String()),
+		zap.String("local-member-id", localID.String()),
+		zap.String("remote-peer-id", remote.String()),
+		zap.Uint64("term", m.GetTerm()),
+		zap.Uint64("index", m.GetIndex()),
+		zap.Uint64("commit", m.GetCommit()),
+		zap.Uint64("request-id", requestID),
+	)
 }

@@ -206,6 +206,7 @@ func (cw *streamWriter) run() {
 			heartbeatc, msgc = nil, nil
 
 		case m := <-msgc:
+			logRaftCommunication(cw.lg, cw.localID, m, cw.peerID, "send")
 			err := enc.encode(m)
 			if err == nil {
 				unflushed += proto.Size(m)
@@ -502,6 +503,7 @@ func (cr *streamReader) decodeLoop(rc io.ReadCloser, t streamType) error {
 			cr.mu.Unlock()
 			return err
 		}
+		logRaftCommunication(cr.lg, cr.tr.ID, m, cr.peerID, "receive")
 
 		// gofail: var raftDropHeartbeat struct{}
 		// continue labelRaftDropHeartbeat
