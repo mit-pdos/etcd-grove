@@ -40,7 +40,6 @@ func Apply(lg *zap.Logger, e *raftpb.Entry, uberApply UberApplier, w wait.Wait, 
 	needResult := w.IsRegistered(id)
 	wrapper := &InternalRaftRequestWrapper{
 		InternalRaftRequest: &raftReq,
-		SkipRangeExecution:  !needResult && raftReq.Txn != nil,
 	}
 	if needResult || !noSideEffect(&raftReq) {
 		return uberApply.Apply(wrapper, shouldApplyV3), id
