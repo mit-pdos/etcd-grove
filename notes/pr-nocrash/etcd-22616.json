@@ -1,0 +1,7 @@
+{"pr": 22616, "outcome": "proved", "branch": "pr-nocrash/etcd-22616", "fork_branch": "pr-22616-nocrash-goose-lean",
+ "start_utc": "2026-11-27T20:03:28Z", "end_utc": "2026-11-27T20:29:02Z", "vm_builds": 7, "vm_build_seconds": 1162,
+ "lean_files_changed": 7, "lean_lines_added": 199, "lean_lines_removed": 58, "go_conflicts": 0,
+ "theorem_axioms_unchanged": true, "new_axioms": [],
+ "functions_reproved": ["txn.rangeSortOrder (new)", "txn.rangeLimit", "txn.sortRangeResults"],
+ "spec_changes": ["txn.rangeLimitOf: tests isDefaultOrd of the target and the adjusted order (srvSortOrder)", "new txn.srvSortOrder and txn.rangeSortOrder.spec", "new lemma txn.not_cutEarly; wire_not_cutEarly now follows from it"],
+ "axioms_rereviewed": ["etcd_dist.KV_Get_dist / authd.KV_GetOn_dist / Txn_Commit_dist / authd.Txn_CommitOn_dist: still true (server answers the model on a superset of requests)"]}
