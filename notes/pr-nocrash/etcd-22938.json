@@ -1,0 +1,24 @@
+{
+ "pr": 22938,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-22938",
+ "fork_branch": "pr-22938-nocrash-goose-lean",
+ "start_utc": "2026-11-27T17:16:50Z",
+ "end_utc": "2026-11-27T17:54:11Z",
+ "vm_builds": 8,
+ "vm_build_seconds": 1886,
+ "lean_files_changed": 1,
+ "lean_lines_added": 67,
+ "lean_lines_removed": 16,
+ "go_conflicts": 0,
+ "functions_reproved": [
+  "mvcc.storeTxnCommon.rangeKeys"
+ ],
+ "spec_changes": [],
+ "new_axioms": [],
+ "axioms_rereviewed": [
+  "proto.Unmarshal.wp_proof: still true (premise p ↦ x for any KeyValue x; an element of kvBuf is such a p)"
+ ],
+ "theorem_axioms_unchanged": true,
+ "summary": "PR changes only storeTxnCommon.rangeKeys (unmarshal into &kvBuf[i] of one batch allocation). Applied with 0 conflicts, retranslated (Code mvcc.lean +18/-13). Proof re-done with spec unchanged: loop invariant carries kvBuf's suffix slice from i; each iteration splits off element i (ownSlice_split, ownSlice_elem_acc) and hands its points-to to proto.Unmarshal's spec. Full lake build green, etcd-dist tcb check passes (142 axioms, 0 sorries), statement unchanged."
+}
