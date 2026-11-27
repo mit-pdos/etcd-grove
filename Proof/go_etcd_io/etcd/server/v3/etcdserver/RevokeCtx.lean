@@ -157,10 +157,14 @@ theorem srvRevokeInnerPool_intro (s : Loc) (E : apply.AEnv GF) (γ : GName) :
 transport's pool of `lgMu` readers (`raftPool`, leveled at 1, Q3), the auth store's concrete
 pointer (`WithRoot`'s receiver) and (revoke-open pass 2, 2026-11-06) the server's thread bound
 within the backend's pool of readers (`NewServer`'s premise: what `ensureLeadership`'s bound
-`threadBound GF ≤ 2 ^ 30 - 1` comes from in the revocation's outer goroutine). -/
+`threadBound GF ≤ 2 ^ 30 - 1` comes from in the revocation's outer goroutine).
+(pr-nocrash/etcd-22493, 2026-11-27) With auth off, the store's `tokenProvider` field, read-only:
+etcd#22493's `auth.WithRootInternal`, which the revocation now calls, reads it. -/
 @[no_expose] def srvRevokeBuilt (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(srvRevokeInnerPool s E ∗ raftPool (srvLgReader s) ∗
-    (∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl) ∗ ⌜threadBound GF ≤ backend.rdPoolN⌝)
+    (∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
+      □ (⌜E.authMode = auth.AuthMode.off⌝ → ∃ tp : GoInterface,
+        auth.aF go!"tokenProvider" stl ↦□ tp ∗ ⌜auth.ifaceNoPanic tp⌝)) ∗ ⌜threadBound GF ≤ backend.rdPoolN⌝)
 
 instance srvRevokeBuilt_persistent (s : Loc) (E : apply.AEnv GF) :
     Persistent (srvRevokeBuilt (GF := GF) s E) := by
@@ -178,13 +182,15 @@ theorem srvRevokeBuilt_raftPool (s : Loc) (E : apply.AEnv GF) :
 /-- **The revocation's built part, from its pieces** (`NewServer`). -/
 theorem srvRevokeBuilt_intro (s : Loc) (E : apply.AEnv GF) (stl : Loc) :
     srvRevokeInnerPool (GF := GF) s E ∗ raftPool (srvLgReader s) ∗
-      srvAuthStoreAddr s ↦□ auth.authIface stl ∗ ⌜threadBound GF ≤ backend.rdPoolN⌝ ⊢
+      srvAuthStoreAddr s ↦□ auth.authIface stl ∗
+      □ (⌜E.authMode = auth.AuthMode.off⌝ → ∃ tp : GoInterface,
+        auth.aF go!"tokenProvider" stl ↦□ tp ∗ ⌜auth.ifaceNoPanic tp⌝) ∗ ⌜threadBound GF ≤ backend.rdPoolN⌝ ⊢
     srvRevokeBuilt s E := by
-  iintro ⟨#HI, #Hp, #Ha, %Hb⟩
+  iintro ⟨#HI, #Hp, #Ha, #Htp, %Hb⟩
   iunfold srvRevokeBuilt
   iframe HI Hp
   isplitl
-  · iexists stl; iexact Ha
+  · iexists stl; iframe Ha Htp
   ipureintro; exact Hb
 
 /-- **The revocation's persistent bundle** (sealed): `srvRevokeBuilt`, the outer pool at `start`'s
@@ -369,7 +375,7 @@ theorem srvRevokeCtx_views (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
   ipureintro; exact h
 
 /-- **`WithRoot`'s premise** (review round 1, S3, 2026-11-06): with auth off, the auth store's
-pointer and its `IsAuthEnabled` contract with the verdict of the mode `off`, at `E.RD` (the store's
+pointer (pr-nocrash/etcd-22493: and its `tokenProvider` field, `WithRootInternal`'s) and its `IsAuthEnabled` contract with the verdict of the mode `off`, at `E.RD` (the store's
 contract, `srvAuthAt`, at the pointer `NewServer` recorded). (Review round 2, N1, 2026-11-06: until
 then the verdict at `E.authMode`, which the caller equated with `.off`; the bridge,
 `AuthMode.isOn_false_iff`, as in `apply.AEnv.authMode_off_of_authOn`, is now here, under this law's
@@ -377,7 +383,8 @@ gate `E.authOn = false`.) -/
 theorem srvRevokeCtx_withRoot (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γg : GoNames) (h : E.authOn = false) :
     srvRevokeCtx (GF := GF) s E ρ γr γg ⊢
-      ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
+      ∃ (stl : Loc) (tp : GoInterface), srvAuthStoreAddr s ↦□ auth.authIface stl ∗
+        auth.aF go!"tokenProvider" stl ↦□ tp ∗ ⌜auth.ifaceNoPanic tp⌝ ∗
         □ ({{ E.RD }} (App (Val (stl @!! go.GoType.PointerType
             go_etcd_io.etcd.server.v3.auth.authStore.ty @!! go!"IsAuthEnabled")) (Val #()))
           {{ (b : Bool), RET #b; E.RD ∗ auth.enabledVerdict .off b }}) := by
@@ -387,12 +394,16 @@ theorem srvRevokeCtx_withRoot (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   iunfold srvRevokeCtx at H
   icases H with ⟨#Hb, -, -, -, -⟩
   iunfold srvRevokeBuilt at Hb
-  icases Hb with ⟨-, -, ⟨%stl, #Hauf⟩, -⟩
+  icases Hb with ⟨-, -, ⟨%stl, #Hauf, #Htp⟩, -⟩
   ihave ⟨%st, #Hst, #HAS⟩ := srvAuthAt_isAuthStore s E $$ Hauth
   icombine Hauf Hst gives %e0
   subst e0
-  iexists stl
-  iframe Hauf
+  have hoffM := (auth.AuthMode.isOn_false_iff E.authMode).1 h
+  ihave ⟨%tp, #Htpf, %Hnp⟩ := Htp $$ %hoffM
+  iexists stl, tp
+  iframe Hauf Htpf
+  isplitr
+  · ipureintro; exact Hnp
   ihave #HEn := apply.isAuthStore_isAuthEnabled $$ HAS
   -- `apply.AEnv.authMode_off_of_authOn`'s content: that law carries `apply.Assumptions` (a section
   -- instance of `Chain.lean`), which this module does not have

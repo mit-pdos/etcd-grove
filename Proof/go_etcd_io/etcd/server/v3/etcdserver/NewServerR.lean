@@ -967,7 +967,8 @@ theorem NewServer.wp_proofRG
   wp_apply HKt'
     $$ [HK Hopen Hhook Hwa HrbA HkIn]
     as %ast ⟨Hopen, Hhook, HkOut, %RD, %astl, %Hastl, HauthOn, HRDs, #HisReq, #HisAuth,
-      #HstL, #HstLb, #HstPub, #HbBk, HAres, HcapM, #HAb, #HauR, #HauC, #HauSK, #Hbc⟩
+      #HstL, #HstLb, #HstPub, #HbBk, HAres, HcapM, #HAb, #HauR, #HauC, #HauSK, #Hbc,
+      #HtpK⟩
   · iframe Habbe Hablg HB
     iframe Hapkg HK Hopen Hhook Hwa HrbA HkIn Hzlg
     -- (auth-schema-srv A7) the realization's package initialization
@@ -2095,6 +2096,11 @@ theorem NewServer.wp_proofRG
     iframe HrPool
     rw [← Hastl]
     iframe authStore
+    -- (pr-nocrash/etcd-22493) with auth off, the store's `tokenProvider` field (the kit's)
+    isplitr
+    · iintro !> %hm
+      iapply HtpK
+      ipureintro; exact hm
     ipureintro; unfold backend.rdPoolN; omega
   -- (per-type stage B2, r5 §4.2) the raw serving stocks (`srvServeStock`): the revocation's built
   -- part, the run pool's store tokens with `bemu` slots (`HstkP`)

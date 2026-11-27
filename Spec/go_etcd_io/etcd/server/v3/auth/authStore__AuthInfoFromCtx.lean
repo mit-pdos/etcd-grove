@@ -37,13 +37,17 @@ on an error `ErrInvalidAuthToken` for a token the context carries (`tokRefusedFr
 provider's contract says nothing when it refuses, token liveness is the auth-guard Scope's G5); with a
 principal the flag read `true` at such a state (`store.go:1073`; auth-guard-completeness G1/G4). One spec
 (perheap C1a merged the former `spec` and `specLb`): a caller without a bound takes `n := 0`
-(`authPubLbM_zero`). -/
+(`authPubLbM_zero`). (pr-nocrash/etcd-22493, 2026-11-27) The context holds no in-process root identity
+(`auth.internalRootCtxOk`: `Value(internalRootContextKey{})` answers no `internalRootContextValue`,
+part of the callers' `context.libCtxOk`): since etcd#22493 `store.go` returns the root's auth info,
+bound to no token, for a context `WithRootInternal` made with the JWT provider and auth on; no
+proved deployment uses that provider, and only package `auth` can store a value under the key. -/
 abbrev auth.authStore.AuthInfoFromCtx.spec : Prop :=
   ∀ (st : Loc) (R : IProp GF) (M : auth.AuthMode) (n : Nat) (ctx : GoInterfaceOk)
     (tok : Option GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ authInv st R M ∗
       enabledRd st M ∗ □ (⌜M.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ tpReady M ∗
-      auth.ctxDoneRecv ctx ∗ authPubLbM M n }}
+      auth.ctxDoneRecv ctx ∗ auth.internalRootCtxOk ctx ∗ authPubLbM M n }}
     (App (Val (st @!! go.GoType.PointerType authStore.ty @!! go!"AuthInfoFromCtx"))
       (Val #(GoInterface.ok ctx)))
   {{ (a : Loc) (err : GoInterface), RET (PairV #a #err); enabledRd st M ∗ authInfoRO a ∗

@@ -39,6 +39,7 @@ public import Perennial.Proof.context
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import GeneratedProof.google_golang_org.grpc.metadata
 public import GeneratedProof.google_golang_org.grpc.peer
+public import Code.go_etcd_io.etcd.server.v3.auth
 
 @[expose] public section
 
@@ -226,6 +227,22 @@ def peer.peerRes (v : GoInterface) : Prop :=
       vi.ty ≠ go.GoType.PointerType google_golang_org.grpc.peer.Peer.ty) ∨
     peer.transportPeer v
 
+/-- etcd's `auth.internalRootContextKey{}` as `ctx.Value` takes it (pr-nocrash/etcd-22493: the key
+etcd#22493's `auth.WithRootInternal` stores the in-process root identity under, and
+`authStore.AuthInfoFromCtx` reads). -/
+abbrev auth.internalRootKeyAny : GoInterface :=
+  interface.mkOk go_etcd_io.etcd.server.v3.auth.internalRootContextKey.ty
+    #(zero_val go_etcd_io.etcd.server.v3.auth.internalRootContextKey)
+
+/-- What `authStore.AuthInfoFromCtx`'s callers accept at `internalRootContextKey{}` (pr-nocrash/etcd-22493):
+not an `internalRootContextValue`, so `AuthInfoFromCtx`'s `, ok` assertion fails and the request's own
+token decides. Only package `auth` can store a value under its unexported key (D4), and only
+`WithRootInternal` does, with the JWT provider and auth on: no context of the proved deployments
+holds one (their providers are the simple and no-op ones). -/
+def auth.internalRootRes (v : GoInterface) : Prop :=
+  ∀ vi : GoInterfaceOk, v = GoInterface.ok vi →
+    vi.ty ≠ go_etcd_io.etcd.server.v3.auth.internalRootContextValue.ty
+
 /-- What `trace.SpanFromContext`'s callers accept at `currentSpanKey`: `nil` or otel's span. -/
 def trace.spanRes (v : GoInterface) : Prop :=
   v = GoInterface.nil ∨ trace.otelSpan v
@@ -245,6 +262,11 @@ def peer.peerCtxOk (ctx : GoInterfaceOk) : IProp GF :=
 def trace.spanValOk (ctx : GoInterfaceOk) : IProp GF :=
   context.valueAt ctx trace.spanKeyVal trace.spanRes
 
+/-- **`ctx` holds no in-process root identity** (persistent; pr-nocrash/etcd-22493): `Value` at
+`auth.internalRootContextKey{}` answers no `internalRootContextValue` (`auth.internalRootRes`). -/
+def auth.internalRootCtxOk (ctx : GoInterfaceOk) : IProp GF :=
+  context.valueAt ctx auth.internalRootKeyAny auth.internalRootRes
+
 /-- **A context value, possibly nil, whose span is otel's** (persistent): what
 `trace.SpanContextFromContext(ctx)` needs (`SpanFromContext` returns the no-op span for a nil
 `ctx`, without calling `Value`: `examples/premisefix/k8sctx`). -/
@@ -260,12 +282,17 @@ instance peer.peerCtxOk_persistent (ctx : GoInterfaceOk) :
 instance trace.spanValOk_persistent (ctx : GoInterfaceOk) :
     Persistent (trace.spanValOk (GF := GF) ctx) := by
   unfold trace.spanValOk; infer_instance
+instance auth.internalRootCtxOk_persistent (ctx : GoInterfaceOk) :
+    Persistent (auth.internalRootCtxOk (GF := GF) ctx) := by
+  unfold auth.internalRootCtxOk; infer_instance
 instance trace.spanValOkNil_persistent (ctx : GoInterface) :
     Persistent (trace.spanValOkNil (GF := GF) ctx) := by
   unfold trace.spanValOkNil; infer_instance
-/-- The four keys, for the laws' side conditions. -/
+/-- The five keys, for the laws' side conditions (pr-nocrash/etcd-22493: and etcd's
+`auth.internalRootContextKey{}`). -/
 abbrev context.libKeys : List GoInterface :=
-  [metadata.mdIncomingKeyAny, metadata.mdOutgoingKeyAny, peer.peerKeyAny, trace.spanKeyVal]
+  [metadata.mdIncomingKeyAny, metadata.mdOutgoingKeyAny, peer.peerKeyAny, trace.spanKeyVal,
+    auth.internalRootKeyAny]
 
 end defs
 
@@ -335,10 +362,12 @@ instance metadata.incomingCtxOk_persistent (ctx : GoInterfaceOk) :
     Persistent (metadata.incomingCtxOk (GF := GF) ctx) := by
   unfold metadata.incomingCtxOk; infer_instance
 
-/-- **A context's library values are well formed** (persistent): what callers carry. -/
+/-- **A context's library values are well formed** (persistent): what callers carry
+(pr-nocrash/etcd-22493: and no in-process root identity at auth's key, `auth.internalRootCtxOk`, what
+`authStore.AuthInfoFromCtx` needs since etcd#22493). -/
 def context.libCtxOk (ctx : GoInterfaceOk) : IProp GF :=
   iprop(metadata.incomingCtxOk ctx ∗ metadata.outgoingCtxOk ctx ∗ peer.peerCtxOk ctx ∗
-    trace.spanValOk ctx)
+    trace.spanValOk ctx ∗ auth.internalRootCtxOk ctx)
 
 instance context.libCtxOk_persistent (ctx : GoInterfaceOk) :
     Persistent (context.libCtxOk (GF := GF) ctx) := by
@@ -354,12 +383,14 @@ macro_rules
   | `(tactic| context_libKeys_ne [$tys,*]) => `(tactic| (
       intro k hk k' h
       simp only [context.libKeys, List.mem_cons, List.not_mem_nil, or_false] at hk
-      rcases hk with rfl | rfl | rfl | rfl <;>
+      rcases hk with rfl | rfl | rfl | rfl | rfl <;>
         simp only [metadata.mdIncomingKeyAny, metadata.mdOutgoingKeyAny, peer.peerKeyAny,
-          trace.spanKeyVal, interface.mkOk, GoInterface.ok.injEq] at h <;> subst h <;>
+          trace.spanKeyVal, auth.internalRootKeyAny, interface.mkOk, GoInterface.ok.injEq] at h <;>
+        subst h <;>
         simp [google_golang_org.grpc.metadata.mdIncomingKey.ty,
           google_golang_org.grpc.metadata.mdOutgoingKey.ty, google_golang_org.grpc.peer.peerKey.ty,
-          go_opentelemetry_io.otel.trace.traceContextKeyType.ty, $tys,*]))
+          go_opentelemetry_io.otel.trace.traceContextKeyType.ty,
+          go_etcd_io.etcd.server.v3.auth.internalRootContextKey.ty, $tys,*]))
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -421,7 +452,7 @@ theorem context.libCtxOk_of_nil (ctx : GoInterfaceOk)
       context.valueAt (GF := GF) ctx k (· = GoInterface.nil)) ⊢ context.libCtxOk ctx := by
   iintro #H
   unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOk peer.peerCtxOk
-    trace.spanValOk
+    trace.spanValOk auth.internalRootCtxOk
   isplitl []
   · iexists none
     iapply metadata.ctxInMD_raw ctx GoInterface.nil none hty
@@ -437,8 +468,12 @@ theorem context.libCtxOk_of_nil (ctx : GoInterfaceOk)
   · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
     · intro v hv; subst hv; left; intro vi h; cases h
     iapply H; ipureintro; simp
+  isplitl []
   · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
     · intro v hv; left; exact hv
+    iapply H; ipureintro; simp
+  · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
+    · intro v hv; subst hv; intro vi h; cases h
     iapply H; ipureintro; simp
 
 /-- A context with Perennial's `ctxValue` at a key answers as it says. -/
@@ -460,12 +495,13 @@ theorem context.libKeys_notIntPtr (k : GoInterface) (hk : k ∈ context.libKeys)
     _root_.Perennial.context.notIntPtrKey k := by
   intro ki h
   simp only [context.libKeys, List.mem_cons, List.not_mem_nil, or_false] at hk
-  rcases hk with rfl | rfl | rfl | rfl <;>
+  rcases hk with rfl | rfl | rfl | rfl | rfl <;>
     simp only [GoInterface.ok.injEq] at h <;> subst h
   · unfold google_golang_org.grpc.metadata.mdIncomingKey.ty; simp
   · unfold google_golang_org.grpc.metadata.mdOutgoingKey.ty; simp
   · unfold google_golang_org.grpc.peer.peerKey.ty; simp
   · unfold go_opentelemetry_io.otel.trace.traceContextKeyType.ty; simp
+  · unfold go_etcd_io.etcd.server.v3.auth.internalRootContextKey.ty; simp
 
 /-- **A context answering `nil` at every key Perennial's model knows** (`ctxValue ... (· = nil)`
 at each library key) has `libCtxOk`. -/
@@ -476,7 +512,7 @@ theorem context.libCtxOk_of_ctxValueNil (ctx : GoInterfaceOk) :
       context.libCtxOk ctx := by
   iintro ⟨#Hpkg, #H⟩
   unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOk peer.peerCtxOk
-    trace.spanValOk
+    trace.spanValOk auth.internalRootCtxOk
   isplitl []
   · iexists none
     unfold metadata.ctxInMD
@@ -497,8 +533,14 @@ theorem context.libCtxOk_of_ctxValueNil (ctx : GoInterfaceOk) :
     iapply context.valueAt_of_ctxValue
     iframe #
     iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
+  isplitl []
   · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
     · intro v hv; left; exact hv
+    iapply context.valueAt_of_ctxValue
+    iframe #
+    iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
+  · iapply context.valueAt_mono _ _ (· = GoInterface.nil)
+    · intro v hv; subst hv; intro vi h; cases h
     iapply context.valueAt_of_ctxValue
     iframe #
     iapply H; ipureintro; exact context.libKeys_notIntPtr _ (by simp)
@@ -543,6 +585,15 @@ theorem context.outgoingCtxOk_of_libCtxOk (ctx : GoInterfaceOk) :
   iintro #H
   unfold context.libCtxOk
   icases H with ⟨-, #H, -⟩
+  iexact H
+
+/-- A context with well-formed library values holds no in-process root identity
+(pr-nocrash/etcd-22493; what `authStore.AuthInfoFromCtx` takes). -/
+theorem auth.internalRootCtxOk_of_libCtxOk (ctx : GoInterfaceOk) :
+    context.libCtxOk (GF := GF) ctx ⊢ auth.internalRootCtxOk ctx := by
+  iintro #H
+  unfold context.libCtxOk
+  icases H with ⟨-, -, -, -, #H⟩
   iexact H
 
 /-- A child of `Background()` has grpc's outgoing metadata (none). -/
@@ -601,8 +652,8 @@ theorem context.libCtxOk_of_valueWand (parent c' key : GoInterfaceOk) (v : GoInt
       context.libCtxOk (GF := GF) parent -∗ context.libCtxOk c' := by
   iintro #Hw #Htr #Hp
   unfold context.libCtxOk metadata.incomingCtxOk metadata.outgoingCtxOk peer.peerCtxOk
-    trace.spanValOk
-  icases Hp with ⟨⟨%md, #Hi⟩, ⟨%vo, %omd, #Ho, #Hho⟩, #Hpe, #Hsp⟩
+    trace.spanValOk auth.internalRootCtxOk
+  icases Hp with ⟨⟨%md, #Hi⟩, ⟨%vo, %omd, #Ho, #Hho⟩, #Hpe, #Hsp, #Hir⟩
   isplitl []
   · iexists md
     iapply Htr; iexact Hi
@@ -611,7 +662,9 @@ theorem context.libCtxOk_of_valueWand (parent c' key : GoInterfaceOk) (v : GoInt
     iapply context.valueAt_of_valueWand parent c' key v _ _ (hk _ (by simp)) $$ Hw Ho
   isplitl []
   · iapply context.valueAt_of_valueWand parent c' key v _ _ (hk _ (by simp)) $$ Hw Hpe
+  isplitl []
   · iapply context.valueAt_of_valueWand parent c' key v _ _ (hk _ (by simp)) $$ Hw Hsp
+  · iapply context.valueAt_of_valueWand parent c' key v _ _ (hk _ (by simp)) $$ Hw Hir
 
 end laws
 

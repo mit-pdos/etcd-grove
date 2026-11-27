@@ -44,7 +44,7 @@ abbrev auth.NewTokenProvider.spec : Prop :=
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewTokenProvider)) (Val #lg))
       (Val #opts)) (Val #iw)) (Val #ttl))
   {{ (tp err : GoInterface), RET (PairV #tp #err);
-      ⌜err = GoInterface.nil → tp ≠ GoInterface.nil⌝ ∗
+      ⌜auth.ifaceNoPanic tp⌝ ∗ ⌜err = GoInterface.nil → tp ≠ GoInterface.nil⌝ ∗
       (⌜opts ≠ go!"simple" ∨ sint.Z ttl ≤ 0⌝ ∨
         ∃ (p : Loc) (γt γf : GName), ⌜err = GoInterface.nil ∧
           tp = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.tokenSimple.ty) #p⌝ ∗
@@ -61,7 +61,7 @@ abbrev auth.NewTokenProvider.specAt : Prop :=
     (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.auth.NewTokenProvider)) (Val #lg))
       (Val #opts)) (Val #iw)) (Val #ttl))
   {{ (tp err : GoInterface), RET (PairV #tp #err);
-      ⌜err = GoInterface.nil → tp ≠ GoInterface.nil⌝ ∗
+      ⌜auth.ifaceNoPanic tp⌝ ∗ ⌜err = GoInterface.nil → tp ≠ GoInterface.nil⌝ ∗
       (⌜opts ≠ go!"simple" ∨ sint.Z ttl ≤ 0⌝ ∨
         ∃ (p : Loc), ⌜err = GoInterface.nil ∧
           tp = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.tokenSimple.ty) #p⌝ ∗

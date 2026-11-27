@@ -19,7 +19,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ensureLeadership
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRevoke
-public import Spec.go_etcd_io.etcd.server.v3.auth.authStore__WithRoot
+public import Spec.go_etcd_io.etcd.server.v3.auth.WithRootInternal
 public import Spec.go_uber_org.zap.Uint64
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
@@ -56,7 +56,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
     (hEL : EtcdServer.ensureLeadership.spec (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
     (hLR : EtcdServer.LeaseRevoke.spec (GF := GF) (hG := hG))
-    (hWR : auth.authStore.WithRoot.spec (GF := GF) (hG := hG))
+    (hWR : auth.WithRootInternal.spec (GF := GF) (hG := hG))
     (hU64 : zap.Uint64.spec (GF := GF) (hG := hG))
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hErr : zap.Error.spec (GF := GF) (hG := hG))
@@ -76,7 +76,7 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
   ihave #HrP := srvRevokeCtx_raftPool s E ρ γr γg $$ Hrvk
   ihave #Hcred := srvRevokeCtx_cred s E ρ γr γg $$ Hrvk
   ihave ⟨%ctx, %cd, #Hctxf, #Hctx, #Hlib, #Hspc, #Hcst⟩ := srvRevokeCtx_ctx s E ρ γr γg $$ Hrvk
-  ihave ⟨%stl, #Hauf, #HEn⟩ := srvRevokeCtx_withRoot s E ρ γr γg hoff $$ Hrvk
+  ihave ⟨%stl, %tp, #Hauf, #Htpf, %Hnp, #HEn⟩ := srvRevokeCtx_withRoot s E ρ γr γg hoff $$ Hrvk
   iunfold srvFieldsAt at Hf
   icases Hf with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -, -, -, -, -, -⟩
   iunfold srvRunFieldsAt at Hrf
@@ -216,12 +216,11 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           imod srvRevokeCtx_innerBorrow s E ρ γr γg ⊤ (fun _ _ => CoPset.mem_full)
             $$ [Hlc1 Hrvk I2] with ⟨⟨Ilt, IRD⟩, IloanI⟩
           · iframe Hlc1 I2; iexact Hrvk
-          -- (`wp_apply hWR stl E.RD …` aborts without an error: the call by hand)
-          wp_bind (App (Val _) (Val #(GoInterface.ok ctx)))
-          iapply hWR stl E.RD (GoInterface.ok ctx) $$ [IRD] [Irun HΨ I1 It3 Ilt IloanI]
+          -- (pr-nocrash/etcd-22493) `auth.WithRootInternal(s.ctx, s.authStore)`, where it was
+          -- `s.authStore.WithRoot(s.ctx)`
+          wp_apply hWR stl tp E.RD (GoInterface.ok ctx) $$ [IRD] as IRD
           · iframe #; iframe IRD
-          inext
-          iintro IRD
+            ipureintro; exact Hnp
           (try wp_auto)
           ihave ⟨Hr, %Hrnn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
           iStructNamed Hr

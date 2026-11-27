@@ -156,7 +156,7 @@ theorem k8sctx.spanCtx_of_k8sCtxOk (ctx : GoInterfaceOk) :
     k8sctx.k8sCtxOk (GF := GF) ctx ⊢ k8sctx.spanCtx (GoInterface.ok ctx) := by
   iintro #H
   unfold k8sctx.k8sCtxOk context.libCtxOk
-  icases H with ⟨-, #Ht, -, -, -, -, -, #Hs⟩
+  icases H with ⟨-, #Ht, -, -, -, -, -, #Hs, -⟩
   unfold k8sctx.spanCtx
   iexists ctx
   iframe #

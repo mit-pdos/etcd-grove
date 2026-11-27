@@ -124,7 +124,7 @@ theorem authSrvTPAt_on (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG)
   icases Hfr with ⟨Htk, Hfr, Hboot⟩
   iapply (h25 lg opts iw ttl γa.tok γa.fresh) $$ [Hpkg Htk]
   · iframe Hpkg Htk; iapply zapLoggerOk_orNil; iexact Hlg
-  iintro !> %tp %err ⟨%Htp, Hres⟩
+  iintro !> %tp %err ⟨-, %Htp, Hres⟩
   iapply HΦ
   isplitr
   · ipureintro; exact Htp

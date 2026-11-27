@@ -523,7 +523,7 @@ theorem EtcdServer.LeaseRenew.wp_proof
   (try wp_auto)
   ihave #Hlib' := Hlib
   iunfold context.libCtxOk at Hlib'
-  icases Hlib' with ⟨-, -, -, #Hspv⟩
+  icases Hlib' with ⟨-, -, -, #Hspv, -⟩
   wp_apply (hStart tr ctx cd _ _) $$ [] as %ctx1 %sp
     ⟨-, #Hwkw, -, #Hmd1, #Hsp, -, -, #Hlibw, #Hnetw, #Hcausew⟩
   · iframe #

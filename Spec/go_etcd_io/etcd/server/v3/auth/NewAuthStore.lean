@@ -129,6 +129,14 @@ at the etcd pin):
   so any number of `Close`s, before or after the other methods, is fine (`TestBksCloseAfterNew`,
   `notes/axiom-review/auth-close.md`).
 
+(pr-nocrash/etcd-22493, 2026-11-27) **The `tokenProvider` field, read-only**
+(`auth.aF "tokenProvider" stl ↦□ tp`): `NewAuthStore` builds the store with the composite literal
+`&authStore{..., tokenProvider: tp, ...}` (`store.go`), and no method assigns the field (every
+access of `as.tokenProvider` in package `auth` is a read: `grep -n 'tokenProvider' server/auth/*.go`),
+so the field holds `tp` for the store's life and a persistent points-to describes it. etcd#22493's
+`auth.WithRootInternal` reads it (`as.tokenProvider.(*tokenJWT)`), which the server's expiry
+revocation now calls.
+
 (errors-is-deadline, 2026-11-23) Since then the errors its contracts promise as `applyErrIs` (the
 auth checks' `authApplyErrIs`) also say that the error tree's errors of type
 `context.deadlineExceededError` hold `deadlineExceededError{}` (`deTyped`). Go's typing makes this
@@ -164,7 +172,9 @@ abbrev auth.NewAuthStore.spec : Prop :=
       ∃ (RD : IProp GF) (stl : Loc), ⌜st = auth.authIface stl⌝ ∗ authBeOn stl d.be ∗
       ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), RD) ∗
       isReqAuth st RD ∗ authApplyOk stl RD ∗
-      authRecoverOk stl ∗ authCloseOk stl }}
+      authRecoverOk stl ∗ authCloseOk stl ∗
+      -- (pr-nocrash/etcd-22493) the read-only `tokenProvider` field (`WithRootInternal`'s)
+      auth.aF go!"tokenProvider" stl ↦□ tp }}
 
 end spec
 

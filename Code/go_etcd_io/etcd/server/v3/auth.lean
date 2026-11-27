@@ -76,6 +76,16 @@ noncomputable def AuthInfo.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] AuthInfo.ty
 
+noncomputable def internalRootContextKey.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/server/v3/auth.internalRootContextKey" [])
+
+attribute [irreducible] internalRootContextKey.ty
+
+noncomputable def internalRootContextValue.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/server/v3/auth.internalRootContextValue" [])
+
+attribute [irreducible] internalRootContextValue.ty
+
 noncomputable def AuthenticateParamIndex.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/server/v3/auth.AuthenticateParamIndex" [])
 
@@ -301,6 +311,9 @@ noncomputable def decomposeOpts [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def NewTokenProvider [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/auth.NewTokenProvider"
+
+noncomputable def WithRootInternal [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/auth.WithRootInternal"
 
 noncomputable def redactToken [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/auth.redactToken"
@@ -1594,7 +1607,7 @@ noncomputable def newTokenProviderSimple.impl [GooseExts] [GoGlobalContext] : va
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tokenSimple.ty)))) (Var "$res0")))))))
 
-/-- go: store.go:270:22 -/
+/-- go: store.go:279:22 -/
 noncomputable def authStore.AuthEnable.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -1708,7 +1721,7 @@ noncomputable def authStore.AuthEnable.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"enabledMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: store.go:305:22 -/
+/-- go: store.go:314:22 -/
 noncomputable def authStore.AuthDisable.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -1771,7 +1784,7 @@ noncomputable def authStore.AuthDisable.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"enabledMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))))
   (Val #()))))
 
-/-- go: store.go:327:22 -/
+/-- go: store.go:336:22 -/
 noncomputable def authStore.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -1810,7 +1823,7 @@ noncomputable def authStore.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"enabledMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: store.go:337:22 -/
+/-- go: store.go:346:22 -/
 noncomputable def authStore.Authenticate.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "ctx"
@@ -1940,7 +1953,7 @@ noncomputable def authStore.Authenticate.impl [GooseExts] [GoGlobalContext] : va
   (Val #())))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthenticateResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
-/-- go: store.go:365:22 -/
+/-- go: store.go:374:22 -/
 noncomputable def authStore.CheckPassword.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "username"
@@ -2089,7 +2102,7 @@ noncomputable def authStore.CheckPassword.impl [GooseExts] [GoGlobalContext] : v
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: store.go:399:22 -/
+/-- go: store.go:408:22 -/
 noncomputable def authStore.Recover.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "be"
@@ -2147,7 +2160,7 @@ noncomputable def authStore.Recover.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"beMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))))
   (Val #()))))
 
-/-- go: store.go:420:22 -/
+/-- go: store.go:429:22 -/
 noncomputable def authStore.selectPassword.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "password"
@@ -2193,7 +2206,7 @@ noncomputable def authStore.selectPassword.impl [GooseExts] [GoGlobalContext] : 
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: store.go:428:22 -/
+/-- go: store.go:437:22 -/
 noncomputable def authStore.UserAdd.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2338,7 +2351,7 @@ noncomputable def authStore.UserAdd.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserAddResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:473:22 -/
+/-- go: store.go:482:22 -/
 noncomputable def authStore.UserDelete.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2444,7 +2457,7 @@ noncomputable def authStore.UserDelete.impl [GooseExts] [GoGlobalContext] : val 
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserDeleteResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:502:22 -/
+/-- go: store.go:511:22 -/
 noncomputable def authStore.UserChangePassword.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2569,7 +2582,7 @@ noncomputable def authStore.UserChangePassword.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore AuthBatchTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserChangePasswordResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:544:22 -/
+/-- go: store.go:553:22 -/
 noncomputable def authStore.UserGrantRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2722,7 +2735,7 @@ noncomputable def authStore.UserGrantRole.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore AuthBatchTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGrantRoleResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:589:22 -/
+/-- go: store.go:598:22 -/
 noncomputable def authStore.UserGet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2770,7 +2783,7 @@ noncomputable def authStore.UserGet.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.User.ty)))) (Pair (Var "user") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserGetResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:601:22 -/
+/-- go: store.go:610:22 -/
 noncomputable def authStore.UserList.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2815,7 +2828,7 @@ noncomputable def authStore.UserList.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.User.ty))))) (Pair (Var "users") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserListResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:611:22 -/
+/-- go: store.go:620:22 -/
 noncomputable def authStore.UserRevokeRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -2971,7 +2984,7 @@ noncomputable def authStore.UserRevokeRole.impl [GooseExts] [GoGlobalContext] : 
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthUserRevokeRoleResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:661:22 -/
+/-- go: store.go:670:22 -/
 noncomputable def authStore.RoleGet.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -3026,7 +3039,7 @@ noncomputable def authStore.RoleGet.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Role.ty)))) (Pair (Var "role") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGetResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:676:22 -/
+/-- go: store.go:685:22 -/
 noncomputable def authStore.RoleList.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -3071,7 +3084,7 @@ noncomputable def authStore.RoleList.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Role.ty))))) (Pair (Var "roles") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleListResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:686:22 -/
+/-- go: store.go:695:22 -/
 noncomputable def authStore.RoleRevokePermission.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -3201,7 +3214,7 @@ noncomputable def authStore.RoleRevokePermission.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore AuthBatchTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleRevokePermissionResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:724:22 -/
+/-- go: store.go:733:22 -/
 noncomputable def authStore.RoleDelete.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -3356,7 +3369,7 @@ noncomputable def authStore.RoleDelete.impl [GooseExts] [GoGlobalContext] : val 
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleDeleteResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:769:22 -/
+/-- go: store.go:778:22 -/
 noncomputable def authStore.RoleAdd.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -3450,7 +3463,7 @@ noncomputable def authStore.RoleAdd.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleAddResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:795:22 -/
+/-- go: store.go:804:22 -/
 noncomputable def authStore.authInfoFromToken.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "ctx"
@@ -3479,7 +3492,7 @@ noncomputable def authStore.authInfoFromToken.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthInfo.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthInfo.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))))
 
-/-- go: store.go:801:24 -/
+/-- go: store.go:810:24 -/
 noncomputable def permSlice.Len.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "perms"
   (Lam BAnon
@@ -3495,7 +3508,7 @@ noncomputable def permSlice.Len.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: store.go:805:24 -/
+/-- go: store.go:814:24 -/
 noncomputable def permSlice.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "perms"
   (Lam "i"
@@ -3515,7 +3528,7 @@ noncomputable def permSlice.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: store.go:809:24 -/
+/-- go: store.go:818:24 -/
 noncomputable def permSlice.Swap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "perms"
   (Lam "i"
@@ -3535,7 +3548,7 @@ noncomputable def permSlice.Swap.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.authpb.Permission.ty)))) (Pair (Var "$l0") (Var "$r0")))))))))))))
   (Val #())))))
 
-/-- go: store.go:813:22 -/
+/-- go: store.go:822:22 -/
 noncomputable def authStore.RoleGrantPermission.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "r"
@@ -3696,7 +3709,7 @@ noncomputable def authStore.RoleGrantPermission.impl [GooseExts] [GoGlobalContex
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AuthRoleGrantPermissionResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:862:22 -/
+/-- go: store.go:871:22 -/
 noncomputable def authStore.isOpPermitted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "userName"
@@ -3833,7 +3846,7 @@ noncomputable def authStore.isOpPermitted.impl [GooseExts] [GoGlobalContext] : v
   (Val #()))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))))
 
-/-- go: store.go:903:22 -/
+/-- go: store.go:912:22 -/
 noncomputable def authStore.IsPutPermitted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "authInfo"
@@ -3856,7 +3869,7 @@ noncomputable def authStore.IsPutPermitted.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: store.go:907:22 -/
+/-- go: store.go:916:22 -/
 noncomputable def authStore.IsRangePermitted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "authInfo"
@@ -3881,7 +3894,7 @@ noncomputable def authStore.IsRangePermitted.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))
 
-/-- go: store.go:911:22 -/
+/-- go: store.go:920:22 -/
 noncomputable def authStore.IsDeleteRangePermitted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "authInfo"
@@ -3906,7 +3919,7 @@ noncomputable def authStore.IsDeleteRangePermitted.impl [GooseExts] [GoGlobalCon
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))
 
-/-- go: store.go:915:22 -/
+/-- go: store.go:924:22 -/
 noncomputable def authStore.IsAdminPermitted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "authInfo"
@@ -3986,7 +3999,7 @@ noncomputable def authStore.IsAdminPermitted.impl [GooseExts] [GoGlobalContext] 
     before Recover can replace that backend: the server closes a replaced
     backend only after Recover, and closing waits for read transactions to unlock.
 
-    go: store.go:941:22 -/
+    go: store.go:950:22 -/
 noncomputable def authStore.lockedReadTx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -4020,7 +4033,7 @@ noncomputable def authStore.lockedReadTx.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"beMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad AuthReadTx.ty))) (Var "$res0"))))))
 
-/-- go: store.go:949:22 -/
+/-- go: store.go:958:22 -/
 noncomputable def authStore.IsAuthEnabled.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -4048,7 +4061,7 @@ noncomputable def authStore.IsAuthEnabled.impl [GooseExts] [GoGlobalContext] : v
 
 /-- NewAuthStore creates a new AuthStore.
 
-    go: store.go:956:6 -/
+    go: store.go:965:6 -/
 noncomputable def NewAuthStore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "be"
@@ -4153,7 +4166,7 @@ noncomputable def NewAuthStore.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))))
   (App (Val (GoInstruction (GoLoad AuthStore.ty))) (Var "$res0"))))))))
 
-/-- go: store.go:1006:6 -/
+/-- go: store.go:1015:6 -/
 noncomputable def hasRootRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "u"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -4175,7 +4188,7 @@ noncomputable def hasRootRole.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "idx") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: store.go:1012:22 -/
+/-- go: store.go:1021:22 -/
 noncomputable def authStore.commitRevision.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "tx"
@@ -4192,7 +4205,7 @@ noncomputable def authStore.commitRevision.impl [GooseExts] [GoGlobalContext] : 
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.AddUint64 []))) (Val #())) (Var "$a0")) (Var "$a1")))))))))
   (Val #()))))
 
-/-- go: store.go:1017:22 -/
+/-- go: store.go:1026:22 -/
 noncomputable def authStore.setRevision.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "rev"
@@ -4205,7 +4218,7 @@ noncomputable def authStore.setRevision.impl [GooseExts] [GoGlobalContext] : val
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.sync.atomic.StoreUint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
   (Val #()))))
 
-/-- go: store.go:1021:22 -/
+/-- go: store.go:1030:22 -/
 noncomputable def authStore.Revision.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -4221,7 +4234,7 @@ noncomputable def authStore.Revision.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0"))))))
 
-/-- go: store.go:1072:22 -/
+/-- go: store.go:1081:22 -/
 noncomputable def authStore.AuthInfoFromCtx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "ctx"
@@ -4230,6 +4243,7 @@ noncomputable def authStore.AuthInfoFromCtx.impl [GooseExts] [GoGlobalContext] :
   (Seq (App (Val exceptionDo)
   (Let "as" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType authStore.ty)))) (Var "as"))
   (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.grpc.metadata.FromIncomingContext []))) (Val #())) (Var "$a0")))
@@ -4359,6 +4373,35 @@ noncomputable def authStore.AuthInfoFromCtx.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.metadata.MD.ty))) (Pair (Var "md") (Var "$r0"))))))))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 internalRootContextValue.ty))) (Let "$a0" (App (Val (GoInstruction (Convert internalRootContextKey.ty go.any))) (App (Val (GoInstruction (CompositeLiteral internalRootContextKey.ty))) (LiteralValue [])))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Value"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))) (Var "$a0"))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "value" (App (Val (GoInstruction (GoAlloc internalRootContextValue.ty))) (App (Val (GoInstruction (GoZeroVal internalRootContextValue.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType authStore.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (App (Val (GoInstruction (StructFieldRef internalRootContextValue.ty go!"store"))) (Var "value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))) (Val #false))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc AuthInfo.ty))) (Let "$v0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val rootUser))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef internalRootContextValue.ty go!"revision"))) (Var "value")))
+  (App (Val (GoInstruction (CompositeLiteral AuthInfo.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Username")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Revision")) (ElementExpression go.uint64 (Var "$v1")))])))))
+  (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType AuthInfo.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore internalRootContextValue.ty))) (Pair (Var "value") (Var "$r0")))))))))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType authStore.ty) go!"IsAuthEnabled"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))) (Val #())))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType AuthInfo.ty)))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
@@ -4374,7 +4417,7 @@ noncomputable def authStore.AuthInfoFromCtx.impl [GooseExts] [GoGlobalContext] :
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthInfo.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:1102:22 -/
+/-- go: store.go:1114:22 -/
 noncomputable def authStore.GenTokenPrefix.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -4397,7 +4440,7 @@ noncomputable def authStore.GenTokenPrefix.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:1106:6 -/
+/-- go: store.go:1118:6 -/
 noncomputable def decomposeOpts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "optstr"
@@ -4538,7 +4581,7 @@ noncomputable def decomposeOpts.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- NewTokenProvider creates a new token provider.
 
-    go: store.go:1139:6 -/
+    go: store.go:1151:6 -/
 noncomputable def NewTokenProvider.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "tokenOpts"
@@ -4664,7 +4707,7 @@ noncomputable def NewTokenProvider.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "tokenType") (Var "$r0"))))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad TokenProvider.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
-/-- go: store.go:1175:22 -/
+/-- go: store.go:1187:22 -/
 noncomputable def authStore.WithRoot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "ctx"
@@ -4801,7 +4844,82 @@ noncomputable def authStore.WithRoot.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
 
-/-- go: store.go:1215:22 -/
+/-- WithRootInternal avoids issuing a token for in-process requests backed by the
+    built-in JWT store. Other stores retain their WithRoot behavior: simple tokens
+    use the current auth revision when they are read, not when they are issued.
+    The JWT fast path captures the auth revision but does not create an expiring
+    token. Use its context only for trusted, request-scoped in-process calls, not
+    as a credential for outgoing RPCs.
+
+    go: store.go:1233:6 -/
+noncomputable def WithRootInternal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "ctx"
+  (Lam "store"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.context.Context.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "store" (App (Val (GoInstruction (GoAlloc AuthStore.ty))) (Var "store"))
+  (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType authStore.ty)))) (App (Val (GoInstruction (GoLoad AuthStore.ty))) (Var "store")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "as" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType authStore.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType authStore.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (Val (GoInstruction (Convert internalRootContextKey.ty go.any))) (App (Val (GoInstruction (CompositeLiteral internalRootContextKey.ty))) (LiteralValue [])))
+  (Let "$a2" (App (Val (GoInstruction (Convert internalRootContextValue.ty go.any))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))
+  (Let "$v1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType authStore.ty) go!"Revision"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral internalRootContextValue.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"store")) (ElementExpression (go.GoType.PointerType authStore.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"revision")) (ElementExpression go.uint64 (Var "$v1")))])))))
+  (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.WithValue []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType tokenJWT.ty)))) (App (Val (GoInstruction (GoLoad TokenProvider.ty))) (App (Val (GoInstruction (StructFieldRef authStore.ty go!"tokenProvider"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok"))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType authStore.ty) go!"IsAuthEnabled"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType authStore.ty)))) (Var "as"))) (Val #()))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val (GoInstruction (MethodResolve AuthStore.ty go!"WithRoot"))) (App (Val (GoInstruction (GoLoad AuthStore.ty))) (Var "store"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val (GoInstruction (MethodResolve AuthStore.ty go!"WithRoot"))) (App (Val (GoInstruction (GoLoad AuthStore.ty))) (Var "store"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType authStore.ty)))) (Pair (Var "as") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
+
+/-- go: store.go:1245:22 -/
 noncomputable def authStore.HasRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "user"
@@ -4878,7 +4996,7 @@ noncomputable def authStore.HasRole.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore AuthBatchTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: store.go:1238:22 -/
+/-- go: store.go:1268:22 -/
 noncomputable def authStore.BcryptCost.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -4893,7 +5011,7 @@ noncomputable def authStore.BcryptCost.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: store.go:1242:22 -/
+/-- go: store.go:1272:22 -/
 noncomputable def authStore.setupMetricsReporter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -5594,6 +5712,77 @@ attribute [instance] AuthInfo.TypeAssumptions.type_repr
   AuthInfo.TypeAssumptions.method_set
   AuthInfo.TypeAssumptions.ptr_method_set
 
+structure internalRootContextKey [GooseExts] where
+  mk ::
+
+noncomputable instance internalRootContextKey.zero_val [GooseExts] : ZeroVal internalRootContextKey :=
+  ⟨internalRootContextKey.mk⟩
+
+@[reducible] noncomputable def internalRootContextKey.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  []
+
+@[irreducible] noncomputable def internalRootContextKey.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  internalRootContextKey.fieldsUnsealed
+
+noncomputable instance equals_unfold_internalRootContextKey [GooseExts] [GoGlobalContext] :
+    EqualsUnfold internalRootContextKey.fields internalRootContextKey.fieldsUnsealed :=
+  ⟨by unfold internalRootContextKey.fields; rfl⟩
+
+@[reducible] noncomputable def internalRootContextKey.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType internalRootContextKey.fields)
+
+class internalRootContextKey.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying internalRootContextKey.underlying internalRootContextKey
+  underlying : go.UnderlyingDirectedEq internalRootContextKey.ty internalRootContextKey.underlying
+  method_set : go.MethodSetIs internalRootContextKey.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType internalRootContextKey.ty) []
+
+attribute [instance] internalRootContextKey.TypeAssumptions.type_repr
+  internalRootContextKey.TypeAssumptions.underlying
+  internalRootContextKey.TypeAssumptions.method_set
+  internalRootContextKey.TypeAssumptions.ptr_method_set
+
+structure internalRootContextValue [GooseExts] where
+  mk ::
+  store' : Loc
+  revision' : w64
+
+noncomputable instance internalRootContextValue.zero_val [GooseExts] : ZeroVal internalRootContextValue :=
+  ⟨internalRootContextValue.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def internalRootContextValue.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"store" (go.GoType.PointerType authStore.ty)),
+(go.field_decl.FieldDecl go!"revision" go.uint64)]
+
+@[irreducible] noncomputable def internalRootContextValue.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  internalRootContextValue.fieldsUnsealed
+
+noncomputable instance equals_unfold_internalRootContextValue [GooseExts] [GoGlobalContext] :
+    EqualsUnfold internalRootContextValue.fields internalRootContextValue.fieldsUnsealed :=
+  ⟨by unfold internalRootContextValue.fields; rfl⟩
+
+@[reducible] noncomputable def internalRootContextValue.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType internalRootContextValue.fields)
+
+class internalRootContextValue.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying internalRootContextValue.underlying internalRootContextValue
+  underlying : go.UnderlyingDirectedEq internalRootContextValue.ty internalRootContextValue.underlying
+  get_store : ∀ (x : internalRootContextValue), go.IsGoStepPureDetTagged under (StructFieldGet internalRootContextValue.underlying go!"store") #x (Val #(x.store'))
+  set_store : ∀ (x : internalRootContextValue) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet internalRootContextValue.underlying go!"store") (PairV #x #y) (Val #(({ x with store' := y } : internalRootContextValue)))
+  get_revision : ∀ (x : internalRootContextValue), go.IsGoStepPureDetTagged under (StructFieldGet internalRootContextValue.underlying go!"revision") #x (Val #(x.revision'))
+  set_revision : ∀ (x : internalRootContextValue) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet internalRootContextValue.underlying go!"revision") (PairV #x #y) (Val #(({ x with revision' := y } : internalRootContextValue)))
+  method_set : go.MethodSetIs internalRootContextValue.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType internalRootContextValue.ty) []
+
+attribute [instance] internalRootContextValue.TypeAssumptions.type_repr
+  internalRootContextValue.TypeAssumptions.underlying
+  internalRootContextValue.TypeAssumptions.get_store
+  internalRootContextValue.TypeAssumptions.set_store
+  internalRootContextValue.TypeAssumptions.get_revision
+  internalRootContextValue.TypeAssumptions.set_revision
+  internalRootContextValue.TypeAssumptions.method_set
+  internalRootContextValue.TypeAssumptions.ptr_method_set
+
 structure AuthenticateParamIndex [GooseExts] where
   mk ::
 
@@ -5970,6 +6159,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   simpleTokenTTLKeeper_instance : simpleTokenTTLKeeper.TypeAssumptions
   tokenSimple_instance : tokenSimple.TypeAssumptions
   AuthInfo_instance : AuthInfo.TypeAssumptions
+  internalRootContextKey_instance : internalRootContextKey.TypeAssumptions
+  internalRootContextValue_instance : internalRootContextValue.TypeAssumptions
   AuthenticateParamIndex_instance : AuthenticateParamIndex.TypeAssumptions
   AuthenticateParamSimpleTokenPrefix_instance : AuthenticateParamSimpleTokenPrefix.TypeAssumptions
   AuthStore_instance : AuthStore.TypeAssumptions
@@ -5994,6 +6185,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   hasRootRole_unfold : FuncUnfold hasRootRole [] hasRootRole.impl
   decomposeOpts_unfold : FuncUnfold decomposeOpts [] decomposeOpts.impl
   NewTokenProvider_unfold : FuncUnfold NewTokenProvider [] NewTokenProvider.impl
+  WithRootInternal_unfold : FuncUnfold WithRootInternal [] WithRootInternal.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
@@ -6023,6 +6215,8 @@ attribute [instance] Assumptions.tokenJWT_instance
   Assumptions.simpleTokenTTLKeeper_instance
   Assumptions.tokenSimple_instance
   Assumptions.AuthInfo_instance
+  Assumptions.internalRootContextKey_instance
+  Assumptions.internalRootContextValue_instance
   Assumptions.AuthenticateParamIndex_instance
   Assumptions.AuthenticateParamSimpleTokenPrefix_instance
   Assumptions.AuthStore_instance
@@ -6047,6 +6241,7 @@ attribute [instance] Assumptions.tokenJWT_instance
   Assumptions.hasRootRole_unfold
   Assumptions.decomposeOpts_unfold
   Assumptions.NewTokenProvider_unfold
+  Assumptions.WithRootInternal_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_time_Assumption

@@ -453,7 +453,7 @@ theorem v3rpc.serverWatchStream.recvLoop.wp_proof
         -- (k8s 7f-4 item 7) the stream's context is a weak one: `Tracer.Start`'s second arm
         ihave #Hsvo : trace.spanValOk ci $$ []
         · iunfold context.libCtxOk at Hlibc
-          icases Hlibc with ⟨-, -, -, #H⟩
+          icases Hlibc with ⟨-, -, -, #H, -⟩
           iexact H
         wp_apply (hStart tr ci cd _ _) $$ [] as %ctx' %sp ⟨⟨%vs, -, -⟩, -, -, -, -, #Hspw, -, -⟩
         · iframe #

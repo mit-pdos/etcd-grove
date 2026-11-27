@@ -110,6 +110,28 @@ abbrev authIface (st : Loc) : GoInterface :=
 
 end fields
 
+section nopanic
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+/-- **The interface `tp` holds a value, not a panic** (pr-nocrash/etcd-22493): what a successful type
+assertion on it gives (`ii.v`) is a value GooseLang can bind (`val.isPanic`). True of every interface
+a Go program makes (`Convert` of a value); `NewTokenProvider`'s provider is one (each return is `nil`
+or a pointer converted to `TokenProvider`), which `WithRootInternal`'s `as.tokenProvider.(*tokenJWT)`
+needs. -/
+def ifaceNoPanic (tp : GoInterface) : Prop :=
+  ∀ ti : GoInterfaceOk, tp = GoInterface.ok ti → ti.v.isPanic = false
+
+theorem ifaceNoPanic_nil : ifaceNoPanic GoInterface.nil := by
+  intro ti h; cases h
+
+theorem ifaceNoPanic_loc (T : go.GoType) (p : Loc) : ifaceNoPanic (interface.mkOk T #p) := by
+  intro ti h
+  simp only [interface.mkOk, GoInterface.ok.injEq] at h
+  subst h
+  rfl
+
+end nopanic
+
 /-- **The backend's parameters `P` serve the auth store** (strict M1, 2026-11-05: in place of the
 real instance's `mvcc.KBReal.P`, which mvcc's API does not export; the auth buckets' rows of it): each
 of schema's three auth buckets (`Auth`, `AuthUsers`, `AuthRoles`) in the backend's table, a hook's

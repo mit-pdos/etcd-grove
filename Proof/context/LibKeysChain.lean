@@ -84,7 +84,9 @@ def context.libCtxOkC (ctx : GoInterfaceOk) : IProp GF :=
   iprop(metadata.incomingCtxOk ctx ∗
     metadata.outgoingCtxOkC ctx ∗
     _root_.Perennial.context.ctxValue ctx peer.peerKeyAny peer.peerRes ∗
-    _root_.Perennial.context.ctxValue ctx trace.spanKeyVal trace.spanRes)
+    _root_.Perennial.context.ctxValue ctx trace.spanKeyVal trace.spanRes ∗
+    -- (pr-nocrash/etcd-22493) auth's in-process root key, `auth.internalRootCtxOk`'s chain form
+    _root_.Perennial.context.ctxValue ctx auth.internalRootKeyAny auth.internalRootRes)
 
 instance context.libCtxOkC_persistent (ctx : GoInterfaceOk) :
     Persistent (context.libCtxOkC (GF := GF) ctx) := by
@@ -494,13 +496,15 @@ theorem context.libCtxOk_of_libCtxOkC (ctx : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.context ∗ context.libCtxOkC ctx ⊢ context.libCtxOk ctx := by
   iintro ⟨#Hpkg, #H⟩
   unfold context.libCtxOkC metadata.outgoingCtxOkC
-  icases H with ⟨#Hi, ⟨%omd, #Ho⟩, #Hp, #Hs⟩
+  icases H with ⟨#Hi, ⟨%omd, #Ho⟩, #Hp, #Hs, #Hr⟩
   unfold context.libCtxOk peer.peerCtxOk
-    trace.spanValOk
+    trace.spanValOk auth.internalRootCtxOk
   isplitl []
   · iexact Hi
   isplitl []
   · iapply metadata.outgoingCtxOk_of_outMD ctx omd; iframe #
+  isplitl []
+  · iapply context.valueAt_of_ctxValue; iframe #
   isplitl []
   · iapply context.valueAt_of_ctxValue; iframe #
   · iapply context.valueAt_of_ctxValue; iframe #
@@ -527,7 +531,7 @@ theorem context.libCtxOkC_from (parent child : GoInterfaceOk) :
       context.libCtxOkC child := by
   iintro ⟨#Hf, #H⟩
   unfold context.libCtxOkC
-  icases H with ⟨#Hi, #Ho, #Hp, #Hs⟩
+  icases H with ⟨#Hi, #Ho, #Hp, #Hs, #Hr⟩
   ihave #Hf' := Hf
   iunfold _root_.Perennial.context.ctxValueFrom at Hf'
   isplitl []
@@ -538,9 +542,13 @@ theorem context.libCtxOkC_from (parent child : GoInterfaceOk) :
   · iapply Hf'
     · ipureintro; exact context.libKeys_notIntPtr _ (by simp)
     iexact Hp
+  isplitl []
   · iapply Hf'
     · ipureintro; exact context.libKeys_notIntPtr _ (by simp)
     iexact Hs
+  · iapply Hf'
+    · ipureintro; exact context.libKeys_notIntPtr _ (by simp)
+    iexact Hr
 
 /-- **`WithCancel` and the deadline constructors carry the span fact's chain form.** -/
 theorem trace.spanCtxOkC_from (parent child : GoInterfaceOk) :

@@ -194,7 +194,11 @@ def authStoreKit (M : auth.AuthMode) (tp : GoInterface) : IProp GF :=
         -- side (`authnStoreOk`, of its invariant: `authnStoreOk_of_authInv`)
         □ (⌜M.isOn = true⌝ →
           (∃ c : w64, structFieldRef go_etcd_io.etcd.server.v3.auth.authStore go!"bcryptCost" stl ↦□ c) ∗
-          authnStoreOk st RD) }})
+          authnStoreOk st RD) ∗
+        -- (pr-nocrash/etcd-22493) in the mode `off`, the store's `tokenProvider` field, read-only
+        -- (`NewAuthStore`'s axiom's), which the revocation's `auth.WithRootInternal` reads
+        □ (⌜M = auth.AuthMode.off⌝ → ∃ tp' : GoInterface, auth.aF go!"tokenProvider" stl ↦□ tp' ∗
+          ⌜auth.ifaceNoPanic tp'⌝) }})
 
 /-- **`NewTokenProvider` at the server, with auth on or off** (see the file header): with auth on
 (`on = true`) its options `"simple"`, its TTL positive and the index waiter `iw` returning, once the
@@ -307,7 +311,8 @@ theorem authCloser_of_inv (hAC : auth.authStore.Close.spec (GF := GF) (hG := hG)
   iexact HΦ
 
 /-- **The kit in the mode `off`**, of `NewAuthStore`'s axiom. -/
-theorem authStoreKit_off (h30 : auth.NewAuthStore.spec (GF := GF) (hG := hG)) (tp : GoInterface) :
+theorem authStoreKit_off (h30 : auth.NewAuthStore.spec (GF := GF) (hG := hG)) (tp : GoInterface)
+    (hnp : auth.ifaceNoPanic tp) :
     ⊢ authStoreKit (GF := GF) .off tp := by
   iunfold authStoreKit
   iexists iprop(True)
@@ -323,7 +328,7 @@ theorem authStoreKit_off (h30 : auth.NewAuthStore.spec (GF := GF) (hG := hG)) (t
     isplitr
     · iapply zapLoggerOk_orNil; iexact Hlg
     ipureintro; exact ⟨Htp, Hfit, Hab, Hr.1.imp_right And.right, Hr.2⟩
-  iintro !> %st ⟨Ho, Hh, Hr, %RD, %stl, %Hst, Hbe, Hsl, #Hreq, #Hok, #HauR, #HauC⟩
+  iintro !> %st ⟨Ho, Hh, Hr, %RD, %stl, %Hst, Hbe, Hsl, #Hreq, #Hok, #HauR, #HauC, #Htpf⟩
   iapply HΦ
   iframe Ho Hh
   isplitl [Hr]
@@ -367,7 +372,12 @@ theorem authStoreKit_off (h30 : auth.NewAuthStore.spec (GF := GF) (hG := hG)) (t
     iexact HauC
   isplitr
   · unfold authSnapKitM; itrivial
-  iintro !> %h; exact absurd h (by decide)
+  isplitr
+  · iintro !> %h; exact absurd h (by decide)
+  iintro !> -
+  iexists tp
+  iframe Htpf
+  ipureintro; exact hnp
 
 /-- **`authSrvTP false`**, of `NewTokenProvider`'s proof and `NewAuthStore`'s axiom. -/
 theorem authSrvTP_off (h25 : auth.NewTokenProvider.spec (GF := GF) (hG := hG))
@@ -377,7 +387,7 @@ theorem authSrvTP_off (h25 : auth.NewTokenProvider.spec (GF := GF) (hG := hG))
   iintro %Φ ⟨#Hpkg, #Hlg, -, -⟩ HΦ
   iapply (h25 lg opts iw ttl) $$ [Hpkg]
   · iframe Hpkg; iapply zapLoggerOk_orNil; iexact Hlg
-  iintro !> %tp %err ⟨%Htp, -⟩
+  iintro !> %tp %err ⟨%Hnp, %Htp, -⟩
   iapply HΦ
   isplitr
   · ipureintro; exact Htp
@@ -386,7 +396,7 @@ theorem authSrvTP_off (h25 : auth.NewTokenProvider.spec (GF := GF) (hG := hG))
   iexists .off
   isplitr
   · ipureintro; exact ⟨rfl, fun h => absurd h (by decide), fun _ h => by cases h⟩
-  iapply (authStoreKit_off h30 tp)
+  iapply (authStoreKit_off h30 tp Hnp)
 
 /-- **`authSrvTPAt` at auth off, of `authSrvTP`** (#50 F7 S2, P-A1; until the F9 AuthC-slot refactor,
 2026-11-26, `authSrvTPAt_off`, a copy of `authSrvTP_off`'s proof): with auth off the names `γa` are unused, the
@@ -752,9 +762,13 @@ theorem authStoreKit_on
     iexists R
     iframe Hinv Hsnap
     ipureintro; rfl
-  iintro !> -
-  iframe Hbc
-  iapply authnStoreOk_of_authInv hCP hGT h_Revision stp R (.on γa) $$ [$Hpkg $Hinv]
+  isplitr
+  · iintro !> -
+    iframe Hbc
+    iapply authnStoreOk_of_authInv hCP hGT h_Revision stp R (.on γa) $$ [$Hpkg $Hinv]
+  -- (pr-nocrash/etcd-22493) the mode is `on`: no `tokenProvider` clause
+  iintro !> %Hm
+  exfalso; cases Hm
 
 /-! ### The kit's resources at `NewServer` (the Prove step's P5), by the mode -/
 

@@ -30,6 +30,40 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
+/-- (pr-nocrash/etcd-22493) `v.(internalRootContextValue)`, `, ok` form, of a value that is none
+(`auth.internalRootRes`): the zero value and `false`. -/
+theorem wp_typeAssert2_internalRoot (w : GoInterface) (hw : auth.internalRootRes w)
+    (Φ : val → IProp GF) :
+    Φ (PairV #(zero_val go_etcd_io.etcd.server.v3.auth.internalRootContextValue) #false) ⊢
+      WP (App (Val (GoInstruction (TypeAssert2 internalRootContextValue.ty))) (Val #w)) {{ Φ }} := by
+  iintro HΦ
+  cases w with
+  | nil =>
+    wp_auto
+    iexact HΦ
+  | ok wi =>
+    have hne := hw wi rfl
+    wp_auto
+    simp only [hne, _root_.decide_false, ↓reduceIte]
+    iexact HΦ
+
+/-- (pr-nocrash/etcd-22493) **`ctx.Value(internalRootContextKey{}).(internalRootContextValue)`** of a
+context holding no in-process root identity (`auth.internalRootCtxOk`): the zero value and `false`. -/
+theorem wp_internalRootAssert (ctx : GoInterfaceOk) (Φ : val → IProp GF) :
+    auth.internalRootCtxOk ctx ∗
+        ▷ Φ (PairV #(zero_val go_etcd_io.etcd.server.v3.auth.internalRootContextValue) #false) ⊢
+      WP (App (Val (GoInstruction (TypeAssert2 internalRootContextValue.ty)))
+        (App (Val #(methods ctx.ty go!"Value" ctx.v)) (Val #auth.internalRootKeyAny))) {{ Φ }} := by
+  iintro ⟨#Hir, HΦ⟩
+  iunfold auth.internalRootCtxOk at Hir
+  iunfold context.valueAt at Hir
+  wp_bind (App (Val #(methods ctx.ty go!"Value" ctx.v)) (Val #auth.internalRootKeyAny))
+  iapply Hir
+  inext
+  iintro %w %hw
+  iapply (wp_typeAssert2_internalRoot w hw)
+  iexact HΦ
+
 /-- `IsAuthEnabled` is read with the reader's lower bound (`IsAuthEnabled.wp_lb`, proved outright in
 `Fresh.lean`; not a callee hypothesis, which the linker would give the bound-free spec). -/
 theorem auth.authStore.AuthInfoFromCtx.wp_proof
@@ -41,7 +75,7 @@ theorem auth.authStore.AuthInfoFromCtx.wp_proof
     auth.authStore.AuthInfoFromCtx.spec (GF := GF) (hG := hG) := by
   have h_IsAuthEnabled := auth.authStore.IsAuthEnabled.wp_lb (GF := GF) (hG := hG)
   intro st R M n ctx tok
-  wp_start as ⟨#Hinv, Hen, #Hinc, #Hrdy, #Hda, #Hlb⟩
+  wp_start as ⟨#Hinv, Hen, #Hinc, #Hrdy, #Hda, #Hir, #Hlb⟩
   ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   ihave Hai : (authInit : IProp GF) $$ []
@@ -81,6 +115,13 @@ theorem auth.authStore.AuthInfoFromCtx.wp_proof
   iunfold auth.ctxToken at Hti
   icases Hti with ⟨%c, %mdx, %Hc, #Hmdx, %Htok⟩
   cases Hc
+  -- (pr-nocrash/etcd-22493) `ctx.Value(internalRootContextKey{}).(internalRootContextValue)`: the
+  -- context holds none (`auth.internalRootCtxOk`), so the assertion fails and the token decides
+  wp_auto
+  wp_bind (App (Val (GoInstruction (TypeAssert2 internalRootContextValue.ty))) _)
+  iapply (wp_internalRootAssert ctx)
+  iframe Hir
+  inext
   wp_auto
   wp_apply (h_FromIncomingContext ctx mdx) $$ [$Hmdx] as %md %ok Hmd
   icases Hmd with (⟨%Hok, %Hinc0⟩ | ⟨%md0, %m, ⟨%Hok, %Hinc0, %Hdom⟩, Hm, Hvals⟩)

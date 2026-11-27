@@ -145,6 +145,7 @@ theorem isReqAuth_of_authInv
   isplitr
   · iintro !> %ctx %Φ !> ⟨#Hlib, #Hda, Hrd⟩ HΦ
     ihave #Hdr := auth.ctxDoneRecv_of_ctxDoneAny ctx $$ Hda
+    ihave #Hir := auth.internalRootCtxOk_of_libCtxOk ctx $$ Hlib
     iunfold context.libCtxOk at Hlib
     icases Hlib with ⟨#Hinc, -, -, -⟩
     iunfold metadata.incomingCtxOk at Hinc
@@ -198,8 +199,9 @@ theorem isReqAuthBound_of_authInv
     iframe Hv
     iunfold auth.authRd; iframe
   isplitr
-  · iintro !> %n %ctx %tok %Φ !> ⟨#Hlb, -, #Htok, #Hda, Hrd⟩ HΦ
+  · iintro !> %n %ctx %tok %Φ !> ⟨#Hlb, #Hlib, #Htok, #Hda, Hrd⟩ HΦ
     ihave #Hdr := auth.ctxDoneRecv_of_ctxDoneAny ctx $$ Hda
+    ihave #Hir := auth.internalRootCtxOk_of_libCtxOk ctx $$ Hlib
     iunfold auth.authRd at Hrd
     icases Hrd with ⟨Hen, Hca, HR⟩
     iapply (hCtx st R M n ctx tok) $$ [Hen]

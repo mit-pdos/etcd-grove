@@ -49,7 +49,7 @@ theorem traceutil.Tracer.Start.spec_txn (hTS : traceutil.Tracer.Start.spec (GF :
   iintro %Φ ⟨#Htr, #Htxn, #Hlib⟩ HΦ
   ihave #Hlib' := Hlib
   iunfold context.libCtxOk at Hlib'
-  icases Hlib' with ⟨-, -, -, #Hsp⟩
+  icases Hlib' with ⟨-, -, -, #Hsp, -⟩
   iapply (hTS tr ctx cd name opts) $$ []
   · iframe #
   iintro !> %ctx' %sp ⟨⟨%vs, #Ht, Hw⟩, -, #Hrest⟩

@@ -74,6 +74,8 @@ theorem auth.NewTokenProvider.wp_proof
         (try wp_auto)
         iapply HΦ
         isplitl []
+        · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
+        isplitl []
         · ipureintro; intro _; simp
         icases Hp with (%Hneg | ⟨%γt, %γf, #Hok, Had, Hf⟩)
         · ileft; ipureintro; right; exact Hneg
@@ -90,6 +92,8 @@ theorem auth.NewTokenProvider.wp_proof
         (try wp_auto)
         iapply HΦ
         isplitl []
+        · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
+        isplitl []
         · ipureintro; intro _; simp
         icases Hp with (%Hneg | ⟨%γt, %γf, #Hok, Had, Hf⟩)
         · ileft; ipureintro; right; exact Hneg
@@ -105,6 +109,8 @@ theorem auth.NewTokenProvider.wp_proof
         (try wp_auto)
         iapply HΦ
         isplitl []
+        · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
+        isplitl []
         · ipureintro; intro _; simp
         ileft; ipureintro; left; exact Hno
       · wp_if_destruct
@@ -113,12 +119,16 @@ theorem auth.NewTokenProvider.wp_proof
           (try wp_auto)
           iapply HΦ
           isplitl []
+          · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
+          isplitl []
           · ipureintro; intro _; simp
           ileft; ipureintro; left; exact Hno
         · -- an unknown token type: the error
           wp_if_destruct
           · (try wp_auto)
             iapply HΦ
+            isplitl []
+            · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
             isplitl []
             · ipureintro; intro h; simp at h
             ileft; ipureintro; left; exact Hno
@@ -137,6 +147,8 @@ theorem auth.NewTokenProvider.wp_proof
           (try wp_auto)
           iapply HΦ
           isplitl []
+          · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
+          isplitl []
           · ipureintro; intro h; simp at h
           ileft; ipureintro; left; exact Hno
   · cases err with
@@ -144,6 +156,8 @@ theorem auth.NewTokenProvider.wp_proof
     | ok ei =>
       (try wp_auto)
       iapply HΦ
+      isplitl []
+      · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
       isplitl []
       · ipureintro; intro h; simp at h
       ileft; ipureintro; left
@@ -191,6 +205,8 @@ theorem auth.NewTokenProvider.wp_proofAt
         (try wp_auto)
         iapply HΦ
         isplitl []
+        · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
+        isplitl []
         · ipureintro; intro _; simp
         icases Hp with (%Hneg | ⟨#Hok, Had⟩)
         · ileft; ipureintro; right; exact Hneg
@@ -207,6 +223,8 @@ theorem auth.NewTokenProvider.wp_proofAt
         (try wp_auto)
         iapply HΦ
         isplitl []
+        · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
+        isplitl []
         · ipureintro; intro _; simp
         icases Hp with (%Hneg | ⟨#Hok, Had⟩)
         · ileft; ipureintro; right; exact Hneg
@@ -222,6 +240,8 @@ theorem auth.NewTokenProvider.wp_proofAt
         (try wp_auto)
         iapply HΦ
         isplitl []
+        · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
+        isplitl []
         · ipureintro; intro _; simp
         ileft; ipureintro; left; exact Hno
       · wp_if_destruct
@@ -230,12 +250,16 @@ theorem auth.NewTokenProvider.wp_proofAt
           (try wp_auto)
           iapply HΦ
           isplitl []
+          · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
+          isplitl []
           · ipureintro; intro _; simp
           ileft; ipureintro; left; exact Hno
         · -- an unknown token type: the error
           wp_if_destruct
           · (try wp_auto)
             iapply HΦ
+            isplitl []
+            · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
             isplitl []
             · ipureintro; intro h; simp at h
             ileft; ipureintro; left; exact Hno
@@ -254,6 +278,8 @@ theorem auth.NewTokenProvider.wp_proofAt
           (try wp_auto)
           iapply HΦ
           isplitl []
+          · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
+          isplitl []
           · ipureintro; intro h; simp at h
           ileft; ipureintro; left; exact Hno
   · cases err with
@@ -261,6 +287,8 @@ theorem auth.NewTokenProvider.wp_proofAt
     | ok ei =>
       (try wp_auto)
       iapply HΦ
+      isplitl []
+      · ipureintro; first | exact auth.ifaceNoPanic_nil | exact auth.ifaceNoPanic_loc _ _
       isplitl []
       · ipureintro; intro h; simp at h
       ileft; ipureintro; left
