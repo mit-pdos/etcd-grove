@@ -3,7 +3,8 @@ Proof of `Spec/go_etcd_io/etcd/pkg/v3/traceutil/Trace__InsertStep.lean`. Lean-fi
 counterpart); unit P4 (2026-10-14; an axiom since unit P1b). The body shifts the steps with an
 overlapping `append(t.steps[:at+1], t.steps[at:]...)`: `wp_slice_append_shift`
 (`SliceShift.lean`, derived from Perennial's slice library), then overwrites the duplicated step
-at `at`; an `at` past the end appends.
+at `at`; an `at` past the end appends. The clamp of a negative `at` to 0 (etcd-io/etcd#22972) is
+not taken under the spec's premise `0 ≤ at`.
 -/
 module
 
@@ -37,6 +38,10 @@ theorem traceutil.Trace.InsertStep.wp_proof :
   ihave %Hsl := ownSlice_len _ _ _ $$ Hss
   ihave %Hswf := ownSlice_wf _ _ _ $$ Hss
   wp_auto
+  -- `if at < 0 { at = 0 }` (etcd-io/etcd#22972): not taken, `at` is not negative.
+  wp_if_destruct
+  · exfalso; word
+  try wp_auto
   wp_if_destruct
   · rw [ite_eq_left ⟨by decide, by word, by word⟩]
     wp_auto
