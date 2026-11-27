@@ -1,0 +1,22 @@
+{
+  "pr": 21397,
+  "outcome": "pr-bug",
+  "branch": "pr-nocrash/etcd-21397",
+  "fork_branch": "pr-21397-nocrash-goose-lean",
+  "start_utc": "2026-11-27T18:42:51Z",
+  "end_utc": "2026-11-27T18:55:00Z",
+  "vm_builds": 1,
+  "vm_build_seconds": 214,
+  "lean_files_changed": 0,
+  "lean_lines_added": 0,
+  "lean_lines_removed": 0,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "functions_reproved": [],
+  "spec_changes": [],
+  "generated_lines_added": 162,
+  "generated_lines_removed": 65,
+  "summary": "store.scheduleCompaction's new reader goroutine outlives the job on the stop path: data race on store.b with store.Restore (go test -race) and a nil-pointer panic in bbolt Tx.Bucket after Close + backend close; both tests pass on the old code. The job's spec (field share returned whole) is unprovable for the new code."
+}
