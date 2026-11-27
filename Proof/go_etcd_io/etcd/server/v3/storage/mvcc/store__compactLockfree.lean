@@ -49,9 +49,9 @@ theorem mvcc.store.compactLockfree.wp_proof
   -- the compaction revision is already `rev`: the identity step, `s.mu`'s deposit ghost the excluder
   ihave Hcb := mvcc.cmpCb_refl (GF := GF) γ (sint.Z rev) cp
   wp_apply (h1 s γ rev (sint.Z rev) cp P hk dq Pre Q Post iprop(ghostVar γ.wr 1 () ∗ mvcc.slotFr γ) iprop(True)
-      iprop(True) iprop(False) X Y hcmp (fun _ => Int.le_refl _) h1r (mvcc.wr_frozen_excl γ)
+      (fun _ => iprop(True)) iprop(False) X Y hcmp (fun _ => Int.le_refl _) h1r (mvcc.wr_frozen_excl γ)
       (mvcc.wrFr_restoring_excl γ))
-    $$ [$Hmu $Hright $Hctx $HRTok $Hwr $Hfr $Hcb $HX] as %ch %prev %err ⟨HRTok, Hhook, ⟨Hwr, Hfr⟩, Hres⟩
+    $$ [$Hmu $Hright $Hctx $HRTok $Hwr $Hfr $Hcb $HX] as %ch %prev %cur %err ⟨HRTok, Hhook, ⟨Hwr, Hfr⟩, Hres⟩
   · iframe #
   (try wp_auto)
   icases Hres with (⟨⟨%Herr, %Hch, %Hprev, %Hlt, %Hle'⟩, Hmu, Hright, HPost, #Hjob, Hlag, -, HY⟩ |

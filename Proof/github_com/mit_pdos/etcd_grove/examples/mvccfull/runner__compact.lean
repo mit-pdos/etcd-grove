@@ -144,15 +144,75 @@ theorem runner.compact.wp_proof
       · ipureintro; exact hc1
       iintro ⟨-, Hq⟩; imodintro; iframe
     subst Hσr
-    icases Hout with (⟨%Hc, -⟩ | ⟨%Hc, #Herr, Hpre, -, #Hch⟩ | ⟨%Hc, -⟩)
+    icases Hout with (⟨%Hc, -⟩ | ⟨%Hc, Herr, Hpre, -, #Hch⟩ | ⟨%Hc, -⟩)
     · exfalso; exact hncok Hc.2
     rotate_left
     · exfalso; have : (σOf ks ops v.ops).crev = cmpAfter ks ops v.ops := rfl; omega
+    iunfold compactChanRecv at Hch
+    icases Hch with ⟨%hchn, #Hch⟩
+    (try wp_auto)
+    -- (etcd-io/etcd#21968) at the current revision no error, below it `ErrCompacted`
+    wp_if_destruct
+    · icases Herr with (⟨#Herr, %Hne⟩ | %Herr)
+      · exfalso; apply Hne
+        have h1 := congrArg sint.Z Hif
+        rw [hrevZ] at h1
+        omega
+      obtain ⟨Herr, -⟩ := Herr
+      subst Herr
+      (try wp_auto)
+      wp_apply wp_check
+      · ipureintro; simp [hchn]
+      (try wp_auto)
+      wp_bind (If _ _ _)
+      iapply (wp_wand (Φ := fun w => iprop(⌜w = executeVal⌝ ∗ ch_ptr ↦ ch))) $$ [ch]
+      · (try wp_auto)
+        rcases Bool.eq_false_or_eq_true ov.wait' with hw | hw <;> rw [hw]
+        · (try wp_auto)
+          wp_apply Hch
+          iintro %ok -
+          (try wp_auto); iframe; ipureintro; rfl
+        · (try wp_auto); iframe; ipureintro; rfl
+      iintro %w ⟨%hw, ch⟩
+      subst hw
+      (try wp_auto)
+      iapply HΦ
+      isplitl [Hlead]
+      · cases lead
+        · unfold leadPost; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+        · irevert Hlead
+          unfold leadPre leadPost
+          simp only [↓reduceIte]
+          rw [hH, hCs, if_neg hncok]
+          iintro H; iexact H
+      isplitl [Hpre]
+      · iright; iexact Hpre
+      iexists ⟨v.path, v.lp, v.kv, v.ops + 1, v.bk, v.ι, v.U, v.b⟩
+      isplitr
+      · ipureintro; exact ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, rfl⟩
+      iapply memCore_compact ks γh ops i mp m f v qw nw k o v.b hov hkind
+      rw [hkv]
+      rw [hC, hS]
+      simp only [hncok, ↓reduceIte]
+      rw [show (σOf ks ops v.ops).crev = cmpAfter ks ops v.ops from rfl]
+      iframe Hid Hhook Hpath Hbe Hle Hkvf Hrevf Hcmpf Hlsl Hopen Hmb Hrds Hbk HlW
+      iframe #
+      isplitr
+      · iunfold hookOk; iframe #; ipureintro; exact Hfnil
+      isplitl [Hret Hσw Hbw]
+      · iunfold incW; iframe #; iframe
+        have hncok' : ¬ (cmpAfter ks ops v.ops < sint.Z o.rev ∧
+            sint.Z o.rev ≤ ((σOf ks ops v.ops).rev : Int)) := hncok
+        irevert Hσw
+        simp only [hncok', hncok, ↓reduceIte]
+        iintro H; iexact H
+      ipureintro; exact HU
+    icases Herr with (⟨#Herr, -⟩ | %Herr)
+    rotate_left
+    · exfalso; obtain ⟨-, Heq⟩ := Herr; apply Hif; rw [hrv] at Heq; word
     ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ Herr HeCmp
     subst Hag
     (try wp_auto)
-    iunfold compactChanRecv at Hch
-    icases Hch with ⟨%hchn, #Hch⟩
     wp_apply wp_check
     · ipureintro; simp [hchn]
     (try wp_auto)

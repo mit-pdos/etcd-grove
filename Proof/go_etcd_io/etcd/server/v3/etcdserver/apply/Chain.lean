@@ -2103,15 +2103,17 @@ def cmpRespOk (rp : Loc) : IProp GF :=
 
 /-- **The answer of the chain `c`'s `Compaction(rev)`** at the compaction revision
 `crev`: through a chain that reaches the backend, a response at the current revision with its trace
-(`rev` above `crev`), or `ErrCompacted` with no response and no trace (`rev` at or below `crev`); the
-corrupt applier's `ErrCorrupt`. The channel (`Physc`) is not stated: the request path reads it only
+(`rev` above `crev`), or `ErrCompacted` with no response and no trace (`rev` at or below `crev`), or
+(etcd-io/etcd#21968, 2026-11-27: `store.Compact`'s no-op at the current revision, already compacted)
+at or below `crev` a response and its trace with no error; the corrupt applier's `ErrCorrupt`. The channel (`Physc`) is not stated: the request path reads it only
 of a physical compaction, which the proposers never send (`compactReqIs`). -/
 def cmpAnswerIs (c : Chain) (crev : Int) (rev : w64) (resp : Loc) (ch : GoChan)
     (trace : Loc) (err : GoInterface) : IProp GF :=
   if chainCompacts c then
     iprop((⌜crev < sint.Z rev ∧ err = GoInterface.nil⌝ ∗ cmpRespOk resp ∗ traceRes trace) ∨
       (⌜sint.Z rev ≤ crev ∧ resp = null ∧ trace = null ∧ err ≠ GoInterface.nil⌝ ∗
-        txn.errVarIs go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted err))
+        txn.errVarIs go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted err) ∨
+      (⌜sint.Z rev ≤ crev ∧ err = GoInterface.nil⌝ ∗ cmpRespOk resp ∗ traceRes trace))
   else
     iprop(⌜resp = null ∧ ch = chan.nil ∧ trace = null⌝ ∗
       txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt err)

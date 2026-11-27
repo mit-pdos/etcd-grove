@@ -34,7 +34,7 @@ variable [go_etcd_io.etcd.cache.v3.Assumptions]
 theorem mvccApi_compactChan_law_holds : compactChan.law (GF := GF) :=
   compactChan.law_holds (mvcc.store.Compact.core_proof
     mvcc.store.wp_checkPrevCompactionCompleted mvcc.store.wp_updateCompactRev traceutil.Trace.wp_Step
-    mvcc.store.wp_compact)
+    mvcc.store.wp_compact zap.wp_Int64 zap.Logger.wp_Info)
 
 end results
 

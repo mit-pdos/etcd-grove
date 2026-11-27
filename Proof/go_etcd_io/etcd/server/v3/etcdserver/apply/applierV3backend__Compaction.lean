@@ -128,7 +128,7 @@ theorem apply.applierV3backend.Compaction.wp_proof
     have := Hadm.1; have := Hadm.2
     simp only [srvApi.stAt, mvcc.api.MvccState.rev]; omega
   have hcrv : (srvApi.stAt log crev).crev = crev := rfl
-  icases Hout with (⟨⟨%Herr, %Hlt, -⟩, HPost, -, Hch⟩ | ⟨%Hle, #Herr, HPre, -, -⟩ |
+  icases Hout with (⟨⟨%Herr, %Hlt, -⟩, HPost, -, Hch⟩ | ⟨%Hle, Herr, HPre, -, -⟩ |
     ⟨⟨%Hfut, -⟩, -, -, -⟩)
   · -- compacted: `KV.Range(ctx, "compaction", nil, {})` for the header
     subst Herr
@@ -189,8 +189,67 @@ theorem apply.applierV3backend.Compaction.wp_proof
         iframe «$r0»
       · iunfold apply.traceRes; iright; iexists false; iexact Htrc
     · iunfold apply.cmpChan; iintro -; iexact Hch
-  · -- `ErrCompacted`: no response, no trace
-    rw [hcrv] at Hle
+  · rw [hcrv] at Hle
+    icases Herr with (⟨#Herr, -⟩ | ⟨%Herr, -⟩)
+    rotate_left
+    · -- (etcd-io/etcd#21968) no error at or below the compaction revision (the no-op at the
+      -- current revision): `KV.Range(ctx, "compaction", nil, {})` for the header, as compacted
+      subst Herr
+      wp_auto
+      ihave #Hnd : mvcc.neverDone
+          ({ Values := vs2, Deadline := none, Done_gn := ⟨0, 0⟩, PDone := iprop(False) } :
+            context.ContextDesc (IProp GF)) $$ []
+      · unfold mvcc.neverDone; imodintro; iintro H; iexact H
+      ihave #Hnd' : iprop(if true = true then mvcc.neverDone
+          ({ Values := vs2, Deadline := none, Done_gn := ⟨0, 0⟩, PDone := iprop(False) } :
+            context.ContextDesc (IProp GF)) else iprop(True)) $$ []
+      · simp only [↓reduceIte]; iexact Hnd
+      ihave ⟨%td, %Htd, #Hrc⟩ := mvcc.txnCtx_rangeCtx true ctx2 _ $$ Hctx2t Hnd'
+      have htd : td = true := Htd rfl
+      subst htd
+      ihave HauR' := HauR $$ %log %(apply.cmpRevAfter crev rev)
+        %(srvApi.wStQ E.γs E.stq log (apply.cmpRevAfter crev rev)) Hw []
+      · iintro Hw; iexact Hw
+      iunfold srvApi.auRead at HauR'
+      wp_apply wp_string_to_bytes as %ksl ⟨Hks, -⟩
+      imod ownSlice_persist _ _ _ $$ Hks with #Hks
+      ihave #Hes : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
+      · iapply ownSlice_nil
+      wp_apply (hRangeC E.γ ctx2 _ true ksl slice.nil _ []
+          (zero_val go_etcd_io.etcd.server.v3.storage.mvcc.RangeOptions) _)
+        $$ [$Hkv' $Hmr $HauR']
+        as %rr %rerr ⟨Hmr, %Hrrn, %σr, ⟨-, Hw⟩, Hrout, -⟩
+      · iframe #
+      ihave ⟨%rv0, Hrr⟩ := rangeOutcomeC_res rr rerr σr.log _ σr.crev _ _ _ _ rfl (Hrrn rfl) $$ Hrout
+      wp_auto
+      iapply HΦ
+      iunfold apply.applyTok
+      iframe Hmr
+      isplitl [Hw Htie Hbk Hll Hrd]
+      · iapply (apply.kvOwn_of_split E log B (apply.cmpRevAfter crev rev))
+        iframe Hw Htie
+        iunfold apply.kvRest; iframe Hbk Hll Hrd Hhk
+      isplitl [HPre]
+      · iright; iexact HPre
+      isplitl [Hopen Hcro]
+      · iunfold apply.cmpOwn; iframe
+      isplitl [Hresp0 «$r0» Htrc]
+      · simp only [apply.cmpAnswerIs, apply.chainCompacts, ↓reduceIte]
+        iright
+        iright
+        isplitr
+        · ipureintro; refine ⟨Hle, ?_⟩; simp
+        isplitr [Htrc]
+        · iunfold apply.cmpRespOk
+          isplitr
+          · ipureintro; exact Hrespn
+          iexists _
+          iframe Hresp0
+          iexists _
+          iframe «$r0»
+        · iunfold apply.traceRes; iright; iexists false; iexact Htrc
+      · iunfold apply.cmpChan; iintro %Hlt; exact absurd Hlt (by omega)
+    -- `ErrCompacted`: no response, no trace
     icombine HeC Herr gives %Hee
     subst Hee
     wp_auto
@@ -210,6 +269,7 @@ theorem apply.applierV3backend.Compaction.wp_proof
     isplitr
     · simp only [apply.cmpAnswerIs, apply.chainCompacts, ↓reduceIte]
       iright
+      ileft
       isplitr
       · ipureintro; refine ⟨Hle, ?_, ?_, ?_⟩ <;> simp
       iunfold txn.errVarIs; iexists ec; iframe HeC; ipureintro; rfl

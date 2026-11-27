@@ -942,7 +942,7 @@ theorem mvcc.store.wp_Commit :
 
 theorem mvcc.store.wp_Compact [go_etcd_io.etcd.cache.v3.Assumptions] :
     mvcc.store.Compact.spec (GF := GF) (hG := hG) :=
-  mvcc.store.Compact.wp_proof mvcc.store.wp_checkPrevCompactionCompleted mvcc.store.wp_updateCompactRev traceutil.Trace.wp_Step mvcc.store.wp_compact
+  mvcc.store.Compact.wp_proof mvcc.store.wp_checkPrevCompactionCompleted mvcc.store.wp_updateCompactRev traceutil.Trace.wp_Step mvcc.store.wp_compact zap.wp_Int64 zap.Logger.wp_Info
 
 theorem mvcc.store.wp_Restore [go_etcd_io.etcd.cache.v3.Assumptions] :
     mvcc.store.Restore.spec (GF := GF) (hG := hG) :=

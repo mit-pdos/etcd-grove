@@ -79,7 +79,8 @@ private abbrev mvcc.store.Compact.plainC (s : Loc) : Prop :=
       ∃ σ : mvcc.api.MvccState, Q σ ∗
       ((⌜err = GoInterface.nil ∧ σ.crev < sint.Z rev ∧ sint.Z rev ≤ (σ.rev : Int)⌝ ∗ Post ∗ Y ∗
           mvcc.api.compactChanRecv ch) ∨
-       (⌜sint.Z rev ≤ σ.crev⌝ ∗ globalAddr ErrCompacted ↦□ err ∗ Pre ∗ X ∗
+       (⌜sint.Z rev ≤ σ.crev⌝ ∗ ((globalAddr ErrCompacted ↦□ err ∗ ⌜sint.Z rev ≠ (σ.rev : Int)⌝) ∨
+          ⌜err = GoInterface.nil ∧ sint.Z rev = (σ.rev : Int)⌝) ∗ Pre ∗ X ∗
           mvcc.api.compactChanRecv ch) ∨
        (⌜(σ.rev : Int) < sint.Z rev ∧ ch = chan.nil⌝ ∗ globalAddr ErrFutureRev ↦□ err ∗ Pre ∗ X)) }}
 
@@ -186,8 +187,8 @@ private theorem mvcc.store.Compact.wp_plainC (hcore : mvcc.store.Compact.core (G
       (mvcc.api.shareTok (γ : mvcc.StoreNames).api q)
       iprop(mvcc.api.crevAuth (γ : mvcc.StoreNames).api (1 : Qp).half.half (sint.Z rev) ∗
         ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜σ.crev < sint.Z rev ∧ sint.Z rev ≤ (σ.rev : Int)⌝)
-      iprop(mvcc.api.crevAuth (γ : mvcc.StoreNames).api (1 : Qp).half.half c ∗
-        ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜sint.Z rev ≤ σ.crev⌝)
+      (fun r => iprop(mvcc.api.crevAuth (γ : mvcc.StoreNames).api (1 : Qp).half.half c ∗
+        ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜sint.Z rev ≤ σ.crev ∧ (σ.rev : Int) = r⌝))
       iprop(mvcc.api.crevAuth (γ : mvcc.StoreNames).api (1 : Qp).half.half c ∗
         ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜(σ.rev : Int) < sint.Z rev⌝)
       X Y te htr hcmp hc hpos1
@@ -206,7 +207,7 @@ private theorem mvcc.store.Compact.wp_plainC (hcore : mvcc.store.Compact.core (G
     iframe Hcur' Hbk Hrg Hhp Hwts
     ipureintro; exact ⟨⟨hpk, hcm, rfl⟩, Hlp⟩
   icases Hres with (⟨⟨%Herr, %Hlt⟩, Hright, #Hlb, HPost, #Hch, ⟨Hcra, %σ, HQ, %Hσ⟩, HYB⟩ |
-    ⟨%Hle, ⟨%ec, #Hec, %Herr⟩, Hright, HPre, #Hch, ⟨Hcra, %σ, HQ, %Hσ⟩, HXB⟩ |
+    ⟨%Hle, ⟨%cur, ⟨Hcra, %σ, HQ, %Hσ⟩, Herr⟩, Hright, HPre, #Hch, HXB⟩ |
     ⟨%Hch, ⟨%ef, #Hef, %Herr⟩, Hright, HPre, ⟨Hcra, %σ, HQ, %Hσ⟩, HXB⟩)
   · iapply HΦ
     iframe Htrc HB
@@ -222,8 +223,7 @@ private theorem mvcc.store.Compact.wp_plainC (hcore : mvcc.store.Compact.core (G
     isplitr
     · ipureintro; exact ⟨Herr, Hσ⟩
     iapply mvcc.compactChan_recv; iexact Hch
-  · subst Herr
-    iapply HΦ
+  · iapply HΦ
     iframe Htrc HB
     isplitl [Hright Hcra HRT Hor Hwo]
     · iunfold mvcc.api.mvccOpen
@@ -234,9 +234,16 @@ private theorem mvcc.store.Compact.wp_plainC (hcore : mvcc.store.Compact.core (G
     iframe HQ
     iright
     ileft
-    iframe HPre HXB Hec
+    iframe HPre HXB
     isplitr
-    · ipureintro; exact Hσ
+    · ipureintro; exact Hσ.1
+    isplitl [Herr]
+    · -- `ErrCompacted`, or (etcd-io/etcd#21968) no error at the current revision
+      obtain ⟨-, hcur⟩ := Hσ
+      subst hcur
+      icases Herr with (⟨⟨%ec, #Hec, %Herr⟩, %Hne⟩ | %Herr)
+      · subst Herr; ileft; iframe Hec; ipureintro; exact Hne
+      · iright; ipureintro; exact Herr
     iapply mvcc.compactChan_recv; iexact Hch
   · subst Herr
     iapply HΦ

@@ -64,7 +64,8 @@ abbrev KV.Compact.contractC (ty : go.GoType) (v : val) : Prop :=
       ∃ σ : MvccState, Q σ ∗
       ((⌜err = GoInterface.nil ∧ σ.crev < sint.Z rev ∧ sint.Z rev ≤ (σ.rev : Int)⌝ ∗ Post ∗ Y ∗
           compactChanRecv ch) ∨
-       (⌜sint.Z rev ≤ σ.crev⌝ ∗ globalAddr ErrCompacted ↦□ err ∗ Pre ∗ X ∗ compactChanRecv ch) ∨
+       (⌜sint.Z rev ≤ σ.crev⌝ ∗ ((globalAddr ErrCompacted ↦□ err ∗ ⌜sint.Z rev ≠ (σ.rev : Int)⌝) ∨
+          ⌜err = GoInterface.nil ∧ sint.Z rev = (σ.rev : Int)⌝) ∗ Pre ∗ X ∗ compactChanRecv ch) ∨
        (⌜(σ.rev : Int) < sint.Z rev ∧ ch = chan.nil⌝ ∗ globalAddr ErrFutureRev ↦□ err ∗ Pre ∗ X)) }}
 
 /-- **A store handle's `Compact` makes its channel**: at every handle `isMvcc`, the method meets

@@ -357,9 +357,10 @@ theorem cmpAnswerIs_errIs [go_etcd_io.etcd.server.v3.etcdserver.apply.Assumption
   icases Hv with ⟨#HC, -, -, -, -, #HCp, -⟩
   unfold cmpAnswerIs
   split
-  · icases H with (⟨%h, -, -⟩ | ⟨%h, #He⟩)
+  · icases H with (⟨%h, -, -⟩ | ⟨%h, #He⟩ | ⟨%h, -, -⟩)
     · rw [h.2]; iapply applyErrIs_nil
     · iapply errVarIs_errIs _ _ $$ HCp He
+    · rw [h.2]; iapply applyErrIs_nil
   · icases H with ⟨%h, #He⟩
     iapply errVarIs_errIs _ _ $$ HC He
 
@@ -377,7 +378,9 @@ theorem cmpAnswerIs_split [go_etcd_io.etcd.server.v3.etcdserver.apply.Assumption
               txn.errVarIs go_etcd_io.etcd.server.v3.etcdserver.errors.ErrCorrupt err)))) := by
   unfold cmpAnswerIs
   split
-  · iintro (⟨%h, Hr, Ht⟩ | ⟨%h, #He⟩)
+  · iintro (⟨%h, Hr, Ht⟩ | ⟨%h, #He⟩ | ⟨%h, Hr, Ht⟩)
+    · iframe Ht; ileft; iframe Hr; ipureintro; exact h.2
+    rotate_left
     · iframe Ht; ileft; iframe Hr; ipureintro; exact h.2
     · obtain ⟨-, hr, ht, he⟩ := h
       subst ht

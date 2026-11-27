@@ -293,7 +293,7 @@ theorem mvccApi_store_Compact : store.Compact.spec (GF := GF) := mvcc.store.wp_C
 theorem mvccApi_watchableStore_Compact : watchableStore.Compact.spec (GF := GF) :=
   mvcc.watchableStore.Compact.wp_proof (mvcc.store.Compact.core_proof
     mvcc.store.wp_checkPrevCompactionCompleted mvcc.store.wp_updateCompactRev traceutil.Trace.wp_Step
-    mvcc.store.wp_compact)
+    mvcc.store.wp_compact zap.wp_Int64 zap.Logger.wp_Info)
 
 theorem mvccApi_wtxnHyp : wtxnHyp (GF := GF) :=
   wtxnHyp_holds mvccApi_metricsTxnWrite_Put_wp_api mvccApi_metricsTxnWrite_DeleteRange_wp_api

@@ -122,24 +122,28 @@ what `updateCompactRev` fires, at the compaction revision `c` (`compactMainRev` 
 revision `rev`. Success (fired inside `SetScheduledCompact`'s loan, under both locks, the batch lock
 held, the writer's state found checked in: mask `⊤ ∖ writerN`): `s.revMu`'s slot and the writer's
 quarter of the view, with its part of the pending revision, at the committed log `L`, moved to
-`rev`, giving `Fok`; `ErrCompacted` (under `s.revMu`): the lock's slot read, `Fce`; `ErrFutureRev`
+`rev`, giving `Fok`; `ErrCompacted` (under `s.revMu`): the lock's slot read, `Fce` at the committed
+log's revision (`currentRev`; etcd-io/etcd#21968, 2026-11-27: `store.Compact` returns no error when
+`rev` is it); `ErrFutureRev`
 (under `s.revMu`): likewise, `Ffr`. The API's compactor gives it from its atomic update and the
 compaction right's quarter of the authority (`Api/CmpCb.lean`); `restore()`'s resumed compaction,
 at `c = rev`, the identity (`cmpCb_refl`). -/
-def cmpCb (γ : StoreNames) (c cp rev : Int) (Fok Fce Ffr : IProp GF) : IProp GF :=
+def cmpCb (γ : StoreNames) (c cp rev : Int) (Fok : IProp GF) (Fce : Int → IProp GF) (Ffr : IProp GF) :
+    IProp GF :=
   iprop((∀ L : Log, ⌜cp < rev ∧ c ≤ rev ∧ rev < L.length⌝ -∗
       slotX γ 1 L c ∗ api.absPart γ.api (1 : Qp).half.half L c ∗ api.pndPart γ.api (pndW γ) none
         ={⊤ \ ↑writerN}=∗
       slotX γ 1 L rev ∗ api.absPart γ.api (1 : Qp).half.half L rev ∗
         api.pndPart γ.api (pndW γ) none ∗ Fok) ∧
-    (∀ L : Log, ⌜rev ≤ c⌝ -∗ slotX γ 1 L c ={⊤}=∗ slotX γ 1 L c ∗ Fce) ∧
+    (∀ L : Log, ⌜rev ≤ c ∧ c < L.length⌝ -∗ slotX γ 1 L c ={⊤}=∗ slotX γ 1 L c ∗
+      Fce ((L.length : Int) - 1)) ∧
     (∀ L : Log, ⌜(L.length : Int) - 1 < rev ∧ c < L.length⌝ -∗ slotX γ 1 L c ={⊤}=∗
       slotX γ 1 L c ∗ Ffr))
 
 /-- **The identity step** (`restore()`'s resumed compaction: at `c = rev`, the slots already at the
 records' revision). -/
 theorem cmpCb_refl (γ : StoreNames) (rev cp : Int) :
-    ⊢ cmpCb (GF := GF) γ rev cp rev iprop(True) iprop(True) iprop(False) := by
+    ⊢ cmpCb (GF := GF) γ rev cp rev iprop(True) (fun _ => iprop(True)) iprop(False) := by
   unfold cmpCb
   isplit
   · iintro %L %_ ⟨HX, Ha, Hp⟩

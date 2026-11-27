@@ -38,12 +38,15 @@ hook's state (`lockCtxM`), `trace ≠ nil`, the store's backend supporting the c
 (`storeCmp`), a revision past `0`, the caller's ghost step `cmpCb` with its excluder `S`
 (`updateCompactRev`'s) and its commit request `X` to `Y` (`ForceCommit`'s), under `s.mu` held
 exclusively: above `c` and a revision of the committed log, the right at `rev`, `Post`, `Fok`, `Y`,
-the job's channel; at or below `c`, `ErrCompacted`, the barrier's channel, `Pre`, `Fce`, `X`; past the
+the job's channel; at or below `c`, the barrier's channel, `Pre`, `X`, `Fce` at the committed log's
+revision `cur`, and `ErrCompacted` unless `rev` is `cur` (etcd-io/etcd#21968, 2026-11-27: then no
+error); past the
 committed log, `ErrFutureRev`, no channel, `Pre`, `Ffr`, `X`. The reader token and the hook's context
 are given back in every case. -/
 abbrev mvcc.store.Compact.core : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (trace : Loc) (rev : w64) (c : Int) (P : IProp GF)
-    (hk : Option val) (dq : DFrac) (Pre Q Post S Fok Fce Ffr X Y : IProp GF) (te : Bool),
+    (hk : Option val) (dq : DFrac) (Pre Q Post S Fok : IProp GF) (Fce : Int → IProp GF)
+    (Ffr X Y : IProp GF) (te : Bool),
   trace ≠ null → mvcc.storeCmp γ → -1 ≤ c → 1 ≤ sint.Z rev →
   (mvcc.slotF γ ∗ S ⊢ False) → (ghostVar γ.wr 1 () ∗ mvcc.slotFr γ ∗ S ⊢ False) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
@@ -58,8 +61,11 @@ abbrev mvcc.store.Compact.core : Prop :=
         mvcc.crevLb γ.idx (sint.Z rev) ∗ Post ∗ mvcc.compactChan ch (mvcc.compactDone s γ (sint.Z rev)) ∗
         Fok ∗ Y) ∨
       (⌜sint.Z rev ≤ c⌝ ∗
-        (∃ ec : GoInterfaceOk, globalAddr ErrCompacted ↦□ GoInterface.ok ec ∗ ⌜err = GoInterface.ok ec⌝) ∗
-        mvcc.compactRightR s γ c ∗ Pre ∗ mvcc.compactChan ch iprop(True) ∗ Fce ∗ X) ∨
+        (∃ cur : Int, Fce cur ∗
+          (((∃ ec : GoInterfaceOk, globalAddr ErrCompacted ↦□ GoInterface.ok ec ∗ ⌜err = GoInterface.ok ec⌝) ∗
+              ⌜sint.Z rev ≠ cur⌝) ∨
+            ⌜err = GoInterface.nil ∧ sint.Z rev = cur⌝)) ∗
+        mvcc.compactRightR s γ c ∗ Pre ∗ mvcc.compactChan ch iprop(True) ∗ X) ∨
       (⌜ch = chan.nil⌝ ∗
         (∃ ef : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok ef ∗ ⌜err = GoInterface.ok ef⌝) ∗
         mvcc.compactRightR s γ c ∗ Pre ∗ Ffr ∗ X)) }}
@@ -116,8 +122,8 @@ theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev :
     mvcc.cmpCb (γ0.withPhys p) c c rev
       iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half rev ∗
         ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜σ.crev < rev ∧ rev ≤ (σ.rev : Int)⌝)
-      iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
-        ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜rev ≤ σ.crev⌝)
+      (fun r => iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
+        ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜rev ≤ σ.crev ∧ (σ.rev : Int) = r⌝))
       iprop(mvcc.api.crevAuth γ0.api (1 : Qp).half.half c ∗
         ∃ σ : mvcc.api.MvccState, Q σ ∗ ⌜(σ.rev : Int) < rev⌝) := by
   generalize hγ : (γ0.withPhys p) = γ
@@ -204,6 +210,7 @@ theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev :
   isplit
   · -- `ErrCompacted`
     iintro %L %Hle HX
+    obtain ⟨Hle, HcL⟩ := Hle
     ihave Hau := atomic_update_mask_weaken (Eo1 := ⊤ \ ↑mvcc.api.mvccN) (Eo2 := ⊤)
       (fun _ _ => CoPset.mem_full) $$ Hau
     ihave Hacc := aupd_aacc $$ Hau
@@ -220,7 +227,9 @@ theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev :
     icases HX with ⟨HXa, HXc⟩
     ihave %Hag := mvcc.api.absPart_agree γ.api _ _ _ _ _ _ $$ [Ha HXa]
     · iframe Ha HXa
-    obtain ⟨-, hcrev⟩ := Hag
+    obtain ⟨hlog, hcrev⟩ := Hag
+    have hrv : (σ.rev : Int) = (L.length : Int) - 1 := by
+      unfold mvcc.api.MvccState.rev; rw [hlog]; omega
     have hn : ¬ (σ.crev < rev ∧ rev ≤ (σ.rev : Int)) := by omega
     imod Hcommit $$ [Ha Hp Hcc Hnl] with HQ
     · simp only [hn, ↓reduceIte]
@@ -228,10 +237,11 @@ theorem mvcc.compact_cmpCb (γ0 : mvcc.StoreNames) (p : mvcc.PhysNames) (c rev :
       iframe Ha Hp Hcc Hnl
       iframe Hrcm; ipureintro; exact Hreach
     imodintro
+    dsimp only
     iframe Hcr
     isplitl [HXa HXc]
     · iunfold mvcc.slotX; iunfold mvcc.api.revMuAbs; iframe HXa HXc
-    iexists σ; iframe HQ; ipureintro; omega
+    iexists σ; iframe HQ; ipureintro; exact ⟨by omega, hrv⟩
   · -- `ErrFutureRev`
     iintro %L %Hf HX
     ihave Hau := atomic_update_mask_weaken (Eo1 := ⊤ \ ↑mvcc.api.mvccN) (Eo2 := ⊤)

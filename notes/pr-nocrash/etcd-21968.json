@@ -1,0 +1,19 @@
+{
+  "pr": 21968,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21968",
+  "fork_branch": "pr-21968-nocrash-goose-lean",
+  "start_utc": "2026-11-27T20:19:39Z",
+  "end_utc": "2026-11-27T21:16:00Z",
+  "vm_builds": 12,
+  "vm_build_seconds": 2409,
+  "lean_files_changed": 18,
+  "lean_lines_added": 282,
+  "lean_lines_removed": 70,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["etcd_dist.KV_Compact_dist.wp_proof: still true (the PR only turns an ErrCompacted into a success with a compaction response; the axiom's post allows either arm)"],
+  "functions_reproved": ["mvcc.store.updateCompactRev", "mvcc.store.compactLockfree", "mvcc.store.Compact (core, KV.Compact.contract, contractC, watchableStore.Compact)", "apply.applierV3backend.Compaction", "mvccfull runner.compact (harness oracle updated)"],
+  "spec_changes": ["mvcc.store.updateCompactRev.spec: 4-tuple result (cur), prev = W64 cp in error arms, cur < rev on ErrFutureRev, Fce at sint.Z cur", "mvcc.cmpCb: Fce : Int -> IProp, ErrCompacted clause takes c < |L| and gives Fce (|L|-1)", "mvcc.store.Compact.core: ErrCompacted arm becomes exists cur, Fce cur * ((ErrCompacted * rev != cur) or (err = nil and rev = cur))", "mvcc.api.KV.Compact.contract / contractC: at-or-below arm is (ErrCompacted * rev != sigma.rev) or (err = nil and rev = sigma.rev)", "apply.cmpAnswerIs: third disjunct (rev <= crev, err = nil, response and trace)", "examples/mvccfull runner.compact Go oracle: err == nil at c == m.rev, ErrCompacted below"]
+}

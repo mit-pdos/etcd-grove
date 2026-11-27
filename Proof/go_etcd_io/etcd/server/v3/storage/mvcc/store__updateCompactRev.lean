@@ -164,7 +164,15 @@ theorem mvcc.store.updateCompactRev.wp_proof
       iunfold mvcc.cmpCb at Hcb
       icases Hcb with ⟨-, Hce, -⟩
       imod Hce $$ %log [] HX with ⟨HX, HFce⟩
-      · ipureintro; exact hrc
+      · ipureintro; exact ⟨hrc, Hc.2⟩
+      -- (etcd-io/etcd#21968) `currentRev`, read, the committed log's revision
+      ihave #Hcert' := Hcert
+      iunfold mvcc.idxCert at Hcert'
+      icases Hcert' with ⟨-, %Hwf, -⟩
+      have hlen0 : 0 < log.length := List.length_pos_iff.mpr Hne
+      have hl : sint.Z (W64 ((log.length : Int) - 1) : w64) = (log.length : Int) - 1 := by
+        have := Hwf.2.1
+        word
       wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hrev Hclog Hbucket Htoks Hlog Hcmp Hcrev HX HrstR]
       · iframe #
         inext
@@ -180,6 +188,7 @@ theorem mvcc.store.updateCompactRev.wp_proof
       iframe HRTok Hback HS
       iright
       ileft
+      rw [hl]
       iframe HFce HXB
       isplitr
       · ipureintro; exact ⟨hrc, trivial, rfl⟩
@@ -248,7 +257,7 @@ theorem mvcc.store.updateCompactRev.wp_proof
       iright
       iframe HFfr HPre HXB
       isplitr
-      · ipureintro; exact ⟨rfl, rfl⟩
+      · ipureintro; exact ⟨rfl, rfl, by rw [hl]; exact hfr⟩
       isplitr
       · iexists ef; iframe Hfut; ipureintro; rfl
       isplitl [HcmpM HcrevM HwcM]

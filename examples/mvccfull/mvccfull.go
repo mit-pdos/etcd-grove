@@ -945,13 +945,18 @@ func (x *runner) txn(m *member, o *op, lead bool, i int64) {
 }
 
 // compact compacts m at o.rev: ErrCompacted at or below m's compaction revision (with a channel
-// closed once the compactions before are done), ErrFutureRev past its revision; waits for the
+// closed once the compactions before are done), but no error at m's current revision, already
+// compacted (a no-op, etcd-io/etcd#21968); ErrFutureRev past its revision; waits for the
 // compaction if o.wait.
 func (x *runner) compact(m *member, o *op, lead bool) {
 	c := o.rev
 	if c <= m.cmp {
 		ch, err := m.kv.Compact(traceutil.TODO(), c)
-		check(err == mvcc.ErrCompacted && ch != nil, "a compaction at a compacted revision did not fail")
+		if c == m.rev {
+			check(err == nil && ch != nil, "a compaction at the compacted current revision failed")
+		} else {
+			check(err == mvcc.ErrCompacted && ch != nil, "a compaction at a compacted revision did not fail")
+		}
 		if o.wait {
 			<-ch
 		}

@@ -167,7 +167,7 @@ excludes a freezer's loan of the registration; the caller's ghost step (`cmpCb`)
 (`cmpRest_sched`); the key swapped for the right's flag, the values' halves from the tracked
 compaction; at the put's values, the record updated and the compaction re-pinned. -/
 theorem compactLend_sched (s : Loc) (γ : StoreNames) (h : kbCmpM γ.kb) (rev : w64) (L : Log)
-    (c cp : Int) (S Fok Fce Ffr : IProp GF) (dq : DFrac) (o : StoreObjs)
+    (c cp : Int) (S Fok : IProp GF) (Fce : Int → IProp GF) (Ffr : IProp GF) (dq : DFrac) (o : StoreObjs)
     (hS1 : slotF γ ∗ S ⊢ False) (hS2 : ghostVar γ.wr 1 () ∗ slotFr γ ∗ S ⊢ False)
     (hcp : cp < sint.Z rev) (hc : c ≤ sint.Z rev) (hr : sint.Z rev < L.length)
     (h1 : 1 ≤ sint.Z rev) :

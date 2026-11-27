@@ -9,6 +9,8 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__checkPrevCompac
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__updateCompactRev
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__Step
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.store__compact
+public import Spec.go_uber_org.zap.Int64
+public import Spec.go_uber_org.zap.Logger__Info
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Api.CmpCb
 import all Spec.go_etcd_io.etcd.server.v3.storage.mvcc.Api
 
@@ -37,7 +39,9 @@ theorem mvcc.store.Compact.core_proof
     (h0 : mvcc.store.checkPrevCompactionCompleted.spec (GF := GF) (hG := hG))
     (h1 : mvcc.store.updateCompactRev.spec (GF := GF) (hG := hG))
     (h2 : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
-    (h3 : mvcc.store.compact.spec (GF := GF) (hG := hG)) :
+    (h3 : mvcc.store.compact.spec (GF := GF) (hG := hG))
+    (h4 : zap.Int64.spec (GF := GF) (hG := hG))
+    (h5 : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     mvcc.store.Compact.core (GF := GF) (hG := hG) := by
   intro s γ trace rev c P hk dq Pre Q Post S Fok Fce Ffr XB YB te htr hcmp hc hpos1 hS1 hS2
   wp_start as ⟨#Hs, Hright, #HpermR, Hctx, Htrc, HRTok, #HsupM, HS, Hcb, HXB, #HreqB⟩
@@ -70,7 +74,7 @@ theorem mvcc.store.Compact.core_proof
   (try wp_auto)
   wp_apply (h1 s γ rev c' c' P hk dq Pre Q Post S Fok Fce Ffr XB YB hcmp
       (fun h => absurd h (Int.lt_irrefl c')) hpos1 hS1 hS2)
-    $$ [$Hmu1 $Hright $HRTok $Hctx $HS $Hcb $HXB] as %ch %prev %err ⟨HRTok, Hback, HS, Hres⟩
+    $$ [$Hmu1 $Hright $HRTok $Hctx $HS $Hcb $HXB] as %ch %prev %cur %err ⟨HRTok, Hback, HS, Hres⟩
   · iframe #
   (try wp_auto)
   wp_apply (h2 trace te _ slice.nil) $$ [Htrc] as Htrc
@@ -78,7 +82,7 @@ theorem mvcc.store.Compact.core_proof
   (try wp_auto)
   icases Hres with (⟨⟨%Herr, %Hch, %Hprev, %Hlt, %Hle0⟩, Hmu, Hright, HPost, #Hjob, -, HFok, HYB⟩ |
     ⟨⟨%Hle, %Hprev⟩, ⟨%ec, #Hec, %Herr⟩, Hmu, Hright, HPre, #Hch, HFce, HXB⟩ |
-    ⟨⟨%Hch, %Hprev⟩, ⟨%ef, #Hef, %Herr⟩, Hmu, Hright, HPre, HFfr, HXB⟩)
+    ⟨⟨%Hch, %Hprev, %Hcur⟩, ⟨%ef, #Hef, %Herr⟩, Hmu, Hright, HPre, HFfr, HXB⟩)
   · subst Herr
     (try wp_auto)
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hmu Hwr]
@@ -104,20 +108,54 @@ theorem mvcc.store.Compact.core_proof
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hmu Hwr]
     · inext; iunfold mvcc.muInv; iexists c'; iframe Hwr; iexact Hmu
     (try wp_auto)
-    iapply HΦ
-    iframe Htrc HRTok Hback HS
-    iright
-    ileft
-    iframe Hright HPre Hch HFce HXB
-    isplitr
-    · ipureintro; exact Hle
-    iexists ec; iframe Hec; ipureintro; rfl
+    wp_if_destruct
+    · -- (etcd-io/etcd#21968) `rev == currentRev`: the no-op at the current revision, logged; no error
+      ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+      · iPkgInit
+      wp_apply h4 as %f1 -
+      (try wp_auto)
+      wp_apply h4 as %f2 -
+      (try wp_auto)
+      wp_apply wp_slice_literal (V := go_uber_org.zap.zapcore.Field) [f1, f2]
+      isplitr
+      · ipureintro; rfl
+      iintro %fsl -
+      (try wp_auto)
+      wp_apply h5 lg _ _ $$ []
+      · iframe #
+      (try wp_auto)
+      iapply HΦ
+      iframe Htrc HRTok Hback HS
+      iright
+      ileft
+      iframe Hright HPre Hch HXB
+      isplitr
+      · ipureintro; exact Hle
+      iexists (sint.Z cur); iframe HFce
+      iright; ipureintro; exact ⟨rfl, by rw [Hif]⟩
+    · (try wp_auto)
+      iapply HΦ
+      iframe Htrc HRTok Hback HS
+      iright
+      ileft
+      iframe Hright HPre Hch HXB
+      isplitr
+      · ipureintro; exact Hle
+      iexists (sint.Z cur); iframe HFce
+      ileft
+      isplitl
+      · iexists ec; iframe Hec; ipureintro; rfl
+      ipureintro; intro h; apply Hif; word
   · subst Herr
     (try wp_auto)
     ihave Hmu : mvcc.muInvAt (GF := GF) s γ 1 c' $$ [Hmu]
     · iapply (mvcc.muInvLag_at s γ c').1; iexact Hmu
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hmu Hwr]
     · inext; iunfold mvcc.muInv; iexists c'; iframe Hwr; iexact Hmu
+    (try wp_auto)
+    -- (etcd-io/etcd#21968) `rev == currentRev` is false past the current revision
+    wp_if_destruct
+    · exfalso; rw [Hif] at Hcur; exact Int.lt_irrefl _ Hcur
     (try wp_auto)
     iapply HΦ
     iframe Htrc HRTok Hback HS
@@ -132,9 +170,11 @@ theorem mvcc.store.Compact.wp_proof
     (h0 : mvcc.store.checkPrevCompactionCompleted.spec (GF := GF) (hG := hG))
     (h1 : mvcc.store.updateCompactRev.spec (GF := GF) (hG := hG))
     (h2 : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
-    (h3 : mvcc.store.compact.spec (GF := GF) (hG := hG)) :
+    (h3 : mvcc.store.compact.spec (GF := GF) (hG := hG))
+    (h4 : zap.Int64.spec (GF := GF) (hG := hG))
+    (h5 : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     mvcc.store.Compact.spec (GF := GF) (hG := hG) :=
-  mvcc.store.Compact.wp_api (mvcc.store.Compact.core_proof h0 h1 h2 h3)
+  mvcc.store.Compact.wp_api (mvcc.store.Compact.core_proof h0 h1 h2 h3 h4 h5)
 
 end proof
 

@@ -65,10 +65,15 @@ The revision is past `0` (`KV.Compact.contract`'s premise; the resumed compactio
 **The lag** (M2's item 15, 2026-11-02): `compactMainRev` may hold `cp`, below `c` (`muInvLag`;
 `muInvAt s γ 1 c` is `cp = c`, `muInvLag_at`): `restore()`'s resumed compaction, after `restore()`
 stored the finished record, at a revision `rev` at least `c`; the success case's then, with the
-lag's token back (`lagTok`), the error cases' not. -/
+lag's token back (`lagTok`), the error cases' not.
+
+**etcd-io/etcd#21968** (2026-11-27): a fourth result `cur`, `s.currentRev` read under `s.revMu` (in
+the `ErrCompacted` case the committed log's revision, at which the caller's step `Fce` fires:
+`store.Compact` returns no error when `rev` is it; in the `ErrFutureRev` case below `rev`), and the previous compaction revision
+`compactMainRev` (`cp`) returned in the error cases too (until then `0`). -/
 abbrev mvcc.store.updateCompactRev.spec : Prop :=
   ∀ (s : Loc) (γ : mvcc.StoreNames) (rev : w64) (c cp : Int) (P : IProp GF) (hk : Option val)
-    (dq : DFrac) (Pre Q Post S Fok Fce Ffr X Y : IProp GF),
+    (dq : DFrac) (Pre Q Post S Fok : IProp GF) (Fce : Int → IProp GF) (Ffr X Y : IProp GF),
   mvcc.storeCmp γ → (cp < c → c ≤ sint.Z rev) → 1 ≤ sint.Z rev →
   (mvcc.slotF γ ∗ S ⊢ False) → (ghostVar γ.wr 1 () ∗ mvcc.slotFr γ ∗ S ⊢ False) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
@@ -77,16 +82,16 @@ abbrev mvcc.store.updateCompactRev.spec : Prop :=
       mvcc.lockCtxM γ P hk Pre Q Post dq ∗ mvcc.storeRT γ ∗ mvcc.kbWTSupplyM γ.kb ∗ S ∗
       mvcc.cmpCb γ c cp (sint.Z rev) Fok Fce Ffr ∗ X ∗ mvcc.storeReq γ X Y }}
     (App (Val (s @!! go.GoType.PointerType store.ty @!! go!"updateCompactRev")) (Val #rev))
-  {{ (ch : GoChan) (prev : w64) (err : GoInterface), RET (PairV (PairV #ch #prev) #err);
+  {{ (ch : GoChan) (prev cur : w64) (err : GoInterface), RET (PairV (PairV (PairV #ch #prev) #cur) #err);
       mvcc.storeRT γ ∗ mvcc.lockBackM γ P hk dq ∗ S ∗
       ((⌜err = GoInterface.nil ∧ ch = chan.nil ∧ prev = W64 cp ∧ cp < sint.Z rev ∧ c ≤ sint.Z rev⌝ ∗
         mvcc.muInvAt s γ 1 (sint.Z rev) ∗ mvcc.compactRightR s γ (sint.Z rev) ∗ Post ∗
         mvcc.compactJobPre s γ rev ∗ mvcc.lagTok γ c cp ∗ Fok ∗ Y) ∨
-      (⌜sint.Z rev ≤ c ∧ cp = c ∧ prev = W64 0⌝ ∗
+      (⌜sint.Z rev ≤ c ∧ cp = c ∧ prev = W64 cp⌝ ∗
         (∃ ec : GoInterfaceOk, globalAddr ErrCompacted ↦□ GoInterface.ok ec ∗ ⌜err = GoInterface.ok ec⌝) ∗
-        mvcc.muInvAt s γ 1 c ∗ mvcc.compactRightR s γ c ∗ Pre ∗ mvcc.compactChan ch iprop(True) ∗ Fce ∗
-        X) ∨
-      (⌜ch = chan.nil ∧ prev = W64 0⌝ ∗
+        mvcc.muInvAt s γ 1 c ∗ mvcc.compactRightR s γ c ∗ Pre ∗ mvcc.compactChan ch iprop(True) ∗
+        Fce (sint.Z cur) ∗ X) ∨
+      (⌜ch = chan.nil ∧ prev = W64 cp ∧ sint.Z cur < sint.Z rev⌝ ∗
         (∃ ef : GoInterfaceOk, globalAddr ErrFutureRev ↦□ GoInterface.ok ef ∗ ⌜err = GoInterface.ok ef⌝) ∗
         mvcc.muInvLag s γ c cp ∗ mvcc.compactRightR s γ c ∗ Pre ∗ Ffr ∗ X)) }}
 

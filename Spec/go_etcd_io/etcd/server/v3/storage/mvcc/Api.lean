@@ -578,7 +578,10 @@ abbrev KV.DeleteRange.contract (ty : go.GoType) (v : val) : Prop :=
 
 /-- **`Compact(trace, rev)`**, by the caller's update at the state it compacts: above the compaction
 revision and at most the current one, the hook once under the batch lock (`Pre` to `Q'`, giving `P`
-back) and the backend's commit (`X` to `Y`); at or below it, `ErrCompacted`; past the current
+back) and the backend's commit (`X` to `Y`); at or below it, `ErrCompacted` below the current
+revision, and no error at it (etcd-io/etcd#21968, 2026-11-27: compacting the current revision again
+is a no-op; at or below the compaction revision, which is at most the current one, `rev ≠ σ.rev` is
+`rev < σ.rev`), the barrier's channel either way; past the current
 revision, `ErrFutureRev` and no channel. A revision of at least 1 (the user, 2026-11-04: a
 `Compact(0)` mid-job restores to compaction revision -1, `issues/etcd-restore-scheduled-compact-zero.md`;
 `EtcdServer.Compact.spec` requires it too). -/
@@ -599,7 +602,8 @@ abbrev KV.Compact.contract (ty : go.GoType) (v : val) : Prop :=
       ∃ σ : MvccState, Q σ ∗
       ((⌜err = GoInterface.nil ∧ σ.crev < sint.Z rev ∧ sint.Z rev ≤ (σ.rev : Int)⌝ ∗ Post ∗ Y ∗
           compactChanOk ch) ∨
-       (⌜sint.Z rev ≤ σ.crev⌝ ∗ globalAddr ErrCompacted ↦□ err ∗ Pre ∗ X ∗ compactChanOk ch) ∨
+       (⌜sint.Z rev ≤ σ.crev⌝ ∗ ((globalAddr ErrCompacted ↦□ err ∗ ⌜sint.Z rev ≠ (σ.rev : Int)⌝) ∨
+          ⌜err = GoInterface.nil ∧ sint.Z rev = (σ.rev : Int)⌝) ∗ Pre ∗ X ∗ compactChanOk ch) ∨
        (⌜(σ.rev : Int) < sint.Z rev ∧ ch = chan.nil⌝ ∗ globalAddr ErrFutureRev ↦□ err ∗ Pre ∗ X)) }}
 
 /-- **`Commit()`**: the backend's forced commit (`X` to `Y`). -/
