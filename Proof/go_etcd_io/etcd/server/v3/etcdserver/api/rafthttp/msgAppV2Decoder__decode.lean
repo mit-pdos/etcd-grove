@@ -70,6 +70,41 @@ local macro "dec_err_l" cs:term "," zs:term "," x8:term "," x1:term : tactic => 
     try (ipureintro; simp only [List.length_append, List.length_drop] at *; omega)
   iintro %h0; cases h0))
 
+set_option hygiene false in
+/-- `ErrExceedSizeLimit` returned (a length above `readBytesLimit`): the reader at its bytes, the
+decoder at the state `cs`, its buffers holding `zs`, `x8`, `x1`. -/
+local macro "dec_lim" cs:term "," zs:term "," x8:term "," x1:term : tactic => `(tactic| (
+  (try wp_auto)
+  iapply HΦ
+  isplitr
+  · iapply errorString_errStrOk; iexact HeM
+  iexists _, $cs
+  iframe HRd
+  isplitl
+  · iunfold v2DecOwn
+    iexists buf, s8, s1, $zs, $x8, $x1
+    iframe; iframe #; iframe %
+    try (ipureintro; simp only [List.length_append, List.length_drop] at *; omega)
+  iintro %h0; cases h0))
+
+set_option hygiene false in
+/-- `ErrExceedSizeLimit` returned from inside the entries' loop (`dec_lim`, through the loop's
+return). -/
+local macro "dec_lim_l" cs:term "," zs:term "," x8:term "," x1:term : tactic => `(tactic| (
+  (try wp_auto)
+  wp_for_post
+  iapply HΦ
+  isplitr
+  · iapply errorString_errStrOk; iexact HeM
+  iexists _, $cs
+  iframe HRd
+  isplitl
+  · iunfold v2DecOwn
+    iexists buf, s8, s1, $zs, $x8, $x1
+    iframe; iframe #; iframe %
+    try (ipureintro; simp only [List.length_append, List.length_drop] at *; omega)
+  iintro %h0; cases h0))
+
 set_option maxHeartbeats 2000000 in
 theorem rafthttp.msgAppV2Decoder.decode.wp_proof
     (wp_GetIndex : raftpb.Message.GetIndex.spec (GF := GF) (hG := hG))
@@ -82,6 +117,12 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
     rafthttp.msgAppV2Decoder.decode.spec (GF := GF) (hG := hG) := by
   intro Sz dec r frm to cst Rd B rs
   wp_start as ⟨Hdec, #Hrf, HRd, #HC⟩
+  -- (etcd#21874) the lengths' bound, `readBytesLimit`, and the error above it, `ErrExceedSizeLimit`
+  ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hri with ⟨He, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HRBL, -⟩
+  iunfold errorsNewVar at He
+  icases He with ⟨%e, #He, #HeM⟩
   iunfold readFullAt at Hrf
   iunfold v2DecOwn at Hdec
   iNamed Hdec
@@ -164,6 +205,8 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
     simp only [List.append_nil]
     rw [show leToU64 (u64Be (W64 n)).reverse = W64 n from beToU64_u64Be _]
     (try wp_auto)
+    wp_if_destruct
+    · dec_lim cst, zs, u64Be (W64 n), [W8 1]
     imod optCell_alloc $$ «$v1» with #cFr
     imod optCell_alloc $$ «$v2» with #cTo
     imod optCell_alloc $$ «$v3» with #cTe
@@ -224,6 +267,8 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
       simp only [List.append_nil]
       rw [show leToU64 (u64Be (W64 sz)).reverse = W64 sz from beToU64_u64Be _]
       (try wp_auto)
+      wp_if_destruct
+      · dec_lim_l ⟨cst.term, cst.index + W64 j⟩, zs', u64Be (W64 sz), [W8 1]
       ihave %Hzl := ownSlice_len _ _ _ $$ Hbufs
       ihave %Hbwf := ownSliceCap_wf _ _ $$ Hbufc
       have hszz : sint.Z (W64 (sz : Int)) = sz := by word
@@ -476,6 +521,8 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
       obtain ⟨nn, hnn, rfl⟩ := Hc8.app_len hl8
       rw [beToU64_u64Be]
       wp_auto
+      wp_if_destruct
+      · dec_lim cst, zs, x8, [W8 2]
       wp_apply wp_slice_make2 (V := w8) $$ [] as %mb ⟨Hmb, -⟩
       · ipureintro; word
       (try wp_auto)
