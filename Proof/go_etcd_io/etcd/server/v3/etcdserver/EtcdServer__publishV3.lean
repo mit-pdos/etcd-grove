@@ -14,6 +14,9 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__publishV3
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__waitApplyWithinRequestLimit
+public import Spec.errors.Is
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Init
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ID
 public import Spec.go_uber_org.zap.String
@@ -130,7 +133,9 @@ theorem EtcdServer.publishV3.wp_proof
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (wp_Sprintf : _root_.Perennial.fmt.Sprintf.spec (GF := GF) (hG := hG))
-    (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG)) :
+    (wp_Join : _root_.Perennial.strings.Join.spec (GF := GF) (hG := hG))
+    (hWAL : EtcdServer.waitApplyWithinRequestLimit.spec (GF := GF) (hG := hG))
+    (hIs : errors.Is.spec (GF := GF) (hG := hG)) :
     EtcdServer.publishV3.spec (GF := GF) (hG := hG) := by
   intro on s d E ρ γr
   wp_start as ⟨%Hon, Hperm, Hrc, #HrP, G1, #Hrd, #HNR⟩
@@ -143,6 +148,7 @@ theorem EtcdServer.publishV3.wp_proof
   icases Hrc with ⟨Hch, #Hattr, Hlt, HRD⟩
   iunfold srvAttrsRO at Hattr
   icases Hattr with ⟨%name, %sl, %urls, #Hname, #Hcu, #Hsl, %Hufit⟩
+  ihave #Hrd0 := Hrd
   iunfold isServerReadM at Hrd
   icases Hrd with ⟨%vd, #Hvd⟩
   iunfold srvReadFieldsAtM at Hvd
@@ -328,7 +334,7 @@ theorem EtcdServer.publishV3.wp_proof
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request
   wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) (fun _ _ => iprop(True))
       log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header]
-    as %resp %err ⟨Hlt, HRD, -⟩
+    as %resp %err ⟨Hlt, HRD, Hrr⟩
   · iframe; iframe #
     iapply Hprop
     ipureintro; exact monitorReq_irrMemberAttrSet lid name urls
@@ -434,8 +440,43 @@ theorem EtcdServer.publishV3.wp_proof
     wp_apply hWarn l _ _ $$ []
     · iframe #
     (try wp_auto)
-    wp_for_post
-    iframe
+    -- (etcd-io/etcd#22527) `if errorspkg.Is(err, errors.ErrTooManyRequests) {
+    -- s.waitApplyWithinRequestLimit(timeout) }`: either way, another round
+    icases Hrr with (⟨%Hen, -⟩ | ⟨-, #HaE, -⟩)
+    · exact absurd Hen he
+    ihave #Herrp : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors $$ []
+    · iPkgInit
+    ihave #Herrsp : isPkgInit (PROP := IProp GF) pkg_id.errors $$ []
+    · iPkgInit
+    ihave Hei : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
+    · iapply isPkgInit_access $$ Herrp
+    icases Hei with ⟨-, #Hev, -⟩
+    ihave #NTM := EtcdGrove.errorsNewVars_mem
+      (X := go_etcd_io.etcd.server.v3.etcdserver.errors.ErrTooManyRequests)
+      (m := go!"etcdserver: too many requests")
+      (by unfold go_etcd_io.etcd.server.v3.etcdserver.errors.errorsMsgs; simp) $$ Hev
+    ihave #LTM := EtcdGrove.errVarLeaf_of_newVar _ _ $$ NTM
+    iunfold errVarLeaf at LTM
+    icases LTM with ⟨%eTM, #HeTM, %HlTM, -⟩
+    (try wp_auto)
+    ihave #HT := applyErrIs_tree _ $$ HaE
+    ihave ⟨%S, %M, #Htree, %HS⟩ := HT $$ %(GoInterface.ok eTM)
+    have hpt : ptrTarget (GoInterface.ok eTM) := fun tii h => by cases h; exact HlTM.1
+    wp_apply hIs S M _ (GoInterface.ok eTM) hpt (HS.2 hpt) $$ [] as %b -
+    · iframe #; ipureintro; exact HS.1
+    (try wp_auto)
+    cases b with
+    | true =>
+      (try wp_auto)
+      wp_apply hWAL E.authOn s d E γr $$ []
+      · iframe #
+      (try wp_auto)
+      wp_for_post
+      iframe
+    | false =>
+      (try wp_auto)
+      wp_for_post
+      iframe
 
 end proof
 

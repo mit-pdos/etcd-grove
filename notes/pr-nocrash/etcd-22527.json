@@ -1,0 +1,20 @@
+{
+  "pr": 22527,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22527",
+  "fork_branch": "pr-22527-nocrash-goose-lean",
+  "start_utc": "2026-11-27T18:52:56Z",
+  "end_utc": "2026-11-27T19:26:00Z",
+  "vm_builds": 3,
+  "vm_build_seconds": 1541,
+  "lean_files_changed": 4,
+  "lean_lines_added": 231,
+  "lean_lines_removed": 5,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "functions_reproved": ["EtcdServer.publishV3", "EtcdServer.waitApplyWithinRequestLimit (new)"],
+  "spec_changes": ["added Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__waitApplyWithinRequestLimit.lean (new function); publishV3.spec unchanged"],
+  "summary": "PR applied cleanly (0 conflicts); the new waitApplyWithinRequestLimit translated with its body and proved (returns, over getCommittedIndex, NewTimer, WaitTime.Wait, select, deferred Stop); publishV3 re-proved with errors.Is on ErrTooManyRequests and the new call; full build green, etcd-dist collection unchanged (142 axioms), statement unchanged."
+}
