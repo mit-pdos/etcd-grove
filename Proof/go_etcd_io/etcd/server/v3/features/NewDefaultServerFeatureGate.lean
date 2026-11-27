@@ -42,7 +42,7 @@ theorem serverFeatureSpecs_addCompat [GooseExts] :
 theorem serverFeatures_registered [GooseExts] (f : GoString) (hf : f ∈ serverFeatures) :
     ((serverFeatureSpecs ∪ featuregate.defaultKnown) !! f).isSome := by
   simp only [serverFeatures, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with h|h|h|h|h|h|h|h|h|h <;> subst h <;>
+  rcases hf with h|h|h|h|h|h|h|h|h|h|h <;> subst h <;>
     simp (config := { decide := true }) [serverFeatureSpecs, GMap.lookup_insert_eq_iff]
 
 /-- The gate's features (the server's and featuregate's own) make valid metric labels: ASCII names
@@ -56,9 +56,16 @@ theorem serverGate_featureLabelsOk [GooseExts] :
     repeat (apply featureLabelsOk_insert _ _ _ (by decide) (by dsimp only; decide))
     exact featureLabelsOk_empty
 
-/-- `CompactHashCheck` and `LeaseCheckpoint` are off by default, and nothing sets them. -/
+/-- `CompactHashCheck`, `AutoPromoteLearners` and `LeaseCheckpoint` are off by default, and nothing sets
+them. -/
 theorem gateValue_CompactHashCheck [GooseExts] :
     featuregate.gateValue (serverFeatureSpecs ∪ featuregate.defaultKnown) ∅ go!"CompactHashCheck" =
+      false := by
+  simp (config := { decide := true }) [featuregate.gateValue, serverFeatureSpecs,
+    GMap.lookup_insert_eq_iff, featuregate.spec]
+
+theorem gateValue_AutoPromoteLearners [GooseExts] :
+    featuregate.gateValue (serverFeatureSpecs ∪ featuregate.defaultKnown) ∅ go!"AutoPromoteLearners" =
       false := by
   simp (config := { decide := true }) [featuregate.gateValue, serverFeatureSpecs,
     GMap.lookup_insert_eq_iff, featuregate.spec]
@@ -108,7 +115,8 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
   iapply HΦ
   isplitr
   · ipureintro; exact Hpnn
-  isplitl []
+  ihave #Hisfg : isFeatureGate (GF := GF) (interface.mkOk
+      (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p) $$ []
   · unfold isFeatureGate
     iexists _, (serverFeatureSpecs ∪ featuregate.defaultKnown)
     isplitr
@@ -132,20 +140,37 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
       · iexact Hgate
       iapply HΦ'
       iexact Hm
+  iframe Hisfg
   isplitl []
-  · unfold featureIs
-    iexists _
-    isplitr
-    · ipureintro; rfl
-    iintro !> %Φ'
-    imodintro
-    iintro - HΦ'
-    wp_apply (wp_Enabled p _ ∅ go!"CompactHashCheck"
-      (Or.inr (serverFeatures_registered _ (by simp [serverFeatures]))))
-    · iexact Hgate
-    rw [gateValue_CompactHashCheck]
-    iapply HΦ'
-    itrivial
+  · unfold monitorFeaturesOff
+    iframe Hisfg
+    isplitl []
+    · unfold featureIs
+      iexists _
+      isplitr
+      · ipureintro; rfl
+      iintro !> %Φ'
+      imodintro
+      iintro - HΦ'
+      wp_apply (wp_Enabled p _ ∅ go!"CompactHashCheck"
+        (Or.inr (serverFeatures_registered _ (by simp [serverFeatures]))))
+      · iexact Hgate
+      rw [gateValue_CompactHashCheck]
+      iapply HΦ'
+      itrivial
+    · unfold featureIs
+      iexists _
+      isplitr
+      · ipureintro; rfl
+      iintro !> %Φ'
+      imodintro
+      iintro - HΦ'
+      wp_apply (wp_Enabled p _ ∅ go!"AutoPromoteLearners"
+        (Or.inr (serverFeatures_registered _ (by simp [serverFeatures]))))
+      · iexact Hgate
+      rw [gateValue_AutoPromoteLearners]
+      iapply HΦ'
+      itrivial
   · unfold featureIs
     iexists _
     isplitr

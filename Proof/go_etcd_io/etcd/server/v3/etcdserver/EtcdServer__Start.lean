@@ -18,6 +18,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorStora
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorKVHash
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorCompactHash
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__monitorDowngrade
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__FeatureEnabled
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.read.Read__LinearizableReadLoop
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
@@ -62,7 +63,8 @@ theorem EtcdServer.Start.wp_proof
     (hRL : read.Read.LinearizableReadLoop.spec (GF := GF) (hG := hG))
     (hKVH : EtcdServer.monitorKVHash.spec (GF := GF) (hG := hG))
     (hCH : EtcdServer.monitorCompactHash.spec (GF := GF) (hG := hG))
-    (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG)) :
+    (hDG : EtcdServer.monitorDowngrade.spec (GF := GF) (hG := hG))
+    (hFE : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG)) :
     EtcdServer.Start.spec (GF := GF) (hG := hG) := by
   intro s γ ci TM C E ρ γr Er γn b ai₀ at₀ c₀ x₀ N
   wp_start as ⟨%hC, Hb, Htok, Hlg, Hlgm, Hsv, #Hoff, Hlgd, Hrc⟩
@@ -213,7 +215,9 @@ theorem EtcdServer.Start.wp_proof
   -- `s.monitorKVHash`, `s.monitorCompactHash`, `s.monitorDowngrade`
   -- (audit B4a) off: `srvMonitorsOff`
   iunfold srvMonitorsOff at Hoff
-  icases Hoff with ⟨#Hcct, #Hdct, ⟨%fg, #Hfgf, #Hfgo⟩, -⟩
+  icases Hoff with ⟨#Hcct, #Hdct, ⟨%fg, #Hfgf, #Hmfo⟩, -⟩
+  iunfold monitorFeaturesOff at Hmfo
+  icases Hmfo with ⟨#Hfgg, #Hfgo, #Hfga⟩
   wp_apply wp_GoAttach_tok hGA s γg _ iprop(True) $$ [Hgr] as Hgr
   · iframe Hgr
     isplitr
@@ -242,6 +246,12 @@ theorem EtcdServer.Start.wp_proof
     · iframe #; iframe HL
     iapply HΦ'
     try itrivial
+  -- (pr-nocrash etcd#21744) `if s.FeatureEnabled(features.AutoPromoteLearners) { ... }`: the feature
+  -- is off (`srvMonitorsOff`'s `monitorFeaturesOff`), so `monitorAutoPromoteLearners` is not attached
+  wp_apply (hFE s fg go!"AutoPromoteLearners" (some false)) as %fe %Hfe
+  · iframe Hfgf Hfgg Hfga; iframe #; ipureintro; simp [serverFeatures]
+  obtain rfl := Hfe false rfl
+  (try wp_auto)
   ihave Hgr := srvGoResAt_close s γg $$ Hgr
   iapply HΦ
   iexists γw

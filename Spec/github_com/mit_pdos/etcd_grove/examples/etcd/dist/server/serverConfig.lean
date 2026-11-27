@@ -2,7 +2,7 @@
 
 `server.serverConfig(c, lg)` (`examples/etcd/dist/server`): the member's `config.ServerConfig`, `memberCfg`
 (`MemberDefs.lean`) of `c`, `lg`, the initial cluster's map, the member's URL slices and the server's feature
-gate (`features.NewDefaultServerFeatureGate`'s: `CompactHashCheck` and `LeaseCheckpoint` off). The map's keys are
+gate (`features.NewDefaultServerFeatureGate`'s: `CompactHashCheck`, `AutoPromoteLearners` and `LeaseCheckpoint` off). The map's keys are
 the initial cluster's names (distinct), each slice the one peer URL of its entry (`iuP`); the map, its slices and
 the URL slices read-only.
 -/
@@ -45,7 +45,7 @@ abbrev serverConfig.spec : Prop :=
         ∀ n, (M.lookup n).isSome ↔ n ∈ pl.map (·.Name')⌝ ∗
       cluster ↦$□ M ∗ ([∗map] n ↦ sl ∈ M, sl ↦*□ iuP pl n) ∗
       pu ↦*□ [httpURL cv.Peer'] ∗ cu ↦*□ [httpURL cv.Client'] ∗
-      isFeatureGate (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∗ featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"CompactHashCheck" false ∗
+      isFeatureGate (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∗ monitorFeaturesOff (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) ∗
       featureIs (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp) go!"LeaseCheckpoint" false }}
 
 end spec

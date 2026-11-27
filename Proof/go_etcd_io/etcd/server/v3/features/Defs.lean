@@ -58,7 +58,9 @@ def serverFeatureSpecs [GooseExts] : GMap GoString go_etcd_io.etcd.pkg.v3.featur
   (<[go!"TxnModeWriteWithSharedBuffer" := featuregate.spec true go!"BETA"]>
   (<[go!"CompactHashCheck" := featuregate.spec false go!"ALPHA"]>
   (<[go!"InitialCorruptCheck" := featuregate.spec false go!"ALPHA"]>
-  (<[go!"StopGRPCServiceOnDefrag" := featuregate.spec false go!"ALPHA"]> ∅)))))))))
+  (<[go!"StopGRPCServiceOnDefrag" := featuregate.spec false go!"ALPHA"]>
+  -- (pr-nocrash etcd#21744) the PR's `AutoPromoteLearners`, first in the literal
+  (<[go!"AutoPromoteLearners" := featuregate.spec false go!"ALPHA"]> ∅))))))))))
 
 /-- **`server/v3/features`' package fact** (featuregate-3, 2026-11-23; until then `True`):
 `DefaultEtcdServerFeatureGates` holds a read-only map of `serverFeatureSpecs`, for good (nothing
@@ -110,7 +112,7 @@ def serverFeatures : List GoString :=
   [go!"StopGRPCServiceOnDefrag", go!"InitialCorruptCheck", go!"CompactHashCheck",
    go!"TxnModeWriteWithSharedBuffer", go!"LeaseCheckpoint", go!"LeaseCheckpointPersist",
    go!"SetMemberLocalAddr", go!"FastLeaseKeepAlive", go!"PriorityRequest",
-   go!"NonBlockingDefrag"]
+   go!"NonBlockingDefrag", go!"AutoPromoteLearners"]
 
 /-- **The feature gate** `fg` (`featuregate.FeatureGate`, a contract), with some registered features
 `K`, the server's among them, whose names and `PreRelease`s are valid UTF-8: `Enabled(f)` of a
@@ -140,6 +142,19 @@ def featureIs (fg : GoInterface) (f : GoString) (b : Bool) : IProp GF :=
 instance featureIs_persistent (fg : GoInterface) (f : GoString) (b : Bool) :
     Persistent (featureIs (GF := GF) fg f b) := by
   unfold featureIs; infer_instance
+
+/-- **The features `Start`'s monitors read, off** (persistent; pr-nocrash etcd#21744): `fg` is a
+feature gate, answering `false` for `CompactHashCheck` (`monitorCompactHash` returns at once) and
+for `AutoPromoteLearners` (etcd-io/etcd#21744: `Start` attaches `monitorAutoPromoteLearners` only
+when it is on), both at their defaults, off. Until then `featureIs fg go!"CompactHashCheck" false`
+alone. -/
+def monitorFeaturesOff (fg : GoInterface) : IProp GF :=
+  iprop(isFeatureGate fg ∗ featureIs fg go!"CompactHashCheck" false ∗
+    featureIs fg go!"AutoPromoteLearners" false)
+
+instance monitorFeaturesOff_persistent (fg : GoInterface) :
+    Persistent (monitorFeaturesOff (GF := GF) fg) := by
+  unfold monitorFeaturesOff; infer_instance
 
 end defs
 

@@ -112,15 +112,17 @@ def srvMonitorCfg (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
 
 /-- **The hash and downgrade monitors are off** (persistent; audit B4a, see the file header): no
 corruption check (`CorruptCheckTime = 0`), no downgrade check (`DowngradeCheckTime = 0`), the
-feature gate answering `false` for `CompactHashCheck`, and (wal-link L2) no WAL purge
+feature gate answering `false` for `CompactHashCheck` and (pr-nocrash etcd#21744) for
+`AutoPromoteLearners` (`monitorFeaturesOff`), and (wal-link L2) no WAL purge
 (`MaxWALFiles = 0`). (prove-ps2-srv, 2026-11-22, until rdslot the same day: also no initial
 election tick advance, `InitialElectionTickAdvance = false`; `adjustTicks` is proved for either
 value, its wait loop reading the transport with `srvMonitorRes`'s slot.) -/
 def srvMonitorsOff (s : Loc) : IProp GF :=
   iprop(srvCfgFieldAddr s go!"CorruptCheckTime" ↦□ (W64 0) ∗
     srvCfgFieldAddr s go!"DowngradeCheckTime" ↦□ (W64 0) ∗
+    -- (pr-nocrash etcd#21744) with `AutoPromoteLearners` off too (`monitorFeaturesOff`)
     (∃ fg : GoInterface, srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗
-      featureIs fg go!"CompactHashCheck" false) ∗
+      monitorFeaturesOff fg) ∗
     -- (wal-link L2, 2026-11-17) no WAL purge (`purgeFile`: `MaxWALFiles = 0`; no example sets it,
     -- `notes/wal-link-scope.md` C7)
     srvCfgFieldAddr s go!"MaxWALFiles" ↦□ (W64 0))

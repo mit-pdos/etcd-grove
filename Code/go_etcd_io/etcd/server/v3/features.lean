@@ -22,6 +22,9 @@ end pkg_id
 
 namespace go_etcd_io.etcd.server.v3.features
 
+@[reducible] noncomputable def AutoPromoteLearners [GooseExts] [GoGlobalContext] : val :=
+  #(go!"AutoPromoteLearners")
+
 @[reducible] noncomputable def StopGRPCServiceOnDefrag [GooseExts] [GoGlobalContext] : val :=
   #(go!"StopGRPCServiceOnDefrag")
 
@@ -58,7 +61,7 @@ noncomputable def DefaultEtcdServerFeatureGates [GooseExts] [GoGlobalContext] : 
 noncomputable def NewDefaultServerFeatureGate [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/features.NewDefaultServerFeatureGate"
 
-/-- go: etcd_features.go:112:6 -/
+/-- go: etcd_features.go:118:6 -/
 noncomputable def NewDefaultServerFeatureGate.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "name"
   (Lam "lg"
@@ -109,37 +112,40 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$k0" (Val StopGRPCServiceOnDefrag)
+  (Let "$r0" (Let "$k0" (Val AutoPromoteLearners)
   (Let "$v1" (Val #false)
   (Let "$v2" (Val #(go!"ALPHA"))
-  (Let "$k3" (Val InitialCorruptCheck)
+  (Let "$k3" (Val StopGRPCServiceOnDefrag)
   (Let "$v4" (Val #false)
   (Let "$v5" (Val #(go!"ALPHA"))
-  (Let "$k6" (Val CompactHashCheck)
+  (Let "$k6" (Val InitialCorruptCheck)
   (Let "$v7" (Val #false)
   (Let "$v8" (Val #(go!"ALPHA"))
-  (Let "$k9" (Val TxnModeWriteWithSharedBuffer)
-  (Let "$v10" (Val #true)
-  (Let "$v11" (Val #(go!"BETA"))
-  (Let "$k12" (Val LeaseCheckpoint)
-  (Let "$v13" (Val #false)
-  (Let "$v14" (Val #(go!"ALPHA"))
-  (Let "$k15" (Val LeaseCheckpointPersist)
+  (Let "$k9" (Val CompactHashCheck)
+  (Let "$v10" (Val #false)
+  (Let "$v11" (Val #(go!"ALPHA"))
+  (Let "$k12" (Val TxnModeWriteWithSharedBuffer)
+  (Let "$v13" (Val #true)
+  (Let "$v14" (Val #(go!"BETA"))
+  (Let "$k15" (Val LeaseCheckpoint)
   (Let "$v16" (Val #false)
   (Let "$v17" (Val #(go!"ALPHA"))
-  (Let "$k18" (Val SetMemberLocalAddr)
+  (Let "$k18" (Val LeaseCheckpointPersist)
   (Let "$v19" (Val #false)
   (Let "$v20" (Val #(go!"ALPHA"))
-  (Let "$k21" (Val FastLeaseKeepAlive)
-  (Let "$v22" (Val #true)
-  (Let "$v23" (Val #(go!"BETA"))
-  (Let "$k24" (Val PriorityRequest)
-  (Let "$v25" (Val #false)
-  (Let "$v26" (Val #(go!"ALPHA"))
-  (Let "$k27" (Val NonBlockingDefrag)
-  (Let "$v28" (Val #true)
-  (Let "$v29" (Val #(go!"BETA"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec.ty)))) (LiteralValue [(KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k0"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v1"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v2")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k3"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v4"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v5")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k6"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v7"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v8")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k9"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v10"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v11")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k12"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v13"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v14")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k15"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v16"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v17")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k18"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v19"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v20")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k21"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v22"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v23")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k24"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v25"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v26")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k27"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v28"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v29")))]))]))))))))))))))))))))))))))))))))
+  (Let "$k21" (Val SetMemberLocalAddr)
+  (Let "$v22" (Val #false)
+  (Let "$v23" (Val #(go!"ALPHA"))
+  (Let "$k24" (Val FastLeaseKeepAlive)
+  (Let "$v25" (Val #true)
+  (Let "$v26" (Val #(go!"BETA"))
+  (Let "$k27" (Val PriorityRequest)
+  (Let "$v28" (Val #false)
+  (Let "$v29" (Val #(go!"ALPHA"))
+  (Let "$k30" (Val NonBlockingDefrag)
+  (Let "$v31" (Val #true)
+  (Let "$v32" (Val #(go!"BETA"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec.ty)))) (LiteralValue [(KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k0"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v1"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v2")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k3"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v4"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v5")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k6"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v7"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v8")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k9"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v10"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v11")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k12"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v13"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v14")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k15"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v16"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v17")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k18"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v19"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v20")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k21"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v22"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v23")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k24"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v25"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v26")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k27"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v28"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v29")))])), (KeyedElement (some (KeyExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty (Var "$k30"))) (ElementLiteralValue [(KeyedElement (some (KeyField go!"Default")) (ElementExpression go.bool (Var "$v31"))), (KeyedElement (some (KeyField go!"PreRelease")) (ElementExpression _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.prerelease.ty (Var "$v32")))]))])))))))))))))))))))))))))))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.MapType _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.Feature.ty _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr DefaultEtcdServerFeatureGates))) (Val #())) (Var "$r0")))))))
   (App (Val doExecute)
