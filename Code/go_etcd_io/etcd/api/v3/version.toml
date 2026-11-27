@@ -14,7 +14,9 @@ translate = ["!*", "MinClusterVersion", "Version", "APIVersion", "GitSHA",
   "Cluster",
   # (prove-ps2-initfuncs, 2026-11-22) the `init` function setting `APIVersion` (`NewVersion(Version)`,
   # then `Sprintf("%d.%d", Major, Minor)`): until then the trust-boundary axiom `initFuncsOk`
-  "init.0"]
+  "init.0",
+  # (pr-nocrash etcd#22261) `VersionForPeer`, added by the PR, called by rafthttp
+  "VersionForPeer"]
 imports = ["!*", "github.com/Masterminds/semver/v3", "fmt", "strings"]
 
 # translate the definitions of all type declarations goose supports
