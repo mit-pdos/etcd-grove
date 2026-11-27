@@ -1177,6 +1177,10 @@ func (s *EtcdServer) applySnapshot(ep *etcdProgress, toApply *toApply) {
 	ep.memorySnapshotIndex = ep.appliedi
 	ep.confState = toApply.snapshot.Metadata.ConfState
 	ep.replayConf = nil // subsequent images belong to the newly installed backend
+	// Proposals are admitted against appliedIndex. Leaving it at the
+	// pre-snapshot value rejects them until a later entry is applied.
+	s.setAppliedIndex(ep.appliedi)
+	s.setTerm(ep.appliedt)
 
 	// As the backend and the alarms changed, we need to re-bootstrap Appliers.
 	s.uberApply = s.NewUberApplier()
