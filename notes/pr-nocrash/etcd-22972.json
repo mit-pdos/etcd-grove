@@ -1,0 +1,22 @@
+{
+  "pr": 22972,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22972",
+  "fork_branch": "pr-22972-nocrash-goose-lean",
+  "start_utc": "2026-11-27T16:41:25Z",
+  "end_utc": "2026-11-27T17:10:05Z",
+  "vm_builds": 4,
+  "vm_build_seconds": 1568,
+  "go_conflicts": 0,
+  "lean_files_changed": 1,
+  "lean_lines_added": 6,
+  "lean_lines_removed": 1,
+  "generated_lines_added": 20,
+  "generated_lines_removed": 13,
+  "functions_reproved": ["traceutil.Trace.InsertStep"],
+  "spec_changes": [],
+  "axioms_rereviewed": [],
+  "new_axioms": [],
+  "theorem_axioms_unchanged": true,
+  "summary": "PR adds  to Trace.InsertStep. Applied cleanly to the fork, retranslated (one file). The proof gained one wp_if_destruct whose taken branch contradicts the spec's premise 0 <= at; spec unchanged, no caller touched. Full lake build green, etcd-dist collection check passes (142 axioms, 0 sorries), statement byte-identical."
+}
