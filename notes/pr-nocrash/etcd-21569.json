@@ -1,0 +1,20 @@
+{
+  "pr": 21569,
+  "outcome": "no-proof-change",
+  "branch": "pr-nocrash/etcd-21569",
+  "fork_branch": "pr-21569-nocrash-goose-lean",
+  "start_utc": "2026-11-27T19:28:42Z",
+  "end_utc": "2026-11-27T20:20:00Z",
+  "vm_builds": 1,
+  "vm_build_seconds": 1814,
+  "lean_files_changed": 3,
+  "lean_lines_added": 17,
+  "lean_lines_removed": 15,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["snap.NewMessage.wp_proof: still true (ReadCloser is now rc itself: non-nil and Close-returning by io.rcCloseOk, streams by identity; TotalSize unchanged under the proto.Size resolution); docstrings updated"],
+  "functions_reproved": ["newSnapshotReaderCloser (proof unchanged over the new translation)"],
+  "spec_changes": [],
+  "summary": "PR drops snap.NewMessage's ExactReadCloser wrapper and renames newSnapshotReaderCloser's close error. The PR's rs.Size() does not compile with raft v3.7 raftpb (also at its own head); kept proto.Size(rs). Retranslated; full build green with no proof change; etcd-dist TCB check passes; NewMessage axiom re-reviewed, still true; docstrings updated."
+}

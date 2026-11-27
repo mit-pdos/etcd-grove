@@ -69,7 +69,7 @@ noncomputable def New [GooseExts] [GoGlobalContext] : GoString :=
     when the message sent is finished. true indicates the sent
     is successful.
 
-    go: message.go:53:19 -/
+    go: message.go:52:19 -/
 noncomputable def Message.CloseNotify.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -84,7 +84,7 @@ noncomputable def Message.CloseNotify.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.recvonly go.bool)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly go.bool)))) (Var "$res0"))))))
 
-/-- go: message.go:57:19 -/
+/-- go: message.go:56:19 -/
 noncomputable def Message.CloseWithError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "err"

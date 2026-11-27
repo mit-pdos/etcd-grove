@@ -7,9 +7,8 @@ these facts, which `NewMessage`'s axiom states) is the package's, so this states
 those reads give: the raft message `ml`, some size, not negative (`proto.Size(ml) + rcSize`, which does not overflow: `NewMessage`'s premise
 bounds `rcSize`, sweep repairs 1, S2; the
 snapshot's size; the sender adds it to a counter, whose `Add` panics on a negative), and the
-exact-size reader `NewMessage` wrapped
-around `rc` (`pioutil.NewExactReadCloser(rc, size)`), whose complete streams are `rc`'s (it returns
-`io.EOF` only with `rc`'s, every byte passed through; on a short or long stream an error) and
+reader `NewMessage` stored, `rc` itself (since etcd-io/etcd#21569; until then an exact-size wrapper
+around it, `pioutil.NewExactReadCloser(rc, size)`), whose complete streams are `rc`'s and
 whose `Close` (closing `rc`, the pipe's reader end: from any goroutine, concurrently with a `Read`,
 more than once) returns: true of every `msgIs` because only `NewMessage` makes it, of a reader whose
 `Close` returns (`io.rcCloseOk`, its premise; sweep repairs 1, S1, 2026-11-08). (Proved from `msgIs`'s definition since 2026-11-19.)

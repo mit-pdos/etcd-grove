@@ -24,25 +24,27 @@ variable [sem : go.Semantics]
 variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- **Trust boundary** (D22 S-h): `NewMessage(rs, rc, rcSize)` (`snap/message.go`) allocates a
-`Message{Message: rs, ReadCloser: ioutil.NewExactReadCloser(rc, rcSize), TotalSize:
-int64(proto.Size(rs)) + rcSize, closeC: make(chan bool, 1)}`: `proto.Size` only reads `rs`
-(read-only for good), the exact-size wrapper only records `rc` and the size, and the fields are
+`Message{Message: rs, ReadCloser: rc, TotalSize: int64(proto.Size(rs)) + rcSize, closeC: make(chan
+bool, 1)}` (since etcd-io/etcd#21569, re-reviewed 2026-11-27: `rc` itself, no longer wrapped in
+`ioutil.NewExactReadCloser(rc, rcSize)`; the stated post holds a fortiori, the reader field being `rc`,
+non-nil by `io.rcCloseOk`, whose streams are `rc`'s by the identity): `proto.Size` only reads `rs`
+(read-only for good), and the fields are
 written once here; `rc`'s `Close` returns (`io.rcCloseOk`, the premise; sweep repairs 1, S1), so the
-wrapper's `Close` and `CloseWithError` return; (S2) `TotalSize = int64(proto.Size(rs)) + rcSize`
+reader field's `Close` and `CloseWithError` return; (S2) `TotalSize = int64(proto.Size(rs)) + rcSize`
 does not overflow, so it is not negative (what `fields` states): `rcSize < 2^62` (the premise) and
 `proto.Size(rs) < 2^62` (an assumption of this axiom: the wire size of a raft message held in memory;
 etcd's merged message is a `MsgSnap` with an empty snapshot `Data`, 16-67 bytes measured,
 `notes/axiom-review/snap-stream.md`); `closeC` is fresh, sent on only by the message's `CloseWithError` (the
 transport's, once a send ends) and received from by `CloseNotify`'s callers, the values carrying
 nothing the proof reads. `msgIs` records that `m` is this message of `rs` and `rc` (the transport
-streams `rc` through the wrapper); since 2026-11-19 it is defined (`msgRO`, `Proof/.../snap/Defs.lean`):
-the fields read-only, `TotalSize` not negative, the wrapper's streams `rc`'s and its `Close`
+streams `rc`); since 2026-11-19 it is defined (`msgRO`, `Proof/.../snap/Defs.lean`):
+the fields read-only, `TotalSize` not negative, the reader field's streams `rc`'s and its `Close`
 returning, and `closeC`'s `isChanBag` at `True` (what the `fields` axiom stated until then; this
 one is now the one place those facts are assumed); since 2026-11-20 (prove-grpcsmall, to prove the
 promoted `GetTo`) also `rs`'s read-only content, the precondition's persistent `msgOwn rs □ st`
-handed back. What would discharge it: translating `snap/message.go` (with
-`snap.Message` a translated struct: its imports, `io` and raftpb, in `snap.toml`) and
-`ioutil.NewExactReadCloser`, over a spec of `proto.Size` of a raft message. -/
+handed back. What would discharge it: translating `snap/message.go`'s `NewMessage` (with
+`snap.Message` a translated struct: its imports, `io` and raftpb, in `snap.toml`), over a spec of
+`proto.Size` of a raft message. -/
 axiom snap.NewMessage.wp_proof : snap.NewMessage.spec (GF := GF) (hG := hG)
 
 end proof

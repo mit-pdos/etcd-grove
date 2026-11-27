@@ -21,7 +21,7 @@ its trust-boundary specs. Lean-first (no Rocq counterpart).
   (`snapDirInv`, `Proof/.../rafthttp/Net.lean`). Until then `snapDirIs p γd` over the opaque
   `snapDirIsRO`, a right only `bootOk` gave.
 * `msgIs m ml rc` (persistent; D22 S-i): `m` is a `*snap.Message` (`snap.NewMessage(ml, rc,
-  size)`: the raft message `ml`, the reader `rc` wrapped in an exact-size reader, the total size
+  size)`: the raft message `ml`, the reader `rc` (until etcd-io/etcd#21569 wrapped in an exact-size reader), the total size
   and the one-slot `closeC` channel), its fields read-only for good (`NewMessage` writes them
   once; `CloseWithError` reads the reader and sends on `closeC`, `CloseNotify` reads `closeC`). An
   predicate of the fields (`msgRO`; opaque until 2026-11-19, when `snap.Message`'s
@@ -210,8 +210,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- `m`'s fields, read-only (see the file header; opaque until 2026-11-19, when `CloseWithError` was
-translated and proved): the raft message `ml`; the total size, not negative; the reader, an
-exact-size wrapper whose complete streams are `rc`'s and whose `Close` returns; `closeC`, a
+translated and proved): the raft message `ml`; the total size, not negative; the reader (`rc`
+itself since etcd-io/etcd#21569, until then an exact-size wrapper), whose complete streams are `rc`'s
+and whose `Close` returns; `closeC`, a
 channel of booleans whose receives carry nothing (`isChanBag` at `True`); and (prove-grpcsmall,
 2026-11-20) the raft message `ml` itself, read-only at some content (`NewMessage`'s read-only
 argument, which the promoted getters read). `NewMessage` makes it
