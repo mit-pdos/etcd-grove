@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__unsafeGet
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__unsafeVisit
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex__get
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ReadLemmas
+public import Perennial.Proof.bytes.Link
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -387,7 +388,13 @@ theorem mvcc.treeIndex.Range.wp_proof
               wp_auto
               wp_apply wp_slice_append $$ [$Hmsl $Hmcap $Hsl2] as %modifies' ⟨Hmsl, Hmcap, -⟩
               (try wp_auto)
-              wp_apply wp_slice_literal (l := [zks])
+              -- `bytes.Clone(ki.key)` (etcd-io/etcd#22886): a fresh copy, made read-only
+              ihave #Hbytes : isPkgInit (PROP := IProp GF) pkg_id.bytes $$ []
+              · iPkgInit
+              wp_apply bytes.wp_Clone $$ [$Hzks] as %zks' ⟨-, Hzks', -⟩
+              imod ownSlice_persist _ _ _ $$ Hzks' with #Hzks'
+              (try wp_auto)
+              wp_apply wp_slice_literal (l := [zks'])
               isplitr
               · ipureintro; rfl
               iintro %sl3 ⟨Hsl3, -⟩
@@ -425,7 +432,7 @@ theorem mvcc.treeIndex.Range.wp_proof
               simp only [List.map_cons, List.map_nil]
               iframe Hkeys Hmod Hcre Hver Htot Hmsl Hmcap Hcsl Hccap Hvsl Hvcap
               isplitl [Hksl Hkcap]
-              · iapply (mvcc.ownKeys_snoc keys' kss _ Hkslen zks z.2.1) $$ Hzip Hksl Hkcap Hzks
+              · iapply (mvcc.ownKeys_snoc keys' kss _ Hkslen zks' z.2.1) $$ Hzip Hksl Hkcap Hzks'
               ipureintro
               refine ⟨by subst Htot; word, ?_⟩
               rw [List.map_append, Hcl]; rfl
