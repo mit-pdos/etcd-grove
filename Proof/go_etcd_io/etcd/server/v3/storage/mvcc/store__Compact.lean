@@ -49,6 +49,8 @@ theorem mvcc.store.Compact.core_proof
   ihave #Htu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil $$ []
   · iPkgInit
   (try wp_auto)
+  -- `defer s.mu.Unlock()` (etcd#22986: `s.mu` held across the job's scheduling)
+  wp_apply wp_with_defer as %defer defer
   wp_apply +noauto sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hwl, HmuP⟩
   wp_auto_lc 1
   imod (lc_fupd_elim_later (E := ⊤) (P := mvcc.muInv s γ 1)) $$ Hlc1 HmuP with HmuP
@@ -81,13 +83,14 @@ theorem mvcc.store.Compact.core_proof
     ⟨⟨%Hch, %Hprev⟩, ⟨%ef, #Hef, %Herr⟩, Hmu, Hright, HPre, HFfr, HXB⟩)
   · subst Herr
     (try wp_auto)
-    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hmu Hwr]
-    · inext; iunfold mvcc.muInv; iexists (sint.Z rev); iframe Hwr; iexact Hmu
-    (try wp_auto)
     icases mvcc.compactRightR_take s γ (sint.Z rev) $$ Hright with ⟨%o', Hfs, Hq, Hrclose⟩
     wp_apply (h3 s γ trace rev prev pcc te mvcc.q8 o' htr) $$ [$Hjob $Hq $Htrc $Hfs]
       as %ch' ⟨#Hch', Hq, Htrc, Hfs⟩
     ihave Hright := Hrclose $$ Hfs Hq
+    (try wp_auto)
+    -- the deferred `s.mu.Unlock()`, once the job is scheduled
+    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hmu Hwr]
+    · inext; iunfold mvcc.muInv; iexists (sint.Z rev); iframe Hwr; iexact Hmu
     (try wp_auto)
     iapply HΦ
     iframe Htrc HRTok Hback HS
