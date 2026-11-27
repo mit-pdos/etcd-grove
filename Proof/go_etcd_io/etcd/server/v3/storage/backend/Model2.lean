@@ -91,6 +91,18 @@ def ovB (BT : GMap GoString w64) (B : GMap w64 (List Ent)) (base : VFun) : VFun 
 def agreeOff (HB : GoString → Bool) (f g : VFun) : Prop :=
   ∀ n, HB n = false → ∀ k, f n k = g n k
 
+/-- **Two views agree off the hook's buckets, but for a safe-range bucket's keys the first lacks**
+(etcd-io/etcd#21982, 2026-11-27): the compaction's deletes (`UnsafeDeleteForCompaction`) count as no
+pending delete, so an `Unlock` after them need not commit, and the writer's contents then lack keys of
+the safe-range bucket the readers still see, until the next commit. -/
+def agreeSB (P : BParams) (W : GMap w64 (List Ent)) (f g : VFun) : Prop :=
+  ∀ n, P.HB n = false → ∀ k, f n k = g n k ∨
+    (P.SB n = true ∧ f n k = none ∧ (P.BT.lookup n).bind (fun i => lastVal (bkOf W i) k) = none)
+
+theorem agreeSB_of_agreeOff {P : BParams} {W : GMap w64 (List Ent)} {f g : VFun}
+    (h : agreeOff P.HB f g) : agreeSB P W f g :=
+  fun n hn k => Or.inl (h n hn k)
+
 /-- The batch lock's ghost counters of a state (`bgOk`): `k` paid commits and `c` commits since
 the last write-back, `p0` the pending count at the last write-back, `e` the hook's leftovers moved
 into the read buffer since the last commit. Ghost data: the session's operations and the hook keep
@@ -326,7 +338,7 @@ def sessWf (P : BParams) (st : BSess) : Prop :=
   0 ≤ sint.Z st.pend ∧ sint.Z st.pend < 2 ^ 58 ∧ 0 ≤ sint.Z st.ndel ∧
   sint.Z st.ndel ≤ sint.Z st.pend ∧
   (st.pend = W64 0 → ∀ i, bkOf st.R.bks i = []) ∧
-  (st.ndel = W64 0 → agreeOff P.HB (dget st.S) (ovB P.BT st.W.bks (viewOf P st))) ∧
+  (st.ndel = W64 0 → agreeSB P st.W.bks (dget st.S) (ovB P.BT st.W.bks (viewOf P st))) ∧
   safeSt P st ∧
   -- (backend-snapshot B2, 2026-11-20) nothing pending, the writer's contents are the committed data
   -- (every write counts in `pending`: `backend.Snapshot`'s own `Commit` arms its observation
@@ -366,9 +378,12 @@ def rbClean (P : BParams) (R : RBuf) : Prop :=
 buckets, as the readers' view, and the write buffer is empty off them (so the write-back leaves
 the view as it is). A session that only put in, or deleted from, the hook's buckets has it (and
 any `freeOk` state: `viewSame_of_freeOk`); a delete pending is allowed (the `Unlock` then
-commits, which changes no `vData`). -/
+commits, which changes no `vData`). (etcd-io/etcd#21982, 2026-11-27) Up to keys of a safe-range
+bucket the writer's contents lack: the compaction's deletes not committed yet (`agreeSB`), which the
+readers still see. -/
 def viewSame (P : BParams) (st : BSess) : Prop :=
-  vData P (st.C, st.R) = sData P st.S ∧
+  (∀ nk, (sData P st.S).lookup nk = (vData P (st.C, st.R)).lookup nk ∨
+    (P.SB nk.1 = true ∧ (sData P st.S).lookup nk = none)) ∧
   ∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = []
 
 /-- The write buffer has nothing for bucket `n`. -/
@@ -448,6 +463,11 @@ def BSess.del (st : BSess) (bi : BucketInfo) (k : GoString) (cl : Bool := false)
               | none => st.dl,
             tk := tkSet st.tk bi.name .del,
             cw := if cl then cwAdd st.cw bi.name else st.cw }
+
+/-- `UnsafeDeleteForCompaction(bucket, k)` (etcd-io/etcd#21982): the delete of `UnsafeDelete`, counted as no
+pending delete (`batchTxBuffered` leaves `pendingDeleteOperations`): one more pending operation. -/
+def BSess.delC (st : BSess) (bi : BucketInfo) (k : GoString) (cl : Bool := false) : BSess :=
+  { st.del bi k cl with ndel := st.ndel }
 
 /-- `UnsafeCreateBucket(bucket)`: the bucket, empty if it was absent. -/
 def BSess.create (st : BSess) (bi : BucketInfo) : BSess :=

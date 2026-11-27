@@ -237,28 +237,21 @@ leaves the logical view if the readers could see it; a key already compacted sta
 (Question 2's Draft had the extra condition "in a safe-range bucket" (`P.SB`), redundant: review
 round 11, R11-5.) -/
 def relog (P : BParams) (L : GMap (GoString × GoString) GoString) (st : BSess) : GMap (GoString × GoString) GoString :=
-  sData P st.S ∪ GMap.filter (fun nk _ => decide ((vData P (st.C, st.R)).lookup nk = none)) L
+  sData P st.S ∪ GMap.filter (fun nk _ => decide ((vData P (st.C, st.R)).lookup nk = none ∨ P.SB nk.1 = true)) L
 
+/-- (etcd-io/etcd#21982, 2026-11-27) `relog` keeps every safe-range entry of `L` the writer's contents
+lack: the compaction's deletes, committed or not (an `Unlock` after them need not commit, so the
+readers may still see them), stay in the logical view. -/
 theorem relog_lookup (P : BParams) (L : GMap (GoString × GoString) GoString) (st : BSess) (nk : GoString × GoString) :
     (relog P L st).lookup nk =
       ((sData P st.S).lookup nk).or
-        (if (vData P (st.C, st.R)).lookup nk = none then L.lookup nk else none) := by
+        (if (vData P (st.C, st.R)).lookup nk = none ∨ P.SB nk.1 = true then L.lookup nk else none) := by
   unfold relog
   show ((sData P st.S).lookup nk).or ((L.lookup nk).filter _) = _
   congr 1
   cases hL : L.lookup nk <;>
-    by_cases h : (vData P (st.C, st.R)).lookup nk = none <;>
+    by_cases h : (vData P (st.C, st.R)).lookup nk = none ∨ P.SB nk.1 = true <;>
     simp_all [Option.filter]
-
-/-- **With an exact logical view, `relog` is the writer's contents.** -/
-theorem relog_exact (P : BParams) (st : BSess) :
-    relog P (vData P (st.C, st.R)) st = sData P st.S := by
-  apply GMap.ext
-  intro nk
-  rw [relog_lookup]
-  by_cases h : (vData P (st.C, st.R)).lookup nk = none
-  · simp only [h, ↓reduceIte]; cases (sData P st.S).lookup nk <;> rfl
-  · simp only [h, ↓reduceIte]; cases (sData P st.S).lookup nk <;> rfl
 
 /-- `relog` reads only the writer's contents (through `sData`) and the readers' state (R12-2). -/
 theorem relog_congr (P : BParams) (L : GMap (GoString × GoString) GoString) {st st' : BSess}
@@ -266,16 +259,11 @@ theorem relog_congr (P : BParams) (L : GMap (GoString × GoString) GoString) {st
     relog P L st = relog P L st' := by
   unfold relog; rw [hS, hC, hR]
 
-/-- **The session deleted no safe-range entry the readers see** (the user's decision, 2026-11-04,
-probe M2: a put session's `Unlock`, which drops such an entry from the logical view, so that the
-deleted entries stay the logical view's). -/
-def sbKept (P : BParams) (st : BSess) : Prop :=
-  ∀ nk, P.SB nk.1 = true → (vData P (st.C, st.R)).lookup nk ≠ none → (sData P st.S).lookup nk ≠ none
-
-/-- **A put session's `Unlock` keeps the deleted entries' agreement**, the session having deleted
-no safe-range entry the readers see. -/
+/-- **A put session's `Unlock` keeps the deleted entries' agreement** (`relog` keeps the safe-range
+entries the writer's contents lack; until etcd-io/etcd#21982, 2026-11-27, it needed the session to
+have deleted no safe-range entry the readers see, `sbKept`). -/
 theorem dlsOk_relog {P : BParams} {st : BSess} {L : GMap (GoString × GoString) GoString}
-    (hk : sbKept P st) (h : dlsOk P st L) : dlsOk P st (relog P L st) := by
+    (h : dlsOk P st L) : dlsOk P st (relog P L st) := by
   refine ⟨fun nk h1 h2 hL hs => ?_, fun nk h1 h2 hx => ?_⟩
   · rw [relog_lookup, hs, Option.none_or] at hL
     split at hL
@@ -284,46 +272,8 @@ theorem dlsOk_relog {P : BParams} {st : BSess} {L : GMap (GoString × GoString) 
   · have hb := h.2 nk h1 h2 hx
     refine ⟨hb.1, ?_⟩
     rw [relog_lookup, hb.1, Option.none_or]
-    have hp : (vData P (st.C, st.R)).lookup nk = none := by
-      cases hq : (vData P (st.C, st.R)).lookup nk with
-      | none => rfl
-      | some w => exact absurd hb.1 (hk nk h1 (by rw [hq]; simp))
-    simp only [hp, ↓reduceIte]
+    simp only [h1, or_true, ↓reduceIte]
     exact hb.2
-
-/-- A session with no delete pending deleted nothing the readers see (its writer's contents are the
-readers' view under its write buffer, `sessWf`). -/
-theorem sbKept_of_ndel0 {P : BParams} {st : BSess} (hwf : sessWf P st) (h0 : st.ndel = W64 0) :
-    sbKept P st := by
-  intro nk _ hp
-  have hag := hwf.2.2.2.2.2.2.2.2.2.1 h0
-  have hv : (vData P (st.C, st.R)).lookup nk =
-      if P.HB nk.1 then none else vOf P (st.C, st.R) nk.1 nk.2 := rfl
-  rw [hv] at hp
-  rw [sData_lookupD]
-  cases hb : P.HB nk.1
-  · simp only [hb, Bool.false_eq_true, ↓reduceIte] at hp ⊢
-    rw [hag nk.1 hb nk.2]
-    unfold ovB
-    intro hc
-    have := Option.or_eq_none_iff.1 hc
-    exact hp this.2
-  · simp [hb] at hp
-
-/-- A delete in a hook's bucket keeps the readers' view's safe-range entries in the writer's
-contents. -/
-theorem sbKept_del_hook {P : BParams} {st : BSess} {bi : BucketInfo} {k : GoString}
-    (hb : P.HB bi.name = true) (h : sbKept P st) : sbKept P (st.del bi k) := by
-  intro nk h1 hp
-  have hp' : (vData P (st.C, st.R)).lookup nk ≠ none := hp
-  rw [sData_del_lookup]
-  split
-  · rename_i he
-    have hv : (vData P (st.C, st.R)).lookup nk =
-        if P.HB nk.1 then none else vOf P (st.C, st.R) nk.1 nk.2 := rfl
-    rw [hv, he] at hp'
-    simp [hb] at hp'
-  · exact h nk h1 hp'
 
 /-- **A session's put is not of a deleted safe-range entry** when it is above every key of a
 client's view (out of the hook's window: the deleted entries are the logical view's). -/
@@ -344,15 +294,20 @@ theorem dl_not_of_above {P : BParams} {st : BSess} {vd : GMap (GoString × GoStr
 /-- **A session that changed nothing the readers see keeps the logical view**: if the writer's
 contents are the physical view and the physical view is included in `L`, `relog` is `L`. -/
 theorem relog_same (P : BParams) (L : GMap (GoString × GoString) GoString) (st : BSess)
-    (hs : sData P st.S = vData P (st.C, st.R))
+    (hs : ∀ nk, (sData P st.S).lookup nk = (vData P (st.C, st.R)).lookup nk ∨
+      (P.SB nk.1 = true ∧ (sData P st.S).lookup nk = none))
     (hsub : ∀ nk v, (vData P (st.C, st.R)).lookup nk = some v → L.lookup nk = some v) :
     relog P L st = L := by
   apply GMap.ext
   intro nk
-  rw [relog_lookup, hs]
-  cases h : (vData P (st.C, st.R)).lookup nk with
-  | none => simp
-  | some v => simp [hsub nk v h]
+  rw [relog_lookup]
+  rcases hs nk with hs | ⟨hsb, hs⟩
+  · rw [hs]
+    cases h : (vData P (st.C, st.R)).lookup nk with
+    | none => simp
+    | some v => simp [hsub nk v h]
+  · rw [hs]
+    simp [hsb]
 
 
 section preds
@@ -1156,6 +1111,103 @@ theorem thinV_refl (γ : BNames) (vd : VData) : ⊢ thinV (GF := GF) γ vd vd :=
   · iintro !> %nk %h
     exact absurd h.2 h.1
 
+/-- **Every deleted safe-range entry is registered as deletable** (persistent; etcd-io/etcd#21982,
+2026-11-27): the batch lock keeps it of its state's deleted entries (`dlR` of `st.dl`), which only a
+compaction delete (`UnsafeDeleteForCompaction`, with the key's registration) adds to. A commit then
+leaves the physical view thin of the logical one even when the deletes were not committed by the
+session that made them. -/
+def dlAll (γ : BNames) (P : BParams) (st : BSess) : IProp GF :=
+  iprop(□ ∀ nk, ⌜(dlR P st.dl).lookup nk ≠ none⌝ -∗ dlIs γ nk)
+
+instance dlAll_persistent (γ : BNames) (P : BParams) (st : BSess) :
+    Persistent (dlAll (GF := GF) γ P st) := by
+  unfold dlAll; infer_instance
+
+theorem dlAll_congr (γ : BNames) (P : BParams) {st st' : BSess} (h : dlR P st'.dl = dlR P st.dl) :
+    dlAll (GF := GF) γ P st ⊢ dlAll γ P st' := by
+  unfold dlAll; rw [h]
+
+/-- **The deleted entries a step adds are registered** (persistent; etcd-io/etcd#21982). -/
+def dlNew (γ : BNames) (P : BParams) (st st' : BSess) : IProp GF :=
+  iprop(□ ∀ nk, ⌜(dlR P st'.dl).lookup nk ≠ none ∧ (dlR P st.dl).lookup nk = none⌝ -∗ dlIs γ nk)
+
+instance dlNew_persistent (γ : BNames) (P : BParams) (st st' : BSess) :
+    Persistent (dlNew (GF := GF) γ P st st') := by
+  unfold dlNew; infer_instance
+
+theorem dlNew_of_eq (γ : BNames) (P : BParams) {st st' : BSess} (h : dlR P st'.dl = dlR P st.dl) :
+    ⊢ dlNew (GF := GF) γ P st st' := by
+  unfold dlNew
+  iintro !> %nk %hn
+  rw [h] at hn
+  exact absurd hn.2 hn.1
+
+theorem dlAll_step (γ : BNames) (P : BParams) (st st' : BSess) :
+    dlAll (GF := GF) γ P st ∗ dlNew γ P st st' ⊢ dlAll γ P st' := by
+  unfold dlAll dlNew
+  iintro ⟨#A, #N⟩ !> %nk %hn
+  by_cases h : (dlR P st.dl).lookup nk = none
+  · iapply N; ipureintro; exact ⟨hn, h⟩
+  · iapply A; ipureintro; exact h
+
+theorem dlAll_none (γ : BNames) (P : BParams) (st : BSess) (h : ∀ nk, (dlR P st.dl).lookup nk = none) :
+    ⊢ dlAll (GF := GF) γ P st := by
+  unfold dlAll
+  iintro !> %nk %hn
+  exact absurd (h nk) hn
+
+/-- **A deleting session's new physical view, off the safe-range buckets** (etcd-io/etcd#21982,
+2026-11-27; `Unlock`'s deleting branch): the writer's contents' entries are the readers', and an entry
+the readers see that the writer's contents lack, in a bucket that is not safe-range, is registered as
+deletable. On the safe-range buckets the batch lock knows the rest (`dlAll`: `thinV_of_thinVs`). -/
+def thinVs (γ : BNames) (P : BParams) (st : BSess) : IProp GF :=
+  iprop(⌜∀ nk v, (sData P st.S).lookup nk = some v → (vData P (st.C, st.R)).lookup nk = some v⌝ ∗
+    □ ∀ nk, ⌜P.SB nk.1 = false ∧ (vData P (st.C, st.R)).lookup nk ≠ none ∧
+      (sData P st.S).lookup nk = none⌝ -∗ dlIs γ nk)
+
+instance thinVs_persistent (γ : BNames) (P : BParams) (st : BSess) :
+    Persistent (thinVs (GF := GF) γ P st) := by
+  unfold thinVs; infer_instance
+
+/-- A thin view is thin off the safe-range buckets. -/
+theorem thinVs_of_thinV (γ : BNames) (P : BParams) (st : BSess) :
+    thinV (GF := GF) γ (sData P st.S) (vData P (st.C, st.R)) ⊢ thinVs γ P st := by
+  unfold thinV thinVs
+  iintro ⟨%H, #D⟩
+  isplitr
+  · ipureintro; exact H
+  · iintro !> %nk %h
+    iapply D
+    ipureintro; exact ⟨h.2.1, h.2.2⟩
+
+/-- **The deleting session's thinness, whole** (etcd-io/etcd#21982): off the safe-range buckets from
+`thinVs`; on them, an entry the readers see is the logical view `L`'s (`thinV` of the readers' view),
+one the writer's contents lack is a deleted one (`dlsOk`), so registered (`dlAll`). -/
+theorem thinV_of_thinVs (γ : BNames) (P : BParams) (st : BSess) (L : VData)
+    (hd : ∀ nk, P.SB nk.1 = true → P.HB nk.1 = false → L.lookup nk ≠ none →
+      (sData P st.S).lookup nk = none → st.dl.lookup nk ≠ none) :
+    thinVs (GF := GF) γ P st ∗ thinV γ (vData P (st.C, st.R)) L ∗ dlAll γ P st ⊢
+      thinV γ (sData P st.S) (vData P (st.C, st.R)) := by
+  unfold thinVs thinV dlAll
+  iintro ⟨⟨%H, #D⟩, ⟨%HL, -⟩, #A⟩
+  isplitr
+  · ipureintro; exact H
+  · iintro !> %nk %h
+    cases hsb : P.SB nk.1
+    · iapply D; ipureintro; exact ⟨hsb, h⟩
+    · iapply A
+      ipureintro
+      have hHB : P.HB nk.1 = false := by
+        cases hh : P.HB nk.1
+        · rfl
+        · exfalso; apply h.1; simp [vData, hh]
+      obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.1 h.1
+      have hx := hd nk hsb hHB (by rw [HL nk v hv]; simp) h.2
+      simp only [dlR, GMap.lookup_filter]
+      cases hl : st.dl.lookup nk with
+      | none => exact absurd hl hx
+      | some w => simp [hsb, hHB]
+
 /-- **A cached read buffer reads thin of the logical view** (3.2; Draft): the cached copies of the states up to `idx` at the current version read thin of the
 logical view `L` (until the stage: "exactly as the current state"; now (a tombstone put and compacted within one commit interval: a
 reader of the cached buffer may still see the deleted key, which it never looks up). -/
@@ -1361,13 +1413,13 @@ def batchPhys (γ : BNames) (b t db : Loc) (st : BSess) : IProp GF :=
 view `L`, the physical view thin of it (`viewQ`). Exact is the instance `L = vData P (st.C, st.R)`
 (`batchViewQ_of_exact`). -/
 def batchViewQ (γ : BNames) (P : BParams) (st : BSess) : IProp GF :=
-  iprop(∃ L : VData, viewQ γ (1 : Qp).half.half (vData P (st.C, st.R)) L ∗ ⌜dlsW P st L⌝)
+  iprop(∃ L : VData, viewQ γ (1 : Qp).half.half (vData P (st.C, st.R)) L ∗ ⌜dlsW P st L⌝ ∗ dlAll γ P st)
 
 /-- **The batch lock's quarter in an `Unlock`'s commit window** (`batchGhostW`): the deleted
 entries missing from the writer's contents only (the quarter is at the exact new physical view,
 of which they are not; the commit's close moves it to the session's logical view). -/
 def batchViewQ0 (γ : BNames) (P : BParams) (st : BSess) : IProp GF :=
-  iprop(∃ L : VData, viewQ γ (1 : Qp).half.half (vData P (st.C, st.R)) L ∗ ⌜dlsS P st⌝)
+  iprop(∃ L : VData, viewQ γ (1 : Qp).half.half (vData P (st.C, st.R)) L ∗ ⌜dlsS P st⌝ ∗ dlAll γ P st)
 
 /-- **The buffers fit `m`** (2026-11-22, `notes/step-bounds-plan.md`, step 2, option D): each bucket's
 read and write buffers hold at most `m` entries together. -/
@@ -1464,32 +1516,65 @@ theorem thinV_trans (γ : BNames) (a b c : VData) :
 
 /-- **A put session keeps the physical view thin of the logical one**: the new physical view
 `sData P st.S` is thin of `relog P L st` whenever the old physical view was thin of `L`. -/
-theorem thinV_relog (γ : BNames) (P : BParams) (L : VData) (st : BSess) :
-    thinV (GF := GF) γ (vData P (st.C, st.R)) L ⊢ thinV γ (sData P st.S) (relog P L st) := by
+theorem thinV_relog (γ : BNames) (P : BParams) (L : VData) (st : BSess)
+    (hd : ∀ nk, P.SB nk.1 = true → P.HB nk.1 = false → L.lookup nk ≠ none →
+      (sData P st.S).lookup nk = none → st.dl.lookup nk ≠ none) :
+    thinV (GF := GF) γ (vData P (st.C, st.R)) L ∗ dlAll γ P st ⊢ thinV γ (sData P st.S) (relog P L st) := by
   iunfold thinV
-  iintro ⟨-, #D⟩
+  iunfold dlAll
+  iintro ⟨⟨-, #D⟩, #A⟩
   isplitr
   · ipureintro; intro nk v h; rw [relog_lookup, h]; rfl
   · iintro !> %nk %h
     obtain ⟨h1, h2⟩ := h
     rw [relog_lookup, h2] at h1
     by_cases hc : (vData P (st.C, st.R)).lookup nk = none
-    · simp only [hc, ↓reduceIte] at h1
+    · simp only [hc, true_or, ↓reduceIte] at h1
       iapply D
       ipureintro
       exact ⟨by simpa using h1, hc⟩
-    · simp only [hc, ↓reduceIte] at h1; exact absurd rfl h1
+    · by_cases hsb : P.SB nk.1 = true
+      · -- (etcd-io/etcd#21982) a safe-range entry the readers see, the writer's contents lack: a
+        -- deleted one (`dlsOk`), so registered
+        simp only [hc, hsb, or_true, ↓reduceIte, Option.none_or] at h1
+        iapply A
+        ipureintro
+        have hHB : P.HB nk.1 = false := by
+          cases hh : P.HB nk.1
+          · rfl
+          · exfalso; apply hc; simp [vData, hh]
+        have hx := hd nk hsb hHB h1 h2
+        simp only [dlR, GMap.lookup_filter]
+        cases hl : st.dl.lookup nk with
+        | none => exact absurd hl hx
+        | some w => simp [hsb, hHB]
+      · simp only [hc, hsb, or_false, ↓reduceIte] at h1; exact absurd rfl h1
 
 /-- Today's exact quarter is an instance of the batch lock's logical quarter. -/
 theorem batchViewQ_of_exact (γ : BNames) (P : BParams) (st : BSess)
-    (hd : dlsW P st (vData P (st.C, st.R))) :
+    (hd : dlsW P st (vData P (st.C, st.R))) (h0 : ∀ nk, (dlR P st.dl).lookup nk = none) :
     ghostVar (GF := GF) γ.view (1 : Qp).half.half (vData P (st.C, st.R)) ⊢ batchViewQ γ P st := by
   unfold batchViewQ
   iintro H
   iexists vData P (st.C, st.R)
   isplitl
   · iapply viewQ_exact $$ H
+  isplitr
   · ipureintro; exact hd
+  · iapply dlAll_none γ P st h0
+
+/-- The batch lock's quarter knows its deleted entries registered (`dlAll`, etcd-io/etcd#21982). -/
+theorem batchViewQ_dlAll (γ : BNames) (P : BParams) (st : BSess) :
+    batchViewQ (GF := GF) γ P st ⊢ batchViewQ γ P st ∗ dlAll γ P st := by
+  unfold batchViewQ
+  iintro ⟨%L, Hq, %Hd, #Hda⟩
+  isplitl
+  · iexists L
+    iframe Hq
+    isplitr
+    · ipureintro; exact Hd
+    · iexact Hda
+  · iexact Hda
 
 /-- **The clients' view is the logical one** (agreement of the shares of `γ.view`): the batch
 lock's physical view is thin of what a client holds. -/
@@ -1497,12 +1582,15 @@ theorem batchViewQ_bView (γ : BNames) (P : BParams) (st : BSess) (q : Qp) (vd :
     batchViewQ (GF := GF) γ P st ∗ bView γ q vd ⊢
       batchViewQ γ P st ∗ bView γ q vd ∗ thinV γ (vData P (st.C, st.R)) vd := by
   unfold batchViewQ bView bViewC viewQ
-  iintro ⟨⟨%L, ⟨Hq, #Ht⟩, %Hd⟩, ⟨%c, Hv, Hc, Hl⟩⟩
+  iintro ⟨⟨%L, ⟨Hq, #Ht⟩, %Hd, #Hda⟩, ⟨%c, Hv, Hc, Hl⟩⟩
   icombine Hq Hv gives %Heq
   obtain ⟨-, rfl⟩ := Heq
   iframe Hc Hl Hv
   isplitl [Hq]
-  · iexists _; iframe Hq; iframe #; ipureintro; exact Hd
+  · iexists _; iframe Hq Ht
+    isplitr
+    · ipureintro; exact Hd
+    · iexact Hda
   iframe #
 
 /-- **The deleted entries agree with a client's view** (the logical view is the clients'). -/
@@ -1510,12 +1598,15 @@ theorem batchViewQ_bView_dl (γ : BNames) (P : BParams) (st : BSess) (q : Qp) (v
     batchViewQ (GF := GF) γ P st ∗ bView γ q vd ⊢
       batchViewQ γ P st ∗ bView γ q vd ∗ ⌜dlsW P st vd⌝ := by
   unfold batchViewQ bView bViewC viewQ
-  iintro ⟨⟨%L, ⟨Hq, #Ht⟩, %Hd⟩, ⟨%c, Hv, Hc, Hl⟩⟩
+  iintro ⟨⟨%L, ⟨Hq, #Ht⟩, %Hd, #Hda⟩, ⟨%c, Hv, Hc, Hl⟩⟩
   icombine Hq Hv gives %Heq
   obtain ⟨-, rfl⟩ := Heq
   iframe Hc Hl Hv
   isplitl [Hq]
-  · iexists _; iframe Hq; iframe #; ipureintro; exact Hd
+  · iexists _; iframe Hq Ht
+    isplitr
+    · ipureintro; exact Hd
+    · iexact Hda
   ipureintro; exact Hd
 
 /-- **The deleted safe-range entries are the clients' view's** (the user's decision, 2026-11-04,
@@ -1526,12 +1617,15 @@ theorem batchViewQ_dl (γ : BNames) (P : BParams) (st : BSess) (q : Qp) (vd : VD
         ⌜st.cnt.hw = false → ∀ nk, P.SB nk.1 = true → P.HB nk.1 = false → st.dl.lookup nk ≠ none →
           vd.lookup nk ≠ none⌝ := by
   unfold batchViewQ bView bViewC viewQ
-  iintro ⟨⟨%L, ⟨Hq, #Ht⟩, %Hd⟩, ⟨%c, Hv, Hc, Hl⟩⟩
+  iintro ⟨⟨%L, ⟨Hq, #Ht⟩, %Hd, #Hda⟩, ⟨%c, Hv, Hc, Hl⟩⟩
   icombine Hq Hv gives %Heq
   obtain ⟨-, rfl⟩ := Heq
   iframe Hc Hl Hv
   isplitl [Hq]
-  · iexists _; iframe Hq; iframe #; ipureintro; exact Hd
+  · iexists _; iframe Hq Ht
+    isplitr
+    · ipureintro; exact Hd
+    · iexact Hda
   ipureintro
   intro hh nk h1 h2 hx
   exact ((Hd.2.1 (Hd.2.2 hh)).2 nk h1 h2 hx).2
@@ -1554,12 +1648,48 @@ theorem batchLocked_thin (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (q :
 /-- **A no-change session is a deleting session with nothing deleted** (`viewSame`: the writer's
 contents are the physical view, no puts to the non-hook buckets). -/
 theorem viewSame_thin (γ : BNames) (P : BParams) (st : BSess) (h : viewSame P st) :
-    ⊢ thinV (GF := GF) γ (sData P st.S) (vData P (st.C, st.R)) ∗
+    ⊢ thinVs (GF := GF) γ P st ∗
       ⌜∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = []⌝ := by
-  rw [← h.1]
+  unfold thinVs
   isplitl
-  · iapply thinV_refl
+  · isplitr
+    · ipureintro
+      intro nk v hv
+      rcases h.1 nk with e | ⟨-, e⟩
+      · rw [← e]; exact hv
+      · rw [e] at hv; cases hv
+    · iintro !> %nk %hn
+      exfalso
+      rcases h.1 nk with e | ⟨e, -⟩
+      · exact hn.2.1 (by rw [← e]; exact hn.2.2)
+      · rw [e] at hn; cases hn.1
   · ipureintro; exact h.2
+
+/-- **A commit from a free state leaves the physical view thin of the old** (etcd-io/etcd#21982,
+2026-11-27): the writer's contents are the readers' view but for the safe-range keys they lack (the
+compaction's deletes not committed yet: `viewSame`), each a deleted entry the batch lock knows
+registered (`dlAll`; `thinV_of_thinVs`). What `Commit`, `CommitAndStop` and the `run` goroutine's
+commit hand `commit` (until then `thinV_refl`: the views were equal). -/
+theorem batchLocked_thinFree (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (c : Bool)
+    (hf : freeOk P st) :
+    batchLocked (GF := GF) γ P b st c ⊢
+      batchLocked γ P b st c ∗ thinV γ (sData P st.S) (vData P (st.C, st.R)) := by
+  unfold batchLocked batchLockedAt batchGhost batchGhostAt batchViewQ
+  iintro ⟨%t, %db, #Ht, Hown, Hph, ⟨⟨%L, Hq, %Hd, #Hda⟩, Hrest⟩, %Hwf⟩
+  iunfold viewQ at Hq
+  icases Hq with ⟨Hq, #HtL⟩
+  ihave ⟨#Hs, -⟩ := viewSame_thin (GF := GF) γ P st (viewSame_of_freeOk hf)
+  ihave #Hth := thinV_of_thinVs γ P st L (Hd.2.1 (Hd.2.2 hf.2.2.2.2.1)).1 $$ [Hs HtL Hda]
+  · iframe #
+  iframe Hth
+  iexists t, db
+  iframe Ht Hown Hph Hrest
+  isplitl [Hq]
+  · iexists L
+    iunfold viewQ
+    iframe Hq HtL Hda
+    ipureintro; exact Hd
+  · ipureintro; exact Hwf
 
 /-- What a commit (`unsafeCommit`) needs besides the batch lock: at a stop, the rest of the open
 token (the clients' half, which `run` got from `Close`, and the `run` goroutine's quarter); otherwise a payment for the hook's

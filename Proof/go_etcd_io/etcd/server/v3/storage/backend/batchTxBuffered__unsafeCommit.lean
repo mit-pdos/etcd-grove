@@ -166,7 +166,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   icases Hl with ⟨%t1, %db, #Ht1, Hown, Hph, ⟨Hv, %n, %w, %u0, Hrvs, Ha, Hmo, Hus, Hopn, Hhkd, Hfkh,
     #Hbr, %Hbg⟩, %Hwf'⟩
   unfold batchViewQ
-  icases Hv with ⟨%Lb, Hv, %Hdlb⟩
+  icases Hv with ⟨%Lb, Hv, %Hdlb, #Hdab⟩
   have Hdlc : dlsS P st' ∧ dlsOk P st' (if win then L' else Lb) := by
     refine ⟨Hdlb.1, ?_⟩
     cases win with
@@ -304,7 +304,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
         iframe #
       imod (commit_ghost γ P (st.setHw true) st' st'.C st'.tx m u n w u0 _ ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs
         Hwf Hbg
-        (Or.inr ⟨HA.1, rfl⟩) Hdlc Htk Hwf') $$ [$Hpay $Ha $Hmo $Hus $Hopn $Hv $Hrvs $Hhkd $Hfkh $Hbr] with ⟨%cnt', %Hcw, Hg, Hpo⟩
+        (Or.inr ⟨HA.1, rfl⟩) Hdlc Htk Hwf') $$ [$Hpay $Ha $Hmo $Hus $Hopn $Hv $Hrvs $Hhkd $Hfkh $Hbr $Hdab] with ⟨%cnt', %Hcw, Hg, Hpo⟩
       obtain ⟨hsw, hfo, hv⟩ := commit_final (tx' := st'.tx) (cnt' := cnt') HP Hwf Hcw HWe Hs Hwf' (Or.inr ⟨HA.1, rfl⟩)
       imodintro
       iapply HΦ
@@ -352,7 +352,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
         iframe #
       imod (commit_ghost γ P (st.setHw true) st' st'.S tx' m u n w u0 _ ⟨0, 0, 0, 0, false⟩ HWe Hp0 Hs
         Hwf Hbg
-        (Or.inl rfl) Hdlc Htk Hwf') $$ [$Hpay $Ha $Hmo $Hus $Hopn $Hv $Hrvs $Hhkd $Hfkh $Hbr] with ⟨%cnt', %Hcw, Hg, Hpo⟩
+        (Or.inl rfl) Hdlc Htk Hwf') $$ [$Hpay $Ha $Hmo $Hus $Hopn $Hv $Hrvs $Hhkd $Hfkh $Hbr $Hdab] with ⟨%cnt', %Hcw, Hg, Hpo⟩
       obtain ⟨hsw, hfo, hv⟩ := commit_final (tx' := tx') (cnt' := cnt') HP Hwf Hcw HWe Hs Hwf' (Or.inl rfl)
       imodintro
       iapply HΦ

@@ -252,18 +252,30 @@ theorem fkHalf_put (γ : BNames) (P : BParams) {st st' : BSess} (n k : GoString)
 
 /-- **The batch lock's quarter of the view, for a state with the readers' state unchanged that
 keeps the deleted entries' agreement** (`hO`, given the physical view thin of the logical one). -/
-theorem batchViewQ_mono (γ : BNames) (P : BParams) {st st' : BSess} (hC : st'.C = st.C)
+theorem batchViewQ_mono_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st'.C = st.C)
     (hR : st'.R = st.R)
     (hO : ∀ L : VData, (∀ nk v, (vData P (st.C, st.R)).lookup nk = some v → L.lookup nk = some v) →
       dlsW P st L → dlsW P st' L) :
-    batchViewQ (GF := GF) γ P st ⊢ batchViewQ γ P st' := by
+    batchViewQ (GF := GF) γ P st ∗ dlNew γ P st st' ⊢ batchViewQ γ P st' := by
   unfold batchViewQ viewQ
+  iintro ⟨⟨%L, ⟨Hq, #Ht⟩, %Hd, #Hda⟩, #Hn⟩
+  ihave #Hda' := dlAll_step γ P st st' $$ [Hda Hn]
+  · iframe #
   rw [hC, hR]
-  iintro ⟨%L, ⟨Hq, #Ht⟩, %Hd⟩
   ihave %Hsub := thinV_sub γ _ _ $$ Ht
   iexists L
-  iframe Hq Ht
+  iframe Hq Ht Hda'
   ipureintro; exact hO L Hsub Hd
+
+theorem batchViewQ_mono (γ : BNames) (P : BParams) {st st' : BSess} (hC : st'.C = st.C)
+    (hR : st'.R = st.R)
+    (hO : ∀ L : VData, (∀ nk v, (vData P (st.C, st.R)).lookup nk = some v → L.lookup nk = some v) →
+      dlsW P st L → dlsW P st' L) (hD : dlR P st'.dl = dlR P st.dl) :
+    batchViewQ (GF := GF) γ P st ⊢ batchViewQ γ P st' := by
+  iintro Hv
+  iapply batchViewQ_mono_dl γ P hC hR hO
+  iframe Hv
+  iapply dlNew_of_eq γ P hD
 
 /-- A session's operation (one more pending operation, at most one more entry per bucket of the
 write buffer, the committed data, the read buffer and the counters unchanged) keeps the batch
@@ -282,7 +294,7 @@ theorem batchGhost_step (γ : BNames) (P : BParams) {st st' : BSess} (hC : st'.C
     ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ batchGhost γ P st' c := by
   unfold batchGhost batchGhostAt trkSide
   iintro #Hbr' ⟨Hv, Hrest⟩
-  ihave Hv := batchViewQ_mono γ P hC hR hO $$ Hv
+  ihave Hv := batchViewQ_mono γ P hC hR hO hD $$ Hv
   iframe Hv
   icases Hrest with ⟨%n, %w, %u, Hr, Ha, Hm, Hu, Ho, ⟨Hk, Hrr⟩, Hfk, -, %Hok⟩
   ihave Hrr := rbrSide_congr γ P st st' hC hR c
@@ -357,7 +369,7 @@ theorem batchGhost_step_rb (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
       batchGhost γ P st' c ∗ rbPut γ P n st'.S k := by
   unfold batchGhost batchGhostAt trkSide trkHalf
   iintro #Hbr' ⟨Hv, Hrest⟩ Hc
-  ihave Hv := batchViewQ_mono γ P hC hR hDl $$ Hv
+  ihave Hv := batchViewQ_mono γ P hC hR hDl hD $$ Hv
   icases Hrest with ⟨%n0, %w, %u, Hr, Ha, Hm, Hu, Ho, ⟨⟨Hk, Hb⟩, Hrr⟩, Hfk, -, %Hok⟩
   imod rbWrite γ P st st' n k c hC hR (by rw [hc]) hBT hB
     (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc ⊤ (by solve_ndisj) $$ [$Hb $Hc $Hrr] with ⟨Hb, Hc, Hrr⟩
@@ -414,13 +426,15 @@ theorem batchGhost_step_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     (k c : Bool) (hOc : ∀ m, m ≠ n → st'.cw m = st.cw m) (hcw : k = false → st'.cw n = st.cw n)
     (hcwT : k = true → st.tk n = .idle ∨ st.cw n = true → st'.tk n = .idle ∨ st'.cw n = true)
     (hkc : k = true → c = true) :
-    ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ rbPut γ P n st.S k -∗ dlPut γ P n ={⊤}=∗
+    ⊢ bufRc (GF := GF) st' -∗ batchGhost γ P st c -∗ rbPut γ P n st.S k -∗ dlPut γ P n -∗
+      dlNew γ P st st' ={⊤}=∗
       batchGhost γ P st' c ∗ rbPut γ P n st'.S k ∗ dlPut γ P n := by
   cases hsb : P.SB n
   · unfold dlPut
     rw [hsb]
     simp only [Bool.false_eq_true, ↓reduceIte]
     iintro #Hbr' Hg Hr -
+    iintro -
     imod batchGhost_step_rb γ P hC hR hc hp hW n hS hB hF hV hBT hO (hD hsb) hT hDl hK k c hOc hcw hcwT hkc
       $$ Hbr' Hg Hr
       with ⟨Hg, Hr⟩
@@ -430,8 +444,9 @@ theorem batchGhost_step_dl (γ : BNames) (P : BParams) {st st' : BSess} (hC : st
     rw [hsb]
     simp only [↓reduceIte]
     unfold batchGhost batchGhostAt
-    iintro #Hbr' ⟨Hv, %n0, %w, %u, Hr0, Ha, Hm, Hu, Ho, Hk, Hfk, -, %Hok⟩ Hrp Hdp
-    ihave Hv := batchViewQ_mono γ P hC hR hDl $$ Hv
+    iintro #Hbr' ⟨Hv, %n0, %w, %u, Hr0, Ha, Hm, Hu, Ho, Hk, Hfk, -, %Hok⟩ Hrp Hdp #Hdn
+    ihave Hv := batchViewQ_mono_dl γ P hC hR hDl $$ [Hv Hdn]
+    · iframe Hv Hdn
     imod fkHalf_dl γ P (st := st) (st' := st') hF hV $$ Hfk Hdp with ⟨Hfk, Hdp⟩
     iframe Hdp Hv
     unfold trkSide trkHalf
@@ -473,7 +488,7 @@ theorem batchGhost_step_put (γ : BNames) (P : BParams) {st st' : BSess} (hC : s
       batchGhost γ P st' c ∗ hkPut γ P n k st'.S ∗ rbPut γ P n st'.S kc ∗ fkPut γ n k := by
   unfold batchGhost batchGhostAt trkSide trkHalf
   iintro #Hbr' ⟨Hv, Hrest⟩ Hhp Hrp Hfp
-  ihave Hv := batchViewQ_mono γ P hC hR hDl $$ Hv
+  ihave Hv := batchViewQ_mono γ P hC hR hDl hD $$ Hv
   icases Hrest with ⟨%n0, %w, %u, Hr, Ha, Hm, Hu, Ho, ⟨⟨Hk, Hb⟩, Hrr⟩, Hfk, -, %Hok⟩
   imod rbWrite γ P st st' n kc c hC hR (by rw [hc]) hBT hB
     (fun m hm => ⟨hK m hm, hO m hm, hOc m hm⟩) hcw hcwT hkc ⊤ (by solve_ndisj) $$ [$Hb $Hrp $Hrr] with ⟨Hb, Hrp, Hrr⟩

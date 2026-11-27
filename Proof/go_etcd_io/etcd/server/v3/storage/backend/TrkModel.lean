@@ -220,6 +220,72 @@ theorem trkOk_del (h : trkOk P st tk) (bi : BucketInfo) (k : GoString)
     change sint.Z (st.ndel + W64 1) = 0 at h0
     omega
 
+/-- **A compaction's delete** (`UnsafeDeleteForCompaction`, etcd-io/etcd#21982) from a bucket that is
+not tracked keeps the agreement, the bucket's kind joined with `del` (no pending delete counted). -/
+theorem trkOk_delC (h : trkOk P st tk) (bi : BucketInfo) (k : GoString) (hRB : P.RB bi.name = false)
+    (hp0 : 0 ≤ sint.Z st.pend) (hp1 : sint.Z st.pend < 2 ^ 58) :
+    trkOk P (st.delC bi k) (tkSet tk bi.name .del) := by
+  obtain ⟨hk, -, hd⟩ := h
+  have hV : viewOf P (st.delC bi k) = viewOf P st := rfl
+  have hW : (st.delC bi k).W = st.W := rfl
+  refine ⟨fun n hn => ?_, fun hz => ?_, fun hz n hn => ?_⟩
+  · have he : n ≠ bi.name := fun e => by subst e; rw [hRB] at hn; cases hn
+    rw [tkSet_ne _ _ he]
+    have hkn := hk n hn
+    have hS : ∀ k', dget (st.delC bi k).S n k' = dget st.S n k' := by
+      intro k'
+      show dget (st.S.insert bi.name ((bktOf st.S bi.name).delete k)) n k' = _
+      rw [dget_del]; simp [Ne.symm he]
+    cases htk : tk n <;> rw [htk] at hkn <;> simp only [kOk, hW, hV, hS]
+    · exact hkn
+    · exact hkn
+    · exact hkn
+  · exfalso
+    have : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
+    have h0 : sint.Z (st.delC bi k).pend = 0 := by rw [hz]; rfl
+    change sint.Z (st.pend + W64 1) = 0 at h0
+    omega
+  · have he : n ≠ bi.name := fun e => by subst e; rw [hRB] at hn; cases hn
+    rw [tkSet_ne _ _ he]
+    exact hd hz n hn
+
+/-- **A compaction's delete** (`UnsafeDeleteForCompaction`, etcd-io/etcd#21982) from a safe-range bucket
+keeps the state's facts: no pending delete counted, the writer's contents then lack the key the
+readers may still see (`agreeSB`). -/
+theorem sessWf_delC {bi : BucketInfo} {kb : GoString}
+    (hst : sessWf P st) (hp : sint.Z st.pend + 1 < 2 ^ 58) (hSB : P.SB bi.name = true)
+    (hW : ∀ i, P.BT.lookup bi.name = some i → bkOf st.W.bks i = []) :
+    sessWf P (st.delC bi kb) := by
+  obtain ⟨hWf, hRf, hWi, hRi, hp0, hp1, hn0, hnp, hR0, hag, hsf, hpc⟩ := hst
+  have hpz : sint.Z (st.pend + W64 1) = sint.Z st.pend + 1 := by word
+  refine ⟨hWf, hRf, hWi, hRi, ?_, ?_, hn0, ?_, ?_, ?_,
+    ⟨hsf.1, fun n i hn hsbn => hsf.2 n i hn hsbn⟩, fun h => absurd h (pend_add_one_ne hp0 hp1)⟩
+  · show 0 ≤ sint.Z (st.pend + W64 1); omega
+  · show sint.Z (st.pend + W64 1) < 2 ^ 58; omega
+  · show sint.Z st.ndel ≤ sint.Z (st.pend + W64 1); omega
+  · intro h
+    exfalso
+    have : sint.Z (st.pend + W64 1) = 0 := by rw [show st.pend + W64 1 = W64 0 from h]; rfl
+    omega
+  · intro hn n hHB k
+    show dget (st.S.insert bi.name ((bktOf st.S bi.name).delete kb)) n k =
+        ovB P.BT st.W.bks (viewOf P st) n k ∨
+      (P.SB n = true ∧ dget (st.S.insert bi.name ((bktOf st.S bi.name).delete kb)) n k = none ∧
+        (P.BT.lookup n).bind (fun i => lastVal (bkOf st.W.bks i) k) = none)
+    rw [dget_del]
+    by_cases hnm : bi.name = n
+    · subst hnm
+      by_cases hk : kb = k
+      · right
+        refine ⟨hSB, by simp [hk], ?_⟩
+        cases hl : P.BT.lookup bi.name with
+        | none => rfl
+        | some i => simp [hW _ hl, lastVal]
+      · simp only [↓reduceIte, hk]
+        exact hag hn bi.name hHB k
+    · simp only [hnm, ↓reduceIte]
+      exact hag hn n hHB k
+
 /-- **A bucket's creation** (`UnsafeCreateBucket`) keeps the agreement and the kinds (it changes no
 key). -/
 theorem trkOk_create (h : trkOk P st tk) (bi : BucketInfo)

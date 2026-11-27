@@ -159,15 +159,26 @@ theorem agreeOff_symm {HB : GoString → Bool} {f g : VFun} (h1 : agreeOff HB f 
     agreeOff HB g f :=
   fun n hn k => (h1 n hn k).symm
 
-/-- At a free lock, the readers see the writer's contents (off the hook's buckets). -/
+/-- At a free lock, the readers see the writer's contents (off the hook's buckets), up to keys of
+a safe-range bucket the writer's contents lack (etcd-io/etcd#21982: the compaction's deletes not
+committed yet). -/
 theorem vData_free (P : BParams) (st : BSess) (hst : sessWf P st) (hn : st.ndel = W64 0)
     (hW : ∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = []) :
-    vData P (st.C, st.R) = sData P st.S := by
-  unfold sData
-  apply vData_eq_of_agree
-  rw [vOf_emptyR]
+    ∀ nk, (sData P st.S).lookup nk = (vData P (st.C, st.R)).lookup nk ∨
+      (P.SB nk.1 = true ∧ (sData P st.S).lookup nk = none) := by
+  intro nk
   have hag := hst.2.2.2.2.2.2.2.2.2.1 hn
-  exact agreeOff_symm (agreeOff_trans hag (agreeOff_ovB_nonHB P st.W.bks _ hW))
+  have hov := agreeOff_ovB_nonHB P st.W.bks (viewOf P st) hW
+  show (if P.HB nk.1 then none else vOf P (st.S, ⟨∅, W64 0⟩) nk.1 nk.2) =
+      (if P.HB nk.1 then none else vOf P (st.C, st.R) nk.1 nk.2) ∨
+    (P.SB nk.1 = true ∧ (if P.HB nk.1 then none else vOf P (st.S, ⟨∅, W64 0⟩) nk.1 nk.2) = none)
+  rw [vOf_emptyR]
+  cases hh : P.HB nk.1
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    rcases hag nk.1 hh nk.2 with h | h
+    · left; rw [h, hov nk.1 hh nk.2]; rfl
+    · right; exact ⟨h.1, h.2.1⟩
+  · left; rfl
 
 /-- A free state changed nothing the readers see. -/
 theorem viewSame_of_freeOk {P : BParams} {st : BSess} (h : freeOk P st) : viewSame P st :=
@@ -272,12 +283,11 @@ theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt
         have h2 := hst.2.2.2.2.2.2.2.1
         have : sint.Z st.pend = 0 := by rw [hp]; rfl
         word
-      have hag := hst.2.2.2.2.2.2.2.2.2.1 hn
-      have hR := hst.2.2.2.2.2.2.2.2.1 hp
-      rw [hsC]
-      unfold viewOf at hag
-      rw [ovB_empty P.BT st.R.bks _ hR] at hag
-      exact agreeOff_symm (agreeOff_trans hag (agreeOff_ovB_nonHB P st.W.bks _ hW))
+      -- (backend-snapshot B2) nothing pending: the writer's contents are the committed data
+      have hSC := hst.2.2.2.2.2.2.2.2.2.2.2 hp
+      rw [hsC, hSC]
+      intro _ _ _
+      rfl
   have hv : vData P (C', st'.R.reset) = sData P st.S := by
     rw [vData_reset]
     unfold sData
@@ -303,9 +313,9 @@ theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt
       rcases hC' with h | ⟨hp, h⟩
       · exact h.symm
       · rw [h]; exact hpc' hp
-    show agreeOff P.HB (dget st'.S) (ovB P.BT st'.W.bks (ovB P.BT (bksReset st'.R.bks) (dget C')))
+    show agreeSB P st'.W.bks (dget st'.S) (ovB P.BT st'.W.bks (ovB P.BT (bksReset st'.R.bks) (dget C')))
     rw [ovB_empty P.BT _ _ (bkOf_bksResetC st'.R.bks)]
-    refine agreeOff_trans ?_ (agreeOff_symm (agreeOff_ovB_nonHB P st'.W.bks _ hW'))
+    refine agreeSB_of_agreeOff (agreeOff_trans ?_ (agreeOff_symm (agreeOff_ovB_nonHB P st'.W.bks _ hW')))
     exact agreeOff_trans (sData_agree P _ _ hsS) (agreeOff_symm hCS)
   refine ⟨hsw, ⟨hsw, ?_, rfl, hW', hcnt, fun _ _ => rfl⟩, hv⟩
   have := hP.2.1

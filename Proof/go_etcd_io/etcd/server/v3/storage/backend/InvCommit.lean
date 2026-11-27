@@ -63,10 +63,10 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       ghostVar γ.used (1 : Qp).half u0 ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
       viewQ γ (1 : Qp).half.half (vData P (C', st'.R.reset)) L ∗
       ghostVar γ.rvs (1 : Qp).half (((C', st'.R.reset) : RView), false) ∗
-      trkSide γ P (commitSt st' C' tx' cnt0) ∗ fkHalf γ P st' ∗ bufRc st' ⊢
+      trkSide γ P (commitSt st' C' tx' cnt0) ∗ fkHalf γ P st' ∗ bufRc st' ∗ dlAll γ P st' ⊢
     |==> ∃ cnt' : BCnt, ⌜cnt'.hw = false⌝ ∗ batchGhostAt γ P (commitSt st' C' tx' cnt') true ∗
       payOut γ false m := by
-  iintro ⟨Hpay, Ha, Hm, Hu, Ho, Hv, Hr, Hk, Hfk, #Hbr⟩
+  iintro ⟨Hpay, Ha, Hm, Hu, Ho, Hv, Hr, Hk, Hfk, #Hbr, #Hda⟩
   have hC0 : C' = st'.S ∨ C' = st'.C := hC'.imp id (fun h => h.2)
   have hT := fun (cnt' : BCnt) =>
     (trkOk_commitG (tx' := tx') (cnt' := cnt') hs htk hb'.2.2.2.2.2.2.2.2.2.2.1 hst' hC').1
@@ -97,7 +97,11 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       simp only [commitSt_C, commitSt_R, commitSt_S]
       iframe Hk Hfk
       isplitl [Hv]
-      · iexists L; iframe Hv; ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
+      · iexists L; iframe Hv
+        isplitr
+        · ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
+        · iapply (dlAll_congr γ P (st := st') (st' := commitSt st' C' tx' _) rfl)
+          iexact Hda
       iexists n - 1, w, u0
       iframe Hr Ha Hm Hu Ho
       ihave #Hbrc := bufRc_commitSt st' C' tx' ⟨st.cnt.k + 1, st.cnt.c + 1, 0, 0, false⟩ $$ Hbr
@@ -128,7 +132,11 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       simp only [commitSt_C, commitSt_R, commitSt_S]
       iframe Hk Hfk
       isplitl [Hv]
-      · iexists L; iframe Hv; ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
+      · iexists L; iframe Hv
+        isplitr
+        · ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
+        · iapply (dlAll_congr γ P (st := st') (st' := commitSt st' C' tx' _) rfl)
+          iexact Hda
       iexists n, w, w
       iframe Hr Ha Hm Hu Ho
       ihave #Hbrc := bufRc_commitSt st' C' tx' ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩ $$ Hbr
@@ -156,7 +164,11 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       simp only [commitSt_C, commitSt_R, commitSt_S]
       iframe Hk Hfk
       isplitl [Hv]
-      · iexists L; iframe Hv; ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
+      · iexists L; iframe Hv
+        isplitr
+        · ipureintro; exact ⟨hdl.1, fun _ => hdl.2, fun _ => rfl⟩
+        · iapply (dlAll_congr γ P (st := st') (st' := commitSt st' C' tx' _) rfl)
+          iexact Hda
       iexists n, w, u0
       iframe Hr Ha Hm Hu Ho
       ihave #Hbrc := bufRc_commitSt st' C' tx' ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩ $$ Hbr
@@ -182,18 +194,21 @@ theorem batchViewQ_setHw (γ : BNames) (P : BParams) (st : BSess) (win : Bool)
     simp only [↓reduceIte]
     unfold batchViewQ0 batchViewQ
     simp only [setHw_C, setHw_R]
-    iintro ⟨%L, Hq, %Hd⟩
+    iintro ⟨%L, Hq, %Hd, #Hda⟩
     iexists L
     iframe Hq
-    ipureintro
-    refine ⟨Hd, fun hf => ?_, fun hh => ?_⟩
-    · have : (st.setHw true).win = st.win := rfl
-      rw [this, hw rfl] at hf; cases hf
-    · exact absurd hh (by simp [BSess.setHw])
+    isplitr
+    · ipureintro
+      refine ⟨Hd, fun hf => ?_, fun hh => ?_⟩
+      · have : (st.setHw true).win = st.win := rfl
+        rw [this, hw rfl] at hf; cases hf
+      · exact absurd hh (by simp [BSess.setHw])
+    · iapply (dlAll_congr γ P (st := st) (st' := st.setHw true) rfl)
+      iexact Hda
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte]
     iapply batchViewQ_mono γ P (st := st) (st' := st.setHw true) rfl rfl
-      (fun _ _ h => ⟨h.1, h.2.1, fun hh => absurd hh (by simp [BSess.setHw])⟩)
+      (fun _ _ h => ⟨h.1, h.2.1, fun hh => absurd hh (by simp [BSess.setHw])⟩) rfl
 
 /-- Out of an `Unlock`'s commit window, a state out of the hook's window is out of an `Unlock`'s
 window (the batch lock's quarter's agreement). -/
@@ -208,9 +223,9 @@ theorem batchViewQW_win (γ : BNames) (P : BParams) (st : BSess) (win : Bool) :
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte]
     unfold batchViewQ
-    iintro ⟨%L, Hq, %Hd⟩
+    iintro ⟨%L, Hq, %Hd, #Hda⟩
     isplitl
-    · iexists L; iframe Hq; ipureintro; exact Hd
+    · iexists L; iframe Hq Hda; ipureintro; exact Hd
     · ipureintro; intro _ hh; exact Hd.2.2 hh
 
 /-- The batch lock held at the hook's window, from its parts. -/

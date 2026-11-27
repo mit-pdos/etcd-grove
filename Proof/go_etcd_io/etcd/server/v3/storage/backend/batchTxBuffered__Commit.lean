@@ -45,6 +45,7 @@ theorem backend.batchTxBuffered.Commit.wp_proofCnt
   wp_call
   wp_apply (hlock γ P W Pk b t qo.half) $$ [$Ho] as ⟨%st, Hl, %Hfo, ⟨HWv, HWR⟩, Ho⟩
   · iframe #
+  icases batchLocked_thinFree γ P b st false Hfo.1 $$ Hl with ⟨Hl, #Hthf⟩
   ihave Hl := batchLocked_W γ P b st $$ Hl
   ihave #Hacc0 := rbAcc_nil (hG := hG) γ (fun n _ v => v = bktOf st.S n) iprop(True) ⊤
   wp_apply (hC γ P W Pk b t rt st false false 0 0 X Y (vData P (st.C, st.R)) false [] iprop(True) ⊤ n iprop(True)
@@ -55,8 +56,7 @@ theorem backend.batchTxBuffered.Commit.wp_proofCnt
       exact ⟨room_of_freeOk HP Hfo.1, Hfo.2, Hfo.1.2.2.2.1, fun n hn => Or.inl (Hfo.1.2.2.2.2.2 n hn)⟩
     isplitr
     · simp only [Bool.false_eq_true, ↓reduceIte]
-      rw [vData_free P st Hfo.1.1 Hfo.1.2.2.1 Hfo.1.2.2.2.1]
-      iapply thinV_refl
+      iexact Hthf
     isplitr
     · ipureintro; intro h; cases h
     isplitr

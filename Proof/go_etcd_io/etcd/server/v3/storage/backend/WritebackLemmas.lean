@@ -115,14 +115,19 @@ theorem sessWf_writeback {P : BParams} {st : BSess} (hst : sessWf P st) (hpn : s
   · intro hp
     exact absurd hp hpn
   · intro hn
-    show agreeOff P.HB (dget st.S) (ovB P.BT (writebackW st.W st.R).bks
+    show agreeSB P (writebackW st.W st.R).bks (dget st.S) (ovB P.BT (writebackW st.W st.R).bks
       (ovB P.BT (writebackR st.W st.R).bks (dget st.C)))
     rw [ovB_empty P.BT _ _ (bkOf_writebackW st.W st.R)]
     have := hag hn
     unfold viewOf at this
-    show agreeOff P.HB (dget st.S) (vOf P (st.C, writebackR st.W st.R))
+    show agreeSB P (writebackW st.W st.R).bks (dget st.S) (vOf P (st.C, writebackR st.W st.R))
     rw [vOf_writeback]
-    exact this
+    intro n hn k
+    rcases this n hn k with h | ⟨h1, h2, -⟩
+    · exact Or.inl h
+    · right
+      refine ⟨h1, h2, ?_⟩
+      cases P.BT.lookup n <;> simp [bkOf_writebackW, lastVal]
 
 /-- **The write-back** keeps the agreement, at the kinds `tkWb`: a bucket only put into is untouched
 now (the write buffer over the readers' view became the readers' view). -/

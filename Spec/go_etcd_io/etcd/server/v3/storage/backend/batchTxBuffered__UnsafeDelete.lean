@@ -27,7 +27,9 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 /-- `t.UnsafeDelete(bucket, key)` under the lock: bbolt's writer deletes the entry; a pending
 delete (the `Unlock` commits). In any bucket, a safe-range one too (the compaction's; 3.1: which
 keys the readers may then miss is `Unlock`'s deleting branch's premise, `thinV`), but not at a hook's
-own key (`P.hk`); in a tracked bucket (`P.RB`, D22, 2026-10-23) with the client's part of
+own key (`P.hk`), and (etcd-io/etcd#21982, 2026-11-27) not in a safe-range bucket: the compaction deletes
+from those with `UnsafeDeleteForCompaction` (`batchTxBuffered__UnsafeDeleteForCompaction.lean`), and nothing
+else does; in a tracked bucket (`P.RB`, D22, 2026-10-23) with the client's part of
 that bucket (`rbPut`: since decision 3, 2026-11-01, of its bucket only; a holder of `rbOwn` splits it with `rbPutAll_split`),
 given back updated. The key is the caller's slice (`own`) or one read
 from the transaction itself (`txBytes`: the compaction deletes the keys its range returned). Not a
@@ -46,8 +48,7 @@ abbrev backend.batchTxBuffered.UnsafeDelete.spec : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Loc) (st : BSess)
     (bk : GoInterface) (bi : BucketInfo) (key : GoSlice) (kb : GoString) (dk : DFrac) (own : Bool),
   P.has bi → sint.Z st.pend + 1 < 2 ^ 58 → P.hk bi.name kb = false → ¬ fkKey bi.name kb →
-  (P.SB bi.name = true → (sData P st.S).lookup (bi.name, kb) ≠ none →
-    (vData P (st.C, st.R)).lookup (bi.name, kb) ≠ none) →
+  P.SB bi.name = false →
   ∀ (c k : Bool) {_hkc : k ≤ c},
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗
       bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st c ∗ isBucket bk bi ∗

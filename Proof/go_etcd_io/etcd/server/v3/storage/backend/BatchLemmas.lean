@@ -122,10 +122,14 @@ and with no delete the writer's contents agree with the view off the hook's buck
 What a put's caller gives for the committed keys from the writer's contents (the
 backend-compaction stage's thin-view round: `safeSt` no longer says it). -/
 theorem sessWf_C_in_S {P : BParams} {st : BSess} {n kc vc : GoString} (hst : sessWf P st)
-    (hn0 : st.ndel = W64 0) (hHB : P.HB n = false) (hc : (bktOf st.C n).lookup kc = some vc) :
+    (hn0 : st.ndel = W64 0) (hHB : P.HB n = false) (hSB : P.SB n = false)
+    (hc : (bktOf st.C n).lookup kc = some vc) :
     ∃ vs, (bktOf st.S n).lookup kc = some vs := by
   obtain ⟨-, -, -, -, -, -, -, -, -, hag, -, -⟩ := hst
-  have h := hag hn0 n hHB kc
+  have h : dget st.S n kc = ovB P.BT st.W.bks (viewOf P st) n kc := by
+    rcases hag hn0 n hHB kc with h | h
+    · exact h
+    · rw [hSB] at h; cases h.1
   have hC : dget st.C n kc = some vc := by rw [dget_eq_bktOf]; exact hc
   have hv : (ovB P.BT st.W.bks (viewOf P st) n kc).isSome := by
     unfold ovB viewOf ovB
@@ -181,17 +185,22 @@ theorem sessWf_put {P : BParams} {st : BSess} {bi : BucketInfo} {kb vb : GoStrin
     have hag' := hag hn n hHB k
     show dget (st.S.insert bi.name ((bktOf st.S bi.name).insert kb vb)) n k =
       ovB P.BT (if seq then st.W.putSeq bi.id (kb, vb) else st.W.put bi.id (kb, vb)).bks
-        (viewOf P st) n k
+        (viewOf P st) n k ∨
+      (P.SB n = true ∧ dget (st.S.insert bi.name ((bktOf st.S bi.name).insert kb vb)) n k = none ∧
+        (P.BT.lookup n).bind (fun i => lastVal (bkOf (if seq then st.W.putSeq bi.id (kb, vb) else
+          st.W.put bi.id (kb, vb)).bks i) k) = none)
     rw [hWbks, dget_put]
     unfold ovB at hag' ⊢
     by_cases hnk : bi.name = n ∧ kb = k
-    · obtain ⟨rfl, rfl⟩ := hnk
+    · left
+      obtain ⟨rfl, rfl⟩ := hnk
       simp only [and_self, ↓reduceIte]
       rw [show P.BT.lookup bi.name = some bi.id from hb]
       simp [bkOf_wbAdd, lastVal_append_single]
     · simp only [hnk, ↓reduceIte]
-      rw [hag']
-      congr 1
+      suffices hov : ((P.BT.lookup n).bind fun i => lastVal (bkOf (wbAdd st.W.bks bi.id (kb, vb)) i) k) =
+          ((P.BT.lookup n).bind fun i => lastVal (bkOf st.W.bks i) k) by
+        rw [hov]; exact hag'
       cases hl : P.BT.lookup n with
       | none => rfl
       | some i =>
@@ -268,7 +277,7 @@ theorem sessWf_create {P : BParams} {st : BSess} {bi : BucketInfo}
     have : sint.Z (st.pend + W64 1) = 0 := by rw [show st.pend + W64 1 = W64 0 from h]; rfl
     omega
   · intro hn
-    show agreeOff P.HB (dget (if st.S.lookup bi.name = none then st.S.insert bi.name ∅ else st.S))
+    show agreeSB P st.W.bks (dget (if st.S.lookup bi.name = none then st.S.insert bi.name ∅ else st.S))
       (ovB P.BT st.W.bks (viewOf P st))
     rw [dget_create]
     exact hag hn

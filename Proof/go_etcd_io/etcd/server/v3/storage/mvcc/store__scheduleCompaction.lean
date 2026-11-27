@@ -746,6 +746,15 @@ theorem mvcc.store.scheduleCompaction.wp_proof
       exact Nat.le_max_right _ _
     inext
     iintro -
+    -- (etcd-io/etcd#21982) the last batch committed too, after the unlock: a receipt for
+    -- `ForceCommit`'s write-back token
+    wp_take_receipt as Hr2
+    imod mvcc.kbWTSupply_take γ.kb $$ [$Hsup $Hr2] with Hwt2
+    (try wp_auto)
+    wp_apply HForce $$ %iprop(True) %iprop(True) [HRT Hwt2] as ⟨HRT, -⟩
+    · iframe HRT Hwt2
+      isplitr; · itrivial
+      iapply mvcc.storeReq_true
     (try wp_auto)
     wp_apply time.wp_Since as %d2 -
     (try wp_auto)
@@ -843,7 +852,6 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   -- (question 5's core stage) a receipt for `ForceCommit`'s write-back token
   wp_take_receipt as Hr2
   imod mvcc.kbWTSupply_take γ.kb $$ [$Hsup $Hr2] with Hwt2
-  wp_apply (h15 _ lst bs (Or.inl Hbs)) $$ [$HlastS $HlastC] as %lst2 ⟨HlastS, HlastC⟩
   (try wp_auto)
   wp_apply HForce $$ %iprop(True) %iprop(True) [HRT Hwt2] as ⟨HRT, -⟩
   · iframe HRT Hwt2
@@ -853,6 +861,8 @@ theorem mvcc.store.scheduleCompaction.wp_proof
   wp_apply time.wp_Since as %d5 -
   (try wp_auto)
   wp_apply HPause
+  (try wp_auto)
+  wp_apply (h15 _ lst bs (Or.inl Hbs)) $$ [$HlastS $HlastC] as %lst2 ⟨HlastS, HlastC⟩
   (try wp_auto)
   wp_apply +noauto (time.After.spec_pkgInit time.wp_After _) as %tch %γt #Hbag
   wp_auto_lc 2

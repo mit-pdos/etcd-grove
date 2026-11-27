@@ -3043,7 +3043,7 @@ theorem bt_rangeC (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG
                 {{ globalAddr go_etcd_io.etcd.server.v3.storage.schema.Key ↦□ bk ∗ U (n + 1) ∗
                     bkDel γ k ∗ □ Rd key k ∗ ⌜(m'.lookup k).isSome⌝ ∗ bkMW γ w X }}
                   (App (App (Val #(methods (go.GoType.PointerType
-                    go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDelete"
+                    go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered.ty) go!"UnsafeDeleteForCompaction"
                     #t)) (Val #bk)) (Val #key))
                 {{ RET #(); U n ∗ ∃ X' : VData, bkMW γ w X' ∗ ⌜dlStep X X' k⌝ }}) ∗
               (□ ∀ (n : Nat) (w : FkVals) (X : VData), metaPutCap ⟨go.GoType.PointerType

@@ -1707,7 +1707,7 @@ def batchTxSpecG (bt : GoInterfaceOk) (View : Qp → Bucket → IProp GF) (RT WT
               ∀ (w : backend.FkVals) (X : backend.VData),
               {{ globalAddr go_etcd_io.etcd.server.v3.storage.schema.Key ↦□ b ∗ U (n + 1) ∗
                   Del k ∗ □ Rd key k ∗ ⌜(m'.lookup k).isSome⌝ ∗ MW w X }}
-                (App (App (Val #(methods bt.ty go!"UnsafeDelete" bt.v)) (Val #b)) (Val #key))
+                (App (App (Val #(methods bt.ty go!"UnsafeDeleteForCompaction" bt.v)) (Val #b)) (Val #key))
               {{ RET #(); U n ∗ ∃ X' : backend.VData, MW w X' ∗ ⌜dlStep X X' k⌝ }}) ∗
             (□ ∀ (n : Nat) (w : backend.FkVals) (X : backend.VData),
               metaPutCap bt iprop(U (n + 1) ∗ MW w X) (fun k v => iprop(U n ∗ MW (fkPutV w k v) X))) ∗

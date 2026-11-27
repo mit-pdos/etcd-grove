@@ -60,6 +60,7 @@ theorem st0_freeOk (P : BParams) (D : Data) (tx : Loc) (hP : P.Wf) : freeOk P (s
   · simp [st0]
   · intro _ i; rfl
   · intro _ n _ k
+    left
     show dget D n k = ovB P.BT ∅ (viewOf P (st0 D tx)) n k
     rw [ovB_empty _ _ _ (fun i => bkOf_empty i), hview]
   · refine ⟨rv0_safe P D, ?_⟩
@@ -400,7 +401,7 @@ theorem batchFree_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t db wtx
     iframe
     iframe #
   isplitl [Hv Hrvs Hwba Hwbc Hused Hopn Hhkd Hfkh]
-  · ihave Hv := batchViewQ_of_exact γ P (st0 D wtx) (dlsW_exact (st := st0 D wtx) rfl rfl) $$ [Hv]
+  · ihave Hv := batchViewQ_of_exact γ P (st0 D wtx) (h0 := fun nk => by simp [dlR, st0]) (dlsW_exact (st := st0 D wtx) rfl rfl) $$ [Hv]
     · simp only [st0, rv0, rb0] at *; iexact Hv
     iframe Hv
     simp only [st0, rv0]
