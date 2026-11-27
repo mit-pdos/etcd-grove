@@ -201,13 +201,14 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         Hif.hmemb _ Hif.himg γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
         cfg.ServerFeatureGate' cfg.QuotaBackendBytes' cfg.WarningApplyDuration' hbuq
         Hif.pre (by rw [Hoff]; exact Hif.hA') (by rw [Hoff, imageLeasesAtM_false]; exact Hif.hlease)
-        (by rw [hraft]) Hmo (by rw [hoff]; simp) (by rw [hoff]; exact Hif.hauthb) γnc γn q hns)
+        (by rw [hraft]) Hmo (by rw [hoff]; simp) (by rw [hoff]; exact Hif.hauthb) γnc γn q hns
+        ag hgi (by rw [hraft]; have := Hif.len; word))
     rw [Hoff] at hS
     simp only [srvApplyKVM_false, isServerM_false, srvSnapAppliedM, kvModelM_false, srvRestRpM_false] at hS
     wp_apply hS
       $$ [Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr Hfile Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
-        Hbo HthT HwalT]
-      as ⟨Hsapp, Hnr1, HthT, HbootField, HwalT⟩
+        Hbo HthT HwalT Hao]
+      as ⟨Hsapp, Hnr1, HthT, HbootField, HwalT, Hao, #Hlb, #HlogS⟩
     · iframe #; iframe
     (try wp_auto)
     ihave Hgr : srvGoRes s $$ [HgrW HthT]
@@ -243,20 +244,10 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     iunfold gaugeSetSpec at Hgs
     wp_apply Hgs
     (try wp_auto)
-    -- `s.applyWait.Trigger(ep.appliedi)`: the applied index jumps to the snapshot's (`applied_jump`)
-    ihave #Hsrv1' := Hsrv1
-    iunfold isServer at Hsrv1'
-    icases Hsrv1' with ⟨-, -, -, #Hatm1, -, -⟩
-    iunfold srvAtomics at Hatm1
-    icases Hatm1 with ⟨#Hainv1, -, #Hkvi1⟩
-    imod srvApplyKV_writer hPers hReach s E' γr ρ.wait x' $$ Hkvi1 HKV with ⟨HKV, #Hic, -, -, -⟩
-    have hiL : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length := by
-      rw [hraft]; have := Hif.len; word
-    ihave #HkL : kvLogAt γr sv.Metadata'.Index' x'.log $$ []
-    · iunfold kvLogAt; iexists A'; iframe HA'; ipureintro; exact ⟨hiL, hxl⟩
-    imod applied_jump s E' γr ag sv.Metadata'.Index' x.log x'.log hgi
-        (by rw [hxl, HxA.1]; exact kvRaftOf_prefix _ _ _ _ _ Hif.pre)
-      $$ Hainv1 Hao Hlog HkL Hic with ⟨Hao, #Hlb, #Hlog1⟩
+    -- `s.applyWait.Trigger(ep.appliedi)`: the applied index at the snapshot's (etcd#22510: since
+    -- `applySnapshot` sets it, its ghost jump is there; until then `applied_jump` here)
+    ihave #Hlog1 : appliedLogAt γr sv.Metadata'.Index' x'.log $$ []
+    · rw [hxl]; iexact HlogS
     iunfold isWaitTime at Hwt
     icases Hwt with ⟨%wi, %Hwi, -, #HTrig⟩
     subst Hwi
@@ -709,13 +700,13 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       Hif.pre (by rw [hon]; exact Hif.hA') (by rw [hon]; exact Hif.hlease) (by rw [hraft]) Hmo hany
       (by rw [hM]; exact ⟨⟨halbi.2.1, halbi.2.2.1, halbi.2.2.2⟩, Hif.hauthI,
         by have := Hif.len; omega⟩)
-      γnc γn q hns
+      γnc γn q hns ag hgi (by rw [hraft]; have := Hif.len; word)
   rw [hon] at hS
   simp only [srvApplyKVM_true, kvModelM_true] at hS
   wp_apply hS
     $$ [Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr Hfile Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
-      Hbo HthT HwalT]
-    as ⟨Hsapp, Hnr1, HthT, HbootField, HwalT⟩
+      Hbo HthT HwalT Hao]
+    as ⟨Hsapp, Hnr1, HthT, HbootField, HwalT, Hao, #Hlb, #HlogS⟩
   · iframe #; iframe
   (try wp_auto)
   ihave Hgr : srvGoRes s $$ [HgrW HthT]
@@ -755,21 +746,12 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold gaugeSetSpec at Hgs
   wp_apply Hgs
   (try wp_auto)
-  -- `s.applyWait.Trigger(ep.appliedi)`: the applied index jumps to the snapshot's, the auth state
-  -- after the image's log published (`applied_jumpM`)
-  ihave #Hsrv1' := Hsrv1
-  iunfold isServerM at Hsrv1'
-  icases Hsrv1' with ⟨-, -, -, #Hatm1, -, -⟩
-  iunfold srvAtomicsM at Hatm1
-  icases Hatm1 with ⟨#Hainv1, -, #HkiM1⟩
-  ihave #Hkvi1 := srvKVInvsM_true s E' γr $$ HkiM1
-  imod srvApplyKVOn_writer hPers hReach s E' γr srvAuthSt0 ρ.wait x' _ $$ Hkvi1 HKV
-    with ⟨HKV, #Hic, -, -, -⟩
-  have hiL : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length := by
-    rw [hraft]; have := Hif.len; word
+  -- `s.applyWait.Trigger(ep.appliedi)`: the applied index at the snapshot's (etcd#22510: since
+  -- `applySnapshot` sets it, its ghost jump, with the image's auth state published, is there;
+  -- until then `applied_jumpM` here)
   have hxm : x'.log = kvModelOn γr.kv srvAuthSt0 A' := by rw [hxl]; rfl
-  ihave #HkL : kvLogAtM true γr sv.Metadata'.Index' x'.log $$ []
-  · iunfold kvLogAtM; iexists A'; iframe HA'; ipureintro; exact ⟨hiL, hxm⟩
+  ihave #Hlog1 : appliedLogAt γr sv.Metadata'.Index' x'.log $$ []
+  · rw [hxm]; iexact HlogS
   ihave Hka : kvAppliedOn γr.raft γr.kv srvAuthSt0 A' x' (srvAuthAtLog γr.kv srvAuthSt0 A')
       (kvLeasesOn γr.kv srvAuthSt0 A')
     $$ [HkaL]
@@ -777,11 +759,6 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     isplitl
     · rw [hxm]; iexact HkaL
     ipureintro; rw [hxch, hon, hch]
-  imod srvApplyKVOn_appliedPub s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL $$ HKV Hka
-    with ⟨HKV, Hka, #Hpub⟩
-  imod applied_jumpM true s E' γr ag sv.Metadata'.Index' x.log x'.log hgi
-      (by rw [hxm, HxA.1]; exact kvModelOn_prefix γr.kv srvAuthSt0 Hif.pre)
-    $$ Hainv1 Hao Hlog HkL Hic Hpub with ⟨Hao, #Hlb, #Hlog1⟩
   iunfold isWaitTime at Hwt
   icases Hwt with ⟨%wi, %Hwi, -, #HTrig⟩
   subst Hwi

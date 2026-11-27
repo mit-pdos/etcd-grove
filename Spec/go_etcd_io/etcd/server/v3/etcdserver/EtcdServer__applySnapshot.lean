@@ -177,7 +177,13 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     (γw : RNNames GF) (q : Qp)
     -- (auth-lease S4 item 7b F4) outside the cluster's no-snapshot mode (`applyAll`'s payload's): the walk
     -- frees the lessor window before `Recover`
-    (hns : ¬ clusterNoSnap γr.raft.raft.cl),
+    (hns : ¬ clusterNoSnap γr.raft.raft.cl)
+    -- (etcd#22510) the ghost applied index `ag` below the snapshot's (Go's `ai` lags it in a restart
+    -- window), and the image's log `A'` the committed log through the snapshot's index: the code now
+    -- sets the applied index (`setAppliedIndex`) and term from the snapshot, so the ghost index jumps
+    -- inside (until then `applyAll`'s `applied_jumpM`, after the call)
+    (ag : w64) (hgi : uint.Z ag < uint.Z sv.Metadata'.Index')
+    (hiL : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        isServerM E.authOn s γ ci TM E ρ γr ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
@@ -268,11 +274,16 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
            backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTM γB P)) b -∗
            isMetaBackend (interface.mkOk (go.GoType.PointerType
              go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (⊤ \ ↑applyN)
-             (readView (γ.withPh π))) }}
+             (readView (γ.withPh π))) ∗
+       -- (etcd#22510) the apply thread's half of the ghost applied index at `ag`, and its log
+       srvAppliedOwn γr ag ∗ appliedLogAt γr ag x.log }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
         (Val #ap))
     {{ RET #(); srvSnapAppliedM E.authOn s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl ∗
-      notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q }}
+      notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
+      -- (etcd#22510) the ghost applied index at the snapshot's, the image's model its log
+      srvAppliedOwn γr sv.Metadata'.Index' ∗ appliedAtLeast γr sv.Metadata'.Index' ∗
+      appliedLogAt γr sv.Metadata'.Index' (kvModelM E.authOn γr.kv A') }}
 
 /-- **`applySnapshot`'s spec** (J8b, 2026-11-01): both cases, the empty snapshot (`specEmpty`) and a
 non-empty one in the server's auth mode (`specSnapM`; until 2026-11-03 the mode-off `specSnap`), for

@@ -10,6 +10,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapApplyDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ClientLaws
 -- (the lease-expiry plan's step 2) the range deleter's argument, `traceutil.TODO()`
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.TODO
+-- (etcd#22510) the applied index and term set from the snapshot
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__setAppliedIndex
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__setTerm
 
 @[expose] public section
 
@@ -31,6 +34,82 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+/-- **The writer's half certifies its log** (etcd#22510): the store invariant's committed log is
+the writer's (`wStQ`), so its lower bound `kvLogLb` holds (`writer_facts`' first fact, without
+its pure ones). -/
+theorem kvStore_wStLb (kv : GoInterface) (γ : mvcc.api.MvccName) (Nx : mvcc.Log → IProp GF)
+    (Cp : Int → IProp GF) (γs : srvApi.KVSNames) {q : Qp} (log : mvcc.Log) (c : Int) :
+    □ srvApi.kvStoreInvG (GF := GF) kv γ Nx Cp γs ⊢ srvApi.wStQ γs q log c ={⊤}=∗
+      srvApi.wStQ γs q log c ∗ srvApi.kvLogLb γs log := by
+  iintro #Hk Hw
+  iunfold srvApi.kvStoreInvG at Hk
+  icases Hk with ⟨-, #Hinv⟩
+  iunfold srvApi.wStQ at Hw
+  icases Hw with ⟨Hw1, Hw2⟩
+  iinv Hinv with ⟨%σ, Hs, >Hst, Hcr, >Hsl, Hrest⟩ Hclose
+  icombine Hst Hw1 gives %H1
+  ihave #Hslb := monoListLbOwn_get γs.slog 1 σ.log $$ Hsl
+  imod Hclose $$ [Hs Hst Hcr Hsl Hrest] with -
+  · inext
+    iexists σ
+    iframe Hs Hst Hcr Hsl Hrest
+  imodintro
+  iunfold srvApi.wStQ
+  iunfold srvApi.kvLogLb
+  iframe Hw1 Hw2
+  have hl : σ.log = log := (Prod.mk.inj H1.2).1
+  rw [← hl]; iexact Hslb
+
+/-- **The install's auth row publishes the image's auth state** (etcd#22510; `srvAuthApplyResB_publish`
+at the row `wp_authRecoverM` leaves): with auth on, the old applier's publication capability
+(`srvUberBase`'s `authPublishM`, the server's auth store's) publishes the state after the image's
+log; `True` in the other modes. -/
+theorem snapAuthRowM_pub (s : Loc) (E : apply.AEnv GF) (ua : GoInterface) (ast : Loc)
+    (γr : ReadNames) (A' : List EntryModel) (dn : mvcc.KBReal) (Pk : IProp GF) (f : GoFunc) :
+    srvAuthStoreAddr s ↦□ auth.authIface ast ⊢ snapAuthRowM E.authMode s E ua ast γr A' dn Pk f ={⊤}=∗
+      snapAuthRowM E.authMode s E ua ast γr A' dn Pk f ∗
+        authPubAt E.authMode (srvAuthAtLog γr.kv srvAuthSt0 A') := by
+  iintro #Hauf HR
+  cases hM : E.authMode with
+  | any => iframe HR; unfold authPubAt; imodintro; itrivial
+  | off => iframe HR; unfold authPubAt; imodintro; itrivial
+  | on γa =>
+    unfold snapAuthRowM
+    icases HR with ⟨#Hb, HB⟩
+    ihave #Hb' := Hb
+    iunfold srvUberBase at Hb'
+    icases Hb' with ⟨%au, %le, #Hauf', -, -, -, %stl, %Hau, #HPub, -⟩
+    subst Hau
+    icombine Hauf Hauf' gives %Hst
+    have Hst' := apply.mkOk_ptr_inj _ _ _ Hst
+    subst Hst'
+    ihave #HPub' : authPublishM (GF := GF) (.on γa) ast $$ []
+    · rw [← hM]; iexact HPub
+    irevert HB
+    unfold authApplyResB
+    iintro ⟨%hs, %P0, %f0, %T, %be, Ho, HX, #Hw, HT, ⟨%K, #Hlife⟩, Hpt, Htp, %Hl, #Hwa, #Hsteps,
+      #Hins, HRD⟩
+    iunfold auth.authOwnFu at Ho
+    icases Ho with ⟨Ho, Hfuel⟩
+    iunfold auth.authWHeld at HT
+    icases HT with ⟨Htok, Hbk⟩
+    ihave HR := (auth.authPubRes_on γa T K).2 $$ [Htok Hpt]
+    · iframe Hlife Htok Hpt
+    imod authPubAt_publish γa ast hs _ Hl T K $$ HPub' HR Ho HX with ⟨HR, Ho, HX, #Hpa⟩
+    icases (auth.authPubRes_on γa T K).1 $$ HR with ⟨-, Htok, Hpt⟩
+    imodintro
+    iframe Hpa
+    simp only
+    iframe Hb
+    iexists hs, P0, f0, T, be
+    iunfold auth.authOwnFu
+    iframe Ho Hfuel HX Hw Hpt Htp Hwa Hsteps Hins HRD
+    isplitl [Htok Hbk]
+    · iunfold auth.authWHeld; iframe Htok Hbk
+    isplitr
+    · iexists K; iexact Hlife
+    ipureintro; exact Hl
 
 
 set_option maxRecDepth 100000 in
@@ -153,7 +232,14 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     -- store's `Write` being `KV.Write.contract` at the handle's type, `shapes.law`)
     (hTODO : traceutil.TODO.spec (GF := GF) (hG := hG))
     -- (auth-lease S4 item 7b F4) outside the no-snapshot mode: the lessor window freed before `Recover`
-    (hns : ¬ clusterNoSnap γr.raft.raft.cl) :
+    (hns : ¬ clusterNoSnap γr.raft.raft.cl)
+    -- (etcd#22510) `s.setAppliedIndex(ep.appliedi)` and `s.setTerm(ep.appliedt)` after the install:
+    -- the ghost applied index `ag`, below the snapshot's, jumps to it first (`applied_jumpM`), at the
+    -- image's log through the index (`hiL`)
+    (hSAI : EtcdServer.setAppliedIndex.spec (GF := GF) (hG := hG))
+    (hSTm : EtcdServer.setTerm.spec (GF := GF) (hG := hG))
+    (ag : w64) (hgi : uint.Z ag < uint.Z sv.Metadata'.Index')
+    (hiL : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
        isServerM E.authOn s γ ci TM E ρ γr ∗
        taSnapshotAddr ap ↦□ sn ∗ ownSnapM sn DFrac.discard sv ∗
@@ -230,12 +316,16 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
            backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTM γB P)) b -∗
            isMetaBackend (interface.mkOk (go.GoType.PointerType
              go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (⊤ \ ↑applyN)
-             (readView (γ.withPh π))) }}
+             (readView (γ.withPh π))) ∗
+       -- (etcd#22510) the apply thread's half of the ghost applied index, at `ag`, and its log
+       srvAppliedOwn γr ag ∗ appliedLogAt γr ag x.log }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
         (Val #ap))
     {{ RET #(); snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
-        quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q }} := by
-  wp_start as ⟨#Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB⟩
+        quota wad Lr recs U reqOf ∗ notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q ∗
+        srvAppliedOwn γr sv.Metadata'.Index' ∗ appliedAtLeast γr sv.Metadata'.Index' ∗
+        appliedLogAt γr sv.Metadata'.Index' (kvModelM E.authOn γr.kv A') }} := by
+  wp_start as ⟨#Hsrv, #Hsn, #Hsnap, #Hnc, #Hncb, HwT, Hrcv, Hai, Hat, Hdsi, Hlr, Hbr, #Hcfg, #Hcfgl, #Hssf, #Hhkf, #Hiss, Hfile, Hpath, #Hfg, #Hvoff, #Hbh, Hst, Hab, HKV, HRS, HL0, HEv0, #HRqs, #HGrs, #Hlinv, #Hlpf, #Hlrev, #Hlcfg, #Hkvf, #Him, HCp, #HkSz, #HWP, #Hstpf, #Hsws, #Hsdinv, #Half, #HisAl, #Haustf, #Hclf, #Hirc, #Hclgz, #Htrf, Htlive, #Hmidf, #Hmembers, Hmsi, Hcs0, ⟨%boot, Hboot⟩, #Hfgf, #Hfgok, #Hqbf, #Hwadf, #HoSC, HoOh, HthT, HauR, #HA', #HmetaB, Hao, #Hlog⟩
   ihave #Hsrv' := Hsrv
   iunfold isServerM at Hsrv'
   icases Hsrv' with ⟨-, -, ⟨%sfv, #Hfl⟩, #Hatm, -⟩
@@ -739,6 +829,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iunfold srvApi.auRestore at HAU
     iexact HAU
   simp only [mvcc.api.etcdStorage_hook, srvApi.stAt_log, srvApi.stAt_crev, hpi]
+  -- (etcd#22510) the restored store certifies the image's model (for the applied index's jump)
+  imod kvStore_wStLb _ E.γ _ _ E.γs (kvModelM E.authOn γr.kv A') (crevOf γr.kv A') $$ HkS HwSt
+    with ⟨HwSt, #HicJ⟩
   (try wp_auto)
   -- the post-lock hook of the new names, installed on the new backend
   ihave #HCI' : isServerCI (GF := GF) s (γ.withPh π') ci $$ []
@@ -885,6 +978,8 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iexact HnTok
   ihave HnPl : backend.bkRPool (GF := GF) d'.γB d.P d'.be $$ [HnPl]
   · rw [← hP']; iexact HnPl
+  -- (etcd#22510) with auth on, the image's auth state published (for the applied index's jump)
+  imod snapAuthRowM_pub s E ua ast γr A' _ _ _ $$ Haustf Hauar with ⟨Hauar, #HpubA⟩
   (try wp_auto)
   -- `s.cluster.SetBackend(schema.NewMembershipBackend(lg, newbe))`
   wp_apply hInfo $$ []
@@ -1130,6 +1225,37 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   iunfold epConfState at Hcs0
   icases Hcs0 with ⟨Hcs0, -⟩
   (try wp_auto)
+  -- (etcd#22510) `s.setAppliedIndex(ep.appliedi)`: the ghost applied index jumps to the snapshot's
+  -- first (`applied_jumpM`, at the restored store's certificate and, with auth on, the image's
+  -- published auth state), so the store is a replay's (`rep`: at most the ghost index)
+  ihave #HsrvJ := Hsrv
+  iunfold isServerM at HsrvJ
+  icases HsrvJ with ⟨-, -, -, #HatJ, -⟩
+  ihave #HatJ' := HatJ
+  iunfold srvAtomicsM at HatJ'
+  icases HatJ' with ⟨#HainvJ, -, -⟩
+  ihave #HkLJ : kvLogAtM E.authOn γr sv.Metadata'.Index' (kvModelM E.authOn γr.kv A') $$ []
+  · iunfold kvLogAtM; iexists A'; iframe HA'; ipureintro; exact ⟨hiL, rfl⟩
+  ihave #HpubJ : appliedPubM E.authOn E γr sv.Metadata'.Index' $$ []
+  · cases hon : E.authOn
+    · unfold appliedPubM; itrivial
+    · unfold appliedPubM
+      iexists A'
+      iframe HA'
+      isplitr
+      · ipureintro; exact hiL
+      iExactEq HpubA; rfl
+  imod applied_jumpM E.authOn s E γr ag sv.Metadata'.Index' x.log (kvModelM E.authOn γr.kv A') hgi hlA
+    $$ HainvJ Hao Hlog HkLJ HicJ HpubJ with ⟨Hao, #HlbJ, #HlogJ⟩
+  have hSAI' := hSAI s E γr sv.Metadata'.Index' sv.Metadata'.Index' [] true
+  simp only [↓reduceIte] at hSAI'
+  wp_apply hSAI' $$ [Hao] as Hao
+  · iframe #; iframe Hao; ipureintro; exact Int.le_refl _
+  (try wp_auto)
+  -- `s.setTerm(ep.appliedt)`
+  wp_apply hSTm s E γr _ $$ []
+  · iframe #
+  (try wp_auto)
   -- `s.uberApply = s.NewUberApplier()`
   -- (2026-11-01, J8a-5) the store recovered has no alarm: `Get` returns none (`alarmEmpty`)
   ihave #HalG := alarmGetIs_empty hAG al d'.be $$ [$Halpkg $HisAl]
@@ -1170,7 +1296,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   imodintro
   wp_pures
   iapply HΦ
-  iframe Hrcv HthT Hboot
+  iframe Hrcv HthT Hboot Hao HlbJ HlogJ
   ihave HnPl : backend.bkRPool (GF := GF) d'.γB d'.P d'.be $$ [HnPl]
   · rw [hP']; iexact HnPl
   ihave #HnB2 : backend.isBackend (GF := GF) d'.γB d'.P (mvcc.api.mvccW d'.gx)
