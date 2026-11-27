@@ -196,13 +196,15 @@ noncomputable def fifo.Schedule.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
 
 /-- Stop stops the scheduler and cancels all pending jobs.
+    It is safe to call Stop more than once.
 
-    go: schedule.go:150:16 -/
+    go: schedule.go:151:16 -/
 noncomputable def fifo.Stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam BAnon
   (Seq (App (Val exceptionDo)
   (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType fifo.ty)))) (Var "f"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.context.CancelFunc.ty))) (Val UntypedNil))
@@ -216,11 +218,22 @@ noncomputable def fifo.Stop.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.CancelFunc.ty))) (Pair (App (Val (GoInstruction (StructFieldRef fifo.ty go!"cancel"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f"))) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (GoLoad _root_.Perennial.context.CancelFunc.ty))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"cancel"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f")))) (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.context.CancelFunc.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.context.CancelFunc.ty))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"cancel"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f")))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.context.CancelFunc.ty))) (Val UntypedNil)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (Fst (App (Val (chan.receive (go.GoType.StructType []))) (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"donec"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f"))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f")))) (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f")))) (Val #()))))))
   (Val #()))))
 
-/-- go: schedule.go:158:16 -/
+/-- go: schedule.go:164:16 -/
 noncomputable def fifo.run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam BAnon
@@ -311,7 +324,7 @@ noncomputable def fifo.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Var "$oldf") (Val #())))))))))))))
   (Val #()))))
 
-/-- go: schedule.go:192:16 -/
+/-- go: schedule.go:198:16 -/
 noncomputable def fifo.executeJob.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "todo"

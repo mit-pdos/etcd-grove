@@ -48,6 +48,9 @@ theorem schedule.fifo.Stop.wp_proof : schedule.fifo.Stop.spec (GF := GF) (hG := 
     ihave %Hv := dghostVar_valid_2 n () (DFrac.own 1) () (DFrac.own 1) $$ Hd Hd'
     exact absurd Hv.1 (dfrac_own_one_op_invalid _)
   subst Hcf
+  -- (etcd#22967) `if f.cancel == nil { ... return }`: not taken, `cancel` not yet `nil`
+  (try wp_auto)
+  simp only [decide_eq_false Hcfnn]
   (try wp_auto)
   -- the `stopped` flag: half persisted (`stopped`), half kept (the baton's taker's mark)
   imod dghostVar_update true F.st false $$ Hst with Hst
