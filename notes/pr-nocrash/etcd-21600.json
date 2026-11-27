@@ -1,0 +1,28 @@
+{
+  "pr": 21600,
+  "outcome": "proved-new-axioms",
+  "branch": "pr-nocrash/etcd-21600",
+  "fork_branch": "pr-21600-nocrash-goose-lean",
+  "start_utc": "2026-11-27T21:19:37Z",
+  "end_utc": "2026-11-27T22:40:07Z",
+  "vm_builds": 5,
+  "vm_build_seconds": 2917,
+  "lean_files_changed": 12,
+  "lean_lines_added": 190,
+  "lean_lines_removed": 105,
+  "go_conflicts": 2,
+  "functions_reproved": [
+    "Cache.Watch",
+    "Cache.validateWatch"
+  ],
+  "spec_changes": [
+    "Cache.Watch.spec: new premise (opWatchModel key gs).base.prevKV = false (the attachPrevKV path is not covered); callers ckWatch_opts / ck_watch_opts gain the conjunct",
+    "OpModel.watchUnsupported (validateWatch's vocabulary): prevKV removed"
+  ],
+  "new_axioms": [
+    "context.AfterFunc.wp_proof"
+  ],
+  "axioms_rereviewed": [],
+  "theorem_axioms_unchanged": false,
+  "summary": "PR applied with 2 conflicts; cache retranslated; Cache.Watch re-proved (merged context via wp_WithCancel_any and a new context.AfterFunc trust-boundary axiom; no-PrevKV premise), validateWatch re-proved; initializers regenerated; full build green, statement unchanged, etcd-dist collection updated with the one new axiom. Also 9 lean-check runs (~229s) and one TCB-update run (936s) on the VM."
+}
