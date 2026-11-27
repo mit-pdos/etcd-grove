@@ -2515,11 +2515,11 @@ theorem rafthttp.Transport.wp_Get :
 
 theorem rafthttp.wp_serverVersion :
     rafthttp.serverVersion.spec (GF := GF) (hG := hG) :=
-  rafthttp.serverVersion.wp_proof http.HeaderGetPtr_ok semver.wp_MustParse
+  rafthttp.serverVersion.wp_proof http.HeaderGetPtr_ok semver.wp_NewVersion semver.wp_MustParse
 
 theorem rafthttp.wp_minClusterVersion :
     rafthttp.minClusterVersion.spec (GF := GF) (hG := hG) :=
-  rafthttp.minClusterVersion.wp_proof http.HeaderGetPtr_ok semver.wp_MustParse
+  rafthttp.minClusterVersion.wp_proof http.HeaderGetPtr_ok semver.wp_NewVersion semver.wp_MustParse
 
 theorem rafthttp.wp_compareMajorMinorVersion :
     rafthttp.compareMajorMinorVersion.spec (GF := GF) (hG := hG) :=

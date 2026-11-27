@@ -6,6 +6,7 @@ module
 public import Proof.github_com.Masterminds.semver.v3.MustParsePure
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.serverVersion
 public import Spec.github_com.Masterminds.semver.v3.MustParse
+public import Spec.github_com.Masterminds.semver.v3.NewVersion
 public import Proof.github_com.Masterminds.semver.v3.Simple
 
 @[expose] public section
@@ -28,6 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Assump
 
 theorem rafthttp.serverVersion.wp_proof
     (hHeaderGetPtr : http.HeaderGetPtr_spec (GF := GF))
+    (hNV : semver.NewVersion.spec (GF := GF) (hG := hG))
     (hMP : semver.MustParse.spec (GF := GF) (hG := hG)) :
     rafthttp.serverVersion.spec (GF := GF) (hG := hG) := by
   intro hm hs
@@ -39,30 +41,45 @@ theorem rafthttp.serverVersion.wp_proof
   (try wp_auto)
   ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
   · iPkgInit
+  -- the version is never a panic since etcd#21829: an unparsable header gives `2.0.0`
   by_cases he : http.hdrGet hs go!"X-Server-Version" = []
-  · -- unset: `"2.0.0"`, valid
-    rw [he]
+  · rw [he]
     simp only [↓reduceIte]
     (try wp_auto)
-    wp_apply (semver.MustParse.valid hMP _ (semver.semverValid_simple _ (by decide)))
-      as %nv %xnv ⟨%Hnv, #Hx⟩
-    (try wp_auto)
-    iapply HΦ; ileft; iexists nv, xnv; iframe #; ipureintro; exact ⟨rfl, Hnv⟩
-  · (try simp only [_root_.decide_eq_false he])
-    (try wp_auto)
-    wp_apply (semver.MustParse.ver hMP _) as %rv Hrv
-    icases Hrv with (⟨%nv, %xnv, %Hc, #Hx⟩ | %Hc)
-    · obtain ⟨-, rfl, Hnv⟩ := Hc
+    -- `NewVersion(verStr)`; on an error (etcd#21829), `MustParse("2.0.0")`, which parses
+    wp_apply hNV _ as %v %err Hr
+    icases Hr with (⟨%Hok, %x, #Hx, -⟩ | %Hbad)
+    · obtain ⟨-, Hnn, rfl⟩ := Hok
+      wp_auto
+      iapply HΦ; ileft; iexists v, x; iframe #; ipureintro; exact ⟨rfl, Hnn⟩
+    · obtain ⟨-, Herr⟩ := Hbad
+      cases err with
+      | nil => exact absurd rfl Herr
+      | ok i =>
+      simp only
+      wp_auto
+      wp_apply (semver.MustParse.valid hMP _ (semver.semverValid_simple _ (by decide)))
+        as %nv %xnv ⟨%Hnv, #Hx⟩
       (try wp_auto)
       iapply HΦ; ileft; iexists nv, xnv; iframe #; ipureintro; exact ⟨rfl, Hnv⟩
-    · -- the header does not parse: `MustParse` panics
-      obtain ⟨Hn, p, rfl⟩ := Hc
+  · (try simp only [_root_.decide_eq_false he])
+    (try wp_auto)
+    -- `NewVersion(verStr)`; on an error (etcd#21829), `MustParse("2.0.0")`, which parses
+    wp_apply hNV _ as %v %err Hr
+    icases Hr with (⟨%Hok, %x, #Hx, -⟩ | %Hbad)
+    · obtain ⟨-, Hnn, rfl⟩ := Hok
       wp_auto
-      iapply HΦ; iright; ipureintro
-      refine ⟨fun Hv => ?_, p, rfl⟩
-      rcases Hv with h | h
-      · exact he (h.trans goString_empty)
-      · exact Hn h
+      iapply HΦ; ileft; iexists v, x; iframe #; ipureintro; exact ⟨rfl, Hnn⟩
+    · obtain ⟨-, Herr⟩ := Hbad
+      cases err with
+      | nil => exact absurd rfl Herr
+      | ok i =>
+      simp only
+      wp_auto
+      wp_apply (semver.MustParse.valid hMP _ (semver.semverValid_simple _ (by decide)))
+        as %nv %xnv ⟨%Hnv, #Hx⟩
+      (try wp_auto)
+      iapply HΦ; ileft; iexists nv, xnv; iframe #; ipureintro; exact ⟨rfl, Hnv⟩
 
 end proof
 
