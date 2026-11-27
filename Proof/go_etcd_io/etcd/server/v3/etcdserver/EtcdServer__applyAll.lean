@@ -113,7 +113,8 @@ theorem EtcdServer.applyAll.wp_proofBatch
   ihave #HstgS := Hstgc
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hinit with ⟨-, -, ⟨%gI, #Hg, #Hgs⟩, ⟨%bsl, #Hbsl⟩, -⟩
+  icases Hinit with ⟨-, -, ⟨%gI, #Hg, #Hgs⟩, ⟨%bsl, #Hbsl⟩, -, -, -, -, -, -, -,
+    ⟨%gW, #HgW, #HgsW⟩⟩
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   -- (R2d'a) the batch's window facts (`kvBatchR`): Go's start index `ai₀ = 0`, the backend's log
@@ -206,10 +207,16 @@ theorem EtcdServer.applyAll.wp_proofBatch
   · iunfold appliedAtLeast; iunfold appliedAtLeast at Hlbg
     iapply (monoNatLbOwn_le (GF := GF) (uint.nat ai') (by word)) $$ Hlbg
   iunfold isWaitTime at Hwt
-  icases Hwt with ⟨%wi, %Hwi, -, #HTrig⟩
+  icases Hwt with ⟨%wi, %Hwi, -, #HTrig, #HPend⟩
   subst Hwi
   wp_apply HTrig $$ []
   · iintro !>; iexact Hlb
+  (try wp_auto)
+  -- (etcd-io/etcd#22495) `applyWaitPending.Set(float64(s.applyWait.Pending()))`
+  wp_apply HPend $$ [] as %np -
+  (try wp_auto)
+  iunfold gaugeSetSpec at HgsW
+  wp_apply HgsW
   (try wp_auto)
   -- `<-apply.notifyc`: (D43 M3) the view after the batch deposited
   wp_apply wp_notify_receive γnc nc _ $$ [Hnrc Hdv]

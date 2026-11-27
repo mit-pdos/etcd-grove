@@ -3478,7 +3478,9 @@ _SRV_ERRS = [('ErrTooManyRequests', 'etcdserver: too many requests', 'TMR'),
              ('ErrTimeoutDueToConnectionLost', 'etcdserver: request timed out, possibly due to connection lost', 'TCL')]
 # (metric-inits, 2026-11-19) its gauges and counters translated (`metric_steps`): until then the
 # trust-boundary axioms `<X>_init`
-_SRV_SET = ['hasLeader', 'isLeader', 'proposalsCommitted', 'proposalsApplied']
+_SRV_SET = ['hasLeader', 'isLeader', 'proposalsCommitted', 'proposalsApplied',
+            # (pr-nocrash/etcd-22495) etcd-io/etcd#22495: `applyAll`'s gauge of the waiting deadlines
+            'applyWaitPending']
 _SRV_METRICS = ([(x, 'gauge') for x in _SRV_SET + ['proposalsPending', 'applySnapshotInProgress']] +
                 [(x, 'counter') for x in ['leaderChanges', 'heartbeatSendFailures', 'proposalsFailed']])
 _srv_steps = {x: (metric_steps_to(x, k, 'go_etcd_io.etcd.server.v3.etcdserver.gaugeSetSpec')

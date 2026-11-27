@@ -25,6 +25,21 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-11-27: `wait.NewTimeList` -- etcd-io/etcd#22495's heap needs a receipt bound (branch `pr-nocrash/etcd-22495` only)
+
+- **Spec.** `Spec/go_etcd_io/etcd/pkg/v3/wait/NewTimeList.lean`, `wait.NewTimeList.spec`
+  (`SpecPlan/Spec/go_etcd_io/etcd/pkg/v3/wait/NewTimeList.lean`).
+- **Defect.** Over the PR's code (not merged upstream), `deadlineHeap.pop`'s sift-down computes
+  `2*i+1` and `2*i+2` in `int` without an overflow check (unlike `container/heap.down`), so a heap of
+  more than about `2^62` deadlines reaches a negative index in the model. No such heap fits in memory,
+  but the model's slices only bound lengths by `2^63`.
+- **Evidence.** `Proof/go_etcd_io/etcd/pkg/v3/wait/deadlineHeap__pop.lean` needs
+  `xs.length < 2 ^ 62`; the lock invariant (`timeListR`) holds a time receipt per heap element.
+- **Proposed change.** `∀ [ReceiptBoundLe GF (2 ^ 62)]` on `NewTimeList` (its only caller,
+  `EtcdServer.start`, has `receiptBound GF ≤ 2 ^ 48`); `isTimeList` keeps the bound. The PR's
+  `Pending` adds a clause to `isWaitTime`.
+- **Decision.** Applied on the experiment branch only (the PR is not merged; the plan is unchanged).
+
 ## 2026-11-26: `EtcdServer.leaseTimeToLive`'s contract owns no reply keys (F7 fork, SPECULATIVE)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__leaseTimeToLive.lean`

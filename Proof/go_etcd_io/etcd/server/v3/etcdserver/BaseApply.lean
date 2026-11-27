@@ -432,7 +432,7 @@ M2, 2026-11-20) `learnerPromoteSucceed` a fixed counter and `learnerPromoteFaile
 its label name (`PromoteMember`'s); (prove-ps2-srvgoroutines, 2026-11-24) `fdUsed` and `fdLimit` fixed
 gauges (`monitorFileDescriptor`'s `Set`); (claim #34, 2026-11-23) and `recommendedMaxRequestBytesString`'s
 value (`bootstrap`'s, placed last here so that the destructuring patterns of the other conjuncts
-keep their shape). -/
+keep their shape); (etcd-io/etcd#22495) and `applyWaitPending` a fixed gauge (`applyAll`'s `Set`). -/
 abbrev srvApplyLoopInit : IProp GF :=
   iprop((∃ g : GoInterfaceOk, globalAddr proposalsApplied ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗
     (∃ sl : GoSlice, globalAddr go_etcd_io.etcd.server.v3.storage.schema.AllBuckets ↦□ sl) ∗
@@ -453,7 +453,9 @@ abbrev srvApplyLoopInit : IProp GF :=
     (∃ g : GoInterfaceOk, globalAddr fdLimit ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗
     -- (claim #34, 2026-11-23) `recommendedMaxRequestBytesString` (`humanize.Bytes` of 10 MiB, written
     -- once by the initializer), which `bootstrap`'s request-size warning reads (`bootstrap.go:59`)
-    (∃ s : GoString, globalAddr recommendedMaxRequestBytesString ↦□ s))
+    (∃ s : GoString, globalAddr recommendedMaxRequestBytesString ↦□ s) ∗
+    -- (etcd-io/etcd#22495) `applyAll`'s gauge of the waiting deadlines (`Set`)
+    (∃ g : GoInterfaceOk, globalAddr applyWaitPending ↦□ GoInterface.ok g ∗ gaugeSetSpec g))
 
 /-- **The server package's facts**: the raft wrapper's (`srvRaftInit`), the request path's
 (`srvReqInit`), merged 2026-10-12, and the apply loop's (`srvApplyLoopInit`, 2026-10-13). All are

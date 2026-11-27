@@ -22,6 +22,7 @@ public import Spec.go_etcd_io.etcd.pkg.v3.wait.New
 public import Spec.go_etcd_io.etcd.pkg.v3.wait.NewTimeList
 public import Spec.go_etcd_io.etcd.pkg.v3.wait.timeList__Wait
 public import Spec.go_etcd_io.etcd.pkg.v3.wait.timeList__Trigger
+public import Spec.go_etcd_io.etcd.pkg.v3.wait.timeList__Pending
 public import Spec.go_etcd_io.etcd.pkg.v3.notify.NewNotifier
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.read.NewRead
 public import Proof.go_etcd_io.etcd.pkg.v3.wait.TimeListIfc
@@ -82,6 +83,7 @@ theorem EtcdServer.start.wp_proof
     (hTL : wait.NewTimeList.spec (GF := GF) (hG := hG))
     (hTLW : wait.timeList.Wait.spec (GF := GF) (hG := hG))
     (hTLT : wait.timeList.Trigger.spec (GF := GF) (hG := hG))
+    (hTLP : wait.timeList.Pending.spec (GF := GF) (hG := hG))
     (hNR : read.NewRead.spec (GF := GF) (hG := hG))
     (hNN : notify.NewNotifier.spec (GF := GF) (hG := hG))
     (hMID : EtcdServer.MemberID.spec (GF := GF) (hG := hG))
@@ -176,6 +178,8 @@ theorem EtcdServer.start.wp_proof
     iunfold appliedAtLeast at H
     iunfold appliedAtLeast
     iapply monoNatLbOwn_le _ (by word) $$ H
+  -- (etcd-io/etcd#22495) `NewTimeList`'s receipt bound, from `start`'s `2 ^ 48`
+  haveI : ReceiptBoundLe GF (2 ^ 62) := ⟨by omega⟩
   wp_apply hTL (appliedAtLeast γr) $$ [] as %tl #Htl
   · iframe Hmono
     iunfold appliedAtLeast
@@ -187,7 +191,7 @@ theorem EtcdServer.start.wp_proof
   ipersist Haw
   ihave #Hpwait : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.wait $$ []
   · iPkgInit
-  ihave #Hwt := isWaitTime_of_timeList hTLW hTLT tl (appliedAtLeast γr) $$ [$Hpwait $Htl]
+  ihave #Hwt := isWaitTime_of_timeList hTLW hTLT hTLP tl (appliedAtLeast γr) $$ [$Hpwait $Htl]
   imod (srvTpPend_fire s E.authMode _ (appliedAtLeast γr)) $$ [$Htpp $Haw $Hwt $Hlc1] with #Hrdy
   -- (R2c-4) the stop's: the configuration's data directory (the slot's), the right's claim
   iunfold srvStop.slot at Hskeep

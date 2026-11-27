@@ -5,7 +5,9 @@ translate = ["!*", "defaultListElementLength", "Wait", "list", "listElement", "N
   "list.Register", "list.Trigger", "list.IsRegistered",
   "waitWithResponse", "NewWithResponse", "waitWithResponse.Register",
   "waitWithResponse.Trigger", "waitWithResponse.IsRegistered",
-  "WaitTime", "closec", "init.0", "timeList", "NewTimeList", "timeList.Wait", "timeList.Trigger"]
+  "WaitTime", "closec", "init.0", "timeList", "NewTimeList", "timeList.Wait", "timeList.Trigger",
+  # (pr-nocrash/etcd-22495) etcd-io/etcd#22495: the deadline min-heap and `Pending`
+  "deadlineHeap", "deadlineHeap.push", "deadlineHeap.pop", "timeList.Pending"]
 imports = ["!*", "log", "sync"]
 
 # translate the definitions of all type declarations goose supports

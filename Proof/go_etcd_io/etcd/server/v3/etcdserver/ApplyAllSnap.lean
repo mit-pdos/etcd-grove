@@ -88,7 +88,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     icases Hfl with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -⟩
     ihave Hinit : (srvInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
-    icases Hinit with ⟨-, -, ⟨%g, #Hg, #Hgs⟩, ⟨%bsl, #Hbsl⟩, -⟩
+    icases Hinit with ⟨-, -, ⟨%g, #Hg, #Hgs⟩, ⟨%bsl, #Hbsl⟩, -, -, -, -, -, -, -,
+    ⟨%gW, #HgW, #HgsW⟩⟩
     ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
     · iPkgInit
     ihave #Hatm' := Hatm
@@ -258,10 +259,16 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         (by rw [hxl, HxA.1]; exact kvRaftOf_prefix _ _ _ _ _ Hif.pre)
       $$ Hainv1 Hao Hlog HkL Hic with ⟨Hao, #Hlb, #Hlog1⟩
     iunfold isWaitTime at Hwt
-    icases Hwt with ⟨%wi, %Hwi, -, #HTrig⟩
+    icases Hwt with ⟨%wi, %Hwi, -, #HTrig, #HPend⟩
     subst Hwi
     wp_apply HTrig $$ []
     · iintro !>; iexact Hlb
+    (try wp_auto)
+    -- (etcd-io/etcd#22495) `applyWaitPending.Set(float64(s.applyWait.Pending()))`
+    wp_apply HPend $$ [] as %np -
+    (try wp_auto)
+    iunfold gaugeSetSpec at HgsW
+    wp_apply HgsW
     (try wp_auto)
     -- `<-apply.notifyc`: the payload's second receive
     wp_apply wp_notify2_receive2 γnc nc _ _ $$ [Hnr1] as ⟨Hnr2, -⟩
@@ -581,7 +588,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases Hfl with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -⟩
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hinit with ⟨-, -, ⟨%g, #Hg, #Hgs⟩, ⟨%bsl, #Hbsl⟩, -⟩
+  icases Hinit with ⟨-, -, ⟨%g, #Hg, #Hgs⟩, ⟨%bsl, #Hbsl⟩, -, -, -, -, -, -, -,
+    ⟨%gW, #HgW, #HgsW⟩⟩
   ihave #Pbe : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
   ihave #Hatm' := Hatm
@@ -783,10 +791,16 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       (by rw [hxm, HxA.1]; exact kvModelOn_prefix γr.kv srvAuthSt0 Hif.pre)
     $$ Hainv1 Hao Hlog HkL Hic Hpub with ⟨Hao, #Hlb, #Hlog1⟩
   iunfold isWaitTime at Hwt
-  icases Hwt with ⟨%wi, %Hwi, -, #HTrig⟩
+  icases Hwt with ⟨%wi, %Hwi, -, #HTrig, #HPend⟩
   subst Hwi
   wp_apply HTrig $$ []
   · iintro !>; iexact Hlb
+  (try wp_auto)
+  -- (etcd-io/etcd#22495) `applyWaitPending.Set(float64(s.applyWait.Pending()))`
+  wp_apply HPend $$ [] as %np -
+  (try wp_auto)
+  iunfold gaugeSetSpec at HgsW
+  wp_apply HgsW
   (try wp_auto)
   -- `<-apply.notifyc`: the payload's second receive
   wp_apply wp_notify2_receive2 γnc nc _ _ $$ [Hnr1] as ⟨Hnr2, -⟩

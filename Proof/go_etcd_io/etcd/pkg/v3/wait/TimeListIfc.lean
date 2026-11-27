@@ -7,6 +7,7 @@ module
 
 public import Spec.go_etcd_io.etcd.pkg.v3.wait.timeList__Wait
 public import Spec.go_etcd_io.etcd.pkg.v3.wait.timeList__Trigger
+public import Spec.go_etcd_io.etcd.pkg.v3.wait.timeList__Pending
 
 @[expose] public section
 
@@ -27,7 +28,8 @@ variable [sem : go.Semantics]
 
 /-- **A `*timeList` is a `WaitTime`** (as an interface value), from the specs of its methods. -/
 theorem isWaitTime_of_timeList (hW : wait.timeList.Wait.spec (GF := GF) (hG := hG))
-    (hT : wait.timeList.Trigger.spec (GF := GF) (hG := hG)) (tl : Loc) (P : w64 → IProp GF) :
+    (hT : wait.timeList.Trigger.spec (GF := GF) (hG := hG))
+    (hP : wait.timeList.Pending.spec (GF := GF) (hG := hG)) (tl : Loc) (P : w64 → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.wait ∗ isTimeList tl P ⊢
       isWaitTime (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.wait.timeList.ty) #tl) P := by
   iintro ⟨#Hpkg, #Htl⟩
@@ -40,8 +42,13 @@ theorem isWaitTime_of_timeList (hW : wait.timeList.Wait.spec (GF := GF) (hG := h
     wp_apply hW tl P d $$ []
     · iframe #
     iexact HΦ
+  isplitr
   · iintro !> %d %Φ !> #HP HΦ
     wp_apply hT tl P d $$ []
+    · iframe #
+    iapply HΦ; itrivial
+  · iintro !> %Φ !> - HΦ
+    wp_apply hP tl P $$ [] as %n -
     · iframe #
     iapply HΦ; itrivial
 

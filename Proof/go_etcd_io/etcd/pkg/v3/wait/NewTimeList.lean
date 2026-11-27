@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.wait.Assumptions]
 
 theorem wait.NewTimeList.wp_proof : wait.NewTimeList.spec (GF := GF) (hG := hG) := by
-  intro P
+  intro hRB P
   wp_start as ⟨#HP0, #Hmono⟩
   ihave #Hcl := waitClosecInit_of_pkg $$ Hpkg
   iapply wp_fupd
@@ -35,13 +35,26 @@ theorem wait.NewTimeList.wp_proof : wait.NewTimeList.spec (GF := GF) (hG := hG) 
   generalize «$r0_ptr» = tl at *
   iStructNamed Htl
   ipersist m
-  imod sync.init_Mutex (timeListR tl mref P) ⊤ (tlLockAddr tl) $$ l [lastTriggerDeadline Hm] with #Hmu
+  imod (receipt_zero (GF := GF)) with Hr0
+  ihave Hsl0 : (slice.nil ↦* ([] : List w64) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  ihave Hcap0 : (ownSliceCap w64 slice.nil (DFrac.own 1) : IProp GF) $$ []
+  · iapply ownSliceCap_nil
+  imod sync.init_Mutex (timeListR tl mref P) ⊤ (tlLockAddr tl) $$ l [lastTriggerDeadline Hm h Hr0 Hsl0 Hcap0] with #Hmu
   · inext
     iunfold timeListR
-    iexists (0 : w64), ∅
+    iexists (0 : w64), ∅, slice.nil, []
     iframe lastTriggerDeadline Hm
     isplitr
     · rw [show (0 : w64) = W64 0 from rfl]; iexact HP0
+    isplitl [h]
+    · iexact h
+    isplitl [Hsl0 Hcap0]
+    · iunfold dheapOwn; iframe Hsl0 Hcap0
+    isplitl [Hr0]
+    · iexact Hr0
+    isplitr
+    · ipureintro; simp
     iapply BigSepM.bigSepM_empty.2
     itrivial
   imodintro
@@ -49,6 +62,7 @@ theorem wait.NewTimeList.wp_proof : wait.NewTimeList.spec (GF := GF) (hG := hG) 
   iunfold isTimeList
   iexists mref
   iframe #
+  ipureintro; exact ReceiptBoundLe.le _
 
 end proof
 

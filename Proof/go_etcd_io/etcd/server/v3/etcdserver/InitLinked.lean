@@ -133,6 +133,7 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.Mutex) raftStatusMu _ as HraftStatusMu
   wp_apply wp_GlobalAlloc (V := GoInterface) fdLimit _ as HfdLimit
   wp_apply wp_GlobalAlloc (V := GoInterface) fdUsed _ as HfdUsed
+  wp_apply wp_GlobalAlloc (V := GoInterface) applyWaitPending _ as HapplyWaitPending
   wp_apply wp_GlobalAlloc (V := Loc) serverFeatureEnabled _ as HserverFeatureEnabled
   wp_apply wp_GlobalAlloc (V := Loc) serverID _ as HserverID
   wp_apply wp_GlobalAlloc (V := Loc) currentGoVersion _ as HcurrentGoVersion
@@ -471,6 +472,19 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewGaugeVec.wp_proof _ _ _ _ _ [go!"name", go!"stage"] _ _ rfl (by decide) (by decide) $$ [$SserverFeatureEnabled] as %vserverFeatureEnabled ⟨#LserverFeatureEnabled, -⟩
   try wp_auto
+  -- translated initializer of applyWaitPending))
+  wp_apply EtcdGrove.prometheus.NewGauge.wp_proof _ _ _ _ _ rfl (by decide) as %capplyWaitPending ⟨#RapplyWaitPending, -⟩
+  ihave #CapplyWaitPending : (EtcdGrove.prometheus.metric.gaugeSpec capplyWaitPending : IProp GF) $$ []
+  · iapply EtcdGrove.prometheus.metric.gaugeSpec_of_isGauge (EtcdGrove.prometheus.gauge.Inc.wp_proof EtcdGrove.prometheus.gauge.Add.wp_proof) (EtcdGrove.prometheus.gauge.Dec.wp_proof EtcdGrove.prometheus.gauge.Add.wp_proof) EtcdGrove.prometheus.gauge.Add.wp_proof
+    all_goals first | iassumption | iPkgInit
+  ihave #DapplyWaitPending : (EtcdGrove.prometheus.metric.gaugeSetSpec capplyWaitPending : IProp GF) $$ []
+  · iapply EtcdGrove.prometheus.metric.gaugeSetSpec_of_isGauge EtcdGrove.prometheus.gauge.Set.wp_proof
+    all_goals first | iassumption | iPkgInit
+  try wp_auto
+  ihave #EapplyWaitPending : (go_etcd_io.etcd.server.v3.etcdserver.gaugeSetSpec capplyWaitPending : IProp GF) $$ []
+  · iunfold EtcdGrove.prometheus.metric.gaugeSetSpec at DapplyWaitPending
+    unfold go_etcd_io.etcd.server.v3.etcdserver.gaugeSetSpec
+    iexact DapplyWaitPending
   -- translated initializer of fdUsed))
   wp_apply EtcdGrove.prometheus.NewGauge.wp_proof _ _ _ _ _ rfl (by decide) as %cfdUsed ⟨#RfdUsed, -⟩
   ihave #CfdUsed : (EtcdGrove.prometheus.metric.gaugeSpec cfdUsed : IProp GF) $$ []
@@ -523,6 +537,7 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   ipersist HisLeader
   ipersist HproposalsCommitted
   ipersist HproposalsApplied
+  ipersist HapplyWaitPending
   ipersist HproposalsPending
   ipersist HapplySnapshotInProgress
   ipersist HleaderChanges
