@@ -37,16 +37,20 @@ theorem compareResult_eq_neg1 (a b : GoString) :
     · intro h'; exact absurd h' h
 
 theorem mvcc.keyIndex.Less.wp_proof : mvcc.keyIndex.Less.spec (GF := GF) (hG := hG) := by
-  intro a b ka kb
-  wp_start as ⟨#Hka, #Hkb⟩
-  iunfold mvcc.kiKey at Hka
-  iunfold mvcc.kiKey at Hkb
-  icases Hka with ⟨%ksa, #Hpa, #Hsa⟩
-  icases Hkb with ⟨%ksb, #Hpb, #Hsb⟩
+  intro a b ka kb dqa dqb
+  wp_start as ⟨Hka, Hkb⟩
+  iunfold mvcc.kiKeyAt at Hka
+  iunfold mvcc.kiKeyAt at Hkb
+  icases Hka with ⟨%ksa, Hpa, #Hsa⟩
+  icases Hkb with ⟨%ksb, Hpb, #Hsb⟩
   wp_auto
   wp_apply (bytes.wp_Compare ksa ksb DFrac.discard DFrac.discard ka kb) $$ [$Hsa $Hsb] as ⟨-, -⟩
   rw [compareResult_eq_neg1]
-  wp_end
+  iapply HΦ
+  iunfold mvcc.kiKeyAt
+  isplitl [Hpa]
+  · iexists ksa; iframe Hpa Hsa
+  · iexists ksb; iframe Hpb Hsb
 
 end proof
 

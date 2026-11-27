@@ -21,23 +21,23 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.utils.third_party.forked.golang.btree.Assumptions]
 
 theorem items.find.wp_proof : items.find.spec (GF := GF) (hG := hG) := by
-  intro V _ _ T _ K o sl is dq item k less Hsorted
-  unfold isLess allItems
-  wp_start as ⟨Hsl, #Hless, #Hitem, #Hall⟩
+  intro V _ _ T _ K o sl is dq item k less P Hsorted
+  unfold lessWith allItems
+  wp_start as ⟨Hsl, ⟨#HlessL, #HlessR⟩, HP, #Hall⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hsl
   simp only [List.length_map] at Hlen
   wp_auto
   ipersist s
   ipersist less
   ipersist item
-  wp_apply sort.wp_Search _ _ (findPred o.lt is k) iprop(sl ↦*{dq} is.map Prod.fst) $$ [Hsl]
-  · iframe Hsl
+  wp_apply sort.wp_Search _ _ (findPred o.lt is k) iprop(sl ↦*{dq} is.map Prod.fst ∗ P) $$ [Hsl HP]
+  · iframe Hsl HP
     isplitl []
     · ipureintro; exact Hlen.2
     isplitl []
     · unfold sort.predImplements
       iintro %i
-      wp_start as ⟨Hsl, %Hb⟩
+      wp_start as ⟨⟨Hsl, HP⟩, %Hb⟩
       wp_auto
       list_elem is (sint.nat i) as e
       rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨Hb.1, by word⟩)]
@@ -45,10 +45,8 @@ theorem items.find.wp_proof : items.find.spec (GF := GF) (hG := hG) := by
       · iframe; ipureintro
         rw [show (sint.Z i).toNat = sint.nat i from rfl, List.getElem?_map, He_lookup]; rfl
       ihave #He := Hall $$ %e %(List.mem_of_getElem? He_lookup)
-      wp_apply Hless $$ %item %e.1 %k %e.2 [] as %r %Hr
-      · isplit
-        · iexact Hitem
-        · iexact He
+      wp_apply HlessL $$ %e.1 %e.2 [HP] as %r ⟨HP, %Hr⟩
+      · iframe HP He
       iapply HΦ
       iframe
       ipureintro
@@ -63,7 +61,7 @@ theorem items.find.wp_proof : items.find.spec (GF := GF) (hG := hG) := by
       rcases List.getElem?_eq_some_iff.mp Hea_lookup with ⟨ha, rfl⟩
       rcases List.getElem?_eq_some_iff.mp Heb_lookup with ⟨hb, rfl⟩
       exact o.order.trans _ _ _ Hfa (sorted_lt_getElem o.lt Hsorted ha hb (by omega))
-  iintro %i ⟨Hsl, %Hi_nn, %Hfound, %Hoob, %Hgt⟩
+  iintro %i ⟨⟨Hsl, HP⟩, %Hi_nn, %Hfound, %Hoob, %Hgt⟩
   wp_auto
   have hle : sint.Z i ≤ sint.Z sl.len := by
     refine Classical.byContradiction fun hc => ?_
@@ -91,10 +89,9 @@ theorem items.find.wp_proof : items.find.spec (GF := GF) (hG := hG) := by
     wp_apply wp_load_slice_index sl (sint.Z (i - W64 1)) _ dq _ (by word) $$ [Hsl] as Hsl
     · iframe; ipureintro; exact hlk
     ihave #He := Hall $$ %(is[sint.nat i - 1]'(by word)) %(List.getElem_mem _)
-    wp_apply Hless $$ %_ %item %_ %k [] as %r %Hr
-    · isplit
-      · iexact He
-      · iexact Hitem
+    have hlt1 : sint.nat i - 1 < is.length := by word
+    wp_apply HlessR $$ %(is[sint.nat i - 1]'hlt1).1 %(is[sint.nat i - 1]'hlt1).2 [HP] as %r ⟨HP, %Hr⟩
+    · iframe HP He
     cases r
     · wp_auto
       obtain ⟨hc, hf⟩ := find_found o.lt o.order is k Hsorted (sint.nat i) hn hpos hbelow

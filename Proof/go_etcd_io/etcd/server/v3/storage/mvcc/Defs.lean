@@ -291,13 +291,25 @@ theorem revs_first (revs : List Rev) (hne : revs ≠ []) :
     ⟨_, List.getElem?_eq_getElem (List.length_pos_iff.2 hne)⟩
   rw [show (sint.Z (W64 0)).toNat = 0 from rfl, hr]; rfl
 
-/-- `p` is a `*keyIndex` of key `k`, for good: the key is set by `&keyIndex{key: k}` and
-never written. -/
+/-- `p` is a `*keyIndex` of key `k`, for good: the key is set by `&keyIndex{key: k}` (and,
+by `treeIndex.Put`, to a copy of it before the key index is inserted) and never written
+after. -/
 def kiKey (p : Loc) (k : GoString) : IProp GF :=
   iprop(∃ ks : GoSlice, p.[keyIndex, go!"key"] ↦□ ks ∗ ks ↦*□ k)
 
 instance kiKey_persistent (p : Loc) (k : GoString) : Persistent (kiKey (GF := GF) p k) := by
   unfold kiKey; infer_instance
+
+/-- The `*keyIndex` `p` has key `k`, its `key` field at fraction `dq` (`kiKey` at
+`DFrac.discard`; owned while `treeIndex.Put` still writes it). -/
+def kiKeyAt (p : Loc) (k : GoString) (dq : DFrac) : IProp GF :=
+  iprop(∃ ks : GoSlice, p.[keyIndex, go!"key"] ↦{dq} ks ∗ ks ↦*□ k)
+
+theorem kiKey_at (p : Loc) (k : GoString) : kiKey (GF := GF) p k ⊢ kiKeyAt p k DFrac.discard := by
+  unfold kiKey kiKeyAt
+  iintro ⟨%ks, #H1, #H2⟩
+  iexists ks
+  iframe #
 
 /-- The mutable part of the `*keyIndex` `p`: `modified` and its generations slice `gs`
 (`ownGens`), holding `ki`, at fraction `dq`. -/

@@ -90,7 +90,7 @@ theorem store.Restore.wp_proof
   icases keep_pure (Hdom st.latestRev) $$ [$HP0 $HR] with ⟨⟨HP0, -⟩, %Hrev⟩
   -- borrow the latest tree
   imod storeTree_borrow s γ st.latest $$ [$Htree $Hgt] with ⟨Htr, Hgt⟩
-  ihave Hless : btLessSpec (functions kvItemLess []) (kvItemIs (hG := hG)) kvLess $$ []
+  ihave #Hless : btLessSpec (functions kvItemLess []) (kvItemIs (hG := hG)) kvLess $$ []
   · unfold btLessSpec
     iintro %a %b %va %vb
     imodintro
@@ -101,9 +101,11 @@ theorem store.Restore.wp_proof
   wp_auto
   unfold storeLatestTree
   icases Htr with ⟨%t0, Ht0, -, -⟩
+  ihave #HlessP := btLessProbeSpec_ofItem (functions kvItemLess []) (kvItemIs (hG := hG)) kvLess
+    $$ Hless
   wp_apply wp_btree_New kvItemPtrT deg (functions kvItemLess []) (kvItemIs (hG := hG)) kvLess
     $$ [Hless] as %t Ht
-  · iframe; ipureintro; exact ⟨Hdeg, kvLess_swo⟩
+  · iframe # ∗; ipureintro; exact ⟨Hdeg, kvLess_swo⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hkvs
   simp only [List.length_map] at Hlen
   ihave HI : iprop(∃ (j : w64) (kvp : Loc),

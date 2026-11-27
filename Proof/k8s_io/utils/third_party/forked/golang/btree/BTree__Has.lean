@@ -21,10 +21,10 @@ variable [package_sem : k8s_io.utils.third_party.forked.golang.btree.Assumptions
 
 theorem BTree.Has.wp_proof (wp_Get : BTree.Get.spec (GF := GF) (hG := hG)) :
     BTree.Has.spec (GF := GF) (hG := hG) := by
-  intro V _ _ T _ K o t dq s key k
-  wp_start as ⟨Ht, #Hk⟩
+  intro V _ _ T _ K o t dq s key k pq
+  wp_start as ⟨Ht, Hk⟩
   wp_auto
-  wp_apply wp_Get o t dq s key k $$ [Ht] as Ht
+  wp_apply wp_Get o t dq s key k pq $$ [Ht Hk] as ⟨Ht, Hk⟩
   · iframe # ∗
   wp_end
 

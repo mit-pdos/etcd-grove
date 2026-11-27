@@ -1,6 +1,7 @@
 module
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.node__insert
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.items__find
+public import Proof.k8s_io.utils.third_party.forked.golang.btree.FindItem
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.items__insertAt
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.node__maybeSplitChild
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.node__mutableChild
@@ -72,6 +73,7 @@ theorem node.insert.wp_proof
     (wp_maybeSplitChild : node.maybeSplitChild.spec (GF := GF) (hG := hG))
     (wp_mutableChild : node.mutableChild.spec (GF := GF) (hG := hG)) :
     node.insert.spec (GF := GF) (hG := hG) := by
+  have wp_find : items.find.itemSpec (GF := GF) (hG := hG) := items.find.itemSpec_of wp_find
   intro V _ _ T _ K o c f less
   suffices H : ∀ (h : Nat) (n : Loc) (t : Tree (V × K)) (item : V) (k : K) (maxItems : w64)
       (d : Nat), t.Shape d h → Sorted o.lt t.elems →
@@ -97,6 +99,7 @@ theorem node.insert.wp_proof
   wp_start as ⟨#Hcow, Hn, #Hitem, #Hall⟩
   ihave ⟨#Hc, #Hfl, #Hless⟩ := (show isCow o c f less ⊢ iprop(c ↦□ (copyOnWriteContext.mk f less : copyOnWriteContext V) ∗
       isFreeList (V := V) f ∗ isLess o less) by unfold isCow; exact .rfl) $$ Hcow
+  ihave #HlessI := isLess_items o less $$ Hless
   iStructNamed Hc
   unfold ownedNode nodeShallow nodeFields
   icases Hn with ⟨%ps, ⟨%isl, %csl, ⟨%Hnn, Hi, Hch, Hw⟩, Hisl, Hicap, Hcsl, Hccap⟩, Hns⟩
@@ -223,8 +226,8 @@ theorem node.insert.wp_proof
     wp_apply wp_load_slice_index isl2 (sint.Z idx) _ _ e.1 (by word) $$ [Hisl] as Hisl
     · iframe; ipureintro
       rw [show (sint.Z idx).toNat = sint.nat idx from rfl, List.getElem?_map, he2]; rfl
-    unfold isLess
-    wp_apply Hless $$ %item %e.1 %k %e.2 [] as %r1 %Hr1
+    unfold isLessItems
+    wp_apply HlessI $$ %item %e.1 %k %e.2 [] as %r1 %Hr1
     · iframe Hitem He
     have hbL := split_bounds_left is (sint.nat idx) e k hidxle hlo hhi
     have hbR := split_bounds_right is (sint.nat idx) e k hidxle hlo hhi
@@ -265,7 +268,7 @@ theorem node.insert.wp_proof
       ihave %Hisl2' := ownSlice_len _ _ _ $$ Hisl
       simp only [List.length_map] at Hisl2'
       wp_auto
-      wp_apply Hless $$ %e.1 %item %e.2 %k [] as %r2 %Hr2
+      wp_apply HlessI $$ %e.1 %item %e.2 %k [] as %r2 %Hr2
       · iframe Hitem He
       cases r2
       · -- equal to `e`: replace it

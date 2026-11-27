@@ -21,13 +21,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
-/-- `a.Less(b)`: the keys' order (`bytes.Compare(a.key, b.key) == -1`, Go's `<` on the bytes). -/
+/-- `a.Less(b)`: the keys' order (`bytes.Compare(a.key, b.key) == -1`, Go's `<` on the bytes),
+reading the `key` fields at any fractions. -/
 abbrev mvcc.keyIndex.Less.spec : Prop :=
-  ∀ (a b : Loc) (ka kb : GoString),
+  ∀ (a b : Loc) (ka kb : GoString) (dqa dqb : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.kiKey a ka ∗ mvcc.kiKey b kb }}
+      mvcc.kiKeyAt a ka dqa ∗ mvcc.kiKeyAt b kb dqb }}
     (App (Val (a @!! go.GoType.PointerType keyIndex.ty @!! go!"Less")) (Val #b))
-  {{ RET #(decide (go.GoStringLt ka kb)); True }}
+  {{ RET #(decide (go.GoStringLt ka kb)); mvcc.kiKeyAt a ka dqa ∗ mvcc.kiKeyAt b kb dqb }}
 
 end spec
 

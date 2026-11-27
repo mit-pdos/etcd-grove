@@ -125,6 +125,25 @@ def kiItemIs (p : Loc) (v : KiItem) : IProp GF := iprop(⌜p = v.1⌝ ∗ kiKey 
 instance kiItemIs_persistent (p : Loc) (v : KiItem) : Persistent (kiItemIs (GF := GF) p v) := by
   unfold kiItemIs; infer_instance
 
+/-- A search with `p` for the item `(p, k)` (the tree's `BtProbe`): a `*keyIndex` with key `k`,
+its `key` field at fraction `dq` (`treeIndex.Put` owns it, and writes it after the search). -/
+def kiProbe (p : Loc) (v : KiItem) (dq : DFrac) : IProp GF := iprop(⌜p = v.1⌝ ∗ kiKeyAt p v.2 dq)
+
+instance kiItemIs_btProbe : BtProbe (kiItemIs (GF := GF)) := ⟨kiProbe⟩
+
+theorem kiProbe_eq (p : Loc) (v : KiItem) (dq : DFrac) :
+    BtProbe.probe (kiItemIs (GF := GF)) p v dq = kiProbe p v dq := rfl
+
+/-- An item is a probe, at `DFrac.discard`. -/
+theorem kiItemIs_probe (p : Loc) (v : KiItem) :
+    kiItemIs (GF := GF) p v ⊢ BtProbe.probe (kiItemIs (GF := GF)) p v DFrac.discard := by
+  rw [kiProbe_eq]
+  unfold kiItemIs kiProbe
+  iintro ⟨%Hp, #Hk⟩
+  isplitl []
+  · ipureintro; exact Hp
+  iapply kiKey_at $$ Hk
+
 theorem kiItemLess_swo : StrictWeakOrder kiItemLess where
   irrefl a := go.goStringLt_irrefl a.2
   trans _ _ _ h1 h2 := go.goStringLt_trans h1 h2
@@ -157,7 +176,7 @@ theorem kiItemIs_fun (p : Loc) (v1 v2 : KiItem) :
 
 theorem ownBTree_split' {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T']
     (T : go.GoType) [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) (items : List V) (dq1 dq2 : DFrac) :
     ownBTree T t isItem less items (dq1 • dq2) ⊢
       ownBTree T t isItem less items dq1 ∗ ownBTree T t isItem less items dq2 := by
@@ -311,7 +330,7 @@ theorem ownKi_split_own (p : Loc) (gs : GoSlice) (ki : KeyIndex) (q1 q2 : Qp) :
 
 theorem ownBTree_split_own {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T']
     (T : go.GoType) [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) (items : List V) (q1 q2 : Qp) :
     ownBTree T t isItem less items (DFrac.own (q1 + q2)) ⊢
       ownBTree T t isItem less items (DFrac.own q1) ∗ ownBTree T t isItem less items (DFrac.own q2) :=

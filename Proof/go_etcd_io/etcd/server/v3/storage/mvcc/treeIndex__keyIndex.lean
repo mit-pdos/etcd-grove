@@ -33,8 +33,9 @@ theorem mvcc.treeIndex.keyIndex.wp_proof
   iunfold mvcc.ownTree at Htr
   icases Htr with ⟨%Hsorted, Ht, Hkis⟩
   wp_auto
-  wp_apply (wp_Get mvcc.kiPtrT t mvcc.kiItemIs mvcc.kiItemLess _ _ keyi (keyi, k)) $$ [$Ht $Hkeyi]
-    as %item %ok ⟨Ht, Hres⟩
+  ihave Hpr := mvcc.kiItemIs_probe keyi (keyi, k) $$ Hkeyi
+  wp_apply (wp_Get mvcc.kiPtrT t mvcc.kiItemIs mvcc.kiItemLess _ _ keyi (keyi, k) DFrac.discard)
+    $$ [$Ht $Hpr] as %item %ok ⟨Ht, -, Hres⟩
   · ipureintro; exact mvcc.kiItemLess_swo
   have Hfind := mvcc.btFind_items L Hsorted keyi k
   generalize btFind mvcc.kiItemLess (keyi, k) (mvcc.itemsOfEntries L) = f at Hfind ⊢

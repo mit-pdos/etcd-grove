@@ -41,19 +41,56 @@ theorem mvcc.newTreeIndex.wp_proof
     · ipureintro; constructor <;> word
     isplitr
     · ipureintro; exact mvcc.kiItemLess_swo
-    unfold btLessSpec
-    iintro %a %b %va %vb
-    imodintro
-    iintro %Φ' ⟨#Hva, #Hvb⟩ HΦ'
-    iunfold mvcc.kiItemIs at Hva
-    iunfold mvcc.kiItemIs at Hvb
-    icases Hva with ⟨%Hpa, #Hka⟩
-    icases Hvb with ⟨%Hpb, #Hkb⟩
-    wp_auto
-    wp_apply (hLess a b va.2 vb.2) $$ [$Hka $Hkb]
-    rw [show decide (go.GoStringLt va.2 vb.2) = decide (mvcc.kiItemLess va vb) from rfl]
-    iapply HΦ'
-    itrivial
+    unfold btLessSpec btLessProbeSpec
+    isplitl []
+    · iintro %a %b %va %vb
+      imodintro
+      iintro %Φ' ⟨#Hva, #Hvb⟩ HΦ'
+      iunfold mvcc.kiItemIs at Hva
+      iunfold mvcc.kiItemIs at Hvb
+      icases Hva with ⟨%Hpa, #Hka⟩
+      icases Hvb with ⟨%Hpb, #Hkb⟩
+      ihave Hka' := mvcc.kiKey_at _ _ $$ Hka
+      ihave Hkb' := mvcc.kiKey_at _ _ $$ Hkb
+      wp_auto
+      wp_apply (hLess a b va.2 vb.2 DFrac.discard DFrac.discard) $$ [$Hka' $Hkb'] as -
+      rw [show decide (go.GoStringLt va.2 vb.2) = decide (mvcc.kiItemLess va vb) from rfl]
+      iapply HΦ'
+      itrivial
+    -- a probe (`treeIndex.Put`'s owned key index) against an item, either way round
+    isplitl []
+    · iintro %a %b %va %vb %dq
+      imodintro
+      rw [mvcc.kiProbe_eq]
+      iintro %Φ' ⟨Hva, #Hvb⟩ HΦ'
+      iunfold mvcc.kiProbe at Hva
+      iunfold mvcc.kiItemIs at Hvb
+      icases Hva with ⟨%Hpa, Hka⟩
+      icases Hvb with ⟨%Hpb, #Hkb⟩
+      ihave Hkb' := mvcc.kiKey_at _ _ $$ Hkb
+      wp_auto
+      wp_apply (hLess a b va.2 vb.2 dq DFrac.discard) $$ [$Hka $Hkb'] as ⟨Hka, -⟩
+      rw [show decide (go.GoStringLt va.2 vb.2) = decide (mvcc.kiItemLess va vb) from rfl]
+      iapply HΦ'
+      iunfold mvcc.kiProbe
+      iframe Hka
+      ipureintro; exact Hpa
+    · iintro %a %b %va %vb %dq
+      imodintro
+      rw [mvcc.kiProbe_eq]
+      iintro %Φ' ⟨#Hva, Hvb⟩ HΦ'
+      iunfold mvcc.kiItemIs at Hva
+      iunfold mvcc.kiProbe at Hvb
+      icases Hva with ⟨%Hpa, #Hka⟩
+      icases Hvb with ⟨%Hpb, Hkb⟩
+      ihave Hka' := mvcc.kiKey_at _ _ $$ Hka
+      wp_auto
+      wp_apply (hLess a b va.2 vb.2 DFrac.discard dq) $$ [$Hka' $Hkb] as ⟨-, Hkb⟩
+      rw [show decide (go.GoStringLt va.2 vb.2) = decide (mvcc.kiItemLess va vb) from rfl]
+      iapply HΦ'
+      iunfold mvcc.kiProbe
+      iframe Hkb
+      ipureintro; exact Hpb
   wp_alloc ti as Hti
   iStructNamed Hti
   ipersist tree

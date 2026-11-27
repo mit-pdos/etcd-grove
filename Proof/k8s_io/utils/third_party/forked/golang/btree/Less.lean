@@ -23,7 +23,8 @@ theorem Less.wp_proof : Less.spec (GF := GF) (hG := hG) := by
   wp_start
   wp_auto
   iapply HΦ
-  unfold isLess orderedOrder
+  iapply isLess_intro _ _ (fun _ _ _ => rfl)
+  unfold isLessItems orderedOrder
   iintro %a %b %ka %kb
   wp_start_folded as ⟨%ha, %hb⟩
   subst ha hb

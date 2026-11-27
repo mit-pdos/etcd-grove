@@ -37,7 +37,8 @@ theorem newBtreeStore.wp_proof
   (try wp_auto)
   wp_apply (wp_New elemOrder degree _ h1 h2) $$ [] as %t Ht
   · iframe #
-    unfold btree.isLess
+    iapply btree.isLess_intro _ _ (fun _ _ _ => rfl)
+    unfold btree.isLessItems
     iintro %a %b %ka %kb
     simp only [elemOrder, isElem]
     wp_start as ⟨⟨%ea, #Ha, %Hka⟩, ⟨%eb, #Hb, %Hkb⟩⟩

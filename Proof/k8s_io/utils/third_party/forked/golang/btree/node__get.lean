@@ -22,13 +22,13 @@ variable [package_sem : k8s_io.utils.third_party.forked.golang.btree.Assumptions
 
 theorem node.get.wp_proof (wp_find : items.find.spec (GF := GF) (hG := hG)) :
     node.get.spec (GF := GF) (hG := hG) := by
-  intro V _ _ T _ K o c f less dq n t key k d h
+  intro V _ _ T _ K o c f less dq n t key k pq d h
   induction h using Nat.strongRecOn generalizing n t with
   | _ h IH =>
   intro hshape hsorted
   obtain ⟨is, cs⟩ := t
   have hok := shapeOk_of_shape hshape
-  wp_start as ⟨#Hcow, Hn, #Hkey, #Hitems⟩
+  wp_start as ⟨#Hcow, Hn, Hkey, #Hitems⟩
   icases ownNode_read o c f less dq n is cs $$ [Hn] with
     ⟨%dq', %isl, %csl, %cow, %ps, Hnf, #Hcow', Hisl, Hcsl, Hch, Hclose⟩
   · iframe Hn Hcow
@@ -41,12 +41,14 @@ theorem node.get.wp_proof (wp_find : items.find.spec (GF := GF) (hG := hG)) :
   wp_auto
   have hsi : Sorted o.lt is := Sorted.sublist (items_sublist_elemsAux is cs) (by simpa using hsorted)
   ihave #HisLess := isCow_isLess o f less cow $$ Hcow'
+  ihave #HlessP := isLess_probe o less key k pq $$ HisLess
   ihave #HitemsIs := allItems_mono o (l1 := is) (l2 := (Tree.node is cs).elems)
     (fun e he => by simpa using (items_sublist_elemsAux is cs).subset he) $$ Hitems
   wp_method_call
   wp_call
   wp_auto
-  wp_apply wp_find o isl is dq' key k less hsi $$ [Hisl] as %idx %found ⟨Hisl, %Hres⟩
+  wp_apply wp_find o isl is dq' key k less (o.probe key k pq) hsi $$ [Hisl Hkey]
+    as %idx %found ⟨Hisl, Hkey, %Hres⟩
   · iframe # ∗
   obtain ⟨Hidx, Hidx0, Hfound⟩ := Hres
   ihave %Hlen := ownSlice_len _ _ _ $$ Hisl
@@ -87,10 +89,12 @@ theorem node.get.wp_proof (wp_find : items.find.spec (GF := GF) (hG := hG)) :
         exact ((List.sublist_append_right _ _).trans (List.sublist_append_left _ _))
       ihave #HitemsC := allItems_mono o (l1 := ch.elems) (l2 := (Tree.node is cs).elems)
         (fun e he => by simpa using hsub.subset he) $$ Hitems
-      wp_apply (IH h' (by omega) p ch hchs (Sorted.sublist hsub hsorted')) $$ [Hc] as Hc
+      wp_apply (IH h' (by omega) p ch hchs (Sorted.sublist hsub hsorted')) $$ [Hc Hkey]
+        as ⟨Hc, Hkey⟩
       · iframe # ∗
       rw [Tree.elems_node, hlk, ← Hidx, chElems_eq Hch_lookup]
       iapply HΦ
+      iframe Hkey
       iapply Hclose
       iframe
       iapply (ownNodes_extract o c f less dq ps cs _ p ch Hp_lookup Hch_lookup).2
@@ -106,6 +110,7 @@ theorem node.get.wp_proof (wp_find : items.find.spec (GF := GF) (hG := hG)) :
       rw [Tree.elems_node, hlk, chElems_of_nil]
       simp only [lookup, List.find?_nil, Option.map_none, Option.getD_none, Option.isSome_none]
       iapply HΦ
+      iframe Hkey
       iapply Hclose
       iframe
   · -- found
@@ -121,6 +126,7 @@ theorem node.get.wp_proof (wp_find : items.find.spec (GF := GF) (hG := hG)) :
     rw [Tree.elems_node, ← hek, lookup_of_mem o.order hsorted' hmem]
     simp only [Option.getD_some, Option.isSome_some]
     iapply HΦ
+    iframe Hkey
     iapply Hclose
     iframe
 

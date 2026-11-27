@@ -85,8 +85,9 @@ theorem mvcc.treeIndex.Tombstone.wp_proof
   rw [hevs] at HLL
   iunfold mvcc.ownTree at HtreeL
   icases HtreeL with ⟨%Hsorted, Ht, Hkis⟩
-  wp_apply (wp_Get mvcc.kiPtrT t mvcc.kiItemIs mvcc.kiItemLess _ _ «$r0_ptr» («$r0_ptr», k))
-    $$ [$Ht $Hitem] as %item %ok ⟨Ht, Hres⟩
+  ihave Hpr := mvcc.kiItemIs_probe _ _ $$ Hitem
+  wp_apply (wp_Get mvcc.kiPtrT t mvcc.kiItemIs mvcc.kiItemLess _ _ «$r0_ptr» («$r0_ptr», k)
+    DFrac.discard) $$ [$Ht $Hpr] as %item %ok ⟨Ht, -, Hres⟩
   · ipureintro; exact mvcc.kiItemLess_swo
   have Hfind := mvcc.btFind_items L Hsorted «$r0_ptr» k
   have Hidx := mvcc.idxGet_entries L Hsorted k

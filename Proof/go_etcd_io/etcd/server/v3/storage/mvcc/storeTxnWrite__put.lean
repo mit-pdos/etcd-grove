@@ -13,6 +13,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Put
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Error
 public import Proof.go_etcd_io.raft.v3.FrameH
+public import Perennial.Proof.bytes
 
 @[expose] public section
 
@@ -123,13 +124,16 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
     (try wp_auto)
     rw [List.drop_of_length_le (by simp), List.append_nil]
     (try rw [hcl])
+    -- `Key: bytes.Clone(key)`: the stored `KeyValue` keeps a copy of the caller's key
+    wp_apply (bytes.wp_Clone key DFrac.discard k) $$ [$(frameH `Hkey)] as %kc ⟨-, Hkc, -⟩
+    ipersist Hkc
     -- `kv := &mvccpb.KeyValue{...}` (allocated by `wp_auto` as `«$r0_ptr»`)
     (try wp_auto)
     -- `d, err := proto.Marshal(kv)`
     wp_apply (hMarshal «$r0_ptr» _
         { key := k, createRev := $cr, modRev := W64 ilog.length,
           version := $vr, value := v, lease := leaseID }
-        DFrac.discard DFrac.discard) $$ [$(frameH `«$r0») $(frameH `Hkey) $(frameH `Hval)]
+        DFrac.discard DFrac.discard) $$ [$(frameH `«$r0») $(frameH `Hkc) $(frameH `Hval)]
       as %d ⟨⟨%sc, Hkv⟩, -, -, Hd, Hdcap, %Hdlen⟩
     · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
     (try wp_auto)
@@ -200,8 +204,8 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
       · iapply (mvcc.changesAre_snoc ps ilog pend (.put k v leaseID) «$r0_ptr» _ Hps hkvm') $$ [Hkvs Hkv]
         iframe Hkvs
         iunfold mvcc.kvPtrIs
-        iexists key, _, _, sc
-        iframe Hkey
+        iexists kc, _, _, sc
+        iframe Hkc
         simp only [↓reduceIte]
         iexists value
         iframe Hval

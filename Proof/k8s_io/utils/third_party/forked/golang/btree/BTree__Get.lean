@@ -22,8 +22,8 @@ variable [package_sem : k8s_io.utils.third_party.forked.golang.btree.Assumptions
 
 theorem BTree.Get.wp_proof (wp_get : node.get.spec (GF := GF) (hG := hG)) :
     BTree.Get.spec (GF := GF) (hG := hG) := by
-  intro V _ _ T _ K o t dq s key k
-  wp_start as ⟨Ht, #Hk⟩
+  intro V _ _ T _ K o t dq s key k pq
+  wp_start as ⟨Ht, Hk⟩
   unfold ownBTree
   icases Ht with ⟨%tv, %f, %less, %d, Ht, #Hcow, %Hdeg, %Hlen, %Hsorted, #Hitems, Hroot⟩
   icases btree_fields $$ Ht with ⟨Hdg, Hln, Hrt, Hcw, Hback⟩
@@ -38,6 +38,7 @@ theorem BTree.Get.wp_proof (wp_get : node.get.spec (GF := GF) (hG := hG)) :
     wp_auto
     simp only [lookup, List.find?_nil, Option.map_none, Option.getD_none, Option.isSome_none]
     iapply HΦ
+    iframe Hk
     iexists tv, f, less, d
     iframe Hcow Hitems
     isplitl [Hback Hdg Hln Hrt Hcw]
@@ -48,9 +49,10 @@ theorem BTree.Get.wp_proof (wp_get : node.get.spec (GF := GF) (hG := hG)) :
     wp_if_destruct
     · exact absurd Hif Hnn
     · subst Hel
-      wp_apply wp_get o tv.cow' f less dq tv.root' tr key k d h Hsh Hsorted $$ [Hn] as Hn
+      wp_apply wp_get o tv.cow' f less dq tv.root' tr key k pq d h Hsh Hsorted $$ [Hn Hk] as ⟨Hn, Hk⟩
       · iframe # ∗
       iapply HΦ
+      iframe Hk
       iexists tv, f, less, d
       iframe Hcow Hitems
       isplitl [Hback Hdg Hln Hrt Hcw]

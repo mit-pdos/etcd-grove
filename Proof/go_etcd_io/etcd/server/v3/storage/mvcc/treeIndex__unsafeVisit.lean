@@ -103,7 +103,9 @@ theorem mvcc.treeIndex.unsafeVisit.wp_proof
     wp_auto
     wp_if_destruct
     · -- `len(end) > 0`: compare with `end`
-      wp_apply (hLess z.1 «$r1_ptr» z.2.1 e) $$ [$Hkz' $Hendkey]
+      ihave Hkz'' := mvcc.kiKey_at _ _ $$ Hkz'
+      ihave Hendkey' := mvcc.kiKey_at _ _ $$ Hendkey
+      wp_apply (hLess z.1 «$r1_ptr» z.2.1 e DFrac.discard DFrac.discard) $$ [$Hkz'' $Hendkey'] as -
       (try wp_auto)
       wp_if_destruct
       · have hb : mvcc.belowEnd e z = true := by

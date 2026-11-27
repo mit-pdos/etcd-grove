@@ -468,6 +468,20 @@ theorem btAscendRange_entries (zs : List (T' × V)) (vge vlt : V) :
 
 end entries
 
+section probe
+variable {GF : BundledGFunctors} {T' V : Type}
+
+/-- What a search (`Get`) holds of the Go item it searches with, modelling `v`, at a fraction
+(`btree.ItemOrder.probe`): by default (`BtProbe.ofItem`) the item's predicate; etcd's index
+searches with a key index whose `key` field it owns (and writes after the search). -/
+class BtProbe (isItem : T' → V → IProp GF) where
+  probe : T' → V → DFrac → IProp GF
+
+instance (priority := low) BtProbe.ofItem (isItem : T' → V → IProp GF) : BtProbe isItem :=
+  ⟨fun p v _ => isItem p v⟩
+
+end probe
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -476,13 +490,15 @@ variable [sem : go.Semantics]
 variable {T' : Type} {V : Type}
 
 /-- The btree's item order for models `V` under `less`: keys are classes, and a Go item
-has the class of a model it has (`isItem`). -/
-def keyOrder (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+has the class of a model it has (`isItem`); a probe has the class of a model it probes
+with (`BtProbe.probe`). -/
+def keyOrder (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     {less : V → V → Prop} (h : StrictWeakOrder less) : btree.ItemOrder GF T' (Key h) where
   lt := keyLt h
   order := keyLt_order h
   item p k := iprop(∃ v, isItem p v ∗ ⌜key h v = k⌝)
   item_persistent _ _ := by infer_instance
+  probe p k dq := iprop(∃ v, BtProbe.probe isItem p v dq ∗ ⌜key h v = k⌝)
 
 /-- `ownBTree T t isItem less items dq`: `t` is a `*btree.BTree[T]` (Lean representation
 `T'` of the Go type `T`) holding, in order, Go items modelling `items` (by `isItem`), with
@@ -492,7 +508,7 @@ shared for good). The btree's own `btree.ownBTree` on the classes of the models:
 pairs each Go item with its model (`entry`). -/
 def ownBTree {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] (T : go.GoType)
     [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) (items : List V) (dq : DFrac) : IProp GF :=
   iprop(∃ (h : StrictWeakOrder less) (zs : List (T' × V)),
     btree.ownBTree (keyOrder isItem h) t dq (zs.map (entry h)) ∗
@@ -501,7 +517,7 @@ def ownBTree {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] (T : go.GoTy
 
 instance ownBTree_persistent {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T']
     (T : go.GoType) [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) (items : List V) [k8s_io.utils.third_party.forked.golang.btree.Assumptions] :
     Persistent (ownBTree T t isItem less items DFrac.discard) := by
   unfold ownBTree; infer_instance
@@ -509,7 +525,7 @@ instance ownBTree_persistent {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) 
 /-- Make an owned tree read-only for good (`ownBTree … dq ==∗ ownBTree … discard`). -/
 theorem ownBTree_persist {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T']
     (T : go.GoType) [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) (items : List V) (dq : DFrac)
     [k8s_io.utils.third_party.forked.golang.btree.Assumptions] :
     ownBTree T t isItem less items dq ⊢ |==> ownBTree T t isItem less items DFrac.discard := by
@@ -522,7 +538,7 @@ theorem ownBTree_persist {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T']
   ipureintro; exact Hzs
 
 /-- Pairs of Go items and models, the same Go items, whose models the items determine. -/
-theorem models_agree {T' V : Type} (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+theorem models_agree {T' V : Type} (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (hfun : ∀ (p : T') (v1 v2 : V), ⊢ isItem p v1 -∗ isItem p v2 -∗ (⌜v1 = v2⌝ : IProp GF)) :
     ∀ (zs1 zs2 : List (T' × V)), zs1.map Prod.fst = zs2.map Prod.fst →
       ⊢ (□ ∀ z, ⌜z ∈ zs1⌝ -∗ isItem z.1 z.2) -∗ (□ ∀ z, ⌜z ∈ zs2⌝ -∗ isItem z.1 z.2) -∗
@@ -552,7 +568,7 @@ theorem models_agree {T' V : Type} (isItem : T' → V → IProp GF) [∀ p v, Pe
 the same items. -/
 theorem ownBTree_combine {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T']
     (T : go.GoType) [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) (items1 items2 : List V) (dq1 dq2 : DFrac)
     [k8s_io.utils.third_party.forked.golang.btree.Assumptions]
     (hfun : ∀ (p : T') (v1 v2 : V), ⊢ isItem p v1 -∗ isItem p v2 -∗ (⌜v1 = v2⌝ : IProp GF)) :
@@ -585,16 +601,20 @@ theorem ownBTree_combine {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T']
   · ipureintro; exact Hz1
   iexact Hall1
 
-theorem keyOrder_item (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+theorem keyOrder_item (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     {less : V → V → Prop} (h : StrictWeakOrder less) (p : T') (v : V) :
     isItem p v ⊢ (keyOrder isItem h).item p (key h v) := by
   show isItem p v ⊢ iprop(∃ w, isItem p w ∗ ⌜key h w = key h v⌝)
   iintro H
   iexists v; iframe H; ipureintro; rfl
 
-theorem keyOrder_item_eq (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+theorem keyOrder_item_eq (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     {less : V → V → Prop} (h : StrictWeakOrder less) (p : T') (k : Key h) :
     (keyOrder isItem h).item p k = iprop(∃ v, isItem p v ∗ ⌜key h v = k⌝) := rfl
+
+theorem keyOrder_probe_eq (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
+    {less : V → V → Prop} (h : StrictWeakOrder less) (p : T') (k : Key h) (dq : DFrac) :
+    (keyOrder isItem h).probe p k dq = iprop(∃ v, BtProbe.probe isItem p v dq ∗ ⌜key h v = k⌝) := rfl
 
 /-- The btree's entries are sorted. -/
 theorem btree_ownBTree_sorted {V K : Type} [ZeroVal V] [TypedPointsto (GF := GF) V]
@@ -623,6 +643,51 @@ instance btLessSpec_persistent (f : GoFunc) (isItem : T' → V → IProp GF)
     (less : V → V → Prop) [DecidableRel less] : Persistent (btLessSpec f isItem less) := by
   unfold btLessSpec; infer_instance
 
+/-- The triple of the `LessFunc[T]` closure `f` on a probe (`BtProbe.probe`) and an item,
+either way round: whether `less` holds of their models; the probe is given back. -/
+def btLessProbeSpec (f : GoFunc) (isItem : T' → V → IProp GF) [bp : BtProbe isItem]
+    (less : V → V → Prop) [DecidableRel less] : IProp GF :=
+  iprop((∀ (a b : T') (va vb : V) (dq : DFrac),
+    {{ BtProbe.probe isItem a va dq ∗ isItem b vb }}
+      (App (App (Val #f) (Val #a)) (Val #b))
+    {{ RET #(decide (less va vb)); BtProbe.probe isItem a va dq }}) ∗
+    (∀ (a b : T') (va vb : V) (dq : DFrac),
+    {{ isItem a va ∗ BtProbe.probe isItem b vb dq }}
+      (App (App (Val #f) (Val #a)) (Val #b))
+    {{ RET #(decide (less va vb)); BtProbe.probe isItem b vb dq }}))
+
+instance btLessProbeSpec_persistent (f : GoFunc) (isItem : T' → V → IProp GF) [BtProbe isItem]
+    (less : V → V → Prop) [DecidableRel less] : Persistent (btLessProbeSpec f isItem less) := by
+  unfold btLessProbeSpec; infer_instance
+
+/-- With the default probes (the items), the probe triple is the item triple. -/
+theorem btLessProbeSpec_ofItem (f : GoFunc) (isItem : T' → V → IProp GF)
+    [∀ p v, Persistent (isItem p v)] (less : V → V → Prop) [DecidableRel less] :
+    btLessSpec f isItem less ⊢ btLessProbeSpec (bp := BtProbe.ofItem isItem) f isItem less := by
+  unfold btLessSpec btLessProbeSpec
+  iintro #H
+  isplitl []
+  · iintro %a %b %va %vb %dq
+    wp_start_folded as ⟨#Ha, #Hb⟩
+    iapply H $$ %a %b %va %vb [] 
+    · isplit
+      · iexact Ha
+      · iexact Hb
+    inext
+    iintro -
+    iapply HΦ
+    iexact Ha
+  · iintro %a %b %va %vb %dq
+    wp_start_folded as ⟨#Ha, #Hb⟩
+    iapply H $$ %a %b %va %vb []
+    · isplit
+      · iexact Ha
+      · iexact Hb
+    inext
+    iintro -
+    iapply HΦ
+    iexact Hb
+
 /-- The triple of an `ItemIterator[T]` closure `iter` the `Ascend*` methods call on the
 visited items `vis`, in loop-invariant style (as the ring buffer's `iterSpec`): called on
 the `i`-th visited item (a Go item `p` modelling it) with `P i`, it returns whether to go
@@ -641,7 +706,7 @@ instance btIterSpec_persistent (iter : GoFunc) (isItem : T' → V → IProp GF) 
 /-- The btree's iterator protocol from the model's `btIterSpec`, for an iteration
 visiting the pairs `zs'` (taken from `zs`, whose items all model their models). -/
 theorem iterProtocol_of_btIterSpec [ZeroVal T'] [TypedPointsto (GF := GF) T']
-    (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     {less : V → V → Prop} (h : StrictWeakOrder less) (zs zs' : List (T' × V))
     (hsub : ∀ z ∈ zs', z ∈ zs) (iter : GoFunc) (P : Nat → IProp GF) (Q : IProp GF)
     (vis : List V) (hvis : vis = zs'.map Prod.snd)
@@ -719,10 +784,11 @@ panics) and a `LessFunc` closure `less` deciding a strict weak order
 def btree.New.modelSpec : Prop :=
   ∀ {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] (T : go.GoType)
     [IntoValTyped (GF := GF) T' T] {V : Type}
-    (degree : w64) (less : GoFunc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (degree : w64) (less : GoFunc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (lessR : V → V → Prop) [DecidableRel lessR],
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.third_party.forked.golang.btree ∗
-      ⌜1 < sint.Z degree ∧ sint.Z degree ≤ 2 ^ 62⌝ ∗ ⌜StrictWeakOrder lessR⌝ ∗ btLessSpec less isItem lessR }}
+      ⌜1 < sint.Z degree ∧ sint.Z degree ≤ 2 ^ 62⌝ ∗ ⌜StrictWeakOrder lessR⌝ ∗ btLessSpec less isItem lessR ∗
+      btLessProbeSpec less isItem lessR }}
     (App (App (Val #(functions btree.New [T])) (Val #degree)) (Val #less))
   {{ (t : Loc), RET #t; EtcdGrove.ownBTree T t isItem lessR [] (DFrac.own 1) }}
 
@@ -734,7 +800,7 @@ inserted in order), and the replaced one (`btFind`) is returned. -/
 def btree.BTree.ReplaceOrInsert.modelSpec : Prop :=
   ∀ {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] (T : go.GoType)
     [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) [DecidableRel less] (items : List V) (item : T') (v : V),
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.third_party.forked.golang.btree ∗
       ⌜StrictWeakOrder less⌝ ∗ EtcdGrove.ownBTree T t isItem less items (DFrac.own 1) ∗ isItem item v }}
@@ -747,17 +813,21 @@ def btree.BTree.ReplaceOrInsert.modelSpec : Prop :=
 
 /-- `t.Get(key)`: Go's documentation: "Get looks for the key item in the tree, returning
 it. It returns (zeroValue, false) if unable to find that item." The item found is the one
-equivalent to `key` (`btFind`); a read, on any fraction. -/
+equivalent to `key` (`btFind`); a read, on any fraction. `key` is a probe (`BtProbe`: an
+item, by default), given back for a model equivalent to `k`. -/
 def btree.BTree.Get.modelSpec : Prop :=
   ∀ {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] (T : go.GoType)
     [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
-    (less : V → V → Prop) [DecidableRel less] (items : List V) (dq : DFrac) (key : T') (k : V),
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
+    (less : V → V → Prop) [DecidableRel less] (items : List V) (dq : DFrac) (key : T') (k : V)
+    (pq : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.third_party.forked.golang.btree ∗
-      ⌜StrictWeakOrder less⌝ ∗ EtcdGrove.ownBTree T t isItem less items dq ∗ isItem key k }}
+      ⌜StrictWeakOrder less⌝ ∗ EtcdGrove.ownBTree T t isItem less items dq ∗
+      BtProbe.probe isItem key k pq }}
     (App (Val (t @!! go.GoType.PointerType (btree.BTree.ty T) @!! go!"Get")) (Val #key))
   {{ (item : T') (ok : Bool), RET (PairV #item #ok);
       EtcdGrove.ownBTree T t isItem less items dq ∗
+      (∃ k', ⌜incomp less k' k⌝ ∗ BtProbe.probe isItem key k' pq) ∗
       match btFind less k items with
       | some v => ⌜ok = true⌝ ∗ isItem item v
       | none => ⌜ok = false ∧ item = zero_val T'⌝ }}
@@ -769,7 +839,7 @@ returned. -/
 def btree.BTree.Delete.modelSpec : Prop :=
   ∀ {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] (T : go.GoType)
     [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) [DecidableRel less] (items : List V) (key : T') (k : V),
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.third_party.forked.golang.btree ∗
       ⌜StrictWeakOrder less⌝ ∗ EtcdGrove.ownBTree T t isItem less items (DFrac.own 1) ∗ isItem key k }}
@@ -788,7 +858,7 @@ so it takes the tree fully owned; it gives two fully owned trees with the same i
 def btree.BTree.Clone.modelSpec : Prop :=
   ∀ {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] (T : go.GoType)
     [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) [DecidableRel less] (items : List V),
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.third_party.forked.golang.btree ∗
       ⌜StrictWeakOrder less⌝ ∗ EtcdGrove.ownBTree T t isItem less items (DFrac.own 1) }}
@@ -805,7 +875,7 @@ fraction. -/
 def btree.BTree.AscendGreaterOrEqual.modelSpec : Prop :=
   ∀ {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] (T : go.GoType)
     [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) [DecidableRel less] (items : List V) (dq : DFrac)
     (pivot : T') (vp : V) (iter : GoFunc) (P : Nat → IProp GF) (Q : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.third_party.forked.golang.btree ∗
@@ -823,7 +893,7 @@ style of `AscendGreaterOrEqual`. A read, on any fraction. -/
 def btree.BTree.AscendRange.modelSpec : Prop :=
   ∀ {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] (T : go.GoType)
     [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) [DecidableRel less] (items : List V) (dq : DFrac)
     (ge lt : T') (vge vlt : V) (iter : GoFunc) (P : Nat → IProp GF) (Q : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.third_party.forked.golang.btree ∗
@@ -836,24 +906,58 @@ def btree.BTree.AscendRange.modelSpec : Prop :=
 open Classical in
 theorem btree.New.modelSpec_of (wp : btree.New.spec (GF := GF) (hG := hG)) :
     btree.New.modelSpec (GF := GF) (hG := hG) := by
-  intro T' _ _ T _ V degree less isItem _ lessR _
-  wp_start_folded as ⟨%Hdeg, %Hswo, #Hless⟩
+  intro T' _ _ T _ V degree less isItem _ _ lessR _
+  wp_start_folded as ⟨%Hdeg, %Hswo, #Hless, #HlessP⟩
   iapply wp (keyOrder isItem Hswo) degree less Hdeg.1 Hdeg.2 $$ []
   · iframe #
-    unfold btree.isLess btLessSpec
-    iintro %a %b %ka %kb
-    rw [keyOrder_item_eq, keyOrder_item_eq]
-    wp_start_folded as ⟨Ha, Hb⟩
-    icases Ha with ⟨%va, Ha, %Hka⟩
-    icases Hb with ⟨%vb, Hb, %Hkb⟩
-    iapply Hless $$ [Ha Hb]
-    · iframe
-    inext
-    iintro -
-    iapply HΦ
-    ipureintro
-    subst Hka Hkb
-    exact decide_eq_true_iff
+    unfold btree.isLess btree.isLessItems btree.lessWith btLessSpec btLessProbeSpec
+    icases HlessP with ⟨#HlessL, #HlessR⟩
+    isplitl []
+    · iintro %a %b %ka %kb
+      rw [keyOrder_item_eq, keyOrder_item_eq]
+      wp_start_folded as ⟨Ha, Hb⟩
+      icases Ha with ⟨%va, Ha, %Hka⟩
+      icases Hb with ⟨%vb, Hb, %Hkb⟩
+      iapply Hless $$ [Ha Hb]
+      · iframe
+      inext
+      iintro -
+      iapply HΦ
+      ipureintro
+      subst Hka Hkb
+      exact decide_eq_true_iff
+    · iintro %a %ka %dq
+      isplitl []
+      · iintro %b %kb
+        rw [keyOrder_item_eq, keyOrder_probe_eq]
+        wp_start_folded as ⟨Ha, Hb⟩
+        icases Ha with ⟨%va, Ha, %Hka⟩
+        icases Hb with ⟨%vb, Hb, %Hkb⟩
+        iapply HlessL $$ %a %b %va %vb %dq [Ha Hb]
+        · iframe
+        inext
+        iintro Ha
+        iapply HΦ
+        isplitl [Ha]
+        · iexists va; iframe Ha; ipureintro; exact Hka
+        ipureintro
+        subst Hka Hkb
+        exact decide_eq_true_iff
+      · iintro %b %kb
+        rw [keyOrder_item_eq, keyOrder_probe_eq]
+        wp_start_folded as ⟨Hb, Ha⟩
+        icases Ha with ⟨%va, Ha, %Hka⟩
+        icases Hb with ⟨%vb, Hb, %Hkb⟩
+        iapply HlessR $$ %b %a %vb %va %dq [Ha Hb]
+        · iframe
+        inext
+        iintro Ha
+        iapply HΦ
+        isplitl [Ha]
+        · iexists va; iframe Ha; ipureintro; exact Hka
+        ipureintro
+        subst Hka Hkb
+        exact decide_eq_true_iff
   inext
   iintro %t Ht
   iapply HΦ
@@ -868,7 +972,7 @@ theorem btree.New.modelSpec_of (wp : btree.New.spec (GF := GF) (hG := hG)) :
 open Classical in
 theorem btree.BTree.ReplaceOrInsert.modelSpec_of (wp : btree.BTree.ReplaceOrInsert.spec (GF := GF) (hG := hG)) :
     btree.BTree.ReplaceOrInsert.modelSpec (GF := GF) (hG := hG) := by
-  intro T' _ _ T _ V t isItem _ less _ items item v
+  intro T' _ _ T _ V t isItem _ _ less _ items item v
   wp_start_folded as ⟨%Hswo, Ht, #Hv⟩
   unfold EtcdGrove.ownBTree
   icases Ht with ⟨%h, %zs, Ht, %Hzs, #Hall⟩
@@ -904,19 +1008,24 @@ theorem btree.BTree.ReplaceOrInsert.modelSpec_of (wp : btree.BTree.ReplaceOrInse
 open Classical in
 theorem btree.BTree.Get.modelSpec_of (wp : btree.BTree.Get.spec (GF := GF) (hG := hG)) :
     btree.BTree.Get.modelSpec (GF := GF) (hG := hG) := by
-  intro T' _ _ T _ V t isItem _ less _ items dq key k
-  wp_start_folded as ⟨%Hswo, Ht, #Hk⟩
+  intro T' _ _ T _ V t isItem _ _ less _ items dq key k pq
+  wp_start_folded as ⟨%Hswo, Ht, Hk⟩
   unfold EtcdGrove.ownBTree
   icases Ht with ⟨%h, %zs, Ht, %Hzs, #Hall⟩
   icases btree_ownBTree_sorted _ _ _ _ $$ Ht with ⟨Ht, %Hsorted⟩
-  iapply wp (keyOrder isItem h) t dq (zs.map (entry h)) key (EtcdGrove.key h k) $$ [Ht]
+  iapply wp (keyOrder isItem h) t dq (zs.map (entry h)) key (EtcdGrove.key h k) pq $$ [Ht Hk]
   · iframe # ∗
-    iapply keyOrder_item; iexact Hk
+    rw [keyOrder_probe_eq]
+    iexists k; iframe Hk; ipureintro; rfl
   inext
-  iintro Ht
+  rw [keyOrder_probe_eq]
+  iintro ⟨Ht, Hk⟩
+  icases Hk with ⟨%k', Hk, %Hk'⟩
   iapply HΦ
   isplitl [Ht]
   · iexists h, zs; iframe # ∗; ipureintro; exact Hzs
+  isplitl [Hk]
+  · iexists k'; iframe Hk; ipureintro; exact (key_eq_iff h k' k).1 Hk'
   subst Hzs
   have Hpw := (sorted_entries h zs).1 Hsorted
   rw [btFind_eq_find (h := h) zs k Hpw]
@@ -932,7 +1041,7 @@ theorem btree.BTree.Get.modelSpec_of (wp : btree.BTree.Get.spec (GF := GF) (hG :
 open Classical in
 theorem btree.BTree.Delete.modelSpec_of (wp : btree.BTree.Delete.spec (GF := GF) (hG := hG)) :
     btree.BTree.Delete.modelSpec (GF := GF) (hG := hG) := by
-  intro T' _ _ T _ V t isItem _ less _ items key k
+  intro T' _ _ T _ V t isItem _ _ less _ items key k
   wp_start_folded as ⟨%Hswo, Ht, #Hk⟩
   unfold EtcdGrove.ownBTree
   icases Ht with ⟨%h, %zs, Ht, %Hzs, #Hall⟩
@@ -967,7 +1076,7 @@ theorem btree.BTree.Delete.modelSpec_of (wp : btree.BTree.Delete.spec (GF := GF)
 open Classical in
 theorem btree.BTree.Clone.modelSpec_of (wp : btree.BTree.Clone.spec (GF := GF) (hG := hG)) :
     btree.BTree.Clone.modelSpec (GF := GF) (hG := hG) := by
-  intro T' _ _ T _ V t isItem _ less _ items
+  intro T' _ _ T _ V t isItem _ _ less _ items
   wp_start_folded as ⟨%Hswo, Ht⟩
   unfold EtcdGrove.ownBTree
   icases Ht with ⟨%h, %zs, Ht, %Hzs, #Hall⟩
@@ -983,7 +1092,7 @@ theorem btree.BTree.Clone.modelSpec_of (wp : btree.BTree.Clone.spec (GF := GF) (
 open Classical in
 theorem btree.BTree.AscendGreaterOrEqual.modelSpec_of (wp : btree.BTree.AscendGreaterOrEqual.spec (GF := GF) (hG := hG)) :
     btree.BTree.AscendGreaterOrEqual.modelSpec (GF := GF) (hG := hG) := by
-  intro T' _ _ T _ V t isItem _ less _ items dq pivot vp iter P Q
+  intro T' _ _ T _ V t isItem _ _ less _ items dq pivot vp iter P Q
   wp_start_folded as ⟨%Hswo, Ht, #Hp, HP, #Hit⟩
   unfold EtcdGrove.ownBTree
   icases Ht with ⟨%h, %zs, Ht, %Hzs, #Hall⟩
@@ -1012,7 +1121,7 @@ theorem btree.BTree.AscendGreaterOrEqual.modelSpec_of (wp : btree.BTree.AscendGr
 open Classical in
 theorem btree.BTree.AscendRange.modelSpec_of (wp : btree.BTree.AscendRange.spec (GF := GF) (hG := hG)) :
     btree.BTree.AscendRange.modelSpec (GF := GF) (hG := hG) := by
-  intro T' _ _ T _ V t isItem _ less _ items dq ge lt vge vlt iter P Q
+  intro T' _ _ T _ V t isItem _ _ less _ items dq ge lt vge vlt iter P Q
   wp_start_folded as ⟨%Hswo, Ht, #Hge, #Hlt, HP, #Hit⟩
   unfold EtcdGrove.ownBTree
   icases Ht with ⟨%h, %zs, Ht, %Hzs, #Hall⟩

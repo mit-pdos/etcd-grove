@@ -45,7 +45,7 @@ fraction. -/
 def btree.BTree.Ascend.modelSpec : Prop :=
   ∀ {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'] (T : go.GoType)
     [IntoValTyped (GF := GF) T' T] {V : Type}
-    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)]
+    (t : Loc) (isItem : T' → V → IProp GF) [∀ p v, Persistent (isItem p v)] [BtProbe isItem]
     (less : V → V → Prop) [DecidableRel less] (items : List V) (dq : DFrac)
     (iter : GoFunc) (P : Nat → IProp GF) (Q : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.utils.third_party.forked.golang.btree ∗
@@ -57,7 +57,7 @@ def btree.BTree.Ascend.modelSpec : Prop :=
 open Classical in
 theorem btree.BTree.Ascend.modelSpec_of (wp : btree.BTree.Ascend.spec (GF := GF) (hG := hG)) :
     btree.BTree.Ascend.modelSpec (GF := GF) (hG := hG) := by
-  intro T' _ _ T _ V t isItem _ less _ items dq iter P Q
+  intro T' _ _ T _ V t isItem _ _ less _ items dq iter P Q
   wp_start_folded as ⟨%Hswo, Ht, HP, #Hit⟩
   unfold EtcdGrove.ownBTree
   icases Ht with ⟨%h, %zs, Ht, %Hzs, #Hall⟩

@@ -51,6 +51,10 @@ structure ItemOrder (GF : BundledGFunctors) (V K : Type) where
   order : StrictOrder lt
   item : V → K → IProp GF
   item_persistent : ∀ v k, Persistent (item v k)
+  /-- A *probe*: what a search for an item with key `k` (`Get`, `Has`) holds of the item `v`
+  it searches with, at a fraction `dq`; it need not be persistent (etcd's index searches with
+  a key index whose `key` field it writes after the search). By default an item. -/
+  probe : V → K → DFrac → IProp GF := fun v k _ => item v k
 
 attribute [instance] ItemOrder.item_persistent
 
@@ -71,12 +75,37 @@ instance allItems_persistent (o : ItemOrder GF V K) (l : List (V × K)) :
     Persistent (allItems o l) := by
   unfold allItems; infer_instance
 
-/-- `less a b` decides `lt` on the keys of `a` and `b`. -/
-def isLess (o : ItemOrder GF V K) (less : GoFunc) : IProp GF :=
+/-- `less a b` decides `lt` on the keys of the items `a` and `b`. -/
+def isLessItems (o : ItemOrder GF V K) (less : GoFunc) : IProp GF :=
   iprop(∀ (a b : V) (ka kb : K),
     {{ o.item a ka ∗ o.item b kb }}
       (App (App (Val #less) (Val #a)) (Val #b))
     {{ (r : Bool), RET #r; ⌜r = true ↔ o.lt ka kb⌝ }})
+
+instance isLessItems_persistent (o : ItemOrder GF V K) (less : GoFunc) :
+    Persistent (isLessItems o less) := by
+  unfold isLessItems; infer_instance
+
+/-- `less` compares the item `a` with key `ka` to any item, either way round, for a holder of
+`P` (an item's persistent predicate, or a probe), which it keeps. -/
+def lessWith (o : ItemOrder GF V K) (less : GoFunc) (a : V) (ka : K) (P : IProp GF) : IProp GF :=
+  iprop((∀ (b : V) (kb : K),
+    {{ P ∗ o.item b kb }}
+      (App (App (Val #less) (Val #a)) (Val #b))
+    {{ (r : Bool), RET #r; P ∗ ⌜r = true ↔ o.lt ka kb⌝ }}) ∗
+    (∀ (b : V) (kb : K),
+    {{ o.item b kb ∗ P }}
+      (App (App (Val #less) (Val #b)) (Val #a))
+    {{ (r : Bool), RET #r; P ∗ ⌜r = true ↔ o.lt kb ka⌝ }}))
+
+instance lessWith_persistent (o : ItemOrder GF V K) (less : GoFunc) (a : V) (ka : K)
+    (P : IProp GF) : Persistent (lessWith o less a ka P) := by
+  unfold lessWith; infer_instance
+
+/-- `less` decides `lt` on the keys of the items it is called on, and of a probe
+(`ItemOrder.probe`) against an item. -/
+def isLess (o : ItemOrder GF V K) (less : GoFunc) : IProp GF :=
+  iprop(isLessItems o less ∗ ∀ (a : V) (ka : K) (dq : DFrac), lessWith o less a ka (o.probe a ka dq))
 
 instance isLess_persistent (o : ItemOrder GF V K) (less : GoFunc) :
     Persistent (isLess o less) := by
@@ -241,6 +270,55 @@ it visited all of `r`. -/
 def iterDone (r : List (V × K)) (I : List (V × K) → Bool → IProp GF) : IProp GF :=
   iprop(∃ (pre : List (V × K)) (stopped : Bool),
     I pre stopped ∗ ⌜pre <+: r ∧ (stopped = false → pre = r)⌝)
+
+theorem isLess_items (o : ItemOrder GF V K) (less : GoFunc) :
+    isLess o less ⊢ isLessItems o less := by
+  unfold isLess
+  iintro ⟨#H, -⟩
+  iexact H
+
+theorem isLess_probe (o : ItemOrder GF V K) (less : GoFunc) (a : V) (ka : K) (dq : DFrac) :
+    isLess o less ⊢ lessWith o less a ka (o.probe a ka dq) := by
+  unfold isLess
+  iintro ⟨-, #H⟩
+  iapply H
+
+/-- An item's predicate is a probe for any `less` deciding the order on items. -/
+theorem lessWith_item (o : ItemOrder GF V K) (less : GoFunc) (a : V) (ka : K) :
+    isLessItems o less ⊢ lessWith o less a ka (o.item a ka) := by
+  unfold isLessItems lessWith
+  iintro #H
+  isplitl []
+  · iintro %b %kb
+    wp_start_folded as ⟨#Ha, #Hb⟩
+    wp_apply H $$ %a %b %ka %kb [] as %r %Hr
+    · isplit
+      · iexact Ha
+      · iexact Hb
+    iapply HΦ
+    iframe #
+    ipureintro; exact Hr
+  · iintro %b %kb
+    wp_start_folded as ⟨#Hb, #Ha⟩
+    wp_apply H $$ %b %a %kb %ka [] as %r %Hr
+    · isplit
+      · iexact Hb
+      · iexact Ha
+    iapply HΦ
+    iframe #
+    ipureintro; exact Hr
+
+/-- `isLess` of an order whose probes are its items (the default `ItemOrder.probe`). -/
+theorem isLess_intro (o : ItemOrder GF V K) (less : GoFunc)
+    (hp : ∀ v k dq, o.probe v k dq = o.item v k) :
+    isLessItems o less ⊢ isLess o less := by
+  unfold isLess
+  iintro #H
+  isplitl []
+  · iexact H
+  · iintro %a %ka %dq
+    rw [hp]
+    iapply lessWith_item o less a ka $$ H
 
 end defs
 

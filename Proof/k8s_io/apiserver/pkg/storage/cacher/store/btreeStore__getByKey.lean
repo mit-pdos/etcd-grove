@@ -39,7 +39,7 @@ theorem btreeStore.getByKey.wp_proof
   (try wp_auto)
   ipersist «$r0»
   (try wp_auto)
-  wp_apply (wp_Get elemOrder t dq s «$r0_ptr» key) $$ [$Ht] as Ht
+  wp_apply (wp_Get elemOrder t dq s «$r0_ptr» key DFrac.discard) $$ [$Ht] as ⟨Ht, -⟩
   · simp only [elemOrder, isElem]
     iframe #
     ipureintro; rfl

@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Put
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex__put
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.BTree__Get
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.BTree__ReplaceOrInsert
+public import Perennial.Proof.bytes
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -56,17 +57,19 @@ theorem mvcc.treeIndex.Put.wp_proof
   wp_apply wp_with_defer
   iintro %defer Hdefer
   (try wp_auto)
-  -- `keyi := &keyIndex{key: key}`
+  -- `keyi := &keyIndex{key: key}`: the search's probe, its `key` field owned (written below
+  -- when the key is new)
   ihave %Hn := typedPointsto_not_null _ _ _ $$ «$r0»
   iStructNamedPrefix «$r0» "K"
-  ipersist Kkey
-  ihave #Hitem : mvcc.kiItemIs (GF := GF) «$r0_ptr» («$r0_ptr», k) $$ []
-  · iunfold mvcc.kiItemIs
+  ihave Hpr : BtProbe.probe (mvcc.kiItemIs (GF := GF)) «$r0_ptr» («$r0_ptr», k) (DFrac.own 1)
+      $$ [Kkey]
+  · rw [mvcc.kiProbe_eq]
+    iunfold mvcc.kiProbe
     isplitl []
     · ipureintro; rfl
-    iunfold mvcc.kiKey
+    iunfold mvcc.kiKeyAt
     iexists key
-    iframe #
+    iframe Kkey Hkey
   -- `ti.Lock()`: the promoted method, through the guard
   rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"Lock")]
   wp_call
@@ -93,8 +96,8 @@ theorem mvcc.treeIndex.Put.wp_proof
   rw [hevs] at HLL
   iunfold mvcc.ownTree at HtreeL
   icases HtreeL with ⟨%Hsorted, Ht, Hkis⟩
-  wp_apply (wp_Get mvcc.kiPtrT t mvcc.kiItemIs mvcc.kiItemLess _ _ «$r0_ptr» («$r0_ptr», k))
-    $$ [$Ht $Hitem] as %item %ok ⟨Ht, Hres⟩
+  wp_apply (wp_Get mvcc.kiPtrT t mvcc.kiItemIs mvcc.kiItemLess _ _ «$r0_ptr» («$r0_ptr», k)
+    (DFrac.own 1)) $$ [$Ht $Hpr] as %item %ok ⟨Ht, Hpr, Hres⟩
   · ipureintro; exact mvcc.kiItemLess_swo
   have Hfind := mvcc.btFind_items L Hsorted «$r0_ptr» k
   have Hidx := mvcc.idxGet_entries L Hsorted k
@@ -128,7 +131,25 @@ theorem mvcc.treeIndex.Put.wp_proof
       | some z => rw [hf] at Hfind; simp at Hfind
     rw [hf] at Hidx
     simp only [Option.map_none] at Hidx
+    -- `keyi.key = bytes.Clone(key)`: the key index keeps a copy of the caller's key
+    icases Hpr with ⟨%k', -, Hpr⟩
+    rw [mvcc.kiProbe_eq]
+    iunfold mvcc.kiProbe at Hpr
+    icases Hpr with ⟨-, Hkf⟩
+    iunfold mvcc.kiKeyAt at Hkf
+    icases Hkf with ⟨%ks, Kkey, -⟩
     (try wp_auto)
+    wp_apply (bytes.wp_Clone key DFrac.discard k) $$ [$Hkey] as %kc ⟨-, Hkc, -⟩
+    (try wp_auto)
+    ipersist Kkey
+    ipersist Hkc
+    ihave #Hitem : mvcc.kiItemIs (GF := GF) «$r0_ptr» («$r0_ptr», k) $$ []
+    · iunfold mvcc.kiItemIs
+      isplitl []
+      · ipureintro; rfl
+      iunfold mvcc.kiKey
+      iexists kc
+      iframe #
     -- `keyi.put(ti.lg, rev.Main, rev.Sub)` on the fresh key index
     ihave Hki : mvcc.ownKi (GF := GF) «$r0_ptr» slice.nil mvcc.KeyIndex.fresh (DFrac.own 1)
         $$ [Kmodified Kgenerations]

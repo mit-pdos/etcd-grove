@@ -1,6 +1,7 @@
 module
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.node__iterate
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.items__find
+public import Proof.k8s_io.utils.third_party.forked.golang.btree.FindItem
 public import Proof.k8s_io.utils.third_party.forked.golang.btree.Lemmas.Read
 
 @[expose] public section
@@ -23,6 +24,7 @@ variable [package_sem : k8s_io.utils.third_party.forked.golang.btree.Assumptions
 set_option maxHeartbeats 10000000 in
 theorem node.iterate.wp_proof (wp_find : items.find.spec (GF := GF) (hG := hG)) :
     node.iterate.spec (GF := GF) (hG := hG) := by
+  have wp_find : items.find.itemSpec (GF := GF) (hG := hG) := items.find.itemSpec_of wp_find
   intro V _ _ T _ K o c f less dq n t dir start stop ks ku includeStart hit iter r acc I d h
   induction h using Nat.strongRecOn generalizing n t hit acc with
   | _ h IH =>
@@ -42,7 +44,8 @@ theorem node.iterate.wp_proof (wp_find : items.find.spec (GF := GF) (hG := hG)) 
   unfold nodeFields
   icases Hnf with ⟨Hnn, Hfi, Hfc, Hfw⟩
   ihave #Hless := isCow_less o f less cow $$ Hcow'
-  ihave #HisLess := isCow_isLess o f less cow $$ Hcow'
+  ihave #HisLess0 := isCow_isLess o f less cow $$ Hcow'
+  ihave #HisLess := isLess_items o less $$ HisLess0
   ihave %Hlenc := ownSlice_len _ _ _ $$ Hcsl
   ihave %Hlenps := ownNodes_length o c f less dq ps cs $$ Hch
   ihave %Hleni := ownSlice_len _ _ _ $$ Hisl
@@ -228,7 +231,7 @@ theorem node.iterate.wp_proof (wp_find : items.find.spec (GF := GF) (hG := hG)) 
               as Hisl
             · iframe; ipureintro
               rw [show (sint.Z i).toNat = sint.nat i from rfl, List.getElem?_map, Hx_lookup]; rfl
-            unfold isLess
+            unfold isLessItems
             wp_apply HisLess $$ %x.1 %stop.item' %x.2 %b as %rr %Hrr
             · iframe # ∗
             isplitr
@@ -519,7 +522,7 @@ theorem node.iterate.wp_proof (wp_find : items.find.spec (GF := GF) (hG := hG)) 
               $$ [Hisl] as Hisl
             · iframe; ipureintro
               rw [show (sint.Z i).toNat = j' by word, List.getElem?_map, Hx_lookup]; rfl
-            unfold isLess
+            unfold isLessItems
             wp_apply HisLess $$ %x.1 %start.item' %x.2 %a as %r1 %Hr1
             · iframe # ∗
             cases r1
@@ -666,7 +669,7 @@ theorem node.iterate.wp_proof (wp_find : items.find.spec (GF := GF) (hG := hG)) 
                 $$ [Hisl] as Hisl
               · iframe; ipureintro
                 rw [show (sint.Z i).toNat = j' by word, List.getElem?_map, Hx_lookup]; rfl
-              unfold isLess
+              unfold isLessItems
               wp_apply HisLess $$ %stop.item' %x.1 %b %x.2 as %rr %Hrr
               · iframe # ∗
               isplitr

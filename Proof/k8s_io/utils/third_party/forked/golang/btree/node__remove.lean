@@ -2,6 +2,7 @@ module
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.node__remove
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.node__growChildAndRemove
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.items__find
+public import Proof.k8s_io.utils.third_party.forked.golang.btree.FindItem
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.items__removeAt
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.items__pop
 public import Spec.k8s_io.utils.third_party.forked.golang.btree.items__insertAt
@@ -74,6 +75,7 @@ theorem remove_grow (wp_find : items.find.spec (GF := GF) (hG := hG))
     (wp_mutableChild : node.mutableChild.spec (GF := GF) (hG := hG))
     (wp_freeNode : copyOnWriteContext.freeNode.spec (GF := GF) (hG := hG)) :
     ⊢ removeI (T := T) o c f less ∧ growI (T := T) o c f less := by
+  have wp_find : items.find.itemSpec (GF := GF) (hG := hG) := items.find.itemSpec_of wp_find
   iloeb as IH
   isplit
   · unfold removeI growI

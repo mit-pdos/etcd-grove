@@ -39,7 +39,7 @@ theorem newStore.wp_proof
   ihave #HR0' : □ R StoreState.init.latestRev $$ []
   · rw [show StoreState.init.latestRev = W64 0 from rfl]; iexact HR0
   wp_auto
-  ihave Hless : btLessSpec (functions kvItemLess []) (kvItemIs (hG := hG)) kvLess $$ []
+  ihave #Hless : btLessSpec (functions kvItemLess []) (kvItemIs (hG := hG)) kvLess $$ []
   · unfold btLessSpec
     iintro %a %b %va %vb
     imodintro
@@ -47,9 +47,11 @@ theorem newStore.wp_proof
     iapply wp_kvItemLess a b va vb $$ [Hpre] HΦ'
     iframe
     iPkgInit
+  ihave #HlessP := btLessProbeSpec_ofItem (functions kvItemLess []) (kvItemIs (hG := hG)) kvLess
+    $$ Hless
   wp_apply wp_btree_New kvItemPtrT degree (functions kvItemLess []) (kvItemIs (hG := hG)) kvLess
     $$ [Hless] as %t Ht
-  · iframe; ipureintro; exact ⟨Hdeg, kvLess_swo⟩
+  · iframe # ∗; ipureintro; exact ⟨Hdeg, kvLess_swo⟩
   wp_apply wp_newRingBuffer (snapshot.ty.PointerType) cap _ (snapCert (hG := hG) E) Prod.fst $$ []
     as %r Hr
   · isplitr

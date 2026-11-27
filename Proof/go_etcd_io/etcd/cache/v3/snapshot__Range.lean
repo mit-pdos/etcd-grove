@@ -102,8 +102,9 @@ theorem snapshot.Range.wp_proof
   wp_if_destruct
   · -- `len(endKey) == 0`: `Get`
     wp_apply wp_probeItemFromKey $$ [$Hs] as %pr ⟨Hs, #Hpr⟩
-    wp_apply wp_Get kvItemPtrT t kvItemIs kvLess h.2 DFrac.discard pr (startKey, null) $$ []
-      as %item %ok ⟨-, Hres⟩
+    wp_apply wp_Get kvItemPtrT t kvItemIs kvLess h.2 DFrac.discard pr (startKey, null)
+      DFrac.discard $$ []
+      as %item %ok ⟨-, -, Hres⟩
     · iframe Ht Hpr; ipureintro; exact kvLess_swo
     have HeK : endKey = [] := by
       apply List.eq_nil_of_length_eq_zero
