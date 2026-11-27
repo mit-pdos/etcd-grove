@@ -265,6 +265,7 @@ public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__MemberDir
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__PeerDialTimeout
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__ShouldDiscover
+public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__SnapDir
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__VerifyBootstrap
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__WALDir
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__hasLocalMember
@@ -311,6 +312,8 @@ public import Proof.internal.filepathlite.lazybuf__index
 public import Proof.internal.filepathlite.lazybuf__string
 public import Proof.internal.filepathlite.postClean
 public import Proof.internal.filepathlite.volumeNameLen
+public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
+public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDirNE
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstCompareKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpLease
@@ -428,6 +431,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.newRaftNode
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.newSnapshotReaderCloser
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.numConnectedSince
 public import Proof.os.Exit
+public import Proof.os.File__SyncS
 public import Proof.os.Rename
 public import Proof.path.Base
 public import Proof.path.Clean
@@ -658,6 +662,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.BackendHooks__SetConfState
 public import Proof.go_etcd_io.etcd.server.v3.storage.NewBackendHooks
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenBackend
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.syncSnapDir
 public import Proof.strconv.FormatBool
 public import Proof.strconv.FormatUint
 public import Proof.strings.Contains
@@ -1402,6 +1407,30 @@ theorem config.ServerConfig.wp_BackendPath :
     config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.BackendPath.wp_proof datadir.wp_ToBackendFileName
 
+theorem config.ServerConfig.wp_MemberDir :
+    config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG) :=
+  config.ServerConfig.MemberDir.wp_proof datadir.wp_ToMemberDir
+
+theorem config.ServerConfig.wp_SnapDir :
+    config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG) :=
+  config.ServerConfig.SnapDir.wp_proof filepath.wp_Join config.ServerConfig.wp_MemberDir
+
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDirNE :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specNE (GF := GF) (hG := hG) :=
+  go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofNE
+
+theorem os.File.wp_SyncAll :
+    os.File.Sync.specAll (GF := GF) (hG := hG) :=
+  os.File.Sync.wp_proofAll
+
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FsyncAll :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specAll (GF := GF) (hG := hG) :=
+  go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofAll os.File.wp_SyncAll
+
+theorem storage.wp_syncSnapDir :
+    storage.syncSnapDir.spec (GF := GF) (hG := hG) :=
+  storage.syncSnapDir.wp_proof go_etcd_io.etcd.client.pkg.v3.fileutil.wp_OpenDirNE go_etcd_io.etcd.client.pkg.v3.fileutil.wp_FsyncAll
+
 theorem consistentIndex.wp_SetConsistentIndex :
     consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG) :=
   consistentIndex.SetConsistentIndex.wp_proof
@@ -1813,10 +1842,6 @@ theorem membership.wp_ValidateMaxLearnerConfig :
 theorem config.ServerConfig.wp_BootstrapTimeoutEffective :
     config.ServerConfig.BootstrapTimeoutEffective.spec (GF := GF) (hG := hG) :=
   config.ServerConfig.BootstrapTimeoutEffective.wp_proof
-
-theorem config.ServerConfig.wp_MemberDir :
-    config.ServerConfig.MemberDir.spec (GF := GF) (hG := hG) :=
-  config.ServerConfig.MemberDir.wp_proof datadir.wp_ToMemberDir
 
 theorem config.ServerConfig.wp_PeerDialTimeout :
     config.ServerConfig.PeerDialTimeout.spec (GF := GF) (hG := hG) :=
@@ -2827,7 +2852,7 @@ theorem storage.wp_OpenBackend :
 
 theorem storage.wp_OpenSnapshotBackend :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) :=
-  storage.OpenSnapshotBackend.wp_proof raftpb.SnapshotMetadata.wp_GetIndex snap.Snapshotter.wp_DBFilePath fmt.wp_Errorf os.wp_Rename config.ServerConfig.wp_BackendPath storage.wp_OpenBackend
+  storage.OpenSnapshotBackend.wp_proof raftpb.SnapshotMetadata.wp_GetIndex snap.Snapshotter.wp_DBFilePath fmt.wp_Errorf os.wp_Rename config.ServerConfig.wp_BackendPath storage.wp_OpenBackend config.ServerConfig.wp_SnapDir storage.wp_syncSnapDir zap.Logger.wp_Info zap.wp_String
 
 theorem heap.wp_Init_ :
     heap.Init_.spec (GF := GF) (hG := hG) :=

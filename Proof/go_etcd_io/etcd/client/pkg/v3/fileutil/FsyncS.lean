@@ -45,5 +45,20 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofOutS :
 
 end proof
 
+section proofAll
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
+
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofAll
+    (wp_Sync : os.File.Sync.specAll (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specAll (GF := GF) (hG := hG) := by
+  intro _ _ _
+  exact go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS wp_Sync
+
+end proofAll
+
 end EtcdGrove
 end Perennial

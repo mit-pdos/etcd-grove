@@ -46,5 +46,20 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specOutS : Prop :=
 
 end spec
 
+section specAll
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
+
+/-- `specDirS` at every instance of the file extension (the binder at the head, as bbolt's specs), for
+callers whose links have none (pr-nocrash etcd#22518: `storage.syncSnapDir`). -/
+abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specAll : Prop :=
+  ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt],
+    go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specDirS (GF := GF) (hG := hG)
+
+end specAll
+
 end EtcdGrove
 end Perennial

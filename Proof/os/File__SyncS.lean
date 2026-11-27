@@ -81,5 +81,18 @@ theorem os.File.Sync.wp_proofDirS : os.File.Sync.specDirS (GF := GF) (hG := hG) 
 
 end proof
 
+section proofAll
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [os.Assumptions]
+
+theorem os.File.Sync.wp_proofAll : os.File.Sync.specAll (GF := GF) (hG := hG) := by
+  intro _ _ _
+  exact os.File.Sync.wp_proofDirS
+
+end proofAll
+
 end EtcdGrove
 end Perennial

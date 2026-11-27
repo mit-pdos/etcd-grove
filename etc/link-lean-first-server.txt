@@ -1029,7 +1029,15 @@ datadir_ToSnapDir: filepath_Join datadir_ToMemberDir
 datadir_ToBackendFileName: filepath_Join datadir_ToSnapDir
 config_ServerConfig__BackendPath: datadir_ToBackendFileName
 storage_OpenBackend:
-storage_OpenSnapshotBackend: SnapshotMetadata__GetIndex snap_Snapshotter__DBFilePath fmt_Errorf os_Rename config_ServerConfig__BackendPath storage_OpenBackend
+# (pr-nocrash etcd#22518, 2026-11-27) the snapshot directory synced after the rename (`syncSnapDir`):
+# `fileutil.OpenDir`'s no-error spec and `Fsync`'s, stated at every instance of the file extension
+# (`+NE`, `+All`), and the configuration's `SnapDir`; the success is logged (`zap`'s, `@`)
+config_ServerConfig__SnapDir: filepath_Join config_ServerConfig__MemberDir
+os_File__SyncS+All:
+fileutil_FsyncS+All: os_File__SyncS+All
+fileutil_OpenDir+NE:
+storage_syncSnapDir: fileutil_OpenDir+NE fileutil_FsyncS+All
+storage_OpenSnapshotBackend: SnapshotMetadata__GetIndex snap_Snapshotter__DBFilePath fmt_Errorf os_Rename config_ServerConfig__BackendPath storage_OpenBackend config_ServerConfig__SnapDir storage_syncSnapDir zap_Logger__Info zap_String
 # (D22 S-h, 2026-10-20) the merged snapshot's sender (snapshot_merge.go, server.go; InvSnapSend.lean,
 # SnapSendBranch.lean): `newSnapshotReaderCloser`, `createMergedSnapshotMessage`
 # and `sendMergedSnap` with their bodies; the trust boundary: `io.Pipe` and its writer's

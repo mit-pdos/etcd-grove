@@ -11,6 +11,10 @@ public import Spec.fmt.Errorf
 public import Spec.os.Rename
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__BackendPath
 public import Spec.go_etcd_io.etcd.server.v3.storage.OpenBackend
+public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__SnapDir
+public import Spec.go_etcd_io.etcd.server.v3.storage.syncSnapDir
+public import Spec.go_uber_org.zap.Logger__Info
+public import Spec.go_uber_org.zap.String
 public import Proof.go_etcd_io.etcd.server.v3.storage.OpenSnapshotBackendLemmas
 -- (wal-link L2, T1) the only opener of the sealed take token
 import all Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
@@ -50,7 +54,11 @@ theorem storage.OpenSnapshotBackend.wp_proof
     (wp_Errorf : EtcdGrove.fmt.Errorf.spec (GF := GF) (hG := hG))
     (wp_Rename : os.Rename.spec (GF := GF) (hG := hG))
     (wp_BackendPath : config.ServerConfig.BackendPath.spec (GF := GF) (hG := hG))
-    (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG)) :
+    (wp_OpenBackend : storage.OpenBackend.spec (GF := GF) (hG := hG))
+    (wp_SnapDir : config.ServerConfig.SnapDir.spec (GF := GF) (hG := hG))
+    (wp_syncSnapDir : storage.syncSnapDir.spec (GF := GF) (hG := hG))
+    (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
+    (wp_String : zap.String.spec (GF := GF) (hG := hG)) :
     storage.OpenSnapshotBackend.spec (GF := GF) (hG := hG) := by
   intro _ _ cfg ss sn mp hk dq dq' md P D W Pk K γo R' hdd
   wp_start as ⟨#Hss, Hmdp, Hsm, Hhd, Hpo, Hpre⟩
@@ -72,9 +80,44 @@ theorem storage.OpenSnapshotBackend.wp_proof
     wp_apply (wp_BackendPath _ _ _ hdd) $$ [$DataDir] as -
     -- (S5) the rename, with no error: the file at the backend path, the snapshot's name free
     have hpar := snap.snapDBPath_parent cfg.DataDir' md.Index'
-    wp_apply (wp_Rename _ _ _ _ hpar) $$ [$Hf $Hpo] as %err2 ⟨%Hr, Hf, -⟩
+    wp_apply (wp_Rename _ _ _ _ hpar) $$ [$Hf $Hpo] as %err2 ⟨%Hr, Hf, Hfree⟩
     subst Hr
     wp_auto
+    -- (pr-nocrash etcd#22518) `cfg.SnapDir()`, the directory of both names, synced: no error
+    wp_apply (wp_SnapDir _ _ _ hdd) $$ [$DataDir] as -
+    try wp_auto
+    have hsync := wp_syncSnapDir (config.snapDirOf cfg.DataDir') (snap.snapDBName md.Index')
+      (snap.snapDBName_nameOk _)
+    rw [show Fs.child (config.snapDirOf cfg.DataDir') (snap.snapDBName md.Index') =
+      snap.snapDBPath (config.snapDirOf cfg.DataDir') md.Index' from rfl] at hsync
+    wp_apply hsync $$ [Hfree] as %err3 ⟨%He3, -⟩
+    · iframe #; iexact Hfree
+    subst He3
+    wp_auto
+    -- `cfg.Logger.Info(...)`: the logger is `openPre`'s (not nil)
+    iunfold storage.openPre at Hpre
+    icases Hpre with ⟨%Hc, #Hzl, Hg, #Hh, Hmk, %Hvoff⟩
+    ihave %Hlnn := zapLoggerOk_ne_null _ $$ Hzl
+    rw [decide_eq_false Hlnn]
+    wp_auto
+    ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+    · iPkgInit
+    wp_apply wp_String _ _ $$ [$Hzap] as %f0 -
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %fsl -
+    wp_auto
+    wp_apply wp_Info cfg.Logger' _ _ $$ [$Hzap $Hzl]
+    try wp_auto
+    ihave Hpre : storage.openPre cfg
+        (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.BackendHooks.ty) #hk)
+        P D W Pk K $$ [Hg Hmk]
+    · iunfold storage.openPre
+      iframe Hzl Hg Hh Hmk
+      isplitr
+      · ipureintro; exact Hc
+      ipureintro; exact Hvoff
     ihave Hf := backend.fileAt_fileHolds _ _ $$ Hf
     wp_apply wp_OpenBackend cfg _ P D W Pk K $$ [$Hpkg $Hf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hpo⟩
     iapply HΦ
