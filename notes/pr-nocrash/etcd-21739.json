@@ -1,0 +1,20 @@
+{
+  "pr": 21739,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21739",
+  "fork_branch": "pr-21739-nocrash-goose-lean",
+  "start_utc": "2026-11-27T19:25:58Z",
+  "end_utc": "2026-11-27T20:30:00Z",
+  "vm_builds": 2,
+  "vm_build_seconds": 1744,
+  "lean_files_changed": 3,
+  "lean_lines_added": 121,
+  "lean_lines_removed": 44,
+  "go_conflicts": 1,
+  "theorem_axioms_unchanged": true,
+  "functions_reproved": ["Client.unaryClientInterceptor", "Client.streamClientInterceptor"],
+  "spec_changes": [],
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "generated_translation_lines": {"added": 40, "removed": 32}
+}
