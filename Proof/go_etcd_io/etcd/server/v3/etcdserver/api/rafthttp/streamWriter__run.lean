@@ -161,6 +161,9 @@ set_option hygiene false in
 local macro "msg_flush" : tactic => `(tactic| (
   (wp_apply hFlush (raftHttpNet Rh) _ wi a R γk (some _) _ rfl rfl $$ [HWr] as HWr; iexact HWr)
   (try wp_auto)
+  -- (etcd#22481) the peer marked active after the flush
+  (wp_apply hActivate ps; iframe #)
+  (try wp_auto)
   wp_apply hIDStringPtr _ DFrac.discard pid $$ [] as %ps1 ⟨-, %Hps1⟩
   · iframe #
   wp_apply wp_slice_literal (V := GoString) [ps1]
@@ -336,6 +339,9 @@ local macro "run_hb" : tactic => `(tactic| (
     obtain ⟨bs, Hf, rfl⟩ := Hok rfl
     wp_auto
     (wp_apply hFlush (raftHttpNet Rh) _ wi a R γk (some _) _ rfl rfl $$ [HWr] as HWr; iexact HWr)
+    (try wp_auto)
+    -- (etcd#22481) the peer marked active after the flush
+    (wp_apply hActivate ps; iframe #)
     (try wp_auto)
     wp_apply hIDStringPtr _ DFrac.discard pid $$ [] as %ps1 ⟨-, %Hps1⟩
     · iframe #

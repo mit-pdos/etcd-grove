@@ -8,6 +8,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReade
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReader__close
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newMsgAppV2Decoder
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peerStatus__isActive
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peerStatus__activate
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.isLinkHeartbeatMessage
 public import Spec.go_etcd_io.raft.v3.raftpb.MessageType__String
 public import Spec.google_golang_org.protobuf.proto.SizeMessage
@@ -272,6 +273,10 @@ local macro "dl_rest" T:term : tactic => `(tactic| (
       rotate_left
       · -- paused: the message dropped
         dl_skip
+      -- (etcd#22481) the peer marked active by a frame read while not paused
+      (try wp_auto)
+      (wp_apply hActivate ps; iframe #)
+      (try wp_auto)
       wp_apply hIsHB ml _ _ _ st $$ [Hm] as Hm
       · iframe
       wp_if_destruct
@@ -352,6 +357,7 @@ theorem rafthttp.streamReader.decodeLoop.wp_proof
     (hReadFull : ∀ H : http.HttpNet GF, http.ReadFull_resp_spec H)
     (hCloseAny : http.RespCloseAny_spec (GF := GF))
     (hIsActive : rafthttp.peerStatus.isActive.spec (GF := GF) (hG := hG))
+    (hActivate : rafthttp.peerStatus.activate.spec (GF := GF) (hG := hG))
     (hIsHB : rafthttp.isLinkHeartbeatMessage.spec (GF := GF) (hG := hG))
     (hTypeString : raftpb.MessageType.String.spec (GF := GF) (hG := hG))
     (hSize : proto.SizeMessage.spec (GF := GF) (hG := hG))

@@ -4848,6 +4848,7 @@ noncomputable def streamWriter.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType peerStatus.ty) go!"deactivate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType peerStatus.ty)))) (App (Val (GoInstruction (StructFieldRef streamWriter.ty go!"status"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamWriter.ty)))) (Var "cw"))))) (Var "$a0")) (Var "$a1"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(W64 0))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4863,6 +4864,8 @@ noncomputable def streamWriter.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty) go!"WithLabelValues"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty)))) (App (Val (GoInstruction (GlobalVarAddr sentBytes))) (Val #())))) (Var "$a0")))) (Var "$a0")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "batched") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType peerStatus.ty) go!"activate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType peerStatus.ty)))) (App (Val (GoInstruction (StructFieldRef streamWriter.ty go!"status"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamWriter.ty)))) (Var "cw"))))) (Val #()))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.http.Flusher.ty go!"Flush"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Flusher.ty))) (Var "flusher"))) (Val #()))))
   (App (Val doExecute)
@@ -4931,6 +4934,7 @@ noncomputable def streamWriter.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))) (Val #true) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "batched")) (Val #(W64 2048))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(W64 0))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(W64 0))
@@ -4943,6 +4947,8 @@ noncomputable def streamWriter.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.Counter.ty go!"Add"))) (Let "$a0" (Let "$sl0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef streamWriter.ty go!"peerID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamWriter.ty)))) (Var "cw")))) (Val #()))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty) go!"WithLabelValues"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty)))) (App (Val (GoInstruction (GlobalVarAddr sentBytes))) (Val #())))) (Var "$a0")))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType peerStatus.ty) go!"activate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType peerStatus.ty)))) (App (Val (GoInstruction (StructFieldRef streamWriter.ty go!"status"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamWriter.ty)))) (Var "cw"))))) (Val #()))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.http.Flusher.ty go!"Flush"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Flusher.ty))) (Var "flusher"))) (Val #()))))
   (App (Val doExecute)
@@ -5145,7 +5151,7 @@ noncomputable def streamWriter.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.time.Ticker.ty)))) (Pair (Var "tickc") (Var "$r0"))))))))))))))))
   (Val #()))))
 
-/-- go: stream.go:311:25 -/
+/-- go: stream.go:313:25 -/
 noncomputable def streamWriter.writec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cw"
   (Lam BAnon
@@ -5176,7 +5182,7 @@ noncomputable def streamWriter.writec.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef streamWriter.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamWriter.ty)))) (Var "cw")))) (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: stream.go:317:25 -/
+/-- go: stream.go:319:25 -/
 noncomputable def streamWriter.close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cw"
   (Lam BAnon
@@ -5202,7 +5208,7 @@ noncomputable def streamWriter.close.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef streamWriter.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamWriter.ty)))) (Var "cw")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: stream.go:323:25 -/
+/-- go: stream.go:325:25 -/
 noncomputable def streamWriter.closeUnlocked.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cw"
   (Lam BAnon
@@ -5264,7 +5270,7 @@ noncomputable def streamWriter.closeUnlocked.impl [GooseExts] [GoGlobalContext] 
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: stream.go:344:25 -/
+/-- go: stream.go:346:25 -/
 noncomputable def streamWriter.attach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cw"
   (Lam "conn"
@@ -5290,7 +5296,7 @@ noncomputable def streamWriter.attach.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))]))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: stream.go:353:25 -/
+/-- go: stream.go:355:25 -/
 noncomputable def streamWriter.stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cw"
   (Lam BAnon
@@ -5304,7 +5310,7 @@ noncomputable def streamWriter.stop.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))))
   (Val #()))))
 
-/-- go: stream.go:385:25 -/
+/-- go: stream.go:387:25 -/
 noncomputable def streamReader.start.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -5344,7 +5350,7 @@ noncomputable def streamReader.start.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Pair (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"done"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr"))) (Var "$r0"))))))))
   (Val #()))))
 
-/-- go: stream.go:396:25 -/
+/-- go: stream.go:398:25 -/
 noncomputable def streamReader.run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -5519,7 +5525,7 @@ noncomputable def streamReader.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore streamType.ty))) (Pair (Var "t") (Var "$r0")))))))))
   (Val #()))))
 
-/-- go: stream.go:471:25 -/
+/-- go: stream.go:473:25 -/
 noncomputable def streamReader.decodeLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam "rc"
@@ -5550,6 +5556,7 @@ noncomputable def streamReader.decodeLoop.impl [GooseExts] [GoGlobalContext] : v
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"paused"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr"))))
   (Let "paused" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5624,6 +5631,8 @@ noncomputable def streamReader.decodeLoop.impl [GooseExts] [GoGlobalContext] : v
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType peerStatus.ty) go!"activate"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType peerStatus.ty)))) (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"status"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr"))))) (Val #()))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "paused"))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
@@ -5721,7 +5730,7 @@ noncomputable def streamReader.decodeLoop.impl [GooseExts] [GoGlobalContext] : v
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: stream.go:561:25 -/
+/-- go: stream.go:565:25 -/
 noncomputable def streamReader.stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -5743,7 +5752,7 @@ noncomputable def streamReader.stop.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr")))) (Val #()))))))
   (Val #()))))
 
-/-- go: stream.go:569:25 -/
+/-- go: stream.go:573:25 -/
 noncomputable def streamReader.dial.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam "t"
@@ -6157,7 +6166,7 @@ noncomputable def streamReader.dial.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.url.URL.ty))) (Pair (Var "u") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: stream.go:681:25 -/
+/-- go: stream.go:685:25 -/
 noncomputable def streamReader.close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -6195,7 +6204,7 @@ noncomputable def streamReader.close.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Val #()))))
 
-/-- go: stream.go:697:25 -/
+/-- go: stream.go:701:25 -/
 noncomputable def streamReader.pause.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -6217,7 +6226,7 @@ noncomputable def streamReader.pause.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr")))) (Val #())))))))
   (Val #()))))
 
-/-- go: stream.go:703:25 -/
+/-- go: stream.go:707:25 -/
 noncomputable def streamReader.resume.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -6242,7 +6251,7 @@ noncomputable def streamReader.resume.impl [GooseExts] [GoGlobalContext] : val :
 /-- checkStreamSupport checks whether the stream type is supported in the
     given version.
 
-    go: stream.go:711:6 -/
+    go: stream.go:715:6 -/
 noncomputable def checkStreamSupport.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Lam "t"
