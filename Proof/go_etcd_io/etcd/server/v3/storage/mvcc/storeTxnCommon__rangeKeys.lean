@@ -505,8 +505,16 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
           have hn : taken.length < 2 ^ 63 := by
             have h1 := Hrlen.1; have h2 := Hrlen.2; have h3 := BitVec.toInt_lt (x := revs.len)
             unfold sint.nat at h1; unfold sint.Z at *; omega
-          -- `kvs := make([]*mvccpb.KeyValue, n)`, `revBytes := NewRevBytes()`
+          -- `kvs := make([]*mvccpb.KeyValue, n)`, `kvBuf := make([]mvccpb.KeyValue, n)`,
+          -- `revBytes := NewRevBytes()`
           wp_apply wp_slice_make2 (V := Loc) (W64 (taken.length : Int)) as %kvs ⟨Hkvs, Hkvscap⟩
+          · ipureintro; unfold sint.Z W64
+            rw [BitVec.toInt_ofInt_eq_self (by decide)
+              (by rw [show (64 - 1 : Nat) = 63 from rfl]; omega)
+              (by rw [show (64 - 1 : Nat) = 63 from rfl]; omega)]; omega
+          (try wp_auto)
+          wp_apply wp_slice_make2 (V := go_etcd_io.etcd.api.v3.mvccpb.KeyValue) (W64 (taken.length : Int))
+            as %kvBuf ⟨HkvBuf, -⟩
           · ipureintro; unfold sint.Z W64
             rw [BitVec.toInt_ofInt_eq_self (by decide)
               (by rw [show (64 - 1 : Nat) = 63 from rfl]; omega)
@@ -525,6 +533,12 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
             unfold sint.nat; rw [hnZ']; rfl
           ihave %Hkvlen := ownSlice_len _ _ _ $$ Hkvs
           rw [List.length_replicate, hnN] at Hkvlen
+          ihave %HkvBuflen := ownSlice_len _ _ _ $$ HkvBuf
+          rw [List.length_replicate, hnN] at HkvBuflen
+          have hkbl : sint.Z kvBuf.len = taken.length := by
+            have h1 := HkvBuflen.1; have h2 := HkvBuflen.2; unfold sint.nat at h1; unfold sint.Z at *; omega
+          -- `kvBuf`'s elements not yet handed out: its suffix from `i`
+          ihave HkvBuf := (ownSlice_trivial_slice kvBuf (DFrac.own 1) _).1 $$ HkvBuf
           have hkvl : sint.Z kvs.len = taken.length := by
             have h1 := Hkvlen.1; have h2 := Hkvlen.2; unfold sint.nat at h1; unfold sint.Z at *; omega
           have h0z' : sint.Z (W64 0) = 0 := by decide
@@ -553,13 +567,15 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
               "Hrbcap" ∷ ownSliceCap w8 rbuf (DFrac.own 1) ∗ "%Hbs" ∷ ⌜bs.length = 17⌝ ∗
               "%Hbnd" ∷ ⌜i ≤ taken.length ∧ ps.length = i⌝ ∗
               "Hkvs" ∷ kvs ↦* (ps ++ List.replicate (taken.length - i) (zero_val Loc)) ∗
+              "HkvBuf" ∷ slice.slice kvBuf go_etcd_io.etcd.api.v3.mvccpb.KeyValue (W64 (i : Int)) kvBuf.len ↦*
+                List.replicate (taken.length - i) (zero_val go_etcd_io.etcd.api.v3.mvccpb.KeyValue) ∗
               "Hps" ∷ [∗list] pa ∈ ps.zip (taken.take i), ∃ kv : EtcdKv,
                 ⌜mvcc.findKey pa.2.1 (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev ro.Rev'))) =
-                  some kv⌝ ∗ mvcc.kvPtrIs true pa.1 kv) $$ [i Hgo Hrp revBytes Hrb Hrbcap Hkvs]
+                  some kv⌝ ∗ mvcc.kvPtrIs true pa.1 kv) $$ [i Hgo Hrp revBytes Hrb Hrbcap Hkvs HkvBuf]
           · iexists 0, [], (zero_val w64), (zero_val Revision), rb, (List.replicate 17 (W8 0))
             simp only [named, List.nil_append, Nat.sub_zero, List.take_zero, List.zip_nil_left, hnN]
             rw [show (W64 ((0 : Nat) : Int) : w64) = W64 0 from rfl]
-            iframe i Hgo Hrp revBytes Hrb Hrbcap Hkvs
+            iframe i Hgo Hrp revBytes Hrb Hrbcap Hkvs HkvBuf
             isplitl []
             · ipureintro; simp
             isplitl []
@@ -612,14 +628,17 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
                   mvcc.idxReader ti γ.idx ∗ s.[store, go!"kvindex"] ↦{dqi} (interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti : GoInterface) ∗
                   ownSliceCap Revision revs (DFrac.own 1) ∗
                   revpairs_ptr ↦ revs ∗ total_ptr ↦ total ∗ ownSliceCap Loc kvs (DFrac.own 1) ∗
-                  kvs_ptr ↦ kvs ∗ i_ptr ↦ W64 (i : Int) ∗ igo ↦ W64 (i : Int) ∗
+                  kvs_ptr ↦ kvs ∗ kvBuf_ptr ↦ kvBuf ∗
+                  slice.slice kvBuf go_etcd_io.etcd.api.v3.mvccpb.KeyValue (W64 (i : Int)) kvBuf.len ↦*
+                    List.replicate (taken.length - i) (zero_val go_etcd_io.etcd.api.v3.mvccpb.KeyValue) ∗
+                  i_ptr ↦ W64 (i : Int) ∗ igo ↦ W64 (i : Int) ∗
                   rp ↦ mvcc.revVal a.2.1 ∗ revBytes_ptr ↦ rbuf ∗ rbuf ↦* bs ∗
                   ownSliceCap w8 rbuf (DFrac.own 1) ∗
                   kvs ↦* (ps ++ List.replicate (taken.length - i) (zero_val Loc)) ∗
                   [∗list] pa ∈ ps.zip (taken.take i), ∃ kv : EtcdKv,
                     ⌜mvcc.findKey pa.2.1 (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev ro.Rev'))) =
                       some kv⌝ ∗ mvcc.kvPtrIs true pa.1 kv)
-                $$ [] [HΦ «$res0» «$res1» HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu tr ro curRev Hend0 key ctx Hti0 Hidx0 Hrevscap revpairs total Hkvscap kvs Hi Hgo
+                $$ [] [HΦ «$res0» «$res1» HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu tr ro curRev Hend0 key ctx Hti0 Hidx0 Hrevscap revpairs total Hkvscap kvs kvBuf HkvBuf Hi Hgo
                   Hrp revBytes Hrb Hrbcap Hkvs Hps] []
             · cases todo
               case true =>
@@ -631,7 +650,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
                 -- a context never canceled: the case never fires (it would give `PDone`)
                 ileft
                 iintro ⟨HΦ, «$res0», «$res1», HsT, HtxcT, HtraceT, Hown, HRr, Hkn, Hcmp, Hcu, tr, ro, curRev, Hend0, key, ctx, Hti0, Hidx0,
-                  Hrevscap, revpairs, total, Hkvscap, kvs, Hi, Hgo, Hrp, revBytes, Hrb, Hrbcap, Hkvs,
+                  Hrevscap, revpairs, total, Hkvscap, kvs, kvBuf, HkvBuf, Hi, Hgo, Hrp, revBytes, Hrb, Hrbcap, Hkvs,
                   Hps⟩
                 simp only [chan.nonblockingAltClausePre]
                 iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, dch, γd
@@ -653,7 +672,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
               iNamed Hctx2
               iintro ⟨HΦ, «$res0», «$res1», HsT, HtxcT, HtraceT, Hown, HRr, Hkn, Hcmp, Hcu, tr, ro, curRev, Hend0, key, ctx, Hti0, Hidx0, Hrevscap,
                 revpairs, total, Hkvscap,
-                kvs, Hi, Hgo, Hrp, revBytes, Hrb, Hrbcap, Hkvs, Hps⟩
+                kvs, kvBuf, HkvBuf, Hi, Hgo, Hrp, revBytes, Hrb, Hrbcap, Hkvs, Hps⟩
               simp only [chan.nonblockingAltClausePre]
               iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, dch, γd
               isplitr
@@ -735,7 +754,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
             · iframe
             · iintro ⟨HΦ, «$res0», «$res1», HsT, HtxcT, HtraceT, Hown, HRr, Hkn, Hcmp, Hcu, tr, ro, curRev, Hend0, key, ctx, Hti0, Hidx0, Hrevscap,
                 revpairs, total, Hkvscap,
-                kvs, Hi, Hgo, Hrp, revBytes, Hrb, Hrbcap, Hkvs, Hps⟩ -
+                kvs, kvBuf, HkvBuf, Hi, Hgo, Hrp, revBytes, Hrb, Hrbcap, Hkvs, Hps⟩ -
               (try wp_auto)
               -- `revBytes = RevToBytes(revpair, revBytes)`
               wp_apply (hRevTo (mvcc.revVal a.2.1) rbuf bs (Or.inl Hbs)) $$ [$Hrb $Hrbcap]
@@ -790,7 +809,40 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
               rw [hv1, decide_eq_true (rfl : (W64 1 : w64) = W64 1)]
               simp only [Bool.not_true]
               (try wp_auto)
-              -- `kv := &mvccpb.KeyValue{}`, `proto.Unmarshal(vs[0], kv)`
+              -- `kv := &kvBuf[i]`: the first element of `kvBuf`'s suffix from `i`, split off it
+              have HbB : 0 ≤ sint.Z (W64 (i : Int)) ∧ sint.Z (W64 (i : Int)) < sint.Z kvBuf.len := by
+                rw [hi, hkbl]; omega
+              simp only [HbB, _root_.and_self, ite_true]
+              have hi1 : sint.Z (W64 ((i + 1 : Nat) : Int)) = ((i + 1 : Nat) : Int) := by
+                unfold sint.Z W64
+                rw [BitVec.toInt_ofInt_eq_self (by decide)
+                  (by rw [show (64 - 1 : Nat) = 63 from rfl]; omega)
+                  (by rw [show (64 - 1 : Nat) = 63 from rfl]; omega)]
+              have Hsp : 0 ≤ sint.Z (W64 (i : Int)) ∧ sint.Z (W64 (i : Int)) ≤ sint.Z (W64 ((i + 1 : Nat) : Int)) ∧
+                  sint.Z (W64 ((i + 1 : Nat) : Int)) ≤ sint.Z kvBuf.len := by
+                rw [hi, hi1, hkbl]; omega
+              icases (ownSlice_split (W64 ((i + 1 : Nat) : Int)) kvBuf (DFrac.own 1) _ (W64 (i : Int))
+                kvBuf.len Hsp).1 $$ HkvBuf with ⟨Hel, HkvBuf⟩
+              have hd : sint.nat (W64 ((i + 1 : Nat) : Int)) - sint.nat (W64 (i : Int)) = 1 := by
+                have e1 : (W64 ((i + 1 : Nat) : Int)).toInt = ((i + 1 : Nat) : Int) := hi1
+                have e2 : (W64 (i : Int)).toInt = (i : Int) := hi
+                unfold sint.nat; rw [e1, e2]; omega
+              have hrep : List.replicate (taken.length - i) (zero_val go_etcd_io.etcd.api.v3.mvccpb.KeyValue) =
+                  zero_val go_etcd_io.etcd.api.v3.mvccpb.KeyValue ::
+                    List.replicate (taken.length - (i + 1)) (zero_val go_etcd_io.etcd.api.v3.mvccpb.KeyValue) := by
+                rw [show taken.length - i = (taken.length - (i + 1)) + 1 by omega]; rfl
+              rw [hd, hrep, List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero]
+              icases ownSlice_elem_acc 0 (zero_val go_etcd_io.etcd.api.v3.mvccpb.KeyValue)
+                (slice.slice kvBuf go_etcd_io.etcd.api.v3.mvccpb.KeyValue (W64 (i : Int)) (W64 ((i + 1 : Nat) : Int)))
+                (DFrac.own 1) _ (Int.le_refl _) rfl $$ Hel with ⟨Hkvp, -⟩
+              have hloc : sliceIndexRef go_etcd_io.etcd.api.v3.mvccpb.KeyValue 0
+                  (slice.slice kvBuf go_etcd_io.etcd.api.v3.mvccpb.KeyValue (W64 (i : Int)) (W64 ((i + 1 : Nat) : Int))) =
+                  sliceIndexRef go_etcd_io.etcd.api.v3.mvccpb.KeyValue (sint.Z (W64 (i : Int))) kvBuf := by
+                simp only [slice.slice, sliceIndexRef]; exact go.arrayIndexRef_0 _ _
+              rw [hloc]
+              generalize sliceIndexRef go_etcd_io.etcd.api.v3.mvccpb.KeyValue (sint.Z (W64 (i : Int))) kvBuf = kvp at *
+              (try wp_auto)
+              -- `proto.Unmarshal(vs[0], kv)`
               have Hb0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z vs.len :=
                 ⟨by decide, by rw [hv1]; decide⟩
               simp only [Hb0, _root_.and_self, ite_true]
@@ -798,10 +850,9 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
                 $$ [$Hvs] as -
               · ipureintro; rfl
               (try wp_auto)
-              irename «$r0» => Hkvp
               iunfold mvcc.rdCap at Hrc
               icases Hrc $$ %vsl %(mvcc.kvEncode kv) Hvsl HT with ⟨%dqv, Hvb, Hvback⟩
-              wp_apply (hUnm vsl kv «$r0_ptr» _ dqv) $$ [$Hvb $Hkvp]
+              wp_apply (hUnm vsl kv kvp _ dqv) $$ [$Hvb $Hkvp]
                 as ⟨Hvb, %ks', %vs', %st, %uf, %sc, Hp, #Hks', #Hvs'⟩
               ihave HT := Hvback $$ Hvb
               ihave HRr := HTback $$ HT
@@ -811,7 +862,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
                 rw [hi, hkvl]; omega
               (try simp only [Hbkv, _root_.and_self, ite_true])
               wp_apply wp_store_slice_index (V := Loc)
-                (t := go.GoType.PointerType go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty) kvs _ _ «$r0_ptr»
+                (t := go.GoType.PointerType go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty) kvs _ _ kvp
                 $$ [$Hkvs] as Hkvs
               · ipureintro; rw [hi]; simp only [List.length_append, List.length_replicate]; omega
               (try wp_auto)
@@ -819,14 +870,14 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
               (try wp_auto)
               (try simp only [named])
               iframe HΦ «$res0» «$res1» tr ro curRev Hend0 key ctx Hti0 Hidx0 Hrevscap revpairs total Hkvscap kvs
-                HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
-              iexists (i + 1), (ps ++ [«$r0_ptr»]), (W64 (i : Int)), (mvcc.revVal a.2.1), rb',
+                kvBuf HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+              iexists (i + 1), (ps ++ [kvp]), (W64 (i : Int)), (mvcc.revVal a.2.1), rb',
                 (mvcc.revBytes a.2.1 false)
               (try simp only [named])
               have hsucc : (W64 ((i + 1 : Nat) : Int)) = W64 (i : Int) + W64 1 := by
                 first | word | (unfold W64; simp [BitVec.ofInt_add]) | (unfold W64; push_cast; rfl)
               rw [hsucc, hiN, mvcc.set_filled Hbnd.2 hit]
-              iframe Hi Hgo Hrp revBytes Hrb Hrbcap Hkvs
+              iframe Hi Hgo Hrp revBytes Hrb Hrbcap Hkvs HkvBuf
               isplitl []
               · ipureintro; exact mvcc.revBytes_false_length _
               isplitl []
@@ -836,7 +887,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
               iapply BigSepL.bigSepL_append.2
               isplitl [Hps]
               · iexact Hps
-              rw [show [«$r0_ptr»].zip [a] = [(«$r0_ptr», a)] from rfl]
+              rw [show [kvp].zip [a] = [(kvp, a)] from rfl]
               iapply BigSepL.bigSepL_singleton.2
               iexists kv
               isplitl []
