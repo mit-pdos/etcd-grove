@@ -33,7 +33,9 @@ imports = ["!*", "bytes", "context", "encoding/binary", "errors", "fmt", "io", "
   "go.etcd.io/etcd/server/v3/etcdserver/api/snap",
   "go.etcd.io/etcd/server/v3/etcdserver/api/v2stats", "go.etcd.io/raft/v3",
   "go.etcd.io/raft/v3/raftpb", "go.uber.org/zap", "golang.org/x/time/rate",
-  "google.golang.org/protobuf/proto"]
+  "google.golang.org/protobuf/proto",
+  # (pr-nocrash etcd#21401) logRaftCommunication unmarshals an InternalRaftRequest
+  "go.etcd.io/etcd/api/v3/etcdserverpb"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

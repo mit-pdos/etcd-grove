@@ -27,6 +27,7 @@ public import Perennial.Proof.time.Link
 public import Proof.github_com.prometheus.client_golang.prometheus.Init
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.errors.Init
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.requestid.Init
 public import Proof.go_etcd_io.raft.v3.Init
 public import Proof.go_uber_org.zap.Init
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Metrics

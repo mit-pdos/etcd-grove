@@ -93,7 +93,7 @@ translate = ["!*",
   "ClusterServer.MemberAdd", "ClusterServer.MemberRemove", "ClusterServer.MemberUpdate",
   "ClusterServer.MemberList", "ClusterServer.MemberPromote", "ClusterServer.header",
   "membersToProtoMembers"]
-imports = ["!*", "context", "errors", "strings", "time", "unicode/utf8", "go.uber.org/zap",
+imports = ["!*", "go.etcd.io/etcd/server/v3/etcdserver/requestid", "context", "errors", "strings", "time", "unicode/utf8", "go.uber.org/zap",
   "google.golang.org/grpc", "google.golang.org/grpc/metadata",
   "go.etcd.io/etcd/server/v3/storage", "go.etcd.io/etcd/client/pkg/v3/types",
   "go.etcd.io/etcd/server/v3/etcdserver/api", "go.etcd.io/raft/v3",
