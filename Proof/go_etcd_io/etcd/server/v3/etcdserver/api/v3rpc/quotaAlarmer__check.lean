@@ -42,11 +42,12 @@ theorem v3rpc.quotaAlarmer.check.wp_proof
   -- (D22g (A)) the quota of the backend current at the check
   wp_apply wp_newBackendQuota s lg qb name Hbuq $$ [Hlr Hbr] as %qv ⟨#Hiq, Hlr, Hbr⟩
   · iframe; iframe #
-  iunfold apply.isQuota at Hiq
+  iunfold apply.isQuotaR at Hiq
   icases Hiq with ⟨%qi, %Hqi, #HAv, -⟩
   subst Hqi
   wp_auto
-  wp_apply HAv $$ %rt %r Hreq as %b %Hb
+  -- (etcd-io/etcd#22927) `Available` calls `s.Backend()`: the reader slot of `bemu`, given back
+  wp_apply HAv $$ %rt %r Hreq Hbr as %b ⟨%Hb, Hbr⟩
   -- (audit phase B3, D19h) under `backendUnderQuota` the quota answers true: the NOSPACE
   -- alarm's branch (`s.MemberID()`, `s.Alarm`) is not reached
   subst Hb

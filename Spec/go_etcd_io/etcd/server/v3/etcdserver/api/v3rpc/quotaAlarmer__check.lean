@@ -31,7 +31,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 `*pb.TxnRequest`, `*pb.LeaseGrantRequest`): `newBackendQuota(qa.s, qa.name).Available(r)`, over
 the backend current at the check (`s.Backend()` under `s.bemu`: the fork's 8f793b820, D22g (A);
 until then a quota built at construction, over a backend a snapshot's install closes), which
-answers true (`apply.isQuota`, under the workload premise `apply.backendUnderQuota`, D19h, which
+answers true (`apply.isQuotaR`, over the getter `s.Backend` since etcd-io/etcd#22927, under the workload premise `apply.backendUnderQuota`, D19h, which
 `quotaAlarmerAt` holds), so the NOSPACE alarm's branch (`s.MemberID()`, `s.Alarm`, then
 `ErrGRPCNoSpace`) is not reached: it returns `nil` (k8s etcd3 7c, HS-6; until then the post
 said nothing of the error). The reader slots of `s.lgMu` and `s.bemu` (`quotaRd`) come back. -/

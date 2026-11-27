@@ -15,11 +15,12 @@ Lean-first (no Rocq counterpart).
   premise under which every quota answers `Available` (`apply.backendUnderQuota`, which the
   constructors take).
 * `quotaRd s` (not persistent): what a check spends and gets back: the reader slots of `s.lgMu`
-  and `s.bemu` (`newBackendQuota`'s `s.Logger()` and `s.Backend()`).
+  and `s.bemu` (`newBackendQuota`'s `s.Logger()`, and `s.Backend()`, which since etcd-io/etcd#22927
+  the quota's `Available` calls: `newBackendQuota` passes the getter `s.Backend`).
 
 **Across a backend swap** (D22 S-k, `notes/decisions.md`, "D22 L1"): nothing here names a
 backend or an epoch. `s.Backend()` returns some epoch's backend (`srvBeRO d`, which
-`newBackendQuota` drops), `storage.NewBackendQuota`'s axiom takes any backend and its `isQuota`
+`newBackendQuota` drops), `storage.NewBackendQuota`'s axiom takes any backend getter and its `isQuotaR`
 needs nothing of it, so a check whose `Size()` runs after `applySnapshot` swapped `s.be` and closed
 the old backend is covered (Go answers with the closed backend's last size). No quota predicate
 holds a `bOpen` share or any part of a backend: the old backend's `Close` (S8d's W7, `bOpen 1`)

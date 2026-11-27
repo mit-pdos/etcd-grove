@@ -28,8 +28,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **`newBackendQuota(s, name)`**: `storage.NewBackendQuota(s.Logger(),
-s.Cfg.QuotaBackendBytes, s.Backend(), name)`, a quota (`apply.isQuota`); the reader slots of
-`lgMu` and `bemu` come back. -/
+s.Cfg.QuotaBackendBytes, s.Backend, name)`, a quota (`apply.isQuotaR`) over the getter `s.Backend`
+(etcd-io/etcd#22927; until then over `s.Backend()`), whose `Available` takes and gives back a reader
+slot of `bemu` (`s.Backend()`'s); the reader slots of `lgMu` and `bemu` come back. -/
 abbrev v3rpc.newBackendQuota.spec : Prop :=
   ∀ (s lg : Loc) (qb : w64) (name : GoString),
   -- the backend stays under its quota (audit phase B3, D19h)
@@ -40,7 +41,7 @@ abbrev v3rpc.newBackendQuota.spec : Prop :=
       srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗ srvLgReader s ∗
       srvCfgFieldAddr s go!"QuotaBackendBytes" ↦□ qb ∗ srvBemuReader s }}
     (App (App (Val (@! v3rpc.newBackendQuota)) (Val #s)) (Val #name))
-  {{ (qv : GoInterface), RET #qv; apply.isQuota qv ∗ srvLgReader s ∗ srvBemuReader s }}
+  {{ (qv : GoInterface), RET #qv; apply.isQuotaR (srvBemuReader s) qv ∗ srvLgReader s ∗ srvBemuReader s }}
 
 end spec
 

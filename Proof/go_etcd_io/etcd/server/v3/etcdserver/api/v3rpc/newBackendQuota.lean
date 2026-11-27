@@ -39,21 +39,26 @@ theorem v3rpc.newBackendQuota.wp_proof
   wp_auto
   wp_apply wp_Logger s lg $$ [Hlr] as ⟨-, Hlr⟩
   · iframe; iframe #
-  iunfold srvBemuReader at Hbr
-  icases Hbr with ⟨%γbe, Hbr⟩
-  wp_apply wp_Backend s γbe $$ [Hbr] as %be ⟨Hbr, %d, %Heq, #Hro⟩
-  · iframe
-  subst be
-  iunfold srvBeRO at Hro
-  icases Hro with ⟨%gx, %Pk, #Hb⟩
-  ihave #HqbData := apply.quotaBackend_of_isBackend _ _ _ _ _ $$ Hb
-  wp_apply wp_NewBackendQuota _ _ _ _ Hbuq $$ [$Hlgn $HqbData] as %qv #Hq
+  -- (etcd-io/etcd#22927) the getter `s.Backend`, called by the quota's `Available` with a reader slot
+  wp_apply wp_NewBackendQuota _ _ _ _ (srvBemuReader s) Hbuq $$ [$Hlgn] as %qv #Hq
+  · iunfold apply.quotaBackendFn
+    iintro !> %Φ' !> Hbr HΦ'
+    iunfold srvBemuReader at Hbr
+    icases Hbr with ⟨%γbe, Hbr⟩
+    wp_apply wp_Backend s γbe $$ [Hbr] as %be ⟨Hbr, %d, %Heq, #Hro⟩
+    · iframe
+    subst be
+    iunfold srvBeRO at Hro
+    icases Hro with ⟨%gx, %Pk, #Hb⟩
+    ihave #HqbData := apply.quotaBackend_of_isBackend _ _ _ _ _ $$ Hb
+    iapply HΦ'
+    iframe HqbData
+    iunfold srvBemuReader
+    iexists γbe
+    iexact Hbr
   iapply HΦ
   iframe
   iframe #
-  iunfold srvBemuReader
-  iexists γbe
-  iexact Hbr
 
 end proof
 

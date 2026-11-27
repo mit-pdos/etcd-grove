@@ -40,7 +40,17 @@ theorem apply.newQuotaApplierV3.wp_proof
   intro lg cfg be base Hbuq
   wp_start as ⟨#Hlg, #HB⟩
   wp_auto
-  wp_apply hNBQ _ _ _ _ Hbuq $$ [$Hlg $HB] as %q #Hq
+  -- (etcd-io/etcd#22927) the getter `func() backend.Backend { return be }`: it reads the local `be`
+  ipersist be
+  wp_apply hNBQ _ _ _ _ iprop(True) Hbuq $$ [$Hlg] as %q #Hq
+  · iunfold apply.quotaBackendFn
+    iintro !> %Φ' !> - HΦ'
+    rw [← recv_eq_func_mk]
+    wp_call
+    wp_auto
+    iapply HΦ'
+    iframe #
+  ihave #Hq := apply.isQuota_of_isQuotaR q $$ Hq
   wp_alloc p as Hp
   iStructNamed Hp
   ipersist applierV3

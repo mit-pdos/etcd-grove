@@ -873,14 +873,14 @@ attribute [instance] passthroughQuota.TypeAssumptions.type_repr
 
 structure BackendQuota [GooseExts] where
   mk ::
-  be' : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend
+  be' : GoFunc
   maxBackendBytes' : w64
 
 noncomputable instance BackendQuota.zero_val [GooseExts] : ZeroVal BackendQuota :=
   ⟨BackendQuota.mk zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def BackendQuota.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"be" _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty),
+  [(go.field_decl.FieldDecl go!"be" (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend.ty]))),
 (go.field_decl.FieldDecl go!"maxBackendBytes" go.int64)]
 
 @[irreducible] noncomputable def BackendQuota.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
@@ -897,7 +897,7 @@ class BackendQuota.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   type_repr : go.TypeReprUnderlying BackendQuota.underlying BackendQuota
   underlying : go.UnderlyingDirectedEq BackendQuota.ty BackendQuota.underlying
   get_be : ∀ (x : BackendQuota), go.IsGoStepPureDetTagged under (StructFieldGet BackendQuota.underlying go!"be") #x (Val #(x.be'))
-  set_be : ∀ (x : BackendQuota) (y : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Backend), go.IsGoStepPureDetTagged under (StructFieldSet BackendQuota.underlying go!"be") (PairV #x #y) (Val #(({ x with be' := y } : BackendQuota)))
+  set_be : ∀ (x : BackendQuota) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet BackendQuota.underlying go!"be") (PairV #x #y) (Val #(({ x with be' := y } : BackendQuota)))
   get_maxBackendBytes : ∀ (x : BackendQuota), go.IsGoStepPureDetTagged under (StructFieldGet BackendQuota.underlying go!"maxBackendBytes") #x (Val #(x.maxBackendBytes'))
   set_maxBackendBytes : ∀ (x : BackendQuota) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet BackendQuota.underlying go!"maxBackendBytes") (PairV #x #y) (Val #(({ x with maxBackendBytes' := y } : BackendQuota)))
   method_set : go.MethodSetIs BackendQuota.ty []

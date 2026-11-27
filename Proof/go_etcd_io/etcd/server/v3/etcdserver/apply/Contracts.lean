@@ -34,6 +34,8 @@ definition is mvcc's (`InvStore.lean`), shared by both.
   `store.Rev`, verified).
 * `isQuota q` (`storage.Quota`): `Available` (some boolean) and `Cost` (some integer) on the three
   request types the appliers pass (any other type panics in `BackendQuota.Cost`).
+  `isQuotaR R q`: the same, its `Available` taking and giving back the backend getter's `R`
+  (`quotaBackendFn`; etcd-io/etcd#22927, the quota over a `func() backend.Backend`).
 The `wait.Wait`'s contract is `waitOk` (`Wait.lean`, shared with the server).
 
 **Their errors** (2026-10-12, the merge of unit 2 with the `errors.Is` model): every error the
@@ -769,6 +771,55 @@ def isQuota (q : GoInterface) : IProp GF :=
 
 instance isQuota_persistent (q : GoInterface) : Persistent (isQuota (GF := GF) q) := by
   unfold isQuota; infer_instance
+
+/-- **The backend getter `f`** of a `BackendQuota` (etcd-io/etcd#22927: the quota holds a
+`func() backend.Backend`, called by every `Available`, not a backend): with the caller's `R`
+(given back), `f()` returns a backend whose size `Available` can read (`quotaBackend`). The apply
+package's `func() backend.Backend { return be }` needs no `R`; the gRPC quota's `s.Backend` takes
+a reader slot of `s.bemu` (`R`, held across the check). -/
+def quotaBackendFn (R : IProp GF) (f : GoFunc) : IProp GF :=
+  iprop(□ {{ R }} (App (Val #f) (Val #()))
+    {{ (be : GoInterface), RET #be; quotaBackend be ∗ R }})
+
+instance quotaBackendFn_persistent (R : IProp GF) (f : GoFunc) :
+    Persistent (quotaBackendFn (GF := GF) R f) := by
+  unfold quotaBackendFn; infer_instance
+
+/-- **The `storage.Quota` `q` over a getter that takes `R`** (`isQuota`, with `Available` taking and
+giving back the getter's `R`: it calls the getter once, etcd-io/etcd#22927). -/
+def isQuotaR (R : IProp GF) (q : GoInterface) : IProp GF :=
+  iprop(∃ qi : GoInterfaceOk, ⌜q = GoInterface.ok qi⌝ ∗
+    □ (∀ (t : go.GoType) (p : Loc), quotaReqOk t p -∗
+      {{ R }} (App (Val #(methods qi.ty go!"Available" qi.v)) (Val #(interface.mkOk t #p)))
+      {{ (b : Bool), RET #b; ⌜b = true⌝ ∗ R }}) ∗
+    □ (∀ (t : go.GoType) (p : Loc), quotaReqOk t p -∗
+      {{ True }} (App (Val #(methods qi.ty go!"Cost" qi.v)) (Val #(interface.mkOk t #p)))
+      {{ (c : w64), RET #c; True }}))
+
+instance isQuotaR_persistent (R : IProp GF) (q : GoInterface) :
+    Persistent (isQuotaR (GF := GF) R q) := by
+  unfold isQuotaR; infer_instance
+
+/-- A quota whose getter takes nothing is an `isQuota`. -/
+theorem isQuota_of_isQuotaR (q : GoInterface) :
+    isQuotaR (GF := GF) iprop(True) q ⊢ isQuota q := by
+  iintro #Hq
+  iunfold isQuotaR at Hq
+  icases Hq with ⟨%qi, %Hqi, #HAv, #HC⟩
+  iunfold isQuota
+  iexists qi
+  isplitr
+  · ipureintro; exact Hqi
+  isplitr
+  · iintro !> %t %p #Hr
+    iintro !> %Φ - HΦ
+    iapply HAv $$ %t %p Hr
+    · ipureintro; trivial
+    inext
+    iintro %b ⟨%Hb, -⟩
+    iapply HΦ
+    ipureintro; exact Hb
+  · iexact HC
 
 end defs
 
