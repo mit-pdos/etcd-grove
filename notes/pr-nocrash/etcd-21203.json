@@ -1,0 +1,34 @@
+{
+ "pr": 21203,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-21203",
+ "fork_branch": "pr-21203-nocrash-goose-lean",
+ "start_utc": "2026-11-27T21:37:41Z",
+ "end_utc": "2026-11-27T22:44:00Z",
+ "vm_builds": 4,
+ "vm_build_seconds": 2538,
+ "lean_files_changed": 15,
+ "lean_lines_added": 55,
+ "lean_lines_removed": 22,
+ "generated_files_changed": 6,
+ "generated_lines_added": 271,
+ "generated_lines_removed": 40,
+ "go_conflicts": 1,
+ "theorem_axioms_unchanged": true,
+ "new_axioms": [],
+ "axioms_rereviewed": [],
+ "functions_reproved": [
+  "NewWatchFromWatchClient",
+  "NewWatcher",
+  "newClient",
+  "watchGRPCStream.run",
+  "watchGRPCStream.serveSubstream"
+ ],
+ "spec_changes": [
+  "clientCfgOk: + cfg.MaxWatcherBufferSize' = 0",
+  "NewWatcher.spec, NewWatchFromWatchClient.spec: + client's cfg field with MaxWatcherBufferSize' = 0",
+  "isClientWatcherCore, isClientWatcher: + watcher.maxBufferSize ↦□ 0",
+  "wsIs: + watcherStream.maxBufferSize ↦□ 0"
+ ],
+ "pr_finding": "with MaxWatcherBufferSize > 0, the backpressure branch publishes a compaction error without stopping the substream: a later progress notification is delivered and the channel stays open (Watcher contract broken); Go test watch_pr21203_test.go fails on the PR head, passes without a limit; found by code reading, outside the verified (limit 0) case"
+}
