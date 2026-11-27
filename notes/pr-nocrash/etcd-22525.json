@@ -1,0 +1,40 @@
+{
+ "pr": 22525,
+ "outcome": "proved-new-axioms",
+ "branch": "pr-nocrash/etcd-22525",
+ "fork_branch": "pr-22525-nocrash-goose-lean",
+ "start_utc": "2026-11-27T20:56:30Z",
+ "end_utc": "2026-11-27T22:12:01Z",
+ "vm_builds": 6,
+ "vm_build_seconds": 2370,
+ "lean_files_changed": 38,
+ "lean_lines_added": 520,
+ "lean_lines_removed": 83,
+ "go_conflicts": 0,
+ "theorem_axioms_unchanged": false,
+ "new_axioms": [
+  "slices.Equal.wp_proof"
+ ],
+ "axioms_rereviewed": [
+  "go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk: still true (the PR adds no init function)"
+ ],
+ "functions_reproved": [
+  "EtcdServer.start",
+  "EtcdServer.applySnapshot (specSnapM, via applySnapshot_walk)",
+  "EtcdServer.publishV3",
+  "EtcdServer.hasPublishedAttributes (new)",
+  "EtcdServer.Start",
+  "EtcdServer.applyAll (specSnapM)",
+  "NewServer/NewServerR (field plumbing)"
+ ],
+ "spec_changes": [
+  "start.spec post: + srvSnapNotify s",
+  "applySnapshot.specSnapM pre: + srvSnapNotify s",
+  "publishV3.spec pre: + srvSnapNotify s",
+  "isServerApplyAll: + srvSnapNotify s",
+  "start's construction premise row Hlc: + s.snapshotApplied points-to",
+  "new hasPublishedAttributes.spec",
+  "new slices.Equal.spec (trust boundary)"
+ ],
+ "summary": "0 conflicts; publishV3's snapshot watcher goroutine verified with a thread pool of notifier reader slots and an invariant on publishedBySnapshot; one new stdlib axiom slices.Equal; full build green, collection check passes after update, statement unchanged."
+}
