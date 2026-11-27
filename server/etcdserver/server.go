@@ -735,7 +735,10 @@ func (s *EtcdServer) ReportSnapshot(id uint64, status raft.SnapshotStatus) {
 type etcdProgress struct {
 	// Bootstrap rebuilds this configuration from the initial backend's members.
 	// Keep it across replay, independently of the cursor's configuration.
-	replayConf          *raftpb.ConfState
+	replayConf *raftpb.ConfState
+	// raftTerm and replayTerms of the latest applied batch (toApply's)
+	raftTerm            uint64
+	replayTerms         replayTerms
 	confState           *raftpb.ConfState
 	diskSnapshotIndex   uint64
 	memorySnapshotIndex uint64
@@ -844,6 +847,20 @@ func (s *EtcdServer) run() {
 		select {
 		case ap := <-s.r.apply():
 			f := schedule.NewJob("server_applyAll", func(context.Context) { s.applyAll(&ep, &ap) })
+			sched.Schedule(f)
+		case m := <-s.r.msgSnapC:
+			snapshotMessage := m
+			f := schedule.NewJob("server_sendMergedSnapshot", func(context.Context) {
+				// The applied content must belong to the term in which Raft sent the snapshot.
+				if snapshotMessage.GetTerm() == ep.raftTerm {
+					merged := s.createMergedSnapshotMessage(snapshotMessage, ep.appliedt, ep.appliedi, ep.confState, ep.replayTerms, ep.replayConf)
+					s.sendMergedSnap(merged)
+				} else {
+					// A dropped snapshot must be reported failed: raft keeps the follower's progress in
+					// StateSnapshot, sending it nothing, until it hears how the snapshot went.
+					s.ReportSnapshot(snapshotMessage.GetTo(), raft.SnapshotFailure)
+				}
+			})
 			sched.Schedule(f)
 		case leases := <-expiredLeaseC:
 			s.revokeExpiredLeases(leases)
@@ -982,6 +999,10 @@ func (s *EtcdServer) Defragment() error {
 }
 
 func (s *EtcdServer) applyAll(ep *etcdProgress, apply *toApply) {
+	if apply.waitForStorageBeforeApply {
+		<-apply.raftStorageReadyC
+	}
+
 	s.applySnapshot(ep, apply)
 	s.applyEntries(ep, apply)
 	backend.VerifyBackendConsistency(s.Backend(), s.Logger(), true, schema.AllBuckets...)
@@ -989,10 +1010,13 @@ func (s *EtcdServer) applyAll(ep *etcdProgress, apply *toApply) {
 	proposalsApplied.Set(float64(ep.appliedi))
 	s.applyWait.Trigger(ep.appliedi)
 
-	// wait for the raft routine to finish the disk writes before triggering a
-	// snapshot. or applied index might be greater than the last index in raft
-	// storage, since the raft routine might be slower than toApply routine.
-	<-apply.notifyc
+	// Wait for the raft routine to finish the storage work before triggering a
+	// snapshot. Otherwise, the applied index might be greater than the last
+	// index in Raft storage.
+	if !apply.waitForStorageBeforeApply {
+		<-apply.raftStorageReadyC
+	}
+	apply.notifyApplyCompleted()
 
 	// wait for raft to advance past this batch before snapshotting or compacting:
 	// raft's applied index moves only at Advance, and the raft log must not be
@@ -1005,20 +1029,10 @@ func (s *EtcdServer) applyAll(ep *etcdProgress, apply *toApply) {
 	}
 
 	s.snapshotIfNeededAndCompactRaftLog(ep)
-	select {
-	// snapshot requested via send()
-	case m := <-s.r.msgSnapC:
-		// The applied content must belong to the term in which Raft sent the snapshot.
-		if m.GetTerm() == apply.raftTerm {
-			merged := s.createMergedSnapshotMessage(m, ep.appliedt, ep.appliedi, ep.confState, apply.replayTerms, ep.replayConf)
-			s.sendMergedSnap(merged)
-		} else {
-			// A dropped snapshot must be reported failed: raft keeps the follower's progress in
-			// StateSnapshot, sending it nothing, until it hears how the snapshot went.
-			s.ReportSnapshot(m.GetTo(), raft.SnapshotFailure)
-		}
-	default:
-	}
+	// The merged snapshot sent from run() must belong to the term of the
+	// latest applied batch.
+	ep.raftTerm = apply.raftTerm
+	ep.replayTerms = apply.replayTerms
 }
 
 func (s *EtcdServer) applySnapshot(ep *etcdProgress, toApply *toApply) {
@@ -1056,8 +1070,8 @@ func (s *EtcdServer) applySnapshot(ep *etcdProgress, toApply *toApply) {
 		)
 	}
 
-	// wait for raftNode to persist snapshot onto the disk
-	<-toApply.notifyc
+	// Wait for raftNode to persist the snapshot onto disk.
+	<-toApply.snapshotPersistedC
 
 	bemuUnlocked := false
 	s.bemu.Lock()
