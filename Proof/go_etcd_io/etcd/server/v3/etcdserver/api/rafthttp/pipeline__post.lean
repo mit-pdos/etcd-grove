@@ -11,8 +11,6 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.checkPostRe
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.waitSchedule
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__getPeerVersion
 public import Spec.go_etcd_io.etcd.api.v3.version.VersionForPeer
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__getPeerVersion
-public import Spec.go_etcd_io.etcd.api.v3.version.VersionForPeer
 public import Spec.context.WithCancelBackground
 public import Spec.errors.Is
 public import Perennial.Spec.context.Background
@@ -43,8 +41,6 @@ theorem rafthttp.pipeline.post.wp_proof
     (hPick : rafthttp.urlPicker.pick.spec (GF := GF) (hG := hG))
     (hUnreach : rafthttp.urlPicker.unreachable.spec (GF := GF) (hG := hG))
     (hCreate : rafthttp.createPostRequest.spec (GF := GF) (hG := hG))
-    (hGetPV : rafthttp.Transport.getPeerVersion.spec (GF := GF) (hG := hG))
-    (hVFP : version.VersionForPeer.spec (GF := GF) (hG := hG))
     (hGetPV : rafthttp.Transport.getPeerVersion.spec (GF := GF) (hG := hG))
     (hVFP : version.VersionForPeer.spec (GF := GF) (hG := hG))
     (hCheck : rafthttp.checkPostResponse.spec (GF := GF) (hG := hG))
