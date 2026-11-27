@@ -2244,7 +2244,7 @@ theorem isWatchTxnWrite_bt (tw s st : Loc) (γ : WsNames) (trace : Loc) (ilog : 
     iexists tw', ranges
     iframe Hmw Htrc
     iunfold storeTxnWriteIs
-    iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep
+    iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep, lsd
     simp only [named]
     iframe
     iframe #

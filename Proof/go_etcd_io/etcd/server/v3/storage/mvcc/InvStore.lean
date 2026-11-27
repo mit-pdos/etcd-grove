@@ -5861,7 +5861,7 @@ store without a hook has none (`store.Write`'s nil arm). -/
 def storeTxnWriteIs (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (pend : List Change)
     (crev : Int) (Z : IProp GF := iprop(True)) (ld : Bool := false) : IProp GF :=
   iprop(∃ (ti : Loc) (bt : GoInterfaceOk) (Locked : Puts → IProp GF) (chs : GoSlice)
-    (ps : List Loc) (ntok : Nat) (Pw : IProp GF) (fw : val) (Dep : IProp GF),
+    (ps : List Loc) (ntok : Nat) (Pw : IProp GF) (fw : val) (Dep : IProp GF) (lsd : w64),
     "Htoks" ∷ ownTokAuthDfrac γ.revs (DFrac.own (1 : Qp).half) ntok ∗
     "%Hbudget" ∷ ⌜ilog.length + ntok + 3 ≤ 2 ^ 63⌝ ∗
     "Htok" ∷ revToken γ ∗
@@ -5869,7 +5869,7 @@ def storeTxnWriteIs (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) (p
         storeTxnCommon' := {
           s' := s, tx' := GoInterface.ok bt, firstRev' := W64 0, rev' := W64 0, trace' := trace },
         tx' := GoInterface.ok bt, beginRev' := W64 ((ilog.length : Int) - 1),
-        changes' := chs } : storeTxnWrite) ∗
+        changes' := chs, liveSizeDelta' := lsd } : storeTxnWrite) ∗
     "Hchs" ∷ chs ↦* ps ∗
     "Hcap" ∷ ownSliceCap Loc chs (DFrac.own 1) ∗
     "%Hps" ∷ ⌜ps.length = pend.length⌝ ∗
@@ -5910,7 +5910,7 @@ def storeTxnWriteCore (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) 
     (chs : GoSlice) (ps : List Loc) (sealed : Bool) (crev : Int)
     (Z : IProp GF := iprop(True)) (ld : Bool := false) : IProp GF :=
   iprop(∃ (ti : Loc) (bt : GoInterfaceOk) (Locked : Puts → IProp GF) (ntok : Nat)
-    (Pw : IProp GF) (fw : val) (Dep : IProp GF),
+    (Pw : IProp GF) (fw : val) (Dep : IProp GF) (lsd : w64),
     "Htoks" ∷ ownTokAuthDfrac γ.revs (DFrac.own (1 : Qp).half) ntok ∗
     "%Hbudget" ∷ ⌜ilog.length + ntok + 3 ≤ 2 ^ 63⌝ ∗
     "Htok" ∷ revToken γ ∗
@@ -5918,7 +5918,7 @@ def storeTxnWriteCore (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log) 
         storeTxnCommon' := {
           s' := s, tx' := GoInterface.ok bt, firstRev' := W64 0, rev' := W64 0, trace' := trace },
         tx' := GoInterface.ok bt, beginRev' := W64 ((ilog.length : Int) - 1),
-        changes' := chs } : storeTxnWrite) ∗
+        changes' := chs, liveSizeDelta' := lsd } : storeTxnWrite) ∗
     "Hcap" ∷ ownSliceCap Loc chs (DFrac.own 1) ∗
     "%Hps" ∷ ⌜ps.length = pend.length ∧ ps.length = sint.nat chs.len ∧ 0 ≤ sint.Z chs.len⌝ ∗
     "#Hs" ∷ isStore s γ ∗
@@ -5994,7 +5994,7 @@ theorem storeTxnWriteIs_split (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend 
   iexists chs, ps
   iframe Hchs Hkvs
   iunfold storeTxnWriteCore
-  iexists ti, bt, Locked, ntok, Pw, fw, Dep
+  iexists ti, bt, Locked, ntok, Pw, fw, Dep, lsd
   simp only [named, idxWriterB_false]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
@@ -6010,7 +6010,7 @@ theorem storeTxnWriteIs_join (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend :
   iNamed Hc
   simp only [idxWriterB_false]
   iunfold storeTxnWriteIs
-  iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep
+  iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep, lsd
   simp only [named]
   iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
@@ -6048,7 +6048,7 @@ theorem storeTxnWriteIs_leaseDel (tw s : Loc) (γ : StoreNames) (ilog : Log) (pe
   iintro ⟨Hlk, Hkey, Hrb⟩
   iapply HΦ $$ [-Hkey Hrb] Hkey Hrb
   iunfold storeTxnWriteIs
-  iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep
+  iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep, lsd
   simp only [named]
   iframe
   iframe #
@@ -6071,7 +6071,7 @@ theorem storeTxnWriteCore_seal (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend
   imodintro
   iframe Hlb
   iunfold storeTxnWriteCore
-  iexists ti, bt, Locked, ntok, Pw, fw, Dep
+  iexists ti, bt, Locked, ntok, Pw, fw, Dep, lsd
   simp only [named, idxWriterB_true]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
@@ -6092,7 +6092,7 @@ theorem storeTxnWriteCore_wf (tw s : Loc) (γ : StoreNames) (ilog : Log) (pend :
   ihave %Hwf := idxWriterB_wf γ.idx ilog pend b $$ Hw
   isplitl
   · iunfold storeTxnWriteCore
-    iexists ti, bt, Locked, ntok, Pw, fw, Dep
+    iexists ti, bt, Locked, ntok, Pw, fw, Dep, lsd
     simp only [named]
     iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
     iframe #
@@ -6211,7 +6211,7 @@ theorem isTxnWrite_cert (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Log
   iexists tw, ranges
   iframe Hmw Htrc
   iunfold storeTxnWriteIs
-  iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep
+  iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep, lsd
   simp only [named]
   iframe
   iframe #
@@ -6250,7 +6250,7 @@ theorem isTxnWrite_frozen (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : L
     iexists tw, ranges
     iframe Hmw Htrc
     iunfold storeTxnWriteIs
-    iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep
+    iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep, lsd
     simp only [named]
     iframe
     iframe #

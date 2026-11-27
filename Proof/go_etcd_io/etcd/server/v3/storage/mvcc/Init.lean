@@ -76,6 +76,7 @@ def regNames : List GoString :=
    EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"delete_total",
    EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"txn_total",
    EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"keys_total",
+   EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"live_kv_payload_bytes",
    EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"watch_stream_total",
    EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"watcher_total",
    EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"slow_watcher_total",

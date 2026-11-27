@@ -3281,6 +3281,8 @@ _MV_HIS = ['indexCompactionPauseMs', 'dbCompactionPauseMs', 'dbCompactionTotalMs
 # (metric-inits, 2026-11-19) its metrics' initializers are translated (`metric_steps`): until then
 # the trust-boundary axioms `<X>_init`
 _MV_GAU += ['slowWatcherGauge', 'keysGauge', 'dbCompactionLast']
+# (pr-nocrash etcd#22475) the gauge the PR adds, translated likewise
+_MV_GAU += ['liveKVPayloadGauge']
 _MV_METRICS = ([(x, 'counter') for x in _MV_CNT] + [(x, 'gauge') for x in _MV_GAU] +
                [(x, 'hist') for x in _MV_HIS])
 # (prove-initmisc, 2026-11-20) the metrics no fact names, translated too (until then `opaqueInitsOk`):
@@ -5088,6 +5090,7 @@ register(SPECIAL[_MV], _MV, [
     reg_scalar('deleteCounter', _E, _MVR, 'delete_total'),
     reg_scalar('txnCounter', _E, _MVR, 'txn_total'),
     reg_scalar('keysGauge', _D, _MVR, 'keys_total'),
+    reg_scalar('liveKVPayloadGauge', _E, _MVR, 'live_kv_payload_bytes'),
     reg_scalar('watchStreamGauge', _D, _MVR, 'watch_stream_total'),
     reg_scalar('watcherGauge', _D, _MVR, 'watcher_total'),
     reg_scalar('slowWatcherGauge', _D, _MVR, 'slow_watcher_total'),

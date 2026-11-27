@@ -75,7 +75,7 @@ theorem isTxnWriteT_names (mw s : Loc) (γ : StoreNames) (p p' : PhysNames) (tra
     iexists tw, ranges
     iframe Hmw Htrc
     iunfold storeTxnWriteIs
-    iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep
+    iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep, lsd
     simp only [named]
     iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt
       Hcres Hlrd
@@ -168,7 +168,7 @@ theorem isTxnWriteT_cert (mw s : Loc) (γ : StoreNames) (trace : Loc) (ilog : Lo
   iexists tw, ranges
   iframe Hmw Htrc
   iunfold storeTxnWriteIs
-  iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep
+  iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep, lsd
   simp only [named]
   iframe
   iframe #

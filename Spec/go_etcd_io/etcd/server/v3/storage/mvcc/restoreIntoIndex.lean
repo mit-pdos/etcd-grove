@@ -30,7 +30,7 @@ increasing revision order, as `restore` reads them), whose keys the goroutine re
 under its own token `Tok`: returns `rkvc` and `revc` and starts the goroutine that rebuilds the
 index. The caller is `rkvc`'s producer (`rkvProt`: the `i`-th value is the `i`-th entry's
 restored form; closed after all of them) and `revc`'s consumer: its one value
-(`revProt`) is the last entry's main revision, with the rebuilt index (`idxRestore ents`), the
+(`revProt`: a `restoreResult`, etcd#22475) carries the last entry's main revision, with the rebuilt index (`idxRestore ents`), the
 token and a time receipt per entry. -/
 abbrev mvcc.restoreIntoIndex.spec : Prop :=
   ∀ (lg ti : Loc) (ents : List mvcc.KvEnt) (Rd : GoSlice → GoString → IProp GF) (Tok : IProp GF)
@@ -45,7 +45,7 @@ abbrev mvcc.restoreIntoIndex.spec : Prop :=
         isSpsc γ rkvc (mvcc.rkvProt Rd ents) (fun sent => iprop(⌜sent.length = ents.length⌝)) ∗
         spscProducer γ ([] : List revKeyValue) ∗
         isSpsc γr revc (mvcc.revProt ti Tok ents) (fun _ => iprop(False)) ∗
-        spscConsumer γr ([] : List w64) }}
+        spscConsumer γr ([] : List restoreResult) }}
 
 end spec
 

@@ -96,7 +96,7 @@ theorem mvcc.treeIndex.Keep.wp_proof
     icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) z sync.rfrac) hz |>.1 $$ Hkis
       with ⟨Hz, Hback⟩
     iunfold mvcc.ownEntry at Hz
-    icases Hz with ⟨%Hzn, %gs, Hzki⟩
+    icases Hz with ⟨%Hzn, %gs, Hzki, Hsz⟩
     have Hget : mvcc.idxGet (mvcc.idxOfEntries L) z.2.1 = some z.2.2 :=
       mvcc.idxGet_of_mem _ Hsrt (z.2.1, z.2.2)
         (by unfold mvcc.idxOfEntries; exact List.mem_map.2 ⟨z, List.mem_of_getElem? hz, rfl⟩)
@@ -111,12 +111,12 @@ theorem mvcc.treeIndex.Keep.wp_proof
       rw [List.take_add_one, hz]; rfl
     rw [Htake, mvcc.keepFold_append]
     iframe Hm
-    ihave Hz : iprop(mvcc.ownEntry z sync.rfrac) $$ [Hzki]
+    ihave Hz : iprop(mvcc.ownEntry z sync.rfrac) $$ [Hzki Hsz]
     · iunfold mvcc.ownEntry
       isplitl []
       · ipureintro; exact Hzn
       iexists gs
-      iexact Hzki
+      iframe Hzki; iexact Hsz
     ihave Hkis := Hback $$ %z Hz
     rw [mvcc.set_same hz]
     iexact Hkis

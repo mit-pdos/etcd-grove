@@ -138,7 +138,7 @@ theorem mvcc.treeIndex.Tombstone.wp_proof
   icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) z 1) hi |>.1 $$ Hkis
     with ⟨Hz, Hback⟩
   iunfold mvcc.ownEntry at Hz
-  icases Hz with ⟨%Hzn, %gs, Hki⟩
+  icases Hz with ⟨%Hzn, %gs, Hki, %sz, Hsz⟩
   simp only at Hiw
   rw [Hiw]
   have Hlt : mvcc.Rev.lt z.2.2.modified ⟨rev.Main', rev.Sub'⟩ := by
@@ -161,7 +161,7 @@ theorem mvcc.treeIndex.Tombstone.wp_proof
   ihave HcmpL := mvcc.idxCmpOwn_mono γ _ L
     (L.set i (z.1, z.2.1, mvcc.kiTombstone z.2.2 ⟨W64 ilog.length, W64 pend.length⟩)) cmax
     (fun p hp => by rwa [mvcc.ptrs_set L i z (z.1, z.2.1, mvcc.kiTombstone z.2.2 ⟨W64 ilog.length, W64 pend.length⟩) hi rfl]) $$ HcmpL
-  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk HnevL Ht Hback Hki HcmpL]
+  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk HnevL Ht Hback Hki Hsz HcmpL]
   · inext
     iunfold mvcc.idxLockInv
     iexists ilog, pend ++ [.del k],
@@ -171,7 +171,7 @@ theorem mvcc.treeIndex.Tombstone.wp_proof
     iframe HnevL HcmpL
     isplitl []
     · iexact Hlb'
-    isplitl [Ht Hback Hki]
+    isplitl [Ht Hback Hki Hsz]
     · iunfold mvcc.ownTree
       rw [hset]
       isplitl []
@@ -183,7 +183,8 @@ theorem mvcc.treeIndex.Tombstone.wp_proof
       · ipureintro; exact Hzn
       iexists gs'
       rw [← hrevm, ← hrevs]
-      iexact Hki
+      iframe Hki
+      iexists _; iexact Hsz
     isplitl []
     · iexact HcrevL
     isplitl []

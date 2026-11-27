@@ -78,7 +78,7 @@ theorem isTxnWriteT_endY_ld (mw s : Loc) (γ : StoreNames) (p p' : PhysNames) (t
     iexists tw, ranges
     iframe Hmw Htrc
     iunfold storeTxnWriteCoreY
-    iexists ti, bt, Locked, ntok, Pw, fw, Dep
+    iexists ti, bt, Locked, ntok, Pw, fw, Dep, lsd
     simp only [named]
     iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv Htko Hmu HrevMu Hti Hrt Hcres Hlrd
     iframe #

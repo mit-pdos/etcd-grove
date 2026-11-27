@@ -149,14 +149,15 @@ theorem mvcc.storeTxnWrite.delete.wp_proof
   · iunfold mvcc.bucketViewL; iexists m; iframe Hbv; iexact Hbl
   icases mvcc.muHeld_idx s γ crev ti $$ Hmu with ⟨Hidxf, HmuI⟩
   (try wp_auto)
-  -- `err = tw.s.kvindex.Tombstone(key, idxRev.Revision)`
-  wp_apply (hTomb ti γ.idx ilog pend key k _) $$ [$HtiS $Hw $Hkey] as Hw
+  -- `sizeDelta, err := tw.s.kvindex.Tombstone(key, idxRev.Revision)`
+  wp_apply (hTomb ti γ.idx ilog pend key k _) $$ [$HtiS $Hw $Hkey] as %dsz Hw
   · ipureintro
     refine ⟨rfl, hpos, Hb, mvcc.LogWf'.append_change Hwf' Hne _ (fun k' h => ?_)⟩
     rw [← mvcc.Change.del.inj h]; exact Hpresent
   ihave Hmu := HmuI $$ Hidxf
   (try wp_auto)
-  -- `if err != nil { Fatal }`: not taken (`err` is `nil`: resolved by `wp_auto`)
+  -- `if err != nil { Fatal }`: not taken (`err` is `nil`: resolved by `wp_auto`); and
+  -- (etcd#22475) `tw.liveSizeDelta += sizeDelta`
   -- `tw.changes = append(tw.changes, kv)`
   wp_apply wp_slice_literal (l := [«$r0_ptr»])
   isplitr
@@ -171,12 +172,12 @@ theorem mvcc.storeTxnWrite.delete.wp_proof
         storeTxnCommon' := {
           s' := s, tx' := GoInterface.ok bt, firstRev' := W64 0, rev' := W64 0, trace' := trace },
         tx' := GoInterface.ok bt, beginRev' := W64 ((ilog.length : Int) - 1),
-        changes' := chs' } : storeTxnWrite) -∗ lease.lessorRdOf γ.leases -∗
+        changes' := chs', liveSizeDelta' := lsd + dsz } : storeTxnWrite) -∗ lease.lessorRdOf γ.leases -∗
       mvcc.storeTxnWriteIs tw s γ trace ilog (pend ++ [.del k]) crev Z : IProp GF)
       $$ [Htoks Htok Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hkv]
   · iintro Htw Hlrd
     iunfold mvcc.storeTxnWriteIs
-    iexists ti, bt, Locked, chs', (ps ++ [«$r0_ptr»]), ntok, Pw, fw, Dep
+    iexists ti, bt, Locked, chs', (ps ++ [«$r0_ptr»]), ntok, Pw, fw, Dep, lsd + dsz
     simp only [named]
     rw [mvcc.pendPuts_append ilog pend (.del k) _ hkvm']
     simp only [mvcc.revOf, mvcc.Change.isDel]

@@ -35,6 +35,19 @@ theorem btInsert_perm_of_new {V : Type} {less : V → V → Prop} [DecidableRel 
       have h2 : less v w := (h w List.mem_cons_self).resolve_left h1
       rw [ite_eq_left h2]
 
+/-- `ReplaceOrInsert(v)` keeps `v`. (etcd#22475) -/
+theorem mem_btInsert_self {V : Type} {less : V → V → Prop} [DecidableRel less] (v : V) :
+    ∀ (L : List V), v ∈ btInsert less v L
+  | [] => by simp [btInsert]
+  | w :: ws => by
+    unfold btInsert
+    by_cases h1 : less w v
+    · rw [ite_eq_left h1]; exact List.mem_cons_of_mem _ (mem_btInsert_self v ws)
+    · rw [ite_eq_right h1]
+      by_cases h2 : less v w
+      · rw [ite_eq_left h2]; exact List.mem_cons_self
+      · rw [ite_eq_right h2]; exact List.mem_cons_self
+
 section reprs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -265,6 +278,33 @@ theorem idx_renew (γ : IdxNames) (n : Nat) :
   iexists nv, cm
   iframe
   iexact Hnlb
+
+/-- (etcd#22475) **An entry's `liveSize` field, lent out of a private index**: the index without
+it, given back at any value. -/
+theorem ownIdxPriv_liveSize_acc (ti : Loc) (L : List IdxEntry) (z : IdxEntry) (hz : z ∈ L) :
+    ownIdxPriv (GF := GF) ti L ⊢ (∃ sz : w64, z.1.[keyIndex, go!"liveSize"] ↦ sz) ∗
+      ((∃ sz : w64, z.1.[keyIndex, go!"liveSize"] ↦ sz) -∗ ownIdxPriv ti L) := by
+  unfold ownIdxPriv ownTree
+  iintro ⟨%t, %lg, #Ht, #Hlg, #Hlgz, Hmu, %Hs, Hb, Hk⟩
+  icases BigSepL.bigSepL_mem_acc (Φ := fun z => ownEntry (GF := GF) z 1) hz $$ Hk with ⟨Hz, Hback⟩
+  iunfold ownEntry at Hz
+  icases Hz with ⟨%Hn, %gs, Hki, %sz, Hsz⟩
+  isplitl [Hsz]
+  · iexists sz; iexact Hsz
+  iintro ⟨%sz', Hsz'⟩
+  iexists t, lg
+  iframe Hmu Hb
+  iframe #
+  isplitl []
+  · ipureintro; exact Hs
+  iapply Hback
+  iunfold ownEntry
+  isplitl []
+  · ipureintro; exact Hn
+  iexists gs
+  iframe Hki
+  iexists sz'
+  iexact Hsz'
 
 end reprs
 

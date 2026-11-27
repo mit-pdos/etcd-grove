@@ -30,7 +30,7 @@ theorem mvcc.treeIndex.Insert.wp_proof
   have wp_ROI : btree.BTree.ReplaceOrInsert.modelSpec (GF := GF) (hG := hG) :=
     btree.BTree.ReplaceOrInsert.modelSpec_of wp_ROI
   intro ti L ki k gs m
-  wp_start as ⟨Hix, %Hn, #Hkey, Hki, %Hnew⟩
+  wp_start as ⟨Hix, %Hn, #Hkey, Hki, Hsz, %Hnew⟩
   iunfold mvcc.ownIdxPriv at Hix
   icases Hix with ⟨%t, %lg, #Htree, #Hlg, #Hlgnn, Hmu, Htr⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgnn
@@ -93,7 +93,7 @@ theorem mvcc.treeIndex.Insert.wp_proof
   isplitl []
   · ipureintro; exact Hn
   iexists gs
-  iexact Hki
+  iframe Hki; iexact Hsz
 
 end proof
 

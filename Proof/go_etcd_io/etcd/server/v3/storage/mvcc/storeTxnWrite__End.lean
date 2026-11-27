@@ -27,6 +27,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF) (hG := hG) := by
   intro trace tw s γ ilog pend chs ps sealed P crev Z ld Y G R
   wp_start as ⟨Htw, #HhookC, HP, #HokN, Hq, HG, #HFG, Hcb⟩
+  -- (etcd#22475) the live payload gauge's `Add`, from the package's facts
+  ihave Hmi : (mvccInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hmi with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, -, -, -, -, ⟨%glv, #Hglv, #HglvS, -⟩⟩⟩
+  iunfold EtcdGrove.prometheus.metric.gaugeSpec at HglvS
+  icases HglvS with ⟨-, -, #HlvA⟩
   iunfold mvcc.storeTxnWriteCoreY at Htw
   iNamed Htw
   icases Hcres with ⟨Hcres, Hloan, Hrtk⟩
@@ -101,6 +107,24 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
     rw [mvcc.pendPuts_nil]
     wp_apply HUnlock0 $$ [$Hlocked $HW $HP]
     · ipureintro; rfl
+    (try wp_auto)
+    -- (etcd#22475) `if tw.liveSizeDelta != 0 { liveKVPayloadGauge.Add(float64(tw.liveSizeDelta)) }`
+    wp_bind (If _ _ _)
+    iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ tw_ptr ↦ tw ∗ tw ↦ ({
+        storeTxnCommon' := {
+          s' := s, tx' := GoInterface.ok bt, firstRev' := W64 0, rev' := W64 0, trace' := trace },
+        tx' := GoInterface.ok bt, beginRev' := W64 ((ilog.length : Int) - 1),
+        changes' := chs, liveSizeDelta' := lsd } : storeTxnWrite)))) $$ [Htw tw]
+    · (try wp_auto)
+      wp_if_destruct
+      all_goals
+        (try wp_auto)
+        (try wp_apply HlvA)
+        (try wp_auto)
+        iframe Htw tw
+        try (first | itrivial | (ipureintro; rfl))
+    iintro %v0 ⟨%Hv0, tw, Htw⟩
+    subst Hv0
     (try wp_auto)
     wp_if_destruct
     rotate_left
@@ -254,6 +278,24 @@ theorem mvcc.storeTxnWrite.End.wp_proof : mvcc.storeTxnWrite.End.spec (GF := GF)
       iexists sched, fin, nf, _
       iframe Hmeta Hfin Hmk HvC HtrC
       ipureintro; exact Hnf
+    (try wp_auto)
+    -- (etcd#22475) `if tw.liveSizeDelta != 0 { liveKVPayloadGauge.Add(float64(tw.liveSizeDelta)) }`
+    wp_bind (If _ _ _)
+    iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ tw_ptr ↦ tw ∗ tw ↦ ({
+        storeTxnCommon' := {
+          s' := s, tx' := GoInterface.ok bt, firstRev' := W64 0, rev' := W64 0, trace' := trace },
+        tx' := GoInterface.ok bt, beginRev' := W64 ((ilog.length : Int) - 1),
+        changes' := chs, liveSizeDelta' := lsd } : storeTxnWrite)))) $$ [Htw tw]
+    · (try wp_auto)
+      wp_if_destruct
+      all_goals
+        (try wp_auto)
+        (try wp_apply HlvA)
+        (try wp_auto)
+        iframe Htw tw
+        try (first | itrivial | (ipureintro; rfl))
+    iintro %v0 ⟨%Hv0, tw, Htw⟩
+    subst Hv0
     (try wp_auto)
     -- `tw.s.revMu.Unlock()`
     wp_if_destruct

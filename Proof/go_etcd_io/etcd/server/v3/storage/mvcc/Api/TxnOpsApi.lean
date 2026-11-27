@@ -155,7 +155,7 @@ theorem metricsTxnWrite_FirstRevW (mw s : Loc) (γ : StoreNames) (trace : Loc) (
   iexists tw, ranges
   iframe Hmw Htrc
   iunfold storeTxnWriteIs
-  iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep
+  iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep, lsd
   simp only [named]
   iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt
     Hcres Hlrd

@@ -220,7 +220,7 @@ theorem mvcc.store.Write.wp_proof (hNew : mvcc.newMetricsTxnWrite.spec (GF := GF
   rotate_left
   · itrivial
   iunfold mvcc.storeTxnWriteIs
-  iexists ow.ti, bt, Locked, chs, [], ntok, Ph, (#() : val), Dep
+  iexists ow.ti, bt, Locked, chs, [], ntok, Ph, (#() : val), Dep, _
   simp only [named, mvcc.pendPuts_nil]
   simp only [List.replicate_zero]
   iframe Htoks Htok «$r0» Hchs Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmuh HrevMuR HtiR HrtR Hcres Hloan Hrtk Hlrd

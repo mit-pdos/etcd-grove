@@ -175,10 +175,13 @@ theorem mvcc.store.restore.wp_proof
     -- `keysGauge.Set(0)`
     ihave Hinit : (mvccInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Hpkg
-    icases Hinit with ⟨⟨%e0, #Herr⟩, -, -, ⟨%gg, #Hgauge, -, #Hgset⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HrCK, -⟩
-    iunfold gaugeSetSpec at Hgset
+    icases Hinit with ⟨⟨%e0, #Herr⟩, -, -, ⟨%gg, #Hgauge, -, #Hgset⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HrCK, -, -, -, -, -, ⟨-, -, -, -, -, ⟨%glv, #Hglv, -, #HlvSet⟩⟩⟩
+    iunfold gaugeSetSpec at Hgset HlvSet
     (try wp_auto)
     wp_apply Hgset $$ %(W64 0)
+    (try wp_auto)
+    -- (etcd#22475) `liveKVPayloadGauge.Set(0)`
+    wp_apply HlvSet $$ %(W64 0)
     (try wp_auto)
     -- the read token split: the goroutine reads the keys sent while `restore` goes on ranging
     ihave #Hsp := mvcc.keyReadLockedR_split _ _ _ _ _ _ _ _ $$ Hlk
@@ -437,6 +440,9 @@ theorem mvcc.store.restore.wp_proof
     iunfold mvcc.revProt at Hr
     icases Hr with ⟨%Hv, HtB, Hlc, %Lx, Hix, %HL⟩
     obtain ⟨-, Hv⟩ := Hv
+    -- (etcd#22475) a `restoreResult`: its `revision`, the last revision
+    obtain ⟨vrev, vls⟩ := v
+    simp only at Hv
     subst Hv
     -- the index's lock at the restored revision's level, made now (`idxRestore_cut`)
     have hwfL : mvcc.LogWf' ([[], []] ++ R) := hwf'.prefix
@@ -449,6 +455,9 @@ theorem mvcc.store.restore.wp_proof
       exact mvcc.idxRestore_cut _ _ _ hwfL hb hcrev0 hcrevL hcut
     imod (mvcc.idx_publishAt (GF := GF) ti γ.idx Lx ([[], []] ++ R) r.crev Hrep hcrev0) $$ Hix Hig Hiw
       with ⟨#Hti, Hrd⟩
+    (try wp_auto)
+    -- (etcd#22475) `liveKVPayloadGauge.Set(float64(restored.liveSize))`
+    wp_apply HlvSet
     (try wp_auto)
     -- `currentRev` raised to the finished record, then to the scheduled one (`restoreCur_cut`)
     have hfr := mvcc.CmpRecs.finRev_getD r
@@ -767,10 +776,13 @@ theorem mvcc.store.restore.wp_proof
   -- `keysGauge.Set(0)`
   ihave Hinit : (mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hinit with ⟨⟨%e0, #Herr⟩, -, -, ⟨%gg, #Hgauge, -, #Hgset⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HrCK, -⟩
-  iunfold gaugeSetSpec at Hgset
+  icases Hinit with ⟨⟨%e0, #Herr⟩, -, -, ⟨%gg, #Hgauge, -, #Hgset⟩, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HrCK, -, -, -, -, -, ⟨-, -, -, -, -, ⟨%glv, #Hglv, -, #HlvSet⟩⟩⟩
+  iunfold gaugeSetSpec at Hgset HlvSet
   (try wp_auto)
   wp_apply Hgset $$ %(W64 0)
+  (try wp_auto)
+  -- (etcd#22475) `liveKVPayloadGauge.Set(0)`
+  wp_apply HlvSet $$ %(W64 0)
   (try wp_auto)
   -- `rkvc, revc := restoreIntoIndex(s.lg, s.kvindex)`: no entry to send (the bucket is empty);
   -- the goroutine reads nothing (`Rd` false)
@@ -847,6 +859,9 @@ theorem mvcc.store.restore.wp_proof
   iunfold mvcc.revProt at Hr
   icases Hr with ⟨%Hv, -, Hlc, %L, Hix, %HL⟩
   obtain ⟨-, Hv⟩ := Hv
+  -- (etcd#22475) a `restoreResult`: its `revision`, the last revision
+  obtain ⟨vrev, vls⟩ := v
+  simp only at Hv
   subst Hv
   have HL0 : L = [] := by
     have : mvcc.idxOfEntries L = [] := HL
@@ -857,6 +872,9 @@ theorem mvcc.store.restore.wp_proof
     mvcc.IdxCRepN_of (mvcc.IdxCRep.nil (by decide))
   imod (mvcc.idx_publishAt (GF := GF) ti γ.idx [] ([[], []] ++ []) (-1) Hrep (by decide)) $$ Hix Hig Hiw
     with ⟨#Hti, Hrd⟩
+  (try wp_auto)
+  -- (etcd#22475) `liveKVPayloadGauge.Set(float64(restored.liveSize))`
+  wp_apply HlvSet
   (try wp_auto)
   iunfold mvcc.revUnlockW at HUl
   rw [show mvcc.restoreLastRev [] = W64 ((([[], []] ++ ([] : mvcc.Log)).length : Int) - 1) from rfl]

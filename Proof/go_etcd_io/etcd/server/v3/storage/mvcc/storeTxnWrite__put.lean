@@ -156,9 +156,9 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
     · iunfold mvcc.bucketViewL; iexists m; iframe Hbv; iexact Hbl
     icases mvcc.muHeld_idx s γ crev ti $$ Hmu with ⟨Hidxf, HmuI⟩
     (try wp_auto)
-    -- `tw.s.kvindex.Put(key, idxRev)`
-    wp_apply (hPutI ti γ.idx ilog pend key k _ v leaseID) $$ [$(frameH `HtiS) $(frameH `Hw)
-        $(frameH `Hkey)] as Hw
+    -- `tw.liveSizeDelta += tw.s.kvindex.Put(key, idxRev, int64(len(value)))` (etcd#22475)
+    wp_apply (hPutI ti γ.idx ilog pend key k _ v leaseID _) $$ [$(frameH `HtiS) $(frameH `Hw)
+        $(frameH `Hkey)] as %dsz Hw
     · ipureintro
       refine ⟨rfl, hpos, Hb63, mvcc.LogWf'.append_change Hwf' Hne _ (fun _ h => by cases h)⟩
     ihave Hmu := HmuI $$ Hidxf
@@ -181,12 +181,12 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
           storeTxnCommon' := {
             s' := s, tx' := GoInterface.ok bt, firstRev' := W64 0, rev' := W64 0, trace' := trace },
           tx' := GoInterface.ok bt, beginRev' := W64 ((ilog.length : Int) - 1),
-          changes' := chs' } : storeTxnWrite) -∗
+          changes' := chs', liveSizeDelta' := lsd + dsz } : storeTxnWrite) -∗
         mvcc.storeTxnWriteIs tw s γ trace ilog (pend ++ [.put k v leaseID]) crev Z : IProp GF)
         $$ [Htoks Htok Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd Hkv]
     · iintro Htw
       iunfold mvcc.storeTxnWriteIs
-      iexists ti, bt, Locked, chs', (ps ++ [«$r0_ptr»]), ntok, Pw, fw, Dep
+      iexists ti, bt, Locked, chs', (ps ++ [«$r0_ptr»]), ntok, Pw, fw, Dep, lsd + dsz
       simp only [named]
       rw [mvcc.pendPuts_append ilog pend (.put k v leaseID) _ hkvm']
       simp only [mvcc.revOf, mvcc.Change.isDel]

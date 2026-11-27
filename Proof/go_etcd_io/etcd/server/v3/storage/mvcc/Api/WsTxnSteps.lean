@@ -73,7 +73,7 @@ theorem storeTxnWriteCore_takeYc (tw s : Loc) (γ : StoreNames) (trace : Loc) (i
   · iunfold slotYc; iframe HYa HYp HYr HYw
   iintro %Y' HY'
   iunfold storeTxnWriteCoreY
-  iexists ti, bt, Locked, ntok, Pw, fw, Dep
+  iexists ti, bt, Locked, ntok, Pw, fw, Dep, lsd
   simp only [named]
   iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY' Htko Hmu HrevMu Hti Hrt Hcres Hlrd
   iframe #
@@ -93,7 +93,7 @@ theorem storeTxnWriteCore_room (tw s : Loc) (γ : StoreNames) (trace : Loc) (ilo
   icombine Htoks Htok gives %Hle
   isplitl
   · iunfold storeTxnWriteCoreY
-    iexists ti, bt, Locked, ntok, Pw, fw, Dep
+    iexists ti, bt, Locked, ntok, Pw, fw, Dep, lsd
     simp only [named]
     unfold revToken
     iframe Htoks Htok Htw Hcap Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd

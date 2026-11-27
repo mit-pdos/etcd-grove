@@ -74,7 +74,7 @@ theorem mvcc.treeIndex.unsafeGet.wp_proof
     icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) z q) hi |>.1 $$ Hkis
       with ⟨Hz, Hback⟩
     iunfold mvcc.ownEntry at Hz
-    icases Hz with ⟨%Hn, %gs, Hki⟩
+    icases Hz with ⟨%Hn, %gs, Hki, Hsz⟩
     wp_if_destruct
     · exact absurd Hif Hn
     wp_apply (hGet z.1 gs z.2.2 z.2.1 (DFrac.own q) lg atRev e) $$ [$HzKey $Hki $Herr] as %r Hr
@@ -110,7 +110,7 @@ theorem mvcc.treeIndex.unsafeGet.wp_proof
       iunfold mvcc.ownEntry
       isplitl []
       · ipureintro; exact Hn
-      iexists gs; iexact Hki
+      iexists gs; iframe Hki; iexact Hsz
 
     | some r =>
       obtain ⟨m, c, v⟩ := r
@@ -140,7 +140,7 @@ theorem mvcc.treeIndex.unsafeGet.wp_proof
       iunfold mvcc.ownEntry
       isplitl []
       · ipureintro; exact Hn
-      iexists gs; iexact Hki
+      iexists gs; iframe Hki; iexact Hsz
 
 
 end proof

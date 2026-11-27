@@ -129,8 +129,8 @@ theorem mvcc.storeTxnWrite.Range.wp_proof
       simp only [TypedPointsto.typedPointstoDef]
       iframe
     rw [hwr]
-    ihave Htw : (tw ↦ ({ storeTxnCommon' := { s' := s, tx' := GoInterface.ok bt, firstRev' := W64 0, rev' := W64 0, trace' := trace }, tx' := GoInterface.ok bt, beginRev' := W64 ((ilog.length : Int) - 1), changes' := chs } : storeTxnWrite) : IProp GF)
-      $$ [Hc Wtx WbeginRev Wchanges]
+    ihave Htw : (tw ↦ ({ storeTxnCommon' := { s' := s, tx' := GoInterface.ok bt, firstRev' := W64 0, rev' := W64 0, trace' := trace }, tx' := GoInterface.ok bt, beginRev' := W64 ((ilog.length : Int) - 1), changes' := chs, liveSizeDelta' := lsd } : storeTxnWrite) : IProp GF)
+      $$ [Hc Wtx WbeginRev Wchanges WliveSizeDelta]
     · iapply typedPointsto_combine _ _ _ Hnn
       simp only [TypedPointsto.typedPointstoDef]
       iframe
@@ -141,7 +141,7 @@ theorem mvcc.storeTxnWrite.Range.wp_proof
     · ipureintro; exact Htodo
     iframe Hout Hown
     iunfold mvcc.storeTxnWriteIs
-    iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep
+    iexists ti, bt, Locked, chs, ps, ntok, Pw, fw, Dep, lsd
     simp only [named]
     iframe Htoks Htok Htw Hchs Hcap Hkvs Hlocked Hw Hclog Hcur Hbv Hwv HY Htko Hmu HrevMu Hti Hrt Hcres Hlrd
     iframe #

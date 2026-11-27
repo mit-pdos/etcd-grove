@@ -213,7 +213,9 @@ and the message cells of `ErrEmptyWatcherRange` and `ErrWatcherNotExist` (as `Er
 `ErrFutureRev`'s), so that the four error variables a client compares with are apart: one conjunct,
 the last, so that every pattern ending in `-` is unchanged; and (prove-ps2-metrics, 2026-11-22), in
 that last conjunct, `ReportEventReceived`'s two metrics: the counter `totalEventsCounter` and the
-gauge `pendingEventsGauge` as the `*gauge` it is (`metric.isGauge`, for its proved `Sub`). -/
+gauge `pendingEventsGauge` as the `*gauge` it is (`metric.isGauge`, for its proved `Sub`); and
+(etcd#22475) in that last conjunct, at its end, the gauge `liveKVPayloadGauge` (`Add` in
+`storeTxnWrite.End`, `Set` in `store.restore`). -/
 abbrev mvccInit : IProp GF :=
   iprop((∃ e : GoInterfaceOk, globalAddr ErrRevisionNotFound ↦□ GoInterface.ok e) ∗
     (∃ e : GoInterfaceOk, globalAddr ErrCompacted ↦□ GoInterface.ok e) ∗
@@ -265,7 +267,9 @@ abbrev mvccInit : IProp GF :=
       EtcdGrove.errVarCell ErrWatcherNotExist go!"mvcc: watcher does not exist" ∗
       (∃ c : GoInterfaceOk, globalAddr totalEventsCounter ↦□ GoInterface.ok c ∗ counterSpec c) ∗
       (∃ g : GoInterfaceOk, globalAddr pendingEventsGauge ↦□ GoInterface.ok g ∗
-        EtcdGrove.prometheus.metric.isGauge g)))
+        EtcdGrove.prometheus.metric.isGauge g) ∗
+      (∃ g : GoInterfaceOk, globalAddr liveKVPayloadGauge ↦□ GoInterface.ok g ∗ gaugeSpec g ∗
+        gaugeSetSpec g)))
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc :=
   define_is_pkg_init mvccInit

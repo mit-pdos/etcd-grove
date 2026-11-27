@@ -221,14 +221,14 @@ theorem mvcc.restoreIntoIndex.wp_proof
   imod start_spsc rkvc (mvcc.rkvProt Rd ents) (fun sent => iprop(⌜sent.length = ents.length⌝)) γc
     $$ Hch [Hoc] with ⟨%γ, #Hsp, Hprod, Hcons⟩
   · iright; iexact Hoc
-  wp_apply chan.wp_make2 (V := w64) (W64 1) as %revc %γrc ⟨#Hrch, %Hrcap, Hroc⟩
+  wp_apply chan.wp_make2 (V := restoreResult) (W64 1) as %revc %γrc ⟨#Hrch, %Hrcap, Hroc⟩
   · ipureintro; decide
-  ihave Hroc : ownChan γrc w64 (.Buffered []) $$ Hroc
+  ihave Hroc : ownChan γrc restoreResult (.Buffered []) $$ Hroc
   imod start_spsc revc (mvcc.revProt ti Tok ents) (fun _ => iprop(False)) γrc
     $$ Hrch [Hroc] with ⟨%γr, #Hrsp, Hrprod, Hrcons⟩
   · iright; iexact Hroc
   ipersist rkvc
-  ipersist revc
+  ipersist resultc
   ipersist idx
   ipersist lg
   wp_apply wp_fork $$ [Hix Htok Hcons Hrprod]
@@ -242,19 +242,20 @@ theorem mvcc.restoreIntoIndex.wp_proof
     (try wp_auto)
     imod (receipt_zero (GF := GF)) with Hr0
     ihave IH : iprop(∃ (n : Nat) (recv : List revKeyValue) (L : List mvcc.IdxEntry)
-        (cache : GMap GoString Loc) (cmv : Loc) (rk : revKeyValue),
+        (cache : GMap GoString Loc) (cmv : Loc) (rk : revKeyValue) (ls : w64),
         "Hcons" ∷ spscConsumer γ recv ∗ "Hix" ∷ mvcc.ownIdxPriv ti L ∗
+        "liveSize" ∷ liveSize_ptr ↦ ls ∗
         "kiCache" ∷ kiCache_ptr ↦ cmv ∗ "Hcm" ∷ cmv ↦$ cache ∗
         "currentRev" ∷ currentRev_ptr ↦ mvcc.restoreLastRev (ents.take n) ∗
         "rkv" ∷ rkv_ptr ↦ rk ∗ "Htok" ∷ Tok ∗ "Hrcpt" ∷ ⧗ n ∗
         "%Hn" ∷ ⌜recv.length = n ∧ n ≤ ents.length ∧
           mvcc.idxOfEntries L = mvcc.idxRestore (ents.take n) ∧
           mvcc.rstLInv L (ents.take n) ∧ mvcc.rstCacheOk L cache⌝)
-        $$ [Hcons Hix kiCache Hcm currentRev rkv Htok Hr0]
-    · iexists 0, [], [], ∅, cm, zero_val revKeyValue
+        $$ [Hcons Hix liveSize kiCache Hcm currentRev rkv Htok Hr0]
+    · iexists 0, [], [], ∅, cm, zero_val revKeyValue, _
       simp only [named, List.take_zero]
       rw [show mvcc.restoreLastRev [] = W64 1 from rfl]
-      iframe Hcons Hix kiCache Hcm rkv Htok currentRev Hr0
+      iframe Hcons Hix liveSize kiCache Hcm rkv Htok currentRev Hr0
       ipureintro
       refine ⟨rfl, Nat.zero_le _, rfl, ?_, ?_⟩
       · intro z hz; simp at hz
@@ -275,9 +276,9 @@ theorem mvcc.restoreIntoIndex.wp_proof
       rw [List.take_length]
       (try wp_auto)
       wp_for_post
-      -- the deferred `revc <- currentRev`
+      -- the deferred `resultc <- restoreResult{revision: currentRev, liveSize: liveSize}`
       wp_apply (wp_spsc_send γr revc (mvcc.revProt ti Tok ents) (fun _ => iprop(False)) []
-        (mvcc.restoreLastRev ents)) $$ [$Hrsp $Hrprod Htok Hrcpt Hix] as -
+        ({ revision' := mvcc.restoreLastRev ents, liveSize' := ls } : restoreResult)) $$ [$Hrsp $Hrprod Htok Hrcpt Hix] as -
       · iunfold mvcc.revProt
         iframe Htok Hrcpt
         isplitl []
@@ -417,7 +418,8 @@ theorem mvcc.restoreIntoIndex.wp_proof
           cmv ↦$ cache2 ∗ mvcc.ownIdxPriv ti L ∗ ⌜mvcc.rstCacheOk L cache2⌝ ∗
           (if okb then iprop(⌜∃ ki, (p, e.kv.key, ki) ∈ L⌝)
            else iprop(⌜(∀ z ∈ L, z.2.1 ≠ e.kv.key) ∧ p ≠ null⌝ ∗ mvcc.kiKey p e.kv.key ∗
-             mvcc.ownKi p slice.nil mvcc.KeyIndex.fresh (DFrac.own 1)))))) $$ [ki ok kiCache Hcm Hix rkv]
+             mvcc.ownKi p slice.nil mvcc.KeyIndex.fresh (DFrac.own 1) ∗
+             (∃ sz : w64, p.[keyIndex, go!"liveSize"] ↦ sz)))))) $$ [ki ok kiCache Hcm Hix rkv]
       · cases hc : cache !! e.kv.key with
         | some p =>
           simp only [Option.isSome_some, _root_.decide_true, Option.getD_some]
@@ -493,6 +495,9 @@ theorem mvcc.restoreIntoIndex.wp_proof
               refine ⟨fun z hz hzk => ?_, Hnn0⟩
               have := List.find?_eq_none.1 hf z hz
               simp [hzk] at this
+            isplitr [NliveSize]
+            rotate_left
+            · iexists _; iexact NliveSize
             iunfold mvcc.ownKi
             iframe Ngenerations
             isplitl [Nmodified]
@@ -564,7 +569,7 @@ theorem mvcc.restoreIntoIndex.wp_proof
         wp_apply (hTomb rkv1.key' (mvcc.revBytes e.rev e.tomb) dqk2) $$ [$Hkb] as Hkb
         ihave Htok := Hkback $$ Hkb
         rw [mvcc.isTomb_revBytes_self]
-        icases Hkst with ⟨%Hnp, #Hpk, Hki⟩
+        icases Hkst with ⟨%Hnp, #Hpk, Hki, Hsz0⟩
         obtain ⟨Hnew, Hpn⟩ := Hnp
         cases ht : e.tomb
         · -- `ki.restore(lg, Revision{Main: rkv.kv.CreateRevision}, rev, rkv.kv.Version)`
@@ -585,19 +590,30 @@ theorem mvcc.restoreIntoIndex.wp_proof
             iexists t, lg'
             iframe Hmu Htr
             iframe #
-          wp_apply (hInsert ti L p e.kv.key gs' (mvcc.kiRestore e.kv.createRev e.rev e.kv.version)) $$ [$Hix $Hpk $Hki] as Hix
+          wp_apply (hInsert ti L p e.kv.key gs' (mvcc.kiRestore e.kv.createRev e.rev e.kv.version)) $$ [$Hix $Hpk $Hki $Hsz0] as Hix
           · ipureintro; exact ⟨Hpn, Hnew⟩
           (try wp_auto)
           try rw [Hkstr]
           wp_apply (wp_mapInsert go.string cmv cache2 e.kv.key p) $$ [$Hcm] as Hcm
           (try wp_auto)
+          icases mvcc.ownIdxPriv_liveSize_acc ti _ (p, e.kv.key, mvcc.kiRestore e.kv.createRev e.rev e.kv.version)
+            (mvcc.mem_btInsert_self (less := mvcc.entryLess) _ L) $$ Hix with ⟨⟨%sz, Hsz⟩, Hixb⟩
+          -- (etcd#22475) `newSize := int64(0)`; `if !isTombstone(rkv.key) { newSize = len(Key)+len(Value) }`;
+          -- `liveSize += newSize - ki.liveSize`; `ki.liveSize = newSize`
+          icases Hrc $$ %rkv1.key' %(mvcc.revBytes e.rev false) HRdk Htok with ⟨%dqk3, Hkb, Hkback⟩
+          wp_apply (hTomb rkv1.key' (mvcc.revBytes e.rev false) dqk3) $$ [$Hkb] as Hkb
+          ihave Htok := Hkback $$ Hkb
+          rw [mvcc.isTomb_revBytes_self]
+          (try wp_auto)
+          ihave Hix := Hixb $$ [Hsz]
+          · iexists _; iexact Hsz
           wp_for_post
           iframe Hrprod Hdefer
           iexists n + 1, recv ++ [rkv1], btInsert mvcc.entryLess (p, e.kv.key, mvcc.kiRestore e.kv.createRev e.rev e.kv.version) L,
-            <[e.kv.key := p]> cache2, cmv, rkv1
+            <[e.kv.key := p]> cache2, cmv, rkv1, _
           simp only [named]
           rw [Hlast]
-          iframe Hcons kiCache Hcm currentRev rkv Htok Hrcpt Hix
+          iframe Hcons kiCache Hcm currentRev rkv Htok Hrcpt Hix liveSize
           ipureintro
           have hnew' : ∀ w ∈ L, mvcc.entryLess w (p, e.kv.key, mvcc.kiRestore e.kv.createRev e.rev e.kv.version) ∨
               mvcc.entryLess (p, e.kv.key, mvcc.kiRestore e.kv.createRev e.rev e.kv.version) w := by
@@ -639,19 +655,30 @@ theorem mvcc.restoreIntoIndex.wp_proof
             iexists t, lg'
             iframe Hmu Htr
             iframe #
-          wp_apply (hInsert ti L p e.kv.key gs' (mvcc.kiRestoreTombstone e.rev)) $$ [$Hix $Hpk $Hki] as Hix
+          wp_apply (hInsert ti L p e.kv.key gs' (mvcc.kiRestoreTombstone e.rev)) $$ [$Hix $Hpk $Hki $Hsz0] as Hix
           · ipureintro; exact ⟨Hpn, Hnew⟩
           (try wp_auto)
           try rw [Hkstr]
           wp_apply (wp_mapInsert go.string cmv cache2 e.kv.key p) $$ [$Hcm] as Hcm
           (try wp_auto)
+          icases mvcc.ownIdxPriv_liveSize_acc ti _ (p, e.kv.key, mvcc.kiRestoreTombstone e.rev)
+            (mvcc.mem_btInsert_self (less := mvcc.entryLess) _ L) $$ Hix with ⟨⟨%sz, Hsz⟩, Hixb⟩
+          -- (etcd#22475) `newSize := int64(0)`; `if !isTombstone(rkv.key) { newSize = len(Key)+len(Value) }`;
+          -- `liveSize += newSize - ki.liveSize`; `ki.liveSize = newSize`
+          icases Hrc $$ %rkv1.key' %(mvcc.revBytes e.rev true) HRdk Htok with ⟨%dqk3, Hkb, Hkback⟩
+          wp_apply (hTomb rkv1.key' (mvcc.revBytes e.rev true) dqk3) $$ [$Hkb] as Hkb
+          ihave Htok := Hkback $$ Hkb
+          rw [mvcc.isTomb_revBytes_self]
+          (try wp_auto)
+          ihave Hix := Hixb $$ [Hsz]
+          · iexists _; iexact Hsz
           wp_for_post
           iframe Hrprod Hdefer
           iexists n + 1, recv ++ [rkv1], btInsert mvcc.entryLess (p, e.kv.key, mvcc.kiRestoreTombstone e.rev) L,
-            <[e.kv.key := p]> cache2, cmv, rkv1
+            <[e.kv.key := p]> cache2, cmv, rkv1, _
           simp only [named]
           rw [Hlast]
-          iframe Hcons kiCache Hcm currentRev rkv Htok Hrcpt Hix
+          iframe Hcons kiCache Hcm currentRev rkv Htok Hrcpt Hix liveSize
           ipureintro
           have hnew' : ∀ w ∈ L, mvcc.entryLess w (p, e.kv.key, mvcc.kiRestoreTombstone e.rev) ∨
               mvcc.entryLess (p, e.kv.key, mvcc.kiRestoreTombstone e.rev) w := by
@@ -702,7 +729,7 @@ theorem mvcc.restoreIntoIndex.wp_proof
         icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) z 1) hi |>.1 $$ Hkis
           with ⟨Hz, Hback⟩
         iunfold mvcc.ownEntry at Hz
-        icases Hz with ⟨-, %gs, Hki⟩
+        icases Hz with ⟨-, %gs, Hki, %sz, Hsz⟩
         cases ht : e.tomb
         · -- `ki.put(lg, rev.Main, rev.Sub)`
           simp only [Bool.false_eq_true, ↓reduceIte]
@@ -713,13 +740,20 @@ theorem mvcc.restoreIntoIndex.wp_proof
           icases Hr with ⟨%Hr, %gs', Hki⟩
           subst Hr
           (try wp_auto)
+          -- (etcd#22475) `newSize := int64(0)`; `if !isTombstone(rkv.key) { newSize = len(Key)+len(Value) }`;
+          -- `liveSize += newSize - ki.liveSize`; `ki.liveSize = newSize`
+          icases Hrc $$ %rkv1.key' %(mvcc.revBytes e.rev false) HRdk Htok with ⟨%dqk3, Hkb, Hkback⟩
+          wp_apply (hTomb rkv1.key' (mvcc.revBytes e.rev false) dqk3) $$ [$Hkb] as Hkb
+          ihave Htok := Hkback $$ Hkb
+          rw [mvcc.isTomb_revBytes_self]
+          (try wp_auto)
           wp_for_post
           iframe Hrprod Hdefer
-          iexists n + 1, recv ++ [rkv1], L.set i (p, e.kv.key, mvcc.kiPut kiM e.rev), cache2, cmv, rkv1
+          iexists n + 1, recv ++ [rkv1], L.set i (p, e.kv.key, mvcc.kiPut kiM e.rev), cache2, cmv, rkv1, _
           simp only [named]
           rw [Hlast]
-          iframe Hcons kiCache Hcm currentRev rkv Htok Hrcpt
-          isplitl [Hmu Ht Hback Hki]
+          iframe Hcons kiCache Hcm currentRev rkv Htok Hrcpt liveSize
+          isplitl [Hmu Ht Hback Hki Hsz]
           · iunfold mvcc.ownIdxPriv
             iexists t, lg'
             iframe Hmu
@@ -736,7 +770,8 @@ theorem mvcc.restoreIntoIndex.wp_proof
             isplitl []
             · ipureintro; exact Hpn
             iexists gs'
-            iexact Hki
+            iframe Hki
+            iexists _; iexact Hsz
           ipureintro
           refine ⟨Hrl1, Hnlt, ?_, ?_, ?_⟩
           · rw [Hstep, ← Hidx]
@@ -764,14 +799,21 @@ theorem mvcc.restoreIntoIndex.wp_proof
             icases Hr with ⟨%Hr, %gs', Hki⟩
             subst Hr
             (try wp_auto)
+            -- (etcd#22475) `newSize := int64(0)`; `if !isTombstone(rkv.key) { newSize = len(Key)+len(Value) }`;
+            -- `liveSize += newSize - ki.liveSize`; `ki.liveSize = newSize`
+            icases Hrc $$ %rkv1.key' %(mvcc.revBytes e.rev true) HRdk Htok with ⟨%dqk3, Hkb, Hkback⟩
+            wp_apply (hTomb rkv1.key' (mvcc.revBytes e.rev true) dqk3) $$ [$Hkb] as Hkb
+            ihave Htok := Hkback $$ Hkb
+            rw [mvcc.isTomb_revBytes_self]
+            (try wp_auto)
             wp_for_post
             iframe Hrprod Hdefer
             iexists n + 1, recv ++ [rkv1], L.set i (p, e.kv.key, mvcc.kiTombstone kiM e.rev), cache2,
-              cmv, rkv1
+              cmv, rkv1, _
             simp only [named]
             rw [Hlast]
-            iframe Hcons kiCache Hcm currentRev rkv Htok Hrcpt
-            isplitl [Hmu Ht Hback Hki]
+            iframe Hcons kiCache Hcm currentRev rkv Htok Hrcpt liveSize
+            isplitl [Hmu Ht Hback Hki Hsz]
             · iunfold mvcc.ownIdxPriv
               iexists t, lg'
               iframe Hmu
@@ -788,7 +830,8 @@ theorem mvcc.restoreIntoIndex.wp_proof
               isplitl []
               · ipureintro; exact Hpn
               iexists gs'
-              iexact Hki
+              iframe Hki
+              iexists _; iexact Hsz
             ipureintro
             refine ⟨Hrl1, Hnlt, ?_, ?_, ?_⟩
             · rw [Hstep, ← Hidx]
@@ -820,11 +863,11 @@ theorem mvcc.restoreIntoIndex.wp_proof
             (try wp_auto)
             wp_for_post
             iframe Hrprod Hdefer
-            iexists n + 1, recv ++ [rkv1], L, cache2, cmv, rkv1
+            iexists n + 1, recv ++ [rkv1], L, cache2, cmv, rkv1, ls
             simp only [named]
             rw [Hlast]
-            iframe Hcons kiCache Hcm currentRev rkv Htok Hrcpt
-            isplitl [Hmu Ht Hback Hki]
+            iframe Hcons kiCache Hcm currentRev rkv Htok Hrcpt liveSize
+            isplitl [Hmu Ht Hback Hki Hsz]
             · iunfold mvcc.ownIdxPriv
               iexists t, lg'
               iframe Hmu
@@ -834,13 +877,14 @@ theorem mvcc.restoreIntoIndex.wp_proof
               · ipureintro; exact Hsorted
               iframe Ht
               ihave Hall : iprop([∗list] z ∈ L.set i (p, e.kv.key, kiM), mvcc.ownEntry z 1)
-                  $$ [Hback Hki]
+                  $$ [Hback Hki Hsz]
               · iapply Hback
                 iunfold mvcc.ownEntry
                 isplitl []
                 · ipureintro; exact Hpn
                 iexists gs
-                iexact Hki
+                iframe Hki
+                iexists _; iexact Hsz
               rw [hsame]
               iexact Hall
             ipureintro
