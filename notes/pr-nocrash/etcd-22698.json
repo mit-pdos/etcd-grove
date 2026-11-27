@@ -1,0 +1,26 @@
+{
+ "pr": 22698,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-22698",
+ "fork_branch": "pr-22698-nocrash-goose-lean",
+ "start_utc": "2026-11-27T18:48:59Z",
+ "end_utc": "2026-11-27T19:31:00Z",
+ "vm_builds": 23,
+ "vm_build_seconds": 1833,
+ "lean_files_changed": 3,
+ "lean_lines_added": 386,
+ "lean_lines_removed": 190,
+ "go_conflicts": 1,
+ "functions_reproved": [
+  "mvcc.watcher.send",
+  "mvcc.watchableStore.syncWatchersLoop"
+ ],
+ "spec_changes": [],
+ "new_axioms": [],
+ "axioms_rereviewed": [
+  "etcd_dist.Watch_dist.wp_proof: still true (watcher.send's proved spec unchanged: same filtered events, same order)",
+  "etcd_dist.authd.WatchOn_dist.wp_proof: still true (same reason)"
+ ],
+ "theorem_axioms_unchanged": true,
+ "summary": "PR changes watcher.send (no copy unless a filter drops an event; verify.Verify only at startRev>0) and syncWatchersLoop (1ms fallback for a non-positive yield). One conflict with the fork's cherry-pick of #22297 (resyncDelay) in syncWatchersLoop, resolved with the PR's code (resyncDelay left uncalled). Re-translated (mvcc.lean +107 -27); re-proved watcher.send (new two-loop filter proof, keptPairs_skip lemma, maxHeartbeats 800000) and syncWatchersLoop (resyncDelay dropped from its callees, Link regenerated), specs unchanged. Full lake build green, etcd-dist tcb --check passes, statement and TopLevelDefs unchanged."
+}
