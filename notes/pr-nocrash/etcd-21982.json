@@ -1,0 +1,38 @@
+{
+  "pr": 21982,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21982",
+  "fork_branch": "pr-21982-nocrash-goose-lean",
+  "start_utc": "2026-11-27T20:30:12Z",
+  "end_utc": "2026-11-27T21:46:30Z",
+  "vm_builds": 20,
+  "vm_build_seconds": 2514,
+  "lean_files_changed": 36,
+  "lean_lines_added": 1140,
+  "lean_lines_removed": 360,
+  "generated_translation_files_changed": 3,
+  "generated_translation_lines_added": 87,
+  "generated_translation_lines_removed": 53,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "etcd_dist.KV_Compact_dist.wp_proof: still true (client-side Compact; a success claims only a compaction response; the member handler spec it rests on is re-proved in process)",
+    "storage.OpenBackend.wp_proof: still true (its post is backend.New's proved newPostK, re-checked over the generalized backend invariant)"
+  ],
+  "functions_reproved": [
+    "mvcc store.scheduleCompaction (spec unchanged)",
+    "backend batchTx.UnsafeDeleteForCompaction (new spec and proof)",
+    "backend batchTxBuffered.UnsafeDeleteForCompaction (new spec and proof)",
+    "backend batchTxBuffered.Unlock, unsafeCommit, Commit, CommitAndStop, backend.run, UnsafeDelete, New (re-proved over the generalized invariant)",
+    "mvcc bridge: bt_rangeC, bt_range, bt_seqPut, bt_unlock, bt_unlockD, isKeyBackendG_of_backendC and the compacting-store chain",
+    "schema membershipBackend.MustDeleteMemberFromBackend, auth lk_del (UnsafeDelete's new premise)"
+  ],
+  "spec_changes": [
+    "backend.batchTxBuffered.UnsafeDelete.spec: premise P.SB bi.name = false in place of the safe-range clause",
+    "backend.batchTxBuffered.Unlock.spec (and UnlockBare): deleting branch takes thinVs; put branch drops sbKept; relog keeps safe-range entries",
+    "new backend.batchTx.UnsafeDeleteForCompaction.spec and backend.batchTxBuffered.UnsafeDeleteForCompaction.spec",
+    "mvcc batchTxSpecG: the compacting range's delete is UnsafeDeleteForCompaction",
+    "internal: sessWf (agreeSB), viewSame, batchViewQ/batchViewQ0 (dlAll), relog, bkLockedC (thinVs)"
+  ]
+}
