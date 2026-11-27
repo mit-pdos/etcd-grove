@@ -1,0 +1,19 @@
+{
+  "pr": 22495,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22495",
+  "fork_branch": "pr-22495-nocrash-goose-lean",
+  "start_utc": "2026-11-27T22:18:25Z",
+  "end_utc": "2026-11-27T23:26:00Z",
+  "vm_builds": 3,
+  "vm_build_seconds": 1550,
+  "lean_files_changed": 20,
+  "lean_lines_added": 745,
+  "lean_lines_removed": 100,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk: still true (metrics init adds MustRegister of a uniquely named gauge)"],
+  "functions_reproved": ["wait.timeList.Wait", "wait.timeList.Trigger", "wait.NewTimeList", "wait.deadlineHeap.push (new)", "wait.deadlineHeap.pop (new)", "wait.timeList.Pending (new)", "EtcdServer.applyAll (+ApplyAllSnap branches)", "EtcdServer.start (callee list)", "etcdserver package initializer (applyWaitPending)"],
+  "spec_changes": ["wait.NewTimeList.spec: adds [ReceiptBoundLe GF (2^62)]", "isWaitTime: adds Pending clause", "isTimeList/timeListR: heap ownership, receipts, receipt bound", "srvApplyLoopInit: adds applyWaitPending gauge"]
+}
