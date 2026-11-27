@@ -2395,7 +2395,7 @@ theorem start_gives_views [go_etcd_io.etcd.cache.v3.Assumptions] (s : Loc) (γ :
   · iframe Hpkg Hb
     ipureintro; exact ⟨hm, Hrb48, Hrb, Hai0⟩
   inext
-  iintro ⟨%γw, #Hreq, #Hrd, -, Hst, -⟩
+  iintro ⟨%γw, #Hreq, #Hrd, -, -, Hst, -⟩
   iunfold srvStarted at Hst
   iNamed Hst
   ihave #Hrs := read_server s E { ρ with wait := γw } γr Hρrd $$ [$Hpkg $Hreq $Hrd]
