@@ -127,10 +127,7 @@ local macro "call_tail_admin" : tactic => `(tactic| (
     ipureintro
     intro h
     rw [← hsk] at h
-    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at h
-    cases ht : rq.txn with
-    | none => exact absurd (Hlt.2 ht) h.2
-    | some _ => rfl
+    cases h
   ihave ⟨#Hok, Hres⟩ := apply.applyResultIs_resultErrOk rq v3 x.log ar out $$ Hres
   iapply HΦ
   iframe Htt Hrt HRD
@@ -216,21 +213,11 @@ theorem apply.Apply.wp_admin
   icases Hwok with ⟨%wi, %Hwi, #HIsReg⟩
   subst Hwi
   wp_apply HIsReg $$ [$HRD $HK] as %need ⟨HRD, Hneed⟩
-  wp_join (Q := fun v => iprop(⌜v = #(!need && !decide (lt = null))⌝)) at (if: _ then _ else _)
-  · cases need
-    · wp_auto
-      ipureintro; simp
-    · wp_auto
-      ipureintro; simp
-  rename_i v
-  iintro %Hv
-  subst Hv
-  wp_auto
   ihave ⟨Hw, %Hwn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$r0»
   iStructNamed Hw
   ipersist InternalRaftRequest
   ipersist SkipRangeExecution
-  ihave #Hwr : iprop(apply.irrWrapperIs «$r0_ptr» rq (!need && !decide (lt = null))) $$ []
+  ihave #Hwr : iprop(apply.irrWrapperIs «$r0_ptr» rq false) $$ []
   · iunfold apply.irrWrapperIs
     isplitr
     · ipureintro; exact Hwn
@@ -244,7 +231,8 @@ theorem apply.Apply.wp_admin
   subst Hua
   have := apply.mkOk_ptr_inj _ _ _ Hua'
   subst this
-  generalize hsk : (!need && !decide (lt = null)) = sk
+  -- (etcd#18680) the wrapper's `SkipRangeExecution` is never set: `sk = false`
+  generalize hsk : false = sk
   cases need
   · -- no waiter: applied only with side effects
     icases Hneed with (%Hf | HG)
@@ -280,7 +268,7 @@ theorem apply.Apply.wp_admin
       iright; iexact HG
   · -- a waiter: applied
     ihave Hwv : iprop(⌜sk = false⌝ ∨ G ot id) $$ []
-    · ileft; ipureintro; rw [← hsk]; simp
+    · ileft; ipureintro; exact hsk.symm
     iclear Hneed
     wp_auto
     call_tail_admin

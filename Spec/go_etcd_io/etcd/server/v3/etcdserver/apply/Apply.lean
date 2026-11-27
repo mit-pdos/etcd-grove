@@ -33,7 +33,8 @@ decodes the entry `e`'s request `rq` (the premise: its data decode, `irrDecode`)
 (`irrId rq = some id`: an id, or a header's), asks the waiter (`w.IsRegistered(id)`, with the
 reader's resource `RD` of the wait, `waitOk`, given back) and then either calls the
 `UberApplier` interface's `Apply` method on a wrapper of `rq` (`irrWrapperIs`) whose skip flag `sk`
-is `!registered && rq.Txn != nil` (so `sk` implies a transaction), or, for an unregistered request
+is never set (`false`: since etcd#18680 an unregistered transaction is applied with its ranges; the
+statement still allows `sk` for a transaction), or, for an unregistered request
 with no side effects (`noSideEffect`), returns `nil` without calling it.
 The method's contract is the caller's: a triple from `P` to `Q sk ar` at every wrapper of `rq`
 (the uber-applier's own specs give it: `uberApplier.Apply.spec`, `kvSpecL`, `adminSpecL`; the

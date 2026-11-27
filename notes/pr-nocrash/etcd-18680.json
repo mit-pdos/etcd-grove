@@ -1,0 +1,20 @@
+{
+  "pr": 18680,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-18680",
+  "fork_branch": "pr-18680-nocrash-goose-lean",
+  "start_utc": "2026-11-27T19:30:00Z",
+  "end_utc": "2026-11-27T20:20:30Z",
+  "vm_builds": 3,
+  "vm_build_seconds": 1977,
+  "lean_files_changed": 3,
+  "lean_lines_added": 17,
+  "lean_lines_removed": 44,
+  "go_conflicts": 1,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["etcd_dist.Txn_Commit_dist.wp_proof: still true", "etcd_dist.authd.Txn_CommitOn_dist.wp_proof: still true"],
+  "functions_reproved": ["apply.Apply (wp_proof)", "apply.Apply (wp_admin)"],
+  "spec_changes": ["apply.Apply.spec: docstring only (SkipRangeExecution never set); statement unchanged"],
+  "summary": "PR removes removeNeedlessRangeReqs; on the fork's base the fix was already done by upstream fbba4f46e (SkipRangeExecution in apply.Apply). PR semantics carried over by no longer setting SkipRangeExecution. Retranslation changed only Code/.../etcdserver/apply.lean; apply.Apply's two proofs simplified (sk = false); full build, tcb collection check pass, statement unchanged."
+}

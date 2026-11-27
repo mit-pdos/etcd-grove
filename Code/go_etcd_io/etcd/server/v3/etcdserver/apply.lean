@@ -199,8 +199,7 @@ noncomputable def Apply.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "needResult" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc InternalRaftRequestWrapper.ty))) (Let "$v0" (Var "raftReq")
-  (Let "$v1" (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "needResult"))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty go!"Txn"))) (Var "raftReq"))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest.ty)))) (Val UntypedNil))))) (Val #false))
-  (App (Val (GoInstruction (CompositeLiteral InternalRaftRequestWrapper.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"InternalRaftRequest")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"SkipRangeExecution")) (ElementExpression go.bool (Var "$v1")))])))))
+  (App (Val (GoInstruction (CompositeLiteral InternalRaftRequestWrapper.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"InternalRaftRequest")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty) (Var "$v0")))]))))
   (Let "wrapper" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType InternalRaftRequestWrapper.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType InternalRaftRequestWrapper.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -263,7 +262,7 @@ noncomputable def Apply.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.pkg.v3.pbutil.MustUnmarshalMessage []))) (Val #())) (Var "$a0")) (Var "$a1")))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Result.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res1")))))))))))))
 
-/-- go: apply.go:51:6 -/
+/-- go: apply.go:50:6 -/
 noncomputable def noSideEffect.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))

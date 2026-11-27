@@ -62,7 +62,6 @@ theorem apply.Apply.wp_proof
   iunfold apply.internalRaftRequestIs at Hirr'
   icases Hirr' with ⟨%Hpn, #HID, ⟨%lh, #FH, #Hh⟩, -, -, -, ⟨%lt, #FT, #Ht⟩, -⟩
   ihave #Ht := apply.optReqIs_txnW lt rq $$ Ht
-  ihave %Hlt := apply.optReqIs_nil lt rq.txn _ apply.txnRequestIs_nn $$ Ht
   ihave %Hlh := apply.optReqIs_nil lh rq.header _ apply.headerIs_nn $$ Hh
   wp_auto
   wp_join iprop(id_ptr ↦ id) with [id] as id
@@ -95,21 +94,11 @@ theorem apply.Apply.wp_proof
   icases Hwok with ⟨%wi, %Hwi, #HIsReg⟩
   subst Hwi
   wp_apply HIsReg $$ [$HRD $HK] as %need ⟨HRD, Hneed⟩
-  wp_join (Q := fun v => iprop(⌜v = #(!need && !decide (lt = null))⌝)) at (if: _ then _ else _)
-  · cases need
-    · wp_auto
-      ipureintro; simp
-    · wp_auto
-      ipureintro; simp
-  rename_i v
-  iintro %Hv
-  subst Hv
-  wp_auto
   ihave ⟨Hw, %Hwn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$r0»
   iStructNamed Hw
   ipersist InternalRaftRequest
   ipersist SkipRangeExecution
-  ihave #Hwr : iprop(apply.irrWrapperIs «$r0_ptr» rq (!need && !decide (lt = null))) $$ []
+  ihave #Hwr : iprop(apply.irrWrapperIs «$r0_ptr» rq false) $$ []
   · iunfold apply.irrWrapperIs
     isplitr
     · ipureintro; exact Hwn
@@ -117,14 +106,9 @@ theorem apply.Apply.wp_proof
     iframe #
     ipureintro; exact apply.irrDecode_utf8 _ rq Hdec
   subst Hui
-  generalize hsk : (!need && !decide (lt = null)) = sk
-  have hskt : sk = true → rq.txn.isSome = true := by
-    intro h
-    rw [← hsk] at h
-    simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_false_iff_not] at h
-    cases ht : rq.txn with
-    | none => exact absurd (Hlt.2 ht) h.2
-    | some _ => rfl
+  -- (etcd#18680) the wrapper's `SkipRangeExecution` is never set: `sk = false`
+  have hskt : false = true → rq.txn.isSome = true := by
+    intro h; cases h
   cases need
   · -- no waiter: applied only with side effects
     icases Hneed with (%Hf | HG)
@@ -135,16 +119,16 @@ theorem apply.Apply.wp_proof
     subst Hb
     cases hns : apply.noSideEffect rq
     · wp_auto
-      wp_apply Htr $$ %«$r0_ptr» %sk [HP] as %ar HQ
+      wp_apply Htr $$ %«$r0_ptr» %false [HP] as %ar HQ
       · iframe Hwr HP; ipureintro; exact hskt
       iapply HΦ
       iframe HRD
       isplitr
       · ipureintro; rfl
       ileft
-      iexists sk
+      iexists false
       iframe HQ
-      iright; iexact HG
+      ileft; ipureintro; rfl
     · wp_auto
       iapply HΦ
       iframe HRD
@@ -156,16 +140,16 @@ theorem apply.Apply.wp_proof
   · -- a waiter: applied
     iclear Hneed
     wp_auto
-    wp_apply Htr $$ %«$r0_ptr» %sk [HP] as %ar HQ
+    wp_apply Htr $$ %«$r0_ptr» %false [HP] as %ar HQ
     · iframe Hwr HP; ipureintro; exact hskt
     iapply HΦ
     iframe HRD
     isplitr
     · ipureintro; rfl
     ileft
-    iexists sk
+    iexists false
     iframe HQ
-    ileft; ipureintro; rw [← hsk]; simp
+    ileft; ipureintro; rfl
 
 end proof
 
