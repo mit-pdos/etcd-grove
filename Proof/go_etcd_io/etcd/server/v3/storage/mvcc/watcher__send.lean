@@ -62,8 +62,27 @@ theorem keptPairs_snd (fs : List (EvM → Bool)) (es : List Loc) (evm : List EvM
       simp only [List.length_cons, Nat.add_right_cancel_iff] at hl
       split <;> simp_all
 
+/-- Where the second loop of `send` starts (etcd-io/etcd#22698): the first `k` events all kept, the
+`k`-th dropped, the kept pairs of the first `k + 1` are the first `k` events. -/
+theorem keptPairs_skip (fs : List (EvM → Bool)) (es : List Loc) (evm : List EvM) (k : Nat)
+    (hl : es.length = evm.length) (hk : k < evm.length)
+    (htk : (evm.take k).all (fun e => fs.all fun p => !p e) = true)
+    (e : EvM) (he : evm[k]? = some e) (hke : (fs.all fun p => !p e) = false) :
+    (keptPairs fs es evm (k + 1)).map Prod.fst = es.take k := by
+  obtain ⟨en, hen⟩ : ∃ en, es[k]? = some en := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+  rw [keptPairs_succ fs es evm k en e hen he, hke]
+  simp only [Bool.false_eq_true, ↓reduceIte, List.append_nil]
+  try unfold keptPairs
+  rw [show (es.zip evm).take k = (es.take k).zip (evm.take k) from List.take_zipWith]
+  rw [List.filter_eq_self.2]
+  · exact List.map_fst_zip (by simp [List.length_take, hl])
+  · intro x hx
+    exact List.all_eq_true.1 htk x.2 (List.of_mem_zip hx).2
+
 end mvcc
 
+-- The filtering of etcd-io/etcd#22698 (two loops, a slice made only on a drop) outgrows the default.
+set_option maxHeartbeats 800000 in
 theorem mvcc.watcher.send.wp_proof (hVerify : verify.Verify.spec (GF := GF) (hG := hG)) :
     mvcc.watcher.send.spec (GF := GF) (hG := hG) := by
   intro γ w γw r fcs ch qc ql evsw d wr es evm dq cs qa nl CS
@@ -112,208 +131,377 @@ theorem mvcc.watcher.send.wp_proof (hVerify : verify.Verify.spec (GF := GF) (hG 
     isplit
     · iintro H; iexact H
     · iintro H; imodintro; iexact H
-  · wp_apply (wp_slice_make3 (V := Loc) (W64 0) wr.Events'.len (by constructor <;> word))
-      as %ne0 ⟨Hne0, Hcap0, -⟩
-    rename_i igo
-    irename : (igo ↦ zero_val w64 : IProp GF) => Higo
-    ihave IH : iprop(∃ (n k : w64) (nev : GoSlice),
-        "i" ∷ i_ptr ↦ n ∗ "Higo" ∷ igo ↦ k ∗ "ne" ∷ ne_ptr ↦ nev ∗
-        "Hne" ∷ nev ↦* ((mvcc.keptPairs fs es evm (sint.nat n)).map Prod.fst) ∗
-        "Hcap" ∷ ownSliceCap Loc nev (DFrac.own 1) ∗
-        "w" ∷ w_ptr ↦ w ∗ "wr" ∷ wr_ptr ↦ wr ∗ "Hsl" ∷ wr.Events' ↦*{dq} es ∗
-        "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z wr.Events'.len⌝) $$ [i Higo ne Hne0 Hcap0 w wr Hsl]
-    · iexists W64 0, _, ne0
-      simp only [named]
-      have h0 : mvcc.keptPairs fs es evm (sint.nat (W64 0)) = [] := by
-        unfold mvcc.keptPairs; rw [show sint.nat (W64 0) = 0 from rfl]; simp
-      rw [h0]
-      iframe
-      ipureintro; exact ⟨by decide, Hesl.2⟩
-    wp_for IH
-    wp_if_destruct
-    · have Hlt : sint.nat n < es.length := by have := Hesl.1; word
-      obtain ⟨en, Hen⟩ : ∃ en, es[sint.nat n]? = some en := ⟨_, List.getElem?_eq_getElem Hlt⟩
-      obtain ⟨evn, Hevn⟩ : ∃ evn, evm[sint.nat n]? = some evn :=
-        ⟨_, List.getElem?_eq_getElem (by rw [← Hlen]; exact Hlt)⟩
-      rw [ite_eq_left (show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z wr.Events'.len by constructor <;> word)]
-      wp_apply wp_load_slice_index wr.Events' (sint.Z n) es _ en Hn.1 $$ [Hsl] as Hsl
-      · iframe Hsl; ipureintro; exact Hen
-      have hzip : (es.zip evm)[sint.nat n]? = some (en, evn) := by
-        rw [List.getElem?_zip_eq_some]; exact ⟨Hen, Hevn⟩
-      ihave #He : mvcc.evRd en evn $$ []
-      · iapply (BigSepL.bigSepL_lookup hzip) $$ Hes
-      wp_join iprop(∃ (b : Bool), "filtered" ∷ filtered_ptr ↦ b ∗ "Hsl" ∷ wr.Events' ↦*{dq} es ∗
-          "wr" ∷ wr_ptr ↦ wr ∗ "Higo" ∷ igo ↦ n ∗
-          "%Hb" ∷ ⌜b = !(fs.all (fun p => !p evn))⌝) at next with [filtered filter i Hsl wr Higo]
-        as ⟨%b, filtered, Hsl, wr, Higo, %Hb⟩
-      · ihave IH2 : iprop(∃ (j : w64) (fv : GoFunc), "i" ∷ i_ptr ↦ j ∗ "filter" ∷ filter_ptr ↦ fv ∗
-            "filtered" ∷ filtered_ptr ↦ false ∗ "Hsl" ∷ wr.Events' ↦*{dq} es ∗
-            "wr" ∷ wr_ptr ↦ wr ∗ "Higo" ∷ igo ↦ n ∗
-            "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z fcs.len ∧
-              (fs.take (sint.nat j)).all (fun p => !p evn) = true⌝) $$ [filtered filter i Hsl wr Higo]
-        · iexists W64 0, _
-          simp only [named]
-          iframe
-          ipureintro; refine ⟨by decide, Hfcsl.2, ?_⟩
-          rw [show sint.nat (W64 0) = 0 from rfl]; rfl
-        wp_for IH2
-        wp_if_destruct
-        · have Hjl : sint.nat j < fps.length := by have := Hfcsl.1; word
-          obtain ⟨fv, Hfv⟩ : ∃ fv, fps[sint.nat j]? = some fv := ⟨_, List.getElem?_eq_getElem Hjl⟩
-          obtain ⟨p, Hp⟩ : ∃ p, fs[sint.nat j]? = some p :=
-            ⟨_, List.getElem?_eq_getElem (by rw [← Hfpl]; exact Hjl)⟩
-          rw [ite_eq_left (show 0 ≤ sint.Z j ∧ sint.Z j < sint.Z fcs.len by constructor <;> word)]
-          wp_apply wp_load_slice_index fcs (sint.Z j) fps DFrac.discard fv Hj.1 $$ [] as -
-          · iframe Hfps; ipureintro; exact Hfv
-          rw [ite_eq_left (show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z wr.Events'.len by constructor <;> word)]
-          wp_apply wp_load_slice_index wr.Events' (sint.Z n) es _ en Hn.1 $$ [Hsl] as Hsl
-          · iframe Hsl; ipureintro; exact Hen
-          have hfz : (fps.zip fs)[sint.nat j]? = some (fv, p) := by
-            rw [List.getElem?_zip_eq_some]; exact ⟨Hfv, Hp⟩
-          ihave #Hf : mvcc.filterSpec fv p $$ []
-          · iapply (BigSepL.bigSepL_lookup hfz) $$ Hfsp
-          iunfold mvcc.filterSpec at Hf
-          wp_apply Hf $$ [] as %bf %Hbf
-          · iexact He
-          wp_if_destruct
-          · have hpe : p evn = false := by simp_all
-            try wp_auto
-            wp_for_post
-            iframe
-            iexists j + W64 1, fv
-            simp only [named]
-            iframe
-            ipureintro
-            refine ⟨by word, by word, ?_⟩
-            rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, List.take_add_one, Hp]
-            simp [Hj.2.2, hpe]
-          · have hpe : p evn = true := by simp_all
-            try wp_auto
-            wp_for_post
-            isplitr
-            · ipureintro; rfl
-            iexists true
-            iframe
-            ipureintro
-            have hall : (fs.all fun p => !p evn) = false :=
-              List.all_eq_false.2 ⟨p, List.mem_of_getElem? Hp, by simp [hpe]⟩
-            rw [hall]; rfl
-        · isplitr
-          · itrivial
-          iexists false
-          iframe
-          ipureintro
-          have htk : fs.take (sint.nat j) = fs := List.take_of_length_le (by
-            rw [← Hfpl, Hfcsl.1]; word)
-          rw [htk] at Hj
-          rw [Hj.2.2]; rfl
-      subst Hb
-      by_cases hk : (fs.all fun p => !p evn) = true
-      · rw [hk]
-        wp_auto
+  · -- etcd-io/etcd#22698: find the first event a filter drops; a new slice only if there is one
+    rename_i iu
+    irename : (iu ↦ zero_val w64 : IProp GF) => Hiu
+    wp_join iprop(∃ (ff : w64), "firstFiltered" ∷ firstFiltered_ptr ↦ ff ∗ "w" ∷ w_ptr ↦ w ∗
+        "wr" ∷ wr_ptr ↦ wr ∗ "Hsl" ∷ wr.Events' ↦*{dq} es ∗
+        "%Hff" ∷ ⌜(ff = W64 (-1) ∧ evm.all (fun e => fs.all fun p => !p e) = true) ∨
+          (0 ≤ sint.Z ff ∧ sint.Z ff < sint.Z wr.Events'.len ∧
+            (evm.take (sint.nat ff)).all (fun e => fs.all fun p => !p e) = true ∧
+            ∃ e, evm[sint.nat ff]? = some e ∧ (fs.all fun p => !p e) = false)⌝) at next
+      with [i Hiu ev firstFiltered w wr Hsl] as ⟨%ff, firstFiltered, w, wr, Hsl, %Hff⟩
+    · ihave IH : iprop(∃ (n k : w64) (evv : Loc),
+          "i" ∷ i_ptr ↦ n ∗ "Hiu" ∷ iu ↦ k ∗ "ev" ∷ ev_ptr ↦ evv ∗
+          "firstFiltered" ∷ firstFiltered_ptr ↦ W64 (-1) ∗
+          "w" ∷ w_ptr ↦ w ∗ "wr" ∷ wr_ptr ↦ wr ∗ "Hsl" ∷ wr.Events' ↦*{dq} es ∗
+          "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z wr.Events'.len ∧
+            (evm.take (sint.nat n)).all (fun e => fs.all fun p => !p e) = true⌝)
+          $$ [i Hiu ev firstFiltered w wr Hsl]
+      · iexists W64 0, _, _
+        simp only [named]
+        iframe
+        ipureintro; exact ⟨by decide, Hesl.2, by rw [show sint.nat (W64 0) = 0 from rfl]; rfl⟩
+      wp_for IH
+      wp_if_destruct
+      · have Hlt : sint.nat n < es.length := by have := Hesl.1; word
+        obtain ⟨en, Hen⟩ : ∃ en, es[sint.nat n]? = some en := ⟨_, List.getElem?_eq_getElem Hlt⟩
+        obtain ⟨evn, Hevn⟩ : ∃ evn, evm[sint.nat n]? = some evn :=
+          ⟨_, List.getElem?_eq_getElem (by rw [← Hlen]; exact Hlt)⟩
         rw [ite_eq_left (show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z wr.Events'.len by constructor <;> word)]
         wp_apply wp_load_slice_index wr.Events' (sint.Z n) es _ en Hn.1 $$ [Hsl] as Hsl
         · iframe Hsl; ipureintro; exact Hen
-        wp_apply wp_slice_literal (l := [en])
-        isplitr
-        · ipureintro; rfl
-        iintro %lit ⟨Hlit, -⟩
-        wp_auto
-        wp_apply wp_slice_append $$ [$Hne $Hcap $Hlit] as %s' ⟨Hne, Hcap, -⟩
-        try wp_auto
-        wp_for_post
-        iframe
-        iexists n + W64 1, n, s'
-        simp only [named]
-        rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word,
-          mvcc.keptPairs_succ fs es evm _ en evn Hen Hevn, hk]
-        simp only [↓reduceIte, List.map_append, List.map_cons, List.map_nil]
-        iframe
-        ipureintro; constructor <;> word
-      · have hk' : (fs.all fun p => !p evn) = false := by simpa using hk
-        rw [hk']
-        try wp_auto
-        wp_for_post
-        iframe
-        iexists n + W64 1, n, nev
-        simp only [named]
-        rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word,
-          mvcc.keptPairs_succ fs es evm _ en evn Hen Hevn, hk']
-        simp only [Bool.false_eq_true, ↓reduceIte, List.append_nil]
-        iframe
-        ipureintro; constructor <;> word
-    · have hnl : es.length ≤ sint.nat n := by have := Hesl.1; word
-      rw [mvcc.keptPairs_all fs es evm _ Hlen hnl]
-      isplitr
-      · itrivial
-      iexists nev, ((es.zip evm).filter (fun x => fs.all (fun p => !p x.2))).map Prod.fst,
-        DFrac.own 1
-      simp only [named]
-      iframe w wr Hne
-      have hz : (((es.zip evm).filter (fun x => fs.all (fun p => !p x.2))).map Prod.fst).zip
-          (mvcc.filtered fs evm) = (es.zip evm).filter (fun x => fs.all (fun p => !p x.2)) := by
-        rw [← mvcc.keptPairs_snd fs es evm Hlen, ← List.unzip_fst, ← List.unzip_snd, List.zip_unzip]
-      rw [hz]
-      isplitr
-      · iapply mvcc.bigSepL_filter_drop $$ Hes
-      isplitr
-      · ipureintro
-        rw [← mvcc.keptPairs_snd fs es evm Hlen, List.length_map, List.length_map]
-      isplitr
-      · ipureintro; rfl
-      isplit
-      · iintro -; iexact Hsl
-      · iintro -
-        imod ownSlice_persist $$ Hsl with #Hsl
-        imodintro
-        iexact Hsl
-  wp_apply (hVerify _ _ iprop(w_ptr ↦ w ∗ wr_ptr ↦ { wr with Events' := evs2 } ∗
-      evs2 ↦*{dq2} es2)) $$ [w wr Hsl2] as ⟨w, wr, Hsl2⟩
-  · iframe w wr Hsl2
-    ileft
-    iintro ⟨w, wr, Hsl2⟩
-    ihave %Hsl2l := ownSlice_len $$ Hsl2
-    wp_auto
-    wp_if_destruct
-    · have Hsp : 0 < sint.Z r.startRev := by simpa using Hif
-      ihave IH : iprop(∃ (n : w64) (evv : Loc), "i" ∷ i_ptr ↦ n ∗ "ev" ∷ ev_ptr ↦ evv ∗
-          "w" ∷ w_ptr ↦ w ∗ "wr" ∷ wr_ptr ↦ { wr with Events' := evs2 } ∗
-          "Hsl2" ∷ evs2 ↦*{dq2} es2 ∗
-          "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z evs2.len⌝) $$ [i ev w wr Hsl2]
-      · iexists W64 0, _
-        simp only [named]
-        iframe
-        ipureintro; exact ⟨by decide, Hsl2l.2⟩
-      wp_for IH
-      wp_if_destruct
-      · have Hlt : sint.nat n < es2.length := by have := Hsl2l.1; word
-        obtain ⟨en, Hen⟩ : ∃ en, es2[sint.nat n]? = some en := ⟨_, List.getElem?_eq_getElem Hlt⟩
-        obtain ⟨evn, Hevn⟩ : ∃ evn, (mvcc.filtered fs evm)[sint.nat n]? = some evn :=
-          ⟨_, List.getElem?_eq_getElem (by rw [← Hl2]; exact Hlt)⟩
-        rw [ite_eq_left (show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z evs2.len by constructor <;> word)]
-        wp_apply wp_load_slice_index evs2 (sint.Z n) es2 _ en Hn.1 $$ [Hsl2] as Hsl2
-        · iframe Hsl2; ipureintro; exact Hen
-        have hzip : (es2.zip (mvcc.filtered fs evm))[sint.nat n]? = some (en, evn) := by
+        have hzip : (es.zip evm)[sint.nat n]? = some (en, evn) := by
           rw [List.getElem?_zip_eq_some]; exact ⟨Hen, Hevn⟩
         ihave #He : mvcc.evRd en evn $$ []
-        · iapply (BigSepL.bigSepL_lookup hzip) $$ Hes2
-        icases mvcc.evRd_modRev en evn $$ He with ⟨%p, #HK, #HM⟩
-        have hge := Hstart Hsp evn (mvcc.mem_filtered (List.mem_of_getElem? Hevn))
-        wp_auto
-        rw [_root_.decide_eq_false (show ¬ sint.Z evn.kv.modRev < sint.Z r.startRev by omega)]
-        wp_auto
-        wp_for_post
+        · iapply (BigSepL.bigSepL_lookup hzip) $$ Hes
+        wp_join iprop(∃ (b : Bool), "firstFiltered" ∷ firstFiltered_ptr ↦ (if b then n else W64 (-1)) ∗
+            "ev" ∷ ev_ptr ↦ en ∗ "Hiu" ∷ iu ↦ n ∗
+            "%Hb" ∷ ⌜b = !(fs.all (fun p => !p evn))⌝) at next with [firstFiltered filter i ev Hiu]
+          as ⟨%b, firstFiltered, ev, Hiu, %Hb⟩
+        · ihave IH2 : iprop(∃ (j : w64) (fv : GoFunc), "i" ∷ i_ptr ↦ j ∗ "filter" ∷ filter_ptr ↦ fv ∗
+              "firstFiltered" ∷ firstFiltered_ptr ↦ W64 (-1) ∗ "ev" ∷ ev_ptr ↦ en ∗ "Hiu" ∷ iu ↦ n ∗
+              "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z fcs.len ∧
+                (fs.take (sint.nat j)).all (fun p => !p evn) = true⌝) $$ [firstFiltered filter i ev Hiu]
+          · iexists W64 0, _
+            simp only [named]
+            iframe
+            ipureintro; refine ⟨by decide, Hfcsl.2, ?_⟩
+            rw [show sint.nat (W64 0) = 0 from rfl]; rfl
+          wp_for IH2
+          wp_if_destruct
+          · have Hjl : sint.nat j < fps.length := by have := Hfcsl.1; word
+            obtain ⟨fv, Hfv⟩ : ∃ fv, fps[sint.nat j]? = some fv := ⟨_, List.getElem?_eq_getElem Hjl⟩
+            obtain ⟨p, Hp⟩ : ∃ p, fs[sint.nat j]? = some p :=
+              ⟨_, List.getElem?_eq_getElem (by rw [← Hfpl]; exact Hjl)⟩
+            rw [ite_eq_left (show 0 ≤ sint.Z j ∧ sint.Z j < sint.Z fcs.len by constructor <;> word)]
+            wp_apply wp_load_slice_index fcs (sint.Z j) fps DFrac.discard fv Hj.1 $$ [] as -
+            · iframe Hfps; ipureintro; exact Hfv
+            have hfz : (fps.zip fs)[sint.nat j]? = some (fv, p) := by
+              rw [List.getElem?_zip_eq_some]; exact ⟨Hfv, Hp⟩
+            ihave #Hf : mvcc.filterSpec fv p $$ []
+            · iapply (BigSepL.bigSepL_lookup hfz) $$ Hfsp
+            iunfold mvcc.filterSpec at Hf
+            wp_apply Hf $$ [] as %bf %Hbf
+            · iexact He
+            wp_if_destruct
+            · have hpe : p evn = false := by simp_all
+              try wp_auto
+              wp_for_post
+              iframe
+              iexists j + W64 1, fv
+              simp only [named]
+              iframe
+              ipureintro
+              refine ⟨by word, by word, ?_⟩
+              rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, List.take_add_one, Hp]
+              simp [Hj.2.2, hpe]
+            · have hpe : p evn = true := by simp_all
+              try wp_auto
+              wp_for_post
+              isplitr
+              · ipureintro; rfl
+              iexists true
+              simp only [↓reduceIte]
+              iframe
+              ipureintro
+              have hall : (fs.all fun p => !p evn) = false :=
+                List.all_eq_false.2 ⟨p, List.mem_of_getElem? Hp, by simp [hpe]⟩
+              rw [hall]; rfl
+          · isplitr
+            · itrivial
+            iexists false
+            simp only [Bool.false_eq_true, ↓reduceIte]
+            iframe
+            ipureintro
+            have htk : fs.take (sint.nat j) = fs := List.take_of_length_le (by
+              rw [← Hfpl, Hfcsl.1]; word)
+            rw [htk] at Hj
+            rw [Hj.2.2]; rfl
+        have hn1 : n ≠ W64 (-1) := by intro h; subst h; have := Hn.1; simp at this
+        subst Hb
+        by_cases hk : (fs.all fun p => !p evn) = true
+        · rw [hk]
+          simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+          try wp_auto
+          wp_for_post
+          iframe
+          iexists n + W64 1, n, en
+          simp only [named]
+          iframe
+          ipureintro
+          refine ⟨by word, by word, ?_⟩
+          rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word, List.take_add_one, Hevn]
+          simp [Hn.2.2, hk]
+        · have hk' : (fs.all fun p => !p evn) = false := by simpa using hk
+          rw [hk']
+          simp only [Bool.not_false, ↓reduceIte]
+          rw [decide_eq_false hn1]
+          try wp_auto
+          wp_for_post
+          isplitr
+          · ipureintro; rfl
+          iexists n
+          iframe
+          ipureintro
+          right
+          exact ⟨Hn.1, by word, Hn.2.2, evn, Hevn, hk'⟩
+      · isplitr
+        · itrivial
+        iexists W64 (-1)
         iframe
-        iexists n + W64 1, en
+        ipureintro
+        left
+        refine ⟨rfl, ?_⟩
+        have htk : evm.take (sint.nat n) = evm := List.take_of_length_le (by
+          rw [← Hlen, Hesl.1]; word)
+        rw [htk] at Hn
+        exact Hn.2.2
+    rcases Hff with ⟨rfl, hall⟩ | ⟨hff0, hfflt, htk, e0, he0, hke0⟩
+    · -- nothing dropped: the response's own slice
+      have hall' : ∀ x ∈ evm, (fs.all fun p => !p x) = true := List.all_eq_true.1 hall
+      have hfe : mvcc.filtered fs evm = evm := List.filter_eq_self.2 hall'
+      rw [decide_eq_true rfl]
+      wp_auto
+      isplitr
+      · ipureintro; rfl
+      iexists wr.Events', es, dq
+      rw [hfe]
+      iframe Hsl Hes w
+      isplitl [wr]
+      · iexact wr
+      isplitr
+      · ipureintro; exact Hlen
+      isplitr
+      · ipureintro
+        exact (List.filter_eq_self.2 (fun x hx => hall' x.2 (List.of_mem_zip hx).2)).symm
+      isplit
+      · iintro H; iexact H
+      · iintro H; imodintro; iexact H
+    · have hne1 : ff ≠ W64 (-1) := by intro h; subst h; simp at hff0
+      have hffl : sint.nat ff < evm.length := by rw [← Hlen, Hesl.1]; word
+      rw [decide_eq_false hne1]
+      wp_auto
+      wp_apply (wp_slice_make3 (V := Loc) (W64 0) (wr.Events'.len - W64 1) (by constructor <;> word))
+        as %ne0 ⟨Hne0, Hcap0, -⟩
+      ihave %Hwf := ownSlice_wf $$ Hsl
+      have hsb : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z ff ∧ sint.Z ff ≤ sint.Z wr.Events'.len :=
+        ⟨by decide, hff0, by word⟩
+      rw [ite_eq_left (show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z ff ∧
+        sint.Z ff ≤ sint.Z wr.Events'.cap from ⟨by decide, hff0, by word⟩)]
+      icases (ownSlice_slice (W64 0) ff wr.Events' dq es hsb).1 $$ Hsl with ⟨Hs1, Hs2, Hs3⟩
+      wp_apply wp_slice_append $$ [$Hne0 $Hcap0 $Hs2] as %ne1 ⟨Hne, Hcap, Hs2⟩
+      ihave Hsl : wr.Events' ↦*{dq} es $$ [Hs1 Hs2 Hs3]
+      · iapply (ownSlice_slice (W64 0) ff wr.Events' dq es hsb).2
+        simp only [show sint.nat (W64 0) = 0 from rfl]
+        iframe
+      have hstart : (mvcc.keptPairs fs es evm (sint.nat (ff + W64 1))).map Prod.fst =
+          List.replicate 0 (zero_val Loc) ++ subslice 0 (sint.nat ff) es := by
+        rw [show sint.nat (ff + W64 1) = sint.nat ff + 1 by word,
+          mvcc.keptPairs_skip fs es evm _ Hlen hffl htk e0 he0 hke0]
+        simp [subslice]
+      ihave IH : iprop(∃ (n : w64) (nev : GoSlice),
+          "i" ∷ i_ptr ↦ n ∗ "ne" ∷ ne_ptr ↦ nev ∗
+          "Hne" ∷ nev ↦* ((mvcc.keptPairs fs es evm (sint.nat n)).map Prod.fst) ∗
+          "Hcap" ∷ ownSliceCap Loc nev (DFrac.own 1) ∗
+          "w" ∷ w_ptr ↦ w ∗ "wr" ∷ wr_ptr ↦ wr ∗ "Hsl" ∷ wr.Events' ↦*{dq} es ∗
+          "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z wr.Events'.len⌝) $$ [i ne Hne Hcap w wr Hsl]
+      · iexists ff + W64 1, ne1
         simp only [named]
+        rw [hstart]
         iframe
         ipureintro; constructor <;> word
+      wp_for IH
+      wp_if_destruct
+      · have Hlt : sint.nat n < es.length := by have := Hesl.1; word
+        obtain ⟨en, Hen⟩ : ∃ en, es[sint.nat n]? = some en := ⟨_, List.getElem?_eq_getElem Hlt⟩
+        obtain ⟨evn, Hevn⟩ : ∃ evn, evm[sint.nat n]? = some evn :=
+          ⟨_, List.getElem?_eq_getElem (by rw [← Hlen]; exact Hlt)⟩
+        rw [ite_eq_left (show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z wr.Events'.len by constructor <;> word)]
+        wp_apply wp_load_slice_index wr.Events' (sint.Z n) es _ en Hn.1 $$ [Hsl] as Hsl
+        · iframe Hsl; ipureintro; exact Hen
+        have hzip : (es.zip evm)[sint.nat n]? = some (en, evn) := by
+          rw [List.getElem?_zip_eq_some]; exact ⟨Hen, Hevn⟩
+        ihave #He : mvcc.evRd en evn $$ []
+        · iapply (BigSepL.bigSepL_lookup hzip) $$ Hes
+        wp_join iprop(∃ (b : Bool), "filtered" ∷ filtered_ptr ↦ b ∗ "ev" ∷ ev_ptr ↦ en ∗
+            "%Hb" ∷ ⌜b = !(fs.all (fun p => !p evn))⌝) at next with [filtered filter i ev]
+          as ⟨%b, filtered, ev, %Hb⟩
+        · ihave IH2 : iprop(∃ (j : w64) (fv : GoFunc), "i" ∷ i_ptr ↦ j ∗ "filter" ∷ filter_ptr ↦ fv ∗
+              "filtered" ∷ filtered_ptr ↦ false ∗ "ev" ∷ ev_ptr ↦ en ∗
+              "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z fcs.len ∧
+                (fs.take (sint.nat j)).all (fun p => !p evn) = true⌝) $$ [filtered filter i ev]
+          · iexists W64 0, _
+            simp only [named]
+            iframe
+            ipureintro; refine ⟨by decide, Hfcsl.2, ?_⟩
+            rw [show sint.nat (W64 0) = 0 from rfl]; rfl
+          wp_for IH2
+          wp_if_destruct
+          · have Hjl : sint.nat j < fps.length := by have := Hfcsl.1; word
+            obtain ⟨fv, Hfv⟩ : ∃ fv, fps[sint.nat j]? = some fv := ⟨_, List.getElem?_eq_getElem Hjl⟩
+            obtain ⟨p, Hp⟩ : ∃ p, fs[sint.nat j]? = some p :=
+              ⟨_, List.getElem?_eq_getElem (by rw [← Hfpl]; exact Hjl)⟩
+            rw [ite_eq_left (show 0 ≤ sint.Z j ∧ sint.Z j < sint.Z fcs.len by constructor <;> word)]
+            wp_apply wp_load_slice_index fcs (sint.Z j) fps DFrac.discard fv Hj.1 $$ [] as -
+            · iframe Hfps; ipureintro; exact Hfv
+            have hfz : (fps.zip fs)[sint.nat j]? = some (fv, p) := by
+              rw [List.getElem?_zip_eq_some]; exact ⟨Hfv, Hp⟩
+            ihave #Hf : mvcc.filterSpec fv p $$ []
+            · iapply (BigSepL.bigSepL_lookup hfz) $$ Hfsp
+            iunfold mvcc.filterSpec at Hf
+            wp_apply Hf $$ [] as %bf %Hbf
+            · iexact He
+            wp_if_destruct
+            · have hpe : p evn = false := by simp_all
+              try wp_auto
+              wp_for_post
+              iframe
+              iexists j + W64 1, fv
+              simp only [named]
+              iframe
+              ipureintro
+              refine ⟨by word, by word, ?_⟩
+              rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, List.take_add_one, Hp]
+              simp [Hj.2.2, hpe]
+            · have hpe : p evn = true := by simp_all
+              try wp_auto
+              wp_for_post
+              isplitr
+              · ipureintro; rfl
+              iexists true
+              iframe
+              ipureintro
+              have hall : (fs.all fun p => !p evn) = false :=
+                List.all_eq_false.2 ⟨p, List.mem_of_getElem? Hp, by simp [hpe]⟩
+              rw [hall]; rfl
+          · isplitr
+            · itrivial
+            iexists false
+            iframe
+            ipureintro
+            have htk : fs.take (sint.nat j) = fs := List.take_of_length_le (by
+              rw [← Hfpl, Hfcsl.1]; word)
+            rw [htk] at Hj
+            rw [Hj.2.2]; rfl
+        subst Hb
+        by_cases hk : (fs.all fun p => !p evn) = true
+        · rw [hk]
+          wp_auto
+          wp_apply wp_slice_literal (l := [en])
+          isplitr
+          · ipureintro; rfl
+          iintro %lit ⟨Hlit, -⟩
+          wp_auto
+          wp_apply wp_slice_append $$ [$Hne $Hcap $Hlit] as %s' ⟨Hne, Hcap, -⟩
+          try wp_auto
+          wp_for_post
+          iframe
+          iexists n + W64 1, s'
+          simp only [named]
+          rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word,
+            mvcc.keptPairs_succ fs es evm _ en evn Hen Hevn, hk]
+          simp only [↓reduceIte, List.map_append, List.map_cons, List.map_nil]
+          iframe
+          ipureintro; constructor <;> word
+        · have hk' : (fs.all fun p => !p evn) = false := by simpa using hk
+          rw [hk']
+          try wp_auto
+          wp_for_post
+          iframe
+          iexists n + W64 1, nev
+          simp only [named]
+          rw [show sint.nat (n + W64 1) = sint.nat n + 1 by word,
+            mvcc.keptPairs_succ fs es evm _ en evn Hen Hevn, hk']
+          simp only [Bool.false_eq_true, ↓reduceIte, List.append_nil]
+          iframe
+          ipureintro; constructor <;> word
+      · have hnl : es.length ≤ sint.nat n := by have := Hesl.1; word
+        rw [mvcc.keptPairs_all fs es evm _ Hlen hnl]
+        isplitr
+        · itrivial
+        iexists nev, ((es.zip evm).filter (fun x => fs.all (fun p => !p x.2))).map Prod.fst,
+          DFrac.own 1
+        simp only [named]
+        iframe w wr Hne
+        have hz : (((es.zip evm).filter (fun x => fs.all (fun p => !p x.2))).map Prod.fst).zip
+            (mvcc.filtered fs evm) = (es.zip evm).filter (fun x => fs.all (fun p => !p x.2)) := by
+          rw [← mvcc.keptPairs_snd fs es evm Hlen, ← List.unzip_fst, ← List.unzip_snd, List.zip_unzip]
+        rw [hz]
+        isplitr
+        · iapply mvcc.bigSepL_filter_drop $$ Hes
+        isplitr
+        · ipureintro
+          rw [← mvcc.keptPairs_snd fs es evm Hlen, List.length_map, List.length_map]
+        isplitr
+        · ipureintro; rfl
+        isplit
+        · iintro -; iexact Hsl
+        · iintro -
+          imod ownSlice_persist $$ Hsl with #Hsl
+          imodintro
+          iexact Hsl
+  -- etcd-io/etcd#22698: `verify.Verify` only for a positive start revision
+  wp_join iprop(w_ptr ↦ w ∗ wr_ptr ↦ { wr with Events' := evs2 } ∗ evs2 ↦*{dq2} es2)
+    with [w wr Hsl2] as ⟨w, wr, Hsl2⟩
+  · wp_apply (hVerify _ _ iprop(w_ptr ↦ w ∗ wr_ptr ↦ { wr with Events' := evs2 } ∗
+        evs2 ↦*{dq2} es2)) $$ [w wr Hsl2] as ⟨w, wr, Hsl2⟩
+    · iframe w wr Hsl2
+      ileft
+      iintro ⟨w, wr, Hsl2⟩
+      ihave %Hsl2l := ownSlice_len $$ Hsl2
+      wp_auto
+      wp_if_destruct
+      · have Hsp : 0 < sint.Z r.startRev := by simpa using Hif
+        ihave IH : iprop(∃ (n : w64) (evv : Loc), "i" ∷ i_ptr ↦ n ∗ "ev" ∷ ev_ptr ↦ evv ∗
+            "w" ∷ w_ptr ↦ w ∗ "wr" ∷ wr_ptr ↦ { wr with Events' := evs2 } ∗
+            "Hsl2" ∷ evs2 ↦*{dq2} es2 ∗
+            "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z evs2.len⌝) $$ [i ev w wr Hsl2]
+        · iexists W64 0, _
+          simp only [named]
+          iframe
+          ipureintro; exact ⟨by decide, Hsl2l.2⟩
+        wp_for IH
+        wp_if_destruct
+        · have Hlt : sint.nat n < es2.length := by have := Hsl2l.1; word
+          obtain ⟨en, Hen⟩ : ∃ en, es2[sint.nat n]? = some en := ⟨_, List.getElem?_eq_getElem Hlt⟩
+          obtain ⟨evn, Hevn⟩ : ∃ evn, (mvcc.filtered fs evm)[sint.nat n]? = some evn :=
+            ⟨_, List.getElem?_eq_getElem (by rw [← Hl2]; exact Hlt)⟩
+          rw [ite_eq_left (show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z evs2.len by constructor <;> word)]
+          wp_apply wp_load_slice_index evs2 (sint.Z n) es2 _ en Hn.1 $$ [Hsl2] as Hsl2
+          · iframe Hsl2; ipureintro; exact Hen
+          have hzip : (es2.zip (mvcc.filtered fs evm))[sint.nat n]? = some (en, evn) := by
+            rw [List.getElem?_zip_eq_some]; exact ⟨Hen, Hevn⟩
+          ihave #He : mvcc.evRd en evn $$ []
+          · iapply (BigSepL.bigSepL_lookup hzip) $$ Hes2
+          icases mvcc.evRd_modRev en evn $$ He with ⟨%p, #HK, #HM⟩
+          have hge := Hstart Hsp evn (mvcc.mem_filtered (List.mem_of_getElem? Hevn))
+          wp_auto
+          rw [_root_.decide_eq_false (show ¬ sint.Z evn.kv.modRev < sint.Z r.startRev by omega)]
+          wp_auto
+          wp_for_post
+          iframe
+          iexists n + W64 1, en
+          simp only [named]
+          iframe
+          ipureintro; constructor <;> word
+        · iexists _
+          iframe
+          ipureintro; rfl
       · iexists _
-        iframe
+        iframe w wr Hsl2
         ipureintro; rfl
-    · iexists _
-      iframe w wr Hsl2
-      ipureintro; rfl
+    wp_join_done
   ihave %Hsl2l := ownSlice_len $$ Hsl2
   have hev0 : (wr.Events'.len = W64 0) ↔ evm = [] := by
     constructor

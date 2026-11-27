@@ -9,7 +9,6 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.watcherGroup__size
 public import Perennial.Spec.time.NewTicker
 public import Perennial.Spec.time.Ticker__Stop
 public import Perennial.Spec.time.Ticker__Reset
-public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.resyncDelay
 public import Perennial.Proof.time
 
 @[expose] public section
@@ -35,7 +34,6 @@ theorem mvcc.watchableStore.syncWatchersLoop.wp_proof
     (hStop : time.Ticker.Stop.spec (GF := GF) (hG := hG))
     (hSize : mvcc.watcherGroup.size.spec (GF := GF) (hG := hG))
     (hSync : mvcc.watchableStore.syncWatchers.spec (GF := GF) (hG := hG))
-    (hDelay : mvcc.resyncDelay.spec (GF := GF) (hG := hG))
     (hReset : time.Ticker.Reset.spec (GF := GF) (hG := hG)) :
     mvcc.watchableStore.syncWatchersLoop.spec (GF := GF) (hG := hG) := by
   intro s st γ
@@ -94,9 +92,19 @@ theorem mvcc.watchableStore.syncWatchersLoop.wp_proof
     wp_join_done
   wp_apply +noauto time.wp_Since as %d -
   wp_auto_lc 2
-  wp_apply hDelay as %r %Hr
   wp_apply hReset $$ [$Ht]
-  · ipureintro; exact Hr.2
+  · ipureintro; decide
+  -- the PR's yield: `d := syncDuration`, `time.Millisecond` if not positive (etcd-io/etcd#22698)
+  wp_join iprop(s_ptr ↦ s ∗ delayTicker_ptr ↦ t) with [s delayTicker lastUnsyncedWatchers unsyncedWatchers syncDuration] as ⟨s, delayTicker⟩
+  · wp_if_destruct
+    · wp_if_destruct
+      · wp_apply hReset $$ [$Ht]
+        · ipureintro; decide
+        wp_join_done
+      · wp_apply hReset $$ [$Ht]
+        · ipureintro; word
+        wp_join_done
+    · wp_join_done
   wp_apply_core chan.wp_select_blocking
   iapply BigAndL.bigAndL_cons.2
   isplit
