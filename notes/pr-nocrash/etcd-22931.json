@@ -1,0 +1,6 @@
+{"pr": 22931, "outcome": "proved", "branch": "pr-nocrash/etcd-22931", "fork_branch": "pr-22931-nocrash-goose-lean",
+ "start_utc": "2026-11-27T16:41:27Z", "end_utc": "2026-11-27T17:10:00Z", "vm_builds": 3, "vm_build_seconds": 1252,
+ "lean_files_changed": 1, "lean_lines_added": 209, "lean_lines_removed": 136, "generated_lines_added": 16, "generated_lines_removed": 4,
+ "go_conflicts": 0, "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "spec_changes": [],
+ "functions_reproved": ["mvcc.storeTxnWrite.put"],
+ "summary": "put now reads the index at beginRev before the txn's first change; proof splits on len(changes) like deleteRange's, with a local lemma that the index answers at beginRev as at beginRev+1 when nothing is pending; spec unchanged; full build green, etcd-dist TCB unchanged."}

@@ -216,6 +216,159 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
     (try wp_auto)
   ))
 
+/-- Before the first change of the transaction, the index answers at `tw.beginRev` as at the
+pending revision `beginRev + 1`: no event is at the pending revision yet. -/
+private theorem kiGetVal_writer_nil (ilog : mvcc.Log) (k : GoString) (hne : ilog ≠ [])
+    (hwf : mvcc.LogWf' (ilog ++ [[]])) (hlen : ilog.length + 1 < 2 ^ 63)
+    (hcs : ∀ cs ∈ ilog, cs.length < 2 ^ 63) (e : GoInterface) (cs : w64) :
+    mvcc.kiGetVal (mvcc.kiOfKey (mvcc.evsOf (ilog ++ [[]])) k) (W64 ((ilog.length : Int) - 1)) e cs =
+      mvcc.kiGetVal (mvcc.kiOfKey (mvcc.evsOf (ilog ++ [[]])) k) (W64 (ilog.length : Int)) e cs := by
+  have hev : mvcc.evsOf (ilog ++ [[]]) = mvcc.evsOf ilog := by
+    rw [mvcc.evsOf_append]; simp [mvcc.evsOfRev]
+  have hlink := mvcc.keyLink_of_rev k ilog.reverse (by simp; omega)
+    (fun c hc => hcs c (List.mem_reverse.1 hc)) (by rw [List.reverse_reverse]; exact hwf.prefix)
+  rw [List.reverse_reverse] at hlink
+  have hpos := List.length_pos_iff.2 hne
+  have ha1 : mvcc.KiAbove (mvcc.kiOfKey (mvcc.evsOf ilog) k)
+      ⟨W64 ((ilog.length : Int) - 1), W64 0⟩ := by
+    intro x hx; have := hlink.revs x hx; simp only; word
+  have ha2 : mvcc.KiAbove (mvcc.kiOfKey (mvcc.evsOf ilog) k) ⟨W64 (ilog.length : Int), W64 0⟩ := by
+    intro x hx; have := hlink.revs x hx; simp only; word
+  unfold mvcc.kiGetVal
+  rw [hev, mvcc.kiGet_top hlink.wf ha1, mvcc.kiGet_top hlink.wf ha2]
+
+set_option hygiene false in
+/-- The rest of `put` after `tw.s.kvindex.Get(key, rrev)`, its answer that of the pending revision
+`rev` (in both branches of `rrev`: `tw.beginRev`, or one more when `tw.changes` is non-empty). -/
+local macro "put_tail" : tactic => `(tactic| (
+    cases hg : mvcc.kiGet (mvcc.kiOfKey (mvcc.evsOf (ilog ++ [pend])) k) (W64 (ilog.length : Int)) with
+    | some a =>
+      obtain ⟨m, c, ver⟩ := a
+      simp only [mvcc.kiGetVal, hg]
+      (try wp_auto)
+      -- `err == nil`: the key exists (resolved by `wp_auto`)
+      -- `oldLease = tw.s.le.GetLease(lease.LeaseItem{Key: string(key)})`
+      wp_apply (wp_bytes_to_string key k DFrac.discard) $$ [$(frameH `Hkey)] as -
+      (try wp_auto)
+      iunfold lease.lessorRdOf at Hlrd
+      icases Hlrd with ⟨%lpr, #Hpinr, Hrd⟩
+      ihave %Hlpeq := lease.lessorPin_agree γ.leases lp lpr $$ [$(frameH `Hpin) $(frameH `Hpinr)]
+      subst Hlpeq
+      wp_apply HGetL $$ %({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) %L
+        %(mvcc.pendItems ilog pend) %w [$(frameH `Hrd) $(frameH `Hown)] as ⟨Hrd, Hown⟩
+      generalize hold : ((mvcc.findKey k (mvcc.applyChanges (W64 ilog.length) (mvcc.stateAfter ilog)
+        pend)).bind mvcc.kvLease).getD (W64 0) = oldL
+      have hIk := mvcc.leaseItemsOf_getD (mvcc.applyChanges (W64 ilog.length) (mvcc.stateAfter ilog)
+        pend) ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) oldL hold
+      have hsame : oldL = leaseID →
+          mvcc.pendItems ilog (pend ++ [.put k v leaseID]) = mvcc.pendItems ilog pend :=
+        fun h => mvcc.pendItems_put ilog pend k v leaseID _ (fun _ _ => rfl) (by rw [hIk, h])
+      ihave Hlrd : lease.lessorRdOf γ.leases $$ [Hrd]
+      · iunfold lease.lessorRdOf; iexists lp; iframe Hpin Hrd
+      (try wp_auto)
+      wp_apply (hStep trace te _ slice.nil) $$ [Htrc] as Htrc
+      · iframe #; iframe Htrc; iapply traceutil.ownFields_nil
+      (try wp_auto)
+      tw_write c (ver + W64 1)
+      have hneq : oldL ≠ leaseID := fun h => by subst h; first | exact Hif rfl | simp at Hif
+      -- `if oldLease != lease.NoLease { Detach }`: the first goal is `oldLease == NoLease`
+      wp_if_destruct
+      · (try wp_auto)
+        have hIk' : (mvcc.pendItems ilog pend).lookup
+            ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) ≠ some leaseID := by
+          rw [hIk]; simp
+        have hJnone : (mvcc.pendItems ilog pend).lookup
+            ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) = none := by
+          rw [hIk]; simp
+        have hJoff : ∀ it : go_etcd_io.etcd.server.v3.lease.LeaseItem, it.Key' ≠ k →
+            (mvcc.pendItems ilog pend).lookup it = (mvcc.pendItems ilog pend).lookup it :=
+          fun _ _ => rfl
+        clear Hif
+        -- `if leaseID != lease.NoLease { Attach }`: the first goal is `leaseID == NoLease`
+        wp_if_destruct
+        · (try wp_auto)
+          tw_noattach (mvcc.pendItems ilog pend)
+        · (try wp_auto)
+          tw_attach (mvcc.pendItems ilog pend)
+      · (try wp_auto)
+        have ho0 : oldL ≠ W64 0 := fun h => by subst h; first | exact Hif rfl | simp at Hif
+        -- `tw.s.le == nil` is false (resolved by `wp_auto`)
+        wp_apply (wp_bytes_to_string key k DFrac.discard) $$ [$(frameH `Hkey)] as -
+        (try wp_auto)
+        wp_apply wp_slice_literal
+        isplitr
+        · ipureintro; rfl
+        iintro %items ⟨Hitems, -⟩
+        (try wp_auto)
+        have hIk' : (mvcc.pendItems ilog pend).lookup
+            ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) ≠ some leaseID := by
+          rw [hIk, if_neg ho0]; intro h; exact hneq (Option.some.inj h)
+        wp_apply HDetach $$ %oldL %_ %_ %(DFrac.own 1) %L %(mvcc.pendItems ilog pend) %w
+          [$(frameH `Hown) $(frameH `Hitems)] as ⟨Hown, -⟩
+        · ipureintro
+          refine ⟨?_, List.cons_ne_nil _ _, ?_⟩
+          · refine lease.winStep_pre Hwm (fun it hit => ?_)
+            by_cases hk : it.Key' = k
+            · have hit' : it = ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) := by
+                cases it; simp at hk; subst hk; rfl
+              subst hit'
+              rw [mvcc.pendItems_put_lookup, if_pos rfl, hIk, if_neg ho0]
+              split
+              · simp
+              · intro h; exact hneq (Option.some.inj h)
+            · exfalso; apply hit
+              rw [lease.deleteAll_lookup, if_neg (by
+                intro hm; rw [List.mem_singleton] at hm; exact hk (by rw [hm]))]
+          intro it hit
+          rw [List.mem_singleton] at hit; subst hit
+          rw [hIk, if_neg ho0]
+        (try wp_auto)
+        -- `if err != nil { Error }`: not taken (resolved by `wp_auto`)
+        have hJnone : (lease.deleteAll (mvcc.pendItems ilog pend)
+            [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)]).lookup
+            ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) = none := by
+          rw [lease.deleteAll_lookup, if_pos (List.mem_singleton_self _)]
+        have hJoff : ∀ it : go_etcd_io.etcd.server.v3.lease.LeaseItem, it.Key' ≠ k →
+            (lease.deleteAll (mvcc.pendItems ilog pend)
+              [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)]).lookup it =
+            (mvcc.pendItems ilog pend).lookup it := fun it hit => by
+          rw [lease.deleteAll_lookup, if_neg (by
+            intro hm; rw [List.mem_singleton] at hm; exact hit (by rw [hm]))]
+        clear Hif
+        -- `if leaseID != lease.NoLease { Attach }`: the first goal is `leaseID == NoLease`
+        wp_if_destruct
+        · (try wp_auto)
+          tw_noattach (lease.deleteAll (mvcc.pendItems ilog pend)
+            [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)])
+        · (try wp_auto)
+          tw_attach (lease.deleteAll (mvcc.pendItems ilog pend)
+            [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)])
+    | none =>
+      simp only [mvcc.kiGetVal, hg]
+      (try wp_auto)
+      -- `err == nil` fails: `oldLease` stays `NoLease` (resolved by `wp_auto`); the key has no
+      -- entry in the item map
+      have hJnone := mvcc.pendItems_absent ilog pend k hwfL hlenL hcsL hg
+      have hJoff : ∀ it : go_etcd_io.etcd.server.v3.lease.LeaseItem, it.Key' ≠ k →
+          (mvcc.pendItems ilog pend).lookup it = (mvcc.pendItems ilog pend).lookup it :=
+        fun _ _ => rfl
+      have hsame : W64 0 = leaseID →
+          mvcc.pendItems ilog (pend ++ [.put k v leaseID]) = mvcc.pendItems ilog pend :=
+        fun h => mvcc.pendItems_put ilog pend k v leaseID _ (fun _ _ => rfl)
+          (by rw [hJnone, ← h, if_pos rfl])
+      tw_write (W64 ilog.length) (W64 0 + W64 1)
+      have hIk' : (mvcc.pendItems ilog pend).lookup
+          ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) ≠ some leaseID := by
+        rw [hJnone]; simp
+      -- `if oldLease != lease.NoLease { Detach }`: `oldLease` is `NoLease` (resolved by `wp_auto`)
+      -- `if leaseID != lease.NoLease { Attach }`: the first goal is `leaseID == NoLease`
+      wp_if_destruct
+      · (try wp_auto)
+        tw_noattach (mvcc.pendItems ilog pend)
+      · (try wp_auto)
+        tw_attach (mvcc.pendItems ilog pend)
+  ))
+
 set_option maxHeartbeats 400000 in
 theorem mvcc.storeTxnWrite.put.wp_proof
     (hGet : mvcc.treeIndex.Get.spec (GF := GF) (hG := hG))
@@ -287,146 +440,66 @@ theorem mvcc.storeTxnWrite.put.wp_proof
   have hkvm := mvcc.changeKv_put ilog pend k v leaseID hwfL hlenL hcsL
   (try wp_auto)
   (try rw [hrev])
-  -- `tw.s.kvindex.Get(key, rev)` by the writer
-  ihave Hkn : mvcc.idxKnows γ.idx (.writer ilog pend) $$ [Hw]
-  · rw [mvcc.idxKnows_writer]; iexact Hw
-  icases mvcc.muHeld_crev_idx s γ crev ti $$ Hmu with ⟨Hcu, Hidxf, Hmub⟩
-  (try wp_auto)
-  wp_apply (hGet ti γ.idx (.writer ilog pend) key k (W64 (ilog.length : Int)) e0 _ crev)
-    $$ [$HtiS $Hti $Hkn $Hkey $Herr $Hcu] as %cs ⟨Hti, Hw, Hcu, -⟩
-  · ipureintro; rw [mvcc.IdxKnow.log_writer]
-    have h : sint.Z (W64 (ilog.length : Int) : w64) = ilog.length := by
-      word
-    simp only [List.length_append, List.length_singleton]
-    refine ⟨⟨Hcrev.1, by have := Hcrev.2; omega⟩, by omega, by omega⟩
-  ihave Hmu := Hmub $$ Hcu Hidxf
-  rw [mvcc.idxKnows_writer, mvcc.IdxKnow.log_writer]
-  cases hg : mvcc.kiGet (mvcc.kiOfKey (mvcc.evsOf (ilog ++ [pend])) k) (W64 (ilog.length : Int)) with
-  | some a =>
-    obtain ⟨m, c, ver⟩ := a
-    simp only [mvcc.kiGetVal, hg]
+  -- `rrev := tw.beginRev; if len(tw.changes) > 0 { rrev++ }`
+  wp_if_destruct
+  · -- a change: the pending revision
+    have hpend : pend ≠ [] := by
+      intro h; subst h
+      rw [hcl] at Hif
+      simp at Hif
+    clear Hif
     (try wp_auto)
-    -- `err == nil`: the key exists (resolved by `wp_auto`)
-    -- `oldLease = tw.s.le.GetLease(lease.LeaseItem{Key: string(key)})`
-    wp_apply (wp_bytes_to_string key k DFrac.discard) $$ [$Hkey] as -
+    (try rw [hrev])
+    -- `tw.s.kvindex.Get(key, rrev)` by the writer
+    ihave Hkn : mvcc.idxKnows γ.idx (.writer ilog pend) $$ [Hw]
+    · rw [mvcc.idxKnows_writer]; iexact Hw
+    icases mvcc.muHeld_crev_idx s γ crev ti $$ Hmu with ⟨Hcu, Hidxf, Hmub⟩
     (try wp_auto)
-    iunfold lease.lessorRdOf at Hlrd
-    icases Hlrd with ⟨%lpr, #Hpinr, Hrd⟩
-    ihave %Hlpeq := lease.lessorPin_agree γ.leases lp lpr $$ [$Hpin $Hpinr]
-    subst Hlpeq
-    wp_apply HGetL $$ %({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) %L
-      %(mvcc.pendItems ilog pend) %w [$Hrd $Hown] as ⟨Hrd, Hown⟩
-    generalize hold : ((mvcc.findKey k (mvcc.applyChanges (W64 ilog.length) (mvcc.stateAfter ilog)
-      pend)).bind mvcc.kvLease).getD (W64 0) = oldL
-    have hIk := mvcc.leaseItemsOf_getD (mvcc.applyChanges (W64 ilog.length) (mvcc.stateAfter ilog)
-      pend) ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) oldL hold
-    have hsame : oldL = leaseID →
-        mvcc.pendItems ilog (pend ++ [.put k v leaseID]) = mvcc.pendItems ilog pend :=
-      fun h => mvcc.pendItems_put ilog pend k v leaseID _ (fun _ _ => rfl) (by rw [hIk, h])
-    ihave Hlrd : lease.lessorRdOf γ.leases $$ [Hrd]
-    · iunfold lease.lessorRdOf; iexists lp; iframe Hpin Hrd
+    wp_apply (hGet ti γ.idx (.writer ilog pend) key k (W64 (ilog.length : Int)) e0 _ crev)
+      $$ [$HtiS $Hti $Hkn $Hkey $Herr $Hcu] as %cs ⟨Hti, Hw, Hcu, -⟩
+    · ipureintro; rw [mvcc.IdxKnow.log_writer]
+      have h : sint.Z (W64 (ilog.length : Int) : w64) = ilog.length := by
+        word
+      simp only [List.length_append, List.length_singleton]
+      refine ⟨⟨Hcrev.1, by have := Hcrev.2; omega⟩, by omega, by omega⟩
+    ihave Hmu := Hmub $$ Hcu Hidxf
+    rw [mvcc.idxKnows_writer, mvcc.IdxKnow.log_writer]
+    put_tail
+  · -- no change yet: `tw.beginRev`, where the index answers as at the pending revision
+    have hpend : pend = [] := by
+      rw [hcl] at Hif
+      apply List.length_eq_zero_iff.1
+      have hpz : sint.Z (W64 (pend.length : Int) : w64) = pend.length := by
+        unfold sint.Z W64
+        rw [BitVec.toInt_ofInt_eq_self (by decide)
+          (by rw [show (64 - 1 : Nat) = 63 from rfl]; omega)
+          (by rw [show (64 - 1 : Nat) = 63 from rfl]; omega)]
+      have h0 : sint.Z (W64 0 : w64) = 0 := by decide
+      first
+        | (rw [hpz, h0] at Hif; omega)
+        | (have h := congrArg sint.Z Hif; rw [hpz, h0] at h; omega)
+    clear Hif
     (try wp_auto)
-    wp_apply (hStep trace te _ slice.nil) $$ [Htrc] as Htrc
-    · iframe #; iframe Htrc; iapply traceutil.ownFields_nil
+    (try rw [hrev])
+    -- `tw.s.kvindex.Get(key, rrev)` by the writer
+    ihave Hkn : mvcc.idxKnows γ.idx (.writer ilog pend) $$ [Hw]
+    · rw [mvcc.idxKnows_writer]; iexact Hw
+    icases mvcc.muHeld_crev_idx s γ crev ti $$ Hmu with ⟨Hcu, Hidxf, Hmub⟩
     (try wp_auto)
-    tw_write c (ver + W64 1)
-    have hneq : oldL ≠ leaseID := fun h => by subst h; first | exact Hif rfl | simp at Hif
-    -- `if oldLease != lease.NoLease { Detach }`: the first goal is `oldLease == NoLease`
-    wp_if_destruct
-    · (try wp_auto)
-      have hIk' : (mvcc.pendItems ilog pend).lookup
-          ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) ≠ some leaseID := by
-        rw [hIk]; simp
-      have hJnone : (mvcc.pendItems ilog pend).lookup
-          ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) = none := by
-        rw [hIk]; simp
-      have hJoff : ∀ it : go_etcd_io.etcd.server.v3.lease.LeaseItem, it.Key' ≠ k →
-          (mvcc.pendItems ilog pend).lookup it = (mvcc.pendItems ilog pend).lookup it :=
-        fun _ _ => rfl
-      clear Hif
-      -- `if leaseID != lease.NoLease { Attach }`: the first goal is `leaseID == NoLease`
-      wp_if_destruct
-      · (try wp_auto)
-        tw_noattach (mvcc.pendItems ilog pend)
-      · (try wp_auto)
-        tw_attach (mvcc.pendItems ilog pend)
-    · (try wp_auto)
-      have ho0 : oldL ≠ W64 0 := fun h => by subst h; first | exact Hif rfl | simp at Hif
-      -- `tw.s.le == nil` is false (resolved by `wp_auto`)
-      wp_apply (wp_bytes_to_string key k DFrac.discard) $$ [$Hkey] as -
-      (try wp_auto)
-      wp_apply wp_slice_literal
-      isplitr
-      · ipureintro; rfl
-      iintro %items ⟨Hitems, -⟩
-      (try wp_auto)
-      have hIk' : (mvcc.pendItems ilog pend).lookup
-          ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) ≠ some leaseID := by
-        rw [hIk, if_neg ho0]; intro h; exact hneq (Option.some.inj h)
-      wp_apply HDetach $$ %oldL %_ %_ %(DFrac.own 1) %L %(mvcc.pendItems ilog pend) %w
-        [$Hown $Hitems] as ⟨Hown, -⟩
-      · ipureintro
-        refine ⟨?_, List.cons_ne_nil _ _, ?_⟩
-        · refine lease.winStep_pre Hwm (fun it hit => ?_)
-          by_cases hk : it.Key' = k
-          · have hit' : it = ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) := by
-              cases it; simp at hk; subst hk; rfl
-            subst hit'
-            rw [mvcc.pendItems_put_lookup, if_pos rfl, hIk, if_neg ho0]
-            split
-            · simp
-            · intro h; exact hneq (Option.some.inj h)
-          · exfalso; apply hit
-            rw [lease.deleteAll_lookup, if_neg (by
-              intro hm; rw [List.mem_singleton] at hm; exact hk (by rw [hm]))]
-        intro it hit
-        rw [List.mem_singleton] at hit; subst hit
-        rw [hIk, if_neg ho0]
-      (try wp_auto)
-      -- `if err != nil { Error }`: not taken (resolved by `wp_auto`)
-      have hJnone : (lease.deleteAll (mvcc.pendItems ilog pend)
-          [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)]).lookup
-          ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) = none := by
-        rw [lease.deleteAll_lookup, if_pos (List.mem_singleton_self _)]
-      have hJoff : ∀ it : go_etcd_io.etcd.server.v3.lease.LeaseItem, it.Key' ≠ k →
-          (lease.deleteAll (mvcc.pendItems ilog pend)
-            [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)]).lookup it =
-          (mvcc.pendItems ilog pend).lookup it := fun it hit => by
-        rw [lease.deleteAll_lookup, if_neg (by
-          intro hm; rw [List.mem_singleton] at hm; exact hit (by rw [hm]))]
-      clear Hif
-      -- `if leaseID != lease.NoLease { Attach }`: the first goal is `leaseID == NoLease`
-      wp_if_destruct
-      · (try wp_auto)
-        tw_noattach (lease.deleteAll (mvcc.pendItems ilog pend)
-          [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)])
-      · (try wp_auto)
-        tw_attach (lease.deleteAll (mvcc.pendItems ilog pend)
-          [({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem)])
-  | none =>
-    simp only [mvcc.kiGetVal, hg]
-    (try wp_auto)
-    -- `err == nil` fails: `oldLease` stays `NoLease` (resolved by `wp_auto`); the key has no
-    -- entry in the item map
-    have hJnone := mvcc.pendItems_absent ilog pend k hwfL hlenL hcsL hg
-    have hJoff : ∀ it : go_etcd_io.etcd.server.v3.lease.LeaseItem, it.Key' ≠ k →
-        (mvcc.pendItems ilog pend).lookup it = (mvcc.pendItems ilog pend).lookup it :=
-      fun _ _ => rfl
-    have hsame : W64 0 = leaseID →
-        mvcc.pendItems ilog (pend ++ [.put k v leaseID]) = mvcc.pendItems ilog pend :=
-      fun h => mvcc.pendItems_put ilog pend k v leaseID _ (fun _ _ => rfl)
-        (by rw [hJnone, ← h, if_pos rfl])
-    tw_write (W64 ilog.length) (W64 0 + W64 1)
-    have hIk' : (mvcc.pendItems ilog pend).lookup
-        ({ Key' := k } : go_etcd_io.etcd.server.v3.lease.LeaseItem) ≠ some leaseID := by
-      rw [hJnone]; simp
-    -- `if oldLease != lease.NoLease { Detach }`: `oldLease` is `NoLease` (resolved by `wp_auto`)
-    -- `if leaseID != lease.NoLease { Attach }`: the first goal is `leaseID == NoLease`
-    wp_if_destruct
-    · (try wp_auto)
-      tw_noattach (mvcc.pendItems ilog pend)
-    · (try wp_auto)
-      tw_attach (mvcc.pendItems ilog pend)
+    wp_apply (hGet ti γ.idx (.writer ilog pend) key k (W64 ((ilog.length : Int) - 1)) e0 _ crev)
+      $$ [$HtiS $Hti $Hkn $Hkey $Herr $Hcu] as %cs ⟨Hti, Hw, Hcu, -⟩
+    · ipureintro; rw [mvcc.IdxKnow.log_writer]
+      have h1 : sint.Z (W64 ((ilog.length : Int) - 1) : w64) = ilog.length - 1 := by
+        have := Hbudget; have := List.length_pos_iff.2 Hne; word
+      simp only [List.length_append, List.length_singleton]
+      refine ⟨⟨Hcrev.1, by have := Hcrev.2; omega⟩, by omega, by omega⟩
+    ihave Hmu := Hmub $$ Hcu Hidxf
+    rw [mvcc.idxKnows_writer, mvcc.IdxKnow.log_writer]
+    have hgv := kiGetVal_writer_nil ilog k Hne (by rw [← hpend]; exact Hwf') Hlen Hcs
+      (GoInterface.ok e0) cs
+    rw [← hpend] at hgv
+    rw [hgv]
+    put_tail
 
 end proof
 
