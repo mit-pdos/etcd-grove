@@ -32,7 +32,7 @@ import (
 // Count returns the number of keys in [key, rangeEnd) at the given revision.
 // A revision of 0 reads at the latest revision.
 func Count(ctx context.Context, lg *zap.Logger, kv mvcc.KV, key, rangeEnd []byte, revision int64) (int64, error) {
-	resp, _, err := Range(ctx, lg, kv, &pb.RangeRequest{
+	resp, _, err := Range(ctx, TxnContext{Logger: lg, KV: kv}, &pb.RangeRequest{
 		Key:       key,
 		RangeEnd:  rangeEnd,
 		Revision:  revision,
@@ -44,15 +44,15 @@ func Count(ctx context.Context, lg *zap.Logger, kv mvcc.KV, key, rangeEnd []byte
 	return resp.Count, nil
 }
 
-func Range(ctx context.Context, lg *zap.Logger, kv mvcc.KV, r *pb.RangeRequest, withTotalCount bool) (resp *pb.RangeResponse, trace *traceutil.Trace, err error) {
-	ctx, trace = traceutil.EnsureTrace(ctx, lg, "range")
+func Range(ctx context.Context, txn TxnContext, r *pb.RangeRequest, withTotalCount bool) (resp *pb.RangeResponse, trace *traceutil.Trace, err error) {
+	ctx, trace = traceutil.EnsureTrace(ctx, txn.Logger, "range")
 	defer func(start time.Time) {
 		success := err == nil
 		RangeSecObserve(success, time.Since(start))
 	}(time.Now())
-	txnRead := kv.Read(mvcc.ConcurrentReadTxMode, trace)
+	txnRead := txn.KV.Read(mvcc.ConcurrentReadTxMode, trace)
 	defer txnRead.End()
-	resp, err = executeRange(ctx, lg, txnRead, r, withTotalCount)
+	resp, err = executeRange(ctx, txn.Logger, txnRead, r, withTotalCount)
 	return resp, trace, err
 }
 

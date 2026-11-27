@@ -223,7 +223,7 @@ func TestCheckTxn(t *testing.T) {
 
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			_, _, err := Txn(ctx, zaptest.NewLogger(t), tc.txn, false, s, lessor, false)
+			_, _, err := Txn(ctx, TxnContext{Logger: zaptest.NewLogger(t), KV: s, Lessor: lessor}, tc.txn, false)
 
 			gotErr := ""
 			if err != nil {
@@ -243,7 +243,7 @@ func TestCheckPut(t *testing.T) {
 
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			_, _, err := Put(ctx, zaptest.NewLogger(t), lessor, s, tc.op.GetRequestPut())
+			_, _, err := Put(ctx, TxnContext{Logger: zaptest.NewLogger(t), KV: s, Lessor: lessor}, tc.op.GetRequestPut())
 
 			gotErr := ""
 			if err != nil {
@@ -263,7 +263,7 @@ func TestCheckRange(t *testing.T) {
 
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			_, _, err := Range(ctx, zaptest.NewLogger(t), s, tc.op.GetRequestRange(), true)
+			_, _, err := Range(ctx, TxnContext{Logger: zaptest.NewLogger(t), KV: s}, tc.op.GetRequestRange(), true)
 
 			gotErr := ""
 			if err != nil {
@@ -350,9 +350,9 @@ func TestSkippedRangeExecutionResponseHeaderRevision(t *testing.T) {
 			normalKV, normalLessor := setup(t, testSetup{})
 			skippedKV, skippedLessor := setup(t, testSetup{})
 
-			normalResp, _, err := Txn(ctx, lg, tt.txn, false, normalKV, normalLessor, false)
+			normalResp, _, err := Txn(ctx, TxnContext{Logger: lg, KV: normalKV, Lessor: normalLessor}, tt.txn, false)
 			require.NoError(t, err)
-			skippedResp, _, err := Txn(ctx, lg, tt.txn, false, skippedKV, skippedLessor, true)
+			skippedResp, _, err := Txn(ctx, TxnContext{Logger: lg, KV: skippedKV, Lessor: skippedLessor}, tt.txn, true)
 			require.NoError(t, err)
 
 			var normalRangeHeader, skippedRangeHeader *pb.ResponseHeader
@@ -398,7 +398,7 @@ func TestReadonlyTxnError(t *testing.T) {
 		},
 	}
 
-	_, _, err := Txn(ctx, zaptest.NewLogger(t), txn, false, s, &lease.FakeLessor{}, false)
+	_, _, err := Txn(ctx, TxnContext{Logger: zaptest.NewLogger(t), KV: s, Lessor: &lease.FakeLessor{}}, txn, false)
 	if err == nil || !strings.Contains(err.Error(), "applyTxn: failed Range: rangeKeys: context cancelled: context canceled") {
 		t.Fatalf("Expected context canceled error, got %v", err)
 	}
@@ -441,7 +441,7 @@ func TestWriteTxnPanicWithoutApply(t *testing.T) {
 	// we verify the following properties below:
 	// 1. server panics after a write txn aply fails (invariant: server should never try to move on from a failed write)
 	// 2. no writes from the txn are applied to the backend (invariant: failed write should have no side-effect on DB state besides panic)
-	assert.Panicsf(t, func() { Txn(ctx, zaptest.NewLogger(t), txn, false, s, &lease.FakeLessor{}, false) }, "Expected panic in Txn with writes")
+	assert.Panicsf(t, func() { Txn(ctx, TxnContext{Logger: zaptest.NewLogger(t), KV: s, Lessor: &lease.FakeLessor{}}, txn, false) }, "Expected panic in Txn with writes")
 	dbHashAfter, err := computeFileHash(bePath)
 	require.NoErrorf(t, err, "failed to compute DB file hash after txn")
 	require.Equalf(t, dbHashBefore, dbHashAfter, "mismatch in DB hash before and after failed write txn")

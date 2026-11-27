@@ -175,7 +175,7 @@ func execTransaction(t *testing.T, req *pb.RequestOp) {
 		Success: []*pb.RequestOp{req},
 	}
 
-	_, _, err := txn.Txn(ctx, zaptest.NewLogger(t), request, false, s, &lease.FakeLessor{}, false)
+	_, _, err := txn.Txn(ctx, txn.TxnContext{Logger: zaptest.NewLogger(t), KV: s, Lessor: &lease.FakeLessor{}}, request, false)
 	if err != nil {
 		t.Skipf("Application erroring. %s", err.Error())
 	}

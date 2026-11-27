@@ -29,18 +29,25 @@ import (
 	"go.etcd.io/etcd/server/v3/storage/mvcc"
 )
 
-func Txn(ctx context.Context, lg *zap.Logger, rt *pb.TxnRequest, txnModeWriteWithSharedBuffer bool, kv mvcc.KV, lessor lease.Lessor, skipRangeExecution bool) (txnResp *pb.TxnResponse, trace *traceutil.Trace, err error) {
-	ctx, trace = traceutil.EnsureTrace(ctx, lg, "transaction")
+type TxnContext struct {
+	Logger                       *zap.Logger
+	Lessor                       lease.Lessor
+	KV                           mvcc.KV
+	TxnModeWriteWithSharedBuffer bool
+}
+
+func Txn(ctx context.Context, txn TxnContext, rt *pb.TxnRequest, skipRangeExecution bool) (txnResp *pb.TxnResponse, trace *traceutil.Trace, err error) {
+	ctx, trace = traceutil.EnsureTrace(ctx, txn.Logger, "transaction")
 	isWrite := !IsTxnReadonly(rt)
 	// When the transaction contains write operations, we use ReadTx instead of
 	// ConcurrentReadTx to avoid extra overhead of copying buffer.
 	var mode mvcc.ReadTxMode
-	if isWrite && txnModeWriteWithSharedBuffer /*a.s.Cfg.ServerFeatureGate.Enabled(features.TxnModeWriteWithSharedBuffer)*/ {
+	if isWrite && txn.TxnModeWriteWithSharedBuffer /*a.s.Cfg.ServerFeatureGate.Enabled(features.TxnModeWriteWithSharedBuffer)*/ {
 		mode = mvcc.SharedBufReadTxMode
 	} else {
 		mode = mvcc.ConcurrentReadTxMode
 	}
-	txnRead := kv.Read(mode, trace)
+	txnRead := txn.KV.Read(mode, trace)
 	var txnPath []bool
 	trace.StepWithFunction(
 		func() {
@@ -51,7 +58,7 @@ func Txn(ctx context.Context, lg *zap.Logger, rt *pb.TxnRequest, txnModeWriteWit
 	if isWrite {
 		trace.AddField(traceutil.Field{Key: "read_only", Value: false})
 	}
-	_, err = checkTxn(trace, txnRead, rt, lessor, txnPath)
+	_, err = checkTxn(trace, txnRead, rt, txn.Lessor, txnPath)
 	if err != nil {
 		txnRead.End()
 		return nil, nil, err
@@ -64,11 +71,11 @@ func Txn(ctx context.Context, lg *zap.Logger, rt *pb.TxnRequest, txnModeWriteWit
 	var txnWrite mvcc.TxnWrite
 	if isWrite {
 		txnRead.End()
-		txnWrite = kv.Write(trace)
+		txnWrite = txn.KV.Write(trace)
 	} else {
 		txnWrite = mvcc.NewReadOnlyTxnWrite(txnRead)
 	}
-	txnResp, err = txn(ctx, lg, txnWrite, rt, isWrite, txnPath, skipRangeExecution)
+	txnResp, err = assembleTxnResponse(ctx, txn.Logger, txnWrite, rt, isWrite, txnPath, skipRangeExecution)
 	txnWrite.End()
 
 	trace.AddField(
@@ -78,7 +85,7 @@ func Txn(ctx context.Context, lg *zap.Logger, rt *pb.TxnRequest, txnModeWriteWit
 	return txnResp, trace, err
 }
 
-func txn(ctx context.Context, lg *zap.Logger, txnWrite mvcc.TxnWrite, rt *pb.TxnRequest, isWrite bool, txnPath []bool, skipRangeExecution bool) (*pb.TxnResponse, error) {
+func assembleTxnResponse(ctx context.Context, lg *zap.Logger, txnWrite mvcc.TxnWrite, rt *pb.TxnRequest, isWrite bool, txnPath []bool, skipRangeExecution bool) (*pb.TxnResponse, error) {
 	txnResp, _ := newTxnResp(rt, txnPath)
 	_, err := executeTxn(ctx, lg, txnWrite, rt, txnPath, txnResp, skipRangeExecution)
 	if err != nil {

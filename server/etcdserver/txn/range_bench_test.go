@@ -97,7 +97,7 @@ func BenchmarkRange(b *testing.B) {
 				b.ReportAllocs()
 				b.ResetTimer()
 				for b.Loop() {
-					_, _, err := Range(ctx, zap.NewNop(), s, req, true)
+					_, _, err := Range(ctx, TxnContext{Logger: zap.NewNop(), KV: s}, req, true)
 					if err != nil {
 						b.Fatal(err)
 					}
@@ -137,7 +137,7 @@ func BenchmarkRangeFastKeysOnlyWithLimit(b *testing.B) {
 			for b.Loop() {
 				// TODO: This benchmark currently returns all keys due to the fast keys only optimization.
 				// We should update it to return the correct number of keys once the optimization is fixed.
-				resp, _, err := Range(ctx, zap.NewNop(), s, req, false /* withTotalCount */)
+				resp, _, err := Range(ctx, TxnContext{Logger: zap.NewNop(), KV: s}, req, false /* withTotalCount */)
 				if err != nil {
 					b.Fatal(err)
 				}

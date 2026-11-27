@@ -17,7 +17,6 @@ package txn
 import (
 	"context"
 
-	"go.uber.org/zap"
 	"google.golang.org/protobuf/proto"
 
 	pb "go.etcd.io/etcd/api/v3/etcdserverpb"
@@ -27,16 +26,16 @@ import (
 	"go.etcd.io/etcd/server/v3/storage/mvcc"
 )
 
-func Put(ctx context.Context, lg *zap.Logger, lessor lease.Lessor, kv mvcc.KV, p *pb.PutRequest) (resp *pb.PutResponse, trace *traceutil.Trace, err error) {
-	ctx, trace = traceutil.EnsureTrace(ctx, lg, "put",
+func Put(ctx context.Context, txn TxnContext, p *pb.PutRequest) (resp *pb.PutResponse, trace *traceutil.Trace, err error) {
+	ctx, trace = traceutil.EnsureTrace(ctx, txn.Logger, "put",
 		traceutil.Field{Key: "key", Value: string(p.Key)},
 		traceutil.Field{Key: "req_size", Value: proto.Size(p)},
 	)
-	err = checkLease(lessor, p)
+	err = checkLease(txn.Lessor, p)
 	if err != nil {
 		return nil, trace, err
 	}
-	txnWrite := kv.Write(trace)
+	txnWrite := txn.KV.Write(trace)
 	defer txnWrite.End()
 	prevKV, err := checkAndGetPrevKV(trace, txnWrite, p)
 	if err != nil {
