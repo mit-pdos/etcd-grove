@@ -1,0 +1,29 @@
+{
+ "pr": 22126,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-22126",
+ "fork_branch": "pr-22126-nocrash-goose-lean",
+ "start_utc": "2026-11-27T19:19:52Z",
+ "end_utc": "2026-11-27T20:17:09Z",
+ "vm_builds": 3,
+ "vm_build_seconds": 1990,
+ "lean_files_changed": 3,
+ "lean_lines_added": 32,
+ "lean_lines_removed": 4,
+ "go_conflicts": 0,
+ "theorem_axioms_unchanged": true,
+ "new_axioms": [],
+ "axioms_rereviewed": [
+  "transport.NewTimeoutTransport.wp_proof (not in etcd-dist; strengthened through http.roundTripperOk's error branch now giving resp = null): still true of go1.27.3 *http.Transport"
+ ],
+ "functions_reproved": [
+  "rafthttp.pipeline.post",
+  "rafthttp.snapshotSender.post"
+ ],
+ "spec_changes": [
+  "http.roundTripperOk (Proof/net/http/Boundary.lean): error branch adds ⌜resp = null⌝, for snapshotSender.post's new `if resp != nil { resp.Body.Close() }`"
+ ],
+ "generated_lines_added": 18,
+ "generated_lines_removed": 5,
+ "summary": "pipeline.post: deferred cancel() discharged at each return from the persistent cancelSpec (+19 lines). snapshotSender.post: the round-tripper predicate's error branch now says resp = null (true of go1.27.3 net/http; reviewed), so the new nil check is not taken. Full build, etcd-dist TCB check and statement diff all clean; no new axioms."
+}

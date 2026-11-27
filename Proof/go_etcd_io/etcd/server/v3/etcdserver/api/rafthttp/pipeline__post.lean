@@ -135,6 +135,9 @@ theorem rafthttp.pipeline.post.wp_proof
       itrivial
     iapply BigAndL.bigAndL_nil.2
     itrivial
+  -- the deferred `cancel()` (etcd#22126) runs at every return
+  ihave #Hcancel' := Hcancel
+  iunfold context.cancelSpec at Hcancel'
   -- `p.tr.pipelineRt.RoundTrip(req)`, with a fresh ticket and the message's deposit
   iunfold http.roundTripperOk at Hrt
   icases Hrt with ⟨%ti, %Hti, #HRT⟩
@@ -179,6 +182,10 @@ theorem rafthttp.pipeline.post.wp_proof
     | ok ei =>
       wp_auto
       wp_apply hUnreach pk (peerURL Rh to) u $$ [$Hpick]
+      wp_apply Hcancel'
+      · imodintro; itrivial
+      iintro -
+      wp_auto
       iapply HΦ; iexact HerrS
   subst Hnil
   wp_auto
@@ -199,6 +206,10 @@ theorem rafthttp.pipeline.post.wp_proof
     wp_apply hClose (raftHttpNet Rh) _ ri _ γk rst bbs rfl $$ [$Hrr]
     iintro %_ -
     wp_auto
+    wp_apply Hcancel'
+    · imodintro; itrivial
+    iintro -
+    wp_auto
     iapply HΦ; iexact HberrS
   | nil =>
   wp_auto
@@ -217,6 +228,10 @@ theorem rafthttp.pipeline.post.wp_proof
     wp_auto
     wp_apply hClose (raftHttpNet Rh) _ ri _ γk rst bbs rfl $$ [$Hrr]
     iintro %_ -
+    wp_auto
+    wp_apply Hcancel'
+    · imodintro; itrivial
+    iintro -
     wp_auto
     iapply HΦ; iexact HcerrS
   · exact absurd H403 Hst'
@@ -243,6 +258,10 @@ theorem rafthttp.pipeline.post.wp_proof
     · wp_auto
       wp_apply hClose (raftHttpNet Rh) _ ri _ γk rst bbs rfl $$ [$Hrr]
       iintro %_ -
+      wp_auto
+      wp_apply Hcancel'
+      · imodintro; itrivial
+      iintro -
       wp_auto
       iapply HΦ; iexact HcerrS
     · exfalso

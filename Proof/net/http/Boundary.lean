@@ -804,7 +804,15 @@ the right to close the body (`respCloser`, 2026-10-23, stage 5e-3); the request 
 again (`RoundTrip` must not modify it). (k8s 7f-4, Addendum T-i, the fix of a refutation:
 `notes/roundtripper-ctx-refuted.md`) The request's context is a `*cancelCtx` child of `Background()`
 (`reqCtxBg`): without it, a context whose `Value` panics at `httptrace`'s key, or holds a
-`*ClientTrace`, made `RoundTrip` panic, and a done context's own error came back. -/
+`*ClientTrace`, made `RoundTrip` panic, and a done context's own error came back. (2026-11-27,
+etcd#22126's `snapshotSender.post`, `notes/pr-nocrash/etcd-22126.md`) A failed `RoundTrip` returns a
+`nil` response (`⌜resp = null⌝`): true of go1.27.3's `*http.Transport`, the only round tripper this
+predicate is concluded of (`transport.NewTimeoutTransport`): every error return of
+`Transport.roundTrip` (`transport.go:611-767`), of `persistConn.roundTrip` (its `handleResponse`) and of
+the HTTP/2 paths (`http2RoundTrip`, `http2RoundTripper.RoundTrip`, `http2.Transport.RoundTripOpt`) is
+`return nil, err`; the alternate protocol's `return resp, err` (`transport.go:644`) forwards one of those
+(the `h2Config.ExternalRoundTrip` path needs `x/net/http2`'s `ConfigureTransports`, which etcd's
+`client/pkg/transport` never calls). -/
 def roundTripperOk (H : HttpNet GF) (rt : GoInterface) : IProp GF :=
   iprop(∃ ti : GoInterfaceOk, ⌜rt = GoInterface.ok ti⌝ ∗
     □ (∀ (r : Loc) (R : HReq) (γk : GName) (K : Body),
@@ -812,7 +820,7 @@ def roundTripperOk (H : HttpNet GF) (rt : GoInterface) : IProp GF :=
           httpProtoAt R.host (H.proto R.host) ∗ □ (H.proto R.host).req R γk }}
         (App (Val #(methods ti.ty go!"RoundTrip" ti.v)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); reqOwn r R ∗
-          (⌜err ≠ GoInterface.nil⌝ ∗ errStrOk err ∗ netErr err ∨
+          (⌜err ≠ GoInterface.nil⌝ ∗ errStrOk err ∗ netErr err ∗ ⌜resp = null⌝ ∨
            ⌜err = GoInterface.nil⌝ ∗ ∃ (st : w64) (rd : GoInterface),
             respAt resp st rd (fun hc => ∃ hs, (H.proto R.host).rhdr R hs ∧ srvView hs hc) ∗
             (□ ∃ w, (H.proto R.host).resp R γk st w) ∗

@@ -124,8 +124,9 @@ theorem rafthttp.snapshotSender.post.wp_proof
       iexact Hrq
     wp_apply HRT $$ [$Hreq $Hstr $Hrbg $Hso $Htk $Hpa $Hrq'] as %resp %rerr ⟨Hreq, Hres⟩
     (try wp_auto)
-    icases Hres with (⟨%Herr, #HerrS, #HerrN⟩ | ⟨%Hnil, %rst, %rd, #Hra, #Hrw, Hrr, #Hrc⟩)
-    · -- the round trip failed: its error
+    icases Hres with (⟨%Herr, #HerrS, #HerrN, %Hrnull⟩ | ⟨%Hnil, %rst, %rd, #Hra, #Hrw, Hrr, #Hrc⟩)
+    · -- the round trip failed: its error, with a `nil` response (etcd#22126: `resp` is not closed)
+      subst Hrnull
       cases rerr with
       | nil => exact absurd rfl Herr
       | ok ei =>
