@@ -1346,6 +1346,7 @@ noncomputable def intervalTree.Visit.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "ivt" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType intervalTree.ty)))) (Var "ivt"))
   (Let "ivv" (App (Val (GoInstruction (GoAlloc IntervalVisitor.ty))) (Var "ivv"))
   (Let "ivl" (App (Val (GoInstruction (GoAlloc Interval.ty))) (Var "ivl"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (Var "ivl")
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType intervalNode.ty)))) (App (Val (GoInstruction (StructFieldRef intervalTree.ty go!"sentinel"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType intervalTree.ty)))) (Var "ivt"))))
@@ -1361,7 +1362,12 @@ noncomputable def intervalTree.Visit.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
-  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType intervalNode.ty) go!"visit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType intervalNode.ty)))) (App (Val (GoInstruction (StructFieldRef intervalTree.ty go!"root"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType intervalTree.ty)))) (Var "ivt"))))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))))
+  (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType intervalNode.ty) go!"visit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType intervalNode.ty)))) (App (Val (GoInstruction (StructFieldRef intervalTree.ty go!"root"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType intervalTree.ty)))) (Var "ivt"))))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals Comparable.ty))) (Pair (App (Val (GoInstruction (GoLoad Comparable.ty))) (App (Val (GoInstruction (StructFieldRef Interval.ty go!"Begin"))) (Var "ivl"))) (App (Val (GoInstruction (Convert go.untypedNil Comparable.ty))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals Comparable.ty))) (Pair (App (Val (GoInstruction (GoLoad Comparable.ty))) (App (Val (GoInstruction (StructFieldRef Interval.ty go!"End"))) (Var "ivl"))) (App (Val (GoInstruction (Convert go.untypedNil Comparable.ty))) (Val UntypedNil))))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))))
   (Val #())))))
 
 /-- find the exact node for a given interval. The implementation follows
@@ -1369,7 +1375,7 @@ noncomputable def intervalTree.Visit.impl [GooseExts] [GoGlobalContext] : val :=
     exact interval matching. The search runs in O(log n) time on an n-node
     interval tree.
 
-    go: interval_tree.go:694:26 -/
+    go: interval_tree.go:697:26 -/
 noncomputable def intervalTree.find.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ivt"
   (Lam "ivl"
@@ -1434,7 +1440,7 @@ noncomputable def intervalTree.find.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Find gets the IntervalValue for the node matching the given interval
 
-    go: interval_tree.go:721:26 -/
+    go: interval_tree.go:724:26 -/
 noncomputable def intervalTree.Find.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ivt"
   (Lam "ivl"
@@ -1469,7 +1475,7 @@ noncomputable def intervalTree.Find.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Intersects returns true if there is some tree node intersecting the given interval.
 
-    go: interval_tree.go:730:26 -/
+    go: interval_tree.go:733:26 -/
 noncomputable def intervalTree.Intersects.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ivt"
   (Lam "iv"
@@ -1477,6 +1483,7 @@ noncomputable def intervalTree.Intersects.impl [GooseExts] [GoGlobalContext] : v
   (Seq (App (Val exceptionDo)
   (Let "ivt" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType intervalTree.ty)))) (Var "ivt"))
   (Let "iv" (App (Val (GoInstruction (GoAlloc Interval.ty))) (Var "iv"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType intervalNode.ty)))) (App (Val (GoInstruction (StructFieldRef intervalTree.ty go!"root"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType intervalTree.ty)))) (Var "ivt"))))
   (Let "x" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType intervalNode.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType intervalNode.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1501,12 +1508,21 @@ noncomputable def intervalTree.Intersects.impl [GooseExts] [GoGlobalContext] : v
   (Lam BAnon
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType intervalNode.ty)))) (Pair (Var "x") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType intervalNode.ty)))) (Pair (Var "x") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals Comparable.ty))) (Pair (App (Val (GoInstruction (GoLoad Comparable.ty))) (App (Val (GoInstruction (StructFieldRef Interval.ty go!"Begin"))) (Var "iv"))) (App (Val (GoInstruction (Convert go.untypedNil Comparable.ty))) (Val UntypedNil)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals Comparable.ty))) (Pair (App (Val (GoInstruction (GoLoad Comparable.ty))) (App (Val (GoInstruction (StructFieldRef Interval.ty go!"End"))) (Var "iv"))) (App (Val (GoInstruction (Convert go.untypedNil Comparable.ty))) (Val UntypedNil))))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
 /-- Contains returns true if the interval tree's keys cover the entire given interval.
 
-    go: interval_tree.go:743:26 -/
+    go: interval_tree.go:749:26 -/
 noncomputable def intervalTree.Contains.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ivt"
   (Lam "ivl"
@@ -1589,7 +1605,7 @@ noncomputable def intervalTree.Contains.impl [GooseExts] [GoGlobalContext] : val
 
 /-- Stab returns a slice with all elements in the tree intersecting the interval.
 
-    go: interval_tree.go:767:26 -/
+    go: interval_tree.go:773:26 -/
 noncomputable def intervalTree.Stab.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ivt"
   (Lam "iv"
@@ -1645,7 +1661,7 @@ noncomputable def intervalTree.Stab.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Union merges a given interval tree into the receiver.
 
-    go: interval_tree.go:777:26 -/
+    go: interval_tree.go:783:26 -/
 noncomputable def intervalTree.Union.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ivt"
   (Lam "inIvt"
@@ -1680,7 +1696,7 @@ noncomputable def intervalTree.Union.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType IntervalValue.ty)] false [go.bool]))))) (Pair (Var "f") (Var "$r0")))))))))))
   (Val #())))))
 
-/-- go: interval_tree.go:844:27 -/
+/-- go: interval_tree.go:850:27 -/
 noncomputable def StringComparable.Compare.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "c"
@@ -1721,7 +1737,7 @@ noncomputable def StringComparable.Compare.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore StringComparable.ty))) (Pair (Var "sc") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: interval_tree.go:855:6 -/
+/-- go: interval_tree.go:861:6 -/
 noncomputable def NewStringInterval.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "begin"
   (Lam "end"
@@ -1739,7 +1755,7 @@ noncomputable def NewStringInterval.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Interval.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Interval.ty))) (Var "$res0"))))))
 
-/-- go: interval_tree.go:859:6 -/
+/-- go: interval_tree.go:865:6 -/
 noncomputable def NewStringPoint.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Interval.ty))) (App (Val (GoInstruction (GoZeroVal Interval.ty))) (Val #())))
@@ -1755,7 +1771,7 @@ noncomputable def NewStringPoint.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Interval.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Interval.ty))) (Var "$res0")))))
 
-/-- go: interval_tree.go:866:33 -/
+/-- go: interval_tree.go:872:33 -/
 noncomputable def StringAffineComparable.Compare.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "c"
@@ -1829,7 +1845,7 @@ noncomputable def StringAffineComparable.Compare.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore StringAffineComparable.ty))) (Pair (Var "sc") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: interval_tree.go:888:6 -/
+/-- go: interval_tree.go:894:6 -/
 noncomputable def NewStringAffineInterval.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "begin"
   (Lam "end"
@@ -1847,7 +1863,7 @@ noncomputable def NewStringAffineInterval.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore Interval.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Interval.ty))) (Var "$res0"))))))
 
-/-- go: interval_tree.go:892:6 -/
+/-- go: interval_tree.go:898:6 -/
 noncomputable def NewStringAffinePoint.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Interval.ty))) (App (Val (GoInstruction (GoZeroVal Interval.ty))) (Val #())))
@@ -1863,7 +1879,7 @@ noncomputable def NewStringAffinePoint.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore Interval.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Interval.ty))) (Var "$res0")))))
 
-/-- go: interval_tree.go:896:6 -/
+/-- go: interval_tree.go:902:6 -/
 noncomputable def NewInt64Interval.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -1881,7 +1897,7 @@ noncomputable def NewInt64Interval.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Interval.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Interval.ty))) (Var "$res0"))))))
 
-/-- go: interval_tree.go:900:6 -/
+/-- go: interval_tree.go:906:6 -/
 noncomputable def newInt64EmptyInterval.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Interval.ty))) (App (Val (GoInstruction (GoZeroVal Interval.ty))) (Val #())))
@@ -1896,7 +1912,7 @@ noncomputable def newInt64EmptyInterval.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore Interval.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad Interval.ty))) (Var "$res0")))))
 
-/-- go: interval_tree.go:904:6 -/
+/-- go: interval_tree.go:910:6 -/
 noncomputable def NewInt64Point.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Interval.ty))) (App (Val (GoInstruction (GoZeroVal Interval.ty))) (Val #())))
@@ -1912,7 +1928,7 @@ noncomputable def NewInt64Point.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Interval.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Interval.ty))) (Var "$res0")))))
 
-/-- go: interval_tree.go:910:26 -/
+/-- go: interval_tree.go:916:26 -/
 noncomputable def Int64Comparable.Compare.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Lam "c"
@@ -1958,7 +1974,7 @@ noncomputable def Int64Comparable.Compare.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore Int64Comparable.ty))) (Pair (Var "vc") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: interval_tree.go:925:32 -/
+/-- go: interval_tree.go:931:32 -/
 noncomputable def BytesAffineComparable.Compare.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "c"
@@ -2014,7 +2030,7 @@ noncomputable def BytesAffineComparable.Compare.impl [GooseExts] [GoGlobalContex
   (App (Val (GoInstruction (GoStore BytesAffineComparable.ty))) (Pair (Var "bc") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: interval_tree.go:941:6 -/
+/-- go: interval_tree.go:947:6 -/
 noncomputable def NewBytesAffineInterval.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "begin"
   (Lam "end"
@@ -2032,7 +2048,7 @@ noncomputable def NewBytesAffineInterval.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore Interval.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Interval.ty))) (Var "$res0"))))))
 
-/-- go: interval_tree.go:945:6 -/
+/-- go: interval_tree.go:951:6 -/
 noncomputable def NewBytesAffinePoint.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Interval.ty))) (App (Val (GoInstruction (GoZeroVal Interval.ty))) (Val #())))

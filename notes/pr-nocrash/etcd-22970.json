@@ -1,0 +1,8 @@
+{"pr": 22970, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-22970",
+ "fork_branch": "pr-22970-nocrash-goose-lean",
+ "start_utc": "2026-11-27T18:45:05Z", "end_utc": "2026-11-27T19:20:00Z",
+ "vm_builds": 2, "vm_build_seconds": 1895, "go_conflicts": 0,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0,
+ "generated_lines_added": 37, "generated_lines_removed": 21,
+ "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "spec_changes": [],
+ "functions_reproved": ["adt.intervalTree.Visit (Visit, Visit_gen; Contains via Visit)", "adt.intervalTree.Intersects (Intersects, Intersects_gen, Intersects_bytes)"]}
