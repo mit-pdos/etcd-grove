@@ -9,7 +9,8 @@ relates it to the client model's `rangeSel`/`rangeKvsOk` (`InvEtcd.lean`).
 
 * **The limit mvcc reads with** (`rangeLimitOf`, `rangeLimit`): the request's limit plus one
   when it is positive and below `MaxInt64`, the ordering is the default (`isDefaultOrd` of the
-  request's raw target and order) and there is no revision filter; else no limit (`0`).
+  request's target and adjusted order, `srvSortOrder`: etcd-io/etcd#22616) and there is no
+  revision filter; else no limit (`0`).
 * **What mvcc reads** (`kvRead`): with `FastKeysOnly` (`fastKeysOnly`: keys-only and not sorted
   by value) a key-value without its value *and its lease* (mvcc's `kvPtrIs false`): the
   server's keys-only responses carry lease `0` unless sorted by value.
@@ -22,12 +23,14 @@ relates it to the client model's `rangeSel`/`rangeKvsOk` (`InvEtcd.lean`).
   more remained, values dropped if keys-only.
 
 **Where the server and the client model differ** (`srvRangeOk_rangeKvsOk`): (1) a fast keys-only
-response's key-values have lease `0` (`leaseZ`); (2) a sort by a target other than the key with
-no order (`SortOrder = NONE`: the server sorts ascending) and a positive limit (no revision
-filter) sorts only the first `limit + 1` keys of the range, since `rangeLimit` tests the
-request's raw order (`IsDefaultOrdering(target, NONE)` is true) while `sortRangeResults` tests
-the adjusted one (`cutEarly`): the response is not the first `limit` of the sorted range
-(`issues/etcd-range-sort-none-limit.md`). Outside these, the response is `rangeKvsOk` of `rangeSel`.
+response's key-values have lease `0` (`leaseZ`); (2) until etcd-io/etcd#22616, a sort by a target
+other than the key with no order (`SortOrder = NONE`: the server sorts ascending) and a positive
+limit (no revision filter) sorted only the first `limit + 1` keys of the range, since `rangeLimit`
+tested the request's raw order while `sortRangeResults` tested the adjusted one (`cutEarly`,
+`issues/etcd-range-sort-none-limit.md`). With the PR both test the adjusted order
+(`rangeSortOrder`, `srvSortOrder`), and no request is cut early (`not_cutEarly`); the premise
+`¬ cutEarly` stays on the lemmas, discharged by it. Outside (1), the response is `rangeKvsOk` of
+`rangeSel`.
 
 **The sort's premises**: `sort.Sort`'s axiom wants at most `2 ^ 62` elements and a strict weak
 order; the comparators `(a - b) < 0` on versions and revisions are the signed order only for
@@ -85,13 +88,64 @@ def hasRevFilters (o : OpFull) : Bool :=
   decide (o.base.minModRev ≠ W64 0 ∨ o.base.maxModRev ≠ W64 0 ∨
     o.base.minCreateRev ≠ W64 0 ∨ o.base.maxCreateRev ≠ W64 0)
 
-/-- `rangeLimit(r)`: the limit `executeRange` reads with: none (`0`) if the ordering is not the
-default or there is a revision filter; one more than the request's (to tell `More`) if it is
-positive and below `MaxInt64`. -/
+/-- `rangeSortOrder(r)` (etcd-io/etcd#22616): the order the server sorts by, ascending for a
+target other than the key with no order (`NONE`). -/
+def srvSortOrder (o : OpFull) : w64 :=
+  if o.sortTarget ≠ W64 0 ∧ o.sortOrder = W64 0 then W64 1 else o.sortOrder
+
+/-- `rangeLimit(r)`: the limit `executeRange` reads with: none (`0`) if the ordering (of the
+target and the adjusted order, `srvSortOrder`, written out so that `simp` reduces it on a literal
+request) is not the default or there is a revision filter; one more than the request's (to tell
+`More`) if it is positive and below `MaxInt64`. -/
 def rangeLimitOf (o : OpFull) : w64 :=
-  let l := if isDefaultOrd o.sortTarget o.sortOrder = false ∨ hasRevFilters o = true then W64 0
+  let l := if isDefaultOrd o.sortTarget
+      (if o.sortTarget ≠ W64 0 ∧ o.sortOrder = W64 0 then W64 1 else o.sortOrder) = false ∨
+      hasRevFilters o = true then W64 0
     else o.base.limit
   if 0 < sint.Z l ∧ sint.Z l < 2 ^ 63 - 1 then l + W64 1 else l
+
+/-- A positive `rangeLimitOf`: the target and the adjusted order are the default ordering. -/
+theorem rangeLimitOf_pos_srv (o : OpFull) (h : 0 < sint.Z (rangeLimitOf o)) :
+    isDefaultOrd o.sortTarget (srvSortOrder o) = true := by
+  unfold rangeLimitOf at h
+  simp only at h
+  unfold srvSortOrder
+  by_cases hc : isDefaultOrd o.sortTarget
+      (if o.sortTarget ≠ W64 0 ∧ o.sortOrder = W64 0 then W64 1 else o.sortOrder) = false ∨
+      hasRevFilters o = true
+  · simp only [hc, ↓reduceIte] at h
+    exfalso
+    split at h <;> word
+  · cases h' : isDefaultOrd o.sortTarget
+      (if o.sortTarget ≠ W64 0 ∧ o.sortOrder = W64 0 then W64 1 else o.sortOrder) <;> simp_all
+
+/-- The adjusted order is the default only if the request's is. -/
+theorem isDefaultOrd_of_srv (o : OpFull) (h : isDefaultOrd o.sortTarget (srvSortOrder o) = true) :
+    isDefaultOrd o.sortTarget o.sortOrder = true := by
+  unfold srvSortOrder at h
+  unfold isDefaultOrd at h ⊢
+  split at h <;> simp_all
+
+/-- `rangeSortOrder`'s result `so` (an `int32`, sign-extended into the request's `OpFull`) on
+the request's raw target and order. -/
+theorem srvSortOrder_sext (o : OpFull) (target order so : w32)
+    (ht : o.sortTarget = W64 (sint.Z target)) (ho : o.sortOrder = W64 (sint.Z order))
+    (h : W64 (sint.Z so) = srvSortOrder o) :
+    so = if target ≠ W32 0 ∧ order = W32 0 then W32 1 else order := by
+  unfold srvSortOrder at h
+  rw [ht, ho] at h
+  simp only [ne_eq, sext32_eq target 0 (by omega) (by omega),
+    sext32_eq order 0 (by omega) (by omega)] at h
+  split at h
+  · rename_i hc
+    rw [if_pos hc]
+    exact (sext32_eq so 1 (by omega) (by omega)).1 h
+  · rename_i hc
+    rw [if_neg hc]
+    have h0 : -2 ^ 31 ≤ sint.Z order := by word
+    have h1 : sint.Z order < 2 ^ 31 := by word
+    have := (sext32_eq so (sint.Z order) h0 h1).1 h
+    rw [this]; word
 
 /-- mvcc reads keys and revisions only (`FastKeysOnly`): keys-only, not sorted by value. -/
 def fastKeysOnly (o : OpFull) : Bool := o.keysOnly && decide (o.sortTarget ≠ W64 4)
@@ -147,6 +201,20 @@ read with a positive limit (the request's target is not the key, its order `NONE
 positive, no revision filter). -/
 def cutEarly (o : OpFull) : Prop :=
   (o.effSortOrder = W64 1 ∨ o.effSortOrder = W64 2) ∧ 0 < sint.Z (rangeLimitOf o)
+
+/-- No request is cut early (etcd-io/etcd#22616): a request the server sorts (`effSortOrder` `1`
+or `2`) is off the default ordering of its target and adjusted order, so mvcc reads it with no
+limit. -/
+theorem not_cutEarly (o : OpFull) : ¬ cutEarly o := by
+  rintro ⟨he, hl⟩
+  have hd := rangeLimitOf_pos_srv o hl
+  unfold isDefaultOrd srvSortOrder at hd
+  unfold OpFull.effSortOrder at he
+  by_cases hs : o.base.sortSet = false
+  · simp [hs] at he
+  · simp only [hs, Bool.false_eq_true, ↓reduceIte] at he
+    by_cases ht : o.sortTarget = W64 0 <;> by_cases ho : o.sortOrder = W64 0 <;>
+      simp_all <;> (try by_cases h1 : o.sortOrder = W64 1) <;> simp_all
 
 /-- A fast keys-only read zeroes the lease. -/
 def leaseZ (fast : Bool) (v : EtcdKv) : EtcdKv := if fast then { v with lease := W64 0 } else v
@@ -556,15 +624,16 @@ theorem rangeLimitOf_pos (o : OpFull) (h : 0 < sint.Z (rangeLimitOf o)) :
       0 < sint.Z o.base.limit ∧
       (sint.Z (rangeLimitOf o) = sint.Z o.base.limit + 1 ∨
         (sint.Z (rangeLimitOf o) = sint.Z o.base.limit ∧ sint.Z o.base.limit = 2 ^ 63 - 1)) := by
+  have hd := isDefaultOrd_of_srv o (rangeLimitOf_pos_srv o h)
   unfold rangeLimitOf at h ⊢
   simp only at h ⊢
-  by_cases hc : isDefaultOrd o.sortTarget o.sortOrder = false ∨ hasRevFilters o = true
+  by_cases hc : isDefaultOrd o.sortTarget
+      (if o.sortTarget ≠ W64 0 ∧ o.sortOrder = W64 0 then W64 1 else o.sortOrder) = false ∨
+      hasRevFilters o = true
   · simp only [hc, ↓reduceIte] at h
     exfalso
     split at h <;> word
-  · have hd : isDefaultOrd o.sortTarget o.sortOrder = true := by
-      cases h' : isDefaultOrd o.sortTarget o.sortOrder <;> simp_all
-    have hn : hasRevFilters o = false := by cases h' : hasRevFilters o <;> simp_all
+  · have hn : hasRevFilters o = false := by cases h' : hasRevFilters o <;> simp_all
     simp only [hc, ↓reduceIte] at h ⊢
     refine ⟨hd, hn, ?_⟩
     split at h

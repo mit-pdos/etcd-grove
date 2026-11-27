@@ -48,7 +48,9 @@ Put: =mvcc.api.mvccApi_shapes_law =mvcc.api.mvccApi_persistent_law_holds =mvcc.a
 # Unit 2: range.go.
 IsDefaultOrdering:
 HasRevisionFilters:
-rangeLimit: IsDefaultOrdering HasRevisionFilters
+# (etcd-io/etcd#22616) the adjusted sort order, which rangeLimit and sortRangeResults both test
+rangeSortOrder:
+rangeLimit: rangeSortOrder IsDefaultOrdering HasRevisionFilters
 pruneKVs:
 filterRangeResults: pruneKVs
 kvSort__Swap:
@@ -58,7 +60,7 @@ kvSortByVersion__Less:
 kvSortByCreate__Less:
 kvSortByMod__Less:
 kvSortByValue__Less:
-sortRangeResults: IsDefaultOrdering sort_Sort sort_Reverse kvSort__Len kvSort__Swap kvSortByKey__Less kvSortByVersion__Less kvSortByCreate__Less kvSortByMod__Less kvSortByValue__Less
+sortRangeResults: rangeSortOrder IsDefaultOrdering sort_Sort sort_Reverse kvSort__Len kvSort__Swap kvSortByKey__Less kvSortByVersion__Less kvSortByCreate__Less kvSortByMod__Less kvSortByValue__Less
 asembleRangeResponse:
 checkRange: =mvcc.api.mvccApi_shapes_law
 executeRange: =mvcc.api.mvccApi_shapes_law traceutil_Get rangeLimit mkGteRange filterRangeResults sortRangeResults traceutil_Trace__Step asembleRangeResponse
