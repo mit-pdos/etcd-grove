@@ -1,0 +1,25 @@
+{
+ "pr": 22529,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-22529",
+ "fork_branch": "pr-22529-nocrash-goose-lean",
+ "start_utc": "2026-11-27T17:53:42Z",
+ "end_utc": "2026-11-27T18:47:00Z",
+ "vm_builds": 16,
+ "vm_build_seconds": 2272,
+ "lean_files_changed": 6,
+ "lean_lines_added": 272,
+ "lean_lines_removed": 56,
+ "go_conflicts": 1,
+ "theorem_axioms_unchanged": true,
+ "new_axioms": [],
+ "axioms_rereviewed": [],
+ "functions_reproved": [
+  "EtcdServer.applySnapshot (applySnapshot_walk, wp_proof_snapM)",
+  "EtcdServer.applyAll (wp_proofSnapM, both auth modes)"
+ ],
+ "spec_changes": [
+  "EtcdServer.applySnapshot.specSnapM: new params ag, hgi, hiL; pre + srvAppliedOwn \u03b3r ag \u2217 appliedLogAt \u03b3r ag x.log; post + srvAppliedOwn/appliedAtLeast/appliedLogAt at the snapshot's index (the ghost applied index now jumps inside applySnapshot, before the PR's setAppliedIndex)"
+ ],
+ "summary": "PR adds setAppliedIndex/setTerm at the end of applySnapshot. The ghost applied index jump moved from applyAll into applySnapshot (new lemmas wStQ_kvLogLb, snapAuthRowM_pub in SnapApplyApplied.lean); setAppliedIndex's existing rep=true case applies. Full build green, TCB unchanged, statement unchanged."
+}
