@@ -4,8 +4,8 @@ Lean-first.
 
 What the decoder reads is a prefix of a frame or extends one (`V2Compat`, from what is known of
 the bytes, `B`), so each length it reads is the frame's, and the bytes it unmarshals are an
-encoding (`pbutil.MustUnmarshalMessage` would panic otherwise): `entFrames_prefix`, `chunk_eq`,
-`append8_eq`.
+encoding, which `proto.Unmarshal` decodes without an error (its D2), so the `err != nil` returns
+added by etcd-io/etcd#22751 are never taken: `entFrames_prefix`, `chunk_eq`, `append8_eq`.
 -/
 module
 
@@ -15,7 +15,7 @@ public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetTerm
 public import Spec.go_etcd_io.raft.v3.raftpb.Entry__GetIndex
 public import Spec.go_etcd_io.raft.v3.raftpb.MessageType__Enum
 public import Spec.google_golang_org.protobuf.proto.ClonePb
-public import Spec.go_etcd_io.etcd.pkg.v3.pbutil.MustUnmarshalMessagePb
+public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
 public import Spec.encoding.binary.ReadUint64
 public import Perennial.Proof.encoding.binary.Results
 public import Proof.go_etcd_io.raft.v3.MsgRead
@@ -77,7 +77,7 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
     (wp_Entry_GetIndex : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (wp_Enum : raftpb.MessageType.Enum.spec (GF := GF) (hG := hG))
     (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
-    (wp_MustUnmarshalMessage : pbutil.MustUnmarshalMessagePb.spec (GF := GF) (hG := hG))
+    (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
     (wp_ReadUint64 : binary.ReadUint64.spec (GF := GF) (hG := hG)) :
     rafthttp.msgAppV2Decoder.decode.spec (GF := GF) (hG := hG) := by
   intro Sz dec r frm to cst Rd B rs
@@ -299,11 +299,22 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
         · iframe; ipureintro; rw [hjz, ← Hpsl]; simp
         (try wp_auto)
         obtain ⟨-, -, ec, hecm, hecu, hecb⟩ := id He0
-        have wpUE := wp_MustUnmarshalMessage pbEntryC pbEntryC_reg «$r0_ptr» (slice.slice buf w8 (W64 0) (W64 sz)) eb (DFrac.own 1)
-          ec trivial (by simpa using hecu) trivial (by simpa using hecb)
+        have wpUE := wp_Unmarshal pbEntryC pbEntryC_reg (slice.slice buf w8 (W64 0) (W64 sz)) eb
+          (DFrac.own 1) «$r0_ptr»
         simp only [pbEntryC_ty, pbEntryC_blank, pbEntryC_decC, pbEntryC_modelOf, pbEntryC_C] at wpUE
         iapply wp_fupd
-        wp_apply wpUE $$ [$Hbm $«$r0»] as ⟨Hbm, Hc1, %Hc1u⟩
+        wp_apply wpUE $$ [$Hbm $«$r0»] as %uerr ⟨Hbm, %Huok, HdecU⟩
+        -- the bytes are `ec`'s encoding: `proto.Unmarshal` succeeds (D2), and gives `ec` back
+        have hue : uerr = GoInterface.nil :=
+          Huok ⟨ec, by simp, by simpa using hecu, by simpa using hecb⟩
+        subst hue
+        ihave ⟨%c, Hc1, %Hcu⟩ := HdecU $$ %rfl
+        obtain ⟨-, -, -, Hc1u⟩ := Hcu
+        have hc := Hc1u ec (by first | trivial | simp)
+          (by show ∀ q ∈ [(entrySchema, ec.uf)], ufWire q.1 q.2; simpa using hecu)
+          (by first | exact hecb | simpa using hecb)
+        subst c
+        (try wp_auto)
         -- (out_size C3) the decoded entry is owned (`pbEntryC`'s `decC`): frozen here
         imod entPtsCC_freeze _ _ _ $$ Hc1 with #Hc1
         imodintro
@@ -323,7 +334,9 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
         ipureintro
         refine ⟨u64Be_length _, by omega, by simp [Hprel], by simp [Hpsl],
           Forall₂_EntEnc_snoc Hdes He0, by simp [Hdesm, hecm],
-          Forall₂_snoc Huniq (fun c₁ h1 h2 => Hc1u c₁ trivial (by simpa using h1) (by simpa using h2))⟩
+          Forall₂_snoc Huniq (fun c₁ h1 h2 => (Hc1u c₁ (by first | trivial | simp)
+            (by show ∀ q ∈ [(entrySchema, c₁.uf)], ufWire q.1 q.2; simpa using h1)
+            (by first | exact h2 | simpa using h2)).symm)⟩
       · -- a large entry: read into a fresh slice
         wp_apply wp_slice_make2 (V := w8) $$ [] as %mb ⟨Hbm, -⟩
         · ipureintro; word
@@ -366,11 +379,21 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
         · iframe; ipureintro; rw [hjz, ← Hpsl]; simp
         (try wp_auto)
         obtain ⟨-, -, ec, hecm, hecu, hecb⟩ := id He0
-        have wpUE := wp_MustUnmarshalMessage pbEntryC pbEntryC_reg «$r0_ptr» mb eb (DFrac.own 1)
-          ec trivial (by simpa using hecu) trivial (by simpa using hecb)
+        have wpUE := wp_Unmarshal pbEntryC pbEntryC_reg mb eb (DFrac.own 1) «$r0_ptr»
         simp only [pbEntryC_ty, pbEntryC_blank, pbEntryC_decC, pbEntryC_modelOf, pbEntryC_C] at wpUE
         iapply wp_fupd
-        wp_apply wpUE $$ [$Hbm $«$r0»] as ⟨Hbm, Hc1, %Hc1u⟩
+        wp_apply wpUE $$ [$Hbm $«$r0»] as %uerr ⟨Hbm, %Huok, HdecU⟩
+        -- the bytes are `ec`'s encoding: `proto.Unmarshal` succeeds (D2), and gives `ec` back
+        have hue : uerr = GoInterface.nil :=
+          Huok ⟨ec, by simp, by simpa using hecu, by simpa using hecb⟩
+        subst hue
+        ihave ⟨%c, Hc1, %Hcu⟩ := HdecU $$ %rfl
+        obtain ⟨-, -, -, Hc1u⟩ := Hcu
+        have hc := Hc1u ec (by first | trivial | simp)
+          (by show ∀ q ∈ [(entrySchema, ec.uf)], ufWire q.1 q.2; simpa using hecu)
+          (by first | exact hecb | simpa using hecb)
+        subst c
+        (try wp_auto)
         -- (out_size C3) the decoded entry is owned (`pbEntryC`'s `decC`): frozen here
         imod entPtsCC_freeze _ _ _ $$ Hc1 with #Hc1
         imodintro
@@ -388,7 +411,9 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
         ipureintro
         refine ⟨u64Be_length _, by omega, by simp [Hprel], by simp [Hpsl],
           Forall₂_EntEnc_snoc Hdes He0, by simp [Hdesm, hecm],
-          Forall₂_snoc Huniq (fun c₁ h1 h2 => Hc1u c₁ trivial (by simpa using h1) (by simpa using h2))⟩
+          Forall₂_snoc Huniq (fun c₁ h1 h2 => (Hc1u c₁ (by first | trivial | simp)
+            (by show ∀ q ∈ [(entrySchema, c₁.uf)], ufWire q.1 q.2; simpa using h1)
+            (by first | exact h2 | simpa using h2)).symm)⟩
     · -- all entries read: the commit index
       have hjn : j = n := by
         have : sint.Z (W64 (j : Int)) = j := by word
@@ -492,13 +517,23 @@ theorem rafthttp.msgAppV2Decoder.decode.wp_proof
       rw [show rs ++ W8 2 :: u64Be (W64 nn) ++ yb = rs ++ (W8 2 :: (u64Be (W64 nn) ++ yb)) by simp]
       ihave %Hcb := HC $$ %(W8 2 :: (u64Be (W64 nn) ++ yb)) HBb
       obtain ⟨st0, Hw0, ⟨c0, hc0m, hc0u, hc0cs, hc0b, hc0sz⟩, Hfr⟩ := Hcb.app hnn hyl
-      have wpU := wp_MustUnmarshalMessage pbMessageC pbMessageC_reg m_ptr mb yb (DFrac.own 1) c0
-        (by simp only [pbMessageC_marshals, pbMessageC_modelOf, hc0m]; exact Hw0.1)
-        (by simpa using hc0u) (by simpa using hc0cs) (by simpa using hc0b)
-      simp only [pbMessageC_ty, pbMessageC_blank, pbMessageC_decC, pbMessageC_modelOf, pbMessageC_C]
-        at wpU
+      have wpU := wp_Unmarshal pbMessageC pbMessageC_reg mb yb (DFrac.own 1) m_ptr
+      simp only [pbMessageC_ty, pbMessageC_blank, pbMessageC_decC, pbMessageC_C] at wpU
       (try wp_auto)
-      wp_apply wpU $$ [$Hmb $m] as ⟨Hmb, Hm', -⟩
+      wp_apply wpU $$ [$Hmb $m] as %uerr ⟨Hmb, %Huok, HdecU⟩
+      -- the bytes are `c0`'s encoding: `proto.Unmarshal` succeeds (D2), and gives `c0` back
+      have hue : uerr = GoInterface.nil := Huok ⟨c0,
+        (by simp only [pbMessageC_marshals, pbMessageC_modelOf, hc0m] at *; exact Hw0.1),
+        by simpa using hc0u, by simpa using hc0b⟩
+      subst hue
+      ihave ⟨%c, Hm', %Hcu⟩ := HdecU $$ %rfl
+      obtain ⟨-, -, -, Hcuq⟩ := Hcu
+      have hc := Hcuq c0
+        (by simp only [pbMessageC_marshals, pbMessageC_modelOf, hc0m] at *; exact Hw0.1)
+        (by show ∀ q ∈ c0.levels, ufWire q.1 q.2; simpa using hc0u)
+        (by simpa using hc0b)
+      subst c
+      (try wp_auto)
       -- read through half of it (`msgPtsCC_read`), keeping the content
       icases msgPtsCC_read m_ptr true c0 hc0cs $$ Hm' with ⟨Hm', Hback⟩
       rw [hc0m]

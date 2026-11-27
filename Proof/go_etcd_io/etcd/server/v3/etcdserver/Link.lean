@@ -1462,10 +1462,6 @@ theorem binary.wp_WriteUint8 :
     binary.WriteUint8.spec (GF := GF) (hG := hG) :=
   binary.WriteUint8.wp_proof
 
-theorem pbutil.wp_MustUnmarshalMessagePb :
-    pbutil.MustUnmarshalMessagePb.spec (GF := GF) (hG := hG) :=
-  pbutil.MustUnmarshalMessagePb.wp_proof proto.wp_UnmarshalPb
-
 theorem zap.wp_Bool :
     zap.Bool.spec (GF := GF) (hG := hG) :=
   zap.Bool.wp_proof
@@ -1925,6 +1921,10 @@ theorem membership.RaftCluster.wp_MemberByName :
 theorem zap.wp_Uint :
     zap.Uint.spec (GF := GF) (hG := hG) :=
   zap.Uint.wp_proof
+
+theorem pbutil.wp_MustUnmarshalMessagePb :
+    pbutil.MustUnmarshalMessagePb.spec (GF := GF) (hG := hG) :=
+  pbutil.MustUnmarshalMessagePb.wp_proof proto.wp_UnmarshalPb
 
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
@@ -2955,7 +2955,7 @@ theorem rafthttp.messageDecoder.wp_decode :
 
 theorem rafthttp.msgAppV2Decoder.wp_decode :
     rafthttp.msgAppV2Decoder.decode.spec (GF := GF) (hG := hG) :=
-  rafthttp.msgAppV2Decoder.decode.wp_proof raftpb.Message.wp_GetIndex raftpb.Message.wp_GetTerm raftpb.Entry.wp_GetIndex raftpb.MessageType.wp_Enum proto.wp_ClonePb pbutil.wp_MustUnmarshalMessagePb binary.wp_ReadUint64
+  rafthttp.msgAppV2Decoder.decode.wp_proof raftpb.Message.wp_GetIndex raftpb.Message.wp_GetTerm raftpb.Entry.wp_GetIndex raftpb.MessageType.wp_Enum proto.wp_ClonePb proto.wp_UnmarshalPb binary.wp_ReadUint64
 
 theorem rafthttp.peerStatus.wp_isActive :
     rafthttp.peerStatus.isActive.spec (GF := GF) (hG := hG) :=
