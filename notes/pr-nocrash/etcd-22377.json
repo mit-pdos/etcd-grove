@@ -1,0 +1,6 @@
+{"pr": 22377, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-22377", "fork_branch": "pr-22377-nocrash-goose-lean",
+ "start_utc": "2026-11-27T19:00:40Z", "end_utc": "2026-11-27T19:13:07Z", "vm_builds": 1, "vm_build_seconds": 598,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "go_conflicts": 1,
+ "functions_reproved": [], "spec_changes": [], "axioms_rereviewed": [], "new_axioms": [],
+ "theorem_axioms_unchanged": true,
+ "summary": "The pinned fork revision d26dd5da6 already carries the PR (cherry-picked as e7bb9f2de, identical key_index.go diff), and generation.isRecreatedAt and keyIndex.doCompact are already proved at c123838fbc. Applying the PR only added a CHANGELOG line (1 conflict, kept both sides); retranslation updated 0 files; full lake build green, etcd-dist tcb --check passes (142 axioms, 0 sorries), statement unchanged."}
