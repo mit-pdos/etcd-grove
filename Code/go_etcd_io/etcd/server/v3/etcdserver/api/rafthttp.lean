@@ -433,6 +433,9 @@ noncomputable def startStreamWriter [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def checkStreamSupport [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.checkStreamSupport"
 
+noncomputable def logRaftCommunication [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.logRaftCommunication"
+
 noncomputable def newURLPicker [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.newURLPicker"
 
@@ -546,6 +549,7 @@ noncomputable def pipelineHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (Val #(W64 204))
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.http.ResponseWriter.ty go!"WriteHeader"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.ResponseWriter.ty))) (Var "w"))) (Var "$a0"))))))
@@ -592,6 +596,13 @@ noncomputable def pipelineHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] :
   (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef pipelineHandler.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType pipelineHandler.ty)))) (Var "h"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (App (Val (GoInstruction (StructFieldRef pipelineHandler.ty go!"localID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType pipelineHandler.ty)))) (Var "h"))))
+  (Let "$a2" (Var "m")
+  (Let "$a3" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetFrom"))) (Var "m")) (Val #()))
+  (Let "$a4" (Val #(go!"receive"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve logRaftCommunication []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert go.int go.float64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))))
@@ -709,7 +720,7 @@ noncomputable def pipelineHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] :
   (Val #()))))))))
   (Val #())))))
 
-/-- go: http.go:182:6 -/
+/-- go: http.go:183:6 -/
 noncomputable def newSnapshotHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "r"
@@ -757,7 +768,7 @@ noncomputable def newSnapshotHandler.impl [GooseExts] [GoGlobalContext] : val :=
     received and processed.
     2. this case should happen rarely, so no further optimization is done.
 
-    go: http.go:208:27 -/
+    go: http.go:209:27 -/
 noncomputable def snapshotHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "w"
@@ -1141,7 +1152,7 @@ noncomputable def snapshotHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "start") (Var "$r0"))))))))))))
   (Val #())))))
 
-/-- go: http.go:345:6 -/
+/-- go: http.go:346:6 -/
 noncomputable def newStreamHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "pg"
@@ -1181,7 +1192,7 @@ noncomputable def newStreamHandler.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType streamHandler.ty)))) (Pair (Var "h") (Var "$r0")))))))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "$res0")))))))))
 
-/-- go: http.go:360:25 -/
+/-- go: http.go:361:25 -/
 noncomputable def streamHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "w"
@@ -1480,7 +1491,7 @@ noncomputable def streamHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] : v
     the versions in the header, and whether the cluster ID of local member
     matches the one in the header.
 
-    go: http.go:471:6 -/
+    go: http.go:472:6 -/
 noncomputable def checkClusterCompatibilityFromHeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "localID"
@@ -1671,7 +1682,7 @@ noncomputable def checkClusterCompatibilityFromHeader.impl [GooseExts] [GoGlobal
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "remoteName") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))))
 
-/-- go: http.go:532:6 -/
+/-- go: http.go:533:6 -/
 noncomputable def newCloseNotifier.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType closeNotifier.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType closeNotifier.ty)))) (Val #())))
@@ -1685,7 +1696,7 @@ noncomputable def newCloseNotifier.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType closeNotifier.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType closeNotifier.ty)))) (Var "$res0")))))
 
-/-- go: http.go:538:25 -/
+/-- go: http.go:539:25 -/
 noncomputable def closeNotifier.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -1704,7 +1715,7 @@ noncomputable def closeNotifier.Close.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: http.go:543:25 -/
+/-- go: http.go:544:25 -/
 noncomputable def closeNotifier.closeNotify.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -3690,6 +3701,7 @@ noncomputable def pipeline.handle.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Fst (Var "$recvVal"))
   (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))
   (Let "start" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3772,6 +3784,13 @@ noncomputable def pipeline.handle.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "start") (Var "$r0")))))))))
   (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (App (Val (GoInstruction (StructFieldRef pipeline.ty go!"tr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType pipeline.ty)))) (Var "p"))))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (App (Val (GoInstruction (StructFieldRef pipeline.ty go!"tr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType pipeline.ty)))) (Var "p"))))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (App (Val (GoInstruction (StructFieldRef pipeline.ty go!"peerID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType pipeline.ty)))) (Var "p"))))
+  (Let "$a4" (Val #(go!"send"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve logRaftCommunication []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))))
+  (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Pair (Var "m") (Var "$r0"))))))))),
   (CommClause (RecvCase (go.GoType.StructType []) (Var "$ch1")) (Lam "$recvVal"
   (App (Val doReturn)
@@ -3789,7 +3808,7 @@ noncomputable def pipeline.handle.impl [GooseExts] [GoGlobalContext] : val :=
 /-- post POSTs a data payload to a url. Returns nil if the POST succeeds,
     error on any failure.
 
-    go: pipeline.go:134:20 -/
+    go: pipeline.go:135:20 -/
 noncomputable def pipeline.post.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "data"
@@ -3969,7 +3988,7 @@ noncomputable def pipeline.post.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- waitSchedule waits other goroutines to be scheduled for a while
 
-    go: pipeline.go:179:6 -/
+    go: pipeline.go:180:6 -/
 noncomputable def waitSchedule.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
@@ -4875,6 +4894,7 @@ noncomputable def streamWriter.run.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Fst (Var "$recvVal"))
   (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))
   (App (App (Val (GoInstruction (MethodResolve encoder.ty go!"encode"))) (App (Val (GoInstruction (GoLoad encoder.ty))) (Var "enc"))) (Var "$a0")))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -4954,6 +4974,13 @@ noncomputable def streamWriter.run.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef streamWriter.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamWriter.ty)))) (Var "cw"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (App (Val (GoInstruction (StructFieldRef streamWriter.ty go!"localID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamWriter.ty)))) (Var "cw"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (App (Val (GoInstruction (StructFieldRef streamWriter.ty go!"peerID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamWriter.ty)))) (Var "cw"))))
+  (Let "$a4" (Val #(go!"send"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve logRaftCommunication []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Pair (Var "m") (Var "$r0"))))))))),
   (CommClause (RecvCase (go.GoType.PointerType outgoingConn.ty) (Var "$ch2")) (Lam "$recvVal"
@@ -5145,7 +5172,7 @@ noncomputable def streamWriter.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.time.Ticker.ty)))) (Pair (Var "tickc") (Var "$r0"))))))))))))))))
   (Val #()))))
 
-/-- go: stream.go:311:25 -/
+/-- go: stream.go:312:25 -/
 noncomputable def streamWriter.writec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cw"
   (Lam BAnon
@@ -5176,7 +5203,7 @@ noncomputable def streamWriter.writec.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef streamWriter.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamWriter.ty)))) (Var "cw")))) (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
-/-- go: stream.go:317:25 -/
+/-- go: stream.go:318:25 -/
 noncomputable def streamWriter.close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cw"
   (Lam BAnon
@@ -5202,7 +5229,7 @@ noncomputable def streamWriter.close.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef streamWriter.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamWriter.ty)))) (Var "cw")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: stream.go:323:25 -/
+/-- go: stream.go:324:25 -/
 noncomputable def streamWriter.closeUnlocked.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cw"
   (Lam BAnon
@@ -5264,7 +5291,7 @@ noncomputable def streamWriter.closeUnlocked.impl [GooseExts] [GoGlobalContext] 
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: stream.go:344:25 -/
+/-- go: stream.go:345:25 -/
 noncomputable def streamWriter.attach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cw"
   (Lam "conn"
@@ -5290,7 +5317,7 @@ noncomputable def streamWriter.attach.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))]))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: stream.go:353:25 -/
+/-- go: stream.go:354:25 -/
 noncomputable def streamWriter.stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cw"
   (Lam BAnon
@@ -5304,7 +5331,7 @@ noncomputable def streamWriter.stop.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))))
   (Val #()))))
 
-/-- go: stream.go:385:25 -/
+/-- go: stream.go:386:25 -/
 noncomputable def streamReader.start.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -5344,7 +5371,7 @@ noncomputable def streamReader.start.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Pair (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"done"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr"))) (Var "$r0"))))))))
   (Val #()))))
 
-/-- go: stream.go:396:25 -/
+/-- go: stream.go:397:25 -/
 noncomputable def streamReader.run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -5519,7 +5546,7 @@ noncomputable def streamReader.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore streamType.ty))) (Pair (Var "t") (Var "$r0")))))))))
   (Val #()))))
 
-/-- go: stream.go:471:25 -/
+/-- go: stream.go:472:25 -/
 noncomputable def streamReader.decodeLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam "rc"
@@ -5543,6 +5570,7 @@ noncomputable def streamReader.decodeLoop.impl [GooseExts] [GoGlobalContext] : v
   (Let "$r1" (Var "$ret1")
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5640,6 +5668,13 @@ noncomputable def streamReader.decodeLoop.impl [GooseExts] [GoGlobalContext] : v
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.Counter.ty go!"Add"))) (Let "$a0" (Let "$sl0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty go!"String"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #()))) (Val #()))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$sl0")))])))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty) go!"WithLabelValues"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.prometheus.client_golang.prometheus.CounterVec.ty)))) (App (Val (GoInstruction (GlobalVarAddr receivedBytes))) (Val #())))) (Var "$a0")))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"tr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr"))))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"peerID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr"))))
+  (Let "$a4" (Val #(go!"receive"))
+  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve logRaftCommunication []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5721,7 +5756,7 @@ noncomputable def streamReader.decodeLoop.impl [GooseExts] [GoGlobalContext] : v
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: stream.go:561:25 -/
+/-- go: stream.go:563:25 -/
 noncomputable def streamReader.stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -5743,7 +5778,7 @@ noncomputable def streamReader.stop.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr")))) (Val #()))))))
   (Val #()))))
 
-/-- go: stream.go:569:25 -/
+/-- go: stream.go:571:25 -/
 noncomputable def streamReader.dial.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam "t"
@@ -6157,7 +6192,7 @@ noncomputable def streamReader.dial.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.url.URL.ty))) (Pair (Var "u") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: stream.go:681:25 -/
+/-- go: stream.go:683:25 -/
 noncomputable def streamReader.close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -6195,7 +6230,7 @@ noncomputable def streamReader.close.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Val #()))))
 
-/-- go: stream.go:697:25 -/
+/-- go: stream.go:699:25 -/
 noncomputable def streamReader.pause.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -6217,7 +6252,7 @@ noncomputable def streamReader.pause.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef streamReader.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType streamReader.ty)))) (Var "cr")))) (Val #())))))))
   (Val #()))))
 
-/-- go: stream.go:703:25 -/
+/-- go: stream.go:705:25 -/
 noncomputable def streamReader.resume.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cr"
   (Lam BAnon
@@ -6242,7 +6277,7 @@ noncomputable def streamReader.resume.impl [GooseExts] [GoGlobalContext] : val :
 /-- checkStreamSupport checks whether the stream type is supported in the
     given version.
 
-    go: stream.go:711:6 -/
+    go: stream.go:713:6 -/
 noncomputable def checkStreamSupport.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Lam "t"
@@ -6289,7 +6324,7 @@ noncomputable def checkStreamSupport.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.Masterminds.semver.v3.Version.ty)))) (Pair (Var "nv") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: transport.go:134:21 -/
+/-- go: transport.go:136:21 -/
 noncomputable def Transport.Start.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -6379,7 +6414,7 @@ noncomputable def Transport.Start.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.RoundTripper.ty))) (Pair (Var "$l0") (Var "$r0"))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: transport.go:158:21 -/
+/-- go: transport.go:160:21 -/
 noncomputable def Transport.Handler.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -6446,7 +6481,7 @@ noncomputable def Transport.Handler.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Handler.ty))) (Pair (Var "pipelineHandler") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Handler.ty))) (Var "$res0"))))))
 
-/-- go: transport.go:170:21 -/
+/-- go: transport.go:172:21 -/
 noncomputable def Transport.Get.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -6473,7 +6508,7 @@ noncomputable def Transport.Get.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad Peer.ty))) (Var "$res0"))))))
 
-/-- go: transport.go:176:21 -/
+/-- go: transport.go:178:21 -/
 noncomputable def Transport.Send.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "msgs"
@@ -6575,7 +6610,7 @@ noncomputable def Transport.Send.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Pair (Var "m") (Var "$value")))))))))))))
   (Val #()))))
 
-/-- go: transport.go:212:21 -/
+/-- go: transport.go:214:21 -/
 noncomputable def Transport.Stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -6675,7 +6710,7 @@ noncomputable def Transport.Stop.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- CutPeer drops messages to the specified peer.
 
-    go: transport.go:234:21 -/
+    go: transport.go:236:21 -/
 noncomputable def Transport.CutPeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -6729,7 +6764,7 @@ noncomputable def Transport.CutPeer.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- MendPeer recovers the message dropping behavior of the given peer.
 
-    go: transport.go:249:21 -/
+    go: transport.go:251:21 -/
 noncomputable def Transport.MendPeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -6781,7 +6816,7 @@ noncomputable def Transport.MendPeer.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))
   (Val #()))))
 
-/-- go: transport.go:263:21 -/
+/-- go: transport.go:265:21 -/
 noncomputable def Transport.AddRemote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -6898,7 +6933,7 @@ noncomputable def Transport.AddRemote.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))))
   (Val #())))))
 
-/-- go: transport.go:296:21 -/
+/-- go: transport.go:298:21 -/
 noncomputable def Transport.AddPeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -7023,7 +7058,7 @@ noncomputable def Transport.AddPeer.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))))
   (Val #())))))
 
-/-- go: transport.go:327:21 -/
+/-- go: transport.go:329:21 -/
 noncomputable def Transport.RemovePeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -7046,7 +7081,7 @@ noncomputable def Transport.RemovePeer.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #()))))))))
   (Val #()))))
 
-/-- go: transport.go:333:21 -/
+/-- go: transport.go:335:21 -/
 noncomputable def Transport.RemoveAllPeers.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -7078,7 +7113,7 @@ noncomputable def Transport.RemoveAllPeers.impl [GooseExts] [GoGlobalContext] : 
 
 /-- the caller of this function must have the peers mutex.
 
-    go: transport.go:342:21 -/
+    go: transport.go:344:21 -/
 noncomputable def Transport.removePeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -7148,7 +7183,7 @@ noncomputable def Transport.removePeer.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore Peer.ty))) (Pair (Var "peer") (Var "$r0")))))))))))))))
   (Val #()))))
 
-/-- go: transport.go:370:21 -/
+/-- go: transport.go:372:21 -/
 noncomputable def Transport.UpdatePeer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -7264,7 +7299,7 @@ noncomputable def Transport.UpdatePeer.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))))
   (Val #())))))
 
-/-- go: transport.go:400:21 -/
+/-- go: transport.go:402:21 -/
 noncomputable def Transport.ActiveSince.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "id"
@@ -7314,7 +7349,7 @@ noncomputable def Transport.ActiveSince.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "$res0"))))))
 
-/-- go: transport.go:409:21 -/
+/-- go: transport.go:411:21 -/
 noncomputable def Transport.SendSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "m"
@@ -7352,7 +7387,7 @@ noncomputable def Transport.SendSnapshot.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #()))))))))
   (Val #()))))
 
-/-- go: transport.go:426:21 -/
+/-- go: transport.go:428:21 -/
 noncomputable def Transport.Pause.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -7384,7 +7419,7 @@ noncomputable def Transport.Pause.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))
   (Val #()))))
 
-/-- go: transport.go:434:21 -/
+/-- go: transport.go:436:21 -/
 noncomputable def Transport.Resume.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -7420,7 +7455,7 @@ noncomputable def Transport.Resume.impl [GooseExts] [GoGlobalContext] : val :=
     peer connection has been established. Use this to wait until the
     first peer connection becomes active.
 
-    go: transport.go:445:21 -/
+    go: transport.go:447:21 -/
 noncomputable def Transport.ActivePeers.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -7463,6 +7498,106 @@ noncomputable def Transport.ActivePeers.impl [GooseExts] [GoGlobalContext] : val
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (Var "t")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")))))))
+
+/-- go: transport.go:458:6 -/
+noncomputable def logRaftCommunication.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lg"
+  (Lam "localID"
+  (Lam "m"
+  (Lam "remote"
+  (Lam "direction"
+  (Seq (App (Val exceptionDo)
+  (Let "direction" (App (Val (GoInstruction (GoAlloc go.string))) (Var "direction"))
+  (Let "remote" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (Var "remote"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))
+  (Let "localID" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (Var "localID"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "requestID" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"Raft communication"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"direction"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "direction"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl1" (Let "$a0" (Val #(go!"message-type"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.raft.v3.raftpb.MessageType.ty go!"String"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetType"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #()))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl2" (Let "$a0" (Val #(go!"local-member-id"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty) go!"String"))) (Var "localID")) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl3" (Let "$a0" (Val #(go!"remote-peer-id"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty) go!"String"))) (Var "remote")) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl4" (Let "$a0" (Val #(go!"term"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Uint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl5" (Let "$a0" (Val #(go!"index"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Uint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl6" (Let "$a0" (Val #(go!"commit"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetCommit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Uint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl7" (Let "$a0" (Val #(go!"request-id"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "requestID"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Uint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl2"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl3"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl4"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl5"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl6"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl7")))]))))))))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Debug"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1")))))))
+  (Let "$sw" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetType"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #()))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.raft.v3.raftpb.MessageType.ty))) (Pair (Var "$sw") (Val #(W32 9)))) (Val #true) (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.raft.v3.raftpb.MessageType.ty))) (Pair (Var "$sw") (Val #(W32 8)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.raft.v3.raftpb.MessageType.ty))) (Pair (Var "$sw") (Val #(W32 1))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetContext"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.bigEndian.ty) go!"Uint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.BigEndian))) (Val #()))) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "requestID") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetContext"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 8))))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.raft.v3.raftpb.MessageType.ty))) (Pair (Var "$sw") (Val #(W32 16)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.raft.v3.raftpb.MessageType.ty))) (Pair (Var "$sw") (Val #(W32 15)))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetEntries"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetData"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetEntries"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #())) (Val #(W64 0)))))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 8)))) (Val #false)))
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetData"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetEntries"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #())) (Val #(W64 0)))))) (Val #()))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.encoding.binary.bigEndian.ty) go!"Uint64"))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.encoding.binary.BigEndian))) (Val #()))) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "requestID") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))
+  (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.raft.v3.raftpb.MessageType.ty))) (Pair (Var "$sw") (Val #(W32 2))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetEntries"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty))) (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty))) (LiteralValue [])))
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetData"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetEntries"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #())) (Val #(W64 0)))))) (Val #()))
+  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty) _root_.Perennial.google_golang_org.protobuf.proto.Message.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty)))) (Var "r")))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.proto.Unmarshal []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RequestHeader.ty go!"ID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RequestHeader.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty go!"Header"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty)))) (Var "r"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "requestID") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.InternalRaftRequest.ty)))) (Pair (Var "r") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))
+  (App (Val doExecute)
+  (Val #()))))))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (Val #(W8 (-1)))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_uber_org.zap.zapcore.Core.ty go!"Enabled"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Core"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Val #()))) (Var "$a0"))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))))))
+  (Val #())))))))
 
 /-- go: urlpick.go:30:6 -/
 noncomputable def newURLPicker.impl [GooseExts] [GoGlobalContext] : val :=
@@ -10477,6 +10612,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   isLinkHeartbeatMessage_unfold : FuncUnfold isLinkHeartbeatMessage [] isLinkHeartbeatMessage.impl
   startStreamWriter_unfold : FuncUnfold startStreamWriter [] startStreamWriter.impl
   checkStreamSupport_unfold : FuncUnfold checkStreamSupport [] checkStreamSupport.impl
+  logRaftCommunication_unfold : FuncUnfold logRaftCommunication [] logRaftCommunication.impl
   newURLPicker_unfold : FuncUnfold newURLPicker [] newURLPicker.impl
   NewRoundTripper_unfold : FuncUnfold NewRoundTripper [] NewRoundTripper.impl
   newStreamRoundTripper_unfold : FuncUnfold newStreamRoundTripper [] newStreamRoundTripper.impl
@@ -10569,6 +10705,7 @@ attribute [instance] Assumptions.encoder_instance
   Assumptions.isLinkHeartbeatMessage_unfold
   Assumptions.startStreamWriter_unfold
   Assumptions.checkStreamSupport_unfold
+  Assumptions.logRaftCommunication_unfold
   Assumptions.newURLPicker_unfold
   Assumptions.NewRoundTripper_unfold
   Assumptions.newStreamRoundTripper_unfold

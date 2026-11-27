@@ -543,6 +543,8 @@ PROJECTS = [
             "github.com/Masterminds/semver/v3",
             "go.etcd.io/etcd/server/v3/etcdserver/errors",
             "go.etcd.io/etcd/server/v3/etcdserver/read",
+            # (pr-nocrash etcd#21401) the request id carried in a context, which the PR adds
+            "go.etcd.io/etcd/server/v3/etcdserver/requestid",
             "go.etcd.io/etcd/server/v3/lease",
             # names only (the lease-renew plan, 2026-11-01): `LeaseRenew`'s forwarding to the
             # leader (`RenewHTTP`, `LeasePrefix`), a contract
