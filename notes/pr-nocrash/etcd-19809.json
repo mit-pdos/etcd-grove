@@ -1,0 +1,20 @@
+{
+  "pr": 19809,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-19809",
+  "fork_branch": "pr-19809-nocrash-goose-lean",
+  "start_utc": "2026-11-27T22:57:24Z",
+  "end_utc": "2026-11-27T23:31:00Z",
+  "vm_builds": 7,
+  "vm_build_seconds": 1474,
+  "lean_files_changed": 37,
+  "lean_lines_added": 230,
+  "lean_lines_removed": 112,
+  "go_conflicts": 3,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "functions_reproved": ["txn.Range", "txn.Put", "txn.DeleteRange", "txn.Txn", "txn.assembleTxnResponse (renamed from txn.txn)", "txn.Count", "apply.applierV3backend.context (new)", "apply.applierV3backend.Put", "apply.applierV3backend.DeleteRange", "apply.applierV3backend.Range", "apply.applierV3backend.Txn", "EtcdServer.Range", "EtcdServer.Txn"],
+  "spec_changes": ["txn.{Range,Put,DeleteRange,Txn}.spec: the call takes #(txn.TxnContext.mk lg le kv shared) in place of the separate lg/lessor/kv/shared arguments (unused fields quantified); premises and posts unchanged", "txn.txn.spec renamed txn.assembleTxnResponse.spec (file renamed), unchanged otherwise", "new apply.applierV3backend.context.spec", "SpecPlan txn Range/Txn/Put/DeleteRange call shapes updated, txn.lean renamed assembleTxnResponse.lean"],
+  "summary": "Refactoring PR; all 3 files conflicted with the fork's rewrites and were ported by hand. Specs of the four txn entry points now take the TxnContext value; callers re-proved; new applierV3backend.context proved; EtcdServer.Range now also discharges the feature-gate call from isServerReqM. Full lake build green, etcd-dist collection check passes, statement unchanged, no new axiom or sorry."
+}
