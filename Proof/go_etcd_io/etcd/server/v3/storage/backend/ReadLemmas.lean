@@ -1453,15 +1453,12 @@ theorem rtRange_single (P : BParams) (rv : RView) (bi : BucketInfo) (kb : GoStri
     unfold vOf ovB
     unfold BParams.has at hb
     rw [hb]; rfl
-  unfold rtRange
-  simp only [show rangeLimit [] limit = W64 1 from rfl]
-  rw [bbRange_single _ _ _ hs, hvOf]
+  rw [rtRange_noEnd, bbRange_single _ _ _ hs, hvOf]
   cases hl : lastVal (bkOf rv.2.bks bi.id) kb with
-  | some v => rfl
+  | some v => simp
   | none =>
-    simp only [List.length_nil, Option.none_or]
-    rw [if_neg (by decide), cursorRange_single _ _ _ (bktEnts_sorted _), lastVal_bktEnts,
-      List.append_nil]
+    simp only [Option.none_or]
+    rw [if_pos trivial, cursorRange_single _ _ _ (bktEnts_sorted _), lastVal_bktEnts]
     unfold bktOf dget
     cases rv.1.lookup bi.name <;> rfl
 

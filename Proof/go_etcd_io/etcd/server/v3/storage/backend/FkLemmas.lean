@@ -163,7 +163,7 @@ of a compaction key `k` returns nothing. -/
 theorem rtRange_fkAbs {P : BParams} {rv : RView} {bi : BucketInfo} {kb : GoString} (lim : w64)
     (h : fkAbsRv P rv) (hbi : P.has bi) (hk : fkKey bi.name kb) :
     rtRange rv bi kb [] lim = [] := by
-  have hbuf : bbRange (bkOf rv.2.bks bi.id) kb [] (rangeLimit [] lim) = [] := by
+  have hbuf : bbRange (bkOf rv.2.bks bi.id) kb [] (W64 1) = [] := by
     unfold bbRange
     split
     · rfl
@@ -175,12 +175,7 @@ theorem rtRange_fkAbs {P : BParams} {rv : RView} {bi : BucketInfo} {kb : GoStrin
         exact (List.dropWhile_sublist _).subset this
       have hne := h.2 bi.name kb bi.id hk hbi e he
       simp [hne]
-  unfold rtRange
-  simp only [hbuf, List.length_nil, List.append_nil]
-  have hlim : rangeLimit [] lim = W64 1 := by simp [rangeLimit]
-  rw [hlim]
-  have h0 : ¬ (((0 : Nat) : Int) = sint.Z (W64 1)) := by decide
-  simp only [h0, ↓reduceIte]
+  rw [rtRange_noEnd, if_pos hbuf]
   unfold cursorRange
   simp only [↓reduceIte]
   -- no entry of the committed bucket has the key

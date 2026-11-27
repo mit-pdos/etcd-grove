@@ -1067,6 +1067,30 @@ theorem windows_range (Cs Rs : List Ent) (C : BktData) (m : Bucket) (klo khi : G
         rw [hl, Option.none_or] at h1
         exact Or.inl ⟨h1, h2, h3⟩
 
+/-- A range with an end key (etcd-io/etcd#22882): bbolt's window and the read buffer's, each at
+most the limit, merged, at most the limit. -/
+theorem rtRange_end (rv : RView) (bi : BucketInfo) (klo khi : GoString) (lim : w64)
+    (hne : khi ≠ []) :
+    rtRange rv bi klo khi lim =
+      (entMerge ((window (bktEnts (bktOf rv.1 bi.name)) klo khi).take
+          (sint.Z (rangeLimit khi lim)).toNat)
+        ((window (bkOf rv.2.bks bi.id) klo khi).take (sint.Z (rangeLimit khi lim)).toNat)).take
+        (sint.Z (rangeLimit khi lim)).toNat := by
+  unfold rtRange
+  simp only [hne, false_and, ite_false]
+  rw [bbRange_window _ _ _ _ hne, cursorRange_window _ _ _ _ hne,
+    if_neg (by have := rangeLimit_pos khi lim; omega)]
+
+/-- In a safe `Key` bucket, bbolt's window's keys are below the read buffer's. -/
+theorem keySafe_windows {rv : RView} (hs : keySafe rv) (klo khi : GoString) (n n' : Nat) :
+    ∀ a ∈ (window (bktEnts (bktOf rv.1 go_etcd_io.etcd.server.v3.storage.schema.keyName))
+        klo khi).take n,
+      ∀ b ∈ (window (bkOf rv.2.bks (W64 1)) klo khi).take n', strLt a.1 b.1 := by
+  intro a ha b hb
+  have ha' := (mem_bktEnts _ a).1
+    (((List.take_sublist _ _).trans (window_sublist _ _ _)).subset ha)
+  exact hs.1 a.1 a.2 b ha' (((List.take_sublist _ _).trans (window_sublist _ _ _)).subset hb)
+
 /-- **A limited range of a safe `Key` bucket** in a readers' state is a sublist of the bucket's
 range: a prefix of bbolt's window, then a prefix of the read buffer's (the restore plan's R4b). -/
 theorem rtRange_sublist {P : BParams} (hP : bridgeParams P) {rv : RView} (hR : rv.2.Wf)
@@ -1090,19 +1114,15 @@ theorem rtRange_sublist {P : BParams} (hP : bridgeParams P) {rv : RView} (hR : r
   have hwin := windows_range (bktEnts (bktOf rv.1 go_etcd_io.etcd.server.v3.storage.schema.keyName))
     (bkOf rv.2.bks (W64 1)) (bktOf rv.1 go_etcd_io.etcd.server.v3.storage.schema.keyName) m klo khi
     (mem_bktEnts _) (bktEnts_sorted _) hRsort hm hs.1
-  rw [← hwin]
-  unfold rtRange
+  rw [← hwin, rtRange_end _ _ _ _ _ hne]
   simp only [show keyBI.id = W64 1 from rfl,
     show keyBI.name = go_etcd_io.etcd.server.v3.storage.schema.keyName from rfl]
-  rw [bbRange_window _ _ _ _ hne]
-  split
-  · exact (List.take_sublist _ _).trans (List.sublist_append_right _ _)
-  · rw [cursorRange_window _ _ _ _ hne]
-    exact (List.take_sublist _ _).append (List.take_sublist _ _)
+  rw [entMerge_sep _ _ (keySafe_windows hs klo khi _ _)]
+  exact (List.take_sublist _ _).trans ((List.take_sublist _ _).append (List.take_sublist _ _))
 
 /-- **A limited range of a `Key` bucket over a clean read buffer** (nothing off the hook's
 buckets, `rbClean`) is the range's first `limit` entries: bbolt's window alone (the restore
-plan's R5a; with entries in the buffer it is not, `nonissues/etcd-unsafe-range-limit-buffer.md`). -/
+plan's R5a). -/
 theorem rtRange_clean {P : BParams} (hP : bridgeParams P) {rv : RView} (hR : rv.2.Wf)
     (hs : keySafe rv) {m : Bucket} (hv : keyView (vData P rv) m) (hcl : rbClean P rv.2)
     (klo khi : GoString) (hne : khi ≠ []) (lim : w64) (hlim : 0 < sint.Z lim) :
@@ -1123,17 +1143,12 @@ theorem rtRange_clean {P : BParams} (hP : bridgeParams P) {rv : RView} (hR : rv.
   rw [hb0] at hwin
   have hw0 : window ([] : List Ent) klo khi = [] := by unfold window; rfl
   rw [hw0, List.append_nil] at hwin
-  rw [← hwin]
-  unfold rtRange rangeLimit
+  rw [← hwin, rtRange_end _ _ _ _ _ hne]
   simp only [show keyBI.id = W64 1 from rfl,
-    show keyBI.name = go_etcd_io.etcd.server.v3.storage.schema.keyName from rfl, hne,
-    ↓reduceIte, show ¬ sint.Z lim ≤ 0 from by omega, hb0]
-  have hbb : bbRange ([] : List Ent) klo khi lim = [] := by unfold bbRange; rfl
-  rw [hbb]
-  simp only [List.length_nil, List.append_nil]
-  rw [if_neg (by omega), cursorRange_window _ _ _ _ hne]
-  have hl0 : lim - W64 (0 : Nat) = lim := by word
-  rw [hl0, if_neg (by omega)]
+    show keyBI.name = go_etcd_io.etcd.server.v3.storage.schema.keyName from rfl, hb0, hw0,
+    List.take_nil, entMerge_nil_right, List.take_take, Nat.min_self]
+  unfold rangeLimit
+  simp only [hne, ↓reduceIte, show ¬ sint.Z lim ≤ 0 from by omega]
 
 /-- **A range of a safe `Key` bucket** in a readers' state is the bucket's range: bbolt's
 window then the read buffer's, the latter's keys above the former's. -/
@@ -1165,20 +1180,17 @@ theorem rtRange_safe {P : BParams} (hP : bridgeParams P) {rv : RView} (hR : rv.2
     go_etcd_io.etcd.server.v3.storage.schema.keyName)) klo khi).length_le
   have hlim : rangeLimit khi (W64 0) = W64 (2 ^ 63 - 1) := by
     unfold rangeLimit; simp [hne]
-  have hlimZ : sint.Z (W64 (2 ^ 63 - 1)) = 2 ^ 63 - 1 := by rfl
-  unfold rtRange
-  simp only [hlim, show keyBI.id = W64 1 from rfl,
+  have hlimZ : (sint.Z (W64 (2 ^ 63 - 1))).toNat = 2 ^ 63 - 1 := by rfl
+  rw [rtRange_end _ _ _ _ _ hne]
+  simp only [hlim, hlimZ, show keyBI.id = W64 1 from rfl,
     show keyBI.name = go_etcd_io.etcd.server.v3.storage.schema.keyName from rfl]
-  rw [bbRange_window _ _ _ _ hne, hlimZ]
-  rw [List.take_of_length_le (by
-    have : ((2 : Int) ^ 63 - 1).toNat = 2 ^ 63 - 1 := rfl
-    rw [this]; omega)]
-  rw [if_neg (by omega), cursorRange_window _ _ _ _ hne]
-  have hz : sint.Z (W64 (2 ^ 63 - 1) - W64 ((window (bkOf rv.2.bks (W64 1)) klo khi).length)) =
-      2 ^ 63 - 1 - (window (bkOf rv.2.bks (W64 1)) klo khi).length := by
-    have : ((window (bkOf rv.2.bks (W64 1)) klo khi).length : Int) < 2 ^ 62 := by omega
-    word
-  rw [hz, if_neg (by omega), List.take_of_length_le (by omega)]
+  rw [List.take_of_length_le (l := window (bktEnts _) klo khi) (by omega),
+    List.take_of_length_le (l := window (bkOf _ _) klo khi) (by omega),
+    entMerge_sep _ _ (by
+      intro a ha b hb
+      exact hs.1 a.1 a.2 b ((mem_bktEnts _ a).1 ((window_sublist _ _ _).subset ha))
+        ((window_sublist _ _ _).subset hb)),
+    List.take_of_length_le (by simp only [List.length_append]; omega)]
   exact hwin
 
 end range

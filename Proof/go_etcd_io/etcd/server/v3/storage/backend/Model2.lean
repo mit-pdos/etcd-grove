@@ -696,14 +696,123 @@ def cursorRange (es : List Ent) (key endKey : GoString) (limit : w64) : List Ent
   else (rest.takeWhile (fun e => decide (strLt e.1 endKey))).take
     (if sint.Z limit ≤ 0 then 2 ^ 63 - 1 else (sint.Z limit).toNat)
 
+/-- The merge of two sorted lists of entries in key order, the second's entry on equal keys
+(`baseReadTx.UnsafeRange`'s loop since etcd-io/etcd#22882: bbolt's entries `ds`, the read
+buffer's `bs`, which holds the newer value). -/
+def entMerge : List Ent → List Ent → List Ent
+  | [], bs => bs
+  | d :: ds, [] => d :: ds
+  | d :: ds, b :: bs =>
+    if strLt d.1 b.1 then d :: entMerge ds (b :: bs)
+    else if strLt b.1 d.1 then b :: entMerge (d :: ds) bs
+    else b :: entMerge ds bs
+
 /-- A read transaction's `UnsafeRange(bucket, key, endKey, limit)` over the readers' state
-`rv`: the read buffer's range, and, if it has fewer than the limit, bbolt's range for the rest
-before it. -/
+`rv` (etcd-io/etcd#22882): for a single key (no end key), the read buffer's entry if it has one;
+otherwise bbolt's range and the read buffer's, each at most the limit, merged in key order (the
+buffer's entry on equal keys), at most the limit. -/
 def rtRange (rv : RView) (bi : BucketInfo) (key endKey : GoString) (limit : w64) : List Ent :=
   let lim := rangeLimit endKey limit
   let bufR := bbRange (bkOf rv.2.bks bi.id) key endKey lim
-  if (bufR.length : Int) = sint.Z lim then bufR
-  else cursorRange (bktEnts (bktOf rv.1 bi.name)) key endKey (lim - W64 bufR.length) ++ bufR
+  if endKey = [] ∧ bufR ≠ [] then bufR
+  else (entMerge (cursorRange (bktEnts (bktOf rv.1 bi.name)) key endKey lim) bufR).take
+    (sint.Z lim).toNat
+
+/-! ### `entMerge` and `rtRange` (etcd-io/etcd#22882) -/
+
+@[simp] theorem entMerge_nil_left (bs : List Ent) : entMerge [] bs = bs := by
+  simp [entMerge]
+
+@[simp] theorem entMerge_nil_right (ds : List Ent) : entMerge ds [] = ds := by
+  cases ds <;> simp [entMerge]
+
+theorem entMerge_cons_cons (d b : Ent) (ds bs : List Ent) :
+    entMerge (d :: ds) (b :: bs) =
+      if strLt d.1 b.1 then d :: entMerge ds (b :: bs)
+      else if strLt b.1 d.1 then b :: entMerge (d :: ds) bs
+      else b :: entMerge ds bs := by
+  rw [entMerge]
+
+/-- Two lists, every key of the first below every key of the second, merge to their
+concatenation. -/
+theorem entMerge_sep (ds bs : List Ent) (h : ∀ a ∈ ds, ∀ b ∈ bs, strLt a.1 b.1) :
+    entMerge ds bs = ds ++ bs := by
+  induction ds with
+  | nil => simp
+  | cons d ds ih =>
+    cases bs with
+    | nil => simp
+    | cons b bs =>
+      rw [entMerge_cons_cons, if_pos (h d List.mem_cons_self b List.mem_cons_self),
+        ih (fun a ha b' hb' => h a (List.mem_cons_of_mem _ ha) b' hb')]
+      rfl
+
+/-- The merge's first step from the positions `i` of `ds` and `j` of `bs`, `ds` exhausted. -/
+theorem entMerge_drop_left (ds bs : List Ent) (i j : Nat) (hi : i = ds.length)
+    (hj : j < bs.length) :
+    entMerge (ds.drop i) (bs.drop j) = bs[j] :: entMerge (ds.drop i) (bs.drop (j + 1)) := by
+  subst hi
+  rw [List.drop_length, entMerge_nil_left, entMerge_nil_left, List.drop_eq_getElem_cons hj]
+
+/-- The same, `bs` exhausted. -/
+theorem entMerge_drop_right (ds bs : List Ent) (i j : Nat) (hi : i < ds.length)
+    (hj : j = bs.length) :
+    entMerge (ds.drop i) (bs.drop j) = ds[i] :: entMerge (ds.drop (i + 1)) (bs.drop j) := by
+  subst hj
+  rw [List.drop_length, entMerge_nil_right, entMerge_nil_right, List.drop_eq_getElem_cons hi]
+
+/-- The same, neither exhausted: by the order of the two keys. -/
+theorem entMerge_drop_both (ds bs : List Ent) (i j : Nat) (hi : i < ds.length)
+    (hj : j < bs.length) :
+    entMerge (ds.drop i) (bs.drop j) =
+      if strLt ds[i].1 bs[j].1 then ds[i] :: entMerge (ds.drop (i + 1)) (bs.drop j)
+      else if strLt bs[j].1 ds[i].1 then bs[j] :: entMerge (ds.drop i) (bs.drop (j + 1))
+      else bs[j] :: entMerge (ds.drop (i + 1)) (bs.drop (j + 1)) := by
+  conv => lhs; rw [List.drop_eq_getElem_cons hi, List.drop_eq_getElem_cons hj]
+  rw [entMerge_cons_cons, ← List.drop_eq_getElem_cons hi, ← List.drop_eq_getElem_cons hj]
+
+/-- A prefix of length `n` of a list is its first `n` entries. -/
+theorem prefix_take {out rest l : List Ent} (h : out ++ rest = l) :
+    out = l.take out.length := by
+  subst h; simp
+
+/-- A single key's range (no end key): the read buffer's entry if it has one, else bbolt's. -/
+theorem rtRange_noEnd (rv : RView) (bi : BucketInfo) (kb : GoString) (limit : w64) :
+    rtRange rv bi kb [] limit =
+      if bbRange (bkOf rv.2.bks bi.id) kb [] (W64 1) = [] then
+        cursorRange (bktEnts (bktOf rv.1 bi.name)) kb [] (W64 1)
+      else bbRange (bkOf rv.2.bks bi.id) kb [] (W64 1) := by
+  unfold rtRange
+  simp only [show rangeLimit [] limit = W64 1 from rfl, true_and]
+  by_cases h : bbRange (bkOf rv.2.bks bi.id) kb [] (W64 1) = []
+  · rw [if_neg (fun h' => h' h), if_pos h, h, entMerge_nil_right]
+    unfold cursorRange
+    simp only [ite_true, List.take_take]
+    rfl
+  · rw [if_pos h, if_neg h]
+
+/-- `UnsafeRange`'s limit is positive. -/
+theorem rangeLimit_pos (eb : GoString) (limit : w64) : 0 < sint.Z (rangeLimit eb limit) := by
+  have hZ : sint.Z (W64 (2 ^ 63 - 1)) = 2 ^ 63 - 1 := by rfl
+  unfold rangeLimit
+  split
+  · decide
+  · split
+    · rw [hZ]; omega
+    · omega
+
+/-- The read buffer's range has at most the limit's entries. -/
+theorem bbRange_length_le (es : List Ent) (kb eb : GoString) (limit : w64) :
+    (bbRange es kb eb (rangeLimit eb limit)).length ≤ (sint.Z (rangeLimit eb limit)).toNat := by
+  unfold bbRange
+  split
+  · simp
+  · by_cases heb : eb = []
+    · subst heb
+      simp only [ite_true, show rangeLimit [] limit = W64 1 from rfl]
+      split <;> simp
+    · simp only [heb, ite_false]
+      exact List.length_take_le _ _
 
 /-- A read transaction's `UnsafeForEach(bucket, visitor)` over the readers' state `rv`: the
 entries the visitor is called on, in order: bbolt's (the committed data's, sorted) whose keys the
