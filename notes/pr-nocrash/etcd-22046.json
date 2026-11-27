@@ -1,0 +1,34 @@
+{
+  "pr": 22046,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22046",
+  "fork_branch": "pr-22046-nocrash-goose-lean",
+  "start_utc": "2026-11-27T21:46:31Z",
+  "end_utc": "2026-11-27T22:42:00Z",
+  "vm_builds": 17,
+  "vm_build_seconds": 2428,
+  "lean_files_changed": 16,
+  "lean_lines_added": 157,
+  "lean_lines_removed": 12,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "snap.Snapshotter.DBFilePath.wp_proof: code unchanged by the PR, premise isSnapshotter only stronger; still true",
+    "snap.dirReadOk (opaque): unchanged code; still true",
+    "storage.OpenBackend.wp_proof: unchanged, called as before; still true",
+    "snap.Snapshotter.ReleaseSnapDBs.wp_proof (not in this theorem's trust base): now skips pending indices; post promises no removal; still true",
+    "snap.Snapshotter.SaveDBFrom.wp_proof (not in this theorem's trust base): adds markPendingDB under isSnapshotter's lock; files and ghost steps unchanged; still true"
+  ],
+  "functions_reproved": [
+    "storage.OpenSnapshotBackend",
+    "snap.New",
+    "snap.Snapshotter.ReleaseDBSnapshot (new: translated with its body, specified and proved)"
+  ],
+  "spec_changes": [
+    "snap.isSnapshotter (Proof/.../snap/Defs.lean): new persistent conjunct snapPendingRO ss (pendingDBs field read-only, pendingDBsMu a sync.isMutex over the map); only snap.New constructs it, no spec statement changed",
+    "new spec snap.Snapshotter.ReleaseDBSnapshot.spec",
+    "Goose config snap.toml: imports += sync, translate += Snapshotter.ReleaseDBSnapshot"
+  ],
+  "summary": "PR 22046 adds a mutex-protected pending set to the snapshotter and has OpenSnapshotBackend call ReleaseDBSnapshot after its rename. Applied with 0 conflicts. snap.toml now imports sync (otherwise Snapshotter became an axiomatized type) and translates ReleaseDBSnapshot with its body. That function is proved over sync.Mutex and the map delete. isSnapshotter gains the lock invariant, built in snap.New's re-proof. OpenSnapshotBackend is re-proved with its spec unchanged. Full build green, no sorry, statement byte-identical, etcd-dist collection check passes with no new axiom."
+}
