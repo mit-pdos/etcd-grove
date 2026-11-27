@@ -1,0 +1,20 @@
+{
+  "pr": 21401,
+  "outcome": "stuck",
+  "branch": "pr-nocrash/etcd-21401",
+  "fork_branch": "pr-21401-nocrash-goose-lean",
+  "start_utc": "2026-11-27T22:42:23Z",
+  "end_utc": "2026-11-27T23:11:18Z",
+  "vm_builds": 5,
+  "vm_build_seconds": 483,
+  "lean_files_changed": 2,
+  "lean_lines_added": 41,
+  "lean_lines_removed": 0,
+  "go_conflicts": 5,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["etcd_dist.Serve_dist.wp_proof: not shown false, but its justification (the in-process etcdstart.Serve proof) no longer builds", "etcd_dist.NewPeerHandler_dist.wp_proof: still true (nop logger: logRaftCommunication returns at once)", "etcd_dist.PeerServe_dist.wp_proof: still true (same)"],
+  "functions_reproved": [],
+  "spec_changes": [],
+  "summary": "Stuck: the PR moves the wait-registry id of a proposal from processInternalRaftRequestOnce's own Generator.Next into the unary log interceptor (requestid in the context); the proof's request path (idFresh/idSlot, the persistent one-claim-per-id mint) and grpc's transparent-interceptor contract both rest on the old scheme, and Authenticate's retry loop proposes twice under one id. See notes/pr-nocrash/etcd-21401.md."
+}
