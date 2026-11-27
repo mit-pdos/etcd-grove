@@ -32,7 +32,8 @@ theorem NewWatchFromWatchClient.wp_proof
     (wp_GetLogger : Client.GetLogger.spec (GF := GF) (hG := hG)) :
     NewWatchFromWatchClient.spec (GF := GF) (hG := hG) := by
   intro _ V c callSl vs
-  wp_start as ⟨#Hf, %Hc, #Hco, #Hvs, #Hok, #Hlg⟩
+  wp_start as ⟨#Hf, %Hc, #Hco, #Hvs, #Hok, #Hlg, %cfg, #Hcfg, %Hmwb⟩
+  iStructNamed Hcfg
   have Hbd : threadBound GF ≤ 2 ^ 31 := ThreadBoundLe.le (GF := GF) _
   wp_auto
   wp_apply wp_map_make1 (K := GoString) (V := Loc) as %mS HS
@@ -46,6 +47,9 @@ theorem NewWatchFromWatchClient.wp_proof
   wp_apply wp_GetLogger c $$ [] as %lg #Hlg0
   · iframe #
   ipersist lg
+  (try wp_auto)
+  rw [Hmwb]
+  ipersist maxBufferSize
   imod sync.init_Mutex (watcherMu { V with lg := lg } «$r0_ptr» callSl) ⊤
     (watcherF «$r0_ptr» go!"mu") $$ mu [streams HS] with #Hmu
   · inext
@@ -70,6 +74,8 @@ theorem NewWatchFromWatchClient.wp_proof
   first
     | (ipureintro; exact Hbd)
     | (isplitr; iexact Hlg0; ipureintro; exact Hbd)
+    | (isplitr; (ipureintro; exact Hbd); iexact maxBufferSize)
+    | (isplitr; iexact Hlg0; isplitr; (ipureintro; exact Hbd); iexact maxBufferSize)
 
 end proof
 

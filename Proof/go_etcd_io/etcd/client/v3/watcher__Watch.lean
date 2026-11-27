@@ -68,7 +68,7 @@ theorem watcher.Watch.wp_proof
   · unfold startOk; itrivial
   ihave #Hw' := Hw
   iunfold isClientWatcher at Hw'
-  icases Hw' with ⟨%callSl, %vs, %Hwnn, #Hrem, #Hco, #Hvs, #Hok, #Hlg, #Hmu, #Hf, #Hlgok, %Hlgb⟩
+  icases Hw' with ⟨%callSl, %vs, %Hwnn, #Hrem, #Hco, #Hvs, #Hok, #Hlg, #Hmu, #Hf, #Hlgok, %Hlgb, -⟩
   wp_auto
   wp_apply wp_OpWatch key sl gs $$ [] as %op #Hop
   · iframe #; ipureintro; exact Hnp

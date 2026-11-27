@@ -34,7 +34,7 @@ theorem NewWatcher.wp_proof
     (wp_NewWatchFromWatchClient : NewWatchFromWatchClient.spec (GF := GF) (hG := hG)) :
     NewWatcher.spec (GF := GF) (hG := hG) := by
   intro _ V c callSl vs
-  wp_start as ⟨%Hc, #Hconn, #Hco, #Hvs, #Hok, #Hlg⟩
+  wp_start as ⟨%Hc, #Hconn, #Hco, #Hvs, #Hok, #Hlg, #Hcfg⟩
   wp_auto
   wp_apply wp_NewWatchClient as %v ⟨%wc, %Hv, #Hcc⟩
   subst Hv

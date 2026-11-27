@@ -28,14 +28,18 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- `NewWatchFromWatchClient(wc, c)` of the stub `wc` (on the connection `V.conn`) and a client `c`
-(its call options, its logger): a watcher (`isClientWatcherCore`, with the client's logger) as a
+(its call options, its logger, its configuration's watch buffer limit, none: etcd#21203): a watcher (`isClientWatcherCore`, with the client's logger) as a
 `Watcher`. No fact about the server (D19f): construction only allocates; `isClientWatcher_of_core`
 adds them. -/
 abbrev NewWatchFromWatchClient.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 31)] (V : WEnv GF) (c : Loc) (callSl : GoSlice) (vs : List GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ v3rpc.watchStubAt V.wc V.conn ∗
       ⌜c ≠ null⌝ ∗ structFieldRef go_etcd_io.etcd.client.v3.Client go!"callOpts" c ↦□ callSl ∗
-      callSl ↦*□ vs ∗ callOptsOk vs ∗ isClientLogger c }}
+      callSl ↦*□ vs ∗ callOptsOk vs ∗ isClientLogger c ∗
+      -- (etcd#21203) its configuration's watch buffer limit, none (`clientCfgOk`)
+      (∃ cfg : go_etcd_io.etcd.client.v3.Config,
+        structFieldRef go_etcd_io.etcd.client.v3.Client go!"cfg" c ↦□ cfg ∗
+        ⌜cfg.MaxWatcherBufferSize' = W64 0⌝) }}
     (App (App (Val (@! go_etcd_io.etcd.client.v3.NewWatchFromWatchClient)) (Val #(wcIface V.wc)))
       (Val #c))
   {{ (wi : GoInterface), RET #wi; ∃ (w lg : Loc),

@@ -1199,7 +1199,9 @@ def wsIs (V : WEnv GF) (P : WsPrm GF) : IProp GF :=
     -- (D47) the caller's read update, of the cluster's KV state; the watch promises completeness
     wsAu P ∗ (∃ σ0 : KVState, □ P.Q σ0) ∗ ⌜P.kv.st = V.kst ∧ P.γ.cpl = true⌝ ∗
     -- (G2) its creates' bound
-    wsBdOk V P)
+    wsBdOk V P ∗
+    -- (etcd#21203) no buffer limit (`clientCfgOk`): `serveSubstream` never applies backpressure
+    wsF P.ws go!"maxBufferSize" ↦□ W64 0)
 
 instance wsIs_persistent (V : WEnv GF) (P : WsPrm GF) : Persistent (wsIs V P) := by
   unfold wsIs; infer_instance
@@ -1210,7 +1212,7 @@ theorem wsIs_bd (V : WEnv GF) (P : WsPrm GF) :
       □ (∀ k : Nat, ⌜k < V.nm⌝ → auth.authPubLbM (V.mem k).2.E.authMode P.bd) := by
   iintro ⟨#Hc, #H⟩
   iunfold wsIs at H
-  icases H with ⟨-, -, -, -, -, -, -, -, -, -, -, #Hb⟩
+  icases H with ⟨-, -, -, -, -, -, -, -, -, -, -, #Hb, -⟩
   iapply wsBdOk_cur V P
   iframe Hc Hb
 
@@ -1230,7 +1232,7 @@ theorem wsIs_row (V : WEnv GF) (P : WsPrm GF) (tok : Option GoString) (md om : G
       v3rpc.watchAuthed V.R.tag V.R.s tok P.bd P.key P.ed ⊢ wsRow V P := by
   iintro ⟨#Hc, #H, #Hmd, #Ha⟩
   iunfold wsIs at H
-  icases H with ⟨-, -, -, -, -, -, -, -, -, -, -, #Hb⟩
+  icases H with ⟨-, -, -, -, -, -, -, -, -, -, -, #Hb, -⟩
   iapply wsRow_of_authed V P tok md om htok hkey
   iframe Hc Hb Hmd Ha
 
@@ -1524,7 +1526,9 @@ def isClientWatcher (V : WEnv GF) (w : Loc) : IProp GF :=
     watcherF w go!"remote" ↦□ wcIface V.wc ∗ watcherF w go!"callOpts" ↦□ callSl ∗
     callSl ↦*□ vs ∗ callOptsOk vs ∗ watcherF w go!"lg" ↦□ V.lg ∗
     sync.isMutex (watcherF w go!"mu") (watcherMu V w callSl) ∗
-    watchSrvFacts V ∗ zapLoggerOk V.lg ∗ ⌜threadBound GF ≤ 2 ^ 31⌝)
+    watchSrvFacts V ∗ zapLoggerOk V.lg ∗ ⌜threadBound GF ≤ 2 ^ 31⌝ ∗
+    -- (etcd#21203) no buffer limit (`clientCfgOk`)
+    watcherF w go!"maxBufferSize" ↦□ W64 0)
 
 instance isClientWatcher_persistent (V : WEnv GF) (w : Loc) : Persistent (isClientWatcher V w) := by
   unfold isClientWatcher; infer_instance

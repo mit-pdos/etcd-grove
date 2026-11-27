@@ -255,7 +255,10 @@ def clientCfgOk (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) :
       cfg.Token' = [] ∧ cfg.Context' = GoInterface.nil ∧
       sint.Z cfg.MaxCallSendMsgSize' ≤ 0 ∧ sint.Z cfg.MaxCallRecvMsgSize' ≤ 0 ∧
       cfg.RejectOldCluster' = false ∧
-      cfg.AutoSyncInterval' = W64 0⌝ ∗
+      cfg.AutoSyncInterval' = W64 0 ∧
+      -- (etcd#21203) no watch buffer limit: the limited watch (`serveSubstream`'s backpressure and
+      -- warnings) is not verified (`notes/pr-nocrash/etcd-21203.md`)
+      cfg.MaxWatcherBufferSize' = W64 0⌝ ∗
     zapLoggerOk cfg.Logger')
 
 instance clientCfgOk_persistent (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) :

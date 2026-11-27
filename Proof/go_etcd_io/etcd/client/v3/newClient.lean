@@ -71,7 +71,7 @@ theorem newClient.wp_proof
   · iapply clientNewVars_of_init; iPkgInit
   iunfold clientCfgOk at Hcfg
   icases Hcfg with ⟨#Heps, ⟨%nd, #Hdo⟩, %Hc, #Hzlg⟩
-  obtain ⟨Hplain, Htls, Htok, Hctx, Hms, Hmr, Hrej, Has⟩ := Hc
+  obtain ⟨Hplain, Htls, Htok, Hctx, Hms, Hmr, Hrej, Has, Hmwb⟩ := Hc
   ihave %Hlg := zapLoggerOk_ne_null _ $$ Hzlg
   ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
   ihave #Hpf := Hp
@@ -261,7 +261,11 @@ theorem newClient.wp_proof
     icases Hdslok with ⟨%cvs, #Hcvs, -, #Hcvok, -⟩
     wp_apply wp_NewWatcher { V.atEps eps with conn := conn, ics := [ic] } «$r0_ptr» dsl cvs
       $$ [$Hpkg2 $conn $callOpts $Hcvs $Hcvok $HcLg'] as %wi ⟨%w, %wc, %wlg, %Hwi, #Hcw⟩
-    · ipureintro; exact Hcnn
+    · isplitr
+      · ipureintro; exact Hcnn
+      iexists cfg
+      iframe cfg
+      ipureintro; exact Hmwb
     wp_apply wp_NewAuth «$r0_ptr» conn $$ [$HkvS] as %va ⟨%ap, %Hva, #HapS⟩
     wp_apply wp_NewMaintenance «$r0_ptr» $$ [$Hcore] as %vm %Hvm
     obtain ⟨mp, Hmpn, Hvm⟩ := Hvm

@@ -97,6 +97,10 @@ theorem watchGRPCStream.run.wp_proof
   ihave #Hconn0' := Hconn0
   iunfold watchConnFacts at Hconn0'
   icases Hconn0' with ⟨-, -, -, -, -, -, -, -, %Hpre0⟩
+  -- (etcd#21203) the watcher's buffer limit: none (`clientCfgOk`)
+  ihave #HW0' := HW0
+  iunfold isClientWatcher at HW0'
+  icases HW0' with ⟨%_cs, %_vs, -, -, -, -, -, -, -, -, -, -, #Fmbs⟩
   -- (W3b) a member: the watcher's environment `V0` is at one
   obtain ⟨mi0, hmi0, -⟩ := Hpre0.2.2
   wp_apply wp_with_defer
@@ -323,6 +327,7 @@ theorem watchGRPCStream.run.wp_proof
       ihave %Hwsn := typedPointsto_not_null _ _ _ $$ «$r0»
       iStructNamed «$r0»
       iStructNamed initReq
+      ipersist maxBufferSize
       ipersist ctx; ipersist key; ipersist end'; ipersist createdNotify; ipersist progressNotify
       ipersist fragment; ipersist watchBufLogEnabled; ipersist filters; ipersist prevKV
       ipersist recvc
@@ -429,7 +434,8 @@ theorem watchGRPCStream.run.wp_proof
         isplitr
         · ipureintro; exact ⟨Hkc0.1, Hkc0.2⟩
         have eqB : (wsBdOk V P0 : IProp GF) = wsBdOk V P := rfl
-        rw [← eqB]; iexact Hbd0
+        rw [← eqB]
+        iframe Hbd0 maxBufferSize
       ihave #Hls0 : iprop(lifeStart P 0) $$ []
       · unfold lifeStart; iexact Hps0
       ihave Hpsq : iprop(client.psQ P) $$ [Hpsa]
