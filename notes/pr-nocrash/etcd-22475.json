@@ -1,0 +1,7 @@
+{"pr": 22475, "outcome": "proved", "branch": "pr-nocrash/etcd-22475", "fork_branch": "pr-22475-nocrash-goose-lean",
+ "start_utc": "2026-11-27T22:44:12Z", "end_utc": "2026-11-27T23:40:00Z", "vm_builds": 8, "vm_build_seconds": 1809,
+ "lean_files_changed": 45, "lean_lines_added": 421, "lean_lines_removed": 217, "go_conflicts": 0,
+ "theorem_axioms_unchanged": true, "new_axioms": [],
+ "axioms_rereviewed": ["prometheus.NewGauge.wp_proof: still true (generic constructor spec, now also applied to liveKVPayloadGauge)"],
+ "functions_reproved": ["treeIndex.Put", "treeIndex.Tombstone", "storeTxnWrite.put", "storeTxnWrite.delete", "storeTxnWrite.End", "restoreIntoIndex", "store.restore", "init (metrics.go)", "liveKVPayloadGauge init", "treeIndex.Insert", "treeIndex readers (Range, Revisions, CountRevisions, unsafeGet, Keep, Compact)"],
+ "spec_changes": ["treeIndex.Put: takes valueSize, returns some w64", "treeIndex.Tombstone: returns (some w64, nil)", "treeIndex.Insert: takes the key index's liveSize field", "restoreIntoIndex: result channel of restoreResult (revProt on .revision')", "ownEntry owns liveSize", "storeTxnWrite predicates quantify liveSizeDelta", "mvccInit: liveKVPayloadGauge's gauge facts"]}
