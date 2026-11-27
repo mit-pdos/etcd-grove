@@ -444,7 +444,7 @@ PROJECTS = [
         lean_roots=["go.etcd.io/etcd=", "k8s.io=", "google.golang.org=", "go.uber.org=",
                     "models.lab=Net",
                     "go.etcd.io/bbolt=", "go.opentelemetry.io=", "os=", "io/fs=",
-                    "github.com/dustin/go-humanize=", "github.com/prometheus/client_golang=",
+                    "github.com/dustin/go-humanize=", "gopkg.in=", "github.com/prometheus/client_golang=",
                     "github.com/prometheus/client_model=",
                     "github.com/jonboulle/clockwork=",
                     "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "net=Net", "hash/crc32=", "hash/fnv=", "path=", "internal/nettrace=",
@@ -623,6 +623,8 @@ PROJECTS = [
             # names only: the auto-compactor's clock (the spec-first pilot)
             "github.com/jonboulle/clockwork",
             "github.com/dustin/go-humanize",
+            # (pr-nocrash etcd#21764) names only: the request log's writer `NewServer` names
+            "gopkg.in/natefinch/lumberjack.v2",
             # names only: the metrics mvcc's transactions and key index update
             "github.com/prometheus/client_golang/prometheus",
             # (prove-ps2-metrics, 2026-11-22) names only: the package of the type of prometheus's
@@ -775,6 +777,7 @@ PROJECTS = [
                os.path.join("crypto", "tls"),
                os.path.join("container", "heap"),
                os.path.join("github_com", "dustin"), os.path.join("github_com", "jonboulle"),
+               os.path.join("gopkg_in", "natefinch"),
                os.path.join("golang_org", "x", "time"),
                os.path.join("golang_org", "x", "crypto"),
                os.path.join("github_com", "xiang90"),

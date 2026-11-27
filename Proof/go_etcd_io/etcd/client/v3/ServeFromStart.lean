@@ -84,7 +84,7 @@ theorem grpcCfgOk_of_started (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr 
   ihave #Hmvw : □ mvcc.api.isMvcc (v3rpc.wsIface wsl) E.γ $$ [Hmv]
   · rw [show v3rpc.wsIface wsl = E.kv from Hkvw.symm]; iexact Hmv
   iunfold srvServeCfg at Hcf
-  icases Hcf with ⟨#Hlg0, #Hqb, #Hn, %Hmto, #Hwd, #Hmt, #Htr, #Htsl, #Hmcs, -⟩
+  icases Hcf with ⟨#Hlg0, #Hqb, #Hn, %Hmto, #Hwd, #Hmt, #Htr, #Htsl, #Hmcs, -, #Hrl⟩
   iunfold isServerReq at Hsrv
   icases Hsrv with ⟨⟨%v, #Hv⟩, -⟩
   iunfold srvReqFieldsAt at Hv
@@ -153,7 +153,7 @@ theorem grpcCfgOk_of_startedM (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   ihave #Hmvw : □ mvcc.api.isMvcc (v3rpc.wsIface wsl) E.γ $$ [Hmv]
   · rw [show v3rpc.wsIface wsl = E.kv from Hkvw.symm]; iexact Hmv
   iunfold srvServeCfg at Hcf
-  icases Hcf with ⟨#Hlg0, #Hqb, #Hn, %Hmto, #Hwd, #Hmt, #Htr, #Htsl, #Hmcs, -⟩
+  icases Hcf with ⟨#Hlg0, #Hqb, #Hn, %Hmto, #Hwd, #Hmt, #Htr, #Htsl, #Hmcs, -, #Hrl⟩
   ihave #Hsp := (isServerReqM_split on s E ρ).1 $$ Hsrv
   icases Hsp with ⟨⟨%v, #Hv⟩, -⟩
   iunfold srvReqFieldsAtM at Hv

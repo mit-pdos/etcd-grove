@@ -68,6 +68,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RangeStream
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RemoveMember
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReportSnapshot
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReportUnreachable
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RequestLogger
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RequestTimeout
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RoleAdd
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RoleDelete
@@ -2748,6 +2749,10 @@ theorem EtcdServer.wp_ReportSnapshot :
 theorem EtcdServer.wp_ReportUnreachable :
     EtcdServer.ReportUnreachable.spec (GF := GF) (hG := hG) :=
   EtcdServer.ReportUnreachable.wp_proof
+
+theorem EtcdServer.wp_RequestLogger :
+    EtcdServer.RequestLogger.spec (GF := GF) (hG := hG) :=
+  EtcdServer.RequestLogger.wp_proof
 
 theorem EtcdServer.wp_RequestTimeout :
     EtcdServer.RequestTimeout.spec (GF := GF) (hG := hG) :=

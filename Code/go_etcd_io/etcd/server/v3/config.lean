@@ -45,7 +45,7 @@ noncomputable def CheckDuplicateURL [GooseExts] [GoGlobalContext] : GoString :=
 /-- VerifyBootstrap sanity-checks the initial config for bootstrap case
     and returns an error for things that should never happen.
 
-    go: config.go:207:24 -/
+    go: config.go:212:24 -/
 noncomputable def ServerConfig.VerifyBootstrap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -118,7 +118,7 @@ noncomputable def ServerConfig.VerifyBootstrap.impl [GooseExts] [GoGlobalContext
 
 /-- hasLocalMember checks that the cluster at least contains the local server.
 
-    go: config.go:241:24 -/
+    go: config.go:246:24 -/
 noncomputable def ServerConfig.hasLocalMember.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -151,7 +151,7 @@ noncomputable def ServerConfig.hasLocalMember.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty))) (Pair (Var "urls") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: config.go:300:24 -/
+/-- go: config.go:305:24 -/
 noncomputable def ServerConfig.MemberDir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -167,7 +167,7 @@ noncomputable def ServerConfig.MemberDir.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:302:24 -/
+/-- go: config.go:307:24 -/
 noncomputable def ServerConfig.WALDir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -193,7 +193,7 @@ noncomputable def ServerConfig.WALDir.impl [GooseExts] [GoGlobalContext] : val :
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:309:24 -/
+/-- go: config.go:314:24 -/
 noncomputable def ServerConfig.SnapDir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -211,7 +211,7 @@ noncomputable def ServerConfig.SnapDir.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:311:24 -/
+/-- go: config.go:316:24 -/
 noncomputable def ServerConfig.ShouldDiscover.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -229,7 +229,7 @@ noncomputable def ServerConfig.ShouldDiscover.impl [GooseExts] [GoGlobalContext]
 
 /-- ReqTimeout returns timeout for request to finish.
 
-    go: config.go:316:24 -/
+    go: config.go:321:24 -/
 noncomputable def ServerConfig.ReqTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -244,7 +244,7 @@ noncomputable def ServerConfig.ReqTimeout.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:322:24 -/
+/-- go: config.go:327:24 -/
 noncomputable def ServerConfig.ElectionTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -259,7 +259,7 @@ noncomputable def ServerConfig.ElectionTimeout.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:326:24 -/
+/-- go: config.go:331:24 -/
 noncomputable def ServerConfig.PeerDialTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -274,7 +274,7 @@ noncomputable def ServerConfig.PeerDialTimeout.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:331:6 -/
+/-- go: config.go:336:6 -/
 noncomputable def CheckDuplicateURL.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "urlsmap"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -331,7 +331,7 @@ noncomputable def CheckDuplicateURL.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.bool)))) (Pair (Var "um") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: config.go:345:24 -/
+/-- go: config.go:350:24 -/
 noncomputable def ServerConfig.BootstrapTimeoutEffective.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -356,7 +356,7 @@ noncomputable def ServerConfig.BootstrapTimeoutEffective.impl [GooseExts] [GoGlo
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:352:24 -/
+/-- go: config.go:357:24 -/
 noncomputable def ServerConfig.BackendPath.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -372,7 +372,7 @@ noncomputable def ServerConfig.BackendPath.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:354:24 -/
+/-- go: config.go:359:24 -/
 noncomputable def ServerConfig.MaxRequestBytesWithOverhead.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -463,6 +463,8 @@ structure ServerConfig [GooseExts] where
   MaxConcurrentStreams' : w32
   WarningApplyDuration' : _root_.Perennial.time.Duration
   WarningUnaryRequestDuration' : _root_.Perennial.time.Duration
+  ExperimentalLogRequestPath' : GoString
+  ExperimentalLogRequestRotationConfigJSON' : GoString
   StrictReconfigCheck' : Bool
   ClientCertAuthEnabled' : Bool
   AuthToken' : GoString
@@ -490,7 +492,7 @@ structure ServerConfig [GooseExts] where
   Metrics' : GoString
 
 noncomputable instance ServerConfig.zero_val [GooseExts] : ZeroVal ServerConfig :=
-  ⟨ServerConfig.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨ServerConfig.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def ServerConfig.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Name" go.string),
@@ -525,6 +527,8 @@ noncomputable instance ServerConfig.zero_val [GooseExts] : ZeroVal ServerConfig 
 (go.field_decl.FieldDecl go!"MaxConcurrentStreams" go.uint32),
 (go.field_decl.FieldDecl go!"WarningApplyDuration" _root_.Perennial.time.Duration.ty),
 (go.field_decl.FieldDecl go!"WarningUnaryRequestDuration" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"ExperimentalLogRequestPath" go.string),
+(go.field_decl.FieldDecl go!"ExperimentalLogRequestRotationConfigJSON" go.string),
 (go.field_decl.FieldDecl go!"StrictReconfigCheck" go.bool),
 (go.field_decl.FieldDecl go!"ClientCertAuthEnabled" go.bool),
 (go.field_decl.FieldDecl go!"AuthToken" go.string),
@@ -628,6 +632,10 @@ class ServerConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   set_WarningApplyDuration : ∀ (x : ServerConfig) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"WarningApplyDuration") (PairV #x #y) (Val #(({ x with WarningApplyDuration' := y } : ServerConfig)))
   get_WarningUnaryRequestDuration : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"WarningUnaryRequestDuration") #x (Val #(x.WarningUnaryRequestDuration'))
   set_WarningUnaryRequestDuration : ∀ (x : ServerConfig) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"WarningUnaryRequestDuration") (PairV #x #y) (Val #(({ x with WarningUnaryRequestDuration' := y } : ServerConfig)))
+  get_ExperimentalLogRequestPath : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"ExperimentalLogRequestPath") #x (Val #(x.ExperimentalLogRequestPath'))
+  set_ExperimentalLogRequestPath : ∀ (x : ServerConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"ExperimentalLogRequestPath") (PairV #x #y) (Val #(({ x with ExperimentalLogRequestPath' := y } : ServerConfig)))
+  get_ExperimentalLogRequestRotationConfigJSON : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"ExperimentalLogRequestRotationConfigJSON") #x (Val #(x.ExperimentalLogRequestRotationConfigJSON'))
+  set_ExperimentalLogRequestRotationConfigJSON : ∀ (x : ServerConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"ExperimentalLogRequestRotationConfigJSON") (PairV #x #y) (Val #(({ x with ExperimentalLogRequestRotationConfigJSON' := y } : ServerConfig)))
   get_StrictReconfigCheck : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"StrictReconfigCheck") #x (Val #(x.StrictReconfigCheck'))
   set_StrictReconfigCheck : ∀ (x : ServerConfig) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"StrictReconfigCheck") (PairV #x #y) (Val #(({ x with StrictReconfigCheck' := y } : ServerConfig)))
   get_ClientCertAuthEnabled : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"ClientCertAuthEnabled") #x (Val #(x.ClientCertAuthEnabled'))
@@ -759,6 +767,10 @@ attribute [instance] ServerConfig.TypeAssumptions.type_repr
   ServerConfig.TypeAssumptions.set_WarningApplyDuration
   ServerConfig.TypeAssumptions.get_WarningUnaryRequestDuration
   ServerConfig.TypeAssumptions.set_WarningUnaryRequestDuration
+  ServerConfig.TypeAssumptions.get_ExperimentalLogRequestPath
+  ServerConfig.TypeAssumptions.set_ExperimentalLogRequestPath
+  ServerConfig.TypeAssumptions.get_ExperimentalLogRequestRotationConfigJSON
+  ServerConfig.TypeAssumptions.set_ExperimentalLogRequestRotationConfigJSON
   ServerConfig.TypeAssumptions.get_StrictReconfigCheck
   ServerConfig.TypeAssumptions.set_StrictReconfigCheck
   ServerConfig.TypeAssumptions.get_ClientCertAuthEnabled

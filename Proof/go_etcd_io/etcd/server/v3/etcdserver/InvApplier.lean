@@ -65,6 +65,10 @@ section addrs
 variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 
 abbrev srvLgAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"lg" s
+-- (pr-nocrash etcd#21764) the request log's logger and its buffered writer, which `NewServer` sets
+-- only when `ExperimentalLogRequestPath` is set (`bootCfgOk`: never), so both stay nil
+abbrev srvReqLoggerAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"requestLogger" s
+abbrev srvReqLoggerWSAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"requestLoggerWS" s
 abbrev srvWAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"w" s
 abbrev srvUberApplyAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"uberApply" s
 abbrev srvBemuAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"bemu" s

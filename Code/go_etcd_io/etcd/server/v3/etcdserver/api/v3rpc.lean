@@ -224,6 +224,8 @@ attribute [irreducible] serverWatchStream.ty
 @[reducible] noncomputable def snapshotMethod [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Maintenance/Snapshot")
 
+opaque maxLogKeys [GooseExts] [GoGlobalContext] : val
+
 opaque snapshotSendBufferSize [GooseExts] [GoGlobalContext] : val
 
 @[reducible] noncomputable def minWatchProgressInterval [GooseExts] [GoGlobalContext] : val :=
@@ -300,6 +302,9 @@ noncomputable def logGenericRequestStats [GooseExts] [GoGlobalContext] : GoStrin
 
 noncomputable def logExpensiveRequestStats [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.logExpensiveRequestStats"
+
+noncomputable def logLightweightRequestInfo [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.logLightweightRequestInfo"
 
 noncomputable def newStreamInterceptor [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.newStreamInterceptor"
@@ -1814,7 +1819,7 @@ noncomputable def healthNotifier.startServe.impl [GooseExts] [GoGlobalContext] :
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))) (Var "$a0")) (Var "$a1"))))))))
   (Val #()))))
 
-/-- go: interceptor.go:47:6 -/
+/-- go: interceptor.go:48:6 -/
 noncomputable def newUnaryInterceptor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Val #())))
@@ -1965,7 +1970,7 @@ noncomputable def newUnaryInterceptor.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Var "$res0")))))
 
-/-- go: interceptor.go:79:6 -/
+/-- go: interceptor.go:80:6 -/
 noncomputable def newLogUnaryInterceptor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Val #())))
@@ -2016,15 +2021,16 @@ noncomputable def newLogUnaryInterceptor.impl [GooseExts] [GoGlobalContext] : va
   (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty go!"WarningUnaryRequestDuration"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty go!"Cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s")))))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.UnaryServerInfo.ty)))) (Var "info"))
-  (Let "$a4" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "startTime"))
-  (Let "$a5" (App (Val (GoInstruction (GoLoad go.any))) (Var "req"))
-  (Let "$a6" (App (Val (GoInstruction (GoLoad go.any))) (Var "resp"))
+  (Let "$a3" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"RequestLogger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Val #()))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.UnaryServerInfo.ty)))) (Var "info"))
+  (Let "$a5" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "startTime"))
+  (Let "$a6" (App (Val (GoInstruction (GoLoad go.any))) (Var "req"))
+  (Let "$a7" (App (Val (GoInstruction (GoLoad go.any))) (Var "resp"))
   (Let "$f" (App (Val (GoInstruction (FuncResolve logUnaryRequestStats []))) (Val #()))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
   (Lam BAnon
-  (Seq (App (App (App (App (App (App (App (Var "$f") (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6"))
-  (App (Var "$oldf") (Val #()))))))))))))))))
+  (Seq (App (App (App (App (App (App (App (App (Var "$f") (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6")) (Var "$a7"))
+  (App (Var "$oldf") (Val #())))))))))))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -2043,7 +2049,7 @@ noncomputable def newLogUnaryInterceptor.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Var "$res0")))))
 
-/-- go: interceptor.go:216:6 -/
+/-- go: interceptor.go:285:6 -/
 noncomputable def newStreamInterceptor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty))) (Val #())))
@@ -2221,7 +2227,7 @@ noncomputable def newStreamInterceptor.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType streamsMap.ty)))) (Pair (Var "smap") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty))) (Var "$res0")))))
 
-/-- go: interceptor.go:278:6 -/
+/-- go: interceptor.go:347:6 -/
 noncomputable def newCancellableContext.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "parent"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType cancellableContext.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType cancellableContext.ty)))) (Val #())))
@@ -2254,7 +2260,7 @@ noncomputable def newCancellableContext.impl [GooseExts] [GoGlobalContext] : val
 /-- Cancel stores the cancellation reason and then delegates to context.WithCancel
     against the parent context.
 
-    go: interceptor.go:288:30 -/
+    go: interceptor.go:357:30 -/
 noncomputable def cancellableContext.Cancel.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "reason"
@@ -2278,7 +2284,7 @@ noncomputable def cancellableContext.Cancel.impl [GooseExts] [GoGlobalContext] :
 /-- Err will return the preserved cancel reason error if present, and will
     otherwise return the underlying error from the parent context.
 
-    go: interceptor.go:297:30 -/
+    go: interceptor.go:366:30 -/
 noncomputable def cancellableContext.Err.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -2314,7 +2320,7 @@ noncomputable def cancellableContext.Err.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef cancellableContext.ty go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType cancellableContext.ty)))) (Var "c")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: interceptor.go:313:32 -/
+/-- go: interceptor.go:382:32 -/
 noncomputable def serverStreamWithCtx.Context.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ssc"
   (Lam BAnon
@@ -2329,7 +2335,7 @@ noncomputable def serverStreamWithCtx.Context.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
 
-/-- go: interceptor.go:315:6 -/
+/-- go: interceptor.go:384:6 -/
 noncomputable def monitorLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType streamsMap.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType streamsMap.ty)))) (Val #())))

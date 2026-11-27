@@ -34,13 +34,16 @@ requests), whose run holds a reader slot of `s.lgMu` (`s.Logger()`, after the ha
 the handler and, the logger a zap logger (premise fixes 6), logs the call in a deferred `logUnaryRequestStats`
 with `s.Cfg.WarningUnaryRequestDuration`. (2026-11-24) It is the closure of
 the function's code over a variable holding `s` (`v3rpc.isLogUnaryIc`, `UnaryChain.lean`), which the
-members' axiom reads to name etcd's chain. -/
+members' axiom reads to name etcd's chain. (pr-nocrash etcd#21764, 2026-11-27) The server's request
+logger nil (`s.requestLogger`, the PR's request log, off: `bootCfgOk`), which the deferred call passes
+on (`s.RequestLogger()`). -/
 abbrev v3rpc.newLogUnaryInterceptor.spec : Prop :=
   ∀ (s lg : Loc) (wd : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗
-      srvCfgFieldAddr s go!"WarningUnaryRequestDuration" ↦□ wd }}
+      srvCfgFieldAddr s go!"WarningUnaryRequestDuration" ↦□ wd ∗
+      srvReqLoggerAddr s ↦□ (null : Loc) }}
     (App (Val (@! v3rpc.newLogUnaryInterceptor)) (Val #s))
   {{ (ic : GoFunc), RET #ic; (□ ∀ Q : GoInterface → IProp GF,
       srvInterceptorOk ic (srvLgReader s) Q) ∗ v3rpc.isLogUnaryIc ic s }}

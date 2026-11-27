@@ -35,7 +35,8 @@ theorem EtcdServer.Cleanup.wp_proof
   intro s lp kv γ q Pkm stl K γbe d dq W Pk cp X Y
   haveI := Hp.1
   wp_start as ⟨#Hlf, Hstop, #Hkvf, #Hws, Hmo, Hrds, Hmb, #Hauf, #HaC, Htpa, Hbr, Hbe, Hγbe, #Hb,
-    #Hsc, Hopen, HX, #Hreq, #Hcpf, #Hcpok⟩
+    #Hsc, Hopen, HX, #Hreq, #Hcpf, #Hcpok, #Hrlw⟩
+  -- `if s.requestLoggerWS != nil`: nil (the request log off)
   (try wp_auto)
   -- `s.lessor.Stop()`
   ihave #Hlpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease $$ []

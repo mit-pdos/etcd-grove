@@ -46,6 +46,8 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.logutil
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.pkg.v3.contention
 public import Perennial.Proof.math.Base
 public import Perennial.Proof.sync.atomic.Base
+public import SpecPlan.Spec.PkgInit.go_uber_org.zap.zapcore
+public import SpecPlan.Spec.PkgInit.gopkg_in.natefinch.lumberjack_v2
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.pkg.v3.featuregate
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.pkg.v3.idutil
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.pkg.v3.notify

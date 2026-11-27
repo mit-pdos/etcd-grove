@@ -690,7 +690,8 @@ structure v3rpc.GrpcCfg (GF : BundledGFunctors) [GooseExts] where
 /-- **The server's fields and contracts `v3rpc.Server` reads** (persistent; see the file header):
 read-only, as `NewServer` left them; (2026-10-31) the transaction budget within protobuf's
 recursion limit (`v3rpc.maxTxnOpsOk`, `NewServer`'s configuration premise); (2026-11-21) the
-watchable store's `isMvcc` (`NewMaintenanceServer`'s `HashStorage()`; `srvWatchBuilt`'s). -/
+watchable store's `isMvcc` (`NewMaintenanceServer`'s `HashStorage()`; `srvWatchBuilt`'s); (pr-nocrash
+etcd#21764) the request logger nil. -/
 def v3rpc.grpcCfgOk (s : Loc) (C : v3rpc.GrpcCfg GF) : IProp GF :=
   iprop(v3rpc.raftKV s C.A ∗ v3rpc.watchSrvOk s C.E C.tag ∗
     srvKVAddr s ↦□ v3rpc.wsIface C.wsl ∗ v3rpc.srvIdsOk s ∗
@@ -707,7 +708,9 @@ def v3rpc.grpcCfgOk (s : Loc) (C : v3rpc.GrpcCfg GF) : IProp GF :=
     srvCfgFieldAddr s go!"EnableDistributedTracing" ↦□ C.tr ∗
     srvCfgFieldAddr s go!"TracerOptions" ↦□ C.tsl ∗ C.tsl ↦*□ C.tos ∗
     srvCfgFieldAddr s go!"MaxConcurrentStreams" ↦□ C.mcs ∗
-    □ mvcc.api.isMvcc (v3rpc.wsIface C.wsl) C.E.γ)
+    □ mvcc.api.isMvcc (v3rpc.wsIface C.wsl) C.E.γ ∗
+    -- (pr-nocrash etcd#21764) the request log off: no request logger (`newLogUnaryInterceptor`'s)
+    srvReqLoggerAddr s ↦□ (null : Loc))
 
 instance v3rpc.grpcCfgOk_persistent (s : Loc) (C : v3rpc.GrpcCfg GF) :
     Persistent (v3rpc.grpcCfgOk s C) := by

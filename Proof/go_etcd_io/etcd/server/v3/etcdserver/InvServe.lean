@@ -87,7 +87,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **The configuration fields `v3rpc.Server` reads that `srvBuilt` does not hold** (persistent;
 see the file header); (2026-10-31) the transaction budget within protobuf's recursion limit
-(`v3rpc.maxTxnOpsOk`, `NewServer`'s configuration premise); (J8a-3) the progress interval. -/
+(`v3rpc.maxTxnOpsOk`, `NewServer`'s configuration premise); (J8a-3) the progress interval; (pr-nocrash etcd#21764) the request logger nil. -/
 def srvServeCfg (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : IProp GF :=
   iprop(srvCfgFieldAddr s go!"Logger" ↦□ cfg.Logger' ∗
     srvCfgFieldAddr s go!"QuotaBackendBytes" ↦□ cfg.QuotaBackendBytes' ∗
@@ -98,7 +98,9 @@ def srvServeCfg (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     srvCfgFieldAddr s go!"EnableDistributedTracing" ↦□ cfg.EnableDistributedTracing' ∗
     srvCfgFieldAddr s go!"TracerOptions" ↦□ cfg.TracerOptions' ∗
     srvCfgFieldAddr s go!"MaxConcurrentStreams" ↦□ cfg.MaxConcurrentStreams' ∗
-    srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ cfg.WatchProgressNotifyInterval')
+    srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ cfg.WatchProgressNotifyInterval' ∗
+    -- (pr-nocrash etcd#21764) the request log off (`bootCfgOk`): no request logger
+    srvReqLoggerAddr s ↦□ (null : Loc))
 
 instance srvServeCfg_persistent (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     Persistent (srvServeCfg (GF := GF) s cfg) := by
@@ -131,7 +133,7 @@ theorem srvServeFacts_interval (s : Loc) (E : apply.AEnv GF)
   iunfold srvServeFacts at H
   icases H with ⟨-, #H⟩
   iunfold srvServeCfg at H
-  icases H with ⟨-, -, -, -, -, -, -, -, -, #H⟩
+  icases H with ⟨-, -, -, -, -, -, -, -, -, #H, -⟩
   iexact H
 
 /-- **What `NewServer` leaves for serving** (see the file header). -/

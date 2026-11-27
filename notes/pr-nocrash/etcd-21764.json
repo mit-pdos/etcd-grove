@@ -1,0 +1,7 @@
+{"pr": 21764, "outcome": "proved", "branch": "pr-nocrash/etcd-21764", "fork_branch": "pr-21764-nocrash-goose-lean",
+ "start_utc": "2026-11-27T21:14:38Z", "end_utc": "2026-11-27T22:05:00Z", "vm_builds": 5, "vm_build_seconds": 1870,
+ "lean_files_changed": 41, "lean_lines_added": 760, "lean_lines_removed": 429, "go_conflicts": 1,
+ "theorem_axioms_unchanged": true, "new_axioms": [],
+ "axioms_rereviewed": ["etcd_dist.NewServer_dist.wp_proof: still true (bootCfgOk now excludes the request log)", "etcd_dist.Serve_dist.wp_proof: still true (request logger nil)", "bootstrap.wp_proof_dist: still true (weaker premise)", "v3rpc.logUnaryRequestStats.wp_proof (outside the collection): still true at a nil request logger"],
+ "functions_reproved": ["etcdserver.NewServer", "etcdserver.EtcdServer.Cleanup", "etcdserver.EtcdServer.RequestLogger (new)", "v3rpc.newLogUnaryInterceptor", "v3rpc.Server", "StopShutdown/stop_cleanup_image", "ServeFromStart"],
+ "spec_changes": ["bootCfgOk: + ExperimentalLogRequestPath empty", "EtcdServer.Cleanup.spec: + requestLoggerWS nil", "v3rpc.newLogUnaryInterceptor.spec: + requestLogger nil", "v3rpc.logUnaryRequestStats.spec: new argument, nil only", "srvStop.cleanupPart, srvServeCfg, v3rpc.grpcCfgOk: + the nil fields", "new EtcdServer.RequestLogger.spec"]}

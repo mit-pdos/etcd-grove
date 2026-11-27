@@ -99,6 +99,7 @@ grpc_GenericServerStream__Send:
 grpc_GenericServerStream__Context:
 _Watch_Watch_Handler: grpc_GenericServerStream__Recv grpc_GenericServerStream__Send grpc_GenericServerStream__Context
 EtcdServer__Logger: @
+EtcdServer__RequestLogger: @
 EtcdServer__Backend: @
 EtcdServer__MemberID: @
 EtcdServer__Leader: @
@@ -119,7 +120,7 @@ NewQuotaKVServer: NewKVServer
 quotaAlarmer__check: newBackendQuota
 quotaKVServer__Put: quotaAlarmer__check
 quotaKVServer__Txn: quotaAlarmer__check
-newLogUnaryInterceptor: EtcdServer__Logger logUnaryRequestStats
+newLogUnaryInterceptor: EtcdServer__Logger EtcdServer__RequestLogger logUnaryRequestStats
 newUnaryInterceptor: api_IsCapabilityEnabled EtcdServer__MemberID EtcdServer__IsMemberExist EtcdServer__IsLearner isRPCSupportedForLearner metadata_FromIncomingContext metadata_MD__Get utf8_ValidString prometheus_CounterVec__WithLabelValues EtcdServer__Leader
 #
 # Unit W-S (the watch slice): the gRPC watch service (watch.go), over mvcc's API (its laws, `=mvcc.api.*`:

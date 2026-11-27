@@ -750,7 +750,7 @@ theorem wp_logUnaryRequestStats :
 
 theorem wp_newLogUnaryInterceptor :
     EtcdGrove.v3rpc.newLogUnaryInterceptor.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.newLogUnaryInterceptor.wp_proof EtcdServer.wp_Logger wp_logUnaryRequestStats
+  EtcdGrove.v3rpc.newLogUnaryInterceptor.wp_proof EtcdServer.wp_Logger EtcdServer.wp_RequestLogger wp_logUnaryRequestStats
 
 theorem grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor :
     EtcdGrove.grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec (GF := GF) (hG := hG) :=

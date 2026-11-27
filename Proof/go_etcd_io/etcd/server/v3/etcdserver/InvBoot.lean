@@ -261,13 +261,19 @@ only that case (with `EmptyCN` and a certificate, Go's `ClientConfig` can panic:
 2026-11-25, approved by coordinator-E on #34: the WAL's fsync on, `UnsafeNoFsync = false`: at `true`
 `bootstrapNewWAL` calls `SetUnsafeNoFsync`, and the open WAL `bootOk`'s `Hwal` promises, whose `Sync`s
 fsync, is not Go's; until then the contracts covered it, false of Go there; ledger 2026-11-25
-"`bootCfgOk`: `UnsafeNoFsync` off".) -/
+"`bootCfgOk`: `UnsafeNoFsync` off".)
+(pr-nocrash etcd#21764, 2026-11-27) And the request log off (`ExperimentalLogRequestPath` empty, its
+default): set, `NewServer` builds a lumberjack-backed zap logger (`json.Unmarshal` into a
+`lumberjack.Logger`, `zapcore.NewCore`, `zap.New`), which no spec here covers, and the log interceptor
+then logs each request through it; with it off `requestLogger` and `requestLoggerWS` stay nil, and
+`Cleanup` and `logUnaryRequestStats` skip them. The examples' configurations leave it empty. -/
 def bootCfgOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) : Prop :=
   storage.openMmapOk cfg ∧
     0 < sint.Z (storage.openLimit cfg) ∧ sint.Z (storage.openLimit cfg) ≤ 2 ^ 57 ∧
     cfg.BootstrapDefragThresholdMegabytes' = W64 0 ∧
     1 < sint.Z cfg.ElectionTicks' ∧
-    transport.tlsEmpty cfg.PeerTLSInfo' ∧ cfg.UnsafeNoFsync' = false
+    transport.tlsEmpty cfg.PeerTLSInfo' ∧ cfg.UnsafeNoFsync' = false ∧
+    cfg.ExperimentalLogRequestPath' = go!""
 
 /-- **The bootstrapped record `b`** (see the file header) of the configuration `cfg` for this node `id` of the cluster with
 raft's names `γ` and the bootstrap log `bootLog`, the backend's write-back budget `N + 7` (D14g,

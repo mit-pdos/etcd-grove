@@ -59,7 +59,9 @@ close each of what it closes (`server.go`'s `Cleanup`; each field's `nil` check 
   passes on (the data `D` the stop's commit left, what the
   stopped batch lock held at it, `bStopView`, and the file holding `D`, or bbolt's close error);
 * the compactor (`s.compactor`), nil or with its contract (`compactorOk`, whose `Stop` needs
-  nothing). -/
+  nothing);
+* (pr-nocrash etcd#21764, 2026-11-27) first, the request log's buffered writer
+  (`s.requestLoggerWS`), nil: the request log off (`bootCfgOk`), so its `Stop` is not called. -/
 abbrev EtcdServer.Cleanup.spec : Prop :=
   ∀ (s lp : Loc) (kv : GoInterface) (γ : mvcc.api.MvccName) (q : Qp) (Pkm : IProp GF) (stl : Loc)
     (K : IProp GF) (γbe : GName) (d : mvcc.KBReal) (dq : DFrac) (W Pk : IProp GF) (cp : GoInterface)
@@ -78,7 +80,9 @@ abbrev EtcdServer.Cleanup.spec : Prop :=
         backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm) ∗
       -- (2026-11-04, R2b-3d stage 3) a request `X ⇒ Y` of the backend's stop commit
       X ∗ backend.commitReq d.γB d.P Pk d.be X Y ∗
-      srvCompactorAddr s ↦□ cp ∗ compactorOk cp }}
+      srvCompactorAddr s ↦□ cp ∗ compactorOk cp ∗
+      -- (pr-nocrash etcd#21764) the request log off: no buffered writer to stop
+      srvReqLoggerWSAddr s ↦□ (null : Loc) }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Cleanup")) (Val #()))
   {{ RET #(); K ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ∗
       srvBemuReaderAt s γbe ∗ srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗

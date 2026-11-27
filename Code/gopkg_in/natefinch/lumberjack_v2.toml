@@ -1,0 +1,23 @@
+# (pr-nocrash etcd#21764, 2026-11-27) Types and names only: the request log's rotating file writer,
+# which `NewServer` builds only when `ExperimentalLogRequestPath` is set (`bootCfgOk`: never). No
+# function or method body is translated, and no verified code calls one.
+translate = ["!*"]
+imports = ["!*", "os", "sync", "time"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true
+
+# --- skipped package variables ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`), so that importing the
+# package needs no trust-boundary axiom.
+[[skip]]
+names = ["_@lumberjack.go:45"]
+reason = """
+An interface assertion of a typed nil (`var _ io.WriteCloser = (*Logger)(nil)`): a conversion, with
+no call. It terminates, cannot panic and has no effect."""
+
+[[skip]]
+names = ["currentTime", "osStat", "megabyte", "osChown"]
+reason = """
+Literals: function values (`time.Now`, `os.Stat`, `os.Chown`: built, not called) and a constant (`1024 * 1024`), with no
+call. Each terminates, cannot panic and has no effect beyond its variable."""

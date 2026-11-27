@@ -90,7 +90,9 @@ public import Proof.go_etcd_io.raft.v3.Init
 public import Proof.go_opentelemetry_io.otel.attribute.Init
 public import Proof.go_opentelemetry_io.otel.trace.Init
 public import Proof.go_uber_org.zap.Init
+public import Proof.go_uber_org.zap.zapcore.Init
 public import Proof.golang_org.x.crypto.bcrypt.Init
+public import Proof.gopkg_in.natefinch.lumberjack_v2.Init
 public import Proof.net.http.Init
 public import Proof.os.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.MetricLaws

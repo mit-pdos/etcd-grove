@@ -477,7 +477,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hki with ⟨-, -, #Hrl, #Hks, %Hwit, -⟩
   obtain ⟨-, -, ⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hwit
   -- the lessor's stop right and the auth store's closer (the slot's)
-  icases srvStop.cleanup_pieces C.s C.E $$ Hclp with ⟨⟨%lp, #Hlpa, Hlst⟩, #Hauth⟩
+  icases srvStop.cleanup_pieces C.s C.E $$ Hclp with ⟨⟨%lp, #Hlpa, Hlst⟩, #Hauth, #Hrlw⟩
   ihave Hac := Hauth $$ %hoff
   icases Hac with ⟨%stl, #Hstla, #Hacl⟩
   -- the snapshot path's resources at the current backend: its stop channels at the store's write
@@ -584,7 +584,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     $$ [Hlst Hop Hrs HmB Hbr Hbe Hg Hwand Hst]
     as ⟨-, HmB, -, -, -, HY, %D, Hsv, Hfile⟩
   · rw [hcp]
-    iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Hbr Hbe Hg HB HSC Hwand Hst Hreq Hcpa Hcpok
+    iframe Hlpa Hlst Hkva HisKV Hop Hrs HmB Hstla Hacl Hbr Hbe Hg HB HSC Hwand Hst Hreq Hcpa Hcpok Hrlw
   -- the stopped backend's data: the image of the applied log at `ai`
   have hci : ciEff B.γ st.k = ai := by
     obtain ⟨-, -, hJ, hle, -⟩ := hp

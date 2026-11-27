@@ -507,6 +507,15 @@ theorem NewServer.wp_proofRG
   · iapply isPkgInit_access $$ Hpkg
   iunfold srvInit at Hsi
   icases Hsi with ⟨⟨-, -, -, -, -, ⟨%gvf, #Hgvf, %Hgvfl⟩, ⟨%gvi, #Hgvi, %Hgvil⟩, -⟩, -⟩
+  -- (pr-nocrash etcd#21764) `if cfg.ExperimentalLogRequestPath != ""`: not taken, the request log
+  -- off (`bootCfgOk`): `requestLogger` and `requestLoggerWS` stay nil, read-only for good
+  have Hrlp : cfg.ExperimentalLogRequestPath' = go!"" := Hbco.2.2.2.2.2.2.2
+  ipersist requestLogger
+  ipersist requestLoggerWS
+  (try wp_auto)
+  wp_if_destruct
+  rotate_left
+  · exact absurd Hrlp Hif
   (try wp_auto)
   wp_apply h16 $$ []
   · iframe Hgvf Hfg; ipureintro; exact Hfgp
@@ -1761,6 +1770,8 @@ theorem NewServer.wp_proofRG
   ipersist BootstrapDefragThresholdMegabytesS
   ipersist MaxLearnersS
   ipersist LocalAddressS
+  ipersist ExperimentalLogRequestPathS
+  ipersist ExperimentalLogRequestRotationConfigJSONS
   ihave #HcfgRb : iprop(□ (∀ (sc scu : w64),
       srvCfgFieldAddr s go!"SnapshotCount" ↦□ sc -∗
       srvCfgFieldAddr s go!"SnapshotCatchUpEntries" ↦□ scu -∗
@@ -1863,7 +1874,7 @@ theorem NewServer.wp_proofRG
       · iexists ws
         iframe kv HisKV
         ipureintro; rfl
-      · iframe MaxConcurrentStreamsS TracerOptionsS EnableDistributedTracingS MetricsS WarningUnaryRequestDurationS MaxTxnOpsS LoggerS QuotaBackendBytesS WatchProgressNotifyIntervalS
+      · iframe MaxConcurrentStreamsS TracerOptionsS EnableDistributedTracingS MetricsS WarningUnaryRequestDurationS MaxTxnOpsS LoggerS QuotaBackendBytesS WatchProgressNotifyIntervalS requestLogger
         try (ipureintro; exact Hmto)
     iframe Hbmr2 HlgS1 HlgS2
   -- (per-type stage B2, r5 §3.2) the gRPC run pool's raw stock: `srvRevokePoolN` store tokens, each
@@ -2019,6 +2030,8 @@ theorem NewServer.wp_proofRG
     · iintro !> %hoff
       iapply HCO
       ipureintro; exact hoff
+    isplitr
+    · iexact requestLoggerWS
     ihave #HfixS := Hfix
     iunfold rnFixed at HfixS
     iNamed HfixS

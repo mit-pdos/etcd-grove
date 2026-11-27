@@ -50,10 +50,11 @@ key names. -/
   iprop(rnStopClaim γrn ∗ srvTrKeyOf s γk)
 
 /-- `Cleanup`'s part of the stop (sealed): the lessor's stop right, and with auth off the auth
-store's `Close`. -/
+store's `Close`; (pr-nocrash etcd#21764) the request log's buffered writer nil (the request log off,
+`bootCfgOk`). -/
 @[no_expose] def srvStop.cleanupPart (s : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop((∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
-    □ (⌜E.authOn = false⌝ → srvCleanupOwn s))
+    □ (⌜E.authOn = false⌝ → srvCleanupOwn s) ∗ srvReqLoggerWSAddr s ↦□ (null : Loc))
 
 /-- The census's part (sealed): the store's reader tokens `NewServer` hands to nobody
 (`srvKeepRdN`), and the compactor's when there is no compactor; a compactor only in compaction mode
@@ -87,7 +88,7 @@ theorem srvStop.keep_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Ser
     (E : apply.AEnv GF) (γrn : RNNames GF) (γk : GName) :
     rnStopClaim γrn ∗ srvTrKeyOf s γk ∗
       (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
-      □ (⌜E.authOn = false⌝ → srvCleanupOwn s) ∗
+      □ (⌜E.authOn = false⌝ → srvCleanupOwn s) ∗ srvReqLoggerWSAddr s ↦□ (null : Loc) ∗
       mvcc.api.mvccReaders E.γ srvKeepRdN ∗
       (∃ cp : GoInterface, srvCompactorAddr s ↦□ cp ∗
         ((⌜cp = GoInterface.nil⌝ ∗ mvcc.api.mvccReaders E.γ 1) ∨
@@ -98,7 +99,7 @@ theorem srvStop.keep_intro (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.Ser
       (∃ st : GoInterface, rnStorageAddr (srvRAddr s) ↦□ st ∗
         ⌜γrn.wal.h.dir = cfg.DedicatedWALDir'⌝) ⊢
     srvStop.keep (GF := GF) s cfg E γrn γk := by
-  iintro ⟨Hc, Hk, Hl, Ha, Hr, Hcp, Hreg, Hdd, Hwd, Hst⟩
+  iintro ⟨Hc, Hk, Hl, Ha, Hrlw, Hr, Hcp, Hreg, Hdd, Hwd, Hst⟩
   unfold srvStop.keep srvStop.raftPart srvStop.cleanupPart srvStop.censusPart srvStop.imagePart
   iframe
 
@@ -122,15 +123,15 @@ theorem srvStop.raft_stop (s : Loc) (γrn : RNNames GF) (γk : GName) :
   iframe Hk Ht
 
 /-- **`Cleanup`'s pieces** (besides the apply thread's): the lessor's stop right, and with auth off
-the auth store's closer at no resource. -/
+the auth store's closer at no resource; (pr-nocrash etcd#21764) the request log's writer nil. -/
 theorem srvStop.cleanup_pieces (s : Loc) (E : apply.AEnv GF) :
     srvStop.cleanupPart (GF := GF) s E ⊢
       (∃ lp : Loc, srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp) ∗
       □ (⌜E.authOn = false⌝ → ∃ stl : Loc, srvAuthStoreAddr s ↦□ auth.authIface stl ∗
-        authCloser stl iprop(True)) := by
+        authCloser stl iprop(True)) ∗ srvReqLoggerWSAddr s ↦□ (null : Loc) := by
   unfold srvStop.cleanupPart
-  iintro ⟨Hl, #Ha⟩
-  iframe Hl
+  iintro ⟨Hl, #Ha, #Hrlw⟩
+  iframe Hl Hrlw
   iintro !> %hoff
   ihave Hco := Ha $$ %hoff
   iunfold srvCleanupOwn at Hco
