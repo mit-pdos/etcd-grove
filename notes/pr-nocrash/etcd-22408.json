@@ -1,0 +1,27 @@
+{
+  "pr": 22408,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22408",
+  "fork_branch": "pr-22408-nocrash-goose-lean",
+  "start_utc": "2026-11-27T20:19:38Z",
+  "end_utc": "2026-11-27T21:03:30Z",
+  "vm_builds": 3,
+  "vm_build_seconds": 2011,
+  "lean_files_changed": 8,
+  "lean_lines_added": 150,
+  "lean_lines_removed": 42,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "functions_reproved": [
+    "Cache.get",
+    "Cache.getWatchLoop",
+    "newCache"
+  ],
+  "spec_changes": [
+    "CfgValid (InvConfig.lean): adds 0<InitialBackoff, InitialBackoff<=MaxBackoff, 0<GetTimeout (the PR's new newCache checks); newCache/New spec statements unchanged in form",
+    "Cache.getWatchLoop.wp_proof: drops the defaultConfig hypothesis; newCache.wp_proof: adds fmt.Errorf and time.Duration.String hypotheses (link list + regenerated Link)"
+  ],
+  "summary": "PR applied cleanly (0 conflicts); retranslated cache only. Re-proved Cache.get (WithTimeout child ctx + deferred cancel), getWatchLoop (clock timer, backoff in loop invariant), newCache (3 new rejection branches, CfgValid extended). Full lake build green, etcd-dist TCB check matches, statement unchanged. Fork-only test TestCacheReadyAfterWatchRetry times out with the PR (uses a never-advanced fake clock): test interaction, not a PR bug."
+}
