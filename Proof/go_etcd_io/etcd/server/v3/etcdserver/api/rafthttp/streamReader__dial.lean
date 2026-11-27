@@ -14,6 +14,9 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.setPeerURLs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.serverVersion
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.compareMajorMinorVersion
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.checkStreamSupport
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__getPeerVersion
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__setPeerVersion
+public import Spec.go_etcd_io.etcd.api.v3.version.VersionForPeer
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String_ptr
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose
@@ -277,6 +280,9 @@ theorem rafthttp.streamReader.dial.wp_proof
     (hNilBody : ⊢ http.readerHas (GF := GF) GoInterface.nil [])
     (hHeaderSetPtr : http.HeaderSetPtr_spec (GF := GF))
     (hSetPeer : rafthttp.setPeerURLsHeader.spec (GF := GF) (hG := hG))
+    (hGetPV : rafthttp.Transport.getPeerVersion.spec (GF := GF) (hG := hG))
+    (hSetPV : rafthttp.Transport.setPeerVersion.spec (GF := GF) (hG := hG))
+    (hVFP : version.VersionForPeer.spec (GF := GF) (hG := hG))
     (hWithContext : http.WithContext_spec (GF := GF))
     (hServerVersion : rafthttp.serverVersion.spec (GF := GF) (hG := hG))
     (hMP : semver.MustParse.spec (GF := GF) (hG := hG))
@@ -304,7 +310,8 @@ theorem rafthttp.streamReader.dial.wp_proof
   icases Hd with ⟨#Hcfg, %ec, #Herrc⟩
   iunfold srCfg at Hcfg
   icases Hcfg with ⟨%rl, %pk, %tr', %urls, %uvs, %cid, %rt, %ec', #Htyp, -, -, #Hpk, #Hpick,
-    #Htr2, #Hurls, #Huvs, #Hcid, #Hrtf, #Hrt, -, ⟨%lidT, #HtrID, %Hturls⟩, #Hreg, #Hpreg, #HPfx⟩
+    #Htr2, #Hurls, #Huvs, #Hcid, #Hrtf, #Hrt, -, ⟨%lidT, #HtrID, %Hturls⟩, #Hreg, #Hpreg, #HPfx,
+    #Hpvs⟩
   icombine Htr Htr2 gives %Htreq
   subst Htreq
   icombine Hlid HtrID gives %Hlideq
@@ -372,6 +379,14 @@ theorem rafthttp.streamReader.dial.wp_proof
   iunfold http.reqOwn at Hreq
   icases Hreq with ⟨%hm, #HHm, Hho, Hrest⟩
   req_set
+  -- (pr-nocrash etcd#22261) `version.VersionForPeer(cr.tr.getPeerVersion(cr.peerID))`
+  (try wp_auto)
+  wp_apply hGetPV _ pid $$ [] as %pv #Hpv
+  · iexact Hpvs
+  wp_apply hVFP pv $$ []
+  · iframe #
+    iunfold peerVerOk at Hpv
+    iexact Hpv
   req_set
   req_set
   req_set
@@ -472,6 +487,12 @@ theorem rafthttp.streamReader.dial.wp_proof
     rotate_left
     · exact absurd Hvh Hn.1
     obtain ⟨rfl, Hrv⟩ := Hc
+    (try wp_auto)
+    -- (pr-nocrash etcd#22261) `cr.tr.setPeerVersion(cr.peerID, rv)`
+    wp_apply hSetPV _ pid rv $$ []
+    · iframe Hpvs
+      iunfold peerVerOk
+      iright; iexists xrv; iexact Hxrv
     (try wp_auto)
     ihave #Hsp : isPkgInit (PROP := IProp GF) pkg_id.github_com.Masterminds.semver.v3 $$ []
     · iPkgInit

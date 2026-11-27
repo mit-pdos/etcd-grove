@@ -43,7 +43,10 @@ the lock's reader tokens (`isTransporter`; until then `ActiveSince` with none).
 (Until stage 6d it also took the member's slot, `netSlot`, and `netProcSlots` copies of `R`,
 and asserted what the transport's goroutines and handlers do; these are now proved: each peer's
 goroutines borrow their `R`s from the pool (until J8a-6: eight from `AddPeer`, a remote's four from
-`AddRemote`), each request the handler serves one from `Serve`, `Handler`'s.) -/
+`AddRemote`), each request the handler serves one from `Serve`, `Handler`'s.)
+
+(pr-nocrash etcd#22261, 2026-11-27) Its `peerVersions` the zero `sync.Map` (the literal leaves it
+unset), which `Start` makes the transport's peer versions' map (`trPeerVers`, in `trFixed`). -/
 abbrev rafthttp.Transport.Start.spec : Prop :=
   ∀ (γn : NetNames GF) (t : Loc) (tv : rafthttp.Transport) (R : IProp GF) (γd : GName)
     (Rm : w64 → IProp GF) (sd : GoString) (uvs : List net.url.URL) (L : List w64),
@@ -51,7 +54,8 @@ abbrev rafthttp.Transport.Start.spec : Prop :=
       t ↦ tv ∗
       zapLoggerOk tv.Logger' ∗
       ⌜tv.ServerStats' ≠ null ∧ tv.LeaderStats' ≠ null ∧
-        tv.mu' = zero_val _root_.Perennial.sync.RWMutex ∧ γn.dir tv.ID' ≠ [] ∧ L.Nodup ∧
+        tv.mu' = zero_val _root_.Perennial.sync.RWMutex ∧
+          tv.peerVersions' = zero_val _root_.Perennial.sync.Map ∧ γn.dir tv.ID' ≠ [] ∧ L.Nodup ∧
         trURLsOk (netRh γn) tv.ID' uvs ∧ transport.tlsEmpty tv.TLSInfo'⌝ ∗
       tv.URLs' ↦*□ uvs ∗ □ netRaftOk γn tv.ID' γd R tv.Raft' ∗
       snap.isSnapshotter tv.Snapshotter' sd ∗

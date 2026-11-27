@@ -217,7 +217,8 @@ theorem rafthttp.Transport.Start_full
         t ↦ tv ∗
         zapLoggerOk tv.Logger' ∗
         ⌜tv.ServerStats' ≠ null ∧ tv.LeaderStats' ≠ null ∧
-          tv.mu' = zero_val _root_.Perennial.sync.RWMutex ∧ γn.dir tv.ID' ≠ [] ∧ L.Nodup ∧
+          tv.mu' = zero_val _root_.Perennial.sync.RWMutex ∧
+          tv.peerVersions' = zero_val _root_.Perennial.sync.Map ∧ γn.dir tv.ID' ≠ [] ∧ L.Nodup ∧
         trURLsOk (netRh γn) tv.ID' uvs ∧ transport.tlsEmpty tv.TLSInfo'⌝ ∗
         tv.URLs' ↦*□ uvs ∗ □ netRaftOk γn tv.ID' γd R tv.Raft' ∗
         snap.isSnapshotter tv.Snapshotter' sd ∗
@@ -233,7 +234,7 @@ theorem rafthttp.Transport.Start_full
           [∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), transportTok γn t c }} := by
   wp_start_folded as ⟨Ht, #Hlgz, %Hpre, #Huvs, #Hraft, #Hss, #Hdir, #Hnet, #Hlsi, Hlsf, #HssI, #HrPool⟩
   iStructNamed Ht
-  obtain ⟨Hssnn, Hlsnn, Hmu0, Hmem, HLnd, Hturls, Htls⟩ := Hpre
+  obtain ⟨Hssnn, Hlsnn, Hmu0, Hpv0, Hmem, HLnd, Hturls, Htls⟩ := Hpre
   iapply wp_fupd
   wp_apply (rafthttp.Transport.Start_core hNSRT hNRT hNewProber hEvery (raftHttpNet (netRh γn)) t
       tv.TLSInfo' tv.DialTimeout' (DFrac.own 1) (DFrac.own 1) tv.streamRt' tv.pipelineRt'
@@ -272,6 +273,12 @@ theorem rafthttp.Transport.Start_full
     isplitr
     · iapply BigSepM.bigSepM_empty.2; itrivial
     ipureintro; exact ⟨fun _ h => by simp at h, HLnd⟩
+  -- (pr-nocrash etcd#22261) the peer versions' map, zero in the literal: `sync.isMap`
+  rw [Hpv0]
+  imod (sync.Map.init (t.[rafthttp.Transport, go!"peerVersions"]) (peerVerVal (GF := GF)))
+    $$ peerVersions with #Hpvs
+  ihave #Hpvt : trPeerVers t $$ []
+  · iunfold trPeerVers; iexact Hpvs
   -- the lock
   rw [Hmu0]
   ipersist LeaderStats

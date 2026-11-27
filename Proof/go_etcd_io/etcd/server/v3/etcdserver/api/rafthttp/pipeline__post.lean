@@ -9,6 +9,10 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.urlPicker__
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.createPostRequest
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.checkPostResponse
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.waitSchedule
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__getPeerVersion
+public import Spec.go_etcd_io.etcd.api.v3.version.VersionForPeer
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__getPeerVersion
+public import Spec.go_etcd_io.etcd.api.v3.version.VersionForPeer
 public import Spec.context.WithCancelBackground
 public import Spec.errors.Is
 public import Perennial.Spec.context.Background
@@ -39,6 +43,10 @@ theorem rafthttp.pipeline.post.wp_proof
     (hPick : rafthttp.urlPicker.pick.spec (GF := GF) (hG := hG))
     (hUnreach : rafthttp.urlPicker.unreachable.spec (GF := GF) (hG := hG))
     (hCreate : rafthttp.createPostRequest.spec (GF := GF) (hG := hG))
+    (hGetPV : rafthttp.Transport.getPeerVersion.spec (GF := GF) (hG := hG))
+    (hVFP : version.VersionForPeer.spec (GF := GF) (hG := hG))
+    (hGetPV : rafthttp.Transport.getPeerVersion.spec (GF := GF) (hG := hG))
+    (hVFP : version.VersionForPeer.spec (GF := GF) (hG := hG))
     (hCheck : rafthttp.checkPostResponse.spec (GF := GF) (hG := hG))
     (hWait : rafthttp.waitSchedule.spec (GF := GF) (hG := hG))
     (hNewBuffer : http.NewBuffer_spec (GF := GF))
@@ -53,7 +61,8 @@ theorem rafthttp.pipeline.post.wp_proof
   wp_start as ⟨#Hs, Hd, #HP, HO⟩
   iunfold pipeSenderOk at Hs
   icases Hs with ⟨%tr, %pk, %sc, %ec, %γs, %lg, %urls, %uvs, %lid, %cid, %rt, #Htr, #Hpk, #Hsc, #Hec,
-    #Hto, #Hlg, #Hlgz, #Hurls, #Huvs, #Hlid, #Hcid, #Hrtf, #Hrt, #Hpick, #Hstop, #Hreg, %Hmem, %Hturls⟩
+    #Hto, #Hlg, #Hlgz, #Hurls, #Huvs, #Hlid, #Hcid, #Hrtf, #Hrt, #Hpick, #Hstop, #Hreg, %Hmem, %Hturls,
+    #Hpvs⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -64,7 +73,18 @@ theorem rafthttp.pipeline.post.wp_proof
   (try wp_auto)
   wp_apply hNewBuffer d bs $$ [$Hd] as %bf Hbf
   (try wp_auto)
-  wp_apply hCreate lg u go!"/raft" _ (.fixed bs) _ urls uvs lid cid Hlgnn Hu.1 rfl Hturls.fit $$ [Hbf $Huvs]
+  -- (pr-nocrash etcd#22261) `version.VersionForPeer(p.tr.getPeerVersion(p.peerID))`
+  wp_apply hGetPV tr to $$ [] as %pv #Hpv
+  · iexact Hpvs
+  ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
+  · iPkgInit
+  wp_apply hVFP pv $$ []
+  · iframe #
+    iunfold peerVerOk at Hpv
+    iexact Hpv
+  (try wp_auto)
+  wp_apply hCreate lg u go!"/raft" _ (.fixed bs) _ urls uvs lid cid go!"3.8.0-alpha.0" Hlgnn Hu.1 rfl
+    Hturls.fit $$ [Hbf $Huvs]
     as %req ⟨%hdrs, Hreq, Hstr, %Hfrom⟩
   · rw [http.bodyHas_fixed]; iexact Hbf
   wp_apply (chan.wp_make2 (V := Unit) (W64 1))

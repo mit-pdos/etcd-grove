@@ -10,6 +10,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSen
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__post
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.createSnapBody
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.createPostRequest
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport__getPeerVersion
+public import Spec.go_etcd_io.etcd.api.v3.version.VersionForPeer
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.urlPicker__pick
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.urlPicker__unreachable
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.peerStatus__activate
@@ -123,6 +125,8 @@ theorem rafthttp.snapshotSender.send.wp_proof
     (hPost : rafthttp.snapshotSender.post.spec (GF := GF) (hG := hG))
     (hBody : rafthttp.createSnapBody.spec (GF := GF) (hG := hG))
     (hCreate : rafthttp.createPostRequest.spec (GF := GF) (hG := hG))
+    (hGetPV : rafthttp.Transport.getPeerVersion.spec (GF := GF) (hG := hG))
+    (hVFP : version.VersionForPeer.spec (GF := GF) (hG := hG))
     (hPick : rafthttp.urlPicker.pick.spec (GF := GF) (hG := hG))
     (hUnreach : rafthttp.urlPicker.unreachable.spec (GF := GF) (hG := hG))
     (hActivate : rafthttp.peerStatus.activate.spec (GF := GF) (hG := hG))
@@ -156,7 +160,7 @@ theorem rafthttp.snapshotSender.send.wp_proof
   iunfold snapSenderOk at Hs'
   icases Hs' with ⟨%tr, %pk, %ps, %r, %ec, %sc, %γs, %lg, %urls, %uvs, %lid, %cid, %rt, %γd, %Rr,
     #Hfrom, #Hto, #Hcid, #Htr, #Hpk, #Hps, #Hr, #Hec, #Hsc, #Hlg, #Hlgz, #Hurls, #Huvs, #Hrtf,
-    #Hrt, #Hpick, #Hpst, #Hraft, #Hstop, #Hreg, %Hmem, %Hturls⟩
+    #Hrt, #Hpick, #Hpst, #Hraft, #Hstop, #Hreg, %Hmem, %Hturls, #Hpvs⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgz
   ihave ⟨#HfM, ⟨%tsz, #HfT, %Htsz⟩, %rd, %ri, #HfR, %Hrd, #Hwrap, #Hclose⟩ := hFields m ml rc $$ Hmsg
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
@@ -179,8 +183,18 @@ theorem rafthttp.snapshotSender.send.wp_proof
   (try wp_auto)
   wp_apply hPick pk (peerURL Rh pid) $$ [$Hpick] as %u %Hu
   (try wp_auto)
+  -- (pr-nocrash etcd#22261) `version.VersionForPeer(s.tr.getPeerVersion(s.to))`
+  wp_apply hGetPV tr pid $$ [] as %pv #Hpv
+  · iexact Hpvs
+  ihave #Hpver : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.version $$ []
+  · iPkgInit
+  wp_apply hVFP pv $$ []
+  · iframe #
+    iunfold peerVerOk at Hpv
+    iexact Hpv
+  (try wp_auto)
   wp_apply hCreate lg u go!"/raft/snapshot" _ (.stream (snapPre bs) (snapPhi bs (fun t => backend.boltImage t D)))
-      _ urls uvs lid cid Hlgnn Hu.1 rfl Hturls.fit $$ [Hbody $Huvs] as %req ⟨%hdrs, Hreq, Hstr, %Hfrom⟩
+      _ urls uvs lid cid go!"3.8.0-alpha.0" Hlgnn Hu.1 rfl Hturls.fit $$ [Hbody $Huvs] as %req ⟨%hdrs, Hreq, Hstr, %Hfrom⟩
   · unfold http.bodyHas; iexact Hbody
   (try wp_auto)
   wp_apply hBytes as %ssz -

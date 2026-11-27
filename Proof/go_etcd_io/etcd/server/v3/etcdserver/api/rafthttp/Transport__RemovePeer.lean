@@ -31,7 +31,8 @@ theorem rafthttp.Transport.RemovePeer.wp_proof
     (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
-    (hZString : zap.String.spec (GF := GF) (hG := hG)) :
+    (hZString : zap.String.spec (GF := GF) (hG := hG))
+    (hDelete : sync.Map.Delete.spec (GF := GF) (hG := hG)) :
     rafthttp.Transport.RemovePeer.spec (GF := GF) (hG := hG) := by
   intro γn t c rs id
   wp_start_folded as Hl
@@ -40,7 +41,7 @@ theorem rafthttp.Transport.RemovePeer.wp_proof
   ihave #Hst' := Hst
   iunfold trState at Hst'
   icases Hst' with ⟨#Hfix, #Hprb, #Hstp, #Hgd, -⟩
-  wp_apply (rafthttp.Transport.RemovePeer_core hPeerStop hIDStringPtr hInfo hWarn hZString (netRh γn) t c.lid
+  wp_apply (rafthttp.Transport.RemovePeer_core hPeerStop hIDStringPtr hInfo hWarn hZString hDelete (netRh γn) t c.lid
       c.γd c.R c.γs c.γr c.L rs id) $$ [Hg] as Hg
   · iframe; iframe #
   iapply HΦ

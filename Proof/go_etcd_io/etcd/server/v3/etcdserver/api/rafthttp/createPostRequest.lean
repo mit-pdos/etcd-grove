@@ -35,7 +35,7 @@ theorem rafthttp.createPostRequest.wp_proof
     (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
     (hSetPeer : rafthttp.setPeerURLsHeader.spec (GF := GF) (hG := hG)) :
     rafthttp.createPostRequest.spec (GF := GF) (hG := hG) := by
-  intro lg u path body K ct urls uvs fr cid Hlg Hu Hpath Hfit
+  intro lg u path body K ct urls uvs fr cid sv Hlg Hu Hpath Hfit
   wp_start as ⟨Hbody, #Hurls⟩
   obtain ⟨hs1, hs2, hs3, hs4, hs5, hs6, hs7, hs8, hs9, hhost⟩ := Hu
   wp_auto
@@ -62,7 +62,7 @@ theorem rafthttp.createPostRequest.wp_proof
         globalAddr go_etcd_io.etcd.api.v3.version.V3_7 ↦□ v7 ∗
         globalAddr go_etcd_io.etcd.api.v3.version.V3_8 ↦□ v8)) $$ []
   · iapply isPkgInit_access $$ Hpver
-  icases Hvi with ⟨#HVer, -, #HMCV, -⟩
+  icases Hvi with ⟨-, -, #HMCV, -⟩
   wp_apply (hSet _ hm _ _ _) $$ [Hhm] as Hhm
   · iframe; iframe #
   (try wp_auto)

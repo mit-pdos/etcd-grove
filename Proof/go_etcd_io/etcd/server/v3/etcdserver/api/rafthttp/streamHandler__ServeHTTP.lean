@@ -6,6 +6,8 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamHandler__ServeHTTP
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.checkClusterCompatibilityFromHeader
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.serverVersion
+public import Spec.go_etcd_io.etcd.api.v3.version.VersionForPeer
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamType__endpoint
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newCloseNotifier
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.closeNotifier__Close
@@ -215,6 +217,8 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
     (hWriteHeader : ∀ H : http.HttpNet GF, http.respWriteHeader_spec H)
     (hFlush : ∀ H : http.HttpNet GF, http.Flush_spec H)
     (hCheck : rafthttp.checkClusterCompatibilityFromHeader.spec (GF := GF) (hG := hG))
+    (hServerVersion : rafthttp.serverVersion.spec (GF := GF) (hG := hG))
+    (hVFP : version.VersionForPeer.spec (GF := GF) (hG := hG))
     (hEndpoint : rafthttp.streamType.endpoint.spec (GF := GF) (hG := hG))
     (hDir : path.Dir.spec (GF := GF) (hG := hG))
     (hBase : path.Base.spec (GF := GF) (hG := hG))
@@ -289,7 +293,25 @@ theorem rafthttp.streamHandler.ServeHTTP.wp_proof
   · iapply isPkgInit_access $$ Hpver
   icases Hvi with ⟨#HVer, -⟩
   (try wp_auto)
-  -- `w.Header().Set("X-Server-Version", version.Version)`
+  -- (pr-nocrash etcd#22261) `version.VersionForPeer(serverVersion(r.Header))`: the peer's version
+  -- parsed (a panic on a malformed one, before any write, as `checkClusterCompatibilityFromHeader`'s
+  -- `serverVersion` panicked before the PR), then the string sent before the PR
+  wp_apply hServerVersion hm hs $$ [] as %svr Hsvr
+  · iframe #
+  icases Hsvr with (⟨%sv, %xsv, %Hsvc, #Hxsv⟩ | %Hsvn)
+  rotate_left
+  · obtain ⟨-, p, rfl⟩ := Hsvn
+    wp_auto
+    iframe HRs; unfold http.handlerDone; iright
+    isplitr
+    · ipureintro; rfl
+    iexact Hw
+  obtain ⟨rfl, -⟩ := Hsvc
+  (try wp_auto)
+  wp_apply hVFP sv $$ []
+  · iframe #
+  (try wp_auto)
+  -- `w.Header().Set("X-Server-Version", version.VersionForPeer(...))`
   wp_apply hRespHeader _ wi [] rfl $$ [$Hhd] as %hm1 ⟨Hhm', Hhcl⟩
   wp_apply hHeaderSet hm1 [] $$ [$Hhm'] as Hhm'
   ihave Hhd := Hhcl $$ Hhm'
