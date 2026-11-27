@@ -1265,7 +1265,7 @@ noncomputable def snapshot.Close.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Lock is supposed to be called only by the unit test.
 
-    go: batch_tx.go:102:19 -/
+    go: batch_tx.go:103:19 -/
 noncomputable def batchTx.Lock.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1279,7 +1279,7 @@ noncomputable def batchTx.Lock.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve ValidateCalledInsideUnittest []))) (Val #())) (Var "$a0")))))))
   (Val #()))))
 
-/-- go: batch_tx.go:107:19 -/
+/-- go: batch_tx.go:108:19 -/
 noncomputable def batchTx.lock.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1289,7 +1289,7 @@ noncomputable def batchTx.lock.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef batchTx.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTx.ty)))) (Var "t")))) (Val #())))))
   (Val #()))))
 
-/-- go: batch_tx.go:111:19 -/
+/-- go: batch_tx.go:112:19 -/
 noncomputable def batchTx.LockInsideApply.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1309,7 +1309,7 @@ noncomputable def batchTx.LockInsideApply.impl [GooseExts] [GoGlobalContext] : v
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTx.ty) go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTx.ty)))) (Var "t"))) (Val #()))))))
   (Val #()))))
 
-/-- go: batch_tx.go:124:19 -/
+/-- go: batch_tx.go:125:19 -/
 noncomputable def batchTx.LockOutsideApply.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1323,7 +1323,7 @@ noncomputable def batchTx.LockOutsideApply.impl [GooseExts] [GoGlobalContext] : 
   (App (App (Val (GoInstruction (FuncResolve ValidateCalledOutSideApply []))) (Val #())) (Var "$a0")))))))
   (Val #()))))
 
-/-- go: batch_tx.go:129:19 -/
+/-- go: batch_tx.go:130:19 -/
 noncomputable def batchTx.Unlock.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1340,7 +1340,7 @@ noncomputable def batchTx.Unlock.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Val #()))))
 
-/-- go: batch_tx.go:136:19 -/
+/-- go: batch_tx.go:137:19 -/
 noncomputable def batchTx.UnsafeCreateBucket.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucket"
@@ -1377,7 +1377,7 @@ noncomputable def batchTx.UnsafeCreateBucket.impl [GooseExts] [GoGlobalContext] 
   (Var "$r0")))))))))))))
   (Val #()))))
 
-/-- go: batch_tx.go:147:19 -/
+/-- go: batch_tx.go:148:19 -/
 noncomputable def batchTx.UnsafeDeleteBucket.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucket"
@@ -1411,7 +1411,7 @@ noncomputable def batchTx.UnsafeDeleteBucket.impl [GooseExts] [GoGlobalContext] 
 
 /-- UnsafePut must be called holding the lock on the tx.
 
-    go: batch_tx.go:160:19 -/
+    go: batch_tx.go:161:19 -/
 noncomputable def batchTx.UnsafePut.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucket"
@@ -1432,7 +1432,7 @@ noncomputable def batchTx.UnsafePut.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- UnsafeSeqPut must be called holding the lock on the tx.
 
-    go: batch_tx.go:165:19 -/
+    go: batch_tx.go:166:19 -/
 noncomputable def batchTx.UnsafeSeqPut.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucket"
@@ -1451,7 +1451,7 @@ noncomputable def batchTx.UnsafeSeqPut.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTx.ty) go!"unsafePut"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTx.ty)))) (Var "t"))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))))))))
   (Val #()))))))
 
-/-- go: batch_tx.go:169:19 -/
+/-- go: batch_tx.go:170:19 -/
 noncomputable def batchTx.unsafePut.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucketType"
@@ -1516,7 +1516,7 @@ noncomputable def batchTx.unsafePut.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- UnsafeRange must be called holding the lock on the tx.
 
-    go: batch_tx.go:194:19 -/
+    go: batch_tx.go:195:19 -/
 noncomputable def batchTx.UnsafeRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucketType"
@@ -1569,7 +1569,7 @@ noncomputable def batchTx.UnsafeRange.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty)))) (Pair (Var "bucket") (Var "$r0")))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "$res1")))))))))))
 
-/-- go: batch_tx.go:206:6 -/
+/-- go: batch_tx.go:207:6 -/
 noncomputable def unsafeRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "key"
@@ -1691,7 +1691,7 @@ noncomputable def unsafeRange.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- UnsafeDelete must be called holding the lock on the tx.
 
-    go: batch_tx.go:229:19 -/
+    go: batch_tx.go:230:19 -/
 noncomputable def batchTx.UnsafeDelete.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucketType"
@@ -1742,9 +1742,24 @@ noncomputable def batchTx.UnsafeDelete.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty)))) (Pair (Var "bucket") (Var "$r0")))))))))))
   (Val #())))))
 
+/-- go: batch_tx.go:250:19 -/
+noncomputable def batchTx.UnsafeDeleteForCompaction.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Lam "bucketType"
+  (Lam "key"
+  (Seq (App (Val exceptionDo)
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType batchTx.ty)))) (Var "t"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "key"))
+  (Let "bucketType" (App (Val (GoInstruction (GoAlloc Bucket.ty))) (Var "bucketType"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad Bucket.ty))) (Var "bucketType"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "key"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTx.ty) go!"UnsafeDelete"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTx.ty)))) (Var "t"))) (Var "$a0")) (Var "$a1")))))))))
+  (Val #())))))
+
 /-- UnsafeForEach must be called holding the lock on the tx.
 
-    go: batch_tx.go:250:19 -/
+    go: batch_tx.go:255:19 -/
 noncomputable def batchTx.UnsafeForEach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucket"
@@ -1765,7 +1780,7 @@ noncomputable def batchTx.UnsafeForEach.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: batch_tx.go:254:6 -/
+/-- go: batch_tx.go:259:6 -/
 noncomputable def unsafeForEach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Lam "bucket"
@@ -1802,7 +1817,7 @@ noncomputable def unsafeForEach.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Commit commits a previous tx and begins a new writable one.
 
-    go: batch_tx.go:262:19 -/
+    go: batch_tx.go:267:19 -/
 noncomputable def batchTx.Commit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1821,7 +1836,7 @@ noncomputable def batchTx.Commit.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- CommitAndStop commits the previous tx and does not create a new one.
 
-    go: batch_tx.go:269:19 -/
+    go: batch_tx.go:274:19 -/
 noncomputable def batchTx.CommitAndStop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1838,7 +1853,7 @@ noncomputable def batchTx.CommitAndStop.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTx.ty) go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTx.ty)))) (Var "t"))) (Val #()))))))
   (Val #()))))
 
-/-- go: batch_tx.go:275:19 -/
+/-- go: batch_tx.go:280:19 -/
 noncomputable def batchTx.safePending.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1864,7 +1879,7 @@ noncomputable def batchTx.safePending.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef batchTx.ty go!"Mutex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTx.ty)))) (Var "t")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: batch_tx.go:281:19 -/
+/-- go: batch_tx.go:286:19 -/
 noncomputable def batchTx.commit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "stop"
@@ -1935,7 +1950,7 @@ noncomputable def batchTx.commit.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #()))))
 
-/-- go: batch_tx.go:316:6 -/
+/-- go: batch_tx.go:321:6 -/
 noncomputable def newBatchTxBuffered.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "backend"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType batchTxBuffered.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType batchTxBuffered.ty)))) (Val #())))
@@ -1963,7 +1978,7 @@ noncomputable def newBatchTxBuffered.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType batchTxBuffered.ty)))) (Pair (Var "tx") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (Var "$res0")))))
 
-/-- go: batch_tx.go:328:27 -/
+/-- go: batch_tx.go:333:27 -/
 noncomputable def batchTxBuffered.Unlock.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1993,7 +2008,7 @@ noncomputable def batchTxBuffered.Unlock.impl [GooseExts] [GoGlobalContext] : va
   (Val #()))))))
   (Val #()))))
 
-/-- go: batch_tx.go:362:27 -/
+/-- go: batch_tx.go:367:27 -/
 noncomputable def batchTxBuffered.Commit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -2010,7 +2025,7 @@ noncomputable def batchTxBuffered.Commit.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTxBuffered.ty) go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (Var "t"))) (Val #()))))))
   (Val #()))))
 
-/-- go: batch_tx.go:368:27 -/
+/-- go: batch_tx.go:373:27 -/
 noncomputable def batchTxBuffered.CommitAndStop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -2027,7 +2042,7 @@ noncomputable def batchTxBuffered.CommitAndStop.impl [GooseExts] [GoGlobalContex
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTxBuffered.ty) go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (Var "t"))) (Val #()))))))
   (Val #()))))
 
-/-- go: batch_tx.go:374:27 -/
+/-- go: batch_tx.go:379:27 -/
 noncomputable def batchTxBuffered.commit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "stop"
@@ -2045,7 +2060,7 @@ noncomputable def batchTxBuffered.commit.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType readTx.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType readTx.ty)))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"readTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (App (Val (GoInstruction (StructFieldRef batchTx.ty go!"backend"))) (App (Val (GoInstruction (StructFieldRef batchTxBuffered.ty go!"batchTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (Var "t")))))))) (Val #())))))))
   (Val #()))))
 
-/-- go: batch_tx.go:381:27 -/
+/-- go: batch_tx.go:386:27 -/
 noncomputable def batchTxBuffered.unsafeCommit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "stop"
@@ -2111,7 +2126,7 @@ noncomputable def batchTxBuffered.unsafeCommit.impl [GooseExts] [GoGlobalContext
   (Val #())))))))
   (Val #()))))
 
-/-- go: batch_tx.go:408:27 -/
+/-- go: batch_tx.go:413:27 -/
 noncomputable def batchTxBuffered.UnsafePut.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucket"
@@ -2135,7 +2150,7 @@ noncomputable def batchTxBuffered.UnsafePut.impl [GooseExts] [GoGlobalContext] :
   (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTx.ty) go!"UnsafePut"))) (App (Val (GoInstruction (StructFieldRef batchTxBuffered.ty go!"batchTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (Var "t")))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))))))
   (Val #()))))))
 
-/-- go: batch_tx.go:413:27 -/
+/-- go: batch_tx.go:418:27 -/
 noncomputable def batchTxBuffered.UnsafeSeqPut.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucket"
@@ -2159,7 +2174,7 @@ noncomputable def batchTxBuffered.UnsafeSeqPut.impl [GooseExts] [GoGlobalContext
   (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTx.ty) go!"UnsafeSeqPut"))) (App (Val (GoInstruction (StructFieldRef batchTxBuffered.ty go!"batchTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (Var "t")))) (Var "$a0")) (Var "$a1")) (Var "$a2"))))))))))))
   (Val #()))))))
 
-/-- go: batch_tx.go:418:27 -/
+/-- go: batch_tx.go:423:27 -/
 noncomputable def batchTxBuffered.UnsafeDelete.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucketType"
@@ -2177,7 +2192,22 @@ noncomputable def batchTxBuffered.UnsafeDelete.impl [GooseExts] [GoGlobalContext
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTx.ty) go!"UnsafeDelete"))) (App (Val (GoInstruction (StructFieldRef batchTxBuffered.ty go!"batchTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (Var "t")))) (Var "$a0")) (Var "$a1"))))))))))
   (Val #())))))
 
-/-- go: batch_tx.go:423:27 -/
+/-- go: batch_tx.go:428:27 -/
+noncomputable def batchTxBuffered.UnsafeDeleteForCompaction.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Lam "bucketType"
+  (Lam "key"
+  (Seq (App (Val exceptionDo)
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType batchTxBuffered.ty)))) (Var "t"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "key"))
+  (Let "bucketType" (App (Val (GoInstruction (GoAlloc Bucket.ty))) (Var "bucketType"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad Bucket.ty))) (Var "bucketType"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "key"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTx.ty) go!"UnsafeDeleteForCompaction"))) (App (Val (GoInstruction (StructFieldRef batchTxBuffered.ty go!"batchTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (Var "t")))) (Var "$a0")) (Var "$a1")))))))))
+  (Val #())))))
+
+/-- go: batch_tx.go:432:27 -/
 noncomputable def batchTxBuffered.UnsafeDeleteBucket.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "bucket"
@@ -4533,11 +4563,11 @@ attribute [instance] Bucket.TypeAssumptions.underlying
 abbrev BatchTx [GooseExts] : Type := GoInterface
 
 @[reducible] noncomputable def BatchTx.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Commit" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"CommitAndStop" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"Lock" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"LockInsideApply" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"LockOutsideApply" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"Unlock" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"UnsafeCreateBucket" (go.signature.Signature [Bucket.ty] false [])), (go.InterfaceElem.MethodElem go!"UnsafeDelete" (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false [])), (go.InterfaceElem.MethodElem go!"UnsafeDeleteBucket" (go.signature.Signature [Bucket.ty] false [])), (go.InterfaceElem.MethodElem go!"UnsafeForEach" (go.signature.Signature [Bucket.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))] false [go.error])), (go.InterfaceElem.MethodElem go!"UnsafePut" (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [])), (go.InterfaceElem.MethodElem go!"UnsafeRange" (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType (go.GoType.SliceType go.byte))])), (go.InterfaceElem.MethodElem go!"UnsafeSeqPut" (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))])
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"Commit" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"CommitAndStop" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"Lock" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"LockInsideApply" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"LockOutsideApply" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"Unlock" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"UnsafeCreateBucket" (go.signature.Signature [Bucket.ty] false [])), (go.InterfaceElem.MethodElem go!"UnsafeDelete" (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false [])), (go.InterfaceElem.MethodElem go!"UnsafeDeleteBucket" (go.signature.Signature [Bucket.ty] false [])), (go.InterfaceElem.MethodElem go!"UnsafeDeleteForCompaction" (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false [])), (go.InterfaceElem.MethodElem go!"UnsafeForEach" (go.signature.Signature [Bucket.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))] false [go.error])), (go.InterfaceElem.MethodElem go!"UnsafePut" (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [])), (go.InterfaceElem.MethodElem go!"UnsafeRange" (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType (go.GoType.SliceType go.byte))])), (go.InterfaceElem.MethodElem go!"UnsafeSeqPut" (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))])
 
 class BatchTx.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq BatchTx.ty BatchTx.underlying
-  method_set : go.MethodSetIs BatchTx.ty [(go!"Commit", (some (go.signature.Signature [] false []))), (go!"CommitAndStop", (some (go.signature.Signature [] false []))), (go!"Lock", (some (go.signature.Signature [] false []))), (go!"LockInsideApply", (some (go.signature.Signature [] false []))), (go!"LockOutsideApply", (some (go.signature.Signature [] false []))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"UnsafeCreateBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeDelete", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeDeleteBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeForEach", (some (go.signature.Signature [Bucket.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))] false [go.error]))), (go!"UnsafePut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeRange", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType (go.GoType.SliceType go.byte))]))), (go!"UnsafeSeqPut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [])))]
+  method_set : go.MethodSetIs BatchTx.ty [(go!"Commit", (some (go.signature.Signature [] false []))), (go!"CommitAndStop", (some (go.signature.Signature [] false []))), (go!"Lock", (some (go.signature.Signature [] false []))), (go!"LockInsideApply", (some (go.signature.Signature [] false []))), (go!"LockOutsideApply", (some (go.signature.Signature [] false []))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"UnsafeCreateBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeDelete", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeDeleteBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeDeleteForCompaction", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeForEach", (some (go.signature.Signature [Bucket.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))] false [go.error]))), (go!"UnsafePut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeRange", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType (go.GoType.SliceType go.byte))]))), (go!"UnsafeSeqPut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType BatchTx.ty) []
 
 attribute [instance] BatchTx.TypeAssumptions.underlying
@@ -4610,7 +4640,7 @@ class batchTx.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   get_pending : ∀ (x : batchTx), go.IsGoStepPureDetTagged under (StructFieldGet batchTx.underlying go!"pending") #x (Val #(x.pending'))
   set_pending : ∀ (x : batchTx) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet batchTx.underlying go!"pending") (PairV #x #y) (Val #(({ x with pending' := y } : batchTx)))
   method_set : go.MethodSetIs batchTx.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType batchTx.ty) [(go!"Commit", (some (go.signature.Signature [] false []))), (go!"CommitAndStop", (some (go.signature.Signature [] false []))), (go!"Lock", (some (go.signature.Signature [] false []))), (go!"LockInsideApply", (some (go.signature.Signature [] false []))), (go!"LockOutsideApply", (some (go.signature.Signature [] false []))), (go!"TryLock", (some (go.signature.Signature [] false [go.bool]))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"UnsafeCreateBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeDelete", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeDeleteBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeForEach", (some (go.signature.Signature [Bucket.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))] false [go.error]))), (go!"UnsafePut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeRange", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType (go.GoType.SliceType go.byte))]))), (go!"UnsafeSeqPut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.commit", (some (go.signature.Signature [go.bool] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.lock", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.safePending", (some (go.signature.Signature [] false [go.int]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.unsafePut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.bool] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType batchTx.ty) [(go!"Commit", (some (go.signature.Signature [] false []))), (go!"CommitAndStop", (some (go.signature.Signature [] false []))), (go!"Lock", (some (go.signature.Signature [] false []))), (go!"LockInsideApply", (some (go.signature.Signature [] false []))), (go!"LockOutsideApply", (some (go.signature.Signature [] false []))), (go!"TryLock", (some (go.signature.Signature [] false [go.bool]))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"UnsafeCreateBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeDelete", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeDeleteBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeDeleteForCompaction", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeForEach", (some (go.signature.Signature [Bucket.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))] false [go.error]))), (go!"UnsafePut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeRange", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType (go.GoType.SliceType go.byte))]))), (go!"UnsafeSeqPut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.commit", (some (go.signature.Signature [go.bool] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.lock", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.safePending", (some (go.signature.Signature [] false [go.int]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.unsafePut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.bool] false [])))]
   ptr_Commit_unfold : MethodUnfold (go.GoType.PointerType batchTx.ty) go!"Commit" batchTx.Commit.impl
   ptr_CommitAndStop_unfold : MethodUnfold (go.GoType.PointerType batchTx.ty) go!"CommitAndStop" batchTx.CommitAndStop.impl
   ptr_Lock_unfold : MethodUnfold (go.GoType.PointerType batchTx.ty) go!"Lock" batchTx.Lock.impl
@@ -4622,6 +4652,7 @@ class batchTx.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   ptr_UnsafeCreateBucket_unfold : MethodUnfold (go.GoType.PointerType batchTx.ty) go!"UnsafeCreateBucket" batchTx.UnsafeCreateBucket.impl
   ptr_UnsafeDelete_unfold : MethodUnfold (go.GoType.PointerType batchTx.ty) go!"UnsafeDelete" batchTx.UnsafeDelete.impl
   ptr_UnsafeDeleteBucket_unfold : MethodUnfold (go.GoType.PointerType batchTx.ty) go!"UnsafeDeleteBucket" batchTx.UnsafeDeleteBucket.impl
+  ptr_UnsafeDeleteForCompaction_unfold : MethodUnfold (go.GoType.PointerType batchTx.ty) go!"UnsafeDeleteForCompaction" batchTx.UnsafeDeleteForCompaction.impl
   ptr_UnsafeForEach_unfold : MethodUnfold (go.GoType.PointerType batchTx.ty) go!"UnsafeForEach" batchTx.UnsafeForEach.impl
   ptr_UnsafePut_unfold : MethodUnfold (go.GoType.PointerType batchTx.ty) go!"UnsafePut" batchTx.UnsafePut.impl
   ptr_UnsafeRange_unfold : MethodUnfold (go.GoType.PointerType batchTx.ty) go!"UnsafeRange" batchTx.UnsafeRange.impl
@@ -4653,6 +4684,7 @@ attribute [instance] batchTx.TypeAssumptions.type_repr
   batchTx.TypeAssumptions.ptr_UnsafeCreateBucket_unfold
   batchTx.TypeAssumptions.ptr_UnsafeDelete_unfold
   batchTx.TypeAssumptions.ptr_UnsafeDeleteBucket_unfold
+  batchTx.TypeAssumptions.ptr_UnsafeDeleteForCompaction_unfold
   batchTx.TypeAssumptions.ptr_UnsafeForEach_unfold
   batchTx.TypeAssumptions.ptr_UnsafePut_unfold
   batchTx.TypeAssumptions.ptr_UnsafeRange_unfold
@@ -4784,7 +4816,7 @@ class batchTxBuffered.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   get_pendingDeleteOperations : ∀ (x : batchTxBuffered), go.IsGoStepPureDetTagged under (StructFieldGet batchTxBuffered.underlying go!"pendingDeleteOperations") #x (Val #(x.pendingDeleteOperations'))
   set_pendingDeleteOperations : ∀ (x : batchTxBuffered) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet batchTxBuffered.underlying go!"pendingDeleteOperations") (PairV #x #y) (Val #(({ x with pendingDeleteOperations' := y } : batchTxBuffered)))
   method_set : go.MethodSetIs batchTxBuffered.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType batchTxBuffered.ty) [(go!"Commit", (some (go.signature.Signature [] false []))), (go!"CommitAndStop", (some (go.signature.Signature [] false []))), (go!"Lock", (some (go.signature.Signature [] false []))), (go!"LockInsideApply", (some (go.signature.Signature [] false []))), (go!"LockOutsideApply", (some (go.signature.Signature [] false []))), (go!"TryLock", (some (go.signature.Signature [] false [go.bool]))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"UnsafeCreateBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeDelete", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeDeleteBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeForEach", (some (go.signature.Signature [Bucket.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))] false [go.error]))), (go!"UnsafePut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeRange", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType (go.GoType.SliceType go.byte))]))), (go!"UnsafeSeqPut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.commit", (some (go.signature.Signature [go.bool] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.lock", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.safePending", (some (go.signature.Signature [] false [go.int]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.unsafeCommit", (some (go.signature.Signature [go.bool] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.unsafePut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.bool] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType batchTxBuffered.ty) [(go!"Commit", (some (go.signature.Signature [] false []))), (go!"CommitAndStop", (some (go.signature.Signature [] false []))), (go!"Lock", (some (go.signature.Signature [] false []))), (go!"LockInsideApply", (some (go.signature.Signature [] false []))), (go!"LockOutsideApply", (some (go.signature.Signature [] false []))), (go!"TryLock", (some (go.signature.Signature [] false [go.bool]))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"UnsafeCreateBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeDelete", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeDeleteBucket", (some (go.signature.Signature [Bucket.ty] false []))), (go!"UnsafeDeleteForCompaction", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeForEach", (some (go.signature.Signature [Bucket.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))] false [go.error]))), (go!"UnsafePut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))), (go!"UnsafeRange", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType (go.GoType.SliceType go.byte))]))), (go!"UnsafeSeqPut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.commit", (some (go.signature.Signature [go.bool] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.lock", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.safePending", (some (go.signature.Signature [] false [go.int]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.unsafeCommit", (some (go.signature.Signature [go.bool] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.unsafePut", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.bool] false [])))]
   ptr_Commit_unfold : MethodUnfold (go.GoType.PointerType batchTxBuffered.ty) go!"Commit" batchTxBuffered.Commit.impl
   ptr_CommitAndStop_unfold : MethodUnfold (go.GoType.PointerType batchTxBuffered.ty) go!"CommitAndStop" batchTxBuffered.CommitAndStop.impl
   ptr_Lock_unfold : MethodUnfold (go.GoType.PointerType batchTxBuffered.ty) go!"Lock" (LamV "$r"
@@ -4800,6 +4832,7 @@ class batchTxBuffered.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTx.ty) go!"UnsafeCreateBucket"))) (App (Val (GoInstruction (StructFieldRef batchTxBuffered.ty go!"batchTx"))) (Var "$r"))))
   ptr_UnsafeDelete_unfold : MethodUnfold (go.GoType.PointerType batchTxBuffered.ty) go!"UnsafeDelete" batchTxBuffered.UnsafeDelete.impl
   ptr_UnsafeDeleteBucket_unfold : MethodUnfold (go.GoType.PointerType batchTxBuffered.ty) go!"UnsafeDeleteBucket" batchTxBuffered.UnsafeDeleteBucket.impl
+  ptr_UnsafeDeleteForCompaction_unfold : MethodUnfold (go.GoType.PointerType batchTxBuffered.ty) go!"UnsafeDeleteForCompaction" batchTxBuffered.UnsafeDeleteForCompaction.impl
   ptr_UnsafeForEach_unfold : MethodUnfold (go.GoType.PointerType batchTxBuffered.ty) go!"UnsafeForEach" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTx.ty) go!"UnsafeForEach"))) (App (Val (GoInstruction (StructFieldRef batchTxBuffered.ty go!"batchTx"))) (Var "$r"))))
   ptr_UnsafePut_unfold : MethodUnfold (go.GoType.PointerType batchTxBuffered.ty) go!"UnsafePut" batchTxBuffered.UnsafePut.impl
@@ -4833,6 +4866,7 @@ attribute [instance] batchTxBuffered.TypeAssumptions.type_repr
   batchTxBuffered.TypeAssumptions.ptr_UnsafeCreateBucket_unfold
   batchTxBuffered.TypeAssumptions.ptr_UnsafeDelete_unfold
   batchTxBuffered.TypeAssumptions.ptr_UnsafeDeleteBucket_unfold
+  batchTxBuffered.TypeAssumptions.ptr_UnsafeDeleteForCompaction_unfold
   batchTxBuffered.TypeAssumptions.ptr_UnsafeForEach_unfold
   batchTxBuffered.TypeAssumptions.ptr_UnsafePut_unfold
   batchTxBuffered.TypeAssumptions.ptr_UnsafeRange_unfold

@@ -33,6 +33,8 @@ translate = ["!*",
   "batchTxBuffered.CommitAndStop", "batchTxBuffered.commit", "batchTxBuffered.unsafeCommit",
   "batchTxBuffered.UnsafePut", "batchTxBuffered.UnsafeSeqPut", "batchTxBuffered.UnsafeDelete",
   "batchTxBuffered.UnsafeDeleteBucket",
+  # (etcd-io/etcd#21982) the compaction's delete, counted as no pending delete
+  "batchTx.UnsafeDeleteForCompaction", "batchTxBuffered.UnsafeDeleteForCompaction",
   # hooks.go
   "hooks.OnPreCommitUnsafe", "NewHooks",
   # backend.go
