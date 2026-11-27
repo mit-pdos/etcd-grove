@@ -17,6 +17,13 @@ translate = ["!*",
   # the raft wrapper (raft.go): the Ready loop and its helpers
   "raftReadyHandler", "raftNode.tick", "raftNode.getLatestTickTs", "raftNode.start",
   "updateCommittedIndex", "raftNode.processMessages", "raftNode.apply", "raftNode.stop",
+  # (pr-nocrash etcd#22223) the PR's async storage writes: the toApply completion hook, the
+  # shared persistence step and the async Ready path with its append worker
+  "toApply.notifyApplyCompleted", "raftNode.persistRaftData", "raftNode.processAsyncReady",
+  "raftNode.runAsyncAppend", "raftNode.processStorageAppends", "canBatchStorageAppend",
+  "raftNode.processStorageAppendBatch", "raftNode.processStorageAppend",
+  "hardStateFromAppendMessage", "raftNode.sendStorageResponses", "asyncAppendWork",
+  "asyncAppendQueueSize",
   "raftNode.onStop", "raftNode.advanceTicks", "raftNode.ReadState", "maxInFlightMsgSnap",
   "raftNode.Ready", "raftNode.Advance", "raftNode.Tick", "raftNode.Stop",
   "raftNodeConfig.Ready", "raftNodeConfig.Advance", "raftNodeConfig.Tick", "raftNodeConfig.Stop",
