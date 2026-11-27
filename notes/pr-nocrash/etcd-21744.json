@@ -1,0 +1,36 @@
+{
+ "pr": 21744,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-21744",
+ "fork_branch": "pr-21744-nocrash-goose-lean",
+ "start_utc": "2026-11-27T21:14:40Z",
+ "end_utc": "2026-11-27T21:46:30Z",
+ "vm_builds": 2,
+ "vm_build_seconds": 1390,
+ "lean_files_changed": 8,
+ "lean_lines_added": 84,
+ "lean_lines_removed": 30,
+ "generated_lines_added": 115,
+ "generated_lines_removed": 101,
+ "theorem_axioms_unchanged": true,
+ "go_conflicts": 0,
+ "new_axioms": [],
+ "axioms_rereviewed": [
+  "EtcdServer.monitorClusterVersions.wp_proof: not touched by the PR, still true",
+  "EtcdServer.monitorStorageVersion.wp_proof: not touched by the PR, still true",
+  "go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk: init.0 unchanged (the PR's new code uses existing metrics), still true"
+ ],
+ "functions_reproved": [
+  "EtcdServer.Start",
+  "features.NewDefaultServerFeatureGate",
+  "features initializer (DefaultEtcdServerFeatureGates, 11 entries)"
+ ],
+ "spec_changes": [
+  "new predicate monitorFeaturesOff fg (isFeatureGate, CompactHashCheck off, AutoPromoteLearners off)",
+  "features.NewDefaultServerFeatureGate.spec: post featureIs CompactHashCheck false -> monitorFeaturesOff (stronger)",
+  "etcd_dist.server.serverConfig.spec: the same in its post (internal spec)",
+  "srvMonitorsOff (premise of EtcdServer.Start.spec): gate part is monitorFeaturesOff",
+  "serverFeatureSpecs/serverFeatures gain AutoPromoteLearners"
+ ],
+ "summary": "The PR adds the AutoPromoteLearners feature gate, which is off by default, and Start attaches monitorAutoPromoteLearners only when it is on. I translated the feature constant, added it to the gate model and to the initializer proof's count (11 entries), made NewDefaultServerFeatureGate and serverConfig say that it is off, and re-proved Start through FeatureEnabled's spec on the off branch. The new monitor is not reached. The full build is green, the etcd-dist TCB check passes, and the statement is unchanged."
+}
