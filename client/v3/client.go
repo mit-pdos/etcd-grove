@@ -328,7 +328,7 @@ func (c *Client) dial(creds grpccredentials.TransportCredentials, dopts ...grpc.
 
 	opts = append(opts, c.cfg.DialOptions...)
 
-	target := fmt.Sprintf("%s://0x%x/%s", resolver.Schema, clientTargetSeq.Add(1), authority(c.endpoints[0]))
+	target := fmt.Sprintf("%s://0x%x/%s", resolver.Schema, clientTargetSeq.Add(1), authority(c.Endpoints()[0]))
 	return grpc.NewClient(target, opts...)
 }
 
