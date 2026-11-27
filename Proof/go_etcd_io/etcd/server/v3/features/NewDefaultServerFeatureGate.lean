@@ -42,7 +42,7 @@ theorem serverFeatureSpecs_addCompat [GooseExts] :
 theorem serverFeatures_registered [GooseExts] (f : GoString) (hf : f ∈ serverFeatures) :
     ((serverFeatureSpecs ∪ featuregate.defaultKnown) !! f).isSome := by
   simp only [serverFeatures, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with h|h|h|h|h|h|h|h|h|h <;> subst h <;>
+  rcases hf with h|h|h|h|h|h|h|h|h|h|h <;> subst h <;>
     simp (config := { decide := true }) [serverFeatureSpecs, GMap.lookup_insert_eq_iff]
 
 /-- The gate's features (the server's and featuregate's own) make valid metric labels: ASCII names

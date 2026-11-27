@@ -82,6 +82,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.hooks__OnPreCommit
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBatchTxBuffered
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBoltLoggerZap
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBucketBuffer
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newSnapshot
 public import Proof.os.Exit
 public import Proof.os.Getenv
 public import Proof.go_uber_org.zap.internal.pool.Pool__Get
@@ -648,9 +649,13 @@ theorem backend.wp_Close :
     EtcdGrove.backend.backend.Close.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.Close.wp_proof bbolt.DB.wp_Close
 
+theorem wp_newSnapshot :
+    EtcdGrove.backend.newSnapshot.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.newSnapshot.wp_proof bbolt.Tx.wp_Size _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.wp_Since zap.wp_Duration zap.wp_Int64 go_humanize.wp_Bytes zap.wp_String zap.Logger.wp_Warn time.Duration.wp_Seconds
+
 theorem backend.wp_Snapshot :
     EtcdGrove.backend.backend.Snapshot.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.backend.Snapshot.wp_proof batchTxBuffered.wp_CommitCnt bbolt.DB.wp_Begin zap.wp_Error zap.Logger.wp_Fatal bbolt.Tx.wp_Size _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.time.wp_Since zap.wp_Duration zap.wp_Int64 go_humanize.wp_Bytes zap.wp_String zap.Logger.wp_Warn time.Duration.wp_Seconds
+  EtcdGrove.backend.backend.Snapshot.wp_proof batchTxBuffered.wp_CommitCnt bbolt.DB.wp_Begin zap.wp_Error zap.Logger.wp_Fatal wp_newSnapshot
 
 theorem snapshot.wp_Close :
     EtcdGrove.backend.snapshot.Close.spec (GF := GF) (hG := hG) :=

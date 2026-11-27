@@ -1,0 +1,21 @@
+{
+  "pr": 21776,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21776",
+  "fork_branch": "pr-21776-nocrash-goose-lean",
+  "start_utc": "2026-11-27T22:02:20Z",
+  "end_utc": "2026-11-27T22:55:00Z",
+  "vm_builds": 4,
+  "vm_build_seconds": 2198,
+  "lean_files_changed": 7,
+  "lean_lines_added": 273,
+  "lean_lines_removed": 160,
+  "generated_lines_added": 209,
+  "generated_lines_removed": 68,
+  "go_conflicts": 2,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["storage.OpenBackend.wp_proof: still true (New/OpenBackend unchanged; only a Backend interface method added)", "etcd_dist.Serve_dist.wp_proof: still true (no deployment client calls the Maintenance Snapshot RPC, the only caller of SnapshotDefragmented)"],
+  "functions_reproved": ["backend.Snapshot", "newSnapshot (new)", "features initializer (DefaultEtcdServerFeatureGates)"],
+  "spec_changes": ["new spec backend.newSnapshot.spec; backend.Snapshot.spec unchanged; serverFeatureSpecs/serverFeatures gain DefragmentedSnapshot"]
+}

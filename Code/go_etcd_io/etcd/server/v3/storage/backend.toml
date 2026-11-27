@@ -43,6 +43,8 @@ translate = ["!*",
   "backend.SizeInUse", "backend.run", "backend.Close", "backend.Commits", "backend.begin",
   "backend.unsafeBegin", "backend.OpenReadTxN", "backend.LockForSafeRangeDelete",
   "backend.UnlockForSafeRangeDelete", "backend.Snapshot", "snapshot.Close",
+  # (pr-nocrash/etcd-21776) the PR moves Snapshot's goroutine into `newSnapshot`
+  "newSnapshot",
   # config_linux.go (prove-etcdint3, 2026-11-21: `boltOpenOptions` translated, over project
   # bboltfs's `syscall.MAP_POPULATE`; until then names only)
   "BackendConfig.mmapSize", "boltOpenOptions",

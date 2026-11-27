@@ -9,6 +9,8 @@ translate = ["!*", "PriorityRequest", "TxnModeWriteWithSharedBuffer", "LeaseChec
   # `featuregate.FeatureSpec`s, and the features it names (until then `opaqueInitsOk`)
   "DefaultEtcdServerFeatureGates", "InitialCorruptCheck", "CompactHashCheck", "SetMemberLocalAddr",
   "NonBlockingDefrag",
+  # (pr-nocrash/etcd-21776) the PR's new feature, a key of `DefaultEtcdServerFeatureGates`
+  "DefragmentedSnapshot",
   # (featuregate-3, 2026-11-23; until then the trust-boundary axiom
   # `features.NewDefaultServerFeatureGate.wp_proof`) with its body, over featuregate's `New` and
   # `featureGate.Add` (Code/go_etcd_io/etcd/pkg/v3/featuregate.toml) and `fmt.Sprintf`

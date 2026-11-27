@@ -4314,7 +4314,7 @@ noncomputable def LeaseServer.leaseKeepAlive.impl [GooseExts] [GoGlobalContext] 
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: maintenance.go:97:6 -/
+/-- go: maintenance.go:98:6 -/
 noncomputable def NewMaintenanceServer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "healthNotifier"
@@ -4360,7 +4360,7 @@ noncomputable def NewMaintenanceServer.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType maintenanceServer.ty)))) (Pair (Var "srv") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MaintenanceServer.ty))) (Var "$res0"))))))
 
-/-- go: maintenance.go:335:35 -/
+/-- go: maintenance.go:351:35 -/
 noncomputable def authMaintenanceServer.Defragment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4409,7 +4409,7 @@ noncomputable def authMaintenanceServer.Defragment.impl [GooseExts] [GoGlobalCon
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:343:35 -/
+/-- go: maintenance.go:359:35 -/
 noncomputable def authMaintenanceServer.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "sr"
@@ -4446,7 +4446,7 @@ noncomputable def authMaintenanceServer.Snapshot.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: maintenance.go:351:35 -/
+/-- go: maintenance.go:367:35 -/
 noncomputable def authMaintenanceServer.Hash.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4495,7 +4495,7 @@ noncomputable def authMaintenanceServer.Hash.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:359:35 -/
+/-- go: maintenance.go:375:35 -/
 noncomputable def authMaintenanceServer.HashKV.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4544,7 +4544,7 @@ noncomputable def authMaintenanceServer.HashKV.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:366:35 -/
+/-- go: maintenance.go:382:35 -/
 noncomputable def authMaintenanceServer.Alarm.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4615,7 +4615,7 @@ noncomputable def authMaintenanceServer.Alarm.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:380:35 -/
+/-- go: maintenance.go:396:35 -/
 noncomputable def authMaintenanceServer.Status.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4664,7 +4664,7 @@ noncomputable def authMaintenanceServer.Status.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:388:35 -/
+/-- go: maintenance.go:404:35 -/
 noncomputable def authMaintenanceServer.MoveLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4713,7 +4713,7 @@ noncomputable def authMaintenanceServer.MoveLeader.impl [GooseExts] [GoGlobalCon
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:396:35 -/
+/-- go: maintenance.go:412:35 -/
 noncomputable def authMaintenanceServer.Downgrade.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"

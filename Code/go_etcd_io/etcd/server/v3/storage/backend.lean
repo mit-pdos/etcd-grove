@@ -72,6 +72,11 @@ noncomputable def snapshot.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] snapshot.ty
 
+noncomputable def defragmentedSnapshot.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/server/v3/storage/backend.defragmentedSnapshot" [])
+
+attribute [irreducible] defragmentedSnapshot.ty
+
 noncomputable def zapBoltLogger.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/server/v3/storage/backend.zapBoltLogger" [])
 
@@ -177,6 +182,8 @@ noncomputable def bucketBuffer.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] bucketBuffer.ty
 
+opaque snapshotCompactTxMaxBytes [GooseExts] [GoGlobalContext] : val
+
 @[reducible] noncomputable def bucketBufferInitialSize [GooseExts] [GoGlobalContext] : val :=
   #(512 : Int)
 
@@ -246,6 +253,9 @@ noncomputable def NewDefaultBackend [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def newBackend [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/backend.newBackend"
 
+noncomputable def newSnapshot [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/storage/backend.newSnapshot"
+
 noncomputable def defragdb [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/backend.defragdb"
 
@@ -312,7 +322,7 @@ noncomputable def VerifyBackendConsistency [GooseExts] [GoGlobalContext] : GoStr
 noncomputable def unsafeVerifyTxConsistency [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/backend.unsafeVerifyTxConsistency"
 
-/-- go: backend.go:182:6 -/
+/-- go: backend.go:184:6 -/
 noncomputable def DefaultBackendConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc BackendConfig.ty))) (App (Val (GoInstruction (GoZeroVal BackendConfig.ty))) (Val #())))
@@ -330,7 +340,7 @@ noncomputable def DefaultBackendConfig.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore BackendConfig.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad BackendConfig.ty))) (Var "$res0")))))
 
-/-- go: backend.go:191:6 -/
+/-- go: backend.go:193:6 -/
 noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bcfg"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Backend.ty))) (App (Val (GoInstruction (GoZeroVal Backend.ty))) (Val #())))
@@ -345,7 +355,7 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Backend.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Backend.ty))) (Var "$res0")))))
 
-/-- go: backend.go:195:6 -/
+/-- go: backend.go:197:6 -/
 noncomputable def WithMmapSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "size"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc BackendConfigOption.ty))) (App (Val (GoInstruction (GoZeroVal BackendConfigOption.ty))) (Val #())))
@@ -365,7 +375,7 @@ noncomputable def WithMmapSize.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore BackendConfigOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad BackendConfigOption.ty))) (Var "$res0")))))
 
-/-- go: backend.go:201:6 -/
+/-- go: backend.go:203:6 -/
 noncomputable def WithTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "timeout"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc BackendConfigOption.ty))) (App (Val (GoInstruction (GoZeroVal BackendConfigOption.ty))) (Val #())))
@@ -385,7 +395,7 @@ noncomputable def WithTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore BackendConfigOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad BackendConfigOption.ty))) (Var "$res0")))))
 
-/-- go: backend.go:207:6 -/
+/-- go: backend.go:209:6 -/
 noncomputable def NewDefaultBackend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "path"
@@ -429,7 +439,7 @@ noncomputable def NewDefaultBackend.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore BackendConfig.ty))) (Pair (Var "bcfg") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad Backend.ty))) (Var "$res0")))))))
 
-/-- go: backend.go:217:6 -/
+/-- go: backend.go:219:6 -/
 noncomputable def newBackend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bcfg"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType backend.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType backend.ty)))) (Val #())))
@@ -565,7 +575,7 @@ noncomputable def newBackend.impl [GooseExts] [GoGlobalContext] : val :=
     write operations. The write result can be retrieved within the same tx immediately.
     The write result is isolated with other txs until the current one get committed.
 
-    go: backend.go:286:19 -/
+    go: backend.go:288:19 -/
 noncomputable def backend.BatchTx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -580,7 +590,7 @@ noncomputable def backend.BatchTx.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore BatchTx.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad BatchTx.ty))) (Var "$res0"))))))
 
-/-- go: backend.go:290:19 -/
+/-- go: backend.go:292:19 -/
 noncomputable def backend.SetTxPostLockInsideApplyHook.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "hook"
@@ -603,7 +613,7 @@ noncomputable def backend.SetTxPostLockInsideApplyHook.impl [GooseExts] [GoGloba
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTxBuffered.ty) go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"batchTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b"))))) (Val #()))))))))
   (Val #()))))
 
-/-- go: backend.go:298:19 -/
+/-- go: backend.go:300:19 -/
 noncomputable def backend.ReadTx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -622,7 +632,7 @@ noncomputable def backend.ReadTx.impl [GooseExts] [GoGlobalContext] : val :=
     A) creates and keeps a copy of backend.readTx.txReadBuffer,
     B) references the boltdb read Tx (and its bucket cache) of current batch interval.
 
-    go: backend.go:303:19 -/
+    go: backend.go:305:19 -/
 noncomputable def backend.ConcurrentReadTx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -732,7 +742,7 @@ noncomputable def backend.ConcurrentReadTx.impl [GooseExts] [GoGlobalContext] : 
 
 /-- ForceCommit forces the current batching tx to commit.
 
-    go: backend.go:379:19 -/
+    go: backend.go:381:19 -/
 noncomputable def backend.ForceCommit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -742,7 +752,7 @@ noncomputable def backend.ForceCommit.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTxBuffered.ty) go!"Commit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"batchTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b"))))) (Val #())))))
   (Val #()))))
 
-/-- go: backend.go:383:19 -/
+/-- go: backend.go:385:19 -/
 noncomputable def backend.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -764,6 +774,52 @@ noncomputable def backend.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)))) (Var "tx"))
+  (App (App (App (Val (GoInstruction (FuncResolve newSnapshot []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "s" (App (Val (GoInstruction (GoAlloc snapshot.ty))) (App (Val (GoInstruction (GoZeroVal snapshot.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType snapshot.ty) Snapshot.ty))) (Var "s"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Snapshot.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore snapshot.ty))) (Pair (Var "s") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"failed to begin tx"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Fatal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b"))))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)))) (Pair (Var "tx") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b")))) (Val #()))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTxBuffered.ty) go!"Commit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"batchTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b"))))) (Val #())))))))
+  (App (Val (GoInstruction (GoLoad Snapshot.ty))) (Var "$res0"))))))
+
+/-- go: backend.go:399:6 -/
+noncomputable def newSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lg"
+  (Lam "tx"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc snapshot.ty))) (App (Val (GoInstruction (GoZeroVal snapshot.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "tx" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)))) (Var "tx"))
+  (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Val #()))
   (Let "$r1" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Val #()))
   (Let "donec" (App (Val (GoInstruction (GoAlloc (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Val #())))
@@ -811,7 +867,7 @@ noncomputable def backend.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.dustin.go_humanize.Bytes []))) (Val #())) (Var "$a0")))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl2")))])))))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b"))))) (Var "$a0")) (Var "$a1"))))))),
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))) (Var "$a0")) (Var "$a1"))))))),
   (CommClause (RecvCase (go.GoType.StructType []) (Var "$ch1")) (Lam "$recvVal"
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -851,15 +907,15 @@ noncomputable def backend.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Var "$oldf") (Val #())))))))))))))
   (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType snapshot.ty) Snapshot.ty))) (App (Val (GoInstruction (GoAlloc snapshot.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)))) (Var "tx"))
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)))) (Var "tx"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Var "stopc"))
   (Let "$v2" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Var "donec"))
-  (App (Val (GoInstruction (CompositeLiteral snapshot.ty))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty) (Var "$v0"))), (KeyedElement none (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (Var "$v1"))), (KeyedElement none (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (Var "$v2")))])))))))
+  (App (Val (GoInstruction (CompositeLiteral snapshot.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Tx")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"stopc")) (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (Var "$v1"))), (KeyedElement (some (KeyField go!"donec")) (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (Var "$v2")))])))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore Snapshot.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore snapshot.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (Fork
   (App (Var "$go") (Val #()))))))))
@@ -868,33 +924,10 @@ noncomputable def backend.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Pair (Var "donec") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Pair (Var "stopc") (Var "$r0")))))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
-  (App (Val doExecute)
-  (Let "$a0" (Val #(go!"failed to begin tx"))
-  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0")))])))
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Fatal"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b"))))) (Var "$a0")) (Var "$a1")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)))) (Pair (Var "tx") (Var "$r0"))))))))))))))
-  (App (Val doExecute)
-  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b"))))
-  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
-  (Lam BAnon
-  (Seq (App (Var "$f") (Val #()))
-  (App (Var "$oldf") (Val #()))))))))))))
-  (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b")))) (Val #()))))))
-  (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType batchTxBuffered.ty) go!"Commit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType batchTxBuffered.ty)))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"batchTx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b"))))) (Val #())))))))
-  (App (Val (GoInstruction (GoLoad Snapshot.ty))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Pair (Var "stopc") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad snapshot.ty))) (Var "$res0"))))))
 
-/-- go: backend.go:457:19 -/
+/-- go: backend.go:538:19 -/
 noncomputable def backend.Size.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -910,7 +943,7 @@ noncomputable def backend.Size.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0"))))))
 
-/-- go: backend.go:461:19 -/
+/-- go: backend.go:542:19 -/
 noncomputable def backend.SizeInUse.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -926,7 +959,7 @@ noncomputable def backend.SizeInUse.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0"))))))
 
-/-- go: backend.go:465:19 -/
+/-- go: backend.go:546:19 -/
 noncomputable def backend.run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -981,7 +1014,7 @@ noncomputable def backend.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Var "$oldf") (Val #()))))))))))))))
   (Val #()))))
 
-/-- go: backend.go:483:19 -/
+/-- go: backend.go:564:19 -/
 noncomputable def backend.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -1016,7 +1049,7 @@ noncomputable def backend.Close.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Commits returns total number of commits since start
 
-    go: backend.go:492:19 -/
+    go: backend.go:573:19 -/
 noncomputable def backend.Commits.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -1032,7 +1065,7 @@ noncomputable def backend.Commits.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0"))))))
 
-/-- go: backend.go:1088:19 -/
+/-- go: backend.go:1169:19 -/
 noncomputable def backend.begin.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "write"
@@ -1090,7 +1123,7 @@ noncomputable def backend.begin.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)))) (Var "$res0"))))))
 
-/-- go: backend.go:1103:19 -/
+/-- go: backend.go:1184:19 -/
 noncomputable def backend.unsafeBegin.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "write"
@@ -1130,7 +1163,7 @@ noncomputable def backend.unsafeBegin.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)))) (Pair (Var "tx") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)))) (Var "$res0"))))))
 
-/-- go: backend.go:1113:19 -/
+/-- go: backend.go:1194:19 -/
 noncomputable def backend.OpenReadTxN.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -1146,7 +1179,7 @@ noncomputable def backend.OpenReadTxN.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0"))))))
 
-/-- go: backend.go:1117:19 -/
+/-- go: backend.go:1198:19 -/
 noncomputable def backend.LockForSafeRangeDelete.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -1156,7 +1189,7 @@ noncomputable def backend.LockForSafeRangeDelete.impl [GooseExts] [GoGlobalConte
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"safeRangeDeleteMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b")))) (Val #())))))
   (Val #()))))
 
-/-- go: backend.go:1121:19 -/
+/-- go: backend.go:1202:19 -/
 noncomputable def backend.UnlockForSafeRangeDelete.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam BAnon
@@ -1166,7 +1199,7 @@ noncomputable def backend.UnlockForSafeRangeDelete.impl [GooseExts] [GoGlobalCon
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RUnlock"))) (App (Val (GoInstruction (StructFieldRef backend.ty go!"safeRangeDeleteMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType backend.ty)))) (Var "b")))) (Val #())))))
   (Val #()))))
 
-/-- go: backend.go:1131:20 -/
+/-- go: backend.go:1212:20 -/
 noncomputable def snapshot.UnsafeRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "bucket"
@@ -1220,7 +1253,7 @@ noncomputable def snapshot.UnsafeRange.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty)))) (Pair (Var "b") (Var "$r0")))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "$res1")))))))))))
 
-/-- go: backend.go:1139:20 -/
+/-- go: backend.go:1220:20 -/
 noncomputable def snapshot.UnsafeForEach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "bucket"
@@ -1241,7 +1274,7 @@ noncomputable def snapshot.UnsafeForEach.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: backend.go:1143:20 -/
+/-- go: backend.go:1224:20 -/
 noncomputable def snapshot.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -4018,11 +4051,11 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
 abbrev Backend [GooseExts] : Type := GoInterface
 
 @[reducible] noncomputable def Backend.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"BatchTx" (go.signature.Signature [] false [BatchTx.ty])), (go.InterfaceElem.MethodElem go!"Close" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"ConcurrentReadTx" (go.signature.Signature [] false [ReadTx.ty])), (go.InterfaceElem.MethodElem go!"Defrag" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"ForceCommit" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"Hash" (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.bool]))] false [go.uint32, go.error])), (go.InterfaceElem.MethodElem go!"LockForSafeRangeDelete" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"OpenReadTxN" (go.signature.Signature [] false [go.int64])), (go.InterfaceElem.MethodElem go!"ReadTx" (go.signature.Signature [] false [ReadTx.ty])), (go.InterfaceElem.MethodElem go!"SetTxPostLockInsideApplyHook" (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false [])), (go.InterfaceElem.MethodElem go!"Size" (go.signature.Signature [] false [go.int64])), (go.InterfaceElem.MethodElem go!"SizeInUse" (go.signature.Signature [] false [go.int64])), (go.InterfaceElem.MethodElem go!"Snapshot" (go.signature.Signature [] false [Snapshot.ty])), (go.InterfaceElem.MethodElem go!"UnlockForSafeRangeDelete" (go.signature.Signature [] false []))])
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"BatchTx" (go.signature.Signature [] false [BatchTx.ty])), (go.InterfaceElem.MethodElem go!"Close" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"ConcurrentReadTx" (go.signature.Signature [] false [ReadTx.ty])), (go.InterfaceElem.MethodElem go!"Defrag" (go.signature.Signature [] false [go.error])), (go.InterfaceElem.MethodElem go!"ForceCommit" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"Hash" (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.bool]))] false [go.uint32, go.error])), (go.InterfaceElem.MethodElem go!"LockForSafeRangeDelete" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"OpenReadTxN" (go.signature.Signature [] false [go.int64])), (go.InterfaceElem.MethodElem go!"ReadTx" (go.signature.Signature [] false [ReadTx.ty])), (go.InterfaceElem.MethodElem go!"SetTxPostLockInsideApplyHook" (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false [])), (go.InterfaceElem.MethodElem go!"Size" (go.signature.Signature [] false [go.int64])), (go.InterfaceElem.MethodElem go!"SizeInUse" (go.signature.Signature [] false [go.int64])), (go.InterfaceElem.MethodElem go!"Snapshot" (go.signature.Signature [] false [Snapshot.ty])), (go.InterfaceElem.MethodElem go!"SnapshotDefragmented" (go.signature.Signature [] false [Snapshot.ty, go.error])), (go.InterfaceElem.MethodElem go!"UnlockForSafeRangeDelete" (go.signature.Signature [] false []))])
 
 class Backend.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq Backend.ty Backend.underlying
-  method_set : go.MethodSetIs Backend.ty [(go!"BatchTx", (some (go.signature.Signature [] false [BatchTx.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"ConcurrentReadTx", (some (go.signature.Signature [] false [ReadTx.ty]))), (go!"Defrag", (some (go.signature.Signature [] false [go.error]))), (go!"ForceCommit", (some (go.signature.Signature [] false []))), (go!"Hash", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.bool]))] false [go.uint32, go.error]))), (go!"LockForSafeRangeDelete", (some (go.signature.Signature [] false []))), (go!"OpenReadTxN", (some (go.signature.Signature [] false [go.int64]))), (go!"ReadTx", (some (go.signature.Signature [] false [ReadTx.ty]))), (go!"SetTxPostLockInsideApplyHook", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"Size", (some (go.signature.Signature [] false [go.int64]))), (go!"SizeInUse", (some (go.signature.Signature [] false [go.int64]))), (go!"Snapshot", (some (go.signature.Signature [] false [Snapshot.ty]))), (go!"UnlockForSafeRangeDelete", (some (go.signature.Signature [] false [])))]
+  method_set : go.MethodSetIs Backend.ty [(go!"BatchTx", (some (go.signature.Signature [] false [BatchTx.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"ConcurrentReadTx", (some (go.signature.Signature [] false [ReadTx.ty]))), (go!"Defrag", (some (go.signature.Signature [] false [go.error]))), (go!"ForceCommit", (some (go.signature.Signature [] false []))), (go!"Hash", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.bool]))] false [go.uint32, go.error]))), (go!"LockForSafeRangeDelete", (some (go.signature.Signature [] false []))), (go!"OpenReadTxN", (some (go.signature.Signature [] false [go.int64]))), (go!"ReadTx", (some (go.signature.Signature [] false [ReadTx.ty]))), (go!"SetTxPostLockInsideApplyHook", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"Size", (some (go.signature.Signature [] false [go.int64]))), (go!"SizeInUse", (some (go.signature.Signature [] false [go.int64]))), (go!"Snapshot", (some (go.signature.Signature [] false [Snapshot.ty]))), (go!"SnapshotDefragmented", (some (go.signature.Signature [] false [Snapshot.ty, go.error]))), (go!"UnlockForSafeRangeDelete", (some (go.signature.Signature [] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Backend.ty) []
 
 attribute [instance] Backend.TypeAssumptions.underlying
@@ -4210,7 +4243,7 @@ class backend.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   get_lg : ∀ (x : backend), go.IsGoStepPureDetTagged under (StructFieldGet backend.underlying go!"lg") #x (Val #(x.lg'))
   set_lg : ∀ (x : backend) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet backend.underlying go!"lg") (PairV #x #y) (Val #(({ x with lg' := y } : backend)))
   method_set : go.MethodSetIs backend.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType backend.ty) [(go!"BatchTx", (some (go.signature.Signature [] false [BatchTx.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Commits", (some (go.signature.Signature [] false [go.int64]))), (go!"ConcurrentReadTx", (some (go.signature.Signature [] false [ReadTx.ty]))), (go!"Defrag", (some (go.signature.Signature [] false [go.error]))), (go!"ForceCommit", (some (go.signature.Signature [] false []))), (go!"Hash", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.bool]))] false [go.uint32, go.error]))), (go!"LockForSafeRangeDelete", (some (go.signature.Signature [] false []))), (go!"OpenReadTxN", (some (go.signature.Signature [] false [go.int64]))), (go!"ReadTx", (some (go.signature.Signature [] false [ReadTx.ty]))), (go!"SetTxPostLockInsideApplyHook", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"Size", (some (go.signature.Signature [] false [go.int64]))), (go!"SizeInUse", (some (go.signature.Signature [] false [go.int64]))), (go!"Snapshot", (some (go.signature.Signature [] false [Snapshot.ty]))), (go!"UnlockForSafeRangeDelete", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.begin", (some (go.signature.Signature [go.bool] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.cleanupTmpDB", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty), go.string] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.createDefragTmpDB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty), go.string, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.defrag", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.defragBlocking", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.defragNonBlocking", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.finishDefrag", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty), go.string, go.string, _root_.Perennial.time.Time.ty, go.int64, go.int64] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.run", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.unsafeBegin", (some (go.signature.Signature [go.bool] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType backend.ty) [(go!"BatchTx", (some (go.signature.Signature [] false [BatchTx.ty]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Commits", (some (go.signature.Signature [] false [go.int64]))), (go!"ConcurrentReadTx", (some (go.signature.Signature [] false [ReadTx.ty]))), (go!"Defrag", (some (go.signature.Signature [] false [go.error]))), (go!"ForceCommit", (some (go.signature.Signature [] false []))), (go!"Hash", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.bool]))] false [go.uint32, go.error]))), (go!"LockForSafeRangeDelete", (some (go.signature.Signature [] false []))), (go!"OpenReadTxN", (some (go.signature.Signature [] false [go.int64]))), (go!"ReadTx", (some (go.signature.Signature [] false [ReadTx.ty]))), (go!"SetTxPostLockInsideApplyHook", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"Size", (some (go.signature.Signature [] false [go.int64]))), (go!"SizeInUse", (some (go.signature.Signature [] false [go.int64]))), (go!"Snapshot", (some (go.signature.Signature [] false [Snapshot.ty]))), (go!"SnapshotDefragmented", (some (go.signature.Signature [] false [Snapshot.ty, go.error]))), (go!"UnlockForSafeRangeDelete", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.begin", (some (go.signature.Signature [go.bool] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.cleanupTmpDB", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty), go.string] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.createDefragTmpDB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty), go.string, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.defrag", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.defragBlocking", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.defragNonBlocking", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.finishDefrag", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty), go.string, go.string, _root_.Perennial.time.Time.ty, go.int64, go.int64] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.run", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.snapshotDefragmented", (some (go.signature.Signature [go.int64] false [Snapshot.ty, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.unsafeBegin", (some (go.signature.Signature [go.bool] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Tx.ty)])))]
   ptr_BatchTx_unfold : MethodUnfold (go.GoType.PointerType backend.ty) go!"BatchTx" backend.BatchTx.impl
   ptr_Close_unfold : MethodUnfold (go.GoType.PointerType backend.ty) go!"Close" backend.Close.impl
   ptr_Commits_unfold : MethodUnfold (go.GoType.PointerType backend.ty) go!"Commits" backend.Commits.impl
@@ -4466,6 +4499,47 @@ attribute [instance] snapshot.TypeAssumptions.type_repr
   snapshot.TypeAssumptions.ptr_UnsafeForEach_unfold
   snapshot.TypeAssumptions.ptr_UnsafeRange_unfold
   snapshot.TypeAssumptions.ptr_WriteTo_unfold
+
+structure defragmentedSnapshot [GooseExts] where
+  mk ::
+  snapshot' : snapshot
+  closer' : GoFunc
+
+noncomputable instance defragmentedSnapshot.zero_val [GooseExts] : ZeroVal defragmentedSnapshot :=
+  ⟨defragmentedSnapshot.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def defragmentedSnapshot.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.EmbeddedField go!"snapshot" snapshot.ty),
+(go.field_decl.FieldDecl go!"closer" (go.GoType.FunctionType (go.signature.Signature [] false [])))]
+
+@[irreducible] noncomputable def defragmentedSnapshot.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  defragmentedSnapshot.fieldsUnsealed
+
+noncomputable instance equals_unfold_defragmentedSnapshot [GooseExts] [GoGlobalContext] :
+    EqualsUnfold defragmentedSnapshot.fields defragmentedSnapshot.fieldsUnsealed :=
+  ⟨by unfold defragmentedSnapshot.fields; rfl⟩
+
+@[reducible] noncomputable def defragmentedSnapshot.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType defragmentedSnapshot.fields)
+
+class defragmentedSnapshot.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying defragmentedSnapshot.underlying defragmentedSnapshot
+  underlying : go.UnderlyingDirectedEq defragmentedSnapshot.ty defragmentedSnapshot.underlying
+  get_snapshot : ∀ (x : defragmentedSnapshot), go.IsGoStepPureDetTagged under (StructFieldGet defragmentedSnapshot.underlying go!"snapshot") #x (Val #(x.snapshot'))
+  set_snapshot : ∀ (x : defragmentedSnapshot) (y : snapshot), go.IsGoStepPureDetTagged under (StructFieldSet defragmentedSnapshot.underlying go!"snapshot") (PairV #x #y) (Val #(({ x with snapshot' := y } : defragmentedSnapshot)))
+  get_closer : ∀ (x : defragmentedSnapshot), go.IsGoStepPureDetTagged under (StructFieldGet defragmentedSnapshot.underlying go!"closer") #x (Val #(x.closer'))
+  set_closer : ∀ (x : defragmentedSnapshot) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet defragmentedSnapshot.underlying go!"closer") (PairV #x #y) (Val #(({ x with closer' := y } : defragmentedSnapshot)))
+  method_set : go.MethodSetIs defragmentedSnapshot.ty [(go!"Bucket", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty)]))), (go!"Check", (some (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.CheckOption.ty)] true [(go.GoType.ChannelType go.ChanDir.recvonly go.error)]))), (go!"Commit", (some (go.signature.Signature [] false [go.error]))), (go!"Copy", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"CopyFile", (some (go.signature.Signature [go.string, (go.GoType.Named go!"io/fs.FileMode" [])] false [go.error]))), (go!"CreateBucket", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty), go.error]))), (go!"CreateBucketIfNotExists", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty), go.error]))), (go!"Cursor", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Cursor.ty)]))), (go!"DB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty)]))), (go!"DeleteBucket", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ForEach", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty)] false [go.error]))] false [go.error]))), (go!"ID", (some (go.signature.Signature [] false [go.int]))), (go!"Inspect", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.bbolt.BucketStructure.ty]))), (go!"MoveBucket", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty), (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty)] false [go.error]))), (go!"OnCommit", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"Page", (some (go.signature.Signature [go.int] false [(go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.PageInfo" [])), go.error]))), (go!"Rollback", (some (go.signature.Signature [] false [go.error]))), (go!"Size", (some (go.signature.Signature [] false [go.int64]))), (go!"Stats", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.bbolt.TxStats.ty]))), (go!"Writable", (some (go.signature.Signature [] false [go.bool]))), (go!"WriteTo", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.int64, go.error]))), (go!"go.etcd.io/bbolt.allocate", (some (go.signature.Signature [go.int] false [(go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" [])), go.error]))), (go!"go.etcd.io/bbolt.check", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.bbolt.checkConfig.ty, (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.checkInvariantProperties", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) (go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" []))), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) go.bool), _root_.Perennial.go_etcd_io.bbolt.KVStringer.ty, (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.close", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/bbolt.commitFreelist", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/bbolt.forEachPage", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" [])), go.int, (go.GoType.SliceType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []))] false []))] false []))), (go!"go.etcd.io/bbolt.forEachPageInternal", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" [])), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" [])), go.int, (go.GoType.SliceType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []))] false []))] false []))), (go!"go.etcd.io/bbolt.init", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty)] false []))), (go!"go.etcd.io/bbolt.nonPhysicalRollback", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/bbolt.page", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" [])] false [(go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" []))]))), (go!"go.etcd.io/bbolt.recursivelyCheckBucket", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) (go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" []))), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) go.bool), _root_.Perennial.go_etcd_io.bbolt.KVStringer.ty, (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.recursivelyCheckBucketInPage", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) (go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" []))), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) go.bool), _root_.Perennial.go_etcd_io.bbolt.KVStringer.ty, (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.recursivelyCheckPage", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) (go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" []))), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) go.bool), _root_.Perennial.go_etcd_io.bbolt.KVStringer.ty, (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.recursivelyCheckPageKeyOrder", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.string])), (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.recursivelyCheckPageKeyOrderInternal", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), (go.GoType.SliceType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" [])), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.string])), (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false [(go.GoType.SliceType go.byte)]))), (go!"go.etcd.io/bbolt.rollback", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/bbolt.write", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/bbolt.writeMeta", (some (go.signature.Signature [] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType defragmentedSnapshot.ty) [(go!"Bucket", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty)]))), (go!"Check", (some (go.signature.Signature [(go.GoType.SliceType _root_.Perennial.go_etcd_io.bbolt.CheckOption.ty)] true [(go.GoType.ChannelType go.ChanDir.recvonly go.error)]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"Commit", (some (go.signature.Signature [] false [go.error]))), (go!"Copy", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"CopyFile", (some (go.signature.Signature [go.string, (go.GoType.Named go!"io/fs.FileMode" [])] false [go.error]))), (go!"CreateBucket", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty), go.error]))), (go!"CreateBucketIfNotExists", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty), go.error]))), (go!"Cursor", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Cursor.ty)]))), (go!"DB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty)]))), (go!"DeleteBucket", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"ForEach", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty)] false [go.error]))] false [go.error]))), (go!"ID", (some (go.signature.Signature [] false [go.int]))), (go!"Inspect", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.bbolt.BucketStructure.ty]))), (go!"MoveBucket", (some (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty), (go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty)] false [go.error]))), (go!"OnCommit", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false []))] false []))), (go!"Page", (some (go.signature.Signature [go.int] false [(go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.PageInfo" [])), go.error]))), (go!"Rollback", (some (go.signature.Signature [] false [go.error]))), (go!"Size", (some (go.signature.Signature [] false [go.int64]))), (go!"Stats", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.bbolt.TxStats.ty]))), (go!"UnsafeForEach", (some (go.signature.Signature [Bucket.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))] false [go.error]))), (go!"UnsafeRange", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType (go.GoType.SliceType go.byte))]))), (go!"Writable", (some (go.signature.Signature [] false [go.bool]))), (go!"WriteTo", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.int64, go.error]))), (go!"go.etcd.io/bbolt.allocate", (some (go.signature.Signature [go.int] false [(go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" [])), go.error]))), (go!"go.etcd.io/bbolt.check", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.bbolt.checkConfig.ty, (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.checkInvariantProperties", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) (go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" []))), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) go.bool), _root_.Perennial.go_etcd_io.bbolt.KVStringer.ty, (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.close", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/bbolt.commitFreelist", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/bbolt.forEachPage", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" [])), go.int, (go.GoType.SliceType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []))] false []))] false []))), (go!"go.etcd.io/bbolt.forEachPageInternal", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" [])), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" [])), go.int, (go.GoType.SliceType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []))] false []))] false []))), (go!"go.etcd.io/bbolt.init", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.DB.ty)] false []))), (go!"go.etcd.io/bbolt.nonPhysicalRollback", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/bbolt.page", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" [])] false [(go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" []))]))), (go!"go.etcd.io/bbolt.recursivelyCheckBucket", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.bbolt.Bucket.ty), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) (go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" []))), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) go.bool), _root_.Perennial.go_etcd_io.bbolt.KVStringer.ty, (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.recursivelyCheckBucketInPage", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) (go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" []))), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) go.bool), _root_.Perennial.go_etcd_io.bbolt.KVStringer.ty, (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.recursivelyCheckPage", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) (go.GoType.PointerType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Page" []))), (go.GoType.MapType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []) go.bool), _root_.Perennial.go_etcd_io.bbolt.KVStringer.ty, (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.recursivelyCheckPageKeyOrder", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.string])), (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false []))), (go!"go.etcd.io/bbolt.recursivelyCheckPageKeyOrderInternal", (some (go.signature.Signature [(go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" []), (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), (go.GoType.SliceType (go.GoType.Named go!"go.etcd.io/bbolt/internal/common.Pgid" [])), (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.string])), (go.GoType.ChannelType go.ChanDir.sendrecv go.error)] false [(go.GoType.SliceType go.byte)]))), (go!"go.etcd.io/bbolt.rollback", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/bbolt.write", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/bbolt.writeMeta", (some (go.signature.Signature [] false [go.error])))]
+
+attribute [instance] defragmentedSnapshot.TypeAssumptions.type_repr
+  defragmentedSnapshot.TypeAssumptions.underlying
+  defragmentedSnapshot.TypeAssumptions.get_snapshot
+  defragmentedSnapshot.TypeAssumptions.set_snapshot
+  defragmentedSnapshot.TypeAssumptions.get_closer
+  defragmentedSnapshot.TypeAssumptions.set_closer
+  defragmentedSnapshot.TypeAssumptions.method_set
+  defragmentedSnapshot.TypeAssumptions.ptr_method_set
 
 structure zapBoltLogger [GooseExts] where
   mk ::
@@ -5251,6 +5325,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   BackendConfig_instance : BackendConfig.TypeAssumptions
   BackendConfigOption_instance : BackendConfigOption.TypeAssumptions
   snapshot_instance : snapshot.TypeAssumptions
+  defragmentedSnapshot_instance : defragmentedSnapshot.TypeAssumptions
   zapBoltLogger_instance : zapBoltLogger.TypeAssumptions
   BucketID_instance : BucketID.TypeAssumptions
   Bucket_instance : Bucket.TypeAssumptions
@@ -5278,6 +5353,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   WithTimeout_unfold : FuncUnfold WithTimeout [] WithTimeout.impl
   NewDefaultBackend_unfold : FuncUnfold NewDefaultBackend [] NewDefaultBackend.impl
   newBackend_unfold : FuncUnfold newBackend [] newBackend.impl
+  newSnapshot_unfold : FuncUnfold newSnapshot [] newSnapshot.impl
   unsafeRange_unfold : FuncUnfold unsafeRange [] unsafeRange.impl
   unsafeForEach_unfold : FuncUnfold unsafeForEach [] unsafeForEach.impl
   newBatchTxBuffered_unfold : FuncUnfold newBatchTxBuffered [] newBatchTxBuffered.impl
@@ -5314,6 +5390,7 @@ attribute [instance] Assumptions.Backend_instance
   Assumptions.BackendConfig_instance
   Assumptions.BackendConfigOption_instance
   Assumptions.snapshot_instance
+  Assumptions.defragmentedSnapshot_instance
   Assumptions.zapBoltLogger_instance
   Assumptions.BucketID_instance
   Assumptions.Bucket_instance
@@ -5341,6 +5418,7 @@ attribute [instance] Assumptions.Backend_instance
   Assumptions.WithTimeout_unfold
   Assumptions.NewDefaultBackend_unfold
   Assumptions.newBackend_unfold
+  Assumptions.newSnapshot_unfold
   Assumptions.unsafeRange_unfold
   Assumptions.unsafeForEach_unfold
   Assumptions.newBatchTxBuffered_unfold

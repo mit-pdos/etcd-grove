@@ -147,7 +147,9 @@ newBoltLoggerZap:
 # (D22 S-f, 2026-10-19) the snapshot path's backend boundary (InvSnapshot.lean): `backend.Snapshot`
 # (a read transaction begun outside the batch lock), an axiom (translated since S4b, 2026-11-18, not
 # proved: `notes/bbolt-integration-plan.md`, "S4b"). Linked for the sender (D22 S-h).
-backend__Snapshot: batchTxBuffered__Commit+Cnt bbolt_DB__Begin zap_Error zap_Logger__Fatal bbolt_Tx__Size =_root_.Perennial.time.wp_Now =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop =_root_.Perennial.time.wp_Since zap_Duration zap_Int64 go_humanize_Bytes zap_String zap_Logger__Warn time_Duration__Seconds
+backend__Snapshot: batchTxBuffered__Commit+Cnt bbolt_DB__Begin zap_Error zap_Logger__Fatal newSnapshot
+# (pr-nocrash/etcd-21776) etcd-io/etcd#21776 moved Snapshot's channels and warning goroutine into `newSnapshot`
+newSnapshot: bbolt_Tx__Size =_root_.Perennial.time.wp_Now =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop =_root_.Perennial.time.wp_Since zap_Duration zap_Int64 go_humanize_Bytes zap_String zap_Logger__Warn time_Duration__Seconds
 # (S4b, 2026-11-18; axioms until then, D22 S-f/S-h) the snapshot's `WriteTo` and `Size` (bbolt's
 # `Tx.WriteTo`/`Tx.Size`, promoted) and `Close` (its channels, bbolt's `Tx.Rollback`), proved
 snapshot__WriteTo: bbolt_Tx__WriteTo
