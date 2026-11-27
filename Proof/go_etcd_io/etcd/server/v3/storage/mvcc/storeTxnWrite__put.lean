@@ -163,6 +163,14 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
       refine ⟨rfl, hpos, Hb63, mvcc.LogWf'.append_change Hwf' Hne _ (fun _ h => by cases h)⟩
     ihave Hmu := HmuI $$ Hidxf
     (try wp_auto)
+    -- `kv.Value = append([]byte(nil), kv.Value...)`: the change keeps a fresh copy of the value
+    ihave Hnil := ownSlice_nil (V := w8) (GF := GF) (DFrac.own 1)
+    ihave Hnilc := ownSliceCap_nil (V := w8) (GF := GF)
+    wp_apply (wp_slice_append slice.nil ([] : List w8) value v DFrac.discard)
+      $$ [$(frameH `Hnil) $(frameH `Hnilc) $(frameH `Hval)] as %vc ⟨Hvc, -, -⟩
+    rw [List.nil_append]
+    ipersist Hvc
+    (try wp_auto)
     -- `tw.changes = append(tw.changes, kv)`
     wp_apply wp_slice_literal (l := [«$r0_ptr»])
     isplitr
@@ -203,8 +211,8 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
         iexists key, _, _, sc
         iframe Hkey
         simp only [↓reduceIte]
-        iexists value
-        iframe Hval
+        iexists vc
+        iframe Hvc
         iexact Hkv
       ipureintro; exact ⟨Hne, Htrnn, Hcrev⟩
     -- `if oldLease == leaseID { trace.Step; return }`: the item map unchanged (`hsame`)
