@@ -205,7 +205,7 @@ local macro "renew_forward" : tactic => `(tactic| (
     · iPkgInit
     ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.read.readInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Prd
-    icases Hri with ⟨-, -, -, -, -, -, -, #HCan, #HDE⟩
+    icases Hri with ⟨-, -, -, -, -, -, -, #HCan, #HDE, -⟩
     iunfold errVarLeaf at HCan
     icases HCan with ⟨%eC, #HeC, %HlC, -⟩
     icases HDE with ⟨%eD, #HeD, %HlD, -⟩

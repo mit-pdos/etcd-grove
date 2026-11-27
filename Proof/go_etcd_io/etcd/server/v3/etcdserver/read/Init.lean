@@ -4,14 +4,14 @@ Package initialization of `go_etcd_io.etcd.server.v3.etcdserver.read`
 `InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
 functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact (`readInit`, `BaseApply.lean`): its counters `slowReadIndex` and `readIndexFailed`
-(`metrics.go`, translated: `prometheus.NewCounter` of a `CounterOpts` literal, the trust-boundary
+Its fact (`readInit`, `BaseApply.lean`): its counters `slowReadIndex`, `readIndexFailed` and
+`droppedReadLoopTraces` (`metrics.go`, translated: `prometheus.NewCounter` of a `CounterOpts` literal, the trust-boundary
 axiom `NewCounter.wp_proof`), `readIndexRetryTime`,
 the error variables it returns or compares with, from their packages' facts (`etcdserver/errors`'
 and raft's, leaf errors by `EtcdGrove.ErrorStringLeaf`), and `context`'s
 (`EtcdGrove.ContextReadErrs.errs`, from Perennial's `context.isInit`; a premise until ctx-leaf-fix,
 2026-11-25). Its translated
-`init()` registers the two counters (`prometheus.MustRegister`, the trust-boundary axiom
+`init()` registers the three counters (`prometheus.MustRegister`, the trust-boundary axiom
 `MustRegister.wp_proof`), which takes the right to register each name: the precondition
 `namesFree regNames` (decision D16; until mustreg, 2026-11-20, `EtcdGrove.read.readRegPerm`).
 -/
@@ -158,7 +158,8 @@ namespace go_etcd_io.etcd.server.v3.etcdserver.read
 prometheus's default registry, in its order (`MustRegister`; `metrics.go`). -/
 def regNames : List GoString :=
   [EtcdGrove.prometheus.fqName go!"etcd" go!"server" go!"slow_read_indexes_total",
-   EtcdGrove.prometheus.fqName go!"etcd" go!"server" go!"read_indexes_failed_total"]
+   EtcdGrove.prometheus.fqName go!"etcd" go!"server" go!"read_indexes_failed_total",
+   EtcdGrove.prometheus.fqName go!"etcd" go!"server" go!"read_loop_traces_dropped_total"]
 
 /-- The IDs besides its names' this package's initializer takes the rights to (prom-registry:
 a later registration's, `REG_KEYS`). -/

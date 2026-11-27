@@ -72,6 +72,7 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   wp_auto
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.time.Duration) readIndexRetryTime _ as HreadIndexRetryTime
+  wp_apply wp_GlobalAlloc (V := GoInterface) droppedReadLoopTraces _ as HdroppedReadLoopTraces
   wp_apply wp_GlobalAlloc (V := GoInterface) readIndexFailed _ as HreadIndexFailed
   wp_apply wp_GlobalAlloc (V := GoInterface) slowReadIndex _ as HslowReadIndex
   wp_apply (EtcdGrove.initResL_carry _ _ _ _ (EtcdGrove.initLb_of_spec pkg_id.go_etcd_io.raft.v3 _root_.Perennial.go_etcd_io.raft.v3.initialize'
@@ -105,10 +106,13 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
     $$ Hown as ⟨Hown, #Hd1⟩
   -- translated initializer of slowReadIndex))
   -- translated initializer of readIndexFailed))
+  -- translated initializer of droppedReadLoopTraces))
   -- translated initializer of readIndexRetryTime))
   wp_apply EtcdGrove.prometheus.NewCounter.wp_proof _ _ _ _ _ rfl (by decide) as %c1 ⟨#C1, #N1⟩
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewCounter.wp_proof _ _ _ _ _ rfl (by decide) as %c2 ⟨#C2, #N2⟩
+  try wp_auto
+  wp_apply EtcdGrove.prometheus.NewCounter.wp_proof _ _ _ _ _ rfl (by decide) as %c3 ⟨#C3, #N3⟩
   try wp_auto
   -- the translated init.«0»
   wp_func_call
@@ -136,9 +140,21 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   · iframe S2 HR2 N2
     try iframe #
     try iPkgInit
+  icases (EtcdGrove.prometheus.idToks_names_cons (GF := GF) _ _ _ _).1 $$ HR with ⟨HR3, HR⟩
+  wp_apply wp_slice_literal (l := [GoInterface.ok c3])
+  isplitr
+  · ipureintro; rfl
+  iintro %s3 ⟨S3, -⟩
+  try wp_auto
+  wp_apply (EtcdGrove.prometheus.MustRegister.wp_proof (EtcdGrove.prometheus.Registry.MustRegister.wp_proof EtcdGrove.prometheus.Registry.Register.wp_proof))
+      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd" go!"server" go!"read_loop_traces_dropped_total") (by decide +kernel) $$ [S3 HR3] as S3
+  · iframe S3 HR3 N3
+    try iframe #
+    try iPkgInit
   iclear HR
   ipersist HslowReadIndex
   ipersist HreadIndexFailed
+  ipersist HdroppedReadLoopTraces
   ipersist HreadIndexRetryTime
   ihave HeiSTP : (go_etcd_io.etcd.server.v3.etcdserver.errors.errorsInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hd10

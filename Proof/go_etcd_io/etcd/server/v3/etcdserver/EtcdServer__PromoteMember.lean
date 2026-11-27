@@ -240,7 +240,7 @@ theorem EtcdServer.PromoteMember.wp_proof
     · iPkgInit
     ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.read.readInit : IProp GF) $$ []
     · iapply isPkgInit_access $$ Prd
-    icases Hri with ⟨-, -, -, -, -, -, -, -, #HDE⟩
+    icases Hri with ⟨-, -, -, -, -, -, -, -, #HDE, -⟩
     icases HDE with ⟨%eD, #HeD, %HlD, -⟩
     ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
     · iPkgInit

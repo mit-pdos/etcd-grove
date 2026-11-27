@@ -3965,14 +3965,14 @@ _RD_ERRS = [('ErrStopped', 'etcdserver: server stopped', 'STP'),
             ('ErrTimeout', 'etcdserver: request timed out', 'TMO')]
 _RD_PROM = 'EtcdGrove.prometheus'
 SPECIAL[_RD] = dict(
-    doc="""Its fact (`readInit`, `BaseApply.lean`): its counters `slowReadIndex` and `readIndexFailed`
-(`metrics.go`, translated: `prometheus.NewCounter` of a `CounterOpts` literal, the trust-boundary
+    doc="""Its fact (`readInit`, `BaseApply.lean`): its counters `slowReadIndex`, `readIndexFailed` and
+`droppedReadLoopTraces` (`metrics.go`, translated: `prometheus.NewCounter` of a `CounterOpts` literal, the trust-boundary
 axiom `NewCounter.wp_proof`), `readIndexRetryTime`,
 the error variables it returns or compares with, from their packages' facts (`etcdserver/errors`'
 and raft's, leaf errors by `EtcdGrove.ErrorStringLeaf`), and `context`'s
 (`EtcdGrove.ContextReadErrs.errs`, from Perennial's `context.isInit`; a premise until ctx-leaf-fix,
 2026-11-25). Its translated
-`init()` registers the two counters (`prometheus.MustRegister`, the trust-boundary axiom
+`init()` registers the three counters (`prometheus.MustRegister`, the trust-boundary axiom
 `MustRegister.wp_proof`), which takes the right to register each name: the precondition
 `namesFree regNames` (decision D16; until mustreg, 2026-11-20, `EtcdGrove.read.readRegPerm`).""",
     imports=['Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Metrics',
@@ -3981,13 +3981,17 @@ and raft's, leaf errors by `EtcdGrove.ErrorStringLeaf`), and `context`'s
              'Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Init'],
     pre=_RD_CTX_PRE,
     alloc_types={'slowReadIndex': 'GoInterface', 'readIndexFailed': 'GoInterface',
+                 'droppedReadLoopTraces': 'GoInterface',
                  'readIndexRetryTime': '_root_.Perennial.time.Duration'},
     before={'$inits': [
         'wp_apply EtcdGrove.prometheus.NewCounter.wp_proof _ _ _ _ _ rfl (by decide) as %c1 ⟨#C1, #N1⟩',
         'try wp_auto',
         'wp_apply EtcdGrove.prometheus.NewCounter.wp_proof _ _ _ _ _ rfl (by decide) as %c2 ⟨#C2, #N2⟩',
+        'try wp_auto',
+        'wp_apply EtcdGrove.prometheus.NewCounter.wp_proof _ _ _ _ _ rfl (by decide) as %c3 ⟨#C3, #N3⟩',
         'try wp_auto']},
-    finish=(['ipersist HslowReadIndex', 'ipersist HreadIndexFailed', 'ipersist HreadIndexRetryTime'] +
+    finish=(['ipersist HslowReadIndex', 'ipersist HreadIndexFailed', 'ipersist HdroppedReadLoopTraces',
+             'ipersist HreadIndexRetryTime'] +
             sum([errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', x, m,
                              '{Hd:go_etcd_io.etcd.server.v3.etcdserver.errors}', tg)
                  for (x, m, tg) in _RD_ERRS], []) +
@@ -5004,7 +5008,8 @@ def dirof(ns):
 _E, _S, _N, _D = 'etcd', 'server', 'network', 'etcd_debugging'
 register(SPECIAL[_RD], _RD, [
     reg_scalar('slowReadIndex', _E, _S, 'slow_read_indexes_total', c='c1', n='N1'),
-    reg_scalar('readIndexFailed', _E, _S, 'read_indexes_failed_total', c='c2', n='N2')])
+    reg_scalar('readIndexFailed', _E, _S, 'read_indexes_failed_total', c='c2', n='N2'),
+    reg_scalar('droppedReadLoopTraces', _E, _S, 'read_loop_traces_dropped_total', c='c3', n='N3')])
 register(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.membership'],
          'go_etcd_io.etcd.server.v3.etcdserver.api.membership', [
     reg_vec('ClusterVersionMetrics', 'Gauge', _E, 'cluster', 'version'),

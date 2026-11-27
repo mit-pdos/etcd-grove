@@ -1,6 +1,15 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean`.
 Lean-first (no Rocq counterpart); the request path's unit 4a.
+
+(pr-nocrash/etcd-22242) etcd-io/etcd#22242: the loop no longer logs its slow traces itself
+(`trace.LogAllStepsIfLong(100ms)`), it hands a trace that took longer than `slowReadLoopThreshold`
+to a goroutine of its own over `traceC := make(chan *traceutil.Trace, 1)`, with a non-blocking send
+(the trace dropped, `droppedReadLoopTraces.Inc()`, when the goroutine is behind), and closes
+`traceC` when it returns (`defer close(traceC)`); the goroutine ranges over `traceC`, logging each
+trace (`t.Log()`). `traceC` is a bag channel its one sender closes (`TraceChan.lean`): each trace
+sent carries its `ownTrace`, and the loop's token (`traceChanTok`) rules out a send or a second
+close after the close.
 -/
 module
 
@@ -12,7 +21,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.read.isStopped
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__Step
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__AddField
-public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__LogAllStepsIfLong
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__Log
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.TraceChan
 public import Spec.strconv.FormatUint
 
 @[expose] public section
@@ -35,7 +45,20 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.read.Assumptions]
 
 set_option hygiene false in
-/-- After the applied index reached `ci` (`Hai'`, `Hle'`): `nr.notify(nil)`, the trace, the next
+/-- A return: the deferred `close(traceC)`, by the token's holder. -/
+local macro "close_ret" : tactic => `(tactic| (
+  (try wp_auto)
+  wp_bind (App (Val #(functions go.close _)) _)
+  wp_apply_core chan.wp_close (V := Loc) ch γc $$ Hchc
+  iintro -
+  iapply traceChan_close_au $$ Htc Htok
+  (try wp_auto)
+  iapply HΦ
+  itrivial))
+
+set_option hygiene false in
+/-- After the applied index reached `ci` (`Hai'`, `Hle'`): `nr.notify(nil)`, the trace handed to
+the logging goroutine if the iteration was slow (dropped if the goroutine is behind), the next
 iteration. -/
 local macro "loop_tail" : tactic => `(tactic| (
   (try wp_auto)
@@ -52,11 +75,37 @@ local macro "loop_tail" : tactic => `(tactic| (
   wp_apply hStep t false _ slice.nil $$ [Htrc] as Htrc
   · iframe Htrc; iapply traceutil.ownFields_nil
   (try wp_auto)
-  wp_apply hLog t false _ $$ [Htrc]
-  · iexact Htrc
+  wp_apply _root_.Perennial.time.wp_Since as %el -
   (try wp_auto)
-  wp_for_post
-  iframe))
+  wp_if_destruct
+  · wp_apply_core chan.wp_select_nonblocking
+    isplit
+    · iapply BigAndL.bigAndL_cons.2
+      isplit
+      · simp only [chan.nonblockingClausePre]
+        iexists Loc, inferInstance, inferInstance, inferInstance, inferInstance, ch, γc, t
+        isplitr
+        · ipureintro; exact ⟨rfl, rfl⟩
+        isplitr
+        · iexact Hchc
+        unfold nonblockingSendAu
+        isplit
+        · iapply traceChan_nb_send_au $$ Htc Htok Htrc
+          iintro Htok
+          (try wp_auto)
+          wp_for_post
+          iframe
+        · itrivial
+      iapply BigAndL.bigAndL_nil.2
+      itrivial
+    · (try wp_auto)
+      wp_apply HIncD
+      (try wp_auto)
+      wp_for_post
+      iframe
+  · (try wp_auto)
+    wp_for_post
+    iframe))
 
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
@@ -69,7 +118,7 @@ theorem read.Read.LinearizableReadLoop.wp_proof
     (hStep : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
     (hAdd : traceutil.Trace.AddField.spec (GF := GF) (hG := hG))
     (hFU : strconv.FormatUint.spec (GF := GF) (hG := hG))
-    (hLog : traceutil.Trace.LogAllStepsIfLong.spec (GF := GF) (hG := hG)) :
+    (hLog : traceutil.Trace.Log.spec (GF := GF) (hG := hG)) :
     read.Read.LinearizableReadLoop.spec (GF := GF) (hG := hG) := by
   intro r γr RQ LR NR F
   wp_start as ⟨#Hpre, HLR, #HNRu⟩
@@ -88,7 +137,48 @@ theorem read.Read.LinearizableReadLoop.wp_proof
   · iPkgInit
   ihave #Pstr : isPkgInit (PROP := IProp GF) pkg_id.strconv $$ []
   · iPkgInit
-  wp_auto
+  ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
+  · iPkgInit
+  ihave Hinit : (go_etcd_io.etcd.server.v3.etcdserver.read.readInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hinit with ⟨-, -, -, -, -, -, -, -, -, ⟨%cD, #HcD, #HcDs⟩⟩
+  iunfold go_etcd_io.etcd.server.v3.storage.mvcc.counterSpec at HcDs
+  icases HcDs with ⟨#HIncD, -⟩
+  wp_apply wp_with_defer as %defer Hdefer
+  (try wp_auto)
+  wp_apply chan.wp_make2 (V := Loc) (W64 1) as %ch %γc ⟨#Hch, %_, Hoc⟩
+  · ipureintro; decide
+  ihave Hoc : ownChan γc Loc (.Buffered []) $$ Hoc
+  imod (start_traceChan (fun v => traceutil.ownTrace v false) ch γc) $$ Hch Hoc
+    with ⟨%γt, #Htc, Htok⟩
+  ihave #Hchc := traceChan_is_chan γc γt ch _ $$ Htc
+  (try wp_auto)
+  -- `traceC` is only read from now on: the goroutine and the loop share it
+  ipersist traceC
+  -- `go func() { for t := range traceC { t.Log() } }()`
+  wp_apply wp_fork
+  · (try wp_auto)
+    ihave Ht : (∃ x : Loc, "t" ∷ t_ptr ↦ x : IProp GF) $$ [t]
+    · iexists _; iexact t
+    wp_for Ht
+    wp_bind (App (Val (chan.receive _)) (Val #ch))
+    iapply (chan.wp_receive (V := Loc) ch γc) $$ Hchc
+    iintro ⟨Hlc1, Hlc2, -, -⟩
+    iapply traceChan_recv_au γc γt ch (fun v => traceutil.ownTrace v false) $$ [$Hlc1 $Hlc2] Htc
+    inext
+    isplit
+    · iintro %v Hv
+      (try wp_auto)
+      wp_apply hLog v false $$ [Hv]
+      · iframe #; iexact Hv
+      (try wp_auto)
+      wp_for_post
+      iexists _
+      iframe
+    · (try wp_auto)
+      wp_for_post
+      itrivial
+  (try wp_auto)
   wp_for
   wp_apply (lc := 3) HLC $$ [$HLR] as %lcn ⟨#Hlcn, HLR⟩
   wp_apply HStopping as %stc #Hstc
@@ -126,6 +216,8 @@ theorem read.Read.LinearizableReadLoop.wp_proof
     inext
     iintro %u -
     wp_auto
+    wp_apply _root_.Perennial.time.wp_Now as %start -
+    (try wp_auto)
     wp_apply context.wp_Background
     wp_apply HLg $$ [$HLR] as %lg ⟨#Hlg, HLR⟩
     wp_apply hET context.backgroundCtxVal mvcc.neverCd none false lg _ slice.nil $$ []
@@ -166,8 +258,7 @@ theorem read.Read.LinearizableReadLoop.wp_proof
     rotate_left
     · wp_auto
       wp_for_post
-      iapply HΦ
-      itrivial
+      close_ret
     cases err with
     | ok ei =>
       wp_auto
@@ -239,8 +330,7 @@ theorem read.Read.LinearizableReadLoop.wp_proof
         iintro ⟨-, -⟩
         wp_auto
         wp_for_post
-        iapply HΦ
-        itrivial
+        close_ret
       iapply BigAndL.bigAndL_nil.2
       itrivial
     · ihave #Hai' := Hai
@@ -258,8 +348,7 @@ theorem read.Read.LinearizableReadLoop.wp_proof
     iintro ⟨-, -⟩
     wp_auto
     wp_for_post
-    iapply HΦ
-    itrivial
+    close_ret
   iapply BigAndL.bigAndL_nil.2
   itrivial
 

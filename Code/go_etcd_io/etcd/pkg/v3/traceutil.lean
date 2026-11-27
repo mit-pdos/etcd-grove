@@ -475,6 +475,19 @@ noncomputable def Trace.IsEmpty.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
+/-- Log dumps all steps in the Trace
+
+    go: trace.go:172:17 -/
+noncomputable def Trace.Log.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (Var "t"))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W64 0))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"LogWithStepThreshold"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Var "$a0"))))))
+  (Val #()))))
+
 /-- LogIfLong dumps logs if the duration is longer than threshold
 
     go: trace.go:177:17 -/
@@ -997,6 +1010,7 @@ class Trace.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   ptr_GetStartTime_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"GetStartTime" Trace.GetStartTime.impl
   ptr_InsertStep_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"InsertStep" Trace.InsertStep.impl
   ptr_IsEmpty_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"IsEmpty" Trace.IsEmpty.impl
+  ptr_Log_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"Log" Trace.Log.impl
   ptr_LogAllStepsIfLong_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"LogAllStepsIfLong" Trace.LogAllStepsIfLong.impl
   ptr_LogIfLong_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"LogIfLong" Trace.LogIfLong.impl
   ptr_LogWithStepThreshold_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"LogWithStepThreshold" Trace.LogWithStepThreshold.impl
@@ -1032,6 +1046,7 @@ attribute [instance] Trace.TypeAssumptions.type_repr
   Trace.TypeAssumptions.ptr_GetStartTime_unfold
   Trace.TypeAssumptions.ptr_InsertStep_unfold
   Trace.TypeAssumptions.ptr_IsEmpty_unfold
+  Trace.TypeAssumptions.ptr_Log_unfold
   Trace.TypeAssumptions.ptr_LogAllStepsIfLong_unfold
   Trace.TypeAssumptions.ptr_LogIfLong_unfold
   Trace.TypeAssumptions.ptr_LogWithStepThreshold_unfold

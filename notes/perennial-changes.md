@@ -17,6 +17,21 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### A bag channel that is closed, with a non-blocking send (2026-11-27, pr-nocrash/etcd-22242)
+
+- **Limitation.** Perennial's bag idiom (`Chan/Idioms/Bag.lean`) is for a channel never closed (its
+  invariant is `False` at `.Closed`); its MPMC idiom closes but has no non-blocking send
+  (`nonblockingSendAuInner`). A sender that hands owned values over a buffered channel with
+  `select { case c <- v: default: }` and closes it when done (`defer close(c)`) fits neither.
+- **Who needs it.** etcd-io/etcd#22242's `LinearizableReadLoop` (its trace-logging goroutine over
+  `traceC`), on branch `pr-nocrash/etcd-22242`.
+- **Workaround here.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/read/TraceChan.lean`: the bag's
+  invariant with the sender's exclusive token stored at `.Closed`, and its receive, non-blocking send and
+  close rules (proved, no axiom).
+- **Proposed change.** The same in Perennial's bag idiom (a closeable bag: the token, `close` and
+  `ok = false` on the drained channel), or a non-blocking send for MPMC.
+- **Status.** Not proposed yet.
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`

@@ -378,7 +378,7 @@ theorem applyErrIs_of_isCtxErr :
   · iPkgInit
   ihave Hinit : (go_etcd_io.etcd.server.v3.etcdserver.read.readInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hprd
-  icases Hinit with ⟨-, -, -, -, -, -, -, #HCan, #HDE⟩
+  icases Hinit with ⟨-, -, -, -, -, -, -, #HCan, #HDE, -⟩
   iunfold context.isCtxErr at Hc
   icases Hc with (⟨#Hcv, %x, %Hx, -⟩ | ⟨#Hcv, %Hx⟩)
   · obtain ⟨ce, rfl⟩ : ∃ ce, c = GoInterface.ok ce := by subst Hx; exact ⟨_, rfl⟩

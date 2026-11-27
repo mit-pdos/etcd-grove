@@ -1,0 +1,20 @@
+{
+  "pr": 22242,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22242",
+  "fork_branch": "pr-22242-nocrash-goose-lean",
+  "start_utc": "2026-11-27T20:27:54Z",
+  "end_utc": "2026-11-27T21:23:00Z",
+  "vm_builds": 5,
+  "vm_build_seconds": 1920,
+  "lean_files_changed": 17,
+  "lean_lines_added": 495,
+  "lean_lines_removed": 31,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["prometheus.NewCounter.wp_proof: used for a third CounterOpts literal of the same shape; prometheus code unchanged by the PR; still true"],
+  "functions_reproved": ["read.Read.LinearizableReadLoop", "read package initializer (wp_initialize'_res, generated)", "traceutil.Trace.Log (new spec and proof)"],
+  "spec_changes": ["readInit (read package fact, BaseApply.lean): new conjunct for droppedReadLoopTraces' counter; 5 destructuring patterns adjusted", "new spec traceutil.Trace.Log", "etcdRegKeys and 3 copies: new metric's descriptor ID inserted (kernel-checked distinct)"],
+  "summary": "etcd-io/etcd#22242 moves the read loop's slow-trace logging to a goroutine over a 1-slot channel with a non-blocking send and a deferred close, plus a new dropped-trace counter. Re-proved LinearizableReadLoop with its spec unchanged, using a new local closeable-bag channel idiom (TraceChan.lean, no axioms); translated and proved Trace.Log; regenerated the read package init for the third counter; added the counter to readInit and the new metric ID to the registry key lists. Full build green, statement byte-identical, TCB collection check passes, no new axioms or sorries."
+}
