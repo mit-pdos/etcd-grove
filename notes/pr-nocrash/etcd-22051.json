@@ -1,0 +1,31 @@
+{
+  "pr": 22051,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22051",
+  "fork_branch": "pr-22051-nocrash-goose-lean",
+  "start_utc": "2026-11-27T20:28:33Z",
+  "end_utc": "2026-11-27T21:27:00Z",
+  "vm_builds": 19,
+  "vm_build_seconds": 2639,
+  "lean_files_changed": 16,
+  "lean_lines_added": 228,
+  "lean_lines_removed": 44,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "etcd_dist.PeerServe_dist.wp_proof: still true (the PR changes only the sending side's queueing in peer.send/streamWriter.run)",
+    "etcd_dist.NewPeerHandler_dist.wp_proof: still true (handler construction untouched)"
+  ],
+  "functions_reproved": [
+    "rafthttp.streamWriter.run",
+    "rafthttp.peer.send",
+    "rafthttp.startStreamWriter",
+    "rafthttp.streamWriter.stop (pattern only)",
+    "rafthttp.streamWriter.attach (pattern only)"
+  ],
+  "spec_changes": [
+    "swFixed (internal predicate) gains swPendAt of the writer's pendingBytes field (an invariant, any int64 value); no function spec changed; peer.send.wp_proof and streamWriter.run.wp_proof take new callee specs (proto.SizeMessage, sync.atomic LoadInt64/AddInt64)"
+  ],
+  "summary": "etcd_safe_nocrash re-proved over etcd-io/etcd#22051 (0 conflicts). rafthttp's translation imports sync/atomic; the stream writer's new pendingBytes field is held by an invariant at any value (swPendAt, added to swFixed, allocated in startStreamWriter); peer.send (counter selection, byte-limit drop, add, subtract on a full channel) and streamWriter.run (subtract on dequeue) re-proved over Perennial's AddInt64/LoadInt64 specs and the existing proto.Size axioms. Full build green, etcd-dist TCB check passes (same 142 axioms), statement unchanged, no sorry, no new axiom. Separately, a behavior bug of the PR found while proving (not a crash): sizes of messages dropped when closeUnlocked replaces msgc are never subtracted, so the counter leaks and later messages on an idle stream are dropped; Go test TestPendingBytesLeakOnConnectionLoss in the fork (commit 058237d04) fails at the PR head."
+}
