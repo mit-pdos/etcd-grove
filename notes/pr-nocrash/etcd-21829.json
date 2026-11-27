@@ -1,0 +1,23 @@
+{
+ "pr": 21829,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-21829",
+ "fork_branch": "pr-21829-nocrash-goose-lean",
+ "start_utc": "2026-11-27T19:24:18Z",
+ "end_utc": "2026-11-27T20:18:25Z",
+ "vm_builds": 2,
+ "vm_build_seconds": 1782,
+ "lean_files_changed": 3,
+ "lean_lines_added": 70,
+ "lean_lines_removed": 33,
+ "go_conflicts": 2,
+ "theorem_axioms_unchanged": true,
+ "new_axioms": [],
+ "axioms_rereviewed": [],
+ "spec_changes": [],
+ "functions_reproved": [
+  "rafthttp.serverVersion",
+  "rafthttp.minClusterVersion"
+ ],
+ "summary": "serverVersion and minClusterVersion re-proved over NewVersion's spec (an existing trust-boundary axiom already in the theorem's set): a malformed header now gives 2.0.0 instead of a panic; specs unchanged (they allowed the panic; the new code never takes it). 2 conflicts with the fork's Masterminds/semver switch (semver.Must(NewVersion(\"2.0.0\")) written MustParse(\"2.0.0\")). Full build and etcd-dist TCB check green."
+}
