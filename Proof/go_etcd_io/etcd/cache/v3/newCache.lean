@@ -10,6 +10,8 @@ public import Spec.go_etcd_io.etcd.cache.v3.newConditionalProgressRequestor
 public import Spec.go_etcd_io.etcd.cache.v3.NewDemux
 public import Spec.go_etcd_io.etcd.cache.v3.Cache__getWatchLoop
 public import Spec.go_etcd_io.etcd.cache.v3.conditionalProgressRequestor__run
+public import Spec.fmt.Errorf
+public import Spec.time.Duration__String
 
 @[expose] public section
 
@@ -34,7 +36,9 @@ theorem newCache.wp_proof
     (wp_newCPR : newConditionalProgressRequestor.spec (GF := GF) (hG := hG))
     (wp_NewDemux : NewDemux.spec (GF := GF) (hG := hG))
     (wp_getWatchLoop : Cache.getWatchLoop.spec (GF := GF) (hG := hG))
-    (wp_run : conditionalProgressRequestor.run.spec (GF := GF) (hG := hG)) :
+    (wp_run : conditionalProgressRequestor.run.spec (GF := GF) (hG := hG))
+    (wp_Errorf : EtcdGrove.fmt.Errorf.spec (GF := GF) (hG := hG))
+    (wp_DurStr : EtcdGrove.time.Duration.String.spec (GF := GF) (hG := hG)) :
     newCache.spec (GF := GF) (hG := hG) := fun client pfx cfg clk => by
   have Hthr : threadBound GF + cacheWgOwedMax ≤ 2 ^ 31 := by
     have := ThreadBoundLe.le (GF := GF) (2 ^ 31 - cacheWgOwedMax)
@@ -64,8 +68,8 @@ theorem newCache.wp_proof
         | refine _root_.Perennial.fmt.ArgsWf.cons_int _ _ _ (.int64 _) ?_
         | refine _root_.Perennial.fmt.ArgsWf.cons_int _ _ _ (.int _) ?_
     iapply HΦ
-    unfold newCacheResult CfgValid
-    have hn : ¬ (0 < sint.Z cfg.HistoryWindowSize' ∧ 2 ≤ sint.Z cfg.BTreeDegree') := by omega
+    have hn : ¬ CfgValid cfg := by unfold CfgValid; omega
+    unfold newCacheResult
     simp only [hn, ↓reduceIte]
     ipureintro
     exact ⟨trivial, fun h => by cases h⟩
@@ -84,12 +88,69 @@ theorem newCache.wp_proof
         | refine _root_.Perennial.fmt.ArgsWf.cons_int _ _ _ (.int64 _) ?_
         | refine _root_.Perennial.fmt.ArgsWf.cons_int _ _ _ (.int _) ?_
     iapply HΦ
-    unfold newCacheResult CfgValid
-    have hn : ¬ (0 < sint.Z cfg.HistoryWindowSize' ∧ 2 ≤ sint.Z cfg.BTreeDegree') := by omega
+    have hn : ¬ CfgValid cfg := by unfold CfgValid; omega
+    unfold newCacheResult
     simp only [hn, ↓reduceIte]
     ipureintro
     exact ⟨trivial, fun h => by cases h⟩
-  have hvalid : CfgValid cfg := ⟨by omega, by omega⟩
+  wp_if_destruct
+  · -- `InitialBackoff <= 0` (etcd-io/etcd#22408)
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %sl ⟨Hsl, -⟩
+    wp_apply wp_Errorf $$ [$Hfmt $Hsl] as %e -
+    · try simp only [List.set_cons_succ, List.set_cons_zero]
+      fmt_args_intro
+      isplitr
+      · fmt_arg_method; iapply EtcdGrove.time.Duration.String.argOk wp_DurStr
+      itrivial
+    iapply HΦ
+    have hn : ¬ CfgValid cfg := by unfold CfgValid; omega
+    unfold newCacheResult
+    simp only [hn, ↓reduceIte]
+    ipureintro
+    exact ⟨trivial, fun h => by cases h⟩
+  wp_if_destruct
+  · -- `MaxBackoff < InitialBackoff` (etcd-io/etcd#22408)
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %sl ⟨Hsl, -⟩
+    wp_apply wp_Errorf $$ [$Hfmt $Hsl] as %e -
+    · try rw [show sint.nat (W64 (0 + 1)) = 1 by rfl]
+      try simp only [List.set_cons_succ, List.set_cons_zero]
+      fmt_args_intro
+      isplitr
+      · fmt_arg_method; iapply EtcdGrove.time.Duration.String.argOk wp_DurStr
+      isplitr
+      · fmt_arg_method; iapply EtcdGrove.time.Duration.String.argOk wp_DurStr
+      itrivial
+    iapply HΦ
+    have hn : ¬ CfgValid cfg := by unfold CfgValid; omega
+    unfold newCacheResult
+    simp only [hn, ↓reduceIte]
+    ipureintro
+    exact ⟨trivial, fun h => by cases h⟩
+  wp_if_destruct
+  · -- `GetTimeout <= 0` (etcd-io/etcd#22408)
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %sl ⟨Hsl, -⟩
+    wp_apply wp_Errorf $$ [$Hfmt $Hsl] as %e -
+    · try simp only [List.set_cons_succ, List.set_cons_zero]
+      fmt_args_intro
+      isplitr
+      · fmt_arg_method; iapply EtcdGrove.time.Duration.String.argOk wp_DurStr
+      itrivial
+    iapply HΦ
+    have hn : ¬ CfgValid cfg := by unfold CfgValid; omega
+    unfold newCacheResult
+    simp only [hn, ↓reduceIte]
+    ipureintro
+    exact ⟨trivial, fun h => by cases h⟩
+  have hvalid : CfgValid cfg := ⟨by omega, by omega, by omega, by omega, by omega⟩
   obtain ⟨hH, hB, hP⟩ := Hcfg hvalid
   -- the revision bound, at `0`
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%γb, Hba, -⟩

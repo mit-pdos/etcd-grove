@@ -24,7 +24,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
 /-- `newCache(client, prefix, cfg, clock)`, for a client of etcd (`isEtcdClient`) and a clock
-(`isClock`): it rejects a configuration with `HistoryWindowSize ≤ 0` or `BTreeDegree < 2`
+(`isClock`): it rejects a configuration that is not `CfgValid` (`HistoryWindowSize ≤ 0`,
+`BTreeDegree < 2`, and since etcd-io/etcd#22408 `InitialBackoff ≤ 0`, `MaxBackoff < InitialBackoff`,
+`GetTimeout ≤ 0`)
 (`nil` and an error); otherwise it builds the store, `ready`, the progress requestor and the demux
 (`NewDemux`, which starts the resync loop), with the internal context
 `context.WithCancel(context.Background())`, starts the watch loop (`getWatchLoop`, with the

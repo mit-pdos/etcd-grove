@@ -45,9 +45,12 @@ theorem cfgApply_take_succ [GooseExts] (gs : List (Config → Config)) (c : Conf
     cfgApply (gs.take (n + 1)) c = g (cfgApply (gs.take n) c) :=
   foldl_apply_take_succ gs c n g h
 
-/-- `newCache`'s validation: `HistoryWindowSize > 0` and `BTreeDegree >= 2`. -/
+/-- `newCache`'s validation: `HistoryWindowSize > 0`, `BTreeDegree >= 2`, `InitialBackoff > 0`,
+`MaxBackoff >= InitialBackoff` and `GetTimeout > 0` (the last three since etcd-io/etcd#22408). -/
 def CfgValid [GooseExts] (c : Config) : Prop :=
-  0 < sint.Z c.HistoryWindowSize' ∧ 2 ≤ sint.Z c.BTreeDegree'
+  0 < sint.Z c.HistoryWindowSize' ∧ 2 ≤ sint.Z c.BTreeDegree' ∧
+    0 < sint.Z c.InitialBackoff' ∧ sint.Z c.InitialBackoff' ≤ sint.Z c.MaxBackoff' ∧
+    0 < sint.Z c.GetTimeout'
 
 instance CfgValid.decidable [GooseExts] (c : Config) : Decidable (CfgValid c) := by
   unfold CfgValid; infer_instance

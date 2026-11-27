@@ -1,6 +1,9 @@
 /-
 Proof of `Spec/Cache__get.lean`. Lean-first (no Rocq counterpart).
 
+Since etcd-io/etcd#22408 the get runs under `context.WithTimeout(ctx, c.cfg.GetTimeout)`, a child
+of `ctx` with the same outgoing metadata (`metadata.outgoingCtxOkC_from`), cancelled on return.
+
 The client's prefix get (`isEtcdKV`, linearizable from the revision bound, which etcd has reached:
 `cacheBound`), then `store.Restore` with the response's key-values, at or above every revision the
 store can be at (the bound, raised to the response's revision first: `cacheBound_le`):
@@ -135,9 +138,21 @@ theorem Cache.get.wp_proof
   icases Hb with ⟨Ha, #HRB, %HB0⟩
   ihave #Hcl : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 $$ []
   · iPkgInit
+  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
   unfold isCacheFields
   iNamed Hc
+  ihave #Hcfg' := Hcfg
+  iStructNamedPrefix Hcfg' "Cfg"
   wp_auto
+  wp_apply wp_with_defer as %defer defer
+  try wp_auto
+  -- `ctx, cancel := context.WithTimeout(ctx, c.cfg.GetTimeout)` (etcd-io/etcd#22408): a child of
+  -- `ctx`, which answers grpc's outgoing-metadata key as `ctx` does
+  wp_apply context.wp_WithTimeout ctx s _ $$ [] as %cctx %γc %cancel %dl ⟨#Hcancel, #Hcctx, #Hvf⟩
+  · iframe #
+  ihave #HoCc := metadata.outgoingCtxOkC_from ctx cctx $$ [$Hvf $HoC]
+  try wp_auto
   wp_apply wp_WithPrefix as %f1 #Hf1
   wp_apply wp_slice_literal
   isplitr
@@ -158,9 +173,9 @@ theorem Cache.get.wp_proof
     · cases Hf; cases Hg; iexact Hf1
     · simp at Hf
   iunfold isEtcdKVE at HisKV
-  ihave #HG := HisKV $$ %ctx %s %cf.pfx %optsSl %([withPrefixM] : List (OpFull → OpFull)) %B
+  ihave #HG := HisKV $$ %cctx %_ %cf.pfx %optsSl %([withPrefixM] : List (OpFull → OpFull)) %B
   wp_apply HG $$ [Hlt] as %resp %err ⟨Hlt, #Hres, #HeS⟩
-  · iframe Hlt Hctx HoC Hopts HRB
+  · iframe Hlt Hcctx HoCc Hopts HRB
     ipureintro
     refine ⟨?_, opGetModel_withPrefix_t cf.pfx, (by simp [OpFull.getExact, op_simps] <;> (try split) <;> (try simp) <;> (try decide) <;> (try word)),
       (by simp [op_simps] <;> (try split) <;> (try simp)), (by simp [op_simps] <;> (try split) <;> (try simp) <;> (try decide)),
@@ -174,6 +189,9 @@ theorem Cache.get.wp_proof
       | nil => exact absurd rfl Herr
       | ok e => exact ⟨e, rfl⟩
     wp_auto
+    -- the deferred `cancel()`
+    try wp_apply Hcancel
+    try wp_auto
     iapply HΦ
     iframe Hlt
     ileft
@@ -214,6 +232,10 @@ theorem Cache.get.wp_proof
       isplitr
       · iexact HRr
       · imodintro; iapply cacheGap_nil cf.pfx r _ (Int.le_refl _)
+    try wp_auto
+    -- the deferred `cancel()`
+    try wp_apply Hcancel
+    try wp_auto
     iapply HΦ
     iframe Hlt
     iright

@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
 /-- `c.getWatchLoop()`, by the demux's writer (`cacheWriter`, any state, with the revision bound)
 in a goroutine of the cache's wait group: until the internal context is done, it runs `getWatch`
-(a `get` and a `watch`), prints its error (`fmt.Printf`), and waits for the backoff (`time.After`)
+(a `get` and a `watch`), prints its error (`fmt.Printf`), and waits for the backoff (a timer of the cache's clock, `isClock`; the backoff starts at `cfg.InitialBackoff`, doubles, capped at `cfg.MaxBackoff`)
 or the internal context. It returns once the internal context is done, with the wait-group token
 and the demux's writer, in some state.
 

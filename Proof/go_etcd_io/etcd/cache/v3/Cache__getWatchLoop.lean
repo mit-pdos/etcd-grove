@@ -1,14 +1,15 @@
 /-
 Proof of `Spec/Cache__getWatchLoop.lean`. Lean-first (no Rocq counterpart).
 
-The loop's invariant: the demux's writer, in any state, with the revision bound's authority, and
-the wait-group token. Each `get` gets etcd's linearizability for the revision bound from the
+The loop's invariant: the demux's writer, in any state, with the revision bound's authority, the
+wait-group token and the backoff (any duration: since etcd-io/etcd#22408 it starts at the
+configured `InitialBackoff`, doubles and is capped at `MaxBackoff`; nothing the proof needs depends
+on its value, `NewTimer` accepts any). Each `get` gets etcd's linearizability for the revision bound from the
 client (`isEtcdKVE`), knowing etcd has reached it (`cacheBound`).
 -/
 module
 
 public import Spec.go_etcd_io.etcd.cache.v3.Cache__getWatchLoop
-public import Spec.go_etcd_io.etcd.cache.v3.defaultConfig
 public import Spec.go_etcd_io.etcd.cache.v3.Cache__getWatch
 public import Spec.fmt.Printf
 public import Spec.time.Duration__String
@@ -33,7 +34,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
 theorem Cache.getWatchLoop.wp_proof
-    (wp_defaultConfig : defaultConfig.spec (GF := GF) (hG := hG))
     (wp_getWatch : Cache.getWatch.spec (GF := GF) (hG := hG))
     (wp_Printf : EtcdGrove.fmt.Printf.spec (GF := GF) (hG := hG))
     (wp_DurStr : EtcdGrove.time.Duration.String.spec (GF := GF) (hG := hG)) :
@@ -48,14 +48,17 @@ theorem Cache.getWatchLoop.wp_proof
   icases HisICtx with ⟨%ics, #Hctxi, -⟩
   ihave #Hctxi' := Hctxi
   iNamed Hctxi'
+  ihave #Hcfg' := Hcfg
+  iStructNamedPrefix Hcfg' "Cfg"
+  ihave #Hclk := HisClock
+  unfold isClock
   try wp_auto
-  wp_apply wp_defaultConfig
   try ipersist c
   try ipersist ctx
-  try ipersist backoff
-  ihave HI : (∃ (c1 : DemuxCore), "Hw" ∷ cacheWriter cf γd cap c1 ∗
-      "Hrun" ∷ cacheWgLoopRunning cf : IProp GF) $$ [Hw Hrun]
-  · iexists c0; simp only [named]; iframe
+  ihave HI : (∃ (c1 : DemuxCore) (d : _root_.Perennial.time.Duration),
+      "Hw" ∷ cacheWriter cf γd cap c1 ∗ "Hrun" ∷ cacheWgLoopRunning cf ∗
+      "Hbk" ∷ backoff_ptr ↦ d : IProp GF) $$ [Hw Hrun backoff]
+  · iexists c0, _; simp only [named]; iframe
   wp_for HI
   -- `ctx.Err()`
   ihave #HErrU := HErr $$ %Broadcast.Unknown
@@ -98,15 +101,20 @@ theorem Cache.getWatchLoop.wp_proof
       · iexact HeS'
       · iapply errStrOk_methods; iexact HeS
     itrivial
-  -- the backoff: `select` on `ctx.Done()` and `time.After(backoff)`
+  -- the backoff: `c.clock.NewTimer(backoff)`, then `select` on `ctx.Done()` and `timer.Chan()`
+  try wp_auto
+  wp_apply Hclk as %t #Ht
+  ihave #Ht' := Ht
+  unfold isTimer
+  icases Ht' with ⟨#HChan, -, #HStop⟩
   wp_apply +noauto HDone as %ch1 %γ1 #Hdone
-  wp_auto
-  wp_apply +noauto (time.After.spec_pkgInit time.wp_After _) as %tch %γt #Htch
+  try wp_auto
+  wp_apply +noauto HChan as %tch %γt #Htch
   wp_auto_lc 2
   wp_apply_core chan.wp_select_blocking
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · -- `<-ctx.Done()`: return
+  · -- `<-ctx.Done()`: `timer.Stop()`, return
     simp only [chan.blockingClausePre]
     iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, ch1, γ1
     isplit
@@ -115,7 +123,9 @@ theorem Cache.getWatchLoop.wp_proof
     · iapply context.isContextDone_is_chan $$ Hdone
     iapply context.isContextDone_receive _ _ _ _ $$ Hdone
     iintro -
-    wp_auto
+    try wp_auto
+    wp_apply HStop as %b -
+    try wp_auto
     wp_for_post
     iapply HΦ
     iframe Hrun
@@ -123,22 +133,31 @@ theorem Cache.getWatchLoop.wp_proof
     iframe
   iapply BigAndL.bigAndL_cons.2
   isplit
-  · -- `<-time.After(backoff)`: loop
+  · -- `<-timer.Chan()`: double the backoff, capped at `MaxBackoff`, and loop
     simp only [chan.blockingClausePre]
-    iexists time.Time, inferInstance, inferInstance, inferInstance, inferInstance, tch, γt
+    iexists _root_.Perennial.time.Time, inferInstance, inferInstance, inferInstance, inferInstance,
+      tch, γt
     isplitr
     · ipureintro; rfl
     isplitr
     · iapply is_bag_is_chan $$ Htch
     iapply bag_recv_au $$ [$Hlc1 $Hlc2] Htch
     inext
-    iintro %t -
-    wp_auto
-    wp_for_post
-    iframe HΦ
-    iexists c2
-    simp only [named]
-    iframe
+    iintro %tm -
+    try wp_auto
+    wp_if_destruct
+    · try wp_auto
+      wp_for_post
+      iframe HΦ
+      iexists c2, _
+      simp only [named]
+      iframe
+    · try wp_auto
+      wp_for_post
+      iframe HΦ
+      iexists c2, _
+      simp only [named]
+      iframe
   iapply BigAndL.bigAndL_nil.2
   itrivial
 
