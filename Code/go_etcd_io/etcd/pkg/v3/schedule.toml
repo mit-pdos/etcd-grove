@@ -1,9 +1,10 @@
 # The FIFO scheduler with bodies: the jobs (`NewJob`, `job`'s `Name`/`Do`: mvcc's compaction makes
 # its jobs with `NewJob`) and the `fifo` scheduler's constructor and the methods etcd calls
 # (`NewFIFOScheduler`, `Schedule`, `Stop`, the worker `run`, `executeJob`). `Pending`,
-# `Scheduled`, `Finished` and `WaitFinish` (tests and metrics only) are names only.
+# `Scheduled`, `Finished` and `WaitFinish` (tests and metrics only) are names only, but `Pending`
+# (pr-nocrash etcd#22496: the server's `run` sets a gauge to it after each `Schedule`).
 translate = ["!*", "NewJob", "job.Name", "job.Do", "NewFIFOScheduler", "fifo.Schedule",
-  "fifo.Stop", "fifo.run", "fifo.executeJob"]
+  "fifo.Stop", "fifo.run", "fifo.executeJob", "fifo.Pending"]
 imports = ["!*", "context", "sync", "go.uber.org/zap", "go.etcd.io/etcd/client/pkg/v3/verify"]
 
 # translate the definitions of all type declarations goose supports

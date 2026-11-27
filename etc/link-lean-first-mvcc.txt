@@ -248,6 +248,9 @@ schedule_fifo__Schedule:
 schedule_fifo__Stop:
 schedule_Scheduler__Schedule: schedule_fifo__Schedule
 schedule_Scheduler__Stop: schedule_fifo__Stop
+# (pr-nocrash etcd#22496, 2026-11-27) `Pending`, which the server's `run` reports after each `Schedule`
+schedule_fifo__Pending:
+schedule_Scheduler__Pending: schedule_fifo__Pending
 # The store's `Close` (translated 2026-10-22): `close(s.stopc)`, the scheduler's `Stop`.
 store__Close: schedule_Scheduler__Stop
 watchableStore__Close: store__Close

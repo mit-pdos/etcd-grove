@@ -195,6 +195,33 @@ noncomputable def fifo.Schedule.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f")))) (Val #()))))))))
   (Val #()))))
 
+/-- go: schedule.go:123:16 -/
+noncomputable def fifo.Pending.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "f"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "f" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType fifo.ty)))) (Var "f"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Job.ty)))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"pendings"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType Job.ty)]))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f")))) (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
+
 /-- Stop stops the scheduler and cancels all pending jobs.
 
     go: schedule.go:150:16 -/
@@ -352,6 +379,8 @@ noncomputable def fifo.executeJob.impl [GooseExts] [GoGlobalContext] : val :=
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "updatedFinishedStats")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil Job.ty))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Job.ty)))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"pendings"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f"))))
   (App (Val (GoInstruction (Slice (go.GoType.SliceType Job.ty)))) (Pair (Pair (Var "$s") (Val #(W64 1))) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType Job.ty)]))) (Val #())) (Var "$s")))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -362,6 +391,8 @@ noncomputable def fifo.executeJob.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Cond.ty) go!"Broadcast"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Cond.ty)))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"finishCond"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f"))))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType Job.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef fifo.ty go!"pendings"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f"))) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Job.ty))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType Job.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Job.ty)))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"pendings"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f")))) (Val #(W64 0)))) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef fifo.ty go!"finished"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef fifo.ty go!"finished"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType fifo.ty)))) (Var "f")))) (Val #(W64 1))))))))))
   (App (Val doExecute)
@@ -538,6 +569,7 @@ class fifo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSem
   set_lg : ∀ (x : fifo) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet fifo.underlying go!"lg") (PairV #x #y) (Val #(({ x with lg' := y } : fifo)))
   method_set : go.MethodSetIs fifo.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType fifo.ty) [(go!"Finished", (some (go.signature.Signature [] false [go.int]))), (go!"Pending", (some (go.signature.Signature [] false [go.int]))), (go!"Schedule", (some (go.signature.Signature [Job.ty] false []))), (go!"Scheduled", (some (go.signature.Signature [] false [go.int]))), (go!"Stop", (some (go.signature.Signature [] false []))), (go!"WaitFinish", (some (go.signature.Signature [go.int] false []))), (go!"go.etcd.io/etcd/pkg/v3/schedule.executeJob", (some (go.signature.Signature [Job.ty, go.bool] false []))), (go!"go.etcd.io/etcd/pkg/v3/schedule.run", (some (go.signature.Signature [] false [])))]
+  ptr_Pending_unfold : MethodUnfold (go.GoType.PointerType fifo.ty) go!"Pending" fifo.Pending.impl
   ptr_Schedule_unfold : MethodUnfold (go.GoType.PointerType fifo.ty) go!"Schedule" fifo.Schedule.impl
   ptr_Stop_unfold : MethodUnfold (go.GoType.PointerType fifo.ty) go!"Stop" fifo.Stop.impl
   ptr_executeJob_unfold : MethodUnfold (go.GoType.PointerType fifo.ty) go!"executeJob" fifo.executeJob.impl
@@ -567,6 +599,7 @@ attribute [instance] fifo.TypeAssumptions.type_repr
   fifo.TypeAssumptions.set_lg
   fifo.TypeAssumptions.method_set
   fifo.TypeAssumptions.ptr_method_set
+  fifo.TypeAssumptions.ptr_Pending_unfold
   fifo.TypeAssumptions.ptr_Schedule_unfold
   fifo.TypeAssumptions.ptr_Stop_unfold
   fifo.TypeAssumptions.ptr_executeJob_unfold

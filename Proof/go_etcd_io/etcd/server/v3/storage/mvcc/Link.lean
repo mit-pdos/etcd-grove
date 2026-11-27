@@ -89,8 +89,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.restoreIntoIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.resyncDelay
 public import Proof.go_etcd_io.etcd.pkg.v3.schedule.NewFIFOScheduler
 public import Proof.go_etcd_io.etcd.pkg.v3.schedule.NewJob
+public import Proof.go_etcd_io.etcd.pkg.v3.schedule.Scheduler__Pending
 public import Proof.go_etcd_io.etcd.pkg.v3.schedule.Scheduler__Schedule
 public import Proof.go_etcd_io.etcd.pkg.v3.schedule.Scheduler__Stop
+public import Proof.go_etcd_io.etcd.pkg.v3.schedule.fifo__Pending
 public import Proof.go_etcd_io.etcd.pkg.v3.schedule.fifo__Schedule
 public import Proof.go_etcd_io.etcd.pkg.v3.schedule.fifo__Stop
 public import Proof.go_etcd_io.etcd.pkg.v3.schedule.fifo__executeJob
@@ -919,6 +921,14 @@ theorem mvcc.readView.wp_Range [go_etcd_io.etcd.cache.v3.Assumptions] :
 theorem mvcc.readView.wp_Rev :
     mvcc.readView.Rev.spec (GF := GF) (hG := hG) :=
   mvcc.readView.Rev.wp_proof traceutil.wp_TODO mvcc.store.wp_Read mvcc.storeTxnCommon.wp_Rev mvcc.metricsTxnWrite.wp_End
+
+theorem schedule.fifo.wp_Pending :
+    schedule.fifo.Pending.spec (GF := GF) (hG := hG) :=
+  schedule.fifo.Pending.wp_proof
+
+theorem schedule.Scheduler.wp_Pending :
+    schedule.Scheduler.Pending.spec (GF := GF) (hG := hG) :=
+  schedule.Scheduler.Pending.wp_proof schedule.fifo.wp_Pending
 
 theorem schedule.fifo.wp_Stop :
     schedule.fifo.Stop.spec (GF := GF) (hG := hG) :=

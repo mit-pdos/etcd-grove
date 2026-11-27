@@ -3514,7 +3514,7 @@ the counter `learnerPromoteSucceed` and the counter vector `learnerPromoteFailed
         'try wp_auto'], **_srv_steps},
     finish=([f'ipersist H{x}' for x, _, _ in _SRV_VECS] + [f'ipersist H{x}' for x, _ in _SRV_METRICS] +
             ['ipersist HleaseExpired', 'ipersist HlearnerPromoteSucceed', 'ipersist HlearnerPromoteFailed',
-             'ipersist HfdUsed', 'ipersist HfdLimit'] +
+             'ipersist HfdUsed', 'ipersist HfdLimit', 'ipersist HapplyBatchPending'] +
             # (claim #34, 2026-11-23) `bootstrap`'s request-size warning reads the string
             ['ipersist HrecommendedMaxRequestBytesString'] +
             ['imod sync.init_Mutex (iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f)) ⊤ (globalAddr raftStatusMu) $$ HraftStatusMu [HraftStatus] with #HRSM',
@@ -3558,12 +3558,16 @@ for _x, _k, _l in [('learnerPromoteFailed', 'Counter', ['Reason']), ('currentVer
                    ('currentGoVersion', 'Gauge', ['server_go_version'])]:
     promvec(_SV, _x, _k, _l)
 _SV['alloc_types'].update({'learnerPromoteSucceed': 'GoInterface', 'fdUsed': 'GoInterface',
+                           'applyBatchPending': 'GoInterface',
                            'fdLimit': 'GoInterface', 'recommendedMaxRequestBytesString': 'GoString'})
 _SV['before'].update({'learnerPromoteSucceed': metric_steps('learnerPromoteSucceed', 'counter'),
                       # (prove-ps2-srvgoroutines, 2026-11-24) in the fact (`srvApplyLoopInit`'s last two):
                       # `monitorFileDescriptor`'s gauges (`Set`)
                       'fdUsed': metric_steps_to('fdUsed', 'gauge', 'go_etcd_io.etcd.server.v3.etcdserver.gaugeSetSpec'),
                       'fdLimit': metric_steps_to('fdLimit', 'gauge', 'go_etcd_io.etcd.server.v3.etcdserver.gaugeSetSpec'),
+                      # (pr-nocrash etcd#22496, 2026-11-27) in the fact (`srvApplyLoopInit`, before the
+                      # last): `run`'s gauge (`Set` after each `Schedule`)
+                      'applyBatchPending': metric_steps_to('applyBatchPending', 'gauge', 'go_etcd_io.etcd.server.v3.etcdserver.gaugeSetSpec'),
                       'recommendedMaxRequestBytesString': ['try wp_auto',
                           'wp_apply EtcdGrove.go_humanize.Bytes.wp_proof $$ {Hd:github_com.dustin.go_humanize} as %sRMR -',
                           'try wp_auto']})
@@ -3578,8 +3582,8 @@ _SV['before']['monitorVersionInterval'] = [
     'icases Hrhi with ⟨' + '-, ' * 34 + '#HCWT⟩',
     'try wp_auto']
 _SV['doc'] += """ (prove-errinits, 2026-11-19) Its other metrics (`learnerPromoteFailed`,
-`learnerPromoteSucceed`, `currentVersion`, `currentGoVersion`, `fdUsed`, `fdLimit`),
-and `recommendedMaxRequestBytesString` (`humanize.Bytes`, over its spec) are translated too;
+`learnerPromoteSucceed`, `currentVersion`, `currentGoVersion`, `fdUsed`, `fdLimit`; pr-nocrash
+etcd#22496: `applyBatchPending`), and `recommendedMaxRequestBytesString` (`humanize.Bytes`, over its spec) are translated too;
 (prove-etcdserver, 2026-11-20) and `monitorVersionInterval` (`rafthttp.ConnWriteTimeout - time.Second`,
 from rafthttp's fact) and `_` (`var _ serverversion.Server = ...`, a conversion): no untranslated
 initializer is left."""

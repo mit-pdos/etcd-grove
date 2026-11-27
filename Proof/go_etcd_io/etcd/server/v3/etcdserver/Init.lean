@@ -21,8 +21,8 @@ names-only, the trust-boundary axiom `initFuncsOk`: translating it needs Perenni
 axiom `NewCounter.wp_proof`), which
 `revokeExpiredLeases` increments. (auth-mediation M2, 2026-11-20) And `PromoteMember`'s metrics,
 the counter `learnerPromoteSucceed` and the counter vector `learnerPromoteFailed`. (prove-errinits, 2026-11-19) Its other metrics (`learnerPromoteFailed`,
-`learnerPromoteSucceed`, `currentVersion`, `currentGoVersion`, `fdUsed`, `fdLimit`),
-and `recommendedMaxRequestBytesString` (`humanize.Bytes`, over its spec) are translated too;
+`learnerPromoteSucceed`, `currentVersion`, `currentGoVersion`, `fdUsed`, `fdLimit`; pr-nocrash
+etcd#22496: `applyBatchPending`), and `recommendedMaxRequestBytesString` (`humanize.Bytes`, over its spec) are translated too;
 (prove-etcdserver, 2026-11-20) and `monitorVersionInterval` (`rafthttp.ConnWriteTimeout - time.Second`,
 from rafthttp's fact) and `_` (`var _ serverversion.Server = ...`, a conversion): no untranslated
 initializer is left.

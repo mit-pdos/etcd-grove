@@ -11,6 +11,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RaftLoopFreeze
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.raftNode__tick
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.raftNode__processMessages
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.updateCommittedIndex
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cloneCommittedEntries
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.raftNode__onStop
 public import Spec.go_etcd_io.raft.v3.IsEmptySnap
 public import Spec.go_etcd_io.raft.v3.IsEmptyHardState
@@ -76,7 +77,8 @@ theorem raftNode.start.wp_proof
     (wp_Info : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (wp_EntryIndex : raftpb.Entry.GetIndex.spec (GF := GF) (hG := hG))
     (wp_EntryTerm : raftpb.Entry.GetTerm.spec (GF := GF) (hG := hG))
-    (wp_after : replayTerms.after.spec (GF := GF) (hG := hG)) :
+    (wp_after : replayTerms.after.spec (GF := GF) (hG := hG))
+    (wp_clone : cloneCommittedEntries.spec (GF := GF) (hG := hG)) :
     raftNode.start.spec (GF := GF) (hG := hG) := by
   have wp_IsEmptySnapG := wp_IsEmptySnap
   have wp_IsEmptySnap := wp_IsEmptySnap_nil wp_IsEmptySnap
@@ -486,6 +488,9 @@ theorem raftNode.start.wp_proof
         · ileft; ipureintro; have := uint_nat_eq p'.Commit'; omega
         -- `notifyc` (2026-10-31, #3: two sends, after `Sync` and after the messages, the
         -- two-receive notify, `NotifyC2.lean`), `raftAdvancedC`
+        -- (etcd-io/etcd#22496) `committedEntries := cloneCommittedEntries(rd.CommittedEntries)`
+        wp_apply wp_clone rd.CommittedEntries' ceL $$ [$Hpkg $Hce] as %cp #Hcp
+        (try wp_auto)
         wp_apply chan.wp_make2 (V := Unit) $$ [] as %nc %γnc0 ⟨#Hncch, %Hncap, Hncown⟩
         · ipureintro; decide
         -- (sweep repairs 1, W2) the first send's payload: the WAL's records at or above the
@@ -530,8 +535,8 @@ theorem raftNode.start.wp_proof
           $$ [$Hpkg $Hempty $Hes $Hesa] as %next #Hnext
         ihave %hce0 : ⌜ceL.length = 0⌝ $$ []
         · iunfold entriesAt at Hcea; icases Hcea with ⟨%h, -⟩; ipureintro; exact h
-        ihave %hlen := ownSlice_len rd.CommittedEntries' _ ceL $$ Hce
-        have hc0 : ¬ sint.Z (W64 0) < sint.Z rd.CommittedEntries'.len := by word
+        ihave %hlen := ownSlice_len cp _ ceL $$ Hcp
+        have hc0 : ¬ sint.Z (W64 0) < sint.Z cp.len := by word
         (try wp_auto)
         (try simp only [hc0, decide_false, ↓reduceIte])
         (try wp_auto)
@@ -553,7 +558,7 @@ theorem raftNode.start.wp_proof
         icases HCl with ⟨#HLb, %HidxOk⟩
         wp_bind (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.updateCommittedIndex))
           (Val #ap_ptr)) (Val #rh))
-        iapply (wp_updateCommittedIndex ap_ptr rh rd.CommittedEntries' ceL A' [] R E.γr c2 l.snap)
+        iapply (wp_updateCommittedIndex ap_ptr rh cp ceL A' [] R E.γr c2 l.snap)
           $$ [HR]
         · rw [List.append_nil]
           iframe HR; iframe #
@@ -607,7 +612,7 @@ theorem raftNode.start.wp_proof
               · iunfold entriesAt at Hcea; icases Hcea with ⟨%H, -⟩; ipureintro; exact H
               have h0 : ceL = [] := List.eq_nil_of_length_eq_zero (by simpa using HceL)
               subst h0
-              iexact Hce
+              iexact Hcp
             isplitl [Hnrcv]
             · iexists γnc
               iframe Hncb Hnrcv
@@ -1317,6 +1322,10 @@ theorem raftNode.start.wp_proof
       · ileft; ipureintro; have := uint_nat_eq p'.Commit'; omega
       -- `notifyc` (D43 M3: the two-send idiom, depositing the view after the batch if it goes
       -- along, `rnApR`), `raftAdvancedC`
+      -- (etcd-io/etcd#22496) `committedEntries := cloneCommittedEntries(rd.CommittedEntries)`: the
+      -- batch's entries in a slice of their own, read-only as the original
+      wp_apply wp_clone rd.CommittedEntries' ceL $$ [$Hpkg $Hce] as %cp #Hcp
+      (try wp_auto)
       wp_apply chan.wp_make2 (V := Unit) $$ [] as %nc %γnc0 ⟨#Hncch, %Hncap, Hncown⟩
       · ipureintro; decide
       imod start_notify (rnApR γ L' ce) nc γnc0 (by rw [Hncap]; rfl) $$ Hncch Hncown with
@@ -1357,24 +1366,24 @@ theorem raftNode.start.wp_proof
       ihave #Hces := Hcea
       iunfold entriesAt at Hces
       icases Hces with ⟨%hcel, #Hcent⟩
-      ihave %hlen := ownSlice_len rd.CommittedEntries' _ ceL $$ Hce
-      wp_join iprop(∃ next : GoSlice, terms_ptr ↦ next ∗ committedEntries_ptr ↦ rd.CommittedEntries' ∗ rnReplayState γ next (rnLogOf γ (L' ++ ce)).length)
+      ihave %hlen := ownSlice_len cp _ ceL $$ Hcp
+      wp_join iprop(∃ next : GoSlice, terms_ptr ↦ next ∗ committedEntries_ptr ↦ cp ∗ rnReplayState γ next (rnLogOf γ (L' ++ ce)).length)
         at next with [terms committedEntries] as ⟨%next, terms, committedEntries, #Hnext⟩
       · by_cases hc : 0 < ceL.length
-        · have hcmp : sint.Z (W64 0) < sint.Z rd.CommittedEntries'.len := by word
+        · have hcmp : sint.Z (W64 0) < sint.Z cp.len := by word
           simp only [hcmp, _root_.decide_true, ↓reduceIte]
           (try wp_auto)
           list_elem ceL (ceL.length - 1) as ent
           obtain ⟨m, hm⟩ : ∃ m, ce[ceL.length - 1]? = some m :=
             ⟨_, List.getElem?_eq_getElem (by omega)⟩
-          have hbounds : 0 ≤ sint.Z (rd.CommittedEntries'.len - W64 1) ∧
-              sint.Z (rd.CommittedEntries'.len - W64 1) < sint.Z rd.CommittedEntries'.len := by constructor <;> word
+          have hbounds : 0 ≤ sint.Z (cp.len - W64 1) ∧
+              sint.Z (cp.len - W64 1) < sint.Z cp.len := by constructor <;> word
           simp only [hbounds, ↓reduceIte]
           (try wp_auto)
-          wp_apply wp_load_slice_index rd.CommittedEntries' (sint.Z (rd.CommittedEntries'.len - W64 1))
+          wp_apply wp_load_slice_index cp (sint.Z (cp.len - W64 1))
             ceL DFrac.discard ent (by word) $$ [] as -
-          · iframe Hce; ipureintro
-            have he : (sint.Z (rd.CommittedEntries'.len - W64 1)).toNat = ceL.length - 1 := by word
+          · iframe Hcp; ipureintro
+            have he : (sint.Z (cp.len - W64 1)).toNat = ceL.length - 1 := by word
             rw [he]; exact Hent_lookup
           ihave #He := Hcent $$ %(ceL.length - 1) %ent %m %Hent_lookup %hm
           wp_apply wp_entryAt_GetIndex wp_EntryIndex ent m $$ [$Hpbpkg $He]
@@ -1392,7 +1401,7 @@ theorem raftNode.start.wp_proof
           isplitr; · itrivial
           iexists next; iframe terms committedEntries
           rw [← heq]; iexact Hm
-        · have hcmp : ¬ sint.Z (W64 0) < sint.Z rd.CommittedEntries'.len := by word
+        · have hcmp : ¬ sint.Z (W64 0) < sint.Z cp.len := by word
           simp only [hcmp, decide_false, ↓reduceIte]
           (try wp_auto)
           isplitr; · itrivial
@@ -1417,7 +1426,7 @@ theorem raftNode.start.wp_proof
       icases HCl with ⟨#HLb, %HidxOk⟩
       wp_bind (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.updateCommittedIndex))
         (Val #ap_ptr)) (Val #rh))
-      iapply (wp_updateCommittedIndex ap_ptr rh rd.CommittedEntries' ceL L' ce R E.γr null
+      iapply (wp_updateCommittedIndex ap_ptr rh cp ceL L' ce R E.γr null
         (zero_val SnapshotM)) $$ [HR]
       · iframe HR; iframe #
         isplitr
@@ -1451,7 +1460,7 @@ theorem raftNode.start.wp_proof
           iunfold rnApN
           iexists L', ce, ceL
           simp only [Int.toNat_natCast]
-          iframe Hcn Hcn1 Hce Hcea HC
+          iframe Hcn Hcn1 Hcp Hcea HC
           isplitr
           · ipureintro; trivial
           isplitl [Hnrcv]

@@ -26,6 +26,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.pkg.v3.schedule.NewFIFOScheduler
 public import Spec.go_etcd_io.etcd.pkg.v3.schedule.NewJob
 public import Spec.go_etcd_io.etcd.pkg.v3.schedule.Scheduler__Schedule
+public import Spec.go_etcd_io.etcd.pkg.v3.schedule.Scheduler__Pending
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__getLead
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__setLead
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__isLeader
@@ -926,7 +927,8 @@ theorem EtcdServer.run.wp_proofG
     (hRS : raftNode.start.spec (GF := GF) (hG := hG))
     (hRA : raftNode.apply.spec (GF := GF) (hG := hG))
     (hNJ : schedule.NewJob.spec (GF := GF) (hG := hG))
-    (hSch : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG)) :
+    (hSch : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG))
+    (hPend : schedule.Scheduler.Pending.spec (GF := GF) (hG := hG)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) := by
   intro s γ ci TM C E ρ γr Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ dd c
   wp_start as ⟨%hP, Hpre, Htok⟩
@@ -964,6 +966,12 @@ theorem EtcdServer.run.wp_proofG
   · iPkgInit
   ihave #Hrpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
+  -- (etcd-io/etcd#22496) the gauge `applyBatchPending` the loop sets after each `Schedule` (the
+  -- package's fact)
+  ihave Hsi : (srvInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hsi with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%gabp, #Hgabp, #Hgabps⟩, -⟩
+  iunfold gaugeSetSpec at Hgabps
   wp_apply hLg s fv.lg $$ [Hlr] as ⟨#Hlg0, Hlr⟩
   · iframe Hlgf; iframe Hlr; iexact Hslgnn
   (try wp_auto)
@@ -1379,6 +1387,12 @@ theorem EtcdServer.run.wp_proofG
         iexact Hq
       simp only [schedule.schedPost]
       (try wp_auto)
+      -- (etcd-io/etcd#22496) `applyBatchPending.Set(float64(sched.Pending()))`
+      wp_apply hPend sci γs as %npend -
+      · iframe #
+      (try wp_auto)
+      wp_apply Hgabps
+      (try wp_auto)
       wp_for_post
       iframe
       iexists A', Ps ++ [pl], post, iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ A' ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)), iprop(True)
@@ -1499,6 +1513,12 @@ theorem EtcdServer.run.wp_proofG
       iunfold named at Hq
       iexact Hq
     simp only [schedule.schedPost]
+    (try wp_auto)
+    -- (etcd-io/etcd#22496) `applyBatchPending.Set(float64(sched.Pending()))`
+    wp_apply hPend sci γs as %npend -
+    · iframe #
+    (try wp_auto)
+    wp_apply Hgabps
     (try wp_auto)
     wp_for_post
     iframe
@@ -1729,6 +1749,7 @@ theorem EtcdServer.run.wp_proof
     (hRA : raftNode.apply.spec (GF := GF) (hG := hG))
     (hNJ : schedule.NewJob.spec (GF := GF) (hG := hG))
     (hSch : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG))
+    (hPend : schedule.Scheduler.Pending.spec (GF := GF) (hG := hG))
     [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (hRdS : mvcc.api.mvccReaders_split.law (GF := GF))
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
@@ -1739,7 +1760,7 @@ theorem EtcdServer.run.wp_proof
   EtcdServer.run.wp_proofG hSStop hRStop
     (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop Hp Hr) hAA.1 hAA.2
     hLg hGI hGT hFifo
-    hGL hSL hIL hN hBL hGCI hSCI hRS hRA hNJ hSch
+    hGL hSL hIL hN hBL hGCI hSCI hRS hRA hNJ hSch hPend
 
 end proof
 
