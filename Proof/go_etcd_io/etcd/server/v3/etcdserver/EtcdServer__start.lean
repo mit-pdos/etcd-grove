@@ -282,7 +282,7 @@ theorem EtcdServer.start.wp_proof
   -- (pr-nocrash/etcd-22525, etcd-io/etcd#22525) `s.snapshotApplied = notify.NewNotifier()`, its
   -- reader slots in a pool (`srvSnapNotify`) for `publishV3` and its watchers
   wp_apply hNN as %san ⟨#Hsan, Hsaslots⟩
-  wp_auto
+  (try wp_auto)
   ipersist Hsna
   imod raftPool_init (notifyReader san) ⊤ _ (by
       have h : backend.rdPoolN ≤ Int.toNat sync.rwmutex.actualMaxReaders := by

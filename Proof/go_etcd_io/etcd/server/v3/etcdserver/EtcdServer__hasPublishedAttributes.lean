@@ -53,14 +53,17 @@ theorem EtcdServer.hasPublishedAttributes.wp_proof
   ihave ⟨Hm, %Hmnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hm
   iStructNamed Hm
   iStructNamedSuffix Attributes "A"
+  rw [decide_eq_false Hmnn]
   (try wp_auto)
   wp_if_destruct
-  · wp_apply hEq mv.Attributes'.ClientURLs' sl (DFrac.own 1) DFrac.discard cus urls $$ [Hcus] as %b -
-    · iframe Hcus Hsl
+  · (try (wp_apply hEq _ _ _ _ _ _ $$ [Hcus] as %b -
+          · iframe Hcus Hsl))
     (try wp_auto)
     iapply HΦ
     itrivial
-  · (try wp_auto)
+  · (try (wp_apply hEq _ _ _ _ _ _ $$ [Hcus] as %b -
+          · iframe Hcus Hsl))
+    (try wp_auto)
     iapply HΦ
     itrivial
 

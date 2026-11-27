@@ -280,7 +280,7 @@ theorem EtcdServer.publishV3.wp_proof
     itrivial
   -- `default`: a round. `ctx, cancel := context.WithTimeout(s.ctx, timeout)`, a child of `Background()`
   (try wp_auto)
-  wp_apply context.wp_WithTimeout ctx cd d $$ [] as %cctx %γc %cancel %dl ⟨#Hcancel, #Hcctx, #Hcf⟩
+  wp_apply (lc := 1) context.wp_WithTimeout ctx cd d $$ [] as %cctx %γc %cancel %dl ⟨#Hcancel, #Hcctx, #Hcf⟩
   · iframe #
   ihave #Hcbg' := ctxValueFrom_trans' _ _ _ $$ [Hcbg Hcf]
   · iframe Hcbg Hcf
@@ -293,7 +293,7 @@ theorem EtcdServer.publishV3.wp_proof
   ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk cctx $$ Hlib
   ihave #HtokR : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok cctx) tok) $$ []
   · iintro !> -; iexact Htk
-  wp_auto_lc 1
+  (try wp_auto)
   -- (pr-nocrash/etcd-22525, etcd-io/etcd#22525) the snapshot watcher. `var publishedBySnapshot
   -- atomic.Bool`, in an invariant (the watcher stores, this thread loads); `ctx` and `cancel` read-only
   ipersist ctx
@@ -361,6 +361,12 @@ theorem EtcdServer.publishV3.wp_proof
       · iframe #
       (try wp_auto)
       wp_if_destruct
+      · (try wp_auto)
+        wp_for_post
+        iframe
+        iexists ch'
+        simp only [named]
+        iframe; iframe #
       · -- published by the snapshot: `publishedBySnapshot.Store(true)`, `cancel()`, return
         wp_apply_core _root_.Perennial.sync.atomic.Bool.wp_Store $$ [] [-]
         · iexact Hapkg
@@ -376,23 +382,16 @@ theorem EtcdServer.publishV3.wp_proof
         imod Hclose $$ [Hb] with _
         · inext; iexists true; iexact Hb
         imodintro
-        (try wp_auto)
-        wp_apply Hcancel
-        (try wp_auto)
-        wp_for_post
         iapply fupd_wp
         imod raftLoan_giveBack (notifyReader san) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hloan Hnr] with Htok
         · iframe
         imodintro
         (try wp_auto)
+        wp_apply Hcancel
+        (try wp_auto)
+        wp_for_post
         iframe Htok
         try (ipureintro; rfl)
-      · (try wp_auto)
-        wp_for_post
-        iframe
-        iexists ch'
-        simp only [named]
-        iframe; iframe #
     iapply BigAndL.bigAndL_cons.2
     isplit
     · -- `<-ctx.Done()`: the attempt is over, return
@@ -404,13 +403,12 @@ theorem EtcdServer.publishV3.wp_proof
       · iapply context.isContextDone_is_chan $$ HcD
       iapply context.isContextDone_receive _ _ _ _ $$ HcD
       iintro ⟨-, -⟩
-      (try wp_auto)
-      wp_for_post
       iapply fupd_wp
       imod raftLoan_giveBack (notifyReader san) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hloan Hnr] with Htok
       · iframe
       imodintro
       (try wp_auto)
+      wp_for_post
       iframe Htok
       try (ipureintro; rfl)
     iapply BigAndL.bigAndL_nil.2
@@ -472,9 +470,14 @@ theorem EtcdServer.publishV3.wp_proof
   wp_apply Hcancel
   -- (pr-nocrash/etcd-22525) `if err != nil && publishedBySnapshot.Load() { err = nil }`
   wp_join iprop(∃ e : GoInterface, err_ptr ↦ e) at next with [err] as ⟨%err, err⟩
-  · (try wp_auto)
-    wp_if_destruct
-    · wp_apply_core _root_.Perennial.sync.atomic.Bool.wp_Load $$ [] [-]
+  · cases err with
+    | nil =>
+      (try wp_auto)
+      wp_join_done
+      try (iexists _; iframe)
+    | ok ei =>
+      (try wp_auto)
+      wp_apply_core _root_.Perennial.sync.atomic.Bool.wp_Load $$ [] [-]
       · iexact Hapkg
       iinv HpbI with Hi Hclose
       iapply fupd_mask_intro Std.LawfulSet.empty_subset
@@ -492,13 +495,10 @@ theorem EtcdServer.publishV3.wp_proof
       wp_if_destruct
       · (try wp_auto)
         wp_join_done
-        iexists _; iframe
+        try (iexists _; iframe)
       · (try wp_auto)
         wp_join_done
-        iexists _; iframe
-    · (try wp_auto)
-      wp_join_done
-      iexists _; iframe
+        try (iexists _; iframe)
   (try wp_auto)
   by_cases he : err = GoInterface.nil
   · -- published: `close(s.readych)`, a log line, return

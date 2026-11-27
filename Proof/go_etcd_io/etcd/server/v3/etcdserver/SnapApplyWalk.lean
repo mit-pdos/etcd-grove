@@ -1157,7 +1157,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave #Hnpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.notify $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply hNotify san $$ [] as -
+  wp_apply hNotify san $$ []
   · iframe #
   (try wp_auto)
   -- the deferred "applied snapshot" log and the gauge's `Dec`
