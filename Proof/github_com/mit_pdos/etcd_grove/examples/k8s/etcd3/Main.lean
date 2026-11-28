@@ -68,6 +68,7 @@ theorem Main.wp_proof
     (wp_kNew : kubernetes.New.spec (GF := GF) (hG := hG))
     (wp_newStore : newStore.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
+    (wp_Watch : EtcdGrove.watcher.Watch.spec (GF := GF) (hG := hG))
     (wp_Check : Check.spec (GF := GF) (hG := hG))
     (hne : mvcc.api.names_nonempty.law)
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
@@ -291,7 +292,7 @@ theorem Main.wp_proof
     rw [List.mem_singleton] at hsv
     subst hsv
     exact kvSame_refl _
-  ihave #Hcw := k8s_etcd3N.clientWatchOk_of_regs wp_ErrAny hAs cl V [x] [(srv, R)] ρ.rd m0 ρ.rd.kv
+  ihave #Hcw := k8s_etcd3N.clientWatchOk_of_regs wp_ErrAny wp_Watch hAs cl V [x] [(srv, R)] ρ.rd m0 ρ.rd.kv
     rfl (by simp) (by simp) hmem1 hsame1 (kvSame_refl _) hlog (by omega)
     $$ [Pcli Ppb Pctx Heo Hnc Hwregs Hone1]
   · simp only [List.map_cons, List.map_nil]

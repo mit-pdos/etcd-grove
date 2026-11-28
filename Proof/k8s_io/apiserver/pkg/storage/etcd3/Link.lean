@@ -574,7 +574,7 @@ theorem compactor.wp_fromWatchResponse :
 
 theorem compactor.wp_runWatchLoop :
     EtcdGrove.k8s.compactor.runWatchLoop.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s.compactor.runWatchLoop.wp_proof wait.wp_ContextForChannel wait.channelContext.wp_Done wait.channelContext.wp_Err wait.channelContext.wp_Deadline wait.channelContext.wp_Value _root_.Perennial.time.wp_After compactor.wp_getCompactRev compactor.wp_UpdateCompactRevision v3.wp_WithRev client.v3.watcher.wp_Watch compactor.wp_fromWatchResponse klog.wp_Errorf
+  EtcdGrove.k8s.compactor.runWatchLoop.wp_proof wait.wp_ContextForChannel wait.channelContext.wp_Done wait.channelContext.wp_Err wait.channelContext.wp_Deadline wait.channelContext.wp_Value _root_.Perennial.time.wp_After compactor.wp_getCompactRev compactor.wp_UpdateCompactRevision v3.wp_WithRev compactor.wp_fromWatchResponse klog.wp_Errorf
 
 theorem wp_NewCompactor :
     EtcdGrove.k8s.NewCompactor.spec (GF := GF) (hG := hG) :=
@@ -914,7 +914,7 @@ theorem wp_logWatchChannelErr :
 
 theorem watchChan.wp_startWatching :
     EtcdGrove.k8s.watchChan.startWatching.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s.watchChan.startWatching.wp_proof errors.wp_AsLeafTy rpctypes.EtcdError.wp_Code status.Status.wp_Code store.wp_GetCurrentResourceVersion storage.wp_NewTooLargeResourceVersionError wait.wp_Jitter time.Duration.wp_Seconds watchChan.wp_sendError watchChan.wp_sync klog.wp_Errorf wp_progressNotifyEvent watchChan.wp_queueEvent v3.wp_WithRev v3.wp_WithPrevKV v3.wp_WithPrefix client.v3.watcher.wp_Watch store.wp_getResourceSizeEstimator client.v3.WatchResponse.wp_Err v3.WatchResponse.wp_IsProgressNotify ResponseHeader.wp_GetRevision metrics.wp_RecordEtcdBookmark metrics.wp_RecordEtcdEvent wp_parseEvent wp_logWatchChannelErr
+  EtcdGrove.k8s.watchChan.startWatching.wp_proof errors.wp_AsLeafTy rpctypes.EtcdError.wp_Code status.Status.wp_Code store.wp_GetCurrentResourceVersion storage.wp_NewTooLargeResourceVersionError wait.wp_Jitter time.Duration.wp_Seconds watchChan.wp_sendError watchChan.wp_sync klog.wp_Errorf wp_progressNotifyEvent watchChan.wp_queueEvent v3.wp_WithRev v3.wp_WithPrevKV v3.wp_WithPrefix store.wp_getResourceSizeEstimator client.v3.WatchResponse.wp_Err v3.WatchResponse.wp_IsProgressNotify ResponseHeader.wp_GetRevision metrics.wp_RecordEtcdBookmark metrics.wp_RecordEtcdEvent wp_parseEvent wp_logWatchChannelErr
 
 theorem watchChan.wp_concurrentProcessEvents :
     EtcdGrove.k8s.watchChan.concurrentProcessEvents.spec (GF := GF) (hG := hG) :=

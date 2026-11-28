@@ -147,6 +147,7 @@ theorem streams_of_regs : ∀ (svs : List (EtcdGrove.client.SrvAt GF)) (ws : Lis
 theorem clientWatchOk_of_regs [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions]
     [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions]
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
+    (wp_Watch : EtcdGrove.watcher.Watch.spec (GF := GF) (hG := hG))
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (cl : Loc) (V : EtcdGrove.client.WEnv GF) (svs : List (EtcdGrove.client.SrvAt GF))
     (ws : List (Loc × v3rpc.WSrv GF)) (γrc : ReadNames) (m0 : etcdstart.WMem GF) (γk : KVNames)
@@ -206,11 +207,10 @@ theorem clientWatchOk_of_regs [_root_.Perennial.errors.Assumptions] [_root_.Pere
     (etcdstart.watchEnvL m0 (wmemsOf svs ws) γrc wpfx)
     (by rw [etcdstart.watchEnvL_addrs]; exact wmemsOf_addrs svs ws hlen) $$ [Hnc Hconn]
   · iframe #
-  iunfold k8s.clientWatchOk
-  iexists w, _
+  iapply (k8s.clientWatchOk_of_client wp_Watch cl w
+    { etcdstart.watchEnvL m0 (wmemsOf svs ws) γrc wpfx with conn := conn, ics := ics, wc := wc, lg := lg }
+    γk hs.1)
   iframe #
-  ipureintro
-  exact hs.1
 
 end proof
 

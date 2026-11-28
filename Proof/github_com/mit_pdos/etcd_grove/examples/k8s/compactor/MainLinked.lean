@@ -77,7 +77,7 @@ of its callees' linked results (as `compactwatch`'s). -/
 theorem k8s_compactor.wp_Main :
     k8s_compactor.Main.spec (GF := GF) (hG := hG) :=
   k8s_compactor.Main.wp_proof zap.NewNop.wp_proof etcdstart.wp_StartCompactingServer
-    etcdstart.wp_Serve etcdstart.wp_NewClient context.wp_ErrAny
+    etcdstart.wp_Serve etcdstart.wp_NewClient context.wp_ErrAny client.v3.watcher.wp_Watch
     k8s_compactor.wp_ready k8s_compactor.wp_writer k8s_compactor.wp_apiserver mvcc.api.mvccApi_names_nonempty_law_holds
     mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
     mvcc.api.mvccApi_mvccReaders_split_law_holds _root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
@@ -99,7 +99,7 @@ premises of its callees' linked results (`Main`'s, and the `k`-member cluster's)
 theorem k8s_compactor.wp_MainPartition :
     k8s_compactor.MainPartition.spec (GF := GF) (hG := hG) :=
   k8s_compactor.MainPartition.wp_proof zap.NewNop.wp_proof k8s_compactor.wp_startCluster
-    etcdstart.wp_NewClients cluster3.wp_Partitioner context.wp_ErrAny
+    etcdstart.wp_NewClients cluster3.wp_Partitioner context.wp_ErrAny client.v3.watcher.wp_Watch
     k8s_compactor.wp_ready k8s_compactor.wp_writer k8s_compactor.wp_apiserver
 
 end results

@@ -62,7 +62,7 @@ theorem wp_startCluster :
 premises of its callees' linked results (`Main`'s, and the `k`-member start's). -/
 theorem wp_MainCluster :
     EtcdGrove.k8s_etcd3.MainCluster.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.MainCluster.wp_proof zap.wp_NewNop wp_startCluster wp_newStore context.wp_ErrAny
+  EtcdGrove.k8s_etcd3.MainCluster.wp_proof zap.wp_NewNop wp_startCluster wp_newStore context.wp_ErrAny client.v3.watcher.wp_Watch
     wp_Check
 
 /-- **The driver's `MainPartition` does not panic** (see the file header;
@@ -71,7 +71,7 @@ premises of its callees' linked results (`MainCluster`'s, and the cluster's `Par
 theorem wp_MainPartition :
     EtcdGrove.k8s_etcd3.MainPartition.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.MainPartition.wp_proof zap.wp_NewNop wp_startCluster
-    cluster3.wp_Partitioner wp_newStore context.wp_ErrAny wp_Check
+    cluster3.wp_Partitioner wp_newStore context.wp_ErrAny client.v3.watcher.wp_Watch wp_Check
 
 end results
 
