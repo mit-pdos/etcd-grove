@@ -27,6 +27,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2Ch
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.CounterClock
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.ListBound
+public import Perennial.Proof.sync.atomic.Link
 
 @[expose] public section
 
@@ -82,6 +83,25 @@ abbrev k8sdistClockN : Namespace := nroot.@"k8sdistClock"
 
 theorem lintestN_k8sdistClockN : (↑lintest.lintestN : CoPset) ⊆ ⊤ \ ↑k8sdistClockN :=
   mask_ndot_ne' nroot "lintest" "k8sdistClock" (by decide)
+
+/-- The invariant holding `RunStore`'s three counters (`past`, `pinned`, `rawLost`): plain ownership, their
+values unused by the proof. -/
+abbrev k8sdistAtomN : Namespace := nroot.@"k8sdistAtom"
+
+/-- A zero `atomic.Int64` is owned at `0` (as `mvccfull`'s `ownInt64_of_zero`). -/
+theorem ownInt64_zero (l : Loc) :
+    (l ↦ (zeroValDef : sync.atomic.Int64) : IProp GF) ⊢ sync.atomic.ownInt64 l (DFrac.own 1) (W64 0) := by
+  rw [sync.atomic.ownInt64_unseal]
+  unfold sync.atomic.ownInt64Def
+  rw [show ({ «_#0'» := zero_val _, «_#1'» := zero_val _, v' := W64 0 } : sync.atomic.Int64) =
+    zeroValDef from rfl]
+
+/-- A zero `atomic.Bool` is owned at `false`. -/
+theorem ownBool_zero (l : Loc) :
+    (l ↦ (zeroValDef : sync.atomic.Bool') : IProp GF) ⊢ sync.atomic.ownBool l (DFrac.own 1) false := by
+  rw [sync.atomic.ownBool_unseal]
+  unfold sync.atomic.ownBoolDef
+  rw [show ({ «_#0'» := zero_val _, v' := sync.atomic.b32w false } : sync.atomic.Bool') = zeroValDef from rfl]
 
 /-- `AcceptAll`'s model allows every history (`RunLin2.specChk`'s first premise). -/
 theorem acceptS_lin {σ : Type} (M : github_com.anishathalye.porcupine.Theory.SeqModel σ github_com.anishathalye.porcupine.OpV)
@@ -226,6 +246,21 @@ theorem RunStore.wp_proof
   wp_apply wp_AcceptAll as %m ⟨%Hp, #Hinit, %Hsc, #Hstep, #Heh⟩
   wp_apply wp_CounterClock k8sdistClockN hrb as %clk ⟨%clockVal, #Hclk, Ht0⟩
   (try wp_auto)
+  ipersist tbl
+  ipersist codec
+  ipersist addrs
+  ihave Hpast := ownInt64_zero past_ptr $$ past
+  ihave Hpinned := ownInt64_zero pinned_ptr $$ pinned
+  ihave HrawLost := ownBool_zero rawLost_ptr $$ rawLost
+  imod inv_alloc (k8sdistAtomN.@"past") ⊤ (∃ v, sync.atomic.ownInt64 (GF := GF) past_ptr (DFrac.own 1) v)
+    $$ [Hpast] with #Ipast
+  · inext; iexists _; iexact Hpast
+  imod inv_alloc (k8sdistAtomN.@"pinned") ⊤ (∃ v, sync.atomic.ownInt64 (GF := GF) pinned_ptr (DFrac.own 1) v)
+    $$ [Hpinned] with #Ipinned
+  · inext; iexists _; iexact Hpinned
+  imod inv_alloc (k8sdistAtomN.@"rawLost") ⊤ (∃ v, sync.atomic.ownBool (GF := GF) rawLost_ptr (DFrac.own 1) v)
+    $$ [HrawLost] with #IrawLost
+  · inext; iexists _; iexact HrawLost
   have h60' : sint.Z w.Clients' * sint.Z w.Ops' + sint.Z w.Watchers' * sint.Z w.WOps' < 2 ^ 60 := by omega
   wp_apply wp_Run _ (distS (seedSharedL r1 r2)) _ acceptS m _ _ clk
     (inOkD c (seedSharedL r1 r2) addrsL.length) libState clockVal (W64 0) E (↑k8sdistClockN) _ _ _ _ _
