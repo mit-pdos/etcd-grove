@@ -68,6 +68,7 @@ structure WriteOk (R : RunCfg) (S : State) (G : RaftFacts) (n : Fin R.N) (L1 : L
   pre : PreOk S n.val L1 p
   pconf : p.confirmed = S.confirmed[n.val]!
   pmsgs : ∀ a, a ∈ p.msgs ↔ a ∈ M ∧ a ∉ S.msgs
+  pvotes : ∀ y, y ∉ p.votes
   msub : ∀ f ∈ S.msgs, f ∈ M
   mnew : ∀ f ∈ M, f ∉ S.msgs →
     f.type = go!"ack" ∧ f.src = nameOf (nodeId n) ∧ (∃ j : Fin R.N, f.dst = nameOf (nodeId j)) ∧
@@ -166,7 +167,7 @@ theorem wr_binding (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c
     BindingOkD R dec (S₂) := by
   have hsh := hs.1
   obtain ⟨⟨hb1, hb2, hb3, hb4, hb5, hb6, hb7, hb8, hb9, hb10, hb11, hb12, hb13, hb14, hb15, hb16,
-    hb17, hb18⟩, u1, u2, u3⟩ := hs.2.1
+    hb17, hb18⟩, u1, u2, u3, ⟨r1, r2, r3⟩⟩ := hs.2.1
   have hcm0 : 0 ≤ S.commitIndex[n.val]! := by
     rw [(hs.2.2.2.2 n).1.2.2.2]; exact uint_Z_nonneg _
   have hl := hok.hchain.length_le
@@ -174,7 +175,8 @@ theorem wr_binding (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c
   refine ⟨⟨hb1, hok.tlLen, fun k => ?_, fun k => ?_, fun k l hlg => ?_, fun k a ha ht hsrc hct => ?_, hb7,
     hb8, fun f hf hty => ?_, hb10, hb11, fun k a ha ht hsrc => ?_, hb13, fun j => ?_, ⟨fun T' hT' => ?_,
     fun k hk => ?_⟩, hb16, hok.tlSort, ⟨hb18.1, fun f hf hty => ?_⟩⟩, fun T' hT' => ?_, fun j => ?_,
-    fun j u hj hm => ?_⟩
+    fun j u hj hm => ?_, fun j u hj hm => ?_,
+    fun y hy i hci hne => Int.le_trans (r2 y hy i hci hne) (wr_eff hsh hok i), fun f hf hty i hd hne => ?_⟩
   · -- commits within chain
     by_cases hk : k = n
     · rw [hk, wr_cm_n hsh, wr_log_n hsh]; exact hok.chainC
@@ -304,6 +306,42 @@ theorem wr_binding (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c
       · by_cases hn : a ∈ S.msgs
         · exact v8 a hn hp ht hsrc
         · exact (hsrcj a ha hn hsrc).elim
+  · -- UndoRevD, the undo records
+    have hmono : ∀ t, (∀ i : Fin R.N, t < S.effTerm i.val) → ∀ i : Fin R.N, t < (S₂).effTerm i.val :=
+      fun t h i => Int.lt_of_lt_of_le (h i) (wr_eff hsh hok i)
+    have htl : ∀ (t c0 : Int), (c0 = 0 ∨ ∃ x ∈ S.termLen, x.1 ≤ t ∧ c0 ≤ x.2) →
+        (c0 = 0 ∨ ∃ x ∈ tl, x.1 ≤ t ∧ c0 ≤ x.2) := fun t c0 h => h.imp id fun ⟨x, hx, h1, h2⟩ => by
+      obtain ⟨x', hx', e1, e2⟩ := hok.tlDom x hx
+      exact ⟨x', hx', by omega, by omega⟩
+    by_cases hk : j = n
+    · rw [hk, wr_undo_n hsh] at hj
+      cases Option.some.inj hj
+      rw [hk]
+      obtain ⟨pm, pt, pvt, pvf, pc, plog⟩ := hok.pre
+      have hrev : revLog (S₂) n.val p = S.log[n.val]! := by unfold revLog; rw [wr_log_n hsh]; exact plog
+      have hvo : (S₂).voteOf p.voteTerm p.voteFor p.term = S.vote n.val := by
+        rw [pvt, pvf, pt]; rfl
+      refine ⟨by rw [pt]; exact Int.le_refl _, htl _ _ (by rw [pc, pt]; exact hb4 n), fun l hl => ?_, ?_,
+        fun l hl hsv => ?_, fun hv => ?_, fun y hy => absurd hy (hok.pvotes y), fun f hf => ?_⟩
+      · rw [hrev, hok.pconf]; rw [hok.pconf] at hl; exact hb5 n l hl
+      · rw [hok.pconf]; exact (u2 n).imp id (Or.imp id (hmono _))
+      · rw [pt]; rcases hb8 n l hl hsv with h | ⟨h, -⟩ <;> omega
+      · rw [hvo] at hv ⊢
+        exact ⟨by rw [pt]; exact hb11 n hv, hok.pvotes _⟩
+      · obtain ⟨hfM, hfS⟩ := (hok.pmsgs f).mp hf
+        obtain ⟨ht, hs', -⟩ := hok.mnew f hfM hfS
+        exact ⟨hs', .inl ht⟩
+    · rw [wr_undo_o hk] at hj
+      obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := r1 j u hj hm
+      have hrev : revLog (S₂) j.val u = revLog S j.val u := by unfold revLog; rw [wr_log_o hk]
+      refine ⟨a0, htl _ _ a1, fun l hl => by rw [hrev]; exact a2 l hl,
+        a3.imp id (Or.imp id (hmono _)), a4, a5, a6, a7⟩
+  · -- UndoRevD, the grants: no new grant
+    change f ∈ M at hf
+    by_cases hn : f ∈ S.msgs
+    · exact Int.le_trans (r3 f hn hty i hd hne) (wr_eff hsh hok i)
+    · obtain ⟨ht', -⟩ := hok.mnew f hf hn
+      rw [ht'] at hty; exact absurd hty (by decide)
 
 theorem wr_sendable (hok : WriteOk R S G n L1 c cf M p ch tl q) {x : EvalM AppendFact}
     (h : (x >>= S.sendable) = .ok true) : (x >>= (S₂).sendable) = .ok true := by
@@ -334,13 +372,14 @@ theorem wr_ackInX (hs : Shape R S) (hok : WriteOk R S G n L1 c cf M p ch tl q) {
   exact ⟨a, hok.msub a ha, h1, h2, h3, h4, h5, fun hne => wr_ackOut hs hok j ha (h6 hne)⟩
 
 /-- **C4 at the new state.** -/
-theorem wr_net (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c cf M p ch tl q) :
-    NetOkD R (S₂) net := by
+theorem wr_net (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c cf M p ch tl q)
+    (ha : R.md.async = false) : NetOkD R (S₂) net := by
   have hsh := hs.1
   have hb14 := hs.2.1.1.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := hs.2.2.1
-  obtain ⟨-, -, -, -, pc, -⟩ := hok.pre
-  refine ⟨fun m hm => ?_, fun m hm hty j hj => ?_, n3, fun m hm hty i hsrc hrole hct => ?_, n5, n6, n7⟩
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8⟩ := hs.2.2.1
+  obtain ⟨-, pt0, -, -, pc, -⟩ := hok.pre
+  refine ⟨fun m hm => ?_, fun m hm hty j hj => ?_, n3, fun m hm hty i hsrc hrole hct => ?_, n5, n6, n7,
+    fun m hm i u hsrc hu hmu => ?_⟩
   · obtain ⟨a1, ⟨i, e1, e2, e3⟩, j, hj, a3⟩ := n1 m hm
     refine ⟨a1, ⟨i, e1, e2.imp id (fun ⟨k, hk⟩ => ⟨k, Int.le_trans hk (wr_eff hsh hok k)⟩), e3⟩, j, hj,
       fun he => ?_⟩
@@ -371,6 +410,15 @@ theorem wr_net (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c cf 
       obtain ⟨c', h2, h3⟩ := hok.mcGe c0 h0
       exact ⟨c', h2, Int.le_trans h1 h3⟩
     · rw [wr_memCommit_o hk]; exact n4 m hm hty i hsrc hrole hct
+  · by_cases hk : i = n
+    · subst hk
+      rw [wr_undo_n hsh] at hu
+      obtain rfl := Option.some.inj hu
+      obtain ⟨-, ⟨i', hi', -, h3⟩, -⟩ := n1 m hm
+      have e : i' = i := nodeId_inj (hi'.symm.trans hsrc)
+      subst e
+      rw [pt0]; exact h3 ha
+    · rw [wr_undo_o hk] at hu; exact n8 m hm i u hsrc hu hmu
 
 theorem wr_xnet (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c cf M p ch tl q) :
     XNetOkD R (S₂) xnet := fun x hx => by
@@ -431,7 +479,7 @@ theorem od_relD (hs : AntSimD R dec S V net xnet) (hgo : GlobalOk R S net G)
     (hok : WriteOk R S G n L1 c cf M p ch tl q) (ha : R.md.async = false) (hbat : R.drv.batch = false)
     {w : NodeView} (hw : NodeOkD R dec (S₂) net n w) :
     AntSimD R dec (S₂) (setV V n w) net xnet ∧ GlobalOk R (S₂) net G := by
-  refine ⟨⟨wr_shape hs.1, wr_binding hs hok, wr_net hs hok, wr_xnet hs hok, fun k => ?_⟩,
+  refine ⟨⟨wr_shape hs.1, wr_binding hs hok, wr_net hs hok ha, wr_xnet hs hok, fun k => ?_⟩,
     wr_global hgo hs.1 hok⟩
   by_cases hk : k = n
   · subst hk; rw [show setV V k w k = w by simp [setV]]; exact hw

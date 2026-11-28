@@ -178,6 +178,91 @@ theorem memLead_lpCmt (hs : AntSimD R dec S V net xnet) (hx : LdCtx R.syncOff de
 
 /-! ## `InMemory` and `MemOk` per kind -/
 
+/-- A leader's unmade write is at its term (its leader record at its term, `UndoRevOk`). -/
+theorem lundo_of_leader (hs : AntSimD R dec S V net xnet)
+    (hd1 : S.currentTerm[n.val]! = uint.Z (V n).ps.term)
+    (l1 : S.leaders.contains { server := nameOf (nodeId n), term := uint.Z (V n).ps.term } = true) :
+    ∀ u, S.undo[n.val]! = some u → u.made = false → S.currentTerm[n.val]! ≤ u.term := fun u hu hm => by
+  rw [hd1]; exact (hs.2.1.2.2.2.2.1 n u hu hm).2.2.2.2.1 _ (List.contains_iff_mem.mp l1) rfl
+
+theorem foldl_setAdd_mem {P : Str → Prop} [DecidablePred P] (x : Str) :
+    ∀ (l : List Str) (acc : SSet), x ∈ l.foldl (fun out j => if P j then setAdd out j else out) acc →
+      x ∈ acc ∨ P x
+  | [], _, h => .inl h
+  | j :: l, acc, h => by
+    simp only [List.foldl_cons] at h
+    rcases foldl_setAdd_mem x l _ h with h | h
+    · split at h
+      · rename_i hp
+        rcases mem_setAdd.mp h with h | h
+        · exact .inl h
+        · subst h; exact .inr hp
+      · exact .inl h
+    · exact .inr h
+
+/-- Another node in `Granted(n)` has its grant to `n` at `n`'s term in `msgs` (R 277-279). -/
+theorem granted_grant_inv (hc : S.cfg = R.cfg) {j : Fin R.N} (hne : j ≠ n)
+    (h : (S.granted n.val).has (nameOf (nodeId j)) = true) :
+    grantF (nameOf (nodeId j)) (nameOf (nodeId n)) (S.currentTerm[n.val]!) ∈ S.msgs := by
+  unfold State.granted at h
+  simp only [SSet.has, List.contains_iff_mem] at h
+  rw [server_of hc n] at h
+  have hne' : nameOf (nodeId j) ≠ nameOf (nodeId n) := fun h' => hne (name_inj h')
+  have key : nameOf (nodeId j) ∈ S.cfg.server.foldl (fun out j' =>
+      if (j' != nameOf (nodeId n) && S.msgs.contains (grantF j' (nameOf (nodeId n)) (S.currentTerm[n.val]!)))
+        = true then setAdd out j' else out) [] := by
+    split at h
+    · rcases mem_setAdd.mp h with h | h
+      · exact h
+      · exact absurd h hne'
+    · exact h
+  rcases foldl_setAdd_mem _ _ _ key with h | h
+  · simp at h
+  · simp only [Bool.and_eq_true, bne_iff_ne, List.contains_iff_mem] at h; exact h.2
+
+/-- **A win's term is within the winner's `EffTerm`** (with at least three voters): its quorum has
+another voter, whose grant was sent at the term (`UndoRevD`'s grants' bound, or the receipt's). -/
+theorem win_effTerm (hs : AntSimD R dec S V net xnet) (hx : LdCtx R.syncOff dec V net xnet G n r₁ rd S)
+    (hK : 3 ≤ R.K) {src : w64} {rej : Bool} (hvc : (V n).ps.role = .candidate)
+    (hsrc : (∃ m, RecvAt (nodeId n) net (V n) m ∧ m.ty = .voteResp ∧ m.term = (V n).ps.term ∧
+        m.src = src ∧ m.reject = rej) ∨ (src = nodeId n ∧ rej = false ∧ ∃ q ∈ (V n).qs, q.ty = .voteResp))
+    (hq : JQuorum (CfgM.simple R.voters0 ∅) (granted (recordVote (V n).ps.votes src (!rej)))) :
+    uint.Z (V n).ps.term ≤ S.effTerm n.val := by
+  obtain ⟨l, hnd, hl, hlen⟩ := jq_voters hq
+  have hj : ∃ j ∈ l, j ≠ n := by
+    match l, hnd, hlen with
+    | a :: b :: _, hnd, _ =>
+      by_cases ha : a = n
+      · refine ⟨b, by simp, fun hb => ?_⟩
+        subst ha; subst hb; simp at hnd
+      · exact ⟨a, by simp, ha⟩
+    | [], _, hlen => simp at hlen
+    | [_], _, hlen => simp at hlen; omega
+  obtain ⟨j, hjl, hjn⟩ := hj
+  have hjQ := (hl j hjl).2
+  have hC := (hs.2.2.2.2 n).2.2.2.2.2.2.2.2.2.1
+  have hG := hs.2.1.2.2.2.2.2.2
+  have hd1 := hx.d1
+  rcases elem_of_granted_recordVote _ _ _ _ hjQ with h | ⟨hjs, hb⟩
+  · have hv := (elem_of_granted _ _).mp h
+    have hgr := (hC hvc).1 j hv
+    have hf := granted_grant_inv hx.hc hjn hgr
+    have := hG _ hf rfl n rfl (fun e => hjn (name_inj e))
+    simp only [grantF] at this
+    omega
+  · rcases hsrc with ⟨m, ⟨-, -, hm, hmd, -⟩, hty, hmt, hms, hmr⟩ | ⟨hsn, -, -⟩
+    · obtain ⟨-, -, j', hj', hrc⟩ := hs.2.2.1.1 m hm
+      have hj'n : j' = n := nodeId_inj (hj'.symm.trans hmd)
+      subst hj'n
+      by_cases hle : S.effTerm j'.val ≤ uint.Z m.term
+      · have hrj : m.reject = false := by rw [hmr]; cases rej <;> simp_all
+        have hf := (hrc hle).2.2.1 ⟨hty, hrj⟩
+        have := hG _ hf rfl j' (by show nameOf m.dst = _; rw [hj'])
+          (by show nameOf m.src ≠ nameOf m.dst; rw [hms, ← hjs, hj']; exact fun e => hjn (name_inj e))
+        rw [hmt] at this; exact this
+      · rw [hmt] at hle; omega
+    · exact absurd (hjs.trans hsn) (fun e => hjn (nodeId_inj e))
+
 set_option maxHeartbeats 4000000 in
 /-- **A leader's commit at its `mem`** (`ReadyKind.cmt`): `InMemory` of its report (`cmt_mem`), the
 leaders and leader logs kept, `chain` and `termLen` raised to the commit (`commit_fieldsM`), and
@@ -249,7 +334,8 @@ theorem memOk_cmt (hs : AntSimD R dec S V net xnet) (hx : LdCtx R.syncOff dec V 
       exact ⟨fun _ => Int.le_refl _, Int.le_refl _⟩
     cge := fun c0 h => by
       rw [memCommit_nil hx.hq0] at h; cases h; exact Int.le_of_lt hcmi
-    wasNF := by rw [hrole]; decide }
+    wasNF := by rw [hrole]; decide
+    lundo := fun _ => lundo_of_leader hs hx.d1 l1 }
 
 set_option maxHeartbeats 4000000 in
 /-- **A leader's proposal at its `mem`** (`ReadyKind.prop`): `InMemory` of its report (`prop_mem`),
@@ -327,13 +413,14 @@ theorem memOk_prop (hs : AntSimD R dec S V net xnet) (hx : LdCtx R.syncOff dec V
     tlSelf := hTL
     cge := fun c0 h => by
       rw [memCommit_nil hx.hq0] at h; cases h; exact Int.le_of_eq hcmi
-    wasNF := by rw [hrole]; decide }
+    wasNF := by rw [hrole]; decide
+    lundo := fun _ => lundo_of_leader hs hx.d1 l1 }
 
 set_option maxHeartbeats 8000000 in
 /-- **A candidate's win at its `mem`** (`ReadyKind.win`): `InMemory` of its report (`win_mem`), the
 term's leader log raft's, and `MemOk`; with what the win's leader part reads. -/
 theorem memOk_win (hs : AntSimD R dec S V net xnet) (hx : LdCtx R.syncOff dec V net xnet G n r₁ rd S)
-    (hnorm : EntsNormal r₁.full)
+    (hK : R.drv.parallel = true → 3 ≤ R.K) (hnorm : EntsNormal r₁.full)
     (src : w64) (rej : Bool) (mt : GMap w64 w64) (hvc : (V n).ps.role = .candidate)
     (hsrc : (∃ m, RecvAt (nodeId n) net (V n) m ∧ m.ty = .voteResp ∧ m.term = (V n).ps.term ∧
         m.src = src ∧ m.reject = rej) ∨ (src = nodeId n ∧ rej = false ∧ ∃ q ∈ (V n).qs, q.ty = .voteResp))
@@ -421,7 +508,12 @@ theorem memOk_win (hs : AntSimD R dec S V net xnet) (hx : LdCtx R.syncOff dec V 
       · have := hcT (by have := uint_Z_nonneg r₁.p.commit; omega); omega
     cge := fun c0 h => by
       rw [memCommit_nil hx.hq0] at h; cases h; exact Int.le_of_eq hcmi
-    wasNF := by rw [hx.d5, hvc]; decide }
+    wasNF := by rw [hx.d5, hvc]; decide
+    lundo := fun hp u hu _ => by
+      have h1 := win_effTerm hs hx (hK hp) hvc hsrc hq
+      have h2 := hx.d1
+      simp only [State.effTerm, hu, imin] at h1
+      split at h1 <;> omega }
 
 end memLead
 

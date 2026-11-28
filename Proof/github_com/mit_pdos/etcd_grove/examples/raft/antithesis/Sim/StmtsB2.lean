@@ -327,6 +327,47 @@ def NodeOkD (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (net : List Msg) (n 
   (R.md.async = false → R.drv.batch = false → v.undo ≠ none → v.made = false) ∧ MemCommitOk S v ∧
   ParWriteOk R v
 
+/-- The log `Boot` reverts `j` to from its unmade write `u` (B 170-181): the kept prefix and the suffix the
+write replaced. -/
+def revLog (S : AntCheck.State) (j : Nat) (u : AntCheck.Pre) : List AntCheck.Entry :=
+  (S.log[j]!).take u.keep.toNat ++ u.suffix
+
+/-- **The disk a restart reverts `j` to, as the binding keeps it** (#33 parity B2, Sim round 27, F4,
+lead-approved): an unmade write's undo record `u` is at most `j`'s term; its commit recorded in `termLen`
+under a term at most its own; its confirmation a prefix of its term's leader log (over the reverted log)
+and either empty, at a term `ledLog` has, or at a term every node's `EffTerm` has passed; `j`'s leader
+records at most its term; its vote recorded outside the write's votes; the write's votes `j`'s, its facts
+`j`'s acknowledgements or `j`'s vote requests above its term (`OnDisk`'s `pre`, B 349-359: `elect` at
+`T0 + 1`). With `BindingOkM` and `UndoBindOk`'s other conjuncts they give `BindingOkM` of the reverted
+state (`bindingOkM_revert`). -/
+def UndoRevOk (N : Nat) (S : AntCheck.State) (j : Fin N) (u : AntCheck.Pre) : Prop :=
+  u.term ≤ S.currentTerm[j.val]! ∧
+  (u.commit = 0 ∨ ∃ p ∈ S.termLen, p.1 ≤ u.term ∧ u.commit ≤ p.2) ∧
+  (∀ l, S.ledLog.get u.confirmed.term = .ok l →
+    u.confirmed.index ≤ (revLog S j.val u).length ∧ u.confirmed.index ≤ l.length ∧
+    (revLog S j.val u).take u.confirmed.index.toNat = l.take u.confirmed.index.toNat) ∧
+  (u.confirmed.index = 0 ∨ S.ledLog.has u.confirmed.term = true ∨
+    ∀ i : Fin N, u.confirmed.term < S.effTerm i.val) ∧
+  (∀ l ∈ S.leaders, l.server = nameOf (nodeId j) → l.term ≤ u.term) ∧
+  (S.voteOf u.voteTerm u.voteFor u.term ≠ [] →
+    ({ voter := nameOf (nodeId j), term := u.term, cand := S.voteOf u.voteTerm u.voteFor u.term } :
+      AntCheck.VoteRec) ∈ S.votes ∧
+    ({ voter := nameOf (nodeId j), term := u.term, cand := S.voteOf u.voteTerm u.voteFor u.term } :
+      AntCheck.VoteRec) ∉ u.votes) ∧
+  (∀ r ∈ u.votes, r.voter = nameOf (nodeId j)) ∧
+  ∀ f ∈ u.msgs, f.src = nameOf (nodeId j) ∧
+    (f.type = go!"ack" ∨ (f.type = go!"vote" ∧ u.term < f.term))
+
+/-- **The restart facts** (F4): every unmade write's `UndoRevOk`, and a vote for a node `i` by another
+node, or its grant, at a term at most `i`'s `EffTerm` (the vote answered `i`'s vote request, which `i`
+sent at a term within its `currentTerm` and its unmade write's undo term, `NetUndoOk`): what a win's
+leader record needs of the winner's undo record. -/
+def UndoRevD (N : Nat) (S : AntCheck.State) : Prop :=
+  (∀ (j : Fin N) (u : AntCheck.Pre), S.undo[j.val]! = some u → u.made = false → UndoRevOk N S j u) ∧
+  (∀ r ∈ S.votes, ∀ i : Fin N, r.cand = nameOf (nodeId i) → r.voter ≠ r.cand → r.term ≤ S.effTerm i.val) ∧
+  ∀ f ∈ S.msgs, f.type = go!"grant" → ∀ i : Fin N, f.dst = nameOf (nodeId i) → f.src ≠ f.dst →
+    f.term ≤ S.effTerm i.val
+
 /-- **C3 with restarts**: what `GC` keeps is kept while some node's `EffTerm` (B 152: the lower of its
 term and its unmade write's undo term) is at most the term, so the `currentTerm` forms of
 `TermLenOk`'s and `ConfirmedOk`'s "every node passed it" hold over `EffTerm`; and the state `Boot`
@@ -338,13 +379,14 @@ def UndoBindOk (N : Nat) (S : AntCheck.State) : Prop :=
     (∃ l ∈ S.leaders, l.term = T) ∨ ∀ i : Fin N, T < S.effTerm i.val) ∧
   (∀ j : Fin N, (S.confirmed[j.val]!).index = 0 ∨ S.ledLog.has (S.confirmed[j.val]!).term = true ∨
       ∀ i : Fin N, (S.confirmed[j.val]!).term < S.effTerm i.val) ∧
-  ∀ (j : Fin N) (u : AntCheck.Pre), S.undo[j.val]! = some u → u.made = false →
+  (∀ (j : Fin N) (u : AntCheck.Pre), S.undo[j.val]! = some u → u.made = false →
     S.bootTerm ≤ u.term ∧ u.voteTerm ≤ u.term ∧ u.confirmed.term ≤ u.term ∧ 0 ≤ u.commit ∧
     u.commit ≤ S.chain.length ∧
     S.chain.take u.commit.toNat = ((S.log[j.val]!).take u.keep.toNat ++ u.suffix).take u.commit.toNat ∧
     (∀ a ∈ S.msgs, a ∉ u.msgs → a.type = go!"ack" → a.src = nameOf (nodeId j) → a.term ≤ u.term) ∧
-    ∀ a ∈ S.msgs, a ∉ u.msgs → a.type = go!"ack" → a.src = nameOf (nodeId j) → a.term = u.term →
-      (u.confirmed.term = a.term ∧ a.index ≤ u.confirmed.index) ∨ a.index ≤ u.commit
+    (∀ a ∈ S.msgs, a ∉ u.msgs → a.type = go!"ack" → a.src = nameOf (nodeId j) → a.term = u.term →
+      (u.confirmed.term = a.term ∧ a.index ≤ u.confirmed.index) ∨ a.index ≤ u.commit)) ∧
+  UndoRevD N S
 
 /-- **C3, the terms' recorded commits, B2** (`TermLenOk` with its leader clause read at the leader's
 announced commit, `MemCommit`, B 139): a `-parallel` leader's `cmt` records its new commit in
@@ -411,6 +453,13 @@ def LeadCommitMsgOkD (N : Nat) (S : AntCheck.State) (net : List Msg) : Prop :=
     S.role[i.val]! ≠ AntCheck.follower → S.currentTerm[i.val]! = uint.Z m.term →
     ∃ c, S.memCommit i.val = .ok c ∧ uint.Z m.commit ≤ c
 
+/-- **C4, a message against its sender's unmade write** (#33 parity B2, Sim round 27, F4, lead-approved):
+of a term at most the write's undo term (a sync write's undo record ends at its first `send`, B 1026; a
+`-parallel` leader's requests keep its term), so that a restart's revert keeps `NetOkD`'s sync clause. -/
+def NetUndoOk (N : Nat) (S : AntCheck.State) (net : List Msg) : Prop :=
+  ∀ m ∈ net, ∀ (i : Fin N) (u : AntCheck.Pre), m.src = nodeId i → S.undo[i.val]! = some u →
+    u.made = false → PreTermKeep m ∨ uint.Z m.term ≤ u.term
+
 /-- **C4, B2** (`NetOk` restated): every message sent is between two nodes, of a type in scope; its
 term is one some node has written (`EffTerm`: kept by restarts; what `OnDisk`'s `adopt` asks), and
 in sync mode within its sender's (async sends a heartbeat response or a read answer at raft's
@@ -437,7 +486,8 @@ def NetOkD (R : RunCfg) (S : AntCheck.State) (net : List Msg) : Prop :=
         ((m.ty = .appResp ∧ m.reject = false ∧ m.index ≠ W64 0) → ∀ i : Fin R.N, m.src = nodeId i →
           AckInD S i (nameOf m.dst) (uint.Z m.term) (uint.Z m.index)))) ∧
   HbCommitOkD R.N S net ∧ NetShape net ∧ LeadCommitMsgOkD R.N S net ∧ (∀ m ∈ net, MsgMask R m) ∧
-  (∀ m ∈ net, PreVoterOk R m) ∧ ∀ m ∈ net, m.ty = .readIndexResp → MsgNums (2 ^ 61) m
+  (∀ m ∈ net, PreVoterOk R m) ∧ (∀ m ∈ net, m.ty = .readIndexResp → MsgNums (2 ^ 61) m) ∧
+  NetUndoOk R.N S net
 
 /-- **C4, the transfer messages, B2**: of a term some node has written (`EffTerm`). -/
 def XNetOkD (R : RunCfg) (S : AntCheck.State) (xnet : List XMsg) : Prop :=
@@ -482,6 +532,7 @@ abbrev antSim_bootR_in.stmt : Prop :=
     InMask msk R net xnet → SimPreD R dec S V net xnet evs G → R.drv.restarts = true →
     (V n).alive = false →
     (d = (V n).dur ∨ ((V n).undo = some d ∧ (V n).made = false)) → RestartR dec R d a cs r0 →
+    LogTermsLe r0.p →
     d.log ∈ G.logs → d.log.take a <+: G.committed →
     SimStepD R dec evs G
       (evBootR (nodeId n) d.term d.vote d.commit (lastIT d.log).1 (lastIT d.log).2 a

@@ -104,7 +104,7 @@ theorem readyS_leaderPart {R : RunCfg} {dec : CCDec} {S1 : State} {V : Fin R.N �
     | adoptX _ _ _ _ _ _ _ _ hr' => cases hrl1.symm.trans hr'
     | win src rej mt hvc hsrc hq hlm hL hents hpc =>
       obtain ⟨r', -, -, hok', hrll, hplog, hmo, hct, hT0, hpt⟩ :=
-        memOk_win hs1 hx.toLdCtx hnormF src rej mt hvc hsrc hq hlm hL hents hpc
+        memOk_win hs1 hx.toLdCtx R.hKpar hnormF src rej mt hvc hsrc hq hlm hL hents hpc
       obtain ⟨-, -, h3, h4, -⟩ := memLead_lpWin (it := default) (i := 0) (P := [])
         hs1 hok' hx.toLdCtx hvc hrll hplog hmo hct hT0 hpt hrl1
       exact ⟨h3, h4⟩
@@ -160,7 +160,7 @@ theorem readyS_step {msk : SimMask} (hmsk : msk ≤ mskB2) {R : RunCfg} {dec : C
   have hcl0 : CandLt (V n).ps := hfD.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hlt0 : LogTermsLe (V n).ps := hfD.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   have hjo := hvD.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  have hbo := (rd_binding hs1 hok' hd).1
+  have hbo := (rd_binding hs1 hok' hd ha hbat).1
   have hb := hx.hb
   have hcl : CandLt r₁.p := candLt_reachP hcl0 hlt0 (by have := htb; unfold TermRoom at this; omega) hx.hr
   have hsm : SelfMatchLe (nodeId n) (accepted r₁).p rd.qs :=

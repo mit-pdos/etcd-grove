@@ -33,9 +33,9 @@ theorem netOkD_clearU {R : RunCfg} {S : State} {net : List Msg} {n : Fin R.N}
     (hn : n.val < S.undo.length) (hnet : NetOkD R S net) :
     NetOkD R (sendS S n.val S.msgs S.confirmed) net := by
   have hge := effTerm_sendS_ge (M := S.msgs) (C := S.confirmed) hn
-  obtain ⟨h1, hhb, h3, h4, h5, h6, h7⟩ := hnet
+  obtain ⟨h1, hhb, h3, h4, h5, h6, h7, h8⟩ := hnet
   refine ⟨fun m hm => ?_, fun m hm hty j hdst => ⟨(hhb m hm hty j hdst).1, fun u hu hm' hut => ?_⟩,
-    h3, h4, h5, h6, h7⟩
+    h3, h4, h5, h6, h7, h8.clear hn⟩
   · obtain ⟨hty, ⟨i, hsrc, k2, k3⟩, j, hdst, hj⟩ := h1 m hm
     refine ⟨hty, ⟨i, hsrc, k2.imp id (fun ⟨k, hk⟩ => ⟨k, Int.le_trans hk (hge k.val)⟩), k3⟩, j, hdst,
       fun hle => ?_⟩
@@ -47,10 +47,10 @@ theorem netOkD_clearU {R : RunCfg} {S : State} {net : List Msg} {n : Fin R.N}
 /-- The restart facts after clearing node `n`'s undo record. -/
 theorem undoBindOk_clearU {R : RunCfg} {S : State} {n : Fin R.N} (hn : n.val < S.undo.length)
     (hu : UndoBindOk R.N S) : UndoBindOk R.N (sendS S n.val S.msgs S.confirmed) := by
-  obtain ⟨hu1, hu2, hu3⟩ := hu
+  obtain ⟨hu1, hu2, hu3, hu4⟩ := hu
   refine ⟨fun T hT => (hu1 T hT).imp id (fun h i => Int.lt_of_lt_of_le (h i) (effTerm_sendS_ge hn i.val)),
     fun j => (hu2 j).imp id (fun h => h.imp id (fun h i => Int.lt_of_lt_of_le (h i)
-      (effTerm_sendS_ge hn i.val))), fun j u hu hm => ?_⟩
+      (effTerm_sendS_ge hn i.val))), fun j u hu hm => ?_, hu4.clear hn⟩
   obtain ⟨-, hu'⟩ := sendS_undo_some hn hu
   exact hu3 j u hu' hm
 

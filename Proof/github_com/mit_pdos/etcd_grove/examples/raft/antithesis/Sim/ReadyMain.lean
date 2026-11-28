@@ -215,7 +215,11 @@ theorem readyOk_plain (hx : RdCtx R dec V net xnet G n r₁ rd S1)
       (S1.role.set n.val (roleOf r₁.p.role)) (S1.confirmed[n.val]!) M Vs S1.leaders S1.ledLog p S1.chain
       S1.termLen S1.viol (memNL S1 n.val (roleOf r₁.p.role))) n ((V n).afterReady r₁ rd) q)
     (hrnf : r₁.p.role ≠ .follower → r₁.p.term = (V n).ps.term → (V n).ps.role ≠ .follower)
-    (hpcf : p.confirmed = S1.confirmed[n.val]!) (hpms : ∀ a, a ∈ p.msgs ↔ a ∈ M ∧ a ∉ S1.msgs) :
+    (hpcf : p.confirmed = S1.confirmed[n.val]!) (hpms : ∀ a, a ∈ p.msgs ↔ a ∈ M ∧ a ∉ S1.msgs)
+    (hpvs : ∀ y, y ∈ p.votes ↔ y ∈ Vs ∧ y ∉ S1.votes)
+    (hmv : ∀ f ∈ M, f ∉ S1.msgs → f.src = nameOf (nodeId n) ∧ S1.currentTerm[n.val]! < f.term)
+    (hvcz : ∀ y ∈ Vs, y ∉ S1.votes → y.voter ≠ y.cand →
+      ∃ m ∈ net, m.ty = .vote ∧ nameOf m.src = y.cand ∧ uint.Z m.term = y.term) :
     ReadyOk R dec S1 V net G n ((V n).afterReady r₁ rd) (uint.Z r₁.p.term) vo (S1.log[n.val]!)
       (uint.Z r₁.p.commit) (S1.role.set n.val (roleOf r₁.p.role)) (S1.confirmed[n.val]!) M Vs
       S1.leaders S1.ledLog p S1.chain S1.termLen S1.viol (memNL S1 n.val (roleOf r₁.p.role)) := by
@@ -260,6 +264,9 @@ theorem readyOk_plain (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     pre := hpm
     pconf := hpcf
     pmsgs := hpms
+    pvotes := hpvs
+    mvote := fun f hf hn _ => hmv f hf hn
+    vcause := hvcz
     msub := hmsub
     mnew := fun f hf hn => .inl (hmnew f hf hn)
     vsub := hvsub
@@ -267,6 +274,7 @@ theorem readyOk_plain (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     vin := hvin
     lsub := fun l hl => hl
     lnew := fun l hl hn => absurd hl hn
+    lterm := fun l hl hn => absurd hl hn
     glead := by
       intro h
       rw [get!_set_self _ hn3, roleOf_leader_iff] at h
@@ -342,7 +350,8 @@ theorem readyOk_fol (hx : RdCtx R dec V net xnet G n r₁ rd S1)
       ∀ k : Fin R.N, k ≠ n → S1.role[k.val]! = leader → S1.currentTerm[k.val]! = uint.Z r₁.p.term →
         ∃ c0, S1.memCommit k.val = .ok c0 ∧ tlOld tl (uint.Z r₁.p.term) ≤ c0)
     (htlS : tl.Pairwise (fun a b => a.1 < b.1))
-    (hpcf : p.confirmed = S1.confirmed[n.val]!) (hpms : ∀ a, a ∈ p.msgs ↔ a ∈ M ∧ a ∉ S1.msgs) :
+    (hpcf : p.confirmed = S1.confirmed[n.val]!) (hpms : ∀ a, a ∈ p.msgs ↔ a ∈ M ∧ a ∉ S1.msgs)
+    (hpvs : ∀ y, y ∈ p.votes ↔ y ∈ S1.votes ∧ y ∉ S1.votes) :
     ReadyOk R dec S1 V net G n ((V n).afterReady r₁ rd) (uint.Z r₁.p.term) none L1
       (uint.Z r₁.p.commit) (S1.role.set n.val (roleOf r₁.p.role)) cf M S1.votes
       S1.leaders S1.ledLog p ch tl S1.viol (memNL S1 n.val (roleOf r₁.p.role)) := by
@@ -383,6 +392,9 @@ theorem readyOk_fol (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     pre := hpm
     pconf := hpcf
     pmsgs := hpms
+    pvotes := hpvs
+    mvote := fun f hf hn ht => absurd ((hmnew f hf hn).1.symm.trans ht) (by decide)
+    vcause := fun y hy hn => absurd hy hn
     msub := hmsub
     mnew := fun f hf hn => .inr (hmnew f hf hn)
     vsub := fun y hy => hy
@@ -390,6 +402,7 @@ theorem readyOk_fol (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     vin := fun h => absurd rfl h
     lsub := fun l hl => hl
     lnew := fun l hl hn => absurd hl hn
+    lterm := fun l hl hn => absurd hl hn
     glead := by
       intro h
       rw [get!_set_self _ hn3, roleOf_leader_iff] at h
@@ -553,7 +566,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
     rw [hen, hpr]
     have hm := inMemory_nl_eq n hc (V n).byE hbyE .follower (by decide) r₁.p.term r₁.p.vote r₁.p.commit []
       (fun h => by cases h)
-    obtain ⟨p, hpm, hpcf, hpms, hod⟩ := onDisk_same n hc (V n).byE .follower r₁.p.term r₁.p.vote r₁.p.commit
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_same n hc (V n).byE .follower r₁.p.term r₁.p.vote r₁.p.commit
       (if (V n).byE = go!"recv" then S1.pending[n.val]! else []) (S1.role.set n.val (roleOf .follower))
       S1.leaders S1.ledLog S1.chain S1.termLen S1.viol (by decide) (by rw [hpt, d1]) (by rw [hpv, d2])
       (by rw [hpc, d4]) (get!_set_self _ hn3)
@@ -562,7 +575,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
       (fun h => by rw [hpr] at h; cases h) (.inl ⟨hpt, hpv⟩) (fun f hf => hf)
       (fun f hf hn => absurd hf hn) (fun y hy => hy) (fun y hy hn => absurd hy hn)
       (fun h => absurd rfl h) hpm (fun h => absurd (h.symm.trans hpr) (by decide))
-      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem)
+      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem) (fun f hf hn => absurd hf hn) (fun y hy hn => absurd hy hn)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm rfl (queued_ready ..) hod) hok
   | camp hpt hpv hpr hpl hpc hen hvot hvo0 =>
@@ -578,7 +591,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
       · exact absurd h (GMap.not_elem_of_empty _)
     have hm := inMemory_nl_eq n hc (V n).byE hbyE .candidate (by decide) r₁.p.term (nodeId n)
       r₁.p.commit [] (fun _ => by rw [hx.hconf]; exact cin_has_voter n hvo hx.hcf)
-    obtain ⟨p, hpm, hpcf, hpms, hod⟩ := onDisk_camp n hc (V n).byE r₁.p.term r₁.p.commit
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_camp n hc (V n).byE r₁.p.term r₁.p.commit
       (if (V n).byE = go!"recv" then S1.pending[n.val]! else []) (S1.role.set n.val (roleOf .candidate))
       S1.leaders S1.ledLog S1.chain S1.termLen S1.viol (by rw [htz, d1]) (by rw [hpc, d4])
       (get!_set_self _ hn3)
@@ -613,7 +626,19 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
         · rw [hpr] at h; cases h
         · refine ⟨h1, h2, h4, .inl ⟨h3, .inr ⟨rfl, ?_⟩⟩⟩
           rw [rS_votes]; exact mem_lset_add.mpr (.inr rfl))
-      (fun h ht => by rw [ht] at htz; omega) hpcf (fun a => by rw [hpms]; exact lset_minus_mem)
+      (fun h ht => by rw [ht] at htz; omega) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem)
+      (fun f hf hn => by
+        rcases mem_lset_add.mp hf with h | h
+        · exact absurd h hn
+        · subst h
+          refine ⟨server_of hc n, ?_⟩
+          show S1.currentTerm[n.val]! < uint.Z r₁.p.term
+          have := (show uint.Z r₁.p.term = S1.currentTerm[n.val]! + 1 by rw [htz, d1])
+          omega)
+      (fun y hy hn hne => by
+        rcases mem_lset_add.mp hy with h | h
+        · exact absurd h hn
+        · subst h; exact absurd rfl hne)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm rfl (queued_ready ..) hod) hok
   | adopt m hm hlt hpt hpv hpr hpl hpc hen hnp =>
@@ -624,7 +649,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
       rw [h0] at hlt; have := uint_Z_nonneg (V n).ps.term; simp at hlt; try omega)
     have hm' := inMemory_nl_eq n hc go!"recv" (hm.1 ▸ hbyE) .follower (by decide) r₁.p.term (W64 0)
       r₁.p.commit [] (fun h => by cases h)
-    obtain ⟨p, hpm, hpcf, hpms, hod⟩ := onDisk_adopt n hc r₁.p.term r₁.p.commit m (S1.role.set n.val (roleOf .follower))
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_adopt n hc r₁.p.term r₁.p.commit m (S1.role.set n.val (roleOf .follower))
       S1.leaders S1.ledLog S1.chain S1.termLen S1.viol hpt.symm (by rw [d1, hpt]; exact hlt)
       ⟨i, hin', by rw [hpt]; exact hti⟩ (by rw [hpc, d4]) (get!_set_self _ hn3)
     have hok := readyOk_plain hx (vo := none) (M := S1.msgs) (Vs := S1.votes) (p := p)
@@ -633,7 +658,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
       (.inr ⟨by rw [hpt]; exact hlt, hpv⟩) (fun f hf => hf)
       (fun f hf hn => absurd hf hn) (fun y hy => hy) (fun y hy hn => absurd hy hn)
       (fun h => absurd rfl h) hpm (fun h => absurd (h.symm.trans hpr) (by decide))
-      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem)
+      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem) (fun f hf hn => absurd hf hn) (fun y hy hn => absurd hy hn)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
   | grant m hm hty hTT hutd hpt hpv hpr hpl hpc hen =>
@@ -653,7 +678,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
       exact List.contains_iff_mem.mpr hfm
     have hm' := inMemory_nl_eq n hc go!"recv" (hm.1 ▸ hbyE) .follower (by decide) r₁.p.term m.src
       r₁.p.commit [] (fun h => by cases h)
-    obtain ⟨p, hpm, hpcf, hpms, hod⟩ := onDisk_grant n hc r₁.p.term r₁.p.commit m (S1.role.set n.val (roleOf .follower))
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_grant n hc r₁.p.term r₁.p.commit m (S1.role.set n.val (roleOf .follower))
       S1.leaders S1.ledLog S1.chain S1.termLen S1.viol hty hpt.symm
       (by rw [hsi]; exact nameOf_ne_nil i)
       (by
@@ -675,7 +700,11 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
         · rw [hpv]; exact ⟨h, by rw [hsi]; exact nodeId_ne_zero i⟩)
       (fun _ => by rw [hpv]; exact mem_lset_add.mpr (.inr rfl)) hpm
       (fun h => absurd (h.symm.trans hpr) (by decide))
-      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem)
+      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem) (fun f hf hn => absurd hf hn)
+      (fun y hy hn _ => by
+        rcases mem_lset_add.mp hy with h | h
+        · exact absurd h hn
+        · subst h; exact ⟨m, hm.2.2.1, hty, rfl, by rw [hpt]⟩)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
   | hb m hm hty hft hpt hpr hpl hlt hpc hen =>
@@ -714,7 +743,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
       r₁.p.commit [] (fun h => by cases h)
     have hcG : r₁.p.log.take (uint.nat r₁.p.commit) = G.committed.take (uint.nat r₁.p.commit) := by
       have := hrf.2.2.1; rwa [hx.hfl] at this
-    obtain ⟨p, hpm, hpcf, hpms, hod⟩ := onDisk_fhb n hc r₁.p.term r₁.p.vote r₁.p.commit m
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_fhb n hc r₁.p.term r₁.p.vote r₁.p.commit m
       (S1.role.set n.val (roleOf .follower)) S1.leaders S1.ledLog S1.chain S1.termLen S1.viol hty hpt.symm
       (by rw [hpt]; exact hle) ⟨i, hin', by rw [hpt]; exact hti⟩ hv (get!_set_self _ hn3) hsd hold
       (by rw [hlogn, logOf_length]; exact hcL) (by rw [hpc]; exact Int.le_refl _) hcbc
@@ -729,7 +758,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
       (.inl rfl) (fun l hl => by rw [← hlogn]; exact hb.2.2.2.2.1 n l hl)
       (fol_tl hnet hgo1 hl hb hx.hlk hx.hlc hm.2.2.1 (.inr hty) hm.2.2.2.1 hle hpt (by rw [hpc]; exact Int.le_refl _)).1
       (fol_tl hnet hgo1 hl hb hx.hlk hx.hlc hm.2.2.1 (.inr hty) hm.2.2.2.1 hle hpt (by rw [hpc]; exact Int.le_refl _)).2
-      (with_sorted _ _ hb.tlSorted) hpcf (fun a => by rw [hpms]; exact lset_minus_mem)
+      (with_sorted _ _ hb.tlSorted) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
   | store m hm hty hft hpt hpr hpc0 hprv hsl hcmv hchg =>
@@ -780,7 +809,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
       have hold : S1.commitIndex[n.val]! < uint.Z r₁.p.commit := by rw [d4]; exact hlt
       have hfirst := hasFirst_of_match hlogv hpay m.entries.length (Nat.le_refl _)
         (fun k e _ he => hall k e he)
-      obtain ⟨p, hpm, hpcf, hpms, hod⟩ := onDisk_fcommit n hc r₁.p.term r₁.p.vote r₁.p.commit m
+      obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_fcommit n hc r₁.p.term r₁.p.vote r₁.p.commit m
         (S1.role.set n.val (roleOf .follower)) S1.leaders S1.ledLog S1.chain S1.termLen S1.viol hty
         hpt.symm (by rw [hpt]; exact hle) ⟨i, hin', by rw [hpt]; exact hti⟩ hv (get!_set_self _ hn3) hsd
         hold (by rw [hlogn, logOf_length]; exact hcL) hcc hcl hprev hfirst
@@ -841,7 +870,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
             rw [e]; exact ⟨m1, m2, m3⟩)
         (fol_tl hnet hgo1 hl hb hx.hlk hx.hlc hm.2.2.1 (.inl hty) hm.2.2.2.1 hle hpt hcc).1
         (fol_tl hnet hgo1 hl hb hx.hlk hx.hlc hm.2.2.1 (.inl hty) hm.2.2.2.1 hle hpt hcc).2
-        (with_sorted _ _ hb.tlSorted) hpcf (fun a => by rw [hpms]; exact lset_minus_mem)
+        (with_sorted _ _ hb.tlSorted) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem)
       rw [hpr] at hok
       exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
     · exact hstoreB m hm hty hft hpt hpr hpc0 hprv ⟨d, e, hed, hen, hncf, hbef, hidx, hile, hpl⟩ hcmv
@@ -855,7 +884,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
     have hin' : i ≠ n := fun h => by subst h; rw [d1] at hti; omega
     have hm' := inMemory_nl_eq n hc go!"recv" (hbe ▸ hbyE) .follower (by decide) r₁.p.term (W64 0)
       r₁.p.commit [] (fun h => by cases h)
-    obtain ⟨p, hpm, hpcf, hpms, hod⟩ := onDisk_adoptX n hc r₁.p.term r₁.p.commit x (S1.role.set n.val (roleOf .follower))
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_adoptX n hc r₁.p.term r₁.p.commit x (S1.role.set n.val (roleOf .follower))
       S1.leaders S1.ledLog S1.chain S1.termLen S1.viol hpt.symm (by rw [d1, hpt]; exact hlt)
       ⟨i, hin', by rw [hpt]; exact hti⟩ (by rw [hpc, d4]) (get!_set_self _ hn3)
     have hok := readyOk_plain hx (vo := none) (M := S1.msgs) (Vs := S1.votes) (p := p)
@@ -864,7 +893,7 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
       (.inr ⟨by rw [hpt]; exact hlt, hpv⟩) (fun f hf => hf)
       (fun f hf hn => absurd hf hn) (fun y hy => hy) (fun y hy hn => absurd hy hn)
       (fun h => absurd rfl h) hpm (fun h => absurd (h.symm.trans hpr) (by decide))
-      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem)
+      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem) (fun f hf hn => absurd hf hn) (fun y hy hn => absurd hy hn)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recvX _ _ _ _ _ _ _ _ _ hpend) hod) hok
 
@@ -961,7 +990,7 @@ theorem ready_storeB {V : Fin R.N → NodeView} {net : List Msg}
     rw [d4]; rcases hcmv with h | h
     · rw [h]; exact Int.le_refl _
     · exact Int.le_of_lt h.1
-  obtain ⟨p, hpm, hpcf, hpms, hod⟩ := onDisk_fstore n hc r₁.p.term r₁.p.vote r₁.p.commit m e (m.entries.drop (d + 1))
+  obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_fstore n hc r₁.p.term r₁.p.vote r₁.p.commit m e (m.entries.drop (d + 1))
     (S1.role.set n.val (roleOf .follower)) S1.leaders S1.ledLog S1.chain S1.termLen S1.viol eqb hty
     hpt.symm (by rw [hpt]; exact hle) ⟨i, hin', by rw [hpt]; exact hti⟩ hv (get!_set_self _ hn3) hsd hprev
     (by omega) (by omega)
@@ -1101,7 +1130,7 @@ theorem ready_storeB {V : Fin R.N → NodeView} {net : List Msg}
         · exact absurd h hn
         · subst h
           exact ⟨rfl, rfl, ⟨i, by show nameOf m.src = _; rw [hsi]⟩, rfl, .inl ⟨rfl, Int.le_refl _⟩⟩)
-      hpm f1 f2 f3 f4 f5 f6 f7 (.inr ⟨rfl, hhas, hcmono⟩) hconf hFT.1 hFT.2 (with_sorted _ _ hb.tlSorted) hpcf (fun a => by rw [hpms, if_pos hlt]; exact lset_minus_mem)
+      hpm f1 f2 f3 f4 f5 f6 f7 (.inr ⟨rfl, hhas, hcmono⟩) hconf hFT.1 hFT.2 (with_sorted _ _ hb.tlSorted) hpcf (fun a => by rw [hpms, if_pos hlt]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
   · rw [if_neg hlt, if_neg (fun h => hlt h.1), if_neg hlt] at hod
@@ -1121,7 +1150,7 @@ theorem ready_storeB {V : Fin R.N → NodeView} {net : List Msg}
           have := hle; rw [← hpt] at this; omega)
       (fun q hq => ⟨q, hq, rfl, Int.le_refl _⟩) hgo1.2.2.2.2.1 hgo1.2.2.2.2.2.1
       (.inr ⟨rfl, hhas, hcmono⟩) hconf (fun _ => Int.le_refl _) (fun _ h => absurd h (Int.lt_irrefl _))
-      hb.tlSorted hpcf (fun a => by rw [hpms, if_neg hlt]; exact lset_minus_mem)
+      hb.tlSorted hpcf (fun a => by rw [hpms, if_neg hlt]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
 

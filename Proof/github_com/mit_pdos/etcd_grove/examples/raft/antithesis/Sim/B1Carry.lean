@@ -89,7 +89,7 @@ theorem netRcD_toB1 {N : Nat} {S : AntCheck.State} {m : Msg} {i : Fin N} (hi : m
 /-- `NetOkD` gives `NetOk` (sync) given the disk form of the leaders' commits on their messages. -/
 theorem netOkD_toB1 {R : RunCfg} {S : AntCheck.State} {net : List Msg} (hs : R.md.async = false)
     (h : NetOkD R S net) (hlc : LeadCommitMsgOk R.N S net) : NetOk R S net := by
-  obtain ⟨h1, hhb, h3, -, h5, h6, h7⟩ := h
+  obtain ⟨h1, hhb, h3, -, h5, h6, h7, -⟩ := h
   refine ⟨fun m hm => ?_, fun m hm hty j hj hle => (hhb m hm hty j hj).1 hle, h3, hlc, h5, h6, h7⟩
   obtain ⟨hty, ⟨i, hi, -, hti⟩, j, hj, hrc⟩ := h1 m hm
   exact ⟨hty, ⟨i, hi, hti hs⟩, j, hj,
@@ -98,7 +98,7 @@ theorem netOkD_toB1 {R : RunCfg} {S : AntCheck.State} {net : List Msg} (hs : R.m
 /-- `NetOkD` gives `NetOk` (sync) at the state with the commits raised to the in-memory ones. -/
 theorem netOkD_toB1L {R : RunCfg} {S : AntCheck.State} {net : List Msg} (hs : R.md.async = false)
     (hlen : S.commitIndex.length = R.N) (h : NetOkD R S net) : NetOk R (liftC S) net := by
-  obtain ⟨h1, hhb, h3, h4, h5, h6, h7⟩ := h
+  obtain ⟨h1, hhb, h3, h4, h5, h6, h7, -⟩ := h
   refine ⟨fun m hm => ?_, fun m hm hty j hj hle => ?_, h3, fun m hm hty i hi hro hct => ?_, h5, h6, h7⟩
   · obtain ⟨hty, ⟨i, hi, -, hti⟩, j, hj, hrc⟩ := h1 m hm
     exact ⟨hty, ⟨i, hi, hti hs⟩, j, hj,

@@ -292,6 +292,7 @@ theorem SendOk.plainP {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q : 
   cmono := .inl rfl
   hb := hhb
   lcm := hlcm
+  grantV := fun _ h h' => absurd h h'
 
 omit hc hsrv hne in
 /-- `SendOk` of a `send` that adds no fact. -/
@@ -338,6 +339,7 @@ theorem SendOk.readIdx {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q :
   cmono := .inl rfl
   hb := fun h => nomatch hty.symm.trans h
   lcm := fun h => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h)
+  grantV := fun _ h h' => absurd h h'
 
 omit hc hsrv hne in
 /-- A leader's commit index as C3 has it, for `Sendable`'s `RecordedIn` of a request's commit `c` at
@@ -527,7 +529,8 @@ theorem cfg_has (R : RunCfg) (j : Fin R.N) : R.cfg.server.has (nameOf (nodeId j)
 theorem SendOk.ofGrant {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q : Msg} (hsh : Shape R S)
     (hb : BindingOkW R dec S)
     (hty : q.ty = .voteResp) (hsrc : q.src = nodeId n) (hterm : uint.Z q.term ≤ S.currentTerm[n.val]!)
-    (j : Fin R.N) (hj : q.dst = nodeId j) :
+    (j : Fin R.N) (hj : q.dst = nodeId j)
+    (hv : S.votes.contains (VoteRec.mk (nameOf (nodeId n)) (uint.Z q.term) (nameOf q.dst)) = true) :
     SendOk R S n q (lset.add S.msgs (Fact.mk go!"grant" (nameOf (nodeId n)) (nameOf q.dst) (uint.Z q.term) 0 0 0))
       S.confirmed where
   sub := fun _ h => mem_lset_add.mpr (.inl h)
@@ -558,6 +561,10 @@ theorem SendOk.ofGrant {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q :
   cmono := .inl rfl
   hb := fun h => by rw [hty] at h; cases h
   lcm := fun h => by rcases h with h | h <;> rw [hty] at h <;> cases h
+  grantV := fun f hf hn _ => by
+    rcases mem_lset_add.mp hf with h | h
+    · exact absurd h hn
+    · subst h; exact List.contains_iff_mem.mp hv
 
 /-- `SendOk` of a stale acknowledgement (B 577-580): an ack fact at the commit index added. -/
 theorem SendOk.ofStale {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q m : Msg} (hsh : Shape R S)
@@ -596,6 +603,10 @@ theorem SendOk.ofStale {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q m
   cmono := .inl rfl
   hb := fun h => by rw [hty] at h; cases h
   lcm := fun h => by rcases h with h | h <;> rw [hty] at h <;> cases h
+  grantV := fun f hf hn ht => by
+    rcases mem_lset_add.mp hf with h | h
+    · exact absurd h hn
+    · subst h; exact absurd ht grant_ne_ack.symm
 
 /-- `SendOk` of an accepting acknowledgement (B 571-575): its ack fact added, the node's
 confirmation moved to the prefix it matched (`ack_match`), above its acks at its term. -/
@@ -636,7 +647,11 @@ theorem SendOk.ofAck {R : RunCfg} {dec : CCDec} {S : State} {net : List Msg} {G 
        · subst h; show uint.Z m.term ≤ _; omega
      cmono := ?_
      hb := fun h => by rw [hty] at h; cases h
-     lcm := fun h => by rcases h with h | h <;> rw [hty] at h <;> cases h }
+     lcm := fun h => by rcases h with h | h <;> rw [hty] at h <;> cases h
+     grantV := fun f hf hn ht => by
+       rcases mem_lset_add.mp hf with h | h
+       · exact absurd h hn
+       · subst h; exact absurd ht grant_ne_ack.symm }
   · intro f hf hn
     rcases mem_lset_add.mp hf with h | h
     · exact absurd h hn
@@ -822,7 +837,7 @@ theorem antSim_send_in (msk : SimMask) (hmsk : msk ≤ mskB1) :
       rw [hvn, hterm] at hv0
       have hv := List.contains_iff_mem.mpr hv0
       exact ⟨_, _, send_grant_eq n q _ hc hsrv hne' hty h1 hrej hv,
-        SendOk.ofGrant hsh (BindingOk.toW hb) hty h1 (by omega) j hj⟩
+        SendOk.ofGrant hsh (BindingOk.toW hb) hty h1 (by omega) j hj hv⟩
     · exact ⟨_, _, send_voteRej_eq n q _ hc hsrv hne' hty h1 hrej,
         SendOk.plain hsh (BindingOk.toW hb) (hlcm := fun h _ _ => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h)) (hhb := fun h => nomatch hty.symm.trans h) (.inr (.inl hty)) ⟨h1, by omega⟩ ⟨j, hj⟩
           (fun h => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h))

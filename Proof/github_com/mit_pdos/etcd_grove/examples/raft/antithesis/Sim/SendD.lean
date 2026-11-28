@@ -112,7 +112,7 @@ theorem sendD_step {R : RunCfg} {dec : CCDec} {S1 : State} {net : List Msg} {G :
       rw [hvn, hterm] at hv0
       have hv := List.contains_iff_mem.mpr hv0
       exact ⟨_, _, send_grant_eq n q _ hc hsrv hne' hty h1 hrej hv,
-        SendOk.ofGrant hsh hb hty h1 (by omega) j hj⟩
+        SendOk.ofGrant hsh hb hty h1 (by omega) j hj hv⟩
     · exact ⟨_, _, send_voteRej_eq n q _ hc hsrv hne' hty h1 hrej,
         SendOk.plain hsh hb (hlcm := fun h _ _ => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h)) (hhb := fun h => nomatch hty.symm.trans h) (.inr (.inl hty)) ⟨h1, by omega⟩ ⟨j, hj⟩
           (fun h => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h))
@@ -329,6 +329,22 @@ theorem AckInX.sendS {N : Nat} {S : State} {n k j : Fin N} {M : List Fact} {C : 
   obtain ⟨a, ha, h1, h2, h3, h4, h5, h6⟩ := h
   exact ⟨a, hsub a ha, h1, h2, h3, h4, h5, fun hj => AckOut.sendS hn (fun _ => h6 hj)⟩
 
+/-- The F4 restart facts after clearing node `n`'s undo record (the facts and votes kept). -/
+theorem UndoRevD.clear {R : RunCfg} {S : State} {n : Fin R.N} {C : List Confirmed}
+    (hn : n.val < S.undo.length) (h : UndoRevD R.N S) : UndoRevD R.N (sendS S n.val S.msgs C) := by
+  obtain ⟨hr1, hr2, hr3⟩ := h
+  have hge := effTerm_sendS_ge (M := S.msgs) (C := C) hn
+  refine ⟨fun j u hu hm => ?_, fun r hr i hci hne => Int.le_trans (hr2 r hr i hci hne) (hge i.val),
+    fun f hf ht i hd hne => Int.le_trans (hr3 f hf ht i hd hne) (hge i.val)⟩
+  obtain ⟨-, hu'⟩ := sendS_undo_some hn hu
+  obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := hr1 j u hu' hm
+  exact ⟨a0, a1, a2, a3.imp id (Or.imp id (fun h i => Int.lt_of_lt_of_le (h i) (hge i.val))), a4, a5, a6, a7⟩
+
+/-- `NetUndoOk` after clearing node `n`'s undo record. -/
+theorem NetUndoOk.clear {N : Nat} {S : State} {net : List Msg} {n : Nat} {M : List Fact} {C : List Confirmed}
+    (hn : n < S.undo.length) (h : NetUndoOk N S net) : NetUndoOk N (sendS S n M C) net :=
+  fun m hm i u hsrc hu hmu => h m hm i u hsrc (sendS_undo_some hn hu).2 hmu
+
 /-- `SendOk` with a leader's request's commit within `MemCommit` (`LeadCommitMsgOkD`: a `-parallel`
 leader's request carries a commit announced but maybe not written) and a new heartbeat's commit
 against its receiver's undo record (`HbCommitOkD`). -/
@@ -370,6 +386,8 @@ structure SendOkD (R : RunCfg) (S : State) (n : Fin R.N) (q : Msg) (M : List Fac
   hbU : q.ty = .heartbeat → ∀ j : Fin R.N, q.dst = nodeId j → ∀ u : Pre, S.undo[j.val]! = some u →
     u.made = false → u.term ≤ uint.Z q.term →
     (u.confirmed.term = uint.Z q.term ∧ uint.Z q.commit ≤ u.confirmed.index) ∨ uint.Z q.commit ≤ u.commit
+  grantV : ∀ f ∈ M, f ∉ S.msgs → f.type = go!"grant" →
+    ({ voter := f.src, term := f.term, cand := f.dst } : VoteRec) ∈ S.votes
 
 /-- `SendOk` of a node with no queued `mem` (`MemCommit` is the disk's commit). -/
 theorem SendOk.toD {R : RunCfg} {S : State} {n : Fin R.N} {q : Msg} {M : List Fact} {C : List Confirmed}
@@ -383,7 +401,7 @@ theorem SendOk.toD {R : RunCfg} {S : State} {n : Fin R.N} {q : Msg} {M : List Fa
     acks := hok.acks, ty := hok.ty, src := hok.src, fwd := hok.fwd, pvo := hok.pvo, dst := hok.dst,
     req := hok.req, vote := hok.vote, grant := hok.grant, ack := hok.ack, ackt := hok.ackt,
     cmono := hok.cmono, hb := hok.hb,
-    lcm := fun a b c => ⟨_, memCommit_nil hq, hok.lcm a b c⟩, hbU := hbU }
+    lcm := fun a b c => ⟨_, memCommit_nil hq, hok.lcm a b c⟩, hbU := hbU, grantV := hok.grantV }
 
 /-- **A leader's heartbeat's commit against its receiver's undo record**: its `Match` for the
 receiver is backed by an acknowledgement outside the receiver's unmade write (`LeaderPartD`'s
@@ -400,7 +418,7 @@ theorem hbU_of_leader {R : RunCfg} {S : State} {n : Fin R.N} {v : NodeView} {q :
   intro j hj u hu1 hu2 hut
   have hjn : j ≠ n := fun e => hne (by rw [hj, e])
   obtain ⟨-, -, -, l4, -⟩ := hL hrole
-  obtain ⟨-, -, -, u4, -, -, u7, u8⟩ := hu.2.2 j u hu1 hu2
+  obtain ⟨-, -, -, u4, -, -, u7, u8⟩ := hu.2.2.1 j u hu1 hu2
   have hqZ : uint.Z q.term = uint.Z v.ps.term := by rw [hqt]
   rw [hj] at hmt
   rcases l4 j hjn with h0 | ⟨a, ha, haty, hasrc, -, hat, hai, hout⟩
@@ -463,9 +481,11 @@ the facts it adds are its own. -/
 theorem SendOkD.undoBindOk {R : RunCfg} {S : State} {n : Fin R.N} {q : Msg} {M : List Fact}
     {C : List Confirmed} (hn : n.val < S.undo.length) (hu : UndoBindOk R.N S) (hok : SendOkD R S n q M C) :
     UndoBindOk R.N (sendS S n.val M C) := by
-  obtain ⟨hu1, hu2, hu3⟩ := hu
+  obtain ⟨hu1, hu2, hu3, ⟨hr1, hr2, hr3⟩⟩ := hu
+  have hge := effTerm_sendS_ge (M := M) (C := C) hn
   refine ⟨fun T hT => (hu1 T hT).imp id (fun h i => Int.lt_of_lt_of_le (h i) (effTerm_sendS_ge hn i.val)),
-    fun j => ?_, fun j u hu hm => ?_⟩
+    fun j => ?_, fun j u hu hm => ?_, fun j u hu hm => ?_,
+    fun r hr i hci hne => Int.le_trans (hr2 r hr i hci hne) (hge i.val), fun f hf ht i hd hne => ?_⟩
   · have mono : ∀ (x : Confirmed), (x.index = 0 ∨ S.ledLog.has x.term = true ∨
         ∀ i : Fin R.N, x.term < S.effTerm i.val) →
         (x.index = 0 ∨ S.ledLog.has x.term = true ∨
@@ -489,6 +509,14 @@ theorem SendOkD.undoBindOk {R : RunCfg} {S : State} {n : Fin R.N} {q : Msg} {M :
       · exact absurd (nodeId_inj (nameOf_inj ((hok.new a ha hm).2.1.symm.trans hsa))).symm hjn'
     exact ⟨u1, u2, u3, u4, u5, u6, fun a ha hn' ht hs => u7 a (hold a ha hn' ht hs) hn' ht hs,
       fun a ha hn' ht hs => u8 a (hold a ha hn' ht hs) hn' ht hs⟩
+  · obtain ⟨-, hu'⟩ := sendS_undo_some hn hu
+    obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := hr1 j u hu' hm
+    refine ⟨a0, a1, a2, a3.imp id (Or.imp id (fun h i => Int.lt_of_lt_of_le (h i) (hge i.val))), a4, a5,
+      a6, a7⟩
+  · by_cases hm : f ∈ S.msgs
+    · exact Int.le_trans (hr3 f hm ht i hd hne) (hge i.val)
+    · have hv := hok.grantV f hf hm ht
+      exact Int.le_trans (hr2 _ hv i hd hne) (hge i.val)
 
 /-- A node part after a `send` (`NodeOk.send` over `NodeOkD`): one unreported message fewer (`p`), the
 undo record `u` and `made` `b` the caller's (cleared for the sender). -/
@@ -553,7 +581,7 @@ theorem SendOkD.netOkD {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → N
   have hge := effTerm_sendS_ge (M := M) (C := C) hn
   have hb14 : ConfirmedOk R.N S := hb.2.2.2.2.2.2.2.2.2.2.2.2.2.1
   refine ⟨fun m hm => ?_, fun m hm hty j hdst => ?_, fun m hm => ?_, fun m hm hty i hsrc hro hct => ?_,
-    fun m hm => ?_, fun m hm => ?_, fun m hm => ?_⟩
+    fun m hm => ?_, fun m hm => ?_, fun m hm => ?_, fun m hm i u hsrc hu hmu => ?_⟩
   · rcases List.mem_append.mp hm with hm | hm
     · obtain ⟨hty, ⟨i, hsrc, h2, h3⟩, j, hdst, hj⟩ := hnet.1 m hm
       refine ⟨hty, ⟨i, hsrc, h2.imp id (fun ⟨k, hk⟩ => ⟨k, Int.le_trans hk (hge k.val)⟩), h3⟩, j, hdst,
@@ -625,8 +653,20 @@ theorem SendOkD.netOkD {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → N
     · exact hnet.2.2.2.2.2.1 m hm
     · rw [List.mem_singleton] at hm; subst hm; exact hok.pvo
   · rcases List.mem_append.mp hm with hm | hm
-    · exact hnet.2.2.2.2.2.2 m hm
+    · exact hnet.2.2.2.2.2.2.1 m hm
     · rw [List.mem_singleton] at hm; subst hm; exact hnum
+  · obtain ⟨hin, hu'⟩ := sendS_undo_some hn hu
+    rcases List.mem_append.mp hm with hm | hm
+    · exact hnet.2.2.2.2.2.2.2 m hm i u hsrc hu' hmu
+    · rw [List.mem_singleton] at hm
+      subst hm
+      by_cases hri : m.ty = .readIndex
+      · right
+        obtain ⟨h0, -⟩ := hok.fwd hri
+        have hz0 : uint.Z m.term = 0 := by rw [h0]; rfl
+        obtain ⟨-, ⟨d, -, hpt, -⟩⟩ := (hno i).2.2.2.1.2 u hu'
+        rw [hz0, hpt]; word
+      · exact absurd (nodeId_inj (hsrc.symm.trans (hok.src hri).1)) (fun e => hin (by rw [e]))
 
 /-- **The relation after a `send`, B2** (`send_rel` over `AntSimD`). -/
 theorem send_relD {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → NodeView} {net : List Msg}
@@ -758,6 +798,7 @@ theorem SendOkD.ofReq {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q : 
   hb := hhb
   lcm := fun _ _ _ => hlcm
   hbU := hbU
+  grantV := fun _ h h' => absurd h h'
 
 /-- **`send` (sync, unbatched) over `AntSimD`**, for the runs a mask below `mskB2` admits: after the
 node's write (no queued `mem`), or a `-parallel` leader's request before it. -/
@@ -824,7 +865,7 @@ theorem antSim_sendD_in (msk : SimMask) (hmsk : msk ≤ mskB2) :
       { sub := hok.sub, new := hok.new, clen := hok.clen, cother := hok.cother, conf := hok.conf,
         acks := hok.acks, ty := hok.ty, src := hok.src, fwd := hok.fwd, pvo := hok.pvo, dst := hok.dst,
         req := hok.req, vote := hok.vote, grant := hok.grant, ack := hok.ack, ackt := hok.ackt,
-        cmono := hok.cmono, hb := hok.hb, lcm := hok.lcm }
+        cmono := hok.cmono, hb := hok.hb, lcm := hok.lcm, grantV := hok.grantV }
     have hqn : S1.queue[n.val]! = [] := by rw [d5, hm]; rfl
     exact ⟨M, C, hst, hok'.toD hqn hbU, .inr (by rw [d1.1, hd]; rfl)⟩
   · -- a `-parallel` leader's request before its write

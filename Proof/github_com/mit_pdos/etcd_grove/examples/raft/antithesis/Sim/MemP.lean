@@ -72,7 +72,7 @@ theorem memP_step {msk : SimMask} (hmsk : msk ≤ mskB2) {Adm : List EntryM → 
     rw [step_evMem n hc, mem_of _ _ _ _ _ _ _ _ _ hev hok1, ← hit]; rfl
   have hnode := memNode_lead hmsk hin hs1 hok hx ha hpar hm hpar0 htold hr hrl hlog hec hcw hq0 hpfx
     (memLead_term hx hrl1) hlt (hLP _ (S1.i + 1)) (memLead_qs hx hrl1 hpar0) (hMC _ (S1.i + 1))
-  obtain ⟨hrel, hgo2⟩ := mem_relD hs1 hgo1 hok (by rw [← hit]; rfl) ha hnode
+  obtain ⟨hrel, hgo2⟩ := mem_relD hs1 hgo1 hok (by rw [← hit]; rfl) ha hpar hnode
   have hv2 : (memQ S1 r n.val (MemRec.item (nodeId n) (rd.memRec (V n))) (S1.i + 1)).viol = [] := by
     show r.viol = []; rw [hok.hviol]; exact hs1.2.1.1.1
   exact ⟨_, Prefix.snoc hp hgc hstep (violated_nil hv2 hl hgo2), hrel, hgo2⟩
@@ -137,7 +137,7 @@ theorem antSim_memP_in : antSim_memP_in.stmt := by
   | adoptX _ _ _ _ _ _ _ _ hr' => cases hrl1.symm.trans hr'
   | win src rej mt hvc hsrc hq hlm hL hents hpc =>
     obtain ⟨r, hev, hok1, hok, hrll, hplog, hmo, hct, hT0, hpt⟩ :=
-      memOk_win hs1 hx hnormF src rej mt hvc hsrc hq hlm hL hents hpc
+      memOk_win hs1 hx R.hKpar hnormF src rej mt hvc hsrc hq hlm hL hents hpc
     have hok' : MemOk R dec S1 V G n r (uint.Z rd.commit) := by rw [hC]; exact hok
     have hlog : (V n).ps.log <+: r₁.p.log := ⟨_, hplog.symm⟩
     refine hfin (.inr (.inr (.inr (.inl (by rw [hents]; exact List.cons_ne_nil _ _))))) (hev_of hev) hok1

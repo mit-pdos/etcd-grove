@@ -177,7 +177,7 @@ theorem wr_lstore (hs : AntSimD R dec S V net xnet) (hgo : GlobalOk R S net G) (
     rw [hfull]; unfold logOf; rw [List.map_append]; exact List.prefix_append _ _
   have hch : S.chain.take (uint.Z m.commit).toNat = (logOf (V n).r.full).take (uint.Z m.commit).toNat := by
     rw [rr_take_prefix hpfx hcd, hcm, (hb3 n).2, hx.hlog]
-  obtain ⟨p, hpm, hpc, hpms, hod⟩ := onDisk_lstore n hc m.byE m.term m.vote m.commit e es'
+  obtain ⟨p, hpm, hpc, hpms, hpvs, hod⟩ := onDisk_lstore n hc m.byE m.term m.vote m.commit e es'
     (MemRec.item (nodeId n) m).m S.role S.leaders S.ledLog S.chain S.termLen S.viol (logOf (V n).r.full) eqb
     hx.hT.symm hx.hV.symm hx.hro (by rw [hx.hlog, logOf_length]; exact hf) hll hsend hcm
     (by rw [hL1, hx.hlog]; exact heqb)
@@ -215,6 +215,7 @@ theorem wr_lstore (hs : AntSimD R dec S V net xnet) (hgo : GlobalOk R S net G) (
     pre := hpm
     pconf := hpc
     pmsgs := fun a => by rw [hpms]; exact lset_minus_mem
+    pvotes := fun y hy => by rw [hpvs] at hy; exact (lset_minus_mem.mp hy).2 (lset_minus_mem.mp hy).1
     msub := fun f hf => mem_lset_add.mpr (.inl hf)
     mnew := fun f hf hn => by
       rcases mem_lset_add.mp hf with h | h
@@ -267,7 +268,7 @@ theorem wr_lsame (hs : AntSimD R dec S V net xnet) (hgo : GlobalOk R S net G)
       (lg := (V n).r.full) (T := uint.Z m.term) (p := 0) (pt := 0) (es := []) (c := 0)
       (by rw [hmt]; exact lp1) hll (by unfold termAt; simp) (Nat.zero_le _) rfl (.inl rfl)
     exact h
-  obtain ⟨p, hpm, hpc, hpms, hod⟩ := onDisk_lsame n hc m.byE m.term m.vote m.commit
+  obtain ⟨p, hpm, hpc, hpms, hpvs, hod⟩ := onDisk_lsame n hc m.byE m.term m.vote m.commit
     (MemRec.item (nodeId n) m).m S.role S.leaders S.ledLog S.chain S.termLen S.viol
     hx.hT.symm hx.hV.symm hx.hro hsend hcm
   have hT := hx.hT
@@ -290,6 +291,7 @@ theorem wr_lsame (hs : AntSimD R dec S V net xnet) (hgo : GlobalOk R S net G)
     pre := hpm
     pconf := hpc
     pmsgs := fun a => by rw [hpms]; exact lset_minus_mem
+    pvotes := fun y hy => by rw [hpvs] at hy; exact (lset_minus_mem.mp hy).2 (lset_minus_mem.mp hy).1
     msub := fun f hf => hf
     mnew := fun f hf hn => absurd hf hn
     cmono := .inl rfl
@@ -405,7 +407,7 @@ theorem wr_lcommit (hs : AntSimD R dec S V net xnet) (hgo : GlobalOk R S net G) 
     rw [hlogG]
     exact lc_ok (L := G.committed) hl hgo.2.2.2.1 (by rw [← uZ_toNat_nat]; exact hyG) rfl hT1 q hq
       (by rw [hy]; exact hgt)
-  obtain ⟨p, hpm, hpc, hpms, hod⟩ := onDisk_lcommit n hc m.byE m.term m.vote m.commit
+  obtain ⟨p, hpm, hpc, hpms, hpvs, hod⟩ := onDisk_lcommit n hc m.byE m.term m.vote m.commit
     (MemRec.item (nodeId n) m).m S.role S.leaders S.ledLog S.chain S.termLen S.viol
     hx.hT.symm hx.hV.symm hx.hro hsend hcmi (by rw [hlogn, logOf_length]; exact hcL) hcbc hcs' hlc
     (fun _ => hchT)
@@ -431,6 +433,7 @@ theorem wr_lcommit (hs : AntSimD R dec S V net xnet) (hgo : GlobalOk R S net G) 
     pre := hpm
     pconf := hpc
     pmsgs := fun a => by rw [hpms]; exact lset_minus_mem
+    pvotes := fun y hy => by rw [hpvs] at hy; exact (lset_minus_mem.mp hy).2 (lset_minus_mem.mp hy).1
     msub := fun f hf => hf
     mnew := fun f hf hn => absurd hf hn
     cmono := .inl rfl
