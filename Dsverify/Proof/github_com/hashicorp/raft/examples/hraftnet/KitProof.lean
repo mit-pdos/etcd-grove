@@ -38,6 +38,32 @@ local notation "kpkg" => pkg_id.github_com.hashicorp.raft.examples.hraftnet
 
 set_option goose.wp.extras true
 
+/-- `W64` is injective below `2 ^ 63`. -/
+theorem W64_nat_inj {a b : Nat} (ha : a < 2 ^ 63) (hb : b < 2 ^ 63)
+    (h : (W64 (a : Int) : w64) = W64 (b : Int)) : a = b := by
+  have h1 : uint.Z (W64 (a : Int)) = a := by word
+  have h2 : uint.Z (W64 (b : Int)) = b := by word
+  rw [h] at h1
+  omega
+
+/-- **Go keeps a pending append's input**: `pendG` is injective on pending puts whose `At` is below
+`2 ^ 63` (a put's input is its element's, `put_inj`). -/
+theorem pendG_list_inj : ∀ (P P' : List PendA), (∀ x ∈ P, x.1.1.1 = true ∧ x.2 < 2 ^ 63) →
+    (∀ x ∈ P', x.1.1.1 = true ∧ x.2 < 2 ^ 63) → P.map pendG = P'.map pendG → P = P'
+  | [], [], _, _, _ => rfl
+  | [], _ :: _, _, _, h => by simp at h
+  | _ :: _, [], _, _, h => by simp at h
+  | x :: P, y :: P', hP, hP', h => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    obtain ⟨hxy, hr⟩ := h
+    have hx := hP x List.mem_cons_self
+    have hy := hP' y List.mem_cons_self
+    simp only [pendG, pend.mk.injEq] at hxy
+    have h1 : x.1 = y.1 := put_inj hx.1 hy.1 hxy.1
+    have h2 : x.2 = y.2 := W64_nat_inj hx.2 hy.2 hxy.2
+    rw [Prod.ext h1 h2, pendG_list_inj P P' (fun z hz => hP z (List.mem_cons_of_mem _ hz))
+      (fun z hz => hP' z (List.mem_cons_of_mem _ hz)) hr]
+
 theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
   wp_start
   wp_auto
@@ -116,15 +142,42 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
   isplitr
   · ipureintro; nofun
   isplitr
-  · -- Equal: always false
+  · -- Equal: exact (the Go state determines the set, `Sim`)
     unfold equalSpec
     iintro %k %j %v %w %s %t
     iintro !> %Φ' Hpre HΦ'
-    wp_auto
-    iapply HΦ'
+    simp only [regS]
     icases Hpre with ⟨H1, H2⟩
-    iframe
-    ipureintro; nofun
+    unfold regRep
+    icases H1 with ⟨%lsl, %psl, %L, %P, %Hr, #Hl, #Hp⟩
+    icases H2 with ⟨%lsl', %psl', %L', %P', %Hr', #Hl', #Hp'⟩
+    obtain ⟨rfl, hsim, hinv⟩ := Hr
+    obtain ⟨rfl, hsim', hinv'⟩ := Hr'
+    ihave %HlL := ownSlice_len _ _ _ $$ Hl
+    ihave %HlL' := ownSlice_len _ _ _ $$ Hl'
+    wp_auto
+    wp_apply (wp_equal lsl psl lsl' psl' L L' (P.map pendG) (P'.map pendG)) as %b %Hb
+    · iframe #
+    iapply HΦ'
+    isplitr
+    · iexists lsl, psl, L, P
+      iframe #
+      ipureintro; exact ⟨rfl, hsim, hinv⟩
+    isplitr
+    · iexists lsl', psl', L', P'
+      iframe #
+      ipureintro; exact ⟨rfl, hsim', hinv'⟩
+    ipureintro
+    intro hb
+    obtain ⟨hL, hQ⟩ := Hb hb
+    subst hL
+    have hLb : L.length < 2 ^ 63 := by have := HlL.1; have := HlL.2; word
+    have hP : P = P' := pendG_list_inj P P'
+      (fun x hx => ⟨(hinv.1 x hx).1, by have := (hinv.1 x hx).2; omega⟩)
+      (fun x hx => ⟨(hinv'.1 x hx).1, by have := (hinv'.1 x hx).2; omega⟩) hQ
+    subst hP
+    funext c
+    exact propext ((hsim c).trans (hsim' c).symm)
   ileft
   ipureintro; trivial
 

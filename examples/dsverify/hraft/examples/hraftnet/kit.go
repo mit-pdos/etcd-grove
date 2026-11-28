@@ -250,12 +250,31 @@ func step(s State, in In, o Out) (bool, State) {
 	return match(s, r)
 }
 
+// equal says whether a and b are the same state: the same list and the same pending appends (each
+// element and At), in the same order.
+func equal(a, b State) bool {
+	if len(a.Log) != len(b.Log) || len(a.Pend) != len(b.Pend) {
+		return false
+	}
+	for i := 0; i < len(a.Log); i++ {
+		if a.Log[i] != b.Log[i] {
+			return false
+		}
+	}
+	for i := 0; i < len(a.Pend); i++ {
+		if a.Pend[i].V != b.Pend[i].V || a.Pend[i].At != b.Pend[i].At {
+			return false
+		}
+	}
+	return true
+}
+
 // Model is the list of appends with pending appends, as a porcupine model: every append takes
 // effect at most once, at the list's end, between its call and its return (one of unknown outcome:
-// at any time after its call, or never), and a read returns the whole list. Its Equal is always
-// false (porcupine then never merges two states it reached; only slower): a state does not
-// determine the executions it stands for (which pending appends are still pending, and where they
-// may still go), so equal states need not be the same model state.
+// at any time after its call, or never), and a read returns the whole list. Its Equal is exact: a
+// state determines the executions it stands for (the list, and the appends still pending with
+// where they may go; a pending append's input is its element's), so two equal states are the same
+// model state, and porcupine merges them.
 func Model() porcupine.Model {
 	return porcupine.Model{
 		Init: func() any { return State{} },
@@ -263,7 +282,7 @@ func Model() porcupine.Model {
 			ok, s := step(state.(State), input.(In), output.(Out))
 			return ok, s
 		},
-		Equal: func(a, b any) bool { return false },
+		Equal: func(a, b any) bool { return equal(a.(State), b.(State)) },
 	}
 }
 

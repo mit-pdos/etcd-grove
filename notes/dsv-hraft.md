@@ -1093,6 +1093,10 @@ the state of one), so the check is over a list of appends, with fresh elements. 
    `TestControlDup` (a store that applies every append twice is caught), `TestControlStale` (reworked: reads of
    the list as after the first append), `TestControlHonest` (the controls' fakes with a correct store are never
    caught); `TestDeployment` requires a read that saw two or more elements (`read-list>1`).
+7. **`Model()`'s `Equal` is exact** (A6): `equal(a, b)` compares the two states' lists and pending appends
+   (element and `At`) index by index, so porcupine merges equal states (the Go state determines the model's set:
+   `Sim` is an equivalence, and a pending put's input is its element's). Proved: `wp_equal` (`ModelGo.lean`),
+   `Model.wp_proof`'s `equalSpec` (`KitProof.lean`, `pendG_list_inj`).
 
 ### The proof (A1-A4)
 

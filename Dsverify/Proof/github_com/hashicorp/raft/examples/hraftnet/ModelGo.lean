@@ -736,6 +736,177 @@ theorem wp_match (lsl psl rsl : GoSlice) (L : List GoString) (P : List PendA) (r
       · ipureintro; rfl
       · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
 
+/-- Two lists of equal length whose elements agree below every index are equal. -/
+theorem list_eq_of_prefix {α : Type} (a b : List α) (hl : a.length = b.length)
+    (h : ∀ j < a.length, a[j]? = b[j]?) : a = b := by
+  apply List.ext_getElem? ; intro j
+  by_cases hj : j < a.length
+  · exact h j hj
+  · rw [List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
+
+/-- `equal(a, b)`: `true` only on states holding the same list and the same pending appends. -/
+theorem wp_equal (lsl psl lsl' psl' : GoSlice) (L L' : List GoString) (Q Q' : List pend) :
+    {{ (lsl ↦*□ L ∗ psl ↦*□ Q ∗ lsl' ↦*□ L' ∗ psl' ↦*□ Q' : IProp GF) }}
+      (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.equal))
+        (Val #(State.mk lsl psl))) (Val #(State.mk lsl' psl')))
+    {{ (b : Bool), RET #b; ⌜b = true → L = L' ∧ Q = Q'⌝ }} := by
+  wp_start as ⟨#Hl, #Hp, #Hl', #Hp'⟩
+  ihave %HlL := ownSlice_len _ _ _ $$ Hl
+  ihave %HlL' := ownSlice_len _ _ _ $$ Hl'
+  ihave %HlQ := ownSlice_len _ _ _ $$ Hp
+  ihave %HlQ' := ownSlice_len _ _ _ $$ Hp'
+  wp_auto
+  iStructNamedPrefix a "a"
+  iStructNamedPrefix b "b"
+  by_cases h1 : lsl.len = lsl'.len
+  · rw [decide_eq_true h1]
+    wp_auto
+    by_cases h2 : psl.len = psl'.len
+    · rw [decide_eq_true h2]
+      wp_auto
+      have hLL : L.length = L'.length := by rw [HlL.1, HlL'.1, h1]
+      have hQQ : Q.length = Q'.length := by rw [HlQ.1, HlQ'.1, h2]
+      -- the list, element by element
+      ihave HI : (∃ (i : w64), "i" ∷ i_ptr ↦ i ∗
+          "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z lsl.len ∧ ∀ j < sint.nat i, L[j]? = L'[j]?⌝ :
+          IProp GF) $$ [i]
+      · iexists W64 0
+        iframe
+        ipureintro
+        exact ⟨by decide, HlL.2, fun j hj => by rw [show sint.nat (W64 0) = 0 from rfl] at hj; omega⟩
+      wp_for HI
+      wp_if_destruct
+      · have hi : sint.Z i < sint.Z lsl.len := by
+          first | exact Hif | exact of_decide_eq_true (go.intoVal_inj Hif)
+        list_elem L (sint.nat i) as x
+        list_elem L' (sint.nat i) as y
+        icases ownSlice_elem_acc (sint.Z i) x lsl DFrac.discard L Hi.1 Hx_lookup $$ Hl with ⟨Hx, -⟩
+        icases ownSlice_elem_acc (sint.Z i) y lsl' DFrac.discard L' Hi.1 Hy_lookup $$ Hl' with ⟨Hy, -⟩
+        have hi' : sint.Z i < sint.Z lsl'.len := by rw [← h1]; exact hi
+        rw [ite_eq_left ⟨Hi.1, hi⟩]
+        wp_auto
+        rw [ite_eq_left ⟨Hi.1, hi'⟩]
+        wp_auto
+        by_cases hxy : x = y
+        · subst hxy
+          rw [decide_eq_true rfl]
+          wp_auto
+          wp_for_post
+          iframe
+          iexists i + W64 1
+          iframe
+          ipureintro
+          refine ⟨by word, by word, fun j hj => ?_⟩
+          rw [show sint.nat (i + W64 1) = sint.nat i + 1 by word] at hj
+          rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | rfl
+          · exact Hi.2.2 j hj
+          · rw [Hx_lookup, Hy_lookup]
+        · rw [decide_eq_false hxy]
+          wp_auto
+          rw [forPostcondition_unseal]; unfold forPostconditionDef
+          iright; iright; iright; ileft
+          iexists #()
+          isplitr
+          · ipureintro; rfl
+          dsimp only
+          wp_auto
+          iapply HΦ
+          ipureintro
+          nofun
+      · have hn : sint.nat i = L.length := by
+          have : ¬ sint.Z i < sint.Z lsl.len := by
+            first | exact Hif | exact fun h => Hif (by rw [decide_eq_true h])
+          rw [HlL.1]; show (sint.Z i).toNat = (sint.Z lsl.len).toNat; congr 1; omega
+        have hL : L = L' := list_eq_of_prefix L L' hLL (fun j hj => Hi.2.2 j (by omega))
+        (try wp_auto)
+        -- the pending appends, element by element
+        ihave HJ : (∃ (i : w64), "i" ∷ i_ptr ↦ i ∗
+            "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z psl.len ∧ ∀ j < sint.nat i, Q[j]? = Q'[j]?⌝ :
+            IProp GF) $$ [i]
+        · iexists W64 0
+          iframe
+          ipureintro
+          exact ⟨by decide, HlQ.2, fun j hj => by rw [show sint.nat (W64 0) = 0 from rfl] at hj; omega⟩
+        wp_for HJ
+        wp_if_destruct
+        · have hi : sint.Z i < sint.Z psl.len := by
+            first | exact Hif | exact of_decide_eq_true (go.intoVal_inj Hif)
+          list_elem Q (sint.nat i) as x
+          list_elem Q' (sint.nat i) as y
+          icases ownSlice_elem_acc (sint.Z i) x psl DFrac.discard Q Hi.1 Hx_lookup $$ Hp with ⟨Hx, -⟩
+          icases ownSlice_elem_acc (sint.Z i) y psl' DFrac.discard Q' Hi.1 Hy_lookup $$ Hp' with ⟨Hy, -⟩
+          have hi' : sint.Z i < sint.Z psl'.len := by rw [← h2]; exact hi
+          iStructNamed Hx
+          iStructNamed Hy
+          rw [ite_eq_left ⟨Hi.1, hi⟩]
+          wp_auto
+          rw [ite_eq_left ⟨Hi.1, hi'⟩]
+          wp_auto
+          by_cases hv : x.V' = y.V'
+          · rw [decide_eq_true hv]
+            wp_auto
+            rw [ite_eq_left ⟨Hi.1, hi⟩]
+            wp_auto
+            rw [ite_eq_left ⟨Hi.1, hi'⟩]
+            wp_auto
+            by_cases ha : x.At' = y.At'
+            · rw [decide_eq_true ha]
+              wp_auto
+              have hxy : x = y := by cases x; cases y; simp only at hv ha; subst hv ha; rfl
+              wp_for_post
+              iframe
+              iexists i + W64 1
+              iframe
+              ipureintro
+              refine ⟨by word, by word, fun j hj => ?_⟩
+              rw [show sint.nat (i + W64 1) = sint.nat i + 1 by word] at hj
+              rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | rfl
+              · exact Hi.2.2 j hj
+              · rw [Hx_lookup, Hy_lookup, hxy]
+            · rw [decide_eq_false ha]
+              wp_auto
+              rw [forPostcondition_unseal]; unfold forPostconditionDef
+              iright; iright; iright; ileft
+              iexists #()
+              isplitr
+              · ipureintro; rfl
+              dsimp only
+              wp_auto
+              iapply HΦ
+              ipureintro
+              nofun
+          · rw [decide_eq_false hv]
+            wp_auto
+            rw [forPostcondition_unseal]; unfold forPostconditionDef
+            iright; iright; iright; ileft
+            iexists #()
+            isplitr
+            · ipureintro; rfl
+            dsimp only
+            wp_auto
+            iapply HΦ
+            ipureintro
+            nofun
+        · have hn : sint.nat i = Q.length := by
+            have : ¬ sint.Z i < sint.Z psl.len := by
+              first | exact Hif | exact fun h => Hif (by rw [decide_eq_true h])
+            rw [HlQ.1]; show (sint.Z i).toNat = (sint.Z psl.len).toNat; congr 1; omega
+          have hQ : Q = Q' := list_eq_of_prefix Q Q' hQQ (fun j hj => Hi.2.2 j (by omega))
+          (try wp_auto)
+          iapply HΦ
+          ipureintro
+          exact fun _ => ⟨hL, hQ⟩
+    · rw [decide_eq_false h2]
+      wp_auto
+      iapply HΦ
+      ipureintro
+      nofun
+  · rw [decide_eq_false h1]
+    wp_auto
+    iapply HΦ
+    ipureintro
+    nofun
+
 end proof
 
 end github_com.hashicorp.raft.examples.hraftnet

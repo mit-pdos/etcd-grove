@@ -145,6 +145,9 @@ noncomputable def match' [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def step [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/hashicorp/raft/examples/hraftnet.step"
 
+noncomputable def equal [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.equal"
+
 noncomputable def Model [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/hashicorp/raft/examples/hraftnet.Model"
 
@@ -1320,14 +1323,89 @@ noncomputable def step.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")) (App (Val (GoInstruction (GoLoad State.ty))) (Var "$res1")))))))))
 
+/-- equal says whether a and b are the same state: the same list and the same pending appends (each
+    element and At), in the same order.
+
+    go: kit.go:255:6 -/
+noncomputable def equal.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "a"
+  (Lam "b"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "b" (App (Val (GoInstruction (GoAlloc State.ty))) (Var "b"))
+  (Let "a" (App (Val (GoInstruction (GoAlloc State.ty))) (Var "a"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType pend.ty)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Pend"))) (Var "a")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType pend.ty)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef pend.ty go!"V"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType pend.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType pend.ty)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Pend"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef pend.ty go!"V"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType pend.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType pend.ty)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Pend"))) (Var "b"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef pend.ty go!"At"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType pend.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType pend.ty)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Pend"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef pend.ty go!"At"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType pend.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType pend.ty)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Pend"))) (Var "b"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Log"))) (Var "a")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Log"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Log"))) (Var "b"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Log"))) (Var "a")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Log"))) (Var "b")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0")))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType pend.ty)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Pend"))) (Var "a")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType pend.ty)]))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType pend.ty)))) (App (Val (GoInstruction (StructFieldRef State.ty go!"Pend"))) (Var "b")))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType pend.ty)]))) (Val #())) (Var "$a0"))))))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
 /-- Model is the list of appends with pending appends, as a porcupine model: every append takes
     effect at most once, at the list's end, between its call and its return (one of unknown outcome:
-    at any time after its call, or never), and a read returns the whole list. Its Equal is always
-    false (porcupine then never merges two states it reached; only slower): a state does not
-    determine the executions it stands for (which pending appends are still pending, and where they
-    may still go), so equal states need not be the same model state.
+    at any time after its call, or never), and a read returns the whole list. Its Equal is exact: a
+    state determines the executions it stands for (the list, and the appends still pending with
+    where they may go; a pending append's input is its element's), so two equal states are the same
+    model state, and porcupine merges them.
 
-    go: kit.go:259:6 -/
+    go: kit.go:278:6 -/
 noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Val #())))
@@ -1384,7 +1462,9 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "b" (App (Val (GoInstruction (GoAlloc go.any))) (Var "b"))
   (Let "a" (App (Val (GoInstruction (GoAlloc go.any))) (Var "a"))
-  (Let "$r0" (Val #false)
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (TypeAssert State.ty))) (App (Val (GoInstruction (GoLoad go.any))) (Var "a")))
+  (Let "$a1" (App (Val (GoInstruction (TypeAssert State.ty))) (App (Val (GoInstruction (GoLoad go.any))) (Var "b")))
+  (App (App (App (Val (GoInstruction (FuncResolve equal []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -1401,7 +1481,7 @@ noncomputable def Model.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- encStr appends s to b, its length (one byte) first; s is shorter than 256 bytes.
 
-    go: kit.go:271:6 -/
+    go: kit.go:290:6 -/
 noncomputable def encStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "s"
@@ -1429,7 +1509,7 @@ noncomputable def encStr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- decStr is the string encStr put at b's start and the rest of b, if b starts with one.
 
-    go: kit.go:277:6 -/
+    go: kit.go:296:6 -/
 noncomputable def decStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -1482,7 +1562,7 @@ noncomputable def decStr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- encLStr appends s to b, its length (8 bytes, little-endian) first.
 
-    go: kit.go:286:6 -/
+    go: kit.go:305:6 -/
 noncomputable def encLStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "s"
@@ -1525,7 +1605,7 @@ noncomputable def encLStr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- decLStr is the string encLStr put at b's start and the rest of b, if b starts with one.
 
-    go: kit.go:295:6 -/
+    go: kit.go:314:6 -/
 noncomputable def decLStr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -1610,7 +1690,7 @@ noncomputable def decLStr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- flag is 1 for true, 0 for false.
 
-    go: kit.go:310:6 -/
+    go: kit.go:329:6 -/
 noncomputable def flag.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "x"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.byte))) (App (Val (GoInstruction (GoZeroVal go.byte))) (Val #())))
@@ -1639,7 +1719,7 @@ noncomputable def flag.impl [GooseExts] [GoGlobalContext] : val :=
     and found flags, then V (its length in 8 bytes: a read's list may be long). An append's input is
     decoded only with an 8-byte element and way 0 (newGen makes no other).
 
-    go: kit.go:321:6 -/
+    go: kit.go:340:6 -/
 noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec.ty))) (Val #())))
@@ -1890,7 +1970,7 @@ noncomputable def Codec.impl [GooseExts] [GoGlobalContext] : val :=
     that occurs twice in a list was applied twice), or a read in a random way. (A client index past
     nc, which remote.Check never passes, shares the counter of c mod nc.)
 
-    go: kit.go:365:6 -/
+    go: kit.go:384:6 -/
 noncomputable def newGen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "nc"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.any]))))) (Val #())))
@@ -1964,7 +2044,7 @@ noncomputable def newGen.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- attempt is AttemptMs as a duration.
 
-    go: kit.go:381:6 -/
+    go: kit.go:400:6 -/
 noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -1981,7 +2061,7 @@ noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
     checks NC clients' operations, a random 1 to MaxOps each (remote.Check panics if porcupine
     rejects the history).
 
-    go: kit.go:390:6 -/
+    go: kit.go:409:6 -/
 noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
@@ -2005,7 +2085,7 @@ noncomputable def Orch.impl [GooseExts] [GoGlobalContext] : val :=
 /-- chooseOps is the number of operations each client makes: 1 to MaxOps, at random (as n0 and
     raft's options are: the theorem covers every number drawn).
 
-    go: kit.go:399:6 -/
+    go: kit.go:418:6 -/
 noncomputable def chooseOps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -2022,7 +2102,7 @@ noncomputable def chooseOps.impl [GooseExts] [GoGlobalContext] : val :=
 /-- remoteCheck checks NC clients' operations, ops each: remote.Check panics if porcupine rejects
     the history (it runs to completion, with no timeout).
 
-    go: kit.go:405:6 -/
+    go: kit.go:424:6 -/
 noncomputable def remoteCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ops"
   (Seq (App (Val exceptionDo)
@@ -2040,7 +2120,7 @@ noncomputable def remoteCheck.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- The admin's requests (API methods), by kind.
 
-    go: kit.go:410:6 -/
+    go: kit.go:429:6 -/
 noncomputable def adminMethods.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
@@ -2067,7 +2147,7 @@ noncomputable def adminMethods.impl [GooseExts] [GoGlobalContext] : val :=
     removed server keeps running and may be added again. Every request waits for its answer
     (APITimeoutMs at most); its outcome does not matter.
 
-    go: kit.go:422:6 -/
+    go: kit.go:441:6 -/
 noncomputable def admin.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
@@ -2139,7 +2219,7 @@ noncomputable def admin.impl [GooseExts] [GoGlobalContext] : val :=
 /-- adminTarget is the server the admin asks: a random server j, or, one time in two, the leader j
     names (its Status), if it names one of the servers.
 
-    go: kit.go:440:6 -/
+    go: kit.go:459:6 -/
 noncomputable def adminTarget.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "conns"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -2224,7 +2304,7 @@ noncomputable def adminTarget.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- serverConns is a connection to every server's API (index id-1).
 
-    go: kit.go:463:6 -/
+    go: kit.go:482:6 -/
 noncomputable def serverConns.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.ty))))) (Val #())))
@@ -2259,7 +2339,7 @@ noncomputable def serverConns.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- apiTimeout is how long a call to a server's API waits for its answer.
 
-    go: kit.go:472:6 -/
+    go: kit.go:491:6 -/
 noncomputable def apiTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
@@ -2274,7 +2354,7 @@ noncomputable def apiTimeout.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- opID is the 8-byte id of client c's operation seq: c in the top byte, seq below.
 
-    go: kit.go:486:6 -/
+    go: kit.go:505:6 -/
 noncomputable def opID.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "seq"
@@ -2317,7 +2397,7 @@ noncomputable def opID.impl [GooseExts] [GoGlobalContext] : val :=
 /-- command is the log command of client c's operation seq on input x (package service's format):
     a put with its value, or a get.
 
-    go: kit.go:497:6 -/
+    go: kit.go:516:6 -/
 noncomputable def command.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "seq"
@@ -2362,7 +2442,7 @@ noncomputable def command.impl [GooseExts] [GoGlobalContext] : val :=
     is an Apply: final when done (the FSM's answer) or unknown; a read outside the log is final
     when answered; a call that was sent but got no answer is final and unknown.
 
-    go: kit.go:508:15 -/
+    go: kit.go:527:15 -/
 noncomputable def Sys.«try».impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "j"
@@ -2553,7 +2633,7 @@ noncomputable def Sys.«try».impl [GooseExts] [GoGlobalContext] : val :=
 /-- op is the client's operation x: tried at the servers in turn, starting at the one that took the
     last operation, at most Tries times, RetryMs apart; unknown if no server took it.
 
-    go: kit.go:545:15 -/
+    go: kit.go:564:15 -/
 noncomputable def Sys.op.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "x"
@@ -2628,7 +2708,7 @@ noncomputable def Sys.op.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Client is client machine c's program: remote.ServeClient whose client is a fresh Sys (its first
     server at random) and whose operation is op. It never returns.
 
-    go: kit.go:561:6 -/
+    go: kit.go:580:6 -/
 noncomputable def Client.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Seq (App (Val exceptionDo)
@@ -14182,6 +14262,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   split8_unfold : FuncUnfold split8 [] split8.impl
   match_unfold : FuncUnfold match' [] «match».impl
   step_unfold : FuncUnfold step [] step.impl
+  equal_unfold : FuncUnfold equal [] equal.impl
   Model_unfold : FuncUnfold Model [] Model.impl
   encStr_unfold : FuncUnfold encStr [] encStr.impl
   decStr_unfold : FuncUnfold decStr [] decStr.impl
@@ -14364,6 +14445,7 @@ attribute [instance] Assumptions.In_instance
   Assumptions.split8_unfold
   Assumptions.match_unfold
   Assumptions.step_unfold
+  Assumptions.equal_unfold
   Assumptions.Model_unfold
   Assumptions.encStr_unfold
   Assumptions.decStr_unfold
