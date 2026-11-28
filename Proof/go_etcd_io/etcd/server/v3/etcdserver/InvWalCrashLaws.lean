@@ -196,7 +196,10 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   imod Hwal $$ %Hs %n Hr Hsy with ⟨Hr, %j, %Hj, HΦ⟩
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
-  ihave HΦ := HΦ $$ %σ'' %hrd
+  -- (row 3's F1, 2026-11-28) the crash prefix's commit-le, from the reads (`histReadsK_commitLe`)
+  have hrd2 : walRead (Hs.take j) = some σ'' ∧ walCommitLeFrom walFresh (Hs.take j) :=
+    ⟨hrd, walCommitLeFrom_take (histReadsK_commitLe Hrk) j⟩
+  ihave HΦ := HΦ $$ %σ'' %hrd2
   have hrf : walReadFacts σ'' :=
     walReadFacts_of_read hrd (walIdxLe_take Hhr.1 j) (Hhr.2 j hnj hjl)
   -- the image's certificate

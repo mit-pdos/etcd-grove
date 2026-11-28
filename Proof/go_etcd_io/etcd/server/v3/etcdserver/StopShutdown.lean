@@ -701,11 +701,14 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave Hrst : raftState C.rn.node.cl C.rn.id S $$ [Hrst]
   · rw [← hγ]; iexact Hrst
   -- (wal-link L3) the WAL's files at its directory, (P2) the data directory's dedicated one (`srvFiles`' form)
+  -- (P8, 2026-11-25) as the image takes them (`srvFilesC`: the WAL's files without the synced mark)
+  icases walFiles_walFilesC _ _ _ _ _ $$ Hw with ⟨%Hsw, Hw⟩
   ihave Hw : iprop(∃ (a : WalA GF) (cid : w64), ⌜a.dir = srvWalDirOf dd⌝ ∗
-      walFiles a C.rn.id cid σ true) $$ [Hw]
+      walFilesC a C.rn.id cid σ Hsw true) $$ [Hw]
   · iexists C.rn.wal.h.toWalA, cidw
-    iframe Hw
-    ipureintro; exact hwd
+    isplitr
+    · ipureintro; exact hwd
+    iexact Hw
   -- the backend's file
   iunfold srvDataDir at Hdd
   icases Hdd with ⟨#Hdd1, -⟩
@@ -717,6 +720,9 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   -- (S5) the closed backend's inode, at the claim on the backend path: the file there
   ihave Hfh := backend.bPath_join d.γB.db (config.backendPathOf dd) D $$ [Hpath Hcd]
   · iframe Hpath Hcd
+  -- (row 3, 2026-11-28) the files at their history
+  ihave Hfc : srvFilesC dd C.rn.id σ D $$ [Hw Hfh]
+  · iunfold srvFilesC; iexists Hsw; iunfold srvFilesCH; iframe Hw Hfh
   -- the image
   imodintro
   iapply HΦ
@@ -724,7 +730,6 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iexists S, σ, ai, G, D, Membership.simple C.γr.raft.raft.cfg, M
   iunfold srvDiskImageAt
   rw [hρ] at *
-  iunfold srvFiles
   rw [← hγ]
   have h1 := hp.2.2.2.2.2.1
   have h2 := hσ.2.1
@@ -733,7 +738,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave Hσc := wal.stopImage_intro _ S σ ai hσ.1 (by simp at h2; omega) (by simp at h3; omega) hwrf
     $$ [Hσc Hdag]
   · iframe Hσc Hdag
-  iframe Hvac Hrst HA HM Hfh Hconf Hw Hσc
+  iframe Hvac Hrst HA HM Hfc Hconf Hσc
   isplitr
   · ipureintro; exact ⟨rfl, hc0'⟩
   isplitr

@@ -1,0 +1,240 @@
+# Row 3, corrected: `bootstrap`'s restart contract over the reader (packet for Upamanyu, 2026-11-28)
+
+Session R3-1 (coordinator etcd-grove-03), branch `row3-reader/2026-11-28` off the held crash-restart line
+`etcd-safe-crashrestart-held/2026-11-28` @ `beaf83ccb8`. Rule #8: a statement/axiom change; not landed, not
+queued. Sources: the review `/shared/tmp/trust-review/row3.md`, DELTA-8's
+`notes/axiom-review/bootstrap-crash-eagerfold.md` (branch `etcd-safe-crash-delta-now/2026-11-27`), B2's
+section of `bootstrap-restart-commitle.md` (branch `b2-walcl-p5/2026-11-28`). Lean (`5212560c0d`) is not
+affected: its `walFiles` holds both the reader's and the eager fold's `σ` (DELTA-8's pre fix), so its
+`bootstrap.wp_proofRestart` claims nothing of a WAL whose folds differ. The packet is for the crash line,
+whose pre `srvFilesC`/`walFilesC` keeps only the reader (`walRead (walSrvHist d.H) = some σ`).
+
+## The text: old and new
+
+Old (crash line, `WalApi.lean`; `bootOkR`'s slot, the post of `bootstrapRestartContract`, so of the axiom
+`bootstrap.wp_proofRestart`, and of `bootstrapCrashContract`):
+
+    wal.restartOk cfg id cid w σ :=
+      (∃ h Hs, ⌜h.w = w⌝ ∗ walOpenedH h cfg.DedicatedWALDir' id cid σ Hs true ∗ walPurgeRight h ∗
+         WalFs.walSyncedLb h.dir h.γ.inc |Hs| ∗ ⌜walIdxLe (2^61-1) Hs ∧ walCommitLeFrom walFresh Hs⌝) ∗
+      ⌜walReadFacts σ⌝
+    walOpenedH h dir id cid σ Hs := walOpen h 1 ∗ walHistH h Hs ∗ ⌜walFoldChkFrom walFresh Hs = some σ⌝ ∗ …
+
+New:
+
+    srvFilesC dd id σ Hs D      -- the files' history named: walFilesC's d has walSrvHist d.H = Hs
+    bootstrapRestartContract … := □ ∀ σ Hs i L D M, ⌜… walReadFacts σ⌝ -∗ … -∗
+      {{ … srvFilesC cfg.DataDir' id σ Hs D }} bootstrap cfg {{ b err, err ≠ nil ∨ bootOkR … σ Hs … b }}
+    wal.restartOk cfg id cid w σ Hs :=
+      (∃ h, ⌜h.w = w⌝ ∗ walOpen h 1 ∗ walHistH h Hs true ∗ ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗
+         ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗ WalFs.walSyncedLb h.dir h.γ.inc |Hs|) ∗
+      ⌜walReadFacts σ⌝
+
+Directions: (1) post, `walFoldChkFrom walFresh Hs = some σ` → `walRead Hs = some σ` (replaced: the reader
+is what Go computes); (2) post, `walIdxLe (2^61-1) Hs` and `walCommitLeFrom walFresh Hs` **dropped**
+(weaker; neither is checked by `bootstrap`, so neither belongs in its post); (3) post's history is the
+pre's `Hs`, not an existential (stronger, but it is what the proved `WAL.ReadAll.spec` says: "the history
+is not changed"; `walHistH` already fixes `Hs = walSrvHist d.H`). Because the history passes through,
+every fact the caller proved of `Hs` before the restart (index bound, commit-le, the reads at later
+commits) holds after it with no trusted claim. The pre admits the same files as before.
+
+## The Go counterexample to the old text
+
+A follower receives `MsgSnap` at `S` above its saved commit; `raftNode` runs `SaveSnap` (synced,
+`wal.go:1423`) before `Save(hs{commit S})` (`raft.go:266-291`); a kill in between. The files' reader drops
+the record (`ValidSnapshotEntries` keeps records ≤ commit, `wal.go:974`; `walKeep`), the eager fold applies
+it. No `σ` meets both the pre and the old post, and `bootstrap` returns `nil`.
+
+## Evidence that the new text is true of Go
+
+`examples/axiomcx/row3reader/row3reader_test.go` (`cd examples && go test ./axiomcx/row3reader/ -v`, at
+the examples' etcd pin; passes). The writer is a child process that dies by `os.Exit`, no `Close`.
+
+- `TestSnapBeforeSaveCrash`: `Save(commit 5, 1..5)`, `SaveSnapshot(3)`, `SaveSnapshot(10)`, killed.
+  bootstrap's read (`ValidSnapshotEntries` + `Open` + `ReadAll`): base 3, commit 5, entries `[4 5]` =
+  `walRead Hs` (by the definition: filter at commit 5, fold). Eager fold: base 10, no entries.
+- `TestDanglingSnapRevived`: the restarted member (opened as `bootstrap` does) appends `Save(commit 12,
+  6..12)` and is killed again. The read now **keeps** the record at 10: base 10, commit 12, entries
+  `[11 12]`; `walRead` of the extended history gives the same (`walSaveSnap` at 10 > commit 5 empties the
+  entries; `readEnt` skips 6..10). So a dangling record is not gone: a later commit revives it. This is
+  true of Go and harmless (10 was a committed snapshot), but the restart proof must model it (below).
+
+## The index bound
+
+Claim (`walIdxLe (2^61-1) Hs`, `WalHistLemmas.lean:779`): every entry and snapshot record of the history,
+overwritten and dropped ones included, has index ≤ `2^61-1`. Why it holds: every record of the history
+was appended by a `Save` whose batch fits raft's room (`rnFits`/`rnFits_idx`, `InvRaftNode.lean:326`: from
+the node API's `readyFits`, the receipts bound `ReceiptBoundLe (2^60)` past the boot log, `receipt_lt`) or a
+`SaveSnap` whose index is ≤ raft's last (`raftState_lastFits`, `DurableLastFits.lean`, same receipts). The
+lifetime argument is the receipts': fewer than `2^60` receipts cluster-wide bound every index ever assigned.
+
+**It is already proved**, not trusted, everywhere but the restart's post: the crash invariant carries it
+(`HistReadOk`'s first conjunct, kept by `walIdxLe_snoc_save`/`_snap` at each `Save`/`SaveSnap` law, whose
+premises `rnDurK_save.law` gets from `rnFits_idx`). The old post asserted it of the files afresh; the new
+text drops it, and the restart's allocation takes it from the image (`walIdxLe_take` of `HistReadOk`), as a
+fact of the same `Hs`. Nothing about it stays in the trust base. Same for `walCommitLeFrom walFresh Hs`
+(B2's `histReadsK_commitLe` proves it of the invariant's history; `walCommitLeFrom_take` of a crash prefix).
+
+## What downstream needs
+
+What raft's restart needs is unchanged: `σ` with I1-I4 (`walReadFacts`, a premise as today),
+`StorageHolds S σ`, `ViewOk ⟨S, σ.hs, none, l₀⟩ σ` (`viewOk_restart`, from `walReadFacts` only). The
+restart's **durability invariant** is what changes: `rnRestartWal` asks `HistReads σ Hs` (`InvWalCrash.lean`:
+at every commit `c` ≥ the last saved, `walReadAt Hs c = some σ`), which is **false** with a dangling record
+(at `c ≥ 10` the read is base 10). Today it is derived from the eager fold (`histReads_of_fold`); under any
+true post it cannot be. Changes, estimated:
+
+1. Trusted text (above): `WalApi.lean` (`wal.restartOk`, a reader form `walOpenedR` beside `walOpenedH`,
+   which the first start keeps: at `walFresh` the folds agree), `InvRestart.lean` (`srvFilesC` +`Hs`,
+   `bootOkR` +`Hs`, the contract), `InvCrashImage.lean` (`bootstrapCrashContract`), `WalRecsCrash.lean`
+   (`walFilesC` +`Hs`). ~60 lines.
+2. Plumbing: `restartOk_startK`/`_startRK` give `walRead` and take the index bound and reads from the
+   image; `wal.stopImage`/the crash image gain the history's facts (`walIdxLe Hs`, the reads above the
+   commit); `walFilesC_crash`, `srvFiles_srvFilesC`; `wal.restartOk_start` (lean's non-crash allocation via
+   `walRecs`) is deleted or takes the eager fold from its caller. ~150 lines, one session.
+3. The invariant: generalize the one pending received snapshot (`recsAt`, `HistReadsK`, `CertBaseK`) to the
+   history's **dangling snapshot records** (above its last saved commit): the reads at `c` revive those
+   ≤ `c`. Needs (a) their certificates (`walOpCert`: `snapshotValid`, the `.snap.db` durable `sd`) carried
+   across the restart in the image (P5-RESTART option (B) dropped exactly these, `walHistCerts`); (b)
+   `ImgOk` of a read whose base is a revived snapshot, from its certificate (committed, so the restarted
+   log agrees at its index); (c) the graceful stop's take (`rnDurK_take.law`) in the reader form, since a
+   restarted generation may stop with a dangling record. ~400-700 lines, 2-4 sessions; the riskiest is
+   (b). Open (to check, not assumed): `ReleaseSnapDBs` never removes a dangling record's `.snap.db` while a
+   later commit could revive it (`sd` is persistent in the invariant).
+
+## Consistency with B2
+
+B2 (option (c)) keeps `walCommitLeFrom walFresh Hs` in `wal.restartOk` for `wal.restartOk_start`'s
+conversion `walHistH → walRecs`. The new text drops it and that conversion (no `walRecs` at a restart: the
+eager fold is not `σ`); B2's `walHistH`, `walSaveH`/`walSaveSnapH` laws and WalRecsH lemmas are untouched;
+`histReadsK_commitLe` becomes the image's source for the commit-le, if (3) still needs it.
+
+## Status (superseded by R3-3 below)
+
+No Lean changed. Merging lean into this branch conflicts in 8 files (auth's nomode D3 follow-up, and
+`WalApi.lean`/`RnNewStorage.lean`, which B2-1's port resolves): the Lean start waits for B2-1's merge.
+
+## ReleaseSnapDBs / revived record (session R3-2, 2026-11-28)
+
+Question: between the restart that drops the dangling record at `S` and the one that revives it, can etcd
+lose the files bootstrap then needs? Read at the examples' etcd pin (`upamanyus/etcd` `be2e2542fe89`,
+`server/v3`). **Verdict: no.** No path deletes or replaces `S.snap.db` while `S` can be the snapshot
+bootstrap picks with the backend's consistent index below `S`; no Go test (nothing to reach), no
+`issues/`/`nonissues/` file (no finding).
+
+- **No `.snap` file exists at the pin.** `storage.SaveSnap` writes only the WAL record (`storage/storage.go:58-68`);
+  `bootstrapSnapshot` deletes every `*.snap` as legacy v2 (`etcdserver/bootstrap.go:274`). There is no
+  `LoadNewestAvailable`: `recoverSnapshot` builds the snapshot from the valid WAL record of the **highest
+  index** (`newestSnapshotEntry`, `bootstrap.go:494,517`). So only `S.snap.db` matters, and only when the
+  durable consistent index `ci < S` (`RecoverSnapshotBackend` skips it otherwise, `storage/backend.go:118`).
+- **What can remove `S.snap.db`**, all paths (grep of `os.Remove`/`Rename`/`RemoveMatchFile` in
+  `etcdserver`, `storage`, `embed`):
+  1. `OpenSnapshotBackend(S)` renames it to the backend (`backend.go:71`, dir synced): at boot only when `S`
+     is picked and `ci < S`; in `applySnapshot` of a received `S` (`server.go:1080`). Either way the new
+     backend is the leader's db, whose `ci = S` (the leader makes the index its db's `ci`,
+     `snapshot_merge.go:40`), durably: the file is no longer needed.
+  2. `ReleaseSnapDBs(X)` deletes only `index < X` (`snapshotter.go:63`), so `S.snap.db` only for `X > S`. Its
+     callers: `applySnapshot` (`server.go:1123`), **after** `OpenSnapshotBackend(X)` (so `ci = X > S`
+     durably) and after the raft loop's `Save`+`Sync` (`notifyc`, `server.go:1069`, `raft.go:276,296`), so
+     record `X` is valid; and `snapshot()` at `T = appliedi` (`server.go:2164`), **after** `KV().Commit()`
+     (`server.go:2142`, `ci ≥ T > S` on disk) and after `<-apply.notifyc` (`server.go:1004`, the commit
+     covering `T` saved), so record `T` is valid. In both, a newer valid record exists (bootstrap never picks
+     `S` again) **and** `ci > S` (it would not need the file anyway). `ci` on disk never decreases afterwards
+     (a later rename is of a db at an index above `appliedi`; boot renames only when the record is above `ci`).
+  3. No purger: `purgeFile` purges only WAL files (`server.go:604-626`; the fork dropped the `snap.db` count
+     purge that upstream main keeps, `maxSnapDBFiles = 5`), and there is no `MaxSnapFiles`.
+  4. `SaveDBFrom` never replaces an existing `S.snap.db` (`os.Link`, `db.go:62`): a second `MsgSnap` at `S`
+     keeps the first file. Boot removes only `tmp*`, `db.tmp*`, `*.snap` (`bootstrap.go:253-277`).
+  5. The `.broken` renamings are of WAL files (`wal/repair.go:68`) and of a WAL directory whose `Create`
+     failed (`wal.go:308`); neither touches `snap/`. `Finalize` removes the **backend** only when it is
+     missing, and fails the boot (`bootstrap.go:570-573`); `removeBackendDurably` only with an unsaved WAL,
+     which is then discarded with its records (`bootstrap.go:89-97`).
+- **Step 1 leaves the file in place**: `applySnapshot` waits on `notifyc`, sent after `Save`+`Sync`
+  (`raft.go:276-296`), so a kill between `SaveSnap` and `Save` never reaches the rename, and the file was
+  synced before raft saw the message (`SaveDBFrom`, `db.go:33-38`).
+- **If the file were gone** at step 4 (`S` picked, `ci < S`): no fallback to an older record;
+  `OpenSnapshotBackend` returns "failed to find database snapshot file" and `recoverSnapshot` panics
+  (`bootstrap.go:536-537`). (Upstream main, which still keeps `.snap.db` by count, has the known related
+  bug `issues/etcd-release-snapdb-before-open.md`; not the revived record's.)
+
+For the proof (item 3(a) above): the invariant that holds is "`S.snap.db` exists **or** the durable
+`ci ≥ S`", for every record `S` of the history; `sd` need not be persistent, only this disjunction, which
+`ReleaseSnapDBs(X)`/the rename keep because each runs only after `ci ≥ X` is durable.
+
+## R3-3 (2026-11-28): the approved text with F1, F2 and the hardening (WIP commit, not built)
+
+Approval: coordinator-E on #50, 2026-11-28T17:16:52Z (approved with F1). Final text (this branch):
+
+    walFilesC a id cid σ Hs sized := ∃ i d, walDiskAtI … d ∗ walNamed ∗ walUnlockedTok ∗ osCallPerm ½ ∗
+      ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ metadata ∧ sized ∧ …⌝
+    srvFilesCH dd id σ Hs D := (∃ a cid, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesC a id cid σ Hs true) ∗ fileHolds …
+    srvFilesC dd id σ D := ∃ Hs, srvFilesCH dd id σ Hs D          -- the images keep this form
+    wal.restartOk cfg id cid w σ Hs :=
+      (∃ h, ⌜h.w = w⌝ ∗ walOpen h 1 ∗ walHistH h Hs true ∗ ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗
+         ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗ walSyncedLb h.dir h.γ.inc |Hs|) ∗ ⌜walReadFacts σ⌝
+    bootOkR cfg γ id N dir σ Hs i L D M b   -- "Hwal" ∷ wal.restartOk … σ Hs
+    bootstrapRestartContract: □ ∀ σ Hs i L D M, (pure premise unchanged) … {{ … srvFilesCH cfg.DataDir' id σ Hs D }}
+      bootstrap cfg {{ err ≠ nil ∨ bootOkR … σ Hs i L D M b }}
+    bootstrapCrashContract: both cases ∀ Hs, srvFilesCH … Hs in the pre, bootOkR … σ Hs … in the post;
+      case 1's premise gains `uint.nat i ≤ σ.commit` (F2)
+    bootstrapAtR … σ i L D M := □ ∀ Hs, (the same at Hs)
+
+| Condition | Done | Where |
+|---|---|---|
+| F1 (required): commit-le in the pre | `walCommitLeFrom walFresh Hs` is a conjunct of `walFilesC` (so of `srvFilesCH`, the contracts' pre); not in the post | `storage/WalRecsCrash.lean` (`walFilesC`) |
+| F1 at the crash callers | discharged from `histReadsK_commitLe` (B2's lemma, cherry-picked: its 9 lines) + `walCommitLeFrom_take`: `rnDurK_crash.law`'s callback now receives the prefix's commit-le; `walFilesC_crash`/`walHistH_crash` take it | `InvWalCrashPure.lean`, `InvWalCrash.lean` (law), `InvWalCrashLaws.lean` (proof), `WalRecsH.lean`, `MemberCrash.lean` |
+| F1 at the graceful callers | **WIP `sorry`** in `walFiles_walFilesC`: this branch's `walFiles` predates walcommitle and has no commit-le; lean's `walFiles` has it (`4bea9d7a8d`), so merging lean (B2's port, `910aeeb5ed`) discharges it | `WalRecsCrash.lean` |
+| F2 | applies: `bootstrapCrashContract`'s post is `bootOkR`, which takes the new slot. Excluded (preferred): case 1 asks `i ≤ σ.commit` (its only use, `bootstrapAtR_of_crash`, already had it). Case 2 (`.snap.db`) needs nothing: its backend is at `j = σ.b ≤ σ.commit`, so `catchUpWithBackend` returns at once | `InvCrashImage.lean` (premise + docstring) |
+| Hardening: `bootLen ≤ σ.commit` | already implied, nothing added: the graceful contract has `γ.cl.bootLen ≤ i ≤ σ.commit`; the crash contract has `γ.cl.bootLen ≤ σ.commit` in both cases (C-I2). Non-empty bootstrap log from the deployment premises (`ps ≠ []`) | docstrings of `bootstrapRestartContract` |
+| Hardening: purge note | `walFilesC`'s docstring: no constraint on the purge position, fine only while `MaxWALFiles = 0` (`srvMonitorsOff`) | `WalRecsCrash.lean` |
+| Go test of the counterexample | `TestReviewCounterexampleF1`: the history, Go's read (ValidSnapshotEntries + Open + ReadAll, `bootstrap`'s read path, not the whole `bootstrap`) gives base 4, commit 4, entries [5 6]; a Go model of `walCommitLeFrom walFresh` (eager `walSaveSnap`) rejects the history, admits the other tests' | `examples/axiomcx/row3reader/row3reader_test.go` (passes) |
+
+Plumbing done: `wal.restartOk_facts`/`_startK` restated over `Hs`; `wal.restartOk_start` (unused, eager fold)
+deleted; `NewServerR`, `StopShutdown`, `NewServerRAt`, `MemberCrash` threaded.
+
+**Second WIP `sorry`** (packet items 2-3): `wal.restartOk_startRK` (`InvWalCrashSteps.lean`) needs
+`walIdxLe (2^61-1) Hs` (item 2: the image must carry it of the same `Hs`) and `HistReads σ Hs` (item 3: false
+with a dangling record; the reader invariant, the next session's).
+
+Axioms/premises whose pre/post text changed vs the held branch (`beaf83ccb8`):
+- `bootstrap.wp_proofRestart` (via `bootstrapRestartContract`): pre `srvFilesC σ` → `srvFilesCH σ Hs`, adding
+  `walCommitLeFrom walFresh Hs` (stronger pre: F1) and naming the history; post `wal.restartOk`: eager fold
+  → `walRead Hs` (replaced), `walIdxLe`/`walCommitLeFrom` dropped (weaker), history = pre's `Hs` (stronger).
+- `bootstrapCrashContract` (premise of `NewServer.specC`; the C-I2 statement `bootstrapCrashContract.law`):
+  the same; case 1 also `i ≤ σ.commit` (stronger pre: F2).
+- No other axiom, statement or premise changed. Internal lemma statements changed: `walFilesC_crash`,
+  `walHistH_crash`, `walFiles_walFilesC`, `rnDurK_crash.law` (callback gets commit-le), `memberDur_crash`,
+  `crashImage_of`, `wal.restartOk_*`, `bootstrapAtR`.
+
+Build: **not run**. fk-lean2 (28 GB free) and fk-lean1 (37 GB) cannot seed a new worktree (65 GB needed);
+this worktree has no `.lake`. `etc/tcb-report.py --check` not run (needs the build). Expected: two new
+`sorry`s (the WIP ones above) in the crash/restart roots.
+
+**Handoff** (R3-3 stopped at its context budget): (1) build the cone — targets
+`Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerR`, `….StopShutdown`, `….NewServerCrash`,
+`….InvWalCrashLaws`, `Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrash` — on a host
+with a crash-line worktree or room to seed; fix what breaks (unchecked: `StopShutdown`'s `Hfc`, the
+`ihave … $$ %Hs` in `NewServerR`, `iframe` of `∃ Hs` goals); (2) merge lean (B2's resolutions) to
+discharge the `walFiles_walFilesC` sorry; (3) items 2-3 for `restartOk_startRK`.
+
+## R3-4 (2026-11-28): integration on int-b2-fix
+
+Branch `row3-integ/2026-11-28`, off `int-b2-fix/2026-11-28` @ `3ce80bc0c6`, merging `row3-reader/2026-11-28` @
+`8c61990f29`. The merge base is the held line itself (`beaf83ccb8`), so git saw int-b2-fix's hold commit
+`6012b741b4` ("land without the crash restart part": `srvFilesC` back to `srvFiles`, the crash files deleted)
+as int-b2-fix's change and would have kept it wherever row 3 did not touch a file. Row 3's approval is the
+condition the hold waited for, so the hold is undone; every later int-b2-fix change is kept.
+
+### Conflicts and how they were resolved
+
+| File | Conflict | Resolution |
+|---|---|---|
+| 16 files `6012b741b4` deleted or edited that row 3 left as on the held line (`NewServerCrash` Spec/Proof, `CrashInterim`, `SrvKeep`, `SrvCrash`, dist `NewServerCDist` Spec/Proof, `ServeDistR`, `dist/crash/{BackendImage,MemberBoot,MemberCrashBoot,MemberGen}`, `etc/{bounds-allow,mode-allow,mode-baseline}.txt`) | none (git kept the hold) | `6012b741b4` reverse-applied: the held line's text back. No later int-b2-fix commit touched them |
+| `etc/dist-axiom-diff-allow.txt` | hold removed the `NewServerC_dist`/`Serve_distR` entries; int-b2-fix later appended lines | both: the held entries restored after int-b2-fix's |
+| `dist/crash/MemberCrash.lean`, `InvCrashImage.lean` | modify (row 3) / delete (hold) | row 3's version |
+| `StopShutdown.lean` | hold's `srvFiles` vs row 3's `srvFilesCH` | row 3's (no int-b2-fix change after the hold) |
+| `InvRestart.lean` | hold's `srvFiles` contract vs row 3's `srvFilesCH`/`srvFilesC` | row 3's file, plus int-b2-fix's later changes (walcommitle's docstring of `srvFiles`; `kvFold` in an unfold, nomode N1b-2) |
+| `NewServerR.lean` | the same | row 3's file plus int-b2-fix's later change (`kvModel_offM`, nomode N1b-2) |
+| `NewServerRAt.lean` | the hold's removal of the crash parts | row 3's file plus INT-2's `walReadFacts σ` premise of `bootstrapAtR` (`8ca88f0eac`); INT-1's removal of `bootstrapCrashContract_persistent` (`5a3f3695fb`, dead after the hold) **not** taken: the contract is back |
+| `WalApi.lean` | int-b2-fix's B2 edit of `wal.restartOk_start` (commit-le from the slot) vs row 3's deletion of it | row 3's: deleted (no user; row 3's post has no eager fold) |
+| `WalRecsCrash.lean` | `walFiles_walFilesC`'s pure step: B2's (no `Hs`) vs row 3's (`Hs`, F1 `sorry`) | row 3's statement; **F1 discharged** from `walFiles`' `walCommitLeFrom walFresh (walSrvHist d.H)` (walcommitle): `⟨rfl, hf.1, hf.2.2.2.2.2, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1⟩`; the WIP note dropped |
