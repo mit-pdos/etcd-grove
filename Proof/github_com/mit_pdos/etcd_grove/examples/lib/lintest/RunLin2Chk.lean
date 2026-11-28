@@ -401,15 +401,16 @@ theorem RunLin2.wp_proofChk
           iapply HΦ
           isplitr
           · ipureintro; exact Hpost
-          iintro -
           iexists []
           isplitr
           · iapply ownSlice_nil
           isplitr
           · unfold opsIoOk; iapply BigSepL.bigSepL_nil.2; iempintro
           ipureintro
-          refine ⟨?_, ⟨_, isLinearization_nil S.M⟩, by simp [HistOk]⟩
-          rw [← Hflen, hh0]
+          have he : (([] : List Operation).length : Int) =
+              sint.Z clients * sint.Z ops + sint.Z clients2 * sint.Z ops2 := by
+            rw [← Hflen, hh0]
+          exact ⟨fun _ => he, Int.le_of_eq he, ⟨_, isLinearization_nil S.M⟩, by simp [HistOk]⟩
         · obtain ⟨lsl0, lrest, rfl⟩ : ∃ a t, lsls = a :: t := by
             cases lsls with
             | nil => exfalso; apply Hif; have := Hll.1; simp at this; word
@@ -435,7 +436,6 @@ theorem RunLin2.wp_proofChk
           iapply HΦ
           isplitr
           · ipureintro; exact Hpost
-          iintro -
           iexists _
           iframe Hr
           isplitr
@@ -444,15 +444,24 @@ theorem RunLin2.wp_proofChk
               exact List.mem_of_getElem? hx)
             iexact Hio
           ipureintro
-          refine ⟨?_, hlin, ⟨by rw [hlen]; exact HhistOk.1, fun o ho => HhistOk.2 o (by
+          refine ⟨fun _ => ?_, Int.le_of_eq ?_, hlin, ⟨by rw [hlen]; exact HhistOk.1, fun o ho => HhistOk.2 o (by
             obtain ⟨x, -, hx⟩ := List.mem_filterMap.1 ho
             exact List.mem_of_getElem? hx)⟩⟩
-          rw [hlen, Hflen]
+          · rw [hlen, Hflen]
+          · rw [hlen, Hflen]
       · iapply HΦ
         isplitr
         · ipureintro; exact Hpost
-        iintro %Hk
-        exact absurd Hk Hif
+        -- not `Ok`: `RunLin2` returns `nil` (K8-43)
+        iexists []
+        isplitr
+        · iapply ownSlice_nil
+        isplitr
+        · unfold opsIoOk; iapply BigSepL.bigSepL_nil.2; iempintro
+        ipureintro
+        refine ⟨fun Hk => absurd Hk Hif, ?_, ⟨_, isLinearization_nil S.M⟩, by simp [HistOk]⟩
+        have := Int.add_nonneg (Int.mul_nonneg Hc0 Hops) (Int.mul_nonneg Hc20 Hops2)
+        simpa using this
 
 end proof
 

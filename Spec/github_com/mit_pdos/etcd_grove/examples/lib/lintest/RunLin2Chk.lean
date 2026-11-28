@@ -10,8 +10,8 @@ Its generator is `genSpecB`, called only with `0 ≤ id < clients + clients2` (K
 
 **If the library is linearizable, porcupine never reports `Illegal`**, and with no timeout it reports `Ok`; on
 `Ok` the second result holds all `clients * ops + clients2 * ops2` operations of the trace (in porcupine's order
-for `Sc`), with their `S.ioOk` facts, **linearizable for `S.M`** (in some order), each called no later than it
-returns (`HistOk`).
+for `Sc`), and otherwise none (`nil`: K8-43, `notes/specs-only/ledger.md`); either way with their `S.ioOk` facts,
+**linearizable for `S.M`** (in some order), each called no later than it returns (`HistOk`).
 -/
 module
 
@@ -56,9 +56,10 @@ abbrev RunLin2.specChk : Prop :=
       (Val #clients2)) (Val #ops2)) (Val #dur))
   {{ (r : GoString) (lsl : GoSlice), RET (PairV #r #lsl);
       ⌜r ≠ go!"Illegal" ∧ (sint.Z dur ≤ 0 → r = go!"Ok")⌝ ∗
-      (⌜r = go!"Ok"⌝ -∗ ∃ lops : List Operation, lsl ↦* lops ∗ opsIoOk S lops ∗
-        ⌜(lops.length : Int) = sint.Z clients * sint.Z ops + sint.Z clients2 * sint.Z ops2 ∧
-          Theory.Linearizable S.M (histOf lops) ∧ HistOk lops⌝) }}
+      ∃ lops : List Operation, lsl ↦* lops ∗ opsIoOk S lops ∗
+        ⌜(r = go!"Ok" → (lops.length : Int) = sint.Z clients * sint.Z ops + sint.Z clients2 * sint.Z ops2) ∧
+          (lops.length : Int) ≤ sint.Z clients * sint.Z ops + sint.Z clients2 * sint.Z ops2 ∧
+          Theory.Linearizable S.M (histOf lops) ∧ HistOk lops⌝ }}
 
 end spec
 

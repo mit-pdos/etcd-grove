@@ -27,6 +27,20 @@ One entry per defect, newest first, in this format:
   its users neither change nor rebuild.
 - **Decision.** Approved, etcd-grove-03, 2026-11-28.
 
+## 2026-11-28: `RunLin2.specChk`'s post -- says nothing of the slice when porcupine does not answer `Ok` (k8s-dist K8-43)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/RunLin2Chk.lean`, `RunLin2.specChk`.
+- **Defect.** Too weak: the post gives the operations slice only under `r = Ok`. `RunLin2` returns `nil` on any other
+  result (`lintest.go:120`), and the k8s dist store's `RunStore` ignores `r` (`_, lops := lintest.RunLin2(...)`,
+  timeout `CheckTimeout = 5m > 0`) and passes `lops` to `HistoryRevs`/`CheckShared` whatever porcupine said, so
+  its proof needs `lsl ↦* lops` with `lops`' facts in every case.
+- **Evidence.** `RunStore.wp_proof` after `RunLin2` (K8-43); `RunLin2.wp_proofChk`'s non-`Ok` branch returns
+  `slice.nil`.
+- **Change.** The post is `∃ lops, lsl ↦* lops ∗ opsIoOk S lops ∗ ⌜(r = Ok → |lops| = clients·ops + clients2·ops2)
+  ∧ |lops| ≤ clients·ops + clients2·ops2 ∧ Linearizable S.M (histOf lops) ∧ HistOk lops⌝` (the non-`Ok` case:
+  `lops = []`). Only `RunStore` uses `specChk`.
+- **Decision.** K8-43, a completion of the approved `specChk` (post only strengthened); for coordinator review.
+
 ## 2026-11-28: `realCheck`'s spec -- asks the history linearized in its own order (k8s-dist K8-28 finding (b))
 
 - **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/realCheck.lean`, `realCheck.spec` (no
