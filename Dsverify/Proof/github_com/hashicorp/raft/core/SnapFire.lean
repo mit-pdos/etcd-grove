@@ -154,7 +154,9 @@ surviving compaction, `dead_compact`, fired after). The snapshot goroutine's Clo
 views as they were (`srvDead`, for its surviving write's `dead_fire`); an install's records its discard (the
 views are then not the dead generation's, `deadCore`), and gives back the pending-write record's half the
 install lent (none: no write of the main goroutine survives with it but a no-op `SetUint64`, `stWin`'s third
-disjunct) and `durBody`'s stable-store view half (for that no-op window's `stVq`, tied to `X'.D`). -/
+disjunct, or the vote's `LastVoteCand`, `stWin`'s second) and `durBody`'s stable-store view half (for that no-op
+window's `stVq`, tied to `X'.D`), its state view half (at the install's view, no discard pending: for
+`dead_voteCandV`) and the `lo` authority (for a surviving compaction, `dead_compact_lo`). -/
 theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : SnapshotMeta) (b : List w8)
     (hb : b.length < 2 ^ 63) :
     Inv γ ∗ srvDead γ rc i X ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
@@ -162,7 +164,9 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
       snapWin γ rc i m b ⊢ |={E}=> ∃ X' : SrvDur,
       ((srvDead γ rc i X' ∗ ⌜X'.dp = X.dp⌝) ∨
         (deadCore γ rc i X' ∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
-          ghostVar rc.dur.st (1 : Qp).half (X'.D, X'.A.staged))) ∗
+          ghostVar rc.dur.st (1 : Qp).half (X'.D, X'.A.staged) ∗
+          ghostVar rc.dur.sv (1 : Qp).half (X'.s, X'.tp, (none : Option DiscPend)) ∗
+          monoNatAuthOwn rc.dur.lo 1 X'.lo)) ∗
       monoNatAuthOwn rc.dur.comp (1 : Qp).half X'.c ∗ monoNatAuthOwn rc.dur.lat 1 (latIdxD X'.lat) ∗
       ghostVar rc.dur.pend (1 : Qp).half X'.pend ∗
       ⌜X'.lat = newerSnap X.lat m b ∧ X'.s = X.s ∧ X'.A = X.A ∧ X'.D = X.D ∧ X'.tp = X.tp ∧
@@ -268,7 +272,8 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
     ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, hpe⟩
   · -- an install's Close: the dead state's views are the install's
     unfold srvVPq
-    ihave %Hsa := ghostVar_agree _ _ _ _ _ $$ Hsv Hq
+    icombine Hsv Hq gives %Hsa0
+    have Hsa := Hsa0.2
     simp only [Prod.mk.injEq] at Hsa
     obtain ⟨hs0, htp0, hdp0⟩ := Hsa
     ihave %Hca := monoNatAuthOwn_agree _ _ _ _ _ $$ Hcomp Hcq
@@ -300,9 +305,11 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
     iexists { X with lat := some (m, b), dp := dp }
     rw [hnew]
     iframe Hcomp Hlat Hpd
-    isplitl [Ho Hdv Hlc Htc Hcc Hnew Hcase' Htp Hpw Hst]
+    ihave Hsv : ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, (none : Option DiscPend)) $$ [Hsv]
+    · rw [← hdp0]; iexact Hsv
+    isplitl [Ho Hdv Hlc Htc Hcc Hnew Hcase' Htp Hpw Hst Hsv Hloa]
     · iright
-      iframe Hpw Hst
+      iframe Hpw Hst Hsv Hloa
       unfold deadCore latestDur
       dsimp only
       rw [Hpa]

@@ -79,7 +79,9 @@ theorem github_com.hashicorp.raft.Raft.compactLogsWithTrailing.wp_proof
     · iapply monoNatLbOwn_le (uint.nat mx) Hmxx $$ Hcx
     isplitr
     · iapply monoNatLbOwn_le (uint.nat mx) Hmxx $$ Hlx
-    iapply durLb_mono γ i (uint.nat x) (uint.nat mx) Hmxx $$ Hdx
+    isplitr
+    · iapply durLb_mono γ i (uint.nat x) (uint.nat mx) Hmxx $$ Hdx
+    iexact Hmn
   iintro -
   ihave #Hcm : compLb rc (uint.nat mx) $$ []
   · unfold compLb; iapply monoNatLbOwn_le (uint.nat mx) Hmxx $$ Hcx

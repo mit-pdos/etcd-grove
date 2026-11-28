@@ -1930,7 +1930,7 @@ theorem deleteRange_trunc_win (s : SState) (prev pt : Nat) (ents : RLog) (lci j 
     iexact HW
   iintro HW
   iunfold logWin at HW
-  icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn, %mx, %hop, -, -, #Hlb⟩)
+  icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn, %mx, %hop, -, -, #Hlb, -⟩)
   rotate_left
   · cases hop
   ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_back γ rc i s s' (.trunc prev pt ents lci j) p' D g rfl $$ [HW Hpw Hq Hsq]
@@ -2690,12 +2690,12 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
 /-- (hraft_robust lo, r6x R7) **A surviving `LastVoteCand` write** (the vote's first, `persistVote`): its
 window's quarter view agrees with the dead state's, which had not voted in its term, so the dead state over the
 image with the new candidate keeps `voteMatches` (no step fires). -/
-theorem dead_voteCand (X : SrvDur) (vb : List w8) :
-    srvDead γ rc i X ∗ stWin γ rc i (.set (go!"LastVoteCand" : List w8) vb) ⊢
+theorem dead_voteCandV (X : SrvDur) (v : Option DiscPend) (vb : List w8) :
+    deadCore γ rc i X ∗ ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, v) ∗
+      stWin γ rc i (.set (go!"LastVoteCand" : List w8) vb) ⊢
       ∃ X' : SrvDur, deadCore γ rc i X' ∗
         ⌜X'.lat = X.lat ∧ X'.A = X.A ∧ X'.D = { X.D with bytes := X.D.bytes.insert (go!"LastVoteCand" : List w8) vb }⌝ := by
-  unfold srvDead
-  iintro ⟨⟨Hc, Hsv, Hst, -⟩, HW⟩
+  iintro ⟨Hc, Hsv, HW⟩
   iunfold stWin at HW
   icases HW with (⟨%s', %p', %hok, -⟩ | ⟨%vb', %s', %hop, Hq⟩ | ⟨%kb, %v, %D', %g', %hop, -⟩)
   · exfalso
@@ -2721,6 +2721,16 @@ theorem dead_voteCand (X : SrvDur) (vb : List w8) :
     unfold voteMatches at hvm ⊢
     exact ⟨hvm.1, Or.inr (Or.inl hv)⟩
   ipureintro; exact ⟨rfl, rfl, rfl⟩
+
+/-- (hraft_robust lo, r6x R7) `dead_voteCandV` from `srvDead`. -/
+theorem dead_voteCand (X : SrvDur) (vb : List w8) :
+    srvDead γ rc i X ∗ stWin γ rc i (.set (go!"LastVoteCand" : List w8) vb) ⊢
+      ∃ X' : SrvDur, deadCore γ rc i X' ∗
+        ⌜X'.lat = X.lat ∧ X'.A = X.A ∧ X'.D = { X.D with bytes := X.D.bytes.insert (go!"LastVoteCand" : List w8) vb }⌝ := by
+  unfold srvDead
+  iintro ⟨⟨Hc, Hsv, -, -⟩, HW⟩
+  iapply dead_voteCandV γ rc i X X.dp vb
+  iframe Hc Hsv HW
 
 /-- (R2) No window survived: the dead state as is. -/
 theorem srvDead_deadCore (X : SrvDur) : srvDead γ rc i X ⊢ deadCore γ rc i X := by
@@ -2764,6 +2774,31 @@ private theorem dsc_auth_lb_le (γn : GName) (q : Qp) (n m : Nat) :
   icombine H1 H2 gives %Hvalid
   iframe H1
   ipureintro; exact ((both_dfrac_valid _ _ _).mp Hvalid).2
+
+/-- (hraft_robust dsc, r6 compact_scaffold) **A surviving compaction's start is below every stored key** (with an
+exact `FirstIndex`, `rc.fx = true`): `logWin`'s compaction disjunct bounds `mn` by `max lo 1` (`loLb`), the `lo`
+authority (`srvDead`'s, or `dead_snapfire`'s install case) bounds it by `X.lo`, and every stored key is in
+`max X.lo 1..` (`deadCore`'s `logOk`). -/
+theorem dead_compact_lo (X : SrvDur) (mn : Nat) (hfx : rc.fx = true) :
+    deadCore γ rc i X ∗ monoNatAuthOwn rc.dur.lo 1 X.lo ∗ (⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn) ⊢
+      deadCore γ rc i X ∗ monoNatAuthOwn rc.dur.lo 1 X.lo ∗ ⌜∀ k e, X.A.m.lookup k = some e → mn ≤ k⌝ := by
+  iintro ⟨Hc, Hloa, Hmn⟩
+  ihave ⟨Hc, %hlog⟩ := deadCore_logOk γ rc i X $$ Hc
+  rw [hfx] at hlog
+  icases Hmn with (%hf | %h | #Hlb)
+  · rw [hfx] at hf; cases hf
+  · iframe Hc Hloa
+    ipureintro
+    intro k e hk
+    have := gprot.ent_pos (hlog.1 k e hk)
+    omega
+  · unfold loLb
+    ihave ⟨Hloa, %h⟩ := dsc_auth_lb_le rc.dur.lo 1 X.lo mn $$ [$Hloa $Hlb]
+    iframe Hc Hloa
+    ipureintro
+    intro k e hk
+    have := hlog.2.2 rfl k e hk
+    omega
 
 /-- (hraft_robust dsc, r6x R6) **A surviving discard empties the store** (with an exact `FirstIndex`,
 `rc.fx = true`): the window of a main-goroutine log write `op` firing `p` at `s` (`logWin`'s first disjunct:

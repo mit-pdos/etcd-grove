@@ -1343,11 +1343,13 @@ instance discLo_persistent (rc : RCtx GF) s p op : Persistent (discLo (GF := GF)
 
 /-- (hraft_robust) **Raft's window family for its log store** (`isLogStore`'s `Wl`): a write of the main
 goroutine lends `winRes` of the step it fires; the snapshot goroutine's compaction (`DeleteRange` up to the
-frontier) lends only the frontier's bound. (Pre-model writes, `BootstrapCluster` on a fresh disk: stage
+frontier) lends only the frontier's bound, and (hraft_robust dsc) with an exact `FirstIndex` its start's bound
+(`loLb`, or `≤ 1`: so that a surviving compaction deletes a prefix of the stored keys, `dead_compact`). (Pre-model writes, `BootstrapCluster` on a fresh disk: stage
 R5/the kit.) -/
 def logWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : LogOp) : IProp GF :=
   iprop((∃ (s : SState) (p : Pend), ⌜pendLogOk s p op⌝ ∗ discLo rc s p op ∗ winRes γ rc i s p) ∨
-    (∃ mn mx : Nat, ⌜op = .del false mn mx⌝ ∗ compLb rc mx ∗ latLb rc mx ∗ durLb γ i mx))
+    (∃ mn mx : Nat, ⌜op = .del false mn mx⌝ ∗ compLb rc mx ∗ latLb rc mx ∗ durLb γ i mx ∗
+      (⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn)))
 
 /-- (hraft_robust) **Raft's window family for its stable store** (`isStableStore`'s `Ws`): the vote's second
 write and the term writes lend `winRes`; the vote's first write (`LastVoteCand`) lends a quarter of the main
