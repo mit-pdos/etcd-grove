@@ -1,0 +1,33 @@
+{
+  "pr": 21845,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21845",
+  "fork_branch": "pr-21845-nocrash-goose-lean",
+  "start_utc": "2026-11-28T02:43:43Z",
+  "end_utc": "2026-11-28T03:43:54Z",
+  "vm_builds": 19,
+  "vm_build_seconds": 2519,
+  "lean_files_changed": 10,
+  "lean_lines_added": 667,
+  "lean_lines_removed": 318,
+  "go_conflicts": 1,
+  "theorem_axioms_unchanged": true,
+  "functions_reproved": [
+    "auth.authStore.RoleGrantPermission",
+    "auth.authStore.RoleRevokePermission (one premise threaded)",
+    "auth.authStore.RoleAdd (one premise threaded)"
+  ],
+  "spec_changes": [
+    "new auth.RoleRec.wf (role record sorted by key, one permission per range)",
+    "auth.roleOut / auth.roleOutX: the record is wf",
+    "schema.authBucketsAre / schema.rolesAt: each stored role record is wf",
+    "authBatchTxLk(R)'s UnsafePutRole contract: premise rr.wf",
+    "authStore.RoleGrantPermission.spec and roleGrantPermissionR/grantPerms unchanged"
+  ],
+  "axioms_rereviewed": [
+    "etcd_dist.authd.Auth_RoleGrantPermission_dist.wp_proof: still true (its model step is now proved of the PR's code, on wf records)",
+    "etcd_dist.Serve_dist.wp_proof / etcd_dist.NewServer_dist.wp_proof: still true (the member's apply of the grant is the same step)"
+  ],
+  "new_axioms": [],
+  "summary": "PR changes only authStore.RoleGrantPermission (scan the key's run for the exact (Key,RangeEnd) pair; update in place or append+sort), the same bug the fork had fixed differently (acafa0317); 1 conflict, resolved to the PR's function verbatim. The theorem does not verify the function but its in-process proof (counterpart of Auth_RoleGrantPermission_dist) broke. The PR's code equals the unchanged model step only on records sorted by key with one permission per range, so that invariant (RoleRec.wf) was added to the role read/put contracts and the backend's bucket invariant; RoleGrantPermission re-proved (sort.Search + scan loop + in-place/append branches), Revoke/Add thread the premise. Full build green, tcb collection check passes (142 axioms, 0 sorries), statement and TopLevelDefs unchanged. Generated translation: +75/-48 in Code/go_etcd_io/etcd/server/v3/auth.lean."
+}
