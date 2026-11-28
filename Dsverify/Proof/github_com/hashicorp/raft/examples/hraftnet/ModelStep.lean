@@ -75,20 +75,15 @@ def goStep (L : List GoString) (P : List PendA) (i : HIn) :
     else (split8P o.1.2).bind (goMatch L P)
 
 /-- **The Go state's invariant** after at most `k` steps: the pending appends are puts, each `At`
-within the list; the list's elements are 8 bytes; the list has at most `2 ^ 59 + k` elements (a read
-sets it to an output's, at most `outBound / 8`; a put adds one), at most `k` pending appends. -/
+within the list; the list's elements are 8 bytes; the list has at most `2 ^ 59 + k` elements, at most
+`k` pending appends, and the two together at most `k` (a known put adds an element, an unknown one a
+pending append, a read moves the appends it saw from the pending ones into the list). -/
 def GoInv (k : Nat) (L : List GoString) (P : List PendA) : Prop :=
   (∀ x ∈ P, x.1.1.1 = true ∧ x.2 ≤ L.length) ∧ (∀ v ∈ L, v.length = elemLen) ∧
-    L.length ≤ 2 ^ 59 + k ∧ P.length ≤ k
+    L.length ≤ 2 ^ 59 + k ∧ P.length ≤ k ∧ L.length + P.length ≤ k
 
 theorem goInv_init : GoInv 0 [] [] := by
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> simp
-
-/-- **The Go step keeps the invariant**, one step more. -/
-theorem goStep_ok {k : Nat} {L : List GoString} {P : List PendA} (h : GoInv k L P)
-    {i : HIn} {o : Ans HOut} {L' : List GoString} {P' : List PendA}
-    (hg : goStep L P i o = some (L', P')) : GoInv (k + 1) L' P' := by
-  sorry -- hraft append: A2 (ModelStep's lemmas)
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> simp
 
 end pure
 
