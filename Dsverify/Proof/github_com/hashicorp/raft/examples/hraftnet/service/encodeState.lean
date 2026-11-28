@@ -24,7 +24,11 @@ open github_com.hashicorp.raft.examples.hraftnet.service github_com.hashicorp.ra
   github_com.hashicorp.raft.proto github_com.hashicorp.raft.gprot
 
 theorem github_com.hashicorp.raft.examples.hraftnet.service.encodeState.wp_proof : github_com.hashicorp.raft.examples.hraftnet.service.encodeState.spec (GF := GF) (hG := hG) := by
-  sorry -- hraft append: re-proved by its stage (append/HANDOFF.md)
+  intro log
+  wp_start
+  wp_auto
+  iapply HΦ
+  itrivial
 
 end proof
 
