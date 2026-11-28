@@ -641,11 +641,13 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
   · iintro %e %hed
     iunfold entryClaim
     iright
-    iexists (apply.withHeader rq₀ hm), id, γf, γk.ids.key
+    iexists (apply.withHeader rq₀ hm), id, γf, γk.ids.key, d, false
     rw [hed]
     iunfold idClaim at Hcl
-    iframe Hcl Hreg
-    ipureintro; exact ⟨hdec, hid⟩
+    iframe Hcl
+    isplitr
+    · ipureintro; exact ⟨hdec, hid, rfl⟩
+    iintro %-; iexact Hreg
   iunfold reqPropOkOn at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %γc, %L₀, %Hop, #HL₀, Hau, Hgo⟩ | Had)
   · -- no KV write: the state kept, granted or refused

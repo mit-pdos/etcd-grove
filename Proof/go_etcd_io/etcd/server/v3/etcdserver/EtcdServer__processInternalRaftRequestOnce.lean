@@ -369,7 +369,7 @@ local macro "piro_tail" : tactic => `(tactic| (
             obtain ⟨hlk, het, hdecw, hidw, hlbw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
-            ihave %Hdd := idClaimAny_agree ρ.ids idw ew.data bs γw γf $$ Hclw Hclaim
+            ihave %Hdd := idClaimAnyF_agree ρ.ids idw ew.data bs γw γf $$ Hclw Hclaim
             replace Hdd := Hdd.1
             ihave #HWits' := HWits
             iunfold srvPropWits at HWits'
@@ -426,7 +426,7 @@ local macro "piro_tail" : tactic => `(tactic| (
             obtain ⟨hlk, het, hdecw, hidw, hlbw⟩ := Hew
             have hidd : idw = id := by rw [Hidrq] at hidw; cases hidw; rfl
             subst hidd
-            ihave %Hdd := idClaimAny_agree ρ.ids idw ew.data bs γw γf $$ Hclw Hclaim
+            ihave %Hdd := idClaimAnyF_agree ρ.ids idw ew.data bs γw γf $$ Hclw Hclaim
             replace Hdd := Hdd.1
             ihave #HWits' := HWits
             iunfold srvPropWits at HWits'

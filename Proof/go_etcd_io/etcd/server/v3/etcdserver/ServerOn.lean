@@ -401,17 +401,18 @@ theorem batchWaitOk_of_claims (ρ : ReqNames) (E : apply.AEnv GF) (L : List Entr
     · iintro %rq %id %hrq
       obtain ⟨hd, hdec, hid⟩ := hrq
       iunfold entryClaim at Hc
-      icases Hc with (%hc | ⟨%rq', %id', %γf, %k, %hrq', #Hcl', #Hreg⟩)
+      icases Hc with (%hc | ⟨%rq', %id', %γf, %k, %d0, %b, %hrq', #Hcl', #Hreg⟩)
       · exfalso; rcases hc with hc | hc
         · exact hc ht
         · exact hd hc
-      · obtain ⟨hdec', hid'⟩ := hrq'
+      · obtain ⟨hdec', hid', hcok⟩ := hrq'
         rw [hdec] at hdec'
         cases hdec'
         rw [hid] at hid'
         cases hid'
-        iexists γf, k
+        iexists γf, k, d0, b
         iframe Hcl' Hreg
+        ipureintro; exact hcok
     · iexists L
       iframe HL
       ipureintro; exact ⟨hm, ha m hm⟩

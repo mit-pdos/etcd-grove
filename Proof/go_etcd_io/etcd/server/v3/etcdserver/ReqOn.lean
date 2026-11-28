@@ -186,7 +186,7 @@ through it, published (`authPubAt M`: a reader holding it is checked at states n
 def entryWitOn (M : auth.AuthMode) (ρ : ReqNames) (rq : apply.IRRModel) (lb : mvcc.Log)
     (st : auth.AuthState) (lt : LeaseTable) : IProp GF :=
   iprop(∃ (L : List EntryModel) (m : Nat) (e : EntryModel) (id : w64) (γf : GName),
-    srvRLogLb ρ.raft L ∗ idClaimAny ρ.ids id e.data γf ∗
+    srvRLogLb ρ.raft L ∗ idClaimAnyF ρ.ids id e.data γf ∗
     ⌜L[m]? = some e ∧ e.typ = W32 0 ∧ apply.irrDecode e.data = some rq ∧
       apply.irrId rq = some id ∧
       kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (L.take m) = (st, lb, lt)⌝ ∗

@@ -866,9 +866,9 @@ def srvApplyKV (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) :
 /-- **The id `id`, claimed for the data `d`, is not this incarnation's** (persistent; R2c,
 2026-11-02): every claim of it for `d` records another key (another member's, or an earlier
 incarnation's of this member). Until R2c: its prefix was not the member's. -/
-def idOther (γi : IdNames) (id : w64) (d : List w8) : IProp GF :=
-  iprop(□ ∀ (γf : GName) (k : IdKey),
-    id ↪[γi.issued]□ (some (d, γf, k, false) : Option IdClaimV) -∗ ⌜k ≠ γi.key⌝)
+def idOther (γi : IdNames) (id : w64) (_d : List w8) : IProp GF :=
+  iprop(□ ∀ (v : IdClaimV),
+    id ↪[γi.issued]□ (some v : Option IdClaimV) -∗ ⌜v.2.2.1 ≠ γi.key ∨ v.2.2.2 = true⌝)
 
 instance idOther_persistent (γi : IdNames) (id : w64) (d : List w8) :
     Persistent (idOther (GF := GF) γi id d) := by
@@ -893,10 +893,10 @@ instance entryRegd_persistent (γw : GName) (γi : IdNames) (m : EntryModel) (ot
 registration with nothing known (`ot = none`) and its claim by the key `k`, `k` is not the
 incarnation's. -/
 theorem entryRegd_none_key (γw : GName) (γi : IdNames) (m : EntryModel) (ot : Option GName)
-    (rq : apply.IRRModel) (id : w64) (γf : GName) (k : IdKey)
+    (rq : apply.IRRModel) (id : w64) (γf : GName) (k : IdKey) (d0 : List w8) (b : Bool)
     (h : apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id) :
-    ⊢ entryRegd (GF := GF) γw γi m ot -∗ id ↪[γi.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) -∗
-      ⌜ot = none → m.data ≠ [] → k ≠ γi.key⌝ := by
+    ⊢ entryRegd (GF := GF) γw γi m ot -∗ id ↪[γi.issued]□ (some (d0, γf, k, b) : Option IdClaimV) -∗
+      ⌜ot = none → m.data ≠ [] → k ≠ γi.key ∨ b = true⌝ := by
   iintro #Hr #Hc
   iunfold entryRegd at Hr
   ihave ⟨-, #Ho⟩ := Hr $$ %rq %id %h
@@ -907,7 +907,7 @@ theorem entryRegd_none_key (γw : GName) (γi : IdNames) (m : EntryModel) (ot : 
     · ipureintro; intro _ h'; exact absurd hd h'
     · ihave #Ho' := Ho $$ %rfl %hd
       iunfold idOther at Ho'
-      ihave %Hk := Ho' $$ %γf %k Hc
+      ihave %Hk := Ho' $$ %(d0, γf, k, b) Hc
       ipureintro; intro _ _; exact Hk
 
 /-- **What the apply thread knows of a committed entry's registration** (linkv-txn stage B1,
@@ -947,9 +947,11 @@ theorem entryRegd_of_wait (ρ : ReqNames) (E : apply.AEnv GF) (m : EntryModel)
       iapply hnone (fun rq' _ h h' => by
         rw [hdec] at h; cases h; rw [hid] at h'; cases h')
     | some id =>
-      ihave ⟨%γf, %k, #Hcl, #Hreg⟩ := Hc $$ %rq %id %(⟨hd, rfl, hid⟩)
-      by_cases hk : k = ρ.ids.key
-      · subst hk
+      ihave ⟨%γf, %k, %d0, %b, #Hcl, %Hcok, #Hreg⟩ := Hc $$ %rq %id %(⟨hd, rfl, hid⟩)
+      by_cases hk : k = ρ.ids.key ∧ b = false
+      · obtain ⟨hk, hb⟩ := hk
+        subst hk hb
+        ihave #Hreg := Hreg $$ %rfl
         iunfold idRegdAt at Hreg
         icases Hreg with ⟨%W, %t, #HW, #Hr⟩
         ihave %HWe := idWaitIs_agree ρ.ids ρ.ids.key W ρ.wait $$ HW Hn
@@ -976,11 +978,16 @@ theorem entryRegd_of_wait (ρ : ReqNames) (E : apply.AEnv GF) (m : EntryModel)
         · itrivial
         iintro %- %-
         iunfold idOther
-        iintro !> %γf' %k' #Hcl'
+        iintro !> %v' #Hcl'
         ihave %He := idClaim_entry_agree ρ.ids _ _ _ $$ Hcl Hcl'
-        simp only [Prod.mk.injEq] at He
+        subst He
         ipureintro
-        rw [← He.2.2.1]; exact hk
+        show k ≠ ρ.ids.key ∨ b = true
+        by_cases hk' : k = ρ.ids.key
+        · right; cases b
+          · exact absurd ⟨hk', rfl⟩ hk
+          · rfl
+        · left; exact hk'
 
 /-- The member's registry, from the server's view (linkv-txn stage B1). -/
 theorem isServer_waitIs (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
@@ -1241,6 +1248,20 @@ theorem srvApplyKV_small [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.A
 theorem idClaim_agree' (γi : IdNames) (id : w64) (d1 d2 : List w8) (γ1 γ2 : GName) :
     ⊢ idClaim (GF := GF) γi id d1 γ1 -∗ idClaim γi id d2 γ2 -∗ ⌜d1 = d2 ∧ γ1 = γ2⌝ :=
   idClaim_agree γi id d1 d2 γ1 γ2
+
+/-- (etcd#21401 follow-up 4) A data's claim and an entry's claim (a data's or a family's, `claimOk`
+of the entry's data) of one id: the entry's data are the claim's. -/
+theorem idClaim_agree_entryF (γi : IdNames) (id : w64) (d1 d0 d2 : List w8) (γ1 γ2 : GName)
+    (k : IdKey) (b : Bool) (hc : claimOk b d0 d2) :
+    ⊢ idClaim (GF := GF) γi id d1 γ1 -∗ id ↪[γi.issued]□ (some (d0, γ2, k, b) : Option IdClaimV) -∗
+      ⌜d1 = d2 ∧ γ1 = γ2 ∧ γi.key = k ∧ b = false⌝ := by
+  iintro #H1 #H2
+  iunfold idClaim at H1
+  ihave %H := idClaim_entry_agree γi id _ _ $$ H1 H2
+  simp only [Prod.mk.injEq] at H
+  obtain ⟨h1, h2, h3, h4⟩ := H
+  subst h1 h4
+  ipureintro; exact ⟨hc, h2, h3, rfl⟩
 
 /-- **A claim of the incarnation and a committed entry's claim of one id agree** (R2c): on the
 data, the ghost name, and the entry's key, the incarnation's. -/

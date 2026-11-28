@@ -410,15 +410,32 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- (etcd#21401 follow-up 4) **An authenticate request's family**: the requests `rq0` is but for
+its `Authenticate`'s simple token (the same user, the same header, so the same request id): the
+rounds of `Authenticate`'s retry loop under the interceptor's request id. -/
+def authnFamRq (rq0 rq : apply.IRRModel) : Prop :=
+  ∃ am am0 : apply.AuthenticateModel, rq.authenticate = some am ∧ rq0.authenticate = some am0 ∧
+    rq0 = { rq with authenticate := some { am with simpleToken := am0.simpleToken } }
+
+/-- (etcd#21401 follow-up 4) The data `d` are of the family of the data `d0`'s request. -/
+def famSib (d0 d : List w8) : Prop :=
+  ∃ rq0 rq, apply.irrDecode d0 = some rq0 ∧ apply.irrDecode d = some rq ∧ authnFamRq rq0 rq
+
+/-- (etcd#21401 follow-up 4) **What a claim (of the data `d0`, a family's if `b`) says of the data
+`d` of an entry under its id**: they are `d0`, or of `d0`'s family. -/
+def claimOk (b : Bool) (d0 d : List w8) : Prop := if b then famSib d0 d else d0 = d
+
+theorem claimOk_false (d0 d : List w8) : claimOk false d0 d = (d0 = d) := rfl
+
 /-- **A committed entry's id claimed** (persistent; D19c): a normal entry whose data decode to a
 request with an id was claimed for its data under that id by the incarnation of some key `k` (R2c:
 the claim records it), and (linkv-txn stage B1, 2026-10-20) the id registered by that incarnation
 before the entry was proposed (`idRegdAt`). -/
 def entryClaim (γi : IdNames) (m : EntryModel) : IProp GF :=
   iprop(⌜m.typ ≠ W32 0 ∨ m.data = []⌝ ∨
-    ∃ (rq : apply.IRRModel) (id : w64) (γf : GName) (k : IdKey),
-      ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ ∗
-      id ↪[γi.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗ idRegdAt γi k id)
+    ∃ (rq : apply.IRRModel) (id : w64) (γf : GName) (k : IdKey) (d0 : List w8) (b : Bool),
+      ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ claimOk b d0 m.data⌝ ∗
+      id ↪[γi.issued]□ (some (d0, γf, k, b) : Option IdClaimV) ∗ (⌜b = false⌝ → idRegdAt γi k id))
 
 instance entryClaim_persistent (γi : IdNames) (m : EntryModel) :
     Persistent (entryClaim (GF := GF) γi m) := by
@@ -2560,7 +2577,7 @@ its own data under that id, learns `e.data` are its data, and collects its propo
 entry met (`resultIsW`'s): so the proposer's update fired at the state of the log the write met. -/
 def entryWit (ρ : ReqNames) (rq : apply.IRRModel) (lb : mvcc.Log) : IProp GF :=
   iprop(∃ (L : List EntryModel) (m : Nat) (e : EntryModel) (id : w64) (γf : GName),
-    srvRLogLb ρ.raft L ∗ idClaimAny ρ.ids id e.data γf ∗
+    srvRLogLb ρ.raft L ∗ idClaimAnyF ρ.ids id e.data γf ∗
     ⌜L[m]? = some e ∧ e.typ = W32 0 ∧ apply.irrDecode e.data = some rq ∧
       apply.irrId rq = some id ∧ kvModel ρ.kv (L.take m) = lb⌝)
 
@@ -2652,8 +2669,9 @@ def entryWaitOk (ρ : ReqNames) (_E : apply.AEnv GF) (m : EntryModel) : IProp GF
   if m.typ = W32 0 then
     iprop((∀ (rq : apply.IRRModel) (id : w64),
       ⌜m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ -∗
-        ∃ (γf : GName) (k : IdKey),
-          id ↪[ρ.ids.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗ idRegdAt ρ.ids k id) ∗
+        ∃ (γf : GName) (k : IdKey) (d0 : List w8) (b : Bool),
+          id ↪[ρ.ids.issued]□ (some (d0, γf, k, b) : Option IdClaimV) ∗ ⌜claimOk b d0 m.data⌝ ∗
+          (⌜b = false⌝ → idRegdAt ρ.ids k id)) ∗
       ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜m ∈ L ∧ attrEntryOk ρ.raft.raft.cfg m⌝)
   else iprop(reqWaitNone ρ (ccIdOf m.data) ∗ ⌜ccPolOk ρ.raft.raft m.data⌝)
 

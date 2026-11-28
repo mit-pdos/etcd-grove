@@ -140,6 +140,65 @@ theorem idClaimAny_agree (γi : IdNames) (id : w64) (d1 d2 : List w8) (γ1 γ2 :
   simp only [Prod.mk.injEq] at H
   exact ⟨H.1, H.2.1⟩
 
+/-- (etcd#21401 follow-up 4) A data's or family's claim by any key and an incarnation's claim of one
+id agree: the former is the latter's data's. -/
+theorem idClaimAnyF_agree (γi : IdNames) (id : w64) (d1 d2 : List w8) (γ1 γ2 : GName) :
+    ⊢ idClaimAnyF (GF := GF) γi id d1 γ1 -∗ idClaim γi id d2 γ2 -∗ ⌜d1 = d2 ∧ γ1 = γ2⌝ := by
+  iintro #H1 #H2
+  iunfold idClaimAnyF at H1
+  icases H1 with ⟨%k, %d0, %b, #H1, %Hb⟩
+  iunfold idClaim at H2
+  ihave %H := idClaim_entry_agree γi id _ _ $$ H1 H2
+  ipureintro
+  simp only [Prod.mk.injEq] at H
+  obtain ⟨h1, h2, -, h4⟩ := H
+  subst h1 h4
+  exact ⟨(Hb rfl).symm, h2⟩
+
+/-- A data's claim is a data's or family's claim. -/
+theorem idClaimAnyF_of (γi : IdNames) (id : w64) (d : List w8) (γf : GName) :
+    idClaimAny (GF := GF) γi id d γf ⊢ idClaimAnyF γi id d γf := by
+  iintro #H
+  iunfold idClaimAny at H
+  icases H with ⟨%k, #H⟩
+  iunfold idClaimAnyF
+  iexists k, d, false
+  iframe H
+  ipureintro; intro _; rfl
+
+/-- (etcd#21401 follow-up 4) **A claim's fact**, of a claim (a data's or a family's) of the
+incarnation's own key: the claimer's `Φ` at the claim's data (`idClaim_fact`'s). -/
+theorem idClaim_factF (γi : IdNames) (g : Loc) (Φ : w64 → List w8 → GName → IProp GF) (id : w64)
+    (d : List w8) (γf : GName) (b : Bool) (E : CoPset) (HE : ↑idClusterN ⊆ E) :
+    ⊢ idGen (GF := GF) γi g Φ -∗ id ↪[γi.issued]□ (some (d, γf, γi.key, b) : Option IdClaimV) ={E}=∗
+      ▷ □ Φ id d γf := by
+  iintro #Hg #Hc
+  iunfold idGen at Hg
+  icases Hg with ⟨%s0, %Hgn, #Hpfx, %Hs0, #Hinv, %X, %hX, %Φs, %x, %HΦx, #Hkf, #Hcl, #Hpi⟩
+  iunfold idClusterInv at Hcl
+  iinv Hcl with Hi Hclose
+  icases Hi with ⟨%I, %C, %R, %Fm, >HI, >HC, >HR, >HF, >%Hok, #HFs, #HG⟩
+  ihave %Hlk := ghost_map_lookup $$ HI Hc
+  ihave #Hf : iprop(▷ □ Φ id d γf) $$ []
+  · iunfold idClaimsFacts at HFs
+    inext
+    icases (BigSepM.bigSepM_lookup_acc (PROP := IProp GF) (m := I)
+      (Φ := fun id v => idClaimFact Φs γi.fs id v) Hlk).1 $$ HFs with ⟨Hf, -⟩
+    iunfold idClaimFact at Hf
+    icases Hf with ⟨%x', #Hkf', #HΦ'⟩
+    iunfold idKeyFactAt at Hkf Hkf'
+    ihave %He := ghostMapElem_agree $$ Hkf Hkf'
+    subst He
+    rw [← HΦx]
+    iexact HΦ'
+  imod Hclose $$ [HI HC HR HF] with -
+  · inext
+    iexists I, C, R, Fm
+    iframe HI HC HR HF HFs HG
+    ipureintro; exact Hok
+  imodintro
+  iexact Hf
+
 /-- **A claim is the incarnation's own or another key's** (R2c): what the apply thread cases on. -/
 theorem idClaimAny_own_or (γi : IdNames) (id : w64) (d : List w8) (γf : GName) :
     ⊢ idClaimAny (GF := GF) γi id d γf -∗

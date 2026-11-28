@@ -393,8 +393,8 @@ local macro "trig" : tactic => `(tactic| (
   obtain ⟨hd', hΨ, -⟩ := Hp'
   subst hΨ
   -- (R2c) a waiter's claim is the incarnation's: the entry's claim is of its key
-  ihave %Hdd := idClaim_agree_entry ρ.ids id d' m.data γf' γf k0 $$ Hcl' Hcl0
-  obtain ⟨Hdd, Hγ, hpx⟩ := Hdd
+  ihave %Hdd := idClaim_agree_entryF ρ.ids id d' d0 m.data γf' γf k0 b0 Hcok $$ Hcl' Hcl0
+  obtain ⟨Hdd, Hγ, hpx, hb0⟩ := Hdd
   replace hpx := hpx.symm
   subst Hdd Hγ
   -- (D21e (A)) a registered id is of the member's prefix: the floor its claim recorded
@@ -418,7 +418,7 @@ local macro "trig" : tactic => `(tactic| (
   iexists x, x', out
   iframe HRes Hcert HMint Hcx' Hrcx' HGA HVA
   isplitr
-  · ipureintro; exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx⟩
+  · ipureintro; exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx hb0⟩
   isplitl [Hcm HLpre Hmono]
   · iunfold appliedWit
     iexists m.index
@@ -835,21 +835,21 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       -- (and, unit T1, the committed log it is in)
       have he : entryWaitOk ρ E m = iprop((∀ (rq : apply.IRRModel) (id : w64),
             ⌜m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ -∗
-              ∃ (γf : GName) (k : IdKey),
-                id ↪[ρ.ids.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗
-                idRegdAt ρ.ids k id) ∗
+              ∃ (γf : GName) (k : IdKey) (d0 : List w8) (b : Bool),
+                id ↪[ρ.ids.issued]□ (some (d0, γf, k, b) : Option IdClaimV) ∗ ⌜claimOk b d0 m.data⌝ ∗
+                (⌜b = false⌝ → idRegdAt ρ.ids k id)) ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜m ∈ L ∧ attrEntryOk ρ.raft.raft.cfg m⌝) := by
         unfold entryWaitOk; rw [ite_eq_left Htyp]
       ihave #Hewo' : iprop((∀ (rq : apply.IRRModel) (id : w64),
             ⌜m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ -∗
-              ∃ (γf : GName) (k : IdKey),
-                id ↪[ρ.ids.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗
-                idRegdAt ρ.ids k id) ∗
+              ∃ (γf : GName) (k : IdKey) (d0 : List w8) (b : Bool),
+                id ↪[ρ.ids.issued]□ (some (d0, γf, k, b) : Option IdClaimV) ∗ ⌜claimOk b d0 m.data⌝ ∗
+                (⌜b = false⌝ → idRegdAt ρ.ids k id)) ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜m ∈ L ∧ attrEntryOk ρ.raft.raft.cfg m⌝) $$ []
       · rw [← he]; iexact Hewo
       icases Hewo' with ⟨#Hewc, %Lw, #HLw, %HmLw'⟩
       have HmLw := HmLw'.1
-      ihave ⟨%γf, %k0, #Hcl0, -⟩ := Hewc $$ %rq %id0 %(⟨hdata, hdec, hid⟩)
+      ihave ⟨%γf, %k0, %d0, %b0, #Hcl0, %Hcok, -⟩ := Hewc $$ %rq %id0 %(⟨hdata, hdec, hid⟩)
       ihave #Hgen' := Hgen
       iunfold srvGenAt at Hgen'
       icases Hgen' with ⟨%gidg, -, #Hidg⟩
@@ -860,9 +860,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       ihave Hfl : iprop(|={⊤}=> ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
           (⌜k0 = ρ.ids.key⌝ -∗ floorAt γf F)) $$ []
       · by_cases hpx : k0 = ρ.ids.key
-        · ihave #Hcl0o : idClaim ρ.ids id0 m.data γf $$ []
-          · iunfold idClaim; rw [← hpx]; iexact Hcl0
-          imod idClaim_fact ρ.ids gidg (srvFloorFact E) id0 m.data γf ⊤ (by simp)
+        · ihave #Hcl0o : iprop(id0 ↪[ρ.ids.issued]□ (some (d0, γf, ρ.ids.key, b0) : Option IdClaimV)) $$ []
+          · rw [← hpx]; iexact Hcl0
+          imod idClaim_factF ρ.ids gidg (srvFloorFact E) id0 d0 γf b0 ⊤ (by simp)
             $$ Hidg Hcl0o with Hff
           icases Hff with >#Hff
           iunfold srvFloorFact at Hff
@@ -1079,8 +1079,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       subst Hid
       -- the entry at its position after the applied raft log `A`, whose model the entry met
       -- (unit W-M3: the proposer's update fired at the state of `x.log`)
-      ihave #Hcl0a : idClaimAny ρ.ids id m.data γf $$ []
-      · iunfold idClaimAny; iexists k0; iexact Hcl0
+      ihave #Hcl0a : idClaimAnyF ρ.ids id m.data γf $$ []
+      · iunfold idClaimAnyF; iexists k0, d0, b0; iframe Hcl0; ipureintro; intro hb; subst hb; exact Hcok
       ihave #HeW : iprop(entryWit ρ rq x.log) $$ []
       · iunfold entryWit
         iexists A ++ [m], A.length, m, id, γf
@@ -1099,9 +1099,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
         go_etcd_io.etcd.server.v3.etcdserver.apply.Result.ty) #ar)
       -- (linkv-txn stage B1) the result handed over is of a full application: the outcome not
       -- waived, or the registration gone (nothing is sent), or the id another member's
-      ihave %Hot := entryRegd_none_key ρ.wait ρ.ids m ot rq id γf k0 ⟨hdec, hid⟩ $$ Hreg Hcl0
+      ihave %Hot := entryRegd_none_key ρ.wait ρ.ids m ot rq id γf k0 d0 b0 ⟨hdec, hid⟩ $$ Hreg Hcl0
       icases Hdel with (%Hwv | #Hg)
-      · have Hwvf : k0 = ρ.ids.key → out.waived = false := fun _ => Hwv
+      · have Hwvf : k0 = ρ.ids.key → b0 = false → out.waived = false := fun _ _ => Hwv
         wp_apply HT $$ [HRes HTr HMint HGA HVA]
         · trig
         (try wp_auto)
@@ -1113,7 +1113,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
           (try wp_auto)
           tail_any
         | none =>
-          have Hwvf : k0 = ρ.ids.key → out.waived = false := fun h => absurd h (Hot rfl hdata)
+          have Hwvf : k0 = ρ.ids.key → b0 = false → out.waived = false := fun h hb => by
+            rcases Hot rfl hdata with h' | h'
+            · exact absurd h h'
+            · rw [hb] at h'; cases h'
           wp_apply HT $$ [HRes HTr HMint HGA HVA]
           · trig
           (try wp_auto)
@@ -1227,8 +1230,8 @@ local macro "trig_on" : tactic => `(tactic| (
   obtain ⟨hd', hΨ, -⟩ := Hp'
   subst hΨ
   -- (R2c) a waiter's claim is the incarnation's: the entry's claim is of its key
-  ihave %Hdd := idClaim_agree_entry ρ.ids id d' m.data γf' γf k0 $$ Hcl' Hcl0
-  obtain ⟨Hdd, Hγ, hpx⟩ := Hdd
+  ihave %Hdd := idClaim_agree_entryF ρ.ids id d' d0 m.data γf' γf k0 b0 Hcok $$ Hcl' Hcl0
+  obtain ⟨Hdd, Hγ, hpx, hb0⟩ := Hdd
   replace hpx := hpx.symm
   subst Hdd Hγ
   ihave #HfF := HfFo $$ %hpx
@@ -1252,7 +1255,7 @@ local macro "trig_on" : tactic => `(tactic| (
   iexists x, x', out
   iframe HRes Hcert HMint Hcx' Hrcx' HGA HVA
   isplitr
-  · ipureintro; exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx, Htie⟩
+  · ipureintro; exact ⟨Hstep0.1, Hstep0.2, rfl, Hwvf hpx hb0, Htie⟩
   isplitr [HAu]; rotate_left
   · isplitr
     · iexact HtA
@@ -1338,8 +1341,8 @@ local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
   subst Hid
   -- the entry at its position after the applied raft log `A`, whose mode-`on` model is the
   -- auth state and the log the entry met
-  ihave #Hcl0a : idClaimAny ρ.ids id m.data γf $$ []
-  · iunfold idClaimAny; iexists k0; iexact Hcl0
+  ihave #Hcl0a : idClaimAnyF ρ.ids id m.data γf $$ []
+  · iunfold idClaimAnyF; iexists k0, d0, b0; iframe Hcl0; ipureintro; intro hb; subst hb; exact Hcok
   ihave #HeW : iprop(entryWitOn E.authMode ρ rq x.log sa (kvLeasesOn γr.kv srvAuthSt0 A)) $$ []
   · iunfold entryWitOn
     iexists A ++ [m], A.length, m, id, γf
@@ -1358,9 +1361,9 @@ local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
   (try dsimp only)
   ihave #HT := HTrig $$ %id %(interface.mkOk (go.GoType.PointerType
     go_etcd_io.etcd.server.v3.etcdserver.apply.Result.ty) #ar)
-  ihave %Hot := entryRegd_none_key ρ.wait ρ.ids m ot rq id γf k0 ⟨hdec, hid⟩ $$ Hreg Hcl0
+  ihave %Hot := entryRegd_none_key ρ.wait ρ.ids m ot rq id γf k0 d0 b0 ⟨hdec, hid⟩ $$ Hreg Hcl0
   icases Hdel with (%Hwv | #Hg)
-  · have Hwvf : k0 = ρ.ids.key → out.waived = false := fun _ => Hwv
+  · have Hwvf : k0 = ρ.ids.key → b0 = false → out.waived = false := fun _ _ => Hwv
     wp_apply HT $$ [HRes HTr HMint HAu HGA HVA]
     · trig_on
     (try wp_auto)
@@ -1372,7 +1375,10 @@ local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
       (try wp_auto)
       tail_any
     | none =>
-      have Hwvf : k0 = ρ.ids.key → out.waived = false := fun h => absurd h (Hot rfl hdata)
+      have Hwvf : k0 = ρ.ids.key → b0 = false → out.waived = false := fun h hb => by
+        rcases Hot rfl hdata with h' | h'
+        · exact absurd h h'
+        · rw [hb] at h'; cases h'
       wp_apply HT $$ [HRes HTr HMint HAu HGA HVA]
       · trig_on
       (try wp_auto)
@@ -1928,21 +1934,21 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       -- the floor its proposer recorded with the entry's claim (and the committed log it is in)
       have he : entryWaitOk ρ E m = iprop((∀ (rq : apply.IRRModel) (id : w64),
             ⌜m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ -∗
-              ∃ (γf : GName) (k : IdKey),
-                id ↪[ρ.ids.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗
-                idRegdAt ρ.ids k id) ∗
+              ∃ (γf : GName) (k : IdKey) (d0 : List w8) (b : Bool),
+                id ↪[ρ.ids.issued]□ (some (d0, γf, k, b) : Option IdClaimV) ∗ ⌜claimOk b d0 m.data⌝ ∗
+                (⌜b = false⌝ → idRegdAt ρ.ids k id)) ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜m ∈ L ∧ attrEntryOk ρ.raft.raft.cfg m⌝) := by
         unfold entryWaitOk; rw [ite_eq_left Htyp]
       ihave #Hewo' : iprop((∀ (rq : apply.IRRModel) (id : w64),
             ⌜m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ -∗
-              ∃ (γf : GName) (k : IdKey),
-                id ↪[ρ.ids.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗
-                idRegdAt ρ.ids k id) ∗
+              ∃ (γf : GName) (k : IdKey) (d0 : List w8) (b : Bool),
+                id ↪[ρ.ids.issued]□ (some (d0, γf, k, b) : Option IdClaimV) ∗ ⌜claimOk b d0 m.data⌝ ∗
+                (⌜b = false⌝ → idRegdAt ρ.ids k id)) ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜m ∈ L ∧ attrEntryOk ρ.raft.raft.cfg m⌝) $$ []
       · rw [← he]; iexact Hewo
       icases Hewo' with ⟨#Hewc, %Lw, #HLw, %HmLw'⟩
       have HmLw := HmLw'.1
-      ihave ⟨%γf, %k0, #Hcl0, -⟩ := Hewc $$ %rq %id0 %(⟨hdata, hdec, hid⟩)
+      ihave ⟨%γf, %k0, %d0, %b0, #Hcl0, %Hcok, -⟩ := Hewc $$ %rq %id0 %(⟨hdata, hdec, hid⟩)
       ihave #Hgen' := Hgen
       iunfold srvGenAt at Hgen'
       icases Hgen' with ⟨%gidg, -, #Hidg⟩
@@ -1951,9 +1957,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       ihave Hfl : iprop(|={⊤}=> ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
           (⌜k0 = ρ.ids.key⌝ -∗ floorAt γf F)) $$ []
       · by_cases hpx : k0 = ρ.ids.key
-        · ihave #Hcl0o : idClaim ρ.ids id0 m.data γf $$ []
-          · iunfold idClaim; rw [← hpx]; iexact Hcl0
-          imod idClaim_fact ρ.ids gidg (srvFloorFact E) id0 m.data γf ⊤ (by simp)
+        · ihave #Hcl0o : iprop(id0 ↪[ρ.ids.issued]□ (some (d0, γf, ρ.ids.key, b0) : Option IdClaimV)) $$ []
+          · rw [← hpx]; iexact Hcl0
+          imod idClaim_factF ρ.ids gidg (srvFloorFact E) id0 d0 γf b0 ⊤ (by simp)
             $$ Hidg Hcl0o with Hff
           icases Hff with >#Hff
           iunfold srvFloorFact at Hff

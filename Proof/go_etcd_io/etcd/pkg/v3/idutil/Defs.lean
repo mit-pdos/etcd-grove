@@ -352,6 +352,18 @@ instance idClaimAny_persistent (γi : IdNames) (id : w64) (d : List w8) (γf : G
     Persistent (idClaimAny (GF := GF) γi id d γf) := by
   unfold idClaimAny; infer_instance
 
+/-- (etcd#21401 follow-up 4) **The id `id` was claimed by some incarnation, with `γf`, for the data
+`d` or for a family** (persistent): its claim is `d`'s, or a family's (whose first data `d0` is
+recorded; which data the family holds is the claimer's to say, the server's `claimOk`). What a
+committed entry's reader knows whether the entry is a family's or not. -/
+def idClaimAnyF (γi : IdNames) (id : w64) (d : List w8) (γf : GName) : IProp GF :=
+  iprop(∃ (k : IdKey) (d0 : List w8) (b : Bool),
+    id ↪[γi.issued]□ (some (d0, γf, k, b) : Option IdClaimV) ∗ ⌜b = false → d0 = d⌝)
+
+instance idClaimAnyF_persistent (γi : IdNames) (id : w64) (d : List w8) (γf : GName) :
+    Persistent (idClaimAnyF (GF := GF) γi id d γf) := by
+  unfold idClaimAnyF; infer_instance
+
 end ghostG1
 
 section ghost
