@@ -1734,6 +1734,8 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no top-level statement or trusted tex
 | `uint.nat r2 < storeRevBound` | K10's revision law (K8-34) |
 | `Clients·Ops + Watchers·WOps < 2^60` | `MainDeployment` from `WellFormed` (K12, K8-34) |
 | **`receiptBound GF ≤ 2^63`** (new, K8-35: `CounterClock.spec` takes it, as the driver's `Check.spec`) | adequacy (as `threadBound`) |
+| **`[∗list] a ∈ addrsL, ∃ P Q, addrProto a P Q`** (new, K8-37: `AwaitAccept`'s dials) | K10 (the store servers' `svcAddr`) |
+| **`histCost … ≤ 2^62`** (B2, coordinator K8-37: option (a), step receipts, K10; **not yet a premise**: no placement K10 can prove without a linear payload through `RunLin2.specChk`, "Handoff K8-37") | K10 (time receipts) |
 
 **Done** (`dd1fec1972`, WIP):
 - New callee specs (post `True`; no caller relies on the answers): `Spec/.../k8s/etcd3/SetFeatures.lean`,
@@ -1779,7 +1781,7 @@ unchanged (B2 below). **One WIP `sorry`**, unchanged: `RunStore.wp_proof` (no `L
 **Coordinator decisions (etcd-grove-03), recorded:**
 - **B1:** a variant of `lintest.genSpec` with `id < clients + clients2`, beside the old one (its users unchanged);
   `RunLin2.specChk` takes it (new, K8-29, no other users).
-- **B2:** option (c): (c1) `WellFormed`'s bound to `Clients·Ops + Watchers·WOps < 2^56`; (c2) `HistOpOk` as a size law
+- **B2:** option (c): (c1) `WellFormed`'s bound to `Clients·Ops + Watchers·WOps < 2^56`; (c2) `HistOpOk` as a size law **[Superseded K8-37: coordinator chose (a); `WellFormed` stays `< 2^60`.]**
   in `storeDoOk` if the API server enforces it; else STOP and write up what is needed, beside K9-18's (a)/(b).
 - **I1/I2:** proceed as approved; vocab diff after.
 
@@ -1837,3 +1839,55 @@ Coordinator: pick one; (b) or (d) look cheapest.
 `/shared/tmp/k836-build2.log`). `etc/tier-check.py --check`: ok.
 - **Next**: coordinator on B2 (a/b/c'/d); I1/I2 as planned above; `AwaitAccept`'s proof; `RunStore`'s proof from
   `CounterClock` on (with `genSpecB`: `Gen.spec`'s `x.Client' = id` and the bound give `addrs[in.Client]`) and its link.
+
+## Handoff K8-37 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no top-level statement or trusted text changed (rule #8). **One WIP
+`sorry`**, unchanged: `RunStore.wp_proof` (no `Link`/`Results` reaches it).
+
+**B2, coordinator decision (etcd-grove-03, recorded K8-37): option (a), step receipts, deferred to K10.** No Go
+change, `WellFormed` stays at `2^60` (K8-36's scope note's "2^56" for the statement packet is undone: back to
+`2^60`), no driver or server cap. `RunStore` was to take `histCost … ≤ 2^62` through one named premise in a defs
+module (`histCostBound`, like `storeRevBound`), K10 discharging it from time receipts.
+
+**K8-37: not added — every placement available today is a premise K10 cannot prove (STOP, coordinator).**
+`storeRevBound` works because it bounds a value the premise's prover produces (the store's revision, each answer's
+revisions: `storeDoOk`'s per-answer `OutRevsBelow`). `histCost` is a *sum over the run's history*, and the only
+facts RunStore has of the history are `RunLin2.specChk`'s post: `opsIoOk S lops` (persistent: `ModelSpec.ioOk_pers`),
+its length, `HistOk`, linearizability. A law of the form "`opsIoOk S lops` (and these facts) ⊢ `histCost ≤ 2^62`",
+pure or Iris, persistent or one-shot, is false as soon as one answer is large (`opsIoOk` of a list holds of the list
+with one entry repeated `N` times), so K10 could not prove it; a pure `∀ xs, … → histCost xs ≤ 2^62` is false
+outright and would make `RunStore.spec` vacuous. A sum needs *linear* receipts, collected per operation:
+- **The statement K10 proves (proposal):** `storeDoOk`'s answer post gains `⧗ (opCost x so.Out')` (one time receipt
+  per recorded operation and per decoded element: the client's decode, inside `remote.Do`, takes a step per element;
+  `wp_go_step_receipt'`); `RunStore.spec` gains `receiptBound GF ≤ 2 ^ 62` (adequacy's, as `threadBound`; the k8s
+  specs already assume `ReceiptBoundLe GF (2^48)`) — or, one name: `histCostBound := 2 ^ 62` with
+  `receiptBound GF ≤ histCostBound`. Then `[∗list] p ∈ xs, ⧗ (opCost p)` = `⧗ (histCost xs)` (`receipt_add`)
+  and `receipt_lt` gives `histCost xs < receiptBound GF ≤ 2^62`.
+- **What RunStore needs for it (not K10's, lintest's):** `RunLin2.specChk` (new, K8-29, only `RunStore` uses it) and
+  `runClient.spec` carrying a per-operation linear payload `Pay : GoInterface → GoInterface → IProp GF` from the
+  apply closure's post (`applySpec`'s, a variant `applySpecP`) to the post (`[∗list] o ∈ lops, Pay o.Input'
+  o.Output'`): `runClient`'s loop keeps `[∗list]` of its ops' payloads, `RunLin2` joins the clients' (the final
+  `lops` a permutation of the concatenation). `Pay := fun _ _ => emp` for `RunLin2.spec`'s users (unchanged).
+- Why it follows from receipts: `Robust`'s step bound (fewer than `bound` steps) with `ReceiptBoundLe` fixes
+  `receiptBound`; a machine cannot hold more than `receiptBound` distinct receipts (`receiptToks_nodup`), and each
+  recorded element was paid by a distinct decode step.
+Until decided, `RunStore.wp_proof`'s WIP `sorry` stays (the `HistoryRevs` call needs it).
+
+**`AwaitAccept`: its spec was not provable; fixed (`20d5038e61`), proof not written.** `net.DialTimeout.spec`
+takes an update that deposits the new connection's acceptor end at the address (`dial_rdl_au`, from the address's
+`addrProto a P Q`, `GooseLang/Ext/Net/Proto.lean`); K8-35's spec had only `addrs ↦*□ addrsL`. Now
+`AwaitAccept.spec` takes `∀ [NetProtoGS]` and `[∗list] a ∈ addrsL, ∃ P Q, addrProto a P Q`, and `RunStore.spec`
+the same premise (premise table: **the API server machines' addresses' protocols, K10's**, from the store servers'
+`svcAddr S a = addrProto a (reqP S a) (repP S)`). The proof to write: the range loop over `addrs` with an early
+`return false` (inner `doFor` over `acceptTries`): `DialTimeout` with `dial_rdl_au` (and `addrTok_ok`/
+`addrProto_tok` for `addrOk`; `et`/`ed` from `net`'s init, as `remote/Pkg.lean`'s `et_init`/`ed_init`), on success
+`Conn.Close` as `remote/attempt.lean`'s failed-write branch (`sendTok_connIs`, `close_au`), on failure
+`time.Sleep` (`mvccfull/runner__endEpoch.lean` takes `time.Sleep.spec`).
+
+**I1/I2: not advanced** (K8-36's plan stands; the vocab diff waits for it). **`RunStore` from `CounterClock` on:
+not advanced** (it needs B2's form at `HistoryRevs`, and `AwaitAccept`'s proof for the link).
+
+**Build of record**: `20d5038e61`, fk-lean1, exit 0 (K8-36's targets plus `AwaitAccept`'s spec; 12779 jobs; one `sorry` warning outside generated code, `RunStore.wp_proof`'s WIP; log `/shared/tmp/k837-build.log`). `etc/tier-check.py --check`: ok.
+- **Next**: coordinator on B2 (the proposal above: receipts in `storeDoOk`'s answer and a payload through
+  `RunLin2.specChk`, or another placement); `AwaitAccept`'s proof; I1/I2 as K8-36 planned; then `RunStore`.
