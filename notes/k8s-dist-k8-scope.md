@@ -1359,3 +1359,32 @@ and the dist `storeWatchOk` over `kvWatcherK`.
 - the k8s etcd3 `Results`.
 
 Log: `/shared/tmp/k8-25/build1.log`. `etc/tier-check.py --check`: ok.
+
+## Handoff K8-26 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or trusted text changed.
+- **`kv.Get.specO` committed** (`f905fc0bb2`): `Spec/go_etcd_io/etcd/client/v3/kv__GetO.lean`,
+  `Proof/go_etcd_io/etcd/client/v3/kv__GetO.lean`. K8-25's draft failed in the error arm (`rangeCallOut_st`
+  concludes with `rangeRespMsg`); it now builds `kvErr` directly.
+- **The dist client contract** (`bcf24abee0`), `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/`:
+  - `EtcdClientDist.lean` (defs): `distEtcd eps V Γ` (`kvs := [Γ.kv]`, `live := True`, `handle cl := (∃ api,
+    kvClientAt cl api eps V Γ) ∗ ⌜Γ.auth = false⌝`, `kvAt api := isKv api Γ.kv false`, `txnAt := ∃ addrs api,
+    txnObjAt ∗ txnKvIs ∗ isKv`); `distEtcd_laws` (all twelve laws, from the `specKv`s, `kv.Get.specO`,
+    `kv.Txn`, `txn.If/Then/Else`, `txn.Commit.spec`, `Client.Endpoints`: hypotheses); `distEtcd_laws.law`
+    (`kvGetFuture.law → ∀ … , (distEtcd eps V Γ).Laws`); `k8sClient_dist` (`kvClientAt ⊢ k8sClient (distEtcd …) cl`).
+  - `EtcdClientDistLinked.lean` (linking): `distEtcd_laws_law_holds`. When GAP-1's future half lands, the
+    session discharging `kvGetFuture.law` applies it here.
+  - **`Laws.casCommit` weakened**: `0 < sint.Z m.hdr.revision` became `0 ≤`. Across machines nothing bounds
+    `σ.rev` below: a failed round (else branch, no change) answers at `σ.rev`, and no `etcd_dist` fact
+    excludes `σ.rev = 0` (in process it came from the server's log). The one user, `Compact.lean`, cases on
+    revision 0 (`revOk`'s left disjunct); `cas_commit` (in process) states `0 ≤` too. A library law, not a
+    top-level statement: **check the vocabulary diff** (`etc/theorem-tcb.py` for `k8s_robust_single_process`
+    and `k8s_authz_robust` against `/shared/tmp/k8-25/tcb-after/`) before landing; not done this session
+    (context).
+- **`NewStoreOnly` on `distEtcd`**: `NewStoreOnly.spec` is generic in `K` and takes `k8sClient K cl`, which
+  `k8sClient_dist` gives from `distEtcd_laws_law_holds h_get`; no instance theorem written (nothing to prove).
+- **Not started: task 3** (the dist `kvWatcherK` from `kvWatcherW_of_dist`, `γ' := Γ.kv`, `R := True`, plus
+  `ctxErrClientAllW_of`, giving `storeWatchOk` on the shared cluster).
+
+**Build of record**: `bcf24abee0`, fk-lean1, exit 0 (cone of K8-25's six leaves plus `EtcdClientDistLinked`, 12758 jobs; log
+`/shared/tmp/k8-26/build1.log`). `etc/tier-check.py --check`: ok.
