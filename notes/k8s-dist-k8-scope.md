@@ -1567,3 +1567,50 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or
 
 **Build of record**: `9300894151`, fk-lean1 (`k8s.etcd3.SeedSharedLinked`, `k8s.all.TopLevelRobustness`,
 `k8s.etcd3.Results`; log `/shared/tmp/k831-build3.log`). `etc/tier-check.py --check`: ok.
+
+## Handoff K8-32 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or trusted text changed.
+- **`storeLin_real`** (`Proof/.../k8s/dist/StoreCheck.lean`, K8-8 step 2): `IsLinearization (pMF g0 decOp) (histOf
+  ops) π`, `ops` boxing `xs`, `HWf g0`, the seed bound, `NoForeignOk g0.st.rv xs m`, `FailureFreeL xs` ⇒
+  `IsLinearization (linkv.pM (kSpec g0) decOp) (histOf ops) π` (same `π`): `vals_histOf_box` (the linearized values
+  are `ys.map box` with `ys ~ xs`, so the two wrappers' facts carry over by membership, through `plainIO`),
+  `pMF_run`, `noForeign_erase`, `pRun_run` from `pInit`, then `pM_step`. `SharedAccept`'s `opAnchors_mono` is now
+  `private` (it clashed with `NoForeignDefs`' when both are imported).
+- **`RunStore.spec`** (`Spec/.../k8s/dist/RunStore.lean`; vocabulary `Proof/.../k8s/dist/RunStoreDefs.lean`:
+  `storeDoOk`, the API servers' contract as `remote.Do` at `addrs[x.Client]` per lintest's `applySpec` over `pMF g0
+  decOp` plus `Compacted → pastReadPubL ∨ pinnedReadL` and `Record`'s cache fact; `storeObsOk`). Post `levelTok 0`.
+  Coordinator's decisions applied: shape as sketched; `g0` by quantification (the contract is a wand from the seeds'
+  `Q`s at `r1 < r2`, `g0 = seedSharedL r1 r2`; **ordering checked in the Go**: `SeedShared` ends before
+  `AwaitAccept` (dials then closes, no request) and `RunLin2`; `StoreNode` may run `NewStoreOnly` before the seeds,
+  but no API server is *called* before them); the atomic counters need no premise (an invariant `∃ n, past ↦ n`
+  inside the proof: `apply` runs concurrently, so the closure's resources are persistent); `threadBound GF ≤ 2^30`
+  **kept**: `RunLin2.specChk` does not take it, but `NewClients.spec` does.
+- **Premise table** (`RunStore.spec`):
+
+  | Premise | Discharged by |
+  |---|---|
+  | `isPkgInit k8s/dist`, `context.isClosedchanInit`, `levelTok 0`, `eps ↦*□`, `addrs ↦*□` | the machine's own start (`MainDeployment` → `Orchestrator`, K12) |
+  | `errors.AsTarget EtcdError.ty`, `Nonempty (WEnv GF)` | instances/Assumptions the top-level statement already has (`[rpctypes.Assumptions]`; etcd-dist's `WEnv`) |
+  | `threadBound GF ≤ 2^30` | adequacy (`etcdThreads = 2^28`) |
+  | `plainEndpoints epsL`, `membersAt epsL Γ`, `Γ.auth = false` | the cluster's setup (etcd-dist's start, `WellFormed`: no auth) |
+  | the two seeds' AUs on `etcdKV Γ.kv` (`COMM Q k σ`) | the cluster setup's `/registry/` share (`kvPfxHP … regP`, as `Serve`'s firings) |
+  | `↑lintestN ⊆ ⊤ \ E` | choice of `E` by the composition (K10's mask `drvED`-side) |
+  | `0 ≤` counts, `Clients + Watchers < 2^31`, `Clients + Watchers ≤ addrsL.length` | `dist.WellFormed` (`AddrCount`), checked by `MainDeployment` first |
+  | **`Clients·Ops + Watchers·WOps < 2^60`** (RunLin2's) | **NONE: FLAG.** `WellFormed` checks `Ops, WOps ≥ 0` only. Needs a Go bound in `WellFormed` (program change: coordinator) or RunLin2 without it |
+  | the contract: from the seeds' `Q`s, `uint.nat r2 < 2^62` | **planned only**: statement packet D7(a) (K5's revision law from `srvLogCert`, time receipts); not yet available |
+  | the contract: `libState (pMF g0 decOp).init`, `StoreCodec` returning a codec with `storeDoOk` at `g0` | the API servers' `Serve` proofs over `remote.Serve` (K10), at the composition's ghost state |
+  | `storeObsOk obs` | the program's main (K12: the observer `MainDeployment` is given) |
+
+  No premise is a new premise of the K1 statement; two have no discharger yet (bold).
+- **Proof risks seen** (for `RunStore`'s proof): `Gen.spec`'s post does not say `x.Client' = id` (needed for
+  `addrs[in.Client]` in range: strengthen `Gen.spec` or carry it in `cachedIn`); `CheckShared.spec` needs `RevsBelow`
+  per op, to come from `(k8setcd3S g0).ioOk` (check it implies it); `RealCheck` needs `r2 + |lops| < 2^63` (from
+  `r2 < 2^62` and `|lops| < 2^60`).
+- **Not done**: `RunStore`'s proof and its link (context budget).
+
+**Build of record**: `329394769d` (code; this handoff commit adds notes only), fk-lean1, exit 0, no errors
+(`k8s.dist.StoreCheck`, `Spec…k8s.dist.RunStore`, `k8s.etcd3.Results`; 12418 jobs; log `/shared/tmp/k832-build2.log`).
+`etc/tier-check.py --check`: ok.
+- **Next**: `RunStore`'s proof (callees in K8-31's list, with `storeLin_shared`/`storeLin_real`) and its link
+  (a new linking file beside `SeedSharedLinked.lean`); the coordinator's decision on the two flagged premises.
