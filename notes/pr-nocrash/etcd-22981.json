@@ -1,0 +1,5 @@
+{"pr": 22981, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-22981", "fork_branch": "pr-22981-nocrash-goose-lean",
+ "start_utc": "2026-11-28T00:48:38Z", "end_utc": "2026-11-28T00:56:33Z", "vm_builds": 1, "vm_build_seconds": 369,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "go_conflicts": 0,
+ "theorem_axioms_unchanged": true, "functions_reproved": [], "new_axioms": [], "spec_changes": [],
+ "axioms_rereviewed": ["txn.WarnOfExpensiveRequest.wp_proof: still true (PR only drops a read of Authenticate.SimpleToken under Authenticate != nil)", "txn.WarnOfFailedRequest.wp_proof: still true (same)"]}
