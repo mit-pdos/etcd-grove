@@ -338,7 +338,7 @@ under a term at most its own; its confirmation a prefix of its term's leader log
 and either empty, at a term `ledLog` has, or at a term every node's `EffTerm` has passed; `j`'s leader
 records at most its term; its vote recorded outside the write's votes; the write's votes `j`'s, its facts
 `j`'s acknowledgements or `j`'s vote requests above its term (`OnDisk`'s `pre`, B 349-359: `elect` at
-`T0 + 1`). With `BindingOkM` and `UndoBindOk`'s other conjuncts they give `BindingOkM` of the reverted
+`T0 + 1`), its kept prefix within the log (`Boot`'s `SubSeq`, B 171). With `BindingOkM` and `UndoBindOk`'s other conjuncts they give `BindingOkM` of the reverted
 state (`bindingOkM_revert`). -/
 def UndoRevOk (N : Nat) (S : AntCheck.State) (j : Fin N) (u : AntCheck.Pre) : Prop :=
   u.term ≤ S.currentTerm[j.val]! ∧
@@ -355,8 +355,9 @@ def UndoRevOk (N : Nat) (S : AntCheck.State) (j : Fin N) (u : AntCheck.Pre) : Pr
     ({ voter := nameOf (nodeId j), term := u.term, cand := S.voteOf u.voteTerm u.voteFor u.term } :
       AntCheck.VoteRec) ∉ u.votes) ∧
   (∀ r ∈ u.votes, r.voter = nameOf (nodeId j)) ∧
-  ∀ f ∈ u.msgs, f.src = nameOf (nodeId j) ∧
-    (f.type = go!"ack" ∨ (f.type = go!"vote" ∧ u.term < f.term))
+  (∀ f ∈ u.msgs, f.src = nameOf (nodeId j) ∧
+    (f.type = go!"ack" ∨ (f.type = go!"vote" ∧ u.term < f.term))) ∧
+  u.keep ≤ ((S.log[j.val]!).length : Int)
 
 /-- **The restart facts** (F4): every unmade write's `UndoRevOk`, and a vote for a node `i` by another
 node, or its grant, at a term at most `i`'s `EffTerm` (the vote answered `i`'s vote request, which `i`

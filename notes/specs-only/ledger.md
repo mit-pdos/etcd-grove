@@ -9385,6 +9385,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   noReady/silent, sendD, sendXD, readyS, batchEnd); the internal step records gained fields (`SendOk.grantV`,
   `ReadyOk.pvotes/mvote/lterm/vcause`, `WriteOk.pvotes`, `MemOk.lundo`; the `OnDisk` evaluations return `pre.votes`). A
   `-parallel` win's leader record needs the winner's undo term at its term: from its quorum's other voter's grant (`3 ≤ K`,
-  `hKpar`) and the grants' `EffTerm` bound (`win_effTerm`).
+  `hKpar`) and the grants' `EffTerm` bound (`win_effTerm`). (Sim r27, same spirit) `UndoRevOk` also keeps the record's kept
+  prefix within the log (`u.keep ≤ Len(log[j])`: `Boot`'s `SubSeq(log[n], 1, keep)` is defined, B 171), from `OnDisk`'s
+  `pre` (`PreOk += keep ≤ Len(L1)`). Proved: `antSim_bootR_in_len` (`Sim/BootR.lean`, std axioms) is `antSim_bootR_in.stmt`
+  with the premise `a ≤ d.log.length` (raft's `applied ≤ lastIndex` at the restart; `Boot` checks `a ≤ Len(log)`, B 184,
+  and nothing in `AntSimD` bounds a commit by the log's length): PROPOSED for the statement (or for `RestartR`), not yet
+  approved.
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (F4 approved; `NodeView.boot` reset and the
   `LogTermsLe r0.p` premise approved; the lemma form preferred). No axiom, no top-level premise.

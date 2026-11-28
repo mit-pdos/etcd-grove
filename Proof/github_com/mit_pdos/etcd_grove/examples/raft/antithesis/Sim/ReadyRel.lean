@@ -763,7 +763,7 @@ theorem rr_node_self (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V n
     hok.hlead, hok.hvself⟩
   · rw [hu] at hq
     obtain rfl := Option.some.inj hq
-    obtain ⟨pm, pt, pvt, pvf, pc, plog⟩ := hok.pre
+    obtain ⟨pm, pt, pvt, pvf, pc, plog, pkeep⟩ := hok.pre
     refine ⟨pm.trans hok.hmade.symm, (V n).dur, hok.hundo, by rw [pt]; exact d1.1, ?_,
       by rw [pc]; exact d1.2.2.2, ?_⟩
     · rw [pt, pvt, pvf]; exact d1.2.1

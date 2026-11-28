@@ -495,7 +495,7 @@ theorem wr_node_self {L1 : List Entry} {c : Int} {cf : Confirmed} {M : List Fact
   · refine ⟨by rw [wr_undo_n hsh]; simp, fun u hu => ?_⟩
     rw [wr_undo_n hsh] at hu
     obtain rfl := Option.some.inj hu
-    obtain ⟨pm, pt, pvt, pvf, pc, pl⟩ := hok.pre
+    obtain ⟨pm, pt, pvt, pvf, pc, pl, -⟩ := hok.pre
     refine ⟨pm, (V n).dur, rfl, by rw [pt, d1.1], ?_, by rw [pc, d1.2.2.2], ?_⟩
     · rw [pvt, pvf, pt]; exact d1.2.1
     · rw [wr_log_n hsh, pl, d1.2.2.1]
