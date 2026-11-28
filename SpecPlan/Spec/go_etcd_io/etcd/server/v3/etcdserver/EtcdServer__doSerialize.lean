@@ -60,7 +60,7 @@ def EtcdServer.doSerialize.spec : Prop :=
     (App (App (App (Val (s @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"doSerialize")) (Val #ctx)) (Val #chk)) (Val #get))
   {{ (err : GoInterface), RET #err; threadTok ∗ ctxTrace ctx ∗
       ((srvErr err .invalidAuthToken ∗ srvErrShape err ∗ Pc) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ Rc err) ∨
-       Rg err ∨ (Rg GoInterface.nil ∗ srvErr err .authOldRevision ∗ srvErrShape err))) }}
+       Rg err ∨ (Rg GoInterface.nil ∗ srvErr err .authOldRevision ∗ srvErrShape err)) }}
 
 end spec
 end EtcdServer

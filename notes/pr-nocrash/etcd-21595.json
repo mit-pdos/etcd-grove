@@ -1,0 +1,21 @@
+{
+  "pr": 21595,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21595",
+  "fork_branch": "pr-21595-nocrash-goose-lean",
+  "start_utc": "2026-11-28T04:42:59Z",
+  "end_utc": "2026-11-28T05:26:30Z",
+  "vm_builds": 3,
+  "vm_build_seconds": 1944,
+  "lean_files_changed": 7,
+  "lean_lines_added": 140,
+  "lean_lines_removed": 146,
+  "generated_lines_added": 98,
+  "generated_lines_removed": 63,
+  "go_conflicts": 2,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["etcd_dist.KV_Get_dist.wp_proof: still true", "etcd_dist.Txn_Commit_dist.wp_proof: still true", "etcd_dist.authd.KV_GetOn_dist.wp_proof: still true", "etcd_dist.authd.Txn_CommitOn_dist.wp_proof: still true"],
+  "functions_reproved": ["EtcdServer.doSerialize", "EtcdServer.Range", "EtcdServer.Txn", "EtcdServer.RangeStream", "EtcdServer.doSerialize.spec_off"],
+  "spec_changes": ["EtcdServer.doSerialize.spec: get returns an error (Q : GoInterface -> IProp), which doSerialize returns", "EtcdServer.doSerialize.specOff (ModeSpecs): likewise", "SpecPlan EtcdServer.doSerialize.spec: likewise (convergence)"]
+}
