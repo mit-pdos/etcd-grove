@@ -137,7 +137,7 @@ theorem walHistCertsK_snapCert (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalH
     walHistCertsK (GF := GF) cl sd Hs n ⊢ walSnapCert cl τ ∗ walSnapDur sd τ := by
   iintro #Hk
   iunfold walHistCertsK at Hk
-  icases Hk with ⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc⟩
+  icases Hk with ⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc, -⟩
   obtain ⟨hkn, hb⟩ := Hb
   iapply snapFrom_snapCert cl sd σ0 τ (Hs.drop k) (certBaseK_read hb (by omega) hj hrd)
   iframe Hc0 Hd0 Hc
