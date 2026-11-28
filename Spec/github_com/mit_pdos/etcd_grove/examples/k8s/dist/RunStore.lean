@@ -14,7 +14,8 @@ Premises, each with who discharges it in the dist composition (the table in `not
 - the machine's own: the package's initialization, `levelTok 0`, the two slices, the error type, the thread bound
   `NewClients` takes (`threadBound GF ≤ 2^30`; adequacy fixes it at `etcdThreads = 2^28`), the receipt bound
   `CounterClock` takes (`receiptBound GF ≤ 2^63`, as the driver's `Check.spec`; adequacy's; K8-35);
-- the workload's bounds and RunLin2's operation count `Clients·Ops + Watchers·WOps < 2^60`: **discharged by
+- the workload's bounds and RunLin2's operation count `Clients·Ops + Watchers·WOps < 2^48` (K8-38, B2 (b): with a watch answer capped
+  at `maxEvents` = 200 events, the history's `histCost` stays below `2^62`): **discharged by
   `MainDeployment` from `WellFormed` (K12)** (the Go check is in `WellFormed` since K8-33; its Lean spec, with
   `AddrCount`, `NodeCount`, `storeClients`, is K12's: coordinator's decision, K8-34);
 - the cluster: `eps` serves the one cluster's view `Γ` (`membersAt`, auth off) and its `/registry/` share gives
@@ -67,7 +68,7 @@ abbrev RunStore.spec : Prop :=
   0 ≤ sint.Z w.Clients' → 0 ≤ sint.Z w.Watchers' → 0 ≤ sint.Z w.Ops' → 0 ≤ sint.Z w.WOps' →
   sint.Z w.Clients' + sint.Z w.Watchers' < 2 ^ 31 →
   sint.Z w.Clients' + sint.Z w.Watchers' ≤ addrsL.length →
-  sint.Z w.Clients' * sint.Z w.Ops' + sint.Z w.Watchers' * sint.Z w.WOps' < 2 ^ 60 →
+  sint.Z w.Clients' * sint.Z w.Ops' + sint.Z w.Watchers' * sint.Z w.WOps' < 2 ^ 48 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist ∗
       context.isClosedchanInit ∗ levelTok 0 ∗ eps ↦*□ epsL ∗ addrs ↦*□ addrsL ∗
       membersAt (Gg := hG.goose_globalGS) epsL Γ ∗
