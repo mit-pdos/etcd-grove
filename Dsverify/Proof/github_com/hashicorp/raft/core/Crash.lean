@@ -481,6 +481,30 @@ theorem raft_crash {E : CoPset} (hE : ↑durN ⊆ E) :
     icombine Htok Htok' gives %H
     exact absurd H.1 (Qp_one_add_not_le _)
 
+/-- (hraft_robust R6) `raft_crash` with the dead generation's compaction frontier's half authority and the latest
+index's authority (a surviving compaction's window, `logWin`'s second disjunct, is bounded by them: `dead_compact`). -/
+theorem raft_crash_auth {E : CoPset} (hE : ↑durN ⊆ E) :
+    crashed -∗ srvCrashTok rc -∗ srvDurInvRaw γ rc i -∗ £ 1 ={E}=∗
+      ∃ X : SrvDur, srvDead γ rc i X ∗ rc.ownL X.A ∗ rc.ownS X.D ∗ rc.ownSS X.lat ∗
+        monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗ monoNatAuthOwn rc.dur.lat 1 (latIdxD X.lat) := by
+  iintro #Hcr Htok #Hd Hlc
+  unfold srvDurInvRaw
+  imod (inv_acc hE) $$ Hd with ⟨Hb, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hb with Hb
+  icases Hb with (⟨%X, Hb⟩ | ⟨-, Htok'⟩)
+  · imod Hclose $$ [Htok] with -
+    · inext; iright; iframe Htok; iexact Hcr
+    imodintro
+    iexists X
+    iunfold durBody at Hb
+    icases Hb with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HL, HS, HSS, %Hp, %Hq, -, Hcomp, %Hr, %Hs5, Hlaa, Hlat, Hpend, Htp, Hdp⟩
+    unfold srvDead deadCore
+    iframe
+    ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2, Hq, Hr, Hs5⟩
+  · unfold srvCrashTok
+    icombine Htok Htok' gives %H
+    exact absurd H.1 (Qp_one_add_not_le _)
+
 end crash
 
 end github_com.hashicorp.raft
