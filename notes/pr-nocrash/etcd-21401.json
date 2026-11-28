@@ -83,5 +83,39 @@
    "obstacle 3: Authenticate's retry loop proposes twice under the interceptor's id (claims per id, one wait registration per id, data-keyed raft registry): AuthnServedOn.etcd_authenticateHandlerOk needs EtcdServer.Authenticate at reqIdTok; its importers (auth examples, and by import only dist/TopLevelRobustness) do not build"
   ],
   "summary": "Obstacles 1 and 2 done: the chain with request ids (log interceptor proved), the generated handlers, srvCall, quota wrappers, lessor contracts, every served method, etcdstart and all examples re-proved; the full build is green except AuthnServedOn's Authenticate handler fact (obstacle 3, multi-day redesign)."
+ },
+ "followup3": {
+  "attempt": 4,
+  "outcome": "proved-new-axioms",
+  "start_utc": "2026-11-28T13:37:02Z",
+  "end_utc": "2026-11-28T15:48:40Z",
+  "start_head": "53f5edc943",
+  "vm_builds": 52,
+  "vm_build_seconds": 4438,
+  "vm_log_prefix": "followup4 VM run",
+  "lean_files_changed": 36,
+  "lean_lines_added": 2538,
+  "lean_lines_removed": 479,
+  "total_lean_files_changed": 265,
+  "total_lean_lines_added": 8692,
+  "total_lean_lines_removed": 2627,
+  "theorem_axioms_unchanged": true,
+  "new_axioms_this_followup": [],
+  "new_axioms_pr_total": [
+   "context.WithValueReqId.wp_proof (stdlib context; third attempt)",
+   "proto.SizeReply.wp_proof (protobuf-go; third attempt)",
+   "grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof restated over srvInterceptorOkT (third attempt)"
+  ],
+  "full_build": "green (full13: 29763 jobs)",
+  "tcb": "etcd-dist.txt matches its baseline (142 axioms, 0 sorries, 56 opaques; c123838fbc's); every collection and etc/tcb-baseline.txt match",
+  "gates": "all pass but goose (translations from the local, unpushed PR fork checkout by construction); mode ratchet and axiom-tok entries classified",
+  "design": [
+   "re-registrable waits: records keyed by registration, final or with an escrow giving the slot back (pkg/v3/wait)",
+   "server log invariant: proposals keyed by their one-shot token; single or re-proposable data tokens (SrvRaftLog)",
+   "family claims: IdClaimV flag; Authenticate request families (authnFamRq); entryClaim/entryWaitOk with claimOk",
+   "mint for families (srv_claim_mint_fam, srv_mint_fam); kv_prop_au_fam; reqWaitFam/resultΨFam; apply thread's family branch",
+   "processInternalRaftRequestOnce.specFam and raftRequest.specFam proved over the bodies; authnRound; Authenticate at reqIdTok"
+  ],
+  "remaining": []
  }
 }
