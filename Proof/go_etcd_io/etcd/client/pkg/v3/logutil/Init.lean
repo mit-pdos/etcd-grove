@@ -1,15 +1,25 @@
 /-
 Package initialization of `go_etcd_io.etcd.client.pkg.v3.logutil`
-(item 8, 2026-10-17): its `wp_initialize'`.
+(item 8, 2026-10-17): its facts and trust-boundary axioms; its `wp_initialize'` is in
+`InitLinked.lean` (2026-11-19: the proof applies other packages' `wp_initialize'` and
+functions' proofs, so it is a linking module, CLAUDE.md "Import tiers").
 
-Its fact is `True`. Its initializer initializes its imports and runs the untranslated
-initializers of its variables (`X.init`, axioms of the translation), which the
-trust-boundary axiom `opaqueInitsOk` says run without panicking.
+Its fact is `True`. Its initializer initializes its imports (zap, zapcore, time), allocates its
+variables and runs their translated initializers (prove-logutil, 2026-11-28; until then `DefaultZapLoggerConfig`'s
+was the trust-boundary axiom `opaqueInitsOk`, and `DefaultLogFormat`/`DefaultLogLevel` were not translated):
+`DefaultLogFormat = "json"`, `DefaultLogLevel = "info"` and `DefaultZapLoggerConfig`, a `zap.Config` literal
+whose level is `zap.NewAtomicLevelAt(ConvertToZapLevel(DefaultLogLevel))` (`Level.Set("info")`, which
+succeeds, so `ConvertToZapLevel` does not panic) and whose `EncodeTime` is a function literal (built, not
+called).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.cache.v3.Base
-public import Proof.runtime.PkgInitExt
+public import Perennial.Proof.time.Link
+public import Proof.go_uber_org.zap.Init
+public import Proof.go_uber_org.zap.zapcore.Init
+public import Perennial.Spec.sync.atomic.Int32__Store
+public import Perennial.Proof.sync.atomic.Link
 
 @[expose] public section
 
@@ -27,60 +37,89 @@ local macro "mem_tac" : tactic =>
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
-section opaqueInits
-namespace go_etcd_io.etcd.client.pkg.v3.logutil
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-
-/-- **The trust boundary: `go_etcd_io.etcd.client.pkg.v3.logutil`'s untranslated variable initializers run.**
-Goose translates them names-only, so each `X.init` is an axiom of the translation; Go
-runs them at program start, and etcd starts, so each returns without panicking.
-Satisfiable whatever the semantics (the `X.init`s are uninterpreted constants). -/
-axiom opaqueInitsOk :
-    ∀ v ∈ ([DefaultZapLoggerConfig.init] : List val),
-    {{ (True : IProp GF) }} (App (Val v) (Val #())) {{ RET #(); True }}
-
-end go_etcd_io.etcd.client.pkg.v3.logutil
-end opaqueInits
-
-section init
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
+section logutilinit
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions]
 
-namespace go_etcd_io.etcd.client.pkg.v3.logutil
-
-theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
-    (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil get_is_pkg_init) (σ0 : GMap GoString Bool) :
-    {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
-      (App (Val initialize') (Val #()))
-    {{ RET #(); EtcdGrove.ownInitLb get_is_pkg_init σ0 ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil }} := by
-  wp_start as Hown
-  iapply EtcdGrove.wp_package_init_lb (heq := Hinit.1) $$ [Hown] HΦ
-  iframe Hown
-  iintro Hown
+/-- (prove-logutil) `ConvertToZapLevel("info")` returns (`Level.Set` over `UnmarshalText`: `[]byte("info")`,
+whose `unmarshalText` matches the case `"info"`, so the error is nil and nothing panics). -/
+theorem EtcdGrove.logutil_wp_ConvertToZapLevel_info :
+    {{ (True : IProp GF) }}
+      (App (Val (@! _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapLevel)) (Val #(go!"info")))
+    {{ (l : _root_.Perennial.go_uber_org.zap.zapcore.Level), RET #l; True }} := by
+  wp_start
   wp_auto
-  wp_apply (opaqueInitsOk DefaultZapLoggerConfig.init (by mem_tac))
-  iframe Hown
-  is_pkg_init_finish
+  wp_method_call
+  wp_call
+  wp_auto
+  wp_apply wp_string_to_bytes as %sl ⟨Hsl, Hcap⟩
+  try wp_auto
+  wp_method_call
+  wp_call
+  wp_auto
+  ihave ⟨level, %hnn⟩ := typedPointsto_not_null_dup _ _ _ $$ level
+  simp only [hnn, decide_false]
+  wp_auto
+  wp_method_call
+  wp_call
+  wp_auto
+  wp_apply (wp_bytes_to_string sl _ _) $$ Hsl as Hsl
+  try wp_auto
+  unfold _root_.Perennial.go_uber_org.zap.zapcore.InfoLevel
+  wp_auto
+  iapply HΦ
+  itrivial
 
-/-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
-    (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil get_is_pkg_init) :
-    {{ ownInitializing get_is_pkg_init }}
-      (App (Val initialize') (Val #()))
-    {{ RET #(); ownInitializing get_is_pkg_init ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.logutil }} :=
-  EtcdGrove.wp_init_of_lb _ _ _ (wp_initialize'_lb get_is_pkg_init Hinit)
+/-- (prove-logutil) `zap.NewAtomicLevelAt(l)`: a fresh `atomic.Int32` (`NewAtomicLevel`, `Store(InfoLevel)`),
+then `SetLevel(l)` (`Store(l)`), over `atomic.Int32.Store`'s spec. -/
+theorem EtcdGrove.logutil_wp_NewAtomicLevelAt (hStore : _root_.Perennial.sync.atomic.Int32.Store.spec (GF := GF) (hG := hG))
+    (l : _root_.Perennial.go_uber_org.zap.zapcore.Level) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap }}
+      (App (Val (@! _root_.Perennial.go_uber_org.zap.NewAtomicLevelAt)) (Val #l))
+    {{ (a : _root_.Perennial.go_uber_org.zap.AtomicLevel), RET #a; True }} := by
+  wp_start
+  wp_auto
+  wp_func_call
+  wp_call
+  wp_auto
+  ihave H32 : sync.atomic.ownInt32 «$v0_ptr» (DFrac.own 1) (W32 0) $$ [«$v0»]
+  · rw [sync.atomic.ownInt32_unseal]
+    unfold sync.atomic.ownInt32Def
+    rw [show ({ «_#0'» := zero_val _, v' := W32 0 } : sync.atomic.Int32) =
+      zero_val sync.atomic.Int32 from rfl]
+    iexact «$v0»
+  wp_apply_core hStore $$ [] [-]
+  · iPkgInit
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  inext
+  iexists _
+  iframe H32
+  iintro H32
+  imod Hmask with _
+  imodintro
+  wp_auto
+  wp_method_call
+  wp_call
+  wp_auto
+  wp_method_call
+  wp_call
+  wp_auto
+  wp_apply_core hStore $$ [] [-]
+  · iPkgInit
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  inext
+  iexists _
+  iframe H32
+  iintro H32
+  imod Hmask with _
+  imodintro
+  wp_auto
+  iapply HΦ
+  itrivial
 
-
-end go_etcd_io.etcd.client.pkg.v3.logutil
-
-end init
+end logutilinit
 
 end Perennial

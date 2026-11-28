@@ -20,6 +20,7 @@ public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.example
 public import Proof.runtime.PkgInitFirst
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.sync.Link
+public import Net.Proof.net.rpc.InitLinked
 
 @[expose] public section
 

@@ -49,7 +49,10 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
   fun r γ rc i T j s tid => by
   wp_start as ⟨#Hr, #Hs, #Hl, #Hlb, Hf, Htok⟩
   ihave ⟨%x, %eof, #Hsnaps, #Hss, #Heof⟩ := isRaft_snapshotStore r γ rc i $$ Hr
-  ihave #Hcell := isRaft_snapCell r γ rc i $$ Hr
+  ihave #Hcell0 := isRaft_durInv r γ rc i $$ Hr
+  iunfold srvDurInv at Hcell0
+  icases Hcell0 with ⟨#Hcell, -⟩
+  have hSD : (↑durN : CoPset) ⊆ ⊤ \ ↑storeN := by unfold durN raftN storeN; solve_ndisj
   ihave ⟨%fsmI, -, #Hfsm, -⟩ := isRaft_fsm r γ rc i $$ Hr
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
@@ -57,20 +60,25 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
   icases Hss with ⟨-, #HList, #HOpen⟩
   wp_bind (App (Val #(methods x.ty _ x.v)) _)
   iapply HList $$ Htok
-  unfold snapCell
-  iinv Hcell with Hi Hclose
+  iintro Hnc
+  ihave Hacc := durAcc γ rc i hSD $$ Hcell
+  imod Hacc $$ Hnc with ⟨Hnc, HX, Hclose⟩
+  imod later_exists_except0 $$ HX with ⟨%X, HX⟩
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
+  iframe Hnc
   inext
-  icases Hi with ⟨%lat, %pend, Hown, Hlat, Hpend, Hm⟩
-  iexists lat
+  unfold durBody
+  icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HownL, HownS, Hown, Hrest⟩
+  iexists X.lat
   iframe Hown
   iintro Hown
   imod Hmask with -
-  imod Hclose $$ [Hown Hlat Hpend Hm] with -
-  · inext; iexists lat, pend; iframe
+  imod Hclose $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv HownL HownS Hown Hrest] with -
+  · inext; iexists X; iframe
   imodintro
   iintro %sl %ps Hsl Hps Htok
+  generalize X.lat = lat at *
   ihave %Hlen := ownSlice_len $$ Hsl
   wp_auto
   rcases lat with _ | ⟨m0, b0⟩
@@ -95,21 +103,29 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
   -- Open the snapshot with that id: the latest's facts (`latestGood`), read off `snapCell`
   wp_bind (App (Val #(methods x.ty _ x.v)) _)
   iapply HOpen $$ Htok
-  iinv Hcell with Hi Hclose
+  iintro Hnc
+  ihave Hacc := durAcc γ rc i hSD $$ Hcell
+  imod Hacc $$ Hnc with ⟨Hnc, HX, Hclose⟩
+  imod later_exists_except0 $$ HX with ⟨%X, HX⟩
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
+  iframe Hnc
   inext
-  icases Hi with ⟨%lat, %pend, Hown, Hlat, Hpend, Hm⟩
-  ihave ⟨Hlat, Hm, #Hgood⟩ := latest_good γ rc i fsmI lat pend $$ [Hlat Hm]
+  unfold durBody
+  icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HownL, HownS, Hown, HpA, HpB, Hbp,
+    Hcomp, HpC, HpD, Hla, Hld, Hrest⟩
+  ihave ⟨Hld, #Hgood⟩ := latest_good γ rc i fsmI X.lat X.pend X.dp $$ [Hld]
   · iframe #; iframe
-  iexists lat
+  iexists X.lat
   iframe Hown
   iintro Hown
   imod Hmask with -
-  imod Hclose $$ [Hown Hlat Hpend Hm] with -
-  · inext; iexists lat, pend; iframe
+  imod Hclose $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv HownL HownS Hown HpA HpB Hbp Hcomp HpC HpD Hla Hld
+    Hrest] with -
+  · inext; iexists X; iframe
   imodintro
   iintro %v Hv Htok
+  generalize X.lat = lat at *
   by_cases hid : ∃ m b, lat = some (m, b) ∧ m.ID' = m0.ID'
   rotate_left
   · -- no snapshot any more, or replaced meanwhile
@@ -135,12 +151,14 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
   ihave ⟨#HcurT, ⟨%psf, #Hpeer⟩, #Hvj, #Hpl, ⟨%cm, #Hcm, #Hcmt⟩, -⟩ := replShared_core r γ i T j s $$ Hs
   ihave ⟨#HInv, #Hvi⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
-  imod termLb_bound r γ i T $$ [] with %hT
-  · iframe #
+  ihave #HdurI := isRaft_durInv r γ rc i $$ Hr
+  iapply wp_ncmod _ _ rfl (termLb_bound r γ rc i T)
+  isplitr; · iframe #
+  iintro %hT
   imod snap_valid γ i T (uint.nat m.Index') (uint.nat m.Term') e He.2 $$ [] with (#Hae | #Hstale)
   · iframe #; ipureintro; exact He.1
   rotate_left
-  · wp_apply wp_getCurrentTerm.2 $$ [$Htc $Hstale] as %t ⟨#Hlbt, %Ht⟩
+  · wp_apply wp_getCurrentTerm.2 $$ [$Htc $HdurI $Hstale] as %t ⟨#Hlbt, %Ht⟩
     wp_if_destruct
     · exfalso
       have h1 : uint.nat (W64 (T : Int)) ≤ T := by word
@@ -150,7 +168,7 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
     wp_auto
     iapply HΦ
     iframe
-  wp_apply wp_getCurrentTerm.2 $$ [$Htc $Hlb] as %t ⟨#Hlbt, %Ht⟩
+  wp_apply wp_getCurrentTerm.2 $$ [$Htc $HdurI $Hlb] as %t ⟨#Hlbt, %Ht⟩
   wp_if_destruct
   rotate_left
   · wp_bind (App (Val #(methods rd.ty _ rd.v)) _)

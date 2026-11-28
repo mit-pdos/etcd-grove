@@ -9,7 +9,9 @@ not initialized, `ownInitializing g` with `g pkg_id.net.rpc ⊢ False`; net/http
 net/rpc's runs, by net/http's `wp_initialize'`) and `wp_init_first_http` (net/http not initialized
 either: net/http's first initialization, `net.http.wp_init_first`, whose `muxOwn` it also returns,
 on a machine of at most `2 ^ 30` threads). Both rest on `wp_init_core`, net/rpc's initializer with
-net/http's run as a premise.
+net/http's run as a premise, an instance of `wp_init_gen` (either case: net/rpc initialized or not),
+which also gives net/rpc's standard `wp_initialize'` (`wp_initialize'_of`; issue #61, 2026-11-28,
+until then an interim axiom), linked in `InitLinked.lean`.
 -/
 module
 
@@ -47,6 +49,7 @@ variable [package_sem' : net.rpc.Assumptions] [π : NetProtoGS]
 def rpcFirstRes : IProp GF :=
   iprop(codecUnset ∗ ∃ γ γf : GName, defaultServerO γ γf ∗ svcOwn γf ∅)
 
+omit [HasExt Net.netExt] [π : NetProtoGS] in
 /-- `internal/poll`'s `ErrDeadlineExceeded` holds some error, for good. -/
 theorem errDeadlineExceeded_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.internal.poll ⊢
     ∃ e : GoInterface, globalAddr internal.poll.ErrDeadlineExceeded ↦□ e := by
@@ -60,16 +63,22 @@ theorem errDeadlineExceeded_of_pkgInit : isPkgInit (PROP := IProp GF) pkg_id.int
   iexists _
   iexact He
 
+omit [HasExt Net.netExt] [π : NetProtoGS] in
 theorem io_isInit_of_pkgInit :
     isPkgInit (PROP := IProp GF) pkg_id.io ⊢ _root_.Perennial.io.isInit (GF := GF) := by
   with_unfolding_all exact isPkgInit_access (PROP := IProp GF) pkg_id.io
 
-/-- net/rpc's initializer, run when net/rpc is not initialized (`hA`), with net/http's
-initializer (which it runs after `go/token`'s and `sync`'s, and before its other imports') as a
-premise (`Hhttp`, from the table `gB` to `gC`, returning `X`). -/
-theorem wp_init_core (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
-    (gA gB gC : GoString → IProp GF) (X : IProp GF)
-    (hA : gA pkg_id.net.rpc ⊢ iprop(False)) (hAB : ∀ p, gA p ⊢ gB p)
+omit [HasExt Net.netExt] [π : NetProtoGS] in
+/-- net/rpc's initializer, in either case: run when net/rpc is not initialized, it returns `R`
+(`hR`: what it makes, `rpcFirstRes`, and net/http's run's `X` give it); when it is already
+initialized, `hdone` gives the post from what the table `gA` holds. With net/http's initializer
+(which it runs after `go/token`'s and `sync`'s, and before its other imports') as a premise
+(`Hhttp`, from the table `gB` to `gC`, returning `X`). -/
+theorem wp_init_gen (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
+    (gA gB gC : GoString → IProp GF) (X R : IProp GF)
+    (hdone : iprop(ownInitializing gA ∗ gA pkg_id.net.rpc) ⊢
+      iprop(ownInitializing gC ∗ isPkgInit (PROP := IProp GF) pkg_id.net.rpc ∗ R))
+    (hR : iprop(rpcFirstRes ∗ X) ⊢ R) (hAB : ∀ p, gA p ⊢ gB p)
     (heq : gC pkg_id.net.rpc = isPkgInit (PROP := IProp GF) pkg_id.net.rpc)
     (Htoken : GetIsPkgInitProp pkg_id.go.token gB) (Hsync : GetIsPkgInitProp pkg_id.sync gB)
     (Hhttp : {{ ownInitializing gB }} (App (Val net.http.initialize') (Val #()))
@@ -78,10 +87,9 @@ theorem wp_init_core (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
     (Hio : GetIsPkgInitProp pkg_id.io gC) (Herrors : GetIsPkgInitProp pkg_id.errors gC)
     (Hbufio : GetIsPkgInitProp pkg_id.bufio gC) :
     {{ ownInitializing gA }} (App (Val initialize') (Val #()))
-    {{ RET #(); ownInitializing gC ∗ isPkgInit (PROP := IProp GF) pkg_id.net.rpc ∗
-        rpcFirstRes ∗ X }} := by
+    {{ RET #(); ownInitializing gC ∗ isPkgInit (PROP := IProp GF) pkg_id.net.rpc ∗ R }} := by
   wp_start as Hown
-  iapply EtcdGrove.wp_package_init_first (Q := iprop(rpcFirstRes ∗ X)) (hA := hA) (hAB := hAB)
+  iapply EtcdGrove.wp_package_init_gen (R := R) (hdone := hdone) (hAB := hAB)
     (heq := heq) $$ [Hown]
   · iframe Hown
     iintro Hown
@@ -135,7 +143,8 @@ theorem wp_init_core (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
       iframe Hds Hsrv
     imodintro
     isplitl [Hc2 Hsown HX]
-    · iframe HX
+    · iapply hR
+      iframe HX
       iunfold rpcFirstRes
       isplitl [Hc2]
       · iunfold codecUnset
@@ -169,11 +178,59 @@ theorem wp_init_core (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
     · unfold connectedStatus
       iexact Hconn
     · iexact HMu
-  · iintro ⟨Hown, #Hpk, Hres, HX⟩
+  · iintro ⟨Hown, #Hpk, Hres⟩
     iapply HΦ
-    iframe Hown Hres HX
+    iframe Hown Hres
     iexact Hpk
 
+omit [HasExt Net.netExt] [π : NetProtoGS] in
+/-- net/rpc's initializer, run when net/rpc is not initialized (`hA`), with net/http's
+initializer (which it runs after `go/token`'s and `sync`'s, and before its other imports') as a
+premise (`Hhttp`, from the table `gB` to `gC`, returning `X`): `wp_init_gen`. -/
+theorem wp_init_core (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
+    (gA gB gC : GoString → IProp GF) (X : IProp GF)
+    (hA : gA pkg_id.net.rpc ⊢ iprop(False)) (hAB : ∀ p, gA p ⊢ gB p)
+    (heq : gC pkg_id.net.rpc = isPkgInit (PROP := IProp GF) pkg_id.net.rpc)
+    (Htoken : GetIsPkgInitProp pkg_id.go.token gB) (Hsync : GetIsPkgInitProp pkg_id.sync gB)
+    (Hhttp : {{ ownInitializing gB }} (App (Val net.http.initialize') (Val #()))
+      {{ RET #(); ownInitializing gC ∗ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗ X }})
+    (Hnet : GetIsPkgInitProp pkg_id.net gC) (Hlog : GetIsPkgInitProp pkg_id.log gC)
+    (Hio : GetIsPkgInitProp pkg_id.io gC) (Herrors : GetIsPkgInitProp pkg_id.errors gC)
+    (Hbufio : GetIsPkgInitProp pkg_id.bufio gC) :
+    {{ ownInitializing gA }} (App (Val initialize') (Val #()))
+    {{ RET #(); ownInitializing gC ∗ isPkgInit (PROP := IProp GF) pkg_id.net.rpc ∗
+        rpcFirstRes ∗ X }} :=
+  wp_init_gen wp_NewServer gA gB gC X iprop(rpcFirstRes ∗ X)
+    (by iintro ⟨-, H⟩; iexfalso; iapply hA $$ H) .rfl hAB heq Htoken Hsync Hhttp Hnet Hlog Hio
+    Herrors Hbufio
+
+omit [HasExt Net.netExt] [π : NetProtoGS] in
+/-- **net/rpc's `wp_initialize'`, given `NewServer.spec_owned`** (Perennial's form: net/rpc
+initialized or not; the nested run of net/http's initializer by net/http's `wp_initialize'`).
+`InitLinked.lean` passes `NewServer`'s proof. -/
+theorem wp_initialize'_of (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))
+    (get_is_pkg_init : GoString → IProp GF)
+    (Hinit : GetIsPkgInitProp pkg_id.net.rpc get_is_pkg_init) :
+    {{ ownInitializing get_is_pkg_init }} (App (Val initialize') (Val #()))
+    {{ RET #(); ownInitializing get_is_pkg_init ∗ isPkgInit (PROP := IProp GF) pkg_id.net.rpc }} := by
+  have Hhttp : {{ ownInitializing get_is_pkg_init }} (App (Val net.http.initialize') (Val #()))
+      {{ RET #(); ownInitializing get_is_pkg_init ∗ isPkgInit (PROP := IProp GF) pkg_id.net.http ∗
+          iprop(True) }} := by
+    iintro %Φ Hown HΦ
+    iapply (net.http.wp_initialize' get_is_pkg_init Hinit.2.2.2.2.2.2.1) $$ Hown
+    iintro !> ⟨Hown, #Hht⟩
+    iapply HΦ
+    iframe Hown Hht
+  iintro %Φ Hown HΦ
+  iapply (wp_init_gen wp_NewServer get_is_pkg_init get_is_pkg_init get_is_pkg_init iprop(True)
+    iprop(True) (by rw [Hinit.1]; iintro ⟨Hown, #H⟩; iframe Hown H) (by iintro -; ipureintro; trivial)
+    (fun _ => .rfl) Hinit.1 Hinit.2.2.2.2.2.2.2.2.1 Hinit.2.2.2.2.2.2.2.1 Hhttp Hinit.2.2.2.2.2.1
+    Hinit.2.2.2.2.1 Hinit.2.2.2.1 Hinit.2.2.1 Hinit.2.1) $$ Hown
+  iintro !> ⟨Hown, #Hpk, -⟩
+  iapply HΦ
+  iframe Hown Hpk
+
+omit [HasExt Net.netExt] [π : NetProtoGS] in
 /-- **net/rpc's first initialization** (see the file header): net/rpc not initialized (`hnot`); the
 nested run of net/http's initializer by net/http's `wp_initialize'`. -/
 theorem wp_init_first (wp_NewServer : NewServer.spec_owned (GF := GF) (hG := hG))

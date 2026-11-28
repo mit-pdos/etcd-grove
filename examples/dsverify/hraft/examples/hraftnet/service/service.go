@@ -1,5 +1,5 @@
-// Package service is a hraft kit server's state machine, one register (dsverify-lab hr3's store),
-// and its API service: what the kit's clients and its orchestrator's admin ask of a server, over
+// Package service is a hraft kit server's state machine, a list of appended elements, and its API
+// service: what the kit's clients and its orchestrator's admin ask of a server, over
 // net/rpc (examples/hraftnet).
 package service
 
@@ -16,7 +16,7 @@ import (
 // --- the state machine
 
 // A command is its kind (CmdPut or CmdGet), the 8-byte id of the operation that made it (unique
-// per client and operation: opID), then, for a put, the value. A command too short to hold its
+// per client and operation: opID), then, for a put, the element it appends. A command too short to hold its
 // id is a get (the FSM never fails on a command).
 const (
 	CmdPut byte   = 'P'
@@ -24,33 +24,29 @@ const (
 	CmdHdr uint64 = 9
 )
 
-// result is the FSM's answer to a command: the register's value (found: it has one) after a
-// get; nothing after a put.
+// result is the FSM's answer to a command: the list (found: always) after a get; nothing after a
+// put.
 type result struct {
 	found bool
 	value string
 }
 
-// Store is a server's FSM: the register, and the index of the last command applied (or of the
-// restored snapshot's).
+// Store is a server's FSM: the list (the elements of the puts applied, concatenated in the order
+// they were applied), and the index of the last command applied (or of the restored snapshot's).
 type Store struct {
-	mu      sync.Mutex
-	index   uint64
-	present bool
-	value   string
+	mu    sync.Mutex
+	index uint64
+	log   string
 }
 
-// NewStore is an empty register.
+// NewStore is an empty list.
 func NewStore() *Store {
 	return &Store{}
 }
 
-// encodeState is the store's state as a string: "0" with no value, else "1" and the value.
-func encodeState(present bool, value string) string {
-	if !present {
-		return "0"
-	}
-	return "1" + value
+// encodeState is the store's state as a string: "L" and the list.
+func encodeState(log string) string {
+	return "L" + log
 }
 
 func (s *Store) Apply(l *raft.Log) interface{} {
@@ -58,34 +54,32 @@ func (s *Store) Apply(l *raft.Log) interface{} {
 	defer s.mu.Unlock()
 	s.index = l.Index
 	if uint64(len(l.Data)) >= CmdHdr && l.Data[0] == CmdPut {
-		s.present = true
-		s.value = string(l.Data[CmdHdr:])
+		s.log = s.log + string(l.Data[CmdHdr:])
 		return result{}
 	}
-	return result{found: s.present, value: s.value}
+	return result{found: true, value: s.log}
 }
 
 // StoreConfiguration makes the store a raft.ConfigurationStore: raft hands it every committed
-// configuration entry, in index order with the commands. The register ignores them.
+// configuration entry, in index order with the commands. The list ignores them.
 func (s *Store) StoreConfiguration(index uint64, c raft.Configuration) {}
 
-// read is the register's value now (a read of the FSM's state outside the log).
+// read is the list now (a read of the FSM's state outside the log).
 func (s *Store) read() result {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return result{found: s.present, value: s.value}
+	return result{found: true, value: s.log}
 }
 
 // snapshot is the store's state at a point (raft calls Persist later, on another goroutine).
 type snapshot struct {
-	index   uint64
-	present bool
-	value   string
+	index uint64
+	log   string
 }
 
 // Persist writes the index of the last command applied, "|", and the encoded state.
 func (sn *snapshot) Persist(sink raft.SnapshotSink) error {
-	b := []byte(strconv.Itoa(int(sn.index)) + "|" + encodeState(sn.present, sn.value))
+	b := []byte(strconv.Itoa(int(sn.index)) + "|" + encodeState(sn.log))
 	if _, err := sink.Write(b); err != nil {
 		_ = sink.Cancel()
 		return err
@@ -98,7 +92,7 @@ func (sn *snapshot) Release() {}
 func (s *Store) Snapshot() (raft.FSMSnapshot, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return &snapshot{index: s.index, present: s.present, value: s.value}, nil
+	return &snapshot{index: s.index, log: s.log}, nil
 }
 
 // Restore makes the store's state the snapshot's. Raft hands it only snapshots Persist wrote: it
@@ -124,8 +118,7 @@ func (s *Store) Restore(r io.ReadCloser) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.index = uint64(index)
-	s.present = st[0] == '1'
-	s.value = st[1:]
+	s.log = st[1:]
 	return nil
 }
 

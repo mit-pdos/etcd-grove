@@ -1,5 +1,5 @@
 /-
-Ported from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicorp/raft/Raft__runCandidate.lean (241f27e).
+(hraft_robust R4a: over the crash views.) Ported from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicorp/raft/Raft__runCandidate.lean (241f27e).
 -/
 /-
 The proof of `raft.(*Raft).runCandidate`: a pre-election, then an election of term `s.term + 1`,
@@ -25,6 +25,8 @@ public import Dsverify.Spec.github_com.hashicorp.raft.deferError__respond
 public import Dsverify.Proof.github_com.hashicorp.raft.DeferRespond
 public import Dsverify.Proof.github_com.hashicorp.raft.main.CfgReq
 public import Dsverify.Proof.github_com.hashicorp.raft.handlers.Elect
+public import Dsverify.Proof.github_com.hashicorp.raft.DurHelpers
+public import Dsverify.Proof.github_com.hashicorp.raft.handlers.Base
 
 @[expose] public section
 
@@ -111,26 +113,30 @@ theorem candPhase_dead (γ : GNames) (i : SID) (s0 s s' : SState) (vch pch : Loc
 (`setCurrentTerm`) as a follower or candidate, (review T1-1) to a term at least the current one
 (`mainOwnAt`'s committed index is committed by a commit of a term `≤ s.term`, `cmtIdx`). -/
 theorem mainOwnAt_term (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊢ ∃ sst : StableAbs, rc.ownS sst ∗ srvOwn γ i s ∗
+    mainOwnAt r γ rc i s st ⊢ ∃ (sst : StableAbs) (g : w64), stVS rc sst g ∗ srvV rc s ∗
+      ghostVar rc.dur.pw 1 (none : Option Pend) ∗
       (∀ (t : w64), ⌜st ≠ stLeader⌝ -∗ ⌜s.term ≤ uint.nat t⌝ -∗
-        rc.ownS (StableAbs.mk (sst.ints.insert (go!"CurrentTerm" : List w8) t) sst.bytes) -∗
-        srvOwn γ i { s with term := uint.nat t } -∗
+        stVS rc (StableAbs.mk (sst.ints.insert (go!"CurrentTerm" : List w8) t) sst.bytes) g -∗
+        srvV rc { s with term := uint.nat t } -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗
         mainOwnAt r γ rc i { s with term := uint.nat t } st) := by
   unfold mainOwnAt
-  iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hs, Hd, HS, %Hvm, Hll, Hst, Hl, H⟩
-  iexists sst
-  iframe HS Hs
-  iintro %t %hst %hle HS Hs
+  iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hl, H⟩
+  iexists sst, g
+  iframe HS Hs Hpw
+  iintro %t %hst %hle HS Hs Hpw
   iexists a, _, cfg, ccfg, cidx, li, lch, γl, bs, c
   icases H with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hcm, H13⟩
   ihave Hcm := cmtIdx_mono γ s.term (uint.nat t) s.log s.log (uint.nat cidx) hle rfl $$ Hcm
-  iframe
+  isplitl [Hs]
+  · iexact Hs
+  isplitl [Hpw]
+  · iexact Hpw
+  isplitl [HS]
+  · iexists g; iframe HS; ipureintro; exact Hg
   isplitr
   · ipureintro
-    unfold voteMatches at Hvm ⊢
-    simp only [GMap.lookup_insert_eq_iff]
-    rw [if_neg (by decide)]
-    exact Hvm
+    exact voteMatches_term sst s t (uint.nat t) Hvm hle
+  iframe
   ileft; ipureintro; exact hst
 
 /-- The term store's ghost update for adopting an existing term `t ≥ s.term` (`setTerm_upd`). -/
@@ -158,8 +164,8 @@ theorem obsArg_follower' (γ : GNames) (i : SID) (s : SState) :
 goroutine's half of the commitment's configuration at the latest configuration and the election
 log's length `len0Is`, which covers the commit index and the latest configuration's index). -/
 theorem mainOwnAt_lead (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊢ srvOwn γ i s ∗ ghostVar rc.names.state (1 : Qp).half st ∗
-      (∀ st' : w32, srvOwn γ i s -∗ ghostVar rc.names.state (1 : Qp).half st' -∗
+    mainOwnAt r γ rc i s st ⊢ srvV rc s ∗ ghostVar rc.names.state (1 : Qp).half st ∗
+      (∀ st' : w32, srvV rc s -∗ ghostVar rc.names.state (1 : Qp).half st' -∗
         (⌜st' ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ pubOwn γ i s.term 0 ∗
           ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ len0Is γ s.term s.log.length ∗
           ⌜s.cidx ≤ s.log.length⌝) -∗ mainOwnAt r γ rc i s st') := by
@@ -194,13 +200,12 @@ theorem voteTally_facts (γ : GNames) (i : SID) (T : Nat) (γv : GName) (G : Lis
 
 include sem package_sem in
 theorem obsArg_leader' (γ : GNames) (i : SID) (s : SState) :
-    obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #(W32 2)) ⊣⊢
-      srvOwn γ i s ∗ leaderIs γ s.term i :=
+    obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #(W32 2)) ⊣⊢ leaderIs γ s.term i :=
   obsArg_leader γ i s
 
 /-- The protocol state out of `mainOwnAt` (and back). -/
 theorem mainOwnAt_srv (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊢ srvOwn γ i s ∗ (srvOwn γ i s -∗ mainOwnAt r γ rc i s st) := by
+    mainOwnAt r γ rc i s st ⊢ srvV rc s ∗ (srvV rc s -∗ mainOwnAt r γ rc i s st) := by
   unfold mainOwnAt
   iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hs, H⟩
   iframe Hs
@@ -243,6 +248,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
   wp_start as ⟨#Hr, Hm, Htok⟩
   ihave ⟨#HInv, #Hvi⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
+  ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
   ihave #Hcft := isRaft_cftCell r γ rc i $$ Hr
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
@@ -250,10 +256,14 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
   icases Himm with ⟨-, #HlocalID, #HlocalAddr, #Hpvd, -⟩
   wp_apply wp_with_defer as %defer Hdefer
   icases mainOwnAt_srv r γ rc i s0 stCandidate $$ Hm with ⟨Hsrv, Hm⟩
-  imod srvOwn_facts γ ⊤ (by solve_ndisj) i s0 $$ [HInv Hsrv] with ⟨Hsrv, -, %Hsf0⟩
-  · iframe; iexact HInv
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  ihave H2 := srvOwn_facts_R γ rc i gd_top s0 $$ [$HInv $Hdur $Hsrv]
+  imod H2 $$ Hnc with ⟨Hnc, Hsrv, -, %Hsf0⟩
+  iframe Hnc
+  imodintro
   have hs0 : s0.term < 2 ^ 62 := Hsf0.2.2.2.2.2.1
-  wp_apply (wp_getCurrentTerm.1 r γ i s0) $$ [Hsrv] with Hsrv
+  wp_apply (wp_getCurrentTerm.1 r γ rc i s0) $$ [Hsrv] with Hsrv
   · iframe; iframe #
   ihave Hm := Hm $$ Hsrv
   wp_apply (wp_cft_Load wp_BoolLoad r) $$ [Hcft] as %bc -
@@ -408,13 +418,14 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
             iapply obsArg_follower' γ i s
           ihave Hm := Hm $$ %(W32 0) [] Hcfgs Hst
           · ipureintro; left; decide
-          icases mainOwnAt_term r γ rc i s (W32 0) $$ Hm with ⟨%sst, HownS, Hsrv, Hm⟩
-          wp_apply (wp_setCurrentTerm r γ rc i sst rp.Term'
-              (srvOwn γ i { s with term := uint.nat rp.Term' })) $$ [HownS Hsrv] with ⟨HownS, Hsrv⟩
+          icases mainOwnAt_term r γ rc i s (W32 0) $$ Hm with ⟨%sst, %g, HownS, Hsrv, Hpw, Hm⟩
+          wp_apply (wp_setCurrentTerm r γ rc i s sst g rp.Term' (.set (uint.nat rp.Term'))) $$ [HownS Hsrv Hpw]
+              with ⟨Hsrv, Hpw, -, HownS, -⟩
           · iframe; iframe #
-            iapply setTerm_cb γ i s (uint.nat rp.Term') (by omega)
-            iframe; iframe #
-          ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv
+            isplitl []
+            · simp only [tpRes]; iframe #
+            · ipureintro; left; exact ⟨rfl, by omega⟩
+          ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw
           · ipureintro; decide
           · ipureintro; omega
           wp_for_post
@@ -489,10 +500,14 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       icases Hv with ⟨%rp, %j, Hrp, Htokj, %Hj, #Hto, Hgr⟩
       wp_auto
       icases mainOwnAt_srv r γ rc i s stCandidate $$ Hm with ⟨Hsrv, Hm⟩
-      imod srvOwn_facts γ ⊤ (by solve_ndisj) i s $$ [HInv Hsrv] with ⟨Hsrv, -, %Hsf⟩
-      · iframe; iexact HInv
+      iapply wp_ncfupd _ _ rfl
+      iintro Hnc
+      ihave H2 := srvOwn_facts_R γ rc i gd_top s $$ [$HInv $Hdur $Hsrv]
+      imod H2 $$ Hnc with ⟨Hnc, Hsrv, -, %Hsf⟩
+      iframe Hnc
+      imodintro
       have hs : s.term < 2 ^ 62 := Hsf.2.2.2.2.2.1
-      wp_apply (wp_getCurrentTerm.1 r γ i s) $$ [Hsrv] with Hsrv
+      wp_apply (wp_getCurrentTerm.1 r γ rc i s) $$ [Hsrv] with Hsrv
       · iframe; iframe #
       ihave Hm := Hm $$ Hsrv
       wp_if_destruct
@@ -507,13 +522,14 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           iapply obsArg_follower' γ i s
         ihave Hm := Hm $$ %(W32 0) [] Hcfgs Hst
         · ipureintro; left; decide
-        icases mainOwnAt_term r γ rc i s (W32 0) $$ Hm with ⟨%sst, HownS, Hsrv, Hm⟩
-        wp_apply (wp_setCurrentTerm r γ rc i sst rp.Term'
-            (srvOwn γ i { s with term := uint.nat rp.Term' })) $$ [HownS Hsrv] with ⟨HownS, Hsrv⟩
+        icases mainOwnAt_term r γ rc i s (W32 0) $$ Hm with ⟨%sst, %g, HownS, Hsrv, Hpw, Hm⟩
+        wp_apply (wp_setCurrentTerm r γ rc i s sst g rp.Term' (.set (uint.nat rp.Term'))) $$ [HownS Hsrv Hpw]
+            with ⟨Hsrv, Hpw, -, HownS, -⟩
         · iframe; iframe #
-          iapply setTerm_cb γ i s (uint.nat rp.Term') (by omega)
-          iframe; iframe #
-        ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv
+          isplitl []
+          · simp only [tpRes]; iframe #
+          · ipureintro; left; exact ⟨rfl, by omega⟩
+        ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw
         · ipureintro; decide
         · ipureintro; omega
         wp_for_post
@@ -569,16 +585,18 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           exact absurd heq hℓ
         subst HLs
         icases mainOwnAt_lead r γ rc i s stCandidate $$ Hm with ⟨Hsrv, Hst, Hm⟩
-        imod becomeLeader_upd γ ⊤ (by solve_ndisj) i s G' hQ
-            $$ [HInv Hsrv Hcand Hvotes Hc1 Hc2] with ⟨Hsrv, #Hlead, #Hlen0, Hcc1, Hcc2⟩
-        · iframe; iframe #
-        wp_apply (wp_setState r γ rc i stCandidate (W32 2) s) $$ [Hst Htok Hsrv] with ⟨Hst, Hobs, Htok⟩
+        iapply wp_ncfupd _ _ rfl
+        iintro Hnc
+        ihave H3 := becomeLeader_upd_R γ rc i gd_top s G' hQ $$ [$HInv $Hdur $Hsrv $Hcand $Hvotes $Hc1 $Hc2]
+        imod H3 $$ Hnc with ⟨Hnc, Hsrv, #Hlead, #Hlen0, Hcc1, Hcc2⟩
+        iframe Hnc
+        imodintro
+        wp_apply (wp_setState r γ rc i stCandidate (W32 2) s) $$ [Hst Htok] with ⟨Hst, Hobs, Htok⟩
         · iframe; iframe #
           isplitr
           · ipureintro; right; right; rfl
           iapply (obsArg_leader' γ i s).2
-          iframe; iframe #
-        ihave ⟨Hsrv, -⟩ := (obsArg_leader' γ i s).1 $$ Hobs
+          iframe #
         ihave Hm := Hm $$ %(W32 2) Hsrv Hst [Hlead Hpub Hcc1]
         · iright; iframe Hpub Hcc1; iframe #; ipureintro
           have := Hsf.2.1; have := Hsf.2.2.1; omega
@@ -708,8 +726,13 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       iintro %f Hf
       unfold cfgReqP
       icases Hf with ⟨%x, %m, %hx, #Hbx, ⟨%cf0, Hcf⟩, Hde⟩
-      imod mainOwnAt_cfgReq r γ rc i s stCandidate m x hx $$ [$HInv $Hbx $Hm]
-        with ⟨%ccfg2, %cfg2, %cidx2, %li2, %ss2, Hcfgs, #Hcfg2, #Hlat, #Hsnap, #Hdx, #Hax, #Hcx, Hm⟩
+      iapply wp_ncfupd _ _ rfl
+      iintro Hnc
+      ihave Hcq := mainOwnAt_cfgReq r γ rc i s stCandidate m x hx $$ [$HInv $Hdur $Hbx $Hm]
+      imod Hcq $$ Hnc
+        with ⟨Hnc, %ccfg2, %cfg2, %cidx2, %li2, %ss2, Hcfgs, #Hcfg2, #Hlat, #Hsnap, #Hdx, #Hax, #Hcx, Hm⟩
+      iframe Hnc
+      imodintro
       ihave #Hcfg' := Hcfg2
       unfold cfgVal
       icases Hcfg' with ⟨#Hss2, %Hssok⟩

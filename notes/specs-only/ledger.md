@@ -9785,6 +9785,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   name a bbolt key), which `authSmall.names`/the new `authSmall.roleNames` give. `notes/nomode-n1.md`, "D3,
   narrowed".
 - **Decision.** The lead (dsverify-net), relaying the review; strengthening, no new trust.
+## 2026-11-28: hashicorp/raft's store contracts and term/vote specs made crash-aware (hraft_robust L0)
+
+- **Spec.** `isLogStore`, `isStableStore`, `isSnapStore` (`Dsverify/Proof/github_com/hashicorp/raft/iface/Stores.lean`;
+  `LogAbs` gains `staged`/`ci`); `raftState.{get,set}CurrentTerm`, `raftState.{get,set}CommitIndex`,
+  `Raft.CurrentTerm`, `Raft.setCurrentTerm`, `Raft.persistVote`; `core/Defs`' `mainOwnAt`/`mainOwnAtSt`,
+  `termCell`/`cidxCell`, `voteMatches`, `obsArg`, `filterOk`/`obsOk`/`observersP`; `logCell`/`snapCell` removed.
+- **Defect.** With crashes (`hraft_robust`, #48) the specs pin no durable commit point: the stable store is
+  owned, not atomic; the leader's appends enter the protocol before `StoreLogs`; `grantVote` fires after both
+  vote writes, whose order (upstream: term first) lets a torn vote be granted again without the log check
+  (`issues/hraft-persistvote-torn-vote.md`); the per-server protocol halves live in per-generation cells.
+- **Evidence.** `/shared/tmp/ps2/hraft/robust/R1-DESIGN.md` §§1–5 (agreed by coordinator-E, #48 7237516368);
+  the R0 fork fix `aaca6ccd8d` (candidate written first).
+- **Change.** Every store atomic update is a crash-token update (`|NC={⊤,∅}=>`); writes lend a client window
+  resource `W` until their commit point; the stable store is TaDa; commit tracking (`StageCommitIndex`,
+  `GetCommitIndex`) is specified when the dynamic type implements it. gprot's per-server halves and the stores'
+  authorities move into one crash invariant per server and generation, `srvDurInv` (`durBody`); the main
+  goroutine holds views (`srvV`/`srvVP`, `stV`), the atomics `termV`/`cidxV`. `voteMatches` admits
+  `vterm < term` (a torn vote's candidate). `setCurrentTerm` takes the term step `tp` (adopt or elect) and
+  returns its results; `persistVote` takes `candIs` and the vote's premises and returns `voteIs` (it fires
+  `grantVote`). `obsArg`'s leader case lends only `leaderIs` (no observer filter in scope uses the state).
+  Statements only: the proofs are re-done by stages R2–R5 (integration branch `hraft-robust-int/2026-11-28`).
+- **Decision.** coordinator-E (#48, R1 points 1–8); ported specs, internal to raft and its kit; no new trust.
 ## 2026-11-28: the cache's "prefix not all `0xff`" premise dropped (nomode N1b-3)
 
 - **Spec.** `cache_end_to_end_client`, `cache_end_to_end_new` (`cache/v3/Results.lean`);
@@ -9904,3 +9926,183 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Made in K8-48 (an internal spec's read-only premise; routine).
 
 **Decision (2026-11-28, coordinator etcd-grove-03)**: accepted: a weaker pre on an internal spec (recorded by K8-49).
+## 2026-11-28: hashicorp/raft's specs re-stated over the crash state (hraft_robust R2–R5, L2)
+
+- **Spec.** Beyond the L0 entry above: the store contracts (R3: atomic updates at `⊤ ∖ ↑storeN`; per-store window
+  families `Wl : LogOp → IProp`, `Ws : StableOp → IProp`, the snapshot store's `Qc` and a per-sink `Qx`; deletes tagged
+  `LogOp.del (main : Bool)`; `isLogStoreFirst` for an exact `FirstIndex`; `StoreLogs` takes `1 ≤ first`; `isNotFoundErr`
+  is the error's field); `tryStageCommitIndex`, `setCurrentTerm`, `persistVote` (stVS, pw), `getLastLog`, `setLastLog`
+  (R4a); `compactLogs` (`latLb`, `durLb`), iface/FSM `Persist` (the commit's result), `setLastApplied` (`|NC=`), `fsmCons`
+  (R4b); `NewRaft` (from `raft_arm`'s armed, recovered state, `RecOk`, `⌜X.lat = none⌝ ∨ isLogStoreFirst`),
+  `restoreSnapshot` (concrete, boot state), `BootstrapCluster`/`HasExistingState` (their windows) (R5, R5b).
+- **Defect.** Each change was forced by a proof over the crash state; several earlier statements were false (listed
+  with evidence in `/shared/tmp/ps2/hraft-robust/r{3,4a,4b,5}/REQUESTS.md`, `r5/NEWRAFT.md`, `r5b/LEDGER.md`): an atomic
+  `FirstIndex` false of InmemStore; `lastLog` after an install-then-restart (fixed by fork fix 4); a window that could not
+  identify its own step; `voteMatches_term` without the term bound; `fsmCons` at a restored position.
+- **Evidence.** The proofs on `hraft-robust-int/2026-11-28`; the helpers' request files above.
+- **Change.** As listed; every caller re-proved; `hraft_nocrash_robust` unchanged and proved (`#print axioms`: Lean's
+  three plus Net's two interim initializer axioms).
+- **Decision.** The lead (design changes inside raft and its kit), coordinator-E for fork fix 4 (#48 7238885945).
+
+## 2026-11-28: hashicorp/raft's `RestoreCommittedLogs` on (hraft_robust rcl)
+- **Spec.** `cfgOk`, `raftImm` (`Dsverify/Proof/github_com/hashicorp/raft/core/Defs.lean`); `NewRaft.spec`;
+  `Raft.restoreFromCommittedLogs.spec`; `Raft.processLogs.spec`, `Raft.config.spec` (now over `isRaftCore`, new in
+  core/Defs with laws in core/Laws); `hraftnet.raftConfig.spec`.
+- **Defect.** `cfgOk` required `RestoreCommittedLogs = false`, but the robust kit (`rserver`) draws it at random, so
+  `hraft_robust` needs NewRaft for both values. With it on, `restoreFromCommittedLogs` returns `ErrIncompatibleLogStore`
+  unless the log store is a `CommitTrackingLogStore`. It also runs `processLogs` (spec: `isRaft`) while NewRaft still pins
+  `lastLock`'s fields, and `isRaft` excludes that pin.
+- **Evidence.** api.go:613-631, 722-753 (fork with fixes 1-4); raft.go:1349 (`tryStageCommitIndex` reads the field at run
+  time).
+- **Change.** `cfgOk` loses the clause. `raftImm`'s field becomes `∃ rcl, ↦□ rcl`. `NewRaft.spec` gains
+  `⌜c.RestoreCommittedLogs' = false ∨ go.typeSetContains logsI.ty CommitTrackingLogStore.ty = true⌝`.
+  `restoreFromCommittedLogs.spec`: over `isRaftCore`, `srvV s`, `fsmProd a`, applied ½ a, comp ½ c (c ≤ a, s.cidx ≤ a). Its post
+  is `∃ k, (rcl off ∧ k = s.cidx) ∨ (rcl on ∧ k ≤ s.dur.1)`, `srvV {s with cidx := k}`, `fsmProd`/applied at `max a k`.
+  `isRaft ⊣⊢ isRaftCore ∗ dghostVar llb discard none` (`isRaft_iff_core`; a `Frame` instance, so no call site changed).
+  `processLogs.spec` and `config.spec` take `isRaftCore`. `hraftnet.raftConfig.spec`'s post adds `RestoreCommittedLogs = false`
+  (that kit's `InmemStore` is not commit-tracking). `tryStageCommitIndex.spec` is unchanged, proved for both values.
+- **Decision.** The lead (Q1, 2026-11-28: isRaftCore rather than a Go reorder). Applied on hraft-robust-rcl/2026-11-28
+  (74509edca4, c4c5f5cdfa, 98a51a0041).
+
+## 2026-11-28: raft's snapshot close obligation carries the crash's link; snapstore.New for every Qc (hraft_robust, sw)
+
+- **Spec.** `snapWin` (core/Defs, the snapshot store's `Qc`); `examples/snapstore` `New.spec`.
+- **Defect.** A crash in a snapshot `Close`'s window (rename done, directory sync not) may keep the new file:
+  the durable store's crash lemma (`snapsCrash`) gives back `snapWin m b` and an image at `newerSnap X.lat m b`,
+  but `snapWin` (the latest's facts and `durLb x ∨ snapFollow x st`, persistent only) did not determine the
+  crash state at that latest: an install's Close needs the main goroutine's view (no term step, no discard),
+  its pending-install record, its `lastApplied` half and the compaction frontier to record the discard and
+  keep `latestDur`; the snapshot goroutine's needs `applLb x` to exclude a pending install (r6x R3). And
+  `snapstore.New` fixed `Qc` at creation, before `raft_arm` allocates the crash-state names `snapWin` now names.
+- **Evidence.** `core/SnapFire.lean`: `dead_snapfire` proved from the new `snapWin`; the commits
+  (`takeSnapshot`, `installSnapshot` through `snapInst_commit` = `install_commit` unchanged) re-proved.
+  (a) of r6x R3 is true: both snapshots are committed (`CIdx`), committed terms grow with the index
+  (`CIdx_term_mono`), so `newerSnap` never lowers the latest's index (`newerSnap_cases`).
+- **Change.** `snapWin m b := ⌜|b|<2^63⌝ -∗ latestOk (some (m,b)) ∗ (snapOwnW m ∨ snapInstW m)`:
+  `snapOwnW` = `durLb x ∗ applLb x ∗ compLb x` (persistent, from `Persist`); `snapInstW` = `∃ s a c dp`,
+  `srvVPq s none none`, `applied ½ a`, `comp ¼ c`, `pend ½ none`, `pw ½ none`, `snapFollow x st`,
+  `dpRes s dp`, `⌜a < x ∧ c ≤ a ∧ install_prep's case for dp⌝` (the install keeps the other quarters in its
+  `Qx`; the branches exclude each other by `compLb x` against `comp` at `c < x`). `snapstore.New`'s post:
+  `∃ own, (∀ Qc, isSnapStore … own eof Qc) ∗ own none` (stronger: the in-memory store holds no `Qc`).
+  Callers: `takeSnapshot`, `installSnapshot`, hraftnet `Server` (Qc chosen after the arm; BootstrapCluster at
+  `True`). `hraft_nocrash_robust` unchanged.
+- **Decision.** The hraft_robust lead (raft-internal design, statements outside the top-level unchanged).
+
+## 2026-11-28: `raft.Step.spec` admits a forwarded network `MsgProp`; `SentMsgOk`/`SentMsgShape` exempt `MsgProp` from `From ≠ To` (#44, raft part)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__Step.lean` (`raft.Step.spec`'s `MsgProp` premise); the callees whose
+  `MsgProp` premise or forward pinned `From`: `stepFollower.spec` (its premise; `propForward`), `raft.send.spec`
+  (its `From` premise; `SendOk`'s clause (e)); the protocol's forward (`StepC.propForward`, `StepCF.propForward`,
+  `StepR.propForward`, `ownRaftGhost_step_prop_forward`); and `SentMsgOk`/`SentMsgShape` (`ApiVocab.lean`).
+- **Defect.** (1) `raft.Step.spec` took a `MsgProp` only with `From = 0` or `From = id` (a proposal not yet
+  stamped, or `RawNode.Propose`'s), so a proposal a follower forwarded over the network (`From` the proposer,
+  another node) was outside it, and the follower's forward was specified as stamping `From = id`; Go's `send`
+  stamps only an unset `From` (raft.go:515-517) and keeps the proposer's. (2) `SentMsgOk`/`SentMsgShape` promised
+  `From ≠ To` of every queued `MsgProp`, false once a forwarded proposal is forwarded on: `X` (a follower whose
+  leader `F` is stale) forwards to `F` with `From = X`; `X` becomes leader and `F` its follower; `F`'s
+  `stepFollower` forwards the proposal on to `lead = X` keeping `From`, so `From = To = X`.
+- **Evidence.** raft.go:515-517 (`send`: `if m.From == None { m.From = r.id }`), raft.go `stepFollower`'s `MsgProp`
+  arm (`m.To = r.lead; r.send(m)`). The clause at `MsgProp` has no reader: `sentMsgShape_fromTo`
+  (`TracedNodeRecv`, read by `TracedRaftStep`) uses it only at `MsgVote`/`MsgApp`/`MsgHeartbeat`; etcdserver's
+  `InvNet` goes through `NetMsgOk.of_shape`, which excludes `MsgProp` (`Hnp`); the antithesis harness's
+  `netFacts_of_ready` only at the network types (no proposal, forwarding off). Re-checked 2026-11-28.
+- **Change.** `raft.Step.spec`: `(m.Type' = MsgProp → m.Term' = W64 0)` (the proposal resources in `"Hm"`
+  unchanged). `stepFollower.spec`: the `From` conjunct dropped; `propForward` from `if m.From' = 0 then id else
+  m.From'` (as `readForward`). `raft.send.spec` (and its `untracedTriple`, `tracedSpec`): `m.Type' = MsgProp` a
+  fifth disjunct of the `From` premise; `SendOk` (e)'s message from `if m.From' = 0 then id else m.From'`. The
+  protocol's forward likewise from `if m.src = 0 then id else m.src` (for `From ∈ {0, id}` the message is
+  unchanged). `SentMsgOk`/`SentMsgShape`: the `From ≠ To` clause takes `Type ≠ MsgProp` after `Type ≠
+  MsgReadIndex`. The lifts to `ProposeEnd` (`ie_handle_prop`, `proposeEnd_of_stepEnd`,
+  `recvEnd_of_stepEnd_prop`) take `From = 0 ∨ From = id` (`ProposeEnd`, unchanged, forwards from `id`;
+  `RawNode.Propose` gives it). `RawNode.Step`'s specs, `InputEnd`'s `ProposeEnd` and the antithesis harness are
+  unchanged (the joint step, later); the derived instances (`raft.Step.untraced`, the no-snapshot and traced
+  ones, `stepFollower.untraced`) keep their narrower premise.
+- **Decision.** coordinator-E 2026-11-25, #44 (the exemption: option (a), as `MsgReadIndex` is).
+
+## 2026-11-28: the dist KV axioms' shape premises dropped (nomode N5 item 1)
+
+- **Spec.** `KV_DeleteOn_dist.spec` (`Spec/.../examples/etcd/dist/KVDeleteOnDist.lean`), `Txn_CommitOn_dist.spec`
+  (`Spec/.../examples/etcd/dist/TxnCommitOnDist.lean`); both interim trust-boundary axioms.
+- **Defect.** Premises `auth.reqShape key rangeEnd ∧ kvShapeAll (irrDeleteRange …)` (Delete) and
+  `∀ tw, … → kvShapeAll (irrTxn tw)` (Txn's write arm), added 2026-11-27 (`onpairs-deleteon.md`,
+  `txnshape-narrowing.md`) because the auth model then granted empty/inverted ranges Go refuses. Since N1b-1 the
+  model's verdict is `auth.coversX`, Go's exact one for every range, and the in-process twins
+  (`client_delete_on`, `client_txn_on`) have no shape premise: the premises only narrowed the axioms.
+- **Evidence.** `notes/axiom-review/n5-item1.md` (independent review, SOUND, no conditions; remark: inverted-range
+  verdicts rely on the fork's (key, range end) permission sort); Go test `examples/axiomcx/n5item1/` (three-member
+  auth-on cluster at fork `18ab647b0`, 16 Delete/Txn cases incl. nested, all as the model).
+- **Change.** The premises dropped (a strengthening of the two axioms); callers (`authwork.work_deleteD`,
+  `work_commitD`, `WorkDist`, `dist/client/RunAuthLease`) stop proving them; `etc/dist-axiom-diff-allow.txt`
+  lines updated. Trust base unchanged in count (364 axioms).
+- **Decision.** coordinator-E (Upamanyu's delegation), on #50; the etcd_safe owner's branch `etcd-safe-n5/2026-11-28`.
+## 2026-11-28: the compaction's FirstIndex, "every stored key ≥ lo" under an exact-FirstIndex flag (hraft_robust lo, dsc)
+
+- **Spec.** `NewRaft.spec` (hraft); `logOk` (takes `rc.fx`); `isRaft`/`raftIfaces`; `logWin`'s compaction and discard
+  disjuncts; `stWin`'s `LastVoteCand` disjunct; `srvDead` (the `lo` authority); `dead_vacant` (`hfx`); `durNamesOwn`.
+- **Defect.** The compaction's `FirstIndex` is "some index" in the generic log-store contract, so a compaction
+  `DeleteRange(mn, mx)` with `mn` above the smallest key leaves stored keys below the new `lo` (`logCell_compact`), and
+  `RecOk`'s prefix clause does not follow after a crash; a surviving discard window could not be fired (no range); a
+  surviving `LastVoteCand` write lent nothing (r6x R6, R7).
+- **Evidence.** `compactLogsWithTrailing` (snapshot.go:217-245, from takeSnapshot and installSnapshot) against `isLogStore`
+  (iface/Stores.lean); the disk's exact `FirstIndex` (`disk_isLogStoreFirst`) keeps the clause; `deadCore_recPrefix`,
+  `dead_discard_empty`, `dead_compact_lo`, `dead_voteCand(V)` proved.
+- **Change.** `RCtx.fx : Bool` (default false; the crash kit true). `NewRaft`'s premise `⌜X.lat = none⌝ ∨ isLogStoreFirst`
+  becomes `⌜X.lat = none ∧ rc.fx = false⌝ ∨ isLogStoreFirst`; `isRaft` keeps `⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗
+  isLogStoreFirst`; `logOk` gains, under `rc.fx`, "every stored key ≥ lo"; `DurNames.lo` with `loLb`; the compaction's
+  window carries `⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn`, the discard's its range; `stWin`'s `LastVoteCand` disjunct lends
+  `srvVq rc s` with `s.vterm < s.term`; the `.fstore` window op is `k = j` only. The nocrash kit runs at `fx = false`, unchanged.
+- **Decision.** The hraft_robust lead 2 (options 1+2 of lo's analysis; no Go change).
+- **dsc's part.** `logWin`'s main-write disjunct carries `discLo rc s p op` (a discard `mn..mx`: `⌜rc.fx = false⌝ ∨
+  ⌜|s.log| ≤ mx⌝ ∗ (⌜mn ≤ 1⌝ ∨ loLb rc mn)`); `srvDead` gains the `lo` authority; `dead_snapfire`'s install case returns
+  `deadCore X'` with the `pw`, `st`, `sv` halves and the `lo` authority; `bootDiscard_win` takes `discLo`.
+
+## 2026-11-28: the kit disk's constructors over a caller-booted store; the sink's servers under the length bound (hraft_robust R6)
+
+- **Spec.** `disk.Open`, `disk.Fresh`, `disk.FreshSnaps`, `disk.OpenSnaps`; `Sink.Close`'s `hQc`, `snaps_sink_isSink`,
+  `snaps_isSnapStore`; new `disk_boot_img`, `diskCrash_nv`, `snapsCrash_nv` (`Dsverify/{Spec,Proof}/.../hraftnet/disk/`).
+- **Defect.** Each constructor allocated its store's invariant inside the call, so a crash during the call left the
+  restartable server's crash wand without the store's names (no `diskCrash`/`durInv_crash` for `dir/raft`, `dir/snap`);
+  and raft's `snapWin` gives the snapshot's servers slice only under `|b| < 2^63`, which `hQc` did not assume.
+- **Evidence.** `rserver`'s per-generation invariant `rgInv` and its crash wand `rg_crash` (r6), proved over the new specs.
+- **Change.** The caller boots the store first (`disk_boot*`/`snap_boot*`), records its generation in its own invariant and
+  passes `diskInv g` with the record half; `Open`/`Fresh`/`FreshSnaps` return `isDisk`/`isSnaps`; `OpenSnaps` takes two
+  chained atomic updates on the caller's `durSt` (a read, then the boot, its private post the decoded generation) and needs a
+  decodable file; `hQc` gains `b.length < 2^63 →`. `ServerR` is the only caller.
+- **Decision.** The hraft_robust lead 2 (r6 Q2, Q3).
+
+## 2026-11-28: rserver.ServerR, cmd/rserver1..6 (new specs, hraft_robust R6)
+
+- **Spec.** `rserver.ServerR.spec`, `rserver.readN0.spec`, `rserver.awaitConfDurable.spec`; the commands' `wp_main`.
+- **What they say.**
+  - `ServerR` runs one generation from the server's persistent share, the generation's invariant `rgInv` (at phase
+    `pre`) and the main goroutine's resources (`rgMain`).
+  - `readN0` is a read atomic update on the marker's `durSt`, giving `n0Res (n0Of s.cur)`.
+  - `awaitConfDurable` takes either `known ≠ 0` (a restart, needing only the address protocol), or `known = 0` with a
+    future channel `Fulfill γf (confOk γc)` and the broadcast channel `persisted` (`.Unknown`).
+- **Go change** (approved by coordinator-E, Q1). ServerR reads the marker and waits for n0 before creating the
+  transport and registering its receiver (GOCHANGES.md). The transport's spec takes the drawn protocol.
+- **Decision.** r6.
+
+## 2026-11-28: hraft's porcupine model over a list of appends (#48, Upamanyu's requirement; approved by zeldovich)
+
+- **Spec.** The kit's store and model (`Kit.lean`: `HInOk`, `HOut`, `outBound`, `regB`, `encOutB`; `ModelStep.lean`,
+  `ModelSet.lean`: `goStep`, `GoInv`, `Sim`; `ModelDefs.lean`: `regRep`, `regS`, `wp_step`, `Gen.spec` → `newGen.spec`);
+  the FSM (`service/FsmDefs.lean`: `Reg`, `applyEnt`, `regOf`, `resOf`, `encodeReg`, `storeInv`, `snapVal`;
+  `service/Store.read.spec`, `service/encodeState.spec`, `ApiDefs.rdClaim`); the frontier (`KitQ.lean`: `KG.nc`, `idTok`,
+  `idInv`, `kitPre`, `kit_start`, `putsElem`, `regShort`, `firedOut_respAt`, `kit_claim`; `KitRead.lean`: `readOut_eq`,
+  `kit_rdClaim`); porcupine's `stepSpec`/`stepCtxSpec` (`Proof/github_com/anishathalye/porcupine/Defs.lean`).
+- **Defect.** A register cannot show a committed command applied twice (two identical puts leave one put's state), so
+  the check missed the class of bug a restart's replay after a snapshot restore produces.
+- **Change.** The kit's Go (notes/dsv-hraft.md, "Appends", the six changes) and its specs: the store is the list's bytes,
+  a put appends its 8-byte element, a read answers `(true, list)`; outputs at most `outBound = 2^63 - 16` bytes; the Go
+  model's state `(L, P)` (pending appends with their `At`) is exactly the model's set (`Sim`, an equivalence).
+  `newGen.spec` takes `0 < nc < 2^32` (`make` of the counters). Porcupine's `Step` premise is `k + 1 < 2^60` (was
+  `k < 2^60`): A1 found `sim_step` false otherwise (after `2^59 + 1` known appends the longest configuration exceeds any
+  encodable bound, so the model accepts a read answered not-found, which Go's step refuses); the checker steps the state
+  at its stack's depth, below the history's length, so it proves the stronger premise (`checkSingle`'s `hfsl`); gryff,
+  rabia and quepaxa's `Model` proofs pass `(by omega)`. The list's length at the frontier (R1) is bounded by counting the
+  committed puts' distinct ids, for any client count `m ≤ 8` (`regOf_bound`).
+- **Evidence.** A1's counterexample (`/shared/tmp/ps2/hraft/append/a1/REQUESTS.md`); `TestModelAppend`, `TestControlDup`,
+  `TestControlHonest`; every proof re-proved, both top-level theorems' Lean text unchanged.
+- **Decision.** The hraft append lead (zeldovich's approval for hraft; the porcupine premise is a strengthening for every
+  instance and is proved by the checker).

@@ -10,7 +10,8 @@ raft's subsystems (core, api, main, repl, fsm).
 * `cfgOk`, `cfgVal`, `cfgAtIs`, `cfgOpt` (stage 4; stage 3: `cfgIs`, the bootstrap configuration):
   the `Config` and the `Configuration` values (a valid configuration; the configuration entry at an
   index of a log; the latest configuration cell's);
-* the cells (`termCell`, `cidxCell`, `logCell`, `stateCell`, `appliedCell`, ...), the locks
+* the cells (`termCell`, `cidxCell`, `stateCell`, `appliedCell`, ...), the crash invariant
+  (hraft_robust L0: `srvDurInv`, which replaces `logCell` and `snapCell`), the locks
   (`lastLockInv`, `rwLock`), the routines group (`rgOk`);
 * futures: `deferResp`/`deferDone` (the responder side of a `deferError`), `futQ` (what a
   client's future answers), `applyP` (a future on `applyCh`), `futResp` (a dispatched future),
@@ -59,19 +60,18 @@ open proto gprot
 structure RNames where
   /-- `ghostVar RaftState`: the `state` cell's value (cell ½, main goroutine ½). -/
   state : GName
-  /-- `mono_nat`: the `lastApplied` cell's value (authority: cell ½, main goroutine ½; stage 3: a
-  `mono_nat`, lower bounds `applLb`: the snapshot goroutine's FSM position is at most it). -/
-  applied : GName
   /-- `ghostVar (Nat × Nat)`: `lastLogIndex/Term` (`lastLock` ½, main goroutine ½). -/
   lastLog : GName
+  /-- (hraft_robust, R5 Q8) `dghostVar (Option (w64 × w64 × w64 × w64))`: `lastLock`'s fields pinned
+  during `NewRaft` (`some`, ½ the lock's invariant, ½ `NewRaft`); then `none`, discarded (in `raftCells`). -/
+  llb : GName
+  /-- (hraft_robust, R5b) The FSM's position at the start of the generation (the restored snapshot's
+  index, `0` for a fresh server): batch `0` of `fsmMutateCh` starts there. -/
+  fsm0 : Nat
   /-- the FSM batch channel `fsmMutateCh` (SPSC: main goroutine → FSM goroutine). -/
   fsmCh : SpscNames
   /-- `ghostMap Nat Nat` (persistent elements): batch `n` of `fsmMutateCh` ends at index `k`. -/
   batch : GName
-  /-- (stage 2) `ghostVar RLog`: the entries the leader appended to its protocol log
-  (`leaderAppend_upd`, before `StoreLogs`) that the log store does not hold yet (`logCell` ½, main
-  goroutine ½; `[]` between appends). -/
-  logPend : GName
   /-- (stage 2) `ghostMap (Loc × SID) Unit`: the vote tokens of registered verify futures (one per
   future and voter, exclusive; authority held by the main goroutine). -/
   vtok : GName
@@ -84,14 +84,47 @@ structure RNames where
   /-- (stage 2) `ghostMap Loc Unit`: the registered futures in the leader's notify set (`nmTok`,
   held by its entries; authority: main goroutine). -/
   vnm : GName
-  /-- (stage 3) `mono_nat`: the compaction frontier `c` (the log store may have lost the entries
-  `1..c`; `logCell`), authority the main goroutine's (`c ≤` its FSM position), lower bounds
-  `compLb` given to the snapshot goroutine with the configurations it asks for. -/
+
+/-- (hraft_robust L0, R1 §1.3) **The ghost names of one generation's crash state**, allocated
+before the generation runs (`raft_arm`, at boot: the crash wand is built before `NewRaft`), so that
+`srvDurInv` (and hence `isRaft`) can name them. (The names `applied`, `comp` and `pend` moved here
+from `RNames`, since `durBody` mentions them.)
+* `sv`, `st`: `ghostVar (SState × Option TermPend × Option DiscPend)`, `ghostVar StableAbs`: the main
+  goroutine's views of its protocol state (with the pending term step and discard, `srvVP`; none
+  outside those phases, `srvV`) and of the stable store's contents with the log store's staged commit
+  index (`stV`, `stVS`: `ghostVar (StableAbs × w64)`; ½ each, the other ½ in `durBody`);
+* `tv`, `cv`: `ghostVar Nat`: the `currentTerm` and `commitIndex` atomics' views (`termV`,
+  `cidxV`; ½ in `termCell`/`cidxCell`, ½ in `durBody`);
+* `applied`: `mono_nat`, the `lastApplied` cell's value (authority: cell ½, main goroutine ½; lower
+  bounds `applLb`);
+* `comp`: `mono_nat`, the compaction frontier (authority: ½ the main goroutine's, ½ `durBody`'s, at
+  `X.c`, so a compaction's `compLb x` bounds `x ≤ X.c`, below a pending discard's index: R4b Q4);
+* `pend`: `ghostVar (Option (Nat × Nat × GoString))`, the install pending between the install's
+  `sink.Close()` and the restore's answer (½ `durBody`, ½ the main goroutine, lent to the restore);
+* `tok`: the crash token of `srvDurInv` (`srvCrashTok`, `ghostVar tok 1 ()`, held by the crash
+  wand). -/
+structure DurNames where
+  sv : GName
+  st : GName
+  tv : GName
+  cv : GName
+  applied : GName
   comp : GName
-  /-- (stage 3) `ghostVar (Option (Nat × Nat × GoString))`: the install pending between the
-  install's `sink.Close()` and the restore's answer (`(s, st, id)`: the snapshot and its sink's id),
-  `snapCell` ½, the main goroutine ½ (lent to the restore future while it is on `fsmMutateCh`). -/
   pend : GName
+  tok : GName
+  /-- (hraft_robust, R2 req. 2) `ghostVar (Option Pend)`: the main goroutine's pending write (`none`
+  between writes; `some p` from a write's start to its commit, ½ lent in its window `winRes`). -/
+  pw : GName
+  /-- (hraft_robust, R5 Q0) `dghostVar (Option (LogAbs × SnapLatest))`: the boot pin. From the arm to the
+  end of `NewRaft`, `some (A, lat)` (½ `durBody`, ½ `NewRaft`): the stores' state the restore reads is the
+  arm-time one; then `none`, discarded (`bootOver`, in `srvDurInv`). -/
+  boot : GName
+  /-- (hraft_robust, R4b) `mono_nat`: the latest snapshot's index (`latIdxD`; authority in `durBody`,
+  lower bounds `latLb`: a closed own snapshot's index, which its compaction then lends). -/
+  lat : GName
+  /-- (hraft_robust lo) `mono_nat`: the log store's lower bound `lo` (`durBody`'s `X.lo`; authority in
+  `durBody`, lower bounds `loLb`: a compaction's exact `FirstIndex`, read before its `DeleteRange`). -/
+  lo : GName
 
 /-- One server's context: its ghost names and the client predicates fixed at `NewRaft`. -/
 structure RCtx [GooseExts] (GF : BundledGFunctors) where
@@ -108,6 +141,12 @@ structure RCtx [GooseExts] (GF : BundledGFunctors) where
   /-- the meaning of a command's response (`isFSM`) -/
   respP : Nat → GoInterface → IProp GF
   names : RNames
+  /-- (hraft_robust L0) this generation's crash-state names (`srvDurInv`) -/
+  dur : DurNames
+  /-- (hraft_robust lo) the log store's `FirstIndex` is exact (`isLogStoreFirst`, `isRaft` keeps it):
+  then every stored key is at least `lo` (`logOk`). `false` (the default) for a store without it
+  (`InmemStore`, the nocrash kit). -/
+  fx : Bool := false
 
 /-! ## Namespaces -/
 
@@ -116,6 +155,8 @@ def termN : Namespace := raftN.@"term"
 def cidxN : Namespace := raftN.@"cidx"
 def logN : Namespace := raftN.@"log"
 def snapN : Namespace := raftN.@"snap"
+/-- (hraft_robust L0) `srvDurInv`'s namespace (replaces `logN`'s and `snapN`'s cells). -/
+def durN : Namespace := raftN.@"dur"
 def stateN : Namespace := raftN.@"state"
 def appliedN : Namespace := raftN.@"applied"
 def cftN : Namespace := raftN.@"cft"
@@ -165,14 +206,14 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- The `Config` the server runs with (what `ValidateConfig` accepts, and the choices of the
 verified scope): protocol version 3, local id `i`, no notify channel, no batched apply channel,
-pre-vote on, startup not skipped, no restore of committed logs, no snapshot restore at start,
+pre-vote on, startup not skipped, (hraft_robust) any `RestoreCommittedLogs`, no snapshot restore at start,
 `1 ≤ MaxAppendEntries ≤ 64`, timeouts as `ValidateConfig` wants. (Stage 3: any
 `SnapshotThreshold` and `TrailingLogs`: servers snapshot and compact.) (Stage 4) A removed server keeps
 running (`ShutdownOnRemove` off: a leader removed from the configuration steps down to `Follower`). -/
 def cfgOk (c : Config) (i : SID) : Prop :=
   c.ProtocolVersion' = W64 3 ∧ c.LocalID' = i ∧ i ≠ [] ∧ c.NotifyCh' = chan.nil ∧
   c.BatchApplyCh' = false ∧ c.PreVoteDisabled' = false ∧ c.skipStartup' = false ∧
-  c.RestoreCommittedLogs' = false ∧ c.NoSnapshotRestoreOnStart' = false ∧
+  c.NoSnapshotRestoreOnStart' = false ∧
   1 ≤ uint.nat c.MaxAppendEntries' ∧ uint.nat c.MaxAppendEntries' ≤ 64 ∧
   5000000 ≤ sint.Z c.HeartbeatTimeout' ∧ sint.Z c.HeartbeatTimeout' ≤ sint.Z c.ElectionTimeout' ∧
   1000000 ≤ sint.Z c.CommitTimeout' ∧ 5000000 ≤ sint.Z c.SnapshotInterval' ∧
@@ -226,35 +267,90 @@ instance ownValue_discard_persistent (u : Loc) (x : GoInterface) :
 
 /-! ## Cells (atomics with invariants) -/
 
-/-- The `currentTerm` atomic, coupled with the protocol's term of `i`. -/
-def termCell (r : Loc) (γ : GNames) (i : SID) : IProp GF :=
-  inv termN iprop(∃ t : w64,
-    r.[Raft, go!"raftState"].[raftState, go!"currentTerm"] ↦ t ∗ termCouple γ i (uint.nat t))
+/-- (hraft_robust L0, R1 §2.3) A term step made durable (`SetUint64(CurrentTerm)` synced) but not yet
+taken (the `currentTerm` atomic's store, where `setTerm_upd`/`electTerm_upd` fire): adopt `t`, or
+start an election (`electSelf`, the term `s.term + 1`). -/
+inductive TermPend where
+  | set (t : Nat)
+  | elect
+  deriving DecidableEq
 
-/-- The `commitIndex` atomic, coupled with the protocol's `cidx` of `i`. -/
-def cidxCell (r : Loc) (γ : GNames) (i : SID) : IProp GF :=
+instance termPend_countable : Pos.Countable TermPend :=
+  Pos.Countable.ofInjective
+    (fun p => match p with | .set t => Pos.Countable.encode (some t) | .elect => Pos.Countable.encode (none : Option Nat))
+    (by
+      intro a b h
+      cases a <;> cases b <;> simp only at h <;> first | rfl | (have h := Pos.encode_inj h; simp_all))
+
+/-- (hraft_robust L0, R1 §6.2, fix 2) An install's discard pending: the snapshot `(x, st)` from the
+leader `ℓ` is durable (its sink closed), the log not yet discarded (`installDiscard_upd`). -/
+structure DiscPend where
+  x : Nat
+  st : Nat
+  ℓ : SID
+  deriving DecidableEq
+
+instance discPend_countable : Pos.Countable DiscPend :=
+  Pos.Countable.ofInjective (fun d => Pos.Countable.encode (d.x, d.st, d.ℓ))
+    (by
+      intro a b h
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3⟩ := h
+      subst h1; subst h2; subst h3; rfl)
+
+/-- (hraft_robust L0) **The main goroutine's view of its protocol state** `s` (½; `durBody` holds the
+other half, at the crash state's `X.s`). Replaces `srvOwn` in `mainOwnAt`: `srvOwn` itself lives in
+`srvDurInv`, which survives a crash. -/
+def srvV (rc : RCtx GF) (s : SState) : IProp GF :=
+  ghostVar rc.dur.sv (1 : Qp).half (s, (none : Option TermPend), (none : Option DiscPend))
+
+/-- (hraft_robust L0) The main goroutine's view inside a pending phase: its state `s`, with the term
+step `tp` (`setCurrentTerm`, between `SetUint64` and the atomic store) and the discard `dp` (an install,
+between its sink's `Close` and its log discard) pending. `srvV rc s` is `srvVP rc s none none`. -/
+def srvVP (rc : RCtx GF) (s : SState) (tp : Option TermPend) (dp : Option DiscPend) : IProp GF :=
+  ghostVar rc.dur.sv (1 : Qp).half (s, tp, dp)
+
+/-- (hraft_robust L0) The main goroutine's view of the stable store's contents (½; the other half in
+`durBody`). Replaces `rc.ownS` in `mainOwnAt`. -/
+def stV (rc : RCtx GF) (D : StableAbs) : IProp GF :=
+  iprop(∃ g : w64, ghostVar rc.dur.st (1 : Qp).half (D, g))
+
+/-- (hraft_robust L0, R4b Q1) `stV` with the log store's staged commit index `g` (`LogAbs.staged`):
+only the main goroutine stages (`StageCommitIndex`), so its view pins it; a `StoreLogs` writes it
+(`ci := staged`), whose atomic update must then show it durable (`durBody`'s `ci ≤ dur`). -/
+def stVS (rc : RCtx GF) (D : StableAbs) (g : w64) : IProp GF := ghostVar rc.dur.st (1 : Qp).half (D, g)
+
+/-- (hraft_robust L0) The `currentTerm` atomic's view of the protocol's term (½; the other half in
+`durBody`, at `X.s.term`, where `termCouple` lives). -/
+def termV (rc : RCtx GF) (t : Nat) : IProp GF := ghostVar rc.dur.tv (1 : Qp).half t
+
+/-- (hraft_robust L0) The `commitIndex` atomic's view of the protocol's `cidx` (½; the other half in
+`durBody`, at `X.s.cidx`, where `cidxCouple` lives). -/
+def cidxV (rc : RCtx GF) (c : Nat) : IProp GF := ghostVar rc.dur.cv (1 : Qp).half c
+
+/-- The `currentTerm` atomic, coupled with the protocol's term of `i` (hraft_robust L0: through the
+view `termV`; `termCouple` is in `srvDurInv`). -/
+def termCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
+  inv termN iprop(∃ t : w64,
+    r.[Raft, go!"raftState"].[raftState, go!"currentTerm"] ↦ t ∗ termV rc (uint.nat t))
+
+/-- The `commitIndex` atomic, coupled with the protocol's `cidx` of `i` (hraft_robust L0: through the
+view `cidxV`; `cidxCouple` is in `srvDurInv`). -/
+def cidxCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   inv cidxN iprop(∃ c : w64,
-    r.[Raft, go!"raftState"].[raftState, go!"commitIndex"] ↦ c ∗ cidxCouple γ i (uint.nat c))
+    r.[Raft, go!"raftState"].[raftState, go!"commitIndex"] ↦ c ∗ cidxV rc (uint.nat c))
 
 /-- (stage 3) The compaction frontier is at least `c` (persistent). -/
-def compLb (rc : RCtx GF) (c : Nat) : IProp GF := monoNatLbOwn rc.names.comp c
+def compLb (rc : RCtx GF) (c : Nat) : IProp GF := monoNatLbOwn rc.dur.comp c
 
 instance compLb_persistent rc c : Persistent (compLb (GF := GF) rc c) := by
   unfold compLb; infer_instance
 
-/-- The log store, coupled with the protocol's log of `i`, `L ++ ps` (the store's atomic updates
-open it). (Stage 2) `ps`: the entries the leader has appended in the protocol (`leaderAppend_upd`)
-and the store does not hold yet; its other half is the main goroutine's, `[]` except during
-`dispatchLogs`. (Stage 3) The store holds a partial map `A.m`: only entries of `L`, and every entry of
-`L` from `lo` on, where `lo ≤ c + 1` for the compaction frontier `c` (`compLb`): compaction (the
-snapshot goroutine, `compactLogs`, and the install) deletes up to the frontier, an install's discard
-everything with the frontier at the new log's end. -/
-def logCell (rc : RCtx GF) (γ : GNames) (i : SID) : IProp GF :=
-  inv logN iprop(∃ (A : LogAbs) (L ps : RLog) (lo c : Nat), rc.ownL A ∗ logCouple γ i (L ++ ps) ∗
-    ghostVar rc.names.logPend (1 : Qp).half ps ∗
-    ⌜(∀ k e, A.m.lookup k = some e → ent L k = some e) ∧
-      (∀ k, lo ≤ k → k ≤ L.length → A.m.lookup k = ent L k)⌝ ∗
-    compLb rc c ∗ ⌜lo ≤ c + 1⌝)
+-- (hraft_robust L0) `logCell` (the log store's coupling invariant) is gone: its body is
+-- `durBody`'s (`logOk`), in `srvDurInv`; the leader's pending appends (`ps`, `logPend`) are gone with
+-- it (`leaderAppend*` fire at `StoreLogs`' commit point).
 
 /-- The `state` atomic (the main goroutine holds the other half of the ghost variable). -/
 def stateCell (r : Loc) (rc : RCtx GF) : IProp GF :=
@@ -267,10 +363,10 @@ def stateCell (r : Loc) (rc : RCtx GF) : IProp GF :=
 def appliedCell (r : Loc) (rc : RCtx GF) : IProp GF :=
   inv appliedN iprop(∃ a : w64,
     r.[Raft, go!"raftState"].[raftState, go!"lastApplied"] ↦ a ∗
-    monoNatAuthOwn rc.names.applied (1 : Qp).half (uint.nat a))
+    monoNatAuthOwn rc.dur.applied (1 : Qp).half (uint.nat a))
 
 /-- (stage 3) `lastApplied` is at least `x` (persistent). -/
-def applLb (rc : RCtx GF) (x : Nat) : IProp GF := monoNatLbOwn rc.names.applied x
+def applLb (rc : RCtx GF) (x : Nat) : IProp GF := monoNatLbOwn rc.dur.applied x
 
 instance applLb_persistent rc x : Persistent (applLb (GF := GF) rc x) := by
   unfold applLb; infer_instance
@@ -301,12 +397,10 @@ def ltipCell (r : Loc) : IProp GF :=
   inv ltipN iprop(∃ v : w32,
     r.[Raft, go!"leaderState"].[leaderState, go!"leadershipTransferInProgress"] ↦ v)
 
-instance termCell_persistent r γ i : Persistent (termCell (GF := GF) r γ i) := by
+instance termCell_persistent r γ rc i : Persistent (termCell (GF := GF) r γ rc i) := by
   unfold termCell; infer_instance
-instance cidxCell_persistent r γ i : Persistent (cidxCell (GF := GF) r γ i) := by
+instance cidxCell_persistent r γ rc i : Persistent (cidxCell (GF := GF) r γ rc i) := by
   unfold cidxCell; infer_instance
-instance logCell_persistent rc γ i : Persistent (logCell (GF := GF) rc γ i) := by
-  unfold logCell; infer_instance
 instance stateCell_persistent r rc : Persistent (stateCell (GF := GF) r rc) := by
   unfold stateCell; infer_instance
 instance appliedCell_persistent r rc : Persistent (appliedCell (GF := GF) r rc) := by
@@ -334,7 +428,9 @@ def lastLockInv (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
     ghostVar rc.names.lastLog (1 : Qp).half (uint.nat li, uint.nat lt) ∗
     (⌜si = W64 0⌝ ∨ ∃ e : Entry, CIdx γ (uint.nat si) e ∗ ⌜e.term = uint.nat st⌝ ∗
       applLb rc (uint.nat si) ∗
-      (durLb γ i (uint.nat si) ∨ snapFollow γ i (uint.nat si) (uint.nat st))))
+      (durLb γ i (uint.nat si) ∨ snapFollow γ i (uint.nat si) (uint.nat st))) ∗
+    (dghostVar rc.names.llb DFrac.discard (none : Option (w64 × w64 × w64 × w64)) ∨
+      dghostVar rc.names.llb (DFrac.own (1 : Qp).half) (some (li, lt, si, st))))
 
 /-- A `sync.RWMutex` at `rw` guarding the fractional `P`: writers use the persistent guard,
 readers borrow a reader token from a quarter thread pool (namespace `N`) with their quarter
@@ -755,7 +851,7 @@ instance batchEnd_persistent rc n k : Persistent (batchEnd (GF := GF) rc n k) :=
 
 /-- Batch `n` starts after index `k0`: the previous batch's end (`0` for the first batch). -/
 def batchStart (rc : RCtx GF) (n k0 : Nat) : IProp GF :=
-  iprop(⌜n = 0 ∧ k0 = 0⌝ ∨ ∃ m, ⌜n = m + 1⌝ ∗ batchEnd rc m k0)
+  iprop(⌜n = 0 ∧ k0 = rc.names.fsm0⌝ ∨ ∃ m, ⌜n = m + 1⌝ ∗ batchEnd rc m k0)
 
 /-- (stage 2) **A verify future handed to the FSM goroutine** (`v`, boxed in an `interface{}`)
 after the batches ending at `k0`: the leader had handed `a ≥ k0` to its FSM (no command in
@@ -774,7 +870,7 @@ def fsmVerifyP (γ : GNames) (rc : RCtx GF) (i : SID) (k0 : Nat) (v : GoInterfac
 still the store's latest, `snapCell`'s pending install, and the FSM's `Restore` returns nil), with
 the main goroutine's half of the pending-install record back. -/
 def restoreQ (rc : RCtx GF) (s st : Nat) (id : GoString) (err : GoInterface) : IProp GF :=
-  iprop(⌜err = interface.nil⌝ ∗ ghostVar rc.names.pend (1 : Qp).half (some (s, st, id)))
+  iprop(⌜err = interface.nil⌝ ∗ ghostVar rc.dur.pend (1 : Qp).half (some (s, st, id)))
 
 /-- (stage 3) **A restore future handed to the FSM goroutine** (`v`, boxed in an `interface{}`;
 installSnapshot, after the batches ending at `k0 ≤ s`): the snapshot `(s, st)` closed in the store
@@ -785,7 +881,7 @@ def fsmRestoreP (γ : GNames) (rc : RCtx GF) (k0 s : Nat) (v : GoInterface) : IP
   iprop(∃ (f : Loc) (id : GoString) (st : Nat),
     ⌜v = interface.mkOk (go.GoType.PointerType restoreFuture.ty) #f ∧ k0 ≤ s⌝ ∗
     f.[restoreFuture, go!"ID"] ↦□ id ∗ (∃ e : Entry, CIdx γ s e ∗ ⌜e.term = st⌝) ∗
-    ghostVar rc.names.pend (1 : Qp).half (some (s, st, id)) ∗
+    ghostVar rc.dur.pend (1 : Qp).half (some (s, st, id)) ∗
     deferResp (f.[restoreFuture, go!"deferError"]) (restoreQ rc s st id))
 
 /-- The SPSC predicate of `fsmMutateCh`: the `n`-th value sent is a batch covering
@@ -804,12 +900,14 @@ def fsmProd (γ : GNames) (rc : RCtx GF) (a : Nat) : IProp GF :=
     spscProducer rc.names.fsmCh sent ∗ ghostMapAuth rc.names.batch 1 M ∗
     ⌜(∀ m, (M.lookup m).isSome ↔ m < sent.length) ∧ e ≤ a ∧
       (∀ m k, M.lookup m = some k → k ≤ e)⌝ ∗
-    (⌜sent = [] ∧ e = 0⌝ ∨ batchEnd rc (sent.length - 1) e) ∗
+    (⌜sent = [] ∧ e = rc.names.fsm0⌝ ∨ batchEnd rc (sent.length - 1) e) ∗
     noCmdBetween γ e (a + 1))
 
 /-- **The FSM consumer's initial state** (given to `runFSM` by `NewRaft`). -/
-def fsmCons (rc : RCtx GF) : IProp GF :=
-  iprop(spscConsumer rc.names.fsmCh ([] : List GoInterface) ∗ rc.fsmOwn 0)
+def fsmCons (γ : GNames) (rc : RCtx GF) : IProp GF :=
+  iprop(spscConsumer rc.names.fsmCh ([] : List GoInterface) ∗
+    ∃ (k0 : Nat) (r : GoInterface), rc.fsmOwn k0 ∗ ⌜k0 ≤ rc.names.fsm0⌝ ∗
+      noCmdBetween γ k0 (rc.names.fsm0 + 1) ∗ (⌜k0 = 0⌝ ∨ □ rc.respP k0 r))
 
 /-! ## Snapshots (stage 3) -/
 
@@ -828,31 +926,281 @@ def latestOk (γ : GNames) (rc : RCtx GF) (lat : SnapLatest) : IProp GF :=
       ⌜m.Version' = W64 1 ∧ uint.nat m.Size' = b.length ∧
         b.length < 2 ^ 63 ∧ m.Peers' = slice.nil⌝)
 
-/-- (stage 3) **Raft's invariant of its snapshot store** (server `i`; TaDa: the store's abstract
-state `rc.ownSS`, owned here): the latest snapshot (`latestOk`), and the pending-install record (½;
-the other half the main goroutine's, `mainOwnAt`, lent to the restore future):
-* no install pending: the latest is none, or at most `lastApplied` (`applLb`; check N2: so an install
-  past `lastApplied` is newer and becomes the latest) and durable at `i` (its own snapshots,
-  `takeSnapshot`) or installed while `i` followed (`snapFollow`; a completed install);
-* an install of `(s, st)` with sink id `id` pending (from the install's `sink.Close()`, whose commit
-  sets the record, to its `setLastApplied(s)`, whose logically atomic update ends it, check N3): the
-  latest is that snapshot, installed while `i` followed, and the main goroutine's half of the
-  `lastApplied` authority is here, at a value `a < s` (so a snapshot the snapshot goroutine closes
-  meanwhile, at most `a` by its `applLb`, of a term `≤ st`, is not newer: the restore's `Open(id)`
-  succeeds; review T1-5). -/
-def snapCell (rc : RCtx GF) (γ : GNames) (i : SID) : IProp GF :=
-  inv snapN iprop(∃ (lat : SnapLatest) (pend : Option (Nat × Nat × GoString)),
-    rc.ownSS lat ∗ latestOk γ rc lat ∗ ghostVar rc.names.pend (1 : Qp).half pend ∗
+/-! ## The crash-surviving state (hraft_robust L0, R1 §1.3, §2, §3) -/
+
+/-- (hraft_robust L0) The stable store's last vote is the protocol's: `LastVoteTerm` always;
+`LastVoteCand` when voted in the current term (R1 §5: with `persistVote` writing `LastVoteCand`
+first, a torn vote leaves a candidate of a term below the current one, `s.vterm < s.term`). (Was:
+`LastVoteCand` whenever voted.) -/
+def voteMatches (sst : StableAbs) (s : SState) : Prop :=
+  uint.nat ((sst.ints.lookup (go!"LastVoteTerm" : List w8)).getD (W64 0)) = s.vterm ∧
+  (s.vterm = 0 ∨ s.vterm < s.term ∨ sst.bytes.lookup (go!"LastVoteCand" : List w8) = some s.vcand)
+
+/-- (hraft_robust L0) **The log store holds the protocol log** `L` (was `logCell`'s body): only entries
+of `L`, and every entry of `L` from `lo` on. -/
+def logOk (fx : Bool) (A : LogAbs) (L : RLog) (lo : Nat) : Prop :=
+  (∀ k e, A.m.lookup k = some e → ent L k = some e) ∧
+  (∀ k, lo ≤ k → k ≤ L.length → A.m.lookup k = ent L k) ∧
+  (fx = true → ∀ k e, A.m.lookup k = some e → lo ≤ k)
+
+/-- (hraft_robust lo) `logOk` without its `fx` clause. -/
+theorem logOk_false {fx : Bool} {A : LogAbs} {L : RLog} {lo : Nat} (h : logOk fx A L lo) : logOk false A L lo :=
+  ⟨h.1, h.2.1, fun h' => by cases h'⟩
+
+/-- (hraft_robust L0) The stored `CurrentTerm` against the protocol's term and the pending term step. -/
+def termDurOk (D : StableAbs) (s : SState) (tp : Option TermPend) : Prop :=
+  let dt := uint.nat ((D.ints.lookup (go!"CurrentTerm" : List w8)).getD (W64 0))
+  (tp = none ∧ dt = s.term) ∨ (∃ t, tp = some (.set t) ∧ dt = t ∧ s.term ≤ t) ∨
+    (tp = some .elect ∧ dt = s.term + 1)
+
+/-- (hraft_robust L0) What firing the pending term step `tp` at a crash needs (`setTerm_upd`'s
+`termOk`, `electTerm_upd`'s receipt). -/
+def tpRes (γ : GNames) (tp : Option TermPend) : IProp GF :=
+  match tp with
+  | none => iprop(True)
+  | some (.set t) => termOk γ t
+  | some .elect => receipt 1
+
+/-- (hraft_robust L0) What the pending discard `dp` needs (`installDiscard_upd`'s premises, over the
+protocol state `s`). -/
+def dpRes (γ : GNames) (i : SID) (s : SState) (dp : Option DiscPend) : IProp GF :=
+  match dp with
+  | none => iprop(True)
+  | some d => iprop(aeValid γ s.term d.x d.st [] d.x ∗ leaderIs γ s.term d.ℓ ∗
+      ⌜d.ℓ ≠ i ∧ 1 ≤ d.x ∧ ¬ prevMatch s.log d.x d.st⌝)
+
+/-- (hraft_robust L0) **What raft keeps about its snapshot store across a crash** (was `snapCell`'s
+body; R1 §1.5): the latest (`latestOk`), and, with no install pending, the latest's index durable at
+`i` or installed while `i` followed; an install pending (from the install's `sink.Close()` to its
+`setLastApplied(s)`), with the main goroutine's half of the `lastApplied` authority at `a < s`.
+(`snapCell`'s `applLb` of the latest, a fact of one generation, is dropped: R1 §1.5.) -/
+def latestDur (γ : GNames) (rc : RCtx GF) (i : SID) (lat : SnapLatest)
+    (pend : Option (Nat × Nat × GoString)) (dp : Option DiscPend) : IProp GF :=
+  iprop(latestOk γ rc lat ∗
     (match pend with
       | none => ⌜lat = none⌝ ∨ ∃ (m : SnapshotMeta) (b : List w8), ⌜lat = some (m, b)⌝ ∗
-          applLb rc (uint.nat m.Index') ∗
-          (durLb γ i (uint.nat m.Index') ∨ snapFollow γ i (uint.nat m.Index') (uint.nat m.Term'))
+          (durLb γ i (uint.nat m.Index') ∗ ⌜dp = none⌝ ∨ snapFollow γ i (uint.nat m.Index') (uint.nat m.Term') ∗
+            ⌜∃ ℓ, dp = some ⟨uint.nat m.Index', uint.nat m.Term', ℓ⟩⌝ ∗
+            ∃ a : Nat, monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜a ≤ uint.nat m.Index'⌝)
       | some (s, st, id) => ∃ (m : SnapshotMeta) (b : List w8) (a : Nat),
           ⌜lat = some (m, b) ∧ m.ID' = id ∧ uint.nat m.Index' = s ∧ uint.nat m.Term' = st ∧ a < s⌝ ∗
-          snapFollow γ i s st ∗ monoNatAuthOwn rc.names.applied (1 : Qp).half a))
+          snapFollow γ i s st ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a))
 
-instance snapCell_persistent rc γ i : Persistent (snapCell (GF := GF) rc γ i) := by
-  unfold snapCell; infer_instance
+/-- (hraft_robust, R2) The latest snapshot's index (`0`: none). The log store's lower bound `lo` stays at
+most one above it (a compaction deletes up to a snapshot closed before; an install's discard up to its own);
+the frontier `c` may run ahead (the configurations answer raises it before the snapshot's `Close`). -/
+def latIdxD (lat : SnapLatest) : Nat :=
+  match lat with
+  | none => 0
+  | some (m, _) => uint.nat m.Index'
+
+/-- (hraft_robust, R4b) The latest snapshot's index is at least `x` (persistent). -/
+def latLb (rc : RCtx GF) (x : Nat) : IProp GF := monoNatLbOwn rc.dur.lat x
+
+instance latLb_persistent rc x : Persistent (latLb (GF := GF) rc x) := by
+  unfold latLb; infer_instance
+
+/-- (hraft_robust lo) The log store's lower bound `lo` is at least `x` (persistent). -/
+def loLb (rc : RCtx GF) (x : Nat) : IProp GF := monoNatLbOwn rc.dur.lo x
+
+instance loLb_persistent rc x : Persistent (loLb (GF := GF) rc x) := by
+  unfold loLb; infer_instance
+
+/-- (hraft_robust lo) The authorities of the latest snapshot's index and of the log store's lower bound. -/
+def latLoAuth (rc : RCtx GF) (lat : SnapLatest) (lo : Nat) : IProp GF :=
+  iprop(monoNatAuthOwn rc.dur.lat 1 (latIdxD lat) ∗ monoNatAuthOwn rc.dur.lo 1 lo)
+
+/-- (hraft_robust L0) **A server's state that survives a crash** (R1 §1.3): its protocol state `s`,
+its log store's state `A` (with `logCell`'s bound `lo` and compaction frontier `c`), its stable store's
+`D`, the pending term step `tp`, its snapshot store's latest `lat` and pending install `pend`, and the
+pending discard `dp`. -/
+structure SrvDur where
+  s : SState
+  A : LogAbs
+  lo : Nat
+  c : Nat
+  D : StableAbs
+  tp : Option TermPend
+  lat : SnapLatest
+  pend : Option (Nat × Nat × GoString)
+  dp : Option DiscPend
+
+/-- (hraft_robust, R4b) After the boot, with no install and no discard pending, the latest snapshot's index
+is at most `lastApplied` (`applLb`; a fact of the generation: the boot's restore sets `lastApplied` to it).
+An install compares its snapshot with `lastApplied`, so its snapshot is then the newer one. -/
+def latApplOk (rc : RCtx GF) (X : SrvDur) : IProp GF :=
+  match X.lat with
+  | none => iprop(True)
+  | some (m, _) => iprop(⌜X.pend ≠ none ∨ X.dp ≠ none⌝ ∨ applLb rc (uint.nat m.Index'))
+
+/-- (hraft_robust, R5 Q0) **The boot pin** in the crash state: during `NewRaft`, the stores' state is the
+arm-time one (`NewRaft` holds the other ½); afterwards discarded `none`. -/
+def bootPin (rc : RCtx GF) (X : SrvDur) : IProp GF :=
+  iprop(dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∨
+    dghostVar rc.dur.boot DFrac.discard (none : Option (LogAbs × SnapLatest)) ∗ latApplOk rc X)
+
+/-- (hraft_robust, R5 Q0) The boot is over (persistent): `bootPin` is its second disjunct. -/
+def bootOver (rc : RCtx GF) : IProp GF :=
+  dghostVar rc.dur.boot DFrac.discard (none : Option (LogAbs × SnapLatest))
+
+instance bootOver_persistent rc : Persistent (bootOver (GF := GF) rc) := by
+  unfold bootOver; infer_instance
+
+/-- (hraft_robust L0) **The body of `srvDurInv`** at `X`: gprot's exclusive halves of server `i` (its
+state, log, term, commit index and durable-prefix view), the views' other halves, the stores'
+client authorities, and the couplings between the two: the log store holds the protocol log (`logOk`,
+from `lo`, `lo ≤ c + 1` for the compaction frontier `c`), the stable store's vote and term are the
+protocol's (`voteMatches`, `termDurOk` with the pending term step), the written commit index is
+durable, the snapshot store's latest (`latestDur`), and the pending steps' premises (`tpRes`,
+`dpRes`). -/
+def durBody (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
+  iprop(srvOwn γ i X.s ∗ durView γ i (1 : Qp).half X.s.dur.1 ∗ logCouple γ i X.s.log ∗
+    termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
+    ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗ ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗
+    ghostVar rc.dur.tv (1 : Qp).half X.s.term ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
+    rc.ownL X.A ∗ rc.ownS X.D ∗ rc.ownSS X.lat ∗
+    ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+      uint.nat X.A.ci ≤ X.s.dur.1⌝ ∗
+    ⌜(∀ d, X.dp = some d → X.lo ≤ d.x) ∧
+      (∀ x st id, X.pend = some (x, st, id) →
+        (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1⌝ ∗
+    bootPin rc X ∗
+    monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗ ⌜∀ d, X.dp = some d → X.c < d.x⌝ ∗
+    ⌜(X.tp = none ∨ X.dp = none) ∧
+      (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st)⌝ ∗
+    latLoAuth rc X.lat X.lo ∗
+    latestDur γ rc i X.lat X.pend X.dp ∗ ghostVar rc.dur.pend (1 : Qp).half X.pend ∗
+    tpRes γ X.tp ∗ dpRes γ i X.s X.dp)
+
+/-- (hraft_robust L0) The crash token of `srvDurInv` (held by the generation's crash wand). -/
+def srvCrashTok (rc : RCtx GF) : IProp GF := ghostVar rc.dur.tok 1 ()
+
+/-- (hraft_robust L0, R1 §1.3) **Server `i`'s crash invariant for one generation** (Route 1 of
+`notes/raft-crash-law-design.md`): the crash state `durBody`, or (after the generation crashed) the
+crash token, which the crash law (`raft_crash`) swaps in to take the body out. Allocated before the
+generation runs (`raft_arm`); replaces `logCell` and `snapCell`. A goroutine of the generation opens it
+with its crash token (`inv_nc_acc`, `|NC=`). -/
+def srvDurInvRaw (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
+  inv durN iprop((∃ X : SrvDur, durBody γ rc i X) ∨ crashed ∗ srvCrashTok rc)
+
+instance srvDurInvRaw_persistent γ rc i : Persistent (srvDurInvRaw (GF := GF) γ rc i) := by
+  unfold srvDurInvRaw; infer_instance
+
+/-- (hraft_robust, R5 Q0) **`srvDurInv` after the boot**: the raw invariant (`raft_arm` allocates it, `NewRaft`
+and the crash law use it) with the boot over (`bootOver`). -/
+def srvDurInv (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
+  iprop(srvDurInvRaw γ rc i ∗ bootOver rc)
+
+instance srvDurInv_persistent γ rc i : Persistent (srvDurInv (GF := GF) γ rc i) := by
+  unfold srvDurInv; infer_instance
+
+/-! ### Window resources (R1 §3) -/
+
+/-- (hraft_robust L0, R1 §2.2) **A durable step pending at a store write's commit point**: the model
+step that the write's atomic update fires, recorded in the window resource the write lends to the
+store (`winRes`), so that a crash that keeps the write's new contents can fire it (`pend_fire`).
+* `app es`: the leader's appends (`leaderAppendCmd_upd`: no-ops, barriers, commands), `StoreLogs`;
+* `cfg e k p`: a configuration entry (`leaderAppendCfg_upd`), `StoreLogs`;
+* `trunc prev pt ents lci j`: the follower's truncation (`truncate_upd`), `DeleteRange`;
+* `fstore prev pt ents lci j lc`: the follower's append (`followerStore_upd`), then, if `lc = some v`,
+  the commit learnt with it (`learnCommitFollower` of `min lci v`, the written commit index),
+  `StoreLogs`;
+* `discard d`: an install's discard (`installDiscard_upd`), `DeleteRange`;
+* `vote c li lt`: the vote (`grantVote_upd`), the second vote write (`SetUint64(LastVoteTerm)`);
+* `term tp`: a term step made durable (`SetUint64(CurrentTerm)`): recorded as `durBody`'s `tp`. -/
+inductive Pend where
+  | app (es : RLog)
+  | cfg (e : Entry) (k p : Nat)
+  | trunc (prev pt : Nat) (ents : RLog) (lci j : Nat)
+  | fstore (prev pt : Nat) (ents : RLog) (lci j : Nat) (lc : Option Nat)
+  | discard (d : DiscPend)
+  | vote (c : SID) (li lt : Nat)
+  | term (tp : TermPend)
+
+/-- (hraft_robust, R2 req. 2) `Pend` is countable (the main goroutine's pending-write record `pw`). -/
+def Pend.code : Pend → Nat × Pos
+  | .app es => (0, Pos.Countable.encode es)
+  | .cfg e k p => (1, Pos.Countable.encode (e, k, p))
+  | .trunc prev pt ents lci j => (2, Pos.Countable.encode (prev, pt, ents, lci, j))
+  | .fstore prev pt ents lci j lc => (3, Pos.Countable.encode (prev, pt, ents, lci, j, lc))
+  | .discard d => (4, Pos.Countable.encode d)
+  | .vote c li lt => (5, Pos.Countable.encode (c, li, lt))
+  | .term tp => (6, Pos.Countable.encode tp)
+
+instance pend_countable : Pos.Countable Pend :=
+  Pos.Countable.ofInjective (fun p => Pos.Countable.encode p.code)
+    (by
+      intro a b h
+      have h := Pos.encode_inj h
+      cases a <;> cases b <;> (try simp only [Pend.code, Prod.mk.injEq] at h) <;> (try omega) <;>
+        (obtain ⟨-, h⟩ := h; have h := Pos.encode_inj h; simp_all))
+
+/-- (hraft_robust L0) The pure premises of the pending step `p`'s law, over the protocol state `s`. -/
+def pendPre (γ : GNames) (i : SID) (s : SState) : Pend → Prop
+  | .app es => ∀ e ∈ es, e.term = s.term ∧ (e.kind = kCommand ∨ e.kind = kNoop ∨ e.kind = kBarrier)
+  | .cfg e k _ => e.term = s.term ∧ e.kind = kConfig ∧ cfgValid γ.srvs (γ.cv e.data) ∧
+      adjV (cfgOfC γ.cv s.log) (γ.cv e.data) ∧ lastCfgIdx s.log ≤ k
+  | .trunc prev pt ents _ j => prevMatch s.log prev pt ∧ matchedUpTo s.log prev ents j ∧
+      j < ents.length ∧ prev + 1 + j ≤ s.log.length ∧ termAt s.log (prev + 1 + j) ≠ termAt ents (j + 1)
+  | .fstore prev pt ents lci j lc => prevMatch s.log prev pt ∧ matchedUpTo s.log prev ents j ∧
+      ((j < ents.length ∧ s.log.length = prev + j) ∨ (j = ents.length ∧ prev + j ≤ s.log.length)) ∧
+      (∀ v, lc = some v → v ≤ prev + ents.length ∧ 0 < Min.min lci v)
+  | .discard d => d.ℓ ≠ i ∧ 1 ≤ d.x ∧ ¬ prevMatch s.log d.x d.st
+  | .vote _ li lt => s.vterm < s.term ∧ upToDate li lt s.log
+  | .term (.set t) => s.term ≤ t
+  | .term .elect => True
+
+/-- (hraft_robust L0) The resources of the pending step `p`'s law besides gprot's halves (persistent
+facts, receipts, operation tokens, the lent commitment configuration), over the protocol state `s`. -/
+def pendHyps (γ : GNames) (i : SID) (s : SState) : Pend → IProp GF
+  | .app es => iprop(leaderIs γ s.term i ∗ receipt es.length ∗
+      ([∗list] e ∈ es.filter (fun e => decide (e.kind = kCommand)), ∃ n, opTok γ e.data n))
+  | .cfg _ k p => iprop(leaderIs γ s.term i ∗ ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
+      commitIs γ s.term k p ∗ receipt 1)
+  | .trunc prev pt ents lci _ => aeValid γ s.term prev pt ents lci
+  | .fstore prev pt ents lci _ _ => aeValid γ s.term prev pt ents lci
+  | .discard d => iprop(aeValid γ s.term d.x d.st [] d.x ∗ leaderIs γ s.term d.ℓ)
+  | .vote c li lt => candIs γ c s.term li lt
+  | .term tp => tpRes γ (some tp)
+
+/-- (hraft_robust, R2) A quarter of the main goroutine's view of its state (`srvV` is two of them). -/
+def srvVq (rc : RCtx GF) (s : SState) : IProp GF :=
+  ghostVar rc.dur.sv (1 : Qp).half.half (s, (none : Option TermPend), (none : Option DiscPend))
+
+/-- (hraft_robust, R5 Q7) A quarter of the main goroutine's view inside a pending phase (`srvVP`). -/
+def srvVPq (rc : RCtx GF) (s : SState) (tp : Option TermPend) (dp : Option DiscPend) : IProp GF :=
+  ghostVar rc.dur.sv (1 : Qp).half.half (s, tp, dp)
+
+/-- (hraft_robust, R5 Q7) The pending discard while the step `p`'s write is in its window: an install's
+discard is written with its discard recorded (`dp = some d`), every other write with none. -/
+def pendDp : Pend → Option DiscPend
+  | .discard d => some d
+  | _ => none
+
+/-- (hraft_robust, R2) A quarter of the main goroutine's stable-store view (`stVS` is two of them). -/
+def stVq (rc : RCtx GF) (D : StableAbs) (g : w64) : IProp GF := ghostVar rc.dur.st (1 : Qp).half.half (D, g)
+
+/-- (hraft_robust, R2) What a crash needs of a write's surviving image, beyond the step's premises: a log
+write makes the staged commit index (written with it) durable (for a follower's append that learns a
+commit, at most the commit it learns); the vote's second write finds the candidate stored by its first. -/
+def winPure (s : SState) (D : StableAbs) (g : w64) : Pend → Prop
+  | .app _ => uint.nat g ≤ s.dur.1
+  | .cfg _ _ _ => uint.nat g ≤ s.dur.1
+  | .fstore _ _ _ lci _ lc => (lc = none → uint.nat g ≤ s.dur.1) ∧
+      (∀ v, lc = some v → uint.nat g ≤ Min.min lci v)
+  | .vote c _ _ => D.bytes.lookup (go!"LastVoteCand" : List w8) = some c
+  | _ => True
+
+/-- (hraft_robust L0, R1 §3) **The window resource of a write that fires `p`** at the state `s` (a
+parameter; the crash law and a store's window take `∃ s p`): a quarter of the main goroutine's views of
+`s` and of the stable store (R2: the writer keeps the other quarters, so the window it gets back agrees
+with its own `s`, `D`, `g`), the facts a crash needs of the surviving image (`winPure`), and the main
+goroutine's view of `s` (lent to the store, so `s` is frozen in the window: only the main goroutine
+changes it), and the law's premises over `s`. The write's caller lends it (the contracts' `W`); the
+write's atomic update gives it back, and the store's crash lemma, if the new contents survived. -/
+def winRes (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IProp GF :=
+  iprop(ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
+    pendHyps γ i s p ∗ ⌜pendPre γ i s p⌝)
 
 /-- (stage 3) **The FSM goroutine's answer to a snapshot request** `f` (`fsmSnapshotCh`): nil with the
 request's fields set to the FSM's position `x ≥ 1` (the end of an item it processed, `batchEnd`), its
@@ -911,39 +1259,40 @@ def userSnapP (f : Loc) : IProp GF :=
 
 /-- What an observer's filter gets with observation data `d` (and gives back), indexed by the
 server's protocol state `s`: for the `Leader` state (`setState(Leader)`, by the main goroutine as
-it becomes leader), the server's protocol state `s` with its `leaderIs` witness; otherwise only
+it becomes leader), the server's `leaderIs` witness (hraft_robust L0: no longer its protocol state,
+which is in `srvDurInv`); otherwise only
 that a `RaftState` observation carries a `uint32` (`s` is then irrelevant). -/
 def obsArg (γ : GNames) (i : SID) (s : SState) (d : GoInterface) : IProp GF := by
   classical
-  exact if d = leaderObs then iprop(srvOwn γ i s ∗ leaderIs γ s.term i)
+  exact if d = leaderObs then iprop(leaderIs γ s.term i)
     else iprop(⌜∀ v, d = interface.mkOk RaftState.ty v → ∃ st : w32, v = #st⌝)
 
 /-- The spec of an observer's filter `fl` for server `i` at `r`: called with a fresh
 `Observation{r, d}` and `obsArg γ i s d` (and the term cell, so it may call `r.CurrentTerm()`),
 it returns them (for the same `s`). -/
-def filterOk (γ : GNames) (i : SID) (r : Loc) (fl : GoFunc) : IProp GF :=
+def filterOk (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) (fl : GoFunc) : IProp GF :=
   iprop(□ ∀ (ob : Loc) (s : SState) (d : GoInterface) (Φ : val → IProp GF),
-    termCell r γ i -∗ obsArg γ i s d -∗ ob ↦ Observation.mk r d -∗
+    termCell r γ rc i -∗ obsArg γ i s d -∗ ob ↦ Observation.mk r d -∗
     ▷ (∀ b : Bool, obsArg γ i s d -∗ ob ↦ Observation.mk r d -∗ Φ #b) -∗
     WP (App (Val #fl) (Val #ob)) {{ Φ }})
 
-instance filterOk_persistent γ i r fl : Persistent (filterOk (GF := GF) γ i r fl) := by
+instance filterOk_persistent γ rc i r fl : Persistent (filterOk (GF := GF) γ rc i r fl) := by
   unfold filterOk; infer_instance
 
 /-- A registered observer: no channel, not blocking, a filter meeting `filterOk`. -/
-def obsOk (γ : GNames) (i : SID) (r : Loc) (o : Loc) : IProp GF :=
+def obsOk (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) (o : Loc) : IProp GF :=
   iprop(∃ (fl : GoFunc) (id : w64),
     o.[Observer, go!"channel"] ↦□ chan.nil ∗ o.[Observer, go!"blocking"] ↦□ false ∗
-    o.[Observer, go!"filter"] ↦□ fl ∗ o.[Observer, go!"id"] ↦□ id ∗ filterOk γ i r fl)
+    o.[Observer, go!"filter"] ↦□ fl ∗ o.[Observer, go!"id"] ↦□ id ∗ filterOk γ rc i r fl)
 
-instance obsOk_persistent γ i r o : Persistent (obsOk (GF := GF) γ i r o) := by
+instance obsOk_persistent γ rc i r o : Persistent (obsOk (GF := GF) γ rc i r o) := by
   unfold obsOk; infer_instance
 
 /-- `observersLock`'s resource: the observers map, each registered observer `obsOk`. -/
-def observersP (γ : GNames) (i : SID) (r : Loc) (q : Qp) : IProp GF :=
+def observersP (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) (q : Qp) : IProp GF :=
   iprop(∃ (m : GoMap) (mv : GMap w64 Loc),
     r.[Raft, go!"observers"] ↦{DFrac.own q} m ∗ m ↦${DFrac.own q} mv ∗
-    [∗map] _k ↦ o ∈ mv, obsOk γ i r o)
+    [∗map] _k ↦ o ∈ mv, obsOk γ rc i r o)
 
 /-! ## `isRaft` -/
 
@@ -952,26 +1301,146 @@ def raftImm (r : Loc) (i : SID) : IProp GF :=
   iprop(r.[Raft, go!"protocolVersion"] ↦□ (W64 3) ∗
     r.[Raft, go!"localID"] ↦□ (i : ServerID) ∗ r.[Raft, go!"localAddr"] ↦□ (i : ServerAddress) ∗
     r.[Raft, go!"preVoteDisabled"] ↦□ false ∗ (∃ nlt : Bool, r.[Raft, go!"noLegacyTelemetry"] ↦□ nlt) ∗
-    r.[Raft, go!"RestoreCommittedLogs"] ↦□ false)
+    (∃ rcl : Bool, r.[Raft, go!"RestoreCommittedLogs"] ↦□ rcl))
 
 instance raftImm_persistent r i : Persistent (raftImm (GF := GF) r i) := by
   unfold raftImm; infer_instance
+
+/-! ### The stores' window families (hraft_robust, R3 Q2) -/
+
+/-- (hraft_robust) The log store write `op` that the pending step `p` at state `s` makes (its `StoreLogs`
+or `DeleteRange`; `False` for a step that is not a log write). A follower's append stores from
+`prev + j + 1`, the first entry past the matched prefix (hraft_robust lo: was any `prev + k + 1`, `k ≤ j`,
+re-storing entries the log has, which could store below `lo`; fix 4 raises `lastLog` to the snapshot's
+index, so `appendEntries` never does). -/
+def pendLogOk (s : SState) : Pend → LogOp → Prop
+  | .app es, op => op = .store (s.log.length + 1) es
+  | .cfg e _ _, op => op = .store (s.log.length + 1) [e]
+  | .fstore prev _ ents _ j _, op => op = .store (prev + j + 1) (ents.drop j)
+  | .trunc prev _ _ _ j, op => op = .del true (prev + 1 + j) s.log.length
+  | .discard _, op => ∃ mn mx, op = .del true mn mx
+  | _, _ => False
+
+/-- (hraft_robust) The stable store write `op` that the pending step `p` at state `s` makes. -/
+def pendStOk (s : SState) : Pend → StableOp → Prop
+  | .vote _ _ _, op => op = .setU (go!"LastVoteTerm" : List w8) (W64 s.term)
+  | .term (.set t), op => op = .setU (go!"CurrentTerm" : List w8) (W64 t)
+  | .term .elect, op => op = .setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))
+  | _, _ => False
+
+/-- (hraft_robust dsc, r6x R6) **A discard's range covers the store** (`logWin`'s main writes): with an exact
+`FirstIndex` (`rc.fx = true`), the deleted range `mn..mx` reaches the log's end (`|s.log| ≤ mx`) and starts at
+most at `max lo 1` (`loLb rc mn`, or `mn ≤ 1`), so that, every stored key being in `max lo 1..|s.log|`
+(`logOk`'s clauses), a crash keeping the delete finds the store empty (`dead_discard_empty`). The install's discard
+deletes `1..mx` with `|s.log| ≤ mx`; fix 2's (`NewRaft`) `FirstIndex..LastIndex` of a non-empty store. With
+`rc.fx = false` (no crash) nothing. Other writes: nothing. -/
+def discLo (rc : RCtx GF) (s : SState) : Pend → LogOp → IProp GF
+  | .discard _, .del _ mn mx => iprop(⌜rc.fx = false⌝ ∨ ⌜s.log.length ≤ mx⌝ ∗ (⌜mn ≤ 1⌝ ∨ loLb rc mn))
+  | _, _ => iprop(True)
+
+instance discLo_persistent (rc : RCtx GF) s p op : Persistent (discLo (GF := GF) rc s p op) := by
+  unfold discLo; rcases p with _ | _ | _ | _ | _ | _ | _ <;> rcases op with _ | _ <;> infer_instance
+
+/-- (hraft_robust) **Raft's window family for its log store** (`isLogStore`'s `Wl`): a write of the main
+goroutine lends `winRes` of the step it fires; the snapshot goroutine's compaction (`DeleteRange` up to the
+frontier) lends only the frontier's bound, and (hraft_robust dsc) with an exact `FirstIndex` its start's bound
+(`loLb`, or `≤ 1`: so that a surviving compaction deletes a prefix of the stored keys, `dead_compact`). (Pre-model writes, `BootstrapCluster` on a fresh disk: stage
+R5/the kit.) -/
+def logWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : LogOp) : IProp GF :=
+  iprop((∃ (s : SState) (p : Pend), ⌜pendLogOk s p op⌝ ∗ discLo rc s p op ∗ winRes γ rc i s p) ∨
+    (∃ mn mx : Nat, ⌜op = .del false mn mx⌝ ∗ compLb rc mx ∗ latLb rc mx ∗ durLb γ i mx ∗
+      (⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn)))
+
+/-- (hraft_robust) **Raft's window family for its stable store** (`isStableStore`'s `Ws`): the vote's second
+write and the term writes lend `winRes`; the vote's first write (`LastVoteCand`) lends a quarter of the main
+goroutine's view at a state that has not voted in its term (hraft_robust lo, r6x R7: so a crash keeping the new
+candidate keeps `voteMatches`, `dead_voteCand`). -/
+def stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
+  iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winRes γ rc i s p) ∨
+    (∃ (vb : List w8) (s : SState), ⌜op = .set (go!"LastVoteCand" : List w8) vb ∧ s.vterm < s.term⌝ ∗
+      srvVq rc s) ∨
+    (∃ (kb : List w8) (v : w64) (D : StableAbs) (g : w64),
+      ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v⌝ ∗ stVq rc D g ∗
+      ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
+
+/-- (hraft_robust, sw) **The snapshot goroutine's close obligation** (`takeSnapshot`'s sink) for the snapshot
+`m`: its index `x` durable at `i`, at most `lastApplied` and the compaction frontier (persistent facts, so the
+FSM's `Persist` can be given it from `snapP`). At a crash in the Close's window, `applLb x` bounds the main
+goroutine's `lastApplied` half that a pending install or discard keeps in `latestDur` (`dead_snapfire`), and
+`compLb x` tells it from an install's (`snapInstW`, at a frontier `c < x`). -/
+def snapOwnW (γ : GNames) (rc : RCtx GF) (i : SID) (m : SnapshotMeta) : IProp GF :=
+  iprop(durLb γ i (uint.nat m.Index') ∗ applLb rc (uint.nat m.Index') ∗ compLb rc (uint.nat m.Index'))
+
+/-- (hraft_robust, sw) **An install's close obligation** (`installSnapshot`'s sink, the main goroutine) for the
+snapshot `m` at `(x, st)`: what the install's commit (`install_commit`) and a crash in its window
+(`dead_snapfire`) need of the main goroutine, lent until the commit: a quarter of its view `s` (no term step,
+no discard pending; the install keeps the other quarter, so the commit and the crash find the same `s`), its
+half of `lastApplied`'s authority at `a < x`, a quarter of the compaction frontier's at `c ≤ a` (the install
+keeps the other), its halves of the pending-install record (none) and of the pending-write record (none: no
+log or stable write of the main goroutine is in its window meanwhile), the install's `snapFollow`, and the
+discard `dp` decided before (`install_prep`: none when the log has the snapshot's entry, durable). -/
+def snapInstW (γ : GNames) (rc : RCtx GF) (i : SID) (m : SnapshotMeta) : IProp GF :=
+  iprop(∃ (s : SState) (a c : Nat) (dp : Option DiscPend),
+    srvVPq rc s none none ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
+    monoNatAuthOwn rc.dur.comp (1 : Qp).half.half c ∗
+    ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
+    ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
+    snapFollow γ i (uint.nat m.Index') (uint.nat m.Term') ∗ dpRes γ i s dp ∗
+    ⌜a < uint.nat m.Index' ∧ c ≤ a ∧
+      ((dp = none ∧ prevMatch s.log (uint.nat m.Index') (uint.nat m.Term') ∧ uint.nat m.Index' ≤ s.dur.1) ∨
+        (∃ ℓ, dp = some ⟨uint.nat m.Index', uint.nat m.Term', ℓ⟩ ∧ ℓ ≠ i ∧
+          ¬ prevMatch s.log (uint.nat m.Index') (uint.nat m.Term')))⌝)
+
+/-- (hraft_robust; sw: the window carries the crash's link) **Raft's close obligation for its snapshot store**
+(`isSnapStore`'s `Qc`, which a durable store gives back at a crash in the Close's window, its new file
+surviving): given the bytes' bound (the store has it from its Go slice), the closed snapshot's facts
+(`latestOk`) and the closer's obligation: the snapshot goroutine's (`snapOwnW`, persistent) or an install's
+(`snapInstW`, the main goroutine's resources). `dead_snapfire` (core/SnapFire.lean) turns it and the dead
+crash state into the crash state at the new latest. -/
+def snapWin (γ : GNames) (rc : RCtx GF) (i : SID) (m : SnapshotMeta) (b : List w8) : IProp GF :=
+  iprop(⌜b.length < 2 ^ 63⌝ -∗ latestOk γ rc (some (m, b)) ∗ (snapOwnW γ rc i m ∨ snapInstW γ rc i m))
+
+/-- (hraft_robust, sw) `snapWin` shows the configuration's servers (`latestOk`'s `cfgVal`), for bytes of a Go
+slice's length (the durable snapshot store encodes them: `snaps_isSnapStore`'s `hQc`). -/
+theorem snapWin_servers (γ : GNames) (rc : RCtx GF) (i : SID) (m : SnapshotMeta) (b : List w8)
+    (hb : b.length < 2 ^ 63) :
+    snapWin γ rc i m b ⊢ (∃ svs : List Server, m.Configuration'.Servers' ↦*□ svs) ∗ snapWin γ rc i m b := by
+  iintro Hw
+  iunfold snapWin at Hw
+  ihave ⟨Hl, Hr⟩ := Hw $$ %hb
+  simp only [latestOk]
+  icases Hl with ⟨HC, HP, ⟨%ss, #Hcv, Hsc⟩, %Hp⟩
+  ihave #Hcv' := Hcv
+  iunfold cfgVal at Hcv'
+  icases Hcv' with ⟨#Hs, -⟩
+  isplitr
+  · iexists ss; iexact Hs
+  · unfold snapWin
+    iintro %_
+    iframe Hr
+    simp only [latestOk]
+    iframe HC HP
+    isplitl [Hsc]
+    · iexists ss; iframe Hsc; iexact Hcv
+    · ipureintro; exact Hp
 
 /-- `isRaft`'s interface values and their contracts. (Stage 3: the log store over a partial map,
 not a `MonotonicLogStore`; the snapshot store `isSnapStore` with `io.EOF`'s value; the transport and
 the FSM with the FSMs' snapshot meaning `rc.snapP`.) -/
 def raftIfaces (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(∃ (logsI stableI snapsI transI fsmI : GoInterfaceOk) (rpcCh : Loc) (eof : GoInterface),
-    r.[Raft, go!"logs"] ↦□ (GoInterface.ok logsI) ∗ isLogStore logsI rc.ownL ∗
+    r.[Raft, go!"logs"] ↦□ (GoInterface.ok logsI) ∗ isLogStore logsI rc.ownL (logWin γ rc i) ∗
     ⌜go.typeSetContains logsI.ty MonotonicLogStore.ty = false⌝ ∗
-    r.[Raft, go!"stable"] ↦□ (GoInterface.ok stableI) ∗ isStableStore stableI rc.ownS ∗
-    r.[Raft, go!"snapshots"] ↦□ (GoInterface.ok snapsI) ∗ isSnapStore snapsI rc.ownSS eof ∗
+    r.[Raft, go!"stable"] ↦□ (GoInterface.ok stableI) ∗ isStableStore stableI rc.ownS (stWin γ rc i) ∗
+    r.[Raft, go!"snapshots"] ↦□ (GoInterface.ok snapsI) ∗ isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗
     globalAddr io.EOF ↦□ eof ∗
     r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.snapP i rpcCh ∗
     ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
     r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗
     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ i rc.fsmOwn rc.respP rc.snapP ∗
-    ⌜fsmNotBatching fsmI⌝)
+    ⌜fsmNotBatching fsmI⌝ ∗
+    -- (hraft_robust lo) with `rc.fx`, the log store's exact `FirstIndex`
+    (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst logsI rc.ownL))
 
 set_option synthInstance.maxSize 10000 in
 set_option synthInstance.maxHeartbeats 2000000 in
@@ -1005,18 +1474,28 @@ instance raftConf_persistent r γ i : Persistent (raftConf (GF := GF) r γ i) :=
 
 /-- `isRaft`'s cells. -/
 def raftCells (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(termCell r γ i ∗ cidxCell r γ i ∗ logCell rc γ i ∗ stateCell r rc ∗ appliedCell r rc ∗
-    cftCell r ∗ ltipCell r ∗ snapCell rc γ i)
+  iprop(termCell r γ rc i ∗ cidxCell r γ rc i ∗ srvDurInv γ rc i ∗ stateCell r rc ∗
+    appliedCell r rc ∗ cftCell r ∗ ltipCell r ∗
+    dghostVar rc.names.llb DFrac.discard (none : Option (w64 × w64 × w64 × w64)))
 
 instance raftCells_persistent r γ rc i : Persistent (raftCells (GF := GF) r γ rc i) := by
   unfold raftCells; infer_instance
+
+/-- (hraft_robust rcl) `raftCells` without its last conjunct, the end of `NewRaft`'s `lastLock` pin
+(`llb` discarded): what `isRaftCore` holds of the cells. -/
+def raftCellsCore (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
+  iprop(termCell r γ rc i ∗ cidxCell r γ rc i ∗ srvDurInv γ rc i ∗ stateCell r rc ∗
+    appliedCell r rc ∗ cftCell r ∗ ltipCell r)
+
+instance raftCellsCore_persistent r γ rc i : Persistent (raftCellsCore (GF := GF) r γ rc i) := by
+  unfold raftCellsCore; infer_instance
 
 /-- `isRaft`'s locks and routines group. -/
 def raftLocks (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(sync.isMutex (r.[Raft, go!"raftState"].[raftState, go!"lastLock"]) (lastLockInv r γ rc i) ∗
     rwLock leaderLockN (r.[Raft, go!"leaderLock"]) (leaderLockP r) ∗
     rwLock lastContactLockN (r.[Raft, go!"lastContactLock"]) (lastContactP r) ∗
-    rwLock observersLockN (r.[Raft, go!"observersLock"]) (observersP γ i r) ∗
+    rwLock observersLockN (r.[Raft, go!"observersLock"]) (observersP γ rc i r) ∗
     rgOk r)
 
 instance raftLocks_persistent r γ rc i : Persistent (raftLocks (GF := GF) r γ rc i) := by
@@ -1080,6 +1559,23 @@ theorem isRaft_unseal : @isRaft = @isRaftDef := by funext; with_unfolding_all rf
 
 instance isRaft_persistent r γ rc i : Persistent (isRaft (GF := GF) r γ rc i) := by
   rw [isRaft_unseal]; unfold isRaftDef; infer_instance
+
+/-- The body of `isRaftCore` (see `isRaftCore`). -/
+def isRaftCoreDef (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
+  iprop(Inv γ ∗ isSrv γ i ∗ raftImm r i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
+    raftCellsCore r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs⌝)
+
+/-- (hraft_robust rcl) **`isRaft` but for the end of `NewRaft`'s `lastLock` pin**: `isRaft` is
+`isRaftCore` and `dghostVar rc.names.llb DFrac.discard none` (`isRaft_iff_core`). For what runs while
+`NewRaft` still pins `lastLock`'s fields: `restoreFromCommittedLogs`' `processLogs` (and its `config`), which
+`RestoreCommittedLogs` runs before the configuration scan reads the pinned snapshot index. Sealed: use
+the laws of `core/Laws.lean`. -/
+@[irreducible] def isRaftCore (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
+  isRaftCoreDef r γ rc i
+theorem isRaftCore_unseal : @isRaftCore = @isRaftCoreDef := by funext; with_unfolding_all rfl
+
+instance isRaftCore_persistent r γ rc i : Persistent (isRaftCore (GF := GF) r γ rc i) := by
+  rw [isRaftCore_unseal]; unfold isRaftCoreDef; infer_instance
 
 /-! ## The commitment -/
 
@@ -1228,10 +1724,7 @@ def replOwn (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (s : Loc)
 
 /-! ## The main goroutine -/
 
-/-- The stable store's last vote is the protocol's (`LastVoteTerm`; `LastVoteCand` when voted). -/
-def voteMatches (sst : StableAbs) (s : SState) : Prop :=
-  uint.nat ((sst.ints.lookup (go!"LastVoteTerm" : List w8)).getD (W64 0)) = s.vterm ∧
-  (s.vterm = 0 ∨ sst.bytes.lookup (go!"LastVoteCand" : List w8) = some s.vcand)
+-- (hraft_robust L0) `voteMatches` moved to the crash-state section.
 
 /-- **The main goroutine's exclusive resources** (at every iteration of `run`, and passed to the
 handlers): its protocol state `s` (and half of its durable-prefix view), (stage 3) its half of the
@@ -1263,8 +1756,8 @@ the main goroutine's thread token (passed separately), the leader state (`leader
 def mainOwnAt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) : IProp GF :=
   iprop(∃ (a : Nat) (sst : StableAbs) (cfg ccfg : Configuration) (cidx li : w64)
       (lch : Loc) (γl : ChanNames) (bs : List Bool) (c : Nat),
-    srvOwn γ i s ∗ durView γ i (1 : Qp).half s.dur.1 ∗
-    rc.ownS sst ∗ ⌜voteMatches sst s⌝ ∗
+    srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+    (∃ g : w64, stVS rc sst g ∗ ⌜uint.nat g ≤ s.dur.1⌝) ∗ ⌜voteMatches sst s⌝ ∗
     ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
     ghostVar rc.names.state (1 : Qp).half st ∗
     (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubOwn γ i s.term m ∗ ⌜m ≤ a⌝) ∗
@@ -1272,11 +1765,11 @@ def mainOwnAt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st 
       ∃ n0 : Nat, len0Is γ s.term n0 ∗
         (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝) ∗
         (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝)) ∗
-    ghostVar rc.names.logPend (1 : Qp).half ([] : RLog) ∗
+    ⌜True⌝ ∗
     verifyRegistry γ rc i ∗
-    monoNatAuthOwn rc.names.applied (1 : Qp).half a ∗ ⌜a ≤ s.dur.1 ∧ s.cidx ≤ a⌝ ∗ fsmProd γ rc a ∗
-    ghostVar rc.names.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-    monoNatAuthOwn rc.names.comp 1 c ∗ ⌜c ≤ a⌝ ∗
+    monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜a ≤ s.dur.1 ∧ s.cidx ≤ a⌝ ∗ fsmProd γ rc a ∗
+    ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
+    monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ ⌜c ≤ a⌝ ∗
     r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
     cfgAtIs γ s.log (uint.nat li) cfg ∗ cfgAtIs γ s.log (uint.nat cidx) ccfg ∗
     ⌜uint.nat li = lastCfgIdx s.log ∧
@@ -1292,8 +1785,8 @@ channel, `appendConfigurationEntry` takes it (its new entry's parent is then the
 def mainOwnAtSt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) : IProp GF :=
   iprop(∃ (a : Nat) (sst : StableAbs) (cfg ccfg : Configuration) (li : w64)
       (lch : Loc) (γl : ChanNames) (bs : List Bool) (c : Nat),
-    srvOwn γ i s ∗ durView γ i (1 : Qp).half s.dur.1 ∗
-    rc.ownS sst ∗ ⌜voteMatches sst s⌝ ∗
+    srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+    (∃ g : w64, stVS rc sst g ∗ ⌜uint.nat g ≤ s.dur.1⌝) ∗ ⌜voteMatches sst s⌝ ∗
     ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
     ghostVar rc.names.state (1 : Qp).half stLeader ∗
     (leaderIs γ s.term i ∗ (∃ m : Nat, pubOwn γ i s.term m ∗ ⌜m ≤ a⌝) ∗
@@ -1301,11 +1794,11 @@ def mainOwnAtSt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) : 
       ∃ n0 : Nat, len0Is γ s.term n0 ∗
         (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝) ∗
         (⌜uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝)) ∗
-    ghostVar rc.names.logPend (1 : Qp).half ([] : RLog) ∗
+    ⌜True⌝ ∗
     verifyRegistry γ rc i ∗
-    monoNatAuthOwn rc.names.applied (1 : Qp).half a ∗ ⌜a ≤ s.dur.1 ∧ s.cidx ≤ a⌝ ∗ fsmProd γ rc a ∗
-    ghostVar rc.names.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-    monoNatAuthOwn rc.names.comp 1 c ∗ ⌜c ≤ a⌝ ∗
+    monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜a ≤ s.dur.1 ∧ s.cidx ≤ a⌝ ∗ fsmProd γ rc a ∗
+    ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
+    monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ ⌜c ≤ a⌝ ∗
     r.[Raft, go!"configurations"] ↦ configurations.mk ccfg li cfg li ∗
     cfgAtIs γ s.log (uint.nat li) cfg ∗ cfgAtIs γ s.log (uint.nat li) ccfg ∗
     ⌜uint.nat li = lastCfgIdx s.log⌝ ∗

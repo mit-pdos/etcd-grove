@@ -103,7 +103,7 @@ theorem serveConn.wp_proof
   icases recvTok_proto $$ Hrecv with ⟨-, #Hpp⟩
   rw [List.nil_append]
   have hbd : bd.length < 2 ^ 63 := by
-    have : bd.length ≤ 2 ^ 20 := Hbl
+    have : bd.length ≤ 2 ^ 26 := Hbl
     omega
   icases req_read S a cn bd hbd $$ Hpp with ⟨%γ, %i, %Ψ, %Hbi, #Hso, #Hsi⟩
   subst Hbi
@@ -177,7 +177,7 @@ theorem serveConn.wp_proof
   · -- at most `MaxLen` bytes: reply, then close
     have hlen : bs.length ≤ maxLen := by
       have key : ∀ (n : w64) (L : Nat), L = sint.nat n → 0 ≤ sint.Z n →
-          uint.Z n ≤ uint.Z (W64 1048576) → L ≤ 2 ^ 20 := by
+          uint.Z n ≤ uint.Z (W64 67108864) → L ≤ 2 ^ 26 := by
         intro n L h1 h2 h3; word
       exact key rep.len _ Hlen.1 Hlen.2 Hif
     wp_apply wp_deadline as %tm' -

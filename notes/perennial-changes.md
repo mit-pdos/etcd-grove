@@ -4926,3 +4926,36 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `fds_unsealed` with the field getters), so that `safeMapKey_of_go_eq` (or a `PureWp` variant of it)
   applies to every such key, generated structs included. Independent of this proof; to be designed and
   reviewed in Perennial.
+## 2026-11-28: `sync/atomic`'s Load/Store atomic updates as crash-token updates (hraft_robust, #48)
+
+- **Limitation.** `sync.atomic`'s `LoadUint64`/`StoreUint64` specs take a plain atomic update (`|={⊤,∅}=>`), so a
+  client cannot open an invariant shared with later generations (`inv N (P ∨ crashed ∗ Q)`, `inv_nc_acc`) at the
+  atomic's linearization point. hraft's `termCell`/`cidxCell` openings must also open `srvDurInv` there.
+- **Workaround.** `Dsverify/Proof/github_com/hashicorp/raft/DurHelpers.lean` (stage R4a, branch
+  `hraft-robust-r4a/2026-11-28`): `sync.atomic.wp_LoadUint64_nc`/`wp_StoreUint64_nc`, proved over the TrustedCode
+  impls with `wp_atomic_nc` (no axiom).
+- **Proposed change.** The atomic specs' atomic updates become `ncfupd`s, as the channel specs' already are
+  (`ChanAuBase`): a plain update is one (`ncfupd_of_fupd`), so existing clients are unaffected.
+- **Status.** Not yet proposed.
+
+## Slice literals of expressions (2026-11-28, hraft deployment value, helper A)
+
+- **Limitation.** Perennial's `pure_wp_array_lit` and `wp_slice_literal`/`wp_slice_literal_nonnull` step a
+  slice literal only when its elements are values, or a list of values fixed before it runs. A literal
+  whose elements are expressions (struct literals, inner slice literals: a deployment's
+  `[]Member{{RPC: …, Conf: …}, …}`) needs its elements chosen as it evaluates.
+- **Who needs it.** The deployment literals of the examples' top-level theorems: etcd/dist's
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/DeploymentLit.lean`) and the hraft kit's
+  (`Dsverify/Proof/github_com/hashicorp/raft/examples/hraftnet/DeploymentLit.lean`).
+- **Workaround.** `Proof/SliceLit.lean` (imports only Perennial; moved unchanged out of etcd/dist's
+  `DeploymentLit.lean`): `arrayLitKEe`, `arrayLiteralSize_unkeyed`, `wp_arrayLit_exprs_set_val`,
+  `wp_arrayLit_exprs_set`, `wp_arrayLit_exprs_fold`, `wp_slice_literal_exprs_ex` (etcd/dist's
+  `wp_slice_literal_ex`, renamed: the tcb report loads the Dsverify part's roots together, and raxos's
+  copy declares `Perennial.wp_slice_literal_ex`), `wp_sliceLit_exprs`, and the
+  helpers `bigSepL2_ownSlice_persist`, `bigSepL2_eq_map`. No axiom. Similar local copies:
+  `Dsverify/Proof/raxos/Proxy/SliceLit.lean`, `Proof/.../mvccfull/SliceLiteralEx.lean` and raft's
+  `LemmasEnts.lean` each prove a `wp_slice_literal_ex`.
+- **Proposed change.** These lemmas in Perennial's `Golang/Theory/ArrayLit.lean`/`Slice.lean` (one
+  `wp_slice_literal_ex`, the copies here retired onto it), `bigSepL2_eq_map`/`bigSepL2_ownSlice_persist` with
+  the big-op and slice lemmas. Facts about GooseLang only; no model change.
+- **Status.** Not yet proposed.

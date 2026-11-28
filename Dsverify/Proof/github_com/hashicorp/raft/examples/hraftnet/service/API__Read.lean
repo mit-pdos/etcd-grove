@@ -8,7 +8,7 @@ first (a snapshot `s1 ⊒ sc` with `i`'s term `t`), a barrier of `t` (`barrierFa
 (below the barrier's `s_b`) or at most `s_v` (`fsmAt s_v`); the two term reads pin the barrier's and the
 verify's terms to `t`. Either way `sc.maxDur ≤ s` with `fsmAt s`; then `Store.read` gives the store's
 prefix `es`, at least as long as what the FSM had applied at `s` (`k0`), and the read's claim
-(`rdClaim`, with `noCmdBetween γ k0 (s + 1)` and `n0 ≤ sc.maxDur ≤ s`) gives `Ψ` of its register.
+(`rdClaim`, with `noCmdBetween γ k0 (s + 1)` and `n0 ≤ sc.maxDur ≤ s`) gives `Ψ` of its list.
 -/
 module
 
@@ -112,7 +112,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.API.Read.wp_proof
   · -- way 2: the term, a barrier of the term, VerifyLeader, the term again
     ihave ⟨#Hinv, #Hvoter⟩ := isRaft_proto $$ Hisr
     ihave #Htc := isRaft_termCell $$ Hisr
-    wp_apply (wp_CurrentTerm.2 r γ i sc) $$ [$Hraft $Hinv $Hvoter $Htc $Hsc] as %t ⟨%s1, #Hs1, %hs1⟩
+    ihave #HdurI := isRaft_durInv $$ Hisr
+    wp_apply (wp_CurrentTerm.2 r γ rc i sc) $$ [$Hraft $Hinv $Hvoter $Htc $HdurI $Hsc] as %t ⟨%s1, #Hs1, %hs1⟩
     wp_apply wp_Mutex_Lock $$ [$Hmu] as ⟨Hlocked, Hm⟩
     unfold apiMuInv
     icases Hm with ⟨%t0, Hbi, #Hbf⟩
@@ -152,7 +153,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.API.Read.wp_proof
       icases Hok with ⟨%T, %m0, %b, %sb, %st0, #HT, #Hm0, #Hst0, %hbo, Hfa⟩
       rw [Hresp]
       ihave #Hfa := Hfa
-      wp_apply (wp_CurrentTerm.2 r γ i st0) $$ [$Hraft $Hinv $Hvoter $Htc $Hst0] as %t2 ⟨%s2, #Hs2, %hs2⟩
+      wp_apply (wp_CurrentTerm.2 r γ rc i st0) $$ [$Hraft $Hinv $Hvoter $Htc $HdurI $Hst0] as %t2 ⟨%s2, #Hs2, %hs2⟩
       wp_if_destruct
       rotate_left
       · -- the term moved: no read
@@ -206,7 +207,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.API.Read.wp_proof
         imodintro
         rw [Hresp]
         ihave #Hfav := Hfav
-        wp_apply (wp_CurrentTerm.2 r γ i st') $$ [$Hraft $Hinv $Hvoter $Htc $Hst'] as %t3 ⟨%s3, #Hs3, %hs3⟩
+        wp_apply (wp_CurrentTerm.2 r γ rc i st') $$ [$Hraft $Hinv $Hvoter $Htc $HdurI $Hst'] as %t3 ⟨%s3, #Hs3, %hs3⟩
         wp_if_destruct
         rotate_left
         · iright; iframe; try (ipureintro; rfl)

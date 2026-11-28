@@ -64,8 +64,8 @@ theorem readFrame.wp_proof (wp_readFull : readFull.spec (GF := GF) (hG := hG))
     iframe Htok
     ileft; ipureintro; rfl
   rw [List.append_nil] at *
-  have hn : uint.Z (leToU64 got) ≤ 2 ^ 20 := by
-    have : uint.Z (W64 1048576) = 2 ^ 20 := by decide
+  have hn : uint.Z (leToU64 got) ≤ 2 ^ 26 := by
+    have : uint.Z (W64 67108864) = 2 ^ 26 := by decide
     omega
   wp_apply (wp_slice_make2 (V := w8) (leToU64 got)) as %p ⟨Hp, -⟩
   · ipureintro; word
@@ -94,7 +94,7 @@ theorem readFrame.wp_proof (wp_readFull : readFull.spec (GF := GF) (hG := hG))
   iframe Hp
   ipureintro
   have hl2' : got2.length = uint.nat (leToU64 got) := by rw [hl2]; simp; word
-  refine ⟨rfl, ?_, by rw [hl2']; show uint.nat (leToU64 got) ≤ 2 ^ 20; word⟩
+  refine ⟨rfl, ?_, by rw [hl2']; show uint.nat (leToU64 got) ≤ 2 ^ 26; word⟩
   rw [frame]
   congr 1
   rw [← leToU64_le got hg8]

@@ -37,7 +37,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Snapshot.wp_pr
   wp_apply wp_with_defer as %defer Hdefer
   wp_apply wp_Mutex_Lock $$ [$Hlock] as ⟨Hlocked, Hinv⟩
   unfold storeInv fsmOwn
-  icases Hinv with ⟨%es, #Hpre, #Hflb, Halb2, Hpres, Hval, Hidx, %Hes⟩
+  icases Hinv with ⟨%es, #Hpre, #Hflb, Halb2, Hlog, Hidx, %Hes⟩
   ihave %Hag := monoNatAuthOwn_agree _ _ _ _ _ $$ Hown Halb2
   have Hk0e : es.length = k0 := Hag.2.symm
   subst Hk0e
@@ -45,7 +45,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Snapshot.wp_pr
   wp_alloc sn as Hsn
   ipersist Hsn
   wp_auto
-  wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hpres Hval Hidx]
+  wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hlog Hidx]
   · inext; iexists es; iframe; iframe #; ipureintro; exact Hes
   try wp_auto
   iapply HΦ

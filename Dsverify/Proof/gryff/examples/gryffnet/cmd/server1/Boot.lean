@@ -10,6 +10,8 @@ module
 
 public import Dsverify.Proof.gryff.examples.gryffnet.cmd.server1.PkgTable
 public import Dsverify.Proof.gryff.Boot.Defs
+public import Dsverify.Proof.gryff.src.masterlib.InitLinked
+public import Net.Proof.net.rpc.InitLinked
 
 @[expose] public section
 

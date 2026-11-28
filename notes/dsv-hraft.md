@@ -582,6 +582,9 @@ on the fork; `39e0c82`'s is upstream's hashicorp/raft#733, reproduced there).
 | `0c7aa12` | with a quorum of one, `VerifyLeader` answers once the FSM has applied every committed entry | `ea6e596`'s wait on the one-voter path | `issues/hraft-verifyleader-single-voter-fsm-lag` |
 | `cc3148d` | `installSnapshot`, keeping the log, takes the latest configuration from the entries after the snapshot | state-machine safety | `issues/hraft-installsnapshot-drops-newer-configuration` |
 | `02f88d5` | `runCandidate` counts the election's votes against the latest configuration's quorum, after the pre-vote | election safety | `issues/hraft-candidate-stale-quorum` |
+| R0 (branch `hraft-r0-fixes`) | `NewRaft` scans every entry after the snapshot for configurations, the latest committed if the restored commit index reaches it | upstream hashicorp/raft#728 (PR #731); dsverify-lab reference `0001` | `issues/hraft-restore-committed-logs-config` |
+| R0 (branch `hraft-r0-fixes`) | `NewRaft` finishes the log discard of an `InstallSnapshot` a crash interrupted | a crash after `sink.Close`, before the discard (our #721 fix's window); dsverify-lab reference `0002` | `issues/hraft-installsnapshot-crash-keeps-log` |
+| R0 (branch `hraft-r0-fixes`) | `persistVote` writes `LastVoteCand` before `LastVoteTerm` | upstream hashicorp/raft#746 (PR #747, the same order) | `issues/hraft-persistvote-torn-vote` |
 
 In-tree after S1 (branch `hraft-fmtsites/2026-11-27`, P4; coordinator-E #48 7227641440, Upamanyu's
 standing decision of 2026-11-24): two `fmt.Errorf` call sites rewritten to format explicitly, since
@@ -978,3 +981,166 @@ kit's `Link` are the next batches.
   token); the packages' facts the callees take (`hraftnet`, `sync`, `log`, net/rpc's mutex and server variables,
   `rpcInit_access`) from the command's.
 - Counts (`etc/theorem-loc.py hraft_nocrash_robust`): see `notes/STATUS.md`'s entry.
+
+## hraft_robust: R0 (branch `hraft-r0/2026-11-28`; approved by zeldovich, 2026-11-28, #48)
+
+The plan: `/shared/tmp/ps2/hraft/PLAN-ROBUST.md`, decisions (a)-(g) asked on #48 (7237258330). R0 is the Go
+and the statement, with no proof; nothing of it lands before coordinator-E approves the packet on #48.
+
+**Bug tests** (`issues/hraft-harness/run.sh`, against v1.8.0 `0f543c0`, `main` `dd4346d` and the fork): each
+fails at both upstream revisions and passes on the fork with its fix.
+
+| issue | test | upstream | fix (branch `hraft-r0-fixes/2026-11-28`) |
+|---|---|---|---|
+| `issues/hraft-restore-committed-logs-config` | the lab's `repro-restorecommitted` | #728 (PR #731) | the lab's reference `0001`: `NewRaft` scans every entry after the snapshot, the latest configuration committed if the restored commit index reaches it |
+| `issues/hraft-installsnapshot-crash-keeps-log` | the lab's `repro-installcrash` | #721 (fails there without a crash) | the lab's reference `0002`: `NewRaft` finishes the discard when the log holds entries at or below the snapshot but not its last entry |
+| `issues/hraft-persistvote-torn-vote` | new: B's stable store imaged before each write of its vote, B restarted from each; and the second vote write failing (R1's §5.2) | **confirmed**; #746 (Antithesis, open), PR #747 | `LastVoteCand` written before `LastVoteTerm` (PR #747's order, coordinator-E 7237272902/7237516368: the order the proof needs) |
+
+The fixes change raft's `NewRaft` and `persistVote`, so `hraft_nocrash_robust`'s proofs of them must be redone
+with them: they are on their own branch, off this one, to land with R4/R5's re-proofs (or as a stage of
+their own), not with R0.
+
+**The kit (Go).** `hraftnet` is unchanged (so is `hraft_nocrash_robust`'s program, but for the fixes above).
+New:
+- `examples/hraftnet/disk`: `Disk` (raft's `LogStore`, `StableStore`, `CommitTrackingLogStore`: the log a
+  partial map kept by index, `LastIndex` the highest index held, the stable keys as association lists, a staged
+  commit index written with the next `StoreLogs`), every change rewriting `dir/raft` whole with
+  `durable.Write`; `Snaps` (`snapstore`'s single retention), `Close` writing `dir/snap` (metadata, bytes and the
+  next ID); `Fresh`/`FreshSnaps` (empty, written), `Open`/`OpenSnaps` (decoded, an error on a missing or
+  undecodable file); a hand-written codec (`codec.go`). `AppendedAt` is not kept. `disk_test.go`: reopen
+  round trips.
+- `examples/hraftnet/rserver`: `ServerR(id, dir)`, Server's program over `disk`, `RestoreCommittedLogs` drawn
+  per start; the first start (no marker `dir/n0`) waits for n0, starts from `Fresh` stores, bootstraps if
+  `id <= n0`, writes the marker last and only then acknowledges n0 (`awaitConfDurable`); a restart opens the
+  stores and acknowledges resends of the marker's n0. Server's unexported helpers are copied into
+  `helpers.go` (unchanged), since `rserver` is a package of its own to keep `hraftnet` as it is.
+- `cmd/rserver1..6` (hand-written, not kitgen's: kitgen's roles are the no-crash `system`).
+- The translation: `examples/lib/durable` with its bodies into `Dsverify/` (project `durable`'s third part,
+  KvRaft's configuration), `disk`, `rserver`, `cmd/rserver*` in project `dsv-hraft` (`etc/dsv/hraft.py`; its
+  lean roots map `durable` to `Dsverify` and `os`, `path/filepath` to the main tree's). No goose `.toml`, no
+  `[[skip]]` or names-only entry, no `TrustedCode`. `gen-init` has no configuration for the new packages yet
+  (R3/R6).
+- Tests: `examples/dsverify/hraftrobust`'s `TestRobustCrash` (the robust harness: the servers restartable, each
+  in a group of its own, killed with `SyncFS` or power loss; `covmachine rserver<id> DIR` prints what `DIR`
+  holds before each start).
+
+**The statement.** `hraft_robust.spec` in the same `TopLevelRobustness.lean` (its header: what it says, the one
+premise, the extensions, the trust), over `TopLevelCrashDefs.lean` (hand-written: `bootFs`, `crashServers`,
+`stableMachines`, `fsOf`, `hraftDataDir`; kitgen's `TopLevelDefs.lean` unchanged): `Robust (crashServers σ)
+(stableMachines σ) g hraftThreadBound hraftStepBound` over `kvraftExts`, premise: `/var/lib/hraft` an empty
+root on each server's machine. Witness: `hraft_robust.premisesSat` (`TopLevelWitness.lean`). Built on the VM.
+
+## hraft_robust: the kit's and the fork's Go changes (approved by zeldovich, 2026-11-28)
+
+Every Go change `hraft_robust` rests on, beyond upstream v1.8.0 and the no-crash kit (`## Deviations from
+upstream v1.8.0`, the S-stage kit changes above):
+- **Fork fix 1** (#728): `NewRaft`'s configuration scan from `snapshotIndex+1`, the latest configuration committed
+  when the restored commit index reaches it (`issues/hraft-restore-committed-logs-config`).
+- **Fork fix 2** (our #721 fix): `NewRaft` finishes an interrupted install's discard
+  (`issues/hraft-installsnapshot-crash-keeps-log`).
+- **Fork fix 3** (#746, PR #747's order): `persistVote` writes `LastVoteCand` before `LastVoteTerm`
+  (`issues/hraft-persistvote-torn-vote`).
+- **Fork fix 4** (found by the proof, R4a): `NewRaft` raises `lastLog` to the restored snapshot's last entry when the
+  log store ends below it, as `installSnapshot` does (`issues/hraft-restart-empty-log-config-rollback`).
+- **The crash kit** (R0, above): `disk`, `rserver.ServerR` (marker `dir/n0` written last, ack after persisting n0,
+  `Fresh` stores on a first start, `RestoreCommittedLogs` drawn per start, restart over `Open`), `cmd/rserver1..6`.
+- **R6's reorder** (`3aad4b7b9e`): `ServerR` creates the transport, the rpc server and registers the receiver
+  after `readN0`/the n0 wait (both paths), not before: the proof names the drawn protocol at `rpctransport.New`
+  (no behavior change: nothing is served before `Accept`).
+
+## hraft_robust: L2 (landed 2026-11-28)
+Raft re-proved over the crash state (R2-R5), the disk (R3), `RestoreCommittedLogs` either way (rcl), the snapshot
+Close's crash law (sw), the kit's Link with the disk and the bodied `durable` copy, `rserver`'s helpers and the
+`cmd/rserver*` boots (kitgo), the thread-bounded crash bridge `Net.robust_of_netFsBootT` and `hraft_robust_of`
+(r7). Left: R6 (`rserver.ServerR`, its per-generation crash cell, `rsrvPc_first`/`rsrvPc_crashBoot`), then
+`hraft_robust` itself. State: `/shared/tmp/ps2/hraft/robust/HANDOFF.md`.
+
+## hraft_robust: proved (R6, R7; 2026-11-28)
+`theorem hraft_robust : hraft_robust.spec` (`Dsverify/Proof/.../hraftnet/TopLevelRobustness.lean`): `hraft_robust_of` at the
+restartable server's precondition `rserver.rsrvPc`, its first generation `rsrvPc_first` and every generation's
+`rsrvPc_crashBoot1..6` (`rserver/BootLinked.lean`). The server (`rserver/`): `ServerR`, `readN0`, `awaitConfDurable`, the
+per-generation invariant `rgInv` (phases from the unmarked first start to the armed raft, credits banked, the stores booted by
+the caller), the crash wand `rg_crash` (`diskCrash_nv`, `snapsCrash_nv`, durable's crash of `dir/n0`, `raft_crash*`,
+`dead_fire`, `dead_snapfire`, `dead_discard_empty`, `dead_compact_lo`, `dead_voteCandV`, `dead_vacant`) and the heap-free crash
+state `deadCoreH` kept between generations. Raft side for it: the exact-`FirstIndex` flag `RCtx.fx` (every stored key ≥ lo,
+`DurNames.lo`), the delete ranges in `logWin`, `snapWin`'s pending-close record. `#print axioms hraft_robust`: `propext`,
+`Classical.choice`, `Quot.sound`, `net.http.wp_initialize'`, `net.rpc.wp_initialize'` (as `hraft_nocrash_robust`).
+
+## Appends: porcupine over a list (#48, coordinator-E 7243076994; approved by zeldovich, 2026-11-28)
+
+Upamanyu's requirement: a register cannot show a committed command applied twice (two identical puts leave
+the state of one), so the check is over a list of appends, with fresh elements. Plan:
+`/shared/tmp/ps2/hraft/append/PLAN.md`; the before/after posted for Upamanyu on #48 (7243470031).
+
+### The kit's Go changes (A0)
+
+1. **`Model()` is a list with pending appends** (`kit.go`): `State{Log []string; Pend []pend}`, `pend{V; At}`.
+   A known append adds `in.V` at the end of `Log`; an unknown one joins `Pend` at `At = len(Log)`; a read's `o.V`
+   must split into 8-byte elements (`split8`) forming `Log` with some pending appends inserted, each at most once
+   and after `Log`'s first `At` elements (`match`, greedy); after it `Log = r` and the pendings left have
+   `At = len(r)`. `Equal` stays always false.
+2. **`newGen(nc)` replaces `Gen`**: an append's element is `opID(c, k)`, `k` from client `c`'s `atomic.Uint64`
+   counter (`ctr[c % nc]`: lintest's generator spec quantifies over every id), so no two appends carry the same
+   element. The client count is a parameter (#47).
+3. **`Codec()`**: `DecIn` refuses a put whose `V` is not 8 bytes or whose way is not 0; `EncOut`/`DecOut` write
+   `V`'s length in 8 bytes, little-endian (`encLStr`/`decLStr`), not one.
+4. **The state machine keeps the list** (`service/service.go`): `Store{index; log string}`; a put does
+   `log = log + string(Data[9:])`; every read (all three ways) answers `{found: true, value: log}`; the
+   snapshot is `index|L<log>`, `Restore` sets `log = st[1:]`. The reply types are unchanged (the rpc codec too).
+5. **`remote.MaxLen` is `2 ^ 26`** (was `2 ^ 20`; `examples/lib/remote`, posted on #28): a read of the longest
+   list (`5 * 2 ^ 20` elements, 40 MiB) fits a frame, so every read within the workload bound is checked.
+6. **Tests** (`kit_test.go`): `TestModelAppend` (13 hand-made histories through `porcupine.CheckOperations`),
+   `TestControlDup` (a store that applies every append twice is caught), `TestControlStale` (reworked: reads of
+   the list as after the first append), `TestControlHonest` (the controls' fakes with a correct store are never
+   caught); `TestDeployment` requires a read that saw two or more elements (`read-list>1`).
+7. **`Model()`'s `Equal` is exact** (A6): `equal(a, b)` compares the two states' lists and pending appends
+   (element and `At`) index by index, so porcupine merges equal states (the Go state determines the model's set:
+   `Sim` is an equivalence, and a pending put's input is its element's). Proved: `wp_equal` (`ModelGo.lean`),
+   `Model.wp_proof`'s `equalSpec` (`KitProof.lean`, `pendG_list_inj`).
+
+### The proof (A1-A4)
+
+`service.Reg` is the list's bytes (`List w8`, the elements concatenated); `regB` appends a put's element and
+answers a read `(true, st)`; outputs are bounded by `outBound = 2 ^ 62` bytes. `ModelStep.lean`: kit.go's step,
+pure (`goStep`, `goMatch`, `split8P`), and the Go state's invariant `GoInv`; `ModelSet.lean`: the bracket `Sim`
+and the simulation; `ModelDefs.lean`/`KitProof.lean`: the Go model computes `goStep`; `service/`: the list FSM;
+`KitQ.lean`: the list at the frontier, and the bound `|regOf es| ≤ 2 ^ 62` from counting the committed puts'
+distinct ids (for any client count up to 8).
+
+## The deployment value (#47; branch `hraft-deploy/2026-11-28`; statements sent to Upamanyu for review)
+
+etcd/dist's pattern (coordinator-E's proposal, 7243317874): the kit's machines receive the deployment
+as a Go value and check it first, so the top-level statements quantify over every deployment and take
+no premise on it.
+
+- **Go** (`examples/hraftnet/deployment.go`): `Deployment{Servers []Member{RPC, Conf}; Clients []string}`,
+  `Addrs()`, `WellFormed(d)` (1..`MaxServers` = 255 servers: `configure`'s one-byte size and rserver's
+  one-byte marker; 1..`MaxClients` = 8 clients: an element names its client in its top byte and the
+  list's length bound holds for at most 8; every address `AddrOk`, distinct), `AddrOk`/`decimal`
+  (etcd/dist's, copied), `KitDeployment()` (the old six servers and five clients). Entry points
+  `Server(d, i)`, `Client(d, c)`, `Orch(d)`, `rserver.ServerR(d, i, dir)`: each returns at once if `d`
+  is not well formed (or the index is no machine's), else runs the old body over `d` (`server`,
+  `client`, `serverR`; raft server ID `i + 1`). The constants `NS`/`NC` and the address functions are
+  gone, and so are the per-machine commands `cmd/*` (and their Lean packages). `chooseN0(n)` now draws
+  the first configuration's size from 1..n (was 3 or 5), so no lower bound on the servers is needed.
+  Tests: `TestWellFormed` (random deployments of every size, edge sizes, malformed ones),
+  `TestBadDeployment` (every program returns), `TestDeployment` over random deployments (1-7 servers,
+  1-8 clients).
+- **The statements** (`Spec/.../hraftnet/TopLevelRobustness.lean`): `∀ d σ g`, the machines
+  `hraft_dist.machines d σ` (orchestrator `σ 0`, client `c` at `σ (1 + c)`, server `i` at
+  `σ (1 + nc + i)`; `TopLevelDefs.lean`, hand-written, no longer kitgen's), each `pkg.initialize' #() ;;
+  entry(deploymentLit d, i)`; one `Assumptions` per package (`hraftnet`, and `rserver` for the crash
+  theorem). `hraft_nocrash_robust` lost its `DistDeploy` premise (the addresses are the programs'
+  check; the network's start is `Robust`'s own). The corollaries `hraft_nocrash_robust_kit` and
+  `hraft_robust_kit` restate the statements at `kitDeployment`, the twelve machines spelled out at the
+  old indices.
+- **The proof**: `DeployDefs.lean` (`D.srvA`, `D.cfgA`, `D.addrs`, `D.WF`, `deployRepr`); `HK` carries the
+  deployment and its well-formedness (`K.D`, `K.hD`), and every kit definition that named the constants
+  is over `K.D` (`kitSS`, `γsOk`, `drawInv`, `drawPre` over every size `1..ns`, `N0Ok ns`, `confProtos γc D`,
+  `peersUpTo sa n`, `sidsUpTo ns`; `sidOf` injective below `2 ^ 63`, from `strconv`'s round trip); the
+  start allocates one raft protocol per size `1..ns` (`alloc_family`). `WellFormed`'s spec returns
+  `decide D.WF`; the literal `deploymentLit d` evaluates to a value holding `d` (`wp_deploymentLit`, over
+  the generic slice-literal lemmas moved out of etcd/dist into `Proof/SliceLit.lean`). Each machine's
+  program from its share (`ProgsLinked.lean`; rserver's `rsrvPc_crashBoot`); a malformed deployment by
+  the same bridges at no address, every machine returning after its check (`wp_*Prog_bad`,
+  `rserverBad_crashBoot`).

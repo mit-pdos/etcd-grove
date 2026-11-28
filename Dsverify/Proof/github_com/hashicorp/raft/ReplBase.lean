@@ -13,6 +13,7 @@ Shared definitions and lemmas of the replication subsystem (replication.go, comm
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.core.Laws
+public import Dsverify.Proof.github_com.hashicorp.raft.leader.DurView
 public import Perennial.Spec.sync.atomic.LoadUint64
 public import Perennial.Spec.sync.atomic.StoreUint64
 public import Perennial.Proof.sync.Results
@@ -362,16 +363,27 @@ instance termCouple_timeless γ i t : Timeless (termCouple (GF := GF) γ i t) :=
   unfold termCouple; infer_instance
 
 /-- A term lower bound of `i` fits in a `uint64` (the term cell holds a `w64` above it). -/
-theorem termLb_bound (r : Loc) (γ : GNames) (i : SID) (T : Nat) :
-    termCell (GF := GF) r γ i ∗ termLb γ i T ⊢ |={⊤}=> ⌜T < 2 ^ 64⌝ := by
-  iintro ⟨#Hc, #Hlb⟩
-  unfold termCell
-  iinv Hc with ⟨%t, >Ht, >Hcp⟩ Hclose
-  ihave %Hle := termCouple_lb γ i (uint.nat t) T $$ [Hcp]
-  · iframe Hcp; iexact Hlb
-  imod Hclose $$ [Ht Hcp] with -
+theorem termLb_bound (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) :
+    termCell (GF := GF) r γ rc i ∗ srvDurInv γ rc i ∗ termLb γ i T ⊢ |NC={⊤}=> ⌜T < 2 ^ 64⌝ := by
+  iintro ⟨#Hc, #Hd, #Hlb⟩ Hnc
+  unfold termCell termV
+  iinv Hc with ⟨%t, >Ht, >Htv⟩ Hclose
+  iunfold srvDurInv at Hd
+  icases Hd with ⟨#Hd, -⟩
+  ihave Hacc := durAcc γ rc i (E := ⊤ \ ↑termN) dvN_dur_term $$ Hd
+  imod Hacc $$ Hnc with ⟨Hnc, HX, Hcl2⟩
+  imod later_exists_except0 $$ HX with ⟨%X, HX⟩
+  unfold durBody
+  icases HX with ⟨Hs, Hdv, Hlc, >Htc, Hcc, Hsv, Hst, >Htv2, Hrest⟩
+  ihave %Heq := ghostVar_agree _ _ _ _ _ $$ Htv Htv2
+  ihave %Hle := termCouple_lb γ i X.s.term T $$ [Htc]
+  · iframe Htc; iexact Hlb
+  imod Hcl2 $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv2 Hrest] with -
+  · inext; iexists X; iframe
+  imod Hclose $$ [Ht Htv] with -
   · inext; iexists t; iframe
   imodintro
+  iframe Hnc
   ipureintro
   have : uint.nat t < 2 ^ 64 := by word
   omega
@@ -397,30 +409,38 @@ def getLogRepl (γ : GNames) (i : SID) (T : Nat) (ptr : Loc) (idx : Nat) (err : 
 
 theorem wp_getLog_repl (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (x : GoInterfaceOk)
     (idx : w64) (ptr : Loc) (lv0 : Log) (tid : Nat) :
-    {{ Inv γ ∗ logCell rc γ i ∗ isLogStore x rc.ownL ∗ leaderIs γ T i ∗ termLb γ i T ∗
+    {{ Inv γ ∗ srvDurInv γ rc i ∗ isLogStore x rc.ownL (logWin γ rc i) ∗ leaderIs γ T i ∗ termLb γ i T ∗
        ptr ↦ lv0 ∗ rtok tid }}
       (App (App (Val #(methods x.ty go!"GetLog" x.v)) (Val #idx)) (Val #ptr))
     {{ (err : GoInterface), RET #err; rtok tid ∗ getLogRepl γ i T ptr (uint.nat idx) err }} := by
-  iintro %Φ ⟨#Hinv, #Hcell, #Hls, #Hl, #Hlb, Hptr, Htok⟩ HΦ
+  iintro %Φ ⟨#Hinv, #Hdur, #Hls, #Hl, #Hlb, Hptr, Htok⟩ HΦ
   unfold isLogStore
   icases Hls with ⟨-, -, #HGetLog, -⟩
   iapply HGetLog $$ Hptr Htok
-  unfold logCell
-  iinv Hcell with Hi Hclose
-  icases Hi with ⟨%A, %L, %ps, %lo, %cf, HL, >Hlc, >Hpend, >%Hm, Hcomp, >%Hlo⟩
-  imod logCouple_bound γ (⊤ \ ↑logN) (by unfold gprotN logN raftN; solve_ndisj) i (L ++ ps) $$ [Hinv Hlc] with ⟨Hlc, %Hbound⟩
+  have hE : (↑gprotN : CoPset) ⊆ (⊤ \ ↑storeN) \ ↑durN := by
+    unfold storeN durN raftN gprotN; solve_ndisj
+  iintro Hnc
+  iunfold srvDurInv at Hdur
+  icases Hdur with ⟨#Hdur, -⟩
+  ihave Hacc := durAcc γ rc i (E := ⊤ \ ↑storeN) (by unfold storeN durN raftN; solve_ndisj) $$ Hdur
+  imod Hacc $$ Hnc with ⟨Hnc, HX, Hclose⟩
+  imod later_exists_except0 $$ HX with ⟨%X, HX⟩
+  unfold durBody
+  icases HX with ⟨Hsrv, Hdv, >Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HownL, HownS, HownSS, >%Hok, Hrest⟩
+  imod logCouple_bound γ _ hE i X.s.log $$ [Hinv Hlc] with ⟨Hlc, %Hbound⟩
   · iframe #; iexact Hlc
-  cases he : A.m.lookup (uint.nat idx) with
+  cases he : X.A.m.lookup (uint.nat idx) with
   | none =>
     iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
     iintro Hmask
+    iframe Hnc
     inext
-    iexists A
-    iframe HL
-    iintro HL
+    iexists X.A
+    iframe HownL
+    iintro HownL
     imod Hmask with -
-    imod Hclose $$ [HL Hlc Hpend Hcomp] with -
-    · inext; iexists A, L, ps, lo, cf; iframe; ipureintro; exact ⟨Hm, Hlo⟩
+    imod Hclose $$ [Hsrv Hdv Hlc Htc Hcc Hsv Hst Htv Hcv HownL HownS HownSS Hrest] with -
+    · inext; iexists X; iframe; ipureintro; exact Hok
     imodintro
     iintro %err Hpost Htok
     unfold getLogPost
@@ -434,25 +454,22 @@ theorem wp_getLog_repl (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (x : GoI
     iframe #
     ipureintro; exact Herr
   | some e =>
-    have he' : ent (L ++ ps) (uint.nat idx) = some e := ent_append_some L ps _ e (Hm.1 _ _ he)
-    imod readLog_repl γ (⊤ \ ↑logN) (by unfold gprotN logN raftN; solve_ndisj) i T (uint.nat idx) (L ++ ps) e he'
-      $$ [Hinv Hlc] with ⟨Hlc, #Hr⟩
+    have he' : ent X.s.log (uint.nat idx) = some e := Hok.1.1 _ _ he
+    imod readLog_repl γ _ hE i T (uint.nat idx) X.s.log e he' $$ [Hinv Hlc] with ⟨Hlc, #Hr⟩
     · iframe #; iexact Hlc
     have hk : 1 ≤ uint.nat idx ∧ uint.nat idx < 2 ^ 62 := by
-      unfold ent at he'
-      split at he'
-      · cases he'
-      · have := (List.getElem?_eq_some_iff.mp he').1
-        omega
+      have := proto.ent_le_length he'
+      omega
     iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
     iintro Hmask
+    iframe Hnc
     inext
-    iexists A
-    iframe HL
-    iintro HL
+    iexists X.A
+    iframe HownL
+    iintro HownL
     imod Hmask with -
-    imod Hclose $$ [HL Hlc Hpend Hcomp] with -
-    · inext; iexists A, L, ps, lo, cf; iframe; ipureintro; exact ⟨Hm, Hlo⟩
+    imod Hclose $$ [Hsrv Hdv Hlc Htc Hcc Hsv Hst Htv Hcv HownL HownS HownSS Hrest] with -
+    · inext; iexists X; iframe; ipureintro; exact Hok
     imodintro
     iintro %err Hpost Htok
     unfold getLogPost

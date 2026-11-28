@@ -14,6 +14,7 @@ module
 public import Dsverify.Spec.github_com.hashicorp.raft.Configuration__Clone
 public import Dsverify.Spec.github_com.hashicorp.raft.deferError__respond
 public import Dsverify.Proof.github_com.hashicorp.raft.core.Laws
+public import Dsverify.Proof.github_com.hashicorp.raft.DurHelpers
 
 @[expose] public section
 
@@ -94,21 +95,23 @@ valid one (`x ≥ 1` is past the bootstrap), the committed log's at `x` unless i
 compaction authority is raised to `max c x ≤ lastApplied`. -/
 theorem mainOwnAt_cfgReq [hRB : ReceiptBoundLe GF (2 ^ 62)] (r : Loc) (γ : GNames) (rc : RCtx GF)
     (i : SID) (s : SState) (st : w32) (m x : Nat) (hx : 1 ≤ x) :
-    Inv γ ∗ batchEnd rc m x ∗ mainOwnAt r γ rc i s st ⊢ |={⊤}=>
+    Inv γ ∗ srvDurInv γ rc i ∗ batchEnd rc m x ∗ mainOwnAt r γ rc i s st ⊢ |NC={⊤}=>
       ∃ (ccfg cfg : Configuration) (cidx li : w64) (ss : List Server),
         r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
         cfgVal γ ccfg ss ∗ cfgOpt γ cfg ∗ (⌜x < uint.nat cidx⌝ ∨ snapCfg γ x (uint.nat cidx) ss) ∗
         durLb γ i x ∗ applLb rc x ∗ compLb rc x ∗
         (r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
           mainOwnAt r γ rc i s st) := by
-  iintro ⟨#HI, #Hb, Hm⟩
+  iintro ⟨#HI, #Hdur, #Hb, Hm⟩ Hnc
   unfold mainOwnAt
-  icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hs, Hdv, HS, %Hvm, Hll, Hst,
-    Hstl, Hpend, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hli, #Hci, %Hcf, #Hcmt, #Hlch,
+  icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hs, Hpw, HS, %Hvm, Hll, Hst,
+    Hstl, -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hli, #Hci, %Hcf, #Hcmt, #Hlch,
     #Hlchan, Hlown, %Hcap⟩
   ihave ⟨Hprod, %Hxa⟩ := fsmProd_batchEnd_le γ rc a m x $$ [$Hprod $Hb]
-  imod srvOwn_facts γ ⊤ (by simp) i s $$ [$HI $Hs] with ⟨Hs, -, %Hf⟩
-  imod srvOwn_CLb γ ⊤ (by simp) i s $$ [$HI $Hs] with ⟨Hs, #HCL⟩
+  ihave H1 := srvOwn_facts_R γ rc i gd_top s $$ [$HI $Hdur $Hs]
+  imod H1 $$ Hnc with ⟨Hnc, Hs, -, %Hf⟩
+  ihave H2 := srvOwn_CLb_R γ rc i gd_top s $$ [$HI $Hdur $Hs]
+  imod H2 $$ Hnc with ⟨Hnc, Hs, #HCL⟩
   imod genesis_facts γ ⊤ (by simp) $$ HI with %Hgen
   -- the log holds the genesis at 1 (`x ≥ 1` is applied, so durable)
   have hlen : x ≤ s.log.length := by have := Hf.2.1; omega
@@ -144,13 +147,15 @@ theorem mainOwnAt_cfgReq [hRB : ReceiptBoundLe GF (2 ^ 62)] (r : Loc) (γ : GNam
   iunfold cfgVal at Hval'
   icases Hval' with ⟨#Hss, %Hok⟩
   ihave #Hopt := cfgOpt_of_cfgAtIs γ s.log (uint.nat li) cfg $$ Hli
-  imod srvOwn_durLb γ ⊤ (by simp) i s $$ [$HI $Hs] with ⟨Hs, #Hd⟩
+  ihave H3 := srvOwn_durLb_R γ rc i gd_top s $$ [$HI $Hdur $Hs]
+  imod H3 $$ Hnc with ⟨Hnc, Hs, #Hd⟩
   ihave #Hdx := durLb_mono γ i _ x (by omega) $$ Hd
   ihave #Hal := monoNatLbOwn_get _ _ _ $$ Happ
   ihave #Hax := monoNatLbOwn_le x Hxa $$ Hal
-  imod mono_nat_own_update (Nat.max c x) (Nat.le_max_left _ _) $$ Hcomp with ⟨Hcomp, #Hcl⟩
-  ihave #Hcx := monoNatLbOwn_le x (Nat.le_max_right _ _) $$ Hcl
+  ihave H4 := compRaise γ rc i s c x $$ [$Hdur $Hs $Hcomp]
+  imod H4 $$ Hnc with ⟨Hnc, Hs, Hcomp, #Hcx⟩
   imodintro
+  iframe Hnc
   iexists ccfg, cfg, cidx, li, ss
   iframe Hcfgs
   iframe #
@@ -179,7 +184,6 @@ theorem mainOwnAt_cfgReq [hRB : ReceiptBoundLe GF (2 ^ 62)] (r : Loc) (γ : GNam
         (by rw [ent_take _ _ _ (by omega)]; exact he') $$ H
     · ipureintro; exact hP.2 y e' (by omega) (by omega) he'
   isplitr; · unfold applLb; iexact Hax
-  isplitr; · unfold compLb; iexact Hcx
   iintro Hcfgs
   iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, Nat.max c x
   iframe

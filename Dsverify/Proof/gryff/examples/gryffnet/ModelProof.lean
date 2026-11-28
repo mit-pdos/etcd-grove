@@ -1030,7 +1030,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     icases Hrep with ⟨%sl, %cs, %L, %Hr, #Hsl, #Hcs⟩
     obtain ⟨rfl, rfl, hne, hL⟩ := Hr
     wp_auto
-    wp_apply +noauto wp_stepGo sl cs L hne k Hk hL x y $$ [$Hsl $Hcs]
+    wp_apply +noauto wp_stepGo sl cs L hne k (by omega) hL x y $$ [$Hsl $Hcs]
       as %ok %s' ⟨%sl', %cs', %L', %dq, %Hst, Hsl', #Hcs'⟩
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hsl' with #Hsl'

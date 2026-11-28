@@ -30,7 +30,7 @@ open github_com.hashicorp.raft proto gprot
 
 theorem github_com.hashicorp.raft.NewObserver.wp_proof :
     github_com.hashicorp.raft.NewObserver.spec (GF := GF) (hG := hG) := by
-  intro γ i r fl
+  intro γ rc i r fl
   wp_start as #Hfl
   ihave #Hg := pkgGlobals_of_init $$ Hpkg
   unfold pkgGlobals
