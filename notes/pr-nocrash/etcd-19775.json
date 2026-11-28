@@ -1,0 +1,6 @@
+{"pr": 19775, "outcome": "proved", "branch": "pr-nocrash/etcd-19775", "fork_branch": "pr-19775-nocrash-goose-lean",
+ "start_utc": "2026-11-28T03:37:57Z", "end_utc": "2026-11-28T04:31:00Z", "vm_builds": 6, "vm_build_seconds": 2849,
+ "lean_files_changed": 1, "lean_lines_added": 129, "lean_lines_removed": 95, "theorem_axioms_unchanged": true,
+ "go_conflicts": 1, "functions_reproved": ["auth.authStore.AuthInfoFromCtx"], "spec_changes": [], "new_axioms": [],
+ "axioms_rereviewed": [],
+ "summary": "PR adds bearerPrefix and strips it in authStore.AuthInfoFromCtx with HasPrefix+slice; the fork already had the equivalent upstream TrimPrefix (1 conflict, resolved to the PR's text). bearerPrefix added to auth.toml; AuthInfoFromCtx re-proved over HasPrefix + string slice with its spec unchanged; full build green, etcd-dist TCB unchanged."}
