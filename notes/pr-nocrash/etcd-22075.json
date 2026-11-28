@@ -1,0 +1,9 @@
+{"pr": 22075, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-22075",
+ "fork_branch": "pr-22075-nocrash-goose-lean",
+ "start_utc": "2026-11-28T00:44:50Z", "end_utc": "2026-11-28T00:50:30Z",
+ "vm_builds": 1, "vm_build_seconds": 250,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0,
+ "generated_lines_added": 1, "generated_lines_removed": 1,
+ "go_conflicts": 0, "functions_reproved": [], "spec_changes": [], "axioms_rereviewed": [], "new_axioms": [],
+ "theorem_axioms_unchanged": true,
+ "summary": "Comment-only PR (5 typo fixes in non-test files). Applied cleanly to the fork (0 conflicts); retranslation changed one docstring line in Code/.../storage/wal.lean. Full lake build green with no Lean change; etcd-dist collection check passes (142 axioms, 0 sorries); statement and TopLevelDefs unchanged."}
