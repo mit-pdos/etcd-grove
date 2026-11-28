@@ -7,6 +7,7 @@ public import Perennial.Code.sort
 public import Perennial.Code.sync
 public import Perennial.Code.time
 public import Code.github_com.anishathalye.porcupine
+public import Perennial.Code.github_com.goose_lang.primitive
 public import Code.go_etcd_io.etcd.client.v3
 public import Code.go_etcd_io.etcd.client.v3.kubernetes
 public import Code.k8s_io.apimachinery.pkg.runtime.schema
@@ -17,7 +18,6 @@ public import Perennial.Code.io
 public import Perennial.Code.strconv
 public import Perennial.Code.strings
 public import Perennial.Code.sync.atomic
-public import Perennial.Code.github_com.goose_lang.primitive
 public import Code.go_uber_org.zap
 public import Code.go_etcd_io.etcd.server.v3.etcdserver
 public import Code.k8s_io.apimachinery.pkg.apis.«meta».v1
@@ -832,7 +832,7 @@ noncomputable def nonBookmarks [GooseExts] [GoGlobalContext] : GoString :=
 
 /-- Model is the driver's Model from the seeded store.
 
-    go: export.go:32:17 -/
+    go: export.go:33:17 -/
 noncomputable def Seeded.Model.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -852,7 +852,7 @@ noncomputable def Seeded.Model.impl [GooseExts] [GoGlobalContext] : val :=
 /-- NewCache is Check's per-client cache (newWCache): clients unary clients of ops operations each,
     the rest watchers, the drawn resource versions floored at the seeded store's revision.
 
-    go: export.go:38:17 -/
+    go: export.go:39:17 -/
 noncomputable def Seeded.NewCache.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "clients"
@@ -876,7 +876,7 @@ noncomputable def Seeded.NewCache.impl [GooseExts] [GoGlobalContext] : val :=
 /-- RealCheck is the maintainers' checker (realCheck) on a failure-free history ordered by the
     driver's linearization.
 
-    go: export.go:44:17 -/
+    go: export.go:45:17 -/
 noncomputable def Seeded.RealCheck.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ops"
@@ -899,7 +899,7 @@ noncomputable def Seeded.RealCheck.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- FailureFree is failureFree.
 
-    go: export.go:49:6 -/
+    go: export.go:50:6 -/
 noncomputable def FailureFree.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ops"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -919,7 +919,7 @@ noncomputable def FailureFree.impl [GooseExts] [GoGlobalContext] : val :=
     store over kc with the driver's codec, versioner, decoder and transformer; false if a step
     failed.
 
-    go: export.go:57:6 -/
+    go: export.go:58:6 -/
 noncomputable def NewStoreOnly.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "kc"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apiserver.pkg.storage.Interface.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.k8s_io.apiserver.pkg.storage.Interface.ty))) (Val #())))
@@ -994,10 +994,10 @@ noncomputable def NewStoreOnly.impl [GooseExts] [GoGlobalContext] : val :=
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.storage.Interface.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))
 
 /-- Serve is Apply's half on the API server's machine: the operation in through the store s (a
-    watch: runWatch's output; otherwise call's), without the prophecy and without the cache, which
-    stay with the orchestrator (Record).
+    watch: runWatch's output; otherwise call's, with Apply's prophecy on it), without the cache,
+    which stays with the orchestrator (Record).
 
-    go: export.go:73:6 -/
+    go: export.go:74:6 -/
 noncomputable def Serve.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "in"
@@ -1006,14 +1006,36 @@ noncomputable def Serve.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "in" (App (Val (GoInstruction (GoAlloc Input.ty))) (Var "in"))
   (Let "s" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apiserver.pkg.storage.Interface.ty))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.goose_lang.primitive.NewProph []))) (Val #())) (Val #()))
+  (Let "p" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.goose_lang.primitive.ProphId.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.goose_lang.primitive.ProphId.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.storage.Interface.ty))) (Var "s"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad Input.ty))) (Var "in"))
   (App (App (App (Val (GoInstruction (FuncResolve call []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "out" (App (Val (GoInstruction (GoAlloc Output.ty))) (App (Val (GoInstruction (GoZeroVal Output.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad Output.ty))) (Var "out"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Output.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Output.ty go!"RV"))) (Var "out")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.goose_lang.primitive.ProphId.ty) go!"ResolveU64"))) (Var "p")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.int64 go.uint64))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Output.ty go!"ErrRV"))) (Var "out"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.goose_lang.primitive.ProphId.ty) go!"ResolveU64"))) (Var "p")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Output.ty go!"Err"))) (Var "out"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.goose_lang.primitive.ProphId.ty) go!"ResolveU64"))) (Var "p")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Output.ty))) (Pair (Var "out") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.goose_lang.primitive.ProphId.ty))) (Pair (Var "p") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Input.ty go!"Kind"))) (Var "in"))) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val KWatch)))))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apiserver.pkg.storage.Interface.ty))) (Var "s"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad Input.ty))) (Var "in"))
@@ -1049,7 +1071,7 @@ noncomputable def Serve.impl [GooseExts] [GoGlobalContext] : val :=
     with a name; the unary operations' count). An output whose call got no answer (a unary EOther,
     a failed watch) records nothing but the count, as Apply's output of a failed call.
 
-    go: export.go:85:6 -/
+    go: export.go:91:6 -/
 noncomputable def Record.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tbl"
   (Lam "in"
@@ -1128,7 +1150,7 @@ noncomputable def Record.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- IsWrite is isWrite.
 
-    go: export.go:106:6 -/
+    go: export.go:112:6 -/
 noncomputable def IsWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1146,7 +1168,7 @@ noncomputable def IsWrite.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Rejections are the callbacks' own errors (errDeleteRejected, errUpdateRejected), which a Raw's
     encoding names.
 
-    go: export.go:112:6 -/
+    go: export.go:118:6 -/
 noncomputable def Rejections.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -1167,7 +1189,7 @@ noncomputable def Rejections.impl [GooseExts] [GoGlobalContext] : val :=
 /-- SetFeatures sets the features newStore sets (no streaming lists, WatchList on), or returns
     false: the orchestrator's process has the API servers' features, as the driver's one process.
 
-    go: export.go:118:6 -/
+    go: export.go:124:6 -/
 noncomputable def SetFeatures.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -1182,7 +1204,7 @@ noncomputable def SetFeatures.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- rvOfMsg is the resource version a failed precondition's message names (preMsg), or 0.
 
-    go: export.go:153:6 -/
+    go: export.go:159:6 -/
 noncomputable def rvOfMsg.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "msg"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -1246,7 +1268,7 @@ noncomputable def rvOfMsg.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- decodeItemRVs is a list's items (encodeItems) as key and resource version, or false.
 
-    go: export.go:169:6 -/
+    go: export.go:175:6 -/
 noncomputable def decodeItemRVs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType item.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType item.ty)))) (Val #())))
@@ -1384,7 +1406,7 @@ noncomputable def decodeItemRVs.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- HistoryRevs collects the revisions the history ops names.
 
-    go: export.go:194:6 -/
+    go: export.go:200:6 -/
 noncomputable def HistoryRevs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ops"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Revs.ty))) (App (Val (GoInstruction (GoZeroVal Revs.ty))) (Val #())))
@@ -1723,7 +1745,7 @@ noncomputable def HistoryRevs.impl [GooseExts] [GoGlobalContext] : val :=
     revision appended to the history), or c if it is at t or beyond. The stores appended to a
     history node are built once and shared (gaps), so that histories that skip alike are one.
 
-    go: export.go:283:23 -/
+    go: export.go:289:23 -/
 noncomputable def histHashes.skipTo.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "hh"
   (Lam "c"
@@ -1827,7 +1849,7 @@ noncomputable def histHashes.skipTo.impl [GooseExts] [GoGlobalContext] : val :=
     with an event, its resource version, at least 1). A write that answers with a revision at most rv is a no-op update (the stored object)
     and needs none.
 
-    go: export.go:312:6 -/
+    go: export.go:318:6 -/
 noncomputable def target.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "out"
@@ -2039,7 +2061,7 @@ noncomputable def target.impl [GooseExts] [GoGlobalContext] : val :=
     write's answer's revision, the current revision a "not found" or a current List names, one less
     than a too-large resource version.
 
-    go: export.go:373:6 -/
+    go: export.go:379:6 -/
 noncomputable def bound.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "out"
@@ -2128,7 +2150,7 @@ noncomputable def bound.impl [GooseExts] [GoGlobalContext] : val :=
     if b > 0 or where the answer needs w at that revision (shows), and the answer's own revision
     for w's key; with full, those and every anchor and the one after it, whatever the bound.
 
-    go: export.go:401:6 -/
+    go: export.go:407:6 -/
 noncomputable def landings.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "revs"
   (Lam "c"
@@ -2260,7 +2282,7 @@ noncomputable def landings.impl [GooseExts] [GoGlobalContext] : val :=
     write's refusal on key (exists, rejected, a failed precondition), which shows an object there
     and not its revision.
 
-    go: export.go:435:6 -/
+    go: export.go:441:6 -/
 noncomputable def shows.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "out"
@@ -2420,7 +2442,7 @@ noncomputable def shows.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- intern is the canonical node of the store st after the canonical history prev (hh.mu held).
 
-    go: export.go:491:23 -/
+    go: export.go:497:23 -/
 noncomputable def histHashes.intern.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "hh"
   (Lam "prev"
@@ -2504,7 +2526,7 @@ noncomputable def histHashes.intern.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- canonical is h's canonical node.
 
-    go: export.go:509:23 -/
+    go: export.go:515:23 -/
 noncomputable def histHashes.canonical.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "hh"
   (Lam "h"
@@ -2532,7 +2554,7 @@ noncomputable def histHashes.canonical.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef histHashes.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType histHashes.ty)))) (Var "hh")))) (Val #()))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hnode.ty)))) (Var "$res0"))))))
 
-/-- go: export.go:515:23 -/
+/-- go: export.go:521:23 -/
 noncomputable def histHashes.canonLocked.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "hh"
   (Lam "h"
@@ -2587,7 +2609,7 @@ noncomputable def histHashes.canonLocked.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType hnode.ty)))) (Pair (Var "n") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType hnode.ty)))) (Var "$res0"))))))
 
-/-- go: export.go:528:6 -/
+/-- go: export.go:534:6 -/
 noncomputable def mix.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "v"
@@ -2609,7 +2631,7 @@ noncomputable def mix.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "h") (App (Val (GoInstruction (GoOp GoXor go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "h")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "v")))))))))))
   (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0"))))))
 
-/-- go: export.go:534:6 -/
+/-- go: export.go:540:6 -/
 noncomputable def strHash.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "s"
@@ -2651,7 +2673,7 @@ noncomputable def strHash.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- storeHash is a hash of a store (its revision and items).
 
-    go: export.go:543:6 -/
+    go: export.go:549:6 -/
 noncomputable def storeHash.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "st"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -2741,7 +2763,7 @@ noncomputable def storeHash.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "h") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")))))
 
-/-- go: export.go:577:18 -/
+/-- go: export.go:583:18 -/
 noncomputable def cfgSet.add.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "c"
@@ -2825,7 +2847,7 @@ noncomputable def cfgSet.add.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: export.go:594:6 -/
+/-- go: export.go:600:6 -/
 noncomputable def pendEqual.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -2876,7 +2898,7 @@ noncomputable def pendEqual.impl [GooseExts] [GoGlobalContext] : val :=
 /-- settle is every configuration c reaches by its pending writes taking effect, in any order, each
     at one of its landings (Model's closure, with the revision chosen).
 
-    go: export.go:608:6 -/
+    go: export.go:614:6 -/
 noncomputable def settle.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "hh"
   (Lam "revs"
@@ -3043,7 +3065,7 @@ noncomputable def settle.impl [GooseExts] [GoGlobalContext] : val :=
     the one before is not; CheckShared (examples/k8s/dist) runs them in turn on Illegal, and only
     Full's Illegal is a verdict.
 
-    go: export.go:654:17 -/
+    go: export.go:660:17 -/
 noncomputable def Seeded.SharedModel.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "revs"
@@ -3297,7 +3319,7 @@ noncomputable def Seeded.SharedModel.impl [GooseExts] [GoGlobalContext] : val :=
     through cli, at whatever revisions they get; the history has the empty store up to the first,
     then each seed's store up to the next revision it reaches. False if a Put failed.
 
-    go: export.go:704:6 -/
+    go: export.go:710:6 -/
 noncomputable def SeedShared.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cli"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Seeded.ty))) (App (Val (GoInstruction (GoZeroVal Seeded.ty))) (Val #())))
@@ -3446,7 +3468,7 @@ noncomputable def SeedShared.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Floor is the seeded store's revision (the resource versions drawn are floored at it).
 
-    go: export.go:726:17 -/
+    go: export.go:732:17 -/
 noncomputable def Seeded.Floor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -3468,7 +3490,7 @@ noncomputable def Seeded.Floor.impl [GooseExts] [GoGlobalContext] : val :=
     M, and no revision any input or output names is above M (HistoryRevs: but the MinRV of an
     operation answered ETooLarge, G15).
 
-    go: export.go:736:17 -/
+    go: export.go:742:17 -/
 noncomputable def Seeded.NoForeign.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ops"
@@ -3551,7 +3573,7 @@ noncomputable def Seeded.NoForeign.impl [GooseExts] [GoGlobalContext] : val :=
 /-- AcceptAll is a model that accepts every history: RunLin2 with it only runs the clients and
     returns their history, which the caller checks.
 
-    go: export.go:756:6 -/
+    go: export.go:762:6 -/
 noncomputable def AcceptAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.Model.ty))) (Val #())))
@@ -3611,7 +3633,7 @@ noncomputable def AcceptAll.impl [GooseExts] [GoGlobalContext] : val :=
     version (pastRead: Exact, or the legacy match recursive with a limit), or a watch from a resource
     version above 0.
 
-    go: export.go:767:6 -/
+    go: export.go:773:6 -/
 noncomputable def PastRead.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -3668,7 +3690,7 @@ noncomputable def PastRead.impl [GooseExts] [GoGlobalContext] : val :=
     getStartWatchResourceVersion; and the etcd client resumes a broken watch stream from the last
     revision it received).
 
-    go: export.go:784:6 -/
+    go: export.go:790:6 -/
 noncomputable def PinnedRead.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -3685,7 +3707,7 @@ noncomputable def PinnedRead.impl [GooseExts] [GoGlobalContext] : val :=
 /-- SeededAt is the seeded store SeedShared makes when its Puts get the revisions r1 < r2 (the
     driver's seed: 2 and 3), without a cluster: for the tests and for rechecking a dumped history.
 
-    go: export.go:790:6 -/
+    go: export.go:796:6 -/
 noncomputable def SeededAt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r1"
   (Lam "r2"
@@ -3798,7 +3820,7 @@ noncomputable def SeededAt.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- SeedRevs are the seeds' revisions.
 
-    go: export.go:807:17 -/
+    go: export.go:813:17 -/
 noncomputable def Seeded.SeedRevs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -3850,7 +3872,7 @@ noncomputable def Seeded.SeedRevs.impl [GooseExts] [GoGlobalContext] : val :=
     output's events), and RVBytes rvBytes (a resource version's string): for the tests of
     SharedModel.
 
-    go: export.go:816:6 -/
+    go: export.go:822:6 -/
 noncomputable def EncodeItems.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "items"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -3865,7 +3887,7 @@ noncomputable def EncodeItems.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
-/-- go: export.go:817:6 -/
+/-- go: export.go:823:6 -/
 noncomputable def EncodeWEvents.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "evs"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -3880,7 +3902,7 @@ noncomputable def EncodeWEvents.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
-/-- go: export.go:818:6 -/
+/-- go: export.go:824:6 -/
 noncomputable def RVBytes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -3897,7 +3919,7 @@ noncomputable def RVBytes.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- viewFrom is h's view from the revision lo (at least 1).
 
-    go: export.go:838:6 -/
+    go: export.go:844:6 -/
 noncomputable def viewFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "lo"
@@ -3964,7 +3986,7 @@ noncomputable def viewFrom.impl [GooseExts] [GoGlobalContext] : val :=
 /-- at is histAt(v.h, r): the store at r from the view when r is in it (every revision has its node:
     histOf, advance and skipTo append one per revision), histAt otherwise.
 
-    go: export.go:854:16 -/
+    go: export.go:860:16 -/
 noncomputable def hview.«at».impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Lam "r"
@@ -3995,7 +4017,7 @@ noncomputable def hview.«at».impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- watchOkIdx is watchOk.
 
-    go: export.go:862:6 -/
+    go: export.go:868:6 -/
 noncomputable def watchOkIdx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "out"
@@ -4126,7 +4148,7 @@ noncomputable def watchOkIdx.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- watchListOkIdx is watchListOk.
 
-    go: export.go:888:6 -/
+    go: export.go:894:6 -/
 noncomputable def watchListOkIdx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "req"
@@ -4215,7 +4237,7 @@ noncomputable def watchListOkIdx.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- initialPrefixOkIdx is initialPrefixOk.
 
-    go: export.go:907:6 -/
+    go: export.go:913:6 -/
 noncomputable def initialPrefixOkIdx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "req"
@@ -4301,7 +4323,7 @@ noncomputable def initialPrefixOkIdx.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- reliableOkIdx is reliableOk.
 
-    go: export.go:926:6 -/
+    go: export.go:932:6 -/
 noncomputable def reliableOkIdx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "req"
@@ -4382,7 +4404,7 @@ noncomputable def reliableOkIdx.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- wantEventsIdx is wantEvents.
 
-    go: export.go:942:6 -/
+    go: export.go:948:6 -/
 noncomputable def wantEventsIdx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "in"
   (Lam "lo"
@@ -4481,7 +4503,7 @@ noncomputable def wantEventsIdx.impl [GooseExts] [GoGlobalContext] : val :=
     after it backtracks). The lock is held around the lookup and around the store, not around
     watchOkIdx. (The cross-check of watchOkIdx against watchOk is a test: TestCrossCheckWatches.)
 
-    go: export.go:976:6 -/
+    go: export.go:982:6 -/
 noncomputable def stepIdx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "memo"
   (Lam "c"
@@ -15938,7 +15960,7 @@ noncomputable def nonBookmarks.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType WEvent.ty)))) (Var "$res0")))))
 
 noncomputable instance info' : PkgInfo pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.slices, pkg_id.sort, pkg_id.sync, pkg_id.time, pkg_id.github_com.anishathalye.porcupine, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.client.v3.kubernetes, pkg_id.k8s_io.apimachinery.pkg.runtime.schema, pkg_id.k8s_io.apiserver.pkg.storage, pkg_id.k8s_io.apiserver.pkg.storage.etcd3, pkg_id.errors, pkg_id.io, pkg_id.strconv, pkg_id.strings, pkg_id.sync.atomic, pkg_id.github_com.goose_lang.primitive, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.k8s_io.apimachinery.pkg.apis.«meta».v1, pkg_id.k8s_io.apimachinery.pkg.fields, pkg_id.k8s_io.apimachinery.pkg.labels, pkg_id.k8s_io.apimachinery.pkg.runtime, pkg_id.k8s_io.apimachinery.pkg.types, pkg_id.k8s_io.apimachinery.pkg.watch, pkg_id.k8s_io.apiserver.pkg.storage.value, pkg_id.k8s_io.apiserver.pkg.util.feature, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.cluster3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.third_party.bridge, pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.slices, pkg_id.sort, pkg_id.sync, pkg_id.time, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.goose_lang.primitive, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.client.v3.kubernetes, pkg_id.k8s_io.apimachinery.pkg.runtime.schema, pkg_id.k8s_io.apiserver.pkg.storage, pkg_id.k8s_io.apiserver.pkg.storage.etcd3, pkg_id.errors, pkg_id.io, pkg_id.strconv, pkg_id.strings, pkg_id.sync.atomic, pkg_id.go_uber_org.zap, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.k8s_io.apimachinery.pkg.apis.«meta».v1, pkg_id.k8s_io.apimachinery.pkg.fields, pkg_id.k8s_io.apimachinery.pkg.labels, pkg_id.k8s_io.apimachinery.pkg.runtime, pkg_id.k8s_io.apimachinery.pkg.types, pkg_id.k8s_io.apimachinery.pkg.watch, pkg_id.k8s_io.apiserver.pkg.storage.value, pkg_id.k8s_io.apiserver.pkg.util.feature, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.cluster3, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest, pkg_id.github_com.mit_pdos.etcd_grove.third_party.bridge, pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -16018,6 +16040,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.anishathalye.porcupine.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.github_com.goose_lang.primitive.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.v3.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.client.v3.kubernetes.initialize') (Val #()))))))
@@ -16037,8 +16061,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.sync.atomic.initialize') (Val #()))))))
-  (App (Val doExecute)
-  (App (Val _root_.Perennial.github_com.goose_lang.primitive.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_uber_org.zap.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -18148,6 +18170,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_porcupine_Assumption : _root_.Perennial.github_com.anishathalye.porcupine.Assumptions
+  import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
   import_clientv3_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions
   import_kubernetes_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.kubernetes.Assumptions
   import_schema_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.runtime.schema.Assumptions
@@ -18158,7 +18181,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
-  import_primitive_Assumption : _root_.Perennial.github_com.goose_lang.primitive.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
   import_etcdserver_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.Assumptions
   import_v1_Assumption : _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Assumptions
@@ -18366,6 +18388,7 @@ attribute [instance] Assumptions.Seeded_instance
   Assumptions.import_sync_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_porcupine_Assumption
+  Assumptions.import_primitive_Assumption
   Assumptions.import_clientv3_Assumption
   Assumptions.import_kubernetes_Assumption
   Assumptions.import_schema_Assumption
@@ -18376,7 +18399,6 @@ attribute [instance] Assumptions.Seeded_instance
   Assumptions.import_strconv_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_atomic_Assumption
-  Assumptions.import_primitive_Assumption
   Assumptions.import_zap_Assumption
   Assumptions.import_etcdserver_Assumption
   Assumptions.import_v1_Assumption

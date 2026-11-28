@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/anishathalye/porcupine"
+	"github.com/goose-lang/primitive"
 
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.etcd.io/etcd/client/v3/kubernetes"
@@ -68,14 +69,19 @@ func NewStoreOnly(kc *kubernetes.Client) (storage.Interface, bool) {
 }
 
 // Serve is Apply's half on the API server's machine: the operation in through the store s (a
-// watch: runWatch's output; otherwise call's), without the prophecy and without the cache, which
-// stay with the orchestrator (Record).
+// watch: runWatch's output; otherwise call's, with Apply's prophecy on it), without the cache,
+// which stays with the orchestrator (Record).
 func Serve(s storage.Interface, in Input) Output {
 	if in.Kind == KWatch {
 		out, _, _ := runWatch(s, in)
 		return out
 	}
-	return call(s, in)
+	p := primitive.NewProph()
+	out := call(s, in)
+	p.ResolveU64(uint64(out.Err))
+	p.ResolveU64(uint64(out.ErrRV))
+	p.ResolveU64(out.RV)
+	return out
 }
 
 // Record is Apply's other half, on the orchestrator: what Apply puts in the cache tbl for the
