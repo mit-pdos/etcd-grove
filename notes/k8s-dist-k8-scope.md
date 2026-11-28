@@ -642,3 +642,50 @@ its axioms are the same.
    the member list first: what the dist `Apply` iterates over (`c.K.kvs` in etcd3) when there is one shared KV.
 2. `Apply`'s list case on `listQD`. `listQD_pure` gives `kvKeysShortP regP σ ∧ valsOkP σ`, which is what
    `call.spec` now asks for.
+
+## Handoff K8-14 (2026-11-28)
+
+**Member list: one shared KV** (coordinator decision, etcd-grove-03: follow the Go program). The Go program and
+the scope agree.
+- `examples/k8s/dist/store.go`, `StoreNode` (API server machine `a`): `kc := newKubeClient(client.Rotate(eps, a))`
+  and `s, ok := k8s.NewStoreOnly(kc)`. Every API server's store has a kubernetes client of its own, to the
+  cluster's endpoints `eps` rotated. That is the one etcd-dist cluster, which the compactor workload shares
+  (`notes/k8s-dist.md`, the table: "`etcd3.New` over a kubernetes client of its own, members from `a` on").
+- Every endpoint serves a member of the cluster view `Γ`, whose KV is the one `Γ.kv`
+  (`etcd/dist/KVClientDist.lean`, `kvClientAt`).
+- So there is one `/registry/` share (`kvPfxHP Γ.kv regP γs okS γsh σ₀`) and one `kInvD … γsh …` for every store
+  (§1, "Several API servers", already said so). A store's members (`c.K.kvs`) are each `Γ.kv`. The makers take
+  `□ [∗list] sv ∈ ms, kvPfxHP sv regP γs okS γsh σ₀`, which `pfxHs_of_eq` derives from the one handle when every
+  member is `Γ.kv`.
+
+**Written, does not build yet** (commit `fbe5304bf7`, then removed from the tree so that the branch builds; copy
+in `/shared/tmp/k8-14/StoreListCase.lean`; restore with `git show fbe5304bf7:Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/StoreListCase.lean`).
+New module `k8s/dist/StoreListCase.lean`, imports `StoreList` and `etcd3.Calls`, nothing imports it:
+- the makers `listD_maker`, `listD_makerP`, `plainLD_maker`, `plainLD_makerP`, and `listD_pre` (`listPre` at
+  `listQD`/`listP` over `c.K.kvs`);
+- `call.spec`'s premises: `listQD_callPure` (from `listQD_pure`), `listQDP_pure`, `plainLDP_pure`;
+- `lOut_sameL`, `listCommitOk_sameL`, `listCallD_take` (`listCall_take`'s text), and `listD_commit` (from the call's
+  list post and `listCommitOk`, the continuation `contAt g0 x (lOut x σ) Φ`).
+
+Errors in the fk-lean1 build (`lake build …k8s.dist.StoreListCase`, exit 1 after 4 s; log in
+`/shared/tmp/k8-14-build1.log`):
+- `:48` `lOut_sameL`: `rw [er, ea, ea]` finds no `σc.at ?r` after `unfold lOut KVState.store`, because the `at`
+  sits under the `match`. Try `simp only [lOut, KVState.store, er, ea]`.
+- `:53` `listCommitOk_sameL` sits in `section pure`, which has only `[GooseExts]`, and `lOut` needs
+  `GooseSemantics`. Move it, and `lOut_sameL`, into `section defs`.
+- `:89`, `:114`, `:137`, `:158` (each maker) and `:188`/`:190` (`listD_pre`): unsolved goals after the final
+  `iframe`. Check the goal with `etc/lean-check.py --goal` (it needs a local build) or on the remote. Likely fixes:
+  frame the persistent hypotheses explicitly (`isplitl []` per conjunct, `iexact`), and check the `iintro`
+  nesting after `bigAndL_intro`.
+- `:254` `listD_commit`: the goal left is `listCallD … ∗ dghostVar γc DFrac.discard (some σ0)` (`iframe` did not
+  frame `£ 1`/`Htok`, or the order differs). Use `iframe Hc Hv Htok Hlc`.
+
+**Open question for K8-7, which nobody has decided.** In-process `Apply` resolves a prophecy (`NewProph`, then
+`ResolveU64(out.Err)`), and that prophecy gives the list's `listCommitOk` and the `γp` of `listCallD`. The dist API
+server runs `etcd3.Serve(s, in)` (`export.go:73`), which has no prophecy. So the dist `Serve` proof needs a
+prophecy patch on `Serve` (`etc/proph-patches`; the rule allows `NewProph` plus `ResolveU64` on `out.Err`), or a
+commit point found some other way. That is why `listD_commit` takes `listCommitOk` as a hypothesis.
+
+**Build of record**: the branch tree is `d658e98370`'s plus notes only. K8-13's cone build (exit 0) still stands.
+
+**Next**: restore `StoreListCase.lean` and fix the errors above; decide the `Serve` prophecy question; then K8-7.
