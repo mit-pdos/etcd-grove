@@ -1626,6 +1626,9 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or
    `WellFormed.impl` (and the `go:` line comments of the functions after it); `etc/goose.py --check`: clean.
    **For the K1 statement packet** (`notes/k8s-dist-statement-packet.md` on `k8s-dist-stmt/2026-11-28`, the
    coordinator updates it): its change list needs "WellFormed now bounds Clients·Ops + Watchers·WOps < 2^60".
+   **[K8-38, B2 (b), coordinator]:** the packet's line is now: "the dist driver caps a watch answer at M = 200
+   events (etcd3's `consume`, `maxEvents`: already in the Go), and `WellFormed` bounds ops by
+   `Clients·Ops + Watchers·WOps < 2^48`".
    **Not done: the Lean side.** No `WellFormed` spec exists yet (K12's). Plan: `Spec/.../k8s/dist/WellFormed.lean`,
    pre `isPkgInit k8s/dist ∗ deploymentRepr d.Cluster' dc ∗ d.StoreAddrs' ↦*□ sa ∗ d.CompAddrs' ↦*□ ca`
    (+ `GodebugFips140Off`, deployment.WellFormed's), post `err = nil → ` the store bounds (exactly `RunStore.spec`'s
@@ -1732,10 +1735,10 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no top-level statement or trusted tex
 |---|---|
 | `storeDoOk`'s `OutRevsBelow storeRevBound x so.Out'` (contract post) | the API server side: `Serve.spec`'s proof (answers from the store) + K10's revision law (store revision `< storeRevBound`) — decision 1 |
 | `uint.nat r2 < storeRevBound` | K10's revision law (K8-34) |
-| `Clients·Ops + Watchers·WOps < 2^60` | `MainDeployment` from `WellFormed` (K12, K8-34) |
+| `Clients·Ops + Watchers·WOps < 2^48` (K8-38: was `2^60`; B2 (b)) | `MainDeployment` from `WellFormed` (K12, K8-34) |
 | **`receiptBound GF ≤ 2^63`** (new, K8-35: `CounterClock.spec` takes it, as the driver's `Check.spec`) | adequacy (as `threadBound`) |
 | **`[∗list] a ∈ addrsL, ∃ P Q, addrProto a P Q`** (new, K8-37: `AwaitAccept`'s dials) | K10 (the store servers' `svcAddr`) |
-| **`histCost … ≤ 2^62`** (B2, coordinator K8-37: option (a), step receipts, K10; **not yet a premise**: no placement K10 can prove without a linear payload through `RunLin2.specChk`, "Handoff K8-37") | K10 (time receipts) |
+| **`histCost … ≤ 2^62`** (B2, **coordinator K8-38: option (b), a driver cap** — supersedes K8-37's (a) receipts; not a premise: `< 2^48` ops × per-op cost `7 + 200 + K`, "Handoff K8-38"; the watch half is `consume`'s cap, the list half `K` is open) | the `2^48` op bound (above) and `consume.spec`'s `≤ 200`; list items: open (Handoff K8-38) |
 
 **Done** (`dd1fec1972`, WIP):
 - New callee specs (post `True`; no caller relies on the answers): `Spec/.../k8s/etcd3/SetFeatures.lean`,
@@ -1891,3 +1894,50 @@ not advanced** (it needs B2's form at `HistoryRevs`, and `AwaitAccept`'s proof f
 **Build of record**: `20d5038e61`, fk-lean1, exit 0 (K8-36's targets plus `AwaitAccept`'s spec; 12779 jobs; one `sorry` warning outside generated code, `RunStore.wp_proof`'s WIP; log `/shared/tmp/k837-build.log`). `etc/tier-check.py --check`: ok.
 - **Next**: coordinator on B2 (the proposal above: receipts in `storeDoOk`'s answer and a payload through
   `RunLin2.specChk`, or another placement); `AwaitAccept`'s proof; I1/I2 as K8-36 planned; then `RunStore`.
+
+## Handoff K8-38 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom or top-level statement changed (rule #8). The Go program changed by
+coordinator's decision (below). **One WIP `sorry`**, unchanged: `RunStore.wp_proof` (no `Link`/`Results` reaches it).
+
+**B2, coordinator decision (etcd-grove-03, recorded K8-38): option (b), a driver cap.** Supersedes K8-37's (a)
+(per-operation receipts threaded through lintest: too heavy). **Finding: the watch cap was already in the Go.**
+etcd3's `consume` returns at `len(evs) >= maxEvents` (`maxEvents = 200`, the Kubernetes test's WatchConfig), as well
+as at `watchDuration`; K8-36's "a watch answer is bounded by time, not count" was wrong. So `M = 200`, and `consume`
+needs no change.
+- **Go** (`76a0856fea`): `WellFormed` bounds `Clients·Ops + Watchers·WOps < 2^48` (was `2^60`); the per-factor
+  guards (`n < 2^31`, `Ops, WOps < 2^29`: each product `< 2^60`, the sum `< 2^61`, no overflow) kept; a test case
+  (`TestWellFormed`: `2^20·2^28` refused as "store workload bounds"). `go vet`, `go test` of `examples/k8s/dist`
+  (risk tests included): ok. `etc/goose.py --project k8s-dist` changed only `WellFormed.impl` (and later `go:`
+  line comments); `etc/goose.py --check --project k8s-dist`: clean.
+- **Arithmetic:** `histCost xs = Σ opCost ≤ |xs|·(7 + 200 + K)` with `K` the decoded list items per answer;
+  `|xs| < 2^48` (RunLin2's ops) gives `histCost < 2^62` for `K ≤ 2^14 − 207 = 16177` (margin: the store's objects
+  under `/objs/` are the four workload keys and the two seeds).
+- **Can the cap hide a checker failure?** No more than the Kubernetes test does: the cap is the test's own
+  `maxEvents`, unchanged; it shortens what one watch answer records to a gap-free prefix (as the timer does), and
+  the checker validates what was recorded; a fault visible only after a watch's 200th event is missed by that
+  answer, as upstream. `WellFormed`'s tighter bound only refuses deployments of `≥ 2^48` operations.
+- **Lean** (`534ce0fb27`): `consume.spec`'s post gains `⌜rs.length ≤ 200⌝` (proof: loop invariant
+  `rs.length < 200`, the `maxEvents` branch's test); `watchEvents` takes it (`%Hlen200`, not yet in its post).
+  `RunStore.spec`'s op premise is `< 2^48` (K12 from `WellFormed`).
+- **Not covered by the cap (write-up, coordinator):**
+  1. **List items (`K`).** `opCost` counts a successful list's decoded items; a list with `Limit = 0` answers every
+     object in scope, and nothing bounds the count: not `storeDoOk`, not `k8setcd3S`'s `ioOk`, not `pMF`'s step
+     as far as RunStore can see. Options: (i) a size law in `storeDoOk` beside `OutRevsBelow`, `OutSizeOk x y :=
+     |decWEvents| ≤ 200 ∧ |decItems| ≤ K`, K10 discharging the watch half from `Serve.spec` (carry `consume`'s bound
+     through `watchEvents`/`runWatch`/`Serve` posts) and the list half from the store's keys under `/objs/` (the
+     driver's six, if no other writer uses the prefix); (ii) a pure lemma from `Linearizable (pMF g0 decOp) h`
+     if the model's list step pins the items to the state (keys ⊆ seeds ∪ `wkKeysL`, `InOk`); (iii) a Go cap on
+     lists (`genList` always sets `Limit ≤ 16`): a change outside `consume`/`WellFormed`, coordinator.
+  2. **`HistOpOk`'s two halves**: `x.PreRV'.length < 32` is `Gen`'s (`rvString` of a `w64`, ≤ 20 digits: extend
+     I2's `RevsFrom` post with it, into RunStore's `ioOk`); a successful list's items decode is the server's
+     (`encodeItems`): a third conjunct of (i)'s `OutSizeOk`, K10's from `Serve.spec`.
+  The watch half alone does not close `histCost ≤ 2^62`; `RunStore.wp_proof`'s `HistoryRevs` call waits for 1–2.
+
+**Not advanced:** I1/I2 (K8-36's plan stands; vocab diff after), `AwaitAccept`'s proof (K8-37's plan), `RunStore`
+from `CounterClock` on.
+
+**Build of record**: `534ce0fb27`, fk-lean1, exit 0, 0 errors (K8-37's targets; 12779 jobs; one `sorry` warning
+outside generated code, `RunStore.wp_proof`'s WIP; log `/shared/tmp/k838-build1.log`). `etc/tier-check.py --check`: ok.
+- **Next**: coordinator on B2's list half and `HistOpOk` (1–2 above: (i), (ii) or (iii)); I1/I2 as K8-36 planned,
+  then the vocab diff; `AwaitAccept`'s proof; `RunStore` from `CounterClock` on and its link.
