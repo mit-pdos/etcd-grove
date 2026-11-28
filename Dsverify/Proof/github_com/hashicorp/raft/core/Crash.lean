@@ -141,6 +141,35 @@ instance crash_latLoAuth_timeless (rc : RCtx GF) (lat : SnapLatest) (lo : Nat) :
     Timeless (latLoAuth rc lat lo) := by
   unfold latLoAuth; infer_instance
 
+/-- (hraft_robust lo) Raising the latest snapshot's index in `latLoAuth`. -/
+theorem latLoAuth_update (rc : RCtx GF) {lat : SnapLatest} {lo : Nat} (lat' : SnapLatest)
+    (h : latIdxD lat ≤ latIdxD lat') :
+    ⊢ latLoAuth rc lat lo ==∗ latLoAuth rc lat' lo ∗ monoNatLbOwn rc.dur.lat (latIdxD lat') := by
+  iintro H
+  iunfold latLoAuth at H
+  icases H with ⟨Hl, Hlo⟩
+  imod mono_nat_own_update (latIdxD lat') h $$ Hl with ⟨Hl, #Hlb⟩
+  imodintro
+  iunfold latLoAuth
+  iframe; iframe #
+
+/-- (hraft_robust lo) The latest snapshot's index's lower bound, from `latLoAuth`. -/
+theorem latLoAuth_get (rc : RCtx GF) {lat : SnapLatest} {lo : Nat} :
+    ⊢ latLoAuth rc lat lo -∗ monoNatLbOwn rc.dur.lat (latIdxD lat) := by
+  iintro H
+  iunfold latLoAuth at H
+  icases H with ⟨Hl, -⟩
+  iapply monoNatLbOwn_get $$ Hl
+
+/-- (hraft_robust lo) The latest snapshot's index's lower bounds are below it (`latLoAuth`). -/
+theorem latLoAuth_valid (rc : RCtx GF) {lat : SnapLatest} {lo : Nat} (x : Nat) :
+    ⊢ latLoAuth rc lat lo -∗ monoNatLbOwn rc.dur.lat x -∗ ⌜x ≤ latIdxD lat⌝ := by
+  iintro H Hb
+  iunfold latLoAuth at H
+  icases H with ⟨Hl, -⟩
+  ihave %h := monoNatLbOwn_valid _ _ _ _ $$ Hl Hb
+  ipureintro; exact h.2
+
 instance durCore_timeless (X : SrvDur) : Timeless (durCore γ rc i X) := by
   unfold durCore; infer_instance
 
