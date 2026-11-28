@@ -9,6 +9,7 @@ axiom NewLoggableTxnRequest.wp_proof
 axiom NewRaftLoggerZap.wp_proof
 axiom Perennial.context.WithCancel.wp_proofValBg
 axiom Perennial.context.WithValue.wp_proofPtr
+axiom Perennial.crypto.sha256.initFuncsOk
 axiom Perennial.encoding.gob.Decoder.Decode.wp_proof
 axiom Perennial.encoding.gob.Encoder.EncodeW.wp_proof
 axiom Perennial.encoding.gob.NewDecoder.wp_proof
@@ -72,6 +73,7 @@ axiom auth.authStore.AuthInfoFromTLS.wp_proof
 axiom auth.newTokenProviderJWT.wp_proof
 axiom auth.redactToken.wp_proof
 axiom backend.newBoltLoggerZap.wp_proof
+axiom backend.readerStreams_strong
 axiom bcrypt.CompareHashAndPassword.wp_proof
 axiom bcrypt.GenerateFromPassword.wp_proof
 axiom binary.WriteUint8.wp_proof
@@ -157,11 +159,13 @@ axiom grpc_prometheus.ServerMetrics.InitializeMetrics.wp_proof
 axiom grpc_prometheus.ServerMetrics.StreamServerInterceptor.wp_proof
 axiom grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof
 axiom grpclog.SetLoggerV2.wp_proof
+axiom hex.EncodeToString.wp_proof
 axiom hsEncC_ok
 axiom http.CloseIdleConnections_ok
 axiom http.Error_ok
 axiom http.Flush_ok
 axiom http.Handle_ok
+axiom http.NewRequestTr_ok
 axiom http.NewRequest_ok
 axiom http.NewServeMux_ok
 axiom http.ReadAll_any_ok
@@ -177,8 +181,10 @@ axiom http.URLString_ok
 axiom http.WithContext_ok
 axiom http.bodyRead_ok
 axiom http.bodyStreamRead_ok
+axiom http.bodyStream_trailer
 axiom http.mux_handlerOk_ok
 axiom http.register
+axiom http.reqRest_trailer
 axiom http.reqURL_ok
 axiom http.reserve
 axiom http.respReadAny_of_ok
@@ -335,6 +341,7 @@ axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom semver.semverValid_simple
+axiom sha256.New.wp_proof
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom snap.Snapshotter.ReleaseSnapDBs.wp_proof
@@ -422,6 +429,7 @@ opaque http.respHdrs
 opaque http.respReadAnyRaw
 opaque http.respReader
 opaque http.respWriter
+opaque http.trInReq
 opaque http.urlHostOk
 opaque http.urlOf
 opaque io.pipeW
@@ -451,6 +459,7 @@ opaque reflectM.reflPtr
 opaque reflectM.reflSliceV
 opaque reflectM.reflType
 opaque reflectM.reflZero
+opaque sha256.hashOwn
 opaque snap.dirReadOk
 opaque snapDecode
 opaque storage.dbOpensOk
