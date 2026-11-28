@@ -1,0 +1,21 @@
+{
+  "pr": 22867,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22867",
+  "fork_branch": "pr-22867-nocrash-goose-lean",
+  "start_utc": "2026-11-28T01:29:15Z",
+  "end_utc": "2026-11-28T02:01:57Z",
+  "vm_builds": 6,
+  "vm_build_seconds": 1685,
+  "lean_files_changed": 7,
+  "lean_lines_added": 43,
+  "lean_lines_removed": 24,
+  "generated_lines_added": 16,
+  "generated_lines_removed": 1,
+  "go_conflicts": 1,
+  "functions_reproved": ["txn.mkGteRange", "txn.srvEnd_mkGte (lemma)", "etcd_restart/restart1/restartN check (one line each)"],
+  "spec_changes": ["txn.mkGteRange.spec: an empty range end (nil or not) returns nil", "txn.rangeEndOf: an empty non-nil RangeEnd denotes the key alone ([]), not [0]"],
+  "axioms_rereviewed": [],
+  "new_axioms": [],
+  "theorem_axioms_unchanged": true
+}
