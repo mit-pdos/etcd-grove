@@ -248,8 +248,9 @@ def rcW (K : HK GF) (n : Nat) (dn : DurNames) : RCtx GF :=
 /-- Raft is armed in this generation (persistent). -/
 def armedP (rg : RG) : IProp GF := dghostVar rg.γb DFrac.discard (2 : Nat)
 
-/-- The bootstrap's lend (half of the boot phase's `0`). -/
-def bootLend (rg : RG) : IProp GF := dghostVar rg.γb (DFrac.own (1 : Qp).half) (0 : Nat)
+/-- The bootstrap's lend (a quarter of the boot phase's `0`: `BootstrapCluster` takes one for each store's window
+and returns the windows as the families, possibly raft's side; the main goroutine's kept half refutes it). -/
+def bootLend (rg : RG) : IProp GF := dghostVar rg.γb (DFrac.own (1 : Qp).half.half) (0 : Nat)
 
 /-- **The log store's window family** of the generation: raft's once armed, or the bootstrap's lend. -/
 def rgWl (K : HK GF) (j n : Nat) (rg : RG) (op : LogOp) : IProp GF :=

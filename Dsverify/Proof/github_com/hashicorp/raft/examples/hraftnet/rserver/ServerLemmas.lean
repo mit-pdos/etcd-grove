@@ -148,6 +148,32 @@ theorem encSnap_inj {S S' : SnapImg} (hS : S.Ok) (hS' : S'.Ok) (h : encSnap S = 
     rfl
 
 
+section aupd
+variable {PROP : Type _} [BI PROP] [BIFUpdate PROP] {TA TB : Tele}
+
+/-- Weakening an atomic update's commit postcondition with a wand (a copy of `readN0.lean`'s and gryff's `Lab/ClientSpec.lean`'s; not in
+iris-lean at the pin, Rocq Iris's `atomic_update_wand`). -/
+theorem rg_aupd_wand {Eo Ei : CoPset} {α : TA.Arg → PROP} {β Φ1 Φ2 : TA.Arg → TB.Arg → PROP} :
+    atomic_update Eo Ei α β Φ1 ∗ (∀.. x, ∀.. y, Φ1 x y -∗ Φ2 x y) ⊢
+      atomic_update Eo Ei α β Φ2 := by
+  change _ ⊢ bi_greatest_fixpoint (atomic_update_pre Eo Ei α β Φ2) ()
+  iintro ⟨HAU, HW⟩
+  iapply greatest_fixpoint_coiter (atomic_update_pre Eo Ei α β Φ2)
+    (fun _ => iprop(atomic_update Eo Ei α β Φ1 ∗ (∀.. x, ∀.. y, Φ1 x y -∗ Φ2 x y))) $$ [] [HAU HW]
+  · iintro !> %_ ⟨H, HW⟩
+    unfold atomic_update_pre
+    ihave H := aupd_aacc $$ H
+    iapply atomic_acc_wand $$ [HW] H
+    isplit
+    · iintro H
+      dsimp only
+      iframe H HW
+    · iintro %x %y H1
+      iapply HW $$ H1
+  · iframe HAU HW
+
+end aupd
+
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk]
   [HasExt Fs.fsExt]
@@ -801,6 +827,65 @@ theorem rg_arm_rst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) 
   simp only [rcOf]
   iframe Hap1 Hap2 Hcomp Hpend Hpw Hboot
   ipureintro; exact Hrec
+
+/-! ### The bootstrap's lend -/
+
+/-- The boot phase `0` is the main goroutine's half and the two lends. -/
+theorem bootLend_split (rg : RG) :
+    dghostVar (GF := GF) rg.γb (DFrac.own 1) (0 : Nat) ⊢
+      dghostVar rg.γb (DFrac.own (1 : Qp).half) (0 : Nat) ∗ bootLend rg ∗ bootLend rg := by
+  have hs : ∀ q : Qp, dghostVar (GF := GF) rg.γb (DFrac.own q) (0 : Nat) ⊢
+      dghostVar rg.γb (DFrac.own q.half) (0 : Nat) ∗ dghostVar rg.γb (DFrac.own q.half) (0 : Nat) := by
+    intro q
+    iintro H
+    iapply dghostVar_split
+    rw [DFrac.op_own, Qp.half_add_half]
+    iexact H
+  iintro H
+  unfold bootLend
+  icases hs 1 $$ H with ⟨H1, H2⟩
+  icases hs (1 : Qp).half $$ H2 with ⟨H2, H3⟩
+  isplitl [H1]; · iexact H1
+  isplitl [H2]; · iexact H2
+  iexact H3
+
+/-- ... and back. -/
+theorem bootLend_join (rg : RG) :
+    dghostVar (GF := GF) rg.γb (DFrac.own (1 : Qp).half) (0 : Nat) ∗ bootLend rg ∗ bootLend rg ⊢
+      dghostVar rg.γb (DFrac.own 1) (0 : Nat) := by
+  iintro ⟨H1, H2, H3⟩
+  unfold bootLend dghostVar at *
+  rw [show (DFrac.own 1 : DFrac) = DFrac.own (1 : Qp).half • (DFrac.own (1 : Qp).half.half •
+      DFrac.own (1 : Qp).half.half) by rw [DFrac.op_own, DFrac.op_own, Qp.half_add_half, Qp.half_add_half],
+    DFracAgree.mk_op, DFracAgree.mk_op]
+  iapply (own_op _ _ _).2
+  iframe H1
+  iapply (own_op _ _ _).2
+  iframe
+
+/-- A log window lent back: the kept half refutes raft's side. -/
+theorem rgWl_lend (K : HK GF) (j n : Nat) (rg : RG) (op : LogOp) :
+    dghostVar (GF := GF) rg.γb (DFrac.own (1 : Qp).half) (0 : Nat) ∗ rgWl K j n rg op ⊢
+      dghostVar rg.γb (DFrac.own (1 : Qp).half) (0 : Nat) ∗ bootLend rg := by
+  iintro ⟨Hb, Hw⟩
+  unfold rgWl
+  icases Hw with (⟨Ha, -⟩ | Hl)
+  · unfold armedP
+    ihave %H := dghostVar_agree _ _ _ _ _ $$ Hb Ha
+    exact absurd H (by decide)
+  · iframe
+
+/-- A stable window lent back. -/
+theorem rgWs_lend (K : HK GF) (j n : Nat) (rg : RG) (op : StableOp) :
+    dghostVar (GF := GF) rg.γb (DFrac.own (1 : Qp).half) (0 : Nat) ∗ rgWs K j n rg op ⊢
+      dghostVar rg.γb (DFrac.own (1 : Qp).half) (0 : Nat) ∗ bootLend rg := by
+  iintro ⟨Hb, Hw⟩
+  unfold rgWs
+  icases Hw with (⟨Ha, -⟩ | Hl)
+  · unfold armedP
+    ihave %H := dghostVar_agree _ _ _ _ _ $$ Hb Ha
+    exact absurd H (by decide)
+  · iframe
 
 end lemmas
 
