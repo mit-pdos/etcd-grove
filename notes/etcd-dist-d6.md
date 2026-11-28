@@ -3953,7 +3953,7 @@ there beside `bStopped`); `kbClose.law` moves the slot's phase from `Close`'s po
 **The pattern for specs**: `X.specM (md)` is `X.spec`'s text at `isBackend … md` (and `bDBOutGM`/`stopOutM`
 where the stop hands the half out); `X.wp_proofM md` the one proof, over its callees' `specM md`; `X.spec` keeps
 its text and `X.wp_proof` is derived at `.plain` (`simpa` over the unfolded abbrevs), so `Link.lean` is unchanged.
-Tool: `etc`-less, the session's `mkM.py` (the same edit each time).
+The edit is mechanical (one per spec: copy the abbrev and the theorem, add `md`, convert the callee hypotheses).
 
 **Done (VM builds, through the backend's and the server's Links)**:
 - `CommitK.lean`: `cmtK_commitAU` (bbolt's versioned commit update through the record: `_take`, `Tx.Commit` at
