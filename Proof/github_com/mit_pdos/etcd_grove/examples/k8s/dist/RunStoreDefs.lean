@@ -1,0 +1,72 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# The vocabulary of `RunStore.spec` (k8s-dist K8-32, `notes/k8s-dist-k8-scope.md`, "Handoff K8-32")
+
+- `storeDoOk c g0 libState E addrsL cd`: **the API servers' contract** at the seeded store `g0`, what the
+  orchestrator's `apply` closure needs of `remote.Do(addrs[j], in, cd, StoreAttempt)` for client `j`: for an input
+  `x` `Gen` made (`GenInA`, `FloorOk` at `g0`'s revision, `cachedIn c x`), an operation logically atomic against
+  lintest's state `libState` over the driver's model with foreign revisions (`pMF g0 decOp`), answering a
+  `StoreOut` whose `Out` the model cannot tell from the committed answer, `ioOk` at `k8setcd3S g0`, a `Compacted`
+  flag only on a read at an explicit old (`pastReadPubL`) or pinned (`pinnedReadL`) revision, and the cache fact
+  `Record` takes. `Serve.spec`'s post, carried over `remote.Serve`/`remote.Do` and the codec (K10's).
+- `storeObsOk obs`: the observer's hooks run and keep the history they are shown.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.Base
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SharedPend
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Cache
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Inv
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ExportL
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.SeedSharedDefs
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace k8s_dist
+
+open Iris Iris.BI k8s k8s_etcd3
+open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output Seeded)
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [reg : EtcdGrove.k8s.CompactorRegistry]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
+
+/-- **The API servers' contract at the seeded store `g0`** (see the file header). -/
+def storeDoOk (c : StoreCfg GF DObj) (g0 : HSt) (libState : linkv.PSet HSt Input → IProp GF) (E : CoPset)
+    (addrsL : List GoString) (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec) : IProp GF :=
+  iprop(□ ∀ (a : GoString) (x : Input), ⌜addrsL[sint.nat x.Client']? = some a⌝ -∗
+    {{ ⌜GenInA x ∧ FloorOk g0.st.rv x⌝ ∗ cachedIn c x ∗ threadTok }} <<{ ∀∀ S, libState S }>>
+      (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.remote.Do)) (Val #a))
+        (Val #(interface.mkOk github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Input.ty #x))) (Val #cd))
+        (Val #github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreAttempt)) @@ E
+    <<{ ∃∃ S' o, libState S' ∗ ⌜(pMF g0 decOp).step S (boxIn x, o) = some S'⌝ }>>
+    {{ (v : GoInterface), RET #v; ∃ so : github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut,
+        ⌜v = interface.mkOk github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut.ty #so⌝ ∗
+        ⌜∀ s, (pMF g0 decOp).step s (boxIn x, boxOut so.Out') = (pMF g0 decOp).step s (boxIn x, o)⌝ ∗
+        (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut so.Out') ∗
+        ⌜so.Compacted' = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝ ∗
+        (⌜x.Kind' ≠ W64 5 ∧ so.Out'.Err' = W64 0 ∧ so.Out'.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL so.Out')) ∗
+        threadTok }})
+
+/-- **The observer's hooks** (see the file header): `Ready` runs; `History`, unless nil, runs on the seeded
+store and the history slice and gives the slice back. -/
+def storeObsOk (obs : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Observer) : IProp GF :=
+  iprop({{ True }} (App (Val #obs.Ready') (Val #())) {{ RET #(); True }} ∗
+    (⌜obs.History' = func.nil⌝ ∨
+      ∀ (s : Seeded) (sl : GoSlice) (lops : List github_com.anishathalye.porcupine.Operation),
+        {{ sl ↦* lops }} (App (App (Val #obs.History') (Val #s)) (Val #sl)) {{ RET #(); sl ↦* lops }}))
+
+end defs
+
+end k8s_dist
+end EtcdGrove
+end Perennial

@@ -1,0 +1,86 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# `RunStore(w, eps, addrs, obs)` (`examples/k8s/dist/store.go`; k8s-dist K8-32)
+
+The store workload's orchestrator: seeds the two keys through a client of `eps` (`SeedShared`), waits for its
+API server machines, then runs lintest's clients (`RunLin2`, checker `AcceptAll`) with each operation made at the
+API server of its client (`remote.Do` at `addrs[c]`), and checks the history (`CheckShared`, then Kubernetes'
+checker `Seeded.RealCheck` where it applies). **The triple**: it returns (post `True`: robustness is the absence of
+its three panics, the compacted-error one and the two checkers' `Illegal`).
+
+Premises, each with who discharges it in the dist composition (the table in `notes/k8s-dist-k8-scope.md`,
+"Handoff K8-32"):
+- the machine's own: the package's initialization, `levelTok 0`, the two slices, the error type, the thread bound
+  `NewClients` takes (`threadBound GF ≤ 2^30`; adequacy fixes it at `etcdThreads = 2^28`);
+- the workload's bounds (`WellFormed`, checked by `MainDeployment` before it calls here) and RunLin2's operation
+  count `Clients·Ops + Watchers·WOps < 2^60` (NOT checked by `WellFormed`: no discharger yet, see the handoff);
+- the cluster: `eps` serves the one cluster's view `Γ` (`membersAt`, auth off) and its `/registry/` share gives
+  this machine the two seeds' atomic updates (committing `Q k σ`);
+- the API servers' contract (`storeDoOk`, `RunStoreDefs.lean`), for every seeded store: from the seeds' `Q`s at
+  their revisions `r1 < r2`, the store `g0 = seedSharedL r1 r2` has its revision below `2^62` and lintest's state
+  `libState` at the model's start, and `StoreCodec()` returns a codec at which `remote.Do` at `addrs` keeps
+  `storeDoOk` at `g0`. The seeds end before any API server is called (`SeedShared` precedes `AwaitAccept`, whose
+  dials send no request, and `RunLin2`), so no prophecy of `g0` is needed;
+- the observer (`storeObsOk`).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.RunStoreDefs
+public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.SeedShared
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Defs
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace k8s_dist
+
+open Iris Iris.BI Net k8s client etcd_dist k8s_etcd3
+open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output)
+
+section spec
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [reg : EtcdGrove.k8s.CompactorRegistry]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
+
+/-- See the file header. -/
+abbrev RunStore.spec : Prop :=
+  ∀ [NetProtoGS] [github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
+    (w : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Workload) (eps addrs : GoSlice)
+    (epsL addrsL : List GoString) (obs : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Observer)
+    (Γ : DistView) (c : StoreCfg GF DObj) (Q : GoString → KVState → IProp GF) (E : CoPset),
+  errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty → Nonempty (WEnv GF) → Γ.auth = false →
+  threadBound GF ≤ 2 ^ 30 → plainEndpoints epsL →
+  (↑lintest.lintestN : CoPset) ⊆ ⊤ \ E →
+  0 ≤ sint.Z w.Clients' → 0 ≤ sint.Z w.Watchers' → 0 ≤ sint.Z w.Ops' → 0 ≤ sint.Z w.WOps' →
+  sint.Z w.Clients' + sint.Z w.Watchers' < 2 ^ 31 →
+  sint.Z w.Clients' + sint.Z w.Watchers' ≤ addrsL.length →
+  sint.Z w.Clients' * sint.Z w.Ops' + sint.Z w.Watchers' * sint.Z w.WOps' < 2 ^ 60 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist ∗
+      context.isClosedchanInit ∗ levelTok 0 ∗ eps ↦*□ epsL ∗ addrs ↦*□ addrsL ∗
+      membersAt (Gg := hG.goose_globalGS) epsL Γ ∗
+      ([∗list] k ∈ [kA, kB], AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+        <{ etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗ ⌜kvRoom σ⌝, COMM Q k σ }>) ∗
+      (∀ (r1 r2 : w64) (σ1 σ2 : KVState), Q kA σ1 -∗ Q kB σ2 -∗
+        ⌜uint.nat r1 = σ1.rev + 1 ∧ uint.nat r2 = σ2.rev + 1 ∧ 1 < uint.nat r1 ∧ uint.nat r1 < uint.nat r2⌝ ={⊤}=∗
+        ⌜uint.nat r2 < 2 ^ 62⌝ ∗ ∃ libState : linkv.PSet HSt Input → IProp GF,
+          libState (pMF (seedSharedL r1 r2) decOp).init ∗
+          {{ True }} (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreCodec)) (Val #()))
+          {{ (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec), RET #cd;
+              storeDoOk c (seedSharedL r1 r2) libState E addrsL cd }}) ∗
+      storeObsOk obs }}
+    (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.dist.RunStore)) (Val #w))
+      (Val #eps)) (Val #addrs)) (Val #obs))
+  {{ (r : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Result), RET #r; levelTok 0 }}
+
+end spec
+
+end k8s_dist
+end EtcdGrove
+end Perennial
