@@ -133,12 +133,12 @@ theorem latestDurV_equiv (rc : RCtx GF) (lat lat' : SnapLatest) (svs : List gith
       exact ⟨m', rfl, ⟨hv, hid, hidx, hterm, hpeers, hci, hsize⟩⟩
 
 /-- `srvVacant`'s pure facts that `RecOk` reads. -/
-def vacP (X : SrvDur) : Prop :=
-  logOk X.A X.s.log X.lo ∧ X.lo ≤ latIdxD X.lat + 1 ∧ X.pend = none ∧ uint.nat X.A.staged ≤ X.s.dur.1 ∧
+def vacP (fx : Bool) (X : SrvDur) : Prop :=
+  logOk fx X.A X.s.log X.lo ∧ X.lo ≤ latIdxD X.lat + 1 ∧ X.pend = none ∧ uint.nat X.A.staged ≤ X.s.dur.1 ∧
     (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st)
 
 theorem srvVacant_pure (rc : RCtx GF) (X : SrvDur) :
-    srvVacant γ rc i X ⊢ srvVacant γ rc i X ∗ ⌜vacP X⌝ := by
+    srvVacant γ rc i X ⊢ srvVacant γ rc i X ∗ ⌜vacP rc.fx X⌝ := by
   unfold srvVacant
   iintro ⟨Ho, Hdv, Hlc, Htc, Hcc, HL, HS, HSS, %Hp, Hlat, Htp, Hdp⟩
   iframe
@@ -151,7 +151,7 @@ theorem srvVacant_pure (rc : RCtx GF) (X : SrvDur) :
 snapshot store's at an equivalent latest `lat'`, the compaction frontier lowered to `lo - 1`. -/
 theorem srvVacant_conv (rc1 rc2 : RCtx GF) (X : SrvDur) (lat' : SnapLatest)
     (svs : List github_com.hashicorp.raft.Server) (hsnap : rc2.snapP = rc1.snapP) (hL : rc2.ownL = rc1.ownL)
-    (hS : rc2.ownS = rc1.ownS) :
+    (hS : rc2.ownS = rc1.ownS) (hfx : rc2.fx = rc1.fx) :
     srvVacant γ rc1 i X ∗ rc2.ownSS lat' ∗ latSrvs X.lat svs ∗ latEquiv X.lat lat' svs ⊢
       srvVacant γ rc2 i { X with lat := lat', c := X.lo - 1 } ∗ ⌜latEqP X.lat lat'⌝ := by
   iintro ⟨Hv, HSS, #Hl, He⟩
@@ -167,7 +167,7 @@ theorem srvVacant_conv (rc1 rc2 : RCtx GF) (X : SrvDur) (lat' : SnapLatest)
   rw [hL, hS]
   iframe
   ipureintro
-  refine ⟨⟨hlo, by omega, hvm, htd, hci, hstg, hpend, ⟨hdl, hpd, by rw [hD]; exact hll⟩,
+  refine ⟨⟨by rw [hfx]; exact hlo, by omega, hvm, htd, hci, hstg, hpend, ⟨hdl, hpd, by rw [hD]; exact hll⟩,
     fun d hd => by have := hcd d hd; omega, hq5a, fun d hd => ?_⟩, hq0⟩
   obtain ⟨m, b, hl, h1, h2⟩ := hq5b d hd
   obtain ⟨m', hl', he⟩ := hsm m b hl
@@ -181,7 +181,7 @@ snapshot's index being stored when a key below it is (not derivable from `deadCo
 theorem rst_vacant_core [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E) (rc rc' : RCtx GF) (X : SrvDur) (A : LogAbs) (S : StableAbs)
     (lat' : SnapLatest) (svs : List github_com.hashicorp.raft.Server)
     (h : rc'.snapP = rc.snapP ∧ A.m = X.A.m ∧ A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧
-      (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0)))
+      (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0))) (hfx : rc'.fx = rc.fx)
     (hcont : X.dp = none → ∀ k e, X.A.m.lookup k = some e → k ≤ latIdx X.lat →
       ∃ e', X.A.m.lookup (latIdx X.lat) = some e') :
     Inv γ ∗ deadCore γ rc i X ∗ latSrvs X.lat svs ∗ rc'.ownL A ∗ rc'.ownS S ∗ rc'.ownSS lat' ∗
@@ -189,11 +189,11 @@ theorem rst_vacant_core [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprot
   obtain ⟨hsnap, hAm, hAci, hAst, hS, I, hI, hA⟩ := h
   iintro ⟨#HI, Hc, #Hl, HL, HS, HSS, He⟩
   imod (dead_vacant γ rc i hE { rc' with ownSS := fun l => iprop(⌜l = X.lat⌝) } X A S X.lat
-      ⟨hAm, hAci, by rw [hAst]; simp, hS, rfl, hsnap⟩) $$ [HI Hc HL HS] with ⟨%X1, Hv, %h1⟩
+      ⟨hAm, hAci, by rw [hAst]; simp, hS, rfl, hsnap⟩ hfx) $$ [HI Hc HL HS] with ⟨%X1, Hv, %h1⟩
   · iframe HI Hc HL HS; ipureintro; rfl
   obtain ⟨hc0, htp, hA1, hD1, hlat1, hlog1, hdur1, hdp1⟩ := h1
   ihave ⟨Hv, %hq⟩ := srvVacant_conv γ i { rc' with ownSS := fun l => iprop(⌜l = X.lat⌝) } rc' X1 lat' svs
-      rfl rfl rfl $$ [Hv HSS He]
+      rfl rfl rfl rfl $$ [Hv HSS He]
   · rw [hlat1]; iframe Hv HSS Hl He
   ihave ⟨Hv, %hp⟩ := srvVacant_pure γ i rc' _ $$ Hv
   imodintro
@@ -216,7 +216,7 @@ theorem rst_vacant_core [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprot
     have hk1' : latIdx lat' < k := hk1
     have e1 : latIdxD X1.lat = latIdxD X.lat := by rw [hlat1]
     rw [← latIdxD_eq] at hk1'
-    exact hlo.2 k (by omega) hk2
+    exact hlo.2.1 k (by omega) hk2
   · intro d hd
     obtain ⟨m, b, hl, h1', h2'⟩ := hdpl d hd
     show latIdx lat' = d.x ∧ latTerm lat' = d.st
@@ -244,10 +244,11 @@ theorem rst_vacant [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆
     rcases hq with ⟨h1, h2⟩ | ⟨m, b, m', h1, h2, he⟩
     · rw [h1, h2]
     · rw [h1, h2]; simp only [latIdx]; rw [he.2.2.1]
-  ihave Hc := deadCoreH_lat γ i rc X lat' svs $$ [Hc He]
+  ihave Hc := deadCoreH_fx γ i rc X svs rc'.fx $$ Hc
+  ihave Hc := deadCoreH_lat γ i { rc with fx := rc'.fx } X lat' svs $$ [Hc He]
   · iframe Hc He
   ihave ⟨#Hl, #He'⟩ := latEquiv_self X.lat lat' svs $$ He
-  iapply (rst_vacant_core γ i hE rc rc' { X with lat := lat' } A S lat' svs h
+  iapply (rst_vacant_core γ i hE { rc with fx := rc'.fx } rc' { X with lat := lat' } A S lat' svs h rfl
     (fun hd k e hk hkl => by
       show ∃ e', X.A.m.lookup (latIdx lat') = some e'
       rw [hidx] at hkl ⊢; exact hcont hd k e hk hkl))
@@ -279,18 +280,22 @@ theorem fresh_vacant (rc : RCtx GF) (sst : StableAbs)
     by_cases hm : i ∈ γ.cv γ.g.data
     · rw [if_pos hm] at h1
       simp only [initSrv, hm, ite_true]
-      refine ⟨⟨?_, ?_⟩, by omega, ⟨by rw [h2]; rfl, Or.inl rfl⟩, Or.inl ⟨rfl, by rw [h1]; rfl⟩, ?_⟩
+      refine ⟨⟨?_, ?_, ?_⟩, by omega, ⟨by rw [h2]; rfl, Or.inl rfl⟩, Or.inl ⟨rfl, by rw [h1]; rfl⟩, ?_⟩
       · intro k e h; rw [genesisStore_lookup] at h; split at h
         · subst_vars; cases h; simp [ent]
         · cases h
       · intro k hk1 hk2; have : k = 1 := by simp at hk2; omega
         subst this; rw [genesisStore_lookup]; simp [ent]
+      · intro _ k e h; rw [genesisStore_lookup] at h; split at h
+        · omega
+        · cases h
       · simp [LogAbs.store, LogAbs.empty, latIdxD]
     · rw [if_neg hm] at h1
       simp only [initSrv, hm, ite_false]
-      refine ⟨⟨?_, ?_⟩, by omega, ⟨by rw [h2]; rfl, Or.inl rfl⟩, Or.inl ⟨rfl, by rw [h1]; rfl⟩, ?_⟩
+      refine ⟨⟨?_, ?_, ?_⟩, by omega, ⟨by rw [h2]; rfl, Or.inl rfl⟩, Or.inl ⟨rfl, by rw [h1]; rfl⟩, ?_⟩
       · intro k e h; simp [LogAbs.store, LogAbs.empty, LogAbs.ins] at h
       · intro k hk1 hk2; simp at hk2; omega
+      · intro _ k e h; simp [LogAbs.store, LogAbs.empty, LogAbs.ins] at h
       · simp [LogAbs.store, LogAbs.empty, latIdxD]
   isplitr
   · isplitr; · unfold latestOk; itrivial

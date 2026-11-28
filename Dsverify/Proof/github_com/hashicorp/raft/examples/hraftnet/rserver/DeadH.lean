@@ -4,11 +4,14 @@ configuration slice (`cfgVal`'s `↦*□`, a points-to of the dead generation's 
 its servers' value `svs` (`⌜srvsOk γ svs⌝`). What survives a crash between generations (`rsrvM`, the phases `rstd`,
 `rst`): `deadCore_toH` (from `deadCore` and the latest's servers), `deadCoreH_gen` (the same at the next generation's
 heap, same Go context), `deadCoreH_lat` (back to `deadCore` in the new generation, at the snapshot store's view `lat'`
-whose slice holds the same servers: `latEquiv`).
+whose slice holds the same servers: `latEquiv`). (hraft_robust lo) It keeps `logOk` with its `fx` clause (whatever
+`rc.fx`: `deadCore_toH` needs `rc.fx = true`, so it does not depend on `rc.fx`, `deadCoreH_fx`) and `RecOk`'s
+prefix clause `recPre` (`deadCore_recPrefix` at the crash; `deadCoreH_hcont` reads it).
 -/
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.core.Crash
+public import Dsverify.Proof.github_com.hashicorp.raft.core.LogOkLemmas
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.disk.SnapInv
 
 @[expose] public section
@@ -63,16 +66,52 @@ def latestDurH (rc : RCtx GF) (lat : SnapLatest) (svs : List github_com.hashicor
           ⌜lat = some (m, b) ∧ m.ID' = id ∧ uint.nat m.Index' = s ∧ uint.nat m.Term' = st ∧ a < s⌝ ∗
           snapFollow γ i s st ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a))
 
-/-- **The dead crash state, heap-free** (see the file header). -/
+/-- `logOk` with its `fx` clause gives it at any `fx`. -/
+theorem logOk_of_true {fx : Bool} {A : LogAbs} {L : RLog} {lo : Nat} (h : logOk true A L lo) : logOk fx A L lo :=
+  ⟨h.1, h.2.1, fun _ => h.2.2 rfl⟩
+
+/-- `RecOk`'s prefix clause on the dead state (a stored key at or below the latest snapshot's index means that
+index is stored), with no discard pending: `deadCore_recPrefix` (the log store's exact `FirstIndex`, `rc.fx`). -/
+def recPre (X : SrvDur) : Prop :=
+  X.dp = none → ∀ k e, X.A.m.lookup k = some e → k ≤ latIdx X.lat → ∃ e', X.A.m.lookup (latIdx X.lat) = some e'
+
+/-- With no snapshot, `recPre` holds (the only key at or below `0` is `0` itself). -/
+theorem recPre_none (X : SrvDur) (h : X.lat = none) : recPre X := by
+  intro _ k e hk hkl
+  rw [h] at hkl ⊢
+  have : k = 0 := by simp only [latIdx] at hkl; omega
+  subst this
+  exact ⟨e, hk⟩
+
+/-- **The dead crash state, heap-free** (see the file header), with `RecOk`'s prefix clause (`recPre`, which
+`deadCore_recPrefix` gives at the crash: it needs raft's invariant, which the restart's arm step reads under
+`rgInv` from this state's owner). -/
 def deadCoreH (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) : IProp GF :=
   iprop(srvOwn γ i X.s ∗ durView γ i (1 : Qp).half X.s.dur.1 ∗ logCouple γ i X.s.log ∗
     termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
-    ⌜logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+    ⌜logOk true X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1 ∧ (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
       (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
       ((∀ d, X.dp = some d → X.c < d.x) ∧ ((X.tp = none ∨ X.dp = none) ∧
         (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st))))⌝ ∗
-    latestDurH γ i rc X.lat svs X.pend X.dp ∗ tpRes γ X.tp ∗ dpRes γ i X.s X.dp)
+    latestDurH γ i rc X.lat svs X.pend X.dp ∗ tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ ⌜recPre X⌝)
+
+/-- **The dead state's `RecOk` prefix clause** (`recPre`, kept by `deadCoreH`): the premise `hcont` of
+`rst_vacant`. -/
+theorem deadCoreH_hcont (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) :
+    deadCoreH γ i rc X svs ⊢ ⌜X.dp = none → ∀ k e, X.A.m.lookup k = some e → k ≤ latIdx X.lat →
+      ∃ e', X.A.m.lookup (latIdx X.lat) = some e'⌝ ∗ deadCoreH γ i rc X svs := by
+  iintro Hc
+  unfold deadCoreH
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, Hlat, Htp, Hdp, %Hr⟩
+  iframe
+  isplitl []
+  · ipureintro; exact Hr
+  ipureintro; exact ⟨Hp, Hr⟩
+
+/-- `deadCoreH` does not read `rc.fx`. -/
+theorem deadCoreH_fx (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) (b : Bool) :
+    deadCoreH γ i rc X svs ⊢ deadCoreH γ i { rc with fx := b } X svs := .rfl
 
 /-- `latestOk` with the latest's slice holding `svs`: `latestOkH`. -/
 theorem latestOk_toH (rc : RCtx GF) (lat : SnapLatest) (svs : List github_com.hashicorp.raft.Server) :
@@ -92,7 +131,8 @@ theorem latestOk_toH (rc : RCtx GF) (lat : SnapLatest) (svs : List github_com.ha
     · ipureintro; exact hm
 
 /-- **`deadCore` to its heap-free form**, with the latest's servers. -/
-theorem deadCore_toH (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) :
+theorem deadCore_toH (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server)
+    (hfx : rc.fx = true) (hrp : recPre X) :
     deadCore γ rc i X ∗ latSrvs X.lat svs ⊢ deadCoreH γ i rc X svs := by
   iintro ⟨Hc, #Hl⟩
   unfold deadCore deadCoreH latestDur latestDurH
@@ -100,7 +140,8 @@ theorem deadCore_toH (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicor
   ihave Hok := latestOk_toH γ rc X.lat svs $$ [Hok Hl]
   · iframe Hok Hl
   iframe
-  ipureintro; exact Hp
+  rw [hfx] at Hp
+  ipureintro; exact ⟨Hp, hrp⟩
 
 /-- **`latestOkH` back to `latestOk`** at a latest `lat'` equivalent to `lat` (the new generation's slice). -/
 theorem latestOkH_lat (rc : RCtx GF) (lat lat' : SnapLatest) (svs : List github_com.hashicorp.raft.Server) :
@@ -156,11 +197,11 @@ theorem deadCoreH_lat (rc : RCtx GF) (X : SrvDur) (lat' : SnapLatest)
   rcases lat with _ | ⟨m, b⟩ <;> rcases lat' with _ | ⟨m', b'⟩
   · iintro ⟨Hc, -⟩
     unfold deadCoreH deadCore latestDurH latestDur
-    icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, ⟨-, Hbr⟩, Htp, Hdp⟩
+    icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, ⟨-, Hbr⟩, Htp, Hdp, -⟩
     dsimp only at Hp ⊢
     iframe Ho Hdv Hlc Htc Hcc Htp Hdp Hbr
     isplitl []
-    · ipureintro; exact Hp
+    · ipureintro; exact ⟨logOk_of_true Hp.1, Hp.2⟩
     unfold latestOk; itrivial
   · unfold latEquiv; iintro ⟨-, H⟩; iexfalso; iexact H
   · unfold latEquiv; iintro ⟨-, H⟩; iexfalso; iexact H
@@ -171,14 +212,14 @@ theorem deadCoreH_lat (rc : RCtx GF) (X : SrvDur) (lat' : SnapLatest)
     icases He with ⟨%hq, -⟩
     obtain ⟨rfl, hv, hid, hidx, hterm, hpeers, hci', hsize⟩ := hq
     unfold deadCoreH deadCore latestDurH latestDur
-    icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, ⟨Hok, Hbr⟩, Htp, Hdp⟩
+    icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, ⟨Hok, Hbr⟩, Htp, Hdp, -⟩
     ihave Hok := Hok' $$ Hok
     dsimp only at Hp ⊢
     iframe Ho Hdv Hlc Htc Hcc Htp Hdp Hok
     obtain ⟨hlo, hlc, hvm, htd, hci, ⟨⟨hdl, hpd, hll⟩, hcd, hq5a, hq5b⟩⟩ := Hp
     isplitl []
     · ipureintro
-      refine ⟨hlo, hlc, hvm, htd, hci, ⟨⟨hdl, hpd, by simp only [latIdxD] at hll ⊢; rw [hidx]; exact hll⟩,
+      refine ⟨logOk_of_true hlo, hlc, hvm, htd, hci, ⟨⟨hdl, hpd, by simp only [latIdxD] at hll ⊢; rw [hidx]; exact hll⟩,
         hcd, hq5a, fun d hd => ?_⟩⟩
       obtain ⟨m0, b0, h, h1, h2⟩ := hq5b d hd
       simp only [Option.some.injEq, Prod.mk.injEq] at h
