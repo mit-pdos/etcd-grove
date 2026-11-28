@@ -76,6 +76,7 @@ theorem mem_revokeLog [GooseExts] (log : mvcc.Log) (id : w64) (v : EtcdKv)
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]

@@ -21,6 +21,7 @@ variable [GooseExts]
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS]
 variable [state.Assumptions] [github_com.emirpasic.gods.maps.treemap.Assumptions] [TH : StateTreemap GF]
@@ -76,6 +77,7 @@ theorem parLb4_deps (lb : LbRec) (m : PreAcceptReply) (mg : w32 × List w32 × B
 
 section heap2
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 theorem deps_if (d : GoSlice) (l : List w32) (b : Bool) :
     (d ↦* l : IProp GF) ⊢

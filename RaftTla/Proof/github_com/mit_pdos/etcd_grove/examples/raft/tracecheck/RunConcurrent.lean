@@ -68,6 +68,7 @@ theorem tc_peers_succ [GooseExts] (k : w64) (h1 : 1 ≤ sint.Z k) (h2 : sint.Z k
 
 section logger
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -149,6 +150,7 @@ end logger
 
 section repstart
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [MemStorReg GF]
 variable [sem : go.Semantics]
@@ -333,6 +335,7 @@ theorem tc_peers_end [GooseExts] (nv : Nat) (h5 : nv ≤ 5) (k : w64) (h1 : sint
 
 section apps
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -410,6 +413,7 @@ end apps
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]

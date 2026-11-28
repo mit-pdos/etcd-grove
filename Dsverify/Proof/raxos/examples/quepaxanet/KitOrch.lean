@@ -35,6 +35,7 @@ open raxos raxos.pure
 
 section send
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : raxos.examples.quepaxanet.Assumptions]
@@ -315,6 +316,7 @@ theorem lintestN_raxos :
 
 section dec
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable [lctx : GoLocalContext] [GoSemanticsFunctions]
 variable [sem : go.Semantics] [bvi : go.BasicIntoValInj]
 variable [package_sem : raxos.examples.quepaxanet.Assumptions]
@@ -341,6 +343,7 @@ end dec
 
 section dec2
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [bvi : go.BasicIntoValInj]
 variable [package_sem : raxos.examples.quepaxanet.Assumptions]
@@ -378,6 +381,7 @@ end dec2
 
 section orch
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : raxos.examples.quepaxanet.Assumptions]

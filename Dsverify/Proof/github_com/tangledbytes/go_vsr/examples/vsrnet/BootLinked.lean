@@ -62,6 +62,7 @@ theorem ownInitializing_of_empty [GooseExts] [GooseSemantics] [GooseInterp]
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : github_com.tangledbytes.go_vsr.examples.vsrnet.Assumptions]
 

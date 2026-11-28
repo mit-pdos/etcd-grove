@@ -38,6 +38,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [net.rpc.Assumptions] [π : NetProtoGS]

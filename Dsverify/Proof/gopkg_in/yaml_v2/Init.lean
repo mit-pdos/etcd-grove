@@ -30,6 +30,7 @@ namespace gopkg_in.yaml_v2
 
 section init
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]
 
 /-- **Trust-boundary axiom** (the file header): `gopkg.in/yaml.v2`'s initialization. -/

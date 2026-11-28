@@ -26,6 +26,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Fs WalEnc
 
 section files
 variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext] [go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [W : WalGS GF]
 variable [sem : go.Semantics]

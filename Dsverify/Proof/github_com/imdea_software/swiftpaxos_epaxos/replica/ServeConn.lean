@@ -35,6 +35,7 @@ theorem leAcc_snoc (bs : List w8) (x : w8) :
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [epaxos.Assumptions] [HasExt netExt] [π : NetProtoGS] [io.Assumptions]
 

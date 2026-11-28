@@ -31,6 +31,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
 variable [bufio.Assumptions] [BufioSpecs GF]
 
@@ -138,6 +139,7 @@ end
 
 section conn
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [net.Assumptions]
 

@@ -86,6 +86,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section toLoggerV2
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 
 /-- A `klogWrapper` is not grpc's `*componentData` (`SetLoggerV2`'s premise). -/

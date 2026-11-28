@@ -65,6 +65,7 @@ end vocab
 
 section axioms
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
 section grpc
@@ -132,6 +133,7 @@ end world
 
 section bundle
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [_root_.Perennial.github_com.go_redis.redis.v8.Assumptions]
   [_root_.Perennial.google_golang_org.grpc.Assumptions]

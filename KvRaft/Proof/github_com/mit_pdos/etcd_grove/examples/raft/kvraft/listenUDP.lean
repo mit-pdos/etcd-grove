@@ -21,6 +21,7 @@ open Iris Iris.BI Iris.ProofMode Net Udp go_etcd_io.raft.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [HasExt udpExt]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [NetProtoGS] [StorageModel GF]
 variable [sem : go.Semantics]

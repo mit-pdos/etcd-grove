@@ -102,6 +102,7 @@ open rabia.roles.server rabia.roles.server.layers rabia.internal.message rabia.i
 
 section link
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics] [π : NetProtoGS]
 variable [package_sem : rabia.roles.server.Assumptions]

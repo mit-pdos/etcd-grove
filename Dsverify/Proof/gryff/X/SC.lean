@@ -74,6 +74,7 @@ theorem SCF_idx {s xs S idx} (h : SCF s xs S idx) (hS : S.Nodup) :
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable {k : Fin 3} {ρ : Repl2Names} {r h : Loc} {p : ProphId}
 
@@ -91,6 +92,7 @@ end
 
 section
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
 variable [sem : go.Semantics] [gryff_sem : src.gryff.Assumptions]
 variable [time_sem : time.Assumptions]

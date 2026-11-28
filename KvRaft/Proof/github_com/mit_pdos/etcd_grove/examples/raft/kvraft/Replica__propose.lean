@@ -34,6 +34,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext] [go.IntoValInj GoString]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [Net.NetProtoGS]
 variable [sem : go.Semantics]

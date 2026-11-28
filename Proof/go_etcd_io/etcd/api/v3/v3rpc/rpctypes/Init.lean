@@ -70,6 +70,7 @@ theorem EtcdGrove.rpctypesEtcdError_asTarget [GooseExts] [GoGlobalContext] [GoLo
 
 section rpcmap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]
 
 /-- (prove-rpcmap) A lookup in `<[k := v]> m` finds `v` at `k`, or one of `m`'s entries. -/

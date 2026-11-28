@@ -40,6 +40,7 @@ namespace github_com.mit_pdos.etcd_grove.examples.raft.kvwitness
 
 section init
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]

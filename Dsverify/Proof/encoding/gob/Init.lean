@@ -30,6 +30,7 @@ namespace encoding.gob
 
 section init
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable [HasExt reflectExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]
 
 /-- **Trust-boundary axiom** (the file header): `encoding/gob`'s initialization. -/

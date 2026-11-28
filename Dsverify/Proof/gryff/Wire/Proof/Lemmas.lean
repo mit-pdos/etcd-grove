@@ -195,6 +195,7 @@ theorem list_fill_step {A : Type} (cs : List A) (z m : A) (len : Nat) (h : cs.le
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -399,6 +400,7 @@ class BufioSpecs [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
 
 section writer
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -597,6 +599,7 @@ structure RSt [GooseExts] (GF : BundledGFunctors) where
 
 section reader
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]

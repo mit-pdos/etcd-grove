@@ -126,6 +126,7 @@ local macro "longest_update" : tactic => `(tactic| (
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [NaInvG GF]
 variable [sem : go.Semantics]

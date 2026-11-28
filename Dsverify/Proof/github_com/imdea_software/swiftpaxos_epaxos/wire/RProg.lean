@@ -33,6 +33,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS BufRd.F_persistent
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 
 /-! ## Stream facts -/

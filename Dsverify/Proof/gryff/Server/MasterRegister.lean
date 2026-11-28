@@ -26,6 +26,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section pure
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 /-- The master's `Sprintf("%s:%d", addr, port)` of replica node `k`'s arguments, as Perennial's
@@ -88,6 +89,7 @@ end pure
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [sem : go.Semantics]
 
 /-- `*masterproto.RegisterArgs` `p` holds `{addr, port}` (fraction `dq`). -/
@@ -105,6 +107,7 @@ end proof
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [pA : gryff.src.masterlib.Assumptions]
 
@@ -430,6 +433,7 @@ end proof
 
 section rcvr
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
+variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [pA : gryff.src.masterlib.Assumptions] [kA : examples.gryffnet.Assumptions]
 variable [net.rpc.Assumptions]

@@ -338,9 +338,6 @@ theorem raft.raftState.wp_getState : github_com.hashicorp.raft.raftState.getStat
 theorem raft.Raft.wp_config : github_com.hashicorp.raft.Raft.config.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.config.wp_proof
 
-theorem raft.wp_randomTimeout : github_com.hashicorp.raft.randomTimeout.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.randomTimeout.wp_proof
-
 theorem raft.RequestVoteRequest.wp_GetRPCHeader : github_com.hashicorp.raft.RequestVoteRequest.GetRPCHeader.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.RequestVoteRequest.GetRPCHeader.wp_proof
 
@@ -404,9 +401,6 @@ theorem raft.Raft.wp_prepareLog : github_com.hashicorp.raft.Raft.prepareLog.spec
 theorem raft.deferError.wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.deferError.respond.wp_proof
 
-theorem raft.Raft.wp_setLastContact : github_com.hashicorp.raft.Raft.setLastContact.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.setLastContact.wp_proof
-
 theorem raft.RPC.wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.RPC.Respond.wp_proof
 
@@ -439,12 +433,6 @@ theorem raft.countingReader.wp_Read : github_com.hashicorp.raft.countingReader.R
 
 theorem raft.snapshotRestoreMonitor.wp_runOnce : github_com.hashicorp.raft.snapshotRestoreMonitor.runOnce.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.snapshotRestoreMonitor.runOnce.wp_proof
-
-theorem raft.snapshotRestoreMonitor.wp_run : github_com.hashicorp.raft.snapshotRestoreMonitor.run.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.snapshotRestoreMonitor.run.wp_proof _root_.Perennial.time.Ticker.wp_Stop raft.snapshotRestoreMonitor.wp_runOnce
-
-theorem raft.wp_startSnapshotRestoreMonitor : github_com.hashicorp.raft.startSnapshotRestoreMonitor.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.startSnapshotRestoreMonitor.wp_proof raft.snapshotRestoreMonitor.wp_run
 
 theorem raft.snapshotRestoreMonitor.wp_StopAndWait : github_com.hashicorp.raft.snapshotRestoreMonitor.StopAndWait.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.snapshotRestoreMonitor.StopAndWait.wp_proof
@@ -485,17 +473,11 @@ theorem raft.Raft.wp_setLeadershipTransferInProgress : github_com.hashicorp.raft
 theorem raft.Raft.wp_pickServer : github_com.hashicorp.raft.Raft.pickServer.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.pickServer.wp_proof _root_.Perennial.sync.atomic.wp_LoadUint64
 
-theorem raft.wp_nextConfiguration : github_com.hashicorp.raft.nextConfiguration.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.nextConfiguration.wp_proof raft.wp_checkConfiguration
-
 theorem raft.wp_newCountingReadCloser : github_com.hashicorp.raft.newCountingReadCloser.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.newCountingReadCloser.wp_proof raft.wp_newCountingReader
 
 theorem raft.countingReadCloser.wp_Close : github_com.hashicorp.raft.countingReadCloser.Close.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.countingReadCloser.Close.wp_proof
-
-theorem raft.wp_fsmRestoreAndMeasure : github_com.hashicorp.raft.fsmRestoreAndMeasure.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.fsmRestoreAndMeasure.wp_proof raft.wp_newCountingReadCloser raft.countingReader.wp_Read raft.countingReadCloser.wp_Close raft.wp_startSnapshotRestoreMonitor raft.snapshotRestoreMonitor.wp_StopAndWait
 
 theorem raft.Raft.wp_shouldSnapshot : github_com.hashicorp.raft.Raft.shouldSnapshot.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.shouldSnapshot.wp_proof raft.raftState.wp_getLastSnapshot raft.Raft.wp_config
@@ -573,6 +555,19 @@ end link
 
 section link
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [HasExt reflectExt]
+
+theorem raft.wp_randomTimeout : github_com.hashicorp.raft.randomTimeout.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.randomTimeout.wp_proof
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
@@ -595,11 +590,29 @@ theorem raft.raftState.wp_getCommitIndex : github_com.hashicorp.raft.raftState.g
 theorem raft.Raft.wp_processLogs : github_com.hashicorp.raft.Raft.processLogs.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.processLogs.wp_proof raft.raftState.wp_getLastApplied raft.raftState.wp_setLastApplied raft.Raft.wp_config raft.Raft.wp_prepareLog raft.deferError.wp_respond
 
-theorem raft.Raft.wp_appendEntries : github_com.hashicorp.raft.Raft.appendEntries.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.appendEntries.wp_proof raft.Raft.wp_getRPCHeader raft.raftState.wp_getCurrentTerm raft.raftState.wp_getLastIndex raft.raftState.wp_getState raft.Raft.wp_setState raft.Raft.wp_setCurrentTerm raft.Raft.wp_setLeader raft.raftState.wp_getLastEntry raft.raftState.wp_getLastLog raft.raftState.wp_setLastLog raft.Raft.wp_tryStageCommitIndex raft.Raft.wp_processConfigurationLogEntry raft.raftState.wp_getCommitIndex raft.raftState.wp_setCommitIndex raft.wp_min raft.Raft.wp_setCommittedConfiguration raft.Raft.wp_setLatestConfiguration raft.Raft.wp_processLogs raft.Raft.wp_setLastContact raft.RPC.wp_Respond _root_.Perennial.sync.atomic.Bool.wp_Load
+end link
 
-theorem raft.Raft.wp_requestVote : github_com.hashicorp.raft.Raft.requestVote.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.requestVote.wp_proof raft.Raft.wp_observe raft.Raft.wp_getRPCHeader raft.raftState.wp_getCurrentTerm raft.wp_inConfiguration raft.Raft.wp_LeaderWithID raft.Raft.wp_setState raft.Raft.wp_setCurrentTerm raft.wp_hasVote _root_.Perennial.bytes.wp_Equal raft.raftState.wp_getLastEntry raft.Raft.wp_persistVote raft.Raft.wp_setLastContact raft.RPC.wp_Respond
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [HasExt reflectExt]
+
+theorem raft.Raft.wp_setLastContact : github_com.hashicorp.raft.Raft.setLastContact.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.setLastContact.wp_proof
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 theorem raft.Raft.wp_requestPreVote : github_com.hashicorp.raft.Raft.requestPreVote.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.requestPreVote.wp_proof raft.Raft.wp_observe raft.Raft.wp_getRPCHeader raft.raftState.wp_getCurrentTerm raft.RequestPreVoteRequest.wp_GetRPCHeader raft.wp_inConfiguration raft.Raft.wp_LeaderWithID raft.wp_hasVote raft.raftState.wp_getLastEntry raft.RPC.wp_Respond
@@ -610,23 +623,38 @@ theorem raft.Raft.wp_compactLogsWithTrailing : github_com.hashicorp.raft.Raft.co
 theorem raft.Raft.wp_compactLogs : github_com.hashicorp.raft.Raft.compactLogs.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.compactLogs.wp_proof raft.raftState.wp_getLastLog raft.Raft.wp_config raft.Raft.wp_compactLogsWithTrailing
 
-theorem raft.Raft.wp_installSnapshot : github_com.hashicorp.raft.Raft.installSnapshot.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.installSnapshot.wp_proof raft.raftState.wp_getCurrentTerm raft.raftState.wp_getLastApplied raft.raftState.wp_setLastApplied raft.raftState.wp_setLastSnapshot raft.raftState.wp_getLastLog raft.raftState.wp_setLastLog raft.Raft.wp_setState raft.Raft.wp_setCurrentTerm raft.Raft.wp_setLeader raft.Raft.wp_setLastContact raft.Raft.wp_setLatestConfiguration raft.Raft.wp_setCommittedConfiguration raft.Raft.wp_compactLogs raft.wp_DecodeConfiguration raft.Raft.wp_processConfigurationLogEntry raft.RPC.wp_Respond raft.wp_getSnapshotVersion raft.wp_newCountingReader raft.countingReader.wp_Read raft.wp_startSnapshotRestoreMonitor raft.snapshotRestoreMonitor.wp_StopAndWait raft.deferError.wp_Error _root_.Perennial.io.Copy.wp_proof (_root_.Perennial.io.Copy_Discard.wp_proof _root_.Perennial.sync.Pool.wp_Get _root_.Perennial.sync.Pool.wp_Put)
+end link
 
-theorem raft.Raft.wp_processRPC : github_com.hashicorp.raft.Raft.processRPC.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.processRPC.wp_proof raft.Raft.wp_checkRPCHeader raft.Raft.wp_appendEntries raft.Raft.wp_requestVote raft.Raft.wp_requestPreVote raft.Raft.wp_timeoutNow raft.Raft.wp_installSnapshot
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [HasExt reflectExt]
 
-theorem raft.Raft.wp_runFollower : github_com.hashicorp.raft.Raft.runFollower.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.runFollower.wp_proof raft.raftState.wp_getState raft.Raft.wp_config raft.wp_randomTimeout raft.Raft.wp_processRPC raft.deferError.wp_respond raft.Raft.wp_LastContact _root_.Perennial.time.wp_Since raft.Raft.wp_setLeader raft.wp_hasVote raft.Raft.wp_setState raft.Configuration.wp_Clone
+theorem raft.snapshotRestoreMonitor.wp_run : github_com.hashicorp.raft.snapshotRestoreMonitor.run.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.snapshotRestoreMonitor.run.wp_proof _root_.Perennial.time.Ticker.wp_Stop raft.snapshotRestoreMonitor.wp_runOnce
+
+theorem raft.wp_startSnapshotRestoreMonitor : github_com.hashicorp.raft.startSnapshotRestoreMonitor.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.startSnapshotRestoreMonitor.wp_proof raft.snapshotRestoreMonitor.wp_run
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 theorem raft.Raft.wp_preElectSelf : github_com.hashicorp.raft.Raft.preElectSelf.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.preElectSelf.wp_proof raft.raftState.wp_getCurrentTerm raft.raftState.wp_getLastEntry raft.Raft.wp_getRPCHeader raft.raftState.wp_goFunc _root_.Perennial.strings.wp_Contains
 
 theorem raft.Raft.wp_electSelf : github_com.hashicorp.raft.Raft.electSelf.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.electSelf.wp_proof raft.raftState.wp_getCurrentTerm raft.Raft.wp_setCurrentTerm raft.raftState.wp_getLastEntry raft.Raft.wp_getRPCHeader raft.raftState.wp_goFunc raft.Raft.wp_persistVote _root_.Perennial.sync.atomic.Bool.wp_Load
-
-theorem raft.Raft.wp_runCandidate : github_com.hashicorp.raft.Raft.runCandidate.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.runCandidate.wp_proof raft.raftState.wp_getState raft.raftState.wp_getCurrentTerm raft.Raft.wp_preElectSelf raft.Raft.wp_electSelf _root_.Perennial.sync.atomic.Bool.wp_Load _root_.Perennial.sync.atomic.Bool.wp_Store raft.Raft.wp_config raft.wp_randomTimeout raft.Raft.wp_quorumSize raft.Raft.wp_processRPC raft.Raft.wp_setState raft.Raft.wp_setCurrentTerm raft.Raft.wp_setLeader raft.deferError.wp_respond raft.Configuration.wp_Clone
 
 theorem raft.wp_newCommitment : github_com.hashicorp.raft.newCommitment.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.newCommitment.wp_proof
@@ -642,9 +670,6 @@ theorem raft.followerReplication.wp_setLastContact : github_com.hashicorp.raft.f
 
 theorem raft.verifyFuture.wp_vote : github_com.hashicorp.raft.verifyFuture.vote.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.verifyFuture.vote.wp_proof
-
-theorem raft.Raft.wp_heartbeat : github_com.hashicorp.raft.Raft.heartbeat.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.heartbeat.wp_proof _root_.Perennial.time.wp_After raft.Raft.wp_getRPCHeader raft.Raft.wp_config raft.wp_randomTimeout raft.wp_cappedExponentialBackoff raft.Raft.wp_observe raft.followerReplication.wp_LastContact raft.followerReplication.wp_setLastContact raft.verifyFuture.wp_vote
 
 theorem raft.Raft.wp_setPreviousLog : github_com.hashicorp.raft.Raft.setPreviousLog.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.setPreviousLog.wp_proof raft.raftState.wp_getLastSnapshot
@@ -685,12 +710,6 @@ theorem raft.Raft.wp_pipelineDecode : github_com.hashicorp.raft.Raft.pipelineDec
 theorem raft.Raft.wp_pipelineSend : github_com.hashicorp.raft.Raft.pipelineSend.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.pipelineSend.wp_proof _root_.Perennial.sync.atomic.wp_StoreUint64 raft.Raft.wp_setupAppendEntries raft.raftState.wp_getCurrentTerm
 
-theorem raft.Raft.wp_pipelineReplicate : github_com.hashicorp.raft.Raft.pipelineReplicate.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.pipelineReplicate.wp_proof _root_.Perennial.sync.atomic.wp_LoadUint64 _root_.Perennial.fmt.wp_Errorf raft.deferError.wp_respond raft.raftState.wp_goFunc raft.Raft.wp_pipelineDecode raft.Raft.wp_pipelineSend raft.raftState.wp_getLastLog raft.Raft.wp_config raft.wp_randomTimeout
-
-theorem raft.Raft.wp_replicate : github_com.hashicorp.raft.Raft.replicate.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.replicate.wp_proof raft.Raft.wp_heartbeat raft.raftState.wp_goFunc raft.Raft.wp_replicateTo raft.Raft.wp_pipelineReplicate raft.raftState.wp_getLastLog raft.Raft.wp_config raft.wp_randomTimeout _root_.Perennial.fmt.wp_Errorf raft.deferError.wp_respond
-
 theorem raft.Raft.wp_dispatchLogs : github_com.hashicorp.raft.Raft.dispatchLogs.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.dispatchLogs.wp_proof raft.raftState.wp_getCurrentTerm raft.raftState.wp_getLastIndex raft.raftState.wp_getCommitIndex raft.Raft.wp_tryStageCommitIndex raft.commitment.wp_match raft.raftState.wp_setLastLog raft.wp_asyncNotifyCh _root_.Perennial.time.wp_Now
 
@@ -712,8 +731,97 @@ theorem raft.Raft.wp_leadershipTransfer : github_com.hashicorp.raft.Raft.leaders
 theorem raft.followerReplication.wp_cleanNotify : github_com.hashicorp.raft.followerReplication.cleanNotify.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.followerReplication.cleanNotify.wp_proof
 
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [HasExt reflectExt]
+
+theorem raft.wp_nextConfiguration : github_com.hashicorp.raft.nextConfiguration.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.nextConfiguration.wp_proof raft.wp_checkConfiguration
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
+
 theorem raft.commitment.wp_setConfiguration : github_com.hashicorp.raft.commitment.setConfiguration.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.commitment.setConfiguration.wp_proof raft.commitment.wp_recalculate
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [HasExt reflectExt]
+
+theorem raft.wp_fsmRestoreAndMeasure : github_com.hashicorp.raft.fsmRestoreAndMeasure.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.fsmRestoreAndMeasure.wp_proof raft.wp_newCountingReadCloser raft.countingReader.wp_Read raft.countingReadCloser.wp_Close raft.wp_startSnapshotRestoreMonitor raft.snapshotRestoreMonitor.wp_StopAndWait
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
+
+theorem raft.Raft.wp_CurrentTerm : github_com.hashicorp.raft.Raft.CurrentTerm.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.CurrentTerm.wp_proof raft.raftState.wp_getCurrentTerm
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [HasExt reflectExt]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
+
+theorem raft.Raft.wp_appendEntries : github_com.hashicorp.raft.Raft.appendEntries.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.appendEntries.wp_proof raft.Raft.wp_getRPCHeader raft.raftState.wp_getCurrentTerm raft.raftState.wp_getLastIndex raft.raftState.wp_getState raft.Raft.wp_setState raft.Raft.wp_setCurrentTerm raft.Raft.wp_setLeader raft.raftState.wp_getLastEntry raft.raftState.wp_getLastLog raft.raftState.wp_setLastLog raft.Raft.wp_tryStageCommitIndex raft.Raft.wp_processConfigurationLogEntry raft.raftState.wp_getCommitIndex raft.raftState.wp_setCommitIndex raft.wp_min raft.Raft.wp_setCommittedConfiguration raft.Raft.wp_setLatestConfiguration raft.Raft.wp_processLogs raft.Raft.wp_setLastContact raft.RPC.wp_Respond _root_.Perennial.sync.atomic.Bool.wp_Load
+
+theorem raft.Raft.wp_requestVote : github_com.hashicorp.raft.Raft.requestVote.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.requestVote.wp_proof raft.Raft.wp_observe raft.Raft.wp_getRPCHeader raft.raftState.wp_getCurrentTerm raft.wp_inConfiguration raft.Raft.wp_LeaderWithID raft.Raft.wp_setState raft.Raft.wp_setCurrentTerm raft.wp_hasVote _root_.Perennial.bytes.wp_Equal raft.raftState.wp_getLastEntry raft.Raft.wp_persistVote raft.Raft.wp_setLastContact raft.RPC.wp_Respond
+
+theorem raft.Raft.wp_installSnapshot : github_com.hashicorp.raft.Raft.installSnapshot.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.installSnapshot.wp_proof raft.raftState.wp_getCurrentTerm raft.raftState.wp_getLastApplied raft.raftState.wp_setLastApplied raft.raftState.wp_setLastSnapshot raft.raftState.wp_getLastLog raft.raftState.wp_setLastLog raft.Raft.wp_setState raft.Raft.wp_setCurrentTerm raft.Raft.wp_setLeader raft.Raft.wp_setLastContact raft.Raft.wp_setLatestConfiguration raft.Raft.wp_setCommittedConfiguration raft.Raft.wp_compactLogs raft.wp_DecodeConfiguration raft.Raft.wp_processConfigurationLogEntry raft.RPC.wp_Respond raft.wp_getSnapshotVersion raft.wp_newCountingReader raft.countingReader.wp_Read raft.wp_startSnapshotRestoreMonitor raft.snapshotRestoreMonitor.wp_StopAndWait raft.deferError.wp_Error _root_.Perennial.io.Copy.wp_proof (_root_.Perennial.io.Copy_Discard.wp_proof _root_.Perennial.sync.Pool.wp_Get _root_.Perennial.sync.Pool.wp_Put)
+
+theorem raft.Raft.wp_processRPC : github_com.hashicorp.raft.Raft.processRPC.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.processRPC.wp_proof raft.Raft.wp_checkRPCHeader raft.Raft.wp_appendEntries raft.Raft.wp_requestVote raft.Raft.wp_requestPreVote raft.Raft.wp_timeoutNow raft.Raft.wp_installSnapshot
+
+theorem raft.Raft.wp_runFollower : github_com.hashicorp.raft.Raft.runFollower.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.runFollower.wp_proof raft.raftState.wp_getState raft.Raft.wp_config raft.wp_randomTimeout raft.Raft.wp_processRPC raft.deferError.wp_respond raft.Raft.wp_LastContact _root_.Perennial.time.wp_Since raft.Raft.wp_setLeader raft.wp_hasVote raft.Raft.wp_setState raft.Configuration.wp_Clone
+
+theorem raft.Raft.wp_runCandidate : github_com.hashicorp.raft.Raft.runCandidate.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.runCandidate.wp_proof raft.raftState.wp_getState raft.raftState.wp_getCurrentTerm raft.Raft.wp_preElectSelf raft.Raft.wp_electSelf _root_.Perennial.sync.atomic.Bool.wp_Load _root_.Perennial.sync.atomic.Bool.wp_Store raft.Raft.wp_config raft.wp_randomTimeout raft.Raft.wp_quorumSize raft.Raft.wp_processRPC raft.Raft.wp_setState raft.Raft.wp_setCurrentTerm raft.Raft.wp_setLeader raft.deferError.wp_respond raft.Configuration.wp_Clone
+
+theorem raft.Raft.wp_heartbeat : github_com.hashicorp.raft.Raft.heartbeat.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.heartbeat.wp_proof _root_.Perennial.time.wp_After raft.Raft.wp_getRPCHeader raft.Raft.wp_config raft.wp_randomTimeout raft.wp_cappedExponentialBackoff raft.Raft.wp_observe raft.followerReplication.wp_LastContact raft.followerReplication.wp_setLastContact raft.verifyFuture.wp_vote
+
+theorem raft.Raft.wp_pipelineReplicate : github_com.hashicorp.raft.Raft.pipelineReplicate.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.pipelineReplicate.wp_proof _root_.Perennial.sync.atomic.wp_LoadUint64 _root_.Perennial.fmt.wp_Errorf raft.deferError.wp_respond raft.raftState.wp_goFunc raft.Raft.wp_pipelineDecode raft.Raft.wp_pipelineSend raft.raftState.wp_getLastLog raft.Raft.wp_config raft.wp_randomTimeout
+
+theorem raft.Raft.wp_replicate : github_com.hashicorp.raft.Raft.replicate.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.replicate.wp_proof raft.Raft.wp_heartbeat raft.raftState.wp_goFunc raft.Raft.wp_replicateTo raft.Raft.wp_pipelineReplicate raft.raftState.wp_getLastLog raft.Raft.wp_config raft.wp_randomTimeout _root_.Perennial.fmt.wp_Errorf raft.deferError.wp_respond
 
 theorem raft.Raft.wp_runFSM : github_com.hashicorp.raft.Raft.runFSM.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.runFSM.wp_proof raft.deferError.wp_respond raft.wp_fsmRestoreAndMeasure raft.wp_DecodeConfiguration
@@ -727,18 +835,15 @@ theorem raft.Raft.wp_runSnapshots : github_com.hashicorp.raft.Raft.runSnapshots.
 theorem raft.Raft.wp_processHeartbeat : github_com.hashicorp.raft.Raft.processHeartbeat.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof raft.Raft.wp_getRPCHeader raft.raftState.wp_getLastIndex raft.raftState.wp_getState raft.Raft.wp_setLeader raft.Raft.wp_setLastContact raft.RPC.wp_Respond _root_.Perennial.errors.wp_New
 
-theorem raft.Raft.wp_CurrentTerm : github_com.hashicorp.raft.Raft.CurrentTerm.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.CurrentTerm.wp_proof raft.raftState.wp_getCurrentTerm
-
 end link
 
 section link
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [HasExt reflectExt]
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [htb : ThreadBoundLe GF (2 ^ 28)]
 
