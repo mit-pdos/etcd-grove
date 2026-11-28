@@ -53,7 +53,7 @@ theorem v3compactor.New.wp_proof
     (hRevision_Pause : v3compactor.Revision.Pause.spec (GF := GF) (hG := hG))
     (hRevision_Resume : v3compactor.Revision.Resume.spec (GF := GF) (hG := hG)) :
     v3compactor.New.spec (GF := GF) (hG := hG) := by
-  intro lg mode ret E Hper
+  intro lg mode ret E sg maxBytes Hper Hauto
   wp_start as #Hlg0
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
@@ -149,7 +149,10 @@ theorem v3compactor.New.wp_proof
           · iframe #
           iapply HΦ'; itrivial
       · itrivial
-    · -- another mode: an error
+    · wp_if_destruct
+      · -- `auto-periodic`: outside the spec (its premise)
+        first | exact absurd rfl Hauto | exact absurd ‹_› Hauto | simp_all
+      -- another mode: an error
       wp_apply wp_slice_literal (V := GoInterface)
       isplitr
       · ipureintro; rfl

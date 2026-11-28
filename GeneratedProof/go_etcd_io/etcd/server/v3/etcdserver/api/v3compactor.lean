@@ -25,6 +25,216 @@ open Iris Iris.BI
 noncomputable section
 namespace go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor
 
+namespace AutoPeriodic
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Assumptions]
+
+noncomputable instance AutoPeriodic_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic where
+  typedPointstoDef l v dq := iprop(
+    "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"lg" l) v.lg' dq ∗
+    "clock" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"clock" l) v.clock' dq ∗
+    "retention" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"retention" l) v.retention' dq ∗
+    "maxBytes" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"maxBytes" l) v.maxBytes' dq ∗
+    "rg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"rg" l) v.rg' dq ∗
+    "c" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"c" l) v.c' dq ∗
+    "sg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"sg" l) v.sg' dq ∗
+    "ctx" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"ctx" l) v.ctx' dq ∗
+    "cancel" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"cancel" l) v.cancel' dq ∗
+    "mu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"mu" l) v.mu' dq ∗
+    "paused" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"paused" l) v.paused' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance AutoPeriodic_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance AutoPeriodic_access_load_lg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"lg" l) v.lg' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"lg" l) v.lg' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_store_lg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (lg' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"lg" l) v.lg' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"lg" l) lg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with lg' := lg' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_load_clock (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"clock" l) v.clock' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"clock" l) v.clock' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_store_clock (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (clock' : _root_.Perennial.github_com.jonboulle.clockwork.Clock) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"clock" l) v.clock' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"clock" l) clock' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with clock' := clock' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_load_retention (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"retention" l) v.retention' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"retention" l) v.retention' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_store_retention (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (retention' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"retention" l) v.retention' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"retention" l) retention' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with retention' := retention' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_load_maxBytes (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"maxBytes" l) v.maxBytes' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"maxBytes" l) v.maxBytes' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_store_maxBytes (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (maxBytes' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"maxBytes" l) v.maxBytes' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"maxBytes" l) maxBytes' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with maxBytes' := maxBytes' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_load_rg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"rg" l) v.rg' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"rg" l) v.rg' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_store_rg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (rg' : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.RevGetter) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"rg" l) v.rg' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"rg" l) rg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with rg' := rg' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_load_c (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"c" l) v.c' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"c" l) v.c' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_store_c (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (c' : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Compactable) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"c" l) v.c' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"c" l) c' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with c' := c' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_load_sg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"sg" l) v.sg' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"sg" l) v.sg' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_store_sg (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (sg' : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.SizeGetter) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"sg" l) v.sg' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"sg" l) sg' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with sg' := sg' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_load_ctx (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"ctx" l) v.ctx' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"ctx" l) v.ctx' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_store_ctx (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (ctx' : _root_.Perennial.context.Context) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"ctx" l) v.ctx' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"ctx" l) ctx' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ctx' := ctx' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_load_cancel (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"cancel" l) v.cancel' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"cancel" l) v.cancel' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_store_cancel (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (cancel' : _root_.Perennial.context.CancelFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"cancel" l) v.cancel' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"cancel" l) cancel' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cancel' := cancel' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_load_mu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_store_mu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_load_paused (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"paused" l) v.paused' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"paused" l) v.paused' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance AutoPeriodic_access_store_paused (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (paused' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"paused" l) v.paused' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic go!"paused" l) paused' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with paused' := paused' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.AutoPeriodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end AutoPeriodic
+
 namespace Periodic
 section def_
 

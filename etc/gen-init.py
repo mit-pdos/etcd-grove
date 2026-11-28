@@ -863,6 +863,16 @@ copies, hold some error for good. Its initializer copies internal/oserror's erro
 
 SPECIAL['internal.syscall.unix'] = dict(alloc_types=_ALLOC_ANY)
 
+# (pr-nocrash/etcd-22095, 2026-11-28) etcd-io/etcd#22095's auto-periodic compactor's tuning variables
+# (`autoperiodic.go`): two `float64` constants and three `time.Duration` products of constants, stored by
+# the translated initializer; the fact stays `True` (no proof reads them: the theorem's compactor modes are
+# periodic and revision, `v3compactor.bootCfg`).
+SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor'] = dict(
+    alloc_types={'AutoPeriodicHighWater': 'w64', 'AutoPeriodicSampleInterval': 'w64',
+                 'AutoPeriodicLeadTime': 'w64', 'AutoPeriodicCooldown': 'w64',
+                 'autoPeriodicRateAlpha': 'w64'},
+)
+
 # (prove-rtsys, 2026-11-27) `internal/runtime/sys`'s variables translated with their bodies (Perennial's
 # `Code/internal/runtime/sys.toml`; until then names-only, the trust-boundary axiom `opaqueInitsOk`):
 # the two de Bruijn tables (array literals of constants) and `DITSupported` (`false`, `no_dit.go`).

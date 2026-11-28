@@ -1019,7 +1019,11 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   ipersist AutoCompactionMode
   ipersist num
   ipersist kv
-  wp_join iprop(err_ptr ↦ GoInterface.nil ∗ srv_ptr ↦ s ∗ ∃ cpv : GoInterface,
+  -- (etcd-io/etcd#22095) the quota and the backend, read where the compactor is built
+  ipersist QuotaBackendBytes
+  wp_join iprop(err_ptr ↦ GoInterface.nil ∗ srv_ptr ↦ s ∗
+      s.[EtcdServer, go!"be"] ↦ interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∗
+      ∃ cpv : GoInterface,
       s.[EtcdServer, go!"compactor"] ↦ cpv ∗ compactorOk cpv ∗
       (⌜cpv = GoInterface.nil⌝ ∨ ⌜cmp = true⌝ ∗
         -- (K1, 2026-11-04) the mode's permit, from the compactor's slot where it is built
@@ -1034,9 +1038,9 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
             srvCompactR s ({ E₀ with kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, Nx := srvApi.kvNx ρ.rd on, RD := RD } : apply.AEnv GF)⟩
           (v3compactor.modePermit cfg.AutoCompactionMode' (srvRevLb ({ E₀ with kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, Nx := srvApi.kvNx ρ.rd on, RD := RD } : apply.AEnv GF))
             (sint.Z cfg.AutoCompactionRetention') γf)) ∗ T))
-    with [err srv compactor] as ⟨err, srv, %cpv, compactor, #Hcpok, Hcpt⟩
+    with [err srv be compactor] as ⟨err, srv, be, %cpv, compactor, #Hcpok, Hcpt⟩
   · -- `num == 0`: no compactor
-    iframe err srv
+    iframe err srv be
     iexists _
     iframe compactor
     isplitr
@@ -1050,13 +1054,23 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
     ihave #Hcppkg : isPkgInit (PROP := IProp GF)
         pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor $$ []
     · iPkgInit
-    have hNew := h31 cfg.Logger' cfg.AutoCompactionMode' cfg.AutoCompactionRetention'
+    -- (etcd-io/etcd#22095) the auto-periodic mode is not the slot's (revision or periodic)
+    have hAuto : cfg.AutoCompactionMode' ≠ go!"auto-periodic" := by
+      rcases Hmode' with h | h <;> rw [h] <;> decide
+    have hNew := fun sg mb => h31 cfg.Logger' cfg.AutoCompactionMode' cfg.AutoCompactionRetention'
         ⟨srvRevLb ({ E₀ with kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, Nx := srvApi.kvNx ρ.rd on, RD := RD } : apply.AEnv GF), interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws,
           interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s,
           srvCompactR s ({ E₀ with kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, Nx := srvApi.kvNx ρ.rd on, RD := RD } : apply.AEnv GF)⟩
-        hPer
+        sg mb hPer hAuto
     simp only at hNew
+    -- `quotaBytes := cfg.QuotaBackendBytes; if quotaBytes <= 0 { quotaBytes = DefaultQuotaBytes }`
+    (try wp_auto)
+    wp_join iprop(∃ qb : w64, "quotaBytes" ∷ quotaBytes_ptr ↦ qb) at next with [quotaBytes] as ⟨%qb, quotaBytes⟩
+    · wp_if_destruct
+      · (try wp_auto); wp_join_done
+      · wp_join_done
+    (try wp_auto)
     wp_apply hNew $$ [] as %cp %cperr Hcp
     · iframe #; iapply zapLoggerOk_orNil; iexact Hzlg
     icases Hcp with (⟨%Hcpe, %T, %γf, #Hcpo, HT⟩ | %Hcpe)
@@ -1068,7 +1082,7 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
     (try wp_auto)
     isplitr
     · ipureintro; rfl
-    iframe err srv
+    iframe err srv be
     iexists cp
     iframe compactor
     isplitr
