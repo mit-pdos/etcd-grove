@@ -285,7 +285,7 @@ theorem wp_Step_MsgProp {nc : Bool}
     (ents : List EntryM) (cs : List (Option ConfChangeIM)) (k0 : Nat) (R : StepG GF) :
     m.Type' = MsgProp →
     m.Term' = W64 0 →
-    (m.From' = W64 0 ∨ m.From' = id) →
+    -- (2026-11-28, #44; until then also `m.From' = W64 0 ∨ m.From' = id`) any sender
     ents ≠ [] →
     (ents.length : Int) < 2^61 →
     (s.role = .follower → s.lead ≠ id) →
@@ -354,7 +354,7 @@ theorem wp_Step_MsgProp {nc : Bool}
         "%Hrefines" ∷ ⌜∃ recv, (∀ m' ∈ recv, m' = absMsg .propose m ents ctx) ∧
               recv.length ≤ 1 ∧ StepCD c id B m s recv s'⌝ ∗
         "Herr" ∷ (⌜err = interface.nil⌝ ∨ globalAddr ErrProposalDropped ↦□ err) }} := by
-  intro Hty Hterm Hfrom Hne Hlen Hlok Hlnz Hwf HL Hnors Htr
+  intro Hty Hterm Hne Hlen Hlok Hlnz Hwf HL Hnors Htr
   wp_start as ⟨Hphys, Hm, #Hcc, #Hrc, HG, Hgates, HTp⟩
   icases msgInC_nn _ _ _ _ $$ Hm with ⟨%Hnn, Hm⟩
   icases msgInC_halfO _ _ _ $$ Hm with ⟨Hm, Hmb⟩
@@ -389,7 +389,7 @@ theorem wp_Step_MsgProp {nc : Bool}
     wp_apply wp_stepFollower c ∅ r id s ml m ents sn rs (zero_val _) ctx R.G1 R.GE
         (.inr (.inl Hty))
         (fun Hc => by rw [Hty] at Hc; exact absurd Hc (by w32_ne)) (by intro Hc; first | (exfalso; rcases Hc with Hc | Hc | Hc <;> rw [Hty] at Hc <;> exact absurd Hc (by w32_ne)) | (exfalso; rcases Hc with Hc | Hc | Hc <;> simp_all [MsgApp, MsgHeartbeat, MsgSnap]) | simp_all [becomeFollower, resetTo, resetTo0])
-        (fun _ => ⟨Hfrom, Hterm, Hlok Hrole⟩)
+        (fun _ => ⟨Hterm, Hlok Hrole⟩)
         (fun Hc => by rw [Hty] at Hc; exact absurd Hc (by w32_ne))
         (fun Hc => by rw [Hty] at Hc; exact absurd Hc (by w32_ne))
         (fun Hc => by exfalso; rcases Hc with Hc | Hc <;> rw [Hty] at Hc <;> exact absurd Hc (by w32_ne))

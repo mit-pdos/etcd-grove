@@ -1734,7 +1734,8 @@ theorem ownRaftGhost_step_prop_forward (γ : RaftNames) (id : w64) (s : PState) 
     ⊢ isMessage (GF := GF) γ m -∗ msgTks γ m -∗ ownRaftGhost γ id s md ==∗
       ownRaftGhost γ id
         (psendMsgs s
-           [Msg.mkV .propose id s.lead (W64 0) m.reject
+           -- (2026-11-28, #44; until then from `id`) from the proposer, `id` if unset (`send`)
+           [Msg.mkV .propose (if m.src = W64 0 then id else m.src) s.lead (W64 0) m.reject
               m.index m.logterm m.commit m.rejecthint
               m.entries [] m.ctx]) md := by
   iintro #Hm Htk Hown

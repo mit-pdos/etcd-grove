@@ -20,11 +20,11 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net
 namespace net.rpc
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : net.rpc.Assumptions]
-variable [π : NetProtoGS] [sync.Assumptions]
+variable [sync.Assumptions]
 
 private theorem svcMap_alloc_owned :
     ⊢ |={⊤}=> ∃ γ γf : GName, ghostMapAuth (GF := GF) γ 1 (∅ : GMap GoString Loc) ∗

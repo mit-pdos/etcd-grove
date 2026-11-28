@@ -83,7 +83,7 @@ local macro "sent_tac " "[" args:Lean.Parser.Tactic.simpLemma,* "]" ft:term : ta
   · intro h hz
     simp only [Hty1, Hte1, $args,*] at h hz
     all_goals first | exact Hstz hz | exact absurd (by tyd) h | exact Hmterm hz | trivial
-  · intro h1 h2 h3 h5 h4; simp only [Hty1, Hfr1, Hto1, $args,*] at h1 h2 h3 h4 h5 ⊢
+  · intro h1 hp h2 h3 h5 h4; simp only [Hty1, Hfr1, Hto1, $args,*] at h1 hp h2 h3 h4 h5 ⊢
     all_goals exact $ft
   -- (2026-10-22, D38a) a `MsgApp`'s shape, the caller's (`send` stamps only `From`, `Term`)
   · intro h
@@ -103,7 +103,7 @@ local macro "sent_tac " "[" args:Lean.Parser.Tactic.simpLemma,* "]" ft:term : ta
   · rintro (h | h) <;> simp only at h ⊢ <;> try rw [Hfr1]
     all_goals first
       | rfl
-      | exact Hsrc (by rw [← Hty1, h]; tyne) (by rw [← Hty1, h]; tyne)
+      | exact Hsrc (by rw [← Hty1, h]; tyne) (by rw [← Hty1, h]; tyne) (by rw [← Hty1, h]; tyne)
   · intro h; simp only [Hty1, $args,*] at h; exact absurd h (by tyd)
   -- (2026-11-12, implementation step 3) at a traced node of a described type (the premise)
   · intro htr
@@ -424,13 +424,15 @@ theorem raft.send.wp_proof
   -- (2026-10-22, D38a) a `MsgApp`'s shape, the caller's: `send` stamps only `From` and `Term`
   have Hsh1 : m1.Type' = MsgApp → AppShape ⟨m1, ents, sn, ctx, rs⟩ := by
     intro h; rw [Hty1] at h; have := Hsh h; subst Hm1; exact this
-  have Hsrc : m.Type' ≠ MsgReadIndex → m.Type' ≠ MsgTransferLeader → src = id := by
-    intro Hne Hne2
-    rcases Hfrom with Hf | Hf | Hf | Hf
+  have Hsrc : m.Type' ≠ MsgReadIndex → m.Type' ≠ MsgTransferLeader → m.Type' ≠ MsgProp →
+      src = id := by
+    intro Hne Hne2 Hne3
+    rcases Hfrom with Hf | Hf | Hf | Hf | Hf
     · rw [Hsrc_eq, ite_eq_left Hf]
     · rw [Hsrc_eq, Hf]; split <;> simp_all
     · exact absurd Hf Hne
     · exact absurd Hf Hne2
+    · exact absurd Hf Hne3
   unfold SendOk at Hok
   rcases Hok with ⟨ty, Hvoty, Hty, Hmterm, Hself, Hself2, Htc, rfl⟩ |
     ⟨ty, Hlty, Hty, Hmterm, Hself, Hstz, rfl⟩ |
@@ -440,6 +442,7 @@ theorem raft.send.wp_proof
   · -- (a) a vote message: `Term` is kept. A request goes onto `r.msgs`, a response onto
     -- `r.msgsAfterAppend`.
     have Hs := Hsrc (by rcases Hvoty with h | h | h | h <;> rw [h] <;> tyne)
+      (by rcases Hvoty with h | h | h | h <;> rw [h] <;> tyne)
       (by rcases Hvoty with h | h | h | h <;> rw [h] <;> tyne)
     subst Hs
     have Hot : OutTermOk s.term s.gh.tc m1 := by rw [OutTermOk, Hte1]; exact Htc
@@ -506,6 +509,7 @@ theorem raft.send.wp_proof
     -- response, so onto `r.msgs` after the self-address check.
     have Hs := Hsrc (by rcases Hlty with h | h | h | h <;> rw [h] <;> tyne)
       (by rcases Hlty with h | h | h | h <;> rw [h] <;> tyne)
+      (by rcases Hlty with h | h | h | h <;> rw [h] <;> tyne)
     subst Hs
     have Hns : ty ≠ .snap := by
       rintro rfl; rcases Hlty with h | h | h | h <;> rw [h] at Hty <;> exact absurd Hty (by decide)
@@ -537,7 +541,7 @@ theorem raft.send.wp_proof
     subst Hm1; rfl
   · -- (c') `MsgSnap`: (b)'s path through the body; the abstract message is the
     -- snapshot's, `absSnapFrom`, at the message's snapshot `sv`.
-    have Hs := Hsrc (by rw [HSnap]; tyne) (by rw [HSnap]; tyne)
+    have Hs := Hsrc (by rw [HSnap]; tyne) (by rw [HSnap]; tyne) (by rw [HSnap]; tyne)
     subst Hs
     obtain ⟨sv, rfl, rfl⟩ := Hsn HSnap
     getters [HSnap, Hmterm, Hself]
@@ -593,9 +597,9 @@ theorem raft.send.wp_proof
       · rcases Htt with h' | h'
         · exact Htn h' hz
         · exact h (.inr (.inr h'))
-      · intro _ _ _ hTL _
+      · intro _ _ _ _ hTL _
         rcases Htt with h' | h'
-        · rw [Hfr1, Hsrc (by rw [h']; tyd) (by rw [h']; tyd)]
+        · rw [Hfr1, Hsrc (by rw [h']; tyd) (by rw [h']; tyd) (by rw [h']; tyd)]
           exact fun e => Hself e.symm
         · exact absurd h' hTL
       · rcases Htt with h' | h' <;> rw [h'] at h <;> exact absurd h (by tyd)
@@ -607,7 +611,7 @@ theorem raft.send.wp_proof
       -- (antithesis parity B1, Q3) `XQOk`: a `MsgTimeoutNow` from the node (`From` unset), at its
       -- term (`Htn`); not self-addressed (`Hself`); at the node's term (stamped)
       · simp only [Hty1] at h
-        rw [Hfr1, Hsrc (by rw [h]; tyd) (by rw [h]; tyd)]
+        rw [Hfr1, Hsrc (by rw [h]; tyd) (by rw [h]; tyd) (by rw [h]; tyd)]
       · simp only [Hty1] at h ⊢
         exact Htn h
       · simp only [Hto1]; exact Hself
@@ -633,7 +637,7 @@ theorem raft.send.wp_proof
     rfl
   · -- (d) `MsgAppResp`: stamped, and a response, so onto `r.msgsAfterAppend`; it may
     -- be self-addressed (`appendEntry` does exactly that).
-    have Hs := Hsrc (by rw [HAR]; tyne) (by rw [HAR]; tyne)
+    have Hs := Hsrc (by rw [HAR]; tyne) (by rw [HAR]; tyne) (by rw [HAR]; tyne)
     subst Hs
     getters [HAR, Hmterm]
     send_tail ownRaftPhysC_msgsAA
@@ -655,9 +659,8 @@ theorem raft.send.wp_proof
     send_hook (fun t evt ht _ => ⟨_, List.mem_singleton_self _, fun tm => by obtain rfl : t = .appResp := Option.some.inj (ht.symm.trans (by first | rfl | (rw [HAR]; rfl))); apply msgEvOf_absMsg_from <;> stamp_tac⟩)
     iapply ownRaftPhysC_eq _ _ _ _ ?_ $$ Hphys
     subst Hm1; rfl
-  · -- (e) a forwarded proposal: `Term` stays zero; not a response
-    have Hs := Hsrc (by rw [HProp]; tyne) (by rw [HProp]; tyne)
-    subst Hs
+  · -- (e) a forwarded proposal: `Term` stays zero; not a response; (2026-11-28, #44) from `src`,
+    -- as a read-index request
     getters [HProp, Hmterm, Hself]
     send_tail ownRaftPhysC_msgs
     ihave Hphys := Hback $$ %q' %ml %_ %(some (absMsg .propose m1 ents ctx)) Hf Hq Hq_cap Hm [] [] [] [] [] []
@@ -666,7 +669,11 @@ theorem raft.send.wp_proof
     · ipureintro
       exact .inl (by first | exact Int.le_refl _ | (rw [Hte1, Hmterm]; word))
     · ipureintro; exact fun _ => absMsg_noSnap (by decide) _ _ _
-    · sent_tac [HProp, Hmterm] (fun h => Hself h.symm)
+    · have Hsrc0 : src ≠ W64 0 := by
+        rw [Hsrc_eq]; split
+        · exact Hidnz
+        · assumption
+      sent_tac [HProp, Hmterm] (absurd rfl hp)
     · ipureintro
       refine ⟨by simpa [Hto1] using Hself, ?_⟩
       simp only [Hty1]
@@ -674,7 +681,7 @@ theorem raft.send.wp_proof
     · iapply tsSrc_ne; simp only [Hty1, HProp]; tyne
     send_hook (fun t evt ht hev => by obtain rfl : t = .propose := Option.some.inj (ht.symm.trans (by first | rfl | (rw [HProp]; rfl))); simp [sendEvt] at hev)
     iapply ownRaftPhysC_eq _ _ _ _ ?_ $$ Hphys
-    subst Hm1; simp only [sendMsgs, absMsg, Hmterm]; rfl
+    subst Hm1 Hsrc_eq; simp only [sendMsgs, absMsg, Hmterm]; rfl
   · -- (e') a forwarded `MsgReadIndex` (2026-10-12): as a proposal, from `src`
     getters [HRI, Hmterm, Hself]
     send_tail ownRaftPhysC_msgs
