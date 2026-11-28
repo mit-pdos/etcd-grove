@@ -1,0 +1,7 @@
+{"pr": 22269, "outcome": "proved", "branch": "pr-nocrash/etcd-22269", "fork_branch": "pr-22269-nocrash-goose-lean",
+ "start_utc": "2026-11-28T02:08:17Z", "end_utc": "2026-11-28T02:44:00Z", "vm_builds": 3, "vm_build_seconds": 1937,
+ "lean_files_changed": 1, "lean_lines_added": 13, "lean_lines_removed": 0, "go_conflicts": 0,
+ "theorem_axioms_unchanged": true, "new_axioms": [], "spec_changes": [],
+ "functions_reproved": ["mvcc.watchableStore.syncWatchersLoop"],
+ "axioms_rereviewed": ["etcd_dist.Watch_dist.wp_proof: still true (only the resync delay's input is clamped to >= 1ns)", "etcd_dist.authd.WatchOn_dist.wp_proof: still true (same)"],
+ "summary": "The PR clamps syncWatchersLoop's syncDuration to max(time.Since(st), 1ns). syncWatchersLoop is verified (the precomputed diff missed it); its proof needed one step over the builtin max at time.Duration (a private 6-line lemma plus one wp_apply). No spec change, no new axiom; full build and etcd-dist TCB check green, statement unchanged."}

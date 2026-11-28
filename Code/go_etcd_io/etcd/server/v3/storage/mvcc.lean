@@ -7157,8 +7157,10 @@ noncomputable def watchableStore.syncWatchersLoop.impl [GooseExts] [GoGlobalCont
   (Let "unsyncedWatchers" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "st"))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "st"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0")))
+  (Let "$a1" (Val #(W64 1))
+  (App (App (App (Val (GoInstruction (FuncResolve go.max [_root_.Perennial.time.Duration.ty, _root_.Perennial.time.Duration.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "syncDuration" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -7221,7 +7223,7 @@ noncomputable def watchableStore.syncWatchersLoop.impl [GooseExts] [GoGlobalCont
     non-positive interval, and syncDuration can be zero on platforms whose
     monotonic clock resolution is coarser than a sync pass takes.
 
-    go: watchable_store.go:260:6 -/
+    go: watchable_store.go:263:6 -/
 noncomputable def resyncDelay.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "syncDuration"
   (Lam "lastUnsyncedWatchers"
@@ -7252,7 +7254,7 @@ noncomputable def resyncDelay.impl [GooseExts] [GoGlobalContext] : val :=
 /-- syncVictimsLoop tries to write precomputed watcher responses to
     watchers that had a blocked watcher channel
 
-    go: watchable_store.go:270:26 -/
+    go: watchable_store.go:273:26 -/
 noncomputable def watchableStore.syncVictimsLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -7314,7 +7316,7 @@ noncomputable def watchableStore.syncVictimsLoop.impl [GooseExts] [GoGlobalConte
 
 /-- moveVictims tries to update watches with already pending event data
 
-    go: watchable_store.go:296:26 -/
+    go: watchable_store.go:299:26 -/
 noncomputable def watchableStore.moveVictims.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -7481,7 +7483,7 @@ noncomputable def watchableStore.moveVictims.impl [GooseExts] [GoGlobalContext] 
      3. use minimum revision to get all key-value pairs and send those events to watchers
      4. remove synced watchers in set from unsynced group and move to synced group
 
-    go: watchable_store.go:358:26 -/
+    go: watchable_store.go:361:26 -/
 noncomputable def watchableStore.syncWatchers.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -7687,7 +7689,7 @@ noncomputable def watchableStore.syncWatchers.impl [GooseExts] [GoGlobalContext]
 
 /-- rangeEvents returns events in range [minRev, maxRev).
 
-    go: watchable_store.go:430:6 -/
+    go: watchable_store.go:433:6 -/
 noncomputable def rangeEvents.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "b"
@@ -7787,7 +7789,7 @@ noncomputable def rangeEvents.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- kvsToEvents gets all events for the watchers from all key-value pairs
 
-    go: watchable_store.go:457:6 -/
+    go: watchable_store.go:460:6 -/
 noncomputable def kvsToEvents.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "c"
@@ -7878,7 +7880,7 @@ noncomputable def kvsToEvents.impl [GooseExts] [GoGlobalContext] : val :=
 /-- notify notifies the fact that given event at the given rev just happened to
     watchers that watch on the key of the event.
 
-    go: watchable_store.go:481:26 -/
+    go: watchable_store.go:484:26 -/
 noncomputable def watchableStore.notify.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "rev"
@@ -7950,7 +7952,7 @@ noncomputable def watchableStore.notify.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore watcherBatch.ty))) (Pair (Var "victim") (Var "$r0")))))))))))
   (Val #())))))
 
-/-- go: watchable_store.go:507:26 -/
+/-- go: watchable_store.go:510:26 -/
 noncomputable def watchableStore.addVictim.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "victim"
@@ -7978,7 +7980,7 @@ noncomputable def watchableStore.addVictim.impl [GooseExts] [GoGlobalContext] : 
   (Val #())))))))
   (Val #()))))
 
-/-- go: watchable_store.go:518:26 -/
+/-- go: watchable_store.go:521:26 -/
 noncomputable def watchableStore.rev.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -7993,7 +7995,7 @@ noncomputable def watchableStore.rev.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0"))))))
 
-/-- go: watchable_store.go:520:26 -/
+/-- go: watchable_store.go:523:26 -/
 noncomputable def watchableStore.progress.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "w"
@@ -8008,7 +8010,7 @@ noncomputable def watchableStore.progress.impl [GooseExts] [GoGlobalContext] : v
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType watchableStore.ty) go!"progressIfSync"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchableStore.ty)))) (Var "s"))) (Var "$a0")) (Var "$a1"))))))))
   (Val #()))))
 
-/-- go: watchable_store.go:524:26 -/
+/-- go: watchable_store.go:527:26 -/
 noncomputable def watchableStore.progressAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "watchers"
@@ -8026,7 +8028,7 @@ noncomputable def watchableStore.progressAll.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: watchable_store.go:528:26 -/
+/-- go: watchable_store.go:531:26 -/
 noncomputable def watchableStore.progressIfSync.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "watchers"
@@ -8127,7 +8129,7 @@ noncomputable def watchableStore.progressIfSync.impl [GooseExts] [GoGlobalContex
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef watchableStore.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchableStore.ty)))) (Var "s")))) (Val #())))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: watchable_store.go:588:19 -/
+/-- go: watchable_store.go:591:19 -/
 noncomputable def watcher.send.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "wr"

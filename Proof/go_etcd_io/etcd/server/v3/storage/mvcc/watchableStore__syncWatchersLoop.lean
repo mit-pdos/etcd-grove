@@ -30,6 +30,18 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
+/-- The builtin `max` of two `time.Duration`s (etcd-io/etcd#22269's
+`max(time.Since(st), time.Nanosecond)`): returns (the loop needs nothing of its value, since
+`resyncDelay` returns a positive delay for any argument). -/
+private theorem wp_max_duration (x y : w64) :
+    {{ (True : IProp GF) }}
+      (App (App (Val #(functions go.max [time.Duration.ty, time.Duration.ty])) (Val #x)) (Val #y))
+    {{ (m : w64), RET #m; True }} := by
+  wp_start
+  wp_if_destruct
+  · iapply HΦ; itrivial
+  · iapply HΦ; itrivial
+
 theorem mvcc.watchableStore.syncWatchersLoop.wp_proof
     (hNew : time.NewTicker.spec (GF := GF) (hG := hG))
     (hStop : time.Ticker.Stop.spec (GF := GF) (hG := hG))
@@ -94,6 +106,7 @@ theorem mvcc.watchableStore.syncWatchersLoop.wp_proof
     wp_join_done
   wp_apply +noauto time.wp_Since as %d -
   wp_auto_lc 2
+  wp_apply wp_max_duration as %m -
   wp_apply hDelay as %r %Hr
   wp_apply hReset $$ [$Ht]
   · ipureintro; exact Hr.2
