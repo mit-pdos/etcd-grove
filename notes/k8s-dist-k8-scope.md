@@ -1309,6 +1309,7 @@ of one) with `h : kvGetFuture.law` a hypothesis of the construction; not written
 `Laws.kvGet`; the dist `K` (`EtcdClientDist.lean`, linking) over `kvGetFuture.law`, waiting on GAP-1's packet
 for the law's discharge.
 
-**Build of record**: see the commit after this note (fk-lean1, the cone of the new files and of
-`Client__List.lean`'s 16 importers). `etc/tier-check.py --check`: ok. No top-level statement, axiom, trusted
+**Build of record**: `f850463cdc` (the Lean of this session), fk-lean1, exit 0: the leaves of the new files and of
+`Client__List.lean`'s 16 importers (k8s `all.TopLevelRobustness`, `compactor`/`etcd3`/`storage.etcd3` `Results`,
+`KvLinked`). `etc/tier-check.py --check`: ok. No top-level statement, axiom, trusted
 text or `sorry` changed.
