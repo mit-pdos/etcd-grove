@@ -20,6 +20,7 @@ lit-mode bridge ^Proof/go_etcd_io/etcd/client/v3/KVServiceOn\.lean::etcdRangeSpe
 match-mode flag ::(hdrBoundM|infoBoundM|infoBoundTM|authnArM|authnAnsM|pubAfterM|appliedPubM|kvTieM|authFloorAt)::
 lit-mode flag ::(hdrBoundM|infoBoundM|pubAfterM|kvTieM)(\s*\(\w+\s*:=\s*\w+\))* (true|false)$
 
+match-mode model ::reqWaitRM::  # (etcd#21401 pr-nocrash follow-up 4) the registration condition: with auth on, a family's registration too (Authenticate's rounds); off, reqWaitR (rfl)
 match-mode model ::(kvAppliedM|entryOkM|kvNameTiesM|kvRunM|srvImageM|kvInvM|kvStM|srvKVCoreM|logShapeM|kvModelM|kvCertInvM|resultΨM|modelOutM|adminTieM|adminDoneM|reqPropOkM|putPermitM|deletePermitM|authHistTie|kvLogsPubM|kvNxM|leaseGrantPermitM|leaseRevokePermitM|leaseGrantResM|leaseRevokeResM)::
 
 # the resource rows and the mode-level vocabulary still over `on`/`M` (stage 3: over the slot,
@@ -85,6 +86,12 @@ lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/AppliedOn\.lean::  
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap\.lean::  # 1
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyNormalOn\.lean::  # 2
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/AuthnOn\.lean::  # 2
+lit-mode unmoved ^Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnceFam\.lean::  # (etcd#21401 pr-nocrash follow-up 4) a round of Authenticate's family, at auth on only as Authenticate's spec (C1's A4)
+lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnceFam\.lean::  # (etcd#21401 pr-nocrash follow-up 4) its proof, at auth on
+lit-mode unmoved ^Spec/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__raftRequestFam\.lean::  # (etcd#21401 pr-nocrash follow-up 4) a round of Authenticate's family, at auth on only as Authenticate's spec
+lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__raftRequestFam\.lean::  # (etcd#21401 pr-nocrash follow-up 4) its proof, at auth on
+lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/AuthnFam\.lean::  # (etcd#21401 pr-nocrash follow-up 4) a round of Authenticate's loop at auth on, as AuthnOn's
+lit-mode unmoved ^Proof/github_com/mit_pdos/etcd_grove/examples/lib/cluster3/StartMember\.lean::StartMember\.wp_proof::  # (etcd#21401 pr-nocrash follow-up 3) the request-id generator from the auth-off request view (isServerReqM_split), as etcdstart.Serve's
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Authenticate\.lean::  # 1
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Range\.lean::  # 1
 lit-mode unmoved ^Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Txn\.lean::  # 2
