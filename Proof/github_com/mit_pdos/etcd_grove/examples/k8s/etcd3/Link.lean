@@ -31,6 +31,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj__SetAn
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj__SetResourceVersion
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.PastRead
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.PinnedRead
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Record
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.SeededAt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded__Floor
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded__NewCache
@@ -881,6 +882,26 @@ theorem wp_PinnedRead :
     EtcdGrove.k8s_etcd3.PinnedRead.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.PinnedRead.wp_proof
 
+theorem wp_lastObj :
+    EtcdGrove.k8s_etcd3.lastObj.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.lastObj.wp_proof
+
+theorem cache.wp_putW :
+    EtcdGrove.k8s_etcd3.cache.putW.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.cache.putW.wp_proof
+
+theorem wp_objOf :
+    EtcdGrove.k8s_etcd3.objOf.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.objOf.wp_proof
+
+theorem cache.wp_put :
+    EtcdGrove.k8s_etcd3.cache.put.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.cache.put.wp_proof
+
+theorem wp_Record :
+    EtcdGrove.k8s_etcd3.Record.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.Record.wp_proof wp_decodeWEvents wp_lastObj cache.wp_putW wp_objOf cache.wp_put
+
 theorem wp_SeededAt :
     EtcdGrove.k8s_etcd3.SeededAt.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.SeededAt.wp_proof wp_splitKey wp_setItem
@@ -1169,14 +1190,6 @@ theorem cache.wp_getW :
     EtcdGrove.k8s_etcd3.cache.getW.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.cache.getW.wp_proof
 
-theorem cache.wp_put :
-    EtcdGrove.k8s_etcd3.cache.put.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.cache.put.wp_proof
-
-theorem cache.wp_putW :
-    EtcdGrove.k8s_etcd3.cache.putW.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.cache.putW.wp_proof
-
 theorem wp_closure :
     EtcdGrove.k8s_etcd3.closure.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.closure.wp_proof wp_addConfig wp_mstep wp_removeAt wp_advance
@@ -1217,17 +1230,9 @@ theorem wp_call :
     EtcdGrove.k8s_etcd3.call.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.call.wp_proof wp_errOut wp_objOut wp_storeKey wp_splitKey wp_preconditions wp_validateFor wp_cachedObj wp_tryUpdateFor k8s.store.wp_Create k8s.store.wp_Delete k8s.store.wp_GuaranteedUpdate k8s.store.wp_Get wp_listOptions wp_listOut k8s.store.wp_GetList k8s.storage.SelectionPredicate.wp_Matches k8s.storage.SelectionPredicate.wp_Empty labelSel.wp_Matches labelSel.wp_Empty fieldSel.wp_Matches fieldSel.wp_Empty wp_getAttrs apimeta.wp_GetItemsPtr reflect.wp_MakeSlice reflect.wp_Copy reflect.wp_Append decoder.wp_DecodeListItem versioner.wp_UpdateList
 
-theorem wp_objOf :
-    EtcdGrove.k8s_etcd3.objOf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.objOf.wp_proof
-
 theorem wp_watchEvents :
     EtcdGrove.k8s_etcd3.watchEvents.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.watchEvents.wp_proof k8s.store.wp_Watch wp_watchOptions wp_consume k8s.storage.SelectionPredicate.wp_Matches k8s.storage.SelectionPredicate.wp_Empty labelSel.wp_Matches labelSel.wp_Empty fieldSel.wp_Matches fieldSel.wp_Empty wp_getAttrs
-
-theorem wp_lastObj :
-    EtcdGrove.k8s_etcd3.lastObj.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.lastObj.wp_proof
 
 theorem wp_runWatch :
     EtcdGrove.k8s_etcd3.runWatch.spec (GF := GF) (hG := hG) :=

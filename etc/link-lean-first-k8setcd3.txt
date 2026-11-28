@@ -185,6 +185,7 @@ cache__getW:
 cache__putW:
 objOf:
 etcd3_Apply: etcd3_call cache__put objOf runWatch cache__putW
+Record: decodeWEvents lastObj cache__putW objOf cache__put
 workloadKeys:
 workloadVals:
 pick:
