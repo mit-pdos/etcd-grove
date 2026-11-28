@@ -386,7 +386,7 @@ theorem watchChan.syncPaginated.wp_proof
       have hst' : kStartOk m σ σ.rev := by
         unfold kStartOk; rw [if_pos hf]; exact ⟨rfl, by omega⟩
       have hwh' : ∀ v ∈ (σ.at σ.rev).kvs, 0 < uint.nat v.modRev ∧ uint.nat v.modRev ≤ σ.rev ∧
-          (kp <+: v.key → v.key.length < opKeyMax) := fun v hv =>
+          (pk <+: v.key → v.key.length < opKeyMax) := fun v hv =>
         ⟨(hwh σ.rev (Nat.le_refl _) v hv).2.1, (hwh σ.rev (Nat.le_refl _) v hv).2.2,
           (hks σ.rev (Nat.le_refl _)).2 v hv⟩
       cases recur
