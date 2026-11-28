@@ -39,7 +39,7 @@ open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output Obj item)
 open go_etcd_io.etcd.server.v3.etcdserver
 
 section pure
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics]
 
 /-- A list's answer reads a state only up to its leases. -/
 theorem lOut_sameL (x : Input) {σc σ : KVState} (hs : SameL σc σ) : lOut x σc = lOut x σ := by
@@ -49,14 +49,14 @@ theorem lOut_sameL (x : Input) {σc σ : KVState} (hs : SameL σc σ) : lOut x �
 theorem listCommitOk_sameL (x : Input) (tl : Bool) (R : w64) {σc σ : KVState} (hs : SameL σc σ) :
     listCommitOk x tl R σ → listCommitOk x tl R σc := by
   unfold listCommitOk
-  rw [lOut_sameL x hs, hs.kvs_rev.2]
+  rw [lOut_sameL x hs, (at_congr hs.1 hs.2.1 hs.2.2).1]
   exact id
 
 end pure
 
 section defs
 
-variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [GooseExts] [GooseSemantics]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
