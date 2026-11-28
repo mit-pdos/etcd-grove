@@ -39,7 +39,7 @@ open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output Obj item)
 open go_etcd_io.etcd.server.v3.etcdserver
 
 section pure
-variable [GooseExts] [GooseSemantics]
+variable [GooseExts] [GooseSemantics] [GooseInterp]
 
 /-- A list's answer reads a state only up to its leases. -/
 theorem lOut_sameL (x : Input) {σc σ : KVState} (hs : SameL σc σ) : lOut x σc = lOut x σ := by
