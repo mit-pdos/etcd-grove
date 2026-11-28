@@ -37,7 +37,7 @@ variable [GooseExts]
 def plainIO (p : Input × Output) : Input × Output := (p.1, plainOut p.2)
 
 /-- `OpAnchors` asks only memberships: more anchors keep it. -/
-theorem opAnchors_mono {A B : List Nat} (hAB : ∀ a ∈ A, a ∈ B) {x : Input} {y : Output}
+private theorem opAnchors_mono {A B : List Nat} (hAB : ∀ a ∈ A, a ∈ B) {x : Input} {y : Output}
     (h : OpAnchors A x y) : OpAnchors B x y := by
   obtain ⟨h1, h2, h3, h4⟩ := h
   refine ⟨fun hc r hr => hAB _ (h1 hc r hr), fun r hp hr => hAB _ (h2 r hp hr),
