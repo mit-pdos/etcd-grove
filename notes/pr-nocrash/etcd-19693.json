@@ -1,0 +1,34 @@
+{
+  "pr": 19693,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-19693",
+  "fork_branch": "pr-19693-nocrash-goose-lean",
+  "start_utc": "2026-11-28T00:04:39Z",
+  "end_utc": "2026-11-28T00:55:00Z",
+  "vm_builds": 14,
+  "vm_build_seconds": 1928,
+  "lean_files_changed": 33,
+  "lean_lines_added": 242,
+  "lean_lines_removed": 223,
+  "go_conflicts": 32,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "bootstrap.wp_proof_dist: still true (first-start path unchanged; only struct fields differ, not named by the axiom)",
+    "etcd_dist.NewServer_dist.wp_proof: still true (NewServer.wp_proofG re-proved over the new code)",
+    "membership.* / schema.* / storage.OpenBackend: described code unchanged after the merge"
+  ],
+  "functions_reproved": [
+    "wal.Open", "wal.OpenForRead", "wal.openAtPosition (was openAtIndex)", "wal.selectWALFiles (+specAbsent)",
+    "WAL.reopenAtRecord", "WAL.ReadAll", "WAL.CloseOpening", "bootstrapBackend", "bootstrapNewWAL",
+    "bootstrapStorage", "bootstrapRaft", "bootstrapRaftFromCluster", "bootstrappedWAL.MemoryStorage (fresh and restart)",
+    "bootstrappedCluster.Finalize", "bootstrap", "WAL tester restartRead"
+  ],
+  "spec_changes": [
+    "wal.Open/OpenForRead/openAtPosition/selectWALFiles(+Absent)/reopenAtRecord: start position by value (walPos s) instead of *walpb.Snapshot with walSnapIdTerm",
+    "bootstrapBackend: no haveWAL argument, no snapshot field",
+    "bootstrapNewWAL/bootstrapStorage/bootstrapRaft/bootstrapRaftFromCluster/MemoryStorage.specFresh: confstate' = null for snapshot' = null",
+    "bootstrappedWAL.MemoryStorage (restart): takes ownCSM of confstate and pos = base instead of snapArg of snapshot"
+  ],
+  "summary": "PR's membership/applySnapshot changes were already in the fork (no-op); the WAL Position API and the bootstrap struct changes re-proved; full build, etcd-dist TCB check and statement diff pass with no new axiom."
+}
