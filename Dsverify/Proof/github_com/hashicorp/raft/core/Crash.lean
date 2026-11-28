@@ -72,13 +72,13 @@ def durCore (X : SrvDur) : IProp GF :=
     termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
     ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗ ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗
     ghostVar rc.dur.tv (1 : Qp).half X.s.term ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
-    ⌜logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+    ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1 ∧ (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
       (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
       ((∀ d, X.dp = some d → X.c < d.x) ∧ ((X.tp = none ∨ X.dp = none) ∧
         (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st))))⌝ ∗
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗ ghostVar rc.dur.pend (1 : Qp).half X.pend ∗
-    tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ monoNatAuthOwn rc.dur.lat 1 (latIdxD X.lat) ∗
+    tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ latLoAuth rc X.lat X.lo ∗
     bootPinF rc X.lat X.pend X.dp)
 
 /-- (R2) **The rest of `durBody`**: the stores' client authorities and what raft keeps about the
@@ -136,6 +136,10 @@ instance crash_latApplF_timeless (rc : RCtx GF) (lat : SnapLatest) (pend : Optio
 instance crash_bootPinF_timeless (rc : RCtx GF) (lat : SnapLatest) (pend : Option (Nat × Nat × GoString))
     (dp : Option DiscPend) : Timeless (bootPinF rc lat pend dp) := by
   unfold bootPinF; infer_instance
+
+instance crash_latLoAuth_timeless (rc : RCtx GF) (lat : SnapLatest) (lo : Nat) :
+    Timeless (latLoAuth rc lat lo) := by
+  unfold latLoAuth; infer_instance
 
 instance durCore_timeless (X : SrvDur) : Timeless (durCore γ rc i X) := by
   unfold durCore; infer_instance
@@ -278,7 +282,7 @@ def srvVacant (X : SrvDur) : IProp GF :=
   iprop(srvOwn γ i X.s ∗ durView γ i (1 : Qp).half X.s.dur.1 ∗ logCouple γ i X.s.log ∗
     termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
     rc.ownL X.A ∗ rc.ownS X.D ∗ rc.ownSS X.lat ∗
-    ⌜logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+    ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1 ∧ uint.nat X.A.staged ≤ X.s.dur.1 ∧ X.pend = none ∧
       (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
         (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
@@ -297,7 +301,8 @@ def durNamesOwn (dn : DurNames) : IProp GF :=
     (∃ c : Nat, ghostVar dn.cv 1 c) ∗ monoNatAuthOwn dn.applied 1 0 ∗ monoNatAuthOwn dn.comp 1 0 ∗
     ghostVar dn.pend 1 (none : Option (Nat × Nat × GoString)) ∗ ghostVar dn.tok 1 () ∗
     ghostVar dn.pw 1 (none : Option Pend) ∗
-    (∃ b : Option (LogAbs × SnapLatest), dghostVar dn.boot (DFrac.own 1) b) ∗ monoNatAuthOwn dn.lat 1 0)
+    (∃ b : Option (LogAbs × SnapLatest), dghostVar dn.boot (DFrac.own 1) b) ∗ monoNatAuthOwn dn.lat 1 0 ∗
+    monoNatAuthOwn dn.lo 1 0)
 
 theorem latestOk_snapP (rc0 rc1 : RCtx GF) (lat : SnapLatest) (h : rc1.snapP = rc0.snapP) :
     latestOk γ rc1 lat = latestOk γ rc0 lat := by
@@ -323,8 +328,9 @@ theorem durNames_alloc : ⊢ |==> ∃ dn : DurNames, durNamesOwn (GF := GF) dn :
   imod (ghostVar_alloc (none : Option Pend)) with ⟨%gpw, Hpw⟩
   imod (dghostVar_alloc (none : Option (LogAbs × SnapLatest))) with ⟨%gboot, Hboot⟩
   imod (mono_nat_own_alloc 0) with ⟨%glat, Hla, -⟩
+  imod (mono_nat_own_alloc 0) with ⟨%glo, Hlo, -⟩
   imodintro
-  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩
+  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat, glo⟩
   unfold durNamesOwn
   dsimp only
   iframe
@@ -350,7 +356,7 @@ theorem raft_arm_at {E : CoPset} (rc0 : RCtx GF) (dn : DurNames) (X : SrvDur) :
   icases Hv with ⟨Ho, Hdv, Hlc, Htc, Hcc, HL, HS, HSS, %Hp, Hlat, Htp, Hdp⟩
   obtain ⟨hlo, hlc, hvm, htd, hci, hstg, hpend, hdpl⟩ := Hp
   unfold durNamesOwn
-  icases Hdn with ⟨⟨%v1, Hsv⟩, ⟨%v2, Hst⟩, ⟨%v3, Htv⟩, ⟨%v4, Hcv⟩, Hap, Hcomp, Hpend, Htok, Hpw, ⟨%v5, Hboot⟩, Hla⟩
+  icases Hdn with ⟨⟨%v1, Hsv⟩, ⟨%v2, Hst⟩, ⟨%v3, Htv⟩, ⟨%v4, Hcv⟩, Hap, Hcomp, Hpend, Htok, Hpw, ⟨%v5, Hboot⟩, Hla, Hlo0⟩
   imod (ghostVar_update (X.s, X.tp, X.dp) dn.sv v1) $$ Hsv with Hsv
   imod (ghostVar_update (X.D, X.A.staged) dn.st v2) $$ Hst with Hst
   imod (ghostVar_update X.s.term dn.tv v3) $$ Htv with Htv
@@ -358,6 +364,7 @@ theorem raft_arm_at {E : CoPset} (rc0 : RCtx GF) (dn : DurNames) (X : SrvDur) :
   imod (mono_nat_own_update (γ := dn.comp) X.c (Nat.zero_le _)) $$ Hcomp with ⟨Hcomp, -⟩
   imod (dghostVar_update (some (X.A, X.lat)) dn.boot v5) $$ Hboot with Hboot
   imod (mono_nat_own_update (γ := dn.lat) (latIdxD X.lat) (Nat.zero_le _)) $$ Hla with ⟨Hla, -⟩
+  imod (mono_nat_own_update (γ := dn.lo) X.lo (Nat.zero_le _)) $$ Hlo0 with ⟨Hlo0, -⟩
   ihave ⟨Hsv1, Hsv2⟩ := (ghostVar_split_half dn.sv 1 (X.s, X.tp, X.dp)).1 $$ Hsv
   ihave ⟨Hcomp1, Hcomp2⟩ := ((monoNatAuthOwn_fractional (GF := GF) dn.comp X.c).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hcomp]
   · rw [Qp.half_add_half]; iexact Hcomp
@@ -392,13 +399,13 @@ theorem raft_arm_at {E : CoPset} (rc0 : RCtx GF) (dn : DurNames) (X : SrvDur) :
       iright; ipureintro; obtain ⟨ℓ, h⟩ := hdpd; exact ⟨_, h⟩
   imod (inv_alloc durN E iprop((∃ X' : SrvDur, durBody γ { rc0 with dur := dn } i X') ∨
       crashed ∗ srvCrashTok { rc0 with dur := dn }))
-    $$ [Ho Hdv Hlc Htc Hcc HL HS HSS Hlat Htp Hdp Hsv1 Hst1 Htv1 Hcv1 Hpend1 Hb1 Hcomp1 Hla] with #Hinv
+    $$ [Ho Hdv Hlc Htc Hcc HL HS HSS Hlat Htp Hdp Hsv1 Hst1 Htv1 Hcv1 Hpend1 Hb1 Hcomp1 Hla Hlo0] with #Hinv
   · inext
     ileft
     iexists X
     iunfold durBody
     rw [hpend]
-    unfold bootPin
+    unfold bootPin latLoAuth
     dsimp only
     iframe
     iframe #
@@ -440,7 +447,7 @@ couplings (with the dead stores' states `X.A`, `X.D`), `latestDur`, the pending 
 def deadCore (X : SrvDur) : IProp GF :=
   iprop(srvOwn γ i X.s ∗ durView γ i (1 : Qp).half X.s.dur.1 ∗ logCouple γ i X.s.log ∗
     termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
-    ⌜logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+    ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1 ∧ (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
       (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
       ((∀ d, X.dp = some d → X.c < d.x) ∧ ((X.tp = none ∨ X.dp = none) ∧
@@ -498,6 +505,8 @@ theorem raft_crash_auth {E : CoPset} (hE : ↑durN ⊆ E) :
     iexists X
     iunfold durBody at Hb
     icases Hb with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HL, HS, HSS, %Hp, %Hq, -, Hcomp, %Hr, %Hs5, Hlaa, Hlat, Hpend, Htp, Hdp⟩
+    iunfold latLoAuth at Hlaa
+    icases Hlaa with ⟨Hlaa, -⟩
     unfold srvDead deadCore
     iframe
     ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2, Hq, Hr, Hs5⟩

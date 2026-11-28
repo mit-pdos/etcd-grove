@@ -879,7 +879,7 @@ theorem readLog_repl_core (X : SrvDur) (T k : Nat) (e : Entry) (he : ent X.s.log
 /-- (R2) The stored entries are the protocol log's (from `logOk`). -/
 theorem durCore_logOk (X : SrvDur) :
     durCore γ rc i X ⊢ durCore γ rc i X ∗
-      ⌜logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ uint.nat X.A.ci ≤ X.s.dur.1⌝ := by
+      ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ uint.nat X.A.ci ≤ X.s.dur.1⌝ := by
   iintro Hc
   iunfold durCore at Hc
   icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla⟩
@@ -938,7 +938,12 @@ theorem installDiscard_core (X : SrvDur) (s : SState) (d : DiscPend) (A' : LogAb
   ihave %hmono := gprot.durView_lb γ i _ dd.1 s.dur.1 $$ [Hdv Hdl0]
   · iframe #; try iframe
   unfold latLb
+  iunfold latLoAuth at Hla
+  icases Hla with ⟨Hla, Hlo⟩
   ihave %hlat := monoNatLbOwn_valid rc.dur.lat 1 _ d.x $$ Hla Hll
+  imod (mono_nat_own_update (γ := rc.dur.lo) (d.x + 1) (show X.lo ≤ d.x + 1 by have := hdl d rfl; omega)) $$ Hlo with ⟨Hlo, -⟩
+  ihave Hla : latLoAuth rc X.lat (d.x + 1) $$ [Hla Hlo]
+  · iunfold latLoAuth; iframe
   imod (gprot.monoNat_update_halves rc.dur.comp X.c c0 d.x (by omega)) $$ [Hcomp Hcm] with ⟨Hcomp, Hcm, -⟩
   · iframe
   unfold srvVP
@@ -965,9 +970,10 @@ theorem installDiscard_core (X : SrvDur) (s : SState) (d : DiscPend) (A' : LogAb
     refine ⟨?_, by omega, hvm, htd, by rw [hA.2.2]; exact Nat.le_trans hci hmono, ⟨⟨fun d' h => (by cases h), ?_, by have := hlat.2; omega⟩, fun d' h => (by cases h), (by simp), (by simp)⟩⟩
     · unfold logOk
       rw [hA.1]
-      constructor
+      refine ⟨?_, ?_, ?_⟩
       · intro k e h; simp at h
       · intro k h1 h2; omega
+      · intro _ k e h; simp at h
     · intro x st id h; rw [hpe] at h; cases h
   iframe
   iframe #
@@ -1006,6 +1012,114 @@ theorem logWrite_au (f : LogAbs → LogAbs) (R Ψ : IProp GF) :
   iintro HL
   imod Hmask
   imod Hf $$ %X Hc HR with ⟨%X', Hc', %hX', HΨ⟩
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hX'
+  imod Hcl $$ %X' Hc' [HL HS HSS Hlat] with -
+  · iunfold durStores; rw [h1, h2, h3, h4, h5]; inext; iframe
+  iexact HΨ
+
+/-- (hraft_robust lo) With no discard pending, the store's lower bound is at most one above the durable
+prefix: `lo ≤ latIdx + 1`, and the latest snapshot's index is durable (`latestDur`'s `durLb`), or, an
+install pending, its index `x ≤ dur`. -/
+theorem latestDur_lo (L : RLog) (lat : SnapLatest) (pend : Option (Nat × Nat × GoString)) (dp : Option DiscPend)
+    (q : Qp) (d lo : Nat) (hll : lo ≤ latIdxD lat + 1)
+    (hpd : ∀ x st id, pend = some (x, st, id) → (∃ ℓ, dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch L x st ∧ x ≤ d)) :
+    durView γ i q d ∗ latestDur γ rc i lat pend dp ⊢
+      durView γ i q d ∗ latestDur γ rc i lat pend dp ∗ ⌜dp = none → lo ≤ d + 1⌝ := by
+  iintro ⟨Hdv, Hld⟩
+  rcases pend with _ | ⟨x, st, id⟩
+  · rcases lat with _ | ⟨m, b⟩
+    · iframe; ipureintro; intro _; simp only [latIdxD] at hll; omega
+    · unfold latestDur
+      icases Hld with ⟨Hok, (%Hn | ⟨%m', %b', %Hmb, (⟨#Hd, %Hdn⟩ | ⟨#Hsf, %Hdp, Ha⟩)⟩)⟩
+      · cases Hn
+      · simp only [Option.some.injEq, Prod.mk.injEq] at Hmb
+        obtain ⟨rfl, rfl⟩ := Hmb
+        ihave %hle := gprot.durView_lb γ i q d _ $$ [Hdv Hd]
+        · iframe #; try iframe
+        iframe
+        isplitl []
+        · iright; iexists m, b; isplitr; · ipureintro; rfl
+          ileft; iframe #; ipureintro; exact Hdn
+        ipureintro; intro _; simp only [latIdxD] at hll; omega
+      · iframe
+        isplitl [Ha]
+        · iright; iexists m', b'; isplitr; · ipureintro; exact Hmb
+          iright; iframe #; isplitr; · ipureintro; exact Hdp
+          iexact Ha
+        ipureintro; intro h; obtain ⟨ℓ, h'⟩ := Hdp; rw [h] at h'; cases h'
+  · unfold latestDur
+    icases Hld with ⟨Hok, ⟨%m, %b, %a, %Hm, Hsf, Ha⟩⟩
+    iframe
+    isplitl [Hsf Ha]
+    · iexists m, b, a; iframe; ipureintro; exact Hm
+    ipureintro
+    intro h
+    obtain ⟨hl, -, hi, -, -⟩ := Hm
+    rcases hpd x st id rfl with ⟨ℓ, h'⟩ | ⟨-, hx⟩
+    · rw [h] at h'; cases h'
+    · subst hl; simp only [latIdxD] at hll; omega
+
+/-- (hraft_robust lo) `logWrite_au`, the step also told that, with no discard pending, `lo ≤ dur + 1`. -/
+theorem logWrite_au_lo (f : LogAbs → LogAbs) (R Ψ : IProp GF) :
+    srvDurInv γ rc i -∗ R -∗
+      (∀ X : SrvDur, ⌜X.dp = none → X.lo ≤ X.s.dur.1 + 1⌝ -∗ durCore γ rc i X -∗ R -∗
+        |={(⊤ \ ↑storeN) \ ↑durN}=> ∃ X' : SrvDur, durCore γ rc i X' ∗
+        ⌜X'.A = f X.A ∧ X'.D = X.D ∧ X'.lat = X.lat ∧ X'.pend = X.pend ∧ X'.dp = X.dp⌝ ∗ |={⊤ \ ↑storeN}=> Ψ) -∗
+      |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs, rc.ownL A ∗ (rc.ownL (f A) ={∅, ⊤ \ ↑storeN}=∗ Ψ) := by
+  iintro #Hd HR Hf Hnc
+  imod (durOpen γ rc i crash_dur_storeN) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
+  iunfold durStores at Hs
+  icases Hs with ⟨HL, HS, HSS, Hlat⟩
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ (⊤ \ ↑storeN) \ ↑durN from Iris.Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iframe Hnc
+  inext
+  iexists X.A
+  iframe HL
+  iintro HL
+  imod Hmask
+  iunfold durCore at Hc
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hrest⟩
+  ihave ⟨Hdv, Hlat, %hlod⟩ := latestDur_lo γ rc i X.s.log X.lat X.pend X.dp (1 : Qp).half X.s.dur.1 X.lo
+    Hp.2.2.2.2.2.1.2.2 Hp.2.2.2.2.2.1.2.1 $$ [Hdv Hlat]
+  · iframe
+  ihave Hc : durCore γ rc i X $$ [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hrest]
+  · iunfold durCore; iframe; ipureintro; exact Hp
+  imod Hf $$ %X %hlod Hc HR with ⟨%X', Hc', %hX', HΨ⟩
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hX'
+  imod Hcl $$ %X' Hc' [HL HS HSS Hlat] with -
+  · iunfold durStores; rw [h1, h2, h3, h4, h5]; inext; iframe
+  iexact HΨ
+
+/-- (hraft_robust lo) `logDelete_au`, the step also told that, with no discard pending, `lo ≤ dur + 1`. -/
+theorem logDelete_au_lo (mn mx : Nat) (R Ψ : IProp GF) :
+    srvDurInv γ rc i -∗ R -∗
+      (∀ (X : SrvDur) (hi' : w64), ⌜X.dp = none → X.lo ≤ X.s.dur.1 + 1⌝ -∗ durCore γ rc i X -∗ R -∗
+        |={(⊤ \ ↑storeN) \ ↑durN}=> ∃ X' : SrvDur,
+        durCore γ rc i X' ∗
+        ⌜X'.A = X.A.delete mn mx hi' ∧ X'.D = X.D ∧ X'.lat = X.lat ∧ X'.pend = X.pend ∧ X'.dp = X.dp⌝ ∗ |={⊤ \ ↑storeN}=> Ψ) -∗
+      |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs, rc.ownL A ∗
+        (∀ hi' : w64, rc.ownL (A.delete mn mx hi') ={∅, ⊤ \ ↑storeN}=∗ Ψ) := by
+  iintro #Hd HR Hf Hnc
+  imod (durOpen γ rc i crash_dur_storeN) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
+  iunfold durStores at Hs
+  icases Hs with ⟨HL, HS, HSS, Hlat⟩
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ (⊤ \ ↑storeN) \ ↑durN from Iris.Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iframe Hnc
+  inext
+  iexists X.A
+  iframe HL
+  iintro %hi' HL
+  imod Hmask
+  iunfold durCore at Hc
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hrest⟩
+  ihave ⟨Hdv, Hlat, %hlod⟩ := latestDur_lo γ rc i X.s.log X.lat X.pend X.dp (1 : Qp).half X.s.dur.1 X.lo
+    Hp.2.2.2.2.2.1.2.2 Hp.2.2.2.2.2.1.2.1 $$ [Hdv Hlat]
+  · iframe
+  ihave Hc : durCore γ rc i X $$ [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hrest]
+  · iunfold durCore; iframe; ipureintro; exact Hp
+  imod Hf $$ %X %hi' %hlod Hc HR with ⟨%X', Hc', %hX', HΨ⟩
   obtain ⟨h1, h2, h3, h4, h5⟩ := hX'
   imod Hcl $$ %X' Hc' [HL HS HSS Hlat] with -
   · iunfold durStores; rw [h1, h2, h3, h4, h5]; inext; iframe
@@ -1226,12 +1340,20 @@ theorem crash_lookup_ins (m : GMap Nat Entry) (first : Nat) (es : RLog) (k : Nat
       · rw [GMap.lookup_insert_ne m e h2, if_neg (by simp; omega)]
 
 /-- (R2) Appending `es` at the log's end keeps the store's coupling. -/
-theorem logOk_store (A : LogAbs) (L es : RLog) (lo : Nat) (h : logOk A L lo) :
-    logOk (A.store (L.length + 1) es) (L ++ es) lo := by
-  obtain ⟨h1, h2⟩ := h
+theorem logOk_store (fx : Bool) (A : LogAbs) (L es : RLog) (lo : Nat) (h : logOk fx A L lo)
+    (hl : fx = true → lo ≤ L.length + 1) :
+    logOk fx (A.store (L.length + 1) es) (L ++ es) lo := by
+  obtain ⟨h1, h2, h3⟩ := h
   unfold logOk
   rw [LogAbs.store_m]
-  constructor
+  refine ⟨?_, ?_, ?_⟩
+  rotate_left
+  rotate_left
+  · intro hfx k e hk
+    rw [crash_lookup_ins] at hk
+    split at hk
+    · have := hl hfx; omega
+    · exact h3 hfx k e hk
   · intro k e hk
     rw [crash_lookup_ins] at hk
     split at hk
@@ -1280,12 +1402,19 @@ theorem crash_lookup_del (m : GMap Nat Entry) (mn mx k : Nat) :
   · rw [if_neg hr]; cases hc : m !! k <;> simp [Option.filter, hr]
 
 /-- (R2) Deleting the log's tail from `n + 1` keeps the store's coupling with the log's prefix. -/
-theorem logOk_delete (A : LogAbs) (L : RLog) (lo n mx : Nat) (hi : w64) (h : logOk A L lo)
-    (hmx : L.length ≤ mx) : logOk (A.delete (n + 1) mx hi) (L.take n) lo := by
-  obtain ⟨h1, h2⟩ := h
+theorem logOk_delete (fx : Bool) (A : LogAbs) (L : RLog) (lo n mx : Nat) (hi : w64) (h : logOk fx A L lo)
+    (hmx : L.length ≤ mx) : logOk fx (A.delete (n + 1) mx hi) (L.take n) lo := by
+  obtain ⟨h1, h2, h3⟩ := h
   unfold logOk
   rw [LogAbs.delete_m]
-  constructor
+  refine ⟨?_, ?_, ?_⟩
+  rotate_left
+  rotate_left
+  · intro hfx k e hk
+    rw [crash_lookup_del] at hk
+    split at hk
+    · cases hk
+    · exact h3 hfx k e hk
   · intro k e hk
     rw [crash_lookup_del] at hk
     split at hk
@@ -1302,14 +1431,24 @@ theorem logOk_delete (A : LogAbs) (L : RLog) (lo n mx : Nat) (hi : w64) (h : log
 
 /-- (R2) **A store of `es` at `first` keeps the coupling** with the log `L ++ X` when the stored entries
 are the new log's and every index of the new log outside them is one of `L`'s. -/
-theorem logOk_store_gen (A : LogAbs) (L X : RLog) (lo first : Nat) (es : RLog) (h : logOk A L lo)
+theorem logOk_store_gen (fx : Bool) (A : LogAbs) (L X : RLog) (lo first : Nat) (es : RLog) (h : logOk fx A L lo)
     (hin : ∀ t, t < es.length → ent (L ++ X) (first + t) = es[t]?)
-    (hout : ∀ x, lo ≤ x → x ≤ (L ++ X).length → ¬ (first ≤ x ∧ x < first + es.length) → x ≤ L.length) :
-    logOk (A.store first es) (L ++ X) lo := by
-  obtain ⟨h1, h2⟩ := h
+    (hout : ∀ x, lo ≤ x → x ≤ (L ++ X).length → ¬ (first ≤ x ∧ x < first + es.length) → x ≤ L.length)
+    (hfirst : fx = true → es ≠ [] → lo ≤ first) :
+    logOk fx (A.store first es) (L ++ X) lo := by
+  obtain ⟨h1, h2, h3⟩ := h
   unfold logOk
   rw [LogAbs.store_m]
-  constructor
+  refine ⟨?_, ?_, ?_⟩
+  rotate_left
+  rotate_left
+  · intro hfx k e hk
+    rw [crash_lookup_ins] at hk
+    split at hk
+    · rename_i hr
+      have hne : es ≠ [] := by intro h; subst h; simp at hr; omega
+      have := hfirst hfx hne; omega
+    · exact h3 hfx k e hk
   · intro k e hk
     rw [crash_lookup_ins] at hk
     split at hk
@@ -1332,11 +1471,12 @@ theorem logOk_store_gen (A : LogAbs) (L X : RLog) (lo first : Nat) (es : RLog) (
 
 /-- (R2) The follower's (re-)store of `ents.drop k` at `prev + k + 1` with the log becoming
 `L ++ ents.drop j` (`k ≤ j`, the entries `k..j-1` already the log's). -/
-theorem logOk_fstore (A : LogAbs) (L ents : RLog) (lo prev j k : Nat) (h : logOk A L lo)
+theorem logOk_fstore (fx : Bool) (A : LogAbs) (L ents : RLog) (lo prev j k : Nat) (h : logOk fx A L lo)
     (hkj : k ≤ j) (hov : ∀ m, k ≤ m → m < j → ent L (prev + m + 1) = ents[m]?)
-    (hl : (j < ents.length ∧ L.length = prev + j) ∨ (j = ents.length ∧ prev + j ≤ L.length)) :
-    logOk (A.store (prev + k + 1) (ents.drop k)) (L ++ ents.drop j) lo := by
-  apply logOk_store_gen A L (ents.drop j) lo (prev + k + 1) (ents.drop k) h
+    (hl : (j < ents.length ∧ L.length = prev + j) ∨ (j = ents.length ∧ prev + j ≤ L.length))
+    (hfirst : fx = true → ents.drop k ≠ [] → lo ≤ prev + k + 1) :
+    logOk fx (A.store (prev + k + 1) (ents.drop k)) (L ++ ents.drop j) lo := by
+  apply logOk_store_gen fx A L (ents.drop j) lo (prev + k + 1) (ents.drop k) h
   · intro t ht
     simp only [List.length_drop] at ht
     rw [List.getElem?_drop]
@@ -1351,6 +1491,7 @@ theorem logOk_fstore (A : LogAbs) (L ents : RLog) (lo prev j k : Nat) (h : logOk
   · intro x hlo hx hr
     simp only [List.length_append, List.length_drop] at hx hr
     rcases hl with ⟨hj, hlen⟩ | ⟨hj, hlen⟩ <;> omega
+  · exact hfirst
 
 /-- (R2) **Lending a window**: the pending-write record set to `p` (half lent), a quarter of each
 view lent. -/
@@ -1487,12 +1628,12 @@ theorem storeLogs_app_win (s : SState) (es : RLog) (D : StableAbs) (g : w64)
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.app es)) $$ Hpw
-  iapply (logWrite_au γ rc i (fun A => A.store (s'.log.length + 1) es)
+  iapply (logWrite_au_lo γ rc i (fun A => A.store (s'.log.length + 1) es)
     iprop(srvV rc s' ∗ stVS rc D g ∗ pendHyps γ i s' (.app es) ∗ (|==> ghostVar rc.dur.pw 1 (none : Option Pend)) ∗
       (ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s' with log := s'.log ++ es } -∗ stVS rc D g -∗
         ([∗list] k ↦ e ∈ es, llogIdx γ s'.term (s'.log.length + 1 + k) e) ={⊤ \ ↑storeN}=∗ Ψ)) Ψ) $$ Hd [Hv Hst Hh Hpw Hk]
   · iframe
-  iintro %X Hc ⟨Hv, Hst, Hh, Hpw, Hk⟩
+  iintro %X %hlod Hc ⟨Hv, Hst, Hh, Hpw, Hk⟩
   imod Hpw
   ihave ⟨Hc, Hv, %Hag⟩ := durCore_srvV_agree γ rc i X s' $$ [Hc Hv]
   · iframe
@@ -1500,6 +1641,10 @@ theorem storeLogs_app_win (s : SState) (es : RLog) (D : StableAbs) (g : w64)
   · iframe
   obtain ⟨hs, htp, hdp⟩ := Hag
   obtain ⟨hD, hstg⟩ := Hag2
+  imod (durCore_facts γ rc i crash_gprot_store X) $$ [HI Hc] with ⟨Hc, %hf⟩
+  · iframe #; try iframe
+  have hlL : rc.fx = true → X.lo ≤ s'.log.length + 1 := fun _ => by
+    have h1 := hlod hdp; have h2 := hf.1; rw [hs] at h1 h2; omega
   iunfold durCore at Hc
   icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla⟩
   rw [hs, htp, hdp] at Hp ⊢
@@ -1523,7 +1668,7 @@ theorem storeLogs_app_win (s : SState) (es : RLog) (D : StableAbs) (g : w64)
     iframe
     ipureintro
     try simp only [and_true]
-    refine ⟨logOk_store _ _ _ _ hlo, hlc, hvm, htd, ?_⟩
+    refine ⟨logOk_store _ _ _ _ _ hlo hlL, hlc, hvm, htd, ?_⟩
     exact ⟨by rw [hstg]; exact hg, q2_step _ _ _ _ _ _ _ _ (Nat.le_refl _) (fun x st _ h => prevMatch_append _ _ _ _ h) hci.2.1, hci.2.2.1, (by simp), (by simp)⟩
   isplitl []
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, by first | rfl | exact hdp⟩
@@ -1555,13 +1700,13 @@ theorem storeLogs_cfg_win (s : SState) (e : Entry) (k p : Nat) (D : StableAbs) (
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.cfg e k p)) $$ Hpw
-  iapply (logWrite_au γ rc i (fun A => A.store (s'.log.length + 1) [e])
+  iapply (logWrite_au_lo γ rc i (fun A => A.store (s'.log.length + 1) [e])
     iprop(srvV rc s' ∗ stVS rc D g ∗ pendHyps γ i s' (.cfg e k p) ∗ (|==> ghostVar rc.dur.pw 1 (none : Option Pend)) ∗
       (ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s' with log := s'.log ++ [e] } -∗ stVS rc D g -∗
         ccfgOwn γ i s'.term (lastCfgIdx s'.log) -∗
         llogIdx γ s'.term (s'.log.length + 1) e ={⊤ \ ↑storeN}=∗ Ψ)) Ψ) $$ Hd [Hv Hst Hh Hpw Hk]
   · iframe
-  iintro %X Hc ⟨Hv, Hst, Hh, Hpw, Hk⟩
+  iintro %X %hlod Hc ⟨Hv, Hst, Hh, Hpw, Hk⟩
   imod Hpw
   ihave ⟨Hc, Hv, %Hag⟩ := durCore_srvV_agree γ rc i X s' $$ [Hc Hv]
   · iframe
@@ -1569,6 +1714,10 @@ theorem storeLogs_cfg_win (s : SState) (e : Entry) (k p : Nat) (D : StableAbs) (
   · iframe
   obtain ⟨hs, htp, hdp⟩ := Hag
   obtain ⟨hD, hstg⟩ := Hag2
+  imod (durCore_facts γ rc i crash_gprot_store X) $$ [HI Hc] with ⟨Hc, %hf⟩
+  · iframe #; try iframe
+  have hlL : rc.fx = true → X.lo ≤ s'.log.length + 1 := fun _ => by
+    have h1 := hlod hdp; have h2 := hf.1; rw [hs] at h1 h2; omega
   iunfold durCore at Hc
   icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla⟩
   rw [hs, htp, hdp] at Hp ⊢
@@ -1592,7 +1741,7 @@ theorem storeLogs_cfg_win (s : SState) (e : Entry) (k p : Nat) (D : StableAbs) (
     iframe
     ipureintro
     try simp only [and_true]
-    refine ⟨logOk_store _ _ _ _ hlo, hlc, hvm, htd, ?_⟩
+    refine ⟨logOk_store _ _ _ _ _ hlo hlL, hlc, hvm, htd, ?_⟩
     exact ⟨by rw [hstg]; exact hg, q2_step _ _ _ _ _ _ _ _ (Nat.le_refl _) (fun x st _ h => prevMatch_append _ _ _ _ h) hci.2.1, hci.2.2.1, (by simp), (by simp)⟩
   isplitl []
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, by first | rfl | exact hdp⟩
@@ -1605,7 +1754,7 @@ staged index `g ≤ min lci v` is durable). -/
 theorem storeLogs_fstore_win_k (s : SState) (prev pt : Nat) (ents : RLog) (lci j k : Nat)
     (lc : Option Nat) (D : StableAbs) (g : w64)
     (hpre : pendPre γ i s (.fstore prev pt ents lci j lc))
-    (hk : k ≤ j ∧ ∀ m, k ≤ m → m < j → ent s.log (prev + m + 1) = ents[m]?)
+    (hk : k = j)
     (hg : (lc = none → uint.nat g ≤ s.dur.1) ∧ (∀ v, lc = some v → uint.nat g ≤ Min.min lci v))
     (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗
@@ -1623,7 +1772,7 @@ theorem storeLogs_fstore_win_k (s : SState) (prev pt : Nat) (ents : RLog) (lci j
   imodintro
   isplitl [HW]
   · iunfold logWin; ileft; iexists s, (Pend.fstore prev pt ents lci j lc); iframe HW; ipureintro
-    exact ⟨k, hk.1, rfl, hk.2⟩
+    rw [hk]; rfl
   iintro HW
   iunfold logWin at HW
   icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%mn, %mx, %hop, -⟩)
@@ -1633,7 +1782,7 @@ theorem storeLogs_fstore_win_k (s : SState) (prev pt : Nat) (ents : RLog) (lci j
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.fstore prev pt ents lci j lc)) $$ Hpw
-  iapply (logWrite_au γ rc i (fun A => A.store (prev + k + 1) (ents.drop k))
+  iapply (logWrite_au_lo γ rc i (fun A => A.store (prev + k + 1) (ents.drop k))
     iprop(srvV rc s' ∗ stVS rc D g ∗ pendHyps γ i s' (.fstore prev pt ents lci j lc) ∗ (|==> ghostVar rc.dur.pw 1 (none : Option Pend)) ∗
       (∀ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) -∗
         srvV rc { s' with log := s'.log ++ ents.drop j, dur := d } -∗ stVS rc D g -∗
@@ -1641,7 +1790,7 @@ theorem storeLogs_fstore_win_k (s : SState) (prev pt : Nat) (ents : RLog) (lci j
           (∀ v, lc = some v → d.1 = Max.max s'.dur.1 (Min.min lci v)) ∧ (lc = none → d = s'.dur)⌝ -∗
         (∀ v, ⌜lc = some v⌝ -∗ durLb γ i (Min.min lci v)) ={⊤ \ ↑storeN}=∗ Ψ)) Ψ) $$ Hd [Hv Hst Hh Hpw Hk]
   · iframe
-  iintro %X Hc ⟨Hv, Hst, Hh, Hpw, Hk⟩
+  iintro %X %hlod Hc ⟨Hv, Hst, Hh, Hpw, Hk⟩
   imod Hpw
   ihave ⟨Hc, Hv, %Hag⟩ := durCore_srvV_agree γ rc i X s' $$ [Hc Hv]
   · iframe
@@ -1649,6 +1798,10 @@ theorem storeLogs_fstore_win_k (s : SState) (prev pt : Nat) (ents : RLog) (lci j
   · iframe
   obtain ⟨hs, htp, hdp⟩ := Hag
   obtain ⟨hD, hstg⟩ := Hag2
+  imod (durCore_facts γ rc i crash_gprot_store X) $$ [HI Hc] with ⟨Hc, %hf⟩
+  · iframe #; try iframe
+  have hlL : rc.fx = true → X.lo ≤ s'.log.length + 1 := fun _ => by
+    have h1 := hlod hdp; have h2 := hf.1; rw [hs] at h1 h2; omega
   iunfold durCore at Hc
   icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla⟩
   rw [hs, htp, hdp] at Hp ⊢
@@ -1656,8 +1809,12 @@ theorem storeLogs_fstore_win_k (s : SState) (prev pt : Nat) (ents : RLog) (lci j
   iunfold pendHyps at Hh
   icases Hh with #Hae
   obtain ⟨hpm, hmu, hcase, hlcv⟩ := hpre
-  have hlog : logOk (X.A.store (prev + k + 1) (ents.drop k)) (s'.log ++ ents.drop j) X.lo :=
-    logOk_fstore X.A s'.log ents X.lo prev j k hlo hk.1 hk.2 hcase
+  have hlog : logOk rc.fx (X.A.store (prev + k + 1) (ents.drop k)) (s'.log ++ ents.drop j) X.lo :=
+    logOk_fstore _ X.A s'.log ents X.lo prev j k hlo (by omega) (fun m h1 h2 => by omega) hcase
+      (fun hfx hne => by
+        rcases hcase with ⟨_, hlen⟩ | ⟨hj, _⟩
+        · have := hlL hfx; omega
+        · subst hk; subst hj; simp at hne)
   have hpmm : prevMatch (s'.log ++ ents.drop j) prev pt ∧
       matchedUpTo (s'.log ++ ents.drop j) prev ents ents.length := by
     rcases hcase with ⟨hjl, hlen⟩ | ⟨hj, hlen⟩
@@ -1742,8 +1899,7 @@ theorem storeLogs_fstore_win (s : SState) (prev pt : Nat) (ents : RLog) (lci j :
       |==> (logWin γ rc i (.store (prev + j + 1) (ents.drop j)) ∗
       (logWin γ rc i (.store (prev + j + 1) (ents.drop j)) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
         rc.ownL A ∗ (rc.ownL (A.store (prev + j + 1) (ents.drop j)) ={∅, ⊤ \ ↑storeN}=∗ Ψ))) :=
-  storeLogs_fstore_win_k γ rc i s prev pt ents lci j j lc D g hpre
-    ⟨Nat.le_refl _, fun m h1 h2 => absurd h2 (by omega)⟩ hg Ψ
+  storeLogs_fstore_win_k γ rc i s prev pt ents lci j j lc D g hpre rfl hg Ψ
 
 /-- (R2) **The follower's truncation** at `DeleteRange(prev + 1 + j, |s.log|)`'s commit
 (`truncate_upd`). -/
@@ -1812,7 +1968,7 @@ theorem deleteRange_trunc_win (s : SState) (prev pt : Nat) (ents : RLog) (lci j 
     try simp only [and_true]
     refine ⟨?_, hlc, hvm, htd, ⟨hci.1, q2_step _ _ _ _ _ _ _ _ (Nat.le_refl _) (fun x st hx h => prevMatch_take _ _ _ _ (by omega) h) hci.2.1, hci.2.2.1, (by simp), (by simp)⟩⟩
     rw [show prev + 1 + j = (prev + j) + 1 by omega]
-    exact logOk_delete _ _ _ _ _ _ hlo (Nat.le_refl _)
+    exact logOk_delete _ _ _ _ _ _ _ hlo (Nat.le_refl _)
   isplitl []
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, by first | rfl | exact hdp⟩
   ihave HΨ := Hk $$ Hpw Hv Hst [] 
@@ -2185,7 +2341,7 @@ end commits
 section dead
 
 /-- (R2) A store's coupling depends only on its entries. -/
-theorem logOk_m (A A' : LogAbs) (L : RLog) (lo : Nat) (h : A'.m = A.m) : logOk A' L lo ↔ logOk A L lo := by
+theorem logOk_m (fx : Bool) (A A' : LogAbs) (L : RLog) (lo : Nat) (h : A'.m = A.m) : logOk fx A' L lo ↔ logOk fx A L lo := by
   unfold logOk; rw [h]
 
 /-- (R2) The term a pending term step writes. -/
@@ -2201,8 +2357,8 @@ def pendStoreOk (p : Pend) (s : SState) (X : SrvDur) (A' : LogAbs) (D' : StableA
   match p with
   | .app es => A'.m = LogAbs.ins X.A.m (s.log.length + 1) es ∧ A'.ci = X.A.staged ∧ D' = X.D
   | .cfg e _ _ => A'.m = LogAbs.ins X.A.m (s.log.length + 1) [e] ∧ A'.ci = X.A.staged ∧ D' = X.D
-  | .fstore prev _ ents _ j _ => (∃ k, k ≤ j ∧ (∀ m, k ≤ m → m < j → ent s.log (prev + m + 1) = ents[m]?) ∧
-      A'.m = LogAbs.ins X.A.m (prev + k + 1) (ents.drop k)) ∧ A'.ci = X.A.staged ∧ D' = X.D
+  | .fstore prev _ ents _ j _ => A'.m = LogAbs.ins X.A.m (prev + j + 1) (ents.drop j) ∧
+      A'.ci = X.A.staged ∧ D' = X.D
   | .trunc prev _ _ _ j => A'.m = LogAbs.del X.A.m (prev + 1 + j) s.log.length ∧
       A'.ci = X.A.ci ∧ D' = X.D
   | .discard _ => A'.m = ∅ ∧ A'.ci = X.A.ci ∧ D' = X.D
@@ -2236,6 +2392,12 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
   icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, Hlat, Htp, Hdp⟩
   rw [hs, htp] at Hp ⊢
   obtain ⟨hlo, hlc, hvm, htd, hci, hgrp⟩ := Hp
+  ihave ⟨Hdv, Hlat, %hlod⟩ := latestDur_lo γ rc i s.log X.lat X.pend X.dp _ s.dur.1 X.lo hgrp.1.2.2 hgrp.1.2.1 $$ [Hdv Hlat]
+  · iframe
+  imod (gprot.srvOwn_facts γ _ hE i s) $$ [HI Ho] with ⟨Ho, -, %hf0⟩
+  · iframe #; try iframe
+  have hlL : X.dp = none → rc.fx = true → X.lo ≤ s.log.length + 1 := fun h _ => by
+    have := hlod h; have := hf0.2.1; omega
   cases p with
   | app es =>
     simp only [pendDp] at hdp
@@ -2255,7 +2417,7 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
     iframe
     ipureintro
     refine ⟨⟨?_, hlc, hvm, htd, ?_, by simpa using And.intro (q2_step X.lo X.lat X.pend none s.log (s.log ++ es) s.dur.1 (s.dur.1) (Nat.le_refl _) (fun x st _ h => prevMatch_append _ _ _ _ h) hgrp.1) hgrp.2⟩, by simp, by simp, by simp, by simp⟩
-    · have := logOk_store X.A s.log es X.lo hlo
+    · have := logOk_store _ X.A s.log es X.lo hlo (hlL hdp)
       rw [hm]; exact this
     · rw [hc, hg]; exact hwp
   | cfg e k p' =>
@@ -2276,7 +2438,7 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
     iframe
     ipureintro
     refine ⟨⟨?_, hlc, hvm, htd, ?_, by simpa using And.intro (q2_step X.lo X.lat X.pend none s.log (s.log ++ [e]) s.dur.1 (s.dur.1) (Nat.le_refl _) (fun x st _ h => prevMatch_append _ _ _ _ h) hgrp.1) hgrp.2⟩, by simp, by simp, by simp, by simp⟩
-    · have := logOk_store X.A s.log [e] X.lo hlo
+    · have := logOk_store _ X.A s.log [e] X.lo hlo (hlL hdp)
       rw [hm]; exact this
     · rw [hc, hg]; exact hwp
   | trunc prev pt ents lci j =>
@@ -2297,7 +2459,7 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
     iframe
     ipureintro
     refine ⟨⟨?_, hlc, hvm, htd, ?_, by simpa using And.intro (q2_step X.lo X.lat X.pend none s.log (s.log.take (prev + j)) s.dur.1 (s.dur.1) (Nat.le_refl _) (fun x st hx h => prevMatch_take _ _ _ _ (by omega) h) hgrp.1) hgrp.2⟩, by simp, by simp, by simp, by simp⟩
-    · have := logOk_delete X.A s.log X.lo (prev + j) s.log.length X.A.hi hlo (Nat.le_refl _)
+    · have := logOk_delete _ X.A s.log X.lo (prev + j) s.log.length X.A.hi hlo (Nat.le_refl _)
       rw [hm, show prev + 1 + j = prev + j + 1 by omega]; exact this
     · rw [hc]; exact hci
   | vote c li lt =>
@@ -2319,7 +2481,7 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
     simp only [tpRes, dpRes]
     iframe
     ipureintro
-    refine ⟨⟨(logOk_m X.A _ _ _ hm).2 hlo, hlc, ?_, ?_, by rw [hc]; exact hci, by simpa using hgrp⟩, by simp, by simp, by simp, by simp⟩
+    refine ⟨⟨(logOk_m _ X.A _ _ _ hm).2 hlo, hlc, ?_, ?_, by rw [hc]; exact hci, by simpa using hgrp⟩, by simp, by simp, by simp, by simp⟩
     · unfold voteMatches
       rw [gprot.lookup_ins, if_pos rfl]
       simp only [Option.getD_some]
@@ -2350,7 +2512,7 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
       simp only [tpRes, dpRes]
       iframe
       ipureintro
-      refine ⟨⟨(logOk_m X.A _ _ _ hm).2 hlo, hlc, ?_, ?_, by rw [hc]; exact hci, by simpa using hgrp⟩, by simp, by simp, by simp, by simp⟩
+      refine ⟨⟨(logOk_m _ X.A _ _ _ hm).2 hlo, hlc, ?_, ?_, by rw [hc]; exact hci, by simpa using hgrp⟩, by simp, by simp, by simp, by simp⟩
       · unfold voteMatches at hvm ⊢
         rw [gprot.lookup_ins, if_neg (by decide)]
         obtain ⟨h1, h2⟩ := hvm
@@ -2379,7 +2541,7 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
       simp only [tpRes, dpRes]
       iframe
       ipureintro
-      refine ⟨⟨(logOk_m X.A _ _ _ hm).2 hlo, hlc, ?_, ?_, by rw [hc]; exact hci, by simpa using hgrp⟩, by simp, by simp, by simp, by simp⟩
+      refine ⟨⟨(logOk_m _ X.A _ _ _ hm).2 hlo, hlc, ?_, ?_, by rw [hc]; exact hci, by simpa using hgrp⟩, by simp, by simp, by simp, by simp⟩
       · unfold voteMatches at hvm ⊢
         rw [gprot.lookup_ins, if_neg (by decide)]
         obtain ⟨h1, h2⟩ := hvm
@@ -2395,13 +2557,17 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
   | fstore prev pt ents lci j lc =>
     simp only [pendDp] at hdp
     rw [hdp] at hgrp ⊢
-    obtain ⟨⟨k, hkj, hov, hm⟩, hc, hD'⟩ := hst
+    obtain ⟨hm, hc, hD'⟩ := hst
     iunfold pendHyps at Hh
     icases Hh with #Hae
     obtain ⟨hpm, hmu, hcase, hlcv⟩ := hpre
-    have hlog := logOk_fstore X.A s.log ents X.lo prev j k hlo hkj hov hcase
-    have hlog' : logOk (LogAbs.mk A'.m X.A.hi X.A.staged A'.ci) (s.log ++ ents.drop j) X.lo :=
-      (logOk_m (X.A.store (prev + k + 1) (ents.drop k)) _ _ _ (by rw [hm]; rfl)).2 hlog
+    have hlog := logOk_fstore _ X.A s.log ents X.lo prev j j hlo (Nat.le_refl _) (fun m h1 h2 => by omega) hcase
+      (fun hfx hne => by
+        rcases hcase with ⟨_, hlen⟩ | ⟨hj, _⟩
+        · have := hlL hdp hfx; omega
+        · subst hj; simp at hne)
+    have hlog' : logOk rc.fx (LogAbs.mk A'.m X.A.hi X.A.staged A'.ci) (s.log ++ ents.drop j) X.lo :=
+      (logOk_m _ (X.A.store (prev + j + 1) (ents.drop j)) _ _ _ (by rw [hm]; rfl)).2 hlog
     have hpmm : prevMatch (s.log ++ ents.drop j) prev pt ∧
         matchedUpTo (s.log ++ ents.drop j) prev ents ents.length := by
       rcases hcase with ⟨hjl, hlen⟩ | ⟨hj, hlen⟩
@@ -2482,9 +2648,10 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
         fun d' h => (by cases h)⟩⟩, by simp, by simp, by simp, by simp⟩
     · unfold logOk
       rw [hm]
-      constructor
+      refine ⟨?_, ?_, ?_⟩
       · intro k e h; simp at h
       · intro k h1 h2; omega
+      · intro _ k e h; simp at h
     · rw [hlat]; simp only [latIdxD]; omega
 
 /-- (R2) No window survived: the dead state as is. -/
@@ -2502,7 +2669,7 @@ is kept (`dp`, for `NewRaft`'s fix 2), unless the term step changed the term (th
 theorem dead_vacant {E : CoPset} (hE : ↑gprotN ⊆ E)
     (rc' : RCtx GF) (X : SrvDur) (A' : LogAbs) (D' : StableAbs) (lat' : SnapLatest)
     (h : A'.m = X.A.m ∧ A'.ci = X.A.ci ∧ uint.nat A'.staged ≤ X.s.dur.1 ∧ D' = X.D ∧
-      lat' = X.lat ∧ rc'.snapP = rc.snapP) :
+      lat' = X.lat ∧ rc'.snapP = rc.snapP) (hfx : rc'.fx = rc.fx) :
     Inv γ ∗ deadCore γ rc i X ∗ rc'.ownL A' ∗ rc'.ownS D' ∗ rc'.ownSS lat' ⊢ |={E}=>
       ∃ X' : SrvDur, srvVacant γ rc' i X' ∗
         ⌜X'.s.cidx = 0 ∧ X'.tp = none ∧ X'.A = A' ∧ X'.D = D' ∧ X'.lat = lat' ∧
@@ -2630,7 +2797,7 @@ theorem dead_vacant {E : CoPset} (hE : ↑gprotN ⊆ E)
   rw [hd1, hl1]
   iframe
   ipureintro
-  refine ⟨⟨(logOk_m X.A A' _ _ hAm).2 hlo, hlc, ?_, ?_, by rw [hAci]; exact hci,
+  refine ⟨⟨(logOk_m _ X.A A' _ _ hAm).2 (by rw [hfx]; exact hlo), hlc, ?_, ?_, by rw [hAci]; exact hci,
     hstg, rfl, ⟨⟨hdl, fun x st id h => (by cases h), by rw [hlat']; exact hll⟩, hcd,
       Or.inl rfl, by rw [hlat']; exact hq5b⟩⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · rw [hD']

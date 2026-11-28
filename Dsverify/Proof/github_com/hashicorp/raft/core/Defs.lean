@@ -122,6 +122,9 @@ structure DurNames where
   /-- (hraft_robust, R4b) `mono_nat`: the latest snapshot's index (`latIdxD`; authority in `durBody`,
   lower bounds `latLb`: a closed own snapshot's index, which its compaction then lends). -/
   lat : GName
+  /-- (hraft_robust lo) `mono_nat`: the log store's lower bound `lo` (`durBody`'s `X.lo`; authority in
+  `durBody`, lower bounds `loLb`: a compaction's exact `FirstIndex`, read before its `DeleteRange`). -/
+  lo : GName
 
 /-- One server's context: its ghost names and the client predicates fixed at `NewRaft`. -/
 structure RCtx [GooseExts] (GF : BundledGFunctors) where
@@ -140,6 +143,10 @@ structure RCtx [GooseExts] (GF : BundledGFunctors) where
   names : RNames
   /-- (hraft_robust L0) this generation's crash-state names (`srvDurInv`) -/
   dur : DurNames
+  /-- (hraft_robust lo) the log store's `FirstIndex` is exact (`isLogStoreFirst`, `isRaft` keeps it):
+  then every stored key is at least `lo` (`logOk`). `false` (the default) for a store without it
+  (`InmemStore`, the nocrash kit). -/
+  fx : Bool := false
 
 /-! ## Namespaces -/
 
@@ -931,9 +938,10 @@ def voteMatches (sst : StableAbs) (s : SState) : Prop :=
 
 /-- (hraft_robust L0) **The log store holds the protocol log** `L` (was `logCell`'s body): only entries
 of `L`, and every entry of `L` from `lo` on. -/
-def logOk (A : LogAbs) (L : RLog) (lo : Nat) : Prop :=
+def logOk (fx : Bool) (A : LogAbs) (L : RLog) (lo : Nat) : Prop :=
   (∀ k e, A.m.lookup k = some e → ent L k = some e) ∧
-  (∀ k, lo ≤ k → k ≤ L.length → A.m.lookup k = ent L k)
+  (∀ k, lo ≤ k → k ≤ L.length → A.m.lookup k = ent L k) ∧
+  (fx = true → ∀ k e, A.m.lookup k = some e → lo ≤ k)
 
 /-- (hraft_robust L0) The stored `CurrentTerm` against the protocol's term and the pending term step. -/
 def termDurOk (D : StableAbs) (s : SState) (tp : Option TermPend) : Prop :=
@@ -988,6 +996,16 @@ def latLb (rc : RCtx GF) (x : Nat) : IProp GF := monoNatLbOwn rc.dur.lat x
 instance latLb_persistent rc x : Persistent (latLb (GF := GF) rc x) := by
   unfold latLb; infer_instance
 
+/-- (hraft_robust lo) The log store's lower bound `lo` is at least `x` (persistent). -/
+def loLb (rc : RCtx GF) (x : Nat) : IProp GF := monoNatLbOwn rc.dur.lo x
+
+instance loLb_persistent rc x : Persistent (loLb (GF := GF) rc x) := by
+  unfold loLb; infer_instance
+
+/-- (hraft_robust lo) The authorities of the latest snapshot's index and of the log store's lower bound. -/
+def latLoAuth (rc : RCtx GF) (lat : SnapLatest) (lo : Nat) : IProp GF :=
+  iprop(monoNatAuthOwn rc.dur.lat 1 (latIdxD lat) ∗ monoNatAuthOwn rc.dur.lo 1 lo)
+
 /-- (hraft_robust L0) **A server's state that survives a crash** (R1 §1.3): its protocol state `s`,
 its log store's state `A` (with `logCell`'s bound `lo` and compaction frontier `c`), its stable store's
 `D`, the pending term step `tp`, its snapshot store's latest `lat` and pending install `pend`, and the
@@ -1037,7 +1055,7 @@ def durBody (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗ ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗
     ghostVar rc.dur.tv (1 : Qp).half X.s.term ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
     rc.ownL X.A ∗ rc.ownS X.D ∗ rc.ownSS X.lat ∗
-    ⌜logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+    ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1⌝ ∗
     ⌜(∀ d, X.dp = some d → X.lo ≤ d.x) ∧
       (∀ x st id, X.pend = some (x, st, id) →
@@ -1046,7 +1064,7 @@ def durBody (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗ ⌜∀ d, X.dp = some d → X.c < d.x⌝ ∗
     ⌜(X.tp = none ∨ X.dp = none) ∧
       (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st)⌝ ∗
-    monoNatAuthOwn rc.dur.lat 1 (latIdxD X.lat) ∗
+    latLoAuth rc X.lat X.lo ∗
     latestDur γ rc i X.lat X.pend X.dp ∗ ghostVar rc.dur.pend (1 : Qp).half X.pend ∗
     tpRes γ X.tp ∗ dpRes γ i X.s X.dp)
 
@@ -1287,14 +1305,14 @@ instance raftImm_persistent r i : Persistent (raftImm (GF := GF) r i) := by
 /-! ### The stores' window families (hraft_robust, R3 Q2) -/
 
 /-- (hraft_robust) The log store write `op` that the pending step `p` at state `s` makes (its `StoreLogs`
-or `DeleteRange`; `False` for a step that is not a log write). A follower's append may re-store, from
-`prev + k + 1`, entries the protocol log already has (R4a: `appendEntries` compares with the raw last log
-index, below the snapshot's after a restart over a compacted log); they equal the log's. -/
+or `DeleteRange`; `False` for a step that is not a log write). A follower's append stores from
+`prev + j + 1`, the first entry past the matched prefix (hraft_robust lo: was any `prev + k + 1`, `k ≤ j`,
+re-storing entries the log has, which could store below `lo`; fix 4 raises `lastLog` to the snapshot's
+index, so `appendEntries` never does). -/
 def pendLogOk (s : SState) : Pend → LogOp → Prop
   | .app es, op => op = .store (s.log.length + 1) es
   | .cfg e _ _, op => op = .store (s.log.length + 1) [e]
-  | .fstore prev _ ents _ j _, op => ∃ k, k ≤ j ∧ op = .store (prev + k + 1) (ents.drop k) ∧
-      ∀ m, k ≤ m → m < j → ent s.log (prev + m + 1) = ents[m]?
+  | .fstore prev _ ents _ j _, op => op = .store (prev + j + 1) (ents.drop j)
   | .trunc prev _ _ _ j, op => op = .del true (prev + 1 + j) s.log.length
   | .discard _, op => ∃ mn mx, op = .del true mn mx
   | _, _ => False
@@ -1345,7 +1363,9 @@ def raftIfaces (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
     ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
     r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗
     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ i rc.fsmOwn rc.respP rc.snapP ∗
-    ⌜fsmNotBatching fsmI⌝)
+    ⌜fsmNotBatching fsmI⌝ ∗
+    -- (hraft_robust lo) with `rc.fx`, the log store's exact `FirstIndex`
+    (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst logsI rc.ownL))
 
 set_option synthInstance.maxSize 10000 in
 set_option synthInstance.maxHeartbeats 2000000 in
