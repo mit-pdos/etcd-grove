@@ -503,3 +503,46 @@ The trusted text in (b) can be confirmed first, independently: it is about 15 li
      `/shared/tmp/r3-4/post.md` (updated, not posted).
   4. `/shared/tmp/r3-5/base-wt` is still kept. The vocabulary lists in the post do not yet include item 2:
      no new names, and `walFilesC`'s text changes.
+
+## R3-8 (2026-11-28): item 3, the conjunct and its producers
+
+### Approval (coordinator-E, #50 22:57:17Z)
+
+Item 3's persistent `walDanglingValid cl Hs` conjunct in `srvDiskImageAt` and the crash image
+(`srvCrashImageAt`) is **approved**, on three conditions:
+
+1. one short definition whose docstring says exactly: "every snapshot record above the last saved commit is a
+   valid snapshot of the cluster";
+2. row 3's fresh re-review checks that every producer (graceful stop, crash from the invariant) can supply it
+   in Go terms: the producer argument is below;
+3. it goes on Upamanyu's list for the final low-level crash review (the trust list below).
+
+### Trust list for the final low-level crash review (Upamanyu)
+
+- `walDanglingValid` (`InvWalCrash.lean`), new vocabulary of `srvDiskImageAt` and `srvCrashImageAt` (their
+  conjunct `∃ Hs, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl Hs`, in place of `srvFilesC dd id σ D`).
+  No axiom's text changes; `bootstrap`'s contracts still take `srvFilesCH` alone.
+
+### The producer argument, in Go terms
+
+A snapshot record is written to the WAL only by `SaveSnap` (`wal.go:1423`), which `raftNode` calls for a
+snapshot raft handed it in a `Ready`: a received `MsgSnap` (`raft.go:266-291`) or its own snapshot
+(`SaveSnapshot` after `CreateSnapshot`). Either is a snapshot of committed state: raft hands a snapshot it
+accepted from a leader whose snapshot is of its committed log, and a member's own snapshot is of its applied
+(so committed) index. In the proof this is `walOpCert`'s `snapshotValid`, which the `SaveSnap` laws require
+(`rnDurK_saveSnap.law`, `rnDurK_ownSnap.law`) and the invariant keeps for every record it appended
+(`walHistCertsK`'s `walHistCerts (Hs.drop k)`). A restarted generation did not append the records of the
+history it restarted from (`Hs.take k`); for those the invariant keeps `walDanglingValid` of that history,
+from the image it restarted from (`rnRestartWal`, given by `NewServerR` from `srvDiskImageAt`). So the
+invariant knows every record of the history is a valid snapshot, except the restarted history's records at
+or below its last saved commit, which are not dangling there, nor in any later prefix (the last saved commit
+never decreases: `CertBaseK`'s third conjunct).
+
+- **Graceful stop.** `raftNode.onStop` takes the history from the invariant (`rnDurK_take.law`, which now
+  also gives `walDanglingValid γn.cl Hs`, by `walHistCertsK_dangling_all`), closes the WAL at that history
+  and keeps both in `rnWalClosedW`; `StopShutdown` puts them in the image.
+- **Crash.** The WAL's crash leaves a complete prefix `Hs.take j`, `n ≤ j ≤ |Hs|`; its dangling records are
+  either in `Hs.take k` (dangling there too, since `k ≤ n ≤ j` and the commit is monotone) or appended after
+  `k` (certified): `walHistCertsK_dangling`. `rnDurK_crash.law`'s post now carries
+  `walDanglingValid γn.cl Hc` at the crashed prefix `Hc`. (No linked producer of `srvCrashImageAt` yet: the
+  crash image is not linked, as before.)
