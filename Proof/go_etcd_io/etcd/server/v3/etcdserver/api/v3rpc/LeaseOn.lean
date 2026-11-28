@@ -16,6 +16,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKVOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseReqOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLeaseKeepAlive
+public import Proof.google_golang_org.grpc.InvGrpcReqId
 
 @[expose] public section
 
@@ -92,7 +93,7 @@ def lessorGrantOkGM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S
     (G : w64 × w64 → w64 → IProp GF) (R : w64 × w64 → Prop := fun _ => True) : IProp GF :=
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (r : Loc)
       (m : w64 × w64) (Q : w64 → KVState → IProp GF) (n : Nat),
-    {{ S ∗ auth.authPubLbM E.authMode n ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
+    {{ S ∗ auth.authPubLbM E.authMode n ∗ context.isContext ci cd ∗ grpcRunCtxW ci ∗ reqIdTok ρ ci ∗
         □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ leaseGrantReqIs r m ∗
         leaseGrantReqIdOwn r m.2 ∗ ⌜R m⌝ ∗
         leaseGrantPermitM on ρ.raft ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) m.1 Q }}
@@ -118,7 +119,7 @@ the caller's result `leaseRevokeResT`, at the token `tok` the request context ca
 def lessorRevokeOkM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S : IProp GF) : IProp GF :=
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (r : Loc)
       (id : w64) (Q : KVState → IProp GF) (n : Nat),
-    {{ S ∗ auth.authPubLbM E.authMode n ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗
+    {{ S ∗ auth.authPubLbM E.authMode n ∗ context.isContext ci cd ∗ grpcRunCtxW ci ∗ reqIdTok ρ ci ∗
         □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ leaseRevokeReqIs r id ∗
         leaseRevokePermitM on ρ.raft ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) id Q }}
       (App (App (Val (srvM s go!"LeaseRevoke")) (Val #(GoInterface.ok ci))) (Val #r))
@@ -215,8 +216,8 @@ theorem lessorGrantOkGM_mono (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
       lessorGrantOkGM on s E ρ S G' R' := by
   iintro ⟨#HGG, #HL⟩
   unfold lessorGrantOkGM
-  iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HS0, Hn, Hctx, Hrc, #Htk, Hreq, Hid, %HR', Hp⟩ HΦ
-  wp_apply HL $$ %ci %tok %cd %r %m %Q %n [HS0 Hn Hctx Hrc Hreq Hid Hp] as %resp %err ⟨HSr, Hans, Hg⟩
+  iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HS0, Hn, Hctx, Hrc, Hrid, #Htk, Hreq, Hid, %HR', Hp⟩ HΦ
+  wp_apply HL $$ %ci %tok %cd %r %m %Q %n [HS0 Hn Hctx Hrc Hrid Hreq Hid Hp] as %resp %err ⟨HSr, Hans, Hg⟩
   · iframe; iframe #; ipureintro; exact hR m HR'
   iapply HΦ
   iframe HSr Hans

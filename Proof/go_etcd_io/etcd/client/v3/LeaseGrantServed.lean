@@ -482,9 +482,9 @@ theorem etcd_leaseGrantMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mid : 
         lease.lessorRdInv (mvcc.api.mvccLeases E.γ) ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
-        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
-        srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
-        srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
+        v3rpc.logIcOk il s ρ ∗
+        (□ ∀ (Q Qr : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF), srvInterceptorOkT im iprop(True) Q Qr T) ∗
+        v3rpc.unaryIcOk iu ⊢
       [∗list] m ∈ etcdLeaseGrantMethods q E γr,
         grpcMethodOkMd #m.handler m.srv [il, im, iu] (etcdGrpcSlot s E γr) m.spec := by
   iintro ⟨#Pv, #Ps, #Hat, #HL0, #HG, #Hn, #Hm, #Hinv, #Hq, #Hil, #Him, #Hiu⟩
@@ -812,9 +812,9 @@ theorem etcd_leaseGrantLiveMethodsOk (lp q s : Loc) (A : v3rpc.KVAns GF) (cid mi
         auth.authPubLbM E.authMode 0 ∗ lease.lessorLb (mvcc.api.mvccLeases E.γ) 0 ∗
         v3rpc.quotaLeaseServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #lp⟩ s ∗
-        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
-        srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
-        srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ⊢
+        v3rpc.logIcOk il s ρ ∗
+        (□ ∀ (Q Qr : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF), srvInterceptorOkT im iprop(True) Q Qr T) ∗
+        v3rpc.unaryIcOk iu ⊢
       [∗list] m ∈ etcdLeaseGrantLiveMethods q s E γr,
         grpcMethodOkMd #m.handler m.srv [il, im, iu] (etcdGrpcSlot s E γr) m.spec := by
   iintro ⟨#Pv, #Ps, #Hat, #HL0, #HG, #Hn, #Hm, #Hq, #Hil, #Him, #Hiu⟩

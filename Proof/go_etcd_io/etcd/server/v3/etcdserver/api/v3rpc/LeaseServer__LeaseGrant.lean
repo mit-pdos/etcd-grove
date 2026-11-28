@@ -36,13 +36,13 @@ theorem v3rpc.LeaseServer.LeaseGrant.wp_proof
     (hFill : v3rpc.header.fill.spec (GF := GF) (hG := hG)) :
     v3rpc.LeaseServer.LeaseGrant.spec (GF := GF) (hG := hG) := by
   intro p s A cid mid on E ρ S G R ci tok cd r m Q n
-  wp_start as ⟨#Hls, #HL, HS, #Hn, #Hctx, #Hrc, #Htk, #Hr, Hid, %HR, Hp⟩
+  wp_start as ⟨#Hls, #HL, HS, #Hn, #Hctx, #Hrc, Hrid, #Htk, #Hr, Hid, %HR, Hp⟩
   ihave #Hls' := Hls
   iunfold v3rpc.leaseServerAt at Hls'
   icases Hls' with ⟨%Hpn, #Hhdr, #Hle, -⟩
   iunfold v3rpc.lessorGrantOkGM at HL
   wp_auto
-  wp_apply HL $$ %ci %tok %cd %r %m %Q %n [HS Hid Hp] as %resp %err ⟨HS, Hans, Hg⟩
+  wp_apply HL $$ %ci %tok %cd %r %m %Q %n [HS Hid Hp Hrid] as %resp %err ⟨HS, Hans, Hg⟩
   · iframe; iframe #; ipureintro; exact HR
   iunfold v3rpc.leaseGrantAns at Hans
   icases Hans with (⟨%Hok, Hh, #Hf⟩ | #Hse)

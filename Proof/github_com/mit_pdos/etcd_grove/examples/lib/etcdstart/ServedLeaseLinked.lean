@@ -141,8 +141,6 @@ private theorem kv_lease_served_core (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E 
   iunfold grpcLeaseUp at Hlu
   icases Hlu with ⟨%ql, %pl, %lcid, %lmid, %HLr, #Hql, #Hlat⟩
   ihave #Hkva := client.kvServerAt_of_is p s C.A cid mid C.n $$ Hkvs
-  ihave #Hil' := Hil $$ %v3rpc.learnerReqOk
-  ihave #Him' := Him $$ %v3rpc.learnerReqOk
   cases m with
   | none =>
     -- the KV calls and the lease reads

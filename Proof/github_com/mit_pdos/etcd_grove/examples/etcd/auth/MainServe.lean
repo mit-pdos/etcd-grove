@@ -85,9 +85,9 @@ theorem ak_served_kv (addr : GoString) (gs q p pa s : Loc) (lis : GoInterface)
         v3rpc.quotaKVServerAt q
           ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
         v3rpc.authServerIs pa s ∗ srvAuthStoreOn s E.RD ∗
-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
-        (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
-        srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+        v3rpc.logIcOk il s ρ ∗
+        (□ ∀ (Q Qr : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF), srvInterceptorOkT im iprop(True) Q Qr T) ∗
+        v3rpc.unaryIcOk iu ∗
         grpcSrvNew gs [il, im, iu] [ims, is] svcs regs sregs ∗ netListenerAt lis addr ∗ netAddrLeft addr ∗
         srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ∗
         (□ [∗list] m ∈ sms, grpcStreamRunOk #m.handler m.srv [ims, is] m.Up m.spec ∗
@@ -106,8 +106,6 @@ theorem ak_served_kv (addr : GoString) (gs q p pa s : Loc) (lis : GoInterface)
   iunfold srvAuthStoreOn at HBF
   icases HBF with ⟨%stl, %c, #Hfld, #Hc, #Hau⟩
   ihave #Hbc := bcryptCostOk_of_field wpBC stl c $$ Hc
-  ihave #Hil' := Hil $$ %v3rpc.learnerReqOk
-  ihave #Him' := Him $$ %v3rpc.learnerReqOk
   imod (client.etcd_kv_auth_served_on addr p q pa s E ρ ρ.rd cid mid n il im iu
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty, #stl⟩ regs sms γa hγa
       (by

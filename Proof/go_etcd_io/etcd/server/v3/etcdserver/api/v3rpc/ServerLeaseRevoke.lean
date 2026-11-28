@@ -53,18 +53,14 @@ theorem lessorRevokeOk_of_server (hLR : EtcdServer.LeaseRevoke.spec (GF := GF) (
       lessorRevokeOkM E.authOn s E ρ S := by
   iintro ⟨#Hpkg, #Hq, #HlgO, #Hau, #Hcred, #HS⟩
   unfold lessorRevokeOkM
-  iintro %ci %tok %cd %r %id %Q %n !> %Φ ⟨HSr, #Hn, #Hctx, #Hrun, #HtokC, #Hreq, Hp⟩ HΦ
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrun
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrun
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrun
-  ihave #HridZ := reqIdIs_of_grpcRunCtx ci $$ Hrun
+  iintro %ci %tok %cd %r %id %Q %n !> %Φ ⟨HSr, #Hn, #Hctx, #Hrun, Htk, #HtokC, #Hreq, Hp⟩ HΦ
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrun
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrun
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrun
   ihave ⟨Hlt, HLg, HRD, Hback⟩ := HS $$ HSr
   -- the permit at the server's context form (`hdrBoundM_tok`)
   ihave Hp := leaseRevokePermitM_mono E.authOn ρ.raft ρ.kv _ (hdrBoundM true s E tok) id Q
     (fun hm => hdrBoundM_tok s E tok hm) $$ Hp
-  ihave Hcu := Hcred
-  imod Hcu with Hc1
-  ihave Htk := reqIdTok_zero ρ ci $$ [$HridZ $Hc1]
   wp_apply (hLR s E ρ ci cd tok r id Q n) $$ [Hlt HLg HRD Hp Htk] as %resp %err ⟨Hlt, HLg, HRD, Hans⟩
   · iframe # Hlt HLg HRD Htk
     isplitr

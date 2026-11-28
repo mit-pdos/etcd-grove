@@ -106,9 +106,9 @@ def leaseReady (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (
     ⌜A.revR = mvcc.api.mvccReaders E.γ 1⌝ ∗
     isServerReqM true s E ρ ∗ isServerReadM true s E ρ.rd ∗ srvAuthLb s E ∗ srvLeaseRd s E m ∗
     grpcLeaseUp s A regs ∗
-    srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
-    srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
-    srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+    v3rpc.logIcOk il s ρ ∗
+    (□ ∀ (Q Qr : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF), srvInterceptorOkT im iprop(True) Q Qr T) ∗
+    v3rpc.unaryIcOk iu ∗
     grpcServerAt addr [il, im, iu] regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd)
 
 instance leaseReady_persistent (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
@@ -259,8 +259,6 @@ theorem serve_member [HasExt idIssueExt] [go_etcd_io.etcd.cache.v3.Assumptions]
       $$ [] with ⟨#HWF, #Htag⟩
     · iframe; iframe #
     -- what serving the Lease service in lease mode `m` takes (`leaseReady`)
-    ihave #Hil' := Hil $$ %v3rpc.learnerReqOk
-    ihave #Him' := Him $$ %v3rpc.learnerReqOk
     ihave #Hreq' : isServerReqM true s E { ρ with wait := γw } $$ []
     · rw [← hon]; iexact Hreq
     ihave #Hrd' : isServerReadM true s E ρ.rd $$ []

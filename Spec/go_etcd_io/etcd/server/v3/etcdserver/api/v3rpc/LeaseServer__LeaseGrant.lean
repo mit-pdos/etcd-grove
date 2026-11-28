@@ -51,7 +51,7 @@ abbrev v3rpc.LeaseServer.LeaseGrant.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.leaseServerAt p s A cid mid ∗ v3rpc.lessorGrantOkGM on s E ρ S G R ∗ S ∗
       auth.authPubLbM E.authMode n ∗
-      context.isContext ci cd ∗ grpcRunCtx ci ∗ □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ v3rpc.leaseGrantReqIs r m ∗
+      context.isContext ci cd ∗ grpcRunCtxW ci ∗ reqIdTok ρ ci ∗ □ (⌜on = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ v3rpc.leaseGrantReqIs r m ∗
       v3rpc.leaseGrantReqIdOwn r m.2 ∗ ⌜R m⌝ ∗
       leaseGrantPermitM on ρ.raft ρ.kv (v3rpc.hdrBoundT (srvTLSId s) E.authMode tok) m.1 Q }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.LeaseServer.ty @!! go!"LeaseGrant"))

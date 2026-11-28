@@ -46,9 +46,9 @@ theorem lease_served_on (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : Re
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM true s E ρ ∗ isServerReadM true s E ρ.rd ∗ srvAuthLb s E ∗
         □ (|==> idCred ρ.ids 1) ∗ srvLeaseRd s E .revocable ∗ grpcLeaseUp s A regs ∗
-        srvInterceptorOk il (srvLgReader s) v3rpc.learnerReqOk ∗
-        srvInterceptorOk im iprop(True) v3rpc.learnerReqOk ∗
-        srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+        v3rpc.logIcOk il s ρ ∗
+        (□ ∀ (Q Qr : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF), srvInterceptorOkT im iprop(True) Q Qr T) ∗
+        v3rpc.unaryIcOk iu ∗
         grpcServerAt addr [il, im, iu] regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E ρ.rd ⊢
       |={⊤}=> etcdLeaseServedOn addr s E ρ := by
   iintro ⟨#Pv, #Ps, #Hreq, #Hrd, #Hlb, #HNR, #Hlr, #Hlu, #Hil, #Him, #Hiu, #Hat, #Hb, #Hrp⟩

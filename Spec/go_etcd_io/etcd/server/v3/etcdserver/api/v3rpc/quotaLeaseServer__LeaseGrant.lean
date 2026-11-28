@@ -7,6 +7,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLease
 
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.UnaryHandlerT
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -38,20 +39,20 @@ spec `Spec` at the run's incoming metadata, `grpcHandlerOwnOkMd`; the plain form
 `GrpcSpec.md`, `quotaLease_grantHandlerOk_of`.) -/
 abbrev v3rpc.quotaLeaseServer.LeaseGrant.spec : Prop :=
   ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (q s : Loc) (ls : GoInterfaceOk)
-    (S : IProp GF) (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
+    (S : IProp GF) (T : GoInterfaceOk → IProp GF) (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       v3rpc.quotaLeaseServerAt q ls s ∗
-      grpcHandlerOwnOkMd #(methods ls.ty go!"LeaseGrant" ls.v) iprop(S ∗ srvLgReader s) Spec ∗
+      grpcHandlerOwnOkMdT #(methods ls.ty go!"LeaseGrant" ls.v) iprop(S ∗ srvLgReader s) Spec T ∗
       S ∗ v3rpc.quotaRd s ∗
-      context.isContext ci cd ∗ grpcRunCtx ci ∗ Req.recv r m ∗ Req.recvOwn r m ∗
+      context.isContext ci cd ∗ grpcRunCtxW ci ∗ T ci ∗ Req.recv r m ∗ Req.recvOwn r m ∗
       grpcSpecAt Spec ci m Φ Ψe }}
     (App (App (Val (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseGrant"))
       (Val #(GoInterface.ok ci))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); S ∗ v3rpc.quotaRd s ∗
       (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
-      handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }}
+      ⌜err ≠ GoInterface.nil → resp = null⌝ ∗ handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }}
 
 end spec
 

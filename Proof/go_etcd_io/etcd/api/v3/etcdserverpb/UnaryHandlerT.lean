@@ -97,6 +97,62 @@ instance grpcHandlerOwnOkT_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IPr
     Persistent (grpcHandlerOwnOkT h S Spec T) := by
   unfold grpcHandlerOwnOkT; infer_instance
 
+/-- **A non-owning method at a plain spec, over the chain with request ids** (`grpcHandlerOwnOkT`'s,
+without the request's owned fields). -/
+def grpcHandlerOkT {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : GrpcSpec Req Rep)
+    (T : GoInterfaceOk → IProp GF) : IProp GF :=
+  iprop(∀ (m : Req.M) (Φ : Rep.M → IProp GF) (ci : GoInterfaceOk)
+      (cd : context.ContextDesc (IProp GF)) (r : Loc),
+    {{ S ∗ context.isContext ci cd ∗ grpcRunCtxW ci ∗ T ci ∗ Req.recv r m ∗ Spec m Φ }}
+      (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+        S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+        ⌜err ≠ GoInterface.nil → resp = null⌝ ∗
+        go_etcd_io.etcd.cache.v3.srvErrOk err }})
+
+instance grpcHandlerOkT_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+    (Spec : GrpcSpec Req Rep) (T : GoInterfaceOk → IProp GF) :
+    Persistent (grpcHandlerOkT h S Spec T) := by
+  unfold grpcHandlerOkT; infer_instance
+
+/-- A plain non-owning method meets its metadata-indexed form. -/
+theorem grpcHandlerOkT_md [EtcdGrove.ErrorStringLeaf] {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+    (Spec : GrpcSpec Req Rep) (T : GoInterfaceOk → IProp GF) :
+    grpcHandlerOkT h S Spec T ⊢ grpcHandlerOkMdT h S (GrpcSpec.md Spec) T := by
+  iintro #Hh
+  unfold grpcHandlerOkMdT
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS, Hctx, Hrc, HT, Hr, HSpec⟩ HΨ
+  ihave ⟨HSpec, #Hall⟩ := grpcSpecAt_md_elim _ _ _ _ _ $$ HSpec
+  iunfold grpcHandlerOkT at Hh
+  iapply Hh $$ %m %Φ %ci %cd %r [HS Hctx Hrc HT Hr HSpec]
+  · iframe
+  inext
+  iintro %resp %err ⟨HS, Hok, %Hnull, #Hse⟩
+  iapply HΨ
+  iframe
+  isplitr
+  · ipureintro; exact Hnull
+  isplitl
+  · iapply (handlerErrOut_allSrv _ err) $$ Hall Hse
+  · iexact Hse
+
+/-- `grpcHandlerOwnOkT_slot`, for a non-owning method. -/
+theorem grpcHandlerOkT_slot {Req Rep : ProtoMsg GF} (h : val) (S S' F : IProp GF)
+    (Spec : GrpcSpec Req Rep) (T : GoInterfaceOk → IProp GF) (h1 : S' ⊢ S ∗ F) (h2 : S ∗ F ⊢ S') :
+    grpcHandlerOkT h S Spec T ⊢ grpcHandlerOkT h S' Spec T := by
+  iintro #Hh
+  unfold grpcHandlerOkT
+  iintro %m %Φ %ci %cd %r !> %Ψ ⟨HS', #Hctx, #Hrc, HT, #Hr, HSpec⟩ HΨ
+  ihave ⟨HS, HF⟩ := h1 $$ HS'
+  iapply Hh $$ %m %Φ %ci %cd %r [HS HSpec HT]
+  · iframe; iframe #
+  inext
+  iintro %resp %err ⟨HS, Hres⟩
+  iapply HΨ
+  iframe Hres
+  iapply h2
+  iframe
+
 /-- A plain spec's method meets its metadata-indexed form. -/
 theorem grpcHandlerOwnOkT_md [EtcdGrove.ErrorStringLeaf] {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
     (Spec : GrpcSpec Req Rep) (T : GoInterfaceOk → IProp GF) :

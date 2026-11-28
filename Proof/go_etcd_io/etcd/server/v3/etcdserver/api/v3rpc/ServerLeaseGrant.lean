@@ -55,18 +55,14 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
       lessorGrantOkGM E.authOn s E ρ S (grantLiveG E) R := by
   iintro ⟨#Hpkg, #Hq, #HlgO, #Hau, #Hcred, #HS⟩
   unfold lessorGrantOkGM
-  iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HSr, #Hn, #Hctx, #Hrun, #HtokC, #Hreq, Hid, %HRm, Hp⟩ HΦ
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrun
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrun
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrun
-  ihave #HridZ := reqIdIs_of_grpcRunCtx ci $$ Hrun
+  iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HSr, #Hn, #Hctx, #Hrun, Htk, #HtokC, #Hreq, Hid, %HRm, Hp⟩ HΦ
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrun
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrun
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrun
   ihave ⟨Hlt, HLg, HRD, Hback⟩ := HS $$ HSr
   -- the permit at the server's context form (`hdrBoundM_tok`)
   ihave Hp := leaseGrantPermitM_mono E.authOn ρ.raft ρ.kv _ (hdrBoundM true s E tok) m.1 Q
     (fun hm => hdrBoundM_tok s E tok hm) $$ Hp
-  ihave Hcu := Hcred
-  imod Hcu with Hc1
-  ihave Htk := reqIdTok_zero ρ ci $$ [$HridZ $Hc1]
   wp_apply (hLG s E ρ ci cd tok r m.1 m.2 Q n) $$ [Hlt HLg HRD Hid Hp Htk] as %resp %err ⟨Hlt, HLg, HRD, Hans⟩
   · iframe # Hlt HLg HRD Htk
     isplitr
