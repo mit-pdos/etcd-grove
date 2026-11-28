@@ -1,0 +1,26 @@
+{
+  "pr": 22594,
+  "outcome": "pr-bug",
+  "branch": "pr-nocrash/etcd-22594",
+  "fork_branch": "pr-22594-nocrash-goose-lean",
+  "start_utc": "2026-11-28T03:19:16Z",
+  "end_utc": "2026-11-28T03:31:00Z",
+  "vm_builds": 1,
+  "vm_build_seconds": 198,
+  "go_conflicts": 0,
+  "lean_files_changed": 0,
+  "lean_lines_added": 0,
+  "lean_lines_removed": 0,
+  "generated_lines_added": 23,
+  "generated_lines_removed": 14,
+  "theorem_axioms_unchanged": true,
+  "functions_reproved": [],
+  "spec_changes": [],
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "etcd_dist.Watch_dist.wp_proof: false over the PR (skipped event)",
+    "etcd_dist.authd.WatchOn_dist.wp_proof: false over the PR (skipped event)",
+    "etcd_dist.RequestProgress_dist.wp_proof: false over the PR (progress after a skipped event)",
+    "etcd_dist.Serve_dist.wp_proof: false over the PR (watch handler no longer meets watchUp)"
+  ]
+}
