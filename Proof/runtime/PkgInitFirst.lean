@@ -47,24 +47,30 @@ theorem ownInitializing_mono (g1 g2 : GoString → IProp GF) (h : ∀ p, g1 p �
 
 variable [GoSemanticsFunctions] [go.PreSemantics]
 
-/-- **The first initialization of a package** (see the file header): its body may return a
-resource `Q` to the caller. -/
-theorem wp_package_init_first (pkg_name : GoString) [PkgInfo pkg_name] (f x : Binder)
-    (body : Expr) (gA gB gC : GoString → IProp GF) (P Q : IProp GF) (Φ : val → IProp GF)
-    (hA : gA pkg_name ⊢ iprop(False)) (hAB : ∀ p, gA p ⊢ gB p) (heq : gC pkg_name = P) :
+/-- **The initialization of a package, either case** (see the file header): its body, run when
+the package is not initialized, may return a resource `R` to the caller; when it is already
+initialized (the map holds `gA pkg_name`), `hdone` gives the caller's post from what the map holds.
+`wp_package_init_first` (not initialized: `hdone` from `gA pkg_name ⊢ False`) and the standard
+`wp_initialize'` (`gA = gB = gC`, `R` `True`) are its instances. -/
+theorem wp_package_init_gen (pkg_name : GoString) [PkgInfo pkg_name] (f x : Binder)
+    (body : Expr) (gA gB gC : GoString → IProp GF) (P R : IProp GF) (Φ : val → IProp GF)
+    (hdone : iprop(ownInitializing gA ∗ gA pkg_name) ⊢ iprop(ownInitializing gC ∗ P ∗ R))
+    (hAB : ∀ p, gA p ⊢ gB p) (heq : gC pkg_name = P) :
     let init_func := RecV f x body
     iprop(ownInitializing gA ∗
       (ownInitializing gB -∗
-        WP (App (Val init_func) (Val #())) {{ v, Q ∗ ⌜v.isPanic = false⌝ ∗ □ P ∗
+        WP (App (Val init_func) (Val #())) {{ v, R ∗ ⌜v.isPanic = false⌝ ∗ □ P ∗
           ownInitializing gC }}))
-    ⊢ iprop((ownInitializing gC ∗ P ∗ Q -∗ Φ #()) -∗
+    ⊢ iprop((ownInitializing gC ∗ P ∗ R -∗ Φ #()) -∗
       WP (App (Val (package.init pkg_name)) (Val init_func)) {{ Φ }}) := by
   intro init_func
   have hinit : init_func.isPanic = false := rfl
   clear_value init_func
   subst heq
+  have hdone' := hdone
+  rw [ownInitializing_unseal] at hdone'
   rw [ownInitializing_unseal, package.init_unseal]
-  unfold ownInitializingDef
+  unfold ownInitializingDef at hdone' ⊢
   iintro ⟨Hown, Hpre⟩ HΦ
   wp_call
   icases Hown with ⟨%σ, Hg, #Hinit⟩
@@ -103,7 +109,7 @@ theorem wp_package_init_first (pkg_name : GoString) [PkgInfo pkg_name] (f x : Bi
     iapply BigSepM.bigSepM_insert_elim $$ [] Hinit'
     simp only [↓reduceIte]
     iexact Hinitd
-  · -- already initialized: `gA pkg_name` holds, which is `False`
+  · -- already initialized: the map holds `gA pkg_name`
     cases hl : σ !! pkg_name with
     | none => simp [hl] at hσ
     | some b =>
@@ -112,8 +118,29 @@ theorem wp_package_init_first (pkg_name : GoString) [PkgInfo pkg_name] (f x : Bi
       ihave Hx := BigSepM.bigSepM_lookup (Φ := fun k (b : Bool) =>
         if b then gA k else iprop(True)) hl $$ Hinit
       simp only [↓reduceIte]
-      iexfalso
-      iapply hA $$ Hx
+      wp_pures
+      iapply HΦ
+      iapply hdone' $$ [Hg Hx]
+      iframe Hx
+      iexists σ
+      iframe Hg
+      imodintro
+      iexact Hinit
+
+/-- **The first initialization of a package** (see the file header): its body may return a
+resource `Q` to the caller. -/
+theorem wp_package_init_first (pkg_name : GoString) [PkgInfo pkg_name] (f x : Binder)
+    (body : Expr) (gA gB gC : GoString → IProp GF) (P Q : IProp GF) (Φ : val → IProp GF)
+    (hA : gA pkg_name ⊢ iprop(False)) (hAB : ∀ p, gA p ⊢ gB p) (heq : gC pkg_name = P) :
+    let init_func := RecV f x body
+    iprop(ownInitializing gA ∗
+      (ownInitializing gB -∗
+        WP (App (Val init_func) (Val #())) {{ v, Q ∗ ⌜v.isPanic = false⌝ ∗ □ P ∗
+          ownInitializing gC }}))
+    ⊢ iprop((ownInitializing gC ∗ P ∗ Q -∗ Φ #()) -∗
+      WP (App (Val (package.init pkg_name)) (Val init_func)) {{ Φ }}) :=
+  wp_package_init_gen pkg_name f x body gA gB gC P Q Φ
+    (by iintro ⟨-, H⟩; iexfalso; iapply hA $$ H) hAB heq
 
 end
 

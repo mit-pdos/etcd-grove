@@ -22,6 +22,7 @@ public import Net.Proof.net.rpc.InitFirst
 public import Net.Proof.net.http.InitFirst
 public import Net.Proof.net.rpc.Results
 public import Proof.runtime.PkgInitFirst
+public import Net.Proof.net.rpc.InitLinked
 
 @[expose] public section
 
