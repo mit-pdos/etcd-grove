@@ -1,0 +1,6 @@
+{"pr": 21867, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-21867", "fork_branch": "pr-21867-nocrash-goose-lean",
+ "start_utc": "2026-11-28T02:42:26Z", "end_utc": "2026-11-28T03:18:28Z", "vm_builds": 2, "vm_build_seconds": 2040,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "generated_lines_added": 33, "generated_lines_removed": 6,
+ "go_conflicts": 0, "functions_reproved": ["bootstrappedCluster.Finalize (unchanged proof, new translation)"],
+ "spec_changes": [], "new_axioms": [], "axioms_rereviewed": ["bootstrap.wp_proof_dist: still true (first start only; PR code is under haveWAL)", "membership.RaftCluster.Recover.wp_proof: still true (Recover unchanged)"],
+ "theorem_axioms_unchanged": true}
