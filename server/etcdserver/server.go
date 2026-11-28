@@ -741,6 +741,9 @@ type etcdProgress struct {
 	memorySnapshotIndex uint64
 	appliedt            uint64
 	appliedi            uint64
+	// raftTerm and replayTerms are the latest applied batch's, see toApply
+	raftTerm    uint64
+	replayTerms replayTerms
 }
 
 // raftReadyHandler contains a set of EtcdServer operations to be called by raftNode,
@@ -844,6 +847,21 @@ func (s *EtcdServer) run() {
 		select {
 		case ap := <-s.r.apply():
 			f := schedule.NewJob("server_applyAll", func(context.Context) { s.applyAll(&ep, &ap) })
+			sched.Schedule(f)
+		case m := <-s.r.msgSnapC:
+			// snapshot requested via send(). Scheduled after the queued applies,
+			// since it captures the applied state.
+			f := schedule.NewJob("server_sendMergedSnap", func(context.Context) {
+				// The applied content must belong to the term in which Raft sent the snapshot.
+				if m.GetTerm() == ep.raftTerm {
+					merged := s.createMergedSnapshotMessage(m, ep.appliedt, ep.appliedi, ep.confState, ep.replayTerms, ep.replayConf)
+					s.sendMergedSnap(merged)
+				} else {
+					// A dropped snapshot must be reported failed: raft keeps the follower's progress in
+					// StateSnapshot, sending it nothing, until it hears how the snapshot went.
+					s.ReportSnapshot(m.GetTo(), raft.SnapshotFailure)
+				}
+			})
 			sched.Schedule(f)
 		case leases := <-expiredLeaseC:
 			s.revokeExpiredLeases(leases)
@@ -994,31 +1012,29 @@ func (s *EtcdServer) applyAll(ep *etcdProgress, apply *toApply) {
 	// storage, since the raft routine might be slower than toApply routine.
 	<-apply.notifyc
 
-	// wait for raft to advance past this batch before snapshotting or compacting:
-	// raft's applied index moves only at Advance, and the raft log must not be
-	// compacted past it (MemoryStorage.Compact); otherwise an election in that
-	// window panics raft ("error scanning unapplied entries").
-	select {
-	case <-apply.raftAdvancedC:
-	case <-s.stopping:
-		return
+	if apply.onApplyCompleted != nil {
+		apply.onApplyCompleted()
 	}
 
-	s.snapshotIfNeededAndCompactRaftLog(ep)
-	select {
-	// snapshot requested via send()
-	case m := <-s.r.msgSnapC:
-		// The applied content must belong to the term in which Raft sent the snapshot.
-		if m.GetTerm() == apply.raftTerm {
-			merged := s.createMergedSnapshotMessage(m, ep.appliedt, ep.appliedi, ep.confState, apply.replayTerms, ep.replayConf)
-			s.sendMergedSnap(merged)
-		} else {
-			// A dropped snapshot must be reported failed: raft keeps the follower's progress in
-			// StateSnapshot, sending it nothing, until it hears how the snapshot went.
-			s.ReportSnapshot(m.GetTo(), raft.SnapshotFailure)
+	// wait for raft to advance past this batch before snapshotting or compacting:
+	// raft's applied index moves only at Advance (with asynchronous storage
+	// writes, at the MsgStorageApplyResp onApplyCompleted delivers), and the raft
+	// log must not be compacted past it (MemoryStorage.Compact); otherwise an
+	// election in that window panics raft ("error scanning unapplied entries").
+	// An incoming snapshot handed over by the append worker has none.
+	if apply.raftAdvancedC != nil {
+		select {
+		case <-apply.raftAdvancedC:
+		case <-s.stopping:
+			return
 		}
-	default:
 	}
+	// the term and replay terms of the latest applied batch, for a MsgSnap
+	// merged by run
+	ep.raftTerm = apply.raftTerm
+	ep.replayTerms = apply.replayTerms
+
+	s.snapshotIfNeededAndCompactRaftLog(ep)
 }
 
 func (s *EtcdServer) applySnapshot(ep *etcdProgress, toApply *toApply) {
@@ -2131,6 +2147,12 @@ func (s *EtcdServer) snapshot(ep *etcdProgress, toDisk bool) {
 		// So KV().Commit() cannot run in parallel with toApply. It has to be called outside
 		// the go routine created below.
 		s.KV().Commit()
+
+		// Raft cannot restart from a WAL snapshot entry ahead of the WAL commit index.
+		s.r.waitForCommitSaved(ep.appliedi)
+		// Keep the WAL snapshot entries in index order, see snapshotMu.
+		s.r.snapshotMu.Lock()
+		defer s.r.snapshotMu.Unlock()
 	}
 
 	snap, err := s.r.raftStorage.CreateSnapshot(ep.appliedi, ep.confState, nil)
