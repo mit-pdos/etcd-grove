@@ -1663,7 +1663,7 @@ theorem lk_reads (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG 
       icases lkR_view γ d q0 W Pk Hk bs st X $$ HR with ⟨HR, %Hv⟩
       ihave #Hrd := bt_reader hUR hFE hID hName hSafe d.γB d.P W Pk d.be t bs true
         (lkR γ d q0 W Pk Hk bs st X) $$ [$Hp1 $Hp2 $Hb $Ht]
-      wp_apply (hRev l (btIface t) (iprop(batchLocked d.γB d.P d.be bs true ∗ lkR γ d q0 W Pk Hk bs st X)) (authD bs.S) Hv.1.2.2) $$ [$Hp2 $Htx $Hrd Hl HR] as %r ⟨⟨Hl, HR⟩, %Hr⟩
+      wp_apply (hRev l (btIface t) lg (iprop(batchLocked d.γB d.P d.be bs true ∗ lkR γ d q0 W Pk Hk bs st X)) (authD bs.S) Hv.1.2.2) $$ [$Hp2 $Htx $Hlg $Hrd Hl HR] as %r ⟨⟨Hl, HR⟩, %Hr⟩
       · iframe Hl HR
       iapply HΦ
       isplitl [Hl HR]

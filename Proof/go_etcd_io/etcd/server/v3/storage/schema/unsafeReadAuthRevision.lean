@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 theorem schema.unsafeReadAuthRevision.wp_proof
     (hU : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG)) :
     schema.unsafeReadAuthRevision.spec (GF := GF) (hG := hG) := by
-  intro r H D hwf
+  intro lg r H D hwf
   wp_start as ⟨#Hrd, HH⟩
   ihave Hsi : (schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -55,20 +55,29 @@ theorem schema.unsafeReadAuthRevision.wp_proof
     icases Hv with ⟨%s, #Hvs, #Hacc⟩
     ihave %Hlen := ownSlice_len _ _ _ $$ Hvs
     have hl1 : vs.len = W64 1 := by simp only [List.length_singleton] at Hlen; word
+    icases Hacc $$ HH with ⟨%dq, Hs, HHback⟩
+    ihave %Hslen := ownSlice_len _ _ _ $$ Hs
+    have hs8 : s.len = W64 8 := by have h8 := hwf v hl; rw [h8] at Hslen; word
     wp_if_destruct
     · rw [ite_eq_left_of_eq_true _ _ (eq_true (by rw [hl1]; decide))]
       wp_apply wp_load_slice_index vs (sint.Z (W64 0)) [s] DFrac.discard s (by decide) $$ [Hvs] as _
       · iframe Hvs; ipureintro; rfl
       (try wp_auto)
-      icases Hacc $$ HH with ⟨%dq, Hs, HHback⟩
-      have hU' := hU s v [] dq (hwf v hl)
-      rw [List.append_nil] at hU'
-      wp_apply hU' $$ [$Hs] as Hs
-      ihave HH := HHback $$ Hs
-      (try wp_auto)
-      iapply HΦ
-      iframe HH
-      ipureintro; rfl
+      wp_if_destruct
+      · (try wp_auto)
+        rw [ite_eq_left_of_eq_true _ _ (eq_true (by rw [hl1]; decide))]
+        wp_apply wp_load_slice_index vs (sint.Z (W64 0)) [s] DFrac.discard s (by decide) $$ [Hvs] as _
+        · iframe Hvs; ipureintro; rfl
+        (try wp_auto)
+        have hU' := hU s v [] dq (hwf v hl)
+        rw [List.append_nil] at hU'
+        wp_apply hU' $$ [$Hs] as Hs
+        ihave HH := HHback $$ Hs
+        (try wp_auto)
+        iapply HΦ
+        iframe HH
+        ipureintro; rfl
+      · exfalso; exact Hif hs8
     · exfalso; exact Hif hl1
 
 end proof

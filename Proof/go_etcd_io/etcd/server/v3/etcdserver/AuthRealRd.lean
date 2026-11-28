@@ -193,7 +193,7 @@ theorem real_readTxOk (hRLs : schema.authReadTx.RLock.spec (GF := GF) (hG := hG)
     · iintro !> %v !> %Φ Hs HΦ
       iunfold hsT at Hs
       icases Hs with ⟨%x, %D, HD, #Hrd, %Hv⟩
-      wp_apply (hRev l rt (heldT γ d x D) D Hv.1.2.2) $$ [$Htx $Hrd $HD] as %r ⟨HD, %Hr⟩
+      wp_apply (hRev l rt lg (heldT γ d x D) D Hv.1.2.2) $$ [$Htx $Hlg $Hrd $HD] as %r ⟨HD, %Hr⟩
       iapply HΦ
       isplitl [HD]
       · iunfold hsT; iexists x, D; iframe HD Hrd; ipureintro; exact Hv

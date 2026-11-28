@@ -27,10 +27,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 theorem schema.authReadTx.UnsafeReadAuthRevision.wp_proof
     (hF : schema.unsafeReadAuthRevision.spec (GF := GF) (hG := hG)) :
     schema.authReadTx.UnsafeReadAuthRevision.spec (GF := GF) (hG := hG) := by
-  intro atx rt H D hwf
-  wp_start as ⟨#Htx, #Hrd, HH⟩
+  intro atx rt lg H D hwf
+  wp_start as ⟨#Htx, #Hlg, #Hrd, HH⟩
   wp_auto
-  wp_apply (hF rt H D hwf) $$ [$Hrd $HH] as %x ⟨HH, %Hx⟩
+  wp_apply (hF lg rt H D hwf) $$ [$Hrd $HH] as %x ⟨HH, %Hx⟩
   (try wp_auto)
   iapply HΦ
   iframe
