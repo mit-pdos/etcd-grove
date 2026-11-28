@@ -981,6 +981,25 @@ theorem ctxTraceIs_none_of_runCtx (ci : GoInterfaceOk) :
   ipureintro
   left; rfl
 
+/-- **A handler's context carries no trace** (`ctxTraceIs_none_of_runCtx` at `grpcRunCtxW`:
+`TraceKey` is an etcd-named key other than the request id's). -/
+theorem ctxTraceIs_none_of_runCtxW (ci : GoInterfaceOk) :
+    grpcRunCtxW (GF := GF) ci ⊢ traceutil.ctxTraceIs ci none := by
+  iintro #H
+  iunfold grpcRunCtxW at H
+  icases H with ⟨#H, -⟩
+  unfold traceutil.ctxTraceIs
+  iintro !> %Φ HΦ
+  simp only [traceutil.traceKeyVal, go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty]
+  iapply H
+  · ipureintro
+    refine ⟨⟨go!"pkg/v3/traceutil.TraceKey", rfl⟩, ?_⟩
+    unfold reqIdKeyName; decide
+  inext
+  iapply HΦ
+  ipureintro
+  left; rfl
+
 /-- **etcd's `Put` handler meets etcd's `Put` spec in the server's auth mode** (`grpcHandlerOkMd`;
 from `put_end_to_endM`, at no lower bound of the published auth index): a run, with its slot, the
 runtime's context, an id credit the server mints (`□ |==> idCred ρ.ids 1`, `srvStarted`'s), the
@@ -995,12 +1014,12 @@ theorem etcd_putHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
         srvAuthLb s E ∗
         v3rpc.kvServerAt p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none) cid mid n ∗
         □ (|==> idCred ρ.ids 1) ⊢
-      grpcHandlerOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
-      go!"Put") (etcdRunSlot s E γr) (etcdPutSpecM E.authOn (srvTLSId s) E ρ cid mid) := by
+      grpcHandlerOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
+      go!"Put") (etcdRunSlot s E γr) (etcdPutSpecM E.authOn (srvTLSId s) E ρ cid mid) (reqIdTok ρ) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR⟩
-  unfold grpcHandlerOkMd
-  iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
-  ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
+  unfold grpcHandlerOkMdT
+  iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, HT, #Hr, Hspec⟩ HΨ
+  ihave #Htr := ctxTraceIs_none_of_runCtxW ci $$ Hrc
   rw [show (pbPutRequest (GF := GF)).recv r o = txn.putRequestIs r o from rfl]
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
@@ -1033,10 +1052,9 @@ theorem etcd_putHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
     (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) F d 0 (auth.mdTokenOf md)) cid mid n rfl]
   iunfold etcdRunSlot at Hslot
   icases Hslot with ⟨Hlt, Hsr, Hlg, Hrd, Hard⟩
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hridc := reqIdIs_of_grpcRunCtx ci $$ Hrc
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrc
   ihave Hu := HNR
   imod Hu with Hid
   imod (monoNatLbOwn_0 (GF := GF) γr.committed) with #H0
@@ -1047,12 +1065,12 @@ theorem etcd_putHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hna
   iapply wp_fupd
   iapply (v3rpc.put_end_to_endML p s E ρ γr (W64 0) cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r o F d 0) $$
-    [Hlt Hsr Hlg Hrd Hard Hid Hdep]
+    [Hlt Hsr Hlg Hrd Hard Hid Hdep HT]
   · iframe #
     unfold v3rpc.srvCall srvRdCall
     isplitl []
     · ipureintro; exact Hany
-    isplitl [Hlt Hid]
+    isplitl [Hlt Hid HT]
     · iexists ci, cd
       iframe
       iframe #
@@ -1068,7 +1086,7 @@ theorem etcd_putHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hrnull, #Hev⟩
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
@@ -1078,6 +1096,8 @@ theorem etcd_putHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
     isplitl [Hlt Hc0]
     · iapply etcdRunSlot_back s E γr (W64 0)
       iframe
+    isplitl; rotate_left
+    · ipureintro; intro _; exact Hrnull
     iintro %Hnil
     rw [He'] at Hnil; cases Hnil
   | none =>
@@ -1136,6 +1156,8 @@ theorem etcd_putHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
+      isplitl; rotate_left
+      · ipureintro; intro h; exact absurd rfl h
       iintro -
       iexists (PutRespM.mk (HdrM.mk cid mid (W64 (x.log.length : Int)) t ld)
         (if o.base.prevKV then mvcc.findKey o.key (mvcc.stateAfter x.log) else none))
@@ -1167,6 +1189,8 @@ theorem etcd_putHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
+      isplitl; rotate_left
+      · ipureintro; intro _; exact Herr.1
       iintro %Hnil
       exact absurd Hnil Herr.2
 
@@ -1181,12 +1205,12 @@ theorem etcd_rangeHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr 
         srvAuthLb s E ∗
         v3rpc.kvServerAt p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none) cid mid n ∗
         □ (|==> idCred ρ.ids 1) ⊢
-      grpcHandlerOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
-      go!"Range") (etcdRunSlot s E γr) (etcdRangeSpecM E.authOn (srvTLSId s) E γr cid mid) := by
+      grpcHandlerOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
+      go!"Range") (etcdRunSlot s E γr) (etcdRangeSpecM E.authOn (srvTLSId s) E γr cid mid) (reqIdTok ρ) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR⟩
-  unfold grpcHandlerOkMd
-  iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
-  ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
+  unfold grpcHandlerOkMdT
+  iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, HT, #Hr, Hspec⟩ HΨ
+  ihave #Htr := ctxTraceIs_none_of_runCtxW ci $$ Hrc
   rw [show (pbRangeRequest (GF := GF)).recv r o = txn.rangeRequestIs r o from rfl]
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
@@ -1214,21 +1238,20 @@ theorem etcd_rangeHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr 
     (v3rpc.srvKVAnsM E.authOn s E ρ γr c F d na (auth.mdTokenOf md)) cid mid n rfl]
   iunfold etcdRunSlot at Hslot
   icases Hslot with ⟨Hlt, Hsr, Hlg, Hrd, Hard⟩
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hridc := reqIdIs_of_grpcRunCtx ci $$ Hrc
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrc
   ihave Hu := HNR
   imod Hu with Hid
   imod (v3rpc.kvDepOwnM_of_dep E.authOn s E ρ γr (auth.mdTokenOf md) d) $$ Hdep with Hdep
   iapply wp_fupd
   iapply (v3rpc.range_end_to_endM p s E ρ γr c cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r o F d na) $$
-    [Hlt Hsr Hlg Hrd Hard Hid Hdep]
+    [Hlt Hsr Hlg Hrd Hard Hid Hdep HT]
   · iframe #
     unfold v3rpc.srvCall srvRdCall
     isplitl []
     · ipureintro; exact Hany
-    isplitl [Hlt Hid]
+    isplitl [Hlt Hid HT]
     · iexists ci, cd
       iframe
       iframe #
@@ -1244,7 +1267,7 @@ theorem etcd_rangeHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr 
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hrnull, #Hev⟩
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
@@ -1255,6 +1278,8 @@ theorem etcd_rangeHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr 
     isplitl [Hlt Hcr]
     · iapply etcdRunSlot_back s E γr c
       iframe
+    isplitl; rotate_left
+    · ipureintro; intro _; exact Hrnull
     iintro %Hnil
     rw [He'] at Hnil; cases Hnil
   | none =>
@@ -1291,6 +1316,8 @@ theorem etcd_rangeHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr 
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
         iframe
+      isplitl; rotate_left
+      · ipureintro; intro h; exact absurd rfl h
       iintro -
       iexists (RangeRespM.mk (HdrM.mk cid mid (W64 ((log.length : Int) - 1)) t ld) kvs more
         (txn.srvCount o (mvcc.stateAt log (sint.nat (mvcc.rangeRev (W64 ((log.length : Int) - 1))
@@ -1342,6 +1369,8 @@ theorem etcd_rangeHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr 
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
         iframe
+      isplitl; rotate_left
+      · ipureintro; intro _; exact Herr.1
       iintro %Hnil
       exact absurd Hnil Herr.2
 
@@ -1356,14 +1385,14 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
         srvAuthLb s E ∗
         v3rpc.kvServerAt p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none) cid mid n ∗
         □ (|==> idCred ρ.ids 1) ⊢
-      grpcHandlerOkMd
+      grpcHandlerOkMdT
         (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
           go!"DeleteRange")
-        (etcdRunSlot s E γr) (etcdDeleteSpecM E.authOn (srvTLSId s) E ρ cid mid) := by
+        (etcdRunSlot s E γr) (etcdDeleteSpecM E.authOn (srvTLSId s) E ρ cid mid) (reqIdTok ρ) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR⟩
-  unfold grpcHandlerOkMd
-  iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
-  ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
+  unfold grpcHandlerOkMdT
+  iintro %o %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, HT, #Hr, Hspec⟩ HΨ
+  ihave #Htr := ctxTraceIs_none_of_runCtxW ci $$ Hrc
   rw [show (pbDeleteRangeRequest (GF := GF)).recv r o = txn.deleteRangeRequestIs r o from rfl]
   iunfold grpcSpecAt at Hspec
   icases Hspec with ⟨%md, #Hmd, Hspec⟩
@@ -1376,10 +1405,9 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
     (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) F (.op1 (.deleteRange o) Q) 0 (auth.mdTokenOf md)) cid mid n rfl]
   iunfold etcdRunSlot at Hslot
   icases Hslot with ⟨Hlt, Hsr, Hlg, Hrd, Hard⟩
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hridc := reqIdIs_of_grpcRunCtx ci $$ Hrc
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrc
   ihave Hu := HNR
   imod Hu with Hid
   imod (monoNatLbOwn_0 (GF := GF) γr.committed) with #H0
@@ -1393,12 +1421,12 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
       from rfl]
   iapply wp_fupd
   iapply (v3rpc.deleteRange_end_to_endM p s E ρ γr (W64 0) cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r o F
-      (.op1 (.deleteRange o) Q) 0) $$ [Hlt Hsr Hlg Hrd Hard Hid Hau]
+      (.op1 (.deleteRange o) Q) 0) $$ [Hlt Hsr Hlg Hrd Hard Hid Hau HT]
   · iframe # Hau
     unfold v3rpc.srvCall srvRdCall
     isplitl []
     · ipureintro; exact Hany
-    isplitl [Hlt Hid]
+    isplitl [Hlt Hid HT]
     · iexists ci, cd
       iframe
       iframe #
@@ -1414,7 +1442,7 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hrnull, #Hev⟩
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
@@ -1424,6 +1452,8 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
     isplitl [Hlt Hc0]
     · iapply etcdRunSlot_back s E γr (W64 0)
       iframe
+    isplitl; rotate_left
+    · ipureintro; intro _; exact Hrnull
     iintro %Hnil
     rw [He'] at Hnil; cases Hnil
   | none =>
@@ -1457,6 +1487,8 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
+      isplitl; rotate_left
+      · ipureintro; intro h; exact absurd rfl h
       iintro -
       iexists (DelRespM.mk (HdrM.mk cid mid
           (W64 ((mvcc.writeRev x.log (txn.delChanges (mvcc.stateAfter x.log) op') : Nat) : Int))
@@ -1490,6 +1522,8 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
       isplitl [Hlt Hc0]
       · iapply etcdRunSlot_back s E γr (W64 0)
         iframe
+      isplitl; rotate_left
+      · ipureintro; intro _; exact Herr.1
       iintro %Hnil
       exact absurd Hnil Herr.2
 
@@ -1507,12 +1541,12 @@ theorem etcd_compactHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (�
         isServerReq s E ρ ∗ isServerRead s E γr ∗
         v3rpc.kvServerAt p s (v3rpc.srvKVAns s E ρ γr (W64 0) [] .none) cid mid n ∗
         □ (|==> idCred ρ.ids 1) ⊢
-      grpcHandlerOwnOk (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
-      go!"Compact") (etcdRunSlot s E γr) (etcdCompactSpec E ρ.rd cid mid) := by
+      grpcHandlerOwnOkT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
+      go!"Compact") (etcdRunSlot s E γr) (etcdCompactSpec E ρ.rd cid mid) (reqIdTok ρ) := by
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, #HNR⟩
-  unfold grpcHandlerOwnOk
-  iintro %o %Φ %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, -, Hown, Hspec⟩ HΨ
-  ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
+  unfold grpcHandlerOwnOkT
+  iintro %o %Φ %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, HT, -, Hown, Hspec⟩ HΨ
+  ihave #Htr := ctxTraceIs_none_of_runCtxW ci $$ Hrc
   rw [show (pbCompactionRequest (GF := GF)).recvOwn r o =
     iprop(∃ req : etcdserverpb.CompactionRequest, r ↦ req ∗
       ⌜o = ⟨req.Revision', req.Physical'⟩⌝) from rfl]
@@ -1543,16 +1577,15 @@ theorem etcd_compactHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (�
   -- the run's slot
   iunfold etcdRunSlot at Hslot
   icases Hslot with ⟨Hlt, Hsr, Hlg, Hrr, Hrd⟩
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hridc := reqIdIs_of_grpcRunCtx ci $$ Hrc
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
-  imod HNR with Hid
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrc
+  ihave Hid := HT
   ihave #Hrv' : kvRevLbZ ρ.rd.kv (sint.Z req.Revision' + ρ.rd.kv.cret) $$ []
   · iexact Hrv
   -- the server's `Compact`, guarded: the caller's readers, credit and request in, back out
   let Pin : IProp GF := iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗
-    idCred ρ.ids 1 ∗ r ↦ req)
+    reqIdTok ρ ci ∗ r ↦ req)
   let Q : Loc → IProp GF := fun _ =>
     iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ mvcc.api.mvccReaders E.γ 1)
   ihave #Hcok : v3rpc.compactOk s E (v3rpc.srvKVAns s E ρ γr (W64 0) [] .none) Pin
@@ -1666,6 +1699,8 @@ theorem etcd_compactHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (�
     iframe HSe
     isplitl [Hlt Hlg Hsr Hrd Hrr]
     · unfold etcdRunSlot; iframe
+    isplitl; rotate_left
+    · ipureintro; intro h; exact absurd rfl h
     iintro -
     iexists ⟨⟨cid, mid, rv', t, ld⟩⟩
     isplitl []
@@ -1687,6 +1722,8 @@ theorem etcd_compactHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (�
     iframe HSe
     isplitl [Hlt Hlg Hsr Hrd Hrr]
     · unfold etcdRunSlot; iframe
+    isplitl; rotate_left
+    · ipureintro; intro _; exact Herr.1
     iintro %Hnil
     exact absurd Hnil Herr.2
 
@@ -1702,12 +1739,12 @@ theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
         srvAuthLb s E ∗
         v3rpc.kvServerAt p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none) cid mid n ∗
         □ (|==> idCred ρ.ids 1) ⊢
-      grpcHandlerOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
-      go!"Txn") (etcdRunSlot s E γr) (etcdTxnSpecM E.authOn (srvTLSId s) E ρ γr cid mid) := by
+      grpcHandlerOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty @!!
+      go!"Txn") (etcdRunSlot s E γr) (etcdTxnSpecM E.authOn (srvTLSId s) E ρ γr cid mid) (reqIdTok ρ) := by
   iintro ⟨#Pv, #Ps, %Hany, #Hsrv, #Hsrd, #Hlb, #Hat, #HNR⟩
-  unfold grpcHandlerOkMd
-  iintro %t %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Hspec⟩ HΨ
-  ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
+  unfold grpcHandlerOkMdT
+  iintro %t %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, HT, #Hr, Hspec⟩ HΨ
+  ihave #Htr := ctxTraceIs_none_of_runCtxW ci $$ Hrc
   rw [show (pbTxnRequest (GF := GF)).recv r t = iprop(txn.txnRequestIs r t ∗ txnWireOk r t)
     from rfl]
   iunfold grpcSpecAt at Hspec
@@ -1763,19 +1800,18 @@ theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
     (v3rpc.srvKVAnsM E.authOn s E ρ γr c F d na (auth.mdTokenOf md)) cid mid n rfl]
   iunfold etcdRunSlot at Hslot
   icases Hslot with ⟨Hlt, Hsr, Hlg, Hrd⟩
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hridc := reqIdIs_of_grpcRunCtx ci $$ Hrc
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrc
   ihave Hu := HNR
   imod Hu with Hid
   iapply wp_fupd
-  iapply (v3rpc.txn_end_to_endML p s E ρ γr c cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r t.cmps ts es F d na) $$ [Hlt Hsr Hlg Hrd Hid Hdep]
+  iapply (v3rpc.txn_end_to_endML p s E ρ γr c cid mid n (GoInterface.ok ci) (auth.mdTokenOf md) r t.cmps ts es F d na) $$ [Hlt Hsr Hlg Hrd Hid Hdep HT]
   · iframe #
     unfold v3rpc.srvCall srvRdCall
     isplitl []
     · ipureintro; exact Hany
-    isplitl [Hlt Hid]
+    isplitl [Hlt Hid HT]
     · iexists ci, cd
       iframe
       iframe #
@@ -1798,7 +1834,7 @@ theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
     unfold v3rpc.srvCall
     icases Hc with ⟨%ci', %cd', -, -, -, -, -, -, -, -, Hlt⟩
     iunfold v3rpc.checkOut at Hco
-    icases Hco with ⟨-, #Hev⟩
+    icases Hco with ⟨%Hrnull, #Hev⟩
     iunfold txn.errVarIs at Hev
     icases Hev with ⟨%e', -, %He'⟩
     imodintro
@@ -1808,6 +1844,8 @@ theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
     isplitl [Hlt Hcr]
     · iapply etcdRunSlot_back s E γr c
       iframe
+    isplitl; rotate_left
+    · ipureintro; intro _; exact Hrnull
     iintro %Hnil
     rw [He'] at Hnil; cases Hnil
   | none =>
@@ -1845,6 +1883,8 @@ theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
         isplitl [Hlt Hcr]
         · iapply etcdRunSlot_back s E γr c
           iframe
+        isplitl; rotate_left
+        · ipureintro; intro h; exact absurd rfl h
         iintro -
         iexists m
         isplitl []
@@ -1941,6 +1981,8 @@ theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
         isplitl [Hlt Hcr]
         · iapply etcdRunSlot_back s E γr c
           iframe
+        isplitl; rotate_left
+        · ipureintro; intro h; exact absurd rfl h
         iintro -
         iexists m
         isplitl []
@@ -1965,7 +2007,7 @@ theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
         refine ⟨⟨s0, s1, s2, s3, s4, ?_, h2, h3, s6, s7, s8, h4, ?_, s9⟩, Hkeys⟩
         · rw [h1]
         · rw [h4]; exact h5
-    · obtain ⟨-, Hne⟩ := Herr
+    · obtain ⟨Hrn0, Hne⟩ := Herr
       imodintro
       ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
       iapply HΨ
@@ -1973,6 +2015,8 @@ theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
       isplitl [Hlt Hcr]
       · iapply etcdRunSlot_back s E γr c
         iframe
+      isplitl; rotate_left
+      · ipureintro; intro _; exact Hrn0
       iintro %Hnil
       exact absurd Hnil Hne
 
@@ -1990,6 +2034,104 @@ theorem deleteReq_learnerOk (l : Loc) :
       (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l) :=
   v3rpc.learnerReqOk_ptr _ l (by
     simp [etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.RangeRequest.ty])
+
+omit package_sem srv_sem cache_sem in
+theorem mkOk_ptr_ty_inj {A B : go.GoType} {l r : Loc}
+    (h : (interface.mkOk (go.GoType.PointerType A) #l : GoInterface) =
+      interface.mkOk (go.GoType.PointerType B) #r) : A = B := by
+  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq,
+    go.GoType.PointerType.injEq] at h
+  exact h.1
+
+omit package_sem srv_sem cache_sem in
+include go_gctx in
+theorem mkOk_ptr_inj {A B : go.GoType} {l r : Loc}
+    (h : (interface.mkOk (go.GoType.PointerType A) #l : GoInterface) =
+      interface.mkOk (go.GoType.PointerType B) #r) : A = B ∧ l = r := by
+  refine ⟨mkOk_ptr_ty_inj h, ?_⟩
+  simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at h
+  exact GoGlobalContext.intoVal_inj_loc h.2
+
+/-- **What etcd's chain reads of a decoded `*PutRequest`.** -/
+theorem putReq_etcdReqOk (l : Loc) (o : OpFull) :
+    txn.putRequestIs (GF := GF) l o ⊢
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) #l) := by
+  iintro #H
+  unfold v3rpc.etcdReqOk v3rpc.logReqOk
+  isplitr
+  · iapply putReq_learnerOk
+  iunfold txn.putRequestIs at H
+  icases H with ⟨%Hnn, %ksl, %vsl, %k, %v, %lease, %pk, %iv, %il, #HK, #Hk, -⟩
+  iintro !>
+  isplitr
+  · ipureintro; right; exact ⟨_, l, rfl⟩
+  isplitr
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.PutRequest.ty, etcdserverpb.RangeRequest.ty] at this
+  isplitr
+  · iintro %r %Hr
+    obtain ⟨-, rfl⟩ := mkOk_ptr_inj Hr
+    iexists ksl, k
+    iframe #
+    ipureintro; exact Hnn
+  isplitr
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty] at this
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.PutRequest.ty, etcdserverpb.TxnRequest.ty] at this
+
+/-- **What etcd's chain reads of a decoded `*DeleteRangeRequest`.** -/
+theorem deleteReq_etcdReqOk (l : Loc) (o : OpFull) :
+    txn.deleteRangeRequestIs (GF := GF) l o ⊢
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l) := by
+  iintro #H
+  unfold v3rpc.etcdReqOk v3rpc.logReqOk
+  isplitr
+  · iapply deleteReq_learnerOk
+  iunfold txn.deleteRangeRequestIs at H
+  icases H with ⟨%Hnn, %ksl, %esl, %k, %e, %pk, #HK, #Hk, #HE, #He, -⟩
+  iintro !>
+  isplitr
+  · ipureintro; right; exact ⟨_, l, rfl⟩
+  isplitr
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.RangeRequest.ty] at this
+  isplitr
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.PutRequest.ty] at this
+  isplitr
+  · iintro %r %Hr
+    obtain ⟨-, rfl⟩ := mkOk_ptr_inj Hr
+    iexists ksl, esl, k, e
+    iframe #
+    ipureintro; exact Hnn
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty] at this
+
+/-- **What etcd's chain reads of a decoded `*RangeRequest`** (its learner check's `Serializable`
+too). -/
+theorem rangeReq_etcdReqOk (l : Loc) (o : OpFull) :
+    txn.rangeRequestIs (GF := GF) l o ⊢
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l) := by
+  iintro #H
+  unfold v3rpc.etcdReqOk v3rpc.logReqOk v3rpc.learnerReqOk
+  iunfold txn.rangeRequestIs at H
+  icases H with ⟨%Hnn, %ksl, %esl, %k, %e, %rev, %lim, %order, %target, %ser, %ko, %co, %minM, %maxM,
+    %minC, %maxC, #HK, #Hk, #HE, #He, #Hlim, #Hrev, -, -, #Hser, #Hko, #Hco, -⟩
+  isplitr
+  · isplitr
+    · ipureintro; right; exact ⟨_, l, rfl⟩
+    iintro %r %Hr
+    obtain ⟨-, rfl⟩ := mkOk_ptr_inj Hr
+    iexists ser; iexact Hser
+  iintro !>
+  isplitr
+  · ipureintro; right; exact ⟨_, l, rfl⟩
+  isplitr
+  · iintro %r %Hr
+    obtain ⟨-, rfl⟩ := mkOk_ptr_inj Hr
+    iexists ksl, esl, k, e, rev, lim, co, ko
+    iframe #
+    ipureintro; exact Hnn
+  isplitr
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.RangeRequest.ty, etcdserverpb.PutRequest.ty] at this
+  isplitr
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.RangeRequest.ty, etcdserverpb.DeleteRangeRequest.ty] at this
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.RangeRequest.ty, etcdserverpb.TxnRequest.ty] at this
 
 /-- **etcd's `Compact`, as grpc runs it** (as `etcd_rangeMethodMd`, the handler owning its request;
 the client's `kv.Compact`, 2026-11-01). -/
@@ -2032,6 +2174,33 @@ theorem txnReq_learnerOk (l : Loc) :
       (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l) :=
   v3rpc.learnerReqOk_ptr _ l (by
     simp [etcdserverpb.TxnRequest.ty, etcdserverpb.RangeRequest.ty])
+
+/-- **What etcd's chain reads of a decoded `*TxnRequest`.** -/
+theorem txnReq_etcdReqOk (l : Loc) (t : TxnModel) :
+    txn.txnRequestIs (GF := GF) l t ⊢
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l) := by
+  iintro #H
+  unfold v3rpc.etcdReqOk v3rpc.logReqOk
+  isplitr
+  · iapply txnReq_learnerOk
+  iunfold txn.txnRequestIs at H
+  icases H with ⟨%Hnn, #Hf⟩
+  iunfold txn.txnFieldsIs at Hf
+  icases Hf with ⟨%csl, %ssl, %fsl, %cps, %sps, %fps, #Hc, -, -, #Hs, -, -, #Hfl, -, -⟩
+  iintro !>
+  isplitr
+  · ipureintro; right; exact ⟨_, l, rfl⟩
+  isplitr
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.TxnRequest.ty, etcdserverpb.RangeRequest.ty] at this
+  isplitr
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.TxnRequest.ty, etcdserverpb.PutRequest.ty] at this
+  isplitr
+  · iintro %r %Hr; exfalso; have := mkOk_ptr_ty_inj Hr; simp [etcdserverpb.TxnRequest.ty, etcdserverpb.DeleteRangeRequest.ty] at this
+  · iintro %r %Hr
+    obtain ⟨-, rfl⟩ := mkOk_ptr_inj Hr
+    iexists csl, ssl, fsl
+    iframe #
+    ipureintro; exact Hnn
 
 /-- **A `*quotaKVServer`'s `Put`, as grpc runs it, at a metadata-indexed spec** (`etcd_putMethodMd`'s). -/
 theorem etcd_putMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))

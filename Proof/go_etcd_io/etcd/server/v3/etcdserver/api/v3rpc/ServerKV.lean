@@ -99,11 +99,12 @@ back with the answer). The context carries no trace (`traceutil.ctxTraceIs ci no
 gRPC handler's context has no `TraceKey` value), and (the trace fix, 2026-11-07) a span-key fact
 (`trace.spanCtxOk`, which the server's write paths take; a run context's, `spanCtxOk_of_runCtx`),
 and (premise-fixes-8) its library values well formed (`context.libCtxOk`, which `AuthInfoFromCtx`
-takes; a run context's, `libCtxOk_of_runCtx`). -/
+takes; a run context's, `libCtxOk_of_runCtx`), and (etcd#21401, pr-nocrash follow-up 3) the request id's
+token (`reqIdTok`: the interceptor's id, or `0` with the credit), which the proposing calls consume. -/
 def srvCall (s : Loc) (ρ : ReqNames) (ctx : GoInterface) : IProp GF :=
   iprop(∃ (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)), ⌜ctx = GoInterface.ok ci⌝ ∗
     context.isContext ci cd ∗ context.libCtxOk ci ∗ trace.spanCtxOk ci ∗ context.startTimeOk ci ∗
-    context.reqIdIs ci (W64 0) ∗ traceutil.ctxTraceIs ci none ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s)
+    reqIdTok ρ ci ∗ traceutil.ctxTraceIs ci none ∗ idCred ρ.ids 1 ∗ srvLeadTimeReader s)
 
 /-- `putAppliedOk` but the caller's reader slot: the answer's facts (the vertical slice's unit
 V1: what the client learns of the response; `client/v3/Results.lean`'s `etcd_putRunOk`), with

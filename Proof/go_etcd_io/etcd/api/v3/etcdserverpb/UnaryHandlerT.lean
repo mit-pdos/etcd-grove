@@ -79,6 +79,45 @@ theorem grpcHandlerOkMdT_own {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
   iapply Hh $$ %m %Φ %Ψe %ci %cd %r [HS HSpec HT] HΨ
   iframe; iframe #
 
+/-- **A service method `h` that writes its request meets the plain `Spec` with `S`, on a handler's
+context with `T`** (persistent): `grpcHandlerOwnOk` over the chain with request ids. -/
+def grpcHandlerOwnOkT {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF) (Spec : GrpcSpec Req Rep)
+    (T : GoInterfaceOk → IProp GF) : IProp GF :=
+  iprop(∀ (m : Req.M) (Φ : Rep.M → IProp GF) (ci : GoInterfaceOk)
+      (cd : context.ContextDesc (IProp GF)) (r : Loc),
+    {{ S ∗ context.isContext ci cd ∗ grpcRunCtxW ci ∗ T ci ∗ Req.recv r m ∗ Req.recvOwn r m ∗ Spec m Φ }}
+      (App (App (Val h) (Val #(GoInterface.ok ci))) (Val #r))
+    {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
+        S ∗ (⌜err = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ m') ∗
+        ⌜err ≠ GoInterface.nil → resp = null⌝ ∗
+        go_etcd_io.etcd.cache.v3.srvErrOk err }})
+
+instance grpcHandlerOwnOkT_persistent {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+    (Spec : GrpcSpec Req Rep) (T : GoInterfaceOk → IProp GF) :
+    Persistent (grpcHandlerOwnOkT h S Spec T) := by
+  unfold grpcHandlerOwnOkT; infer_instance
+
+/-- A plain spec's method meets its metadata-indexed form. -/
+theorem grpcHandlerOwnOkT_md [EtcdGrove.ErrorStringLeaf] {Req Rep : ProtoMsg GF} (h : val) (S : IProp GF)
+    (Spec : GrpcSpec Req Rep) (T : GoInterfaceOk → IProp GF) :
+    grpcHandlerOwnOkT h S Spec T ⊢ grpcHandlerOwnOkMdT h S (GrpcSpec.md Spec) T := by
+  iintro #Hh
+  unfold grpcHandlerOwnOkMdT
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS, Hctx, Hrc, HT, Hr, Hown, HSpec⟩ HΨ
+  ihave ⟨HSpec, #Hall⟩ := grpcSpecAt_md_elim _ _ _ _ _ $$ HSpec
+  iunfold grpcHandlerOwnOkT at Hh
+  iapply Hh $$ %m %Φ %ci %cd %r [HS Hctx Hrc HT Hr Hown HSpec]
+  · iframe
+  inext
+  iintro %resp %err ⟨HS, Hok, %Hnull, #Hse⟩
+  iapply HΨ
+  iframe
+  isplitr
+  · ipureintro; exact Hnull
+  isplitl
+  · iapply (handlerErrOut_allSrv _ err) $$ Hall Hse
+  · iexact Hse
+
 /-- **What the chain reads of a method's response** (`Rep`'s): `nil`, or a `*T` of the method's
 response type that is `nil` (an error's) or holds some message (`Rep.send`). -/
 def respQr (Rep : ProtoMsg GF) (resp : GoInterface) : IProp GF :=

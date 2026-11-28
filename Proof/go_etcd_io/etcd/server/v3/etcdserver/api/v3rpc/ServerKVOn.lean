@@ -587,10 +587,10 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
   simp only [srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK⟩
   iunfold srvCall at Hcall
-  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, -, #Hrid, -, Hcred, Hrd⟩
+  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, -, Htk, -, -, Hrd⟩
   subst Hci
   ihave ⟨HLg, Hard, Hrc⟩ := srvRdCall_rdlg s E γr c $$ Hrc
-  ihave Hcred := reqIdTok_zero ρ ci $$ [$Hrid $Hcred]
+  ihave Hcred := Htk
   wp_apply hPut s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd HLg Hard Hcred Hdep] as %resp %err ⟨Hrd, HLg, Hard, Hres⟩
   · iframe #; iframe Hrd HLg Hard Hcred
     -- the gate is `Put.spec`'s, found by unification (off, the permit ignores it)
@@ -680,10 +680,10 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
     · intro o' h; simp only [irrDeleteRange, Option.some.injEq] at h; subst h; exact Hnz0
     · intro _ h; simp [irrDeleteRange, apply.irrEmpty] at h
   iunfold srvCall at Hcall
-  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hst, #Hrid, -, Hcred, Hrd⟩
+  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hst, Htk, -, -, Hrd⟩
   subst Hci
   ihave ⟨HLg, Hard, Hrc⟩ := srvRdCall_rdlg s E γr c $$ Hrc
-  ihave Hcred := reqIdTok_zero ρ ci $$ [$Hrid $Hcred]
+  ihave Hcred := Htk
   wp_apply hDel s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd HLg Hard Hcred Hdep] as %resp %err ⟨Hrd, HLg, Hard, Hres⟩
   · iframe #; iframe Hrd HLg Hard Hcred
     -- the gate is `DeleteRange.spec`'s, as in the put
@@ -1261,9 +1261,12 @@ theorem kvRangeOk_of_serverM (hRange : EtcdServer.Range.spec (GF := GF) (hG := h
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK⟩
   ihave #Hdep' := kvDep_of_depM E.authOn s E ρ γr tok d $$ Hdep
   iunfold srvCall at Hcall
-  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hstc, #HridZ, #Hct, Hcred, Hlt⟩
+  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hstc, Htk, #Hct, Hcred, Hlt⟩
   subst Hci
-  ihave #Hrid := context.reqIdOk_of_is ci (W64 0) $$ HridZ
+  ihave #Hrid : context.reqIdOk (GF := GF) ci $$ [Htk]
+  · iunfold reqIdTok at Htk
+    icases Htk with ⟨%x0, #Hx0, -⟩
+    iapply context.reqIdOk_of_is ci x0 $$ Hx0
   iapply wp_fupd
   wp_apply hRange s E ρ γr c ci cd tok r o none false (rangeDepQM E.authOn γr.kv d) F n Hany $$ [Hrc]
     as %resp %err ⟨Hrc, Hres⟩
@@ -1351,7 +1354,7 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   simp only [kvDepPreL] at Hro
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK⟩
   iunfold srvCall at Hcall
-  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hstc, #Hrid, #Hct, Hcred, Hlt⟩
+  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hstc, Htk, #Hct, Hcred, Hlt⟩
   subst Hci
   ihave #Hrt := txnReqIs_txnRequestIs r cs ts es ts' es' hts hes $$ Hr
   generalize ht : ({ cmps := cs, thenOps := ts', elseOps := es' } : TxnModel) = t at hm ⊢
@@ -1380,7 +1383,6 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
       ⟨hq, hpl.imp id (fun h => ⟨h.1.1, h.1.2, h.2⟩), hz⟩ ⟨hsh, hkn⟩
       (fun h => Hsh h t hm hro) $$ Hdep
     simp only [hro, Bool.false_eq_true, ↓reduceIte] at hT
-    ihave Htk := reqIdTok_zero ρ ci $$ [$Hrid $Hcred]
     wp_apply hT $$ [Hlt Htk Hrc Hdep] as %resp %err ⟨Hlt, Hrc, Hres⟩
     · iframe #; iframe Hlt Htk Hrc Hdep
       isplitr
@@ -1459,11 +1461,6 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
     ihave #Hdep' := kvDep_of_depM E.authOn s E ρ γr tok d $$ Hdep
     simp only [hro, ↓reduceIte] at hT
     iapply wp_fupd
-    iunfold idCred at Hcred
-    icases Hcred with %Hrb0
-    ihave #Hcred : idCred (GF := GF) ρ.ids 1 $$ []
-    · iunfold idCred; ipureintro; exact Hrb0
-    ihave Htk := reqIdTok_zero ρ ci $$ [$Hrid $Hcred]
     wp_apply hT $$ [Hlt Htk Hrc] as %resp %err ⟨Hlt, Hrc, -, Hres⟩
     · iframe #; iframe Hlt Htk Hrc
       isplitr
