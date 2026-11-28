@@ -4,10 +4,10 @@ list of appends, raft's FSM contract's predicates for it (`fsmOwn`, `respP`, `sn
 **linearization frontier**.
 
 Adapted from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicorp/raft/examples/hr3/
-ServerDefs.lean (241f27e): hr3's register (`regOf`, `respVal`, `storeInv`, `snapBytes`), its
+ServerDefs.lean (241f27e): hr3's register, here the list (`regOf`, `respVal`, `storeInv`, `snapBytes`), its
 committed-prefix facts (`cIdxs`) and `restore_forward`. What changed:
 
-* the command format is the kit's (`service.go`): a put is `P`, an 8-byte operation id and the value
+* the command format is the kit's (`service.go`): a put is `P`, an 8-byte operation id and the element it appends
   (`putVal`); anything else, a command shorter than 9 bytes included, is a get;
 * the snapshot's index is written with Perennial's `strconv.Itoa` (`fmtInt`), not the lab's `kitstd`;
 * hr3 linearized its history offline (`LinPure`, over the committed log's prefixes in every

@@ -71,7 +71,7 @@ def applyOut (γ : GNames) (fc : FCtx GF) (d : List w8) (n : Nat) (rep : ApplyRe
 /-- **A read's claim** (S6, the API's `Read` deposit; the clients prove it, `KitRead.lean`): for the store's
 prefix `es` at the read (ending with a command, the frontier past it) and the read bound the server proved
 (the store had applied `k0 ≤ |es|`, no command lies in `(k0, k]`, and the read's registration frontier,
-of length `n0`, is within `k`), `Ψ` of `es`'s register (found, value). -/
+of length `n0`, is within `k`), `Ψ` of `es`'s list (found: true, the list). -/
 def rdClaim (γ : GNames) (fc : FCtx GF) (n0 : Nat) (Ψ : Bool → List w8 → IProp GF) : IProp GF :=
   iprop(∀ (es : RLog) (k0 k : Nat), ⌜lastCmd es ∧ k0 ≤ es.length ∧ n0 ≤ k⌝ -∗
     noCmdBetween γ k0 (k + 1) -∗ frLb fc es -∗ £ 1 -∗ £ 1 ={⊤}=∗
