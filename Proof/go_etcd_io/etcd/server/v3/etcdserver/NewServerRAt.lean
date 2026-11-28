@@ -51,7 +51,9 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
       N + 7 + bootWB ≤ backend.wbInit ∧
       (∀ f, ((restModel (W64 0) γ.boot L).mem.lookup f).map apply.MemberM.peerURLs =
         ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
-      clusterVerLogOk L ∧ walReadFacts σ⌝ -∗
+      clusterVerLogOk L ∧ walReadFacts σ ∧
+      -- (A-1) as `bootstrapRestartContract`'s
+      (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗
@@ -111,7 +113,9 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
   imodintro
   iintro %Hs %Hp Hst Hpr
   ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
-  · ipureintro; exact ⟨Hp.1, Hp.2.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, Hp.2.2.2⟩
+  · ipureintro
+    obtain ⟨a1, a2, a3, a4, a5, a6, a7, -, a9⟩ := Hp.2.2.2
+    exact ⟨Hp.1, Hp.2.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, a1, a2, a3, a4, a5, a6, a7, a9⟩
   · iexact Hst
   iapply Hc $$ Hpr
 
@@ -172,7 +176,7 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   · iexfalso; ipureintro; omega
   icases snapDirKeep_handle _ _ _ _ $$ Hsdi with ⟨#Hsdh, Hsdi⟩
   imod nodeVacant_arm γ.cl id E $$ Hvac with ⟨%x, Hvac, Hct⟩
-  ihave Hws := wal.stopImage_intro γ.cl S σ i Hw.1 hb hc $$ [Hcert Hl]
+  ihave Hws := wal.stopImage_intro γ.cl S σ i Hw.1 hb hc Hw.2 $$ [Hcert Hl]
   · iframe Hcert Hl
   imodintro
   ileft

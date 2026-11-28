@@ -801,7 +801,11 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
       -- (2026-11-27, review R2) the WAL interface's I1-I4 of the records the files hold (what `bootOkR`'s
       -- `wal.restartOk` passes on): the caller's, from the stopped image; `bootstrap` neither establishes
       -- nor checks them
-      walReadFacts σ⌝ -∗
+      walReadFacts σ ∧
+      -- (A-1, 2026-11-28, the int2 joint review's A4) the hard state's term is non-zero when the index
+      -- is: `bootOkR`'s cindex row at `i`, raft-term row at `σ.hs.Term'` and `srvCITriple0`'s `k = 0 ∨ rt ≠ 0`
+      -- together say so, and Go does not check it (`examples/axiomcx/bootrestartterm0`); raft's WALs have it
+      (uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
     (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
       ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot i L D ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
       mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u) -∗

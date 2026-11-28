@@ -9,7 +9,6 @@ lit-mode github_com/mit_pdos/etcd_grove/examples/lib/authwork 1
 lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/auth3 6
 lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/authN 7
 lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/authlease 1
-lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/dist 3  # 0 -> 3: NewServer.specC_dist's 3 auth-off literals, accepted by the etcd_safe lead 2026-11-27 for these three restart specs until an auth-on restart stage moves them
 lit-mode github_com/mit_pdos/etcd_grove/examples/etcd/dist/server 1
 lit-mode github_com/mit_pdos/etcd_grove/examples/lib/etcdstart 11
 # +2 (2026-11-28, coordinator): etcdPutSpecV_M and etcdTxnSpecV_M (KVServiceV.lean); removed at N4 (nomode-packet)

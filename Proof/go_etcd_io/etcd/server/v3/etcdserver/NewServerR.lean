@@ -299,7 +299,13 @@ theorem NewServer.wp_proofRG
   iunfold bootstrapAtR at Hboot'
   ihave Hbc := Hboot' $$ %Hs [] [] []
   · ipureintro
-    exact ⟨Hsw.2.1, Hsw.2.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf⟩
+    -- WIP (A-1, 2026-11-28): the restarted records' hard state has a non-zero term once the stored index is
+    -- non-zero. Missing at this caller: the stop image (`wal.stopImage`, and the crash image's
+    -- `wal.crashImageR`) does not carry raft's `TermPos` of the saved hard state (`1 ≤ σ.hs.Commit' →
+    -- 1 ≤ σ.hs.Term'`, `ownRaftGhost_termPos`/`rnHsC`'s F2' at the last `Save`), nor `σ.commit =
+    -- uint.nat σ.hs.Commit'` with it; with both, `i ≤ σ.commit` (`Hsw.2.2`) gives it.
+    have Hterm : uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0 := sorry
+    exact ⟨Hsw.2.1, Hsw.2.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm⟩
   · iexists ρo.rd.kv, A, u
     iframe Hmvi
     ipureintro; exact ⟨Himr.2, Himg, Hist⟩
