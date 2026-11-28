@@ -21,6 +21,8 @@ names `DurNames` and the generation's own ghost names, then `rgInv` allocated at
 * `fresh n g gs` (first start): the stores booted (`disk_boot_fresh`, `snap_boot_fresh`), the package claimed;
 * `mark n g gs` (first start): the bootstrap done, the marker's rename done (synced or not): the client views at the
   bootstrapped image, the package (still at genesis);
+* `rstd n g` (restart): the disk booted at `dir/raft`'s image (`disk_boot_img`), the views and the dead crash state;
+  `dir/snap`'s `durSt` still here (`OpenSnaps` boots it at an atomic update);
 * `rst n g gs` (restart): the stores booted at the files' images, the views, the dead crash state;
 * `armed n g gs alb`: raft armed (`raft_arm_at`): its crash invariant and crash token.
 Every phase but `pre` banks the later credits its crash needs (the crash wand's one credit opens `rgInv`; each store
@@ -88,6 +90,7 @@ inductive RPh where
   | pre
   | fresh (n : Nat) (g : DiskGen) (gs : SnapGen)
   | mark (n : Nat) (g : DiskGen) (gs : SnapGen)
+  | rstd (n : Nat) (g : DiskGen)
   | rst (n : Nat) (g : DiskGen) (gs : SnapGen)
   | armed (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName)
 
@@ -115,12 +118,13 @@ instance snapGen_countable : Pos.Countable SnapGen :=
       have h := Pos.encode_inj h
       cases a; cases b; simp only [Prod.mk.injEq] at h; simp_all)
 
-def rphEnc : RPh → Option (Nat × Nat × DiskGen × SnapGen × GName)
+def rphEnc : RPh → Option (Nat × Nat × DiskGen × Option SnapGen × GName)
   | .pre => none
-  | .fresh n g gs => some (0, n, g, gs, 0)
-  | .mark n g gs => some (1, n, g, gs, 0)
-  | .rst n g gs => some (2, n, g, gs, 0)
-  | .armed n g gs alb => some (3, n, g, gs, alb)
+  | .rstd n g => some (4, n, g, none, 0)
+  | .fresh n g gs => some (0, n, g, some gs, 0)
+  | .mark n g gs => some (1, n, g, some gs, 0)
+  | .rst n g gs => some (2, n, g, some gs, 0)
+  | .armed n g gs alb => some (3, n, g, some gs, alb)
 
 theorem rphEnc_inj (a b : RPh) (h : rphEnc a = rphEnc b) : a = b := by
   cases a <;> cases b <;> simp only [rphEnc, Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h <;>
@@ -273,6 +277,13 @@ def phRes (K : HK GF) (j : Nat) (rg : RG) (sn : DurFs.DurSt) : RPh → IProp GF
       rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2 ∗
       (∃ sst : StableAbs, ⌜bootSst K n j sst⌝ ∗
         diskOwnL g (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst).A ∗ diskOwnS g sst) ∗ snapsOwn gs none ∗
+      dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs)
+  | .rstd n g => iprop(⌜markedAt sn n⌝ ∗ rgDisk K j n rg g ∗ £ 1 ∗ ⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
+      (∃ (ss : DurFs.DurSt) (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) (A : LogAbs)
+          (S : StableAbs),
+        DurFs.durSt rg.ds ss ∗ deadCore (K.γs n) rc (sidJ j) X ∗ latSrvs X.lat svs ∗ diskOwnL g A ∗ diskOwnS g S ∗
+        ⌜ss.alt = none ∧ snapHolds ss.cur X.lat svs ∧ rc.snapP = snapP (K.γs n) (K.fcs n) ∧ A.m = X.A.m ∧
+          A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧ (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0))⌝) ∗
       dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs)
   | .rst n g gs => iprop(⌜markedAt sn n⌝ ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2 ∗
       ⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
