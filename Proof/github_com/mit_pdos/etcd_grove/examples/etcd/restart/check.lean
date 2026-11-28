@@ -201,7 +201,6 @@ theorem check.wp_proof
   ihave #Hr' : txn.rangeRequestIs «$a1_ptr» r1RangeOp $$ []
   · iExactEq Hr
     simp only [txn.rangeEndOf, hes, ↓reduceIte]
-    rfl
   iclear Hr
   clear Ha
   -- the read call's resources (`srvRdCall`)

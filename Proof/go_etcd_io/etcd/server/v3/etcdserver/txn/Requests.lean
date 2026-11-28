@@ -21,10 +21,10 @@ the request's fields (a second vocabulary, and a translation to `OpFull` in ever
 key alone and `[0]` as every key from `key` on. The server (`mkGteRange`) turns `[0]` into the
 empty non-nil slice, and mvcc reads `end == nil` as the key alone and a non-nil empty `end` as
 no upper bound (`treeIndex.Range`/`unsafeVisit`'s `len(end) > 0`; mvcc's `rangeAnswers` with
-`endNil` and `inRange k [] _`). A request's `RangeEnd` thus denotes: `[]` if the slice is
-`nil`, `[0]` if it is empty but not `nil` (no upper bound, as mvcc reads it), its contents
-otherwise; on a request decoded from the wire (protobuf-go decodes an empty proto3 `bytes`
-field as `nil`) the denotation is the client's. A comparison's range end is read the same way
+`endNil` and `inRange k [] _`). `mkGteRange` also turns an
+empty range end, `nil` or not, into `nil` (etcd-io/etcd#22867). A request's `RangeEnd` thus
+denotes: `[]` if the slice is `nil` or empty (the key alone, as the auth check reads it), its
+contents otherwise: the client's denotation. A comparison's range end is read the same way
 (`applyCompare` also calls `mkGteRange`).
 
 **Sort** (`rangeOpOf`): `sortSet` iff the order or the target is not zero (the client sends both
@@ -82,11 +82,11 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3
 /-! ## The requests, purely -/
 
 /-- What a request's range end `RangeEnd` (the slice `sl` with contents `e`) denotes in the
-client model's `inRange`: the key alone (`[]`) if `sl` is `nil`; every key from the key on
-(`[0]`) if it is empty and not `nil` (as mvcc reads it, after `mkGteRange`); `[key, e)`
-otherwise (`[0]` itself included: `mkGteRange` makes it the empty non-nil slice). -/
+client model's `inRange`: the key alone (`[]`) if `sl` is `nil` or empty (`mkGteRange` makes an
+empty one `nil`, etcd-io/etcd#22867); `[key, e)` otherwise (`[0]` itself included: `mkGteRange`
+makes it the empty non-nil slice, which mvcc reads as no upper bound). -/
 def rangeEndOf (sl : GoSlice) (e : GoString) : GoString :=
-  if sl = slice.nil then [] else if e = [] then [W8 0] else e
+  if sl = slice.nil then [] else e
 
 /-- The get a `*pb.RangeRequest` with these fields denotes (`re`: its `rangeEndOf`). -/
 def rangeOpOf (key re : GoString) (rev limit : w64) (order target : w32)

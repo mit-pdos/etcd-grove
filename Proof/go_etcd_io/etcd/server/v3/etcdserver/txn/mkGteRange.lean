@@ -29,6 +29,25 @@ theorem txn.mkGteRange.wp_proof : txn.mkGteRange.spec (GF := GF) (hG := hG) := b
   ihave %Hlen := ownSlice_len _ _ _ $$ He
   wp_auto
   wp_if_destruct
+  · -- `len(rangeEnd) == 0`: `nil`
+    have he : e = [] := by
+      apply List.length_eq_zero_iff.1; rw [Hlen.1, Hif]; rfl
+    subst he
+    (try wp_auto)
+    iapply HΦ
+    have h0 : ([] : GoString) ≠ [W8 0] := by simp
+    simp only [h0, ↓reduceIte]
+    isplitl
+    · iapply ownSlice_nil
+    · ipureintro; trivial
+  have Hne0 := Hif
+  have he0 : e ≠ [] := by
+    intro h; subst h
+    apply Hne0
+    have h2 := mvcc.W64_sint_nat rangeEnd.len Hlen.2
+    rw [← Hlen.1] at h2
+    rw [← h2]; rfl
+  wp_if_destruct
   · -- `len(rangeEnd) == 1`: the one byte
     have h1 : e.length = 1 := by rw [Hlen.1, Hif]; rfl
     obtain ⟨b, rfl⟩ : ∃ b, e = [b] := by
@@ -60,7 +79,7 @@ theorem txn.mkGteRange.wp_proof : txn.mkGteRange.spec (GF := GF) (hG := hG) := b
       have hne : [b] ≠ [W8 0] := fun h => Hif (by simpa using h)
       (try wp_auto)
       iapply HΦ
-      simp only [hne, ↓reduceIte]
+      simp only [hne, he0, ↓reduceIte]
       iframe He
   · -- another length: the range end as it is
     have hne : e ≠ [W8 0] := by
@@ -70,7 +89,7 @@ theorem txn.mkGteRange.wp_proof : txn.mkGteRange.spec (GF := GF) (hG := hG) := b
       rw [← Hlen.1] at h2
       rw [← h2]; rfl
     iapply HΦ
-    simp only [hne, ↓reduceIte]
+    simp only [hne, he0, ↓reduceIte]
     iframe He
 
 end proof

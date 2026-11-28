@@ -105,7 +105,7 @@ theorem stateAfter_commit_delete (ilog : Log) (o : OpFull) :
 `rangeEndOf`): `r` is `mkGteRange(sl)`'s result, `sl` holding `e` (a `nil` slice holds
 nothing). -/
 theorem srvEnd_mkGte (sl r : GoSlice) (e : GoString) (hnil : sl = slice.nil → e = [])
-    (hr : if e = [W8 0] then r ≠ slice.nil else r = sl) :
+    (hr : if e = [W8 0] then r ≠ slice.nil else if e = [] then r = slice.nil else r = sl) :
     (decide (r = slice.nil), if e = [W8 0] then [] else e) = srvEnd (rangeEndOf sl e) := by
   unfold rangeEndOf srvEnd
   by_cases h0 : e = [W8 0]
@@ -113,13 +113,15 @@ theorem srvEnd_mkGte (sl r : GoSlice) (e : GoString) (hnil : sl = slice.nil → 
     simp only [↓reduceIte] at hr ⊢
     have hsl : sl ≠ slice.nil := fun h => by have := hnil h; simp at this
     simp [hr, hsl]
-  · simp only [h0, ↓reduceIte] at hr ⊢
-    subst hr
-    by_cases hs : r = slice.nil
-    · have := hnil hs; subst this; simp [hs]
-    · by_cases he : e = []
-      · subst he; simp [hs]
-      · simp [hs, he]; exact h0
+  · by_cases he : e = []
+    · subst he
+      simp only [h0, ↓reduceIte] at hr ⊢
+      subst hr
+      by_cases hs : sl = slice.nil <;> simp [hs]
+    · simp only [h0, he, ↓reduceIte] at hr ⊢
+      subst hr
+      have hs : r ≠ slice.nil := fun h => he (hnil h)
+      simp [hs, he]; exact h0
 
 /-! ## A transaction's reads -/
 
