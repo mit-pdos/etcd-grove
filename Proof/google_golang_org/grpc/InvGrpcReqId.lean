@@ -84,6 +84,34 @@ theorem libCtxOk_of_runCtxW (ci : GoInterfaceOk) : grpcRunCtxW (GF := GF) ci ⊢
   icases H with ⟨-, -, #H, -, -⟩
   iexact H
 
+/-- A handler's context's span is a span. -/
+theorem spanCtxOk_of_runCtxW (ci : GoInterfaceOk) : grpcRunCtxW (GF := GF) ci ⊢ trace.spanCtxOk ci := by
+  iintro #H
+  iunfold grpcRunCtxW at H
+  icases H with ⟨-, #H, -, -, -⟩
+  iexact H
+
+/-- A handler's context answers `nil` at `traceutil.StartTimeKey{}` (an etcd-named key, not the
+request id's). -/
+theorem startTimeOk_of_grpcRunCtxW (ci : GoInterfaceOk) :
+    grpcRunCtxW (GF := GF) ci ⊢ context.startTimeOk ci := by
+  iintro #Hg
+  unfold context.startTimeOk
+  imodintro
+  iintro %Φ HΦ
+  iunfold grpcRunCtxW at Hg
+  icases Hg with ⟨#Hg, -⟩
+  have hk : startTimeKeyAny = interface.mkOk
+      (go.GoType.Named go!"go.etcd.io/etcd/pkg/v3/traceutil.StartTimeKey" [])
+      #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey) := by
+    unfold startTimeKeyAny go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty; rfl
+  rw [hk]
+  iapply Hg
+  · ipureintro; unfold etcdPkgPrefix reqIdKeyName; decide
+  inext
+  iapply HΦ
+  ipureintro; left; rfl
+
 /-- **A request-id child's `Value` at a key of another type is its parent's.** -/
 theorem context.valueAt_reqIdChild (parent c' : GoInterfaceOk) (x : w64)
     (vs : GMap GoInterface GoInterface) (k : GoInterface) (R : GoInterface → Prop)

@@ -48,6 +48,7 @@ public import Proof.go_etcd_io.etcd.client.v3.PerTypeAuth
 public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.PerTypeWatch
 public import Proof.context.ReqKeys
+public import Spec.google_golang_org.protobuf.proto.SizeReply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ClientPortTable
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.CheckPure
@@ -997,6 +998,23 @@ theorem authServer_isAuthServer :
       etcdserverpb.AuthServer.ty = true := by
   go_type_set
 
+
+open Iris.ProofMode in
+/-- A wrapper's response is `nil` on an error. -/
+theorem v3rpc.authWrapOut_null (Q : Loc → GoInterface → IProp GF) (resp : Loc) (err : GoInterface) :
+    v3rpc.authWrapOut (GF := GF) Q resp err ⊢
+      ⌜err ≠ GoInterface.nil → resp = null⌝ ∗ v3rpc.authWrapOut Q resp err := by
+  iintro H
+  iunfold v3rpc.authWrapOut at H
+  iunfold v3rpc.authWrapOut
+  icases H with (⟨%He, H⟩ | ⟨%Hr, #Hse, H⟩)
+  · isplitr
+    · ipureintro; intro h; exact absurd He h
+    ileft; iframe H; ipureintro; exact He
+  · isplitr
+    · ipureintro; intro _; exact Hr.1
+    iright; iframe H; iframe Hse; ipureintro; exact Hr
+
 /-- **etcd's `UserAdd`, as the service runs it** (`grpcHandlerOwnOk`; the auth plan's E3za): the
 `*AuthServer` `p` of the server `s` with auth on (`isServerReqM true`, the id budget
 `□ |==> idCred ρ.ids 1`), whose auth store hashes at a valid cost (`bcryptCostOk`): given the run's
@@ -1007,11 +1025,11 @@ theorem etcd_userAddHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (a
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ srvLoggerOk s ∗ □ (|==> idCred ρ.ids 1) ∗
         structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗ bcryptCostOk ast ⊢
-      grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserAdd")
-        (authSlot s E) (etcdUserAddSpec (srvTLSId s) E ρ) := by
+      grpcHandlerOwnOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserAdd")
+        (authSlot s E) (etcdUserAddSpec (srvTLSId s) E ρ) (reqIdTok ρ) := by
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HlgO, #HNR, #Hast, #Hcost⟩
-  unfold grpcHandlerOwnOkMd
-  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, Ho, Hspec⟩ HΨ
+  unfold grpcHandlerOwnOkMdT
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, HT, #Hr, Ho, Hspec⟩ HΨ
   simp only [pbAuthUserAddRequest]
   icases Hr with ⟨%Hrn, #HN, %o, #Ho', #Hopts⟩
   iunfold userOptsFalse at Hopts
@@ -1031,15 +1049,11 @@ theorem etcd_userAddHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (a
     iapply adminHistAu_of_tok
     iapply Hu
     ipureintro; exact Hum
-  ihave Hu := HNR
-  imod Hu with Hid
-  ihave #Hrid0 := reqIdIs_of_grpcRunCtx ci $$ Hrc
-  ihave Hid := reqIdTok_zero ρ ci $$ [Hid]
-  · iframe Hid; iframe #
+  ihave Hid := HT
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrc
   iapply (userAdd_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa ast r m.name m.pw [] o false []) $$
     [Hpw Hhpw Hlt HLg Hrd Hid]
   · unfold adminPreOn
@@ -1048,6 +1062,7 @@ theorem etcd_userAddHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (a
   inext
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
+  ihave ⟨%Hnull, Hout⟩ := v3rpc.authWrapOut_null _ resp err $$ Hout
   ihave %Hrn := authWrapOut_userAdd_nn s E ρ ci (auth.mdTokenOf md) cd [] m.name Qa resp err $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_userAdd s E ρ ci (auth.mdTokenOf md) cd [] m.name Qa resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
@@ -1055,6 +1070,8 @@ theorem etcd_userAddHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (a
   iframe Hed
   iframe Hs
   iframe HSe
+  isplitl; rotate_left
+  · ipureintro; exact Hnull
   iintro %He
   iexists ()
   isplitr
@@ -1069,11 +1086,11 @@ theorem etcd_roleAddHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ srvLoggerOk s ∗ □ (|==> idCred ρ.ids 1) ⊢
-      grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleAdd")
-        (authSlot s E) (etcdRoleAddSpec (srvTLSId s) E ρ) := by
+      grpcHandlerOwnOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleAdd")
+        (authSlot s E) (etcdRoleAddSpec (srvTLSId s) E ρ) (reqIdTok ρ) := by
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HlgO, #HNR⟩
-  unfold grpcHandlerOwnOkMd
-  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  unfold grpcHandlerOwnOkMdT
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, HT, #Hr, -, Hspec⟩ HΨ
   iunfold authSlot at Hslot
   icases Hslot with ⟨Hlt, HLg, Hrd⟩
   iunfold grpcSpecAt at Hspec
@@ -1084,15 +1101,11 @@ theorem etcd_roleAddHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
   iunfold etcdRoleAddSpec, etcdRoleAddSpecW at Hspec
   icases Hspec with ⟨#HΨe, %Qa, %Hn, #Hha, Hk⟩
   ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
-  ihave Hu := HNR
-  imod Hu with Hid
-  ihave #Hrid0 := reqIdIs_of_grpcRunCtx ci $$ Hrc
-  ihave Hid := reqIdTok_zero ρ ci $$ [Hid]
-  · iframe Hid; iframe #
+  ihave Hid := HT
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrc
   iapply (roleAdd_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m []) $$ [Hlt HLg Hrd Hid]
   · unfold adminPreOn
     simp only [apply.authRoleAddIs, auth.roleAddReqIs, pbAuthRoleAddRequest]
@@ -1101,6 +1114,7 @@ theorem etcd_roleAddHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
   inext
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
+  ihave ⟨%Hnull, Hout⟩ := v3rpc.authWrapOut_null _ resp err $$ Hout
   ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) (irrRoleAdd m) _ [] _ resp err rfl $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleAdd m) Qa [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
@@ -1108,6 +1122,8 @@ theorem etcd_roleAddHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
   iframe Hed
   iframe Hs
   iframe HSe
+  isplitl; rotate_left
+  · ipureintro; exact Hnull
   iintro %He
   iexists ()
   isplitr
@@ -1122,11 +1138,11 @@ theorem etcd_userGrantRoleHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ srvLoggerOk s ∗ □ (|==> idCred ρ.ids 1) ⊢
-      grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserGrantRole")
-        (authSlot s E) (etcdUserGrantRoleSpec (srvTLSId s) E ρ) := by
+      grpcHandlerOwnOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserGrantRole")
+        (authSlot s E) (etcdUserGrantRoleSpec (srvTLSId s) E ρ) (reqIdTok ρ) := by
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HlgO, #HNR⟩
-  unfold grpcHandlerOwnOkMd
-  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  unfold grpcHandlerOwnOkMdT
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, HT, #Hr, -, Hspec⟩ HΨ
   iunfold authSlot at Hslot
   icases Hslot with ⟨Hlt, HLg, Hrd⟩
   iunfold grpcSpecAt at Hspec
@@ -1137,15 +1153,11 @@ theorem etcd_userGrantRoleHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
   iunfold etcdUserGrantRoleSpec, etcdUserGrantRoleSpecW at Hspec
   icases Hspec with ⟨#HΨe, %Qa, %Hn, #Hha, Hk⟩
   ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
-  ihave Hu := HNR
-  imod Hu with Hid
-  ihave #Hrid0 := reqIdIs_of_grpcRunCtx ci $$ Hrc
-  ihave Hid := reqIdTok_zero ρ ci $$ [Hid]
-  · iframe Hid; iframe #
+  ihave Hid := HT
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrc
   iapply (userGrantRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.1 m.2 []) $$ [Hlt HLg Hrd Hid]
   · unfold adminPreOn
     simp only [apply.authUserGrantRoleIs, pbAuthUserGrantRoleRequest]
@@ -1154,6 +1166,7 @@ theorem etcd_userGrantRoleHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
   inext
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
+  ihave ⟨%Hnull, Hout⟩ := v3rpc.authWrapOut_null _ resp err $$ Hout
   ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) _ [] _ resp err rfl $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrUserGrantRole m.1 m.2) Qa [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
@@ -1161,6 +1174,8 @@ theorem etcd_userGrantRoleHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
   iframe Hed
   iframe Hs
   iframe HSe
+  isplitl; rotate_left
+  · ipureintro; exact Hnull
   iintro %He
   iexists ()
   isplitr
@@ -1175,11 +1190,11 @@ theorem etcd_roleGrantPermissionHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : 
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ srvLoggerOk s ∗ □ (|==> idCred ρ.ids 1) ⊢
-      grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleGrantPermission")
-        (authSlot s E) (etcdRoleGrantPermissionSpec (srvTLSId s) E ρ) := by
+      grpcHandlerOwnOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleGrantPermission")
+        (authSlot s E) (etcdRoleGrantPermissionSpec (srvTLSId s) E ρ) (reqIdTok ρ) := by
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HlgO, #HNR⟩
-  unfold grpcHandlerOwnOkMd
-  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hspec⟩ HΨ
+  unfold grpcHandlerOwnOkMdT
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, HT, #Hr, -, Hspec⟩ HΨ
   iunfold authSlot at Hslot
   icases Hslot with ⟨Hlt, HLg, Hrd⟩
   iunfold grpcSpecAt at Hspec
@@ -1190,15 +1205,11 @@ theorem etcd_roleGrantPermissionHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : 
   iunfold etcdRoleGrantPermissionSpec, etcdRoleGrantPermissionSpecW at Hspec
   icases Hspec with ⟨#HΨe, %Qa, %Hn, #Hha, Hk⟩
   ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
-  ihave Hu := HNR
-  imod Hu with Hid
-  ihave #Hrid0 := reqIdIs_of_grpcRunCtx ci $$ Hrc
-  ihave Hid := reqIdTok_zero ρ ci $$ [Hid]
-  · iframe Hid; iframe #
+  ihave Hid := HT
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrc
   iapply (roleGrantPermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.1 (some m.2) []) $$ [Hlt HLg Hrd Hid]
   · unfold adminPreOn
     simp only [apply.authRoleGrantPermissionIs, pbAuthRoleGrantPermissionRequest]
@@ -1207,6 +1218,7 @@ theorem etcd_roleGrantPermissionHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : 
   inext
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
+  ihave ⟨%Hnull, Hout⟩ := v3rpc.authWrapOut_null _ resp err $$ Hout
   ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) _ [] _ resp err rfl $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) (irrRoleGrantPermission m.1 (some m.2)) Qa [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
@@ -1214,6 +1226,8 @@ theorem etcd_roleGrantPermissionHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : 
   iframe Hed
   iframe Hs
   iframe HSe
+  isplitl; rotate_left
+  · ipureintro; exact Hnull
   iintro %He
   iexists ()
   isplitr
@@ -1228,11 +1242,11 @@ theorem etcd_authEnableHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ srvLoggerOk s ∗ □ (|==> idCred ρ.ids 1) ⊢
-      grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthEnable")
-        (authSlot s E) (etcdAuthEnableSpec (srvTLSId s) E ρ) := by
+      grpcHandlerOwnOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthEnable")
+        (authSlot s E) (etcdAuthEnableSpec (srvTLSId s) E ρ) (reqIdTok ρ) := by
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HlgO, #HNR⟩
-  unfold grpcHandlerOwnOkMd
-  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, #Hr, -, Hk⟩ HΨ
+  unfold grpcHandlerOwnOkMdT
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨Hslot, #Hctx, #Hrc, HT, #Hr, -, Hk⟩ HΨ
   simp only [pbAuthEnableRequest] at *
   iunfold authSlot at Hslot
   icases Hslot with ⟨Hlt, HLg, Hrd⟩
@@ -1244,21 +1258,18 @@ theorem etcd_authEnableHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
   iunfold etcdAuthEnableSpec, etcdAuthEnableSpecW at Hk
   icases Hk with ⟨#HΨe, %Qa, #Hha, Hk⟩
   ihave #Hha' := adminHistAu_of_tok s E ρ (auth.mdTokenOf md) _ Qa $$ Hha
-  ihave Hu := HNR
-  imod Hu with Hid
-  ihave #Hrid0 := reqIdIs_of_grpcRunCtx ci $$ Hrc
-  ihave Hid := reqIdTok_zero ρ ci $$ [Hid]
-  · iframe Hid; iframe #
+  ihave Hid := HT
   imod (v3rpc.kvLogLb_nil (GF := GF) E.γs) with #HF
-  ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
-  ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Hspan := spanCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hlibc := libCtxOk_of_runCtxW ci $$ Hrc
+  ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrc
   iapply (authEnable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r []) $$ [Hlt HLg Hrd Hid]
   · unfold adminPreOn
     iframe; iframe #
   inext
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
+  ihave ⟨%Hnull, Hout⟩ := v3rpc.authWrapOut_null _ resp err $$ Hout
   ihave %Hrn := v3rpc.authWrapOut_admin_nn s E ρ (auth.mdTokenOf md) irrAuthEnable _ [] _ resp err rfl $$ Hout
   ihave ⟨Hs, Hrep⟩ := authWrapOut_admin s E ρ (auth.mdTokenOf md) irrAuthEnable Qa [] _ resp err $$ Hout
   ihave Hed := handlerErrOut_allSrv (GF := GF) Ψe err $$ HΨe HSe
@@ -1266,6 +1277,8 @@ theorem etcd_authEnableHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
   iframe Hed
   iframe Hs
   iframe HSe
+  isplitl; rotate_left
+  · ipureintro; exact Hnull
   iintro %He
   iexists ()
   isplitr
@@ -1478,6 +1491,71 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
 open Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
 
+
+open Iris.ProofMode in
+/-- **What the log interceptor reads of a reply of a registered reply model**, at the response
+view `respQr` (etcd#21401, pr-nocrash follow-up 3): `proto.Size` by the trust boundary
+`proto.SizeReply`; the two getters are never reached (another type's response). -/
+theorem v3rpc.logRespLaws_respQr (hSize : proto.SizeReply.spec (GF := GF) (hG := hG))
+    (T : ProtoMsgT GF) (hreg : grpcRepModelOf GF T.ty = some T)
+    (h1 : T.ty ≠ etcdserverpb.RangeResponse.ty) (h2 : T.ty ≠ etcdserverpb.DeleteRangeResponse.ty)
+    [hs : ∀ l m, Persistent (T.send l m)] :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
+      v3rpc.logRespLaws (respQr T.toProtoMsg) := by
+  iintro #Pp
+  unfold v3rpc.logRespLaws
+  isplitr
+  · iintro !> %resp #H
+    iunfold respQr at H
+    icases H with (%H | ⟨%l, %Hl, -⟩)
+    · ipureintro; left; exact H
+    · ipureintro; right; exact ⟨_, l, Hl⟩
+  isplitr
+  · iintro !> %t %l %Φ #H HΦ
+    ihave #H0 := H
+    iunfold respQr at H
+    icases H with (%H | ⟨%l', %Hl, #Hs⟩)
+    · exfalso; simp [interface.mkOk] at H
+    · rw [Hl]
+      iapply (hSize T l' hreg) $$ [] [HΦ]
+      · iframe #
+      · inext
+        iintro %n -
+        iapply HΦ
+        iexact H0
+  isplitr
+  · iintro !> %r %Φ #H -
+    iunfold respQr at H
+    icases H with (%H | ⟨%l', %Hl, -⟩)
+    · exfalso; simp [interface.mkOk] at H
+    · exfalso
+      simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq,
+        go.GoType.PointerType.injEq] at Hl
+      exact h1 Hl.1.symm
+  · iintro !> %r %Φ #H -
+    iunfold respQr at H
+    icases H with (%H | ⟨%l', %Hl, -⟩)
+    · exfalso; simp [interface.mkOk] at H
+    · exfalso
+      simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq,
+        go.GoType.PointerType.injEq] at Hl
+      exact h2 Hl.1.symm
+
+open Iris.ProofMode in
+/-- `grpcHandlerOwnOkMd_frame` over the chain with request ids. -/
+theorem grpcHandlerOwnOkMdT_frame {Req Rep : ProtoMsg GF} (h : val) (S R : IProp GF)
+    (Spec : GrpcSpecMd Req Rep) (T : GoInterfaceOk → IProp GF) :
+    grpcHandlerOwnOkMdT h S Spec T ⊢ grpcHandlerOwnOkMdT h iprop(S ∗ R) Spec T := by
+  iintro #Hh
+  unfold grpcHandlerOwnOkMdT
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨⟨HS, HR⟩, #Hctx, #Hrc, HT, #Hr, Hown, HSpec⟩ HΨ
+  iapply Hh $$ %m %Φ %Ψe %ci %cd %r [HS Hown HSpec HT]
+  · iframe; iframe #
+  inext
+  iintro %resp %err ⟨HS, Hres⟩
+  iapply HΨ
+  iframe
+
 /-- An owning metadata-indexed service method meeting `Spec` with `S` meets it with more (`S ∗ R`,
 `R` given back; as `grpcHandlerOwnOk_frame`). -/
 theorem grpcHandlerOwnOkMd_frame {Req Rep : ProtoMsg GF} (h : val) (S R : IProp GF)
@@ -1517,7 +1595,7 @@ etcd's specs of `UserAdd`, `UserGrantRole`, `RoleAdd`, `RoleGrantPermission` and
 true`, the id budget `□ |==> idCred ρ.ids 1`), the `*AuthServer` over it (`authServerIs`: what
 `NewAuthServer(s)` returns), its auth store's bcrypt cost (`bcryptCostOk`), the interceptors'
 contracts, the packages'. -/
-theorem etcd_auth_served (addr : GoString) (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem etcd_auth_served (hSize : proto.SizeReply.spec (GF := GF) (hG := hG)) (addr : GoString) (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (ast : GoInterfaceOk) (ics : List GoFunc) (Rs : List (IProp GF))
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF)) (F : IProp GF)
     (h1 : srvRunBundle s E γr ⊢ iprop(authSlot s E ∗ [∗list] R ∈ Rs, R) ∗ F)
@@ -1527,7 +1605,8 @@ theorem etcd_auth_served (addr : GoString) (p s : Loc) (E : apply.AEnv GF) (ρ :
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         v3rpc.authServerIs p s ∗ isServerReqM true s E ρ ∗ srvLoggerOk s ∗ □ (|==> idCred ρ.ids 1) ∗
         structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗ bcryptCostOk ast ∗
-        srvInterceptorsOk v3rpc.learnerReqOk ics Rs ∗
+        (□ ∀ (Qr : GoInterface → IProp GF), iprop(v3rpc.logRespLaws Qr -∗
+          srvInterceptorsOkT v3rpc.etcdReqOk Qr (reqIdTok ρ) ics Rs)) ∗
         grpcServerAt addr ics regs etcdTys sms ∗ srvRevokeBuilt s E ∗ srvRunPool s E γr ⊢
       |={⊤}=> isGrpcRpcMd addr go!"/etcdserverpb.Auth/UserAdd" (etcdUserAddSpec (srvTLSId s) E ρ) ∗
         isGrpcRpcMd addr go!"/etcdserverpb.Auth/UserGrantRole" (etcdUserGrantRoleSpec (srvTLSId s) E ρ) ∗
@@ -1537,6 +1616,14 @@ theorem etcd_auth_served (addr : GoString) (p s : Loc) (E : apply.AEnv GF) (ρ :
   iintro ⟨#Pv, #Ps, #Has, #Hsrv, #HlgO, #HNR, #Hast, #Hcost, #Hics, #Hl, #Hb, #Hrp⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
+  ihave #Pproto : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
+  · iPkgInit
+  ihave Hcu := HNR
+  imod Hcu with Hcr0
+  iunfold idCred at Hcr0
+  icases Hcr0 with %Hrb0
+  ihave #Hcr : idCred (GF := GF) ρ.ids 1 $$ []
+  · iunfold idCred; ipureintro; exact Hrb0
   ihave #Hu := etcd_userAddHandlerOk p s E ρ ast $$ []
   · iframe #
   ihave #Hg := etcd_userGrantRoleHandlerOk p s E ρ $$ []
@@ -1547,20 +1634,60 @@ theorem etcd_auth_served (addr : GoString) (p s : Loc) (E : apply.AEnv GF) (ρ :
   · iframe #
   ihave #He := etcd_authEnableHandlerOk p s E ρ $$ []
   · iframe #
-  ihave #Hu' := grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ Rs, R) _ $$ Hu
-  ihave #Hg' := grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ Rs, R) _ $$ Hg
-  ihave #Hr' := grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ Rs, R) _ $$ Hr
-  ihave #Hp' := grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ Rs, R) _ $$ Hp
-  ihave #He' := grpcHandlerOwnOkMd_frame _ _ iprop([∗list] R ∈ Rs, R) _ $$ He
-  ihave #Hmu := etcd_userAddMethodOk p _ _ ics Rs $$ [Hu' Ppb Hics]
+  ihave #Hu' := grpcHandlerOwnOkMdT_frame _ _ iprop([∗list] R ∈ Rs, R) _ _ $$ Hu
+  ihave #Hg' := grpcHandlerOwnOkMdT_frame _ _ iprop([∗list] R ∈ Rs, R) _ _ $$ Hg
+  ihave #Hr' := grpcHandlerOwnOkMdT_frame _ _ iprop([∗list] R ∈ Rs, R) _ _ $$ Hr
+  ihave #Hp' := grpcHandlerOwnOkMdT_frame _ _ iprop([∗list] R ∈ Rs, R) _ _ $$ Hp
+  ihave #He' := grpcHandlerOwnOkMdT_frame _ _ iprop([∗list] R ∈ Rs, R) _ _ $$ He
+  ihave #HmuL := (v3rpc.logRespLaws_respQr (hs := fun _ _ => by
+      unfold pbAuthUserAddResponseT pbAuthUserAddResponse; dsimp only; infer_instance) hSize pbAuthUserAddResponseT pbAuthUserAddResponseT_reg
+    (by simp [pbAuthUserAddResponseT, pbAuthUserAddResponse, etcdserverpb.AuthUserAddResponse.ty, etcdserverpb.RangeResponse.ty])
+    (by simp [pbAuthUserAddResponseT, pbAuthUserAddResponse, etcdserverpb.AuthUserAddResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
+      v3rpc.logRespLaws (respQr (GF := GF) pbAuthUserAddResponse)) $$ Pproto
+  ihave #HmuC0 := Hics $$ %(respQr (GF := GF) pbAuthUserAddResponse)
+  ihave #HmuC := HmuC0 $$ HmuL
+  ihave #Hmu := etcd_userAddMethodOk p _ _ ics Rs ρ $$ [Hu' Ppb HmuC]
   · iframe #
-  ihave #Hmg := etcd_userGrantRoleMethodOk p _ _ ics Rs $$ [Hg' Ppb Hics]
+  ihave #HmgL := (v3rpc.logRespLaws_respQr (hs := fun _ _ => by
+      unfold pbAuthUserGrantRoleResponseT pbAuthUserGrantRoleResponse; dsimp only; infer_instance) hSize pbAuthUserGrantRoleResponseT pbAuthUserGrantRoleResponseT_reg
+    (by simp [pbAuthUserGrantRoleResponseT, pbAuthUserGrantRoleResponse, etcdserverpb.AuthUserGrantRoleResponse.ty, etcdserverpb.RangeResponse.ty])
+    (by simp [pbAuthUserGrantRoleResponseT, pbAuthUserGrantRoleResponse, etcdserverpb.AuthUserGrantRoleResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
+      v3rpc.logRespLaws (respQr (GF := GF) pbAuthUserGrantRoleResponse)) $$ Pproto
+  ihave #HmgC0 := Hics $$ %(respQr (GF := GF) pbAuthUserGrantRoleResponse)
+  ihave #HmgC := HmgC0 $$ HmgL
+  ihave #Hmg := etcd_userGrantRoleMethodOk p _ _ ics Rs ρ $$ [Hg' Ppb HmgC]
   · iframe #
-  ihave #Hmr := etcd_roleAddMethodOk p _ _ ics Rs $$ [Hr' Ppb Hics]
+  ihave #HmrL := (v3rpc.logRespLaws_respQr (hs := fun _ _ => by
+      unfold pbAuthRoleAddResponseT pbAuthRoleAddResponse; dsimp only; infer_instance) hSize pbAuthRoleAddResponseT pbAuthRoleAddResponseT_reg
+    (by simp [pbAuthRoleAddResponseT, pbAuthRoleAddResponse, etcdserverpb.AuthRoleAddResponse.ty, etcdserverpb.RangeResponse.ty])
+    (by simp [pbAuthRoleAddResponseT, pbAuthRoleAddResponse, etcdserverpb.AuthRoleAddResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
+      v3rpc.logRespLaws (respQr (GF := GF) pbAuthRoleAddResponse)) $$ Pproto
+  ihave #HmrC0 := Hics $$ %(respQr (GF := GF) pbAuthRoleAddResponse)
+  ihave #HmrC := HmrC0 $$ HmrL
+  ihave #Hmr := etcd_roleAddMethodOk p _ _ ics Rs ρ $$ [Hr' Ppb HmrC]
   · iframe #
-  ihave #Hmp := etcd_roleGrantPermissionMethodOk p _ _ ics Rs $$ [Hp' Ppb Hics]
+  ihave #HmpL := (v3rpc.logRespLaws_respQr (hs := fun _ _ => by
+      unfold pbAuthRoleGrantPermissionResponseT pbAuthRoleGrantPermissionResponse; dsimp only; infer_instance) hSize pbAuthRoleGrantPermissionResponseT pbAuthRoleGrantPermissionResponseT_reg
+    (by simp [pbAuthRoleGrantPermissionResponseT, pbAuthRoleGrantPermissionResponse, etcdserverpb.AuthRoleGrantPermissionResponse.ty, etcdserverpb.RangeResponse.ty])
+    (by simp [pbAuthRoleGrantPermissionResponseT, pbAuthRoleGrantPermissionResponse, etcdserverpb.AuthRoleGrantPermissionResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
+      v3rpc.logRespLaws (respQr (GF := GF) pbAuthRoleGrantPermissionResponse)) $$ Pproto
+  ihave #HmpC0 := Hics $$ %(respQr (GF := GF) pbAuthRoleGrantPermissionResponse)
+  ihave #HmpC := HmpC0 $$ HmpL
+  ihave #Hmp := etcd_roleGrantPermissionMethodOk p _ _ ics Rs ρ $$ [Hp' Ppb HmpC]
   · iframe #
-  ihave #Hme := etcd_authEnableMethodOk p _ _ ics Rs $$ [He' Ppb Hics]
+  ihave #HmeL := (v3rpc.logRespLaws_respQr (hs := fun _ _ => by
+      unfold pbAuthEnableResponseT pbAuthEnableResponse; dsimp only; infer_instance) hSize pbAuthEnableResponseT pbAuthEnableResponseT_reg
+    (by simp [pbAuthEnableResponseT, pbAuthEnableResponse, etcdserverpb.AuthEnableResponse.ty, etcdserverpb.RangeResponse.ty])
+    (by simp [pbAuthEnableResponseT, pbAuthEnableResponse, etcdserverpb.AuthEnableResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
+      v3rpc.logRespLaws (respQr (GF := GF) pbAuthEnableResponse)) $$ Pproto
+  ihave #HmeC0 := Hics $$ %(respQr (GF := GF) pbAuthEnableResponse)
+  ihave #HmeC := HmeC0 $$ HmeL
+  ihave #Hme := etcd_authEnableMethodOk p _ _ ics Rs ρ $$ [He' Ppb HmeC]
   · iframe #
   ihave #Hmu' := grpcMethodOkMd_slot _ _ _ _ (srvRunBundle s E γr) F _ h1 h2 $$ Hmu
   ihave #Hmg' := grpcMethodOkMd_slot _ _ _ _ (srvRunBundle s E γr) F _ h1 h2 $$ Hmg

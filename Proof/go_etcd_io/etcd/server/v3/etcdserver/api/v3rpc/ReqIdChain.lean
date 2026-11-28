@@ -74,8 +74,10 @@ the response `nil` or a pointer, `proto.Size(resp)` (as a `proto.Message`), and 
 def v3rpc.logRespLaws (Qr : GoInterface → IProp GF) : IProp GF :=
   iprop((□ ∀ resp : GoInterface, Qr resp -∗
       ⌜resp = GoInterface.nil ∨ ∃ (t : go.GoType) (l : Loc), resp = interface.mkOk t #l⌝) ∗
-    (□ ∀ (resp : GoInterface) (Φ : val → IProp GF), Qr resp -∗ ▷ (∀ n : w64, Qr resp -∗ Φ #n) -∗
-      WP (App (Val (@! google_golang_org.protobuf.proto.Size)) (Val #resp)) {{ Φ }}) ∗
+    (□ ∀ (t : go.GoType) (l : Loc) (Φ : val → IProp GF), Qr (interface.mkOk t #l) -∗
+      ▷ (∀ n : w64, Qr (interface.mkOk t #l) -∗ Φ #n) -∗
+      WP (App (Val (@! google_golang_org.protobuf.proto.Size)) (Val #(interface.mkOk t #l : GoInterface)))
+        {{ Φ }}) ∗
     (□ ∀ (r : Loc) (Φ : val → IProp GF),
       Qr (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeResponse.ty) #r) -∗
       ▷ (∀ n : w64, Qr (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeResponse.ty) #r) -∗
