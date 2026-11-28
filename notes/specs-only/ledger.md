@@ -9891,3 +9891,14 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision** (coordinator etcd-grove-03, K8-48): **approved**; an internal spec (K9's), strengthened in place: the
   post gives `0 ≤ sint.Z mode ∧ sint.Z mode ≤ 2` in every case, the `Illegal` case under it. `CheckShared.wp_proof`
   re-proved (the loop invariant's `Hm`).
+
+## 2026-11-28: `k8s_etcd3.realCheck.spec`, `Seeded.RealCheck.spec`: the history slice at any fraction (k8s-dist K8-48)
+
+- **Spec.** `k8s_etcd3.realCheck.spec`, `k8s_etcd3.Seeded.RealCheck.spec` (pre).
+- **Defect.** Both took `sl ↦* lops` (the whole slice), though `realCheck` only reads `ops` (realcheck.go:174, a
+  `range`). `RunStore` (k8s/dist store.go) calls `seeded.RealCheck(lops, …)` after `HistoryRevs` and `CheckShared`,
+  whose specs take the slice read-only (`CheckShared`: `sl ↦*□ ops`), so it holds only a discarded fraction there.
+- **Evidence.** `RunStore.wp_proof` (K8-48), at the `RealCheck` call.
+- **Change.** A new binder `(dq : DFrac)` after `dur`, pre `sl ↦*{dq} lops`; `realCheck.wp_proof`'s loop invariant
+  keeps `sl ↦*{dq} lops`; `Check` passes `DFrac.own 1`. A weaker premise only: no caller loses anything.
+- **Decision.** Made in K8-48 (an internal spec's read-only premise; routine).

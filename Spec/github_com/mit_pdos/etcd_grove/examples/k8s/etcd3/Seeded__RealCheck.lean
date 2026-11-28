@@ -31,14 +31,14 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 /-- See the file header. -/
 abbrev Seeded.RealCheck.spec : Prop :=
   ∀ (s : Seeded) (g0 : HSt) (sl : GoSlice) (lops : List github_com.anishathalye.porcupine.Operation)
-    (dur : w64),
+    (dur : w64) (dq : DFrac),
   github_com.anishathalye.porcupine.Theory.Linearizable (linkv.pM (kSpec g0) decOp)
     (github_com.anishathalye.porcupine.histOf lops) →
   github_com.anishathalye.porcupine.HistOk lops →
   (∀ o ∈ lops, ∀ x y, o.Input' = boxIn x → o.Output' = boxOut y → okOut x y = true) →
   RunOk g0 → uint.nat g0.st.rv + lops.length < 2 ^ 63 → g0.st.items.length < 2 ^ 60 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗
-      context.isClosedchanInit ∗ storeOwn s.st0' g0.st ∗ sl ↦* lops ∗
+      context.isClosedchanInit ∗ storeOwn s.st0' g0.st ∗ sl ↦*{dq} lops ∗
       github_com.anishathalye.porcupine.opsIoOk (k8setcd3S g0) lops }}
     (App (App (Val #(methods Seeded.ty go!"RealCheck" #s)) (Val #sl)) (Val #dur))
   {{ (r : GoString), RET #r; ⌜r ≠ go!"Illegal" ∧ (sint.Z dur ≤ 0 → r = go!"Ok")⌝ }}

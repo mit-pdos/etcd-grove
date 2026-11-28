@@ -30,10 +30,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 
 theorem Seeded.RealCheck.wp_proof (wp_realCheck : realCheck.spec (GF := GF) (hG := hG)) :
     Seeded.RealCheck.spec (GF := GF) (hG := hG) := by
-  intro s g0 sl lops dur hlin hhist hok hrun hn hitems
+  intro s g0 sl lops dur dq hlin hhist hok hrun hn hitems
   wp_start as ⟨#Hcc, Hs0, Hsl, #Hio⟩
   wp_auto
-  wp_apply wp_realCheck s.st0' g0 sl lops dur hlin hhist hok hrun hn hitems $$ [Hs0 Hsl] as %r %Hr
+  wp_apply wp_realCheck s.st0' g0 sl lops dur dq hlin hhist hok hrun hn hitems $$ [Hs0 Hsl] as %r %Hr
   · iframe; iframe #
   iapply HΦ
   ipureintro; exact Hr

@@ -150,7 +150,7 @@ theorem Check.wp_proof
       have hbound : uint.nat g0.st.rv + lops.length < 2 ^ 63 := by
         have h1 : (lops.length : Int) < 2 ^ 60 := by rw [Hlen]; exact Hmul
         omega
-      wp_apply wp_realCheck s0 g0 lsl lops dur ⟨_, Hlin⟩ Hhist (Hb.1 rfl) hrun0 hbound (by omega) $$ [Hl]
+      wp_apply wp_realCheck s0 g0 lsl lops dur (DFrac.own 1) ⟨_, Hlin⟩ Hhist (Hb.1 rfl) hrun0 hbound (by omega) $$ [Hl]
         as %r' %Hr'
       · iframe Hl Hcc Hs0 Hio
       iapply HΦ
