@@ -1,0 +1,5 @@
+{"pr": 22205, "outcome": "pr-bug", "branch": "pr-nocrash/etcd-22205", "fork_branch": "pr-22205-nocrash-goose-lean",
+ "start_utc": "2026-11-28T00:35:12Z", "end_utc": "2026-11-28T00:37:30Z", "vm_builds": 0, "vm_build_seconds": 0,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "go_conflicts": 1,
+ "theorem_axioms_unchanged": true, "axioms_rereviewed": [], "new_axioms": [], "functions_reproved": [], "spec_changes": [],
+ "summary": "The PR head replaces membership/cluster.go with a one-line placeholder that is not Go source, so membership (and etcdserver, v3rpc, etcd) do not build, the PR's own test fails at setup, and goose cannot translate it. The theorem cannot be stated over the PR's code. No Lean change, no VM build."}
