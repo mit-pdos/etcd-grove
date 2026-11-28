@@ -44,7 +44,7 @@ theorem awaitConfDurable.wp_proof (wp_listen : listen.spec (GF := GF))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG)) :
     awaitConfDurable.spec (GF := GF) := by
-  intro γc addr known ch persisted
+  intro γc addr ns known ch persisted hns
   wp_start as ⟨#Hpr, Hcase⟩
   ihave #Hhpkg : (isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet) $$ []
   · iPkgInit
@@ -64,7 +64,7 @@ theorem awaitConfDurable.wp_proof (wp_listen : listen.spec (GF := GF))
   subst Ht
   ihave HI : (∃ (n0v : w64), "n0" ∷ n0_ptr ↦ n0v ∗
       "Hcase" ∷ (⌜n0v ≠ W64 0⌝ ∨ ∃ (γf : FutureNames) (γp : ChanNames), ⌜n0v = W64 0⌝ ∗ isFuture w64 γf ch ∗
-        Fulfill γf (confOk (G := hG.goose_globalGS) γc) ∗
+        Fulfill γf (confOk (G := hG.goose_globalGS) γc ns) ∗
         ownBroadcastChan persisted γp iprop(True) .Unknown) : IProp GF)
     $$ [n0 Hcase]
   · iexists known; iframe
@@ -73,12 +73,12 @@ theorem awaitConfDurable.wp_proof (wp_listen : listen.spec (GF := GF))
   wp_apply (net.Listener.Accept.spec_addrOk wp_Accept) t l x addr
       (fun _ => netLis (extLocalGS netExt (L := hG.goose_localGS)) l addr true)
       (fun cn => iprop(netLis (extLocalGS netExt (L := hG.goose_localGS)) l addr true ∗
-        connEnd (Gg := hG.goose_globalGS) cn true ackProto (confProto γc) [] [] ∗
+        connEnd (Gg := hG.goose_globalGS) cn true ackProto (confProto γc ns) [] [] ∗
         connFresh (Gg := hG.goose_globalGS) cn true))
       $$ [Hlis]
     as %cv %err (⟨%Herr, %cn, #Hc, Hlis, Hend, -⟩ | ⟨%k, Hlis, #Herr⟩)
   · iframe Hlt Hla
-    iapply accept_au addr (confProto γc) ackProto _ l true $$ Hpr Hlis
+    iapply accept_au addr (confProto γc ns) ackProto _ l true $$ Hpr Hlis
   rotate_left
   · icases net.resErr_netErr _ _ _ _ _ _ _ $$ Herr with %Herr'
     obtain ⟨pe, rfl⟩ := Herr'.2 (by simp)
@@ -94,7 +94,7 @@ theorem awaitConfDurable.wp_proof (wp_listen : listen.spec (GF := GF))
   icases Hend with ⟨Hs, Hrv⟩
   ihave #Hconn := sendTok_connIs cn true _ _ $$ Hs
   wp_auto
-  ihave #Hrd := net.conn_readerOk wp_Read tc cn true addr la ra eof ed (confProto γc) $$ [$Hio $Hca $Heof $Hed]
+  ihave #Hrd := net.conn_readerOk wp_Read tc cn true addr la ra eof ed (confProto γc ns) $$ [$Hio $Hca $Heof $Hed]
   iunfold net.connIface at Hrd
   ihave Hrv := recvTok_L $$ Hrv
   ihave Hb := slice_array b_ptr 1 _ (by decide) $$ b
@@ -102,7 +102,7 @@ theorem awaitConfDurable.wp_proof (wp_listen : listen.spec (GF := GF))
     show (W64 1 - W64 0) = W64 1 from rfl,
     show (zero_val (GoArray w8 1)).arr = [W8 0] from rfl]
   wp_apply io.wp_ReadFull ⟨go.GoType.PointerType net.TCPConn.ty, #tc⟩ (fun _ m => 0 < m)
-      (recvTokL (Gg := hG.goose_globalGS) cn true (confProto γc)) (net.connReadE eof la ra ed) []
+      (recvTokL (Gg := hG.goose_globalGS) cn true (confProto γc ns)) (net.connReadE eof la ra ed) []
       (slice.mk b_ptr (W64 1) (W64 1)) [W8 0] eof ueof
       $$ [Hrv Hb] as %n2 %err2 ⟨%ys, %Hys, Hb, Hrv, #Hres⟩
   · iframe Hrd Heof Hue Hrv Hb; ipureintro; intro _ hl; simp only [List.length_cons, List.length_nil] at hl ⊢; omega
@@ -140,7 +140,7 @@ theorem awaitConfDurable.wp_proof (wp_listen : listen.spec (GF := GF))
   imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hrv with Hrv
   imodintro
   ihave ⟨-, Hpp⟩ := recvTok_proto $$ Hrv
-  ihave #Hok := conf_learn γc cn x1 $$ Hpp
+  ihave #Hok := conf_learn γc ns hns cn x1 $$ Hpp
   by_cases hz : n0v = W64 0
   · subst hz
     icases Hcase with (%Hne | ⟨%γf, %γp, -, #Hfut, Hful, #Hbc⟩)
@@ -148,10 +148,10 @@ theorem awaitConfDurable.wp_proof (wp_listen : listen.spec (GF := GF))
     rw [decide_eq_true rfl]
     wp_auto
     rw [show uint.Z (W64 (uint.Z x1)) = uint.Z x1 by word, show uint.Z (W64 1) = 1 from rfl]
-    by_cases hm : 1 ≤ uint.Z x1 ∧ uint.Z x1 ≤ 6
+    by_cases hm : 1 ≤ uint.Z x1 ∧ uint.Z x1 ≤ ns
     · rw [decide_eq_true hm.1]
       wp_auto
-      rw [show uint.Z (W64 (uint.Z x1)) = uint.Z x1 by word, show uint.Z (W64 6) = 6 from rfl,
+      rw [show uint.Z (W64 (uint.Z x1)) = uint.Z x1 by word, show uint.Z (W64 (ns : Int)) = ns by word,
         decide_eq_true hm.2]
       wp_auto
       wp_apply wp_future_fulfill (t := go.uint64) γf ch (W64 (uint.Z x1)) $$ [$Hfut Hful]
@@ -192,8 +192,8 @@ theorem awaitConfDurable.wp_proof (wp_listen : listen.spec (GF := GF))
     · by_cases h1 : 1 ≤ uint.Z x1
       · rw [decide_eq_true h1]
         wp_auto
-        rw [show uint.Z (W64 (uint.Z x1)) = uint.Z x1 by word, show uint.Z (W64 6) = 6 from rfl,
-          decide_eq_false (show ¬ (uint.Z x1 ≤ 6) by omega)]
+        rw [show uint.Z (W64 (uint.Z x1)) = uint.Z x1 by word, show uint.Z (W64 (ns : Int)) = ns by word,
+          decide_eq_false (show ¬ (uint.Z x1 ≤ (ns : Int)) by omega)]
         wp_auto
         wp_apply wp_closeConn wp_Close tc cn true addr la ra $$ [] as %e2 -
         · iframe Hca Hconn

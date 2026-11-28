@@ -26,17 +26,16 @@ func serverID(s uint64) raft.ServerID {
 	return raft.ServerID(strconv.Itoa(int(s)))
 }
 
-// serverAddr is server s's raft address: its ID (the transport maps it to ServerAddrs).
+// serverAddr is server s's raft address: its ID (the transport maps it to its net/rpc address).
 func serverAddr(s uint64) raft.ServerAddress {
 	return raft.ServerAddress(strconv.Itoa(int(s)))
 }
 
-// peers is every server's network address, by raft address (the transport's peers).
-func peers() map[raft.ServerAddress]string {
+// peers is every server's net/rpc address in d, by raft address (the transport's peers).
+func peers(d hraftnet.Deployment) map[raft.ServerAddress]string {
 	ps := make(map[raft.ServerAddress]string)
-	addrs := hraftnet.ServerAddrs()
-	for i := uint64(1); i <= hraftnet.NS; i++ {
-		ps[serverAddr(i)] = addrs[i-1]
+	for i, s := range d.Servers {
+		ps[serverAddr(uint64(i)+1)] = s.RPC
 	}
 	return ps
 }

@@ -37,21 +37,21 @@ theorem sendConf.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG)) :
     sendConf.spec (GF := GF) := by
-  intro γc a n hn
+  intro γc a ns n hn hns
   wp_start as ⟨#Hpr, #Hf⟩
   ihave ⟨%eof, %ueof, %ed, %Hev, #Heof, #Hue, #Hed⟩ := errs_init $$ Hpkg
   ihave %Hok := addrTok_ok a $$ [Hpr]
   · iapply addrProto_tok $$ Hpr
   wp_auto
   wp_apply wp_Dial go!"tcp" net.tcpNet_tcp a iprop(True)
-      (fun cn => iprop(connEnd (Gg := hG.goose_globalGS) cn false (confProto γc) ackProto [] [] ∗
+      (fun cn => iprop(connEnd (Gg := hG.goose_globalGS) cn false (confProto γc ns) ackProto [] [] ∗
         connFresh (Gg := hG.goose_globalGS) cn false)) $$ []
     as %cv %err (⟨%Herr, %cn, #Hc, ⟨Hend, -⟩⟩ | ⟨-, %x, -, #Herr⟩)
   · isplitr
     · ipureintro; exact Hok
     isplit
     · itrivial
-    · iapply dial_au a (confProto γc) ackProto $$ Hpr
+    · iapply dial_au a (confProto γc ns) ackProto $$ Hpr
   rotate_left
   · icases net.resErr_netErr _ _ _ _ _ _ _ $$ Herr with %Hne
     obtain ⟨pe, rfl⟩ := Hne.2 (by simp)
@@ -71,24 +71,24 @@ theorem sendConf.wp_proof (wp_Dial : net.Dial.spec (GF := GF) (hG := hG))
   wp_auto
   isplitl []
   · ipureintro
-    have : n < 256 := by unfold N0Ok at hn; omega
+    have : n < 256 := by unfold N0Ok at hn; unfold hraft_dist.maxServers at hns; omega
     have h : (W8 (uint.Z (W64 (n : Int))) : w8) = W8 (n : Int) := by word
     rw [h]
   iintro %bsl ⟨Hb, -⟩
   wp_auto
-  ihave #Hp0 : (□ confProto (GF := GF) γc cn ([] ++ [W8 (n : Int)])) $$ []
+  ihave #Hp0 : (□ confProto (GF := GF) γc ns cn ([] ++ [W8 (n : Int)])) $$ []
   · iintro !>
     unfold confProto
     iexists n
     iframe Hf
     ipureintro; exact ⟨List.prefix_refl _, hn⟩
   wp_apply wp_Write t cn false a la ra _ [W8 (n : Int)] _ ed
-      (writeP (Gg := hG.goose_globalGS) cn false (confProto γc) [])
+      (writeP (Gg := hG.goose_globalGS) cn false (confProto γc ns) [])
       $$ [Hb Hs] as %nw %werr ⟨%w, %res, Hs, Hb, %Hw, #HE⟩
   · iframe Hca Hb Hed
     isplitl [Hs]
     · iapply writeP_init $$ Hs
-    · iapply write_acc cn false (confProto γc) [] _ $$ Hp0
+    · iapply write_acc cn false (confProto γc ns) [] _ $$ Hp0
   icases net.resErr_netErr _ _ _ _ _ _ _ $$ HE with %Hne
   cases res with
   | some k =>

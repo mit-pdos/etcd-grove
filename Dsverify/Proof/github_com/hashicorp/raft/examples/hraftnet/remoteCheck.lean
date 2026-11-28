@@ -1,13 +1,12 @@
 /-
-`hraftnet.remoteCheck`'s proof (vr's `Orch.wp_proof`'s check): remote's `Check(Model(), ClientAddrs(),
-Codec(), newGen(NC), ops, attempt())` against the list's porcupine model `regS` of the far side's store
+`hraftnet.remoteCheck`'s proof (vr's `Orch.wp_proof`'s check): remote's `Check(Model(), d.Clients,
+Codec(), newGen(len(d.Clients)), ops, attempt())` against the list's porcupine model `regS` of the far side's store
 `regR g` (`regS_pendDec`, `regR_encOut_inj`), with the masks `pendN_kit`, `lintestN_kit` and the call
 budgets `orchBud`.
 -/
 module
 
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.remoteCheck
-public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.ClientAddrs
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.attempt
 
 @[expose] public section
@@ -42,13 +41,23 @@ theorem remoteCheck.wp_proof
     (wp_Check : github_com.mit_pdos.etcd_grove.examples.lib.remote.Check.spec (GF := GF) (hG := hG)
       (St := service.Reg) (I := HIn) (O := HOut))
     (wp_Model : Model.spec (GF := GF) (hG := hG))
-    (wp_ClientAddrs : ClientAddrs.spec (GF := GF))
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
     (wp_newGen : newGen.spec (GF := GF) (hG := hG))
     (wp_attempt : attempt.spec (GF := GF)) :
     remoteCheck.spec (GF := GF) := by
-  intro g γp ops hops1 hops2 hrb
-  wp_start as ⟨#Hra, #Hmap, #Hpend, Hlib, Hbud⟩
+  intro g γp v D ops hops1 hops2 hnc1 hnc2 hrb
+  wp_start as ⟨#Hd, #Hra, #Hmap, #Hpend, Hlib, Hbud⟩
+  iunfold hraft_dist.deployRepr at Hd
+  icases Hd with ⟨-, #Haddrs⟩
+  ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
+  have h3 : ((sint.nat v.Clients'.len : Nat) : Int) = sint.Z v.Clients'.len :=
+    Int.toNat_of_nonneg Hal.2
+  have h4 : D.nc = sint.nat v.Clients'.len := Hal.1
+  have hnc' : D.nc ≤ 8 := hnc2
+  have hlen' : sint.Z v.Clients'.len = D.nc := by omega
+  have hul : uint.Z v.Clients'.len = D.nc := by
+    have : 0 ≤ sint.Z v.Clients'.len := Hal.2
+    word
   ihave #Hcc : context.isClosedchanInit (GF := GF) $$ []
   · iapply context.isClosedchanInit_of_init
     iPkgInit
@@ -57,21 +66,17 @@ theorem remoteCheck.wp_proof
   · iPkgInit
   wp_auto
   wp_apply wp_Model as %m #Hm
-  wp_apply wp_ClientAddrs as %addrs ⟨%L, Haddrs, %HL⟩
-  subst HL
-  iapply fupd_wp
-  imod ownSlice_persist _ _ _ $$ Haddrs with #Haddrs
-  imodintro
   wp_apply (wp_Codec g) as %cd #Hcd
-  wp_apply (wp_newGen (W64 5) (by decide) (by decide)) as %gf #Hgf
+  wp_apply (wp_newGen v.Clients'.len (by rw [hul]; omega) (by rw [hul]; omega)) as %gf #Hgf
   wp_apply wp_attempt as %d -
-  ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
-  have hlen' : sint.Z addrs.len = 5 := by
-    have := Hal.1; simp only [clientAddrs, List.length_cons, List.length_nil] at this; word
   have hops : sint.Z ops = uint.Z ops := by word
-  wp_apply wp_Check (regR g) regS γp m addrs clientAddrs cd _ ops d pendN_kit lintestN_kit
+  wp_apply wp_Check (regR g) regS γp m v.Clients' D.clients cd _ ops d pendN_kit lintestN_kit
     (regS_pendDec g) (regR_encOut_inj g) (fun st => by unfold regR; infer_instance) hrb
-    (by rw [hlen']; decide) (by rw [hops]; omega) (by rw [hlen', hops]; omega) orchBud
+    (by rw [hlen']; omega) (by rw [hops]; omega)
+    (by rw [hlen', hops]
+        have : (D.nc : Int) * uint.Z ops ≤ 8 * 2 ^ 20 :=
+          Int.mul_le_mul (by omega) hops2 (by omega) (by omega)
+        omega) orchBud
     (by unfold orchBud; simp only [readTries]; have : sint.nat ops = uint.nat ops := by word
         rw [this]; word)
     $$ [Hlib Hbud]

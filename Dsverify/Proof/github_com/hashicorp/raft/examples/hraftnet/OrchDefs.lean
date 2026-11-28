@@ -2,7 +2,7 @@
 The hraft kit's orchestrator's vocabulary (notes/dsv-hraft.md, S5g):
 
 * the masks of remote's `Check` (`pendN_kit`, `lintestN_kit`);
-* `drawPre K`: what the orchestrator draws with, from the start: both sizes' protocol ghost state
+* `drawPre K`: what the orchestrator draws with, from the start: every size's protocol ghost state
   before its receipts (`gprot.alloc_names`'s `opsAuth`, `allocPre`), the clients' state before the
   draw (`kitPre`) and the frontier's list, empty;
 * **`kit_draw`**: with the draw's token, a credit and two receipts, the orchestrator draws `n`
@@ -47,11 +47,11 @@ theorem pendN_kit : (↑pendN : CoPset) ⊆ ⊤ \ kitE := by
 theorem lintestN_kit : (↑EtcdGrove.lintest.lintestN : CoPset) ⊆ ⊤ \ (kitE ∪ ↑pendN) := by
   unfold kitE pendN remoteN service.frN escN EtcdGrove.lintest.lintestN; solve_ndisj
 
-/-! ## The six servers -/
+/-! ## The deployment's servers -/
 
-theorem allSids_bigSepL {PROP : Type _} [BI PROP] (P : SID → PROP) :
-    ([∗list] i ∈ allSids, P i) = [∗list] j ∈ List.range' 1 6, P (sidOf (W64 ((j : Nat) : Int))) := by
-  unfold allSids sidsUpTo
+theorem sidsUpTo_bigSepL {PROP : Type _} [BI PROP] (n : Nat) (P : SID → PROP) :
+    ([∗list] i ∈ sidsUpTo n, P i) = [∗list] j ∈ List.range' 1 n, P (sidOf (W64 ((j : Nat) : Int))) := by
+  unfold sidsUpTo
   rw [BigSepL.bigSepL_map, List.range'_eq_map_range, BigSepL.bigSepL_map]
   have h : ∀ x : Nat, 1 + x = x + 1 := fun x => Nat.add_comm 1 x
   simp only [h]
@@ -67,10 +67,10 @@ def adminMeths : List GoString :=
   [go!"API.AddVoter", go!"API.AddNonvoter", go!"API.DemoteVoter", go!"API.RemoveServer",
     go!"API.LeadershipTransfer", go!"API.Snapshot"]
 
-/-- The admin's request of kind `k` naming server `s`: `s`'s ID at its address, or (a transfer,
-`k = 4`) the empty ID. -/
-def adminReq (k s : Nat) (v : AdminArgsV) : Prop :=
-  1 ≤ s ∧ s ≤ 6 ∧
+/-- The admin's request of kind `k` naming server `s` of `ns`: `s`'s ID at its address, or (a
+transfer, `k = 4`) the empty ID. -/
+def adminReq (ns k s : Nat) (v : AdminArgsV) : Prop :=
+  1 ≤ s ∧ s ≤ ns ∧ ns ≤ hraft_dist.maxServers ∧
     (v = ⟨sidOf (W64 (s : Int)), sidOf (W64 (s : Int))⟩ ∨ (k = 4 ∧ v = ⟨[], []⟩))
 
 theorem fStr_le (s : List w8) : (rpctransport.fStr s).length ≤ 9 + s.length :=
@@ -87,12 +87,13 @@ theorem encAdminArgs_length (v : AdminArgsV) (h1 : v.id.length ≤ 1000)
     List.length_nil, u64Le_length, List.append_nil]
   omega
 
-theorem adminReq_length (k s : Nat) (v : AdminArgsV) (h : adminReq k s v) :
+theorem adminReq_length (ns k s : Nat) (v : AdminArgsV) (h : adminReq ns k s v) :
     (encAdminArgs v).length ≤ net.rpc.maxFrameN := by
-  obtain ⟨h1, h6, hv⟩ := h
-  have hl : (sidOf (W64 (s : Int))).length = 1 := sidOf_length s (by omega)
+  obtain ⟨h1, h6, -, hv⟩ := h
+  have hl : (sidOf (W64 (s : Int))).length ≤ 21 := sidOf_length_le _
   rcases hv with rfl | ⟨-, rfl⟩
-  · exact encAdminArgs_length _ (by simp only [hl]; omega) (by simp only [hl]; omega)
+  · exact encAdminArgs_length _ (by show (sidOf _).length ≤ 1000; omega)
+      (by show (sidOf _).length ≤ 1000; omega)
   · exact encAdminArgs_length _ (by simp) (by simp)
 
 theorem adminMeths_len (sm : GoString) (h : sm ∈ adminMeths) :
@@ -111,14 +112,15 @@ variable [sem : go.Semantics] [π : NetProtoGS] [package_sem : github_com.hashic
 /-- One size's protocol before its receipts (`gprot.alloc_names`'s). -/
 def drawPre1 (K : HK GF) (m : Nat) : IProp GF := iprop(opsAuth (K.γs m) ∅ ∗ allocPre (K.γs m))
 
-/-- **What the orchestrator draws with**: both sizes' protocols before their receipts, the clients'
+/-- **What the orchestrator draws with**: every size's protocol before its receipts, the clients'
 state before the draw, the frontier's list (empty). -/
 def drawPre (K : HK GF) : IProp GF :=
-  iprop(drawPre1 K 3 ∗ drawPre1 K 5 ∗ kitPre K.g ∗ monoListAuthOwn (A := proto.Entry) K.fr 1 [])
+  iprop(([∗list] m ∈ List.range' 1 K.D.ns, drawPre1 K m) ∗ kitPre K.g ∗
+    monoListAuthOwn (A := proto.Entry) K.fr 1 [])
 
-/-- The drawn protocol's six servers. -/
+/-- The drawn protocol's servers. -/
 def srvsOf (K : HK GF) (n : Nat) : IProp GF :=
-  iprop([∗list] j ∈ List.range' 1 6, isSrv (K.γs n) (sidOf (W64 ((j : Nat) : Int))))
+  iprop([∗list] j ∈ List.range' 1 K.D.ns, isSrv (K.γs n) (sidOf (W64 ((j : Nat) : Int))))
 
 instance srvsOf_persistent (K : HK GF) (n : Nat) : Persistent (srvsOf K n) := by
   unfold srvsOf; infer_instance
@@ -126,17 +128,17 @@ instance srvsOf_persistent (K : HK GF) (n : Nat) : Persistent (srvsOf K n) := by
 /-- **What the admin goroutine calls the servers' API with**: the world's services and the server
 addresses, the draw and the drawn protocol's servers. -/
 def adminCtx (K : HK GF) : IProp GF :=
-  iprop(⌜kitSS K ∧ γsOk K⌝ ∗ ([∗list] a ∈ serverAddrs, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
-    ∃ n : Nat, ⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvsOf K n)
+  iprop(⌜kitSS K ∧ γsOk K⌝ ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
+    ∃ n : Nat, ⌜N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvsOf K n)
 
 instance adminCtx_persistent (K : HK GF) : Persistent (adminCtx K) := by
   unfold adminCtx; infer_instance
 
-theorem bundles_split (γ : GNames) (hs : γ.srvs = allSids) :
+theorem bundles_split (ns : Nat) (γ : GNames) (hs : γ.srvs = sidsUpTo ns) :
     ([∗list] i ∈ γ.srvs, srvBundle (GF := GF) γ i) ⊢
-      ([∗list] j ∈ List.range' 1 6, srvBundle γ (sidOf (W64 ((j : Nat) : Int)))) ∗
-      [∗list] j ∈ List.range' 1 6, isSrv γ (sidOf (W64 ((j : Nat) : Int))) := by
-  rw [hs, allSids_bigSepL]
+      ([∗list] j ∈ List.range' 1 ns, srvBundle γ (sidOf (W64 ((j : Nat) : Int)))) ∗
+      [∗list] j ∈ List.range' 1 ns, isSrv γ (sidOf (W64 ((j : Nat) : Int))) := by
+  rw [hs, sidsUpTo_bigSepL]
   iintro H
   iapply BigSepL.bigSepL_sep_eqv.1
   iapply BigSepL.bigSepL_mono (fun _ => ?_) $$ H
@@ -146,11 +148,11 @@ theorem bundles_split (γ : GNames) (hs : γ.srvs = allSids) :
   · iframe Hv H
   · iexact Hv
 
-/-- The first configuration's voters are a valid configuration over the six servers. -/
-theorem cfgValid_boot (n : Nat) (hn : N0Ok n) :
-    cfgValid allSids (cfgDec allSids (encodeServers (bootSrvs n))) := by
-  have hn6 : 1 ≤ n ∧ n ≤ 6 := by unfold N0Ok at hn; omega
-  rw [cfgDec_encode _ _ (srvsOkIn_bootSrvs n hn6), srvVoters_bootSrvs]
+/-- The first configuration's voters are a valid configuration over the deployment's servers. -/
+theorem cfgValid_boot (ns n : Nat) (hn : N0Ok ns n) (hns : ns < 2 ^ 32) :
+    cfgValid (sidsUpTo ns) (cfgDec (sidsUpTo ns) (encodeServers (bootSrvs n))) := by
+  have hn6 : 1 ≤ n ∧ n ≤ ns := hn
+  rw [cfgDec_encode _ _ (srvsOkIn_bootSrvs ns n hn6 hns), srvVoters_bootSrvs]
   refine ⟨?_, sidsUpTo_nodup n (by omega), ?_⟩
   · unfold sidsUpTo
     have : n ≠ 0 := by omega
@@ -159,30 +161,28 @@ theorem cfgValid_boot (n : Nat) (hn : N0Ok n) :
     unfold sidsUpTo at hj
     simp only [List.mem_map, List.mem_range] at hj
     obtain ⟨k, hk, rfl⟩ := hj
-    exact sidOf_mem_allSids (k + 1) ⟨by omega, by omega⟩
+    exact sidOf_mem_sidsUpTo (k + 1) ns ⟨by omega, by omega⟩
 
 /-- **The draw**: with the draw's token, the protocols before their receipts, two receipts and a
 credit, the orchestrator draws `n` for good and hands every server its package of the drawn
 protocol (the draw's invariant's drawn branch); it keeps the drawn protocol's servers. -/
-theorem kit_draw [hRB : ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (n : Nat) (hn : N0Ok n)
+theorem kit_draw [hRB : ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (n : Nat) (hn : N0Ok K.D.ns n)
     (hγ : γsOk K) :
     £ 1 ∗ drawInv K ∗ drawTok K ∗ drawPre K ∗ ⧗ 2 ⊢ |={⊤}=> chosen K.γc n ∗ srvsOf K n := by
   iintro ⟨Hlc, #Hinv, Htok, Hpre, Hr⟩
   obtain ⟨hs, hg, hcv⟩ := hγ n hn
   unfold drawPre
-  icases Hpre with ⟨H3, H5, Hkp, Hfr⟩
-  ihave Hd : drawPre1 K n $$ [H3 H5]
-  · rcases hn with rfl | rfl
-    · iexact H3
-    · iexact H5
+  icases Hpre with ⟨Hds, Hkp, Hfr⟩
+  ihave ⟨Hd, -⟩ := (BigSepL.bigSepL_lookup_acc (range'_get K.D.ns n hn)).1 $$ Hds
   unfold drawPre1
   icases Hd with ⟨Hops, Hap⟩
-  have hnd : (K.γs n).srvs.Nodup := by rw [hs]; exact allSids_nodup
-  have hne : ∀ j ∈ (K.γs n).srvs, j ≠ [] := by rw [hs]; exact allSids_ne_nil
+  have hns : K.D.ns ≤ 255 := K.hD.ns_le
+  have hnd : (K.γs n).srvs.Nodup := by rw [hs]; exact sidsUpTo_nodup _ (by omega)
+  have hne : ∀ j ∈ (K.γs n).srvs, j ≠ [] := by rw [hs]; exact sidsUpTo_ne_nil _
   have hg1 : (K.γs n).g.term = 1 := by rw [hg]; rfl
   have hgk : (K.γs n).g.kind = kConfig := by rw [hg]; rfl
   have hcvv : cfgValid (K.γs n).srvs ((K.γs n).cv (K.γs n).g.data) := by
-    rw [hs, hcv, hg]; exact cfgValid_boot n hn
+    rw [hs, hcv, hg]; exact cfgValid_boot K.D.ns n hn (by omega)
   imod alloc_init (K.γs n) ⊤ hnd hne hg1 hgk hcvv $$ [Hap Hr] with ⟨#HI, Hsrvs⟩
   · iframe Hap Hr
   imod frInv_init (K.γs n) K.g K.fr $$ [HI Hops Hkp Hfr] with #Hfi0
@@ -192,7 +192,7 @@ theorem kit_draw [hRB : ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (n : Nat) (hn : 
   ihave #Hls0 := kitQ_linStep (K.γs n) K.g K.fr
   ihave #Hls : service.linStep (K.γs n) (K.fcs n) $$ [Hls0]
   · unfold HK.fcs; iexact Hls0
-  ihave ⟨Hb, #Hsv⟩ := bundles_split (K.γs n) hs $$ [Hsrvs]
+  ihave ⟨Hb, #Hsv⟩ := bundles_split K.D.ns (K.γs n) hs $$ [Hsrvs]
   · unfold srvBundle; iexact Hsrvs
   unfold drawInv
   iinv Hinv with ⟨%m, >Ha, Hcase⟩ Hclose
@@ -244,25 +244,27 @@ theorem answers_admin :
 
 /-- **The admin's request's deposit** at the servers' API (`apiSvcK`), from what the admin knows. -/
 theorem admin_dep (K : HK GF) (k s : Nat) (hk : k < 6) (v : AdminArgsV)
-    (hv : adminReq k s v) :
+    (hv : adminReq K.D.ns k s v) :
     adminCtx K ⊢ ∃ M : GoString, ⌜net.rpc.splitSM (adminMeths.getD k go!"") = some (go!"API", M)⌝ ∗
       apiSvcK K M (encAdminArgs v) adminAns := by
   iintro #Hc
   unfold adminCtx
   icases Hc with ⟨%Hss, -, %n, %hn, #Hch, #Hsv⟩
-  obtain ⟨hs1, hs6, hv'⟩ := hv
+  obtain ⟨hs1, hs6, hns, hv'⟩ := hv
+  have hns' : K.D.ns ≤ 255 := hns
   obtain ⟨hsr, -, -⟩ := Hss.2 n hn
   have hmem : sidOf (W64 (s : Int)) ∈ (K.γs n).srvs := by
-    rw [hsr]; exact sidOf_mem_allSids s ⟨hs1, hs6⟩
-  have hlen : (K.γs n).srvs.length < 2 ^ 32 := by rw [hsr]; simp [allSids, sidsUpTo]
-  have hsl : (sidOf (W64 (s : Int))).length < 2 ^ 63 := by rw [sidOf_length s (by omega)]; omega
+    rw [hsr]; exact sidOf_mem_sidsUpTo s _ ⟨hs1, hs6⟩
+  have hlen : (K.γs n).srvs.length < 2 ^ 32 := by rw [hsr, sidsUpTo_length]; omega
+  have hsl : (sidOf (W64 (s : Int))).length < 2 ^ 63 := by
+    have := sidOf_length_le (W64 (s : Int)); omega
   have hne := sidOf_ne_nil (W64 (s : Int))
   have hsv : v = ⟨sidOf (W64 (s : Int)), sidOf (W64 (s : Int))⟩ → addReqW (K.γs n) v ∧ srvReqW (K.γs n) v := by
     rintro rfl; exact ⟨⟨hmem, rfl, hne, hsl, hlen⟩, ⟨hmem, hne, hsl, hlen⟩⟩
   ihave #Hisrv : isSrv (K.γs n) (sidOf (W64 (s : Int))) $$ []
   · unfold srvsOf
     iapply (BigSepL.bigSepL_lookup (Φ := fun _ (j : Nat) => isSrv (K.γs n) (sidOf (W64 ((j : Nat) : Int))))
-      (range6_get s ⟨hs1, hs6⟩)) $$ Hsv
+      (range'_get K.D.ns s ⟨hs1, hs6⟩)) $$ Hsv
   have hargs : ∀ M : GoString, M ∈ [go!"AddNonvoter", go!"AddVoter", go!"DemoteVoter",
       go!"LeadershipTransfer", go!"RemoveServer", go!"Snapshot", go!"Status"] →
       apiArgsOk M (encAdminArgs v) := by
@@ -416,13 +418,13 @@ services and server addresses, the draw's invariant, token and what it draws wit
 the client machines' addresses serving the far side's store `regR K.g.st`, the slot map, the
 pending library's invariant and state, the client addresses' call units. -/
 def orchShare [ρ : RemoteGS] (K : HK GF) (γp : PendNames) : IProp GF :=
-  iprop(confProtos K.γc ∗ ([∗list] a ∈ serverAddrs, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
+  iprop(confProtos K.γc K.D ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
     ⌜kitSS K ∧ γsOk K⌝ ∗ drawInv K ∗ drawTok K ∗ drawPre K ∗
-    ([∗list] a ∈ clientAddrs, remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) a) ∗
+    ([∗list] a ∈ K.D.clients, remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) a) ∗
     mapCtx (Gg := hG.goose_globalGS) (I := HIn) ∗
     pendCtx (Gg := hG.goose_globalGS) (regR K.g.st) (regS (GF := GF)) γp ∗
     pendLib (Gg := hG.goose_globalGS) (regS (GF := GF)) γp (regS (GF := GF)).M.init ∗
-    [∗list] a ∈ clientAddrs, budUnits (Gg := hG.goose_globalGS) a orchBud)
+    [∗list] a ∈ K.D.clients, budUnits (Gg := hG.goose_globalGS) a orchBud)
 
 end defs
 

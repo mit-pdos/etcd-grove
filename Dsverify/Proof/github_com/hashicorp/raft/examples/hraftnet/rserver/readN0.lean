@@ -62,7 +62,7 @@ set_option goose.wp.extras true
 theorem readN0.wp_proof (wp_n0File : n0File.spec (GF := GF))
     (wp_Read : github_com.mit_pdos.etcd_grove.examples.lib.durable.Read.spec (GF := GF) (hG := hG)) :
     readN0.spec (GF := GF) := by
-  intro γ f R qc dir hf hname
+  intro γ f R qc dir ns hns hf hname
   iintro %Φ #Hpkg #Hos #Hsi #Hdi Hh Hperm HAU
   ihave #Hdpkg : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.durable $$ []
   · iPkgInit
@@ -99,25 +99,25 @@ theorem readN0.wp_proof (wp_n0File : n0File.spec (GF := GF))
     by_cases h1 : uint.Z b < 1
     · rw [decide_eq_true h1]
       wp_auto
-      have hn : n0Of (some [b]) = none := by
+      have hn : n0Of ns (some [b]) = none := by
         simp only [n0Of]; rw [ite_eq_right_iff]; intro h; exfalso; word
       rw [hn]
       simp only [n0Res]
       iexact HΦ
     rw [decide_eq_false h1]
     wp_auto
-    rw [show uint.Z (W64 (uint.Z b)) = uint.Z b by word, show uint.Z (W64 6) = 6 from rfl]
-    by_cases h2 : 6 < uint.Z b
+    rw [show uint.Z (W64 (uint.Z b)) = uint.Z b by word, show uint.Z (W64 (ns : Int)) = ns by word]
+    by_cases h2 : (ns : Int) < uint.Z b
     · rw [decide_eq_true h2]
       wp_auto
-      have hn : n0Of (some [b]) = none := by
+      have hn : n0Of ns (some [b]) = none := by
         simp only [n0Of]; rw [ite_eq_right_iff]; intro h; exfalso; word
       rw [hn]
       simp only [n0Res]
       iexact HΦ
     rw [decide_eq_false h2]
     wp_auto
-    have hn : n0Of (some [b]) = some (uint.nat b) := by
+    have hn : n0Of ns (some [b]) = some (uint.nat b) := by
       simp only [n0Of]; rw [ite_eq_left_iff]; intro h; exfalso; word
     rw [hn]
     simp only [n0Res]

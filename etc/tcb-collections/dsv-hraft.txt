@@ -3,14 +3,15 @@
 # (Dsverify/Proof/github_com/hashicorp/raft/{,examples/snapstore/,examples/hraftnet/}Link.lean,
 # etc/gen-link.py --hraft, --hraft-snapstore, --hraft-kit: every proof applied to its callees'
 # results; the kit's over Net's proofs, remote's Link and the main tree's `strconv.Atoi_dec`), and
-# the closed theorem `hraft_nocrash_robust` (examples/hraftnet/TopLevelRobustness.lean: twelve machines,
-# Robust [] under DistDeploy, no premise beyond the package assumptions). All of raft's 188 proofs are
+# the closed theorem `hraft_nocrash_robust` (examples/hraftnet/TopLevelRobustness.lean: since 2026-11-28
+# over every deployment, a Go value each machine's program checks first, no premise beyond the package
+# assumptions; its corollary `hraft_nocrash_robust_kit` at the old six-server deployment). All of raft's 188 proofs are
 # linked (`io.Copy`'s two specs by Proof/io/Copy.lean, over Perennial's sync.Pool), and every proof of
 # the kit. The closed theorem's `#print axioms`: Lean's three and Net/'s interim axioms
 # net.rpc.wp_initialize', net.http.wp_initialize' (the machines' boots run net/rpc's initializer, which
 # runs net/http's), as craq's and gryff's; none of this kit's own.
-# Since 2026-11-28 (hraft_robust R7) also `hraft_robust` (same file: the six servers crash and restart,
-# `cmd/rserver1..6` over the file extension; Robust (crashServers σ) (stableMachines σ), over Net's
+# Since 2026-11-28 (hraft_robust R7) also `hraft_robust` (same file: the servers crash and restart,
+# `rserver.ServerR(d, i, dir)` over the file extension; Robust (crashServers σ) (stableMachines σ), over Net's
 # `robust_of_netFsBootT`, Net/Statement/NetFsBridgeT.lean), and the restartable server's proofs
 # (examples/hraftnet/rserver/, its Link): the pattern below covers them.
 #
