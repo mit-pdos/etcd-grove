@@ -151,14 +151,16 @@ the crash state `X'` at the new latest `newerSnap X.lat m b`, with the authoriti
 surviving compaction, `dead_compact`, fired after). The snapshot goroutine's Close leaves the main goroutine's
 views as they were (`srvDead`, for its surviving write's `dead_fire`); an install's records its discard (the
 views are then not the dead generation's, `deadCore`), and gives back the pending-write record's half the
-install lent (none: no write of the main goroutine survives with it). -/
+install lent (none: no write of the main goroutine survives with it but a no-op `SetUint64`, `stWin`'s third
+disjunct) and `durBody`'s stable-store view half (for that no-op window's `stVq`, tied to `X'.D`). -/
 theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : SnapshotMeta) (b : List w8)
     (hb : b.length < 2 ^ 63) :
     Inv γ ∗ srvDead γ rc i X ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
       monoNatAuthOwn rc.dur.lat 1 (latIdxD X.lat) ∗ ghostVar rc.dur.pend (1 : Qp).half X.pend ∗
       snapWin γ rc i m b ⊢ |={E}=> ∃ X' : SrvDur,
       ((srvDead γ rc i X' ∗ ⌜X'.dp = X.dp⌝) ∨
-        (deadCore γ rc i X' ∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend))) ∗
+        (deadCore γ rc i X' ∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
+          ghostVar rc.dur.st (1 : Qp).half (X'.D, X'.A.staged))) ∗
       monoNatAuthOwn rc.dur.comp (1 : Qp).half X'.c ∗ monoNatAuthOwn rc.dur.lat 1 (latIdxD X'.lat) ∗
       ghostVar rc.dur.pend (1 : Qp).half X'.pend ∗
       ⌜X'.lat = newerSnap X.lat m b ∧ X'.s = X.s ∧ X'.A = X.A ∧ X'.D = X.D ∧ X'.tp = X.tp ∧
@@ -296,9 +298,9 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
     iexists { X with lat := some (m, b), dp := dp }
     rw [hnew]
     iframe Hcomp Hlat Hpd
-    isplitl [Ho Hdv Hlc Htc Hcc Hnew Hcase' Htp Hpw]
+    isplitl [Ho Hdv Hlc Htc Hcc Hnew Hcase' Htp Hpw Hst]
     · iright
-      iframe Hpw
+      iframe Hpw Hst
       unfold deadCore latestDur
       dsimp only
       rw [Hpa]
