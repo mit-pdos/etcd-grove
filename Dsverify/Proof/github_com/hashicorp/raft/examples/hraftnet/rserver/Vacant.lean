@@ -178,7 +178,7 @@ theorem srvVacant_conv (rc1 rc2 : RCtx GF) (X : SrvDur) (lat' : SnapLatest)
 /-- **The restart's vacant state** (see the file header), at the views `A`, `S`, `lat'` of the next generation's
 stores (`rc'`: its `ownL`, `ownS`, `ownSS`, `snapP`), with `RecOk`. `hcont`: `RecOk`'s clause on the latest
 snapshot's index being stored when a key below it is (not derivable from `deadCore`: r6x/REQUESTS.md R1). -/
-theorem rst_vacant [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E) (rc rc' : RCtx GF) (X : SrvDur) (A : LogAbs) (S : StableAbs)
+theorem rst_vacant_core [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E) (rc rc' : RCtx GF) (X : SrvDur) (A : LogAbs) (S : StableAbs)
     (lat' : SnapLatest) (svs : List github_com.hashicorp.raft.Server)
     (h : rc'.snapP = rc.snapP ∧ A.m = X.A.m ∧ A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧
       (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0)))
@@ -227,6 +227,31 @@ theorem rst_vacant [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆
     rw [hA1, hAm] at hk
     rw [hidx] at hkl
     exact hcont (by rw [← hdp1]; exact hdn) k e hk hkl
+
+/-- **The restart's vacant state from the heap-free dead state** (`deadCoreH`, what crosses the crash), at the new
+generation's snapshot store view `lat'` whose slice holds the same servers (`latEquiv`). -/
+theorem rst_vacant [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E) (rc rc' : RCtx GF) (X : SrvDur)
+    (A : LogAbs) (S : StableAbs) (lat' : SnapLatest) (svs : List github_com.hashicorp.raft.Server)
+    (h : rc'.snapP = rc.snapP ∧ A.m = X.A.m ∧ A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧
+      (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0)))
+    (hcont : X.dp = none → ∀ k e, X.A.m.lookup k = some e → k ≤ latIdx X.lat →
+      ∃ e', X.A.m.lookup (latIdx X.lat) = some e') :
+    Inv γ ∗ deadCoreH γ i rc X svs ∗ rc'.ownL A ∗ rc'.ownS S ∗ rc'.ownSS lat' ∗
+      latEquiv X.lat lat' svs ⊢ |={E}=> ∃ X' : SrvDur, srvVacant γ rc' i X' ∗ ⌜RecOk X'⌝ := by
+  iintro ⟨#HI, Hc, HL, HS, HSS, #He⟩
+  ihave %hq := latEquiv_pure X.lat lat' svs $$ He
+  have hidx : latIdx lat' = latIdx X.lat := by
+    rcases hq with ⟨h1, h2⟩ | ⟨m, b, m', h1, h2, he⟩
+    · rw [h1, h2]
+    · rw [h1, h2]; simp only [latIdx]; rw [he.2.2.1]
+  ihave Hc := deadCoreH_lat γ i rc X lat' svs $$ [Hc He]
+  · iframe Hc He
+  ihave ⟨#Hl, #He'⟩ := latEquiv_self X.lat lat' svs $$ He
+  iapply (rst_vacant_core γ i hE rc rc' { X with lat := lat' } A S lat' svs h
+    (fun hd k e hk hkl => by
+      show ∃ e', X.A.m.lookup (latIdx lat') = some e'
+      rw [hidx] at hkl ⊢; exact hcont hd k e hk hkl))
+  iframe HI Hc HL HS HSS Hl He'
 
 /-! ## The first start -/
 

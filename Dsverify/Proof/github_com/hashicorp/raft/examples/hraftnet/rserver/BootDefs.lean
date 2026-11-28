@@ -11,7 +11,7 @@ generation's file-system resources (kvraft's `kvGenAt`, for three durable files 
 * **unmarked** (no first start completed): the share's token, or (claimed) the server's package of the drawn
   protocol `n` (`srvPkg`, the model at its genesis state, untouched: raft never ran);
 * **marked `n`**: the drawn size `n`, the package's persistent part (`srvPkgP`), and the server's dead crash state
-  (`deadCore … X`, raft's `raft_crash`/`dead_fire` or the genesis bundle) with the files' images tied to `X`
+  (`deadCoreH … X svs`: `deadCore` without the latest's slice, heap-free, `DeadH.lean`; raft's `raft_crash`/`dead_fire` or the genesis bundle) with the files' images tied to `X`
   (`rstOk`: `dir/raft` decodes to `X`'s stores, `dir/snap` holds its latest snapshot).
 
 **A generation** (`RG`: its names; `rgInv`): booted before its WP (the three files' `durable` boots, raft's crash-state
@@ -43,6 +43,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.core.Crash
 public import Dsverify.Proof.github_com.hashicorp.raft.NewRaftRec
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.ServerShare
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.disk.SnapInv
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.DeadH
 public import Dsverify.Proof.github_com.mit_pdos.etcd_grove.examples.lib.durable.Boot
 
 @[expose] public section
@@ -209,7 +210,7 @@ def rstOk (vr vs : Option GoString) (X : SrvDur) (svs : List github_com.hashicor
 def rsrvM (K : HK GF) (j n : Nat) (vr vs : Option GoString) : IProp GF :=
   iprop(⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
     ∃ (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server),
-      deadCore (K.γs n) rc (sidJ j) X ∗ latSrvs X.lat svs ∗
+      deadCoreH (K.γs n) (sidJ j) rc X svs ∗
       ⌜rc.snapP = snapP (K.γs n) (K.fcs n) ∧ rstOk vr vs X svs⌝)
 
 /-- **The durable phase between generations** (see the file header), at the files' contents. -/
@@ -306,14 +307,14 @@ def phRes (K : HK GF) (j : Nat) (rg : RG) (sn : DurFs.DurSt) : RPh → IProp GF
       ((⌜markedAt sn n⌝ ∗ rgDisk K j n rg g ∗ £ 1 ∗ ⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
       (∃ (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) (A : LogAbs)
           (S : StableAbs),
-        deadCore (K.γs n) rc (sidJ j) X ∗ latSrvs X.lat svs ∗ diskOwnL g A ∗ diskOwnS g S ∗
+        deadCoreH (K.γs n) (sidJ j) rc X svs ∗ diskOwnL g A ∗ diskOwnS g S ∗
         ⌜snapHolds v X.lat svs ∧ rc.snapP = snapP (K.γs n) (K.fcs n) ∧ A.m = X.A.m ∧
           A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧ (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0))⌝) ∗
       dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs) ∨ rgCr rg))
   | .rst n g gs => iprop((⌜markedAt sn n⌝ ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2 ∗
       ⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
       (∃ (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) (A : LogAbs) (S : StableAbs) (lat' : SnapLatest),
-        deadCore (K.γs n) rc (sidJ j) X ∗ latSrvs X.lat svs ∗ diskOwnL g A ∗ diskOwnS g S ∗ snapsOwn gs lat' ∗
+        deadCoreH (K.γs n) (sidJ j) rc X svs ∗ diskOwnL g A ∗ diskOwnS g S ∗ snapsOwn gs lat' ∗
         latEquiv X.lat lat' svs ∗
         ⌜rc.snapP = snapP (K.γs n) (K.fcs n) ∧ A.m = X.A.m ∧ A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧
           (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0))⌝) ∗
