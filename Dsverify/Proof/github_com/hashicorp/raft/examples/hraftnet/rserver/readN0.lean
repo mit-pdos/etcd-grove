@@ -49,8 +49,7 @@ private theorem aupd_wand' {Eo Ei : CoPset} {α : TA.Arg → PROP} {β Φ1 Φ2 :
 end aupd
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk]
-  [HasExt Fs.fsExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext] [bvi : go.BasicIntoValInj]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
