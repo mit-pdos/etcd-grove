@@ -262,7 +262,9 @@ structure OsFile where
   (`i_disksize`) of a truncate to its target in one journal handle (`ext4_setattr`), but moves it
   through intermediate sizes for writes (delayed allocation's writeback, a range of pages at a
   time) and `fallocate` (`ext4_alloc_file_blocks`, a chunk at a time). The default (every size) is
-  the weakest. -/
+  the weakest. Claimed for configuration C only (ext4 with its defaults, `notes/axiom-review/fs-config/`):
+  not with `fast_commit`, `inline_data`, `data=journal` or `nodelalloc`. Evidence: 700 crashes on C,
+  none outside this set (`notes/axiom-review/fs-szcrash-evidence.md`, raw output in `fs-config/out/`). -/
   szCrash : Nat → Prop := fun _ => True
 
 /-- The page of byte `b` holds a byte below the size `sz` (4096-byte pages, which are the blocks
