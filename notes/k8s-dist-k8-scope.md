@@ -2375,3 +2375,35 @@ or Go changed (rule #8); notes only.
   ⌜σ.rev < rev⌝` (the arm's content), through `toErr` keeping `descIs`, giving `rangeErrSound`; (d) `kv.GetO`'s
   proof over it, with `isKv` strengthened by (a) (or a dist handle), giving the law. About 2-3 sessions; (b) is
   the risk.
+
+## Handoff K8-51 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28` @ this handoff: notes only on top of `0cec809fff`; build of record still `fcaa7a3fab`
+(K8-50). The Lean work is **backed out, unbuilt as a cone**, into `/shared/tmp/k851-wip/k851-gap1-law.patch` (11 files,
++303/-60) and `/shared/tmp/k851-wip/k851-ledger.patch` (its ledger entry); both `git apply --check` clean on this head.
+Stopped at the context limit (coordinator). No axiom, top-level statement, trusted text or Go change (rule #8).
+
+- **Riskiest step (b) settled: yes, no axiom needed.** `grpcInvokerOk` already gives, without a `kvMethod` gate,
+  `isGrpcRpcsNR addrs method -∗ ⌜d ∉ refusalDescs⌝`, so `ifcErrOut`'s gate can be
+  `⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗ ⌜d ∈ handlerDescs⌝ -∗ Ψe d` (`noRefusalFor` moved above it).
+  The interceptor proof keeps that wand (`HnrF`, built with `Hnd` from `HnrW`) for the refresh branch
+  (`ifcErrOut_absurd` now takes `⌜kvMethod⌝ -∗ noRefusalFor -∗ ⌜False⌝`); `rangeErrΨ_of_ifc` supplies the pure arm.
+- **(a)**: `etcdKvSvc`'s Range entry is already `nr = true`; `kvViewAt` gains `isGrpcRpcNR a Range`
+  (`kvViewAt_range`), `kvWriteNR`'s flagged arm gains `isGrpcRpcsNR addr Range` (`kvWriteNR_range`),
+  `isKv_of_kvClientAt` supplies it.
+- **(c)/(d) done differently from K8-50's plan (no `kv.Do`/`kv.Get` spec change)**: new defs module
+  `client/v3/kubernetes/KvGetFuture.lean`: `futureΨ` (persistent error outcome), `rangePre_VF` (`rangePre_V` at
+  `futureΨ`), `sortValid_of_rangeCheck`, and `kvGetFuture.law_of_specG : kv.Get.specG → kvGetFuture.law` (no sorry).
+  `kvGetFuture.law` is now over `isKv … false` (its users pass `false`). `KvLinked`: `kvGetFuture_law_holds`
+  (from `client.v3.kv.wp_GetG`, `LinkMembers`); `Client.wp_GetKv`/`wp_ListKv` and `distEtcd_laws.law` lose the
+  hypothesis.
+- **Checked** (`lean-check`, fk-lean1, 0 errors each): `InvKVConn`, `Client__unaryClientInterceptor`, `KVService`,
+  `KVClientDist`, `KvGetFuture`, `Client__GetKv`, `Client__ListKv`, `KvLinked`. **Not checked**:
+  `EtcdClientDistLinked.lean` (edited: `intro _ _ eps V Γ`, no `h_get`), the other importers of `ifcErrOut`/
+  `kvWriteNR`/`kvViewAt` (`kv__Do`, `kv__Get`, `EtcdInvoke`, `InvTxnBuilder`, `Results*`, `EtcdClientInProc`; they use
+  the changed defs opaquely, expected fine), the four targets, `tier-check`, the vocab diff.
+- **Next session**: `git apply` both patches, commit, build the four targets (full module names) plus
+  `…k8s.dist.EtcdClientDistLinked` under flock + cap, `etc/tier-check.py --check` (new module `KvGetFuture` is defs
+  tier; `KvLinked` linking imports `LinkMembers`), vocab diff of `k8s_robust_single_process`/`k8s_authz_robust`
+  against `/shared/tmp/k8-27/tcb-after/` (expect empty: no statement reaches the changed defs), land. Then the premise
+  table's last row ("`kvGetFuture.law` … open") becomes closed.
