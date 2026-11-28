@@ -2624,6 +2624,18 @@ theorem etcd_quotaHandlerOwn_lent0 {Req Rep : ProtoMsg GF} (h : val) (K : IProp 
         itrivial)
     (by iintro ⟨H, -⟩; iapply (quotaRd_lent K s).1; iexact H)
 
+/-- `etcd_quotaHandlerOwn_lent0`'s, at a metadata-indexed spec. -/
+theorem etcd_quotaHandlerOwnMd_lent0 {Req Rep : ProtoMsg GF} (h : val) (K : IProp GF) (s : Loc)
+    (T : GoInterfaceOk → IProp GF) (Spec : GrpcSpecMd Req Rep) :
+    grpcHandlerOwnOkMdT h iprop((K ∗ levelTok 0) ∗ v3rpc.quotaRd s) Spec T ⊢
+      grpcHandlerOwnOkMdT h iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) Spec T :=
+  grpcHandlerOwnOkMdT_slot h iprop((K ∗ levelTok 0) ∗ v3rpc.quotaRd s)
+    iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) iprop(True) Spec T
+    (by iintro H; isplitl [H]
+        · iapply (quotaRd_lent K s).2; iexact H
+        itrivial)
+    (by iintro ⟨H, -⟩; iapply (quotaRd_lent K s).1; iexact H)
+
 /-- `etcd_quotaHandler_lent`'s, for a plain spec. -/
 theorem etcd_quotaHandlerPlain_lent {Req Rep : ProtoMsg GF} (h : val) (K : IProp GF) (s : Loc)
     (Spec : GrpcSpec Req Rep) :
