@@ -109,7 +109,7 @@ theorem github_com.hashicorp.raft.examples.snapstore.New.wp_proof
     (wp_Cancel : github_com.hashicorp.raft.examples.snapstore.Sink.Cancel.spec (GF := GF) (hG := hG))
     (wp_ID : github_com.hashicorp.raft.examples.snapstore.Sink.ID.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.snapstore.New.spec (GF := GF) (hG := hG) :=
-  fun eof Qc => by
+  fun eof => by
   wp_start as #Heof
   iapply wp_fupd
   wp_auto
@@ -130,6 +130,7 @@ theorem github_com.hashicorp.raft.examples.snapstore.New.wp_proof
   ihave Hg1 : ownLatest γ (none : SnapLatest) $$ [Hg1]
   · unfold ownLatest; iexact Hg1
   iframe Hg1
+  iintro %Qc
   unfold isSnapStore
   isplitr
   · imodintro

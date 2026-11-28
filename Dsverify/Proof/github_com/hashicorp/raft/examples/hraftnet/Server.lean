@@ -259,12 +259,10 @@ theorem Server.wp_proof
   · iframe #
   ihave #Hsinit : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.snapstore $$ []
   · iPkgInit
-  -- the snapshot store's close obligation, raft's `snapWin` (it names only the context's `snapP`)
+  -- the snapshot store (its close obligation, raft's `snapWin`, fixed once the crash-state names are armed)
   obtain ⟨nm0⟩ : Nonempty RNames := ⟨by constructor <;> repeat' (first | exact 0 | constructor)⟩
   obtain ⟨dn0⟩ : Nonempty DurNames := ⟨by constructor <;> exact 0⟩
-  wp_apply (wp_SSNew _ (snapWin (K.γs n) ⟨fun _ => iprop(True), fun _ => iprop(True),
-      snapP (K.γs n) (K.fcs n), fun _ => iprop(True), fun _ => iprop(True), fun _ _ => iprop(True),
-      nm0, dn0⟩ (sidOf (W64 (j : Int))))) $$ [] as %snp ⟨%ownSS, #HSS, Hssown⟩
+  wp_apply (wp_SSNew _) $$ [] as %snp ⟨%ownSS, #HSS, Hssown⟩
   · iframe #
   -- the transport, over the wrapped world
   wp_apply wp_serverAddr
@@ -358,9 +356,10 @@ theorem Server.wp_proof
     · have hin : sidOf (W64 (j : Int)) ∈ (K.γs n).cv (K.γs n).g.data := hmem.2 ((hle j n hj2 hn6).1 Hif)
       try wp_auto
       wp_apply (wp_bootConfiguration n (by unfold N0Ok at hn; omega)) as %cfgv Hcfgv
+      ihave #HSS0 := HSS $$ %(fun _ _ => iprop(True))
       wp_apply (wp_BootstrapCluster _ _ _ cp c ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ cfgv (bootSrvs n)
         (DFrac.own 1) (K.γs n) (sidOf (W64 (j : Int))) (inmemLogs γs1) (kvView γs2) ownSS _ ⟨∅, ∅⟩ t)
-        $$ [$Hcp $HLS $HST $HSS $Hcfgv $Hl1 $Hkv2 $Hssown $Ht1] as ⟨Hcp, -, Hl1, Hkv2, Hssown, -, -, Ht1⟩
+        $$ [$Hcp $HLS $HST $HSS0 $Hcfgv $Hl1 $Hkv2 $Hssown $Ht1] as ⟨Hcp, -, Hl1, Hkv2, Hssown, -, -, Ht1⟩
       · ipureintro
         refine ⟨Hcfg, ⟨?_, ?_, ?_⟩, rfl⟩
         · show srvsOkIn (K.γs n).srvs (bootSrvs n); rw [hsrvs]; exact hok
@@ -449,12 +448,9 @@ theorem Server.wp_proof
   ihave #HST2 := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
     (stWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hstb
-  -- (`snapWin` names only the context's `snapP`)
-  rw [show snapWin (K.γs n) (⟨fun _ => iprop(True), fun _ => iprop(True),
-      snapP (K.γs n) (K.fcs n), fun _ => iprop(True), fun _ => iprop(True), fun _ _ => iprop(True),
-      nm0, dn0⟩ : RCtx GF) (sidOf (W64 (j : Int))) =
-      snapWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int))) from rfl]
+  -- the snapshot store's contract at raft's close obligation for the armed context
+  ihave #HSS := HSS $$ %(snapWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int))))
   wp_apply (wp_NewRaft hTB cp c _ ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ rpcCh (K.γs n) (sidOf (W64 (j : Int)))
       { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
