@@ -1,0 +1,39 @@
+{
+  "pr": 22338,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22338",
+  "fork_branch": "pr-22338-nocrash-goose-lean",
+  "start_utc": "2026-11-28T05:26:53Z",
+  "end_utc": "2026-11-28T06:10:30Z",
+  "vm_builds": 9,
+  "vm_build_seconds": 1887,
+  "lean_files_changed": 13,
+  "lean_lines_added": 165,
+  "lean_lines_removed": 40,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "etcd_dist.authd.*_dist (Auth_AuthEnable/RoleAdd/RoleGrantPermission/UserAdd/UserGrantRole, KV_*On, Lease_*On, New_user, Txn_CommitOn, WatchOn): still true, the PR changes only a metric and a log line, no RPC result; in-process counterparts re-proved"
+  ],
+  "functions_reproved": [
+    "simpleTokenTTLKeeper.addSimpleToken (keeper_add)",
+    "simpleTokenTTLKeeper.deleteSimpleToken (keeper_delete)",
+    "simpleTokenTTLKeeper.run (keeper_run)",
+    "tokenSimple.enable (tokenSimple_enable)",
+    "tokenSimple.disable (tokenSimple_disable)",
+    "auth init.0 + simpleTokenGauge initializer (gen-init wp_initialize')"
+  ],
+  "spec_changes": [
+    "authInit (auth package fact) gains the gauge's gaugeSetSpec (nested in the TTL-tick conjunct)",
+    "keeperMap gains the keeper's lg field (zapLoggerOk)",
+    "keeper_add/keeper_delete pre: isPkgInit auth",
+    "zap Warn/Int'/Duration spec hypotheses threaded through keeper_add .. tokenSimple_okA_run and authSrvTPAt_on (Duration)",
+    "five closed theorems' regKeys literal lists gain descId(etcd_debugging_auth_simple_tokens)=0x2549e137cbbc03e1"
+  ],
+  "summary": "PR adds a simple-token prometheus gauge and a warning log. Translated simpleTokenGauge and the threshold constant (auth.toml); gen-init proves the gauge's NewGauge and MustRegister; authInit carries its gaugeSetSpec; keeper add/delete/run and disable/enable re-proved (Set calls, the &&-guarded zap Warn over zap specs threaded to linking modules); five Adequacy regKeys lists got the new descriptor ID. Full build green, etcd-dist TCB unchanged (142 axioms, 0 sorries), statement files unchanged. No conflicts, no new axioms.",
+  "lean_lines_added_handwritten": 129,
+  "lean_lines_removed_handwritten": 39,
+  "generated_translation_lines_added": 107,
+  "generated_translation_lines_removed": 22
+}
