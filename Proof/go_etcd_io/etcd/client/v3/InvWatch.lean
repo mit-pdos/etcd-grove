@@ -15,7 +15,7 @@ fact about the servers, `notes/etcd-dist-plan.md` §25), and the facts about the
 
 **A gRPC watch stream's goroutines** (`watchGRPCStream`, one per context key): `run` (the only
 sender on the gRPC stream, the owner of the stream's mutable fields: `substreams`, `resuming`,
-`closeErr`, `resumec`), `serveWatchClient` (the only receiver, forwarding each response, in
+`closeErr`, `resumec`), `recvLoop` (the only receiver, forwarding each response, in
 order, on `respc`: an SPSC channel whose `k`th element is the stream's `k`th response with its
 content `Dn k m`, `respcElem`), and one `serveSubstream` per watch (`watcherStream`), fed by
 `run` on its `recvc` (an SPSC channel, `recvElem`: each response with the contract's facts
@@ -1314,7 +1314,7 @@ theorem cur2Pos_auth (P : WsPrm GF) (n k : Nat) : cur2Pos P n k ⊢ cur2Auth P n
 
 /-! ## The gRPC watch stream's channels -/
 
-/-- **What `respc` carries** (`serveWatchClient` to `run`; the SPSC element `k`, for the gRPC
+/-- **What `respc` carries** (`recvLoop` to `run`; the SPSC element `k`, for the gRPC
 stream `γs` with the server's content `Dn`): the stream's `k`th response, decoded and owned
 (`watchRespRecv`), its content, and the down queue's prefix it ends. -/
 def respcElem (γs : StreamNames) (Dn : Nat → v3rpc.WatchRespM → IProp GF) (k : Int) (p : Loc) :
@@ -1325,7 +1325,7 @@ def respcElem (γs : StreamNames) (Dn : Nat → v3rpc.WatchRespM → IProp GF) (
 -- (SW1) `StreamNames`' countable instance is grpc's (`StreamNames.countable`, `InvGrpcCall.lean`).
 
 /-- **An epoch of `run`** (D25): the gRPC stream it opened, the first position of `respc` its
-responses take, the name of its count of responses forwarded (a mono nat, `serveWatchClient`'s).
+responses take, the name of its count of responses forwarded (a mono nat, `recvLoop`'s).
 (Phase 7's switch, SW1, R2: until then also (W3b) the member the stream is at and (G2) the token of
 the metadata it was opened with, fixed when it was opened; both are learned with each response now,
 `streamDispIs`, `respcE`.) -/
@@ -1352,7 +1352,7 @@ def prodBack (γr : SpscNames) (γep : GName) : IProp GF :=
     monoListIdxOwn γep e ((γs, b, γc) : EpInfo) ∗ sspscProducer γr sent ∗
     monoNatAuthOwn γc 1 sent.length ∗ ⌜b ≤ sent.length⌝)
 
-/-- **What `errc` carries** (`serveWatchClient`'s receive error; a bag): a stream error or
+/-- **What `errc` carries** (`recvLoop`'s receive error; a bag): a stream error or
 `io.EOF`, which grpc's `status` accepts, and (D25) `respc`'s producer side, handed back to `run`
 for the next stream. -/
 def errP (γr : SpscNames) (γep : GName) (err : GoInterface) : IProp GF :=

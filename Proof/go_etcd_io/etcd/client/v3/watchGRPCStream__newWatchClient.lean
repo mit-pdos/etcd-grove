@@ -8,7 +8,7 @@ public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__newWatchClient
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__joinSubstreams
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__waitCancelSubstreams
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__openWatchClient
-public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__serveWatchClient
+public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__recvLoop
 public import Spec.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Error
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__serveSubstream
 public import Proof.go_etcd_io.etcd.client.v3.WatchRecon
@@ -40,7 +40,7 @@ theorem watchGRPCStream.newWatchClient.wp_proof
     (wp_join : watchGRPCStream.joinSubstreams.spec (GF := GF) (hG := hG))
     (wp_wait : watchGRPCStream.waitCancelSubstreams.spec (GF := GF) (hG := hG))
     (wp_open : watchGRPCStream.openWatchClient.spec (GF := GF) (hG := hG))
-    (wp_serve : watchGRPCStream.serveWatchClient.spec (GF := GF) (hG := hG))
+    (wp_serve : watchGRPCStream.recvLoop.spec (GF := GF) (hG := hG))
     (wp_Error : rpctypes.Error.spec (GF := GF) (hG := hG))
     (wp_serveSub : watchGRPCStream.serveSubstream.spec (GF := GF) (hG := hG)) :
     watchGRPCStream.newWatchClient.spec (GF := GF) (hG := hG) := by

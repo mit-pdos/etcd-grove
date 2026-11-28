@@ -1,0 +1,25 @@
+{
+  "pr": 21065,
+  "outcome": "stuck",
+  "branch": "pr-nocrash/etcd-21065",
+  "fork_branch": "pr-21065-nocrash-goose-lean",
+  "start_utc": "2026-11-28T05:30:46Z",
+  "end_utc": "2026-11-28T06:13:00Z",
+  "vm_builds": 2,
+  "vm_build_seconds": 1686,
+  "go_conflicts": 0,
+  "lean_files_changed": 8,
+  "lean_lines_added": 46,
+  "lean_lines_removed": 24,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "etcd_dist.Watch_dist.wp_proof: still true of the PR's code (fresh send channels per stream, cancels only after their create, drops = old ignored Send failures, WatchId AutoWatchID = 0); its in-process support (watcher.Watch.spec over run) not re-established",
+    "etcd_dist.RequestProgress_dist.wp_proof: still true (progress may now be dropped; the axiom claims no answer)",
+    "etcd_dist.authd.WatchOn_dist.wp_proof: still true (server create check untouched)",
+    "etcd_dist.Serve_dist.wp_proof: still true (ctrlStreamBufLen 16->128 only; watchServer.Watch re-proved)"
+  ],
+  "functions_reproved": ["v3rpc.watchServer.Watch", "watchRequest.toPB", "watchGRPCStream.recvLoop (was serveWatchClient)"],
+  "spec_changes": ["watchGRPCStream.serveWatchClient.spec renamed watchGRPCStream.recvLoop.spec (statement unchanged)"],
+  "summary": "Stuck: the PR moves the watch client's sends to a sendLoop goroutine fed by two buffered channels (creates and best-effort requests, which may be reordered on the wire and dropped); run's 3505-line proof and its model (WatchClientModel/WatchRun) assume run owns the stream's send token and indexes its exact sent list, so newWatchClient and run need a new queue protocol and re-indexed model (days). The theorem's cone links client/v3/Link, so it does not build. Re-proved: watchServer.Watch (ctrlStreamBufLen 128), toPB, recvLoop. Axioms Watch_dist, RequestProgress_dist, WatchOn_dist, Serve_dist re-reviewed: still true. 0 Go conflicts; no PR bug found."
+}

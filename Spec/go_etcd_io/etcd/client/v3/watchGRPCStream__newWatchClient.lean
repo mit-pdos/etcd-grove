@@ -37,7 +37,7 @@ watch's context is done (`waitCancelSubstreams`); restarts a goroutine for each 
 stopped (`serveSubstream`, from its resume revision). `run`'s knowledge (`S`, the substreams `U`)
 becomes the reconnection's (`RunSt.reconnect`, every substream's phase `WPh.recon`: queued,
 re-created on any next stream `γs'` from its resume revision). On success it starts
-`serveWatchClient` on the stream as `run`'s next epoch (D25: appended to `G.γep`, from `respc`'s
+`recvLoop` on the stream as `run`'s next epoch (D25: appended to `G.γep`, from `respc`'s
 position `sent.length`, with `respc`'s producer side) and returns the stream's client end, its
 sender's token and its specification; on failure `respc`'s producer side back and an error grpc's
 `status` accepts. -/
