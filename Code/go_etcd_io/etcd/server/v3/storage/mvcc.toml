@@ -82,6 +82,8 @@ translate = ["!*",
   "watchableStore.notify", "watchableStore.addVictim", "watchableStore.rev",
   "watchableStore.progress", "watchableStore.progressAll", "watchableStore.progressIfSync",
   "watcher.send",
+  # (etcd-io/etcd#22304, 2026-11-28) the scan bounded per cohort of revisions: `syncWatchers` over these
+  "watchableStore.syncWatcherCohort", "cohortsByRevision",
   # watchable_store_txn.go
   "watchableStoreTxnWrite.End", "watchableStore.Write",
   # watcher.go
@@ -124,7 +126,7 @@ translate = ["!*",
   # (sortslice, 2026-11-24) `hashStorage.Store`, which the fork's a336e97f9 sorts with `slices.SortFunc`
   # (`cmp.Compare` on the revisions), proved over Perennial's `slices.SortFunc` spec
   "hashStorage.Store", "hashStorageMaxSize"]
-imports = ["!*", "bytes", "cmp", "context", "encoding/binary", "errors", "fmt", "hash", "hash/crc32", "math", "slices", "sync", "time",
+imports = ["!*", "bytes", "cmp", "context", "encoding/binary", "errors", "fmt", "hash", "hash/crc32", "math", "slices", "sort", "sync", "time",
   "go.etcd.io/etcd/pkg/v3/schedule", "go.etcd.io/etcd/pkg/v3/adt",
   "go.etcd.io/etcd/client/v3", "go.etcd.io/etcd/client/pkg/v3/verify",
   "go.opentelemetry.io/otel/trace",

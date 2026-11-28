@@ -25,6 +25,7 @@ public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.hash.Link
 public import Perennial.Proof.math.Link
 public import Perennial.Proof.slices.Link
+public import Perennial.Proof.sort.Link
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.time.Link
 public import Proof.github_com.dustin.go_humanize.Init
