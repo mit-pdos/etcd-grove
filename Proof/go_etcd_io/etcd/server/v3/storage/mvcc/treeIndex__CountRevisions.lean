@@ -160,7 +160,7 @@ theorem mvcc.treeIndex.CountRevisions.wp_proof
         iunfold mvcc.countInv at HP
         icases HP with ⟨%total, Htot, %Htot⟩
         iunfold mvcc.ownEntry at Hz
-        icases Hz with ⟨%Hnn, %gs, Hki⟩
+        icases Hz with ⟨%Hnn, %gs, Hki, Hlv⟩
         have hzL : z ∈ L := by
           have h := List.mem_of_getElem? Hz
           unfold mvcc.rangeEntries at h
@@ -180,11 +180,11 @@ theorem mvcc.treeIndex.CountRevisions.wp_proof
         | none =>
           wp_auto
           iapply HΦ
-          isplitl [Hki]
+          isplitl [Hki Hlv]
           · iunfold mvcc.ownEntry
             isplitl []
             · ipureintro; exact Hnn
-            iexists gs; iexact Hki
+            iexists gs; iframe Hki Hlv
           simp only [↓reduceIte]
           iunfold mvcc.countInv
           iexists total
@@ -196,11 +196,11 @@ theorem mvcc.treeIndex.CountRevisions.wp_proof
           obtain ⟨m, c, v⟩ := rr
           wp_auto
           iapply HΦ
-          isplitl [Hki]
+          isplitl [Hki Hlv]
           · iunfold mvcc.ownEntry
             isplitl []
             · ipureintro; exact Hnn
-            iexists gs; iexact Hki
+            iexists gs; iframe Hki Hlv
           simp only [↓reduceIte]
           iunfold mvcc.countInv
           iexists (total + W64 1)

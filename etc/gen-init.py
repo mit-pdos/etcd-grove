@@ -3286,14 +3286,16 @@ _MV_METRICS = ([(x, 'counter') for x in _MV_CNT] + [(x, 'gauge') for x in _MV_GA
 # (prove-initmisc, 2026-11-20) the metrics no fact names, translated too (until then `opaqueInitsOk`):
 # a counter and two histograms (`metric_steps`) and the `NewGaugeFunc` gauges (`gaugefunc_steps`)
 _MV_OTHER = [('totalEventsCounter', 'counter'), ('hashSec', 'hist'), ('hashRevSec', 'hist')]
-_MV_GFUNC = ['dbTotalSize', 'dbTotalSizeInUse', 'dbOpenReadTxN', 'currentRev', 'compactRev']
+_MV_GFUNC = ['dbTotalSize', 'dbTotalSizeInUse', 'dbLogicalSize', 'dbOpenReadTxN', 'currentRev', 'compactRev']
 
 _mv_custom = {}
 _MV_ERR = {'ErrRevisionNotFound': 'RNF', 'ErrCompacted': 'CP', 'ErrFutureRev': 'FR',
            'ErrWatcherNotExist': 'WNE', 'ErrEmptyWatcherRange': 'EWR', 'ErrWatcherDuplicateID': 'WDI'}
 # (R2 of the restore plan) the metrics reporters `setupMetricsReporter` sets, each under its lock.
 _MV_REPORT = ['reportDbTotalSizeInBytes', 'reportDbTotalSizeInUseInBytes', 'reportDbOpenReadTxN',
-              'reportCurrentRev', 'reportCompactRev']
+              'reportCurrentRev', 'reportCompactRev',
+              # (pr-nocrash etcd#22096) the logical-size reporter the PR adds (`mvccInit`'s last conjunct)
+              'reportDbLogicalSize']
 
 SPECIAL['go_etcd_io.etcd.server.v3.storage.mvcc'] = dict(
     doc="""Its fact (`mvccInit`, `Base.lean`): its error variables (translated `errors.New` calls), its
@@ -5079,7 +5081,7 @@ register(SPECIAL['go_etcd_io.etcd.server.v3.storage.backend'], 'go_etcd_io.etcd.
     reg_scalar('snapshotTransferSec', _E, 'disk', 'backend_snapshot_duration_seconds'),
     reg_scalar('isDefragActive', _E, 'disk', 'defrag_inflight')])
 _MVR = 'mvcc'
-# (prom-registry, 2026-11-23) mvcc's 23 registrations, each over its collector's (persistent `IProp`)
+# (prom-registry, 2026-11-23) mvcc's 24 registrations (23 until etcd#22096's `dbLogicalSize`), each over its collector's (persistent `IProp`)
 # `collectorName` and an `idToks` right, past the default recursion depth at the last one
 SPECIAL[_MV]['rec_depth'] = 20000
 register(SPECIAL[_MV], _MV, [
@@ -5100,6 +5102,7 @@ register(SPECIAL[_MV], _MV, [
     reg_scalar('dbCompactionKeysCounter', _D, _MVR, 'db_compaction_keys_total'),
     reg_gfunc('dbTotalSize', _E, _MVR, 'db_total_size_in_bytes'),
     reg_gfunc('dbTotalSizeInUse', _E, _MVR, 'db_total_size_in_use_in_bytes'),
+    reg_gfunc('dbLogicalSize', _E, _MVR, 'db_logical_size_in_bytes'),
     reg_gfunc('dbOpenReadTxN', _E, _MVR, 'db_open_read_transactions'),
     reg_scalar('hashSec', _E, _MVR, 'hash_duration_seconds'),
     reg_scalar('hashRevSec', _E, _MVR, 'hash_rev_duration_seconds'),

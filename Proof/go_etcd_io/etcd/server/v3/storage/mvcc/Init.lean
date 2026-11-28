@@ -88,6 +88,7 @@ def regNames : List GoString :=
    EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"db_compaction_keys_total",
    EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"db_total_size_in_bytes",
    EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"db_total_size_in_use_in_bytes",
+   EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"db_logical_size_in_bytes",
    EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"db_open_read_transactions",
    EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"hash_duration_seconds",
    EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"hash_rev_duration_seconds",

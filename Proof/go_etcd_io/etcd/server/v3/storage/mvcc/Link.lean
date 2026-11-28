@@ -144,9 +144,11 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Insert
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Keep
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__KeyIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Put
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__PutSize
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Range
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Revisions
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Tombstone
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__TombstoneSize
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__keyIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__unsafeGet
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__unsafeVisit
@@ -690,7 +692,7 @@ theorem mvcc.wp_restoreChunk :
 
 theorem mvcc.store.wp_restore [go_etcd_io.etcd.cache.v3.Assumptions] :
     mvcc.store.restore.spec (GF := GF) (hG := hG) :=
-  mvcc.store.restore.wp_proof mvcc.store.wp_setupMetricsReporter mvcc.wp_NewRevBytes mvcc.wp_RevToBytes mvcc.wp_UnsafeReadFinishedCompact mvcc.wp_UnsafeReadScheduledCompact mvcc.wp_restoreIntoIndex mvcc.wp_restoreChunk mvcc.wp_BytesToRev zap.wp_Int64 zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.Logger.wp_Warn
+  mvcc.store.restore.wp_proof mvcc.store.wp_setupMetricsReporter mvcc.wp_NewRevBytes mvcc.wp_RevToBytes mvcc.wp_UnsafeReadFinishedCompact mvcc.wp_UnsafeReadScheduledCompact mvcc.wp_restoreIntoIndex mvcc.wp_restoreChunk mvcc.wp_BytesToRev zap.wp_Int64 zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.Logger.wp_Warn _root_.Perennial.sync.atomic.wp_StoreInt64
 
 theorem mvcc.store.wp_checkPrevCompactionCompleted :
     mvcc.store.checkPrevCompactionCompleted.spec (GF := GF) (hG := hG) :=
@@ -756,13 +758,13 @@ theorem mvcc.treeIndex.wp_Range [go_etcd_io.etcd.cache.v3.Assumptions] :
     mvcc.treeIndex.Range.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.Range.wp_proof mvcc.treeIndex.wp_unsafeGet mvcc.treeIndex.wp_unsafeVisit mvcc.keyIndex.wp_get
 
-theorem mvcc.treeIndex.wp_Tombstone [go_etcd_io.etcd.cache.v3.Assumptions] :
-    mvcc.treeIndex.Tombstone.spec (GF := GF) (hG := hG) :=
-  mvcc.treeIndex.Tombstone.wp_proof btree.BTree.wp_Get mvcc.keyIndex.wp_tombstone
+theorem mvcc.treeIndex.wp_TombstoneSize [go_etcd_io.etcd.cache.v3.Assumptions] :
+    mvcc.treeIndex.TombstoneSize.spec (GF := GF) (hG := hG) :=
+  mvcc.treeIndex.TombstoneSize.wp_proof btree.BTree.wp_Get mvcc.keyIndex.wp_tombstone
 
 theorem mvcc.storeTxnWrite.wp_delete [go_etcd_io.etcd.cache.v3.Assumptions] :
     mvcc.storeTxnWrite.delete.spec (GF := GF) (hG := hG) :=
-  mvcc.storeTxnWrite.delete.wp_proof mvcc.wp_NewRevBytes mvcc.wp_newBucketKey mvcc.wp_BucketKeyToBytes proto.wp_Marshal mvcc.treeIndex.wp_Tombstone zap.wp_Error zap.Logger.wp_Error
+  mvcc.storeTxnWrite.delete.wp_proof mvcc.wp_NewRevBytes mvcc.wp_newBucketKey mvcc.wp_BucketKeyToBytes proto.wp_Marshal mvcc.treeIndex.wp_TombstoneSize _root_.Perennial.sync.atomic.wp_AddInt64 zap.wp_Error zap.Logger.wp_Error
 
 theorem mvcc.storeTxnWrite.wp_deleteRange [go_etcd_io.etcd.cache.v3.Assumptions] :
     mvcc.storeTxnWrite.deleteRange.spec (GF := GF) (hG := hG) :=
@@ -796,13 +798,13 @@ theorem mvcc.treeIndex.wp_Get [go_etcd_io.etcd.cache.v3.Assumptions] :
     mvcc.treeIndex.Get.spec (GF := GF) (hG := hG) :=
   mvcc.treeIndex.Get.wp_proof mvcc.treeIndex.wp_unsafeGet
 
-theorem mvcc.treeIndex.wp_Put [go_etcd_io.etcd.cache.v3.Assumptions] :
-    mvcc.treeIndex.Put.spec (GF := GF) (hG := hG) :=
-  mvcc.treeIndex.Put.wp_proof btree.BTree.wp_Get btree.BTree.wp_ReplaceOrInsert mvcc.keyIndex.wp_put
+theorem mvcc.treeIndex.wp_PutSize [go_etcd_io.etcd.cache.v3.Assumptions] :
+    mvcc.treeIndex.PutSize.spec (GF := GF) (hG := hG) :=
+  mvcc.treeIndex.PutSize.wp_proof btree.BTree.wp_Get btree.BTree.wp_ReplaceOrInsert mvcc.keyIndex.wp_put
 
 theorem mvcc.storeTxnWrite.wp_put [go_etcd_io.etcd.cache.v3.Assumptions] :
     mvcc.storeTxnWrite.put.spec (GF := GF) (hG := hG) :=
-  mvcc.storeTxnWrite.put.wp_proof mvcc.treeIndex.wp_Get traceutil.Trace.wp_Step mvcc.wp_NewRevBytes mvcc.wp_RevToBytes proto.wp_Marshal mvcc.treeIndex.wp_Put zap.wp_Error zap.Logger.wp_Error
+  mvcc.storeTxnWrite.put.wp_proof mvcc.treeIndex.wp_Get traceutil.Trace.wp_Step mvcc.wp_NewRevBytes mvcc.wp_RevToBytes proto.wp_Marshal mvcc.treeIndex.wp_PutSize _root_.Perennial.sync.atomic.wp_AddInt64 zap.wp_Error zap.Logger.wp_Error
 
 theorem mvcc.storeTxnWrite.wp_Put [go_etcd_io.etcd.cache.v3.Assumptions] :
     mvcc.storeTxnWrite.Put.spec (GF := GF) (hG := hG) :=
@@ -955,6 +957,14 @@ theorem mvcc.store.wp_Rev :
 theorem trace.wp_SpanFromContext :
     trace.SpanFromContext.spec (GF := GF) (hG := hG) :=
   trace.SpanFromContext.wp_proof
+
+theorem mvcc.treeIndex.wp_Put [go_etcd_io.etcd.cache.v3.Assumptions] :
+    mvcc.treeIndex.Put.spec (GF := GF) (hG := hG) :=
+  mvcc.treeIndex.Put.wp_proof btree.BTree.wp_Get btree.BTree.wp_ReplaceOrInsert mvcc.keyIndex.wp_put
+
+theorem mvcc.treeIndex.wp_Tombstone [go_etcd_io.etcd.cache.v3.Assumptions] :
+    mvcc.treeIndex.Tombstone.spec (GF := GF) (hG := hG) :=
+  mvcc.treeIndex.Tombstone.wp_proof btree.BTree.wp_Get mvcc.keyIndex.wp_tombstone
 
 theorem mvcc.txnReadWrite.wp_Changes :
     mvcc.txnReadWrite.Changes.spec (GF := GF) (hG := hG) :=

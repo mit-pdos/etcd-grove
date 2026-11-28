@@ -167,7 +167,7 @@ theorem mvcc.treeIndex.Put.wp_proof
       (btInsert mvcc.entryLess («$r0_ptr», k, mvcc.kiPut mvcc.KeyIndex.fresh ⟨W64 ilog.length, W64 pend.length⟩) L)
       cmax (mvcc.ptrs_btInsert_new L _ (fun w hw hwk => by
         have := List.find?_eq_none.1 hf w hw; simp only [decide_eq_true_eq] at this; exact this hwk)) $$ HcmpL
-    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk HnevL Ht Hkis Hki HcmpL]
+    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk HnevL Ht Hkis Hki KliveSize HcmpL]
     · inext
       iunfold mvcc.idxLockInv
       iexists ilog, pend ++ [.put k v l],
@@ -177,7 +177,7 @@ theorem mvcc.treeIndex.Put.wp_proof
       iframe HnevL HcmpL
       isplitl []
       · iexact Hlb'
-      isplitl [Ht Hkis Hki]
+      isplitl [Ht Hkis Hki KliveSize]
       · iunfold mvcc.ownTree
         rw [mvcc.itemsOfEntries_btInsert]
         isplitl []
@@ -190,7 +190,9 @@ theorem mvcc.treeIndex.Put.wp_proof
         · ipureintro; exact Hn
         iexists gs'
         rw [← hrevm, ← hrevs]
-        iexact Hki
+        iframe Hki
+        iunfold mvcc.ownLive
+        iexists _; iexact KliveSize
       isplitl []
       · iexact HcrevL
       isplitl []
@@ -227,7 +229,7 @@ theorem mvcc.treeIndex.Put.wp_proof
     icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) z 1) hi |>.1 $$ Hkis
       with ⟨Hz, Hback⟩
     iunfold mvcc.ownEntry at Hz
-    icases Hz with ⟨%Hzn, %gs, Hki⟩
+    icases Hz with ⟨%Hzn, %gs, Hki, Hlv⟩
     simp only at Hiw
     rw [Hiw]
     have Hlt : mvcc.Rev.lt z.2.2.modified ⟨rev.Main', rev.Sub'⟩ := by
@@ -249,7 +251,7 @@ theorem mvcc.treeIndex.Put.wp_proof
     ihave HcmpL := mvcc.idxCmpOwn_mono γ _ L
       (L.set i (z.1, z.2.1, mvcc.kiPut z.2.2 ⟨W64 ilog.length, W64 pend.length⟩)) cmax
       (fun p hp => by rwa [mvcc.ptrs_set L i z (z.1, z.2.1, mvcc.kiPut z.2.2 ⟨W64 ilog.length, W64 pend.length⟩) hi rfl]) $$ HcmpL
-    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk HnevL Ht Hback Hki HcmpL]
+    wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk HnevL Ht Hback Hki Hlv HcmpL]
     · inext
       iunfold mvcc.idxLockInv
       iexists ilog, pend ++ [.put k v l],
@@ -259,7 +261,7 @@ theorem mvcc.treeIndex.Put.wp_proof
       iframe HnevL HcmpL
       isplitl []
       · iexact Hlb'
-      isplitl [Ht Hback Hki]
+      isplitl [Ht Hback Hki Hlv]
       · iunfold mvcc.ownTree
         rw [hset]
         isplitl []
@@ -271,7 +273,7 @@ theorem mvcc.treeIndex.Put.wp_proof
         · ipureintro; exact Hzn
         iexists gs'
         rw [← hrevm, ← hrevs]
-        iexact Hki
+        iframe Hki Hlv
       isplitl []
       · iexact HcrevL
       isplitl []

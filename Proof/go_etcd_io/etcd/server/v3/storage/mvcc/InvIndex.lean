@@ -319,9 +319,36 @@ theorem ownBTree_split_own {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'
 
 /-! ### The tree with its key indexes -/
 
-/-- An entry's key index: its pointer (not `nil`) and its mutable part, at fraction `q`. -/
+/-- A key index's `liveSize` (etcd#22096: the logical size of its live value, which
+`treeIndex.PutSize`/`TombstoneSize` and the restore maintain for the store's `logicalBytes`), at
+fraction `q`: any value (no spec reads it). -/
+def ownLive (p : Loc) (q : Qp) : IProp GF :=
+  iprop(∃ sz : w64, p.[keyIndex, go!"liveSize"] ↦{DFrac.own q} sz)
+
+theorem ownLive_split (p : Loc) (q1 q2 : Qp) :
+    ownLive (GF := GF) p (q1 + q2) ⊢ ownLive p q1 ∗ ownLive p q2 := by
+  unfold ownLive
+  rw [show DFrac.own (q1 + q2) = DFrac.own q1 • DFrac.own q2 from rfl]
+  iintro ⟨%sz, H⟩
+  icases btree.tp_split (DFrac.own q1) (DFrac.own q2) _ _ $$ H with ⟨H1, H2⟩
+  isplitl [H1]
+  · iexists sz; iexact H1
+  · iexists sz; iexact H2
+
+theorem ownLive_combine (p : Loc) (q1 q2 : Qp) :
+    ⊢ ownLive (GF := GF) p q1 -∗ ownLive p q2 -∗ ownLive p (q1 + q2) := by
+  unfold ownLive
+  rw [show DFrac.own (q1 + q2) = DFrac.own q1 • DFrac.own q2 from rfl]
+  iintro ⟨%sz1, H1⟩ ⟨%sz2, H2⟩
+  icombine H1 H2 gives %Hsz
+  subst Hsz
+  iexists sz1
+  iapply btree.tp_combine (DFrac.own q1) (DFrac.own q2) _ _; iframe
+
+/-- An entry's key index: its pointer (not `nil`) and its mutable part, at fraction `q`, and
+(etcd#22096) its `liveSize`. -/
 def ownEntry (z : IdxEntry) (q : Qp) : IProp GF :=
-  iprop(⌜z.1 ≠ null⌝ ∗ ∃ gs : GoSlice, ownKi z.1 gs z.2.2 (DFrac.own q))
+  iprop(⌜z.1 ≠ null⌝ ∗ ∃ gs : GoSlice, ownKi z.1 gs z.2.2 (DFrac.own q) ∗ ownLive z.1 q)
 
 /-- The tree at `t` and its key indexes hold the entries `L` (keys strictly increasing), at
 fraction `q`. -/
@@ -339,16 +366,17 @@ theorem bigSepL_ownKi_split (L : List IdxEntry) (q1 q2 : Qp) :
     iintro H
     icases BigSepL.bigSepL_cons.1 $$ H with ⟨Hz, Hs⟩
     iunfold ownEntry at Hz
-    icases Hz with ⟨%Hn, %gs, H⟩
+    icases Hz with ⟨%Hn, %gs, H, Hlv⟩
     icases ownKi_split_own _ _ _ _ _ $$ H with ⟨H1, H2⟩
+    icases ownLive_split _ _ _ $$ Hlv with ⟨Hlv1, Hlv2⟩
     icases ih $$ Hs with ⟨Hs1, Hs2⟩
-    isplitl [H1 Hs1]
+    isplitl [H1 Hlv1 Hs1]
     · iapply BigSepL.bigSepL_cons.2; iframe Hs1; iunfold ownEntry; isplitl []
       · ipureintro; exact Hn
-      iexists gs; iexact H1
+      iexists gs; iframe H1 Hlv1
     · iapply BigSepL.bigSepL_cons.2; iframe Hs2; iunfold ownEntry; isplitl []
       · ipureintro; exact Hn
-      iexists gs; iexact H2
+      iexists gs; iframe H2 Hlv2
 
 theorem bigSepL_ownKi_combine (L1 : List IdxEntry) (q1 q2 : Qp) :
     ∀ (L2 : List IdxEntry), itemsOfEntries L1 = itemsOfEntries L2 →
@@ -375,9 +403,10 @@ theorem bigSepL_ownKi_combine (L1 : List IdxEntry) (q1 q2 : Qp) :
       icases BigSepL.bigSepL_cons.1 $$ H2 with ⟨Hz2, Hs2⟩
       iunfold ownEntry at Hz1
       iunfold ownEntry at Hz2
-      icases Hz1 with ⟨%Hn, %gs1, H1⟩
-      icases Hz2 with ⟨-, %gs2, H2⟩
+      icases Hz1 with ⟨%Hn, %gs1, H1, Hlv1⟩
+      icases Hz2 with ⟨-, %gs2, H2, Hlv2⟩
       icases ownKi_combine _ _ _ _ _ _ _ $$ H1 H2 with ⟨%Hp, H⟩
+      ihave Hlv := ownLive_combine _ q1 q2 $$ Hlv1 Hlv2
       icases ih L' (by unfold itemsOfEntries; exact h) $$ Hs1 Hs2 with ⟨%HL, Hs⟩
       isplitl []
       · ipureintro
@@ -389,6 +418,7 @@ theorem bigSepL_ownKi_combine (L1 : List IdxEntry) (q1 q2 : Qp) :
       isplitl []
       · ipureintro; exact Hn
       iexists gs1
+      iframe Hlv
       rw [show DFrac.own (q1 + q2) = DFrac.own q1 • DFrac.own q2 from rfl]
       iexact H
 

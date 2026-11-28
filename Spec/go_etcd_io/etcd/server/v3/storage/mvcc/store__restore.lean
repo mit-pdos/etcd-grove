@@ -99,7 +99,7 @@ abbrev mvcc.store.restore.spec : Prop :=
       mvcc.ownIdxPriv ti [] ∗ mvcc.idxLockGAt γ.idx (mvcc.evsOf (([[], []] ++ R) ++ [[]])).length r.crev ∗
       mvcc.idxWriterLb γ.idx ([[], []] ++ R) ∗
       s.[store, go!"le"] ↦□ le ∗ s.[store, go!"lg"] ↦□ lg ∗
-      zapLoggerOk lg ∗
+      zapLoggerOk lg ∗ mvcc.lbInv s ∗
       s.[store, go!"currentRev"] ↦{DFrac.own q1} (W64 1 : w64) ∗
       s.[store, go!"compactMainRev"] ↦{dqc} (W64 (-1) : w64) ∗ RevP0 ∗
       mvcc.revFinW s dql r.fin RevP0 RevP ∗

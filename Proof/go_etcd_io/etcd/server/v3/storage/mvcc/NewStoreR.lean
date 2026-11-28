@@ -293,6 +293,8 @@ theorem mvcc.NewStore.wp_proofR
   imod dghostVar_persist γx 1 stopc $$ Hx with #Hx
   (try wp_auto)
   iStructNamed «$r0»
+  -- (etcd-io/etcd#22096) the `logicalBytes` counter's invariant (`lbInv`), from its points-to
+  imod mvcc.lbInv_alloc «$r0_ptr» _ $$ logicalBytes with #Hlb
   wp_apply hHash as %hp #Hhs
   · iexact Hlz
   (try wp_auto)

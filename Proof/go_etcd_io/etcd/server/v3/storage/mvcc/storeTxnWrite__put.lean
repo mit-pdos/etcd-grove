@@ -9,7 +9,8 @@ public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__Step
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.NewRevBytes
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.RevToBytes
 public import Spec.google_golang_org.protobuf.proto.Marshal
-public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Put
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__PutSize
+public import Perennial.Spec.sync.atomic.AddInt64
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Error
 public import Proof.go_etcd_io.raft.v3.FrameH
@@ -156,12 +157,24 @@ local macro "tw_write" cr:term:max vr:term:max : tactic => `(tactic| (
     · iunfold mvcc.bucketViewL; iexists m; iframe Hbv; iexact Hbl
     icases mvcc.muHeld_idx s γ crev ti $$ Hmu with ⟨Hidxf, HmuI⟩
     (try wp_auto)
-    -- `tw.s.kvindex.Put(key, idxRev)`
-    wp_apply (hPutI ti γ.idx ilog pend key k _ v leaseID) $$ [$(frameH `HtiS) $(frameH `Hw)
-        $(frameH `Hkey)] as Hw
+    -- `prevSize := tw.s.kvindex.PutSize(key, idxRev, liveSize)` (etcd-io/etcd#22096)
+    wp_apply (hPutI ti γ.idx ilog pend key k _ v leaseID _) $$ [$(frameH `HtiS) $(frameH `Hw)
+        $(frameH `Hkey)] as %prevSize Hw
     · ipureintro
       refine ⟨rfl, hpos, Hb63, mvcc.LogWf'.append_change Hwf' Hne _ (fun _ h => by cases h)⟩
     ihave Hmu := HmuI $$ Hidxf
+    (try wp_auto)
+    -- `atomic.AddInt64(&tw.s.logicalBytes, liveSize-prevSize)`: the counter's invariant (`lbInv`)
+    wp_apply_core hAdd $$ [] [-]
+    · iPkgInit
+    imod mvcc.lbInv_open s $$ HlbInvS with ⟨%lb0, Hlb, Hlbc⟩
+    imodintro
+    inext
+    iexists lb0
+    iframe Hlb
+    iintro Hlb
+    imod Hlbc $$ Hlb with -
+    imodintro
     (try wp_auto)
     -- `tw.changes = append(tw.changes, kv)`
     wp_apply wp_slice_literal (l := [«$r0_ptr»])
@@ -223,7 +236,8 @@ theorem mvcc.storeTxnWrite.put.wp_proof
     (hNewRev : mvcc.NewRevBytes.spec (GF := GF) (hG := hG))
     (hRevTo : mvcc.RevToBytes.spec (GF := GF) (hG := hG))
     (hMarshal : proto.Marshal.spec (GF := GF) (hG := hG))
-    (hPutI : mvcc.treeIndex.Put.spec (GF := GF) (hG := hG))
+    (hPutI : mvcc.treeIndex.PutSize.spec (GF := GF) (hG := hG))
+    (hAdd : sync.atomic.AddInt64.spec (GF := GF) (hG := hG))
     (hZapErr : zap.Error.spec (GF := GF) (hG := hG))
     (hLogErr : zap.Logger.Error.spec (GF := GF) (hG := hG)) :
     mvcc.storeTxnWrite.put.spec (GF := GF) (hG := hG) := by

@@ -26,6 +26,8 @@ translate = ["!*",
   "treeIndex.KeyIndex", "treeIndex.keyIndex", "treeIndex.unsafeVisit",
   "treeIndex.Revisions", "treeIndex.CountRevisions", "treeIndex.Range",
   "treeIndex.Tombstone", "treeIndex.Insert", "treeIndex.Compact", "treeIndex.Keep",
+  # (pr-nocrash etcd#22096) the live-size variants of Put and Tombstone the PR adds
+  "treeIndex.PutSize", "treeIndex.TombstoneSize",
   # kv.go
   "txnReadWrite.DeleteRange", "txnReadWrite.Put", "txnReadWrite.Changes",
   "NewReadOnlyTxnWrite", "NewHashStorage", "ConcurrentReadTxMode", "SharedBufReadTxMode",
@@ -45,13 +47,17 @@ translate = ["!*",
   "ErrCompacted", "ErrFutureRev", "NewStore", "store.Compact", "store.compactLockfree",
   "store.compact", "store.updateCompactRev", "store.checkPrevCompactionCompleted",
   "store.compactBarrier", "store.Restore", "store.Close", "store.HashStorage", "store.Commit",
+  # (pr-nocrash etcd#22096) the logical-size reader the PR adds (setupMetricsReporter's closure calls it)
+  "store.LogicalBytes",
   # (restore plan R0, 2026-10-23) the restore from the backend
   "restoreChunkKeys", "defaultCompactionBatchLimit", "defaultCompactionSleepInterval", "store.restore", "store.setupMetricsReporter", "restoreIntoIndex",
   "restoreChunk",
   # (restore plan R2, 2026-10-23) metrics.go: the reporters setupMetricsReporter sets, and their locks
   "reportDbTotalSizeInBytesMu", "reportDbTotalSizeInBytes",
   "reportDbTotalSizeInUseInBytesMu", "reportDbTotalSizeInUseInBytes",
-  "reportDbOpenReadTxNMu", "reportDbOpenReadTxN", "reportCurrentRevMu", "reportCurrentRev",
+  "reportDbOpenReadTxNMu", "reportDbOpenReadTxN",
+  # (pr-nocrash etcd#22096) the logical-size reporter the PR adds, and its gauge
+  "reportDbLogicalSizeMu", "reportDbLogicalSize", "dbLogicalSize", "reportCurrentRevMu", "reportCurrentRev",
   "reportCompactRevMu", "reportCompactRev",
   # (metric-inits, 2026-11-19) the metrics the KV core uses (metrics.go): `prometheus.NewCounter`,
   # `NewGauge` and `NewHistogram` of an options literal, over prometheus's constructor specs

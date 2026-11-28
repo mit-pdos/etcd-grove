@@ -116,6 +116,9 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   wp_apply wp_GlobalAlloc (V := GoFunc) reportDbOpenReadTxN _ as HreportDbOpenReadTxN
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.RWMutex) reportDbOpenReadTxNMu _ as HreportDbOpenReadTxNMu
   wp_apply wp_GlobalAlloc (V := GoInterface) dbOpenReadTxN _ as HdbOpenReadTxN
+  wp_apply wp_GlobalAlloc (V := GoFunc) reportDbLogicalSize _ as HreportDbLogicalSize
+  wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.RWMutex) reportDbLogicalSizeMu _ as HreportDbLogicalSizeMu
+  wp_apply wp_GlobalAlloc (V := GoInterface) dbLogicalSize _ as HdbLogicalSize
   wp_apply wp_GlobalAlloc (V := GoFunc) reportDbTotalSizeInUseInBytes _ as HreportDbTotalSizeInUseInBytes
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.RWMutex) reportDbTotalSizeInUseInBytesMu _ as HreportDbTotalSizeInUseInBytesMu
   wp_apply wp_GlobalAlloc (V := GoInterface) dbTotalSizeInUse _ as HdbTotalSizeInUse
@@ -325,6 +328,11 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewGaugeFunc.wp_proof _ _ _ _ _ _ rfl as %cdbTotalSizeInUse #NdbTotalSizeInUse
   try wp_auto
+  -- translated initializer of reportDbLogicalSize))
+  -- translated initializer of dbLogicalSize))
+  try wp_auto
+  wp_apply EtcdGrove.prometheus.NewGaugeFunc.wp_proof _ _ _ _ _ _ rfl as %cdbLogicalSize #NdbLogicalSize
+  try wp_auto
   -- translated initializer of reportDbOpenReadTxN))
   -- translated initializer of dbOpenReadTxN))
   try wp_auto
@@ -382,6 +390,9 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   -- translated initializer of reportDbOpenReadTxNMu))
   -- translated initializer of reportDbOpenReadTxNMu))
   -- translated initializer of reportDbOpenReadTxN))
+  -- translated initializer of reportDbLogicalSizeMu))
+  -- translated initializer of reportDbLogicalSizeMu))
+  -- translated initializer of reportDbLogicalSize))
   -- translated initializer of reportDbTotalSizeInUseInBytesMu))
   -- translated initializer of reportDbTotalSizeInUseInBytesMu))
   -- translated initializer of reportDbTotalSizeInUseInBytes))
@@ -577,73 +588,85 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   · iframe S17 HR17 GdbTotalSizeInUse
     try iframe #
     try iPkgInit
-  ihave #GdbOpenReadTxN := (BI.pure_imp_elim (φ := EtcdGrove.prometheus.nameOk (EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"db_open_read_transactions")) (by decide)) $$ NdbOpenReadTxN
+  ihave #GdbLogicalSize := (BI.pure_imp_elim (φ := EtcdGrove.prometheus.nameOk (EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"db_logical_size_in_bytes")) (by decide)) $$ NdbLogicalSize
   icases (EtcdGrove.prometheus.idToks_names_cons (GF := GF) _ _ _ _).1 $$ HR with ⟨HR18, HR⟩
-  wp_apply wp_slice_literal (l := [GoInterface.ok cdbOpenReadTxN])
+  wp_apply wp_slice_literal (l := [GoInterface.ok cdbLogicalSize])
   isplitr
   · ipureintro; rfl
   iintro %s18 ⟨S18, -⟩
   try wp_auto
   wp_apply (EtcdGrove.prometheus.MustRegister.wp_proof (EtcdGrove.prometheus.Registry.MustRegister.wp_proof EtcdGrove.prometheus.Registry.Register.wp_proof))
-      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"db_open_read_transactions") (by decide +kernel) $$ [S18 HR18] as S18
-  · iframe S18 HR18 GdbOpenReadTxN
+      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"db_logical_size_in_bytes") (by decide +kernel) $$ [S18 HR18] as S18
+  · iframe S18 HR18 GdbLogicalSize
     try iframe #
     try iPkgInit
+  ihave #GdbOpenReadTxN := (BI.pure_imp_elim (φ := EtcdGrove.prometheus.nameOk (EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"db_open_read_transactions")) (by decide)) $$ NdbOpenReadTxN
   icases (EtcdGrove.prometheus.idToks_names_cons (GF := GF) _ _ _ _).1 $$ HR with ⟨HR19, HR⟩
-  wp_apply wp_slice_literal (l := [GoInterface.ok chashSec])
+  wp_apply wp_slice_literal (l := [GoInterface.ok cdbOpenReadTxN])
   isplitr
   · ipureintro; rfl
   iintro %s19 ⟨S19, -⟩
   try wp_auto
   wp_apply (EtcdGrove.prometheus.MustRegister.wp_proof (EtcdGrove.prometheus.Registry.MustRegister.wp_proof EtcdGrove.prometheus.Registry.Register.wp_proof))
-      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"hash_duration_seconds") (by decide +kernel) $$ [S19 HR19] as S19
-  · iframe S19 HR19 NhashSec
+      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"db_open_read_transactions") (by decide +kernel) $$ [S19 HR19] as S19
+  · iframe S19 HR19 GdbOpenReadTxN
     try iframe #
     try iPkgInit
   icases (EtcdGrove.prometheus.idToks_names_cons (GF := GF) _ _ _ _).1 $$ HR with ⟨HR20, HR⟩
-  wp_apply wp_slice_literal (l := [GoInterface.ok chashRevSec])
+  wp_apply wp_slice_literal (l := [GoInterface.ok chashSec])
   isplitr
   · ipureintro; rfl
   iintro %s20 ⟨S20, -⟩
   try wp_auto
   wp_apply (EtcdGrove.prometheus.MustRegister.wp_proof (EtcdGrove.prometheus.Registry.MustRegister.wp_proof EtcdGrove.prometheus.Registry.Register.wp_proof))
-      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"hash_rev_duration_seconds") (by decide +kernel) $$ [S20 HR20] as S20
-  · iframe S20 HR20 NhashRevSec
+      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"hash_duration_seconds") (by decide +kernel) $$ [S20 HR20] as S20
+  · iframe S20 HR20 NhashSec
     try iframe #
     try iPkgInit
-  ihave #GcurrentRev := (BI.pure_imp_elim (φ := EtcdGrove.prometheus.nameOk (EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"current_revision")) (by decide)) $$ NcurrentRev
   icases (EtcdGrove.prometheus.idToks_names_cons (GF := GF) _ _ _ _).1 $$ HR with ⟨HR21, HR⟩
-  wp_apply wp_slice_literal (l := [GoInterface.ok ccurrentRev])
+  wp_apply wp_slice_literal (l := [GoInterface.ok chashRevSec])
   isplitr
   · ipureintro; rfl
   iintro %s21 ⟨S21, -⟩
   try wp_auto
   wp_apply (EtcdGrove.prometheus.MustRegister.wp_proof (EtcdGrove.prometheus.Registry.MustRegister.wp_proof EtcdGrove.prometheus.Registry.Register.wp_proof))
-      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"current_revision") (by decide +kernel) $$ [S21 HR21] as S21
-  · iframe S21 HR21 GcurrentRev
+      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd" go!"mvcc" go!"hash_rev_duration_seconds") (by decide +kernel) $$ [S21 HR21] as S21
+  · iframe S21 HR21 NhashRevSec
     try iframe #
     try iPkgInit
-  ihave #GcompactRev := (BI.pure_imp_elim (φ := EtcdGrove.prometheus.nameOk (EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"compact_revision")) (by decide)) $$ NcompactRev
+  ihave #GcurrentRev := (BI.pure_imp_elim (φ := EtcdGrove.prometheus.nameOk (EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"current_revision")) (by decide)) $$ NcurrentRev
   icases (EtcdGrove.prometheus.idToks_names_cons (GF := GF) _ _ _ _).1 $$ HR with ⟨HR22, HR⟩
-  wp_apply wp_slice_literal (l := [GoInterface.ok ccompactRev])
+  wp_apply wp_slice_literal (l := [GoInterface.ok ccurrentRev])
   isplitr
   · ipureintro; rfl
   iintro %s22 ⟨S22, -⟩
   try wp_auto
   wp_apply (EtcdGrove.prometheus.MustRegister.wp_proof (EtcdGrove.prometheus.Registry.MustRegister.wp_proof EtcdGrove.prometheus.Registry.Register.wp_proof))
-      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"compact_revision") (by decide +kernel) $$ [S22 HR22] as S22
-  · iframe S22 HR22 GcompactRev
+      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"current_revision") (by decide +kernel) $$ [S22 HR22] as S22
+  · iframe S22 HR22 GcurrentRev
     try iframe #
     try iPkgInit
+  ihave #GcompactRev := (BI.pure_imp_elim (φ := EtcdGrove.prometheus.nameOk (EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"compact_revision")) (by decide)) $$ NcompactRev
   icases (EtcdGrove.prometheus.idToks_names_cons (GF := GF) _ _ _ _).1 $$ HR with ⟨HR23, HR⟩
-  wp_apply wp_slice_literal (l := [GoInterface.ok ctotalPutSizeGauge])
+  wp_apply wp_slice_literal (l := [GoInterface.ok ccompactRev])
   isplitr
   · ipureintro; rfl
   iintro %s23 ⟨S23, -⟩
   try wp_auto
   wp_apply (EtcdGrove.prometheus.MustRegister.wp_proof (EtcdGrove.prometheus.Registry.MustRegister.wp_proof EtcdGrove.prometheus.Registry.Register.wp_proof))
-      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"total_put_size_in_bytes") (by decide +kernel) $$ [S23 HR23] as S23
-  · iframe S23 HR23 NtotalPutSizeGauge
+      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"compact_revision") (by decide +kernel) $$ [S23 HR23] as S23
+  · iframe S23 HR23 GcompactRev
+    try iframe #
+    try iPkgInit
+  icases (EtcdGrove.prometheus.idToks_names_cons (GF := GF) _ _ _ _).1 $$ HR with ⟨HR24, HR⟩
+  wp_apply wp_slice_literal (l := [GoInterface.ok ctotalPutSizeGauge])
+  isplitr
+  · ipureintro; rfl
+  iintro %s24 ⟨S24, -⟩
+  try wp_auto
+  wp_apply (EtcdGrove.prometheus.MustRegister.wp_proof (EtcdGrove.prometheus.Registry.MustRegister.wp_proof EtcdGrove.prometheus.Registry.Register.wp_proof))
+      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"mvcc" go!"total_put_size_in_bytes") (by decide +kernel) $$ [S24 HR24] as S24
+  · iframe S24 HR24 NtotalPutSizeGauge
     try iframe #
     try iPkgInit
   iclear HR
@@ -713,6 +736,11 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
     unfold go_etcd_io.etcd.server.v3.storage.mvcc.reportP
     iexists _; iframe HreportCompactRev
   ihave ⟨-, #GRP4⟩ := sync.ownRWMutex_slots_guard _ _ $$ HRP4
+  imod (sync.init_RWMutex (go_etcd_io.etcd.server.v3.storage.mvcc.reportP reportDbLogicalSize) (globalAddr reportDbLogicalSizeMu) (E := ⊤)) $$ [HreportDbLogicalSize] HreportDbLogicalSizeMu with HRP5
+  · inext
+    unfold go_etcd_io.etcd.server.v3.storage.mvcc.reportP
+    iexists _; iframe HreportDbLogicalSize
+  ihave ⟨-, #GRP5⟩ := sync.ownRWMutex_slots_guard _ _ $$ HRP5
   iframe Hown
   imodintro
   isplitr

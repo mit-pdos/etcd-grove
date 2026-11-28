@@ -5170,6 +5170,47 @@ theorem muHeld_cmp_idx (s : Loc) (γ : StoreNames) (c : Int) (ti : Loc) :
   iframe Hf
   ipureintro; rfl
 
+/-- The namespace of the store's `logicalBytes` invariant (etcd-io/etcd#22096). -/
+def lbN : Namespace := (nroot .@ "mvcc") .@ "logicalBytes"
+
+/-- **The store's `logicalBytes`** (etcd-io/etcd#22096: the live keyspace's logical size, a metric):
+any value, in an invariant, for its accesses are all atomic (`atomic.AddInt64` by the write
+transactions' `put` and `delete`, `atomic.StoreInt64` by `restore`, `atomic.LoadInt64` by
+`LogicalBytes`, which only the metrics' closure calls). No spec reads its value. -/
+def lbInv (s : Loc) : IProp GF :=
+  inv lbN (∃ v : w64, s.[store, go!"logicalBytes"] ↦ v)
+
+instance lbInv_persistent (s : Loc) : Persistent (lbInv (GF := GF) s) := by
+  unfold lbInv; infer_instance
+
+/-- Opening `lbInv` for an atomic step (the shape of `atomic.AddInt64`'s and `StoreInt64`'s
+specs): the counter's points-to, and its closing for any new value. -/
+theorem lbInv_open (s : Loc) :
+    lbInv (GF := GF) s ⊢ |={⊤, ∅}=> ∃ v : w64, s.[store, go!"logicalBytes"] ↦ v ∗
+      (∀ v' : w64, s.[store, go!"logicalBytes"] ↦ v' ={∅, ⊤}=∗ True) := by
+  iintro #Hinv
+  iunfold lbInv at Hinv
+  iinv Hinv with ⟨%v, >Hp⟩ Hclose
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  iexists v
+  iframe Hp
+  iintro %v' Hp
+  imod Hmask with -
+  imod Hclose $$ [Hp] with -
+  · inext; iexists v'; iexact Hp
+  imodintro; itrivial
+
+/-- Allocating `lbInv` from the field's points-to (`NewStore`). -/
+theorem lbInv_alloc (s : Loc) (v : w64) :
+    s.[store, go!"logicalBytes"] ↦ v ⊢ |={⊤}=> lbInv (GF := GF) s := by
+  iintro Hp
+  imod inv_alloc lbN ⊤ (iprop(∃ v : w64, s.[store, go!"logicalBytes"] ↦ v)) $$ [Hp] with #Hinv
+  · inext; iexists v; iexact Hp
+  imodintro
+  iunfold lbInv
+  iexact Hinv
+
 /-- A store (persistent): its lessor, logger, and the two locks' guards; and what compaction uses:
 the configuration (a positive `CompactionBatchLimit`: the job's loop needs it to end,
 `nonissues/etcd-compaction-negative-batch-limit.md`), the hash storage. **Nothing of its objects and
@@ -5187,7 +5228,8 @@ shared by the locks (`fieldShare`). The scheduler's stop token is the right to c
 log `[[], []]` (`NewStore`'s: revision 1, `currentRev = 1`), so every committed log extends it.
 The time receipts' bound is at most `2 ^ 48` (D19c, 2026-10-18: `NewStore`'s premise): a write
 transaction's index writer holds a receipt per change, so its pending changes stay below the
-backend's bound on a session's puts (`putMax`) without a premise on the transaction's size. -/
+backend's bound on a session's puts (`putMax`) without a premise on the transaction's size. And
+(etcd-io/etcd#22096) the invariant of its `logicalBytes` counter (`lbInv`). -/
 def isStore (s : Loc) (γ : StoreNames) : IProp GF :=
   iprop(∃ (le : GoInterface) (lg : Loc) (scfg : StoreConfig) (shs : Loc),
     "#Hle" ∷ s.[store, go!"le"] ↦□ le ∗
@@ -5204,7 +5246,8 @@ def isStore (s : Loc) (γ : StoreNames) : IProp GF :=
     "#Hwi" ∷ writerInv s γ ∗
     "#Hpool" ∷ readerPool γ ∗
     "#Hc0" ∷ idxCert γ.idx [[], []] ∗
-    "%Hrb" ∷ ⌜receiptBound GF ≤ 2 ^ 48⌝)
+    "%Hrb" ∷ ⌜receiptBound GF ≤ 2 ^ 48⌝ ∗
+    "#HlbInv" ∷ lbInv s)
 
 /-- **A store reads only its logical names** (D22 receiver epochs, S5b). -/
 theorem isStore_withPhys (s : Loc) (γ : StoreNames) (p : PhysNames) :

@@ -1,0 +1,22 @@
+{
+  "pr": 22096,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22096",
+  "fork_branch": "pr-22096-nocrash-goose-lean",
+  "start_utc": "2026-11-27T23:12:15Z",
+  "end_utc": "2026-11-28T00:03:38Z",
+  "vm_builds": 11,
+  "vm_build_seconds": 2440,
+  "go_conflicts": 0,
+  "lean_files_changed": 36,
+  "lean_lines_added": 971,
+  "lean_lines_removed": 150,
+  "generated_translation_lines_added": 620,
+  "generated_translation_lines_removed": 97,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["prometheus.NewGaugeFunc.wp_proof: still true (library constructor; the new gauge is like the five existing NewGaugeFunc gauges)"],
+  "functions_reproved": ["treeIndex.PutSize (new)", "treeIndex.TombstoneSize (new)", "storeTxnWrite.put", "storeTxnWrite.delete", "restoreIntoIndex", "store.restore", "store.setupMetricsReporter", "NewStore", "treeIndex.Insert", "treeIndex.Put", "treeIndex.Tombstone", "treeIndex.Range/Revisions/CountRevisions/unsafeGet/Keep/Compact (ownEntry)", "mvcc package initializer (InitLinked)"],
+  "spec_changes": ["treeIndex.Insert: takes ownLive ki 1", "store.restore (and specNC/specNCc): takes lbInv s", "restoreIntoIndex: result channel over restoreResult (revProt constrains currentRev')", "isStore: gains lbInv s", "ownEntry: owns liveSize", "mvccInit: gains the sixth reporter's lock"],
+  "summary": "PR adds a logical-size metric (keyIndex.liveSize, store.logicalBytes, PutSize/TombstoneSize, restoreResult, a sixth reporter and gauge). Applied cleanly; re-translated; proofs adapted: liveSize owned in ownEntry, logicalBytes in a new invariant lbInv carried by isStore, new specs/proofs for PutSize/TombstoneSize, restore/restoreIntoIndex/put/delete/setupMetricsReporter re-proved, gen-init updated, and the new metric's registration ID added to five kernel-decided ID lists. Full build green, etcd-dist collection unchanged, statement byte-identical, no sorry or axiom added."
+}

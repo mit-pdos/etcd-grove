@@ -30,7 +30,7 @@ theorem mvcc.store.setupMetricsReporter.wp_proof :
   ihave Hinit : (mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, -, -, -, -, -, -, -, #G0, #G1, #G2, #G3, #G4, -⟩
+    -, -, -, -, -, -, -, -, -, -, #G0, #G1, #G2, #G3, #G4, ⟨-, -, -, -, -, #G5⟩⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
@@ -52,6 +52,16 @@ theorem mvcc.store.setupMetricsReporter.wp_proof :
   (try wp_func_lits)
   (try wp_auto)
   wp_apply (sync.RWMutex.wp_Unlock_guard _ _) $$ [$Hl1 Hf1]
+  · inext; iunfold reportP; iexists _; iframe
+  (try wp_auto)
+  -- reporter 5 (etcd#22096's `reportDbLogicalSize`, set third): its lock, the closure stored, unlocked
+  wp_apply (sync.RWMutex.wp_Lock_guard _ _) $$ [$G5] as ⟨Hl5, HP5⟩
+  iunfold reportP at HP5
+  icases HP5 with ⟨%f5, Hf5⟩
+  (try wp_auto)
+  (try wp_func_lits)
+  (try wp_auto)
+  wp_apply (sync.RWMutex.wp_Unlock_guard _ _) $$ [$Hl5 Hf5]
   · inext; iunfold reportP; iexists _; iframe
   (try wp_auto)
   -- reporter 2: its lock, the closure stored, unlocked

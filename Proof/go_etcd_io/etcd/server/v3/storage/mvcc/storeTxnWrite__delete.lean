@@ -8,7 +8,8 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.NewRevBytes
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.newBucketKey
 public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.BucketKeyToBytes
 public import Spec.google_golang_org.protobuf.proto.Marshal
-public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Tombstone
+public import Spec.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__TombstoneSize
+public import Perennial.Spec.sync.atomic.AddInt64
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Error
 
@@ -36,7 +37,8 @@ theorem mvcc.storeTxnWrite.delete.wp_proof
     (hNewBK : mvcc.newBucketKey.spec (GF := GF) (hG := hG))
     (hBKTo : mvcc.BucketKeyToBytes.spec (GF := GF) (hG := hG))
     (hMarshal : proto.Marshal.spec (GF := GF) (hG := hG))
-    (hTomb : mvcc.treeIndex.Tombstone.spec (GF := GF) (hG := hG))
+    (hTomb : mvcc.treeIndex.TombstoneSize.spec (GF := GF) (hG := hG))
+    (hAdd : sync.atomic.AddInt64.spec (GF := GF) (hG := hG))
     (hZapErr : zap.Error.spec (GF := GF) (hG := hG))
     (hLogErr : zap.Logger.Error.spec (GF := GF) (hG := hG)) :
     mvcc.storeTxnWrite.delete.spec (GF := GF) (hG := hG) := by
@@ -149,14 +151,26 @@ theorem mvcc.storeTxnWrite.delete.wp_proof
   · iunfold mvcc.bucketViewL; iexists m; iframe Hbv; iexact Hbl
   icases mvcc.muHeld_idx s γ crev ti $$ Hmu with ⟨Hidxf, HmuI⟩
   (try wp_auto)
-  -- `err = tw.s.kvindex.Tombstone(key, idxRev.Revision)`
-  wp_apply (hTomb ti γ.idx ilog pend key k _) $$ [$HtiS $Hw $Hkey] as Hw
+  -- `prevSize, err := tw.s.kvindex.TombstoneSize(key, idxRev.Revision)` (etcd-io/etcd#22096)
+  wp_apply (hTomb ti γ.idx ilog pend key k _) $$ [$HtiS $Hw $Hkey] as %prevSize Hw
   · ipureintro
     refine ⟨rfl, hpos, Hb, mvcc.LogWf'.append_change Hwf' Hne _ (fun k' h => ?_)⟩
     rw [← mvcc.Change.del.inj h]; exact Hpresent
   ihave Hmu := HmuI $$ Hidxf
   (try wp_auto)
   -- `if err != nil { Fatal }`: not taken (`err` is `nil`: resolved by `wp_auto`)
+  -- `atomic.AddInt64(&tw.s.logicalBytes, -prevSize)`: the counter's invariant (`lbInv`)
+  wp_apply_core hAdd $$ [] [-]
+  · iPkgInit
+  imod mvcc.lbInv_open s $$ HlbInvS with ⟨%lb0, Hlb, Hlbc⟩
+  imodintro
+  inext
+  iexists lb0
+  iframe Hlb
+  iintro Hlb
+  imod Hlbc $$ Hlb with -
+  imodintro
+  (try wp_auto)
   -- `tw.changes = append(tw.changes, kv)`
   wp_apply wp_slice_literal (l := [«$r0_ptr»])
   isplitr

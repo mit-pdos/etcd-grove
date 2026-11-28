@@ -252,16 +252,16 @@ theorem mvcc.treeIndex.Compact.wp_proof
     icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) z 1) hj |>.1 $$ HkisL
       with ⟨Hz, Hback⟩
     iunfold mvcc.ownEntry at Hz
-    icases Hz with ⟨-, %gs, Hzki⟩
+    icases Hz with ⟨-, %gs, Hzki, Hlv⟩
     wp_apply (h4 z.1 gs z.2.2 lg rev m A Hlgnn Hok Hzne) $$ [Hzki Hm] as ⟨%gs', Hzki, Hm⟩
     · iframe Hzki Hm
     wp_apply (h5 z.1 gs' (mvcc.kiCompact rev z.2.2) (DFrac.own 1)) $$ [Hzki] as Hzki
     · iframe Hzki
-    ispecialize Hback $$ %(z.1, z.2.1, mvcc.kiCompact rev z.2.2) [Hzki]
+    ispecialize Hback $$ %(z.1, z.2.1, mvcc.kiCompact rev z.2.2) [Hzki Hlv]
     · iunfold mvcc.ownEntry
       isplitl []
       · ipureintro; exact Hzn
-      iexists gs'; iexact Hzki
+      iexists gs'; iframe Hzki Hlv
     -- the compactor moves on
     imod ghostVar_update_halves (sint.Z rev, (L0.drop (i + 1)).map Prod.fst) γ.cmp _ _ $$ HgL Hcmp
       with ⟨HgL, Hcmp⟩

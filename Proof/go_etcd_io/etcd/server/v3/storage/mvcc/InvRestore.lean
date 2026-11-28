@@ -38,6 +38,12 @@ instance mvcc.revKeyValue_countable : Pos.Countable revKeyValue :=
   .ofInjective (fun r => Pos.Countable.encode (r.key', r.kv', r.kstr'))
     (by rintro ⟨a, b, c⟩ ⟨a', b', c'⟩ h; have h := Pos.encode_inj h; simp_all)
 
+/-- A `restoreResult` (two integers; etcd-io/etcd#22096) is countable: the values `resc`'s
+single-producer channel records. -/
+instance mvcc.restoreResult_countable : Pos.Countable restoreResult :=
+  .ofInjective (fun r => Pos.Countable.encode (r.currentRev', r.logicalBytes'))
+    (by rintro ⟨a, b⟩ ⟨a', b'⟩ h; have h := Pos.encode_inj h; simp_all)
+
 /-- The `mvccpb.KeyValue` message `proto.Unmarshal` leaves for the key-value `kv`: its fields, the
 key and value at the slices `ks`, `vs`, the message's internal fields `st`, `uf`, `sc`. -/
 def mvcc.kvMsgOf (st : internal.impl.MessageState) (ks vs uf : GoSlice) (sc : w32) (kv : EtcdKv) :
@@ -101,12 +107,13 @@ def mvcc.rkvProt (Rd : GoSlice → GoString → IProp GF) (ents : List mvcc.KvEn
     (rkv : revKeyValue) : IProp GF :=
   iprop(∃ e, ⌜ents[i.toNat]? = some e ∧ 0 ≤ i⌝ ∗ mvcc.rkvIs Rd rkv e)
 
-/-- **`revc`'s protocol**: its one value is the last revision, with the rebuilt private index,
-the reader's token back and a time receipt per entry (each entry is put into the index by a step
-of the goroutine: D22h, `store.restore`'s spec). -/
-def mvcc.revProt (ti : Loc) (Tok : IProp GF) (ents : List mvcc.KvEnt) (i : Int) (v : w64) :
+/-- **`revc`'s protocol** (`resc` since etcd-io/etcd#22096): its one value holds the last revision
+(and the rebuilt logical size, any value), with the rebuilt private index, the reader's token back
+and a time receipt per entry (each entry is put into the index by a step of the goroutine: D22h,
+`store.restore`'s spec). -/
+def mvcc.revProt (ti : Loc) (Tok : IProp GF) (ents : List mvcc.KvEnt) (i : Int) (v : restoreResult) :
     IProp GF :=
-  iprop(⌜i = 0 ∧ v = mvcc.restoreLastRev ents⌝ ∗ Tok ∗ ⧗ ents.length ∗
+  iprop(⌜i = 0 ∧ v.currentRev' = mvcc.restoreLastRev ents⌝ ∗ Tok ∗ ⧗ ents.length ∗
     ∃ L, mvcc.ownIdxPriv ti L ∗ ⌜mvcc.idxOfEntries L = mvcc.idxRestore ents⌝)
 
 end protos

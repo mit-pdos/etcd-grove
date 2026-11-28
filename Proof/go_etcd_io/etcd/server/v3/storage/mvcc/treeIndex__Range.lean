@@ -288,7 +288,7 @@ theorem mvcc.treeIndex.Range.wp_proof
         icases Hks with ⟨%kss, Hksl, Hkcap, %Hkslen, #Hzip⟩
         ihave %Hslen := ownSlice_len _ _ _ $$ Hksl
         iunfold mvcc.ownEntry at Hz
-        icases Hz with ⟨%Hnn, %gs, Hki⟩
+        icases Hz with ⟨%Hnn, %gs, Hki, Hlv⟩
         iunfold mvcc.kiItemIs at Hzi
         icases Hzi with ⟨-, #Hkz⟩
         ihave #HzKey := Hkz
@@ -314,11 +314,11 @@ theorem mvcc.treeIndex.Range.wp_proof
           subst hwt
           wp_auto
           iapply HΦ
-          isplitl [Hki]
+          isplitl [Hki Hlv]
           · iunfold mvcc.ownEntry
             isplitl []
             · ipureintro; exact Hnn
-            iexists gs; iexact Hki
+            iexists gs; iframe Hki Hlv
           simp only [Bool.false_eq_true, ↓reduceIte]
           iunfold mvcc.rangeInv
           iexists keys, modifies, creates, versions, total, cl
@@ -353,11 +353,11 @@ theorem mvcc.treeIndex.Range.wp_proof
           | none =>
             wp_auto
             iapply HΦ
-            isplitl [Hki]
+            isplitl [Hki Hlv]
             · iunfold mvcc.ownEntry
               isplitl []
               · ipureintro; exact Hnn
-              iexists gs; iexact Hki
+              iexists gs; iframe Hki Hlv
             simp only [↓reduceIte]
             iunfold mvcc.rangeInv
             iexists keys, modifies, creates, versions, total, cl
@@ -409,11 +409,11 @@ theorem mvcc.treeIndex.Range.wp_proof
               wp_apply wp_slice_append $$ [$Hvsl $Hvcap $Hsl5] as %versions' ⟨Hvsl, Hvcap, -⟩
               (try wp_auto)
               iapply HΦ
-              isplitl [Hki]
+              isplitl [Hki Hlv]
               · iunfold mvcc.ownEntry
                 isplitl []
                 · ipureintro; exact Hnn
-                iexists gs; iexact Hki
+                iexists gs; iframe Hki Hlv
               simp only [↓reduceIte]
               iunfold mvcc.rangeInv
               iexists keys', modifies', creates', versions', (total + W64 1), cl ++ [mvcc.revVal ⟨c, cs⟩]
@@ -437,11 +437,11 @@ theorem mvcc.treeIndex.Range.wp_proof
                 · rw [h] at hre; exact absurd hre Bool.false_ne_true
               (try wp_auto)
               iapply HΦ
-              isplitl [Hki]
+              isplitl [Hki Hlv]
               · iunfold mvcc.ownEntry
                 isplitl []
                 · ipureintro; exact Hnn
-                iexists gs; iexact Hki
+                iexists gs; iframe Hki Hlv
               simp only [↓reduceIte]
               iunfold mvcc.rangeInv
               iexists keys, modifies, creates, versions, (total + W64 1), cl

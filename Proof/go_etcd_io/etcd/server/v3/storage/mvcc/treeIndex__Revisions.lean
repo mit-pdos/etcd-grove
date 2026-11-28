@@ -190,7 +190,7 @@ theorem mvcc.treeIndex.Revisions.wp_proof
         icases HP with ⟨%rs, %total, Hrs, Htot, Hsl, Hcap, %Htot⟩
         ihave %Hslen := ownSlice_len _ _ _ $$ Hsl
         iunfold mvcc.ownEntry at Hz
-        icases Hz with ⟨%Hnn, %gs, Hki⟩
+        icases Hz with ⟨%Hnn, %gs, Hki, Hlv⟩
         have hzL : z ∈ L := by
           have h := List.mem_of_getElem? Hz
           unfold mvcc.rangeEntries at h
@@ -211,11 +211,11 @@ theorem mvcc.treeIndex.Revisions.wp_proof
           subst hwt
           wp_auto
           iapply HΦ
-          isplitl [Hki]
+          isplitl [Hki Hlv]
           · iunfold mvcc.ownEntry
             isplitl []
             · ipureintro; exact Hnn
-            iexists gs; iexact Hki
+            iexists gs; iframe Hki Hlv
           simp only [Bool.false_eq_true, ↓reduceIte]
           iunfold mvcc.revisionsInv
           iexists rs, total
@@ -246,11 +246,11 @@ theorem mvcc.treeIndex.Revisions.wp_proof
           | none =>
             wp_auto
             iapply HΦ
-            isplitl [Hki]
+            isplitl [Hki Hlv]
             · iunfold mvcc.ownEntry
               isplitl []
               · ipureintro; exact Hnn
-              iexists gs; iexact Hki
+              iexists gs; iframe Hki Hlv
             simp only [↓reduceIte]
             iunfold mvcc.revisionsInv
             iexists rs, total
@@ -274,11 +274,11 @@ theorem mvcc.treeIndex.Revisions.wp_proof
               wp_apply wp_slice_append $$ [$Hsl $Hcap $Hsl2] as %rs' ⟨Hsl, Hcap, -⟩
               (try wp_auto)
               iapply HΦ
-              isplitl [Hki]
+              isplitl [Hki Hlv]
               · iunfold mvcc.ownEntry
                 isplitl []
                 · ipureintro; exact Hnn
-                iexists gs; iexact Hki
+                iexists gs; iframe Hki Hlv
               simp only [↓reduceIte]
               iunfold mvcc.revisionsInv
               iexists rs', (total + W64 1)
@@ -299,11 +299,11 @@ theorem mvcc.treeIndex.Revisions.wp_proof
                 · rw [h] at hre; exact absurd hre Bool.false_ne_true
               (try wp_auto)
               iapply HΦ
-              isplitl [Hki]
+              isplitl [Hki Hlv]
               · iunfold mvcc.ownEntry
                 isplitl []
                 · ipureintro; exact Hnn
-                iexists gs; iexact Hki
+                iexists gs; iframe Hki Hlv
               simp only [↓reduceIte]
               iunfold mvcc.revisionsInv
               iexists rs, (total + W64 1)

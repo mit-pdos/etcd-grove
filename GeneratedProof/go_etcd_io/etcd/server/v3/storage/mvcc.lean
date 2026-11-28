@@ -444,6 +444,7 @@ noncomputable instance keyIndex_typed_pointsto :
     "key" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex go!"key" l) v.key' dq ∗
     "modified" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex go!"modified" l) v.modified' dq ∗
     "generations" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex go!"generations" l) v.generations' dq ∗
+    "liveSize" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex go!"liveSize" l) v.liveSize' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -498,6 +499,22 @@ noncomputable instance keyIndex_access_store_generations (l : Loc) (v : go_etcd_
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex go!"generations" l) v.generations' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex go!"generations" l) generations' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with generations' := generations' } : go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance keyIndex_access_load_liveSize (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex go!"liveSize" l) v.liveSize' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex go!"liveSize" l) v.liveSize' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance keyIndex_access_store_liveSize (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex) (liveSize' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex go!"liveSize" l) v.liveSize' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex go!"liveSize" l) liveSize' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with liveSize' := liveSize' } : go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -958,6 +975,7 @@ noncomputable instance store_typed_pointsto :
     "revMu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"revMu" l) v.revMu' dq ∗
     "currentRev" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"currentRev" l) v.currentRev' dq ∗
     "compactMainRev" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"compactMainRev" l) v.compactMainRev' dq ∗
+    "logicalBytes" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"logicalBytes" l) v.logicalBytes' dq ∗
     "fifoSched" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"fifoSched" l) v.fifoSched' dq ∗
     "stopc" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"stopc" l) v.stopc' dq ∗
     "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"lg" l) v.lg' dq ∗
@@ -1131,6 +1149,22 @@ noncomputable instance store_access_store_compactMainRev (l : Loc) (v : go_etcd_
  by
   solve_pointsto_access_struct
 
+noncomputable instance store_access_load_logicalBytes (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.store) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"logicalBytes" l) v.logicalBytes' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"logicalBytes" l) v.logicalBytes' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance store_access_store_logicalBytes (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.store) (logicalBytes' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"logicalBytes" l) v.logicalBytes' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"logicalBytes" l) logicalBytes' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with logicalBytes' := logicalBytes' } : go_etcd_io.etcd.server.v3.storage.mvcc.store) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
 noncomputable instance store_access_load_fifoSched (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.store) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.store go!"fifoSched" l) v.fifoSched' dq)
@@ -1271,6 +1305,63 @@ noncomputable instance revKeyValue_access_store_kstr (l : Loc) (v : go_etcd_io.e
 
 end def_
 end revKeyValue
+
+namespace restoreResult
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+
+noncomputable instance restoreResult_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult where
+  typedPointstoDef l v dq := iprop(
+    "currentRev" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult go!"currentRev" l) v.currentRev' dq ∗
+    "logicalBytes" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult go!"logicalBytes" l) v.logicalBytes' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance restoreResult_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance restoreResult_access_load_currentRev (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult go!"currentRev" l) v.currentRev' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult go!"currentRev" l) v.currentRev' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance restoreResult_access_store_currentRev (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult) (currentRev' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult go!"currentRev" l) v.currentRev' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult go!"currentRev" l) currentRev' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with currentRev' := currentRev' } : go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance restoreResult_access_load_logicalBytes (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult go!"logicalBytes" l) v.logicalBytes' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult go!"logicalBytes" l) v.logicalBytes' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance restoreResult_access_store_logicalBytes (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult) (logicalBytes' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult go!"logicalBytes" l) v.logicalBytes' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult go!"logicalBytes" l) logicalBytes' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with logicalBytes' := logicalBytes' } : go_etcd_io.etcd.server.v3.storage.mvcc.restoreResult) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end restoreResult
 
 namespace storeTxnCommon
 section def_

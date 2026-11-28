@@ -18,6 +18,7 @@ public import Spec.go_uber_org.zap.Logger__Info
 public import Spec.go_uber_org.zap.String
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Warn
+public import Perennial.Spec.sync.atomic.StoreInt64
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreChunks
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreCut
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.KeyToLeaseCut
@@ -54,7 +55,8 @@ theorem mvcc.store.restore.wp_proof
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG))
     (hZS : zap.String.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
-    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
+    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (hStore64 : sync.atomic.StoreInt64.spec (GF := GF) (hG := hG)) :
     mvcc.store.restore.spec (GF := GF) (hG := hG) := by
   intro s γ b le ti lg q P HF RT WT W Wi Dep NC Cmp PutOk Rb Bt MW SR SRh dqb dqi R RevP0 RevP RevK RevQ
     dqc dql q1 q2 r ents Fin ns γl Ls hR hq12 hrec hns hdq hcut
@@ -67,7 +69,7 @@ theorem mvcc.store.restore.wp_proof
     have hok := mvcc.logEnts_restoreOk ([[], []] ++ R) hb.1 hcs rfl
     have hsub : ents.Sublist (mvcc.logEnts ([[], []] ++ R) 0 ([[], []] ++ R).length) := hcut.1
     have hokE : mvcc.RestoreEntsOk ents := mvcc.restoreOk_sublist hok hsub
-    wp_start as ⟨Hb, #Hbk, Hrt, Hncmp, Hview, Hkvi, Hix, Hig, #Hiw, #Hle, #Hlg, #Hlgnn, Hcur1, Hcmp,
+    wp_start as ⟨Hb, #Hbk, Hrt, Hncmp, Hview, Hkvi, Hix, Hig, #Hiw, #Hle, #Hlg, #Hlgnn, #Hlb, Hcur1, Hcmp,
       HRevP0, HFw, HLk, HUl, HK, Hrcp, HLs⟩
     ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgnn
     iunfold mvcc.restoreViewR at Hview
@@ -437,6 +439,8 @@ theorem mvcc.store.restore.wp_proof
     iunfold mvcc.revProt at Hr
     icases Hr with ⟨%Hv, HtB, Hlc, %Lx, Hix, %HL⟩
     obtain ⟨-, Hv⟩ := Hv
+    obtain ⟨cr, lbr⟩ := v
+    simp only at Hv
     subst Hv
     -- the index's lock at the restored revision's level, made now (`idxRestore_cut`)
     have hwfL : mvcc.LogWf' ([[], []] ++ R) := hwf'.prefix
@@ -449,6 +453,18 @@ theorem mvcc.store.restore.wp_proof
       exact mvcc.idxRestore_cut _ _ _ hwfL hb hcrev0 hcrevL hcut
     imod (mvcc.idx_publishAt (GF := GF) ti γ.idx Lx ([[], []] ++ R) r.crev Hrep hcrev0) $$ Hix Hig Hiw
       with ⟨#Hti, Hrd⟩
+    (try wp_auto)
+    -- `atomic.StoreInt64(&s.logicalBytes, res.logicalBytes)` (etcd-io/etcd#22096): `lbInv`
+    wp_apply_core hStore64 $$ [] [-]
+    · iPkgInit
+    imod mvcc.lbInv_open s $$ Hlb with ⟨%lb0, Hlbp, Hlbc⟩
+    imodintro
+    inext
+    iexists lb0
+    iframe Hlbp
+    iintro Hlbp
+    imod Hlbc $$ Hlbp with -
+    imodintro
     (try wp_auto)
     -- `currentRev` raised to the finished record, then to the scheduled one (`restoreCur_cut`)
     have hfr := mvcc.CmpRecs.finRev_getD r
@@ -702,7 +718,7 @@ theorem mvcc.store.restore.wp_proof
     rw [h2] at h
     exact List.sublist_nil.1 h
   subst hents
-  wp_start as ⟨Hb, #Hbk, Hrt, Hncmp, Hview, Hkvi, Hix, Hig, #Hiw, #Hle, #Hlg, #Hlgnn, Hcur1, Hcmp,
+  wp_start as ⟨Hb, #Hbk, Hrt, Hncmp, Hview, Hkvi, Hix, Hig, #Hiw, #Hle, #Hlg, #Hlgnn, #Hlb, Hcur1, Hcmp,
     HRevP0, HFw, HLk, HUl, HK, -, -⟩
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgnn
   iunfold mvcc.restoreViewR at Hview
@@ -847,6 +863,8 @@ theorem mvcc.store.restore.wp_proof
   iunfold mvcc.revProt at Hr
   icases Hr with ⟨%Hv, -, Hlc, %L, Hix, %HL⟩
   obtain ⟨-, Hv⟩ := Hv
+  obtain ⟨cr, lbr⟩ := v
+  simp only at Hv
   subst Hv
   have HL0 : L = [] := by
     have : mvcc.idxOfEntries L = [] := HL
@@ -857,6 +875,18 @@ theorem mvcc.store.restore.wp_proof
     mvcc.IdxCRepN_of (mvcc.IdxCRep.nil (by decide))
   imod (mvcc.idx_publishAt (GF := GF) ti γ.idx [] ([[], []] ++ []) (-1) Hrep (by decide)) $$ Hix Hig Hiw
     with ⟨#Hti, Hrd⟩
+  (try wp_auto)
+  -- `atomic.StoreInt64(&s.logicalBytes, res.logicalBytes)` (etcd-io/etcd#22096): `lbInv`
+  wp_apply_core hStore64 $$ [] [-]
+  · iPkgInit
+  imod mvcc.lbInv_open s $$ Hlb with ⟨%lb0, Hlbp, Hlbc⟩
+  imodintro
+  inext
+  iexists lb0
+  iframe Hlbp
+  iintro Hlbp
+  imod Hlbc $$ Hlbp with -
+  imodintro
   (try wp_auto)
   iunfold mvcc.revUnlockW at HUl
   rw [show mvcc.restoreLastRev [] = W64 ((([[], []] ++ ([] : mvcc.Log)).length : Int) - 1) from rfl]

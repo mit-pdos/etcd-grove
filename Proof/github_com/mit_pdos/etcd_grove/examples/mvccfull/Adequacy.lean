@@ -129,7 +129,7 @@ def mvccfullRegKeys : List w64 :=
    0xb99f16de319e8327, 0x6f040a217f98b36f, 0x6e59011109180671, 0x11c28b1620be2404,
    0x7454d00abfa5eebd, 0x3990ae2951922721, 0xc6dbc11e1f9070ed, 0xee70855f50c035a7,
    0xe022592a562465ef, 0xc59e341e500edbf0, 0x4ff1a721c3c867d0, 0xddb5f8a18722005e,
-   0x37b32b97f7de5f, 0x9c06bb0ca40cbda8, 0x23dbdcaf102f1686, 0x1de4f1c3b13fe482,
+   0x37b32b97f7de5f, 0x9c06bb0ca40cbda8, 0x1bdd30e7a154a901, 0x23dbdcaf102f1686, 0x1de4f1c3b13fe482,
    0xe4ccc50c7daf4c9c, 0x9b8a677c6e6c1ef8, 0x7133d22463246355, 0xaa607cdd4f5c0a9a]
 
 /-- **The registering packages' IDs can have their rights** (prom-registry, route (b)): pairwise
