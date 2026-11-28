@@ -138,9 +138,11 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.cmp, isPkgInit pkg_id.cmp),
    (pkg_id.math, isPkgInit pkg_id.math),
    (pkg_id.reflect, isPkgInit pkg_id.reflect),
-   (pkg_id.internal.abi, isPkgInit pkg_id.internal.abi),
+   (pkg_id.internal.reflectcore, isPkgInit pkg_id.internal.reflectcore),
    (pkg_id.io, isPkgInit pkg_id.io),
    (pkg_id.errors, isPkgInit pkg_id.errors),
+   (pkg_id.internal.reflectlite, isPkgInit pkg_id.internal.reflectlite),
+   (pkg_id.internal.abi, isPkgInit pkg_id.internal.abi),
    (pkg_id.go_etcd_io.raft.v3.raftpb, isPkgInit pkg_id.go_etcd_io.raft.v3.raftpb),
    (pkg_id.google_golang_org.protobuf.proto, isPkgInit pkg_id.google_golang_org.protobuf.proto),
    (pkg_id.google_golang_org.protobuf.reflect.protoreflect,
@@ -180,6 +182,9 @@ def pkgInitTable : List (GoString × IProp GF) :=
 def getIsPkgInit (s : GoString) : IProp GF :=
   ((pkgInitTable (GF := GF)).lookup s).getD iprop(True)
 
+-- the table's lookups, one per imported package (Perennial reflect-s05's errors imports
+-- internal/reflectlite and internal/abi: past the default budget)
+set_option maxHeartbeats 800000 in
 theorem getIsPkgInit_kv :
     GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvwitness (getIsPkgInit (GF := GF)) := by
   repeat' (first | exact True.intro | apply And.intro | rfl)
