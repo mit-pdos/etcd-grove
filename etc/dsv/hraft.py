@@ -242,9 +242,11 @@ KITGEN = dict(
     codecs=[('rpc', 'examples/dsverify/hraft/examples/hraftnet/rpc.toml',
              'examples/dsverify/hraft/examples/hraftnet', 'hraftnet')],
     boot=dict(
-        # the table: server1's chain (etc/gen-init.py's cmd/server1/PkgTable.lean); every command's
-        # chain is the same but its own package
-        table='server1',
+        # the table: `hraftnet`'s own package table (etc/gen-init.py's PROGRAMS: every machine of the
+        # no-crash deployment runs `hraftnet.initialize'`, then its entry point); no per-machine
+        # commands, so no command boots (the machines' boots: `Progs.lean`)
+        table_file=f'Dsverify/Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/PkgTable.lean',
+        cmds_file=None,
         owned=[_HRAFTNET, 'net.rpc'],
         table_doc='''The package facts of the hraft kit's boot (notes/dsv-hraft.md, "The boot"): generic in a program's
 table `G` that gives every package of `hraftnet`'s import closure its `isPkgInit` (`KitG G`), the
@@ -272,11 +274,10 @@ variable [package_sem : cmd.{n}.Assumptions] [π : NetProtoGS]''',
     # (`RBootLinked.lean`): `rserver`'s first initialization, through `rpctransport`'s, net/rpc's first
     # run (the packages whose first run is proved there: `rserver`, `rpctransport`, net/rpc)
     boots=[dict(
-        table='rserver1',
+        table_file=f'Dsverify/Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/rserver/PkgTable.lean',
         table_pkg=f'{_HRAFTNET}.rserver',
         table_ns='rserver.',
-        cmds=[f'rserver{s}' for s in range(1, 7)],
-        cmds_file='RBootCmdsLinked.lean',
+        cmds_file=None,
         boot='rserver.boot_rserver',
         boot_import=f'Dsverify.Proof.{_HRAFTNET}.RBootLinked',
         owned=[f'{_HRAFTNET}.rserver', f'{_HRAFTNET}.rpctransport', 'net.rpc'],
