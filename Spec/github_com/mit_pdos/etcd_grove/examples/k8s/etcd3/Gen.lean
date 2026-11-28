@@ -5,7 +5,9 @@ table `tbl` (`isCache c tbl`), or (stage E of 7f-6) for a watcher a watch (`genW
 watcher object, or a skipped one): an input `Gen` may return (`GenInA`), its cached object one of
 the store `c`
 (`cachedIn`): boxed, `Apply`'s input (`kInOk c`), as `Check`'s closure gives `lintest.genSpec`
-(stage 7b: the table).
+(stage 7b: the table). (K8-41, I2) With the table's bound `B` (`isCacheB`), every revision the input names
+is below `max(floor, B) + 201` (`InRevsBelow`, for any answer), and its precondition string is at most eight
+bytes.
 -/
 module
 
@@ -33,12 +35,13 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 
 /-- See the file header. -/
 abbrev Gen.spec : Prop :=
-  ∀ (c : StoreCfg GF DObj) (tbl : Loc) (id f : w64),
+  ∀ (c : StoreCfg GF DObj) (tbl : Loc) (B : Nat) (id f : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗
-      isCache c tbl ∗ cacheFloor tbl f }}
+      isCacheB c tbl B ∗ cacheFloor tbl f }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Gen)) (Val #tbl))
       (Val #id))
-  {{ (x : Input), RET #x; ⌜GenInA x ∧ FloorOk f x ∧ x.Client' = id⌝ ∗ cachedIn c x }}
+  {{ (x : Input), RET #x; ⌜GenInA x ∧ FloorOk f x ∧ x.Client' = id⌝ ∗
+      ⌜(∀ y, InRevsBelow (max (uint.nat f) B + 201) x y) ∧ x.PreRV'.length ≤ 8⌝ ∗ cachedIn c x }}
 
 end spec
 

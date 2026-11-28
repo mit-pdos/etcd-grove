@@ -121,7 +121,7 @@ theorem Check.wp_proof
       imodintro
       iintro %Φ' %H0id HQg
       wp_auto
-      wp_apply wp_Gen c tbl id s0.rv' $$ [] as %x ⟨%Hx, #Hcx⟩
+      wp_apply wp_Gen c tbl (2 ^ 64) id s0.rv' $$ [] as %x ⟨%Hx, -, #Hcx⟩
       · iframe #
       (try wp_auto)
       iapply HQg

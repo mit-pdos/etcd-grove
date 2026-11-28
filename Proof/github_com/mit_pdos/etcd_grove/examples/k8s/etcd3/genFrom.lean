@@ -35,17 +35,24 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 set_option hygiene false in
 /-- `RevsFrom` of a returned record with no minimum resource version (create, delete, update). -/
 local macro "revs_fin" : tactic => `(tactic| (
-  refine revsFrom_lit f c _ _ rfl ?_
-  intro hh q hq
-  first
-    | exact parseRVD_nil_le _ hq
-    | exact parseRVD_rvStr_le c hq
-    | (simp only [] at hh hq ⊢
-       first
-         | exact absurd hh (by decide)
-         | exact parseRVD_nil_le _ hq
-         | exact parseRVD_rvStr_le c hq
-         | (split at hq <;> first | exact parseRVD_nil_le _ hq | exact parseRVD_rvStr_le c hq))))
+  refine revsFrom_lit f c _ _ rfl ?_ ?_
+  · intro hh q hq
+    first
+      | exact parseRVD_nil_le _ hq
+      | exact parseRVD_rvStr_le c hq
+      | (simp only [] at hh hq ⊢
+         first
+           | exact absurd hh (by decide)
+           | exact parseRVD_nil_le _ hq
+           | exact parseRVD_rvStr_le c hq
+           | (split at hq <;> first | exact parseRVD_nil_le _ hq | exact parseRVD_rvStr_le c hq))
+  · first
+      | exact rvStr_length _
+      | (simp only []
+         first
+           | exact rvStr_length _
+           | (split <;> first | exact rvStr_length _ | simp)
+           | (simp; done))))
 
 set_option hygiene false in
 /-- `L[I]` of the slice `sl ↦* L` (`Hs`), whose length is `hl`, as `v` (with `hm : v ∈ L`). -/
@@ -188,7 +195,7 @@ theorem genFrom.wp_proof (wp_workloadKeys : workloadKeys.spec (GF := GF) (hG := 
       by simp [CachedNoRV],
       by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, fun q hq => minRVL_floor _ _ c hasC f q (by simp only [] at hq; exact hq), by first | rfl | trivial,
       fun q hq => by simp only [] at hq; rw [hk1] at hq; cases hq; exact hkb,
-      fun hh => by simp only [] at hh; exact absurd hh (by decide)⟩
+      fun hh => by simp only [] at hh; exact absurd hh (by decide), by simp⟩
   wp_if_destruct
   · -- list
     wp_apply wp_genList _ _ c hasC f hf as %y %Hy
@@ -198,7 +205,7 @@ theorem genFrom.wp_proof (wp_workloadKeys : workloadKeys.spec (GF := GF) (hG := 
       | (ipureintro; first | exact hgk | (simp only []; decide))
       | (iapply HΦ; ipureintro
          exact ⟨Hy.1, fun h => by rw [Hy.2.1] at h; simp at h, Hy.2.2.1, Hy.2.2.2.1, Hy.2.2.2.2.2.2,
-           fun hh => by rw [Hy.2.2.2.2.2.1] at hh; simp at hh⟩)
+           fun hh => by rw [Hy.2.2.2.2.2.1] at hh; simp at hh, by rw [Hy.2.2.2.2.1]; simp⟩)
   -- update
   rw [hvl]
   wp_apply wp_pick _ (W64 3) (by decide)

@@ -616,10 +616,12 @@ theorem withPreL_pre (x : Input) (uid rv : Bool) (c : Obj) (hasC : Bool) (q : w6
     exact Or.inl ⟨hh, h⟩
 
 /-- **The input revisions `Gen`'s helpers draw** (K8-36's plan, I2): the minimum resource version at most
-`max(floor, cached revision) + 200`, the precondition's at most the cached revision. -/
+`max(floor, cached revision) + 200`, the precondition's at most the cached revision; (K8-41, I2) the
+precondition's string at most eight bytes (`rvStr`'s, or none). -/
 def RevsFrom (f : w64) (c : Obj) (hasC : Bool) (x : Input) : Prop :=
   (∀ q, parseRVD x.MinRV' = some q → uint.nat q ≤ max (uint.nat f) (cRV c hasC) + 200) ∧
-  (x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC)
+  (x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC) ∧
+  x.PreRV'.length ≤ 8
 
 /-- Every revision the answer `y` to `x` names is below `B` (the output half of `RevsBelow`'s `OpAnchors`, and
 `y.RV'`; K8-41: moved here from `k8s.dist.RunStoreDefs` for `Record`, and every watch event's object but an
@@ -640,6 +642,22 @@ def InRevsBelow (B : Nat) (x : Input) (y : Output) : Prop :=
   ((x.Kind' = W64 5 ∨ y.Err' ≠ W64 6) → ∀ r, parseRVD x.MinRV' = some r → uint.nat r < B) ∧
   (∀ r, x.HasPreRV' = true → parseRVD x.PreRV' = some r → uint.nat r < B)
 
+/-- **`Gen`'s input revisions** (K8-41, I2): from `RevsFrom` and the cached object's revision below `B` (the
+cache's bound), every revision the input names is below `max(floor, B) + 201`. -/
+theorem inRevsBelow_of_revsFrom (f : w64) (c : Obj) (hasC : Bool) (B : Nat) (x : Input)
+    (hc : hasC = true → uint.nat c.ResourceVersion' < B) (hr : RevsFrom f c hasC x) (y : Output) :
+    InRevsBelow (max (uint.nat f) B + 201) x y := by
+  have hcr : cRV c hasC ≤ B := by
+    cases hasC
+    · simp [cRV]
+    · simp only [cRV, ite_true]; exact Nat.le_of_lt (hc rfl)
+  have hm : max (uint.nat f) (cRV c hasC) ≤ max (uint.nat f) B :=
+    Nat.max_le.2 ⟨Nat.le_max_left _ _, Nat.le_trans hcr (Nat.le_max_right _ _)⟩
+  have hb : B ≤ max (uint.nat f) B := Nat.le_max_right _ _
+  refine ⟨fun _ r h => ?_, fun r hh h => ?_⟩
+  · have := hr.1 r h; omega
+  · have := hr.2.1 hh r h; omega
+
 /-- The empty resource version parses to `0`, below any bound. -/
 theorem parseRVD_nil_le {q : w64} (B : Nat) (h : parseRVD [] = some q) : uint.nat q ≤ B := by
   simp [parseRVD] at h; subst h; simp
@@ -655,9 +673,22 @@ theorem parseRVD_rvStr_le (c : Obj) {q : w64} (h : parseRVD (rvStr c.ResourceVer
 /-- **`RevsFrom` of a record without a minimum resource version** whose precondition string is empty or
 the cached object's (`genFrom`'s create, delete and update). -/
 theorem revsFrom_lit (f : w64) (c : Obj) (hasC : Bool) (x : Input) (hm : x.MinRV' = [])
-    (hp : x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC) :
-    RevsFrom f c hasC x :=
-  ⟨fun q hq => parseRVD_nil_le _ (hm ▸ hq), hp⟩
+    (hp : x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC)
+    (hl : x.PreRV'.length ≤ 8) : RevsFrom f c hasC x :=
+  ⟨fun q hq => parseRVD_nil_le _ (hm ▸ hq), hp, hl⟩
+
+/-- `rvStr`'s string is at most eight bytes. -/
+theorem rvStr_length (n : w64) : (rvStr n).length ≤ 8 := by
+  unfold rvStr; split <;> simp [rvBytes]
+
+/-- `withPre` keeps a precondition string of at most eight bytes. -/
+theorem withPreL_preLen (x : Input) (uid rv : Bool) (c : Obj) (hasC : Bool) (hl : x.PreRV'.length ≤ 8) :
+    (withPreL x uid rv c hasC).PreRV'.length ≤ 8 := by
+  unfold withPreL; split
+  · simp only []; split
+    · exact rvStr_length _
+    · exact hl
+  · exact hl
 
 /-- `floored` keeps a revision at most `B + 200` at most `max(floor, B) + 200` (I2: `genWatchFrom`). -/
 theorem flooredL_leB (r f : w64) (B : Nat) (hr : uint.nat r ≤ B + 200) :
