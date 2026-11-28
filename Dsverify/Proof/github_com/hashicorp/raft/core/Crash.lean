@@ -309,15 +309,33 @@ theorem latestOk_dur (rc0 : RCtx GF) (dn : DurNames) (lat : SnapLatest) :
     latestOk γ { rc0 with dur := dn } lat = latestOk γ rc0 lat := by
   rcases lat with _ | ⟨m, b⟩ <;> rfl
 
-/-- (R2) **Arming a generation** (at boot, before its WP): fresh crash-state names, the crash
-invariant (for the context `rc` with those names and the generation's store handles), the crash
-token for the crash wand, and the generation's initial resources: the main goroutine's views, the
-atomics' views, the `lastApplied` authority (at `0`, both halves), the compaction frontier's
-authority (at `X.c`), the main goroutine's half of the pending-install record (none) and its
-pending-write record (`pw`, none).
-(R2: a fancy update, for the invariant's allocation; was `|==>`.) -/
-theorem raft_arm {E : CoPset} (rc0 : RCtx GF) (X : SrvDur) :
-    srvVacant γ rc0 i X ⊢ |={E}=> ∃ dn : DurNames,
+/-- (hraft_robust R6) **Allocating a generation's crash-state names** (`durNamesOwn`), before its stores are
+booted (their window families name them). -/
+theorem durNames_alloc : ⊢ |==> ∃ dn : DurNames, durNamesOwn (GF := GF) dn := by
+  imod (ghostVar_alloc ((⟨0, [], 0, [], (0, 0), 0⟩ : SState), (none : Option TermPend), (none : Option DiscPend))) with ⟨%gsv, Hsv⟩
+  imod (ghostVar_alloc ((⟨∅, ∅⟩ : StableAbs), (W64 0))) with ⟨%gst, Hst⟩
+  imod (ghostVar_alloc (0 : Nat)) with ⟨%gtv, Htv⟩
+  imod (ghostVar_alloc (0 : Nat)) with ⟨%gcv, Hcv⟩
+  imod (mono_nat_own_alloc 0) with ⟨%gap, Hap, -⟩
+  imod (mono_nat_own_alloc 0) with ⟨%gcomp, Hcomp, -⟩
+  imod (ghostVar_alloc (none : Option (Nat × Nat × GoString))) with ⟨%gpend, Hpend⟩
+  imod (ghostVar_alloc ()) with ⟨%gtok, Htok⟩
+  imod (ghostVar_alloc (none : Option Pend)) with ⟨%gpw, Hpw⟩
+  imod (dghostVar_alloc (none : Option (LogAbs × SnapLatest))) with ⟨%gboot, Hboot⟩
+  imod (mono_nat_own_alloc 0) with ⟨%glat, Hla, -⟩
+  imodintro
+  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩
+  unfold durNamesOwn
+  dsimp only
+  iframe
+
+/-- (R2; hraft_robust R6: at names allocated before, `durNames_alloc`) **Arming a generation** (at boot, before
+its WP): the crash invariant (for the context `rc0` with the names `dn` and the generation's store handles), the
+crash token for the crash wand, and the generation's initial resources: the main goroutine's views, the atomics'
+views, the `lastApplied` authority (at `0`, both halves), the compaction frontier's authority (at `X.c`), the main
+goroutine's half of the pending-install record (none) and its pending-write record (`pw`, none). -/
+theorem raft_arm_at {E : CoPset} (rc0 : RCtx GF) (dn : DurNames) (X : SrvDur) :
+    srvVacant γ rc0 i X ∗ durNamesOwn dn ⊢ |={E}=>
       srvDurInvRaw γ { rc0 with dur := dn } i ∗ srvCrashTok { rc0 with dur := dn } ∗
       srvVP { rc0 with dur := dn } X.s X.tp X.dp ∗ stVS { rc0 with dur := dn } X.D X.A.staged ∗
       termV { rc0 with dur := dn } X.s.term ∗ cidxV { rc0 with dur := dn } X.s.cidx ∗
@@ -327,38 +345,36 @@ theorem raft_arm {E : CoPset} (rc0 : RCtx GF) (X : SrvDur) :
       ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
       ghostVar dn.pw 1 (none : Option Pend) ∗
       dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) := by
-  iintro Hv
+  iintro ⟨Hv, Hdn⟩
   unfold srvVacant
   icases Hv with ⟨Ho, Hdv, Hlc, Htc, Hcc, HL, HS, HSS, %Hp, Hlat, Htp, Hdp⟩
   obtain ⟨hlo, hlc, hvm, htd, hci, hstg, hpend, hdpl⟩ := Hp
-  imod (ghostVar_alloc (X.s, X.tp, X.dp)) with ⟨%gsv, Hsv⟩
-  imod (ghostVar_alloc (X.D, X.A.staged)) with ⟨%gst, Hst⟩
-  imod (ghostVar_alloc X.s.term) with ⟨%gtv, Htv⟩
-  imod (ghostVar_alloc X.s.cidx) with ⟨%gcv, Hcv⟩
-  imod (mono_nat_own_alloc 0) with ⟨%gap, Hap, -⟩
-  imod (mono_nat_own_alloc X.c) with ⟨%gcomp, Hcomp, -⟩
-  imod (ghostVar_alloc (none : Option (Nat × Nat × GoString))) with ⟨%gpend, Hpend⟩
-  imod (ghostVar_alloc ()) with ⟨%gtok, Htok⟩
-  imod (ghostVar_alloc (none : Option Pend)) with ⟨%gpw, Hpw⟩
-  imod (dghostVar_alloc (some (X.A, X.lat))) with ⟨%gboot, Hboot⟩
-  imod (mono_nat_own_alloc (latIdxD X.lat)) with ⟨%glat, Hla, -⟩
-  ihave ⟨Hsv1, Hsv2⟩ := (ghostVar_split_half gsv 1 (X.s, X.tp, X.dp)).1 $$ Hsv
-  ihave ⟨Hcomp1, Hcomp2⟩ := ((monoNatAuthOwn_fractional (GF := GF) gcomp X.c).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hcomp]
+  unfold durNamesOwn
+  icases Hdn with ⟨⟨%v1, Hsv⟩, ⟨%v2, Hst⟩, ⟨%v3, Htv⟩, ⟨%v4, Hcv⟩, Hap, Hcomp, Hpend, Htok, Hpw, ⟨%v5, Hboot⟩, Hla⟩
+  imod (ghostVar_update (X.s, X.tp, X.dp) dn.sv v1) $$ Hsv with Hsv
+  imod (ghostVar_update (X.D, X.A.staged) dn.st v2) $$ Hst with Hst
+  imod (ghostVar_update X.s.term dn.tv v3) $$ Htv with Htv
+  imod (ghostVar_update X.s.cidx dn.cv v4) $$ Hcv with Hcv
+  imod (mono_nat_own_update (γ := dn.comp) X.c (Nat.zero_le _)) $$ Hcomp with ⟨Hcomp, -⟩
+  imod (dghostVar_update (some (X.A, X.lat)) dn.boot v5) $$ Hboot with Hboot
+  imod (mono_nat_own_update (γ := dn.lat) (latIdxD X.lat) (Nat.zero_le _)) $$ Hla with ⟨Hla, -⟩
+  ihave ⟨Hsv1, Hsv2⟩ := (ghostVar_split_half dn.sv 1 (X.s, X.tp, X.dp)).1 $$ Hsv
+  ihave ⟨Hcomp1, Hcomp2⟩ := ((monoNatAuthOwn_fractional (GF := GF) dn.comp X.c).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hcomp]
   · rw [Qp.half_add_half]; iexact Hcomp
-  ihave ⟨Hst1, Hst2⟩ := (ghostVar_split_half gst 1 (X.D, X.A.staged)).1 $$ Hst
-  ihave ⟨Htv1, Htv2⟩ := (ghostVar_split_half gtv 1 X.s.term).1 $$ Htv
-  ihave ⟨Hcv1, Hcv2⟩ := (ghostVar_split_half gcv 1 X.s.cidx).1 $$ Hcv
-  ihave ⟨Hpend1, Hpend2⟩ := (ghostVar_split_half gpend 1 (none : Option (Nat × Nat × GoString))).1 $$ Hpend
+  ihave ⟨Hst1, Hst2⟩ := (ghostVar_split_half dn.st 1 (X.D, X.A.staged)).1 $$ Hst
+  ihave ⟨Htv1, Htv2⟩ := (ghostVar_split_half dn.tv 1 X.s.term).1 $$ Htv
+  ihave ⟨Hcv1, Hcv2⟩ := (ghostVar_split_half dn.cv 1 X.s.cidx).1 $$ Hcv
+  ihave ⟨Hpend1, Hpend2⟩ := (ghostVar_split_half dn.pend 1 (none : Option (Nat × Nat × GoString))).1 $$ Hpend
   icases dghostVar_split _ _ (.own (1 : Qp).half) (.own (1 : Qp).half) $$ [Hboot] with ⟨Hb1, Hb2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hboot
-  ihave ⟨Hap1, Hap2⟩ := ((monoNatAuthOwn_fractional (GF := GF) gap 0).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hap]
+  ihave ⟨Hap1, Hap2⟩ := ((monoNatAuthOwn_fractional (GF := GF) dn.applied 0).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hap]
   · rw [Qp.half_add_half]; iexact Hap
-  ihave ⟨Hlat, Hap2⟩ : latestDur γ { rc0 with dur := ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩ } i
-      X.lat none X.dp ∗ (monoNatAuthOwn gap (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) $$ [Hlat Hap2]
+  ihave ⟨Hlat, Hap2⟩ : latestDur γ { rc0 with dur := dn } i
+      X.lat none X.dp ∗ (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) $$ [Hlat Hap2]
   · unfold latestDurV latestDur
     icases Hlat with ⟨Hlok, Hbr⟩
-    ihave Hlok : latestOk γ { rc0 with dur := ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩ } X.lat $$ [Hlok]
-    · rw [latestOk_snapP γ rc0 { rc0 with dur := ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩ } X.lat rfl]; iexact Hlok
+    ihave Hlok : latestOk γ { rc0 with dur := dn } X.lat $$ [Hlok]
+    · rw [latestOk_snapP γ rc0 { rc0 with dur := dn } X.lat rfl]; iexact Hlok
     dsimp only
     iframe Hlok
     icases Hbr with (%hn | ⟨%m, %b, %hl, (⟨#Hdl, %hdn⟩ | ⟨#Hsf, %hdpd⟩)⟩)
@@ -374,8 +390,8 @@ theorem raft_arm {E : CoPset} (rc0 : RCtx GF) (X : SrvDur) :
         iright; iframe Hsf; isplitl []; · ipureintro; exact hdpd
         iexists 0; iframe Hap2; ipureintro; omega
       iright; ipureintro; obtain ⟨ℓ, h⟩ := hdpd; exact ⟨_, h⟩
-  imod (inv_alloc durN E iprop((∃ X' : SrvDur, durBody γ { rc0 with dur := ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩ } i X') ∨
-      crashed ∗ srvCrashTok { rc0 with dur := ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩ }))
+  imod (inv_alloc durN E iprop((∃ X' : SrvDur, durBody γ { rc0 with dur := dn } i X') ∨
+      crashed ∗ srvCrashTok { rc0 with dur := dn }))
     $$ [Ho Hdv Hlc Htc Hcc HL HS HSS Hlat Htp Hdp Hsv1 Hst1 Htv1 Hcv1 Hpend1 Hb1 Hcomp1 Hla] with #Hinv
   · inext
     ileft
@@ -393,11 +409,31 @@ theorem raft_arm {E : CoPset} (rc0 : RCtx GF) (X : SrvDur) :
     try (isplitl [Hb1]; · ileft; iexact Hb1)
     ipureintro; exact hdpl.2
   imodintro
-  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩
   unfold srvDurInvRaw srvCrashTok srvVP stVS termV cidxV
   dsimp only
   iframe
   iexact Hinv
+
+/-- (R2) **Arming a generation** (at boot, before its WP): fresh crash-state names (`durNames_alloc`), then
+`raft_arm_at`. (R2: a fancy update, for the invariant's allocation; was `|==>`.) -/
+theorem raft_arm {E : CoPset} (rc0 : RCtx GF) (X : SrvDur) :
+    srvVacant γ rc0 i X ⊢ |={E}=> ∃ dn : DurNames,
+      srvDurInvRaw γ { rc0 with dur := dn } i ∗ srvCrashTok { rc0 with dur := dn } ∗
+      srvVP { rc0 with dur := dn } X.s X.tp X.dp ∗ stVS { rc0 with dur := dn } X.D X.A.staged ∗
+      termV { rc0 with dur := dn } X.s.term ∗ cidxV { rc0 with dur := dn } X.s.cidx ∗
+      monoNatAuthOwn dn.applied (1 : Qp).half 0 ∗
+      (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
+      monoNatAuthOwn dn.comp (1 : Qp).half X.c ∗
+      ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
+      ghostVar dn.pw 1 (none : Option Pend) ∗
+      dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) := by
+  iintro Hv
+  imod durNames_alloc with ⟨%dn, Hdn⟩
+  imod (raft_arm_at γ i rc0 dn X) $$ [Hv Hdn] with H
+  · iframe
+  imodintro
+  iexists dn
+  iexact H
 
 /-- (R2) **The dead generation's crash state, without the stores' authorities**: gprot's halves, the
 couplings (with the dead stores' states `X.A`, `X.D`), `latestDur`, the pending steps' premises. -/
