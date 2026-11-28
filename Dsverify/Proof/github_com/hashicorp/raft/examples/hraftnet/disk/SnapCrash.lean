@@ -52,6 +52,26 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumptions]
 
+/-- An image's latest `lt` that represents `lat` matches it (`latMatch`), with the latest's servers. -/
+theorem latMatch_of_rep (lat : SnapLatest) (lt : SLat) :
+    latRep (GF := GF) lat lt ⊢ ∃ svs : List Server, ⌜latMatch lat lt svs⌝ ∗ latSrvs lat svs := by
+  rcases lat with _ | ⟨m, b⟩ <;> rcases lt with _ | ⟨sm, b'⟩ <;> simp only [latRep, latSrvs]
+  · iintro -
+    iexists []
+    isplit
+    · ipureintro; trivial
+    · itrivial
+  · iintro H; iexfalso; iexact H
+  · iintro H; iexfalso; iexact H
+  · iintro ⟨%hb, #Hmr⟩
+    subst hb
+    unfold metaRep cfgRep
+    icases Hmr with ⟨%hp, %svs, #Hs, %hsv⟩
+    iexists svs
+    iframe #
+    ipureintro
+    exact ⟨rfl, hp, hsv.symm⟩
+
 /-- An image's latest that represents `lat` holds it, with the latest's servers. -/
 theorem snapHolds_of_rep (lat : SnapLatest) (lt : SLat) (nid : w64) (hok : ltOk lt) :
     latRep (GF := GF) lat lt ⊢
