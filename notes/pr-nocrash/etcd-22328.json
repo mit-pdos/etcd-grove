@@ -1,0 +1,48 @@
+{
+ "pr": 22328,
+ "outcome": "proved-new-axioms",
+ "branch": "pr-nocrash/etcd-22328",
+ "fork_branch": "pr-22328-nocrash-goose-lean",
+ "start_utc": "2026-11-28T00:36:57Z",
+ "end_utc": "2026-11-28T02:07:30Z",
+ "vm_builds": 30,
+ "vm_build_seconds": 3913,
+ "lean_lines_added": 2414,
+ "lean_lines_removed": 1575,
+ "lean_files_changed": 54,
+ "go_conflicts": 1,
+ "theorem_axioms_unchanged": false,
+ "new_axioms": [
+  "balancer.Register.wp_proof",
+  "balancer.Get.wp_proof",
+  "slices.Equal.wp_proof"
+ ],
+ "axioms_rereviewed": [
+  "etcdResolver_grpc: still true (etcdResolverOwn pins balancerName=\"\", so Build parses the old round-robin config and state() adds no hint; new locking only)",
+  "Client.Close.wp_proof: still true (verified clients have no leaderTracker; the new donec wait breaks no invariant)",
+  "grpc.NewClient.wp_proof: unaffected (same dial options and target on the default path)",
+  "Perennial.go_etcd_io.etcd.client.v3.initFuncsOk: unchanged (logger.go init only; new imports' inits translated and proved)"
+ ],
+ "functions_reproved": [
+  "resolver.New",
+  "resolver.ManualResolver.SetEndpoints",
+  "resolver.ManualResolver.Close",
+  "Client.Endpoints (+endpointSnapshot)",
+  "Client.SetEndpoints",
+  "Client.dialSetupOpts",
+  "Client.dial",
+  "Client.dialWithBalancer",
+  "newClient",
+  "leader.init.0",
+  "roundrobin.init.0"
+ ],
+ "spec_changes": [
+  "Client.SetEndpoints: + current endpoints' contents, endpointGeneration, leaderTracker nil, premise (ceps0=eps -> eps0=eps); post a fresh slice",
+  "Client.dialSetupOpts/dial/dialWithBalancer: premise cfg.balancerName' = \"\" (dial: new arg bn = \"\")",
+  "resolver.ManualResolver.SetEndpoints: renamed, generation argument",
+  "clientCfgOk: + cfg.balancerName' = \"\"",
+  "etcdResolverOwn: + new fields and mutexes, balancerName = \"\"",
+  "clientEpPool: + endpointGeneration read-only"
+ ],
+ "summary": "etcd_safe_nocrash re-proved over etcd-io/etcd#22328 (leader-aware balancer, off by default). Fork: one conflict (dial's target: fork's clientTargetSeq kept with the PR's Endpoints() snapshot). Translation needed the grpc model to gain balancer/roundrobin and endpointsharding stubs, and tomls for the new leader package (its blank interface checks [[skip]]ped). Re-proved: resolver New/SetEndpoints/Close (renamed ManualResolver, new mutexes and fields), Client.Endpoints (endpointSnapshot), SetEndpoints, dialSetupOpts, dial, dialWithBalancer, newClient, and the leader/roundrobin package inits. Internal specs gained the premise balancerName = \"\" (clientCfgOk discharged by the callers' literal Configs without edits). Three new trust-boundary axioms outside etcd: grpc balancer.Register, balancer.Get(round_robin) non-nil, slices.Equal. Existing axioms etcdResolver_grpc and Client.Close re-reviewed: still true. Full lake build green, statement and TopLevelDefs unchanged, collection check passes with the three axioms added. No PR bug found."
+}
