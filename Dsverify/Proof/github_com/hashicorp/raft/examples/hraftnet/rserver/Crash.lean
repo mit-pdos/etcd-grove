@@ -188,20 +188,20 @@ variable [disk_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumption
 
 /-! ## Pure facts of the durable phase after a crash -/
 
-theorem n0_unmarked {sn : DurFs.DurSt} {vn : Option GoString} (h : unmarked sn)
-    (hv : vn = sn.cur ∨ sn.alt = some vn) : n0Of vn = none := by
+theorem n0_unmarked {ns : Nat} {sn : DurFs.DurSt} {vn : Option GoString} (h : unmarked ns sn)
+    (hv : vn = sn.cur ∨ sn.alt = some vn) : n0Of ns vn = none := by
   rcases hv with rfl | hv
   · exact h.1
   · exact h.2 _ hv
 
-theorem n0_marked {sn : DurFs.DurSt} {vn : Option GoString} {n : Nat} (h : markedAt sn n)
-    (hv : vn = sn.cur ∨ sn.alt = some vn) : n0Of vn = some n := by
+theorem n0_marked {ns : Nat} {sn : DurFs.DurSt} {vn : Option GoString} {n : Nat} (h : markedAt ns sn n)
+    (hv : vn = sn.cur ∨ sn.alt = some vn) : n0Of ns vn = some n := by
   rcases hv with rfl | hv
   · exact h.1
   · rw [h.2] at hv; cases hv
 
-theorem n0_marking {sn : DurFs.DurSt} {vn : Option GoString} {n : Nat} (h : marking sn n)
-    (hv : vn = sn.cur ∨ sn.alt = some vn) : n0Of vn = some n ∨ n0Of vn = none := by
+theorem n0_marking {ns : Nat} {sn : DurFs.DurSt} {vn : Option GoString} {n : Nat} (h : marking ns sn n)
+    (hv : vn = sn.cur ∨ sn.alt = some vn) : n0Of ns vn = some n ∨ n0Of ns vn = none := by
   rcases hv with rfl | hv
   · exact Or.inl h.1
   · exact Or.inr (h.2 _ hv)
