@@ -488,3 +488,18 @@ def walDanglingValid (cl : Cluster) (Hs : WalHist) : IProp GF :=
 - (3) 0.5 session, plus a full build and tcb.
 
 The trusted text in (b) can be confirmed first, independently: it is about 15 lines.
+
+### Build and handoff (R3-7 stopped at the coordinator's context stop)
+
+- **Targeted build** on fk-lean2 of `752908e053` (the Lean of item 2): `etcdserver.NewServerR`, `StopShutdown`, `raftNode__onStop`,
+  `InvWalCrashSteps`, `RnNewStorage`, `storage.WalRecsH` and their cones: **green** (exit 0, 246 s; log
+  `/shared/tmp/r3-7-b3.log`). **No full build and no tcb run** (the coordinator stopped the session first).
+- Handoff:
+  1. Run the full build (all default targets) on fk-lean2 (`wt/row3-integ/2026-11-28`), then `/shared/tmp/r3-4/rtcb.sh`.
+     Expect the one `sorry wal.restartOk_startRK`, now item 3's only. Baselines stay held.
+  2. Untouched modules that might break: anything else that unfolds `rnWalClosedW` or calls `walClose_spec`
+     (grep found none) or `walFilesC_crash`/`walHistH_crash` (no proof callers).
+  3. Item 3 waits on coordinator-E's answer to the "Item 3 design" text (b). The post is
+     `/shared/tmp/r3-4/post.md` (updated, not posted).
+  4. `/shared/tmp/r3-5/base-wt` is still kept. The vocabulary lists in the post do not yet include item 2:
+     no new names, and `walFilesC`'s text changes.
