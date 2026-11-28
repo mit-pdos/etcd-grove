@@ -25,9 +25,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-theorem backend.batchTx.UnsafeForEach.wp_proofM (md : BMode hlc GF)
+theorem backend.batchTx.UnsafeForEach.wp_proof
     (hfe : backend.unsafeForEach.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.UnsafeForEach.specM (GF := GF) (hG := hG) md := by
+    backend.batchTx.UnsafeForEach.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b t st bk bi fn I E
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, HI, #Hf⟩
   unfold btW
@@ -46,13 +46,6 @@ theorem backend.batchTx.UnsafeForEach.wp_proofM (md : BMode hlc GF)
   iexists G
   iunfold ownWTxG
   iexact Hwtx
-
-/-- The plain instance (G1). -/
-theorem backend.batchTx.UnsafeForEach.wp_proof
-    (hfe : backend.unsafeForEach.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.UnsafeForEach.spec (GF := GF) (hG := hG) := by
-  have h := backend.batchTx.UnsafeForEach.wp_proofM (GF := GF) (hG := hG) .plain hfe
-  simpa only [backend.batchTx.UnsafeForEach.specM, backend.batchTx.UnsafeForEach.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

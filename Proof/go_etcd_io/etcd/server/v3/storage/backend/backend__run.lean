@@ -31,19 +31,19 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
-theorem backend.backend.run.wp_proofM (md : BMode HasLC.hasLC GF)
-    (hSP : backend.batchTx.safePending.specM (GF := GF) (hG := hG) md)
-    (hlock : backend.batchTx.lock.specM (GF := GF) (hG := hG) md)
-    (hC : backend.batchTxBuffered.commit.specM (GF := GF) (hG := hG) md)
-    (hBU : backend.batchTx.Unlock.specM (GF := GF) (hG := hG) md)
-    (hCS : backend.batchTxBuffered.CommitAndStop.specM (GF := GF) (hG := hG) md) :
-    backend.backend.run.specM (GF := GF) (hG := hG) md := by
-  intro γ P W Pk b sc dc γsc γdc u d
+theorem backend.backend.run.wp_proof
+    (hSP : backend.batchTx.safePending.spec (GF := GF) (hG := hG))
+    (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG))
+    (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
+    (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG))
+    (hCS : backend.batchTxBuffered.CommitAndStop.spec (GF := GF) (hG := hG)) :
+    backend.backend.run.spec (GF := GF) (hG := hG) := by
+  intro γ P W Pk b sc dc γsc γdc u d tg
   wp_start as ⟨#Hb, #Hsc, #Hbi, Hdcp, Hrt, Hq, Hus⟩
   icases isBackend_b γ P W Pk b $$ Hb with
     ⟨%t, %rt, %db, %lg, #Ht, #Hrt, #Hlg, #Hlgn, #Hmi, #Hbe, #Hm, #Hrg, #Hmug, #Hisdb, #Hci, %HP⟩
   unfold isStopChansAtM
-  icases Hsc with ⟨#Hscf, #Hdcf, #Hscb, #Hdcb, #Hinv⟩
+  icases Hsc with ⟨#Hscf, #Hdcf, #Hscb, #Hdcb, #Hinv, #Htg0⟩
   ihave #Hscc := ownBroadcastChan_is_chan _ _ _ _ $$ Hscb
   wp_apply wp_with_defer as %defer defer
   try wp_auto
@@ -163,19 +163,23 @@ theorem backend.backend.run.wp_proofM (md : BMode HasLC.hasLC GF)
     -- (2026-11-04, R2b-3d stage 3) `Close`'s caller's request, served by the stop's commit
     iunfold stopReq at Hrq
     icases Hrq with ⟨%X, %Y, HX, #Hreq, Hrq⟩
-    wp_apply (hCS γ P W Pk b t X Y) $$ [$Hhalf $Hq $HX] as ⟨#Hbs, Hout, HY, Htok⟩
+    wp_apply (hCS γ P W Pk b t X Y) $$ [$Hhalf $Hq $HX] as ⟨#Hbs, ⟨%tg', #Htg', Hout⟩, HY, Htok⟩
     · iframe #
+    -- (G1 (β)) the stop's tag is the stop channels'
+    ihave %Htgeq := bModeTag_agree γ tg' tg $$ [Htg' Htg0]
+    · iframe #
+    subst tg'
     wp_for_post
     wp_apply (_root_.Perennial.time.Timer.wp_Stop tm) $$ [] as %bb -
     · ileft; iexists tch, γt; iexact Htm
     -- (2026-11-04, R2b-3c) the stop's escrow, with bbolt's database, announced by `donec`
-    imod inv_alloc (bN.@"dbesc") ⊤ iprop((bDBOutM γ P W Pk md ∗
+    imod inv_alloc (bN.@"dbesc") ⊤ iprop((bDBOutM γ P W Pk tg ∗
         ∃ Y : IProp GF, savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y ∗ Y) ∨
       ghostVar γ.cls (1 : Qp).half ()) $$ [Hout Hrq HY]
       with #Hesc
     · inext; ileft; iframe Hout; iexists Y; iframe Hrq HY
     wp_apply (wp_broadcast_chan_close (ty := go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))
-      dc γdc (bDoneEscM γ P W Pk md)) $$ [$Hdcp] as -
+      dc γdc (bDoneEscM γ P W Pk tg)) $$ [$Hdcp] as -
     · imodintro
       iunfold bDoneEscM
       iunfold bDoneEscX
@@ -184,27 +188,6 @@ theorem backend.backend.run.wp_proofM (md : BMode HasLC.hasLC GF)
     iexact Htok
   · iapply BigAndL.bigAndL_nil.2
     itrivial
-
-/-- The plain instance (G1). -/
-theorem backend.backend.run.wp_proof
-    (hSP : backend.batchTx.safePending.spec (GF := GF) (hG := hG))
-    (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG))
-    (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
-    (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG))
-    (hCS : backend.batchTxBuffered.CommitAndStop.spec (GF := GF) (hG := hG)) :
-    backend.backend.run.spec (GF := GF) (hG := hG) := by
-  have hSP' : backend.batchTx.safePending.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTx.safePending.specM, backend.batchTx.safePending.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hSP
-  have hlock' : backend.batchTx.lock.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTx.lock.specM, backend.batchTx.lock.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hlock
-  have hC' : backend.batchTxBuffered.commit.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTxBuffered.commit.specM, backend.batchTxBuffered.commit.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hC
-  have hBU' : backend.batchTx.Unlock.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTx.Unlock.specM, backend.batchTx.Unlock.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hBU
-  have hCS' : backend.batchTxBuffered.CommitAndStop.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTxBuffered.CommitAndStop.specM, backend.batchTxBuffered.CommitAndStop.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hCS
-  have h : backend.backend.run.specM (GF := GF) (hG := hG) .plain := backend.backend.run.wp_proofM (GF := GF) (hG := hG) .plain hSP' hlock' hC' hBU' hCS'
-  simpa only [backend.backend.run.specM, backend.backend.run.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG, isStopChansAtM, isStopChansAt, bDoneEscM, bDoneEsc] using h
 
 end proof
 

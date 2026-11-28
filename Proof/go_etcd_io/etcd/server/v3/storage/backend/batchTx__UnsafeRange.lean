@@ -89,7 +89,7 @@ private theorem bbolt.kvGlue_Bucket__Cursor_kvw (h : ∀ [ExtSemantics Fs.fsExt]
     · ipureintro; exact hm
     iapply HΦ; iframe
 
-theorem backend.batchTx.UnsafeRange.wp_proofM (md : BMode hlc GF)
+theorem backend.batchTx.UnsafeRange.wp_proof
     (hBucket : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
     (hStringer : zap.Stringer.spec (GF := GF) (hG := hG))
@@ -98,7 +98,7 @@ theorem backend.batchTx.UnsafeRange.wp_proofM (md : BMode hlc GF)
     (hCursor : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Bucket.Cursor.spec (GF := GF) (hG := hG))
     (hRange : backend.unsafeRange.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.UnsafeRange.specM (GF := GF) (hG := hG) md := by
+    backend.batchTx.UnsafeRange.spec (GF := GF) (hG := hG) := by
   replace hBucket := bbolt.kvGlue_Tx__Bucket_kvw hBucket
   replace hCursor := bbolt.kvGlue_Bucket__Cursor_kvw hCursor
   intro γ P W Pk b t st bk bi key endKey kb eb dk de limit
@@ -144,20 +144,6 @@ theorem backend.batchTx.UnsafeRange.wp_proofM (md : BMode hlc GF)
   iexists G
   iunfold ownWTxG
   iexact Hwtx
-
-/-- The plain instance (G1). -/
-theorem backend.batchTx.UnsafeRange.wp_proof
-    (hBucket : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
-    (hStringer : zap.Stringer.spec (GF := GF) (hG := hG))
-    (hStack : zap.Stack.spec (GF := GF) (hG := hG))
-    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
-    (hCursor : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Bucket.Cursor.spec (GF := GF) (hG := hG))
-    (hRange : backend.unsafeRange.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.UnsafeRange.spec (GF := GF) (hG := hG) := by
-  have h := backend.batchTx.UnsafeRange.wp_proofM (GF := GF) (hG := hG) .plain hBucket hStringer hStack hFatal hCursor hRange
-  simpa only [backend.batchTx.UnsafeRange.specM, backend.batchTx.UnsafeRange.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

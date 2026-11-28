@@ -25,8 +25,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
-theorem backend.batchTx.lock.wp_proofM (md : BMode hlc GF) :
-    backend.batchTx.lock.specM (GF := GF) (hG := hG) md := by
+theorem backend.batchTx.lock.wp_proof :
+    backend.batchTx.lock.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b t qo
   wp_start as ⟨#Hb, #Ht, Ho⟩
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
@@ -53,12 +53,6 @@ theorem backend.batchTx.lock.wp_proofM (md : BMode hlc GF) :
   · unfold bStopped
     icombine Ho Hs gives %H
     exact absurd H.2 (by decide)
-
-/-- The plain instance (G1). -/
-theorem backend.batchTx.lock.wp_proof :
-    backend.batchTx.lock.spec (GF := GF) (hG := hG) := by
-  have h := backend.batchTx.lock.wp_proofM (GF := GF) (hG := hG) .plain
-  simpa only [backend.batchTx.lock.specM, backend.batchTx.lock.spec, stopOutM, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

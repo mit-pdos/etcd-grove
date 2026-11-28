@@ -26,9 +26,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-theorem backend.readTx.UnsafeRange.wp_proofM (md : BMode hlc GF)
+theorem backend.readTx.UnsafeRange.wp_proof
     (hbase : backend.baseReadTx.UnsafeRange.spec (GF := GF) (hG := hG)) :
-    backend.readTx.UnsafeRange.specM (GF := GF) (hG := hG) md := by
+    backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b rt rtx rv p bk bi key endKey kb eb dk de limit Hnil Hsafe Hhas
   wp_start as ⟨#Hb, #Hrt, Hh, #Hbk, Hk, He⟩
   unfold rtHeldF
@@ -81,13 +81,6 @@ theorem backend.readTx.UnsafeRange.wp_proofM (md : BMode hlc GF)
   iframe; iframe #
   ipureintro; exact ⟨⟨Hok', Hfacts⟩, trivial, Hnn⟩
 
-
-/-- The plain instance (G1). -/
-theorem backend.readTx.UnsafeRange.wp_proof
-    (hbase : backend.baseReadTx.UnsafeRange.spec (GF := GF) (hG := hG)) :
-    backend.readTx.UnsafeRange.spec (GF := GF) (hG := hG) := by
-  have h := backend.readTx.UnsafeRange.wp_proofM (GF := GF) (hG := hG) .plain hbase
-  simpa only [backend.readTx.UnsafeRange.specM, backend.readTx.UnsafeRange.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

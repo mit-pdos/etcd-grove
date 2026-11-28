@@ -25,8 +25,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
-theorem backend.batchTx.Unlock.wp_proofM (md : BMode hlc GF) :
-    backend.batchTx.Unlock.specM (GF := GF) (hG := hG) md := by
+theorem backend.batchTx.Unlock.wp_proof :
+    backend.batchTx.Unlock.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b t
   wp_start as ⟨#Hb, #Ht, Hown, Hfree⟩
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
@@ -68,12 +68,6 @@ theorem backend.batchTx.Unlock.wp_proofM (md : BMode hlc GF) :
       iexact Hbs
     iapply HΦ
     itrivial
-
-/-- The plain instance (G1). -/
-theorem backend.batchTx.Unlock.wp_proof :
-    backend.batchTx.Unlock.spec (GF := GF) (hG := hG) := by
-  have h := backend.batchTx.Unlock.wp_proofM (GF := GF) (hG := hG) .plain
-  simpa only [backend.batchTx.Unlock.specM, backend.batchTx.Unlock.spec, stopOutM, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

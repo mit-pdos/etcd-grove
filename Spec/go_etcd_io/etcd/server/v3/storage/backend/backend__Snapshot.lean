@@ -69,24 +69,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-/-- (G1, 2026-11-28: generic in the backend's mode `md`; `spec` is its plain text.) `b.Snapshot()`: a snapshot of bbolt's committed data `D`, read as the caller's observation `Q`
-says of every commit (see the file header); the caller's `threadTok` held until `snapshot.Close`. -/
-abbrev backend.backend.Snapshot.specM (md : BMode HasLC.hasLC GF) : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 29)] (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (qo : Qp)
-    (R : IProp GF)
-    (Q : VData → GMap (GoString × GoString) GoString → GMap GoString BktData → FkVals → Prop),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      isBackend γ P W Pk b md ∗ bOpen γ qo ∗ wbTok γ ∗ threadTok ∗ rdTok γ P b ∗ R ∗
-      □ (∀ (vd : VData) (d : GMap (GoString × GoString) GoString) (r : GMap GoString BktData)
-          (v : FkVals),
-        ∀ X : VData,
-        R -∗ W -∗ Pk -∗ viewAtD γ P vd X -∗ dlsOwn γ X -∗ hkOwn γ d -∗ rbOwn γ r -∗ fkdOwn γ v -∗
-          ⌜Q vd d r v⌝) }}
-    (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"Snapshot")) (Val #()))
-  {{ (sp : Loc) (D : Data), RET #(interface.mkOk (go.GoType.PointerType snapshot.ty) #sp);
-      snapOpen sp D ∗ bOpen γ qo ∗ rdTok γ P b ∗ R ∗ fkRd γ P (D, ⟨∅, W64 0⟩) ∗
-      ⌜Q (sData P D) (hkData P D) (rbData P D) (fkVals D)⌝ }}
-
 /-- `b.Snapshot()`: a snapshot of bbolt's committed data `D`, read as the caller's observation `Q`
 says of every commit (see the file header); the caller's `threadTok` held until `snapshot.Close`. -/
 abbrev backend.backend.Snapshot.spec : Prop :=

@@ -291,8 +291,8 @@ private theorem bbolt.snapGlue_TxSizeRo (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
     iapply HΦ; iexact Hl
 
 /-- `b.Snapshot()`: see the file header. -/
-theorem backend.backend.Snapshot.wp_proofM (md : BMode HasLC.hasLC GF)
-    (hCommit : backend.batchTxBuffered.Commit.specCntM (GF := GF) (hG := hG) md)
+theorem backend.backend.Snapshot.wp_proof
+    (hCommit : backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG))
     (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.DB.Begin.spec (GF := GF) (hG := hG))
     (hError : zap.Error.spec (GF := GF) (hG := hG))
@@ -309,8 +309,7 @@ theorem backend.backend.Snapshot.wp_proofM (md : BMode HasLC.hasLC GF)
     (hString : zap.String.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
-    backend.backend.Snapshot.specM (GF := GF) (hG := hG) md := by
-  replace hBegin := bbolt.snapGlue_DBBeginM hBegin md
+    backend.backend.Snapshot.spec (GF := GF) (hG := hG) := by
   replace hSize := bbolt.snapGlue_TxSizeRo hSize
   intro hTB γ P W Pk b qo R Q
   wp_start as ⟨#Hb, Hopen, Hwb, Htok, Hrd, HR, #Hwand⟩
@@ -319,7 +318,8 @@ theorem backend.backend.Snapshot.wp_proofM (md : BMode HasLC.hasLC GF)
   ihave #Hw : obsWand γ P W Pk R Q $$ []
   · unfold obsWand; iexact Hwand
   iclear Hwand
-  icases isBackend_cmtInvM γ P W Pk b $$ Hb with ⟨#Hcmt, %path, %hns⟩
+  icases isBackend_cmtInvE γ P W Pk b $$ Hb with ⟨⟨%md, #Hcmt, #Htag⟩, %path, %hns⟩
+  replace hBegin := bbolt.snapGlue_DBBeginM hBegin md
   ihave #Hb' := Hb
   iunfold isBackend at Hb'
   iunfold isBackendX at Hb'
@@ -505,32 +505,6 @@ theorem backend.backend.Snapshot.wp_proofM (md : BMode HasLC.hasLC GF)
     iexists path'
     iexact HdbAt
   ipureintro; exact HQ
-
-/-- The plain instance (G1). -/
-theorem backend.backend.Snapshot.wp_proof
-    (hCommit : backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG))
-    (hBegin : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.DB.Begin.spec (GF := GF) (hG := hG))
-    (hError : zap.Error.spec (GF := GF) (hG := hG))
-    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
-    (hSize : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Size.spec (GF := GF) (hG := hG))
-    (hNow : _root_.Perennial.time.Now.spec (GF := GF) (hG := hG))
-    (hNewTicker : _root_.Perennial.time.NewTicker.spec (GF := GF) (hG := hG))
-    (hStop : _root_.Perennial.time.Ticker.Stop.spec (GF := GF) (hG := hG))
-    (hSince : _root_.Perennial.time.Since.spec (GF := GF) (hG := hG))
-    (hDuration : zap.Duration.spec (GF := GF) (hG := hG))
-    (hInt64 : zap.Int64.spec (GF := GF) (hG := hG))
-    (hBytes : go_humanize.Bytes.spec (GF := GF) (hG := hG))
-    (hString : zap.String.spec (GF := GF) (hG := hG))
-    (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
-    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG)) :
-    backend.backend.Snapshot.spec (GF := GF) (hG := hG) := by
-  intro _
-  have hCommit' : backend.batchTxBuffered.Commit.specCntM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTxBuffered.Commit.specCntM, backend.batchTxBuffered.Commit.specCnt] using hCommit
-  have h := backend.backend.Snapshot.wp_proofM (GF := GF) (hG := hG) .plain hCommit' hBegin hError hFatal hSize hNow hNewTicker hStop hSince hDuration hInt64 hBytes hString hWarn hSeconds
-  simpa only [stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

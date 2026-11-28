@@ -26,9 +26,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions]
 
-theorem backend.batchTx.UnsafePut.wp_proofM (md : BMode hlc GF)
-    (hup : backend.batchTx.unsafePut.specM (GF := GF) (hG := hG) md) :
-    backend.batchTx.UnsafePut.specM (GF := GF) (hG := hG) md := by
+theorem backend.batchTx.UnsafePut.wp_proof
+    (hup : backend.batchTx.unsafePut.spec (GF := GF) (hG := hG)) :
+    backend.batchTx.UnsafePut.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b t st bk bi key value kb vb dk Hk0 Hk1
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk, Hkey, #Hval⟩
   wp_auto
@@ -37,15 +37,6 @@ theorem backend.batchTx.UnsafePut.wp_proofM (md : BMode hlc GF)
   iapply HΦ
   iframe
   try (ipureintro; exact Hkv)
-
-/-- The plain instance (G1). -/
-theorem backend.batchTx.UnsafePut.wp_proof
-    (hup : backend.batchTx.unsafePut.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.UnsafePut.spec (GF := GF) (hG := hG) := by
-  have hup' : backend.batchTx.unsafePut.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTx.unsafePut.specM, backend.batchTx.unsafePut.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hup
-  have h := backend.batchTx.UnsafePut.wp_proofM (GF := GF) (hG := hG) .plain hup'
-  simpa only [backend.batchTx.UnsafePut.specM, backend.batchTx.UnsafePut.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

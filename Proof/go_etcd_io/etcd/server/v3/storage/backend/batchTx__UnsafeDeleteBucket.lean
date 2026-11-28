@@ -69,13 +69,13 @@ private theorem bbolt.kvGlue_Tx__DeleteBucket_kv (h : ∀ [ExtSemantics Fs.fsExt
     · iright; iright; isplitr; · ipureintro; exact Hr
       iexact Hl
 
-theorem backend.batchTx.UnsafeDeleteBucket.wp_proofM (md : BMode hlc GF)
+theorem backend.batchTx.UnsafeDeleteBucket.wp_proof
     (hDelBkt : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.DeleteBucket.spec (GF := GF) (hG := hG))
     (hStringer : zap.Stringer.spec (GF := GF) (hG := hG))
     (hError : zap.Error.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.UnsafeDeleteBucket.specM (GF := GF) (hG := hG) md := by
+    backend.batchTx.UnsafeDeleteBucket.spec (GF := GF) (hG := hG) := by
   replace hDelBkt := bbolt.kvGlue_Tx__DeleteBucket_kv hDelBkt
   intro γ P W Pk b t st bk bi Hne
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk⟩
@@ -121,17 +121,6 @@ theorem backend.batchTx.UnsafeDeleteBucket.wp_proofM (md : BMode hlc GF)
     iframe
     iexists (fun x => if x = bi.name then G bi.name + 1 else G x)
     iframe
-
-/-- The plain instance (G1). -/
-theorem backend.batchTx.UnsafeDeleteBucket.wp_proof
-    (hDelBkt : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.DeleteBucket.spec (GF := GF) (hG := hG))
-    (hStringer : zap.Stringer.spec (GF := GF) (hG := hG))
-    (hError : zap.Error.spec (GF := GF) (hG := hG))
-    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.UnsafeDeleteBucket.spec (GF := GF) (hG := hG) := by
-  have h := backend.batchTx.UnsafeDeleteBucket.wp_proofM (GF := GF) (hG := hG) .plain hDelBkt hStringer hError hFatal
-  simpa only [backend.batchTx.UnsafeDeleteBucket.specM, backend.batchTx.UnsafeDeleteBucket.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

@@ -26,9 +26,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions]
 
-theorem backend.batchTxBuffered.UnsafeDelete.wp_proofM (md : BMode hlc GF)
-    (hBT : backend.batchTx.UnsafeDelete.specM (GF := GF) (hG := hG) md) :
-    backend.batchTxBuffered.UnsafeDelete.specM (GF := GF) (hG := hG) md := by
+theorem backend.batchTxBuffered.UnsafeDelete.wp_proof
+    (hBT : backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG)) :
+    backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b t st bk bi key kb dk own Hhas Hp Hhk Hfk Hsb c k Hkc
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, Hkey, Hrbp, Hdlp⟩
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
@@ -74,15 +74,6 @@ theorem backend.batchTxBuffered.UnsafeDelete.wp_proofM (md : BMode hlc GF)
     iframe #
   · ipureintro
     exact sessWf_del Hwf Hp
-
-/-- The plain instance (G1). -/
-theorem backend.batchTxBuffered.UnsafeDelete.wp_proof
-    (hBT : backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG)) :
-    backend.batchTxBuffered.UnsafeDelete.spec (GF := GF) (hG := hG) := by
-  have hBT' : backend.batchTx.UnsafeDelete.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTx.UnsafeDelete.specM, backend.batchTx.UnsafeDelete.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hBT
-  have h := backend.batchTxBuffered.UnsafeDelete.wp_proofM (GF := GF) (hG := hG) .plain hBT'
-  simpa only [backend.batchTxBuffered.UnsafeDelete.specM, backend.batchTxBuffered.UnsafeDelete.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

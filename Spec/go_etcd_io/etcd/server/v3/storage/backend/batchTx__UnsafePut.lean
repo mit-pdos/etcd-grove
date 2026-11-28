@@ -22,14 +22,6 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-/-- (G1, 2026-11-28: generic in the backend's mode `md`; `spec` is its plain text.) `t.UnsafePut(bucket, key, value)` on the writer (`unsafePut` with `seq = false`). -/
-abbrev backend.batchTx.UnsafePut.specM (md : BMode hlc GF) : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo) (key value : GoSlice) (kb vb : GoString) (dk : DFrac),
-  0 < kb.length → kb.length ≤ maxKeySize →
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b md ∗ bF go!"batchTx" b ↦□ t ∗ btW γ t st ∗ isBucket bk bi ∗ key ↦*{dk} kb ∗ value ↦*□ vb }}
-    (App (App (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"UnsafePut")) (Val #bk)) (Val #key)) (Val #value))
-  {{ RET #(); ⌜kb.length + vb.length ≤ bbolt.bboltEntryMax⌝ ∗ btW γ t (st.put bi kb vb false) ∗ key ↦*{dk} kb }}
-
 /-- `t.UnsafePut(bucket, key, value)` on the writer (`unsafePut` with `seq = false`). -/
 abbrev backend.batchTx.UnsafePut.spec : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Loc) (st : BSess) (bk : GoInterface) (bi : BucketInfo) (key value : GoSlice) (kb vb : GoString) (dk : DFrac),

@@ -554,7 +554,8 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     srSlot b ⊢
     |={⊤}=> ∃ γ : BNames, ⌜γ.db = γd⌝ ∗ bFile γ path ∗ newPostK γ P W Pk K b D ∗
       isStopChansAt γ P (W γ) (Pk γ) b sc dc γsc γdc ∗ ownBroadcastChan dc γdc (bDoneEsc γ P (W γ) (Pk γ)) .Pending ∗ runTok γ ∗
-      dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half 0 := by
+      dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half 0 ∗
+      bModeTag γ none := by
   iintro ⟨#Hvoff, #Hhk, Hmk, #Ht, #Hrt, #Hlim, #Hlg, #Hzl, #Hh, #Hbe, #Htm, #Hsc, #Hdc, #Hmi, #Hmug, Hmus, Hbmus,
     #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hhalf, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive,
     Hrwg, Hwg, Hrb1, Hrb2, Hm, Hcm, Hcmm, Htmz, Hcmu, Hcbuf, Hcver, #Hscc, Hsco,
@@ -811,7 +812,15 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     iframe #
     isplitr
     · ipureintro; exact hP
-    unfold cmtInv; iexact Hcmt
+    -- (G1 (β)) the plain mode, its commit invariant and its tag
+    iexists (BMode.plain : BMode _ GF)
+    isplitr
+    · unfold cmtInvM cmtInv; iexact Hcmt
+    unfold bModeTag BMode.tagOf
+    iexists gregm, gregc, gtag
+    isplitl []
+    · iexact Hgtxb
+    iexact Hgtag
   ihave #Hb : isBackend γ P (W γ) (Pk γ) b $$ []
   · iapply isBackend_of_hooks γ P (W γ) (Pk γ) b h
     iframe #
@@ -880,6 +889,10 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     iframe Hsr Htoks
   unfold runTok
   iframe Hstop Hdcp Hstk Hopnr Husedr
+  -- (G1 (β)) the tag: plain
+  unfold bModeTag
+  iexists gregm, gregc, gtag
+  iframe Hgtxb Hgtag
 
 end alloc2
 

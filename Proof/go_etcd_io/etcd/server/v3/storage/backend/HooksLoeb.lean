@@ -50,8 +50,8 @@ def isBackendNH (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (h : GoI
     isDB db γ.db ∗ ⌜P.Wf⌝ ∗ (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
     -- (sweep repairs 1, B4) `ETCD_VERIFY` off
     ⌜EtcdVerifyOff⌝ ∗
-    -- (backend-snapshot B1) the commit invariant
-    cmtInv γ P W Pk)
+    -- (backend-snapshot B1) the commit invariant; (G1 (β)) in the backend's mode, with its tag
+    (∃ md : BMode hlc GF, cmtInvM γ P W Pk md ∗ bModeTag γ md.tagOf))
 
 instance isBackendNH_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
     (h : GoInterface) : Persistent (isBackendNH γ P W Pk b h) := by
@@ -72,7 +72,6 @@ theorem isBackend_of_hooks (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Lo
   ihave #Hs := Hhs $$ IH %t Ht
   iunfold isBackend
   iunfold isBackendX
-  isimp only [cmtInvM]
   iintro !>
   iexists t, rt, tm, db, lg, h
   iframe #

@@ -69,13 +69,13 @@ private theorem bbolt.kvGlue_Tx__CreateBucketIfNotExists_kv (h : ∀ [ExtSemanti
       iexact Hl
     · iexact Hb
 
-theorem backend.batchTx.UnsafeCreateBucket.wp_proofM (md : BMode hlc GF)
+theorem backend.batchTx.UnsafeCreateBucket.wp_proof
     (hCreate : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.CreateBucketIfNotExists.spec (GF := GF) (hG := hG))
     (hStringer : zap.Stringer.spec (GF := GF) (hG := hG))
     (hError : zap.Error.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.UnsafeCreateBucket.specM (GF := GF) (hG := hG) md := by
+    backend.batchTx.UnsafeCreateBucket.spec (GF := GF) (hG := hG) := by
   replace hCreate := bbolt.kvGlue_Tx__CreateBucketIfNotExists_kv hCreate
   intro γ P W Pk b t st bk bi Hn0 Hn1
   wp_start as ⟨#Hb, #Ht, Hw, #Hbk⟩
@@ -97,17 +97,6 @@ theorem backend.batchTx.UnsafeCreateBucket.wp_proofM (md : BMode hlc GF)
   iframe
   iexists G
   iframe
-
-/-- The plain instance (G1). -/
-theorem backend.batchTx.UnsafeCreateBucket.wp_proof
-    (hCreate : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.CreateBucketIfNotExists.spec (GF := GF) (hG := hG))
-    (hStringer : zap.Stringer.spec (GF := GF) (hG := hG))
-    (hError : zap.Error.spec (GF := GF) (hG := hG))
-    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.UnsafeCreateBucket.spec (GF := GF) (hG := hG) := by
-  have h := backend.batchTx.UnsafeCreateBucket.wp_proofM (GF := GF) (hG := hG) .plain hCreate hStringer hError hFatal
-  simpa only [backend.batchTx.UnsafeCreateBucket.specM, backend.batchTx.UnsafeCreateBucket.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

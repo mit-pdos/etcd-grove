@@ -97,12 +97,12 @@ instance bDoneEsc_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) :
     Persistent (bDoneEsc (GF := GF) γ P W Pk) := by
   unfold bDoneEsc; infer_instance
 
-/-- (G1) **The stop's escrow in the backend's mode `md`** (`bDoneEsc` at `plain`, up to unfolding). -/
-def bDoneEscM (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode HasLC.hasLC GF) : IProp GF :=
-  bDoneEscX γ (bDBOutM γ P W Pk md)
+/-- (G1 (β)) **The stop's escrow at the mode tag `t`** (`bDoneEsc` at `none`: `bDBOutM_none`). -/
+def bDoneEscM (γ : BNames) (P : BParams) (W Pk : IProp GF) (t : Option Fs.Ino) : IProp GF :=
+  bDoneEscX γ (bDBOutM γ P W Pk t)
 
-instance bDoneEscM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode HasLC.hasLC GF) :
-    Persistent (bDoneEscM (GF := GF) γ P W Pk md) := by
+instance bDoneEscM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (t : Option Fs.Ino) :
+    Persistent (bDoneEscM (GF := GF) γ P W Pk t) := by
   unfold bDoneEscM; infer_instance
 
 /-- The stop channels of the backend `b`, with their ghost names (R2b-3c part 2: at the parameters
@@ -126,24 +126,45 @@ instance isStopChans_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b
     Persistent (isStopChans (GF := GF) γ P W Pk b) := by
   unfold isStopChans; infer_instance
 
-/-- (G1) **The stop channels in the backend's mode `md`** (`isStopChansAt` at `plain`, up to unfolding). -/
+/-- (G1 (β)) **The stop channels at the mode tag `t`, with the tag** (what `run`, generic in the tag, takes; the
+plain `isStopChansAt` is the same at `none` without the tag). -/
 def isStopChansAtM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc dc : GoChan)
-    (γsc γdc : ChanNames) (md : BMode HasLC.hasLC GF) : IProp GF :=
+    (γsc γdc : ChanNames) (t : Option Fs.Ino) : IProp GF :=
   iprop(bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗
-    ownBroadcastChan sc γsc (stopQ γ) .Unknown ∗ ownBroadcastChan dc γdc (bDoneEscM γ P W Pk md) .Unknown ∗
-    stopInv γ P Pk b sc γsc)
+    ownBroadcastChan sc γsc (stopQ γ) .Unknown ∗ ownBroadcastChan dc γdc (bDoneEscM γ P W Pk t) .Unknown ∗
+    stopInv γ P Pk b sc γsc ∗ bModeTag γ t)
 
 instance isStopChansAtM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
-    (sc dc : GoChan) (γsc γdc : ChanNames) (md : BMode HasLC.hasLC GF) :
-    Persistent (isStopChansAtM (GF := GF) γ P W Pk b sc dc γsc γdc md) := by
+    (sc dc : GoChan) (γsc γdc : ChanNames) (t : Option Fs.Ino) :
+    Persistent (isStopChansAtM (GF := GF) γ P W Pk b sc dc γsc γdc t) := by
   unfold isStopChansAtM stopInv; infer_instance
 
-/-- (G1) **The stop channels of the backend `b` in the mode `md`**. -/
-def isStopChansM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (md : BMode HasLC.hasLC GF) : IProp GF :=
-  iprop(∃ (sc dc : GoChan) (γsc γdc : ChanNames), isStopChansAtM γ P W Pk b sc dc γsc γdc md)
+/-- (G1 (β)) The plain stop escrow is the one at the tag `none` (`bDBOutM_none`). -/
+theorem bDoneEsc_eq_none (γ : BNames) (P : BParams) (W Pk : IProp GF) :
+    bDoneEsc (GF := GF) γ P W Pk = bDoneEscM γ P W Pk none := rfl
 
-instance isStopChansM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (md : BMode HasLC.hasLC GF) :
-    Persistent (isStopChansM (GF := GF) γ P W Pk b md) := by
+/-- (G1 (β)) A plain backend's stop channels, with its tag `none`, are its tagged ones at `none`. -/
+theorem isStopChansAtM_none (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc dc : GoChan)
+    (γsc γdc : ChanNames) :
+    isStopChansAt (GF := GF) γ P W Pk b sc dc γsc γdc ∗ bModeTag γ none ⊢
+      isStopChansAtM γ P W Pk b sc dc γsc γdc none := by
+  unfold isStopChansAt isStopChansAtM
+  rw [bDoneEsc_eq_none]
+  iintro ⟨⟨#H1, #H2, #H3, #H4, #H5⟩, #Ht⟩
+  iframe H1 H2 H3 H4 H5 Ht
+
+/-- (G1 (β)) The pending end of a plain backend's `donec`, at the tag `none`. -/
+theorem ownDonePending_none (γ : BNames) (P : BParams) (W Pk : IProp GF) (dc : GoChan) (γdc : ChanNames) :
+    ownBroadcastChan (GF := GF) dc γdc (bDoneEsc γ P W Pk) .Pending ⊢
+      ownBroadcastChan dc γdc (bDoneEscM γ P W Pk none) .Pending := by
+  rw [bDoneEsc_eq_none]
+
+/-- (G1 (β)) **The stop channels of the backend `b` at the mode tag `t`**. -/
+def isStopChansM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) : IProp GF :=
+  iprop(∃ (sc dc : GoChan) (γsc γdc : ChanNames), isStopChansAtM γ P W Pk b sc dc γsc γdc t)
+
+instance isStopChansM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) :
+    Persistent (isStopChansM (GF := GF) γ P W Pk b t) := by
   unfold isStopChansM; infer_instance
 
 /-- (2026-11-04, R2b-3c part 2) **The backend `b` with its stop channels, at some client resources**

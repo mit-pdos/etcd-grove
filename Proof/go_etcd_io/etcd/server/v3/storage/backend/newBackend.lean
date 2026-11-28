@@ -299,17 +299,21 @@ theorem backend.newBackend.wp_proof
     γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
       Hhalf Hwtx Hst Hrtoks rtx Hlive rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
       cbuf cbufVersion Hsco Hdco Hsr1]
-    with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr⟩
+    with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0⟩
   · rw [HP.2.1]
     iframe
     iframe #
+  -- (G1 (β)) a plain backend: `run` at the tag `none`
+  ihave #HstopM := isStopChansAtM_none γ P (W γ) (Pk γ) «$r0_ptr» sc dc γsc γdc $$ [Hstop Htag0]
+  · iframe Hstop Htag0
+  ihave Hdcp := ownDonePending_none γ P (W γ) (Pk γ) dc γdc $$ Hdcp
   iunfold newPostK at Hpost
   icases Hpost with ⟨#Hb, Hpost⟩
   -- `go b.run()`
   -- (2026-11-06, `notes/begin-tok-plan.md`) the fork's fresh token comes back to the creator; `run`
   -- exits with one (`CommitAndStop`'s)
   wp_apply wp_fork_tok_self $$ [Hdcp Hrtok Hopnr Husedr] as Htok
-  · wp_apply (hRun γ P (W γ) (Pk γ) «$r0_ptr» sc dc γsc γdc 0 cfg.BatchInterval') $$
+  · wp_apply (hRun γ P (W γ) (Pk γ) «$r0_ptr» sc dc γsc γdc 0 cfg.BatchInterval' none) $$
       [Hdcp Hrtok Hopnr Husedr] as Htok
     · iframe
       iframe #

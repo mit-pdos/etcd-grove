@@ -29,11 +29,11 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
-theorem backend.batchTxBuffered.Commit.wp_proofCntM (md : BMode hlc GF)
-    (hlock : backend.batchTx.lock.specM (GF := GF) (hG := hG) md)
-    (hC : backend.batchTxBuffered.commit.specM (GF := GF) (hG := hG) md)
-    (hBU : backend.batchTx.Unlock.specM (GF := GF) (hG := hG) md) :
-    backend.batchTxBuffered.Commit.specCntM (GF := GF) (hG := hG) md := by
+theorem backend.batchTxBuffered.Commit.wp_proofCnt
+    (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG))
+    (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
+    (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
+    backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG) := by
   intro γ P W Pk b t qo X Y n
   wp_start as ⟨#Hb, #Ht, Ho, Htok, HX, #Hrq, #Hlb⟩
   unfold bOpen
@@ -95,50 +95,20 @@ theorem backend.batchTxBuffered.Commit.wp_proofCntM (md : BMode hlc GF)
   iframe
   iframe #
 
-/-- The plain instance (G1). -/
-theorem backend.batchTxBuffered.Commit.wp_proofCnt
-    (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG))
-    (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
-    (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
-    backend.batchTxBuffered.Commit.specCnt (GF := GF) (hG := hG) := by
-  have hlock' : backend.batchTx.lock.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTx.lock.specM, backend.batchTx.lock.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hlock
-  have hC' : backend.batchTxBuffered.commit.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTxBuffered.commit.specM, backend.batchTxBuffered.commit.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hC
-  have hBU' : backend.batchTx.Unlock.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTx.Unlock.specM, backend.batchTx.Unlock.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hBU
-  have h := backend.batchTxBuffered.Commit.wp_proofCntM (GF := GF) (hG := hG) .plain hlock' hC' hBU'
-  simpa only [backend.batchTxBuffered.Commit.specCntM, backend.batchTxBuffered.Commit.specCnt, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
-
 /-- `Commit.spec`, from `Commit.specCnt` at the trivial lower bound. -/
-theorem backend.batchTxBuffered.Commit.wp_proofM (md : BMode hlc GF)
-    (hlock : backend.batchTx.lock.specM (GF := GF) (hG := hG) md)
-    (hC : backend.batchTxBuffered.commit.specM (GF := GF) (hG := hG) md)
-    (hBU : backend.batchTx.Unlock.specM (GF := GF) (hG := hG) md) :
-    backend.batchTxBuffered.Commit.specM (GF := GF) (hG := hG) md := by
-  intro γ P W Pk b t qo X Y
-  wp_start_folded as ⟨#Hb, #Ht, Ho, Htok, HX, #Hrq⟩
-  ihave #Hlb := backend.cntLb_zero (GF := GF) γ
-  wp_apply (backend.batchTxBuffered.Commit.wp_proofCntM md hlock hC hBU γ P W Pk b t qo X Y 0)
-      $$ [$Ho $Htok $HX] as ⟨Ho, HY, -⟩
-  · iframe #
-  iapply HΦ
-  iframe Ho HY
-
-/-- The plain instance (G1). -/
 theorem backend.batchTxBuffered.Commit.wp_proof
     (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG))
     (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
     (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.Commit.spec (GF := GF) (hG := hG) := by
-  have hlock' : backend.batchTx.lock.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTx.lock.specM, backend.batchTx.lock.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hlock
-  have hC' : backend.batchTxBuffered.commit.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTxBuffered.commit.specM, backend.batchTxBuffered.commit.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hC
-  have hBU' : backend.batchTx.Unlock.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTx.Unlock.specM, backend.batchTx.Unlock.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hBU
-  have h := backend.batchTxBuffered.Commit.wp_proofM (GF := GF) (hG := hG) .plain hlock' hC' hBU'
-  simpa only [backend.batchTxBuffered.Commit.specM, backend.batchTxBuffered.Commit.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
+  intro γ P W Pk b t qo X Y
+  wp_start_folded as ⟨#Hb, #Ht, Ho, Htok, HX, #Hrq⟩
+  ihave #Hlb := backend.cntLb_zero (GF := GF) γ
+  wp_apply (backend.batchTxBuffered.Commit.wp_proofCnt hlock hC hBU γ P W Pk b t qo X Y 0)
+      $$ [$Ho $Htok $HX] as ⟨Ho, HY, -⟩
+  · iframe #
+  iapply HΦ
+  iframe Ho HY
 
 end proof
 

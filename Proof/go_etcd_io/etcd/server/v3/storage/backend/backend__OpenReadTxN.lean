@@ -24,7 +24,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-theorem backend.backend.OpenReadTxN.wp_proofM (md : BMode hlc GF) : backend.backend.OpenReadTxN.specM (GF := GF) (hG := hG) md := by
+theorem backend.backend.OpenReadTxN.wp_proof : backend.backend.OpenReadTxN.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b
   wp_start as #Hb
   ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
@@ -50,11 +50,6 @@ theorem backend.backend.OpenReadTxN.wp_proofM (md : BMode hlc GF) : backend.back
   wp_auto
   iapply HΦ
   itrivial
-
-/-- The plain instance (G1). -/
-theorem backend.backend.OpenReadTxN.wp_proof : backend.backend.OpenReadTxN.spec (GF := GF) (hG := hG) := by
-  have h := backend.backend.OpenReadTxN.wp_proofM (GF := GF) (hG := hG) .plain
-  simpa only [backend.backend.OpenReadTxN.specM, backend.backend.OpenReadTxN.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

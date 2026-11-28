@@ -24,7 +24,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-theorem backend.readTx.RUnlock.wp_proofM (md : BMode hlc GF) : backend.readTx.RUnlock.specM (GF := GF) (hG := hG) md := by
+theorem backend.readTx.RUnlock.wp_proof : backend.readTx.RUnlock.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b rt rtx rv
   wp_start as ⟨#Hb, #Hrt, Hh⟩
   unfold rtHeld
@@ -39,11 +39,6 @@ theorem backend.readTx.RUnlock.wp_proofM (md : BMode hlc GF) : backend.readTx.RU
   iexists rt
   iframe; iframe #
 
-
-/-- The plain instance (G1). -/
-theorem backend.readTx.RUnlock.wp_proof : backend.readTx.RUnlock.spec (GF := GF) (hG := hG) := by
-  have h := backend.readTx.RUnlock.wp_proofM (GF := GF) (hG := hG) .plain
-  simpa only [backend.readTx.RUnlock.specM, backend.readTx.RUnlock.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

@@ -89,9 +89,9 @@ theorem backend.crtBuf_ready (γ : BNames) (P : BParams) (rv : RView) (idx : Nat
     rw [show vData P (rv.1, (⟨rvc.2.bks, W64 0⟩ : RBuf)) = vData P (rv.1, rvc.2) from rfl]
     iexact Hval
 
-theorem backend.backend.ConcurrentReadTx.wp_proofM (md : BMode hlc GF)
+theorem backend.backend.ConcurrentReadTx.wp_proof
     (hcopy : backend.txReadBuffer.unsafeCopy.spec (GF := GF) (hG := hG)) :
-    backend.backend.ConcurrentReadTx.specM (GF := GF) (hG := hG) md := by
+    backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b q qo vd
   wp_start as ⟨#Hb, Htok, Hbv, Hopen⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
@@ -264,13 +264,6 @@ theorem backend.backend.ConcurrentReadTx.wp_proofM (md : BMode hlc GF)
   iexists cc
   iframe
 
-
-/-- The plain instance (G1). -/
-theorem backend.backend.ConcurrentReadTx.wp_proof
-    (hcopy : backend.txReadBuffer.unsafeCopy.spec (GF := GF) (hG := hG)) :
-    backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG) := by
-  have h := backend.backend.ConcurrentReadTx.wp_proofM (GF := GF) (hG := hG) .plain hcopy
-  simpa only [backend.backend.ConcurrentReadTx.specM, backend.backend.ConcurrentReadTx.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

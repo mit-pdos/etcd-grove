@@ -28,10 +28,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions]
 
-theorem backend.batchTxBuffered.UnsafeSeqPut.wp_proofM (md : BMode hlc GF)
-    (hBT : backend.batchTx.UnsafeSeqPut.specM (GF := GF) (hG := hG) md)
+theorem backend.batchTxBuffered.UnsafeSeqPut.wp_proof
+    (hBT : backend.batchTx.UnsafeSeqPut.spec (GF := GF) (hG := hG))
     (hBuf : backend.txWriteBuffer.putSeq.spec (GF := GF) (hG := hG)) :
-    backend.batchTxBuffered.UnsafeSeqPut.specM (GF := GF) (hG := hG) md := by
+    backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b t st bk bi key value kb vb Hhas Hk0 Hk1 Hlt Hp Hhk Hrb Hfk Hsb c
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, #Hkey, #Hval⟩
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
@@ -79,16 +79,6 @@ theorem backend.batchTxBuffered.UnsafeSeqPut.wp_proofM (md : BMode hlc GF)
     iframe #
   · ipureintro
     exact sessWf_put HP Hwf Hhas (by simpa using Hlt) Hp (fun h => (Hsb h).1)
-
-/-- The plain instance (G1). -/
-theorem backend.batchTxBuffered.UnsafeSeqPut.wp_proof
-    (hBT : backend.batchTx.UnsafeSeqPut.spec (GF := GF) (hG := hG))
-    (hBuf : backend.txWriteBuffer.putSeq.spec (GF := GF) (hG := hG)) :
-    backend.batchTxBuffered.UnsafeSeqPut.spec (GF := GF) (hG := hG) := by
-  have hBT' : backend.batchTx.UnsafeSeqPut.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTx.UnsafeSeqPut.specM, backend.batchTx.UnsafeSeqPut.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hBT
-  have h := backend.batchTxBuffered.UnsafeSeqPut.wp_proofM (GF := GF) (hG := hG) .plain hBT' hBuf
-  simpa only [backend.batchTxBuffered.UnsafeSeqPut.specM, backend.batchTxBuffered.UnsafeSeqPut.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

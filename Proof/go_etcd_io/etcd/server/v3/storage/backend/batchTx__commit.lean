@@ -292,16 +292,16 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
     (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Commit")) (Val #()))
   {{ (err : GoInterface), RET #err; backend.txDone tx ∗
       ((⌜err = GoInterface.nil⌝ ∗ ownDB db γ.db S ∗ wrTok γ.db ∗
-        (if stop then iprop(bStopped γ ∗ stopOutM γ md S)
+        (if stop then iprop(bStopped γ ∗ stopOutM γ md.tagOf S)
          else iprop(dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗
            cntLb γ (n + 1)))) ∨
         ⌜err ≠ GoInterface.nil⌝) }} := by
   cases md with
   | plain =>
-    simp only [cmtInvM, stopOutM]
+    simp only [cmtInvM, stopOutM, BMode.tagOf]
     exact bbolt.kvGlue_Tx__Commit_kv h
   | crash i0 KB hh hKBt hKB =>
-    simp only [cmtInvM, stopOutM]
+    simp only [cmtInvM, stopOutM, BMode.tagOf]
     subst hh
     intro db tx γ P W Pk path stop D S n F hA hns
     have hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns := by rw [hns]; exact cmtN_dbNs path
@@ -370,7 +370,7 @@ private theorem cmt_arm_noopM (γ : BNames) (P : BParams) (W Pk : IProp GF) (db 
       imodintro
       iframe Hdb Hs Hrest Hopn Hi Hlb'
 
-theorem backend.batchTx.commit.wp_proofM
+theorem backend.batchTx.commit.wp_proof
     (hCommit : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
     (hStats : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
@@ -378,13 +378,13 @@ theorem backend.batchTx.commit.wp_proofM
     (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hError : zap.Error.spec (GF := GF) (hG := hG))
     (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
-    (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) (md : BMode hlc GF) :
-    backend.batchTx.commit.specM (GF := GF) (hG := hG) md := by
-  replace hCommit := bbolt.kvGlue_Tx__Commit_kvM hCommit md
+    (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
+    backend.batchTx.commit.spec (GF := GF) (hG := hG) := by
   replace hStats := bbolt.kvGlue_Tx__Stats_kv hStats
   intro γ P W Pk b t db st stop n F hArm
   wp_start as ⟨#Hb, #Ht, Hw, Hown, #Htxdb, Hmu, Hopn, Hsp, #HfkS, %hSC⟩
-  icases isBackend_cmtInvM γ P W Pk b $$ Hb with ⟨#Hcmt, %path, %hns⟩
+  icases isBackend_cmtInvE γ P W Pk b $$ Hb with ⟨⟨%md, #Hcmt, #Htag⟩, %path, %hns⟩
+  replace hCommit := bbolt.kvGlue_Tx__Commit_kvM hCommit md
   icases isBackend_bt γ P W Pk b t $$ [Hb Ht] with
     ⟨%db0, %lg, %h, #Hbe, #Hlg, #Hlgn, #-, #-, #-, #-, #-, %HP⟩
   · iframe #
@@ -452,7 +452,10 @@ theorem backend.batchTx.commit.wp_proofM
       iexists _
       iframe Htxf
       simp only [↓reduceIte]
-      iexact Hx
+      icases Hx with ⟨#Hbs, Hso⟩
+      iframe Hbs
+      iexists md.tagOf
+      iframe Htag Hso
     · rcases err with ei | _
       · wp_auto
         wp_apply hError as %f -
@@ -512,7 +515,10 @@ theorem backend.batchTx.commit.wp_proofM
         iexists _
         iframe Htxf
         simp only [↓reduceIte]
-        iexact Hx
+        icases Hx with ⟨#Hbs, Hso⟩
+        iframe Hbs
+        iexists md.tagOf
+        iframe Htag Hso
     · rcases err with ei | _
       · wp_auto
         wp_apply hError as %f -
@@ -525,20 +531,6 @@ theorem backend.batchTx.commit.wp_proofM
         iexfalso
         iexact Hf
       · exact absurd rfl Herr
-
-/-- The plain instance (`spec` is `specM .plain`'s text, `stopOutM` at `plain` being `dbHalf`). -/
-theorem backend.batchTx.commit.wp_proof
-    (hCommit : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Commit.spec (GF := GF) (hG := hG))
-    (hStats : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Stats.spec (GF := GF) (hG := hG))
-    (hSeconds : time.Duration.Seconds.spec (GF := GF) (hG := hG))
-    (hError : zap.Error.spec (GF := GF) (hG := hG))
-    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
-    (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.commit.spec (GF := GF) (hG := hG) := by
-  have h := backend.batchTx.commit.wp_proofM hCommit hStats hSeconds hError hFatal hBegin .plain
-  simpa only [backend.batchTx.commit.specM, backend.batchTx.commit.spec, stopOutM] using h
 
 end proof
 

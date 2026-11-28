@@ -197,17 +197,17 @@ local macro "bu_release" : tactic => `(tactic| (
 
 /-- `Unlock` handed no part of the tracked buckets, in a claimed session (the session's code; A1.5: the
 claimed writes among `Sc`, the client's accessor run at the write-back and at the commit). -/
-private theorem unlock_coreC {md : BMode hlc GF}
+private theorem unlock_coreC
     (hRLock : backend.readTx.Lock.spec (GF := GF) (hG := hG))
     (hWB : backend.txWriteBuffer.writeback.spec (GF := GF) (hG := hG))
     (hRUnlock : backend.readTx.Unlock.spec (GF := GF) (hG := hG))
-    (hC : backend.batchTxBuffered.commit.specM (GF := GF) (hG := hG) md)
-    (hBU : backend.batchTx.Unlock.specM (GF := GF) (hG := hG) md) :
+    (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
+    (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
     ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Loc) (st : BSess) (Q : IProp GF)
       (Sc : List GoString) (Rr Rr' : IProp GF) (E : CoPset) (Sp : GoString → Prop) (rp rc : GMap GoString BktData),
     ↑rbClaimN ⊆ E → st.cnt.hw = false → sint.Z st.pend + P.hookMax < 2 ^ 58 → Sc.Nodup →
     (∀ n, st.cw n = true → n ∈ Sc) → (∀ n, n ∈ Sc → P.RB n = true) →
-    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b md ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗
         bF go!"batchTx" b ↦□ t ∗ batchLocked γ P b st true ∗ wbTok γ ∗ Rr ∗ rbAcc γ Sc (unlockOk P st) Rr E ∗
         rbConf γ Sc (fun n => bktOf st.S n) Rr Rr' E ∗ rbPart γ Sp rp ∗ rbPartR γ (fun n => n ∈ Sc) rc ∗
         ((thinV γ (sData P st.S) (vData P (st.C, st.R)) ∗
@@ -450,13 +450,13 @@ private theorem unlock_coreC {md : BMode hlc GF}
         bu_free (wbSt P st) (hbg' true (fun _ => tkWb_idle_of_ndel0 Hbg.2.2.2.2.2.2.2.2.2.2.1 hfo'.2.2.1)) hfo'
 
 /-- **`Unlock`** (claimed buckets: A1.5; the client-facing statement is its corollary `Unlock.spec_free`). -/
-theorem backend.batchTxBuffered.Unlock.wp_proofM (md : BMode hlc GF)
+theorem backend.batchTxBuffered.Unlock.wp_proof
     (hRLock : backend.readTx.Lock.spec (GF := GF) (hG := hG))
     (hWB : backend.txWriteBuffer.writeback.spec (GF := GF) (hG := hG))
     (hRUnlock : backend.readTx.Unlock.spec (GF := GF) (hG := hG))
-    (hC : backend.batchTxBuffered.commit.specM (GF := GF) (hG := hG) md)
-    (hBU : backend.batchTx.Unlock.specM (GF := GF) (hG := hG) md) :
-    backend.batchTxBuffered.Unlock.specM (GF := GF) (hG := hG) md := by
+    (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
+    (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
+    backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b t st Q S r Sc rc Rr Rr' E hE Hhw Hroom Hnd HcwS
   iintro %Φ ⟨#Hpkg, #Hb, #Ht, Hl, Htok, Hrb, Hrc, HRr, #Hacc, Hcf, Hcase⟩ HΦ
   icases batchLocked_rbPartR_RB γ P b st true _ rc $$ [$Hl $Hrc] with ⟨Hl, Hrc, %HScRB⟩
@@ -467,21 +467,6 @@ theorem backend.batchTxBuffered.Unlock.wp_proofM (md : BMode hlc GF)
   iintro ⟨HQ, HRr, Hin, Hinc⟩
   iapply HΦ
   iframe HQ Hin Hinc HRr
-
-/-- The plain instance (G1). -/
-theorem backend.batchTxBuffered.Unlock.wp_proof
-    (hRLock : backend.readTx.Lock.spec (GF := GF) (hG := hG))
-    (hWB : backend.txWriteBuffer.writeback.spec (GF := GF) (hG := hG))
-    (hRUnlock : backend.readTx.Unlock.spec (GF := GF) (hG := hG))
-    (hC : backend.batchTxBuffered.commit.spec (GF := GF) (hG := hG))
-    (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG)) :
-    backend.batchTxBuffered.Unlock.spec (GF := GF) (hG := hG) := by
-  have hC' : backend.batchTxBuffered.commit.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTxBuffered.commit.specM, backend.batchTxBuffered.commit.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hC
-  have hBU' : backend.batchTx.Unlock.specM (GF := GF) (hG := hG) .plain := by
-    simpa only [backend.batchTx.Unlock.specM, backend.batchTx.Unlock.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hBU
-  have h := backend.batchTxBuffered.Unlock.wp_proofM (GF := GF) (hG := hG) .plain hRLock hWB hRUnlock hC' hBU'
-  simpa only [backend.batchTxBuffered.Unlock.specM, backend.batchTxBuffered.Unlock.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 
