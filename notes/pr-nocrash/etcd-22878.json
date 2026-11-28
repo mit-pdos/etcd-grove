@@ -1,0 +1,6 @@
+{"pr": 22878, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-22878", "fork_branch": "pr-22878-nocrash-goose-lean",
+ "start_utc": "2026-11-28T01:29:09Z", "end_utc": "2026-11-28T01:36:27Z", "vm_builds": 1, "vm_build_seconds": 315,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "generated_lines_changed": 0,
+ "go_conflicts": 0, "theorem_axioms_unchanged": true, "functions_reproved": [], "axioms_rereviewed": [],
+ "new_axioms": [], "spec_changes": [],
+ "summary": "The PR changes only transport.checkCRL (PEM decode before ParseRevocationList), which is not translated (names-only package) and unreachable from the theorem's no-TLS deployment; retranslation changed 0 files; full build and tcb collection check pass unchanged."}
