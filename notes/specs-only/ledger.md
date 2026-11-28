@@ -9322,6 +9322,43 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** Coordinator-E, 2026-11-28 (B2 lands `_durable` with Batch, Async and Split staged to B2.5), relayed by
   the Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28. No axiom, no top-level premise.
 
+## 2026-11-28: B2 harness round 25, `OkB2`, `drainDeadB2`, `node.drain.batchB2` (antithesis parity B2, #33)
+
+- **Spec.** `DrainIterB1.OkB2` (`DrainB2Phases.lean`), `drainDeadB2` (`DrainB2Tail.lean`), `node.drain.batchB2.stmt`
+  (`DrainB2Enter.lean`).
+- **Defect.** `drainAdvanceB2.stmt` was unprovable from them: (P1) `ReachIn.advance` at the iteration's end needs
+  `DrainBy v.byE`, which `OkB2`'s `ByOkB2` does not give (`"batch"` is a `ByOkB2` but no drain's `by`) and
+  `drainMidB2` keeps no `ReachIn`; (P2) in the dead arm `tailE` still calls `rn.Advance`, whose premises (no queued
+  `MsgPreVoteResp` at pre-vote off; `undecFree` of the delivered entries) need the frozen view's queue and state the
+  `Ready`'s and the iteration's facts, which `drainDeadB2` did not pin.
+- **Evidence.** `node.go` `drain`: `n.reads(rd)`, `n.applyCommitted`, `n.rn.Advance(rd)`, `sent` run whether or not a
+  fuse burnt out on the way.
+- **Change.** (P1) `OkB2 += AntSim.DrainBy I.v.byE` (last conjunct; produced at the loop head from its `ReachIn`,
+  `drainBy_of_reachIn`). (P2) `drainDeadB2`'s pure `+= v.qs = I.qs ∧ v.r = AntSim.accepted I.r ∧ I.OkB2 γ.toAntNames j`
+  (produced by `drainMidB2_open`'s dead closer from `drainMidB2`'s pure). Batching staged to B2.5 (the Sim r27 entry
+  above): `node.drain.batchB2` proved vacuously (`DrainB2`'s `mode.Batch' = false`), `node.drain.wp_proofB2` no longer
+  takes it. With these, `drainAdvanceB2 : drainAdvanceB2.stmt` is proved (`DrainB2AdvWp.lean`, std axioms).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (P1, P2 approved; the batch staging
+  coordinator-E's). Strengthenings of premises whose only producers are the harness's own proofs; no axiom.
+
+## 2026-11-28: B2 harness round 25, `RawNode.Ready.form`'s `#HearlyX` and `drainPreB2` (antithesis parity B2, #33)
+
+- **Spec.** `RawNode.Ready.form` (`Proof/go_etcd_io/raft/v3/RawNodeAbsSpecs.lean`, the sync `Ready`'s post);
+  `drainPreB2` (`DrainB2Phases.lean`).
+- **Defect.** `drainSyncB2.stmt` was unprovable: a reported (writing) non-leader `Ready` with a forwarded
+  `MsgTransferLeader` must announce (`antSim_readyS_in`, `ReadyOutP`) before `saveDisk`, which needs the transfer
+  messages' `XPendOk`, i.e. raft's certificate (`isRaftMsg`); the sync post gave it only through the write's enter
+  promise (`Henter`, fired at `saveDisk`: firing it earlier leaves the durable ghost ahead of the disk at a kill) or
+  through `Hlead` (leaders only).
+- **Evidence.** Raft's facts of a transfer message (`isRaftMsg`: shape, origin, `xfW`'s leader/ack witnesses) read
+  only the queue's records, not the unwritten durable state (`isRaftMsg_of_noModel`); the async form already hands
+  such messages out at once (`asyncForm`'s `#Hearly`).
+- **Change.** `RawNode.Ready.form`'s post `+= "#HearlyX" ∷ ([∗list] q ∈ ms, ⌜(xmsgOf q.st).isSome⌝ -∗ isRaftMsg γ id
+  q.st)` (a strengthening of a raft post, proved: `ownRawNodeReadyS_xcerts`, `isRaftMsg_of_noModel` in
+  `RawNode__ReadyAbs.lean`; part copies regenerated); `drainPreB2 += [∗list] q ∈ I.ms, ⌜(xmsgOf q.st).isSome⌝ -∗
+  isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st` (produced in `node.drain.wp_proofB2` from `#HearlyX`).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (confirmed by coordinator-E); a
+  strengthening of a raft post, no new axiom.
 ## 2026-11-28: B2 Sim round 27, F4: the restart facts (`UndoRevD`, `NetUndoOk`), `NodeView.boot`, `antSim_bootR_in.stmt` (antithesis parity B2, #33)
 
 - **Spec.** `UndoBindOk` and `NetOkD` (`Sim/StmtsB2.lean`, both in `AntSimD`); `NodeView.boot` (`Sim/Stmts.lean`);

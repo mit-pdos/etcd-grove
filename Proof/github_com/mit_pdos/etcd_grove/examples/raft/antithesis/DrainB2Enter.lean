@@ -156,6 +156,15 @@ abbrev node.drain.batchB2.stmt : Prop :=
   {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
       ⌜v'.byE = v.byE⌝ }}
 
+/-- **`node.drain.batchB2.stmt`, vacuous** while batching is staged to B2.5: `DrainB2` has
+`mode.Batch' = false` (B2.5 drops the conjunct and proves the batching case). -/
+theorem node.drain.batchB2 : node.drain.batchB2.stmt (GF := GF) (hG := hG) := by
+  intro _ c γ n j v net₀ xnet₀ r₁ xs₁ q _ hbt
+  wp_start as ⟨-, -, -, -, -, %Hd⟩
+  exfalso
+  rw [Hd.2.2.2.2.2.2] at hbt
+  exact Bool.false_ne_true hbt
+
 end proof
 
 end AntHarness

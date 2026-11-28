@@ -39,7 +39,8 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.
 with whatever it holds), the kill flag set, the view frozen at `v` (normal, the disk against it; a
 death needs a fuse, so restarts are on), the storage, the `RawNode` at the `Ready`'s record `rs₂`
 (`rAccepted r`), raft's ghost pieces (the durable ghost at `D`, the disk's), the bookkeeping dead;
-`Advance`'s fragments of the durable maps, the committed entries' and the read states' slices. -/
+the view's state and queue the `Ready`'s and the iteration's facts (`Advance`'s premises: no queued
+pre-vote response, the delivered entries normal); `Advance`'s fragments of the durable maps, the committed entries' and the read states' slices. -/
 def drainDeadB2 (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (I : DrainIterB1) : IProp GF :=
   iprop(∃ (v : AntSim.NodeView) (d ms hsl cl csl : Loc) (role : GoString) (applied fuse : w64)
       (dk : AntSim.DurW) (si : Loc) (x : CrashNames) (g : Nat) (D : RaftState) (hn : HardStateM)
@@ -48,7 +49,8 @@ def drainDeadB2 (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (I : DrainIterB1) :
     n.[H.node, go!"role"] ↦ role ∗ n.[H.node, go!"hs"] ↦ hsl ∗ n.[H.node, go!"cause"] ↦ cl ∗
     pendingCause cl o ∗ n.[H.node, go!"applied"] ↦ applied ∗ n.[H.node, go!"conf"] ↦ csl ∗
     killOwn n true fuse ∗ viewFrag γ.toAntNames j v ∗ diskOwn d dk ∗
-    ⌜ViewNormal v ∧ DiskRel v dk ∧ γ.mode.Restarts' = true ∧ v.byE = I.v.byE⌝ ∗
+    ⌜ViewNormal v ∧ DiskRel v dk ∧ γ.mode.Restarts' = true ∧ v.byE = I.v.byE ∧ v.qs = I.qs ∧
+      v.r = AntSim.accepted I.r ∧ I.OkB2 γ.toAntNames j⌝ ∗
     nodeStor si ms (votersW γ.toAntNames) hn ∗
     ⌜I.rs₂.storage = interface.ok ⟨go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.bootStorage.ty, #si⟩⌝ ∗
     rawNode γ.raft.raftNames γ.R.md I.rn (AntSim.nodeId j) I.rs₂ (rAccepted I.r) I.qs I.ip ∗

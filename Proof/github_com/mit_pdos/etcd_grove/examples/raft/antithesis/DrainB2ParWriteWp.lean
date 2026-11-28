@@ -139,7 +139,6 @@ set_option maxHeartbeats 8000000 in
 /-- **`parWriteB2.stmt`**. -/
 theorem parWriteB2
     (h_vu : view_update.law (GF := GF))
-    (h_write : AntSim.antSim_write_in.stmt) (h_wrote : AntSim.antSim_wrote_in.stmt)
     (wp_stateEv : node.stateEv.specB2 (GF := GF) (hG := hG))
     (wp_announce : node.announce.specB2 (GF := GF) (hG := hG))
     (wp_saveDisk : node.saveDisk.specB2 (GF := GF) (hG := hG))
@@ -201,7 +200,7 @@ theorem parWriteB2
         iapply report_updB2 h_vu c γ j qp v (parWroteV v m)
           (AntSim.evWrite (AntSim.nodeId j) m.term m.vote m.commit m.ents m.snap) net [] xnet []
           (fun G0 G => G = G0) _ hnums (by rw [hsnap]; exact evWrite_chgOk _ _ _ _ _)
-          (writeHstepD h_write msk hmsk j v m [] hinm hbtR hparR hasR hmems net xnet)
+          (writeHstepD msk hmsk j v m [] hinm hbtR hparR hasR hmems net xnet)
         iframe Hc Hlb Hxlb Hfx Hrc Hvf Hl
         iintro H
         iapply parRepQ_state γ j qp (parWroteV v m) net net xnet xnet _ ⟨rfl, hd⟩
@@ -287,7 +286,7 @@ theorem parWriteB2
         iapply report_updB2 h_vu c γ j qp (parWroteV v m)
           { parWroteV v m with undo := none, made := true } (AntSim.evWrote (AntSim.nodeId j)) net1 []
           xnet1 [] (fun G0 G => G = G0) _ (evWrote_numsOk _) (evWrote_chgOk _)
-          (wroteHstepD h_wrote msk hmsk j (parWroteV v m) hinm hparR (by simp) net1 xnet1)
+          (wroteHstepD msk hmsk j (parWroteV v m) hinm hbtR net1 xnet1)
         iframe Hc Hlb1 Hxlb1 Hfx Hrc Hvf Hl
         iintro H
         iapply parRepQ_state γ j qp _ net1 net1 xnet1 xnet1

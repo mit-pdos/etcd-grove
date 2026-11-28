@@ -37,8 +37,19 @@ variable [GooseExts]
 with the `Ready`'s entries not yet appended to the storage (`rawNode_appended` moves it to `rs₂`). -/
 def DrainIterB1.rs₁ (I : DrainIterB1) : RNState := { I.rs₂ with unpersisted := I.es }
 
+/-- A loop head's `by` is a drain's (`ReachIn`'s arms each carry it). -/
+theorem drainBy_of_reachIn {msk : AntSim.SimMask} {R : AntSim.RunCfg} {dec : CCDec}
+    {Adm : List EntryM → CCState → Prop} {net : List Msg} {xnet : List XMsg} {n : Fin R.N}
+    {v : AntSim.NodeView} {r : RState} (h : AntSim.ReachIn msk R dec Adm net xnet n v r) :
+    AntSim.DrainBy v.byE := by
+  cases h with
+  | stay _ hb => exact hb
+  | input inp _ _ _ hb => exact .inr ⟨inp, hb⟩
+  | advance _ _ _ _ _ hb => exact hb
+
 /-- **An iteration's pure facts under B2** (`DrainIterB1.Ok` with the drain's `by` one of B2's,
-`ByOkB2`). -/
+`ByOkB2`, and a drain's, `DrainBy`: the loop head's `ReachIn`'s, kept for `ReachIn.advance` at the
+iteration's end). -/
 def DrainIterB1.OkB2 (γ : AntNames) (j : Fin γ.R.N) (I : DrainIterB1) : Prop :=
   RsView I.rs I.v ∧ I.rs.k = γ.R.k j ∧ ByOkB2 I.v.byE ∧
   I.qs ≡ₚ I.r.p.outbox.filter (fun m => decide (m.dst = AntSim.nodeId j)) ∧
@@ -50,7 +61,7 @@ def DrainIterB1.OkB2 (γ : AntNames) (j : Fin γ.R.N) (I : DrainIterB1) : Prop :
   (γ.R.md.transfer = false → ∀ q ∈ I.ms, (absMsgOf q.st).isSome) ∧
   I.sts = I.r.p.rd.states ∧
   uint.Z I.rs.tc < 2 ^ 61 ∧ AntSim.StateNums (2 ^ 61) I.r.p ∧
-  (∀ st ∈ I.sts, uint.Z st.Index' < 2 ^ 61)
+  (∀ st ∈ I.sts, uint.Z st.Index' < 2 ^ 61) ∧ AntSim.DrainBy I.v.byE
 
 end pure
 
@@ -111,12 +122,12 @@ head's view `I.v`, record `I.rs` and durable ghost `I.rs.dur` (`n.hs` at `hsl`),
 the durable ghost, the enter promise (`readyEnterB2`); the `Ready`'s fields read-only (hard state,
 entries, committed entries, read states with raft's certificates), its append receipt to come
 (`readyOut`), its messages owned (a leader's certified at once: `RawNode.Ready.form`'s `Hlead`); the
+transfer messages certified at once (`RawNode.Ready.form`'s `HearlyX`: their facts need no write); the
 loop head's facts (`ReachIn` at B2's mask, B2.5's with async storage, from the sent lists' lower
 bounds `net₀ xnet₀`; `n.hs` the view's disk's), raft's `Ready` the Sim's (`ReadyOutP`, the caller's
 `readyOutP_d` at the loop head, whose premises (the boundary at the loop head's common prefix, the first
 entry's index) only the caller has; no ghost prefix), with the messages' facts (`DrainMsgOkB1`), both
-given the transfer messages' `XPendOk` (from raft's certificates, which only `Hlead` or the enter promise
-gives), the iteration's (`OkB2`). -/
+given the transfer messages' `XPendOk` (from raft's certificates: the early ones above), the iteration's (`OkB2`). -/
 def drainPreB2 (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (I : DrainIterB1) (x : CrashNames) (g : Nat)
     (net₀ : List Msg) (xnet₀ : List XMsg) (hsl : Loc) : IProp GF :=
   iprop(n.[H.node, go!"rn"] ↦ I.rn ∗
@@ -134,6 +145,7 @@ def drainPreB2 (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (I : DrainIterB1) (x
     ([∗list] q ∈ I.ms, msgOwnZ false q.loc (readyDq q.st) q.st) ∗
     (⌜roleAfter I.rs.role I.ss = StateLeader⌝ -∗
       [∗list] q ∈ I.ms, isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
+    ([∗list] q ∈ I.ms, ⌜(xmsgOf q.st).isSome⌝ -∗ isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
     ⌜AntSim.ReachIn (if γ.mode.Async' then AntSim.mskB25 else AntSim.mskB2) γ.R γ.dec
         (AdmFold γ.dec γ.R.c0) net₀ xnet₀ j I.v I.r ∧
       ((∀ x ∈ I.ms.filterMap (fun q => xmsgOf q.st), AntSim.XPendOk γ.R.N (AntSim.nodeId j) I.r.p x) →
