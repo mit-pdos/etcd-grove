@@ -9,7 +9,7 @@ module
 
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getCurrentTerm
 public import Perennial.Proof.sync.atomic.Link
-public import Dsverify.Proof.github_com.hashicorp.raft.core.Helpers
+public import Dsverify.Proof.github_com.hashicorp.raft.DurHelpers
 
 @[expose] public section
 
@@ -32,14 +32,18 @@ open github_com.hashicorp.raft proto gprot
 theorem github_com.hashicorp.raft.raftState.getCurrentTerm.wp_proof :
     github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG) := by
   constructor
-  · intro r γ i s
-    wp_start as ⟨#HInv, #Hcell, Hs⟩
+  · intro r γ rc i s
+    wp_start as ⟨#HInv, #Hcell, #Hdur, Hs⟩
     wp_method_call; wp_call
     wp_auto
-    wp_apply_core sync.atomic.wp_LoadUint64 _ (DFrac.own 1) $$ [] [-]
+    wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
     · iPkgInit
+    iintro Hnc
     unfold termCell
     imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hcell with ⟨Hi, Hclose⟩
+    ihave Hacc := durOpen γ rc i durN_diff_termN $$ Hdur
+    imod Hacc $$ Hnc with ⟨Hnc, %X, HX, HXs, Hclose2⟩
+    iframe Hnc
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
@@ -48,23 +52,34 @@ theorem github_com.hashicorp.raft.raftState.getCurrentTerm.wp_proof :
     iframe Hpt
     iintro Hpt
     imod Hmask with -
-    imod termCouple_agree γ (⊤ \ ↑termN) gprotN_diff_termN i s _ $$ [HInv Hs Hc] with ⟨Hs, Hc, %ht⟩
-    · iframe; iframe #
+    unfold durCore
+    icases HX with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hrest⟩
+    unfold srvV termV
+    icombine Hsv Hs gives %hs
+    icases Hrest with ⟨Hst, Htv, Hrest⟩
+    icombine Htv Hc gives %ht
+    imod Hclose2 $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hrest] HXs with -
+    · iframe
     imod Hclose $$ [Hpt Hc] with -
     · inext; iexists t; iframe
     imodintro
     wp_auto
-    have : t = W64 (s.term : Int) := by rw [← ht]; word
+    have hs' : X.s = s := (Prod.mk.inj hs.2).1
+    have : t = W64 (s.term : Int) := by rw [← hs', ht.2]; word
     subst this
     iapply HΦ $$ Hs
-  · intro r γ i t0
-    wp_start as ⟨#Hcell, #Hlb⟩
+  · intro r γ rc i t0
+    wp_start as ⟨#Hcell, #Hdur, #Hlb⟩
     wp_method_call; wp_call
     wp_auto
-    wp_apply_core sync.atomic.wp_LoadUint64 _ (DFrac.own 1) $$ [] [-]
+    wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
     · iPkgInit
+    iintro Hnc
     unfold termCell
     imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hcell with ⟨Hi, Hclose⟩
+    ihave Hacc := durOpen γ rc i durN_diff_termN $$ Hdur
+    imod Hacc $$ Hnc with ⟨Hnc, %X, HX, HXs, Hclose2⟩
+    iframe Hnc
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
@@ -73,14 +88,21 @@ theorem github_com.hashicorp.raft.raftState.getCurrentTerm.wp_proof :
     iframe Hpt
     iintro Hpt
     imod Hmask with -
-    ihave %hle := termCouple_lb γ i _ t0 $$ [Hc Hlb]
+    unfold durCore
+    icases HX with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hrest⟩
+    unfold termV
+    icombine Htv Hc gives %ht
+    ihave %hle := termCouple_lb γ i _ t0 $$ [Htc Hlb]
     · iframe; iframe #
-    ihave ⟨Hc, #Hlb'⟩ := termCouple_get_lb γ i _ $$ Hc
+    ihave ⟨Htc, #Hlb'⟩ := termCouple_get_lb γ i _ $$ Htc
+    imod Hclose2 $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hrest] HXs with -
+    · iframe
     imod Hclose $$ [Hpt Hc] with -
     · inext; iexists t; iframe
     imodintro
     wp_auto
     iapply HΦ
+    rw [← ht.2]
     iframe #
     ipureintro; exact hle
 

@@ -1,5 +1,5 @@
 /-
-Ported from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicorp/raft/Raft__requestPreVote.lean (241f27e).
+(hraft_robust R4a: over the crash views.) Ported from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicorp/raft/Raft__requestPreVote.lean (241f27e).
 -/
 /-
 The proof of `raft.(*Raft).requestPreVote`: no protocol step; the response's term is the
@@ -36,6 +36,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.Raft__processLogs
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__setLastContact
 public import Dsverify.Spec.github_com.hashicorp.raft.RPC__Respond
 public import Dsverify.Proof.github_com.hashicorp.raft.handlers.Base
+public import Dsverify.Proof.github_com.hashicorp.raft.DurHelpers
 public import Dsverify.Proof.github_com.hashicorp.raft.handlers.Elect
 public import Perennial.Spec.sync.atomic.Bool__Load
 
@@ -69,8 +70,8 @@ macro "pv_fin" : tactic => `(tactic| (
     iexists s, st
     iframe Htok
     isplitl
-    · ihave Hmo := mainOwnAt_intro' r γ rc i s st a sst cfg ccfg cidx li lch γl bs cmp Hvm Ha Hcmp Hccfg Hcap
-        $$ [Hs Hdv HS Hll Hst Hstl Happ Hprod Hcfgs Hlown Hpend Hvreg Hpnd Hcomp]
+    · ihave Hmo := mainOwnAt_intro' r γ rc i s st a sst g cfg ccfg cidx li lch γl bs cmp Hvm Hg Ha Hcmp Hccfg Hcap
+        $$ [Hs Hpw HS Hll Hst Hstl Happ Hprod Hcfgs Hlown Hvreg Hpnd Hcomp]
       · iframe; iframe Hcfg Hccf Hcmt Hlch Hlchan
       unfold mainOwnAt
       iexact Hmo
@@ -91,22 +92,29 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   fun r γ rc i rpc p rq c T γc s st tid => by
   wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag⟩
   unfold mainOwnAt
-  icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hs, Hdv, HS, %Hvm, Hll, Hst, Hstl,
-    Hpend, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
+  icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
+    -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
   icases cfgAtIs_srvs γ s.log _ cfg $$ Hcfg with ⟨%ss, #Hss, %Hok⟩
   unfold pvReq
   icases Hreq with ⟨%HTe, #Hhdr⟩
   ihave ⟨#HI, #Hvi⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
+  ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   wp_apply wp_with_defer as %defer Hdefer
   wp_apply wp_observe r γ rc i s _ tid $$ [$Hr $Htok] as ⟨-, Htok⟩
   · iapply obsArg_other γ i s _ (mkOk_ne_leaderObs _ _ (by unfold RequestPreVoteRequest.ty RaftState.ty; simp))
       (mkOk_not_raftState _ _ (by unfold RequestPreVoteRequest.ty RaftState.ty; simp))
   wp_apply wp_getRPCHeader r γ rc i $$ [$Hr] as %h0 #Hh0
-  wp_apply wp_getCurrentTerm.1 r γ i s $$ [$HI $Htc $Hs] as Hs
+  wp_apply wp_getCurrentTerm.1 r γ rc i s $$ [$HI $Htc $Hdur $Hs] as Hs
   irename «$r0» => Hrsp
-  imod termLb_of_srv γ r i s $$ [$HI $Htc $Hs] with ⟨Hs, #Htlb0⟩
-  imod srvOwn_facts γ ⊤ (by simp) i s $$ [$HI $Hs] with ⟨Hs, -, %Hsf⟩
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  ihave H1 := srvV_termLb γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full) s $$ [$Hdur $Hs]
+  imod H1 $$ Hnc with ⟨Hnc, Hs, #Htlb0⟩
+  ihave H2 := srvOwn_facts_R γ rc i gd_top s $$ [$HI $Hdur $Hs]
+  imod H2 $$ Hnc with ⟨Hnc, Hs, -, %Hsf⟩
+  iframe Hnc
+  imodintro
   have Hst62 : s.term < 2 ^ 62 := Hsf.2.2.2.2.2.1
   ihave Hrsp : (∃ rv : RequestPreVoteResponse, «$r0_ptr» ↦ rv ∗ ⌜rv.RPCHeader' = h0⌝ ∗
       (⌜uint.nat rv.Term' = T⌝ ∨ termOk γ (uint.nat rv.Term'))) $$ [Hrsp]
@@ -163,9 +171,9 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   subst Hv2
   wp_auto
   -- an older term
-  wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∨ ⌜v = returnVal #()⌝) ∗ srvOwn γ i s))
+  wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∨ ⌜v = returnVal #()⌝) ∗ srvV rc s))
     at next with [Hs]
-  · wp_apply wp_getCurrentTerm.1 r γ i s $$ [$HI $Htc $Hs] as Hs
+  · wp_apply wp_getCurrentTerm.1 r γ rc i s $$ [$HI $Htc $Hdur $Hs] as Hs
     repeat' wp_if_destruct
     all_goals q_any
   rename_i v3
@@ -179,10 +187,10 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   wp_auto
   -- a newer term: answer with it
   wp_join iprop(∃ rv1 : RequestPreVoteResponse, «$r0_ptr» ↦ rv1 ∗ ⌜rv1.RPCHeader' = h0⌝ ∗
-      (⌜uint.nat rv1.Term' = T⌝ ∨ termOk γ (uint.nat rv1.Term')) ∗ srvOwn γ i s)
+      (⌜uint.nat rv1.Term' = T⌝ ∨ termOk γ (uint.nat rv1.Term')) ∗ srvV rc s)
     at next with [Hrsp Hs]
     as ⟨%rv1, Hrsp, %Hrv1, #Hrvt1, Hs⟩
-  · wp_apply wp_getCurrentTerm.1 r γ i s $$ [$HI $Htc $Hs] as Hs
+  · wp_apply wp_getCurrentTerm.1 r γ rc i s $$ [$HI $Htc $Hdur $Hs] as Hs
     wp_if_destruct
     · try wp_join_done
       iexists _; iframe Hrsp Hs; isplitr; · ipureintro; exact Hrv

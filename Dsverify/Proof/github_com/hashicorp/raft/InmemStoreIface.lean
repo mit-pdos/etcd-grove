@@ -45,32 +45,35 @@ theorem inmem_isStableStore
     (wp_SetUint64 : github_com.hashicorp.raft.InmemStore.SetUint64.spec (GF := GF) (hG := hG))
     (wp_Get : github_com.hashicorp.raft.InmemStore.Get.spec (GF := GF) (hG := hG))
     (wp_Set : github_com.hashicorp.raft.InmemStore.Set.spec (GF := GF) (hG := hG))
-    (γs : InmemNames) (i : Loc) :
+    (γs : InmemNames) (i : Loc) (Ws : StableOp → IProp GF) :
     isInmemStore (GF := GF) γs i ⊢
-      isStableStore (interface.mk (go.GoType.PointerType InmemStore.ty) #i) (kvView γs) := by
+      isStableStore (interface.mk (go.GoType.PointerType InmemStore.ty) #i) (kvView γs) Ws := by
   iintro #His
   ihave #Hinit : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ [His]
   · unfold isInmemStore; iNamed His; iexact Hinit
   unfold isStableStore
   isplitr
   · imodintro
-    iintro %st %key %kb %tid %Φ Hown #Hkey Htok HΦ
-    iapply (wp_GetUint64 γs i st key kb tid) $$ [Hown Htok] HΦ
+    iintro %key %kb %tid %Φ #Hkey Htok HAU
+    iapply (wp_GetUint64 γs i key kb tid) $$ [Htok] HAU
     iframe; iframe #
   isplitr
-  · imodintro
-    iintro %st %key %kb %v %Φ Hown #Hkey HΦ
-    iapply (wp_SetUint64 γs i st key kb v) $$ [Hown] HΦ
-    iframe; iframe #
+  · -- no window: `W` goes to the atomic update at once
+    imodintro
+    iintro %key %kb %v %Φ #Hkey HW HAU
+    iapply (wp_SetUint64 γs i key kb v) $$ [] [HW HAU]
+    · iframe #
+    · iapply HAU $$ HW
   isplitr
   · imodintro
-    iintro %st %key %kb %tid %Φ Hown #Hkey Htok HΦ
-    iapply (wp_Get γs i st key kb tid) $$ [Hown Htok] HΦ
+    iintro %key %kb %tid %Φ #Hkey Htok HAU
+    iapply (wp_Get γs i key kb tid) $$ [Htok] HAU
     iframe; iframe #
   · imodintro
-    iintro %st %key %vs %kb %vb %Φ Hown #Hkey #Hvs HΦ
-    iapply (wp_Set γs i st key vs kb vb) $$ [Hown] HΦ
-    iframe; iframe #
+    iintro %key %vs %kb %vb %Φ #Hkey #Hvs HW HAU
+    iapply (wp_Set γs i key vs kb vb) $$ [] [HW HAU]
+    · iframe #
+    · iapply HAU $$ HW
 
 /-- **`*InmemSnapshotStore` is a snapshot store** (no snapshot). -/
 theorem inmem_isSnapshotStore
