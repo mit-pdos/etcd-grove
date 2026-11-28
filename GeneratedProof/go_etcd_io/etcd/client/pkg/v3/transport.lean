@@ -20,6 +20,25 @@ open Iris Iris.BI
 noncomputable section
 namespace go_etcd_io.etcd.client.pkg.v3.transport
 
+namespace FileCertPoolProvider
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
+
+noncomputable instance FileCertPoolProvider_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.FileCertPoolProvider :=
+  sorry -- axiomatized type
+
+noncomputable instance FileCertPoolProvider_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.FileCertPoolProvider go_etcd_io.etcd.client.pkg.v3.transport.FileCertPoolProvider.underlying :=
+  sorry -- axiomatized type
+
+end def_
+end FileCertPoolProvider
+
 namespace keepaliveListener
 section def_
 
@@ -115,6 +134,25 @@ noncomputable instance limitListenerConn_into_val_typed :
 end def_
 end limitListenerConn
 
+namespace CertPoolProvider
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
+
+noncomputable instance CertPoolProvider_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.CertPoolProvider :=
+  sorry -- axiomatized type
+
+noncomputable instance CertPoolProvider_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.CertPoolProvider go_etcd_io.etcd.client.pkg.v3.transport.CertPoolProvider.underlying :=
+  sorry -- axiomatized type
+
+end def_
+end CertPoolProvider
+
 namespace TLSInfo
 section def_
 
@@ -142,6 +180,7 @@ noncomputable instance TLSInfo_typed_pointsto :
     "MaxVersion" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"MaxVersion" l) v.MaxVersion' dq ∗
     "selfCert" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"selfCert" l) v.selfCert' dq ∗
     "parseFunc" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"parseFunc" l) v.parseFunc' dq ∗
+    "dynamicTrustRoots" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"dynamicTrustRoots" l) v.dynamicTrustRoots' dq ∗
     "AllowedCN" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"AllowedCN" l) v.AllowedCN' dq ∗
     "AllowedHostname" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"AllowedHostname" l) v.AllowedHostname' dq ∗
     "AllowedCNs" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"AllowedCNs" l) v.AllowedCNs' dq ∗
@@ -411,6 +450,22 @@ noncomputable instance TLSInfo_access_store_parseFunc (l : Loc) (v : go_etcd_io.
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"parseFunc" l) v.parseFunc' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"parseFunc" l) parseFunc' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with parseFunc' := parseFunc' } : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TLSInfo_access_load_dynamicTrustRoots (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"dynamicTrustRoots" l) v.dynamicTrustRoots' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"dynamicTrustRoots" l) v.dynamicTrustRoots' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TLSInfo_access_store_dynamicTrustRoots (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dynamicTrustRoots' : go_etcd_io.etcd.client.pkg.v3.transport.CertPoolProvider) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"dynamicTrustRoots" l) v.dynamicTrustRoots' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"dynamicTrustRoots" l) dynamicTrustRoots' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with dynamicTrustRoots' := dynamicTrustRoots' } : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
