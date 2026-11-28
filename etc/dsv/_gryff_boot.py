@@ -71,6 +71,29 @@ def imports(init_txt):
     return steps
 
 
+def init_txt(d):
+    """A generated package's `wp_initialize'_lb` source: its `InitLinked.lean` when split (import
+    tiers), else its `Init.lean`."""
+    f = os.path.join(ROOT, d, 'InitLinked.lean')
+    return open(f if os.path.exists(f) else os.path.join(ROOT, d, 'Init.lean')).read()
+
+
+def linked_imports(pkgs):
+    """The linking modules holding the `wp_initialize'` of the packages `pkgs` whose initializer is
+    split (`InitLinked.lean`, in `Dsverify/`, `Net/` or the main tree; issue #61, 2026-11-28: net/rpc's
+    is proved there, so the packages importing it are split)."""
+    out = []
+    for q in pkgs:
+        d = q.replace('«', '').replace('»', '').replace('.', '/')
+        for root, pre in (('Dsverify/Proof', 'Dsverify.Proof'), ('Net/Proof', 'Net.Proof'), ('Proof', 'Proof')):
+            if os.path.exists(os.path.join(ROOT, root, d, 'InitLinked.lean')):
+                m = f'public import {pre}.{d.replace("/", ".")}.InitLinked'
+                if m not in out:
+                    out.append(m)
+                break
+    return out
+
+
 def step(pkg, n, kind):
     return (f"  wp_apply (_root_.Perennial.{pkg}.wp_initialize' _ {kind}_{wfname(pkg)}) $$ Hown\n"
             f"    as ⟨Hown, #Hd{n}⟩")
@@ -126,10 +149,10 @@ GRYFF_END = '''  try wp_auto
 def boot(cmd):
     tbl_path = f'{P}/examples/gryffnet/cmd/{cmd}/PkgTable.lean'
     table = open(os.path.join(ROOT, tbl_path)).read()
-    gi = imports(open(os.path.join(ROOT, f'{P}/src/gryff/Init.lean')).read())
-    si = imports(open(os.path.join(ROOT, f'{P}/src/serverlib/Init.lean')).read())
-    ni = imports(open(os.path.join(ROOT, f'{P}/examples/gryffnet/Init.lean')).read())
-    ci = imports(open(os.path.join(ROOT, f'{P}/examples/gryffnet/cmd/{cmd}/Init.lean')).read())
+    gi = imports(init_txt(f'{P}/src/gryff'))
+    si = imports(init_txt(f'{P}/src/serverlib'))
+    ni = imports(init_txt(f'{P}/examples/gryffnet'))
+    ci = imports(init_txt(f'{P}/examples/gryffnet/cmd/{cmd}'))
     assert ci == [('gryff.examples.gryffnet', '1')], ci
     order = [q for q, _ in ni]
     assert 'gryff.src.serverlib' in order and 'gryff.src.gryff' in order, ni
@@ -167,7 +190,10 @@ def boot(cmd):
     ind = lambda t: '\n'.join('  ' + l for l in t.splitlines())
     gsteps, nsteps, ssteps = ind(gsteps), ind(nsteps), ind(ssteps)
     hyps = '\n'.join(l for l in table.splitlines() if l.startswith('variable [_root_') or l.startswith('variable [package_sem'))
-    return TEMPLATE.format(cmd=cmd, ns=ns, hyps=hyps, chains=chains(table),
+    stepped = [q for q, _ in gi] + [q for q, _ in si if q not in ('net.http', 'net.rpc')] + \
+        [q for q, _ in ni if q not in ('gryff.src.serverlib', 'gryff.src.gryff')]
+    linked = ''.join(m + '\n' for m in linked_imports(stepped))
+    return TEMPLATE.format(cmd=cmd, ns=ns, hyps=hyps, chains=chains(table), linked=linked,
                            allocs=ind(GRYFF_ALLOCS), gsteps=gsteps, gend=ind(GRYFF_END),
                            ssteps=ssteps, nsteps=nsteps)
 
@@ -184,7 +210,7 @@ module
 
 public import Dsverify.Proof.gryff.examples.gryffnet.cmd.{cmd}.PkgTable
 public import Dsverify.Proof.gryff.Boot.Defs
-
+{linked}
 @[expose] public section
 
 set_option linter.unusedSectionVars false
