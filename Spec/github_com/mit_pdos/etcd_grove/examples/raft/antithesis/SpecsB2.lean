@@ -30,9 +30,12 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- **`RunCluster(cfg, mode)` under B2's mask** (`RunCluster.spec`'s text at `b2Scope`). -/
+/-- **`RunCluster(cfg, mode)` under B2's mask** (`RunCluster.spec`'s text at `b2Scope`; the thread
+bound leaves room for the `nodesWg` slots the initial `go c.run(n)` loop lends out, at most nine:
+`sync.tokJoin.lendLawCtr_of_bound` at `K = 9`; #33 parity B2, harness round 31, lead-approved,
+interim). -/
 abbrev RunCluster.specB2 : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 31)], antRunFits GF →
+  ∀ [ThreadBoundLe GF (2 ^ 31 - 9)], antRunFits GF →
   ∀ (cfg : H.Config) (mode : H.Mode), CfgOk cfg → InScope b2Scope mode →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
       threadTok }}

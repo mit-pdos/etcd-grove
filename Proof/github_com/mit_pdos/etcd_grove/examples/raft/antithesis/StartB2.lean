@@ -259,6 +259,102 @@ theorem bootD_hstep (R : AntSim.RunCfg) (dec : CCDec) (j : Fin R.N) (v : AntSim.
   · next h => subst h; exact hlogs _
   · exact hlogs i
 
+/-- **`start`'s `boot` report as its literal builds it** (`startEv` without the node's name: `emit`
+sets it). -/
+def startEvM (R : AntSim.RunCfg) (dk : AntSim.DurW) : AntCheck.Event := { startEv R (W64 0) dk with node := [] }
+
+theorem atNode_startEvM (R : AntSim.RunCfg) (id : w64) (dk : AntSim.DurW) :
+    atNode (AntSim.nameOf id) (startEvM R dk) = startEv R id dk := by
+  unfold atNode startEvM startEv AntSim.evBootR; rfl
+
+/-- The term of a log's last entry (`MemoryStorage.Term(LastIndex())`: the dummy entry's `0` on an
+empty log). -/
+def lastTermW (l : List EntryM) : w64 :=
+  match l.getLast? with
+  | some e => e.Term'
+  | none => W64 0
+
+/-- A log whose terms are below `2 ^ 61`: its last term, read as Go's `int`, is `lastIT`'s. -/
+theorem lastTermW_sint (l : List EntryM) (h : ∀ e ∈ l, uint.Z e.Term' < 2 ^ 61) :
+    sint.Z (lastTermW l) = (AntSim.lastIT l).2 := by
+  unfold lastTermW AntSim.lastIT
+  cases hg : l.getLast? with
+  | none => simp
+  | some e =>
+    have := h e (List.mem_of_getLast? hg)
+    simp only
+    word
+
+/-- A boot-long log is at least as long as the boot log. -/
+theorem bootLog_le {R : AntSim.RunCfg} {l : List EntryM} (h : AntSim.BootLen R l) :
+    (AntSim.bootLog R).length ≤ l.length := by
+  unfold AntSim.BootLen at h
+  cases hb : R.boot
+  · simp [AntSim.bootLog, hb]
+  · exact h hb
+
+/-- **The view a started node runs from** (`node.start`'s, both arms): its `RawNode`'s restart state
+at raft's durable state `D` and the disk `dk` (`startR`), its disk `dk`, nothing delivered, idle, the
+`boot` drain's, no cause, no read, the initial configuration, running, no queued write; the disk's
+entries normal. -/
+def StartView (R : AntSim.RunCfg) (D : RaftState) (dk : AntSim.DurW) (v : AntSim.NodeView) : Prop :=
+  v.r = startR R D dk ∧ v.dur = dk ∧ v.delivered = [] ∧ v.Idle ∧ v.byE = go!"boot" ∧ v.cause = none ∧
+    v.xcause = none ∧ v.told = false ∧ v.reads = [] ∧ v.conf = R.c0 ∧ v.pre = false ∧ v.alive = true ∧
+    v.parts = [] ∧ v.mems = [] ∧ AllNormal dk.log
+
+/-- A restarted view (`NodeView.boot`) is a start view. -/
+theorem startView_boot (R : AntSim.RunCfg) (D : RaftState) (dk : AntSim.DurW) (v : AntSim.NodeView)
+    (hn : AntSim.EntsNormal dk.log) :
+    StartView R D dk (v.boot (startR R D dk) dk 0 R.c0) := by
+  refine ⟨rfl, rfl, by simp [AntSim.NodeView.boot], ⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, rfl, rfl, rfl, rfl, rfl,
+    rfl, rfl, rfl, rfl, hn⟩
+
+/-- **`report_updB2`'s Sim step for `start`'s `boot`** from the view `v` to `v'`, at the facts'
+extension `Q`, the report `ev`, nothing sent. -/
+def StartStep (R : AntSim.RunCfg) (dec : CCDec) (j : Fin R.N) (v v' : AntSim.NodeView)
+    (Q : AntSim.RaftFacts → AntSim.RaftFacts → Prop) (ev : AntCheck.Event) : Prop :=
+  ∀ (evs : List AntCheck.Event) (S : AntCheck.State) (V : Fin R.N → AntSim.NodeView)
+    (net : List Msg) (xnet : List XMsg) (G0 G : AntSim.RaftFacts),
+    AntSim.SimPreD R dec S V net xnet evs G0 → (∀ i : Fin R.N, (V i).r.full ∈ G0.logs) →
+    Q G0 G → V j = v → ([] : List Msg) <+: net → ([] : List XMsg) <+: xnet →
+    AntSim.SimStepD R dec evs G ev (AntSim.setV V j v') (net ++ []) (xnet ++ []) ∧
+      AntSim.RaftLaws G ∧ ∀ i : Fin R.N, (AntSim.setV V j v' i).r.full ∈ G.logs
+
+/-- A start view's full log is the disk's. -/
+theorem startView_full {R : AntSim.RunCfg} {D : RaftState} {dk : AntSim.DurW} {v : AntSim.NodeView}
+    (h : StartView R D dk v) (hsh : StorageHolds D (diskContents dk)) : v.r.full = dk.log := by
+  rw [h.1]
+  obtain ⟨-, -, -, r4, -, r6, -⟩ := startR_restart default R hsh
+  unfold RState.full; rw [r6, r4]; rfl
+
+/-- A start view is normal (`nodeOwnB2HD`'s `ViewNormal`). -/
+theorem startView_normal {R : AntSim.RunCfg} {D : RaftState} {dk : AntSim.DurW} {v : AntSim.NodeView}
+    (h : StartView R D dk v) (hsh : StorageHolds D (diskContents dk)) : ViewNormal v := by
+  refine ⟨?_, fun m hm => ?_⟩
+  · rw [startView_full h hsh]; exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+  · rw [h.2.2.2.2.2.1] at hm; cases hm
+
+/-- A start view's role is a follower's. -/
+theorem startView_role {R : AntSim.RunCfg} {D : RaftState} {dk : AntSim.DurW} {v : AntSim.NodeView}
+    (h : StartView R D dk v) (hsh : StorageHolds D (diskContents dk)) : AntSim.roleS v = go!"follower" := by
+  obtain ⟨-, -, -, -, -, -, -, r8, -⟩ := startR_restart default R hsh
+  unfold AntSim.roleS AntSim.NodeView.ps
+  rw [h.2.2.2.2.2.2.2.2.2.2.1, h.1, r8]; rfl
+
+/-- A log's common prefix with itself is all of it. -/
+theorem lcpLen_selfS : ∀ (l : List EntryM), lcpLen l l = l.length
+  | [] => by simp [lcpLen]
+  | a :: l => by simp [lcpLen, lcpLen_selfS l]
+
+/-- **`start`'s plan after the boot write** (`node.start.wp_proofB2`'s, both arms): the disk `dk`
+after it, raft's durable state `D` at it (`StorageHolds`), the disk's numbers and length, the view `v'`
+the node runs from, and the `boot` report's Sim step at the facts' extension `Q`. -/
+def StartPlan (R : AntSim.RunCfg) (dec : CCDec) (j : Fin R.N) (v : AntSim.NodeView) (D : RaftState)
+    (dk : AntSim.DurW) (v' : AntSim.NodeView) (Q : AntSim.RaftFacts → AntSim.RaftFacts → Prop) : Prop :=
+  StorageHolds D (diskContents dk) ∧ AntSim.LogIdx dk.log ∧ (∀ e ∈ dk.log, uint.Z e.Term' ≤ uint.Z dk.term) ∧
+    uint.Z dk.term < 2 ^ 61 ∧ (dk.log.length : Int) < 2 ^ 61 ∧ uint.Z dk.commit ≤ dk.log.length ∧
+    AntSim.BootLen R dk.log ∧ StartView R D dk v' ∧ StartStep R dec j v v' Q (startEv R (AntSim.nodeId j) dk)
+
 end pure
 
 /-! ## Ghost -/
@@ -270,6 +366,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [StorageModel GF]
 variable [AntStor GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
+
+/-- A fresh view, running, is a start view (at the fresh durable state and the boot write's disk). -/
+theorem startView_fresh (R : AntSim.RunCfg) (v : AntSim.NodeView) (hf : AntSim.FreshView R v)
+    (hby : v.byE = go!"boot") (hp : v.parts = []) (hnorm : ViewNormal v) :
+    StartView R (downDur R) (startDur R) { v with alive := true } := by
+  have hdur := fresh_dur hf
+  have hr := restartR_fresh R v hf 0 rfl
+  obtain ⟨⟨-, -, -, -, -, -, -, hlog, -, -, -, -, -, -, -, hfp, -⟩, hdel, -, -, hmems, hconf, -, hpre,
+    hrd, -, hidle, htold, hcause, hxcause⟩ := hf
+  refine ⟨?_, hdur, hdel, hidle, hby, hcause, hxcause, htold, hrd, hconf, hpre, rfl, hp, hmems, ?_⟩
+  · show v.r = startR R (downDur R) (startDur R)
+    rw [← hr, hdur]; rfl
+  · have h1 := hnorm.1
+    unfold RState.full at h1
+    rw [hfp, hlog] at h1
+    simpa [startDur] using h1
 
 /-- **(B2) The run's relation, at node `j`'s view `v`**, read from the run's invariant. -/
 theorem start_peekB2 (h_vu : view_update.law (GF := GF)) (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N)
@@ -375,6 +487,48 @@ theorem raftState_diskNums (h_dl : raftState_durLog.law (GF := GF))
   refine ⟨fun k e h => hidx k e h, fun e h => ?_, htc, Hlen⟩
   have := hlt e h
   rw [← ht]; exact this
+
+/-- **A started node's bookkeeping** (`nodeMemB2`, `node.start`'s fields: nothing batched, both queues
+empty, nothing in flight), synchronous storage without batching. -/
+theorem nodeMemB2_start (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntSim.NodeView) (x : CrashNames)
+    (g : Nat) (phs : HardStateM) (D : RaftState) (hp : Loc) (hm : HardStateM)
+    (hmems : v.mems = []) (hbt : γ.mode.Batch' = false) (has : γ.mode.Async' = false) :
+    hsRO (GF := GF) hp hm ∗ n.[H.node, go!"items"] ↦ W64 0 ∗ n.[H.node, go!"mhs"] ↦ hp ∗
+      n.[H.node, go!"rhs"] ↦ hp ∗ n.[H.node, go!"writes"] ↦ slice.nil ∗ n.[H.node, go!"inflight"] ↦ false ∗
+      n.[H.node, go!"wip"] ↦ null ∗ n.[H.node, go!"applies"] ↦ slice.nil ∗ n.[H.node, go!"applying"] ↦ false ∗
+      n.[H.node, go!"aip"] ↦ null ∗ n.[H.node, go!"restoring"] ↦ W64 0 ∗ n.[H.node, go!"confs"] ↦ slice.nil ∗
+      n.[H.node, go!"confBase"] ↦ W64 0 ⊢
+    nodeMemB2 γ j n v x g phs D D false none := by
+  iintro ⟨#Hh, Hit, Hmhs, Hrhs, Hwr, Hinf, Hwip, Happs, Happl, Haip, Hres, Hcfs, Hcb⟩
+  iunfold nodeMemB2
+  iexists 0, hp, hp, null, null, slice.nil, slice.nil, [], [], [], [], none, none, hm, hm
+  isplitl [Hit]
+  · iExactEq Hit; rfl
+  simp only [Option.isSome_none, WorkHole.wHeld, WorkHole.aHeld, Bool.false_eq_true, ↓reduceIte]
+  iframe Hmhs Hh Hrhs Hwr Hinf Hwip Happs Happl Haip Hres Hcfs Hcb
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · iapply ownSliceCap_nil
+  isplitr
+  · iapply (BigSepL2.bigSepL2_nil).2; iempintro
+  isplitr
+  · ipureintro; simp
+  isplitr
+  · iapply ownSlice_nil
+  isplitr
+  · iapply ownSliceCap_nil
+  isplitr
+  · iapply (BigSepL2.bigSepL2_nil).2; iempintro
+  isplitr
+  · ipureintro; simp
+  ipureintro
+  refine ⟨fun _ => ⟨by simp [hmems, WorkHole.wFresh], fun i w h => by simp [WorkHole.wFresh] at h⟩,
+    fun _ => rfl, ?_, ?_, ?_, fun _ => trivial, ?_, fun _ => by simp⟩
+  · intro l hl; rcases hl with hl | hl <;> cases hl
+  · intro l hl; rcases hl with hl | hl <;> cases hl
+  · intro h; rw [hbt] at h; cases h
+  · intro h; rw [has] at h; cases h
 
 end ghost
 
