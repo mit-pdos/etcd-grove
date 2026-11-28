@@ -44,7 +44,7 @@ theorem eventsInL_succ (x : Input) (hs : List GSt) (lo n : Nat) (h : lo ≤ n) :
 
 /-- A revision whose store has the previous one's items has no event. -/
 theorem evAtL_quiet (x : Input) (hs : List GSt) (r : Nat)
-    (h : (histN hs r).items = (histN hs (r - 1)).items) : evAtL x hs r = none := by
+    (h : (k8s_etcd3.histN hs r).items = (k8s_etcd3.histN hs (r - 1)).items) : evAtL x hs r = none := by
   unfold evAtL
   split
   · rw [h, changeAtL_self]; rfl
@@ -108,7 +108,7 @@ theorem HRel.pair_stored (h : HRel A n0 ρ W s c) (r : Nat) (hr : StoredRv n0 W 
 
 /-- The stores at a stored revision and the one before, on both sides, are renamed. -/
 theorem HRel.hist_stored (h : HRel A n0 ρ W s c) (r : Nat) (hr : StoredRv n0 W r) (k : Nat) (hk : k ≤ 1) :
-    (histN c.hist (ρ r - k)).items = (histN s.hist (r - k)).items.map (renItem ρ) := by
+    (k8s_etcd3.histN c.hist (ρ r - k)).items = (k8s_etcd3.histN s.hist (r - k)).items.map (renItem ρ) := by
   have hle := h.stored_le r hr
   have := (h.stored_cut r hr).2
   have : ρ r ≤ uint.nat c.st.rv := by have := h.le; omega
@@ -237,11 +237,11 @@ theorem changeAtL_objs : ∀ (P Q : List item) (r : Nat) (ch : Chg), changeAtL P
 
 /-- **An event's object** is one of the two stores' objects, or a deleted object at the revision. -/
 theorem evAtL_obj (x : Input) (hs : List GSt) (r : Nat) (e : WEv) (he : evAtL x hs r = some e) :
-    (∃ it ∈ (histN hs (r - 1)).items ++ (histN hs r).items, it.obj' = e.o) ∨
+    (∃ it ∈ (k8s_etcd3.histN hs (r - 1)).items ++ (k8s_etcd3.histN hs r).items, it.obj' = e.o) ∨
       e.o.ResourceVersion' = W64 (r : Int) := by
   unfold evAtL at he
   split at he
-  · rcases hc : changeAtL (histN hs (r - 1)).items (histN hs r).items r with _ | ch
+  · rcases hc : changeAtL (k8s_etcd3.histN hs (r - 1)).items (k8s_etcd3.histN hs r).items r with _ | ch
     · rw [hc] at he; cases he
     · rw [hc] at he
       have hrv := changeAtL_rv' _ _ _ _ hc
@@ -642,12 +642,12 @@ theorem HRel.watchOk (h : HRel A n0 ρ W s c) (hn0 : 1 ≤ n0) (x : Input) (y : 
       have hbA := hA bm hbmem
       have hbs := hle bm hbmem
       rw [if_neg (by omega)]
-      by_cases hie : (!evsEqL (initialEventsL x (histN c.hist (uint.nat bm.o.ResourceVersion'))) (evs.take b)) = true
+      by_cases hie : (!evsEqL (initialEventsL x (k8s_etcd3.histN c.hist (uint.nat bm.o.ResourceVersion'))) (evs.take b)) = true
       · rw [if_pos hie] at hok; cases hok
       rw [if_neg hie] at hok
       have hc := h.hist _ hbs _ (by omega) (h.anchor_pairW _ hbA)
-      have hie' : evsEqL (initialEventsL x (histN s.hist (uint.nat bm.o.ResourceVersion'))) (evs.take b) = true := by
-        have : evsEqL (initialEventsL x (histN c.hist (uint.nat bm.o.ResourceVersion'))) (evs.take b) = true := by
+      have hie' : evsEqL (initialEventsL x (k8s_etcd3.histN s.hist (uint.nat bm.o.ResourceVersion'))) (evs.take b) = true := by
+        have : evsEqL (initialEventsL x (k8s_etcd3.histN c.hist (uint.nat bm.o.ResourceVersion'))) (evs.take b) = true := by
           simpa using hie
         rw [initialEventsL_ren ρ x _ _ hc] at this
         refine evsEqL_ren A ρ _ _ (fun e he' => ?_) (fun e he' => hA e (List.mem_of_mem_take he')) this
