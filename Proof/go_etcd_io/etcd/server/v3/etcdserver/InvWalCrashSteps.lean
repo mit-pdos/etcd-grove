@@ -675,16 +675,22 @@ view `⟨S, σ.hs, none, l₀⟩` (`viewOk_restart`: `l₀` committed, reaching 
 log of the stop image agreeing with it), the image's WAL slot given back, and what `NewStorage` and
 `Close` take. -/
 theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
-    (w : Loc) (σ : StorContents) (cl : Cluster) (S : RaftState) (i : w64) (l₀ : List LogEntry)
-    (hl : l₀.length = σ.b) :
-    wal.restartOk (GF := GF) cfg id cid w σ ∗ wal.stopImage cl S σ i ∗ isCommittedLogLb cl l₀ ⊢
+    (w : Loc) (σ : StorContents) (Hs : WalHist) (cl : Cluster) (S : RaftState) (i : w64)
+    (l₀ : List LogEntry) (hl : l₀.length = σ.b) :
+    wal.restartOk (GF := GF) cfg id cid w σ Hs ∗ wal.stopImage cl S σ i ∗ isCommittedLogLb cl l₀ ⊢
       ∃ h : WalH GF, ⌜h.w = w⌝ ∗ rnRestartWal h σ ∗ ⌜ViewOk ⟨S, σ.hs, none, l₀⟩ σ⌝ ∗
         wal.stopImage cl S σ i ∗ storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
         ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
   iintro ⟨Hro, Hsi, #Hl0⟩
-  icases wal.restartOk_startK cfg id cid w σ $$ Hro with ⟨%h, %Hs, %Hw, Hr, #Hsy, %Hp, Ho, Hm, Hpg, %Hd⟩
-  obtain ⟨hidx, heag, hf, hrf⟩ := Hp
-  have hrd : HistReads σ Hs := histReads_of_fold hf hrf.2.2.1 heag
+  icases wal.restartOk_startK cfg id cid w σ Hs $$ Hro with ⟨%h, %Hw, Hr, #Hsy, %Hp, Ho, Hm, Hpg, %Hd⟩
+  obtain ⟨-, hrf⟩ := Hp
+  -- WIP (row 3, 2026-11-28): the slot gives the reader's `walRead Hs = some σ`, no longer the eager fold, the
+  -- index bound or the commit-le. The index bound and the commit-le are facts of the same `Hs` the caller
+  -- proved before the restart (the image's, packet item 2: `wal.stopImage`/the crash image carry them);
+  -- `HistReads σ Hs` is false with a dangling snapshot record and becomes the invariant's generalization
+  -- (packet item 3, the next session's: the reads revive dangling records, `S.snap.db` exists or ci ≥ S).
+  have hidx : walIdxLe (2 ^ 61 - 1) Hs := sorry
+  have hrd : HistReads σ Hs := sorry
   icases wal.stopImage_elim cl S σ i $$ Hsi with ⟨%HsI, #Hcert, ⟨%l', #Hl', %Hl'b, %Hag⟩⟩
   icases isCommittedLogLb_agree cl l₀ l' $$ [$Hl0 $Hl'] with %Hpre
   have hpre : l₀ <+: l' := by

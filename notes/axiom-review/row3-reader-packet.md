@@ -109,7 +109,7 @@ conversion `walHistH → walRecs`. The new text drops it and that conversion (no
 eager fold is not `σ`); B2's `walHistH`, `walSaveH`/`walSaveSnapH` laws and WalRecsH lemmas are untouched;
 `histReadsK_commitLe` becomes the image's source for the commit-le, if (3) still needs it.
 
-## Status
+## Status (superseded by R3-3 below)
 
 No Lean changed. Merging lean into this branch conflicts in 8 files (auth's nomode D3 follow-up, and
 `WalApi.lean`/`RnNewStorage.lean`, which B2-1's port resolves): the Lean start waits for B2-1's merge.
@@ -160,3 +160,59 @@ bootstrap picks with the backend's consistent index below `S`; no Go test (nothi
 For the proof (item 3(a) above): the invariant that holds is "`S.snap.db` exists **or** the durable
 `ci ≥ S`", for every record `S` of the history; `sd` need not be persistent, only this disjunction, which
 `ReleaseSnapDBs(X)`/the rename keep because each runs only after `ci ≥ X` is durable.
+
+## R3-3 (2026-11-28): the approved text with F1, F2 and the hardening (WIP commit, not built)
+
+Approval: coordinator-E on #50, 2026-11-28T17:16:52Z (approved with F1). Final text (this branch):
+
+    walFilesC a id cid σ Hs sized := ∃ i d, walDiskAtI … d ∗ walNamed ∗ walUnlockedTok ∗ osCallPerm ½ ∗
+      ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ metadata ∧ sized ∧ …⌝
+    srvFilesCH dd id σ Hs D := (∃ a cid, ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesC a id cid σ Hs true) ∗ fileHolds …
+    srvFilesC dd id σ D := ∃ Hs, srvFilesCH dd id σ Hs D          -- the images keep this form
+    wal.restartOk cfg id cid w σ Hs :=
+      (∃ h, ⌜h.w = w⌝ ∗ walOpen h 1 ∗ walHistH h Hs true ∗ ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗
+         ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗ walSyncedLb h.dir h.γ.inc |Hs|) ∗ ⌜walReadFacts σ⌝
+    bootOkR cfg γ id N dir σ Hs i L D M b   -- "Hwal" ∷ wal.restartOk … σ Hs
+    bootstrapRestartContract: □ ∀ σ Hs i L D M, (pure premise unchanged) … {{ … srvFilesCH cfg.DataDir' id σ Hs D }}
+      bootstrap cfg {{ err ≠ nil ∨ bootOkR … σ Hs i L D M b }}
+    bootstrapCrashContract: both cases ∀ Hs, srvFilesCH … Hs in the pre, bootOkR … σ Hs … in the post;
+      case 1's premise gains `uint.nat i ≤ σ.commit` (F2)
+    bootstrapAtR … σ i L D M := □ ∀ Hs, (the same at Hs)
+
+| Condition | Done | Where |
+|---|---|---|
+| F1 (required): commit-le in the pre | `walCommitLeFrom walFresh Hs` is a conjunct of `walFilesC` (so of `srvFilesCH`, the contracts' pre); not in the post | `storage/WalRecsCrash.lean` (`walFilesC`) |
+| F1 at the crash callers | discharged from `histReadsK_commitLe` (B2's lemma, cherry-picked: its 9 lines) + `walCommitLeFrom_take`: `rnDurK_crash.law`'s callback now receives the prefix's commit-le; `walFilesC_crash`/`walHistH_crash` take it | `InvWalCrashPure.lean`, `InvWalCrash.lean` (law), `InvWalCrashLaws.lean` (proof), `WalRecsH.lean`, `MemberCrash.lean` |
+| F1 at the graceful callers | **WIP `sorry`** in `walFiles_walFilesC`: this branch's `walFiles` predates walcommitle and has no commit-le; lean's `walFiles` has it (`4bea9d7a8d`), so merging lean (B2's port, `910aeeb5ed`) discharges it | `WalRecsCrash.lean` |
+| F2 | applies: `bootstrapCrashContract`'s post is `bootOkR`, which takes the new slot. Excluded (preferred): case 1 asks `i ≤ σ.commit` (its only use, `bootstrapAtR_of_crash`, already had it). Case 2 (`.snap.db`) needs nothing: its backend is at `j = σ.b ≤ σ.commit`, so `catchUpWithBackend` returns at once | `InvCrashImage.lean` (premise + docstring) |
+| Hardening: `bootLen ≤ σ.commit` | already implied, nothing added: the graceful contract has `γ.cl.bootLen ≤ i ≤ σ.commit`; the crash contract has `γ.cl.bootLen ≤ σ.commit` in both cases (C-I2). Non-empty bootstrap log from the deployment premises (`ps ≠ []`) | docstrings of `bootstrapRestartContract` |
+| Hardening: purge note | `walFilesC`'s docstring: no constraint on the purge position, fine only while `MaxWALFiles = 0` (`srvMonitorsOff`) | `WalRecsCrash.lean` |
+| Go test of the counterexample | `TestReviewCounterexampleF1`: the history, Go's read (ValidSnapshotEntries + Open + ReadAll, `bootstrap`'s read path, not the whole `bootstrap`) gives base 4, commit 4, entries [5 6]; a Go model of `walCommitLeFrom walFresh` (eager `walSaveSnap`) rejects the history, admits the other tests' | `examples/axiomcx/row3reader/row3reader_test.go` (passes) |
+
+Plumbing done: `wal.restartOk_facts`/`_startK` restated over `Hs`; `wal.restartOk_start` (unused, eager fold)
+deleted; `NewServerR`, `StopShutdown`, `NewServerRAt`, `MemberCrash` threaded.
+
+**Second WIP `sorry`** (packet items 2-3): `wal.restartOk_startRK` (`InvWalCrashSteps.lean`) needs
+`walIdxLe (2^61-1) Hs` (item 2: the image must carry it of the same `Hs`) and `HistReads σ Hs` (item 3: false
+with a dangling record; the reader invariant, the next session's).
+
+Axioms/premises whose pre/post text changed vs the held branch (`beaf83ccb8`):
+- `bootstrap.wp_proofRestart` (via `bootstrapRestartContract`): pre `srvFilesC σ` → `srvFilesCH σ Hs`, adding
+  `walCommitLeFrom walFresh Hs` (stronger pre: F1) and naming the history; post `wal.restartOk`: eager fold
+  → `walRead Hs` (replaced), `walIdxLe`/`walCommitLeFrom` dropped (weaker), history = pre's `Hs` (stronger).
+- `bootstrapCrashContract` (premise of `NewServer.specC`; the C-I2 statement `bootstrapCrashContract.law`):
+  the same; case 1 also `i ≤ σ.commit` (stronger pre: F2).
+- No other axiom, statement or premise changed. Internal lemma statements changed: `walFilesC_crash`,
+  `walHistH_crash`, `walFiles_walFilesC`, `rnDurK_crash.law` (callback gets commit-le), `memberDur_crash`,
+  `crashImage_of`, `wal.restartOk_*`, `bootstrapAtR`.
+
+Build: **not run**. fk-lean2 (28 GB free) and fk-lean1 (37 GB) cannot seed a new worktree (65 GB needed);
+this worktree has no `.lake`. `etc/tcb-report.py --check` not run (needs the build). Expected: two new
+`sorry`s (the WIP ones above) in the crash/restart roots.
+
+**Handoff** (R3-3 stopped at its context budget): (1) build the cone — targets
+`Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerR`, `….StopShutdown`, `….NewServerCrash`,
+`….InvWalCrashLaws`, `Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.crash.MemberCrash` — on a host
+with a crash-line worktree or room to seed; fix what breaks (unchecked: `StopShutdown`'s `Hfc`, the
+`ihave … $$ %Hs` in `NewServerR`, `iframe` of `∃ Hs` goals); (2) merge lean (B2's resolutions) to
+discharge the `walFiles_walFilesC` sorry; (3) items 2-3 for `restartOk_startRK`.

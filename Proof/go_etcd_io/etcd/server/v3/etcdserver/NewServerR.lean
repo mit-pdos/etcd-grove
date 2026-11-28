@@ -272,6 +272,9 @@ theorem NewServer.wp_proofRG
     Hfiles, Hsdimg⟩
   -- (bkarea, 2026-11-22) the data directory shorter than `2^60` bytes (`srvSnapRO`'s)
   icases srvFilesC_dataDir_len _ _ _ _ $$ Hfiles with ⟨%Hddl, Hfiles⟩
+  -- (row 3, 2026-11-28) the files' history, which the restart contract passes through
+  iunfold srvFilesC at Hfiles
+  icases Hfiles with ⟨%Hs, Hfiles⟩
   rw [Hρo] at Himp
   ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A $$ []
   · rw [← Hρo]; iexact HA
@@ -294,7 +297,7 @@ theorem NewServer.wp_proofRG
   -- `bootstrap`'s restart contract at the image (D6 T4: its instance, `bootstrapAtR`)
   ihave #Hboot' := HbootR
   iunfold bootstrapAtR at Hboot'
-  ihave Hbc := Hboot' $$ [] [] []
+  ihave Hbc := Hboot' $$ %Hs [] [] []
   · ipureintro
     exact ⟨Hsw.2.1, Hsw.2.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf⟩
   · iexists ρo.rd.kv, A, u
@@ -344,7 +347,7 @@ theorem NewServer.wp_proofRG
     Hsw.2.1 Hsw.2.2 Hbl
   -- the WAL: its read facts, and its durability at the restart's view (`wal.restartOk_start`) over
   -- the committed log up to the records' base
-  icases wal.restartOk_facts _ _ _ _ _ $$ Hwal with ⟨Hwal, %Hwrf⟩
+  icases wal.restartOk_facts _ _ _ _ _ _ $$ Hwal with ⟨Hwal, %Hwrf⟩
   have Hl0len : (srvLE ⟨γ, [], W64 0⟩ (A.take σ.b)).length = σ.b := by
     simp [srvLE]; omega
   ihave #Hl0 : isCommittedLogLb γ.cl (srvLE ⟨γ, [], W64 0⟩ (A.take σ.b)) $$ []
@@ -361,7 +364,7 @@ theorem NewServer.wp_proofRG
     ipureintro; exact ⟨Hl'b, Hag⟩
   -- (P5, 2026-11-25: until then the durability allocated here, `wal.restartOk_start`) the restart's
   -- handover of the WAL, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
-  icases wal.restartOk_startRK cfg id cid bw.w' σ γ.cl S i _ Hl0len $$ [Hwal Hwsi Hl0] with
+  icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl S i _ Hl0len $$ [Hwal Hwsi Hl0] with
     ⟨%hw, %Hhw, Hwrec, %Hwvok, Hwsi, Hwalo, Hwmeta, Hwpurge, %HwDir⟩
   · iframe Hwal Hwsi Hl0
   iStructNamed Hbc

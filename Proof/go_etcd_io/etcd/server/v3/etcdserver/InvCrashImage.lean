@@ -154,8 +154,8 @@ variable [MemStorReg GF]
 proves it, `notes/etcd-dist-d6.md` §2): `bootstrapRestartContract` with the crash image's changes, in two
 cases (conjuncts):
 
-* **The backend kept** (`σ.b ≤ i`): the backend's index `i` need not be at or below the WAL's commit,
-  and the WAL's read facts `walReadFacts σ` are the caller's premise (carried by the crash image)
+* **The backend kept** (`σ.b ≤ i`): (until row 3's F2, 2026-11-28: the backend's index `i` need not be
+  at or below the WAL's commit; now `i ≤ σ.commit`, see below) the WAL's read facts `walReadFacts σ` are the caller's premise (carried by the crash image)
   instead of a promise of the contract. (C-I2 review, 2026-11-24) And the WAL's commit at least the
   bootstrap log's length (`γ.cl.bootLen ≤ σ.commit`): every completed `Save` of the fork's fixed WAL has
   it, and it excludes the unsaved WALs `wal.Discard` removes (Go then takes the first-start branch,
@@ -169,14 +169,26 @@ cases (conjuncts):
 
 Everything else (the configurations covered, the write budget, the static membership, the cluster
 version's log, the image's store part, the files, the post `bootOkR`) is the graceful contract's. The
-graceful contract is the first case's instance `i ≤ σ.commit` (with the read facts its own trusted
+graceful contract is the first case's instance (with the read facts its own trusted
 promise), so a proof of this one (stage 5's `bootstrapRestartContract_holds`, generalized) gives
-both. -/
+both.
+
+(Row 3, 2026-11-28, approved by coordinator-E on #50 with F1, F2) Both cases take the files at their history
+`Hs` (`srvFilesCH`; F1, the eager folds' commit-le, in `walFilesC`) and pass it through to `bootOkR`'s
+`wal.restartOk` (the reader's records, `walRead Hs = some σ`). (F2) `bootstrap` must then write no record:
+the fork's `catchUpWithBackend` (`bootstrap.go:761-818`) writes one when the backend's index is above the
+WAL's commit, so the first case now asks `i ≤ σ.commit` (the only instance used, `bootstrapAtR_of_crash`,
+has it; a crash image with the backend ahead is returned with its reason, `NewServer.specC`). The second
+case needs no premise: its backend is the snapshot's file at `j = σ.b ≤ σ.commit` (`walReadFacts`), so
+`catchUpWithBackend` returns at once. -/
 def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
-  iprop((□ ∀ (σ : StorContents) (i : w64) (L : List EntryModel) (D : backend.Data)
+  iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
       (M : GMap Loc MemStorNamesRec),
-    ⌜σ.b ≤ uint.nat i ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+    -- (row 3's F2, 2026-11-28) the backend's index at or below the WAL's commit: above it, the fork's
+    -- `catchUpWithBackend` writes a `Save` (or a `SaveSnapshot` and a `Save`) during `bootstrap`, so the
+    -- history would not pass through to `bootOkR`'s `wal.restartOk`
+    ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
@@ -192,11 +204,11 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesC cfg.DataDir' id σ D }}
+        srvFilesCH cfg.DataDir' id σ Hs D }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ i L D M b }}) ∗
-  (□ ∀ (σ : StorContents) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }}) ∗
+  (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
       (Ds : backend.Data) (M : GMap Loc MemStorNamesRec),
     ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
       backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
@@ -217,11 +229,11 @@ def bootstrapCrashContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesC cfg.DataDir' id σ D ∗
+        srvFilesCH cfg.DataDir' id σ Hs D ∗
         backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ j Ls Ds M b }}))
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b }}))
 
 end boot
 

@@ -349,14 +349,14 @@ theorem memberDur_crash (L L' : GooseLocalGS GF) (γn : SrvRaft) (id cid : w64) 
       isCluster γn.cl srvClusterN -∗ £ 1 -∗
       crashed (hC := (etcd_dist.atCtx L).goose_crashGS) -∗
       memberWalCrash (hG := ⟨G, etcd_dist.atCtx L'⟩) h W' ={E}=∗
-      ∃ (S : RaftState) (σ : StorContents) (l : List LogEntry),
-        walFilesC (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid σ true ∗
+      ∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist),
+        walFilesC (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid σ Hc true ∗
         memberDurOut (hG := ⟨G, etcd_dist.atCtx L⟩) γn id νk S σ l := by
   iintro Hk #Hcl Hlc1 Hcr Hw
   iunfold srvDurKeep at Hk
   icases Hk with ⟨#Hinv, Htk, Hx, Hst⟩
   imod rnDurK_crash_law_holds (hG := ⟨G, etcd_dist.atCtx L⟩) γn id νk h E
-    (fun _ σ => walFilesC (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid σ true) hE hE' $$
+    (fun Hc σ => walFilesC (hG := ⟨G, etcd_dist.atCtx L'⟩) { h.toWalA with W := W' } id cid σ Hc true) hE hE' $$
     Hinv Hcl Hlc1 Hcr Htk Hx [Hw] with (⟨%S, %σ, %l, %Hc, Hf, HrS, Hvac, %hp, #Hsc, #Hsd, #Hl⟩ | Htaken)
   · iintro %Hs %n Hr Hsy
     ihave Hr := (walHistH_gen (G := G) L L' h Hs true).1 $$ Hr
@@ -377,7 +377,7 @@ theorem memberDur_crash (L L' : GooseLocalGS GF) (γn : SrvRaft) (id cid : w64) 
     iapply Hf
     ipureintro; exact hr
   · imodintro
-    iexists S, σ, l
+    iexists S, σ, l, Hc
     iframe Hf
     iunfold memberDurOut
     iframe HrS Hvac Hsc Hsd Hl
@@ -888,12 +888,12 @@ backend's rows (B1, with B2's and B3's bounds), the WAL's files (T5), the snapsh
 with its crash token (T6; D-T7-2) and the fresh registry's authority. -/
 theorem crashImage_of (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S : RaftState)
     (σ : StorContents) (l : List LogEntry) (i : w64) (A : List EntryModel) (D : backend.Data)
-    (m : Membership) (W' : WalFs.WalGS GF)
+    (m : Membership) (W' : WalFs.WalGS GF) (Hc : WalHist)
     (hρ : k.ρo.rd.raft = ⟨k.γ, [], W64 0⟩) (hc0 : k.ρo.rd.kv.c0 = W64 0)
     (hdir : k.h.dir = srvWalDirOf dd) (hsl : k.γ.snapLoc id = some k.γd)
     (hB : memberImageB σ i ∧ memberImageBoot k.γ i) :
     memberDurOut k.γ id k.νk S σ l ∗ memberImageRows k dd i A D m ∗
-      walFilesC { k.h.toWalA with W := W' } id k.cid σ true ∗
+      walFilesC { k.h.toWalA with W := W' } id k.cid σ Hc true ∗
       snapDirKeep (config.snapDirOf dd) k.γd (srvImageM k.γ.authOn k.γ)
         (fun j => monoNatLbOwn k.γm (uint.nat j + 1)) ∗
       ghostMapAuth r' 1 (∅ : GMap Loc MemStorNamesRec) ⊢
@@ -933,7 +933,9 @@ theorem crashImage_of (k : SrvKN GF) (id : w64) (dd : GoString) (r' : GName) (S 
     ipureintro; exact ⟨hb, hag⟩
   isplitl [Hreg]; · iapply e2; iexact Hreg
   isplitl [Hwf Hfh]
-  · isplitl [Hwf]
+  · iexists Hc
+    iunfold srvFilesCH
+    isplitl [Hwf]
     · iexists { k.h.toWalA with W := W' }, k.cid
       isplitr; · ipureintro; exact hdir
       iexact Hwf
@@ -1102,7 +1104,7 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
   ihave ⟨%hρ, #Hcl⟩ := memberRestartFacts_cluster γ ρo id $$ Hrf
   imod memberDur_crash (G := G) ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ γ id cid νk ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩ W' hmd ⊤ CoPset.subseteq_top
     (fun x h => mask_ndot_ne' nroot "raft_commit" "rnDurK" (by decide) x (srvClusterN_sub x h))
-    $$ Hdur Hcl Hlc Hcr [HwC Hcw2] with ⟨%S, %σ, %l, Hwf, Hdo⟩
+    $$ Hdur Hcl Hlc Hcr [HwC Hcw2] with ⟨%S, %σ, %l, %Hc, Hwf, Hdo⟩
   · iunfold memberWalCrash; iframe HwC Hcw2
   -- the backend's image (B1)
   imod hB1 ⟨fl, lc', nh, gs, th, cr⟩ ⟨fl', lc', nh', gs', th', cr'⟩ V' ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, i0, Dl, Dn, J, γd, γm, jd⟩ S σ l D' q'.half qc'.half hD' $$ HKB Hdo Hfm Hpb Hcb Hdbn
@@ -1134,7 +1136,7 @@ theorem memberGen_crash_law_holds (C : etcd_dist.MemberCl)
   · iexact Hrf''
   iunfold srvCrashImage
   iexists S, σ, i, A, D, m, ∅
-  iapply crashImage_of (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, i0, Dl, Dn, J, γd, γm, jd⟩ id cfg.DataDir' r' S σ l i A D m W' hρ.1 hρ.2 hdir hsl hbnd
+  iapply crashImage_of (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) ⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, i0, Dl, Dn, J, γd, γm, jd⟩ id cfg.DataDir' r' S σ l i A D m W' Hc hρ.1 hρ.2 hdir hsl hbnd
   isplitl [Hdo]
   · iapply (show memberDurOut (hG := ⟨G, etcd_dist.atCtx ⟨fl, lc', nh, gs, th, cr⟩⟩) γ id νk S σ l ⊢
       memberDurOut (hG := ⟨G, ⟨fl', lc', nh', gs', th', cr'⟩⟩) (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, i0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).γ id (⟨γ, ρo, ⟨⟨Sc, semOk, has, W, Sio, sat, satL, cov, R, jr, r, dir, fits, covP⟩, inj, w, γw, md, γh⟩, νk, cid, γb, i0, Dl, Dn, J, γd, γm, jd⟩ : SrvKN GF).νk S σ l from .rfl)

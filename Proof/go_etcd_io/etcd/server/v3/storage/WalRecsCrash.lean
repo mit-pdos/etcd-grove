@@ -63,27 +63,44 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 its metadata the member `id` of the cluster `cid`** (exclusive, timeless): `walFiles` without the
 synced mark (see the file header): the durable state `d`, its name durable, the generation's lock
 free, the call permission's half of the directory, what a restart reads from it `σ` (`walRead`), its
-metadata, `sized` as `walFiles`'. -/
-@[no_expose] def walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (sized : Bool := false) :
-    IProp GF :=
+metadata, `sized` as `walFiles`'.
+
+(Row 3, 2026-11-28, approved by coordinator-E on #50 with F1, `notes/axiom-review/row3-reader-packet.md`)
+The files' history is named, `Hs` (`walSrvHist d.H = Hs`), so that `bootstrap`'s restart contract passes it
+through to its post (`wal.restartOk`); and (F1) every prefix's eager fold has its commit at or below its last
+index (`walCommitLeFrom walFresh Hs`, as lean's `walFiles` since walcommitle): without it the reader and Go's
+`ReadAll` part ways (the review's history `Save(hs{T1,C1}, 1..6); SaveSnapshot(3); Save(hs{T1,C4}, []);
+SaveSnapshot(4)`, `examples/axiomcx/row3reader/`: `walRead` gives no entries, `bootstrap` entries `[5 6]`).
+
+The files do not constrain the purge position (`d.pur`, which `walFilesC_crash` takes from the old state):
+`bootstrap` reads the files from the start snapshot's record on, and nothing purges a WAL file etcd still
+needs only while `MaxWALFiles = 0` (the deployment's configuration, `srvMonitorsOff`, `InvMonitors.lean`: no
+`purgeFile` of the WAL directory runs). A purge would drop files whose records `walRead Hs` still folds. -/
+@[no_expose] def walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
+    (sized : Bool := false) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walRead (walSrvHist d.H) = some σ ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
-      (sized = true → walEntsSized d.H)⌝)
+    ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧
+      d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ (sized = true → walEntsSized d.H)⌝)
 
-instance walFilesC_timeless (a : WalA GF) (id cid : w64) (σ : StorContents) (sized : Bool) :
-    Timeless (walFilesC (GF := GF) a id cid σ sized) := by
+instance walFilesC_timeless (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
+    (sized : Bool) : Timeless (walFilesC (GF := GF) a id cid σ Hs sized) := by
   unfold walFilesC; infer_instance
 
-/-- **A closed WAL's files are files a crash may leave** (the synced mark forgotten). -/
+/-- **A closed WAL's files are files a crash may leave** (the synced mark forgotten; the history named).
+
+WIP (row 3, 2026-11-28): F1's `walCommitLeFrom walFresh` of the files' history is not a fact of this
+branch's `walFiles` (the crash line predates walcommitle); lean's `walFiles` carries it (walcommitle,
+`4bea9d7a8d`), and merging lean (B2's port, `910aeeb5ed`'s `walFiles_walFilesC`) discharges this `sorry`. -/
 theorem walFiles_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (sized : Bool) :
-    walFiles (GF := GF) a id cid σ sized ⊢ walFilesC a id cid σ sized := by
+    walFiles (GF := GF) a id cid σ sized ⊢ ∃ Hs, walFilesC a id cid σ Hs sized := by
   unfold walFiles walFilesC
   iintro ⟨%i, %d, Hd, -, Hn, Hu, Hc, %hf⟩
-  iexists i, d
+  iexists walSrvHist d.H, i, d
   iframe Hd Hn Hu Hc
-  ipureintro; exact hf
+  ipureintro
+  exact ⟨rfl, hf.1, sorry /- WIP row 3: F1 from lean's walFiles (walcommitle) -/, hf.2.2⟩
 
 /-- **The WAL's files after a crash** (see the file header): the area `a` of the old generation's WAL
 names `a.W`, the new generation's `W'`; the old state `d` given back. -/
@@ -94,8 +111,9 @@ theorem walFilesC_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDu
       WalFs.walSyncedLb (W := a.W) a.dir i n ∗ WalFs.walNamed (W := a.W) a.dir i ∗
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ⊢
       WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ d.H.length⌝ ∗
-        ∀ σ : StorContents, ⌜walRead ((walSrvHist d.H).take j) = some σ⌝ -∗
-          walFilesC { a with W := W' } id cid σ true := by
+        ∀ σ : StorContents, ⌜walRead ((walSrvHist d.H).take j) = some σ ∧
+            walCommitLeFrom walFresh ((walSrvHist d.H).take j)⌝ -∗
+          walFilesC { a with W := W' } id cid σ ((walSrvHist d.H).take j) true := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro ⟨Hcs, Hd, #Hs, #Hn, Hu, Hc⟩
   icases WalFs.walDiskAt_crash_keepS a.W W' a.dir i d n $$ Hcs Hd Hs Hn with
@@ -105,14 +123,12 @@ theorem walFilesC_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDu
   iexists j
   isplitr
   · ipureintro; exact ⟨hj1, hj2⟩
-  iintro %σ %hr
+  iintro %σ ⟨%hr, %hcl⟩
   unfold walFilesC
   iexists 0, { d with H := d.H.take j, cut := k, unl := min d.unl (d.H.take j).length, pur := min d.pur (d.H.take j).length }
   iframe Hd' Hn' Hu Hc
   ipureintro
-  refine ⟨?_, hmd, hsz, fun _ => walEntsSized_take hes j⟩
-  show walRead (walSrvHist (d.H.take j)) = some σ
-  rw [walSrvHist_take_eq]; exact hr
+  refine ⟨walSrvHist_take_eq d.H j, hr, hcl, hmd, hsz, fun _ => walEntsSized_take hes j⟩
 
 end defs
 

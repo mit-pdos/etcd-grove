@@ -45,7 +45,7 @@ witnesses `σ i L D M`). -/
 def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) : IProp GF :=
-  iprop(□ (⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
+  iprop(□ ∀ Hs : WalHist, (⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
@@ -61,10 +61,10 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
         ⌜EtcdVerifyOff⌝ ∗
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
-        srvFilesC cfg.DataDir' id σ D }}
+        srvFilesCH cfg.DataDir' id σ Hs D }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ i L D M b }}))
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }}))
 
 instance bootstrapAtR_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
@@ -93,10 +93,10 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
   unfold bootstrapRestartContract bootstrapAtR
   iintro #H
   imodintro
-  iintro %Hp Hs Hpr
-  ihave Hc := H $$ %σ %i %L %D %M [] [Hs]
+  iintro %Hs %Hp Hst Hpr
+  ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
   · ipureintro; exact Hp
-  · iexact Hs
+  · iexact Hst
   iapply Hc $$ Hpr
 
 /-- The crash contract at an image whose records meet the WAL's read facts (the restart contract's
@@ -109,10 +109,10 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
   unfold bootstrapCrashContract bootstrapAtR
   iintro ⟨#H, -⟩
   imodintro
-  iintro %Hp Hs Hpr
-  ihave Hc := H $$ %σ %i %L %D %M [] [Hs]
-  · ipureintro; exact ⟨Hp.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, Hp.2.2.2⟩
-  · iexact Hs
+  iintro %Hs %Hp Hst Hpr
+  ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
+  · ipureintro; exact ⟨Hp.1, Hp.2.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, Hp.2.2.2⟩
+  · iexact Hst
   iapply Hc $$ Hpr
 
 end boot
