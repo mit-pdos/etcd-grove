@@ -18,6 +18,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SharedHist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SharedRename
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.MDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HistRevsDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.SeedSharedDefs
 
 @[expose] public section
 
@@ -743,6 +744,163 @@ theorem lin_list_decodes {K : List GoString} {g0 : HSt} {h : List (Op github_com
     omega
   rw [hy]
   exact ⟨decItemRVsL_encItemsL_isSome os hlen (fun o ho => (hf o ho).1), hlen⟩
+
+/-! ## (K8-42) `HistoryRevs`' list premises for `RunStore`: the seeded store and the generator's writes
+
+The keys are the workload's (`wkKeysL`, four; the seeds' `kA`, `kB` among them), so a list answers at most
+four objects (the bound `HistoryRevs`' cost budget takes is six). -/
+
+theorem splitKeyL_wk : ∀ k ∈ wkKeysL, (splitKeyL k).1.length < 256 ∧ (splitKeyL k).2.length < 256 := by
+  intro k hk
+  simp only [wkKeysL, List.mem_cons, List.not_mem_nil, or_false] at hk
+  rcases hk with rfl | rfl | rfl | rfl <;> decide
+
+theorem seedStepL_in {h : HSt} {k : GoString} {rv : w64} (hh : HStIn wkKeysL h) (hk : k ∈ wkKeysL) :
+    HStIn wkKeysL (seedStepL h k rv) := by
+  have hs := setItemL_in (it := seedItem k rv) hh.1.1 hh.1.2 hk
+  refine ⟨hs, fun g hg => ?_⟩
+  simp only [seedStepL, List.mem_append, List.mem_singleton] at hg
+  rcases hg with (hg | hg) | rfl
+  · exact hh.2 g hg
+  · simp only [padL, List.mem_map] at hg
+    obtain ⟨_, -, rfl⟩ := hg; exact hh.1
+  · exact hs
+
+theorem seedItem_fit (k : GoString) (rv : w64) (hk : k ∈ wkKeysL) : ObjFit (seedItem k rv).obj' := by
+  obtain ⟨h1, h2⟩ := splitKeyL_wk k hk
+  exact ⟨⟨h1, h2, by simp [seedItem], by simp [seedItem], by simp [seedItem]⟩, by simp [seedItem]⟩
+
+theorem seedStepL_fit {h : HSt} {k : GoString} {rv : w64} (hh : HStFit h) (hk : k ∈ wkKeysL) :
+    HStFit (seedStepL h k rv) := by
+  have hs := setItemL_fit hh.1 (seedItem_fit k rv hk)
+  refine ⟨hs, fun g hg => ?_⟩
+  simp only [seedStepL, List.mem_append, List.mem_singleton] at hg
+  rcases hg with (hg | hg) | rfl
+  · exact hh.2 g hg
+  · simp only [padL, List.mem_map] at hg
+    obtain ⟨_, -, rfl⟩ := hg; exact hh.1
+  · exact hs
+
+/-- **The seeded store is within the workload's keys.** -/
+theorem seedSharedL_in (r1 r2 : w64) : HStIn wkKeysL (seedSharedL r1 r2) := by
+  have h0 : HStIn wkKeysL seedInitL :=
+    ⟨⟨by simp [seedInitL, keysL], by simp [seedInitL, keysL]⟩, fun g hg => by
+      simp only [seedInitL, List.mem_singleton] at hg; subst hg
+      exact ⟨by simp [keysL], by simp [keysL]⟩⟩
+  exact seedStepL_in (seedStepL_in h0 (by decide)) (by decide)
+
+/-- **The seeded store's objects fit.** -/
+theorem seedSharedL_fit (r1 r2 : w64) : HStFit (seedSharedL r1 r2) := by
+  have h0 : HStFit seedInitL :=
+    ⟨by intro it hit; simp [seedInitL] at hit, fun g hg => by
+      simp only [seedInitL, List.mem_singleton] at hg; subst hg
+      intro it hit; simp at hit⟩
+  exact seedStepL_fit (seedStepL_fit h0 (by decide)) (by decide)
+
+/-- A generated input writes a workload key. -/
+theorem writeIn_of_genInA {x : Input} (h : GenInA x) : WriteIn wkKeysL x := by
+  intro hw
+  rcases h with h | h
+  · exact h.1.1
+  · simp [isWriteL, h.1] at hw
+
+/-- A generated write's fields fit. -/
+theorem writeFit_of_genInA {x : Input} (h : GenInA x) : WriteFit x := by
+  intro hw
+  rcases h with h | h
+  · obtain ⟨hin, -, hv, -⟩ := h
+    obtain ⟨h1, h2⟩ := splitKeyL_wk _ hin.1
+    exact ⟨h1, h2, hin.2.1, hin.2.2.1, hin.2.2.2.1, hv⟩
+  · simp [isWriteL, h.1] at hw
+
+section hist
+variable {hlc : Iris.HasLC} {GF : Iris.BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
+
+include hG sem package_sem in
+/-- **(K8-42) `HistoryRevs`' list premises over a linearizable history** (`RunStore`): for every pair of a
+history related to its operations as `HistoryRevs.spec` relates them, a successful list's items decode, their
+encoding shorter than `2^64`, and they are at most `K.length` items. -/
+theorem lin_hist_lists {K : List GoString} {g0 : HSt} {lops : List github_com.anishathalye.porcupine.Operation}
+    {xs : List (Input × Output)} (hK : K.length ≤ 6) (hg0 : HStIn K g0) (hg0f : HStFit g0)
+    (hops : OpsIn K (github_com.anishathalye.porcupine.histOf lops)) (hopsf : OpsFit (github_com.anishathalye.porcupine.histOf lops))
+    (hlin : Linearizable (pMF g0 decOp) (github_com.anishathalye.porcupine.histOf lops))
+    (hfa : List.Forall₂ (fun o p => o.Input' = boxIn p.1 ∧ o.Output' = boxOut p.2) lops xs) :
+    ∀ p ∈ xs, p.1.Kind' = W64 4 → p.2.Err' = W64 0 →
+      ((decItemRVsL p.2.Items').isSome ∧ p.2.Items'.length < 2 ^ 64) ∧
+        ((decItemRVsL p.2.Items').getD []).length ≤ K.length := by
+  have hmem : ∀ p ∈ xs, ∃ o ∈ lops, o.Input' = boxIn p.1 ∧ o.Output' = boxOut p.2 := by
+    clear hops hopsf hlin
+    induction hfa with
+    | nil => simp
+    | cons hr _ ih =>
+      intro p hp
+      rcases List.mem_cons.1 hp with rfl | hp
+      · exact ⟨_, List.mem_cons_self, hr⟩
+      · obtain ⟨o, ho, h⟩ := ih p hp; exact ⟨o, List.mem_cons_of_mem _ ho, h⟩
+  intro p hp hk he
+  obtain ⟨o, ho, hi, hou⟩ := hmem p hp
+  have hop : github_com.anishathalye.porcupine.opOf o ∈ github_com.anishathalye.porcupine.histOf lops := List.mem_map_of_mem ho
+  have hd : decOp (github_com.anishathalye.porcupine.opOf o).val = some (p.1, .ok (plainOut p.2)) := by
+    have h4 : ¬ p.2.Err' = W64 4 := by rw [he]; decide
+    simp only [github_com.anishathalye.porcupine.opOf, hi, hou]
+    rw [k8s_etcd3.decOp_box (hG := hG) (sem := sem) (package_sem := package_sem)]; simp only [ansOf, h4, ↓reduceIte]
+  obtain ⟨os, hy, hl, hf⟩ := lin_list_itemsFit hg0 hg0f hops hopsf hlin hop hd hk he
+  have hlen : (encItemsL os).length < 2 ^ 64 := by
+    have := encItemsL_length_fit os hf
+    have : os.length * (24 + 5 * 255 + 2 ^ 20) ≤ 6 * (24 + 5 * 255 + 2 ^ 20) :=
+      Nat.mul_le_mul_right _ (by omega)
+    omega
+  have hy' : p.2.Items' = encItemsL os := hy
+  rw [hy']
+  have hs := decItemRVsL_encItemsL_isSome os hlen (fun o ho => (hf o ho).1)
+  obtain ⟨ds, hds, hmap⟩ := decItemRVsL_encItemsL os hlen hs
+  refine ⟨⟨hs, hlen⟩, ?_⟩
+  rw [hds, Option.getD_some]
+  have := congrArg List.length hmap
+  simp only [List.length_map] at this
+  omega
+
+end hist
+
+/-- `histCost` of a history whose every operation costs at most `C`. -/
+theorem histCost_le (C : Nat) : ∀ (xs : List (Input × Output)), (∀ p ∈ xs, opCost p.1 p.2 ≤ C) →
+    histCost xs ≤ xs.length * C
+  | [], _ => by simp [histCost]
+  | p :: xs, h => by
+    have e : histCost (p :: xs) = opCost p.1 p.2 + histCost xs := by simp [histCost]
+    rw [e, List.length_cons, Nat.succ_mul]
+    have := h p List.mem_cons_self
+    have := histCost_le C xs (fun q hq => h q (List.mem_cons_of_mem _ hq))
+    omega
+
+/-- **(K8-42) `HistoryRevs`' premises** from each operation's: its precondition string at most `8` bytes
+(`Gen`'s, I2), an unfailed watch's answer at most `200` decoded events, a successful list's items decoding
+and at most `6` of them (`lin_hist_lists`), and fewer than `2^48` operations (`RunStore`'s count). -/
+theorem historyRevs_premises (xs : List (Input × Output)) (hn : xs.length < 2 ^ 48)
+    (hpre : ∀ p ∈ xs, p.1.PreRV'.length ≤ 8)
+    (hev : ∀ p ∈ xs, p.1.Kind' = W64 5 → p.2.WFailed' = false → ((decWEventsL p.2.WEvents').getD []).length ≤ 200)
+    (hls : ∀ p ∈ xs, p.1.Kind' = W64 4 → p.2.Err' = W64 0 →
+      ((decItemRVsL p.2.Items').isSome ∧ p.2.Items'.length < 2 ^ 64) ∧
+        ((decItemRVsL p.2.Items').getD []).length ≤ 6) :
+    (∀ p ∈ xs, HistOpOk p.1 p.2) ∧ histCost xs ≤ 2 ^ 62 := by
+  refine ⟨fun p hp => ⟨by have := hpre p hp; rw [rvPatL_length]; omega, fun hk he => (hls p hp hk he).1⟩, ?_⟩
+  have hc : ∀ p ∈ xs, opCost p.1 p.2 ≤ 213 := by
+    intro p hp
+    unfold opCost
+    have h1 : (if p.1.Kind' = W64 5 ∧ p.2.WFailed' = false then ((decWEventsL p.2.WEvents').getD []).length
+        else 0) ≤ 200 := by
+      split
+      · next h => exact hev p hp h.1 h.2
+      · exact Nat.zero_le _
+    have h2 : (if p.1.Kind' = W64 4 ∧ p.2.Err' = W64 0 then ((decItemRVsL p.2.Items').getD []).length
+        else 0) ≤ 6 := by
+      split
+      · next h => exact (hls p hp h.1 h.2).2
+      · exact Nat.zero_le _
+    omega
+  have := histCost_le 213 xs hc
+  omega
 
 end go
 
