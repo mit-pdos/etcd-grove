@@ -2205,5 +2205,6 @@ in `RunStore.wp_proof` (no `Link`/`Results` reaches it): right after the `Histor
   `seedSharedL_*`, `HistOk` from `Hl`, `RevsBelow` from `Hops`, `seeded`/`Hh0`/`Hhs` to persist) and
   `storeLin_shared`; then `FailureFree`, `NoForeign`, `RealCheck` + `storeLin_real`.
 
-**Build of record**: see the commit after this note (fk-lean1, K8-42's 12 targets, `/shared/tmp/k841-targets.txt`;
-log `/shared/tmp/k845-build1.log`). `etc/tier-check.py --check`: see the report.
+**Build of record**: `bef1089d9d` (this note's first version), fk-lean1, exit 0, 0 errors (K8-42's 12 targets,
+`/shared/tmp/k841-targets.txt`; one `sorry` warning in k8s/dist, `RunStore.wp_proof`'s WIP; log
+`/shared/tmp/k845-build1.log`). `etc/tier-check.py --check`: ok.
