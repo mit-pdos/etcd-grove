@@ -280,16 +280,17 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
   have hpre : σ.changes <+: (kvOpStep op σ).changes := (kvNext_ext hn).2.2
   imod (monoListAuthOwn_update (GF := GF) (kvOpStep op σ).changes hpre) $$ Ha with ⟨Ha, #Hlb⟩
   ihave #Hseenσ := (show kvSeen (GF := GF) c.γh σc ⊢ kvSeen c.γh σ by
-    unfold kvSeen; rw [hs.kvs_rev.1]; exact .rfl) $$ Hseen
+    unfold kvSeen; rw [hs.kvs_rev.1]) $$ Hseen
   imodintro
   iframe Ha HΦ Hans Hseenσ
-  isplitr
+  isplitl
+  rotate_left
   · ipureintro; exact ⟨hwσ, kvRoom_two hroom⟩
   iunfold kInvDV
   iexists σd
   rw [← hsd.2.2]
   iframe Hlb
-  isplit
+  isplitr
   · ipureintro; exact pfxVH_sameL regP hsd
   iunfold kInvDW
   iexists _, S', M, nx
@@ -369,7 +370,7 @@ theorem pendD_au1 (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) 
   have hac := abs_sameL c hs
   ihave ⟨Hs, #Hseen⟩ := histOwn_seen c σc $$ Hs
   ihave #Hseenσ := (show kvSeen (GF := GF) c.γh σc ⊢ kvSeen c.γh σ by
-    unfold kvSeen; rw [hs.kvs_rev.1]; exact .rfl) $$ Hseen
+    unfold kvSeen; rw [hs.kvs_rev.1]) $$ Hseen
   imod (invD_fire γ c hs hn hok.wf hw' hroom (kStep_oneKey c eD eU x σ _ habs')) $$ [Hr Hs]
     with ⟨%σd, %Hd, Hr, Hs, -⟩
   · iframe
