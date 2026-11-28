@@ -601,7 +601,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       ihave %Hat := entryWaitOk_attr ρ E m Htyp $$ Hewo
       have Hrr : apply.restReqOk rq r := by
         intro hk a ha'
-        have hin := ((Hat Htyp hdata rq hdec) hk).2 a ha'
+        have hin := ((Hat Htyp hdata rq hdec) hk) a ha'
         have hin' : a.memberID ∈ γr.raft.raft.cfg := by rw [← Hrd]; exact hin
         exact Hmem _ hin'
       ihave ⟨Hrv, Hrdb⟩ := revokeOwn_take E rq (Or.inl (Hpl rq hdata hdec)) $$ [Hrdat]
@@ -1680,7 +1680,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave %Hat := entryWaitOk_attr ρ E m Htyp $$ Hewo
         have Hrr : apply.restReqOk rq r := by
           intro hk a ha'
-          have hin := ((Hat Htyp hdata rq hdec) hk).2 a ha'
+          have hin := ((Hat Htyp hdata rq hdec) hk) a ha'
           have hin' : a.memberID ∈ γr.raft.raft.cfg := by rw [← Hrd]; exact hin
           exact Hmem _ hin'
         ihave ⟨Hrv, Hrdb⟩ := revokeOwn_take E rq hpl $$ [Hrdat]

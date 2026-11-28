@@ -887,7 +887,7 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, Or.inl H.2.1, H.2.2, txnNestOk_of_plain t Hpl.1 Hpl.2⟩
+      · ipureintro; exact ⟨H.1, Or.inl H.2, txnNestOk_of_plain t Hpl.1 Hpl.2⟩
       iexact Ha
   imod Hd with Hd
   imodintro
@@ -1043,13 +1043,11 @@ theorem etcdDeleteSpecOnW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqN
     iprop(□ (T1 -∗ T2)) ∗ etcdDeleteSpecOnW T2 E ρ cid mid md o Φ Ψe ⊢
       etcdDeleteSpecOnW T1 E ρ cid mid md o Φ Ψe := by
   unfold etcdDeleteSpecOnW
-  iintro ⟨#HT, He, %F, HF, %Q, %hl, Hau, Hk⟩
+  iintro ⟨#HT, He, %F, HF, %Q, Hau, Hk⟩
   iframe He
   iexists F
   iframe HF
   iexists Q
-  isplitr
-  · ipureintro; exact hl
   isplitl [Hau]
   · iapply v3rpc.kvOpAuOn_mono T1 T2
     iframe HT Hau
@@ -1129,13 +1127,11 @@ theorem etcdDeleteSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF)
     iprop(□ (T1 -∗ T2)) ∗ etcdDeleteSpecMW on T2 E ρ cid mid md o Φ Ψe ⊢
       etcdDeleteSpecMW on T1 E ρ cid mid md o Φ Ψe := by
   unfold etcdDeleteSpecMW
-  iintro ⟨#HT, He, %F, HF, %Q, %hl, Hau, Hk⟩
+  iintro ⟨#HT, He, %F, HF, %Q, Hau, Hk⟩
   iframe He
   iexists F
   iframe HF
   iexists Q
-  isplitr
-  · ipureintro; exact hl
   isplitl [Hau]
   · iapply v3rpc.kvOpAuM_mono on T1 T2
     iframe HT Hau

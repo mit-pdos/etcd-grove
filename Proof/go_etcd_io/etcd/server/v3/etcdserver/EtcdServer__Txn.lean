@@ -1260,7 +1260,7 @@ theorem EtcdServer.Txn.wp_proof
             · exact Hlt h
           · rw [ht']; exact Hlive hne
         ipureintro
-        refine ⟨trivial, Hwire, Ht', fun _ => ?_, Hstep, Hfl' log' false rfl, Hskip⟩
+        refine ⟨trivial, Hwire, Ht', ?_, Hstep, Hfl' log' false rfl, Hskip⟩
         simp [apply.withHeader, irrTxn] at Ht'
         exact Ht'.symm
       · obtain ⟨rfl, Hne⟩ := Hre

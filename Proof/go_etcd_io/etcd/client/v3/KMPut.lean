@@ -316,7 +316,7 @@ theorem isEtcdDeleteKVTodo_of_km (api : Loc) (γ : KMNames) [KMWritable γ] (pfx
   iintro ⟨#Pc, #Hkv, #Hinv, #H1⟩
   unfold isEtcdDeleteKVTodo
   iintro !> %key %sl %gs %lo %Φ !> ⟨Hlt, #Hopts, #Hlo, %Hp⟩ HΦ
-  obtain ⟨hpan, hu, hz, ht, hsz⟩ := Hp
+  obtain ⟨hpan, hu, -, ht, hsz⟩ := Hp
   imod (todo_ctx (GF := GF) hAs) with ⟨%cd, #Hctx, #Hce⟩
   imod km_reached_lb γ lo $$ Hlo with ⟨%l0, #Hl0, %Hll⟩
   -- the longer of the floor and the first revision's changes
@@ -339,7 +339,7 @@ theorem isEtcdDeleteKVTodo_of_km (api : Loc) (γ : KMNames) [KMWritable γ] (pfx
   · (try iframe Hlt)
     iframe #
     isplitl []
-    · ipureintro; exact ⟨hpan, ht, by simpa [deleteWireOf, txn.deleteOpOf] using hz⟩
+    · ipureintro; exact ⟨hpan, ht⟩
     isplitl [Hau]
     · iexact Hau
     ipureintro; exact hsz
