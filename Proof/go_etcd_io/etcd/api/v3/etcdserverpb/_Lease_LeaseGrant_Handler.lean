@@ -5,6 +5,7 @@ Proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/_Lease_LeaseGrant_Handler.lea
 module
 
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb._Lease_LeaseGrant_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.UnaryHandlerT
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.UnaryHandlerLemmas
 
 @[expose] public section
@@ -29,7 +30,7 @@ generated unary handler (`wp_unaryHandlerOwnMd`; the build checks that this hand
 `unaryHandlerImpl` at these arguments). -/
 theorem etcdserverpb._Lease_LeaseGrant_Handler.wp_proof :
     etcdserverpb._Lease_LeaseGrant_Handler.spec (GF := GF) (hG := hG) :=
-  wp_unaryHandlerOwnMd etcdserverpb._Lease_LeaseGrant_Handler etcdserverpb.LeaseServer.ty
+  wp_unaryHandlerOwnMdT etcdserverpb._Lease_LeaseGrant_Handler etcdserverpb.LeaseServer.ty
     etcdserverpb.LeaseGrantRequest.ty etcdserverpb.LeaseGrantResponse.ty go!"LeaseGrant" go!"/etcdserverpb.Lease/LeaseGrant"
 
 end proof

@@ -7,6 +7,7 @@ end of the gRPC boundary). Lean-first (no Rocq counterpart); the vocabulary is
 module
 
 public import Proof.google_golang_org.grpc.InvGrpc
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.UnaryHandlerT
 
 @[expose] public section
 
@@ -35,17 +36,19 @@ grpc's `dec` for the request at `m` and `Spec` of the run's metadata at `m` and 
 response (as `any`) is at some `m'` with `Φ m'`. -/
 abbrev etcdserverpb._KV_Compact_Handler.spec : Prop :=
   ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (srv : GoInterfaceOk) (S : IProp GF)
-    (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (m : Req.M)
+    (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF) (m : Req.M)
     (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
   Req.ty = etcdserverpb.CompactionRequest.ty → Rep.ty = etcdserverpb.CompactionResponse.ty →
   go.typeSetContains srv.ty etcdserverpb.KVServer.ty = true →
+  (∀ l m', Persistent (Rep.send l m')) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       (□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.CompactionRequest) -∗ Req.blank l) ∗
-      grpcHandlerOwnOkMd #(methods srv.ty go!"Compact" srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗ srvInterceptorsOk Q ics Rs ∗
+      grpcHandlerOwnOkMdT #(methods srv.ty go!"Compact" srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec T ∗
+      srvInterceptorsOkT Q (respQr Rep) T ics Rs ∗
       (□ ∀ l : Loc, Req.recv l m -∗
         Q (interface.mkOk (go.GoType.PointerType etcdserverpb.CompactionRequest.ty) #l)) ∗
-      S ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ grpcDecOk dec Req m ∗
+      S ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtxW ci ∗ T ci ∗ grpcDecOk dec Req m ∗
       grpcSrvChainAll ics ui ∗ grpcSpecAt Spec ci m Φ Ψe }}
     (methodHandlerCall (@! etcdserverpb._KV_Compact_Handler) #(GoInterface.ok srv)
       #(GoInterface.ok ci) dec ui)

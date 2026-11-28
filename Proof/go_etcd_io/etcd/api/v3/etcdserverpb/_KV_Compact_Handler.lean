@@ -5,6 +5,7 @@ Proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/_KV_Compact_Handler.lean` (un
 module
 
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb._KV_Compact_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.UnaryHandlerT
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.UnaryHandlerLemmas
 
 @[expose] public section
@@ -29,7 +30,7 @@ generated unary handler (`wp_unaryHandlerMd`; the build checks that this handler
 `unaryHandlerImpl` at these arguments). -/
 theorem etcdserverpb._KV_Compact_Handler.wp_proof :
     etcdserverpb._KV_Compact_Handler.spec (GF := GF) (hG := hG) :=
-  wp_unaryHandlerOwnMd etcdserverpb._KV_Compact_Handler etcdserverpb.KVServer.ty
+  wp_unaryHandlerOwnMdT etcdserverpb._KV_Compact_Handler etcdserverpb.KVServer.ty
     etcdserverpb.CompactionRequest.ty etcdserverpb.CompactionResponse.ty go!"Compact" go!"/etcdserverpb.KV/Compact"
 
 end proof

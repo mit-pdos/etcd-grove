@@ -5,6 +5,7 @@ Proof of `Spec/go_etcd_io/etcd/api/v3/etcdserverpb/_Auth_RoleGrantPermission_Han
 module
 
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleGrantPermission_Handler
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.UnaryHandlerT
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.UnaryHandlerLemmas
 
 @[expose] public section
@@ -29,7 +30,7 @@ generated unary handler (`wp_unaryHandlerOwnMd`; the build checks that this hand
 `unaryHandlerImpl` at these arguments). -/
 theorem etcdserverpb._Auth_RoleGrantPermission_Handler.wp_proof :
     etcdserverpb._Auth_RoleGrantPermission_Handler.spec (GF := GF) (hG := hG) :=
-  wp_unaryHandlerOwnMd etcdserverpb._Auth_RoleGrantPermission_Handler etcdserverpb.AuthServer.ty
+  wp_unaryHandlerOwnMdT etcdserverpb._Auth_RoleGrantPermission_Handler etcdserverpb.AuthServer.ty
     etcdserverpb.AuthRoleGrantPermissionRequest.ty etcdserverpb.AuthRoleGrantPermissionResponse.ty go!"RoleGrantPermission" go!"/etcdserverpb.Auth/RoleGrantPermission"
 
 end proof

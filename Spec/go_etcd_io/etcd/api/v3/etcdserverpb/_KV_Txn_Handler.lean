@@ -7,6 +7,7 @@ end of the gRPC boundary). Lean-first (no Rocq counterpart); the vocabulary is
 module
 
 public import Proof.google_golang_org.grpc.InvGrpc
+public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.UnaryHandlerT
 
 @[expose] public section
 
@@ -35,17 +36,19 @@ the decoded request has; `srvInterceptorsOk`, given `grpcSrvChainAll ics interce
 response (as `any`) is at some `m'` with `Φ m'`. -/
 abbrev etcdserverpb._KV_Txn_Handler.spec : Prop :=
   ∀ (Req Rep : ProtoMsg GF) (Spec : GrpcSpecMd Req Rep) (srv : GoInterfaceOk) (S : IProp GF)
-    (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (m : Req.M)
+    (ics : List GoFunc) (Rs : List (IProp GF)) (Q : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF) (m : Req.M)
     (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
   Req.ty = etcdserverpb.TxnRequest.ty → Rep.ty = etcdserverpb.TxnResponse.ty →
   go.typeSetContains srv.ty etcdserverpb.KVServer.ty = true →
+  (∀ l m', Persistent (Rep.send l m')) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       (□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.TxnRequest) -∗ Req.blank l) ∗
-      grpcHandlerOkMd #(methods srv.ty go!"Txn" srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗ srvInterceptorsOk Q ics Rs ∗
+      grpcHandlerOkMdT #(methods srv.ty go!"Txn" srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec T ∗
+      srvInterceptorsOkT Q (respQr Rep) T ics Rs ∗
       (□ ∀ l : Loc, Req.recv l m -∗
         Q (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l)) ∗
-      S ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtx ci ∗ grpcDecOk dec Req m ∗
+      S ∗ ([∗list] R ∈ Rs, R) ∗ context.isContext ci cd ∗ grpcRunCtxW ci ∗ T ci ∗ grpcDecOk dec Req m ∗
       grpcSrvChainAll ics ui ∗ grpcSpecAt Spec ci m Φ Ψe }}
     (methodHandlerCall (@! etcdserverpb._KV_Txn_Handler) #(GoInterface.ok srv)
       #(GoInterface.ok ci) dec ui)
