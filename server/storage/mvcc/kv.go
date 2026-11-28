@@ -29,6 +29,7 @@ type RangeOptions struct {
 	CountOnly      bool
 	FastKeysOnly   bool
 	WithTotalCount bool
+	Key            bool
 }
 
 type RangeResult struct {
