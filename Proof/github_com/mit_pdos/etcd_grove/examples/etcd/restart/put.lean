@@ -135,9 +135,9 @@ theorem put.wp_proof
   wp_apply hWT $$ [] as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hfrom⟩
   · iframe #
   ihave ⟨#Hlib, #Hspan, -⟩ := bgCtx_facts ctx $$ []
+  · iframe #
   ihave #HridZ := reqIdIs_of_bgFrom ctx $$ [Pctx Hfrom]
   · iframe Pctx Hfrom
-  · iframe #
   (try wp_auto)
   -- `key(i)`, `value(i)`
   wp_apply (wp_key i hi256) as %ks Hks
@@ -190,8 +190,6 @@ theorem put.wp_proof
     simp only [isServerReqM_false, putPermitM]
     iframe Hlt HLg HRD
     iframe #
-    isplitr
-    · first | iexact HridZ | iapply HridZ
     iunfold putPermit
     isplitr; · ipureintro; rfl
     iexact Hau
