@@ -263,3 +263,11 @@ rangeRev(σ.rev, o.rev) < crev⌝`, i.e. `0 < o.rev ∧ o.rev < σ.rev`; never o
   Note for `gap1-compacted`: its `rangeErrReply_{future,compacted}V` need `(by simp [hs])` in the serializable
   case, and its `kubernetes/Defs.lean` wrapper fails (`client.Assumptions` not in scope there): keep the
   original proof, as this branch does.
+
+### 7.6 Handoff (GAP1b, 2026-11-28, context limit)
+
+Done: future half as reviewed, at `baa90c38c9`; the review merged; KVService cone built on fk-lean2 (38 leaves,
+EXIT 0, worktree `wt/gap1-rangeerr/2026-11-28`); vocabulary diff (no statement change; `/shared/tmp/gap1b/delta/premdiff.txt`);
+queue draft `/shared/tmp/gap1b/queue.md` (review link and approval in). Left: `etc/tcb-report.py --check` on fk-lean2
+(queued behind row3-integ's full build, `/shared/tmp/gap1b/tcb.log`; may need a full `lake build` of the
+worktree first, since only the cone was built), then fill the draft's TCB line. Compacted half: §7.5.
