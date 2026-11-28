@@ -12,7 +12,8 @@ its three panics, the compacted-error one and the two checkers' `Illegal`).
 Premises, each with who discharges it in the dist composition (the table in `notes/k8s-dist-k8-scope.md`,
 "Handoff K8-32"):
 - the machine's own: the package's initialization, `levelTok 0`, the two slices, the error type, the thread bound
-  `NewClients` takes (`threadBound GF ≤ 2^30`; adequacy fixes it at `etcdThreads = 2^28`);
+  `NewClients` takes (`threadBound GF ≤ 2^30`; adequacy fixes it at `etcdThreads = 2^28`), the receipt bound
+  `CounterClock` takes (`receiptBound GF ≤ 2^63`, as the driver's `Check.spec`; adequacy's; K8-35);
 - the workload's bounds and RunLin2's operation count `Clients·Ops + Watchers·WOps < 2^60`: **discharged by
   `MainDeployment` from `WellFormed` (K12)** (the Go check is in `WellFormed` since K8-33; its Lean spec, with
   `AddrCount`, `NodeCount`, `storeClients`, is K12's: coordinator's decision, K8-34);
@@ -59,7 +60,7 @@ abbrev RunStore.spec : Prop :=
     (epsL addrsL : List GoString) (obs : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Observer)
     (Γ : DistView) (c : StoreCfg GF DObj) (Q : GoString → KVState → IProp GF) (E : CoPset),
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty → Nonempty (WEnv GF) → Γ.auth = false →
-  threadBound GF ≤ 2 ^ 30 → plainEndpoints epsL →
+  threadBound GF ≤ 2 ^ 30 → receiptBound GF ≤ 2 ^ 63 → plainEndpoints epsL →
   (↑lintest.lintestN : CoPset) ⊆ ⊤ \ E →
   0 ≤ sint.Z w.Clients' → 0 ≤ sint.Z w.Watchers' → 0 ≤ sint.Z w.Ops' → 0 ≤ sint.Z w.WOps' →
   sint.Z w.Clients' + sint.Z w.Watchers' < 2 ^ 31 →
