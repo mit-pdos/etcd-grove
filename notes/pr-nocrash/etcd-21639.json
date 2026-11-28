@@ -1,0 +1,5 @@
+{"pr": 21639, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-21639", "fork_branch": "pr-21639-nocrash-goose-lean",
+ "start_utc": "2026-11-28T02:50:00Z", "end_utc": "2026-11-28T03:26:55Z", "vm_builds": 2, "vm_build_seconds": 2038,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "go_conflicts": 1,
+ "generated_lines_added": 73, "generated_lines_removed": 0,
+ "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "functions_reproved": [], "spec_changes": []}
