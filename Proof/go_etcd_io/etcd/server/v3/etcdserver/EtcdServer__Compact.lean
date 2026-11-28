@@ -16,6 +16,7 @@ public import Spec.go_opentelemetry_io.otel.attribute.Bool
 public import Spec.go_opentelemetry_io.otel.attribute.Int64
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__End
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnce
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVLemmas
@@ -182,10 +183,19 @@ local macro "compact_ok_tail" : tactic => `(tactic| (
   (try wp_auto)))
 
 set_option hygiene false in
+/-- (etcd-io/etcd#22774) The deferred `trace.End()` on `EnsureTrace`'s trace, from its ownership `H`. -/
+local macro "compact_end" h:ident : tactic => `(tactic| (
+  first
+  | ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTraceOpt_split_end trc false $$ $h:ident
+  | ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTrace_split_end trc false $$ $h:ident
+  wp_apply hEnd trc vE $$ [HtE] as -
+  · iframe HtE; ipureintro; exact HsE))
+
+set_option hygiene false in
 /-- The return of a compaction's response (after `compact_ok_tail` and the deferred trace log, if
 any): the span's `End`, then the postcondition. -/
-local macro "compact_ok_post" : tactic => `(tactic| (
-  wp_apply HEnd
+local macro "compact_ok_post" h:ident : tactic => `(tactic| (
+  compact_end $h:ident
   (try wp_auto)
   ihave ⟨Hrsp, %Hrplnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hrsp
   iStructNamed Hrsp
@@ -205,14 +215,11 @@ local macro "compact_ok_post" : tactic => `(tactic| (
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 theorem EtcdServer.Compact.wp_proof
-    (hStart : traceutil.Tracer.Start.spec (GF := GF) (hG := hG))
-    (hWithAttr : trace.WithAttributes.spec (GF := GF) (hG := hG))
-    (hBool : «attribute».Bool.spec (GF := GF) (hG := hG))
-    (hInt64 : «attribute».Int64.spec (GF := GF) (hG := hG))
     (hPhys : CompactionRequest.GetPhysical.spec (GF := GF) (hG := hG))
     (hRev : CompactionRequest.GetRevision.spec (GF := GF) (hG := hG))
     (hLogger : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hEnsure : traceutil.EnsureTrace.spec (GF := GF) (hG := hG))
+    (hEnd : traceutil.Trace.End.spec (GF := GF) (hG := hG))
     (hPIRRO0 : EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG))
     (hGetStart : traceutil.Trace.GetStartTime.spec (GF := GF) (hG := hG))
     (hSetStart : traceutil.Trace.SetStartTime.spec (GF := GF) (hG := hG))
@@ -247,43 +254,8 @@ theorem EtcdServer.Compact.wp_proof
   iStructNamed Hreq
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
   · iPkgInit
-  ihave #Pattr : isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.«attribute» $$ []
-  · iPkgInit
-  ihave #Potr : isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.trace $$ []
-  · iPkgInit
-  (try wp_auto)
-  wp_apply hPhys p rv.Physical' _ $$ [Physical] as Physical
-  · iframe #; iframe; ipureintro; exact Hpnn
-  (try wp_auto)
-  wp_apply hBool as %kv1 -
-  (try wp_auto)
-  wp_apply hRev p rv.Revision' _ $$ [Revision] as Revision
-  · iframe #; iframe; ipureintro; exact Hpnn
-  (try wp_auto)
-  wp_apply hInt64 as %kv2 -
-  (try wp_auto)
-  wp_apply wp_slice_literal
-  isplitr
-  · ipureintro; rfl
-  iintro %asl ⟨-, -⟩
-  (try wp_auto)
-  wp_apply hWithAttr as %opt -
-  (try wp_auto)
-  wp_apply wp_slice_literal
-  isplitr
-  · ipureintro; rfl
-  iintro %osl ⟨-, -⟩
-  (try wp_auto)
-  -- the span, over the caller's context (which carries no trace: `Htrc`, kept by `Start`)
-  wp_apply (traceutil.Tracer.Start.spec_txn hStart) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, -, #Hsp, #Hspw, -, #Hlibw, -⟩
-  · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
-  ihave #Hctx1 := Hctx1w $$ Hctx
-  ihave #Hlib1 := Hlibw $$ Hlib
-  ihave #Hspc1 := Hspw $$ Hspc
-  ihave #Htrc1 := Hctr1 $$ %none Htrc
-  iunfold trace.isSpan at Hsp
-  icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
-  subst Hsi
+  -- (etcd-io/etcd#22774) `startTime := time.Now()`, then the trace with its fields and its child
+  -- span (`EnsureTrace`; no `Tracer.Start` here any more), then `defer trace.End()`
   (try wp_auto)
   wp_apply time.wp_Now as %now -
   (try wp_auto)
@@ -296,20 +268,40 @@ theorem EtcdServer.Compact.wp_proof
   wp_apply hLogger s v.lg $$ [Hlr] as ⟨-, Hlr⟩
   · iframe #; iframe Hlr
   (try wp_auto)
+  wp_apply hPhys p rv.Physical' _ $$ [Physical] as Physical
+  · iframe #; iframe; ipureintro; exact Hpnn
+  (try wp_auto)
+  wp_apply hRev p rv.Revision' _ $$ [Revision] as Revision
+  · iframe #; iframe; ipureintro; exact Hpnn
+  (try wp_auto)
+  wp_apply wp_slice_literal
+  isplitr
+  · ipureintro; rfl
+  iintro %fsl ⟨Hfl, Hflc⟩
+  (try wp_auto)
   -- the trace: a new one (the context carries none)
-  wp_apply hEnsure ctx1 _ none false v.lg _ slice.nil $$ []
-    as %ctx2 %trc ⟨⟨%Htrcnn, -⟩, Hown0, #Hct2, -, %vs2, #Hctx2t, Hctx2w, #Hspw2, #Hlibw2⟩
-  · iframe Hctx1t
+  wp_apply hEnsure ctx _ none false v.lg _ _ $$ [Hfl Hflc]
+    as %ctx2 %trc ⟨⟨%Htrcnn, -⟩, Hown0, #Hct2, -, %vs2, #Hctx2t, Hctx2w, #Hspw2, #Hlibw2, -⟩
+  · isplitr
+    · iunfold mvcc.txnCtx; iright; iexact Hctx
     isplitr
-    · iexact Htrc1
+    · iexact Htrc
     isplitr
     · unfold traceutil.ownTraceOpt; itrivial
-    isplitr
-    · iapply traceutil.ownFields_nil
-    iapply zapLoggerOk_orNil; iexact Hlgn
-  ihave #Hctx2 := Hctx2w $$ Hctx1
-  ihave #Hspc2 := Hspw2 $$ Hspc1
-  ihave #Hlib2 := Hlibw2 $$ Hlib1
+    isplitl [Hfl Hflc]
+    · iunfold traceutil.ownFields
+      iexists _
+      iframe Hfl Hflc
+      ipureintro
+      exact traceutil.fieldsWf_cons_bool _ _ _
+        (traceutil.fieldsWf_cons_int _ _ _ (.int64 _) _ traceutil.fieldsWf_nil)
+    isplitl []
+    · iapply zapLoggerOk_orNil; iexact Hlgn
+    iright
+    iapply trace.spanValOk_of_libCtxOk $$ Hlib
+  ihave #Hctx2 := Hctx2w $$ Hctx
+  ihave #Hspc2 := Hspw2 $$ Hspc
+  ihave #Hlib2 := Hlibw2 $$ Hlib
   (try wp_auto)
   -- `&pb.InternalRaftRequest{Compaction: r}`, read-only but for its header; the request's revision,
   -- read-only from here on (the caller gave it)
@@ -376,10 +368,13 @@ theorem EtcdServer.Compact.wp_proof
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HcF00
   ihave #HcF0 : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HcF00
+  ihave Hown0' : traceutil.ownTraceOpt (some trc) false $$ [Hown0]
+  · simp only [traceutil.ownTraceOpt]; iexact Hown0
   wp_apply hPIRRO s E ρ ctx2 _ «$a1_ptr» (irrCompaction rv.Revision') (fun _ => iprop(True)) []
-      rfl (irrDepthOk_of_compactPropOk hcp)
-      (by simp [apply.dispatchKind, irrCompaction, apply.irrEmpty]) $$ [Hlt Hrd Header] as %res %err ⟨Hlt, Hrd, Hres⟩
-  · iframe # Hlt Hrd
+      (some trc) false rfl (irrDepthOk_of_compactPropOk hcp)
+      (by simp [apply.dispatchKind, irrCompaction, apply.irrEmpty]) $$ [Hlt Hrd Header Hown0']
+      as %res %err ⟨Hlt, Hrd, Hown, Hres⟩
+  · iframe # Hlt Hrd Hown0'
     isplitr
     · iunfold reqPropOk
       iright; ileft
@@ -404,6 +399,8 @@ theorem EtcdServer.Compact.wp_proof
     (try wp_auto)
     wp_if_destruct
     · -- no trace from the apply thread: the request's own (`EnsureTrace`'s)
+      ihave Hown0 : traceutil.ownTrace trc false $$ [Hown]
+      · simp only [traceutil.ownTraceOpt]; iexact Hown
       rw [Hrv.2]
       (try wp_auto)
       icases Hbr with (⟨%Haerr, Hresp⟩ | ⟨%Haerr, #HaE⟩)
@@ -418,7 +415,7 @@ theorem EtcdServer.Compact.wp_proof
           irename : (rpl ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
           irename : («$r0_ptr» ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
           compact_ok_tail
-          compact_ok_post
+          compact_ok_post Hown0
         · ihave ⟨Hcv, %Hrpnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hcv
           simp only [show decide (rp = null) = false from decide_eq_false Hrpnn]
           (try wp_auto)
@@ -429,7 +426,7 @@ theorem EtcdServer.Compact.wp_proof
             irename : (rp ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
             irename : («$r0_ptr» ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
             compact_ok_tail
-            compact_ok_post
+            compact_ok_post Hown0
           · -- its header
             ihave ⟨Hhv, %Hhnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hhv
             simp only [show decide (cv.Header' = null) = false from decide_eq_false Hhnn]
@@ -437,13 +434,13 @@ theorem EtcdServer.Compact.wp_proof
             irename : (rp ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
             irename : (cv.Header' ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
             compact_ok_tail
-            compact_ok_post
+            compact_ok_post Hown0
       · -- the compaction's error (the store's `ErrCompacted` or `ErrFutureRev`)
         rcases hae : av.Err' with ei | _
         · ihave #HaEi : applyErrIs (GoInterface.ok ei) $$ []
           · rw [← hae]; iexact HaE
           (try wp_auto)
-          wp_apply HEnd
+          compact_end Hown0
           (try wp_auto)
           iapply HΦ
           iframe Hlt Hlr Hrd Hmr
@@ -466,7 +463,6 @@ theorem EtcdServer.Compact.wp_proof
       · isplitl []
         · iapply traceutil.ownFields_nil
         ipureintro; decide
-      iclear Hown0
       irename : (traceutil.ownTrace av.Trace' te : IProp GF) => Hown0
       rw [Hrv.2]
       (try wp_auto)
@@ -484,7 +480,7 @@ theorem EtcdServer.Compact.wp_proof
           compact_ok_tail
           wp_apply hLogIfLong _ _ _ $$ [$Hown0] as -
           (try wp_auto)
-          compact_ok_post
+          compact_ok_post Hown
         · ihave ⟨Hcv, %Hrpnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hcv
           simp only [show decide (rp = null) = false from decide_eq_false Hrpnn]
           (try wp_auto)
@@ -497,7 +493,7 @@ theorem EtcdServer.Compact.wp_proof
             compact_ok_tail
             wp_apply hLogIfLong _ _ _ $$ [$Hown0] as -
             (try wp_auto)
-            compact_ok_post
+            compact_ok_post Hown
           · -- its header
             ihave ⟨Hhv, %Hhnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hhv
             simp only [show decide (cv.Header' = null) = false from decide_eq_false Hhnn]
@@ -507,7 +503,7 @@ theorem EtcdServer.Compact.wp_proof
             compact_ok_tail
             wp_apply hLogIfLong _ _ _ $$ [$Hown0] as -
             (try wp_auto)
-            compact_ok_post
+            compact_ok_post Hown
       · -- the compaction's error (the store's `ErrCompacted` or `ErrFutureRev`)
         rcases hae : av.Err' with ei | _
         · ihave #HaEi : applyErrIs (GoInterface.ok ei) $$ []
@@ -515,7 +511,7 @@ theorem EtcdServer.Compact.wp_proof
           (try wp_auto)
           wp_apply hLogIfLong _ _ _ $$ [$Hown0] as -
           (try wp_auto)
-          wp_apply HEnd
+          compact_end Hown
           (try wp_auto)
           iapply HΦ
           iframe Hlt Hlr Hrd Hmr
@@ -531,7 +527,7 @@ theorem EtcdServer.Compact.wp_proof
     (try wp_auto)
     rcases err with ei | _
     · (try wp_auto)
-      wp_apply HEnd
+      compact_end Hown
       (try wp_auto)
       iapply HΦ
       iframe Hlt Hlr Hrd Hmr
