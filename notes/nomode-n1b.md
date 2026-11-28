@@ -279,3 +279,12 @@ drop `txnNoZeroEnd`; `adminRepliedD` take `rq' = apply.withHeader rq hm` (or the
 - Left with a `[0]` condition in this repository's statements: the cache's `TxnModel.exactGets` and its
   recipes' contract `isEtcdDeleteKVTodo` (`cache/v3/InvEtcdTxn.lean`, N1b-3's files: the client no longer uses
   those parts), and the `_dist` axioms above.
+
+**Also reached through the request predicates** (meaning grows, text unchanged): the gRPC request models
+`pbRangeRequest`/`pbDeleteRangeRequest`/the transaction's (`InvKVConn.lean`, `recv := txn.rangeRequestIs …`), whose
+registrations (`pbRangeRequestT_reg`, `pbDeleteRangeRequestT_reg`, `pbTxnRequestT_reg`) are axioms; their `ReqSat`
+(the store gives `recv`) is proved (`endOk_of_nil`), so no trusted claim of theirs grows.
+
+**Verified** (2026-11-28, merged with `lean` `de8cdefa7f`): full `lake build` on the VM green (31112 jobs);
+`etc/gates.sh` all passed; `etc/tcb-report.py --check` matches `etc/tcb-baseline.txt` (364 axioms, 0 `sorry`, 90
+opaques), 70 collections match; the Go witness passes (`go test`, `notes/axiom-review/n1b4-gotest/`).
