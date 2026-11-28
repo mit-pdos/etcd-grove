@@ -1,0 +1,24 @@
+{
+ "pr": 22925,
+ "outcome": "axiom-invalidated",
+ "branch": "pr-nocrash/etcd-22925",
+ "fork_branch": "pr-22925-nocrash-goose-lean",
+ "start_utc": "2026-11-28T04:57:01Z",
+ "end_utc": "2026-11-28T05:20:41Z",
+ "vm_builds": 1,
+ "vm_build_seconds": 295,
+ "lean_files_changed": 0,
+ "lean_lines_added": 0,
+ "lean_lines_removed": 0,
+ "go_conflicts": 1,
+ "theorem_axioms_unchanged": true,
+ "new_axioms": [],
+ "axioms_rereviewed": [
+  "bootstrap.wp_proof_dist: INVALIDATED (post bootOk names bootstrappedRaft.peers', removed by the PR, and a fresh MemoryStorage with hard state 0/0/0 and only the dummy entry; after the PR the storage holds HardState{1,n}, the n boot entries and a voters snapshot, as the PR's passing test TestBootstrapNewClusterPersistsInitialConfChangeInWAL asserts)",
+  "etcd_dist.NewServer_dist.wp_proof: statement plausibly still true of the new code (same raft log, commit, voters), but its cited evidence NewServer.wp_proofG (over bootOk and raftNode_of_StartNode) no longer applies: newRaftNode never calls StartNode",
+  "proto.MarshalBootConfChange.wp_proof: no longer reached on the first-start path (etcd marshals via pbutil.MustMarshalMessage); not invalidated"
+ ],
+ "functions_reproved": [],
+ "spec_changes": [],
+ "summary": "The PR makes bootstrapNewWAL persist the boot log (term-1 AddNode entries, HardState{1,n}, voters ConfState) in the new WAL via the new wal.CreateWithInitialState/create, removes bootstrappedRaft.peers and always starts raft with RestartNode. The no-crash theorem reaches this code only through the interim axiom bootstrap.wp_proof_dist, whose post bootOk (peers slice, fresh storage at hard state 0/0/0) is false of the new code and does not type-check against its translation: axiom-invalidated. Retranslated (initialClusterRaftState added to the toml); a scoped VM build fails at wal/Create.lean:506 and at the newRaftNode spec (peers'). A re-proof needs wal.create, a new bootOk, and a raft node-API first start through RestartNode from a boot-log storage (RestartNode.spec needs StorageHolds of RaftState.init, false for a non-empty log, and lacks nodeStartedFresh). One fork conflict (replayTerms in newRaftNode, now computed from storage always). No full build or collection check run."
+}
