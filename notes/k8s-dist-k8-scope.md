@@ -1222,3 +1222,30 @@ is the KV `K`'s pattern for the watch: `clientWatchOk cl γk := ∃ w, Watcher �
 from the in-process instance). The whole k8s cone rebuilds (`etc/importers.py --count CompactorDefs.lean`
 first). Whether the in-process `watcher.Watch.spec`'s post matches `kvWatcherW`'s (the auth row) must be checked
 first (`--goal` at the two apply sites).
+
+## Handoff K8-23 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. **Plan written ("K8-23 plan" above); no Lean changed.** Of K8-7's three pieces:
+- **The dist `K` of `newKubeClient`: stopped at GAP-1** (future-revision half). With `live := True` (forced:
+  `Serve.spec` takes `c.K.live`), the `get`/`list` laws owe `rangeErrSound`, and the view's Range registration
+  (`etcdSvcRest`'s `etcdRangeSpecV`, error outcome `□ ∀ d, Ψe d`) gives nothing about the description. Exactly
+  what is missing and the Go behind it: the plan above. No axiom added. GAP-2 is gone: over `isKv`
+  (`isKv_of_kvClientAt`, B′) the client's `txn.Commit`/`kv.Do` specs give `kvErr`. Independently of the gap, the
+  four `kubernetes.Client` calls need their proofs redone over `isKv` (today over in-process `kvRegsAt`).
+- **`NewStoreOnly` on the dist `K`**: nothing to prove beyond `k8sClient K cl` (the spec is generic in `K`); waits
+  on the `K`.
+- **The dist `storeWatchOk`**: no axiom gap (`Watch_dist` suffices), but a k8s-library refactor of
+  `clientWatchOk` (plan above; 702 modules / 108k lines rebuild). Found while sizing it: the in-process instance
+  is not free either. `watcher.Watch.spec`'s elements are `watchStateElemP V.kv … (□ (⌜V.nm = 1⌝ → watchCheckOk
+  …))`, `Watch_dist`'s `watchStateElemP Γ.kv … True`: the in-process instance needs either an `isSpsc` producer-
+  predicate weakening (to `True`) or the abstract contract keeping an extra-row parameter `R` (in-process the auth
+  row, dist `True`), and `V.kv` vs `γk` (`clientWatchOk` today fixes only `V.kst = γk.st`). Decide that first
+  (`--goal` at `watchChan__startWatching.lean:680` and `compactor__runWatchLoop.lean:147` to see which of
+  `V.kv`/the row the proofs read).
+
+**Next:** the coordinator's decision on GAP-1 (rule #8: a strengthened `etcdSvcRest` Range entry, `axiom` review);
+meanwhile the watch refactor (one session, heavy cone) and the four `kubernetes.Client` re-proofs over `isKv`
+(no axiom, can start now). Cleanups from K8-22 still pending.
+
+**Build of record**: unchanged from K8-22 (`f35ce6ab85`, fk-lean1, exit 0); this session changed only this note.
+`etc/tier-check.py --check`: ok. No top-level statement, axiom, trusted text or `sorry` changed.
