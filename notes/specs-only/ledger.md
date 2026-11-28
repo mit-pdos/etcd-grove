@@ -9758,7 +9758,10 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   with its own token at both exits (`tokJoin.unlend`), calls `Done` and exits with the returned token; on death the
   receipt goes into `downInvB2`. `Cluster.restart` adds with the restarter's token, lends with the deposited receipt
   (`tokJoin.lend`) and runs the child on the lent token. The spec texts of `Cluster.run`, `Cluster.restart` and
-  `RunCluster` are unchanged. Untrusted (no top-level text).
+  `RunCluster` are unchanged, but for its thread bound: `RunCluster.specB2`'s premise
+  `∀ [ThreadBoundLe GF (2 ^ 31 - 9)]` (harness round 31) becomes `∀ [ThreadBoundLe GF (2 ^ 31 - 5)]`, the lending
+  law at `K = 5` (`R.N ≤ 5`: `InScope`'s `Nodes ∈ {3, 5}`), at the lead's request. Untrusted (no top-level text;
+  the top-level statement's thread bound follows it).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (harness round 31's redesign).
 
 ## 2026-11-28: B2 raft round 6, `raftState_durLog.law` (antithesis parity B2, #33)

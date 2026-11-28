@@ -31,11 +31,11 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
 /-- **`RunCluster(cfg, mode)` under B2's mask** (`RunCluster.spec`'s text at `b2Scope`; the thread
-bound leaves room for the `nodesWg` slots the initial `go c.run(n)` loop lends out, at most nine:
-`sync.tokJoin.lendLawCtr_of_bound` at `K = 9`; #33 parity B2, harness round 31, lead-approved,
-interim). -/
+bound leaves room for the `nodesWg` slots the node goroutines lend out, at most `R.N ≤ 5` (`InScope`:
+`Nodes ∈ {3, 5}`): `sync.tokJoin.lendLawCtr_of_bound` at `K = 5`; #33 parity B2, harness rounds 31-32,
+lead-approved, interim). -/
 abbrev RunCluster.specB2 : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 31 - 9)], antRunFits GF →
+  ∀ [ThreadBoundLe GF (2 ^ 31 - 5)], antRunFits GF →
   ∀ (cfg : H.Config) (mode : H.Mode), CfgOk cfg → InScope b2Scope mode →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
       threadTok }}
@@ -164,6 +164,42 @@ abbrev Cluster.running.specB2 : Prop :=
       antClusterB2 c γ }}
     (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"running")) (Val #d))
   {{ (b : Bool), RET #b; True }}
+
+/-- **`(*Cluster).proposer()` under B2** (`Cluster.proposer.spec`'s text over the B2 vocabulary; #33
+parity B2, harness round 32). -/
+abbrev Cluster.proposer.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
+      antClusterB2 c γ ∗ threadTok }}
+    (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"proposer")) (Val #()))
+  {{ RET #(); threadTok }}
+
+/-- **`(*Cluster).campaigner()` under B2** (`Cluster.campaigner.spec`'s text over the B2 vocabulary; #33
+parity B2, harness round 32). -/
+abbrev Cluster.campaigner.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
+      antClusterB2 c γ ∗ threadTok }}
+    (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"campaigner")) (Val #()))
+  {{ RET #(); threadTok }}
+
+/-- **`(*Cluster).reader()` under B2** (`Cluster.reader.spec`'s text over the B2 vocabulary: its read contexts `readerOwn` over B1's names; #33
+parity B2, harness round 32). -/
+abbrev Cluster.reader.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
+      antClusterB2 c γ ∗ threadTok ∗ readerOwn γ.toAntNames (W64 1) ∗ ⌜γ.mode.Reads' = true⌝ }}
+    (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"reader")) (Val #()))
+  {{ RET #(); threadTok }}
+
+/-- **`(*Cluster).transferer()` under B2** (`Cluster.transferer.spec`'s text over the B2 vocabulary; #33
+parity B2, harness round 32). -/
+abbrev Cluster.transferer.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
+      antClusterB2 c γ ∗ threadTok ∗ ⌜γ.mode.Transfer' = true⌝ }}
+    (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"transferer")) (Val #()))
+  {{ RET #(); threadTok }}
 
 /-- **`(*Cluster).send(m)` under B2** (`Cluster.send.spec`'s text over the B2 vocabulary). -/
 abbrev Cluster.send.specB2 : Prop :=
