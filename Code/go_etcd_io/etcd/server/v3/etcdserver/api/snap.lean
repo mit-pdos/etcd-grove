@@ -65,6 +65,9 @@ noncomputable def init.«0» [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def New [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/snap.New"
 
+noncomputable def cleanupBrokenSnapshots [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/snap.cleanupBrokenSnapshots"
+
 /-- CloseNotify returns a channel that receives a single value
     when the message sent is finished. true indicates the sent
     is successful.
@@ -144,7 +147,7 @@ noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.MustRegister []))) (Val #())) (Var "$a0"))))))
   (Val #())))
 
-/-- go: snapshotter.go:34:6 -/
+/-- go: snapshotter.go:35:6 -/
 noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "dir"

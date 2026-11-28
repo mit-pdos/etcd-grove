@@ -1,0 +1,5 @@
+{"pr": 21285, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-21285", "fork_branch": "pr-21285-nocrash-goose-lean",
+ "start_utc": "2026-11-28T04:43:09Z", "end_utc": "2026-11-28T05:14:30Z", "vm_builds": 1, "vm_build_seconds": 1666,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "generated_lines_added": 4, "generated_lines_removed": 1,
+ "go_conflicts": 1, "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "functions_reproved": [], "spec_changes": [],
+ "summary": "PR changes snap.Snapshotter.save (removed from the pinned fork by upstream 37729af01, so dropped in the one conflict) and adds an uncalled cleanupBrokenSnapshots (names-only in the translation). Retranslation changed only snap.lean's names and a position comment; full build green, etcd-dist TCB check matches, statement unchanged."}
