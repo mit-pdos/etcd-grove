@@ -13,7 +13,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Harn
 public import Proof.go_etcd_io.raft.v3.LemmasEnts
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__tick
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.IdleOpenB2
 @[expose] public section
 
 noncomputable section

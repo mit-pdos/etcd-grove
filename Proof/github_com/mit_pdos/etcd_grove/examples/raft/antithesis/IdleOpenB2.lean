@@ -21,6 +21,26 @@ namespace AntHarness
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
+section pure
+variable [GooseExts]
+
+/-- The `RawNode`'s mode under B2's drain (`ModeRun`'s `scopeMd`, `DrainB2`'s bits, sync storage). -/
+theorem rMd_flags_b2s {s : H.Scope} {m : H.Mode} {R : AntSim.RunCfg} (hmr : ModeRun s m R)
+    (hb2 : DrainB2 s m) (has : m.Async' = false) :
+    R.md.snapshots = false ∧ R.md.confChanges = false ∧ R.md.forwarding = false ∧ R.md.async = false := by
+  rw [hmr.2.2.2.2.1]
+  obtain ⟨-, h1, h2, h3, -⟩ := hb2
+  exact ⟨h1, h2, h3, has⟩
+
+/-- Sync storage under B2's drain (`InScope`: the mode's async within the scope's, off in `DrainB2`). -/
+theorem async_off_b2 {s : H.Scope} {m : H.Mode} (hin : InScope s m) (hb2 : DrainB2 s m) :
+    m.Async' = false := by
+  cases h : m.Async'
+  · rfl
+  · have := hin.2.2.2.2.2.2.2.2.1 h; rw [hb2.2.2.2.2.2.1] at this; cases this
+
+end pure
+
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

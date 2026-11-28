@@ -12,7 +12,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node_
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessStep
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__tick
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.IdleOpenB2
 @[expose] public section
 
 noncomputable section
