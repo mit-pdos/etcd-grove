@@ -3,6 +3,7 @@ module
 
 public import Perennial.Code.context
 public import Perennial.Code.errors
+public import Perennial.Code.strconv
 public import Perennial.Code.time
 public import Code.go_uber_org.zap
 public import Perennial.Code.sync
@@ -12,7 +13,6 @@ public import Code.go_etcd_io.etcd.api.v3.authpb
 public import Code.go_etcd_io.etcd.pkg.v3.adt
 public import Perennial.Code.crypto.rand
 public import Perennial.Code.math.big
-public import Perennial.Code.strconv
 public import Perennial.Code.strings
 public import Perennial.Code.bytes
 public import Code.encoding.base64
@@ -4920,7 +4920,7 @@ noncomputable def authStore.setupMetricsReporter.impl [GooseExts] [GoGlobalConte
   (Val #()))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.auth where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.sync, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.fmt, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.pkg.v3.adt, pkg_id.crypto.rand, pkg_id.math.big, pkg_id.strconv, pkg_id.strings, pkg_id.bytes, pkg_id.encoding.base64, pkg_id.sort, pkg_id.sync.atomic, pkg_id.golang_org.x.crypto.bcrypt, pkg_id.google_golang_org.grpc.metadata, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.errors, pkg_id.strconv, pkg_id.time, pkg_id.go_uber_org.zap, pkg_id.sync, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.fmt, pkg_id.go_etcd_io.etcd.api.v3.authpb, pkg_id.go_etcd_io.etcd.pkg.v3.adt, pkg_id.crypto.rand, pkg_id.math.big, pkg_id.strings, pkg_id.bytes, pkg_id.encoding.base64, pkg_id.sort, pkg_id.sync.atomic, pkg_id.golang_org.x.crypto.bcrypt, pkg_id.google_golang_org.grpc.metadata, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
@@ -5176,6 +5176,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.strconv.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.time.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_uber_org.zap.initialize') (Val #()))))))
@@ -5193,8 +5195,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.crypto.rand.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.math.big.initialize') (Val #()))))))
-  (App (Val doExecute)
-  (App (Val _root_.Perennial.strconv.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -5996,6 +5996,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewTokenProvider_unfold : FuncUnfold NewTokenProvider [] NewTokenProvider.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
@@ -6005,7 +6006,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_adt_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.adt.Assumptions
   import_rand_Assumption : _root_.Perennial.crypto.rand.Assumptions
   import_big_Assumption : _root_.Perennial.math.big.Assumptions
-  import_strconv_Assumption : _root_.Perennial.strconv.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
   import_base64_Assumption : _root_.Perennial.encoding.base64.Assumptions
@@ -6049,6 +6049,7 @@ attribute [instance] Assumptions.tokenJWT_instance
   Assumptions.NewTokenProvider_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_errors_Assumption
+  Assumptions.import_strconv_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_zap_Assumption
   Assumptions.import_sync_Assumption
@@ -6058,7 +6059,6 @@ attribute [instance] Assumptions.tokenJWT_instance
   Assumptions.import_adt_Assumption
   Assumptions.import_rand_Assumption
   Assumptions.import_big_Assumption
-  Assumptions.import_strconv_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_bytes_Assumption
   Assumptions.import_base64_Assumption
