@@ -1792,7 +1792,7 @@ noncomputable def Client.dialSetupOpts.impl [GooseExts] [GoGlobalContext] : val 
   (Val #())))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.DialOption.ty)))) (Var "$res0")))))))
 
-/-- go: client.go:285:18 -/
+/-- go: client.go:293:18 -/
 noncomputable def Client.getToken.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "ctx"
@@ -1881,7 +1881,7 @@ noncomputable def Client.getToken.impl [GooseExts] [GoGlobalContext] : val :=
 /-- dialWithBalancer dials the client's current load balanced resolver group.  The scheme of the host
     of the provided endpoint determines the scheme used for all endpoints of the client connection.
 
-    go: client.go:311:18 -/
+    go: client.go:319:18 -/
 noncomputable def Client.dialWithBalancer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "dopts"
@@ -1925,7 +1925,7 @@ noncomputable def Client.dialWithBalancer.impl [GooseExts] [GoGlobalContext] : v
 
 /-- dial configures and dials any grpc balancer target.
 
-    go: client.go:322:18 -/
+    go: client.go:330:18 -/
 noncomputable def Client.dial.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "creds"
@@ -1989,7 +1989,7 @@ noncomputable def Client.dial.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.DialOption.ty)))) (Pair (Var "opts") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.ClientConn.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: client.go:335:6 -/
+/-- go: client.go:343:6 -/
 noncomputable def authority.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "endpoint"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2048,7 +2048,7 @@ noncomputable def authority.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "spl") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
-/-- go: client.go:349:18 -/
+/-- go: client.go:357:18 -/
 noncomputable def Client.credentialsForEndpoint.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "ep"
@@ -2103,7 +2103,7 @@ noncomputable def Client.credentialsForEndpoint.impl [GooseExts] [GoGlobalContex
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.v3.internal.endpoint.CredsRequirement.ty))) (Pair (Var "r") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.credentials.TransportCredentials.ty))) (Var "$res0"))))))
 
-/-- go: client.go:366:6 -/
+/-- go: client.go:374:6 -/
 noncomputable def newClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cfg"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Client.ty)))) (Val #())))
@@ -2505,7 +2505,7 @@ noncomputable def newClient.impl [GooseExts] [GoGlobalContext] : val :=
 /-- roundRobinQuorumBackoff retries against quorum between each backoff.
     This is intended for use with a round robin load balancer.
 
-    go: client.go:495:18 -/
+    go: client.go:503:18 -/
 noncomputable def Client.roundRobinQuorumBackoff.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "waitBetween"
@@ -2587,7 +2587,7 @@ noncomputable def Client.roundRobinQuorumBackoff.impl [GooseExts] [GoGlobalConte
 /-- isHaltErr returns true if the given error and context indicate no forward
     progress can be made, even after reconnecting.
 
-    go: client.go:574:6 -/
+    go: client.go:582:6 -/
 noncomputable def isHaltErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Lam "err"
@@ -2638,7 +2638,7 @@ noncomputable def isHaltErr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- isUnavailableErr returns true if the given error is an unavailable error
 
-    go: client.go:592:6 -/
+    go: client.go:600:6 -/
 noncomputable def isUnavailableErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Lam "err"
@@ -2701,7 +2701,7 @@ noncomputable def isUnavailableErr.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ContextError converts the error into an EtcdError if the error message matches one of
     the defined messages; otherwise, it tries to retrieve the context error.
 
-    go: client.go:610:6 -/
+    go: client.go:618:6 -/
 noncomputable def ContextError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Lam "err"
@@ -2795,7 +2795,7 @@ noncomputable def ContextError.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: client.go:632:6 -/
+/-- go: client.go:640:6 -/
 noncomputable def canceledByCaller.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "stopCtx"
   (Lam "err"
