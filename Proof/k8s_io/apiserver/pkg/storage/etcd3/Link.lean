@@ -159,6 +159,7 @@ public import Proof.k8s_io.apiserver.pkg.storage.etcd3.refreshOnError
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Code
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.shouldStream
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__Create
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__CreateG
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__Delete
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__Get
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__GetCurrentResourceVersion
@@ -981,9 +982,13 @@ theorem tracing.wp_Start :
     EtcdGrove.tracing.Start.spec (GF := GF) (hG := hG) :=
   EtcdGrove.tracing.Start.wp_proof
 
+theorem store.wp_CreateG :
+    EtcdGrove.k8s.store.CreateG.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s.store.CreateG.wp_proof store.wp_prepareKey wp_getTypeName wp_txnError storage.wp_NewKeyExistsError storage.wp_NewInternalError tracing.wp_Start tracing.Span.wp_AddEvent tracing.Span.wp_End «attribute».wp_String «attribute».wp_Int audit.wp_GetAuditIDTruncated metrics.wp_RecordEtcdRequest
+
 theorem store.wp_Create :
     EtcdGrove.k8s.store.Create.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s.store.Create.wp_proof store.wp_prepareKey wp_getTypeName wp_txnError storage.wp_NewKeyExistsError storage.wp_NewInternalError tracing.wp_Start tracing.Span.wp_AddEvent tracing.Span.wp_End «attribute».wp_String «attribute».wp_Int audit.wp_GetAuditIDTruncated metrics.wp_RecordEtcdRequest
+  EtcdGrove.k8s.store.Create.wp_proof store.wp_CreateG
 
 theorem store.wp_stateFromEtcdResponse :
     EtcdGrove.k8s.store.stateFromEtcdResponse.spec (GF := GF) (hG := hG) :=

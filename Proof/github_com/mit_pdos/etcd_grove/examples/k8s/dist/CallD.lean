@@ -54,10 +54,12 @@ def OpOkD (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop) (op : KVOp) : Prop
     (∀ σ, kvWf c σ → KeysIn c.pfx σ (kvOpStep op σ)) ∧ (∀ σ, kvWf c σ → KvOne σ (kvOpStep op σ))
 
 /-- **A write's one-shot update on the shared KV** (`k8sAu1`, after `k8sAu1_kvAu1`): for the store's
-transaction `op` whose step is the model's `step`, the client's update of etcd at `op`. -/
+transaction `op` whose step is the model's `step`, the client's update of etcd at `op`, telling the store its
+facts at the state it fired at (`k8sAu1_kvAu1`'s). -/
 def k8sAu1D (γk : KVNames) (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop) (step : KSt DObj → KSt DObj)
     (Φ : KVState → IProp GF) : IProp GF :=
-  iprop(∀ op : KVOp, ⌜OpOkD c okS op ∧ StepOk c op step⌝ -∗ kvOpAu1 γk op Φ)
+  iprop(∀ op : KVOp, ⌜OpOkD c okS op ∧ StepOk c op step⌝ -∗
+    kvOpAu1 γk op (fun σ => iprop(Φ σ ∗ ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ)))
 
 /-- The condition `k8sAuRW_kvAu1` asks of a write that may decline. -/
 def RWOkD (c : StoreCfg GF DObj) (step : KSt DObj → KSt DObj) (op : KVOp) (ok hand : KVState → Bool)
@@ -93,6 +95,29 @@ def callPreD (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop) (eD eU : GoInte
       k8sAuRWD sv c okS (updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD eU x)) W Φ)
   else iprop(∀ R m, |==> □ [∧list] sv ∈ c.K.kvs,
     ⌜Q R m = fun _ => iprop(True)⌝ ∨ kvReadAu sv (Q R m))
+
+/-- **`store.CreateG.spec`'s law for the family** (K8-18b): at the store's transaction (`OptimisticPut` of a
+key under `/registry/` and an encoding of the object), `k8sAu1D` is the client's update of etcd there, given
+that the share admits every change (`hokS`: the share of `/registry/` has no discipline, `etcd_dist.pfxOk`). -/
+theorem k8sAu1D_optPut (γk : KVNames) (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop)
+    (hokS : ∀ ch, okS ch) (step : KSt DObj → KSt DObj) (k v : GoString) (hreg : regP <+: k)
+    (hpfx : c.pfx <+: k) (hst : StepOk c (.txn (kubernetes.optPutTxn k v (W64 0) false)) step)
+    (Φ : KVState → IProp GF) :
+    k8sAu1D γk c okS step Φ ⊢
+      kvOpAu1 γk (.txn (kubernetes.optPutTxn k v (W64 0) false))
+        (fun σ => iprop(Φ σ ∗ ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ)) := by
+  iintro H
+  iunfold k8sAu1D at H
+  iapply H
+  ipureintro
+  refine ⟨⟨trivial, ?_, fun _ _ _ _ _ _ _ => hokS _,
+    fun σ hw => keysIn_optPut _ _ _ _ _ hpfx σ hw.1, fun σ _ => kvOne_optPut _ _ _ _ σ⟩, hst⟩
+  apply etcd_dist.pfxLocal_txnOf
+  intro op hop
+  simp only [List.mem_append, List.mem_singleton, Bool.false_eq_true, ↓reduceIte, List.not_mem_nil,
+    or_false] at hop
+  subst hop
+  exact hreg
 
 /-- **A `Create`'s firing is the family's** (`createD_au`). -/
 theorem createD_k8sAu1D (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γk : KVNames)

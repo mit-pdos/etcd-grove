@@ -227,7 +227,8 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
       linUD γ g0 (boxIn x) Φ ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV γk (kvOpStep op σ) ∗ ⌜kvRoom σ⌝,
-        COMM iprop(contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2) }> := by
+        COMM iprop((contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2) ∗
+          ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ) }> := by
   unfold kInvD drvDInvN kInvDBody
   iintro ⟨#Hpfx, #Hinv, #Hl0, HU⟩
   iapply (kvPfxP_au1HG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
@@ -278,8 +279,12 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
   imod Hcl with -
   have hpre : σ.changes <+: (kvOpStep op σ).changes := (kvNext_ext hn).2.2
   imod (monoListAuthOwn_update (GF := GF) (kvOpStep op σ).changes hpre) $$ Ha with ⟨Ha, #Hlb⟩
+  ihave #Hseenσ := (show kvSeen (GF := GF) c.γh σc ⊢ kvSeen c.γh σ by
+    unfold kvSeen; rw [hs.kvs_rev.1]; exact .rfl) $$ Hseen
   imodintro
-  iframe Ha HΦ Hans
+  iframe Ha HΦ Hans Hseenσ
+  isplitr
+  · ipureintro; exact ⟨hwσ, kvRoom_two hroom⟩
   iunfold kInvDV
   iexists σd
   rw [← hsd.2.2]
@@ -337,7 +342,8 @@ theorem pendD_au1 (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) 
     etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
       pendTok γ n x ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-      <{ etcdKV γk (kvOpStep op σ) ∗ ⌜kvRoom σ⌝, COMM iprop(True) }> := by
+      <{ etcdKV γk (kvOpStep op σ) ∗ ⌜kvRoom σ⌝,
+        COMM iprop(True ∗ ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ) }> := by
   unfold kInvD drvDInvN kInvDBody
   iintro ⟨#Hpfx, #Hinv, #Hl0, Htok⟩
   iapply (kvPfxP_au1HG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
@@ -361,6 +367,9 @@ theorem pendD_au1 (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) 
   have hn : KvNext σ (kvOpStep op σ) := kvNext_step op σ hop (hone σ hwσ)
   have habs' : c.abs (kvOpStep op σ) = (kStep eD eU x (c.abs σ)).1 := by rw [habs]; simp [kStep, hk]
   have hac := abs_sameL c hs
+  ihave ⟨Hs, #Hseen⟩ := histOwn_seen c σc $$ Hs
+  ihave #Hseenσ := (show kvSeen (GF := GF) c.γh σc ⊢ kvSeen c.γh σ by
+    unfold kvSeen; rw [hs.kvs_rev.1]; exact .rfl) $$ Hseen
   imod (invD_fire γ c hs hn hok.wf hw' hroom (kStep_oneKey c eD eU x σ _ habs')) $$ [Hr Hs]
     with ⟨%σd, %Hd, Hr, Hs, -⟩
   · iframe
@@ -376,7 +385,8 @@ theorem pendD_au1 (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) 
   imod (kInvDV_fire γ c g0 γsh he hn hsd h S _ nx hrun Hok') $$ [Ha Hh Hp Hr Hs] with ⟨Ha, HW⟩
   · iframe
   imodintro
-  iframe Ha HW
+  iframe Ha HW Hseenσ
+  ipureintro; exact ⟨hwσ, kvRoom_two hroom⟩
 
 theorem drvED_mask_top : ⊤ \ drvED ⊆ ⊤ \ ↑drvDInvN := by
   intro p hp
