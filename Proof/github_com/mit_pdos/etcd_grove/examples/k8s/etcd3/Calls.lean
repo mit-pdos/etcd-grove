@@ -615,6 +615,48 @@ theorem withPreL_pre (x : Input) (uid rv : Bool) (c : Obj) (hasC : Bool) (q : w6
   · simp only [hc, Bool.false_eq_true, ite_false] at hh h
     exact Or.inl ⟨hh, h⟩
 
+/-- **The input revisions `Gen`'s helpers draw** (K8-36's plan, I2): the minimum resource version at most
+`max(floor, cached revision) + 200`, the precondition's at most the cached revision. -/
+def RevsFrom (f : w64) (c : Obj) (hasC : Bool) (x : Input) : Prop :=
+  (∀ q, parseRVD x.MinRV' = some q → uint.nat q ≤ max (uint.nat f) (cRV c hasC) + 200) ∧
+  (x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC)
+
+/-- The empty resource version parses to `0`, below any bound. -/
+theorem parseRVD_nil_le {q : w64} (B : Nat) (h : parseRVD [] = some q) : uint.nat q ≤ B := by
+  simp [parseRVD] at h; subst h; simp
+
+/-- The cached object's resource version string parses to at most the cached revision. -/
+theorem parseRVD_rvStr_le (c : Obj) {q : w64} (h : parseRVD (rvStr c.ResourceVersion') = some q) :
+    uint.nat q ≤ cRV c true := by
+  simp only [rvStr] at h
+  split at h
+  · simp [parseRVD] at h; subst h; simp
+  · rw [parseRVD_rvBytes] at h; cases h; simp [cRV]
+
+/-- **`RevsFrom` of a record without a minimum resource version** whose precondition string is empty or
+the cached object's (`genFrom`'s create, delete and update). -/
+theorem revsFrom_lit (f : w64) (c : Obj) (hasC : Bool) (x : Input) (hm : x.MinRV' = [])
+    (hp : x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC) :
+    RevsFrom f c hasC x :=
+  ⟨fun q hq => parseRVD_nil_le _ (hm ▸ hq), hp⟩
+
+/-- `floored` keeps a revision at most `B + 200` at most `max(floor, B) + 200` (I2: `genWatchFrom`). -/
+theorem flooredL_leB (r f : w64) (B : Nat) (hr : uint.nat r ≤ B + 200) :
+    uint.nat (flooredL r f) ≤ max (uint.nat f) B + 200 := by
+  unfold flooredL; split
+  · exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_add_right _ _)
+  · exact Nat.le_trans hr (Nat.add_le_add_right (Nat.le_max_right _ _) _)
+
+/-- `withPre` keeps `RevsFrom`'s precondition half (with the input's own). -/
+theorem withPreL_revsPre (x : Input) (uid rv : Bool) (c : Obj) (hasC : Bool)
+    (hx : x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC) :
+    (withPreL x uid rv c hasC).HasPreRV' = true →
+      ∀ q, parseRVD (withPreL x uid rv c hasC).PreRV' = some q → uint.nat q ≤ cRV c hasC := by
+  intro hh q h
+  rcases withPreL_pre x uid rv c hasC q hh h with ⟨h1, h2⟩ | h
+  · exact hx h1 q h2
+  · exact h
+
 /-- `Apply`'s input (`lintest`'s `inOk`): a boxed `Input` `Gen` may return, its resource version
 floored at `f` (k8s 7g, D7g-1: `Gen`'s post), with its cached object one of the store `c`
 (`cachedIn`). -/

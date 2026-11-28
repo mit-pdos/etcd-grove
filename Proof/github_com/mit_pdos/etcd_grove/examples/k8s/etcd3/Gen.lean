@@ -74,7 +74,7 @@ theorem Gen.wp_proof (wp_get : cache.get.spec (GF := GF) (hG := hG))
          (try wp_auto)
          iapply HΦ
          isplitr
-         · ipureintro; exact ⟨Or.inr Hx.1, Hx.2⟩
+         · ipureintro; exact ⟨Or.inr Hx.1, Hx.2.1, Hx.2.2.1⟩
          unfold cachedIn
          simp only [Hx.1.2.1, Bool.false_eq_true, ↓reduceIte]
          itrivial)
@@ -88,7 +88,7 @@ theorem Gen.wp_proof (wp_get : cache.get.spec (GF := GF) (hG := hG))
        (try wp_auto)
        iapply HΦ
        isplitr
-       · ipureintro; exact ⟨Or.inl Hx.1, Hx.2.2⟩
+       · ipureintro; exact ⟨Or.inl Hx.1, Hx.2.2.1, Hx.2.2.2.1⟩
        unfold cachedIn
        by_cases hu : x.UseCached' = true
        · obtain ⟨hok, hc⟩ := Hx.2.1 hu

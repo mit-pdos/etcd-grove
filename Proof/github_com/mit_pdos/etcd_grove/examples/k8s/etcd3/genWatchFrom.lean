@@ -68,7 +68,7 @@ theorem wkeyOk_obj (k ns nm : GoString) (hk : k ∈ wksD) (hns : nsCand k ns) (h
 object, not skipped, its key `WKeyOk`, its RV `rv`, the initial-events and match options unset. -/
 def WK5 (cl : w64) (rv : GoString) (y : Input) : Prop :=
   y.Kind' = W64 5 ∧ y.UseCached' = false ∧ y.Skip' = false ∧ WKeyOk y.WKey' ∧ y.MinRV' = rv ∧
-    y.Limit' = W64 0 ∧ y.Client' = cl
+    y.Limit' = W64 0 ∧ y.Client' = cl ∧ y.HasPreRV' = false
 
 /-- `WK5`, the initial-events and match options still unset. -/
 def WK (cl : w64) (rv : GoString) (y : Input) : Prop := WK5 cl rv y ∧ y.SendInit' = W64 0 ∧ y.Match' = W64 0
@@ -171,13 +171,13 @@ theorem genWatchFrom.wp_proof (wp_pick : pick.spec (GF := GF) (hG := hG))
   (try wp_auto)
   -- (G1) `if hasC && c.ResourceVersion >= 1<<62 { hasC = false }`
   wp_join iprop(∃ hc : Bool, hasC_ptr ↦ hc ∗ c_ptr ↦ c ∗
-      ⌜hc = true → uint.Z c.ResourceVersion' < 2 ^ 62⌝) with [hasC c]
+      ⌜hc = true → uint.Z c.ResourceVersion' < 2 ^ 62 ∧ hasC = true⌝) with [hasC c]
   jcases
     repeat' (first | wp_if_destruct | wp_auto)
     all_goals (
       jfin; iexists _; iframe; ipureintro
       intro h
-      first | word | cases h)
+      first | exact ⟨by word, h⟩ | exact ⟨by word, trivial⟩ | exact ⟨by word, rfl⟩ | cases h)
   iintro ⟨%hc, hasC, c, %Hhc⟩
   (try wp_auto)
   -- `if !hasC && m >= 3 { m = m3 }`
@@ -194,21 +194,27 @@ theorem genWatchFrom.wp_proof (wp_pick : pick.spec (GF := GF) (hG := hG))
   -- the resource version
   wp_join iprop(∃ rvs : GoString, rv_ptr ↦ rvs ∗ m_ptr ↦ mv' ∗ c_ptr ↦ c ∗
       ⌜∃ r0 : w64, parseRVD rvs = some r0 ∧ uint.Z r0 < 2 ^ 62 + 201 ∧
-        (r0 = 0 ∨ uint.nat f ≤ uint.nat r0)⌝) with [rv m c]
+        (r0 = 0 ∨ uint.nat f ≤ uint.nat r0) ∧ uint.nat r0 ≤ max (uint.nat f) (cRV c hasC) + 200⌝)
+      with [rv m c]
   jcases
     repeat' (first | wp_if_destruct | wp_auto | (wp_apply wp_rvBytes; (try wp_auto)) |
       (wp_apply wp_rvString; (try wp_auto)) | (wp_apply wp_floored; (try wp_auto)))
     all_goals (
       jfin; iexists _; iframe; ipureintro
       first
-        | exact ⟨0, rfl, by decide, Or.inl rfl⟩
-        | exact ⟨_, parseRVD_rvBytes _, by word, Or.inl rfl⟩
-        | exact ⟨_, parseRVD_rvBytes _, flooredL_lt _ _ _ (by word) (by word), flooredL_ok _ _⟩
-        | (refine ⟨_, parseRVD_rvStr _, flooredL_lt _ _ _ ?_ (by word), flooredL_ok _ _⟩
-           simp only [eq_comm (a := true), decide_eq_true_eq] at *
-           have hcT : hc = true := Hmv'.2 (by word)
-           have := Hhc hcT
-           word))
+        | exact ⟨0, rfl, by decide, Or.inl rfl, by simp⟩
+        | exact ⟨_, parseRVD_rvBytes _, by word, Or.inl rfl, by simp⟩
+        | exact ⟨_, parseRVD_rvBytes _, flooredL_lt _ _ _ (by word) (by word), flooredL_ok _ _,
+            flooredL_leB _ _ _ (by word)⟩
+        | (refine ⟨_, parseRVD_rvStr _, flooredL_lt _ _ _ ?_ (by word), flooredL_ok _ _,
+             flooredL_leB _ _ _ ?_⟩
+           all_goals
+             simp only [eq_comm (a := true), decide_eq_true_eq] at *
+             have hcT : hc = true := Hmv'.2 (by word)
+             obtain ⟨hcl, hH⟩ := Hhc hcT
+             have hcr : cRV c hasC = uint.nat c.ResourceVersion' := by simp [cRV, hH]
+             rw [hcr] at *
+             word))
   iintro ⟨%rvs, rv, m, c, %Hrv⟩
   (try wp_auto)
   ipersist rv
@@ -248,7 +254,7 @@ theorem genWatchFrom.wp_proof (wp_pick : pick.spec (GF := GF) (hG := hG))
     repeat' (first | wp_if_destruct | wp_auto | (wp_apply wp_storeKey; (try wp_auto)))
     all_goals (
       jfin; iexists _; iframe; ipureintro
-      refine ⟨⟨rfl, rfl, rfl, ?_, rfl, rfl, rfl⟩, rfl, rfl⟩
+      refine ⟨⟨rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl⟩, rfl, rfl⟩
       first
         | exact wkeyOk_cluster
         | exact wkeyOk_ns k nsv hgk Hnn.1
@@ -280,7 +286,7 @@ theorem genWatchFrom.wp_proof (wp_pick : pick.spec (GF := GF) (hG := hG))
   iintro ⟨%y, Hin, %Hy⟩
   (try wp_auto)
   -- `r, _ := parseRV(rv)`, then the initial-events and match options
-  obtain ⟨r0, hr0, hr0b, hr0f⟩ := Hrv
+  obtain ⟨r0, hr0, hr0b, hr0f, hr0B⟩ := Hrv
   wp_apply wp_parseRV as %r %err Hp
   isimp only [hr0] at Hp
   icases Hp with %Hp
@@ -324,11 +330,13 @@ theorem genWatchFrom.wp_proof (wp_pick : pick.spec (GF := GF) (hG := hG))
   (try wp_auto)
   iapply HΦ
   ipureintro
-  obtain ⟨⟨h1, h2, h3, ⟨h4a, h4b, h4c⟩, h5, h6, h7⟩, hw, hb, hs⟩ := Hy
+  obtain ⟨⟨h1, h2, h3, ⟨h4a, h4b, h4c⟩, h5, h6, h7, hHP⟩, hw, hb, hs⟩ := Hy
   refine ⟨⟨h1, h2, ?_, fun _ => ⟨h4a, h4b _, h4c, r, by rw [h5]; exact hr0, by word, hw, hb, hs, h6⟩⟩,
-    fun q hq => ?_, h7⟩
+    fun q hq => ?_, h7, ⟨fun q hq => ?_, fun hh => ?_⟩⟩
   · intro h; rw [h3] at h; cases h
   · rw [h5, hr0] at hq; cases hq; exact hr0f
+  · rw [h5, hr0] at hq; cases hq; exact hr0B
+  · rw [hHP] at hh; cases hh
 
 end proof
 
