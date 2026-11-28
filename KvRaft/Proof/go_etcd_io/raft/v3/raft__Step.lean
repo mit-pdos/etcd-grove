@@ -1036,7 +1036,7 @@ theorem raft.Step.wp_proof
     -- proposals' updates, registered or handed back.
     simp only [ite_eq_left Hty]
     rw [flag_moves (by rw [Hty]; exact movesB_MsgProp)]
-    obtain ⟨Hterm, Hfrom⟩ := Hprop Hty
+    have Hterm := Hprop Hty
     obtain ⟨Hne, Hlen⟩ := Hpents Hty
     icases Hents with ⟨⟨%cs, #Hcc⟩, Htks⟩
     ihave %Hlok0 := ownRaftGhost_lead_ok γ id (toPState s) $$ Hghost
@@ -1088,7 +1088,7 @@ theorem raft.Step.wp_proof
         · iintro -; iexact Htks
     ihave HG := gate_open γ md c id s R $$ Hghost Hrest HG
     wp_apply (wp_Step_MsgProp P.traceReceiveMessage P.stepFollower P.stepCandidate P.stepLeader
-      Q c r id s ml m sn ctx rs ents cs _ (ghostIn γ md c id s R) Hty Hterm Hfrom Hne Hlen Hlok
+      Q c r id s ml m sn ctx rs ents cs _ (ghostIn γ md c id s R) Hty Hterm Hne Hlen Hlok
       Hlnz Hwf HL (Hnors (.inl Hty)) (Hp3 Hty))
       $$ [$Hphys $Hmi $Hcc $Hrc0 $HG $Hgates HTp] as %err %s' %B ⟨Hphys, HGo, %HBb, Hrcb, %Hend, %Hwf', %Hfr, -, %Hpk, %Hlead, %Hst, Herr⟩
     · dsimp only [ghostIn]; iexact HTp

@@ -20,86 +20,14 @@ dev NewServer_dist.wp_proof <<< ∧ γn.dir = dir ⌝ ||| pid a ) ∗ etcd_dist.
 dev NewServer_dist.wp_proof <<<  ||| γn : NetNames GF ) ( >>> the post's `∃ γn` (the network names the member's transport is at)
 dev NewServer_dist.wp_proof <<<  ||| γn.N = srvNet γ ∧ γn.dir = dir ∧ >>> the post's pure facts of `γn`, `%Hγn`'s before
 
-pair KV_Put_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVPutDist.lean KV_Put_dist.spec Spec/go_etcd_io/etcd/client/v3/kv__Put.lean kv.Put.spec
-dev KV_Put_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (`kvClientAt`'s endpoints are over it)
-dev KV_Put_dist.wp_proof <<< kv ||| cl api >>> binders: the client `cl` and its `KV` field's `*kv` `api` (`kvClientAt`) in place of the `*kv` `kv`
-dev KV_Put_dist.wp_proof <<< γ ||| eps >>> binders: the endpoints `eps` in place of the KV names `γ` (which are the view's, `Γ.kv`)
-dev KV_Put_dist.wp_proof <<< KVNames ||| List GoString >>> binders: the endpoints' type
-dev KV_Put_dist.wp_proof <<< dup ||| V >>> binders: the client's environment `V` (`isNewClient`); no `dup`: the axiom is the in-process spec at `dup = false`
-dev KV_Put_dist.wp_proof <<< Bool ||| WEnv GF ) ( Γ : DistView >>> binders: `V`'s type and the cluster's view `Γ`
-dev KV_Put_dist.wp_proof <<< ( isKv kv γ dup ||| kvClientAt cl api eps V Γ >>> `isKv kv γ false` replaced by `kvClientAt` at `Γ` (N2 review §C: the dropped `isKvOf` premises hold wherever a success can occur)
-dev KV_Put_dist.wp_proof <<< kv ||| api >>> the receiver: the `*kv` `api`
-dev KV_Put_dist.wp_proof <<< ∗ kvErr err ) |||  >>> the error arm without `kvErr` (nothing claimed of a remote call's error; a weaker post)
-dev KV_Put_dist.wp_proof <<< ( |||  >>> the parenthesis that grouped `isKv`'s conjunction (layout)
-dev KV_Put_dist.wp_proof <<< γ ||| Γ.kv >>> the KV names: the view's, `Γ.kv` (`γ := Γ.kv`)
-dev KV_Put_dist.wp_proof <<< ) |||  >>> the closing parenthesis of `isKv`'s group, or of `□?dup (…)` (layout)
-dev KV_Put_dist.wp_proof <<<  ||| Γ.auth = false → >>> a write: the cluster's auth mode off (a weaker axiom: one more premise; N2 review F2)
-dev KV_Put_dist.wp_proof <<< □?dup ( |||  >>> `□?dup` at `dup = false` is the identity (the axiom is the in-process spec at `dup = false`)
 
-pair KV_Get_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVGetDist.lean KV_Get_dist.spec Spec/go_etcd_io/etcd/client/v3/kv__Get.lean kv.Get.spec
-dev KV_Get_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (`kvClientAt`'s endpoints are over it)
-dev KV_Get_dist.wp_proof <<< kv ||| cl api >>> binders: the client `cl` and its `KV` field's `*kv` `api` (`kvClientAt`) in place of the `*kv` `kv`
-dev KV_Get_dist.wp_proof <<< γ ||| eps >>> binders: the endpoints `eps` in place of the KV names `γ` (which are the view's, `Γ.kv`)
-dev KV_Get_dist.wp_proof <<< KVNames ||| List GoString >>> binders: the endpoints' type
-dev KV_Get_dist.wp_proof <<< dup ||| V >>> binders: the client's environment `V` (`isNewClient`); no `dup`: the axiom is the in-process spec at `dup = false`
-dev KV_Get_dist.wp_proof <<< Bool ||| WEnv GF ) ( Γ : DistView >>> binders: `V`'s type and the cluster's view `Γ`
-dev KV_Get_dist.wp_proof <<< ( isKv kv γ dup ||| kvClientAt cl api eps V Γ >>> `isKv kv γ false` replaced by `kvClientAt` at `Γ` (N2 review §C: the dropped `isKvOf` premises hold wherever a success can occur)
-dev KV_Get_dist.wp_proof <<< kv ||| api >>> the receiver: the `*kv` `api`
-dev KV_Get_dist.wp_proof <<< kvErr ||| statusErrOk >>> the error arm's `kvErr` weakened to its `statusErrOk` (2026-11-26, F6: the error is built at the caller's machine, as in one process; `clientErr`/`errCellOk` not claimed; notes/axiom-review/kv-get-dist-statuserr.md)
-dev KV_Get_dist.wp_proof <<< γ ||| Γ.kv >>> the KV names: the view's, `Γ.kv` (`γ := Γ.kv`)
-dev KV_Get_dist.wp_proof <<< ) |||  >>> the closing parenthesis of `isKv`'s group, or of `□?dup (…)` (layout)
 
-pair KV_Delete_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVDeleteDist.lean KV_Delete_dist.spec Spec/go_etcd_io/etcd/client/v3/kv__Delete.lean kv.Delete.spec
-dev KV_Delete_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (`kvClientAt`'s endpoints are over it)
-dev KV_Delete_dist.wp_proof <<< kv ||| cl api >>> binders: the client `cl` and its `KV` field's `*kv` `api` (`kvClientAt`) in place of the `*kv` `kv`
-dev KV_Delete_dist.wp_proof <<< γ ||| eps >>> binders: the endpoints `eps` in place of the KV names `γ` (which are the view's, `Γ.kv`)
-dev KV_Delete_dist.wp_proof <<< KVNames ||| List GoString >>> binders: the endpoints' type
-dev KV_Delete_dist.wp_proof <<< dup ||| V >>> binders: the client's environment `V` (`isNewClient`); no `dup`: the axiom is the in-process spec at `dup = false`
-dev KV_Delete_dist.wp_proof <<< Bool ||| WEnv GF ) ( Γ : DistView >>> binders: `V`'s type and the cluster's view `Γ`
-dev KV_Delete_dist.wp_proof <<< ( isKv kv γ dup ||| kvClientAt cl api eps V Γ >>> `isKv kv γ false` replaced by `kvClientAt` at `Γ` (N2 review §C: the dropped `isKvOf` premises hold wherever a success can occur)
-dev KV_Delete_dist.wp_proof <<< kv ||| api >>> the receiver: the `*kv` `api`
-dev KV_Delete_dist.wp_proof <<< ∗ kvErr err ) |||  >>> the error arm without `kvErr` (nothing claimed of a remote call's error; a weaker post)
-dev KV_Delete_dist.wp_proof <<< ( |||  >>> the parenthesis that grouped `isKv`'s conjunction (layout)
-dev KV_Delete_dist.wp_proof <<< γ ||| Γ.kv >>> the KV names: the view's, `Γ.kv` (`γ := Γ.kv`)
-dev KV_Delete_dist.wp_proof <<< ) |||  >>> the closing parenthesis of `isKv`'s group, or of `□?dup (…)` (layout)
-dev KV_Delete_dist.wp_proof <<<  ||| Γ.auth = false → >>> a write: the cluster's auth mode off (a weaker axiom: one more premise; N2 review F2)
-dev KV_Delete_dist.wp_proof <<< □?dup ( |||  >>> `□?dup` at `dup = false` is the identity (the axiom is the in-process spec at `dup = false`)
 
-pair KV_Compact_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVCompactDist.lean KV_Compact_dist.spec Spec/go_etcd_io/etcd/client/v3/kv__Compact.lean kv.Compact.spec
-dev KV_Compact_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (`kvClientAt`'s endpoints are over it)
-dev KV_Compact_dist.wp_proof <<< kv ||| cl api >>> binders: the client `cl` and its `KV` field's `*kv` `api` (`kvClientAt`) in place of the `*kv` `kv`
-dev KV_Compact_dist.wp_proof <<< γ ||| eps >>> binders: the endpoints `eps` in place of the KV names `γ` (which are the view's, `Γ.kv`)
-dev KV_Compact_dist.wp_proof <<< KVNames ||| List GoString >>> binders: the endpoints' type
-dev KV_Compact_dist.wp_proof <<< dup ||| V >>> binders: the client's environment `V` (`isNewClient`); no `dup`: the axiom is the in-process spec at `dup = false`
-dev KV_Compact_dist.wp_proof <<< Bool ||| WEnv GF ) ( Γ : DistView >>> binders: `V`'s type and the cluster's view `Γ`
-dev KV_Compact_dist.wp_proof <<< ( isKv kv γ dup ||| kvClientAt cl api eps V Γ >>> `isKv kv γ false` replaced by `kvClientAt` at `Γ` (N2 review §C: the dropped `isKvOf` premises hold wherever a success can occur)
-dev KV_Compact_dist.wp_proof <<< kv ||| api >>> the receiver: the `*kv` `api`
-dev KV_Compact_dist.wp_proof <<< ∗ kvErr err ) |||  >>> the error arm without `kvErr` (nothing claimed of a remote call's error; a weaker post)
-dev KV_Compact_dist.wp_proof <<< ( |||  >>> the parenthesis that grouped `isKv`'s conjunction (layout)
-dev KV_Compact_dist.wp_proof <<< γ.cmp ||| Γ.kv.cmp >>> the KV names: the view's (`γ := Γ.kv`)
-dev KV_Compact_dist.wp_proof <<< γ ||| Γ.kv >>> the KV names: the view's, `Γ.kv` (`γ := Γ.kv`)
-dev KV_Compact_dist.wp_proof <<< γ.cret ) ||| Γ.kv.cret >>> the KV names' retention: the view's (`γ := Γ.kv`), its parenthesis closing `isKv`'s group (layout)
 
-pair Txn_Commit_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TxnCommitDist.lean Txn_Commit_dist.spec Spec/go_etcd_io/etcd/client/v3/txn__Commit.lean txn.Commit.spec
-dev Txn_Commit_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state
-dev Txn_Commit_dist.wp_proof <<<  ||| cl api >>> binders: the client `cl` and its `KV` field's `*kv` `api`
-dev Txn_Commit_dist.wp_proof <<< addr ||| eps >>> the endpoints: `kvClientAt`'s `eps` (the builder's `txnObjAt` at the same endpoints)
-dev Txn_Commit_dist.wp_proof <<< kv ||| V >>> binders: the client's environment `V` in place of the `*kv` `kv` (now `api`)
-dev Txn_Commit_dist.wp_proof <<< Loc ||| WEnv GF >>> binders: `V`'s type
-dev Txn_Commit_dist.wp_proof <<< γ ||| Γ >>> binders: the cluster's view `Γ` in place of the KV names `γ` (`γ := Γ.kv`)
-dev Txn_Commit_dist.wp_proof <<< KVNames ) ( dup : Bool ||| DistView >>> binders: `Γ`'s type; no `dup`: the axiom is the in-process spec at `dup = false`
-dev Txn_Commit_dist.wp_proof <<<  ||| Γ.auth = false → >>> auth off (a weaker axiom: one more premise; N2 review F2)
-dev Txn_Commit_dist.wp_proof <<< ( ||| kvClientAt cl api eps V Γ ∗ >>> `isKv kv γ false` replaced by `kvClientAt` at `Γ` (N2 review §C), placed first; the parenthesis of the in-process group dropped (layout)
-dev Txn_Commit_dist.wp_proof <<< kv ∗ isKv kv γ dup ||| api >>> `txnKvIs` of the client's `*kv` `api`; `isKv` replaced (above)
-dev Txn_Commit_dist.wp_proof <<< □?dup |||  >>> `□?dup` at `dup = false` is the identity
-dev Txn_Commit_dist.wp_proof <<< γ ||| Γ.kv >>> the KV names: the view's, `Γ.kv`
-dev Txn_Commit_dist.wp_proof <<< ) |||  >>> the closing parenthesis of the in-process group (layout)
-dev Txn_Commit_dist.wp_proof <<< ∗ kvErr err ) |||  >>> the error arm without `kvErr` (a weaker post)
-dev Txn_Commit_dist.wp_proof <<< ( |||  >>> the parenthesis of the error arm's group (layout)
 
 pair bootstrap.wp_proof_dist Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean bootstrap.specDist Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrap.lean bootstrap.spec
 dev bootstrap.wp_proof_dist <<<  ||| [ π : Net.NetProtoGS ] >>> the net extension's protocol ghost state (`bootRTOk`'s `httpAddrAt`)
-dev bootstrap.wp_proof_dist <<<  ||| ( ∀ k , ( U.initMap.lookup k ) .isSome → ( U.initURLs k ) .length = 1 ) → GMap.size U.initMap ≤ 64 → U.peer = U.initURLs cfg.Name' → U.client.length = 1 → >>> `etcd_safe`'s shape: one URL per entry, at most 64 entries, the peer URLs the map's, one client URL (more premises: a weaker axiom; `bootstrap.specDist_of_spec` proves the axiom from `bootstrap.spec`)
+dev bootstrap.wp_proof_dist <<<  ||| ( ∀ k , ( U.initMap.lookup k ) .isSome → ( U.initURLs k ) .length = 1 ) → GMap.size U.initMap ≤ etcd_dist.typed.maxMembers → U.peer = U.initURLs cfg.Name' → U.client.length = 1 → >>> `etcd_safe`'s shape: one URL per entry, at most `typed.maxMembers` (1000) entries, the peer URLs the map's, one client URL (more premises: a weaker axiom; `bootstrap.specDist_of_spec` proves the axiom from `bootstrap.spec`)
 dev bootstrap.wp_proof_dist <<<  ||| etcd_dist.bootRTOk ( hG := hG ) γ ( bootGo.id cfg U ) ( bootGo.dir U cfg.InitialClusterToken' ) ∗ >>> the round-tripper contract: the other members' peer addresses (`bootRTOk`; more precondition: a weaker axiom; review notes/axiom-review/bootstrap-dist.md)
 
 nosource Serve_dist.wp_proof `etcdstart.Serve.spec` is its in-process analogue, not its source: it consumes `etcdstart.memberUp` and serves the view's table `etcdSvc Γ mid` at `etcdAddrAt` (N2 review, notes/axiom-review/n2-kv-dist.md); nothing to compare token by token
@@ -280,15 +208,15 @@ dev KV_DeleteOn_dist.wp_proof <<< sl ||| opts_sl >>> binders: the options' slice
 dev KV_DeleteOn_dist.wp_proof <<<  ||| ) ( opts : List ( OpFull → OpFull ) >>> binders: any options `opts`, where `client_delete_on` fixes them to `[]`: NOT backed by the theorem (it is by its `etcdDeleteSpecOn`, which takes any request `o`); generalizing `client_delete_on` to any `opts` is the recorded follow-up (notes/axiom-review/onpairs-deleteon.md)
 dev KV_DeleteOn_dist.wp_proof <<<  ||| , Γ.auth = true → γR.raft.log = Γ.kv.rlog → outTokOk >>> premises: auth on, the raft names the view's, and `outTokOk` (the caller adds no token of its own): more premises, a weaker axiom
 dev KV_DeleteOn_dist.wp_proof <<< F : mvcc.Log ||| principalOf cfg >>> no floor binder `F` (the member's `srvApi.kvLogLb`, hidden); `outTokOk`'s principal
-dev KV_DeleteOn_dist.wp_proof <<< ( hk : key ≠ [ ] ) ( hsz : opSizeOk ( opDeleteModel key [ ] ) ) : ||| om → >>> the theorem's hypotheses: `hk` is the pre's `auth.reqShape` (its first conjunct, 2026-11-27), `hsz` the pre's `⌜opSizeOk …⌝` (below); `outTokOk`'s metadata
 dev KV_DeleteOn_dist.wp_proof <<< kvObjAtC ||| userClientAt cl >>> `kvObjAtC api conn [addr]` replaced by `userClientAt cl api eps V Γ cfg`
 dev KV_DeleteOn_dist.wp_proof <<< conn [ addr ] ∗ isGrpcRpcMd addr go!"/etcdserverpb.KV/DeleteRange" ( etcdDeleteSpecOn T E ρ cid mid ) ∗ srvApi.kvLogLb E.γs F ||| eps V Γ cfg >>> the registration `isGrpcRpcMd addr … etcdDeleteSpecOn` and the floor `srvApi.kvLogLb E.γs F` replaced by the view's client (the members' address facts, `Serve_dist`'s auth-on premise)
 dev KV_DeleteOn_dist.wp_proof <<< ci ||| ctx >>> the context (renamed)
 dev KV_DeleteOn_dist.wp_proof <<<  ||| srvReqLogLb γR L₀ ∗ >>> the requested prefix `L₀` the caller holds (`clientOpAuOn`'s `srvReqLogLb`, at the cluster)
 dev KV_DeleteOn_dist.wp_proof <<< ci cd ||| ctx ctx_desc >>> the context and its description (renamed)
+dev KV_DeleteOn_dist.wp_proof <<< ci cd ||| ctx ctx_desc >>> the context and its description (renamed)
 dev KV_DeleteOn_dist.wp_proof <<< sl ||| opts_sl opts ∗ ⌜ ¬ opDeletePanics key opts ∧ ( opDeleteModel key opts ) .t = W64 3 ∧ ( deleteWireOf ( opDeleteModel key opts ) ) .base.rangeEnd ≠ >>> the options (renamed; `optsAt sl []` at any `opts`, see the binder line); the pure facts `client_delete_on` proves of `[]` (no panic, `t = 3`) and `etcdDeleteSpecOn`'s `rangeEnd ≠ [0]`, as premises
 dev KV_DeleteOn_dist.wp_proof <<<  ||| W8 0 >>> (the same: `rangeEnd ≠ [W8 0]`)
-dev KV_DeleteOn_dist.wp_proof <<<  ||| ∧ auth.reqShape key ( deleteWireOf ( opDeleteModel key opts ) ) .base.rangeEnd ⌝ >>> `etcdDeleteSpecOn`'s `auth.reqShape` (KVServiceOn.lean:106; `hk` at `[]`), a premise since 2026-11-27 (notes/axiom-review/onpairs-deleteon.md)
+dev KV_DeleteOn_dist.wp_proof <<<  ||| ⌝ >>> the end of the pure premises above (`rangeEnd ≠ [W8 0]`, which `etcdDeleteSpecOn` states and `client_delete_on` proves at `[]`). (N5 item 1, 2026-11-28: the shape premises `auth.reqShape`/`kvShapeAll` dropped, as `client_delete_on` since N1b-1; `notes/axiom-review/n5-item1.md`)
 dev KV_DeleteOn_dist.wp_proof <<<  ||| writeAuD Γ.kv >>> `□ clientOpAuOn T E ρ conn om` replaced by `writeAuD Γ.kv (principalOf cfg)` (persistent; its grant `opGrantD` at the principal)
 dev KV_DeleteOn_dist.wp_proof <<< □ clientOpAuOn T E ρ conn om ||| principalOf cfg ) >>> (the same: `writeAuD`'s principal)
 dev KV_DeleteOn_dist.wp_proof <<< txn.deleteOpOf ||| deleteWireOf ( opDeleteModel >>> the request `deleteWireOf (opDeleteModel key opts)` (at `opts = []` it is `txn.deleteOpOf key [] false`, `deleteWire_nil`)
@@ -296,7 +224,9 @@ dev KV_DeleteOn_dist.wp_proof <<< [ ] false ||| opts >>> (the same: the request 
 dev KV_DeleteOn_dist.wp_proof <<<  ||| ) L₀ >>> `writeAuD`'s prefix `L₀`
 dev KV_DeleteOn_dist.wp_proof <<< ∨ ||| ∗ ⌜ opSizeOk >>> no `writeOnce` arm: the update is persistent (`writeAuD`), as a write is resent after a token refresh; the theorem's `hsz` as the pre's `⌜opSizeOk …⌝`
 dev KV_DeleteOn_dist.wp_proof <<< writeOnce api [ addr ] ∗ clientOpAuOn T E ρ conn om ( .deleteRange ( txn.deleteOpOf ||| opDeleteModel >>> (the same: the `writeOnce` arm dropped; `opSizeOk`'s argument)
+dev KV_DeleteOn_dist.wp_proof <<< [ ] false ||| opts >>> (the same: the request at `opts`)
 dev KV_DeleteOn_dist.wp_proof <<< ) Q ) ) ||| ⌝ >>> the end of the `writeOnce` arm and `opSizeOk`'s `⌝`
+dev KV_DeleteOn_dist.wp_proof <<< ci ||| ctx >>> the context (renamed)
 dev KV_DeleteOn_dist.wp_proof <<< #sl ||| #opts_sl >>> the options' slice (renamed)
 dev KV_DeleteOn_dist.wp_proof <<<  ||| ( >>> layout: a parenthesis of the in-process grouping
 dev KV_DeleteOn_dist.wp_proof <<<  ||| ) ( σ : KVState ) >>> the post's state `σ` (the state of the log the request met, `kvStateOf x.log lt`; at auth on `kvModelOn`'s: `kvInvOn`)
@@ -307,9 +237,12 @@ dev KV_DeleteOn_dist.wp_proof <<< false |||  >>> (the same)
 dev KV_DeleteOn_dist.wp_proof <<< Q cid mid m ||| ∧ m.hdr.revision = W64 ( ( kvOpStep ( .deleteRange ( deleteWireOf ( opDeleteModel key opts ) ) ) σ ) .rev : Int ) ∧ kvRevFits ( σ.rev + 1 ) ∧ kvLogOk σ ∧ kvLogOk ( kvOpStep ( .deleteRange ( deleteWireOf ( opDeleteModel key opts ) ) ) σ ) ⌝ >>> (the same: the revision `kvOpStep`'s, `kvRevFits`, `kvLogOk` before and after, from `deleteReplied`'s `srvLogCert`)
 dev KV_DeleteOn_dist.wp_proof <<< ∃ md , clientAttemptMd conn om md ∗ v3rpc.writeGrantOn T E ρ ||| writeCheckedD eps Γ γR >>> the delete's grant at some attempt's token (`v3rpc.writeGrantOn`) replaced by the member's check (`writeCheckedD`: the member and the apply-time grant)
 dev KV_DeleteOn_dist.wp_proof <<< auth.mdTokenOf md ||| principalOf cfg >>> the principal (`cfg`'s, `outTokOk`) in place of the attempt's token
+dev KV_DeleteOn_dist.wp_proof <<< txn.deleteOpOf ||| deleteWireOf ( opDeleteModel >>> the request `deleteWireOf (opDeleteModel key opts)` (at `opts = []` it is `txn.deleteOpOf key [] false`, `deleteWire_nil`)
+dev KV_DeleteOn_dist.wp_proof <<< [ ] false ||| opts >>> (the same: the request at `opts`)
 dev KV_DeleteOn_dist.wp_proof <<<  ||| L₀ ) >>> `writeCheckedD`'s prefix `L₀`
 dev KV_DeleteOn_dist.wp_proof <<< ( |||  >>> layout: a parenthesis of the in-process grouping
 dev KV_DeleteOn_dist.wp_proof <<< ∗ kvErr err ) |||  >>> the error arm without `kvErr` (nothing claimed of a remote call's error; a weaker post)
+dev KV_DeleteOn_dist.wp_proof <<< ( hsz : opSizeOk ( opDeleteModel key [ ] ) ) : ||| om → >>> the theorem's hypothesis `hsz` is the pre's `⌜opSizeOk …⌝` (below); `outTokOk`'s metadata. (N1b-1, 2026-11-28: `client_delete_on` no longer takes `hk : key ≠ []`, which only `etcdDeleteSpecOn`'s shape needed; the axiom keeps `auth.reqShape` in its pre, removed at N5)
 
 # (2026-11-27, notes/axiom-review/onpairs-deleteon.md) paired with its in-process AUTH-ON contract, the proved
 # theorem `client.client_range_on` (`ResultsOn.lean`), not the auth-off spec (onrevlb-weakening.md's blind spot).
@@ -445,20 +378,7 @@ dev Txn_CommitOn_dist.wp_proof <<<  ||| ) ( om : GrpcMd >>> binders: the outgoin
 dev Txn_CommitOn_dist.wp_proof <<<  ||| , >>> the abbrev's ∀'s end
 dev Txn_CommitOn_dist.wp_proof <<< F ||| ∀ a b >>> no floor binder `F`; (F7 review F1) premise: the members' auth names distinct
 dev Txn_CommitOn_dist.wp_proof <<< mvcc.Log ||| w64 , Γ.au a = Γ.au b → a = b >>> (the same premise)
-dev Txn_CommitOn_dist.wp_proof <<< ( hin : txn.txnReadonly ( txnWireOf b.model ) ||| → Γ.auth >>> the theorem's hypothesis `hin` becomes the pre's `⌜txnModelIn …⌝` (below, unconditional: stronger pre); premises: auth on, the raft names the view's
-dev Txn_CommitOn_dist.wp_proof <<< txnModelIn ||| γR.raft.log = Γ.kv.rlog → outTokOk >>> `outTokOk`: the caller adds no token of its own
-dev Txn_CommitOn_dist.wp_proof <<< txnWireOf b.model ||| principalOf cfg >>> `outTokOk`'s principal
-dev Txn_CommitOn_dist.wp_proof <<< ) ( hsz : txnSizeOk ( txnWireOf b.model ) ) ( hsh : txn.txnReadonly ( txnWireOf b.model ) = false ||| om >>> the theorem's `hsz` becomes the pre's `⌜txnSizeOk …⌝`; its `hsh` (`kvShapeAll`) is not a premise: safe for the success post, a refusal's content only (`notes/axiom-review/f7-txn-nested-review.md`, "Noted"); `outTokOk`'s metadata
-dev Txn_CommitOn_dist.wp_proof <<< ∀ tw : txn.TxnModelW , tw.toModel = txnWireOf b.model → kvShapeAll ( irrTxn tw ) ) : |||  >>> (`hsh` as above)
-dev Txn_CommitOn_dist.wp_proof <<<  ||| userClientAt cl api eps V Γ cfg ∗ metadata.outMD ctx om ∗ srvReqLogLb γR L₀ ∗ >>> the view's client, the metadata and the requested prefix (`userClientAt`, `metadata.outMD`, `srvReqLogLb γR L₀`)
-dev Txn_CommitOn_dist.wp_proof <<< tp [ addr ] ci cd ||| txn_ptr eps ctx ctx_desc >>> `txnObjAt` at the endpoints and the context (renamed)
-dev Txn_CommitOn_dist.wp_proof <<< metadata.outMD ci om ∗ |||  >>> `metadata.outMD` moved up (layout)
 dev Txn_CommitOn_dist.wp_proof <<< tp ||| txn_ptr >>> the builder (renamed)
-dev Txn_CommitOn_dist.wp_proof <<< kvObjAtC api conn [ addr ] ∗ isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" ( etcdTxnSpecOn T E ρ γr cid mid ) ∗ committedAtLeast γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗ ( □ txnUpdAtOn T E ρ conn om γr ||| ⌜ txnModelIn >>> `kvObjAtC`, the registration, `committedAtLeast`, the floor and `authPubLbM` replaced by the view's client; `□ txnUpdAtOn …` replaced by the read-only arm's `□ AU` and the writing arm's `writeAuD` (below); `hin` as `⌜txnModelIn⌝`
-dev Txn_CommitOn_dist.wp_proof <<< Q ∨ ||| ⌝ ∗ >>> `txnUpdAtOn`'s arms written out (`client.txnUpdAtOn`'s condition, `txnNestOk`, F7 S5/S11)
-dev Txn_CommitOn_dist.wp_proof <<< txnWriteOnce tp [ addr ] ∗ txnUpdAtOn T E ρ conn om γr ||| ( ⌜ txn.txnReadonly >>> no `txnWriteOnce` arm (the read-only update is `□ AU`, the writing `writeAuD`, both persistent); `txnUpdAtOn`'s read-only arm
-dev Txn_CommitOn_dist.wp_proof <<<  ||| = true ∧ txn.txnSerializable ( txnWireOf b.model ) = false ⌝ ∗ □ AU < { ∃∃ ( σ : KVState ) , etcdKV Γ.kv σ } > @ ( ⊤ \ ↑srvRaftN ) \ ↑kvN , ∅ < { etcdKV Γ.kv σ ∗ ⌜ kvRoom σ ⌝ , COMM □ Q σ } > ) ∨ ( ⌜ txn.txnReadonly ( txnWireOf b.model ) = false ∧ ( txn.txnPlain ( txnWireOf b.model ) ∨ ( Γ.kv.lm = .revocable ∧ txnPlainL ( txnWireOf b.model ) ) ) ∧ txnNoZeroEnd ( txnWireOf b.model ) ∧ txnNestOk ( txnWireOf b.model ) ⌝ ∗ writeAuD Γ.kv ( principalOf cfg ) ( .txn ( txnWireOf b.model ) ) L₀ >>> `txnUpdAtOn` unfolded at the view: linearizable read-only `□ AU`, or a writing transaction's `writeAuD` at the principal (F7 S5 widening, S11 nesting; reviewed `f7-txn-review.md`, `f7-txn-nested-review.md`)
-dev Txn_CommitOn_dist.wp_proof <<<  ||| ∗ ⌜ txnSizeOk ( txnWireOf b.model ) ⌝ >>> the theorem's `hsz` as the pre's `⌜txnSizeOk …⌝`
 dev Txn_CommitOn_dist.wp_proof <<<  ||| ( >>> layout: a parenthesis of the in-process grouping
 dev Txn_CommitOn_dist.wp_proof <<<  ||| ) ( σ : KVState ) >>> the post's state `σ`: `txnReplied`'s (the log the transaction met, at auth on `kvModelOn`'s: `kvInvOn`)
 dev Txn_CommitOn_dist.wp_proof <<< txnReplied E ρ.rd γr c F ||| ( if txn.txnReadonly >>> `txnReplied E ρ.rd γr c F …` replaced by what it gives (`txnAns_st`'s argument, mode-agnostic): `Q σ` (`□` read-only), …
@@ -470,6 +390,18 @@ dev Txn_CommitOn_dist.wp_proof <<<  ||| : Int ) ) σ.kvs >>> (the same)
 dev Txn_CommitOn_dist.wp_proof <<<  ||| .1 ∧ opRespsRel false ( ( txnWireOf b.model ) .branch m.succeeded ) ( txn.srvRunTxn ( W64 ( ( σ.rev + 1 : Nat ) : Int ) ) σ.kvs ( txnWireOf b.model ) ) .2.2 m.resps ∧ m.hdr.revision = W64 ( ( if txn.txnReadonly ( txnWireOf b.model ) then σ.rev else ( σ.commit ( txn.srvRunTxn ( W64 ( ( σ.rev + 1 : Nat ) : Int ) ) σ.kvs ( txnWireOf b.model ) ) .2.1 ) .rev : Nat ) : Int ) ∧ kvRevFits σ.rev ∧ kvLogOk σ ∧ ( txn.txnReadonly ( txnWireOf b.model ) = false → kvLogOk ( σ.commit ( txn.srvRunTxn ( W64 ( ( σ.rev + 1 : Nat ) : Int ) ) σ.kvs ( txnWireOf b.model ) ) .2.1 ) ) ⌝ ∗ ( if txn.txnReadonly ( txnWireOf b.model ) then txnReadCheckedD eps Γ γR ( principalOf cfg ) L₀ ( txnWireOf b.model ) else iprop ( ∃ tw : txn.TxnModelW , ⌜ tw.toModel = txnWireOf b.model ⌝ ∗ writeCheckedD eps Γ γR ( principalOf cfg ) ( irrTxn tw ) L₀ ) ) ) >>> (the same): the branch's responses, the revision, `kvRevFits`, `kvLogOk`; NO `txnRevLb` (`etcdTxnSpecMW` gives it only with auth off); the success's check `txnReadCheckedD`/`writeCheckedD` in place of `txnAuthOn`
 dev Txn_CommitOn_dist.wp_proof <<< ( |||  >>> layout: a parenthesis of the in-process grouping
 dev Txn_CommitOn_dist.wp_proof <<< ∗ kvErr err ) |||  >>> the error arm without `kvErr` (nothing claimed of a remote call's error; a weaker post)
+dev Txn_CommitOn_dist.wp_proof <<< ( hin : txn.txnReadonly ( txnWireOf b.model ) ||| → Γ.auth >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the theorem's hypothesis `hin` aligned against the axiom's premises: auth on (next lines)
+dev Txn_CommitOn_dist.wp_proof <<< txnModelIn ||| γR.raft.log = Γ.kv.rlog → outTokOk >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) premises: the raft names the view's, `outTokOk` (the caller adds no token of its own); `hin`'s `txnModelIn` moves to the pre's `⌜txnModelIn …⌝`
+dev Txn_CommitOn_dist.wp_proof <<< txnWireOf b.model ||| principalOf cfg >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) `outTokOk`'s principal
+dev Txn_CommitOn_dist.wp_proof <<< ) ( hsz : txnSizeOk ( txnWireOf b.model ) ) : ||| om → >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the theorem's `hsz` moves to the pre's `⌜txnSizeOk …⌝`; `outTokOk`'s metadata
+dev Txn_CommitOn_dist.wp_proof <<<  ||| userClientAt cl api eps V Γ cfg ∗ metadata.outMD ctx om ∗ srvReqLogLb γR L₀ ∗ >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the view's client `userClientAt` (in place of `kvObjAtC`, below), the metadata, the requested prefix `L₀` the caller holds
+dev Txn_CommitOn_dist.wp_proof <<< tp [ addr ] ci cd ||| txn_ptr eps ctx ctx_desc >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the builder at the endpoints and context (renamed)
+dev Txn_CommitOn_dist.wp_proof <<< metadata.outMD ci om ∗ |||  >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the metadata moved up (above)
+dev Txn_CommitOn_dist.wp_proof <<< kvObjAtC api conn [ addr ] ∗ isGrpcRpcMd addr go!"/etcdserverpb.KV/Txn" ( etcdTxnSpecOn T E ρ γr cid mid ) ∗ committedAtLeast γr c ∗ srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗ ( □ txnUpdAtOn T E ρ conn om γr ||| ⌜ txnModelIn >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) `kvObjAtC api conn [addr]`, the registration `isGrpcRpcMd … etcdTxnSpecOn`, the member's committed index, floor and auth index bound replaced by the view's client (above); `txnUpdAtOn`'s arms unfolded, from the pre's `⌜txnModelIn …⌝`
+dev Txn_CommitOn_dist.wp_proof <<< Q ∨ ||| ⌝ ∗ >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) `hin` as the pre's `⌜txnModelIn …⌝`; no persistent-or arm (below)
+dev Txn_CommitOn_dist.wp_proof <<< txnWriteOnce tp [ addr ] ∗ txnUpdAtOn T E ρ conn om γr ||| ( ⌜ txn.txnReadonly >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) no `txnWriteOnce` arm (the update is persistent, `writeAuD`); `txnUpdAtOn` unfolded at the cluster (next)
+dev Txn_CommitOn_dist.wp_proof <<<  ||| = true ∧ txn.txnSerializable ( txnWireOf b.model ) = false ⌝ ∗ □ AU < { ∃∃ ( σ : KVState ) , etcdKV Γ.kv σ } > @ ( ⊤ \ ↑srvRaftN ) \ ↑kvN , ∅ < { etcdKV Γ.kv σ ∗ ⌜ kvRoom σ ⌝ , COMM □ Q σ } > ) ∨ ( ⌜ txn.txnReadonly ( txnWireOf b.model ) = false ∧ ( txn.txnPlain ( txnWireOf b.model ) ∨ ( Γ.kv.lm = .revocable ∧ txnPlainL ( txnWireOf b.model ) ) ) ∧ txnNoZeroEnd ( txnWireOf b.model ) ∧ txnNestOk ( txnWireOf b.model ) ⌝ ∗ writeAuD Γ.kv ( principalOf cfg ) ( .txn ( txnWireOf b.model ) ) L₀ >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) `txnUpdAtOn`'s arms at the cluster: read-only linearizable (`□ AU` over the cluster's KV state), or the write arm (plain or leased at the revocable mode, `txnNoZeroEnd`, `txnNestOk`) and `writeAuD Γ.kv (principalOf cfg)`. (N5 item 1, 2026-11-28: the shape premise `kvShapeAll (irrTxn tw)` dropped, as `client_txn_on` since N1b-1; `notes/axiom-review/n5-item1.md`)
+dev Txn_CommitOn_dist.wp_proof <<<  ||| ∗ ⌜ txnSizeOk ( txnWireOf b.model ) ⌝ >>> (N1b-1, 2026-11-28: `client_txn_on` lost its `hsh` hypothesis and `etcdTxnSpecOnW` its shape conjunct, which moves the token alignment) the theorem's `hsz` as the pre's `⌜txnSizeOk …⌝`
 
 pair Client_LeaseLeases_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ClientLeaseLeasesDist.lean Client_LeaseLeases_dist.spec Spec/go_etcd_io/etcd/client/v3/lessor__Leases.lean lessor.Leases.spec
 dev Client_LeaseLeases_dist.wp_proof <<<  ||| [ π : NetProtoGS ] >>> the net extension's protocol ghost state (the address facts `etcdAddrAt`/`servedBy` are over it)

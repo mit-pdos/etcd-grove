@@ -98,15 +98,15 @@ def isAuthSteps (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMod
       {{ RET #(); (Post ∨ Pre) ∗ W ∗
           ∃ en : Bool, auth.enabledVerdict M en ∗
             auth.adminOut M hs (auth.stepOf (auth.authDisableF en)) auth.noExtra GoInterface.nil }}) ∗
-    □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString),
-      {{ auth.userAddReqIs r name ∗ auth.userAddSure r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
+    □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString) (nob : Bool),
+      {{ auth.userAddReqIs r name nob ∗ auth.userAddSure r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
           auth.authOwn M hs ∗ W ∗ Wb ∗ Wb ∗
-          srvApi.csContractA P f Pre Q Post ∗ ⌜auth.stepOk M hs (auth.stepOf (auth.userAddF name))⌝ ∗
-          auth.capNextM M hs (auth.stepOf (auth.userAddF name)) }}
+          srvApi.csContractA P f Pre Q Post ∗ ⌜auth.stepOk M hs (auth.stepOf (auth.userAddF name nob))⌝ ∗
+          auth.capNextM M hs (auth.stepOf (auth.userAddF name nob)) }}
         (App (Val #(methods ai.ty go!"UserAdd" ai.v)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthUserAddResponse resp err ∗
-          auth.adminOut M hs (auth.stepOf (auth.userAddF name)) auth.noExtra err }}) ∗
+          auth.adminOut M hs (auth.stepOf (auth.userAddF name nob)) auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString),
       {{ auth.userDeleteReqIs r name ∗ auth.authOwn M hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜∀ en : Bool, auth.stepOk M hs (auth.stepOf (auth.userDeleteF en name))⌝ ∗
@@ -116,16 +116,16 @@ def isAuthSteps (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMod
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthUserDeleteResponse resp err ∗
           ∃ en : Bool, auth.enabledVerdict M en ∗
             auth.adminOut M hs (auth.stepOf (auth.userDeleteF en name)) auth.noExtra err }}) ∗
-    □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString),
-      {{ auth.userChangePasswordReqIs r name ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
+    □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name pw hpw : GoString),
+      {{ auth.userChangePasswordReqIs r name pw hpw ∗ ⌜auth.userKeysOk M hs⌝ ∗
           auth.authOwn M hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
-          ⌜auth.stepOk M hs (auth.stepOf (auth.userChangePasswordF name))⌝ ∗
-          auth.capNextM M hs (auth.stepOf (auth.userChangePasswordF name)) }}
+          ⌜auth.stepOk M hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw)))⌝ ∗
+          auth.capNextM M hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) }}
         (App (Val #(methods ai.ty go!"UserChangePassword" ai.v)) (Val #r))
       {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthUserChangePasswordResponse resp err ∗
-          auth.adminOut M hs (auth.stepOf (auth.userChangePasswordF name))
-            (fun e => e = .noPasswordUser) err }}) ∗
+          auth.adminOut M hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw)))
+            auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString),
       {{ auth.roleAddReqIs r name ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗ auth.authOwn M hs ∗ W ∗ Wb ∗ Wb ∗
           srvApi.csContractA P f Pre Q Post ∗ ⌜auth.stepOk M hs (auth.stepOf (auth.roleAddF name))⌝ ∗
@@ -136,7 +136,7 @@ def isAuthSteps (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMod
           auth.adminOut M hs (auth.stepOf (auth.roleAddF name)) auth.noExtra err }}) ∗
     -- the auth plan's S4b (2026-10-24): the revocations and `RoleDelete`, appended
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name role : GoString),
-      {{ auth.userRevokeRoleReqIs r name role ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
+      {{ auth.userRevokeRoleReqIs r name role ∗ ⌜auth.userKeysOk M hs⌝ ∗
           auth.authOwn M hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜∀ en : Bool, auth.stepOk M hs (auth.stepOf (auth.userRevokeRoleF en name role))⌝ ∗
           (□ ∀ en : Bool, auth.capNextM M hs (auth.stepOf (auth.userRevokeRoleF en name role))) }}
@@ -146,7 +146,7 @@ def isAuthSteps (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMod
           ∃ en : Bool, auth.enabledVerdict M en ∗
             auth.adminOut M hs (auth.stepOf (auth.userRevokeRoleF en name role)) auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (role key rangeEnd : GoString),
-      {{ auth.roleRevokePermissionReqIs r role key rangeEnd ∗ ⌜role.length ≤ backend.maxKeySize⌝ ∗
+      {{ auth.roleRevokePermissionReqIs r role key rangeEnd ∗ ⌜auth.roleKeysOk M hs⌝ ∗
           auth.authOwn M hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜auth.stepOk M hs (auth.roleRevokePermissionR role key rangeEnd)⌝ ∗
           auth.capNextM M hs (auth.roleRevokePermissionR role key rangeEnd) }}
@@ -167,7 +167,7 @@ def isAuthSteps (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMod
             auth.adminOut M hs (auth.stepOf (auth.roleDeleteF en role)) auth.noExtra err }}) ∗
     -- the auth plan's S4c (2026-10-24): `UserGrantRole`, appended
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (user role : GoString),
-      {{ auth.userGrantRoleReqIs r user role ∗ ⌜user.length ≤ backend.maxKeySize⌝ ∗
+      {{ auth.userGrantRoleReqIs r user role ∗ ⌜auth.userKeysOk M hs⌝ ∗
           auth.authOwn M hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜∀ (sta : auth.AuthState) (u : auth.User), auth.histLast M hs sta →
             sta.users !! user = some u → u.length < 2 ^ 62⌝ ∗
@@ -180,7 +180,7 @@ def isAuthSteps (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMod
     -- the auth plan's S4d (2026-10-24): `RoleGrantPermission`, appended
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString)
         (w : Option auth.PermW),
-      {{ auth.roleGrantPermissionReqIs r name w ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
+      {{ auth.roleGrantPermissionReqIs r name w ∗ ⌜auth.roleKeysOk M hs⌝ ∗
           auth.authOwn M hs ∗ W ∗ Wb ∗ Wb ∗ srvApi.csContractA P f Pre Q Post ∗
           ⌜auth.stepOk M hs (auth.roleGrantPermissionR name w)⌝ ∗
           auth.capNextM M hs (auth.roleGrantPermissionR name w) }}
@@ -372,8 +372,8 @@ theorem isAuthSteps_of_authInv
     iframe
     iframe #
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨#Hr, #Hsure, %Hn, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
-    iapply (hUserAdd st R M P f T Wb hs Pre Q Post r name) $$ [Ho HW Hw1 Hw2 Hcs]
+  · iintro !> %hs %Pre %Q %Post %r %name %nob %Φ !> ⟨#Hr, #Hsure, %Hn, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+    iapply (hUserAdd st R M P f T Wb hs Pre Q Post r name nob) $$ [Ho HW Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -392,8 +392,8 @@ theorem isAuthSteps_of_authInv
     iframe
     iframe #
   isplitr
-  · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨#Hr, %Hn, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
-    iapply (hUserChangePassword st R M P f T Wb hs Pre Q Post r name) $$ [Ho HW HA Hw1 Hw2 Hcs]
+  · iintro !> %hs %Pre %Q %Post %r %name %pw %hpw %Φ !> ⟨#Hr, %Hn, Ho, ⟨HW, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
+    iapply (hUserChangePassword st R M P f T Wb hs Pre Q Post r name pw hpw) $$ [Ho HW HA Hw1 Hw2 Hcs]
     · iframe; iframe #; isplitr
       · ipureintro; exact Hn
       ipureintro; exact Hok
@@ -483,13 +483,13 @@ from the authority at `hs` and the write resource `W` (`isAuthSteps`), the respo
 if there is a response. -/
 abbrev applierV3backend.UserAdd.stepSpec : Prop :=
   ∀ (E : AEnv GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (hs : List auth.AuthState) (name : GoString),
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (hs : List auth.AuthState) (name : GoString) (nob : Bool),
     name.length ≤ backend.maxKeySize →
-    auth.stepOk E.authMode hs (auth.stepOf (auth.userAddF name)) →
+    auth.stepOk E.authMode hs (auth.stepOf (auth.userAddF name nob)) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E p ∗ backendAuthSteps E p W ∗ auth.userAddReqIs r name ∗
+        apply.backendIs E p ∗ backendAuthSteps E p W ∗ auth.userAddReqIs r name nob ∗
         auth.userAddSure r ∗ auth.authOwn E.authMode hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
-        auth.capNextM E.authMode hs (auth.stepOf (auth.userAddF name)) ∗
+        auth.capNextM E.authMode hs (auth.stepOf (auth.userAddF name nob)) ∗
         apply.applyTok E ∗
         apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserAdd")) (Val #r))
@@ -497,7 +497,7 @@ abbrev applierV3backend.UserAdd.stepSpec : Prop :=
       apply.applyTok E ∗
       apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
       applyErrIs err ∗ W ∗
-      auth.adminOut E.authMode hs (auth.stepOf (auth.userAddF name)) auth.noExtra err }}
+      auth.adminOut E.authMode hs (auth.stepOf (auth.userAddF name nob)) auth.noExtra err }}
 
 /-- **`a.UserDelete(r)` performs the model's step** (see the file header): the store's `UserDelete`
 from the authority at `hs` and the write resource `W` (`isAuthSteps`), the response's header set
@@ -525,13 +525,13 @@ from the authority at `hs` and the write resource `W` (`isAuthSteps`), the respo
 if there is a response. -/
 abbrev applierV3backend.UserChangePassword.stepSpec : Prop :=
   ∀ (E : AEnv GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
-    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (hs : List auth.AuthState) (name : GoString),
-    name.length ≤ backend.maxKeySize →
-    auth.stepOk E.authMode hs (auth.stepOf (auth.userChangePasswordF name)) →
+    (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (hs : List auth.AuthState) (name pw hpw : GoString),
+    auth.userKeysOk E.authMode hs →
+    auth.stepOk E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
-        apply.backendIs E p ∗ backendAuthSteps E p W ∗ auth.userChangePasswordReqIs r name ∗
+        apply.backendIs E p ∗ backendAuthSteps E p W ∗ auth.userChangePasswordReqIs r name pw hpw ∗
         auth.authOwn E.authMode hs ∗ W ∗ apply.bkWTFor E ∗ apply.bkWTFor E ∗
-        auth.capNextM E.authMode hs (auth.stepOf (auth.userChangePasswordF name)) ∗
+        auth.capNextM E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) ∗
         apply.applyTok E ∗
         apply.mPre E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) info log Pre Q Post }}
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserChangePassword")) (Val #r))
@@ -539,7 +539,7 @@ abbrev applierV3backend.UserChangePassword.stepSpec : Prop :=
       apply.applyTok E ∗
       apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
       applyErrIs err ∗ W ∗
-      auth.adminOut E.authMode hs (auth.stepOf (auth.userChangePasswordF name)) (fun e => e = .noPasswordUser) err }}
+      auth.adminOut E.authMode hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) auth.noExtra err }}
 
 /-- **`a.RoleAdd(r)` performs the model's step** (see the file header): the store's `RoleAdd`
 from the authority at `hs` and the write resource `W` (`isAuthSteps`), the response's header set
@@ -568,7 +568,7 @@ header): the store's `UserRevokeRole` from the authority at `hs` and the write r
 abbrev applierV3backend.UserRevokeRole.stepSpec : Prop :=
   ∀ (E : AEnv GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (hs : List auth.AuthState) (name role : GoString),
-    name.length ≤ backend.maxKeySize →
+    auth.userKeysOk E.authMode hs →
     (∀ en : Bool, auth.stepOk E.authMode hs (auth.stepOf (auth.userRevokeRoleF en name role))) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.backendIs E p ∗ backendAuthSteps E p W ∗ auth.userRevokeRoleReqIs r name role ∗
@@ -588,7 +588,7 @@ abbrev applierV3backend.UserRevokeRole.stepSpec : Prop :=
 abbrev applierV3backend.UserGrantRole.stepSpec : Prop :=
   ∀ (E : AEnv GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (hs : List auth.AuthState) (user role : GoString),
-    user.length ≤ backend.maxKeySize →
+    auth.userKeysOk E.authMode hs →
     (∀ (sta : auth.AuthState) (u : auth.User), auth.histLast E.authMode hs sta →
       sta.users !! user = some u → u.length < 2 ^ 62) →
     auth.stepOk E.authMode hs (auth.userGrantRoleR user role) →
@@ -610,7 +610,7 @@ abbrev applierV3backend.RoleGrantPermission.stepSpec : Prop :=
   ∀ (E : AEnv GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (hs : List auth.AuthState) (name : GoString)
     (w : Option auth.PermW),
-    name.length ≤ backend.maxKeySize →
+    auth.roleKeysOk E.authMode hs →
     auth.stepOk E.authMode hs (auth.roleGrantPermissionR name w) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.backendIs E p ∗ backendAuthSteps E p W ∗ auth.roleGrantPermissionReqIs r name w ∗
@@ -630,7 +630,7 @@ abbrev applierV3backend.RoleRevokePermission.stepSpec : Prop :=
   ∀ (E : AEnv GF) (W : IProp GF) (p r : Loc) (log : mvcc.Log) (Pre Q Post : IProp GF)
     (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (hs : List auth.AuthState)
     (role key rangeEnd : GoString),
-    role.length ≤ backend.maxKeySize →
+    auth.roleKeysOk E.authMode hs →
     auth.stepOk E.authMode hs (auth.roleRevokePermissionR role key rangeEnd) →
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
         apply.backendIs E p ∗ backendAuthSteps E p W ∗ auth.roleRevokePermissionReqIs r role key rangeEnd ∗
@@ -718,7 +718,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions]
 theorem applierV3backend.UserAdd.wp_step
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserAdd.stepSpec (GF := GF) (hG := hG) := by
-  intro E W p r log Pre Q Post info hs name hn hok
+  intro E W p r log Pre Q Post info hs name nob hn hok
   wp_start as ⟨#Hb, #Hs, #Hr, #Hsure, Ho, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -730,7 +730,7 @@ theorem applierV3backend.UserAdd.wp_step
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post %r %name [$Ho $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %r %name %nob [$Ho $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
   · iframe Hcap; iframe Hr Hsure; isplitr
     · ipureintro; exact hn
     ipureintro; exact hok
@@ -796,7 +796,7 @@ theorem applierV3backend.UserDelete.wp_step
 theorem applierV3backend.UserChangePassword.wp_step
     (hHdr : apply.applierV3backend.newHeader.spec (GF := GF) (hG := hG)) :
     applierV3backend.UserChangePassword.stepSpec (GF := GF) (hG := hG) := by
-  intro E W p r log Pre Q Post info hs name hn hok
+  intro E W p r log Pre Q Post info hs name pw hpw hn hok
   wp_start as ⟨#Hb, #Hs, #Hr, Ho, HW, Hw1, Hw2, #Hcap, Htt, Hpre⟩
   icases apply.mPre_split $$ Hpre with ⟨%cr, %B, Hsw, Hres, Hcs, Hkv⟩
   ihave #Hs' := Hs
@@ -808,7 +808,7 @@ theorem applierV3backend.UserChangePassword.wp_step
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post %r %name [$Ho $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post %r %name %pw %hpw [$Ho $HW $Hw1 $Hw2 $Hcs] as %resp %err ⟨HPP, HW, #HeI, Hresp, Hout⟩
   · iframe Hcap; iframe Hr; isplitr
     · ipureintro; exact hn
     ipureintro; exact hok

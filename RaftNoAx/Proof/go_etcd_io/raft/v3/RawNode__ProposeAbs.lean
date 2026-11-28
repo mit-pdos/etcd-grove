@@ -127,7 +127,7 @@ local macro "prop_tail" : tactic => `(tactic| (
         ProposeEnd cf id (toPState s)
           (absMsg .propose ({ (zero_val MessageM) with Type' := W32 2, From' := id } : MessageM)
             [propEntryM data] []) (toPState s') ∧ LogGrow s.logst s'.logst ∧ BkStep s s' := fun md h =>
-      ⟨proposeEnd_of_stepEnd (Hlift md h).1.fn rfl rfl (noSnapSent_of_noSnapL (Hx md h).2) (Hx md h).1,
+      ⟨proposeEnd_of_stepEnd (Hlift md h).1.fn rfl rfl (.inr rfl) (noSnapSent_of_noSnapL (Hx md h).2) (Hx md h).1,
         logGrow_of_stepEnd_prop rfl rfl (Hx md h).1,
         bk_of_stepEnd_prop rfl rfl hnc (Hx md h).1⟩
     icases ownRaftPhysC_sdr cf rnv.raft' id s' $$ Hphys with ⟨#Hsd1, Hphys⟩
@@ -292,7 +292,7 @@ theorem RawNode.Propose.wp_absProof
       (by msg_ne) (by msg_ne)
       (by msg_ne) (by msg_ne)
       (by msg_ne)
-      (fun _ => ⟨rfl, .inr rfl⟩) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
+      (fun _ => rfl) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
       (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne)) (fun h => absurd h (by msg_ne))
       (by tr_none) (Hlift md0 hmd0).2 $$ [$Hphys $Hghost $Hlc1 Hm Htk Hcr]
@@ -321,7 +321,7 @@ theorem RawNode.Propose.wp_absProof
       (by msg_ne) (by msg_ne)
       (by msg_ne) (by msg_ne)
       (by msg_ne)
-      (fun _ => ⟨rfl, .inr rfl⟩) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
+      (fun _ => rfl) (by msg_ne) (by msg_ne) (by msg_ne) (by msg_ne)
       (RestMsgOk.of_ne ⟨by msg_ne, by msg_ne, by msg_ne, by msg_ne, by msg_ne⟩) Hwf
       (GMode.Pre.of_facts Hpf (by msg_ne) (by msg_ne)) (fun h => absurd h (by msg_ne))
       (by tr_none) $$ [$Hphys $Hghost $Hlc1 Hm Htk Hcr]

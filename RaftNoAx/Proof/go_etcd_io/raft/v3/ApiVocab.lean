@@ -84,7 +84,9 @@ it queues** (from D22 S-a to S-c: in both modes), beyond its protocol abstractio
 carries it to the receiver): a type of
 `sentTypes`, a nonzero sender, unstamped (`Term = 0`) exactly when a forwarded proposal or
 read-index request, and from a node other than its destination unless it is a read-index request
-(forwarded, it keeps its requester), a vote or pre-vote response, or an accepting `MsgAppResp`
+or (2026-11-28, #44) a proposal (forwarded, each keeps its requester: a node `X` that forwarded a
+proposal to a stale leader `F` may since lead, and `F`, now its follower, forwards it on to `X` with
+`From = X`), a vote or pre-vote response, or an accepting `MsgAppResp`
 (the self-addressed responses `acceptReady` steps). What a receiver's `NetMsgOk` needs of a
 message addressed to it (`NetMsgOk.of_sent`, `InvRawnode.lean`). (2026-10-22, D38a) And a `MsgApp`
 of raft's shape (`AppShape`), what rafthttp's msgappv2 codec needs to carry it whole; and no
@@ -94,7 +96,9 @@ def SentMsgOk (st : MsgSt) : Prop :=
   st.msg.Type' ∈ sentTypes ∧ st.msg.From' ≠ W64 0 ∧
   (st.msg.Type' = MsgProp ∨ st.msg.Type' = MsgReadIndex → st.msg.Term' = W64 0) ∧
   (¬ (st.msg.Type' = MsgProp ∨ st.msg.Type' = MsgReadIndex) → st.msg.Term' ≠ W64 0) ∧
-  (st.msg.Type' ≠ MsgReadIndex → st.msg.Type' ≠ MsgVoteResp → st.msg.Type' ≠ MsgPreVoteResp →
+  -- (2026-11-28, #44) a forwarded proposal exempt too, as a read-index request
+  (st.msg.Type' ≠ MsgReadIndex → st.msg.Type' ≠ MsgProp → st.msg.Type' ≠ MsgVoteResp →
+     st.msg.Type' ≠ MsgPreVoteResp →
      (st.msg.Type' = MsgAppResp → st.msg.Reject' = true) → st.msg.From' ≠ st.msg.To') ∧
   (st.msg.Type' = MsgApp → AppShape st) ∧
   st.resps = []
@@ -116,8 +120,8 @@ def sentShapeTypes : List w32 := sentTypes ++ [MsgTimeoutNow, MsgTransferLeader]
 (`SentMsgOk` without the no-transfer mode): a type of `sentShapeTypes`, a nonzero sender, unstamped
 (`Term = 0`) for a forwarded proposal or read-index request, stamped (`Term ≠ 0`) for every type but
 those and a forwarded `MsgTransferLeader` (no term or the forwarder's: `send` stamps the follower's,
-which may be `0`), from a node other than its destination unless it is a read-index request, a vote
-or pre-vote response, an accepting `MsgAppResp` or a transfer request (its `From` is the transferee,
+which may be `0`), from a node other than its destination unless it is a read-index request or (2026-11-28, #44) a
+proposal (forwarded on, each keeps its requester, possibly the destination), a vote or pre-vote response, an accepting `MsgAppResp` or a transfer request (its `From` is the transferee,
 possibly the leader it is forwarded to); a `MsgApp` of raft's shape; the transfer messages and
 (raft-entsize [r3c], 2026-11-09) a `MsgSnap` with no entries and no context; no responses. (The frozen design's `MsgSnap` index bound below `2^61` is not
 here yet: `stepIn_intro` keeps it as a premise; `notes/raft-unified-plan.md`, "Spec changes during
@@ -131,8 +135,9 @@ def SentMsgShape (st : MsgSt) : Prop :=
     (st.msg.Type' = MsgTimeoutNow ∨ st.msg.Type' = MsgTransferLeader → st.msg.Index' = W64 0 ∧ st.msg.LogTerm' = W64 0 ∧ st.msg.Commit' = W64 0 ∧ st.msg.Reject' = false)) ∧
   (¬ (st.msg.Type' = MsgProp ∨ st.msg.Type' = MsgReadIndex ∨ st.msg.Type' = MsgTransferLeader) →
      st.msg.Term' ≠ W64 0) ∧
-  (st.msg.Type' ≠ MsgReadIndex → st.msg.Type' ≠ MsgVoteResp → st.msg.Type' ≠ MsgPreVoteResp →
-     st.msg.Type' ≠ MsgTransferLeader →
+  -- (2026-11-28, #44) a forwarded proposal exempt too, as a read-index request
+  (st.msg.Type' ≠ MsgReadIndex → st.msg.Type' ≠ MsgProp → st.msg.Type' ≠ MsgVoteResp →
+     st.msg.Type' ≠ MsgPreVoteResp → st.msg.Type' ≠ MsgTransferLeader →
      (st.msg.Type' = MsgAppResp → st.msg.Reject' = true) → st.msg.From' ≠ st.msg.To') ∧
   (st.msg.Type' = MsgApp → AppShape st) ∧
   (st.msg.Type' = MsgTimeoutNow ∨ st.msg.Type' = MsgTransferLeader ∨ st.msg.Type' = MsgSnap →
@@ -147,7 +152,7 @@ theorem SentMsgShape.ok {st : MsgSt} (H : SentMsgShape st) (hd : mtypeOf st.msg.
   have Hnt : st.msg.Type' ≠ MsgTimeoutNow := fun h => hd (by rw [h]; rfl)
   have Hnl : st.msg.Type' ≠ MsgTransferLeader := fun h => hd (by rw [h]; rfl)
   refine ⟨?_, Hf, H0.1, fun h => H1 (fun h' => h (h'.imp_right (·.resolve_right Hnl))),
-    fun a b c d => Hft a b c Hnl d, Hsh, Hrs⟩
+    fun a p b c d => Hft a p b c Hnl d, Hsh, Hrs⟩
   simp only [sentShapeTypes, List.mem_append, List.mem_cons, List.not_mem_nil, _root_.or_false]
     at Hty
   rcases Hty with h | h | h

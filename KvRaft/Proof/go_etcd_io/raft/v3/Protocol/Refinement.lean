@@ -1735,7 +1735,8 @@ theorem ownRaftGhost_step_prop_forward (γ : RaftNames) (id : w64) (s : PState) 
     ⊢ isMessage (GF := GF) γ m -∗ msgTks γ m -∗ ownRaftGhost γ id s md ==∗
       ownRaftGhost γ id
         (psendMsgs s
-           [Msg.mkV .propose id s.lead (W64 0) m.reject
+           -- (2026-11-28, #44; until then from `id`) from the proposer, `id` if unset (`send`)
+           [Msg.mkV .propose (if m.src = W64 0 then id else m.src) s.lead (W64 0) m.reject
               m.index m.logterm m.commit m.rejecthint
               m.entries [] m.ctx]) md := by
   iintro #Hm Htk Hown
@@ -5631,6 +5632,37 @@ theorem ownRaftGhost_lastRec (γ : RaftNames) (id : w64) (s : PState) :
     have Hxi := Hwl _ _ Hx
     unfold plogLastIndexZ at Hr
     icases logRecs_elem γ s.base s.log (s.log.length - 1) x Hx (by omega) $$ Hrecs
+      with ⟨%pt, -, #Hx⟩
+    iright; iexists x
+    isplitl
+    · unfold isEntry; iexists pt; iexact Hx
+    ipureintro; rw [Hxi]; push_cast; omega
+
+/-- A node's durable state's last index is `0` or has a record (2026-11-27, for `raftState_lastFits`):
+`ownRaftGhost_lastRec`'s argument over the durable state's persistent facts (`durPers`): the last entry's
+record (`logRecs`), or the base's (`baseOk`: index `0`, or an `isSnapMeta` record). -/
+theorem durPers_lastRec (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) :
+    ⊢ durPers (GF := GF) γ id S E -∗ lastRec γ (plogLastIndexZ S.base S.ents) := by
+  iintro Hd
+  iunfold durPers at Hd
+  icases Hd with ⟨%kd, %fp, %hf, #Hrecs, #Hbase, -⟩
+  obtain ⟨-, -, -, -, -, Hwl, -⟩ := hf
+  have Hr := PlogWf_range _ _ Hwl
+  unfold lastRec plogLastIndexZ
+  by_cases Hnil : S.ents = []
+  · rw [Hnil]
+    iunfold baseOk at Hbase
+    icases Hbase with (%H0 | #Hsm)
+    · ileft; ipureintro; simp [H0]
+    · iunfold isSnapMeta at Hsm
+      icases Hsm with ⟨%e, #He, %Hte⟩
+      iright; iexists e; iframe He; ipureintro; rw [Hte.2]; simp
+  · have Hlen : 0 < S.ents.length := List.length_pos_iff.mpr Hnil
+    obtain ⟨x, Hx⟩ : ∃ x, S.ents[S.ents.length - 1]? = some x :=
+      ⟨_, List.getElem?_eq_getElem (by omega)⟩
+    have Hxi := Hwl _ _ Hx
+    unfold plogLastIndexZ at Hr
+    icases logRecs_elem γ S.base S.ents (S.ents.length - 1) x Hx (by omega) $$ Hrecs
       with ⟨%pt, -, #Hx⟩
     iright; iexists x
     isplitl

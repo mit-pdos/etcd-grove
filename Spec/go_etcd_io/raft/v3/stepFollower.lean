@@ -13,7 +13,7 @@ switch over `m.Type` with arms for `MsgProp`, `MsgApp`, `MsgHeartbeat`, `MsgSnap
   unchanged. Otherwise `r.disableProposalForwarding` is read -- `false`, by
   `ownRaftPhys`'s `HpropForward` scope conjunct, so the second drop is dead -- then
   `m.To = r.lead; r.send(m)`: `SendOk`'s `MsgProp` clause (e) -- `Term` stays `0`,
-  `From` is stamped `id` -- so the outbox grows by `absMsgFrom .propose (m with To :=
+  `From` is stamped `id` if unset (else kept, 2026-11-28, #44) -- so the outbox grows by `absMsgFrom .propose (m with To :=
   lead) id 0 ents`, which is `propForward` below and `Step.propForward`'s message.
   (Until 2026-10-02 the forwarding arm was deferred behind a premise `lead = 0`.)
 - `MsgApp`: `r.electionElapsed = 0` (not tracked), `r.lead = m.From`, then
@@ -70,14 +70,14 @@ open Iris Iris.BI go_etcd_io.raft.v3
 section results
 variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 
-/-- The forwarded proposal as `send` queues it: `m` with `To := lead`, `From := id`
-(stamped; `m.From = 0`), `Term = 0` (not stamped for `MsgProp`), the rest `m`'s. Field
-for field what `Step.propForward` sends (`Msg.mk .propose id s.lead (W64 0) m.reject
-m.index m.logterm m.commit m.rejecthint m.entries`). -/
+/-- The forwarded proposal as `send` queues it: `m` with `To := lead`, `From` stamped `id` if
+unset (2026-11-28, #44: a proposal forwarded over the network keeps its proposer, as a read-index
+request does; until then always `id`, the premise `From = 0 ∨ From = id`), `Term = 0` (not stamped
+for `MsgProp`), the rest `m`'s. Field for field what `Step.propForward` sends. -/
 def propForward (id lead : w64) (m : MessageM) (ents : List EntryM)
     (cl : List w8 := []) : Msg :=
-  Msg.mkV .propose id lead (W64 0) m.Reject' m.Index' m.LogTerm' m.Commit' m.RejectHint'
-    ents [] cl
+  Msg.mkV .propose (if m.From' = W64 0 then id else m.From') lead (W64 0) m.Reject' m.Index'
+    m.LogTerm' m.Commit' m.RejectHint' ents [] cl
 
 /-- A read-index request forwarded to the leader `lead` (2026-10-12): `From` stamped if unset
 (a twice-forwarded request keeps its requester), `Term` left at `0`. -/
@@ -137,10 +137,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- Premises, by type:
-- `MsgProp`: `From` unset or `id` (since 2026-10-06: `RawNode.Propose` stamps `From:
-  r.id`) and `Term = 0` (a local proposal; `send` takes the first and its `MsgProp`
-  clause the second) and `lead ≠ id` (`send`'s self-addressed `Panicf`) -- for the
-  forwarding arm;
+- `MsgProp`: `Term = 0` (`send`'s `MsgProp` clause) and `lead ≠ id` (`send`'s self-addressed
+  `Panicf`) -- for the forwarding arm; any `From` (2026-11-28, #44; from 2026-10-06 `From` unset
+  or `id`, until then unset): `send` stamps an unset one and keeps any other;
 - `MsgApp`: `handleAppendEntries`'s premises, at `s` (`lead` does not enter them),
   `m.From ≠ id` among them since 2026-10-10 (and `handleSnapshot`'s for a `MsgSnap`);
 - `MsgHeartbeat`: `handleHeartbeat`'s two -- `m.Commit` within the log (`commitTo`'s
@@ -188,8 +187,8 @@ abbrev stepFollower.spec : Prop :=
   (m.Type' = MsgReadIndex → m.Term' = W64 0 ∧ s.lead ≠ id) →
   -- (2026-10-29, stage U7) a replication message at a term past `0`, the handlers' replies' (`SentMsgShape`)
   (m.Type' = MsgApp ∨ m.Type' = MsgHeartbeat ∨ m.Type' = MsgSnap → s.term ≠ W64 0) →
+  -- (2026-11-28, #44; until then also `m.From' = W64 0 ∨ m.From' = id`)
   (m.Type' = MsgProp →
-     (m.From' = W64 0 ∨ m.From' = id) ∧
      m.Term' = W64 0 ∧
      s.lead ≠ id) →
   (m.Type' = MsgApp →

@@ -20,12 +20,13 @@ without the configuration gets git's normal merge).
                                          add or remove text above it); if one version has no such
                                          line, or more than one, the whole file is merged by git
                                          merge-file and the driver reports a conflict (exit 1).
-  merge-status.py history %O %A %B %P    status-history.md, append-only: the base, with the lines
-                                         each side inserted (ours, then theirs' not inserted by ours
-                                         too; a side that only moved lines or dropped duplicate
-                                         copies: theirs' extra lines appended), plus the entries the
-                                         STATUS merge evicts; exits 1 (git merge-file's result) if a
-                                         side dropped the last copy of a line or edited one.
+  merge-status.py history %O %A %B %P    status-history.md, append-only: one side's text whole (lean's
+                                         side: theirs when merging lean into a branch, else ours;
+                                         `lean_side`), then the lines the other side added beyond the
+                                         base that it lacks, in that side's order, then the entries the
+                                         STATUS merge evicts: a diff against lean only adds lines, at
+                                         the end; exits 1 (git merge-file's result) if a side dropped
+                                         the last copy of a line or edited one.
   merge-status.py --selftest             replays this week's real merges of the two files and some
                                          synthetic cases.
 
@@ -189,49 +190,64 @@ def merge_commits():
 # ---------------------------------------------------------------- the two merges
 
 
-def merge_history(o, a, b):
-    """Append-only union: (text, clean). Lines a side inserted go in at their place (ours first,
-    then theirs' not inserted by ours too); if a side moved lines or dropped a duplicate copy (every
-    base line still there, in another order), theirs' lines that ours lacks (as a multiset) are
-    appended at the end. A side that dropped the last copy of a base line, or edited one, conflicts
-    (git merge-file's result)."""
+def added_lines(o, x):
+    """The lines x added beyond the base o, in x's order: x's tail if x extends o; the inserted lines
+    (in place order) if x only inserted; else (x moved lines or dropped duplicate copies) x's lines
+    beyond o as a multiset, their last occurrences."""
     import difflib
     from collections import Counter
-    o, a, b = terminate(o), terminate(a), terminate(b)
-    if a.startswith(o) and b.startswith(o):
-        ta, tb = a[len(o):].splitlines(True), b[len(o):].splitlines(True)
-        added = {l for l in ta if l.strip()}
-        return terminate(o + "".join(ta) + "".join(l for l in tb if not (l.strip() and l in added))), True
-    ol, al, bl = o.splitlines(True), a.splitlines(True), b.splitlines(True)
-    if any(not set(ol) <= set(side) for side in (al, bl)):
-        return merge_file(o, a, b)[0], False
-    ins = []
-    for side in (al, bl):
-        hunks = {}
-        for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ol, side, autojunk=False).get_opcodes():
-            if tag == "equal":
-                continue
-            if tag != "insert":
-                hunks = None
-                break
-            hunks.setdefault(i1, []).extend(side[j1:j2])
-        ins.append(hunks)
-    if None in ins:
-        extra = Counter(bl) - Counter(al)
-        tail = []
-        for l in reversed(bl):  # the last occurrences: the lines theirs appended
-            if extra[l] > 0:
-                extra[l] -= 1
-                tail.append(l)
-        return terminate(a) + "".join(reversed(tail)), True
-    ours_added = {l for ls in ins[0].values() for l in ls if l.strip()}
+    if x.startswith(o):
+        return x[len(o):].splitlines(True)
+    ol, xl = o.splitlines(True), x.splitlines(True)
     out = []
-    for i in range(len(ol) + 1):
-        out.extend(ins[0].get(i, []))
-        out.extend(l for l in ins[1].get(i, []) if not (l.strip() and l in ours_added))
-        if i < len(ol):
-            out.append(ol[i])
-    return terminate("".join(out)), True
+    for tag, i1, i2, j1, j2 in difflib.SequenceMatcher(None, ol, xl, autojunk=False).get_opcodes():
+        if tag == "equal":
+            continue
+        if tag != "insert":
+            break
+        out.extend(xl[j1:j2])
+    else:
+        return out
+    extra = Counter(xl) - Counter(ol)
+    tail = []
+    for l in reversed(xl):  # the last occurrences: the lines x appended
+        if extra[l] > 0:
+            extra[l] -= 1
+            tail.append(l)
+    return list(reversed(tail))
+
+
+def merge_history(o, a, b, keep="ours"):
+    """Append-only union: (text, clean). The kept side's text (keep: "ours" or "theirs") whole, then
+    the lines the other side added beyond the base (added_lines) that the kept side did not add too,
+    in the other side's order: so `git diff <kept side> <result>` only adds lines, at the end. (Until
+    2026-11-28 ours was always kept, with the lines both sides inserted interleaved; merging lean into
+    a branch whose history order differed from lean's then reordered lean's lines, which the land queue
+    refuses as deletions: `driver` keeps the side that is lean's, `lean_side`.) A side that dropped
+    the last copy of a base line, or edited one, conflicts (git merge-file's result)."""
+    o, a, b = terminate(o), terminate(a), terminate(b)
+    if any(not set(o.splitlines(True)) <= set(side.splitlines(True)) for side in (a, b)):
+        return merge_file(o, a, b)[0], False
+    k, x = (a, b) if keep == "ours" else (b, a)
+    kept = {l for l in added_lines(o, k) if l.strip()}
+    return terminate(k) + "".join(l for l in added_lines(o, x) if not (l.strip() and l in kept)), True
+
+
+LEAN_REFS = ("refs/remotes/origin/lean", "refs/heads/lean")
+
+
+def lean_side(ours, theirs):
+    """Which side of a merge of commits ours and theirs the history merge keeps whole: "theirs" if
+    theirs is lean's (an ancestor of, or equal to, origin/lean or lean) and ours is not (a branch
+    merging lean in, or the land queue's batch merging lean again before landing), else "ours" (the
+    queue merging a branch into its batch, made from lean; a rebase onto lean). So the result extends
+    lean's text in either direction, and `git diff lean...BRANCH -- notes/status-history.md` only adds
+    lines. Both sides lean's (lean and origin/lean diverged): ours."""
+    refs = [r for r in LEAN_REFS if git("rev-parse", "--verify", "-q", r, check=False).returncode == 0]
+
+    def is_lean(c):
+        return any(git("merge-base", "--is-ancestor", c, r, check=False).returncode == 0 for r in refs)
+    return "theirs" if is_lean(theirs) and not is_lean(ours) else "ours"
 
 
 def terminate(text):
@@ -255,7 +271,7 @@ def status_entries(o, a, b, history_text):
     return merge_entries(*(entries_of(v[i]) for v, i in zip(vs, idx)), history_text.splitlines())
 
 
-def plan(st, hi):
+def plan(st, hi, keep="ours"):
     """What the merge of the commits with STATUS texts st and history texts hi (base, ours, theirs
     each) does: a dict with
       history  the history the merge commits (git's trivial result, or the history driver's, which
@@ -266,11 +282,12 @@ def plan(st, hi):
       lost     the base entries a side dropped that no history has;
       where    where the evicted and lost entries go: "history" (the history driver appended
                them), "line" (no history driver runs: the evicted kept on the line; the lost ones
-               are left out, as the side that dropped them did)."""
+               are left out, as the side that dropped them did).
+    keep: the side whose history the history merge keeps whole (merge_history)."""
     ho, ha, hb = hi
     driver = not (ha == hb or ho == hb or ho == ha)
     if driver:
-        h, hclean = merge_history(ho, ha, hb)
+        h, hclean = merge_history(ho, ha, hb, keep)
     else:
         h, hclean = (hb if ho == ha and ha != hb else ha), True
     es, lost = status_entries(*st, h) if st is not None else (None, [])
@@ -324,25 +341,26 @@ def driver(mode, po, pa, pb, path):
     o, a, b = read(po), read(pa), read(pb)
     commits = merge_commits()
     other = HISTORY_PATH if mode == "status" else STATUS_PATH
-    triple = None
+    triple, keep = None, "ours"
     if commits is not None:
         ours, theirs, base = commits
+        keep = lean_side(ours, theirs)
         if [show(base, path), show(ours, path), show(theirs, path)] == [o, a, b]:
             triple = [show(base, other), show(ours, other), show(theirs, other)]
             if None in triple:
                 triple = None
     if mode == "history":
         if triple is not None:
-            p = plan(triple, (o, a, b))
+            p = plan(triple, (o, a, b), keep)
             out, ok = p["history"], p["hclean"]
         else:
-            out, ok = merge_history(o, a, b)
+            out, ok = merge_history(o, a, b, keep)
         if not ok:
             warn(f"{path}: a side deleted or edited lines (it is append-only); merged by git merge-file")
         write(pa, out)
         return 0 if ok else 1
     if triple is not None:
-        p = plan((o, a, b), triple)
+        p = plan((o, a, b), triple, keep)
     else:  # no commits (rebase, cherry-pick): ours' history, from the working tree
         try:
             hist = read(HISTORY_PATH)
@@ -543,6 +561,110 @@ def synthetic():
     t, c = merge_history("a\nb\nc\n", "b\na\nc\nX\n", "a\nb\nc\nX\nY\n")
     if not c or t != "b\na\nc\nX\nY\n":
         fails.append(f"history move: {t!r}")
+    # lean's side kept whole (theirs, when a branch merges lean in), whatever order the other side has
+    t, c = merge_history("a\nb\n", "a\nb\nF\n", "a\nb\nL1\nL2\n", "theirs")
+    if not c or t != "a\nb\nL1\nL2\nF\n":
+        fails.append(f"history, theirs kept, both appended: {t!r}")
+    t, c = merge_history("a\nb\nc\n", "a\nb\nc\nF\n", "b\na\nc\nL\n", "theirs")
+    if not c or t != "b\na\nc\nL\nF\n":
+        fails.append(f"history, theirs kept, theirs moved lines: {t!r}")
+    t, c = merge_history("a\nb\nc\n", "b\na\nc\nF\nX\n", "a\nb\nc\nX\nL\n", "theirs")
+    if not c or t != "a\nb\nc\nX\nL\nF\n":
+        fails.append(f"history, theirs kept, ours moved lines: {t!r}")
+    t, c = merge_history("a\nb\n", "a\nb\n- e\n\n## S\ns\n", "a\nb\n- e\n\n## T\nt\n", "theirs")
+    if not c or t != "a\nb\n- e\n\n## T\nt\n\n## S\ns\n":
+        fails.append(f"history, theirs kept, an entry both moved and sections: {t!r}")
+    return fails
+
+
+def gitrepo_cases(script=None):
+    """Real `git merge`s in a scratch repository with the history driver configured (script: the
+    driver to run, default this file): a branch and lean each append to status-history.md (lean also
+    reorders lines, as merges before 2026-11-28 left it), merged in both directions (the branch
+    merging lean in; the land queue's batch, made from lean, merging the branch, then lean again).
+    Each result must be lean's text followed by the other side's new lines: a list of problems."""
+    script = os.path.abspath(script or __file__)
+    fails = []
+    with tempfile.TemporaryDirectory(prefix="merge-status-repo.") as d:
+        gcfg = os.path.join(d, "gitconfig")
+        open(gcfg, "w").close()
+        env = dict(os.environ, GIT_CONFIG_GLOBAL=gcfg, GIT_CONFIG_NOSYSTEM="1")
+        env = {k: v for k, v in env.items() if not k.startswith("GITHEAD_") and not k.startswith("GIT_DIR")
+               and k not in ("GIT_WORK_TREE", "GIT_INDEX_FILE")}
+        repo = os.path.join(d, "r")
+        os.mkdir(repo)
+        hp = os.path.join(repo, HISTORY_PATH)
+
+        def g(*args):
+            r = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, env=env)
+            return r.returncode, r.stdout
+
+        def put(lines, msg):
+            with open(hp, "w") as f:
+                f.write("".join(l + "\n" for l in lines))
+            g("add", "-A")
+            g("commit", "-q", "-m", msg)
+
+        def lines_at(rev):
+            return g("show", f"{rev}:{HISTORY_PATH}")[1].splitlines()
+
+        def check(name, keep_ref, other_new):
+            want = lines_at(keep_ref) + other_new
+            got = lines_at("HEAD")
+            dels = [l.split("\t")[1] for l in g("diff", "--numstat", keep_ref, "HEAD", "--", HISTORY_PATH)[1]
+                    .splitlines()]
+            if got != want or any(x != "0" for x in dels):
+                fails.append(f"git merge, {name}: {keep_ref}'s text plus {other_new} wanted, got {got}"
+                             f" (deleted vs {keep_ref}: {dels})")
+
+        g("init", "-q", "-b", "lean")
+        for k, v in (("user.name", "t"), ("user.email", "t@t"), ("merge.etcd-history.driver",
+                     f"python3 {script} history %O %A %B %P")):
+            g("config", k, v)
+        os.makedirs(os.path.dirname(hp))
+        with open(os.path.join(repo, ".gitattributes"), "w") as f:
+            f.write(f"{HISTORY_PATH} merge=etcd-history\n")
+        base = ["# History", "", "- b1", "- b2", "- b3", "- b4"]
+        put(base, "base")
+        g("checkout", "-q", "-b", "feat")
+        put(base + ["- f1"], "feat: f1")
+        g("checkout", "-q", "lean")
+        put(base + ["- l1", "- l2"], "lean: l1 l2")
+        # 1. both appended: the branch merges lean (ours the branch, theirs lean)
+        g("checkout", "-q", "feat")
+        rc, _ = g("merge", "-q", "--no-edit", "lean")
+        if rc:
+            fails.append("git merge, both appended: conflict")
+        check("both appended, lean into the branch", "lean", ["- f1"])
+        # 2. lean moves on (reordered, as a merge before the fix left it, and appended); the branch
+        # appends; the branch merges lean again
+        g("checkout", "-q", "lean")
+        put(base[:2] + ["- b2", "- b1"] + base[4:] + ["- l1", "- l2", "- l3"], "lean: reorder, l3")
+        g("checkout", "-q", "feat")
+        put(lines_at("HEAD") + ["- f2"], "feat: f2")
+        rc, _ = g("merge", "-q", "--no-edit", "lean")
+        if rc:
+            fails.append("git merge, lean reordered: conflict")
+        check("lean reordered, lean into the branch", "lean", ["- f1", "- f2"])
+        # 3. the queue: lean moves on; the branch appends; a batch made from lean merges the branch
+        g("checkout", "-q", "lean")
+        put(lines_at("HEAD") + ["- l4"], "lean: l4")
+        g("checkout", "-q", "feat")
+        put(lines_at("HEAD") + ["- f3"], "feat: f3")
+        g("checkout", "-q", "-b", "batch", "lean")
+        rc, _ = g("merge", "-q", "--no-edit", "feat")
+        if rc:
+            fails.append("git merge, the batch merging the branch: conflict")
+        check("the batch (lean) merging the branch", "lean", ["- f1", "- f2", "- f3"])
+        # 4. lean moves while the batch is gated (reordered again); the batch merges lean
+        g("checkout", "-q", "lean")
+        lean4 = lines_at("HEAD")
+        put(lean4[:2] + [lean4[3], lean4[2]] + lean4[4:] + ["- l5"], "lean: reorder, l5")
+        g("checkout", "-q", "batch")
+        rc, _ = g("merge", "-q", "--no-edit", "lean")
+        if rc:
+            fails.append("git merge, lean into the batch: conflict")
+        check("lean into the batch", "lean", ["- f1", "- f2", "- f3"])
     return fails
 
 
@@ -551,6 +673,11 @@ def selftest():
     print(f"merge-status selftest: synthetic cases: {'ok' if not fails else 'FAILED'}")
     for f in fails:
         print("  " + f)
+    gf = gitrepo_cases()
+    print(f"merge-status selftest: git merges in a scratch repository: {'ok' if not gf else 'FAILED'}")
+    for f in gf:
+        print("  " + f)
+    fails += gf
     refs = [b for b in REPLAY_BRANCHES if git("rev-parse", "--verify", "-q", b, check=False).returncode == 0]
     ms = git("log", "--merges", "--format=%H", f"--since={REPLAY_SINCE}", f"--until={REPLAY_UNTIL}",
              *(refs or ["HEAD"]), "--", STATUS_PATH).stdout.split()
