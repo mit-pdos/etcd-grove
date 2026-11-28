@@ -27,14 +27,13 @@ section writeP3
 variable [GooseExts]
 
 set_option maxHeartbeats 4000000 in
-/-- **A `-parallel` leader's write**, given that a write storing nothing has no self-acknowledgement
-waiting (`hq0`). -/
+/-- **A `-parallel` leader's write** (a write storing nothing has no self-acknowledgement waiting:
+`ParWriteOk`, `WrCtx.hqs0`). -/
 theorem writeP_step {msk : SimMask} (_hmsk : msk ≤ mskB2) {R : RunCfg} {dec : CCDec} {S : State}
     {V : Fin R.N → NodeView} {net : List Msg} {xnet : List XMsg} {evs : List Event} {G : RaftFacts}
     {n : Fin R.N} {m : MemRec} {rest : List MemRec}
     (hpre : SimPreD R dec S V net xnet evs G) (hbat : R.drv.batch = false) (ha : R.md.async = false)
-    (hpar : R.drv.parallel = true) (hm : (V n).mems = m :: rest)
-    (hq0 : m.ents = [] → (V n).qs = []) :
+    (hpar : R.drv.parallel = true) (hm : (V n).mems = m :: rest) :
     SimStepD R dec evs G (evWrite (nodeId n) m.term m.vote m.commit m.ents m.snap)
       (setV V n { V n with dur := (V n).dur.write m, undo := some (V n).dur, made := false,
                            mems := rest, jobs := markHead (V n).jobs }) net xnet := by
@@ -42,6 +41,7 @@ theorem writeP_step {msk : SimMask} (_hmsk : msk ≤ mskB2) {R : RunCfg} {dec : 
   obtain ⟨S1, hgc, hs, hgo⟩ := antSim_gcD hbat hs0 hl hgo0
   obtain ⟨hrest, hx⟩ := wrCtx_of (hs.2.2.2.2 n) ha hbat hm
   subst hrest
+  have hq0 := hx.hqs0
   have hmt := hx.mt
   have fin : ∀ {L1 : List Entry} {c : Int} {cf : Confirmed} {M : List Fact} {p : Pre} {ch : List Entry}
       {tl : TermFn Int},
@@ -93,6 +93,12 @@ theorem writeP_step {msk : SimMask} (_hmsk : msk ≤ mskB2) {R : RunCfg} {dec : 
     show uint.Z q.index ≤ ((V n).r.full.length : Int)
     have : ((uint.nat q.index : Nat) : Int) = uint.Z q.index := by word
     omega
+
+/-- **`write`, `-parallel`** (`antSim_writeP_in.stmt`): a sync, unbatched `-parallel` leader's queued
+write is announced, the disk its result, the disk before it the undo record. -/
+theorem antSim_writeP_in : antSim_writeP_in.stmt := by
+  intro msk hmsk R dec S V net xnet evs G n m rest hpre hbat ha hpar hm
+  exact writeP_step hmsk hpre hbat ha hpar hm
 
 end writeP3
 

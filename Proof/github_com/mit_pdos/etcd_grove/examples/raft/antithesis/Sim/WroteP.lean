@@ -78,6 +78,41 @@ theorem nodeOkD_wrote {R : RunCfg} {dec : CCDec} {S : State} {net : List Msg} {k
   exact ⟨l1, l2, fun j i h1 h2 => AckInX.sendS hn hsub (l3 j i h1 h2),
     fun j hj => (l4 j hj).imp id (AckInX.sendS hn hsub), l5⟩
 
+/-- **The relation after the node's undo record goes** (`wrote`'s state change, and `apply`'s with
+its applied index; unbatched). -/
+theorem wrote_relD {R : RunCfg} {dec : CCDec} {S1 : State} {V : Fin R.N → NodeView} {net : List Msg}
+    {xnet : List XMsg} (n : Fin R.N) (hbat : R.drv.batch = false) (hs1 : AntSimD R dec S1 V net xnet) :
+    AntSimD R dec (sendS S1 n.val S1.msgs S1.confirmed)
+      (setV V n { V n with undo := none, made := true }) net xnet := by
+  obtain ⟨hsh, ⟨hb, hub⟩, hnet, hxn, hno⟩ := hs1
+  obtain ⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, sh11, sh12, sh13, sh14⟩ := hsh
+  have hn : n.val < S1.undo.length := by rw [sh11]; exact n.isLt
+  have hge := effTerm_sendS_ge (M := S1.msgs) (C := S1.confirmed) hn
+  refine ⟨⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, by simpa [sendS] using sh11,
+    sh12, sh13, sh14⟩, ⟨hb, undoBindOk_wrote hn hub⟩, netOkD_wrote hn hnet,
+    fun x hx => (hxn x hx).imp fun i hi => Int.le_trans hi (hge i.val), fun k => ?_⟩
+  by_cases hk : k = n
+  · subst hk
+    simp only [setV, ite_true]
+    have hsy := (hno k).2.2.1
+    refine nodeOkD_wrote hn hbat (hno k) none true ⟨?_, ?_⟩
+      (fun a b c d => ⟨(hsy a b c d).1, (hsy a b c d).2.1, fun h => absurd rfl h⟩)
+      (fun d hd => by simp at hd) (fun _ _ h => absurd rfl h)
+    · change ((S1.undo.set k.val none)[k.val]!).isNone = true ↔ (none : Option DurW) = none
+      rw [get!_set_self _ hn]; simp
+    · intro p hp
+      change (S1.undo.set k.val none)[k.val]! = some p at hp
+      rw [get!_set_self _ hn] at hp; cases hp
+  · simp only [setV, hk, ite_false]
+    have hne : k.val ≠ n.val := fun h => hk (Fin.ext h)
+    have hu : UndoIs (sendS S1 n.val S1.msgs S1.confirmed) k (V k) := by
+      unfold UndoIs
+      rw [show (sendS S1 n.val S1.msgs S1.confirmed).undo[k.val]! = S1.undo[k.val]! from
+        get!_set_ne _ _ hne]
+      exact (hno k).2.2.2.1
+    obtain ⟨-, -, d3, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, d20, -, -, -, d24, -⟩ := hno k
+    exact nodeOkD_wrote (v := V k) hn hbat (hno k) (V k).undo (V k).made hu d3 d20 d24
+
 /-- **`wrote`** (B 502-504) over `AntSimD`, unbatched (`antSim_wrote_in.stmt`'s `-parallel` arm, and
 any sync unbatched run): the announced write is made, the undo record goes. -/
 theorem antSim_wroteP_in (msk : SimMask) (_hmsk : msk ≤ mskB2) :
@@ -88,39 +123,9 @@ theorem antSim_wroteP_in (msk : SimMask) (_hmsk : msk ≤ mskB2) :
         net xnet := by
   intro R dec S V net xnet evs G n _ hbat ⟨hp, hs, hl, hgo⟩
   obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gcD hbat hs hl hgo
-  obtain ⟨hsh, ⟨hb, hub⟩, hnet, hxn, hno⟩ := hs1
-  have hc : S1.cfg = R.cfg := hsh.1
-  obtain ⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, sh11, sh12, sh13, sh14⟩ := hsh
-  have hn : n.val < S1.undo.length := by rw [sh11]; exact n.isLt
-  have hge := effTerm_sendS_ge (M := S1.msgs) (C := S1.confirmed) hn
-  have hrel : AntSimD R dec (sendS S1 n.val S1.msgs S1.confirmed)
-      (setV V n { V n with undo := none, made := true }) net xnet := by
-    refine ⟨⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, by simpa [sendS] using sh11,
-      sh12, sh13, sh14⟩, ⟨hb, undoBindOk_wrote hn hub⟩, netOkD_wrote hn hnet,
-      fun x hx => (hxn x hx).imp fun i hi => Int.le_trans hi (hge i.val), fun k => ?_⟩
-    by_cases hk : k = n
-    · subst hk
-      simp only [setV, ite_true]
-      have hsy := (hno k).2.2.1
-      refine nodeOkD_wrote hn hbat (hno k) none true ⟨?_, ?_⟩
-        (fun a b c d => ⟨(hsy a b c d).1, (hsy a b c d).2.1, fun h => absurd rfl h⟩)
-        (fun d hd => by simp at hd) (fun _ _ h => absurd rfl h)
-      · change ((S1.undo.set k.val none)[k.val]!).isNone = true ↔ (none : Option DurW) = none
-        rw [get!_set_self _ hn]; simp
-      · intro p hp
-        change (S1.undo.set k.val none)[k.val]! = some p at hp
-        rw [get!_set_self _ hn] at hp; cases hp
-    · simp only [setV, hk, ite_false]
-      have hne : k.val ≠ n.val := fun h => hk (Fin.ext h)
-      have hu : UndoIs (sendS S1 n.val S1.msgs S1.confirmed) k (V k) := by
-        unfold UndoIs
-        rw [show (sendS S1 n.val S1.msgs S1.confirmed).undo[k.val]! = S1.undo[k.val]! from
-          get!_set_ne _ _ hne]
-        exact (hno k).2.2.2.1
-      obtain ⟨-, -, d3, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, d20, -, -, -, d24, -⟩ := hno k
-      exact nodeOkD_wrote (v := V k) hn hbat (hno k) (V k).undo (V k).made hu d3 d20 d24
+  have hc : S1.cfg = R.cfg := hs1.1.1
   have hgo2 : GlobalOk R (sendS S1 n.val S1.msgs S1.confirmed) net G := hgo1
-  exact ⟨_, Prefix.snoc hp hgc (wrote_eq n hc) (violated_nil hb.1 hl hgo2), hrel, hgo2⟩
+  exact ⟨_, Prefix.snoc hp hgc (wrote_eq n hc) (violated_nil hs1.2.1.1.1 hl hgo2), wrote_relD n hbat hs1, hgo2⟩
 
 end wroteP
 

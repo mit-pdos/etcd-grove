@@ -548,6 +548,33 @@ abbrev antSim_write_in.stmt : Prop :=
       (setV V n { V n with dur := (V n).dur.write m, undo := some (V n).dur, made := false,
                            mems := rest, jobs := markHead (V n).jobs }) net xnet
 
+/-- **`write`, `-parallel`** (B2: sync, unbatched; #33 parity B2, Sim round 23, lead-approved): a
+`-parallel` leader's oldest queued `mem`'s write is announced; the disk is its result, the disk before
+it the undo record (`antSim_write_in.stmt` at `mskB2`, its async disjunct and job premise gone). -/
+abbrev antSim_writeP_in.stmt : Prop :=
+  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
+    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (m : MemRec)
+    (rest : List MemRec),
+    SimPreD R dec S V net xnet evs G → R.drv.batch = false → R.md.async = false →
+    R.drv.parallel = true → (V n).mems = m :: rest →
+    SimStepD R dec evs G (evWrite (nodeId n) m.term m.vote m.commit m.ents m.snap)
+      (setV V n { V n with dur := (V n).dur.write m, undo := some (V n).dur, made := false,
+                           mems := rest, jobs := markHead (V n).jobs }) net xnet
+
+/-- **`apply`, sync B2** (B 598-609; #33 parity B2, Sim round 23): a sync, unbatched node with no write
+queued and no split write in progress hands its committed entries out; the undo record goes (B1's
+`antSim_apply_in` over `AntSimD`). -/
+abbrev antSim_applyD_in.stmt : Prop :=
+  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
+    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N),
+    SimPreD R dec S V net xnet evs G → R.md.async = false → R.drv.batch = false →
+    (V n).mems = [] → (V n).parts = [] → (V n).ce ≠ [] →
+    SimStepD R dec evs G (evApply (nodeId n) (V n).byE (V n).ce)
+      (setV V n { V n with delivered := (V n).delivered ++ (V n).ce, ce := [], undo := none,
+                           made := true }) net xnet
+
 /-- **A write job with nothing to write is run** (async, reportless: `runWrite` of a job holding only
 messages, or a batch job before its flushes). -/
 abbrev antSim_runW0_in.stmt : Prop :=
