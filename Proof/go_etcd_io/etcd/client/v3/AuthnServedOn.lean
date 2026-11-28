@@ -87,7 +87,7 @@ def authnAns (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNam
   iprop(authnSlot s E γr ∗
     (∃ pw' : GoString, structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ pw') ∗
     (⌜err = GoInterface.nil⌝ -∗ ∃ v : etcdserverpb.AuthenticateResponse,
-      resp ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' name))
+      resp ↦□ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' name))
 
 /-- **etcd's `Authenticate`, as the service runs it, with auth on at `γa`** (`grpcHandlerOwnOk`; C1's
 A5): the `*AuthServer` `p` of the server `s` in the mode `on` (`isServerReqM true`,
@@ -122,17 +122,20 @@ theorem etcd_authenticateHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqName
       (authnAns s E γr γa r m.1) $$ []
   · iunfold v3rpc.authInnerOk
     iintro !> %Ψ' ⟨Hpw', Hlt', Hlg', Hrr', Hrd'⟩ HΨ'
+    iapply wp_fupd
     iapply (server_authenticate_on s E ρ γr γa ci cd ast r m.1 m.2 [] hγa)
       $$ [Hpw' Hlt' Hlg' Hrr' Hrd']
     · iframe Hpw' Hlt' Hlg' Hrr' Hrd'; iframe #
       ipureintro; exact Hrn
     inext
     iintro %resp %err ⟨Hlt', Hlg', Hrr', Hrd', ⟨%pw', Hpw', -⟩, #HaE, Hout⟩
-    iapply HΨ'
-    iframe HaE
-    iunfold authEntryOut
     icases Hout with (⟨%He, %v, Hv, %Hvu, #Ht⟩ | %Hre)
-    · subst He
+    · ipersist Hv
+      imodintro
+      iapply HΨ'
+      iframe HaE
+      iunfold authEntryOut
+      subst He
       ileft
       isplitr
       · ipureintro; rfl
@@ -145,7 +148,11 @@ theorem etcd_authenticateHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqName
       iexists v
       iframe Hv Ht
       ipureintro; exact Hvu
-    · obtain ⟨rfl, Hne⟩ := Hre
+    · imodintro
+      iapply HΨ'
+      iframe HaE
+      iunfold authEntryOut
+      obtain ⟨rfl, Hne⟩ := Hre
       iright
       isplitr
       · ipureintro; exact ⟨rfl, Hne⟩

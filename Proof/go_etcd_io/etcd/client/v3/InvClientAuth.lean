@@ -98,7 +98,7 @@ def pbAuthenticateResponse : ProtoMsg GF where
   ty := etcdserverpb.AuthenticateResponse.ty
   M := GoString
   tree := authenticateRepTree
-  send r t := iprop(∃ v : etcdserverpb.AuthenticateResponse, r ↦ v ∗
+  send r t := iprop(∃ v : etcdserverpb.AuthenticateResponse, r ↦□ v ∗
     ⌜v.Token' = t ∧ v.unknownFields' = slice.nil⌝)
   recv r t := iprop(⌜r ≠ null⌝ ∗
     structFieldRef etcdserverpb.AuthenticateResponse go!"Token" r ↦□ t)
