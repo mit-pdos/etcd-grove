@@ -2,7 +2,7 @@
 # `client/v3/internal/resolver` (batch 1c)
 
 * `resolverAt r eps` (exclusive: `SetEndpoints` writes its field; the client holds it under
-  `epMu`): an `*EtcdManualResolver` with the endpoints `eps` (read-only strings), its grpc manual
+  `epMu`): an `*ManualResolver` with the endpoints `eps` (read-only strings), its grpc manual
   resolver's state (2a: `UpdateState` once grpc has built it).
 -/
 module

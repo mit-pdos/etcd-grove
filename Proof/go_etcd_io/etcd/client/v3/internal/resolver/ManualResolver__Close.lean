@@ -1,11 +1,11 @@
 /-
-Proof of `Spec/go_etcd_io/etcd/client/v3/internal/resolver/EtcdManualResolver__Close.lean`, over the
+Proof of `Spec/go_etcd_io/etcd/client/v3/internal/resolver/ManualResolver__Close.lean`, over the
 translated code (prove-grpc3, 2026-11-21; until then a trust-boundary axiom, item 5, client
 construction). Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Close
+public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver__Close
 
 @[expose] public section
 
@@ -26,8 +26,8 @@ variable [manual_sem : google_golang_org.grpc.resolver.manual.Assumptions]
 
 /-- (prove-grpc3, 2026-11-21: until then a trust-boundary axiom) `Close` is promoted from the
 embedded `*manual.Resolver`, whose `Close` calls `CloseCallback`, `func() {}`. -/
-theorem resolver.EtcdManualResolver.Close.wp_proof :
-    resolver.EtcdManualResolver.Close.spec (GF := GF) (hG := hG) := by
+theorem resolver.ManualResolver.Close.wp_proof :
+    resolver.ManualResolver.Close.spec (GF := GF) (hG := hG) := by
   intro r
   wp_start as Hc
   iunfold etcdResolverCloser at Hc

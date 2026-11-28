@@ -29,7 +29,7 @@ call options, `callOptsAt`) and the retry defaults `defaultUnaryMaxRetries`,
 package initialization (item 8) proves them part of `clientv3`'s fact.
 
 **The resolver** (`etcdResolverOwn r eps`, exclusive; prove-grpc3, 2026-11-21: until then
-axiomatized): the client's `*EtcdManualResolver` `r` (`internal/resolver`, `New` and `SetEndpoints`
+axiomatized): the client's `*ManualResolver` `r` (`internal/resolver`, `New` and `SetEndpoints`
 translated with grpc's `resolver/manual`), not yet dialed, with the endpoints `eps`; `resolver.New`
 makes it (and `etcdResolverCloser r`, what `Close` needs), `SetEndpoints` sets them (proved), and dialed with plain
 endpoints it is grpc's resolver of the scheme `etcd-endpoints` to those addresses
@@ -95,7 +95,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-open go_etcd_io.etcd.client.v3.internal.resolver (EtcdManualResolver)
+open go_etcd_io.etcd.client.v3.internal.resolver (ManualResolver)
 open google_golang_org.grpc.resolver.manual (Resolver)
 
 /-- **The lock invariant of the manual resolver `mr`'s mutex** (prove-grpc3, 2026-11-21): half of its
@@ -107,7 +107,7 @@ def manualResolverLockInv (mr : Loc) : IProp GF :=
     mr.[Resolver, go!"cc"] ↦{DFrac.own (Qp.half 1)} cc ∗ mr.[Resolver, go!"lastSeenState"] ↦ ls)
 
 /-- **etcd's resolver `r`, not yet dialed, with the endpoints `eps`** (exclusive; prove-grpc3,
-2026-11-21: until then an axiomatized predicate): the `*EtcdManualResolver` `New` builds (grpc's
+2026-11-21: until then an axiomatized predicate): the `*ManualResolver` `New` builds (grpc's
 `manual.Resolver` `mr` embedded, `client/v3/internal/resolver/resolver.go:31-41`): half of its
 `Resolver` field (the other half is `etcdResolverCloser`'s), its `endpoints` (a slice of `eps`,
 read-only) and its `serviceConfig` (`nil` until `Build`), the mutex of `mr` with its lock invariant,
@@ -115,9 +115,9 @@ and half of `mr.cc`, `nil`: not yet built by grpc (`CC()` panics, which `getCC` 
 `SetEndpoints` sends grpc no state). -/
 def etcdResolverOwn (r : Loc) (eps : List GoString) : IProp GF :=
   iprop(∃ (mr : Loc) (sl : GoSlice), ⌜r ≠ null⌝ ∗
-    r.[EtcdManualResolver, go!"Resolver"] ↦{DFrac.own (Qp.half 1)} mr ∗
-    r.[EtcdManualResolver, go!"endpoints"] ↦ sl ∗ sl ↦*□ eps ∗
-    r.[EtcdManualResolver, go!"serviceConfig"] ↦ (null : Loc) ∗
+    r.[ManualResolver, go!"Resolver"] ↦{DFrac.own (Qp.half 1)} mr ∗
+    r.[ManualResolver, go!"endpoints"] ↦ sl ∗ sl ↦*□ eps ∗
+    r.[ManualResolver, go!"serviceConfig"] ↦ (null : Loc) ∗
     sync.isMutex mr.[Resolver, go!"mu"] (manualResolverLockInv mr) ∗
     mr.[Resolver, go!"cc"] ↦{DFrac.own (Qp.half 1)} GoInterface.nil)
 
@@ -128,7 +128,7 @@ be built"), a function that returns (`func() {}`, `manual.go:37`). What `r.Close
 `*manual.Resolver`, `manual.go:103-105`) needs; `New` gives it. -/
 def etcdResolverCloser (r : Loc) : IProp GF :=
   iprop(∃ (mr : Loc) (f : GoFunc),
-    r.[EtcdManualResolver, go!"Resolver"] ↦{DFrac.own (Qp.half 1)} mr ∗
+    r.[ManualResolver, go!"Resolver"] ↦{DFrac.own (Qp.half 1)} mr ∗
     mr.[Resolver, go!"CloseCallback"] ↦ f ∗
     □ (∀ Φ : val → IProp GF, ▷ Φ #() -∗ WP (App (Val #f) (Val #())) {{ Φ }}))
 
@@ -139,7 +139,7 @@ variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 
 /-- The resolver `r` as grpc's `resolver.Builder`. -/
 abbrev resolverIface (r : Loc) : GoInterface :=
-  interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver.ty)
+  interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver.ty)
     #r
 
 /-- A field of a `*Client`. -/
@@ -149,7 +149,7 @@ abbrev clientF (cl : Loc) (f : GoString) : Loc :=
 end addrs
 
 /-- **etcd's resolver, dialed with plain endpoints, resolves to them** (an axiom; see the file
-header): `EtcdManualResolver.Build` sets the manual resolver's initial state to `state()`, one
+header): `ManualResolver.Build` sets the manual resolver's initial state to `state()`, one
 endpoint per endpoint at `endpoint.Interpret(ep)` (`translateEndpoint`'s address: `ep` itself for
 a plain one), with the round-robin service config (each attempt to one of them; no retry policy,
 which `grpcResolverAt` claims since k8s 7e-1); its scheme is

@@ -710,6 +710,13 @@ PROJECTS = [
             "google.golang.org/grpc/metadata",
             "go.etcd.io/etcd/client/v3/credentials",
             "go.etcd.io/etcd/client/v3/internal/resolver",
+            # (pr-nocrash/etcd-22328) names only but its `Name` and `init` (which registers its
+            # builder with grpc's `balancer.Register`): the leader-aware balancer, which `clientv3`'s
+            # `config.go` and the resolver import; and grpc's `roundrobin` (names only but `Name`;
+            # the model's, models/grpc/balancer/roundrobin), whose `Name` is the client's default
+            # balancer and which `newClient` asks `balancer.Get` for
+            "go.etcd.io/etcd/client/v3/internal/balancer/leader",
+            "google.golang.org/grpc/balancer/roundrobin",
             # names only (item 5, client construction): what `clientv3.New`'s dial names:
             # the credentials requirement of an endpoint, grpc's keepalive parameters, insecure
             # credentials and resolver builders (the type of `grpc.WithResolvers`'s parameter,

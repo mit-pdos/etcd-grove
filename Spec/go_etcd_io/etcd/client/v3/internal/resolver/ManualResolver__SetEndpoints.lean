@@ -1,5 +1,5 @@
 /-
-`(*EtcdManualResolver).SetEndpoints(eps)` (`client/v3/internal/resolver`, names only; item 5).
+`(*ManualResolver).SetEndpoints(eps)` (`client/v3/internal/resolver`, names only; item 5).
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -23,12 +23,12 @@ variable [sem : go.Semantics]
 
 /-- `r.SetEndpoints(eps)` of a resolver not yet dialed, with the endpoints `eps` (read-only): the
 resolver has them. -/
-abbrev resolver.EtcdManualResolver.SetEndpoints.spec : Prop :=
+abbrev resolver.ManualResolver.SetEndpoints.spec : Prop :=
   ∀ (r : Loc) (eps0 : List GoString) (sl : GoSlice) (eps : List GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.resolver ∗
       etcdResolverOwn r eps0 ∗ sl ↦*□ eps }}
     (App (Val (r @!! go.GoType.PointerType
-      go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver.ty @!! go!"SetEndpoints"))
+      go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver.ty @!! go!"SetEndpoints"))
       (Val #sl))
   {{ RET #(); etcdResolverOwn r eps }}
 

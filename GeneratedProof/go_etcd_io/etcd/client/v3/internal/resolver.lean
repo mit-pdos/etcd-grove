@@ -5,6 +5,7 @@ public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.google_golang_org.grpc.resolver
 public import GeneratedProof.google_golang_org.grpc.resolver.manual
 public import GeneratedProof.google_golang_org.grpc.serviceconfig
+public import Perennial.GeneratedProof.sync
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.client.v3.internal.resolver
 
@@ -19,7 +20,7 @@ open Iris Iris.BI
 noncomputable section
 namespace go_etcd_io.etcd.client.v3.internal.resolver
 
-namespace EtcdManualResolver
+namespace ManualResolver
 section def_
 
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
@@ -27,71 +28,173 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem' : go_etcd_io.etcd.client.v3.internal.resolver.Assumptions]
 
-noncomputable instance EtcdManualResolver_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver where
+noncomputable instance ManualResolver_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver where
   typedPointstoDef l v dq := iprop(
-    "Resolver" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"Resolver" l) v.Resolver' dq ∗
-    "endpoints" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"endpoints" l) v.endpoints' dq ∗
-    "serviceConfig" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"serviceConfig" l) v.serviceConfig' dq ∗
+    "Resolver" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"Resolver" l) v.Resolver' dq ∗
+    "mu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"mu" l) v.mu' dq ∗
+    "publishMu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"publishMu" l) v.publishMu' dq ∗
+    "endpoints" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"endpoints" l) v.endpoints' dq ∗
+    "endpointGeneration" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"endpointGeneration" l) v.endpointGeneration' dq ∗
+    "balancerName" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"balancerName" l) v.balancerName' dq ∗
+    "leader" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"leader" l) v.leader' dq ∗
+    "leaderHintID" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"leaderHintID" l) v.leaderHintID' dq ∗
+    "serviceConfig" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"serviceConfig" l) v.serviceConfig' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
   typedPointsto_agree := by solve_typed_pointsto_agree
 
-noncomputable instance EtcdManualResolver_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver.underlying := by
+noncomputable instance ManualResolver_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver.underlying := by
   solve_into_val_typed_struct
 
-noncomputable instance EtcdManualResolver_access_load_Resolver (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver) (dq : DFrac) :
+noncomputable instance ManualResolver_access_load_Resolver (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"Resolver" l) v.Resolver' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"Resolver" l) v.Resolver' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"Resolver" l) v.Resolver' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"Resolver" l) v.Resolver' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance EtcdManualResolver_access_store_Resolver (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver) (Resolver' : Loc) :
+noncomputable instance ManualResolver_access_store_Resolver (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (Resolver' : Loc) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"Resolver" l) v.Resolver' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"Resolver" l) Resolver' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Resolver' := Resolver' } : go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"Resolver" l) v.Resolver' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"Resolver" l) Resolver' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Resolver' := Resolver' } : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance EtcdManualResolver_access_load_endpoints (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver) (dq : DFrac) :
+noncomputable instance ManualResolver_access_load_mu (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"endpoints" l) v.endpoints' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"endpoints" l) v.endpoints' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"mu" l) v.mu' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance EtcdManualResolver_access_store_endpoints (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver) (endpoints' : GoSlice) :
+noncomputable instance ManualResolver_access_store_mu (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (mu' : _root_.Perennial.sync.RWMutex) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"endpoints" l) v.endpoints' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"endpoints" l) endpoints' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with endpoints' := endpoints' } : go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance EtcdManualResolver_access_load_serviceConfig (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver) (dq : DFrac) :
+noncomputable instance ManualResolver_access_load_publishMu (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"serviceConfig" l) v.serviceConfig' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"serviceConfig" l) v.serviceConfig' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"publishMu" l) v.publishMu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"publishMu" l) v.publishMu' dq)
       (typedPointsto l v dq) (typedPointsto l v dq) :=
  by
   solve_pointsto_access_struct
 
-noncomputable instance EtcdManualResolver_access_store_serviceConfig (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver) (serviceConfig' : Loc) :
+noncomputable instance ManualResolver_access_store_publishMu (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (publishMu' : _root_.Perennial.sync.Mutex) :
     AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"serviceConfig" l) v.serviceConfig' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver go!"serviceConfig" l) serviceConfig' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with serviceConfig' := serviceConfig' } : go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver) (DFrac.own 1)) :=
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"publishMu" l) v.publishMu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"publishMu" l) publishMu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with publishMu' := publishMu' } : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_load_endpoints (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"endpoints" l) v.endpoints' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"endpoints" l) v.endpoints' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_store_endpoints (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (endpoints' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"endpoints" l) v.endpoints' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"endpoints" l) endpoints' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with endpoints' := endpoints' } : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_load_endpointGeneration (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"endpointGeneration" l) v.endpointGeneration' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"endpointGeneration" l) v.endpointGeneration' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_store_endpointGeneration (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (endpointGeneration' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"endpointGeneration" l) v.endpointGeneration' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"endpointGeneration" l) endpointGeneration' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with endpointGeneration' := endpointGeneration' } : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_load_balancerName (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"balancerName" l) v.balancerName' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"balancerName" l) v.balancerName' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_store_balancerName (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (balancerName' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"balancerName" l) v.balancerName' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"balancerName" l) balancerName' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with balancerName' := balancerName' } : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_load_leader (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"leader" l) v.leader' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"leader" l) v.leader' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_store_leader (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (leader' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"leader" l) v.leader' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"leader" l) leader' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leader' := leader' } : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_load_leaderHintID (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"leaderHintID" l) v.leaderHintID' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"leaderHintID" l) v.leaderHintID' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_store_leaderHintID (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (leaderHintID' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"leaderHintID" l) v.leaderHintID' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"leaderHintID" l) leaderHintID' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leaderHintID' := leaderHintID' } : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_load_serviceConfig (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"serviceConfig" l) v.serviceConfig' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"serviceConfig" l) v.serviceConfig' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ManualResolver_access_store_serviceConfig (l : Loc) (v : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (serviceConfig' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"serviceConfig" l) v.serviceConfig' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver go!"serviceConfig" l) serviceConfig' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with serviceConfig' := serviceConfig' } : go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
 end def_
-end EtcdManualResolver
+end ManualResolver
 
 end go_etcd_io.etcd.client.v3.internal.resolver
 end

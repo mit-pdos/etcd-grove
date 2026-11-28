@@ -16,6 +16,134 @@ noncomputable section
 
 namespace go_etcd_io.etcd.client.v3
 
+class watchStreamRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq watchStreamRequest.ty watchStreamRequest.underlying
+  method_set : go.MethodSetIs watchStreamRequest.ty [(go!"go.etcd.io/etcd/client/v3.toPB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty)])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType watchStreamRequest.ty) []
+
+attribute [instance] watchStreamRequest.TypeAssumptions.underlying
+  watchStreamRequest.TypeAssumptions.method_set
+  watchStreamRequest.TypeAssumptions.ptr_method_set
+
+class watchRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying watchRequest.underlying watchRequest
+  underlying : go.UnderlyingDirectedEq watchRequest.ty watchRequest.underlying
+  get_ctx : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"ctx") #x (Val #(x.ctx'))
+  set_ctx : ∀ (x : watchRequest) (y : _root_.Perennial.context.Context), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"ctx") (PairV #x #y) (Val #(({ x with ctx' := y } : watchRequest)))
+  get_key : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"key") #x (Val #(x.key'))
+  set_key : ∀ (x : watchRequest) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"key") (PairV #x #y) (Val #(({ x with key' := y } : watchRequest)))
+  get_end : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"end") #x (Val #(x.end'))
+  set_end : ∀ (x : watchRequest) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"end") (PairV #x #y) (Val #(({ x with end' := y } : watchRequest)))
+  get_rev : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"rev") #x (Val #(x.rev'))
+  set_rev : ∀ (x : watchRequest) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"rev") (PairV #x #y) (Val #(({ x with rev' := y } : watchRequest)))
+  get_createdNotify : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"createdNotify") #x (Val #(x.createdNotify'))
+  set_createdNotify : ∀ (x : watchRequest) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"createdNotify") (PairV #x #y) (Val #(({ x with createdNotify' := y } : watchRequest)))
+  get_progressNotify : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"progressNotify") #x (Val #(x.progressNotify'))
+  set_progressNotify : ∀ (x : watchRequest) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"progressNotify") (PairV #x #y) (Val #(({ x with progressNotify' := y } : watchRequest)))
+  get_fragment : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"fragment") #x (Val #(x.fragment'))
+  set_fragment : ∀ (x : watchRequest) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"fragment") (PairV #x #y) (Val #(({ x with fragment' := y } : watchRequest)))
+  get_watchBufLogEnabled : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"watchBufLogEnabled") #x (Val #(x.watchBufLogEnabled'))
+  set_watchBufLogEnabled : ∀ (x : watchRequest) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"watchBufLogEnabled") (PairV #x #y) (Val #(({ x with watchBufLogEnabled' := y } : watchRequest)))
+  get_filters : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"filters") #x (Val #(x.filters'))
+  set_filters : ∀ (x : watchRequest) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"filters") (PairV #x #y) (Val #(({ x with filters' := y } : watchRequest)))
+  get_prevKV : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"prevKV") #x (Val #(x.prevKV'))
+  set_prevKV : ∀ (x : watchRequest) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"prevKV") (PairV #x #y) (Val #(({ x with prevKV' := y } : watchRequest)))
+  get_retc : ∀ (x : watchRequest), go.IsGoStepPureDetTagged under (StructFieldGet watchRequest.underlying go!"retc") #x (Val #(x.retc'))
+  set_retc : ∀ (x : watchRequest) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watchRequest.underlying go!"retc") (PairV #x #y) (Val #(({ x with retc' := y } : watchRequest)))
+  method_set : go.MethodSetIs watchRequest.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType watchRequest.ty) [(go!"go.etcd.io/etcd/client/v3.toPB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty)])))]
+  ptr_toPB_unfold : MethodUnfold (go.GoType.PointerType watchRequest.ty) go!"toPB" watchRequest.toPB.impl
+
+attribute [instance] watchRequest.TypeAssumptions.type_repr
+  watchRequest.TypeAssumptions.underlying
+  watchRequest.TypeAssumptions.get_ctx
+  watchRequest.TypeAssumptions.set_ctx
+  watchRequest.TypeAssumptions.get_key
+  watchRequest.TypeAssumptions.set_key
+  watchRequest.TypeAssumptions.get_end
+  watchRequest.TypeAssumptions.set_end
+  watchRequest.TypeAssumptions.get_rev
+  watchRequest.TypeAssumptions.set_rev
+  watchRequest.TypeAssumptions.get_createdNotify
+  watchRequest.TypeAssumptions.set_createdNotify
+  watchRequest.TypeAssumptions.get_progressNotify
+  watchRequest.TypeAssumptions.set_progressNotify
+  watchRequest.TypeAssumptions.get_fragment
+  watchRequest.TypeAssumptions.set_fragment
+  watchRequest.TypeAssumptions.get_watchBufLogEnabled
+  watchRequest.TypeAssumptions.set_watchBufLogEnabled
+  watchRequest.TypeAssumptions.get_filters
+  watchRequest.TypeAssumptions.set_filters
+  watchRequest.TypeAssumptions.get_prevKV
+  watchRequest.TypeAssumptions.set_prevKV
+  watchRequest.TypeAssumptions.get_retc
+  watchRequest.TypeAssumptions.set_retc
+  watchRequest.TypeAssumptions.method_set
+  watchRequest.TypeAssumptions.ptr_method_set
+  watchRequest.TypeAssumptions.ptr_toPB_unfold
+
+class progressRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying progressRequest.underlying progressRequest
+  underlying : go.UnderlyingDirectedEq progressRequest.ty progressRequest.underlying
+  method_set : go.MethodSetIs progressRequest.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType progressRequest.ty) [(go!"go.etcd.io/etcd/client/v3.toPB", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty)])))]
+  ptr_toPB_unfold : MethodUnfold (go.GoType.PointerType progressRequest.ty) go!"toPB" progressRequest.toPB.impl
+
+attribute [instance] progressRequest.TypeAssumptions.type_repr
+  progressRequest.TypeAssumptions.underlying
+  progressRequest.TypeAssumptions.method_set
+  progressRequest.TypeAssumptions.ptr_method_set
+  progressRequest.TypeAssumptions.ptr_toPB_unfold
+
+class watcherStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying watcherStream.underlying watcherStream
+  underlying : go.UnderlyingDirectedEq watcherStream.ty watcherStream.underlying
+  get_initReq : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"initReq") #x (Val #(x.initReq'))
+  set_initReq : ∀ (x : watcherStream) (y : watchRequest), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"initReq") (PairV #x #y) (Val #(({ x with initReq' := y } : watcherStream)))
+  get_outc : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"outc") #x (Val #(x.outc'))
+  set_outc : ∀ (x : watcherStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"outc") (PairV #x #y) (Val #(({ x with outc' := y } : watcherStream)))
+  get_recvc : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"recvc") #x (Val #(x.recvc'))
+  set_recvc : ∀ (x : watcherStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"recvc") (PairV #x #y) (Val #(({ x with recvc' := y } : watcherStream)))
+  get_donec : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"donec") #x (Val #(x.donec'))
+  set_donec : ∀ (x : watcherStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"donec") (PairV #x #y) (Val #(({ x with donec' := y } : watcherStream)))
+  get_closing : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"closing") #x (Val #(x.closing'))
+  set_closing : ∀ (x : watcherStream) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"closing") (PairV #x #y) (Val #(({ x with closing' := y } : watcherStream)))
+  get_id : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"id") #x (Val #(x.id'))
+  set_id : ∀ (x : watcherStream) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"id") (PairV #x #y) (Val #(({ x with id' := y } : watcherStream)))
+  get_buf : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"buf") #x (Val #(x.buf'))
+  set_buf : ∀ (x : watcherStream) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"buf") (PairV #x #y) (Val #(({ x with buf' := y } : watcherStream)))
+  get_bufLogger : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"bufLogger") #x (Val #(x.bufLogger'))
+  set_bufLogger : ∀ (x : watcherStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"bufLogger") (PairV #x #y) (Val #(({ x with bufLogger' := y } : watcherStream)))
+  get_bufWaitStartTime : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"bufWaitStartTime") #x (Val #(x.bufWaitStartTime'))
+  set_bufWaitStartTime : ∀ (x : watcherStream) (y : _root_.Perennial.time.Time), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"bufWaitStartTime") (PairV #x #y) (Val #(({ x with bufWaitStartTime' := y } : watcherStream)))
+  method_set : go.MethodSetIs watcherStream.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType watcherStream.ty) [(go!"go.etcd.io/etcd/client/v3.resetBufWait", (some (go.signature.Signature [] false [])))]
+  ptr_resetBufWait_unfold : MethodUnfold (go.GoType.PointerType watcherStream.ty) go!"resetBufWait" watcherStream.resetBufWait.impl
+
+attribute [instance] watcherStream.TypeAssumptions.type_repr
+  watcherStream.TypeAssumptions.underlying
+  watcherStream.TypeAssumptions.get_initReq
+  watcherStream.TypeAssumptions.set_initReq
+  watcherStream.TypeAssumptions.get_outc
+  watcherStream.TypeAssumptions.set_outc
+  watcherStream.TypeAssumptions.get_recvc
+  watcherStream.TypeAssumptions.set_recvc
+  watcherStream.TypeAssumptions.get_donec
+  watcherStream.TypeAssumptions.set_donec
+  watcherStream.TypeAssumptions.get_closing
+  watcherStream.TypeAssumptions.set_closing
+  watcherStream.TypeAssumptions.get_id
+  watcherStream.TypeAssumptions.set_id
+  watcherStream.TypeAssumptions.get_buf
+  watcherStream.TypeAssumptions.set_buf
+  watcherStream.TypeAssumptions.get_bufLogger
+  watcherStream.TypeAssumptions.set_bufLogger
+  watcherStream.TypeAssumptions.get_bufWaitStartTime
+  watcherStream.TypeAssumptions.set_bufWaitStartTime
+  watcherStream.TypeAssumptions.method_set
+  watcherStream.TypeAssumptions.ptr_method_set
+  watcherStream.TypeAssumptions.ptr_resetBufWait_unfold
+
 class valCtx.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying valCtx.underlying valCtx
   underlying : go.UnderlyingDirectedEq valCtx.ty valCtx.underlying

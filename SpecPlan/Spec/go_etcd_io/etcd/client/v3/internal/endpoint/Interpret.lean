@@ -1,7 +1,7 @@
 /-
 `endpoint.Interpret` (`client/v3/internal/endpoint/endpoint.go`).
 
-Users: the resolver (`EtcdManualResolver.state`: each endpoint's address and server name).
+Users: the resolver (`ManualResolver.state`: each endpoint's address and server name).
 
 Proof sketch: `translateEndpoint` (as `RequiresCredentials`).
 

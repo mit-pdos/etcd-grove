@@ -5,7 +5,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.Client__SetEndpoints
-public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__SetEndpoints
+public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver__SetEndpoints
 
 @[expose] public section
 
@@ -26,7 +26,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem Client.SetEndpoints.wp_proof
-    (wp_rSetEndpoints : resolver.EtcdManualResolver.SetEndpoints.spec (GF := GF) (hG := hG)) :
+    (wp_rSetEndpoints : resolver.ManualResolver.SetEndpoints.spec (GF := GF) (hG := hG)) :
     Client.SetEndpoints.spec (GF := GF) (hG := hG) := by
   intro c mu r esl0 eps0 sl eps
   wp_start as ⟨#Hmu, #Hguard, Heps, #Hr, Hro, #Hsl⟩

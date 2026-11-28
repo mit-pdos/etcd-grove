@@ -9,7 +9,7 @@ public import Spec.context.TODO
 public import Spec.context.WithCancelTodo
 public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.New
 public import Spec.go_etcd_io.etcd.client.v3.Client__SetEndpoints
-public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Close
+public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver__Close
 public import Spec.go_etcd_io.etcd.client.v3.Client__dialWithBalancer
 public import Spec.go_etcd_io.etcd.client.v3.NewCluster
 public import Spec.go_etcd_io.etcd.client.v3.NewKV
@@ -52,7 +52,7 @@ theorem newClient.wp_proof
     (wp_WithCancelTodo : context.WithCancelTodo.spec (GF := GF) (hG := hG))
     (wp_resolverNew : resolver.New.spec (GF := GF) (hG := hG))
     (wp_SetEndpoints : Client.SetEndpoints.spec (GF := GF) (hG := hG))
-    (wp_rClose : resolver.EtcdManualResolver.Close.spec (GF := GF) (hG := hG))
+    (wp_rClose : resolver.ManualResolver.Close.spec (GF := GF) (hG := hG))
     (wp_dialWithBalancer : Client.dialWithBalancer.spec (GF := GF) (hG := hG))
     (wp_NewCluster : NewCluster.spec (GF := GF) (hG := hG))
     (wp_NewKV : NewKV.spec (GF := GF) (hG := hG))

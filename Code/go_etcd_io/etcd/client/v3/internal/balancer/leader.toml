@@ -1,0 +1,10 @@
+# (pr-nocrash/etcd-22328) Types and names only, but the balancer's name `Name` and the package's `init`
+# (`balancer.Register(builder{})`) with `builder.Name`, which `Register` calls: `clientv3`'s `config.go`
+# (`LeaderAwareBalancerName = leader.Name`) and the resolver import the package, so its `init` runs at
+# program start (verified, as are its compile-time interface checks `var _ ... = (*T)(nil)`, over the trust-boundary spec of grpc's `balancer.Register`); the balancer
+# itself (`Build`, the picker) runs only under `LeaderAwareBalancerName`, which no verified caller selects.
+translate = ["!*", "Name", "init.0", "builder.Name", "_"]
+imports = ["!*", "google.golang.org/grpc/balancer", "sync", "sync/atomic"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true

@@ -1,11 +1,11 @@
 /-
-Proof of `Spec/go_etcd_io/etcd/client/v3/internal/resolver/EtcdManualResolver__SetEndpoints.lean`,
+Proof of `Spec/go_etcd_io/etcd/client/v3/internal/resolver/ManualResolver__SetEndpoints.lean`,
 over the translated code (prove-grpc3, 2026-11-21; until then a trust-boundary axiom, item 5, client
 construction). Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__SetEndpoints
+public import Spec.go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver__SetEndpoints
 
 @[expose] public section
 
@@ -29,8 +29,8 @@ variable [manual_sem : google_golang_org.grpc.resolver.manual.Assumptions]
 the manual resolver's `CC()`, which panics on a resolver not built (`mr.cc` is `nil`: half of it is
 `etcdResolverOwn`'s, the other half the lock invariant's), after its deferred `Unlock`, and `getCC`'s
 deferred `recover()` makes it return `nil`. -/
-theorem resolver.EtcdManualResolver.SetEndpoints.wp_proof :
-    resolver.EtcdManualResolver.SetEndpoints.spec (GF := GF) (hG := hG) := by
+theorem resolver.ManualResolver.SetEndpoints.wp_proof :
+    resolver.ManualResolver.SetEndpoints.spec (GF := GF) (hG := hG) := by
   intro r eps0 sl eps
   wp_start as ⟨Hown, #Hsl⟩
   iunfold etcdResolverOwn at Hown
@@ -40,7 +40,7 @@ theorem resolver.EtcdManualResolver.SetEndpoints.wp_proof :
   icases (typedPointsto_half_split _ _ 1).1 $$ Hsc with ⟨Hsc1, Hsc2⟩
   ihave Hst : r ↦{DFrac.own (Qp.half 1)}
       ({ Resolver' := mr, endpoints' := sl, serviceConfig' := null } :
-        go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver) $$ [HR Hend1 Hsc1]
+        go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver) $$ [HR Hend1 Hsc1]
   · iapply typedPointsto_combine _ _ _ Hrnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe

@@ -12,10 +12,13 @@ public import GeneratedProof.go_etcd_io.etcd.api.v3.mvccpb
 public import GeneratedProof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.logutil
 public import GeneratedProof.go_etcd_io.etcd.client.v3.credentials
+public import GeneratedProof.go_etcd_io.etcd.client.v3.internal.balancer.leader
 public import GeneratedProof.go_etcd_io.etcd.client.v3.internal.endpoint
 public import GeneratedProof.go_etcd_io.etcd.client.v3.internal.resolver
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.google_golang_org.grpc
+public import GeneratedProof.google_golang_org.grpc.balancer
+public import GeneratedProof.google_golang_org.grpc.balancer.roundrobin
 public import GeneratedProof.google_golang_org.grpc.codes
 public import GeneratedProof.google_golang_org.grpc.credentials
 public import GeneratedProof.google_golang_org.grpc.credentials.insecure
@@ -26,6 +29,7 @@ public import GeneratedProof.google_golang_org.grpc.status
 public import GeneratedProof.google_golang_org.protobuf.proto
 public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.math.rand
+public import Perennial.GeneratedProof.slices
 public import Perennial.GeneratedProof.strings
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.sync.atomic
@@ -291,6 +295,10 @@ noncomputable instance Config_typed_pointsto :
     "MaxUnaryRetries" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"MaxUnaryRetries" l) v.MaxUnaryRetries' dq ∗
     "BackoffWaitBetween" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"BackoffWaitBetween" l) v.BackoffWaitBetween' dq ∗
     "BackoffJitterFraction" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"BackoffJitterFraction" l) v.BackoffJitterFraction' dq ∗
+    "balancerName" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"balancerName" l) v.balancerName' dq ∗
+    "leaderAwareRefreshInterval" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareRefreshInterval" l) v.leaderAwareRefreshInterval' dq ∗
+    "leaderAwareRediscoveryDelay" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareRediscoveryDelay" l) v.leaderAwareRediscoveryDelay' dq ∗
+    "leaderAwareStatusTimeout" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareStatusTimeout" l) v.leaderAwareStatusTimeout' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -617,6 +625,70 @@ noncomputable instance Config_access_store_BackoffJitterFraction (l : Loc) (v : 
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"BackoffJitterFraction" l) v.BackoffJitterFraction' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"BackoffJitterFraction" l) BackoffJitterFraction' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with BackoffJitterFraction' := BackoffJitterFraction' } : go_etcd_io.etcd.client.v3.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_balancerName (l : Loc) (v : go_etcd_io.etcd.client.v3.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"balancerName" l) v.balancerName' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"balancerName" l) v.balancerName' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_balancerName (l : Loc) (v : go_etcd_io.etcd.client.v3.Config) (balancerName' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"balancerName" l) v.balancerName' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"balancerName" l) balancerName' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with balancerName' := balancerName' } : go_etcd_io.etcd.client.v3.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_leaderAwareRefreshInterval (l : Loc) (v : go_etcd_io.etcd.client.v3.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareRefreshInterval" l) v.leaderAwareRefreshInterval' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareRefreshInterval" l) v.leaderAwareRefreshInterval' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_leaderAwareRefreshInterval (l : Loc) (v : go_etcd_io.etcd.client.v3.Config) (leaderAwareRefreshInterval' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareRefreshInterval" l) v.leaderAwareRefreshInterval' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareRefreshInterval" l) leaderAwareRefreshInterval' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leaderAwareRefreshInterval' := leaderAwareRefreshInterval' } : go_etcd_io.etcd.client.v3.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_leaderAwareRediscoveryDelay (l : Loc) (v : go_etcd_io.etcd.client.v3.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareRediscoveryDelay" l) v.leaderAwareRediscoveryDelay' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareRediscoveryDelay" l) v.leaderAwareRediscoveryDelay' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_leaderAwareRediscoveryDelay (l : Loc) (v : go_etcd_io.etcd.client.v3.Config) (leaderAwareRediscoveryDelay' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareRediscoveryDelay" l) v.leaderAwareRediscoveryDelay' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareRediscoveryDelay" l) leaderAwareRediscoveryDelay' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leaderAwareRediscoveryDelay' := leaderAwareRediscoveryDelay' } : go_etcd_io.etcd.client.v3.Config) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_load_leaderAwareStatusTimeout (l : Loc) (v : go_etcd_io.etcd.client.v3.Config) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareStatusTimeout" l) v.leaderAwareStatusTimeout' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareStatusTimeout" l) v.leaderAwareStatusTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Config_access_store_leaderAwareStatusTimeout (l : Loc) (v : go_etcd_io.etcd.client.v3.Config) (leaderAwareStatusTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareStatusTimeout" l) v.leaderAwareStatusTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Config go!"leaderAwareStatusTimeout" l) leaderAwareStatusTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leaderAwareStatusTimeout' := leaderAwareStatusTimeout' } : go_etcd_io.etcd.client.v3.Config) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -1356,63 +1428,6 @@ noncomputable instance kv_access_store_callOpts (l : Loc) (v : go_etcd_io.etcd.c
 
 end def_
 end kv
-
-namespace LeaseLeasesResponse
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_etcd_io.etcd.client.v3.Assumptions]
-
-noncomputable instance LeaseLeasesResponse_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.v3.LeaseLeasesResponse where
-  typedPointstoDef l v dq := iprop(
-    "ResponseHeader" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"ResponseHeader" l) v.ResponseHeader' dq ∗
-    "Leases" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"Leases" l) v.Leases' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance LeaseLeasesResponse_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.v3.LeaseLeasesResponse go_etcd_io.etcd.client.v3.LeaseLeasesResponse.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance LeaseLeasesResponse_access_load_ResponseHeader (l : Loc) (v : go_etcd_io.etcd.client.v3.LeaseLeasesResponse) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"ResponseHeader" l) v.ResponseHeader' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"ResponseHeader" l) v.ResponseHeader' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance LeaseLeasesResponse_access_store_ResponseHeader (l : Loc) (v : go_etcd_io.etcd.client.v3.LeaseLeasesResponse) (ResponseHeader' : Loc) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"ResponseHeader" l) v.ResponseHeader' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"ResponseHeader" l) ResponseHeader' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ResponseHeader' := ResponseHeader' } : go_etcd_io.etcd.client.v3.LeaseLeasesResponse) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance LeaseLeasesResponse_access_load_Leases (l : Loc) (v : go_etcd_io.etcd.client.v3.LeaseLeasesResponse) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"Leases" l) v.Leases' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"Leases" l) v.Leases' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance LeaseLeasesResponse_access_store_Leases (l : Loc) (v : go_etcd_io.etcd.client.v3.LeaseLeasesResponse) (Leases' : GoSlice) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"Leases" l) v.Leases' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseLeasesResponse go!"Leases" l) Leases' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Leases' := Leases' } : go_etcd_io.etcd.client.v3.LeaseLeasesResponse) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end LeaseLeasesResponse
 
 end go_etcd_io.etcd.client.v3
 end

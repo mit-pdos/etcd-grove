@@ -1329,6 +1329,30 @@ instance rpctypes_get_is_pkg_init_wf_inst :
     GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes :=
   build_get_is_pkg_init_wf
 
+-- (phase7-inits batch 2) grpc's `balancer` (types and names only but its `logger` and `init`): `SubConn`,
+-- the type `health`'s `registerClientSideHealthCheckListener` names; before `health`, which imports it.
+-- (pr-nocrash/etcd-22328) moved here from `v3rpc/BaseGrpc.lean`: `clientv3` imports it (`newClient`'s
+-- `balancer.Get`), and so do the model's `roundrobin` and the client's leader-aware balancer, whose
+-- `init`s register their builders (`balancer.Register`, a trust-boundary spec)
+instance grpc_balancer_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.balancer :=
+  define_is_pkg_init iprop(True)
+instance grpc_balancer_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.balancer :=
+  build_get_is_pkg_init_wf
+instance grpc_roundrobin_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.google_golang_org.grpc.balancer.roundrobin :=
+  define_is_pkg_init iprop(True)
+instance grpc_roundrobin_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.google_golang_org.grpc.balancer.roundrobin :=
+  build_get_is_pkg_init_wf
+instance clientv3_leader_is_pkg_init_inst :
+    IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.balancer.leader :=
+  define_is_pkg_init iprop(True)
+instance clientv3_leader_get_is_pkg_init_wf_inst :
+    GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.client.v3.internal.balancer.leader :=
+  build_get_is_pkg_init_wf
+
 -- The names-only packages of `clientv3.Client`'s field types.
 
 instance clientv3_credentials_is_pkg_init_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.client.v3.credentials :=

@@ -148,8 +148,8 @@ public import Proof.go_etcd_io.etcd.client.v3.progressRequest__toPB
 public import Proof.google_golang_org.protobuf.proto.Clone
 public import Proof.google_golang_org.protobuf.proto.EqualStatus
 public import Proof.math.rand.Float64
-public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__Close
-public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.EtcdManualResolver__SetEndpoints
+public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver__Close
+public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.ManualResolver__SetEndpoints
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.New
 public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__AuthEnable
 public import Proof.go_etcd_io.etcd.client.v3.retryAuthClient__Authenticate
@@ -492,13 +492,13 @@ theorem v3.Client.wp_GetLogger :
     EtcdGrove.Client.GetLogger.spec (GF := GF) (hG := hG) :=
   EtcdGrove.Client.GetLogger.wp_proof
 
-theorem resolver.EtcdManualResolver.wp_SetEndpoints :
-    EtcdGrove.resolver.EtcdManualResolver.SetEndpoints.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.resolver.EtcdManualResolver.SetEndpoints.wp_proof
+theorem resolver.ManualResolver.wp_SetEndpoints :
+    EtcdGrove.resolver.ManualResolver.SetEndpoints.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.resolver.ManualResolver.SetEndpoints.wp_proof
 
 theorem v3.Client.wp_SetEndpoints :
     EtcdGrove.Client.SetEndpoints.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Client.SetEndpoints.wp_proof resolver.EtcdManualResolver.wp_SetEndpoints
+  EtcdGrove.Client.SetEndpoints.wp_proof resolver.ManualResolver.wp_SetEndpoints
 
 theorem v3.Client.wp_autoSync :
     EtcdGrove.Client.autoSync.spec (GF := GF) (hG := hG) :=
@@ -824,9 +824,9 @@ theorem resolver.wp_New :
     EtcdGrove.resolver.New.spec (GF := GF) (hG := hG) :=
   EtcdGrove.resolver.New.wp_proof
 
-theorem resolver.EtcdManualResolver.wp_Close :
-    EtcdGrove.resolver.EtcdManualResolver.Close.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.resolver.EtcdManualResolver.Close.wp_proof
+theorem resolver.ManualResolver.wp_Close :
+    EtcdGrove.resolver.ManualResolver.Close.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.resolver.ManualResolver.Close.wp_proof
 
 theorem v3.wp_NewCluster :
     EtcdGrove.NewCluster.spec (GF := GF) (hG := hG) :=
@@ -854,7 +854,7 @@ theorem credentials.wp_NewPerRPCCredentialBundle :
 
 theorem v3.wp_newClient [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.newClient.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.newClient.wp_proof context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints resolver.EtcdManualResolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getToken v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle
+  EtcdGrove.newClient.wp_proof context.wp_TODO context.wp_WithCancelTodo resolver.wp_New v3.Client.wp_SetEndpoints resolver.ManualResolver.wp_Close v3.Client.wp_dialWithBalancer v3.wp_NewCluster v3.wp_NewKV v3.wp_NewLease v3.wp_NewWatcher v3.wp_NewAuth v3.wp_NewMaintenance v3.Client.wp_getToken v3.Client.wp_autoSync v3.Client.wp_Close credentials.wp_NewPerRPCCredentialBundle
 
 theorem v3.clientv3.wp_New [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.clientv3.New.spec (GF := GF) (hG := hG) :=

@@ -4384,6 +4384,27 @@ _GH.setdefault('after', {}).update({
     'init.«0»': hook_fact_steps() + hook_store_steps(['HealthCheckFunc']),
     'init.«1»': hook_fact_steps() + ['try wp_auto'] + hook_store_steps(['RegisterClientHealthCheckListener']),
 })
+# (pr-nocrash/etcd-22328) the `init`s that register a balancer builder (`balancer.Register(builder{})`): the
+# model's `roundrobin` and the client's leader-aware balancer, through grpc's `Register` (a trust-boundary
+# axiom, `Proof/google_golang_org/grpc/balancer/Register.lean`), whose premise is the builder's `Name()`
+# (translated: it returns the package's constant `Name`)
+def register_builder_steps():
+    return ['try wp_auto',
+            'wp_apply (EtcdGrove.balancer.Register.wp_proof (hG := hG)) $$ [${Hd:google_golang_org.grpc.balancer}]',
+            '· iintro !> %Φ HΦ',
+            '  wp_method_call',
+            '  wp_call',
+            '  try wp_auto',
+            '  iapply HΦ',
+            'try wp_auto']
+for _p, _what in [('google_golang_org.grpc.balancer.roundrobin', "the model's `roundrobin`"),
+                  ('go_etcd_io.etcd.client.v3.internal.balancer.leader', "the client's leader-aware balancer")]:
+    SPECIAL[_p] = dict(
+        doc=f'''Its fact is `True`. Its initializer initializes its imports and runs its translated `init`
+({_what}, pr-nocrash/etcd-22328), `balancer.Register(builder{{}})`, through grpc's `Register` (the trust-boundary
+axiom `balancer.Register.wp_proof`), whose premise is the builder's translated `Name()`.''',
+        imports=['Proof.google_golang_org.grpc.balancer.Register'],
+        after={'init.«0»': register_builder_steps()})
 # (prove-http3, 2026-11-21) net/textproto: `CanonicalMIMEHeaderKey`'s interned keys
 _TP = 'net.textproto'
 def _tp_lit(x, n):

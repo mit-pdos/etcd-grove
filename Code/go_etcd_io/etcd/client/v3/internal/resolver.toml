@@ -1,11 +1,12 @@
 # Types and names only: the type of `clientv3.Client`'s field `resolver`
-# (`*EtcdManualResolver`); (item 5, client construction) the scheme `Schema`, which
+# (`*ManualResolver`, `*EtcdManualResolver` until etcd-io/etcd#22328, which adds its two mutexes:
+# hence the import of `sync`); (item 5, client construction) the scheme `Schema`, which
 # `clientv3`'s `dial` puts in the target.
-translate = ["!*", "Schema", "New", "EtcdManualResolver.SetEndpoints",
-             "EtcdManualResolver.updateState", "getCC", "EtcdManualResolver.CC",
-             "EtcdManualResolver.Close"]
+translate = ["!*", "Schema", "New", "ManualResolver.SetEndpoints",
+             "ManualResolver.updateState", "getCC", "ManualResolver.CC",
+             "ManualResolver.Close", "_"]
 imports = ["!*", "google.golang.org/grpc/resolver", "google.golang.org/grpc/resolver/manual",
-           "google.golang.org/grpc/serviceconfig"]
+           "google.golang.org/grpc/serviceconfig", "sync"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

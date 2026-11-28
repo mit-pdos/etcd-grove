@@ -72,6 +72,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   RangeStreamResponse_instance : RangeStreamResponse.TypeAssumptions
   OpResponse_instance : OpResponse.TypeAssumptions
   kv_instance : kv.TypeAssumptions
+  leaderTracker_instance : leaderTracker.TypeAssumptions
+  hintIdentity_instance : hintIdentity.TypeAssumptions
+  leaderStatus_instance : leaderStatus.TypeAssumptions
   LeaseRevokeResponse_instance : LeaseRevokeResponse.TypeAssumptions
   LeaseID_instance : LeaseID.TypeAssumptions
   LeaseGrantResponse_instance : LeaseGrantResponse.TypeAssumptions
@@ -216,8 +219,10 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_slices_Assumption : _root_.Perennial.slices.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
+  import_balancer_Assumption : _root_.Perennial.google_golang_org.grpc.balancer.Assumptions
   import_codes_Assumption : _root_.Perennial.google_golang_org.grpc.codes.Assumptions
   import_grpc_credentials_Assumption : _root_.Perennial.google_golang_org.grpc.credentials.Assumptions
   import_insecure_Assumption : _root_.Perennial.google_golang_org.grpc.credentials.insecure.Assumptions
@@ -230,10 +235,12 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_resolver_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.internal.resolver.Assumptions
   import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
+  import_roundrobin_Assumption : _root_.Perennial.google_golang_org.grpc.balancer.roundrobin.Assumptions
+  import_leader_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.internal.balancer.leader.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
   import_io_Assumption : _root_.Perennial.io.Assumptions
-  import_peer_Assumption : _root_.Perennial.google_golang_org.grpc.peer.Assumptions
   import_rand_Assumption : _root_.Perennial.math.rand.Assumptions
+  import_peer_Assumption : _root_.Perennial.google_golang_org.grpc.peer.Assumptions
   import_mvccpb_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Assumptions
 
 attribute [instance] Assumptions.AuthEnableResponse_instance
@@ -288,6 +295,9 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.RangeStreamResponse_instance
   Assumptions.OpResponse_instance
   Assumptions.kv_instance
+  Assumptions.leaderTracker_instance
+  Assumptions.hintIdentity_instance
+  Assumptions.leaderStatus_instance
   Assumptions.LeaseRevokeResponse_instance
   Assumptions.LeaseID_instance
   Assumptions.LeaseGrantResponse_instance
@@ -432,8 +442,10 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.import_sync_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_errors_Assumption
+  Assumptions.import_slices_Assumption
   Assumptions.import_atomic_Assumption
   Assumptions.import_zap_Assumption
+  Assumptions.import_balancer_Assumption
   Assumptions.import_codes_Assumption
   Assumptions.import_grpc_credentials_Assumption
   Assumptions.import_insecure_Assumption
@@ -446,10 +458,12 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.import_resolver_Assumption
   Assumptions.import_proto_Assumption
   Assumptions.import_tls_Assumption
+  Assumptions.import_roundrobin_Assumption
+  Assumptions.import_leader_Assumption
   Assumptions.import_metadata_Assumption
   Assumptions.import_io_Assumption
-  Assumptions.import_peer_Assumption
   Assumptions.import_rand_Assumption
+  Assumptions.import_peer_Assumption
   Assumptions.import_mvccpb_Assumption
 
 end go_etcd_io.etcd.client.v3

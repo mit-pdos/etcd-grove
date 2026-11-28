@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.internal.resolver.Assumptions]
 variable [manual_sem : google_golang_org.grpc.resolver.manual.Assumptions]
 
 /-- (prove-grpc3, 2026-11-21: until then a trust-boundary axiom) `New(eps...)` is
-`&EtcdManualResolver{Resolver: manual.NewBuilderWithScheme(Schema), endpoints: eps}`: the manual
+`&ManualResolver{Resolver: manual.NewBuilderWithScheme(Schema), endpoints: eps}`: the manual
 resolver's fields are fresh, its mutex gets the lock invariant, its `cc` (`nil`) is split between the
 invariant and `etcdResolverOwn`, its `CloseCallback` persisted for `etcdResolverCloser`. -/
 theorem resolver.New.wp_proof : resolver.New.spec (GF := GF) (hG := hG) := by

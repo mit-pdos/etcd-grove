@@ -1,0 +1,8 @@
+# (pr-nocrash/etcd-22328) The model's `roundrobin` (models/grpc/balancer/roundrobin): types and names only,
+# but `Name` (the client's `DefaultBalancerName`) and the package's `init` (`balancer.Register(builder{})`)
+# with `builder.Name`, which `Register` calls.
+translate = ["!*", "Name", "init.0", "builder.Name"]
+imports = ["!*", "google.golang.org/grpc/balancer"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true

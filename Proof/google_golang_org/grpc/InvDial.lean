@@ -59,7 +59,7 @@ the resolver's state is grpc's once it is dialed with (`NewClient` takes it), an
 config sets no method config: no retry policy, no `timeout`, no `waitForReady` (k8s 7e-1, 2026-11-10, decided by etcd-grove-81: a `retryPolicy` that
 exhausts its attempts makes grpc-go v1.84 return a `*fmt.wrapError`, `stream.go:867`, which
 `grpcInvokerOk`/`cliStreamErr` exclude through `clientErr`; no dial option of `GrpcDialOpt` sets a
-default service config). etcd's `EtcdManualResolver` gives it for plain endpoints
+default service config). etcd's `ManualResolver` gives it for plain endpoints
 (`client/v3/InvNew.lean`, `etcdResolver_grpc`: `{"loadBalancingPolicy":"round_robin"}` only).
 -/
 module

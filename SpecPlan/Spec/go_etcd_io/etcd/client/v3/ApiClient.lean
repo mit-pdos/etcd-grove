@@ -278,7 +278,7 @@ opaque epsTok [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors}
 def clientVia (c : Loc) (ep : GoString) : IProp GF := epsTok c DFrac.discard [ep]
 /-- **No RPC has been made on the client `c`'s connection yet** (exclusive; verify round, the
 coordinator's decision (b) on `issues/etcd-client-resolver-build-race.md`): grpc builds the
-resolver (`EtcdManualResolver.Build`, reading its endpoints unlocked) when the channel leaves idle,
+resolver (`ManualResolver.Build`, reading its endpoints unlocked) when the channel leaves idle,
 on an RPC, while `SetEndpoints` writes them under `epMu` only: `SetEndpoints` is safe only while no
 RPC can wake the channel. `newClient` holds it for its own `SetEndpoints` (before it dials) and gives
 it to no caller: `Sync` and auto-sync are out of the top-level workloads (`cfgOk` requires
@@ -313,7 +313,7 @@ def retryOptsAt (sl : GoSlice) (fs : List (RetryOptsM → RetryOptsM)) : IProp G
 opaque optionsAt [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] (p : Loc) (o : RetryOptsM) : IProp GF := iprop(True)
 
 /-- **Dial options naming the target** (persistent; slot, 2a and `internal/resolver`):
-`grpc.WithResolvers(r)` of an `EtcdManualResolver` whose endpoints all serve `γ`. -/
+`grpc.WithResolvers(r)` of an `ManualResolver` whose endpoints all serve `γ`. -/
 opaque dialTargetOk [GooseExts] [GooseSemantics] [GooseInterp] {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] (sl : GoSlice) (γ : Cluster) : IProp GF := iprop(True)
 
 /-- **Transport credentials a dial may use** (persistent; slot, 2a). -/

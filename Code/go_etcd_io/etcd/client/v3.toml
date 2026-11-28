@@ -173,6 +173,11 @@ translate = [
   "Client.refreshToken",
   "isSafeRetry",
   "Client.Endpoints",
+  # (pr-nocrash/etcd-22328) `Endpoints` reads through `endpointSnapshot` (a `slices.Clone` under the
+  # read lock); `DefaultBalancerName` (grpc's `roundrobin.Name`) and `LeaderAwareBalancerName`
+  # (`leader.Name`), which `newClient` and `dialSetupOpts` compare with: hence the imports of `slices`,
+  # grpc's `balancer` (`newClient`'s `balancer.Get`) and `roundrobin` and the client's `leader`
+  "Client.endpointSnapshot", "DefaultBalancerName", "LeaderAwareBalancerName",
   "isSafeRetryImmutableRPC",
   "isSafeRetryMutableRPC",
   "retryPolicy.String",
@@ -329,7 +334,7 @@ translate = [
   # then the trust-boundary axiom `Client.streamClientInterceptor.wp_proof`
   "Client.streamClientInterceptor",
 ]
-imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand"]
+imports = ["!*", "context", "sync", "time", "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb", "go.etcd.io/etcd/api/v3/mvccpb", "go.etcd.io/etcd/api/v3/v3rpc/rpctypes", "google.golang.org/grpc/codes", "google.golang.org/grpc/status", "google.golang.org/grpc", "google.golang.org/grpc/credentials", "go.etcd.io/etcd/client/v3/internal/resolver", "go.etcd.io/etcd/client/v3/credentials", "go.uber.org/zap", "sync/atomic", "google.golang.org/protobuf/proto", "fmt", "errors", "google.golang.org/grpc/peer", "crypto/tls", "strings", "google.golang.org/grpc/keepalive", "google.golang.org/grpc/credentials/insecure", "go.etcd.io/etcd/client/v3/internal/endpoint", "go.etcd.io/etcd/client/pkg/v3/logutil", "io", "google.golang.org/grpc/metadata", "math/rand", "slices", "google.golang.org/grpc/balancer", "google.golang.org/grpc/balancer/roundrobin", "go.etcd.io/etcd/client/v3/internal/balancer/leader"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

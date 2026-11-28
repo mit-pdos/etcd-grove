@@ -12,10 +12,13 @@ public import GeneratedProof.go_etcd_io.etcd.api.v3.mvccpb
 public import GeneratedProof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.logutil
 public import GeneratedProof.go_etcd_io.etcd.client.v3.credentials
+public import GeneratedProof.go_etcd_io.etcd.client.v3.internal.balancer.leader
 public import GeneratedProof.go_etcd_io.etcd.client.v3.internal.endpoint
 public import GeneratedProof.go_etcd_io.etcd.client.v3.internal.resolver
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.google_golang_org.grpc
+public import GeneratedProof.google_golang_org.grpc.balancer
+public import GeneratedProof.google_golang_org.grpc.balancer.roundrobin
 public import GeneratedProof.google_golang_org.grpc.codes
 public import GeneratedProof.google_golang_org.grpc.credentials
 public import GeneratedProof.google_golang_org.grpc.credentials.insecure
@@ -26,6 +29,7 @@ public import GeneratedProof.google_golang_org.grpc.status
 public import GeneratedProof.google_golang_org.protobuf.proto
 public import Perennial.GeneratedProof.io
 public import Perennial.GeneratedProof.math.rand
+public import Perennial.GeneratedProof.slices
 public import Perennial.GeneratedProof.strings
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.sync.atomic
@@ -33,6 +37,7 @@ public import Perennial.GeneratedProof.time
 public import Perennial.Golang.Theory
 public import Code.go_etcd_io.etcd.client.v3
 public import GeneratedProof.go_etcd_io.etcd.client.v3.chunk1
+public import GeneratedProof.go_etcd_io.etcd.client.v3.chunk2
 
 @[expose] public section
 
@@ -68,8 +73,10 @@ noncomputable instance Client_typed_pointsto :
     "resolver" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"resolver" l) v.resolver' dq ∗
     "epMu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"epMu" l) v.epMu' dq ∗
     "endpoints" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"endpoints" l) v.endpoints' dq ∗
+    "endpointGeneration" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"endpointGeneration" l) v.endpointGeneration' dq ∗
     "ctx" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" l) v.ctx' dq ∗
     "cancel" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"cancel" l) v.cancel' dq ∗
+    "leaderTracker" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"leaderTracker" l) v.leaderTracker' dq ∗
     "Username" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"Username" l) v.Username' dq ∗
     "Password" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"Password" l) v.Password' dq ∗
     "Token" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"Token" l) v.Token' dq ∗
@@ -277,6 +284,22 @@ noncomputable instance Client_access_store_endpoints (l : Loc) (v : go_etcd_io.e
  by
   solve_pointsto_access_struct
 
+noncomputable instance Client_access_load_endpointGeneration (l : Loc) (v : go_etcd_io.etcd.client.v3.Client) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"endpointGeneration" l) v.endpointGeneration' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"endpointGeneration" l) v.endpointGeneration' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Client_access_store_endpointGeneration (l : Loc) (v : go_etcd_io.etcd.client.v3.Client) (endpointGeneration' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"endpointGeneration" l) v.endpointGeneration' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"endpointGeneration" l) endpointGeneration' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with endpointGeneration' := endpointGeneration' } : go_etcd_io.etcd.client.v3.Client) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
 noncomputable instance Client_access_load_ctx (l : Loc) (v : go_etcd_io.etcd.client.v3.Client) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" l) v.ctx' dq)
@@ -306,6 +329,22 @@ noncomputable instance Client_access_store_cancel (l : Loc) (v : go_etcd_io.etcd
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"cancel" l) v.cancel' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"cancel" l) cancel' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cancel' := cancel' } : go_etcd_io.etcd.client.v3.Client) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Client_access_load_leaderTracker (l : Loc) (v : go_etcd_io.etcd.client.v3.Client) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"leaderTracker" l) v.leaderTracker' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"leaderTracker" l) v.leaderTracker' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Client_access_store_leaderTracker (l : Loc) (v : go_etcd_io.etcd.client.v3.Client) (leaderTracker' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"leaderTracker" l) v.leaderTracker' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.Client go!"leaderTracker" l) leaderTracker' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with leaderTracker' := leaderTracker' } : go_etcd_io.etcd.client.v3.Client) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -407,6 +446,267 @@ noncomputable instance Client_access_store_lg (l : Loc) (v : go_etcd_io.etcd.cli
 
 end def_
 end Client
+
+namespace leaderTracker
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : go_etcd_io.etcd.client.v3.Assumptions]
+
+noncomputable instance leaderTracker_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.client.v3.leaderTracker where
+  typedPointstoDef l v dq := iprop(
+    "client" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"client" l) v.client' dq ∗
+    "refreshInterval" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"refreshInterval" l) v.refreshInterval' dq ∗
+    "rediscoveryDelay" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"rediscoveryDelay" l) v.rediscoveryDelay' dq ∗
+    "statusTimeout" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"statusTimeout" l) v.statusTimeout' dq ∗
+    "invalidatec" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"invalidatec" l) v.invalidatec' dq ∗
+    "donec" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"donec" l) v.donec' dq ∗
+    "epoch" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"epoch" l) v.epoch' dq ∗
+    "current" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"current" l) v.current' dq ∗
+    "currentRef" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"currentRef" l) v.currentRef' dq ∗
+    "hintEpoch" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintEpoch" l) v.hintEpoch' dq ∗
+    "nextHintID" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"nextHintID" l) v.nextHintID' dq ∗
+    "hintID" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintID" l) v.hintID' dq ∗
+    "hintAddress" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintAddress" l) v.hintAddress' dq ∗
+    "pendingInvalidation" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"pendingInvalidation" l) v.pendingInvalidation' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance leaderTracker_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.v3.leaderTracker go_etcd_io.etcd.client.v3.leaderTracker.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance leaderTracker_access_load_client (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"client" l) v.client' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"client" l) v.client' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_client (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (client' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"client" l) v.client' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"client" l) client' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with client' := client' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_refreshInterval (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"refreshInterval" l) v.refreshInterval' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"refreshInterval" l) v.refreshInterval' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_refreshInterval (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (refreshInterval' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"refreshInterval" l) v.refreshInterval' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"refreshInterval" l) refreshInterval' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with refreshInterval' := refreshInterval' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_rediscoveryDelay (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"rediscoveryDelay" l) v.rediscoveryDelay' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"rediscoveryDelay" l) v.rediscoveryDelay' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_rediscoveryDelay (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (rediscoveryDelay' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"rediscoveryDelay" l) v.rediscoveryDelay' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"rediscoveryDelay" l) rediscoveryDelay' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with rediscoveryDelay' := rediscoveryDelay' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_statusTimeout (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"statusTimeout" l) v.statusTimeout' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"statusTimeout" l) v.statusTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_statusTimeout (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (statusTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"statusTimeout" l) v.statusTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"statusTimeout" l) statusTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with statusTimeout' := statusTimeout' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_invalidatec (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"invalidatec" l) v.invalidatec' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"invalidatec" l) v.invalidatec' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_invalidatec (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (invalidatec' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"invalidatec" l) v.invalidatec' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"invalidatec" l) invalidatec' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with invalidatec' := invalidatec' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_donec (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"donec" l) v.donec' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"donec" l) v.donec' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_donec (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (donec' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"donec" l) v.donec' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"donec" l) donec' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with donec' := donec' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_epoch (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"epoch" l) v.epoch' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"epoch" l) v.epoch' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_epoch (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (epoch' : _root_.Perennial.sync.atomic.Uint64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"epoch" l) v.epoch' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"epoch" l) epoch' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with epoch' := epoch' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_current (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"current" l) v.current' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"current" l) v.current' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_current (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (current' : (_root_.Perennial.sync.atomic.Pointer go_etcd_io.etcd.client.v3.hintIdentity)) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"current" l) v.current' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"current" l) current' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with current' := current' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_currentRef (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"currentRef" l) v.currentRef' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"currentRef" l) v.currentRef' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_currentRef (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (currentRef' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"currentRef" l) v.currentRef' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"currentRef" l) currentRef' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with currentRef' := currentRef' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_hintEpoch (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintEpoch" l) v.hintEpoch' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintEpoch" l) v.hintEpoch' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_hintEpoch (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (hintEpoch' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintEpoch" l) v.hintEpoch' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintEpoch" l) hintEpoch' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with hintEpoch' := hintEpoch' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_nextHintID (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"nextHintID" l) v.nextHintID' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"nextHintID" l) v.nextHintID' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_nextHintID (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (nextHintID' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"nextHintID" l) v.nextHintID' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"nextHintID" l) nextHintID' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with nextHintID' := nextHintID' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_hintID (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintID" l) v.hintID' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintID" l) v.hintID' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_hintID (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (hintID' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintID" l) v.hintID' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintID" l) hintID' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with hintID' := hintID' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_hintAddress (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintAddress" l) v.hintAddress' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintAddress" l) v.hintAddress' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_hintAddress (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (hintAddress' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintAddress" l) v.hintAddress' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"hintAddress" l) hintAddress' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with hintAddress' := hintAddress' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_load_pendingInvalidation (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"pendingInvalidation" l) v.pendingInvalidation' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"pendingInvalidation" l) v.pendingInvalidation' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance leaderTracker_access_store_pendingInvalidation (l : Loc) (v : go_etcd_io.etcd.client.v3.leaderTracker) (pendingInvalidation' : _root_.Perennial.sync.atomic.Bool') :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"pendingInvalidation" l) v.pendingInvalidation' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.leaderTracker go!"pendingInvalidation" l) pendingInvalidation' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with pendingInvalidation' := pendingInvalidation' } : go_etcd_io.etcd.client.v3.leaderTracker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end leaderTracker
 
 namespace LeaseGrantResponse
 section def_
@@ -1236,154 +1536,6 @@ noncomputable instance Op_access_store_isOptsWithPrefix (l : Loc) (v : go_etcd_i
 
 end def_
 end Op
-
-namespace LeaseOp
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_etcd_io.etcd.client.v3.Assumptions]
-
-noncomputable instance LeaseOp_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.v3.LeaseOp where
-  typedPointstoDef l v dq := iprop(
-    "id" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseOp go!"id" l) v.id' dq ∗
-    "attachedKeys" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseOp go!"attachedKeys" l) v.attachedKeys' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance LeaseOp_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.v3.LeaseOp go_etcd_io.etcd.client.v3.LeaseOp.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance LeaseOp_access_load_id (l : Loc) (v : go_etcd_io.etcd.client.v3.LeaseOp) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseOp go!"id" l) v.id' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseOp go!"id" l) v.id' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance LeaseOp_access_store_id (l : Loc) (v : go_etcd_io.etcd.client.v3.LeaseOp) (id' : go_etcd_io.etcd.client.v3.LeaseID) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseOp go!"id" l) v.id' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseOp go!"id" l) id' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with id' := id' } : go_etcd_io.etcd.client.v3.LeaseOp) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance LeaseOp_access_load_attachedKeys (l : Loc) (v : go_etcd_io.etcd.client.v3.LeaseOp) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseOp go!"attachedKeys" l) v.attachedKeys' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseOp go!"attachedKeys" l) v.attachedKeys' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance LeaseOp_access_store_attachedKeys (l : Loc) (v : go_etcd_io.etcd.client.v3.LeaseOp) (attachedKeys' : Bool) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseOp go!"attachedKeys" l) v.attachedKeys' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.LeaseOp go!"attachedKeys" l) attachedKeys' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with attachedKeys' := attachedKeys' } : go_etcd_io.etcd.client.v3.LeaseOp) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end LeaseOp
-
-namespace options
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_etcd_io.etcd.client.v3.Assumptions]
-
-noncomputable instance options_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.v3.options where
-  typedPointstoDef l v dq := iprop(
-    "retryPolicy" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"retryPolicy" l) v.retryPolicy' dq ∗
-    "max" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"max" l) v.max' dq ∗
-    "backoffFunc" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"backoffFunc" l) v.backoffFunc' dq ∗
-    "retryAuth" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"retryAuth" l) v.retryAuth' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance options_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.v3.options go_etcd_io.etcd.client.v3.options.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance options_access_load_retryPolicy (l : Loc) (v : go_etcd_io.etcd.client.v3.options) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"retryPolicy" l) v.retryPolicy' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"retryPolicy" l) v.retryPolicy' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance options_access_store_retryPolicy (l : Loc) (v : go_etcd_io.etcd.client.v3.options) (retryPolicy' : go_etcd_io.etcd.client.v3.retryPolicy) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"retryPolicy" l) v.retryPolicy' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"retryPolicy" l) retryPolicy' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with retryPolicy' := retryPolicy' } : go_etcd_io.etcd.client.v3.options) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance options_access_load_max (l : Loc) (v : go_etcd_io.etcd.client.v3.options) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"max" l) v.max' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"max" l) v.max' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance options_access_store_max (l : Loc) (v : go_etcd_io.etcd.client.v3.options) (max' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"max" l) v.max' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"max" l) max' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with max' := max' } : go_etcd_io.etcd.client.v3.options) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance options_access_load_backoffFunc (l : Loc) (v : go_etcd_io.etcd.client.v3.options) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"backoffFunc" l) v.backoffFunc' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"backoffFunc" l) v.backoffFunc' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance options_access_store_backoffFunc (l : Loc) (v : go_etcd_io.etcd.client.v3.options) (backoffFunc' : go_etcd_io.etcd.client.v3.backoffFunc) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"backoffFunc" l) v.backoffFunc' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"backoffFunc" l) backoffFunc' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with backoffFunc' := backoffFunc' } : go_etcd_io.etcd.client.v3.options) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance options_access_load_retryAuth (l : Loc) (v : go_etcd_io.etcd.client.v3.options) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"retryAuth" l) v.retryAuth' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"retryAuth" l) v.retryAuth' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance options_access_store_retryAuth (l : Loc) (v : go_etcd_io.etcd.client.v3.options) (retryAuth' : Bool) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"retryAuth" l) v.retryAuth' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.client.v3.options go!"retryAuth" l) retryAuth' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with retryAuth' := retryAuth' } : go_etcd_io.etcd.client.v3.options) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end options
 
 end go_etcd_io.etcd.client.v3
 end
