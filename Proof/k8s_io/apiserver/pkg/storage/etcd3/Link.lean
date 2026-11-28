@@ -161,10 +161,12 @@ public import Proof.k8s_io.apiserver.pkg.storage.etcd3.shouldStream
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__Create
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__CreateG
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__Delete
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__DeleteG
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__Get
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__GetCurrentResourceVersion
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__GetList
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__GuaranteedUpdate
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__GuaranteedUpdateG
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__Watch
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__appendChunk
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__conditionalDelete
@@ -1010,9 +1012,13 @@ theorem store.wp_conditionalDelete :
     EtcdGrove.k8s.store.conditionalDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.conditionalDelete.wp_proof store.wp_getCurrentState store.wp_getStateFromObject storage.Preconditions.wp_Check store.wp_deleteOnce wp_refreshOnError
 
+theorem store.wp_DeleteG :
+    EtcdGrove.k8s.store.DeleteG.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s.store.DeleteG.wp_proof store.wp_prepareKey conversion.wp_EnforcePtr store.wp_conditionalDelete
+
 theorem store.wp_Delete :
     EtcdGrove.k8s.store.Delete.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s.store.Delete.wp_proof store.wp_prepareKey conversion.wp_EnforcePtr store.wp_conditionalDelete
+  EtcdGrove.k8s.store.Delete.wp_proof store.wp_DeleteG
 
 theorem store.wp_validateMinimumResourceVersion :
     EtcdGrove.k8s.store.validateMinimumResourceVersion.spec (GF := GF) (hG := hG) :=
@@ -1058,9 +1064,13 @@ theorem store.wp_updateOnce :
     EtcdGrove.k8s.store.updateOnce.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.updateOnce.wp_proof store.wp_stateFromEtcdResponse wp_txnError metrics.wp_RecordEtcdRequest storage.wp_NewInternalError tracing.Span.wp_AddEvent «attribute».wp_String «attribute».wp_Int klog.wp_V klog.Verbose.wp_Infof
 
+theorem store.wp_GuaranteedUpdateG :
+    EtcdGrove.k8s.store.GuaranteedUpdateG.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s.store.GuaranteedUpdateG.wp_proof store.wp_prepareKey wp_getTypeName conversion.wp_EnforcePtr store.wp_getCurrentState store.wp_getStateFromObject storage.Preconditions.wp_Check store.wp_updateState store.wp_updateOnce wp_refreshOnError tracing.wp_Start tracing.Span.wp_AddEvent tracing.Span.wp_End «attribute».wp_String «attribute».wp_Int audit.wp_GetAuditIDTruncated
+
 theorem store.wp_GuaranteedUpdate :
     EtcdGrove.k8s.store.GuaranteedUpdate.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s.store.GuaranteedUpdate.wp_proof store.wp_prepareKey wp_getTypeName conversion.wp_EnforcePtr store.wp_getCurrentState store.wp_getStateFromObject storage.Preconditions.wp_Check store.wp_updateState store.wp_updateOnce wp_refreshOnError tracing.wp_Start tracing.Span.wp_AddEvent tracing.Span.wp_End «attribute».wp_String «attribute».wp_Int audit.wp_GetAuditIDTruncated
+  EtcdGrove.k8s.store.GuaranteedUpdate.wp_proof store.wp_GuaranteedUpdateG
 
 theorem store.wp_watchContext :
     EtcdGrove.k8s.store.watchContext.spec (GF := GF) (hG := hG) :=
