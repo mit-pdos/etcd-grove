@@ -17,6 +17,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__GetLimit
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeRequest__GetCountOnly
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Tracer__Start
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__LogIfLong
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__Step
 public import Spec.go_opentelemetry_io.otel.trace.WithAttributes
 public import Spec.go_opentelemetry_io.otel.«attribute».String
@@ -53,7 +54,7 @@ caller's chunks carry (`rangeStreamPassed`, persistent). -/
 local macro "rs_get" : tactic => `(tactic| (
   wp_auto
   wp_apply (hRS ctx2 _ trc false r o _ Ψ Ξ) $$ [Hmr Hlr Hown0 HK Hlim Hrev]
-    as %errv ⟨Hmr, Hlr, -, Hback, Hres⟩
+    as %errv ⟨Hmr, Hlr, Htr, Hback, Hres⟩
   · iframe # Hmr Hlr Hown0
     isplitl [HK Hlim Hrev]
     · iunfold rangeRequestOwn
@@ -70,7 +71,7 @@ local macro "rs_get" : tactic => `(tactic| (
   (try wp_auto)
   iapply HΦ'
   iexists errv
-  iframe err Hmr Hlr Hback
+  iframe err Hmr Hlr Htr Hback
   iexact Hres))
 
 set_option hygiene false in
@@ -90,11 +91,12 @@ local macro "rs_why" : tactic => `(tactic| (
 set_option hygiene false in
 /-- From `doSerialize`'s result on: its error, or `rangeStream`'s. -/
 local macro "rs_out" : tactic => `(tactic| (
-  icases Hds with ⟨Hard, (⟨%Hs0, -, %errv, err, Hmr, Hlr, Hback, Hres⟩ |
+  icases Hds with ⟨Hard, (⟨%Hs0, -, %errv, err, Hmr, Hlr, ⟨%te2, Hown2⟩, Hback, Hres⟩ |
     ⟨%Hs0, #HsE, HsW0, Hg⟩)⟩
   · subst Hs0
     wp_auto
-    wp_apply HEnd
+    wp_apply hLong trc te2 _ $$ [Hown2] as -
+    · iexact Hown2
     (try wp_auto)
     iapply HΦ
     isplitl [Hmr Hlr Hrr Hard]
@@ -113,10 +115,11 @@ local macro "rs_out" : tactic => `(tactic| (
     | ok sei =>
       rs_why
       ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
-      icases Hg with (⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩, -⟩ |
-        ⟨%errv, err, Hmr, Hlr, Hback, -⟩)
+      icases Hg with (⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩, Hown2⟩ |
+        ⟨%errv, err, Hmr, Hlr, ⟨%te2, Hown2⟩, Hback, -⟩)
       · wp_auto
-        wp_apply HEnd
+        wp_apply hLong trc false _ $$ [Hown2] as -
+        · iexact Hown2
         (try wp_auto)
         iapply HΦ
         isplitl [Hmr Hlr Hrr Hard]
@@ -129,7 +132,8 @@ local macro "rs_out" : tactic => `(tactic| (
         iframe HsE1 HsW
         ipureintro; intro h; cases h
       · wp_auto
-        wp_apply HEnd
+        wp_apply hLong trc te2 _ $$ [Hown2] as -
+        · iexact Hown2
         (try wp_auto)
         iapply HΦ
         isplitl [Hmr Hlr Hrr Hard]
@@ -142,11 +146,6 @@ local macro "rs_out" : tactic => `(tactic| (
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 8000000 in
 theorem EtcdServer.RangeStream.wp_proof
-    (hTS : traceutil.Tracer.Start.spec (GF := GF) (hG := hG))
-    (hWA : trace.WithAttributes.spec (GF := GF) (hG := hG))
-    (hAS : «attribute».String.spec (GF := GF) (hG := hG))
-    (hAI64 : «attribute».Int64.spec (GF := GF) (hG := hG))
-    (hAB : «attribute».Bool.spec (GF := GF) (hG := hG))
     (hGK : RangeRequest.GetKey.spec (GF := GF) (hG := hG))
     (hGE : RangeRequest.GetRangeEnd.spec (GF := GF) (hG := hG))
     (hGR : RangeRequest.GetRevision.spec (GF := GF) (hG := hG))
@@ -154,6 +153,7 @@ theorem EtcdServer.RangeStream.wp_proof
     (hGC : RangeRequest.GetCountOnly.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hET : traceutil.EnsureTrace.spec (GF := GF) (hG := hG))
+    (hLong : traceutil.Trace.LogIfLong.spec (GF := GF) (hG := hG))
     (hStep : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
     (hDS : EtcdServer.doSerialize.spec (GF := GF) (hG := hG))
     (hRS : EtcdServer.rangeStream.spec (GF := GF) (hG := hG)) :
@@ -189,14 +189,16 @@ theorem EtcdServer.RangeStream.wp_proof
   · itrivial
   iintro !> -
   wp_auto
-  -- the span's attributes
+  -- (etcd-io/etcd#22774) the trace's fields, its child span started by `EnsureTrace` (no
+  -- `Tracer.Start` here any more), then `defer trace.LogIfLong(traceThreshold)`
+  wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
+  · iframe #; iframe Hlr
+  (try wp_auto)
   wp_apply hGK r ksl (DFrac.own 1) $$ [HK] as HK
   · iframe #; iframe HK; ipureintro; exact Hrn
   (try wp_auto)
   wp_apply wp_bytes_to_string $$ [Hks] as -
   · iexact Hks
-  (try wp_auto)
-  wp_apply hAS as %a1 -
   (try wp_auto)
   wp_apply hGE r esl $$ []
   · iframe #; ipureintro; exact Hrn
@@ -204,73 +206,41 @@ theorem EtcdServer.RangeStream.wp_proof
   wp_apply wp_bytes_to_string $$ [Hes] as -
   · iexact Hes
   (try wp_auto)
-  wp_apply hAS as %a2 -
-  (try wp_auto)
   wp_apply hGR r rev0 (DFrac.own 1) $$ [Hrev] as Hrev
   · iframe #; iframe Hrev; ipureintro; exact Hrn
-  (try wp_auto)
-  wp_apply hAI64 as %a3 -
   (try wp_auto)
   wp_apply hGL r limit (DFrac.own 1) $$ [Hlim] as Hlim
   · iframe #; iframe Hlim; ipureintro; exact Hrn
   (try wp_auto)
-  wp_apply hAI64 as %a4 -
-  (try wp_auto)
   wp_apply hGC r co $$ []
   · iframe #; ipureintro; exact Hrn
-  (try wp_auto)
-  wp_apply hAB as %a5 -
-  (try wp_auto)
-  wp_apply wp_slice_literal
-  isplitr
-  · ipureintro; rfl
-  iintro %asl ⟨-, -⟩
-  (try wp_auto)
-  wp_apply hWA as %opt -
-  (try wp_auto)
-  wp_apply wp_slice_literal
-  isplitr
-  · ipureintro; rfl
-  iintro %osl ⟨-, -⟩
-  (try wp_auto)
-  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, -, -, #Hlibw, -⟩
-  · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
-  ihave #Hlib1 := Hlibw $$ Hlib
-  iunfold trace.isSpan at Hsp
-  icases Hsp with ⟨%si', %Hsi', #HEnd, -, -⟩
-  subst Hsi'
-  (try wp_auto)
-  -- the trace
-  wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
-  · iframe #; iframe Hlr
-  (try wp_auto)
-  wp_apply wp_bytes_to_string $$ [Hks] as -
-  · iexact Hks
-  (try wp_auto)
-  wp_apply wp_bytes_to_string $$ [Hes] as -
-  · iexact Hes
   (try wp_auto)
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl
   iintro %fsl ⟨Hfl, Hflc⟩
   (try wp_auto)
-  wp_apply hET ctx1 _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
-    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2, -, -, #Hlibw2⟩
+  wp_apply hET ctx _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
+    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2, -, -, #Hlibw2, -⟩
   · iframe #
     isplitr
-    · iapply Hctr1 $$ Hct
+    · iunfold mvcc.txnCtx; iright; iexact Hctx
     iframe Hto
-    iunfold traceutil.ownFields
-    iexists _
-    iframe Hfl Hflc
-    ipureintro
-    exact traceutil.fieldsWf_cons_string _ _ _
-      (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
-  ihave #Hlib2 := Hlibw2 $$ Hlib1
+    isplitl [Hfl Hflc]
+    · iunfold traceutil.ownFields
+      iexists _
+      iframe Hfl Hflc
+      ipureintro
+      exact traceutil.fieldsWf_cons_string _ _ _
+        (traceutil.fieldsWf_cons_string _ _ _
+          (traceutil.fieldsWf_cons_int _ _ _ (.int64 _) _
+            (traceutil.fieldsWf_cons_int _ _ _ (.int64 _) _
+              (traceutil.fieldsWf_cons_bool _ _ _ traceutil.fieldsWf_nil))))
+    iright
+    iapply trace.spanValOk_of_libCtxOk $$ Hlib
+  ihave #Hlib2 := Hlibw2 $$ Hlib
   ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
-  · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
-    iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
+  · iapply auth.ctxToken_transfer_gate E.authOn ctx ctx2 tok $$ [$Hmd2 $HtokC]
   (try wp_auto)
   ipersist s
   ipersist r
@@ -332,7 +302,8 @@ theorem EtcdServer.RangeStream.wp_proof
   · -- the read index's error: return it
     subst Hv
     wp_auto
-    wp_apply HEnd
+    wp_apply hLong trc false _ $$ [Hown0] as -
+    · iexact Hown0
     (try wp_auto)
     iapply HΦ
     isplitl [Hmr Hlr Hrr Hard]
@@ -368,7 +339,7 @@ theorem EtcdServer.RangeStream.wp_proof
         structFieldRef etcdserverpb.RangeRequest go!"Limit" r ↦ limit ∗
         structFieldRef etcdserverpb.RangeRequest go!"Revision" r ↦ rev0)
       iprop(∃ errv : GoInterface, err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
-        rangeRequestBack r ∗
+        (∃ te' : Bool, traceutil.ownTrace trc te') ∗ rangeRequestBack r ∗
         (⌜errv = GoInterface.nil⌝ ∨ (⌜errv ≠ GoInterface.nil⌝ ∗ applyErrIs errv ∗ rangeReadErr errv) ∨
           ∃ resp : Loc, Ξ resp errv))
       (fun info => apply.rangeClass E.authMode info o) (fun _ _ => iprop(True)) trc false n)
@@ -448,7 +419,7 @@ theorem EtcdServer.RangeStream.wp_proof
         structFieldRef etcdserverpb.RangeRequest go!"Limit" r ↦ limit ∗
         structFieldRef etcdserverpb.RangeRequest go!"Revision" r ↦ rev0)
       iprop(∃ errv : GoInterface, err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
-        rangeRequestBack r ∗
+        (∃ te' : Bool, traceutil.ownTrace trc te') ∗ rangeRequestBack r ∗
         (⌜errv = GoInterface.nil⌝ ∨ (⌜errv ≠ GoInterface.nil⌝ ∗ applyErrIs errv ∗ rangeReadErr errv) ∨
           ∃ resp : Loc, Ξ resp errv))
       (fun info => apply.rangeClassFrom E.authMode n info o)
