@@ -1,5 +1,5 @@
 {"pr": 22959, "outcome": "proved", "branch": "pr-nocrash/etcd-22959", "fork_branch": "pr-22959-nocrash-goose-lean",
- "start_utc": "2026-11-28T05:17:24Z", "end_utc": "2026-11-28T06:16:00Z", "vm_builds": 7, "vm_build_seconds": 2371,
+ "start_utc": "2026-11-28T05:17:24Z", "end_utc": "2026-11-28T06:15:00Z", "vm_builds": 7, "vm_build_seconds": 2371,
  "lean_files_changed": 27, "lean_lines_added": 273, "lean_lines_removed": 546, "go_conflicts": 0,
  "theorem_axioms_unchanged": true, "new_axioms": [],
  "axioms_rereviewed": ["etcd_dist.Watch_dist.wp_proof: still true", "etcd_dist.authd.WatchOn_dist.wp_proof: still true", "etcd_dist.RequestProgress_dist.wp_proof: still true"],
