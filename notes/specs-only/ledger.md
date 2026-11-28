@@ -9701,6 +9701,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`Sim/BootLen.lean`): `simPreD_bootLen`, `simPreD_undoBootLen` (and `antSimD_bootLen`, `antSimD_undoBootLen`).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (task of Sim round 29; the length form
   chosen by the Sim helper as the lead allowed if the prefix is hard).
+
+## 2026-11-28: B2 Sim round 30, `antSim_initD.stmt` (new; antithesis parity B2, #33)
+
+- **Spec.** `antSim_initD.stmt` (`Sim/StmtsB2.lean`): B1's `antSim_init` over `AntSimD` and `GlobalOkV`, what the B2
+  `RunCluster` allocates its invariant from: `∀ R dec V, (∀ n, FreshView R (V n) ∧ (V n).jobs = [] ∧ (V n).ajobs = []) →
+  ∃ S, Prefix R.cfg [] S ∧ AntSimD R dec S V [] [] ∧ ∀ G, BootFacts R G → GlobalOkV R S V [] G`.
+- **Change from B1's shape.** The premise gains `jobs = [] ∧ ajobs = []`: `FreshView` does not name async's queues, and
+  `JobsOk`/`ApplyChainOk` are false for a fresh view with a queued job or apply (nothing sent, nothing handed out). The
+  harness's `viewInit` has both empty (defaults). Bootstrapped, a fresh view's disk is its own state (term 1, the boot
+  log), so `NodeFactsD`'s boot-length bound holds with equality; no disk fact of the Go side is read (`nodeOwnB2HD`'s
+  `down` arm no longer needs `DiskRel`).
+- **Evidence.** Proved (`Sim/InitD.lean`, at B1's `initS`: `antSim_initS`, the B1 proof restated at that state, with
+  `antSim_init` from it, its statement unchanged), std axioms.
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (task of Sim round 30, pre-approved
+  within B1's shape).
 ## 2026-11-28: B2 harness round 29, `nodeOwnB2HD`'s `down` arm += `nodeFieldsB2` (antithesis parity B2, #33)
 
 - **Spec.** `nodeOwnB2HD` (`HarnessDur.lean`), its `.down` arm.
@@ -9742,6 +9757,41 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** `∀ [ThreadBoundLe GF (2 ^ 31 - 9)]` (`K = 9 ≥ R.N`). Interim: it lowers the thread bound the
   top-level theorem may assume; listed in the B2 packet for the coordinator.
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (harness round 30's proposal 3).
+
+## 2026-11-28: B2 harness round 32, every node goroutine's `nodesWg` slot lent (antithesis parity B2, #33)
+
+- **Spec.** `AntNamesB2`, `nodeDoneB2`, `restarterOwn`, `downInvB2` (`HarnessDur.lean`); new `slotRcpt`, `antLendN`.
+- **Defect.** Harness round 31's plan (only the initial goroutines lent, the restarter token-backed, `downInvB2`
+  holding a `threadTok`) is token-unbalanced: a killed initial goroutine holds its running token and a lent slot, but
+  must deposit a token in `downInvB2`, refill its slot before `nodesWg.Done` (`tokJoin`'s `Done` takes `ownDone`) and
+  still exit with a token.
+- **Change.** `AntNamesB2` gains `lendR : GName`; `slotRcpt γ := ownToks γ.lendR 1`, its authority
+  `ownTokAuth γ.lendR R.N` in an invariant (`antLendN`) `RunCluster` allocates, whence the lending law
+  (`lendLawCtr_of_bound` at `K = 9`). `nodeDoneB2 c γ q := sync.tokJoin.ownLent antNodesN (slotRcpt γ) (c.[H.Cluster,
+  go!"nodesWg"]) (nodeExitB2 c γ q)`; `restarterOwn`'s `ownAdder` at `L := slotRcpt γ`; `downInvB2`'s down entry
+  `(∃ v, nodeOwnB2 c γ j ns[j.val]! v .down) ∗ slotRcpt γ` (was `∗ threadTok`). Proofs: `Cluster.run` refills its slot
+  with its own token at both exits (`tokJoin.unlend`), calls `Done` and exits with the returned token; on death the
+  receipt goes into `downInvB2`. `Cluster.restart` adds with the restarter's token, lends with the deposited receipt
+  (`tokJoin.lend`) and runs the child on the lent token. The spec texts of `Cluster.run`, `Cluster.restart` and
+  `RunCluster` are unchanged, but for its thread bound: `RunCluster.specB2`'s premise
+  `∀ [ThreadBoundLe GF (2 ^ 31 - 9)]` (harness round 31) becomes `∀ [ThreadBoundLe GF (2 ^ 31 - 5)]`, the lending
+  law at `K = 5` (`R.N ≤ 5`: `InScope`'s `Nodes ∈ {3, 5}`), at the lead's request. Untrusted (no top-level text;
+  the top-level statement's thread bound follows it).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (harness round 31's redesign).
+
+## 2026-11-28: B2 harness round 33, a fresh node's disk not related to its view (antithesis parity B2, #33)
+
+- **Spec.** `nodeOwnB2HD` (`HarnessDur.lean`).
+- **Defect.** Its shared conjunct `DiskRel v dk` is false for a fresh node of a bootstrapped run, which
+  `RunCluster` must give `Cluster.run`: the fresh view is `viewInit R` (`FreshView`: `v.dur = durOf (rInit R)`, term
+  `1` and the boot log), its disk `emptyDisk` (the down arm's fresh case), and `v.undo = none`, so neither
+  `dk = v.dur` nor the undo case holds.
+- **Change.** The shared conjunct `⌜ViewNormal v ∧ (ph = .down ∨ DiskRel v dk) ∧ (γ.mode.Restarts' = false →
+  dead = false ∧ fuse = W64 0)⌝`; the down arm's killed case `⌜v.alive = false ∧ γ.mode.Restarts' = true ∧
+  DiskRel v dk⌝ ∗ restartRaft γ j dk` (what `node.start`'s restart reads). Every other phase keeps `DiskRel` as before.
+  Proofs adapted (the unfold sites in `DrainB2Exit`, `DrainB2Loop`, `IdleOpenB2`, `ReadB2`, `StepB2`, `RunDeathB2`,
+  `node__start`). Untrusted (no top-level text).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (harness round 32's proposal).
 
 ## 2026-11-28: B2 raft round 6, `raftState_durLog.law` (antithesis parity B2, #33)
 

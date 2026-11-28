@@ -1,10 +1,12 @@
 /-
 Lean-first (no Rocq counterpart). #33 parity B2: the proof of
 `Spec/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/Cluster__restart.lean`, over its callees'
-specs: under the `mu` lock, a node `j` that is down has its state and a thread token deposited
-(`downInvB2`); both go to the new `run` goroutine (`Cluster.run.specB2`), with half of the restarter's
-exit shares (`nodeExitB2`) and the `Done` right of the slot that `nodesWg.Add(1)` makes with the
-restarter's thread token (`sync.tokJoin`); `go` gives the restarter a fresh token.
+specs: under the `mu` lock, a node `j` that is down has its state and its old slot's receipt
+deposited (`downInvB2`, `slotRcpt`); `nodesWg.Add(1)` makes a slot with the restarter's thread token
+(`sync.tokJoin`), which the restarter lends out against the receipt (`sync.tokJoin.lend`); the new
+`run` goroutine (`Cluster.run.specB2`) runs on the lent token, with the node's state, half of the
+restarter's exit shares (`nodeExitB2`) and the lent slot (`nodeDoneB2`); `go` gives the restarter a
+fresh token.
 -/
 module
 
@@ -121,7 +123,7 @@ theorem Cluster.restart.wp_proof
   cases Hif : ds[j.val]!
   rotate_left
   · icases bigSepL_down_take (fun k => iprop((∃ v : AntSim.NodeView, nodeOwnB2 c γ k ns[k.val]! v .down) ∗
-        threadTok)) ds j Hif $$ Hbig with ⟨⟨⟨%v, Hnode⟩, Htok2⟩, Hbig⟩
+        slotRcpt γ)) ds j Hif $$ Hbig with ⟨⟨⟨%v, Hnode⟩, Hrc⟩, Hbig⟩
     try wp_auto
     rw [hidx]
     rw [if_pos ⟨by omega, hjz⟩]
@@ -132,8 +134,11 @@ theorem Cluster.restart.wp_proof
     icases Hown with ⟨%k, %P, %q, %qp, Had, Hw, Hex, %Hq⟩
     icases nodeExitB2_split c γ q.half q.half $$ [Hex] with ⟨Hex1, Hex2⟩
     · rw [Qp.half_add_half]; iexact Hex
-    wp_apply (sync.tokJoin.WaitGroup.wp_Add_of wp_Add (nodeExitB2 c γ q.half) antNodesN iprop(False)
+    wp_apply (sync.tokJoin.WaitGroup.wp_Add_of wp_Add (nodeExitB2 c γ q.half) antNodesN (slotRcpt γ)
       (c.[H.Cluster, go!"nodesWg"]) k P) $$ [$Hsync $Had $Htok] as ⟨Had, Hdone⟩
+    imod sync.tokJoin.lend antNodesN (slotRcpt γ) _ _ ⊤ (fun _ _ => CoPset.mem_full)
+      $$ [Hdone Hrc] with ⟨Hdone, Htok2⟩
+    · iframe Hdone Hrc
     try wp_auto
     have hn : ns[j.val]! = n := by simp [List.getElem!_eq_getElem?_getD, Hj]
     rw [hn]

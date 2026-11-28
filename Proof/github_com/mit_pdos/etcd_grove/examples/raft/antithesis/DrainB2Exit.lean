@@ -103,7 +103,7 @@ theorem nodeOwnB2HD_dead_drained (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n
   iexists d, rn, ms, hsl, cl, csl, role, applied, fuse, dk
   iframe Hd Hrn Hms Hrole Hhs Hcause Happ Hconf Hkill Hv Hdisk
   isplitr
-  · ipureintro; exact Hvd
+  · ipureintro; exact ⟨Hvd.1, Or.inr (Hvd.2.1.resolve_left (by simp)), Hvd.2.2⟩
   iexists si, rs, qs, ip, r, x, g, D, hn
   iframe Hstor Hraw Hgv Hdur Htlb Hbud Hmem Hhsro
   isplitr
@@ -250,6 +250,7 @@ theorem drain_exitB2 (h_vu : view_update.law (GF := GF)) (h_nr : antSim_noReadyD
       unfold ViewNormal at hv ⊢
       simp only at hv ⊢
       rw [hfull]; exact hv
+    refine Or.inr ?_
     rcases Hvd.2.1 with h | h
     · exact Or.inl h
     · exact Or.inr h

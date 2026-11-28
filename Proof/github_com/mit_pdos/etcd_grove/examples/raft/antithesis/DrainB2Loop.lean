@@ -82,7 +82,7 @@ theorem nodeOwnB2HD_loop_open (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : 
   iframe Hd Hms Hrole Hhs Hcause Happ Hconf Hkill Hv Hdisk Hstor Htlb Hbud Hmem Hhsro Hcs Hrq Hlb
     Hxlb Hco
   ipureintro
-  exact ⟨⟨Hvd.1, Hvd.2.1, fun h => (Hvd.2.2 h).2⟩, Hsto, HD,
+  exact ⟨⟨Hvd.1, Hvd.2.1.resolve_left (by simp), fun h => (Hvd.2.2 h).2⟩, Hsto, HD,
     ⟨Hrv.2.1, Hrv.2.2.1, Hrv.2.2.2.1, Hrv.2.2.2.2, fun h => (hsync h).2.2⟩, Hc0⟩
 
 /-- **`nodeOwnB2HD`'s alive loop phase closed** (`nodeOwnB2HD_loop_open`'s converse). -/
@@ -112,7 +112,7 @@ theorem nodeOwnB2HD_loop_close (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n :
   iframe Hd Hrn Hms Hrole Hhs Hcause Happ Hconf Hkill Hv Hdisk
   isplitr
   · ipureintro
-    exact ⟨Hvd.1, Hvd.2.1, fun h => ⟨trivial, Hvd.2.2 h⟩⟩
+    exact ⟨Hvd.1, Or.inr Hvd.2.1, fun h => ⟨trivial, Hvd.2.2 h⟩⟩
   iexists si, rs, qs, ip, r₁, x, g, D, hn
   iframe Hstor Hraw Hgv Hdur Htlb Hbud Hmem Hhsro Hslot Hcs Hrq Hlb Hxlb Hco
   ipureintro
@@ -223,7 +223,7 @@ theorem nodeOwnB2HD_dead_intro (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n :
   iframe Hd Hrn Hms Hrole Hhs Hcause Happ Hconf Hkill Hv Hdisk
   isplitr
   · ipureintro
-    exact ⟨hvn, hdr, fun h => absurd (hre.symm.trans h) (by decide)⟩
+    exact ⟨hvn, Or.inr hdr, fun h => absurd (hre.symm.trans h) (by decide)⟩
   iexists si, rs, qs, ip, r, x, g, D, hn
   iframe Hstor Hraw Hgv Hdur Htlb Hbud Hmem Hhsro
   isplitr
