@@ -23,6 +23,7 @@ public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Int64
 public import Perennial.Proof.time
+public import Proof.go_etcd_io.etcd.client.v3.WatchSend
 public import Proof.go_etcd_io.etcd.client.v3.WatchClientModel
 public import Proof.go_etcd_io.etcd.client.v3.WatchContent
 public import Proof.go_etcd_io.etcd.client.v3.WatchCompl
@@ -51,11 +52,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-
-/-- The answer of the request at up position `i` (the server's token, held by `run`; strict M1: of
-the run the stream's auxiliary name publishes). -/
-def ansH (γs : StreamNames) (i : Nat) : IProp GF :=
-  iprop(∃ r : v3rpc.WRun GF, streamAuxIs γs (v3rpc.auxOf r) ∗ v3rpc.ansTok r.γa i)
 
 /-- The token of the registered watch id `X` (the server's, held by `run`; strict M1: the run's
 id token `v3rpc.idTok`, in place of mvcc's). -/
@@ -262,18 +258,8 @@ theorem cur2St_mono (V : WEnv GF) (γs : StreamNames) {Dm Dm' : List v3rpc.Watch
     · ipureintro; exact Hl
     iapply cur2Ok_mono V γs B.rr X rg lo c2 h hp $$ Hc
 
-/-- A create request at the stream's up position `si`, if any (a queued substream's). -/
-def upAtOpt (γs : StreamNames) (si : Option Nat) (c : v3rpc.CreateReqM) : IProp GF :=
-  match si with
-  | some i => v3rpc.upAtW γs i (.create c)
-  | none => iprop(True)
-
-instance upAtOpt_persistent (γs : StreamNames) (si : Option Nat) (c : v3rpc.CreateReqM) :
-    Persistent (upAtOpt (GF := GF) γs si c) := by
-  unfold upAtOpt; split <;> infer_instance
-
 /-- **What `run` holds of a substream in its phase** (but its id field). -/
-def wsRest (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P : WsPrm GF) :
+def wsRest (V : WEnv GF) (γs : StreamNames) (γq : GName) (Dm : List v3rpc.WatchRespM) (P : WsPrm GF) :
     WPh → IProp GF
   | .queued si => iprop((∃ (B : RegB) (sent : List Loc) (C C2 : List w64),
       ⌜regBOk P B⌝ ∗ startOk V B.srr B.rr ∗ sspscProducer P.γr sent ∗
@@ -281,12 +267,12 @@ def wsRest (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P : W
       ⌜C.length = sent.length + 1 ∧ C.getLast? = some B.hb ∧
         (P.γ.cpl = true → C2.length = sent.length + 1 ∧ C2.getLast? = some (B.rr - W64 1))⌝ ∗
       wsReqF P.ws go!"rev" ↦{DFrac.own (1 : Qp).half} B.rr ∗ psSt P sent.length ∗
-      upAtOpt γs si (createOfB P B)) ∨
+      upAtOpt γq si (createOfB P B)) ∨
     -- (D25) stopped for good when a reconnection resumed it: what its create and registration need
     (dghostVar P.γx DFrac.discard true ∗ ∃ (B : RegB) (sent : List Loc) (C C2 : List w64) (q : Qp),
       ⌜regBOk P B⌝ ∗ startOk V B.srr B.rr ∗ sspscProducer P.γr sent ∗
       monoListAuthOwn P.γhi 1 C ∗ monoListAuthOwn P.γh2 1 C2 ∗
-      wsReqF P.ws go!"rev" ↦{DFrac.own q} B.rr ∗ upAtOpt γs si (createOfB P B)))
+      wsReqF P.ws go!"rev" ↦{DFrac.own q} B.rr ∗ upAtOpt γq si (createOfB P B)))
   | .reg X => iprop(∃ (B : RegB) (rg : mvcc.WatchRange) (lo : Nat)
       (sent : List Loc) (C : List w64),
       ⌜regBOk P B⌝ ∗ startOk V B.srr B.rr ∗
@@ -306,13 +292,13 @@ theorem wsReqOk_rev {pfx : GoString} {P : WsPrm GF} (h : wsReqOk pfx P) : P.o.ba
   exact h1.2.1
 
 /-- **A fresh substream's queued state** (its first create, base `regB0`). -/
-theorem queued_fresh (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P : WsPrm GF)
+theorem queued_fresh (V : WEnv GF) (γs : StreamNames) (γq : GName) (Dm : List v3rpc.WatchRespM) (P : WsPrm GF)
     (si : Option Nat) (hB : regBOk P (regB0 P)) (hro : P.o.base.rev = P.rev) :
     startOk V P.sr P.rev ∗ sspscProducer P.γr ([] : List Loc) ∗
       monoListAuthOwn P.γhi 1 [P.rev - W64 1] ∗ monoListAuthOwn P.γh2 1 [P.rev - W64 1] ∗
       wsReqF P.ws go!"rev" ↦{DFrac.own (1 : Qp).half} P.rev ∗ psQ P ∗
-      upAtOpt γs si (createOfP P) ⊢
-    wsRest V γs Dm P (.queued si) := by
+      upAtOpt γq si (createOfP P) ⊢
+    wsRest V γs γq Dm P (.queued si) := by
   iintro ⟨#Hso, Hprod, Ha, Ha2, Hrv, Hps, Hup⟩
   ihave Ha2 := cur2Places_start P hro (fun h => (hB.2.2 h).2) $$ Ha2
   simp only [wsRest]
@@ -328,19 +314,19 @@ theorem queued_fresh (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRes
 /-- **A queued substream's create** (`toPB`, D25: for a resumed or stopped one too): its base's start
 read from (a fraction of) the request's `rev` field, and the queued state back with the create sent
 at any up position of any stream. -/
-theorem queued_send (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM) (P : WsPrm GF)
+theorem queued_send (V : WEnv GF) (γs : StreamNames) (γq : GName) (Dm : List v3rpc.WatchRespM) (P : WsPrm GF)
     (si : Option Nat) :
-    wsRest V γs Dm P (.queued si) ⊢ ∃ (B : RegB) (q : Qp),
+    wsRest V γs γq Dm P (.queued si) ⊢ ∃ (B : RegB) (q : Qp),
       wsReqF P.ws go!"rev" ↦{DFrac.own q} B.rr ∗ startOk V B.srr B.rr ∗
-      (∀ (γs' : StreamNames) (Dm' : List v3rpc.WatchRespM) (si' : Option Nat),
-        wsReqF P.ws go!"rev" ↦{DFrac.own q} B.rr -∗ upAtOpt γs' si' (createOfB P B) -∗
-        wsRest V γs' Dm' P (.queued si')) := by
+      (∀ (γs' : StreamNames) (γq' : GName) (Dm' : List v3rpc.WatchRespM) (si' : Option Nat),
+        wsReqF P.ws go!"rev" ↦{DFrac.own q} B.rr -∗ upAtOpt γq' si' (createOfB P B) -∗
+        wsRest V γs' γq' Dm' P (.queued si')) := by
   simp only [wsRest]
   iintro (⟨%B, %sent, %C, %C2, %HB, #Hso, Hprod, Ha, Ha2, %HC, Hrv, Hps, -⟩ |
     ⟨#Hx, %B, %sent, %C, %C2, %q, %HB, #Hso, Hprod, Ha, Ha2, Hrv, -⟩)
   · iexists B, (1 : Qp).half
     iframe Hrv Hso
-    iintro %γs' %Dm' %si' Hrv #Hup
+    iintro %γs' %γq' %Dm' %si' Hrv #Hup
     ileft
     iexists B, sent, C, C2
     iframe
@@ -348,7 +334,7 @@ theorem queued_send (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchResp
     ipureintro; exact ⟨HB, HC⟩
   · iexists B, q
     iframe Hrv Hso
-    iintro %γs' %Dm' %si' Hrv #Hup
+    iintro %γs' %γq' %Dm' %si' Hrv #Hup
     iright
     iframe Hx
     iexists B, sent, C, C2, q
@@ -358,14 +344,14 @@ theorem queued_send (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchResp
 
 /-- **After a dispatch to a stopped substream's registration** (D25): its registered state with
 nothing but the stop (`γx`) for the contract's facts. -/
-theorem reg_post_dead (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB : regBOk P B)
+theorem reg_post_dead (V : WEnv GF) (γs : StreamNames) (γq : GName) (P : WsPrm GF) (B : RegB) (hB : regBOk P B)
     (Dm : List v3rpc.WatchRespM) (m : v3rpc.WatchRespM) (X : w64) (rg : mvcc.WatchRange)
     (lo : Nat) (sent : List Loc) (C C2 : List w64) (b : Bool) (wr : Loc)
     (d : DnInfo GF) (γend : GName) (n : Nat) :
     dghostVar P.γx DFrac.discard true ∗ regFacts V γs Dm P B X rg lo ∗ startOk V B.srr B.rr ∗
       monoListAuthOwn P.γhi 1 C ∗ monoListAuthOwn P.γh2 1 C2 ∗
       ((⌜b = true⌝ ∗ sendDone P sent wr d γend n) ∨ (⌜b = false⌝ ∗ sendFail V P sent wr d γend n)) ⊢
-    wsRest V γs (Dm ++ [m]) P (.reg X) ∗ dnCap P d γend n := by
+    wsRest V γs γq (Dm ++ [m]) P (.reg X) ∗ dnCap P d γend n := by
   iintro ⟨#Hx, #Hrf, #HsoB, Hauth, Hauth2, Hs⟩
   ihave #Hrf' := regFacts_mono V γs P B X rg lo (List.prefix_append Dm [m]) $$ Hrf
   simp only [wsRest]
@@ -504,32 +490,32 @@ theorem wsLife_cap (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (P : WsPrm GF) :
 /-- **A substream `run` made and has not seen stop**: its values, its phase (agreeing with the
 maps, `phOk`), its id field, what `run` holds of it, (unit W-K) its id never cancelled unless
 it stopped (`noCancelOk`), and (D25) its goroutine's current lifetime (`wsLife`). -/
-def wsElem (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (S : RunSt) (ws : Loc) :
+def wsElem (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) (S : RunSt) (ws : Loc) :
     IProp GF :=
   iprop(∃ (P : WsPrm GF) (ph : WPh), ⌜P.ws = ws ∧ phOk S ws ph ∧
       streamKeyOf P.omd =
         streamKeyOf G.omd⌝ ∗ wsIs V P ∗
-    wsF ws go!"id" ↦ ph.id ∗ wsRest V γs S.Dm P ph ∗ noCancelOk S P ph ∗
+    wsF ws go!"id" ↦ ph.id ∗ wsRest V γs γq S.Dm P ph ∗ noCancelOk S P ph ∗
     wsLife V G n P ph.isOrphan)
 
 /-- **`run`'s state at a `return`** (the deferred teardown's precondition; the local `closeErr` at
 `cep`, the `closing` map at `clm`): the close error, the maps, the substreams, the wait group's
 adder, `run`'s thread token, `donec` not yet closed. -/
 def runExit (V : WEnv GF) (G : WgsPrm GF) (cep clm : Loc) : IProp GF :=
-  iprop(∃ (γs : StreamNames) (S : RunSt) (U : GMap Loc Unit) (ce e : GoInterface) (mref : Loc)
+  iprop(∃ (γs : StreamNames) (γq : GName) (S : RunSt) (U : GMap Loc Unit) (ce e : GoInterface) (mref : Loc)
       (s : GoSlice) (n : Nat),
     cep ↦ ce ∗ closeErrOk ce ∗ ownMap clm (DFrac.own 1) S.CL ∗
     wgsF G.wgs go!"substreams" ↦ mref ∗ ownMap mref (DFrac.own 1) S.M ∗
     wgsF G.wgs go!"resuming" ↦ s ∗ sliceOwn s S.l ∗
     wgsF G.wgs go!"closeErr" ↦ e ∗ closeErrOk e ∗ ⌜gOk S U⌝ ∗
-    ghostMapAuth G.γws 1 U ∗ ([∗map] ws ↦ _u ∈ U, wsElem V G n γs S ws) ∗
+    ghostMapAuth G.γws 1 U ∗ ([∗map] ws ↦ _u ∈ U, wsElem V G n γs γq S ws) ∗
     wgAdder G.wgs ∗ threadTok ∗ ownBroadcastChan G.donec G.γdone (closeErrPub G.wgs) .Pending ∗
     monoNatAuthOwn G.γend 1 n)
 
 /-- **`run`'s state at the head of its loop** (but its local variables): the maps, the gRPC
 stream's sender token and `respc`'s consumer side, what it knows (`S`, `gOk`), the server's tokens
 it holds, the substreams it made (`U`), the wait group's adder, its thread token, `donec`. -/
-def runCore (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b n : Nat) (clm csm : Loc) :
+def runCore (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (γq : GName) (b n : Nat) (clm csm : Loc) :
     IProp GF :=
   iprop(∃ (S : RunSt) (U : GMap Loc Unit) (rcv : List Loc) (mref : Loc) (s : GoSlice)
       (e : GoInterface),
@@ -537,34 +523,71 @@ def runCore (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b n : Nat) (clm c
     wgsF G.wgs go!"substreams" ↦ mref ∗ ownMap mref (DFrac.own 1) S.M ∗
     wgsF G.wgs go!"resuming" ↦ s ∗ sliceOwn s S.l ∗
     wgsF G.wgs go!"closeErr" ↦ e ∗ closeErrOk e ∗
-    cliSendTok (Req := v3rpc.pbWatchRequest) γs S.L ∗ sspscConsumer G.γr rcv ∗
+    (∃ Vu : WEnv GF, ⌜Vu.nm = V.nm ∧ Vu.mem = V.mem⌝ ∗ sendH Vu G γs γq S.L) ∗ sspscConsumer G.γr rcv ∗
     ⌜rcv.length = b + S.Dm.length⌝ ∗
     epochAt V G γs b S.Dm ∗
     v3rpc.downLbW γs S.Dm ∗
     ⌜gOk S U⌝ ∗
-    ([∗list] i ∈ S.ansd, ansH γs i) ∗ ([∗list] X ∈ S.regs, idH γs X) ∗
-    ghostMapAuth G.γws 1 U ∗ ([∗map] ws ↦ _u ∈ U, wsElem V G n γs S ws) ∗
+    ([∗list] i ∈ S.ansd, ansE γs γq i) ∗ ([∗list] X ∈ S.regs, idH γs X) ∗
+    ghostMapAuth G.γws 1 U ∗ ([∗map] ws ↦ _u ∈ U, wsElem V G n γs γq S ws) ∗
     wgAdder G.wgs ∗ threadTok ∗ ownBroadcastChan G.donec G.γdone (closeErrPub G.wgs) .Pending ∗
     monoNatAuthOwn G.γend 1 n)
 
-theorem runExit_of_core (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (b n : Nat)
+theorem runExit_of_core (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (γq : GName) (b n : Nat)
     (clm csm cep : Loc) (ce : GoInterface) :
-    runCore V G γs b n clm csm ∗ cep ↦ ce ∗ closeErrOk ce ⊢ runExit V G cep clm := by
+    runCore V G γs γq b n clm csm ∗ cep ↦ ce ∗ closeErrOk ce ⊢ runExit V G cep clm := by
   iintro ⟨Hc, Hcep, #Hce⟩
   unfold runCore
   icases Hc with ⟨%S, %U, %rcv, %mref, %s, %e, Hclm, -, Hsub, Hm, Hres, Hs, HcF, #He, -, -, -,
     -, -, %HgOk, -, -, Hwsa, Hels, Had, Htt, Hdn, Hgen⟩
   unfold runExit
-  iexists γs, S, U, ce, e, mref, s, n
+  iexists γs, γq, S, U, ce, e, mref, s, n
   iframe
   iframe #
   ipureintro; exact HgOk
 
-theorem wsElem_mono (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {S S' : RunSt} (ws : Loc)
+/-- **`run`'s state once `errc` closed its send queues** (etcd#21065; `runCore` with the send side
+closed, `sendClosed`), until it reconnects or returns.
+
+Originally: **`run`'s state at the head of its loop** (but its local variables): the maps, the gRPC
+stream's sender token and `respc`'s consumer side, what it knows (`S`, `gOk`), the server's tokens
+it holds, the substreams it made (`U`), the wait group's adder, its thread token, `donec`. -/
+def runCoreC (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (γq : GName) (b n : Nat) (clm csm : Loc) :
+    IProp GF :=
+  iprop(∃ (S : RunSt) (U : GMap Loc Unit) (rcv : List Loc) (mref : Loc) (s : GoSlice)
+      (e : GoInterface),
+    ownMap clm (DFrac.own 1) S.CL ∗ ownMap csm (DFrac.own 1) S.CS ∗
+    wgsF G.wgs go!"substreams" ↦ mref ∗ ownMap mref (DFrac.own 1) S.M ∗
+    wgsF G.wgs go!"resuming" ↦ s ∗ sliceOwn s S.l ∗
+    wgsF G.wgs go!"closeErr" ↦ e ∗ closeErrOk e ∗
+    sendClosed G ∗ sspscConsumer G.γr rcv ∗
+    ⌜rcv.length = b + S.Dm.length⌝ ∗
+    epochAt V G γs b S.Dm ∗
+    v3rpc.downLbW γs S.Dm ∗
+    ⌜gOk S U⌝ ∗
+    ([∗list] i ∈ S.ansd, ansE γs γq i) ∗ ([∗list] X ∈ S.regs, idH γs X) ∗
+    ghostMapAuth G.γws 1 U ∗ ([∗map] ws ↦ _u ∈ U, wsElem V G n γs γq S ws) ∗
+    wgAdder G.wgs ∗ threadTok ∗ ownBroadcastChan G.donec G.γdone (closeErrPub G.wgs) .Pending ∗
+    monoNatAuthOwn G.γend 1 n)
+
+theorem runExit_of_coreC (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (γq : GName) (b n : Nat)
+    (clm csm cep : Loc) (ce : GoInterface) :
+    runCoreC V G γs γq b n clm csm ∗ cep ↦ ce ∗ closeErrOk ce ⊢ runExit V G cep clm := by
+  iintro ⟨Hc, Hcep, #Hce⟩
+  unfold runCoreC
+  icases Hc with ⟨%S, %U, %rcv, %mref, %s, %e, Hclm, -, Hsub, Hm, Hres, Hs, HcF, #He, -, -, -,
+    -, -, %HgOk, -, -, Hwsa, Hels, Had, Htt, Hdn, Hgen⟩
+  unfold runExit
+  iexists γs, γq, S, U, ce, e, mref, s, n
+  iframe
+  iframe #
+  ipureintro; exact HgOk
+
+theorem wsElem_mono (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) {S S' : RunSt} (ws : Loc)
     (hD : S'.Dm = S.Dm) (h : ∀ ph, phOk S ws ph → phOk S' ws ph)
     (hL : ∀ X, phOk S ws (.reg X) → ∀ i : Nat, S'.L[i]? = some (v3rpc.WatchReqM.cancel X) →
       S.L[i]? = some (v3rpc.WatchReqM.cancel X)) :
-    wsElem V G n γs S ws ⊢ wsElem V G n γs S' ws := by
+    wsElem V G n γs γq S ws ⊢ wsElem V G n γs γq S' ws := by
   unfold wsElem
   iintro ⟨%P, %ph, ⟨%HPws, %Hph, %Hkey⟩, #HP, Hid, Hrest, #Hnc, Hlife⟩
   iexists P, ph
@@ -611,10 +634,10 @@ theorem cancelReq_send (a b c : Loc) (X : w64)
   iexact WatchId
 
 /-- A fresh substream (its id field owned) is none of those `run` made. -/
-theorem wsElems_fresh (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (S : RunSt) (U : GMap Loc Unit) (ws : Loc)
+theorem wsElems_fresh (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) (S : RunSt) (U : GMap Loc Unit) (ws : Loc)
     (v : w64) :
-    ([∗map] w ↦ _u ∈ U, wsElem V G n γs S w) ∗ wsF ws go!"id" ↦ v ⊢
-      ⌜U !! ws = none⌝ ∗ ([∗map] w ↦ _u ∈ U, wsElem V G n γs S w) ∗ wsF ws go!"id" ↦ v := by
+    ([∗map] w ↦ _u ∈ U, wsElem V G n γs γq S w) ∗ wsF ws go!"id" ↦ v ⊢
+      ⌜U !! ws = none⌝ ∗ ([∗map] w ↦ _u ∈ U, wsElem V G n γs γq S w) ∗ wsF ws go!"id" ↦ v := by
   iintro ⟨Hm, Hid⟩
   cases h : U !! ws with
   | none => iframe; ipureintro; rfl
@@ -631,9 +654,9 @@ theorem evsSoFar_snoc_ctrl (Dm : List v3rpc.WatchRespM) (m : v3rpc.WatchRespM) (
   unfold evsSoFar evsOf
   rw [sentEvsOf_snoc, h]; simp
 
-theorem wsRest_snoc_ctrl (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM)
+theorem wsRest_snoc_ctrl (V : WEnv GF) (γs : StreamNames) (γq : GName) (Dm : List v3rpc.WatchRespM)
     (m : v3rpc.WatchRespM) (P : WsPrm GF) (ph : WPh) (h : m.src = none) :
-    wsRest V γs Dm P ph ⊢ wsRest V γs (Dm ++ [m]) P ph := by
+    wsRest V γs γq Dm P ph ⊢ wsRest V γs γq (Dm ++ [m]) P ph := by
   cases ph with
   | reg X =>
     simp only [wsRest]
@@ -655,10 +678,10 @@ theorem wsRest_snoc_ctrl (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.Watc
   | orphan => simp only [wsRest]; iintro H; iexact H
   | closed => simp only [wsRest]; iintro H; iexact H
 
-theorem wsElem_mono' (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {S S' : RunSt} (ws : Loc)
-    (hD : ∀ P ph, phOk S ws ph → wsRest V γs S.Dm P ph ⊢ wsRest V γs S'.Dm P ph)
+theorem wsElem_mono' (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) {S S' : RunSt} (ws : Loc)
+    (hD : ∀ P ph, phOk S ws ph → wsRest V γs γq S.Dm P ph ⊢ wsRest V γs γq S'.Dm P ph)
     (h : ∀ ph, phOk S ws ph → phOk S' ws ph) (hLe : S'.L = S.L) :
-    wsElem V G n γs S ws ⊢ wsElem V G n γs S' ws := by
+    wsElem V G n γs γq S ws ⊢ wsElem V G n γs γq S' ws := by
   unfold wsElem
   iintro ⟨%P, %ph, ⟨%HPws, %Hph, %Hkey⟩, #HP, Hid, Hrest, #Hnc, Hlife⟩
   iexists P, ph
@@ -669,36 +692,11 @@ theorem wsElem_mono' (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
   iframe Hlife
   iapply noCancelOk_mono P ph (fun X _ i hi => by rw [hLe] at hi; exact hi) $$ Hnc
 
-theorem sendTok_lookup (γs : StreamNames) (L : List v3rpc.WatchReqM) (i : Nat) (r : v3rpc.WatchReqM) :
-    cliSendTok (GF := GF) (Req := v3rpc.pbWatchRequest) γs L ∗ v3rpc.upAtW γs i r ⊢
-      cliSendTok (Req := v3rpc.pbWatchRequest) γs L ∗ ⌜L[i]? = some r⌝ := by
-  iintro ⟨Ht, #Hu⟩
-  unfold cliSendTok v3rpc.upAtW
-  ihave %H := mono_list_auth_idx_lookup _ _ _ _ _ $$ Ht Hu
-  iframe
-  ipureintro; exact H
+/-- `watchUpW` reads only the members (`nm`, `mem`). -/
+theorem watchUpW_eq {V Vu : WEnv GF} (h : Vu.nm = V.nm ∧ Vu.mem = V.mem) (i : Nat)
+    (m : v3rpc.WatchReqM) : watchUpW Vu i m = watchUpW V i m := by
+  unfold watchUpW; rw [h.1, h.2]
 
-theorem ans_fresh (γs : StreamNames) (ansd : List Nat) (i : Nat) (r : v3rpc.WRun GF) :
-    ([∗list] j ∈ ansd, ansH (GF := GF) γs j) ∗ streamAuxIs γs (v3rpc.auxOf r) ∗
-      v3rpc.ansTok r.γa i ⊢
-      ⌜i ∉ ansd⌝ ∗ ([∗list] j ∈ ansd, ansH γs j) ∗ v3rpc.ansTok r.γa i := by
-  iintro ⟨Hl, #Hax, Ht⟩
-  by_cases hi : i ∈ ansd
-  · icases BigSepL.bigSepL_mem_acc hi $$ Hl with ⟨H, -⟩
-    unfold ansH
-    icases H with ⟨%r', #Hax', Ht'⟩
-    ihave %He : iprop(⌜v3rpc.auxOf r = v3rpc.auxOf r'⌝) $$ []
-    · iapply streamAuxIs_agree
-      isplit
-      · iexact Hax
-      · iexact Hax'
-    obtain ⟨-, -, -, hγ⟩ := v3rpc.auxOf_inj He
-    irevert Ht'; rw [← hγ]; iintro Ht'
-    iexfalso
-    iapply v3rpc.ansTok_excl $$ [$Ht $Ht']
-  · iframe; ipureintro; exact hi
-
-/-- Two tokens of one id are impossible. -/
 theorem idTok_excl (γtok : GName) (X : w64) :
     v3rpc.idTok (GF := GF) γtok X ∗ v3rpc.idTok γtok X ⊢ False := by
   unfold v3rpc.idTok
@@ -729,10 +727,10 @@ theorem id_fresh (γs : StreamNames) (regs : List w64) (X : w64) (r : v3rpc.WRun
 
 /-- An event response of another watcher leaves a registered substream's cursor alone (strict
 M1: by id, the responses' events are of their own id's). -/
-theorem wsRest_snoc_other (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.WatchRespM)
+theorem wsRest_snoc_other (V : WEnv GF) (γs : StreamNames) (γq : GName) (Dm : List v3rpc.WatchRespM)
     (m : v3rpc.WatchRespM) (ρ : Nat × mvcc.api.WResp) (P : WsPrm GF) (X : w64)
     (hsrc : m.src = some ρ) (hX : ρ.2.id ≠ X) :
-    wsRest V γs Dm P (.reg X) ⊢ wsRest V γs (Dm ++ [m]) P (.reg X) := by
+    wsRest V γs γq Dm P (.reg X) ⊢ wsRest V γs γq (Dm ++ [m]) P (.reg X) := by
   iintro H
   simp only [wsRest]
   icases H with ⟨%B, %rg, %lo, %sent, %C, %HB, #HsoB, #Hrf, Hprod, Hauth, Hrest, Hc2⟩
@@ -753,12 +751,12 @@ theorem wsRest_snoc_other (V : WEnv GF) (γs : StreamNames) (Dm : List v3rpc.Wat
   iapply cur2St_mono V γs P B X rg lo sent hev (List.prefix_append Dm [m]) $$ Hc2
 
 /-- **A substream another response's id does not name** keeps its element across the response. -/
-theorem wsElem_recv_other (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {S S' : RunSt}
+theorem wsElem_recv_other (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) {S S' : RunSt}
     (ws : Loc) (m : v3rpc.WatchRespM) (ρ : Nat × mvcc.api.WResp) (hsrc : m.src = some ρ)
     (hD : S'.Dm = S.Dm ++ [m])
     (hX : ∀ X, phOk S ws (.reg X) → ρ.2.id ≠ X) (h : ∀ ph, phOk S ws ph → phOk S' ws ph)
     (hLe : S'.L = S.L) :
-    wsElem V G n γs S ws ⊢ wsElem V G n γs S' ws := by
+    wsElem V G n γs γq S ws ⊢ wsElem V G n γs γq S' ws := by
   iintro Hw
   unfold wsElem
   icases Hw with ⟨%P, %ph, ⟨%HPws, %Hph, %Hkey⟩, #HP, Hid, Hrest, #Hnc, Hlife⟩
@@ -770,7 +768,7 @@ theorem wsElem_recv_other (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamN
   isplitl [Hrest]
   · cases ph with
     | reg X =>
-      iapply wsRest_snoc_other V γs S.Dm m ρ P X hsrc (hX X Hph)
+      iapply wsRest_snoc_other V γs γq S.Dm m ρ P X hsrc (hX X Hph)
       iexact Hrest
     | queued si => iunfold wsRest at Hrest; simp only [wsRest]; iexact Hrest
     | closedRun X => simp only [wsRest]; itrivial
@@ -1560,7 +1558,7 @@ theorem reg_pre_any (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) 
 
 /-- **After dispatching to a registered substream**: its state over the new response, whether
 the send succeeded or failed. -/
-theorem reg_post (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB : regBOk P B) (Dm : List v3rpc.WatchRespM)
+theorem reg_post (V : WEnv GF) (γs : StreamNames) (γq : GName) (P : WsPrm GF) (B : RegB) (hB : regBOk P B) (Dm : List v3rpc.WatchRespM)
     (m : v3rpc.WatchRespM) (X : w64) (rg : mvcc.WatchRange) (lo : Nat)
     (sent : List Loc) (C' C2 : List w64) (b : Bool) (wr : Loc) (d : DnInfo GF) (γend : GName)
     (n : Nat) :
@@ -1570,7 +1568,7 @@ theorem reg_post (V : WEnv GF) (γs : StreamNames) (P : WsPrm GF) (B : RegB) (hB
           cursorOk V P B (Dm ++ [m]) X rg lo hi) ∗ psAt P (sent.length + 1)) ∗
       cur2Pend V γs (Dm ++ [m]) P B X rg lo sent C2 ∗
       ((⌜b = true⌝ ∗ sendDone P sent wr d γend n) ∨ (⌜b = false⌝ ∗ sendFail V P sent wr d γend n)) ⊢
-    wsRest V γs (Dm ++ [m]) P (.reg X) ∗ dnCap P d γend n := by
+    wsRest V γs γq (Dm ++ [m]) P (.reg X) ∗ dnCap P d γend n := by
   iintro ⟨#Hrf, #HsoB, Hauth, Hst, Hpend, Hs⟩
   have HB := hB
   simp only [wsRest]
@@ -1781,15 +1779,15 @@ theorem regFacts_agree (V : WEnv GF) (γs : StreamNames) (Dm Dm' : List v3rpc.Wa
 /-- **(a) A registered substream's watcher, at a broadcast**: covered for every value of the
 substream with its id's `regFacts`, or the client asked to cancel the id (`regCov`, its range and
 first revision the registry's, `regFacts_agree`). -/
-theorem bcast_regPair (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {S : RunSt}
+theorem bcast_regPair (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) {S : RunSt}
     (X : w64) (ws : Loc) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (hrs : r.γs = γs) (j : Nat)
     (m : v3rpc.WatchRespM) (nx : Nat) (x : mvcc.api.WResp) (hsrc : m.src = some (nx, x))
     (hxe : x.evs = []) (hxc : x.compactRev = W64 0) (hid : x.id = W64 (-1))
     (hj : S.Dm.length = j) (hM : S.M !! X = some ws)
     (hinj : ∀ X Y ws, S.M !! X = some ws → S.M !! Y = some ws → X = Y) :
     srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
-      v3rpc.downLbW γs S.Dm ∗ wsElem V G n γs S ws ⊢
-      |={⊤}=> wsElem V G n γs S ws ∗ □ (v3rpc.cancelQ γs X ∨
+      v3rpc.downLbW γs S.Dm ∗ wsElem V G n γs γq S ws ⊢
+      |={⊤}=> wsElem V G n γs γq S ws ∗ □ (v3rpc.cancelQ γs X ∨
         □ ∀ (P : WsPrm GF) (B : RegB) (rg : mvcc.WatchRange) (lo : Nat), ⌜P.ws = ws⌝ -∗
           regFacts V γs S.Dm P B X rg lo -∗ progCovd r S.Dm nx x X rg lo) := by
   iintro ⟨#Hl, #Ho, #Hax, #Hmv, #Hdn, Hw⟩
@@ -1831,33 +1829,37 @@ theorem bcast_regPair (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames
     ileft; iexact Hq
 
 /-- **(b) Every registered substream's watcher, at a broadcast**, over a list of them: the client's
-cancel requests are among its sent requests (`cliSendTok`). -/
-theorem cov_cancel (γs : StreamNames) (L : List v3rpc.WatchReqM) (Q : w64 → Loc → IProp GF)
-    [∀ X ws, Persistent (Q X ws)] :
-    ∀ kvs : List (w64 × Loc), cliSendTok (GF := GF) (Req := v3rpc.pbWatchRequest) γs L ∗
+cancel requests are among its enqueued requests (`sendH_lookup`; until etcd#21065 its sent ones,
+`cliSendTok`). -/
+theorem cov_cancel (Vu : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (γq : GName)
+    (L : List v3rpc.WatchReqM) (Q : w64 → Loc → IProp GF) [∀ X ws, Persistent (Q X ws)] :
+    ∀ kvs : List (w64 × Loc), sendH Vu G γs γq L ∗
       □ ([∗list] kv ∈ kvs, v3rpc.cancelQ γs kv.1 ∨ Q kv.1 kv.2) ⊢
-      cliSendTok (Req := v3rpc.pbWatchRequest) γs L ∗
+      |={⊤}=> sendH Vu G γs γq L ∗
         □ ([∗list] kv ∈ kvs, ⌜∃ i : Nat, L[i]? = some (.cancel kv.1)⌝ ∨ Q kv.1 kv.2)
   | [] => by
     iintro ⟨Ht, -⟩
+    imodintro
     iframe Ht
     iintro !>; iapply BigSepL.bigSepL_nil.2; itrivial
   | kv :: kvs => by
     iintro ⟨Ht, #H⟩
     ihave ⟨#Hh, #Ht'⟩ := BigSepL.bigSepL_cons.1 $$ H
-    ihave ⟨Ht, #Hih⟩ := cov_cancel γs L Q kvs $$ [Ht]
+    imod cov_cancel Vu G γs γq L Q kvs $$ [Ht] with ⟨Ht, #Hih⟩
     · iframe Ht Ht'
     icases Hh with (#Hq | #Hq)
     · iunfold v3rpc.cancelQ at Hq
       icases Hq with ⟨%i, #Hu⟩
-      icases sendTok_lookup γs L i (.cancel kv.1) $$ [Ht Hu] with ⟨Ht, %HLi⟩
+      imod sendH_lookup Vu G γs γq L i (.cancel kv.1) $$ [Ht Hu] with ⟨Ht, %e, -, -, %HLi⟩
       · iframe Ht Hu
+      imodintro
       iframe Ht
       iintro !>
       iapply BigSepL.bigSepL_cons.2
       iframe Hih
-      ileft; ipureintro; exact ⟨i, HLi⟩
-    · iframe Ht
+      ileft; ipureintro; exact ⟨e, HLi⟩
+    · imodintro
+      iframe Ht
       iintro !>
       iapply BigSepL.bigSepL_cons.2
       iframe Hih
@@ -1867,24 +1869,24 @@ theorem cov_cancel (γs : StreamNames) (L : List v3rpc.WatchReqM) (Q : w64 → L
 (a) and (b) above, for the substreams of `substreams` (`S.M`); a watcher not covered was
 cancelled at the client's request, which `run` makes only after a dispatch failed, which stopped
 it (`noCancelOk`). -/
-theorem bcast_covAll (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {S : RunSt}
+theorem bcast_covAll (V Vu : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) {S : RunSt}
     (r : v3rpc.WRun GF) (hrW : r.W = V.W) (hrs : r.γs = γs) (j : Nat) (m : v3rpc.WatchRespM)
     (nx : Nat) (x : mvcc.api.WResp) (hsrc : m.src = some (nx, x)) (hxe : x.evs = [])
     (hxc : x.compactRev = W64 0) (hid : x.id = W64 (-1)) (hj : S.Dm.length = j)
     (hinj : ∀ X Y ws, S.M !! X = some ws → S.M !! Y = some ws → X = Y) :
     srvWLaws V.W ∗ v3rpc.srvOnce V.W ∗ streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗
       v3rpc.downLbW γs S.Dm ∗
-      cliSendTok (Req := v3rpc.pbWatchRequest) γs S.L ∗ ([∗map] _X ↦ ws ∈ S.M, wsElem V G n γs S ws) ⊢
-      |={⊤}=> cliSendTok (Req := v3rpc.pbWatchRequest) γs S.L ∗
-        ([∗map] _X ↦ ws ∈ S.M, wsElem V G n γs S ws) ∗
+      sendH Vu G γs γq S.L ∗ ([∗map] _X ↦ ws ∈ S.M, wsElem V G n γs γq S ws) ⊢
+      |={⊤}=> sendH Vu G γs γq S.L ∗
+        ([∗map] _X ↦ ws ∈ S.M, wsElem V G n γs γq S ws) ∗
         □ (∀ (X : w64) (ws : Loc), ⌜S.M !! X = some ws⌝ -∗ bcastCov V γs S r nx x X ws) := by
   iintro ⟨#Hl, #Ho, #Hax, #Hmv, #Hdn, Ht, Hm⟩
-  ihave Hm2 := BigSepM.bigSepM_impl (Ψ := fun X ws => iprop(|={⊤}=> wsElem V G n γs S ws ∗
+  ihave Hm2 := BigSepM.bigSepM_impl (Ψ := fun X ws => iprop(|={⊤}=> wsElem V G n γs γq S ws ∗
       □ (v3rpc.cancelQ γs X ∨ □ ∀ (P : WsPrm GF) (B : RegB) (rg : mvcc.WatchRange) (lo : Nat),
         ⌜P.ws = ws⌝ -∗ regFacts V γs S.Dm P B X rg lo -∗ progCovd r S.Dm nx x X rg lo)))
       $$ Hm []
   · iintro !> %X %ws %hX Hw
-    iapply bcast_regPair V G n γs X ws r hrW hrs j m nx x hsrc hxe hxc hid hj hX hinj
+    iapply bcast_regPair V G n γs γq X ws r hrW hrs j m nx x hsrc hxe hxc hid hj hX hinj
     iframe Hl Ho Hax Hmv Hdn Hw
   imod (BigSepM.bigSepM_fupd ⊤ _ _) $$ Hm2 with Hm2
   rw [BigSepM.bigSepM_sep_eq]
@@ -1898,9 +1900,9 @@ theorem bcast_covAll (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
       □ ∀ (P : WsPrm GF) (B : RegB) (rg : mvcc.WatchRange) (lo : Nat),
         ⌜P.ws = ws⌝ -∗ regFacts V γs S.Dm P B X rg lo -∗ progCovd r S.Dm nx x X rg lo))
       (m := S.M)).1 $$ Hps'
-  ihave ⟨Ht, #Hcc⟩ := cov_cancel γs S.L (fun X ws => iprop(□ ∀ (P : WsPrm GF) (B : RegB)
+  imod cov_cancel Vu G γs γq S.L (fun X ws => iprop(□ ∀ (P : WsPrm GF) (B : RegB)
       (rg : mvcc.WatchRange) (lo : Nat), ⌜P.ws = ws⌝ -∗ regFacts V γs S.Dm P B X rg lo -∗
-        progCovd r S.Dm nx x X rg lo)) (Iris.Std.toList S.M) $$ [Ht]
+        progCovd r S.Dm nx x X rg lo)) (Iris.Std.toList S.M) $$ [Ht] with ⟨Ht, #Hcc⟩
   · iframe Ht Hl2
   imodintro
   iframe Ht Hm
@@ -1926,7 +1928,7 @@ theorem bcast_covAll (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
 response (`sendCap`, its values and `recvc` history), and its element after the send, whether it
 succeeded or failed; (K2e-7d) the second cursor over the response, with its coverage
 (`bcastCov`) and what the server says of it. -/
-theorem bcast_elem (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {S S' : RunSt}
+theorem bcast_elem (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) {S S' : RunSt}
     (X : w64) (ws : Loc) (r : v3rpc.WRun GF) (hrW : r.W = V.W) (hrs : r.γs = γs)
     (j : Nat) (m : v3rpc.WatchRespM) (nx : Nat) (x : mvcc.api.WResp) (h : Loc) (sl : GoSlice)
     (hsrc : m.src = some (nx, x))
@@ -1937,11 +1939,11 @@ theorem bcast_elem (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {
     (hj : S.Dm.length = j) (hid : x.id = W64 (-1)) :
     hdrAt h m.hdr.revision ∗ eventsAt sl [] ∗ bcastCov V γs S r nx x X ws ∗
       streamAuxIs γs (v3rpc.auxOf r) ∗ □ v3rpc.mvccOk r j m ∗ v3rpc.downLbW γs S.Dm ∗
-      srvWLaws V.W ∗ watchLaws V ∗ srvKVFacts V ∗ wsElem V G n γs S ws ⊢
+      srvWLaws V.W ∗ watchLaws V ∗ srvKVFacts V ∗ wsElem V G n γs γq S ws ⊢
     |={⊤}=> ∃ a : WsPrm GF × List Loc × DnInfo GF, ⌜a.1.ws = ws⌝ ∗
       sendCap V a.1 a.2.1 (fun wr => iprop(wr ↦□ wrOf m h sl)) a.2.2 G.γend n ∗
       (∀ wr : Loc, (sendDone a.1 a.2.1 wr a.2.2 G.γend n ∨ sendFail V a.1 a.2.1 wr a.2.2 G.γend n) -∗
-        wsElem V G n γs S' ws) := by
+        wsElem V G n γs γq S' ws) := by
   iintro ⟨#Hha, #Hea, #Hbc, #Hax, #Hmv, #Hdn, #Hl, #Hlaws, #Hkf, Hw⟩
   unfold wsElem
   icases Hw with ⟨%P, %ph, ⟨%HPws, %Hph, %Hkey⟩, #HP, Hid, Hrest, #Hnc, Hlife⟩
@@ -1978,13 +1980,13 @@ theorem bcast_elem (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {
       iapply Hrecv $$ Hwr
     iexact Hcap
   iintro %wr Hs
-  ihave ⟨Hrest, Hdc⟩ : iprop(wsRest V γs (S.Dm ++ [m]) P (.reg X) ∗
+  ihave ⟨Hrest, Hdc⟩ : iprop(wsRest V γs γq (S.Dm ++ [m]) P (.reg X) ∗
       dnCap P d G.γend n) $$ [Hs Hauth Hst Hpend]
   · icases Hs with (Hd | Hf)
-    · iapply reg_post V γs P B HB S.Dm m X rg lo sent C' C2 true wr d G.γend n
+    · iapply reg_post V γs γq P B HB S.Dm m X rg lo sent C' C2 true wr d G.γend n
       iframe Hrg HsoB Hauth Hst Hpend
       ileft; iframe Hd; ipureintro; rfl
-    · iapply reg_post V γs P B HB S.Dm m X rg lo sent C' C2 false wr d G.γend n
+    · iapply reg_post V γs γq P B HB S.Dm m X rg lo sent C' C2 false wr d G.γend n
       iframe Hrg HsoB Hauth Hst Hpend
       iright; iframe Hf; ipureintro; rfl
   iunfold dnCap at Hdc
@@ -2019,10 +2021,10 @@ theorem post_gx (V : WEnv GF) (P : WsPrm GF) (sent : List Loc) (wr : Loc) (b : B
     iright; iexact Hx
 
 /-- **An id in `substreams`** is registered and not `-1` (its substream's phase says so). -/
-theorem M_entry_facts (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) {S : RunSt} {U : GMap Loc Unit} {X : w64}
+theorem M_entry_facts (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) {S : RunSt} {U : GMap Loc Unit} {X : w64}
     {ws : Loc} (hg : gOk S U) (hM : S.M !! X = some ws) :
-    ([∗map] ws' ↦ _u ∈ U, wsElem V G n γs S ws') ⊢
-      ⌜X ∈ S.regs ∧ X ≠ W64 (-1)⌝ ∗ ([∗map] ws' ↦ _u ∈ U, wsElem V G n γs S ws') := by
+    ([∗map] ws' ↦ _u ∈ U, wsElem V G n γs γq S ws') ⊢
+      ⌜X ∈ S.regs ∧ X ≠ W64 (-1)⌝ ∗ ([∗map] ws' ↦ _u ∈ U, wsElem V G n γs γq S ws') := by
   iintro Hels
   have hU : U !! ws = some () := hg.1 X ws hM
   icases (BigSepM.bigSepM_delete hU).1 $$ Hels with ⟨Hw, Hels⟩
@@ -2139,8 +2141,8 @@ def lifeE (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (ws : Loc) : IProp GF :=
   iprop(∃ (P : WsPrm GF) (L : LifePrm), ⌜P.ws = ws⌝ ∗ wsIs V P ∗
     donecAt ws (lifeDn V G P L) ∗ lifeInvIs V G P L ∗ lifeTk V P L)
 
-theorem wsElem_split (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (S : RunSt) (ws : Loc) :
-    wsElem V G n γs S ws ⊢ idE ws ∗ closerE V S ws ∗ lifeE V G n ws := by
+theorem wsElem_split (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) (S : RunSt) (ws : Loc) :
+    wsElem V G n γs γq S ws ⊢ idE ws ∗ closerE V S ws ∗ lifeE V G n ws := by
   unfold wsElem
   iintro ⟨%P, %ph, ⟨%HPws, %Hph, %Hkey⟩, #HP, Hid, Hrest, #Hnc, Hlife⟩
   subst HPws
@@ -2178,11 +2180,11 @@ theorem wsElem_split (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
   iframe HP Hdc Hli Htk
   ipureintro; rfl
 
-theorem wsElems_split (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (S : RunSt) (U : GMap Loc Unit) :
-    ([∗map] ws ↦ _u ∈ U, wsElem V G n γs S ws) ⊢
+theorem wsElems_split (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) (S : RunSt) (U : GMap Loc Unit) :
+    ([∗map] ws ↦ _u ∈ U, wsElem V G n γs γq S ws) ⊢
       ([∗map] ws ↦ _u ∈ U, idE ws) ∗ ([∗map] ws ↦ _u ∈ U, closerE V S ws) ∗
       ([∗map] ws ↦ _u ∈ U, lifeE V G n ws) := by
-  refine (BigSepM.bigSepM_mono_of_forall (fun {_ _} => wsElem_split V G n γs S _)).trans ?_
+  refine (BigSepM.bigSepM_mono_of_forall (fun {_ _} => wsElem_split V G n γs γq S _)).trans ?_
   rw [BigSepM.bigSepM_sep_eq, BigSepM.bigSepM_sep_eq]
 
 /-- **Taking what a goroutine stopped for good left** (D25): its whole membership token (posted on

@@ -4,6 +4,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.InvWatch
+public import Proof.go_etcd_io.etcd.client.v3.WatchSend
 
 @[expose] public section
 
@@ -40,7 +41,8 @@ the new stream); stops when the stream's context is done, the gRPC stream fails 
 error or `ErrNoLeader`, or no substream is left, shutting the
 substreams down and closing `donec` with its close error (`closeStream`). Its thread token
 (`threadTok`) is deposited at each `Add(1)` and replaced by the fresh one of each `go`
-(`wgAdder`). -/
+(`wgAdder`). Since etcd#21065 its send queues are idle at the start (`sendIdle`: the fields
+`sendCreatec` and `sendBestEffortc` and the wait group `sendWg`). -/
 abbrev watchGRPCStream.run.spec : Prop :=
   ∀ (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice) (m0 : Loc) (s0 : GoSlice) (rc : Loc)
     (γrc : ChanNames),
@@ -55,7 +57,7 @@ abbrev watchGRPCStream.run.spec : Prop :=
       sspscConsumer G.γr ([] : List Loc) ∗ sspscProducer G.γr ([] : List Loc) ∗
       monoListAuthOwn G.γep 1 ([] : List EpInfo) ∗
       ownBroadcastChan G.donec G.γdone (closeErrPub G.wgs) .Pending ∗ wgAdder G.wgs ∗ threadTok ∗
-      ghostMapAuth G.γws 1 (∅ : GMap Loc Unit) }}
+      ghostMapAuth G.γws 1 (∅ : GMap Loc Unit) ∗ sendIdle G }}
     (App (Val (G.wgs @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watchGRPCStream.ty @!! go!"run")) (Val #()))
   {{ RET #(); threadTok }}
 

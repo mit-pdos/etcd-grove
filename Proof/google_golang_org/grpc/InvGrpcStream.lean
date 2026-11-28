@@ -644,6 +644,40 @@ instance srvStreamIs_persistent (st : GoInterface) (γ : StreamNames) (Req Rep :
 
 /-! ## The client end -/
 
+/-- **A logically atomic send on a client end** (persistent; pr-nocrash etcd#21065, 2026-11-28): the
+method `meth` of `ci` (raw `SendMsg(any)`, or the stub's `Send(*Req)`) on a request `Req.send l m`
+(its encoding below `grpcMsgMax`) with the caller's resource `R` (`Ok R`) appends `m` to the up queue
+at one instant during the call, the **commit**, at which it runs the caller's update (the accessor
+`|={⊤,∅}=> ∃ L, cliSendTok γ L ∗ Up L.length m ∗ (cliSendTok γ (L ++ [m]) ={∅,⊤}=∗ Q)`): the caller
+may keep the sender's token in an invariant, and learns `Q` on success. A failed call may or may not
+have committed, and gives nothing back. What the non-atomic clause says, with the commit made a point:
+grpc-go v1.84.0's `clientStream.SendMsg` (`stream.go:1053`) encodes the message, then (`withRetry`,
+`stream.go:930`) the attempt's `csAttempt.sendMsg` (`stream.go:1244`) calls its transport stream's
+`Write` once (`stream.go:1253`), which is `http2Client.write` (`internal/transport/client_stream.go:113`,
+`http2_client.go:1128`): after the flow-control quota, one `t.controlBuf.put(df)` of the message's
+`dataFrame` (`http2_client.go:1150`), the transport's ordered write path, whose order is the order the
+server's handler receives (HTTP/2 delivers one stream's frames in order); the caller owns the sending
+side (`SendMsg` is not safe to call concurrently on one stream) and makes no other write. That
+`controlBuf.put` is the commit: before it the server cannot receive `m`, after it `m` is the stream's
+next message. A failed `SendMsg` (an error before the `put`, or the `put`'s) may have committed or not. The axiom of `ClientConn.NewStream`
+(`grpcStreamerOk`'s `cliStreamIs`) claims this clause since this change (a strengthening of a
+third-party trust boundary; etcd#21065's `sendLoop` sends from another goroutine than the one that
+reads the responses, so the requests sent are known only through such an invariant). -/
+def cliSendAuIs (ci : GoInterfaceOk) (meth : GoString) (γ : StreamNames) (Req : StreamMsg GF)
+    (Up : Nat → Req.M → IProp GF) (Ok : IProp GF → Prop) (arg : Loc → val) : IProp GF :=
+  iprop(□ (∀ (l : Loc) (m : Req.M) (R Q : IProp GF),
+      {{ ⌜Ok R⌝ ∗ R ∗ Req.send l m ∗ ⌜Req.wireLen m < grpcMsgMax⌝ ∗
+          (|={⊤,∅}=> ∃ L : List Req.M, cliSendTok (Req := Req) γ L ∗ Up L.length m ∗
+            (cliSendTok (Req := Req) γ (L ++ [m]) ={∅,⊤}=∗ Q)) }}
+        (App (Val #(methods ci.ty meth ci.v)) (Val (arg l)))
+      {{ (err : GoInterface), RET #err; R ∗ Req.send l m ∗
+          ((⌜err = GoInterface.nil⌝ ∗ Q) ∨ ⌜err ≠ GoInterface.nil⌝) }}))
+
+instance cliSendAuIs_persistent (ci : GoInterfaceOk) (meth : GoString) (γ : StreamNames)
+    (Req : StreamMsg GF) (Up : Nat → Req.M → IProp GF) (Ok : IProp GF → Prop)
+    (arg : Loc → val) : Persistent (cliSendAuIs ci meth γ Req Up Ok arg) := by
+  unfold cliSendAuIs; infer_instance
+
 /-- **The client end of a stream, raw** (persistent): grpc's `ClientStream` `cs` that
 `ClientConn.NewStream` returns. `SendMsg(&l)` of a request `Req.send l m` (given back; its
 encoding below `grpcMsgMax`, `Req.wireLen`: grpc marshals before it checks a size) with the
@@ -698,7 +732,8 @@ def cliStreamIs (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
       {{ (err : GoInterface), RET #err; R ∗ upClosed (Req := Req) γ L ∗
           (⌜err = GoInterface.nil⌝ ∨ cliStreamErr err E) }}) ∗
     □ ({{ True }} (App (Val #(methods ci.ty go!"Context" ci.v)) (Val #()))
-      {{ (cx : GoInterfaceOk), RET #(GoInterface.ok cx); context.isContext cx cd }}))
+      {{ (cx : GoInterfaceOk), RET #(GoInterface.ok cx); context.isContext cx cd }}) ∗
+    cliSendAuIs ci go!"SendMsg" γ Req Up Ok (fun l => #(msgAny Req.ty l)))
 
 instance cliStreamIs_persistent (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Md : GoString → GrpcMd → IProp GF)
@@ -744,7 +779,8 @@ def cliBidiStreamIs (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg G
       {{ (err : GoInterface), RET #err; R ∗ upClosed (Req := Req) γ L ∗
           (⌜err = GoInterface.nil⌝ ∨ cliStreamErr err E) }}) ∗
     □ ({{ True }} (App (Val #(methods ci.ty go!"Context" ci.v)) (Val #()))
-      {{ (cx : GoInterfaceOk), RET #(GoInterface.ok cx); context.isContext cx cd }}))
+      {{ (cx : GoInterfaceOk), RET #(GoInterface.ok cx); context.isContext cx cd }}) ∗
+    cliSendAuIs ci go!"Send" γ Req Up Ok (fun l => #l))
 
 instance cliBidiStreamIs_persistent (cs : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Md : GoString → GrpcMd → IProp GF)
@@ -860,7 +896,7 @@ theorem cliBidiStreamIs_of_raw {Req Rep : StreamMsg GF} (V W : Type) [ZeroVal W]
       (google_golang_org.grpc.GenericClientStream.ty Req.ty Rep.ty)) #p) γ Req Rep Up Md Dn cd Ok E := by
   iintro ⟨#Hf, #Hraw, #Hown⟩
   iunfold cliStreamIs at Hraw
-  icases Hraw with ⟨%ci, %Hcs, #HSend, #HRecv, #HClose, #HCtx⟩
+  icases Hraw with ⟨%ci, %Hcs, #HSend, #HRecv, #HClose, #HCtx, #HAu⟩
   subst Hcs
   unfold cliBidiStreamIs
   iexists _
@@ -929,6 +965,7 @@ theorem cliBidiStreamIs_of_raw {Req Rep : StreamMsg GF} (V W : Type) [ZeroVal W]
     iapply HClose $$ %L %R [HR Htok]
     · iframe; ipureintro; exact HOk
     iexact HΦ
+  isplitr
   · iintro !> %Φ !> - HΦ
     iapply (wp_Context Req.ty Rep.ty V W p ci Φ)
     isplitr
@@ -936,6 +973,19 @@ theorem cliBidiStreamIs_of_raw {Req Rep : StreamMsg GF} (V W : Type) [ZeroVal W]
     iapply HCtx $$ []
     · itrivial
     iexact HΦ
+  · iunfold cliSendAuIs
+    iintro !> %l %m %R %Q %Φ !> Hpre HΦ
+    iapply (wp_Send Req.ty Rep.ty V W p ci l Φ)
+    isplitr
+    · iexact Hf
+    iunfold cliSendAuIs at HAu
+    iapply HAu $$ %l %m %R %Q Hpre
+    iintro !> %err Hres
+    iexists err
+    isplitr
+    · ipureintro; rfl
+    iapply HΦ
+    iexact Hres
 
 /-! ## The registration: stream handlers, the interceptor chain, grpc's runs -/
 

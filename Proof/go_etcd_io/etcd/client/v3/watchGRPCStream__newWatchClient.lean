@@ -9,6 +9,7 @@ public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__joinSubstreams
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__waitCancelSubstreams
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__openWatchClient
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__recvLoop
+public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__sendLoop
 public import Spec.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Error
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__serveSubstream
 public import Proof.go_etcd_io.etcd.client.v3.WatchRecon
@@ -42,10 +43,15 @@ theorem watchGRPCStream.newWatchClient.wp_proof
     (wp_open : watchGRPCStream.openWatchClient.spec (GF := GF) (hG := hG))
     (wp_serve : watchGRPCStream.recvLoop.spec (GF := GF) (hG := hG))
     (wp_Error : rpctypes.Error.spec (GF := GF) (hG := hG))
-    (wp_serveSub : watchGRPCStream.serveSubstream.spec (GF := GF) (hG := hG)) :
+    (wp_serveSub : watchGRPCStream.serveSubstream.spec (GF := GF) (hG := hG))
+    (wp_sendLoop : watchGRPCStream.sendLoop.spec (GF := GF) (hG := hG)) :
     watchGRPCStream.newWatchClient.spec (GF := GF) (hG := hG) := by
-  intro V G callSl m0 s0 rc γrc n sent eps γs S U
-  wp_start as ⟨#HG, Hsub, Hm0, Hres, Hs0, Hrc, Hrcb, Hgen, Hprod, Hep, %HgOk, Hwsa, Hels, Had, Htt⟩
+  intro V G callSl m0 s0 rc γrc n sent eps γs γq S U
+  wp_start as ⟨#HG, Hsub, Hm0, Hres, Hs0, Hrc, Hrcb, Hgen, Hprod, Hep, %HgOk, Hwsa, Hels, Had, Htt, Hsi⟩
+  iunfold sendIdle at Hsi
+  icases Hsi with ⟨%cc0, %cb0, Hsf, Hsadd⟩
+  iunfold sendFields at Hsf
+  icases Hsf with ⟨Hfc0, Hfb0⟩
   ihave #HG' := HG
   iunfold isWGS at HG'
   icases HG' with ⟨%Hwgsnn, ⟨⟨%vs, #Hvs, #Hcoo⟩, #HctxO⟩, #Hsf, #Hlg, #Fowner, #Fremote, #Fcall, #Fctx, #Fckey,
@@ -63,7 +69,7 @@ theorem watchGRPCStream.newWatchClient.wp_proof
     with Hrc'b
   icases ownBroadcastChan_dup_unknown _ _ _ _ $$ Hrc'b with ⟨Hrc'b, #Hrc'u⟩
   -- the substreams, each with its lifetime fixed
-  icases client.wsElem_choose V G n γs S U $$ Hels with ⟨%f, Hels⟩
+  icases client.wsElem_choose V G n γs γq S U $$ Hels with ⟨%f, Hels⟩
   rw [BigSepM.bigSepM_sep_eq, BigSepM.bigSepM_sep_eq]
   icases Hels with ⟨⟨HCs, Hids⟩, Hdcs⟩
   iunfold sliceOwn at Hs0
@@ -75,7 +81,7 @@ theorem watchGRPCStream.newWatchClient.wp_proof
     exact ⟨fun X ws h => HgOk.1 X ws h, fun ws h hn => HgOk.2.2.1 ws h hn⟩
   -- `substreams`' loop: ids reset, the substreams queued
   have Hinj : ∀ X Y ws, S.M !! X = some ws → S.M !! Y = some ws → X = Y := HgOk.2.1
-  icases client.wsElemCs_pure V G n γs S U f $$ HCs with ⟨HCs, %Hfph⟩
+  icases client.wsElemCs_pure V G n γs γq S U f $$ HCs with ⟨HCs, %Hfph⟩
   have HregM : ∀ X ws, S.M !! X = some ws → (f ws).2.1 = .reg X := by
     intro X ws hX
     obtain ⟨-, hph⟩ := Hfph ws (HgOk.1 X ws hX)
@@ -193,9 +199,9 @@ theorem watchGRPCStream.newWatchClient.wp_proof
       "Hrcap" ∷ ownSliceCap Loc r (DFrac.own 1) ∗
       "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ ((S.l ++ keys.filterMap (S.M !! ·)).length : Int)⌝ ∗
       "HT" ∷ ([∗list] ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).take (sint.nat k)).filter
-        (fun x => decide (x ≠ null)), wsElemT V G γs S ws (f ws)) ∗
+        (fun x => decide (x ≠ null)), wsElemT V G γs γq S ws (f ws)) ∗
       "HCs" ∷ ([∗map] ws ↦ _u ∈ U, ⌜ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).take (sint.nat k)).filter
-        (fun x => decide (x ≠ null))⌝ ∨ wsElemC V G n γs S ws (f ws))) $$ [i ws resuming HCs]
+        (fun x => decide (x ≠ null))⌝ ∨ wsElemC V G n γs γq S ws (f ws))) $$ [i ws resuming HCs]
   · iexists W64 0, _, slice.nil
     simp only [named]
     have h0 : sint.nat (W64 0) = 0 := by word
@@ -275,14 +281,14 @@ theorem watchGRPCStream.newWatchClient.wp_proof
       · iframe
       (try wp_auto)
       ihave HT : iprop([∗list] ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).take (sint.nat k)).filter
-          (fun x => decide (x ≠ null)) ++ [x], wsElemT V G γs S ws (f ws)) $$ [HT Hrestx Hdep]
+          (fun x => decide (x ≠ null)) ++ [x], wsElemT V G γs γq S ws (f ws)) $$ [HT Hrestx Hdep]
       · iapply BigSepL.bigSepL_snoc.2
         iframe HT
         unfold wsElemT
         iframe Hrestx Hdep HPx Hlix
         ipureintro; exact Hpx
       ihave HCs : iprop([∗map] ws ↦ _u ∈ U, ⌜ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).take
-          (sint.nat k)).filter (fun x => decide (x ≠ null)) ++ [x]⌝ ∨ wsElemC V G n γs S ws (f ws))
+          (sint.nat k)).filter (fun x => decide (x ≠ null)) ++ [x]⌝ ∨ wsElemC V G n γs γq S ws (f ws))
           $$ [HCs]
       · iapply (BigSepM.bigSepM_delete hxU).2
         isplitr
@@ -317,7 +323,7 @@ theorem watchGRPCStream.newWatchClient.wp_proof
         (fun x => decide (x ≠ null)), ⌜(f ws).1.ws = ws ∧ phOk S ws (f ws).2.1 ∧
         streamKeyOf (f ws).1.omd =
           streamKeyOf G.omd⌝ ∗ wsIs V (f ws).1 ∗
-        wsRest V γs S.Dm (f ws).1 (f ws).2.1 ∗ lifeInvIs V G (f ws).1 (f ws).2.2) ∗
+        wsRest V γs γq S.Dm (f ws).1 (f ws).2.1 ∗ lifeInvIs V G (f ws).1 (f ws).2.2) ∗
       ([∗list] ws ∈ (S.l ++ keys.filterMap (S.M !! ·)).filter
         (fun x => decide (x ≠ null)), wcIn V G (f ws).1)) $$ [HT]
   · iapply BigSepL.bigSepL_sep_eqv.1
@@ -362,7 +368,7 @@ theorem watchGRPCStream.newWatchClient.wp_proof
       ((((⌜(f ws).1.ws = ws ∧ phOk S ws (f ws).2.1 ∧
         streamKeyOf (f ws).1.omd =
           streamKeyOf G.omd⌝ ∗ wsIs V (f ws).1 ∗
-        wsRest V γs S.Dm (f ws).1 (f ws).2.1 ∗ lifeInvIs V G (f ws).1 (f ws).2.2) ∗
+        wsRest V γs γq S.Dm (f ws).1 (f ws).2.1 ∗ lifeInvIs V G (f ws).1 (f ws).2.2) ∗
         wcOut V G (f ws).1) ∗ wsF ws go!"id" ↦ W64 (-1)) ∗
         donecAt ws (lifeDn V G (f ws).1 (f ws).2.2))) $$ [HTr Hout Hidl Hdcl]
   · iapply BigSepL.bigSepL_sep_eqv.2
@@ -395,11 +401,11 @@ theorem watchGRPCStream.newWatchClient.wp_proof
       exact ⟨X, HregM X x hX⟩
   ihave HI3 : iprop(∃ (k : w64) (wv : Loc), "i" ∷ i_ptr ↦ k ∗ "ws" ∷ ws_ptr ↦ wv ∗
       "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ (((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null))).length : Int)⌝ ∗
-      "Hnew" ∷ ([∗list] ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null))).take (sint.nat k), wsElem V G (n + 1) γs (S.reconnect ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null)))) ws) ∗
+      "Hnew" ∷ ([∗list] ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null))).take (sint.nat k), wsElem V G (n + 1) γs γq (S.reconnect ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null)))) ws) ∗
       "Hbun" ∷ ([∗list] ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null))).drop (sint.nat k), ((((⌜(f ws).1.ws = ws ∧ phOk S ws (f ws).2.1 ∧
         streamKeyOf (f ws).1.omd =
           streamKeyOf G.omd⌝ ∗ wsIs V (f ws).1 ∗
-        wsRest V γs S.Dm (f ws).1 (f ws).2.1 ∗ lifeInvIs V G (f ws).1 (f ws).2.2) ∗
+        wsRest V γs γq S.Dm (f ws).1 (f ws).2.1 ∗ lifeInvIs V G (f ws).1 (f ws).2.2) ∗
         wcOut V G (f ws).1) ∗ wsF ws go!"id" ↦ W64 (-1)) ∗
         donecAt ws (lifeDn V G (f ws).1 (f ws).2.2))) ∗
       "Had" ∷ wgsWgAdder (wgsF G.wgs go!"wg") ∗ "Htt" ∷ threadTok) $$ [i ws Hbun Had Htt]
@@ -448,7 +454,7 @@ theorem watchGRPCStream.newWatchClient.wp_proof
       iunfold resumeBody at Hrb
       icases Hrb with ⟨%k0, %rv0, %rcv, %nr, %bl, %dc, Hrun, #Hls, Hcl, Hbl, #Hblok, Houtf, Hdnf,
         Hgx, Hel⟩
-      imod client.recon_alive V γs γs S.Dm [] P (f P.ws).2.1 hphx k0 rv0 rcv nr
+      imod client.recon_alive V γs γs γq γq S.Dm [] P (f P.ws).2.1 hphx k0 rv0 rcv nr
         $$ [HPx Hlc1 Hrestx Hrun Hls Hgx] with ⟨%k', %rv', %rcv', Hq', Hrun', %Hlen', #Hls', Hgx⟩
       · iframe; iframe #
       wp_auto
@@ -513,7 +519,7 @@ theorem watchGRPCStream.newWatchClient.wp_proof
       iunfold wsStopped at Hstp'
       icases Hstp' with ⟨#Hgx, #Hclf⟩
       wp_auto
-      ihave ⟨Hq', -, Hsb⟩ := client.recon_dead V γs γs S.Dm [] P (f P.ws).2.1 hphx $$ [Hrestx Hsb]
+      ihave ⟨Hq', -, Hsb⟩ := client.recon_dead V γs γs γq γq S.Dm [] P (f P.ws).2.1 hphx $$ [Hrestx Hsb]
       · iframe Hrestx Hsb; iframe #
       wp_for_post
       iframe
@@ -548,8 +554,8 @@ theorem watchGRPCStream.newWatchClient.wp_proof
     have := Hrlen.1; word
   rw [hkl, List.take_length, List.drop_length]
   ihave Hoth : iprop([∗map] ws ↦ _u ∈ U, ⌜ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null)))⌝ ∨
-      wsElem V G (n + 1) γs (S.reconnect ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null)))) ws) $$ [HCs Hids Hdcs]
-  · ihave H3 : iprop([∗map] ws ↦ _u ∈ U, ((⌜ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null)))⌝ ∨ wsElemC V G n γs S ws (f ws)) ∗
+      wsElem V G (n + 1) γs γq (S.reconnect ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null)))) ws) $$ [HCs Hids Hdcs]
+  · ihave H3 : iprop([∗map] ws ↦ _u ∈ U, ((⌜ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null)))⌝ ∨ wsElemC V G n γs γq S ws (f ws)) ∗
         (⌜ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null)))⌝ ∨ wsF ws go!"id" ↦ W64 (-1))) ∗
         (⌜ws ∈ ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null)))⌝ ∨ donecAt ws (lifeDn V G (f ws).1 (f ws).2.2))) $$ [HCs Hids Hdcs]
     · rw [BigSepM.bigSepM_sep_eq, BigSepM.bigSepM_sep_eq]
@@ -585,16 +591,16 @@ theorem watchGRPCStream.newWatchClient.wp_proof
         | closedRun X => intro _; exact Or.inl ⟨X, rfl⟩
         | orphan => intro _; exact Or.inr (Or.inl rfl)
         | closed => intro _; exact Or.inr (Or.inr rfl)
-      iapply client.recon_other V G n γs S ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null))) ws (f ws) hoth (Hrecon ws (f ws).2.1 hws hph)
+      iapply client.recon_other V G n γs γq S ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null))) ws (f ws) hoth (Hrecon ws (f ws).2.1 hws hph)
       iframe)) $$ H3
   ihave Hall := client.bigSepM_give_list _ U _ Hlnd HlU $$ [Hnew Hoth]
   · iframe
-  ihave Hall : iprop(∀ (γs' : StreamNames) (i' : Nat), [∗map] ws ↦ _u ∈ U,
-      wsElem (V.atIdx i') G (n + 1) γs' (S.reconnect ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null)))) ws) $$ [Hall]
-  · iintro %γs' %i'
+  ihave Hall : iprop(∀ (γs' : StreamNames) (γq' : GName) (i' : Nat), [∗map] ws ↦ _u ∈ U,
+      wsElem (V.atIdx i') G (n + 1) γs' γq' (S.reconnect ((S.l ++ keys.filterMap (S.M !! ·)).filter (fun x => !decide (x = null)))) ws) $$ [Hall]
+  · iintro %γs' %γq' %i'
     iapply (BigSepM.bigSepM_mono (fun {ws _} _ =>
-      (client.wsElem_recon_any V G (n + 1) γs γs' S _ ws).trans
-        (client.wsElem_recon_at V G (n + 1) γs' S _ ws i'))) $$ Hall
+      (client.wsElem_recon_any V G (n + 1) γs γs' γq γq' S _ ws).trans
+        (client.wsElem_recon_at V G (n + 1) γs' γq' S _ ws i'))) $$ Hall
   (try wp_auto)
   icases Hopen with (⟨%Herr, %γs2, %Dn, %cd', #Hcli, Htok, Hrtok, #Hspec⟩ |
     ⟨⟨%Hwc, %Herr⟩, #Hse⟩)
@@ -606,6 +612,50 @@ theorem watchGRPCStream.newWatchClient.wp_proof
       ⟨Hep, #Hlb⟩
     ihave #Hidx := monoListIdxOwn_get (GF := GF) eps.length ((γs2, sent.length, γc) : EpInfo)
       (by simp) $$ Hlb
+    -- (etcd#21065) the send queues, their fields, the send invariant
+    wp_apply chan.wp_make2 (V := Loc) (W64 16) as %cc %γcc ⟨#Hccc, %-, Hcco⟩
+    · ipureintro; decide
+    (try wp_auto)
+    wp_apply chan.wp_make2 (V := Loc) (W64 128) as %cb %γcb ⟨#Hcbc, %-, Hcbo⟩
+    · ipureintro; decide
+    (try wp_auto)
+    imod mono_list_own_alloc (GF := GF) ([] : List QE) with ⟨%γq2, Hqa, -⟩
+    imod inv_alloc sendN ⊤ (sendInv (GF := GF) γs2 γq2) $$ [Htok] with #Hinv
+    · inext
+      unfold sendInv
+      iexists []
+      iframe
+      iapply BigSepL.bigSepL_nil.2; iempintro
+    imod start_cbag' (sendMsgP V γq2) cc γcc (W64 16) (by decide) $$ [Hcco] with ⟨%oc, #Hbc, Hoc⟩
+    · iframe; iframe #
+    imod start_cbag' (sendMsgP V γq2) cb γcb (W64 128) (by decide) $$ [Hcbo] with ⟨%ob, #Hbb, Hob⟩
+    · iframe; iframe #
+    -- `sendWg.Add(1)`: `sendLoop`'s goroutine will give its halves of the fields back
+    wp_apply (sync.join.WaitGroup.wp_Add_of sync.WaitGroup.wp_Add (sendLoopRes G cc cb)
+      (wgsF G.wgs go!"sendWg") iprop(True) (W32 0)) $$ [Hsadd] as ⟨Hsadd, Hsdone⟩
+    · iframe; ipureintro; decide
+    (try wp_auto)
+    icases (typedPointsto_half_split _ _ 1).1 $$ Hfc0 with ⟨Hfc1, Hfc2⟩
+    icases (typedPointsto_half_split _ _ 1).1 $$ Hfb0 with ⟨Hfb1, Hfb2⟩
+    ipersist wc
+    wp_apply wp_fork_level0 $$ [Hsdone Hfc2 Hfb2]
+    · iintro Hl0
+      wp_auto
+      wp_bind (App (Val wrapDefer) _)
+      wp_apply wp_with_defer as %defer defer
+      try wp_auto
+      wp_apply wp_sendLoop V V G callSl wc γs2 (watchMdW V G.omd) Dn cd' γq2 cc cb γcc γcb oc ob
+        $$ [$Hl0 Hfc2 Hfb2] as ⟨Hl0, Hlr⟩
+      · iframe #
+        unfold sendLoopRes sendFields
+        iframe
+      (try wp_auto)
+      wp_apply (sync.join.WaitGroup.wp_Done_of sync.WaitGroup.wp_Done (sendLoopRes G cc cb) _)
+        $$ [Hsdone Hlr]
+      · iframe
+      (try wp_auto)
+      iexact Hl0
+    (try wp_auto)
     wp_apply wp_fork_level0 $$ [Hrtok Hprod Hcnt]
     · iintro Hl0
       wp_apply wp_serve V G callSl wc γs2 Dn cd' eps.length γc sent $$ [$Hl0 $Hrtok $Hprod $Hcnt] as ⟨Hl0, -⟩
@@ -623,9 +673,18 @@ theorem watchGRPCStream.newWatchClient.wp_proof
     ileft
     isplitr
     · ipureintro; rfl
-    iexists γs2, Dn, cd', γc
-    iframe #
+    iexists γs2, γq2, γc
+    iframe Hep
+    unfold sendH sendFields
+    iexists cc, cb, γcc, γcb, oc, ob, []
+    isplitl [Hfc1 Hfb1]
+    · iframe
+    isplitl [Hsadd]
+    · iapply client.ownAdder_01 $$ Hsadd
+    isplitr
+    · ipureintro; rfl
     iframe
+    iframe #
   · cases err with
     | nil => exact absurd rfl Herr
     | ok e =>
@@ -645,8 +704,11 @@ theorem watchGRPCStream.newWatchClient.wp_proof
       · ipureintro; exact HgOk'
       iright
       isplitr
-      · ipureintro; exact ⟨rfl, Hne'⟩
+      · ipureintro; exact Hne'
       iframe #
+      iframe
+      unfold sendIdle sendFields
+      iexists cc0, cb0
       iframe
 
 end proof

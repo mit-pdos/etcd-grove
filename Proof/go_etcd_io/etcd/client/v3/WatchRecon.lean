@@ -82,12 +82,12 @@ theorem ptsto_w64_half_whole (l : Loc) (v1 v2 : w64) :
 registered one's from its resume revision, the registration's base the resume revision and the
 cursor then), and the state the next goroutine starts from (half the request's `rev` field at the
 resume revision, its lifetime starting at `recvc`'s position, `lifeStart`). -/
-theorem recon_alive (V : WEnv GF) (γs γs' : StreamNames) (Dm Dm' : List v3rpc.WatchRespM)
+theorem recon_alive (V : WEnv GF) (γs γs' : StreamNames) (γq γq' : GName) (Dm Dm' : List v3rpc.WatchRespM)
     (P : WsPrm GF) (ph : WPh) (hph : (∃ X, ph = .reg X) ∨ (∃ si, ph = .queued si)) (k0 : Nat)
     (rv0 : w64) (rcv : List Loc) (nr : w64) :
-    wsIs V P ∗ £ 1 ∗ wsRest V γs Dm P ph ∗ wsRun V P k0 rv0 rcv nr ∗ lifeStart P k0 ∗
+    wsIs V P ∗ £ 1 ∗ wsRest V γs γq Dm P ph ∗ wsRun V P k0 rv0 rcv nr ∗ lifeStart P k0 ∗
       dghostVar P.γx (DFrac.own 1) false ⊢
-    |={⊤}=> ∃ (k : Nat) (rv : w64) (rcv' : List Loc), wsRest V γs' Dm' P (.queued none) ∗
+    |={⊤}=> ∃ (k : Nat) (rv : w64) (rcv' : List Loc), wsRest V γs' γq' Dm' P (.queued none) ∗
       wsRun V P k rv rcv' rv ∗ ⌜rcv'.length = k⌝ ∗ lifeStart P k ∗
       dghostVar P.γx (DFrac.own 1) false := by
   iintro ⟨#HP, Hlc, Hrest, Hrun, #Hls, Hgx⟩
@@ -230,10 +230,10 @@ theorem recon_alive (V : WEnv GF) (γs γs' : StreamNames) (Dm Dm' : List v3rpc.
 /-- **A substream stopped for good across a reconnection**: `run`'s state of the new stream, queued
 (a queued substream's as it was; a registered one's, stopped, from the resume revision its
 goroutine left, with part of the request's `rev` field), what its goroutine left kept. -/
-theorem recon_dead (V : WEnv GF) (γs γs' : StreamNames) (Dm Dm' : List v3rpc.WatchRespM)
+theorem recon_dead (V : WEnv GF) (γs γs' : StreamNames) (γq γq' : GName) (Dm Dm' : List v3rpc.WatchRespM)
     (P : WsPrm GF) (ph : WPh) (hph : (∃ X, ph = .reg X) ∨ (∃ si, ph = .queued si)) :
-    wsIs V P ∗ wsRest V γs Dm P ph ∗ wsStopped P ∗ stopBody V P ⊢
-    wsRest V γs' Dm' P (.queued none) ∗ wsStopped P ∗ stopBody V P := by
+    wsIs V P ∗ wsRest V γs γq Dm P ph ∗ wsStopped P ∗ stopBody V P ⊢
+    wsRest V γs' γq' Dm' P (.queued none) ∗ wsStopped P ∗ stopBody V P := by
   iintro ⟨#HP, Hrest, #Hstp, Hsb⟩
   ihave #HP' := HP
   iunfold wsIs at HP'
@@ -326,30 +326,30 @@ theorem mv_facts (S : RunSt) (U : GMap Loc Unit) (keys : List w64) (hg : gOk S U
 
 /-- **A substream as `run` holds it, its lifetime fixed** (`a`: its values, phase and lifetime; `wsElem`
 but its id field and `donec`). -/
-def wsElemC (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (S : RunSt) (ws : Loc)
+def wsElemC (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) (S : RunSt) (ws : Loc)
     (a : WsPrm GF × WPh × LifePrm) : IProp GF :=
   iprop(⌜a.1.ws = ws ∧ phOk S ws a.2.1 ∧
       streamKeyOf a.1.omd =
-      streamKeyOf G.omd⌝ ∗ wsIs V a.1 ∗ wsRest V γs S.Dm a.1 a.2.1 ∗
+      streamKeyOf G.omd⌝ ∗ wsIs V a.1 ∗ wsRest V γs γq S.Dm a.1 a.2.1 ∗
     noCancelOk S a.1 a.2.1 ∗ lifeInvIs V G a.1 a.2.2 ∗ lifeTk V a.1 a.2.2 ∗
     (⌜a.2.1.isOrphan = true⌝ ∨ genOk a.1 a.2.2 n))
 
 /-- **A substream whose goroutine's deposit `run` took** (`wsElemC` with the deposit for the token). -/
-def wsElemT (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (S : RunSt) (ws : Loc)
+def wsElemT (V : WEnv GF) (G : WgsPrm GF) (γs : StreamNames) (γq : GName) (S : RunSt) (ws : Loc)
     (a : WsPrm GF × WPh × LifePrm) : IProp GF :=
   iprop(⌜a.1.ws = ws ∧ phOk S ws a.2.1 ∧
       streamKeyOf a.1.omd =
-      streamKeyOf G.omd⌝ ∗ wsIs V a.1 ∗ wsRest V γs S.Dm a.1 a.2.1 ∗
+      streamKeyOf G.omd⌝ ∗ wsIs V a.1 ∗ wsRest V γs γq S.Dm a.1 a.2.1 ∗
     lifeInvIs V G a.1 a.2.2 ∗ (resumeBody V G a.1 ∨ wsStopped a.1 ∗ stopBody V a.1))
 
-theorem wsElem_choose (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (S : RunSt)
+theorem wsElem_choose (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) (S : RunSt)
     (U : GMap Loc Unit) :
-    ([∗map] ws ↦ _u ∈ U, wsElem V G n γs S ws) ⊢ ∃ f : Loc → WsPrm GF × WPh × LifePrm,
-      [∗map] ws ↦ _u ∈ U, (wsElemC V G n γs S ws (f ws) ∗ wsF ws go!"id" ↦ (f ws).2.1.id) ∗
+    ([∗map] ws ↦ _u ∈ U, wsElem V G n γs γq S ws) ⊢ ∃ f : Loc → WsPrm GF × WPh × LifePrm,
+      [∗map] ws ↦ _u ∈ U, (wsElemC V G n γs γq S ws (f ws) ∗ wsF ws go!"id" ↦ (f ws).2.1.id) ∗
         donecAt ws (lifeDn V G (f ws).1 (f ws).2.2) := by
   iintro H
   iapply bigSepM_choice_keys (dummyWsPrm G G.γr, WPh.orphan, (⟨null, G.γreq, G.γws, G.γws, 0⟩ : LifePrm))
-    (fun ws a => iprop((wsElemC V G n γs S ws a ∗ wsF ws go!"id" ↦ a.2.1.id) ∗
+    (fun ws a => iprop((wsElemC V G n γs γq S ws a ∗ wsF ws go!"id" ↦ a.2.1.id) ∗
       donecAt ws (lifeDn V G a.1 a.2.2))) U
   iapply (BigSepM.bigSepM_mono (fun {ws _} _ => by
     unfold wsElem
@@ -375,10 +375,10 @@ theorem bigSepM_pure_of (Φ : Loc → IProp GF) (Q : Loc → Prop) (U : GMap Loc
   exact hall ws () hws
 
 /-- The pure facts of `wsElemC`. -/
-theorem wsElemCs_pure (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (S : RunSt)
+theorem wsElemCs_pure (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) (S : RunSt)
     (U : GMap Loc Unit) (f : Loc → WsPrm GF × WPh × LifePrm) :
-    ([∗map] ws ↦ _u ∈ U, wsElemC V G n γs S ws (f ws)) ⊢
-      ([∗map] ws ↦ _u ∈ U, wsElemC V G n γs S ws (f ws)) ∗
+    ([∗map] ws ↦ _u ∈ U, wsElemC V G n γs γq S ws (f ws)) ⊢
+      ([∗map] ws ↦ _u ∈ U, wsElemC V G n γs γq S ws (f ws)) ∗
         ⌜∀ ws, U !! ws = some () → (f ws).1.ws = ws ∧ phOk S ws (f ws).2.1⌝ := by
   refine bigSepM_pure_of _ (fun ws => (f ws).1.ws = ws ∧ phOk S ws (f ws).2.1) U (fun ws => ?_)
   unfold wsElemC
@@ -483,9 +483,9 @@ theorem bigSepM_give_list (Φ : Loc → IProp GF) (U : GMap Loc Unit) :
 
 /-- **After a reconnection a substream's state names no stream** (no substream registered, none
 answered or pending): any next stream's. -/
-theorem wsElem_recon_any (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs γs' : StreamNames)
+theorem wsElem_recon_any (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs γs' : StreamNames) (γq γq' : GName)
     (S : RunSt) (l' : List Loc) (ws : Loc) :
-    wsElem V G n γs (S.reconnect l') ws ⊢ wsElem V G n γs' (S.reconnect l') ws := by
+    wsElem V G n γs γq (S.reconnect l') ws ⊢ wsElem V G n γs' γq' (S.reconnect l') ws := by
   unfold wsElem
   iintro ⟨%P, %ph, ⟨%HPws, %Hph, %Hkey⟩, #HP, Hid, Hrest, #Hnc, Hlife⟩
   iexists P, ph
@@ -566,9 +566,9 @@ theorem wsLife_atIdx (V : WEnv GF) (i : Nat) (G : WgsPrm GF) (n : Nat) (P : WsPr
 
 set_option maxHeartbeats 1000000 in
 /-- A queued, orphan or closed substream's state reads no member. -/
-theorem wsRest_atIdx (V : WEnv GF) (i : Nat) (γs : StreamNames) (Dm : List v3rpc.WatchRespM)
+theorem wsRest_atIdx (V : WEnv GF) (i : Nat) (γs : StreamNames) (γq : GName) (Dm : List v3rpc.WatchRespM)
     (P : WsPrm GF) (ph : WPh) (h : ∀ X, ph ≠ .reg X) :
-    wsRest (V.atIdx i) γs Dm P ph = wsRest V γs Dm P ph := by
+    wsRest (V.atIdx i) γs γq Dm P ph = wsRest V γs γq Dm P ph := by
   cases ph with
   | reg X => exact absurd rfl (h X)
   | _ => rfl
@@ -597,9 +597,9 @@ theorem isWGS_atIdx (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice) (i : Nat) (
 
 /-- **A reconnection's substream at any member** (W3b): every substream is queued, orphan or
 closed (`RunSt.reconnect`), whose state reads no member. -/
-theorem wsElem_recon_at (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
+theorem wsElem_recon_at (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName)
     (S : RunSt) (l' : List Loc) (ws : Loc) (i : Nat) :
-    wsElem V G n γs (S.reconnect l') ws ⊢ wsElem (V.atIdx i) G n γs (S.reconnect l') ws := by
+    wsElem V G n γs γq (S.reconnect l') ws ⊢ wsElem (V.atIdx i) G n γs γq (S.reconnect l') ws := by
   unfold wsElem
   iintro ⟨%P, %ph, ⟨%HPws, %Hph, %Hkey⟩, #HP, Hid, Hrest, #Hnc, Hlife⟩
   iexists P, ph
@@ -607,16 +607,16 @@ theorem wsElem_recon_at (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNam
   have hnr : ∀ X, ph ≠ .reg X := by
     intro X hX; subst hX
     simp [phOk, RunSt.reconnect, GMap.lookup_empty] at Hph
-  rw [wsRest_atIdx V i γs _ P ph hnr]
+  rw [wsRest_atIdx V i γs γq _ P ph hnr]
   iframe HP Hid Hnc Hlife Hrest
   ipureintro; exact ⟨HPws, Hph, Hkey⟩
 
 /-- **A substream at any member before the epoch's first response** (phase 7's switch, SW1, R2):
 with no response taken (`S.Dm = []`) no substream is registered (`phOk`'s `idLive`), and the other
 phases' states read no member. -/
-theorem wsElem_atIdx_nil (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
+theorem wsElem_atIdx_nil (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName)
     (S : RunSt) (ws : Loc) (i : Nat) (hD : S.Dm = []) :
-    wsElem V G n γs S ws ⊢ wsElem (V.atIdx i) G n γs S ws := by
+    wsElem V G n γs γq S ws ⊢ wsElem (V.atIdx i) G n γs γq S ws := by
   unfold wsElem
   iintro ⟨%P, %ph, ⟨%HPws, %Hph, %Hkey⟩, #HP, Hid, Hrest, #Hnc, Hlife⟩
   iexists P, ph
@@ -626,29 +626,29 @@ theorem wsElem_atIdx_nil (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNa
     have hl : v3rpc.idLive S.Dm X := by simp only [phOk] at Hph; exact Hph.2.2.2.2.2.2.2
     rw [hD] at hl
     simp [v3rpc.idLive] at hl
-  rw [wsRest_atIdx V i γs _ P ph hnr]
+  rw [wsRest_atIdx V i γs γq _ P ph hnr]
   iframe HP Hid Hnc Hlife Hrest
   ipureintro; exact ⟨HPws, Hph, Hkey⟩
 
 /-- **`run`'s substreams at the member of the epoch's dispatch** (SW1, R2): at the first response
 (`S.Dm = []`, `wsElem_atIdx_nil`), or at the member already known (`V.atIdx i = V`). -/
-theorem wsElems_atIdx_sw (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames)
+theorem wsElems_atIdx_sw (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName)
     (S : RunSt) (U : GMap Loc Unit) (i : Nat) (h : S.Dm = [] ∨ V.atIdx i = V) :
-    ([∗map] ws ↦ _u ∈ U, wsElem V G n γs S ws) ⊢
-      [∗map] ws ↦ _u ∈ U, wsElem (V.atIdx i) G n γs S ws := by
+    ([∗map] ws ↦ _u ∈ U, wsElem V G n γs γq S ws) ⊢
+      [∗map] ws ↦ _u ∈ U, wsElem (V.atIdx i) G n γs γq S ws := by
   rcases h with hD | hV
   · iintro H
-    iapply (BigSepM.bigSepM_mono (fun {ws _} _ => wsElem_atIdx_nil V G n γs S ws i hD)) $$ H
+    iapply (BigSepM.bigSepM_mono (fun {ws _} _ => wsElem_atIdx_nil V G n γs γq S ws i hD)) $$ H
   · rw [hV]
 
 /-- **A substream neither registered nor queued across a reconnection** (server-cancelled, refused,
 or closed): its state of the next generation (`closedRun` becomes `closed`). -/
-theorem recon_other (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (S : RunSt)
+theorem recon_other (V : WEnv GF) (G : WgsPrm GF) (n : Nat) (γs : StreamNames) (γq : GName) (S : RunSt)
     (l' : List Loc) (ws : Loc) (a : WsPrm GF × WPh × LifePrm)
     (hph : (∃ X, a.2.1 = .closedRun X) ∨ a.2.1 = .orphan ∨ a.2.1 = .closed)
     (hrec : phOk (S.reconnect l') ws a.2.1.recon) :
-    wsElemC V G n γs S ws a ∗ wsF ws go!"id" ↦ W64 (-1) ∗ donecAt ws (lifeDn V G a.1 a.2.2) ⊢
-      wsElem V G (n + 1) γs (S.reconnect l') ws := by
+    wsElemC V G n γs γq S ws a ∗ wsF ws go!"id" ↦ W64 (-1) ∗ donecAt ws (lifeDn V G a.1 a.2.2) ⊢
+      wsElem V G (n + 1) γs γq (S.reconnect l') ws := by
   iintro ⟨HC, Hid, Hdc⟩
   unfold wsElemC
   icases HC with ⟨⟨%HPws, -, %Hkey⟩, #HP, Hrest, -, #Hli, Htk, Hg⟩

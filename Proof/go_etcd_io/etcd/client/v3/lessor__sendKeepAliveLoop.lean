@@ -39,7 +39,7 @@ theorem lessor.sendKeepAliveLoop.wp_proof
   icases Hl with ⟨%dc, %γd, %sc, %scd, %lg, %d, %γr, #Hdc, #Hdcu, #Hsc, ⟨#Hscc, #HscO⟩, #Hlg, #Hlgok, #Hd,
     #Hrem, #Hmu, #Honce⟩
   iunfold cliBidiStreamIs at Hst
-  icases Hst with ⟨%ci, %Hci, #HSend, -, -, #HCtx⟩
+  icases Hst with ⟨%ci, %Hci, #HSend, -, -, #HCtx, -⟩
   subst Hci
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit

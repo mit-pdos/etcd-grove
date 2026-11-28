@@ -73,6 +73,9 @@ theorem watcher.newWatcherGRPCStream.wp_proof
   ipersist closingc
   ipersist lg
   imod wgsWg_init _ Hlgb $$ wg with Hadder
+  -- (etcd#21065) the send queues' wait group, idle
+  imod sync.init_WaitGroup (sync.join.wgjN.@"wg") _ $$ sendWg with ⟨%γsw, Hswg⟩
+  imod sync.join.init _ γsw $$ Hswg with Hsadd
   imod start_bag (reqP V (streamKeyOf om)) _ reqc γreq
     (by trivial) $$ Hreqc Hreqo with #Hbreq
   imod ghost_map_alloc_empty (GF := GF) (K := Loc) (V := Unit) with ⟨%γws, Hws⟩
@@ -88,15 +91,19 @@ theorem watcher.newWatcherGRPCStream.wp_proof
   imod alloc_broadcast_chan (E := ⊤) (closeErrPub «$r0_ptr») γdone donec $$ Hdonec Hdoneo with Hdb
   icases ownBroadcastChan_dup_unknown _ _ _ _ $$ Hdb with ⟨Hdb, #Hdbu⟩
   imod alloc_broadcast_chan (E := ⊤) (monoNatLbOwn γend 1) γrc resumec $$ Hrcc Hrco with Hrcb
+  ihave Hsi : iprop(client.sendIdle G) $$ [sendCreatec sendBestEffortc Hsadd]
+  · unfold client.sendIdle client.sendFields
+    iexists _, _
+    iframe
   ihave #HG : isWGS V G callSl $$ []
   · unfold isWGS
     iframe #
     ipureintro; exact Hgnn
   wp_apply wp_fork_tok_body $$ [Hm0 Hprod Hcons Hep substreams resuming resumec closeErr Hadder Hdb Hrcb Hws
-    Hgen]
+    Hgen Hsi]
   · iintro Htok
     wp_apply wp_run V G callSl m0 slice.nil resumec γrc
-      $$ [Hm0 Hprod Hcons Hep substreams resuming resumec closeErr Hadder Hdb Hrcb Hws Htok Hgen] as Htok
+      $$ [Hm0 Hprod Hcons Hep substreams resuming resumec closeErr Hadder Hdb Hrcb Hws Htok Hgen Hsi] as Htok
     · iframe #
       iframe
       isplitr
