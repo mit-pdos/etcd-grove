@@ -1614,3 +1614,51 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or
 `etc/tier-check.py --check`: ok.
 - **Next**: `RunStore`'s proof (callees in K8-31's list, with `storeLin_shared`/`storeLin_real`) and its link
   (a new linking file beside `SeedSharedLinked.lean`); the coordinator's decision on the two flagged premises.
+
+## Handoff K8-33 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or trusted text changed.
+**Coordinator decisions (etcd-grove-03), recorded:**
+1. **`Clients·Ops + Watchers·WOps < 2^60` is checked by `dist.WellFormed`** (Go, `examples/k8s/dist/deploy.go`,
+   `d2aa661e81`): the store-bounds `if` also refuses `Ops ≥ 2^29`, `WOps ≥ 2^29` (first, so with `Clients,
+   Watchers < 2^31` the products stay below 2^60 and the sum cannot overflow) and `Clients*Ops+Watchers*WOps ≥
+   2^60`. `go vet`, `go test -short` of the package: ok; `etc/goose.py --project k8s-dist` changed only
+   `WellFormed.impl` (and the `go:` line comments of the functions after it); `etc/goose.py --check`: clean.
+   **For the K1 statement packet** (`notes/k8s-dist-statement-packet.md` on `k8s-dist-stmt/2026-11-28`, the
+   coordinator updates it): its change list needs "WellFormed now bounds Clients·Ops + Watchers·WOps < 2^60".
+   **Not done: the Lean side.** No `WellFormed` spec exists yet (K12's). Plan: `Spec/.../k8s/dist/WellFormed.lean`,
+   pre `isPkgInit k8s/dist ∗ deploymentRepr d.Cluster' dc ∗ d.StoreAddrs' ↦*□ sa ∗ d.CompAddrs' ↦*□ ca`
+   (+ `GodebugFips140Off`, deployment.WellFormed's), post `err = nil → ` the store bounds (exactly `RunStore.spec`'s
+   numeric premises, incl. the new one) `∧ sint.Z (C+W) = sa.length` (via `AddrCount`); the proof needs specs of
+   `AddrCount`, `NodeCount`, `storeClients` (none yet), `deployment.WellFormed`/`AddrOk` (exist), the `seen` map
+   loops. Then `RunStore`'s numeric premises are discharged in K12's `MainDeployment` proof from that post (no
+   change to `RunStore.spec` needed).
+2. **`uint.nat r2 < 2^62` stays a premise** (the contract's, in `RunStore.spec`) for K10's revision law
+   (statement packet D7(a)); `RunStore.spec`'s header says so.
+3. **`Gen.spec`'s post now gives `x.Client' = id`** (`5d4828b5cb`; internal): `genFrom`, `genWatch`,
+   `genWatchFrom` give it, `genList` keeps `y.Client' = x.Client'` (its `LK`/`LKf` carry it; `genWatchFrom`'s
+   `WK5`/`WK` take the client). True of the Go: every path builds `Input{…, Client: id}` and `genList` never
+   writes `Client`. **Vocabulary diff empty**: `etc/theorem-tcb.py` of `k8s_robust_single_process` and
+   `k8s_authz_robust` (`/shared/tmp/k8-33/tcb-after/`) vs `/shared/tmp/k8-27/tcb-after/`: `diff -r` empty.
+4. **`(k8setcd3S g0).ioOk` does NOT give `CheckShared.spec`'s `RevsBelow x y`.** Missing, exactly:
+   - *outputs*: nothing in `ioOk` bounds `y.RV'`, `y.ErrRV'`, `y.ListRV'`, a list's items' RVs, the watch events'
+     RVs (`decWEventsL y.WEvents'`, `t < 4`) or the RV of the object in `preMsgL x o`; `RevsBelow` needs each
+     `< 2^62` (`OpAnchors (List.range 2^62)` and `y.RV' < 2^62`). They must come from the API servers' contract
+     (`storeDoOk`'s per-call post: every revision an answer names is at most the store's revision then) plus a
+     bound on the store's revision during the run (D7(a)'s law, as for `r2`);
+   - *inputs*: `GenInA x`/`FloorOk` give `parseRVD x.MinRV' < 2^63` only (a watch's: `< 2^62 + 201`: a cached RV
+     `< 2^62` plus up to 200); `PreRV'` is `rvStr` of a cached object's RV, unbounded by `ioOk`. With the
+     outputs' revisions `< 2^62 - 201` (and `cachedIn`: cached objects are earlier outputs') the inputs'
+     follow; with outputs only `< 2^62`, `RevsBelow`'s `2^62` is too tight for `MinRV` (needs `List.range (2^62 +
+     201)` in `CheckShared`'s premise, or the store's revision bound lowered by 201).
+
+**Premise table (`RunStore.spec`) changes**: `Clients·Ops + Watchers·WOps < 2^60` → discharged by `dist.WellFormed`
+(Go check landed; its Lean spec is K12's, plan above). `uint.nat r2 < 2^62` → premise for K10's revision law
+(D7(a)), by decision.
+
+**Build of record**: `5d4828b5cb`+ the header commit (code), fk-lean1, exit 0, no errors
+(`k8s.all.TopLevelRobustness`, `k8s.etcd3.Results`, `k8s.etcd3.SeedSharedLinked`, `k8s.dist.StoreCheck`,
+`Spec…k8s.dist.RunStore`; 12762 jobs; log `/shared/tmp/k833-build1.log`). `etc/tier-check.py --check`: ok.
+- **Next**: `WellFormed`'s spec and proof (plan in 1); `RunStore`'s proof and link (`RevsBelow` per op needs
+  item 4's facts in `storeDoOk` first: decide where the revision bound enters); `CheckShared`'s `RevsBelow`
+  bound vs `MinRV`'s `+200`.
