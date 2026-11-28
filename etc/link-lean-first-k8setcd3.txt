@@ -115,6 +115,11 @@ PinnedRead:
 Seeded__Floor:
 Seeded__NoForeign: isWrite HistoryRevs
 SeededAt: splitKey setItem
+# (K8-8) the wrappers `RunStore` calls (`export.go`)
+FailureFree: failureFree
+Seeded__RealCheck: realCheck
+Seeded__NewCache: newWCache
+AcceptAll:
 shows: decodeWEvents decodeItemRVs
 target: decodeWEvents parseRV pastRead
 bound: parseRV pastRead isWrite

@@ -8,11 +8,13 @@ hand.
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.AcceptAll
 public import Proof.k8s_io.apiserver.pkg.storage.AnnotateInitialEventsEndBookmark
 public import Proof.bytes.Buffer__Bytes
 public import Proof.bytes.Buffer__Write
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.CheckShared
 public import Proof.k8s_io.apimachinery.pkg.conversion.EnforcePtr
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.FailureFree
 public import Proof.k8s_io.apiserver.pkg.storage.HasInitialEventsEndBookmarkAnnotation
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HistoryRevs
 public import Proof.k8s_io.apiserver.pkg.storage.IsNotFound
@@ -31,7 +33,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.PastRead
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.PinnedRead
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.SeededAt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded__Floor
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded__NewCache
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded__NoForeign
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded__RealCheck
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded__SharedModel
 public import Proof.k8s_io.apimachinery.pkg.runtime.SetZeroValue
 public import Proof.k8s_io.apiserver.pkg.storage.StorageError__Unwrap
@@ -469,6 +473,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 variable [NaInvG GF]
 variable [reg : EtcdGrove.k8s.CompactorRegistry]
 
+theorem wp_AcceptAll :
+    EtcdGrove.k8s_etcd3.AcceptAll.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.AcceptAll.wp_proof
+
 theorem apimeta.wp_Accessor :
     EtcdGrove.apimeta.Accessor.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimeta.Accessor.wp_proof
@@ -813,6 +821,14 @@ theorem k8s_dist.wp_CheckShared :
     EtcdGrove.k8s_dist.CheckShared.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_dist.CheckShared.wp_proof Seeded.wp_SharedModel porcupine.wp_CheckOperationsTimeout
 
+theorem wp_failureFree :
+    EtcdGrove.k8s_etcd3.failureFree.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.failureFree.wp_proof
+
+theorem wp_FailureFree :
+    EtcdGrove.k8s_etcd3.FailureFree.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.FailureFree.wp_proof wp_failureFree
+
 theorem storage.wp_HasInitialEventsEndBookmarkAnnotation :
     EtcdGrove.storage.HasInitialEventsEndBookmarkAnnotation.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.HasInitialEventsEndBookmarkAnnotation.wp_proof apimeta.wp_Accessor
@@ -873,85 +889,53 @@ theorem Seeded.wp_Floor :
     EtcdGrove.k8s_etcd3.Seeded.Floor.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.Seeded.Floor.wp_proof
 
+theorem wp_newWCache :
+    EtcdGrove.k8s_etcd3.newWCache.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.newWCache.wp_proof
+
+theorem Seeded.wp_NewCache :
+    EtcdGrove.k8s_etcd3.Seeded.NewCache.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.Seeded.NewCache.wp_proof wp_newWCache
+
 theorem Seeded.wp_NoForeign :
     EtcdGrove.k8s_etcd3.Seeded.NoForeign.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.Seeded.NoForeign.wp_proof wp_isWrite wp_HistoryRevs
 
-theorem storage.StorageError.wp_Unwrap :
-    EtcdGrove.storage.StorageError.Unwrap.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.storage.StorageError.Unwrap.wp_proof
+theorem wp_preconditions :
+    EtcdGrove.k8s_etcd3.preconditions.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.preconditions.wp_proof
 
-theorem errors.wp_AsNoMatch :
-    EtcdGrove.errors.AsNoMatch.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.errors.AsNoMatch.wp_proof
-
-theorem apierrors.wp_SuggestsClientDelay :
-    EtcdGrove.apierrors.SuggestsClientDelay.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.apierrors.SuggestsClientDelay.wp_proof errors.wp_AsNoMatch
-
-theorem wp_histEqual :
-    EtcdGrove.k8s_etcd3.histEqual.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.histEqual.wp_proof wp_histLen wp_storeEqual
-
-theorem wp_configEqual :
-    EtcdGrove.k8s_etcd3.configEqual.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.configEqual.wp_proof wp_storeEqual wp_inputEqual wp_histEqual
-
-theorem wp_addConfig :
-    EtcdGrove.k8s_etcd3.addConfig.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.addConfig.wp_proof wp_configEqual
-
-theorem cache.wp_get :
-    EtcdGrove.k8s_etcd3.cache.get.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.cache.get.wp_proof
-
-theorem cache.wp_getW :
-    EtcdGrove.k8s_etcd3.cache.getW.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.cache.getW.wp_proof
-
-theorem cache.wp_put :
-    EtcdGrove.k8s_etcd3.cache.put.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.cache.put.wp_proof
-
-theorem cache.wp_putW :
-    EtcdGrove.k8s_etcd3.cache.putW.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.cache.putW.wp_proof
+theorem wp_tryUpdateFor :
+    EtcdGrove.k8s_etcd3.tryUpdateFor.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.tryUpdateFor.wp_proof wp_updated
 
 theorem wp_cachedObj :
     EtcdGrove.k8s_etcd3.cachedObj.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.cachedObj.wp_proof
 
-theorem wp_closure :
-    EtcdGrove.k8s_etcd3.closure.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.closure.wp_proof wp_addConfig wp_mstep wp_removeAt wp_advance
+theorem wp_realRequest :
+    EtcdGrove.k8s_etcd3.realRequest.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.realRequest.wp_proof wp_listOptions wp_storeKey wp_splitKey wp_preconditions wp_validateFor wp_tryUpdateFor wp_cachedObj
 
-theorem wp_toWEvent :
-    EtcdGrove.k8s_etcd3.toWEvent.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.toWEvent.wp_proof
+theorem wp_realEvents :
+    EtcdGrove.k8s_etcd3.realEvents.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.realEvents.wp_proof
 
-theorem wp_consume :
-    EtcdGrove.k8s_etcd3.consume.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.consume.wp_proof wp_toWEvent _root_.Perennial.time.wp_NewTimer _root_.Perennial.time.wp_After _root_.Perennial.time.Timer.wp_Stop
+theorem wp_watchOptions :
+    EtcdGrove.k8s_etcd3.watchOptions.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.watchOptions.wp_proof wp_matchOpt wp_predicate
 
-theorem k8s_correctness.Change.wp_toWatchEvent :
-    EtcdGrove.k8s_correctness.Change.toWatchEvent.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_correctness.Change.toWatchEvent.wp_proof k8s.storage.SelectionPredicate.wp_Matches labelSel.wp_Matches labelSel.wp_Empty fieldSel.wp_Matches fieldSel.wp_Empty wp_getAttrs Obj.wp_DeepCopyObject versioner.wp_UpdateObject
+theorem k8s_correctness.wp_NewEmptyModel :
+    EtcdGrove.k8s_correctness.NewEmptyModel.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_correctness.NewEmptyModel.wp_proof
 
-theorem k8s_correctness.wp_GetReadConsistency :
-    EtcdGrove.k8s_correctness.GetReadConsistency.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_correctness.GetReadConsistency.wp_proof
-
-theorem k8s_correctness.wp_ListReadConsistency :
-    EtcdGrove.k8s_correctness.ListReadConsistency.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_correctness.ListReadConsistency.wp_proof versioner.wp_ParseResourceVersion fmt.wp_Errorf
+theorem wp_initialModel :
+    EtcdGrove.k8s_etcd3.initialModel.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.initialModel.wp_proof k8s_correctness.wp_NewEmptyModel wp_storeKey
 
 theorem k8s_correctness.Model.wp_Clone :
     EtcdGrove.k8s_correctness.Model.Clone.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Model.Clone.wp_proof Obj.wp_DeepCopyObject maps.Clone.wp_proof_strBool
-
-theorem k8s_correctness.Model.wp_Equal :
-    EtcdGrove.k8s_correctness.Model.Equal.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_correctness.Model.Equal.wp_proof reflect.DeepEqual.wp_proof_k8s maps.Equal.wp_proof_strBool
 
 theorem k8s_correctness.wp_checkKey :
     EtcdGrove.k8s_correctness.checkKey.spec (GF := GF) (hG := hG) :=
@@ -973,6 +957,10 @@ theorem k8s_correctness.Model.wp_get :
     EtcdGrove.k8s_correctness.Model.get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Model.get.wp_proof k8s_correctness.wp_checkKey versioner.wp_ParseResourceVersion wp_newObj Obj.wp_DeepCopyObject k8s.storage.wp_NewTooLargeResourceVersionError k8s.storage.wp_NewKeyNotFoundError
 
+theorem k8s_correctness.wp_ListReadConsistency :
+    EtcdGrove.k8s_correctness.ListReadConsistency.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_correctness.ListReadConsistency.wp_proof versioner.wp_ParseResourceVersion fmt.wp_Errorf
+
 theorem k8s_correctness.wp_keyInScope :
     EtcdGrove.k8s_correctness.keyInScope.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.keyInScope.wp_proof k8s.strings.wp_TrimSuffix
@@ -992,6 +980,22 @@ theorem k8s_correctness.Model.wp_list :
 theorem k8s_correctness.Model.wp_execute :
     EtcdGrove.k8s_correctness.Model.execute.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Model.execute.wp_proof k8s_correctness.Model.wp_Clone k8s_correctness.Model.wp_create k8s_correctness.Model.wp_delete k8s_correctness.Model.wp_update k8s_correctness.Model.wp_get k8s_correctness.Model.wp_list
+
+theorem k8s_correctness.wp_GetReadConsistency :
+    EtcdGrove.k8s_correctness.GetReadConsistency.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_correctness.GetReadConsistency.wp_proof
+
+theorem errors.wp_AsNoMatch :
+    EtcdGrove.errors.AsNoMatch.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.errors.AsNoMatch.wp_proof
+
+theorem apierrors.wp_SuggestsClientDelay :
+    EtcdGrove.apierrors.SuggestsClientDelay.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.apierrors.SuggestsClientDelay.wp_proof errors.wp_AsNoMatch
+
+theorem storage.StorageError.wp_Unwrap :
+    EtcdGrove.storage.StorageError.Unwrap.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.storage.StorageError.Unwrap.wp_proof
 
 theorem k8s_correctness.Model.wp_validateGet :
     EtcdGrove.k8s_correctness.Model.validateGet.spec (GF := GF) (hG := hG) :=
@@ -1033,29 +1037,21 @@ theorem k8s_correctness.Model.wp_Step :
     EtcdGrove.k8s_correctness.Model.Step.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Model.Step.wp_proof reflect.DeepEqual.wp_proof_k8s k8s_correctness.Model.wp_execute k8s_correctness.Model.wp_validateGet k8s_correctness.Model.wp_validateList apierrors.wp_IsTooManyRequests storage.StorageError.wp_Unwrap
 
-theorem k8s_correctness.Model.wp_initialEvents :
-    EtcdGrove.k8s_correctness.Model.initialEvents.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_correctness.Model.initialEvents.wp_proof k8s_correctness.Model.wp_listItems
+theorem k8s_correctness.Model.wp_Equal :
+    EtcdGrove.k8s_correctness.Model.Equal.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_correctness.Model.Equal.wp_proof reflect.DeepEqual.wp_proof_k8s maps.Equal.wp_proof_strBool
 
-theorem k8s_correctness.wp_NewEmptyModel :
-    EtcdGrove.k8s_correctness.NewEmptyModel.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_correctness.NewEmptyModel.wp_proof
+theorem wp_toPorcupineModel :
+    EtcdGrove.k8s_etcd3.toPorcupineModel.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.toPorcupineModel.wp_proof k8s_correctness.Model.wp_Clone k8s_correctness.Model.wp_Step k8s_correctness.Model.wp_Equal
+
+theorem wp_orderByLinearization :
+    EtcdGrove.k8s_etcd3.orderByLinearization.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.orderByLinearization.wp_proof
 
 theorem k8s_correctness.wp_NewReplay :
     EtcdGrove.k8s_correctness.NewReplay.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.NewReplay.wp_proof k8s_correctness.Model.wp_Clone k8s_correctness.Model.wp_Step
-
-theorem k8s_correctness.wp_NewWatchValidator :
-    EtcdGrove.k8s_correctness.NewWatchValidator.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_correctness.NewWatchValidator.wp_proof
-
-theorem k8s_correctness.Replay.wp_EventsForRVs :
-    EtcdGrove.k8s_correctness.Replay.EventsForRVs.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_correctness.Replay.EventsForRVs.wp_proof k8s_correctness.Change.wp_toWatchEvent k8s_correctness.wp_keyInScope
-
-theorem k8s_correctness.Replay.wp_InitialEvents :
-    EtcdGrove.k8s_correctness.Replay.InitialEvents.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_correctness.Replay.InitialEvents.wp_proof k8s_correctness.Model.wp_initialEvents
 
 theorem k8s_correctness.Replay.wp_validateGet :
     EtcdGrove.k8s_correctness.Replay.validateGet.spec (GF := GF) (hG := hG) :=
@@ -1068,6 +1064,10 @@ theorem k8s_correctness.Replay.wp_validateList :
 theorem k8s_correctness.Replay.wp_Validate :
     EtcdGrove.k8s_correctness.Replay.Validate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.Replay.Validate.wp_proof k8s_correctness.Replay.wp_validateGet k8s_correctness.Replay.wp_validateList
+
+theorem k8s_correctness.wp_NewWatchValidator :
+    EtcdGrove.k8s_correctness.NewWatchValidator.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_correctness.NewWatchValidator.wp_proof
 
 theorem k8s_correctness.WatchValidator.wp_checkWatch :
     EtcdGrove.k8s_correctness.WatchValidator.checkWatch.spec (GF := GF) (hG := hG) :=
@@ -1093,6 +1093,14 @@ theorem k8s_correctness.WatchValidator.wp_splitInitialEvents :
     EtcdGrove.k8s_correctness.WatchValidator.splitInitialEvents.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.WatchValidator.splitInitialEvents.wp_proof k8s_correctness.wp_filterOutBookmarksAndErrors storage.wp_HasInitialEventsEndBookmarkAnnotation Obj.wp_GetAnnotations
 
+theorem k8s_correctness.Model.wp_initialEvents :
+    EtcdGrove.k8s_correctness.Model.initialEvents.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_correctness.Model.initialEvents.wp_proof k8s_correctness.Model.wp_listItems
+
+theorem k8s_correctness.Replay.wp_InitialEvents :
+    EtcdGrove.k8s_correctness.Replay.InitialEvents.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_correctness.Replay.InitialEvents.wp_proof k8s_correctness.Model.wp_initialEvents
+
 theorem wp_keyFunc :
     EtcdGrove.k8s_etcd3.keyFunc.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.keyFunc.wp_proof wp_storeKey
@@ -1117,6 +1125,14 @@ theorem k8s_correctness.wp_watchRevisionRange :
     EtcdGrove.k8s_correctness.watchRevisionRange.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.watchRevisionRange.wp_proof k8s_correctness.wp_eventResourceVersionRange versioner.wp_ParseResourceVersion
 
+theorem k8s_correctness.Change.wp_toWatchEvent :
+    EtcdGrove.k8s_correctness.Change.toWatchEvent.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_correctness.Change.toWatchEvent.wp_proof k8s.storage.SelectionPredicate.wp_Matches labelSel.wp_Matches labelSel.wp_Empty fieldSel.wp_Matches fieldSel.wp_Empty wp_getAttrs Obj.wp_DeepCopyObject versioner.wp_UpdateObject
+
+theorem k8s_correctness.Replay.wp_EventsForRVs :
+    EtcdGrove.k8s_correctness.Replay.EventsForRVs.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_correctness.Replay.EventsForRVs.wp_proof k8s_correctness.Change.wp_toWatchEvent k8s_correctness.wp_keyInScope
+
 theorem k8s_correctness.WatchValidator.wp_validateReliable :
     EtcdGrove.k8s_correctness.WatchValidator.validateReliable.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.WatchValidator.validateReliable.wp_proof k8s_correctness.wp_watchRevisionRange k8s_correctness.Replay.wp_EventsForRVs k8s_correctness.wp_filterOutBookmarksAndErrors k8s_correctness.WatchValidator.wp_compareEvents
@@ -1124,6 +1140,54 @@ theorem k8s_correctness.WatchValidator.wp_validateReliable :
 theorem k8s_correctness.WatchValidator.wp_ValidateWatch :
     EtcdGrove.k8s_correctness.WatchValidator.ValidateWatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_correctness.WatchValidator.ValidateWatch.wp_proof k8s_correctness.WatchValidator.wp_checkWatch k8s_correctness.wp_validateMaybeLastEventError k8s_correctness.WatchValidator.wp_validateBookmarks k8s_correctness.WatchValidator.wp_splitInitialEvents k8s_correctness.wp_objectRV k8s_correctness.WatchValidator.wp_validateInitialEvents k8s_correctness.WatchValidator.wp_validateReliable
+
+theorem wp_realCheck :
+    EtcdGrove.k8s_etcd3.realCheck.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.realCheck.wp_proof wp_realRequest wp_realEvents wp_watchOptions wp_initialModel wp_toPorcupineModel wp_orderByLinearization porcupine.wp_CheckOperationsVerbose porcupine.LinearizationInfo.wp_PartialLinearizations k8s_correctness.wp_NewReplay k8s_correctness.Replay.wp_Validate k8s_correctness.wp_NewWatchValidator k8s_correctness.WatchValidator.wp_ValidateWatch
+
+theorem Seeded.wp_RealCheck :
+    EtcdGrove.k8s_etcd3.Seeded.RealCheck.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.Seeded.RealCheck.wp_proof wp_realCheck
+
+theorem wp_histEqual :
+    EtcdGrove.k8s_etcd3.histEqual.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.histEqual.wp_proof wp_histLen wp_storeEqual
+
+theorem wp_configEqual :
+    EtcdGrove.k8s_etcd3.configEqual.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.configEqual.wp_proof wp_storeEqual wp_inputEqual wp_histEqual
+
+theorem wp_addConfig :
+    EtcdGrove.k8s_etcd3.addConfig.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.addConfig.wp_proof wp_configEqual
+
+theorem cache.wp_get :
+    EtcdGrove.k8s_etcd3.cache.get.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.cache.get.wp_proof
+
+theorem cache.wp_getW :
+    EtcdGrove.k8s_etcd3.cache.getW.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.cache.getW.wp_proof
+
+theorem cache.wp_put :
+    EtcdGrove.k8s_etcd3.cache.put.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.cache.put.wp_proof
+
+theorem cache.wp_putW :
+    EtcdGrove.k8s_etcd3.cache.putW.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.cache.putW.wp_proof
+
+theorem wp_closure :
+    EtcdGrove.k8s_etcd3.closure.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.closure.wp_proof wp_addConfig wp_mstep wp_removeAt wp_advance
+
+theorem wp_toWEvent :
+    EtcdGrove.k8s_etcd3.toWEvent.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.toWEvent.wp_proof
+
+theorem wp_consume :
+    EtcdGrove.k8s_etcd3.consume.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.consume.wp_proof wp_toWEvent _root_.Perennial.time.wp_NewTimer _root_.Perennial.time.wp_After _root_.Perennial.time.Timer.wp_Stop
 
 theorem decoder.wp_DecodeListItem :
     EtcdGrove.k8s_etcd3.decoder.DecodeListItem.spec (GF := GF) (hG := hG) :=
@@ -1141,14 +1205,6 @@ theorem wp_errOut :
     EtcdGrove.k8s_etcd3.errOut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.errOut.wp_proof k8s.storage.wp_IsTooLargeResourceVersion
 
-theorem wp_preconditions :
-    EtcdGrove.k8s_etcd3.preconditions.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.preconditions.wp_proof
-
-theorem wp_tryUpdateFor :
-    EtcdGrove.k8s_etcd3.tryUpdateFor.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.tryUpdateFor.wp_proof wp_updated
-
 theorem wp_listOut :
     EtcdGrove.k8s_etcd3.listOut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.listOut.wp_proof wp_encodeItems
@@ -1164,10 +1220,6 @@ theorem wp_call :
 theorem wp_objOf :
     EtcdGrove.k8s_etcd3.objOf.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.objOf.wp_proof
-
-theorem wp_watchOptions :
-    EtcdGrove.k8s_etcd3.watchOptions.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.watchOptions.wp_proof wp_matchOpt wp_predicate
 
 theorem wp_watchEvents :
     EtcdGrove.k8s_etcd3.watchEvents.spec (GF := GF) (hG := hG) :=
@@ -1188,10 +1240,6 @@ theorem wp_Apply :
 theorem wp_Model :
     EtcdGrove.k8s_etcd3.Model.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.Model.wp_proof wp_step wp_addConfig wp_closure wp_configEqual wp_histOf
-
-theorem wp_newWCache :
-    EtcdGrove.k8s_etcd3.newWCache.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.newWCache.wp_proof
 
 theorem wp_workloadKeys :
     EtcdGrove.k8s_etcd3.workloadKeys.spec (GF := GF) (hG := hG) :=
@@ -1248,34 +1296,6 @@ theorem wp_genWatch :
 theorem wp_Gen :
     EtcdGrove.k8s_etcd3.Gen.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.Gen.wp_proof cache.wp_get cache.wp_getW wp_genFrom wp_genWatch
-
-theorem wp_failureFree :
-    EtcdGrove.k8s_etcd3.failureFree.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.failureFree.wp_proof
-
-theorem wp_realRequest :
-    EtcdGrove.k8s_etcd3.realRequest.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.realRequest.wp_proof wp_listOptions wp_storeKey wp_splitKey wp_preconditions wp_validateFor wp_tryUpdateFor wp_cachedObj
-
-theorem wp_realEvents :
-    EtcdGrove.k8s_etcd3.realEvents.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.realEvents.wp_proof
-
-theorem wp_initialModel :
-    EtcdGrove.k8s_etcd3.initialModel.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.initialModel.wp_proof k8s_correctness.wp_NewEmptyModel wp_storeKey
-
-theorem wp_toPorcupineModel :
-    EtcdGrove.k8s_etcd3.toPorcupineModel.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.toPorcupineModel.wp_proof k8s_correctness.Model.wp_Clone k8s_correctness.Model.wp_Step k8s_correctness.Model.wp_Equal
-
-theorem wp_orderByLinearization :
-    EtcdGrove.k8s_etcd3.orderByLinearization.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.orderByLinearization.wp_proof
-
-theorem wp_realCheck :
-    EtcdGrove.k8s_etcd3.realCheck.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.realCheck.wp_proof wp_realRequest wp_realEvents wp_watchOptions wp_initialModel wp_toPorcupineModel wp_orderByLinearization porcupine.wp_CheckOperationsVerbose porcupine.LinearizationInfo.wp_PartialLinearizations k8s_correctness.wp_NewReplay k8s_correctness.Replay.wp_Validate k8s_correctness.wp_NewWatchValidator k8s_correctness.WatchValidator.wp_ValidateWatch
 
 theorem wp_Check :
     EtcdGrove.k8s_etcd3.Check.spec (GF := GF) (hG := hG) :=
