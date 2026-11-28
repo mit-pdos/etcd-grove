@@ -1119,3 +1119,25 @@ unused since K8-20) are still to delete with the next change to those files.
 **Build of record**: fk-lean1 `lake build …k8s.etcd3.Link …k8s.etcd3.Serve …storage.etcd3.Link` at `e244be8aeb`:
 exit 0 (12341 jobs, 0 errors). `etc/tier-check.py --check`: ok. No top-level statement,
 axiom, trusted text or `sorry` changed.
+
+## K8-22 plan: `runWatchD.wp_proof` (written before the proof)
+
+`runWatchD.wp_proof` (`Proof/.../k8s/etcd3/runWatchD.lean`, callee `runWatch.spec`) is `Apply.wp_proof`'s watch arm
+(`etcd3/Apply.lean`, stage E of 7f-6) with the in-process invariant's watch lemmas (`etcd3/WatchQ.lean`) replaced by
+dist ones over `kInvD` (new defs module `Proof/.../k8s/dist/StoreWatch.lean`):
+- **Reused unchanged** (pure, about one history): `runWatch.spec` itself (generic in its read predicate `Q`), `watchOkL_stream_commit`,
+  `watchFromL_of_kStreamOk`, `kStreamOk_hist`, `wevOk_of_rel`, `watchOkL_errs`, `decWEventsL_enc`, `kModeOk_of`, and
+  `kOkD_obs` (the model's observation step, already in `StoreInv.lean`).
+- **`watchQD γ c lb σ`**: `watchQ` with `KHistID` (one change per revision under `/registry/` only) for `KHistI`, and
+  `kvKeysShortP c.pfx` (K8-12) for `kvKeysShort`. The pure facts it owes `runWatch.spec`: `kvKeysShortP c.pfx` from `keysOkP`
+  (only workload keys under `/registry/`); `kvWritesDec` from `kvWfHist` and `OneChangeP` (a revision's one change under
+  the prefix is its put's key's only change; the foreign changes beside it keep the view under `/registry/`,
+  `filter_applyChanges_other`); `KHistW` (the bridge's, already prefix-only: `kpfxD`) from `KHistID`.
+- **Foreign revisions in the event stream**: the read update fires at the share's state `σ`, ahead of the store's `σl` by
+  foreign revisions; the firing catches the invariant up (`kInvDV_catchup`, as `getD_read_au`) to `σc` (`SameL σc σ`), so
+  `Q`'s lower bound `monoListLbOwn γ.ch σ.changes` is of the store's history. The model has a quiet revision for each
+  foreign one (`FClosed.foreign`, `foreignL`), so the events the watch reads (filtered by the `/registry/objs` scope) are the
+  model's at the same revisions (`KRelH` at `σc`): no renaming here (the renaming, `SharedWatch.lean`, is the checker's).
+- **Commit** (`watchD_commit`): at the invariant's `σl` (no catch-up needed: `σ.changes <+: σl.changes` from the lower
+  bound), `kOkD_obs`. The seed bound (`kInvD_lb_seed`): the model's histories only grow (`SReach`/`PStep`), so `σl.rev ≥
+  g0.st.rv`.
