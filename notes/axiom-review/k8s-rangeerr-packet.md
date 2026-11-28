@@ -203,9 +203,9 @@ compacted), 37 partitions, 39 restarts.
 | k8s `Get` 1-3 above the committed revision (racing) | 12916 | 171329 | 10 (all with the cluster at or above the revision after the error: **0 refuted**) | 7 |
 | positive control: k8s `Get` at a committed revision | 125857 | 0 | 57886 | 9 |
 
-### 7.4 The Lean text, and its asks to coordinator-E
+### 7.4 The Lean text, and its asks to coordinator-E (superseded by §7.5)
 
-On this branch, `etcdRangeSpecV` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`, docstring with the Go
+On `gap1-compacted/2026-11-28` (was this branch before §7.5), `etcdRangeSpecV` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`, docstring with the Go
 citations):
 
 ```lean
@@ -240,3 +240,23 @@ vs error.
 **K8-24 (`kvGetFuture.law`, owned `Kvs`)**: no conflict. The law's owned reply is the success arm's
 (`rangeRespMsgO`, from `kv.Do.spec`); the change touches only the error arms, and the law's error arm (under
 `rangeCheck = none ∧ linearizable`) is what the future arm gives.
+
+### 7.5 Decision (coordinator-E, #50 18:56:49Z) and where things are
+
+The review (#24 18:54:09Z, `notes/axiom-review/k8s-rangeerr-review.md`, merged here): future half **SOUND**;
+compacted half **SOUND WITH CONDITIONS** (its form C1: `∃ σ crev, □ Q σ ∗ ⌜crev ≤ σ.rev ∧ o.rev ≤ σ.rev ∧
+rangeRev(σ.rev, o.rev) < crev⌝`, i.e. `0 < o.rev ∧ o.rev < σ.rev`; never over `σ.compacted`). Decided:
+
+- **This branch lands the future half only**, `etcdRangeSpecV` exactly the reviewed text (review §"Future half",
+  lines 27-32): the other-descriptions arm excludes `futureRevDesc` only, the future arm in `∗` with the success
+  arm. In process: `rangeErrReply_futureV` (`KVService.lean`, beside `rangeErrReply`), `etcdRangeSpecV_E`/`_M`
+  give the members' compacted arm from the other-descriptions arm (`compactedDesc_ne_futureRevDesc`);
+  `kubernetes.rangeErrReply_future` is `rangeErrReply_futureV`'s linearizable case. Asks A1-A2 lapse with it.
+- **The compacted half lands separately**, on `gap1-compacted/2026-11-28` (@ `a80cff0857`, pushed; NOT queued).
+  Its state: Lean with the arm `o.rev ≤ σ.rev` (A1's weak form, not C1), `∧` between the arms,
+  `rangeErrReply_compactedV`, and the Go test `rangecompacted_test.go` (§7.3). Not built (its build was
+  cancelled before it started). Left, in order: (a) the arm in C1's form (non-strict `crev ≤ σ.rev`, `crev`
+  existential, not `σ.compacted`); (b) `crev ≤ log.length - 1` proved in process from mvcc's read spec
+  (`store.Read`'s "a revision of `log` (or -1)", through `EtcdServer__Range`'s `hlL`, `rangeErrAt`,
+  `rangeErrReply`) so `etcdRangeSpecV_E`/`_M` re-prove; a trusted mvcc spec change, if needed, goes to
+  coordinator-E first; (c) a short re-review of that exact text.
