@@ -54,9 +54,9 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
     icases mvcc.ownGens_acc_z gs ki.gens dq (sint.Z cg) gm Hb.1 Hgm $$ Hgens
       with ⟨%gv, Hel, Hg, Hback⟩
     iunfold mvcc.ownGen at Hg
-    icases Hg with ⟨%Hfields, Hrevs, Hcap⟩
+    icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
     ihave %Hrlen := ownSlice_len _ _ _ $$ Hrevs
-    rw [List.length_map] at Hrlen
+    rw [mvcc.rls_length Hrls] at Hrlen
     icases mvcc.gen_split _ _ _ $$ Hel with ⟨Hver, Hcreated, Hrevsf, %Hnn⟩
     wp_auto
     have Hgd : ki.gens.getD (sint.Z cg).toNat mvcc.Gen.empty = gm := by
@@ -71,7 +71,7 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
         $$ [Hver Hcreated Hrevsf]
       · iframe Hver Hcreated Hrevsf
       ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-      · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact Hfields
+      · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
       ispecialize Hback $$ %gv %gm Hel Hg
       rw [mvcc.set_same Hgm]
       wp_for_post
@@ -107,15 +107,16 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
 
         -- the generation's first revision: is the key alive at `rev` in it?
         simp only [Hb0, _root_.and_self, ↓reduceIte]
-        icases ownSlice_elem_acc (sint.Z (W64 0)) _ gv.revs' dq _ Hb0.1 Hfirst $$ Hrevs
+        obtain ⟨⟨rvHfirst, rlHfirst⟩, HrlHfirst, HrlvHfirst⟩ := mvcc.rls_get Hrls Hfirst
+        simp only at HrlvHfirst; subst HrlvHfirst
+        icases ownSlice_elem_acc (sint.Z (W64 0)) _ gv.revs' dq _ Hb0.1 HrlHfirst $$ Hrevs
           with ⟨Hfel, Hfback⟩
-        icases mvcc.rev_split _ _ _ $$ Hfel with ⟨HfMain, HfSub, %Hfnn⟩
+        icases mvcc.rl_split _ _ _ _ $$ Hfel with ⟨HfMain, HfSub, HrlLHfirst, %Hfnn, %Hfnn'⟩
         wp_auto
-        ihave Hfel := mvcc.rev_combine (sliceIndexRef Revision (sint.Z (W64 0)) gv.revs') _ dq Hfnn
-          $$ [HfMain HfSub]
-        · iframe HfMain HfSub
+        ihave Hfel := mvcc.rl_combine _ _ _ dq Hfnn Hfnn' $$ [HfMain HfSub HrlLHfirst]
+        · iframe HfMain HfSub HrlLHfirst
         ispecialize Hfback $$ %_ Hfel
-        rw [mvcc.set_same Hfirst]
+        rw [mvcc.set_same HrlHfirst]
         irename Hfback => Hrevs
         (try simp only [mvcc.revVal_main])
         wp_if_destruct
@@ -123,7 +124,7 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
           simp only [Hb, _root_.and_self, ↓reduceIte]
           wp_auto
           ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact Hfields
+          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
           ispecialize Hback $$ %gv %gm Hel Hg
           rw [mvcc.set_same Hgm]
           have Hfound : mvcc.kiFindGen ki rev = some (sint.Z (gs.len - W64 1)).toNat := by
@@ -139,7 +140,7 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
           iframe Hmod Hgs Hback
         · -- not yet created at `rev`: the previous generation
           ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact Hfields
+          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
           ispecialize Hback $$ %gv %gm Hel Hg
           rw [mvcc.set_same Hgm]
           wp_for_post
@@ -155,21 +156,22 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
         have Hcgne : (sint.Z cg).toNat ≠ ki.gens.length - 1 := by
           intro h; apply Hif; rw [Hlen.1] at h; word
         simp only [HbL, _root_.and_self, ↓reduceIte]
-        icases ownSlice_elem_acc (sint.Z (gv.revs'.len - W64 1)) _ gv.revs' dq _ HbL.1 Hlast $$ Hrevs
+        obtain ⟨⟨rvHlast, rlHlast⟩, HrlHlast, HrlvHlast⟩ := mvcc.rls_get Hrls Hlast
+        simp only at HrlvHlast; subst HrlvHlast
+        icases ownSlice_elem_acc (sint.Z (gv.revs'.len - W64 1)) _ gv.revs' dq _ HbL.1 HrlHlast $$ Hrevs
           with ⟨Hlel, Hlback⟩
-        icases mvcc.rev_split _ _ _ $$ Hlel with ⟨HlMain, HlSub, %Hlnn⟩
+        icases mvcc.rl_split _ _ _ _ $$ Hlel with ⟨HlMain, HlSub, HrlLHlast, %Hlnn, %Hlnn'⟩
         wp_auto
-        ihave Hlel := mvcc.rev_combine (sliceIndexRef Revision (sint.Z (gv.revs'.len - W64 1)) gv.revs')
-          _ dq Hlnn $$ [HlMain HlSub]
-        · iframe HlMain HlSub
+        ihave Hlel := mvcc.rl_combine _ _ _ dq Hlnn Hlnn' $$ [HlMain HlSub HrlLHlast]
+        · iframe HlMain HlSub HrlLHlast
         ispecialize Hlback $$ %_ Hlel
-        rw [mvcc.set_same Hlast]
+        rw [mvcc.set_same HrlHlast]
         irename Hlback => Hrevs
         (try simp only [mvcc.revVal_main])
         wp_if_destruct
         · -- deleted at or before `rev`: the key is absent
           ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact Hfields
+          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
           ispecialize Hback $$ %gv %gm Hel Hg
           rw [mvcc.set_same Hgm]
           have Hnone : mvcc.kiFindGen ki rev = none := by
@@ -189,15 +191,16 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
 
           -- the generation's first revision: is the key alive at `rev` in it?
           simp only [Hb0, _root_.and_self, ↓reduceIte]
-          icases ownSlice_elem_acc (sint.Z (W64 0)) _ gv.revs' dq _ Hb0.1 Hfirst $$ Hrevs
+          obtain ⟨⟨rvHfirst, rlHfirst⟩, HrlHfirst, HrlvHfirst⟩ := mvcc.rls_get Hrls Hfirst
+          simp only at HrlvHfirst; subst HrlvHfirst
+          icases ownSlice_elem_acc (sint.Z (W64 0)) _ gv.revs' dq _ Hb0.1 HrlHfirst $$ Hrevs
             with ⟨Hfel, Hfback⟩
-          icases mvcc.rev_split _ _ _ $$ Hfel with ⟨HfMain, HfSub, %Hfnn⟩
+          icases mvcc.rl_split _ _ _ _ $$ Hfel with ⟨HfMain, HfSub, HrlLHfirst, %Hfnn, %Hfnn'⟩
           wp_auto
-          ihave Hfel := mvcc.rev_combine (sliceIndexRef Revision (sint.Z (W64 0)) gv.revs') _ dq Hfnn
-            $$ [HfMain HfSub]
-          · iframe HfMain HfSub
+          ihave Hfel := mvcc.rl_combine _ _ _ dq Hfnn Hfnn' $$ [HfMain HfSub HrlLHfirst]
+          · iframe HfMain HfSub HrlLHfirst
           ispecialize Hfback $$ %_ Hfel
-          rw [mvcc.set_same Hfirst]
+          rw [mvcc.set_same HrlHfirst]
           irename Hfback => Hrevs
           (try simp only [mvcc.revVal_main])
           wp_if_destruct
@@ -205,7 +208,7 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
             simp only [Hb, _root_.and_self, ↓reduceIte]
             wp_auto
             ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-            · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact Hfields
+            · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
             ispecialize Hback $$ %gv %gm Hel Hg
             rw [mvcc.set_same Hgm]
             have Hfound : mvcc.kiFindGen ki rev = some (sint.Z cg).toNat := by
@@ -221,7 +224,7 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
             iframe Hmod Hgs Hback
           · -- not yet created at `rev`: the previous generation
             ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-            · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact Hfields
+            · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
             ispecialize Hback $$ %gv %gm Hel Hg
             rw [mvcc.set_same Hgm]
             wp_for_post

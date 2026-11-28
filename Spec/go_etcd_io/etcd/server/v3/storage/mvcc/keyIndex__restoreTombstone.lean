@@ -24,14 +24,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- `ki.restoreTombstone(lg, main, sub)` (a zap logger, `zapLoggerOk lg`): on a key index with no generation,
-`ki.restore(lg, Revision{}, Revision{main, sub}, 1)` and then a new empty generation
+`ki.restore(lg, Revision{}, Revision{main, sub}, 1, leaseID)` and then a new empty generation
 (`kiRestoreTombstone`); on one with generations `restore`'s panic, the key index unchanged. -/
 abbrev mvcc.keyIndex.restoreTombstone.spec : Prop :=
-  ∀ (p : Loc) (gs : GoSlice) (ki : mvcc.KeyIndex) (lg : Loc) (main sub : w64),
+  ∀ (p : Loc) (gs : GoSlice) (ki : mvcc.KeyIndex) (lg : Loc) (main sub leaseID : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       zapLoggerOk lg ∗ mvcc.ownKi p gs ki (DFrac.own 1) }}
-    (App (App (App (Val (p @!! go.GoType.PointerType keyIndex.ty @!! go!"restoreTombstone"))
-      (Val #lg)) (Val #main)) (Val #sub))
+    (App (App (App (App (Val (p @!! go.GoType.PointerType keyIndex.ty @!! go!"restoreTombstone"))
+      (Val #lg)) (Val #main)) (Val #sub)) (Val #leaseID))
   {{ (r : val), RET r;
       if ki.gens = [] then
         ⌜r = #()⌝ ∗ ∃ gs' : GoSlice,

@@ -169,11 +169,11 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
         (try wp_auto)
         wp_apply (hRange ti γ.idx kn key endk k e (mvcc.rangeRev rev ro.Rev') ro.Limit'
           ro.WithTotalCount' e0 qc c) $$ [$Hti $Hti0 $Hkn $Hkey $Hend $Herr $Hcu]
-          as %keys %modifies %creates %vers %total %cl
-            ⟨Hti0, Hkn, Hcu, Hkeys, Hmod, Hmodcap, Hcre, Hcrecap, Hvers, Hverscap, %Htotal, %Hcl⟩
+          as %keys %leases %modifies %creates %vers %total %cl %ls
+            ⟨Hti0, Hkn, Hcu, Hkeys, Hleases, Hleasecap, %Hlslen, Hmod, Hmodcap, Hcre, Hcrecap, Hvers, Hverscap, %Htotal, %Hcl⟩
         · ipureintro; rw [Hklog]; exact ⟨⟨Hc0.1, hcle⟩, hR0, hRlt⟩
         rw [Hklog]
-        rw [Hklog] at Htotal Hcl
+        rw [Hklog] at Htotal Hcl Hlslen
         (try wp_auto)
         wp_apply (hStep trace te _ slice.nil) $$ [Hown] as Hown
         · iframe #; iframe Hown; iapply traceutil.ownFields_nil
@@ -233,6 +233,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
           ihave %Hkvlen := ownSlice_len _ _ _ $$ Hkvs
           simp only [List.length_replicate] at Hkvlen
           ipersist Hksl
+          ipersist Hleases
           ipersist Hmod
           ipersist Hcre
           ipersist Hvers
@@ -302,6 +303,20 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
               (by omega) $$ [$Hksl] as -
             · ipureintro; rw [hiN]; exact hksi
             (try wp_auto)
+            -- `leases[i]`
+            ihave %Hllen := ownSlice_len _ _ _ $$ Hleases
+            have hll : (taken.length : Int) = sint.Z leases.len := by
+              have h1 := Hllen.1; have h2 := Hllen.2; rw [Hlslen] at h1
+              unfold sint.nat at h1; unfold sint.Z at *; omega
+            have Hbl : 0 ≤ sint.Z (W64 (i : Int)) ∧ sint.Z (W64 (i : Int)) < sint.Z leases.len := by
+              rw [hi]; omega
+            simp only [Hbl, _root_.and_self, ite_true]
+            obtain ⟨ldi, hldi⟩ : ∃ x, ls[i]? = some x :=
+              ⟨_, List.getElem?_eq_getElem (by rw [Hlslen]; omega)⟩
+            wp_apply wp_load_slice_index leases (sint.Z (W64 (i : Int))) ls DFrac.discard ldi
+              (by omega) $$ [$Hleases] as -
+            · ipureintro; rw [hiN]; exact hldi
+            (try wp_auto)
             -- `modifies[i].Main`, `creates[i].Main`, `versions[i]`
             ihave %Hmlen := ownSlice_len _ _ _ $$ Hmod
             ihave %Hclen := ownSlice_len _ _ _ $$ Hcre
@@ -358,8 +373,9 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
             wp_for_post
             (try wp_auto)
             (try simp only [named])
-            iframe HΦ «$res0» «$res1» tr ro curRev Hend0 key ctx Hrevp Hti0 Hidx0 Hmodcap Hcrecap Hverscap keys modifies
-              creates versions total Hkcap Hzip Hkvscap kvs HsT HtxcT HtraceT Hown HRr Hkn Hcmp Hcu
+            iframe HΦ «$res0» «$res1» tr ro curRev Hend0 key ctx Hrevp Hti0 Hidx0 Hleasecap Hmodcap Hcrecap
+              Hverscap keys leases modifies creates versions total Hkcap Hzip Hkvscap kvs HsT HtxcT HtraceT Hown
+              HRr Hkn Hcmp Hcu
             iexists (i + 1), (ps ++ [«$r0_ptr»]), (W64 (i : Int))
             (try simp only [named])
             have hsucc : (W64 ((i + 1 : Nat) : Int)) = W64 (i : Int) + W64 1 := by
@@ -383,7 +399,8 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
             isplitl []
             · rw [mvcc.findKey_key hfind]; iexact Hks
             simp only [Bool.false_eq_true, ↓reduceIte]
-            rw [hmod, hcr, hver, show (W64 0 : w64) = 0 from rfl]
+            rw [hmod, hcr, hver]
+            iexists _
             iexact Hp
           · -- all the key-values built
             have hge : ¬ sint.Z (W64 (i : Int)) < sint.Z kvs.len := by

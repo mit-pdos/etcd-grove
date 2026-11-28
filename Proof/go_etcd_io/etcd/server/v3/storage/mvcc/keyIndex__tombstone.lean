@@ -102,7 +102,7 @@ theorem mvcc.keyIndex.tombstone.wp_proof
       unfold mvcc.kiLastEmpty; exact decide_eq_false Hif
     ihave Hki : iprop(mvcc.ownKi p gs ki (DFrac.own 1)) $$ [Hmod Hgs Hback]
     · iunfold mvcc.ownKi; iframe Hmod Hgs Hback
-    wp_apply (hPut p gs ki lg main sub) $$ [Hki] as %r Hr
+    wp_apply (hPut p gs ki lg main sub (W64 0)) $$ [Hki] as %r Hr
     · iframe Hki; iexact Hlg
     by_cases Hlt : mvcc.Rev.lt ki.modified ⟨main, sub⟩
     rotate_left
@@ -148,6 +148,9 @@ theorem mvcc.keyIndex.tombstone.wp_proof
       show mvcc.Gen.empty.revs = [] from rfl, List.map_nil]
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
+    iexists []
+    isplitr
+    · ipureintro; rfl
     isplitl []
     · iapply ownSlice_nil
     · iapply ownSliceCap_nil

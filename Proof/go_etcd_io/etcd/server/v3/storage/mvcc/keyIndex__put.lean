@@ -31,7 +31,7 @@ theorem mvcc.keyIndex.put.wp_proof
     (hZI : zap.Int64.spec (GF := GF) (hG := hG))
     (hPanic : zap.Logger.Panic.spec (GF := GF) (hG := hG)) :
     mvcc.keyIndex.put.spec (GF := GF) (hG := hG) := by
-  intro p gs ki lg main sub
+  intro p gs ki lg main sub leaseID
   wp_start as ⟨#Hlg, Hki⟩
   ihave Hinit : (mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -114,6 +114,9 @@ theorem mvcc.keyIndex.put.wp_proof
         show mvcc.Gen.empty.revs = [] from rfl, List.map_nil]
       isplitr
       · ipureintro; exact ⟨rfl, rfl⟩
+      iexists []
+      isplitr
+      · ipureintro; rfl
       isplitl []
       · iapply ownSlice_nil
       · iapply ownSliceCap_nil
@@ -139,9 +142,9 @@ theorem mvcc.keyIndex.put.wp_proof
   icases mvcc.ownGens_acc_z gs' _ (DFrac.own 1) (sint.Z (gs'.len - W64 1)) _ Hb.1 Hidx $$ Hgens
     with ⟨%gv, Hel, Hg, Hback⟩
   iunfold mvcc.ownGen at Hg
-  icases Hg with ⟨%Hfields, Hrevs, Hcap⟩
+  icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
   ihave %Hrlen := ownSlice_len _ _ _ $$ Hrevs
-  rw [List.length_map] at Hrlen
+  rw [mvcc.rls_length Hrls] at Hrlen
   icases mvcc.gen_split _ _ _ $$ Hel with ⟨Hver, Hcreated, Hrevsf, %Hnn⟩
   wp_pures
   wp_load
@@ -178,8 +181,9 @@ theorem mvcc.keyIndex.put.wp_proof
     · ipureintro
       simp only [mvcc.genPut]
       exact ⟨by rw [Hfields.1], by rw [ite_eq_left hrevs] <;> rfl⟩
-    simp only [mvcc.genPut, List.map_append, List.map_cons, List.map_nil, mvcc.revVal_mk]
-    iexact Hrevs
+    iframe Hrevs
+    ipureintro
+    simp only [mvcc.genPut, List.map_append, List.map_cons, List.map_nil, mvcc.revVal_mk, Hrls]
   · -- another revision of a live key
     have hrevs : ((mvcc.gensOrEmpty ki.gens).getLastD mvcc.Gen.empty).revs ≠ [] := by
       intro h; apply Hif; rw [h] at Hrlen; simp only [List.length_nil] at Hrlen; word
@@ -210,8 +214,9 @@ theorem mvcc.keyIndex.put.wp_proof
     · ipureintro
       simp only [mvcc.genPut]
       exact ⟨by rw [Hfields.1], by rw [ite_eq_right hrevs]; exact Hfields.2⟩
-    simp only [mvcc.genPut, List.map_append, List.map_cons, List.map_nil, mvcc.revVal_mk]
-    iexact Hrevs
+    iframe Hrevs
+    ipureintro
+    simp only [mvcc.genPut, List.map_append, List.map_cons, List.map_nil, mvcc.revVal_mk, Hrls]
 
 end proof
 

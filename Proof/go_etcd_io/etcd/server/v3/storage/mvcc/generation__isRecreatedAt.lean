@@ -43,9 +43,9 @@ theorem mvcc.generation.isRecreatedAt.wp_proof
   | cons r rs =>
     simp only [hr, reduceCtorEq, decide_false, Bool.not_false]
     iunfold mvcc.ownGen at Hgm
-    icases Hgm with ⟨%Hfields, Hrevs, Hcap⟩
+    icases Hgm with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
     ihave %Hlen := ownSlice_len _ _ _ $$ Hrevs
-    rw [List.length_map, hr] at Hlen
+    rw [mvcc.rls_length Hrls, hr] at Hlen
     icases mvcc.gen_split _ _ _ $$ Hgv with ⟨Hver, Hcreated, Hrevsf, %Hnn⟩
     have Hb0 : 0 ≤ sint.Z (W64 0 : w64) ∧ sint.Z (W64 0 : w64) < sint.Z gv.revs'.len := by
       simp at Hlen; unfold sint.nat at Hlen; constructor <;> word
@@ -53,14 +53,16 @@ theorem mvcc.generation.isRecreatedAt.wp_proof
     simp only [Hb0, _root_.and_self, ↓reduceIte]
     have H0 : (gm.revs.map mvcc.revVal)[(sint.Z (W64 0 : w64)).toNat]? = some (mvcc.revVal r) := by
       rw [hr]; rfl
-    icases ownSlice_elem_acc (sint.Z (W64 0 : w64)) _ gv.revs' dq _ Hb0.1 H0 $$ Hrevs
+    obtain ⟨⟨rv, rl⟩, Hrl0, Hrlv⟩ := mvcc.rls_get Hrls H0
+    simp only at Hrlv; subst Hrlv
+    icases ownSlice_elem_acc (sint.Z (W64 0 : w64)) _ gv.revs' dq _ Hb0.1 Hrl0 $$ Hrevs
       with ⟨Hel, Hback⟩
-    icases mvcc.rev_split _ _ _ $$ Hel with ⟨HMain, HSub, %Hlnn⟩
+    icases mvcc.rl_split _ _ _ _ $$ Hel with ⟨HMain, HSub, HL, %Hlnn, %Hrnn⟩
     wp_auto
-    ihave Hel := mvcc.rev_combine _ _ dq Hlnn $$ [HMain HSub]
-    · iframe HMain HSub
+    ihave Hel := mvcc.rl_combine _ _ _ dq Hlnn Hrnn $$ [HMain HSub HL]
+    · iframe HMain HSub HL
     ispecialize Hback $$ %_ Hel
-    rw [mvcc.set_same H0]
+    rw [mvcc.set_same Hrl0]
     ihave Hgv := mvcc.gen_combine g gv dq Hg $$ [Hver Hcreated Hrevsf]
     · iframe Hver Hcreated Hrevsf
     have hdec : decide (r.main = rev) = mvcc.genRecreatedAt rev gm := by
@@ -74,7 +76,7 @@ theorem mvcc.generation.isRecreatedAt.wp_proof
     iframe Hgv
     iunfold mvcc.ownGen
     iframe Hback Hcap
-    ipureintro; exact Hfields
+    ipureintro; exact ⟨Hfields, Hrls⟩
 
 end proof
 

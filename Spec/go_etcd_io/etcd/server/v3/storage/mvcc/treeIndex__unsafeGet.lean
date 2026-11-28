@@ -24,7 +24,8 @@ variable [go_etcd_io.etcd.cache.v3.Assumptions]
 
 /-- `ti.unsafeGet(key, atRev)` (under the lock, on the tree at any fraction, every key index
 with a revision, a non-nil logger): the key's revision, create revision and version at `atRev`, or
-`ErrRevisionNotFound` (`kiGetVal` of the key's index, the empty one if the key has none). -/
+`ErrRevisionNotFound` (`kiGetValL` of the key's index, the empty one if the key has none), with
+some lease (since etcd-io/etcd#22550; the model leaves leases out). -/
 abbrev mvcc.treeIndex.unsafeGet.spec : Prop :=
   ∀ (ti t lg : Loc) (L : List mvcc.IdxEntry) (q : Qp) (key : GoSlice) (k : GoString)
     (atRev : w64) (e : GoInterfaceOk),
@@ -35,8 +36,8 @@ abbrev mvcc.treeIndex.unsafeGet.spec : Prop :=
       globalAddr ErrRevisionNotFound ↦□ GoInterface.ok e }}
     (App (App (Val (ti @!! go.GoType.PointerType treeIndex.ty @!! go!"unsafeGet")) (Val #key))
       (Val #atRev))
-  {{ (cs : w64), RET (mvcc.kiGetVal ((mvcc.idxGet (mvcc.idxOfEntries L) k).getD mvcc.kiEmpty) atRev
-      (GoInterface.ok e) cs); mvcc.ownTree t L q ∗ key ↦*□ k }}
+  {{ (cs ld : w64), RET (mvcc.kiGetValL ((mvcc.idxGet (mvcc.idxOfEntries L) k).getD mvcc.kiEmpty)
+      atRev (GoInterface.ok e) cs ld); mvcc.ownTree t L q ∗ key ↦*□ k }}
 
 end spec
 

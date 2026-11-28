@@ -29,7 +29,7 @@ theorem mvcc.keyIndex.restore.wp_proof
     (hZI : zap.Int'.spec (GF := GF) (hG := hG))
     (hPanic : zap.Logger.Panic.spec (GF := GF) (hG := hG)) :
     mvcc.keyIndex.restore.spec (GF := GF) (hG := hG) := by
-  intro p gs ki lg created modified ver
+  intro p gs ki lg created modified ver leaseID
   wp_start as ⟨#Hlg, Hki⟩
   ihave Hinit : (mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -50,7 +50,7 @@ theorem mvcc.keyIndex.restore.wp_proof
     rw [hnil] at Hgl
     have hgvs : gvs = [] := List.eq_nil_of_length_eq_zero Hgl
     subst hgvs
-    wp_apply wp_slice_literal (V := Revision) [mvcc.revVal modified]
+    wp_apply wp_slice_literal (V := revisionLease) [revisionLease.mk (mvcc.revVal modified) leaseID]
     try (isplitr; (ipureintro; rfl))
     iintro %rs ⟨Hrs, Hrcap⟩
     (try wp_auto)
@@ -78,8 +78,8 @@ theorem mvcc.keyIndex.restore.wp_proof
     · iunfold mvcc.ownGen
       isplitr
       · ipureintro; exact ⟨rfl, rfl⟩
-      simp only [List.map_cons, List.map_nil]
       iframe Hrs Hrcap
+      ipureintro; rfl
     · itrivial
   · -- some generations: `lg.Panic(...)` before any write
     have hne : ki.gens ≠ [] := by

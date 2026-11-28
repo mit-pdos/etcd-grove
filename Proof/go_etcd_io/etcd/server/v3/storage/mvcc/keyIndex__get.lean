@@ -75,9 +75,10 @@ theorem mvcc.keyIndex.get.wp_proof
     -- no generation: the key is absent
     simp only [mvcc.genPtr]
     wp_apply (hGE.1 null rfl)
-    have hV : ∀ cs, mvcc.kiGetVal ki atRev (GoInterface.ok e) cs =
-      PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(GoInterface.ok e) :=
-      fun cs => by simp [mvcc.kiGetVal, mvcc.kiGet, hfg]
+    have hV : ∀ cs ld, mvcc.kiGetValL ki atRev (GoInterface.ok e) cs ld =
+      PairV (PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(W64 0))
+        #(GoInterface.ok e) :=
+      fun cs ld => by simp [mvcc.kiGetValL, mvcc.kiGet, hfg]
     simp only [hV, exists_const]
     wp_end
   | some gi =>
@@ -95,9 +96,10 @@ theorem mvcc.keyIndex.get.wp_proof
     · -- an empty generation: the key is absent
       ispecialize Hback $$ %gv %gm Hel Hg
       rw [mvcc.set_same Hgm]
-      have hV : ∀ cs, mvcc.kiGetVal ki atRev (GoInterface.ok e) cs =
-        PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(GoInterface.ok e) :=
-        fun cs => by simp only [mvcc.kiGetVal, mvcc.kiGet, hfg, Hgd, Hif, ↓reduceIte]
+      have hV : ∀ cs ld, mvcc.kiGetValL ki atRev (GoInterface.ok e) cs ld =
+        PairV (PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(W64 0))
+          #(GoInterface.ok e) :=
+        fun cs ld => by simp only [mvcc.kiGetValL, mvcc.kiGet, hfg, Hgd, Hif, ↓reduceIte]
       simp only [hV, exists_const]
       iapply HΦ
       iunfold mvcc.ownKi
@@ -127,20 +129,21 @@ theorem mvcc.keyIndex.get.wp_proof
       rw [← hn] at Hrange
       rw [← hn]
       iunfold mvcc.ownGen at Hg
-      icases Hg with ⟨%Hfields, Hrevs, Hcap⟩
+      icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
       ihave %Hrlen := ownSlice_len _ _ _ $$ Hrevs
-      rw [List.length_map] at Hrlen
+      rw [mvcc.rls_length Hrls] at Hrlen
       wp_if_destruct
       · -- every revision is above `atRev`: the key is absent
         have Hw : mvcc.genWalk gm.revs (mvcc.pAbove atRev) = -1 := by
           rw [← hn]; have := Hif; word
         ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-        · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact Hfields
+        · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
         ispecialize Hback $$ %gv %gm Hel Hg
         rw [mvcc.set_same Hgm]
-        have hV : ∀ cs, mvcc.kiGetVal ki atRev (GoInterface.ok e) cs =
-          PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(GoInterface.ok e) :=
-          fun cs => by simp only [mvcc.kiGetVal, mvcc.kiGet, hfg, Hgd, hne, Hw, ↓reduceIte]
+        have hV : ∀ cs ld, mvcc.kiGetValL ki atRev (GoInterface.ok e) cs ld =
+          PairV (PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(W64 0))
+            #(GoInterface.ok e) :=
+          fun cs ld => by simp only [mvcc.kiGetValL, mvcc.kiGet, hfg, Hgd, hne, Hw, ↓reduceIte]
         simp only [hV, exists_const]
         iapply HΦ
         iunfold mvcc.ownKi
@@ -161,27 +164,37 @@ theorem mvcc.keyIndex.get.wp_proof
             List.getD_eq_getElem?_getD]
           obtain ⟨r, hr⟩ : ∃ r, gm.revs[n.toNat]? = some r := ⟨_, List.getElem?_eq_getElem Hnlt⟩
           rw [hr]; rfl
-        wp_apply wp_load_slice_index gv.revs' (sint.Z (W64 n)) _ dq _ Hbn.1 $$ [Hrevs] as Hrevs
-        · iframe; ipureintro; exact Hel'
+        obtain ⟨rl, Hrl, Hrlv⟩ := mvcc.rls_get Hrls Hel'
+        icases ownSlice_elem_acc (sint.Z (W64 n)) _ gv.revs' dq _ Hbn.1 Hrl $$ Hrevs
+          with ⟨Hrel, Hrback⟩
+        icases mvcc.rl_split1 _ _ _ $$ Hrel with ⟨HR1, HL1, %Hlnn⟩
+        wp_auto
+        simp only [Hbn, _root_.and_self, ↓reduceIte]
+        wp_auto
+        ihave Hrel := mvcc.rl_combine1 _ _ dq Hlnn $$ [HR1 HL1]
+        · iframe HR1 HL1
+        ispecialize Hrback $$ %_ Hrel
+        rw [mvcc.set_same Hrl, Hrlv]
+        irename Hrback => Hrevs
         ihave Hel := mvcc.gen_combine (sliceIndexRef generation (gi : Int) gs) gv dq Hnn
           $$ [Hver Hcreated Hrevsf]
         · iframe Hver Hcreated Hrevsf
         ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-        · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact Hfields
+        · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
         ispecialize Hback $$ %gv %gm Hel Hg
         rw [mvcc.set_same Hgm]
         have hne1 : n ≠ -1 := fun h => Hif (by rw [h])
-        have hV : mvcc.kiGetVal ki atRev (GoInterface.ok e) gv.created'.Sub' =
-          PairV (PairV (PairV #(mvcc.revVal (gm.revs.getD n.toNat mvcc.Rev.zero)) #gv.created')
-            #(gv.ver' - (gv.revs'.len - W64 n - W64 1))) #(GoInterface.nil) := by
-          simp only [mvcc.kiGetVal, mvcc.kiGet, hfg, Hgd, hne, ↓reduceIte, ← hn, hne1]
+        have hV : mvcc.kiGetValL ki atRev (GoInterface.ok e) gv.created'.Sub' rl.leaseID' =
+          PairV (PairV (PairV (PairV #(mvcc.revVal (gm.revs.getD n.toNat mvcc.Rev.zero)) #gv.created')
+            #(gv.ver' - (gv.revs'.len - W64 n - W64 1))) #rl.leaseID') #(GoInterface.nil) := by
+          simp only [mvcc.kiGetValL, mvcc.kiGet, hfg, Hgd, hne, ↓reduceIte, ← hn, hne1]
           rw [← Hfields.2, mvcc.revVal_eta,
             show gm.ver - W64 ((gm.revs.length : Int) - (n.toNat : Int) - 1) =
               gv.ver' - (gv.revs'.len - W64 n - W64 1) by rw [Hfields.1]; word]
         iapply HΦ
         iunfold mvcc.ownKi
         iframe Hmod Hgs Hback
-        ipureintro; exact ⟨_, hV.symm⟩
+        ipureintro; exact ⟨_, _, hV.symm⟩
 
 end proof
 

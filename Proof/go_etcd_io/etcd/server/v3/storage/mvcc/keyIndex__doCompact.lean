@@ -123,9 +123,9 @@ theorem mvcc.keyIndex.doCompact.wp_proof
     icases mvcc.ownGens_acc_z gs ki.gens dq (sint.Z gi) gm0 Hgi.1 Hgm0 $$ Hgens
       with ⟨%gv0, Hel, Hg, Hback⟩
     iunfold mvcc.ownGen at Hg
-    icases Hg with ⟨%Hfields, Hrevs, Hcap⟩
+    icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
     ihave %Hrlen := ownSlice_len _ _ _ $$ Hrevs
-    rw [List.length_map] at Hrlen
+    rw [mvcc.rls_length Hrls] at Hrlen
     icases mvcc.gen_split _ _ _ $$ Hel with ⟨Hver, Hcreated, Hrevsf, %Hnn⟩
     have Hlast := mvcc.revs_last gm0.revs gv0.revs'.len Hrne Hrlen.1
     have HbL : 0 ≤ sint.Z (gv0.revs'.len - W64 1) ∧
@@ -133,20 +133,21 @@ theorem mvcc.keyIndex.doCompact.wp_proof
       have := List.length_pos_iff.2 Hrne; word
     wp_auto
     simp only [HbL, _root_.and_self, ↓reduceIte]
-    icases ownSlice_elem_acc (sint.Z (gv0.revs'.len - W64 1)) _ gv0.revs' dq _ HbL.1 Hlast
-      $$ Hrevs with ⟨Hlel, Hlback⟩
-    icases mvcc.rev_split _ _ _ $$ Hlel with ⟨HlMain, HlSub, %Hlnn⟩
+    obtain ⟨⟨rvHlast, rlHlast⟩, HrlHlast, HrlvHlast⟩ := mvcc.rls_get Hrls Hlast
+    simp only at HrlvHlast; subst HrlvHlast
+    icases ownSlice_elem_acc (sint.Z (gv0.revs'.len - W64 1)) _ gv0.revs' dq _ HbL.1 HrlHlast $$ Hrevs
+      with ⟨Hlel, Hlback⟩
+    icases mvcc.rl_split _ _ _ _ $$ Hlel with ⟨HlMain, HlSub, HrlLHlast, %Hlnn, %Hlnn'⟩
     wp_auto
-    ihave Hlel := mvcc.rev_combine (sliceIndexRef Revision (sint.Z (gv0.revs'.len - W64 1)) gv0.revs')
-      _ dq Hlnn $$ [HlMain HlSub]
-    · iframe HlMain HlSub
+    ihave Hlel := mvcc.rl_combine _ _ _ dq Hlnn Hlnn' $$ [HlMain HlSub HrlLHlast]
+    · iframe HlMain HlSub HrlLHlast
     ispecialize Hlback $$ %_ Hlel
-    rw [mvcc.set_same Hlast]
+    rw [mvcc.set_same HrlHlast]
     ihave Hel := mvcc.gen_combine (sliceIndexRef generation (sint.Z gi) gs) gv0 dq Hnn
       $$ [Hver Hcreated Hrevsf]
     · iframe Hver Hcreated Hrevsf
     ihave Hg : iprop(mvcc.ownGen gv0 gm0 dq) $$ [Hlback Hcap]
-    · iunfold mvcc.ownGen; iframe Hlback Hcap; ipureintro; exact Hfields
+    · iunfold mvcc.ownGen; iframe Hlback Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
     ispecialize Hback $$ %gv0 %gm0 Hel Hg
     rw [mvcc.set_same Hgm0]
     irename Hback => Hgens

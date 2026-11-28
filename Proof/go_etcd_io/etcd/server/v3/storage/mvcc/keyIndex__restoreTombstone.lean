@@ -27,7 +27,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem mvcc.keyIndex.restoreTombstone.wp_proof
     (hRestore : mvcc.keyIndex.restore.spec (GF := GF) (hG := hG)) :
     mvcc.keyIndex.restoreTombstone.spec (GF := GF) (hG := hG) := by
-  intro p gs ki lg main sub
+  intro p gs ki lg main sub leaseID
   wp_start as ⟨#Hlg, Hki⟩
   ihave Hinit : (mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -35,7 +35,7 @@ theorem mvcc.keyIndex.restoreTombstone.wp_proof
   iunfold gaugeSpec at Hgspec
   icases Hgspec with ⟨-, #HDec, -⟩
   wp_auto
-  have hR := hRestore p gs ki lg mvcc.Rev.zero ⟨main, sub⟩ (W64 1)
+  have hR := hRestore p gs ki lg mvcc.Rev.zero ⟨main, sub⟩ (W64 1) leaseID
   rw [show mvcc.revVal mvcc.Rev.zero = zero_val Revision from rfl,
     show mvcc.revVal ⟨main, sub⟩ = ({ Main' := main, Sub' := sub } : Revision) from rfl] at hR
   wp_apply hR $$ [Hki] as %r Hr
@@ -94,6 +94,9 @@ theorem mvcc.keyIndex.restoreTombstone.wp_proof
       show mvcc.Gen.empty.revs = [] from rfl, List.map_nil]
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
+    iexists []
+    isplitr
+    · ipureintro; rfl
     isplitl []
     · iapply ownSlice_nil
     · iapply ownSliceCap_nil

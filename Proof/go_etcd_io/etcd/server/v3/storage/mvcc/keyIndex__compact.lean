@@ -98,10 +98,10 @@ theorem mvcc.keyIndex.compact.wp_proof
       have Hrr := mvcc.genWalk_range gm.revs (mvcc.pAbove atRev)
       rw [Hri'] at Hrr
       iunfold mvcc.ownGen at Hg
-      icases Hg with ⟨%Hfields, Hrevs, Hrcap⟩
+      icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hrcap⟩
       ihave %Hrwf := ownSlice_wf _ _ _ $$ Hrevs
       ihave %Hrl := ownSlice_len _ _ _ $$ Hrevs
-      rw [List.length_map] at Hrl
+      rw [mvcc.rls_length Hrls] at Hrl
       have Hrb : 0 ≤ sint.Z (W64 ri) ∧ sint.Z (W64 ri) ≤ sint.Z gv.revs'.len ∧
           sint.Z gv.revs'.len ≤ sint.Z gv.revs'.cap := by
         refine ⟨by word, by word, Hrwf.2⟩
@@ -111,9 +111,10 @@ theorem mvcc.keyIndex.compact.wp_proof
       ihave Hrcap := (ownSliceCap_slice gv.revs' (W64 ri) _ Hrb).1 $$ Hrcap
       ispecialize Hback $$ %_ %{ gm with revs := gm.revs.drop ri.toNat } Hel [Hrevs Hrcap]
       · iunfold mvcc.ownGen
-        rw [List.map_drop, show sint.nat (W64 ri) = ri.toNat by word]
         iframe Hrevs Hrcap
-        ipureintro; exact Hfields
+        ipureintro
+        refine ⟨Hfields, ?_⟩
+        rw [List.map_drop, List.map_drop, Hrls, show sint.nat (W64 ri) = ri.toNat by word]
       irename Hback => Hgens
       have Hc : (if gm.revs ≠ [] ∧ ri ≠ -1 then { gm with revs := gm.revs.drop ri.toNat } else gm) =
           { gm with revs := gm.revs.drop ri.toNat } := by simp [Hne', Hri0]
@@ -144,11 +145,11 @@ theorem mvcc.keyIndex.compact.wp_proof
       iframe Hgvs Hcap Hall
     · -- `revIndex == -1`: nothing to cut
       iunfold mvcc.ownGen at Hg
-      icases Hg with ⟨%Hfields, Hrevs, Hrcap⟩
+      icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hrcap⟩
       ihave %Hrl := ownSlice_len _ _ _ $$ Hrevs
-      rw [List.length_map] at Hrl
+      rw [mvcc.rls_length Hrls] at Hrl
       ihave Hg : iprop(mvcc.ownGen gv gm (DFrac.own 1)) $$ [Hrevs Hrcap]
-      · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact Hfields
+      · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact ⟨Hfields, Hrls⟩
       have Hri0 : ri = -1 := by
         have Hrr := mvcc.genWalk_range gm.revs (mvcc.pAbove atRev)
         rw [Hri'] at Hrr

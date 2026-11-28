@@ -5590,8 +5590,9 @@ instance isReadView_persistent (rv s : Loc) (γ : StoreNames) :
 /-! ## The result of a range read -/
 
 /-- A fresh `*mvccpb.KeyValue` holding the model's `kv`: all its fields (`full`), or, for a
-keys-only read, its key and revisions and version (value and lease zero); the key and value
-as read-only slices. -/
+keys-only read, its key and revisions and version, no value, and a lease (since
+etcd-io/etcd#22550 the index's lease of the revision; the model of the index leaves leases out,
+so: some lease); the key and value as read-only slices. -/
 def kvPtrIs (full : Bool) (p : Loc) (kv : EtcdKv) : IProp GF :=
   iprop(∃ (ks : GoSlice) (st : google_golang_org.protobuf.internal.impl.MessageState)
     (uf : GoSlice) (sc : w32),
@@ -5603,9 +5604,9 @@ def kvPtrIs (full : Bool) (p : Loc) (kv : EtcdKv) : IProp GF :=
           Version' := kv.version, Value' := vs, Lease' := kv.lease, unknownFields' := uf,
           sizeCache' := sc } : go_etcd_io.etcd.api.v3.mvccpb.KeyValue)
     else
-      p ↦ ({
+      ∃ ld : w64, p ↦ ({
         state' := st, Key' := ks, CreateRevision' := kv.createRev, ModRevision' := kv.modRev,
-        Version' := kv.version, Value' := slice.nil, Lease' := W64 0, unknownFields' := uf,
+        Version' := kv.version, Value' := slice.nil, Lease' := ld, unknownFields' := uf,
         sizeCache' := sc } : go_etcd_io.etcd.api.v3.mvccpb.KeyValue))
 
 /-- The key-values of a `RangeResult` (`KVs`): fresh, one per answer of the index, in order,
