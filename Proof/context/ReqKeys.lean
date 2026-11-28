@@ -143,6 +143,29 @@ theorem context.reqIdOk_of_is (ctx : GoInterfaceOk) (x : w64) :
   unfold context.reqIdIs context.reqIdOk
   exact context.valueAt_mono ctx _ _ _ (fun v h => reqIdOf_res v x h)
 
+/-- A context answering as `ctx` at the key has `ctx`'s request id. -/
+theorem context.reqIdOk_from (ctx ctx' : GoInterfaceOk) :
+    context.reqIdFrom (GF := GF) ctx ctx' ⊢ context.reqIdOk ctx -∗ context.reqIdOk ctx' := by
+  iintro #Hf #H
+  iunfold context.reqIdFrom at Hf
+  iunfold context.reqIdOk at H
+  iunfold context.reqIdOk
+  iapply Hf $$ H
+
+theorem context.reqIdIs_from (ctx ctx' : GoInterfaceOk) (x : w64) :
+    context.reqIdFrom (GF := GF) ctx ctx' ⊢ context.reqIdIs ctx x -∗ context.reqIdIs ctx' x := by
+  iintro #Hf #H
+  iunfold context.reqIdFrom at Hf
+  iunfold context.reqIdIs at H
+  iunfold context.reqIdIs
+  iapply Hf $$ H
+
+/-- The identity carries the request id. -/
+theorem context.reqIdFrom_refl (ctx : GoInterfaceOk) : ⊢ context.reqIdFrom (GF := GF) ctx ctx := by
+  iunfold context.reqIdFrom
+  iintro !> %R #H
+  iexact H
+
 theorem requestIdKeyAny_notIntPtr : context.notIntPtrKey requestIdKeyAny := by
   intro ki h
   simp only [interface.mkOk, GoInterface.ok.injEq] at h

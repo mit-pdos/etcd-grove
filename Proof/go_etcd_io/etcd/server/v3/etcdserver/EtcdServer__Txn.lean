@@ -852,7 +852,7 @@ theorem EtcdServer.Txn.wp_proof
   · iframe Htr Hlib; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
-  ihave #Hrid1 := Hridw1 $$ Hrid
+  ihave #Hrid1 := context.reqIdOk_from ctx ctx1 $$ Hridw1 Hrid
   ihave #Hspc1 := Hspw $$ Hspc
   iunfold trace.isSpan at Hsp
   icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
@@ -880,7 +880,7 @@ theorem EtcdServer.Txn.wp_proof
   ihave #Hctx2i := Hctx2w $$ Hctx1
   ihave #Hspc2 := Hspw2 $$ Hspc1
   ihave #Hlib2 := Hlibw2 $$ Hlib1
-  ihave #Hrid2 := Hridw2 $$ Hrid1
+  ihave #Hrid2 := context.reqIdOk_from ctx1 ctx2 $$ Hridw2 Hrid1
   ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
     iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$HmdE $Htok1]

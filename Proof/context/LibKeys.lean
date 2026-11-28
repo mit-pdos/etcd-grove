@@ -297,6 +297,16 @@ instance context.reqIdIs_persistent (ctx : GoInterfaceOk) (x : w64) :
     Persistent (context.reqIdIs (GF := GF) ctx x) := by
   unfold context.reqIdIs; infer_instance
 
+/-- **`ctx'` answers `Value(requestIDKey{})` as `ctx` does** (persistent): what a child context
+that stores nothing under the key carries over (`WithValue` at another key type, otel's `Start`). -/
+def context.reqIdFrom (ctx ctx' : GoInterfaceOk) : IProp GF :=
+  iprop(□ ∀ R : GoInterface → Prop,
+    context.valueAt ctx requestIdKeyAny R -∗ context.valueAt ctx' requestIdKeyAny R)
+
+instance context.reqIdFrom_persistent (ctx ctx' : GoInterfaceOk) :
+    Persistent (context.reqIdFrom (GF := GF) ctx ctx') := by
+  unfold context.reqIdFrom; infer_instance
+
 theorem reqIdOf_res (v : GoInterface) (x : w64) (h : reqIdOf v x) : reqIdRes v := by
   rcases h with ⟨h, -⟩ | h
   · exact Or.inl h

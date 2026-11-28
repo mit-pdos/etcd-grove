@@ -74,9 +74,8 @@ local macro "et_new" : tactic => `(tactic| (
         #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ _
         (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty])) $$ Hdel Hmd Hlib
   -- (etcd#21401) the request id: `TraceKey` is not `requestIDKey`'s type
-  iintro !> #Hrid
-  iunfold context.reqIdOk at Hrid
-  iunfold context.reqIdOk
+  unfold context.reqIdFrom
+  iintro !> %R #Hrid
   iapply (context.valueAt_of_valueWand (GF := GF) ctx c' ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
       #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ _ requestIdKeyAny _
       (by
@@ -131,7 +130,8 @@ theorem traceutil.EnsureTrace.wp_proof
       · iintro !> #Hsp; iexact Hsp
       isplitr
       · iintro !> #Hlib; iexact Hlib
-      iintro !> #Hrid; iexact Hrid
+      iunfold context.reqIdFrom
+      iintro !> %R #Hr; iexact Hr
     · et_new
   | none =>
     (try wp_auto)

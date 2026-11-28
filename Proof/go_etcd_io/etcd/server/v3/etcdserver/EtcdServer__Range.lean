@@ -862,7 +862,7 @@ theorem EtcdServer.Range.wp_proof
   wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, -, -, #Hlibw, -, -, #Hridw1⟩
   · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
-  ihave #Hrid1 := Hridw1 $$ Hrid
+  ihave #Hrid1 := context.reqIdOk_from ctx ctx1 $$ Hridw1 Hrid
   iunfold trace.isSpan at Hsp
   icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
   subst Hsi
@@ -894,7 +894,7 @@ theorem EtcdServer.Range.wp_proof
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
   ihave #Hlib2 := Hlibw2 $$ Hlib1
-  ihave #Hrid2 := Hridw2 $$ Hrid1
+  ihave #Hrid2 := context.reqIdOk_from ctx1 ctx2 $$ Hridw2 Hrid1
   ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
     iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$Hmd2 $Htok1]

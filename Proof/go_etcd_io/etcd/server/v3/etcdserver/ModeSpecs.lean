@@ -342,13 +342,14 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specOff : Prop :=
   -- (`reqPropOkM`'s `attrIdOk`)
   apply.dispatchKind rq ≠ .clusterMemberAttrSet →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReq s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
+      isServerReq s E ρ ∗ srvLeadTimeReader s ∗ srvLoggerOk s ∗ srvLgReader s ∗ E.RD ∗ reqIdTok ρ ctx ∗
+      context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       trace.spanCtxOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOk ρ.kv rq Qr ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"processInternalRaftRequestOnce"))
       (Val #(GoInterface.ok ctx))) (Val #p))
-  {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ E.RD ∗
+  {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
           ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ apply.resTrace res ∗
           ∃ lb : mvcc.Log, resultIsW E ρ.rd rq' F res lb ∗
@@ -374,13 +375,14 @@ abbrev EtcdServer.raftRequest.specOff : Prop :=
   -- (`reqPropOkM`'s `attrIdOk`)
   apply.dispatchKind rq ≠ .clusterMemberAttrSet →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReq s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
+      isServerReq s E ρ ∗ srvLeadTimeReader s ∗ srvLoggerOk s ∗ srvLgReader s ∗ E.RD ∗ reqIdTok ρ ctx ∗
+      context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOk ρ.kv rq Qr ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"raftRequest"))
       (Val #(GoInterface.ok ctx))) (Val #p))
-  {{ (resp err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
+  {{ (resp err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel) (lb : mvcc.Log),
           ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ appliedOk E ρ.rd rq' F resp lb ∗
           ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb⌝ ∗ □ Qr L) ∨
@@ -437,19 +439,19 @@ theorem EtcdServer.processInternalRaftRequestOnce.spec_off
     EtcdServer.processInternalRaftRequestOnce.specOff (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd p rq Qr F Hid0 Hdpt Hka
   iintro %Φ Hpre HΦ
-  icases Hpre with ⟨Ha, #Hb, Hc, Hd, He, Hf, #Hlib, Hsp, Hg, Hok, Hi, Hj⟩
+  icases Hpre with ⟨Ha, #Hb, Hc, #HlgO, HLg, Hd, He, Hf, #Hlib, Hsp, Hg, Hok, Hi, Hj⟩
   ihave %hon := isServerReq_authOn s E ρ $$ Hb
   have hM := h s E ρ ctx cd none p rq (fun _ => Qr) F Hid0 Hdpt
   rw [hon] at hM
   ihave #Htok : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; cases h
-  iapply hM $$ [Ha Hc Hd He Hf Hsp Hg Hok Hi Hj] [HΦ]
+  iapply hM $$ [Ha Hc HLg Hd He Hf Hsp Hg Hok Hi Hj] [HΦ]
   · ihave Hok' := reqPropOkM_of_false ρ.raft ρ.kv _ rq Qr (attrIdOk_of_kind _ _ Hka) $$ Hok
     rw [isServerReqM_false]
-    iframe Ha Hb Hc Hd He Hf Hlib Htok Hsp Hg Hok' Hi Hj
-  · iintro !> %res %err ⟨Hrd, Hard, Hpost⟩
+    iframe Ha Hb Hc HlgO HLg Hd He Hf Hlib Htok Hsp Hg Hok' Hi Hj
+  · iintro !> %res %err ⟨Hrd, HLg, Hard, Hpost⟩
     iapply HΦ
-    iframe Hrd Hard
+    iframe Hrd HLg Hard
     icases Hpost with (⟨%He, %hm, %rq', %Hw, HTr, %L, #HL, Hp, -, #HQ, -⟩ | Herr)
     · ileft
       isplitr
@@ -481,7 +483,7 @@ theorem EtcdServer.raftRequest.spec_off
     EtcdServer.raftRequest.specOff (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd p rq Qr F Hid0 Hdpt Hka
   iintro %Φ Hpre HΦ
-  icases Hpre with ⟨Ha, #Hb, Hc, Hd, He, Hf, #Hlib, Hsp, #Hst, Hg, Hok, Hi, Hj⟩
+  icases Hpre with ⟨Ha, #Hb, Hc, #HlgO, HLg, Hd, He, Hf, #Hlib, Hsp, #Hst, Hg, Hok, Hi, Hj⟩
   ihave %hon := isServerReq_authOn s E ρ $$ Hb
   have hM := h s E ρ ctx cd none p rq (fun _ => Qr) F Hid0 Hdpt
   rw [hon] at hM
@@ -489,11 +491,11 @@ theorem EtcdServer.raftRequest.spec_off
   · iintro !> %h; cases h
   ihave Hok' := reqPropOkM_of_false ρ.raft ρ.kv _ rq Qr (attrIdOk_of_kind _ _ Hka) $$ Hok
   rw [← isServerReqM_false]
-  iapply hM $$ [Ha Hc Hd He Hf Hsp Hg Hok' Hi Hj] [HΦ]
-  · iframe Ha Hb Hc Hd He Hf Hlib Htok Hsp Hst Hg Hok' Hi Hj
-  iintro !> %resp %err ⟨Hrd, Hard, Hpost⟩
+  iapply hM $$ [Ha Hc HLg Hd He Hf Hsp Hg Hok' Hi Hj] [HΦ]
+  · iframe Ha Hb Hc HlgO HLg Hd He Hf Hlib Htok Hsp Hst Hg Hok' Hi Hj
+  iintro !> %resp %err ⟨Hrd, HLg, Hard, Hpost⟩
   iapply HΦ
-  iframe Hrd Hard
+  iframe Hrd HLg Hard
   icases Hpost with (⟨%He, %hm, %rq', %L, %Hw, #HL, Hok, -, #HQ, -⟩ | Herr)
   · ileft
     isplitr

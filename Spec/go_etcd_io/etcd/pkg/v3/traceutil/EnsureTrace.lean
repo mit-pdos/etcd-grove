@@ -58,7 +58,7 @@ abbrev traceutil.EnsureTrace.spec : Prop :=
         (context.isContext ctx cd -∗ context.isContext ctx' { cd with Values := vs }) ∗
         □ (trace.spanCtxOk ctx -∗ trace.spanCtxOk ctx') ∗
         □ (context.libCtxOk ctx -∗ context.libCtxOk ctx') ∗
-        □ (context.reqIdOk ctx -∗ context.reqIdOk ctx') }}
+        context.reqIdFrom ctx ctx' }}
 
 end spec
 

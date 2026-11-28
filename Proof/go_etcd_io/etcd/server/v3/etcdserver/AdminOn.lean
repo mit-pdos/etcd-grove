@@ -139,8 +139,8 @@ def adminPreOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceO
     (tok : Option GoString)
     (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log) (Hh : IProp GF) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-    isServerReqM true s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
-    context.isContext ctx cd ∗ context.libCtxOk ctx ∗
+    isServerReqM true s E ρ ∗ srvLeadTimeReader s ∗ srvLoggerOk s ∗ srvLgReader s ∗ E.RD ∗
+    reqIdTok ρ ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
     □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
     trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
     srvApi.kvLogLb E.γs F ∗ □ Hh)
@@ -200,7 +200,7 @@ def adminOutOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoStr
     (rq : apply.IRRModel) (F : mvcc.Log)
     (Qh : apply.HeaderModel → List EntryModel → IProp GF) (T : go.GoType) (l : Loc)
     (err : GoInterface) : IProp GF :=
-  iprop(srvLeadTimeReader s ∗ E.RD ∗
+  iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗
     ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel)
         (L : List EntryModel),
         ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ srvRLogLb ρ.raft L ∗
@@ -288,7 +288,7 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   iunfold authRaftOk
   iintro %p !> %Φ ⟨HP, Hirr, Hh⟩ HΦ
   iunfold adminPreOn at HP
-  icases HP with ⟨#Hpkg, #Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #HF, #Hhh⟩
+  icases HP with ⟨#Hpkg, #Hsrv, Hrd, #HlgO, HLg, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #HF, #Hhh⟩
   ihave %hon := isServerReqM_authOn true s E ρ $$ Hsrv
   ihave #HtokR : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
   · iintro !> -; iapply HtokC; ipureintro; first | rfl | exact hon
@@ -301,9 +301,9 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     ihave Hau := hh $$ Hhh
     iunfold adminHistAu at Hau
     iexact Hau
-  wp_apply hRR ctx cd tok p rq (adminQh ρ.kv rq Qa) F hid (irrDepthOk_of_adminRespTy hT) $$ [Hrd Hard Hcred Hirr Hh Hperm]
-      as %resp %err ⟨Hrd, Hard, Hres⟩
-  · iframe # Hrd Hard Hcred Hirr Hperm Hh
+  wp_apply hRR ctx cd tok p rq (adminQh ρ.kv rq Qa) F hid (irrDepthOk_of_adminRespTy hT) $$ [Hrd HLg Hard Hcred Hirr Hh Hperm]
+      as %resp %err ⟨Hrd, HLg, Hard, Hres⟩
+  · iframe # Hrd HLg Hard Hcred Hirr Hperm Hh
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, #HL, Hok, #HpAf, #HQh, #Hhb⟩ | ⟨⟨%Hre, %Hne⟩, #HaE, Hfail⟩)
   · subst Herr
     iunfold appliedOkM at Hok
@@ -322,7 +322,7 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     · ipureintro; rfl
     iapply hQ
     iunfold adminOutOn
-    iframe Hrd Hard
+    iframe Hrd HLg Hard
     ileft
     isplitr
     · ipureintro; rfl
@@ -342,7 +342,7 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     · ipureintro; exact ⟨rfl, Hne⟩
     iapply hQ
     iunfold adminOutOn
-    iframe Hrd Hard
+    iframe Hrd HLg Hard
     iright
     isplitr
     · ipureintro; exact Hne

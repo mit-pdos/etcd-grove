@@ -401,6 +401,37 @@ def srvMintInv (ρ : ReqNames) : IProp GF :=
 instance srvMintInv_persistent (ρ : ReqNames) : Persistent (srvMintInv (GF := GF) ρ) := by
   unfold srvMintInv; infer_instance
 
+/-- (etcd#21401, pr-nocrash follow-up) **The id a proposal registers under** (exclusive): since the
+PR, `processInternalRaftRequestOnce` takes the request id the unary log interceptor stored in the
+context (`requestid.FromContext(ctx)`, `context.reqIdIs`), and draws one from the generator only when
+that is `0`. So the context carries some `x`, and either `x = 0` and the proposer holds an id credit
+for `Next` (`idCred`, as before the PR), or `x ≠ 0` and it holds what `Next` returned for it
+(`idFresh`: its claim and its wait slot), handed over by the interceptor. -/
+def reqIdTok (ρ : ReqNames) (ctx : GoInterfaceOk) : IProp GF :=
+  iprop(∃ x : w64, context.reqIdIs ctx x ∗
+    (if decide (x = W64 0) then idCred ρ.ids 1 else idFresh ρ.ids x))
+
+/-- A context with no request id (`0`) and an id credit give the token. -/
+theorem reqIdTok_zero (ρ : ReqNames) (ctx : GoInterfaceOk) :
+    context.reqIdIs (GF := GF) ctx (W64 0) ∗ idCred ρ.ids 1 ⊢ reqIdTok ρ ctx := by
+  iintro ⟨#H, #Hc⟩
+  unfold reqIdTok
+  iexists (W64 0)
+  simp only [decide_true, ↓reduceIte]
+  iframe #
+
+/-- The token carries over to a context that answers the request id's key as `ctx` does. -/
+theorem reqIdTok_from (ρ : ReqNames) (ctx ctx' : GoInterfaceOk) :
+    context.reqIdFrom (GF := GF) ctx ctx' ∗ reqIdTok ρ ctx ⊢ reqIdTok ρ ctx' := by
+  iintro ⟨#Hf, Ht⟩
+  unfold reqIdTok
+  iunfold context.reqIdFrom at Hf
+  icases Ht with ⟨%x, #H, Ht⟩
+  iexists x
+  iframe Ht
+  iunfold context.reqIdIs at H
+  iunfold context.reqIdIs
+  iapply Hf $$ H
 
 /-- The server's `done` channel (closed when it stops; receiving gives nothing). -/
 def srvDoneChan (ch : GoChan) : IProp GF :=

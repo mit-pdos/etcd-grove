@@ -9,6 +9,7 @@ public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
 public import Proof.context.LibKeys
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvApplier
 
 @[expose] public section
 
@@ -29,7 +30,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The handoff.** `s.processInternalRaftRequestOnce(ctx, r)`, any goroutine, at a context, for
 a request `r` holding `rq` but for its header (which it sets: the fresh id `Next` returns, the
 auth info's user name and revision), with no `ID` (the server's requests have none; `Apply` takes
-the header's), one id credit, a reader slot of `s.leadTimeMu` and (2026-10-14, unit A2) the auth store's reader
+the header's), (etcd#21401, pr-nocrash follow-up) the request id's token (`reqIdTok`: the context's
+request id, `requestid.FromContext`, and, if it is `0`, an id credit for `Next`, else what `Next`
+returned for it to the unary log interceptor), a reader slot of `s.lgMu` (`s.Logger()`, given back)
+with the server's logger a zap logger (`srvLoggerOk`), a reader slot of `s.leadTimeMu` and (2026-10-14, unit A2) the auth store's reader
 resource `E.RD` (`AuthInfoFromCtx`):
 * success (`err = nil`): `res` is the apply thread's result of applying `rq'`, the request the
   proposed data decode to (`irrWireOf`: `rq` with its header, up to the model's `[0]` range ends):
@@ -73,14 +77,15 @@ abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=
   -- `issues/etcd-txn-nested-depth-apply-panic.md`)
   apply.irrDepthOk rq →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
+      isServerReqM E.authOn s E ρ ∗ srvLeadTimeReader s ∗ srvLoggerOk s ∗ srvLgReader s ∗ E.RD ∗
+      reqIdTok ρ ctx ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"processInternalRaftRequestOnce"))
       (Val #(GoInterface.ok ctx))) (Val #p))
-  {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ E.RD ∗
+  {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
           ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ apply.resTrace res ∗
           ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ resPostM E.authOn E ρ rq' F res L ∗

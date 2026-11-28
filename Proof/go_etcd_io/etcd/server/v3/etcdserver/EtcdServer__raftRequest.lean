@@ -38,7 +38,7 @@ set_option hygiene false in
 /-- The success return: the apply's answer, dispatched, no error. -/
 local macro "rr_ok" : tactic => `(tactic| (
   iapply HΦ
-  iframe Hrd Hard
+  iframe Hrd HLg Hard
   ileft
   isplitr
   · ipureintro; rfl
@@ -76,14 +76,14 @@ theorem EtcdServer.raftRequest.wp_proof
     (hLL : traceutil.Trace.LogIfLong.spec (GF := GF) (hG := hG)) :
     EtcdServer.raftRequest.spec (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd tok p rq Qh F Hid0 Hdpt
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hst, #Hirr, Hok, Hhdr, #HF⟩
+  wp_start as ⟨#Hsrv, Hrd, #HlgO, HLg, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hst, #Hirr, Hok, Hhdr, #HF⟩
   ihave #Ptrace : isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.trace $$ []
   · iPkgInit
   ihave #Ptu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil $$ []
   · iPkgInit
   wp_auto
-  wp_apply hP s E ρ ctx cd tok p rq Qh F Hid0 Hdpt $$ [Hrd Hard Hcred Hhdr Hok] as %res %err ⟨Hrd, Hard, Hres⟩
-  · iframe # Hrd Hard Hcred Hhdr Hok
+  wp_apply hP s E ρ ctx cd tok p rq Qh F Hid0 Hdpt $$ [Hrd HLg Hard Hcred Hhdr Hok] as %res %err ⟨Hrd, HLg, Hard, Hres⟩
+  · iframe # Hrd HLg Hard Hcred Hhdr Hok
   (try wp_auto)
   icases Hres with (⟨%Herr, %hm, %rq', %Hwire, HTr, %L, #HL, Hri, #HpAf, HQL, #Hhb⟩ | ⟨%Hres, #HaE, Hdep⟩)
   · subst Herr
@@ -107,7 +107,7 @@ theorem EtcdServer.raftRequest.wp_proof
       · rw [hve] at HvE
         (try wp_auto)
         iapply HΦ
-        iframe Hrd Hard
+        iframe Hrd HLg Hard
         iright
         isplitr
         · ipureintro; exact ⟨rfl, by simp⟩
@@ -131,7 +131,7 @@ theorem EtcdServer.raftRequest.wp_proof
       rcases hve : v.Err' with ei | _
       · (try wp_auto)
         iapply HΦ
-        iframe Hrd Hard
+        iframe Hrd HLg Hard
         iright
         isplitr
         · ipureintro; exact ⟨rfl, by simp⟩
@@ -204,7 +204,7 @@ theorem EtcdServer.raftRequest.wp_proof
       wp_apply HRec
       (try wp_auto)
       iapply HΦ
-      iframe Hrd Hard
+      iframe Hrd HLg Hard
       iright
       isplitr
       · ipureintro; exact ⟨rfl, Hne⟩
