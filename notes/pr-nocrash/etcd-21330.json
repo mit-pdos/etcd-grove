@@ -1,0 +1,27 @@
+{
+  "pr": 21330,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21330",
+  "fork_branch": "pr-21330-nocrash-goose-lean",
+  "start_utc": "2026-11-28T03:35:40Z",
+  "end_utc": "2026-11-28T04:42:21Z",
+  "vm_builds": 5,
+  "vm_build_seconds": 3343,
+  "lean_files_changed": 5,
+  "lean_lines_added": 118,
+  "lean_lines_removed": 5,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "spec_changes": [],
+  "functions_reproved": [
+    "clientv3.kv.Do (kv.Do.wp_generic; wp_members/wp_proof unchanged)"
+  ],
+  "axioms_rereviewed": [
+    "etcd_dist.KV_Get_dist: still true (empty key now the client's ErrEmptyKey, non-nil, resp nil, statusErrOk; docstring updated)",
+    "etcd_dist.KV_Put_dist: still true (error arm claims nothing)",
+    "etcd_dist.KV_Delete_dist: still true (error arm claims nothing)",
+    "etcd_dist.authd.KV_GetOn_dist / KV_PutOn_dist / KV_DeleteOn_dist: still true (same error arms)"
+  ],
+  "summary": "kv.Do (verified, translated with body) now refuses an empty key with rpctypes.ErrEmptyKey before any RPC; GetStream is names-only. Re-proved kv.Do.wp_generic with one wp_if_destruct per case, spec unchanged; needed a new conjunct of rpctypes' package fact rpctypesInit (ErrEmptyKey is an EtcdError of its description that status accepts), proved by the regenerated rpctypes initializer proof (gen-init.py), plus one generated consumer pattern fixed. 0 conflicts, no new axioms, KV_*_dist axioms re-reviewed: still true. Full build green, TCB collection check passes, statement byte-identical. Generated translation +38/-8."
+}

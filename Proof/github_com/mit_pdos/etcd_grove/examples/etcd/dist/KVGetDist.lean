@@ -58,11 +58,12 @@ watch loop prints `Get`'s error with `fmt`'s `%v`), in any auth mode:
 * *Why a remote call's error is `statusErrOk`.* No error value crosses the network: every error `Get`
   returns is built at the caller's machine, by the same client code as in one process, where `kv.Get.spec`
   proves it. `kv.Get` returns `ContextError(ctx, err)` of `kv.Do`'s error (itself already a `ContextError`
-  of the stub's error or of `ErrInvalidSortOption`: the same set of results): `nil`; `rpctypes.Error`'s
+  of the stub's error, of `ErrInvalidSortOption` or (etcd#21330) of `ErrEmptyKey`: the same set of results): `nil`; `rpctypes.Error`'s
   `EtcdError` (a value of etcd's own leaf type, chosen by the status message among etcd's fixed error
   strings) or the error itself; for a status of code `DeadlineExceeded` or `Canceled`, `ctx.Err()` when
   it is non-nil (`ctxErrClient`: the caller's context's errors are `statusErrOk`). `kv.Do`'s error is
-  `rpctypes.ErrInvalidSortOption` (an `EtcdError`, a package variable) or the stub's `Invoke` error through the
+  `rpctypes.ErrInvalidSortOption` or (etcd#21330: an empty key, refused before any request)
+  `rpctypes.ErrEmptyKey` (`EtcdError`s, package variables) or the stub's `Invoke` error through the
   client's interceptors: grpc-go's `*status.Error`, built at the caller from a status code, message and
   details (the reply's trailers, whose `grpc-status-details-bin` proto, if its code agrees, supplies the
   message and details; or the transport's or the context's failure, `status.Error`/`FromContextError`),

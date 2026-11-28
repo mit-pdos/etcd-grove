@@ -3068,6 +3068,21 @@ for _i, (x, m) in enumerate(_RPC_MAPVALS):
         _rmv += [f'· iexists e{x}; iframe H{x} O{x} DR{x}']
 _R['finish'][_R['finish'].index('iframe Hown'):_R['finish'].index('iframe Hown')] = _rmv
 
+# (pr-nocrash etcd#21330, 2026-11-28) `rpctypesInit`'s conjunct after `rpctypesMapVals`: `ErrEmptyKey`
+# (`Error(ErrGRPCEmptyKey)`), an `EtcdError` of `ErrGRPCEmptyKey`'s description that grpc's `status`
+# accepts (`rpctypes_etcdError_statusErrOk`): the client's `kv.Do` returns it for an empty key
+_R['finish'][_R['finish'].index('iframe Hown'):_R['finish'].index('iframe Hown')] = [
+    'ipersist HErrEmptyKey',
+    'ihave #REK : (iprop(∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,',
+    '    globalAddr ErrEmptyKey ↦□ interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗',
+    '    ⌜x.desc\' = go!"etcdserver: key is not provided"⌝ ∗',
+    '    go_etcd_io.etcd.cache.v3.statusErrOk (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)) : IProp GF) $$ []',
+    '· iexists xErrEmptyKey',
+    '  iframe HErrEmptyKey',
+    '  isplitl []',
+    '  · ipureintro; exact XErrEmptyKey',
+    '  · iapply (EtcdGrove.rpctypes_etcdError_statusErrOk EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc xErrEmptyKey)']
+
 _R['rec_depth'] = 200000
 _R['imports'] += ['Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Error',
                   'Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrorDesc',
@@ -3821,7 +3836,7 @@ _st += ['-- the values, from `rpctypes`\' fact',
         'ihave Hrmv : (go_etcd_io.etcd.cache.v3.rpctypesMapVals : IProp GF) $$ []',
         '· ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []',
         '  · iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.v3rpc.rpctypes}',
-        '  icases Hri with ⟨' + '-, ' * 45 + '#R⟩',
+        '  icases Hri with ⟨' + '-, ' * 45 + '#R, -⟩',
         '  iexact R',
         'icases Hrmv with ⟨' + ', '.join(f'⟨%v{j}, #VP{j}, #VS{j}, #VD{j}⟩' for j in range(len(_RPC_MAPVALS))) + '⟩',
         '-- the loads, then the map',

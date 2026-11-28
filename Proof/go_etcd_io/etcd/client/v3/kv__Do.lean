@@ -11,6 +11,7 @@ public import Spec.go_etcd_io.etcd.client.v3.retryKVClient__Put
 public import Spec.go_etcd_io.etcd.client.v3.retryKVClient__DeleteRange
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
 public import Proof.go_etcd_io.etcd.client.v3.KVMembers
+public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Init
 
 @[expose] public section
 
@@ -28,7 +29,30 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `kv.Do` for any specs registered at the connection (`doRunGen`): `doOut`. -/
+/-- (etcd#21330) An `rpctypes.EtcdError` value, `ErrEmptyKey`'s, is a client error. -/
+theorem kvDo_etcdError_clientErr (hty : go_etcd_io.etcd.cache.v3.rpctypesEtcdErrorTy (GF := GF) (hG := hG))
+    (x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError) :
+    clientErr (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x) := by
+  refine ⟨EtcdGrove.rpctypesEtcdError_asTarget, fun ii h => ?_⟩
+  cases h
+  refine ⟨hty.1 #x, ?_, by simp [clientErrTys]⟩
+  unfold errors.AsTypeTyped
+  have hu : underlying go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty =
+      go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.underlying := go.is_underlying
+  rw [hu]
+  simp only [go.isInterfaceType]
+  exact fun _ => ⟨x, rfl⟩
+
+/-- (etcd#21330) An `rpctypes.EtcdError` value is no `*errors.errorString`: `errCellOk`. -/
+theorem kvDo_etcdError_errCellOk (x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError) :
+    ⊢ go_etcd_io.etcd.cache.v3.errCellOk (GF := GF)
+      (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x) :=
+  go_etcd_io.etcd.cache.v3.errCellOk_of_ty ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #x⟩
+    (fun h => by unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty at h; cases h)
+
+/-- `kv.Do` for any specs registered at the connection (`doRunGen`): `doOut`. An empty key is
+refused before any request (etcd#21330): `rpctypes.ErrEmptyKey` through `ContextError`, whose
+description, `ErrGRPCEmptyKey`'s, is no handler's (`ifcErrOut` holds vacuously). -/
 theorem kv.Do.wp_generic
     (wp_IsSortOptionValid : Op.IsSortOptionValid.spec (GF := GF) (hG := hG))
     (wp_toRangeRequest : Op.toRangeRequest.spec (GF := GF) (hG := hG))
@@ -47,6 +71,15 @@ theorem kv.Do.wp_generic
   iunfold opFullAt at Hat'
   icases Hat' with ⟨-, -, %Hf2, -, -⟩
   obtain ⟨ht, -⟩ := Hf2
+  -- (etcd#21330) `rpctypes.ErrEmptyKey`, for an empty key
+  ihave #HrpcI : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes $$ []
+  · iPkgInit
+  ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ HrpcI
+  icases Hri with ⟨-, -, -, -, %Hty, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%xEK, #HEK, %HdEK, #HsEK⟩⟩
+  ihave #HcEK := kvDo_etcdError_errCellOk (GF := GF) xEK
+  ihave #DEK := go_etcd_io.etcd.cache.v3.descIs_etcdError (GF := GF) xEK
+  have HkEK := kvDo_etcdError_clientErr Hty xEK
   wp_auto
   rw [ht]
   iunfold doRunGen at Hrun
@@ -54,6 +87,31 @@ theorem kv.Do.wp_generic
   · -- a range
     rw [Ht]
     wp_auto
+    wp_if_destruct
+    · -- (etcd#21330) an empty key: `rpctypes.ErrEmptyKey`
+      try wp_auto
+      wp_apply wp_ContextError ci cd _ xEK.desc' $$ [$HsEK $DEK] as %err' ⟨%Herr', #Hse', #Hclw, #Hd', -⟩
+      · iframe #; ipureintro; exact fun _ => HkEK
+      ihave #Hcl' := Hclw $$ HcEK
+      iapply HΦ
+      iframe Hlt
+      isplitl []
+      · icases Hd' with (Hd' | #hctx)
+        · icases Hd' with (%hd | #Hd2)
+          · exact absurd hd (by simp)
+          iright
+          iintro -
+          iapply (ifcErrOut_intro _ _ _ _ xEK.desc') $$ Hd2
+          iintro - %hin
+          exfalso; rw [HdEK] at hin; exact absurd hin (by decide)
+        · ileft; iexact hctx
+      unfold doOut
+      simp only [Ht, ↓reduceIte]
+      unfold rangeCallOut
+      iright
+      iframe #
+      ipureintro
+      exact ⟨(Herr'.2 (by simp)).1, (Herr'.2 (by simp)).2, rfl⟩
     wp_method_call
     wp_call
     wp_auto
@@ -154,6 +212,24 @@ theorem kv.Do.wp_generic
     unfold OpFields at Hf
     obtain ⟨-, hpk, -⟩ := Hf
     obtain ⟨-, -, -, -, hlease, hiv, hil, -⟩ := Hf2
+    wp_if_destruct
+    · -- (etcd#21330) an empty key: `rpctypes.ErrEmptyKey`
+      try wp_auto
+      wp_apply wp_ContextError ci cd _ xEK.desc' $$ [$HsEK $DEK] as %err' ⟨%Herr', #Hse', #Hclw, -⟩
+      · iframe #; ipureintro; exact fun _ => HkEK
+      ihave #Hcl' := Hclw $$ HcEK
+      iapply HΦ
+      iframe Hlt
+      isplitr
+      · iright; iintro %h; exfalso
+        first | exact absurd (h.1.symm.trans Hp) (by decide) | exact absurd (h.1.symm.trans Hp.1) (by decide) | exact absurd h.1 (by decide)
+      unfold doOut
+      rw [Hp]; simp only [show (W64 2 = W64 1) = False by decide, ↓reduceIte]
+      unfold putCallOut
+      iright
+      iframe #
+      ipureintro
+      exact ⟨(Herr'.2 (by simp)).1, (Herr'.2 (by simp)).2, rfl⟩
     ihave Hrun' : reqPre conn go!"/etcdserverpb.KV/Put" addr vs (attemptPre conn om Sp (putReqOp
         { state' := zeroValDef, Key' := opv.key', Value' := opv.val', Lease' := opv.leaseID',
           PrevKv' := opv.prevKV', IgnoreValue' := opv.ignoreValue',
@@ -215,6 +291,25 @@ theorem kv.Do.wp_generic
     icases Hat0 with ⟨%Hf, #Hend⟩
     unfold OpFields at Hf
     obtain ⟨-, hpk, -⟩ := Hf
+    wp_if_destruct
+    · -- (etcd#21330) an empty key: `rpctypes.ErrEmptyKey`
+      try wp_auto
+      wp_apply wp_ContextError ci cd _ xEK.desc' $$ [$HsEK $DEK] as %err' ⟨%Herr', #Hse', #Hclw, -⟩
+      · iframe #; ipureintro; exact fun _ => HkEK
+      ihave #Hcl' := Hclw $$ HcEK
+      iapply HΦ
+      iframe Hlt
+      isplitr
+      · iright; iintro %h; exfalso
+        first | exact absurd (h.1.symm.trans Hd) (by decide) | exact absurd (h.1.symm.trans Hd.1) (by decide) | exact absurd h.1 (by decide)
+      unfold doOut
+      rw [Hd]; simp only [show (W64 3 = W64 1) = False by decide,
+        show (W64 3 = W64 2) = False by decide, ↓reduceIte]
+      unfold deleteCallOut
+      iright
+      iframe #
+      ipureintro
+      exact ⟨(Herr'.2 (by simp)).1, (Herr'.2 (by simp)).2, rfl⟩
     ihave Hrun' : reqPre conn go!"/etcdserverpb.KV/DeleteRange" addr vs (attemptPre conn om Sd (deleteReqOp
         { state' := zeroValDef, Key' := opv.key', RangeEnd' := opv.end', PrevKv' := opv.prevKV',
           unknownFields' := slice.nil, sizeCache' := 0 }

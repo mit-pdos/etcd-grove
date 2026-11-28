@@ -1320,7 +1320,14 @@ abbrev rpctypesInit : IProp GF :=
       globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNotCapable ↦□ GoInterface.ok e ∗
       descIs (GoInterface.ok e) go!"etcdserver: not capable") ∗
     -- (grpcerrmap, 2026-11-26) the values of `v3rpc`'s error map, which its initializer reads
-    rpctypesMapVals)
+    rpctypesMapVals ∗
+    -- (pr-nocrash etcd#21330, 2026-11-28) `ErrEmptyKey`, an `EtcdError` of its description that grpc's
+    -- `status` accepts: the client's `kv.Do` returns it for an empty key without sending the request
+    (∃ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+      globalAddr go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrEmptyKey ↦□
+        interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x ∗
+      ⌜x.desc' = go!"etcdserver: key is not provided"⌝ ∗
+      statusErrOk (interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x)))
 
 instance rpctypes_is_pkg_init_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes :=
