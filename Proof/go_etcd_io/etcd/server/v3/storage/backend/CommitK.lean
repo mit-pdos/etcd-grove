@@ -127,6 +127,58 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     iexists (ν' + 1)
     iexact Hs
 
+/-- **A no-op commit arms the registrations, in crash mode** (G1; `batchTx__commit.lean`'s `cmt_arm_noop`):
+nothing pending, the writer's contents the committed data `C`, so the batch lock's inputs at it arm every
+registration there, the counter up by one, the record untouched. The batch lock's half at `C` agrees with the
+record's. -/
+theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
+    (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (C : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F C n) :
+    cmtInvK γ P W Pk i0 KB ∗ bbolt.boltState γ.db (1 : Qp).half C ∗
+        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ⊢
+      |={⊤}=> bbolt.boltState γ.db (1 : Qp).half C ∗ dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗
+        F ∗ cntLb γ (n + 1) := by
+  iintro ⟨#Hinv, Hs, Hopn, Hi, #Hlb⟩
+  iunfold cmtInvK at Hinv
+  iinv Hinv with Hb Hclose
+  iunfold cmtBodyK at Hb
+  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs⟩ | ⟨>#Hst, -⟩)
+  rotate_left
+  · unfold bStopped
+    icombine Hopn Hst gives %Hcb
+    exact absurd Hcb.2 (by decide)
+  -- the record's committed data is the batch lock's `C` (its half, lent and put back)
+  ihave Hk := later_mono (dbCrashKeep_take γ.db i0 Dl Dc) $$ Hk
+  icases Hk with ⟨%ν, Hh, Hhole⟩
+  isimp only [backend.dbHalfV, onFs_some hfs] at Hh
+  icases Hh with >Hh
+  icases (bbolt.boltState_eq_V γ.db (1 : Qp).half C).1 $$ Hs with ⟨%ν', Hs⟩
+  ihave %HD := bbolt.boltStateV_agree γ.db _ _ C Dc ν' ν $$ [Hs Hh]
+  · iframe Hs Hh
+  obtain ⟨rfl, rfl⟩ := HD
+  have hsub : cmtMask γ.db.ns ⊆ ⊤ \ ↑cmtN := by
+    intro x hx
+    rw [Iris.Std.LawfulSet.mem_diff] at hx ⊢
+    exact ⟨CoPset.mem_full, hx.2⟩
+  imod ((hA C).trans (fupd_mask_mono hsub)) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
+  imod Hclose $$ [Hh Hhole HK Hregs] with -
+  · inext
+    iunfold cmtBodyK
+    ileft
+    iexists C, Dl
+    iframe HK Hregs
+    iframe #
+    iapply dbCrashKeep_putSame γ.db i0 Dl C ν'
+    iframe Hhole
+    isimp only [backend.dbHalfV, onFs_some hfs]
+    iexact Hh
+  imodintro
+  iframe Hopn Hi Hlb'
+  iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half C).2
+  iexists ν'
+  iexact Hs
+
 open Classical in
 /-- **A stopping commit point in crash mode** (G1): as `cmtK_commitAU`, paid with the rest of the open flag
 (`stopPay`): the backend stops there (`opn_stop_cmt`) and the record, stepped to `S`, stays in the invariant beside

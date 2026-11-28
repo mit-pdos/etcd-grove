@@ -1876,6 +1876,13 @@ instance cmtInvM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : 
     Persistent (cmtInvM γ P W Pk md) := by
   cases md <;> unfold cmtInvM <;> infer_instance
 
+/-- **What a stopping commit hands out in the mode `md`** (G1): the commit invariant's half at the closed data
+(plain: `Close` closes bbolt with it), or nothing (crash: the record stays in the invariant, `Close` reaches it
+there). -/
+def stopOutM (γ : BNames) : BMode hlc GF → Data → IProp GF
+  | .plain, S => dbHalf γ.db S
+  | .crash _ _ _ _ _, _ => iprop(True)
+
 /-- `b` is a backend with parameters `P`, ghost names `γ`, the client's batch-lock resources
 `W` (the lock holder's) and `Pk` (the hooks') (persistent). (Sweep repairs 1, B4, 2026-11-07) With
 `ETCD_VERIFY` off (`EtcdVerifyOff`): what its batch transaction's lock checks
@@ -1950,6 +1957,11 @@ theorem isBackendX_cmtInv (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc
   iexists path
   unfold dbFile
   iexact Hf
+
+/-- (G1) **A backend's commit invariant in its mode** (any mode), and its database's namespace. -/
+theorem isBackend_cmtInvM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) {md : BMode hlc GF} :
+    isBackend γ P W Pk b md ⊢ cmtInvM γ P W Pk md ∗ ∃ path : GoString, ⌜γ.db.ns = dbNs path⌝ :=
+  isBackendX_cmtInv γ P W Pk b _
 
 /-! ## Readers -/
 

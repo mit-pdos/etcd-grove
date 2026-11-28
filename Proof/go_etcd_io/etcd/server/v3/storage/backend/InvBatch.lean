@@ -45,8 +45,8 @@ def btW (γ : BNames) (t : Loc) (st : BSess) : IProp GF :=
 
 /-- What a batch transaction's method reads of its backend: the backend field, the logger (not
 nil), the batch limit, the hooks, the batch lock, bbolt's database. -/
-theorem isBackend_bt (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) :
-    isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ⊢
+theorem isBackend_bt (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) {md : BMode hlc GF} :
+    isBackend γ P W Pk b md ∗ bF go!"batchTx" b ↦□ t ⊢
       ∃ (db lg : Loc) (h : GoInterface), beOf t ↦□ b ∗ bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗
         bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpec γ P Pk b t h ∗
         sync.isMutex (muOf t) (batchFree γ P W Pk b t) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
@@ -63,8 +63,8 @@ theorem isBackend_bt (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) :
 
 /-- (2026-11-04, R2b-3c) **The backend's bbolt database and its file**: the `db` field's guard
 (`Close` reads it under `b.mu`), the database, the ghost record of it and the file it is. -/
-theorem isBackend_dbFile (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackend γ P W Pk b ⊢
+theorem isBackend_dbFile (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) {md : BMode hlc GF} :
+    isBackend γ P W Pk b md ⊢
       ∃ (db : Loc) (path : GoString),
         sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
         isDB db γ.db ∗ bDBAt γ db path ∗ dbFile db γ.db path := by
@@ -77,8 +77,8 @@ theorem isBackend_dbFile (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
 
 /-- What the backend's own methods read of it: the logger (not nil), the metrics, the batch
 transaction and the read transaction. -/
-theorem isBackend_b (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackend γ P W Pk b ⊢
+theorem isBackend_b (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) {md : BMode hlc GF} :
+    isBackend γ P W Pk b md ⊢
       ∃ (t rt db lg : Loc), bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗
         bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ metricsInv b ∗ beOf t ↦□ b ∗
         sync.isMutex (muOf t) (batchFree γ P W Pk b t) ∗
