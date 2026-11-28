@@ -726,3 +726,25 @@ up; the queue post must list the patch (it changes the translated program, by pr
   (Upamanyu's call, `etc/prophcheck` change). **(A)** the prophecy in `call`, with `call.spec` restated (above).
   Recommendation: (B), because it is how `Apply` already does it.
 - So `listD_commit` still takes `listCommitOk` as a hypothesis.
+
+**K8-7, first part: `NewStoreOnly`'s spec and proof** (no `sorry`, no axiom; built on fk-lean1).
+- `Spec/.../k8s/etcd3/NewStoreOnly.lean`: `newStore.spec` without the seed and over **any** client contract `K`
+  (`k8sClient K cl` and the client's `ctx` field in the precondition), so that the dist API server instantiates it at
+  the shared cluster's `K`. The post: `rangeStreamOff ∗ watchListOn ∗ isStore sp (storeCfgK kc cl K mt lt γh) ∗` the
+  watch wand at `driverW`, or `ok = false`.
+- `Proof/.../k8s/etcd3/StoreOnlyDefs.lean` (defs): `storeCfgK` (`storeCfgD` with `K` free) and `storeCfgD_eq`
+  (`rfl`). `Proof/.../k8s/etcd3/NewStoreOnly.lean`: `newStore.wp_proof` with the seed and `k8sClient_inProc`
+  removed. It is linked in `etcd3/Link.lean` (`etc/link-lean-first-k8setcd3.txt`, regenerated; the generator
+  reorders the file, and the base regenerates byte-identical). This changes no top-level statement, axiom or trusted
+  text.
+- The dist `K` and the client's `ctx` field still have to come from the dist kubernetes client
+  (`newKubeClient(client.Rotate(eps, a))` in `store.go`). The watch wand takes the in-process `clientWatchOk`, as
+  `New.spec` does, so the dist watch (K8-6) has to supply it or change `New.spec`'s wand.
+
+**Next**: the coordinator's answer on the Serve prophecy (B/C/A above). Then `Serve.spec` (dist), whose list arm is
+`StoreListCase` plus the prophecy. Meanwhile: the dist `K` of `newKubeClient` (`k8sClient K cl` from the dist client's
+handle), K8-6 (watches), K8-8.
+
+**Build of record**: fk-lean1 cone build at `21b2f5c4e1` (`etcd3/Link.lean`'s leaves `k8s.all.TopLevelRobustness` and
+`k8s.etcd3.Results`, plus `k8s.dist.StoreListCase`): exit 0. `etc/tier-check.py --check`: ok.
+
