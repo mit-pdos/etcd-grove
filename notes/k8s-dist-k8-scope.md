@@ -2002,3 +2002,43 @@ helper specs below `Gen.spec`). `AwaitAccept`'s proof and `RunStore` from `Count
 **Build of record**: `9ccf0795bf`, fk-lean1, exit 0, 0 errors (K8-38's targets; 12779 jobs; log
 `/shared/tmp/k839-build1.log`). `etc/tier-check.py --check`: ok.
 - **Next**: coordinator on task A; I1 and `Gen.spec`'s post per K8-36's plan, then the vocab diff; `AwaitAccept`; `RunStore`.
+
+## Handoff K8-40 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, top-level statement, trusted text or Go changed (rule #8). **One WIP `sorry`**,
+unchanged: `RunStore.wp_proof` (no `Link`/`Results` reaches it).
+
+**Coordinator decision on the list bound `K` (K8-39 task A): (4) + (2).** Recorded here and in the premise table below.
+- **(4) done** (`dafdb8c223`): `opCost` (`HistRevsDefs.lean`) and `insL` (`HistoryRevs.lean`) charge events only for
+  `Kind = 5 ∧ ¬WFailed` and items only for `Kind = 4 ∧ Err = 0` (what `HistoryRevs` decodes). Neither `opCost` nor
+  `histCost` is on `lean` (branch-local), so changed in place, no variant. `HistoryRevs`' proof adjusted (three
+  membership steps: `(iterate 7 right); exact …`). **Vocab diff** (`etc/theorem-tcb.py` on `k8s_robust_single_process`
+  and `k8s_authz_robust`, `/shared/tmp/k8-40/tcb-after/` against `/shared/tmp/k8-27/tcb-after/`): `diff -r` **empty**.
+- **(2) done** (`dafdb8c223`, new defs module `Proof/.../k8s/dist/ListBound.lean`, no `sorry`). Checked first: the model's
+  ok step does fix the items: `decOp` answers `.ok (plainOut y)` (`Items'` kept), `PStep.ok` answers `(kstepL x c.st).2`
+  = `mlistL x c.st` for a list (not an observation: `isObs` is `Kind = 5`), whose `Err' = 0` answers are `listOutL`'s
+  `encItemsL s.items.reverse` (`s` the loop over the read store's items in scope; the read store is `h.st` or a past
+  one, `histAtL`). The invariant: `CfgIn K c` (the store and every past store `StoreIn K`: keys `Nodup` and ⊆ `K`;
+  pending writes `WriteIn K`), kept by `SSilent` (pending applies, perms, foreign revisions) and `PStep`
+  (`setItemL_in`: `setItem`'s sorted insert keeps keys `Nodup`; `delItemL_in`). Result:
+  `lin_list_items (hg0 : HStIn K g0) (hops : OpsIn K h) (hlin : Linearizable (pMF g0 decOp) h) (hop : op ∈ h)
+  (hd : decOp op.val = some (x, .ok y)) (hk : x.Kind' = W64 4) (he : y.Err' = W64 0) :
+  ∃ os, y.Items' = encItemsL os ∧ os.length ≤ K.length`. Generic in `K`; the instance `K = seeds ++ wkKeysL` (6 keys,
+  `K ≤ 16177` is all the bound needs) and `OpsIn` (from `ioOk`'s `GenInA`: `InOk`'s `Key' ∈ wkKeysL`) are RunStore's.
+  Note: `lin_list_items` is over `pMF g0 decOp` (RunStore's `S`, with foreign revisions), as K8-35 planned.
+- **Not yet**: ok-list *decoding* (`HistOpOk`'s `(decItemRVsL (encItemsL os)).isSome ∧ length < 2^64`):
+  `decItemRVsL_encItemsL` takes the decodability as a premise; it needs field-size facts of the stored objects
+  (another reachable-config conjunct in `CfgIn`, or a lemma that `encItemsL` always decodes). `PreRV` length:
+  `Gen`'s post, still to add (I2).
+
+**Premise table (`RunStore.spec`), K8-40**: the list-item bound `K` of `histCost ≤ 2^62` is **discharged on this branch**
+(decision (4) + (2): `opCost` tightened, `lin_list_items` with `K = 6`); no `Serve` law, no Go change, nothing for K10.
+
+**Not done** (context): I1 (`isCacheB`, `Record` from `OutRevsBelow`, `newCache`/`newWCache`/`NewCache`), I2's `Gen.spec`
+post `InRevsBelow (max f B + 201)` (and `PreRV'.length < rvPatL.length` in it), `HistoryRevs` in `RunStore`'s proof.
+
+**Build of record**: `dafdb8c223`, fk-lean1, exit 0, 0 errors (K8-39's 11 targets + `k8s.dist.ListBound`; 12780 jobs; log
+`/shared/tmp/k840-build1.log`). `etc/tier-check.py --check`: ok.
+- **Next**: I1; I2 (`Gen.spec`'s post, with the `PreRV` length); the decodability of ok lists' items (above); the vocab
+  diff after I2 (it touches `Gen.spec`, statement-adjacent); `AwaitAccept`; `RunStore` (`lin_list_items` with
+  `K = seeds ++ wkKeysL`, `histCost` bound from `|xs| < 2^48`).
