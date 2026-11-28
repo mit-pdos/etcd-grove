@@ -971,6 +971,10 @@ class watchGRPCStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   set_reqc : ∀ (x : watchGRPCStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watchGRPCStream.underlying go!"reqc") (PairV #x #y) (Val #(({ x with reqc' := y } : watchGRPCStream)))
   get_respc : ∀ (x : watchGRPCStream), go.IsGoStepPureDetTagged under (StructFieldGet watchGRPCStream.underlying go!"respc") #x (Val #(x.respc'))
   set_respc : ∀ (x : watchGRPCStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watchGRPCStream.underlying go!"respc") (PairV #x #y) (Val #(({ x with respc' := y } : watchGRPCStream)))
+  get_sendCreatec : ∀ (x : watchGRPCStream), go.IsGoStepPureDetTagged under (StructFieldGet watchGRPCStream.underlying go!"sendCreatec") #x (Val #(x.sendCreatec'))
+  set_sendCreatec : ∀ (x : watchGRPCStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watchGRPCStream.underlying go!"sendCreatec") (PairV #x #y) (Val #(({ x with sendCreatec' := y } : watchGRPCStream)))
+  get_sendBestEffortc : ∀ (x : watchGRPCStream), go.IsGoStepPureDetTagged under (StructFieldGet watchGRPCStream.underlying go!"sendBestEffortc") #x (Val #(x.sendBestEffortc'))
+  set_sendBestEffortc : ∀ (x : watchGRPCStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watchGRPCStream.underlying go!"sendBestEffortc") (PairV #x #y) (Val #(({ x with sendBestEffortc' := y } : watchGRPCStream)))
   get_donec : ∀ (x : watchGRPCStream), go.IsGoStepPureDetTagged under (StructFieldGet watchGRPCStream.underlying go!"donec") #x (Val #(x.donec'))
   set_donec : ∀ (x : watchGRPCStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watchGRPCStream.underlying go!"donec") (PairV #x #y) (Val #(({ x with donec' := y } : watchGRPCStream)))
   get_errc : ∀ (x : watchGRPCStream), go.IsGoStepPureDetTagged under (StructFieldGet watchGRPCStream.underlying go!"errc") #x (Val #(x.errc'))
@@ -979,6 +983,8 @@ class watchGRPCStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   set_closingc : ∀ (x : watchGRPCStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watchGRPCStream.underlying go!"closingc") (PairV #x #y) (Val #(({ x with closingc' := y } : watchGRPCStream)))
   get_wg : ∀ (x : watchGRPCStream), go.IsGoStepPureDetTagged under (StructFieldGet watchGRPCStream.underlying go!"wg") #x (Val #(x.wg'))
   set_wg : ∀ (x : watchGRPCStream) (y : _root_.Perennial.sync.WaitGroup), go.IsGoStepPureDetTagged under (StructFieldSet watchGRPCStream.underlying go!"wg") (PairV #x #y) (Val #(({ x with wg' := y } : watchGRPCStream)))
+  get_sendWg : ∀ (x : watchGRPCStream), go.IsGoStepPureDetTagged under (StructFieldGet watchGRPCStream.underlying go!"sendWg") #x (Val #(x.sendWg'))
+  set_sendWg : ∀ (x : watchGRPCStream) (y : _root_.Perennial.sync.WaitGroup), go.IsGoStepPureDetTagged under (StructFieldSet watchGRPCStream.underlying go!"sendWg") (PairV #x #y) (Val #(({ x with sendWg' := y } : watchGRPCStream)))
   get_resumec : ∀ (x : watchGRPCStream), go.IsGoStepPureDetTagged under (StructFieldGet watchGRPCStream.underlying go!"resumec") #x (Val #(x.resumec'))
   set_resumec : ∀ (x : watchGRPCStream) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet watchGRPCStream.underlying go!"resumec") (PairV #x #y) (Val #(({ x with resumec' := y } : watchGRPCStream)))
   get_closeErr : ∀ (x : watchGRPCStream), go.IsGoStepPureDetTagged under (StructFieldGet watchGRPCStream.underlying go!"closeErr") #x (Val #(x.closeErr'))
@@ -986,23 +992,26 @@ class watchGRPCStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCont
   get_lg : ∀ (x : watchGRPCStream), go.IsGoStepPureDetTagged under (StructFieldGet watchGRPCStream.underlying go!"lg") #x (Val #(x.lg'))
   set_lg : ∀ (x : watchGRPCStream) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet watchGRPCStream.underlying go!"lg") (PairV #x #y) (Val #(({ x with lg' := y } : watchGRPCStream)))
   method_set : go.MethodSetIs watchGRPCStream.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType watchGRPCStream.ty) [(go!"go.etcd.io/etcd/client/v3.addSubstream", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse.ty), (go.GoType.PointerType watcherStream.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.backoffIfUnavailable", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty, go.error] false [_root_.Perennial.time.Duration.ty]))), (go!"go.etcd.io/etcd/client/v3.broadcastResponse", (some (go.signature.Signature [(go.GoType.PointerType WatchResponse.ty)] false [go.bool]))), (go!"go.etcd.io/etcd/client/v3.close", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/v3.closeSubstream", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.dispatchEvent", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse.ty)] false [go.bool]))), (go!"go.etcd.io/etcd/client/v3.joinSubstreams", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/v3.newWatchClient", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Watch_WatchClient.ty, go.error]))), (go!"go.etcd.io/etcd/client/v3.newWatcherStreamBufLogger", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty), (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))] false [(go.GoType.PointerType blockLogger.ty)]))), (go!"go.etcd.io/etcd/client/v3.nextResume", (some (go.signature.Signature [] false [(go.GoType.PointerType watcherStream.ty)]))), (go!"go.etcd.io/etcd/client/v3.openWatchClient", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Watch_WatchClient.ty, go.error]))), (go!"go.etcd.io/etcd/client/v3.recordBufWait", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.run", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/v3.sendCloseSubstream", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty), (go.GoType.PointerType WatchResponse.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.serveSubstream", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty), (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/client/v3.serveWatchClient", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Watch_WatchClient.ty] false []))), (go!"go.etcd.io/etcd/client/v3.startBufWait", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.unicastResponse", (some (go.signature.Signature [(go.GoType.PointerType WatchResponse.ty), go.int64] false [go.bool]))), (go!"go.etcd.io/etcd/client/v3.waitCancelSubstreams", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType watchGRPCStream.ty) [(go!"go.etcd.io/etcd/client/v3.addSubstream", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse.ty), (go.GoType.PointerType watcherStream.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.backoffIfUnavailable", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty, go.error] false [_root_.Perennial.time.Duration.ty]))), (go!"go.etcd.io/etcd/client/v3.broadcastResponse", (some (go.signature.Signature [(go.GoType.PointerType WatchResponse.ty)] false [go.bool]))), (go!"go.etcd.io/etcd/client/v3.close", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/v3.closeSubstream", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.dispatchEvent", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchResponse.ty)] false [go.bool]))), (go!"go.etcd.io/etcd/client/v3.enqueueBestEffortReq", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.enqueueCreateReq", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.WatchRequest.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.joinSubstreams", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/v3.newWatchClient", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/v3.newWatcherStreamBufLogger", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty), (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))] false [(go.GoType.PointerType blockLogger.ty)]))), (go!"go.etcd.io/etcd/client/v3.nextResume", (some (go.signature.Signature [] false [(go.GoType.PointerType watcherStream.ty)]))), (go!"go.etcd.io/etcd/client/v3.openWatchClient", (some (go.signature.Signature [] false [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Watch_WatchClient.ty, go.error]))), (go!"go.etcd.io/etcd/client/v3.recordBufWait", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.recvLoop", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Watch_WatchClient.ty] false []))), (go!"go.etcd.io/etcd/client/v3.run", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/v3.sendCloseSubstream", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty), (go.GoType.PointerType WatchResponse.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.sendLoop", (some (go.signature.Signature [_root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Watch_WatchClient.ty] false []))), (go!"go.etcd.io/etcd/client/v3.serveSubstream", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty), (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))] false []))), (go!"go.etcd.io/etcd/client/v3.startBufWait", (some (go.signature.Signature [(go.GoType.PointerType watcherStream.ty)] false []))), (go!"go.etcd.io/etcd/client/v3.unicastResponse", (some (go.signature.Signature [(go.GoType.PointerType WatchResponse.ty), go.int64] false [go.bool]))), (go!"go.etcd.io/etcd/client/v3.waitCancelSubstreams", (some (go.signature.Signature [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))] false [(go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))])))]
   ptr_addSubstream_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"addSubstream" watchGRPCStream.addSubstream.impl
   ptr_backoffIfUnavailable_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"backoffIfUnavailable" watchGRPCStream.backoffIfUnavailable.impl
   ptr_broadcastResponse_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"broadcastResponse" watchGRPCStream.broadcastResponse.impl
   ptr_close_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"close" watchGRPCStream.close.impl
   ptr_closeSubstream_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"closeSubstream" watchGRPCStream.closeSubstream.impl
   ptr_dispatchEvent_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"dispatchEvent" watchGRPCStream.dispatchEvent.impl
+  ptr_enqueueBestEffortReq_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"enqueueBestEffortReq" watchGRPCStream.enqueueBestEffortReq.impl
+  ptr_enqueueCreateReq_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"enqueueCreateReq" watchGRPCStream.enqueueCreateReq.impl
   ptr_joinSubstreams_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"joinSubstreams" watchGRPCStream.joinSubstreams.impl
   ptr_newWatchClient_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"newWatchClient" watchGRPCStream.newWatchClient.impl
   ptr_newWatcherStreamBufLogger_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"newWatcherStreamBufLogger" watchGRPCStream.newWatcherStreamBufLogger.impl
   ptr_nextResume_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"nextResume" watchGRPCStream.nextResume.impl
   ptr_openWatchClient_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"openWatchClient" watchGRPCStream.openWatchClient.impl
   ptr_recordBufWait_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"recordBufWait" watchGRPCStream.recordBufWait.impl
+  ptr_recvLoop_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"recvLoop" watchGRPCStream.recvLoop.impl
   ptr_run_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"run" watchGRPCStream.run.impl
   ptr_sendCloseSubstream_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"sendCloseSubstream" watchGRPCStream.sendCloseSubstream.impl
+  ptr_sendLoop_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"sendLoop" watchGRPCStream.sendLoop.impl
   ptr_serveSubstream_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"serveSubstream" watchGRPCStream.serveSubstream.impl
-  ptr_serveWatchClient_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"serveWatchClient" watchGRPCStream.serveWatchClient.impl
   ptr_startBufWait_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"startBufWait" watchGRPCStream.startBufWait.impl
   ptr_unicastResponse_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"unicastResponse" watchGRPCStream.unicastResponse.impl
   ptr_waitCancelSubstreams_unfold : MethodUnfold (go.GoType.PointerType watchGRPCStream.ty) go!"waitCancelSubstreams" watchGRPCStream.waitCancelSubstreams.impl
@@ -1029,6 +1038,10 @@ attribute [instance] watchGRPCStream.TypeAssumptions.type_repr
   watchGRPCStream.TypeAssumptions.set_reqc
   watchGRPCStream.TypeAssumptions.get_respc
   watchGRPCStream.TypeAssumptions.set_respc
+  watchGRPCStream.TypeAssumptions.get_sendCreatec
+  watchGRPCStream.TypeAssumptions.set_sendCreatec
+  watchGRPCStream.TypeAssumptions.get_sendBestEffortc
+  watchGRPCStream.TypeAssumptions.set_sendBestEffortc
   watchGRPCStream.TypeAssumptions.get_donec
   watchGRPCStream.TypeAssumptions.set_donec
   watchGRPCStream.TypeAssumptions.get_errc
@@ -1037,6 +1050,8 @@ attribute [instance] watchGRPCStream.TypeAssumptions.type_repr
   watchGRPCStream.TypeAssumptions.set_closingc
   watchGRPCStream.TypeAssumptions.get_wg
   watchGRPCStream.TypeAssumptions.set_wg
+  watchGRPCStream.TypeAssumptions.get_sendWg
+  watchGRPCStream.TypeAssumptions.set_sendWg
   watchGRPCStream.TypeAssumptions.get_resumec
   watchGRPCStream.TypeAssumptions.set_resumec
   watchGRPCStream.TypeAssumptions.get_closeErr
@@ -1051,16 +1066,19 @@ attribute [instance] watchGRPCStream.TypeAssumptions.type_repr
   watchGRPCStream.TypeAssumptions.ptr_close_unfold
   watchGRPCStream.TypeAssumptions.ptr_closeSubstream_unfold
   watchGRPCStream.TypeAssumptions.ptr_dispatchEvent_unfold
+  watchGRPCStream.TypeAssumptions.ptr_enqueueBestEffortReq_unfold
+  watchGRPCStream.TypeAssumptions.ptr_enqueueCreateReq_unfold
   watchGRPCStream.TypeAssumptions.ptr_joinSubstreams_unfold
   watchGRPCStream.TypeAssumptions.ptr_newWatchClient_unfold
   watchGRPCStream.TypeAssumptions.ptr_newWatcherStreamBufLogger_unfold
   watchGRPCStream.TypeAssumptions.ptr_nextResume_unfold
   watchGRPCStream.TypeAssumptions.ptr_openWatchClient_unfold
   watchGRPCStream.TypeAssumptions.ptr_recordBufWait_unfold
+  watchGRPCStream.TypeAssumptions.ptr_recvLoop_unfold
   watchGRPCStream.TypeAssumptions.ptr_run_unfold
   watchGRPCStream.TypeAssumptions.ptr_sendCloseSubstream_unfold
+  watchGRPCStream.TypeAssumptions.ptr_sendLoop_unfold
   watchGRPCStream.TypeAssumptions.ptr_serveSubstream_unfold
-  watchGRPCStream.TypeAssumptions.ptr_serveWatchClient_unfold
   watchGRPCStream.TypeAssumptions.ptr_startBufWait_unfold
   watchGRPCStream.TypeAssumptions.ptr_unicastResponse_unfold
   watchGRPCStream.TypeAssumptions.ptr_waitCancelSubstreams_unfold
@@ -1159,6 +1177,8 @@ class watcherStream.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   set_closing : ∀ (x : watcherStream) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"closing") (PairV #x #y) (Val #(({ x with closing' := y } : watcherStream)))
   get_id : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"id") #x (Val #(x.id'))
   set_id : ∀ (x : watcherStream) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"id") (PairV #x #y) (Val #(({ x with id' := y } : watcherStream)))
+  get_key : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"key") #x (Val #(x.key'))
+  set_key : ∀ (x : watcherStream) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"key") (PairV #x #y) (Val #(({ x with key' := y } : watcherStream)))
   get_buf : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"buf") #x (Val #(x.buf'))
   set_buf : ∀ (x : watcherStream) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet watcherStream.underlying go!"buf") (PairV #x #y) (Val #(({ x with buf' := y } : watcherStream)))
   get_bufLogger : ∀ (x : watcherStream), go.IsGoStepPureDetTagged under (StructFieldGet watcherStream.underlying go!"bufLogger") #x (Val #(x.bufLogger'))
@@ -1183,6 +1203,8 @@ attribute [instance] watcherStream.TypeAssumptions.type_repr
   watcherStream.TypeAssumptions.set_closing
   watcherStream.TypeAssumptions.get_id
   watcherStream.TypeAssumptions.set_id
+  watcherStream.TypeAssumptions.get_key
+  watcherStream.TypeAssumptions.set_key
   watcherStream.TypeAssumptions.get_buf
   watcherStream.TypeAssumptions.set_buf
   watcherStream.TypeAssumptions.get_bufLogger
