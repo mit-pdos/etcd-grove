@@ -14,6 +14,8 @@ write of the history writes a key of `K` (`WriteIn`): creates and updates insert
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SharedPend
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SharedHist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SharedRename
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.MDefs
 
 @[expose] public section
@@ -383,6 +385,233 @@ theorem lin_list_items {K : List GoString} {g0 : HSt} {h : List (Op github_com.a
     | ok ho =>
       simp only [kstepL, hk, ↓reduceIte] at he ⊢
       exact mlistL_items hc₁.1 he
+    | obs _ hobs _ => simp [hk] at hobs
+  · simp at hsome
+
+/-! ## (K8-41) The stored objects fit the codec: a successful list's items decode
+
+The same invariant, for the objects: every stored object's fields fit (`ObjFit`), provided the seeded
+store's do and every write's new fields do (`WriteFit`: the key's halves, UID, node, app below `256` bytes, the
+value at most `2 ^ 20`; `GenIn`'s). A successful list answers stored objects, so its items decode. -/
+
+/-- An object whose fields fit the codec, its value at most `2 ^ 20` bytes. -/
+def ObjFit (o : Obj) : Prop := fitsD o ∧ o.Value'.length ≤ 2 ^ 20
+
+/-- Every object of the store fits. -/
+def StoreFit (g : GSt) : Prop := ∀ it ∈ g.items, ObjFit it.obj'
+
+/-- A store and its history whose objects fit. -/
+def HStFit (h : HSt) : Prop := StoreFit h.st ∧ ∀ g ∈ h.hist, StoreFit g
+
+/-- A write whose new object's fields fit. -/
+def WriteFit (x : Input) : Prop := isWriteL x = true →
+  (splitKeyL x.Key').1.length < 256 ∧ (splitKeyL x.Key').2.length < 256 ∧ x.UID'.length < 256 ∧
+    x.Node'.length < 256 ∧ x.App'.length < 256 ∧ x.Val'.length ≤ 2 ^ 20
+
+/-- A configuration whose stores' objects fit, and its pending writes' too. -/
+def CfgFit (c : GCfg) : Prop := HStFit c.st ∧ ∀ x ∈ c.pend, WriteFit x
+
+theorem setItemL_fit {its : List item} {it : item} (hs : ∀ e ∈ its, ObjFit e.obj') (hi : ObjFit it.obj') :
+    ∀ e ∈ setItemL its it, ObjFit e.obj' := fun e he => by
+  rcases setItemL_mem its it e he with rfl | he
+  · exact hi
+  · exact hs e he
+
+theorem zObj_fit : ObjFit zObj := ⟨by simp [fitsD, zObj], by simp [zObj]⟩
+
+theorem updObj_fit (x : Input) (cur : Obj) (n : w64) (hc : ObjFit cur)
+    (hx : (splitKeyL x.Key').1.length < 256 ∧ (splitKeyL x.Key').2.length < 256 ∧ x.UID'.length < 256 ∧
+      x.Node'.length < 256 ∧ x.App'.length < 256 ∧ x.Val'.length ≤ 2 ^ 20) :
+    ObjFit { updatedL x cur with ResourceVersion' := n } := by
+  obtain ⟨⟨c1, c2, c3, c4, c5⟩, c6⟩ := hc
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hx
+  simp only [updatedL, updGo]
+  split
+  · exact ⟨⟨c1, c2, c3, c4, c5⟩, c6⟩
+  · refine ⟨⟨?_, ?_, c3, h4, h5⟩, h6⟩ <;> dsimp only <;> split <;> assumption
+
+theorem mstepL_fit {x : Input} {st : GSt} (hx : WriteFit x) (hs : StoreFit st) : StoreFit (mstepL x st).1 := by
+  have hw : x.Kind' = W64 0 ∨ x.Kind' = W64 1 ∨ x.Kind' = W64 2 →
+      (splitKeyL x.Key').1.length < 256 ∧ (splitKeyL x.Key').2.length < 256 ∧ x.UID'.length < 256 ∧
+        x.Node'.length < 256 ∧ x.App'.length < 256 ∧ x.Val'.length ≤ 2 ^ 20 := fun h =>
+    hx (by unfold isWriteL; rcases h with h | h | h <;> simp [h])
+  unfold mstepL
+  split
+  · next h0 =>
+    unfold mcreateL; split
+    · exact hs
+    · obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hw (Or.inl h0)
+      exact setItemL_fit hs ⟨⟨h1, h2, h3, h4, h5⟩, h6⟩
+  split
+  · unfold mdeleteL; simp only
+    repeat' split
+    all_goals first | exact hs | exact fun e he => hs e (List.mem_filter.1 he).1
+  split
+  · next h2 =>
+    obtain ⟨h1, h2', h3, h4, h5, h6⟩ := hw (Or.inr (Or.inr h2))
+    unfold mupdateL; simp only
+    repeat' split
+    all_goals first
+      | exact hs
+      | (refine setItemL_fit hs (updObj_fit _ _ _ ?_ ⟨h1, h2', h3, h4, h5, h6⟩)
+         first
+           | exact hs _ (lookupL_mem _ _ (by assumption))
+           | exact hs _ (lookupL_mem _ _ (by simp_all))
+           | exact zObj_fit)
+  · exact hs
+
+theorem kstepL_fit {x : Input} {h : HSt} (hx : WriteFit x) (hh : HStFit h) : HStFit (kstepL x h).1 := by
+  unfold kstepL
+  split
+  · exact hh
+  · have hs := mstepL_fit hx hh.1
+    unfold advanceL; split
+    · exact ⟨hs, fun g hg => by
+        rcases List.mem_append.1 hg with hg | hg
+        · exact hh.2 g hg
+        · simp at hg; exact hg ▸ hs⟩
+    · exact ⟨hs, hh.2⟩
+
+theorem SSilent_fit {g0 : HSt} {c c' : GCfg} (h : SSilent g0 c c') (hc : CfgFit c) : CfgFit c' := by
+  cases h with
+  | pend _ hp =>
+    cases hp with
+    | apply i hi =>
+      exact ⟨kstepL_fit (hc.2 i hi) hc.1, fun x hx => hc.2 x (List.mem_of_mem_erase hx)⟩
+    | perm p hp => exact ⟨hc.1, fun x hx => hc.2 x (hp.subset hx)⟩
+  | foreign _ =>
+    refine ⟨⟨hc.1.1, fun g hg => ?_⟩, hc.2⟩
+    rcases List.mem_append.1 hg with hg | hg
+    · exact hc.1.2 g hg
+    · simp at hg; subst hg; exact hc.1.1
+
+theorem SReach_fit {g0 : HSt} {c c' : GCfg} (h : SReach g0 c c') (hc : CfgFit c) : CfgFit c' := by
+  induction h with
+  | refl => exact hc
+  | step hs _ ih => exact ih (SSilent_fit hs hc)
+
+theorem PStep_fit {g0 : HSt} {c c' : GCfg} {x : Input} {a : linkv.Ans Output}
+    (h : linkv.PStep (kSpec g0) c x a c') (hx : WriteFit x) (hc : CfgFit c) : CfgFit c' := by
+  cases h with
+  | ok => exact ⟨kstepL_fit hx hc.1, hc.2⟩
+  | errW => exact ⟨hc.1, fun y hy => by
+      rcases List.mem_cons.1 hy with rfl | hy
+      · exact hx
+      · exact hc.2 y hy⟩
+  | errR => exact hc
+  | obs => exact hc
+
+/-- The model's states whose configurations all fit. -/
+def SetFit (S : linkv.PSet HSt Input) : Prop := ∀ c, S c → CfgFit c
+
+/-- A history whose writes' fields all fit. -/
+def OpsFit (h : List (Op github_com.anishathalye.porcupine.OpV)) : Prop :=
+  ∀ op ∈ h, ∀ x a, decOp op.val = some (x, a) → WriteFit x
+
+theorem pMF_step_fit {g0 : HSt} {S S' : linkv.PSet HSt Input} {v : github_com.anishathalye.porcupine.OpV}
+    (hv : ∀ x a, decOp v = some (x, a) → WriteFit x) (hS : SetFit S)
+    (h : (pMF g0 decOp).step S v = some S') : SetFit S' := by
+  simp only [pMF] at h
+  rcases hd : decOp v with _ | ⟨x, a⟩ <;> rw [hd] at h
+  · simp at h
+  simp only [Option.bind_some, pSeqF] at h
+  split at h
+  · cases h
+    rintro c ⟨c₀, c₁, c₂, h0, hr, -, hp, hr'⟩
+    exact SReach_fit hr' (PStep_fit hp (hv x a hd) (SReach_fit hr (hS c₀ h0)))
+  · simp at h
+
+theorem histAtL_fit {hs : List GSt} (h : ∀ g ∈ hs, StoreFit g) (r : w64) : StoreFit (histAtL hs r) := by
+  unfold histAtL
+  rcases hl : (hs.take (uint.nat r)).getLast? with _ | g
+  · intro it hit; simp [zSt] at hit
+  · exact h g (List.mem_of_mem_take (List.mem_of_getLast? hl))
+
+theorem loop_items_fit {α O : Type} (P : O → Prop) (sel : O → Bool) (limit : Nat) :
+    ∀ (l : List (List α × O)) (s : ListModel.LState α O), (∀ ko ∈ l, P ko.2) → (∀ o ∈ s.items, P o) →
+      ∀ o ∈ (l.foldl (ListModel.lstep sel limit) s).items, P o
+  | [], s, _, hs => by simpa using hs
+  | ko :: l, s, hl, hs => by
+    simp only [List.foldl_cons]
+    refine loop_items_fit P sel limit l _ (fun k hk => hl k (List.mem_cons_of_mem _ hk)) ?_
+    unfold ListModel.lstep; dsimp only; split
+    · exact hs
+    · split
+      · intro o ho
+        rcases List.mem_cons.1 ho with rfl | ho
+        · exact hl ko (List.mem_cons_self ..)
+        · exact hs o ho
+      · exact hs
+
+/-- **A successful list of a store whose objects fit** answers objects that fit. -/
+theorem mlistL_fit {x : Input} {h : HSt} (hh : HStFit h) (he : (mlistL x h).Err' = W64 0) :
+    ∃ os : List Obj, (mlistL x h).Items' = encItemsL os ∧ ∀ o ∈ os, ObjFit o := by
+  have hO : otherL.Err' ≠ W64 0 := by simp [otherL, errOutL]
+  have hT : tooLargeL.Err' ≠ W64 0 := by simp [tooLargeL, errOutL]
+  unfold mlistL at he ⊢
+  split at he
+  · exact absurd he hO
+  next req _ =>
+  split at he
+  · exact absurd he hT
+  split at he
+  · exact absurd he hO
+  next prepared _ =>
+  simp only [*, ↓reduceIte]
+  generalize hg : listStL x h req = g
+  have hgf : StoreFit g := by
+    rw [← hg]; unfold listStL; split
+    · exact histAtL_fit hh.2 req
+    · exact hh.1
+  have hfit : ∀ o ∈ (listLoopL x g.items).items.reverse, ObjFit o := by
+    intro o ho
+    rw [List.mem_reverse] at ho
+    refine loop_items_fit ObjFit (selOkL x) (limitN x) (scopeL x g.items) ⟨[], none, false, 0⟩ ?_
+      (by simp) o ho
+    intro ko hko
+    unfold scopeL at hko
+    obtain ⟨⟨it, hit, rfl⟩, -⟩ := by simpa using hko
+    exact hgf it hit
+  rw [hg] at he
+  unfold listOutL at he ⊢
+  simp only at he ⊢
+  split at he <;> rename_i hm
+  · split at he <;> rename_i hk
+    · simp only [hm, hk, ↓reduceIte]; exact ⟨_, rfl, hfit⟩
+    · exact absurd he hO
+  · simp only [hm]; exact ⟨_, rfl, hfit⟩
+
+/-- **(K8-41) A successful list's items fit, by linearizability** (`lin_list_items`' route): in a history
+the model with foreign revisions linearizes, from a seeded store whose objects fit and with every write's
+fields fitting, a successful list answers objects that fit. -/
+theorem lin_list_fit {g0 : HSt} {h : List (Op github_com.anishathalye.porcupine.OpV)}
+    (hg0 : HStFit g0) (hops : OpsFit h) (hlin : Linearizable (pMF g0 decOp) h)
+    {op : Op github_com.anishathalye.porcupine.OpV} (hop : op ∈ h) {x : Input} {y : Output}
+    (hd : decOp op.val = some (x, .ok y)) (hk : x.Kind' = W64 4) (he : y.Err' = W64 0) :
+    ∃ os : List Obj, y.Items' = encItemsL os ∧ ∀ o ∈ os, ObjFit o := by
+  obtain ⟨π, -, hπ, hrun, -⟩ := hlin
+  have hinit : SetFit (pMF g0 decOp).init := fun c hc =>
+    SReach_fit hc ⟨hg0, fun _ hx => by cases hx⟩
+  obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hop
+  have hmem : op.val ∈ vals h π :=
+    List.mem_filterMap.2 ⟨i, (hπ i).2 ⟨hi, id⟩, by simp [List.getElem?_eq_getElem hi, hget]⟩
+  have hok : ∀ v ∈ vals h π, ∀ x a, decOp v = some (x, a) → WriteFit x := fun v hv => by
+    obtain ⟨j, -, hj⟩ := List.mem_filterMap.1 hv
+    rcases hj' : h[j]? with _ | o <;> rw [hj'] at hj
+    · simp at hj
+    · simp at hj; subst hj; exact hops o (List.mem_of_getElem? hj')
+  obtain ⟨S, hS, hsome⟩ := run_inv (pMF g0 decOp) SetFit
+    (fun v => ∀ x a, decOp v = some (x, a) → WriteFit x)
+    (fun _ v _ hs hv hst => pMF_step_fit hv hs hst) _ _ hinit hok hrun _ hmem
+  simp only [pMF, hd, Option.bind_some, pSeqF] at hsome
+  split at hsome
+  · next hex =>
+    obtain ⟨_, c₀, c₁, c₂, h0, hr, -, hp, -⟩ := hex
+    have hc₁ := SReach_fit hr (hS c₀ h0)
+    cases hp with
+    | ok ho =>
+      simp only [kstepL, hk, ↓reduceIte] at he ⊢
+      exact mlistL_fit hc₁.1 he
     | obs _ hobs _ => simp [hk] at hobs
   · simp at hsome
 
