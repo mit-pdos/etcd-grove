@@ -112,6 +112,8 @@ private theorem kv_lease_served_core (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E 
   ihave #HaLb := srvAuthLb_off s E ρ $$ Hreq
   ihave #HrdM : isServerReadM E.authOn s E γr $$ []
   · rw [Hoff, isServerReadM_false]; iexact Hrd
+  -- (pr-nocrash/etcd-22774) the logger's field, for `LeaseGrant`'s `s.Logger()`
+  ihave #HlgOk := srvLoggerOk_of_isServerRead s E γr $$ Hrd
   ihave #HreqM : isServerReqM E.authOn s E ρ $$ []
   · rw [Hoff, isServerReqM_false]; iexact Hreq
   -- (R9, the `lean` merge) the read view's witness, the model's tie (`E.Nx = kvNx γr false`)
@@ -221,8 +223,8 @@ private theorem kv_lease_served_core (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E 
       iintro !> ⟨HR, Ht⟩
       unfold client.etcdRunSlot
       icases HR with ⟨Hlt, Hst, Hlg, Hrr, Hrd⟩
-      iframe Hlt Hrd
-      iintro ⟨Hlt, Hrd⟩
+      iframe Hlt Hlg Hrd
+      iintro ⟨Hlt, Hlg, Hrd⟩
       iframe
     ihave #Hlms := client.etcd_leaseGrantMethodsOk pl ql s C.A lcid lmid E ρ γr il im iu
         (by rw [HCA]; rfl) Hoff hNx $$ []
@@ -302,8 +304,8 @@ private theorem kv_lease_served_core (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E 
       iintro !> ⟨HR, Ht⟩
       unfold client.etcdRunSlot
       icases HR with ⟨Hlt, Hst, Hlg, Hrr, Hrd⟩
-      iframe Hlt Hrd
-      iintro ⟨Hlt, Hrd⟩
+      iframe Hlt Hlg Hrd
+      iintro ⟨Hlt, Hlg, Hrd⟩
       iframe
     ihave #Hlms := client.etcd_leaseGrantLiveMethodsOk pl ql s C.A lcid lmid E ρ γr il im iu
         (by rw [HCA]; rfl) Hoff hNx $$ []

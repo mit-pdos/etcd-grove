@@ -116,6 +116,7 @@ theorem etcd_authenticateHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqName
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Htr := ctxTraceIs_none_of_runCtx ci $$ Hrc
   ihave #Hin : v3rpc.authInnerOk s go!"Authenticate" (GoInterface.ok ci) r
       iprop(structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ m.2 ∗
         srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD)
@@ -518,36 +519,45 @@ theorem etcd_lease_auth_served_on (addr : GoString) (ql pl s : Loc) (A : v3rpc.K
   have hNx' : E.Nx = srvApi.kvNx ρ.rd E.authOn := by rw [hρ, hon]; exact hNx
   ihave #Hauth := srvAuthAt_of_viewsM true s E ρ γr $$ [Hsrv Hsrd]
   · iframe #
-  -- the lessor contracts with auth on, at the KV handlers' slot without its `lgMu` reader
-  have hS : ⊢ iprop(□ (etcdKVSlot (GF := GF) s E γr -∗ srvLeadTimeReader s ∗ E.RD ∗
-      (srvLeadTimeReader s ∗ E.RD -∗ etcdKVSlot s E γr))) := by
+  -- the lessor contracts with auth on, at the KV handlers' slot with its `lgMu` reader (pr-nocrash/
+  -- etcd-22774: `LeaseGrant` and `LeaseRevoke` call `s.Logger()`), the grant's lent beside the slot,
+  -- the revocation's in the quota check's readers
+  ihave #HlgOk := srvLoggerOk_of_isServerReadM true s E γr $$ Hsrd
+  have hSG : ⊢ iprop(□ (iprop(etcdKVSlot (GF := GF) s E γr ∗ srvLgReader s) -∗ srvLeadTimeReader s ∗
+      srvLgReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD -∗
+        iprop(etcdKVSlot s E γr ∗ srvLgReader s)))) := by
     unfold etcdKVSlot
-    iintro !> ⟨Hlt, Hm, Hrr, Hrd⟩
-    iframe Hlt Hrd
-    iintro ⟨Hlt, Hrd⟩
+    iintro !> ⟨⟨Hlt, Hm, Hrr, Hrd⟩, Hlg⟩
+    iframe Hlt Hlg Hrd
+    iintro ⟨Hlt, Hlg, Hrd⟩
     iframe
-  have hG := v3rpc.lessorGrantOkLiveM_server (GF := GF) s E ρ (etcdKVSlot s E γr)
+  have hSR : ⊢ iprop(□ (iprop(etcdKVSlot (GF := GF) s E γr ∗ v3rpc.quotaRd s) -∗ srvLeadTimeReader s ∗
+      srvLgReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD -∗
+        iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s)))) := by
+    unfold etcdKVSlot v3rpc.quotaRd
+    iintro !> ⟨⟨Hlt, Hm, Hrr, Hrd⟩, Hlg, Hbm⟩
+    iframe Hlt Hlg Hrd
+    iintro ⟨Hlt, Hlg, Hrd⟩
+    iframe
+  have hG := v3rpc.lessorGrantOkLiveM_server (GF := GF) s E ρ iprop(etcdKVSlot s E γr ∗ srvLgReader s)
     (fun m => m.2 = W64 0) (fun _ h _ => h) hlg
-  have hR := v3rpc.lessorRevokeOkM_server (GF := GF) s E ρ (etcdKVSlot s E γr) hlm
+  have hR := v3rpc.lessorRevokeOkM_server (GF := GF) s E ρ iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s) hlm
   ihave #HG := hG $$ []
   · rw [hon]; iframe #
-    iapply hS
+    iapply hSG
   ihave #HR := hR $$ []
   · rw [hon]; iframe #
-    iapply hS
+    iapply hSR
   -- the handlers, through the quota wrapper, at the run's lent form
-  ihave #Hg := etcdLeaseGrantHandlerOkMd pl s A lcid lmid E ρ hNx' (etcdKVSlot s E γr) $$ []
+  ihave #Hg' := etcdLeaseGrantHandlerOkMd pl s A lcid lmid E ρ hNx' iprop(etcdKVSlot s E γr ∗ srvLgReader s) $$ []
   · iframe #
-  ihave #Hr := etcdLeaseRevokeHandlerOkMd pl s A lcid lmid E ρ hNx' (etcdKVSlot s E γr) $$ []
+  ihave #Hr' := etcdLeaseRevokeHandlerOkMd pl s A lcid lmid E ρ hNx' iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s) $$ []
   · iframe #
-  ihave #Hg' := v3rpc.grpcHandlerOwnOkMd_frame _ _ (srvLgReader s)
-    (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) $$ Hg
   ihave #Hqg := v3rpc.quotaLease_grantHandlerOkMd_of v3rpc.quotaLeaseServer.wp_LeaseGrant
     (etcdLeaseGrantSpecOn (srvTLSId s) E ρ (mvcc.api.mvccLeases E.γ)) ql s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #pl⟩
     (etcdKVSlot s E γr) $$ [Hg']
   · iframe #
-  ihave #Hr' := grpcHandlerOkMd_frame _ _ (v3rpc.quotaRd s) (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) $$ Hr
   ihave #Hqr := v3rpc.quotaLease_revokeHandlerOkMd (etcdLeaseRevokeSpecOn (srvTLSId s) E ρ) ql s
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer.ty, #pl⟩
     iprop(etcdKVSlot s E γr ∗ v3rpc.quotaRd s) $$ [Hq Hr']

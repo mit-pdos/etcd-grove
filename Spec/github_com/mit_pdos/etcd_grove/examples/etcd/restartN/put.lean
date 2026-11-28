@@ -5,7 +5,9 @@ after the call. Lean-first (no Rocq counterpart).
 
 **The triple:** at a started member's request view (`isServerReq`, auth off) and the revocation's
 built part (`srvRevokeBuilt`, from which the call borrows its `leadTimeMu` slot and `E.RD` at level 2
-of the thread token, and gives them back), under `restart3`'s KV invariant (`r3Inv`), with the
+of the thread token, and gives them back; pr-nocrash/etcd-22774: with the server's logger field,
+`srvLoggerOk`, and a reader slot of `s.lgMu` borrowed from the revocation's `raftPool` at level 1, for
+`Put`'s `s.Logger()`), under `restart3`'s KV invariant (`r3Inv`), with the
 driver's half of the put counter at `i < NPuts`: the thread token back, and `nil` with the counter's
 half at `i + 1` (the put fired: the range holds the first `i + 1` pairs), or an error.
 -/
@@ -40,7 +42,7 @@ abbrev put.spec : Prop :=
     [ReceiptBoundLe GF (2 ^ 48)],
   i < r3NPuts → E.authOn = false → srvLevels (GF := GF) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restartN ∗
-      isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ threadTok ∗
+      isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ srvLoggerOk s ∗ threadTok ∗
       r3Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half i }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restartN.put))
       (Val #s)) (Val #(W64 (i : Int))))

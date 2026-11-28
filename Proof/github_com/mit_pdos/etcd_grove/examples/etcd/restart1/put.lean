@@ -9,6 +9,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.put
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Put
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.CtxLaws
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.Requests
 public import Perennial.Spec.context.Background
 public import Spec.context.WithTimeoutBackground
@@ -43,6 +44,23 @@ theorem threadTok_lend2 (HT : 3 ≤ threadBound GF) :
   icases (threadTokFrom_succ (GF := GF) 2 (by omega)).1 $$ H with ⟨H2, H⟩
   iframe H2
   iintro H2
+  iapply (threadTok_level0 (GF := GF)).2
+  iframe H0
+  iapply (threadTokFrom_succ (GF := GF) 1 (by omega)).2
+  iframe H1
+  iapply (threadTokFrom_succ (GF := GF) 2 (by omega)).2
+  iframe
+
+/-- (pr-nocrash/etcd-22774) **A thread token lends its levels 1 and 2** (`raftPool`'s loan level and
+the revocation's inner pool's). -/
+theorem threadTok_lend12 (HT : 3 ≤ threadBound GF) :
+    threadTok (GF := GF) ⊢ levelTok 1 ∗ levelTok 2 ∗ (levelTok 1 -∗ levelTok 2 -∗ threadTok) := by
+  iintro H
+  icases (threadTok_level0 (GF := GF)).1 $$ H with ⟨H0, H⟩
+  icases (threadTokFrom_succ (GF := GF) 1 (by omega)).1 $$ H with ⟨H1, H⟩
+  icases (threadTokFrom_succ (GF := GF) 2 (by omega)).1 $$ H with ⟨H2, H⟩
+  iframe H1 H2
+  iintro H1 H2
   iapply (threadTok_level0 (GF := GF)).2
   iframe H0
   iapply (threadTokFrom_succ (GF := GF) 1 (by omega)).2
@@ -100,7 +118,7 @@ theorem put.wp_proof
     put.spec (GF := GF) (hG := hG) := by
   intro s E ρ γc i RcB hi hE hlv
   have hrb := ReceiptBoundLe.le (GF := GF) (2 ^ 48)
-  wp_start as ⟨#Hreq, #Hb, Htok, #Hinv, Hd⟩
+  wp_start as ⟨#Hreq, #Hb, #HlgOk, Htok, #Hinv, Hd⟩
   have hi256 : i < 256 := by simp only [r1NPuts] at hi; omega
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
@@ -120,7 +138,7 @@ theorem put.wp_proof
   (try wp_auto)
   -- `key(i)`, `value(i)`
   wp_apply (wp_key i hi256) as %ks Hks
-  wp_apply (lc := 1) (wp_value i hi256) as %vs Hvs
+  wp_apply (lc := 2) (wp_value i hi256) as %vs Hvs
   imod ownSlice_persist _ _ _ $$ Hks with #Hks
   imod ownSlice_persist _ _ _ $$ Hvs with #Hvs
   ihave %Hkl := ownSlice_len _ _ _ $$ Hks
@@ -145,10 +163,17 @@ theorem put.wp_proof
     rfl
   -- the call's `leadTimeMu` slot and `E.RD`, borrowed at level 2
   have h3 : 3 ≤ threadBound GF := by unfold srvLevels at hlv; unfold srvLevelK srvRevokeK at hlv; omega
-  icases threadTok_lend2 h3 $$ Htok with ⟨H2, Hback⟩
+  icases threadTok_lend12 h3 $$ Htok with ⟨H1, H2, Hback⟩
   imod srvRevokeBuilt_innerBorrow s E ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc1 H2]
     with ⟨⟨Hlt, HRD⟩, Hloan⟩
   · iframe Hlc1 H2; iexact Hb
+  -- (pr-nocrash/etcd-22774) a reader slot of `s.lgMu` for `Put`'s `s.Logger()`, from the
+  -- revocation's `raftPool` at level 1; and the context carries no trace
+  ihave #HrP := srvRevokeBuilt_raftPool s E $$ Hb
+  imod raftPool_borrowL (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc2 HrP H1]
+    with ⟨Hlgr, HloanR⟩
+  · iframe Hlc2 H1; iexact HrP
+  ihave #Htr := traceutil.ctxTraceIs_bgFrom' ctx $$ [$Pctx $Hfrom]
   -- the put's update (`r1PutAu`), carrying the driver's half of the counter
   ihave Hau := r1PutAu ρ.kv γc i hi $$ [Hd]
   · iframe Hd; iexact Hinv
@@ -158,11 +183,11 @@ theorem put.wp_proof
   ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; cases h
   wp_apply (wp_Put s E ρ ctx cd none «$a1_ptr» (r1PutOp i)
-      (fun _ => monoNatAuthOwn γc (1 : Qp).half (i + 1)) []) $$ [Hlt HRD Hau]
-    as %resp %err ⟨Hlt, HRD, Hout⟩
+      (fun _ => monoNatAuthOwn γc (1 : Qp).half (i + 1)) []) $$ [Hlt HRD Hau Hlgr]
+    as %resp %err ⟨Hlt, Hlgr, HRD, Hout⟩
   · rw [hE]
     simp only [isServerReqM_false, putPermitM]
-    iframe Hlt HRD
+    iframe Hlt HRD Hlgr
     iframe #
     isplitr
     · iunfold idCred; ipureintro; exact hrb
@@ -171,7 +196,9 @@ theorem put.wp_proof
     iexact Hau
   imod srvRevokeInnerLoan_giveBack s E ⊤ (fun _ _ => CoPset.mem_full) $$ [Hloan Hlt HRD] with H2
   · iframe
-  ihave Htok := Hback $$ H2
+  imod raftLoanL_giveBack (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [HloanR Hlgr] with H1
+  · iframe
+  ihave Htok := Hback $$ H1 H2
   (try wp_auto)
   -- `cancel()`
   wp_apply Hcancel

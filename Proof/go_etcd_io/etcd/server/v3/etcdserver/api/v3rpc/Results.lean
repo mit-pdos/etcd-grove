@@ -64,6 +64,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.QuotaLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerLeaseRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerLeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerLeaseRevoke
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.TraceCtx
 
 @[expose] public section
 
@@ -1037,6 +1038,7 @@ theorem etcd_userAddHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (a
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Htr := v3rpc.ctxTraceIs_none_of_runCtx ci $$ Hrc
   iapply (userAdd_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa ast r m.name m.pw [] o false []) $$
     [Hpw Hhpw Hlt Hrd Hid]
   · unfold adminPreOn
@@ -1087,6 +1089,7 @@ theorem etcd_roleAddHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) :
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Htr := v3rpc.ctxTraceIs_none_of_runCtx ci $$ Hrc
   iapply (roleAdd_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m []) $$ [Hlt Hrd Hid]
   · unfold adminPreOn
     simp only [apply.authRoleAddIs, auth.roleAddReqIs, pbAuthRoleAddRequest]
@@ -1137,6 +1140,7 @@ theorem etcd_userGrantRoleHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Htr := v3rpc.ctxTraceIs_none_of_runCtx ci $$ Hrc
   iapply (userGrantRole_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.1 m.2 []) $$ [Hlt Hrd Hid]
   · unfold adminPreOn
     simp only [apply.authUserGrantRoleIs, pbAuthUserGrantRoleRequest]
@@ -1187,6 +1191,7 @@ theorem etcd_roleGrantPermissionHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : 
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Htr := v3rpc.ctxTraceIs_none_of_runCtx ci $$ Hrc
   iapply (roleGrantPermission_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r m.1 (some m.2) []) $$ [Hlt Hrd Hid]
   · unfold adminPreOn
     simp only [apply.authRoleGrantPermissionIs, pbAuthRoleGrantPermissionRequest]
@@ -1238,6 +1243,7 @@ theorem etcd_authEnableHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrc
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrc
+  ihave #Htr := v3rpc.ctxTraceIs_none_of_runCtx ci $$ Hrc
   iapply (authEnable_end_to_end_on p s E ρ ci (auth.mdTokenOf md) cd Qa r []) $$ [Hlt Hrd Hid]
   · unfold adminPreOn
     iframe; iframe #
@@ -2203,7 +2209,8 @@ theorem lessorGrantOkLM_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S 
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       lease.srvInv on s E .mono ∗
       isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
-      □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
+      srvLoggerOk s ∗
+      □ (S -∗ srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD -∗ S)) ⊢
       lessorGrantOkLM E.authOn s E ρ S :=
   lessorGrantOkLM_of_server EtcdServer.wp_LeaseGrant s E ρ S h hlm on
 
@@ -2216,7 +2223,8 @@ theorem lessorGrantOkLiveM_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) 
     (h : srvGrantsLeases E ρ) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
-      □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
+      srvLoggerOk s ∗
+      □ (S -∗ srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD -∗ S)) ⊢
       lessorGrantOkGM E.authOn s E ρ S (grantLiveG E) R :=
   lessorGrantOkLive_of_server EtcdServer.wp_LeaseGrant s E ρ S h R hR
 
@@ -2226,7 +2234,8 @@ theorem lessorRevokeOkM_server (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S 
     (h : srvRevokesLeases E ρ) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
-      □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
+      srvLoggerOk s ∗
+      □ (S -∗ srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD -∗ S)) ⊢
       lessorRevokeOkM E.authOn s E ρ S :=
   lessorRevokeOk_of_server EtcdServer.wp_LeaseRevoke s E ρ S h
 

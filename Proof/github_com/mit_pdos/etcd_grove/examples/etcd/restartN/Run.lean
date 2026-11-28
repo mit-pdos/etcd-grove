@@ -139,13 +139,14 @@ theorem member0_of (hRS : mvcc.api.mvccReaders_split.law (GF := GF)) (lg : Loc) 
     (z : Loc × Loc) (x : GMember × MemberG GF) :
     memberStarted (GF := GF) lg γn z x -∗ threadTok -∗
       threadTok ∗ ∃ (Ea : apply.AEnv GF) (γw : GName), ⌜Ea.authOn = false⌝ ∗
-        isServerReq z.1 Ea { x.2.ρ with wait := γw } ∗ srvRevokeBuilt z.1 Ea := by
+        isServerReq z.1 Ea { x.2.ρ with wait := γw } ∗ srvRevokeBuilt z.1 Ea ∗ srvLoggerOk z.1 := by
   iintro Hst Htok
   iunfold memberStarted at Hst
   icases Hst with ⟨Hup, -, -⟩
   ihave Hup := Hup $$ Htok
   icases etcd_restart1.memberUp_splitStop hRS _ _ _ _ _ _ .none $$ Hup with
-    ⟨%Ea, %γw, %dd, %HE, #Hreq, -, #Hrvb, Hgo, -, -⟩
+    ⟨%Ea, %γw, %dd, %HE, #Hreq, #Hrd, #Hrvb, Hgo, -, -⟩
+  ihave #HlgOk := srvLoggerOk_of_isServerRead z.1 Ea x.2.ρ.rd $$ Hrd
   iunfold srvGoRes at Hgo
   icases Hgo with ⟨-, Htok⟩
   iframe Htok
@@ -242,7 +243,7 @@ theorem wp_put' (wp_put : put.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.A
     (ρ : ReqNames) (γc : GName) (j : w64) (h0 : 0 ≤ sint.Z j) (hj : sint.Z j < r3NPuts)
     [ReceiptBoundLe GF (2 ^ 48)] (hE : E.authOn = false) (hlv : srvLevels (GF := GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restartN ∗
-        isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ threadTok ∗
+        isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ srvLoggerOk s ∗ threadTok ∗
         r3Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half (sint.nat j) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restartN.put))
         (Val #s)) (Val #j))
@@ -436,7 +437,7 @@ theorem Run.wp_proof
   icases (BigSepL.bigSepL_delete hp1).1 $$ Hrest with ⟨H1, Hrest⟩
   ihave H1 := H1 $$ %(by omega : k - 1 ≠ 0)
   -- member `0`'s request view, and the KV invariant at its names
-  icases member0_of hRS lg γn p0.1 p0.2 $$ H0 Htok with ⟨Htok, %Ea₀, %γw₀, %HEa₀, #Hreq₀, #Hrvb₀⟩
+  icases member0_of hRS lg γn p0.1 p0.2 $$ H0 Htok with ⟨Htok, %Ea₀, %γw₀, %HEa₀, #Hreq₀, #Hrvb₀, #HlgOk₀⟩
   have hgok0 := hgok p0.2.2 (List.of_mem_zip (List.mem_of_getElem? hx0)).2
   ihave #Hinv₀ : r3Inv p0.2.2.ρ.rd.kv γc $$ []
   · rw [r3Inv_st p0.2.2.ρ.rd.kv γk hgok0.2.1 γc]; iexact Hinv

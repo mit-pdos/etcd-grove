@@ -462,6 +462,80 @@ pointer-typed dynamic value directly in the interface's data word
 def rawStreamKey (si : GoInterfaceOk) : Prop :=
   ∃ (t' : go.GoType) (ls : Loc), si = interface.mk (go.GoType.PointerType t') #ls
 
+/-- **The run context holds nothing at etcd's keys, in the chain form** (persistent; TRUSTED, a part
+of grpc's raw stream end `srvRawStreamIs`; pr-nocrash/etcd-22774, 2026-11-28): `context.value(ci, k)`
+(Perennial's chain, `ctxValue`) is `nil` at every key `k` of a named type of etcd's packages
+(`etcdPkgPrefix`), the chain form of `grpcRunCtx`'s first part, which `WithCancel` carries to a child
+(`ctxValueFrom`; etcd's stream interceptor's `cancellableContext`). The same claim as `grpcRunCtx`'s
+(grpc's run context is a chain of `*valueCtx` links of grpc, otel and the transport over the
+transport's `WithCancel`/`WithTimeout` of `Background()`, `TestRunCtxChain`; etcd's configuration adds
+no interceptor or stats handler that stores values at etcd's keys), in the form a child keeps: what
+`traceutil.EnsureTrace` reads of a stream handler's context (`TraceKey{}`, since etcd-io/etcd#22774
+`LeaseRenew` traces its request). -/
+def grpcEtcdKeysC (ci : GoInterfaceOk) : IProp GF :=
+  iprop(□ ∀ (n : GoString) (x : val), ⌜etcdPkgPrefix <+: n⌝ -∗
+    _root_.Perennial.context.ctxValue ci (interface.mkOk (go.GoType.Named n []) x : GoInterface)
+      (· = GoInterface.nil))
+
+instance grpcEtcdKeysC_persistent (ci : GoInterfaceOk) : Persistent (grpcEtcdKeysC (GF := GF) ci) := by
+  unfold grpcEtcdKeysC; infer_instance
+
+/-- **The context `ci` holds nothing at etcd's keys** (persistent; pr-nocrash/etcd-22774): `ci.Value(k)`
+returns `nil` at every key `k` of a named type of etcd's packages (`grpcRunCtx`'s first part, in
+`context.valueAt`'s form), from the chain form a stream handler's context has (`srvRawStreamIsW`,
+`srvStreamIs`: `grpcEtcdKeys_of_C`). -/
+def grpcEtcdKeys (ci : GoInterfaceOk) : IProp GF :=
+  iprop(□ ∀ (n : GoString) (x : val), ⌜etcdPkgPrefix <+: n⌝ -∗
+    context.valueAt ci (interface.mkOk (go.GoType.Named n []) x : GoInterface) (· = GoInterface.nil))
+
+instance grpcEtcdKeys_persistent (ci : GoInterfaceOk) : Persistent (grpcEtcdKeys (GF := GF) ci) := by
+  unfold grpcEtcdKeys; infer_instance
+
+/-- The chain form gives the `Value` form. -/
+theorem grpcEtcdKeys_of_C (ci : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ∗ grpcEtcdKeysC ci ⊢ grpcEtcdKeys ci := by
+  iintro ⟨#Hpkg, #H⟩
+  iunfold grpcEtcdKeysC at H
+  unfold grpcEtcdKeys
+  iintro !> %n %x %hn
+  iapply context.valueAt_of_ctxValue
+  iframe #
+  iapply H
+  ipureintro; exact hn
+
+/-- `WithCancel` and the deadline constructors carry the chain form (`ctxValueFrom`; a named type is
+not `*int`). -/
+theorem grpcEtcdKeysC_from (parent child : GoInterfaceOk) :
+    _root_.Perennial.context.ctxValueFrom (GF := GF) parent child ∗ grpcEtcdKeysC parent ⊢
+      grpcEtcdKeysC child := by
+  iintro ⟨#Hf, #H⟩
+  iunfold grpcEtcdKeysC at H
+  unfold grpcEtcdKeysC
+  iintro !> %n %x %hn
+  unfold _root_.Perennial.context.ctxValueFrom
+  iapply Hf
+  · ipureintro
+    intro ki h
+    simp only [interface.mkOk, GoInterface.ok.injEq] at h
+    subst h
+    simp
+  iapply H
+  ipureintro; exact hn
+
+/-- A context of a type `context.value()` does not special-case: the `Value` form gives the chain
+form (`ctxValue_other`). -/
+theorem grpcEtcdKeysC_raw (ci : GoInterfaceOk)
+    (hty : ci.ty ∉ _root_.Perennial.context.valueSpecialTypes) :
+    grpcEtcdKeys (GF := GF) ci ⊢ grpcEtcdKeysC ci := by
+  iintro #H
+  iunfold grpcEtcdKeys at H
+  unfold grpcEtcdKeysC
+  iintro !> %n %x %hn
+  ihave #Hv := H $$ %n %x %hn
+  unfold context.valueAt
+  iapply _root_.Perennial.context.ctxValue_other ci _ _ hty
+  iexact Hv
+
 /-- **The server end of a stream, raw** (persistent): grpc's `ServerStream` `st` the runtime
 passes to a stream handler. `RecvMsg(&out)` into an owned message (`Req.own out`) decodes the next
 request into it (`Req.recv out m`, owned) with the client's content `Up i m` for its position `i`
@@ -500,7 +574,10 @@ standard library, stored only by `httptrace.WithClientTrace`, by `net`'s tests, 
 `Dialer.DialContext` on a context it derives internally (go1.27.3 `net/dial.go:539`, never the
 caller's), which neither grpc's server, otelgrpc's stats handler nor etcd's interceptors call; the run context's
 chain holds only grpc's, otel's and the transport's links (`TestRunCtxChain`). (k8s 7f-4, Addendum
-T-k) `ci`'s causes are context errors (`v3rpc.ctxCauseOk ci`, a part of `grpcRunCtx ci`). -/
+T-k) `ci`'s causes are context errors (`v3rpc.ctxCauseOk ci`, a part of `grpcRunCtx ci`).
+(pr-nocrash/etcd-22774, 2026-11-28) `ci` holds nothing at etcd's keys in the chain form too
+(`grpcEtcdKeysC ci`: `grpcRunCtx`'s first part, which a `WithCancel` child keeps), for the same
+reason: the chain's links are grpc's, otel's and the transport's (`TestRunCtxChain`). -/
 def srvRawStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) : IProp GF :=
@@ -525,7 +602,7 @@ def srvRawStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
     context.isContext ci cd ∗ grpcRunCtx ci ∗ context.libCtxOkC ci ∗ trace.spanCtxOkC ci ∗
-    http.netCtxOkC ci)
+    http.netCtxOkC ci ∗ grpcEtcdKeysC ci)
 
 instance srvRawStreamIs_persistent (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
@@ -568,7 +645,7 @@ def srvRawStreamIsW (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg G
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
     srvCtxWeak ci cd ∗ context.libCtxOk ci ∗ trace.spanCtxOk ci ∗ http.netCtxOkC ci ∗
-    v3rpc.ctxCauseOk ci)
+    v3rpc.ctxCauseOk ci ∗ grpcEtcdKeysC ci)
 
 instance srvRawStreamIsW_persistent (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
@@ -585,7 +662,7 @@ theorem srvRawStreamIsW_of_raw (st : GoInterface) (γ : StreamNames) (Req Rep : 
     srvRawStreamIs st γ Req Rep Up Dn ci cd ⊢ srvRawStreamIsW st γ Req Rep Up Dn ci cd := by
   iintro #H
   iunfold srvRawStreamIs at H
-  icases H with ⟨%si, %Hst, -, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, -, -, #Hnet⟩
+  icases H with ⟨%si, %Hst, -, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, -, -, #Hnet, #HkC⟩
   ihave #Hw := srvCtxWeak_of_isContext ci cd $$ Hctx
   ihave #Hl := libCtxOk_of_runCtx ci $$ Hrc
   ihave #Hs := spanCtxOk_of_runCtx ci $$ Hrc
@@ -634,7 +711,7 @@ def srvStreamIs (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     □ ({{ True }} (App (Val #(methods si.ty go!"Context" si.v)) (Val #()))
       {{ RET #(GoInterface.ok ci); True }}) ∗
     srvCtxWeak ci cd ∗ context.libCtxOk ci ∗ trace.spanCtxOk ci ∗ http.netCtxOkC ci ∗
-    v3rpc.ctxCauseOk ci)
+    v3rpc.ctxCauseOk ci ∗ grpcEtcdKeysC ci)
 
 instance srvStreamIs_persistent (st : GoInterface) (γ : StreamNames) (Req Rep : StreamMsg GF)
     (Up : Nat → Req.M → IProp GF) (Dn : Nat → Rep.M → IProp GF) (ci : GoInterfaceOk)
@@ -774,7 +851,7 @@ theorem srvStreamIs_of_raw {Req Rep : StreamMsg GF} (V W : Type) [ZeroVal V]
       (google_golang_org.grpc.GenericServerStream.ty Req.ty Rep.ty)) #p) γ Req Rep Up Dn ci cd := by
   iintro ⟨#Hf, #Hraw, #Hown⟩
   iunfold srvRawStreamIsW at Hraw
-  icases Hraw with ⟨%si, %Hst, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, #Hrs, #Hnet, #Hcause⟩
+  icases Hraw with ⟨%si, %Hst, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, #Hrs, #Hnet, #Hcause, #Hek⟩
   subst Hst
   unfold srvStreamIs
   iexists _

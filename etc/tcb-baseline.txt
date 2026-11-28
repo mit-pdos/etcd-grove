@@ -87,6 +87,7 @@ axiom cmp.Diff.wp_proof_eventRefs
 axiom contention.NewTimeoutDetector.wp_proof
 axiom context.WithCancelValCtx.wp_proof
 axiom context.WithValue.wp_proof
+axiom context.WithValue.wp_proofWeak
 axiom context.madeCancelCtx_of_isCancelCtx
 axiom conversion.EnforcePtr.wp_proof
 axiom corev1.Node.DeepCopyObject.wp_proof
@@ -348,6 +349,10 @@ axiom strings.SplitN.wp_proof
 axiom strings.ToLower.wp_proof
 axiom time.Time.Format.wp_proofBroken
 axiom trace.Trace.LogIfLong.wp_proof
+axiom trace.WithTimestamp.wp_proof
+axiom trace.otelSpan_methods
+axiom trace.otelSpan_noopSpan
+axiom trace.otelSpan_tp
 axiom traceutil.Tracer.Start.wp_proof
 axiom tracing.Span.AddEvent.wp_proof
 axiom tracing.Span.End.wp_proof

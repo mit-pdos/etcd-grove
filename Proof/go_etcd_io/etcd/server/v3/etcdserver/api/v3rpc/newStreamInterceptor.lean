@@ -92,6 +92,32 @@ theorem v3rpc.streamKeysOk_delete (m : GMap GoInterface Unit) (k : GoInterface) 
   BigSepM.bigSepM_subseteq (Φ := fun k' (_ : Unit) => v3rpc.streamKeyOk (GF := GF) k')
     Iris.Std.LawfulPartialMap.delete_subset_self
 
+/-- (pr-nocrash/etcd-22774) **etcd's stream wrapper holds nothing at etcd's keys**, in the chain form:
+from `ci`'s (`srvRawStreamIs`'s `grpcEtcdKeysC ci`) through the `WithCancel` child `c` and the
+wrapper's promoted `Value` (`v3rpc.valueAt_cc`), as `v3rpc.wrapperNetCtx`. -/
+theorem v3rpc.wrapperEtcdKeys (l : Loc) (c ci : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      (v3rpc.ccField l ↦□ (GoInterface.ok c) : IProp GF) ∗
+      _root_.Perennial.context.ctxValueFrom ci c ∗ grpcEtcdKeysC ci ⊢
+      grpcEtcdKeysC (v3rpc.ccCtx l) := by
+  iintro ⟨#Hpkg, #Hf, #Hfrom, #Hk⟩
+  ihave #Hc := grpcEtcdKeysC_from ci c $$ [$Hfrom $Hk]
+  ihave #Hw := grpcEtcdKeys_of_C c $$ [$Hpkg $Hc]
+  iapply grpcEtcdKeysC_raw
+  · simp only [v3rpc.ccCtx, _root_.Perennial.context.valueSpecialTypes, List.mem_cons,
+      List.not_mem_nil, or_false, not_or]
+    unfold go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.cancellableContext.ty
+      _root_.Perennial.context.valueCtx.ty _root_.Perennial.context.cancelCtx.ty
+      _root_.Perennial.context.withoutCancelCtx.ty _root_.Perennial.context.timerCtx.ty
+      _root_.Perennial.context.backgroundCtx.ty _root_.Perennial.context.todoCtx.ty
+    simp
+  iunfold grpcEtcdKeys at Hw
+  unfold grpcEtcdKeys
+  iintro !> %n %x %hn
+  ihave #Hv := Hw $$ %n %x %hn
+  iapply v3rpc.valueAt_cc
+  iframe #
+
 /-- **The wrapper `serverStreamWithCtx{ctx: l, ServerStream: ss}` is a server end with a weak
 context** (`srvRawStreamIsW`): its promoted `RecvMsg`/`SendMsg` are `ss`'s, its `Context()` returns
 the `*cancellableContext` `l`, a weak context (`v3rpc.srvCtxWeak_cc`) whose library values and span
@@ -121,7 +147,7 @@ theorem v3rpc.wrapper_rawW
   iunfold v3rpc.ccHandle at Hcc'
   icases Hcc' with ⟨%c0, %γ0, %cancel, %e, %γp, %Hc1, -, #Hfield, -⟩
   iunfold srvRawStreamIs at Hss
-  icases Hss with ⟨%si', %Hsi, -, #HRecv, #HSend, -, -, #Hrc, #HlibC, #HspC, #HnetC⟩
+  icases Hss with ⟨%si', %Hsi, -, #HRecv, #HSend, -, -, #Hrc, #HlibC, #HspC, #HnetC, #HekC⟩
   ihave #Hcause := v3rpc.ctxCauseOk_cancellable l c ci cd' $$ [Hcc Hcf]
   · iframe #
     iapply ctxCauseOk_of_runCtx; iexact Hrc
@@ -129,6 +155,8 @@ theorem v3rpc.wrapper_rawW
   ihave ⟨#Hlib, #Hspan⟩ := v3rpc.wrapperLibCtx l _ ci $$ [Hfield Hvf HlibC HspC]
   · iframe #
   ihave #Hnet := v3rpc.wrapperNetCtx l _ ci $$ [Hfield Hvf HnetC]
+  · iframe #
+  ihave #Hek := v3rpc.wrapperEtcdKeys l _ ci $$ [Hfield Hvf HekC]
   · iframe #
   iunfold srvRawStreamIsW
   iexists _
@@ -262,7 +290,7 @@ theorem v3rpc.newStreamInterceptor.wp_proof
   wp_auto
   ihave #Hss' := Hss
   iunfold srvRawStreamIs at Hss'
-  icases Hss' with ⟨%si, %Hsi, %Hkey, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, #HlibC, #HspC, #HnetC⟩
+  icases Hss' with ⟨%si, %Hsi, %Hkey, #HRecv, #HSend, #HCtx, #Hctx, #Hrc, #HlibC, #HspC, #HnetC, -⟩
   subst Hsi
   ihave #HssW := srvRawStreamIsW_of_raw _ γ _ _ Up Dn ci cd $$ Hss
   wp_auto

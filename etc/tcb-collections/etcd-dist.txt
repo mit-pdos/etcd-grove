@@ -152,7 +152,10 @@ axiom storage.NewBackendQuota.wp_proof
 axiom storage.OpenBackend.wp_proof
 axiom strings.SplitN.wp_proof
 axiom strings.ToLower.wp_proof
-axiom traceutil.Tracer.Start.wp_proof
+axiom trace.WithTimestamp.wp_proof
+axiom trace.otelSpan_methods
+axiom trace.otelSpan_noopSpan
+axiom trace.otelSpan_tp
 axiom txn.WarnOfExpensiveRequest.wp_proof
 axiom txn.WarnOfFailedRequest.wp_proof
 axiom types.NewURLs.wp_proof

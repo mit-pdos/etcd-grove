@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKV
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseGrant
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.TraceCtx
 
 @[expose] public section
 
@@ -50,20 +51,22 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
     (R : w64 × w64 → Prop) (hR : ∀ m, R m → ρ.rd.kv.lm = .revocable → m.2 = W64 0) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
-      □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
+      srvLoggerOk s ∗
+      □ (S -∗ srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD -∗ S)) ⊢
       lessorGrantOkGM E.authOn s E ρ S (grantLiveG E) R := by
-  iintro ⟨#Hpkg, #Hq, #Hau, #Hcred, #HS⟩
+  iintro ⟨#Hpkg, #Hq, #Hau, #Hcred, #HlgOk, #HS⟩
   unfold lessorGrantOkGM
   iintro %ci %tok %cd %r %m %Q %n !> %Φ ⟨HSr, #Hn, #Hctx, #Hrun, #HtokC, #Hreq, Hid, %HRm, Hp⟩ HΦ
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrun
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrun
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrun
-  ihave ⟨Hlt, HRD, Hback⟩ := HS $$ HSr
+  ihave #Htr := v3rpc.ctxTraceIs_none_of_runCtx ci $$ Hrun
+  ihave ⟨Hlt, Hlgr, HRD, Hback⟩ := HS $$ HSr
   -- the permit at the server's context form (`hdrBoundM_tok`)
   ihave Hp := leaseGrantPermitM_mono E.authOn ρ.raft ρ.kv _ (hdrBoundM true s E tok) m.1 Q
     (fun hm => hdrBoundM_tok s E tok hm) $$ Hp
-  wp_apply (hLG s E ρ ci cd tok r m.1 m.2 Q n) $$ [Hlt HRD Hid Hp] as %resp %err ⟨Hlt, HRD, Hans⟩
-  · iframe # Hlt HRD
+  wp_apply (hLG s E ρ ci cd tok r m.1 m.2 Q n) $$ [Hlt Hlgr HRD Hid Hp] as %resp %err ⟨Hlt, Hlgr, HRD, Hans⟩
+  · iframe # Hlt Hlgr HRD
     isplitr
     · ipureintro; exact ⟨h, hR m HRm⟩
     isplitl [Hid]
@@ -74,8 +77,8 @@ theorem lessorGrantOkLive_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF)
       iframe Httl Hid
       ipureintro; exact Hrn
     iexact Hp
-  ihave HSr := Hback $$ [Hlt HRD]
-  · iframe Hlt HRD
+  ihave HSr := Hback $$ [Hlt Hlgr HRD]
+  · iframe Hlt Hlgr HRD
   iapply HΦ
   iframe HSr
   icases Hans with (⟨%He, Hresp, -, #Hfr, Hres⟩ | ⟨%He, #HaE⟩)
@@ -144,9 +147,10 @@ theorem lessorGrantOkLM_of_server (hLG : EtcdServer.LeaseGrant.spec (GF := GF) (
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       lease.srvInv on s E .mono ∗
       isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
-      □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
+      srvLoggerOk s ∗
+      □ (S -∗ srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD -∗ S)) ⊢
       lessorGrantOkLM E.authOn s E ρ S := by
-  iintro ⟨#Hpkg, #Hli, #Hq, #Hau, #Hcred, #HS⟩
+  iintro ⟨#Hpkg, #Hli, #Hq, #Hau, #Hcred, #HlgOk, #HS⟩
   ihave #HL := lessorGrantOkLive_of_server hLG s E ρ S h (fun _ => True)
       (fun _ _ hr => absurd hr hlm) $$ []
   · iframe #

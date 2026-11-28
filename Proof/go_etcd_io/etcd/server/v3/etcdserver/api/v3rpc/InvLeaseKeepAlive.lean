@@ -31,6 +31,7 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.LeaseKeepAliveMsg
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthReqDerive
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthBound
 public import Proof.net.http.NetCtx
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
 
 @[expose] public section
@@ -112,12 +113,14 @@ def renewAns (s : Loc) (E : apply.AEnv GF) (γl : GName) (tok : Option GoString)
 /-- **The server's `LeaseRenew`** (the keep-alive's contract, persistent; see the file header). (k8s
 7f-4, Addendum T-k) At a weak context (`srvCtxWeak`, the caller lending `levelTok v3rpc.ctxErrLvl`,
 returned) whose causes are context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`), as
-`EtcdServer.LeaseRenew.spec`. -/
+`EtcdServer.LeaseRenew.spec`. (pr-nocrash/etcd-22774) At a context with no trace
+(`traceutil.ctxTraceIs ci none`: `LeaseRenew`'s `EnsureTrace`). -/
 def raftLeaseRenew (s : Loc) (E : apply.AEnv GF) (γl : GName) (S' : IProp GF) : IProp GF :=
   iprop(∀ (ci : GoInterfaceOk) (tok : Option GoString) (cd : context.ContextDesc (IProp GF)) (id : w64)
       (n m : Nat),
     {{ S' ∗ srvCtxWeak ci cd ∗ levelTok v3rpc.ctxErrLvl ∗ context.libCtxOk ci ∗
         □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) tok) ∗ http.netCtxOkC ci ∗
+        traceutil.ctxTraceIs ci none ∗
         v3rpc.ctxCauseOk ci ∗ auth.authPubLbM E.authMode n ∗ lease.lessorLb γl m }}
       (App (App (Val (srvM s go!"LeaseRenew")) (Val #(GoInterface.ok ci))) (Val #id))
     {{ (ttl : w64) (err : GoInterface), RET (PairV #ttl #err); S' ∗ levelTok v3rpc.ctxErrLvl ∗

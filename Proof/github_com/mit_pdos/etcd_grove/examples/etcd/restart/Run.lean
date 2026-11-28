@@ -131,7 +131,7 @@ theorem wp_put' (wp_put : put.spec (GF := GF) (hG := hG)) (s : Loc) (E : apply.A
     (ρ : ReqNames) (γc : GName) (j : w64) (h0 : 0 ≤ sint.Z j) (hj : sint.Z j < r3NPuts)
     [ReceiptBoundLe GF (2 ^ 48)] (hE : E.authOn = false) (hlv : srvLevels (GF := GF)) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart ∗
-        isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ threadTok ∗
+        isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ srvLoggerOk s ∗ threadTok ∗
         r3Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half (sint.nat j) }}
       (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart.put))
         (Val #s)) (Val #j))
@@ -363,6 +363,7 @@ theorem Run.wp_proof
   wp_auto
   icases etcd_restart1.memberUp_splitStop hRS s₁ ρ₁ E₁ lg γn id₁ .none $$ Hup₁ with
     ⟨%Ea₁, %γw₁, %dd₁, %HE₁, #Hreq₁, #Hrd₁, #Hrvb₁, Hgo₁, Hsr₁, Hrds₁⟩
+  ihave #HlgOk₁ := srvLoggerOk_of_isServerRead s₁ Ea₁ ρ₁.rd $$ Hrd₁
   iunfold srvGoRes at Hgo₁
   icases Hgo₁ with ⟨-, Htok⟩
   wp_apply (wp_newMember N s₂ name₂ peerAddr₂ clientAddr₂ (slice.mk peer₂ (W64 1) (W64 1)) ρ₂ E₂
