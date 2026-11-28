@@ -22,11 +22,14 @@ namespace Perennial
 namespace EtcdGrove
 namespace k8s_etcd3
 
+open Iris
+
 section linked
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [NaInvG GF]
 variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
@@ -34,7 +37,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem wp_SeedShared : SeedShared.spec (GF := GF) (hG := hG) :=
+theorem wp_SeedShared : SeedShared.spec (GF := GF) (hG := hG) := fun {_} =>
   SeedShared.wp_proof wp_splitKey wp_storeKey wp_encodeV0 wp_setItem client.v3.kv.wp_Put
 
 end linked
