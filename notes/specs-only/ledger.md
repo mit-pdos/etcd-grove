@@ -9420,3 +9420,15 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** The premise `a ≤ d.log.length` (raft's `applied ≤ lastIndex` at the restart, which the harness supplies),
   after `LogTermsLe r0.p`; `antSim_bootR_in : antSim_bootR_in.stmt := antSim_bootR_in_len` (`Sim/BootR.lean`).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (decision 1 of Sim round 28).
+## 2026-11-28: B2 harness round 29, `antClusterB2` += `raftStaticB2` (antithesis parity B2, #33)
+
+- **Spec.** `antClusterB2` (`HarnessDur.lean`).
+- **Defect.** `Cluster.run.specB2`'s death path must deposit the killed node's `nodeOwnB2 … .down`, whose `restartRaft`
+  asks for `confAt γ.raft 0 (simple voters0)`, the cluster with its receipts' fit, `¬ clusterNoSnap`, no trace hook, no
+  `MaxData`, the boot log's length and `reCfg = voters0`; the started node's state and `antClusterB2` held none of them
+  (`NewRawNode` consumed `nodeDownRaft`'s).
+- **Evidence.** Harness round 28 (blocker 3): no resource of the started node or the cluster gives them.
+- **Change.** The persistent `raftStaticB2 γ` (those facts) as a conjunct of `antClusterB2`, just before `⌜DrainB2 …⌝`;
+  `antClusterB2_static`. Its introduction (at `RunCluster`) from `nodeDownRaft`'s, which hold them for every node.
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (blocker 3 approved). No axiom, no
+  top-level premise.

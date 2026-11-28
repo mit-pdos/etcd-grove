@@ -512,11 +512,25 @@ def downInvB2 (c : Loc) (γ : AntNamesB2) (ns : List Loc) : IProp GF :=
       if ds[j.val]! then iprop((∃ v : AntSim.NodeView, nodeOwnB2 c γ j ns[j.val]! v .down) ∗ threadTok)
       else iprop(emp))
 
+/-- (#33 parity B2, harness round 29, lead-approved) **raft's static facts a restart needs**
+(`restartRaft`'s, which `nodeDownRaft`'s gave the fresh boot and `NewRawNode` consumed): the
+configuration of no entry the initial voters', the cluster with its receipts' fit, snapshots on, no
+trace hook, no `MaxData`, the boot log's length, the initial voters raft's restart configuration.
+Persistent: kept in `antClusterB2` for `Cluster.run`'s death path. -/
+def raftStaticB2 (γ : AntNamesB2) : IProp GF :=
+  iprop(confAt γ.raft 0 (Membership.simple γ.R.voters0) ∗
+    (∃ Nr : Namespace, isCluster γ.raft Nr ∗ readyFits γ.raft Nr) ∗
+    ⌜¬ clusterNoSnap γ.raft ∧ Cluster.trace γ.raft = none ∧ γ.raft.maxData = none ∧
+      γ.raft.bootLen = (AntSim.bootLog γ.R).length ∧ γ.raft.raftNames.reCfg = γ.R.voters0⌝)
+
+instance raftStaticB2_persistent (γ : AntNamesB2) : Persistent (raftStaticB2 (GF := GF) γ) := by
+  unfold raftStaticB2; infer_instance
+
 /-- **The cluster under B2** (`antCluster`'s, with the `mu` lock's invariant `downInvB2`, the nodes'
 records `nodeROB2`, the invariant `antInvB2`, the drawn mode within B2's drain (`DrainB2`, from
 `drainB2_of_inScope` at `RunCluster`)); raft's static facts a `Ready`'s report reads (the boot
 log, raft's namespace outside the driver's, no trace hook, no `MaxData`: `nodeRaft`'s, which B2's node
-state does not keep). -/
+state does not keep), and those a restart needs (`raftStaticB2`). -/
 def antClusterB2 [AntStor GF] (c : Loc) (γ : AntNamesB2) : IProp GF :=
   iprop(∃ (cfg : H.Config) (r : Loc) (ns : List Loc) (stop : Loc),
     c.[H.Cluster, go!"cfg"] ↦□ cfg ∗ ⌜CfgOk cfg⌝ ∗
@@ -535,6 +549,7 @@ def antClusterB2 [AntStor GF] (c : Loc) (γ : AntNamesB2) : IProp GF :=
       γ.raft.raftNames.reBoot = AntSim.bootLog γ.R ∧
       (↑(raftN γ.raft.raftNames) : CoPset) ⊆ ⊤ \ ↑antN ∧
       γ.raft.raftNames.reTrace = none ∧ γ.raft.raftNames.maxData = none⌝ ∗
+    raftStaticB2 γ ∗
     ⌜DrainB2 γ.scope γ.mode⌝)
 
 /-- The node goroutines' join's namespace (`nodesWg` under B2: `sync.tokJoin`, its counter backed by

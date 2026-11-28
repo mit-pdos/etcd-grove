@@ -92,10 +92,10 @@ instance antClusterB2_persistent (c : Loc) (γ : AntNamesB2) :
   constructor
   unfold antClusterB2
   iintro ⟨%cfg, %r, %ns, %stop, #H1, %H2, %H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12, %H13,
-    #H14, #H15, #H16, %H17, %H18⟩
+    #H14, #H15, #H16, %H17, #H19, %H18⟩
   imodintro
   iexists cfg, r, ns, stop
-  iframe H1 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H16
+  iframe H1 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H16 H19
   ipureintro; exact ⟨H2, H3, H13, H17, H18⟩
 
 /-- The cluster's drawn mode is within B2's drain (`antClusterB2`'s last conjunct). -/
@@ -103,8 +103,16 @@ theorem antClusterB2_drainB2 (c : Loc) (γ : AntNamesB2) :
     antClusterB2 (GF := GF) c γ ⊢ ⌜DrainB2 γ.scope γ.mode⌝ := by
   iintro Hc
   iunfold antClusterB2 at Hc
-  icases Hc with ⟨%cfg, %r, %ns, %stop, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %H⟩
+  icases Hc with ⟨%cfg, %r, %ns, %stop, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %H⟩
   ipureintro; exact H
+
+/-- raft's static facts a restart needs (`antClusterB2`'s `raftStaticB2`). -/
+theorem antClusterB2_static (c : Loc) (γ : AntNamesB2) :
+    antClusterB2 (GF := GF) c γ ⊢ raftStaticB2 γ := by
+  iintro Hc
+  iunfold antClusterB2 at Hc
+  icases Hc with ⟨%cfg, %r, %ns, %stop, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩
+  iexact H
 
 instance antOpenB2_timeless (γ : AntNames) : Timeless (antOpenB2 (GF := GF) γ) := by
   unfold antOpenB2; infer_instance

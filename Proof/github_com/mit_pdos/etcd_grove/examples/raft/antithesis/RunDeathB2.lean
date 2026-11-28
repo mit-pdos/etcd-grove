@@ -41,7 +41,7 @@ theorem view_killB2 (h_vu : view_update.law (GF := GF)) (c : Loc) (γ : AntNames
   iintro ⟨#Hc, Hv, Hl⟩
   ihave #Hc' := Hc
   iunfold antClusterB2 at Hc'
-  icases Hc' with ⟨%cfg, %r, %ns, %stop, -, -, %Hmode, -, -, -, -, -, -, -, -, #Hinv, -, -, -, -, -,
+  icases Hc' with ⟨%cfg, %r, %ns, %stop, -, -, %Hmode, -, -, -, -, -, -, -, -, #Hinv, -, -, -, -, -, -,
     %Hb2⟩
   have hrs : γ.R.drv.restarts = true := by rw [Hmode.2.2.2.2.2.2]; exact hre
   iinv Hinv with >Hi Hclose
