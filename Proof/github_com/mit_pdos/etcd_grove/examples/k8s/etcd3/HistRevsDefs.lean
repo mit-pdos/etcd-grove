@@ -168,9 +168,11 @@ def HistOpOk (x : Input) (y : Output) : Prop :=
 
 /-- **How many revisions `HistoryRevs` may record for one operation**: at most seven (`MinRV`,
 `PreRV`, the cached object's, `ErrRV`, `ListRV`, `RV`, the error message's) plus one per decoded
-watch event and one per decoded list item. -/
+watch event of an unfailed watch and one per decoded item of a successful list: only those
+`HistoryRevs` decodes (an error's `Items'` is bound by nothing; K8-40, coordinator decision (4)). -/
 def opCost (x : Input) (y : Output) : Nat :=
-  7 + ((decWEventsL y.WEvents').getD []).length + ((decItemRVsL y.Items').getD []).length
+  7 + (if x.Kind' = W64 5 ∧ y.WFailed' = false then ((decWEventsL y.WEvents').getD []).length else 0) +
+    (if x.Kind' = W64 4 ∧ y.Err' = W64 0 then ((decItemRVsL y.Items').getD []).length else 0)
 
 /-- `opCost` summed over a history: a bound on the sizes of the maps `HistoryRevs` builds. -/
 def histCost (xs : List (Input × Output)) : Nat := (xs.map fun p => opCost p.1 p.2).sum

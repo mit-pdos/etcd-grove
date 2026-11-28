@@ -127,8 +127,10 @@ theorem good_ite {P : w64 → Prop} {A : GMap w64 Bool} (v : w64) (h : Good P A)
 def insL (x : Input) (y : Output) : List w64 :=
   [(parseRVD x.MinRV').getD 0, (parseRVD x.PreRV').getD 0, x.Cached'.ResourceVersion', y.ErrRV',
     y.ListRV', y.RV', rvOfMsgL y.ErrMsg'] ++
-  ((decWEventsL y.WEvents').getD []).map (fun e => e.o.ResourceVersion') ++
-  ((decItemRVsL y.Items').getD []).map (fun o => o.ResourceVersion')
+  (if x.Kind' = W64 5 ∧ y.WFailed' = false then
+    ((decWEventsL y.WEvents').getD []).map (fun e => e.o.ResourceVersion') else []) ++
+  (if x.Kind' = W64 4 ∧ y.Err' = W64 0 then
+    ((decItemRVsL y.Items').getD []).map (fun o => o.ResourceVersion') else [])
 
 theorem keys_ite_sub {S : w64 → Prop} {m : GMap w64 Bool} {v : w64} (hv : S v)
     (h : ∀ k, (m !! k).isSome → S k) :
@@ -149,7 +151,8 @@ theorem keys_insert_sub {S : w64 → Prop} {m : GMap w64 Bool} {v : w64} (hv : S
   · exact h k hk
 
 theorem insL_length (x : Input) (y : Output) : (insL x y).length = opCost x y := by
-  simp [insL, opCost]; omega
+  unfold insL opCost
+  split <;> split <;> simp <;> omega
 
 theorem histCost_eq (xs : List (Input × Output)) :
     (xs.flatMap fun p => insL p.1 p.2).length = histCost xs := by
@@ -654,8 +657,7 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
               ipureintro
               refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
               simp [insL, *]
-              (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
-              (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
+              (iterate 7 right); exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩
             ihave Hst := allSt_mono S am bm (fun u hu => (hstep u hu).imp id (fun h => h.2)) $$ Hst
             wp_for_post
             iframe
@@ -670,8 +672,7 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
               ipureintro
               refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
               simp [insL, *]
-              (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
-              (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
+              (iterate 7 right); exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩
             ihave Hst := allSt_mono S am bm (fun u hu => (hstep u hu).imp id (fun h => h.2)) $$ Hst
             wp_for_post
             iframe
@@ -905,8 +906,7 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
           ipureintro
           refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
           simp [insL, *]
-          (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
-          (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
+          (iterate 7 right); exact ⟨_, List.mem_of_getElem? hl, rfl⟩
         ihave Hst := allSt_mono S am bm hstep $$ Hst
         wp_for_post
         iframe
