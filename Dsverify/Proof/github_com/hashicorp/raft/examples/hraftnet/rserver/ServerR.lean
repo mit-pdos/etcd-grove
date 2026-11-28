@@ -82,7 +82,7 @@ variable [disk_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumption
 variable [dur_sem : github_com.mit_pdos.etcd_grove.examples.lib.durable.Assumptions]
 variable [hpkg : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
 variable [bvi : go.BasicIntoValInj]
-variable [net.rpc.Assumptions] [rpcpkg : rpctransport.Assumptions] [svcpkg : service.Assumptions]
+variable [net.rpc.Assumptions] [rpcpkg : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Assumptions] [svcpkg : github_com.hashicorp.raft.examples.hraftnet.service.Assumptions]
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 /-- The transport's peers in the wrapped world, to who knows the draw (`Server.lean`'s `peers_ok`). -/
