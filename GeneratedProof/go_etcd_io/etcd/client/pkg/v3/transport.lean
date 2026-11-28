@@ -3,6 +3,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.crypto.tls
+public import GeneratedProof.crypto.x509
 public import Perennial.GeneratedProof.errors
 public import GeneratedProof.go_uber_org.zap
 public import Perennial.GeneratedProof.strings
@@ -133,25 +134,6 @@ noncomputable instance limitListenerConn_into_val_typed :
 
 end def_
 end limitListenerConn
-
-namespace CertPoolProvider
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
-
-noncomputable instance CertPoolProvider_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.CertPoolProvider :=
-  sorry -- axiomatized type
-
-noncomputable instance CertPoolProvider_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.CertPoolProvider go_etcd_io.etcd.client.pkg.v3.transport.CertPoolProvider.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end CertPoolProvider
 
 namespace TLSInfo
 section def_

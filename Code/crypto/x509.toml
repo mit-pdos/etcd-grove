@@ -1,0 +1,51 @@
+# Types and names only (pr-nocrash etcd#22807): the type `*x509.CertPool` that
+# `transport.CertPoolProvider.GetCertPool` returns, so that Goose translates that interface (the
+# type of `transport.TLSInfo`'s field `dynamicTrustRoots`) instead of axiomatizing it (goose
+# axiomatizes a type whose method names a type of a package the translation does not import).
+# Its two `func init()`s (`constraints.go`: fills `dnsCompareTable`; `root_linux.go`: appends
+# Android's directories to `certDirectories` when `goos.IsAndroid`) are translated with the two
+# variables they write, and proved in its initialization (Proof/crypto/x509/Init.lean, from
+# etc/gen-init.py's SPECIAL): left names-only they would need the trust-boundary axiom `initFuncsOk`.
+translate = ["!*", "init.0", "init.1", "dnsCompareTable", "certDirectories"]
+imports = ["!*"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true
+
+# --- skipped package variables (mit-pdos/etcd-grove#23) ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`). goose refuses a
+# reference to one from translated code, so no verified code reads them; each reason says why not
+# running the initializer is unobservable. (The variables without an initializer,
+# `dnsCompareTable`, `once`, `systemRoots*`, `fallbacksSet`, `useFallbackRoots`, are allocated.)
+[[skip]]
+names = ["_ExtKeyUsage_index", "_KeyUsage_index_0", "certFiles", "distrustedSPKIHashes", "emptyASN1Subject", "emptyRawValue", "extKeyUsageOIDs", "oidAuthorityInfoAccessIssuers", "oidAuthorityInfoAccessOcsp", "oidExtKeyUsageAny", "oidExtKeyUsageClientAuth", "oidExtKeyUsageCodeSigning", "oidExtKeyUsageEmailProtection", "oidExtKeyUsageIPSECEndSystem", "oidExtKeyUsageIPSECTunnel", "oidExtKeyUsageIPSECUser", "oidExtKeyUsageMicrosoftCommercialCodeSigning", "oidExtKeyUsageMicrosoftKernelCodeSigning", "oidExtKeyUsageMicrosoftServerGatedCrypto", "oidExtKeyUsageNetscapeServerGatedCrypto", "oidExtKeyUsageOCSPSigning", "oidExtKeyUsageServerAuth", "oidExtKeyUsageTimeStamping", "oidExtensionAuthorityInfoAccess", "oidExtensionAuthorityKeyId", "oidExtensionBasicConstraints", "oidExtensionCRLDistributionPoints", "oidExtensionCRLNumber", "oidExtensionCertificatePolicies", "oidExtensionExtendedKeyUsage", "oidExtensionKeyUsage", "oidExtensionNameConstraints", "oidExtensionReasonCode", "oidExtensionRequest", "oidExtensionSubjectAltName", "oidExtensionSubjectKeyId", "oidISOSignatureSHA1WithRSA", "oidMGF1", "oidNamedCurveP224", "oidNamedCurveP256", "oidNamedCurveP384", "oidNamedCurveP521", "oidPublicKeyDSA", "oidPublicKeyECDSA", "oidPublicKeyEd25519", "oidPublicKeyMLDSA44", "oidPublicKeyMLDSA65", "oidPublicKeyMLDSA87", "oidPublicKeyRSA", "oidPublicKeyX25519", "oidSHA256", "oidSHA384", "oidSHA512", "oidSignatureDSAWithSHA1", "oidSignatureDSAWithSHA256", "oidSignatureECDSAWithSHA1", "oidSignatureECDSAWithSHA256", "oidSignatureECDSAWithSHA384", "oidSignatureECDSAWithSHA512", "oidSignatureEd25519", "oidSignatureMD5WithRSA", "oidSignatureRSAPSS", "oidSignatureSHA1WithRSA", "oidSignatureSHA256WithRSA", "oidSignatureSHA384WithRSA", "oidSignatureSHA512WithRSA", "pemCRLPrefix", "pemType", "pssParametersSHA256", "pssParametersSHA384", "pssParametersSHA512", "publicKeyAlgoName", "rfc1423Algos", "signatureAlgorithmDetails"]
+reason = """
+Literals: composite literals and conversions (`asn1.ObjectIdentifier{...}`, `[]int{...}`,
+`asn1.RawValue{...}`, `[]byte(...)` of a constant, arrays, a map of constant keys, slices of
+structs of constants, other package variables' values (`signatureAlgorithmDetails`,
+`extKeyUsageOIDs`: the OIDs above, `asn1.NullRawValue`) and function values (`rfc1423Algos`:
+`des.NewCipher`, `aes.NewCipher`, built, not called)), with no call. Each terminates, cannot panic
+(its sizes, indices and keys are constants the compiler checks) and has no effect beyond its
+variable."""
+
+[[skip]]
+names = ["ErrUnsupportedAlgorithm", "IncorrectPasswordError", "errInvalidOID", "errNotParsed", "errSignatureLimit"]
+reason = """
+Their initializers call, besides literals of constants: `errors.New` of a constant allocates an
+`*errorString`. So each terminates, cannot panic and has no effect beyond its variable."""
+
+[[skip]]
+names = ["x509negativeserial", "x509rsacrt", "x509sha256skid", "x509sslcertoverrideplatform", "x509usefallbackroots", "x509usepolicies"]
+reason = """
+Their initializers call, besides literals of constants: `internal/godebug.New` of a constant name
+allocates a `*Setting` holding the name (the environment is read on the first `Value`, not here).
+So each terminates, cannot panic and has no effect beyond its variable."""
+
+[[skip]]
+names = ["anyPolicyOID"]
+reason = """
+`mustNewOIDFromInts([]uint64{2, 5, 29, 32, 0})` (`verify.go`): `OIDFromInts` of a constant list
+whose first component is 2 (<= 2) and which has 5 components (>= 2) returns no error, so the
+`panic` is not reached; it encodes the components (loops over the constant list) and allocates the
+DER bytes. So it terminates, cannot panic and has no effect beyond its variable."""
+# --- end of skipped package variables ---

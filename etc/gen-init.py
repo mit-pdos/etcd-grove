@@ -535,6 +535,60 @@ SPECIAL['net.url'] = dict(
 )
 
 
+# (pr-nocrash etcd#22807) crypto/x509, types only (the type `*x509.CertPool` of
+# `transport.CertPoolProvider`'s method), but for its two `init`s and the variables they write:
+# `constraints.go`'s fills `dnsCompareTable` (a loop over the 256 bytes), `root_linux.go`'s appends
+# Android's directories to `certDirectories` under `goos.IsAndroid == 1` (false on linux/amd64)
+SPECIAL['crypto.x509'] = dict(
+    doc='''Its fact is `True`. Its initializer allocates `dnsCompareTable` and `certDirectories`, stores
+`certDirectories`' literal and runs its two translated `init`s (pr-nocrash etcd#22807; types only
+otherwise, its other variables goose `[[skip]]`s): `constraints.go`'s stores the lowercase of every byte
+in `dnsCompareTable` (a loop over its 256 entries), `root_linux.go`'s does nothing (`goos.IsAndroid` is 0).''',
+    alloc_types={'dnsCompareTable': 'GoArray w8 256', 'certDirectories': 'GoSlice'},
+    before={'certDirectories': ['try wp_auto',
+        'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %scd ⟨-, -⟩',
+        'try wp_auto']},
+    after={'init.«0»': [
+        # the loop over the 256 entries: its counter and the table (`math/rand.rngSource.Seed`'s style)
+        'ihave IH : iprop(∃ (j : w64) (a : GoArray w8 256), "i" ∷ i_ptr ↦ j ∗'
+        ' "T" ∷ globalAddr dnsCompareTable ↦ a ∗ "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ 256⌝) $$ [i HdnsCompareTable]',
+        '· iexists _, _; iframe; ipureintro; exact ⟨by word, by word⟩',
+        'wp_for IH',
+        'wp_if_destruct',
+        '· try simp only [intoVal_eq_iff, decide_eq_true_eq] at Hif',
+        '  have hj0 : 0 ≤ sint.Z j := Hj.1',
+        '  have hj1 : sint.Z j < 256 := by word',
+        '  obtain ⟨vs⟩ := a',
+        '  icases persistent_entails_left (array_len _ _ _ _) $$ T with ⟨T, %Hvlen⟩',
+        '  obtain ⟨d, hd⟩ : ∃ d, vs[(sint.Z j).toNat]? = some d :=',
+        '    ⟨_, List.getElem?_eq_getElem (by omega)⟩',
+        '  try wp_auto',
+        '  wp_if_destruct <;> (try wp_auto)',
+        '  all_goals (try (wp_if_destruct <;> (try wp_auto)))',
+        '  all_goals',
+        '    try rw [ite_eq_left ⟨hj0, hj1⟩]',
+        '    icases array_acc (V := w8) _ (sint.Z j) _ 256 (array.mk 256 vs) d hj0 hd $$ T with ⟨Hel, Hclose⟩',
+        '    try wp_auto',
+        '    ihave T := Hclose $$ %_ Hel',
+        '    wp_for_post',
+        '    iframe',
+        '    iexists j + W64 1, _',
+        '    iframe',
+        '    ipureintro',
+        '    exact ⟨by word, by word⟩',
+        '-- the loop exit, then the store of 0 at index 46 (the period)',
+        'try wp_auto',
+        'obtain ⟨vs⟩ := a',
+        'icases persistent_entails_left (array_len _ _ _ _) $$ T with ⟨T, %Hvlen⟩',
+        'obtain ⟨d, hd⟩ : ∃ d, vs[(sint.Z (W64 46)).toNat]? = some d :=',
+        '  ⟨_, List.getElem?_eq_getElem (by rw [show sint.Z (W64 46) = 46 by word]; omega)⟩',
+        'icases array_acc (V := w8) _ (sint.Z (W64 46)) _ 256 (array.mk 256 vs) d (by decide) hd $$ T',
+        '  with ⟨Hel, Hclose⟩',
+        'try wp_auto',
+        'ihave T := Hclose $$ %_ Hel',
+        'try wp_auto']},
+)
+
 # (2026-11-19) Kubernetes' conditional authorization (KEP-5681, project k8s-authz)
 SPECIAL['k8s_io.apiserver.pkg.authorization.authorizer'] = dict(
     doc='''Its fact (`authorizerInit`, `authorizer/Base.lean`): `ErrorConditionEvaluationNotSupported`

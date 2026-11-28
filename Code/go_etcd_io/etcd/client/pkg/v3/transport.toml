@@ -4,8 +4,9 @@ translate = ["!*",
   "ErrNotTCP",
   # (prove-etcdapi, 2026-11-20) `IsClosedConnError`, proved over `strings.Contains`'s spec
   "IsClosedConnError"]
-# (unit N4, 2026-10-17: `crypto/tls` and zap, so that `TLSInfo` is translated)
-imports = ["!*", "crypto/tls", "errors", "go.uber.org/zap", "strings"]
+# (unit N4, 2026-10-17: `crypto/tls` and zap, so that `TLSInfo` is translated; pr-nocrash etcd#22807:
+# `crypto/x509`, so that `CertPoolProvider`, the type of its field `dynamicTrustRoots`, is)
+imports = ["!*", "crypto/tls", "crypto/x509", "errors", "go.uber.org/zap", "strings"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
