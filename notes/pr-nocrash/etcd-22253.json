@@ -1,0 +1,20 @@
+{
+  "pr": 22253,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22253",
+  "fork_branch": "pr-22253-nocrash-goose-lean",
+  "start_utc": "2026-11-28T02:08:48Z",
+  "end_utc": "2026-11-28T02:53:30Z",
+  "vm_builds": 3,
+  "vm_build_seconds": 2290,
+  "lean_files_changed": 1,
+  "lean_lines_added": 62,
+  "lean_lines_removed": 31,
+  "go_conflicts": 0,
+  "functions_reproved": ["go.etcd.io/etcd/client/v3.lessor.closeRequireLeader"],
+  "spec_changes": [],
+  "new_axioms": [],
+  "axioms_rereviewed": ["Client.Close.wp_proof: still true (Client.Close -> lessor.Close does not call closeRequireLeader)"],
+  "theorem_axioms_unchanged": true,
+  "summary": "The PR deletes a keepAlives entry left with no channel in lessor.closeRequireLeader. Applied cleanly (0 conflicts), retranslated (1 generated file, +19/-9). The function's proof moved from wp_map_for_range to wp_map_for_range_mut (invariant as in deadlineLoop's proof) with a new branch for the delete; spec unchanged, no caller affected. Full build green, etcd-dist TCB check passes, statement unchanged. The theorem does not reach closeRequireLeader (theorem-loc), but the proof file is in the full build."
+}
