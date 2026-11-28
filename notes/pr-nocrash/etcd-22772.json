@@ -1,0 +1,5 @@
+{"pr": 22772, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-22772", "fork_branch": "pr-22772-nocrash-goose-lean",
+ "start_utc": "2026-11-28T03:03:16Z", "end_utc": "2026-11-28T03:24:00Z", "vm_builds": 2, "vm_build_seconds": 1082,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "generated_lines_added": 44, "generated_lines_removed": 44,
+ "go_conflicts": 0, "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "functions_reproved": [], "spec_changes": [],
+ "summary": "PR adds waitAppliedIndex() to EtcdServer.mayAddMember/mayRemoveMember; both are names-only in the translation (callee contracts mayAddOk/mayRemoveOk, premises not axioms), so retranslation changed only position comments; full build green, etcd-dist TCB check matches, statement unchanged."}
