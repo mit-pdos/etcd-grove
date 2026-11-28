@@ -238,7 +238,7 @@ noncomputable def NewUnixListener [GooseExts] [GoGlobalContext] : GoString :=
 /-- IsClosedConnError returns true if the error is from closing listener, cmux.
     copied from golang.org/x/net/http2/http2.go
 
-    go: listener.go:617:6 -/
+    go: listener.go:625:6 -/
 noncomputable def IsClosedConnError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -392,6 +392,7 @@ structure TLSInfo [GooseExts] where
   ServerName' : GoString
   HandshakeFailure' : GoFunc
   CipherSuites' : GoSlice
+  ListenCurvePreferences' : GoSlice
   MinVersion' : w16
   MaxVersion' : w16
   selfCert' : Bool
@@ -405,7 +406,7 @@ structure TLSInfo [GooseExts] where
   LocalAddr' : GoString
 
 noncomputable instance TLSInfo.zero_val [GooseExts] : ZeroVal TLSInfo :=
-  ⟨TLSInfo.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨TLSInfo.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def TLSInfo.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"CertFile" go.string),
@@ -420,6 +421,7 @@ noncomputable instance TLSInfo.zero_val [GooseExts] : ZeroVal TLSInfo :=
 (go.field_decl.FieldDecl go!"ServerName" go.string),
 (go.field_decl.FieldDecl go!"HandshakeFailure" (go.GoType.FunctionType (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Conn.ty), go.error] false []))),
 (go.field_decl.FieldDecl go!"CipherSuites" (go.GoType.SliceType go.uint16)),
+(go.field_decl.FieldDecl go!"ListenCurvePreferences" (go.GoType.SliceType _root_.Perennial.crypto.tls.CurveID.ty)),
 (go.field_decl.FieldDecl go!"MinVersion" go.uint16),
 (go.field_decl.FieldDecl go!"MaxVersion" go.uint16),
 (go.field_decl.FieldDecl go!"selfCert" go.bool),
@@ -469,6 +471,8 @@ class TLSInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_HandshakeFailure : ∀ (x : TLSInfo) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"HandshakeFailure") (PairV #x #y) (Val #(({ x with HandshakeFailure' := y } : TLSInfo)))
   get_CipherSuites : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"CipherSuites") #x (Val #(x.CipherSuites'))
   set_CipherSuites : ∀ (x : TLSInfo) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"CipherSuites") (PairV #x #y) (Val #(({ x with CipherSuites' := y } : TLSInfo)))
+  get_ListenCurvePreferences : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"ListenCurvePreferences") #x (Val #(x.ListenCurvePreferences'))
+  set_ListenCurvePreferences : ∀ (x : TLSInfo) (y : GoSlice), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"ListenCurvePreferences") (PairV #x #y) (Val #(({ x with ListenCurvePreferences' := y } : TLSInfo)))
   get_MinVersion : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"MinVersion") #x (Val #(x.MinVersion'))
   set_MinVersion : ∀ (x : TLSInfo) (y : w16), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"MinVersion") (PairV #x #y) (Val #(({ x with MinVersion' := y } : TLSInfo)))
   get_MaxVersion : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"MaxVersion") #x (Val #(x.MaxVersion'))
@@ -520,6 +524,8 @@ attribute [instance] TLSInfo.TypeAssumptions.type_repr
   TLSInfo.TypeAssumptions.set_HandshakeFailure
   TLSInfo.TypeAssumptions.get_CipherSuites
   TLSInfo.TypeAssumptions.set_CipherSuites
+  TLSInfo.TypeAssumptions.get_ListenCurvePreferences
+  TLSInfo.TypeAssumptions.set_ListenCurvePreferences
   TLSInfo.TypeAssumptions.get_MinVersion
   TLSInfo.TypeAssumptions.set_MinVersion
   TLSInfo.TypeAssumptions.get_MaxVersion

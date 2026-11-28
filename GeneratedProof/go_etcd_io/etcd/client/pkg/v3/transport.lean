@@ -138,6 +138,7 @@ noncomputable instance TLSInfo_typed_pointsto :
     "ServerName" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ServerName" l) v.ServerName' dq ∗
     "HandshakeFailure" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"HandshakeFailure" l) v.HandshakeFailure' dq ∗
     "CipherSuites" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"CipherSuites" l) v.CipherSuites' dq ∗
+    "ListenCurvePreferences" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ListenCurvePreferences" l) v.ListenCurvePreferences' dq ∗
     "MinVersion" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"MinVersion" l) v.MinVersion' dq ∗
     "MaxVersion" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"MaxVersion" l) v.MaxVersion' dq ∗
     "selfCert" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"selfCert" l) v.selfCert' dq ∗
@@ -347,6 +348,22 @@ noncomputable instance TLSInfo_access_store_CipherSuites (l : Loc) (v : go_etcd_
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"CipherSuites" l) v.CipherSuites' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"CipherSuites" l) CipherSuites' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with CipherSuites' := CipherSuites' } : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TLSInfo_access_load_ListenCurvePreferences (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ListenCurvePreferences" l) v.ListenCurvePreferences' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ListenCurvePreferences" l) v.ListenCurvePreferences' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TLSInfo_access_store_ListenCurvePreferences (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (ListenCurvePreferences' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ListenCurvePreferences" l) v.ListenCurvePreferences' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ListenCurvePreferences" l) ListenCurvePreferences' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ListenCurvePreferences' := ListenCurvePreferences' } : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
