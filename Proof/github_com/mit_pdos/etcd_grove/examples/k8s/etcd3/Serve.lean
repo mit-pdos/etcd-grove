@@ -124,6 +124,27 @@ local macro "resolve3" : tactic => `(tactic| (
   · iframe
   (try wp_auto)))
 
+set_option hygiene false in
+/-- `resolve3`'s first (for a ghost update after it). -/
+local macro "resolve1" : tactic => `(tactic| (
+  (try wp_auto)
+  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p_ptr _ p xs _) $$ [p Hp] as %xs1 ⟨%Hxs, p, Hp⟩
+  · iframe))
+
+set_option hygiene false in
+/-- `resolve3`'s last two. -/
+local macro "resolve2" : tactic => `(tactic| (
+  (try wp_auto)
+  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p_ptr _ p xs1 _) $$ [p Hp] as %xs2 ⟨-, p, Hp⟩
+  · iframe
+  (try wp_auto)
+  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p_ptr _ p xs2 _) $$ [p Hp] as %xs3 ⟨-, p, Hp⟩
+  · iframe
+  (try wp_auto)))
+
 theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
     (wp_runWatchD : runWatchD.spec (GF := GF) (hG := hG)) :
     Serve.spec (GF := GF) (hG := hG) := by
@@ -433,7 +454,287 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         -- a list never answers `EOther`
         have h := lOut_ans x σ hx h4
         simp [ansOf, Hok] at h
-  · sorry
+  · -- the prophecy says the call answers
+    rcases Hgen.2.1 with h0 | h1 | h2 | h3 | h4
+    · -- a `Create`: committed at the write's firing
+      have h4k : ¬ x.Kind' = W64 4 := by rw [h0]; decide
+      have hau := client.bigAndL_of_sep c.K.kvs
+        (iprop(k8s_dist.linUD γ g0 (boxIn x) Φt ∗ k8s_dist.kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0))
+        (fun sv : KVNames => etcd_dist.kvPfxHP sv regP γs okS γsh σ₀)
+        (fun sv : KVNames => k8s_dist.k8sAu1D sv c okS (createStep x)
+          (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
+            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2)))
+        (fun sv _ => by
+          iintro ⟨⟨HU', #Hi, #Hl⟩, #Hp⟩
+          iapply k8s_dist.createD_k8sAu1D γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) x hx
+            Hgen.2.2.1 h0 Φt
+          iframe HU' Hi Hl Hp)
+      ihave Hau := hau $$ [HU]
+      · iframe HU Hinv Hl0 Hpfxs
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True)
+          (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
+            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2))
+          (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
+          hc hrp hdi hvi hAs hse htb hnr hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
+        $$ [Htt Hau] as %y ⟨Htt, Hy⟩
+      · iframe Htt
+        iframe #
+        isimp only [if_neg h4k]
+        iunfold k8s_dist.callPreD
+        isimp only [if_pos h0]
+        iexact Hau
+      icases Hy with (%Hy | ⟨%σ, HΦc, %Hy, #Hraw⟩)
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        exact absurd (by rw [Hxs]; rfl) Hok
+      · isimp only [if_neg h4k] at HΦc
+        iunfold callAt at HΦc
+        isimp only [if_pos (Or.inl h0)] at HΦc
+        rw [callOut, if_neg h4k] at Hy
+        resolve3
+        icases HΦc with ⟨HΦc, -⟩
+        ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, kStep_plain]) $$ HΦc
+        iapply (hfin y)
+        iframe HΦc Htt
+        iright; iexact Hraw
+    · -- a `Delete`: committed where the store hands the call's token
+      have h4k : ¬ x.Kind' = W64 4 := by rw [h1]; decide
+      imod dghostVar_alloc (GF := GF) () with ⟨%γt, Htok⟩
+      imod inv_alloc callN ⊤ iprop((k8s_dist.linUD γ g0 (boxIn x) Φt ∗ £ 1) ∨
+          dghostVar γt (DFrac.own 1) ()) $$ [HU Hlc1] with #Hci
+      · inext
+        ileft
+        iframe Hlc1 HU
+      ihave #Hc : k8s_dist.rwCallD γ g0 γt x Φt $$ []
+      · iunfold k8s_dist.rwCallD; iexact Hci
+      have hstep : ∀ ks, delStep (mkeyL x.Key') (preD x) (rejD (sentV lD) x.HasReject' x.Reject') ks =
+          (kStep (sentV lD) (sentV lU) x ks).1 := by
+        intro ks; rw [kStep, if_neg (show ¬ x.Kind' = W64 0 by rw [h1]; decide), if_pos h1]; rfl
+      ihave Haus := (BigSepL.bigSepL_impl (l := c.K.kvs)
+          (Φ := fun _ (sv : KVNames) => etcd_dist.kvPfxHP (GF := GF) sv regP γs okS γsh σ₀)
+          (Ψ := fun _ (sv : KVNames) => k8s_dist.k8sAuRWD sv c okS
+            (delStep (mkeyL x.Key') (preD x) (rejD (sentV lD) x.HasReject' x.Reject'))
+            (dghostVar γt (DFrac.own 1) ())
+            (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
+              ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2)))) $$ Hpfxs
+      ihave Haus := Haus $$ []
+      · imodintro
+        iintro %k %sv %_ #Hp
+        iapply k8s_dist.rwD_k8sAuRWD γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) x hx
+          Hgen.2.2.1 (Or.inl h1) _ hstep γt Φt
+        iframe Hp Hinv Hl0 Hc
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x (dghostVar γt (DFrac.own 1) ())
+          (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
+            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2))
+          (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
+          hc hrp hdi hvi hAs hse htb hnr hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
+        $$ [Htt Htok Haus] as %y ⟨Htt, Hy⟩
+      · iframe Htt
+        iframe #
+        isimp only [if_neg h4k]
+        iunfold k8s_dist.callPreD
+        isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h1]; decide), if_pos h1]
+        iframe Htok Haus
+      icases Hy with (%Hy | ⟨%σ, HΦc, %Hy, #Hraw⟩)
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        exact absurd (by rw [Hxs]; rfl) Hok
+      · isimp only [if_neg h4k] at HΦc
+        iunfold callAt at HΦc
+        isimp only [if_pos (Or.inr (Or.inl h1))] at HΦc
+        rw [callOut, if_neg h4k] at Hy
+        resolve3
+        icases HΦc with ⟨HΦc, -⟩
+        ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, kStep_plain]) $$ HΦc
+        iapply (hfin y)
+        iframe HΦc Htt
+        iright; iexact Hraw
+    · -- a `GuaranteedUpdate`: committed where the store hands the call's token
+      have h4k : ¬ x.Kind' = W64 4 := by rw [h2]; decide
+      imod dghostVar_alloc (GF := GF) () with ⟨%γt, Htok⟩
+      imod inv_alloc callN ⊤ iprop((k8s_dist.linUD γ g0 (boxIn x) Φt ∗ £ 1) ∨
+          dghostVar γt (DFrac.own 1) ()) $$ [HU Hlc1] with #Hci
+      · inext
+        ileft
+        iframe Hlc1 HU
+      ihave #Hc : k8s_dist.rwCallD γ g0 γt x Φt $$ []
+      · iunfold k8s_dist.rwCallD; iexact Hci
+      have hstep : ∀ ks, updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD (sentV lU) x) ks =
+          (kStep (sentV lD) (sentV lU) x ks).1 := by
+        intro ks; rw [kStep, if_neg (show ¬ x.Kind' = W64 0 by rw [h2]; decide),
+          if_neg (show ¬ x.Kind' = W64 1 by rw [h2]; decide), if_pos h2]; rfl
+      ihave Haus := (BigSepL.bigSepL_impl (l := c.K.kvs)
+          (Φ := fun _ (sv : KVNames) => etcd_dist.kvPfxHP (GF := GF) sv regP γs okS γsh σ₀)
+          (Ψ := fun _ (sv : KVNames) => k8s_dist.k8sAuRWD sv c okS
+            (updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD (sentV lU) x))
+            (dghostVar γt (DFrac.own 1) ())
+            (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
+              ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2)))) $$ Hpfxs
+      ihave Haus := Haus $$ []
+      · imodintro
+        iintro %k %sv %_ #Hp
+        iapply k8s_dist.rwD_k8sAuRWD γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) x hx
+          Hgen.2.2.1 (Or.inr h2) _ hstep γt Φt
+        iframe Hp Hinv Hl0 Hc
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x (dghostVar γt (DFrac.own 1) ())
+          (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
+            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2))
+          (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
+          hc hrp hdi hvi hAs hse htb hnr hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
+        $$ [Htt Htok Haus] as %y ⟨Htt, Hy⟩
+      · iframe Htt
+        iframe #
+        isimp only [if_neg h4k]
+        iunfold k8s_dist.callPreD
+        isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h2]; decide),
+          if_neg (show ¬ x.Kind' = W64 1 by rw [h2]; decide), if_pos h2]
+        iframe Htok Haus
+      icases Hy with (%Hy | ⟨%σ, HΦc, %Hy, #Hraw⟩)
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        exact absurd (by rw [Hxs]; rfl) Hok
+      · isimp only [if_neg h4k] at HΦc
+        iunfold callAt at HΦc
+        isimp only [if_pos (Or.inr (Or.inr h2))] at HΦc
+        rw [callOut, if_neg h4k] at Hy
+        resolve3
+        icases HΦc with ⟨HΦc, -⟩
+        ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, kStep_plain]) $$ HΦc
+        iapply (hfin y)
+        iframe HΦc Htt
+        iright; iexact Hraw
+    · -- a `Get`: committed at the first firing at the prophesied revision
+      have hk : ¬(x.Kind' = W64 0 ∨ x.Kind' = W64 1 ∨ x.Kind' = W64 2) := by
+        rw [h3]; decide
+      have hk0 : ¬ x.Kind' = W64 0 := fun h => hk (Or.inl h)
+      have hk1 : ¬ x.Kind' = W64 1 := fun h => hk (Or.inr (Or.inl h))
+      have hk2 : ¬ x.Kind' = W64 2 := fun h => hk (Or.inr (Or.inr h))
+      have h4k : ¬ x.Kind' = W64 4 := by rw [h3]; decide
+      imod dghostVar_alloc (GF := GF) (none : Option KVState) with ⟨%γc, Hγc⟩
+      imod dghostVar_alloc (GF := GF) () with ⟨%γt, Htok⟩
+      imod dghostVar_alloc (GF := GF) (none : Option w64) with ⟨%γp, Hγp⟩
+      imod inv_alloc callN ⊤ iprop(
+          (k8s_dist.linUD γ g0 (boxIn x) Φt ∗ £ 1 ∗ dghostVar γc (DFrac.own 1) (none : Option KVState)) ∨
+          (∃ (σ : KVState) (R : w64), dghostVar γc DFrac.discard (some σ) ∗
+            dghostVar γp DFrac.discard (some R) ∗ ⌜σ.rev = uint.nat R⌝ ∗
+            ghostMapElem γ.r σ.rev DFrac.discard σ ∗
+            ((contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
+              ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2) ∨ dghostVar γt (DFrac.own 1) ())))
+          $$ [HU Hlc1 Hγc] with #Hci
+      · inext
+        ileft
+        iframe Hlc1 Hγc HU
+      ihave #Hc : k8s_dist.getCallD γ c g0 (sentV lD) (sentV lU) γc γt γp x Φt $$ []
+      · iunfold k8s_dist.getCallD; iexact Hci
+      ihave Hmk := k8s_dist.getD_maker γ c hcd g0 c.K.kvs γs γsh okS σ₀ l0 (sentV lD) (sentV lU)
+        γc γt γp x hx Hgen.2.2.1 h3 Φt $$ [Hγp]
+      · iframe Hpfxs Hinv Hl0 Hc Hγp
+      have hQr : ∀ (R m : w64) (σ : KVState),
+          (fun (R : w64) (_ : w64) σ => k8s_dist.readQD c γc R σ) R m σ ⊢ (⌜kvWf c σ⌝ : IProp GF) := by
+        intro R m σ
+        unfold k8s_dist.readQD
+        iintro ⟨%h, -⟩
+        ipureintro; exact h.1
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True) (fun _ => iprop(True))
+          (fun R _ σ => k8s_dist.readQD c γc R σ) (fun _ => k8s_dist.plainLD c γ) listP okS
+          hc hrp hdi hvi hAs hse htb hnr hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQr hQL0 hQLP0)
+        $$ [Htt Hmk] as %y ⟨Htt, Hy⟩
+      · iframe Htt
+        iframe #
+        isimp only [if_neg h4k]
+        iunfold k8s_dist.callPreD
+        isimp only [if_neg hk0, if_neg hk1, if_neg hk2]
+        iexact Hmk
+      icases Hy with (%Hy | ⟨%σ, HQc, %Hy, #Hraw⟩)
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        exact absurd (by rw [Hxs]; rfl) Hok
+      · isimp only [if_neg h4k] at HQc
+        iunfold callAt at HQc
+        isimp only [if_neg hk] at HQc
+        icases HQc with #HQc
+        iunfold k8s_dist.readQD at HQc
+        icases HQc with ⟨%Hwr, #Hbit⟩
+        have hrev : σ.rev = uint.nat (W64 (σ.rev : Int)) := by
+          have := Hwr.2
+          simp only [W64, uint.nat, BitVec.toNat_ofInt]
+          omega
+        rw [callOut, if_neg h4k] at Hy
+        resolve1
+        ihave ⟨%σc, %Hs, #Hv⟩ := Hbit $$ %hrev
+        iapply fupd_wp
+        imod (getCallD_take γ c g0 (sentV lD) (sentV lU) γc γt γp x Φt σc) $$ [Htok Hlc2] with HΦc
+        · iframe Hc Hv Htok Hlc2
+        imodintro
+        resolve2
+        icases HΦc with ⟨HΦc, -⟩
+        ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, k8s_dist.abs_sameL c Hs, kStep_plain]) $$ HΦc
+        iapply (hfin y)
+        iframe HΦc Htt
+        iright; iexact Hraw
+    · -- a list: committed at its first page's first firing where it may (`listCommitOk`)
+      generalize htl : decide (xs.head? = some (W64 6)) = tl
+      imod dghostVar_alloc (GF := GF) (none : Option KVState) with ⟨%γc, Hγc⟩
+      imod dghostVar_alloc (GF := GF) () with ⟨%γt, Htok⟩
+      imod dghostVar_alloc (GF := GF) (none : Option w64) with ⟨%γp, Hγp⟩
+      imod inv_alloc callN ⊤ iprop(
+          (k8s_dist.linUD γ g0 (boxIn x) Φt ∗ £ 1 ∗ dghostVar γc (DFrac.own 1) (none : Option KVState)) ∨
+          (∃ (σ : KVState) (R : w64), dghostVar γc DFrac.discard (some σ) ∗
+            dghostVar γp DFrac.discard (some R) ∗ ⌜listCommitOk x tl R σ⌝ ∗
+            ghostMapElem γ.r σ.rev DFrac.discard σ ∗
+            (contAt g0 x (lOut x σ) Φt ∨ dghostVar γt (DFrac.own 1) ())))
+          $$ [HU Hlc1 Hγc] with #Hci
+      · inext
+        ileft
+        iframe Hlc1 Hγc HU
+      ihave #Hc : k8s_dist.listCallD γ g0 γc γt γp x tl Φt $$ []
+      · iunfold k8s_dist.listCallD; iexact Hci
+      ihave HmkQ := k8s_dist.listD_maker γ c hcd g0 c.K.kvs γs γsh okS σ₀ l0 γc γt γp x tl hx h4 Φt
+        $$ [Hγp]
+      · iframe Hpfxs Hinv Hl0 Hc Hγp
+      ihave #HmkP := k8s_dist.listD_makerP γ c hcd g0 c.K.kvs γs γsh okS σ₀ l0 γc x tl $$ []
+      · iframe Hpfxs Hinv Hl0
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True) (fun _ => iprop(True))
+          (fun _ _ => k8s_dist.plainLD c γ) (k8s_dist.listQD c γ γc x tl) listP okS
+          hc hrp hdi hvi hAs hse htb hnr hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp
+          (fun R σ => k8s_dist.listQD_callPure c γ γc x tl R σ)
+          (fun R σ σ' => k8s_dist.listQDP_pure c γ γc x tl R σ σ')) $$ [Htt HmkQ] as %y ⟨Htt, Hy⟩
+      · iframe Htt
+        iframe #
+        isimp only [if_pos h4]
+        iunfold listPre
+        iframe HmkQ HmkP
+      icases Hy with (%Hy | ⟨%σ, HQc, %Hy, #Hraw⟩)
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        exact absurd (by rw [Hxs]; rfl) Hok
+      · isimp only [if_pos h4] at HQc
+        icases HQc with ⟨%R, #HQc, %HRy⟩
+        ihave %Hrb : ⌜σ.rev + 2 < 2 ^ 63⌝ $$ [HQc]
+        · iunfold k8s_dist.listQD at HQc
+          icases HQc with ⟨%σc, %Hs, %Hw, -⟩
+          ipureintro
+          rw [← Hs.kvs_rev.2]; exact Hw.2.2.2.1
+        have hrev : σ.rev = uint.nat (W64 (σ.rev : Int)) := by
+          simp only [W64, uint.nat, BitVec.toNat_ofInt]
+          omega
+        rw [callOut, if_pos h4] at Hy
+        resolve1
+        have htl' : decide (y.Err' = W64 6) = tl := by
+          rw [← htl, Hxs]; simp only [List.head?_cons, Option.some.injEq]
+        subst htl'
+        iapply fupd_wp
+        imod (k8s_dist.listD_commit_proph c γ g0 γc γt γp x Φt R σ y hx h4 Hy HRy hrev)
+          $$ [Htok Hlc2] with HΦc
+        · iframe Hc HQc Htok Hlc2
+        imodintro
+        resolve2
+        ihave HΦc : contAt g0 x y Φt $$ [HΦc]
+        · iapply (contAt_plain' g0 x y (lOut x σ) Φt (by rw [lOut_plain, Hy]))
+          iexact HΦc
+        iapply (hfin y)
+        iframe HΦc Htt
+        iright; iexact Hraw
 
 end proof
 
