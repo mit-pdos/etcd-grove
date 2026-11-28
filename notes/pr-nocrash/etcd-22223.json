@@ -29,7 +29,7 @@
   "followup": {
     "outcome": "axiom-invalidated",
     "start_utc": "2026-11-28T07:54:25Z",
-    "end_utc": "2026-11-28T10:30:00Z",
+    "end_utc": "2026-11-28T10:15:00Z",
     "vm_builds": 75,
     "vm_build_seconds": 3921,
     "lean_files_changed": 85,
