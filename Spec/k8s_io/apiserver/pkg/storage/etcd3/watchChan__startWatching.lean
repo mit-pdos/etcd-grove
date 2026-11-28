@@ -19,6 +19,7 @@ only with initial events (`kModeOf`'s), and the resource prefix's key short enou
 -/
 module
 
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.ListDefsP
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.WatchProd
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
 
@@ -48,7 +49,7 @@ abbrev watchChan.startWatching.spec : Prop :=
     (sel : Obj → Bool) (emp : Bool) (inS : GoString → Bool) (m : KWatchMode)
     (Q : Nat → KVState → IProp GF) (procd alive : GName) (ctx : GoInterfaceOk) (kp : GoString)
     (recur : Bool) (r0 : w64) (q : Qp) (wcc : Loc) (γb : ChanNames),
-  (∀ lb σ, Q lb σ ⊢ ⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShort σ⌝) →
+  (∀ lb σ, Q lb σ ⊢ ⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP kp σ⌝) →
   (∀ lb lb' σ σ', Q lb σ ∗ Q lb' σ' ⊢ ⌜kvSameHist σ σ'⌝) →
   c.K.live →
   (m.bmReq = true → m.forceInit = true) →

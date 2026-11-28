@@ -13,6 +13,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.ListDefsP
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.WatchCons
 
 @[expose] public section
@@ -41,7 +42,7 @@ abbrev watchChan.run.spec : Prop :=
     (sel : Obj → Bool) (emp : Bool) (inS : GoString → Bool) (m : KWatchMode)
     (Q : Nat → KVState → IProp GF) (procd alive : GName) (ctx : GoInterfaceOk) (kp : GoString)
     (recur : Bool) (r0 : w64),
-  (∀ lb σ, Q lb σ ⊢ ⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShort σ ∧ kvWritesDec c σ ∧
+  (∀ lb σ, Q lb σ ⊢ ⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP kp σ ∧ kvWritesDec c σ ∧
     kvRevFits σ.rev⌝) →
   (∀ lb lb' σ σ', Q lb σ ∗ Q lb' σ' ⊢ ⌜kvSameHist σ σ'⌝) →
   c.K.live →

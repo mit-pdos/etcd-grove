@@ -20,6 +20,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SharedPend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Inv
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.InvP
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.InvSteps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPfxHist
 
@@ -39,9 +40,6 @@ open github_com.anishathalye.porcupine github_com.anishathalye.porcupine.Theory
 open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output Obj item)
 open go_etcd_io.etcd.server.v3.etcdserver
 
-/-- The prefix the store owns in the shared KV. -/
-abbrev regP : GoString := go!"/registry/"
-
 section pure
 variable [GooseExts]
 
@@ -49,11 +47,6 @@ variable [GooseExts]
 key (`keysOk` restricted to the owned prefix). -/
 def keysOkP (σ : KVState) : Prop :=
   ∀ r ≤ σ.rev, ∀ v ∈ (σ.at r).kvs, regP <+: v.key → v.key ∈ wkKeysL.map mkeyL
-
-/-- **The workload's values, under `/registry/`** (`valsOk` restricted to the owned prefix). -/
-def valsOkP (σ : KVState) : Prop :=
-  ∀ r ≤ σ.rev, ∀ v ∈ (σ.at r).kvs, regP <+: v.key →
-    ∀ d, driverCodec.dec v.value = some d → d.1.val.length ≤ 2 ^ 20
 
 /-- One change per revision under `/registry/`. -/
 def OneChangeP (σ : KVState) : Prop :=

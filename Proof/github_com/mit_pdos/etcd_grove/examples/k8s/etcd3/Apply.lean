@@ -279,7 +279,8 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         iintro H
         ihave %h := watchQ_pure γ c _ σ $$ H
         ipureintro
-        exact ⟨Nat.le_trans (Nat.le_max_left _ _) h.1, h.2⟩)
+        exact ⟨Nat.le_trans (Nat.le_max_left _ _) h.1, h.2.1, h.2.2.1, kvKeysShort_P _ h.2.2.2.1,
+          h.2.2.2.2⟩)
       (fun lb lb' σ σ' => watchQ_same γ c _ _ σ σ') hnr htb hok) $$ [$Hlt] as %y %o %ok ⟨Hlt, Hy⟩
     · iframe #
       isplitr
@@ -465,7 +466,9 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
   have hQp : ∀ (R m : w64) (σ : KVState), (fun _ _ => plainQ c) R m σ ⊢ (⌜kvWf c σ⌝ : IProp GF) :=
     fun _ _ σ => by iintro %h; ipureintro; exact h.1
   have hQL0 : ∀ (R : w64) (σ : KVState), (fun (_ : w64) σ => plainL (GF := GF) c γ σ) R σ ⊢
-      ⌜kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShort σ ∧ valsOk σ⌝ := fun _ σ => plainL_pure c γ σ
+      ⌜kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP regP σ ∧ valsOkP σ⌝ := fun _ σ =>
+    (plainL_pure c γ σ).trans (by
+      iintro %h; ipureintro; exact ⟨h.1, h.2.1, kvKeysShort_P _ h.2.2.1, valsOk_P h.2.2.2⟩)
   have hQLP0 : ∀ (R : w64) (σ σ' : KVState), (fun (_ : w64) σ => plainL (GF := GF) c γ σ) R σ ∗
       listP σ σ' ⊢ ⌜kvSameHist σ σ' ∧ σ.rev ≤ σ'.rev⌝ := fun _ σ σ' => plainLP_pure c γ σ σ'
   by_cases Hok : xs.head? = some (W64 4)
@@ -882,7 +885,8 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       · iexact Hinvs
       wp_apply (wp_call sp c (sentV lD) (sentV lU) x iprop(True) (fun _ => iprop(True))
           (fun _ _ => plainQ c) (listQ c γ γc x tl) listP hc hrp hdi hvi hAs hse htb hnr
-          hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp (fun R σ => listQ_pure c γ γc x tl R σ)
+          hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp (fun R σ => (listQ_pure c γ γc x tl R σ).trans (by
+            iintro %h; ipureintro; exact ⟨h.1, h.2.1, kvKeysShort_P _ h.2.2.1, valsOk_P h.2.2.2⟩))
           (fun R σ σ' => listQP_pure c γ γc x tl R σ σ')) $$ [Htt HmkQ] as %y ⟨Htt, Hy⟩
       · iframe Htt
         iframe #

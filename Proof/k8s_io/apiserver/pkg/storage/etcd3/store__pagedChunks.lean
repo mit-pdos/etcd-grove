@@ -28,9 +28,21 @@ variable [sem : go.Semantics]
 variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : k8s_io.apiserver.pkg.storage.etcd3.Assumptions]
 
+/-- A page's scan count: no more than the key-values under the prefix (`kvKeysShortP` bounds them). -/
 theorem pageKvsL_snd_le (s : KVStore) (kp : GoString) (recur : Bool) (st : GoString) (l : Nat) :
-    (pageKvsL s kp recur st l).2 ≤ s.kvs.length := by
-  unfold pageKvsL; exact List.length_filter_le _ _
+    (pageKvsL s kp recur st l).2 ≤ (s.kvs.filter fun kv => decide (kp <+: kv.key)).length := by
+  unfold pageKvsL
+  exact filter_le_pfx _ _ _ (fun _ hv => kInScope_prefix (Bool.and_eq_true _ _ ▸ hv).1)
+
+/-- A page's key-values are under the prefix. -/
+theorem pageKvsL_mem_pfx (s : KVStore) (kp : GoString) (recur : Bool) (st : GoString) (l : Nat)
+    (kv : EtcdKv) (h : kv ∈ (pageKvsL s kp recur st l).1) : kp <+: kv.key := by
+  have hf : kv ∈ s.kvs.filter fun v => kInScope kp recur v.key && !decide (go.GoStringLt v.key st) := by
+    unfold pageKvsL at h
+    by_cases hl : l = 0
+    · simpa only [hl, ↓reduceIte] using h
+    · simp only [hl, ↓reduceIte] at h; exact List.mem_of_mem_take h
+  exact kInScope_prefix (Bool.and_eq_true _ _ ▸ (List.mem_filter.1 hf).2).1
 
 theorem pageKvsL_fst_le (s : KVStore) (kp : GoString) (recur : Bool) (st : GoString) (l : Nat) :
     (pageKvsL s kp recur st l).1.length ≤ (pageKvsL s kp recur st l).2 := by
@@ -314,6 +326,7 @@ theorem store.pagedChunks.wp_proof
         · rw [hck]; simp
         · rw [hck]
           have := (hks (uint.nat R0) hRle).2 kl (hmem kl hklm)
+            (by have h := hklm; rw [← hpgdef] at h; exact pageKvsL_mem_pfx _ _ _ _ _ kl h)
           simp only [List.length_append, List.length_cons, List.length_nil]; omega
         · rfl
         · simp only [pagesL]; by_cases h : limN lim0 < 10000 <;> simp only [h, ↓reduceIte] <;> omega
@@ -538,6 +551,7 @@ theorem store.pagedChunks.wp_proof
         · rw [hck]; simp
         · rw [hck]
           have := (hks (uint.nat R) hRle).2 kl (hmem kl hklm)
+            (by have h := hklm; rw [← hpgdef] at h; exact pageKvsL_mem_pfx _ _ _ _ _ kl h)
           simp only [List.length_append, List.length_cons, List.length_nil]; omega
         · rw [pagesL_succ, hL]
         · rw [pagesL_succ, hL]

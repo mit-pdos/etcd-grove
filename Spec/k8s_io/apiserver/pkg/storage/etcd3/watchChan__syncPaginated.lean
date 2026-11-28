@@ -12,6 +12,7 @@ events at it (`kInitRaws`); or an error the watcher's error paths accept (`kErrO
 -/
 module
 
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.ListDefsP
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.WatchProd
 
 @[expose] public section
@@ -40,7 +41,7 @@ abbrev watchChan.syncPaginated.spec : Prop :=
     (sel : Obj → Bool) (emp : Bool) (inS : GoString → Bool) (m : KWatchMode)
     (Q : Nat → KVState → IProp GF) (procd alive : GName) (ctx : GoInterfaceOk) (kp : GoString)
     (recur : Bool) (r0 : w64) (lbf : Nat) (q : Qp),
-  (∀ lb σ, Q lb σ ⊢ ⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShort σ⌝) →
+  (∀ lb σ, Q lb σ ⊢ ⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP kp σ⌝) →
   (∀ lb lb' σ σ', Q lb σ ∗ Q lb' σ' ⊢ ⌜kvSameHist σ σ'⌝) →
   c.K.live →
   m.forceInit = true → m.req ≤ lbf →

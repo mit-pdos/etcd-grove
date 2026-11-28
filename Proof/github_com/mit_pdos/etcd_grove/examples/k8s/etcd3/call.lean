@@ -259,7 +259,8 @@ local macro "list_ok" : tactic => `(tactic| (
   rw [hc, hpre] at hf
   isplitr
   rotate_left
-  · iapply (rawOk_list x h4 _ _ (kListL_vals σ hqv.2.2.2 _ hst _ _ _ _) vs hf)
+  · iapply (rawOk_list x h4 _ _ (kListL_vals σ hqv.2.2.2 _ hst _ _ _ _
+      (by first | exact hreg | (rw [← hpre]; exact hreg) | (rw [hpre] at hreg; exact hreg))) vs hf)
     iframe Hdeep
     ipureintro; exact ⟨rfl, rfl, rfl⟩
   ipureintro
@@ -275,17 +276,19 @@ private theorem itemOk_toObj (o : DObj) (n : w64) (hv : o.val.length ≤ 2 ^ 20)
   refine ⟨⟨h1, h2, h3, h4, h5⟩, rfl, ?_⟩
   simp [encodeWith, putF, tagV1]; omega
 
-/-- **A list's items are the store's decoded values** at a revision `valsOk` covers: short. -/
-private theorem kListL_vals (σ : KVState) (hv : valsOk σ) (s : KVStore)
-    (hs : ∃ r ≤ σ.rev, s = σ.at r) (sel : DObj → Bool) (lim : Nat) (kp : GoString) (recur : Bool) :
+/-- **A list's items are the store's decoded values** at a revision `valsOkP` covers (its scope is under
+`/registry/`): short. -/
+private theorem kListL_vals (σ : KVState) (hv : valsOkP σ) (s : KVStore)
+    (hs : ∃ r ≤ σ.rev, s = σ.at r) (sel : DObj → Bool) (lim : Nat) (kp : GoString) (recur : Bool)
+    (hkp : regP <+: kp) :
     ∀ p ∈ (kListL driverCodec.dec sel lim kp recur s).items, p.1.val.length ≤ 2 ^ 20 := by
   obtain ⟨r, hr, rfl⟩ := hs
   intro p hp
   have hm := ListModel.loop_items_mem _ _ _ _ hp
   simp only [List.mem_map, List.mem_filterMap, List.mem_filter, Option.map_eq_some_iff] at hm
-  obtain ⟨⟨k, q⟩, ⟨v, ⟨hv1, -⟩, d, hd, hq⟩, rfl⟩ := hm
+  obtain ⟨⟨k, q⟩, ⟨v, ⟨hv1, hsc⟩, d, hd, hq⟩, rfl⟩ := hm
   cases hq
-  exact hv r hr v hv1 d hd
+  exact hv r hr v hv1 (hkp.trans (kInScope_prefix hsc)) d hd
 
 /-- **An error's output and its `Raw`** (`o.Raw = Raw{Err: err}`): `EOther`'s, or `rawOk` (the error the
 store returned for the output's error kind; a rejection the input kind's sentinel, `drvInit`'s cell). -/
@@ -622,11 +625,16 @@ theorem call.wp_proof (wp_errOut : errOut.spec (GF := GF) (hG := hG))
     have hpre : c.pathPrefix = go!"/registry" := by
       unfold mkeyL at hpp; exact List.append_cancel_right hpp
     have hkk := prepareKeyM_eq _ _ _ _ hk
+    have hreg : regP <+: c.pathPrefix ++ k := by
+      have h := prepareKeyM_prefix c.pathPrefix _ _ _ _ (show prepareKeyM go!"/objs" _ _ = _ from hk)
+      rw [hpre] at h ⊢
+      exact (show regP <+: go!"/registry" ++ go!"/objs" from ⟨go!"objs", rfl⟩).trans h
     ihave #Hk8bg : k8sctx.k8sCtxOk (GF := GF) _root_.Perennial.context.backgroundCtxVal $$ []
     · iapply k8sctx.k8sCtxOk_background; iPkgInit
     wp_apply (wp_GetList DObj sp c driverListSpec context.backgroundCtxVal cd x.ListKey' (listOptsV x)
         _ 0 [] none k n (selD x) (predEmptyL x) QL PL
-        (fun R σ => (hQL R σ).trans (by iintro %h; ipureintro; exact ⟨h.1, h.2.1, h.2.2.1⟩)) hQLP hnr) $$ [Hlist Htt HQm] as %err0 ⟨Htt, Hres⟩
+        (fun R σ => (hQL R σ).trans (by
+          iintro %h; ipureintro; exact ⟨h.1, h.2.1, kvKeysShortP_mono hreg h.2.2.1⟩)) hQLP hnr) $$ [Hlist Htt HQm] as %err0 ⟨Htt, Hres⟩
     · rw [hc]
       iframe #
       iframe Htt Hlist HQm

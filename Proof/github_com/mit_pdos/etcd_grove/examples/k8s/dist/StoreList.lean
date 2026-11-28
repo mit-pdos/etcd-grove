@@ -4,8 +4,7 @@ Lean-first (no Rocq counterpart).
 `InvSteps.lean`'s plain first page (`plainL`, `plainL_read_au`) and later pages (`list_later_au`) on the shared
 cluster, over the share's read (`kvPfxP_readAuH`), and what the pages' posts tell `GetList` without
 `kvKeysShort`: on the shared KV other users' keys may be long and many, so only the facts under `/registry/` hold.
-- `kvKeysShortP p`: `kvKeysShort` restricted to the keys under `p`; `keysOkP_shortP` (from the store's
-  `keysOkP`).
+- `keysOkP_shortP`: `kvKeysShortP regP` (`ListDefsP.lean`) from the store's `keysOkP`.
 - `SameL` transfers: `kvWfHist_sameL`, `keysOkP_sameL`, `valsOkP_sameL`, `kvKeysShortP_sameL`.
 - `plainLD` (`plainL` at the caught-up state), `plainLD_pure`, `plainLD_read_au`; `listQD_pure` (K8-10's
   first page).
@@ -38,12 +37,6 @@ open go_etcd_io.etcd.server.v3.etcdserver
 section pure
 variable [GooseExts]
 
-/-- **`kvKeysShort` under a prefix** (K8-11): at every revision, fewer than `2 ^ 41` key-values under `p`, each
-key under `p` shorter than `opKeyMax`. What a list of a scope under `p` needs (its count, its pages' last keys). -/
-def kvKeysShortP (p : GoString) (σ : KVState) : Prop :=
-  ∀ R ≤ σ.rev, ((σ.at R).kvs.filter (fun kv => decide (p <+: kv.key))).length < 2 ^ 41 ∧
-    ∀ kv ∈ (σ.at R).kvs, p <+: kv.key → kv.key.length < opKeyMax
-
 /-- The workload's keys under `/registry/` are few and short (`keysOk_short` restricted). -/
 theorem keysOkP_shortP (σ : KVState) (h : keysOkP σ) : kvKeysShortP regP σ := by
   intro R hR
@@ -67,23 +60,6 @@ theorem keysOkP_shortP (σ : KVState) (h : keysOkP σ) : kvKeysShortP regP σ :=
   simp only [wkKeysL, List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil,
     or_false] at this
   rcases this with e | e | e | e <;> rw [e] <;> decide
-
-/-- A longer prefix keeps the bound (a list's scope, under the store's prefix, under `/registry/`). -/
-theorem kvKeysShortP_mono {p p' : GoString} {σ : KVState} (hp : p <+: p') (h : kvKeysShortP p σ) :
-    kvKeysShortP p' σ := by
-  intro R hR
-  obtain ⟨h1, h2⟩ := h R hR
-  refine ⟨Nat.lt_of_le_of_lt ?_ h1, fun kv hkv hk => h2 kv hkv (hp.trans hk)⟩
-  have e : (σ.at R).kvs.filter (fun kv => decide (p' <+: kv.key)) =
-      ((σ.at R).kvs.filter (fun kv => decide (p <+: kv.key))).filter
-        (fun kv => decide (p' <+: kv.key)) := by
-    rw [List.filter_filter]
-    apply List.filter_congr
-    intro kv _
-    by_cases hk : p' <+: kv.key
-    · simp [hk, hp.trans hk]
-    · simp [hk]
-  rw [e]; exact List.length_filter_le _ _
 
 /-- A property of every revision reads a state only up to its leases. -/
 theorem revs_sameL {σc σ : KVState} (hs : SameL σc σ) (P : Nat → KVStore → Prop) :
