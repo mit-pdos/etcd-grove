@@ -1712,3 +1712,62 @@ proof, seeds through `RunLin2`, does not need them and can go first).
 - **Next**: I1/I2 (cache bound, `Gen.spec`'s input-revision post) once the coordinator confirms; `RunStore`'s proof
   (seeds, `AwaitAccept`, `NewCache`, the `apply`/`gen` closures, `RunLin2`, `HistoryRevs`, `CheckShared`,
   `RealCheck`) and its linking file (as `SeedSharedLinked.lean`).
+
+## Handoff K8-35 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no top-level statement or trusted text changed. **One WIP `sorry`**
+(`RunStore.wp_proof`, commit marked WIP; no `Link`/`Results` reaches it, so no root's trust base changes).
+**Coordinator decisions (etcd-grove-03), recorded:**
+1. **Item 2 confirmed:** `storeDoOk`'s `OutRevsBelow` stays in the API servers' contract. Its discharger is the
+   API server side: `Serve`'s proof (its answers come from the store) plus K10's revision law (the store's
+   revision `< storeRevBound`).
+2. **I1, I2 approved** (internal): I1, the cache keeps "every cached object's revision `< B`", maintained by
+   `Record` from `OutRevsBelow`; I2, `Gen.spec`'s post bounds input revisions by `max(floor, B) + 200`. After the
+   `Gen.spec`/cache change, run the vocab diff of `k8s_robust_single_process` and `k8s_authz_robust` against
+   `/shared/tmp/k8-27/tcb-after/`: it must be empty, or stop and write what changed.
+
+**Premise table, changes to K8-32's** (`RunStore.spec`):
+
+| Premise | Discharged by |
+|---|---|
+| `storeDoOk`'s `OutRevsBelow storeRevBound x so.Out'` (contract post) | the API server side: `Serve.spec`'s proof (answers from the store) + K10's revision law (store revision `< storeRevBound`) — decision 1 |
+| `uint.nat r2 < storeRevBound` | K10's revision law (K8-34) |
+| `Clients·Ops + Watchers·WOps < 2^60` | `MainDeployment` from `WellFormed` (K12, K8-34) |
+| **`receiptBound GF ≤ 2^63`** (new, K8-35: `CounterClock.spec` takes it, as the driver's `Check.spec`) | adequacy (as `threadBound`) |
+
+**Done** (`dd1fec1972`, WIP):
+- New callee specs (post `True`; no caller relies on the answers): `Spec/.../k8s/etcd3/SetFeatures.lean`,
+  `Spec/.../etcd/dist/client/AwaitAccept.lean`, `Spec/.../k8s/dist/{ended,itoa}.lean`. No proofs yet (task 3's
+  link needs them: `SetFeatures` from `noStreaming`/`watchList`, `AwaitAccept` over `net.DialTimeout`/`Close`/
+  `time.Sleep`, `ended` trivial, `itoa` from `strconv.Itoa`).
+- `RunStore.spec` gains `receiptBound GF ≤ 2^63` (above).
+- `Proof/.../k8s/dist/RunStore.lean`: `RunStore.wp_proof` through `SetFeatures`, `zap.NewNop`, `NewClients`
+  (`kvClient_of_new`; `clientCoreAt_of_new'`, a copy of `LeaseDefs`' without its unused `v3rpc.Assumptions`, which
+  `RunStore.spec` does not take), `SeedShared`, `Close`, the contract's wand (from the seeds' `Q`s: `libState`, the
+  codec's triple, `r2 < 2^61`), `AwaitAccept`, `obs.Ready`, `Seeded.NewCache` (`hf62` from `seedSharedL_ok`),
+  the atomics' allocation, `StoreCodec` (`storeDoOk_persistent`, local), `AcceptAll`. Then `sorry`.
+
+**Blockers found** (task 1 cannot reach `CheckShared` without them):
+- **B1 (lintest API): the client index.** The `apply` closure indexes `addrs[in.Client]`; `in.Client = id`
+  (`Gen.spec`), and `lintest.genSpec` gives `gen` only `0 ≤ id` (`Defs.lean`), not `id < clients + clients2`
+  (true in Go: `RunLin2` spawns `runClient(id, …)` for those ids). So the index is unprovable against
+  `RunLin2.specChk`. Fix: `genSpec` with the bound (a parameter `n`, `{{ 0 ≤ id < n }}`), `runClient`'s and
+  `RunLin2`'s proofs carry it (27 files use `genSpec`; or a `genSpecB` + `RunLin2.specChkB` variant). A lintest
+  API change: coordinator.
+- **B2 (`HistoryRevs.spec`'s premises).** `histCost xs ≤ 2^62` is not provable from RunLin2's op bound
+  (`7·|xs|` alone reaches `7·2^60`), and `HistOpOk` (a successful list's items decode, `PreRV` shorter than 32)
+  has no source: `Gen`'s post does not give `x.PreRV'.length < 32` and `storeDoOk` does not give decodable items.
+  Options: K9-18's (a) step receipts / (b) Go caps (`notes/k8s-dist-k9.md`, "The counts the bounds need"), or a size
+  law in `storeDoOk` beside `OutRevsBelow` plus a smaller op bound (`< 2^58`) from `WellFormed`. Coordinator.
+- Small, for the RunLin2 step (no decision needed): `Linearizable (pMF g0 decOp) h → Linearizable acceptM h`
+  (no lemma yet; `acceptM` steps every op), and a clock namespace disjoint from `lintestN` (as `Check.lean`'s
+  `clockN`).
+
+**Not started:** I1, I2 (approved; next after B1/B2 are decided or in parallel: they do not depend on them),
+the rest of `RunStore`'s proof, its link.
+
+**Build of record**: `dd1fec1972`, fk-lean1, exit 0, 0 errors (`k8s.dist.RunStore` (proof), the four new specs;
+5356 jobs; one `sorry` warning, `RunStore.wp_proof`'s WIP; log `/shared/tmp/k835-build1.log`).
+`etc/tier-check.py --check`: ok.
+- **Next**: coordinator on B1/B2; I1, I2 (approved); then `RunStore`'s proof from `CounterClock` on and its link
+  (as `SeedSharedLinked.lean`), with proofs of the four new callee specs.
