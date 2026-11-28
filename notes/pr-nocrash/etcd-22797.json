@@ -1,0 +1,51 @@
+{
+  "pr": 22797,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22797",
+  "fork_branch": "pr-22797-nocrash-goose-lean",
+  "first": {
+    "outcome": "stuck",
+    "start_utc": "2026-11-27T20:20:21Z",
+    "end_utc": "2026-11-27T21:00:00Z",
+    "vm_builds": 2,
+    "vm_build_seconds": 237,
+    "lean_files_changed": 11,
+    "lean_lines_added": 29,
+    "lean_lines_removed": 22,
+    "generated_lines_added": 138,
+    "generated_lines_removed": 80,
+    "go_conflicts": 0
+  },
+  "followup": {
+    "outcome": "proved",
+    "start_utc": "2026-11-28T07:31:59Z",
+    "end_utc": "2026-11-28T07:43:35Z",
+    "vm_builds": 1,
+    "vm_build_seconds": 623,
+    "lean_files_changed": 0,
+    "lean_lines_added": 0,
+    "lean_lines_removed": 0
+  },
+  "total_lean_files_changed": 11,
+  "total_lean_lines_added": 29,
+  "total_lean_lines_removed": 22,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "etcd_dist.Watch_dist.wp_proof: still true (the created header's revision is unconstrained before and after the PR; its argument goes through v3rpc.watchSpec, re-proved over the new recvLoop)",
+    "etcd_dist.authd.WatchOn_dist.wp_proof: still true, same reason"
+  ],
+  "functions_reproved": [
+    "mvcc.watchableStore.watch",
+    "mvcc.watchStream.Watch",
+    "mvcc.watchableStore.NewWatchStream (isWatchable_store)",
+    "v3rpc.serverWatchStream.recvLoop",
+    "mvccfull stream.act / runner.endEpoch / stream.watch"
+  ],
+  "spec_changes": [
+    "mvcc.watchableStore.watch.spec: RET (PairV (PairV #w #r) #c), r unconstrained",
+    "mvcc.isWatchable (InvWatchStream): same triple-shaped return",
+    "mvcc.api WatchStream.Watch.contract: RET (PairV (PairV #id #rev) #err), rev unconstrained",
+    "SpecPlan watchStream__Watch / watchableStore__watch / recvLoop: triple return, rev = sigma.rev on success"
+  ]
+}
