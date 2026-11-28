@@ -9825,3 +9825,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   its `pwSure` (a workload fact `EtcdServer.UserAdd` discharges) and only gains `nob` in its step.
 - **Decision.** The lead (dsverify-net), follow-up (a) decided by the coordinator for Upamanyu
   (2026-11-28); the bcrypt narrowing is trusted text, for an independent axiom review before landing.
+
+## 2026-11-28: `HistoryRevs` / `CheckShared`: `RevsLBelow` (k8s-dist K8-45)
+
+- **Spec.** `k8s_etcd3.HistoryRevs.spec` (post) and `k8s_dist.CheckShared.spec` (premise `RevsLBelow R`,
+  passed on to `Seeded.SharedModel.spec`).
+- **Defect.** `RunStore` calls `CheckShared(seeded, HistoryRevs(lops), …)`, but `HistoryRevs.spec`'s post says
+  nothing of `R.byKey`/`R.fastByKey` and only `AnchorsOk` (anchors ⊇ the revisions shown) of `R.anchors`, so
+  `RevsLBelow R` (every revision of `R` below `2^62`) is unprovable at the call. Not a Go bug: Go's
+  `HistoryRevs` records only revisions the operations name.
+- **Evidence.** `RunStore.wp_proof` (K8-45 WIP, `sorry` right after the `HistoryRevs` call).
+- **Proposed change.** (1) `HistoryRevs.spec`'s post adds "every revision of `R` is one `HistoryRevs` records
+  for some operation" (an exact `recL x y` of what export.go:219-264 records, beside `insL`, the coarser
+  "may record" list the proof's `allSt` already tracks for the map sizes); the proof adds the contents to the
+  final map-to-slice loops. (2) `RunStore` bounds `recL` below `2^62` per operation: the inputs' from
+  `inOkD`'s `∀ y, InRevsBelow` and `Gen`'s cached-object bound, the outputs' from `OutRevsBelow`, except
+  `rvOfMsg(out.ErrMsg)` for an error message not of `preMsgL` form, which no spec bounds: either
+  `storeDoOk` (undischarged) adds "`rvOfMsgL y.ErrMsg' < storeRevBound`" (`OutRevsBelow`), or `distS`'s
+  `ioOk` carries it. Needs the coordinator's decision before Lean.
+- **Decision.** Pending (coordinator, etcd-grove-03).

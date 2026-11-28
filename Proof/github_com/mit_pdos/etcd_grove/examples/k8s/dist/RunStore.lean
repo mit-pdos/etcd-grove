@@ -216,6 +216,65 @@ def inOkD (c : StoreCfg GF DObj) (g0 : HSt) (n : Nat) (i : GoInterface) : IProp 
   iprop(∃ x : Input, ⌜i = boxIn x ∧ GenInA x ∧ FloorOk g0.st.rv x ∧ 0 ≤ sint.Z x.Client' ∧ sint.nat x.Client' < n ∧
     (∀ y, InRevsBelow (2 ^ 62) x y) ∧ x.PreRV'.length ≤ 8⌝ ∗ cachedIn c x)
 
+/-- (K8-45) What `distS`'s `ioOk` gives of an operation, besides its boxing: `RevsBelow`, `Gen`'s short `PreRV`,
+at most 200 events in an unfailed watch's answer, and (from `k8setcd3S`'s `ioOk`) `GenInA`. -/
+def DistOpOk (x : Input) (y : Output) : Prop :=
+  RevsBelow x y ∧ x.PreRV'.length ≤ 8 ∧
+    (x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200) ∧ GenInA x
+
+theorem distS_opsIoOk_pure (g0 : HSt) (lops : List github_com.anishathalye.porcupine.Operation) :
+    github_com.anishathalye.porcupine.opsIoOk (distS (GF := GF) g0) lops ⊢
+      ⌜∀ o ∈ lops, ∃ x y, o.Input' = boxIn x ∧ o.Output' = boxOut y ∧ DistOpOk x y⌝ := by
+  unfold github_com.anishathalye.porcupine.opsIoOk
+  refine (BigSepL.bigSepL_mono (Ψ := fun _ o =>
+    iprop(⌜∃ x y, o.Input' = boxIn x ∧ o.Output' = boxOut y ∧ DistOpOk x y⌝ : IProp GF)) ?_).trans
+    (BigSepL.bigSepL_pure_intro.trans (pure_mono fun h o ho => ?_))
+  · intro k o _
+    dsimp only [distS, k8setcd3S]
+    iintro ⟨⟨%x, %y, %h1, -, -⟩, %h2⟩
+    ipureintro
+    obtain ⟨x', y', hi, ho, hr, hp, hw⟩ := h2
+    obtain ⟨hi1, -, -, hga, -⟩ := h1
+    have hx : x = x' := Input_intoVal_inj (sem := sem) (package_sem := package_sem)
+      (GoInterfaceOk.mk.inj (GoInterface.ok.inj (hi1.symm.trans hi))).2
+    subst hx
+    exact ⟨x, y', hi, ho, hr, hp, hw, hga⟩
+  · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp ho
+    exact h k _ (List.getElem?_eq_getElem hk)
+
+theorem exists_boxed_xs (lops : List github_com.anishathalye.porcupine.Operation) (P : Input → Output → Prop)
+    (h : ∀ o ∈ lops, ∃ x y, o.Input' = boxIn x ∧ o.Output' = boxOut y ∧ P x y) :
+    ∃ xs : List (Input × Output),
+      List.Forall₂ (fun o p => o.Input' = boxIn p.1 ∧ o.Output' = boxOut p.2) lops xs ∧ ∀ p ∈ xs, P p.1 p.2 := by
+  induction lops with
+  | nil => exact ⟨[], .nil, by simp⟩
+  | cons o t ih =>
+    obtain ⟨x, y, h1, h2, hp⟩ := h o List.mem_cons_self
+    obtain ⟨xs, hf, hx⟩ := ih (fun o' ho' => h o' (List.mem_cons_of_mem _ ho'))
+    refine ⟨(x, y) :: xs, .cons ⟨h1, h2⟩ hf, fun p hq => ?_⟩
+    rcases List.mem_cons.1 hq with rfl | hq
+    · exact hp
+    · exact hx p hq
+
+include hG sem package_sem in
+/-- A history of boxed generated inputs writes workload keys, with fields that fit (`lin_hist_lists`'
+premises). -/
+theorem opsInFit_of_boxed (lops : List github_com.anishathalye.porcupine.Operation)
+    (h : ∀ o ∈ lops, ∃ x y, o.Input' = boxIn x ∧ o.Output' = boxOut y ∧ GenInA x) :
+    OpsIn wkKeysL (github_com.anishathalye.porcupine.histOf lops) ∧
+      OpsFit (github_com.anishathalye.porcupine.histOf lops) := by
+  have key : ∀ op ∈ github_com.anishathalye.porcupine.histOf lops, ∀ x a,
+      decOp op.val = some (x, a) → GenInA x := by
+    intro op hop x a hd
+    obtain ⟨o, ho, rfl⟩ := List.mem_map.1 hop
+    obtain ⟨x', y', h1, h2, hg⟩ := h o ho
+    simp only [github_com.anishathalye.porcupine.opOf, h1, h2] at hd
+    rw [k8s_etcd3.decOp_box (hG := hG)] at hd
+    obtain ⟨rfl, -⟩ := Prod.mk.inj (Option.some.inj hd)
+    exact hg
+  exact ⟨fun op hop x a hd => writeIn_of_genInA (key op hop x a hd),
+    fun op hop x a hd => writeFit_of_genInA (key op hop x a hd)⟩
+
 theorem RunStore.wp_proof
     (wp_SetFeatures : SetFeatures.spec (GF := GF) (hG := hG))
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
@@ -514,8 +573,59 @@ theorem RunStore.wp_proof
           simp only [storeRevBound]; omega
         exact ⟨fun h r hr => Nat.lt_of_lt_of_le (ha h r hr) hm, fun r h1 h2 => Nat.lt_of_lt_of_le (hb r h1 h2) hm⟩
     iframe Hclk Ht0; dsimp only [distS]; iexact Hlib
-  -- WIP (K8-43): `HistoryRevs` from `historyRevs_premises` (`Hio` gives each op's `distS` facts, `Hl` the count
-  -- `< 2^48` and `Linearizable`), then `CheckShared`
+  ihave %Hops := distS_opsIoOk_pure (GF := GF) (sem := sem) (package_sem := package_sem) (seedSharedL r1 r2) lops $$ Hio
+  obtain ⟨xs, Hfa, Hxs⟩ := exists_boxed_xs lops _ Hops
+  obtain ⟨Hin, Hfit⟩ := opsInFit_of_boxed (hG := hG) (sem := sem) (package_sem := package_sem) lops (fun o ho => by
+    obtain ⟨x, y, h1, h2, h⟩ := Hops o ho; exact ⟨x, y, h1, h2, h.2.2.2⟩)
+  have HK : wkKeysL.length ≤ 6 := by decide
+  have Hls := lin_hist_lists (hG := hG) (sem := sem) (package_sem := package_sem) HK (seedSharedL_in r1 r2)
+    (seedSharedL_fit r1 r2) Hin Hfit Hl.2.2.1 Hfa
+  have Hxl : xs.length < 2 ^ 48 := by
+    have := Hfa.length_eq; have := Hl.2.1; omega
+  obtain ⟨Hhok, Hcost⟩ := historyRevs_premises xs Hxl (fun p hp => (Hxs p hp).2.1) (fun p hp => (Hxs p hp).2.2.1)
+    (fun p hp hk he => ⟨(Hls p hp hk he).1, Nat.le_trans (Hls p hp hk he).2 HK⟩)
+  wp_apply wp_Int64_Load_inv (k8sdistAtomN.@"past") past_ptr as %_ -
+  · iframe #
+  wp_apply wp_Int64_Load_inv (k8sdistAtomN.@"pinned") pinned_ptr as %_ -
+  · iframe #
+  ipersist n
+  wp_join iprop(∃ s : GoString, comp_ptr ↦ s) at next with [comp] as ⟨%cs, comp⟩
+  · wp_if_destruct
+    · (try wp_auto)
+      wp_apply wp_itoa as %_ -
+      wp_apply wp_Int64_Load_inv (k8sdistAtomN.@"past") past_ptr as %_ -
+      · iframe #
+      wp_apply wp_itoa as %_ -
+      wp_apply wp_Int64_Load_inv (k8sdistAtomN.@"pinned") pinned_ptr as %_ -
+      · iframe #
+      wp_apply wp_itoa as %_ -
+      (try wp_auto)
+      wp_join_done
+    · (try wp_auto)
+      wp_join_done
+  (try wp_auto)
+  ipersist seeded
+  ipersist lops
+  wp_join iprop(lsl ↦* lops ∗ obs_ptr ↦ obs) at next with [Hlops Hhist obs] as ⟨Hlops, obs⟩
+  · wp_if_destruct
+    · iframe
+    · icases Hhist with (%Hn | #Hh)
+      · exact absurd Hn Hif
+      wp_bind (App (App (Val _) (Val _)) (Val _))
+      iapply Hh $$ [Hlops]
+      · iexact Hlops
+      inext
+      iintro Hlops
+      (try wp_auto)
+      (try wp_join_done)
+      (try iframe)
+  ipersist Hlops
+  (try wp_auto)
+  wp_apply (wp_HistoryRevs lsl lops xs DFrac.discard Hfa Hhok Hcost) as %rv ⟨-, %R, Hrevs, %HR⟩
+  · iframe #
+  (try wp_auto)
+  -- WIP (K8-45): `CheckShared` needs `RevsLBelow R`, which `HistoryRevs.spec`'s post does not give (ledger
+  -- 2026-11-28 "`HistoryRevs` / `CheckShared`: `RevsLBelow`"); then `storeLin_shared`, the first panic
   sorry
 
 end proof
