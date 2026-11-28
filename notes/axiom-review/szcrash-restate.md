@@ -106,3 +106,16 @@ unchanged; (d) the fresh review (3).
 **Build state:** first build (all `GooseLang.Ext.Fs.*` modules, commit `c634704fcd`) running on
 fk-lean2, host worktree `/home/ubuntu/eg/wt/fs-szcrash-evidence/2026-11-28` (client log
 `/shared/tmp/s7b-build1.log`). Result: see below.
+
+**Build 1 result (fk-lean2, `c634704fcd`, 23:15): failed, 29 errors, unfixed.** Only two modules
+were reached (the rest wait on `Ghost`): `Impl.lean` compiled clean.
+- `Ghost.lean` 325, 337, 344, 352: the new `OsFile.sizes_land` (325: `omega` in the `split`) and the
+  `crashSz_land_same`/`crashSz_land_trunc` proofs (337, 344: type mismatch, `CrashSz` now a def over
+  `crashSizes`, unfold it first; 352: `left` on an un-unfolded goal).
+- `Tests.lean` (does **not** import `Ghost`: move `sizes_land`/`sizes_synced`/`sizes_ofDisk` to
+  `Impl.lean`'s neighbourhood or a module both import): 240-243 (`fMix`'s crash size: unfold to `Or`
+  first), 280-285 and 382 (other destructurings of `CrashFile`'s old three-part size clause not
+  yet ported), 309 (`fApp`'s `split <;> omega`), 324 (anonymous constructor on the new clause),
+  426/438/451 (the missing lemmas), 674/680/694/785 (more old-clause uses: `omega` over the removed
+  bounds, a projection of `crashSizes`).
+Client log `/shared/tmp/s7b-build1.log`.
