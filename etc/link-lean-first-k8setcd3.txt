@@ -115,6 +115,7 @@ PinnedRead:
 Seeded__Floor:
 Seeded__NoForeign: isWrite HistoryRevs
 SeededAt: splitKey setItem
+SeedShared: splitKey storeKey encodeV0 setItem =client.v3.kv.wp_Put
 # (K8-8) the wrappers `RunStore` calls (`export.go`)
 FailureFree: failureFree
 Seeded__RealCheck: realCheck

@@ -32,6 +32,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Obj__SetRe
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.PastRead
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.PinnedRead
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Record
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.SeedShared
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.SeededAt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded__Floor
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded__NewCache
@@ -902,6 +903,14 @@ theorem wp_Record :
     EtcdGrove.k8s_etcd3.Record.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.Record.wp_proof wp_decodeWEvents wp_lastObj cache.wp_putW wp_objOf cache.wp_put
 
+theorem wp_encodeV0 :
+    EtcdGrove.k8s_etcd3.encodeV0.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.encodeV0.wp_proof wp_encodeWith
+
+theorem wp_SeedShared :
+    EtcdGrove.k8s_etcd3.SeedShared.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.SeedShared.wp_proof wp_splitKey wp_storeKey wp_encodeV0 wp_setItem client.v3.kv.wp_Put
+
 theorem wp_SeededAt :
     EtcdGrove.k8s_etcd3.SeededAt.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.SeededAt.wp_proof wp_splitKey wp_setItem
@@ -1205,10 +1214,6 @@ theorem wp_consume :
 theorem decoder.wp_DecodeListItem :
     EtcdGrove.k8s_etcd3.decoder.DecodeListItem.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.decoder.DecodeListItem.wp_proof wp_decodeObj
-
-theorem wp_encodeV0 :
-    EtcdGrove.k8s_etcd3.encodeV0.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.encodeV0.wp_proof wp_encodeWith
 
 theorem wp_encodeWEvents :
     EtcdGrove.k8s_etcd3.encodeWEvents.spec (GF := GF) (hG := hG) :=
