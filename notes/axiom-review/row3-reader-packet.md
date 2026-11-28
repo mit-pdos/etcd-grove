@@ -702,3 +702,111 @@ committed log), which R3-9's "risk item" estimated at one session.
 - Stopped by the brief's rule: the step-3 design needs a change beyond the approved `walDanglingValid` conjunct
   (a Go/fork change and its model, or trusted image text), see "Why it stops". `wal.restartOk_startRK`'s `hrd`
   `sorry` stays.
+
+## Fork ReadAll regression (R3-11, 2026-11-28): reproduced; cause `6293455e0`, not 0001–0006
+
+**Reproduced.** `examples/axiomcx/walreadallgap/` (`cd examples && go test ./axiomcx/walreadallgap/ -v`) builds
+R3-10's history through the WAL's public API with real crashes (a child process per phase, `os.Exit` without
+`Close` after its last synced call), terms t1 = 1, t2 = 2, t3 = 3:
+
+1. `Create`; `Save(hs{t1, C5}, 1..12@t1)`; `SaveSnapshot(10@t2)` (raftNode's `SaveSnap` of L_new's snapshot,
+   `raft.go:266-272`); killed before `Save(hs{t2, C5})` (`raft.go:276`; the apply thread is still waiting on
+   `notifyc`, so the backend is not replaced and keepfix's boot step does not move the WAL).
+2. Restart as `bootstrap` reads (`ValidSnapshotEntries` newest: 0, since 10 > commit 5; `Open`; `ReadAll`: term
+   t1, `1..12`); `Save(hs{t1, C5}, 13..14@t1)` (L_old).
+3. Restart (`1..14`); `Save(hs{t3, C10}, 10@t2, 11..15@t3)` (the overwrite from 10).
+4. `bootstrap`'s read: newest valid snapshot 10@t2, `Open`, `ReadAll`.
+
+`TestReadAllGapAfterReceivedSnapshot` asserts the correct read (commit 10, `11..15@t3`). Results (scratch module
+with the etcd modules replaced by checkouts of each revision; raft v3.7.0):
+
+| etcd | `ReadAll` at 10 |
+|---|---|
+| fork `be2e2542f` (this branch's pin), `df6af0c36` (`lean`'s pin), `8c28a4296` (walfs2 head), `6293455e0` | `ErrSliceOutOfRange` at entry 13@1, `len(ents)` 0: FAIL |
+| fork `ab3c28d9a` (parent of `6293455e0`), upstream `f061acd09` (the fork's upstream base), upstream `main` `84a45138f` | term 3, commit 10, `11..15@3`: PASS |
+
+Variant `TestReadAllGapSnapshotResent` (step 3 replaced by L_new sending `MsgSnap(10)` again: `SaveSnapshot(10@t2)`,
+`Save(hs{t2, C10})`, no entries; raft's log is the snapshot alone): the fork fails the same way (at entry 13,
+before the second record); upstream returns `11..14@t1` above the snapshot at 10@t2, the stale tail of
+`nonissues/etcd-wal-stale-entries-above-snapshot.md` that the fork's change was made to fix.
+
+**Raft allows the run.** Step 1: F's log conflicts with `MsgSnap(10@t2)` at 10 and its commit is 5, so raft
+restores (`raftLog.restore`) and the Ready carries the snapshot with `hs{t2}`; raftNode saves the snapshot
+first. Step 2: the term t2 was only in the unsaved hard state, so F restarts at t1; a `MsgApp` of term t1 equal
+to F's term is accepted (`raft.Step`, `m.Term == r.Term`), `prev 12@t1` matches, and L_old cannot commit past 5
+(10@t2 is committed, so no t1 entry at 10 can be). Step 3: a leader of t3 whose log still holds 10@t2 (it
+compacted less: etcd compacts each member's storage on its own, `SnapshotCatchUpEntries` behind its own
+snapshot) gets F's reject with hint `(14, t1)`, `findConflictByTerm` walks down to the last index whose term is
+at most t1 (9), and appends `10..15` after `prev 9`; F's `maybeAppend` truncates at the conflict 10, and its
+commit is `min(leader commit, 15) ≥ 10`. (L_new itself, its log compacted past 10, would send the snapshot
+again: the variant.)
+
+**Cause.** The fork commit `6293455e0` (with `ce3dbc097`, "walsnap", 2026-11-02, branch `goose-lean-walsnap`;
+`nonissues/etcd-wal-stale-entries-above-snapshot.md`), on the fork since before the WAL fixes: none of 0001–0006
+(`notes/wal-fsext-fork/README.md`) touches `ReadAll`'s fold, and `8c28a4296` fails only because it contains
+`6293455e0`. Its clear at the start record (`snap.Index > state.Commit` → `ents = ents[:0]`) is right for raft's
+log, but the entry records that follow, until a write at or below the start, belong to the log raft rebuilt
+without the snapshot (the restart did not see it), and they continue past the end of the cleared entries. Upstream
+has no clear, so it never sees the gap. Recorded as `nonissues/etcd-fork-wal-readall-gap-after-received-snapshot.md`
+(fork-only, as `etcd-fork-bootstrap-nil-snapshot-metadata.md`; `blocks-proof: yes`).
+
+**Proposed fork fix** (minimal; keeps `6293455e0`'s purpose: the read is still raft's log, stale entries above a
+received snapshot still go). Local commit `fff4e9f06` on `be2e2542f` in `/shared/tmp/r3-11/etcd` (branch
+`r3-11-readall-gap`, **not pushed**: the user pushes forks), saved as
+`notes/axiom-review/row3-readall-gap-fork-fix.patch`:
+
+```diff
+ 	var match bool
++	// discarded: the entries were cleared at the start snapshot's record (a received snapshot, above
++	// the commit). Until an entry at or below the start index truncates the log, the entry records
++	// belong to a log without the snapshot (a restart before the hard state after the snapshot was
++	// saved rebuilds raft's log without it), and one past the end of ents is dropped, not an error.
++	var discarded bool
+@@
+ 			if e.GetIndex() <= w.start.GetIndex() {
+ 				ents = ents[:0]
++				discarded = false
+ 			}
+@@
+ 				offset := e.GetIndex() - w.start.GetIndex() - 1
++				if offset > uint64(len(ents)) && discarded {
++					w.enti = e.GetIndex()
++					continue
++				}
+ 				if offset > uint64(len(ents)) {
+@@
+ 				if snap.GetIndex() > state.GetCommit() {
+ 					ents = ents[:0]
++					discarded = true
+ 				}
+```
+
+With it both tests pass, and so does the WAL package's `-run 'ReadAll|Snapshot|Open|Repair|Torn|Save|Cut|Recover|Release'`
+(go1.27, `GOWORK=off`); the full WAL suite (~35 min, `TestWALByteMix` failing by design) not run. A gap with no
+clear still fails (and still takes `f6ef28518`'s legacy-name fallback before the match). Why dropping is sound for
+raft's histories: a read at start `s` needs a commit `≥ s` saved after the record; the dangling period's log has a
+different entry at `s` (or ends below it) from the committed one, so that commit comes only after a write at or
+below `s` (the truncation, which ends the period) or another record at `s` above the commit (which clears again);
+the entries dropped are all overwritten or cleared by then. Contiguous entries after the clear (the old log ended
+at `s`) are appended as before and go the same way. Not upstream-relevant: upstream has no clear.
+
+**Lean impact** (none started):
+
+- Translation: pin bump (`etc/goose.py` `rev`, examples' `go.mod` via `notes/wal-fsext-fork/bump-go-mod.sh`),
+  `etc/goose.py --project etcd`; `Code/…/storage/wal.lean`'s `readAll` gains the local and the branch.
+- The Go-level fold (`WalEncFold.lean`: `RAState`, `raStep`, `goOp`, `readAllFold`; `WalEncFoldPend.lean`, the
+  pending entries) gains the flag; the `ReadAll` proof (`Proof/…/storage/wal/WAL__ReadAll.lean`, 2288 lines, its loop
+  invariant; `ReadAllLoopP.lean`, `ReadAllPure.lean`; `WalReadAllPost.lean`) re-proved for the new branch.
+- **Trusted text changes**: `readEnt`/`walFoldChkFrom` (`WalHist.lean`, "[trusted meaning]", under `walRead`,
+  `walReadFrom`, `walReadAt` and so the restart contract `bootstrapRestartContract`/`wal.restartOk`) must carry the
+  flag (set by `walSaveSnap`'s clear, `WalRecsCore.lean`, reset by a truncation at or below the base) so that the
+  reader is `some` on these histories. The WAL tester's Go reference (`examples/etcd/wal/ref.go`, `:144`) changes the
+  same way and its differential runs are redone. No axiom is added or removed; the statements' names stay. This is
+  a change to the reader text Upamanyu reviews (the row 3 trust list).
+- Lemma churn: `walFoldChkFrom` in 22 files (157 lines), `readEnt` in 21, `walSaveSnap` in 29, mostly
+  `WalHistLemmas`, `WalNorm`, `WalLinkPure` and the restart invariants (`InvWalCrash`, `InvRestart`,
+  `InvCrashImage`).
+- Then row 3's step 3 resumes with R3-10's conditional `RdOk` (R3-9's risk item, ~1 session).
+
+**Estimate:** fork push + pin bump + retranslation and `ReadAll`'s proof: 1 session; the trusted reader's flag,
+`ref.go` and the lemma churn: 1–2 sessions; row 3's step 3 after it: 1. About 3–4 sessions in all.
