@@ -72,7 +72,7 @@ theorem wp_newClient [HasExt reflectExt] : newClient.spec (GF := GF) (hG := hG) 
 
 /-- A writer machine's call, linked: `Writer` across machines over `kv.Put.spec` (the client's linked
 contract). -/
-theorem wp_writerOp : writerOp.spec (GF := GF) (hG := hG) :=
+theorem wp_writerOp [HasExt reflectExt] : writerOp.spec (GF := GF) (hG := hG) :=
   writerOp.wp_proof (Writer_dist.wp_proof EtcdGrove.etcdstart.context.wp_WithTimeoutBackground EtcdGrove.context.wp_ErrAny
     client.v3.kv.wp_Put)
 

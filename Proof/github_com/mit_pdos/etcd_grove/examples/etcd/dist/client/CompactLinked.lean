@@ -56,7 +56,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- **compact's `checkCompactRev`, linked.** -/
-theorem wp_checkCompactRev : checkCompactRev.spec (GF := GF) (hG := hG) :=
+theorem wp_checkCompactRev [HasExt reflectExt] : checkCompactRev.spec (GF := GF) (hG := hG) :=
   checkCompactRev.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny WithRev.wp_proof Watch_dist.wp_proof
     etcdstart.wp_CompactRev client.v3.kv.wp_Get
