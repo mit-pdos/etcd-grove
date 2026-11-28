@@ -107,7 +107,8 @@ and output a hex encoded line of binary for each input line`)
 
 func readUsingReadAll(lg *zap.Logger, startFromIndex bool, startIndex *uint64, endIndex *uint64, dataDir string, waldir *string) []*raftpb.Entry {
 	var (
-		walsnap = &walpb.Snapshot{}
+		pos     wal.Position
+		walsnap *walpb.Snapshot
 		err     error
 	)
 
@@ -123,13 +124,13 @@ func readUsingReadAll(lg *zap.Logger, startFromIndex bool, startIndex *uint64, e
 		if *startIndex > 0 {
 			*startIndex--
 		}
-		index := *startIndex
-		walsnap.Index = &index
+		pos.Index = *startIndex
 	} else {
 		walsnap, err = latestSnapshot(lg, wd)
 		if err != nil {
 			log.Fatalf("Failed reading latest WAL snapshot entry: %v", err)
 		}
+		pos.Index, pos.Term = walsnap.GetIndex(), walsnap.GetTerm()
 
 		if walsnap.GetIndex() == 0 && walsnap.GetTerm() == 0 {
 			fmt.Print("Snapshot:\nempty\n")
@@ -139,7 +140,7 @@ func readUsingReadAll(lg *zap.Logger, startFromIndex bool, startIndex *uint64, e
 		fmt.Println("Start dumping log entries from snapshot.")
 	}
 
-	w, err := wal.OpenForRead(zap.NewExample(), wd, walsnap)
+	w, err := wal.OpenForRead(zap.NewExample(), wd, pos)
 	if err != nil {
 		log.Fatalf("Failed opening WAL: %v", err)
 	}
