@@ -2434,7 +2434,7 @@ theorem etcd_kvRunOksM [HasExt reflectExt] (p q s : Loc)
 `etcdSvc`, 2026-11-27): with auth off, at KV names `γk` of the same KV as the member's read names
 (`kvSame`), the store's receipts bounded, `etcd_kvRunOksM`'s contracts at the specs that quantify
 the member away (`etcdPutSpecV γk`, ...: `etcdPutSpecV_M`, ...). -/
-theorem etcd_kvRunOksV (p q s : Loc)
+theorem etcd_kvRunOksV [HasExt reflectExt] (p q s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64) (il im iu : GoFunc)
     (γk : KVNames) (hon : E.authOn = false) (hρ : ρ.rd = γr) (hk : kvSame γr.kv γk)
     (hrb : receiptBound GF ≤ 2 ^ 62) (HL : srvLevels (GF := GF)) :
@@ -2507,7 +2507,7 @@ run pool (`srvRunPool`), with the levels they take (`srvLevels`). The server's v
 (`isServerReqM E.authOn`, `isServerReadM E.authOn`, the published auth index `srvAuthLb`, the KV
 server's answers `srvKVAnsM E.authOn`); with auth off, its read names are the request path's
 (`hρ`). -/
-theorem etcd_kv_servedM_with (addr : GoString) (p q s : Loc)
+theorem etcd_kv_servedM_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64) (il im iu : GoFunc)
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF)) (ms : List (GrpcMethod GF))
     (hregs : ∀ x ∈ etcdKVRegs (GF := GF) q, x ∈ regs)

@@ -36,7 +36,7 @@ open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote
 open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)
 
 section nocrash
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
   GooseGlobalGS.gooseInvGS
 
 section boot
@@ -321,7 +321,7 @@ every generation's `CrashBootWpT`). -/
 section crash
 open NetFs
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExtsCrashInterp
-  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS
+  kvraftExts_hasNet kvraftExts_hasFs kvraftExts_hasReflect GooseGlobalGS.gooseInvGS
 
 /-- **`hraft_robust` from the restartable servers' obligations** (see the section's header): for some
 precondition `Pc K j` of server `j`'s generations, its first generation (`Hfirst`) and every
