@@ -213,9 +213,10 @@ theorem bigSepL_down_put {N : Nat} (P : Fin N → IProp GF) (ds : List Bool) (j 
     iexact Hj
 
 /-- **Under B2** (`Cluster.run.specB2`): B1's loop over `nodeOwnB2 … .idle`, its condition the kill
-flag; the death path: the ticker stopped, the node's state left for the restarter (`nodeOwnB2_vacate`)
-in the `mu` lock with the goroutine's thread token (`down[j] = true`), `nodesWg.Done()` with the exit
-shares, which gives the slot's token back. -/
+flag; at both exits the goroutine refills its lent `nodesWg` slot with its own thread token
+(`sync.tokJoin.unlend`, the slot's receipt `slotRcpt` back) and calls `nodesWg.Done()` with the exit
+shares, which gives a token back; on the death path, the ticker stopped, the node's state left for the
+restarter (`nodeOwnB2_vacate`) in the `mu` lock with the receipt (`down[j] = true`). -/
 theorem Cluster.run.wp_proofB2
     (wp_NewTicker : time.NewTicker.spec (GF := GF) (hG := hG))
     (wp_TStop : time.Ticker.Stop.spec (GF := GF) (hG := hG))
@@ -297,8 +298,11 @@ theorem Cluster.run.wp_proofB2
       · iexists tch, γt; iexact Ht
       (try wp_auto)
       iunfold nodeDoneB2 at Hdone
-      wp_apply (sync.tokJoin.WaitGroup.wp_Done_of wp_Done antNodesN iprop(False) _ (nodeExitB2 c γ q))
-        $$ [$Hsync $Hdone $Hex] as -
+      imod sync.tokJoin.unlend antNodesN (slotRcpt γ) _ _ ⊤ (fun _ _ => CoPset.mem_full)
+        $$ [Hdone Htok] with ⟨Hdone, -⟩
+      · iframe Hdone Htok
+      wp_apply (sync.tokJoin.WaitGroup.wp_Done_of wp_Done antNodesN (slotRcpt γ) _ (nodeExitB2 c γ q))
+        $$ [$Hsync $Hdone $Hex] as Htok
       (try wp_auto)
       wp_for_post
       iapply HΦ; iexact Htok
@@ -363,6 +367,10 @@ theorem Cluster.run.wp_proofB2
     · iframe Hc Hl Hnc; iapply Hown; iexact Hdead
     imodintro
     iframe Hnc
+    iunfold nodeDoneB2 at Hdone
+    imod sync.tokJoin.unlend antNodesN (slotRcpt γ) _ _ ⊤ (fun _ _ => CoPset.mem_full)
+      $$ [Hdone Htok] with ⟨Hdone, Hrc⟩
+    · iframe Hdone Htok
     wp_apply wp_Lock $$ [$Hsync $Hmu] as ⟨Hlocked, Hinv⟩
     iunfold downInvB2 at Hinv
     icases Hinv with ⟨%dsl, %ds, Hdn, Hds, %Hdsl, Hbig⟩
@@ -390,10 +398,10 @@ theorem Cluster.run.wp_proofB2
     have hlen : (ds.set j.val true).length = γ.R.N := by rw [List.length_set]; exact Hdsl.1
     cases Hif : ds[j.val]!
     · ihave Hbig := bigSepL_down_put (fun k => iprop((∃ v : AntSim.NodeView, nodeOwnB2 c γ k ns[k.val]! v .down) ∗
-          threadTok)) ds j Hif hjl $$ [Hdown Htok Hbig]
+          slotRcpt γ)) ds j Hif hjl $$ [Hdown Hrc Hbig]
       · iframe Hbig
         rw [hn]
-        iframe Htok
+        iframe Hrc
         iexists _; iexact Hdown
       wp_apply wp_Unlock _ (downInvB2 c γ ns) $$ [$Hsync $Hmu $Hlocked Hdn Hds Hbig]
       · iunfold downInvB2
@@ -401,8 +409,7 @@ theorem Cluster.run.wp_proofB2
         iframe Hdn Hds Hbig
         ipureintro; exact ⟨hlen, hR⟩
       try wp_auto
-      iunfold nodeDoneB2 at Hdone
-      wp_apply (sync.tokJoin.WaitGroup.wp_Done_of wp_Done antNodesN iprop(False) _ (nodeExitB2 c γ q))
+      wp_apply (sync.tokJoin.WaitGroup.wp_Done_of wp_Done antNodesN (slotRcpt γ) _ (nodeExitB2 c γ q))
         $$ [$Hsync $Hdone Hl Had] as Htok
       · iunfold nodeExitB2; iframe Hl Had
       try wp_auto
@@ -416,9 +423,8 @@ theorem Cluster.run.wp_proofB2
         iframe Hdn Hds Hbig
         ipureintro; exact Hdsl
       try wp_auto
-      iunfold nodeDoneB2 at Hdone
-      wp_apply (sync.tokJoin.WaitGroup.wp_Done_of wp_Done antNodesN iprop(False) _ (nodeExitB2 c γ q))
-        $$ [$Hsync $Hdone Hl Had] as -
+      wp_apply (sync.tokJoin.WaitGroup.wp_Done_of wp_Done antNodesN (slotRcpt γ) _ (nodeExitB2 c γ q))
+        $$ [$Hsync $Hdone Hl Had] as Htok
       · iunfold nodeExitB2; iframe Hl Had
       try wp_auto
       iapply HΦ; iexact Htok

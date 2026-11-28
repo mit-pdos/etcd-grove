@@ -9743,6 +9743,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   top-level theorem may assume; listed in the B2 packet for the coordinator.
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (harness round 30's proposal 3).
 
+## 2026-11-28: B2 harness round 32, every node goroutine's `nodesWg` slot lent (antithesis parity B2, #33)
+
+- **Spec.** `AntNamesB2`, `nodeDoneB2`, `restarterOwn`, `downInvB2` (`HarnessDur.lean`); new `slotRcpt`, `antLendN`.
+- **Defect.** Harness round 31's plan (only the initial goroutines lent, the restarter token-backed, `downInvB2`
+  holding a `threadTok`) is token-unbalanced: a killed initial goroutine holds its running token and a lent slot, but
+  must deposit a token in `downInvB2`, refill its slot before `nodesWg.Done` (`tokJoin`'s `Done` takes `ownDone`) and
+  still exit with a token.
+- **Change.** `AntNamesB2` gains `lendR : GName`; `slotRcpt γ := ownToks γ.lendR 1`, its authority
+  `ownTokAuth γ.lendR R.N` in an invariant (`antLendN`) `RunCluster` allocates, whence the lending law
+  (`lendLawCtr_of_bound` at `K = 9`). `nodeDoneB2 c γ q := sync.tokJoin.ownLent antNodesN (slotRcpt γ) (c.[H.Cluster,
+  go!"nodesWg"]) (nodeExitB2 c γ q)`; `restarterOwn`'s `ownAdder` at `L := slotRcpt γ`; `downInvB2`'s down entry
+  `(∃ v, nodeOwnB2 c γ j ns[j.val]! v .down) ∗ slotRcpt γ` (was `∗ threadTok`). Proofs: `Cluster.run` refills its slot
+  with its own token at both exits (`tokJoin.unlend`), calls `Done` and exits with the returned token; on death the
+  receipt goes into `downInvB2`. `Cluster.restart` adds with the restarter's token, lends with the deposited receipt
+  (`tokJoin.lend`) and runs the child on the lent token. The spec texts of `Cluster.run`, `Cluster.restart` and
+  `RunCluster` are unchanged. Untrusted (no top-level text).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (harness round 31's redesign).
+
 ## 2026-11-28: B2 raft round 6, `raftState_durLog.law` (antithesis parity B2, #33)
 
 - **Spec.** New raft API law `raftState_durLog.law` (`Proof/go_etcd_io/raft/v3/RawNodeStartApi.lean`), proved by

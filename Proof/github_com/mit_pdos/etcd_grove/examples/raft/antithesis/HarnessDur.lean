@@ -230,14 +230,29 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [StorageModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 
-/-- **B2's ghost names**: B1's and the run's liveness (`liveR`, shared by the node goroutines and the
-restarter). (At the unification, a field of `AntNames`.) -/
+/-- **B2's ghost names**: B1's, the run's liveness (`liveR`, shared by the node goroutines and the
+restarter), and the receipts of the `nodesWg` slots the node goroutines lend out (`lendR`,
+`slotRcpt`). (At the unification, fields of `AntNames`.) -/
 structure AntNamesB2 extends AntNames where
   liveR : GName
+  lendR : GName
 
 /-- **A share `q` of the run's liveness**: the run is not over while any share is out of the
 invariant (`antInvB2`). -/
 def runLive (γ : AntNamesB2) (q : Qp) : IProp GF := dghostVar γ.liveR (DFrac.own q) ()
+
+/-- (#33 parity B2, harness round 32, lead-approved) **A `nodesWg` slot's receipt**: one of the
+`R.N` tokens of `lendR`, whose authority (`ownTokAuth γ.lendR R.N`) `RunCluster` puts in an
+invariant (`antLendN`), so that at most `R.N` receipts coexist (`sync.tokJoin.lendLawCtr_of_bound`).
+Every node goroutine runs on its slot's lent thread token (`nodeDoneB2`); a killed node's receipt
+waits in the `mu` lock (`downInvB2`) for the restarter, which lends the new slot's token with it. -/
+def slotRcpt (γ : AntNamesB2) : IProp GF := ownToks γ.lendR 1
+
+instance slotRcpt_timeless (γ : AntNamesB2) : Timeless (slotRcpt (GF := GF) γ) := by
+  unfold slotRcpt; infer_instance
+
+/-- The namespace of the receipts' authority (`slotRcpt`). -/
+def antLendN : Namespace := nroot.@"antithesis_lend"
 
 /-- **The run's invariant under B2, open** (`antOpen`'s, its relation `AntRunD`). -/
 def antOpenB2 (γ : AntNames) : IProp GF :=
@@ -516,14 +531,15 @@ abbrev nodeOwnB2 (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : Ant
 
 /-- **The `mu` lock's invariant under B2** (`Cluster.down`, `downInv`'s): which node goroutines have
 stopped dead and not been restarted; each such node's state deposited (`nodeOwnB2 … .down`, killed),
-for the restarter, with a thread token (the dead goroutine's, deposited before its `nodesWg.Done`, which
-gives it back the token of its `nodesWg` slot): the restarted goroutine's own, since the restarter's
-`Add(1)` deposits the restarter's token in the new slot and `go` gives the restarter a fresh one. -/
+for the restarter, with its `nodesWg` slot's receipt (`slotRcpt`: the dead goroutine refilled its lent
+slot with its own thread token before its `nodesWg.Done`, which gives it back; #33 parity B2, harness
+round 32, lead-approved): the restarter's `Add(1)` deposits its token in the new slot, lends it with
+this receipt, and runs the restarted goroutine on it (`go` gives the restarter a fresh one). -/
 def downInvB2 (c : Loc) (γ : AntNamesB2) (ns : List Loc) : IProp GF :=
   iprop(∃ (dsl : GoSlice) (ds : List Bool), c.[H.Cluster, go!"down"] ↦ dsl ∗ dsl ↦* ds ∗
     ⌜ds.length = γ.R.N ∧ (γ.mode.Restarts' = false → ∀ b ∈ ds, b = false)⌝ ∗
     [∗list] j ∈ List.finRange γ.R.N,
-      if ds[j.val]! then iprop((∃ v : AntSim.NodeView, nodeOwnB2 c γ j ns[j.val]! v .down) ∗ threadTok)
+      if ds[j.val]! then iprop((∃ v : AntSim.NodeView, nodeOwnB2 c γ j ns[j.val]! v .down) ∗ slotRcpt γ)
       else iprop(emp))
 
 /-- (#33 parity B2, harness round 29, lead-approved) **raft's static facts a restart needs**
@@ -571,19 +587,22 @@ thread tokens, since the restarter adds without bound). -/
 def antNodesN : Namespace := nroot.@"antithesis_nodes"
 
 /-- **The restarter's resources** (`restarter`, `restart`): the `nodesWg` join's adder (single-adder,
-thread-token-backed `sync.tokJoin`, no lending: the only adder after `RunCluster`'s first `N` adds,
+thread-token-backed `sync.tokJoin`, its slots lent against `slotRcpt`: the only adder after
+`RunCluster`'s first `N` adds,
 handed to the restarter and back through `behWg`), whose accumulated `Done` resources give back the
 shares `qp`, and its own share `q` of the run's liveness and of the network's adders, from which it
 splits a restarted goroutine's; the two make up `Q`, what `RunCluster` handed it. -/
 def restarterOwn (c : Loc) (γ : AntNamesB2) (Q : Qp) : IProp GF :=
   iprop(∃ (k : Nat) (P : IProp GF) (q qp : Qp),
-    sync.tokJoin.ownAdder antNodesN iprop(False) (c.[H.Cluster, go!"nodesWg"]) k P ∗
+    sync.tokJoin.ownAdder antNodesN (slotRcpt γ) (c.[H.Cluster, go!"nodesWg"]) k P ∗
     (P -∗ nodeExitB2 c γ qp) ∗ nodeExitB2 c γ q ∗ ⌜q + qp = Q⌝)
 
-/-- **What a node goroutine holds to end** (`Cluster.run`'s, under B2): the right to call
-`nodesWg.Done` with its share of the run's liveness and of the network's adders. -/
+/-- **What a node goroutine holds to end** (`Cluster.run`'s, under B2): its `nodesWg` slot, its
+thread token lent out (the goroutine runs on it) against a receipt `slotRcpt` (#33 parity B2, harness
+round 32, lead-approved): refilled with the goroutine's token, the right to call `nodesWg.Done` with
+its share of the run's liveness and of the network's adders. -/
 def nodeDoneB2 (c : Loc) (γ : AntNamesB2) (q : Qp) : IProp GF :=
-  sync.tokJoin.ownDone antNodesN iprop(False) (c.[H.Cluster, go!"nodesWg"]) (nodeExitB2 c γ q)
+  sync.tokJoin.ownLent antNodesN (slotRcpt γ) (c.[H.Cluster, go!"nodesWg"]) (nodeExitB2 c γ q)
 
 end defs
 
