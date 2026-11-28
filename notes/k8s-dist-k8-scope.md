@@ -1662,3 +1662,53 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or
 - **Next**: `WellFormed`'s spec and proof (plan in 1); `RunStore`'s proof and link (`RevsBelow` per op needs
   item 4's facts in `storeDoOk` first: decide where the revision bound enters); `CheckShared`'s `RevsBelow`
   bound vs `MinRV`'s `+200`.
+
+## Handoff K8-34 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or trusted text changed.
+**Coordinator decisions (etcd-grove-03), recorded:**
+1. **`RevsBelow`: K9's landed `CheckShared.spec` is not loosened.** The store-revision bound `RunStore` assumes
+   tightens from `2^62` to `2^61`, one named premise: `storeRevBound := 2^61` (`RunStoreDefs.lean`), **K10's
+   revision law** (statement packet D7(a); time receipts bound revisions far below it). Every output revision is
+   then `< 2^61`, a watch's `MinRV ≤ 2^61 + 201 < 2^62`.
+2. **`WellFormed`'s Lean spec** (with `AddrCount`, `NodeCount`, `storeClients`) is K12's (K8-33's plan, "Handoff
+   K8-33" item 1). `RunStore.spec` keeps `Clients·Ops + Watchers·WOps < 2^60` as a premise; its header marks it
+   "discharged by `MainDeployment` from `WellFormed` (K12)".
+
+**Done** (`128fb942f3`):
+- `RunStore.spec`: `⌜uint.nat r2 < storeRevBound⌝` (was `< 2^62`); header updated for 1 and 2.
+- `storeDoOk`'s post gains `⌜OutRevsBelow storeRevBound x so.Out'⌝`: every revision the answer names (`y.RV'`,
+  `ErrRV'`, `ListRV'`, a list's items, the watch events with `t < 4`, the object of `preMsgL x o`) is below the
+  bound. **This is what `storeDoOk` was missing** (decision 1's last case): its `ioOk` relates the answer to the
+  store only through `rawOk`/`wrawOk`, with no numeric bound, and `RunStore` has no handle on the store's revision
+  during the run; the answer's bound is the law's consequence at each call ("at most the store's revision then"),
+  for K10 to give with `Serve.spec`'s post. Coordinator: confirm this placement of the law (contract post, same name
+  as the `r2` premise).
+- `OutRevsBelow`, `InRevsBelow` (the two halves of `RevsBelow`'s `OpAnchors`) and `revsBelow_of : OutRevsBelow
+  storeRevBound x y → InRevsBelow (2^62) x y → RevsBelow x y` (proved, `RunStoreDefs.lean`).
+
+**Still missing: the inputs' half (`InRevsBelow (2^62) x y`).** Nothing `RunStore` holds gives it:
+`Gen.spec`'s post has `GenInA x` (a watch's `MinRV < 2^62 + 201` only, nothing for a unary input) and `FloorOk f x`
+(a lower bound); it does not relate `x.MinRV'`/`x.PreRV'` to the cache's objects, and the cache carries no bound
+(`cacheInv`'s `cachedObjOk` has none; the watchers' cache "carries no fact"). Exactly what would close it:
+- (I1) a bound in the cache: every object of `cacheInv` (unary, `get`) and of the watchers' cache (`getW`) has
+  `uint.nat o.ResourceVersion' < B` (`isCache c tbl` indexed by `B`, or a separate persistent cache fact);
+  `Record.spec` keeps it from the answer's `OutRevsBelow B` (now in `storeDoOk`'s post), `newCache`/`newWCache`
+  start it empty;
+- (I2) `Gen.spec`'s post: under (I1) at `B`, `InRevsBelow (max (uint.nat f) B + 201) x y` for every `y` (Go:
+  `minRV` returns `floored(r, floor)`, `r` a cached RV, or at most `r + 200`; `genWatch` a cached RV plus at most
+  200; `withPre` the `rvString` of a cached RV). With `f = r2 < 2^61` and `B = 2^61`: `< 2^61 + 201 < 2^62`.
+  A post strengthening of an internal spec: `genFrom`, `genList`, `genWatch`, `genWatchFrom`, `minRV`, `withPre`'s
+  proofs follow; the single-process result's uses of `Gen.spec` are unaffected (stronger post).
+Then `RunStore`'s proof gets `RevsBelow` per operation from `revsBelow_of` (RunLin2's history: each op an
+`apply` call, whose `x` is `Gen`'s and `y` `storeDoOk`'s).
+
+**Not started: `RunStore`'s proof and its link** (blocked on I1/I2 for `CheckShared`'s premise; the rest of the
+proof, seeds through `RunLin2`, does not need them and can go first).
+
+**Build of record**: `128fb942f3` (code), fk-lean1, exit 0, no errors (`k8s.all.TopLevelRobustness`,
+`k8s.etcd3.Results`, `k8s.etcd3.SeedSharedLinked`, `k8s.dist.StoreCheck`, `k8s.dist.CheckShared`,
+`Spec…k8s.dist.RunStore`; 12762 jobs; log `/shared/tmp/k834-build1.log`). `etc/tier-check.py --check`: ok.
+- **Next**: I1/I2 (cache bound, `Gen.spec`'s input-revision post) once the coordinator confirms; `RunStore`'s proof
+  (seeds, `AwaitAccept`, `NewCache`, the `apply`/`gen` closures, `RunLin2`, `HistoryRevs`, `CheckShared`,
+  `RealCheck`) and its linking file (as `SeedSharedLinked.lean`).
