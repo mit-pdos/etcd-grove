@@ -121,6 +121,8 @@ translate = ["!*",
   # (prove-etcdint3, 2026-11-21) hash.go's compaction hasher, over `hash/crc32`'s digest (`New`, `Write`,
   # `Sum32`: proved, with the trusted `MakeTable`/`update`)
   "newKVHasher", "kvHasher.WriteKeyValue", "kvHasher.Hash",
+  # (pr-nocrash etcd#21202) WriteKeyValue's filter, factored out by the PR
+  "kvHasher.shouldWriteKeyValue",
   # (sortslice, 2026-11-24) `hashStorage.Store`, which the fork's a336e97f9 sorts with `slices.SortFunc`
   # (`cmp.Compare` on the revisions), proved over Perennial's `slices.SortFunc` spec
   "hashStorage.Store", "hashStorageMaxSize"]

@@ -1,0 +1,36 @@
+{
+  "pr": 21202,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21202",
+  "fork_branch": "pr-21202-nocrash-goose-lean",
+  "fork_commit": "da4b0084b",
+  "base": "c123838fbc",
+  "first": {
+    "outcome": "stuck",
+    "start_utc": "2026-11-27T23:19:36Z",
+    "end_utc": "2026-11-27T23:27:52Z",
+    "vm_builds": 5,
+    "vm_build_seconds": 140,
+    "lean_files_changed": 4,
+    "lean_lines_added": 170,
+    "lean_lines_removed": 150,
+    "go_conflicts": 2,
+    "note": "cut off while the full build ran; its unfinished full build's time is not counted"
+  },
+  "followup": {
+    "start_utc": "2026-11-28T07:31:55Z",
+    "end_utc": "2026-11-28T07:46:35Z",
+    "vm_builds": 2,
+    "vm_build_seconds": 818,
+    "lean_files_changed": 9,
+    "lean_lines_added": 34,
+    "lean_lines_removed": 34,
+    "note": "regenerated etc/gen-init.py outputs (mvcc InitLinked, 8 PkgTables), full build + tcb check"
+  },
+  "total_lean_files_changed": 13,
+  "total_lean_lines_added": 204,
+  "total_lean_lines_removed": 184,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": []
+}

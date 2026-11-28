@@ -274,7 +274,8 @@ crc32_New:
 crc32_digest__Write: crc32_update
 crc32_digest__Sum32:
 newKVHasher: crc32_MakeTable crc32_New schema_bucket__Name crc32_digest__Write
-kvHasher__WriteKeyValue: BytesToRev Revision__GreaterThan BytesToBucketKey crc32_digest__Write
+kvHasher__shouldWriteKeyValue: BytesToRev Revision__GreaterThan BytesToBucketKey
+kvHasher__WriteKeyValue: kvHasher__shouldWriteKeyValue crc32_digest__Write
 kvHasher__Hash: crc32_digest__Sum32
 # (sortslice, 2026-11-24) `Store` over the fork's `slices.SortFunc` (Perennial's, linked by name) and
 # `cmp.Compare` (etcd-grove's spec at `int64`, Spec/cmp/Compare.lean)

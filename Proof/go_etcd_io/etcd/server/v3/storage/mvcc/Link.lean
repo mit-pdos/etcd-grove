@@ -56,6 +56,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex__restoreTomb
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex__tombstone
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher__Hash
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher__WriteKeyValue
+public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.kvHasher__shouldWriteKeyValue
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.kvsToEvents
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.metricsTxnWrite__Changes
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.metricsTxnWrite__DeleteRange
@@ -465,9 +466,13 @@ theorem mvcc.wp_newKVHasher :
     mvcc.newKVHasher.spec (GF := GF) (hG := hG) :=
   mvcc.newKVHasher.wp_proof hash.crc32.wp_MakeTable hash.crc32.wp_New schema.bucket.wp_Name hash.crc32.digest.wp_Write
 
+theorem mvcc.kvHasher.wp_shouldWriteKeyValue :
+    mvcc.kvHasher.shouldWriteKeyValue.spec (GF := GF) (hG := hG) :=
+  mvcc.kvHasher.shouldWriteKeyValue.wp_proof mvcc.wp_BytesToRev mvcc.Revision.wp_GreaterThan mvcc.wp_BytesToBucketKey
+
 theorem mvcc.kvHasher.wp_WriteKeyValue :
     mvcc.kvHasher.WriteKeyValue.spec (GF := GF) (hG := hG) :=
-  mvcc.kvHasher.WriteKeyValue.wp_proof mvcc.wp_BytesToRev mvcc.Revision.wp_GreaterThan mvcc.wp_BytesToBucketKey hash.crc32.digest.wp_Write
+  mvcc.kvHasher.WriteKeyValue.wp_proof mvcc.kvHasher.wp_shouldWriteKeyValue hash.crc32.digest.wp_Write
 
 theorem mvcc.wp_UnsafeSetFinishedCompact :
     mvcc.UnsafeSetFinishedCompact.spec (GF := GF) (hG := hG) :=
