@@ -225,6 +225,7 @@ open Iris Iris.BI go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc go_etcd_io.etcd
 
 section links
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -448,6 +449,7 @@ end links
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
