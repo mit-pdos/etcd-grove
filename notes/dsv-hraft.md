@@ -1065,3 +1065,40 @@ the caller), the crash wand `rg_crash` (`diskCrash_nv`, `snapsCrash_nv`, durable
 state `deadCoreH` kept between generations. Raft side for it: the exact-`FirstIndex` flag `RCtx.fx` (every stored key ≥ lo,
 `DurNames.lo`), the delete ranges in `logWin`, `snapWin`'s pending-close record. `#print axioms hraft_robust`: `propext`,
 `Classical.choice`, `Quot.sound`, `net.http.wp_initialize'`, `net.rpc.wp_initialize'` (as `hraft_nocrash_robust`).
+
+## Appends: porcupine over a list (#48, coordinator-E 7243076994; approved by zeldovich, 2026-11-28)
+
+Upamanyu's requirement: a register cannot show a committed command applied twice (two identical puts leave
+the state of one), so the check is over a list of appends, with fresh elements. Plan:
+`/shared/tmp/ps2/hraft/append/PLAN.md`; the before/after posted for Upamanyu on #48 (7243470031).
+
+### The kit's Go changes (A0)
+
+1. **`Model()` is a list with pending appends** (`kit.go`): `State{Log []string; Pend []pend}`, `pend{V; At}`.
+   A known append adds `in.V` at the end of `Log`; an unknown one joins `Pend` at `At = len(Log)`; a read's `o.V`
+   must split into 8-byte elements (`split8`) forming `Log` with some pending appends inserted, each at most once
+   and after `Log`'s first `At` elements (`match`, greedy); after it `Log = r` and the pendings left have
+   `At = len(r)`. `Equal` stays always false.
+2. **`newGen(nc)` replaces `Gen`**: an append's element is `opID(c, k)`, `k` from client `c`'s `atomic.Uint64`
+   counter (`ctr[c % nc]`: lintest's generator spec quantifies over every id), so no two appends carry the same
+   element. The client count is a parameter (#47).
+3. **`Codec()`**: `DecIn` refuses a put whose `V` is not 8 bytes or whose way is not 0; `EncOut`/`DecOut` write
+   `V`'s length in 8 bytes, little-endian (`encLStr`/`decLStr`), not one.
+4. **The state machine keeps the list** (`service/service.go`): `Store{index; log string}`; a put does
+   `log = log + string(Data[9:])`; every read (all three ways) answers `{found: true, value: log}`; the
+   snapshot is `index|L<log>`, `Restore` sets `log = st[1:]`. The reply types are unchanged (the rpc codec too).
+5. **`remote.MaxLen` is `2 ^ 26`** (was `2 ^ 20`; `examples/lib/remote`, posted on #28): a read of the longest
+   list (`5 * 2 ^ 20` elements, 40 MiB) fits a frame, so every read within the workload bound is checked.
+6. **Tests** (`kit_test.go`): `TestModelAppend` (13 hand-made histories through `porcupine.CheckOperations`),
+   `TestControlDup` (a store that applies every append twice is caught), `TestControlStale` (reworked: reads of
+   the list as after the first append), `TestControlHonest` (the controls' fakes with a correct store are never
+   caught); `TestDeployment` requires a read that saw two or more elements (`read-list>1`).
+
+### The proof (A1-A4)
+
+`service.Reg` is the list's bytes (`List w8`, the elements concatenated); `regB` appends a put's element and
+answers a read `(true, st)`; outputs are bounded by `outBound = 2 ^ 62` bytes. `ModelStep.lean`: kit.go's step,
+pure (`goStep`, `goMatch`, `split8P`), and the Go state's invariant `GoInv`; `ModelSet.lean`: the bracket `Sim`
+and the simulation; `ModelDefs.lean`/`KitProof.lean`: the Go model computes `goStep`; `service/`: the list FSM;
+`KitQ.lean`: the list at the frontier, and the bound `|regOf es| ≤ 2 ^ 62` from counting the committed puts'
+distinct ids (for any client count up to 8).
