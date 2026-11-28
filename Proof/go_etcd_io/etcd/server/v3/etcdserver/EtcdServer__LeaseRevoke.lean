@@ -7,6 +7,9 @@ Its callees: the span's (`Tracer.Start`, `WithAttributes`, `Int64`, the request'
 -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__End
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRevoke
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__requireAuthInfo
@@ -38,19 +41,34 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+set_option hygiene false in
+/-- (etcd-io/etcd#22774) The deferred `trace.End()`, from the trace's ownership (`Hown`, given back
+by `raftRequest`). -/
+local macro "lease_end" : tactic => `(tactic| (
+  ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTraceOpt_split_end trc false $$ HownT
+  wp_apply hEnd trc vE $$ [HtE] as -
+  · iframe HtE; ipureintro; exact HsE))
+
+set_option hygiene false in
+/-- (etcd-io/etcd#22774) The deferred `trace.End()` before the proposal (`Hown0`). -/
+local macro "lease_end0" : tactic => `(tactic| (
+  ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTrace_split_end trc false $$ Hown0
+  wp_apply hEnd trc vE $$ [HtE] as -
+  · iframe HtE; ipureintro; exact HsE))
+
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 theorem EtcdServer.LeaseRevoke.wp_proof
     (hAuth : EtcdServer.requireAuthInfo.specC (GF := GF) (hG := hG))
     (hRR0 : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     (hID : LeaseRevokeRequest.GetID.spec (GF := GF) (hG := hG))
-    (hTS : traceutil.Tracer.Start.spec (GF := GF) (hG := hG))
-    (hWA : trace.WithAttributes.spec (GF := GF) (hG := hG))
-    (hI64 : «attribute».Int64.spec (GF := GF) (hG := hG)) :
+    (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
+    (hET : traceutil.EnsureTrace.spec (GF := GF) (hG := hG))
+    (hEnd : traceutil.Trace.End.spec (GF := GF) (hG := hG)) :
     EtcdServer.LeaseRevoke.spec (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd tok r id Q n
   have hRR := hRR0 s E ρ
-  wp_start as ⟨%hlm, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hreq, Hperm⟩
+  wp_start as ⟨%hlm, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hct, #HlgOk, Hlgr, #Hreq, Hperm⟩
   iunfold leaseRevokeReqRO at Hreq
   icases Hreq with ⟨%hr, #HID⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
@@ -60,35 +78,44 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, ⟨-, -, -, ⟨%tr, #Htr⟩, -⟩, -⟩
+  -- (etcd-io/etcd#22774) `ctx, trace := traceutil.EnsureTrace(ctx, s.Logger(), "lease_revoke", id)`, then
+  -- `defer trace.End()` (no `Tracer.Start` here any more)
+  iunfold srvLoggerOk at HlgOk
+  icases HlgOk with ⟨%lg, #Hlgf, #Hlgn⟩
+  (try wp_auto)
+  wp_apply hLg s lg $$ [Hlgr] as ⟨-, Hlgr⟩
+  · iframe #; iframe Hlgr
   (try wp_auto)
   wp_apply hID r id _ $$ [] as -
   · iframe #
   (try wp_auto)
-  wp_apply hI64 as %kv1 -
-  (try wp_auto)
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl
-  iintro %asl ⟨-, -⟩
+  iintro %fsl ⟨Hfl, Hflc⟩
   (try wp_auto)
-  wp_apply hWA as %opt -
-  (try wp_auto)
-  wp_apply wp_slice_literal
-  isplitr
-  · ipureintro; rfl
-  iintro %osl ⟨-, -⟩
-  (try wp_auto)
-  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, #Hst1, #Hlibw, -⟩
-  · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
-  ihave #Hstc1 := Hst1 $$ Hst
+  wp_apply hET ctx cd none false lg _ _ $$ [Hfl Hflc]
+    as %ctx1 %trc ⟨⟨%Htrcnn, -⟩, Hown0, #Hct1, #Hmd1, %vs1, #Hctx1t, Hctx1w, #Hspw, #Hlibw, #Hst1⟩
+  · isplitr
+    · iunfold mvcc.txnCtx; iright; iexact Hctx
+    isplitr
+    · iexact Hct
+    isplitr
+    · unfold traceutil.ownTraceOpt; itrivial
+    isplitl [Hfl Hflc]
+    · iunfold traceutil.ownFields
+      iexists _
+      iframe Hfl Hflc
+      ipureintro
+      exact traceutil.fieldsWf_cons_int _ _ _ (.int64 _) _ traceutil.fieldsWf_nil
+    isplitl []
+    · iapply zapLoggerOk_orNil; iexact Hlgn
+    iright
+    iapply trace.spanValOk_of_libCtxOk $$ Hlib
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
   ihave #Hspc1 := Hspw $$ Hspc
-  -- (sweep repairs 1, B2) the request context's start time, kept by `Start`
   ihave #Hstc1 := Hst1 $$ Hst
-  iunfold trace.isSpan at Hsp
-  icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
-  subst Hsi
   (try wp_auto)
   -- `requireAuthInfo`: `nil` with auth off; with auth on, its error is returned
   ihave #HtokE := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
@@ -101,10 +128,10 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   rcases aerr with ae | _
   · -- refused
     (try wp_auto)
-    wp_apply HEnd
+    lease_end0
     (try wp_auto)
     iapply HΦ
-    iframe Hlt Hrd
+    iframe Hlt Hlgr Hrd
     iright
     iunfold authedOutB at Hae
     icases Hae with ⟨#HaE, -⟩
@@ -178,10 +205,12 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     ihave #HtokR : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
     · iintro !> %h; cases h
     imod Hcred with Hc
-    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl
+    ihave Hown0' : traceutil.ownTraceOpt (some trc) false $$ [Hown0]
+    · simp only [traceutil.ownTraceOpt]; iexact Hown0
+    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] (some trc) false rfl
         (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hlt Hrd Hc Header] as %resp %err ⟨Hlt, Hrd, Hres⟩
-    · iframe # Hlt Hrd Hc
+        $$ [Hlt Hrd Hc Header Hown0'] as %resp %err ⟨Hlt, Hrd, HownT, Hres⟩
+    · iframe # Hlt Hrd Hc Hown0'
       isplitr
       · iunfold reqPropOkM
         try dsimp only
@@ -221,10 +250,10 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       iunfold apply.grantHdr at Hhdr
       icases Hhdr with ⟨Hown, %hh, %rv, #Hh, #Hrv, #Hic, #Hcok, %Hrvl⟩
       (try wp_auto)
-      wp_apply HEnd
+      lease_end
       (try wp_auto)
       iapply HΦ
-      iframe Hlt Hrd
+      iframe Hlt Hlgr Hrd
       ileft
       isplitr
       · ipureintro
@@ -249,10 +278,10 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       (try wp_auto)
       rcases err with ei | _
       · (try wp_auto)
-        wp_apply HEnd
+        lease_end
         (try wp_auto)
         iapply HΦ
-        iframe Hlt Hrd
+        iframe Hlt Hlgr Hrd
         iright
         iframe HaE
         ipureintro; exact ⟨rfl, Hne⟩
@@ -264,10 +293,12 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     -- (auth-lease S3b) the client's update, fired at the commit when granted
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
     imod Hcred with Hc
-    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (revokeQhOn ρ.kv id γc Q) [] rfl
+    ihave Hown0' : traceutil.ownTraceOpt (some trc) false $$ [Hown0]
+    · simp only [traceutil.ownTraceOpt]; iexact Hown0
+    wp_apply hRR ctx1 _ tok «$a1_ptr» rq (revokeQhOn ρ.kv id γc Q) [] (some trc) false rfl
         (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hlt Hrd Hc Header Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
-    · iframe # Hlt Hrd Hc
+        $$ [Hlt Hrd Hc Header Hperm Hown0'] as %resp %err ⟨Hlt, Hrd, HownT, Hres⟩
+    · iframe # Hlt Hrd Hc Hown0'
       isplitl [Hperm]
       · iapply leaseRevokePermit_reqPropOk ρ.raft ρ.kv _ _ id Q γc
           (fun _ => BIBase.Entails.rfl) ⟨hlm, Hrk⟩ $$ Hperm
@@ -322,10 +353,10 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       · exact absurd Hga Hng
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ
       (try wp_auto)
-      wp_apply HEnd
+      lease_end
       (try wp_auto)
       iapply HΦ
-      iframe Hlt Hrd
+      iframe Hlt Hlgr Hrd
       ileft
       isplitr
       · ipureintro
@@ -355,10 +386,10 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       (try wp_auto)
       rcases err with ei | _
       · (try wp_auto)
-        wp_apply HEnd
+        lease_end
         (try wp_auto)
         iapply HΦ
-        iframe Hlt Hrd
+        iframe Hlt Hlgr Hrd
         iright
         iframe HaE
         ipureintro; exact ⟨rfl, Hne⟩

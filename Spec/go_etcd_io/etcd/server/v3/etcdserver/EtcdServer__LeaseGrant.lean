@@ -70,6 +70,9 @@ member's generator's: a revoked lease's id is never granted again (the plan's "a
 A weaker spec (a premise more); the other modes as before. (Auth-lease S4, Freeze §10 H1, D-h) For a caller's lower bound `n` of the published auth index
 (`auth.authPubLbM`), a success also carries `requireAuthInfo`'s `authedFrom … n` (auth disabled at a
 state no older than `n`, or a principal bound to the context). -/
+-- (pr-nocrash/etcd-22774, 2026-11-27) Since etcd-io/etcd#22774 `LeaseGrant` traces its request
+-- (`EnsureTrace(ctx, s.Logger(), ...)`, `defer trace.End()`): the context carries no trace, and
+-- `s.Logger()` needs the logger's field and a reader slot of `s.lgMu`, lent and given back.
 abbrev EtcdServer.LeaseGrant.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
@@ -80,11 +83,12 @@ abbrev EtcdServer.LeaseGrant.spec : Prop :=
       srvLeadTimeReader s ∗ E.RD ∗ □ (|==> idCred ρ.ids 1) ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
+      traceutil.ctxTraceIs ctx none ∗ srvLoggerOk s ∗ srvLgReader s ∗
       leaseGrantReqOwn r ttl id0 ∗
       leaseGrantPermitM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) ttl Q }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LeaseGrant"))
       (Val #(GoInterface.ok ctx))) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ leaseGrantedResp E resp ttl ∗
           authedOutB s E.authMode tok GoInterface.nil ∗
           authedFrom s E.authMode n tok ∗
