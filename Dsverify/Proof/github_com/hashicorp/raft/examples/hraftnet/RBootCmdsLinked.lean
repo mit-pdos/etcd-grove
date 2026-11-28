@@ -43,7 +43,7 @@ theorem kitG : rserver.KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `rserver1`'s boot**: its initialization from the machine's empty package state, through
 `rserver`'s first one, returns net/rpc's codec unregistered (`codecUnset`, net/rpc's first run's), as the servers'. -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -83,7 +83,7 @@ theorem kitG : rserver.KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `rserver2`'s boot**: its initialization from the machine's empty package state, through
 `rserver`'s first one, returns net/rpc's codec unregistered (`codecUnset`, net/rpc's first run's), as the servers'. -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -123,7 +123,7 @@ theorem kitG : rserver.KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `rserver3`'s boot**: its initialization from the machine's empty package state, through
 `rserver`'s first one, returns net/rpc's codec unregistered (`codecUnset`, net/rpc's first run's), as the servers'. -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -163,7 +163,7 @@ theorem kitG : rserver.KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `rserver4`'s boot**: its initialization from the machine's empty package state, through
 `rserver`'s first one, returns net/rpc's codec unregistered (`codecUnset`, net/rpc's first run's), as the servers'. -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -203,7 +203,7 @@ theorem kitG : rserver.KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `rserver5`'s boot**: its initialization from the machine's empty package state, through
 `rserver`'s first one, returns net/rpc's codec unregistered (`codecUnset`, net/rpc's first run's), as the servers'. -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -243,7 +243,7 @@ theorem kitG : rserver.KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `rserver6`'s boot**: its initialization from the machine's empty package state, through
 `rserver`'s first one, returns net/rpc's codec unregistered (`codecUnset`, net/rpc's first run's), as the servers'. -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
