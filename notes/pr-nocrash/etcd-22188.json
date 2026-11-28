@@ -1,0 +1,28 @@
+{
+ "pr": 22188,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-22188",
+ "fork_branch": "pr-22188-nocrash-goose-lean",
+ "start_utc": "2026-11-28T02:12:59Z",
+ "end_utc": "2026-11-28T02:51:30Z",
+ "vm_builds": 2,
+ "vm_build_seconds": 1994,
+ "lean_files_changed": 4,
+ "lean_lines_added": 35,
+ "lean_lines_removed": 30,
+ "generated_lines_added": 16,
+ "generated_lines_removed": 5,
+ "go_conflicts": 1,
+ "theorem_axioms_unchanged": true,
+ "new_axioms": [],
+ "axioms_rereviewed": [],
+ "functions_reproved": [
+  "membership.RaftCluster.IsLocalMemberLearner",
+  "EtcdServer.IsLearner"
+ ],
+ "spec_changes": [
+  "membership.RaftCluster.IsLocalMemberLearner.spec: precondition isRaftClusterG c RM (any side condition) -> isRaftCluster c (static: local member in the map); the PR's Debug log on the absent branch reads c.lg/c.cid, which isRaftClusterG does not give, and no caller uses a non-static side condition",
+  "EtcdServer.IsLearner.spec: likewise isRaftCluster c; spec_static kept (now h s c), interceptor proofs unchanged"
+ ],
+ "summary": "etcd#22188 changes IsLocalMemberLearner's absent-member branch from lg.Panic to lg.Debug + return false. The fork already had a fix returning false without logging (c00a2dc06); 1 conflict, resolved to the PR's text. The function is verified (reached via EtcdServer.IsLearner and the v3rpc interceptors). Re-proved by specializing its and IsLearner's spec to the static cluster (isRaftCluster), where the branch is unreachable; full build green, tcb etcd-dist check passes (142 axioms, 0 sorries), statement unchanged."
+}

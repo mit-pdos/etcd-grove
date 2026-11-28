@@ -28,7 +28,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 theorem membership.RaftCluster.IsLocalMemberLearner.wp_proof :
     membership.RaftCluster.IsLocalMemberLearner.spec (GF := GF) (hG := hG) := by
-  intro c RM
+  intro c
+  rw [(membership.isRaftCluster_static c).to_eq]
   wp_start as #Hrc
   iunfold membership.isRaftClusterG at Hrc
   icases Hrc with ⟨%γcv, #Hrc⟩
@@ -40,7 +41,9 @@ theorem membership.RaftCluster.IsLocalMemberLearner.wp_proof :
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hrc] as ⟨Hlocked, Hinv⟩
   iunfold membership.rcLockInvG at Hinv
-  icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRM⟩
+  icases Hinv with ⟨%mm, %mem, Hmem, %Hsz, %lid, %rp, %rm, #Hlid, Hrf, Hrm, HRM, Hver⟩
+  iunfold membership.rcStatic at HRM
+  icases HRM with %HRM
   icases membership.memAt_open c _ mm mem $$ Hmem with ⟨%mp, Hfl, Hmap, Hmems, Hmf⟩
   (try wp_auto)
   wp_apply wp_map_lookup2 _ _ mp mm lid (DFrac.own (1 : Qp).half) $$ [$Hmap] as Hmap
@@ -49,8 +52,8 @@ theorem membership.RaftCluster.IsLocalMemberLearner.wp_proof :
   ihave Hclose : iprop(membership.rcMembersAddr c ↦{DFrac.own (1 : Qp).half} mp -∗
       mp ↦${DFrac.own (1 : Qp).half} mm -∗
       ([∗map] k ↦ m ∈ mm, membership.memberAt m (1 : Qp).half ((mem !! k).getD default)) -∗
-      membership.rcLockInvG c RM γcv)
-    $$ [Hmf Hrf Hrm HRM]
+      membership.rcLockInvG c membership.rcStatic γcv)
+    $$ [Hmf Hrf Hrm Hver]
   · iintro Hfl Hmap Hmems
     iunfold membership.rcLockInvG
     iexists mm, mem
@@ -60,20 +63,14 @@ theorem membership.RaftCluster.IsLocalMemberLearner.wp_proof :
     · ipureintro; exact Hsz
     iexists lid, rp, rm
     iframe
-    iexact Hlid
+    isplitr
+    · iexact Hlid
+    iunfold membership.rcStatic
+    ipureintro; exact HRM
   cases Hm : mm !! lid with
   | none =>
-    -- (the fork's fix) the local member removed: no learner
-    simp only [Option.getD_none, Option.isSome_none]
-    (try wp_auto)
-    wp_method_call
-    wp_call
-    wp_apply sync.Mutex.wp_Unlock $$ [$Hrc $Hlocked Hfl Hmap Hmems Hclose]
-    · inext
-      iapply Hclose $$ Hfl Hmap Hmems
-    (try wp_auto)
-    iapply HΦ
-    itrivial
+    -- the static side condition: the local member is in the map (the PR's log line unreachable)
+    exact (HRM.1 Hm).elim
   | some m =>
     simp only [Option.getD_some, Option.isSome_some, _root_.decide_true]
     (try wp_auto)

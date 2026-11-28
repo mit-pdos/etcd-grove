@@ -1467,12 +1467,23 @@ noncomputable def RaftCluster.IsLocalMemberLearner.impl [GooseExts] [GoGlobalCon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"failed to find local ID in cluster members; the member may have been removed"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"cluster-id"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef RaftCluster.ty go!"cid"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RaftCluster.ty)))) (Var "c")))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl1" (Let "$a0" (Val #(go!"local-member-id"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty) go!"String"))) (App (Val (GoInstruction (StructFieldRef RaftCluster.ty go!"localID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RaftCluster.ty)))) (Var "c")))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Debug"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef RaftCluster.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType RaftCluster.ty)))) (Var "c"))))) (Var "$a0")) (Var "$a1"))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -1491,7 +1502,7 @@ noncomputable def RaftCluster.IsLocalMemberLearner.impl [GooseExts] [GoGlobalCon
 
 /-- IsMemberExist returns if the member with the given id exists in cluster.
 
-    go: cluster.go:821:23 -/
+    go: cluster.go:829:23 -/
 noncomputable def RaftCluster.IsMemberExist.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "id"
@@ -1528,7 +1539,7 @@ noncomputable def RaftCluster.IsMemberExist.impl [GooseExts] [GoGlobalContext] :
 /-- buildMembershipMetric sets the knownPeers metric based on the current
     members of the cluster.
 
-    go: cluster.go:846:23 -/
+    go: cluster.go:854:23 -/
 noncomputable def RaftCluster.buildMembershipMetric.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1574,7 +1585,7 @@ noncomputable def RaftCluster.buildMembershipMetric.impl [GooseExts] [GoGlobalCo
 /-- updateMembershipMetric updates the knownPeers metric to indicate that
     the given peer is now (un)known.
 
-    go: cluster.go:861:23 -/
+    go: cluster.go:869:23 -/
 noncomputable def RaftCluster.updateMembershipMetric.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "peer"
@@ -1612,7 +1623,7 @@ noncomputable def RaftCluster.updateMembershipMetric.impl [GooseExts] [GoGlobalC
 /-- ValidateMaxLearnerConfig verifies the existing learner members in the cluster membership and an optional N+1 learner
     scale up are not more than maxLearners.
 
-    go: cluster.go:875:6 -/
+    go: cluster.go:883:6 -/
 noncomputable def ValidateMaxLearnerConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "maxLearners"
   (Lam "members"

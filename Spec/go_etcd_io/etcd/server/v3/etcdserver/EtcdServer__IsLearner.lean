@@ -26,24 +26,25 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- `s.IsLearner()` (`s.cluster.IsLocalMemberLearner()`: the local member's `IsLearner`, read
 under the cluster's mutex, `isRaftCluster`) returns some boolean. (Until D43 M4, 2026-10-26, given
 that the local member is in the members map, `membership.localKept`: `IsLocalMemberLearner`
-panicked otherwise; the fork's fix returns `false`.) -/
+panicked otherwise; the fork's fix returns `false`. From D43 M4 to 2026-11-28 at any side
+condition of the cluster's lock invariant, `isRaftClusterG c RM`; etcd-io/etcd#22188's log line
+on the absent branch reads `c.lg` and `c.cid`, so now of the static cluster, which every caller
+has.) -/
 abbrev EtcdServer.IsLearner.spec : Prop :=
-  -- (D43 M4, 2026-10-26) at any side condition of the cluster's lock invariant
-  ∀ (s c : Loc) (RM : membership.RcSide GF),
+  ∀ (s c : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvClusterAddr s ↦□ c ∗ membership.isRaftClusterG c RM }}
+      srvClusterAddr s ↦□ c ∗ membership.isRaftCluster c }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"IsLearner")) (Val #()))
   {{ (b : Bool), RET #b; True }}
 
-/-- The static cluster's (`isRaftCluster`). -/
+/-- The static cluster's (`isRaftCluster`): the spec itself (kept for its callers). -/
 theorem EtcdServer.IsLearner.spec_static (h : EtcdServer.IsLearner.spec (GF := GF) (hG := hG))
     (s c : Loc) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvClusterAddr s ↦□ c ∗ membership.isRaftCluster c }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"IsLearner")) (Val #()))
-  {{ (b : Bool), RET #b; True }} := by
-  rw [(membership.isRaftCluster_static c).to_eq]
-  exact h s c _
+  {{ (b : Bool), RET #b; True }} :=
+  h s c
 
 end spec
 
