@@ -22,5 +22,4 @@
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
 roots ^Dsverify/Proof/github_com/hashicorp/
 axiom Perennial.net.http.wp_initialize'
-axiom Perennial.net.rpc.wp_initialize'
 opaque Perennial.net.http.godebugHttpmuxgo121

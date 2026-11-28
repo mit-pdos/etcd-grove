@@ -21,6 +21,8 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.BootLin
 public import Net.Proof.net.rpc.InitFirst
 public import Net.Proof.net.rpc.Results
 public import Proof.runtime.PkgInitFirst
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.InitLinked
+public import Net.Proof.net.rpc.InitLinked
 
 @[expose] public section
 
