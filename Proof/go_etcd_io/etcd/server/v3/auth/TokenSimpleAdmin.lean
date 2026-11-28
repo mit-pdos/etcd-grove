@@ -96,20 +96,29 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.auth.Assumptions]
 
-/-- `tm.deleteSimpleToken(token)`: the keeper's map, kept. -/
+/-- `tm.deleteSimpleToken(token)`: the keeper's map, kept. (pr-nocrash/etcd-22338,
+etcd-io/etcd#22338) Then the map's size set on the package's gauge (`simpleTokenGauge`). -/
 theorem keeper_delete (k : Loc) (token : GoString) :
-    {{ keeperMap (GF := GF) k }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ keeperMap (GF := GF) k }}
       (App (Val #(methods (go.GoType.PointerType simpleTokenTTLKeeper.ty) go!"deleteSimpleToken" #k))
         (Val #token))
     {{ RET #(); keeperMap k }} := by
   wp_start as Hk
+  ihave Hai : (authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, %g, #Hg, #Hgs⟩, -⟩
+  iunfold EtcdGrove.prometheus.metric.gaugeSetSpec at Hgs
   iunfold keeperMap at Hk
-  icases Hk with ⟨%km, %tm, %ttl, #Hkm, Htm, #Httl⟩
+  icases Hk with ⟨%km, %tm, %ttl, %lg, #Hkm, Htm, #Httl, #Hlg, #Hlgok⟩
   (try wp_auto)
   wp_apply (wp_mapDelete km tm token go.string time.Time.ty) $$ [$Htm] as Htm
   (try wp_auto)
+  wp_apply (wp_map_len (K := GoString) (V := time.Time) km _ (DFrac.own 1)) $$ [$Htm] as Htm
+  (try wp_auto)
+  wp_apply Hgs
+  (try wp_auto)
   iapply HΦ
-  iunfold keeperMap; iexists km, _, ttl; iframe #; iexact Htm
+  iunfold keeperMap; iexists km, _, ttl, lg; iframe #; iexact Htm
 
 /-- **`tm.stop()`**: it returns (a signal sent on `stopc`, or `donec` closed; then `donec`
 closed). -/
@@ -164,13 +173,18 @@ theorem keeper_stop (k : Loc) :
   itrivial
 
 /-- **`t.disable()`**: the keeper stopped and the map emptied (the old map's tokens dropped: S5's
-issued map is keyed by (token, user), so a token string may be issued again). -/
+issued map is keyed by (token, user), so a token string may be issued again); (pr-nocrash/etcd-22338,
+etcd-io/etcd#22338) then the package's gauge set to 0. -/
 theorem tokenSimple_disable (p : Loc) (γt γf : GName) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk (GF := GF) p γt γf ∗
         simpleAdmin p }}
       (App (Val #(methods (go.GoType.PointerType tokenSimple.ty) go!"disable" #p)) (Val #()))
     {{ RET #(); simpleAdmin p }} := by
   wp_start as ⟨#Hok, Had⟩
+  ihave Hai : (authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, %g, #Hg, #Hgs⟩, -⟩
+  iunfold EtcdGrove.prometheus.metric.gaugeSetSpec at Hgs
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   iunfold simpleOk at Hok
@@ -200,12 +214,16 @@ theorem tokenSimple_disable (p : Loc) (γt γf : GName) :
   (try wp_auto)
   wp_if_destruct
   · (try wp_auto)
+    wp_apply Hgs
+    (try wp_auto)
     iapply HΦ
     iunfold simpleAdmin; iexists null; iframe Hka; ileft; ipureintro; rfl
   (try wp_auto)
   icases Hkst with (%Hn | #Hst)
   · simp_all
   wp_apply (keeper_stop ka) $$ [$Hst]
+  (try wp_auto)
+  wp_apply Hgs
   (try wp_auto)
   iapply HΦ
   iunfold simpleAdmin; iexists null; iframe Hka; ileft; ipureintro; rfl
@@ -407,6 +425,7 @@ theorem tokenSimple_enable (hRun : RunSpec (GF := GF) (hG := hG))
   ipersist deleteTokenFunc
   ipersist mu
   ipersist simpleTokenTTL
+  ipersist lg
   (try wp_auto)
   wp_apply wp_fork $$ [Hpend]
   · wp_apply (hRun «$r0_ptr» p γt γf γk) $$ [Hpend]
@@ -455,7 +474,7 @@ theorem tokenSimple_enable (hRun : RunSpec (GF := GF) (hG := hG))
   (try wp_auto)
   ihave ⟨Hka, Hk⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ Hkf
   ihave Hks := HKback $$ [Hkm]
-  · iunfold keeperMap; iexists km, ∅, ttl; iframe Hkm; iframe #
+  · iunfold keeperMap; iexists km, ∅, ttl, lg; iframe Hkm; iframe #
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlk Hmp Hm Hbig Hauth Hk HKa Hks Httl]
   · iunfold simpleLk
     iexists mp, m, «$r0_ptr», K', ttl, S
@@ -476,6 +495,9 @@ readiness cell `γa.rdy`, once it is shot: `tpReady`, S1 option A), `enable` ove
 theorem tokenSimple_okA (hRun : RunSpec (GF := GF) (hG := hG))
     (h_Debug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
+    (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (h_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (h_Dur : zap.Duration.spec (GF := GF) (hG := hG))
     (h_GTP : tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG)) (p : Loc) (γa : AuthNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γa.tok γa.fresh ∗
         simpleWaitOk p γa.rdy ⊢
@@ -503,7 +525,7 @@ theorem tokenSimple_okA (hRun : RunSpec (GF := GF) (hG := hG))
     iframe #; iexact HA
   isplitr
   · iintro !> %ctx %user %rev %Φ !> Hctx HΦ
-    iapply (tokenSimple_assign p γa.tok γa.fresh γa rfl rfl ctx user rev) $$ [Hctx] HΦ
+    iapply (tokenSimple_assign h_Warn h_Int h_Dur p γa.tok γa.fresh γa rfl rfl ctx user rev) $$ [Hctx] HΦ
     iframe #; iexact Hctx
   · iintro !> %Φ !> - HΦ
     wp_apply h_GTP p as %s %err %Herr

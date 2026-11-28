@@ -36,6 +36,7 @@ theorem authSrvTPAt_on (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG)
     (h_GTP : auth.tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG))
     (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (h_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (h_Dur : zap.Duration.spec (GF := GF) (hG := hG))
     (h_Revision : auth.authStore.Revision.spec (GF := GF) (hG := hG))
     (h_commit : auth.authStore.commitRevision.spec (GF := GF) (hG := hG))
     (h_metrics : auth.authStore.setupMetricsReporter.spec (GF := GF) (hG := hG))
@@ -146,7 +147,7 @@ theorem authSrvTPAt_on (h25 : auth.NewTokenProvider.specAt (GF := GF) (hG := hG)
     · ipureintro; rfl
     ihave #Ht2 := Ht $$ %idx
     iexact Ht2
-  ihave #HtpA := auth.tokenSimple_okA_run h_Debug h_String h_GTP p γa $$ [$Hpkg $Hok $Hwok]
+  ihave #HtpA := auth.tokenSimple_okA_run h_Debug h_String h_Warn h_Int h_Dur h_GTP p γa $$ [$Hpkg $Hok $Hwok]
   imodintro
   iexists (.on γa)
   isplitr

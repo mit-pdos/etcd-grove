@@ -102,7 +102,10 @@ translate = ["!*",
   # (prove-authcrypto, 2026-11-21) the password's selection with its body: bcrypt's
   # `GenerateFromPassword` (the trust boundary) or base64's `StdEncoding.DecodeString` (proved,
   # `Proof/encoding/base64/`); until then names only
-  "authStore.selectPassword"]
+  "authStore.selectPassword",
+  # (pr-nocrash/etcd-22338) etcd-io/etcd#22338's simple-token gauge (`prometheus.NewGauge`) and the
+  # warning threshold `addSimpleToken` reads
+  "simpleTokenGauge", "simpleTokenCountWarnThreshold"]
 imports = ["!*", "bytes", "context", "crypto/rand", "math/big", "encoding/base64", "errors", "fmt", "sort", "strconv", "strings", "time", "sync", "sync/atomic",
   "go.uber.org/zap", "google.golang.org/grpc/metadata", "golang.org/x/crypto/bcrypt",
   "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/api/v3/authpb",

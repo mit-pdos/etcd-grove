@@ -29,6 +29,14 @@ public import Proof.go_uber_org.zap.InitLinked
 public import Proof.golang_org.x.crypto.bcrypt.InitLinked
 public import Proof.google_golang_org.grpc.metadata.InitLinked
 public import Proof.github_com.prometheus.client_golang.prometheus.NewGaugeFunc
+public import Proof.github_com.prometheus.client_golang.prometheus.NewCounter
+public import Proof.github_com.prometheus.client_golang.prometheus.NewGauge
+public import Proof.github_com.prometheus.client_golang.prometheus.NewHistogram
+public import Proof.github_com.prometheus.client_golang.prometheus.ExponentialBuckets
+public import Proof.github_com.prometheus.client_golang.prometheus.gauge__Set
+public import Proof.github_com.prometheus.client_golang.prometheus.gauge__Add
+public import Proof.github_com.prometheus.client_golang.prometheus.gauge__Inc
+public import Proof.github_com.prometheus.client_golang.prometheus.gauge__Dec
 public import Proof.github_com.prometheus.client_golang.prometheus.MustRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__MustRegister
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry__Register
@@ -108,6 +116,7 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   wp_apply wp_GlobalAlloc (V := w64) simpleTokenTTLDefault _ as HsimpleTokenTTLDefault
   wp_apply wp_GlobalAlloc (V := w64) DefaultTTL _ as HDefaultTTL
   wp_apply wp_GlobalAlloc (V := Loc) knownOptions _ as HknownOptions
+  wp_apply wp_GlobalAlloc (V := GoInterface) simpleTokenGauge _ as HsimpleTokenGauge
   wp_apply wp_GlobalAlloc (V := GoFunc) reportCurrentAuthRev _ as HreportCurrentAuthRev
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.RWMutex) reportCurrentAuthRevMu _ as HreportCurrentAuthRevMu
   wp_apply wp_GlobalAlloc (V := GoInterface) currentAuthRevision _ as HcurrentAuthRevision
@@ -169,6 +178,16 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   -- translated initializer of currentAuthRevision))
   try wp_auto
   wp_apply EtcdGrove.prometheus.NewGaugeFunc.wp_proof _ _ _ _ _ _ rfl as %ccurrentAuthRevision #NcurrentAuthRevision
+  try wp_auto
+  -- translated initializer of simpleTokenGauge))
+  try wp_auto
+  wp_apply EtcdGrove.prometheus.NewGauge.wp_proof _ _ _ _ _ rfl (by decide) as %csimpleTokenGauge ⟨#RsimpleTokenGauge, #NsimpleTokenGauge⟩
+  ihave #CsimpleTokenGauge : (EtcdGrove.prometheus.metric.gaugeSpec csimpleTokenGauge : IProp GF) $$ []
+  · iapply EtcdGrove.prometheus.metric.gaugeSpec_of_isGauge (EtcdGrove.prometheus.gauge.Inc.wp_proof EtcdGrove.prometheus.gauge.Add.wp_proof) (EtcdGrove.prometheus.gauge.Dec.wp_proof EtcdGrove.prometheus.gauge.Add.wp_proof) EtcdGrove.prometheus.gauge.Add.wp_proof
+    all_goals first | iassumption | iPkgInit
+  ihave #DsimpleTokenGauge : (EtcdGrove.prometheus.metric.gaugeSetSpec csimpleTokenGauge : IProp GF) $$ []
+  · iapply EtcdGrove.prometheus.metric.gaugeSetSpec_of_isGauge EtcdGrove.prometheus.gauge.Set.wp_proof
+    all_goals first | iassumption | iPkgInit
   try wp_auto
   -- translated initializer of knownOptions))
   try wp_auto
@@ -260,6 +279,17 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   · iframe S1 HR1 GcurrentAuthRevision
     try iframe #
     try iPkgInit
+  icases (EtcdGrove.prometheus.idToks_names_cons (GF := GF) _ _ _ _).1 $$ HR with ⟨HR2, HR⟩
+  wp_apply wp_slice_literal (l := [GoInterface.ok csimpleTokenGauge])
+  isplitr
+  · ipureintro; rfl
+  iintro %s2 ⟨S2, -⟩
+  try wp_auto
+  wp_apply (EtcdGrove.prometheus.MustRegister.wp_proof (EtcdGrove.prometheus.Registry.MustRegister.wp_proof EtcdGrove.prometheus.Registry.Register.wp_proof))
+      _ _ _ (EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"auth" go!"simple_tokens") (by decide +kernel) $$ [S2 HR2] as S2
+  · iframe S2 HR2 NsimpleTokenGauge
+    try iframe #
+    try iPkgInit
   iclear HR
   ipersist HErrRootUserNotExist
   ipersist HErrRootRoleNotExist
@@ -281,6 +311,9 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   ipersist HErrInvalidAuthOpts
   ipersist HErrInvalidAuthMgmt
   ipersist HsimpleTokenTTLResolution
+  ipersist HsimpleTokenGauge
+  ihave #GSTG : (∃ g : GoInterfaceOk, globalAddr simpleTokenGauge ↦□ GoInterface.ok g ∗ EtcdGrove.prometheus.metric.gaugeSetSpec g : IProp GF) $$ []
+  · iexists _; iframe HsimpleTokenGauge DsimpleTokenGauge
   ihave #TErrRootUserNotExist := EtcdGrove.errorMsg_triple _ _ _ $$ MErrRootUserNotExist
   ihave #TErrRootRoleNotExist := EtcdGrove.errorMsg_triple _ _ _ $$ MErrRootRoleNotExist
   ihave #TErrUserAlreadyExist := EtcdGrove.errorMsg_triple _ _ _ $$ MErrUserAlreadyExist

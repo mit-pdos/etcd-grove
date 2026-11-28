@@ -158,6 +158,9 @@ opaque jwtOptions.underlying [GooseExts] [GoGlobalContext] : go.GoType
 @[reducible] noncomputable def defaultSimpleTokenLength [GooseExts] [GoGlobalContext] : val :=
   #(16 : Int)
 
+@[reducible] noncomputable def simpleTokenCountWarnThreshold [GooseExts] [GoGlobalContext] : val :=
+  #(10000 : Int)
+
 @[reducible] noncomputable def rootUser [GooseExts] [GoGlobalContext] : val :=
   #(go!"root")
 
@@ -178,6 +181,9 @@ noncomputable def reportCurrentAuthRevMu [GooseExts] [GoGlobalContext] : GoStrin
 
 noncomputable def reportCurrentAuthRev [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/auth.reportCurrentAuthRev"
+
+noncomputable def simpleTokenGauge [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/auth.simpleTokenGauge"
 
 noncomputable def knownOptions [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/auth.knownOptions"
@@ -305,14 +311,19 @@ noncomputable def NewTokenProvider [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def redactToken [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/auth.redactToken"
 
-/-- go: metrics.go:42:6 -/
+/-- go: metrics.go:51:6 -/
 noncomputable def init.«0».impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty _root_.Perennial.github_com.prometheus.client_golang.prometheus.Collector.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty))) (App (Val (GoInstruction (GlobalVarAddr simpleTokenGauge))) (Val #()))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.github_com.prometheus.client_golang.prometheus.Collector.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.github_com.prometheus.client_golang.prometheus.Collector.ty (Var "$sl0")))])))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.MustRegister []))) (Val #())) (Var "$a0"))))))
   (App (Val doExecute)
   (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert _root_.Perennial.github_com.prometheus.client_golang.prometheus.GaugeFunc.ty _root_.Perennial.github_com.prometheus.client_golang.prometheus.Collector.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.prometheus.client_golang.prometheus.GaugeFunc.ty))) (App (Val (GoInstruction (GlobalVarAddr currentAuthRevision))) (Val #()))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.github_com.prometheus.client_golang.prometheus.Collector.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.github_com.prometheus.client_golang.prometheus.Collector.ty (Var "$sl0")))])))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.MustRegister []))) (Val #())) (Var "$a0")))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.MustRegister []))) (Val #())) (Var "$a0"))))))
   (Val #())))
 
 /-- go: nop.go:23:20 -/
@@ -901,7 +912,7 @@ noncomputable def isValidPermissionRange.impl [GooseExts] [GoGlobalContext] : va
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: simple_token.go:55:33 -/
+/-- go: simple_token.go:57:33 -/
 noncomputable def simpleTokenTTLKeeper.stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tm"
   (Lam BAnon
@@ -920,7 +931,7 @@ noncomputable def simpleTokenTTLKeeper.stop.impl [GooseExts] [GoGlobalContext] :
   (Val #()))))]))))))))
   (Val #()))))
 
-/-- go: simple_token.go:63:33 -/
+/-- go: simple_token.go:65:33 -/
 noncomputable def simpleTokenTTLKeeper.addSimpleToken.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tm"
   (Lam "token"
@@ -929,11 +940,35 @@ noncomputable def simpleTokenTTLKeeper.addSimpleToken.impl [GooseExts] [GoGlobal
   (Let "token" (App (Val (GoInstruction (GoAlloc go.string))) (Var "token"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"simpleTokenTTL"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))))
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.time.Time.ty go!"Add"))) (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"tokens"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType go.string _root_.Perennial.time.Time.ty)]))) (Val #())) (Var "$a0")))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 0)))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoOp GoRemainder go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val simpleTokenCountWarnThreshold)))) (Val #(W64 0)))) (Val #false)) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Val UntypedNil))))) (Val #false)))
   (App (Val doExecute)
-  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"tokens"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))))) (App (Val (GoInstruction (GoLoad go.string))) (Var "token"))) (Var "$r0")))))))
+  (Let "$a0" (Val #(go!"high number of simple tokens stored in memory"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"simple-token-count"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Int' []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl1" (Let "$a0" (Val #(go!"auth-token-ttl"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"simpleTokenTTL"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Duration []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.int go.float64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty go!"Set"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty))) (App (Val (GoInstruction (GlobalVarAddr simpleTokenGauge))) (Val #())))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (App (Val (map.insert go.string)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"tokens"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))))) (App (Val (GoInstruction (GoLoad go.string))) (Var "token"))) (Var "$r0"))))))))
   (Val #()))))
 
-/-- go: simple_token.go:67:33 -/
+/-- go: simple_token.go:80:33 -/
 noncomputable def simpleTokenTTLKeeper.resetSimpleToken.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tm"
   (Lam "token"
@@ -961,20 +996,25 @@ noncomputable def simpleTokenTTLKeeper.resetSimpleToken.impl [GooseExts] [GoGlob
   (Var "$r0"))))))))))))
   (Val #()))))
 
-/-- go: simple_token.go:73:33 -/
+/-- go: simple_token.go:86:33 -/
 noncomputable def simpleTokenTTLKeeper.deleteSimpleToken.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tm"
   (Lam "token"
   (Seq (App (Val exceptionDo)
   (Let "tm" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))
   (Let "token" (App (Val (GoInstruction (GoAlloc go.string))) (Var "token"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.int go.float64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"tokens"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType go.string _root_.Perennial.time.Time.ty)]))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty go!"Set"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty))) (App (Val (GoInstruction (GlobalVarAddr simpleTokenGauge))) (Val #())))) (Var "$a0"))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"tokens"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "token"))
-  (App (App (App (Val (GoInstruction (FuncResolve go.delete [(go.GoType.MapType go.string _root_.Perennial.time.Time.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.delete [(go.GoType.MapType go.string _root_.Perennial.time.Time.ty)]))) (Val #())) (Var "$a0")) (Var "$a1")))))))))
   (Val #()))))
 
-/-- go: simple_token.go:77:33 -/
+/-- go: simple_token.go:91:33 -/
 noncomputable def simpleTokenTTLKeeper.run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tm"
   (Lam BAnon
@@ -996,8 +1036,13 @@ noncomputable def simpleTokenTTLKeeper.run.impl [GooseExts] [GoGlobalContext] : 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))))) (Val #())))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.int go.float64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"tokens"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.MapType go.string _root_.Perennial.time.Time.ty)]))) (Val #())) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty go!"Set"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty))) (App (Val (GoInstruction (GlobalVarAddr simpleTokenGauge))) (Val #())))) (Var "$a0")))))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)))) (App (Val (GoInstruction (StructFieldRef simpleTokenTTLKeeper.ty go!"tokens"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tm"))))
   (Let "tokenendtime" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
   (Let "t" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -1049,7 +1094,7 @@ noncomputable def simpleTokenTTLKeeper.run.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.time.Ticker.ty)))) (Pair (Var "tokenTicker") (Var "$r0"))))))))))
   (Val #()))))
 
-/-- go: simple_token.go:110:23 -/
+/-- go: simple_token.go:125:23 -/
 noncomputable def tokenSimple.genTokenPrefix.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1118,7 +1163,7 @@ noncomputable def tokenSimple.genTokenPrefix.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "ret") (Var "$r0")))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: simple_token.go:125:23 -/
+/-- go: simple_token.go:140:23 -/
 noncomputable def tokenSimple.assignSimpleTokenToUser.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "username"
@@ -1185,7 +1230,7 @@ noncomputable def tokenSimple.assignSimpleTokenToUser.impl [GooseExts] [GoGlobal
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef tokenSimple.ty go!"simpleTokensMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tokenSimple.ty)))) (Var "t")))) (Val #())))))))))
   (Val #())))))
 
-/-- go: simple_token.go:146:23 -/
+/-- go: simple_token.go:161:23 -/
 noncomputable def tokenSimple.invalidateUser.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "username"
@@ -1229,7 +1274,7 @@ noncomputable def tokenSimple.invalidateUser.impl [GooseExts] [GoGlobalContext] 
   (Val #())))))))
   (Val #()))))
 
-/-- go: simple_token.go:160:23 -/
+/-- go: simple_token.go:175:23 -/
 noncomputable def tokenSimple.enable.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1283,7 +1328,8 @@ noncomputable def tokenSimple.enable.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v3" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string] false []))))) (Var "delf"))
   (Let "$v4" (App (Val (GoInstruction (StructFieldRef tokenSimple.ty go!"simpleTokensMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tokenSimple.ty)))) (Var "t")))
   (Let "$v5" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef tokenSimple.ty go!"simpleTokenTTL"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tokenSimple.ty)))) (Var "t"))))
-  (App (Val (GoInstruction (CompositeLiteral simpleTokenTTLKeeper.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"tokens")) (ElementExpression (go.GoType.MapType go.string _root_.Perennial.time.Time.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"donec")) (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (Var "$v1"))), (KeyedElement (some (KeyField go!"stopc")) (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (Var "$v2"))), (KeyedElement (some (KeyField go!"deleteTokenFunc")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [go.string] false [])) (Var "$v3"))), (KeyedElement (some (KeyField go!"mu")) (ElementExpression (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) (Var "$v4"))), (KeyedElement (some (KeyField go!"simpleTokenTTL")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v5")))])))))))))
+  (Let "$v6" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef tokenSimple.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tokenSimple.ty)))) (Var "t"))))
+  (App (Val (GoInstruction (CompositeLiteral simpleTokenTTLKeeper.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"tokens")) (ElementExpression (go.GoType.MapType go.string _root_.Perennial.time.Time.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"donec")) (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (Var "$v1"))), (KeyedElement (some (KeyField go!"stopc")) (ElementExpression (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (Var "$v2"))), (KeyedElement (some (KeyField go!"deleteTokenFunc")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [go.string] false [])) (Var "$v3"))), (KeyedElement (some (KeyField go!"mu")) (ElementExpression (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) (Var "$v4"))), (KeyedElement (some (KeyField go!"simpleTokenTTL")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v5"))), (KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v6")))]))))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$go" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType simpleTokenTTLKeeper.ty) go!"run"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (App (Val (GoInstruction (StructFieldRef tokenSimple.ty go!"simpleTokenKeeper"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tokenSimple.ty)))) (Var "t")))))
   (App (Val doExecute)
@@ -1314,7 +1360,7 @@ noncomputable def tokenSimple.enable.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef tokenSimple.ty go!"simpleTokensMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tokenSimple.ty)))) (Var "t")))) (Val #())))))))
   (Val #()))))
 
-/-- go: simple_token.go:191:23 -/
+/-- go: simple_token.go:207:23 -/
 noncomputable def tokenSimple.disable.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -1329,11 +1375,15 @@ noncomputable def tokenSimple.disable.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string go.string)]))) (Val #())) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Val #(W64 0))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty go!"Set"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty))) (App (Val (GoInstruction (GlobalVarAddr simpleTokenGauge))) (Val #())))) (Var "$a0"))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tk")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Val UntypedNil))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType simpleTokenTTLKeeper.ty) go!"stop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType simpleTokenTTLKeeper.ty)))) (Var "tk"))) (Val #())))
   (App (Val doExecute)
-  (Val #())))))
+  (Val #()))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef tokenSimple.ty go!"simpleTokensMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tokenSimple.ty)))) (Var "t")))) (Val #()))))))
   (App (Val doExecute)
@@ -1346,7 +1396,7 @@ noncomputable def tokenSimple.disable.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef tokenSimple.ty go!"simpleTokensMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tokenSimple.ty)))) (Var "t")))) (Val #()))))))
   (Val #()))))
 
-/-- go: simple_token.go:202:23 -/
+/-- go: simple_token.go:219:23 -/
 noncomputable def tokenSimple.info.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "ctx"
@@ -1415,7 +1465,7 @@ noncomputable def tokenSimple.info.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthInfo.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))))
 
-/-- go: simple_token.go:215:23 -/
+/-- go: simple_token.go:232:23 -/
 noncomputable def tokenSimple.assign.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "ctx"
@@ -1489,7 +1539,7 @@ noncomputable def tokenSimple.assign.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "index") (Var "$r0"))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
-/-- go: simple_token.go:229:23 -/
+/-- go: simple_token.go:246:23 -/
 noncomputable def tokenSimple.isValidSimpleToken.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "ctx"
@@ -1565,7 +1615,7 @@ noncomputable def tokenSimple.isValidSimpleToken.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "splitted") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: simple_token.go:248:6 -/
+/-- go: simple_token.go:265:6 -/
 noncomputable def newTokenProviderSimple.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "indexWaiter"
@@ -4978,6 +5028,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.float64))) (App (Val (GoInstruction (GoZeroVal go.float64))) (Val #())))
   (Seq (App (Val exceptionDo)
@@ -5016,6 +5067,13 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (GlobalVarAddr reportCurrentAuthRevMu))) (Val #()))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.float64))) (Var "$res0")))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.NewGaugeFunc []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Let "$v0" (Val #(go!"etcd_debugging"))
+  (Let "$v1" (Val #(go!"auth"))
+  (Let "$v2" (Val #(go!"simple_tokens"))
+  (Let "$v3" (Val #(go!"The current number of simple tokens stored in memory."))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.github_com.prometheus.client_golang.prometheus.GaugeOpts.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Namespace")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"Subsystem")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"Name")) (ElementExpression go.string (Var "$v2"))), (KeyedElement (some (KeyField go!"Help")) (ElementExpression go.string (Var "$v3")))]))))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.prometheus.client_golang.prometheus.NewGauge []))) (Val #())) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$k0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val optSignMethod))
   (Let "$v1" (Val #true)
@@ -5168,6 +5226,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.bool)))) (Pair (App (Val (GoInstruction (GlobalVarAddr knownOptions))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr simpleTokenGauge))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.prometheus.client_golang.prometheus.GaugeFunc.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr currentAuthRevision))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [] false [go.float64]))))) (Pair (App (Val (GoInstruction (GlobalVarAddr reportCurrentAuthRev))) (Val #())) (Var "$r0"))))))))
@@ -5219,6 +5279,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc reportCurrentAuthRevMu _root_.Perennial.sync.RWMutex.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc reportCurrentAuthRev (go.GoType.FunctionType (go.signature.Signature [] false [go.float64])))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc simpleTokenGauge _root_.Perennial.github_com.prometheus.client_golang.prometheus.Gauge.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc knownOptions (go.GoType.MapType go.string go.bool))) (Val #()))))))
   (App (Val doExecute)
@@ -5405,9 +5467,10 @@ structure simpleTokenTTLKeeper [GooseExts] where
   deleteTokenFunc' : GoFunc
   mu' : Loc
   simpleTokenTTL' : _root_.Perennial.time.Duration
+  lg' : Loc
 
 noncomputable instance simpleTokenTTLKeeper.zero_val [GooseExts] : ZeroVal simpleTokenTTLKeeper :=
-  ⟨simpleTokenTTLKeeper.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨simpleTokenTTLKeeper.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def simpleTokenTTLKeeper.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"tokens" (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)),
@@ -5415,7 +5478,8 @@ noncomputable instance simpleTokenTTLKeeper.zero_val [GooseExts] : ZeroVal simpl
 (go.field_decl.FieldDecl go!"stopc" (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))),
 (go.field_decl.FieldDecl go!"deleteTokenFunc" (go.GoType.FunctionType (go.signature.Signature [go.string] false []))),
 (go.field_decl.FieldDecl go!"mu" (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)),
-(go.field_decl.FieldDecl go!"simpleTokenTTL" _root_.Perennial.time.Duration.ty)]
+(go.field_decl.FieldDecl go!"simpleTokenTTL" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"lg" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty))]
 
 @[irreducible] noncomputable def simpleTokenTTLKeeper.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   simpleTokenTTLKeeper.fieldsUnsealed
@@ -5442,6 +5506,8 @@ class simpleTokenTTLKeeper.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLoca
   set_mu : ∀ (x : simpleTokenTTLKeeper) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet simpleTokenTTLKeeper.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : simpleTokenTTLKeeper)))
   get_simpleTokenTTL : ∀ (x : simpleTokenTTLKeeper), go.IsGoStepPureDetTagged under (StructFieldGet simpleTokenTTLKeeper.underlying go!"simpleTokenTTL") #x (Val #(x.simpleTokenTTL'))
   set_simpleTokenTTL : ∀ (x : simpleTokenTTLKeeper) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet simpleTokenTTLKeeper.underlying go!"simpleTokenTTL") (PairV #x #y) (Val #(({ x with simpleTokenTTL' := y } : simpleTokenTTLKeeper)))
+  get_lg : ∀ (x : simpleTokenTTLKeeper), go.IsGoStepPureDetTagged under (StructFieldGet simpleTokenTTLKeeper.underlying go!"lg") #x (Val #(x.lg'))
+  set_lg : ∀ (x : simpleTokenTTLKeeper) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet simpleTokenTTLKeeper.underlying go!"lg") (PairV #x #y) (Val #(({ x with lg' := y } : simpleTokenTTLKeeper)))
   method_set : go.MethodSetIs simpleTokenTTLKeeper.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType simpleTokenTTLKeeper.ty) [(go!"go.etcd.io/etcd/server/v3/auth.addSimpleToken", (some (go.signature.Signature [go.string] false []))), (go!"go.etcd.io/etcd/server/v3/auth.deleteSimpleToken", (some (go.signature.Signature [go.string] false []))), (go!"go.etcd.io/etcd/server/v3/auth.resetSimpleToken", (some (go.signature.Signature [go.string] false []))), (go!"go.etcd.io/etcd/server/v3/auth.run", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/auth.stop", (some (go.signature.Signature [] false [])))]
   ptr_addSimpleToken_unfold : MethodUnfold (go.GoType.PointerType simpleTokenTTLKeeper.ty) go!"addSimpleToken" simpleTokenTTLKeeper.addSimpleToken.impl
@@ -5464,6 +5530,8 @@ attribute [instance] simpleTokenTTLKeeper.TypeAssumptions.type_repr
   simpleTokenTTLKeeper.TypeAssumptions.set_mu
   simpleTokenTTLKeeper.TypeAssumptions.get_simpleTokenTTL
   simpleTokenTTLKeeper.TypeAssumptions.set_simpleTokenTTL
+  simpleTokenTTLKeeper.TypeAssumptions.get_lg
+  simpleTokenTTLKeeper.TypeAssumptions.set_lg
   simpleTokenTTLKeeper.TypeAssumptions.method_set
   simpleTokenTTLKeeper.TypeAssumptions.ptr_method_set
   simpleTokenTTLKeeper.TypeAssumptions.ptr_addSimpleToken_unfold

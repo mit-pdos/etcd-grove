@@ -79,7 +79,9 @@ theorem keeper_run : RunSpec (GF := GF) (hG := hG) := by
   · iPkgInit
   ihave Hai : (authInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨%d, #Hd, %Hdpos⟩, -⟩
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    ⟨⟨%d, #Hd, %Hdpos⟩, %g, #Hg, #Hgs⟩, -⟩
+  iunfold EtcdGrove.prometheus.metric.gaugeSetSpec at Hgs
   iunfold keeperRun at Hr
   icases Hr with ⟨%sc, %dc, %γs, %γd, %df, #Hsc, #Hdc, #Hdf, #Hmuf, #Hbag, Hpend, #Hmu, #Hel, Hdelf⟩
   iunfold delfOk at Hdelf
@@ -115,7 +117,7 @@ theorem keeper_run : RunSpec (GF := GF) (hG := hG) := by
     icombine HKa Hel gives %Hkin
     icases keepers_acc γk ks k Hkin $$ Hks with ⟨Hkp, Hback⟩
     iunfold keeperMap at Hkp
-    icases Hkp with ⟨%km, %tmap, %kttl, #Hkm, Htm, #Hkttl⟩
+    icases Hkp with ⟨%km, %tmap, %kttl, %klg, #Hkm, Htm, #Hkttl, #Hklg, #Hklgok⟩
     (try wp_auto)
     wp_func_lits
     wp_bind (App (App (Val (map.forRange _ _)) _) _)
@@ -171,8 +173,13 @@ theorem keeper_run : RunSpec (GF := GF) (hG := hG) := by
     iintro %tmap' HP Htm
     iNamed HP
     (try wp_auto)
+    -- (pr-nocrash/etcd-22338, etcd-io/etcd#22338) the map's size set on the package's gauge
+    wp_apply (wp_map_len (K := GoString) (V := time.Time) km _ (DFrac.own 1)) $$ [$Htm] as Htm
+    (try wp_auto)
+    wp_apply Hgs
+    (try wp_auto)
     ihave Hks := Hback $$ [Htm]
-    · iunfold keeperMap; iexists km, tmap', kttl; iframe Htm; iframe #
+    · iunfold keeperMap; iexists km, tmap', kttl, klg; iframe Htm; iframe #
     wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlk Hmp Hm Hbig Hauth Hk HKa Hks Httl]
     · iunfold simpleLk
       iexists mp, _, kc, ks, ttl, S
@@ -213,11 +220,14 @@ side's resource (S5d's `tokenSimple_okA`, its keeper hypothesis `RunSpec` discha
 theorem tokenSimple_okA_run
     (h_Debug : zap.Logger.Debug.spec (GF := GF) (hG := hG))
     (h_String : zap.String.spec (GF := GF) (hG := hG))
+    (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (h_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (h_Dur : zap.Duration.spec (GF := GF) (hG := hG))
     (h_GTP : tokenSimple.genTokenPrefix.spec (GF := GF) (hG := hG)) (p : Loc) (γa : AuthNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γa.tok γa.fresh ∗
         simpleWaitOk p γa.rdy ⊢
       tokenProviderOkA (interface.mkOk (go.GoType.PointerType tokenSimple.ty) #p) (.on γa) (simpleAdmin p) :=
-  tokenSimple_okA keeper_run h_Debug h_String h_GTP p γa
+  tokenSimple_okA keeper_run h_Debug h_String h_Warn h_Int h_Dur h_GTP p γa
 
 /-- **`newTokenProviderSimple(lg, indexWaiter, TokenTTL)`** (see the file header): for a logger nil
 or a zap logger (`zapLoggerOrNil`, premise fixes 6), a positive

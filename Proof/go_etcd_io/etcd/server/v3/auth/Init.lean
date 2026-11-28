@@ -44,6 +44,7 @@ public import Proof.errors.NewVarCell
 public import Perennial.Proof.context.NewErrorString
 public import Perennial.Proof.errors.NewVar
 public import Perennial.Proof.sync.RWMutexGuard
+public import Proof.github_com.prometheus.client_golang.prometheus.MetricLaws
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
 public import Proof.runtime.PkgInitRes
 
@@ -68,7 +69,8 @@ namespace go_etcd_io.etcd.server.v3.auth
 /-- The fully-qualified names of the metrics this package's `init()` registers with
 prometheus's default registry, in its order (`MustRegister`; `metrics.go`). -/
 def regNames : List GoString :=
-  [EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"auth" go!"revision"]
+  [EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"auth" go!"revision",
+   EtcdGrove.prometheus.fqName go!"etcd_debugging" go!"auth" go!"simple_tokens"]
 
 /-- The IDs besides its names' this package's initializer takes the rights to (prom-registry:
 a later registration's, `REG_KEYS`). -/

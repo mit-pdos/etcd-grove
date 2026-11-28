@@ -88,6 +88,7 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__UserAdd_tieSure
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthSrvLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AdminChain
 public import Proof.go_uber_org.zap.Int
+public import Proof.go_uber_org.zap.Duration
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerAllocOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyTieOn
@@ -2023,8 +2024,8 @@ theorem token_simple_ok (p : Loc) (γa : auth.AuthNames) :
         auth.simpleWaitOk p γa.rdy ⊢
       auth.tokenProviderOkA (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.tokenSimple.ty) #p)
         (.on γa) (auth.simpleAdmin p) :=
-  auth.tokenSimple_okA_run zap.Logger.wp_Debug zap.wp_String
-    auth.tokenSimple.wp_genTokenPrefix p γa
+  auth.tokenSimple_okA_run zap.Logger.wp_Debug zap.wp_String zap.Logger.wp_Warn zap.Int'.wp_proof
+    zap.Duration.wp_proof auth.tokenSimple.wp_genTokenPrefix p γa
 
 /-- **The auth store's constructor in the mode `on γa`** (`NewAuthStore`, the auth plan's E2a;
 `auth/NewAuthStoreOn.lean`): over the store's backend contracts and the token provider's, the
@@ -2131,7 +2132,8 @@ of the auth plan"). -/
 theorem srv_auth_tp_on : authSrvTPAt (GF := GF) (hG := hG) true :=
   authSrvTPAt_on auth.wp_NewTokenProviderAt zap.Logger.wp_Debug zap.String.wp_proof
     auth.tokenSimple.wp_genTokenPrefix
-    zap.Logger.wp_Warn zap.Int'.wp_proof auth.authStore.wp_Revision auth.authStore.wp_commitRevision
+    zap.Logger.wp_Warn zap.Int'.wp_proof zap.Duration.wp_proof auth.authStore.wp_Revision
+    auth.authStore.wp_commitRevision
     auth.authStore.wp_setupMetricsReporter auth.authStore.wp_refreshRangePermCache
     auth.authStore.wp_AuthInfoFromCtx auth_admin_permitted_lbO
     auth.authStore.wp_AuthInfoFromTLS auth.authStore.wp_IsPutPermitted auth.authStore.wp_IsRangePermitted

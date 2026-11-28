@@ -2740,7 +2740,9 @@ SPECIAL['go_etcd_io.etcd.server.v3.auth'] = dict(
 AuthStore = (*authStore)(nil)`), `rootPerm` (an `authpb.Permission` literal) and the JWT errors
 (until then the trust-boundary axiom `opaqueInitsOk`).''',
     imports=['Proof.errors.NewVar', 'Proof.errors.NewVarCell', 'Perennial.Proof.context.NewErrorString', 'Perennial.Proof.errors.NewVar',
-             'Perennial.Proof.sync.RWMutexGuard', 'Proof.github_com.prometheus.client_golang.prometheus.NewGaugeFunc'],
+             'Perennial.Proof.sync.RWMutexGuard', 'Proof.github_com.prometheus.client_golang.prometheus.NewGaugeFunc'] +
+            # (pr-nocrash/etcd-22338) etcd-io/etcd#22338's `simpleTokenGauge` (`prometheus.NewGauge`)
+            PROM_CTORS,
     alloc_types={**{x: 'GoInterface' for x in reversed(_AUTH_ERRS)},
                  # the simple provider's TTL default (the auth plan's S5b, 2026-10-24), a `time.Duration`
                  'simpleTokenTTLDefault': 'w64',
@@ -2754,9 +2756,13 @@ AuthStore = (*authStore)(nil)`), `rootPerm` (an `authpb.Permission` literal) and
                  'currentAuthRevision': 'GoInterface', 'knownOptions': 'Loc', 'DefaultTTL': 'w64',
                  'rootPerm': 'go_etcd_io.etcd.api.v3.authpb.Permission',
                  **{x: 'GoInterface' for x in ['ErrInvalidAuthMethod', 'ErrMissingKey', 'ErrKeyMismatch',
-                                               'ErrVerifyOnly']}},
+                                               'ErrVerifyOnly']},
+                 # (pr-nocrash/etcd-22338) the simple-token gauge of etcd-io/etcd#22338
+                 'simpleTokenGauge': 'GoInterface'},
     before={
         'currentAuthRevision': gaugefunc_steps('currentAuthRevision'),
+        # (pr-nocrash/etcd-22338) `simpleTokenGauge = prometheus.NewGauge(...)`, over `NewGauge`'s spec
+        'simpleTokenGauge': ['try wp_auto'] + metric_steps('simpleTokenGauge', 'gauge'),
         # `map[string]bool{optSignMethod: true, ...}`: made, then its four entries inserted
         'knownOptions': ['try wp_auto',
             'wp_apply (wp_map_make1 (K := GoString) (V := Bool) go.string go.bool) as %mko Hko',
@@ -2772,6 +2778,10 @@ AuthStore = (*authStore)(nil)`), `rootPerm` (an `authpb.Permission` literal) and
             ['wp_apply _root_.Perennial.errors.wp_New_errorString as %_ -', 'try wp_auto'] * 4,
     },
     finish=[f'ipersist H{n}' for n in _AUTH_ERRS] + ['ipersist HsimpleTokenTTLResolution'] +
+           # (pr-nocrash/etcd-22338) the simple-token gauge, read-only, whose `Set` returns
+           ['ipersist HsimpleTokenGauge',
+            'ihave #GSTG : (∃ g : GoInterfaceOk, globalAddr simpleTokenGauge ↦□ GoInterface.ok g ∗ EtcdGrove.prometheus.metric.gaugeSetSpec g : IProp GF) $$ []',
+            '· iexists _; iframe HsimpleTokenGauge DsimpleTokenGauge'] +
            [f'ihave #T{n} := EtcdGrove.errorMsg_triple _ _ _ $$ M{n}' for n in _AUTH_ERRS] + [
             # the message cells (E3i): `errVarCells authErrMsgs`
             'ihave #VCells : (EtcdGrove.errVarCells go_etcd_io.etcd.server.v3.auth.authErrMsgs : IProp GF) $$ []',
@@ -5063,7 +5073,9 @@ register(SPECIAL['go_etcd_io.etcd.server.v3.storage.wal'], 'go_etcd_io.etcd.serv
 def reg_gfunc(x, ns, sub, name):
     return reg_scalar(x, ns, sub, name, n=f'(N{x} (by decide))')
 register(SPECIAL['go_etcd_io.etcd.server.v3.auth'], 'go_etcd_io.etcd.server.v3.auth', [
-    reg_gfunc('currentAuthRevision', _D, 'auth', 'revision')])
+    reg_gfunc('currentAuthRevision', _D, 'auth', 'revision'),
+    # (pr-nocrash/etcd-22338) etcd-io/etcd#22338's gauge, registered after `currentAuthRevision`
+    reg_scalar('simpleTokenGauge', _D, 'auth', 'simple_tokens')])
 register(SPECIAL['go_etcd_io.etcd.server.v3.lease'], 'go_etcd_io.etcd.server.v3.lease', [
     reg_scalar('leaseGranted', _D, 'lease', 'granted_total'),
     reg_scalar('leaseRevoked', _D, 'lease', 'revoked_total'),

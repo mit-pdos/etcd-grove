@@ -32,6 +32,9 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.InvAuth
 public import Perennial.Golang.Theory.Chan.AuSpec.ChanAuNew
 public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.String
+public import Spec.go_uber_org.zap.Logger__Warn
+public import Spec.go_uber_org.zap.Int
+public import Spec.go_uber_org.zap.Duration
 public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.context
 public import Perennial.Proof.fmt.Link
@@ -71,10 +74,12 @@ variable [sem : go.Semantics]
 
 /-- A keeper's map (`tm.tokens`, its expiry times) and its TTL, read under the provider's mutex:
 the lock invariant holds them for every keeper the provider created (an old keeper's goroutine may
-still take the lock after `disable()` replaced it). -/
+still take the lock after `disable()` replaced it). (pr-nocrash/etcd-22338, etcd-io/etcd#22338) And
+its logger `tm.lg` (read-only, the provider's: a zap logger), which `addSimpleToken` warns on. -/
 def keeperMap (k : Loc) : IProp GF :=
-  iprop(∃ (km : Loc) (tm : GMap GoString time.Time) (ttl : time.Duration),
-    kpF go!"tokens" k ↦□ km ∗ km ↦$ tm ∗ kpF go!"simpleTokenTTL" k ↦□ ttl)
+  iprop(∃ (km : Loc) (tm : GMap GoString time.Time) (ttl : time.Duration) (lg : Loc),
+    kpF go!"tokens" k ↦□ km ∗ km ↦$ tm ∗ kpF go!"simpleTokenTTL" k ↦□ ttl ∗
+    kpF go!"lg" k ↦□ lg ∗ zapLoggerOk lg)
 
 /-- **What `simpleTokensMu` guards** (the provider `p`, the issued tokens' names `γt`, the fresh
 tokens' `γf`, the keepers' `γk`): the map `simpleTokens` with, for each entry `t ↦ u`, the persistent
@@ -176,7 +181,7 @@ theorem keeper_reset (k : Loc) (token : GoString) :
     {{ RET #(); keeperMap k }} := by
   wp_start as Hk
   iunfold keeperMap at Hk
-  icases Hk with ⟨%km, %tm, %ttl, #Hkm, Htm, #Httl⟩
+  icases Hk with ⟨%km, %tm, %ttl, %lg, #Hkm, Htm, #Httl, #Hlg, #Hlgok⟩
   (try wp_auto)
   wp_apply (wp_map_lookup2 go.string time.Time.ty km tm token) $$ [$Htm] as Htm
   (try wp_auto)
@@ -188,28 +193,69 @@ theorem keeper_reset (k : Loc) (token : GoString) :
     wp_apply (wp_mapInsert go.string km tm token t') $$ [$Htm] as Htm
     (try wp_auto)
     iapply HΦ
-    iunfold keeperMap; iexists km, _, ttl; iframe #; iexact Htm
+    iunfold keeperMap; iexists km, _, ttl, lg; iframe #; iexact Htm
   (try wp_auto)
   iapply HΦ
-  iunfold keeperMap; iexists km, tm, ttl; iframe #; iexact Htm
+  iunfold keeperMap; iexists km, tm, ttl, lg; iframe #; iexact Htm
 
-/-- `tm.addSimpleToken(token)`: the keeper's map, kept. -/
-theorem keeper_add (k : Loc) (token : GoString) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.time ∗ keeperMap (GF := GF) k }}
+/-- `tm.addSimpleToken(token)`: the keeper's map, kept. (pr-nocrash/etcd-22338, etcd-io/etcd#22338)
+Then the map's size set on the package's gauge (`simpleTokenGauge`, the auth package's fact) and, at
+each multiple of 10000 tokens, a warning on the keeper's logger (`keeperMap`'s): over the specs of
+zap's `Warn`, `Int` and `Duration`. -/
+theorem keeper_add (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (h_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (h_Dur : zap.Duration.spec (GF := GF) (hG := hG)) (k : Loc) (token : GoString) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ keeperMap (GF := GF) k }}
       (App (Val #(methods (go.GoType.PointerType simpleTokenTTLKeeper.ty) go!"addSimpleToken" #k))
         (Val #token))
     {{ RET #(); keeperMap k }} := by
   wp_start as Hk
+  ihave Hai : (authInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  icases Hai with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, ⟨-, %g, #Hg, #Hgs⟩, -⟩
+  iunfold EtcdGrove.prometheus.metric.gaugeSetSpec at Hgs
+  ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
+  · iPkgInit
+  ihave #Hzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+  · iPkgInit
   iunfold keeperMap at Hk
-  icases Hk with ⟨%km, %tm, %ttl, #Hkm, Htm, #Httl⟩
+  icases Hk with ⟨%km, %tm, %ttl, %lg, #Hkm, Htm, #Httl, #Hlg, #Hlgok⟩
   (try wp_auto)
   wp_apply time.wp_Now as %now -
   wp_apply time.Time.wp_Add as %t' -
   (try wp_auto)
   wp_apply (wp_mapInsert go.string km tm token t') $$ [$Htm] as Htm
   (try wp_auto)
-  iapply HΦ
-  iunfold keeperMap; iexists km, _, ttl; iframe #; iexact Htm
+  wp_apply (wp_map_len (K := GoString) (V := time.Time) km _ (DFrac.own 1)) $$ [$Htm] as Htm
+  (try wp_auto)
+  wp_apply Hgs
+  (try wp_auto)
+  -- `if n > 0 && n%simpleTokenCountWarnThreshold == 0 && tm.lg != nil`: the conjuncts' branches,
+  -- then the warning where all hold
+  wp_if_destruct
+  all_goals (try wp_auto)
+  all_goals (try wp_if_destruct)
+  all_goals (try wp_auto)
+  all_goals (try wp_if_destruct)
+  all_goals (try wp_auto)
+  all_goals first
+    | (iapply HΦ; iunfold keeperMap; iexists km, _, ttl, _; iframe #; iexact Htm; done)
+    | skip
+  all_goals
+    wp_apply h_Int $$ [] as %f1 -
+    wp_apply h_Dur $$ [] as %f2 -
+    (try wp_auto)
+    wp_apply wp_slice_literal
+    (try wp_auto)
+    isplitr
+    · ipureintro; rfl
+    iintro %fsl Hfsl
+    (try wp_auto)
+    wp_apply h_Warn $$ []
+    · iframe #
+    (try wp_auto)
+    iapply HΦ
+    iunfold keeperMap; iexists km, _, ttl, lg; iframe #; iexact Htm
 
 /-- **The provider's index waiter** (`indexWaiter`, a `func(uint64) <-chan struct{}` set by
 `newTokenProviderSimple`) at the readiness cell `γy`: read-only, and for every index, once the cell
@@ -314,7 +360,9 @@ theorem tokenSimple_info_of (P : IProp GF) [Persistent P] (p : Loc) (γt γf : G
     ipureintro; rfl
 
 /-- **`assignSimpleTokenToUser`**, with the right to issue `tok`: `tok` issued to `user`. -/
-theorem tokenSimple_assignToUser (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
+theorem tokenSimple_assignToUser (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (h_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (h_Dur : zap.Duration.spec (GF := GF) (hG := hG)) (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
     (hγf : γa.fresh = γf) (user tok : GoString) (hsh : tokShape tok) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
         tokFresh γa tok }}
@@ -361,7 +409,7 @@ theorem tokenSimple_assignToUser (p : Loc) (γt γf : GName) (γa : AuthNames) (
   rcases Hkks with Hkn | Hkm
   · exact absurd Hkn Hif
   icases keepers_acc γk ks k Hkm $$ Hks with ⟨Hkp, Hback⟩
-  wp_apply (keeper_add k tok) $$ [$Hkp] as Hkp
+  wp_apply (keeper_add h_Warn h_Int h_Dur k tok) $$ [$Hkp] as Hkp
   ihave Hks := Hback $$ Hkp
   (try wp_auto)
   ihave Hbig : [∗map] t ↦ u ∈ (<[tok := user]> m),
@@ -382,7 +430,9 @@ theorem tokenSimple_assignToUser (p : Loc) (γt γf : GName) (γa : AuthNames) (
   iexact Hiss
 
 /-- **`assign`**, on an `Authenticate` context: a token issued to the user, or an error. -/
-theorem tokenSimple_assign (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
+theorem tokenSimple_assign (h_Warn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (h_Int : zap.Int'.spec (GF := GF) (hG := hG))
+    (h_Dur : zap.Duration.spec (GF := GF) (hG := hG)) (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt : γa.tok = γt)
     (hγf : γa.fresh = γf) (ctx : GoInterface) (user : GoString) (rev : w64) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗ simpleOk p γt γf ∗
         authnCtx (.on γa) ctx }}
@@ -420,7 +470,7 @@ theorem tokenSimple_assign (p : Loc) (γt γf : GName) (γa : AuthNames) (hγt :
     simp (config := { decide := true }) [Htok, simpleTok, fmt.render, fmt.dirOutFn, fmt.decimalPad_zero]
   subst htok
   (try wp_auto)
-  wp_apply (tokenSimple_assignToUser p γt γf γa hγt hγf user (simpleTok pre idx) ⟨pre, idx, rfl, Hpre⟩)
+  wp_apply (tokenSimple_assignToUser h_Warn h_Int h_Dur p γt γf γa hγt hγf user (simpleTok pre idx) ⟨pre, idx, rfl, Hpre⟩)
     $$ [Hfr] as #Hiss
   · iframe #; iunfold freshOk at Hfr; iexact Hfr
   (try wp_auto)

@@ -34,6 +34,7 @@ public import Perennial.Proof.context
 public import Perennial.Proof.errors
 public import Proof.errors.NewVarCell
 public import Proof.github_com.prometheus.client_golang.prometheus.PkgInit
+public import Proof.github_com.prometheus.client_golang.prometheus.Metric
 
 @[expose] public section
 
@@ -180,8 +181,12 @@ abbrev authInit : IProp GF :=
     -- the token binding's (the auth plan's S5, 2026-10-24), appended
     authErrVar ErrAuthFailed ∗ authErrVar ErrAuthNotEnabled ∗
     -- the TTL keeper's tick (the auth plan's S5e, 2026-10-25), appended: read-only (the package's
-    -- code never writes it; etcd's tests do, outside the verified code), positive
-    (∃ d : w64, globalAddr simpleTokenTTLResolution ↦□ d ∗ ⌜0 < sint.Z d⌝) ∗
+    -- code never writes it; etcd's tests do, outside the verified code), positive; with
+    -- (pr-nocrash/etcd-22338, etcd-io/etcd#22338) the keeper's gauge `simpleTokenGauge`, read-only,
+    -- whose `Set` returns (nested here, so the conjuncts after it keep their positions)
+    ((∃ d : w64, globalAddr simpleTokenTTLResolution ↦□ d ∗ ⌜0 < sint.Z d⌝) ∗
+      (∃ g : GoInterfaceOk, globalAddr simpleTokenGauge ↦□ GoInterface.ok g ∗
+        EtcdGrove.prometheus.metric.gaugeSetSpec g)) ∗
     -- the metrics reporter's lock (the auth plan's E2a, 2026-10-25), appended: a guarded
     -- `RWMutex` over the reporter, which `setupMetricsReporter` takes to set it
     sync.isRWMutexGuard (globalAddr reportCurrentAuthRevMu) reportP ∗
