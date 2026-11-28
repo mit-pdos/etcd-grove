@@ -350,8 +350,8 @@ class limitListener.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContex
   type_repr : go.TypeReprUnderlying limitListener.underlying limitListener
   underlying : go.UnderlyingDirectedEq limitListener.ty limitListener.underlying
   isUnderlying : go.IsUnderlying limitListener.underlying limitListener.underlying
-  method_set : go.MethodSetIs limitListener.ty [(go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType limitListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.acquire", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.release", (some (go.signature.Signature [] false [])))]
+  method_set : go.MethodSetIs limitListener.ty [(go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType limitListener.ty) [(go!"Accept", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"Addr", (some (go.signature.Signature [] false [(go.GoType.Named go!"net.Addr" [])]))), (go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.acquire", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.release", (some (go.signature.Signature [] false [])))]
 
 attribute [instance] limitListener.TypeAssumptions.type_repr
   limitListener.TypeAssumptions.underlying
