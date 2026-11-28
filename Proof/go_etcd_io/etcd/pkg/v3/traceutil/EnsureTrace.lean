@@ -249,6 +249,204 @@ theorem traceutil.EnsureTrace.wp_proof
     · iframe #; iframe Ht0
     et_new
 
+theorem traceutil.EnsureTrace.wp_proofWeak
+    (hGet : traceutil.Get.spec (GF := GF) (hG := hG))
+    (hIE : traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG))
+    (hNew : traceutil.newTrace.spec (GF := GF) (hG := hG))
+    (hWVW : context.WithValue.specWeak (GF := GF) (hG := hG))
+    (hSFC : trace.SpanFromContext.specOtel (GF := GF) (hG := hG))
+    (hFA : traceutil.fieldsToAttributes.spec (GF := GF) (hG := hG))
+    (hWA : trace.WithAttributes.spec (GF := GF) (hG := hG)) :
+    traceutil.EnsureTrace.specWeak (GF := GF) (hG := hG) := by
+  intro ctx cd o e lg op fields
+  wp_start as ⟨#Hweak, #Hctx, Ho, Hf, #Hlz, #Hsv⟩
+  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
+  ihave #HsvG : (⌜o.isSome⌝ ∨ trace.spanValOk ctx) $$ []
+  · icases Hsv with (%h | #h)
+    · ileft; ipureintro; exact h.1
+    · iright; iexact h
+  wp_auto
+  wp_apply hGet ctx o $$ [] as %t0 ⟨%Ht0n, Ht0⟩
+  · iframe #
+  cases o with
+  | some t' =>
+    icases Ht0 with %Ht0
+    subst Ht0
+    simp only [traceutil.ownTraceOpt]
+    (try wp_auto)
+    wp_apply hIE t0 e $$ [Ho] as Ho
+    · iframe #; iframe Ho
+    cases e
+    · (try wp_auto)
+      iapply HΦ
+      iframe Ho
+      isplitr
+      · ipureintro
+        refine ⟨Ht0n, ?_⟩
+        intro t1 h _
+        cases h; rfl
+      isplitr
+      · iexact Hctx
+      isplitr
+      · iintro !> %md #H; iexact H
+      isplitr
+      · iexact Hweak
+      isplitr
+      · iintro !> #Hlib; iexact Hlib
+      isplitr
+      · iintro !> #Hn; iexact Hn
+      iintro !> #Hc; iexact Hc
+    · icases Hsv with (%Hc | #Hsv)
+      · simp_all
+      (try wp_auto)
+      iunfold traceutil.ownFields at Hf
+      icases Hf with ⟨%ffs, Hffs, Hfcap, %Hfwf⟩
+      wp_apply hFA fields ffs _ $$ [Hffs] as %attrs Hffs
+      · iframe #; iframe Hffs; (try (ipureintro; exact Hfwf))
+      ihave Hf : traceutil.ownFields fields $$ [Hffs Hfcap]
+      · iunfold traceutil.ownFields
+        iexists _
+        iframe
+        (try (ipureintro; exact Hfwf))
+      (try wp_auto)
+      wp_apply hWA as %o1 -
+      (try wp_auto)
+      wp_apply wp_slice_literal
+      (try (isplitr; · ipureintro; rfl))
+      (try iintro %osl ⟨-, -⟩)
+      (try wp_auto)
+      wp_apply hSFC ctx $$ [] as %sp %Hsp
+      · iframe #; (try iPkgInit)
+      ihave #HTP := trace.otelSpan_tp (GF := GF) _ Hsp
+      iunfold trace.otelSpanTP at HTP
+      icases HTP with ⟨%si, %Hsi, #HTPc⟩
+      subst Hsi
+      (try wp_auto)
+      wp_apply HTPc as %tp #HTr
+      (try wp_auto)
+      wp_apply HTr as %tr #HSt
+      (try wp_auto)
+      iunfold trace.tracerStartOk at HSt
+      wp_apply HSt as %ctx1 %sp1
+        ⟨-, #Hwk1, #Htr1, #Hmd1, %Hsp1, -, -, #Hlibw1, #Hnetw1, #Hcausew1⟩
+      · isplitr
+        · iright; iexact Hweak
+        iexact Hsv
+      (try wp_auto)
+      wp_apply hNew op lg sp1 fields $$ [Hf] as %t1 ⟨%Ht1n, Ht1⟩
+      · iframe #; iframe Hf; (try (ipureintro; right; exact Hsp1))
+      (try wp_auto)
+      ihave #Hweak1 := Hwk1 $$ Hweak
+      wp_apply hWVW ctx1 _ $$ [] as %c' ⟨#Hmd, #Htr, #Hdel, #Hwkw, #Hnetw, #Hcausew⟩
+      (try wp_auto)
+      iapply HΦ
+      iframe Ht1
+      isplitr
+      · ipureintro
+        refine ⟨Ht1n, ?_⟩
+        intro t0 _ hf
+        simp_all
+      isplitr
+      · iapply Htr
+        ipureintro; first | exact ⟨Ht1n, rfl⟩ | simp [Ht1n]
+      isplitr
+      · iintro !> %md #H
+        iapply Hmd
+        iapply Hmd1 $$ H
+      isplitr
+      · iapply Hwkw $$ Hweak1
+      isplitr
+      · iintro !> #Hlib
+        ihave #Hlib1 := Hlibw1 $$ Hlib
+        iapply (context.libCtxOk_of_valueWand (GF := GF) ctx1 c' ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
+            #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ _
+            traceKey_libKeys_ne) $$ Hdel Hmd Hlib1
+      isplitr
+      · iintro !> #Hn
+        iapply Hnetw
+        iapply Hnetw1 $$ Hn
+      iintro !> #Hc
+      iapply Hcausew
+      iapply Hcausew1 $$ Hc
+
+  | none =>
+    (try wp_auto)
+    wp_apply hIE t0 true $$ [Ht0] as Ht0
+    · iframe #; iframe Ht0
+    icases Hsv with (%Hc | #Hsv)
+    · simp_all
+    (try wp_auto)
+    iunfold traceutil.ownFields at Hf
+    icases Hf with ⟨%ffs, Hffs, Hfcap, %Hfwf⟩
+    wp_apply hFA fields ffs _ $$ [Hffs] as %attrs Hffs
+    · iframe #; iframe Hffs; (try (ipureintro; exact Hfwf))
+    ihave Hf : traceutil.ownFields fields $$ [Hffs Hfcap]
+    · iunfold traceutil.ownFields
+      iexists _
+      iframe
+      (try (ipureintro; exact Hfwf))
+    (try wp_auto)
+    wp_apply hWA as %o1 -
+    (try wp_auto)
+    wp_apply wp_slice_literal
+    (try (isplitr; · ipureintro; rfl))
+    (try iintro %osl ⟨-, -⟩)
+    (try wp_auto)
+    wp_apply hSFC ctx $$ [] as %sp %Hsp
+    · iframe #; (try iPkgInit)
+    ihave #HTP := trace.otelSpan_tp (GF := GF) _ Hsp
+    iunfold trace.otelSpanTP at HTP
+    icases HTP with ⟨%si, %Hsi, #HTPc⟩
+    subst Hsi
+    (try wp_auto)
+    wp_apply HTPc as %tp #HTr
+    (try wp_auto)
+    wp_apply HTr as %tr #HSt
+    (try wp_auto)
+    iunfold trace.tracerStartOk at HSt
+    wp_apply HSt as %ctx1 %sp1
+      ⟨-, #Hwk1, #Htr1, #Hmd1, %Hsp1, -, -, #Hlibw1, #Hnetw1, #Hcausew1⟩
+    · isplitr
+      · iright; iexact Hweak
+      iexact Hsv
+    (try wp_auto)
+    wp_apply hNew op lg sp1 fields $$ [Hf] as %t1 ⟨%Ht1n, Ht1⟩
+    · iframe #; iframe Hf; (try (ipureintro; right; exact Hsp1))
+    (try wp_auto)
+    ihave #Hweak1 := Hwk1 $$ Hweak
+    wp_apply hWVW ctx1 _ $$ [] as %c' ⟨#Hmd, #Htr, #Hdel, #Hwkw, #Hnetw, #Hcausew⟩
+    (try wp_auto)
+    iapply HΦ
+    iframe Ht1
+    isplitr
+    · ipureintro
+      refine ⟨Ht1n, ?_⟩
+      intro t0 _ hf
+      simp_all
+    isplitr
+    · iapply Htr
+      ipureintro; first | exact ⟨Ht1n, rfl⟩ | simp [Ht1n]
+    isplitr
+    · iintro !> %md #H
+      iapply Hmd
+      iapply Hmd1 $$ H
+    isplitr
+    · iapply Hwkw $$ Hweak1
+    isplitr
+    · iintro !> #Hlib
+      ihave #Hlib1 := Hlibw1 $$ Hlib
+      iapply (context.libCtxOk_of_valueWand (GF := GF) ctx1 c' ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
+          #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ _
+          traceKey_libKeys_ne) $$ Hdel Hmd Hlib1
+    isplitr
+    · iintro !> #Hn
+      iapply Hnetw
+      iapply Hnetw1 $$ Hn
+    iintro !> #Hc
+    iapply Hcausew
+    iapply Hcausew1 $$ Hc
+
 end proof
 
 end EtcdGrove
