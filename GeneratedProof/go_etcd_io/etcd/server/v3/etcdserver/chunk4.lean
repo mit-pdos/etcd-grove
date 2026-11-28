@@ -100,6 +100,9 @@ noncomputable instance raftNode_typed_pointsto :
     "raftNodeConfig" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"raftNodeConfig" l) v.raftNodeConfig' dq ∗
     "msgSnapC" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"msgSnapC" l) v.msgSnapC' dq ∗
     "applyc" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"applyc" l) v.applyc' dq ∗
+    "appendWorker" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"appendWorker" l) v.appendWorker' dq ∗
+    "isLead" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"isLead" l) v.isLead' dq ∗
+    "snapshotMu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"snapshotMu" l) v.snapshotMu' dq ∗
     "readStateC" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"readStateC" l) v.readStateC' dq ∗
     "ticker" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"ticker" l) v.ticker' dq ∗
     "td" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"td" l) v.td' dq ∗
@@ -207,6 +210,54 @@ noncomputable instance raftNode_access_store_applyc (l : Loc) (v : go_etcd_io.et
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"applyc" l) v.applyc' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"applyc" l) applyc' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with applyc' := applyc' } : go_etcd_io.etcd.server.v3.etcdserver.raftNode) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance raftNode_access_load_appendWorker (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.raftNode) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"appendWorker" l) v.appendWorker' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"appendWorker" l) v.appendWorker' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance raftNode_access_store_appendWorker (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.raftNode) (appendWorker' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"appendWorker" l) v.appendWorker' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"appendWorker" l) appendWorker' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with appendWorker' := appendWorker' } : go_etcd_io.etcd.server.v3.etcdserver.raftNode) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance raftNode_access_load_isLead (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.raftNode) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"isLead" l) v.isLead' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"isLead" l) v.isLead' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance raftNode_access_store_isLead (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.raftNode) (isLead' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"isLead" l) v.isLead' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"isLead" l) isLead' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with isLead' := isLead' } : go_etcd_io.etcd.server.v3.etcdserver.raftNode) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance raftNode_access_load_snapshotMu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.raftNode) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"snapshotMu" l) v.snapshotMu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"snapshotMu" l) v.snapshotMu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance raftNode_access_store_snapshotMu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.raftNode) (snapshotMu' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"snapshotMu" l) v.snapshotMu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.raftNode go!"snapshotMu" l) snapshotMu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with snapshotMu' := snapshotMu' } : go_etcd_io.etcd.server.v3.etcdserver.raftNode) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

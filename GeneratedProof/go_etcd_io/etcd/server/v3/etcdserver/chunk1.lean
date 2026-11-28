@@ -947,6 +947,239 @@ noncomputable instance hashKVHandler_access_store_server (l : Loc) (v : go_etcd_
 end def_
 end hashKVHandler
 
+namespace appendWorker
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+noncomputable instance appendWorker_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.appendWorker where
+  typedPointstoDef l v dq := iprop(
+    "appendc" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"appendc" l) v.appendc' dq ∗
+    "stopc" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"stopc" l) v.stopc' dq ∗
+    "donec" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"donec" l) v.donec' dq ∗
+    "responseCtx" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"responseCtx" l) v.responseCtx' dq ∗
+    "cancelResponse" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"cancelResponse" l) v.cancelResponse' dq ∗
+    "commitMu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"commitMu" l) v.commitMu' dq ∗
+    "savedCommit" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"savedCommit" l) v.savedCommit' dq ∗
+    "savedCommitC" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"savedCommitC" l) v.savedCommitC' dq ∗
+    "installing" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"installing" l) v.installing' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance appendWorker_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.appendWorker go_etcd_io.etcd.server.v3.etcdserver.appendWorker.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance appendWorker_access_load_appendc (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"appendc" l) v.appendc' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"appendc" l) v.appendc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_store_appendc (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (appendc' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"appendc" l) v.appendc' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"appendc" l) appendc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with appendc' := appendc' } : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_load_stopc (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"stopc" l) v.stopc' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"stopc" l) v.stopc' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_store_stopc (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (stopc' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"stopc" l) v.stopc' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"stopc" l) stopc' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopc' := stopc' } : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_load_donec (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"donec" l) v.donec' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"donec" l) v.donec' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_store_donec (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (donec' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"donec" l) v.donec' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"donec" l) donec' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with donec' := donec' } : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_load_responseCtx (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"responseCtx" l) v.responseCtx' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"responseCtx" l) v.responseCtx' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_store_responseCtx (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (responseCtx' : _root_.Perennial.context.Context) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"responseCtx" l) v.responseCtx' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"responseCtx" l) responseCtx' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with responseCtx' := responseCtx' } : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_load_cancelResponse (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"cancelResponse" l) v.cancelResponse' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"cancelResponse" l) v.cancelResponse' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_store_cancelResponse (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (cancelResponse' : _root_.Perennial.context.CancelFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"cancelResponse" l) v.cancelResponse' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"cancelResponse" l) cancelResponse' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with cancelResponse' := cancelResponse' } : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_load_commitMu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"commitMu" l) v.commitMu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"commitMu" l) v.commitMu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_store_commitMu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (commitMu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"commitMu" l) v.commitMu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"commitMu" l) commitMu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with commitMu' := commitMu' } : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_load_savedCommit (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"savedCommit" l) v.savedCommit' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"savedCommit" l) v.savedCommit' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_store_savedCommit (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (savedCommit' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"savedCommit" l) v.savedCommit' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"savedCommit" l) savedCommit' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with savedCommit' := savedCommit' } : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_load_savedCommitC (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"savedCommitC" l) v.savedCommitC' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"savedCommitC" l) v.savedCommitC' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_store_savedCommitC (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (savedCommitC' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"savedCommitC" l) v.savedCommitC' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"savedCommitC" l) savedCommitC' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with savedCommitC' := savedCommitC' } : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_load_installing (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"installing" l) v.installing' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"installing" l) v.installing' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance appendWorker_access_store_installing (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (installing' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"installing" l) v.installing' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.appendWorker go!"installing" l) installing' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with installing' := installing' } : go_etcd_io.etcd.server.v3.etcdserver.appendWorker) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end appendWorker
+
+namespace snapshotInstall
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+noncomputable instance snapshotInstall_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall where
+  typedPointstoDef l v dq := iprop(
+    "installedC" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall go!"installedC" l) v.installedC' dq ∗
+    "responses" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall go!"responses" l) v.responses' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance snapshotInstall_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance snapshotInstall_access_load_installedC (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall go!"installedC" l) v.installedC' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall go!"installedC" l) v.installedC' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance snapshotInstall_access_store_installedC (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall) (installedC' : GoChan) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall go!"installedC" l) v.installedC' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall go!"installedC" l) installedC' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with installedC' := installedC' } : go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance snapshotInstall_access_load_responses (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall go!"responses" l) v.responses' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall go!"responses" l) v.responses' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance snapshotInstall_access_store_responses (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall) (responses' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall go!"responses" l) v.responses' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall go!"responses" l) responses' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with responses' := responses' } : go_etcd_io.etcd.server.v3.etcdserver.snapshotInstall) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end snapshotInstall
+
 namespace Response
 section def_
 
@@ -1039,131 +1272,6 @@ noncomputable instance downgradeEnabledHandler_access_store_server (l : Loc) (v 
 
 end def_
 end downgradeEnabledHandler
-
-namespace etcdProgress
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-noncomputable instance etcdProgress_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.etcdProgress where
-  typedPointstoDef l v dq := iprop(
-    "replayConf" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"replayConf" l) v.replayConf' dq ∗
-    "confState" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"confState" l) v.confState' dq ∗
-    "diskSnapshotIndex" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"diskSnapshotIndex" l) v.diskSnapshotIndex' dq ∗
-    "memorySnapshotIndex" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"memorySnapshotIndex" l) v.memorySnapshotIndex' dq ∗
-    "appliedt" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"appliedt" l) v.appliedt' dq ∗
-    "appliedi" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"appliedi" l) v.appliedi' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance etcdProgress_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go_etcd_io.etcd.server.v3.etcdserver.etcdProgress.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance etcdProgress_access_load_replayConf (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"replayConf" l) v.replayConf' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"replayConf" l) v.replayConf' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance etcdProgress_access_store_replayConf (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (replayConf' : Loc) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"replayConf" l) v.replayConf' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"replayConf" l) replayConf' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with replayConf' := replayConf' } : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance etcdProgress_access_load_confState (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"confState" l) v.confState' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"confState" l) v.confState' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance etcdProgress_access_store_confState (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (confState' : Loc) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"confState" l) v.confState' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"confState" l) confState' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with confState' := confState' } : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance etcdProgress_access_load_diskSnapshotIndex (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"diskSnapshotIndex" l) v.diskSnapshotIndex' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"diskSnapshotIndex" l) v.diskSnapshotIndex' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance etcdProgress_access_store_diskSnapshotIndex (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (diskSnapshotIndex' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"diskSnapshotIndex" l) v.diskSnapshotIndex' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"diskSnapshotIndex" l) diskSnapshotIndex' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with diskSnapshotIndex' := diskSnapshotIndex' } : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance etcdProgress_access_load_memorySnapshotIndex (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"memorySnapshotIndex" l) v.memorySnapshotIndex' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"memorySnapshotIndex" l) v.memorySnapshotIndex' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance etcdProgress_access_store_memorySnapshotIndex (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (memorySnapshotIndex' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"memorySnapshotIndex" l) v.memorySnapshotIndex' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"memorySnapshotIndex" l) memorySnapshotIndex' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with memorySnapshotIndex' := memorySnapshotIndex' } : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance etcdProgress_access_load_appliedt (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"appliedt" l) v.appliedt' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"appliedt" l) v.appliedt' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance etcdProgress_access_store_appliedt (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (appliedt' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"appliedt" l) v.appliedt' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"appliedt" l) appliedt' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with appliedt' := appliedt' } : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance etcdProgress_access_load_appliedi (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"appliedi" l) v.appliedi' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"appliedi" l) v.appliedi' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance etcdProgress_access_store_appliedi (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (appliedi' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"appliedi" l) v.appliedi' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.etcdProgress go!"appliedi" l) appliedi' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with appliedi' := appliedi' } : go_etcd_io.etcd.server.v3.etcdserver.etcdProgress) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end etcdProgress
 
 namespace raftReadyHandler
 section def_
@@ -1420,80 +1528,6 @@ noncomputable instance AccessController_access_store_HostWhitelist (l : Loc) (v 
 
 end def_
 end AccessController
-
-namespace replayTermRun
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
-
-noncomputable instance replayTermRun_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.replayTermRun where
-  typedPointstoDef l v dq := iprop(
-    "first" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"first" l) v.first' dq ∗
-    "last" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"last" l) v.last' dq ∗
-    "term" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"term" l) v.term' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance replayTermRun_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go_etcd_io.etcd.server.v3.etcdserver.replayTermRun.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance replayTermRun_access_load_first (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"first" l) v.first' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"first" l) v.first' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance replayTermRun_access_store_first (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (first' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"first" l) v.first' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"first" l) first' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with first' := first' } : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance replayTermRun_access_load_last (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"last" l) v.last' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"last" l) v.last' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance replayTermRun_access_store_last (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (last' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"last" l) v.last' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"last" l) last' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with last' := last' } : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance replayTermRun_access_load_term (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"term" l) v.term' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"term" l) v.term' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance replayTermRun_access_store_term (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (term' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"term" l) v.term' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"term" l) term' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with term' := term' } : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end replayTermRun
 
 end go_etcd_io.etcd.server.v3.etcdserver
 end

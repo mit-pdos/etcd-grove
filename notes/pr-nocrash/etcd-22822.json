@@ -1,0 +1,25 @@
+{
+  "pr": 22822,
+  "outcome": "axiom-invalidated",
+  "branch": "pr-nocrash/etcd-22822",
+  "fork_branch": "pr-22822-nocrash-goose-lean",
+  "start_utc": "2026-11-28T00:28:02Z",
+  "end_utc": "2026-11-28T00:38:30Z",
+  "vm_builds": 3,
+  "vm_build_seconds": 166,
+  "lean_files_changed": 0,
+  "lean_lines_added": 0,
+  "lean_lines_removed": 0,
+  "go_conflicts": 5,
+  "theorem_axioms_unchanged": true,
+  "axioms_rereviewed": [
+    "bootstrap.wp_proof_dist: FALSE of the new code (post's rnStartCfg.noAsync: AsyncStorageWrites = false, but raftConfig now sets it from the default feature gate, where RaftAsyncStorageWrites defaults to true)",
+    "etcd_dist.NewServer_dist.wp_proof: FALSE of the new code (justified by NewServer.wp_proofG through raft StartNode/RestartNode specs that require AsyncStorageWrites = false; its post hands out the synchronous node handle, while the node now runs in async mode, where Advance panics)",
+    "other etcd-dist axioms (schema.*, membership.*, storage.OpenBackend, transport): unaffected, code not changed by the PR"
+  ],
+  "new_axioms": [],
+  "spec_changes": [],
+  "functions_reproved": [],
+  "generated_lines_added": 1031,
+  "generated_lines_removed": 429
+}
