@@ -1,9 +1,10 @@
 /-
 (hraft_robust R3) The disk invariant's allocation, the generation's start (`DISKCRASH.md`):
 
-* `disk_boot`: from `durable`'s state holding an image's encoding (what `Open` read), a fresh generation's
+* `disk_boot`: from `durable`'s state holding an image's encoding (what `Open` will read), a fresh generation's
   names, its invariant idle at the image, the crash token, the client views (staged `0`) and the record's
-  other half (for the lock invariant);
+  other half (for `Open`'s lock invariant): run by `Open`'s caller, before the call;
+* `disk_boot_img`: `disk_boot` from what a crash left (`imgHolds v D`), the views at `D.crash`;
 * `disk_boot_fresh`: from any state of the file and the caller's `Wf`, the same at the empty image, in the
   `fresh` window (the first start's `Fresh`, which writes the empty image);
 * `freshWriteAU`: `Fresh`'s `durable.Write` updates: the rename records that the file holds the empty image,
@@ -63,6 +64,24 @@ theorem disk_boot (γd : DurFs.DurGS) (f : DurFs.DFile) (R : Fs.Roots) (Wl : Log
   unfold diskOwnL diskOwnS diskInv
   iframe; iframe #
   ipureintro; exact ⟨rfl, rfl, rfl⟩
+
+/-- **A generation's start from what a crash left** (`diskCrash`'s `imgHolds v D`): `disk_boot` at the image `v`
+encodes, the client views at `D.crash` (what `Open`'s caller keeps). -/
+theorem disk_boot_img (γd : DurFs.DurGS) (f : DurFs.DFile) (R : Fs.Roots) (Wl : LogOp → IProp GF)
+    (Ws : StableOp → IProp GF) (Wf : IProp GF) (v : Option GoString) (D : DiskAbs) (hv : imgHolds v D)
+    (E : CoPset) :
+    ⊢ DurFs.durSt γd ⟨v, none⟩ ={E}=∗ ∃ (g : DiskGen) (I : DiskImg),
+      ⌜g.γd = γd ∧ g.f = f ∧ g.R = R ∧ I.Ok⌝ ∗ diskInv g Wl Ws Wf ∗ token g.γk ∗
+      diskOwnL g D.crash.L ∗ diskOwnS g D.crash.S ∗
+      ghostVar g.γw (1 : Qp).half ((I, W64 0, DiskWin.idle) : DiskRec) := by
+  obtain ⟨I, hok, rfl, habs⟩ := hv
+  iintro Hds
+  imod (disk_boot γd f R Wl Ws Wf I hok E) $$ Hds with ⟨%g, %Hg, #Hinv, Htk, Hl, Hs, Hrec⟩
+  imodintro
+  iexists g, I
+  rw [← habs, show (absImg I).L = I.absL (W64 0) from rfl, show (absImg I).S = I.absS from rfl]
+  iframe; iframe #
+  ipureintro; exact ⟨Hg.1, Hg.2.1, Hg.2.2, hok⟩
 
 /-- **The first start's generation**, before `Fresh` writes the empty image. -/
 theorem disk_boot_fresh (γd : DurFs.DurGS) (f : DurFs.DFile) (R : Fs.Roots) (Wl : LogOp → IProp GF)
