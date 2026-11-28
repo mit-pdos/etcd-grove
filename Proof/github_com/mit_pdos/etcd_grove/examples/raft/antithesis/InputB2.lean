@@ -4,7 +4,9 @@ Lean-first (no Rocq counterpart). #33 parity B2: **a node taking an input** unde
 - `antSimD_input`: `QuietIn.input` over `AntSimD` (a sync, unbatched node with no queued `mem` and no
   split part: B1's `nodeOk_quiet` at the run with the driver modes off, as `AntSim.antSim_noReadyD_in`);
 - `view_inputB2`: the view notes the input, in an update of the run's invariant (its liveness share
-  rules out the over arm), with lower bounds of the sent lists that have the input's message.
+  rules out the over arm), with lower bounds of the sent lists that have the input's message;
+- `nodeOwnB2_killSet`: the kill fields of a node between inputs taken out, and put back with the
+  flag set or the fuse changed (`Cluster.handle`'s `inKill`).
 -/
 module
 
@@ -12,6 +14,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.PlusG
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RunInMaskB2
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2Loop
 
 @[expose] public section
 
@@ -173,6 +176,43 @@ theorem view_inputB2 (h_vu : view_update.law (GF := GF)) (c : Loc) (γ : AntName
   · iexfalso
     iapply runLive_excl γ q
     iframe Hl Hover
+
+/-- **The kill fields of a node between inputs** (`Cluster.handle`'s `inKill`, restarts on): taken out
+of its state, and put back with the kill flag set (`b = true`: dead from here on, `nodeMemB2_kill`) or
+kept (`b = false`), at any fuse. -/
+theorem nodeOwnB2_killSet (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntSim.NodeView)
+    (hre : γ.mode.Restarts' = true) :
+    nodeOwnB2 (GF := GF) c γ j n v .idle ⊢ ∃ (dead : Bool) (fuse : w64), killOwn n dead fuse ∗
+      (∀ (b : Bool) (fuse' : w64), killOwn n (dead || b) fuse' -∗ nodeOwnB2 c γ j n v .idle) := by
+  unfold nodeOwnB2 nodeOwnB2H nodeOwnB2HD
+  iintro ⟨%dead, %d, %rn, %ms, %hsl, %cl, %csl, %role, %applied, %fuse, %dk, #Hd, Hrn, Hms, Hrole, Hhs,
+    Hcause, Happ, Hconf, Hk, Hv, Hdisk, %Hpure, %si, %rs, %qs, %ip, %r, %x, %g, %D, %hn, Hstor, %Hsto,
+    Hraw, Hgv, Hdg, Htlb, Hbud, %Hsh, Hmem, #Hhsro, Hrest⟩
+  iexists dead, fuse
+  iframe Hk
+  iintro %b %fuse' Hk
+  iexists (dead || b), d, rn, ms, hsl, cl, csl, role, applied, fuse', dk
+  iframe Hd Hrn Hms Hrole Hhs Hcause Happ Hconf Hk Hv Hdisk
+  isplitr
+  · ipureintro
+    exact ⟨Hpure.1, Hpure.2.1, fun h => absurd (hre.symm.trans h) (by decide)⟩
+  iexists si, rs, qs, ip, r, x, g, D, hn
+  iframe Hstor Hraw Hgv Hdg Htlb Hbud Hhsro
+  isplitr
+  · ipureintro; exact Hsto
+  isplitr
+  · ipureintro; exact Hsh
+  cases dead <;> cases b
+  · simp only [Bool.or_false]
+    iframe Hmem Hrest
+  · simp only [Bool.false_or, Bool.false_eq_true, ↓reduceIte]
+    isplitl [Hmem]
+    · iapply nodeMemB2_kill; iexact Hmem
+    · ipureintro; trivial
+  · simp only [Bool.or_false]
+    iframe Hmem Hrest
+  · simp only [Bool.or_true]
+    iframe Hmem Hrest
 
 end laws
 
