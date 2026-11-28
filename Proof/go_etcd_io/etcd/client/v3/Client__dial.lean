@@ -5,6 +5,7 @@ Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.Client__dial
+public import Spec.go_etcd_io.etcd.client.v3.Client__Endpoints
 public import Spec.go_etcd_io.etcd.client.v3.Client__dialSetupOpts
 public import Spec.go_etcd_io.etcd.client.v3.authority
 public import Spec.google_golang_org.grpc.NewClient
@@ -38,9 +39,11 @@ theorem Client.dial.wp_proof
     (wp_Sprintf : fmt.SprintfArgs.spec (GF := GF) (hG := hG))
     (wp_PerRPCCredentials :
       credentials.perRPCCredentialBundle.PerRPCCredentials.spec (GF := GF) (hG := hG))
-    (wp_WithPerRPCCredentials : grpc.WithPerRPCCredentials.spec (GF := GF) (hG := hG)) :
+    (wp_WithPerRPCCredentials : grpc.WithPerRPCCredentials.spec (GF := GF) (hG := hG))
+    (wp_Endpoints : Client.Endpoints.spec (GF := GF) (hG := hG)) :
     Client.dial.spec (GF := GF) (hG := hG) := by
-  intro c cfg cr sl rb esl eps atb P n
+  intro c cfg cr bn sl rb esl eps atb P n Hcbn Hbn
+  subst Hbn
   wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, #Heps, #Hesl, %Hplain, #Hds, Hrb⟩
   -- (2026-11-24, `notes/putget-dist-plan.md` §12) the caller's options, `WithNoProxy()`'s
   iunfold noProxyOptsAt, dialOptsAt at Hdo
@@ -57,7 +60,7 @@ theorem Client.dial.wp_proof
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_dialSetupOpts c cfg cr sl [.resolvers [rb]] $$ [$Hc $Hcfg $Hds]
+  wp_apply wp_dialSetupOpts c cfg cr sl [.resolvers [rb]] Hcbn $$ [$Hc $Hcfg $Hds]
     as %o1 ⟨%si, %ic, #Ho1, Ho1c, #Hsi, #Hic⟩
   iunfold dialOptsAt at Ho1
   icases Ho1 with ⟨%os1, #Hos1, #Hos1d⟩
@@ -122,6 +125,16 @@ theorem Client.dial.wp_proof
     isplitl []
     · iexact Hex
     · iexact Hdod
+  -- (pr-nocrash/etcd-22328, etcd-io/etcd#22328) the default balancer: no default service config; the
+  -- endpoints through `Endpoints()`, a copy of the client's (at least one)
+  (try wp_auto)
+  wp_apply wp_Endpoints c $$ [$Hc $Hlt] as %esl' ⟨Hlt, %eps', Hesl', Heq⟩
+  ihave %Heq' := Heq $$ Heps Hesl
+  subst Heq'
+  ihave %Hlen := ownSlice_len _ _ _ $$ Hesl'
+  (try wp_auto)
+  rw [decide_eq_false (by simp at Hlen; word)]
+  (try wp_auto)
   -- `clientTargetSeq.Add(1)`: the target's number (any value), under the counter's invariant
   ihave Hci : (go_etcd_io.etcd.cache.v3.clientv3Init : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -142,9 +155,8 @@ theorem Client.dial.wp_proof
   · inext; iexists _; iexact Hn
   imodintro
   (try wp_auto)
-  ihave %Hlen := ownSlice_len _ _ _ $$ Hesl
   rw [ite_eq_left (by simp at Hlen; word)]
-  wp_apply wp_load_slice_index esl (sint.Z (W64 0)) (ep :: rest) DFrac.discard ep (by decide) $$ [$Hesl]
+  wp_apply wp_load_slice_index esl' (sint.Z (W64 0)) (ep :: rest) (DFrac.own 1) ep (by decide) $$ [$Hesl']
     as -
   · ipureintro; rfl
   wp_apply wp_authority ep as %a -

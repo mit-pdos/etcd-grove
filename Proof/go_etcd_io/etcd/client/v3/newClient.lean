@@ -21,6 +21,7 @@ public import Spec.go_etcd_io.etcd.client.v3.Client__getToken
 public import Spec.go_etcd_io.etcd.client.v3.Client__Close
 public import Spec.go_etcd_io.etcd.client.v3.credentials.NewPerRPCCredentialBundle
 public import Spec.go_etcd_io.etcd.client.v3.Client__autoSync
+public import Spec.google_golang_org.grpc.balancer.Get
 public import Perennial.Proof.sync
 public import Perennial.Proof.context
 public import Perennial.Proof.sync.RWMutexGuard
@@ -63,7 +64,8 @@ theorem newClient.wp_proof
     (wp_getToken : Client.getToken.spec (GF := GF) (hG := hG))
     (wp_autoSync : Client.autoSync.spec (GF := GF) (hG := hG))
     (wp_Close : Client.Close.spec (GF := GF) (hG := hG))
-    (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG)) :
+    (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG))
+    (wp_Get : balancer.Get.spec (GF := GF) (hG := hG)) :
     newClient.spec (GF := GF) (hG := hG) := by
   intro _ p cfg eps V P
   wp_start as ⟨Hlt, #Hp, #Hcfg, #Hauth⟩
@@ -71,7 +73,7 @@ theorem newClient.wp_proof
   · iapply clientNewVars_of_init; iPkgInit
   iunfold clientCfgOk at Hcfg
   icases Hcfg with ⟨#Heps, ⟨%nd, #Hdo⟩, %Hc, #Hzlg⟩
-  obtain ⟨Hplain, Htls, Htok, Hctx, Hms, Hmr, Hrej, Has⟩ := Hc
+  obtain ⟨Hplain, Htls, Htok, Hctx, Hms, Hmr, Hrej, Has, Hbn⟩ := Hc
   ihave %Hlg := zapLoggerOk_ne_null _ $$ Hzlg
   ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
   ihave #Hpf := Hp
@@ -81,7 +83,20 @@ theorem newClient.wp_proof
   wp_auto
   rw [Htls]
   wp_auto
-  rw [Htok, Hctx]
+  rw [Htok]
+  wp_auto
+  -- (pr-nocrash/etcd-22328, etcd-io/etcd#22328) the default balancer (`balancerName` `""`): round robin,
+  -- registered by grpc's `roundrobin`'s `init`
+  rw [Hbn]
+  wp_auto
+  ihave #Hbal : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.balancer $$ []
+  · iPkgInit
+  ihave #Hrr : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.balancer.roundrobin $$ []
+  · iPkgInit
+  wp_apply wp_Get $$ [$Hbal $Hrr] as %bb %Hbb
+  rw [decide_eq_false (show ¬ (bb = GoInterface.nil) from Hbb)]
+  wp_auto
+  rw [Hctx]
   wp_auto
   wp_apply wp_TODO
   wp_apply wp_WithCancelTodo as %ctx' %γ' %cancel ⟨#Hcancel, #Hctx', #HctxV'⟩
@@ -186,6 +201,8 @@ theorem newClient.wp_proof
     word)]
   wp_auto
   ihave %Hel := ownSlice_len _ _ _ $$ Heps
+  rw [Hbn]
+  wp_auto
   wp_apply wp_resolverNew _ eps $$ [$Heps] as %r ⟨%Hrnn, Hro, Hcloser⟩
   rw [decide_eq_false (show ¬ (sint.Z cfg.Endpoints'.len < sint.Z (W64 1)) by
     have : sint.Z (W64 1) = 1 := by decide
@@ -204,14 +221,20 @@ theorem newClient.wp_proof
   ipersist Token
   ipersist authTokenBundle
   ipersist callOpts
+  -- (pr-nocrash/etcd-22328) no leader tracker (the default balancer's), read-only
+  ipersist leaderTracker
   -- (sweep repairs 1, B5) the endpoints mutex is not nil (`clientCheckFields`)
   icases typedPointsto_not_null_dup _ _ _ $$ «$v5» with ⟨«$v5», %Hv5nn⟩
   imod (sync.init_RWMutex_threadPoolL (fun _ => iprop(True)) (E := ⊤) clientEpN 0 «$v5_ptr»
     (ThreadBoundLe.threadBound_le (GF := GF))) $$ [] «$v5» with ⟨%γe, #Hguard, #Hpool⟩
   · inext; itrivial
-  wp_apply wp_SetEndpoints «$r0_ptr» «$v5_ptr» r slice.nil eps cfg.Endpoints' eps
-    $$ [$epMu $Hguard $endpoints $resolver $Hro $Heps] as ⟨endpoints, Hro⟩
+  ihave Hnil := ownSlice_nil (V := GoString) (GF := GF) DFrac.discard
+  wp_apply wp_SetEndpoints «$r0_ptr» «$v5_ptr» r slice.nil [] eps _ cfg.Endpoints' eps
+      (fun h => absurd h.symm Hplain.1)
+    $$ [$epMu $Hguard $endpoints $Hnil $endpointGeneration $leaderTracker $resolver $Hro $Heps]
+    as ⟨%esl, %gen, endpoints, #Hesl, endpointGeneration, Hro⟩
   ipersist endpoints
+  ipersist endpointGeneration
   ihave #Hrc : retryClientOk (GF := GF) «$r0_ptr» $$ []
   · iunfold retryClientOk
     isplitr
@@ -222,12 +245,12 @@ theorem newClient.wp_proof
     isplitr
     · ipureintro; intro h; exact absurd rfl h
     iunfold clientEpPool
-    iexists «$v5_ptr», γe, cfg.Endpoints', eps
-    iframe epMu endpoints Heps Hguard Hpool
+    iexists «$v5_ptr», γe, esl, eps, gen
+    iframe epMu endpoints Hesl endpointGeneration Hguard Hpool
   ihave #HDOpt : p.[go_etcd_io.etcd.client.v3.Config, go!"DialOptions"] ↦□ cfg.DialOptions' $$ []
   · iexact DialOptions
-  wp_apply wp_dialWithBalancer «$r0_ptr» cfg GoInterface.nil r cfg.Endpoints' eps atb P nd
-    $$ [$Hlt $Hrc $cfg $Hdo $authTokenBundle $Htb $creds $endpoints $Heps $resolver $Hro]
+  wp_apply wp_dialWithBalancer «$r0_ptr» cfg GoInterface.nil r esl eps atb P nd Hbn
+    $$ [$Hlt $Hrc $cfg $Hdo $authTokenBundle $Htb $creds $endpoints $Hesl $resolver $Hro]
     as %conn %derr ⟨Hlt, Hres⟩
   · ipureintro; exact Hplain
   icases Hres with (⟨%Hderr, #HconnG, #Hctok⟩ | %Hderr)
@@ -358,6 +381,8 @@ theorem newClient.wp_proof
     wp_auto
     rw [Hrej]
     wp_auto
+    -- (pr-nocrash/etcd-22328) not the leader-aware balancer: no leader tracker
+    (try wp_auto)
     wp_apply wp_fork $$ []
     · wp_apply wp_autoSync «$r0_ptr» cfg $$ [$cfg]
       · ipureintro; exact Has
@@ -389,8 +414,8 @@ theorem newClient.wp_proof
         iframe Auth Hap
       isplitl []
       · iunfold clientEndpointsAt
-        iexists cfg.Endpoints'
-        iframe endpoints Heps
+        iexists esl
+        iframe endpoints Hesl
       isplitl []
       · iexists _
         iframe HcliCtx

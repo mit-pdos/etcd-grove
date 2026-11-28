@@ -46,7 +46,7 @@ theorem Client.dialSetupOpts.wp_proof
     (wp_WithStreamInterceptor : grpc.WithStreamInterceptor.spec (GF := GF) (hG := hG))
     (wp_WithUnaryInterceptor : grpc.WithUnaryInterceptor.spec (GF := GF) (hG := hG)) :
     Client.dialSetupOpts.spec (GF := GF) (hG := hG) := by
-  intro c cfg cr sl ds
+  intro c cfg cr sl ds Hbn
   wp_start as ⟨#Hc, #Hcfg, #Hds⟩
   ihave #Hvars : (clientNewVars : IProp GF) $$ []
   · iapply clientNewVars_of_init; iPkgInit
@@ -146,6 +146,24 @@ theorem Client.dialSetupOpts.wp_proof
   wp_apply wp_rrBackoff c wb jf $$ [$Hc] as %bf #Hbf
   wp_apply wp_withBackoff bf $$ [$Hbf] as %rro #Hrro'
   ihave #Hrro := optApplyKeep_ok _ _ $$ Hrro'
+  -- (pr-nocrash/etcd-22328, etcd-io/etcd#22328) the retry interceptor and its option first
+  wp_apply wp_withMax nr as %m1 #Hm1
+  wp_apply wp_slice_literal (V := go_etcd_io.etcd.client.v3.retryOption) [m1, rro]
+  isplitr
+  · ipureintro; rfl
+  iintro %l2 ⟨Hl2, -⟩
+  ipersist Hl2
+  (try wp_auto)
+  ihave #Hros2 : iprop([∗list] ro ∈ [m1, rro], optApplyKeep (GF := GF) ro.applyFunc' true) $$ []
+  · iapply BigSepL.bigSepL_cons.2; iframe Hm1
+    iapply BigSepL.bigSepL_cons.2; iframe Hrro'
+    iapply BigSepL.bigSepL_nil.2; itrivial
+  wp_apply wp_unaryIc c _ [m1, rro] $$ [$Hc $Hl2 $Hros2] as %ic #Hic
+  wp_apply wp_WithUnaryInterceptor ic $$ [$Hgrpc] as %o4 #Ho4
+  -- the default balancer: not the leader-aware one, so no routing interceptor
+  (try wp_auto)
+  rw [Hbn]
+  (try wp_auto)
   wp_apply wp_withMax (W64 0) as %m0 #Hm0'
   ihave #Hm0 := optApplyKeep_ok _ _ $$ Hm0'
   wp_apply wp_slice_literal (V := go_etcd_io.etcd.client.v3.retryOption) [m0, rro]
@@ -160,19 +178,6 @@ theorem Client.dialSetupOpts.wp_proof
     iapply BigSepL.bigSepL_nil.2; itrivial
   wp_apply wp_streamIc c _ [m0, rro] $$ [$Hc $Hl1 $Hros1] as %si #Hsi
   wp_apply wp_WithStreamInterceptor si $$ [$Hgrpc] as %o3 #Ho3
-  wp_apply wp_withMax nr as %m1 #Hm1
-  wp_apply wp_slice_literal (V := go_etcd_io.etcd.client.v3.retryOption) [m1, rro]
-  isplitr
-  · ipureintro; rfl
-  iintro %l2 ⟨Hl2, -⟩
-  ipersist Hl2
-  (try wp_auto)
-  ihave #Hros2 : iprop([∗list] ro ∈ [m1, rro], optApplyKeep (GF := GF) ro.applyFunc' true) $$ []
-  · iapply BigSepL.bigSepL_cons.2; iframe Hm1
-    iapply BigSepL.bigSepL_cons.2; iframe Hrro'
-    iapply BigSepL.bigSepL_nil.2; itrivial
-  wp_apply wp_unaryIc c _ [m1, rro] $$ [$Hc $Hl2 $Hros2] as %ic #Hic
-  wp_apply wp_WithUnaryInterceptor ic $$ [$Hgrpc] as %o4 #Ho4
   wp_apply wp_slice_literal (V := GoInterface) [o3, o4]
   isplitr
   · ipureintro; rfl

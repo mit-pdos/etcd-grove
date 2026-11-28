@@ -311,11 +311,13 @@ decision 1b): its `endpoints` field, read-only once `newClient` has set it (`Set
 of `eps`, read-only; its `epMu`, a non-nil `*RWMutex` whose guard protects nothing (the endpoints
 are read-only: `SetEndpoints` runs before the client is shared), with every reader slot in a
 level-0 pool (`threadPool.isThreadPoolL`): `Endpoints()` borrows one with its caller's `levelTok 0`
-and gives it back after `RUnlock`. -/
+and gives it back after `RUnlock`. (pr-nocrash/etcd-22328, etcd-io/etcd#22328) Its `endpointGeneration`,
+which `Endpoints()` reads with them (`endpointSnapshot`), read-only likewise. -/
 def clientEpPool (c : Loc) : IProp GF :=
-  iprop(∃ (mu : Loc) (γe : GName) (esl : GoSlice) (eps : List GoString),
+  iprop(∃ (mu : Loc) (γe : GName) (esl : GoSlice) (eps : List GoString) (g : w64),
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"epMu" c ↦□ mu ∗
     structFieldRef go_etcd_io.etcd.client.v3.Client go!"endpoints" c ↦□ esl ∗ esl ↦*□ eps ∗
+    structFieldRef go_etcd_io.etcd.client.v3.Client go!"endpointGeneration" c ↦□ g ∗
     sync.isRWMutexGuard mu (fun _ => iprop(True)) ∗
     threadPool.isThreadPoolL clientEpN 0 γe (sync.ownRWMutex mu (fun _ => iprop(True))))
 

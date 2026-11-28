@@ -58,6 +58,8 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
     wp_method_call
     wp_call
     try wp_auto
+    simp only [Name]
+    wp_auto
     iapply HΦ
   try wp_auto
   iframe Hown

@@ -17,8 +17,9 @@ options (`MaxCallSendMsgSize`, `MaxCallRecvMsgSize` not positive), no dial optio
 `notes/putget-dist-plan.md` §12: they set no interceptor, resolver or credentials;
 `nonissues/etcd-client-dialoptions-unary-interceptor.md`, a `WithUnaryInterceptor` there would
 replace the retry interceptor), no version check (`RejectOldCluster` false: `checkVersion`'s
-`Status` calls) and no auto-sync (`AutoSyncInterval` zero: the `autoSync` goroutine returns at
-once). `DialTimeout`, `MaxUnaryRetries`, `BackoffWaitBetween`, `BackoffJitterFraction` and
+`Status` calls), no auto-sync (`AutoSyncInterval` zero: the `autoSync` goroutine returns at
+once) and the default balancer (`balancerName` empty, pr-nocrash/etcd-22328: no `Config.WithBalancer`, so
+round robin, no leader tracker and no leader routing). `DialTimeout`, `MaxUnaryRetries`, `BackoffWaitBetween`, `BackoffJitterFraction` and
 `PermitWithoutStream` are any, and so are the keepalive parameters (`DialKeepAliveTime`,
 `DialKeepAliveTimeout`; since 2026-10-21, `notes/decisions.md` D28: a positive `DialKeepAliveTime`
 adds grpc's keepalive option, `kaOpts`).
@@ -108,18 +109,37 @@ def manualResolverLockInv (mr : Loc) : IProp GF :=
 
 /-- **etcd's resolver `r`, not yet dialed, with the endpoints `eps`** (exclusive; prove-grpc3,
 2026-11-21: until then an axiomatized predicate): the `*ManualResolver` `New` builds (grpc's
-`manual.Resolver` `mr` embedded, `client/v3/internal/resolver/resolver.go:31-41`): half of its
+`manual.Resolver` `mr` embedded, `client/v3/internal/resolver/resolver.go`): half of its
 `Resolver` field (the other half is `etcdResolverCloser`'s), its `endpoints` (a slice of `eps`,
 read-only) and its `serviceConfig` (`nil` until `Build`), the mutex of `mr` with its lock invariant,
 and half of `mr.cc`, `nil`: not yet built by grpc (`CC()` panics, which `getCC` recovers, so
-`SetEndpoints` sends grpc no state). -/
+`SetEndpoints` sends grpc no state). (pr-nocrash/etcd-22328: etcd-io/etcd#22328's fields) its
+`balancerName`, `""` (`New`'s: the default balancer, round robin, whose service config `Build` parses,
+and no leader hint in `state()`), its `endpointGeneration`, `leader` and `leaderHintID` (any), and its
+two mutexes, `mu` (an `RWMutex`, its writer's guard: the fields are the predicate's, so its invariant is
+`True`) and `publishMu` (invariant `True`), each zero (unlocked) when `New` returns. -/
 def etcdResolverOwn (r : Loc) (eps : List GoString) : IProp GF :=
-  iprop(∃ (mr : Loc) (sl : GoSlice), ⌜r ≠ null⌝ ∗
+  iprop(∃ (mr : Loc) (sl : GoSlice) (g : w64) (ld : GoString) (hid : w64), ⌜r ≠ null⌝ ∗
     r.[ManualResolver, go!"Resolver"] ↦{DFrac.own (Qp.half 1)} mr ∗
     r.[ManualResolver, go!"endpoints"] ↦ sl ∗ sl ↦*□ eps ∗
     r.[ManualResolver, go!"serviceConfig"] ↦ (null : Loc) ∗
+    r.[ManualResolver, go!"endpointGeneration"] ↦ g ∗
+    r.[ManualResolver, go!"balancerName"] ↦ go!"" ∗
+    r.[ManualResolver, go!"leader"] ↦ ld ∗
+    r.[ManualResolver, go!"leaderHintID"] ↦ hid ∗
+    sync.isRWMutexGuard r.[ManualResolver, go!"mu"] (fun _ => iprop(True)) ∗
+    sync.isMutex r.[ManualResolver, go!"publishMu"] iprop(True) ∗
     sync.isMutex mr.[Resolver, go!"mu"] (manualResolverLockInv mr) ∗
     mr.[Resolver, go!"cc"] ↦{DFrac.own (Qp.half 1)} GoInterface.nil)
+
+/-- A `sync.Mutex`'s lock, unsealed: `isLock` of its `internal/sync.Mutex` field `mu` (pr-nocrash/etcd-22328:
+a deferred `Unlock`, which `wp_auto` steps into, is `mu`'s). -/
+theorem isMutex_unsealed (m : Loc) (R : IProp GF) : sync.isMutex m R ⊢ sync.isMutexDef m R := by
+  rw [sync.isMutex_unseal]
+
+/-- A held `sync.Mutex`, unsealed (`isMutex_unsealed`). -/
+theorem ownMutex_unsealed (m : Loc) : sync.ownMutex (GF := GF) m ⊢ sync.ownMutexDef m := by
+  rw [sync.ownMutex_unseal]
 
 /-- **The right to close etcd's resolver `r`** (exclusive; prove-grpc3, 2026-11-21): the other half
 of its `Resolver` field and that manual resolver's `CloseCallback`, never written after
@@ -255,7 +275,10 @@ def clientCfgOk (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) :
       cfg.Token' = [] ∧ cfg.Context' = GoInterface.nil ∧
       sint.Z cfg.MaxCallSendMsgSize' ≤ 0 ∧ sint.Z cfg.MaxCallRecvMsgSize' ≤ 0 ∧
       cfg.RejectOldCluster' = false ∧
-      cfg.AutoSyncInterval' = W64 0⌝ ∗
+      cfg.AutoSyncInterval' = W64 0 ∧
+      -- (pr-nocrash/etcd-22328, etcd-io/etcd#22328) the default balancer (round robin; no
+      -- `WithBalancer`, so no leader tracker)
+      cfg.balancerName' = go!""⌝ ∗
     zapLoggerOk cfg.Logger')
 
 instance clientCfgOk_persistent (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) :

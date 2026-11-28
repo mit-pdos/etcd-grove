@@ -157,6 +157,7 @@ public import Proof.reflect.Value__Type
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.refreshOnError
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Code
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.shouldStream
+public import Proof.slices.Clone
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__Create
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__Delete
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.store__Get
@@ -214,6 +215,7 @@ public import Proof.k8s_io.apiserver.pkg.storage.etcd3.watcher__getStartWatchRes
 public import Perennial.Proof.time.Link
 public import Proof.go_etcd_io.etcd.client.v3.ClientPutGet
 public import Proof.go_etcd_io.etcd.client.v3.LinkMembers
+public import Perennial.Proof.slices.Link
 public import Spec.k8s_io.utils.clock.RealClock__After
 public import Proof.fmt.Link
 public import Proof.go_etcd_io.etcd.client.v3.Link
@@ -437,9 +439,13 @@ variable [sem : go.Semantics]
 variable [package_sem : k8s_io.apiserver.pkg.storage.etcd3.Assumptions]
 variable [reg : EtcdGrove.k8s.CompactorRegistry]
 
+theorem slices.wp_Clone :
+    EtcdGrove.slices.Clone.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.slices.Clone.wp_proof _root_.Perennial.slices.wp_Clone
+
 theorem v3.Client.wp_Endpoints :
     EtcdGrove.Client.Endpoints.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.Client.Endpoints.wp_proof
+  EtcdGrove.Client.Endpoints.wp_proof slices.wp_Clone
 
 theorem strconv.wp_ParseInt :
     EtcdGrove.strconv.ParseInt.spec (GF := GF) (hG := hG) :=

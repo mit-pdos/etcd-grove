@@ -107,7 +107,9 @@ mustInt64orLeaseID: mustInt64
 v3_Compare: Cmp__Clone Cmp__ensureCompare mustInt64 mustInt64orLeaseID
 Version:
 ResponseOp__GetResponseRange:
-Client__Endpoints:
+# (pr-nocrash/etcd-22328) `Endpoints` reads through `endpointSnapshot`, a `slices.Clone` (Perennial's, proved)
+slices_Clone: =_root_.Perennial.slices.wp_Clone
+Client__Endpoints: slices_Clone
 # the trust boundary: strconv's (U2), klog's Errorf (logging); clock.RealClock.After a named
 # hypothesis, as in client-go's link
 strconv_FormatInt:

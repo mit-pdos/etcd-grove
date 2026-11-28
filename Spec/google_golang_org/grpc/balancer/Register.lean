@@ -30,7 +30,7 @@ abbrev balancer.Register.spec : Prop :=
   ∀ (t : go.GoType) (x : val),
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.balancer ∗
       □ (∀ Φ : val → IProp GF, ▷ (∀ s : GoString, Φ #s) -∗
-          WP (App (Val (x @!! t @!! go!"Name")) (Val #())) {{ Φ }}) }}
+          WP (App (Val #(methods t go!"Name" x)) (Val #())) {{ Φ }}) }}
     (App (Val (@! google_golang_org.grpc.balancer.Register)) (Val #(interface.mkOk t x)))
   {{ RET #(); True }}
 

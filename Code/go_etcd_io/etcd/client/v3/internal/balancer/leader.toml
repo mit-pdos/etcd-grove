@@ -1,10 +1,36 @@
 # (pr-nocrash/etcd-22328) Types and names only, but the balancer's name `Name` and the package's `init`
 # (`balancer.Register(builder{})`) with `builder.Name`, which `Register` calls: `clientv3`'s `config.go`
 # (`LeaderAwareBalancerName = leader.Name`) and the resolver import the package, so its `init` runs at
-# program start (verified, as are its compile-time interface checks `var _ ... = (*T)(nil)`, over the trust-boundary spec of grpc's `balancer.Register`); the balancer
+# program start (verified, over the trust-boundary spec of grpc's `balancer.Register`); the balancer
 # itself (`Build`, the picker) runs only under `LeaderAwareBalancerName`, which no verified caller selects.
-translate = ["!*", "Name", "init.0", "builder.Name", "_"]
+translate = ["!*", "Name", "init.0", "builder.Name"]
 imports = ["!*", "google.golang.org/grpc/balancer", "sync", "sync/atomic"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
+
+# --- skipped package variables (mit-pdos/etcd-grove#23) ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`): the package's four
+# compile-time interface checks (`leader.go:49-54`). grpc's `balancer.ClientConn` is an axiomatized
+# interface type (its method set names grpc `internal`'s unexported `enforceClientConnEmbedding`), so a
+# conversion to it has no GooseLang semantics; the others are skipped with it (goose skips a package's
+# blank variables all or none).
+[[skip]]
+names = ["_@leader.go:50"]
+reason = """
+An interface check: a nil pointer converted to `balancer.Builder`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@leader.go:51"]
+reason = """
+An interface check: a nil pointer converted to `balancer.Balancer`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@leader.go:52"]
+reason = """
+An interface check: a nil pointer converted to `balancer.ClientConn`. No call, no panic, no effect."""
+
+[[skip]]
+names = ["_@leader.go:53"]
+reason = """
+An interface check: a nil pointer converted to `balancer.Picker`. No call, no panic, no effect."""

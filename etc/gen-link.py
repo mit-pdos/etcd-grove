@@ -716,6 +716,9 @@ EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
 # (#26, 2026-11-24) `WithCancel(TODO())` over Perennial's context proofs (`=_root_.Perennial.context.*`)
 EXTRA_IMPORTS["--client"] += ["Perennial.Proof.context.Link", "Perennial.Proof.sync.atomic.Link"]
+# (pr-nocrash/etcd-22328) `Endpoints`/`SetEndpoints` clone with Perennial's proved `slices.Clone`
+EXTRA_IMPORTS["--client"] += ["Perennial.Proof.slices.Link"]
+EXTRA_IMPORTS["--k8s-etcd3"] += ["Perennial.Proof.slices.Link"]
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its
 # proof over the net extension
 for _m in ["--common", "--cluster3"]:

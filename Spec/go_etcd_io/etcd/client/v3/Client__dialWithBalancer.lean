@@ -29,11 +29,13 @@ its tokens `""` or meeting `P` (`tokenBundleInv`); its credentials, read-only;
 its endpoints `eps`, read-only, plain, at least one (D27); its resolver, not dialed, with them):
 an etcd connection to the servers at `eps` (`isEtcdConnG`: its interceptor's contract once the client
 is ready), whose attempts carry no credentials' token or one meeting `P` (`connTokOk`), or an
-error. -/
+error. (pr-nocrash/etcd-22328, etcd-io/etcd#22328) The configuration selects the default balancer
+(`balancerName` `""`), which `dial` is passed. -/
 abbrev Client.dialWithBalancer.spec : Prop :=
   ∀ (c : Loc) (cfg : go_etcd_io.etcd.client.v3.Config) (cr : GoInterface) (r : Loc)
     (esl : GoSlice) (eps : List GoString) (atb : GoInterface)
     (P : GoString → IProp GF) (n : Nat),
+  cfg.balancerName' = go!"" →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (retryClientOk c ∗ clientF c go!"cfg" ↦□ cfg ∗
       noProxyOptsAt cfg.DialOptions' n ∗
       clientF c go!"authTokenBundle" ↦□ atb ∗ (⌜atb = GoInterface.nil⌝ ∨ tokenBundleInv atb P) ∗ clientF c go!"creds" ↦□ cr ∗

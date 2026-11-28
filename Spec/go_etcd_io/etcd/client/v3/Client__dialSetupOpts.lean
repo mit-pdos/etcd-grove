@@ -26,10 +26,14 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- `c.dialSetupOpts(creds, dopts...)` on a client `New` builds (`retryClientOk`; its
 configuration `cfg`, read-only), with the options `ds` (`dopts`): grpc's keepalive option if
 `cfg.DialKeepAliveTime` is positive (`kaOpts`, D28), `dopts`, then transport credentials (`creds`, or insecure ones), etcd's stream interceptor and the retry
-interceptor (`etcdInterceptorOkG`: its contract once the client is ready), in a new slice. -/
+interceptor (`etcdInterceptorOkG`: its contract once the client is ready), in a new slice.
+(pr-nocrash/etcd-22328, etcd-io/etcd#22328) The configuration selects the default balancer
+(`balancerName` `""`): not the leader-aware one, whose routing interceptor would chain before the retry
+interceptor. -/
 abbrev Client.dialSetupOpts.spec : Prop :=
   ∀ (c : Loc) (cfg : go_etcd_io.etcd.client.v3.Config) (cr : GoInterface) (sl : GoSlice)
     (ds : List GrpcDialOpt),
+  cfg.balancerName' = go!"" →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       retryClientOk c ∗ clientF c go!"cfg" ↦□ cfg ∗
       dialOptsAt sl ds }}

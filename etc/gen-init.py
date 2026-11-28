@@ -4395,6 +4395,8 @@ def register_builder_steps():
             '  wp_method_call',
             '  wp_call',
             '  try wp_auto',
+            '  simp only [Name]',
+            '  wp_auto',
             '  iapply HΦ',
             'try wp_auto']
 for _p, _what in [('google_golang_org.grpc.balancer.roundrobin', "the model's `roundrobin`"),

@@ -121,6 +121,22 @@ noncomputable def builder.Name.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
+/-- The package variables goose does not translate (the `skip` entries of the package's
+goose config): no Lean name, allocation or initialization step, so no translated code names
+them. Trusted: not running each one's Go initializer is unobservable (it terminates, cannot
+panic, and has no effect beyond the variable), for the reason given.
+
+- `_@leader.go:50` (`var _ balancer.Builder = (*builder)(nil)`): An interface check: a nil pointer converted to `balancer.Builder`. No call, no panic, no effect.
+- `_@leader.go:51` (`var _ balancer.Balancer = (*leaderBalancer)(nil)`): An interface check: a nil pointer converted to `balancer.Balancer`. No call, no panic, no effect.
+- `_@leader.go:52` (`var _ balancer.ClientConn = (*childClientConn)(nil)`): An interface check: a nil pointer converted to `balancer.ClientConn`. No call, no panic, no effect.
+- `_@leader.go:53` (`var _ balancer.Picker = (*routingPicker)(nil)`): An interface check: a nil pointer converted to `balancer.Picker`. No call, no panic, no effect.
+-/
+noncomputable def skipped' : List go.SkippedVar := [
+  ⟨"go.etcd.io/etcd/client/v3/internal/balancer/leader._@leader.go:50", "An interface check: a nil pointer converted to `balancer.Builder`. No call, no panic, no effect.", "var _ balancer.Builder = (*builder)(nil)"⟩,
+  ⟨"go.etcd.io/etcd/client/v3/internal/balancer/leader._@leader.go:51", "An interface check: a nil pointer converted to `balancer.Balancer`. No call, no panic, no effect.", "var _ balancer.Balancer = (*leaderBalancer)(nil)"⟩,
+  ⟨"go.etcd.io/etcd/client/v3/internal/balancer/leader._@leader.go:52", "An interface check: a nil pointer converted to `balancer.ClientConn`. No call, no panic, no effect.", "var _ balancer.ClientConn = (*childClientConn)(nil)"⟩,
+  ⟨"go.etcd.io/etcd/client/v3/internal/balancer/leader._@leader.go:53", "An interface check: a nil pointer converted to `balancer.Picker`. No call, no panic, no effect.", "var _ balancer.Picker = (*routingPicker)(nil)"⟩]
+
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.client.v3.internal.balancer.leader where
   pkgImportedPkgs := [pkg_id.sync, pkg_id.sync.atomic, pkg_id.google_golang_org.grpc.balancer]
 
@@ -131,12 +147,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType builder.ty) _root_.Perennial.google_golang_org.grpc.balancer.Builder.ty))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType builder.ty)))) (Val UntypedNil)))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType leaderBalancer.ty) _root_.Perennial.google_golang_org.grpc.balancer.Balancer.ty))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType leaderBalancer.ty)))) (Val UntypedNil)))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType childClientConn.ty) _root_.Perennial.google_golang_org.grpc.balancer.ClientConn.ty))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType childClientConn.ty)))) (Val UntypedNil)))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType routingPicker.ty) _root_.Perennial.google_golang_org.grpc.balancer.Picker.ty))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType routingPicker.ty)))) (Val UntypedNil)))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #())))))))))
+  (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #())))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.sync.initialize') (Val #()))))))
   (App (Val doExecute)
