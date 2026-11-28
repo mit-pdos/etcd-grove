@@ -3202,7 +3202,7 @@ noncomputable def Cmp.KeyBytes.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- WithRange sets the comparison to scan the range [key, end).
 
-    go: compare.go:154:16 -/
+    go: compare.go:159:16 -/
 noncomputable def Cmp.WithRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cmp"
   (Lam "end"
@@ -3231,7 +3231,7 @@ noncomputable def Cmp.WithRange.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- WithPrefix sets the comparison to scan all keys prefixed by the key.
 
-    go: compare.go:162:16 -/
+    go: compare.go:167:16 -/
 noncomputable def Cmp.WithPrefix.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cmp"
   (Lam BAnon
@@ -3260,7 +3260,7 @@ noncomputable def Cmp.WithPrefix.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- mustInt64 panics if val isn't an int or int64. It returns an int64 otherwise.
 
-    go: compare.go:170:6 -/
+    go: compare.go:175:6 -/
 noncomputable def mustInt64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "val"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
@@ -3324,7 +3324,7 @@ noncomputable def mustInt64.impl [GooseExts] [GoGlobalContext] : val :=
 /-- mustInt64orLeaseID panics if val isn't a LeaseID, int or int64. It returns an
     int64 otherwise.
 
-    go: compare.go:182:6 -/
+    go: compare.go:187:6 -/
 noncomputable def mustInt64orLeaseID.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "val"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int64))) (App (Val (GoInstruction (GoZeroVal go.int64))) (Val #())))
@@ -3362,7 +3362,7 @@ noncomputable def mustInt64orLeaseID.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore LeaseID.ty))) (Pair (Var "v") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")))))
 
-/-- go: compare.go:189:6 -/
+/-- go: compare.go:194:6 -/
 noncomputable def cloneCompare.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Compare.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Compare.ty)))) (Val #())))
