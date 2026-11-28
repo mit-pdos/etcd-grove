@@ -574,6 +574,47 @@ theorem minRVL_floor (m d : w64) (c : Obj) (hasC : Bool) (f : w64) (q : w64)
     | exact hfl _ h
     | (rw [parseRVD_rvBytes] at h; cases h; left; rfl)
 
+/-- The cached object's revision, or `0` without one (K8-36, I2: the input revisions' bound). -/
+def cRV (c : Obj) (hasC : Bool) : Nat := if hasC then uint.nat c.ResourceVersion' else 0
+
+/-- **Every string `minRV` returns parses to at most `max(floor, cached revision) + 200`** (K8-36, I2),
+for an offset `d` of at most `200` (the generator's `d + 1`, `d < 200`). -/
+theorem minRVL_le (m d : w64) (c : Obj) (hasC : Bool) (f : w64) (q : w64) (hd : uint.nat d ≤ 200)
+    (h : parseRVD (minRVL m d c hasC f) = some q) : uint.nat q ≤ max (uint.nat f) (cRV c hasC) + 200 := by
+  have hfl : ∀ r : w64, uint.nat r ≤ max (uint.nat f) (cRV c hasC) + 200 →
+      parseRVD (rvBytes (flooredL r f)) = some q → uint.nat q ≤ max (uint.nat f) (cRV c hasC) + 200 :=
+    fun r hr hq => by
+      rw [parseRVD_rvBytes] at hq; cases hq
+      rcases flooredL_floor r f with h | ⟨-, h⟩
+      · rw [h]; simp
+      · omega
+  unfold minRVL at h
+  repeat' split at h
+  all_goals first
+    | (rw [parseRVD_rvBytes] at h; cases h; simp; done)
+    | (refine hfl _ ?_ h; simp only [cRV, *]; word)
+    | (refine hfl _ ?_ h; simp_all [cRV]; word)
+    | (simp [parseRVD] at h; subst h; simp)
+    | (simp [parseRVD] at h)
+
+/-- **`withPre`'s precondition revision** (K8-36, I2): the cached object's, or the input's own. -/
+theorem withPreL_pre (x : Input) (uid rv : Bool) (c : Obj) (hasC : Bool) (q : w64)
+    (hh : (withPreL x uid rv c hasC).HasPreRV' = true)
+    (h : parseRVD (withPreL x uid rv c hasC).PreRV' = some q) :
+    (x.HasPreRV' = true ∧ parseRVD x.PreRV' = some q) ∨ uint.nat q ≤ cRV c hasC := by
+  unfold withPreL at hh h
+  by_cases hc : hasC = true
+  · subst hc
+    simp only [ite_true] at hh h
+    subst hh
+    simp only [ite_true, rvStr] at h
+    right
+    split at h
+    · simp [parseRVD] at h; subst h; simp
+    · rw [parseRVD_rvBytes] at h; cases h; simp [cRV]
+  · simp only [hc, Bool.false_eq_true, ite_false] at hh h
+    exact Or.inl ⟨hh, h⟩
+
 /-- `Apply`'s input (`lintest`'s `inOk`): a boxed `Input` `Gen` may return, its resource version
 floored at `f` (k8s 7g, D7g-1: `Gen`'s post), with its cached object one of the store `c`
 (`cachedIn`). -/
