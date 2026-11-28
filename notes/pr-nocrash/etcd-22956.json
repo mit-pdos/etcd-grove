@@ -1,0 +1,5 @@
+{"pr": 22956, "outcome": "proved", "branch": "pr-nocrash/etcd-22956", "fork_branch": "pr-22956-nocrash-goose-lean",
+ "start_utc": "2026-11-28T00:59:46Z", "end_utc": "2026-11-28T01:30:00Z", "vm_builds": 2, "vm_build_seconds": 1568,
+ "lean_files_changed": 9, "lean_lines_added": 24, "lean_lines_removed": 24, "go_conflicts": 0,
+ "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "functions_reproved": [], "spec_changes": [],
+ "summary": "tokenJWT.info (names-only, unreached by the theorem) changed; retranslation moved strconv in auth's import order, which only required regenerating 9 initializer files with etc/gen-init.py; no hand-written Lean change; full build and etcd-dist TCB check pass."}
