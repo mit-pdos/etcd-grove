@@ -452,6 +452,8 @@ PROJECTS = [
                     "github.com/Masterminds/semver=", "go.etcd.io/raft/v3=",
                     "golang.org/x/time=", "golang.org/x/crypto=", "github.com/xiang90/probing=",
                     "crypto/tls=",
+                    # (pr-nocrash/etcd-21607) names only: `transport.CertPoolProvider`'s `*x509.CertPool`
+                    "crypto/x509=",
                     # (D43 M4, 2026-10-26) membership's `json.Unmarshal` (the k8s-apiserver
                     # project's names-only translation, `Code/encoding/json.lean`)
                     "encoding/json=",
@@ -725,6 +727,9 @@ PROJECTS = [
             "google.golang.org/grpc/serviceconfig",
             "google.golang.org/grpc/attributes",
             "crypto/tls",
+            # (pr-nocrash/etcd-21607, 2026-11-28) names only: the `*x509.CertPool` of etcd PR #21607's
+            # `transport.CertPoolProvider` (Code/crypto/x509.toml)
+            "crypto/x509",
             # (`hash` itself, the interfaces `Hash`, `Hash32`, ... that mvcc's `kvHasher.hash` field
             # and the subpackages below name, is Perennial's since its pin b3f2fc485, which
             # translates it for `crypto/sha1`; this project translated it types only until 2026-11-24)
@@ -772,7 +777,7 @@ PROJECTS = [
                os.path.join("net", "http"), os.path.join("net", "textproto"), os.path.join("net", "url"),
                os.path.join("hash", "crc32"), os.path.join("hash", "fnv"), "path",
                os.path.join("internal", "nettrace"), os.path.join("encoding", "hex"),
-               os.path.join("crypto", "tls"),
+               os.path.join("crypto", "tls"), os.path.join("crypto", "x509"),
                os.path.join("container", "heap"),
                os.path.join("github_com", "dustin"), os.path.join("github_com", "jonboulle"),
                os.path.join("golang_org", "x", "time"),

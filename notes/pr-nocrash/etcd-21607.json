@@ -1,0 +1,21 @@
+{
+  "pr": 21607,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21607",
+  "fork_branch": "pr-21607-nocrash-goose-lean",
+  "start_utc": "2026-11-28T05:20:36Z",
+  "end_utc": "2026-11-28T06:08:00Z",
+  "vm_builds": 4,
+  "vm_build_seconds": 2220,
+  "go_conflicts": 0,
+  "lean_files_changed": 23,
+  "lean_lines_added": 1454,
+  "lean_lines_removed": 1219,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["transport.NewTimeoutTransport.wp_proof (not in etcd-dist's collection): still true with transport.tlsEmpty strengthened to require no dynamic trust-root provider"],
+  "functions_reproved": [],
+  "spec_changes": ["transport.tlsEmpty (Proof/go_etcd_io/etcd/client/pkg/v3/transport/Defs.lean) gains `info.dynamicTrustRoots' = zeroValDef`; callers' literal proofs get a third rfl"],
+  "generated_translation_lines": {"Code_added": 2769, "Code_removed": 5, "GeneratedProof_added": 1123, "GeneratedProof_removed": 0},
+  "lean_lines_split": {"handwritten_added": 107, "handwritten_removed": 12, "generated_scripts_added": 1347, "generated_scripts_removed": 1207}
+}

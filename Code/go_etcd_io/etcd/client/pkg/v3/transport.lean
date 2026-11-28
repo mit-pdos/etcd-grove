@@ -3,6 +3,7 @@ module
 
 public import Code.crypto.tls
 public import Perennial.Code.errors
+public import Code.crypto.x509
 public import Perennial.Code.strings
 public import Code.go_uber_org.zap
 public import Perennial.Golang.Defn
@@ -48,6 +49,11 @@ noncomputable def limitListenerConn.ty [GooseExts] [GoGlobalContext] : go.GoType
   (go.GoType.Named go!"go.etcd.io/etcd/client/pkg/v3/transport.limitListenerConn" [])
 
 attribute [irreducible] limitListenerConn.ty
+
+noncomputable def CertPoolProvider.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/client/pkg/v3/transport.CertPoolProvider" [])
+
+attribute [irreducible] CertPoolProvider.ty
 
 noncomputable def TLSInfo.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/client/pkg/v3/transport.TLSInfo" [])
@@ -238,7 +244,7 @@ noncomputable def NewUnixListener [GooseExts] [GoGlobalContext] : GoString :=
 /-- IsClosedConnError returns true if the error is from closing listener, cmux.
     copied from golang.org/x/net/http2/http2.go
 
-    go: listener.go:617:6 -/
+    go: listener.go:780:6 -/
 noncomputable def IsClosedConnError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -255,7 +261,7 @@ noncomputable def IsClosedConnError.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.client.pkg.v3.transport where
-  pkgImportedPkgs := [pkg_id.crypto.tls, pkg_id.errors, pkg_id.strings, pkg_id.go_uber_org.zap]
+  pkgImportedPkgs := [pkg_id.crypto.tls, pkg_id.errors, pkg_id.crypto.x509, pkg_id.strings, pkg_id.go_uber_org.zap]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -263,6 +269,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.client.pkg.v3.transport)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -276,6 +283,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.crypto.tls.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.crypto.x509.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -378,6 +387,20 @@ attribute [instance] limitListenerConn.TypeAssumptions.type_repr
   limitListenerConn.TypeAssumptions.method_set
   limitListenerConn.TypeAssumptions.ptr_method_set
 
+abbrev CertPoolProvider [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def CertPoolProvider.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"GetCertPool" (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.x509.CertPool.ty)]))])
+
+class CertPoolProvider.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq CertPoolProvider.ty CertPoolProvider.underlying
+  method_set : go.MethodSetIs CertPoolProvider.ty [(go!"GetCertPool", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.x509.CertPool.ty)])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType CertPoolProvider.ty) []
+
+attribute [instance] CertPoolProvider.TypeAssumptions.underlying
+  CertPoolProvider.TypeAssumptions.method_set
+  CertPoolProvider.TypeAssumptions.ptr_method_set
+
 structure TLSInfo [GooseExts] where
   mk ::
   CertFile' : GoString
@@ -396,6 +419,7 @@ structure TLSInfo [GooseExts] where
   MaxVersion' : w16
   selfCert' : Bool
   parseFunc' : GoFunc
+  dynamicTrustRoots' : CertPoolProvider
   AllowedCN' : GoString
   AllowedHostname' : GoString
   AllowedCNs' : GoSlice
@@ -405,7 +429,7 @@ structure TLSInfo [GooseExts] where
   LocalAddr' : GoString
 
 noncomputable instance TLSInfo.zero_val [GooseExts] : ZeroVal TLSInfo :=
-  ⟨TLSInfo.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨TLSInfo.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def TLSInfo.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"CertFile" go.string),
@@ -424,6 +448,7 @@ noncomputable instance TLSInfo.zero_val [GooseExts] : ZeroVal TLSInfo :=
 (go.field_decl.FieldDecl go!"MaxVersion" go.uint16),
 (go.field_decl.FieldDecl go!"selfCert" go.bool),
 (go.field_decl.FieldDecl go!"parseFunc" (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [_root_.Perennial.crypto.tls.Certificate.ty, go.error]))),
+(go.field_decl.FieldDecl go!"dynamicTrustRoots" CertPoolProvider.ty),
 (go.field_decl.FieldDecl go!"AllowedCN" go.string),
 (go.field_decl.FieldDecl go!"AllowedHostname" go.string),
 (go.field_decl.FieldDecl go!"AllowedCNs" (go.GoType.SliceType go.string)),
@@ -477,6 +502,8 @@ class TLSInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_selfCert : ∀ (x : TLSInfo) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"selfCert") (PairV #x #y) (Val #(({ x with selfCert' := y } : TLSInfo)))
   get_parseFunc : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"parseFunc") #x (Val #(x.parseFunc'))
   set_parseFunc : ∀ (x : TLSInfo) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"parseFunc") (PairV #x #y) (Val #(({ x with parseFunc' := y } : TLSInfo)))
+  get_dynamicTrustRoots : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"dynamicTrustRoots") #x (Val #(x.dynamicTrustRoots'))
+  set_dynamicTrustRoots : ∀ (x : TLSInfo) (y : CertPoolProvider), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"dynamicTrustRoots") (PairV #x #y) (Val #(({ x with dynamicTrustRoots' := y } : TLSInfo)))
   get_AllowedCN : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"AllowedCN") #x (Val #(x.AllowedCN'))
   set_AllowedCN : ∀ (x : TLSInfo) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"AllowedCN") (PairV #x #y) (Val #(({ x with AllowedCN' := y } : TLSInfo)))
   get_AllowedHostname : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"AllowedHostname") #x (Val #(x.AllowedHostname'))
@@ -491,8 +518,8 @@ class TLSInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   set_EmptyCN : ∀ (x : TLSInfo) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"EmptyCN") (PairV #x #y) (Val #(({ x with EmptyCN' := y } : TLSInfo)))
   get_LocalAddr : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"LocalAddr") #x (Val #(x.LocalAddr'))
   set_LocalAddr : ∀ (x : TLSInfo) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"LocalAddr") (PairV #x #y) (Val #(({ x with LocalAddr' := y } : TLSInfo)))
-  method_set : go.MethodSetIs TLSInfo.ty [(go!"ClientConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"ConfigureCRLVerification", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)] false []))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"ServerConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.baseConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.cafiles", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType TLSInfo.ty) [(go!"ClientConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"ConfigureCRLVerification", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)] false []))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"ServerConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.baseConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.cafiles", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)])))]
+  method_set : go.MethodSetIs TLSInfo.ty [(go!"ClientConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"ConfigureCRLVerification", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)] false []))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"ServerConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.applyDynamicClientTrustRoots", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)] false [go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.baseConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.cafiles", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.verifyDynamicServerCertificate", (some (go.signature.Signature [_root_.Perennial.crypto.tls.ConnectionState.ty, go.string] false [go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType TLSInfo.ty) [(go!"ClientConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"ConfigureCRLVerification", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)] false []))), (go!"Empty", (some (go.signature.Signature [] false [go.bool]))), (go!"ServerConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"SetDynamicTrustRoots", (some (go.signature.Signature [CertPoolProvider.ty] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.applyDynamicClientTrustRoots", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty)] false [go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.baseConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.cafiles", (some (go.signature.Signature [] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/client/pkg/v3/transport.verifyDynamicServerCertificate", (some (go.signature.Signature [_root_.Perennial.crypto.tls.ConnectionState.ty, go.string] false [go.error])))]
 
 attribute [instance] TLSInfo.TypeAssumptions.type_repr
   TLSInfo.TypeAssumptions.underlying
@@ -528,6 +555,8 @@ attribute [instance] TLSInfo.TypeAssumptions.type_repr
   TLSInfo.TypeAssumptions.set_selfCert
   TLSInfo.TypeAssumptions.get_parseFunc
   TLSInfo.TypeAssumptions.set_parseFunc
+  TLSInfo.TypeAssumptions.get_dynamicTrustRoots
+  TLSInfo.TypeAssumptions.set_dynamicTrustRoots
   TLSInfo.TypeAssumptions.get_AllowedCN
   TLSInfo.TypeAssumptions.set_AllowedCN
   TLSInfo.TypeAssumptions.get_AllowedHostname
@@ -777,6 +806,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   tlsKeepaliveListener_instance : tlsKeepaliveListener.TypeAssumptions
   limitListener_instance : limitListener.TypeAssumptions
   limitListenerConn_instance : limitListenerConn.TypeAssumptions
+  CertPoolProvider_instance : CertPoolProvider.TypeAssumptions
   TLSInfo_instance : TLSInfo.TypeAssumptions
   ListenerOptions_instance : ListenerOptions.TypeAssumptions
   ListenerOption_instance : ListenerOption.TypeAssumptions
@@ -792,6 +822,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   IsClosedConnError_unfold : FuncUnfold IsClosedConnError [] IsClosedConnError.impl
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_x509_Assumption : _root_.Perennial.crypto.x509.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
 
@@ -800,6 +831,7 @@ attribute [instance] Assumptions.keepaliveListener_instance
   Assumptions.tlsKeepaliveListener_instance
   Assumptions.limitListener_instance
   Assumptions.limitListenerConn_instance
+  Assumptions.CertPoolProvider_instance
   Assumptions.TLSInfo_instance
   Assumptions.ListenerOptions_instance
   Assumptions.ListenerOption_instance
@@ -815,6 +847,7 @@ attribute [instance] Assumptions.keepaliveListener_instance
   Assumptions.IsClosedConnError_unfold
   Assumptions.import_tls_Assumption
   Assumptions.import_errors_Assumption
+  Assumptions.import_x509_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_zap_Assumption
 

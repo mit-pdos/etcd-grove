@@ -3,6 +3,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import GeneratedProof.crypto.tls
+public import GeneratedProof.crypto.x509
 public import Perennial.GeneratedProof.errors
 public import GeneratedProof.go_uber_org.zap
 public import Perennial.GeneratedProof.strings
@@ -142,6 +143,7 @@ noncomputable instance TLSInfo_typed_pointsto :
     "MaxVersion" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"MaxVersion" l) v.MaxVersion' dq ∗
     "selfCert" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"selfCert" l) v.selfCert' dq ∗
     "parseFunc" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"parseFunc" l) v.parseFunc' dq ∗
+    "dynamicTrustRoots" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"dynamicTrustRoots" l) v.dynamicTrustRoots' dq ∗
     "AllowedCN" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"AllowedCN" l) v.AllowedCN' dq ∗
     "AllowedHostname" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"AllowedHostname" l) v.AllowedHostname' dq ∗
     "AllowedCNs" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"AllowedCNs" l) v.AllowedCNs' dq ∗
@@ -411,6 +413,22 @@ noncomputable instance TLSInfo_access_store_parseFunc (l : Loc) (v : go_etcd_io.
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"parseFunc" l) v.parseFunc' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"parseFunc" l) parseFunc' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with parseFunc' := parseFunc' } : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TLSInfo_access_load_dynamicTrustRoots (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"dynamicTrustRoots" l) v.dynamicTrustRoots' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"dynamicTrustRoots" l) v.dynamicTrustRoots' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TLSInfo_access_store_dynamicTrustRoots (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dynamicTrustRoots' : go_etcd_io.etcd.client.pkg.v3.transport.CertPoolProvider) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"dynamicTrustRoots" l) v.dynamicTrustRoots' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"dynamicTrustRoots" l) dynamicTrustRoots' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with dynamicTrustRoots' := dynamicTrustRoots' } : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

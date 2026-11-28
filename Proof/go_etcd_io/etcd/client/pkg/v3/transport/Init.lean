@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.strings.Link
 public import Proof.crypto.tls.Init
+public import Proof.crypto.x509.Init
 public import Proof.go_uber_org.zap.Init
 public import Perennial.Proof.errors.NewVar
 

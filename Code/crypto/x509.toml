@@ -1,0 +1,78 @@
+# (pr-nocrash/etcd-21607, 2026-11-28) Go's `crypto/x509` (go1.27.3), names only: etcd PR #21607 adds
+# `transport.CertPoolProvider` (`GetCertPool() *x509.CertPool`), the type of a new field of
+# `transport.TLSInfo`; goose translates that interface only when `transport` imports `crypto/x509`
+# (otherwise it is axiomatized, and its generated typed points-to, which `TLSInfo`'s uses, is a
+# `sorry`). Nothing here has a body or a type definition: only names (`CertPool.ty`). This
+# repository's, as `crypto/tls` (Code/crypto/tls.toml): Perennial does not translate it.
+translate = ["!*"]
+imports = ["!*"]
+
+# Its two `init` functions trusted: models that do nothing (TrustedCode/crypto/x509.lean).
+trusted = ["init.0", "init.1"]
+
+# --- skipped package variables (mit-pdos/etcd-grove#23) ---
+# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`). goose refuses a
+# reference to one from translated code, so no verified code reads them; each reason says why not
+# running the initializer is unobservable. (The linux/amd64 build's files: `go list crypto/x509`.)
+[[skip]]
+names = ["dnsCompareTable", "once", "systemRootsMu", "systemRoots", "systemRootsErr",
+  "fallbacksSet", "useFallbackRoots"]
+reason = """
+No initializer: the variable starts at its zero value, which needs no step. (`dnsCompareTable` is
+then filled by the package's first `init`, whose trusted model does nothing: TrustedCode/crypto/x509.lean.)"""
+
+[[skip]]
+names = ["oidSignatureMD5WithRSA", "oidSignatureSHA1WithRSA", "oidSignatureSHA256WithRSA",
+  "oidSignatureSHA384WithRSA", "oidSignatureSHA512WithRSA", "oidSignatureRSAPSS",
+  "oidSignatureDSAWithSHA1", "oidSignatureDSAWithSHA256", "oidSignatureECDSAWithSHA1",
+  "oidSignatureECDSAWithSHA256", "oidSignatureECDSAWithSHA384", "oidSignatureECDSAWithSHA512",
+  "oidSignatureEd25519", "oidSHA256", "oidSHA384", "oidSHA512", "oidMGF1",
+  "oidISOSignatureSHA1WithRSA", "signatureAlgorithmDetails", "emptyRawValue",
+  "pssParametersSHA256", "pssParametersSHA384", "pssParametersSHA512", "oidPublicKeyRSA",
+  "oidPublicKeyDSA", "oidPublicKeyECDSA", "oidPublicKeyX25519", "oidPublicKeyEd25519",
+  "oidPublicKeyMLDSA44", "oidPublicKeyMLDSA65", "oidPublicKeyMLDSA87", "oidNamedCurveP224",
+  "oidNamedCurveP256", "oidNamedCurveP384", "oidNamedCurveP521", "oidExtKeyUsageAny",
+  "oidExtKeyUsageServerAuth", "oidExtKeyUsageClientAuth", "oidExtKeyUsageCodeSigning",
+  "oidExtKeyUsageEmailProtection", "oidExtKeyUsageIPSECEndSystem", "oidExtKeyUsageIPSECTunnel",
+  "oidExtKeyUsageIPSECUser", "oidExtKeyUsageTimeStamping", "oidExtKeyUsageOCSPSigning",
+  "oidExtKeyUsageMicrosoftServerGatedCrypto", "oidExtKeyUsageNetscapeServerGatedCrypto",
+  "oidExtKeyUsageMicrosoftCommercialCodeSigning", "oidExtKeyUsageMicrosoftKernelCodeSigning",
+  "extKeyUsageOIDs", "oidExtensionSubjectKeyId", "oidExtensionKeyUsage",
+  "oidExtensionExtendedKeyUsage", "oidExtensionAuthorityKeyId", "oidExtensionBasicConstraints",
+  "oidExtensionSubjectAltName", "oidExtensionCertificatePolicies", "oidExtensionNameConstraints",
+  "oidExtensionCRLDistributionPoints", "oidExtensionAuthorityInfoAccess", "oidExtensionCRLNumber",
+  "oidExtensionReasonCode", "oidAuthorityInfoAccessOcsp", "oidAuthorityInfoAccessIssuers",
+  "emptyASN1Subject", "pemCRLPrefix", "pemType", "oidExtensionRequest", "publicKeyAlgoName",
+  "_KeyUsage_index_0", "_ExtKeyUsage_index", "distrustedSPKIHashes", "certFiles",
+  "certDirectories", "rfc1423Algos"]
+reason = """
+Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
+function values (built, not called: `rfc1423Algos`' `des.NewCipher`, `aes.NewCipher`, ...) and other
+package variables' values or addresses (`signatureAlgorithmDetails`' OIDs, `asn1.NullRawValue`),
+with no call. Each terminates, cannot panic (its sizes, indices and keys are constants the compiler
+checks; `distrustedSPKIHashes`' keys are distinct constants) and has no effect beyond its variable."""
+
+[[skip]]
+names = ["errInvalidOID", "IncorrectPasswordError", "errNotParsed", "errSignatureLimit",
+  "ErrUnsupportedAlgorithm"]
+reason = """
+Their initializers call, besides literals of constants: `errors.New` of a constant allocates an
+`*errorString`. So each terminates, cannot panic and has no effect beyond its variable."""
+
+[[skip]]
+names = ["x509negativeserial", "x509rsacrt", "x509usefallbackroots", "x509sslcertoverrideplatform",
+  "x509usepolicies", "x509sha256skid"]
+reason = """
+Their initializers call, besides literals of constants: `internal/godebug.New` of a constant name
+allocates a `*Setting` holding the name (the environment is read on the first `Value`, not here). So
+each terminates, cannot panic and has no effect beyond its variable."""
+
+[[skip]]
+names = ["anyPolicyOID"]
+reason = """
+`mustNewOIDFromInts([]uint64{2, 5, 29, 32, 0})` (`verify.go:1048`): `OIDFromInts` of a constant
+slice whose first arc is 2 (so its check `len < 2 || oid[0] > 2 || (oid[0] < 2 && oid[1] >= 40)`
+fails, and no error is returned: `mustNewOIDFromInts` does not panic) computes the base-128 length
+of each arc (pure arithmetic, a loop over the five arcs) and appends their encodings to a fresh
+slice. It terminates, cannot panic and has no effect beyond its variable."""
+# --- end of skipped package variables ---

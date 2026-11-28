@@ -50,7 +50,12 @@ key file (`transport.tlsEmpty`, Go's `info.Empty()`), the only kind etcd's examp
 every `TLSInfo`, false of Go in two ways: with `EmptyCN` set, `ClientConfig` reads the certificate file
 a second time and dereferences `pem.Decode`'s block unchecked, so a file rewritten between the two reads
 panics (`issues/etcd-transport-emptycn-cert-reread-panic.md`); and with a certificate and `AllowedCN`,
-`baseConfig` logs a warning through `info.Logger`, which panics on a zero `&zap.Logger{}`. -/
+`baseConfig` logs a warning through `info.Logger`, which panics on a zero `&zap.Logger{}`.
+(pr-nocrash/etcd-21607, 2026-11-28; re-reviewed over etcd PR #21607) `ClientConfig` now ends with
+`applyDynamicClientTrustRoots(cfg)`, which returns at once when `info.dynamicTrustRoots` is nil, so for
+such an `info` the configuration is the one above; `transport.tlsEmpty` now also says it is nil. With a
+provider, every TLS handshake of the transport would call the caller's `GetCertPool` from a
+`VerifyConnection` callback (in `http.Transport`'s dialing goroutine), code this spec knows nothing of. -/
 abbrev transport.NewTimeoutTransport.spec : Prop :=
   ∀ (H : http.HttpNet GF) (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
   transport.tlsEmpty info →
