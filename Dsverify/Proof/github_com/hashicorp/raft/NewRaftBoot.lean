@@ -70,14 +70,14 @@ def durCoreB (X : SrvDur) : IProp GF :=
     termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
     ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗ ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗
     ghostVar rc.dur.tv (1 : Qp).half X.s.term ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
-    ⌜logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+    ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1 ∧ (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
       (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨
         (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
       ((∀ d, X.dp = some d → X.c < d.x) ∧ ((X.tp = none ∨ X.dp = none) ∧
         (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st))))⌝ ∗
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗ ghostVar rc.dur.pend (1 : Qp).half X.pend ∗
-    tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ monoNatAuthOwn rc.dur.lat 1 (latIdxD X.lat))
+    tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ latLoAuth rc X.lat X.lo)
 
 instance durCoreB_timeless (X : SrvDur) : Timeless (durCoreB γ rc i X) := by
   unfold durCoreB; infer_instance
@@ -234,14 +234,14 @@ theorem bootEnd {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLatest
 
 /-- (hraft_robust R5) The pure facts of the crash state (`durCore`'s). -/
 def durPure (X : SrvDur) : Prop :=
-  logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+  logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
     uint.nat X.A.ci ≤ X.s.dur.1 ∧ (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
     (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨
       (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
     ((∀ d, X.dp = some d → X.c < d.x) ∧ ((X.tp = none ∨ X.dp = none) ∧
       (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st))))
 
-theorem durCoreB_pure (X : SrvDur) : durCoreB γ rc i X ⊢ durCoreB γ rc i X ∗ ⌜durPure X⌝ := by
+theorem durCoreB_pure (X : SrvDur) : durCoreB γ rc i X ⊢ durCoreB γ rc i X ∗ ⌜durPure rc X⌝ := by
   unfold durCoreB
   iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp, H10⟩
   iframe
@@ -256,7 +256,7 @@ theorem bootRead_L (A : LogAbs) (lat : SnapLatest) (s : SState) (tp : Option Ter
     (D : StableAbs) (g : w64) (K : LogAbs → IProp GF) :
     srvDurInvRaw γ rc i ∗ bootV rc A lat ∗ srvVP rc s tp dp ∗ stVS rc D g ∗
       (bootV rc A lat -∗ srvVP rc s tp dp -∗ stVS rc D g -∗ ∀ X : SrvDur,
-        ⌜X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ X.D = D ∧ X.A.staged = g ∧ durPure X⌝ -∗ K X.A) ⊢
+        ⌜X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ X.D = D ∧ X.A.staged = g ∧ durPure rc X⌝ -∗ K X.A) ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ a, rc.ownL a ∗ (rc.ownL a ={∅, ⊤ \ ↑storeN}=∗ K a) := by
   iintro ⟨#Hi, Hv, Hsv, Hst, HK⟩
   iapply ncfupd_bind
@@ -294,7 +294,7 @@ theorem bootRead_S (A : LogAbs) (lat : SnapLatest) (s : SState) (tp : Option Ter
     (D : StableAbs) (g : w64) (K : StableAbs → IProp GF) :
     srvDurInvRaw γ rc i ∗ bootV rc A lat ∗ srvVP rc s tp dp ∗ stVS rc D g ∗
       (bootV rc A lat -∗ srvVP rc s tp dp -∗ stVS rc D g -∗ ∀ X : SrvDur,
-        ⌜X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ X.D = D ∧ X.A.staged = g ∧ durPure X⌝ -∗ K X.D) ⊢
+        ⌜X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ X.D = D ∧ X.A.staged = g ∧ durPure rc X⌝ -∗ K X.D) ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ a, rc.ownS a ∗ (rc.ownS a ={∅, ⊤ \ ↑storeN}=∗ K a) := by
   iintro ⟨#Hi, Hv, Hsv, Hst, HK⟩
   iapply ncfupd_bind
@@ -332,7 +332,7 @@ theorem bootRead_SS (A : LogAbs) (lat : SnapLatest) (s : SState) (tp : Option Te
     (D : StableAbs) (g : w64) (K : SnapLatest → IProp GF) :
     srvDurInvRaw γ rc i ∗ bootV rc A lat ∗ srvVP rc s tp dp ∗ stVS rc D g ∗
       (bootV rc A lat -∗ srvVP rc s tp dp -∗ stVS rc D g -∗ ∀ X : SrvDur,
-        ⌜X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ X.D = D ∧ X.A.staged = g ∧ durPure X⌝ -∗ K X.lat) ⊢
+        ⌜X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ X.D = D ∧ X.A.staged = g ∧ durPure rc X⌝ -∗ K X.lat) ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ a, rc.ownSS a ∗ (rc.ownSS a ={∅, ⊤ \ ↑storeN}=∗ K a) := by
   iintro ⟨#Hi, Hv, Hsv, Hst, HK⟩
   iapply ncfupd_bind
@@ -650,7 +650,7 @@ theorem bootDpRes {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLate
   · iframe
   iunfold durCoreB at Hc
   icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp, H10, H11, H12, #H13, H14⟩
-  ihave #Hll := monoNatLbOwn_get _ _ _ $$ H14
+  ihave #Hll := latLoAuth_get rc $$ H14
   imod Hcl $$ %X [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14] Hs with Hv
   · iunfold durCoreB; iframe; iframe #; ipureintro; exact Hp
   obtain ⟨hA, hlat⟩ := HX
@@ -992,7 +992,7 @@ theorem bootRead_Ld (A : LogAbs) (lat : SnapLatest) (s : SState) (tp : Option Te
       (bootV rc A lat -∗ srvVP rc s tp dp -∗
         ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) -∗
         latDurLb γ i lat dp -∗ ∀ X : SrvDur,
-        ⌜X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ durPure X⌝ -∗ K X.A) ⊢
+        ⌜X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ durPure rc X⌝ -∗ K X.A) ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ a, rc.ownL a ∗ (rc.ownL a ={∅, ⊤ \ ↑storeN}=∗ K a) := by
   iintro ⟨#Hi, Hv, Hsv, Hpe, HK⟩
   iapply ncfupd_bind

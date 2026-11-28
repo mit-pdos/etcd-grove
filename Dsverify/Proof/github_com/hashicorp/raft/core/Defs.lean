@@ -943,6 +943,10 @@ def logOk (fx : Bool) (A : LogAbs) (L : RLog) (lo : Nat) : Prop :=
   (∀ k, lo ≤ k → k ≤ L.length → A.m.lookup k = ent L k) ∧
   (fx = true → ∀ k e, A.m.lookup k = some e → lo ≤ k)
 
+/-- (hraft_robust lo) `logOk` without its `fx` clause. -/
+theorem logOk_false {fx : Bool} {A : LogAbs} {L : RLog} {lo : Nat} (h : logOk fx A L lo) : logOk false A L lo :=
+  ⟨h.1, h.2.1, fun h' => by cases h'⟩
+
 /-- (hraft_robust L0) The stored `CurrentTerm` against the protocol's term and the pending term step. -/
 def termDurOk (D : StableAbs) (s : SState) (tp : Option TermPend) : Prop :=
   let dt := uint.nat ((D.ints.lookup (go!"CurrentTerm" : List w8)).getD (W64 0))
