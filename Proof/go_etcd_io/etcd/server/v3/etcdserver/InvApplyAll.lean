@@ -49,7 +49,13 @@ abbrev srvForceSnapAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"forceDi
 abbrev epDiskSnapAddr (ep : Loc) : Loc := structFieldRef etcdProgress go!"diskSnapshotIndex" ep
 abbrev epMemSnapAddr (ep : Loc) : Loc := structFieldRef etcdProgress go!"memorySnapshotIndex" ep
 abbrev taSnapshotAddr (ta : Loc) : Loc := structFieldRef toApply go!"snapshot" ta
-abbrev taNotifycAddr (ta : Loc) : Loc := structFieldRef toApply go!"notifyc" ta
+abbrev taSnapshotPersistedCAddr (ta : Loc) : Loc := structFieldRef toApply go!"snapshotPersistedC" ta
+abbrev taRaftStorageReadyCAddr (ta : Loc) : Loc := structFieldRef toApply go!"raftStorageReadyC" ta
+abbrev taWaitForStorageAddr (ta : Loc) : Loc := structFieldRef toApply go!"waitForStorageBeforeApply" ta
+abbrev taApplyCompletedCAddr (ta : Loc) : Loc := structFieldRef toApply go!"applyCompletedC" ta
+abbrev taOnApplyCompletedAddr (ta : Loc) : Loc := structFieldRef toApply go!"onApplyCompleted" ta
+abbrev epRaftTermAddr (ep : Loc) : Loc := structFieldRef etcdProgress go!"raftTerm" ep
+abbrev epReplayTermsAddr (ep : Loc) : Loc := structFieldRef etcdProgress go!"replayTerms" ep
 abbrev taRaftTermAddr (ta : Loc) : Loc := structFieldRef toApply go!"raftTerm" ta
 abbrev taReplayTermsAddr (ta : Loc) : Loc := structFieldRef toApply go!"replayTerms" ta
 abbrev srvInflightAddr (s : Loc) : Loc := structFieldRef EtcdServer go!"inflightSnapshots" s
@@ -62,6 +68,25 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- (pr-nocrash etcd#22223, 2026-11-28) **A batch's finishing, at its fields** (`taDoneOk`), read
+by `toApply.notifyApplyCompleted`. -/
+def taDoneAt (ta : Loc) (R : IProp GF) : IProp GF :=
+  iprop(∃ (f : GoFunc) (c : GoChan), taOnApplyCompletedAddr ta ↦□ f ∗ taApplyCompletedCAddr ta ↦□ c ∗
+    taDoneOk f c R)
+
+/-- (pr-nocrash etcd#22223) **An entries batch's channels at its fields** (`taChansN`). -/
+def taChansAtN (ta : Loc) (R : IProp GF) : IProp GF :=
+  iprop(taWaitForStorageAddr ta ↦□ false ∗
+    (∃ (c : GoChan) (γc : ChanNames), taRaftStorageReadyCAddr ta ↦□ c ∗
+      ownBroadcastChan c γc iprop(True) .Unknown) ∗
+    taDoneAt ta R)
+
+/-- (pr-nocrash etcd#22223) **A snapshot batch's channels at its fields** (`taChansS`). -/
+def taChansAtS (ta : Loc) (S1 : IProp GF) : IProp GF :=
+  iprop((∃ (c : GoChan) (γc : ChanNames), taSnapshotPersistedCAddr ta ↦□ c ∗
+      ownBroadcastChan c γc S1 .Unknown) ∗
+    taChansAtN ta iprop(True))
 
 /-- The replay view of the particular Ready copied into this apply job. -/
 def taReplayField (ta : Loc) : IProp GF :=

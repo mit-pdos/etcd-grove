@@ -17,6 +17,7 @@ public import Spec.go_etcd_io.etcd.pkg.v3.contention.NewTimeoutDetector
 public import Perennial.Proof.time
 public import Perennial.Spec.time.NewTicker
 public import Spec.go_etcd_io.raft.v3.SetLogger
+public import Perennial.Proof.context
 
 @[expose] public section
 
@@ -78,6 +79,23 @@ theorem newRaftNode.wp_proof
   -- `raft.SetLogger(lg)`
   wp_apply wp_SetLogger l $$ Hraft
   (try wp_auto)
+  -- (pr-nocrash etcd#22223) `context.WithCancel(context.Background())`: the cancel function needs nothing
+  ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
+  ihave #Hcci : context.isClosedchanInit (GF := GF) $$ []
+  · iapply context.isClosedchanInit_of_init
+    iexact Pctx
+  wp_apply context.wp_Background
+  wp_apply context.wp_WithCancel_Background iprop(True) $$ [$Pctx $Hcci]
+    as %sctx %γsctx %scancel ⟨#Hscancel, -, -, -⟩
+  ihave #Hcan : rnCancelOk (GF := GF) scancel $$ []
+  · iunfold rnCancelOk
+    imodintro
+    iintro %Φ HΦ
+    iapply Hscancel
+    · imodintro; itrivial
+    inext; iintro -; iexact HΦ
+  (try wp_auto)
   -- the struct's components: `new(sync.RWMutex)`, `time.Now()`, the detector, the channels
   wp_apply time.wp_Now as %t -
   (try wp_auto)
@@ -90,6 +108,14 @@ theorem newRaftNode.wp_proof
   · ipureintro; word
   (try wp_auto)
   wp_apply chan.wp_make1 (V := toApply) as %apc %γap ⟨#Hapc, %Hapcap, Hapo⟩
+  (try wp_auto)
+  -- (pr-nocrash etcd#22223) the asynchronous storage writes' channels (unused on the `Ready` path)
+  wp_apply chan.wp_make2 (V := asyncAppendWork) _ as %apdc %γapd ⟨#Hapdc, -, -⟩
+  · ipureintro; word
+  (try wp_auto)
+  wp_apply chan.wp_make1 (V := Unit) as %asc %γas ⟨#Hasc, -, -⟩
+  (try wp_auto)
+  wp_apply chan.wp_make1 (V := Unit) as %addc %γadd ⟨#Haddc, -, -⟩
   (try wp_auto)
   wp_apply chan.wp_make1 (V := Unit) as %stc %γst ⟨#Hstc, %Hstcap, Hsto⟩
   (try wp_auto)
@@ -141,10 +167,10 @@ theorem newRaftNode.wp_proof
   isplitr
   · ipureintro; simp
   iunfold rnBuilt
-  iexists ⟨cv.lg', «$v1_ptr», t, cv, msc, apc, rsc, tk, td, stc, dnc⟩
+  iexists ⟨cv.lg', «$v1_ptr», t, cv, msc, apc, apdc, asc, addc, interface.ok sctx, scancel, rsc, tk, td, stc, dnc⟩
   simp only [named]
-  isplitl [lgR tickMuR latestTickTsR raftNodeConfigR msgSnapCR applycR readStateCR tickerR tdR
-    stoppedR doneR]
+  isplitl [lgR tickMuR latestTickTsR raftNodeConfigR msgSnapCR applycR appendcR asyncStopcR
+    asyncAppendDonecR storageResponseCtxR cancelStorageResponsesR readStateCR tickerR tdR stoppedR doneR]
   · iapply typedPointsto_combine _ _ _ Hr0nn
     simp only [TypedPointsto.typedPointstoDef, named]
     iframe
@@ -153,7 +179,7 @@ theorem newRaftNode.wp_proof
   · ipureintro; simp
   iunfold rnParts
   simp only [named]
-  iframe Htki Htdi HdcU Hlgz
+  iframe Htki Htdi HdcU Hlgz Hcan
   isplitr
   · iunfold isRNMsgSnapC; iexists γms
     have hsm : rnSnapMsg (GF := GF) ⟨node, id, nl, pre, ms, γs, γsp, cum, γd, key, wal, ss, sc, a0, t0, commit0, snap0⟩ =

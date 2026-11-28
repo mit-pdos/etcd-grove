@@ -52,6 +52,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.replayTerms__termAt
 public import Perennial.Ghost.MonoList
 public import Perennial.Proof.ThreadPool
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NotifyC2
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.OnceChan
 public import Proof.go_etcd_io.raft.v3.MemstorageApi
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.WalApi
 
@@ -75,8 +76,16 @@ variable [GooseExts]
 -- stage R7b, the file importing raft's node layer).
 
 instance toApply_countable : Pos.Countable toApply :=
-  countableOfLeftInverse (fun a : toApply => (a.entries', a.snapshot', a.notifyc', a.raftAdvancedC', a.raftTerm', a.replayTerms'))
-    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2⟩) (fun _ => rfl)
+  countableOfLeftInverse (fun a : toApply => (a.entries', a.snapshot', a.snapshotPersistedC',
+      a.raftStorageReadyC', a.waitForStorageBeforeApply', a.applyCompletedC', a.raftAdvancedC',
+      a.raftTerm', a.replayTerms', a.onApplyCompleted'))
+    (fun p => ⟨p.1, p.2.1, p.2.2.1, p.2.2.2.1, p.2.2.2.2.1, p.2.2.2.2.2.1, p.2.2.2.2.2.2.1,
+      p.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.1, p.2.2.2.2.2.2.2.2.2⟩) (fun _ => rfl)
+
+/-- (pr-nocrash etcd#22223) `appendc`'s element (the asynchronous storage writes' work). -/
+instance asyncAppendWork_countable : Pos.Countable asyncAppendWork :=
+  countableOfLeftInverse (fun a : asyncAppendWork => (a.message', a.barrierC'))
+    (fun p => ⟨p.1, p.2⟩) (fun _ => rfl)
 
 -- `ReadState`'s instance (`readState_countable`): `InvRequest.lean` (2026-10-13, the read loop).
 
@@ -1912,6 +1921,15 @@ instance rnStopBag_persistent (E : RNEnv GF) (γ : RNNames GF) (c : Loc) :
     Persistent (rnStopBag E γ c) := by
   unfold rnStopBag; infer_instance
 
+/-- (pr-nocrash etcd#22223, 2026-11-28) **`cancelStorageResponses`** (persistent): the cancel function
+`context.WithCancel(context.Background())` returned, callable any number of times, needing nothing
+(`context.wp_WithCancel_Background` at the done proposition `True`). -/
+def rnCancelOk (f : GoFunc) : IProp GF :=
+  iprop(□ ∀ Φ : val → IProp GF, ▷ Φ #() -∗ WP (App (Val #f) (Val #())) {{ Φ }})
+
+instance rnCancelOk_persistent (f : GoFunc) : Persistent (rnCancelOk (GF := GF) f) := by
+  unfold rnCancelOk; infer_instance
+
 /-- `raftAdvancedC` (D19i part 1, 2026-10-18: the fork closes it after every `Advance`, and
 `applyAll` waits for it before snapshotting or compacting): a broadcast channel, never sent on,
 closed once (`make(chan struct{}, 1)`: a `stopChan`), its close carrying `P` (the node's applied
@@ -2150,6 +2168,29 @@ instance rnReplayJob_persistent (γ : RNNames GF) (terms : GoSlice) (rt : w64) (
     Persistent (rnReplayJob γ terms rt n) := by
   unfold rnReplayJob; infer_instance
 
+/-- (pr-nocrash etcd#22223, 2026-11-28) **What finishing a batch takes** (`toApply.notifyApplyCompleted`,
+which `applyAll` calls once the batch is applied and raft's storage work is done): with no
+`onApplyCompleted` hook (the `Ready` path's batches), the right to close `applyCompletedC` once
+with `R` (`OnceChan.lean`: the raft loop takes `R` back on a conf-change batch). -/
+def taDoneOk (f : GoFunc) (c : GoChan) (R : IProp GF) : IProp GF :=
+  iprop(⌜f = func.nil ∧ c ≠ chan.nil⌝ ∗ ∃ (γc : ChanNames) (γt : GName), onceCloser c γc γt R)
+
+/-- (pr-nocrash etcd#22223) **An entries batch's channels**, the `Ready` path's (until the PR one
+`notifyc`, `NotifyC.lean`): the apply thread does not wait for raft's storage before applying
+(`waitForStorageBeforeApply` false), `raftStorageReadyC` is closed once that storage work is done
+(it tells nothing), and finishing the batch deposits `R` (`taDoneOk`). -/
+def taChansN (ap : toApply) (R : IProp GF) : IProp GF :=
+  iprop(⌜ap.waitForStorageBeforeApply' = false⌝ ∗
+    (∃ γc : ChanNames, ownBroadcastChan ap.raftStorageReadyC' γc iprop(True) .Unknown) ∗
+    taDoneOk ap.onApplyCompleted' ap.applyCompletedC' R)
+
+/-- (pr-nocrash etcd#22223) **A snapshot batch's channels**, the `Ready` path's (until the PR the
+two-receive `notifyc`, `NotifyC2.lean`): `snapshotPersistedC` closed once the snapshot is durable,
+telling `S1`, and the entries batch's channels with nothing deposited. -/
+def taChansS (ap : toApply) (S1 : IProp GF) : IProp GF :=
+  iprop((∃ γc : ChanNames, ownBroadcastChan ap.snapshotPersistedC' γc S1 .Unknown) ∗
+    taChansN ap iprop(True))
+
 /-- The `i`th payload on `applyc` with committed entries: the log `F` forwarded before it (`cum[i]`)
 and the batch `ce` it extends it with (`cum[i + 1] = F ++ ce`, committed), no snapshot, and its two
 channels; and (2026-10-14, unit C2a) the committed index at least the batch's last index
@@ -2159,8 +2200,9 @@ def rnApN (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp GF :
   iprop(∃ (F ce : List EntryModel) (ceL : List Loc),
     monoListIdxOwn γ.cum i.toNat F ∗ monoListIdxOwn γ.cum (i.toNat + 1) (F ++ ce) ∗
     ap.entries' ↦*□ ceL ∗ entriesAt ceL ce ∗ □ E.C (F ++ ce) ∗ ⌜ap.snapshot' = null⌝ ∗
-    -- (D43 M3, 2026-10-25) `notifyc`, with the receive's right: the receive deposits `rnApR`
-    (∃ γnc : NotifyNames, isNotify γnc ap.notifyc' (rnApR γ F ce) ∗ notifyRcv γnc) ∗
+    -- (D43 M3, 2026-10-25; pr-nocrash etcd#22223: the three channels) finishing the batch
+    -- deposits `rnApR`
+    taChansN ap (rnApR γ F ce) ∗
     -- (D43 M3) a batch the driver's view goes with (`rnHands`): the view after `F`
     rnApGive γ F ce ∗
     -- (D19i part 1) closed once `Advance` returned: (2026-10-30, the repair) the node's applied
@@ -2216,9 +2258,8 @@ def rnApSnap (E : RNEnv GF) (γ : RNNames GF) (i : Int) (ap : toApply) : IProp G
     -- `applyAll`'s): the two-receive notify (`NotifyC2.lean`; 2026-10-31, #3); (sweep repairs 1,
     -- W2) the first send after the snapshot's `SaveSnap` (raft.go:257), with the WAL's records
     -- starting at or above the snapshot's index (what `applySnapshot`'s `Release` takes)
-    (∃ γnc : NotifyNames, isNotify2 γnc ap.notifyc'
-      iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗ ⌜m.Index' = sv.Metadata'.Index'⌝)
-      iprop(True) ∗ notifyRcvN γnc 0) ∗
+    -- (pr-nocrash etcd#22223) `snapshotPersistedC`'s close tells it
+    taChansS ap iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗ ⌜m.Index' = sv.Metadata'.Index'⌝) ∗
     -- closed once `Advance` returned: the node's applied index at the snapshot
     rnAdvChan ap.raftAdvancedC' iprop(nodeAppliedLb γ.node.cl γ.key (γ.pre ++ A').length ∗ nodeCommitLb γ.node.cl γ.key (γ.pre ++ A').length ∗
       -- the snapshot's dummy entry frozen, everything below compacted (`ApplySnapshot`'s)

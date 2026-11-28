@@ -257,7 +257,9 @@ def rnParts (E : RNEnv GF) (γ : RNNames GF) (rv : raftNode) : IProp GF :=
     "#Htdi" ∷ isRNTimeoutDetector rv.td' ∗
     "#Hstci" ∷ rnStopBag E γ rv.stopped' ∗
     "#Hdnci" ∷ ownBroadcastChan rv.done' γ.done
-      (rnDoneEsc γ) .Unknown)
+      (rnDoneEsc γ) .Unknown ∗
+    -- (pr-nocrash etcd#22223) the storage responses' context's cancel function
+    "#Hcan" ∷ rnCancelOk rv.cancelStorageResponses')
 
 instance rnParts_persistent (E : RNEnv GF) (γ : RNNames GF) (rv : raftNode) :
     Persistent (rnParts E γ rv) := by

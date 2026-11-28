@@ -172,7 +172,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     (hany : E.authMode ≠ .any) (hauthI : snapAuthImgM E.authMode γr d.P D A A')
     -- (2026-11-01, J8a-1, item 8) the payload's two-receive `notifyc` (`rnApSnap`'s), before its
     -- first receive (until then a unit bag)
-    (γnc : NotifyNames)
+    (γnc : ChanNames)
     -- (wal-link L3, 2026-11-19) the raft node's names and the apply thread's share of the WAL (`Release`'s)
     (γw : RNNames GF) (q : Qp)
     -- (auth-lease S4 item 7b F4) outside the cluster's no-snapshot mode (`applyAll`'s payload's): the walk
@@ -184,11 +184,10 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        -- (sweep repairs 1, W2) the first receive's payload: the storage's WAL records at or
        -- above the snapshot's index (what `Release` takes)
        -- (wal-link L3, 2026-11-19: until then `walBaseLb (storage.walOf st) i`) the snapshot's WAL record
-       taNotifycAddr ap ↦□ nc ∗ isNotify2 γnc nc
+       taSnapshotPersistedCAddr ap ↦□ nc ∗ ownBroadcastChan nc γnc
          iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γw.wal.h j m ∗
-           ⌜m.Index' = sv.Metadata'.Index'⌝) iprop(True) ∗
+           ⌜m.Index' = sv.Metadata'.Index'⌝) .Unknown ∗
        rnWalTokA γw (srvRAddr s) q ∗
-       notifyRcvN γnc 0 ∗
        epAppliedIAddr ep ↦ ai ∗ epAppliedTAddr ep ↦ at0 ∗ epDiskSnapAddr ep ↦ dsi ∗
        srvLgReader s ∗ srvBemuReaderAt s E.γbe ∗
        -- the apply thread's token, given back
@@ -272,7 +271,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
         (Val #ap))
     {{ RET #(); srvSnapAppliedM E.authOn s ep sv γ ci E ρ γr d A' ss (config.backendPathOf cfg.DataDir') γt γn t c rs idm lp al ast cl ∗
-      notifyRcvN γnc 1 ∗ threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q }}
+      threadTok ∗ epReplayConfAddr ep ↦ (null : Loc) ∗ rnWalTokA γw (srvRAddr s) q }}
 
 /-- **`applySnapshot`'s spec** (J8b, 2026-11-01): both cases, the empty snapshot (`specEmpty`) and a
 non-empty one in the server's auth mode (`specSnapM`; until 2026-11-03 the mode-off `specSnap`), for

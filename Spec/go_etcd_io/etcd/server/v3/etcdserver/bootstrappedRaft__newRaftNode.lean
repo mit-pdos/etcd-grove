@@ -128,7 +128,7 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
         -- (restart S3 items 5-6) its `cum` at the boot's start log `bt.P` (`[]` fresh)
         terms ↦*□ bt.seedRuns ∗ rnBuilt E γw r
           (raftNodeConfig.mk terms bv.lg' f (interface.mkOk (go.GoType.PointerType node.ty) #n.loc)
-            bv.storage' st bv.heartbeat' GoInterface.nil) bt.P ∗
+            cv.ID' cv.AsyncStorageWrites' bv.storage' st bv.heartbeat' GoInterface.nil) bt.P ∗
         -- the receiver and (2026-11-05: until then kept, as the node API's `StartNode` did until
         -- it gave it back) the peers' slice
         b ↦{dq} bv ∗ bv.peers' ↦*{dq} pv ∗
