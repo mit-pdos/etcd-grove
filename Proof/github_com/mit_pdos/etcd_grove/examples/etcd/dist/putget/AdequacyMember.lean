@@ -64,7 +64,7 @@ attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp et
 server metrics' IDs, in `regQs`' order; computed with xxhash64, checked by the kernel in `putget_regQsOk`;
 prom-registry, 2026-11-23). -/
 def putgetRegKeys : List w64 :=
-  [0x12ecdedc778f3f77, 0x6ac118629bed5903, 0x4aa04489ac2b734b, 0x4ab58b8498228b63,
+  [0x12ecdedc778f3f77, 0x2549e137cbbc03e1, 0x6ac118629bed5903, 0x4aa04489ac2b734b, 0x4ab58b8498228b63,
    0x31b044d75943f6dd, 0x5a080044ea5fdf1a, 0x958bb1c4f0e3d61, 0xd537c2a29197bfe6,
    0x38df0bda13eced78, 0xc5eca1b74fabe814, 0x714bc8e301bc1919, 0x7c09ff7fdc8bd9e2,
    0xca706d4e58b535eb, 0x7eaca73262315545, 0xcfa3e07e6efd0dda, 0x94a3ca5582a08ac8,
