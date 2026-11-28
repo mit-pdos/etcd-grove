@@ -9888,3 +9888,6 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** `RunStore.wp_proof` (K8-47, reading the call site; not yet in Lean).
 - **Proposed change.** Post adds `0 ≤ sint.Z mode ∧ sint.Z mode ≤ 2` (the loop's invariant `mode ≤ Full`); for the
   coordinator's decision before Lean.
+- **Decision** (coordinator etcd-grove-03, K8-48): **approved**; an internal spec (K9's), strengthened in place: the
+  post gives `0 ≤ sint.Z mode ∧ sint.Z mode ≤ 2` in every case, the `Illegal` case under it. `CheckShared.wp_proof`
+  re-proved (the loop invariant's `Hm`).
