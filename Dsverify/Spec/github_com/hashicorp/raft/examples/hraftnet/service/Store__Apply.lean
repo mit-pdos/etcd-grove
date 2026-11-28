@@ -24,7 +24,7 @@ open github_com.hashicorp.raft.examples.hraftnet.service github_com.hashicorp.ra
   github_com.hashicorp.raft.proto github_com.hashicorp.raft.gprot
 
 /-- `s.Apply(l)`, the committed command `e` at index `k` (the next command after `k0`, the entries in
-between no commands), applied by server `i`'s FSM goroutine: no panic; the register moves past `k`
+between no commands), applied by server `i`'s FSM goroutine: no panic; the list moves past `k`
 (and the frontier, if it was at `k0`), and the response means `respP`. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.service.Store.Apply.spec : Prop :=
   ∀ (γ : GNames) (fc : FCtx GF) (alb : GName) (i : SID) (s l : Loc) (k0 k : Nat) (e : Entry),

@@ -7,16 +7,32 @@ notes/dsv-hraft.md): twelve machines, none of which crashes, deployed at `hraftK
   the servers; runs an admin goroutine that forever asks a random server for a random membership
   change of a random server (AddVoter, AddNonvoter, DemoteVoter, RemoveServer), a leadership
   transfer (to any server, or to the one raft picks) or a snapshot; then `remote.Check` of five
-  clients' operations, a number drawn at random from 1 to `MaxOps` (`2 ^ 20`) each, against the
-  register with pending writes (porcupine over `kit.go`'s `Model()`, run to completion);
-* five client machines, each `remote.ServeClient`: an operation is a write through the log
-  (`Raft.Apply`) or a read through the log, after a `Barrier`, or with `VerifyLeader` after a
-  barrier of the server's term, each tried at the servers in turn;
+  clients' operations, a number drawn at random from 1 to `MaxOps` (`2 ^ 20`) each, against a
+  list of appends with pending appends (porcupine over `kit.go`'s `Model()`, run to completion;
+  below);
+* five client machines, each `remote.ServeClient`: an operation is an append of a fresh element
+  through the log (`Raft.Apply`), or a read of the whole list through the log, after a `Barrier`,
+  or with `VerifyLeader` after a barrier of the server's term, each tried at the servers in turn;
 * six server machines, each hashicorp/raft (`NewRaft`, bootstrapped with servers 1..n0 as voters,
   the others empty) over the kit's net/rpc transport (`examples/hraftnet/rpctransport`: heartbeats
   on the fast path, pipelined replication, snapshots sent in the request), in-memory log and
-  stable stores and the snapshot store `examples/snapstore`, with a one-register state machine and
-  an API service (`examples/hraftnet/service`), all on one net/rpc server.
+  stable stores and the snapshot store `examples/snapstore`, with a state machine that keeps the
+  list of the elements appended (its snapshots carry the list) and an API service
+  (`examples/hraftnet/service`), all on one net/rpc server.
+
+**What porcupine is asked to accept.** Each append's element is fresh: 8 bytes, the client in the
+top byte and the client's count of its appends below (`newGen`), so no two appends carry the same
+element. A read's answer is the state machine's list, every element in the order applied. The
+model (`Model()`) accepts a history only if its operations can be put in one order, consistent
+with real time (an operation that returned before another was called comes first), in which every
+append of known outcome adds its element once, at the end of the list, and every read returns
+exactly the list built so far; an append whose outcome is unknown (its answer was lost or it
+failed after it may have been appended) may add its element once, at any point after its call, or
+never. So a read that shows an element twice (a command applied twice) is rejected, and so is
+any history in which an append is lost, or reordered, or a read is stale, beyond what such an order
+explains. Every read within the workload's bound can be checked:
+`remote`'s frames hold up to `2 ^ 26` bytes, and the longest list, `5 * 2 ^ 20` elements, is
+`40` MiB; a read that gets no answer is unknown and constrains nothing.
 
 In every execution of fewer than `hraftStepBound` (`2 ^ 62`) steps along which every machine keeps
 fewer than `hraftThreadBound` (`2 ^ 28`) live threads, no thread of any machine is stuck and none
@@ -40,7 +56,7 @@ kit (`Dsverify/Code/github_com/hashicorp/`), the net/rpc model and its codec gen
 `examples/hraftnet/rpc.toml` (`models/net/rpc/rpcgen.py`), Net's interim axioms; the axioms the
 proof rests on are listed in `etc/tcb-collections/dsv-hraft.txt`.
 
-## `hraft_robust`: servers that crash and restart (stated 2026-11-28, R0; no proof yet)
+## `hraft_robust`: servers that crash and restart (stated 2026-11-28, R0; proved 2026-11-28, R6/R7)
 
 **What it says.** The same deployment, but the six server machines may crash at any step and
 restart with their program: each runs `cmd/rserver<id>` (`rserver.ServerR(id, "/var/lib/hraft")`),

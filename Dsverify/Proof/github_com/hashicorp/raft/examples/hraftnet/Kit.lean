@@ -59,9 +59,11 @@ instance HIn.countable : Pos.Countable HIn :=
 /-- An output's fields (not unknown): found, value. -/
 abbrev OutF := Bool × GoString
 
-/-- The bound on an output's value (a read's list): `2 ^ 62` bytes, which `EncOut`'s 8-byte length and
-Go's `int`s hold. The list stays within it: at most `8 * 2 ^ 56` puts of 8 bytes (`KitQ.lean`). -/
-abbrev outBound : Nat := 2 ^ 62
+/-- The bound on an output's value (a read's list): `2 ^ 63 - 16` bytes, the largest multiple of 8
+whose `EncOut` (2 flags, an 8-byte length) fits an `int`. The list at a server stays within it (at
+most `8 * 2 ^ 56` puts of 8 bytes, `KitQ.lean`), and so does every configuration porcupine's model
+reaches (at most one put per step, fewer than `2 ^ 60 - 1` steps: `ModelSet.lean`). -/
+abbrev outBound : Nat := 2 ^ 63 - 16
 
 /-- The kit's outputs: a value of at most `outBound` bytes. -/
 abbrev HOut := {o : OutF // o.2.length ≤ outBound}
