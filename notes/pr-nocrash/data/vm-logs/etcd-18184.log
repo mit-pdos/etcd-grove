@@ -1,0 +1,1 @@
+2026-11-27T23:33:23Z etcd-18184: no VM runs (outcome pr-bug decided by Go tests in the fork worktree; the proof's treeIndex lock invariant has no counterpart in the PR's lock-free index)

@@ -1,0 +1,4 @@
+2026-11-28T05:08:31Z full lake build #1: 1544s, vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build > /tmp/zp3-pr21684-build1.log 2>&1; rc=$?; grep -E "^error|error:" /tmp/zp3-pr21684-build1.log | head -40; tail -5 /tmp/zp3-pr21684-build1.log; echo EXIT=$rc
+EXIT=0
+2026-11-28T05:15:49Z final check (lake build + tcb-report --check + spec diff): 418s, BUILD_EXIT=0 TCB_EXIT=0 
+2026-11-28T05:17:06Z VM cleanup of .lake/build: 28s, exit 0

@@ -1,0 +1,15 @@
+# etcd-21968 VM log (start 2026-11-27T20:19:39Z)
+2026-11-27T20:27:58Z build1 mvcc ApiResults+ApiCompactChanResults: 133s EXIT=1
+2026-11-27T20:36:19Z build2 mvcc+apply Compaction+DispatchLemmas+mvccfull runner__compact: 328s EXIT=1
+2026-11-27T20:37:11Z lean-check CmpCbDefs: 26s EXIT=
+EXIT=1
+2026-11-27T20:38:57Z lean-check lc2 (Proof/go_etcd_io/etcd/server/v3/storage/mvcc/LockArm.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/CmpCbDefs.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/CmpSteps.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/store__updateCompactRev.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/store__compactLockfree.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/store__Compact.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/CmpCb.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/CompactChan.lean): 71s EXIT=
+2026-11-27T20:40:06Z lean-check lc3 (Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/CmpCbDefs.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/store__compactLockfree.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/store__Compact.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/CmpCb.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/CompactChan.lean): 53s EXIT=
+2026-11-27T20:40:38Z lean-check lc4 (Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/CmpCbDefs.lean): 20s EXIT=
+2026-11-27T20:41:08Z lean-check lc5 (Proof/go_etcd_io/etcd/server/v3/storage/mvcc/store__compactLockfree.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/store__Compact.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/CmpCb.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Api/CompactChan.lean): 25s EXIT=
+2026-11-27T20:41:38Z lean-check lc6 (Proof/go_etcd_io/etcd/server/v3/storage/mvcc/store__compactLockfree.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/applierV3backend__Compaction.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/DispatchLemmas.lean): 22s EXIT=
+2026-11-27T20:43:49Z lean-check lc7 (Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/runner__compact.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/apply/applierV3backend__Compaction.lean): 69s EXIT=
+2026-11-27T21:05:21Z build3 full lake build: 1229s EXIT=0
+2026-11-27T21:13:06Z final check (lake build + tcb-report etcd-dist --check + git diff): 433s BUILD_EXIT= TCB_EXIT= GITDIFF_EXIT= BUILD_EXIT=0 TCB_EXIT=0 GITDIFF_EXIT=0 
+# (correction: lean-check EXIT values, from their outputs: CmpCbDefs 1, lc2 1, lc3 1, lc4 0, lc5 1, lc6 1, lc7 0)
+2026-11-27T21:14:15Z cleanup VM build dir: EXIT=0

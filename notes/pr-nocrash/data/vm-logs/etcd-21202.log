@@ -1,0 +1,7 @@
+2026-11-27T23:25:17Z build kvHasher proofs: 80s exit=1
+2026-11-27T23:25:49Z lean-check kvHasher proofs: 19s exit=1
+2026-11-27T23:26:21Z lean-check kvHasher proofs: 15s exit=1
+2026-11-27T23:26:57Z lean-check -a kvHasher proofs: 26s exit=0
+2026-11-28T07:34:50Z [followup] full lake build + tcb check (stale gen-init outputs): 138s exit=1
+2026-11-28T07:46:17Z [followup] full lake build + tcb-report etcd-dist --check (after gen-init): 680s exit=0 (build 0, tcb 0)
+2026-11-28T07:46:57Z [followup] cleanup rm .lake/build (not a build)

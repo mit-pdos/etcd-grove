@@ -1,0 +1,4 @@
+2026-11-27T19:07:04Z build1: lake build of streamReader__decodeLoop + streamWriter__run modules (with retranslated rafthttp) 263s wall, EXIT=0
+2026-11-27T19:27:30Z final: full lake build + tcb-report --collection etcd-dist --check + spec diff, 1198s wall, BUILD_EXIT=0 TCB_EXIT=0 
+2026-11-27T19:27:48Z cleanup: rm VM .lake/build, 7s
+2026-11-27T19:28:20Z cleanup attempt: refused by vm-build (46G free < 60G floor, exit 3); VM .lake/build of this worktree NOT removed

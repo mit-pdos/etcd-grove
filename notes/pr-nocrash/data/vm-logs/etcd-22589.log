@@ -1,0 +1,2 @@
+2026-11-28T03:32:47Z final check (full lake build + tcb --check + spec diff): 366s exit=0
+2026-11-28T03:34:14Z cleanup (rm VM .lake/build): 22s exit=0

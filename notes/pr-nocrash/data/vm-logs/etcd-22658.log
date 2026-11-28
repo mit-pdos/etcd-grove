@@ -1,0 +1,10 @@
+2026-11-27T17:55:08Z run1: build deps + lean-check Client__SetEndpoints: 7s exit=3
+2026-11-27T17:55:29Z run1: VM disk low, retry
+2026-11-27T17:57:36Z run1: VM disk low, retry
+2026-11-27T17:59:42Z run1: VM disk low, retry
+2026-11-27T18:01:48Z run1: VM disk low, retry
+2026-11-27T18:06:15Z run1: build deps + lean-check Client__SetEndpoints: 147s exit=1
+2026-11-27T18:06:46Z run2: lean-check --goal 50: 16s exit=1
+2026-11-27T18:07:15Z run3: lean-check -a Client__SetEndpoints: 16s exit=0
+2026-11-27T18:43:47Z run4: final: full lake build + tcb-report etcd-dist --check + statement diff: 2181s exit=0
+2026-11-27T18:44:47Z run5: cleanup VM .lake/build: 26s exit=0

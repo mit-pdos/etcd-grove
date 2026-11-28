@@ -1,0 +1,8 @@
+2026-11-27T18:10:23Z build1: lake build EtcdServer__applySnapshot ApplyAllSnap: 280s EXIT=1
+2026-11-27T18:11:15Z lc1: lean-check --goal 103 SnapApplyWalk: 22s EXIT=0
+2026-11-27T18:12:15Z lc2: lean-check -a SnapApplyWalk: 53s EXIT=0
+2026-11-27T18:13:53Z lc3: lean-check -a SnapApplyWalk: 87s EXIT=0
+2026-11-27T18:15:27Z lc4: lean-check -a SnapApplyWalk: 86s EXIT=0
+2026-11-27T18:24:43Z build2: lake build etcdserver.Link: 549s EXIT=0
+2026-11-27T18:45:46Z final: full lake build + tcb-report --check + spec diff: 1244s EXIT=0
+2026-11-27T18:46:48Z cleanup: rm VM .lake/build: 24s EXIT=0

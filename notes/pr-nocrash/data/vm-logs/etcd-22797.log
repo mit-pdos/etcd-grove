@@ -1,0 +1,2 @@
+2026-11-27T20:29:26Z build1 (7 affected proof modules) 237s rc=0
+2026-11-28T07:32:30Z followup build1 (full lake build + tcb-report --check etcd-dist + gen-interface mvcc + statement diff) 623s rc=0

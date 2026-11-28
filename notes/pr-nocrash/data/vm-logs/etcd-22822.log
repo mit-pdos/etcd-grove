@@ -1,0 +1,5 @@
+2026-11-28T00:34:32Z vm1: scoped lake build of the 8 changed-function proofs: 106s EXIT=1
+2026-11-28T00:35:16Z vm2: scoped lake build (--keep-going) after toApply countable field fix: 13s EXIT=1
+2026-11-28T00:35:24Z (vm2 was refused by lake: unknown option --keep-going; 13s)
+2026-11-28T00:36:11Z vm3: scoped lake build after toApply countable field fix: 47s EXIT=1
+2026-11-28T00:36:52Z vm4: cleanup of the worktree's .lake/build on the VM: 14s EXIT=0

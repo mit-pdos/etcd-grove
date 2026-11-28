@@ -1,0 +1,3 @@
+2026-11-28T03:02:16Z vm1: gen-init --check + full lake build + tcb check; 590s; GENINIT=0, then local timeout 590 killed the client mid-build (no result)
+2026-11-28T03:26:55Z vm2: final check of record: full lake build (BUILD=0, 29729 jobs) + tcb --check etcd-dist (TCB=0: 142 axioms, 0 sorries) + spec/TopLevelDefs diff vs c123838fbc (empty); 1448s; EXIT=0
+2026-11-28T03:27:38Z vm3: cleanup rm .lake/build on VM; 36s; EXIT=0

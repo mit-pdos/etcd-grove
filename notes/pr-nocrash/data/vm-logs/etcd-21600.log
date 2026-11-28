@@ -1,0 +1,27 @@
+2026-11-27T21:27:41Z start build1: lake build Cache__validateWatch Cache__Watch modules
+2026-11-27T21:29:16Z build1 done wall=95s rc=0
+2026-11-27T21:30:08Z lean-check w1 (--fast Proof/go_etcd_io/etcd/cache/v3/Cache__Watch.lean) wall=42s rc=0 EXIT=
+EXIT=1
+2026-11-27T21:30:38Z lean-check w2 (--fast Proof/go_etcd_io/etcd/cache/v3/Cache__Watch.lean) wall=20s rc=0 EXIT=
+EXIT=1
+2026-11-27T21:31:08Z lean-check g1 (--fast --goal 306 Proof/go_etcd_io/etcd/cache/v3/Cache__Watch.lean) wall=26s rc=0 EXIT=
+EXIT=1
+2026-11-27T21:31:40Z lean-check g1 (--fast --goal 306 Proof/go_etcd_io/etcd/cache/v3/Cache__Watch.lean) wall=20s rc=0 EXIT=
+EXIT=1
+2026-11-27T21:32:13Z lean-check g1 (--fast --goal 306 Proof/go_etcd_io/etcd/cache/v3/Cache__Watch.lean) wall=26s rc=0 EXIT=
+EXIT=1
+2026-11-27T21:32:48Z lean-check w3 (--fast Proof/go_etcd_io/etcd/cache/v3/Cache__Watch.lean) wall=25s rc=0 EXIT=
+EXIT=1
+2026-11-27T21:33:11Z lean-check w4 (--fast Proof/go_etcd_io/etcd/cache/v3/Cache__Watch.lean) wall=17s rc=0 EXIT=
+EXIT=1
+2026-11-27T21:33:44Z lean-check w5 (--fast Proof/go_etcd_io/etcd/cache/v3/Cache__Watch.lean) wall=22s rc=0 EXIT=
+EXIT=0
+2026-11-27T21:34:19Z lean-check w6 (-a Proof/go_etcd_io/etcd/cache/v3/Cache__Watch.lean) wall=31s rc=0 EXIT=
+EXIT=0
+2026-11-27T21:45:50Z build2 (cache Results, cachekv Results, dist CacheLinked) wall=680s rc=0
+2026-11-27T22:03:45Z full1 (lake build + tcb --check) wall=1054s rc=0
+2026-11-27T22:13:39Z full2 (lake build + tcb --check) wall=571s rc=0
+2026-11-27T22:29:33Z tcb update + all collections check wall=936s rc=0
+2026-11-27T22:39:28Z final check of record (lake build, tcb checks, statement diff) wall=517s rc=0
+2026-11-27T22:40:19Z cleanup: removed the VM copy's .lake/build rc=0
+2026-11-27T22:40:29Z cleanup NOT run on the VM: vm-build refused (41G free on /mnt/rocq, below its 60G floor); the local worktree is removed, so vm-build's orphan-mirror sweep (below 150G free, idle 20 min) removes the VM copy

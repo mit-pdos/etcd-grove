@@ -1,0 +1,2 @@
+2026-11-27T19:16Z final check of record (full lake build; tcb-report --collection etcd-dist --check; git diff stat of statement): 413 s wall; BUILD_EXIT=0, TCB_EXIT=0 (142 axioms, 0 sorries, 56 opaques, matches), statement diff empty
+2026-11-27T19:23:56Z VM cleanup (rm .lake/build): 21 s, exit 0

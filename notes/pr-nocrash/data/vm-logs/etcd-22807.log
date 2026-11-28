@@ -1,0 +1,22 @@
+2026-11-28T06:12:14Z build1: full lake build, 640s, vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build > /tmp/zp3-pr22807-build1.log 2>&1; echo EXIT=$?; grep -E "^error|✖" /tmp/zp3-pr22807-build1.log | head -30; tail -3 /tmp/zp3-pr22807-build1.log
+EXIT=0
+2026-11-28T06:12:30Z build1 (correction of line above): full lake build, 640s wall, EXIT=0 (29729 jobs, green with only retranslation + gen-init regeneration)
+2026-11-28T06:16:07Z final: full lake build + tcb-report --check + statement diff, 210s wall, BUILD_EXIT= TCB_EXIT= BUILD_EXIT=0 TCB_EXIT=1 
+2026-11-28T06:22:27Z build2: full lake build (x509 types-only) + tcb --check, 94s wall, BUILD_EXIT= TCB_EXIT= BUILD_EXIT=1 TCB_EXIT=1 
+2026-11-28T06:39:30Z build3: full lake build (apply/Base imports x509 PkgInit) + tcb --check, 983s wall, BUILD_EXIT=0 TCB_EXIT=1 
+2026-11-28T06:41:54Z lc1: build x509 deps + lean-check x509 Init --goal, 21s wall, LC_EXIT=
+LC_EXIT=1
+2026-11-28T06:42:24Z lc2: lean-check x509 Init --goal, 15s wall, LC_EXIT=
+LC_EXIT=1
+2026-11-28T06:43:39Z lc3: lean-check Proof/crypto/x509/Init.lean, 15s wall, LC_EXIT=
+LC_EXIT=1
+2026-11-28T06:44:03Z lc4: lean-check Proof/crypto/x509/Init.lean, 15s wall, LC_EXIT=
+LC_EXIT=1
+2026-11-28T06:44:25Z lc5: lean-check Proof/crypto/x509/Init.lean, 14s wall, LC_EXIT=
+LC_EXIT=1
+2026-11-28T06:44:48Z lc6: lean-check Proof/crypto/x509/Init.lean, 14s wall, LC_EXIT=
+LC_EXIT=0
+2026-11-28T06:45:17Z lc7: lean-check -a Proof/crypto/x509/Init.lean, 15s wall, LC_EXIT=
+LC_EXIT=0
+2026-11-28T07:09:19Z final: full lake build + tcb-report --check + statement diff, 1386s wall, BUILD_EXIT=0 TCB_EXIT=0 
+2026-11-28T07:10:43Z cleanup: rm VM .lake/build, 22s wall

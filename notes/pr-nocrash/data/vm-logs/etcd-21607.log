@@ -1,0 +1,8 @@
+2026-11-28T05:28:44Z start session; fork conflicts 0
+2026-11-28T05:30:12Z b1 targeted build (transport InitLinked, newServerMode, NewTimeoutTransport): 88s; vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build Proof.go_etcd_io.etcd.client.pkg.v3.transport.InitLinked Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.newServerMode Spec.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport > /tmp/zp3-pr21607-b1.log 2>&1; echo EXIT=$?; tail -40 /tmp/zp3-pr21607-b1.log
+EXIT=1
+2026-11-28T05:33:31Z b2 targeted build (+MainLogger): 178s; vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build Proof.go_etcd_io.etcd.client.pkg.v3.transport.InitLinked Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.newServerMode Spec.go_etcd_io.etcd.client.pkg.v3.transport.NewTimeoutTransport Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.MainLogger > /tmp/zp3-pr21607-b2.log 2>&1; echo EXIT=$?; grep -A12 "^error\|✖" /tmp/zp3-pr21607-b2.log | head -80
+EXIT=0
+2026-11-28T05:55:22Z final check (full lake build + tcb --check + statement diff): 1282s; BUILD_EXIT=1 TCB_EXIT=0 
+2026-11-28T06:06:52Z final check 2 (full lake build + tcb --check + statement diff): 672s; BUILD_EXIT=0 TCB_EXIT=0 
+2026-11-28T06:08:08Z cleanup VM .lake/build: 38s

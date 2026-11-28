@@ -1,0 +1,16 @@
+2026-11-28T05:31:05Z start 2026-11-28T05:17:24Z; fork: 0 conflicts; Perennial change ctxchain-withoutcancel 56cc036b6 (VM_PACKAGES=/shared/etcd-grove-pkgs/zp3-pr22959)
+2026-11-28T05:31:32Z VM run 1: lake build CtxValue + WithoutCancel + WithCancelWithoutCancel: 27s EXIT=
+EXIT=1
+2026-11-28T05:32:15Z VM run 2: lake build CtxValue (error text): 17s EXIT=
+EXIT=1
+2026-11-28T05:32:56Z VM run 3: lake build CtxValue + new context proofs: 27s EXIT=
+EXIT=1
+2026-11-28T05:33:27Z VM run 4: lean-check WithoutCancel, WithCancelWithoutCancel: 15s EXIT=
+EXIT=1
+2026-11-28T05:35:28Z VM run 5: lake build Perennial context Results/Link + new context proofs: 36s EXIT=
+EXIT=1
+2026-11-28T05:48:02Z VM run 6: lake build context Link, new context proofs, client Link, SpecPlan newWatcherGRPCStream: 737s EXIT=
+EXIT=0
+2026-11-28T05:48:32Z (unlogged earlier: one ~10s VM grep of a vanished /tmp log, no build)
+2026-11-28T06:13:51Z VM run 7 (final check of record): full lake build + tcb-report etcd-dist --check + statement diff: 1512s BUILD_EXIT= TCB_EXIT= BUILD_EXIT=0 TCB_EXIT=0 
+2026-11-28T06:15:08Z VM cleanup: rm .lake/build: 22s

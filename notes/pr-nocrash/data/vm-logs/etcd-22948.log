@@ -1,0 +1,3 @@
+2026-11-27T17:19:15Z build Proof.traceutil.Trace__StepWithFunction: 45s EXIT=0
+2026-11-27T17:51:18Z final: full lake build + tcb-report etcd-dist --check + spec diff: 1909s EXIT=0
+2026-11-27T17:52:10Z cleanup rm .lake/build on VM EXIT=0

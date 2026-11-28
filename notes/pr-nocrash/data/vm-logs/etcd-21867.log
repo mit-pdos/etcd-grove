@@ -1,0 +1,3 @@
+2026-11-28T02:47:39Z lake build Proof...bootstrappedCluster__Finalize: 234s EXIT=0
+2026-11-28T03:17:57Z final: full lake build + tcb --check + spec diff: 1806s EXIT=0
+2026-11-28T03:19:00Z cleanup VM build dir: 26s EXIT=0

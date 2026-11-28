@@ -1,0 +1,6 @@
+2026-11-27T17:55:11Z b1 lake build kvHasher__WriteKeyValue: 6s refused (VM disk low: 56G free < 60G), not built
+2026-11-27T17:55:33Z full full lake build + tcb check + statement diff: refused (VM disk low), retry
+2026-11-27T17:58:39Z full full lake build + tcb check + statement diff: refused (VM disk low), retry
+2026-11-27T18:01:46Z full full lake build + tcb check + statement diff: refused (VM disk low), retry
+2026-11-27T18:41:20Z full full lake build + tcb check + statement diff: 2194s rc=0 EXIT= EXIT= EXIT=0 EXIT=0 
+2026-11-27T18:42:25Z cleanup rm .lake/build on VM: 23s rc=0

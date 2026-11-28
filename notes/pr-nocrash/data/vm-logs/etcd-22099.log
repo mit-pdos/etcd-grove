@@ -1,0 +1,5 @@
+2026-11-28T02:18:29Z lean-check snapshotSender__post.lean (builds imports incl. retranslated rafthttp): 159s
+2026-11-28T02:18:54Z lean-check --goal 180: 18s
+2026-11-28T02:19:22Z lean-check -a snapshotSender__post: 22s
+2026-11-28T02:48:39Z final: full lake build + tcb-report --check etcd-dist + statement diff: 1749s
+2026-11-28T02:49:49Z cleanup: rm VM .lake/build: 56s

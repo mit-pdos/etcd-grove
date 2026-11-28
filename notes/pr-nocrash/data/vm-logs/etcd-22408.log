@@ -1,0 +1,11 @@
+2026-11-27T20:27:44Z build1 lake build cache Link: wall=107s exit=0
+2026-11-27T20:28:18Z check1 lean-check getWatchLoop newCache: wall=21s exit=0
+2026-11-27T20:28:50Z check2 lean-check getWatchLoop newCache: wall=15s exit=0
+2026-11-27T20:29:19Z check3 lean-check: wall=14s exit=0
+2026-11-27T20:29:53Z check4 lean-check: wall=18s exit=0
+2026-11-27T20:30:16Z check5 lean-check: wall=15s exit=0
+2026-11-27T20:44:10Z build2 lake build cache Results + dist TopLevelRobustness + cache example Results: wall=826s exit=0
+# note: exit= above is vm-build's; inner results: build1 FAIL (getWatchLoop, newCache errors; Cache__get ok), check1-4 errors (getWatchLoop/newCache edit loop), check5 OK (0 errors), build2 OK (lake EXIT=0)
+2026-11-27T21:02:52Z final full lake build + tcb-report --check + statement diff: wall=1078s exit=0
+# final: BUILD_EXIT=0, TCB_EXIT=0 (142 axioms, 0 sorries, matches), statement diff empty
+2026-11-27T21:04:45Z cleanup: removed VM .lake/build

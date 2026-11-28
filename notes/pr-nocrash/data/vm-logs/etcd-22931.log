@@ -1,0 +1,4 @@
+2026-11-27T16:48:16Z lake build storeTxnWrite__put: 139s exit 1
+2026-11-27T16:50:09Z lean-check storeTxnWrite__put: 87s exit 0
+2026-11-27T17:07:33Z final: full lake build + tcb-report --check + statement diff: 1026s exit 0
+2026-11-27T17:09:02Z cleanup: rm VM .lake/build: 19s

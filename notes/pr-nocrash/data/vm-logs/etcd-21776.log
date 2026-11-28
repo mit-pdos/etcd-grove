@@ -1,0 +1,15 @@
+2026-11-27T22:11:28Z build1 backend.Link+features.InitLinked: 162s rc=0
+2026-11-27T22:12:13Z grep b1 log: 28s
+2026-11-27T22:39:36Z full lake build + tcb --check + statement diff: 1636s rc=0
+2026-11-27T22:40:09Z build3 features.NewDefaultServerFeatureGate: 7s
+2026-11-27T22:40:55Z build3 features.NewDefaultServerFeatureGate (try 1): 38s rc=0
+  (the 7s build3 line above: refused by vm-build, VM disk below 60G; nothing ran)
+2026-11-27T22:41:17Z final: full lake build + tcb --check + statement diff (try 1): 7s rc=3
+2026-11-27T22:43:25Z final: full lake build + tcb --check + statement diff (try 2): 8s rc=3
+2026-11-27T22:51:26Z final: full lake build + tcb --check + statement diff (try 3): 362s rc=0
+2026-11-27T22:52:09Z cleanup VM .lake/build: 8s
+  (the 1636s full build's rc=0 is the VM_CMD's last command; the build itself failed, BUILD_EXIT=1, in NewDefaultServerFeatureGate; the 7s/8s 'final' tries and the cleanup were refused by vm-build, VM disk below 60G)
+2026-11-27T22:52:48Z cleanup VM .lake/build (try 1): 8s rc=3
+2026-11-27T22:53:55Z cleanup VM .lake/build (try 2): 7s rc=3
+2026-11-27T22:55:02Z cleanup VM .lake/build (try 3): 7s rc=3
+2026-11-27T22:56:23Z cleanup VM .lake/build (try 4): 21s rc=0

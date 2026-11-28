@@ -1,0 +1,21 @@
+2026-11-27T20:38:23Z lean-check Writer/startStreamWriter/stop/attach: 141s exit=0
+2026-11-27T20:38:48Z lean-check Writer: 16s exit=0
+2026-11-27T20:39:33Z lean-check Writer: 17s exit=0
+2026-11-27T20:40:04Z lean-check Writer: 18s exit=0
+2026-11-27T20:40:30Z lean-check Writer: 17s exit=0
+2026-11-27T20:40:55Z lean-check Writer: 15s exit=0
+2026-11-27T20:41:18Z lean-check Writer: 15s exit=0
+2026-11-27T20:41:41Z lean-check Writer goal: 15s exit=0
+2026-11-27T20:42:04Z lean-check Writer: 15s exit=0
+2026-11-27T20:43:21Z lean-check start/stop/attach/run/send: 71s exit=0
+2026-11-27T20:43:43Z grep log: 14s
+2026-11-27T20:44:06Z lean-check start/stop/attach/run/send: 14s exit=0
+2026-11-27T20:44:42Z lean-check send: 18s exit=0
+2026-11-27T20:46:56Z lean-check send: 103s exit=0
+2026-11-27T20:48:15Z lean-check send: 44s exit=0
+2026-11-27T20:50:48Z lean-check send: 140s exit=0
+2026-11-27T20:51:17Z lean-check start/stop/attach/run: 22s exit=0
+# (note) "exit" above is vm-build's own status; the Lean results: run 1 (141s) Writer failed (swFixed_persistent synth size); Writer runs 2-8 fixing the atomics lemmas (wp_start_folded, pattern), last OK; start/stop/attach/run/send run (71s): peer.send failed (branch order), the others OK; send runs: 3 failures then OK at 20:50:48 (140s); start/stop/attach/run re-check OK (22s).
+2026-11-27T21:16:19Z full lake build + tcb-report --check: 1420s exit=0
+2026-11-27T21:25:46Z final check of record (lake build + tcb --check + statement diff): 524s exit=0
+2026-11-27T21:26:42Z cleanup of the VM's .lake/build: 19s exit=0

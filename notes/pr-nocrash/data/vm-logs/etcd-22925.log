@@ -1,0 +1,3 @@
+2026-11-28T05:04:03Z start session; fork 0f15dd925; 1 conflict (newRaftNode)
+2026-11-28T05:09:14Z VM run 1: lake build InvBoot, wal.Create, bootstrapNewWAL, newRaftNode, bootstrapRaftFromCluster, bootstrapRaft (scoped): 295s wall, EXIT=1 (wal/Create.lean:506 wp_apply fails: Create now calls create; Spec newRaftNode: bootstrappedRaft.peers' gone)
+2026-11-28T05:21:13Z VM run 2: cleanup rm .lake/build

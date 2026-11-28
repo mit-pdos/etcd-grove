@@ -1,0 +1,15 @@
+2026-11-28T04:10:29Z start: run 1 = lake build EtcdServer__PromoteMember (deps)
+2026-11-28T04:14:43Z run 1: lake build EtcdServer__PromoteMember: 254s EXIT=1
+2026-11-28T04:18:03Z lean-check c1 (--fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__PromoteMember.lean): 192s EXIT=1
+2026-11-28T04:18:30Z lean-check c2 (--fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__PromoteMember.lean): 19s EXIT=0
+2026-11-28T04:18:52Z lean-check c3 (--fast -a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__PromoteMember.lean): 18s EXIT=1
+2026-11-28T04:21:04Z lean-check c4 (--fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__PromoteMember.lean): 51s EXIT=1
+2026-11-28T04:21:25Z lean-check c5 (--fast -a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__PromoteMember.lean): 17s EXIT=1
+2026-11-28T04:22:34Z lean-check c6 (--fast -a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__PromoteMember.lean): 46s EXIT=1
+2026-11-28T04:23:05Z lean-check g1 (--fast --goal 377 Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__PromoteMember.lean): 20s EXIT=1
+2026-11-28T04:24:24Z lean-check c7 (--fast -a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__PromoteMember.lean): 40s EXIT=1
+2026-11-28T04:25:33Z lean-check c8 (--fast -a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__PromoteMember.lean): 49s EXIT=1
+2026-11-28T04:26:48Z lean-check c9 (--fast -a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__PromoteMember.lean): 53s EXIT=0
+2026-11-28T04:41:39Z run: full lake build #1: 883s EXIT=0
+2026-11-28T04:51:17Z run: final check of record (full lake build + tcb --check + spec diff): 502s BUILD_EXIT= TCB_EXIT= DIFF_EXIT= BUILD_EXIT=0 TCB_EXIT=0 DIFF_EXIT=0 
+2026-11-28T04:52:49Z cleanup: removed VM .lake/build: 26s

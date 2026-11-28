@@ -1,0 +1,60 @@
+# etcd-22953 VM runs (start 2026-11-28T05:21:39Z)
+2026-11-28T05:33:09Z build1 targeted rafthttp (createSnapBody, send, ServeHTTP, InitLinked, sha256.Init): 71s EXIT=1
+2026-11-28T05:37:30Z build2 targeted rafthttp (+BaseApply import, init fact): 169s EXIT=1
+2026-11-28T05:49:54Z build3 new digest/trailer modules: 22s EXIT=1
+2026-11-28T05:50:26Z build4 new digest/trailer modules: 20s EXIT=1
+2026-11-28T05:50:54Z build5 new digest/trailer modules: 22s EXIT=1
+2026-11-28T05:51:39Z build6 new digest/trailer modules: 26s EXIT=1
+2026-11-28T05:52:39Z lean-check Read/newDigest: 28s
+2026-11-28T05:55:25Z lean-check 2 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 136s EXIT=1
+2026-11-28T05:56:15Z lean-check 3 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 18s EXIT=1
+2026-11-28T05:56:44Z lean-check 4 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 19s EXIT=1
+2026-11-28T05:57:08Z lean-check 5 (--goal 103 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 19s EXIT=1
+2026-11-28T05:57:40Z lean-check 6 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 19s EXIT=1
+2026-11-28T05:58:44Z lean-check 7 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 34s EXIT=1
+2026-11-28T05:59:25Z lean-check 8 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 31s EXIT=1
+2026-11-28T06:00:11Z lean-check 9 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 35s EXIT=1
+2026-11-28T06:00:41Z lean-check 10 (--goal 145 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 19s EXIT=1
+2026-11-28T06:01:04Z lean-check 11 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 17s EXIT=1
+2026-11-28T06:01:34Z lean-check 12 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 17s EXIT=1
+2026-11-28T06:02:20Z lean-check 13 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 17s EXIT=1
+2026-11-28T06:02:46Z lean-check 14 (--goal 151 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 18s EXIT=1
+2026-11-28T06:03:16Z lean-check 15 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 16s EXIT=1
+2026-11-28T06:03:53Z lean-check 16 (--goal 152 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 18s EXIT=1
+2026-11-28T06:04:29Z lean-check 17 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 18s EXIT=1
+2026-11-28T06:04:53Z lean-check 18 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 18s EXIT=1
+2026-11-28T06:05:20Z lean-check 19 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 17s EXIT=0
+2026-11-28T06:05:49Z lean-check 20 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/newSnapshotDigestReader.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/SnapshotDigestLemmas.lean): 23s EXIT=1
+2026-11-28T06:06:49Z lean-check 21 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/SnapshotDigestLemmas.lean): 18s EXIT=1
+2026-11-28T06:08:11Z lean-check 22 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 61s EXIT=1
+2026-11-28T06:08:46Z lean-check 23 (--goal 212 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 18s EXIT=1
+2026-11-28T06:09:11Z lean-check 24 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 16s EXIT=1
+2026-11-28T06:09:43Z lean-check 25 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 17s EXIT=1
+2026-11-28T06:10:11Z lean-check 26 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 15s EXIT=1
+2026-11-28T06:10:35Z lean-check 27 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 15s EXIT=1
+2026-11-28T06:10:58Z lean-check 28 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotDigestReader__Read.lean): 16s EXIT=0
+2026-11-28T06:11:38Z lean-check 29 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotPayloadReader.lean): 18s EXIT=1
+2026-11-28T06:12:01Z lean-check 30 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotPayloadReader.lean): 14s EXIT=1
+2026-11-28T06:12:40Z lean-check 31 (--goal 85 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotPayloadReader.lean): 15s EXIT=1
+2026-11-28T06:13:01Z lean-check 32 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotPayloadReader.lean): 13s EXIT=1
+2026-11-28T06:13:27Z lean-check 33 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotPayloadReader.lean): 13s EXIT=1
+2026-11-28T06:13:53Z lean-check 34 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotPayloadReader.lean): 13s EXIT=0
+2026-11-28T06:15:23Z lean-check 35 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotHandler__ServeHTTP.lean): 52s EXIT=0
+2026-11-28T06:16:44Z lean-check 36 (-a Proof/net/http/Trailer.lean): 16s EXIT=1
+2026-11-28T06:17:08Z lean-check 37 (-a Proof/net/http/Trailer.lean): 14s EXIT=1
+2026-11-28T06:17:35Z lean-check 38 (-a Proof/net/http/Trailer.lean): 14s EXIT=1
+2026-11-28T06:18:22Z lean-check 39 (-a Proof/net/http/Trailer.lean): 15s EXIT=0
+2026-11-28T06:20:12Z lean-check 40 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/createSnapBody.lean): 20s EXIT=1
+2026-11-28T06:20:46Z lean-check 41 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/createSnapBody.lean): 28s EXIT=1
+2026-11-28T06:21:07Z lean-check 42 (--goal 109 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/createSnapBody.lean): 15s EXIT=1
+2026-11-28T06:21:35Z lean-check 43 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/createSnapBody.lean): 15s EXIT=1
+2026-11-28T06:22:06Z lean-check 44 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/createSnapBody.lean): 15s EXIT=0
+2026-11-28T06:22:57Z lean-check 45 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotSender__send.lean): 19s EXIT=1
+2026-11-28T06:23:26Z lean-check 46 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/snapshotSender__send.lean): 21s EXIT=0
+2026-11-28T06:32:58Z build7 server Link: 515s EXIT=0
+2026-11-28T06:39:10Z full1 lake build + tcb check: 354s BUILD_EXIT= TCB_EXIT= BUILD_EXIT=1 TCB_EXIT=1 
+2026-11-28T06:45:51Z full2 lake build + tcb check: 342s BUILD_EXIT= TCB_EXIT= BUILD_EXIT=0 TCB_EXIT=1 
+2026-11-28T07:21:23Z tcb collection update + repo baseline check: 2118s
+2026-11-28T07:22:22Z tcb repo baseline update + fetch: 29s
+2026-11-28T07:28:34Z FINAL full lake build + etcd-dist check (+ all collections --reuse): 335s BUILD_EXIT=0 TCB_EXIT=0 
+2026-11-28T07:29:45Z cleanup VM build dir: exit 0

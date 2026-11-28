@@ -1,0 +1,5 @@
+2026-11-27T16:43:48Z lake build Trace__InsertStep (unchanged proof): 61s exit 1
+2026-11-27T16:44:17Z lean-check Trace__InsertStep (clamp branch added): 17s exit 0
+2026-11-27T17:04:21Z final check: full lake build + tcb-report etcd-dist --check + statement diff: 1194s exit 0
+2026-11-27T17:09:46Z final check (rerun, own log file): full lake build + tcb-report etcd-dist --check + statement diff: 296s exit 0
+2026-11-27T17:11:20Z cleanup: rm VM .lake/build: 57s exit 0

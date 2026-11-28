@@ -1,0 +1,5 @@
+2026-11-27T20:29:32Z build1 WriteKeyValue/newKVHasher/scheduleCompaction modules: 170s EXIT=1
+2026-11-27T20:30:03Z lean-check WriteKeyValue: 17s EXIT=0
+2026-11-27T20:30:28Z lean-check -a WriteKeyValue: 18s EXIT=0
+2026-11-27T20:54:45Z final: full lake build + tcb-report --check + spec diff: 1442s EXIT=0
+2026-11-27T20:56:14Z cleanup VM .lake/build: 30s EXIT=0

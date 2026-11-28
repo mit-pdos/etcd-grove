@@ -1,0 +1,8 @@
+2026-11-28T04:33:41Z build schema UnsafeReadAuthRevision modules: wall 8s rc=3
+2026-11-28T04:33:55Z build schema UnsafeReadAuthRevision modules (try 1): wall 8s rc=3
+2026-11-28T04:37:45Z build schema UnsafeReadAuthRevision modules (try 2): wall 50s rc=0
+2026-11-28T04:44:53Z lean-check goal 67 unsafeReadAuthRevision: wall 21s rc=0
+2026-11-28T04:45:24Z lean-check unsafeReadAuthRevision (2): wall 17s rc=0
+2026-11-28T04:45:46Z lean-check unsafeReadAuthRevision (3): wall 16s rc=0
+2026-11-28T05:19:05Z final: full lake build + tcb collection check + statement diff: wall 1985s rc=0
+2026-11-28T05:20:16Z cleanup: rm VM build dir: wall 25s rc=0

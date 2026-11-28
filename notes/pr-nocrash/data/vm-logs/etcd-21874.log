@@ -1,0 +1,9 @@
+start 2026-11-27T18:42:42Z
+vm1: lake build msgAppV2Decoder__decode: 99s EXIT=1
+vm2: lean-check goal 208: 21s EXIT=0
+vm3: lean-check --fast: 17s EXIT=0
+vm4: lean-check --fast -a: 39s EXIT=0
+followup start 2026-11-28T07:32:00Z
+followup vm1: lake build + tcb-report --check (etcd-dist) + statement diff: 604s EXIT=0 (BUILD_EXIT=0, TCB_EXIT=0, diff empty)
+followup cleanup: rm .lake/build on VM: 19s EXIT=0
+followup end 2026-11-28T07:43:09Z

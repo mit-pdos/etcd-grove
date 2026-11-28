@@ -1,0 +1,8 @@
+2026-11-27T17:22:30Z build decode module: 152s exit=0
+2026-11-27T17:22:52Z read b1 errors: 16s
+2026-11-27T17:23:37Z lean-check decode: 31s
+2026-11-27T17:24:31Z lean-check decode (2): 33s
+2026-11-27T17:25:26Z lean-check decode (3): 39s
+2026-11-27T17:26:21Z lean-check decode (4): 40s
+2026-11-27T17:27:06Z lean-check decode (5): 34s
+2026-11-28T07:42:19Z followup: full lake build + tcb-report --check + diff (final2.out): 599s exit=0 BUILD_EXIT=0 TCB_EXIT=0

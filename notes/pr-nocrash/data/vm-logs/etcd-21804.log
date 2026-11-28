@@ -1,0 +1,26 @@
+2026-11-28T03:37:59Z setup/df: 28s ok
+2026-11-28T03:43:27Z build genID+HashBytes+Enabled (deps): 116s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build Proof.crypto.fips140.Enabled Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.HashBytes Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__genID > /tmp/zp3-pr21804-b1.log 2>&1; echo EXIT=$?; grep -v "^✔\|^⣿\|^info: \[" /tmp/zp3-pr21804-b1.log | tail -150
+EXIT=1
+2026-11-28T03:45:48Z build genID+HashBytes+Enabled try2: 127s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build Proof.crypto.fips140.Enabled Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.HashBytes Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__genID > /tmp/zp3-pr21804-b2.log 2>&1; echo EXIT=$?; grep -v "^✔\|^⣿\|^info: \[\|^trace: " /tmp/zp3-pr21804-b2.log | tail -250
+EXIT=1
+2026-11-28T03:46:27Z lean-check g1 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__genID.lean): 22s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__genID.lean > /tmp/zp3-pr21804-lc-g1.log 2>&1; echo EXIT=$?; cat /tmp/zp3-pr21804-lc-g1.log
+EXIT=1
+2026-11-28T03:46:54Z lean-check g2 (--goal 174 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__genID.lean): 17s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py --fast --goal 174 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__genID.lean > /tmp/zp3-pr21804-lc-g2.log 2>&1; echo EXIT=$?; cat /tmp/zp3-pr21804-lc-g2.log
+EXIT=1
+2026-11-28T03:47:40Z lean-check g3 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/HashBytes.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__genID.lean): 25s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/HashBytes.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/RaftCluster__genID.lean > /tmp/zp3-pr21804-lc-g3.log 2>&1; echo EXIT=$?; cat /tmp/zp3-pr21804-lc-g3.log
+EXIT=0
+2026-11-28T03:48:08Z lean-check c1 (--goal 92 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/computeMemberID.lean): 24s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py --fast --goal 92 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/computeMemberID.lean > /tmp/zp3-pr21804-lc-c1.log 2>&1; echo EXIT=$?; cat /tmp/zp3-pr21804-lc-c1.log
+EXIT=1
+2026-11-28T03:48:29Z lean-check c2 (--goal 92:2 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/computeMemberID.lean): 17s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py --fast --goal 92:2 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/computeMemberID.lean > /tmp/zp3-pr21804-lc-c2.log 2>&1; echo EXIT=$?; cat /tmp/zp3-pr21804-lc-c2.log
+EXIT=1
+2026-11-28T03:48:56Z lean-check c3 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/computeMemberID.lean): 18s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/computeMemberID.lean > /tmp/zp3-pr21804-lc-c3.log 2>&1; echo EXIT=$?; cat /tmp/zp3-pr21804-lc-c3.log
+EXIT=0
+2026-11-28T03:50:40Z lean-check o1 (Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/computeMemberIDOne.lean): 83s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/api/membership/computeMemberIDOne.lean > /tmp/zp3-pr21804-lc-o1.log 2>&1; echo EXIT=$?; cat /tmp/zp3-pr21804-lc-o1.log
+EXIT=0
+2026-11-28T04:28:01Z full lake build 1: 2203s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build > /tmp/zp3-pr21804-full1.log 2>&1; echo EXIT=$?; grep -B2 -A25 "^error\|✖" /tmp/zp3-pr21804-full1.log | grep -v "^trace:" | head -150; tail -3 /tmp/zp3-pr21804-full1.log
+EXIT=1
+2026-11-28T04:28:26Z full lake build 2 + tcb check: 10s 
+2026-11-28T04:44:53Z full lake build 2 + tcb check: 379s BUILD_EXIT=0 TCB_EXIT=1 
+2026-11-28T04:58:21Z tcb collections check/update (--reuse): 767s
+2026-11-28T05:11:29Z FINAL full lake build + tcb etcd-dist --check + statement diff: 773s BUILD_EXIT=0 TCB_EXIT=0 
+2026-11-28T05:12:21Z cleanup VM build dir: 30s exit=0

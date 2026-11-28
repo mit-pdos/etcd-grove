@@ -1,0 +1,10 @@
+2026-11-27T21:49:11Z build1 lake build client/v3 Link: 522s EXIT=1
+2026-11-27T21:56:58Z build2 lake build client/v3 Link (spec+inv edits): 11s EXIT=3
+2026-11-27T21:57:25Z build2: VM disk low, retry
+2026-11-27T21:59:34Z build2: VM disk low, retry
+2026-11-27T22:05:08Z build2: 214s EXIT=1
+2026-11-27T22:13:17Z build3: 87s EXIT=0
+2026-11-27T22:42:31Z final1: 1715s EXIT=0
+2026-11-27T22:42:50Z final1 = full lake build (29729 jobs) EXIT=0 + tcb etcd-dist --check EXIT=0 (142 axioms, 0 sorries) + statement diff empty
+2026-11-27T22:43:15Z cleanup VM .lake/build: 7s EXIT=3
+2026-11-27T22:43:47Z cleanup: 19s EXIT=0

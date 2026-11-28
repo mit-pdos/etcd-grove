@@ -1,0 +1,36 @@
+2026-11-28T00:38:42Z setup/ping wall=20s exit=0
+2026-11-28T00:49:21Z lake --help wall=18s exit=0
+2026-11-28T00:56:34Z b1: scoped build: inits + client/resolver proofs wall=419s exit=0
+2026-11-28T00:57:17Z c1: lean-check Proof/google_golang_org/grpc/balancer/Register.lean Proof/google_golang_org/grpc/balancer/Get.lean Proof/slices/Equal.lean Proof/go_etcd_io/etcd/client/v3/internal/resolver/New.lean Proof/go_etcd_io/etcd/client/v3/internal/resolver/ManualResolver__SetEndpoints.lean wall=20s exit=0
+2026-11-28T00:57:50Z c2: lean-check Proof/go_etcd_io/etcd/client/v3/internal/resolver/New.lean Proof/go_etcd_io/etcd/client/v3/internal/resolver/ManualResolver__SetEndpoints.lean Proof/go_etcd_io/etcd/client/v3/Client__Endpoints.lean Proof/go_etcd_io/etcd/client/v3/Client__SetEndpoints.lean Proof/go_etcd_io/etcd/client/v3/internal/balancer/leader/InitLinked.lean Proof/google_golang_org/grpc/balancer/roundrobin/InitLinked.lean wall=16s exit=0
+2026-11-28T01:00:41Z g1: goal rr init wall=66s exit=0
+2026-11-28T01:01:04Z c3: lean-check Proof/google_golang_org/grpc/balancer/roundrobin/InitLinked.lean wall=17s exit=0
+2026-11-28T01:01:57Z c4: lean-check Proof/google_golang_org/grpc/balancer/roundrobin/InitLinked.lean wall=30s exit=0
+2026-11-28T01:05:52Z c5: lean-check Proof/google_golang_org/grpc/balancer/roundrobin/InitLinked.lean Proof/go_etcd_io/etcd/client/v3/internal/balancer/leader/InitLinked.lean Proof/go_etcd_io/etcd/client/v3/internal/resolver/New.lean Proof/go_etcd_io/etcd/client/v3/internal/resolver/ManualResolver__SetEndpoints.lean wall=215s exit=0
+2026-11-28T01:06:32Z v1: grep log wall=23s exit=0
+2026-11-28T01:07:46Z c6: lean-check Proof/google_golang_org/grpc/balancer/roundrobin/InitLinked.lean Proof/go_etcd_io/etcd/client/v3/internal/balancer/leader/InitLinked.lean Proof/go_etcd_io/etcd/client/v3/internal/resolver/New.lean Proof/go_etcd_io/etcd/client/v3/internal/resolver/ManualResolver__SetEndpoints.lean wall=48s exit=0
+2026-11-28T01:08:50Z c7: lean-check Proof/go_etcd_io/etcd/client/v3/internal/resolver/New.lean Proof/go_etcd_io/etcd/client/v3/internal/resolver/ManualResolver__SetEndpoints.lean Proof/go_etcd_io/etcd/client/v3/Client__Endpoints.lean Proof/go_etcd_io/etcd/client/v3/Client__SetEndpoints.lean wall=48s exit=0
+2026-11-28T01:10:02Z c8: lean-check Proof/go_etcd_io/etcd/client/v3/internal/resolver/New.lean Proof/go_etcd_io/etcd/client/v3/internal/resolver/ManualResolver__SetEndpoints.lean Proof/go_etcd_io/etcd/client/v3/Client__Endpoints.lean Proof/go_etcd_io/etcd/client/v3/Client__SetEndpoints.lean wall=47s exit=0
+2026-11-28T01:11:12Z c9: build+lean-check Proof/go_etcd_io/etcd/client/v3/internal/resolver/ManualResolver__SetEndpoints.lean Proof/go_etcd_io/etcd/client/v3/Client__Endpoints.lean Proof/go_etcd_io/etcd/client/v3/Client__SetEndpoints.lean wall=51s exit=0
+2026-11-28T01:12:28Z c10: build+lean-check Proof/go_etcd_io/etcd/client/v3/internal/resolver/ManualResolver__SetEndpoints.lean Proof/go_etcd_io/etcd/client/v3/Client__SetEndpoints.lean wall=52s exit=0
+2026-11-28T01:13:01Z b2: build resolver SetEndpoints wall=20s exit=0
+2026-11-28T01:13:43Z b3: build resolver SetEndpoints wall=22s exit=0
+2026-11-28T01:15:49Z b4: build resolver+client small wall=18s exit=0
+2026-11-28T01:16:19Z b5: build resolver+client small wall=23s exit=0
+2026-11-28T01:16:49Z b6: build resolver SetEndpoints wall=20s exit=0
+2026-11-28T01:17:14Z g2: goal wall=17s exit=0
+2026-11-28T01:17:38Z g3: goal tail wall=15s exit=0
+2026-11-28T01:17:59Z g2: goal wall=14s exit=0
+2026-11-28T01:18:29Z b7: build resolver SetEndpoints wall=18s exit=0
+2026-11-28T01:25:10Z b8: build dial/newClient/Init wall=341s exit=0
+2026-11-28T01:25:41Z b9: build newClient wall=21s exit=0
+2026-11-28T01:26:05Z g4: goal newClient wall=18s exit=0
+2026-11-28T01:26:35Z b10: build newClient wall=20s exit=0
+2026-11-28T01:27:09Z b11: build newClient wall=19s exit=0
+2026-11-28T01:27:43Z b12: build newClient wall=26s exit=0
+2026-11-28T01:37:57Z full1: full lake build #1 wall=566s exit=0
+2026-11-28T01:47:18Z tcb1: tcb-report collection check wall=538s exit=0
+2026-11-28T01:58:57Z tcb2: tcb update collection+baseline wall=692s exit=0
+2026-11-28T01:59:27Z catcoll: fetch updated collection wall=17s exit=0
+2026-11-28T02:06:41Z final: final check of record: full build + tcb collection check + statement diff wall=398s exit=0
+2026-11-28T02:07:53Z cleanup: rm VM build dir wall=26s exit=0

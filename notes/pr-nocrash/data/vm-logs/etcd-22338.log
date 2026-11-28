@@ -1,0 +1,12 @@
+2026-11-28T05:34:53Z start session; worktree c123838fbc
+2026-11-28T05:39:05Z VM run 1: lake build auth TokenKeeperRun+InitLinked: 252s exit=0
+2026-11-28T05:39:35Z VM run 2: lean-check --goal TokenSimple: 24s exit=0
+2026-11-28T05:40:21Z VM run 3: lean-check TokenSimple: 17s exit=0
+2026-11-28T05:40:53Z VM run 4: lake build auth TokenKeeperRun+InitLinked: 25s exit=0
+2026-11-28T05:41:29Z VM run 5: lean-check --goal TokenSimple: 24s exit=0
+2026-11-28T05:42:00Z VM run 6: lean-check -a TokenSimple: 22s exit=0
+2026-11-28T05:42:50Z VM run 7: lake build auth TokenKeeperRun+InitLinked: 44s exit=0
+2026-11-28T06:01:01Z VM run 8: full lake build + tcb-report etcd-dist --check + spec diff: 1068s exit=0
+2026-11-28T06:08:37Z VM run 9: full lake build + tcb-report etcd-dist --check + spec diff (check of record): 411s exit=0
+2026-11-28T06:09:30Z note: "exit=" above is vm-build's; inner results: run1 build FAIL (TokenSimple:235 nested ifs), run2/3 lean-check ok, run4 build FAIL (TokenSimple:245 lg substituted), run5 goal, run6 lean-check -a ok, run7 build OK, run8 full build FAIL (5 Adequacy regKeys lists), run9 full build OK + tcb --check OK (142 axioms, 0 sorries) + statement diff empty. Total VM seconds 1887.
+2026-11-28T06:10:10Z VM run 10: cleanup rm .lake/build on VM: 19s exit=0

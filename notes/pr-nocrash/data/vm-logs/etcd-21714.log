@@ -1,0 +1,16 @@
+2026-11-27T19:38:48Z b1 lake build client Link+grpcdriver+AddrPlain+putgetN.Dir: 6s exit=3
+2026-11-27T19:39:14Z b1 refused (VM disk low): 6s
+2026-11-27T19:41:21Z b1 refused (VM disk low): 7s
+2026-11-27T19:55:01Z b1: 700s exit=0
+2026-11-27T19:55:58Z c1: 48s exit=0
+2026-11-27T19:56:42Z c2: 28s exit=0
+2026-11-27T19:57:52Z c3: 29s exit=0
+2026-11-27T19:58:16Z c3b: 17s exit=2
+2026-11-27T19:58:40Z c4: 18s exit=0
+2026-11-27T19:59:07Z g1: 19s exit=0
+2026-11-27T19:59:48Z c5: 30s exit=0
+2026-11-27T20:20:49Z full1: 1253s exit=0
+2026-11-27T20:22:01Z c6: 24s exit=0
+2026-11-27T20:26:16Z final: 249s exit=0
+# results inside the runs: b1 lake build failed (newClient: unknown statusErrOk); c1-c4 lean-check errors in newClient (placeholders); c3b grep of a missing VM /tmp file; g1 goal print; c5 newClient clean; full1 lake build failed only in dist/client/Shares.lean (`swap`); c6 Shares clean; final: full lake build OK (29729 jobs), tcb --check etcd-dist OK (142 axioms, 0 sorries), statement diff empty
+2026-11-27T20:27:26Z cleanup: VM .lake/build removed

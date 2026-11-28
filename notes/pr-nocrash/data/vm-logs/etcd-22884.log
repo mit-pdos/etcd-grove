@@ -1,0 +1,6 @@
+2026-11-28T01:37:18Z start session; worktree c123838fbc
+2026-11-28T01:38:50Z VM b1: lake build backend.Link, 87s, exit 0
+2026-11-28T01:39:21Z VM b2: lake build backend.Link, 21s, exit 0
+2026-11-28T02:06:09Z VM full1: full lake build, 1600s, exit 0
+2026-11-28T02:11:48Z VM final: full lake build + tcb-report --check + spec diff, 303s, exit 0
+2026-11-28T02:12:39Z VM cleanup: rm .lake/build on VM, 26s, exit 0

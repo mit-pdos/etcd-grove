@@ -1,0 +1,58 @@
+2026-11-28T04:57:30Z start session; fork applied cleanly (0 conflicts); retranslated mvcc
+2026-11-28T05:02:00Z b1: lake build syncWatchers module (1st translation, impls missing), 238s, failed as expected (proof against new code)
+2026-11-28T05:05:45Z g1: lean-check --goal on old syncWatchers proof (after retranslation), 173s, error at 400 (rangeEvents: code changed) as expected
+2026-11-28T05:07:55Z c1: lean-check --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 67, 79s, EXIT=0
+2026-11-28T05:08:17Z c2: lean-check --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 67:2, 15s, EXIT=0
+2026-11-28T05:11:01Z c3: lean-check -q --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean, 17s, EXIT=1
+2026-11-28T05:11:33Z c4: lean-check -q --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean, 17s, EXIT=0
+2026-11-28T05:12:08Z c5: lean-check --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 316:2, 16s, EXIT=0
+2026-11-28T05:12:44Z c6: lean-check --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 421:2, 15s, EXIT=1
+2026-11-28T05:13:10Z c7: lean-check --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 422:2, 15s, EXIT=1
+2026-11-28T05:13:43Z c8: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 293:4 --goal 317:2, 15s, EXIT=1
+2026-11-28T05:14:19Z c9: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 419:2, 17s, EXIT=0
+2026-11-28T05:15:21Z c10: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 481:2, 21s, EXIT=1
+2026-11-28T05:15:46Z c11: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 479:2, 16s, EXIT=0
+2026-11-28T05:17:05Z c12: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 591:8, 19s, EXIT=1
+2026-11-28T05:17:48Z c13: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 593:8, 20s, EXIT=1
+2026-11-28T05:18:22Z c14: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 594:8, 19s, EXIT=1
+2026-11-28T05:18:46Z c15: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 598:8, 16s, EXIT=1
+2026-11-28T05:19:06Z c16: lean-check --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 582:8, 15s, EXIT=1
+2026-11-28T05:19:32Z c17: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 593:8, 16s, EXIT=1
+2026-11-28T05:20:02Z c18: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean, 17s, EXIT=0
+2026-11-28T05:20:38Z c19: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal :4, 15s, EXIT=1
+2026-11-28T05:21:06Z c20: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 677:4, 18s, EXIT=0
+2026-11-28T05:21:41Z c21: lean-check -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean, 25s, EXIT=0
+2026-11-28T05:24:16Z d1: lean-check -a -q Proof/go_etcd_io/etcd/server/v3/storage/mvcc/SyncCohortDefs.lean Spec/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean, 19s, EXIT=0
+2026-11-28T05:25:41Z s1: lean-check --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean --goal 130:2, 20s, EXIT=0
+2026-11-28T05:26:59Z s2: lean-check --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean --goal 234:2, 16s, EXIT=1
+2026-11-28T05:27:20Z s3: lean-check --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean --goal 234:2, 14s, EXIT=1
+2026-11-28T05:27:45Z s4: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean --goal 234:2, 14s, EXIT=0
+2026-11-28T05:28:55Z s5: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean --goal 483:6, 16s, EXIT=1
+2026-11-28T05:29:23Z s6: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean --goal 485:6, 17s, EXIT=1
+2026-11-28T05:30:09Z s7: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean --goal 485:6, 24s, EXIT=0
+2026-11-28T05:31:53Z s8: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean, 16s, EXIT=1
+2026-11-28T05:32:19Z s9: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean, 19s, EXIT=1
+2026-11-28T05:32:52Z s10: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean, 20s, EXIT=0
+2026-11-28T05:33:36Z s11: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean, 17s, EXIT=1
+2026-11-28T05:34:12Z s12: lean-check -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean, 30s, EXIT=1
+2026-11-28T05:34:52Z s13: lean-check -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatcherCohort.lean, 33s, EXIT=0
+2026-11-28T05:37:42Z w1: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean --goal 496:2, 22s, EXIT=1
+2026-11-28T05:38:31Z w2: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/cohortsByRevision.lean --goal 495:2, 34s, EXIT=1
+2026-11-28T05:39:06Z w3: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean --goal 496:2, 20s, EXIT=1
+2026-11-28T05:39:49Z w4: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean --goal 497:2, 19s, EXIT=1
+2026-11-28T05:40:28Z w5: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean --goal 502:2, 20s, EXIT=0
+2026-11-28T05:41:26Z w6: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean --goal 532:4, 23s, EXIT=0
+2026-11-28T05:42:03Z w7: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean --goal 548:4, 20s, EXIT=1
+2026-11-28T05:43:18Z w8: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean --goal 581:8, 26s, EXIT=1
+2026-11-28T05:44:07Z w9: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean --goal 586:8, 28s, EXIT=1
+2026-11-28T05:44:39Z w10: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean --goal 583:8, 23s, EXIT=0
+2026-11-28T05:45:29Z w11: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean, 22s, EXIT=1
+2026-11-28T05:46:00Z w12: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean, 24s, EXIT=0
+2026-11-28T05:46:23Z w13: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean --goal 707:4, 16s, EXIT=0
+2026-11-28T05:48:18Z w14: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean, 23s, EXIT=1
+2026-11-28T05:48:53Z w15: lean-check --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean, 20s, EXIT=0
+2026-11-28T05:49:39Z w16: lean-check -a -q Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchers.lean, 40s, EXIT=0
+2026-11-28T06:09:55Z full1: full lake build, 1073s, EXIT=0
+2026-11-28T06:15:36Z final1: lake build + tcb-report etcd-dist --check + baseline + all collections, 307s, BUILD_EXIT=0 TCB_EXIT=1
+2026-11-28T06:26:53Z final2 (check of record): lake build + tcb-report etcd-dist --check + baseline + all collections + spec diff, 510s, BUILD_EXIT=0 TCB_EXIT=0 BASE_EXIT=0
+2026-11-28T06:27:56Z cleanup: removed the worktree's .lake/build on the VM, 27s

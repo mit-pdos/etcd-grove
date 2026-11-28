@@ -1,0 +1,3 @@
+2026-11-27T18:52:00Z build1: lake build store__scheduleCompaction proof (after retranslation), 214s, vm-build exit 0
+2026-11-27T18:52:16Z build1 result: lake EXIT=1, 1 error: store__scheduleCompaction.lean:325 wp_bind doFor (the loop is now a goroutine + channel; the old proof no longer applies)
+2026-11-27T18:53:02Z cleanup: rm VM .lake/build, 16s, exit 0

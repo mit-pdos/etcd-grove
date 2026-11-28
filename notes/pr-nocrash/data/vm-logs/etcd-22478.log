@@ -1,0 +1,1 @@
+2026-11-28T01:39:34Z etcd-22478: no VM run. PR head does not compile (upstream and on the fork: bootstrap.go s.beHooks.lg undefined, unexported field); goose.py --project etcd failed at type-check; no translation, no Lean change, no build.

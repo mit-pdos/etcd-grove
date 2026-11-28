@@ -1,0 +1,5 @@
+2026-11-27T20:01:16Z build1: lake build confirmLeadership/ensureLeadership/revokeExpiredLeases proof modules, 226s, vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__confirmLeadership Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ensureLeadership Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLeases > /tmp/zp3-pr22850-b1.log 2>&1; echo EXIT=$?; grep -A30 "error" /tmp/zp3-pr22850-b1.log | head -80; tail -3 /tmp/zp3-pr22850-b1.log
+EXIT=0
+2026-11-27T20:01:16Z build1 (corrected entry): lake build of the confirmLeadership/ensureLeadership/revokeExpiredLeases proof modules: 226s wall, EXIT=0 (all three proofs accepted first try)
+2026-11-27T20:23:18Z final: full lake build (EXIT=0, 29731 jobs) + tcb-report --collection etcd-dist --check (EXIT=0, 142 axioms, 0 sorries) + statement diff (empty): 1294s wall
+2026-11-27T20:24:06Z cleanup: removed worktree .lake/build on the VM, EXIT=0

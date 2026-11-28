@@ -1,0 +1,5 @@
+2026-11-28T05:27:37Z setup/df wall=23s exit=0
+2026-11-28T05:33:26Z scoped lake build (transport InitLinked + 19 TLSInfo users) wall=318s exit=0
+2026-11-28T05:47:59Z full lake build (tlsEmpty strengthened) wall=853s exit=0
+2026-11-28T05:57:27Z final check (full lake build + tcb-report etcd-dist --check + statement diff) wall=557s exit=0
+2026-11-28T05:59:06Z cleanup VM .lake/build wall=39s exit=0

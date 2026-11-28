@@ -1,0 +1,2 @@
+2026-11-27T18:41:53Z final check (lake build full + tcb-report --collection etcd-dist --check + statement diff): 313s wall, BUILD_EXIT=0 TCB_EXIT=0 no statement diff
+2026-11-27T18:42:35Z cleanup rm .lake/build on VM: EXIT done

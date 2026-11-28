@@ -1,0 +1,2 @@
+2026-11-28T04:42:00Z full lake build + tcb-report --collection etcd-dist --check + gen-init --check + statement diff: 2528s wall, BUILD_EXIT=0 TCB_EXIT=0 (142 axioms, 0 sorries, matches) GENINIT_EXIT=0, statement diff empty
+2026-11-28T04:42:42Z VM cleanup rm .lake/build: 21s EXIT=0

@@ -1,6 +1,7 @@
 import json,collections,sys
 from datetime import datetime
-W='/root/.claude-stanford/projects/-shared-etcd-grove/800548ee-54c9-4b64-8b61-7907df0fcf4c/subagents/workflows/'
+import os
+W=os.environ.get('JOURNALS','/root/.claude-stanford/projects/-shared-etcd-grove/800548ee-54c9-4b64-8b61-7907df0fcf4c/subagents/workflows/')
 def jr(w):
     out=[]
     try:

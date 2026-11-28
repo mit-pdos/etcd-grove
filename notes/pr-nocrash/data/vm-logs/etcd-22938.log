@@ -1,0 +1,10 @@
+2026-11-27T17:21:11Z build rangeKeys proof module (first) 103s EXIT=1
+2026-11-27T17:23:03Z lean-check rangeKeys --goal 812 34s EXIT=1
+2026-11-27T17:23:45Z lean-check rangeKeys --fast --goal 812 (c2) 27s EXIT=1
+2026-11-27T17:25:09Z lean-check rangeKeys --fast (c3) 28s EXIT=1
+2026-11-27T17:25:49Z lean-check rangeKeys --fast (c4) 30s EXIT=1
+2026-11-27T17:26:24Z lean-check rangeKeys --fast (c5) 31s EXIT=0
+2026-11-27T17:27:42Z lean-check rangeKeys -a (c6) 74s EXIT=0
+2026-11-27T17:53:50Z final: full lake build + tcb-report --check etcd-dist + spec diff 1559s EXIT=0
+2026-11-27T17:54:25Z cleanup: rm VM .lake/build 7s EXIT=3
+2026-11-27T17:54:48Z cleanup via direct ssh (vm-build refused below 60G free): rm VM .lake/build EXIT=0

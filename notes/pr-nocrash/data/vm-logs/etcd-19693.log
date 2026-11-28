@@ -1,0 +1,30 @@
+2026-11-28T00:11:13Z start build1: full lake build after retranslation (no Lean edits)
+2026-11-28T00:25:26Z build1-full: wall=853s exit=0
+# build1 result: lake EXIT=1; 13 modules fail: wal selectWALFiles(+Absent), Spec openAtIndex, reopenAtRecord, ReadAll; etcdserver specs bootstrappedWAL.MemoryStorage(+Fresh), bootstrapRaft, bootstrapRaftFromCluster, bootstrapStorage, bootstrapNewWAL, bootstrapBackend (removed snapshot field), Finalize proof
+2026-11-28T00:29:05Z start b2: lake build Proof.go_etcd_io.etcd.server.v3.storage.wal.Link Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrap Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewWAL Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaft Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__MemoryStorageFresh Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapStorage Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaftFromCluster Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend
+2026-11-28T00:32:17Z b2: wall=192s exit=0 EXIT=1
+2026-11-28T00:32:51Z start b3: lake build Proof.go_etcd_io.etcd.server.v3.storage.wal.Link Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrap Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewWAL Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaft Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__MemoryStorageFresh Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapStorage Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaftFromCluster Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapBackend Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__MemoryStorage WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.restartRead
+2026-11-28T00:34:13Z b3: wall=82s exit=0 EXIT=1
+2026-11-28T00:34:18Z start lc1: python3 etc/lean-check.py --fast --goal 150 Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__MemoryStorage.lean; python3 etc/lean-check.py --fast --goal 253 WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/restartRead.lean
+2026-11-28T00:34:40Z lc1: wall=22s exit=0 EXIT=1
+2026-11-28T00:35:15Z start lc2: python3 etc/lean-check.py --fast --goal 149 Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__MemoryStorage.lean
+2026-11-28T00:35:29Z lc2: wall=14s exit=0 EXIT=1
+2026-11-28T00:35:38Z start lc3: python3 etc/lean-check.py --fast --goal 148 Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__MemoryStorage.lean
+2026-11-28T00:35:52Z lc3: wall=14s exit=0 EXIT=1
+2026-11-28T00:36:13Z start lc4: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__MemoryStorage.lean; python3 etc/lean-check.py --fast --goal 252 WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/restartRead.lean
+2026-11-28T00:36:29Z lc4: wall=16s exit=0 EXIT=1
+2026-11-28T00:36:39Z start lc5: python3 etc/lean-check.py --fast -a Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__MemoryStorage.lean WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/restartRead.lean
+2026-11-28T00:37:00Z lc5: wall=21s exit=0 EXIT=1
+2026-11-28T00:37:44Z start lc6: python3 etc/lean-check.py --fast -a Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__MemoryStorage.lean
+2026-11-28T00:37:58Z lc6: wall=14s exit=0 EXIT=1
+2026-11-28T00:38:06Z start lc7: python3 etc/lean-check.py --fast --goal 158 Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__MemoryStorage.lean
+2026-11-28T00:38:23Z lc7: wall=17s exit=0 EXIT=1
+2026-11-28T00:38:54Z start lc8: python3 etc/lean-check.py --fast -a Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__MemoryStorage.lean
+2026-11-28T00:39:13Z lc8: wall=19s exit=0 EXIT=1
+2026-11-28T00:39:19Z start lc9: python3 etc/lean-check.py --fast -a Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__MemoryStorage.lean
+2026-11-28T00:39:36Z lc9: wall=17s exit=0 EXIT=0
+2026-11-28T00:39:48Z start b4full: lake build
+2026-11-28T00:45:48Z b4full: wall=360s exit=0 EXIT=0
+2026-11-28T00:46:06Z start final: full lake build + tcb etcd-dist --check + tcb --check + tier-check
+2026-11-28T00:50:53Z final: wall=287s BUILD_EXIT= TCB_EXIT= TCBALL_EXIT= TIER_EXIT= BUILD_EXIT=0 TCB_EXIT=0 TCBALL_EXIT=0 TIER_EXIT=0 
+2026-11-28T00:52:19Z cleanup: rm VM .lake/build

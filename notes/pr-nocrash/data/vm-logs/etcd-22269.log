@@ -1,0 +1,6 @@
+2026-11-28T02:11:38Z b1: lake build syncWatchersLoop proof module, 111s, vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build Proof.go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore__syncWatchersLoop > /tmp/zp3-pr22269-b1.log 2>&1; echo EXIT=$?; tail -40 /tmp/zp3-pr22269-b1.log
+EXIT=1
+2026-11-28T02:12:20Z c1: lean-check syncWatchersLoop proof, 23s, vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchersLoop.lean -a > /tmp/zp3-pr22269-c1.log 2>&1; echo EXIT=$?; tail -40 /tmp/zp3-pr22269-c1.log
+EXIT=0
+2026-11-28T02:42:30Z full: lake build + tcb-report etcd-dist --check + statement diff, 1803s, BUILD_EXIT= TCB_EXIT= BUILD_EXIT=0 TCB_EXIT=0 
+2026-11-28T02:43:27Z cleanup: rm VM .lake/build, 29s

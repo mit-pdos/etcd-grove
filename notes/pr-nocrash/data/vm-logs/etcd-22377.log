@@ -1,0 +1,2 @@
+2026-11-27T19:12:54Z final check of record (lake build + tcb --check + spec diff), 598s wall, BUILD_EXIT=0 TCB_EXIT=0 spec diff empty
+2026-11-27T19:13:42Z VM cleanup of .lake/build: EXIT=0

@@ -1,0 +1,9 @@
+2026-11-27T20:07:46Z start session; first VM build: txn Link + ServerKVGetDefs
+2026-11-27T20:14:14Z VM lake build txn.Link+ServerKVGetDefs: 388s exit=1
+2026-11-27T20:16:16Z VM lean-check rangeSortOrder+sortRangeResults: 106s exit=1
+2026-11-27T20:16:52Z VM lean-check rangeSortOrder: 15s exit=1
+2026-11-27T20:17:20Z VM lean-check -a rangeSortOrder: 14s exit=1
+2026-11-27T20:17:40Z VM lean-check -a rangeSortOrder: 14s exit=0
+2026-11-27T20:24:54Z VM gen-init --check + full lake build: 414s exit=0
+2026-11-27T20:28:58Z VM final: full lake build + tcb-report --check + statement diff: 211s exit=0
+2026-11-27T20:29:51Z VM cleanup rm .lake/build: 18s exit=0

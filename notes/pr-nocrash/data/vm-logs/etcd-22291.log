@@ -1,0 +1,8 @@
+2026-11-28T02:07:54Z build closeRequireLeader proof module: 139s exit=0
+2026-11-28T02:08:24Z lean-check goal 349: 24s exit=0
+2026-11-28T02:09:07Z lean-check goal 349: 14s exit=0
+2026-11-28T02:09:45Z lean-check closeRequireLeader (ipersist l): 23s exit=0
+2026-11-28T02:10:19Z lean-check -a closeRequireLeader: 28s exit=0
+2026-11-28T02:11:21Z (retro entry) grep of a VM /tmp log that did not persist: not timed (a few s), no output
+2026-11-28T02:40:44Z final: full lake build + tcb-report etcd-dist --check + statement diff: 1804s exit=0
+2026-11-28T02:42:06Z cleanup VM build dir: 34s exit=0

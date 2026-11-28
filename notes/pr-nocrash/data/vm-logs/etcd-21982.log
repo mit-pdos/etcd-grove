@@ -1,0 +1,21 @@
+2026-11-27T20:36:10Z start: build store__scheduleCompaction + BackendBridge (after retranslation)
+2026-11-27T20:40:05Z build1 scheduleCompaction+BackendBridge: 235s EXIT=1
+2026-11-27T20:47:32Z b2: lake build Proof.go_etcd_io.etcd.server.v3.storage.backend.TrkModel : 39s EXIT=0
+2026-11-27T20:54:52Z b3: lake build Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Unlock Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__unsafeCommit Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeDelete Proof.go_etcd_io.etcd.server.v3.storage.backend.NewAlloc : 42s EXIT=1
+2026-11-27T20:55:31Z b4: lake build Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Unlock Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__unsafeCommit Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeDelete Proof.go_etcd_io.etcd.server.v3.storage.backend.NewAlloc : 29s EXIT=1
+2026-11-27T20:56:49Z b5: lake build Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Unlock Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__unsafeCommit Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeDelete Proof.go_etcd_io.etcd.server.v3.storage.backend.NewAlloc : 51s EXIT=1
+2026-11-27T20:58:33Z b6: lake build Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Unlock Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__unsafeCommit Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeDelete Proof.go_etcd_io.etcd.server.v3.storage.backend.NewAlloc : 44s EXIT=1
+2026-11-27T20:59:59Z b7: lake build Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__Unlock Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__unsafeCommit Proof.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeDelete Proof.go_etcd_io.etcd.server.v3.storage.backend.NewAlloc : 45s EXIT=0
+2026-11-27T21:00:48Z b8: lake build Proof.go_etcd_io.etcd.server.v3.storage.backend.Link : 43s EXIT=1
+2026-11-27T21:03:58Z b9: lake build Proof.go_etcd_io.etcd.server.v3.storage.backend.Link : 75s EXIT=1
+2026-11-27T21:04:30Z b10: lake build Proof.go_etcd_io.etcd.server.v3.storage.backend.Link : 22s EXIT=1
+2026-11-27T21:05:06Z b11: lake build Proof.go_etcd_io.etcd.server.v3.storage.backend.Link : 31s EXIT=0
+2026-11-27T21:11:34Z b12: lake build Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge : 18s EXIT=1
+2026-11-27T21:12:39Z b13: lake build Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge : 46s EXIT=1
+2026-11-27T21:13:57Z b14: lake build Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge : 24s EXIT=1
+2026-11-27T21:14:47Z b15: lake build Proof.go_etcd_io.etcd.server.v3.storage.mvcc.BackendBridge : 24s EXIT=0
+2026-11-27T21:16:54Z b16: lake build Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Link : 122s EXIT=0
+2026-11-27T21:27:53Z b17full: lake build  : 648s EXIT=1
+2026-11-27T21:38:28Z b18full: lake build  : 611s EXIT=0
+2026-11-27T21:44:59Z final-of-record: lake build + tcb-report --check + spec diff : 365s EXIT=0
+2026-11-27T21:47:05Z cleanup: rm VM .lake/build : 27s EXIT=0

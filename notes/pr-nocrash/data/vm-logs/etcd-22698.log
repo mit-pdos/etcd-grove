@@ -1,0 +1,25 @@
+2026-11-27T18:54:13Z b1: lake build watcher__send + syncWatchersLoop proofs: 171s, see b1.out
+2026-11-27T18:54:50Z lc1: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchersLoop.lean : 22s EXIT=
+2026-11-27T18:55:13Z lc2: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchersLoop.lean --goal 98 : 17s EXIT=
+2026-11-27T18:55:38Z lc3: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchersLoop.lean : 15s EXIT=
+2026-11-27T18:56:03Z lc4: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchersLoop.lean : 16s EXIT=
+2026-11-27T18:57:18Z lc5: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean --goal 116 : 20s EXIT=
+2026-11-27T18:58:55Z lc6: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean --goal 146 : 17s EXIT=
+2026-11-27T18:59:16Z lc7: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean --goal 152 : 17s EXIT=
+2026-11-27T18:59:38Z lc8: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean --goal 149:8 : 18s EXIT=
+2026-11-27T19:00:29Z lc9: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean : 21s EXIT=
+2026-11-27T19:00:53Z lc10: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean : 18s EXIT=
+2026-11-27T19:01:30Z lc11: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean : 27s EXIT=
+2026-11-27T19:02:31Z lc12: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean --goal 272 : 21s EXIT=
+2026-11-27T19:03:13Z lc13: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean --goal 272 : 23s EXIT=
+2026-11-27T19:03:39Z lc14: python3 etc/lean-check.py --fast -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean : 18s EXIT=
+2026-11-27T19:04:02Z lc15: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean --goal 272:6 : 18s EXIT=
+2026-11-27T19:04:34Z lc16: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean --goal 302:6 : 21s EXIT=
+2026-11-27T19:05:15Z lc17: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean --goal 302:6 : 36s EXIT=
+2026-11-27T19:06:11Z lc18: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean --goal 335:8 : 35s EXIT=
+2026-11-27T19:07:00Z lc19: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean : 26s EXIT=
+2026-11-27T19:07:46Z lc20: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watchableStore__syncWatchersLoop.lean : 42s EXIT=
+2026-11-27T19:08:48Z lc21: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/storage/mvcc/watcher__send.lean : 51s EXIT=
+2026-11-27T19:28:34Z final: lake build; echo LAKE_EXIT=$?; python3 etc/tcb-report.py --collection etc/tcb-collections/etcd-dist.txt --check; echo TCB_EXIT=$?; git diff c123838fbc --stat -- Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelDefs.lean; echo DIFF_DONE : 1163s EXIT=
+2026-11-27T19:28:49Z final result: LAKE_EXIT=0 (Build completed successfully, 29729 jobs), TCB_EXIT=0 (etcd-dist collection check passed), statement diff empty
+2026-11-27T19:29:28Z cleanup: rm VM .lake/build: 8s rc=0

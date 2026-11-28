@@ -1,0 +1,85 @@
+2026-11-27T23:40:47Z start; fork 032d74b69; translation committed
+2026-11-27T23:45:03Z build1 (TopLevelRobustness target) wall=250s rc=0
+2026-11-27T23:49:26Z build2 (TopLevelRobustness target, after features fix) wall=158s rc=0
+2026-11-27T23:49:57Z build3 (features modules) wall=19s rc=0
+2026-11-27T23:51:21Z build4 (features modules, RaftAsyncStorageWrites translated) wall=40s rc=0
+2026-11-27T23:52:59Z cleanup: removed VM .lake/build
+2026-11-28T07:59:28Z followup start (agent 2); worktree re-added at b5ba909afb, fork 032d74b69
+2026-11-28T08:05:35Z fb1 (TopLevelRobustness target, cache warm-up at branch head) wall=258s lake=fail InvRaftNode
+2026-11-28T08:10:21Z lean-check once2 (Proof/go_etcd_io/etcd/server/v3/etcdserver/OnceChan.lean) wall=14s
+2026-11-28T08:11:08Z lean-check once3 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/OnceChan.lean) wall=14s
+2026-11-28T08:13:11Z lean-check nac1 (Proof/go_etcd_io/etcd/server/v3/etcdserver/toApply__notifyApplyCompleted.lean) wall=26s
+2026-11-28T08:13:29Z lean-check nac2 (Proof/go_etcd_io/etcd/server/v3/etcdserver/toApply__notifyApplyCompleted.lean) wall=13s
+2026-11-28T08:13:48Z lean-check nac3 (Proof/go_etcd_io/etcd/server/v3/etcdserver/toApply__notifyApplyCompleted.lean) wall=14s
+2026-11-28T08:14:25Z lean-check nac4 (Proof/go_etcd_io/etcd/server/v3/etcdserver/toApply__notifyApplyCompleted.lean) wall=29s
+2026-11-28T08:14:49Z lean-check nac5 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/toApply__notifyApplyCompleted.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRaftLoop.lean) wall=16s
+2026-11-28T08:16:37Z lean-check asnap1 (Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapApplyWalk.lean) wall=36s
+2026-11-28T08:17:57Z lean-check asnap2 (Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapApplyWalk.lean) wall=43s
+2026-11-28T08:19:53Z lean-check nrn1 (Proof/go_etcd_io/etcd/server/v3/etcdserver/newRaftNode.lean) wall=43s
+2026-11-28T08:20:50Z lean-check nrn2 (Proof/go_etcd_io/etcd/server/v3/etcdserver/newRaftNode.lean) wall=50s
+2026-11-28T08:21:13Z lean-check brn1 (Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean) wall=18s
+2026-11-28T08:25:20Z lean-check asnap3 (Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapApplyWalk.lean) wall=84s
+2026-11-28T08:26:34Z lean-check asnap4 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/SnapApplyWalk.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applySnapshot.lean) wall=69s
+2026-11-28T08:29:27Z lean-check aas1 (Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap.lean) wall=19s
+2026-11-28T08:29:50Z lean-check aas2 (Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApplyAll.lean) wall=16s
+2026-11-28T08:30:51Z lean-check aas3 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApplyAll.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap.lean) wall=56s
+2026-11-28T08:31:46Z lean-check aas4 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap.lean) wall=39s
+2026-11-28T08:32:29Z lean-check aas5 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap.lean) wall=14s
+2026-11-28T08:32:53Z lean-check aas6 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap.lean) wall=14s
+2026-11-28T08:35:54Z lean-check aas7 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyAll.lean) wall=113s
+2026-11-28T08:37:09Z lean-check aas8 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyAll.lean) wall=66s
+2026-11-28T08:38:03Z lean-check aas9 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyAll.lean) wall=47s
+2026-11-28T08:39:23Z build fb2 (Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyAllSnap Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applyAll Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applySnapshot Proof.go_etcd_io.etcd.server.v3.etcdserver.newRaftNode Proof.go_etcd_io.etcd.server.v3.etcdserver.toApply__notifyApplyCompleted) wall=65s
+2026-11-28T08:46:24Z lean-check aas10 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/ApplyAllSnap.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__applyAll.lean) wall=265s
+2026-11-28T08:46:46Z build fb3 (Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger) wall=15s
+2026-11-28T08:47:38Z build fb4 (Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applyAll Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyAllSnap) wall=47s
+2026-11-28T09:00:44Z lean-check run1 (Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=17s
+2026-11-28T09:01:12Z lean-check run2 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/InvApplyAll.lean) wall=17s
+2026-11-28T09:02:26Z lean-check run3 (Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=69s
+2026-11-28T09:02:56Z lean-check run4 (Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=16s
+2026-11-28T09:03:15Z lean-check run5 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=15s
+2026-11-28T09:04:03Z lean-check run6 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=17s
+2026-11-28T09:05:16Z lean-check run7 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=49s
+2026-11-28T09:06:23Z lean-check run8 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=34s
+2026-11-28T09:07:12Z lean-check run9 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=43s
+2026-11-28T09:08:13Z lean-check run10 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=39s
+2026-11-28T09:09:37Z lean-check run11 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=66s
+2026-11-28T09:10:55Z lean-check run12 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=49s
+2026-11-28T09:12:00Z lean-check run13 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=56s
+2026-11-28T09:12:32Z lean-check run14 (--goal 1884 Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=15s
+2026-11-28T09:14:38Z lean-check run15 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=48s
+2026-11-28T09:15:34Z lean-check run16 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__run.lean) wall=49s
+2026-11-28T09:21:49Z lean-check irn1 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRaftNode.lean) wall=20s
+2026-11-28T09:22:24Z lean-check irn2 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/InvRaftNode.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/NodeStart.lean) wall=28s
+2026-11-28T09:24:18Z lean-check st1 (Proof/go_etcd_io/etcd/server/v3/etcdserver/raftNode__start.lean) wall=58s
+2026-11-28T09:25:19Z lean-check st2 (Proof/go_etcd_io/etcd/server/v3/etcdserver/raftNode__start.lean) wall=15s
+2026-11-28T09:25:57Z lean-check st3 (Proof/go_etcd_io/etcd/server/v3/etcdserver/raftNode__start.lean) wall=23s
+2026-11-28T09:26:27Z lean-check st4 (Proof/go_etcd_io/etcd/server/v3/etcdserver/raftNode__start.lean) wall=16s
+2026-11-28T09:26:58Z lean-check st5 (Proof/go_etcd_io/etcd/server/v3/etcdserver/raftNode__start.lean) wall=18s
+2026-11-28T09:27:22Z lean-check st6 (Proof/go_etcd_io/etcd/server/v3/etcdserver/raftNode__start.lean) wall=16s
+2026-11-28T09:29:16Z lean-check st7 (Proof/go_etcd_io/etcd/server/v3/etcdserver/raftNode__start.lean) wall=105s
+2026-11-28T09:30:25Z lean-check st8 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/raftNode__start.lean) wall=63s
+2026-11-28T09:35:18Z lean-check rn1 (-a Proof/go_etcd_io/raft/v3/ApiVocab.lean Proof/go_etcd_io/raft/v3/newRaft.lean Proof/go_etcd_io/raft/v3/NewRawNode.lean Proof/go_etcd_io/raft/v3/setupNode.lean) wall=71s
+2026-11-28T09:35:59Z lean-check rn2 (-a Proof/go_etcd_io/raft/v3/TracedStartNode.lean Proof/go_etcd_io/raft/v3/RestartNode.lean Proof/go_etcd_io/raft/v3/TracedNodeApiBridge.lean) wall=36s
+2026-11-28T09:37:04Z lean-check brn2 (Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean) wall=42s
+2026-11-28T09:37:32Z lean-check brn3 (Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean) wall=15s
+2026-11-28T09:37:53Z lean-check brn4 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean) wall=14s
+2026-11-28T09:38:19Z lean-check brn5 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedRaft__newRaftNode.lean) wall=15s
+2026-11-28T09:46:28Z build fb5 (Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness) wall=310s
+2026-11-28T09:46:55Z fb5 full TopLevelRobustness: fail raftConfig, StopShutdown
+2026-11-28T09:47:58Z lean-check rc1 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/raftConfig.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/StopShutdown.lean) wall=24s
+2026-11-28T09:50:14Z lean-check bs1 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRaftFromCluster.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRaft.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrap.lean) wall=33s
+2026-11-28T09:57:08Z full1 (lake build, all) wall=318s
+2026-11-28T10:04:48Z full2 (lake build, all) wall=405s
+2026-11-28T10:05:40Z build fb6 (Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness) wall=17s
+2026-11-28T10:06:25Z build fb7 (Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness) wall=18s
+2026-11-28T10:07:09Z build fb8 (Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness) wall=37s
+2026-11-28T10:11:08Z lean-check nsa1 (Proof/go_etcd_io/raft/v3/newStorageApplyMsg.lean) wall=16s
+2026-11-28T10:11:29Z lean-check nsa2 (Proof/go_etcd_io/raft/v3/newStorageApplyMsg.lean) wall=14s
+2026-11-28T10:11:49Z lean-check nsa3 (Proof/go_etcd_io/raft/v3/newStorageApplyMsg.lean) wall=14s
+2026-11-28T10:12:15Z lean-check nsa4 (Proof/go_etcd_io/raft/v3/newStorageApplyMsg.lean) wall=14s
+2026-11-28T10:12:42Z lean-check nsa5 (Proof/go_etcd_io/raft/v3/newStorageApplyMsg.lean) wall=13s
+2026-11-28T10:13:06Z lean-check nsa6 (-a Proof/go_etcd_io/raft/v3/newStorageApplyMsg.lean) wall=14s
+2026-11-28T10:13:38Z build fb9 (Proof.go_etcd_io.raft.v3.Link RaftTla.Proof.go_etcd_io.raft.v3.Link) wall=17s
+2026-11-28T10:13:51Z print-axioms etcd_safe_nocrash x4 (lake env lean; bootstrap sorried temporarily) wall~200s (est)
+2026-11-28T10:14:24Z cleanup: rm .lake/build

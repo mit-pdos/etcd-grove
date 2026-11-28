@@ -1,0 +1,3 @@
+2026-11-28T03:14:50Z vm1: full lake build (BUILD_EXIT=0, 29729 jobs) + tcb-report check (local side timed out at 590s wall, tcb result unknown)
+2026-11-28T03:23:11Z vm2: full lake build BUILD_EXIT=0 (29729 jobs) + tcb-report --collection etcd-dist --check TCB_EXIT=0 (142 axioms, 0 sorries) + statement diff empty; wall 492s
+2026-11-28T03:23:55Z vm3: cleanup rm .lake/build EXIT=0

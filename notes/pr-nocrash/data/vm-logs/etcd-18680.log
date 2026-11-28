@@ -1,0 +1,10 @@
+2026-11-27T19:33:35Z build Apply+ApplyFnAdmin: 7s EXIT=3
+2026-11-27T19:33:56Z build Apply+ApplyFnAdmin: refused (VM disk low), retrying
+2026-11-27T19:36:03Z build Apply+ApplyFnAdmin: refused (VM disk low), retrying
+2026-11-27T19:38:09Z build Apply+ApplyFnAdmin: refused (VM disk low), retrying
+2026-11-27T19:40:15Z build Apply+ApplyFnAdmin: refused (VM disk low), retrying
+2026-11-27T19:42:21Z build Apply+ApplyFnAdmin: refused (VM disk low), retrying
+2026-11-27T19:46:27Z build Apply+ApplyFnAdmin: 126s EXIT=1
+2026-11-27T19:47:24Z lean-check Apply+ApplyFnAdmin: 21s EXIT=0
+2026-11-27T20:18:02Z full lake build + tcb check + statement diff: 1830s EXIT=0
+2026-11-27T20:19:54Z cleanup VM .lake/build: 32s EXIT=0

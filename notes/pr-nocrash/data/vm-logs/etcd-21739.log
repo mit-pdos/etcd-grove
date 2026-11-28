@@ -1,0 +1,7 @@
+2026-11-27T19:30:37Z build two interceptor proofs: 7s EXIT=3
+2026-11-27T19:30:56Z build two interceptor proofs (try 1): 6s EXIT=3
+2026-11-27T19:36:02Z build two interceptor proofs (try 2): 6s EXIT=3
+2026-11-27T19:41:09Z build two interceptor proofs (try 3): 7s EXIT=3
+2026-11-27T19:56:41Z build two interceptor proofs (try 4): 632s EXIT=0
+2026-11-27T20:25:32Z final: full lake build + tcb check + statement diff (try 1): 1112s EXIT=0
+2026-11-27T20:28:14Z cleanup VM build dir: 17s EXIT=0

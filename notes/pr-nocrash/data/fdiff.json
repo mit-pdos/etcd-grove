@@ -1,0 +1,6342 @@
+{
+ "22986": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.Compact",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.Compact",
+    "changed"
+   ]
+  ]
+ },
+ "22982": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "client/v3/watch.go",
+    "type valCtx",
+    "removed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func valCtx.Deadline",
+    "removed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func valCtx.Err",
+    "removed"
+   ],
+   [
+    "client/v3/watch.go",
+    "var valCtxCh",
+    "removed"
+   ],
+   [
+    "client/v3/watch.go",
+    "var zeroTime",
+    "removed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func watcher.newWatcherGRPCStream",
+    "changed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func valCtx.Done",
+    "removed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22981": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "api/etcdserverpb/raft_internal_stringer.go",
+    "func InternalRaftStringer.String",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22980": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "api/v3rpc/rpctypes/error.go",
+    "var errStringToError",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22979": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "server/auth/store.go",
+    "func authStore.AuthInfoFromTLS",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22972": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.InsertStep",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.InsertStep",
+    "changed"
+   ]
+  ]
+ },
+ "22970": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "pkg/adt/interval_tree.go",
+    "func intervalTree.Intersects",
+    "changed"
+   ],
+   [
+    "pkg/adt/interval_tree.go",
+    "func intervalTree.Visit",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "pkg/adt/interval_tree.go",
+    "func intervalTree.Visit",
+    "changed"
+   ]
+  ]
+ },
+ "22969": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "client/v3/compare.go",
+    "func Cmp.WithValueBytes",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22968": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "client/pkg/verify/verify.go",
+    "func DisableVerifications",
+    "changed"
+   ],
+   [
+    "client/pkg/verify/verify.go",
+    "func EnableVerifications",
+    "changed"
+   ],
+   [
+    "client/pkg/verify/verify.go",
+    "func restoreEnv",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22967": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "pkg/schedule/schedule.go",
+    "func fifo.Stop",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "pkg/schedule/schedule.go",
+    "func fifo.Stop",
+    "changed"
+   ]
+  ]
+ },
+ "22966": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "client/pkg/transport/limit_listen.go",
+    "func LimitListener",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/limit_listen.go",
+    "func limitListener.release",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/limit_listen.go",
+    "type limitListener",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/limit_listen.go",
+    "func limitListener.acquire",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/limit_listen.go",
+    "func limitListener.Accept",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/limit_listen.go",
+    "func limitListener.Close",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22965": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "client/pkg/transport/listener.go",
+    "func SelfCert",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22964": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "pkg/featuregate/feature_gate.go",
+    "func featureGate.DeepCopy",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22959": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "client/v3/watch.go",
+    "func valCtx.Deadline",
+    "removed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func watcher.newWatcherGRPCStream",
+    "changed"
+   ],
+   [
+    "client/v3/watch.go",
+    "var zeroTime",
+    "removed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func valCtx.Done",
+    "removed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func valCtx.Err",
+    "removed"
+   ],
+   [
+    "client/v3/watch.go",
+    "var valCtxCh",
+    "removed"
+   ],
+   [
+    "client/v3/watch.go",
+    "type valCtx",
+    "removed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22956": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "server/auth/jwt.go",
+    "func tokenJWT.info",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22953": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "server/etcdserver/api/rafthttp/snapshot_sender.go",
+    "func snapshotSender.send",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/snapshot_sender.go",
+    "func createSnapBody",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/http.go",
+    "func snapshotHandler.ServeHTTP",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/snapshot_digest.go",
+    "var snapshotDigestTrailer",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/snapshot_digest.go",
+    "var errSnapshotDigest",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/snapshot_digest.go",
+    "type snapshotDigestReader",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/snapshot_digest.go",
+    "func newSnapshotDigestReader",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/snapshot_digest.go",
+    "func snapshotDigestReader.Read",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/snapshot_digest.go",
+    "func snapshotPayloadReader",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22951": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "server/auth/jwt.go",
+    "func tokenJWT.info",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22950": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "client/pkg/transport/keepalive_listener.go",
+    "func keepaliveListener.Accept",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22949": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "client/pkg/transport/timeout_dialer.go",
+    "func rwTimeoutDialer.Dial",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22948": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.StepWithFunction",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.StepWithFunction",
+    "changed"
+   ]
+  ]
+ },
+ "22941": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "server/etcdserver/apply/backend.go",
+    "func applierV3backend.Alarm",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/apply/backend.go",
+    "func applierV3backend.Alarm",
+    "changed"
+   ]
+  ]
+ },
+ "22938": {
+  "mergebase": "09143cbfa4543fee46fd5a7a6d76eff0da2c49ca",
+  "changed": [
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnCommon.rangeKeys",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnCommon.rangeKeys",
+    "changed"
+   ]
+  ]
+ },
+ "22931": {
+  "mergebase": "09143cbfa4543fee46fd5a7a6d76eff0da2c49ca",
+  "changed": [
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ]
+  ]
+ },
+ "22927": {
+  "mergebase": "6db057ed2d65aadea71d7ae912b4560c33af254d",
+  "changed": [
+   [
+    "server/etcdserver/apply/quota.go",
+    "func newQuotaApplierV3",
+    "changed"
+   ],
+   [
+    "server/storage/quota.go",
+    "func BackendQuota.Available",
+    "changed"
+   ],
+   [
+    "server/storage/quota.go",
+    "func NewBackendQuota",
+    "changed"
+   ],
+   [
+    "server/storage/quota.go",
+    "type BackendQuota",
+    "changed"
+   ],
+   [
+    "server/storage/quota.go",
+    "func BackendQuota.Remaining",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/apply/quota.go",
+    "func newQuotaApplierV3",
+    "changed"
+   ]
+  ]
+ },
+ "22925": {
+  "mergebase": "a99e920890e0b9df77825c30e6a7a9b3bc06c324",
+  "changed": [
+   [
+    "server/etcdserver/bootstrap.go",
+    "type bootstrappedRaft",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrapNewWAL",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrapRaft",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrapRaftFromCluster",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrappedRaft.newRaftNode",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func initialClusterRaftState",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22900": {
+  "mergebase": "a99e920890e0b9df77825c30e6a7a9b3bc06c324",
+  "changed": [
+   [
+    "server/storage/backend/tx_buffer.go",
+    "func txReadBuffer.reset",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22896": {
+  "mergebase": "f872eb465ed3d2d056ec16742a1a2f8e322a5751",
+  "changed": [
+   [
+    "server/lease/lessor.go",
+    "func lessor.Renew",
+    "changed"
+   ],
+   [
+    "server/lease/lessor.go",
+    "type lessor",
+    "changed"
+   ],
+   [
+    "server/lease/lessor.go",
+    "func lessor.checkpointScheduledLeases",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22894": {
+  "mergebase": "f872eb465ed3d2d056ec16742a1a2f8e322a5751",
+  "changed": [
+   [
+    "server/auth/jwt.go",
+    "func tokenJWT.info",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22890": {
+  "mergebase": "f872eb465ed3d2d056ec16742a1a2f8e322a5751",
+  "changed": [
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ]
+  ]
+ },
+ "22888": {
+  "mergebase": "f872eb465ed3d2d056ec16742a1a2f8e322a5751",
+  "changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ]
+  ]
+ },
+ "22886": {
+  "mergebase": "f872eb465ed3d2d056ec16742a1a2f8e322a5751",
+  "changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Range",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Range",
+    "changed"
+   ]
+  ]
+ },
+ "22884": {
+  "mergebase": "f872eb465ed3d2d056ec16742a1a2f8e322a5751",
+  "changed": [
+   [
+    "server/storage/backend/tx_buffer.go",
+    "func txReadBuffer.reset",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22882": {
+  "mergebase": "f872eb465ed3d2d056ec16742a1a2f8e322a5751",
+  "changed": [
+   [
+    "server/storage/backend/read_tx.go",
+    "func baseReadTx.UnsafeRange",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/backend/read_tx.go",
+    "func baseReadTx.UnsafeRange",
+    "changed"
+   ]
+  ]
+ },
+ "22878": {
+  "mergebase": "f872eb465ed3d2d056ec16742a1a2f8e322a5751",
+  "changed": [
+   [
+    "client/pkg/transport/listener_tls.go",
+    "func checkCRL",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22869": {
+  "mergebase": "e4cf2bb0978fc844f50f220f2c30c91b4d412f28",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.PromoteMember",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "var errMemberPromoteOutcomeUnknown",
+    "added"
+   ],
+   [
+    "server/etcdserver/cluster_util.go",
+    "func promoteMemberHTTP",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22867": {
+  "mergebase": "f31a5aa5c3bbdb100b366a0ee2021918e95e4576",
+  "changed": [
+   [
+    "server/etcdserver/txn/txn.go",
+    "func mkGteRange",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22866": {
+  "mergebase": "e4cf2bb0978fc844f50f220f2c30c91b4d412f28",
+  "changed": [
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func NewStore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.restore",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.restore",
+    "changed"
+   ]
+  ]
+ },
+ "22865": {
+  "mergebase": "70ea96cfb86d938b7daa9bb181046c62d361fc6a",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.PromoteMember",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "var errMemberPromoteOutcomeUnknown",
+    "added"
+   ],
+   [
+    "server/etcdserver/cluster_util.go",
+    "func promoteMemberHTTP",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22861": {
+  "mergebase": "70ea96cfb86d938b7daa9bb181046c62d361fc6a",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.run",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applyAll",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "type etcdProgress",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func NewServer",
+    "changed"
+   ],
+   [
+    "server/lease/lessor.go",
+    "func FakeLessor.Recover",
+    "changed"
+   ],
+   [
+    "server/lease/lessor.go",
+    "func newLessor",
+    "removed"
+   ],
+   [
+    "server/lease/lessor.go",
+    "type Lessor",
+    "changed"
+   ],
+   [
+    "server/lease/lessor.go",
+    "func NewLessor",
+    "changed"
+   ],
+   [
+    "server/lease/lessor.go",
+    "func lessor.Recover",
+    "changed"
+   ],
+   [
+    "server/lease/lessor.go",
+    "func lessor.initAndRecover",
+    "removed"
+   ],
+   [
+    "server/storage/schema/lease.go",
+    "func bytesToLeaseID",
+    "removed"
+   ],
+   [
+    "server/storage/schema/lease.go",
+    "func MustUnsafeGetAllLeases",
+    "removed"
+   ],
+   [
+    "server/storage/schema/lease.go",
+    "func UnsafeGetAllLeases",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.run",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applyAll",
+    "changed"
+   ],
+   [
+    "server/lease/lessor.go",
+    "func lessor.Recover",
+    "changed"
+   ],
+   [
+    "server/lease/lessor.go",
+    "func lessor.initAndRecover",
+    "removed"
+   ]
+  ]
+ },
+ "22850": {
+  "mergebase": "dd2c518ff5e2e37b5a66b6017b82d0bbfe9f304b",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.revokeExpiredLeases",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.ensureLeadership",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.confirmLeadership",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.revokeExpiredLeases",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.ensureLeadership",
+    "changed"
+   ]
+  ]
+ },
+ "22822": {
+  "mergebase": "26c377acad0aef275effc213680cd02c7591f9e0",
+  "changed": [
+   [
+    "server/etcdserver/raft.go",
+    "type toApply",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "type raftNode",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.onStop",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func newRaftNode",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "type raftNodeConfig",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.start",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.persistRaftData",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.send",
+    "added"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applyAll",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.run",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.snapshot",
+    "changed"
+   ],
+   [
+    "server/features/etcd_features.go",
+    "var DefaultEtcdServerFeatureGates",
+    "changed"
+   ],
+   [
+    "server/features/etcd_features.go",
+    "var RaftAsyncStorageWrites",
+    "added"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrappedRaft.newRaftNode",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func raftConfig",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.waitForSnapshotInstall",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "type appendWorker",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func newAppendWorker",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.processAsyncReady",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.runAppendWorker",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func hardStateFromAppend",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.stopAppendWorker",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func extendsEntries",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.processSnapshotAppend",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "type snapshotInstall",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.waitForCommitSaved",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func closedNotifyc",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.processStorageAppends",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.sendAppendResponses",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "var asyncAppendQueueSize",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func appendWorker.setSavedCommit",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.newAsyncToApply",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.finishSnapshotInstall",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.sendStorageResponses",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft_async_storage.go",
+    "func raftNode.drainAppends",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.onStop",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.start",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applyAll",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.run",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.snapshot",
+    "changed"
+   ]
+  ]
+ },
+ "22807": {
+  "mergebase": "2798ad7d53d72916ec913a33d3eff36401692a8b",
+  "changed": [
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.ClientConfig",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "type TLSInfo",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.ServerConfig",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.SetDynamicTrustRoots",
+    "added"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "type CertPoolProvider",
+    "added"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.applyDynamicClientTrustRoots",
+    "added"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.verifyDynamicServerCertificate",
+    "added"
+   ],
+   [
+    "client/pkg/transport/cert_pool_file_provider.go",
+    "var DefaultCAReloadInterval",
+    "added"
+   ],
+   [
+    "client/pkg/transport/cert_pool_file_provider.go",
+    "func NewFileCertPoolProvider",
+    "added"
+   ],
+   [
+    "client/pkg/transport/cert_pool_file_provider.go",
+    "func newFileCertPoolProvider",
+    "added"
+   ],
+   [
+    "client/pkg/transport/cert_pool_file_provider.go",
+    "func FileCertPoolProvider.Reload",
+    "added"
+   ],
+   [
+    "client/pkg/transport/cert_pool_file_provider.go",
+    "func FileCertPoolProvider.Close",
+    "added"
+   ],
+   [
+    "client/pkg/transport/cert_pool_file_provider.go",
+    "type FileCertPoolProvider",
+    "added"
+   ],
+   [
+    "client/pkg/transport/cert_pool_file_provider.go",
+    "func FileCertPoolProvider.GetCertPool",
+    "added"
+   ],
+   [
+    "client/pkg/transport/cert_pool_file_provider.go",
+    "func FileCertPoolProvider.Start",
+    "added"
+   ],
+   [
+    "client/pkg/transport/cert_pool_file_provider.go",
+    "func hashPEMContent",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22806": {
+  "mergebase": "d87ef4ced7b6ecc5cf1e647b0a2931bc593b9aaf",
+  "changed": [
+   [
+    "server/storage/schema/auth.go",
+    "func authReadTx.UnsafeReadAuthRevision",
+    "changed"
+   ],
+   [
+    "server/storage/schema/auth.go",
+    "func unsafeReadAuthRevision",
+    "changed"
+   ],
+   [
+    "server/storage/schema/auth.go",
+    "func authBatchTx.UnsafeReadAuthRevision",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22797": {
+  "mergebase": "08d331281e1e26189c9715cf0bc686cd165b1997",
+  "changed": [
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func watchableStore.watch",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "type watchable",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/watcher.go",
+    "func watchStream.Watch",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/watcher.go",
+    "type WatchStream",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func watchableStore.watch",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/watcher.go",
+    "func watchStream.Watch",
+    "changed"
+   ]
+  ]
+ },
+ "22774": {
+  "mergebase": "fc81ffd2d5d79d4c685e476cedb7c5296ee019c4",
+  "changed": [
+   [
+    "pkg/traceutil/trace.go",
+    "func newTrace",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.InsertStep",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.LogIfLong",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.LogWithStepThreshold",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.LogAllStepsIfLong",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Get",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.Step",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.AddField",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func EnsureTrace",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "type Trace",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func fieldsToAttributes",
+    "added"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.End",
+    "added"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func fieldToAttribute",
+    "added"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.RecordError",
+    "added"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.Txn",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.Put",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.LeaseRenew",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.LeaseGrant",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.raftRequest",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.Compact",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.LeaseRevoke",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.processInternalRaftRequestOnce",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.RangeStream",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.DeleteRange",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.Range",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "pkg/traceutil/trace.go",
+    "func newTrace",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.InsertStep",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.LogIfLong",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.LogWithStepThreshold",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.LogAllStepsIfLong",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Get",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.Step",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func Trace.AddField",
+    "changed"
+   ],
+   [
+    "pkg/traceutil/trace.go",
+    "func EnsureTrace",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.raftRequest",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.LeaseRevoke",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.processInternalRaftRequestOnce",
+    "changed"
+   ]
+  ]
+ },
+ "22772": {
+  "mergebase": "6974f522338b7dc67575080f07285e5b4348d47d",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.mayAddMember",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.mayRemoveMember",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22757": {
+  "mergebase": "d622ec57cf46c119f1a550343c34b26327cead0f",
+  "changed": [
+   [
+    "server/etcdserver/api/rafthttp/transport.go",
+    "func Transport.AddRemote",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22751": {
+  "mergebase": "d622ec57cf46c119f1a550343c34b26327cead0f",
+  "changed": [
+   [
+    "server/etcdserver/api/rafthttp/msgappv2_codec.go",
+    "func msgAppV2Decoder.decode",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/api/rafthttp/msgappv2_codec.go",
+    "func msgAppV2Decoder.decode",
+    "changed"
+   ]
+  ]
+ },
+ "22731": {
+  "mergebase": "d622ec57cf46c119f1a550343c34b26327cead0f",
+  "changed": [
+   [
+    "client/v3/client.go",
+    "func Client.dial",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "client/v3/client.go",
+    "func Client.dial",
+    "changed"
+   ]
+  ]
+ },
+ "22730": {
+  "mergebase": "d622ec57cf46c119f1a550343c34b26327cead0f",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.revokeExpiredLeases",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.revokeExpiredLeases",
+    "changed"
+   ]
+  ]
+ },
+ "22704": {
+  "mergebase": "841f0486375d5f24889b5530559d64ddedc5fc63",
+  "changed": [
+   [
+    "client/pkg/transport/listener.go",
+    "type TLSInfo",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.ServerConfig",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22698": {
+  "mergebase": "4b0b745025716b893c64dbee443e3f969931a16b",
+  "changed": [
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func watcher.send",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func watchableStore.syncWatchersLoop",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func watcher.send",
+    "changed"
+   ]
+  ]
+ },
+ "22675": {
+  "mergebase": "1573d59416efa220421c451f5266b24a5d8374ef",
+  "changed": [
+   [
+    "server/config/config.go",
+    "type ServerConfig",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "type EtcdServer",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.Start",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func waitForHealthNotifier",
+    "added"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.AddHealthNotifier",
+    "added"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func healthCheckConfig",
+    "added"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.GetHealthNotifier",
+    "added"
+   ],
+   [
+    "server/features/etcd_features.go",
+    "var DefaultEtcdServerFeatureGates",
+    "changed"
+   ],
+   [
+    "server/features/etcd_features.go",
+    "var ServerHealthCheck",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "type reloadingNotifier",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "func reloadingNotifier.HealthCheckFailed",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "func reloadingNotifier.HealthCheckRecovered",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "func reloadingNotifier.DefragStarted",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "type HealthNotifier",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "type MultiNotifier",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "func NewMultiNotifier",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "func MultiNotifier.HealthCheckRecovered",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "func MultiNotifier.DefragStarted",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "func MultiNotifier.DefragFinished",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "func reloadingNotifier.DefragFinished",
+    "added"
+   ],
+   [
+    "server/etcdserver/health_notifier.go",
+    "func MultiNotifier.HealthCheckFailed",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.Start",
+    "changed"
+   ]
+  ]
+ },
+ "22666": {
+  "mergebase": "e0ccf652e3e31c9adbc03b8d94d83501f467e537",
+  "changed": [
+   [
+    "server/auth/store.go",
+    "func authStore.Recover",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/auth/store.go",
+    "func authStore.Recover",
+    "changed"
+   ]
+  ]
+ },
+ "22658": {
+  "mergebase": "f3221acd10232a9f6ef0c36438517bdbc918ea26",
+  "changed": [
+   [
+    "client/v3/client.go",
+    "func Client.SetEndpoints",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "client/v3/client.go",
+    "func Client.SetEndpoints",
+    "changed"
+   ]
+  ]
+ },
+ "22650": {
+  "mergebase": "32e390025bed53d5a4fa75db78a46b25c4e87bdd",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func NewServer",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22639": {
+  "mergebase": "bf9cadf044f0531036a61c9b6dbeba8aef2a3b30",
+  "changed": [
+   [
+    "client/pkg/transport/timeout_dialer.go",
+    "type rwTimeoutDialer",
+    "removed"
+   ],
+   [
+    "client/pkg/transport/timeout_dialer.go",
+    "func rwTimeoutDialer.Dial",
+    "removed"
+   ],
+   [
+    "client/pkg/transport/timeout_dialer.go",
+    "func withTimeouts",
+    "added"
+   ],
+   [
+    "client/pkg/transport/timeout_transport.go",
+    "func NewTimeoutTransport",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/transport.go",
+    "func NewTransport",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/transport.go",
+    "func newTransport",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22619": {
+  "mergebase": "22cc5d9acd4a5953dfdfc2594dbeb53da89bb0d4",
+  "changed": [
+   [
+    "cache/cache.go",
+    "func Cache.watchEvents",
+    "changed"
+   ],
+   [
+    "cache/cache.go",
+    "func Cache.watch",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "cache/cache.go",
+    "func Cache.watchEvents",
+    "changed"
+   ],
+   [
+    "cache/cache.go",
+    "func Cache.watch",
+    "changed"
+   ]
+  ]
+ },
+ "22618": {
+  "mergebase": "6782f5229b8a6dbc5f6d421107fd70d66de98694",
+  "changed": [
+   [
+    "cache/cache.go",
+    "func Cache.watchEvents",
+    "changed"
+   ],
+   [
+    "cache/cache.go",
+    "func Cache.watch",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "cache/cache.go",
+    "func Cache.watchEvents",
+    "changed"
+   ],
+   [
+    "cache/cache.go",
+    "func Cache.watch",
+    "changed"
+   ]
+  ]
+ },
+ "22616": {
+  "mergebase": "22cc5d9acd4a5953dfdfc2594dbeb53da89bb0d4",
+  "changed": [
+   [
+    "server/etcdserver/txn/range.go",
+    "func sortRangeResults",
+    "changed"
+   ],
+   [
+    "server/etcdserver/txn/range.go",
+    "func rangeLimit",
+    "changed"
+   ],
+   [
+    "server/etcdserver/txn/range.go",
+    "func rangeSortOrder",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/txn/range.go",
+    "func sortRangeResults",
+    "changed"
+   ],
+   [
+    "server/etcdserver/txn/range.go",
+    "func rangeLimit",
+    "changed"
+   ]
+  ]
+ },
+ "22615": {
+  "mergebase": "22cc5d9acd4a5953dfdfc2594dbeb53da89bb0d4",
+  "changed": [
+   [
+    "server/etcdserver/txn/range.go",
+    "func sortRangeResults",
+    "changed"
+   ],
+   [
+    "server/etcdserver/txn/range.go",
+    "func rangeLimit",
+    "changed"
+   ],
+   [
+    "server/etcdserver/txn/range.go",
+    "func rangeSortOrder",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/txn/range.go",
+    "func sortRangeResults",
+    "changed"
+   ],
+   [
+    "server/etcdserver/txn/range.go",
+    "func rangeLimit",
+    "changed"
+   ]
+  ]
+ },
+ "22594": {
+  "mergebase": "d3c8a155909211c6681f3075802a4aacf11528b4",
+  "changed": [
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func watchableStore.syncWatchers",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func rangeEvents",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22589": {
+  "mergebase": "d3c8a155909211c6681f3075802a4aacf11528b4",
+  "changed": [
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.downgradeCancel",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.downgradeEnable",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22575": {
+  "mergebase": "bc12c9498b824c4ddf69b489ad69176dda521c04",
+  "changed": [
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.downgradeCancel",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.downgradeEnable",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22566": {
+  "mergebase": "88235ecd0c1031cc0293f3887ef11dab64b14758",
+  "changed": [
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.ServerConfig",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "type TLSInfo",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.Empty",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.ClientConfig",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener_tls.go",
+    "func newTLSListener",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener_tls.go",
+    "func TLSInfo.ConfigureCRLVerification",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/tls_config_provider.go",
+    "func cloneTLSConfig",
+    "added"
+   ],
+   [
+    "client/pkg/transport/tls_config_provider.go",
+    "type TLSConfigProvider",
+    "added"
+   ],
+   [
+    "client/pkg/transport/tls_config_provider.go",
+    "var _",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22562": {
+  "mergebase": "f061acd0902d489041448cdd19d71a345d27b9f5",
+  "changed": [
+   [
+    "server/storage/mvcc/hash.go",
+    "func kvHasher.WriteKeyValue",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/hash.go",
+    "func kvHasher.WriteKeyValue",
+    "changed"
+   ]
+  ]
+ },
+ "22550": {
+  "mergebase": "f061acd0902d489041448cdd19d71a345d27b9f5",
+  "changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "type index",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Get",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Revisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.CountRevisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Range",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.unsafeGet",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.restoreTombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.tombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.since",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.keep",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.findGeneration",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "type generation",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.doCompact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.get",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func generation.walk",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "type revisionLease",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func restoreIntoIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.deleteRange",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnCommon.rangeKeys",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Get",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Revisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.CountRevisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Range",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.unsafeGet",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.restoreTombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.tombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.findGeneration",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.doCompact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.get",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func generation.walk",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func restoreIntoIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.deleteRange",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnCommon.rangeKeys",
+    "changed"
+   ]
+  ]
+ },
+ "22529": {
+  "mergebase": "91703b3d47f3208f9095f77f765c27cc1510ce9a",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ]
+  ]
+ },
+ "22527": {
+  "mergebase": "91703b3d47f3208f9095f77f765c27cc1510ce9a",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.publishV3",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.waitApplyWithinRequestLimit",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.publishV3",
+    "changed"
+   ]
+  ]
+ },
+ "22525": {
+  "mergebase": "91703b3d47f3208f9095f77f765c27cc1510ce9a",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.publishV3",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.start",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "type EtcdServer",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.hasPublishedAttributes",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.publishV3",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.start",
+    "changed"
+   ]
+  ]
+ },
+ "22518": {
+  "mergebase": "64f26db45f5feb2c491a9eb82768a2f41fc857df",
+  "changed": [
+   [
+    "server/storage/backend.go",
+    "func OpenSnapshotBackend",
+    "changed"
+   ],
+   [
+    "server/storage/backend.go",
+    "func syncSnapDir",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/backend.go",
+    "func OpenSnapshotBackend",
+    "changed"
+   ]
+  ]
+ },
+ "22515": {
+  "mergebase": "64f26db45f5feb2c491a9eb82768a2f41fc857df",
+  "changed": [
+   [
+    "server/storage/mvcc/hash.go",
+    "type kvHasher",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "func kvHasher.WriteKeyValue",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "func unsafeHashByRev",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.hashByRev",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/hash.go",
+    "func kvHasher.WriteKeyValue",
+    "changed"
+   ]
+  ]
+ },
+ "22510": {
+  "mergebase": "64f26db45f5feb2c491a9eb82768a2f41fc857df",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ]
+  ]
+ },
+ "22496": {
+  "mergebase": "7583cc6e7e2756bb4166d646fe48d2fa1863b4b6",
+  "changed": [
+   [
+    "pkg/schedule/schedule.go",
+    "func fifo.executeJob",
+    "changed"
+   ],
+   [
+    "server/etcdserver/metrics.go",
+    "func init",
+    "changed"
+   ],
+   [
+    "server/etcdserver/metrics.go",
+    "var applyBatchPending",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.start",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func cloneCommittedEntries",
+    "added"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.run",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "pkg/schedule/schedule.go",
+    "func fifo.executeJob",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.start",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.run",
+    "changed"
+   ]
+  ]
+ },
+ "22495": {
+  "mergebase": "7583cc6e7e2756bb4166d646fe48d2fa1863b4b6",
+  "changed": [
+   [
+    "pkg/wait/wait_time.go",
+    "type WaitTime",
+    "changed"
+   ],
+   [
+    "pkg/wait/wait_time.go",
+    "type timeList",
+    "changed"
+   ],
+   [
+    "pkg/wait/wait_time.go",
+    "func timeList.Wait",
+    "changed"
+   ],
+   [
+    "pkg/wait/wait_time.go",
+    "func timeList.Trigger",
+    "changed"
+   ],
+   [
+    "pkg/wait/wait_time.go",
+    "func deadlineHeap.pop",
+    "added"
+   ],
+   [
+    "pkg/wait/wait_time.go",
+    "func timeList.Pending",
+    "added"
+   ],
+   [
+    "pkg/wait/wait_time.go",
+    "type deadlineHeap",
+    "added"
+   ],
+   [
+    "pkg/wait/wait_time.go",
+    "func deadlineHeap.push",
+    "added"
+   ],
+   [
+    "server/etcdserver/metrics.go",
+    "func init",
+    "changed"
+   ],
+   [
+    "server/etcdserver/metrics.go",
+    "var applyWaitPending",
+    "added"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applyAll",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "pkg/wait/wait_time.go",
+    "func timeList.Wait",
+    "changed"
+   ],
+   [
+    "pkg/wait/wait_time.go",
+    "func timeList.Trigger",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applyAll",
+    "changed"
+   ]
+  ]
+ },
+ "22493": {
+  "mergebase": "d622ec57cf46c119f1a550343c34b26327cead0f",
+  "changed": [
+   [
+    "server/auth/store.go",
+    "func authStore.AuthInfoFromCtx",
+    "changed"
+   ],
+   [
+    "server/auth/store.go",
+    "type internalRootContextValue",
+    "added"
+   ],
+   [
+    "server/auth/store.go",
+    "func WithRootInternal",
+    "added"
+   ],
+   [
+    "server/auth/store.go",
+    "type internalRootContextKey",
+    "added"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.revokeExpiredLeases",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.revokeExpiredLeases",
+    "changed"
+   ]
+  ]
+ },
+ "22481": {
+  "mergebase": "7583cc6e7e2756bb4166d646fe48d2fa1863b4b6",
+  "changed": [
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamReader.decodeLoop",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamWriter.run",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamReader.decodeLoop",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamWriter.run",
+    "changed"
+   ]
+  ]
+ },
+ "22478": {
+  "mergebase": "7583cc6e7e2756bb4166d646fe48d2fa1863b4b6",
+  "changed": [
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrappedBackend.Close",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22475": {
+  "mergebase": "4e090c033abc29636df2f844fbdd363adffcd90b",
+  "changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Tombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "type index",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "type keyIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func restoreIntoIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "type restoreResult",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.End",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "type storeTxnWrite",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.delete",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/metrics.go",
+    "func init",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/metrics.go",
+    "var liveKVPayloadGauge",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Tombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func restoreIntoIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.End",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.delete",
+    "changed"
+   ]
+  ]
+ },
+ "22441": {
+  "mergebase": "f094b9834a5aa0ef748b91509b824e324dd65700",
+  "changed": [
+   [
+    "server/etcdserver/api/rafthttp/http.go",
+    "func snapshotHandler.ServeHTTP",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22408": {
+  "mergebase": "fd8581e0490e8cebd9abf4c771c228f989adb76c",
+  "changed": [
+   [
+    "cache/cache.go",
+    "func Cache.getWatchLoop",
+    "changed"
+   ],
+   [
+    "cache/cache.go",
+    "func newCache",
+    "changed"
+   ],
+   [
+    "cache/cache.go",
+    "func Cache.get",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "cache/cache.go",
+    "func Cache.getWatchLoop",
+    "changed"
+   ],
+   [
+    "cache/cache.go",
+    "func newCache",
+    "changed"
+   ],
+   [
+    "cache/cache.go",
+    "func Cache.get",
+    "changed"
+   ]
+  ]
+ },
+ "22377": {
+  "mergebase": "8b3de3c66a736470049fe6bbfd45b7c5af683c12",
+  "changed": [
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.doCompact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func generation.isRecreatedAt",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.doCompact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func generation.isRecreatedAt",
+    "added"
+   ]
+  ]
+ },
+ "22358": {
+  "mergebase": "774da656e20285fb0bd20c205494675dc5f3b997",
+  "changed": [
+   [
+    "pkg/adt/interval_tree.go",
+    "func Int64Comparable.Compare",
+    "changed"
+   ],
+   [
+    "pkg/adt/interval_tree.go",
+    "func NewInt64Point",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22338": {
+  "mergebase": "a2b3d9fe864358c87a91176f388bc0cbe0da18dd",
+  "changed": [
+   [
+    "server/auth/metrics.go",
+    "func init",
+    "changed"
+   ],
+   [
+    "server/auth/metrics.go",
+    "var simpleTokenGauge",
+    "added"
+   ],
+   [
+    "server/auth/simple_token.go",
+    "type simpleTokenTTLKeeper",
+    "changed"
+   ],
+   [
+    "server/auth/simple_token.go",
+    "func simpleTokenTTLKeeper.addSimpleToken",
+    "changed"
+   ],
+   [
+    "server/auth/simple_token.go",
+    "func tokenSimple.enable",
+    "changed"
+   ],
+   [
+    "server/auth/simple_token.go",
+    "func simpleTokenTTLKeeper.run",
+    "changed"
+   ],
+   [
+    "server/auth/simple_token.go",
+    "func simpleTokenTTLKeeper.deleteSimpleToken",
+    "changed"
+   ],
+   [
+    "server/auth/simple_token.go",
+    "func tokenSimple.disable",
+    "changed"
+   ],
+   [
+    "server/auth/simple_token.go",
+    "var simpleTokenCountWarnThreshold",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22328": {
+  "mergebase": "d8a03ef08fb958516404b6063365ecc6dbfc0905",
+  "changed": [
+   [
+    "client/v3/client.go",
+    "func Client.SetEndpoints",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.dialWithBalancer",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func newClient",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.Close",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.Sync",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.dialSetupOpts",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.Dial",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.dial",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "type Client",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.Endpoints",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.endpointSnapshot",
+    "added"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "type EtcdManualResolver",
+    "removed"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func New",
+    "changed"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func EtcdManualResolver.Build",
+    "removed"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func EtcdManualResolver.SetEndpoints",
+    "removed"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func EtcdManualResolver.updateState",
+    "removed"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func EtcdManualResolver.state",
+    "removed"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func getCC",
+    "changed"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func BalancerServiceConfig",
+    "added"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func ManualResolver.Build",
+    "added"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func ManualResolver.SetEndpoints",
+    "added"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func ManualResolver.SetLeader",
+    "added"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func ManualResolver.updateState",
+    "added"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func ManualResolver.state",
+    "added"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "var _",
+    "added"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "type ManualResolver",
+    "added"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func NewWithBalancer",
+    "added"
+   ],
+   [
+    "client/v3/config.go",
+    "type Config",
+    "changed"
+   ],
+   [
+    "client/v3/config.go",
+    "func Config.WithLeaderAwareRefreshInterval",
+    "added"
+   ],
+   [
+    "client/v3/config.go",
+    "var LeaderAwareBalancerName",
+    "added"
+   ],
+   [
+    "client/v3/config.go",
+    "func Config.WithBalancer",
+    "added"
+   ],
+   [
+    "client/v3/config.go",
+    "func Config.WithLeaderAwareRediscoveryDelay",
+    "added"
+   ],
+   [
+    "client/v3/config.go",
+    "func Config.WithLeaderAwareStatusTimeout",
+    "added"
+   ],
+   [
+    "client/v3/config.go",
+    "var DefaultBalancerName",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func isMutationRequest",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "type hintIdentity",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func leaderTracker.run",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func leaderTracker.consumeInvalidation",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "type leaderStatus",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func selectLeader",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "var leaderRefreshJitterFraction",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "type leaderTracker",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func leaderTracker.promptRefreshDelay",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func leaderTracker.invalidate",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func leaderTracker.publish",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "var defaultLeaderStatusTimeout",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func newLeaderTracker",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func leaderTracker.invalidateHint",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func leaderTracker.signalInvalidation",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "var defaultLeaderRediscoveryDelay",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func requestOpsContainMutation",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func leaderTracker.waitForRefresh",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func leaderTracker.clear",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func leaderTracker.refresh",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "var defaultLeaderRefreshInterval",
+    "added"
+   ],
+   [
+    "client/v3/leader_routing.go",
+    "func Client.leaderUnaryInterceptor",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "client/v3/client.go",
+    "func Client.SetEndpoints",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.dialWithBalancer",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func newClient",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.dialSetupOpts",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.dial",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.Endpoints",
+    "changed"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func New",
+    "changed"
+   ],
+   [
+    "client/v3/internal/resolver/resolver.go",
+    "func EtcdManualResolver.SetEndpoints",
+    "removed"
+   ]
+  ]
+ },
+ "22304": {
+  "mergebase": "80dfedef534a54e0a0dd927bc7973fc1b6104472",
+  "changed": [
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func watchableStore.syncWatchers",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func watchableStore.syncWatcherCohort",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "type revCohort",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func cohortsByRevision",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22291": {
+  "mergebase": "f744d457f484e9f748a0700b48ef96dcf792df33",
+  "changed": [
+   [
+    "client/v3/lease.go",
+    "func lessor.closeRequireLeader",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22269": {
+  "mergebase": "5b75ac62cf042a185e902530c25fd3d59c095232",
+  "changed": [
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func watchableStore.syncWatchersLoop",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22265": {
+  "mergebase": "ee043b39e1757fede7cb7f261c1b547d8b188194",
+  "changed": [
+   [
+    "server/storage/mvcc/watchable_store.go",
+    "func watchableStore.syncWatchers",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22261": {
+  "mergebase": "ee043b39e1757fede7cb7f261c1b547d8b188194",
+  "changed": [
+   [
+    "api/version/version.go",
+    "func VersionForPeer",
+    "added"
+   ],
+   [
+    "client/v3/client.go",
+    "func minSupportedVersion",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/pipeline.go",
+    "func pipeline.post",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/snapshot_sender.go",
+    "func snapshotSender.send",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamReader.dial",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/transport.go",
+    "type Transport",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/transport.go",
+    "func Transport.removePeer",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/transport.go",
+    "func Transport.getPeerVersion",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/transport.go",
+    "func Transport.setPeerVersion",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/util.go",
+    "func createPostRequest",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/http.go",
+    "func streamHandler.ServeHTTP",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/api/rafthttp/pipeline.go",
+    "func pipeline.post",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamReader.dial",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/util.go",
+    "func createPostRequest",
+    "changed"
+   ]
+  ]
+ },
+ "22253": {
+  "mergebase": "7d7f884852f728972bf1e20c3f26840b6bbeb94c",
+  "changed": [
+   [
+    "client/v3/lease.go",
+    "func lessor.closeRequireLeader",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22252": {
+  "mergebase": "7d7f884852f728972bf1e20c3f26840b6bbeb94c",
+  "changed": [
+   [
+    "pkg/adt/interval_tree.go",
+    "func Int64Comparable.Compare",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22245": {
+  "mergebase": "ee043b39e1757fede7cb7f261c1b547d8b188194",
+  "changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "type index",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Get",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Revisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.CountRevisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.unsafeGet",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Range",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.get",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.keep",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.restoreTombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.doCompact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "type generation",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func generation.walk",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.tombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.since",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.findGeneration",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "type revisionLease",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func restoreIntoIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnCommon.rangeKeys",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.deleteRange",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Get",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Revisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.CountRevisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.unsafeGet",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Range",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.get",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.restoreTombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.doCompact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func generation.walk",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.tombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.findGeneration",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func restoreIntoIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnCommon.rangeKeys",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.deleteRange",
+    "changed"
+   ]
+  ]
+ },
+ "22243": {
+  "mergebase": "a279d15ac644f8420120673659110d07ef33a554",
+  "changed": [
+   [
+    "server/etcdserver/corrupt.go",
+    "func hashKVHandler.ServeHTTP",
+    "changed"
+   ],
+   [
+    "server/etcdserver/corrupt.go",
+    "var maxHashKVHTTPRequestSize",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22242": {
+  "mergebase": "a279d15ac644f8420120673659110d07ef33a554",
+  "changed": [
+   [
+    "server/etcdserver/read/read.go",
+    "func Read.LinearizableReadLoop",
+    "changed"
+   ],
+   [
+    "server/etcdserver/read/read.go",
+    "var slowReadLoopThreshold",
+    "added"
+   ],
+   [
+    "server/etcdserver/read/metrics.go",
+    "func init",
+    "changed"
+   ],
+   [
+    "server/etcdserver/read/metrics.go",
+    "var droppedReadLoopTraces",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/read/read.go",
+    "func Read.LinearizableReadLoop",
+    "changed"
+   ]
+  ]
+ },
+ "22223": {
+  "mergebase": "9ff8b78179d51b7c4826b5fd3f80214efe80ca7a",
+  "changed": [
+   [
+    "server/etcdserver/raft.go",
+    "type toApply",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "type raftNode",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func newRaftNode",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "type raftNodeConfig",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.start",
+    "changed"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.sendStorageResponses",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.processStorageAppendBatch",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "var asyncAppendQueueSize",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.runAsyncAppend",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.persistRaftData",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.processStorageAppend",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "type asyncAppendWork",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.processStorageAppends",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func toApply.notifyApplyCompleted",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.processAsyncReady",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func canBatchStorageAppend",
+    "added"
+   ],
+   [
+    "server/etcdserver/raft.go",
+    "func hardStateFromAppendMessage",
+    "added"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applyAll",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.run",
+    "changed"
+   ],
+   [
+    "server/features/etcd_features.go",
+    "var DefaultEtcdServerFeatureGates",
+    "changed"
+   ],
+   [
+    "server/features/etcd_features.go",
+    "var RaftAsyncStorageWrites",
+    "added"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrappedRaft.newRaftNode",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func raftConfig",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/raft.go",
+    "func raftNode.start",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applyAll",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.run",
+    "changed"
+   ]
+  ]
+ },
+ "22215": {
+  "mergebase": "14bd0caac423109dc5f3a89b83cba98b0f9ca9b3",
+  "changed": [
+   [
+    "server/storage/backend/backend.go",
+    "func newBackend",
+    "changed"
+   ],
+   [
+    "server/storage/backend/backend.go",
+    "func backend.ConcurrentReadTx",
+    "changed"
+   ],
+   [
+    "server/storage/backend/backend.go",
+    "func backend.defrag",
+    "changed"
+   ],
+   [
+    "server/storage/backend/batch_tx.go",
+    "func batchTxBuffered.unsafeCommit",
+    "changed"
+   ],
+   [
+    "server/storage/backend/batch_tx.go",
+    "func batchTx.UnsafeForEach",
+    "changed"
+   ],
+   [
+    "server/storage/backend/batch_tx.go",
+    "func unsafeForEach",
+    "changed"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func readTx.reset",
+    "changed"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "type baseReadTx",
+    "changed"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func baseReadTx.UnsafeForEach",
+    "changed"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func baseReadTx.UnsafeRange",
+    "changed"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func concurrentReadTx.RUnlock",
+    "changed"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func sharedBoltTx.lock",
+    "added"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func sharedBoltTx.unlock",
+    "added"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func sharedBoltTx.addWait",
+    "added"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func sharedBoltTx.setTx",
+    "added"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func sharedBoltTx.bucket",
+    "added"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "type sharedTx",
+    "added"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "type sharedBoltTx",
+    "added"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func sharedBoltTx.reset",
+    "added"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func newSharedTx",
+    "added"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func sharedBoltTx.finishWait",
+    "added"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func sharedBoltTx.clone",
+    "added"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func sharedBoltTx.wait",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/backend/backend.go",
+    "func backend.ConcurrentReadTx",
+    "changed"
+   ],
+   [
+    "server/storage/backend/batch_tx.go",
+    "func batchTxBuffered.unsafeCommit",
+    "changed"
+   ],
+   [
+    "server/storage/backend/batch_tx.go",
+    "func unsafeForEach",
+    "changed"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func readTx.reset",
+    "changed"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func baseReadTx.UnsafeForEach",
+    "changed"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func baseReadTx.UnsafeRange",
+    "changed"
+   ],
+   [
+    "server/storage/backend/read_tx.go",
+    "func concurrentReadTx.RUnlock",
+    "changed"
+   ]
+  ]
+ },
+ "22213": {
+  "mergebase": "547e001b1478750b32b8eab27aafba2b88fc2920",
+  "changed": [
+   [
+    "client/v3/compare.go",
+    "func mustInt64",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "client/v3/compare.go",
+    "func mustInt64",
+    "changed"
+   ]
+  ]
+ },
+ "22205": {
+  "mergebase": "9ff8b78179d51b7c4826b5fd3f80214efe80ca7a",
+  "changed": [
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.UpdateRaftAttributes",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.Members",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.VotingMembers",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.UnsafeLoad",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.Recover",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.RemoveMember",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.SetDowngradeInfo",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.Store",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func NewCluster",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.ID",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.Member",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.SetID",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.PromoteMember",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.IsReadyToAddVotingMember",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.IsReadyToRemoveVotingMember",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func MembersFromStore",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.genID",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.IsReadyToPromoteMember",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.buildMembershipMetric",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.updateMembershipMetric",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "var ApplyBoth",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.MemberIDs",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.PeerURLs",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.SetVersionChangedNotifier",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.AddMember",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.Version",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.VotingMemberIDs",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "type ShouldApplyV3",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func NewClusterFromMembers",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.IsIDRemoved",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.UpdateAttributes",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.SetVersion",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.DowngradeInfo",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func ValidateMaxLearnerConfig",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func NewClusterFromURLsMap",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.String",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.ValidateConfigurationChange",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.IsMemberExist",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "type RaftCluster",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "type ConfigChangeContext",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "var ApplyV2storeOnly",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func ValidateClusterAndAssignIDs",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.IsLocalMemberLearner",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.MemberByName",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.ClientURLs",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.SetBackend",
+    "removed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.Members",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.RemoveMember",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.ID",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.PromoteMember",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.updateMembershipMetric",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.AddMember",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.ValidateConfigurationChange",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.SetBackend",
+    "removed"
+   ]
+  ]
+ },
+ "22191": {
+  "mergebase": "3e3b4c181c69eaaee169d33cbdb9a94a369207bf",
+  "changed": [
+   [
+    "client/v3/watch.go",
+    "func watchGRPCStream.run",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22190": {
+  "mergebase": "14bd0caac423109dc5f3a89b83cba98b0f9ca9b3",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.StorageVersion",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.Cleanup",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.Cleanup",
+    "changed"
+   ]
+  ]
+ },
+ "22188": {
+  "mergebase": "14bd0caac423109dc5f3a89b83cba98b0f9ca9b3",
+  "changed": [
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.IsLocalMemberLearner",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22126": {
+  "mergebase": "6006f405800929b5e7e839e7a821d608a311579f",
+  "changed": [
+   [
+    "server/etcdserver/api/rafthttp/pipeline.go",
+    "func pipeline.post",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/snapshot_sender.go",
+    "func snapshotSender.post",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/api/rafthttp/pipeline.go",
+    "func pipeline.post",
+    "changed"
+   ]
+  ]
+ },
+ "22099": {
+  "mergebase": "3bc83eea262f086274b47f030b7901d0400e3f78",
+  "changed": [
+   [
+    "server/etcdserver/api/rafthttp/snapshot_sender.go",
+    "func snapshotSender.post",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22096": {
+  "mergebase": "3bc83eea262f086274b47f030b7901d0400e3f78",
+  "changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "type index",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.TombstoneSize",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.PutSize",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "type keyIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kv.go",
+    "type KV",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "type store",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func restoreIntoIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.setupMetricsReporter",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "type restoreResult",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.LogicalBytes",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.delete",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/metrics.go",
+    "func init",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/metrics.go",
+    "var reportDbLogicalSizeMu",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/metrics.go",
+    "var dbLogicalSize",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/metrics.go",
+    "var reportDbLogicalSize",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func restoreIntoIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.restore",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.setupMetricsReporter",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.delete",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_txn.go",
+    "func storeTxnWrite.put",
+    "changed"
+   ]
+  ]
+ },
+ "22095": {
+  "mergebase": "3bc83eea262f086274b47f030b7901d0400e3f78",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func NewServer",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22087": {
+  "mergebase": "12caed621b38312cc1084113415bf135c59e6457",
+  "changed": [
+   [
+    "client/v3/lease.go",
+    "func lessor.closeRequireLeader",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "22076": {
+  "mergebase": "468229d1d1b1ad2ffd522e94883e2ea130e3251f",
+  "changed": [],
+  "verified_changed": []
+ },
+ "22075": {
+  "mergebase": "468229d1d1b1ad2ffd522e94883e2ea130e3251f",
+  "changed": [],
+  "verified_changed": []
+ },
+ "22051": {
+  "mergebase": "b9ba05c8ec9aba815bf4736e79c9448e9fed7c1a",
+  "changed": [
+   [
+    "server/etcdserver/api/rafthttp/peer.go",
+    "func peer.send",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "type streamWriter",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamWriter.run",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "var maxPendingBytes",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamWriter.run",
+    "changed"
+   ]
+  ]
+ },
+ "22046": {
+  "mergebase": "6bb7e5eea0b16b47e50a65be0ce32135a51823a5",
+  "changed": [
+   [
+    "server/storage/backend.go",
+    "func OpenSnapshotBackend",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/snap/db.go",
+    "func Snapshotter.SaveDBFrom",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/snap/db.go",
+    "func Snapshotter.isPendingDB",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/snap/db.go",
+    "func Snapshotter.ReleaseDBSnapshot",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/snap/db.go",
+    "func Snapshotter.markPendingDB",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/snap/snapshotter.go",
+    "type Snapshotter",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/snap/snapshotter.go",
+    "func New",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/snap/snapshotter.go",
+    "func Snapshotter.ReleaseSnapDBs",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/backend.go",
+    "func OpenSnapshotBackend",
+    "changed"
+   ]
+  ]
+ },
+ "21987": {
+  "mergebase": "61d518f55effaf5edcedcb2a696504795b4fa7bd",
+  "changed": [
+   [
+    "server/storage/backend/tx_buffer.go",
+    "func txWriteBuffer.writeback",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/backend/tx_buffer.go",
+    "func txWriteBuffer.writeback",
+    "changed"
+   ]
+  ]
+ },
+ "21982": {
+  "mergebase": "61d518f55effaf5edcedcb2a696504795b4fa7bd",
+  "changed": [
+   [
+    "server/storage/backend/batch_tx.go",
+    "type BatchTx",
+    "changed"
+   ],
+   [
+    "server/storage/backend/batch_tx.go",
+    "func batchTxBuffered.UnsafeDeleteForCompaction",
+    "added"
+   ],
+   [
+    "server/storage/backend/batch_tx.go",
+    "func batchTx.UnsafeDeleteForCompaction",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/kvstore_compaction.go",
+    "func store.scheduleCompaction",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/kvstore_compaction.go",
+    "func store.scheduleCompaction",
+    "changed"
+   ]
+  ]
+ },
+ "21974": {
+  "mergebase": "f5641854d26c1c14259c3eee4c680998f2a9d9a2",
+  "changed": [],
+  "verified_changed": []
+ },
+ "21968": {
+  "mergebase": "22d55b52acba4d981da3d139b6bc8912c7cadd18",
+  "changed": [
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.updateCompactRev",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.compactLockfree",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.Compact",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.updateCompactRev",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.compactLockfree",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.Compact",
+    "changed"
+   ]
+  ]
+ },
+ "21951": {
+  "mergebase": "e9b62f804766edf77cfa918d600cb6fb2c56b401",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func NewServer",
+    "changed"
+   ],
+   [
+    "server/features/etcd_features.go",
+    "var DefaultEtcdServerFeatureGates",
+    "changed"
+   ],
+   [
+    "server/features/etcd_features.go",
+    "var IndexDrivenCompaction",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "type index",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Compact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.compact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.compact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "type StoreConfig",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_compaction.go",
+    "func store.scheduleCompaction",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_compaction.go",
+    "func store.scheduleCompactionIndexDriven",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Compact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/key_index.go",
+    "func keyIndex.compact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.compact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore_compaction.go",
+    "func store.scheduleCompaction",
+    "changed"
+   ]
+  ]
+ },
+ "21909": {
+  "mergebase": "12caed621b38312cc1084113415bf135c59e6457",
+  "changed": [
+   [
+    "client/v3/client.go",
+    "func Client.UpdateAuthToken",
+    "added"
+   ],
+   [
+    "server/auth/jwt.go",
+    "func tokenJWT.info",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21874": {
+  "mergebase": "9ed485d3e37bbdddff471f5c6d6d7f62048c07d1",
+  "changed": [
+   [
+    "server/etcdserver/api/rafthttp/msgappv2_codec.go",
+    "func msgAppV2Decoder.decode",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/api/rafthttp/msgappv2_codec.go",
+    "func msgAppV2Decoder.decode",
+    "changed"
+   ]
+  ]
+ },
+ "21867": {
+  "mergebase": "9ed485d3e37bbdddff471f5c6d6d7f62048c07d1",
+  "changed": [
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrappedCluster.Finalize",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21845": {
+  "mergebase": "6640131cb64c6927ee94ba806de15c9c0471f110",
+  "changed": [
+   [
+    "server/auth/store.go",
+    "func authStore.RoleGrantPermission",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21829": {
+  "mergebase": "f6bc7a9650ff8d8b05eee65c60f0eb9bd3fdd362",
+  "changed": [
+   [
+    "server/etcdserver/api/rafthttp/util.go",
+    "func serverVersion",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/util.go",
+    "func minClusterVersion",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/api/rafthttp/util.go",
+    "func serverVersion",
+    "changed"
+   ]
+  ]
+ },
+ "21809": {
+  "mergebase": "23db69a42c190e3589b656e717e63cfcd2ac89ce",
+  "changed": [
+   [
+    "client/v3/client.go",
+    "func NewCtxClient",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21804": {
+  "mergebase": "dde11c0d4cd3ca9019f5c76aa1d986041374aeec",
+  "changed": [
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.genID",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/member.go",
+    "func computeMemberID",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21776": {
+  "mergebase": "d5527f23efe5450dfe8d596a8929cba56ce0309e",
+  "changed": [
+   [
+    "server/features/etcd_features.go",
+    "var DefaultEtcdServerFeatureGates",
+    "changed"
+   ],
+   [
+    "server/features/etcd_features.go",
+    "var DefragmentedSnapshot",
+    "added"
+   ],
+   [
+    "server/storage/backend/backend.go",
+    "func backend.Snapshot",
+    "changed"
+   ],
+   [
+    "server/storage/backend/backend.go",
+    "type Backend",
+    "changed"
+   ],
+   [
+    "server/storage/backend/backend.go",
+    "func defragmentedSnapshot.Close",
+    "added"
+   ],
+   [
+    "server/storage/backend/backend.go",
+    "var snapshotCompactTxMaxBytes",
+    "added"
+   ],
+   [
+    "server/storage/backend/backend.go",
+    "func backend.snapshotDefragmented",
+    "added"
+   ],
+   [
+    "server/storage/backend/backend.go",
+    "type defragmentedSnapshot",
+    "added"
+   ],
+   [
+    "server/storage/backend/backend.go",
+    "func newSnapshot",
+    "added"
+   ],
+   [
+    "server/storage/backend/backend.go",
+    "func backend.SnapshotDefragmented",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/backend/backend.go",
+    "func backend.Snapshot",
+    "changed"
+   ]
+  ]
+ },
+ "21765": {
+  "mergebase": "0235df95f82bf6836224b1191271dc2bfed48dfc",
+  "changed": [
+   [
+    "client/v3/client.go",
+    "func Client.dial",
+    "removed"
+   ],
+   [
+    "client/v3/client.go",
+    "func New",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "type Client",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.Dial",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.dialWithBalancer",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.Close",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.SetEndpoints",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func newClient",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.dialWithBalancerForKey",
+    "added"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.dialWithContext",
+    "added"
+   ],
+   [
+    "client/v3/retry.go",
+    "func RetryKVClient",
+    "changed"
+   ],
+   [
+    "client/v3/channel_key.go",
+    "var ErrChannelKeyNotFound",
+    "added"
+   ],
+   [
+    "client/v3/channel_key.go",
+    "var ErrReservedChannelKey",
+    "added"
+   ],
+   [
+    "client/v3/channel_key.go",
+    "func WithChannelKey",
+    "added"
+   ],
+   [
+    "client/v3/channel_key.go",
+    "func ChannelKeyFromContext",
+    "added"
+   ],
+   [
+    "client/v3/channel_key.go",
+    "func channelKeyForRequest",
+    "added"
+   ],
+   [
+    "client/v3/channel_key.go",
+    "func channelKeyFromContext",
+    "added"
+   ],
+   [
+    "client/v3/channel_key.go",
+    "func validateChannelKeys",
+    "added"
+   ],
+   [
+    "client/v3/channel_key.go",
+    "type channelKeyContextKey",
+    "added"
+   ],
+   [
+    "client/v3/channel_key.go",
+    "func validateChannelKey",
+    "added"
+   ],
+   [
+    "client/v3/channel_key.go",
+    "var defaultChannelKey",
+    "added"
+   ],
+   [
+    "client/v3/channel_pool.go",
+    "func Client.connectionPoolClosedError",
+    "added"
+   ],
+   [
+    "client/v3/channel_pool.go",
+    "type routingClientConn",
+    "added"
+   ],
+   [
+    "client/v3/channel_pool.go",
+    "func routingClientConn.Invoke",
+    "added"
+   ],
+   [
+    "client/v3/channel_pool.go",
+    "func routingClientConn.NewStream",
+    "added"
+   ],
+   [
+    "client/v3/channel_pool.go",
+    "type channel",
+    "added"
+   ],
+   [
+    "client/v3/channel_pool.go",
+    "func channel.close",
+    "added"
+   ],
+   [
+    "client/v3/channel_pool.go",
+    "func Client.initChannelKey",
+    "added"
+   ],
+   [
+    "client/v3/channel_pool.go",
+    "func Client.connectionForContext",
+    "added"
+   ],
+   [
+    "client/v3/config.go",
+    "type Config",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "client/v3/client.go",
+    "func Client.dial",
+    "removed"
+   ],
+   [
+    "client/v3/client.go",
+    "func New",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.dialWithBalancer",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.SetEndpoints",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func newClient",
+    "changed"
+   ],
+   [
+    "client/v3/retry.go",
+    "func RetryKVClient",
+    "changed"
+   ]
+  ]
+ },
+ "21764": {
+  "mergebase": "0235df95f82bf6836224b1191271dc2bfed48dfc",
+  "changed": [
+   [
+    "server/config/config.go",
+    "type ServerConfig",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "type EtcdServer",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func NewServer",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.Cleanup",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.RequestLogger",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.Cleanup",
+    "changed"
+   ]
+  ]
+ },
+ "21744": {
+  "mergebase": "36e2dbd502b2acab083d8901574d7d4cc66109fd",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.Start",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.monitorAutoPromoteLearners",
+    "added"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.tryAutoPromoteLearners",
+    "added"
+   ],
+   [
+    "server/features/etcd_features.go",
+    "var DefaultEtcdServerFeatureGates",
+    "changed"
+   ],
+   [
+    "server/features/etcd_features.go",
+    "var AutoPromoteLearners",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.Start",
+    "changed"
+   ]
+  ]
+ },
+ "21739": {
+  "mergebase": "a56d526df486b5f7abd5041e3818b00141f12484",
+  "changed": [
+   [
+    "client/v3/retry_interceptor.go",
+    "func Client.unaryClientInterceptor",
+    "changed"
+   ],
+   [
+    "client/v3/retry_interceptor.go",
+    "func Client.streamClientInterceptor",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "client/v3/retry_interceptor.go",
+    "func Client.unaryClientInterceptor",
+    "changed"
+   ],
+   [
+    "client/v3/retry_interceptor.go",
+    "func Client.streamClientInterceptor",
+    "changed"
+   ]
+  ]
+ },
+ "21714": {
+  "mergebase": "1b969e26a2c65733f1ff696e3537373d56b3ae67",
+  "changed": [
+   [
+    "client/v3/client.go",
+    "var ErrMutuallyExclusiveCfg",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func newClient",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "client/v3/client.go",
+    "func newClient",
+    "changed"
+   ]
+  ]
+ },
+ "21684": {
+  "mergebase": "31ba53accb7b50b58194e03ff3faa88abf1fdf5c",
+  "changed": [
+   [
+    "api/v3rpc/rpctypes/error.go",
+    "var errStringToError",
+    "changed"
+   ],
+   [
+    "api/v3rpc/rpctypes/error.go",
+    "var ErrGRPCLeaseNotPrimary",
+    "added"
+   ],
+   [
+    "api/v3rpc/rpctypes/error.go",
+    "var ErrLeaseNotPrimary",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21676": {
+  "mergebase": "e775342652a19f92f10202c576efbe9ffc33989e",
+  "changed": [
+   [
+    "cache/ringbuffer.go",
+    "func ringBuffer.ReplaceLatest",
+    "added"
+   ],
+   [
+    "cache/ringbuffer.go",
+    "func ringBuffer.RemoveLess",
+    "added"
+   ],
+   [
+    "cache/ringbuffer.go",
+    "func ringBuffer.Len",
+    "added"
+   ],
+   [
+    "cache/ringbuffer.go",
+    "func ringBuffer.ensureCapacity",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21639": {
+  "mergebase": "3401a41e51e0b3a58309fd3422016831e529248a",
+  "changed": [
+   [
+    "server/etcdserver/apply/apply.go",
+    "func removeNeedlessRangeReqs",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21612": {
+  "mergebase": "9186f6a2f17f4517ff045b647cdf547679b09fb2",
+  "changed": [
+   [
+    "server/storage/mvcc/kv.go",
+    "type RangeOptions",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21607": {
+  "mergebase": "2798ad7d53d72916ec913a33d3eff36401692a8b",
+  "changed": [
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.ClientConfig",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "type TLSInfo",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.ServerConfig",
+    "changed"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.verifyDynamicServerCertificate",
+    "added"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.SetDynamicTrustRoots",
+    "added"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "func TLSInfo.applyDynamicClientTrustRoots",
+    "added"
+   ],
+   [
+    "client/pkg/transport/listener.go",
+    "type CertPoolProvider",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21600": {
+  "mergebase": "501190cb862d19b3ef1b87b731f92ded3513c45b",
+  "changed": [
+   [
+    "cache/cache.go",
+    "func Cache.Watch",
+    "changed"
+   ],
+   [
+    "cache/cache.go",
+    "func Cache.validateWatch",
+    "changed"
+   ],
+   [
+    "cache/cache.go",
+    "func Cache.attachPrevKV",
+    "added"
+   ],
+   [
+    "cache/cache.go",
+    "func isCreateEvent",
+    "added"
+   ],
+   [
+    "cache/store.go",
+    "func store.waitForRev",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "cache/cache.go",
+    "func Cache.Watch",
+    "changed"
+   ],
+   [
+    "cache/cache.go",
+    "func Cache.validateWatch",
+    "changed"
+   ]
+  ]
+ },
+ "21595": {
+  "mergebase": "a34734d34e734ceaddb814cb4afe8951bf6f900d",
+  "changed": [
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.doSerialize",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.Txn",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.Range",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21574": {
+  "mergebase": "10528e6f2c0de389c4a3beb56869c37a6049ec11",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.ForceSnapshot",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "type EtcdServer",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.snapshot",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.shouldSnapshotToDisk",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.ForceSnapshot",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.snapshot",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.shouldSnapshotToDisk",
+    "changed"
+   ]
+  ]
+ },
+ "21569": {
+  "mergebase": "e48b0e66265f809bb2a06a37fda3b266de2fed25",
+  "changed": [
+   [
+    "server/etcdserver/api/snap/message.go",
+    "func NewMessage",
+    "changed"
+   ],
+   [
+    "server/etcdserver/snapshot_merge.go",
+    "func newSnapshotReaderCloser",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/snapshot_merge.go",
+    "func newSnapshotReaderCloser",
+    "changed"
+   ]
+  ]
+ },
+ "21401": {
+  "mergebase": "b3fa375141145cbd8e2f3d53e802883c2026d3f8",
+  "changed": [
+   [
+    "server/etcdserver/api/rafthttp/pipeline.go",
+    "func pipeline.handle",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamWriter.run",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamReader.decodeLoop",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/transport.go",
+    "func logRaftCommunication",
+    "added"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.RequestID",
+    "added"
+   ],
+   [
+    "server/etcdserver/util.go",
+    "type notifier",
+    "changed"
+   ],
+   [
+    "server/etcdserver/util.go",
+    "func notifier.notify",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.processInternalRaftRequestOnce",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.linearizableReadLoop",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.sendReadIndex",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.linearizableReadNotify",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/http.go",
+    "func pipelineHandler.ServeHTTP",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/api/rafthttp/pipeline.go",
+    "func pipeline.handle",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamWriter.run",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamReader.decodeLoop",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.processInternalRaftRequestOnce",
+    "changed"
+   ]
+  ]
+ },
+ "21397": {
+  "mergebase": "22d55b52acba4d981da3d139b6bc8912c7cadd18",
+  "changed": [
+   [
+    "server/storage/mvcc/kvstore_compaction.go",
+    "func store.scheduleCompaction",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/kvstore_compaction.go",
+    "func store.scheduleCompaction",
+    "changed"
+   ]
+  ]
+ },
+ "21330": {
+  "mergebase": "5f6496ad4b0a3c92cc99d200095ae8b89fbcbf0b",
+  "changed": [
+   [
+    "client/v3/kv.go",
+    "func kv.GetStream",
+    "changed"
+   ],
+   [
+    "client/v3/kv.go",
+    "func kv.Do",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21285": {
+  "mergebase": "c736cca4dca6e583ab3ac5c7286cdec3485a6c2e",
+  "changed": [
+   [
+    "server/etcdserver/api/snap/snapshotter.go",
+    "func Snapshotter.save",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/snap/snapshotter.go",
+    "func New",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/snap/snapshotter.go",
+    "func cleanupBrokenSnapshots",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21203": {
+  "mergebase": "ab9157da2a049c7d0b8ce1c7f6e70e7ff5bd8073",
+  "changed": [
+   [
+    "client/v3/watch.go",
+    "type watcherStream",
+    "changed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func watchGRPCStream.serveSubstream",
+    "changed"
+   ],
+   [
+    "client/v3/watch.go",
+    "type watcher",
+    "changed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func watchGRPCStream.run",
+    "changed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func NewWatchFromWatchClient",
+    "changed"
+   ],
+   [
+    "client/v3/config.go",
+    "type Config",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "client/v3/watch.go",
+    "func NewWatchFromWatchClient",
+    "changed"
+   ]
+  ]
+ },
+ "21202": {
+  "mergebase": "ab9157da2a049c7d0b8ce1c7f6e70e7ff5bd8073",
+  "changed": [
+   [
+    "server/storage/mvcc/hash.go",
+    "type HashStorage",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "func hashStorage.HashByRev",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "func kvHasher.WriteKeyValue",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "func hashStorage.HashByRevDetailed",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "func kvHasherDetailed.WriteKeyValue",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "func kvHasherDetailed.KeyHashes",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "func hashStorage.HashByRevWithCompactRev",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "func newKVHasherDetailed",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "func unsafeHashByRevDetailed",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "type KeyRevisionHash",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "type kvHasherDetailed",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "func kvHasher.shouldWriteKeyValue",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/hash.go",
+    "type DetailedHashResult",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.hashByRev",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.hashByRevDetailed",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.hashByRevWithCompactRev",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func store.prepareHashParams",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/hash.go",
+    "func kvHasher.WriteKeyValue",
+    "changed"
+   ]
+  ]
+ },
+ "21126": {
+  "mergebase": "34141c24b113de5a8f0c375bafdcc572975a5c03",
+  "changed": [
+   [
+    "client/v3/lease.go",
+    "func lessor.closeRequireLeader",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "21065": {
+  "mergebase": "b9ba05c8ec9aba815bf4736e79c9448e9fed7c1a",
+  "changed": [
+   [
+    "client/v3/watch.go",
+    "func watchRequest.toPB",
+    "changed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func watchGRPCStream.newWatchClient",
+    "changed"
+   ],
+   [
+    "client/v3/watch.go",
+    "type watcherStream",
+    "changed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func watchGRPCStream.serveWatchClient",
+    "removed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func watchGRPCStream.run",
+    "changed"
+   ],
+   [
+    "client/v3/watch.go",
+    "type watchGRPCStream",
+    "changed"
+   ],
+   [
+    "client/v3/watch.go",
+    "func watchGRPCStream.enqueueCreateReq",
+    "added"
+   ],
+   [
+    "client/v3/watch.go",
+    "var sendBestEffortChanBufLen",
+    "added"
+   ],
+   [
+    "client/v3/watch.go",
+    "func watchGRPCStream.recvLoop",
+    "added"
+   ],
+   [
+    "client/v3/watch.go",
+    "var sendCreateChanBufLen",
+    "added"
+   ],
+   [
+    "client/v3/watch.go",
+    "func watchGRPCStream.sendLoop",
+    "added"
+   ],
+   [
+    "client/v3/watch.go",
+    "func watchGRPCStream.enqueueBestEffortReq",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "20915": {
+  "mergebase": "b1d3e04bebb0341a575cf20362956a4eeb47b30b",
+  "changed": [
+   [
+    "api/version/version.go",
+    "func VersionForPeer",
+    "added"
+   ],
+   [
+    "client/v3/client.go",
+    "func minSupportedVersion",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/pipeline.go",
+    "func pipeline.post",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/snapshot_sender.go",
+    "func snapshotSender.send",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamReader.dial",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/transport.go",
+    "func Transport.removePeer",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/transport.go",
+    "type Transport",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/transport.go",
+    "func Transport.setPeerVersion",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/transport.go",
+    "func Transport.getPeerVersion",
+    "added"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/util.go",
+    "func createPostRequest",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/http.go",
+    "func streamHandler.ServeHTTP",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/api/rafthttp/pipeline.go",
+    "func pipeline.post",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/stream.go",
+    "func streamReader.dial",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/rafthttp/util.go",
+    "func createPostRequest",
+    "changed"
+   ]
+  ]
+ },
+ "20731": {
+  "mergebase": "374dd8087ce354177e1e4938e4c24f052ea07e35",
+  "changed": [
+   [
+    "client/v3/client.go",
+    "func Client.dialSetupOpts",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.roundRobinQuorumBackoff",
+    "changed"
+   ],
+   [
+    "client/v3/utils.go",
+    "func expBackoff",
+    "added"
+   ],
+   [
+    "client/v3/config.go",
+    "type Config",
+    "changed"
+   ],
+   [
+    "client/v3/options.go",
+    "var defaultBackoffExponent",
+    "added"
+   ],
+   [
+    "client/v3/options.go",
+    "var defaultBackoffMaxWaitBetween",
+    "added"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "client/v3/client.go",
+    "func Client.dialSetupOpts",
+    "changed"
+   ],
+   [
+    "client/v3/client.go",
+    "func Client.roundRobinQuorumBackoff",
+    "changed"
+   ]
+  ]
+ },
+ "19935": {
+  "mergebase": "6d5eb7b5fca305c2826bec254f0caab518061d69",
+  "changed": [
+   [
+    "client/v3/watch.go",
+    "func watcher.Close",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "19809": {
+  "mergebase": "021aece959a6558b7a4c39941549ff344b2d3fed",
+  "changed": [
+   [
+    "server/etcdserver/apply/apply.go",
+    "func applierV3backend.Put",
+    "changed"
+   ],
+   [
+    "server/etcdserver/apply/apply.go",
+    "func applierV3backend.Txn",
+    "changed"
+   ],
+   [
+    "server/etcdserver/apply/apply.go",
+    "func applierV3backend.Range",
+    "changed"
+   ],
+   [
+    "server/etcdserver/apply/apply.go",
+    "func applierV3backend.DeleteRange",
+    "changed"
+   ],
+   [
+    "server/etcdserver/apply/apply.go",
+    "func applierV3backend.context",
+    "added"
+   ],
+   [
+    "server/etcdserver/txn/txn.go",
+    "func Txn",
+    "changed"
+   ],
+   [
+    "server/etcdserver/txn/txn.go",
+    "func Range",
+    "changed"
+   ],
+   [
+    "server/etcdserver/txn/txn.go",
+    "func Put",
+    "changed"
+   ],
+   [
+    "server/etcdserver/txn/txn.go",
+    "func DeleteRange",
+    "changed"
+   ],
+   [
+    "server/etcdserver/txn/txn.go",
+    "func txn",
+    "removed"
+   ],
+   [
+    "server/etcdserver/txn/txn.go",
+    "func assembleTxnResponse",
+    "added"
+   ],
+   [
+    "server/etcdserver/txn/txn.go",
+    "type TxnContext",
+    "added"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.Txn",
+    "changed"
+   ],
+   [
+    "server/etcdserver/v3_server.go",
+    "func EtcdServer.Range",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/txn/txn.go",
+    "func Txn",
+    "changed"
+   ],
+   [
+    "server/etcdserver/txn/txn.go",
+    "func txn",
+    "removed"
+   ]
+  ]
+ },
+ "19775": {
+  "mergebase": "638b4101734fcc67c083fe670b0a84fe4802fe80",
+  "changed": [
+   [
+    "server/auth/store.go",
+    "func authStore.AuthInfoFromCtx",
+    "changed"
+   ],
+   [
+    "server/auth/store.go",
+    "var bearerPrefix",
+    "added"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "19693": {
+  "mergebase": "780aef5f6ea7ed1f029a561374c2a5b4a4a6a4c5",
+  "changed": [
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.UpdateAttributes",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.RemoveMember",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.SetVersion",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.ValidateConfigurationChange",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.PromoteMember",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.UpdateRaftAttributes",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.SetStore",
+    "removed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.AddMember",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "type RaftCluster",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func NewCluster",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func NewServer",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "type EtcdServer",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrapWALFromSnapshot",
+    "removed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrap",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func recoverSnapshot",
+    "removed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrappedWAL.MemoryStorage",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrappedCluster.Finalize",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func openWALFromSnapshot",
+    "removed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "type bootstrappedStorage",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "type bootstrappedWAL",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "type bootstrappedBackend",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrapStorage",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrapBackend",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrappedWAL.NewConfigChangeEntries",
+    "changed"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func openWALFromPosition",
+    "added"
+   ],
+   [
+    "server/etcdserver/bootstrap.go",
+    "func bootstrapWALFromBackend",
+    "added"
+   ],
+   [
+    "server/storage/schema/confstate.go",
+    "func ReadConfStateFromBackend",
+    "added"
+   ],
+   [
+    "server/storage/storage.go",
+    "func storage.MinimalEtcdVersion",
+    "changed"
+   ],
+   [
+    "server/storage/util.go",
+    "func GetEffectiveNodeIDsFromWALEntries",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.RemoveMember",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.ValidateConfigurationChange",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.PromoteMember",
+    "changed"
+   ],
+   [
+    "server/etcdserver/api/membership/cluster.go",
+    "func RaftCluster.AddMember",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applySnapshot",
+    "changed"
+   ]
+  ]
+ },
+ "18680": {
+  "mergebase": "b6de745906cfaa4dbdb277da17c112d30122fde2",
+  "changed": [
+   [
+    "server/etcdserver/server.go",
+    "func removeNeedlessRangeReqs",
+    "removed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applyEntryNormal",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/etcdserver/server.go",
+    "func EtcdServer.applyEntryNormal",
+    "changed"
+   ]
+  ]
+ },
+ "18472": {
+  "mergebase": "d661826c08c64a33a7412a5dfa4bb8ebfd2cc6ee",
+  "changed": [
+   [
+    "server/config/config.go",
+    "type ServerConfig",
+    "changed"
+   ],
+   [
+    "server/etcdserver/server.go",
+    "func NewServer",
+    "changed"
+   ]
+  ],
+  "verified_changed": []
+ },
+ "18184": {
+  "mergebase": "58086dadeb3e34bd2fb8357ad21a19033f705e4b",
+  "changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Keep",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "type treeIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.KeyIndex",
+    "removed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.keyIndex",
+    "removed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Revisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.CountRevisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Insert",
+    "removed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func newTreeIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.unsafeGet",
+    "removed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Range",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Equal",
+    "removed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Tombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Compact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "type index",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Get",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.unsafeVisit",
+    "removed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "type keyRev",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "var lessThen",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func compare",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.rev",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.forRev",
+    "added"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func restoreIntoIndex",
+    "changed"
+   ]
+  ],
+  "verified_changed": [
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.KeyIndex",
+    "removed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.keyIndex",
+    "removed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Revisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.CountRevisions",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Insert",
+    "removed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func newTreeIndex",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.unsafeGet",
+    "removed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Range",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Put",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Tombstone",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Compact",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.Get",
+    "changed"
+   ],
+   [
+    "server/storage/mvcc/index.go",
+    "func treeIndex.unsafeVisit",
+    "removed"
+   ],
+   [
+    "server/storage/mvcc/kvstore.go",
+    "func restoreIntoIndex",
+    "changed"
+   ]
+  ]
+ }
+}

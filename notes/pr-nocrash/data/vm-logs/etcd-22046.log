@@ -1,0 +1,19 @@
+2026-11-27T21:51:50Z start setup; worktree + fork applied (0 conflicts), translated
+2026-11-27T21:53:11Z VM build1 (snap.New, snap.InitLinked, storage.OpenSnapshotBackend) 81s rc=1
+2026-11-27T21:53:41Z VM lean-check scratch isMutex 25s
+2026-11-27T21:54:12Z VM lean-check scratch isMutex 2 23s
+2026-11-27T21:55:52Z VM lean-check New(goal)+ReleaseDBSnapshot 41s
+2026-11-27T21:56:41Z VM lean-check New+ReleaseDBSnapshot #2 33s
+2026-11-27T21:56:57Z VM lean-check New+ReleaseDBSnapshot #3 8s
+2026-11-27T22:01:40Z VM lean-check New+ReleaseDBSnapshot #3 17s rc=0 (retries for disk)
+2026-11-27T22:02:26Z VM lean-check New+ReleaseDBSnapshot #4 20s rc=0
+2026-11-27T22:03:00Z VM lean-check New+ReleaseDBSnapshot #5 19s rc=0
+2026-11-27T22:03:30Z VM lean-check New+ReleaseDBSnapshot #6 17s rc=0
+2026-11-27T22:03:54Z VM lean-check ReleaseDBSnapshot #7 17s rc=0
+2026-11-27T22:04:26Z VM lean-check ReleaseDBSnapshot #8 17s rc=0
+2026-11-27T22:04:58Z VM lean-check ReleaseDBSnapshot #9 + OpenSnapshotBackend 24s rc=0
+2026-11-27T22:05:31Z VM lean-check ReleaseDBSnapshot #10 + OpenSnapshotBackend #2 17s rc=0
+2026-11-27T22:05:54Z VM lean-check OpenSnapshotBackend #3 17s rc=0
+2026-11-27T22:31:30Z VM full lake build #1 1508s rc=0
+2026-11-27T22:40:59Z VM final check (full lake build + tcb-report etcd-dist --check + statement diff) 544s rc=0
+2026-11-27T22:42:00Z VM cleanup of .lake/build

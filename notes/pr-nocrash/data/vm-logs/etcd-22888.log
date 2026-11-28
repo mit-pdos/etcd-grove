@@ -1,0 +1,32 @@
+2026-11-27T19:01:42Z start build1: btree Link + k8s store
+2026-11-27T19:04:15Z build1 wall=153s rc=0
+2026-11-27T19:04:39Z start b2: lake build Proof.k8s_io.utils.third_party.forked.golang.btree.Link Proof.k8s_io.apiserver.pkg.storage.cacher.store.btreeStore__getByKey Proof.k8s_io.apiserver.pkg.storage.cacher.store.newBtreeStore
+2026-11-27T19:05:43Z b2 wall=64s rc=1
+2026-11-27T19:06:40Z start b3: lake build Proof.k8s_io.utils.third_party.forked.golang.btree.Link Proof.k8s_io.apiserver.pkg.storage.cacher.store.btreeStore__getByKey Proof.k8s_io.apiserver.pkg.storage.cacher.store.newBtreeStore Proof.go_etcd_io.etcd.cache.v3.newStore Proof.go_etcd_io.etcd.cache.v3.store__Restore Proof.go_etcd_io.etcd.cache.v3.snapshot__Range Proof.go_etcd_io.etcd.server.v3.storage.mvcc.newTreeIndex Proof.go_etcd_io.etcd.server.v3.storage.mvcc.keyIndex__Less Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__unsafeVisit Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Tombstone Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__keyIndex
+2026-11-27T19:09:00Z b3 wall=140s rc=1
+2026-11-27T19:09:38Z start b4: lake build Proof.k8s_io.utils.third_party.forked.golang.btree.Link Proof.go_etcd_io.etcd.cache.v3.newStore Proof.go_etcd_io.etcd.cache.v3.store__Restore Proof.go_etcd_io.etcd.cache.v3.snapshot__Range Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__keyIndex Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Put Proof.go_etcd_io.etcd.server.v3.storage.mvcc.storeTxnWrite__put
+2026-11-27T19:10:38Z b4 wall=60s rc=1
+2026-11-27T19:10:53Z start b5: lake build Proof.k8s_io.utils.third_party.forked.golang.btree.Link Proof.go_etcd_io.etcd.cache.v3.store__Restore Proof.go_etcd_io.etcd.cache.v3.snapshot__Range Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__keyIndex Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Put Proof.go_etcd_io.etcd.server.v3.storage.mvcc.storeTxnWrite__put
+2026-11-27T19:11:26Z b5 wall=33s rc=0
+2026-11-27T19:11:57Z start full: lake build; tcb check; gen-interface
+2026-11-27T19:12:09Z full(sync-back) aborted by me after ~1 min (no result)
+2026-11-27T19:12:18Z start full: lake build; tcb check
+2026-11-27T19:27:17Z full2 wall=899s rc=1
+2026-11-27T19:28:01Z full2 result: BUILD_EXIT=1 (PkgTable/InitLinked stale: init order), TCB not run
+2026-11-27T19:28:02Z start full3: lake build; tcb check; spec diff
+2026-11-27T19:28:08Z full3 wall=6s rc=3
+2026-11-27T19:28:46Z full3 refused: 47G free on VM; retrying
+2026-11-27T19:28:52Z start final(try 1): lake build; tcb check; spec diff
+2026-11-27T19:28:58Z final(try 1) wall=6s rc=3
+2026-11-27T19:31:58Z start final(try 2): lake build; tcb check; spec diff
+2026-11-27T19:32:05Z final(try 2) wall=7s rc=3
+2026-11-27T19:35:05Z start final(try 3): lake build; tcb check; spec diff
+2026-11-27T19:35:11Z final(try 3) wall=6s rc=3
+2026-11-27T19:38:11Z start final(try 4): lake build; tcb check; spec diff
+2026-11-27T19:38:17Z final(try 4) wall=6s rc=3
+2026-11-27T19:41:17Z start final(try 5): lake build; tcb check; spec diff
+2026-11-27T19:41:24Z final(try 5) wall=7s rc=3
+2026-11-27T19:44:24Z start final(try 6): lake build; tcb check; spec diff
+2026-11-27T20:01:33Z final(try 6) wall=1029s rc=0
+note: build1 rc=0 above is the grep's; its lake build failed (EXIT=1). Totals: 7 VM builds, 2378s (plus ~60s of an aborted run and 7 runs refused for disk)
+2026-11-27T20:03:05Z VM cleanup of .lake/build rc=0

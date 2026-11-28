@@ -1,0 +1,12 @@
+2026-11-27T17:56:47Z start run1: full lake build after retranslation (no Lean change)
+2026-11-27T17:56:53Z run1 done: 6s; 
+2026-11-27T18:02:40Z start run2: targeted build (lease changes, RevokeCtx, revokeExpiredLeases, NewServer[R], Remaining callers)
+2026-11-27T18:02:46Z run2 done: 6s; 
+2026-11-27T18:03:05Z start run2b (retrying): targeted build
+2026-11-27T18:12:32Z build2 done: 567s wall; vm-build rc=0; vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build Proof.go_etcd_io.etcd.server.v3.lease.Lease__Remaining Proof.go_etcd_io.etcd.server.v3.lease.leasesByExpiry__Less Proof.go_etcd_io.etcd.server.v3.lease.lessor__Promote Proof.go_etcd_io.etcd.server.v3.lease.lessor__Renew Proof.go_etcd_io.etcd.server.v3.lease.NewLessorGhost Proof.go_etcd_io.etcd.server.v3.lease.LessorRecoverLemmas Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLeases Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServer Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerR > /tmp/zp3-pr22730-build2.log 2>&1; echo EXIT=$?; grep -E "^error" -A12 /tmp/zp3-pr22730-build2.log | head -200; tail -3 /tmp/zp3-pr22730-build2.log
+2026-11-27T18:12:58Z start build3: full lake build
+2026-11-27T18:36:43Z build3 done: 1425s wall; vm-build rc=0; EXIT=0
+2026-11-27T18:37:10Z start final: lake build + tcb-report --collection etcd-dist --check + statement diff
+2026-11-27T18:47:12Z final done: 602s wall; vm-build rc=0; EXIT=0
+note: run1 and run2 were refused by vm-build (VM /mnt/rocq at 48-50G free, below its 60G floor): no Lean ran. build2 (targeted) EXIT=1: two `wp_bag_receive` failures in revokeExpiredLeases (the `defer` points-to not framed into WithRoot's continuation), fixed. build3 (full) EXIT=0. final (full build no-op + tcb collection + baseline checks + statement diff): all pass.
+2026-11-27T18:48:41Z cleanup: rm .lake/build on the VM, 23s, rc above

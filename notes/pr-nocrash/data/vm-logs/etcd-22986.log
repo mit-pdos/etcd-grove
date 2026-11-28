@@ -1,0 +1,4 @@
+# etcd-22986 VM runs (start 2026-11-27T17:16:50Z)
+lean-check store__Compact.lean (fresh): 152s wall, 0 errors
+final check of record (full lake build + tcb --check etcd-dist + statement diff): 1834s wall, BUILD_EXIT=0 (29729 jobs), TCB_EXIT=0 (142 axioms, 0 sorries), statement diff empty
+cleanup VM .lake/build: 6s

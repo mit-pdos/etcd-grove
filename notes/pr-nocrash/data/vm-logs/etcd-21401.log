@@ -1,0 +1,511 @@
+2026-11-27T22:53:35Z start VM run 1: gen-init --check + full lake build (measure breakage)
+2026-11-27T22:53:42Z VM run 1 done: wall 7s
+2026-11-27T22:54:32Z start VM run 2: lake build -k of the 10 changed functions' proof modules
+2026-11-27T22:54:39Z VM run 2 done: wall 7s
+2026-11-27T22:54:53Z VM run 2 attempt 1: lake build of the 10 changed functions' proof modules
+2026-11-27T22:55:00Z VM run 2 attempt 1 done: rc=3 wall 7s
+2026-11-27T23:00:00Z VM run 2 attempt 2: lake build of the 10 changed functions' proof modules
+2026-11-27T23:00:44Z VM run 2 attempt 2 done: rc=0 wall 44s
+2026-11-27T23:02:29Z VM run 3: lake build of the 10 changed functions' proof modules (after import fixes)
+2026-11-27T23:04:45Z VM run 3 done: rc=0 wall 136s
+2026-11-27T23:05:13Z VM run 4: lake build of the 10 changed functions' proof modules
+2026-11-27T23:05:56Z VM run 4 done: rc=0 wall 43s
+2026-11-27T23:06:04Z VM run 5: lean-check of requestid PkgInit
+2026-11-27T23:06:54Z VM run 5 done: wall 50s
+2026-11-27T23:07:01Z VM run 6: lake build of the 10 changed functions' proof modules
+2026-11-27T23:10:31Z VM run 6 done: wall 210s
+2026-11-27T23:11:25Z VM cleanup: rm .lake/build
+2026-11-27T23:11:45Z VM cleanup done: wall 20s
+2026-11-28T08:06:09Z followup VM run 1: warm build of the 10 changed proofs' targets
+2026-11-28T08:12:33Z followup VM run b2: lake build Proof.context.ReqKeys Proof.go_etcd_io.etcd.server.v3.etcdserver.requestid.FromContext Proof.go_etcd_io.etcd.server.v3.etcdserver.read.notifier__notify Proof.go_etcd_io.etcd.server.v3.etcdserver.read.newNotifier Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Read__requestCurrentIndex Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Read__Lineariz
+2026-11-28T08:13:01Z followup VM run b2 done: rc=0 wall 28s
+2026-11-28T08:13:23Z followup VM run c1: etc/lean-check.py -q Proof/go_etcd_io/etcd/server/v3/etcdserver/read/newNotifier.lean
+2026-11-28T08:13:38Z followup VM run c1 done: rc=0 wall 15s
+2026-11-28T08:17:39Z followup VM run b3: lake build Proof.go_uber_org.zap.Logger__Core Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.logRaftCommunication Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RequestID Proof.go_etcd_io.etcd.server.v3.etcdserver.read.newNotifier
+2026-11-28T08:20:27Z followup VM run b3 done: rc=0 wall 168s
+2026-11-28T08:20:33Z followup VM run c2: etc/lean-check.py -q --goal 39 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/logRaftCommunication.lean
+2026-11-28T08:20:51Z followup VM run c2 done: rc=0 wall 18s
+2026-11-28T08:21:19Z followup VM run c3: etc/lean-check.py -q --goal 39 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/rafthttp/logRaftCommunication.lean
+2026-11-28T08:21:33Z followup VM run c3 done: rc=0 wall 14s
+2026-11-28T08:23:15Z followup VM run b4: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.logRaftCommunication Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.pipeline__handle Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamWriter__run Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.streamReader__decodeLoop Proof.go_etcd_io.etcd.server.v3.etcdserver.
+2026-11-28T08:24:20Z followup VM run b4 done: rc=0 wall 65s
+2026-11-28T08:29:22Z followup VM run b5: lake build Proof.context.ReqKeys Proof.go_etcd_io.etcd.server.v3.etcdserver.read.NewRead Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Read__LinearizableReadNotify Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LinearizableReadNotify Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadServer Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn Proof.go_et
+2026-11-28T08:32:11Z followup VM run b5 done: rc=0 wall 169s
+2026-11-28T08:32:38Z followup VM run b6: lake build Proof.context.ReqKeys Proof.go_etcd_io.etcd.server.v3.etcdserver.read.NewRead Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Read__LinearizableReadNotify Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LinearizableReadNotify Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadServer Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn Proof.go_et
+2026-11-28T08:33:37Z followup VM run b6 done: rc=0 wall 59s
+2026-11-28T08:34:00Z followup VM run c4: etc/lean-check.py -q Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadNotify.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/ReadServer.lean
+2026-11-28T08:34:21Z followup VM run c4 done: rc=0 wall 21s
+2026-11-28T08:34:32Z followup VM run b7: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.read.NewRead Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Read__LinearizableReadNotify Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LinearizableReadNotify Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadServer Proof.go_etcd_io.etcd.server.v3.etcdserver.ReadOn Proof.go_etcd_io.etcd.server.v3.e
+2026-11-28T08:35:02Z followup VM run b7 done: rc=0 wall 30s
+2026-11-28T08:37:23Z followup VM run c5: etc/lean-check.py -q Proof/go_etcd_io/etcd/pkg/v3/traceutil/EnsureTrace.lean Proof/go_etcd_io/etcd/pkg/v3/traceutil/StartLaws.lean
+2026-11-28T08:37:41Z followup VM run c5 done: rc=0 wall 18s
+2026-11-28T08:40:50Z followup VM run b8: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Range Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Txn Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__RangeStream Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberList Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ensureLeadership Proof.go_etcd_io.etcd.s
+2026-11-28T08:41:56Z followup VM run b8 done: rc=0 wall 66s
+2026-11-28T08:42:20Z followup VM run full1: lake build
+2026-11-28T08:51:03Z followup VM run full1 done: rc=0 wall 523s
+2026-11-28T08:53:13Z followup VM run b9: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRenew Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ClusterServer__MemberList Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__RangeStream Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerKVOn Proof.go_etcd_io.etcd.server.v3.etcdserver.read.Link SpecPlan.Sp
+2026-11-28T08:54:26Z followup VM run b9 done: rc=0 wall 73s
+2026-11-28T08:54:30Z followup VM run full2: lake build
+2026-11-28T08:57:34Z followup VM run full2 done: rc=0 wall 184s
+2026-11-28T09:02:31Z followup VM run c6: etc/lean-check.py -q Proof/context/ReqKeys.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/InvProposer.lean Proof/go_etcd_io/etcd/pkg/v3/traceutil/EnsureTrace.lean
+2026-11-28T09:04:38Z followup VM run c6 done: rc=0 wall 127s
+2026-11-28T09:06:45Z followup VM run c7: etc/lean-check.py -q Proof/context/LibKeys.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/InvProposer.lean
+2026-11-28T09:07:32Z followup VM run c7 done: rc=0 wall 47s
+2026-11-28T09:07:43Z followup VM run c8: etc/lean-check.py -q Proof/context/LibKeys.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/InvProposer.lean
+2026-11-28T09:08:00Z followup VM run c8 done: rc=0 wall 17s
+2026-11-28T09:08:10Z followup VM run c9: etc/lean-check.py -q Proof/context/LibKeys.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/InvProposer.lean
+2026-11-28T09:08:26Z followup VM run c9 done: rc=0 wall 16s
+2026-11-28T09:08:35Z followup VM run c10: etc/lean-check.py -q Proof/context/LibKeys.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/InvProposer.lean
+2026-11-28T09:10:44Z followup VM run c10 done: rc=0 wall 129s
+2026-11-28T09:11:00Z followup VM run c11: etc/lean-check.py -q Proof/context/LibKeys.lean
+2026-11-28T09:11:15Z followup VM run c11 done: rc=0 wall 15s
+2026-11-28T09:12:46Z followup VM run c12: etc/lean-check.py -q --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean
+2026-11-28T09:17:16Z followup VM run c12 done: rc=0 wall 270s
+2026-11-28T09:17:55Z followup VM run c13: etc/lean-check.py -q --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__raftRequest.lean
+2026-11-28T09:19:24Z followup VM run c13 done: rc=0 wall 89s
+2026-11-28T09:20:00Z followup VM run c14: etc/lean-check.py -q --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__raftRequest.lean
+2026-11-28T09:20:28Z followup VM run c14 done: rc=0 wall 28s
+2026-11-28T09:21:03Z followup VM run c15: etc/lean-check.py -q --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean
+2026-11-28T09:23:36Z followup VM run c15 done: rc=0 wall 152s
+2026-11-28T09:23:42Z followup VM run c16: etc/lean-check.py -q --fast --goal 640 Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean
+2026-11-28T09:23:56Z followup VM run c16 done: rc=0 wall 14s
+2026-11-28T09:24:10Z followup VM run c17: etc/lean-check.py -q --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean
+2026-11-28T09:24:24Z followup VM run c17 done: rc=0 wall 14s
+2026-11-28T09:24:39Z followup VM run c18: etc/lean-check.py -q --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean
+2026-11-28T09:24:54Z followup VM run c18 done: rc=0 wall 15s
+2026-11-28T09:25:08Z followup VM run c19: etc/lean-check.py -q --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean
+2026-11-28T09:25:22Z followup VM run c19 done: rc=0 wall 14s
+2026-11-28T09:25:35Z followup VM run c20: etc/lean-check.py -q --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean
+2026-11-28T09:25:58Z followup VM run c20 done: rc=0 wall 23s
+2026-11-28T09:26:15Z followup VM run c21: etc/lean-check.py -q --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean
+2026-11-28T09:26:31Z followup VM run c21 done: rc=0 wall 16s
+2026-11-28T09:26:38Z followup VM run c22: etc/lean-check.py -q -a --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnce.lean
+2026-11-28T09:27:02Z followup VM run c22 done: rc=0 wall 24s
+2026-11-28T09:27:21Z followup VM run full3: lake build
+2026-11-28T09:33:31Z followup VM run full3 done: rc=0 wall 370s
+2026-11-28T09:38:35Z followup VM run b10: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Put Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DeleteRange Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Txn Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Compact Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseGrant Proof.go_etcd_io.etcd.server.v3.e
+2026-11-28T09:40:23Z followup VM run b10 done: rc=0 wall 108s
+2026-11-28T09:41:48Z followup VM run b11: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Put Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DeleteRange Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Txn Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Compact Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseGrant Proof.go_etcd_io.etcd.server.v3.e
+2026-11-28T09:44:11Z followup VM run b11 done: rc=0 wall 143s
+2026-11-28T09:44:26Z followup VM run c23: etc/lean-check.py -q -a --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__publishV3.lean
+2026-11-28T09:44:49Z followup VM run c23 done: rc=0 wall 23s
+2026-11-28T09:44:56Z followup VM run full4: lake build
+2026-11-28T09:48:06Z followup VM run full4 done: rc=0 wall 190s
+2026-11-28T09:53:10Z followup VM run full5: lake build
+2026-11-28T09:58:37Z followup VM run full5 done: rc=0 wall 327s
+2026-11-28T10:00:25Z followup VM run b12: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLeases Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.Run Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.Run Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.Run Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.put Proof.github_com.m
+2026-11-28T10:00:46Z followup VM run b12 done: rc=0 wall 21s
+2026-11-28T10:00:53Z followup VM run b13: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLeases Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.Run Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.Run Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.Run Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.put Proof.github_com.m
+2026-11-28T10:01:58Z followup VM run b13 done: rc=0 wall 65s
+2026-11-28T10:02:20Z followup VM run b14: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__revokeExpiredLeases Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.Run Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.Run Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.Run
+2026-11-28T10:02:41Z followup VM run b14 done: rc=0 wall 21s
+2026-11-28T10:02:58Z followup VM run full6: lake build
+2026-11-28T10:06:04Z followup VM run full6 done: rc=0 wall 186s
+2026-11-28T10:06:29Z followup VM run c24: etc/lean-check.py -q --fast --goal 194 Proof/github_com/mit_pdos/etcd_grove/examples/etcd/restart/put.lean
+2026-11-28T10:06:47Z followup VM run c24 done: rc=0 wall 18s
+2026-11-28T10:07:53Z followup VM run b15: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.Results Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.put Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.put Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.put
+2026-11-28T10:08:14Z followup VM run b15 done: rc=0 wall 21s
+2026-11-28T10:08:23Z followup VM run b16: lake build Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart.put Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restart1.put Proof.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.put
+2026-11-28T10:08:40Z followup VM run b16 done: rc=0 wall 17s
+2026-11-28T10:08:50Z followup VM run full7: lake build
+2026-11-28T10:09:12Z followup VM run full7 done: rc=0 wall 22s
+2026-11-28T10:09:36Z followup VM run full8x: lake build
+2026-11-28T10:10:01Z followup VM run full8x done: rc=0 wall 25s
+2026-11-28T10:12:40Z followup VM run b17: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results
+2026-11-28T10:12:56Z followup VM run b17 done: rc=0 wall 16s
+2026-11-28T10:13:06Z followup VM run b18: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results
+2026-11-28T10:13:26Z followup VM run b18 done: rc=0 wall 20s
+2026-11-28T10:13:50Z followup VM run b19: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results
+2026-11-28T10:14:11Z followup VM run b19 done: rc=0 wall 21s
+2026-11-28T10:14:16Z followup VM run c25: etc/lean-check.py -q --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean
+2026-11-28T10:14:47Z followup VM run c25 done: rc=0 wall 31s
+2026-11-28T10:14:52Z followup VM run c26: etc/lean-check.py -q --fast -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean
+2026-11-28T10:15:11Z followup VM run c26 done: rc=0 wall 19s
+2026-11-28T10:15:16Z followup VM run full9x: lake build
+2026-11-28T10:16:17Z followup VM run full9x done: rc=0 wall 61s
+2026-11-28T10:17:31Z followup VM run cleanup: rm .lake/build
+2026-11-28T10:17:51Z followup VM run cleanup done
+2026-11-28T10:23:02Z followup3 VM run full1: lake build -k 2>&1 | grep -E "^error|✖|^warning: .*sorry" | head -100 > /tmp/zp3-pr21401-full1.log; lake build -k > /tmp/zp3-pr21401-full1b.log 2>&1; rc=$?; grep -E "✖" /tmp/zp3-pr21401-full1b.log | head -50; tail -5 /tmp/zp3-pr21401-full1b.log; exit $rc
+2026-11-28T10:23:25Z followup3 VM run full1 done: rc=1 wall 23s
+2026-11-28T10:24:01Z followup3 VM run full1: lake build > /tmp/zp3-pr21401-full1.log 2>&1; rc=$?; grep -E "✖|^error" /tmp/zp3-pr21401-full1.log | head -60; tail -5 /tmp/zp3-pr21401-full1.log; exit $rc
+2026-11-28T10:24:21Z followup3 VM run full1 done: rc=1 wall 20s
+2026-11-28T10:37:38Z followup3 VM run b1: lake build Proof.context.ReqIdChild Spec.context.WithValueReqId Proof.context.WithValueReqId Spec.go_etcd_io.etcd.server.v3.etcdserver.requestid.NewContext Proof.go_etcd_io.etcd.server.v3.etcdserver.requestid.NewContext Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ReqIdChain > /tmp/zp3-pr214
+2026-11-28T10:37:54Z followup3 VM run b1 done: rc=1 wall 16s
+2026-11-28T10:38:00Z followup3 VM run c1: grep -A12 "^error" /tmp/zp3-pr21401-b1.log | head -120
+2026-11-28T10:38:12Z followup3 VM run c1 done: rc=0 wall 12s
+2026-11-28T10:38:18Z followup3 VM run c2: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ReqIdChain.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/requestid/NewContext.lean 2>&1 | head -150
+2026-11-28T10:38:33Z followup3 VM run c2 done: rc=0 wall 15s
+2026-11-28T10:38:52Z followup3 VM run c3: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ReqIdChain.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/requestid/NewContext.lean 2>&1 | head -150
+2026-11-28T10:39:06Z followup3 VM run c3 done: rc=0 wall 14s
+2026-11-28T10:41:00Z followup3 VM run c4: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/requestLogFields.lean 2>&1 | head -150
+2026-11-28T10:41:48Z followup3 VM run c4 done: rc=0 wall 48s
+2026-11-28T10:42:00Z followup3 VM run c5: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/requestLogFields.lean 2>&1 | head -250
+2026-11-28T10:42:16Z followup3 VM run c5 done: rc=0 wall 16s
+2026-11-28T10:42:53Z followup3 VM run c6: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/requestLogFields.lean 2>&1 | head -80
+2026-11-28T10:43:06Z followup3 VM run c6 done: rc=0 wall 13s
+2026-11-28T10:43:14Z followup3 VM run c7: python3 etc/lean-check.py --goal 85 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/requestLogFields.lean 2>&1 | grep -v "^ *□\|↦□" | head -60
+2026-11-28T10:43:27Z followup3 VM run c7 done: rc=0 wall 13s
+2026-11-28T10:43:46Z followup3 VM run c8: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/requestLogFields.lean 2>&1 | head -60
+2026-11-28T10:44:00Z followup3 VM run c8 done: rc=0 wall 14s
+2026-11-28T10:44:07Z followup3 VM run c9: python3 etc/lean-check.py --goal 86 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/requestLogFields.lean 2>&1 | grep -v "↦□\|^ *r\.\[" | head -70
+2026-11-28T10:44:21Z followup3 VM run c9 done: rc=0 wall 14s
+2026-11-28T10:44:27Z followup3 VM run c10: python3 etc/lean-check.py --goal 86 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/requestLogFields.lean 2>&1 | sed -n "/⊢ *WP\|^  ⊢/,\$p" | head -30
+2026-11-28T10:44:40Z followup3 VM run c10 done: rc=0 wall 13s
+2026-11-28T10:44:59Z followup3 VM run c11: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/requestLogFields.lean 2>&1 | head -60
+2026-11-28T10:45:14Z followup3 VM run c11 done: rc=0 wall 15s
+2026-11-28T10:45:21Z followup3 VM run c12: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/requestLogFields.lean 2>&1 | head -60
+2026-11-28T10:45:37Z followup3 VM run c12 done: rc=0 wall 16s
+2026-11-28T10:45:52Z followup3 VM run c13: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logUnaryResponseStats.lean 2>&1 | sed -n "/⊢ *$/,\$p" | head -80; python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logUnaryResponseStats.lean 2>&1 | grep -A5 error | head
+2026-11-28T10:46:09Z followup3 VM run c13 done: rc=0 wall 17s
+2026-11-28T10:46:40Z followup3 VM run c14: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logUnaryResponseStats.lean 2>&1 | head -60
+2026-11-28T10:46:54Z followup3 VM run c14 done: rc=0 wall 14s
+2026-11-28T10:47:03Z followup3 VM run c15: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logUnaryResponseStats.lean 2>&1 | head -60
+2026-11-28T10:47:21Z followup3 VM run c15 done: rc=0 wall 18s
+2026-11-28T10:48:07Z followup3 VM run c16: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | sed -n "1,4p;/⊢ *$/,\$p" | head -120
+2026-11-28T10:48:23Z followup3 VM run c16 done: rc=0 wall 16s
+2026-11-28T10:48:30Z followup3 VM run c17: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | grep -E "error" | head -20
+2026-11-28T10:49:14Z followup3 VM run c17 done: rc=0 wall 44s
+2026-11-28T10:49:18Z followup3 VM run c18: lake build Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newLogUnaryInterceptor 2>&1 | grep -A15 "error:" | head -40
+2026-11-28T10:49:36Z followup3 VM run c18 done: rc=0 wall 18s
+2026-11-28T10:49:45Z followup3 VM run c19: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | sed -n "1,6p;/⊢ *$/,\$p" | head -150
+2026-11-28T10:50:05Z followup3 VM run c19 done: rc=0 wall 20s
+2026-11-28T10:50:21Z followup3 VM run c20: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | sed -n "1,6p;/⊢ *$/,\$p" | head -150
+2026-11-28T10:51:09Z followup3 VM run c20 done: rc=0 wall 48s
+2026-11-28T10:51:25Z followup3 VM run c21: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ReqIdChain 2>&1 | grep -A12 "error:" | head -30; python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | sed -n "1,6p;/⊢ *$/,\$p" | head -150
+2026-11-28T10:51:49Z followup3 VM run c21 done: rc=0 wall 24s
+2026-11-28T10:51:58Z followup3 VM run c22: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | sed -n "1,6p;/⊢ *$/,\$p" | head -150
+2026-11-28T10:52:12Z followup3 VM run c22 done: rc=0 wall 14s
+2026-11-28T10:52:19Z followup3 VM run c23: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | grep -v "^ *\(inst\|wp_\|go_gctx\|GF\|hG\|sem\|package_sem\)" | head -150
+2026-11-28T10:52:33Z followup3 VM run c23 done: rc=0 wall 14s
+2026-11-28T10:52:39Z followup3 VM run c24: python3 etc/lean-check.py --goal 72 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | sed -n "/^ *⊢ *$/,\$p" | grep -v "^  [□∗]H" | head -40
+2026-11-28T10:52:52Z followup3 VM run c24 done: rc=0 wall 13s
+2026-11-28T10:53:00Z followup3 VM run c25: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | sed -n "/^ *⊢ *$/,\$p" | grep -v "^  [□]H" | head -90; python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | grep error
+2026-11-28T10:53:14Z followup3 VM run c25 done: rc=0 wall 14s
+2026-11-28T10:53:20Z followup3 VM run c26: python3 etc/lean-check.py --goal 79 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | sed -n "/^ *⊢ *$/,\$p" | grep -v "^  [□]H" | head -60
+2026-11-28T10:53:33Z followup3 VM run c26 done: rc=0 wall 13s
+2026-11-28T10:53:44Z followup3 VM run c27: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | grep -A3 error | head; python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | sed -n "/^ *⊢ *$/,\$p" | grep -v "^  [□]H" 
+2026-11-28T10:53:59Z followup3 VM run c27 done: rc=0 wall 15s
+2026-11-28T10:54:56Z followup3 VM run c28: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | grep -B2 -A12 "error" | head -80
+2026-11-28T10:55:13Z followup3 VM run c28 done: rc=0 wall 17s
+2026-11-28T10:55:21Z followup3 VM run c29: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newLogUnaryInterceptor.lean 2>&1 | grep -B2 -A30 "error" | head -80
+2026-11-28T10:55:37Z followup3 VM run c29 done: rc=0 wall 16s
+2026-11-28T10:58:24Z followup3 VM run c30: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ReqIdChain.lean 2>&1 | grep -A25 "error" | head -80
+2026-11-28T10:58:42Z followup3 VM run c30 done: rc=0 wall 18s
+2026-11-28T10:58:51Z followup3 VM run c31: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ReqIdChain.lean 2>&1 | grep -A25 "error" | head -80
+2026-11-28T10:59:06Z followup3 VM run c31 done: rc=0 wall 15s
+2026-11-28T11:00:22Z followup3 VM run c32: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean 2>&1 | grep -A20 "error" | head -60
+2026-11-28T11:01:07Z followup3 VM run c32 done: rc=0 wall 45s
+2026-11-28T11:01:15Z followup3 VM run full2: lake build > /tmp/zp3-pr21401-full2.log 2>&1; rc=$?; grep -E "^error|✖" /tmp/zp3-pr21401-full2.log | head -80; grep -c "✔\|Built\|Replayed" /tmp/zp3-pr21401-full2.log; tail -12 /tmp/zp3-pr21401-full2.log; exit $rc
+2026-11-28T11:02:52Z followup3 VM run full2 done: rc=1 wall 97s
+2026-11-28T11:04:56Z followup3 VM run c33: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newUnaryInterceptor.lean 2>&1 | grep -A20 "error" | head -60
+2026-11-28T11:05:41Z followup3 VM run c33 done: rc=0 wall 45s
+2026-11-28T11:05:49Z followup3 VM run c34: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ReqIdChain.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newUnaryInterceptor.lean 2>&1 | grep -A20 "error" | head -60
+2026-11-28T11:06:13Z followup3 VM run c34 done: rc=0 wall 24s
+2026-11-28T11:06:30Z followup3 VM run c35: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/newUnaryInterceptor.lean 2>&1 | grep -A12 "error" | head -60
+2026-11-28T11:06:49Z followup3 VM run c35 done: rc=0 wall 19s
+2026-11-28T11:08:08Z followup3 VM run c36: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Server.lean Proof/github_com/mit_pdos/etcd_grove/examples/lib/etcdstart/Serve.lean 2>&1 | grep -A12 "error" | head -60
+2026-11-28T11:08:38Z followup3 VM run c36 done: rc=0 wall 30s
+2026-11-28T11:08:45Z followup3 VM run full3: lake build > /tmp/zp3-pr21401-full3.log 2>&1; rc=$?; grep -E "✖" /tmp/zp3-pr21401-full3.log | head -80; grep -E "^error" /tmp/zp3-pr21401-full3.log | cut -c1-200 | head -60; exit $rc
+2026-11-28T11:09:55Z followup3 VM run c37: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean 2>&1 | grep -A16 "error" | head -80
+2026-11-28T11:10:10Z followup3 VM run c37 done: rc=0 wall 15s
+2026-11-28T11:10:17Z followup3 VM run full3 done: rc=1 wall 92s
+2026-11-28T11:10:18Z followup3 VM run c38: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean 2>&1 | grep -A16 "error" | head -60
+2026-11-28T11:10:32Z followup3 VM run c38 done: rc=0 wall 14s
+2026-11-28T11:10:57Z followup3 VM run c39: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean 2>&1 | grep -A16 "error" | head -60
+2026-11-28T11:11:11Z followup3 VM run c39 done: rc=0 wall 14s
+2026-11-28T11:11:19Z followup3 VM run c40: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean 2>&1 | grep -E "error" | head; python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean 2>&1 | grep -B3 -A3 "^ *⊢ *$" | head -30
+2026-11-28T11:11:32Z followup3 VM run c40 done: rc=0 wall 13s
+2026-11-28T11:12:03Z followup3 VM run c41: python3 etc/lean-check.py --goal 223 Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean 2>&1 | sed -n "/goal at/,\$p" | grep -v "^ *inst\|^ *wp_" | head -30; python3 etc/lean-check.py --goal 236 Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean 2>&1 | sed -n "/goal at/,\$p" | he
+2026-11-28T11:12:16Z followup3 VM run c41 done: rc=0 wall 13s
+2026-11-28T11:12:31Z followup3 VM run c42: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean 2>&1 | grep -E "error|warning" | head
+2026-11-28T11:12:45Z followup3 VM run c42 done: rc=0 wall 14s
+2026-11-28T11:14:38Z followup3 VM run c43: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean 2>&1 | grep -A10 -E "error" | head -30
+2026-11-28T11:14:53Z followup3 VM run c43 done: rc=0 wall 15s
+2026-11-28T11:15:29Z followup3 VM run b2: lake build Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_AuthEnable_Handler Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_Authenticate_Handler Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleAdd_Handler Proof.go_etcd_io.etcd.api.v3.etcdserverpb._Auth_RoleGrantPermission_Handler Proof.go_etcd
+2026-11-28T11:15:46Z followup3 VM run b2 done: rc=0 wall 17s
+2026-11-28T11:18:03Z followup3 VM run c44: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Put.lean 2>&1 | grep -A12 "error" | head -40
+2026-11-28T11:18:27Z followup3 VM run c44 done: rc=0 wall 24s
+2026-11-28T11:19:07Z followup3 VM run c45: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ServerKVOn.lean Proof/github_com/mit_pdos/etcd_grove/examples/etcd/restart/put.lean Proof/github_com/mit_pdos/etcd_grove/examples/etcd/restart1/put.lean Proof/github_com/mit_pdos/etcd_grove/examples/etcd/restartN/put.l
+2026-11-28T11:19:38Z followup3 VM run c45 done: rc=0 wall 31s
+2026-11-28T11:19:47Z followup3 VM run c46: python3 etc/lean-check.py -a Proof/github_com/mit_pdos/etcd_grove/examples/etcd/restart/put.lean Proof/github_com/mit_pdos/etcd_grove/examples/etcd/restart1/put.lean Proof/github_com/mit_pdos/etcd_grove/examples/etcd/restartN/put.lean 2>&1 | grep -A8 "error" | head -30
+2026-11-28T11:20:01Z followup3 VM run c46 done: rc=0 wall 14s
+2026-11-28T11:20:25Z followup3 VM run c47: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__DeleteRange.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ServerKVOn.lean 2>&1 | grep -A8 "error" | head -30
+2026-11-28T11:20:49Z followup3 VM run c47 done: rc=0 wall 24s
+2026-11-28T11:21:38Z followup3 VM run c48: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Txn.lean 2>&1 | grep -A10 "error" | head -40
+2026-11-28T11:22:38Z followup3 VM run c48 done: rc=0 wall 60s
+2026-11-28T11:23:12Z followup3 VM run c49: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ServerKVOn.lean 2>&1 | grep -A10 "error" | head -40
+2026-11-28T11:23:36Z followup3 VM run c49 done: rc=0 wall 24s
+2026-11-28T11:23:49Z followup3 VM run c50: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ServerKVOn.lean 2>&1 | grep -A10 "error" | head -40
+2026-11-28T11:24:04Z followup3 VM run c50 done: rc=0 wall 15s
+2026-11-28T11:24:46Z followup3 VM run c51: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__Compact.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__LeaseGrant.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__LeaseRevoke.lean 2>&1 | grep -A10 "error" | head -40
+2026-11-28T11:25:22Z followup3 VM run c51 done: rc=0 wall 36s
+2026-11-28T11:25:33Z followup3 VM run full4: lake build > /tmp/zp3-pr21401-full4.log 2>&1; rc=$?; grep -E "✖" /tmp/zp3-pr21401-full4.log | head -80; grep -E "^error" /tmp/zp3-pr21401-full4.log | cut -c1-220 | head -60; exit $rc
+2026-11-28T11:28:05Z followup3 VM run full4 done: rc=1 wall 152s
+2026-11-28T11:28:49Z followup3 VM run c52: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/CompactEnv.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__revokeExpiredLeases.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ServerLeaseGrant.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Serv
+2026-11-28T11:29:09Z followup3 VM run c52 done: rc=0 wall 20s
+2026-11-28T11:29:20Z followup3 VM run full5: lake build > /tmp/zp3-pr21401-full5.log 2>&1; rc=$?; grep -E "✖" /tmp/zp3-pr21401-full5.log | head -80; grep -E "^error" /tmp/zp3-pr21401-full5.log | cut -c1-220 | head -60; exit $rc
+2026-11-28T11:32:26Z followup3 VM run full5 done: rc=1 wall 186s
+2026-11-28T11:32:48Z followup3 VM run c53: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/Results.lean 2>&1 | grep -A10 "error" | head -40
+2026-11-28T11:33:09Z followup3 VM run c53 done: rc=0 wall 21s
+2026-11-28T11:33:17Z followup3 VM run full6: lake build > /tmp/zp3-pr21401-full6.log 2>&1; rc=$?; grep -E "✖" /tmp/zp3-pr21401-full6.log | head -80; grep -E "^error" /tmp/zp3-pr21401-full6.log | cut -c1-220 | head -60; exit $rc
+2026-11-28T11:33:44Z followup3 VM run full6 done: rc=1 wall 27s
+2026-11-28T11:35:09Z followup3 VM run c54: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean 2>&1 | grep -A14 "error" | head -60
+2026-11-28T11:35:52Z followup3 VM run c54 done: rc=0 wall 43s
+2026-11-28T11:39:26Z followup3 VM run c55: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/logUnaryResponseStats.lean Proof/google_golang_org/protobuf/proto/SizeReply.lean 2>&1 | grep -A10 "error" | head -40
+2026-11-28T11:39:51Z followup3 VM run c55 done: rc=0 wall 25s
+2026-11-28T11:39:57Z followup3 VM run c56: python3 etc/lean-check.py -a Proof/google_golang_org/protobuf/proto/SizeReply.lean 2>&1 | grep -A10 "error" | head -20
+2026-11-28T11:40:10Z followup3 VM run c56 done: rc=0 wall 13s
+2026-11-28T11:40:59Z followup3 VM run c57: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean 2>&1 | grep -A14 "error" | head -70
+2026-11-28T11:41:43Z followup3 VM run c57 done: rc=0 wall 44s
+2026-11-28T11:42:00Z followup3 VM run c58: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean 2>&1 | grep -A14 "error" | head -50
+2026-11-28T11:42:21Z followup3 VM run c58 done: rc=0 wall 21s
+2026-11-28T11:42:42Z followup3 VM run c59: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean 2>&1 | grep -A14 "error" | head -50
+2026-11-28T11:43:01Z followup3 VM run c59 done: rc=0 wall 19s
+2026-11-28T11:43:19Z followup3 VM run c60: python3 etc/lean-check.py --goal 1648:4 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean 2>&1 | sed -n "/^ *⊢ *$/,\$p" | grep -v "^  □H" | head -40
+2026-11-28T11:43:32Z followup3 VM run c60 done: rc=0 wall 13s
+2026-11-28T11:43:39Z followup3 VM run c61: python3 etc/lean-check.py --goal 1649:13 Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean 2>&1 | tail -12
+2026-11-28T11:43:52Z followup3 VM run c61 done: rc=0 wall 13s
+2026-11-28T11:44:04Z followup3 VM run c62: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean 2>&1 | grep -A6 "error" | head -30
+2026-11-28T11:44:22Z followup3 VM run c62 done: rc=0 wall 18s
+2026-11-28T11:44:34Z followup3 VM run c63: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean 2>&1 | grep -A6 "error" | head -30
+2026-11-28T11:44:55Z followup3 VM run c63 done: rc=0 wall 21s
+2026-11-28T11:45:07Z followup3 VM run c64: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean 2>&1 | grep -A6 "error" | head -30
+2026-11-28T11:45:25Z followup3 VM run c64 done: rc=0 wall 18s
+2026-11-28T11:45:38Z followup3 VM run c65: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean 2>&1 | grep -A8 "error" | head -30
+2026-11-28T11:45:57Z followup3 VM run c65 done: rc=0 wall 19s
+2026-11-28T11:46:09Z followup3 VM run full7: lake build > /tmp/zp3-pr21401-full7.log 2>&1; rc=$?; grep -E "✖" /tmp/zp3-pr21401-full7.log | head -80; grep -E "^error" /tmp/zp3-pr21401-full7.log | cut -c1-220 | head -40; exit $rc
+2026-11-28T11:48:04Z followup3 VM run full7 done: rc=1 wall 115s
+2026-11-28T11:48:40Z followup3 VM run c66: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/Results.lean 2>&1 | grep -A8 "error" | head -30
+2026-11-28T11:49:00Z followup3 VM run c66 done: rc=0 wall 20s
+2026-11-28T11:49:53Z followup3 VM run c67: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/ServerKVOn.lean 2>&1 | grep -A8 "error" | head -40
+2026-11-28T11:50:12Z followup3 VM run c67 done: rc=0 wall 19s
+2026-11-28T11:50:19Z followup3 VM run b3: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results 2>&1 | grep -E "^error|✖" | cut -c1-200 | head -30
+2026-11-28T11:51:01Z followup3 VM run b3 done: rc=0 wall 42s
+2026-11-28T11:52:08Z followup3 VM run c68: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A12 "error" | head -50
+2026-11-28T11:53:56Z followup3 VM run c68 done: rc=0 wall 108s
+2026-11-28T11:54:35Z followup3 VM run c69: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A12 "error" | head -60
+2026-11-28T11:54:50Z followup3 VM run c69 done: rc=0 wall 15s
+2026-11-28T11:55:03Z followup3 VM run c70: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A12 "error" | head -40
+2026-11-28T11:55:21Z followup3 VM run c70 done: rc=0 wall 18s
+2026-11-28T11:55:51Z followup3 VM run c71: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean 2>&1 | grep -A12 "error" | head -30
+2026-11-28T11:56:07Z followup3 VM run c71 done: rc=0 wall 16s
+2026-11-28T11:56:38Z followup3 VM run c72: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A12 "error" | head -40
+2026-11-28T11:57:11Z followup3 VM run c72 done: rc=0 wall 33s
+2026-11-28T11:59:34Z followup3 VM run c73: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A12 "error" | head -40
+2026-11-28T12:07:01Z followup3 VM run c73 done: rc=0 wall 447s
+2026-11-28T12:07:44Z followup3 VM run c74: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A12 "error" | head -40
+2026-11-28T12:07:57Z followup3 VM run c74 done: rc=0 wall 14s
+2026-11-28T12:08:15Z followup3 VM run c75: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A12 "error" | head -40
+2026-11-28T12:08:29Z followup3 VM run c75 done: rc=0 wall 14s
+2026-11-28T12:08:52Z followup3 VM run c76: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A12 "error" | head -40
+2026-11-28T12:09:06Z followup3 VM run c76 done: rc=0 wall 14s
+2026-11-28T12:10:17Z followup3 VM run c77: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaKVServer__Put.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/quotaKVServer__Txn.lean 2>&1 | grep -A12 "error" | head -40
+2026-11-28T12:10:35Z followup3 VM run c77 done: rc=0 wall 18s
+2026-11-28T12:11:21Z followup3 VM run c78: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/QuotaLemmas.lean 2>&1 | grep -A12 "error" | head -40
+2026-11-28T12:11:43Z followup3 VM run c78 done: rc=0 wall 22s
+2026-11-28T12:12:54Z followup3 VM run c79: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A16 "error" | head -60
+2026-11-28T12:13:25Z followup3 VM run c79 done: rc=0 wall 31s
+2026-11-28T12:13:40Z followup3 VM run c80: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A16 "error" | head -60
+2026-11-28T12:13:53Z followup3 VM run c80 done: rc=0 wall 13s
+2026-11-28T12:14:24Z followup3 VM run c81: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A16 "error" | head -60
+2026-11-28T12:14:37Z followup3 VM run c81 done: rc=0 wall 13s
+2026-11-28T12:14:53Z followup3 VM run c82: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A16 "error" | head -60
+2026-11-28T12:15:07Z followup3 VM run c82 done: rc=0 wall 14s
+2026-11-28T12:15:47Z followup3 VM run c83: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A16 "error" | head -60
+2026-11-28T12:16:00Z followup3 VM run c83 done: rc=0 wall 13s
+2026-11-28T12:16:10Z followup3 VM run c84: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A16 "error" | head -60
+2026-11-28T12:16:24Z followup3 VM run c84 done: rc=0 wall 14s
+2026-11-28T12:17:15Z followup3 VM run c85: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/api/v3/etcdserverpb/RangeResponse__GetCount.lean Proof/go_etcd_io/etcd/api/v3/etcdserverpb/DeleteRangeResponse__GetDeleted.lean 2>&1 | grep -A16 "error" | head -40
+2026-11-28T12:17:31Z followup3 VM run c85 done: rc=0 wall 16s
+2026-11-28T12:18:16Z followup3 VM run c86: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A16 "error" | head -60
+2026-11-28T12:18:36Z followup3 VM run c86 done: rc=0 wall 20s
+2026-11-28T12:18:46Z followup3 VM run c87: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A16 "error" | head -70
+2026-11-28T12:19:01Z followup3 VM run c87 done: rc=0 wall 15s
+2026-11-28T12:20:26Z followup3 VM run c88: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/api/v3/etcdserverpb/UnaryHandlerT.lean 2>&1 | grep -A10 error | head -20; lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results 2>&1 | grep -E "^error|✖" | cut -c1-200 | head; python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/
+2026-11-28T12:21:23Z followup3 VM run c88 done: rc=0 wall 57s
+2026-11-28T12:21:33Z followup3 VM run c89: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results 2>&1 | grep -E "^error|✖" | cut -c1-200 | head; python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:22:07Z followup3 VM run c89 done: rc=0 wall 35s
+2026-11-28T12:22:19Z followup3 VM run c90: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results 2>&1 | grep -E "^error|✖" | cut -c1-200 | head; python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:22:48Z followup3 VM run c90 done: rc=0 wall 29s
+2026-11-28T12:23:13Z followup3 VM run c91: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:23:28Z followup3 VM run c91 done: rc=0 wall 15s
+2026-11-28T12:24:06Z followup3 VM run c92: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:24:20Z followup3 VM run c92 done: rc=0 wall 14s
+2026-11-28T12:24:42Z followup3 VM run c93: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20; python3 etc/lean-check.py --goal 2275:60 Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | tail -5
+2026-11-28T12:25:05Z followup3 VM run c93 done: rc=0 wall 23s
+2026-11-28T12:25:41Z followup3 VM run c94: python3 etc/lean-check.py Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:25:54Z followup3 VM run c94 done: rc=0 wall 13s
+2026-11-28T12:26:08Z followup3 VM run c95: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:26:21Z followup3 VM run c95 done: rc=0 wall 13s
+2026-11-28T12:26:37Z followup3 VM run c96: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:27:00Z followup3 VM run c96 done: rc=0 wall 23s
+2026-11-28T12:28:07Z followup3 VM run c97: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results 2>&1 | grep -E "^error|✖" | cut -c1-200 | head; python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:28:46Z followup3 VM run c97 done: rc=0 wall 39s
+2026-11-28T12:29:07Z followup3 VM run c98: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results 2>&1 | grep -E "^error|✖" | cut -c1-200 | head; python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:29:46Z followup3 VM run c98 done: rc=0 wall 39s
+2026-11-28T12:29:54Z followup3 VM run c99: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -B2 -A12 "2796:28\|278[0-9]:\|279[0-5]:" | head -60
+2026-11-28T12:30:08Z followup3 VM run c99 done: rc=0 wall 14s
+2026-11-28T12:30:25Z followup3 VM run c100: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:30:57Z followup3 VM run c100 done: rc=0 wall 32s
+2026-11-28T12:31:30Z followup3 VM run c101: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:31:54Z followup3 VM run c101 done: rc=0 wall 24s
+2026-11-28T12:34:02Z followup3 VM run c102: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer__LeaseGrant Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.LeaseServer__LeaseRevoke Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ServerLeaseGrant Pro
+2026-11-28T12:34:33Z followup3 VM run c102 done: rc=0 wall 31s
+2026-11-28T12:37:32Z followup3 VM run c103: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.QuotaLeaseLemmas Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer__LeaseGrant 2>&1 | grep -E "^error|✖" | cut -c1-250 | head -20; python3 etc/lean-check.p
+2026-11-28T12:38:38Z followup3 VM run c103 done: rc=0 wall 66s
+2026-11-28T12:38:46Z followup3 VM run c104: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/QuotaLeaseLemmas.lean 2>&1 | grep -A30 "50:2" | head -50
+2026-11-28T12:39:02Z followup3 VM run c104 done: rc=0 wall 16s
+2026-11-28T12:39:13Z followup3 VM run c105: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Results Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.QuotaLeaseLemmas Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer__LeaseGrant 2>&1 | grep -E "^error|✖" | cut -c1-250 | head -20; python3 etc/lean-check.p
+2026-11-28T12:39:46Z followup3 VM run c105 done: rc=0 wall 33s
+2026-11-28T12:39:53Z followup3 VM run c106: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -A3 "4198:88\|4221:2\|4235:5" | head; python3 etc/lean-check.py --goal 4221:2 Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | tail -15
+2026-11-28T12:40:07Z followup3 VM run c106 done: rc=0 wall 14s
+2026-11-28T12:40:17Z followup3 VM run c107: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/Results.lean 2>&1 | grep -E "lean: |error" | cut -c1-250 | head -20
+2026-11-28T12:40:41Z followup3 VM run c107 done: rc=0 wall 24s
+2026-11-28T12:40:51Z followup3 VM run c108: lake build Proof.go_etcd_io.etcd.client.v3.Results 2>&1 | grep -E "^error|✖" | head -5; for f in LeaseGrantServed LeaseReadServed AuthnServedOn; do python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/$f.lean 2>&1 | grep -E "lean: |error" | cut -c1-230 | head -14; done
+2026-11-28T12:42:40Z followup3 VM run c108 done: rc=0 wall 109s
+2026-11-28T12:46:14Z followup3 VM run c109: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.QuotaLeaseLemmas Proof.google_golang_org.grpc.InvGrpcReqId 2>&1 | grep -E "^error|✖" | cut -c1-250 | head; python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/LeaseReadServed.lean 2>&1 | grep -E "lean: |error" | cut -c1-230 | h
+2026-11-28T12:47:16Z followup3 VM run c109 done: rc=0 wall 62s
+2026-11-28T12:49:04Z followup3 VM run c110: lake build Proof.go_etcd_io.etcd.client.v3.Results Proof.go_etcd_io.etcd.client.v3.LeaseReadServed 2>&1 | grep -E "^error|✖" | cut -c1-250 | head; python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/LeaseGrantServed.lean 2>&1 | grep -E "lean: |error" | cut -c1-230 | head -20
+2026-11-28T12:49:41Z followup3 VM run c110 done: rc=0 wall 37s
+2026-11-28T12:49:58Z followup3 VM run c111: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/LeaseGrantServed.lean 2>&1 | grep -E "lean: |error" | cut -c1-230 | head -20
+2026-11-28T12:50:14Z followup3 VM run c111 done: rc=0 wall 16s
+2026-11-28T12:50:23Z followup3 VM run c112: lake build Proof.go_etcd_io.etcd.client.v3.LeaseGrantServed 2>&1 | grep -E "^error|✖" | cut -c1-250 | head; python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -E "lean: |error" | cut -c1-230 | head -20
+2026-11-28T12:50:47Z followup3 VM run c112 done: rc=0 wall 24s
+2026-11-28T12:52:55Z followup3 VM run c113: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -E "lean: |error" | cut -c1-230 | head -20
+2026-11-28T12:53:12Z followup3 VM run c113 done: rc=0 wall 17s
+2026-11-28T12:53:21Z followup3 VM run c114: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -A14 "225:46: error\|350:2: error\|576:4: error" | cut -c1-200 | head -80
+2026-11-28T12:53:34Z followup3 VM run c114 done: rc=0 wall 13s
+2026-11-28T12:54:15Z followup3 VM run c115: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -E "lean: |error" | cut -c1-230 | head -20
+2026-11-28T12:54:33Z followup3 VM run c115 done: rc=0 wall 18s
+2026-11-28T12:54:48Z followup3 VM run c116: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -A40 "242:2: error\|375:2: error\|576:4: error" | grep -v "^inst\|^  *\[\|Assumptions\|^go_gctx\|^GF\|^hG \|^sem " | cut -c1-200 | head -90
+2026-11-28T12:55:02Z followup3 VM run c116 done: rc=0 wall 14s
+2026-11-28T12:56:01Z followup3 VM run c117: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -E "lean: |error" | cut -c1-230 | head -20
+2026-11-28T12:56:19Z followup3 VM run c117 done: rc=0 wall 18s
+2026-11-28T12:56:25Z followup3 VM run c118: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -A60 "400:2: error" | grep -v "^inst\|^  *\[\|Assumptions\|^go_gctx\|^GF\|^hG \|^sem " | tail -22 | cut -c1-200; python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -A1
+2026-11-28T12:56:39Z followup3 VM run c118 done: rc=0 wall 14s
+2026-11-28T12:57:14Z followup3 VM run c119: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -A120 "400:2: error" | grep -A12 "  ⊢" | head -30
+2026-11-28T12:57:28Z followup3 VM run c119 done: rc=0 wall 14s
+2026-11-28T12:57:41Z followup3 VM run c120: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -E "lean: |error" | cut -c1-230 | head -20
+2026-11-28T12:57:58Z followup3 VM run c120 done: rc=0 wall 17s
+2026-11-28T12:58:15Z followup3 VM run c121: python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -E "lean: |error" | cut -c1-230 | head -20
+2026-11-28T12:58:32Z followup3 VM run c121 done: rc=0 wall 17s
+2026-11-28T12:58:56Z followup3 VM run full8: lake build > /tmp/zp3-pr21401-full8.log 2>&1; rc=$?; grep -E "✖" /tmp/zp3-pr21401-full8.log | head -80; grep -E "^error" /tmp/zp3-pr21401-full8.log | cut -c1-220 | head -60; exit $rc
+2026-11-28T13:06:37Z followup3 VM run full8 done: rc=1 wall 461s
+2026-11-28T13:08:10Z followup3 VM run full9: lake build > /tmp/zp3-pr21401-full9.log 2>&1; rc=$?; grep -E "✖" /tmp/zp3-pr21401-full9.log | head -80; grep -E "^error" /tmp/zp3-pr21401-full9.log | cut -c1-220 | head -60; exit $rc
+2026-11-28T13:08:58Z followup3 VM run full9 done: rc=1 wall 48s
+2026-11-28T13:09:37Z followup3 VM run full10: lake build > /tmp/zp3-pr21401-full10.log 2>&1; rc=$?; grep -E "✖" /tmp/zp3-pr21401-full10.log | head -80; grep -E "^error" /tmp/zp3-pr21401-full10.log | cut -c1-220 | head -60; grep -A14 "compactor/Main.lean:373:27\|watch/Main.lean:451:42" /tmp/zp3-pr21401-full10.log | head -40; exit $rc
+2026-11-28T13:10:23Z followup3 VM run full10 done: rc=1 wall 46s
+2026-11-28T13:11:25Z followup3 VM run full11: lake build > /tmp/zp3-pr21401-full11.log 2>&1; rc=$?; grep -E "✖" /tmp/zp3-pr21401-full11.log | head -80; grep -E "^error" /tmp/zp3-pr21401-full11.log | cut -c1-220 | head -60; exit $rc
+2026-11-28T13:12:35Z followup3 VM run full11 done: rc=0 wall 70s
+2026-11-28T13:13:57Z followup3 VM run c122: lake build Proof.go_etcd_io.etcd.client.v3.PerTypeAuth Proof.go_etcd_io.etcd.client.v3.Results 2>&1 | grep -E "^error|✖" | cut -c1-220 | head; python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/AuthnServedOn.lean 2>&1 | grep -E "lean: |error" | cut -c1-230 | head -20
+2026-11-28T13:14:58Z followup3 VM run c122 done: rc=0 wall 61s
+2026-11-28T13:21:03Z followup3 VM run tcb1: lake build > /tmp/zp3-pr21401-tcb1b.log 2>&1; echo build rc=$?; grep -E "✖|^error" /tmp/zp3-pr21401-tcb1b.log | head; python3 etc/tcb-report.py --collection etc/tcb-collections/*.txt --check > /tmp/zp3-pr21401-tcb1.log 2>&1; echo tcb rc=$?; grep -E "FAILED|differ|match|^\+|^-|axiom|sorry" /tmp/zp3-p
+2026-11-28T13:25:53Z followup3 VM run tcb1 done: rc=0 wall 290s
+2026-11-28T13:26:42Z followup3 VM run tcb2: python3 etc/tcb-report.py --reuse --collection  etc/tcb-collections/cache-client.txt etc/tcb-collections/client.txt etc/tcb-collections/grpc.txt etc/tcb-collections/k8s-all-single-process.txt etc/tcb-collections/lease-served.txt etc/tcb-collections/leaseexpiryN-single-process.txt etc/tcb-collections
+2026-11-28T13:29:32Z followup3 VM run tcb2 done: rc=0 wall 170s
+2026-11-28T13:29:47Z followup3 VM run tcb3: python3 etc/tcb-report.py --reuse --collection  etc/tcb-collections/cache-client.txt etc/tcb-collections/client.txt etc/tcb-collections/grpc.txt etc/tcb-collections/k8s-all-single-process.txt etc/tcb-collections/lease-served.txt etc/tcb-collections/leaseexpiryN-single-process.txt etc/tcb-collections
+2026-11-28T13:32:37Z followup3 VM run tcb3 done: rc=0 wall 169s
+2026-11-28T13:34:55Z followup3 VM run cleanup: cd / && rm -rf /shared/etcd-grove-wt/pr-nocrash-etcd-21401/.lake/build
+2026-11-28T13:35:13Z followup3 VM run cleanup done: rc=0 wall 18s
+2026-11-28T13:50:05Z followup4 VM run deps: cd /shared/etcd-grove-wt/pr-nocrash-etcd-21401 && lake build GeneratedProof.go_etcd_io.etcd.pkg.v3.wait Perennial.Golang.Theory.Chan.Idioms.Broadcast Perennial.Golang.Theory.Map Perennial.IrisLib.BI Perennial.Proof.log.Link Perennial.Proof.sync.Link Proof.go_etcd_io.etcd.cache.v3.Handoff Proof.go_etcd_io.etcd.pkg.v3.idutil.Defs Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base Proof.runtime.PkgInitExt > /tmp/zp3-pr21401-deps.log 2>&1; rc=$?; tail -5 /tmp/zp3-pr21401-deps.log; exit $rc
+2026-11-28T13:50:21Z followup4 VM run deps done: rc=0 wall 16s
+2026-11-28T13:53:28Z followup4 VM run w1: lake build Proof.go_etcd_io.etcd.pkg.v3.wait.New Proof.go_etcd_io.etcd.pkg.v3.wait.list__Register Proof.go_etcd_io.etcd.pkg.v3.wait.list__Trigger Proof.go_etcd_io.etcd.pkg.v3.wait.list__IsRegistered > /tmp/zp3-pr21401-w1.log 2>&1; rc=$?; grep -E "error|^✖|Build completed" /tmp/zp3-pr21401-w1.log | head -40; exit $rc
+2026-11-28T13:53:45Z followup4 VM run w1 done: rc=1 wall 17s
+2026-11-28T13:54:19Z followup4 VM run w2: lake build Proof.go_etcd_io.etcd.pkg.v3.wait.New Proof.go_etcd_io.etcd.pkg.v3.wait.list__Register Proof.go_etcd_io.etcd.pkg.v3.wait.list__Trigger Proof.go_etcd_io.etcd.pkg.v3.wait.list__IsRegistered > /tmp/zp3-pr21401-w2.log 2>&1; rc=$?; grep -E "error|^✖|Build completed" -A3 /tmp/zp3-pr21401-w2.log | head -60; exit $rc
+2026-11-28T13:54:37Z followup4 VM run w2 done: rc=1 wall 18s
+2026-11-28T13:54:54Z followup4 VM run w3: lake build Proof.go_etcd_io.etcd.pkg.v3.wait.list__Trigger > /tmp/zp3-pr21401-w3.log 2>&1; rc=$?; grep -E "^error|Build completed" -A3 /tmp/zp3-pr21401-w3.log | head -60; exit $rc
+2026-11-28T13:55:10Z followup4 VM run w3 done: rc=1 wall 16s
+2026-11-28T13:55:21Z followup4 VM run w4: lake build Proof.go_etcd_io.etcd.pkg.v3.wait.list__Trigger > /tmp/zp3-pr21401-w4.log 2>&1; rc=$?; grep -E "^error|Build completed|⊢|∗" -B2 -A6 /tmp/zp3-pr21401-w4.log | head -60; exit $rc
+2026-11-28T13:55:36Z followup4 VM run w4 done: rc=0 wall 15s
+2026-11-28T13:56:37Z followup4 VM run full1: lake build > /tmp/zp3-pr21401-full1.log 2>&1; rc=$?; grep -E "^error|^✖" /tmp/zp3-pr21401-full1.log | head -60; tail -3 /tmp/zp3-pr21401-full1.log; exit $rc
+2026-11-28T14:01:32Z followup4 VM run full1 done: rc=1 wall 295s
+2026-11-28T14:05:09Z followup4 VM run s1: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRaftLog > /tmp/zp3-pr21401-s1.log 2>&1; rc=$?; grep -E "^error" -A6 /tmp/zp3-pr21401-s1.log | head -80; tail -2 /tmp/zp3-pr21401-s1.log; exit $rc
+2026-11-28T14:05:26Z followup4 VM run s1 done: rc=1 wall 17s
+2026-11-28T14:06:12Z followup4 VM run s2: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvRaftLog > /tmp/zp3-pr21401-s2.log 2>&1; rc=$?; grep -E "^error" -A8 /tmp/zp3-pr21401-s2.log | head -80; tail -2 /tmp/zp3-pr21401-s2.log; exit $rc
+2026-11-28T14:06:29Z followup4 VM run s2 done: rc=0 wall 17s
+2026-11-28T14:06:42Z followup4 VM run full2: lake build > /tmp/zp3-pr21401-full2.log 2>&1; rc=$?; grep -E "^error|^✖" -A4 /tmp/zp3-pr21401-full2.log | head -60; tail -3 /tmp/zp3-pr21401-full2.log; exit $rc
+2026-11-28T14:11:34Z followup4 VM run full2 done: rc=1 wall 292s
+2026-11-28T14:15:15Z followup4 VM run full3: lake build > /tmp/zp3-pr21401-full3.log 2>&1; rc=$?; grep -E "^error" -A4 /tmp/zp3-pr21401-full3.log | head -80; tail -3 /tmp/zp3-pr21401-full3.log; exit $rc
+2026-11-28T14:16:02Z followup4 VM run full3 done: rc=1 wall 47s
+2026-11-28T14:16:21Z followup4 VM run full4: lake build > /tmp/zp3-pr21401-full4.log 2>&1; rc=$?; grep -E "^error" -A4 /tmp/zp3-pr21401-full4.log | head -80; tail -3 /tmp/zp3-pr21401-full4.log; exit $rc
+2026-11-28T14:21:02Z followup4 VM run full4 done: rc=1 wall 281s
+2026-11-28T14:24:50Z followup4 VM run full5: lake build > /tmp/zp3-pr21401-full5.log 2>&1; rc=$?; grep -E "^error" -A5 /tmp/zp3-pr21401-full5.log | head -100; tail -3 /tmp/zp3-pr21401-full5.log; exit $rc
+2026-11-28T14:25:17Z followup4 VM run full5 done: rc=1 wall 27s
+2026-11-28T14:25:40Z followup4 VM run full6: lake build > /tmp/zp3-pr21401-full6.log 2>&1; rc=$?; grep -E "^error" -A5 /tmp/zp3-pr21401-full6.log | head -100; tail -3 /tmp/zp3-pr21401-full6.log; exit $rc
+2026-11-28T14:26:22Z followup4 VM run full6 done: rc=1 wall 42s
+2026-11-28T14:26:34Z followup4 VM run full7: lake build > /tmp/zp3-pr21401-full7.log 2>&1; rc=$?; grep -E "^error" -A5 /tmp/zp3-pr21401-full7.log | head -100; tail -3 /tmp/zp3-pr21401-full7.log; exit $rc
+2026-11-28T14:31:17Z followup4 VM run full7 done: rc=1 wall 283s
+2026-11-28T14:34:18Z followup4 VM run full8: lake build > /tmp/zp3-pr21401-full8.log 2>&1; rc=$?; grep -E "^error" -A7 /tmp/zp3-pr21401-full8.log | head -100; tail -3 /tmp/zp3-pr21401-full8.log; exit $rc
+2026-11-28T14:34:37Z followup4 VM run full8 done: rc=1 wall 19s
+2026-11-28T14:35:01Z followup4 VM run full9: lake build > /tmp/zp3-pr21401-full9.log 2>&1; rc=$?; grep -E "^error" -A7 /tmp/zp3-pr21401-full9.log | head -100; tail -3 /tmp/zp3-pr21401-full9.log; exit $rc
+2026-11-28T14:38:49Z followup4 VM run full9 done: rc=1 wall 228s
+2026-11-28T14:39:09Z followup4 VM run full10: lake build > /tmp/zp3-pr21401-full10.log 2>&1; rc=$?; grep -E "^error" -A7 /tmp/zp3-pr21401-full10.log | head -100; tail -3 /tmp/zp3-pr21401-full10.log; exit $rc
+2026-11-28T14:43:33Z followup4 VM run full10 done: rc=1 wall 264s
+2026-11-28T14:46:12Z followup4 VM run full11: lake build > /tmp/zp3-pr21401-full11.log 2>&1; rc=$?; grep -E "^error" -A7 /tmp/zp3-pr21401-full11.log | head -100; tail -3 /tmp/zp3-pr21401-full11.log; exit $rc
+2026-11-28T14:48:16Z followup4 VM run full11 done: rc=1 wall 124s
+2026-11-28T14:49:23Z followup4 VM run full12: lake build > /tmp/zp3-pr21401-full12.log 2>&1; rc=$?; grep -E "^error" -A9 /tmp/zp3-pr21401-full12.log | head -120; tail -3 /tmp/zp3-pr21401-full12.log; exit $rc
+2026-11-28T14:54:12Z followup4 VM run full12 done: rc=1 wall 289s
+2026-11-28T14:57:47Z followup4 VM run f1: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnceFam > /tmp/zp3-pr21401-f1.log 2>&1; rc=$?; grep -E "^error" -A12 /tmp/zp3-pr21401-f1.log | head -120; tail -3 /tmp/zp3-pr21401-f1.log; exit $rc
+2026-11-28T14:58:03Z followup4 VM run f1 done: rc=1 wall 15s
+2026-11-28T14:58:12Z followup4 VM run f2: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnceFam > /tmp/zp3-pr21401-f2.log 2>&1; rc=$?; grep -E "^error" -A12 /tmp/zp3-pr21401-f2.log | head -120; tail -3 /tmp/zp3-pr21401-f2.log; exit $rc
+2026-11-28T14:58:29Z followup4 VM run f2 done: rc=1 wall 17s
+2026-11-28T14:58:39Z followup4 VM run f3: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnceFam > /tmp/zp3-pr21401-f3.log 2>&1; rc=$?; grep -E "^error" -A30 /tmp/zp3-pr21401-f3.log | head -150; tail -3 /tmp/zp3-pr21401-f3.log; exit $rc
+2026-11-28T14:58:56Z followup4 VM run f3 done: rc=1 wall 17s
+2026-11-28T14:59:12Z followup4 VM run f4: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnceFam > /tmp/zp3-pr21401-f4.log 2>&1; rc=$?; grep -E "^error" -A30 /tmp/zp3-pr21401-f4.log | head -100; tail -3 /tmp/zp3-pr21401-f4.log; exit $rc
+2026-11-28T14:59:30Z followup4 VM run f4 done: rc=1 wall 18s
+2026-11-28T14:59:40Z followup4 VM run f5: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnceFam > /tmp/zp3-pr21401-f5.log 2>&1; rc=$?; grep -E "^error" -A30 /tmp/zp3-pr21401-f5.log | head -100; tail -3 /tmp/zp3-pr21401-f5.log; exit $rc
+2026-11-28T14:59:59Z followup4 VM run f5 done: rc=0 wall 19s
+2026-11-28T15:00:10Z followup4 VM run g1: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnceFam.lean --goal 263 > /tmp/zp3-pr21401-g1.log 2>&1; rc=$?; tail -60 /tmp/zp3-pr21401-g1.log | cut -c1-250; exit $rc
+2026-11-28T15:00:32Z followup4 VM run g1 done: rc=0 wall 22s
+2026-11-28T15:00:39Z followup4 VM run g2: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnceFam.lean --goal 254:4 > /tmp/zp3-pr21401-g2.log 2>&1; rc=$?; grep -v "^\s*$" /tmp/zp3-pr21401-g2.log | grep -v "(GoAlloc\|let:\|do:\|#\[" | head -120 | cut -c1-200; exit $rc
+2026-11-28T15:00:52Z followup4 VM run g2 done: rc=0 wall 13s
+2026-11-28T15:00:57Z followup4 VM run g3: grep -n "∗\|□" /tmp/zp3-pr21401-g2.log | grep -v "^\s*[0-9]*:\s*(" | tail -40 | cut -c1-220
+2026-11-28T15:01:10Z followup4 VM run g3 done: rc=0 wall 13s
+2026-11-28T15:01:17Z followup4 VM run g4: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnceFam.lean --goal 254:4 > /tmp/zp3-pr21401-g4.log 2>&1; rc=$?; sed -n "/∗«\$res1»/,\$p" /tmp/zp3-pr21401-g4.log | head -60 | cut -c1-200; exit $rc
+2026-11-28T15:01:30Z followup4 VM run g4 done: rc=0 wall 13s
+2026-11-28T15:01:36Z followup4 VM run g5: python3 etc/lean-check.py Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnceFam.lean --goal 254:4 > /tmp/zp3-pr21401-g5.log 2>&1; rc=$?; sed -n "/□Hppcs/,\$p" /tmp/zp3-pr21401-g5.log | head -40 | cut -c1-200; exit $rc
+2026-11-28T15:01:49Z followup4 VM run g5 done: rc=0 wall 13s
+2026-11-28T15:03:59Z followup4 VM run f6: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnceFam.lean > /tmp/zp3-pr21401-f6.log 2>&1; rc=$?; grep -E "error" -A25 /tmp/zp3-pr21401-f6.log | head -80 | cut -c1-250; tail -2 /tmp/zp3-pr21401-f6.log; exit $rc
+2026-11-28T15:04:12Z followup4 VM run f6 done: rc=1 wall 13s
+2026-11-28T15:04:22Z followup4 VM run f7: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnceFam.lean > /tmp/zp3-pr21401-f7.log 2>&1; rc=$?; grep -E "error" -A25 /tmp/zp3-pr21401-f7.log | head -60 | cut -c1-250; tail -2 /tmp/zp3-pr21401-f7.log; exit $rc
+2026-11-28T15:04:34Z followup4 VM run f7 done: rc=1 wall 12s
+2026-11-28T15:04:44Z followup4 VM run f8: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnceFam.lean > /tmp/zp3-pr21401-f8.log 2>&1; rc=$?; grep -E "error" -A25 /tmp/zp3-pr21401-f8.log | head -60 | cut -c1-250; tail -2 /tmp/zp3-pr21401-f8.log; exit $rc
+2026-11-28T15:05:06Z followup4 VM run f8 done: rc=1 wall 22s
+2026-11-28T15:05:13Z followup4 VM run f9: python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnceFam.lean > /tmp/zp3-pr21401-f9.log 2>&1; rc=$?; grep -E "error" -A25 /tmp/zp3-pr21401-f9.log | head -60 | cut -c1-250; tail -2 /tmp/zp3-pr21401-f9.log; exit $rc
+2026-11-28T15:05:26Z followup4 VM run f9 done: rc=1 wall 13s
+2026-11-28T15:06:02Z followup4 VM run f10: python3 etc/lean-check.py -a --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__processInternalRaftRequestOnceFam.lean > /tmp/zp3-pr21401-f10.log 2>&1; rc=$?; grep -E "error" -A25 /tmp/zp3-pr21401-f10.log | head -70 | cut -c1-250; tail -2 /tmp/zp3-pr21401-f10.log; exit $rc
+2026-11-28T15:06:35Z followup4 VM run f10 done: rc=0 wall 33s
+2026-11-28T15:08:48Z followup4 VM run f11: python3 etc/lean-check.py -a --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/EtcdServer__raftRequestFam.lean > /tmp/zp3-pr21401-f11.log 2>&1; rc=$?; grep -E "error" -A25 /tmp/zp3-pr21401-f11.log | head -70 | cut -c1-250; tail -2 /tmp/zp3-pr21401-f11.log; exit $rc
+2026-11-28T15:09:07Z followup4 VM run f11 done: rc=0 wall 19s
+2026-11-28T15:10:29Z followup4 VM run f12: python3 etc/lean-check.py -a --fast Proof/go_etcd_io/etcd/server/v3/etcdserver/AuthnFam.lean > /tmp/zp3-pr21401-f12.log 2>&1; rc=$?; grep -E "error" -A25 /tmp/zp3-pr21401-f12.log | head -70 | cut -c1-250; tail -2 /tmp/zp3-pr21401-f12.log; exit $rc
+2026-11-28T15:10:44Z followup4 VM run f12 done: rc=0 wall 15s
+2026-11-28T15:10:52Z followup4 VM run f13: lake build Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthnFam Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequestFam Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnceFam > /tmp/zp3-pr21401-f13.log 2>&1; rc=$?; grep -E "^error|sorry" -A12 /tmp/zp3-pr21401-f13.log | head -100 | cut -c1-250; tail -3 /tmp/zp3-pr21401-f13.log; exit $rc
+2026-11-28T15:11:23Z followup4 VM run f13 done: rc=0 wall 31s
+2026-11-28T15:12:54Z followup4 VM run full13: lake build > /tmp/zp3-pr21401-full13.log 2>&1; rc=$?; grep -E "^error" -A10 /tmp/zp3-pr21401-full13.log | head -100 | cut -c1-250; tail -3 /tmp/zp3-pr21401-full13.log; exit $rc
+2026-11-28T15:15:14Z followup4 VM run full13 done: rc=0 wall 140s
+2026-11-28T15:15:37Z followup4 VM run tcb1: python3 etc/tcb-report.py --collection etc/tcb-collections/etcd-dist.txt --check > /tmp/zp3-pr21401-tcb1.log 2>&1; rc=$?; tail -30 /tmp/zp3-pr21401-tcb1.log; exit $rc
+2026-11-28T15:18:28Z followup4 VM run tcb1 done: rc=0 wall 171s
+2026-11-28T15:18:36Z followup4 VM run tcb2: python3 etc/tcb-report.py --reuse --check > /tmp/zp3-pr21401-tcb2.log 2>&1; rc=$?; tail -8 /tmp/zp3-pr21401-tcb2.log; for f in etc/tcb-collections/*.txt; do python3 etc/tcb-report.py --reuse --collection $f --check > /tmp/zp3-pr21401-tcbc.log 2>&1 || { echo "MISMATCH $f"; tail -15 /tmp/zp3-pr21401-tcbc.log; }; done; echo collections-done; exit $rc
+2026-11-28T15:22:57Z followup4 VM run tcb2 done: rc=0 wall 261s
+2026-11-28T15:23:22Z followup4 VM run gates1: etc/gates.sh > /tmp/zp3-pr21401-gates1.log 2>&1; rc=$?; grep -v "^\s*$" /tmp/zp3-pr21401-gates1.log | tail -60 | cut -c1-250; exit $rc
+2026-11-28T15:27:30Z followup4 VM run gates1 done: rc=1 wall 248s
+2026-11-28T15:29:29Z followup4 VM run gates2: etc/gates.sh > /tmp/zp3-pr21401-gates2.log 2>&1; rc=$?; grep -E "FAIL|: ok|ok \(|passed|differs|links|tier|api|tcb|goose|build:" /tmp/zp3-pr21401-gates2.log | cut -c1-220 | head -80; exit $rc
+2026-11-28T15:32:01Z followup4 VM run gates2 done: rc=1 wall 152s
+2026-11-28T15:32:12Z followup4 VM run g6: grep -n -A12 "axiom-tok: FAILED\|goose: FAILED" /tmp/zp3-pr21401-gates2.log | cut -c1-250 | head -60
+2026-11-28T15:32:26Z followup4 VM run g6 done: rc=0 wall 14s
+2026-11-28T15:32:39Z followup4 VM run g7: python3 etc/goose.py --check 2>&1 | grep "^goose.py:" | grep -v "up to date" | head -10; echo ===; timeout 500 python3 etc/axiom-tok-check.py 2>&1 | tail -15
+2026-11-28T15:33:12Z followup4 VM run g7 done: rc=0 wall 33s
+2026-11-28T15:33:20Z followup4 VM run g8: python3 etc/goose.py --check > /tmp/zp3-g8.log 2>&1; echo rc=$?; grep -iv "up to date" /tmp/zp3-g8.log | tail -12 | cut -c1-250
+2026-11-28T15:33:54Z followup4 VM run g8 done: rc=0 wall 34s
+2026-11-28T15:34:18Z followup4 VM run g9: python3 etc/tcb-report.py > /dev/null 2>&1; echo tcb=$?; ls -la .lake/tcb.json; TCB_JOBS=4 timeout 450 python3 etc/axiom-tok-check.py --check > /tmp/zp3-g9.log 2>&1; echo rc=$?; grep -iE "need|unknown|truncat|FAIL|entry" /tmp/zp3-g9.log | tail -20 | cut -c1-300
+2026-11-28T15:38:17Z followup4 VM run g9 done: rc=0 wall 239s
+2026-11-28T15:38:23Z followup4 VM run g10: TCB_JOBS=4 timeout 450 python3 etc/axiom-tok-check.py --check > /tmp/zp3-g10.log 2>&1; echo rc=$?; sed -n "/Axioms that need an entry/,\$p" /tmp/zp3-g10.log | head -40 | cut -c1-400
+2026-11-28T15:38:37Z followup4 VM run g10 done: rc=0 wall 14s
+2026-11-28T15:38:42Z followup4 VM run g11: TCB_JOBS=4 timeout 450 python3 etc/axiom-tok-check.py --check 2>&1 | grep -v " pass\b\|: pass\| ok$" | tail -60 | cut -c1-300
+2026-11-28T15:38:55Z followup4 VM run g11 done: rc=0 wall 13s
+2026-11-28T15:39:03Z followup4 VM run g12: python3 etc/tcb-report.py > /dev/null 2>&1; echo tcb=$?; TCB_JOBS=4 python3 etc/axiom-tok-check.py --check > /tmp/zp3-g12.log 2>&1; echo rc=$?; grep -n "need an entry\|Truncations\|unknown\|^  [A-Za-z_.]*  " /tmp/zp3-g12.log | head -30 | cut -c1-300; echo ====; sed -n "/Axioms that need an entry/,+25p" /tmp/zp3-g12.log | cut -c1-400; echo ====; sed -n "/^Truncations/,+15p" /tmp/zp3-g12.log | cut -c1-400
+2026-11-28T15:43:02Z followup4 VM run g12 done: rc=0 wall 239s
+2026-11-28T15:43:40Z followup4 VM run g13: python3 etc/tcb-report.py > /dev/null 2>&1; echo tcb=$?; TCB_JOBS=4 python3 etc/axiom-tok-check.py --check > /tmp/zp3-g13.log 2>&1; echo rc=$?; grep "axiom-tok:\|stale\|need" /tmp/zp3-g13.log | tail -8 | cut -c1-300
+2026-11-28T15:47:39Z followup4 VM run g13 done: rc=0 wall 239s
+2026-11-28T15:48:05Z followup4 VM run cleanup: cd / && rm -rf /shared/etcd-grove-wt/pr-nocrash-etcd-21401/.lake/build
+2026-11-28T15:48:21Z followup4 VM run cleanup done: rc=0 wall 16s

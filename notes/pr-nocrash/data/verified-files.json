@@ -1,0 +1,1059 @@
+{
+ "api/etcdserverpb/rpc_grpc.pb.go": [
+  "NewAuthClient",
+  "NewClusterClient",
+  "NewKVClient",
+  "NewLeaseClient",
+  "NewMaintenanceClient",
+  "NewWatchClient",
+  "authClient.Authenticate"
+ ],
+ "api/etcdserverpb/rpc.pb.go": [
+  "AlarmType.String",
+  "LeaseRevokeRequest.GetID",
+  "RequestOp.GetRequestPut",
+  "RequestOp.GetRequestRange",
+  "RequestOp.GetRequestTxn",
+  "ResponseHeader.GetRevision",
+  "ResponseOp.GetResponseDeleteRange",
+  "ResponseOp.GetResponseRange"
+ ],
+ "api/v3rpc/rpctypes/error.go": [
+  "Error",
+  "ErrorDesc",
+  "EtcdError.Code",
+  "EtcdError.Error"
+ ],
+ "api/version/version.go": [
+  "Cluster",
+  "LessThan"
+ ],
+ "cache/predicate.go": [
+  "ExactKey",
+  "FromKey",
+  "KeyPredForRange",
+  "Range"
+ ],
+ "cache/cache.go": [
+  "Cache.Close",
+  "Cache.Get",
+  "Cache.RequestProgress",
+  "Cache.WaitReady",
+  "Cache.Watch",
+  "Cache.applyStorage",
+  "Cache.get",
+  "Cache.getWatch",
+  "Cache.getWatchLoop",
+  "Cache.serverRevision",
+  "Cache.validateGet",
+  "Cache.validateRange",
+  "Cache.validateWatch",
+  "Cache.waitTillRevision",
+  "Cache.watch",
+  "Cache.watchEvents",
+  "New",
+  "newCache"
+ ],
+ "cache/demux.go": [
+  "NewDemux",
+  "demux.Broadcast",
+  "demux.BroadcastProgress",
+  "demux.BroadcastProgressTo",
+  "demux.Init",
+  "demux.Register",
+  "demux.Unregister",
+  "demux.broadcastEventsLocked",
+  "demux.broadcastLocked",
+  "demux.broadcastProgressLocked",
+  "demux.purge",
+  "demux.resyncLaggingWatchers",
+  "demux.resyncLoop",
+  "demux.updateStoreLocked",
+  "newDemux",
+  "newNotifier",
+  "notifier.notify"
+ ],
+ "cache/config.go": [
+  "defaultConfig"
+ ],
+ "cache/snapshot.go": [
+  "isPrefixScan",
+  "newClonedSnapshot",
+  "probeItemFromKey",
+  "snapshot.Range"
+ ],
+ "cache/store.go": [
+  "kvItemLess",
+  "newKVItem",
+  "newStore",
+  "store.Apply",
+  "store.Get",
+  "store.LatestRev",
+  "store.Restore",
+  "store.applyEventsLocked",
+  "store.applyProgressNotifyLocked",
+  "store.getSnapshot",
+  "validateRevisions"
+ ],
+ "cache/progress_requestor.go": [
+  "conditionalProgressRequestor.add",
+  "conditionalProgressRequestor.remove",
+  "conditionalProgressRequestor.run",
+  "newConditionalProgressRequestor"
+ ],
+ "cache/ready.go": [
+  "newReady",
+  "ready.Reset",
+  "ready.Set",
+  "ready.WaitReady",
+  "ready.waitForState"
+ ],
+ "cache/ringbuffer.go": [
+  "newRingBuffer",
+  "ringBuffer.Append",
+  "ringBuffer.AscendGreaterOrEqual",
+  "ringBuffer.DescendLessOrEqual",
+  "ringBuffer.PeekOldest",
+  "ringBuffer.RebaseHistory",
+  "ringBuffer.at",
+  "ringBuffer.findFirstIndexGreaterOrEqual",
+  "ringBuffer.findLastIndexLessOrEqual",
+  "ringBuffer.full",
+  "ringBuffer.moduloIndex"
+ ],
+ "cache/watcher.go": [
+  "newWatcher",
+  "watcher.Compact",
+  "watcher.Stop",
+  "watcher.enqueueResponse"
+ ],
+ "cache/clock.go": [
+  "realClock.NewTimer",
+  "realTimer.Chan",
+  "realTimer.Reset",
+  "realTimer.Stop"
+ ],
+ "client/pkg/transport/listener.go": [
+  "IsClosedConnError"
+ ],
+ "client/pkg/types/id.go": [
+  "ID.String"
+ ],
+ "client/pkg/types/urls.go": [
+  "URLs.StringSlice"
+ ],
+ "client/pkg/verify/verify.go": [
+  "Assert",
+  "IsVerificationEnabled",
+  "Verify"
+ ],
+ "client/v3/compare.go": [
+  "Cmp.Clone",
+  "Cmp.GetCompare",
+  "Cmp.ensureCompare",
+  "Compare",
+  "ModRevision",
+  "Value",
+  "Version",
+  "cloneCompare",
+  "mustInt64",
+  "mustInt64orLeaseID"
+ ],
+ "client/v3/client.go": [
+  "Client.Endpoints",
+  "Client.GetLogger",
+  "Client.SetEndpoints",
+  "Client.autoSync",
+  "Client.credentialsForEndpoint",
+  "Client.dial",
+  "Client.dialSetupOpts",
+  "Client.dialWithBalancer",
+  "Client.getToken",
+  "Client.roundRobinQuorumBackoff",
+  "ContextError",
+  "New",
+  "authority",
+  "newClient"
+ ],
+ "client/v3/op.go": [
+  "GetPrefixRangeEnd",
+  "IsOptsWithFromKey",
+  "IsOptsWithPrefix",
+  "NewOp",
+  "Op.IsCountOnly",
+  "Op.IsCreatedNotify",
+  "Op.IsFilterDelete",
+  "Op.IsFilterPut",
+  "Op.IsFragment",
+  "Op.IsPrevKV",
+  "Op.IsProgressNotify",
+  "Op.IsSerializable",
+  "Op.IsSortSet",
+  "Op.Limit",
+  "Op.MaxCreateRev",
+  "Op.MaxModRev",
+  "Op.MinCreateRev",
+  "Op.MinModRev",
+  "Op.RangeBytes",
+  "Op.Rev",
+  "Op.applyOpts",
+  "Op.isWrite",
+  "Op.toRangeRequest",
+  "Op.toRequestOp",
+  "OpDelete",
+  "OpGet",
+  "OpPut",
+  "OpTxn",
+  "OpWatch",
+  "WithAttachedKeys",
+  "WithCountOnly",
+  "WithCreatedNotify",
+  "WithLease",
+  "WithLimit",
+  "WithPrefix",
+  "WithProgressNotify",
+  "WithRange",
+  "WithRev",
+  "getPrefix"
+ ],
+ "client/v3/auth.go": [
+  "NewAuth",
+  "authClient.Authenticate"
+ ],
+ "client/v3/cluster.go": [
+  "NewCluster"
+ ],
+ "client/v3/kv.go": [
+  "NewKV",
+  "kv.Txn"
+ ],
+ "client/v3/lease.go": [
+  "NewLease",
+  "NewLeaseFromLeaseClient"
+ ],
+ "client/v3/maintenance.go": [
+  "NewMaintenance"
+ ],
+ "client/v3/watch.go": [
+  "NewWatchFromWatchClient",
+  "NewWatcher",
+  "WatchResponse.Err",
+  "WatchResponse.IsProgressNotify"
+ ],
+ "client/v3/retry.go": [
+  "RetryAuthClient",
+  "RetryClusterClient",
+  "RetryKVClient",
+  "RetryLeaseClient",
+  "RetryMaintenanceClient",
+  "isSafeRetryImmutableRPC",
+  "isSafeRetryMutableRPC",
+  "retryAuthClient.Authenticate",
+  "retryPolicy.String"
+ ],
+ "client/v3/retry_interceptor.go": [
+  "Client.refreshToken",
+  "Client.shouldRefreshToken",
+  "Client.streamClientInterceptor",
+  "Client.unaryClientInterceptor",
+  "backoffLinearWithJitter",
+  "contextErrToGRPCErr",
+  "filterCallOptions",
+  "isContextError",
+  "isSafeRetry",
+  "reuseOrNewWithCallOptions",
+  "waitRetryBackoff",
+  "withBackoff",
+  "withMax"
+ ],
+ "client/v3/utils.go": [
+  "jitterUp"
+ ],
+ "client/v3/txn.go": [
+  "txn.Else",
+  "txn.If",
+  "txn.Then"
+ ],
+ "client/v3/credentials/credentials.go": [
+  "NewPerRPCCredentialBundle",
+  "perRPCCredential.GetRequestMetadata",
+  "perRPCCredential.RequireTransportSecurity",
+  "perRPCCredential.UpdateAuthToken",
+  "perRPCCredentialBundle.PerRPCCredentials",
+  "perRPCCredentialBundle.UpdateAuthToken"
+ ],
+ "client/v3/internal/resolver/resolver.go": [
+  "EtcdManualResolver.SetEndpoints",
+  "New"
+ ],
+ "pkg/adt/interval_tree.go": [
+  "BytesAffineComparable.Compare",
+  "Interval.Compare",
+  "NewBytesAffineInterval",
+  "NewBytesAffinePoint",
+  "NewIntervalTree",
+  "NewStringAffineInterval",
+  "NewStringAffinePoint",
+  "StringAffineComparable.Compare",
+  "intervalNode.color",
+  "intervalNode.min",
+  "intervalNode.successor",
+  "intervalNode.updateMax",
+  "intervalNode.visit",
+  "intervalTree.Delete",
+  "intervalTree.Find",
+  "intervalTree.Insert",
+  "intervalTree.Stab",
+  "intervalTree.Visit",
+  "intervalTree.createIntervalNode",
+  "intervalTree.deleteFixup",
+  "intervalTree.find",
+  "intervalTree.insertFixup",
+  "intervalTree.replaceParent",
+  "intervalTree.rotateLeft",
+  "intervalTree.rotateRight"
+ ],
+ "pkg/featuregate/feature_gate.go": [
+  "New",
+  "featureGate.Add",
+  "featureGate.Enabled",
+  "featureGate.GetAll"
+ ],
+ "pkg/idutil/id.go": [
+  "Generator.Next",
+  "lowbit"
+ ],
+ "pkg/notify/notify.go": [
+  "NewNotifier",
+  "Notifier.Notify",
+  "Notifier.Receive"
+ ],
+ "pkg/pbutil/pbutil.go": [
+  "MustMarshalMessage"
+ ],
+ "pkg/runtime/fds_linux.go": [
+  "FDLimit",
+  "FDUsage"
+ ],
+ "pkg/schedule/schedule.go": [
+  "NewFIFOScheduler",
+  "NewJob",
+  "fifo.Schedule",
+  "fifo.Stop",
+  "fifo.executeJob",
+  "fifo.run",
+  "job.Do"
+ ],
+ "pkg/traceutil/trace.go": [
+  "EnsureTrace",
+  "Field.format",
+  "Get",
+  "TODO",
+  "Trace.AddField",
+  "Trace.GetStartTime",
+  "Trace.InsertStep",
+  "Trace.IsEmpty",
+  "Trace.LogAllStepsIfLong",
+  "Trace.LogIfLong",
+  "Trace.LogWithStepThreshold",
+  "Trace.SetStartTime",
+  "Trace.StartSubTrace",
+  "Trace.Step",
+  "Trace.StepWithFunction",
+  "Trace.StopSubTrace",
+  "Trace.disableStep",
+  "Trace.enableStep",
+  "Trace.logInfo",
+  "Trace.updateFieldIfExist",
+  "newTrace",
+  "writeFields"
+ ],
+ "pkg/wait/wait.go": [
+  "New",
+  "list.IsRegistered",
+  "list.Register",
+  "list.Trigger"
+ ],
+ "pkg/wait/wait_time.go": [
+  "NewTimeList",
+  "timeList.Trigger",
+  "timeList.Wait"
+ ],
+ "server/auth/range_perm_cache.go": [
+  "authStore.refreshRangePermCache",
+  "getMergedPerms"
+ ],
+ "server/auth/store.go": [
+  "authStore.Recover",
+  "authStore.WithRoot",
+  "authStore.setRevision"
+ ],
+ "server/config/config.go": [
+  "ServerConfig.BackendPath",
+  "ServerConfig.ElectionTimeout",
+  "ServerConfig.ReqTimeout"
+ ],
+ "server/etcdserver/util.go": [
+  "exceedsRequestLimit",
+  "isConnectedSince",
+  "isConnectedToQuorumSince",
+  "isPriorityRequest",
+  "numConnectedSince",
+  "quorum"
+ ],
+ "server/etcdserver/v3_server.go": [
+  "EtcdServer.AuthInfoFromCtx",
+  "EtcdServer.LeaseRevoke",
+  "EtcdServer.processInternalRaftRequestOnce",
+  "EtcdServer.raftRequest",
+  "getRequestType"
+ ],
+ "server/etcdserver/metrics.go": [
+  "monitorFileDescriptor"
+ ],
+ "server/etcdserver/snapshot_merge.go": [
+  "EtcdServer.createMergedSnapshotMessage",
+  "newSnapshotReaderCloser"
+ ],
+ "server/etcdserver/server.go": [
+  "EtcdServer.AppliedIndex",
+  "EtcdServer.AuthStore",
+  "EtcdServer.Backend",
+  "EtcdServer.Cleanup",
+  "EtcdServer.Cluster",
+  "EtcdServer.FeatureEnabled",
+  "EtcdServer.FirstCommitInTermNotify",
+  "EtcdServer.ForceSnapshot",
+  "EtcdServer.GoAttach",
+  "EtcdServer.KV",
+  "EtcdServer.Lead",
+  "EtcdServer.Leader",
+  "EtcdServer.Logger",
+  "EtcdServer.MemberID",
+  "EtcdServer.NewUberApplier",
+  "EtcdServer.ReadyNotify",
+  "EtcdServer.ReportSnapshot",
+  "EtcdServer.Start",
+  "EtcdServer.Term",
+  "EtcdServer.adjustTicks",
+  "EtcdServer.apply",
+  "EtcdServer.applyAll",
+  "EtcdServer.applyConfChange",
+  "EtcdServer.applyEntries",
+  "EtcdServer.applyEntryNormal",
+  "EtcdServer.applySnapshot",
+  "EtcdServer.compactRaftLog",
+  "EtcdServer.ensureLeadership",
+  "EtcdServer.getAppliedIndex",
+  "EtcdServer.getCommittedIndex",
+  "EtcdServer.getLead",
+  "EtcdServer.getTerm",
+  "EtcdServer.getTxPostLockInsideApplyHook",
+  "EtcdServer.isActive",
+  "EtcdServer.isLeader",
+  "EtcdServer.monitorCompactHash",
+  "EtcdServer.monitorDowngrade",
+  "EtcdServer.monitorKVHash",
+  "EtcdServer.parseProposeCtxErr",
+  "EtcdServer.publishV3",
+  "EtcdServer.purgeFile",
+  "EtcdServer.raftStatus",
+  "EtcdServer.revokeExpiredLeases",
+  "EtcdServer.run",
+  "EtcdServer.sendMergedSnap",
+  "EtcdServer.setAppliedIndex",
+  "EtcdServer.setCommittedIndex",
+  "EtcdServer.setLead",
+  "EtcdServer.setTerm",
+  "EtcdServer.shouldSnapshotToDisk",
+  "EtcdServer.shouldSnapshotToMemory",
+  "EtcdServer.snapshot",
+  "EtcdServer.snapshotIfNeededAndCompactRaftLog",
+  "EtcdServer.start",
+  "tickToDur",
+  "verifyConsistentIndexIsLatest"
+ ],
+ "server/etcdserver/raft.go": [
+  "raftNode.ReadState",
+  "raftNode.advanceTicks",
+  "raftNode.apply",
+  "raftNode.getLatestTickTs",
+  "raftNode.onStop",
+  "raftNode.processMessages",
+  "raftNode.start",
+  "raftNode.stop",
+  "raftNode.tick",
+  "updateCommittedIndex"
+ ],
+ "server/etcdserver/interface.go": [
+  "EtcdServer.ApplyWait",
+  "EtcdServer.Done",
+  "EtcdServer.LeaderChanged",
+  "EtcdServer.NextRequestID",
+  "EtcdServer.RequestTimeout",
+  "EtcdServer.Stopping"
+ ],
+ "server/etcdserver/snapshot_terms.go": [
+  "replayTerms.after",
+  "replayTerms.covers",
+  "replayTerms.termAt"
+ ],
+ "server/etcdserver/api/membership/metrics.go": [
+  "setIsLearnerMetric"
+ ],
+ "server/etcdserver/api/membership/member.go": [
+  "Member.Clone",
+  "MembersByID.Len",
+  "MembersByID.Less",
+  "MembersByID.Swap"
+ ],
+ "server/etcdserver/api/membership/cluster.go": [
+  "RaftCluster.AddMember",
+  "RaftCluster.ID",
+  "RaftCluster.Members",
+  "RaftCluster.PromoteMember",
+  "RaftCluster.RemoveMember",
+  "RaftCluster.SetBackend",
+  "RaftCluster.ValidateConfigurationChange",
+  "RaftCluster.updateMembershipMetric"
+ ],
+ "server/etcdserver/api/rafthttp/util.go": [
+  "checkPostResponse",
+  "compareMajorMinorVersion",
+  "createPostRequest",
+  "serverVersion",
+  "setPeerURLsHeader"
+ ],
+ "server/etcdserver/api/rafthttp/stream.go": [
+  "checkStreamSupport",
+  "isLinkHeartbeatMessage",
+  "startStreamWriter",
+  "streamReader.close",
+  "streamReader.decodeLoop",
+  "streamReader.dial",
+  "streamReader.run",
+  "streamReader.start",
+  "streamReader.stop",
+  "streamType.String",
+  "streamType.endpoint",
+  "streamWriter.close",
+  "streamWriter.closeUnlocked",
+  "streamWriter.run",
+  "streamWriter.stop"
+ ],
+ "server/etcdserver/api/rafthttp/peer.go": [
+  "isMsgApp",
+  "isMsgSnap",
+  "peer.stop",
+  "startPeer"
+ ],
+ "server/etcdserver/api/rafthttp/msgappv2_codec.go": [
+  "msgAppV2Decoder.decode",
+  "msgAppV2Encoder.encode",
+  "newMsgAppV2Decoder",
+  "newMsgAppV2Encoder"
+ ],
+ "server/etcdserver/api/rafthttp/peer_status.go": [
+  "newPeerStatus",
+  "peerStatus.activate",
+  "peerStatus.deactivate",
+  "peerStatus.isActive"
+ ],
+ "server/etcdserver/api/rafthttp/snapshot_sender.go": [
+  "newSnapshotSender",
+  "snapshotSender.stop"
+ ],
+ "server/etcdserver/api/rafthttp/urlpick.go": [
+  "newURLPicker",
+  "urlPicker.pick",
+  "urlPicker.unreachable"
+ ],
+ "server/etcdserver/api/rafthttp/pipeline.go": [
+  "pipeline.handle",
+  "pipeline.post",
+  "pipeline.start",
+  "pipeline.stop",
+  "waitSchedule"
+ ],
+ "server/etcdserver/api/rafthttp/transport.go": [
+  "Transport.AddPeer",
+  "Transport.RemoveAllPeers",
+  "Transport.RemovePeer"
+ ],
+ "server/etcdserver/api/rafthttp/msg_codec.go": [
+  "messageDecoder.decode",
+  "messageDecoder.decodeLimit",
+  "messageEncoder.encode"
+ ],
+ "server/etcdserver/api/snap/message.go": [
+  "Message.CloseNotify"
+ ],
+ "server/etcdserver/api/v2stats/leader.go": [
+  "FollowerStats.Fail",
+  "FollowerStats.Succ",
+  "LeaderStats.Follower"
+ ],
+ "server/etcdserver/api/v2stats/server.go": [
+  "ServerStats.BecomeLeader",
+  "ServerStats.becomeLeader"
+ ],
+ "server/etcdserver/api/v3alarm/alarms.go": [
+  "AlarmStore.Get",
+  "AlarmStore.Recover",
+  "AlarmStore.restore"
+ ],
+ "server/etcdserver/apply/apply.go": [
+  "Apply",
+  "noSideEffect"
+ ],
+ "server/etcdserver/apply/auth.go": [
+  "CheckTxnAuth",
+  "authApplierV3.Apply",
+  "authApplierV3.DeleteRange",
+  "authApplierV3.LeaseRevoke",
+  "authApplierV3.Put",
+  "authApplierV3.Range",
+  "authApplierV3.RoleGet",
+  "authApplierV3.Txn",
+  "authApplierV3.UserGet",
+  "checkLeasePuts",
+  "checkLeasePutsKeys",
+  "checkPutAuth",
+  "checkTxnPermission",
+  "needAdminPermission",
+  "newAuthApplierV3"
+ ],
+ "server/etcdserver/apply/uber_applier.go": [
+  "NewUberApplier",
+  "newApplierV3",
+  "uberApplier.Alarm",
+  "uberApplier.Apply",
+  "uberApplier.dispatch",
+  "uberApplier.restoreAlarms"
+ ],
+ "server/etcdserver/apply/backend.go": [
+  "applierV3backend.Alarm",
+  "applierV3backend.Apply",
+  "applierV3backend.AuthDisable",
+  "applierV3backend.AuthEnable",
+  "applierV3backend.AuthStatus",
+  "applierV3backend.Authenticate",
+  "applierV3backend.ClusterMemberAttrSet",
+  "applierV3backend.ClusterVersionSet",
+  "applierV3backend.Compaction",
+  "applierV3backend.DeleteRange",
+  "applierV3backend.DowngradeInfoSet",
+  "applierV3backend.LeaseCheckpoint",
+  "applierV3backend.LeaseGrant",
+  "applierV3backend.LeaseRevoke",
+  "applierV3backend.Put",
+  "applierV3backend.Range",
+  "applierV3backend.RoleAdd",
+  "applierV3backend.RoleDelete",
+  "applierV3backend.RoleGet",
+  "applierV3backend.RoleGrantPermission",
+  "applierV3backend.RoleList",
+  "applierV3backend.RoleRevokePermission",
+  "applierV3backend.Txn",
+  "applierV3backend.UserAdd",
+  "applierV3backend.UserChangePassword",
+  "applierV3backend.UserDelete",
+  "applierV3backend.UserGet",
+  "applierV3backend.UserGrantRole",
+  "applierV3backend.UserList",
+  "applierV3backend.UserRevokeRole",
+  "applierV3backend.newHeader",
+  "newApplierV3Backend"
+ ],
+ "server/etcdserver/apply/capped.go": [
+  "applierV3Capped.LeaseGrant",
+  "applierV3Capped.Put",
+  "applierV3Capped.Txn",
+  "newApplierV3Capped"
+ ],
+ "server/etcdserver/apply/corrupt.go": [
+  "applierV3Corrupt.Compaction",
+  "applierV3Corrupt.DeleteRange",
+  "applierV3Corrupt.LeaseGrant",
+  "applierV3Corrupt.LeaseRevoke",
+  "applierV3Corrupt.Put",
+  "applierV3Corrupt.Range",
+  "applierV3Corrupt.Txn",
+  "newApplierV3Corrupt"
+ ],
+ "server/etcdserver/apply/quota.go": [
+  "newQuotaApplierV3",
+  "quotaApplierV3.LeaseGrant",
+  "quotaApplierV3.Put",
+  "quotaApplierV3.Txn"
+ ],
+ "server/etcdserver/cindex/cindex.go": [
+  "consistentIndex.ConsistentApplyingIndex",
+  "consistentIndex.ConsistentIndex",
+  "consistentIndex.SetBackend",
+  "consistentIndex.SetConsistentApplyingIndex",
+  "consistentIndex.SetConsistentIndex",
+  "consistentIndex.UnsafeConsistentIndex",
+  "consistentIndex.UnsafeSave"
+ ],
+ "server/etcdserver/read/read.go": [
+  "NewRead",
+  "Read.LinearizableReadLoop",
+  "Read.LinearizableReadNotify",
+  "Read.requestCurrentIndex",
+  "Read.sendReadIndex",
+  "isStopped",
+  "uint64ToBigEndianBytes"
+ ],
+ "server/etcdserver/read/util.go": [
+  "newNotifier",
+  "notifier.notify"
+ ],
+ "server/etcdserver/txn/metrics.go": [
+  "ApplySecObserve",
+  "RangeSecObserve"
+ ],
+ "server/etcdserver/txn/delete.go": [
+  "DeleteRange",
+  "deleteRange",
+  "mkGteRange"
+ ],
+ "server/etcdserver/txn/range.go": [
+  "HasRevisionFilters",
+  "IsDefaultOrdering",
+  "Range",
+  "asembleRangeResponse",
+  "checkRange",
+  "executeRange",
+  "filterRangeResults",
+  "kvSort.Len",
+  "kvSort.Swap",
+  "kvSortByCreate.Less",
+  "kvSortByKey.Less",
+  "kvSortByMod.Less",
+  "kvSortByValue.Less",
+  "kvSortByVersion.Less",
+  "pruneKVs",
+  "rangeLimit",
+  "sortRangeResults"
+ ],
+ "server/etcdserver/txn/txn.go": [
+  "IsTxnReadonly",
+  "Txn",
+  "applyCompare",
+  "applyCompares",
+  "checkTxn",
+  "compareInt64",
+  "compareKV",
+  "compareToPath",
+  "executeTxn",
+  "newTxnResp",
+  "txn"
+ ],
+ "server/etcdserver/txn/put.go": [
+  "Put",
+  "checkAndGetPrevKV",
+  "checkLease",
+  "checkPut",
+  "getPrevKV",
+  "put"
+ ],
+ "server/features/etcd_features.go": [
+  "NewDefaultServerFeatureGate"
+ ],
+ "server/lease/lease.go": [
+  "Lease.Keys",
+  "Lease.TTL",
+  "Lease.forever",
+  "Lease.getRemainingTTL",
+  "Lease.persistTo",
+  "Lease.refresh",
+  "NewLease"
+ ],
+ "server/lease/lessor.go": [
+  "greaterOrEqual",
+  "lessor.Attach",
+  "lessor.Checkpoint",
+  "lessor.Detach",
+  "lessor.GetLease",
+  "lessor.Grant",
+  "lessor.Lookup",
+  "lessor.Recover",
+  "lessor.Revoke",
+  "lessor.SetRangeDeleter",
+  "lessor.Stop",
+  "lessor.initAndRecover",
+  "lessor.isPrimary",
+  "lessor.scheduleCheckpointIfNeeded",
+  "lessor.shouldPersistCheckpoints"
+ ],
+ "server/lease/lease_queue.go": [
+  "LeaseExpiredNotifier.Init",
+  "LeaseExpiredNotifier.RegisterOrUpdate",
+  "LeaseQueue.Len",
+  "LeaseQueue.Less",
+  "LeaseQueue.Push",
+  "LeaseQueue.Swap"
+ ],
+ "server/storage/backend.go": [
+  "OpenSnapshotBackend"
+ ],
+ "server/storage/hooks.go": [
+  "BackendHooks.OnPreCommitUnsafe",
+  "BackendHooks.SetConfState"
+ ],
+ "server/storage/quota.go": [
+  "BackendQuota.Cost"
+ ],
+ "server/storage/backend/verify.go": [
+  "ValidateCalledInsideApply",
+  "ValidateCalledOutSideApply",
+  "VerifyBackendConsistency"
+ ],
+ "server/storage/backend/tx_buffer.go": [
+  "bucketBuffer.CopyUsed",
+  "bucketBuffer.ForEach",
+  "bucketBuffer.Len",
+  "bucketBuffer.Less",
+  "bucketBuffer.Range",
+  "bucketBuffer.Swap",
+  "bucketBuffer.add",
+  "bucketBuffer.dedupe",
+  "bucketBuffer.merge",
+  "newBucketBuffer",
+  "txBuffer.reset",
+  "txReadBuffer.ForEach",
+  "txReadBuffer.Range",
+  "txReadBuffer.unsafeCopy",
+  "txWriteBuffer.put",
+  "txWriteBuffer.putInternal",
+  "txWriteBuffer.putSeq",
+  "txWriteBuffer.reset",
+  "txWriteBuffer.writeback"
+ ],
+ "server/storage/backend/batch_tx.go": [
+  "batchTx.LockInsideApply",
+  "batchTx.LockOutsideApply",
+  "batchTx.Unlock",
+  "batchTx.UnsafeCreateBucket",
+  "batchTx.UnsafeDelete",
+  "batchTx.UnsafePut",
+  "batchTx.UnsafeRange",
+  "batchTx.UnsafeSeqPut",
+  "batchTx.commit",
+  "batchTx.lock",
+  "batchTx.unsafePut",
+  "batchTxBuffered.Commit",
+  "batchTxBuffered.Unlock",
+  "batchTxBuffered.UnsafeDelete",
+  "batchTxBuffered.UnsafePut",
+  "batchTxBuffered.UnsafeSeqPut",
+  "batchTxBuffered.commit",
+  "batchTxBuffered.unsafeCommit",
+  "unsafeForEach",
+  "unsafeRange"
+ ],
+ "server/storage/backend/backend.go": [
+  "backend.BatchTx",
+  "backend.Close",
+  "backend.ConcurrentReadTx",
+  "backend.ForceCommit",
+  "backend.LockForSafeRangeDelete",
+  "backend.ReadTx",
+  "backend.SetTxPostLockInsideApplyHook",
+  "backend.Size",
+  "backend.SizeInUse",
+  "backend.Snapshot",
+  "backend.UnlockForSafeRangeDelete",
+  "backend.begin",
+  "backend.unsafeBegin",
+  "snapshot.Close",
+  "snapshot.UnsafeRange"
+ ],
+ "server/storage/backend/read_tx.go": [
+  "baseReadTx.UnsafeForEach",
+  "baseReadTx.UnsafeRange",
+  "concurrentReadTx.RLock",
+  "concurrentReadTx.RUnlock",
+  "readTx.Lock",
+  "readTx.RLock",
+  "readTx.RUnlock",
+  "readTx.Unlock",
+  "readTx.reset"
+ ],
+ "server/storage/datadir/datadir.go": [
+  "ToBackendFileName",
+  "ToMemberDir",
+  "ToSnapDir"
+ ],
+ "server/storage/mvcc/revision.go": [
+  "BucketKeyToBytes",
+  "BytesToBucketKey",
+  "BytesToRev",
+  "NewRevBytes",
+  "RevToBytes",
+  "Revision.GreaterThan",
+  "isTombstone",
+  "newBucketKey"
+ ],
+ "server/storage/mvcc/store.go": [
+  "SetScheduledCompact",
+  "UnsafeReadFinishedCompact",
+  "UnsafeReadScheduledCompact",
+  "UnsafeSetFinishedCompact",
+  "UnsafeSetScheduledCompact"
+ ],
+ "server/storage/mvcc/hash.go": [
+  "hashStorage.Store",
+  "kvHasher.Hash",
+  "kvHasher.WriteKeyValue",
+  "newKVHasher"
+ ],
+ "server/storage/mvcc/metrics_txn.go": [
+  "metricsTxnWrite.DeleteRange",
+  "metricsTxnWrite.End",
+  "newMetricsTxnRead",
+  "newMetricsTxnWrite"
+ ],
+ "server/storage/mvcc/index.go": [
+  "newTreeIndex",
+  "treeIndex.Compact",
+  "treeIndex.CountRevisions",
+  "treeIndex.Get",
+  "treeIndex.Insert",
+  "treeIndex.KeyIndex",
+  "treeIndex.Put",
+  "treeIndex.Range",
+  "treeIndex.Revisions",
+  "treeIndex.Tombstone",
+  "treeIndex.keyIndex",
+  "treeIndex.unsafeGet",
+  "treeIndex.unsafeVisit"
+ ],
+ "server/storage/mvcc/watcher_group.go": [
+  "eventBatch.add",
+  "newWatcherBatch",
+  "newWatcherGroup",
+  "watcherBatch.add",
+  "watcherGroup.add",
+  "watcherGroup.delete",
+  "watcherGroup.watcherSetByKey",
+  "watcherSet.add",
+  "watcherSet.delete",
+  "watcherSet.union",
+  "watcherSetByKey.add",
+  "watcherSetByKey.delete"
+ ],
+ "server/storage/mvcc/kvstore.go": [
+  "restoreChunk",
+  "restoreIntoIndex",
+  "store.Close",
+  "store.Commit",
+  "store.Compact",
+  "store.Restore",
+  "store.checkPrevCompactionCompleted",
+  "store.compact",
+  "store.compactBarrier",
+  "store.compactLockfree",
+  "store.restore",
+  "store.setupMetricsReporter",
+  "store.updateCompactRev"
+ ],
+ "server/storage/mvcc/kvstore_txn.go": [
+  "sliceCapWithLimit",
+  "store.Read",
+  "store.Write",
+  "storeTxnCommon.FirstRev",
+  "storeTxnCommon.Range",
+  "storeTxnCommon.Rev",
+  "storeTxnCommon.rangeKeys",
+  "storeTxnRead.End",
+  "storeTxnWrite.Changes",
+  "storeTxnWrite.DeleteRange",
+  "storeTxnWrite.End",
+  "storeTxnWrite.Put",
+  "storeTxnWrite.Range",
+  "storeTxnWrite.Rev",
+  "storeTxnWrite.delete",
+  "storeTxnWrite.deleteRange",
+  "storeTxnWrite.put"
+ ],
+ "server/storage/mvcc/key_index.go": [
+  "generation.isEmpty",
+  "generation.isRecreatedAt",
+  "generation.walk",
+  "keyIndex.Less",
+  "keyIndex.compact",
+  "keyIndex.doCompact",
+  "keyIndex.findGeneration",
+  "keyIndex.get",
+  "keyIndex.isEmpty",
+  "keyIndex.put",
+  "keyIndex.restore",
+  "keyIndex.restoreTombstone",
+  "keyIndex.tombstone"
+ ],
+ "server/storage/mvcc/kvstore_compaction.go": [
+  "store.scheduleCompaction"
+ ],
+ "server/storage/mvcc/kv.go": [
+  "txnReadWrite.Changes"
+ ],
+ "server/storage/mvcc/watcher.go": [
+  "watchStream.Cancel",
+  "watchStream.Chan",
+  "watchStream.Close",
+  "watchStream.RequestProgress",
+  "watchStream.RequestProgressAll",
+  "watchStream.Rev",
+  "watchStream.Watch"
+ ],
+ "server/storage/mvcc/watchable_store.go": [
+  "watchableStore.NewWatchStream",
+  "watchableStore.Restore",
+  "watchableStore.addVictim",
+  "watchableStore.cancelWatcher",
+  "watchableStore.notify",
+  "watchableStore.progress",
+  "watchableStore.progressAll",
+  "watchableStore.progressIfSync",
+  "watchableStore.rev",
+  "watchableStore.watch",
+  "watcher.send"
+ ],
+ "server/storage/mvcc/watchable_store_txn.go": [
+  "watchableStoreTxnWrite.End"
+ ],
+ "server/storage/schema/bucket.go": [
+  "BackendMemberKey",
+  "bucket.ID",
+  "bucket.IsSafeRangeBucket",
+  "bucket.Name"
+ ],
+ "server/storage/schema/alarm.go": [
+  "NewAlarmBackend",
+  "alarmBackend.CreateAlarmBucket",
+  "alarmBackend.ForceCommit",
+  "alarmBackend.GetAllAlarms",
+  "alarmBackend.unsafeGetAllAlarms"
+ ],
+ "server/storage/schema/auth.go": [
+  "NewAuthBackend"
+ ],
+ "server/storage/schema/membership.go": [
+  "NewMembershipBackend",
+  "membershipBackend.MustCreateBackendBuckets",
+  "membershipBackend.MustDeleteMemberFromBackend"
+ ],
+ "server/storage/schema/cindex.go": [
+  "ReadConsistentIndex",
+  "UnsafeReadConsistentIndex",
+  "UnsafeUpdateConsistentIndex",
+  "unsafeUpdateConsistentIndex"
+ ],
+ "server/storage/schema/lease.go": [
+  "UnsafeCreateLeaseBucket",
+  "UnsafeDeleteLease",
+  "leaseIDToBytes"
+ ]
+}

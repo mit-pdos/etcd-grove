@@ -1,0 +1,5 @@
+2026-11-28T02:15:20Z b1 lake build lessor__closeRequireLeader: 230s, vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build Proof.go_etcd_io.etcd.client.v3.lessor__closeRequireLeader > /tmp/zp3-pr22253-b1.log 2>&1; echo EXIT=$?; tail -40 /tmp/zp3-pr22253-b1.log
+EXIT=1
+2026-11-28T02:16:28Z c1 lean-check closeRequireLeader: 41s, EXIT=0
+2026-11-28T02:50:21Z full lake build + tcb-report etcd-dist --check + statement diff: 2019s, BUILD_EXIT=0 TCB_EXIT=0 DIFF_EXIT=0 
+2026-11-28T02:53:56Z cleanup rm VM .lake/build: 40s

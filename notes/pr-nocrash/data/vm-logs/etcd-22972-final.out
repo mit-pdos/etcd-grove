@@ -1,0 +1,10 @@
+vm-build: cache gc at 136G free -> 136G
+vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build > /tmp/etcd22972-lake.out 2>&1; echo LAKE_EXIT=$?; grep -E "error:|Build completed|build failed" /tmp/etcd22972-lake.out | head -20; python3 etc/tcb-report.py --collection etc/tcb-collections/etcd-dist.txt --check 2>&1 | tail -3; echo TCB_EXIT=$?; git diff c123838fbc --stat -- Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelDefs.lean; echo STATDIFF_END; git rev-parse HEAD; git status --short | head
+LAKE_EXIT=0
+Build completed successfully (29729 jobs).
+tcb: output in 104 ms
+tcb: Lean run of 1 root modules (Net.Proof.models_lab.Results, ...): 1s
+tcb: trust base matches etc/tcb-collections/etcd-dist.txt (142 axioms, 0 sorries, 56 opaques)
+TCB_EXIT=0
+STATDIFF_END
+8e51d2530d84911a5458ac6c90a686b6f155691f

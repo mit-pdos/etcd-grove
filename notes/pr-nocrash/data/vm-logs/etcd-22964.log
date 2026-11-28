@@ -1,0 +1,3 @@
+2026-11-28T00:59:42Z start final check (full lake build + tcb --check + spec diff)
+2026-11-28T01:10:45Z final check done: full lake build EXIT 0 (29729 jobs), tcb --check etcd-dist EXIT 0 (142 axioms, 0 sorries), spec diff empty; wall 643s
+2026-11-28T01:11:40Z VM cleanup rm .lake/build EXIT done

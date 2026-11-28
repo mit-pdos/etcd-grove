@@ -1,0 +1,19 @@
+2026-11-27T20:42:02Z build1 lake build read.Link: 231s rc=1
+2026-11-27T20:42:46Z lean-check TraceChan: 16s rc=0
+2026-11-27T20:43:07Z lean-check -a TraceChan: 14s rc=0
+2026-11-27T20:43:32Z build2 lake build read.Link: 19s rc=1
+2026-11-27T20:43:57Z lean-check lc3 (Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean --fast --goal 159): 17s rc=0
+2026-11-27T20:44:25Z lean-check lc4 (Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean --fast --goal 157): 14s rc=0
+2026-11-27T20:44:48Z lean-check lc5 (Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean --fast --goal 161): 14s rc=0
+2026-11-27T20:45:14Z lean-check lc6 (Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean --fast --goal 180): 16s rc=0
+2026-11-27T20:45:44Z lean-check lc7 (Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean --fast --goal 181): 18s rc=0
+2026-11-27T20:46:24Z lean-check lc8 (Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean --fast): 17s rc=0
+2026-11-27T20:47:07Z lean-check lc9 (Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean --fast): 19s rc=0
+2026-11-27T20:47:32Z lean-check lc10 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean --fast): 19s rc=0
+2026-11-27T20:48:04Z lean-check lc11 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean --fast): 24s rc=0
+2026-11-27T20:48:46Z lean-check lc12 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean --fast): 30s rc=0
+2026-11-27T20:49:22Z lean-check lc13 (-a Proof/go_etcd_io/etcd/server/v3/etcdserver/read/Read__LinearizableReadLoop.lean --fast): 30s rc=0
+2026-11-27T21:09:38Z build3 full lake build: 1208s rc=1
+2026-11-27T21:10:54Z build4 full lake build: 66s rc=0
+2026-11-27T21:17:38Z final check (lake build + tcb --check + spec diff): 396s rc=0
+2026-11-27T21:19:14Z cleanup VM .lake/build: 27s

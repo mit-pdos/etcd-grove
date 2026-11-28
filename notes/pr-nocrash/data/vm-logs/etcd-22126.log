@@ -1,0 +1,5 @@
+2026-11-27T19:23:55Z build1 pipeline__post+snapshotSender__post: 152s rc=0
+2026-11-27T19:26:58Z build2 rafthttp 4 modules after Boundary change: 6s rc=3
+2026-11-27T19:47:22Z b2: 89s rc=0
+2026-11-27T20:16:45Z final: 1749s rc=0
+2026-11-27T20:17:38Z cleanup VM .lake/build: 23s rc=0

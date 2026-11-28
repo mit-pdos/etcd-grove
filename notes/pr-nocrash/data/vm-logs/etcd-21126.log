@@ -1,0 +1,15 @@
+2026-11-28T02:59:34Z build closeRequireLeader module: 305s exit=0
+2026-11-28T03:00:10Z grep b1 log: 28s
+2026-11-28T03:01:04Z lean-check closeRequireLeader #1: 47s
+2026-11-28T03:01:39Z lean-check closeRequireLeader #2 (--fast): 26s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/client/v3/lessor__closeRequireLeader.lean > /tmp/zp3-pr21126-lc.log 2>&1; echo EXIT=$?; cut -c1-400 /tmp/zp3-pr21126-lc.log | head -80
+EXIT=1
+2026-11-28T03:02:05Z lean-check closeRequireLeader #3 (--fast --goal 241): 18s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py --fast --goal 241 Proof/go_etcd_io/etcd/client/v3/lessor__closeRequireLeader.lean > /tmp/zp3-pr21126-lc.log 2>&1; echo EXIT=$?; cut -c1-400 /tmp/zp3-pr21126-lc.log | head -60
+EXIT=1
+2026-11-28T03:02:28Z lean-check closeRequireLeader #4 (--fast --goal 197): 19s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py --fast --goal 197 Proof/go_etcd_io/etcd/client/v3/lessor__closeRequireLeader.lean > /tmp/zp3-pr21126-lc.log 2>&1; echo EXIT=$?; cut -c1-400 /tmp/zp3-pr21126-lc.log | head -400
+EXIT=1
+2026-11-28T03:03:18Z lean-check closeRequireLeader #5 (--fast): 36s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py --fast Proof/go_etcd_io/etcd/client/v3/lessor__closeRequireLeader.lean > /tmp/zp3-pr21126-lc.log 2>&1; echo EXIT=$?; cut -c1-400 /tmp/zp3-pr21126-lc.log | head -80
+EXIT=0
+2026-11-28T03:04:10Z lean-check closeRequireLeader #6 (-a): 48s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; python3 etc/lean-check.py -a Proof/go_etcd_io/etcd/client/v3/lessor__closeRequireLeader.lean > /tmp/zp3-pr21126-lc.log 2>&1; echo EXIT=$?; cut -c1-400 /tmp/zp3-pr21126-lc.log | head -80
+EXIT=0
+2026-11-28T03:32:24Z final: full lake build + tcb check + statement diff: 1671s BUILD_EXIT= TCB_EXIT= BUILD_EXIT=0 TCB_EXIT=0 
+2026-11-28T03:33:54Z cleanup: rm VM .lake/build: 50s

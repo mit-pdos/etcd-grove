@@ -1,0 +1,4 @@
+2026-11-27T17:48:29Z build Client__dial: 428s exit=0
+2026-11-27T17:48:50Z full build attempt refused (VM disk low, 53G free): 7s exit=3
+2026-11-27T17:49:27Z full build attempt refused (VM disk low): 7s
+2026-11-28T07:50:09Z full lake build + tcb-report etcd-dist --check + statement diff: 1081s exit=0

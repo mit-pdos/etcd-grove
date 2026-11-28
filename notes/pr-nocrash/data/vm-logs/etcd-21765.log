@@ -1,0 +1,51 @@
+2026-11-28T00:00:24Z start
+2026-11-28T00:10:40Z build1 lake build client.v3.Link (after retranslation, no Lean change): 612s EXIT=1
+2026-11-28T00:15:11Z lc1: python3 etc/lean-check.py -q Proof/context/LibKeysChain.lean Proof/go_etcd_io/etcd/client/v3/InvKVConn.lean : 26s EXIT=1
+2026-11-28T00:17:25Z lc2: python3 etc/lean-check.py -q Proof/context/LibKeysChain.lean Proof/go_etcd_io/etcd/client/v3/InvKVConn.lean : 125s EXIT=1
+2026-11-28T00:17:51Z lc3: python3 etc/lean-check.py --goal 215 Proof/context/LibKeysChain.lean : 14s EXIT=0
+2026-11-28T00:18:21Z lc4: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/InvKVConn.lean : 15s EXIT=1
+2026-11-28T00:19:04Z lc5: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/InvKVConn.lean Proof/go_etcd_io/etcd/client/v3/InvRetry.lean Proof/go_etcd_io/etcd/client/v3/Client__Endpoints.lean : 29s EXIT=0
+2026-11-28T00:21:36Z lc6: python3 etc/lean-check.py -q Proof/go_etcd_io/etcd/client/v3/channelKeyFromContext.lean Proof/go_etcd_io/etcd/client/v3/ChannelKeyFromContext.lean Proof/go_etcd_io/etcd/client/v3/channelKeyForRequest.lean Proof/go_etcd_io/etcd/client/v3/Client__connectionPoolClosedError.lean Proof/go_etcd_io/etcd/client/v3/Client__connectionForContext.lean Proof/go_etcd_io/etcd/client/v3/routingClientConn__Invoke.lean : 31s EXIT=1
+2026-11-28T00:23:10Z lc7: python3 etc/lean-check.py --goal 32 Proof/go_etcd_io/etcd/client/v3/channelKeyForRequest.lean; python3 etc/lean-check.py --goal 40 Proof/go_etcd_io/etcd/client/v3/Client__connectionForContext.lean; python3 etc/lean-check.py -q Proof/go_etcd_io/etcd/client/v3/ChannelKeyFromContext.lean Proof/go_etcd_io/etcd/client/v3/Client__connectionPoolClosedError.lean Proof/go_etcd_io/etcd/client/v3/routingClientConn__Invoke.lean : 76s EXIT=1
+2026-11-28T00:23:54Z lc8: python3 etc/lean-check.py -q Proof/go_etcd_io/etcd/client/v3/ChannelKeyFromContext.lean Proof/go_etcd_io/etcd/client/v3/channelKeyForRequest.lean Proof/go_etcd_io/etcd/client/v3/Client__connectionPoolClosedError.lean Proof/go_etcd_io/etcd/client/v3/Client__connectionForContext.lean Proof/go_etcd_io/etcd/client/v3/routingClientConn__Invoke.lean : 27s EXIT=1
+2026-11-28T00:24:31Z lc9: python3 etc/lean-check.py -q Proof/go_etcd_io/etcd/client/v3/Client__connectionPoolClosedError.lean Proof/go_etcd_io/etcd/client/v3/Client__connectionForContext.lean Proof/go_etcd_io/etcd/client/v3/routingClientConn__Invoke.lean : 17s EXIT=1
+2026-11-28T00:25:41Z lc10: python3 etc/lean-check.py -q Proof/go_etcd_io/etcd/client/v3/Client__connectionPoolClosedError.lean Proof/go_etcd_io/etcd/client/v3/Client__connectionForContext.lean Proof/go_etcd_io/etcd/client/v3/routingClientConn__Invoke.lean : 30s EXIT=1
+2026-11-28T00:26:01Z lc11: python3 etc/lean-check.py --goal 52 Proof/go_etcd_io/etcd/client/v3/Client__connectionForContext.lean : 15s EXIT=1
+2026-11-28T00:26:26Z lc12: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/Client__connectionForContext.lean Proof/go_etcd_io/etcd/client/v3/Client__connectionPoolClosedError.lean Proof/go_etcd_io/etcd/client/v3/routingClientConn__Invoke.lean : 16s EXIT=1
+2026-11-28T00:27:06Z lc13: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/Client__connectionForContext.lean : 24s EXIT=1
+2026-11-28T00:27:25Z lc14: python3 etc/lean-check.py --goal 56 Proof/go_etcd_io/etcd/client/v3/Client__connectionForContext.lean : 14s EXIT=1
+2026-11-28T00:27:54Z lc15: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/Client__connectionForContext.lean : 15s EXIT=0
+2026-11-28T00:29:17Z lc16: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/EtcdInvoke.lean : 18s EXIT=0
+2026-11-28T00:30:32Z lc17: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/EtcdInvoke.lean Proof/go_etcd_io/etcd/client/v3/routingClientConn__Invoke.lean Proof/go_etcd_io/etcd/api/v3/etcdserverpb/kVClient__Put.lean Proof/go_etcd_io/etcd/api/v3/etcdserverpb/kVClient__Range.lean Proof/go_etcd_io/etcd/api/v3/etcdserverpb/kVClient__Txn.lean Proof/go_etcd_io/etcd/api/v3/etcdserverpb/kVClient__DeleteRange.lean Proof/go_etcd_io/etcd/api/v3/etcdserverpb/kVClient__Compact.lean : 45s EXIT=1
+2026-11-28T00:30:54Z lc18: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/routingClientConn__Invoke.lean : 16s EXIT=0
+2026-11-28T00:34:49Z lc19: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/RetryKVClient.lean Proof/go_etcd_io/etcd/client/v3/NewKV.lean : 207s EXIT=1
+2026-11-28T00:35:13Z lc20: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/RetryKVClient.lean : 16s EXIT=1
+2026-11-28T00:35:34Z lc21: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/RetryKVClient.lean : 14s EXIT=0
+2026-11-28T00:38:11Z lc22: python3 etc/lean-check.py -q Proof/go_etcd_io/etcd/client/v3/Client__dialWithContext.lean Proof/go_etcd_io/etcd/client/v3/Client__dialWithBalancerForKey.lean Proof/go_etcd_io/etcd/client/v3/Client__dialWithBalancer.lean : 71s EXIT=1
+2026-11-28T00:39:23Z lc23: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/Client__dialWithBalancerForKey.lean Proof/go_etcd_io/etcd/client/v3/Client__dialWithBalancer.lean Proof/go_etcd_io/etcd/client/v3/Client__dialWithContext.lean : 47s EXIT=1
+2026-11-28T00:40:33Z lc24: rm -f .lake/build/ir/Proof/go_etcd_io/etcd/client/v3/InvClientNew.setup.json; python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/Client__dialWithBalancerForKey.lean Proof/go_etcd_io/etcd/client/v3/Client__dialWithBalancer.lean : 45s EXIT=1
+2026-11-28T00:41:04Z lc25: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/InvClientNew.lean Proof/go_etcd_io/etcd/client/v3/Client__dialWithBalancerForKey.lean : 16s EXIT=0
+2026-11-28T00:41:27Z b2: lake build Proof.go_etcd_io.etcd.client.v3.InvClientNew > /tmp/zp3-pr21765-b2.log 2>&1; echo EXIT=$?; grep -B2 -A8 'error\|✖' /tmp/zp3-pr21765-b2.log | head -40 : 15s EXIT=0
+2026-11-28T00:42:18Z lc26: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/Client__dialWithBalancer.lean : 44s EXIT=1
+2026-11-28T00:43:10Z lc27: python3 etc/lean-check.py --goal 30 Proof/go_etcd_io/etcd/client/v3/validateChannelKeys.lean : 18s EXIT=1
+2026-11-28T00:43:40Z lc28: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/validateChannelKeys.lean : 14s EXIT=0
+2026-11-28T00:44:03Z b3: lake build Proof.go_etcd_io.etcd.client.v3.Client__dialWithBalancer > /tmp/zp3-pr21765-b3.log 2>&1; echo EXIT=$?; grep -A12 'error:' /tmp/zp3-pr21765-b3.log | head -40 : 18s EXIT=0
+2026-11-28T00:44:54Z lc29: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/Client__dialWithBalancer.lean : 43s EXIT=1
+2026-11-28T00:45:52Z b4: lake build Proof.go_etcd_io.etcd.client.v3.Client__SetEndpoints Proof.go_etcd_io.etcd.client.v3.Client__dialWithBalancer Proof.go_etcd_io.etcd.client.v3.validateChannelKeys > /tmp/zp3-pr21765-b4.log 2>&1; echo EXIT=$?; grep -A25 'error:' /tmp/zp3-pr21765-b4.log | head -60 : 17s EXIT=0
+2026-11-28T00:46:59Z b5: lake build Proof.go_etcd_io.etcd.client.v3.Client__SetEndpoints Proof.go_etcd_io.etcd.client.v3.Client__dialWithBalancer > /tmp/zp3-pr21765-b5.log 2>&1; echo EXIT=$?; grep -A25 'error:' /tmp/zp3-pr21765-b5.log | head -60 : 16s EXIT=0
+2026-11-28T00:47:22Z b6: lake build Proof.go_etcd_io.etcd.client.v3.Client__SetEndpoints > /tmp/zp3-pr21765-b6.log 2>&1; echo EXIT=$?; grep -A25 'error:' /tmp/zp3-pr21765-b6.log | head -60 : 16s EXIT=0
+2026-11-28T00:48:32Z lc30: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/ZzScratch.lean : 28s EXIT=1
+2026-11-28T00:48:52Z lc31: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/ZzScratch.lean : 14s EXIT=1
+2026-11-28T00:49:16Z lc32: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/ZzScratch.lean : 15s EXIT=0
+2026-11-28T00:50:32Z lc33: python3 etc/lean-check.py --goal 92 Proof/go_etcd_io/etcd/client/v3/newClient.lean : 49s EXIT=1
+2026-11-28T00:55:38Z b7: lake build Proof.go_etcd_io.etcd.client.v3.Link > /tmp/zp3-pr21765-b7.log 2>&1; echo EXIT=$?; grep -A30 'error:' /tmp/zp3-pr21765-b7.log | grep -v '^  □\|^  ∗' | head -120 : 129s EXIT=0
+2026-11-28T00:56:07Z lc34: python3 etc/lean-check.py -q Proof/go_etcd_io/etcd/client/v3/newClient.lean Proof/go_etcd_io/etcd/client/v3/New.lean : 20s EXIT=1
+2026-11-28T00:56:27Z lc35: python3 etc/lean-check.py --goal 254 Proof/go_etcd_io/etcd/client/v3/newClient.lean : 14s EXIT=1
+2026-11-28T00:56:48Z lc36: python3 etc/lean-check.py -q Proof/go_etcd_io/etcd/client/v3/newClient.lean : 14s EXIT=1
+2026-11-28T00:57:08Z lc37: python3 etc/lean-check.py -q -a Proof/go_etcd_io/etcd/client/v3/newClient.lean : 14s EXIT=1
+2026-11-28T00:57:48Z lc38: python3 etc/lean-check.py -q Proof/go_etcd_io/etcd/client/v3/newClient.lean : 17s EXIT=0
+2026-11-28T00:58:24Z b8: lake build Proof.go_etcd_io.etcd.client.v3.Link > /tmp/zp3-pr21765-b8.log 2>&1; echo EXIT=$?; grep -A30 'error:' /tmp/zp3-pr21765-b8.log | grep -v '^  □\|^  ∗' | head -80 : 30s EXIT=0
+2026-11-28T01:18:04Z full1: lake build > /tmp/zp3-pr21765-full1.log 2>&1; echo EXIT=$?; grep -B1 -A20 '^error:\|: error:' /tmp/zp3-pr21765-full1.log | grep -v '^  □\|^  ∗' | head -300 : 1094s EXIT=0
+2026-11-28T01:26:18Z final: lake build > /tmp/zp3-pr21765-final.log 2>&1; echo BUILD_EXIT=$?; python3 etc/tcb-report.py --collection etc/tcb-collections/etcd-dist.txt --check > /tmp/zp3-pr21765-tcb.log 2>&1; echo TCB_EXIT=$?; tail -15 /tmp/zp3-pr21765-tcb.log; git diff c123838fbc --stat -- Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/ Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TopLevelDefs.lean; echo DIFF_EXIT=$? : 455s EXIT=0
+2026-11-28T01:27:15Z stop: python3 etc/lean-check.py --stop : 14s EXIT=0
+2026-11-28T01:27:34Z cleanup: cd / && rm -rf /shared/etcd-grove-wt/pr-nocrash-etcd-21765/.lake/build : 19s EXIT=0

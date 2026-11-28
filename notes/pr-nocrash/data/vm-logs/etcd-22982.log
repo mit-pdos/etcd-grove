@@ -1,0 +1,6 @@
+2026-11-28T05:23:38Z start 2026-11-28T05:14:55Z; fork apply 0 conflicts; Perennial branch pr-nocrash-22982-withoutcancel (ctxChain without link) in /shared/etcd-grove-pkgs/zp3-pr22982
+2026-11-28T05:24:07Z VM run 1: lake build Perennial.Proof.context.CtxValue; wall 29s
+2026-11-28T05:36:28Z VM run 2: scoped build (client Link, InitLinked, WithoutCancel, SpecPlan watch); wall 479s; vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build Proof.context.WithoutCancel Proof.go_etcd_io.etcd.client.v3.watcher__newWatcherGRPCStream Proof.go_etcd_io.etcd.client.v3.Link Proof.go_etcd_io.etcd.client.v3.InitLinked SpecPlan.Spec.go_etcd_io.etcd.client.v3.WatchInternal SpecPlan.Spec.go_etcd_io.etcd.client.v3.watcher__newWatcherGRPCStream > /tmp/zp3-pr22982-b2.log 2>&1; echo EXIT=$?; grep -E "^error|error:" /tmp/zp3-pr22982-b2.log | head -40; tail -5 /tmp/zp3-pr22982-b2.log
+EXIT=0
+2026-11-28T06:06:04Z VM run 3: full lake build + tcb etcd-dist --check + tcb --check + 7 collections --check + statement diff; wall 1744s; BUILD_EXIT=0 TCB_EXIT=0 TCBALL_EXIT=0 COLL_watch=0 COLL_client=0 COLL_cache-client=0 COLL_k8s=0 COLL_k8s-compactor=0 COLL_etcd-all-single-process=0 COLL_k8s-all-single-process=0 
+2026-11-28T06:07:11Z VM run 4: cleanup rm .lake/build on VM; wall 27s

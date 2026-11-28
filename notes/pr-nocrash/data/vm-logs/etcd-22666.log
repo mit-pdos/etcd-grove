@@ -1,0 +1,11 @@
+2026-11-27T17:55:23Z vm1: deps build + lean-check Recover, 6s, exit 3
+2026-11-27T17:55:46Z vm1: VM disk low, retry
+2026-11-27T18:00:53Z vm1: VM disk low, retry
+2026-11-27T18:10:24Z vm1: deps build + lean-check Recover, 271s, exit 0
+2026-11-27T18:11:09Z vm2: lean-check Recover (disable branch), 17s, exit 0
+2026-11-27T18:11:35Z vm3: lean-check Recover, errors, 16s, exit 0
+2026-11-27T18:12:26Z vm4: lean-check Recover (case split on stale), 17s, exit 0
+2026-11-27T18:12:50Z vm5: lean-check Recover (case'), 16s, exit 0
+2026-11-27T18:13:17Z vm6: lean-check Recover (focus), 17s, exit 0
+2026-11-27T18:47:36Z vm7: final: full lake build + tcb-report etcd-dist --check + statement diff, 2050s, exit 0
+2026-11-27T18:48:40Z vm8: cleanup VM build dir, 26s, exit 0

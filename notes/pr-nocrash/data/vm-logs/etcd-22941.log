@@ -1,0 +1,10 @@
+2026-11-27T16:53:03Z build1 (errors.Init, Alarm, apply/v3rpc InitLinked) 254s
+2026-11-27T16:53:42Z lean-check errors/Init + Alarm 22s
+2026-11-27T16:54:46Z lean-check Alarm goal + errors/Init 26s
+2026-11-27T16:55:35Z lean-check Alarm 20s
+2026-11-27T16:57:39Z lean-check Alarm + build of the 4 targets 116s
+2026-11-27T16:59:07Z lean-check v3rpc/InitLinked 72s
+2026-11-27T17:03:04Z full lake build #1 229s
+2026-11-27T17:10:00Z full lake build #2 392s
+2026-11-27T17:14:31Z final check of record (lake build, tcb --check, stat diff, gen-init --check) 246s
+2026-11-27T17:14:42Z (unlogged earlier) lean-check --goal 57:4 Alarm ~20s

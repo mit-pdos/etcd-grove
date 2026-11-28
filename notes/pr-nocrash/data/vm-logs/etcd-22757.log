@@ -1,0 +1,3 @@
+2026-11-28T01:41:19Z build1 lake build TransportAdd: 154s EXIT=0
+2026-11-28T02:07:34Z final: full lake build + tcb-report --check + spec diff: 1567s EXIT=0
+2026-11-28T02:08:33Z cleanup: rm VM .lake/build: 23s EXIT=0

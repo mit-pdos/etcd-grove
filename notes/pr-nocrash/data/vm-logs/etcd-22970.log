@@ -1,0 +1,3 @@
+2026-11-27T18:47:40Z build adt Link+Results: 56s EXIT=0
+2026-11-27T19:18:35Z final: full lake build + tcb --check + spec diff: 1839s EXIT=0
+2026-11-27T19:19:35Z cleanup VM .lake/build: 21s EXIT=0

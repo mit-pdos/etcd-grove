@@ -1,0 +1,4 @@
+2026-11-28T02:24:29Z full lake build + tcb --check + statement diff: 590s (may be timed out locally at 590)
+  (the above: lake build finished BUILD_EXIT=0, 'Build completed successfully (29729 jobs)', ~ 9 of the 590s; tcb-report cut off by local timeout)
+2026-11-28T02:35:54Z final check of record (lake build no-op + tcb --check + statement diff): 677s
+2026-11-28T02:36:44Z cleanup: rm VM .lake/build: 24s EXIT ok

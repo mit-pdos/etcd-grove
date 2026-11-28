@@ -1,0 +1,10 @@
+2026-11-27T23:00:46Z start build1: full lake build (warm-up, translation only, no Lean edits)
+2026-11-27T23:13:30Z build1 done: 757s, EXIT see build1.out (expected failures before Lean edits)
+2026-11-27T23:16:04Z build2: targeted (txn/apply/server proofs, Links, SpecPlan txn) RC=0 SECS=108
+2026-11-27T23:17:00Z lc1: lean-check Txn.lean goal   ∗ctx : RC=0 SECS=28
+2026-11-27T23:17:50Z lc2: lean-check txn proofs + context RC=0 SECS=30
+2026-11-27T23:18:20Z lc3: lean-check Count RC=0 SECS=17
+2026-11-27T23:20:01Z lc4: lean-check apply + server proofs RC=0 SECS=95
+2026-11-27T23:27:35Z final: full lake build + tcb check + spec diff RC=0 SECS=439
+2026-11-27T23:28:30Z note: build1 result EXIT=1 (expected: specs/proofs not yet edited, PkgTable not regenerated); build2 result EXIT=1 (Spec txn/Range App arity typo; Txn.lean wp_join frame); lc1 EXIT=1 (goal printed, frame fixed); lc2 EXIT=1 (Count «$a3»→«$a2»); lc3 EXIT=0; lc4 EXIT=0; final BUILD_EXIT=0 TCB_EXIT=0 spec diff empty
+2026-11-27T23:29:33Z cleanup: removed VM .lake/build RC=0

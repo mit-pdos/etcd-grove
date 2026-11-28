@@ -1,0 +1,2 @@
+2026-11-28T00:59:06Z final check of record: full lake build (29729 jobs) + tcb-report --collection etcd-dist --check + statement diff; 226 s wall; BUILD_EXIT=0 TCB_EXIT=0 (142 axioms, 0 sorries, 56 opaques) DIFF empty
+2026-11-28T00:59:30Z cleanup: rm VM .lake/build; 19 s; exit ok

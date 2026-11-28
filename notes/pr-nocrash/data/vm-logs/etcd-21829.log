@@ -1,0 +1,9 @@
+2026-11-27T19:27:08Z b1: lake build serverVersion+minClusterVersion proofs: 6s exit=3
+2026-11-27T19:27:12Z b1: refused by vm-build (52G free on VM /mnt/rocq), 0 build
+2026-11-27T19:27:32Z b1: refused (VM disk low), retrying in 5 min
+2026-11-27T19:32:39Z b1: refused (VM disk low), retrying in 5 min
+2026-11-27T19:37:45Z b1: refused (VM disk low), retrying in 5 min
+2026-11-27T19:42:51Z b1: refused (VM disk low), retrying in 5 min
+2026-11-27T19:50:42Z b1: lake build serverVersion+minClusterVersion proofs: 171s exit=0
+2026-11-27T20:18:16Z final: full lake build + tcb-report etcd-dist --check + statement diff: 1611s exit=0
+2026-11-27T20:19:16Z cleanup: rm VM .lake/build: exit=0

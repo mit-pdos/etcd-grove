@@ -1,0 +1,3 @@
+2026-11-28T01:29Z vm1: full lake build + gen-init --check + tcb check after retranslation; 84s; build failed (InitLinked/PkgTable stale: strconv's init order moved), gen-init differs
+2026-11-28T01:33Z vm2: full lake build + gen-init --check + tcb --collection etcd-dist --check + statement diff; 314s; BUILD_EXIT=0, gen-init up to date, trust base matches (142 axioms, 0 sorries), statement unchanged
+2026-11-28T01:37:58Z vm3: cleanup rm .lake/build on VM; 17s; exit 0

@@ -1,0 +1,1 @@
+2026-11-28 etcd-22205: no VM run (PR head's membership/cluster.go is not Go source; goose.py fails at jsongen before any Lean)

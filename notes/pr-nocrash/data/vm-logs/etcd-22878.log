@@ -1,0 +1,2 @@
+2026-11-28T01:36:10Z final check of record (full lake build + tcb --check + statement diff): 315s wall, BUILD_EXIT=0 (29729 jobs), TCB_EXIT=0 (142 axioms, 0 sorries), statement diff empty
+2026-11-28T01:36:51Z VM cleanup rm .lake/build: EXIT=0

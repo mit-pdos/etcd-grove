@@ -1,0 +1,4 @@
+2026-11-27T19:01:15Z build1 (waitApplyWithinRequestLimit+publishV3 targets) 208s EXIT=1
+2026-11-27T19:01:51Z lean-check waitApplyWithinRequestLimit 24s EXIT=0
+2026-11-27T19:24:38Z final: full lake build + tcb-report etcd-dist --check + statement diff 1309s EXIT=0
+2026-11-27T19:25:35Z cleanup: rm VM .lake/build 7s EXIT=3

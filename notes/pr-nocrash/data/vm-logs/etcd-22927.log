@@ -1,0 +1,7 @@
+2026-11-27T21:00:53Z build1: lake build newQuotaApplierV3 quotaAlarmer__check newBackendQuota (+deps): 255s EXIT=1
+2026-11-27T21:01:35Z check1: lean-check newQuotaApplierV3 newBackendQuota: 24s EXIT=1
+2026-11-27T21:02:20Z check2: lean-check newQuotaApplierV3 newBackendQuota: 29s EXIT=1
+2026-11-27T21:02:54Z check3: lean-check -a newBackendQuota --goal: 16s EXIT=0
+2026-11-28T07:32:30Z followup probe: ls VM logs (killed final run's logs gone): ~10s EXIT=0
+2026-11-28T07:42:19Z followup final: lake build + tcb-report etcd-dist --check + statement diff: 579s BUILD_EXIT=0 TCB_EXIT=0 diff empty
+2026-11-28T07:43:16Z followup cleanup: rm .lake/build on VM EXIT=0

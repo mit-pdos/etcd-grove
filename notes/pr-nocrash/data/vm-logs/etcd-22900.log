@@ -1,0 +1,9 @@
+2026-11-28T01:32:21Z b1 lake build backend.Link (after retranslation, no Lean change): 121s vm-build: running on the VM (34.173.26.80): touch /mnt/rocq/keep-awake.d/zeldovich-proving-3; lake build Proof.go_etcd_io.etcd.server.v3.storage.backend.Link > /tmp/zp3-pr22900-b1.log 2>&1; echo EXIT=$?; grep -E "^error|error:" /tmp/zp3-pr22900-b1.log | head -40; tail -3 /tmp/zp3-pr22900-b1.log
+EXIT=1
+2026-11-28T01:36:10Z b2 lake build backend.Link (first edit): 40s vm-build rc=0; EXIT= EXIT=1 
+2026-11-28T01:36:44Z b3 lake build backend.Link: 19s vm-build rc=0; EXIT= EXIT=1 
+2026-11-28T01:37:55Z b4 lake build backend.Link: 46s vm-build rc=0; EXIT= EXIT=0 
+2026-11-28T01:38:15Z b4-inspect (grep log): 15s vm-build rc=0; EXIT=0 EXIT=0 
+2026-11-28T01:38:38Z b5 lake build backend.Link (re-check, no-op): 17s vm-build rc=0; EXIT= EXIT=0 
+2026-11-28T02:10:16Z b6 FINAL: full lake build + tcb collection check + statement diff: 1843s vm-build rc=0; EXIT= EXIT= EXIT=0 EXIT=0 
+2026-11-28T02:11:23Z cleanup: rm VM .lake/build: 27s vm-build rc=0; EXIT= EXIT=0 

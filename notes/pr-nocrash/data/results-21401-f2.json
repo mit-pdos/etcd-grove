@@ -1,0 +1,55 @@
+{
+ "pr": 21401,
+ "outcome": "stuck",
+ "branch": "pr-nocrash/etcd-21401",
+ "start_utc": "2026-11-28T10:18:44Z",
+ "end_utc": "2026-11-28T13:35:57Z",
+ "vm_builds": 141,
+ "vm_build_seconds": 5339,
+ "lean_files_changed": 127,
+ "lean_lines_added": 4136,
+ "lean_lines_removed": 1251,
+ "total_lean_lines_added": 6161,
+ "total_lean_lines_removed": 2155,
+ "theorem_axioms_unchanged": true,
+ "new_axioms": [
+  "context.WithValueReqId.wp_proof (stdlib context: WithValue at the request-id key; new)",
+  "proto.SizeReply.wp_proof (protobuf-go: proto.Size of a registered reply model, nil or holding the model's message; new)",
+  "grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof (restated over srvInterceptorOkT at any Q, Qr, T: the closure calls the handler on the context and request it was given)"
+ ],
+ "axioms_rereviewed": [
+  "traceutil.Tracer.Start (otel), strengthened by the second attempt with context.reqIdFrom: unchanged",
+  "etcd_dist.Serve_dist.wp_proof: its justification (the in-process etcdstart.Serve) builds again over the new contracts",
+  "etcd_dist.NewPeerHandler_dist.wp_proof and PeerServe_dist.wp_proof: still true (nop logger)",
+  "v3rpc.logUnaryRequestStats.wp_proof: removed from the trust base (the PR deleted the function; its replacements are proved over their bodies)"
+ ],
+ "functions_reproved": [
+  "v3rpc.newLogUnaryInterceptor",
+  "v3rpc.requestLogFields",
+  "v3rpc.logUnaryResponseStats",
+  "v3rpc.newUnaryInterceptor",
+  "v3rpc.Server",
+  "requestid.NewContext",
+  "etcdserverpb.RangeResponse.GetCount",
+  "etcdserverpb.DeleteRangeResponse.GetDeleted",
+  "the 15 generated _KV_/_Lease_/_Auth_ unary handlers",
+  "v3rpc.quotaKVServer.Put",
+  "v3rpc.quotaKVServer.Txn",
+  "v3rpc.quotaLeaseServer.LeaseGrant",
+  "v3rpc.LeaseServer.LeaseGrant",
+  "v3rpc.LeaseServer.LeaseRevoke",
+  "EtcdServer.Put/DeleteRange/Txn/Compact/LeaseGrant/LeaseRevoke (at reqIdTok)",
+  "etcdstart.Serve",
+  "client served/started theorems (KV, lease reads, lease grant, auth admin), etcdstart ServedLease*, cluster3 StartMember, every example Main/run that calls Serve"
+ ],
+ "spec_changes": [
+  "Chain contract with request ids: grpcRunCtxW, srvInterceptorOkT/srvInterceptorsOkT (InvGrpcReqId.lean, in etc/api/grpc.txt); v3rpc.logIcOk, v3rpc.unaryIcOk, v3rpc.etcdReqOk, v3rpc.logRespLaws",
+  "Handler contracts at T (grpcHandlerOwnOkMdT, grpcHandlerOkMdT, grpcHandlerOwnOkT, grpcHandlerOkT; error implies resp = nil); respQr carries a boxed Rep.send",
+  "srvCall carries reqIdTok rho ci instead of reqIdIs ci 0",
+  "lessorGrantOkGM / lessorRevokeOkM / LeaseServer.LeaseGrant,LeaseRevoke take grpcRunCtxW and reqIdTok",
+  "v3rpc.Server and etcdstart.Serve take the request-id generator and an id credit",
+  "pbAuthenticateResponse.send is read-only (persisted at the server's answer)",
+  "authSlot's lgMu reader is the interceptors' lent one (authSlot_lent)"
+ ],
+ "summary": "Third attempt, still stuck, one step from a green build. I finished obstacles 1 and 2. The log interceptor is now proved over its body. Every served method was re-proved over the new chain contract with request ids: the generated handlers, srvCall, the quota wrappers, the lessor contracts, the client's KV, lease and auth served theorems, etcdstart, cluster3, and every example Main/run. One step is left (obstacle 3): AuthnServedOn.etcd_authenticateHandlerOk calls the server's Authenticate, whose spec requires context.reqIdIs ctx 0. Authenticate's retry loop proposes twice under the interceptor's id, and the ghost state allows one proposal per id (one claim and one wait registration per id, raft's registry keyed by data). Fixing that needs re-registrable waits and family claims, about 3 to 5 days. With that step admitted in a local check (not committed), the full lake build was green. In that check the etcd-dist, etcd-dist-lease and putget-dist collections matched their baselines with 0 sorries, so etcd_safe_nocrash itself does not depend on the open step. Its module still does not build, because it imports AuthnServedOn through auth/Link. Trust base: two new axioms (context.WithValueReqId, proto.SizeReply), the grpc-prometheus interceptor axiom restated, and v3rpc.logUnaryRequestStats gone. I updated 8 collections, etc/tcb-baseline.txt and, by hand, etcd-all-single-process.txt. The other gate checks that need no build pass. No reachable failure was found in the PR, so the outcome is stuck rather than pr-bug. I stopped at 13:36Z with time left, because the remaining redesign touches the core request-path invariants across the server's apply-thread proofs and could not land as a working piece in the remaining time. Notes are in notes/pr-nocrash/etcd-21401.md ('Follow-up 2') and notes/pr-nocrash/etcd-21401.json ('followup2'). Both worktrees are removed; the branches are kept."
+}

@@ -1,0 +1,3 @@
+2026-11-27T17:21:06Z build put module: 107s EXIT=0
+2026-11-27T17:52:33Z final: full lake build + tcb --check + spec diff: 1874s EXIT=0
+2026-11-27T17:53:25Z cleanup VM .lake/build: refused by vm-build.sh (only 43G free on /mnt/rocq), EXIT=3; the VM copy's .lake/build is left

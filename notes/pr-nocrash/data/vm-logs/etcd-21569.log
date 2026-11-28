@@ -1,0 +1,6 @@
+2026-11-27T19:31:30Z b1 lake build newSnapshotReaderCloser: 7s 
+2026-11-27T19:32:22Z full#1 refused (VM disk low): 6s
+2026-11-27T19:37:29Z full#2 refused (VM disk low): 7s
+2026-11-27T19:42:35Z full#3 refused (VM disk low): 6s
+2026-11-27T20:17:49Z full#4 lake build + tcb-report --check + statement diff: 1814s BUILD_EXIT= TCB_EXIT= BUILD_EXIT=0 TCB_EXIT=0 
+2026-11-27T20:18:32Z last: grep full log + rm .lake/build on VM: 25s

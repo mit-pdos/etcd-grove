@@ -1,0 +1,6 @@
+b1 kv__Do+rpctypes InitLinked: 407s rc=0
+c1 lean-check goal: 30s rc=0
+c2 lean-check kv__Do: 51s rc=0
+full1 lake build + tcb check: 2549s rc=0
+full2 (check of record) lake build + tcb check + spec diff: 306s rc=0
+cleanup VM build dir: 22s rc=0

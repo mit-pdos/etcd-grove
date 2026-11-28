@@ -1,0 +1,15 @@
+2026-11-27T22:51:24Z start build1: lake build mvcc.Link (baseline after retranslation)
+2026-11-27T22:53:12Z build1 mvcc.Link baseline: 95s, EXIT=1 (treeIndex Put/Tombstone, InvStore literal records)
+2026-11-27T23:03:44Z build2 mvcc.Link: 54s EXIT=1 (InvIndex split)
+2026-11-27T23:03:44Z lc1 lean-check InvIndex+Base: 29s ok
+2026-11-27T23:08:51Z build3 mvcc.Link: 230s EXIT=1 (Put defer, Range field, Countable, End branches)
+2026-11-27T23:08:51Z q1 grep (log gone, private tmp): 20s
+2026-11-27T23:11:41Z build4 mvcc.Link: 99s EXIT=1 (restoreIntoIndex tomb literal, End tw var)
+2026-11-27T23:11:41Z lc2 lean-check End --goal: 24s
+2026-11-27T23:12:20Z lc3 lean-check End+restoreIntoIndex: 33s ok
+2026-11-27T23:13:04Z build5 mvcc.Link: 32s EXIT=0
+2026-11-27T23:13:14Z start build6: full lake build
+2026-11-27T23:24:59Z build6 full lake build: rc=0 secs=699 EXIT=1 (5 Adequacy regKeys)
+2026-11-27T23:26:19Z build7 full lake build: 28s EXIT=0
+2026-11-27T23:36:12Z final: lake build + tcb --collection etcd-dist --check + tcb --check + statement diff: 572s, all EXIT=0
+2026-11-27T23:37:10Z cleanup VM build dir: done

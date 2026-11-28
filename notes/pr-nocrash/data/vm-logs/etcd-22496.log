@@ -1,0 +1,25 @@
+2026-11-27T21:33:06Z lean-check goal executeJob:80: 24s rc=0
+2026-11-27T21:33:44Z lean-check executeJob: 16s rc=0
+2026-11-27T21:34:08Z lean-check -a executeJob, Pending x2: 18s rc=0
+2026-11-27T21:34:50Z lean-check -a executeJob, fifo.Pending: 21s rc=0
+2026-11-27T21:35:24Z lean-check -a executeJob: 21s rc=0
+2026-11-27T21:35:56Z lean-check -a executeJob: 21s rc=0
+2026-11-27T21:36:40Z lean-check -a executeJob: 22s rc=0
+2026-11-27T21:37:07Z lean-check -a executeJob: 22s rc=0
+2026-11-27T21:37:42Z targeted build: schedule executeJob, server start/run, InitLinked: 484s rc=1
+2026-11-27T21:41:21Z build BaseApply+Pending spec; lean-check run: 173s rc=0
+2026-11-27T21:46:35Z build clone/InitLinked/bootstrap; lean-check start: 223s rc=0
+2026-11-27T21:47:05Z lean-check clone: 22s rc=0
+2026-11-27T21:47:30Z lean-check clone: 20s rc=0
+2026-11-27T21:48:00Z lean-check clone: 19s rc=0
+2026-11-27T21:48:24Z lean-check clone: 18s rc=0
+2026-11-27T21:48:54Z lean-check clone: 18s rc=0
+2026-11-27T21:49:23Z lean-check clone: 22s rc=0
+2026-11-27T21:50:02Z lean-check clone (hasLC): 30s rc=0
+2026-11-27T21:50:27Z lean-check goal clone:45: 19s rc=0
+2026-11-27T21:50:52Z lean-check clone: 19s rc=0
+2026-11-27T22:02:49Z full lake build #1: 710s rc=0
+# note: rc= in the lines above is vm.sh's (the VM_CMD's last command); the actual results: lean-check runs as reported in their output; targeted build: 4 modules failed (expected: executeJob, InitLinked, start, run); full lake build #1: BUILD=1 (only etcdserver/Link.lean failed: stale Link after the clone spec moved to HasLC.hasLC)
+2026-11-27T22:17:03Z final check of record: full build + tcb collection check + statement diff: 815s rc=0
+# final check of record: BUILD=0, TCB=0 (trust base matches etcd-dist.txt: 142 axioms, 0 sorries), statement diff empty. Totals: 22 VM runs, 2757s
+2026-11-27T22:18:31Z cleanup VM build dir: 38s rc=0

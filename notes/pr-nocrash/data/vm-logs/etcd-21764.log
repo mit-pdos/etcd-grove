@@ -1,0 +1,9 @@
+2026-11-27T21:27:18Z start b1: targeted build (NewServer, NewServerR, Cleanup, StopShutdown, v3rpc Server, newLogUnaryInterceptor, ServeFromStart, lumberjack Init, InitLinked)
+2026-11-27T21:36:49Z b1 done: 541s wall, EXIT=1 (NewServer, NewServerR: request-log If precedes addFeatureGateMetrics; Cleanup, StopShutdown, v3rpc Server, newLogUnaryInterceptor, ServeFromStart, inits built)
+2026-11-27T21:39:25Z lc1: lean-check NewServer+NewServerR 110s, 1 error each (Cfg's new fields not persisted)
+2026-11-27T21:40:12Z lc2: lean-check 39s, 0 errors
+2026-11-27T21:40:12Z start b2: full lake build + tcb check
+2026-11-27T21:48:06Z b2 done: 466s, only SpecPlan PkgInit etcdserver failed (gen-specs-pkginit)
+2026-11-27T21:48:14Z start b3: final check (full lake build; tcb-report --collection etcd-dist --check; statement diff)
+2026-11-27T22:00:38Z b3 done: 714s, BUILD_EXIT=0 (29736 jobs), TCB_EXIT=0 (142 axioms, 0 sorries), statement diff empty
+2026-11-27T22:01:52Z cleanup: VM build dir removed

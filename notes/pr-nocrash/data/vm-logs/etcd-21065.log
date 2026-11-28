@@ -1,0 +1,54 @@
+start 2026-11-28T05:30:46Z
+2026-11-28T05:45:40Z build1 watchServer.Watch,toPB,serveWatchClient: 570s EXIT=1
+2026-11-28T05:47:37Z lean-check toPB,recvLoop: 32s EXIT=0
+2026-11-28T05:48:04Z lean-check recvLoop: 20s EXIT=0
+2026-11-28T05:48:32Z lean-check goal: 17s EXIT=0
+2026-11-28T05:49:12Z lean-check recvLoop: 21s EXIT=0
+2026-11-28T06:09:15Z full lake build #1: 1116s EXIT=1
+2026-11-28T06:10:45Z lean-check newWatchClient: 45s EXIT=0
+note: lean-check rows' EXIT is vm-build's; inner results: toPB ok, recvLoop 1 err -> 2 err -> ok (0 errors), newWatchClient 2 errors (Fork of sendLoop closure, line 609). full #1: 151 failed modules (cascade from client/v3 Link: newWatchClient), dist TopLevelRobustness among them
+2026-11-28T06:13:01Z VM cleanup .lake/build: 21s EXIT=0
+2026-11-28T07:54:24Z [followup] start
+2026-11-28T08:10:41Z [followup] build warmup (WatchRun, openWatchClient, recvLoop, newWatcherGRPCStream): 81s EXIT=0
+2026-11-28T08:12:50Z [followup] build A (grpc AU send: InvGrpcStream users): 16s EXIT=1
+2026-11-28T08:14:13Z [followup] lean-check InvGrpcStream: 17s EXIT=0
+2026-11-28T08:15:12Z [followup] build A2 (grpc AU send users): 51s EXIT=0
+2026-11-28T08:17:14Z [followup] lean-check WatchSend: 15s EXIT=1
+2026-11-28T08:17:50Z [followup] lean-check WatchSend: 13s EXIT=1
+2026-11-28T08:18:23Z [followup] lean-check WatchSend: 13s EXIT=0
+2026-11-28T08:20:54Z [followup] lean-check enqueue x2: 21s EXIT=1
+2026-11-28T08:21:16Z [followup] lean-check enqueue x2: 14s EXIT=1
+2026-11-28T08:21:39Z [followup] lean-check enqueue x2: 14s EXIT=0
+2026-11-28T08:23:48Z [followup] lean-check sendLoop+WatchSend: 60s EXIT=1
+2026-11-28T08:24:42Z [followup] lean-check sendLoop+WatchSend: 46s EXIT=1
+2026-11-28T08:25:08Z [followup] lean-check sendLoop+WatchSend: 20s EXIT=1
+2026-11-28T08:25:26Z [followup] lean-check goal: 13s EXIT=1
+2026-11-28T08:25:47Z [followup] lean-check sendLoop: 15s EXIT=1
+2026-11-28T08:26:31Z [followup] lean-check sendLoop: 14s EXIT=1
+2026-11-28T08:26:58Z [followup] lean-check sendLoop: 14s EXIT=0
+2026-11-28T08:31:26Z [followup] lean-check WatchRun+WatchRecon: 22s EXIT=1
+2026-11-28T08:31:50Z [followup] lean-check WatchRecon: 15s EXIT=0
+2026-11-28T08:35:31Z [followup] lean-check newWatchClient: 36s EXIT=1
+2026-11-28T08:36:27Z [followup] lean-check newWatchClient: 17s EXIT=1
+2026-11-28T08:37:12Z [followup] lean-check newWatchClient: 17s EXIT=1
+2026-11-28T08:38:05Z [followup] lean-check newWatchClient: 34s EXIT=0
+2026-11-28T08:46:11Z [followup] lean-check WatchSend WatchRun specrun newWatcherGRPCStream: 27s EXIT=0
+2026-11-28T08:46:40Z [followup] lean-check run #1: 24s EXIT=1
+2026-11-28T08:47:10Z [followup] lean-check run #2: 15s EXIT=1
+2026-11-28T08:48:00Z [followup] lean-check run #3: 13s EXIT=1
+2026-11-28T08:48:20Z [followup] lean-check run goal: 13s EXIT=1
+2026-11-28T08:48:50Z [followup] lean-check run #4: 17s EXIT=1
+2026-11-28T08:49:42Z [followup] lean-check run #5: 14s EXIT=1
+2026-11-28T08:50:15Z [followup] lean-check run goal: 13s EXIT=1
+2026-11-28T08:50:40Z [followup] lean-check run goal: 13s EXIT=1
+2026-11-28T08:51:27Z [followup] lean-check run #6: 15s EXIT=1
+2026-11-28T08:52:17Z [followup] lean-check run #7: 34s EXIT=1
+2026-11-28T08:52:41Z [followup] lean-check run goal: 13s EXIT=1
+2026-11-28T08:53:10Z [followup] lean-check run goal: 14s EXIT=1
+2026-11-28T08:54:56Z [followup] lean-check run #8: 38s EXIT=1
+2026-11-28T08:56:24Z [followup] lean-check run #9: 61s EXIT=0
+2026-11-28T09:01:56Z [followup] full lake build #1: 270s EXIT=0
+2026-11-28T09:10:44Z [followup] full lake build #2 + tcb etcd-dist check: 486s EXIT=0
+2026-11-28T09:17:09Z [followup] tcb-report --check (global, client, etcd-all-single-process, k8s-all-single-process): 292s EXIT=0
+2026-11-28T09:18:14Z [followup] end (before cleanup)
+2026-11-28T09:18:36Z [followup] VM cleanup .lake/build: 15s EXIT=0

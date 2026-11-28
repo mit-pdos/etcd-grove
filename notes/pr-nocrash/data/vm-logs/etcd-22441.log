@@ -1,0 +1,14 @@
+2026-11-28T01:46:38Z b1 lake build ServeHTTP proof module: 266s exit=0 EXIT=
+EXIT=1
+2026-11-28T01:48:01Z c1 lean-check --goal 409: 75s exit=0
+2026-11-28T01:48:29Z c2 lean-check --goal 409:10: 22s exit=0
+2026-11-28T01:49:18Z c3 lean-check --goal 409:10 (full print): 18s exit=0
+2026-11-28T01:50:14Z c4 lean-check -a ServeHTTP proof: 47s exit=0 EXIT=
+EXIT=1
+2026-11-28T01:51:15Z c5 lean-check --goal 408: 32s exit=0
+2026-11-28T01:52:51Z c6 lean-check -a ServeHTTP: 85s exit=0 EXIT=
+EXIT=1
+2026-11-28T01:54:06Z c7 lean-check -a ServeHTTP: 69s exit=0 EXIT=
+EXIT=0
+2026-11-28T02:12:03Z final: full lake build + tcb-report --check + spec diff: 1068s exit=0 BUILD_EXIT= TCB_EXIT= BUILD_EXIT=0 TCB_EXIT=0 
+2026-11-28T02:13:11Z cleanup: rm VM .lake/build: 25s exit=0

@@ -1,0 +1,2 @@
+2026-11-28T02:12:24Z b1: lake build syncWatchers proof module: 133s exit=0
+2026-11-28T02:15:43Z cleanup: rm .lake/build on VM: 95s exit=0

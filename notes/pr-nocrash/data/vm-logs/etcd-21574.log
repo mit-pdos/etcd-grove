@@ -1,0 +1,10 @@
+2026-11-27T20:53:28Z start build#1 (full lake build, translation only)
+2026-11-27T20:54:27Z build#1 failed in 34s: lake has no -k (no build)
+2026-11-27T21:08:53Z build#2 full lake build (mixed sources, mid-edit rsync): 848s, EXIT=1; failures ForceSnapshot, shouldSnapshotToDisk, snapshot, NewServer, NewServerR
+2026-11-27T21:10:10Z build#3 scoped (9 modules): 29s EXIT=1 (InvApplier bkKey order); build#4 InvApplier: 21s EXIT=0
+2026-11-27T21:16:35Z build#5 scoped 14 modules: 175s EXIT=1 (mvccW name); build#6 scoped 15 modules incl applyEntryNormal: 189s EXIT=0
+2026-11-27T21:25:48Z build#7 full: 518s EXIT=1 (SnapApplyWalk srvWbSup unsolved)
+2026-11-27T21:29:03Z build#8 SnapApplyWalk: 65s EXIT=1 (syntax); build#9 SnapApplyWalk: 117s EXIT=0
+2026-11-27T21:30:24Z build#10 full: 73s EXIT=1 (Link not regenerated)
+2026-11-27T21:34:56Z build#11 full: 262s EXIT=0
+2026-11-27T21:43:46Z final check of record (full build + tcb --check + spec diff): 522s, BUILD_EXIT=0 TCB_EXIT=0 spec diff empty

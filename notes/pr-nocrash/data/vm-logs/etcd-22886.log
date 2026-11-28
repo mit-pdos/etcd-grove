@@ -1,0 +1,9 @@
+2026-11-27T17:21:08Z lean-check treeIndex__Range (builds imports): 86s rc=0
+2026-11-27T17:47:17Z final: full lake build + tcb-report etcd-dist --check + spec diff: 1561s rc=0
+2026-11-27T17:47:54Z read build log errors: 20s
+2026-11-27T17:48:36Z final2: full lake build + tcb-report etcd-dist --check + spec diff (after gen-init): 7s rc=3
+2026-11-27T17:49:21Z final3 attempt 1: refused (VM disk low): 6s
+2026-11-27T17:54:28Z final3 attempt 2: refused (VM disk low): 7s
+2026-11-27T17:59:34Z final3 attempt 3: refused (VM disk low): 6s
+2026-11-27T18:20:31Z final3: full lake build + tcb-report etcd-dist --check + spec diff (after gen-init): 957s rc=0
+2026-11-27T18:21:35Z cleanup: removed VM .lake/build: 31s
