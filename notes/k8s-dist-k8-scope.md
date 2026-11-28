@@ -1734,6 +1734,7 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no top-level statement or trusted tex
 | Premise | Discharged by |
 |---|---|
 | `storeDoOk`'s `OutRevsBelow storeRevBound x so.Out'` (contract post; its watch half bounds every decoded event but an error's, `e.t ≠ 4`: accepted, coordinator K8-42) | K10: a server's events have types 0–3 (the store's objects) and 5 (the zero object), all from the store at revisions `< storeRevBound`; with `Serve.spec`'s proof (answers from the store) and K10's revision law (store revision `< storeRevBound`) — decision 1 |
+| **`storeDoOk`'s `x.Kind' = 5 → ¬ WFailed → |decWEventsL WEvents'| ≤ 200`** (new, K8-43; coordinator etcd-grove-03: the answer is the **API server's** `consume` — the client's `apply` closure only calls `remote.Do`, the events come from `etcd3.Serve` → `runWatch` → `watchEvents` → `consume` on the server; so the bound is a contract post, not a closure fact) | K10 links it: `Serve` via `consume.spec`'s `rs.length ≤ 200` (K8-38), carried through `watchEvents`/`runWatch`/`Serve` posts and the codec |
 | `uint.nat r2 < storeRevBound` | K10's revision law (K8-34) |
 | `Clients·Ops + Watchers·WOps < 2^48` (K8-38: was `2^60`; B2 (b)) | `MainDeployment` from `WellFormed` (K12, K8-34) |
 | **`receiptBound GF ≤ 2^63`** (new, K8-35: `CounterClock.spec` takes it, as the driver's `Check.spec`) | adequacy (as `threadBound`) |

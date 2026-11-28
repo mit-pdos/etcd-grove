@@ -7,7 +7,8 @@ Lean-first (no Rocq counterpart).
   orchestrator's `apply` closure needs of `remote.Do(addrs[j], in, cd, StoreAttempt)` for client `j`: for an input
   `x` `Gen` made (`GenInA`, `FloorOk` at `g0`'s revision, `cachedIn c x`), an operation logically atomic against
   lintest's state `libState` over the driver's model with foreign revisions (`pMF g0 decOp`), answering a
-  `StoreOut` whose `Out` the model cannot tell from the committed answer, `ioOk` at `k8setcd3S g0`, every revision it names below `storeRevBound` (`OutRevsBelow`), a `Compacted`
+  `StoreOut` whose `Out` the model cannot tell from the committed answer, `ioOk` at `k8setcd3S g0`, every revision it names below `storeRevBound` (`OutRevsBelow`), at most 200 decoded events in an unfailed
+  watch's answer (`consume.spec`'s `maxEvents` bound, carried by `Serve`: coordinator, K8-43), a `Compacted`
   flag only on a read at an explicit old (`pastReadPubL`) or pinned (`pinnedReadL`) revision, and the cache fact
   `Record` takes. `Serve.spec`'s post, carried over `remote.Serve`/`remote.Do` and the codec (K10's).
 - `storeObsOk obs`: the observer's hooks run and keep the history they are shown.
@@ -81,6 +82,7 @@ def storeDoOk (c : StoreCfg GF DObj) (g0 : HSt) (libState : linkv.PSet HSt Input
         ⌜∀ s, (pMF g0 decOp).step s (boxIn x, boxOut so.Out') = (pMF g0 decOp).step s (boxIn x, o)⌝ ∗
         (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut so.Out') ∗
         ⌜OutRevsBelow storeRevBound x so.Out'⌝ ∗
+        ⌜x.Kind' = W64 5 → so.Out'.WFailed' = false → ((decWEventsL so.Out'.WEvents').getD []).length ≤ 200⌝ ∗
         ⌜so.Compacted' = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝ ∗
         (⌜x.Kind' ≠ W64 5 ∧ so.Out'.Err' = W64 0 ∧ so.Out'.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL so.Out')) ∗
         threadTok }})
