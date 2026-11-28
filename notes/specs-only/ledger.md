@@ -9716,6 +9716,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `nil`, from `byE ≠ "recv"`, as B1's `nodeOwn_drained_idle`).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (all three). No axiom, no top-level premise.
 
+## 2026-11-28: B2 harness round 31, `nodeOwnB2HD`'s `down` arms (antithesis parity B2, #33)
+
+- **Spec.** `nodeOwnB2HD` (`HarnessDur.lean`), its `.down` arm's two disjuncts.
+- **Defect.** (1) The killed arm `⌜v.alive = false⌝ ∗ restartRaft γ j dk` did not carry the mode's restarts bit,
+  which the restart's Sim step needs (`antSim_bootR_in`'s premise `R.drv.restarts = true`); `node.start.specB2`
+  receives no other source of it (its `DrainB2` does not test `Restarts'`). (2) The fresh arm
+  `⌜FreshView γ.R v ∧ v.byE = go!"boot" ∧ dk = emptyDisk⌝` did not give `v.parts = []`, which the `.loop` arm's
+  synchronous conjunct needs at the boot drain (`FreshView` does not mention `parts`).
+- **Evidence.** Harness round 30, `node.start.wp_proofB2`'s plan; the death path (`nodeOwnB2_vacate`) already
+  derives `γ.mode.Restarts' = true` (`hre`), and `RunCluster`'s initial views have `parts = []`.
+- **Change.** Killed arm: `⌜v.alive = false ∧ γ.mode.Restarts' = true⌝ ∗ restartRaft γ j dk` (`nodeOwnB2_vacate`
+  adapted: `⟨rfl, hre⟩`). Fresh arm: `⌜FreshView γ.R v ∧ v.byE = go!"boot" ∧ dk = emptyDisk ∧ v.parts = []⌝`.
+  Untrusted (no top-level text). `node.start.wp_proofB2` proved over them (`node__start.lean`, `StartB2.lean`).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (harness round 30's proposals 1, 2).
+
 ## 2026-11-28: B2 raft round 6, `raftState_durLog.law` (antithesis parity B2, #33)
 
 - **Spec.** New raft API law `raftState_durLog.law` (`Proof/go_etcd_io/raft/v3/RawNodeStartApi.lean`), proved by

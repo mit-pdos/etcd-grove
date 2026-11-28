@@ -193,7 +193,7 @@ theorem nodeOwnB2_vacate (h_vu : view_update.law (GF := GF))
     iframe Hit Hmhs Hrhs Hwr Hinf Hwip Happs Happl Haip Hres Hcfs Hcb
   iright
   isplitr
-  · ipureintro; rfl
+  · ipureintro; exact ⟨rfl, hre⟩
   iunfold restartRaft
   iunfold raftStaticB2 at Hst
   icases Hst with ⟨#Hconf0, ⟨%Nr, #Hcl, #Hfit⟩, %Hsp⟩
