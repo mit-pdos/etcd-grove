@@ -39,7 +39,13 @@ change of the semantics' claim, with its own pass of the experiments below.
   --nolockfs`, copied, recovered by a mount) during a loop of `ftruncate`s of a synced file to
   non-page-aligned targets; exits 1 unless every recovered size is the synced size or a target
   (`examples/osfs/semantics/data_truncate_size_exact.go`). Result on C, 2026-11-25: 40 crashes, every
-  size a target or 16384 (all 8 seen), exit 0.
+  size a target or 16384 (all 8 seen), exit 0. Again 2026-11-28 (200 crashes, all in the set; raw
+  output `out/trunc-size-2026-11-28.txt`).
+- `trunc-grow.sh WORKDIR grow|mixed|bolt [N]` (2026-11-28; `TRUNCGROW` names a build of
+  `examples/osfs/semantics/truncgrow`): the same freezes during `DB.grow`-shaped page-aligned
+  truncates (`grow`), a mix of appends, an in-place write and truncates (`mixed`, checked against
+  `szCrash`'s set), or bbolt itself (`bolt`: aligned sizes, and bbolt opens and reads every crash
+  image). Raw output in `out/`, counts in `notes/axiom-review/fs-szcrash-evidence.md`.
 
 ## Results on C (2026-11-09)
 

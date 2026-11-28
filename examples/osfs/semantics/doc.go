@@ -42,6 +42,7 @@
 //	data_resize_chunks.go         partial fallocate (F5)             CrashFile (targets), FallocFinish
 //	data_truncate_size_exact.go   an ftruncate's size is exact       OsFile.szCrash, OsChangeKind.isTrunc, CrashFile
 //	                              (pending review)
+//	data_truncate_grow_whole_pages.go  a grow's crash size: whole pages  OsFile.szCrash's client (bbolt bDur_okS), truncgrow/
 //	data_durable_zeros.go         pages past a durable size: zeros   diskByte, OsFile.ofDisk, OsFile.synced
 //	data_append_old_block.go      the end's block is not ordered     diskByte (the end's page), CrashFile
 //	data_writeback_tail_zeros.go  writeback zeroes the end's tail    CrashFile (zero at or past sizeLo)

@@ -37,7 +37,22 @@ import (
 // 16384, then a loop of ftruncates to non-page-aligned targets, the device
 // frozen at random moments as a power loss and each copy recovered by a
 // mount: 40 crashes on 2026-11-25, every recovered size the synced size or one
-// of the targets, all 8 of them seen).
+// of the targets, all 8 of them seen). Again on 2026-11-28 (fk-lean1, Linux
+// 7.0.0-1017-aws): 200 crashes, every size in the set, all 8 seen (raw output
+// notes/axiom-review/fs-config/out/trunc-size-2026-11-28.txt). Mixed case
+// (appends with delayed allocation, an in-place write, truncates down, up and
+// to the same size): notes/axiom-review/fs-config/trunc-grow.sh mode mixed,
+// raw output out/trunc-grow-mixed-2026-11-28.txt; and grow (DB.grow's
+// page-aligned truncates) and bolt (bbolt itself), out/trunc-grow-*.txt;
+// counts in notes/axiom-review/fs-szcrash-evidence.md.
+//
+// Configuration: the rule is claimed for C only (env_config.go). It rests on
+// i_disksize changing for a truncate in one journal handle replayed whole, so
+// it is not claimed with fast_commit (size updates replayed from the fast-
+// commit area, not the handle), inline_data (small files' data and size in the
+// inode), data=journal (data journaled with the size) or nodelalloc (writes
+// allocate at write time and move i_disksize differently, the pwrite part of
+// the rule): none is C, and none was measured.
 //
 // Client: bbolt (C-I1, Proof/go_etcd_io/etcd/server/v3/storage/backend/
 // CrashInterim.lean): DB.grow truncates the file to a page-aligned size and
