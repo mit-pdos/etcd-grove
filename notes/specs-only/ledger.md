@@ -7983,6 +7983,21 @@ One entry for the frozen, exported and hub texts S3c changes (Draft §10's table
   (`xPend_of_msgs`). (3) `node.drain.wp_proofB2` takes the batching case as `node.drain.batchB2.stmt`
   (`DrainB2Enter.lean`: `node.drain.specB2` at `Async' = false`, `Batch' = true`).
 - **Decision.** The Antithesis lead (2026-11-28). No axiom, no top-level premise.
+## 2026-11-28 — antithesis parity B2: `antClusterB2` untraced and data-free; `DrainB2` without async scope; kill-aware `reads`/`applyCommitted` (#33)
+- **Specs.** `antClusterB2` (`HarnessDur.lean`), `DrainB2` (`HarnessDur.lean`), new `node.reads.specB2` and
+  `node.applyCommitted.specB2` (staged beside B1's specs).
+- **Defects.** (1) `antClusterB2` did not fix raft's `reTrace`/`maxData` names, so the drain's `Ready` entries and
+  messages could not be read `maxData`-free (B1's `antCluster` fixes them). (2) `node.drainAsync.spec` was not
+  vacuous under B2's staged scope: `DrainB2` said nothing of `scope.Async'`, and `γ.scope` is not fixed to `b2Scope`.
+  (3) B1's `reads`/`applyCommitted` specs record every report (`emitOk`); under B2 each `reportCause`/`emit` may kill.
+- **Statement (lead-approved 2026-11-28).** (1) `antClusterB2`'s pure conjunct gains `γ.raft.raftNames.reTrace = none ∧
+  γ.raft.raftNames.maxData = none` (7a3fe3c5d5); the B2 `RunCluster` proof must establish it at allocation, as B1's
+  does. (2) `DrainB2 … := … ∧ mode.Split' = W64 0 ∧ scope.Async' = false` (STAGED: B2.5 drops the conjunct);
+  `node.drainAsync.wp_proof` is then vacuous (`InScope`'s `m.Async' = true → s.Async' = true`), and
+  `drainB2_of_inScope` (`InScope b2Scope m → DrainB2 b2Scope m`) is proved. (3) `reads`/`applyCommitted` specB2 in
+  the pattern of the guarded `emit`/`announce`/`reportCause` specB2: a kill possible at each `reportCause`/`emit`, each
+  report's update asked for (and its continuation given back) only when that step's `.1`.
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28. No axiom, no top-level premise.
 ## 2026-11-23: rpc protocols of a listener's addresses (`rpcLisP`); `Server.Accept.spec` on a wildcard listener; `rpcAccepted` with a cut handshake answer; `ansPend` knows the answer was written (net/rpc model, server over HTTP)
 
 - **Specs.** `Net/Proof/net/rpc/Proto.lean` (`rpcLisP`), `Net/Spec/net/rpc/Server__Accept.lean`,

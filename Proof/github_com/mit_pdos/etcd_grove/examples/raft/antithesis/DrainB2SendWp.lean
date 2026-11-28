@@ -382,7 +382,7 @@ theorem drainSendB2
   obtain ⟨hs, hcc, hfw⟩ := rMd_flags_b2 Hmode.2 Hb2
   obtain ⟨hasR, hbtR⟩ := rMd_sync_b2 Hmode.2 has hbt
   have hss : γ.mode.SnapStatus' = false := Hb2.1
-  have hinm := inMask_b2_run (dec := γ.dec) Hmode.2 Hb2 has Hb2.2.2.2.2
+  have hinm := inMask_b2_run (dec := γ.dec) Hmode.2 Hb2 has Hb2.2.2.2.2.1
   have hfwd : γ.mode.Forward' = false := by
     obtain ⟨-, -, -, -, -, -, hf7, -⟩ := Hmode.1
     cases h : γ.mode.Forward'

@@ -226,7 +226,7 @@ theorem drain_exitB2 (h_vu : view_update.law (GF := GF)) (h_nr : antSim_noReadyD
   icases nodeMemB2_D γ j n v x g rs.phs rs.dur D has $$ Hmem with ⟨%HDd, Hmem⟩
   have hasR : γ.R.md.async = false := by rw [hmr.2.2.2.2.1]; exact has
   have hbtR : γ.R.drv.batch = false := by rw [hmr.2.2.2.2.2]; exact hbt
-  have hinm := inMask_b2_run (dec := γ.dec) hmr hb2 has hb2.2.2.2.2
+  have hinm := inMask_b2_run (dec := γ.dec) hmr hb2 has hb2.2.2.2.2.1
   have hparts : v.parts = [] := (Hpv.2.2.2.2 has).2.2
   have hrv1 := rsView_of_b2 hrv has
   imod view_noReadyB2 h_vu h_nr AntSim.mskB2 mskB2_le_self c γ j q v r₁ rs net₀ xnet₀ hinm hasR hbtR

@@ -1115,7 +1115,7 @@ theorem node.drain.wp_proofB2
       $$ Hbud Htlb Hraw with ⟨%Hsn, Hbud, Htlb, Hraw⟩
     iunfold nodeExitB2 at Hexit
     icases Hexit with ⟨Hl, Hadd⟩
-    have hinm := inMask_b2_run (dec := γ.dec) Hmode.2 Hb2 has Hb2.2.2.2.2
+    have hinm := inMask_b2_run (dec := γ.dec) Hmode.2 Hb2 has Hb2.2.2.2.2.1
     imod drain_peekSimB2 h_vu AntSim.mskB2 c γ j q v₀ n₀ x₀ hinm $$ [$Hc $Hlb $Hxlb $Hv $Hl]
       with ⟨%Hpk, #Hvrec, %Hvidx, Hv, Hl⟩
     ihave %Hag := recs_pair γ.raft.raftNames v₀.r.full r.p.log $$ [Hvrec Hrrec]
@@ -1360,7 +1360,7 @@ theorem node.drain.wp_proofB2
         rw [hEt]
         wp_auto
         ihave Hpre := Hmk $$ Hrole Hhs
-        wp_apply wp_parallel c γ n j I x g n₀ x₀ hsl _ q has hbt hE.1 Hb2.2.2.2.2 hE.2 hhp1 hhp2 hhne
+        wp_apply wp_parallel c γ n j I x g n₀ x₀ hsl _ q has hbt hE.1 Hb2.2.2.2.2.1 hE.2 hhp1 hhp2 hhne
           $$ [$Hpkg $Hc $Hn $Hpre $Hexit $Htok] as %v₁ %net₁ %xnet₁ ⟨Hres, Hexit, Htok⟩
         · ipureintro; exact Hb2
         iframe Hnp Hbp rd hs write role Hexit Htok
@@ -1406,7 +1406,7 @@ theorem node.drain.wp_proofB2
         have hsy := fun Φ' => h_sync n_ptr by_ptr rd_ptr hs_ptr write_ptr role_ptr c n γ j I x g n₀ x₀ hsl hp
           (decide (HsNew h ∨ ¬ es = []))
           (decide (HsNew h ∨ ¬ es = [] ∨ roleStr (roleAfter rs.role ss) ≠ role)) q Φ'
-          has hbt Hb2.2.2.2.2 hE hhp1 hhp2 hhne (by simp only [decide_eq_true_eq]; exact Iff.rfl)
+          has hbt Hb2.2.2.2.2.1 hE hhp1 hhp2 hhne (by simp only [decide_eq_true_eq]; exact Iff.rfl)
           (by rw [Hpv.2.1]; simp only [decide_eq_true_eq, _root_.or_assoc]; exact Iff.rfl)
         unfold github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.drain.syncBodyE at hsy
         iapply hsy
@@ -1446,13 +1446,13 @@ theorem node.drain.wp_proofB2
       wp_pure
       have hsd := h_send n_ptr by_ptr rd_ptr early_ptr c n γ j I E v₁ net₁ xnet₁ q
       unfold github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.drain.sendE at hsd
-      iapply hsd _ _ has hbt Hb2.2.2.2.2 Hpx.1 Hpx.2
+      iapply hsd _ _ has hbt Hb2.2.2.2.2.1 Hpx.1 Hpx.2
       clear hsd
       iframe Hpkg Hc Hn Hnp Hbp rd early Hmid Hmsgs Hexit Htok
       isplitr
       · ipureintro; exact Hb2
       iintro %v₂ %net₂ %xnet₂ ⟨Hnp, Hbp, rd, early, Hsent, Hexit, Htok, Hres2⟩
-      have ha := fun Φ' => h_adv n_ptr by_ptr rd_ptr c n γ j I v₂ net₂ xnet₂ q Φ' has hbt Hb2.2.2.2.2
+      have ha := fun Φ' => h_adv n_ptr by_ptr rd_ptr c n γ j I v₂ net₂ xnet₂ q Φ' has hbt Hb2.2.2.2.2.1
       unfold github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.drain.tailE at ha
       iapply ha
       clear ha
