@@ -56,7 +56,7 @@ theorem node.parallel.wp_proof
   wp_start as ⟨#Hc, #Hn, %Hb2, Hpre, Hexit, Htok⟩
   ihave #Hc' := Hc
   iunfold antClusterB2 at Hc'
-  icases Hc' with ⟨%cfg, %r, %ns, %stop, -, -, %Hmode, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hγ⟩
+  icases Hc' with ⟨%cfg, %r, %ns, %stop, -, -, %Hmode, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hγ, -⟩
   iunfold drainPreB2 at Hpre
   icases Hpre with ⟨Hrn, Hraw, Hrest, Hgv, Hdur, Henter, #Hhard, #Hents, Hrout, #Hce, Hrs, #Hrsr,
     Hmsgs, Hcap, Hown, Hlead, -, %Hpure⟩

@@ -659,6 +659,42 @@ theorem rawNode_vacate_holds : rawNode_vacate.law (GF := GF) := by
   iunfold ApiImpl.nodeVacantAU
   iexact Harm
 
+/-- (antithesis parity B2, raft round 6) **`raftState_durLog.law`**: `durPers`'s pure facts and
+records, the ghost prefix below `base0` empty (`FullOk`). -/
+theorem raftState_durLog_holds : raftState_durLog.law (GF := GF) := by
+  intro γ id S hb
+  suffices Hq : raftState (GF := GF) γ id S ⊢
+      ⌜(∀ (k : Nat) (e : EntryM), S.ents[k]? = some e → uint.Z e.Index' = (k : Int) + 1) ∧
+        ∀ e ∈ S.ents, uint.Z e.Term' ≤ uint.Z S.term⌝ ∗ logRecs γ.raftNames base0 S.ents by
+    iintro H
+    icases (entails_wand (persistent_entails_right Hq)) $$ H with ⟨⟨%A, #B⟩, H⟩
+    iframe H B
+    ipureintro; exact A
+  refine (raftState_open γ id S).1.trans ?_
+  rw [← hb]
+  iintro ⟨H, -, -⟩
+  iunfold ownDurGhost at H
+  icases H with ⟨%E, -, #Hp, -, -⟩
+  iunfold durPers at Hp
+  icases Hp with ⟨%kd, %fp, %Hpure, #Hrecs, -⟩
+  obtain ⟨-, -, -, -, Hfull, Hwf, Hterm, -, -⟩ := Hpure
+  have hfp : fp = [] := by
+    have h := Hfull.1
+    rw [hb, base0_index] at h
+    exact List.eq_nil_of_length_eq_zero (by omega)
+  subst hfp
+  isplitr
+  · ipureintro
+    have hidx : ∀ (k : Nat) (e : EntryM), S.ents[k]? = some e → uint.Z e.Index' = (k : Int) + 1 := by
+      intro k e he; have := Hwf k e he; rw [hb, base0_index] at this; push_cast at this; omega
+    refine ⟨hidx, fun e he => ?_⟩
+    obtain ⟨k, hk, hke⟩ := List.getElem_of_mem he
+    have hk' : S.ents[k]? = some e := by rw [List.getElem?_eq_getElem hk, hke]
+    have h := Hterm e.Index' e.Term'
+    rw [List.nil_append] at h
+    exact h (plogTermAt_lookup base0 S.ents e.Index' k e hk' (by rw [hidx k e hk', base0_index]; push_cast; omega))
+  · iexact Hrecs
+
 end specs
 
 end EtcdGrove

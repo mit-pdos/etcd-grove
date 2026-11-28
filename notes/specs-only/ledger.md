@@ -9394,6 +9394,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (F4 approved; `NodeView.boot` reset and the
   `LogTermsLe r0.p` premise approved; the lemma form preferred). No axiom, no top-level premise.
 
+## 2026-11-28: B2 harness round 27, `downInvB2`'s thread token, `antClusterB2`'s `DrainB2` (antithesis parity B2, #33)
+
+- **Spec.** `downInvB2` and `antClusterB2` (`HarnessDur.lean`), hence `Cluster.restart.spec`, `Cluster.run.specB2`.
+- **Defect.** (harness r26) `Cluster.restart.spec` was unprovable: `nodesWg` is a `sync.tokJoin` without lending
+  (`L = False`), so `nodesWg.Add(1)` takes the restarter's thread token into the new slot and `go` gives back one,
+  but both the restarter's post and the new goroutine's `Cluster.run.specB2` pre need one. And `Cluster.run.specB2`
+  needs `DrainB2 γ.scope γ.mode`, which `antClusterB2` (only `InScope`) did not give the restarter.
+- **Evidence.** `sync.tokJoin.WaitGroup.wp_Add_of` (pre `threadTok`), `wp_fork_tok_self` (one token, to the forking
+  thread), `wp_Done_of` (post `threadTok`: the slot's).
+- **Change.** `downInvB2`: a down node's deposit is `(∃ v, nodeOwnB2 c γ j ns[j]! v .down) ∗ threadTok` (the dying
+  goroutine deposits its own token before `Done`, which returns the slot's; `Cluster.run.specB2`'s text unchanged).
+  `antClusterB2 += ⌜DrainB2 γ.scope γ.mode⌝` (last conjunct; established at `RunCluster` from `drainB2_of_inScope` at
+  `b2Scope`); `antClusterB2_drainB2` (`HarnessReportB2.lean`) reads it. The specs that take `⌜DrainB2 …⌝` separately keep
+  it (not dropped: their proofs and callers would change, not mechanically). New, cluster-free restatements
+  `Cluster.pick.specB2`, `Cluster.running.specB2` (B1's text over `antClusterB2`, `nodeROB2`).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (token deposit and `DrainB2` in
+  `antClusterB2` approved). No axiom, no top-level premise.
 ## 2026-11-28: B2 Sim round 28, `antSim_bootR_in.stmt` += `a ≤ d.log.length` (antithesis parity B2, #33)
 
 - **Spec.** `antSim_bootR_in.stmt` (`Sim/StmtsB2.lean`).
@@ -9403,6 +9420,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** The premise `a ≤ d.log.length` (raft's `applied ≤ lastIndex` at the restart, which the harness supplies),
   after `LogTermsLe r0.p`; `antSim_bootR_in : antSim_bootR_in.stmt := antSim_bootR_in_len` (`Sim/BootR.lean`).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (decision 1 of Sim round 28).
+## 2026-11-28: B2 harness round 29, `antClusterB2` += `raftStaticB2` (antithesis parity B2, #33)
+
+- **Spec.** `antClusterB2` (`HarnessDur.lean`).
+- **Defect.** `Cluster.run.specB2`'s death path must deposit the killed node's `nodeOwnB2 … .down`, whose `restartRaft`
+  asks for `confAt γ.raft 0 (simple voters0)`, the cluster with its receipts' fit, `¬ clusterNoSnap`, no trace hook, no
+  `MaxData`, the boot log's length and `reCfg = voters0`; the started node's state and `antClusterB2` held none of them
+  (`NewRawNode` consumed `nodeDownRaft`'s).
+- **Evidence.** Harness round 28 (blocker 3): no resource of the started node or the cluster gives them.
+- **Change.** The persistent `raftStaticB2 γ` (those facts) as a conjunct of `antClusterB2`, just before `⌜DrainB2 …⌝`;
+  `antClusterB2_static`. Its introduction (at `RunCluster`) from `nodeDownRaft`'s, which hold them for every node.
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (blocker 3 approved). No axiom, no
+  top-level premise.
 
 ## 2026-11-28: B2 Sim round 28, the unwritten vote at `ready`: `GlobalOkV`, `VotesCur`, `antSim_readyS_in.stmt`, `antSim_enterD_in.stmt` (antithesis parity B2, #33)
 
@@ -9462,3 +9491,30 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`Sim/BootLen.lean`): `simPreD_bootLen`, `simPreD_undoBootLen` (and `antSimD_bootLen`, `antSimD_undoBootLen`).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (task of Sim round 29; the length form
   chosen by the Sim helper as the lead allowed if the prefix is hard).
+## 2026-11-28: B2 harness round 29, `nodeOwnB2HD`'s `down` arm += `nodeFieldsB2` (antithesis parity B2, #33)
+
+- **Spec.** `nodeOwnB2HD` (`HarnessDur.lean`), its `.down` arm.
+- **Defect.** `node.start` writes the bookkeeping fields (`items`, `mhs`, `rhs`, `writes`, `inflight`, `applies`,
+  `applying`, `restoring`, `wip`, `aip`, `confs`, `confBase`; `node.go` 305-311); the started arms own them (`nodeMemB2`),
+  the `down` arm owned none, so `node.start.specB2` was unprovable (B1's `nodeOwn` had `nodeMemB1` at every phase).
+- **Evidence.** Harness round 29, `node.start.wp_proofB2`: no points-to for `n.items` at the `down` phase.
+- **Change.** `nodeFieldsB2 n` (the twelve fields at any values) at the head of the `.down` arm. The death path of
+  `Cluster.run` gets them from `nodeMemB2`, `RunCluster` from the node's allocation.
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28. No axiom, no top-level premise.
+
+## 2026-11-28: B2 raft round 6, `raftState_durLog.law` (antithesis parity B2, #33)
+
+- **Spec.** New raft API law `raftState_durLog.law` (`Proof/go_etcd_io/raft/v3/RawNodeStartApi.lean`), proved by
+  `raftState_durLog_holds` (`RawNodeApiLinked.lean`).
+- **Defect.** The harness's restart (`node.start.specB2`'s restart arm, `Cluster.run`'s death path) holds only
+  `raftState γ id S` (after `rawNode_vacate`) and `StorageHolds`; the durable log's facts it needs (terms at most the
+  term, records, indices) were only laws of a live `rawNode` (`rawNode_logTerms`, `rawNode_logRecs`, `rawNode_wf`).
+- **Evidence.** `durPers` (`Protocol/GhostState.lean`) holds them of `S`: `PlogWf S.base S.ents`, the term bound over
+  `fp ++ S.ents` with `FullOk S.base fp` (`fp = []` at `base0`), `logRecs γ S.base S.ents`.
+- **Change.** At `S.base = base0`: `raftState γ id S -∗ ⌜(∀ k e, S.ents[k]? = some e → uint.Z e.Index' = k + 1) ∧
+  ∀ e ∈ S.ents, uint.Z e.Term' ≤ uint.Z S.term⌝ ∗ logRecs γ.raftNames base0 S.ents ∗ raftState γ id S`. Dropped from
+  the harness's draft, as raft's durable invariants do not give them: `γ.bootLen ≤ S.ents.length` (`durPers` bounds
+  the log from above only; `NewRawNode.restartAtApiSpec` takes `γ.bootLen ≤ σ.last` as a premise), `AllNormal S.ents`
+  (no record states an entry's type), `1 + |S.ents| ≤ 2^61` (derivable by the harness from the returned `logRecs`,
+  as `rawNode_stateNums_b1` does). No change to `StorageHolds`, `memStorRestarted`, `durPers`, `raftState`.
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28; a new raft API law, untrusted.

@@ -142,6 +142,22 @@ abbrev rawNode_vacate.law : Prop :=
     ⊢ notCrashed -∗ rawNode (GF := GF) γ.raftNames md rn id rs r qs ip -∗
       genView γ.raftNames id x 1 g ={E}=∗ notCrashed ∗ nodeVacantA γ id x
 
+/-- (antithesis parity B2, raft round 6; the Antithesis lead's decision 2026-11-28) **The durable
+log's facts** a client restarting from its durable state alone reads (the harness's restart, after
+`rawNode_vacate`, holds only `raftState`): at the base `base0`, the entries at their indices from
+`1`, their terms at most the durable term, and their records (`logRecs`): `durPers`'s `PlogWf`, its
+term bound over the full log (empty below `base0`, `FullOk`) and its `logRecs`. Not here, as raft's
+durable invariants do not give them: the bootstrap log a prefix (`durPers` has no lower bound on the
+log: the restart takes `γ.bootLen ≤ σ.last` as a premise), every entry normal (raft records no
+entry type), the length's bound (the harness derives it from these records' receipts, as
+`rawNode_stateNums_b1`). -/
+abbrev raftState_durLog.law : Prop :=
+  ∀ (γ : Cluster) (id : w64) (S : RaftState), S.base = base0 →
+  ⊢ raftState (GF := GF) γ id S -∗
+    ⌜(∀ (k : Nat) (e : EntryM), S.ents[k]? = some e → uint.Z e.Index' = (k : Int) + 1) ∧
+      ∀ e ∈ S.ents, uint.Z e.Term' ≤ uint.Z S.term⌝ ∗
+    logRecs γ.raftNames base0 S.ents ∗ raftState γ id S
+
 end start_api
 
 end EtcdGrove

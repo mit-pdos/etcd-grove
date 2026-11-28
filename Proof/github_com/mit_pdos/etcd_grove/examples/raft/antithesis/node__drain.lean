@@ -1005,7 +1005,7 @@ theorem node.drain.wp_proofB2
   ihave #Hc' := Hc
   iunfold antClusterB2 at Hc'
   icases Hc' with ⟨%cfg, %r, %ns, %stop, -, -, %Hmode, -, -, #Hro, -, -, -, -, -, -, %Hfits, -, -, -,
-    %Hγ⟩
+    %Hγ, -⟩
   iunfold clusterRO at Hro
   icases Hro with ⟨%nsl, %ivl, #Hns, #Hnsl, %HN, #Hmd, #Hiv, #Hivs⟩
   ihave Hmd' := Hmd

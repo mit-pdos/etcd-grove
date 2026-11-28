@@ -414,6 +414,16 @@ def restartRaft (γ : AntNamesB2) (j : Fin γ.R.N) (dk : AntSim.DurW) : IProp GF
       γ.raft.raftNames.maxData = none ∧ γ.raft.raftNames.reBoot = AntSim.bootLog γ.R ∧
       (↑(raftN γ.raft.raftNames) : CoPset) ⊆ ⊤ \ ↑antN⌝)
 
+/-- (#33 parity B2, harness round 29, lead-approved) **The bookkeeping fields of a node not running**
+(`nodeOwnB2HD`'s `down` arm), at any values: `start` sets them (`node.go`'s `start`, 308-311), as
+`nodeMemB2` keeps them for a started node. -/
+def nodeFieldsB2 (n : Loc) : IProp GF :=
+  iprop(∃ (items : w64) (mhs rhs wip aip : Loc) (wsl asl csl : GoSlice) (infl appl : Bool) (rest cb : w64),
+    n.[H.node, go!"items"] ↦ items ∗ n.[H.node, go!"mhs"] ↦ mhs ∗ n.[H.node, go!"rhs"] ↦ rhs ∗
+    n.[H.node, go!"writes"] ↦ wsl ∗ n.[H.node, go!"inflight"] ↦ infl ∗ n.[H.node, go!"wip"] ↦ wip ∗
+    n.[H.node, go!"applies"] ↦ asl ∗ n.[H.node, go!"applying"] ↦ appl ∗ n.[H.node, go!"aip"] ↦ aip ∗
+    n.[H.node, go!"restoring"] ↦ rest ∗ n.[H.node, go!"confs"] ↦ csl ∗ n.[H.node, go!"confBase"] ↦ cb)
+
 /-- **The `RawNode`'s record against the view under B2** (`RsView`'s): what it handed out is the
 view's delivered and unreported committed entries, nothing stepped, not following a snapshot, the role
 the last `Ready` reported the view's; with synchronous storage (no queue) its last hard state and
@@ -427,7 +437,7 @@ def RsViewB2 (md : H.Mode) (rs : RNState) (v : AntSim.NodeView) : Prop :=
 /-- **Node `j`'s goroutine's state under B2** at `n`, its view `v`, the phase `ph` (`nodeOwn`'s, see
 the file header): always its fields, its kill fields (never set without restarts), the view fragment,
 its entries normal, its disk at `dk` related to the view (`DiskRel`); then by phase:
-- `down`: a fresh node (B1's: `FreshView`, the empty disk, `nodeDownRaft`), or a killed one (not
+- `down`: its bookkeeping fields (`nodeFieldsB2`) and a fresh node (B1's: `FreshView`, the empty disk, `nodeDownRaft`), or a killed one (not
   running, `restartRaft` at the disk);
 - otherwise the started node: its storage, its `RawNode` (its raft ghost state, B1's `nodeRaft` but
   for the durable ghost, which is at the disk, `D`, and the generation view the queue's enter promises
@@ -448,7 +458,7 @@ def nodeOwnB2HD (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntS
     viewFrag γ.toAntNames j v ∗ diskOwn d dk ∗
     ⌜ViewNormal v ∧ DiskRel v dk ∧ (γ.mode.Restarts' = false → dead = false ∧ fuse = W64 0)⌝ ∗
     match ph with
-    | .down => iprop(
+    | .down => iprop(nodeFieldsB2 n ∗
         (⌜AntSim.FreshView γ.R v ∧ v.byE = go!"boot" ∧ dk = emptyDisk⌝ ∗ nodeDownRaft γ.toAntNames j) ∨
         (⌜v.alive = false⌝ ∗ restartRaft γ j dk))
     | _ => iprop(∃ (si : Loc) (rs : RNState) (qs : List Msg) (ip : Nat) (r : RState) (x : CrashNames)
@@ -502,17 +512,35 @@ abbrev nodeOwnB2 (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : Ant
 
 /-- **The `mu` lock's invariant under B2** (`Cluster.down`, `downInv`'s): which node goroutines have
 stopped dead and not been restarted; each such node's state deposited (`nodeOwnB2 … .down`, killed),
-for the restarter. -/
+for the restarter, with a thread token (the dead goroutine's, deposited before its `nodesWg.Done`, which
+gives it back the token of its `nodesWg` slot): the restarted goroutine's own, since the restarter's
+`Add(1)` deposits the restarter's token in the new slot and `go` gives the restarter a fresh one. -/
 def downInvB2 (c : Loc) (γ : AntNamesB2) (ns : List Loc) : IProp GF :=
   iprop(∃ (dsl : GoSlice) (ds : List Bool), c.[H.Cluster, go!"down"] ↦ dsl ∗ dsl ↦* ds ∗
     ⌜ds.length = γ.R.N ∧ (γ.mode.Restarts' = false → ∀ b ∈ ds, b = false)⌝ ∗
     [∗list] j ∈ List.finRange γ.R.N,
-      if ds[j.val]! then iprop(∃ v : AntSim.NodeView, nodeOwnB2 c γ j ns[j.val]! v .down) else iprop(emp))
+      if ds[j.val]! then iprop((∃ v : AntSim.NodeView, nodeOwnB2 c γ j ns[j.val]! v .down) ∗ threadTok)
+      else iprop(emp))
+
+/-- (#33 parity B2, harness round 29, lead-approved) **raft's static facts a restart needs**
+(`restartRaft`'s, which `nodeDownRaft`'s gave the fresh boot and `NewRawNode` consumed): the
+configuration of no entry the initial voters', the cluster with its receipts' fit, snapshots on, no
+trace hook, no `MaxData`, the boot log's length, the initial voters raft's restart configuration.
+Persistent: kept in `antClusterB2` for `Cluster.run`'s death path. -/
+def raftStaticB2 (γ : AntNamesB2) : IProp GF :=
+  iprop(confAt γ.raft 0 (Membership.simple γ.R.voters0) ∗
+    (∃ Nr : Namespace, isCluster γ.raft Nr ∗ readyFits γ.raft Nr) ∗
+    ⌜¬ clusterNoSnap γ.raft ∧ Cluster.trace γ.raft = none ∧ γ.raft.maxData = none ∧
+      γ.raft.bootLen = (AntSim.bootLog γ.R).length ∧ γ.raft.raftNames.reCfg = γ.R.voters0⌝)
+
+instance raftStaticB2_persistent (γ : AntNamesB2) : Persistent (raftStaticB2 (GF := GF) γ) := by
+  unfold raftStaticB2; infer_instance
 
 /-- **The cluster under B2** (`antCluster`'s, with the `mu` lock's invariant `downInvB2`, the nodes'
-records `nodeROB2`, the invariant `antInvB2`); raft's static facts a `Ready`'s report reads (the boot
+records `nodeROB2`, the invariant `antInvB2`, the drawn mode within B2's drain (`DrainB2`, from
+`drainB2_of_inScope` at `RunCluster`)); raft's static facts a `Ready`'s report reads (the boot
 log, raft's namespace outside the driver's, no trace hook, no `MaxData`: `nodeRaft`'s, which B2's node
-state does not keep). -/
+state does not keep), and those a restart needs (`raftStaticB2`). -/
 def antClusterB2 [AntStor GF] (c : Loc) (γ : AntNamesB2) : IProp GF :=
   iprop(∃ (cfg : H.Config) (r : Loc) (ns : List Loc) (stop : Loc),
     c.[H.Cluster, go!"cfg"] ↦□ cfg ∗ ⌜CfgOk cfg⌝ ∗
@@ -530,7 +558,9 @@ def antClusterB2 [AntStor GF] (c : Loc) (γ : AntNamesB2) : IProp GF :=
       (∀ j : Fin γ.R.N, (γ.raft.raftNames.reAcks !! AntSim.nodeId j).isSome) ∧
       γ.raft.raftNames.reBoot = AntSim.bootLog γ.R ∧
       (↑(raftN γ.raft.raftNames) : CoPset) ⊆ ⊤ \ ↑antN ∧
-      γ.raft.raftNames.reTrace = none ∧ γ.raft.raftNames.maxData = none⌝)
+      γ.raft.raftNames.reTrace = none ∧ γ.raft.raftNames.maxData = none⌝ ∗
+    raftStaticB2 γ ∗
+    ⌜DrainB2 γ.scope γ.mode⌝)
 
 /-- The node goroutines' join's namespace (`nodesWg` under B2: `sync.tokJoin`, its counter backed by
 thread tokens, since the restarter adds without bound). -/

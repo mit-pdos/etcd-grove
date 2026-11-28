@@ -898,7 +898,7 @@ theorem drainAdvanceB2
   iintro ⟨#Hpkg, #Hc, #Hn, %Hb2, Hnp, Hbp, Hrdp, Hsent, Hexit, Hst, HΦ⟩
   ihave #Hc' := Hc
   iunfold antClusterB2 at Hc'
-  icases Hc' with ⟨%cfg, %r, %ns, %stop, -, -, %Hmode, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hγ⟩
+  icases Hc' with ⟨%cfg, %r, %ns, %stop, -, -, %Hmode, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hγ, -⟩
   obtain ⟨hs, hcc, hfw⟩ := rMd_flags_b2 Hmode.2 Hb2
   obtain ⟨hasR, hbtR⟩ := rMd_sync_b2 Hmode.2 has hbt
   have hinm := inMask_b2_run (dec := γ.dec) Hmode.2 Hb2 has hspl
