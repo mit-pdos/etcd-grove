@@ -109,7 +109,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Sink.Close.wp_proof
         closeNewer_newerSnap lat has mv _ bs HcP hc
       wp_auto
       ihave >#Hsl := ownSlice_persist sdsl _ _ $$ Hsl
-      icases hQc _ _ $$ HQc with ⟨⟨%svs, #Hsvs⟩, HQc⟩
+      icases hQc _ _ hb $$ HQc with ⟨⟨%svs, #Hsvs⟩, HQc⟩
       ihave #Hmr := sink_metaRep ver idx term cfgIdx cfg id bs svs $$ Hsvs
       ihave Hmem : snapsMemAt s ⟨nid, some (sinkSMeta ver idx term cfgIdx id svs, bs)⟩ true
           (sinkMeta ver idx term cfgIdx cfg id bs) sdsl $$ [Hhas Hsmeta Hsdata Hnid]

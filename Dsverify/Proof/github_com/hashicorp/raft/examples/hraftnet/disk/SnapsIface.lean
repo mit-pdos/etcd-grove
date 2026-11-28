@@ -13,6 +13,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.disk.Sin
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.disk.Sink__Close
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.disk.Sink__Cancel
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.disk.Sink__ID
+public import Dsverify.Proof.github_com.hashicorp.raft.core.Defs
 
 @[expose] public section
 
@@ -55,7 +56,7 @@ theorem snaps_sink_isSink
     (wp_ID : github_com.hashicorp.raft.examples.hraftnet.disk.Sink.ID.spec (GF := GF) (hG := hG))
     (k s : Loc) (g : SnapGen) (Qc : SnapshotMeta → List w8 → IProp GF) (Wf : IProp GF) (id : GoString)
     (ver idx term cfgIdx : w64) (cfg : Configuration) (Qx R : List w8 → IProp GF)
-    (hQc : ∀ m b, Qc m b ⊢ (∃ svs : List Server, m.Configuration'.Servers' ↦*□ svs) ∗ Qc m b) :
+    (hQc : ∀ m b, b.length < 2 ^ 63 → Qc m b ⊢ (∃ svs : List Server, m.Configuration'.Servers' ↦*□ svs) ∗ Qc m b) :
     sinkCore k s g Qc Wf id ver idx term cfgIdx cfg ⊢
       isSink ⟨go.GoType.PointerType Sink.ty, #k⟩ id
         (sinkOwn k iprop(∀ bs : List w8, ⌜bs.length < 2 ^ 63⌝ -∗
@@ -123,7 +124,7 @@ theorem snaps_isSnapStore
     (wp_Cancel : github_com.hashicorp.raft.examples.hraftnet.disk.Sink.Cancel.spec (GF := GF) (hG := hG))
     (wp_ID : github_com.hashicorp.raft.examples.hraftnet.disk.Sink.ID.spec (GF := GF) (hG := hG))
     (g : SnapGen) (s : Loc) (Qc : SnapshotMeta → List w8 → IProp GF) (Wf : IProp GF) (eof : GoInterface)
-    (hQc : ∀ m b, Qc m b ⊢ (∃ svs : List Server, m.Configuration'.Servers' ↦*□ svs) ∗ Qc m b) :
+    (hQc : ∀ m b, b.length < 2 ^ 63 → Qc m b ⊢ (∃ svs : List Server, m.Configuration'.Servers' ↦*□ svs) ∗ Qc m b) :
     isSnaps (GF := GF) g s Qc Wf ∗ globalAddr io.EOF ↦□ eof ⊢
       isSnapStore ⟨go.GoType.PointerType Snaps.ty, #s⟩ (snapsOwn g) eof Qc := by
   iintro ⟨#Hsn, #Heof⟩
@@ -178,6 +179,18 @@ theorem snaps_isSnapStore
     imodintro
     iintro %v Hv
     iapply Hk $$ Hv Htok
+
+section raftWin
+variable [raft_sem : github_com.hashicorp.raft.Assumptions]
+
+/-- **Raft's close obligation `snapWin` shows the configuration's servers** (`latestOk`'s `cfgVal`) for bytes of a
+Go slice's length: `snaps_isSnapStore`'s `hQc` at `snapWin γ rc i`. -/
+theorem snapWin_hQc (γ : gprot.GNames) (rc : RCtx GF) (i : SID) (m : SnapshotMeta) (b : List w8)
+    (hb : b.length < 2 ^ 63) :
+    snapWin γ rc i m b ⊢ (∃ svs : List Server, m.Configuration'.Servers' ↦*□ svs) ∗ snapWin γ rc i m b :=
+  snapWin_servers γ rc i m b hb
+
+end raftWin
 
 end sec
 

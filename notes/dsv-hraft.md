@@ -1044,7 +1044,7 @@ upstream v1.8.0`, the S-stage kit changes above):
   log store ends below it, as `installSnapshot` does (`issues/hraft-restart-empty-log-config-rollback`).
 - **The crash kit** (R0, above): `disk`, `rserver.ServerR` (marker `dir/n0` written last, ack after persisting n0,
   `Fresh` stores on a first start, `RestoreCommittedLogs` drawn per start, restart over `Open`), `cmd/rserver1..6`.
-- **R6's reorder** (pending its landing): `ServerR` creates the transport, the rpc server and registers the receiver
+- **R6's reorder** (`3aad4b7b9e`): `ServerR` creates the transport, the rpc server and registers the receiver
   after `readN0`/the n0 wait (both paths), not before: the proof names the drawn protocol at `rpctransport.New`
   (no behavior change: nothing is served before `Accept`).
 
@@ -1054,3 +1054,14 @@ Close's crash law (sw), the kit's Link with the disk and the bodied `durable` co
 `cmd/rserver*` boots (kitgo), the thread-bounded crash bridge `Net.robust_of_netFsBootT` and `hraft_robust_of`
 (r7). Left: R6 (`rserver.ServerR`, its per-generation crash cell, `rsrvPc_first`/`rsrvPc_crashBoot`), then
 `hraft_robust` itself. State: `/shared/tmp/ps2/hraft/robust/HANDOFF.md`.
+
+## hraft_robust: proved (R6, R7; 2026-11-28)
+`theorem hraft_robust : hraft_robust.spec` (`Dsverify/Proof/.../hraftnet/TopLevelRobustness.lean`): `hraft_robust_of` at the
+restartable server's precondition `rserver.rsrvPc`, its first generation `rsrvPc_first` and every generation's
+`rsrvPc_crashBoot1..6` (`rserver/BootLinked.lean`). The server (`rserver/`): `ServerR`, `readN0`, `awaitConfDurable`, the
+per-generation invariant `rgInv` (phases from the unmarked first start to the armed raft, credits banked, the stores booted by
+the caller), the crash wand `rg_crash` (`diskCrash_nv`, `snapsCrash_nv`, durable's crash of `dir/n0`, `raft_crash*`,
+`dead_fire`, `dead_snapfire`, `dead_discard_empty`, `dead_compact_lo`, `dead_voteCandV`, `dead_vacant`) and the heap-free crash
+state `deadCoreH` kept between generations. Raft side for it: the exact-`FirstIndex` flag `RCtx.fx` (every stored key ≥ lo,
+`DurNames.lo`), the delete ranges in `logWin`, `snapWin`'s pending-close record. `#print axioms hraft_robust`: `propext`,
+`Classical.choice`, `Quot.sound`, `net.http.wp_initialize'`, `net.rpc.wp_initialize'` (as `hraft_nocrash_robust`).
