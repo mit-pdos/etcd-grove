@@ -336,7 +336,7 @@ the statement's Go context `lctx` (`CrashBootWpT`'s `L` has it). -/
 def rsrvPc [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] (K : HK GF) (j : Nat) (L : GooseLocalGS GF) :
     IProp GF :=
   letI : HeapGS .hasLC GF := ⟨G, { L with goose_go_local_context := lctx }⟩
-  rsrvGen K j
+  iprop(ownGoState ∅ ∗ rsrvGen K j)
 
 end pc
 
