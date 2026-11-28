@@ -270,7 +270,7 @@ theorem readyOk_plain (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     msub := hmsub
     mnew := fun f hf hn => .inl (hmnew f hf hn)
     vsub := hvsub
-    vnew := fun y hy hn => ⟨(hvnew y hy hn).1, hx.hrf.2.2.2.2.2 (hvnew y hy hn).2⟩
+    vnew := fun y hy hn => ⟨(hvnew y hy hn).1, (hvnew y hy hn).2, hx.hrf.2.2.2.2.2 (hvnew y hy hn).2⟩
     vin := hvin
     lsub := fun l hl => hl
     lnew := fun l hl hn => absurd hl hn

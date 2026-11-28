@@ -37,7 +37,9 @@ theorem antSim_recvXD_in (msk : SimMask) (_hmsk : msk ≤ mskB2) :
       InMask msk R net xnet → R.drv.batch = false →
       SimPreD R dec S V net xnet evs G → x ∈ xnet → x.dst = nodeId n → (V n).xcause = some x →
       SimStepD R dec evs G (evRecvX (nodeId n) x) (setV V n { V n with told := true }) net xnet := by
-  intro R dec S V net xnet evs G n x _ hbat ⟨hp, hs, hl, hgo⟩ _ hdst hxc
+  intro R dec S V net xnet evs G n x _ hbat hpre _ hdst hxc
+  refine simStepD_adapt hpre (diskVote_setV rfl rfl) fun hpreG => ?_
+  obtain ⟨hp, hs, hl, hgo⟩ := hpreG
   obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gcD hbat hs hl hgo
   obtain ⟨hsh, hb, hn, hxn, hno⟩ := hs1
   have hc : S1.cfg = R.cfg := hsh.1
@@ -63,7 +65,7 @@ theorem antSim_recvXD_in (msk : SimMask) (_hmsk : msk ≤ mskB2) :
       rw [show (recvS S1 n.val (xmsgOf x)).pending[k.val]! = S1.pending[k.val]! from
         get!_set_ne _ _ hne]
       exact d15 ht
-  have hgo2 : GlobalOk R (recvS S1 n.val (xmsgOf x)) net G := hgo1
+  have hgo2 : GlobalOk R (recvS S1 n.val (xmsgOf x)) net _ := hgo1
   exact ⟨_, Prefix.snoc hp hgc hstep (violated_nil hb.1.1 hl hgo2), hrel, hgo2⟩
 
 end carryd

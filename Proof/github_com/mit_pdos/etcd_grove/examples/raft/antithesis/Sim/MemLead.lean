@@ -241,7 +241,7 @@ theorem win_effTerm (hs : AntSimD R dec S V net xnet) (hx : LdCtx R.syncOff dec 
   obtain ⟨j, hjl, hjn⟩ := hj
   have hjQ := (hl j hjl).2
   have hC := (hs.2.2.2.2 n).2.2.2.2.2.2.2.2.2.1
-  have hG := hs.2.1.2.2.2.2.2.2
+  have hG := hs.2.1.2.2.2.2.2.2.1
   have hd1 := hx.d1
   rcases elem_of_granted_recordVote _ _ _ _ hjQ with h | ⟨hjs, hb⟩
   · have hv := (elem_of_granted _ _).mp h

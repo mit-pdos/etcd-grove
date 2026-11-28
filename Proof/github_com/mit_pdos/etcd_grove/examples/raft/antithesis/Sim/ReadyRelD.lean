@@ -187,12 +187,13 @@ theorem net_le_effTerm {S : State} {V : Fin R.N → NodeView} {net : List Msg}
 /-- **C3 at the new state, B2.** -/
 theorem rd_binding (hs : AntSimD R dec S V net xnet)
     (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r)
-    (hd : ReadyOkD S n M p tl) (ha : R.md.async = false) (hbat : R.drv.batch = false) :
+    (hd : ReadyOkD S n M p tl) (ha : R.md.async = false) (hbat : R.drv.batch = false)
+    (hkv : t1 = S.currentTerm[n.val]! → S.vote n.val ≠ [] → nameOf w.ps.vote = S.vote n.val) :
     BindingOkD R dec (S₂) := by
   have hsh := hs.1
   obtain ⟨-, sh1, -, -, sh4, sh5, -, -, -, -, sh10, -⟩ := hs.1
   obtain ⟨⟨hb1, hb2, hb3, hb4, hb5, hb6, hb7, hb8, hb9, hb10, hb11, hb12, hb13, hb14, hb15, hb16,
-    hb17, hb18⟩, u1, u2, u3, ⟨r1, r2, r3⟩⟩ := hs.2.1
+    hb17, hb18⟩, u1, u2, u3, ⟨r1, r2, r3, r4⟩⟩ := hs.2.1
   have hv := rd_vote hsh hb11 hb13 hok
   have hge := rd_ct_ge hsh hok
   have hllm := rr_ll hok
@@ -205,7 +206,7 @@ theorem rd_binding (hs : AntSimD R dec S V net xnet)
     fun k a ha hty hsrc => ?_, fun k => ?_, fun j => ?_, ⟨fun T hT => ?_, fun k hk => ?_⟩, hok.lconf,
     hok.tlSort, ⟨fun k => Int.le_trans (hb18.1 k) (hge k), fun f hf hty => ?_⟩⟩,
     fun T hT => ?_, fun j => ?_, fun j u hj hm => ?_, fun j u hj hm => ?_, fun y hy i hci hne => ?_,
-    fun f hf hty i hd' hne => ?_⟩
+    fun f hf hty i hd' hne => ?_, fun j y hy hyv => ?_⟩
   · -- commits within chain
     by_cases hk : k = n
     · rw [hk, rr_cm_n sh5, rr_log_n sh4]; exact hok.chainC
@@ -429,7 +430,8 @@ theorem rd_binding (hs : AntSimD R dec S V net xnet)
       have hrev : revLog (S₂) n.val p = S.log[n.val]! := by unfold revLog; rw [rr_log_n sh4]; exact plog
       have hvo : (S₂).voteOf p.voteTerm p.voteFor p.term = S.vote n.val := by rw [pvt, pvf, pt]; rfl
       refine ⟨by rw [rr_ct_n sh1, pt]; exact hok.tge, ?_, fun l hlg => ?_, by rw [hd.pconf]; exact hmono _ (u2 n),
-        fun l hl hsv => ?_, fun hv0 => ?_, fun y hy => ?_, fun f hf => ?_, by rw [rr_log_n sh4]; exact pkeep⟩
+        fun l hl hsv => ?_, fun hv0 => ?_, fun y hy => ?_, fun f hf => ?_, by rw [rr_log_n sh4]; exact pkeep,
+        fun y hy hyp hyv => ?_⟩
       · rcases hb4 n with h | ⟨q, hq, h1, h2⟩
         · exact .inl (by rw [pc]; exact h)
         · obtain ⟨q', hq', e1, e2⟩ := hok.tlDom q hq
@@ -467,11 +469,14 @@ theorem rd_binding (hs : AntSimD R dec S V net xnet)
         · obtain ⟨a, b⟩ := hok.mvote f h1 h2 hvt
           exact ⟨a, .inr ⟨hvt, by rw [pt]; exact b⟩⟩
         · exact ⟨hs', .inl hat⟩
+      · have hyS : y ∈ S.votes := Classical.byContradiction fun h => hyp ((hok.pvotes y).mpr ⟨hy, h⟩)
+        rw [hvo, pt]; exact r4 n y hyS hyv
     · rw [rd_undo_o hk] at hj
       obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := r1 j u hj hm
       have hrev : revLog (S₂) j.val u = revLog S j.val u := by unfold revLog; rw [rr_log_o hk]
       refine ⟨by rw [rr_ct_o hk]; exact a0, ?_, fun l hlg => ?_, hmono _ a3, fun l hl hsv => ?_,
-        fun hv0 => ⟨hok.vsub _ (a5 hv0).1, (a5 hv0).2⟩, a6, a7.1, by rw [rr_log_o hk]; exact a7.2⟩
+        fun hv0 => ⟨hok.vsub _ (a5 hv0).1, (a5 hv0).2⟩, a6, a7.1, by rw [rr_log_o hk]; exact a7.2.1,
+        fun y hy hyu hyv => ?_⟩
       · rcases a1 with h | ⟨q, hq, h1, h2⟩
         · exact .inl h
         · obtain ⟨q', hq', e1, e2⟩ := hok.tlDom q hq
@@ -497,6 +502,11 @@ theorem rd_binding (hs : AntSimD R dec S V net xnet)
         · exact a4 l hlm hsv
         · obtain ⟨rfl, -⟩ := hok.lnew l hl hlm
           exact absurd (name_inj hsv) (fun e => hk e.symm)
+      · change y ∈ Vs at hy
+        by_cases hyo : y ∈ S.votes
+        · exact a7.2.2 y hyo hyu hyv
+        · obtain ⟨rfl, -⟩ := hok.vnew y hy hyo
+          exact absurd (name_inj hyv) (fun e => hk e.symm)
   · -- UndoRevD, the votes for other nodes
     change y ∈ Vs at hy
     by_cases hyo : y ∈ S.votes
@@ -512,6 +522,27 @@ theorem rd_binding (hs : AntSimD R dec S V net xnet)
     · rcases hok.mnew f hf hm with ⟨hvt, -⟩ | ⟨hat, -⟩
       · rw [hvt] at hty; exact absurd hty (by decide)
       · rw [hat] at hty; exact absurd hty (by decide)
+  · -- VotesCur: a new vote is the node's at its new term, its new vote; an old one of the node at
+    -- the new term was at its old term, its vote then, which the new vote keeps (`hkv`)
+    change y ∈ Vs at hy
+    by_cases hk : j = n
+    · subst hk
+      rw [rr_ct_n sh1, hv.1]
+      by_cases hyo : y ∈ S.votes
+      · obtain ⟨c1, c2⟩ := r4 j y hyo hyv
+        have hge' := hok.tge
+        refine ⟨Int.le_trans c1 hge', fun he => ?_⟩
+        have e1 : y.term = S.currentTerm[j.val]! := by omega
+        obtain ⟨c3, c4⟩ := c2 e1
+        have hn := hkv (by omega) c3
+        exact ⟨by rw [hn]; exact c3, by rw [hn]; exact c4⟩
+      · obtain ⟨rfl, hv0, -⟩ := hok.vnew y hy hyo
+        exact ⟨Int.le_refl _, fun _ => ⟨fun h => hv0 (nameOf_inj (h.trans (by unfold nameOf; simp))), rfl⟩⟩
+    · rw [rr_ct_o hk, hv.2.2.1 j hk]
+      by_cases hyo : y ∈ S.votes
+      · exact r4 j y hyo hyv
+      · obtain ⟨rfl, -⟩ := hok.vnew y hy hyo
+        exact absurd (name_inj hyv) (fun e => hk e.symm)
 
 /-- **C4 at the new state, B2.** -/
 theorem rd_net (hs : AntSimD R dec S V net xnet)
@@ -663,7 +694,7 @@ theorem rd_global (hsh : Shape R S) (hgo : GlobalOk R S net G)
   · change y ∈ Vs at hy
     by_cases hm : y ∈ S.votes
     · exact g2 y hm
-    · obtain ⟨rfl, hg⟩ := hok.vnew y hy hm
+    · obtain ⟨rfl, -, hg⟩ := hok.vnew y hy hm
       exact ⟨nodeId n, w.ps.term, w.ps.vote, hg, rfl, hok.hterm, rfl⟩
   · by_cases hk : k = n
     · rw [hk, rr_log_n sh4]; exact ⟨w.ps.log, hok.logG, hok.hlog⟩
@@ -706,12 +737,13 @@ theorem ready_relD {R : RunCfg} {dec : CCDec} {xnet : List XMsg} {S : State} {V 
     (hs : AntSimD R dec S V net xnet) (hgo : GlobalOk R S net G) (hl : RaftLaws G)
     (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r)
     (hd : ReadyOkD S n M p tl) (ha : R.md.async = false) (hbat : R.drv.batch = false)
+    (hkv : t1 = S.currentTerm[n.val]! → S.vote n.val ≠ [] → nameOf w.ps.vote = S.vote n.val)
     (hw : NodeOkD R dec (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) net n w) :
     AntSimD R dec (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) (setV V n w) net xnet ∧
       GlobalOk R (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) net G ∧
       violated (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) = [] := by
   have hg := rd_global hs.1 hgo hok
-  refine ⟨⟨rd_shape hs.1 hok, rd_binding hs hok hd ha hbat, rd_net hs hok hd ha, fun x hx => ?_, fun k => ?_⟩, hg,
+  refine ⟨⟨rd_shape hs.1 hok, rd_binding hs hok hd ha hbat hkv, rd_net hs hok hd ha, fun x hx => ?_, fun k => ?_⟩, hg,
     violated_nil hok.hviol hl hg⟩
   · obtain ⟨i, h2⟩ := hs.2.2.2.1 x hx
     exact ⟨i, Int.le_trans h2 (rd_eff hs.1 hok i)⟩
@@ -811,9 +843,10 @@ theorem readyD_finish {R : RunCfg} {dec : CCDec} {xnet : List XMsg} {S S1 : Stat
       .ok (some (rdS (odS S1 n.val t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi) r)))
     (hok : ReadyOk R dec S1 V net G n w t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi r)
     (hd : ReadyOkD S1 n M p tl) (ha : R.md.async = false) (hbat : R.drv.batch = false)
+    (hkv : t1 = S1.currentTerm[n.val]! → S1.vote n.val ≠ [] → nameOf w.ps.vote = S1.vote n.val)
     (hw : NodeOkD R dec (readyS S1 n.val t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi r) net n w) :
-    SimStepD R dec evs G (evReady (nodeId n) b rr t v c es) (setV V n w) net xnet := by
-  obtain ⟨h1, h2, h3⟩ := ready_relD hs1 hgo1 hl hok hd ha hbat hw
+    SimStepG R dec evs G (evReady (nodeId n) b rr t v c es) (setV V n w) net xnet := by
+  obtain ⟨h1, h2, h3⟩ := ready_relD hs1 hgo1 hl hok hd ha hbat hkv hw
   exact ⟨_, Prefix.snoc hp hgc (ready_step hs1.1.1 h) h3, h1, h2⟩
 
 end readyRelD

@@ -32,9 +32,9 @@ set_option maxHeartbeats 4000000 in
 theorem writeP_step {msk : SimMask} (_hmsk : msk ≤ mskB2) {R : RunCfg} {dec : CCDec} {S : State}
     {V : Fin R.N → NodeView} {net : List Msg} {xnet : List XMsg} {evs : List Event} {G : RaftFacts}
     {n : Fin R.N} {m : MemRec} {rest : List MemRec}
-    (hpre : SimPreD R dec S V net xnet evs G) (hbat : R.drv.batch = false) (ha : R.md.async = false)
+    (hpre : SimPreG R dec S V net xnet evs G) (hbat : R.drv.batch = false) (ha : R.md.async = false)
     (hpar : R.drv.parallel = true) (hm : (V n).mems = m :: rest) :
-    SimStepD R dec evs G (evWrite (nodeId n) m.term m.vote m.commit m.ents m.snap)
+    SimStepG R dec evs G (evWrite (nodeId n) m.term m.vote m.commit m.ents m.snap)
       (setV V n { V n with dur := (V n).dur.write m, undo := some (V n).dur, made := false,
                            mems := rest, jobs := markHead (V n).jobs }) net xnet := by
   obtain ⟨hp, hs0, hl, hgo0⟩ := hpre
@@ -52,7 +52,7 @@ theorem writeP_step {msk : SimMask} (_hmsk : msk ≤ mskB2) {R : RunCfg} {dec : 
       (∀ q ∈ (V n).qs, QsAckW n (V n) q →
         AckIn (wrS S1 n.val L1 c cf M p ch tl []) (nameOf (nodeId n)) (nameOf (nodeId n))
           (uint.Z (V n).ps.term) (uint.Z q.index)) →
-      SimStepD R dec evs G (evWrite (nodeId n) m.term m.vote m.commit m.ents m.snap)
+      SimStepG R dec evs G (evWrite (nodeId n) m.term m.vote m.commit m.ents m.snap)
         (setV V n { V n with dur := (V n).dur.write m, undo := some (V n).dur, made := false,
                              mems := [], jobs := markHead (V n).jobs }) net xnet := by
     intro L1 c cf M p ch tl hstep hok hL1 hc hcf hQ
@@ -98,7 +98,11 @@ theorem writeP_step {msk : SimMask} (_hmsk : msk ≤ mskB2) {R : RunCfg} {dec : 
 write is announced, the disk its result, the disk before it the undo record. -/
 theorem antSim_writeP_in : antSim_writeP_in.stmt := by
   intro msk hmsk R dec S V net xnet evs G n m rest hpre hbat ha hpar hm
-  exact writeP_step hmsk hpre hbat ha hpar hm
+  obtain ⟨-, hx⟩ := wrCtx_of (hpre.2.1.2.2.2.2 n) ha hbat hm
+  have hw : (V n).dur.write m = durOf (V n).r := hx.hw
+  refine simStepD_adapt hpre (diskVote_setV ?_ ?_) (fun h => writeP_step hmsk h hbat ha hpar hm)
+  · show ((V n).dur.write m).term = _; rw [hw, hx.hdt]; rfl
+  · show ((V n).dur.write m).vote = _; rw [hw, hx.hdv]; rfl
 
 end writeP3
 

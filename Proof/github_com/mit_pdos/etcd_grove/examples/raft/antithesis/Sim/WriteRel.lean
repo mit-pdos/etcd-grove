@@ -167,7 +167,7 @@ theorem wr_binding (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c
     BindingOkD R dec (S₂) := by
   have hsh := hs.1
   obtain ⟨⟨hb1, hb2, hb3, hb4, hb5, hb6, hb7, hb8, hb9, hb10, hb11, hb12, hb13, hb14, hb15, hb16,
-    hb17, hb18⟩, u1, u2, u3, ⟨r1, r2, r3⟩⟩ := hs.2.1
+    hb17, hb18⟩, u1, u2, u3, ⟨r1, r2, r3, r4⟩⟩ := hs.2.1
   have hcm0 : 0 ≤ S.commitIndex[n.val]! := by
     rw [(hs.2.2.2.2 n).1.2.2.2]; exact uint_Z_nonneg _
   have hl := hok.hchain.length_le
@@ -176,7 +176,7 @@ theorem wr_binding (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c
     hb8, fun f hf hty => ?_, hb10, hb11, fun k a ha ht hsrc => ?_, hb13, fun j => ?_, ⟨fun T' hT' => ?_,
     fun k hk => ?_⟩, hb16, hok.tlSort, ⟨hb18.1, fun f hf hty => ?_⟩⟩, fun T' hT' => ?_, fun j => ?_,
     fun j u hj hm => ?_, fun j u hj hm => ?_,
-    fun y hy i hci hne => Int.le_trans (r2 y hy i hci hne) (wr_eff hsh hok i), fun f hf hty i hd hne => ?_⟩
+    fun y hy i hci hne => Int.le_trans (r2 y hy i hci hne) (wr_eff hsh hok i), fun f hf hty i hd hne => ?_, r4⟩
   · -- commits within chain
     by_cases hk : k = n
     · rw [hk, wr_cm_n hsh, wr_log_n hsh]; exact hok.chainC
@@ -323,7 +323,7 @@ theorem wr_binding (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c
         rw [pvt, pvf, pt]; rfl
       refine ⟨by rw [pt]; exact Int.le_refl _, htl _ _ (by rw [pc, pt]; exact hb4 n), fun l hl => ?_, ?_,
         fun l hl hsv => ?_, fun hv => ?_, fun y hy => absurd hy (hok.pvotes y), fun f hf => ?_,
-        by rw [wr_log_n hsh]; exact pkeep⟩
+        by rw [wr_log_n hsh]; exact pkeep, fun r hr _ hv => ?_⟩
       · rw [hrev, hok.pconf]; rw [hok.pconf] at hl; exact hb5 n l hl
       · rw [hok.pconf]; exact (u2 n).imp id (Or.imp id (hmono _))
       · rw [pt]; rcases hb8 n l hl hsv with h | ⟨h, -⟩ <;> omega
@@ -332,11 +332,12 @@ theorem wr_binding (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c
       · obtain ⟨hfM, hfS⟩ := (hok.pmsgs f).mp hf
         obtain ⟨ht, hs', -⟩ := hok.mnew f hfM hfS
         exact ⟨hs', .inl ht⟩
+      · rw [hvo, pt]; exact r4 n r hr hv
     · rw [wr_undo_o hk] at hj
       obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := r1 j u hj hm
       have hrev : revLog (S₂) j.val u = revLog S j.val u := by unfold revLog; rw [wr_log_o hk]
       refine ⟨a0, htl _ _ a1, fun l hl => by rw [hrev]; exact a2 l hl,
-        a3.imp id (Or.imp id (hmono _)), a4, a5, a6, a7.1, by rw [wr_log_o hk]; exact a7.2⟩
+        a3.imp id (Or.imp id (hmono _)), a4, a5, a6, a7.1, by rw [wr_log_o hk]; exact a7.2.1, a7.2.2⟩
   · -- UndoRevD, the grants: no new grant
     change f ∈ M at hf
     by_cases hn : f ∈ S.msgs

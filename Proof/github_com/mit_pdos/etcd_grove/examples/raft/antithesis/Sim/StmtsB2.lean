@@ -338,7 +338,8 @@ under a term at most its own; its confirmation a prefix of its term's leader log
 and either empty, at a term `ledLog` has, or at a term every node's `EffTerm` has passed; `j`'s leader
 records at most its term; its vote recorded outside the write's votes; the write's votes `j`'s, its facts
 `j`'s acknowledgements or `j`'s vote requests above its term (`OnDisk`'s `pre`, B 349-359: `elect` at
-`T0 + 1`), its kept prefix within the log (`Boot`'s `SubSeq`, B 171). With `BindingOkM` and `UndoBindOk`'s other conjuncts they give `BindingOkM` of the reverted
+`T0 + 1`), its kept prefix within the log (`Boot`'s `SubSeq`, B 171), and `j`'s other recorded votes at
+most its term, at its term its vote (what the revert's `VotesCur` reads; #33 parity B2, Sim round 28). With `BindingOkM` and `UndoBindOk`'s other conjuncts they give `BindingOkM` of the reverted
 state (`bindingOkM_revert`). -/
 def UndoRevOk (N : Nat) (S : AntCheck.State) (j : Fin N) (u : AntCheck.Pre) : Prop :=
   u.term ≤ S.currentTerm[j.val]! ∧
@@ -357,17 +358,29 @@ def UndoRevOk (N : Nat) (S : AntCheck.State) (j : Fin N) (u : AntCheck.Pre) : Pr
   (∀ r ∈ u.votes, r.voter = nameOf (nodeId j)) ∧
   (∀ f ∈ u.msgs, f.src = nameOf (nodeId j) ∧
     (f.type = go!"ack" ∨ (f.type = go!"vote" ∧ u.term < f.term))) ∧
-  u.keep ≤ ((S.log[j.val]!).length : Int)
+  u.keep ≤ ((S.log[j.val]!).length : Int) ∧
+  (∀ r ∈ S.votes, r ∉ u.votes → r.voter = nameOf (nodeId j) → r.term ≤ u.term ∧
+    (r.term = u.term → S.voteOf u.voteTerm u.voteFor u.term ≠ [] ∧
+      r.cand = S.voteOf u.voteTerm u.voteFor u.term))
+
+/-- **A node's recorded votes** (#33 parity B2, Sim round 28): at most its term, and at its term its
+vote (`OnDisk` records a vote only at the node's new term and as its new vote, B 410, and only where it
+had none, B 316-325; `Boot`'s revert removes the write's, B 206). What makes a vote not yet certified
+(`GlobalOkV`) the only one of its voter at its term (`OneVotePerTerm`, R 584). -/
+def VotesCur (N : Nat) (S : AntCheck.State) : Prop :=
+  ∀ j : Fin N, ∀ r ∈ S.votes, r.voter = nameOf (nodeId j) → r.term ≤ S.currentTerm[j.val]! ∧
+    (r.term = S.currentTerm[j.val]! → S.vote j.val ≠ [] ∧ r.cand = S.vote j.val)
 
 /-- **The restart facts** (F4): every unmade write's `UndoRevOk`, and a vote for a node `i` by another
 node, or its grant, at a term at most `i`'s `EffTerm` (the vote answered `i`'s vote request, which `i`
 sent at a term within its `currentTerm` and its unmade write's undo term, `NetUndoOk`): what a win's
-leader record needs of the winner's undo record. -/
+leader record needs of the winner's undo record; and the recorded votes' `VotesCur`. -/
 def UndoRevD (N : Nat) (S : AntCheck.State) : Prop :=
   (∀ (j : Fin N) (u : AntCheck.Pre), S.undo[j.val]! = some u → u.made = false → UndoRevOk N S j u) ∧
   (∀ r ∈ S.votes, ∀ i : Fin N, r.cand = nameOf (nodeId i) → r.voter ≠ r.cand → r.term ≤ S.effTerm i.val) ∧
-  ∀ f ∈ S.msgs, f.type = go!"grant" → ∀ i : Fin N, f.dst = nameOf (nodeId i) → f.src ≠ f.dst →
-    f.term ≤ S.effTerm i.val
+  (∀ f ∈ S.msgs, f.type = go!"grant" → ∀ i : Fin N, f.dst = nameOf (nodeId i) → f.src ≠ f.dst →
+    f.term ≤ S.effTerm i.val) ∧
+  VotesCur N S
 
 /-- **C3 with restarts**: what `GC` keeps is kept while some node's `EffTerm` (B 152: the lower of its
 term and its unmade write's undo term) is at most the term, so the `currentTerm` forms of
@@ -500,13 +513,61 @@ def AntSimD (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → Nod
     (net : List Msg) (xnet : List XMsg) : Prop :=
   Shape R S ∧ BindingOkD R dec S ∧ NetOkD R S net ∧ XNetOkD R S xnet ∧ ∀ n, NodeOkD R dec S net n (V n)
 
-/-- `SimPre` over `AntSimD`. -/
+/-! ## C5 with unwritten votes -/
+
+/-- **Node `j`'s vote as its view's disk holds it**, as the binding records a vote: the vote of the
+last `Ready` the binding took (`OnDisk`, B 410, at `ready`), which raft certifies (`isVote`) only at
+that `Ready`'s enter, after its write (#33 parity B2, Sim round 28). -/
+def diskVote {N : Nat} (V : Fin N → NodeView) (j : Fin N) : AntCheck.VoteRec :=
+  { voter := nameOf (nodeId j), term := uint.Z (V j).dur.term, cand := nameOf (V j).dur.vote }
+
+/-- `v` is some node's vote as its view's disk holds it. -/
+def diskVoteOf {N : Nat} (V : Fin N → NodeView) (v : AntCheck.VoteRec) : Bool :=
+  (List.finRange N).any (fun j => decide (v = diskVote V j))
+
+/-- The binding's state without the nodes' disk votes. -/
+def certPart {N : Nat} (V : Fin N → NodeView) (S : AntCheck.State) : AntCheck.State :=
+  { S with votes := S.votes.filter (fun v => !diskVoteOf V v) }
+
+/-- **C5, B2** (`GlobalOk` but for the nodes' disk votes, #33 parity B2, Sim round 28): everything `S`
+and `net` hold is certified by `G`, except a node's vote as its view's disk holds it (`diskVote`): the
+binding records a `Ready`'s vote at its `ready`, raft certifies it at the `Ready`'s enter after the
+write, and a kill between them leaves the binding's vote (which `Boot`'s revert removes, B 206) never
+certified. -/
+def GlobalOkV (R : RunCfg) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
+    (G : RaftFacts) : Prop :=
+  GlobalOk R (certPart V S) net G
+
+/-- `ReadyFacts` without its vote (raft certifies a `Ready`'s vote only at its enter, after the
+binding's `ready`). -/
+def ReadyFactsNV (G : RaftFacts) (id : w64) (r : RState) : Prop :=
+  r.full ∈ G.logs ∧ uint.nat r.p.commit ≤ G.committed.length ∧
+  r.full.take (uint.nat r.p.commit) = G.committed.take (uint.nat r.p.commit) ∧
+  (r.p.term, uint.nat r.p.commit) ∈ G.commits ∧
+  (r.p.role = .leader → (id, r.p.term) ∈ G.leaders ∧ ∃ l0, (r.p.term, l0) ∈ G.camps ∧ l0 <+: r.full)
+
+/-- **A disk's vote certified** (raft's `rawNode_vote` over the durable state: the vote of a `Ready`
+whose enter has fired). -/
+def DurVoteIn (G : RaftFacts) (id : w64) (d : DurW) : Prop :=
+  d.vote ≠ W64 0 → (id, d.term, d.vote) ∈ G.votes
+
+/-- `SimPre` over `AntSimD` and `GlobalOkV`. -/
 def SimPreD (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
+    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) : Prop :=
+  Prefix R.cfg evs S ∧ AntSimD R dec S V net xnet ∧ RaftLaws G ∧ GlobalOkV R S V net G
+
+/-- `SimStep` over `AntSimD` and `GlobalOkV`. -/
+def SimStepD (R : RunCfg) (dec : CCDec) (evs : List AntCheck.Event) (G : RaftFacts)
+    (ev : AntCheck.Event) (V' : Fin R.N → NodeView) (net' : List Msg) (xnet' : List XMsg) : Prop :=
+  ∃ S', Prefix R.cfg (evs ++ [ev]) S' ∧ AntSimD R dec S' V' net' xnet' ∧ GlobalOkV R S' V' net' G
+
+/-- `SimPreD` with `GlobalOk` (the steps' proofs, over raft's facts with the disk votes added: `plusG`). -/
+def SimPreG (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) : Prop :=
   Prefix R.cfg evs S ∧ AntSimD R dec S V net xnet ∧ RaftLaws G ∧ GlobalOk R S net G
 
-/-- `SimStep` over `AntSimD`. -/
-def SimStepD (R : RunCfg) (dec : CCDec) (evs : List AntCheck.Event) (G : RaftFacts)
+/-- `SimStepD` with `GlobalOk`. -/
+def SimStepG (R : RunCfg) (dec : CCDec) (evs : List AntCheck.Event) (G : RaftFacts)
     (ev : AntCheck.Event) (V' : Fin R.N → NodeView) (net' : List Msg) (xnet' : List XMsg) : Prop :=
   ∃ S', Prefix R.cfg (evs ++ [ev]) S' ∧ AntSimD R dec S' V' net' xnet' ∧ GlobalOk R S' net' G
 
@@ -519,8 +580,17 @@ abbrev antSim_kill_in.stmt : Prop :=
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N),
     InMask msk R net xnet → R.drv.restarts = true →
-    AntSimD R dec S V net xnet → RaftLaws G → GlobalOk R S net G →
+    AntSimD R dec S V net xnet → RaftLaws G → GlobalOkV R S V net G →
     AntSimD R dec S (setV V n { V n with alive := false }) net xnet
+
+/-- **`boot` of a fresh node** (B 162-194; B1's `antSim_boot` over `AntSimD`, #33 parity B2, Sim round 28,
+lead-approved): a node at its start, before its first `boot` report, boots from its own state. -/
+abbrev antSim_bootD_in.stmt : Prop :=
+  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
+    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N),
+    InMask msk R net xnet → SimPreD R dec S V net xnet evs G → FreshView R (V n) →
+    SimStepD R dec evs G (evBoot R (nodeId n)) (setV V n { V n with alive := true }) net xnet
 
 /-- **`boot` after a restart** (B 162-194): a stopped node restarts from its disk, or from the disk
 before an unmade write (the binding's `Recovered` against `undo[n]`); raft's restart state
@@ -568,7 +638,7 @@ abbrev antSim_quietA_in.stmt : Prop :=
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (r₁ : RState) (rd : ReadyD) (hasJob : Bool)
     (Adm : List EntryM → CCState → Prop),
-    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOk R S net G →
+    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOkV R S V net G →
     R.md.async = true → R.drv.batch = false →
     ReachIn msk R dec Adm net xnet n (V n) r₁ → ReadyOutP R n (V n).memV r₁ rd →
     ¬ Reported (V n).memV rd → (hasJob = true ↔ (rd.resp ≠ [] ∨ rd.qs ≠ [])) →
@@ -635,7 +705,7 @@ abbrev antSim_runW0_in.stmt : Prop :=
   ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (j : WJob) (js : List WJob),
-    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOk R S net G →
+    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOkV R S V net G →
     R.md.async = true → (V n).jobs = j :: js → j.wrec = none → j.ran = false →
     AntSimD R dec S (setV V n { V n with jobs := { j with ran := true } :: js }) net xnet
 
@@ -679,7 +749,7 @@ abbrev antSim_doneW_in.stmt : Prop :=
   ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (j : WJob) (js : List WJob),
-    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOk R S net G →
+    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOkV R S V net G →
     R.md.async = true → (V n).Idle → (V n).jobs = j :: js → j.ran = true → j.resp = [] →
     AntSimD R dec S (setV V n { V n with jobs := js }) net xnet
 
@@ -702,7 +772,7 @@ abbrev antSim_doneA_in.stmt : Prop :=
   ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (a : AJob) (aj : List AJob),
-    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOk R S net G →
+    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOkV R S V net G →
     R.md.async = true → (V n).ajobs = a :: aj → (a.ran = true ∨ a.ents = []) →
     AntSimD R dec S (setV V n { V n with ajobs := aj }) net xnet
 
@@ -735,7 +805,8 @@ abbrev antSim_memP_in.stmt : Prop :=
 no split write in progress, not a `-parallel` leader's (those are `mem`, the requests, `write`):
 B1's `antSim_ready_in` over `AntSimD`, without snapshots; raft's log terms at its state at most its
 term (`LogTermsLe`, the harness's `rawNode_logTerms` at the `Ready`'s state) (#33 parity B2, Sim round
-25). -/
+25); raft's facts without the `Ready`'s vote (certified only at its enter), and the disk's vote before it
+certified (`DurVoteIn`, raft's `rawNode_vote` over the durable state) (#33 parity B2, Sim round 28). -/
 abbrev antSim_readyS_in.stmt : Prop :=
   ∀ (msk : SimMask), msk ≤ mskB2 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
@@ -745,10 +816,22 @@ abbrev antSim_readyS_in.stmt : Prop :=
     R.md.async = false → R.drv.batch = false → (V n).mems = [] → (V n).parts = [] →
     ReachIn msk R dec Adm net xnet n (V n) r₁ → ReadyOutP R n (V n) r₁ rd →
     ¬ (R.drv.parallel = true ∧ rd.role = .leader) → rd.snap = none →
-    Reported (V n) rd → Told (V n) → ReadyFacts G (nodeId n) r₁ → TermRoom (V n) → LogTermsLe r₁.p →
+    Reported (V n) rd → Told (V n) → ReadyFactsNV G (nodeId n) r₁ → DurVoteIn G (nodeId n) (V n).dur →
+    TermRoom (V n) → LogTermsLe r₁.p →
     SimStepD R dec evs G
       (evReady (nodeId n) (V n).byE (roleStr rd.pre rd.role) rd.term rd.vote rd.commit rd.ents)
       (setV V n ((V n).afterReady r₁ rd)) net xnet
+
+/-- **The enter of a sync `Ready`'s write** (reportless: the harness's `Henter` at `saveDisk`, #33 parity B2,
+Sim round 28): raft's facts grow by the votes it certifies; nothing of the binding or the views moves (the
+binding took the `Ready` at its `ready`; `GlobalOkV` already exempts the disk's vote). -/
+abbrev antSim_enterD_in.stmt : Prop :=
+  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
+    (xnet : List XMsg) (evs : List AntCheck.Event) (G G' : RaftFacts),
+    SimPreD R dec S V net xnet evs G → (∀ x ∈ G.votes, x ∈ G'.votes) → G'.leaders = G.leaders →
+    G'.logs = G.logs → G'.camps = G.camps → G'.committed = G.committed → G'.commits = G.commits →
+    RaftLaws G' → SimPreD R dec S V net xnet evs G'
 
 /-! ## Split writes (sync, `splitTermEntriesCommit`; B2.5: `mskB25`) -/
 
@@ -814,7 +897,7 @@ abbrev antSim_noteQ_in.stmt : Prop :=
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (r₁ : RState)
     (Adm : List EntryM → CCState → Prop),
-    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOk R S net G →
+    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOkV R S V net G →
     R.drv.batch = true → ReachIn msk R dec Adm net xnet n (V n) r₁ →
     r₁.full = (V n).r.full → r₁.p.term = (V n).ps.term → r₁.p.vote = (V n).ps.vote →
     r₁.p.commit = (V n).ps.commit → r₁.p.role = (V n).ps.role → ¬ ReqCause (V n) r₁ →
@@ -827,7 +910,7 @@ abbrev antSim_readyB_in.stmt : Prop :=
   ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (rd : ReadyD),
-    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOk R S net G →
+    InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOkV R S V net G →
     R.drv.batch = true → R.md.async = false → (V n).Idle →
     ReadyOutP R n (V n) (V n).r rd → rd.pre = (V n).pre → ReadyFacts G (nodeId n) (V n).r →
     AntSimD R dec S

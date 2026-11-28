@@ -36,7 +36,7 @@ the driver modes off. -/
 theorem ldCtxD_of {msk : SimMask} (hmsk : msk ≤ mskB2) {R : RunCfg} {dec : CCDec} {S : State}
     {V : Fin R.N → NodeView} {net : List Msg} {xnet : List XMsg} {evs : List Event} {G : RaftFacts}
     {n : Fin R.N} {r₁ : RState} {rd : ReadyD} {Adm : List EntryM → CCState → Prop}
-    (hin : InMask msk R net xnet) (hpre : SimPreD R dec S V net xnet evs G)
+    (hin : InMask msk R net xnet) (hpre : SimPreG R dec S V net xnet evs G)
     (ha : R.md.async = false) (hbat : R.drv.batch = false)
     (hm : (V n).mems = []) (hparts : (V n).parts = [])
     (hr : ReachIn msk R dec Adm net xnet n (V n) r₁) (hro : ReadyOutP R n (V n) r₁ rd)

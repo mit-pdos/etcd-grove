@@ -246,7 +246,7 @@ def antOpenB2 (γ : AntNames) : IProp GF :=
     ghostVar γ.strm (1 : Qp).half evs ∗
     ([∗list] j ∈ List.finRange γ.R.N, ghostVar (γ.view j) (1 : Qp).half (V j)) ∗
     monoListAuthOwn γ.sent 1 net ∗ monoListAuthOwn γ.xsent 1 xnet ∗
-    ⌜AntRunD γ.R γ.dec evs S V net xnet ∧ AntSim.RaftLaws G ∧ AntSim.GlobalOk γ.R S net G ∧
+    ⌜AntRunD γ.R γ.dec evs S V net xnet ∧ AntSim.RaftLaws G ∧ AntSim.GlobalOkV γ.R S V net G ∧
       ∀ j : Fin γ.R.N, (V j).r.full ∈ G.logs⌝ ∗
     raftFactsOwn γ.raft.raftNames G)
 

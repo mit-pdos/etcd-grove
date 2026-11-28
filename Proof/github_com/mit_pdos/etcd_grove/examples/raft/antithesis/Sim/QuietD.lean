@@ -65,7 +65,7 @@ theorem antSim_noReadyD_in :
       (net : List Msg) (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (r₁ : RState)
       (Adm : List EntryM → CCState → Prop),
       InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G →
-      GlobalOk R S net G → R.md.async = false → R.drv.batch = false →
+      GlobalOkV R S V net G → R.md.async = false → R.drv.batch = false →
       (V n).mems = [] → (V n).parts = [] →
       ReachIn msk R dec Adm net xnet n (V n) r₁ → r₁.p.outbox = [] → r₁.p.rd.states = [] →
       r₁.p.term = (V n).ps.term → r₁.p.vote = (V n).ps.vote → r₁.p.commit = (V n).ps.commit →
@@ -130,7 +130,7 @@ theorem antSim_silentD_in :
       (net : List Msg) (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (r₁ : RState)
       (rd : ReadyD) (Adm : List EntryM → CCState → Prop),
       InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G →
-      GlobalOk R S net G → R.md.async = false → R.drv.batch = false →
+      GlobalOkV R S V net G → R.md.async = false → R.drv.batch = false →
       (V n).mems = [] → (V n).parts = [] →
       ReachIn msk R dec Adm net xnet n (V n) r₁ → ReadyOutP R n (V n) r₁ rd →
       ¬ (R.drv.parallel = true ∧ rd.role = .leader) → rd.snap = none → ¬ Reported (V n) rd →

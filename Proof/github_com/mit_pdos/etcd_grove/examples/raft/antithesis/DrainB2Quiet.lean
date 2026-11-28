@@ -129,7 +129,7 @@ theorem view_quietPB2 (h_vu : view_update.law (GF := GF)) (msk : AntSim.SimMask)
       iexists evs, S, AntSim.setV V j (quietPView (V j) r₁ rd), net, xnet, G
       iframe Hstr Hviews Hnet Hxnet HF
       ipureintro
-      refine ⟨⟨hP, hA', hB, hCB, hC⟩, hL, globalOk_mono hG0 hle, ?_⟩
+      refine ⟨⟨hP, hA', hB, hCB, hC⟩, hL, AntSim.globalOkV_congr (globalOk_mono hG0 hle) (AntSim.diskVote_setV rfl rfl), ?_⟩
       intro i
       unfold AntSim.setV
       split

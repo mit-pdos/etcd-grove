@@ -9403,3 +9403,40 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** The premise `a ≤ d.log.length` (raft's `applied ≤ lastIndex` at the restart, which the harness supplies),
   after `LogTermsLe r0.p`; `antSim_bootR_in : antSim_bootR_in.stmt := antSim_bootR_in_len` (`Sim/BootR.lean`).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (decision 1 of Sim round 28).
+
+## 2026-11-28: B2 Sim round 28, the unwritten vote at `ready`: `GlobalOkV`, `VotesCur`, `antSim_readyS_in.stmt`, `antSim_enterD_in.stmt` (antithesis parity B2, #33)
+
+- **Spec.** `SimPreD`/`SimStepD` and the B2 statements taking `GlobalOk` directly (`Sim/StmtsB2.lean`: kill and the B2.5
+  reportless ones; `antSim_quietP_in`, `antSim_noReadyD_in`, `antSim_silentD_in`, whose texts are the harness's
+  `DrainB2Sync` laws); `UndoRevD`, `UndoRevOk` (in `AntSimD`); `antSim_readyS_in.stmt`; new `antSim_enterD_in.stmt`;
+  the harness's `antOpenB2` (`HarnessDur.lean`).
+- **Defect.** `antSim_readyS_in.stmt` took `ReadyFacts G (nodeId n) r₁`, whose vote conjunct the harness cannot give:
+  raft mints `isVote` only at the `Ready`'s enter, which under B2 fires after the `ready` report (a kill between them
+  leaves the binding's vote, which `Boot`'s revert removes, B 206, never certified); and `GlobalOk`'s `S.votes ⊆ G.votes`
+  is false in that window.
+- **Evidence.** Harness round 26 (`drainSyncB2` blocked); binding B 316-326, 410, 162-206 (`check/binding.go`).
+- **Change.** (Lead's direction 2, as implemented.) `GlobalOkV R S V net G := GlobalOk R (certPart V S) net G`: `GlobalOk`
+  but for each node's vote as its view's disk holds it (`diskVote V j`, the vote of the last `Ready` the binding took).
+  Keyed on the view's disk rather than on the undo record (the lead's (b)), because an undo record ends at the first
+  `send`/`apply`/`wrote` or the next `ready`/`write`, each of which would then need the vote certified as a new premise;
+  the disk changes only at `ready` (and a leader's `write`, same term and vote, and `boot`), so only `ready` needs one.
+  `SimPreD`/`SimStepD` and the statements taking `GlobalOk` take `GlobalOkV`. `UndoRevD += VotesCur N S` (a node's
+  recorded votes at most its term, at its term its vote, which is nonempty) and `UndoRevOk += ` the record's node's other
+  recorded votes at most the undo term, at it the undo vote: what makes an exempt vote the only one of its voter at its
+  term (`OneVotePerTerm`) and what the revert keeps. `antSim_readyS_in.stmt`: `ReadyFacts G (nodeId n) r₁` replaced by
+  `ReadyFactsNV G (nodeId n) r₁` (`ReadyFacts` without the vote) and `DurVoteIn G (nodeId n) (V n).dur` (the disk's vote
+  before the `Ready` certified: raft's `rawNode_vote` over the durable state; the lead's (a), "r₁'s vote certified when it
+  is the disk's", does not suffice: a `Ready` that changes the term or vote leaves the old disk's record in `S.votes`
+  without its exemption). `antSim_enterD_in.stmt` (new, reportless): raft's facts grown by votes keep `SimPreD` (the
+  binding and the views do not move: `GlobalOkV` already exempts the disk's vote). Proofs: the steps over `GlobalOk` at
+  `plusG V G` (`Sim/PlusG.lean`: raft's facts with the disk votes, the clashing raft votes dropped; `simStepD_adapt`), a
+  reported `Ready` keeps a nonzero vote at the disk's term (`Sim/KindVote.lean`). Harness: `antOpenB2` holds `GlobalOkV`.
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (direction 2 of Sim round 28; the
+  disk-keyed exemption, `VotesCur`/undo conjunct and `DurVoteIn` in place of (a) PROPOSED by the Sim helper, pending).
+
+## 2026-11-28: B2 Sim round 28, `antSim_bootD_in.stmt` (new; antithesis parity B2, #33)
+
+- **Spec.** `antSim_bootD_in.stmt` (`Sim/StmtsB2.lean`): B1's `antSim_boot` over `SimPreD`/`SimStepD` at `msk ≤ mskB2`
+  with `InMask msk R net xnet`, a `FreshView` node booting (the harness's fresh boot under B2; `antSim_bootR_in` needs
+  restarts). Text as the lead gave it, premises unchanged. Proved (`Sim/BootD.lean`, std axioms).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (added to Sim round 28).

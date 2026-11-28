@@ -14,6 +14,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.MemLead
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.MemEval
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.KindVote
 
 @[expose] public section
 
@@ -54,7 +55,7 @@ theorem memP_step {msk : SimMask} (hmsk : msk ≤ mskB2) {Adm : List EntryM → 
       (memView (V n) r₁ rd (rd.msgs.filter isReqM ++ rd.msgs.filter (fun q => !isReqM q))))
     (hMC : ∀ (it : QItem) (i : Int), MemCommitOk (memQ S1 r n.val it i)
       (memView (V n) r₁ rd (rd.msgs.filter isReqM ++ rd.msgs.filter (fun q => !isReqM q)))) :
-    SimStepD R dec evs G
+    SimStepG R dec evs G
       (evMem (nodeId n) (V n).byE (roleStr rd.pre rd.role) rd.term rd.vote rd.commit rd.ents none true)
       (setV V n (memView (V n) r₁ rd (rd.msgs.filter isReqM ++ rd.msgs.filter (fun q => !isReqM q))))
       net xnet := by
@@ -83,6 +84,14 @@ no write queued and no split write in progress, is a `Mem` step keeping the rela
 theorem antSim_memP_in : antSim_memP_in.stmt := by
   intro msk hmsk R dec S V net xnet evs G n r₁ rd w Adm hin hpre ha hbat hpar hr hro hrl hsn hrep hw
     htold hrf htb hm hpar0
+  have hnc := readyD_noClash hmsk hin hpre.2.1 ha hbat hm hpar0 hr hro hrep htb
+  replace hrf : ReadyFacts (plusG V G) (nodeId n) r₁ := readyFacts_plus hrf fun _ =>
+    clashes_false.mpr fun j e1 e2 e3 => by
+      simp only at e1 e2 ⊢
+      obtain rfl : n = j := nodeId_inj e1
+      exact hnc.2 e2 e3
+  refine simStepD_adapt hpre (diskVote_setV rfl rfl) fun hpre => ?_
+  generalize plusG V G = G at hrf hpre ⊢
   obtain ⟨S1, hgc, hs1, hgo1, hx⟩ := ldCtxD_of hmsk hin hpre ha hbat hm hpar0 hr hro hrep htold hrf htb
   have hrl1 : r₁.p.role = .leader := hro.1.symm.trans hrl
   have hpre0 : rd.pre = false := by
@@ -116,7 +125,7 @@ theorem antSim_memP_in : antSim_memP_in.stmt := by
         (memView (V n) r₁ rd (rd.msgs.filter isReqM ++ rd.msgs.filter (fun q => !isReqM q)))) →
       (∀ (it : QItem) (i : Int), MemCommitOk (memQ S1 r n.val it i)
         (memView (V n) r₁ rd (rd.msgs.filter isReqM ++ rd.msgs.filter (fun q => !isReqM q)))) →
-      SimStepD R dec evs G
+      SimStepG R dec evs G
         (evMem (nodeId n) (V n).byE (roleStr rd.pre rd.role) rd.term rd.vote rd.commit rd.ents none w)
         (setV V n { ((V n).drainOf r₁ rd) with
           pend := rd.msgs.filter isReqM ++ rd.msgs.filter (fun q => !isReqM q),
