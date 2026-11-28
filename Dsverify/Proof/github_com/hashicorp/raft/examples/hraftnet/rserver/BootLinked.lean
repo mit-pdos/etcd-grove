@@ -10,6 +10,7 @@ module
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.StableBoot
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.First
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.Boot
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.Crash
 
 @[expose] public section
 
@@ -60,7 +61,7 @@ theorem rsrvPc_first [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] (K : HK GF)
 abbrev atCtx (L : GooseLocalGS GF) : GooseLocalGS GF := { L with goose_go_local_context := lctx }
 
 /-- **Every generation of server `j`, from its boot's pieces** (see the file header): the command's first-run boot
-`Hboot`, its `main` from the generation's resources `Hmain` (RMains over `ServerR`), the crash wand `Hcrash` (`rg_crash`). -/
+`Hboot`, its `main` from the generation's resources `Hmain` (RMains over `ServerR`), the crash wand (`rg_crash`). -/
 theorem rsrvPc_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
     (K : HK GF) (j : Nat) (init : val) (main pkg : GoString) (getIs : GoString → IProp GF)
     [hpi : IsPkgInit (IProp GF) pkg]
@@ -75,14 +76,7 @@ theorem rsrvPc_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB
       ThreadBoundLe GF (2 ^ 28) → receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31 →
       {{ isPkgInit (PROP := IProp GF) pkg ∗ (srvShareP K j ∗ threadTok ∗ rgInv K j rg ∗ rgMain rg) ∗
           net.rpc.codecUnset }} (App (Val (@! main)) (Val #())) {{ RET #(); True }})
-    (Hcrash : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
-        (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (rg : RG) (L' : GooseLocalGS GF)
-        (V' : Fs.Hist),
-      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
-      rgKeep K j rg ∗ srvShareP K j ∗ £ 1 ∗ crashed (hC := Lcr) ∗
-        Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩))
-          (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗ Fs.osInv (L := atCtx L') ⊢
-        |={⊤}=> rsrvGen (hG := ⟨G, atCtx L'⟩) K j) :
+    :
     CrashBootWpT hraftThreadBound (bootFs init main) (rsrvPc K j) := by
   intro L hL hT
   obtain ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩ := L
@@ -104,9 +98,14 @@ theorem rsrvPc_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB
       $$ [Htok Hmain] Hgs
     iframe Hsh Hinv Hmain Htok
   · iintro %L' %V' #Hcr Hos' Hrest Hgs' Hlc
-    imod Hcrash Lexts Lheap Lgs Lthr Lcr rg L' V' $$ [Hkeep Hsh Hlc Hcr Hrest Hos'] with Hg'
-    · iframe Hkeep Hsh Hlc Hcr; iframe
-      iapply (show Fs.osInv (L := L') ⊢ Fs.osInv (L := atCtx L') from by with_unfolding_all exact .rfl)
+    imod rg_crash K j rg L' V' $$ [Hkeep Hsh Hlc Hcr Hrest Hos'] with Hg'
+    · iframe Hkeep Hsh Hlc Hcr
+      isplitl [Hrest]
+      · iapply (show Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := L')) [] false V' ⊢
+            Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) [] false V'
+          from by with_unfolding_all exact .rfl)
+        iexact Hrest
+      iapply (show Fs.osInv (L := L') ⊢ Fs.osInv (L := nextL L') from by with_unfolding_all exact .rfl)
       iexact Hos'
     imodintro
     iframe Hgs' Hg'
