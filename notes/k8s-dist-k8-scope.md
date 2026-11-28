@@ -1440,3 +1440,39 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or
 
 **Build of record**: `2827f067e8`, fk-lean1, exit 0 (`WatchClientDistK`, `EtcdClientDistLinked` and K8-25's six
 leaves, 12767 jobs; log `/shared/tmp/k8-27/build1.log`). `etc/tier-check.py --check`: ok.
+
+## Handoff K8-28 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or trusted text changed.
+- **`storeLin_shared`** (`Proof/.../k8s/dist/StoreCheck.lean`, new, defs): `IsLinearization (pMF g0 decOp) (histOf
+  ops) π` with `ops` boxing `xs` (`HistoryRevs`' premise), `HWf g0`, the seed bound and `AnchorsOk (0 ::
+  R.anchors) xs` ⇒ `IsLinearization (sharedM g0 R 2) (histOf ops) π`, the same `π` (decoding by `decOp_box`,
+  `pMF_run`, `searchRun_accepts`); `storeLin_shared_linearizable` its `Linearizable` form, for any `π`.
+- **Wrapper specs and proofs** (`etcd3/`, linked in `Link.lean`, list `etc/link-lean-first-k8setcd3.txt`):
+  `FailureFree` (= `failureFree.spec`), `Seeded.RealCheck` (= `realCheck.spec` at `s.st0'`), `Seeded.NewCache`
+  (`newWCache.spec` at floor `s.st0'.rv'`, premise `< 2^62`), `AcceptAll` (`acceptS`: one state, every operation
+  allowed, `rep`/`ioOk` `True`; post the pieces of `isModel`, as `Model.spec`).
+- **Not done**: `Record` (spec sketched: `isCache c tbl ∗ (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗
+  cachedObjOk c (objOfL y))`, post `True`; the proof is `Apply.lean`'s `cache_tail`/`done_add` plus the watch
+  branch over `decodeWEvents`/`lastObj`/`cache.putW`, all specified); `SeedShared` (needs `cli.Put` at the
+  `/registry/` share, `wp_cliPut` of `KVCallsDist.lean`, and `SeededAt`'s post shape); `RunStore`.
+- **FINDING: the plan's step 1 input does not exist; `RunStore`'s check half needs two spec changes first.**
+  (a) `RunLin2.spec` takes ONE `ModelSpec S` for both `isModel S m` (the checker) and `applySpec S` (the ghost
+  linearization). With `m = AcceptAll`, `isModel S m` forces `S.M` trivial: `stepSpec` needs `ok =
+  (S.M.step s io).isSome` with `Step` always `true`, and `equalSpec` needs `Equal = true → s = t` for any two
+  state values. So `RunLin2.spec` cannot give a `pMF` fact with `AcceptAll`. Needed: a `RunLin2` spec with a
+  checker model `Sc` (`isModel Sc m`) apart from the ghost `S` (`applySpec S`, `libState`), premise `∀ h,
+  Linearizable S.M h → Linearizable Sc.M h` and `S.ioOk ⊢ Sc.ioOk`, post `Linearizable S.M (histOf lops)` (the
+  proof has it: `Hlin` before `checkResult_complete`, transported to porcupine's order by
+  `isLinearization_reorder`, `lintest/RunLemmas.lean`) — not `IsLinearization … (List.range _)`: `lops` is in
+  porcupine's order for `Sc`, which says nothing of `S`. `storeLin_shared` already takes any `π`.
+  (b) `realCheck.spec` asks `IsLinearization (pM (kSpec g0) decOp) (histOf lops) (List.range lops.length)`: with
+  `AcceptAll`'s order this is not available. Weaken it to `Linearizable` (any `π`): `realCheck_pure` uses it only
+  through `kM_lin` (`isLinearization_map`, generic in `π`) and `realReplay_ok` (already takes `π`); the
+  single-process callers pass `⟨List.range _, h⟩`. A spec change: ledger entry first (`notes/specs-only/ledger.md`),
+  coordinator decision. Neither is a top-level statement.
+- **Next**: decide (a)/(b) with etcd-grove-03; then `storeLin_real` (plan step 2, from `Linearizable (pM …)`),
+  `Record`, `SeedShared`, `RunStore`.
+
+**Build of record**: `2ff1fa6541`, fk-lean1, exit 0 (`k8s/etcd3/Link` and `k8s/dist/StoreCheck`, 12355 jobs; log
+`/shared/tmp/k828-build1.log`). `etc/tier-check.py --check`: ok.
