@@ -1,27 +1,54 @@
 {
- "pr": 22223,
- "outcome": "stuck",
- "branch": "pr-nocrash/etcd-22223",
- "fork_branch": "pr-22223-nocrash-goose-lean",
- "start_utc": "2026-11-27T23:37:30Z",
- "end_utc": "2026-11-27T23:52:27Z",
- "vm_builds": 4,
- "vm_build_seconds": 467,
- "lean_files_changed": 11,
- "lean_lines_added": 384,
- "lean_lines_removed": 381,
- "go_conflicts": 8,
- "theorem_axioms_unchanged": true,
- "new_axioms": [],
- "axioms_rereviewed": [
-  "raftConfig's spec premise noAsync (InvNodeStart rnStartCfg/rnRestartCfg): FALSE of the new code (AsyncStorageWrites = gate's RaftAsyncStorageWrites, default true); no collection axiom describes the changed code"
- ],
- "functions_reproved": [
-  "features package initializer (DefaultEtcdServerFeatureGates, 11 entries)",
-  "features.NewDefaultServerFeatureGate (serverFeatures_registered)"
- ],
- "spec_changes": [
-  "features/Defs.lean: serverFeatureSpecs + RaftAsyncStorageWrites (true, ALPHA); serverFeatures + RaftAsyncStorageWrites"
- ],
- "summary": "Stuck: the PR sets raft.Config.AsyncStorageWrites from feature RaftAsyncStorageWrites, whose default is true at the PR head, and the deployment uses the default gate, so the verified etcd runs raft in async-storage-writes mode, which the raft proof excludes (StartNode/RestartNode/NewRawNode premise AsyncStorageWrites=false, InvRawnode scope). Done: fork applied (8 conflict hunks resolved, fork fixes kept), retranslated (new async functions and the feature constant translated), features package re-proved; frontier InvRaftNode/raftNode.start (notifyc replaced by three closed-once channels), applyAll/applySnapshot/run, the 10 new async functions, and raft's async mode."
+  "pr": 22223,
+  "first": {
+    "outcome": "stuck",
+    "branch": "pr-nocrash/etcd-22223",
+    "fork_branch": "pr-22223-nocrash-goose-lean",
+    "start_utc": "2026-11-27T23:37:30Z",
+    "end_utc": "2026-11-27T23:52:27Z",
+    "vm_builds": 4,
+    "vm_build_seconds": 467,
+    "lean_files_changed": 11,
+    "lean_lines_added": 384,
+    "lean_lines_removed": 381,
+    "go_conflicts": 8,
+    "theorem_axioms_unchanged": true,
+    "new_axioms": [],
+    "axioms_rereviewed": [
+      "raftConfig's spec premise noAsync (InvNodeStart rnStartCfg/rnRestartCfg): FALSE of the new code (AsyncStorageWrites = gate's RaftAsyncStorageWrites, default true); no collection axiom describes the changed code"
+    ],
+    "functions_reproved": [
+      "features package initializer (DefaultEtcdServerFeatureGates, 11 entries)",
+      "features.NewDefaultServerFeatureGate (serverFeatures_registered)"
+    ],
+    "spec_changes": [
+      "features/Defs.lean: serverFeatureSpecs + RaftAsyncStorageWrites (true, ALPHA); serverFeatures + RaftAsyncStorageWrites"
+    ],
+    "summary": "Stuck: the PR sets raft.Config.AsyncStorageWrites from feature RaftAsyncStorageWrites, whose default is true at the PR head, and the deployment uses the default gate, so the verified etcd runs raft in async-storage-writes mode, which the raft proof excludes (StartNode/RestartNode/NewRawNode premise AsyncStorageWrites=false, InvRawnode scope). Done: fork applied (8 conflict hunks resolved, fork fixes kept), retranslated (new async functions and the feature constant translated), features package re-proved; frontier InvRaftNode/raftNode.start (notifyc replaced by three closed-once channels), applyAll/applySnapshot/run, the 10 new async functions, and raft's async mode."
+  },
+  "followup": {
+    "outcome": "axiom-invalidated",
+    "start_utc": "2026-11-28T07:54:25Z",
+    "end_utc": "2026-11-28T10:30:00Z",
+    "vm_builds": 75,
+    "vm_build_seconds": 3921,
+    "lean_files_changed": 85,
+    "lean_lines_added": 1860,
+    "lean_lines_removed": 937,
+    "total_lean_files_changed": 96,
+    "total_lean_lines_added": 2244,
+    "total_lean_lines_removed": 1318,
+    "theorem_axioms_unchanged": true,
+    "new_axioms": [],
+    "axioms_rereviewed": [
+      "bootstrap.wp_proof_dist (false under the PR: post noAsync says AsyncStorageWrites=false, but the PR copies RaftAsyncStorageWrites, default true; precondition allows a nil gate, on which bootstrap now panics)",
+      "bootstrap.wp_proofOne (same)"
+    ],
+    "fork_commits": [
+      "e7f63a6f9",
+      "0cdba4504",
+      "25e183d9c"
+    ],
+    "summary": "Sync path re-proved (notifyApplyCompleted, applySnapshot, applyAll, run merge job, newRaftNode, raftNode.start, raft cfgBack chain, raftConfig over the gate, newStorageApplyMsg); build fails only at the bridges to the false bootstrap axioms; async path unproved."
+  }
 }
