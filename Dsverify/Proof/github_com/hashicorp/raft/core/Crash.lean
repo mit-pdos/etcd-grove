@@ -287,6 +287,18 @@ def srvVacant (X : SrvDur) : IProp GF :=
     latestDurV γ rc i X.lat X.dp ∗
     tpRes γ X.tp ∗ dpRes γ i X.s X.dp)
 
+/-- (hraft_robust R6) **A generation's crash-state names, allocated and unused** (`durNames_alloc`): every ghost
+resource of `DurNames` whole, at some value (the monotone counters at `0`). The stores' window families name
+`rc.dur` (`logWin`, `stWin`), so the names are allocated before the stores are booted, and armed later
+(`raft_arm_at`). -/
+def durNamesOwn (dn : DurNames) : IProp GF :=
+  iprop((∃ v : SState × Option TermPend × Option DiscPend, ghostVar dn.sv 1 v) ∗
+    (∃ v : StableAbs × w64, ghostVar dn.st 1 v) ∗ (∃ t : Nat, ghostVar dn.tv 1 t) ∗
+    (∃ c : Nat, ghostVar dn.cv 1 c) ∗ monoNatAuthOwn dn.applied 1 0 ∗ monoNatAuthOwn dn.comp 1 0 ∗
+    ghostVar dn.pend 1 (none : Option (Nat × Nat × GoString)) ∗ ghostVar dn.tok 1 () ∗
+    ghostVar dn.pw 1 (none : Option Pend) ∗
+    (∃ b : Option (LogAbs × SnapLatest), dghostVar dn.boot (DFrac.own 1) b) ∗ monoNatAuthOwn dn.lat 1 0)
+
 theorem latestOk_snapP (rc0 rc1 : RCtx GF) (lat : SnapLatest) (h : rc1.snapP = rc0.snapP) :
     latestOk γ rc1 lat = latestOk γ rc0 lat := by
   rcases lat with _ | ⟨m, b⟩
