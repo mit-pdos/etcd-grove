@@ -12,6 +12,7 @@ module
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.Stores
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.disk.BootLemmas
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.disk.SnapLemmas
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.Vacant
 
 @[expose] public section
 
@@ -419,6 +420,73 @@ theorem rg_mark_au (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs :
     iintro Hnc
     iexfalso
     iapply notCrashed_crashed $$ Hnc Hcr
+
+/-- **What raft is armed with** (`raft_arm_at`'s results the main goroutine keeps for `NewRaft`), at the
+generation's raft context `rc` and crash state `X`. -/
+def armPost (rc : RCtx GF) (X : SrvDur) : IProp GF :=
+  iprop(srvVP rc X.s X.tp X.dp ∗ stVS rc X.D X.A.staged ∗ termV rc X.s.term ∗ cidxV rc X.s.cidx ∗
+    monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∗
+    (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
+    monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
+    ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
+    ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+    dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)))
+
+theorem rgN_gprotN : (↑gprotN : CoPset) ⊆ ⊤ \ ↑rgN := by
+  unfold gprotN rgN; exact mask_ndot_ne' nroot "gprot" "hraftrgen" (by decide)
+
+/-- **The first start's arm step** (`marked` → `armed`): the genesis bundle and the bootstrapped stores' views
+make the vacant server (`fresh_vacant`), armed at the generation's names (`raft_arm_at`); raft's crash invariant
+and token go to `rgInv`, the boot phase to `2` (`armedP`). -/
+theorem rg_arm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) :
+    ⊢ rgInv K j rg -∗ rgPh rg (.marked n g gs) -∗ £ 1 -∗ £ 1 -∗ durNamesOwn rg.dn -∗
+      |NC={⊤}=> ∃ sst : StableAbs, ⌜bootSst K n j sst⌝ ∗ rgPh rg (.armed n g gs alb) ∗ armedP rg ∗
+        armPost (rcOf K n g gs alb rg.dn) (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst) := by
+  iintro #Hinv Hph Hlc1 Hlc2 Hdn Hnc
+  iunfold rgInv at Hinv
+  imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hi, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc1 Hi with ⟨%sn, %ph, Hdn0, Hph0, Hres⟩
+  unfold rgPh
+  ihave %Hag := ghostVar_agree _ _ _ _ _ $$ Hph Hph0
+  subst Hag
+  dsimp only [phRes]
+  icases Hres with (⟨%Hm, #Hc, Hpkg, Hd, Hsn, Hlc, ⟨%sst, %Hsst, Hl, Hs⟩, Hso, Hb, HF, HFs⟩ | Hcr)
+  rotate_left
+  · iunfold rgCr at Hcr
+    icases Hcr with ⟨Hcr, -⟩
+    iexfalso
+    iapply notCrashed_crashed $$ Hnc Hcr
+  ihave ⟨#Hpp, Hpkg⟩ := srvPkg_P K n j $$ Hpkg
+  unfold srvPkg
+  icases Hpkg with ⟨-, Hbun, -, -⟩
+  ihave ⟨#Hsrv, Hvac⟩ := fresh_vacant (K.γs n) (sidJ j) (rcOf K n g gs alb rg.dn) sst Hsst $$ [Hbun Hl Hs Hso]
+  · simp only [rcOf]; iframe Hbun Hl Hs Hso
+  imod (raft_arm_at (K.γs n) (sidJ j) (E := ⊤ \ ↑rgN) (rcOf K n g gs alb rg.dn) rg.dn _) $$ [Hvac Hdn]
+    with ⟨Hdi, Htok, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
+  · iframe Hvac Hdn
+  rw [show ({ rcOf K n g gs alb rg.dn with dur := rg.dn } : RCtx GF) = rcOf K n g gs alb rg.dn from rfl]
+  imod (dghostVar_update (2 : Nat) rg.γb (1 : Nat)) $$ Hb with Hb
+  imod (dghostVar_persist rg.γb 1 (2 : Nat)) $$ Hb with #Ha
+  imod ghostVar_update_halves (RPh.armed n g gs alb) rg.γph _ _ $$ Hph Hph0 with ⟨Hph, Hph0⟩
+  imod Hclose $$ [Hdn0 Hph0 Hd Hsn Hlc Hlc2 Hdi Htok HF HFs] with -
+  · inext; iexists sn, RPh.armed n g gs alb
+    iframe Hdn0 Hph0
+    dsimp only
+    ileft
+    iframe Hd Hsn Hc Hpp HF HFs
+    isplitr; · ipureintro; exact Hm
+    isplitl [Hlc Hlc2]
+    · icombine Hlc Hlc2 as Hlc; iexact Hlc
+    iframe Hdi Htok
+    unfold armedP; iexact Ha
+  imodintro
+  iframe Hnc
+  iexists sst
+  unfold armedP armPost
+  iframe Hph Ha Hsvp Hstvs Htv Hcv
+  simp only [rcOf]
+  iframe Hap1 Hap2 Hcomp Hpend Hpw Hboot
+  ipureintro; exact Hsst
 
 end lemmas
 
