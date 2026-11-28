@@ -2118,3 +2118,39 @@ unchanged: `RunStore.wp_proof` (no `Link`/`Results` reaches it).
 
 **Build of record**: `79f5b3be22`, fk-lean1, exit 0 (K8-41's 12 targets; logs `/shared/tmp/k842-build{1,2}.log`). `etc/tier-check.py
 --check`: ok.
+
+## Handoff K8-43 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, top-level statement, trusted text or Go changed (rule #8). **WIP `sorry`s**, all
+in `RunStore.wp_proof` (no `Link`/`Results` reaches it): the `apply` closure, the `gen` closure, the tail after `RunLin2`.
+
+- **Watch bound, coordinator decision (etcd-grove-03), recorded**: the recorded watch answer is the **API server's**
+  `consume` (the client's `apply` closure only calls `remote.Do`; the events come from `etcd3.Serve` → `runWatch` →
+  `watchEvents` → `consume` on the server). So the bound is a contract post: `storeDoOk`'s post gains `⌜x.Kind' = W64 5 →
+  so.Out'.WFailed' = false → ((decWEventsL so.Out'.WEvents').getD []).length ≤ 200⌝` (`7a7eeb247d`); discharger K10,
+  "`Serve` via `consume.spec`" (K8-38's `rs.length ≤ 200`, carried through `watchEvents`/`runWatch`/`Serve` and the
+  codec). Premise table: new row.
+- **Spec defect found and fixed** (`412f19b7bf`, ledger entry 2026-11-28 "`RunLin2.specChk`'s post"; **for coordinator
+  review**): `specChk` gave the slice only under `r = Ok`, but `RunLin2` returns `nil` otherwise and `RunStore` ignores `r`
+  (timeout `CheckTimeout = 5m`), passing `lops` on. The post is now `∃ lops, lsl ↦* lops ∗ opsIoOk S lops ∗ ⌜(r = Ok →
+  |lops| = …) ∧ |lops| ≤ … ∧ Linearizable S.M (histOf lops) ∧ HistOk lops⌝`; `RunLin2.wp_proofChk` re-proved (non-`Ok`:
+  `lops = []`). Only `RunStore` uses `specChk`.
+- **RunStore** (`b681c19baf`, WIP): in `RunStore.lean`, `k8sdistClockN` (+ disjointness), `acceptS_lin`, **`distS g0`**
+  (the clients' `ModelSpec`: `M = pMF g0 decOp`, ioOk = `k8setcd3S g0`'s ∗ `⌜∃ x y, boxIn/boxOut ∧ RevsBelow x y ∧
+  PreRV' ≤ 8 ∧ ≤ 200 events⌝`), **`inOkD c g0 n`** (`gen`'s promise: `GenInA`, `FloorOk g0.st.rv`, `0 ≤ Client' < n`,
+  `InRevsBelow (2^62)`, `PreRV' ≤ 8`, `cachedIn`). Proof: `CounterClock` done; `RunLin2.specChk` applied with
+  `Sc = acceptS`, `isModel` and the clock/`libState` framed. **Left**: (a) the `apply` closure's `applySpec` over `Hdo`:
+  its subgoal has only persistent context, so **before** `wp_apply wp_Run` persist `addrs`/`codec`/`tbl` pointsto and put
+  `past`/`pinned`/`rawLost` in invariants (`ownInt64`/`ownBool` from `zero_val`: as `mvccfull/OpenLemmas`'
+  `ownInt64_of_zero`, `etcd3/InitLinked`'s `ownBool`; `sync.atomic.Int64.wp_Add` etc. are Perennial's); the post's
+  `distS` ioOk: `revsBelow_of` (`OutRevsBelow` from `Hdo`, `InRevsBelow` from `inOkD`) and the new 200 bound; (b) `gen`:
+  `Gen.spec` with `f = sd.st0'.rv'` (`Hs0rv`, `Hg0rv`: `= r2 < 2^61`), `InRevsBelow (max f B + 201)` weakened to `2^62`
+  (`B = storeRevBound`), `x.Client' = id < clients + watchers ≤ |addrsL|` (`hlen`); (c) after `RunLin2`: `Hio`
+  (`opsIoOk (distS …) lops`) gives the `Forall₂` `xs` and per-op facts, `Hl` the count (`< 2^48`) and `Linearizable`;
+  then `historyRevs_premises` + `lin_hist_lists (K := wkKeysL)` + `seedSharedL_in/_fit` for `HistoryRevs`, then the
+  observer's `History`, `CheckShared`.
+- **Link**: `RunStore.wp_proof` will need the atomics' specs (or Perennial's proved `sync.atomic.*.wp_*` used directly,
+  as `mvccfull` does).
+
+**Build of record**: `b681c19baf`, fk-lean1, exit 0, 0 errors (K8-42's 12 targets; one `sorry` warning outside generated code, `RunStore.wp_proof`'s WIP; log `/shared/tmp/k843-build1.log`). `etc/tier-check.py --check`: ok.
+- **Next**: (a), (b), (c) above, in that order; then `RunStore`'s link.
