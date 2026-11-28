@@ -6,6 +6,7 @@ module
 
 public import Spec.go_etcd_io.etcd.client.v3.New
 public import Spec.go_etcd_io.etcd.client.v3.newClient
+public import Spec.go_etcd_io.etcd.client.v3.validateChannelKeys
 
 @[expose] public section
 
@@ -29,7 +30,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-theorem clientv3.New.wp_proof (wp_newClient : newClient.spec (GF := GF) (hG := hG)) :
+theorem clientv3.New.wp_proof (wp_newClient : newClient.spec (GF := GF) (hG := hG))
+    (wp_vck : validateChannelKeys.spec (GF := GF) (hG := hG)) :
     clientv3.New.spec (GF := GF) (hG := hG) := by
   intro _ cfg eps V P
   wp_start as ⟨Hlt, #Hcfg, #Hauth⟩
@@ -42,6 +44,10 @@ theorem clientv3.New.wp_proof (wp_newClient : newClient.spec (GF := GF) (hG := h
     intro h; rw [h] at Hel; have h0 := Hel.1
     exact Hpure.1.1 (List.eq_nil_of_length_eq_zero (by rw [h0]; rfl)))]
   wp_auto
+  -- (etcd-io/etcd#21765) no channel keys to validate
+  rw [show cfg.ChannelKeys' = slice.nil from Hpure.2.2.2.2.2.2.2.2]
+  wp_apply wp_vck
+  (try wp_auto)
   ipersist cfg
   wp_apply wp_newClient cfg_ptr cfg eps V P $$ [$Hlt $cfg $Hcfg $Hauth] as %cl %err Hres
   · iframe #

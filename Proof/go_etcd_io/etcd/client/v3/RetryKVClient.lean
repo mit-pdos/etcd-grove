@@ -25,7 +25,11 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 theorem RetryKVClient.wp_proof (wp_NewKVClient : NewKVClient.spec (GF := GF) (hG := hG)) :
     RetryKVClient.spec (GF := GF) (hG := hG) := by
   intro cl conn
-  wp_start as #Hconn
+  wp_start as #Hro
+  wp_auto
+  wp_alloc rc as Hrc
+  iStructNamed Hrc
+  ipersist client
   wp_auto
   wp_apply wp_NewKVClient as %v ⟨%kc, %Hv, #Hcc⟩
   subst Hv
@@ -37,7 +41,7 @@ theorem RetryKVClient.wp_proof (wp_NewKVClient : NewKVClient.spec (GF := GF) (hG
   iexists rkv
   isplitl []
   · ipureintro; rfl
-  unfold retryKVAt kvStubAt
+  unfold retryKVAt kvStubAt routingAt
   iexists kc
   iframe #
 

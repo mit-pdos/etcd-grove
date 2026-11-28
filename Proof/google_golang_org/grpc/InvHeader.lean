@@ -260,7 +260,7 @@ theorem outRawIs_of_outMD [_root_.Perennial.context.Assumptions] (ctx : GoInterf
       ∃ o, outRawIs ctx o ∗ ⌜md = outViewOf o⌝ := by
   iintro ⟨#Hpkg, #H⟩
   unfold metadata.outMD
-  icases H with ⟨%v, #Hv, #Hh⟩
+  icases H with ⟨%v, #Hv, #Hh, -⟩
   ihave #Hva := context.valueAt_of_ctxValue ctx metadata.mdOutgoingKeyAny (· = v) $$ [Hpkg Hv]
   · iframe #
   unfold metadata.outgoingHeld

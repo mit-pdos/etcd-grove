@@ -28,7 +28,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem kVClient.Range.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (wp_rcInvoke : routingClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     kVClient.Range.spec (GF := GF) (hG := hG) := by
   intro kc conn addr Spec Q ctx om cd inp req k e opts vs Ψe
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, #Hpre, #Hctx, Hin, #Hk, #He, #Hopts, #Hok, %Hsz⟩
@@ -41,6 +42,7 @@ theorem kVClient.Range.wp_proof
   wp_auto
   wp_apply wp_slice_append $$ [$Hsl $Hcap $Hopts] as %copts ⟨Hco, Hcocap, -⟩
   iunfold kvStubAt at Hstub
+  icases Hstub with ⟨%rc, #Hstub, #Hra⟩
   wp_auto
   ipersist Hco
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
@@ -55,7 +57,7 @@ theorem kVClient.Range.wp_proof
   ihave Hblank : pbRangeResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
   · simp only [pbRangeResponse]
     iexact «$r0»
-  have hI := etcdConn_InvokeMdE wp_Invoke conn addr go!"/etcdserverpb.KV/Range" pbRangeRequestT pbRangeResponseT pbRangeRequestT_reg pbRangeResponseT_reg Spec (rangeReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
+  have hI := routedConn_InvokeMdE wp_rcInvoke wp_Invoke rc conn addr go!"/etcdserverpb.KV/Range" pbRangeRequestT pbRangeResponseT pbRangeRequestT_reg pbRangeResponseT_reg Spec (rangeReqOp req k e) Q Ψe ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbRangeRequestT, pbRangeResponseT] at hI
   rw [show (pbRangeRequest (GF := GF)).ty = etcdserverpb.RangeRequest.ty from rfl,

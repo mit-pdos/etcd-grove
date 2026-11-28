@@ -22,16 +22,22 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `c.SetEndpoints(eps...)` (the endpoints `eps`, read-only) on a client whose `epMu` guards
-nothing of the proof's (`isRWMutexGuard` of `True`) and whose resolver is not dialed yet: the
-client's `endpoints` and the resolver's are `eps`. -/
+/-- `c.SetEndpoints(eps...)` (`client/v3/client.go`) on a client not yet shared (its `endpoints`
+field owned), under its `epMu`'s write lock (the guard of `chanLockR`): `c.endpoints = eps`, and
+`SetEndpoints` of the resolver of every channel of the pool, which is empty here (etcd-io/etcd#21765:
+`newClient` calls it before it adds the default channel; until then it called the client's resolver's
+`SetEndpoints` directly), with the half of the `channels` field outside the lock (`newClient`'s,
+`chanLockR`). -/
 abbrev Client.SetEndpoints.spec : Prop :=
-  ∀ (c mu r : Loc) (esl0 : GoSlice) (eps0 : List GoString) (sl : GoSlice) (eps : List GoString),
+  ∀ (c mu M : Loc) (γk : GName) (esl0 : GoSlice) (sl : GoSlice) (eps : List GoString) (dq : DFrac),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ clientF c go!"epMu" ↦□ mu ∗
-      sync.isRWMutexGuard mu (fun _ => iprop(True)) ∗ clientF c go!"endpoints" ↦ esl0 ∗
-      clientF c go!"resolver" ↦□ r ∗ etcdResolverOwn r eps0 ∗ sl ↦*□ eps }}
+      sync.isRWMutexGuard mu (chanLockR c M γk) ∗ clientF c go!"endpoints" ↦ esl0 ∗
+      ownMap M dq (∅ : GMap GoString go_etcd_io.etcd.client.v3.channel) ∗ sl ↦*□ eps ∗
+      clientF c go!"channels" ↦{DFrac.own (1 : Qp).half} M }}
     (App (Val (c @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.Client.ty @!! go!"SetEndpoints")) (Val #sl))
-  {{ RET #(); clientF c go!"endpoints" ↦ sl ∗ etcdResolverOwn r eps }}
+  {{ RET #(); clientF c go!"endpoints" ↦ sl ∗
+      ownMap M dq (∅ : GMap GoString go_etcd_io.etcd.client.v3.channel) ∗
+      clientF c go!"channels" ↦{DFrac.own (1 : Qp).half} M }}
 
 end spec
 

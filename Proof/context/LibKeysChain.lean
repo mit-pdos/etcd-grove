@@ -25,6 +25,7 @@ the WP form (`_raw`: k8s's `channelContext`, etcd's `valCtx`); and back to the W
 module
 
 public import Proof.context.LibKeys
+public import GeneratedProof.go_etcd_io.etcd.client.v3
 
 @[expose] public section
 
@@ -44,18 +45,39 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.context.Assumptions]
 
+/-- **clientv3's `channelKeyContextKey{}`** as `ctx.Value` takes it (the empty struct, as `any`;
+etcd-io/etcd#21765, the context-keyed channel pool: `channelKeyFromContext` reads it). -/
+abbrev clientv3.chanKeyAny : GoInterface :=
+  interface.mkOk go_etcd_io.etcd.client.v3.channelKeyContextKey.ty
+    #(zero_val go_etcd_io.etcd.client.v3.channelKeyContextKey)
+
+/-- **`ctx` selects no channel of clientv3's pool** (persistent; etcd-io/etcd#21765): as Perennial's
+chain says, `ctx.Value(channelKeyContextKey{})` returns `nil`, so `channelKeyForRequest` picks the
+client's default channel (`Client.connectionForContext`). No context of this repository carries a
+channel key (nothing calls `clientv3.WithChannelKey`): `Background()`, `TODO()`, their children by
+`WithCancel` and the deadline constructors, and `valueCtx`s at other keys answer `nil` there. -/
+def clientv3.noChanKey (ctx : GoInterfaceOk) : IProp GF :=
+  _root_.Perennial.context.ctxValue ctx clientv3.chanKeyAny (· = GoInterface.nil)
+
+instance clientv3.noChanKey_persistent (ctx : GoInterfaceOk) :
+    Persistent (clientv3.noChanKey (GF := GF) ctx) := by
+  unfold clientv3.noChanKey; infer_instance
+
 /-- **`ctx`'s outgoing metadata is `md`** (persistent, per heap; errdesc stage 1, 2026-11-20: until then
 the pure `metadata.outgoingOf ctx`): as Perennial's chain says (`context.ctxValue`),
 `ctx.Value(mdOutgoingKey{})` and `context.value(ctx, mdOutgoingKey{})` return one value `v`, which
 holds `md` (`outgoingHeld`: not a `rawMD` and `none`, or a `rawMD` grpc made with view `f` and
 `some f`). SpecPlan's `outMD` (with `none` for no metadata). No law concludes a pure fact from it (no
 agreement of two `md`s for one context); a spec that relates a context's metadata to something takes
-the `md` as a parameter, with `outMD ctx md` in its precondition (`notes/errdesc-ghost-plan.md`). -/
+the `md` as a parameter, with `outMD ctx md` in its precondition (`notes/errdesc-ghost-plan.md`).
+(etcd-io/etcd#21765, 2026-11-27) And `ctx` selects no channel of clientv3's pool (`clientv3.noChanKey`):
+every context a client call takes has outgoing metadata, so the fact rides with it to
+`Client.connectionForContext`, which routes the KV stub's calls by it. -/
 def metadata.outMD (ctx : GoInterfaceOk) (md : Option (GoString → Option (List GoString))) :
     IProp GF :=
   iprop(∃ v : GoInterface,
     _root_.Perennial.context.ctxValue ctx metadata.mdOutgoingKeyAny (· = v) ∗
-    metadata.outgoingHeld v md)
+    metadata.outgoingHeld v md ∗ clientv3.noChanKey ctx)
 
 instance metadata.outMD_persistent (ctx : GoInterfaceOk)
     (md : Option (GoString → Option (List GoString))) :
@@ -115,6 +137,21 @@ theorem metadata.mdOutgoingKey_notIntPtr :
     _root_.Perennial.context.notIntPtrKey metadata.mdOutgoingKeyAny :=
   context.libKeys_notIntPtr _ (by simp)
 
+theorem clientv3.chanKey_notIntPtr :
+    _root_.Perennial.context.notIntPtrKey clientv3.chanKeyAny := by
+  intro ki h
+  simp only [GoInterface.ok.injEq] at h; subst h
+  unfold go_etcd_io.etcd.client.v3.channelKeyContextKey.ty; simp
+
+/-- A context's outgoing metadata selects no channel of clientv3's pool. -/
+theorem metadata.outMD_noChanKey (ctx : GoInterfaceOk)
+    (md : Option (GoString → Option (List GoString))) :
+    metadata.outMD (GF := GF) ctx md ⊢ clientv3.noChanKey ctx := by
+  iintro #H
+  unfold metadata.outMD
+  icases H with ⟨%v, -, -, #Hn⟩
+  iexact Hn
+
 /-- A context's outgoing metadata makes it grpc's. -/
 theorem metadata.outgoingCtxOkC_of_outMD (ctx : GoInterfaceOk)
     (md : Option (GoString → Option (List GoString))) :
@@ -131,7 +168,10 @@ theorem metadata.outMD_background :
   iexists GoInterface.nil
   isplitl []
   · iapply _root_.Perennial.context.ctxValue_background
-  iapply metadata.outgoingHeld_nil
+  isplitl []
+  · iapply metadata.outgoingHeld_nil
+  unfold clientv3.noChanKey
+  iapply _root_.Perennial.context.ctxValue_background
 
 /-- `TODO()` has no outgoing metadata. -/
 theorem metadata.outMD_todo :
@@ -140,7 +180,10 @@ theorem metadata.outMD_todo :
   iexists GoInterface.nil
   isplitl []
   · iapply _root_.Perennial.context.ctxValue_todo
-  iapply metadata.outgoingHeld_nil
+  isplitl []
+  · iapply metadata.outgoingHeld_nil
+  unfold clientv3.noChanKey
+  iapply _root_.Perennial.context.ctxValue_todo
 
 theorem metadata.outgoingCtxOkC_background :
     ⊢ metadata.outgoingCtxOkC (GF := GF) _root_.Perennial.context.backgroundCtxVal := by
@@ -161,13 +204,19 @@ theorem metadata.outMD_from (parent child : GoInterfaceOk)
       metadata.outMD parent md ⊢ metadata.outMD child md := by
   iintro ⟨#Hf, #Hp⟩
   unfold metadata.outMD
-  icases Hp with ⟨%v, #Hv, #Hh⟩
+  icases Hp with ⟨%v, #Hv, #Hh, #Hn⟩
   iexists v
   iframe Hh
   unfold _root_.Perennial.context.ctxValueFrom
+  isplitl []
+  · iapply Hf
+    · ipureintro; exact metadata.mdOutgoingKey_notIntPtr
+    iexact Hv
+  iunfold clientv3.noChanKey at Hn
+  unfold clientv3.noChanKey
   iapply Hf
-  · ipureintro; exact metadata.mdOutgoingKey_notIntPtr
-  iexact Hv
+  · ipureintro; exact clientv3.chanKey_notIntPtr
+  iexact Hn
 
 /-- **A child by `WithCancel` or a deadline constructor** answers grpc's key as its parent. -/
 theorem metadata.outgoingCtxOkC_from (parent child : GoInterfaceOk) :
@@ -306,7 +355,9 @@ theorem metadata.ctxInMD_valueAt (ctx : GoInterfaceOk) md :
 theorem metadata.outMD_valueCtx (q : Loc) (p : GoInterfaceOk) (key val : GoInterface)
     (md : Option (GoString → Option (List GoString)))
     (hkey : ∀ kk : GoInterfaceOk, key = GoInterface.ok kk →
-      kk.ty ≠ google_golang_org.grpc.metadata.mdOutgoingKey.ty) :
+      kk.ty ≠ google_golang_org.grpc.metadata.mdOutgoingKey.ty)
+    (hkeyc : ∀ kk : GoInterfaceOk, key = GoInterface.ok kk →
+      kk.ty ≠ go_etcd_io.etcd.client.v3.channelKeyContextKey.ty) :
     _root_.Perennial.context.vctxField q ↦□ (interface.ok p : GoInterface) ∗
       structFieldRef _root_.Perennial.context.valueCtx go!"key" q ↦□ key ∗
       structFieldRef _root_.Perennial.context.valueCtx go!"val" q ↦□ val ∗
@@ -317,10 +368,26 @@ theorem metadata.outMD_valueCtx (q : Loc) (p : GoInterfaceOk) (key val : GoInter
   have hne : metadata.mdOutgoingKeyAny ≠ key := by
     intro h
     exact hkey _ h.symm rfl
+  have hnec : clientv3.chanKeyAny ≠ key := by
+    intro h
+    exact hkeyc _ h.symm rfl
   unfold metadata.outMD
-  icases Hp with ⟨%v, #Hpv, #Hh⟩
+  icases Hp with ⟨%v, #Hpv, #Hh, #Hn⟩
   iexists v
   iframe Hh
+  isplitl []
+  · iapply _root_.Perennial.context.ctxValue_valueCtx q p key val
+    iframe #
+    isplitl []
+    · iapply context.keyEqOk_of_ty_ne
+      intro ki kk h1 h2
+      simp only [GoInterface.ok.injEq] at h1
+      subst h1
+      exact (hkey kk h2).symm
+    · simp only [hne, ↓reduceIte]
+      iexact Hpv
+  iunfold clientv3.noChanKey at Hn
+  unfold clientv3.noChanKey
   iapply _root_.Perennial.context.ctxValue_valueCtx q p key val
   iframe #
   isplitl []
@@ -328,14 +395,16 @@ theorem metadata.outMD_valueCtx (q : Loc) (p : GoInterfaceOk) (key val : GoInter
     intro ki kk h1 h2
     simp only [GoInterface.ok.injEq] at h1
     subst h1
-    exact (hkey kk h2).symm
-  · simp only [hne, ↓reduceIte]
-    iexact Hpv
+    exact (hkeyc kk h2).symm
+  · simp only [hnec, ↓reduceIte]
+    iexact Hn
 
 /-- **A `valueCtx` at a key of another type than grpc's** answers grpc's key as its parent. -/
 theorem metadata.outgoingCtxOkC_valueCtx (q : Loc) (p : GoInterfaceOk) (key val : GoInterface)
     (hkey : ∀ kk : GoInterfaceOk, key = GoInterface.ok kk →
-      kk.ty ≠ google_golang_org.grpc.metadata.mdOutgoingKey.ty) :
+      kk.ty ≠ google_golang_org.grpc.metadata.mdOutgoingKey.ty)
+    (hkeyc : ∀ kk : GoInterfaceOk, key = GoInterface.ok kk →
+      kk.ty ≠ go_etcd_io.etcd.client.v3.channelKeyContextKey.ty) :
     _root_.Perennial.context.vctxField q ↦□ (interface.ok p : GoInterface) ∗
       structFieldRef _root_.Perennial.context.valueCtx go!"key" q ↦□ key ∗
       structFieldRef _root_.Perennial.context.valueCtx go!"val" q ↦□ val ∗
@@ -346,7 +415,7 @@ theorem metadata.outgoingCtxOkC_valueCtx (q : Loc) (p : GoInterfaceOk) (key val 
   unfold metadata.outgoingCtxOkC
   icases Hp with ⟨%md, #Hp⟩
   iexists md
-  iapply metadata.outMD_valueCtx q p key val md hkey
+  iapply metadata.outMD_valueCtx q p key val md hkey hkeyc
   iframe #
 
 /-- **A `valueCtx` at grpc's own key** (`metadata.NewOutgoingContext`, `AppendToOutgoingContext`)
@@ -356,10 +425,10 @@ theorem metadata.outMD_ownKey [md_sem : google_golang_org.grpc.metadata.Assumpti
     _root_.Perennial.context.vctxField q ↦□ (interface.ok p : GoInterface) ∗
       structFieldRef _root_.Perennial.context.valueCtx go!"key" q ↦□ metadata.mdOutgoingKeyAny ∗
       structFieldRef _root_.Perennial.context.valueCtx go!"val" q ↦□ val ∗
-      □ metadata.builtRawMDRaw (GF := GF) val f ⊢
+      □ metadata.builtRawMDRaw (GF := GF) val f ∗ clientv3.noChanKey p ⊢
       metadata.outMD (GF := GF)
         (interface.mk (go.GoType.PointerType _root_.Perennial.context.valueCtx.ty) #q) (some f) := by
-  iintro ⟨#Hf, #Hk, #Hv, #Hb⟩
+  iintro ⟨#Hf, #Hk, #Hv, #Hb, #Hn⟩
   unfold metadata.outMD
   iexists val
   isplitl []
@@ -373,32 +442,61 @@ theorem metadata.outMD_ownKey [md_sem : google_golang_org.grpc.metadata.Assumpti
         simp only [decide_true] <;> wp_auto <;> iexact HΦ
     · simp only [↓reduceIte]
       ipureintro; trivial
+  isplitl []
   · unfold metadata.outgoingHeld
     iright
     iexists f
     iframe Hb
     ipureintro; rfl
+  iunfold clientv3.noChanKey at Hn
+  unfold clientv3.noChanKey
+  iapply _root_.Perennial.context.ctxValue_valueCtx q p metadata.mdOutgoingKeyAny val
+  iframe #
+  isplitl []
+  · iapply context.keyEqOk_of_ty_ne
+    intro ki kk h1 h2
+    simp only [GoInterface.ok.injEq] at h1 h2
+    subst h1 h2
+    unfold go_etcd_io.etcd.client.v3.channelKeyContextKey.ty
+      google_golang_org.grpc.metadata.mdOutgoingKey.ty
+    simp
+  · have hne : clientv3.chanKeyAny ≠ metadata.mdOutgoingKeyAny := by
+      intro h
+      simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at h
+      have h1 := h.1
+      unfold go_etcd_io.etcd.client.v3.channelKeyContextKey.ty
+        google_golang_org.grpc.metadata.mdOutgoingKey.ty at h1
+      simp at h1
+    simp only [hne, ↓reduceIte]
+    iexact Hn
 
 /-- **A context of a type `value()` does not special-case** (k8s's `channelContext`, etcd's
 `valCtx`): its own `Value` is what the chain calls, so the WP form gives the chain form. -/
 theorem metadata.outMD_raw (ctx : GoInterfaceOk) (v : GoInterface)
     (md : Option (GoString → Option (List GoString)))
     (hty : ctx.ty ∉ _root_.Perennial.context.valueSpecialTypes) :
-    context.valueAt (GF := GF) ctx metadata.mdOutgoingKeyAny (· = v) ∗ metadata.outgoingHeld v md ⊢
+    context.valueAt (GF := GF) ctx metadata.mdOutgoingKeyAny (· = v) ∗ metadata.outgoingHeld v md ∗
+      context.valueAt ctx clientv3.chanKeyAny (· = GoInterface.nil) ⊢
       metadata.outMD ctx md := by
-  iintro ⟨#Hv, #Hh⟩
+  iintro ⟨#Hv, #Hh, #Hc⟩
   unfold metadata.outMD
   iexists v
   iframe Hh
+  isplitl []
+  · iapply _root_.Perennial.context.ctxValue_other ctx _ _ hty
+    unfold context.valueAt
+    iexact Hv
+  unfold clientv3.noChanKey
   iapply _root_.Perennial.context.ctxValue_other ctx _ _ hty
-  unfold context.valueAt
-  iexact Hv
+  iunfold context.valueAt at Hc
+  iexact Hc
 
 /-- **A context of a type `value()` does not special-case**: the WP form gives the chain form. -/
 theorem metadata.outgoingCtxOkC_raw (ctx : GoInterfaceOk)
     (hty : ctx.ty ∉ _root_.Perennial.context.valueSpecialTypes) :
-    metadata.outgoingCtxOk (GF := GF) ctx ⊢ metadata.outgoingCtxOkC ctx := by
-  iintro #H
+    metadata.outgoingCtxOk (GF := GF) ctx ∗
+      context.valueAt ctx clientv3.chanKeyAny (· = GoInterface.nil) ⊢ metadata.outgoingCtxOkC ctx := by
+  iintro ⟨#H, #Hc⟩
   unfold metadata.outgoingCtxOk metadata.outgoingCtxOkC
   icases H with ⟨%v, %md, #Hv, #Hh⟩
   iexists md
@@ -413,7 +511,7 @@ theorem metadata.outgoingCtxOk_of_outMD (ctx : GoInterfaceOk)
       metadata.outgoingCtxOk ctx := by
   iintro ⟨#Hpkg, #H⟩
   unfold metadata.outMD metadata.outgoingCtxOk
-  icases H with ⟨%v, #Hv, #Hh⟩
+  icases H with ⟨%v, #Hv, #Hh, -⟩
   iexists v, md
   iframe Hh
   iapply context.valueAt_of_ctxValue

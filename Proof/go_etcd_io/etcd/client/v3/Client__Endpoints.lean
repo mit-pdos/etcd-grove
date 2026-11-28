@@ -34,11 +34,13 @@ theorem Client.Endpoints.wp_proof : Client.Endpoints.spec (GF := GF) (hG := hG) 
   iunfold retryClientOk at Hc
   icases Hc with ⟨%Hcn, #Hlg, %tok, %atb, -, -, -, #Hep⟩
   iunfold clientEpPool at Hep
-  icases Hep with ⟨%mu, %γe, %esl, %eps, #Hmu, #Hesl, #Heps, #Hg, #Hpool⟩
+  icases Hep with ⟨%M, %γk, %esl, %eps, #Hlk, #Hesl, #Heps⟩
+  iunfold clientEpLock at Hlk
+  icases Hlk with ⟨%mu, %γe, #Hmu, #Hg, #Hpool⟩
   wp_auto_lc 1
   wp_apply wp_with_defer as %defer defer
   imod threadPool.borrowL_lc clientEpN 0 γe _ ⊤ (by simp) $$ [$Hlc1 $Hpool $Htok] with ⟨Hslot, Hloan⟩
-  wp_apply (sync.RWMutex.wp_RLock mu (fun _ => iprop(True))) $$ [$Hslot] as ⟨Hlk, -⟩
+  wp_apply (sync.RWMutex.wp_RLock mu (chanLockR c M γk)) $$ [$Hslot] as ⟨Hlk, HR⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Heps
   wp_apply (wp_slice_make2 (V := GoString) esl.len) as %sl ⟨Hsl, Hcap⟩
   · ipureintro; exact Hlen.2
@@ -51,8 +53,8 @@ theorem Client.Endpoints.wp_proof : Client.Endpoints.spec (GF := GF) (hG := hG) 
   rw [Hcp]
   (try wp_auto)
   iapply wp_fupd
-  wp_apply (sync.RWMutex.wp_RUnlock mu (fun _ => iprop(True))) $$ [$Hlk] as Hslot
-  · inext; itrivial
+  wp_apply (sync.RWMutex.wp_RUnlock mu (chanLockR c M γk)) $$ [$Hlk HR] as Hslot
+  · iexact HR
   imod threadPool.giveBackL clientEpN 0 γe _ ⊤ (by simp) $$ [$Hpool $Hloan $Hslot] with Htok
   imodintro
   (try wp_auto)

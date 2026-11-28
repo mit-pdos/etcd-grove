@@ -4,7 +4,7 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
-public import Spec.go_etcd_io.etcd.client.v3.Client__dial
+public import Spec.go_etcd_io.etcd.client.v3.Client__dialWithContext
 public import Spec.go_etcd_io.etcd.client.v3.Client__dialSetupOpts
 public import Spec.go_etcd_io.etcd.client.v3.authority
 public import Spec.google_golang_org.grpc.NewClient
@@ -31,7 +31,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem Client.dial.wp_proof
+theorem Client.dialWithContext.wp_proof
     (wp_dialSetupOpts : Client.dialSetupOpts.spec (GF := GF) (hG := hG))
     (wp_authority : authority.spec (GF := GF) (hG := hG))
     (wp_NewClient : grpc.NewClient.spec (GF := GF) (hG := hG))
@@ -39,19 +39,15 @@ theorem Client.dial.wp_proof
     (wp_PerRPCCredentials :
       credentials.perRPCCredentialBundle.PerRPCCredentials.spec (GF := GF) (hG := hG))
     (wp_WithPerRPCCredentials : grpc.WithPerRPCCredentials.spec (GF := GF) (hG := hG)) :
-    Client.dial.spec (GF := GF) (hG := hG) := by
-  intro c cfg cr sl rb esl eps atb P n
-  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, #Heps, #Hesl, %Hplain, #Hds, Hrb⟩
+    Client.dialWithContext.spec (GF := GF) (hG := hG) := by
+  intro c cfg ctx key tep cr sl rb eps atb P n
+  wp_start as ⟨Hlt, #Hc, #Hcfg, #Hdo, #Hatb, #Htb, %Hplain2, #Hds, Hrb⟩
+  obtain ⟨Hp1, Hplain⟩ := Hplain2
   -- (2026-11-24, `notes/putget-dist-plan.md` §12) the caller's options, `WithNoProxy()`'s
   iunfold noProxyOptsAt, dialOptsAt at Hdo
   icases Hdo with ⟨%osu, #Hdo, #Hdod⟩
   ihave %Hlu := (BigSepL2.bigSepL2_length (Φ := fun _ o d => grpcDialOptIs (GF := GF) o d)
     (l1 := osu) (l2 := List.replicate n GrpcDialOpt.noProxy)) $$ Hdod
-  obtain ⟨ep, rest, rfl⟩ : ∃ ep rest, eps = ep :: rest := by
-    cases eps with
-    | nil => exact absurd rfl Hplain.1
-    | cons a l => exact ⟨a, l, rfl⟩
-  have Hp1 : plainEndpoint ep := Hplain.2 ep List.mem_cons_self
   ihave #Hgrpc : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc $$ []
   · iPkgInit
   ihave #Hfmt : isPkgInit (PROP := IProp GF) pkg_id.fmt $$ []
@@ -142,25 +138,22 @@ theorem Client.dial.wp_proof
   · inext; iexists _; iexact Hn
   imodintro
   (try wp_auto)
-  ihave %Hlen := ownSlice_len _ _ _ $$ Hesl
-  rw [ite_eq_left (by simp at Hlen; word)]
-  wp_apply wp_load_slice_index esl (sint.Z (W64 0)) (ep :: rest) DFrac.discard ep (by decide) $$ [$Hesl]
-    as -
-  · ipureintro; rfl
-  wp_apply wp_authority ep as %a -
+  wp_apply wp_authority tep as %a -
   · ipureintro; exact Hp1
   wp_apply wp_slice_literal (V := GoInterface)
     [interface.mkOk go.string #(go!"etcd-endpoints"),
-      interface.mkOk go.uint64 #(k + W64 1), interface.mkOk go.string #a]
+      interface.mkOk go.uint64 #(k + W64 1), interface.mkOk go.string #key, interface.mkOk go.string #a]
   isplitr
   · ipureintro; rfl
   iintro %al ⟨Hal, -⟩
   (try wp_auto)
-  -- `Sprintf("%s://0x%x/%s", resolver.Schema, n, a)`: the scheme, then `://`
-  wp_apply (fmt.wp_Sprintf_pure wp_Sprintf go!"%s://0x%x/%s"
+  -- `Sprintf("%s://0x%x/%s/%s", resolver.Schema, n, key, a)`: the scheme, then `://`
+  wp_apply (fmt.wp_Sprintf_pure wp_Sprintf go!"%s://0x%x/%s/%s"
     [.dir none _root_.Perennial.fmt.verb_s, .lit go!"://0x", .dir none _root_.Perennial.fmt.verb_x,
-      .lit go!"/", .dir none _root_.Perennial.fmt.verb_s] _ _ _ (DFrac.own 1) (by fmt_encode)
-    (by fmt_fits) (.str _ _ _ (.int _ _ _ _ (.uint64 _) (.str _ _ _ .nil)))) $$ [$Hal] as %tgt ⟨-, %Hout⟩
+      .lit go!"/", .dir none _root_.Perennial.fmt.verb_s, .lit go!"/", .dir none _root_.Perennial.fmt.verb_s]
+    _ _ _ (DFrac.own 1) (by fmt_encode)
+    (by fmt_fits) (.str _ _ _ (.int _ _ _ _ (.uint64 _) (.str _ _ _ (.str _ _ _ .nil))))) $$ [$Hal]
+    as %tgt ⟨-, %Hout⟩
   have Hpre : (go!"etcd-endpoints" ++ go!"://") <+: tgt := by
     rw [Hout]
     simp (config := { decide := true }) [_root_.Perennial.fmt.dirOutFn, _root_.Perennial.fmt.render]
@@ -194,7 +187,7 @@ theorem Client.dial.wp_proof
       rw [List.append_nil]; exact dialOk_noProxy _ rb n Hdok1
     wp_apply wp_NewClient tgt o2 (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
         [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++ [] ++
-        List.replicate n .noProxy) rb etcdScheme (ep :: rest) clientRes (tokMdOk P) $$ [$Hgrpc Hrb]
+        List.replicate n .noProxy) rb etcdScheme eps clientRes (tokMdOk P) $$ [$Hgrpc Hrb]
       as %conn %err Hres
     · isplitr
       · iexact Hdo2
@@ -207,7 +200,7 @@ theorem Client.dial.wp_proof
       iapply BigSepL.bigSepL_nil.2; itrivial
     iapply HΦ
     iframe Hlt
-    icases Hres with (⟨%Herr, #Hconn, #Hcc, #Hco⟩ | %Herr)
+    icases Hres with (⟨%Herr, #Hconn, #Hcc, #Hco, %Hcnn⟩ | %Herr)
     · ileft
       isplitr
       · ipureintro; exact Herr
@@ -227,8 +220,10 @@ theorem Client.dial.wp_proof
         (try simp only [connOptsOf, streamIcOf_noProxy]) <;>
           (unfold streamIcOf kaOpts; split <;>
             simp [GrpcDialOpt.streamOf, List.filterMap_cons, List.filterMap_append])
+      isplitl []
       · iapply connTokOk_none conn _ P
         iexact Hcc
+      ipureintro; exact Hcnn
     · iright
       ipureintro; exact Herr
   · have Hdok : dialOk (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
@@ -237,7 +232,7 @@ theorem Client.dial.wp_proof
       dialOk_noProxy _ rb n (dialOk_perRPCCreds _ rb pc Hdok1)
     wp_apply wp_NewClient tgt o2 (kaOpts cfg ++ [GrpcDialOpt.resolvers [rb]] ++
         [.transportCreds, .streamInterceptor si, .unaryInterceptor ic] ++ [GrpcDialOpt.perRPCCreds pc] ++
-        List.replicate n .noProxy) rb etcdScheme (ep :: rest) clientRes (tokMdOk P) $$ [$Hgrpc Hrb]
+        List.replicate n .noProxy) rb etcdScheme eps clientRes (tokMdOk P) $$ [$Hgrpc Hrb]
       as %conn %err Hres
     · isplitr
       · iexact Hdo2
@@ -251,7 +246,7 @@ theorem Client.dial.wp_proof
       iexact Hpc
     iapply HΦ
     iframe Hlt
-    icases Hres with (⟨%Herr, #Hconn, #Hcc, #Hco⟩ | %Herr)
+    icases Hres with (⟨%Herr, #Hconn, #Hcc, #Hco, %Hcnn⟩ | %Herr)
     · ileft
       isplitr
       · ipureintro; exact Herr
@@ -271,8 +266,10 @@ theorem Client.dial.wp_proof
         (try simp only [connOptsOf, streamIcOf_noProxy]) <;>
           (unfold streamIcOf kaOpts; split <;>
             simp [GrpcDialOpt.streamOf, List.filterMap_cons, List.filterMap_append])
+      isplitl []
       · iapply connTokOk_one conn pc P
         iexact Hcc
+      ipureintro; exact Hcnn
     · iright
       ipureintro; exact Herr
 

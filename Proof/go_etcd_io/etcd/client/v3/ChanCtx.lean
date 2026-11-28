@@ -105,8 +105,11 @@ theorem chanCtx_outgoingCtxOkC [_root_.Perennial.context.Assumptions]
       _root_.Perennial.context.valueCtx.ty, _root_.Perennial.context.cancelCtx.ty,
       _root_.Perennial.context.withoutCancelCtx.ty, _root_.Perennial.context.timerCtx.ty,
       _root_.Perennial.context.backgroundCtx.ty, _root_.Perennial.context.todoCtx.ty]
-  iapply context.outgoingCtxOk_of_libCtxOk
-  iapply chanCtx_libCtxOk wp_Value sc $$ Pw
+  isplitl []
+  · iapply context.outgoingCtxOk_of_libCtxOk
+    iapply chanCtx_libCtxOk wp_Value sc $$ Pw
+  -- (etcd-io/etcd#21765) no channel key of clientv3's pool either
+  iapply chanCtx_valueNil wp_Value sc _ $$ Pw
 
 end valueLaws
 

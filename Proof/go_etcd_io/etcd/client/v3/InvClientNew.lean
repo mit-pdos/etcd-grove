@@ -248,14 +248,15 @@ theorem dialOk_kaOpts (cfg : go_etcd_io.etcd.client.v3.Config) (ds : List GrpcDi
 
 /-- **`New`'s configuration premise** (persistent; see the file header): the configuration `cfg`
 of one plain endpoint `ep`. (Sweep repairs 1, R1-2: its logger a zap logger, `zapLoggerOk`; until
-then `cfg.Logger' ≠ null`, which a zero `&zap.Logger{}` meets.) -/
+then `cfg.Logger' ≠ null`, which a zero `&zap.Logger{}` meets.) (etcd-io/etcd#21765) No extra channel
+keys (`ChannelKeys` nil): the client's pool holds the default channel only. -/
 def clientCfgOk (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) : IProp GF :=
   iprop(cfg.Endpoints' ↦*□ eps ∗ (∃ n : Nat, noProxyOptsAt cfg.DialOptions' n) ∗
     ⌜plainEndpoints eps ∧ cfg.TLS' = null ∧
       cfg.Token' = [] ∧ cfg.Context' = GoInterface.nil ∧
       sint.Z cfg.MaxCallSendMsgSize' ≤ 0 ∧ sint.Z cfg.MaxCallRecvMsgSize' ≤ 0 ∧
       cfg.RejectOldCluster' = false ∧
-      cfg.AutoSyncInterval' = W64 0⌝ ∗
+      cfg.AutoSyncInterval' = W64 0 ∧ cfg.ChannelKeys' = slice.nil⌝ ∗
     zapLoggerOk cfg.Logger')
 
 instance clientCfgOk_persistent (cfg : go_etcd_io.etcd.client.v3.Config) (eps : List GoString) :

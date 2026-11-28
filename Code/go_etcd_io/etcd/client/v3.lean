@@ -43,6 +43,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Auth_instance : Auth.TypeAssumptions
   authClient_instance : authClient.TypeAssumptions
   blockLogger_instance : blockLogger.TypeAssumptions
+  channelKeyContextKey_instance : channelKeyContextKey.TypeAssumptions
+  channel_instance : channel.TypeAssumptions
+  routingClientConn_instance : routingClientConn.TypeAssumptions
   Client_instance : Client.TypeAssumptions
   Option_instance : Option.TypeAssumptions
   Member_instance : Member.TypeAssumptions
@@ -128,6 +131,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   valCtx_instance : valCtx.TypeAssumptions
   NewAuth_unfold : FuncUnfold NewAuth [] NewAuth.impl
   newBlockLogger_unfold : FuncUnfold newBlockLogger [] newBlockLogger.impl
+  ChannelKeyFromContext_unfold : FuncUnfold ChannelKeyFromContext [] ChannelKeyFromContext.impl
+  channelKeyForRequest_unfold : FuncUnfold channelKeyForRequest [] channelKeyForRequest.impl
+  channelKeyFromContext_unfold : FuncUnfold channelKeyFromContext [] channelKeyFromContext.impl
+  validateChannelKeys_unfold : FuncUnfold validateChannelKeys [] validateChannelKeys.impl
+  validateChannelKey_unfold : FuncUnfold validateChannelKey [] validateChannelKey.impl
   New_unfold : FuncUnfold New [] New.impl
   authority_unfold : FuncUnfold authority [] authority.impl
   newClient_unfold : FuncUnfold newClient [] newClient.impl
@@ -216,18 +224,18 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_sync_Assumption : _root_.Perennial.sync.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
+  import_codes_Assumption : _root_.Perennial.google_golang_org.grpc.codes.Assumptions
+  import_status_Assumption : _root_.Perennial.google_golang_org.grpc.status.Assumptions
+  import_resolver_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.internal.resolver.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
-  import_codes_Assumption : _root_.Perennial.google_golang_org.grpc.codes.Assumptions
   import_grpc_credentials_Assumption : _root_.Perennial.google_golang_org.grpc.credentials.Assumptions
   import_insecure_Assumption : _root_.Perennial.google_golang_org.grpc.credentials.insecure.Assumptions
   import_keepalive_Assumption : _root_.Perennial.google_golang_org.grpc.keepalive.Assumptions
-  import_status_Assumption : _root_.Perennial.google_golang_org.grpc.status.Assumptions
   import_rpctypes_Assumption : _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions
   import_logutil_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions
   import_v3_credentials_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.credentials.Assumptions
   import_endpoint_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.internal.endpoint.Assumptions
-  import_resolver_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.internal.resolver.Assumptions
   import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
   import_tls_Assumption : _root_.Perennial.crypto.tls.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
@@ -259,6 +267,9 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.Auth_instance
   Assumptions.authClient_instance
   Assumptions.blockLogger_instance
+  Assumptions.channelKeyContextKey_instance
+  Assumptions.channel_instance
+  Assumptions.routingClientConn_instance
   Assumptions.Client_instance
   Assumptions.Option_instance
   Assumptions.Member_instance
@@ -344,6 +355,11 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.valCtx_instance
   Assumptions.NewAuth_unfold
   Assumptions.newBlockLogger_unfold
+  Assumptions.ChannelKeyFromContext_unfold
+  Assumptions.channelKeyForRequest_unfold
+  Assumptions.channelKeyFromContext_unfold
+  Assumptions.validateChannelKeys_unfold
+  Assumptions.validateChannelKey_unfold
   Assumptions.New_unfold
   Assumptions.authority_unfold
   Assumptions.newClient_unfold
@@ -432,18 +448,18 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.import_sync_Assumption
   Assumptions.import_time_Assumption
   Assumptions.import_errors_Assumption
+  Assumptions.import_codes_Assumption
+  Assumptions.import_status_Assumption
+  Assumptions.import_resolver_Assumption
   Assumptions.import_atomic_Assumption
   Assumptions.import_zap_Assumption
-  Assumptions.import_codes_Assumption
   Assumptions.import_grpc_credentials_Assumption
   Assumptions.import_insecure_Assumption
   Assumptions.import_keepalive_Assumption
-  Assumptions.import_status_Assumption
   Assumptions.import_rpctypes_Assumption
   Assumptions.import_logutil_Assumption
   Assumptions.import_v3_credentials_Assumption
   Assumptions.import_endpoint_Assumption
-  Assumptions.import_resolver_Assumption
   Assumptions.import_proto_Assumption
   Assumptions.import_tls_Assumption
   Assumptions.import_metadata_Assumption

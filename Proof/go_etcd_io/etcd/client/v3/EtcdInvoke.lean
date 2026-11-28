@@ -12,6 +12,7 @@ module
 
 public import Spec.google_golang_org.grpc.ClientConn__Invoke
 public import Proof.go_etcd_io.etcd.client.v3.InvKVConn
+public import Spec.go_etcd_io.etcd.client.v3.routingClientConn__Invoke
 
 @[expose] public section
 
@@ -268,6 +269,119 @@ theorem etcdConn_Invoke (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG 
   isplitr
   · iapply (isGrpcRpcs_md addr method Spec).1 $$ Hrpc
   iapply (reqPre_mono conn method addr vs _ _ (attemptPre_md conn om Spec m Φ)) $$ Hpre
+
+/-! ### Through the channel pool (etcd-io/etcd#21765)
+
+`RetryKVClient`'s stub calls `Invoke` on a `*routingClientConn` over the client (`routingAt rc
+conn`), which calls grpc's `Invoke` on the pool's default channel `conn` (for a context that
+selects no channel: every context with outgoing metadata, `metadata.outMD_noChanKey`), or returns
+the pool's closed error (`poolClosedErr`) once `Close` has run: an error arm of the same
+postcondition, which claims nothing of a handler (`ifcErrOut_notin`). -/
+
+/-- `etcdConn.InvokeMdE.spec` through a `*routingClientConn` over a client whose pool's default
+channel is `conn`. -/
+abbrev routedConn.InvokeMdE.spec : Prop :=
+  ∀ (rc conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
+    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+  ∀ (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF) (Ψe : GoString → IProp GF) (ctx : GoInterfaceOk)
+    (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice)
+    (vs : List GoInterface),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ levelTok 0 ∗ isEtcdConn conn addr ∗
+      isGrpcRpcsMd addr method Spec ∗ metadata.outMD ctx om ∗
+      reqPre conn method addr vs (attemptPre conn om Spec m Φ Ψe) ∗ ctxOk ctx cd ∗
+      Req.send inp m ∗ Rep.blank out ∗ opts ↦*□ vs ∗ callOptsOk vs ∗ ⌜Req.wireLen m < grpcMsgMax⌝ ∗
+      routingAt rc conn }}
+    (App (App (App (App (App
+      (Val (rc @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.routingClientConn.ty @!! go!"Invoke"))
+      (Val #(GoInterface.ok ctx))) (Val #method))
+      (Val #(interface.mkOk (go.GoType.PointerType Req.ty) #inp : GoInterface)))
+      (Val #(interface.mkOk (go.GoType.PointerType Rep.ty) #out : GoInterface)))
+      (Val #opts))
+  {{ (err : GoInterface), RET #err;
+      levelTok 0 ∗ Req.send inp m ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
+        (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err ∗
+          ifcErrOut method addr Ψe err)) }}
+
+theorem routedConn_InvokeMdE (wp_rcInvoke : routingClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    routedConn.InvokeMdE.spec (GF := GF) (hG := hG) := by
+  intro rc conn addr method Req Rep hreq hrep Spec m Φ Ψe ctx om cd inp out opts vs
+  iintro %Ψ ⟨#Hg, Htok, #Hconn0, #Hrpc, #Hom, Hpre, #Hctx, Hsend, Hblank, #Hopts, #Hok, #Hsz,
+    #Hra⟩ HΨ
+  ihave #Hn := metadata.outMD_noChanKey ctx om $$ Hom
+  ihave #Hra' := Hra
+  iunfold routingAt at Hra'
+  icases Hra' with ⟨%cl, -, -, #Hcp⟩
+  iapply (wp_rcInvoke rc conn ctx method
+    (interface.mkOk (go.GoType.PointerType Req.ty) #inp) (interface.mkOk (go.GoType.PointerType Rep.ty) #out)
+    opts (fun err => iprop(levelTok 0 ∗ Req.send inp m ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
+        (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err ∗
+          ifcErrOut method addr Ψe err))))) $$ [Htok Hpre Hsend Hblank] [HΨ]
+  · iframe Hcp Hra Hn Htok
+    isplit
+    · iintro Htok
+      unfold grpcInvokeWP
+      iapply (etcdConn_InvokeMdE wp_Invoke conn addr method Req Rep hreq hrep Spec m Φ Ψe ctx om cd inp
+        out opts vs) $$ [Htok Hpre Hsend Hblank]
+      · iframe #; iframe
+      inext
+      iintro %err Hpost
+      iexists err
+      iframe Hpost
+      ipureintro; rfl
+    · iintro Htok %err #Herr
+      iframe Htok Hsend
+      iright
+      iunfold poolClosedErr at Herr
+      icases Herr with ⟨%He, #Hse, #Hcl, #Hnh⟩
+      iframe Hse Hcl
+      isplitl []
+      · ipureintro; exact He
+      iapply ifcErrOut_notin
+      iexact Hnh
+  · inext
+    iintro %err HQ
+    iapply HΨ
+    iexact HQ
+
+/-- `etcdConn.InvokeMd.spec` through a `*routingClientConn` (as `routedConn.InvokeMdE.spec`). -/
+abbrev routedConn.InvokeMd.spec : Prop :=
+  ∀ (rc conn : Loc) (addr : List GoString) (method : GoString) (Req Rep : ProtoMsgT GF),
+    grpcReqModelOf GF Req.ty = some Req → grpcRepModelOf GF Rep.ty = some Rep →
+  ∀ (Spec : GrpcSpecMd Req.toProtoMsg Rep.toProtoMsg) (m : Req.M) (Φ : Rep.M → IProp GF) (ctx : GoInterfaceOk)
+    (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (inp out : Loc) (opts : GoSlice)
+    (vs : List GoInterface),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc ∗ levelTok 0 ∗ isEtcdConn conn addr ∗
+      isGrpcRpcsMd addr method Spec ∗ metadata.outMD ctx om ∗
+      reqPre conn method addr vs (attemptPre conn om Spec m Φ) ∗ ctxOk ctx cd ∗
+      Req.send inp m ∗ Rep.blank out ∗ opts ↦*□ vs ∗ callOptsOk vs ∗ ⌜Req.wireLen m < grpcMsgMax⌝ ∗
+      routingAt rc conn }}
+    (App (App (App (App (App
+      (Val (rc @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.routingClientConn.ty @!! go!"Invoke"))
+      (Val #(GoInterface.ok ctx))) (Val #method))
+      (Val #(interface.mkOk (go.GoType.PointerType Req.ty) #inp : GoInterface)))
+      (Val #(interface.mkOk (go.GoType.PointerType Rep.ty) #out : GoInterface)))
+      (Val #opts))
+  {{ (err : GoInterface), RET #err;
+      levelTok 0 ∗ Req.send inp m ∗
+      ((⌜err = GoInterface.nil⌝ ∗ ∃ m' : Rep.M, Rep.recv out m' ∗ Rep.recvOwn out m' ∗ Φ m') ∨
+        (⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err)) }}
+
+theorem routedConn_InvokeMd (wp_rcInvoke : routingClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    routedConn.InvokeMd.spec (GF := GF) (hG := hG) := by
+  intro rc conn addr method Req Rep hreq hrep Spec m Φ ctx om cd inp out opts vs
+  iintro %Ψ Hpre HΨ
+  iapply (routedConn_InvokeMdE wp_rcInvoke wp_Invoke rc conn addr method Req Rep hreq hrep Spec m Φ
+    (fun _ => iprop(True)) ctx om cd inp out opts vs) $$ Hpre
+  iintro %err !> ⟨Htok, Hsend, Hr⟩
+  iapply HΨ
+  iframe Htok Hsend
+  icases Hr with (H | ⟨%He, #Hse, #Hcl, -⟩)
+  · ileft; iexact H
+  · iright; iframe Hse Hcl; ipureintro; exact He
 
 end spec
 

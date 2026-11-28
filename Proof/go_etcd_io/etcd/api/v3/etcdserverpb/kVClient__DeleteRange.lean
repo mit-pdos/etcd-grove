@@ -28,7 +28,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem kVClient.DeleteRange.wp_proof
     (wp_StaticMethod : grpc.StaticMethod.spec (GF := GF) (hG := hG))
-    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG)) :
+    (wp_Invoke : grpc.ClientConn.Invoke.spec (GF := GF) (hG := hG))
+    (wp_rcInvoke : routingClientConn.Invoke.spec (GF := GF) (hG := hG)) :
     kVClient.DeleteRange.spec (GF := GF) (hG := hG) := by
   intro kc conn addr Spec Q ctx om cd inp req k e opts vs
   wp_start as ⟨Hlt, #Hstub, #Hconn, #Hrpc, #Hom, Hpre, #Hctx, Hin, #Hk, #He, #Hopts, #Hok, %Hsz⟩
@@ -41,6 +42,7 @@ theorem kVClient.DeleteRange.wp_proof
   wp_auto
   wp_apply wp_slice_append $$ [$Hsl $Hcap $Hopts] as %copts ⟨Hco, Hcocap, -⟩
   iunfold kvStubAt at Hstub
+  icases Hstub with ⟨%rc, #Hstub, #Hra⟩
   wp_auto
   ipersist Hco
   ihave #Hs1 := callOptsOk_singleton sm $$ Hsm
@@ -55,7 +57,7 @@ theorem kVClient.DeleteRange.wp_proof
   ihave Hblank : pbDeleteRangeResponse (GF := GF) |>.blank «$r0_ptr» $$ [«$r0»]
   · simp only [pbDeleteRangeResponse]
     iexact «$r0»
-  have hI := etcdConn_InvokeMd wp_Invoke conn addr go!"/etcdserverpb.KV/DeleteRange" pbDeleteRangeRequestT pbDeleteRangeResponseT pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg Spec (deleteReqOp req k e) Q ctx om cd inp «$r0_ptr» copts
+  have hI := routedConn_InvokeMd wp_rcInvoke wp_Invoke rc conn addr go!"/etcdserverpb.KV/DeleteRange" pbDeleteRangeRequestT pbDeleteRangeResponseT pbDeleteRangeRequestT_reg pbDeleteRangeResponseT_reg Spec (deleteReqOp req k e) Q ctx om cd inp «$r0_ptr» copts
     ([sm] ++ vs)
   simp only [pbDeleteRangeRequestT, pbDeleteRangeResponseT] at hI
   rw [show (pbDeleteRangeRequest (GF := GF)).ty = etcdserverpb.DeleteRangeRequest.ty from rfl,

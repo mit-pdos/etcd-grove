@@ -26,7 +26,9 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 the client is ready, `InvClientAuth.lean`). -/
 abbrev NewKV.spec : Prop :=
   ∀ (cl conn : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ clientKVAtS cl conn }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ clientKVAtS cl conn ∗
+      -- (etcd-io/etcd#21765) the client's pool, whose default channel is `conn`
+      chanRouteAt cl conn }}
     (App (Val (@! go_etcd_io.etcd.client.v3.NewKV)) (Val #cl))
   {{ (v : GoInterface), RET #v; ∃ api : Loc,
       ⌜v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api⌝ ∗

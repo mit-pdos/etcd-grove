@@ -21,12 +21,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- `RetryKVClient(c)` on a `*Client` whose connection is `conn` (read-only): a new
-`*retryKVClient` over a stub on `conn` (`retryKVAt`), as a `KVClient`. -/
+/-- `RetryKVClient(c)` on a `*Client` whose pool's default channel is `conn` (`chanRouteAt`;
+etcd-io/etcd#21765: until then its connection `conn`, read-only): a new `*retryKVClient` over a stub
+on a new `*routingClientConn` over the client, so on `conn` (`retryKVAt`), as a `KVClient`. -/
 abbrev RetryKVClient.spec : Prop :=
   ∀ (cl conn : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
-      structFieldRef go_etcd_io.etcd.client.v3.Client go!"conn" cl ↦□ conn }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ chanRouteAt cl conn }}
     (App (Val (@! go_etcd_io.etcd.client.v3.RetryKVClient)) (Val #cl))
   {{ (v : GoInterface), RET #v; ∃ rkv : Loc,
       ⌜v = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.retryKVClient.ty) #rkv⌝ ∗

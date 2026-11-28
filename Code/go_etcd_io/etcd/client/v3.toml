@@ -265,7 +265,20 @@ translate = [
   # path since Perennial e5e31069a; until then a trusted unfolding (the class `DialWithBalancerBody`)
   "Client.dialWithBalancer",
   "Client.credentialsForEndpoint",
-  "Client.dial",
+  # (etcd-io/etcd#21765, the context-keyed channel pool) `dial` became `dialWithContext` (a key and a
+  # target endpoint), called by the new `dialWithBalancerForKey`; `New` validates `Config.ChannelKeys`
+  # (`validateChannelKeys`, `validateChannelKey`, the reserved `defaultChannelKey` and the error
+  # `ErrReservedChannelKey`); `RetryKVClient`'s stub is on a `*routingClientConn`, whose `Invoke` picks
+  # the connection by the context's channel key (`Client.connectionForContext`, `channelKeyForRequest`,
+  # `ChannelKeyFromContext`, `channelKeyFromContext`, `Client.connectionPoolClosedError`,
+  # `ErrChannelKeyNotFound`). `initChannelKey`, `routingClientConn.NewStream` and `channel.close` stay
+  # names only (no proof runs them: `New`'s configurations carry no channel key).
+  "Client.dialWithContext",
+  "Client.dialWithBalancerForKey",
+  "validateChannelKeys", "validateChannelKey", "defaultChannelKey", "ErrReservedChannelKey",
+  "ErrChannelKeyNotFound",
+  "routingClientConn.Invoke", "Client.connectionForContext", "channelKeyForRequest",
+  "ChannelKeyFromContext", "channelKeyFromContext", "Client.connectionPoolClosedError",
   "Client.dialSetupOpts",
   "authority",
   "Client.autoSync",

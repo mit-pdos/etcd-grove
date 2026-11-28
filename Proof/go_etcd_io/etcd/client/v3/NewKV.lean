@@ -25,12 +25,11 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 theorem NewKV.wp_proof (wp_RetryKVClient : RetryKVClient.spec (GF := GF) (hG := hG)) :
     NewKV.spec (GF := GF) (hG := hG) := by
   intro cl conn
-  wp_start as #Hcl
+  wp_start as ⟨#Hcl, #Hro⟩
   iunfold clientKVAtS at Hcl
   icases Hcl with ⟨%Hne, %sl, #Hconn, #Hcopts, #Hok⟩
   wp_auto
-  wp_apply wp_RetryKVClient cl conn $$ [] as %v ⟨%rkv, %Hv, #Hrkv⟩
-  · iexact Hconn
+  wp_apply wp_RetryKVClient cl conn $$ [$Hpkg $Hro] as %v ⟨%rkv, %Hv, #Hrkv⟩
   subst Hv
   iStructNamed «$r0»
   ipersist remote

@@ -36,7 +36,10 @@ what they return to the connection's attempts (`connCredsOk`; every attempt is a
 the contract holds). Since 2026-11-23 (#24's S2 signatures): the credentials' contract holds for the
 resources of a family `Ok`, and the connection's calls take one of them from their callers
 (`grpcConn … Ok`). (grpc-trusted-T, T7, 2026-11-24) Any stream interceptor (until then etcd's, and one,
-`dialOk`), the passthrough resolver, and the connection's options in the post. -/
+`dialOk`), the passthrough resolver, and the connection's options in the post. (etcd-io/etcd#21765, 2026-11-27) On success the connection is not nil (`conn ≠ null`): grpc-go v1.84's
+`NewClient` returns `cc`, the `&ClientConn{...}` it allocated (`clientconn.go`, `cc := &ClientConn{`),
+whenever its error is `nil`; `Client.connectionForContext` returns the pool's channel only when its
+connection is not `nil`. -/
 abbrev grpc.NewClient.spec : Prop :=
   ∀ (target : GoString) (sl : GoSlice) (ds : List GrpcDialOpt) (rb : GoInterface)
     (scheme : GoString) (addrs : List GoString) (Ok : IProp GF → Prop) (Q : GrpcMd → IProp GF),
@@ -46,7 +49,7 @@ abbrev grpc.NewClient.spec : Prop :=
     (App (App (Val (@! google_golang_org.grpc.NewClient)) (Val #target)) (Val #sl))
   {{ (conn : Loc) (err : GoInterface), RET (PairV #conn #err);
       (⌜err = GoInterface.nil⌝ ∗ grpcConn conn addrs (unaryIcsOf ds) [] Ok ∗
-          connCredsOk conn (credsOfDial ds) Q ∗ grpcConnOpts conn (connOptsOf ds)) ∨
+          connCredsOk conn (credsOfDial ds) Q ∗ grpcConnOpts conn (connOptsOf ds) ∗ ⌜conn ≠ null⌝) ∨
         ⌜err ≠ GoInterface.nil⌝ }}
 
 end spec

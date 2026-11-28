@@ -3204,9 +3204,12 @@ _C = SPECIAL['go_etcd_io.etcd.client.v3']
 # three `errors.New` errors, the call options (grpc's `WaitForReady`, `MaxCallSendMsgSize`,
 # `MaxCallRecvMsgSize`, translated: struct literals converted to `CallOption`), their slice
 # `defaultCallOpts` and the float `defaultBackoffJitterFraction`.
-newvars_cfg(_C, ['ErrNoAvailableEndpoints', 'ErrOldCluster', 'ErrMutuallyExclusiveCfg'])
+# (etcd-io/etcd#21765, the context-keyed channel pool) and `channel_key.go`'s two `errors.New` errors,
+# `ErrChannelKeyNotFound` and `ErrReservedChannelKey`, initialized first (their file sorts first)
+_CK = ['ErrChannelKeyNotFound', 'ErrReservedChannelKey']
+newvars_cfg(_C, _CK + ['ErrNoAvailableEndpoints', 'ErrOldCluster', 'ErrMutuallyExclusiveCfg'])
 _C['before']['defaultWaitForReady'] = (
-    [l for x in ['ErrNoAvailableEndpoints', 'ErrOldCluster', 'ErrMutuallyExclusiveCfg'] for l in newvar_steps(x)] +
+    [l for x in _CK + ['ErrNoAvailableEndpoints', 'ErrOldCluster', 'ErrMutuallyExclusiveCfg'] for l in newvar_steps(x)] +
     ['try wp_auto'] + _C['before']['defaultWaitForReady'] + ['try wp_auto'] +
     # the three grpc option constructors (translated: a struct literal converted to `CallOption`)
     ['wp_func_call', 'wp_call', 'try wp_auto'] * 3 +
@@ -3214,6 +3217,8 @@ _C['before']['defaultWaitForReady'] = (
     ['wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %sco ⟨Sco, -⟩',
      'try wp_auto'])
 del _C['before']['ErrNoAvailableEndpoints'], _C['before']['ErrOldCluster'], _C['before']['ErrMutuallyExclusiveCfg']
+for _x in _CK:
+    del _C['before'][_x]
 # (prove-ps2-rqb, 2026-11-22) `defaultOptions` translated (until then the trust-boundary axiom
 # `defaultOptions_init`): `&options{..., backoffFunc: backoffLinearWithJitter(50ms, 0.10), ...}`, the
 # backoff function by its proof (over `jitterUp`'s and the trust boundary's `rand.Float64`)

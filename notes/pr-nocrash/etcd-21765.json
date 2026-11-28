@@ -1,0 +1,19 @@
+{
+  "pr": 21765,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21765",
+  "fork_branch": "pr-21765-nocrash-goose-lean",
+  "start_utc": "2026-11-27T23:53:19Z",
+  "end_utc": "2026-11-28T01:26:54Z",
+  "vm_builds": 48,
+  "vm_build_seconds": 3675,
+  "lean_files_changed": 54,
+  "lean_lines_added": 1734,
+  "lean_lines_removed": 469,
+  "go_conflicts": 3,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["Client.Close.wp_proof: still true (new nil write under epMu's write lock, consistent with chanLockR/chanHalfInv)", "etcd_dist.KV_*_dist / Txn_Commit_dist / authd KV variants: still true (in-process proofs re-proved through the router)", "grpc.NewClient.wp_proof: strengthened with conn != null on success (true of grpc-go)", "metadata.AppendToOutgoingContext, withVersion, WithRequireLeader, grpc srvRawStreamIs: outMD now also claims no channel key; true"],
+  "functions_reproved": ["RetryKVClient", "Client.SetEndpoints", "Client.dialWithContext (was dial)", "Client.dialWithBalancer", "New", "newClient", "NewKV", "Client.Endpoints", "kVClient.Put/Range/DeleteRange/Txn/Compact", "new: dialWithBalancerForKey, connectionForContext, connectionPoolClosedError, routingClientConn.Invoke, channelKeyForRequest, ChannelKeyFromContext, channelKeyFromContext, validateChannelKeys"],
+  "spec_changes": ["metadata.outMD adds clientv3.noChanKey", "epMu guard True -> chanLockR (half of channels + key), chanHalfInv", "kvStubAt via routingAt/chanRouteAt", "RetryKVClient/NewKV/SetEndpoints/dial*/dialWithBalancer specs", "clientCfgOk adds ChannelKeys = nil", "grpc.NewClient post adds conn != null"]
+}

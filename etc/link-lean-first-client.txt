@@ -27,11 +27,19 @@ grpc_ClientConn__Invoke:
 grpc_StaticMethod:
 # The generated KV stub (api/etcdserverpb/rpc_grpc.pb.go).
 NewKVClient:
-kVClient__Put: grpc_StaticMethod grpc_ClientConn__Invoke
-kVClient__Range: grpc_StaticMethod grpc_ClientConn__Invoke
+# (etcd-io/etcd#21765, the context-keyed channel pool) the stub's connection: a `*routingClientConn`
+# over the client, whose `Invoke` picks the pool's channel of the context's key (the default one)
+channelKeyFromContext:
+ChannelKeyFromContext: channelKeyFromContext
+channelKeyForRequest: ChannelKeyFromContext
+Client__connectionPoolClosedError: status_Error
+Client__connectionForContext: channelKeyForRequest Client__connectionPoolClosedError
+routingClientConn__Invoke: Client__connectionForContext
+kVClient__Put: grpc_StaticMethod grpc_ClientConn__Invoke routingClientConn__Invoke
+kVClient__Range: grpc_StaticMethod grpc_ClientConn__Invoke routingClientConn__Invoke
 # the vertical slice's unit V2: the stub's `DeleteRange` and `Txn`, over the same generic `Invoke`
-kVClient__DeleteRange: grpc_StaticMethod grpc_ClientConn__Invoke
-kVClient__Txn: grpc_StaticMethod grpc_ClientConn__Invoke
+kVClient__DeleteRange: grpc_StaticMethod grpc_ClientConn__Invoke routingClientConn__Invoke
+kVClient__Txn: grpc_StaticMethod grpc_ClientConn__Invoke routingClientConn__Invoke
 # Unit W-W (the gRPC stream wire): grpc's `ClientConn.NewStream` of any registered streaming method
 # (the stream transport, the client's stream interceptor included; `InvGrpcStream.lean`) and the
 # generic client-stream wrapper's methods (stream_interfaces.go; Goose does not translate methods
@@ -50,7 +58,7 @@ retryKVClient__Put: kVClient__Put
 CompactOp__applyCompactOpts:
 OpCompact: CompactOp__applyCompactOpts
 CompactOp__toRequest:
-kVClient__Compact: grpc_StaticMethod grpc_ClientConn__Invoke
+kVClient__Compact: grpc_StaticMethod grpc_ClientConn__Invoke routingClientConn__Invoke
 retryKVClient__Compact: kVClient__Compact
 withRepeatablePolicy:
 retryKVClient__Range: withRepeatablePolicy kVClient__Range
@@ -289,6 +297,7 @@ endpoint_RequiresCredentials:
 strings_SplitN:
 fmt_SprintfArgs:
 context_TODO:
+context_ErrAny: @
 context_WithCancelTodo: =_root_.Perennial.context.wp_withCancel =_root_.Perennial.context.cancelCtx.wp_cancel =_root_.Perennial.context.cancelCtx.wp_propagateCancel =_root_.Perennial.context.cancelCtx.wp_Done =_root_.Perennial.context.cancelCtx.wp_Err =_root_.Perennial.context.cancelCtx.wp_Value =_root_.Perennial.sync.atomic.Value.wp_Load
 # (phase7-s3-interceptor, 2026-11-26) proved over retry_interceptor.go's body (until then an axiom):
 # `withVersion`, `getToken`, the call options, the logger on `getToken`'s error, `Unimplemented`
@@ -311,15 +320,17 @@ v3_NewAuth: RetryAuthClient
 NewMaintenanceClient:
 RetryMaintenanceClient: NewMaintenanceClient
 v3_NewMaintenance: Client__GetLogger RetryMaintenanceClient
-Client__SetEndpoints: resolver_EtcdManualResolver__SetEndpoints
+Client__SetEndpoints:
 Client__credentialsForEndpoint: endpoint_RequiresCredentials
 authority: strings_SplitN
 Client__dialSetupOpts: Client__roundRobinQuorumBackoff withBackoff withMax Client__streamClientInterceptor Client__unaryClientInterceptor insecure_NewCredentials grpc_WithKeepaliveParams grpc_WithTransportCredentials grpc_WithStreamInterceptor grpc_WithUnaryInterceptor
-Client__dial: Client__dialSetupOpts authority grpc_NewClient fmt_SprintfArgs credentials_perRPCCredentialBundle__PerRPCCredentials grpc_WithPerRPCCredentials
-Client__dialWithBalancer: Client__Endpoints Client__credentialsForEndpoint grpc_WithResolvers Client__dial
+Client__dialWithContext: Client__dialSetupOpts authority grpc_NewClient fmt_SprintfArgs credentials_perRPCCredentialBundle__PerRPCCredentials grpc_WithPerRPCCredentials
+Client__dialWithBalancerForKey: Client__credentialsForEndpoint grpc_WithResolvers Client__dialWithContext
+Client__dialWithBalancer: Client__Endpoints Client__dialWithBalancerForKey
 Client__autoSync:
-newClient: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints resolver_EtcdManualResolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle
-client_v3_New: newClient
+newClient: context_TODO context_WithCancelTodo resolver_New Client__SetEndpoints resolver_EtcdManualResolver__Close Client__dialWithBalancer v3_NewCluster v3_NewKV v3_NewLease NewWatcher v3_NewAuth v3_NewMaintenance Client__getToken Client__autoSync Client__Close credentials_NewPerRPCCredentialBundle context_ErrAny
+validateChannelKeys:
+client_v3_New: newClient validateChannelKeys
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:

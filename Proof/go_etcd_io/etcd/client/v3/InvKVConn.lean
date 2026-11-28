@@ -61,6 +61,8 @@ public import Proof.google_golang_org.grpc.InvGrpc
 public import Proof.google_golang_org.grpc.InvDial
 public import Proof.google_golang_org.grpc.InvGrpcStreamer
 public import Proof.google_golang_org.grpc.metadata.Outgoing
+public import Perennial.Proof.sync.RWMutexThreads
+public import Perennial.Ghost.DGhostVar
 
 @[expose] public section
 
@@ -2243,11 +2245,143 @@ end client
 
 /-! ## The objects -/
 
-/-- **The generated stub `kc`** (`*etcdserverpb.kVClient`) on the connection `conn`. -/
+/-! ### The channel pool (etcd-io/etcd#21765)
+
+The client keeps its connections in a pool, `channels` (a map from channel keys to a connection
+and its resolver), which `newClient` fills with the default channel (and the configuration's
+`ChannelKeys`, none in this repository's configurations: `clientCfgOk`) and `Close` sets to `nil`,
+both under `epMu`'s write lock. `RetryKVClient`'s stub is on a `*routingClientConn` over the
+client, whose `Invoke` picks the connection of the context's channel key
+(`Client.connectionForContext`, under `epMu`'s read lock): the default channel's for a context
+without one (`clientv3.noChanKey`), or the pool's closed error once `Close` has run. -/
+
+/-- The namespace of the pool of `Client.epMu`'s reader slots. -/
+def clientEpN : Namespace := nroot.@"etcd_client_epmu"
+
+/-- **`epMu`'s lock predicate at fraction `q`** (etcd-io/etcd#21765; until then `True`): half of the
+client `cl`'s `channels` field (scaled by `q`), the pool's map `M` (`newClient`'s) or `nil` (once
+`Close` has run), and the key `γk` of the other half's invariant (`chanHalfInv`): a writer holds the
+whole key and so may take the other half out of the invariant, to write the field (`Close`), and
+put it back before it unlocks. `newClient` reads the field without the lock with the other half,
+before it puts it in the invariant. -/
+def chanLockR (cl M : Loc) (γk : GName) (q : Qp) : IProp GF :=
+  iprop(∃ m : Loc, structFieldRef go_etcd_io.etcd.client.v3.Client go!"channels" cl ↦{DFrac.own q.half} m ∗ ⌜m = M ∨ m = map.nil⌝ ∗
+    dghostVar γk (DFrac.own q) true)
+
+instance chanLockR_fractional (cl M : Loc) (γk : GName) :
+    Fractional (chanLockR (GF := GF) cl M γk) where
+  fractional q1 q2 := by
+    have hp := fun (m : Loc) =>
+      (typedPointsto_half_fractional (GF := GF) (structFieldRef go_etcd_io.etcd.client.v3.Client go!"channels" cl) m).fractional q1 q2
+    have hg := (dghostVar_fractional (GF := GF) γk true).fractional q1 q2
+    unfold chanLockR
+    refine ⟨?_, ?_⟩
+    · iintro ⟨%m, Hm, %Hmv, Hg⟩
+      icases (hp m).1 $$ Hm with ⟨H1, H2⟩
+      icases hg.1 $$ Hg with ⟨G1, G2⟩
+      isplitl [H1 G1]
+      · iexists m; iframe H1 G1; ipureintro; exact Hmv
+      · iexists m; iframe H2 G2; ipureintro; exact Hmv
+    · iintro ⟨⟨%m, H1, %Hmv, G1⟩, ⟨%m2, H2, -, G2⟩⟩
+      icombine H1 H2 gives %h
+      subst h
+      iexists m
+      isplitl [H1 H2]
+      · iapply (hp m).2; iframe
+      isplitr
+      · ipureintro; exact Hmv
+      · iapply hg.2; iframe
+
+/-- The namespace of the invariant of the half of a client's `channels` field outside its lock. -/
+def clientChansN : Namespace := nroot.@"etcd_client_chans"
+
+/-- **The other half of the client `cl`'s `channels` field** (persistent; etcd-io/etcd#21765): in the
+invariant, or taken out by a writer, which then holds the whole key `γk` (`chanLockR`) and leaves it
+there. -/
+def chanHalfInv (cl : Loc) (γk : GName) : IProp GF :=
+  iprop(inv clientChansN
+    iprop((∃ m : Loc, structFieldRef go_etcd_io.etcd.client.v3.Client go!"channels" cl ↦{DFrac.own (1 : Qp).half} m) ∨
+      dghostVar γk (DFrac.own 1) true))
+
+instance chanHalfInv_persistent (cl : Loc) (γk : GName) :
+    Persistent (chanHalfInv (GF := GF) cl γk) := by
+  unfold chanHalfInv; infer_instance
+
+/-- **The client `cl`'s `epMu` with the lock predicate of the pool map `M` and key `γk`**
+(persistent): a non-nil `*RWMutex`, read-only, its writer guard, and every reader slot in a level-0
+pool (`threadPool.isThreadPoolL`: a reader borrows one with its caller's `levelTok 0`). -/
+def clientEpLock (cl M : Loc) (γk : GName) : IProp GF :=
+  iprop(∃ (mu : Loc) (γe : GName),
+    structFieldRef go_etcd_io.etcd.client.v3.Client go!"epMu" cl ↦□ mu ∗
+    sync.isRWMutexGuard mu (chanLockR cl M γk) ∗
+    threadPool.isThreadPoolL clientEpN 0 γe (sync.ownRWMutex mu (chanLockR cl M γk)))
+
+instance clientEpLock_persistent (cl M : Loc) (γk : GName) :
+    Persistent (clientEpLock (GF := GF) cl M γk) := by
+  unfold clientEpLock; infer_instance
+
+/-- **The client's context** (persistent): its `ctx` field, read-only, a context whose `Err()`
+returns client errors (`ctxErrClient`), which `connectionPoolClosedError` returns. -/
+def clientCtxErrs (cl : Loc) : IProp GF :=
+  iprop(∃ (cx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
+    structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" cl ↦□ (GoInterface.ok cx) ∗
+    ctxErrClient cx cd)
+
+instance clientCtxErrs_persistent (cl : Loc) : Persistent (clientCtxErrs (GF := GF) cl) := by
+  unfold clientCtxErrs; infer_instance
+
+/-- **The client `cl`'s pool, whose default channel is the connection `conn`** (persistent): the
+connection, non-nil, in its `conn` field (read-only); the pool's map `M`, read-only, holding the
+default channel (`"default"`, `defaultChannelKey`) only; `epMu`'s lock over the `channels` field,
+with the invariant of the field's other half; and the client's context. -/
+def chanRouteAt (cl conn : Loc) : IProp GF :=
+  iprop(∃ (M r : Loc) (γk : GName), ⌜conn ≠ null⌝ ∗
+    structFieldRef go_etcd_io.etcd.client.v3.Client go!"conn" cl ↦□ conn ∗
+    ownMap M DFrac.discard
+      (<[go!"default" := go_etcd_io.etcd.client.v3.channel.mk conn r]>
+        (∅ : GMap GoString go_etcd_io.etcd.client.v3.channel)) ∗
+    clientEpLock cl M γk ∗ chanHalfInv cl γk ∗ clientCtxErrs cl)
+
+instance chanRouteAt_persistent (cl conn : Loc) : Persistent (chanRouteAt (GF := GF) cl conn) := by
+  unfold chanRouteAt; infer_instance
+
+/-- **The `*routingClientConn` `rc`** over a client whose pool's default channel is `conn` (with
+`clientv3`'s package fact, which its `Invoke` needs and the stub's callers do not hold). -/
+def routingAt (rc conn : Loc) : IProp GF :=
+  iprop(∃ cl : Loc,
+    structFieldRef go_etcd_io.etcd.client.v3.routingClientConn go!"client" rc ↦□ cl ∗
+    chanRouteAt cl conn ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3)
+
+instance routingAt_persistent (rc conn : Loc) : Persistent (routingAt (GF := GF) rc conn) := by
+  unfold routingAt; infer_instance
+
+/-- **The pool's closed error** (persistent): what `connectionPoolClosedError` returns, the client
+context's error or grpc's `Canceled` status error, a client error that is no handler's (as
+`Invoke`'s error arm asks, `ifcErrOut_notin`). -/
+def poolClosedErr (err : GoInterface) : IProp GF :=
+  iprop(⌜err ≠ GoInterface.nil ∧ clientErr err⌝ ∗ statusErrOk err ∗ errCellOk err ∗
+    notHandlerErr err)
+
+instance poolClosedErr_persistent (err : GoInterface) : Persistent (poolClosedErr (GF := GF) err) := by
+  unfold poolClosedErr; infer_instance
+
+/-- **grpc's `conn.Invoke(ctx, method, args, reply, opts...)`, returning an error meeting `Q`** (a
+weakest precondition; etcd-io/etcd#21765: what `routingClientConn.Invoke` runs on the default
+channel, stated as a definition so that a proof's method unfolding does not reach into it). -/
+def grpcInvokeWP (conn : Loc) (ctx : GoInterfaceOk) (method : GoString) (args reply : GoInterface)
+    (opts : GoSlice) (Q : GoInterface → IProp GF) : IProp GF :=
+  iprop(WP (App (App (App (App (App
+      (Val (conn @!! go.GoType.PointerType google_golang_org.grpc.ClientConn.ty @!! go!"Invoke"))
+      (Val #(GoInterface.ok ctx))) (Val #method)) (Val #args)) (Val #reply)) (Val #opts))
+    {{ v, ∃ err : GoInterface, ⌜v = #err⌝ ∗ Q err }})
+
+/-- **The generated stub `kc`** (`*etcdserverpb.kVClient`) on the connection `conn`
+(etcd-io/etcd#21765: through a `*routingClientConn` over the client, `routingAt`; until then the
+`*grpc.ClientConn` `conn` itself). -/
 def kvStubAt (kc conn : Loc) : IProp GF :=
-  iprop(structFieldRef etcdserverpb.kVClient go!"cc" kc ↦□
-    (interface.mkOk (go.GoType.PointerType google_golang_org.grpc.ClientConn.ty) #conn :
-      GoInterface))
+  iprop(∃ rc : Loc, structFieldRef etcdserverpb.kVClient go!"cc" kc ↦□
+    (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.routingClientConn.ty) #rc :
+      GoInterface) ∗ routingAt rc conn)
 
 instance kvStubAt_persistent (kc conn : Loc) : Persistent (kvStubAt (GF := GF) kc conn) := by
   unfold kvStubAt; infer_instance
@@ -2326,9 +2460,21 @@ theorem kvObjAtC_agree (api conn conn' : Loc) (addr addr' : List GoString) :
   simp at Heq
   obtain rfl := go.intoVal_inj Heq
   iunfold kvStubAt at Hs Hs'
+  icases Hs with ⟨%rc, #Hs, #Hr⟩
+  icases Hs' with ⟨%rc', #Hs', #Hr'⟩
   icombine Hs Hs' gives %Heq
   simp at Heq
-  ipureintro; exact go.intoVal_inj Heq
+  obtain rfl := go.intoVal_inj Heq
+  iunfold routingAt at Hr Hr'
+  icases Hr with ⟨%cl, #Hc, #Hro, -⟩
+  icases Hr' with ⟨%cl', #Hc', #Hro', -⟩
+  icombine Hc Hc' gives %Heq
+  subst Heq
+  iunfold chanRouteAt at Hro Hro'
+  icases Hro with ⟨%M, %r, %γk, -, #Hco, -⟩
+  icases Hro' with ⟨%M', %r', %γk', -, #Hco', -⟩
+  icombine Hco Hco' gives %Heq
+  ipureintro; exact Heq
 
 /-- **A request's precondition on a `*kv`** (D29): persistent, or ordinary over a refusal-free
 connection (a write: the `*kv` passes its client's call options, scalars, `callOptsAt`). -/

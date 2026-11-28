@@ -19,6 +19,8 @@ public import Spec.go_etcd_io.etcd.client.v3.NewAuth
 public import Spec.go_etcd_io.etcd.client.v3.NewMaintenance
 public import Spec.go_etcd_io.etcd.client.v3.Client__getToken
 public import Spec.go_etcd_io.etcd.client.v3.Client__Close
+public import Spec.context.ErrAny
+public import Proof.go_etcd_io.etcd.client.v3.ErrorsNewOk
 public import Spec.go_etcd_io.etcd.client.v3.credentials.NewPerRPCCredentialBundle
 public import Spec.go_etcd_io.etcd.client.v3.Client__autoSync
 public import Perennial.Proof.sync
@@ -63,7 +65,8 @@ theorem newClient.wp_proof
     (wp_getToken : Client.getToken.spec (GF := GF) (hG := hG))
     (wp_autoSync : Client.autoSync.spec (GF := GF) (hG := hG))
     (wp_Close : Client.Close.spec (GF := GF) (hG := hG))
-    (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG)) :
+    (wp_NewBundle : credentials.NewPerRPCCredentialBundle.spec (GF := GF) (hG := hG))
+    (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG)) :
     newClient.spec (GF := GF) (hG := hG) := by
   intro _ p cfg eps V P
   wp_start as ⟨Hlt, #Hp, #Hcfg, #Hauth⟩
@@ -71,7 +74,7 @@ theorem newClient.wp_proof
   · iapply clientNewVars_of_init; iPkgInit
   iunfold clientCfgOk at Hcfg
   icases Hcfg with ⟨#Heps, ⟨%nd, #Hdo⟩, %Hc, #Hzlg⟩
-  obtain ⟨Hplain, Htls, Htok, Hctx, Hms, Hmr, Hrej, Has⟩ := Hc
+  obtain ⟨Hplain, Htls, Htok, Hctx, Hms, Hmr, Hrej, Has, Hck⟩ := Hc
   ihave %Hlg := zapLoggerOk_ne_null _ $$ Hzlg
   ihave %Hpnn := typedPointsto_not_null _ _ _ $$ Hp
   ihave #Hpf := Hp
@@ -89,7 +92,10 @@ theorem newClient.wp_proof
   ihave #Hvars0 := Hvars
   iunfold clientNewVars at Hvars
   icases Hvars with ⟨⟨%dsl, #Hdsl, #Hdslok⟩, -, -, -⟩
-  wp_auto
+  -- (etcd-io/etcd#21765) the channel pool's map
+  wp_apply (wp_map_make1 (K := GoString) (V := go_etcd_io.etcd.client.v3.channel) go.string
+    go_etcd_io.etcd.client.v3.channel.ty) as %M HM
+  (try wp_auto)
   rw [decide_eq_false Hlg]
   wp_auto
   icases typedPointsto_not_null_dup _ _ _ $$ «$r0» with ⟨«$r0», %Hcnn⟩
@@ -206,11 +212,16 @@ theorem newClient.wp_proof
   ipersist callOpts
   -- (sweep repairs 1, B5) the endpoints mutex is not nil (`clientCheckFields`)
   icases typedPointsto_not_null_dup _ _ _ $$ «$v5» with ⟨«$v5», %Hv5nn⟩
-  imod (sync.init_RWMutex_threadPoolL (fun _ => iprop(True)) (E := ⊤) clientEpN 0 «$v5_ptr»
-    (ThreadBoundLe.threadBound_le (GF := GF))) $$ [] «$v5» with ⟨%γe, #Hguard, #Hpool⟩
-  · inext; itrivial
-  wp_apply wp_SetEndpoints «$r0_ptr» «$v5_ptr» r slice.nil eps cfg.Endpoints' eps
-    $$ [$epMu $Hguard $endpoints $resolver $Hro $Heps] as ⟨endpoints, Hro⟩
+  -- (etcd-io/etcd#21765) the lock guards half of the `channels` field (`chanLockR`), with the key of
+  -- the other half's invariant; `newClient` keeps that half until it has added the default channel
+  icases (typedPointsto_half_split _ M 1).1 $$ channels with ⟨Hch1, Hch2⟩
+  ihave Hka := dghostVar_alloc (GF := GF) true
+  imod Hka with ⟨%γk, Hkey⟩
+  imod (sync.init_RWMutex_threadPoolL (chanLockR «$r0_ptr» M γk) (E := ⊤) clientEpN 0 «$v5_ptr»
+    (ThreadBoundLe.threadBound_le (GF := GF))) $$ [Hch1 Hkey] «$v5» with ⟨%γe, #Hguard, #Hpool⟩
+  · inext; iunfold chanLockR; iexists M; iframe Hch1 Hkey; ipureintro; left; rfl
+  wp_apply wp_SetEndpoints «$r0_ptr» «$v5_ptr» M γk slice.nil cfg.Endpoints' eps (DFrac.own 1)
+    $$ [$epMu $Hguard $endpoints $HM $Heps $Hch2] as ⟨endpoints, HM, Hch2⟩
   ipersist endpoints
   ihave #Hrc : retryClientOk (GF := GF) «$r0_ptr» $$ []
   · iunfold retryClientOk
@@ -222,17 +233,42 @@ theorem newClient.wp_proof
     isplitr
     · ipureintro; intro h; exact absurd rfl h
     iunfold clientEpPool
-    iexists «$v5_ptr», γe, cfg.Endpoints', eps
-    iframe epMu endpoints Heps Hguard Hpool
+    iexists M, γk, cfg.Endpoints', eps
+    iframe endpoints Heps
+    iunfold clientEpLock
+    iexists «$v5_ptr», γe
+    iframe epMu Hguard Hpool
   ihave #HDOpt : p.[go_etcd_io.etcd.client.v3.Config, go!"DialOptions"] ↦□ cfg.DialOptions' $$ []
   · iexact DialOptions
-  wp_apply wp_dialWithBalancer «$r0_ptr» cfg GoInterface.nil r cfg.Endpoints' eps atb P nd
-    $$ [$Hlt $Hrc $cfg $Hdo $authTokenBundle $Htb $creds $endpoints $Heps $resolver $Hro]
+  wp_apply wp_dialWithBalancer «$r0_ptr» cfg GoInterface.nil r cfg.Endpoints' eps atb P nd _
+    $$ [$Hlt $Hrc $cfg $Hdo $authTokenBundle $Htb $creds $endpoints $Heps $resolver $Hro $HcliCtx]
     as %conn %derr ⟨Hlt, Hres⟩
   · ipureintro; exact Hplain
-  icases Hres with (⟨%Hderr, #HconnG, #Hctok⟩ | %Hderr)
+  icases Hres with (⟨%Hderr, #HconnG, #Hctok, %Hcnn'⟩ | %Hderr)
   · subst Hderr
+    simp only [go_etcd_io.etcd.client.v3.defaultChannelKey]
     wp_auto
+    -- (etcd-io/etcd#21765) the default channel in the pool, then no extra channel keys
+    wp_apply (wp_mapInsert (K := GoString) (V := go_etcd_io.etcd.client.v3.channel) go.string M ∅
+      go!"default" (go_etcd_io.etcd.client.v3.channel.mk conn r)) $$ HM as HM
+    (try wp_auto)
+    (try rw [Hck])
+    -- the loop over no keys: its condition is false at once
+    rw [doFor_unseal]
+    wp_call
+    wp_auto
+    imod (inv_alloc clientChansN ⊤ iprop((∃ m : Loc,
+        structFieldRef go_etcd_io.etcd.client.v3.Client go!"channels" «$r0_ptr» ↦{DFrac.own (1 : Qp).half} m) ∨
+        dghostVar γk (DFrac.own 1) true)) $$ [Hch2] with #Hhi
+    · inext; ileft; iexists M; iexact Hch2
+    ipersist HM
+    ihave #Hctxp : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+    · iPkgInit
+    have hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := by
+      right; go_type_set
+    ihave #Hall := ctxErrClientAllW_of wp_ErrAny hAs $$ Hctxp
+    iunfold ctxErrClientAllW at Hall
+    ihave #Hce := Hall $$ %ctx' %_ Hctx'
     ipersist conn
     ihave #HconnG' := HconnG
     iunfold isEtcdConnG at HconnG'
@@ -255,7 +291,18 @@ theorem newClient.wp_proof
       iexists dsl
       iframe conn callOpts Hdslok
     wp_apply wp_NewCluster «$r0_ptr» $$ [$Hcore] as %vc -
-    wp_apply wp_NewKV «$r0_ptr» conn $$ [$HkvS] as %vkv ⟨%api, %Hvkv, #HapiS⟩
+    ihave #Hroute : chanRouteAt (GF := GF) «$r0_ptr» conn $$ []
+    · iunfold chanRouteAt
+      iexists M, r, γk
+      isplitl []
+      · ipureintro; exact Hcnn'
+      iframe conn HM
+      isplitl []
+      · iunfold clientEpLock; iexists «$v5_ptr», γe; iframe epMu Hguard Hpool
+      isplitl []
+      · unfold chanHalfInv; iexact Hhi
+      iunfold clientCtxErrs; iexists ctx', _; iframe HcliCtx Hce
+    wp_apply wp_NewKV «$r0_ptr» conn $$ [$HkvS $Hroute] as %vkv ⟨%api, %Hvkv, #HapiS⟩
     wp_apply wp_NewLease «$r0_ptr» conn $$ [$Hcore $HkvS] as %vl ⟨%lp, %Hvl, #HlpS⟩
     iunfold callOptsAt at Hdslok
     icases Hdslok with ⟨%cvs, #Hcvs, -, #Hcvok, -⟩

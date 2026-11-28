@@ -303,21 +303,17 @@ theorem streamCallOptsOk_singleton (v : GoInterface) :
   iapply BigSepL.bigSepL_singleton.2
   iexact H
 
-/-- The namespace of the pool of `Client.epMu`'s reader slots. -/
-def clientEpN : Namespace := nroot.@"etcd_client_epmu"
-
 /-- **The client `c`'s endpoints and their lock** (persistent; prove-ps2-clientrdlock, 2026-11-24,
 decision 1b): its `endpoints` field, read-only once `newClient` has set it (`SetEndpoints`), a slice
 of `eps`, read-only; its `epMu`, a non-nil `*RWMutex` whose guard protects nothing (the endpoints
-are read-only: `SetEndpoints` runs before the client is shared), with every reader slot in a
+are read-only: `SetEndpoints` runs before the client is shared; since etcd-io/etcd#21765 the lock
+guards the `channels` field, `chanLockR`, in `clientEpLock`), with every reader slot in a
 level-0 pool (`threadPool.isThreadPoolL`): `Endpoints()` borrows one with its caller's `levelTok 0`
 and gives it back after `RUnlock`. -/
 def clientEpPool (c : Loc) : IProp GF :=
-  iprop(∃ (mu : Loc) (γe : GName) (esl : GoSlice) (eps : List GoString),
-    structFieldRef go_etcd_io.etcd.client.v3.Client go!"epMu" c ↦□ mu ∗
-    structFieldRef go_etcd_io.etcd.client.v3.Client go!"endpoints" c ↦□ esl ∗ esl ↦*□ eps ∗
-    sync.isRWMutexGuard mu (fun _ => iprop(True)) ∗
-    threadPool.isThreadPoolL clientEpN 0 γe (sync.ownRWMutex mu (fun _ => iprop(True))))
+  iprop(∃ (M : Loc) (γk : GName) (esl : GoSlice) (eps : List GoString),
+    clientEpLock c M γk ∗
+    structFieldRef go_etcd_io.etcd.client.v3.Client go!"endpoints" c ↦□ esl ∗ esl ↦*□ eps)
 
 instance clientEpPool_persistent (c : Loc) : Persistent (clientEpPool (GF := GF) c) := by
   unfold clientEpPool; infer_instance
