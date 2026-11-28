@@ -75,7 +75,7 @@ of length `n0`, is within `k`), `Ψ` of `es`'s register (found, value). -/
 def rdClaim (γ : GNames) (fc : FCtx GF) (n0 : Nat) (Ψ : Bool → List w8 → IProp GF) : IProp GF :=
   iprop(∀ (es : RLog) (k0 k : Nat), ⌜lastCmd es ∧ k0 ≤ es.length ∧ n0 ≤ k⌝ -∗
     noCmdBetween γ k0 (k + 1) -∗ frLb fc es -∗ £ 1 -∗ £ 1 ={⊤}=∗
-      Ψ (regOf es).isSome ((regOf es).getD []))
+      Ψ true (regOf es))
 
 end defs
 

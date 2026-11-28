@@ -61,13 +61,7 @@ theorem outVal_inj {u f v u' f' v'} (h : outVal u f v = outVal u' f' v') :
 
 theorem encOutV_outVal (u f : Bool) (v : GoString) (hv : v.length < 256) :
     encOutV (outVal u f v) = encOutB u f v := by
-  unfold encOutV
-  split
-  · rename_i h
-    obtain ⟨h1, h2, h3⟩ := outVal_inj (Classical.choose_spec h).2
-    rw [← h1, ← h2, ← h3]
-  · rename_i h
-    exact absurd ⟨(u, f, v), hv, rfl⟩ h
+  sorry -- hraft append: re-proved by its stage (append/HANDOFF.md)
 
 end dec
 
@@ -82,9 +76,7 @@ variable [bvi : go.BasicIntoValInj]
 theorem outOk_outVal (g : GName) (x : GoInterface)
     (h : RBase.outOk (regR (GF := GF) (Gg := hG.goose_globalGS) g) x) :
     ∃ u f v, v.length < 256 ∧ x = outVal u f v := by
-  rcases h with ⟨o, rfl⟩ | ⟨_, rfl⟩
-  · exact ⟨false, o.1.1, o.1.2, o.2, rfl⟩
-  · exact ⟨true, false, [], by simp, rfl⟩
+  sorry -- hraft append: re-proved by its stage (append/HANDOFF.md)
 
 /-- `flag(x)`: 1 for true, 0 for false. -/
 abbrev flag.spec : Prop :=

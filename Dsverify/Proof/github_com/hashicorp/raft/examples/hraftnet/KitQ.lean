@@ -85,8 +85,8 @@ def datumOf (i : HIn) (d : List w8) : Prop :=
 /-- `d` is the datum of a command of `es`. -/
 def cmdIn (d : List w8) (es : RLog) : Prop := ∃ e ∈ es, e.kind = kCommand ∧ e.data = d
 
-/-- The register holds an input's value, if any. -/
-def regShort (st : service.Reg) : Prop := ∀ v, st = some v → v.length < 256
+/-- The list is within an output's bound (`outBound`). -/
+def regShort (st : service.Reg) : Prop := st.length ≤ outBound
 
 /-- The output of the operation on `i` whose command ends `es1`: the store's step from the register
 before it. -/
@@ -114,6 +114,7 @@ theorem regOf_fire (es ns : RLog) (e : Entry) (i : HIn) (hns : ∀ x ∈ ns, x.k
   · have hpe : ¬ isPut e.data := fun h => hp (hd.1.1 h)
     rw [if_neg (fun h => hpe h.2), if_neg hp]
 
+/- hraft append: statement broken (its stage restates it)
 theorem regShort_foldl : ∀ (es : RLog) (st : service.Reg), regShort st → putsShort es →
     regShort (es.foldl service.applyEnt st)
   | [], _, h, _ => h
@@ -126,22 +127,18 @@ theorem regShort_foldl : ∀ (es : RLog) (st : service.Reg), regShort st → put
       intro v hv; cases hv
       exact hp e List.mem_cons_self hc.1 hc.2
     · exact h
+-/
 
 /-- The register after puts with short values is short. -/
-theorem regShort_of_putsShort (es : RLog) (h : putsShort es) : regShort (service.regOf es) :=
-  regShort_foldl es none (fun _ hv => by cases hv) h
+theorem regShort_of_putsShort (es : RLog) (h : putsShort es) : regShort (service.regOf es) := by
+  sorry -- hraft append: re-proved by its stage (append/HANDOFF.md)
 
 theorem putsShort_prefix {a b : RLog} (h : a <+: b) (hb : putsShort b) : putsShort a :=
   fun e he => hb e (h.subset he)
 
 theorem putsShort_fire (es ns : RLog) (e : Entry) (i : HIn) (h : putsShort es)
     (hns : ∀ x ∈ ns, x.kind ≠ kCommand) (hd : datumOf i e.data) : putsShort (es ++ ns ++ [e]) := by
-  intro x hx hk hp
-  simp only [List.mem_append, List.mem_singleton] at hx
-  rcases hx with (hx | hx) | rfl
-  · exact h x hx hk hp
-  · exact absurd hk (hns x hx)
-  · rw [hd.2 (hd.1.1 hp)]; exact i.2.2
+  sorry -- hraft append: re-proved by its stage (append/HANDOFF.md)
 
 theorem firedOut_eq (es ns : RLog) (e : Entry) (i : HIn) (hns : ∀ x ∈ ns, x.kind ≠ kCommand) :
     firedOut i (es ++ ns ++ [e]) = (regB.step i (regOf es)).2 := by
@@ -451,22 +448,7 @@ theorem firedOut_respAt (i : HIn) (es : RLog) (e : Entry) (hl : es.getLast? = so
     (hd : datumOf i e.data) (hs : putsShort es) :
     (firedOut i es).1 =
       if i.1.1 then (false, []) else ((service.respAt es).found', (service.respAt es).value') := by
-  unfold firedOut service.respAt
-  rw [hl]
-  simp only [regB, service.respOf]
-  by_cases hp : i.1.1 = true
-  · simp only [hp, ↓reduceIte]
-    rw [bndO_of (by simp)]
-  · have hpe : ¬ service.isPut e.data := fun h => hp (hd.1.1 h)
-    simp only [hp, hpe, Bool.false_eq_true, ↓reduceIte, service.resOf]
-    have hsh := regShort_of_putsShort _ (putsShort_prefix (List.dropLast_prefix es) hs)
-    have hlen : (regOut (service.regOf es.dropLast)).2.length < 256 := by
-      unfold regOut
-      cases h : service.regOf es.dropLast with
-      | none => simp
-      | some v => exact hsh v h
-    rw [bndO_of hlen]
-    rfl
+  sorry -- hraft append: re-proved by its stage (append/HANDOFF.md)
 
 end pure2
 
@@ -506,19 +488,19 @@ def kitTicket (g : KG) (d : List w8) (i : HIn) (Φ : HOut → IProp GF) : IProp 
 the read escrow's list (empty). -/
 def kitPre (g : KG) : IProp GF :=
   iprop(ghostMapAuth (K := List w8) (V := GName × GName × HIn) g.esc 1 ∅ ∗
-    ghostVar (A := service.Reg) g.st (1 : Qp).half none ∗ monoListAuthOwn (A := RdX) g.rd 1 [])
+    ghostVar (A := service.Reg) g.st (1 : Qp).half [] ∗ monoListAuthOwn (A := RdX) g.rd 1 [])
 
 /-- **The kit's ghost state at the deployment's start**: `kitPre` (for the draw, `kitQ_init`), the
 model's other half (for the far side's store), the ids' invariant and the clients' counters `S`. -/
 theorem kit_start (S : GMap Nat Nat) :
-    ⊢ |={⊤}=> ∃ g : KG, kitPre (GF := GF) g ∗ ghostVar (A := service.Reg) g.st (1 : Qp).half none ∗
+    ⊢ |={⊤}=> ∃ g : KG, kitPre (GF := GF) g ∗ ghostVar (A := service.Reg) g.st (1 : Qp).half [] ∗
       idInv g ∗ [∗map] c ↦ m ∈ S, seqOwn g c m := by
-  imod ghostVar_alloc (GF := GF) (none : service.Reg) with ⟨%γs, Hs⟩
+  imod ghostVar_alloc (GF := GF) ([] : service.Reg) with ⟨%γs, Hs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := List w8) (V := GName × GName × HIn) with ⟨%γe, HE⟩
   imod ghost_map_alloc (GF := GF) S with ⟨%γq, HS, Hfr⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat × Nat) (V := Unit) with ⟨%γi, HI⟩
   imod mono_list_own_alloc (GF := GF) (A := RdX) [] with ⟨%γr, Hrd, -⟩
-  icases (ghostVar_split_half (GF := GF) γs 1 (none : service.Reg)).1 $$ Hs with ⟨Hs1, Hs2⟩
+  icases (ghostVar_split_half (GF := GF) γs 1 ([] : service.Reg)).1 $$ Hs with ⟨Hs1, Hs2⟩
   imod inv_alloc idN ⊤ iprop(∃ (S' : GMap Nat Nat) (I : GMap (Nat × Nat) Unit),
       ghostMapAuth (GF := GF) γq 1 S' ∗ ghostMapAuth γi 1 I ∗
       ⌜∀ c s, I.lookup (c, s) = some () → ∃ m, S'.lookup c = some m ∧ s < m⌝) $$ [HS HI] with #Hinv
@@ -548,7 +530,7 @@ theorem kitQ_init (γ : GNames) (g : KG) :
   iexists ∅, ∅
   iframe Hinv Hops HE
   isplitl [Hs1]
-  · have h0 : service.regOf ([] : RLog) = none := rfl
+  · have h0 : service.regOf ([] : RLog) = [] := rfl
     rw [h0]
     iexact Hs1
   isplitr

@@ -410,9 +410,6 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
 variable [bvi : go.BasicIntoValInj]
 
-theorem hraftnet.wp_Gen : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Gen.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Gen.wp_proof
-
 theorem hraftnet.wp_Model : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Model.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Model.wp_proof
 
@@ -524,6 +521,18 @@ theorem hraftnet.wp_chooseOps : _root_.Perennial.github_com.hashicorp.raft.examp
 end link
 
 section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+variable [bvi : go.BasicIntoValInj]
+
+theorem hraftnet.wp_newGen : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.newGen.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.newGen.wp_proof
+
+end link
+
+section link
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
@@ -534,7 +543,7 @@ variable [ρ : RemoteGS]
 variable [NaInvG GF]
 
 theorem hraftnet.wp_remoteCheck : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.remoteCheck.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.remoteCheck.wp_proof _root_.Perennial.EtcdGrove.remote.wp_Check hraftnet.wp_Model hraftnet.wp_ClientAddrs hraftnet.wp_Codec hraftnet.wp_Gen hraftnet.wp_attempt
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.remoteCheck.wp_proof _root_.Perennial.EtcdGrove.remote.wp_Check hraftnet.wp_Model hraftnet.wp_ClientAddrs hraftnet.wp_Codec hraftnet.wp_newGen hraftnet.wp_attempt
 
 end link
 

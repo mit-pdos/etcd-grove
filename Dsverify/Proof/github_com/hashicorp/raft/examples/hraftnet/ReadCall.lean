@@ -74,41 +74,7 @@ registration: the draw's invariant's later, the frontier's), the success answer 
 theorem read_dep (K : HK GF) (v : ReadArgsV) (i : HIn) (Φ : HOut → IProp GF) (hw : i.1.1 = false) :
     drawInv K ∗ £ 1 ∗ £ 1 ∗ □ lin (Gg := hG.goose_globalGS) (regR K.g.st) i Φ ⊢
       apiSvcK K go!"Read" (encReadArgs v) (okAns (readOk Φ)) := by
-  iintro ⟨#Hdi, Hlc1, Hlc2, #Hlin⟩
-  unfold apiSvcK svcKE
-  isplitr
-  · ipureintro; exact apiArgsOk_Read v
-  iintro %n #Hc
-  imod draw_frInv K n $$ [$Hlc1 $Hdi $Hc] with #Hfi
-  unfold HK.fcs
-  imod kit_rdReg (K.γs n) K.g K.fr i Φ hw $$ [$Hfi $Hlc2 $Hlin] with ⟨%es0, %sc, #Hsc, %hsc, #Hc0, Htk⟩
-  imodintro
-  simp only [apiSvc_Read_eq]
-  iexists v, es0.length, sc, (fun f w => iprop(∃ out : HOut, ⌜out.1 = (f, w)⌝ ∗ Φ out))
-  isplitr
-  · ipureintro; rfl
-  iframe Hsc
-  isplitr
-  · ipureintro; exact hsc.1
-  isplitl [Htk]
-  · unfold rdClaim
-    iintro %es %k0 %k %h #Hnc #Hlb Hl1 Hl2
-    imod kit_rdClaim (K.γs n) K.g K.fr i Φ es0 es k0 k hsc.2 h $$ [$Hfi $Hl1 $Hl2 $Hc0 $Htk $Hnc $Hlb]
-      with ⟨%out, %ho, HΦ⟩
-    imodintro
-    iexists out
-    iframe HΦ
-    ipureintro; exact ho
-  · unfold answers okAns
-    isplitl
-    · iintro %rep ⟨%r, %Hrep, Hok⟩
-      iright
-      unfold readOk
-      iexists r
-      iframe Hok
-      ipureintro; exact Hrep
-    · iintro %msg %Hm
-      ileft; ipureintro; exact Hm
+  sorry -- hraft append: re-proved by its stage (append/HANDOFF.md)
 
 variable [rpcsem : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Assumptions]
 variable [net.rpc.Assumptions] [net.Assumptions]

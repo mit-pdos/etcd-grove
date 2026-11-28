@@ -44,44 +44,10 @@ theorem remoteCheck.wp_proof
     (wp_Model : Model.spec (GF := GF) (hG := hG))
     (wp_ClientAddrs : ClientAddrs.spec (GF := GF))
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
-    (wp_Gen : Gen.spec (GF := GF) (hG := hG))
+    (wp_newGen : newGen.spec (GF := GF) (hG := hG))
     (wp_attempt : attempt.spec (GF := GF)) :
     remoteCheck.spec (GF := GF) := by
-  intro g γp ops hops1 hops2 hrb
-  wp_start as ⟨#Hra, #Hmap, #Hpend, Hlib, Hbud⟩
-  ihave #Hcc : context.isClosedchanInit (GF := GF) $$ []
-  · iapply context.isClosedchanInit_of_init
-    iPkgInit
-  ihave #Hrp : isPkgInit (PROP := IProp GF)
-      pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote $$ []
-  · iPkgInit
-  wp_auto
-  wp_apply wp_Model as %m #Hm
-  wp_apply wp_ClientAddrs as %addrs ⟨%L, Haddrs, %HL⟩
-  subst HL
-  iapply fupd_wp
-  imod ownSlice_persist _ _ _ $$ Haddrs with #Haddrs
-  imodintro
-  wp_apply (wp_Codec g) as %cd #Hcd
-  wp_apply wp_attempt as %d -
-  ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
-  have hlen' : sint.Z addrs.len = 5 := by
-    have := Hal.1; simp only [clientAddrs, List.length_cons, List.length_nil] at this; word
-  have hops : sint.Z ops = uint.Z ops := by word
-  wp_apply wp_Check (regR g) regS γp m addrs clientAddrs cd _ ops d pendN_kit lintestN_kit
-    (regS_pendDec g) (regR_encOut_inj g) (fun st => by unfold regR; infer_instance) hrb
-    (by rw [hlen']; decide) (by rw [hops]; omega) (by rw [hlen', hops]; omega) orchBud
-    (by unfold orchBud; simp only [readTries]; have : sint.nat ops = uint.nat ops := by word
-        rw [this]; word)
-    $$ [Hlib Hbud]
-  · iframe #
-    iframe Hlib Hbud
-    iapply (show isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ⊢
-        EtcdGrove.lintest.genSpec (GF := GF) (functions github_com.hashicorp.raft.examples.hraftnet.Gen [])
-          (fun x => iprop(∃ i, ⌜x = (regR (GF := GF) (Gg := hG.goose_globalGS) g).iv i⌝)) from wp_Gen)
-    iexact Hpkg
-  iapply HΦ
-  itrivial
+  sorry -- hraft append: A2
 
 end proof
 

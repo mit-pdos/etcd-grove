@@ -38,6 +38,7 @@ open service (regOf cIdxs)
 section pure
 variable [GooseExts]
 
+/- hraft append: statement broken (its stage restates it)
 /-- A read's output is the register's answer (found, value), when the register is short. -/
 theorem readOut_eq (i : HIn) (hw : i.1.1 = false) (st : service.Reg) (h : regShort st) :
     (regB.step i st).2.1 = (st.isSome, st.getD []) := by
@@ -49,6 +50,7 @@ theorem readOut_eq (i : HIn) (hw : i.1.1 = false) (st : service.Reg) (h : regSho
     | some v => exact h v hs
   rw [bndO_of hlen]
   rfl
+-/
 
 end pure
 
@@ -165,6 +167,7 @@ theorem kit_rdReg (γ : GNames) (g : KG) (fr : GName) (i : HIn) (Φ : HOut → I
   iexists RS.length, γt, γΦ
   iframe Hidx HΦ Ht
 
+/- hraft append: statement broken (its stage restates it)
 /-- **A read claims its output** at the store's prefix `es` (which the frontier has passed, ending with
 a command): the read bound says no command lies in `(k0, k]`, `k0 ≤ |es|` and the registration frontier
 `es0` is within `k`, so `|es0| ≤ k0 ≤ |es|` (`cmd_not_between`) and the read was fired at `es`: `Φ` of
@@ -248,6 +251,7 @@ theorem kit_rdClaim (γ : GNames) (g : KG) (fr : GName) (i : HIn) (Φ : HOut →
   iframe HΦ1
   ipureintro
   exact readOut_eq i hw _ (regShort_of_putsShort _ (putsShort_prefix hpre hpure.2))
+-/
 
 end defs
 

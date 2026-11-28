@@ -32,7 +32,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.service.Store.read.spec : Pro
       isStore γ fc alb i s ∗ (⌜k0 = 0⌝ ∨ appliedLb alb k0) }}
     (App (Val (s @!! go.GoType.PointerType Store.ty @!! go!"read")) (Val #()))
   {{ (res : result), RET #res; ∃ es : RLog, frLb fc es ∗
-      ⌜lastCmd es ∧ k0 ≤ es.length ∧ res = result.mk (regOf es).isSome ((regOf es).getD [])⌝ }}
+      ⌜lastCmd es ∧ k0 ≤ es.length ∧ res = result.mk true (regOf es)⌝ }}
 
 end spec
 
