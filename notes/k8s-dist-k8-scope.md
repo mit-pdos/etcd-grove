@@ -1534,3 +1534,36 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or
 **Build of record**: `99721618ec` (code; this handoff commit adds notes only), fk-lean1, exit 0, no errors (`k8s.all.TopLevelRobustness`,
 `k8s.etcd3.Results` (the leaves of `etcd3/Link.lean`), `Spec…etcd3.SeedShared`; 12755 jobs; log `/shared/tmp/k830-build2.log`).
 `etc/tier-check.py --check`: ok.
+
+## Handoff K8-31 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or trusted text changed.
+- **`SeedShared` proved** (`Proof/.../k8s/etcd3/SeedShared.lean`): `SeededAt`'s loop with each revision the one
+  `cli.Put` answered with (`etcd_dist_client.wp_cliPutR`, `iExactEq Hau; rfl` for `seedOp`). Invariant: the puts done
+  `ps : List (w64 × KVState)` (`SeedRevsOk`: `r = σ.rev + 1 < 2^63`, increasing from `1`), the store at
+  `seedPrefL (rOf ps 0) (rOf ps 1) j`, `[∗list] p;k ∈ ps;take j [kA,kB], Q k p.2`, the AUs of `drop j [kA,kB]`; the
+  pure step `seedShared_step`. The padding loop is `SeededAt`'s.
+- **Linked in `SeedSharedLinked.lean`** (new, linking tier, `k8s_etcd3.wp_SeedShared`, takes `[NaInvG GF]`), NOT in
+  the generated `Link.lean`: its spec is over `[HasExt netExt]` (`kvClientAt`), which `Link.lean`'s sections do not
+  take (adding it there would add the instance to every linked theorem's signature). As `k8s/dist/
+  EtcdClientDistLinked.lean`. Nothing imports it yet: `RunStore`'s link will (or `etcd3/Results.lean`).
+- **`RunStore` not started in Lean.** Spec sketch (to write as `Spec/.../k8s/dist/RunStore.lean`; check with the
+  coordinator before the proof, it fixes what the API server machines owe):
+  `∀ [NetProtoGS] w eps addrs (epsL addrsL : List GoString) obs, errors.AsTarget EtcdError.ty → Nonempty (WEnv GF) →
+  threadBound GF ≤ 2^30 → plainEndpoints addrsL →`
+  `{{ isPkgInit k8s/dist ∗ levelTok 0 ∗ eps ↦*□ epsL ∗ addrs ↦*□ addrsL ∗` the cluster's `/registry/` share (what
+  `NewClients` turns into `kvClientAt … Γ`, auth off, and the two seeds' AUs with `Q k σ` := the seed is in the shared
+  history at `σ.rev + 1`) `∗` the API servers' contract (for every seeded store `g0 = seedSharedL r1 r2` the seeds'
+  `Q`s establish: `remote.Do` at `addrs[c]` per `applySpec (pMF g0 decOp)`, and `so.Compacted → PastRead in ∨
+  PinnedRead in`; K8-7/K10's, a premise) `∗ obsOk obs }} RunStore w eps addrs obs {{ r, RET #r; levelTok 0 }}`
+  (post `True`: robustness is the absence of the four panics). Proof callees: `NewClients`, `wp_SeedShared`,
+  `Client.Close`, `AwaitAccept`, `Seeded.NewCache`, `Record`, `Gen`, `RunLin2.specChk` (`Sc` = `AcceptAll`'s model, `S`
+  = `pMF g0 decOp`), `HistoryRevs`, `CheckShared` + `storeLin_shared` (first panic), `FailureFree`, `NoForeign`,
+  `Seeded.RealCheck` + `storeLin_real` (second panic). Open: the ghost link from the seeds' `Q` to `S`'s initial
+  state (`g0`), and the `atomic` counters (`past`/`pinned`/`rawLost`: only gate branches, no invariant needed beyond
+  ownership in the closure).
+- **Next**: `storeLin_real`, then `RunStore`'s spec (above) and proof.
+  (Build: 12757 jobs, exit 0.)
+
+**Build of record**: `9300894151`, fk-lean1 (`k8s.etcd3.SeedSharedLinked`, `k8s.all.TopLevelRobustness`,
+`k8s.etcd3.Results`; log `/shared/tmp/k831-build3.log`). `etc/tier-check.py --check`: ok.
