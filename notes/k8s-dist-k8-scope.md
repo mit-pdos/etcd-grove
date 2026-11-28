@@ -1506,3 +1506,31 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or
 
 **Build of record**: `802e4f2e0b`, fk-lean1, exit 0 (the 31 leaves of `etc/importers.py --leaves` of the changed
 files, 20652 jobs; log `/shared/tmp/k829-build1.log`). `etc/tier-check.py --check`: ok.
+
+## Handoff K8-30 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or trusted text changed.
+- **`Record`**: spec (`Spec/.../k8s/etcd3/Record.lean`, K8-29's) and proof (`Proof/.../Record.lean`: the watch
+  branch over `decodeWEvents`/`wevsOwnM_persist`/`lastObj`/`cache.putW`, the other `Apply`'s `cache_tail` with
+  the premise specialized at `⟨Hif, hE, hN⟩`, `done_add` copied from `Apply.lean`); linked
+  (`etc/link-lean-first-k8setcd3.txt`, `wp_Record`).
+- **The `wp_cliPutR` GAP was not one**: `CompactCallsDist.wp_cliPutR` (`etcd/dist/client/CompactCallsDist.lean`)
+  already keeps the response: `putRespMsg resp m`, `m.hdr.revision = W64 (σ.rev + 1)`, `kvRevFits (σ.rev + 1)`,
+  `kvRevLb`. Nothing added.
+- **`SeedShared.spec`** (`Spec/.../k8s/etcd3/SeedShared.lean`, new, not yet proved or linked): `kvClientAt cl api
+  eps V Γ` (auth off) and one AU per seed (`[∗list] k ∈ [kA, kB], AU … etcdKV Γ.kv (kvOpStep (seedOp k) σ) …
+  COMM Q k σ`, `wp_cliPutR`'s masks); post on `ok`: `Q kA σ1 ∗ Q kB σ2`, `r_i = σ_i.rev + 1`, `1 < r1 < r2 <
+  2^63`, and `SeededAt`'s ownership at `seedSharedL r1 r2`. The update is lost on a failed put (`RunStore` ends).
+- **WIP proof** (OFF the branch): `/shared/tmp/k830-wip/SeedShared.proof.lean` (head done to the loop; `SeedRevsOk`
+  for the invariant's puts `ps : List (w64 × KVState)`). Plan: `SeededAt`'s proof (its loop is `wp_for` after
+  `wp_auto`, as there), invariant with `ps` (store `seedPrefL` at `(ps.map Prod.fst).getD 0/1`, `[∗list] p;k ∈
+  ps;take j [kA,kB], Q k p.2`, the AUs of `drop j [kA,kB]`, `levelTok 0`); the body as `seedOne`'s
+  (`context.wp_Background`, `client.background_ctx hAs`, `wp_storeKey`, `wp_encodeV0`, `wp_bytes_to_string`,
+  `optsAt_nil`, `opSizeOk_opPutModel …`) with `etcd_dist_client.wp_cliPutR wp_Put …` and `iExactEq Hau; rfl` for
+  `seedOp`; the header read as `RunCompact.lean` (`putRespMsg`, `hdrFull`); then `SeededAt`'s padding loop. Link
+  with `@` for `kv.Put` (`v3.kv.wp_Put`, client `Link.lean`).
+- **Next**: `SeedShared`'s proof and link, `storeLin_real`, `RunStore` (over `RunLin2.specChk`).
+
+**Build of record**: `99721618ec` (code; this handoff commit adds notes only), fk-lean1, exit 0, no errors (`k8s.all.TopLevelRobustness`,
+`k8s.etcd3.Results` (the leaves of `etcd3/Link.lean`), `Spec…etcd3.SeedShared`; 12755 jobs; log `/shared/tmp/k830-build2.log`).
+`etc/tier-check.py --check`: ok.
