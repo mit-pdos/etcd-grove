@@ -274,7 +274,7 @@ theorem wr_binding (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c
       · exact .inr (.inl e2)
     · rw [wr_cf_o hk]; exact (u2 j).imp id (Or.imp id (hmono _))
   · -- UndoBindOk, the announced writes
-    obtain ⟨pm, pt, pvt, -, pc, plog⟩ := hok.pre
+    obtain ⟨pm, pt, pvt, -, pc, plog, pkeep⟩ := hok.pre
     by_cases hk : j = n
     · rw [hk, wr_undo_n hsh] at hj
       obtain rfl := Option.some.inj hj
@@ -317,12 +317,13 @@ theorem wr_binding (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c
     · rw [hk, wr_undo_n hsh] at hj
       cases Option.some.inj hj
       rw [hk]
-      obtain ⟨pm, pt, pvt, pvf, pc, plog⟩ := hok.pre
+      obtain ⟨pm, pt, pvt, pvf, pc, plog, pkeep⟩ := hok.pre
       have hrev : revLog (S₂) n.val p = S.log[n.val]! := by unfold revLog; rw [wr_log_n hsh]; exact plog
       have hvo : (S₂).voteOf p.voteTerm p.voteFor p.term = S.vote n.val := by
         rw [pvt, pvf, pt]; rfl
       refine ⟨by rw [pt]; exact Int.le_refl _, htl _ _ (by rw [pc, pt]; exact hb4 n), fun l hl => ?_, ?_,
-        fun l hl hsv => ?_, fun hv => ?_, fun y hy => absurd hy (hok.pvotes y), fun f hf => ?_⟩
+        fun l hl hsv => ?_, fun hv => ?_, fun y hy => absurd hy (hok.pvotes y), fun f hf => ?_,
+        by rw [wr_log_n hsh]; exact pkeep⟩
       · rw [hrev, hok.pconf]; rw [hok.pconf] at hl; exact hb5 n l hl
       · rw [hok.pconf]; exact (u2 n).imp id (Or.imp id (hmono _))
       · rw [pt]; rcases hb8 n l hl hsv with h | ⟨h, -⟩ <;> omega
@@ -335,7 +336,7 @@ theorem wr_binding (hs : AntSimD R dec S V net xnet) (hok : WriteOk R S G n L1 c
       obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := r1 j u hj hm
       have hrev : revLog (S₂) j.val u = revLog S j.val u := by unfold revLog; rw [wr_log_o hk]
       refine ⟨a0, htl _ _ a1, fun l hl => by rw [hrev]; exact a2 l hl,
-        a3.imp id (Or.imp id (hmono _)), a4, a5, a6, a7⟩
+        a3.imp id (Or.imp id (hmono _)), a4, a5, a6, a7.1, by rw [wr_log_o hk]; exact a7.2⟩
   · -- UndoRevD, the grants: no new grant
     change f ∈ M at hf
     by_cases hn : f ∈ S.msgs

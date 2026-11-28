@@ -382,7 +382,7 @@ theorem rd_binding (hs : AntSimD R dec S V net xnet)
       · exact .inr (.inl (e1 ▸ e2))
     · rw [rr_cf_o hj]; exact hmono _ (u2 j)
   · -- UndoBindOk, the announced writes
-    obtain ⟨pm, pt, pvt, -, pc, plog⟩ := hok.pre
+    obtain ⟨pm, pt, pvt, -, pc, plog, pkeep⟩ := hok.pre
     by_cases hk : j = n
     · rw [hk, rd_undo_n hsh] at hj
       obtain rfl := Option.some.inj hj
@@ -425,11 +425,11 @@ theorem rd_binding (hs : AntSimD R dec S V net xnet)
     · rw [hk, rd_undo_n hsh] at hj
       cases Option.some.inj hj
       rw [hk]
-      obtain ⟨-, pt, pvt, pvf, pc, plog⟩ := hok.pre
+      obtain ⟨-, pt, pvt, pvf, pc, plog, pkeep⟩ := hok.pre
       have hrev : revLog (S₂) n.val p = S.log[n.val]! := by unfold revLog; rw [rr_log_n sh4]; exact plog
       have hvo : (S₂).voteOf p.voteTerm p.voteFor p.term = S.vote n.val := by rw [pvt, pvf, pt]; rfl
       refine ⟨by rw [rr_ct_n sh1, pt]; exact hok.tge, ?_, fun l hlg => ?_, by rw [hd.pconf]; exact hmono _ (u2 n),
-        fun l hl hsv => ?_, fun hv0 => ?_, fun y hy => ?_, fun f hf => ?_⟩
+        fun l hl hsv => ?_, fun hv0 => ?_, fun y hy => ?_, fun f hf => ?_, by rw [rr_log_n sh4]; exact pkeep⟩
       · rcases hb4 n with h | ⟨q, hq, h1, h2⟩
         · exact .inl (by rw [pc]; exact h)
         · obtain ⟨q', hq', e1, e2⟩ := hok.tlDom q hq
@@ -471,7 +471,7 @@ theorem rd_binding (hs : AntSimD R dec S V net xnet)
       obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := r1 j u hj hm
       have hrev : revLog (S₂) j.val u = revLog S j.val u := by unfold revLog; rw [rr_log_o hk]
       refine ⟨by rw [rr_ct_o hk]; exact a0, ?_, fun l hlg => ?_, hmono _ a3, fun l hl hsv => ?_,
-        fun hv0 => ⟨hok.vsub _ (a5 hv0).1, (a5 hv0).2⟩, a6, a7⟩
+        fun hv0 => ⟨hok.vsub _ (a5 hv0).1, (a5 hv0).2⟩, a6, a7.1, by rw [rr_log_o hk]; exact a7.2⟩
       · rcases a1 with h | ⟨q, hq, h1, h2⟩
         · exact .inl h
         · obtain ⟨q', hq', e1, e2⟩ := hok.tlDom q hq
@@ -751,7 +751,7 @@ theorem rd_node_self1 {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → No
     hok.hlead, hok.hvself⟩
   · rw [hu] at hq
     obtain rfl := Option.some.inj hq
-    obtain ⟨pm, pt, pvt, pvf, pc, plog⟩ := hok.pre
+    obtain ⟨pm, pt, pvt, pvf, pc, plog, pkeep⟩ := hok.pre
     refine ⟨pm.trans hok.hmade.symm, (V n).dur, hok.hundo, by rw [pt]; exact d1.1, ?_,
       by rw [pc]; exact d1.2.2.2, ?_⟩
     · rw [pt, pvt, pvf]; exact d1.2.1
