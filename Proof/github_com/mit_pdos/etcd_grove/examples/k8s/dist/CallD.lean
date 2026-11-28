@@ -19,6 +19,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreListCase
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreRW
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.PfxTxn
 
 @[expose] public section
 
