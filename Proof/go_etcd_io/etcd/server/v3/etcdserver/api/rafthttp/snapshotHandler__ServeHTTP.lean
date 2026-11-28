@@ -85,10 +85,11 @@ theorem bodyStream_readFullAt (hRF : http.ReadFull_stream_spec (GF := GF)) (rd :
   · imodintro; ipureintro; exact Hys.2.2.2
   ipureintro; exact ⟨Hys.1, Hys.2.1, Hys.2.2.1⟩
 
-/-- A message's snapshot's metadata, read out of an owned message and put back. -/
+/-- A message's snapshot's metadata, read out of an owned message and put back; its snapshot
+pointer not `nil`. -/
 theorem msgPtsC_snapMeta (ml : Loc) (dq dqe : DFrac) (cap : Bool) (st : MsgSt) (sn : SnapshotM)
     (h : st.snap = some sn) :
-    msgPtsC (GF := GF) ml dq dqe cap st ⊢ ∃ ps pm : Loc,
+    msgPtsC (GF := GF) ml dq dqe cap st ⊢ ∃ ps pm : Loc, ⌜ps ≠ null⌝ ∗
       ml.[raftpb.Message, go!"Snapshot"] ↦{dq} ps ∗ ps.[raftpb.Snapshot, go!"Metadata"] ↦{dq} pm ∗
       smOpt pm dq sn.Metadata' ∗
       (ml.[raftpb.Message, go!"Snapshot"] ↦{dq} ps -∗ ps.[raftpb.Snapshot, go!"Metadata"] ↦{dq} pm -∗
@@ -102,6 +103,8 @@ theorem msgPtsC_snapMeta (ml : Loc) (dq dqe : DFrac) (cap : Bool) (st : MsgSt) (
   iNamed Hsn
   iexists ps, pm
   iframe HSn HM Hm
+  isplitr
+  · ipureintro; exact Hnn
   iintro HSn HM Hm
   iexists _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _
   iframe
@@ -398,6 +401,12 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
           (try wp_auto)
           wp_apply hGetType.1 ml _ _ _ st $$ [$Hm] as Hm
           rw [Hweq.1, Hty0]
+          -- (etcd#22441) `m.Snapshot == nil`: not, the sender's message has its snapshot
+          have Hsn' : st.snap = some sn := by rw [Hweq.2.2.1]; exact Hsn0
+          ihave ⟨%psn, %pm, %Hpsn, Hmsn, Hmmd, Hsm, Hclose⟩ := msgPtsC_snapMeta ml _ _ _ st sn Hsn' $$ Hm
+          (try wp_auto)
+          wp_if_destruct
+          · exact absurd rfl Hpsn
           -- `snapshotReceiveInflights.WithLabelValues(from).Inc()`, its `Dec()` deferred
           with_from hGWLV vRI HRIl fs (Hfs ▸ types.idStr_ascii _)
           iunfold go_etcd_io.etcd.server.v3.storage.mvcc.gaugeSpec at Hmet
@@ -405,8 +414,6 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
           wp_apply HInc
           (try wp_auto)
           -- the log, reading the snapshot's index
-          have Hsn' : st.snap = some sn := by rw [Hweq.2.2.1]; exact Hsn0
-          ihave ⟨%psn, %pm, Hmsn, Hmmd, Hsm, Hclose⟩ := msgPtsC_snapMeta ml _ _ _ st sn Hsn' $$ Hm
           zap_log
           -- `n, err := h.snapshotter.SaveDBFrom(r.Body, index)`: the rest of the body, an image of `D`
           ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
