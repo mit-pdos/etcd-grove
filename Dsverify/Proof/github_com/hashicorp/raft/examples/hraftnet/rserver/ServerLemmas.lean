@@ -125,7 +125,7 @@ theorem rg_readN0_au (K : HK GF) (j : Nat) (rg : RG) (Ψ : Option Nat → IProp 
     iframe
   · -- the marker of size `n`: the disk's boot at `dir/raft`'s image, `pre` → `rstd n g v`
     unfold rsrvM
-    icases HM with ⟨%HN0, #Hc, #Hpp, %rc, %X, %svs, Hdc, #Hls, %Hrc⟩
+    icases HM with ⟨%HN0, #Hc, #Hpp, %rc, %X, %svs, Hdc, %Hrc⟩
     obtain ⟨hsnapP, ⟨I, hI, hsr, hm, hci, hS⟩, hsn⟩ := Hrc
     obtain ⟨sr1, sr2⟩ := sr
     obtain ⟨ss1, ss2⟩ := ss
@@ -149,7 +149,7 @@ theorem rg_readN0_au (K : HK GF) (j : Nat) (rg : RG) (Ψ : Option Nat → IProp 
       isplitr; · ipureintro; exact HN0
       iframe Hc Hpp
       iexists rc, X, svs, I.absL (W64 0), I.absS
-      iframe Hdc Hls Hl Hs
+      iframe Hdc Hl Hs
       ipureintro
       exact ⟨hsn, hsnapP, hm, hci, rfl, hS, I, hI, rfl⟩
     imodintro
