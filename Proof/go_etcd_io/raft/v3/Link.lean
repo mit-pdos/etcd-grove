@@ -99,6 +99,7 @@ public import Proof.go_etcd_io.raft.v3.newNode
 public import Proof.go_etcd_io.raft.v3.newRaft
 public import Proof.go_etcd_io.raft.v3.newReadOnly
 public import Proof.go_etcd_io.raft.v3.newStorageAppendRespMsg
+public import Proof.go_etcd_io.raft.v3.newStorageApplyMsg
 public import Proof.go_etcd_io.raft.v3.newStorageApplyRespMsg
 public import Proof.go_etcd_io.raft.v3.node__Advance
 public import Proof.go_etcd_io.raft.v3.node__ApplyConfChange
@@ -1377,6 +1378,10 @@ theorem wp_SetLogger :
 theorem StateType.wp_String :
     StateType.String.spec (GF := GF) (hG := hG) :=
   StateType.String.wp_proof
+
+theorem wp_newStorageApplyMsg [StorageModel GF] :
+    newStorageApplyMsg.spec (GF := GF) (hG := hG) :=
+  newStorageApplyMsg.wp_proof raftpb.MessageType.wp_Enum wp_newStorageApplyRespMsg
 
 theorem quorum.mapAckIndexer.wp_AckedIndex :
     quorum.mapAckIndexer.AckedIndex.spec (GF := GF) (hG := hG) :=
