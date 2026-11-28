@@ -17,6 +17,20 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `reflectExt` has no crash interpretation (2026-11-28, reflect-ext, branch `reflect-ext/2026-11-27`)
+
+- **Limitation.** Perennial's reflection extension (`GooseLang/Ext/Reflect/{Impl,Specs}.lean`, on its
+  branch `reflect-ext/2026-11-27`) gives `reflect_semantics`, `reflect_interp` and
+  `reflect_init_compat`, but no `ExtCrashInterp reflectExt`, which every closed list of extensions run
+  with crashes needs (`GooseCrashInterp`'s tuple).
+- **Who needs it.** Every crash-adequacy list here (`fsExts`, `osFsExts`, `netExts`, `kvraftExts`,
+  `kvraftUdpExts` and their `...With Q` variants), now that each has `reflectExt`.
+- **Workaround here.** `GooseLang/Ext/Reflect/CrashInterp.lean`'s `reflect_crash_interp`: `crashStart`
+  is `emp`, the ghost state (none) stays none. Untrusted.
+- **Proposed change.** The same instance in Perennial's `Ext/Reflect/Specs.lean` (or beside
+  `CrashAdequacy.lean`), on the reflect-ext branch; then this module goes.
+- **Status.** Open.
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`
