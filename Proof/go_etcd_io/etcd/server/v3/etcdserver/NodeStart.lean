@@ -82,7 +82,9 @@ def rnFixed (a : Loc) (rv : raftNode) : IProp GF :=
     "#msgSnapCR" ∷ rnMsgSnapCAddr a ↦□ rv.msgSnapC' ∗ "#applycR" ∷ rnApplycAddr a ↦□ rv.applyc' ∗
     "#readStateCR" ∷ rnReadStateCAddr a ↦□ rv.readStateC' ∗ "#tickerR" ∷ rnTickerAddr a ↦□ rv.ticker' ∗
     "#tdR" ∷ rnTdAddr a ↦□ rv.td' ∗ "#stoppedR" ∷ rnStoppedAddr a ↦□ rv.stopped' ∗
-    "#doneR" ∷ rnDoneAddr a ↦□ rv.done')
+    "#doneR" ∷ rnDoneAddr a ↦□ rv.done' ∗
+    "#asyncStorageWritesC" ∷ rnAsyncAddr a ↦□ rv.raftNodeConfig'.asyncStorageWrites' ∗
+    "#cancelStorageResponsesR" ∷ rnCancelAddr a ↦□ rv.cancelStorageResponses')
 
 instance rnFixed_persistent (a : Loc) (rv : raftNode) : Persistent (rnFixed (GF := GF) a rv) := by
   unfold rnFixed; infer_instance
@@ -110,6 +112,8 @@ theorem rnFixed_split (a : Loc) (rv : raftNode) :
   ipersist tdR
   ipersist stoppedR
   ipersist doneR
+  ipersist asyncStorageWritesC
+  ipersist cancelStorageResponsesR
   imodintro
   iframe transportC latestTickTsR initialReplayTermsC
   iunfold rnFixed
@@ -125,7 +129,9 @@ pools at levels 3 and 4, half of the lock's `2 ^ 30 - 1` slots each, under `thre
 the node is raft's (`Hnode`, recorded in `isRaftNode`). -/
 theorem isRaftNode_of_rnParts (E : RNEnv GF) (γ : RNNames GF) (a : Loc) (rv : raftNode)
     (Hnode : rv.raftNodeConfig'.Node' = interface.mkOk (go.GoType.PointerType go_etcd_io.raft.v3.node.ty) #γ.nl.loc)
-    (Hbnd : threadBound GF ≤ 2 ^ 29) :
+    (Hbnd : threadBound GF ≤ 2 ^ 29)
+    -- (pr-nocrash etcd#22223) the `Ready` path's wrapper: asynchronous storage writes off
+    (Hasync : rv.raftNodeConfig'.asyncStorageWrites' = false) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       rnEnvOk E γ ∗ rnLogFits γ ∗ rnReadStateBridge E γ ∗
       -- (restart S3 item 7) the restart data
@@ -176,7 +182,7 @@ theorem isRaftNode_of_rnParts (E : RNEnv GF) (γ : RNNames GF) (a : Loc) (rv : r
     iexists rv.lg', rv.tickMu', rv.raftNodeConfig'.raftStorage', rv.td', rv.ticker',
       rv.raftNodeConfig'.Node', rv.raftNodeConfig'.storage', rv.raftNodeConfig'.transport',
       rv.raftNodeConfig'.isIDRemoved', rv.raftNodeConfig'.heartbeat', rv.msgSnapC', rv.applyc',
-      rv.readStateC', rv.stopped', rv.done'
+      rv.readStateC', rv.stopped', rv.done', rv.cancelStorageResponses'
     simp only [named]
     iframe #
     isplitr
@@ -185,11 +191,14 @@ theorem isRaftNode_of_rnParts (E : RNEnv GF) (γ : RNNames GF) (a : Loc) (rv : r
     · rw [Hmsγ]; iexact Hmsi
     isplitr
     · ipureintro; exact Hnode
-    iunfold rnTickPool
-    iintro %l %hl
-    rcases hl with rfl | rfl
-    · iexists γt3; iexact Htp3
-    · iexists γt4; iexact Htp4
+    isplitr
+    · iunfold rnTickPool
+      iintro %l %hl
+      rcases hl with rfl | rfl
+      · iexists γt3; iexact Htp3
+      · iexists γt4; iexact Htp4
+    rw [← Hasync]
+    iframe #
   · iframe NodeC transportC
     iunfold rnWorkerStartTok
     isplitl [Hdtok]

@@ -339,7 +339,7 @@ theorem raftNode.start.wp_proof
         icases Hrsci' with ⟨%γrs, #Hrsb⟩
         wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ rd_ptr ↦ rd ∗ r_ptr ↦ r) ∨
             (⌜v = returnVal #()⌝ ∗ E.ST ∗ nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half ∗
-              storage.walOpen γ.wal.h (1 : Qp).half ∗ token γ.wal.app)))
+              storage.walOpen γ.wal.h (1 : Qp).half ∗ token γ.wal.app ∗ r_ptr ↦ r)))
           with [rd r]
         · -- no read states
           ileft
@@ -431,11 +431,11 @@ theorem raftNode.start.wp_proof
             iintro %u ⟨HST, Hrun2, Hwo2, Hwap⟩
             try wp_auto
             iright
-            iframe HST Hrun2 Hwo2 Hwap
+            iframe HST Hrun2 Hwo2 Hwap r
             ipureintro; rfl
           iapply BigAndL.bigAndL_nil.2
           itrivial
-        iintro (⟨%Hv, rd, r⟩ | ⟨%Hv, HST, Hrun2, Hwo2, Hwap⟩)
+        iintro (⟨%Hv, rd, r⟩ | ⟨%Hv, HST, Hrun2, Hwo2, Hwap, r⟩)
         rotate_left
         · -- returned (`<-r.stopped`): the deferred `onStop`, with the running token's two halves
           subst Hv
@@ -443,6 +443,11 @@ theorem raftNode.start.wp_proof
           wp_for_post
           ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
           ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
+          -- (pr-nocrash etcd#22223) the deferred function: no append worker to stop, `cancelStorageResponses()`
+          (try wp_auto)
+          wp_apply wp_rnCancel cf $$ []
+          · iexact Hcan
+          (try wp_auto)
           wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hpend Hprod Hauth]
           · icases Hwl with ⟨Hws, Hwm⟩
             iframe Hws Hwap Hwm
@@ -486,14 +491,18 @@ theorem raftNode.start.wp_proof
         · ileft; ipureintro; have := uint_nat_eq p'.Commit'; omega
         -- `notifyc` (2026-10-31, #3: two sends, after `Sync` and after the messages, the
         -- two-receive notify, `NotifyC2.lean`), `raftAdvancedC`
-        wp_apply chan.wp_make2 (V := Unit) $$ [] as %nc %γnc0 ⟨#Hncch, %Hncap, Hncown⟩
-        · ipureintro; decide
-        -- (sweep repairs 1, W2) the first send's payload: the WAL's records at or above the
-        -- snapshot's index, from its `SaveSnap` (`rnApSnap`'s)
-        imod start_notify2 (iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗
-            ⌜m.Index' = l.snap.Metadata'.Index'⌝)) iprop(True) nc γnc0
-          (by rw [Hncap]; rfl) $$ Hncch Hncown with
-          ⟨%γnc, %Hγnc, #Hncb, Hnsnd, Hnrcv⟩
+        -- (pr-nocrash etcd#22223) `snapshotPersistedC` (its close tells the WAL's snapshot record),
+        -- `raftStorageReadyC` (tells nothing), `applyCompletedC` (closed by the apply thread)
+        wp_apply chan.wp_make1 (V := Unit) as %spc %γsp ⟨#Hspch, -, Hspown⟩
+        imod alloc_broadcast_chan (E := ⊤) (iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗
+            ⌜m.Index' = l.snap.Metadata'.Index'⌝)) γsp spc $$ Hspch Hspown with Hspp
+        icases ownBroadcastChan_pending_unknown _ _ _ $$ Hspp with ⟨Hspp, #HspU⟩
+        wp_apply chan.wp_make1 (V := Unit) as %rsc %γrs ⟨#Hrsch, -, Hrsown⟩
+        imod alloc_broadcast_chan (E := ⊤) iprop(True) γrs rsc $$ Hrsch Hrsown with Hrsp
+        icases ownBroadcastChan_pending_unknown _ _ _ $$ Hrsp with ⟨Hrsp, #HrsU⟩
+        wp_apply chan.wp_make1 (V := Unit) as %acc %γacc ⟨#Haccch, -, Haccown⟩
+        ihave %Haccnn := isChan_not_null _ _ _ $$ Haccch
+        imod alloc_once_chan (E := ⊤) iprop(True) γacc acc $$ Haccch Haccown with ⟨%γt, Hacccl, -⟩
         wp_apply chan.wp_make2 (V := Unit) $$ [] as %ac %γac ⟨#Hacch, -, Hacown⟩
         · ipureintro; decide
         -- its close carries the node's applied index at the snapshot's and the frozen dummy entry
@@ -539,9 +548,11 @@ theorem raftNode.start.wp_proof
         wp_apply wp_CloneS.2.2.2.1 l.ptr _ l.snap $$ [$Hppkg $Hsn] as %c2 ⟨Hsn, Hc2⟩
         imod ownSnapS_persist _ _ _ $$ Hc2 with #Hc2
         ihave #Hc2M := ownSnapS_M _ _ _ $$ Hc2
-        irename notifyc => Hncl
         irename raftAdvancedC => Hacl
         irename raftTerm => Hrtl
+        ipersist snapshotPersistedC
+        ipersist raftStorageReadyC
+        ipersist applyCompletedC
         ipersist ap
         ihave #Hapf := ap
         iStructNamed Hapf
@@ -592,7 +603,7 @@ theorem raftNode.start.wp_proof
           isplitr
           · iexact Hapch
           iapply sspsc_send_au γ.ap apc (rnApP E γ) _ sent _ _ $$ Hsp [$Hlc1 $Hlc2 $Hlc3]
-            [$Hprod Hnrcv]
+            [$Hprod Hacccl]
           · iunfold rnApP
             iright
             iunfold rnApSnap
@@ -608,9 +619,19 @@ theorem raftNode.start.wp_proof
               have h0 : ceL = [] := List.eq_nil_of_length_eq_zero (by simpa using HceL)
               subst h0
               iexact Hce
-            isplitl [Hnrcv]
-            · iexists γnc
-              iframe Hncb Hnrcv
+            isplitl [Hacccl]
+            · iunfold taChansS
+              isplitr
+              · iexists γsp; iexact HspU
+              iunfold taChansN
+              isplitr
+              · ipureintro; rfl
+              isplitr
+              · iexists γrs; iexact HrsU
+              iunfold taDoneOk
+              isplitr
+              · ipureintro; exact ⟨rfl, Haccnn⟩
+              iexists γacc, γt; iexact Hacccl
             isplitr
             · iunfold rnAdvChan
               iexists γac
@@ -640,6 +661,10 @@ theorem raftNode.start.wp_proof
             (try wp_auto)
             wp_join_done
             all_goals first | (iframe; done) | (iframe; ileft; itrivial) | skip
+          -- (pr-nocrash etcd#22223) `r.persistRaftData(rd.HardState, rd.Entries, raftSnap, snapshotPersistedC)`:
+          -- the storage work, until the PR inline here
+          rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"persistRaftData")]
+          wp_auto
           -- `if !raft.IsEmptySnap(raftSnap)`: not empty (its index past `0`)
           wp_apply wp_IsEmptySnapG c1 DFrac.discard (some l.snap) $$ [$Hrpkg] as %b0 ⟨%Hb0, -⟩
           · simp only [snapOpt]; iexact Hc1M
@@ -724,7 +749,7 @@ theorem raftNode.start.wp_proof
           wp_auto
           -- `if !raft.IsEmptyHardState(rd.HardState) { proposalsCommitted.Set(..) }`
           wp_apply wp_IsEmptyHardState rd.HardState' hs $$ [$Hrpkg $Hhs] as %ehs -
-          wp_join at next with [rh rd r islead]
+          wp_join at next with [hardState]
           · cases ehs
             · wp_auto
               wp_apply wp_GetCommit rd.HardState' hs $$ [$Hpbpkg $Hhs]
@@ -763,8 +788,11 @@ theorem raftNode.start.wp_proof
           ihave #Hdur2 := Hdur
           iunfold rnDurInv at Hdur2
           icases Hdur2 with ⟨%Hwloc, -⟩
-          wp_apply wp_notify2_send1 γnc nc _ _ $$ [$Hncb $Hnsnd] as Hnsnd
-          · iexists iw, l.snap.Metadata'; iframe Hwrec; ipureintro; rfl
+          -- (pr-nocrash etcd#22223) `close(snapshotPersistedC)`, telling the snapshot's WAL record
+          wp_apply (wp_broadcast_chan_close (ty := go.ChannelType go.sendonly (go.StructType [])) spc γsp
+              (iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗
+                ⌜m.Index' = l.snap.Metadata'.Index'⌝))) $$ [Hspp] as -
+          · iframe Hspp; imodintro; iexists iw, l.snap.Metadata'; iframe Hwrec; ipureintro; rfl
           (try wp_auto)
           -- `r.raftStorage.ApplySnapshot(raftSnap)`: at node `id`'s justifications
           ihave #Hinit := isInitialized_access $$ Hrpkg
@@ -947,7 +975,9 @@ theorem raftNode.start.wp_proof
             imod rnRawMsgs_sent E γ qms r' $$ Henv Hraw Hsent with Hmsok
             wp_apply wp_processMessages E γ r _ (qms.map QMsg.loc) $$ [$Hpkg $Hr $Hmsl $Hmsok] as %out
               ⟨%outL, Hout, Houtok⟩
-            wp_apply wp_notify2_send2 γnc nc _ _ $$ [$Hncb $Hnsnd] as Hnsnd
+            wp_apply (wp_broadcast_chan_close (ty := go.ChannelType go.sendrecv (go.StructType [])) rsc γrs
+              iprop(True)) $$ [Hrsp] as -
+            · iframe Hrsp; imodintro; itrivial
             cases cc
             · wp_auto
               wp_bind (App (Val #(methods ti.ty go!"Send" ti.v)) (Val #out))
@@ -1006,7 +1036,9 @@ theorem raftNode.start.wp_proof
             · exfalso; simp [ccIn] at Hcc
           · -- the leader: `notifyc <- struct{}{}`
             wp_auto
-            wp_apply wp_notify2_send2 γnc nc _ _ $$ [$Hncb $Hnsnd] as Hnsnd
+            wp_apply (wp_broadcast_chan_close (ty := go.ChannelType go.sendrecv (go.StructType [])) rsc γrs
+              iprop(True)) $$ [Hrsp] as -
+            · iframe Hrsp; imodintro; itrivial
             cases cc
             · wp_auto
               rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Advance")]
@@ -1073,6 +1105,11 @@ theorem raftNode.start.wp_proof
           wp_for_post
           ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
           ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
+          -- (pr-nocrash etcd#22223) the deferred function: no append worker to stop, `cancelStorageResponses()`
+          (try wp_auto)
+          wp_apply wp_rnCancel cf $$ []
+          · iexact Hcan
+          (try wp_auto)
           wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hpend Hprod]
           · icases Hwl with ⟨Hws, Hwm⟩
             iframe Hws Hwap Hwm
@@ -1170,7 +1207,7 @@ theorem raftNode.start.wp_proof
       icases Hrsci' with ⟨%γrs, #Hrsb⟩
       wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ rd_ptr ↦ rd ∗ r_ptr ↦ r) ∨
           (⌜v = returnVal #()⌝ ∗ E.ST ∗ nodeRunning γ.nl γ.node.cl srvClusterN (1 : Qp).half ∗
-            storage.walOpen γ.wal.h (1 : Qp).half ∗ token γ.wal.app)))
+            storage.walOpen γ.wal.h (1 : Qp).half ∗ token γ.wal.app ∗ r_ptr ↦ r)))
         with [rd r]
       · -- no read states
         ileft
@@ -1262,11 +1299,11 @@ theorem raftNode.start.wp_proof
           iintro %u ⟨HST, Hrun2, Hwo2, Hwap⟩
           try wp_auto
           iright
-          iframe HST Hrun2 Hwo2 Hwap
+          iframe HST Hrun2 Hwo2 Hwap r
           ipureintro; rfl
         iapply BigAndL.bigAndL_nil.2
         itrivial
-      iintro (⟨%Hv, rd, r⟩ | ⟨%Hv, HST, Hrun2, Hwo2, Hwap⟩)
+      iintro (⟨%Hv, rd, r⟩ | ⟨%Hv, HST, Hrun2, Hwo2, Hwap, r⟩)
       rotate_left
       · -- returned (`<-r.stopped`): the deferred `onStop`, with the running token's two halves
         subst Hv
@@ -1274,6 +1311,11 @@ theorem raftNode.start.wp_proof
         wp_for_post
         ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
         ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
+        -- (pr-nocrash etcd#22223) the deferred function: no append worker to stop, `cancelStorageResponses()`
+        (try wp_auto)
+        wp_apply wp_rnCancel cf $$ []
+        · iexact Hcan
+        (try wp_auto)
         wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hpend Hprod Hauth]
         · icases Hwl with ⟨Hws, Hwm⟩
           iframe Hws Hwap Hwm
@@ -1317,10 +1359,15 @@ theorem raftNode.start.wp_proof
       · ileft; ipureintro; have := uint_nat_eq p'.Commit'; omega
       -- `notifyc` (D43 M3: the two-send idiom, depositing the view after the batch if it goes
       -- along, `rnApR`), `raftAdvancedC`
-      wp_apply chan.wp_make2 (V := Unit) $$ [] as %nc %γnc0 ⟨#Hncch, %Hncap, Hncown⟩
-      · ipureintro; decide
-      imod start_notify (rnApR γ L' ce) nc γnc0 (by rw [Hncap]; rfl) $$ Hncch Hncown with
-        ⟨%γnc, %Hγnc, #Hncb, Hnsnd, Hnrcv⟩
+      -- (pr-nocrash etcd#22223) `snapshotPersistedC` (never closed: no snapshot), `raftStorageReadyC`,
+      -- `applyCompletedC` (the apply thread's close deposits `rnApR`)
+      wp_apply chan.wp_make1 (V := Unit) as %spc %γsp ⟨#Hspch, -, -⟩
+      wp_apply chan.wp_make1 (V := Unit) as %rsc %γrs ⟨#Hrsch, -, Hrsown⟩
+      imod alloc_broadcast_chan (E := ⊤) iprop(True) γrs rsc $$ Hrsch Hrsown with Hrsp
+      icases ownBroadcastChan_pending_unknown _ _ _ $$ Hrsp with ⟨Hrsp, #HrsU⟩
+      wp_apply chan.wp_make1 (V := Unit) as %acc %γacc ⟨#Haccch, -, Haccown⟩
+      ihave %Haccnn := isChan_not_null _ _ _ $$ Haccch
+      imod alloc_once_chan (E := ⊤) (rnApR γ L' ce) γacc acc $$ Haccch Haccown with ⟨%γt, Hacccl, Haccrv⟩
       -- (D43 M3) the view: with the batch if `rnHands` (with the committed log handed out), else
       -- kept
       iunfold rnCfgAt at Hcv
@@ -1402,9 +1449,11 @@ theorem raftNode.start.wp_proof
       (try wp_auto)
       rw [Hsnapnil]
       wp_apply wp_CloneS.2.1 $$ [$Hppkg]
-      irename notifyc => Hncl
       irename raftAdvancedC => Hacl
       irename raftTerm => Hrtl
+      ipersist snapshotPersistedC
+      ipersist raftStorageReadyC
+      ipersist applyCompletedC
       ipersist ap
       ihave #Hapf := ap
       iStructNamed Hapf
@@ -1445,7 +1494,7 @@ theorem raftNode.start.wp_proof
         isplitr
         · iexact Hapch
         iapply sspsc_send_au γ.ap apc (rnApP E γ) _ sent _ _ $$ Hsp [$Hlc1 $Hlc2 $Hlc3]
-          [$Hprod Hnrcv Hgive]
+          [$Hprod Hacccl Hgive]
         · iunfold rnApP
           ileft
           iunfold rnApN
@@ -1454,9 +1503,16 @@ theorem raftNode.start.wp_proof
           iframe Hcn Hcn1 Hce Hcea HC
           isplitr
           · ipureintro; trivial
-          isplitl [Hnrcv]
-          · iexists γnc
-            iframe Hncb Hnrcv
+          isplitl [Hacccl]
+          · iunfold taChansN
+            isplitr
+            · ipureintro; rfl
+            isplitr
+            · iexists γrs; iexact HrsU
+            iunfold taDoneOk
+            isplitr
+            · ipureintro; exact ⟨rfl, Haccnn⟩
+            iexists γacc, γt; iexact Hacccl
           isplitl [Hgive]
           · iexact Hgive
           isplitr
@@ -1491,6 +1547,10 @@ theorem raftNode.start.wp_proof
           (try wp_auto)
           wp_join_done
           all_goals first | (iframe; done) | (iframe; ileft; itrivial) | skip
+        -- (pr-nocrash etcd#22223) `r.persistRaftData(rd.HardState, rd.Entries, raftSnap, snapshotPersistedC)`:
+        -- the storage work, until the PR inline here
+        rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"persistRaftData")]
+        wp_auto
         -- `if !raft.IsEmptySnap(raftSnap)`: the snapshot is nil
         wp_apply wp_IsEmptySnap $$ [$Hrpkg]
         -- `r.storage.Save(rd.HardState, rd.Entries)`, `lg.Fatal` on an error
@@ -1543,7 +1603,7 @@ theorem raftNode.start.wp_proof
         wp_auto
         -- `if !raft.IsEmptyHardState(rd.HardState) { proposalsCommitted.Set(..) }`
         wp_apply wp_IsEmptyHardState rd.HardState' hs $$ [$Hrpkg $Hhs] as %ehs -
-        wp_join at next with [rh rd r islead]
+        wp_join at next with [hardState]
         · cases ehs
           · wp_auto
             wp_apply wp_GetCommit rd.HardState' hs $$ [$Hpbpkg $Hhs]
@@ -1677,7 +1737,9 @@ theorem raftNode.start.wp_proof
           imod rnRawMsgs_sent E γ qms r' $$ Henv Hraw Hsent with Hmsok
           wp_apply wp_processMessages E γ r _ (qms.map QMsg.loc) $$ [$Hpkg $Hr $Hms $Hmsok] as %out
             ⟨%outL, Hout, Houtok⟩
-          wp_apply wp_notify_send1 γnc nc _ $$ [$Hncb $Hnsnd] as Hnsnd
+          wp_apply (wp_broadcast_chan_close (ty := go.ChannelType go.sendrecv (go.StructType [])) rsc γrs
+            iprop(True)) $$ [Hrsp] as -
+          · iframe Hrsp; imodintro; itrivial
           cases cc
           · wp_auto
             wp_bind (App (Val #(methods ti.ty go!"Send" ti.v)) (Val #out))
@@ -1737,14 +1799,14 @@ theorem raftNode.start.wp_proof
             isplit
             · ileft
               simp only [chan.blockingClausePre]
-              iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, nc, γnc.ch, ()
+              iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, acc, γacc
               isplitr
-              · ipureintro; exact ⟨rfl, rfl⟩
+              · ipureintro; rfl
               isplitr
-              · iapply is_notify_is_chan γnc nc _ $$ Hncb
-              iapply notify_send2_au γnc nc _ _ $$ [$HlcA $HlcB] Hncb Hnsnd
+              · iexact Haccch
+              iapply once_recv_au acc γacc γt _ _ $$ HlcA Haccrv
               inext
-              iintro ⟨-, HRr⟩
+              iintro HRr
               wp_auto
               wp_bind (App (Val #(methods ti.ty go!"Send" ti.v)) (Val #out))
               iapply HSend $$ [Hout Houtok HS]
@@ -1813,6 +1875,11 @@ theorem raftNode.start.wp_proof
               wp_for_post
               ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
               ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
+              -- (pr-nocrash etcd#22223) the deferred function: no append worker to stop, `cancelStorageResponses()`
+              (try wp_auto)
+              wp_apply wp_rnCancel cf $$ []
+              · iexact Hcan
+              (try wp_auto)
               wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hbusy Hprod]
               · icases Hwl with ⟨Hws, Hwm⟩
                 iframe Hws Hwap Hwm
@@ -1831,7 +1898,9 @@ theorem raftNode.start.wp_proof
         · -- the leader: `notifyc <- struct{}{}`, then (on a conf change, D43 M3: the fork's
           -- leader wait) a second `notifyc` send or `<-r.stopped`
           wp_auto
-          wp_apply wp_notify_send1 γnc nc _ $$ [$Hncb $Hnsnd] as Hnsnd
+          wp_apply (wp_broadcast_chan_close (ty := go.ChannelType go.sendrecv (go.StructType [])) rsc γrs
+            iprop(True)) $$ [Hrsp] as -
+          · iframe Hrsp; imodintro; itrivial
           cases cc
           · wp_auto
             -- `r.Advance()`: the driver moves to `L' ++ ce`
@@ -1885,14 +1954,14 @@ theorem raftNode.start.wp_proof
             isplit
             · ileft
               simp only [chan.blockingClausePre]
-              iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, nc, γnc.ch, ()
+              iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, acc, γacc
               isplitr
-              · ipureintro; exact ⟨rfl, rfl⟩
+              · ipureintro; rfl
               isplitr
-              · iapply is_notify_is_chan γnc nc _ $$ Hncb
-              iapply notify_send2_au γnc nc _ _ $$ [$HlcA $HlcB] Hncb Hnsnd
+              · iexact Haccch
+              iapply once_recv_au acc γacc γt _ _ $$ HlcA Haccrv
               inext
-              iintro ⟨-, HRr⟩
+              iintro HRr
               wp_auto
               -- `r.Advance()`: the driver moves to `L' ++ ce`
               rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Advance")]
@@ -1955,6 +2024,11 @@ theorem raftNode.start.wp_proof
               wp_for_post
               ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
               ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
+              -- (pr-nocrash etcd#22223) the deferred function: no append worker to stop, `cancelStorageResponses()`
+              (try wp_auto)
+              wp_apply wp_rnCancel cf $$ []
+              · iexact Hcan
+              (try wp_auto)
               wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hbusy Hprod]
               · icases Hwl with ⟨Hws, Hwm⟩
                 iframe Hws Hwap Hwm
@@ -1986,6 +2060,11 @@ theorem raftNode.start.wp_proof
         wp_for_post
         ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
         ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
+        -- (pr-nocrash etcd#22223) the deferred function: no append worker to stop, `cancelStorageResponses()`
+        (try wp_auto)
+        wp_apply wp_rnCancel cf $$ []
+        · iexact Hcan
+        (try wp_auto)
         wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hpend Hprod]
         · icases Hwl with ⟨Hws, Hwm⟩
           iframe Hws Hwap Hwm
@@ -2018,6 +2097,11 @@ theorem raftNode.start.wp_proof
       ihave %Ha0p := rnRestartOk_a0_le γ _ Hc0 $$ Hrok
       ihave Hrun := rnRun_join γ.nl γ.node.cl srvClusterN $$ [$Hrun $Hrun2]
       ihave Hwt := rnWalTok_join γ r _ $$ [$Hst $Hwt $Hwo2]
+      -- (pr-nocrash etcd#22223) the deferred function: no append worker to stop, `cancelStorageResponses()`
+      (try wp_auto)
+      wp_apply wp_rnCancel cf $$ []
+      · iexact Hcan
+      (try wp_auto)
       wp_apply wp_onStop E γ r $$ [$Hpkg $Hr $Hdone $HST $Hrun $Hwt Hwl Hwap Hwv Hdrv Hprod Hauth]
       · icases Hwl with ⟨Hws, Hwm⟩
         iframe Hws Hwap Hwm

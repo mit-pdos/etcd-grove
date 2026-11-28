@@ -201,7 +201,8 @@ theorem raftNode_of_StartNode
     · iExactEq Hseed; rfl
     ipureintro; simp [Hwa0, replayPending, replayLayout]
   imod (isRaftNode_of_rnParts E γw a
-    { rv with raftNodeConfig' := { rv.raftNodeConfig' with transport' := tr } } hn0 Hb30)
+    { rv with raftNodeConfig' := { rv.raftNodeConfig' with transport' := tr } } hn0 Hb30
+    (by simp only [Hrvcfg]; exact Hcfg.noAsync))
     $$ [Htrf Hlts Hreplay Hmu' Hdtok] with ⟨#Hrn, Hdone, #Hnodef, #Htrf⟩
   · iframe Hpkg Henv' Hfits' Hrsb Hreg' Hfix' Htrf Hlts Hreplay Hmu' Hdtok Hstate
     isplitr
@@ -467,7 +468,8 @@ theorem raftNode_of_RestartNode
     rw [Hwa0, Hws0]
     exact replaySeed_pending S σ A₀ Hhold hseed.2.1 (hseed.1.imp fun h => h.2) hseed.2.2
   imod (isRaftNode_of_rnParts E γw a
-    { rv with raftNodeConfig' := { rv.raftNodeConfig' with transport' := tr } } hn0 Hb30)
+    { rv with raftNodeConfig' := { rv.raftNodeConfig' with transport' := tr } } hn0 Hb30
+    (by simp only [Hrvcfg]; exact Hcfg.noAsync))
     $$ [Htrf Hlts Hreplay Hmu' Hdtok] with ⟨#Hrn, Hdone, #Hnodef, #Htrf⟩
   · iframe Hpkg Henv' Hfits' Hrsb Hreg' Hfix' Htrf Hlts Hreplay Hmu' Hdtok Hstate
     isplitr

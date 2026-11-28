@@ -177,6 +177,9 @@ abbrev rnTickerAddr (r : Loc) : Loc := structFieldRef raftNode go!"ticker" r
 abbrev rnTdAddr (r : Loc) : Loc := structFieldRef raftNode go!"td" r
 abbrev rnStoppedAddr (r : Loc) : Loc := structFieldRef raftNode go!"stopped" r
 abbrev rnDoneAddr (r : Loc) : Loc := structFieldRef raftNode go!"done" r
+abbrev rnAsyncAddr (r : Loc) : Loc :=
+  structFieldRef raftNodeConfig go!"asyncStorageWrites" (rnCfgAddr r)
+abbrev rnCancelAddr (r : Loc) : Loc := structFieldRef raftNode go!"cancelStorageResponses" r
 
 end addrs
 
@@ -1930,6 +1933,16 @@ def rnCancelOk (f : GoFunc) : IProp GF :=
 instance rnCancelOk_persistent (f : GoFunc) : Persistent (rnCancelOk (GF := GF) f) := by
   unfold rnCancelOk; infer_instance
 
+/-- (pr-nocrash etcd#22223) **Calling `cancelStorageResponses`** (`rnCancelOk`). -/
+theorem wp_rnCancel (f : GoFunc) :
+    {{ rnCancelOk (GF := GF) f }} (App (Val #f) (Val #())) {{ RET #(); True }} := by
+  iintro %Φ #Hc HΦ
+  iunfold rnCancelOk at Hc
+  iapply Hc
+  inext
+  iapply HΦ
+  itrivial
+
 /-- `raftAdvancedC` (D19i part 1, 2026-10-18: the fork closes it after every `Advance`, and
 `applyAll` waits for it before snapshotting or compacting): a broadcast channel, never sent on,
 closed once (`make(chan struct{}, 1)`: a `stopChan`), its close carrying `P` (the node's applied
@@ -2191,6 +2204,51 @@ def taChansS (ap : toApply) (S1 : IProp GF) : IProp GF :=
   iprop((∃ γc : ChanNames, ownBroadcastChan ap.snapshotPersistedC' γc S1 .Unknown) ∗
     taChansN ap iprop(True))
 
+/-- (pr-nocrash etcd#22223) **An entries batch's channels, as the `Ready` loop makes them**: a fresh
+`raftStorageReadyC` (its reader's view) and `applyCompletedC` (the closer's right, depositing `R`). -/
+theorem taChansN_intro (ap : toApply) (R : IProp GF) (γrs γac : ChanNames) (γt : GName)
+    (hw : ap.waitForStorageBeforeApply' = false) (hf : ap.onApplyCompleted' = func.nil)
+    (hc : ap.applyCompletedC' ≠ chan.nil) :
+    ownBroadcastChan ap.raftStorageReadyC' γrs iprop(True) .Unknown -∗
+      onceCloser ap.applyCompletedC' γac γt R -∗ taChansN ap R := by
+  iintro #Hrs Hcl
+  iunfold taChansN
+  isplitr
+  · ipureintro; exact hw
+  isplitr
+  · iexists γrs; iexact Hrs
+  iunfold taDoneOk
+  isplitr
+  · ipureintro; exact ⟨hf, hc⟩
+  iexists γac, γt
+  iexact Hcl
+
+/-- (pr-nocrash etcd#22223) **A snapshot batch's channels, as the `Ready` loop makes them**. -/
+theorem taChansS_intro (ap : toApply) (S1 : IProp GF) (γsp γrs γac : ChanNames) (γt : GName)
+    (hw : ap.waitForStorageBeforeApply' = false) (hf : ap.onApplyCompleted' = func.nil)
+    (hc : ap.applyCompletedC' ≠ chan.nil) :
+    ownBroadcastChan ap.snapshotPersistedC' γsp S1 .Unknown -∗
+      ownBroadcastChan ap.raftStorageReadyC' γrs iprop(True) .Unknown -∗
+      onceCloser ap.applyCompletedC' γac γt iprop(True) -∗ taChansS ap S1 := by
+  iintro #Hsp #Hrs Hcl
+  iunfold taChansS
+  isplitr
+  · iexists γsp; iexact Hsp
+  iapply taChansN_intro ap iprop(True) γrs γac γt hw hf hc $$ Hrs Hcl
+
+/-- (pr-nocrash etcd#22223) **A broadcast channel's two views** at its allocation: the closer's
+(`.Pending`) and a reader's (`.Unknown`, persistent). -/
+theorem ownBroadcastChan_pending_unknown (ch : GoChan) (γ : ChanNames) (Q : IProp GF) :
+    ownBroadcastChan (GF := GF) ch γ Q .Pending ⊢
+      ownBroadcastChan ch γ Q .Pending ∗ ownBroadcastChan ch γ Q .Unknown := by
+  iintro Hown
+  icases ownBroadcastChan_open _ _ _ _ $$ Hown with ⟨%γi, #Hint, Hown⟩
+  isplitl [Hown]
+  · iapply ownBroadcastChan_close _ _ _ _ γi
+    iframe Hint Hown
+  · iapply ownBroadcastChan_close _ _ _ _ γi
+    iframe Hint
+
 /-- The `i`th payload on `applyc` with committed entries: the log `F` forwarded before it (`cum[i]`)
 and the batch `ce` it extends it with (`cum[i + 1] = F ++ ce`, committed), no snapshot, and its two
 channels; and (2026-10-14, unit C2a) the committed index at least the batch's last index
@@ -2432,7 +2490,7 @@ states' bridge, the `MemoryStorage`'s registration (the `raftStorage` field is t
 def isRaftNode (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
   letI : MemStorReg GF := ⟨γ.reg⟩
   iprop(∃ (lg mu ms td tk : Loc) (n st tr : GoInterface) (idr : GoFunc)
-      (hb : time.Duration) (msc apc rsc stc dnc : GoChan),
+      (hb : time.Duration) (msc apc rsc stc dnc : GoChan) (cf : GoFunc),
     "#Henv" ∷ rnEnvOk E γ ∗ "#Hfits" ∷ rnLogFits γ ∗ "#Hrsb" ∷ rnReadStateBridge E γ ∗
     -- (restart S3 item 7, review 5, 2026-11-11) the restart data (until then in the loop's view,
     -- `rnCfgAt`, where `raftNode.stop` could not reach it)
@@ -2461,7 +2519,11 @@ def isRaftNode (E : RNEnv GF) (γ : RNNames GF) (r : Loc) : IProp GF :=
     "#Hdnci" ∷ ownBroadcastChan dnc γ.done (rnDoneEsc γ) .Unknown ∗
     -- (srvloops2, 2026-11-21) the node is raft's (`rnNodeIface`), and `tickMu`'s pool of reader slots
     "%Hnif" ∷ ⌜n = interface.mkOk (go.GoType.PointerType go_etcd_io.raft.v3.node.ty) #γ.nl.loc⌝ ∗
-    "#Htp" ∷ rnTickPool r mu)
+    "#Htp" ∷ rnTickPool r mu ∗
+    -- (pr-nocrash etcd#22223) the `Ready` path's wrapper: asynchronous storage writes off (the
+    -- asynchronous path, `processAsyncReady` and the append worker, is not proved), and the storage
+    -- responses' context's cancel function
+    "#Hasw" ∷ rnAsyncAddr r ↦□ false ∗ "#Hcanf" ∷ rnCancelAddr r ↦□ cf ∗ "#Hcan" ∷ rnCancelOk cf)
 
 instance isRaftNode_persistent (E : RNEnv GF) (γ : RNNames GF) (r : Loc) :
     Persistent (isRaftNode E γ r) where
@@ -2470,7 +2532,7 @@ instance isRaftNode_persistent (E : RNEnv GF) (γ : RNNames GF) (r : Loc) :
     iintro H
     iNamed H
     imodintro
-    iexists lg, mu, ms, td, tk, n, st, tr, idr, hb, msc, apc, rsc, stc, dnc
+    iexists lg, mu, ms, td, tk, n, st, tr, idr, hb, msc, apc, rsc, stc, dnc, cf
     simp only [named]
     iframe #
     isplitr
