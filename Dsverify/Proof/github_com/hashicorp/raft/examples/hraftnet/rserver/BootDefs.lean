@@ -18,14 +18,19 @@ generation's file-system resources (kvraft's `kvGenAt`, for three durable files 
 names `DurNames` and the generation's own ghost names, then `rgInv` allocated at the phase `pre`), its phases (`RPh`,
 ½ main, ½ `rgInv`):
 * `pre`: the stores are not booted; `rgInv` holds `dir/raft`'s and `dir/snap`'s `durSt` and the durable phase;
+* `unm` (first start): `readN0` found no marker (its commit moved `pre` to `unm`, or, on a marker, to `rstd`);
 * `fresh n g gs` (first start): the stores booted (`disk_boot_fresh`, `snap_boot_fresh`), the package claimed;
 * `mark n g gs` (first start): the bootstrap done, the marker's rename done (synced or not): the client views at the
   bootstrapped image, the package (still at genesis);
-* `rstd n g` (restart): the disk booted at `dir/raft`'s image (`disk_boot_img`), the views and the dead crash state;
+* `rstd n g` (restart): the disk booted at `dir/raft`'s image (`disk_boot_img`, at `readN0`'s commit), the views and
+  the dead crash state;
   `dir/snap`'s `durSt` still here (`OpenSnaps` boots it at an atomic update);
 * `rst n g gs` (restart): the stores booted at the files' images, the views, the dead crash state;
 * `armed n g gs alb`: raft armed (`raft_arm_at`): its crash invariant and crash token.
-Every phase but `pre` banks the later credits its crash needs (the crash wand's one credit opens `rgInv`; each store
+Each phase is its live resources or its crashed side (`rgCr`: `crashed` and the crash wand's token, deposited when
+the wand has run); the `durSt`s of the files a phase has not booted yet (and the marker's) stay outside that
+disjunct, since the atomic updates of `durable` and of `OpenSnaps` carry no `notCrashed`: in the crashed case the
+main goroutine still hands them over (and refutes `crashed` at its next step, `wp_ncfupd`). Every phase but `pre` banks the later credits its crash needs (the crash wand's one credit opens `rgInv`; each store
 invariant and raft's need one more). The stores' window families are fixed at their boot (`rgWl`, `rgWs`, `rgQc`,
 `token` for `Wf`): raft's (`logWin`, `stWin`, `snapWin`) once armed (`armedP`, persistent), the bootstrap's lend
 (`bootLend`) before; `rg.γb : dghostVar Nat` is `0` during the bootstrap, `1` after it, `2` once armed.
@@ -88,6 +93,7 @@ def marking (s : DurFs.DurSt) (n : Nat) : Prop :=
 /-- A generation's phase (see the file header). -/
 inductive RPh where
   | pre
+  | unm
   | fresh (n : Nat) (g : DiskGen) (gs : SnapGen)
   | mark (n : Nat) (g : DiskGen) (gs : SnapGen)
   | rstd (n : Nat) (g : DiskGen)
@@ -118,13 +124,14 @@ instance snapGen_countable : Pos.Countable SnapGen :=
       have h := Pos.encode_inj h
       cases a; cases b; simp only [Prod.mk.injEq] at h; simp_all)
 
-def rphEnc : RPh → Option (Nat × Nat × DiskGen × Option SnapGen × GName)
-  | .pre => none
-  | .rstd n g => some (4, n, g, none, 0)
-  | .fresh n g gs => some (0, n, g, some gs, 0)
-  | .mark n g gs => some (1, n, g, some gs, 0)
-  | .rst n g gs => some (2, n, g, some gs, 0)
-  | .armed n g gs alb => some (3, n, g, some gs, alb)
+def rphEnc : RPh → Nat × Option (Nat × DiskGen × Option SnapGen × GName)
+  | .pre => (5, none)
+  | .unm => (6, none)
+  | .rstd n g => (4, some (n, g, none, 0))
+  | .fresh n g gs => (0, some (n, g, some gs, 0))
+  | .mark n g gs => (1, some (n, g, some gs, 0))
+  | .rst n g gs => (2, some (n, g, some gs, 0))
+  | .armed n g gs alb => (3, some (n, g, some gs, alb))
 
 theorem rphEnc_inj (a b : RPh) (h : rphEnc a = rphEnc b) : a = b := by
   cases a <;> cases b <;> simp only [rphEnc, Option.some.injEq, Prod.mk.injEq, reduceCtorEq] at h <;>
@@ -267,43 +274,51 @@ def bootSst (K : HK GF) (n j : Nat) (sst : StableAbs) : Prop :=
       (if sidJ j ∈ (K.γs n).cv (K.γs n).g.data then some (W64 1) else none) ∧
     sst.ints.lookup (go!"LastVoteTerm" : List w8) = none
 
-/-- **A phase's resources in `rgInv`** (see the file header), at the marker's durable state `sn`. -/
+/-- **The crashed side of a phase** (the crash wand's token deposited: its run is done). -/
+def rgCr (rg : RG) : IProp GF := iprop(crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token rg.γk)
+
+/-- **A phase's resources in `rgInv`** (see the file header), at the marker's durable state `sn`: the store files'
+`durSt`s the phase still holds (outside the crash disjunct: the atomic updates of `durable` and `OpenSnaps`, which
+carry no `notCrashed`, take them in either case, and the crash wand's `durInv_crash` gives them back), and the
+phase's live resources, or its crashed side (`rgCr`). -/
 def phRes (K : HK GF) (j : Nat) (rg : RG) (sn : DurFs.DurSt) : RPh → IProp GF
   | .pre => iprop(∃ sr ss : DurFs.DurSt, DurFs.durSt rg.dr sr ∗ DurFs.durSt rg.ds ss ∗ ⌜sr.alt = none ∧ ss.alt = none⌝ ∗
-      ((⌜unmarked sn⌝ ∗ rsrvU K j) ∨ (∃ n : Nat, ⌜markedAt sn n⌝ ∗ rsrvM K j n sr.cur ss.cur)))
-  | .fresh n g gs => iprop(⌜unmarked sn ∧ N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkg K n j ∗
-      rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2)
-  | .mark n g gs => iprop(⌜marking sn n ∧ N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkg K n j ∗
+      (((⌜unmarked sn⌝ ∗ rsrvU K j) ∨ (∃ n : Nat, ⌜markedAt sn n⌝ ∗ rsrvM K j n sr.cur ss.cur)) ∨ rgCr rg))
+  | .unm => iprop(∃ sr ss : DurFs.DurSt, DurFs.durSt rg.dr sr ∗ DurFs.durSt rg.ds ss ∗ ⌜sr.alt = none ∧ ss.alt = none⌝ ∗
+      ((⌜unmarked sn⌝ ∗ rsrvU K j) ∨ rgCr rg))
+  | .fresh n g gs => iprop((⌜unmarked sn ∧ N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkg K n j ∗
+      rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2) ∨ rgCr rg)
+  | .mark n g gs => iprop((⌜marking sn n ∧ N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkg K n j ∗
       rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2 ∗
       (∃ sst : StableAbs, ⌜bootSst K n j sst⌝ ∗
         diskOwnL g (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst).A ∗ diskOwnS g sst) ∗ snapsOwn gs none ∗
-      dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs)
-  | .rstd n g => iprop(⌜markedAt sn n⌝ ∗ rgDisk K j n rg g ∗ £ 1 ∗ ⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
-      (∃ (ss : DurFs.DurSt) (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) (A : LogAbs)
+      dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs) ∨ rgCr rg)
+  | .rstd n g => iprop(∃ ss : DurFs.DurSt, DurFs.durSt rg.ds ss ∗ ⌜ss.alt = none⌝ ∗
+      ((⌜markedAt sn n⌝ ∗ rgDisk K j n rg g ∗ £ 1 ∗ ⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
+      (∃ (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) (A : LogAbs)
           (S : StableAbs),
-        DurFs.durSt rg.ds ss ∗ deadCore (K.γs n) rc (sidJ j) X ∗ latSrvs X.lat svs ∗ diskOwnL g A ∗ diskOwnS g S ∗
-        ⌜ss.alt = none ∧ snapHolds ss.cur X.lat svs ∧ rc.snapP = snapP (K.γs n) (K.fcs n) ∧ A.m = X.A.m ∧
+        deadCore (K.γs n) rc (sidJ j) X ∗ latSrvs X.lat svs ∗ diskOwnL g A ∗ diskOwnS g S ∗
+        ⌜snapHolds ss.cur X.lat svs ∧ rc.snapP = snapP (K.γs n) (K.fcs n) ∧ A.m = X.A.m ∧
           A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧ (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0))⌝) ∗
-      dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs)
-  | .rst n g gs => iprop(⌜markedAt sn n⌝ ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2 ∗
+      dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs) ∨ rgCr rg))
+  | .rst n g gs => iprop((⌜markedAt sn n⌝ ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2 ∗
       ⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
       (∃ (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) (A : LogAbs) (S : StableAbs) (lat' : SnapLatest),
         deadCore (K.γs n) rc (sidJ j) X ∗ latSrvs X.lat svs ∗ diskOwnL g A ∗ diskOwnS g S ∗ snapsOwn gs lat' ∗
         latEquiv X.lat lat' svs ∗
         ⌜rc.snapP = snapP (K.γs n) (K.fcs n) ∧ A.m = X.A.m ∧ A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧
           (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0))⌝) ∗
-      dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs)
-  | .armed n g gs alb => iprop(⌜markedAt sn n ∧ N0Ok n⌝ ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 3 ∗
+      dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs) ∨ rgCr rg)
+  | .armed n g gs alb => iprop((⌜markedAt sn n ∧ N0Ok n⌝ ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 3 ∗
       chosen K.γc n ∗ srvPkgP K n j ∗
       srvDurInvRaw (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) ∗ srvCrashTok (rcOf K n g gs alb rg.dn) ∗
-      armedP rg ∗ token rg.γF ∗ token rg.γFs)
+      armedP rg ∗ token rg.γF ∗ token rg.γFs) ∨ rgCr rg)
 
 /-- **The generation's invariant** (see the file header): the marker's state, the phase's other half and its
-resources, or (crashed) the crash wand's token. -/
+resources (each phase with its crashed side). -/
 def rgInv (K : HK GF) (j : Nat) (rg : RG) : IProp GF :=
-  inv rgN iprop((∃ (sn : DurFs.DurSt) (ph : RPh), DurFs.durSt rg.dn0 sn ∗ ghostVar rg.γph (1 : Qp).half ph ∗
-      phRes K j rg sn ph) ∨
-    crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token rg.γk)
+  inv rgN iprop(∃ (sn : DurFs.DurSt) (ph : RPh), DurFs.durSt rg.dn0 sn ∗ ghostVar rg.γph (1 : Qp).half ph ∗
+      phRes K j rg sn ph)
 
 instance rgInv_persistent K j rg : Persistent (rgInv (GF := GF) K j rg) := by
   unfold rgInv; infer_instance
