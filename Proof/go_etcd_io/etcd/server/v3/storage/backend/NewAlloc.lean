@@ -330,36 +330,31 @@ theorem H0_facts (D : Data) : (H0 D).lookup (W64 0, 0) = some (rv0 D) ∧
   · simp at hk; exact absurd hk.1.symm he
 
 /-- `readTx.mu`'s resource in a new backend: the first interval, its read transaction `rtx`. -/
-theorem rtRes_init (γ : BNames) (P : BParams) (rt rtx wg : Loc) (m cm : GoMap) (D : Data)
+theorem rtRes_init (γ : BNames) (P : BParams) (rt rtx wg : Loc) (cm : GoMap) (D : Data)
     (γw γo γt : GName) :
-    structFieldRef txReadBuffer go!"txBuffer" (rbufOf (baseOf rt)) ↦
-      ({ buckets' := m } : txBuffer) ∗
-    structFieldRef txReadBuffer go!"bufVersion" (rbufOf (baseOf rt)) ↦ (W64 0) ∗
-    ownMap m (DFrac.own 1) (∅ : GMap w64 Loc) ∗ rbktOf (baseOf rt) ↦ cm ∗
+    ownRB (rbufOf (baseOf rt)) ⟨∅, W64 0⟩ ∗ rbktOf γ.rst ↦ cm ∗
     ghostVar γ.view (1 : Qp).half.half (vData P (rv0 D)) ∗
     ghostVar γ.rd 1 (⟨rtx, wg, γw, γo, γt, 0, false, true, true⟩ : RdSt) ∗
     ghostVar γ.rvs (1 : Qp).half (rv0 D, false) ∗ ghostVar γ.cln (1 : Qp).half true ∗
     ghostVar γ.cur (1 : Qp).half ((((W64 0), 0) : w64 × Nat), false) ∗
     ghostMapAuth γ.hist 1 (H0 D) ∗ histAt γ (W64 0) 0 (rv0 D) ∗
-    rtxOf (baseOf rt) ↦ rtx ∗ rwgOf (baseOf rt) ↦ wg ∗
+    rtxOf γ.rst ↦ rtx ∗ rwgOf γ.rst ↦ wg ∗
     ownTokAuthDfrac γ.rdt DFrac.discard rdMax ∗ txLive rtx γ.db (1 : Qp).half (bbolt.TxView.ro D) ∗
     intvInv γ P rtx cm D ∗ wgInv γ rtx D wg γw γo γt ∗ ghostVar γw 1 () ∗ ghostVar γt 1 () ∗
     fkRd γ P (rv0 D) ∗ rbrHalves γ P 1 (rv0 D) ⊢
     rtRes (GF := GF) γ P rt 1 := by
-  iintro ⟨Hrb1, Hrb2, Hm, Hcm, Hv, Hrd, Hrvs, Hcln, Hcur, Hh, #Hh0, Hrtx, Hwg, #Hrdt, Hl, #Hi,
+  iintro ⟨HRB, Hcm, Hv, Hrd, Hrvs, Hcln, Hcur, Hh, #Hh0, Hrtx, Hwg, #Hrdt, Hl, #Hi,
     #Hw, Hgw, Hgt, #Hfk, Hrbr⟩
+  icases ownRB_rbAt _ _ $$ HRB with ⟨%m, %Pb, Hrb, %Hok⟩
   -- a new backend's view is exact
   ihave Hv := viewQ_exact γ _ _ $$ Hv
-  unfold rtRes rtResAt rtRest rtCore rtIntv rbAt bksAt wgOpen clnPart
-  iexists ⟨rtx, wg, γw, γo, γt, 0, false, true, true⟩, rv0 D, H0 D, vData P (rv0 D), m, ∅, cm
+  unfold rtRes rtResAt rtRest rtCore rtIntv wgOpen clnPart
+  iexists ⟨rtx, wg, γw, γo, γt, 0, false, true, true⟩, rv0 D, H0 D, vData P (rv0 D), m, Pb, cm
   simp only [↓reduceIte, Bool.false_eq_true, rv0, rb0]
-  rw [GMap.fmap_empty]
   iframe
   iframe #
   isplitr
-  · iapply bbs_empty
-  isplitr
-  · ipureintro; intro id x es h; simp at h
+  · ipureintro; exact Hok
   isplitr
   · ipureintro; intro _ n i _ _; rfl
   isplitr
@@ -470,7 +465,7 @@ theorem actualMaxReaders_pos' : 0 < Int.toNat sync.rwmutex.actualMaxReaders := b
 
 /-- Reader tokens from the slots and the readers' budget tokens. -/
 theorem rep_rdTok (n : Nat) (γ : BNames) (P : BParams) (b rt tm db : Loc) :
-    bDB γ db ∗ bF go!"readTx" b ↦□ rt ∗ rtmuOf (baseOf rt) ↦□ tm ∗
+    bDB γ db ∗ bF go!"readTx" b ↦□ rt ∗ rtTm γ rt tm ∗
       ([∗list] _x ∈ List.replicate n (),
         iprop((sync.ownRWMutex (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
             sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db)) ∗
@@ -522,12 +517,13 @@ the clients' shares (`newPost`) and the `run` goroutine's (its spec's premises).
 resources are the creator's, made from the client's half of the hook's own keys (`Hmk`) and (D22
 receiver epochs, S8a, 2026-10-24) the fresh backend's payment rights (`bFresh`), traded for `K γ`. -/
 theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
-    (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γd : DBNames) (path : GoString)
+    (b t rt st tm wg db lg wtx rtx : Loc) (cm : GoMap) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
     (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60) :
     ⌜EtcdVerifyOff⌝ ∗ hooksOk P W Pk h ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
-    bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗ rtmuOf (baseOf rt) ↦□ tm ∗
+    bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗
+    (rstOf (baseOf rt) ↦□ stIfc st ∗ rtmuOf st ↦□ tm) ∗
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
     sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
     sync.ownRWMutex (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
@@ -541,13 +537,10 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     sync.rwmutex.ownRWMutex γrw (rwmutex.RLocked 0) ∗
     ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
       sync.rwmutex.ownRLockToken γrw) ∗
-    rtxOf (baseOf rt) ↦ rtx ∗ txLive rtx γd 1 (bbolt.TxView.ro D) ∗
-    rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
-    structFieldRef txReadBuffer go!"txBuffer" (rbufOf (baseOf rt)) ↦
-      ({ buckets' := m } : txBuffer) ∗
-    structFieldRef txReadBuffer go!"bufVersion" (rbufOf (baseOf rt)) ↦ (W64 0) ∗
-    ownMap m (DFrac.own 1) (∅ : GMap w64 Loc) ∗
-    rbktOf (baseOf rt) ↦ cm ∗ ownMap cm (DFrac.own 1) (∅ : GMap w64 Loc) ∗
+    rtxOf st ↦ rtx ∗ txLive rtx γd 1 (bbolt.TxView.ro D) ∗
+    rwgOf st ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
+    ownRB (rbufOf (baseOf rt)) ⟨∅, W64 0⟩ ∗
+    rbktOf st ↦ cm ∗ ownMap cm (DFrac.own 1) (∅ : GMap w64 Loc) ∗
     tm ↦ (zero_val sync.RWMutex) ∗
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
@@ -557,7 +550,7 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half 0 := by
   iintro ⟨#Hvoff, #Hhk, Hmk, #Ht, #Hrt, #Hlim, #Hlg, #Hzl, #Hh, #Hbe, #Htm, #Hsc, #Hdc, #Hmi, #Hmug, Hmus, Hbmus,
     #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hhalf, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive,
-    Hrwg, Hwg, Hrb1, Hrb2, Hm, Hcm, Hcmm, Htmz, Hcmu, Hcbuf, Hcver, #Hscc, Hsco,
+    Hrwg, Hwg, HRB, Hcm, Hcmm, Htmz, Hcmu, Hcbuf, Hcver, #Hscc, Hsco,
     #Hdcc, Hdco, Hsr⟩
   -- the ghost names
   imod ghostVar_alloc () with ⟨%gw, Hgw⟩
@@ -617,7 +610,9 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
   imod saved_prop_alloc (GF := GF) iprop(True) (DFrac.own 1) DFrac.valid_own_one with ⟨%grq, Hrq⟩
   let γ : BNames := ⟨γd, gview, grd, ghist, gcached, gcur, ghook, gopn, gwb, grdt, gtxa, gtxb,
     grvs, gcvw, gwbc, gused, gcls, gsdn, gstk, ghkd, grbk, gcln, gdlg, gdlb, gfk, gfkv,
-    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc⟩
+    gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc, st⟩
+  ihave #Htm' : rtTm γ rt tm $$ []
+  · unfold rtTm; iexact Htm
   icases gv_halves gfkd _ $$ Hfkd with ⟨Hfkdb, Hfkdc⟩
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
   ihave #Hdbat : bDBAt γ db path $$ []
@@ -733,8 +728,8 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
   imod wgInv_alloc γ rtx D db wg gw go gt $$ [Hwg Hgo Hlive2 Hrdt0] with #Hwgi
   · iframe
     iframe #
-  ihave Hrt1 := rtRes_init γ P rt rtx wg m cm D gw go gt $$
-    [Hrb1 Hrb2 Hm Hcm Hviewr Hrd Hrvsr Hclnr Hcurr Hhist Hrtx Hrwg Hlive1 Hgw Hgt Hrbrr]
+  ihave Hrt1 := rtRes_init γ P rt rtx wg cm D gw go gt $$
+    [HRB Hcm Hviewr Hrd Hrvsr Hclnr Hcurr Hhist Hrtx Hrwg Hlive1 Hgw Hgt Hrbrr]
   · unfold histAt rbrHalves
     iframe
     iframe #

@@ -52,7 +52,7 @@ theorem schema.alarmBackend.unsafeGetAllAlarms.wp_proof
     simp at h
   wp_auto
   wp_apply (hFE γ P W Pk be rt rtx rv p bk mvcc.alarmBI _ (fun _ => iprop(True))
-      (fun _ _ => iprop(False))) $$ [$Hbpkg $HB $Hrt $Hh $Hbk] as %err ⟨Hh, Hcase⟩
+      (fun _ _ => iprop(False)) hhas) $$ [$Hbpkg $HB $Hrt $Hh $Hbk] as %err ⟨Hh, Hcase⟩
   · isplitr
     · itrivial
     iintro !> %i %e %k %v %Hi

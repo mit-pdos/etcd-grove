@@ -240,7 +240,7 @@ theorem clnPart_frac (γ : BNames) (P : BParams) (rd : RdSt) (rv : RView) (q1 q2
 def rtW (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) (rd : RdSt) (rv : RView)
     (H : GMap (w64 × Nat) RView) (m : GoMap) (Pb : BksPhys) (cm : GoMap) (L : VData) : IProp GF :=
   iprop(rbAt (rbufOf (baseOf rt)) (DFrac.own q) m Pb rv.2 ∗ ⌜bksOk Pb rv.2.bks⌝ ∗
-    rbktOf (baseOf rt) ↦{DFrac.own q} cm ∗ rtRest γ P rt q rd rv cm H (L := L))
+    rbktOf γ.rst ↦{DFrac.own q} cm ∗ rtRest γ P rt q rd rv cm H (L := L))
 
 theorem rtW_frac (γ : BNames) (P : BParams) (rt : Loc) (rd : RdSt) (rv : RView)
     (H : GMap (w64 × Nat) RView) (m : GoMap) (Pb : BksPhys) (cm : GoMap) (L : VData) (q1 q2 : Qp) :

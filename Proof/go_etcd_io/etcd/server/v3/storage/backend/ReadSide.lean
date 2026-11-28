@@ -76,7 +76,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 `C`, but the read buffer. -/
 def rtWb (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBuf) : IProp GF :=
   iprop(∃ (rd : RdSt) (cm : GoMap) (H : GMap (w64 × Nat) RView) (L : VData), ⌜rd.win = false⌝ ∗
-    rbktOf (baseOf rt) ↦ cm ∗ rtRest γ P rt 1 rd (C, R) cm H (L := L))
+    rbktOf γ.rst ↦ cm ∗ rtRest γ P rt 1 rd (C, R) cm H (L := L))
 
 /-- `readTx.mu`'s resource during a commit from the readers' state `(C, R)` (in a window or
 not): its ghost state, without the shared transaction's fields, the read buffer and the
@@ -204,7 +204,7 @@ theorem wb_core (γ : BNames) (P : BParams) (rt : Loc) (W : WBuf) (C : Data) (R 
     cacheInv (GF := GF) γ ∗
       (∃ (rd : RdSt) (cm : GoMap) (H : GMap (w64 × Nat) RView) (L0 : VData), ⌜rd.win = false⌝ ∗
         ⌜rd.cln = true → rbClean P R → rbClean P (writebackR W R)⌝ ∗
-        rbktOf (baseOf rt) ↦ cm ∗ rtCore γ P rt 1 rd (C, R) cm H (L := L0)) ∗
+        rbktOf γ.rst ↦ cm ∗ rtCore γ P rt 1 rd (C, R) cm H (L := L0)) ∗
       viewQ γ (1 : Qp).half.half (vData P (C, writebackR W R)) L' ∗
       ownRB (rbufOf (baseOf rt)) (writebackR W R) ∗
       ghostVar γ.rvs (1 : Qp).half ((C, R), false) ∗
@@ -442,7 +442,7 @@ backend stopped). -/
 theorem rtRes_cm_open (γ : BNames) (P : BParams) (rt : Loc) (C : Data) (R : RBuf) (win : Bool) :
     rtRes (GF := GF) γ P rt 1 ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win) ⊢
     |={⊤}=> ∃ (rtx : Loc) (cm : GoMap) (wg : Loc),
-      rtxOf (baseOf rt) ↦ rtx ∗ rbktOf (baseOf rt) ↦ cm ∗ rwgOf (baseOf rt) ↦ wg ∗
+      rtxOf γ.rst ↦ rtx ∗ rbktOf γ.rst ↦ cm ∗ rwgOf γ.rst ↦ wg ∗
       ownRB (rbufOf (baseOf rt)) R ∗
       (rollbackRes γ rtx wg ∨ (⌜rtx = Loc.null⌝ ∗ bStopped γ)) ∗
       rtCm γ P C R win ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win) := by
@@ -584,8 +584,8 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
     (win stop : Bool) (tx : Loc) (cm : GoMap) (wg : Loc) (Lb L' : VData) (Rr : IProp GF) :
     cacheInv (GF := GF) γ ∗ rtCm γ P C R win ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win) ∗
       viewQ γ (1 : Qp).half.half (vData P (C, R)) Lb ∗
-      rtxOf (baseOf rt) ↦ tx ∗ rbktOf (baseOf rt) ↦ cm ∗ cm ↦$ (∅ : GMap w64 Loc) ∗
-      rwgOf (baseOf rt) ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
+      rtxOf γ.rst ↦ tx ∗ rbktOf γ.rst ↦ cm ∗ cm ↦$ (∅ : GMap w64 Loc) ∗
+      rwgOf γ.rst ↦ wg ∗ wg ↦ (zero_val sync.WaitGroup) ∗
       ownRB (rbufOf (baseOf rt)) R.reset ∗
       (if stop then iprop(⌜tx = Loc.null⌝ ∗ bStopped γ)
        else iprop(txLive tx γ.db 1 (bbolt.TxView.ro C') ∗ ∃ db, isDB db γ.db)) ∗ fkRd γ P (C', R.reset) ∗

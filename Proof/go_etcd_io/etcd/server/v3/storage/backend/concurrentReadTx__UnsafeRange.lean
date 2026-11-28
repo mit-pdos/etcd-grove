@@ -32,11 +32,12 @@ theorem backend.concurrentReadTx.UnsafeRange.wp_proof
   intro γ P W Pk b crt rtx rv bk bi key endKey kb eb dk de limit Hnil Hsafe Hhas
   wp_start as ⟨Hs, #Hbk, Hk, He⟩
   unfold crtSnap
-  icases Hs with ⟨%m, %Pb, %cm, %tm, %wg, %γw, %γo, %γt, %k, %q, %rt, #Hrt, #Htm, Hrb, #Hrtx, #Hcm,
+  icases Hs with ⟨%m, %Pb, %cm, %tm, %wg, %γw, %γo, %γt, %k, %q, %rt, %cst, #Hrt, #Htm, Hrb, #Hrtx, #Hcm,
     #Htm', #Hwg, Hown, #Hg, Hsh, #Hintv, #Hwgi, %Hwf⟩
+  icases Htm' with ⟨#Hrst, #Htmu⟩
   unfold rdShare
   icases Hsh with ⟨Hlive, Hrc⟩
-  wp_apply hbase γ P W Pk b (cbaseOf crt) DFrac.discard rtx rv q bk bi key endKey kb eb dk de limit
+  wp_apply hbase γ P W Pk b (cbaseOf crt) cst DFrac.discard rtx rv q bk bi key endKey kb eb dk de limit
       Hnil Hsafe Hhas $$ [Hrb Hown Hlive $Hk $He]
     as %keys %vals ⟨Hbr, Hk, He, Hout⟩
   · isplitl [Hrb Hown Hlive]
@@ -48,11 +49,12 @@ theorem backend.concurrentReadTx.UnsafeRange.wp_proof
   unfold baseRd
   icases Hbr with ⟨%m', %Pb', %cm', %tm', Hrb, #Hrtx', #Hcm', #Htm'', Hown, -, Hlive, #Hintv',
     %Hwf'⟩
-  icombine Htm' Htm'' gives %Heq
+  icases Htm'' with ⟨-, #Htm''⟩
+  icombine Htmu Htm'' gives %Heq
   subst Heq
   iapply HΦ
   iframe
-  iexists cm', wg, γw, γt, rt
+  iexists cm', wg, γw, γt, rt, cst
   iframe #
   ipureintro; exact ⟨Hwf.1, Hwf.2.1, Hwf.2.2⟩
 

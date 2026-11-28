@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 theorem backend.readTx.UnsafeForEach.wp_proof
     (hbase : backend.baseReadTx.UnsafeForEach.spec (GF := GF) (hG := hG)) :
     backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b rt rtx rv p bk bi fn I E
+  intro γ P W Pk b rt rtx rv p bk bi fn I E Hhas
   wp_start as ⟨#Hb, #Hrt, Hh, #Hbk, HI, #Hvis⟩
   unfold rtHeldF
   icases Hh with ⟨%rt', %rd, %H, %L, #Hrt', Hrl, HR, %Hrtx, Hcr⟩
@@ -46,8 +46,9 @@ theorem backend.readTx.UnsafeForEach.wp_proof
   icases Hcr with ⟨⟨%rt3, %tm3, #Hrt3, #Htm3, Hown, Hrdt⟩, Hbm⟩
   icombine Hrt Hrt3 gives %Heq
   subst Heq
-  icombine Htm Htm3 gives %Heq
+  ihave %Heq := rtTm_agree γ rt tm tm3 $$ [$Htm $Htm3]
   subst Heq
+  iunfold rtTm at Htm3
   unfold rtResAt rtRest rtCore rtIntv
   icases HR with ⟨%m, %Pb, %cm, Hrb, %Hok, Hcm, Hview, Hrd, Hrvs, Hcur, Hcln, Hhist, Hrtxf, Hwg, %Hfacts,
     #Hha, #Hcv, Hpo, #Hauth, Hiv, #Hfk⟩
@@ -57,7 +58,7 @@ theorem backend.readTx.UnsafeForEach.wp_proof
     exact absurd Hnull Hnn
   simp only [↓reduceIte]
   icases Hiv with ⟨Hlive, #Hintv, #Hwgi, Hwo⟩
-  wp_apply hbase γ P (baseOf rt) (DFrac.own sync.rfrac) rd.rtx rv p bk bi fn I E
+  wp_apply hbase γ P (baseOf rt) γ.rst (DFrac.own sync.rfrac) rd.rtx rv p bk bi fn I E Hhas
       $$ [Hrb Hrtxf Hcm Hown Hlive $HI]
     as %err ⟨Hbr, Hres⟩
   · isplitl [Hrb Hrtxf Hcm Hown Hlive]
@@ -70,7 +71,10 @@ theorem backend.readTx.UnsafeForEach.wp_proof
     iexact Hvis
   unfold baseRd
   icases Hbr with ⟨%m', %Pb', %cm', %tm', Hrb, Hrtxf, Hcm, #Htm', Hown, -, Hlive, #Hintv', %Hwf'⟩
-  icombine Htm Htm' gives %Heq
+  icases Htm' with ⟨-, #Htm'⟩
+  ihave #Htmu := Htm3
+  icases Htmu with ⟨-, #Htmu⟩
+  icombine Htmu Htm' gives %Heq
   subst Heq
   have Hok' : bksOk Pb' rv.2.bks := by
     rcases Hwf'.2.2.2 with h | h

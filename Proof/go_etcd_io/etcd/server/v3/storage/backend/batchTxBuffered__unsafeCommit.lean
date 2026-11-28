@@ -14,7 +14,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvCommit
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegLemmas
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegWindow
-public import Spec.go_etcd_io.bbolt.Tx__Rollback
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__setTx
 
 @[expose] public section
 
@@ -35,38 +35,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
-open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
-/-- (S3e) bbolt's canonical spec in the backend's vocabulary, at `theFs` (until then the
-`_kv` spec `Tx.Rollback_kv`). -/
-private theorem bbolt.kvGlue_Tx__Rollback_kv (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Rollback.spec (GF := GF) (hG := hG)) :
-  ∀ (tx : Loc) (γ : DBNames) (D : backend.Data),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ txLive tx γ 1 (bbolt.TxView.ro D) }}
-    (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Rollback")) (Val #()))
-  {{ RET #GoInterface.nil; backend.txDone tx ∗ threadTok }} := by
-  intro tx γ D
-  rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-  · simp only [backend.ownDB, backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx, backend.ownWTxG,
-      backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, onFs_none hfs]
-    iintro %Φ ⟨-, H⟩ HΦ
-    iexfalso; iexact H
-  · simp only [backend.ownDB, backend.isDB, backend.txLive, backend.txBytes, backend.ownWTx, backend.ownWTxG,
-      backend.wBkt, backend.ownCur, backend.txDone, backend.txDB, backend.curAt_eq, backend.bktEnts_eq, backend.seekIdx_eq,
-      onFs_some hfs]
-    iintro %Φ ⟨-, Hl⟩ HΦ
-    have h' := h tx γ (TxView.ro D)
-    try simp only [wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
-    wp_apply h' $$ [$Hl] as ⟨#Hd, Ht⟩
-    iapply HΦ; iframe Ht; iexact Hd
-
 theorem backend.batchTxBuffered.unsafeCommit.wp_proof
-    (hRollback : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Rollback.spec (GF := GF) (hG := hG))
     (hReset : backend.readTx.reset.spec (GF := GF) (hG := hG))
     (hBC : backend.batchTx.commit.spec (GF := GF) (hG := hG))
-    (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
+    (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG))
+    (hSet : backend.sharedBoltTx.setTx.spec (GF := GF) (hG := hG)) :
     backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG) := by
-  replace hRollback := bbolt.kvGlue_Tx__Rollback_kv hRollback
   intro γ P W Pk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE
   wp_start as ⟨#Hb, #Ht, #Hrt, Hl, HWR, Hrr, %Hc, Hpre, %Hdlw, %Hhw0, Hpay, HX, #Hrq, %Hsc, HRr, #Hacc, #Hlb, HWc⟩
   obtain ⟨Hroom, Hp0, HWe, Htk⟩ := Hc
@@ -76,6 +50,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   icases isBackend_b γ P W Pk b $$ Hb with
     ⟨%t2, %rt2, %db1, %lg2, #-, #Hrt2, #-, #-, #Hmi, #-, #-, #Hrg, #-, #-, #Hci, %-⟩
   ihave #Hbc := isBackend_beginCtx γ P W Pk b $$ Hb
+  ihave #Hrst := isBackend_rst γ P W Pk b rt $$ [$Hb $Hrt]
   icombine Hrt Hrt2 gives %Heq
   subst Heq
   unfold batchLockedW batchGhostW
@@ -210,17 +185,14 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     icases Hrb with ⟨%γwg, %γw, %γo, %γd, %D, %db1, -, -, -, -, Hl1, -⟩
     iapply txLive_nonnull $$ Hl1
   try wp_auto
-  rw [decide_eq_false Hrnn]
-  wp_auto
-  -- (2026-11-06, `notes/begin-tok-plan.md`) the fork's fresh token stays here, for the new read
-  -- transaction (or the post, at the stop); the rollback goroutine exits with the old one's
-  wp_apply wp_fork_tok_self $$ [Hrb] as Htok
-  · wp_auto
-    wp_apply (wp_rollback_Wait γ rtx wg) $$ [$Hrb] as ⟨%D, Hl1⟩
-    wp_apply (hRollback rtx γ.db D) $$ [$Hl1] as ⟨-, Htok⟩
-    iframe Htok
-    itrivial
-  wp_apply (hReset rt st'.R cm rtx wg) $$ [$HRB $Hcm $Hrtx $Hwg] as %cm' %wg' ⟨HRB, Hcm, Hcmm, Hrtx, Hwg, Hwgz⟩
+  -- (etcd-io/etcd#22215) `readTx.reset(lg)` starts the rollback goroutine (`sharedBoltTx.reset`); the
+  -- fork's fresh token (2026-11-06, `notes/begin-tok-plan.md`) stays here, for the new read
+  -- transaction (or the post, at the stop)
+  wp_apply (hReset rt γ.rst st'.R cm rtx wg lg) $$ [$Hrst $HRB $Hcm $Hrtx $Hwg Hrb]
+    as %cm' %wg' ⟨HRB, Hcm, Hcmm, Hrtx, Hwg, Hwgz, Htok⟩
+  · iright; iexists γ; iexact Hrb
+  icases Htok with (%Hnull | Htok)
+  · exact absurd Hnull Hrnn
   -- (backend-snapshot B1) a stop's payment goes to the stop's commit, which stops the backend at its
   -- commit point (`stopPay`)
   ihave Hsplit : iprop((if stop then stopPay γ else emp) ∗
@@ -282,6 +254,8 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       · iframe #
         simp only [Bool.false_eq_true, ↓reduceIte]
         iexact Htok
+      try wp_auto
+      wp_apply (hSet γ.rst Loc.null txr) $$ [$Hrtx] as Hrtx
       ihave Hpre : (if win then thinV γ (vData P (st'.C, st'.R.reset)) L'
           else thinV γ (vData P (st'.C, st'.R.reset)) (vData P (st'.C, st'.R))) $$ [Hpre]
       · rw [(commit_final (tx' := st'.tx) (cnt' := ⟨0, 0, 0, 0, false⟩) HP Hwf rfl HWe Hs Hwf' (Or.inr ⟨HA.1, rfl⟩)).2.2, hC, hR,
@@ -330,6 +304,8 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       · iframe #
         simp only [Bool.false_eq_true, ↓reduceIte]
         iexact Htok
+      try wp_auto
+      wp_apply (hSet γ.rst Loc.null txr) $$ [$Hrtx] as Hrtx
       ihave Hpre : (if win then thinV γ (vData P (st'.S, st'.R.reset)) L'
           else thinV γ (vData P (st'.S, st'.R.reset)) (vData P (st'.C, st'.R))) $$ [Hpre]
       · rw [(commit_final (tx' := tx') (cnt' := ⟨0, 0, 0, 0, false⟩) HP Hwf rfl HWe Hs Hwf' (Or.inl rfl)).2.2, hC, hR,

@@ -158,6 +158,10 @@ structure BNames where
   claimed part's writer contents and pending flag `v`, half the claim invariant's, half the claimed
   part's); the authority the claim invariant's (A6.2 of `auth-schema-srv`, 2026-11-17) -/
   rbc : GName
+  /-- Not a ghost name (as `rbD`): the shared read transaction's `sharedBoltTx` (etcd-io/etcd#22215:
+  `readTx.tx`, an interface holding a `*sharedBoltTx` with the fields `txMu`, `tx`, `buckets` and
+  `txWg` that were `baseReadTx`'s), allocated by the constructor and never changed (`rtTm`) -/
+  rst : Loc
 
 section phys
 variable [GooseExts]
@@ -217,10 +221,15 @@ abbrev baseOf (rt : Loc) : Loc := structFieldRef readTx go!"baseReadTx" rt
 abbrev cbaseOf (rt : Loc) : Loc := structFieldRef concurrentReadTx go!"baseReadTx" rt
 abbrev rmuOf (base : Loc) : Loc := structFieldRef baseReadTx go!"mu" base
 abbrev rbufOf (base : Loc) : Loc := structFieldRef baseReadTx go!"buf" base
-abbrev rtxOf (base : Loc) : Loc := structFieldRef baseReadTx go!"tx" base
-abbrev rbktOf (base : Loc) : Loc := structFieldRef baseReadTx go!"buckets" base
-abbrev rwgOf (base : Loc) : Loc := structFieldRef baseReadTx go!"txWg" base
-abbrev rtmuOf (base : Loc) : Loc := structFieldRef baseReadTx go!"txMu" base
+/-- (etcd-io/etcd#22215) A read transaction's `tx` field: the `sharedTx` interface, holding a
+`*sharedBoltTx` (`stIfc`), whose fields are `rtxOf`, `rbktOf`, `rwgOf` and `rtmuOf`. -/
+abbrev rstOf (base : Loc) : Loc := structFieldRef baseReadTx go!"tx" base
+abbrev rtxOf (st : Loc) : Loc := structFieldRef sharedBoltTx go!"tx" st
+abbrev rbktOf (st : Loc) : Loc := structFieldRef sharedBoltTx go!"buckets" st
+abbrev rwgOf (st : Loc) : Loc := structFieldRef sharedBoltTx go!"txWg" st
+abbrev rtmuOf (st : Loc) : Loc := structFieldRef sharedBoltTx go!"txMu" st
+/-- The `sharedTx` interface value of the `*sharedBoltTx` `st`. -/
+abbrev stIfc (st : Loc) : GoInterface := interface.mkOk (go.GoType.PointerType sharedBoltTx.ty) #st
 abbrev cacheOf (b : Loc) : Loc := bF go!"txReadBufferCache" b
 abbrev cmuOf (b : Loc) : Loc := structFieldRef txReadBufferCache go!"mu" (cacheOf b)
 abbrev cbufOf (b : Loc) : Loc := structFieldRef txReadBufferCache go!"buf" (cacheOf b)
@@ -1255,7 +1264,7 @@ def rtCore (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) (rd : RdSt) (rv : RVi
     ghostVar γ.rvs q.half (rv, rd.win) ∗ ghostVar γ.cur q.half ((rv.2.ver, rd.idx), rd.win) ∗
     clnPart γ P q rd rv ∗
     ghostMapAuth γ.hist q H ∗
-    rtxOf (baseOf rt) ↦{DFrac.own q} rd.rtx ∗ rwgOf (baseOf rt) ↦{DFrac.own q} rd.wg ∗
+    rtxOf γ.rst ↦{DFrac.own q} rd.rtx ∗ rwgOf γ.rst ↦{DFrac.own q} rd.wg ∗
     ⌜rv.2.Wf ∧ idsOk P rv.2.bks ∧ H.lookup (rv.2.ver, rd.idx) = some rv ∧
       (∀ k rv', H.lookup k = some rv' → keyLe k (rv.2.ver, rd.idx)) ∧
       (rd.win = true → rd.idx = 0) ∧ safeRv P rv⌝ ∗
@@ -1276,7 +1285,7 @@ def rtResAt (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) (rd : RdSt) (rv : RV
     (H : GMap (w64 × Nat) RView) (p : Qp := q.half) (L : VData := vData P rv) : IProp GF :=
   iprop(∃ (m : GoMap) (Pb : BksPhys) (cm : GoMap),
     rbAt (rbufOf (baseOf rt)) (DFrac.own q) m Pb rv.2 ∗ ⌜bksOk Pb rv.2.bks⌝ ∗
-    rbktOf (baseOf rt) ↦{DFrac.own q} cm ∗ rtRest γ P rt q rd rv cm H p L)
+    rbktOf γ.rst ↦{DFrac.own q} cm ∗ rtRest γ P rt q rd rv cm H p L)
 
 /-- `readTx.mu`'s resource at `q`. -/
 def rtRes (γ : BNames) (P : BParams) (rt : Loc) (q : Qp) : IProp GF :=
@@ -1818,6 +1827,21 @@ theorem cmtN_dbNs (p : GoString) : (↑cmtN : CoPset) ⊆ ⊤ \ ↑(dbNs p) := b
     exact nclose_subseteq _ _ x h'
   exact ndot_ne_disjoint nroot (show ("backend" : String) ≠ "etcdBackendDb" by decide) x ⟨h1, h2⟩
 
+/-- (etcd-io/etcd#22215) The shared read transaction `rt`'s `sharedBoltTx` is `γ.rst`, and its
+`txMu` is `tm` (persistent: neither field is written after the constructor). -/
+def rtTm (γ : BNames) (rt tm : Loc) : IProp GF :=
+  iprop(rstOf (baseOf rt) ↦□ stIfc γ.rst ∗ rtmuOf γ.rst ↦□ tm)
+
+instance rtTm_persistent (γ : BNames) (rt tm : Loc) : Persistent (rtTm (GF := GF) γ rt tm) := by
+  unfold rtTm; infer_instance
+
+theorem rtTm_agree (γ : BNames) (rt tm tm' : Loc) :
+    rtTm (GF := GF) γ rt tm ∗ rtTm γ rt tm' ⊢ ⌜tm = tm'⌝ := by
+  unfold rtTm
+  iintro ⟨⟨-, #H1⟩, ⟨-, #H2⟩⟩
+  icombine H1 H2 gives %Heq
+  ipureintro; exact Heq
+
 /-- `b` is a backend with parameters `P`, ghost names `γ`, the client's batch-lock resources
 `W` (the lock holder's) and `Pk` (the hooks') (persistent). (Sweep repairs 1, B4, 2026-11-07) With
 `ETCD_VERIFY` off (`EtcdVerifyOff`): what its batch transaction's lock checks
@@ -1826,7 +1850,7 @@ def isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IProp GF
   iprop(□ ∃ (t rt tm db lg : Loc) (h : GoInterface),
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗
-    rtmuOf (baseOf rt) ↦□ tm ∗ hooksSpec γ P Pk b t h ∗
+    rtTm γ rt tm ∗ hooksSpec γ P Pk b t h ∗
     sync.isMutex (muOf t) (batchFree γ P W Pk b t) ∗
     sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
@@ -1867,6 +1891,19 @@ theorem isBackend_cmtInv (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
   unfold dbFile
   iexact Hf
 
+/-- (etcd-io/etcd#22215) **The shared read transaction's `sharedBoltTx`** is `γ.rst`. -/
+theorem isBackend_rst (γ : BNames) (P : BParams) (W Pk : IProp GF) (b rt : Loc) :
+    isBackend γ P W Pk b ∗ bF go!"readTx" b ↦□ rt ⊢ rstOf (baseOf rt) ↦□ stIfc γ.rst := by
+  iintro ⟨#Hb, #Hrt⟩
+  unfold isBackend
+  icases Hb with ⟨%t, %rt', %tm, %db, %lg, %h, -, #Hrt', -, -, -, -, -, #Htm, -, -, -, -, -, -, -, -,
+    -, -, -, -, -⟩
+  icombine Hrt Hrt' gives %Heq
+  subst Heq
+  unfold rtTm
+  icases Htm with ⟨#H, -⟩
+  iexact H
+
 /-! ## Readers -/
 
 /-- The bytes a read returns: from the read buffer (read-only for good), or from bbolt's read
@@ -1891,7 +1928,7 @@ def kvsOutRd (γd : DBNames) (rtx : Loc) (keys vals : GoSlice) (res : List Ent) 
 /-- A reader's tokens, beside `readTx.mu`'s slot: a slot of `txMu` and a reader's budget
 token (a `ConcurrentReadTx` keeps them until its `RUnlock`). -/
 def crTok (γ : BNames) (b : Loc) : IProp GF :=
-  iprop(∃ (rt tm : Loc), bF go!"readTx" b ↦□ rt ∗ rtmuOf (baseOf rt) ↦□ tm ∗
+  iprop(∃ (rt tm : Loc), bF go!"readTx" b ↦□ rt ∗ rtTm γ rt tm ∗
     sync.ownRWMutex tm (fun q => tmTok γ q) ∗ ownToks γ.rdt 1)
 
 /-- **A read slot of `b.mu`** over the backend's database (backend-snapshot B3, 2026-11-20): what
@@ -1912,11 +1949,11 @@ transaction): its read buffer at `dq` (writable buffers unless read-only for goo
 concurrent one's copy), its bbolt transaction `rtx` (open: `txLive` at `q`) over
 the readers' state `rv`, its buckets map with the interval's invariant, `txMu` and a slot of it.
 -/
-def baseRd (γ : BNames) (P : BParams) (base : Loc) (dq : DFrac) (rtx : Loc) (rv : RView) (q : Qp) :
+def baseRd (γ : BNames) (P : BParams) (base st : Loc) (dq : DFrac) (rtx : Loc) (rv : RView) (q : Qp) :
     IProp GF :=
   iprop(∃ (m : GoMap) (Pb : BksPhys) (cm : GoMap) (tm : Loc),
-    rbAt (rbufOf base) dq m Pb rv.2 ∗ rtxOf base ↦{dq} rtx ∗ rbktOf base ↦{dq} cm ∗
-    rtmuOf base ↦□ tm ∗ sync.ownRWMutex tm (fun q => tmTok γ q) ∗
+    rbAt (rbufOf base) dq m Pb rv.2 ∗ rtxOf st ↦{dq} rtx ∗ rbktOf st ↦{dq} cm ∗
+    (rstOf base ↦□ stIfc st ∗ rtmuOf st ↦□ tm) ∗ sync.ownRWMutex tm (fun q => tmTok γ q) ∗
     sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
     txLive rtx γ.db q (bbolt.TxView.ro rv.1) ∗ □ intvInv γ P rtx cm rv.1 ∗
     ⌜rv.2.Wf ∧ idsOk P rv.2.bks ∧ P.Wf ∧ (dq = DFrac.discard ∨ bksOk Pb rv.2.bks)⌝)
@@ -1926,10 +1963,10 @@ buffer read-only for good), its share of the interval, its slot of `txMu`, over 
 `rv` (the interval's committed data and the copy) and bbolt's transaction `rtx`. -/
 def crtSnap (γ : BNames) (P : BParams) (b crt : Loc) (rtx : Loc) (rv : RView) : IProp GF :=
   iprop(∃ (m : GoMap) (Pb : BksPhys) (cm : GoMap) (tm wg : Loc) (γw γo γt : GName) (k : Nat)
-      (q : Qp) (rt : Loc),
-    bF go!"readTx" b ↦□ rt ∗ rtmuOf (baseOf rt) ↦□ tm ∗
-    rbAt (rbufOf (cbaseOf crt)) DFrac.discard m Pb rv.2 ∗ rtxOf (cbaseOf crt) ↦□ rtx ∗
-    rbktOf (cbaseOf crt) ↦□ cm ∗ rtmuOf (cbaseOf crt) ↦□ tm ∗ rwgOf (cbaseOf crt) ↦□ wg ∗
+      (q : Qp) (rt cst : Loc),
+    bF go!"readTx" b ↦□ rt ∗ rtTm γ rt tm ∗
+    rbAt (rbufOf (cbaseOf crt)) DFrac.discard m Pb rv.2 ∗ rtxOf cst ↦□ rtx ∗
+    rbktOf cst ↦□ cm ∗ (rstOf (cbaseOf crt) ↦□ stIfc cst ∗ rtmuOf cst ↦□ tm) ∗ rwgOf cst ↦□ wg ∗
     sync.ownRWMutex tm (fun q => tmTok γ q) ∗ sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
     rdShare γ rtx rv.1 γo k q ∗ □ intvInv γ P rtx cm rv.1 ∗
     □ wgInv γ rtx rv.1 wg γw γo γt ∗ ⌜rv.2.Wf ∧ idsOk P rv.2.bks ∧ P.Wf⌝)

@@ -1324,14 +1324,14 @@ theorem crtSnap_read (γ : BNames) (P : BParams) (b crt rtx : Loc) (rv : RView) 
     iintro _
     iframe
   unfold crtSnap rdShare
-  icases Hc with ⟨%m, %Pb, %cm, %tm, %wg, %γw, %γo, %γt, %k, %q, %rt, #Hrt, #Htm, Hrb, #Hrtx,
+  icases Hc with ⟨%m, %Pb, %cm, %tm, %wg, %γw, %γo, %γt, %k, %q, %rt, %cst, #Hrt, #Htm, Hrb, #Hrtx,
     #Hcm, #Htm', #Hwg, Hown, #Hg, ⟨Hlive, Hrc⟩, #Hintv, #Hwgi, %Hwf⟩
   icases txBytes_acc rtx γ.db s v q (bbolt.TxView.ro rv.1) $$ [$Hs $Hlive] with ⟨%dq, Hsl, Hback⟩
   iexists dq
   iframe Hsl
   iintro Hsl
   ihave Hlive := Hback $$ Hsl
-  iexists m, Pb, cm, tm, wg, γw, γo, γt, k, q, rt
+  iexists m, Pb, cm, tm, wg, γw, γo, γt, k, q, rt, cst
   iframe; iframe #
   ipureintro; exact Hwf
 

@@ -5,6 +5,8 @@ counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__ConcurrentReadTx
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__addWait
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__clone
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ReadLemmas
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.txReadBuffer__unsafeCopy
 
@@ -90,7 +92,9 @@ theorem backend.crtBuf_ready (γ : BNames) (P : BParams) (rv : RView) (idx : Nat
     iexact Hval
 
 theorem backend.backend.ConcurrentReadTx.wp_proof
-    (hcopy : backend.txReadBuffer.unsafeCopy.spec (GF := GF) (hG := hG)) :
+    (hcopy : backend.txReadBuffer.unsafeCopy.spec (GF := GF) (hG := hG))
+    (hAdd : backend.sharedBoltTx.addWait.spec (GF := GF) (hG := hG))
+    (hClone : backend.sharedBoltTx.clone.spec (GF := GF) (hG := hG)) :
     backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG) := by
   intro γ P W Pk b q qo vd
   wp_start as ⟨#Hb, Htok, Hbv, Hopen⟩
@@ -129,10 +133,14 @@ theorem backend.backend.ConcurrentReadTx.wp_proof
   icases Hcr with ⟨%rt3, %tm3, #Hrt3, #Htm3, Hown, Hrdt⟩
   icombine Hrt Hrt3 gives %Heq
   subst Heq
-  icombine Htm Htm3 gives %Heq
+  ihave %Heq := rtTm_agree γ rt tm tm3 $$ [$Htm $Htm3]
   subst Heq
-  wp_apply wp_rdAdd γ rd.rtx rv.1 rd.wg rd.γw rd.γo rd.γt sync.rfrac $$ [$Hwgi $Hwo $Hrdt]
-    as ⟨%k, %qr, Hwo, Hsh⟩
+  ihave #Htmc := Htm
+  iunfold rtTm at Htmc
+  icases Htmc with ⟨#Hrst, #Htmu⟩
+  try wp_auto
+  wp_apply (hAdd γ γ.rst (DFrac.own sync.rfrac) rd.rtx rv.1 rd.wg rd.γw rd.γo rd.γt sync.rfrac)
+    $$ [$Hwgf $Hwgi $Hwo $Hrdt] as ⟨%k, %qr, Hwgf, Hwo, Hsh⟩
   -- the cache
   wp_apply sync.Mutex.wp_Lock $$ [$Hcm] as ⟨Hml, HC⟩
   unfold cacheRes
@@ -214,7 +222,15 @@ theorem backend.backend.ConcurrentReadTx.wp_proof
   -- the new transaction
   iunfold crtBuf at Hcrt
   icases Hcrt with ⟨%c, %Pc, %bks, #Hbp, #Hbks, %Hcf, #Hthc⟩
-  wp_auto
+  try wp_auto
+  -- (etcd-io/etcd#22215) `b.readTx.tx.clone()`: a new `sharedBoltTx` with the shared one's fields
+  wp_apply (hClone γ.rst (DFrac.own sync.rfrac) tm rd.rtx cm rd.wg) $$ [$Htmu $Hrtxf $Hcmf $Hwgf]
+    as %cst ⟨Hrtxf, Hcmf, Hwgf, Hctm, Hctx, Hccm, Hcwg⟩
+  ipersist Hctm
+  ipersist Hctx
+  ipersist Hccm
+  ipersist Hcwg
+  try wp_auto
   wp_alloc crt as Hcrt
   -- the transaction's fields, read-only for good
   iStructNamed Hcrt
@@ -222,10 +238,7 @@ theorem backend.backend.ConcurrentReadTx.wp_proof
   iStructNamed buf
   ipersist txBuffer
   ipersist bufVersion
-  ipersist txMu
   ipersist tx
-  ipersist buckets
-  ipersist txWg
   wp_auto
   -- the deferred `b.readTx.RUnlock()`
   wp_method_call
@@ -250,7 +263,7 @@ theorem backend.backend.ConcurrentReadTx.wp_proof
   iframe Hopen
   isplitl [Hown Hsh]
   · unfold crtSnap
-    iexists c.txBuffer'.buckets', Pc, cm, tm, rd.wg, rd.γw, rd.γo, rd.γt, k, qr, rt
+    iexists c.txBuffer'.buckets', Pc, cm, tm, rd.wg, rd.γw, rd.γo, rd.γt, k, qr, rt, cst
     unfold rbAt
     rw [show ((rv.1, (⟨bks, W64 0⟩ : RBuf)) : RView).2.ver = c.bufVersion' by rw [Hc0]]
     iframe; iframe #

@@ -9,6 +9,9 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ReadLemmas
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.txReadBuffer__Range
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.unsafeRange
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.SnapshotBboltRead
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__bucket
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__lock
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__unlock
 
 @[expose] public section
 
@@ -51,22 +54,25 @@ theorem backend.rtRange_rest (rv : RView) (bi : BucketInfo) (kb eb : GoString) (
 
 theorem backend.baseReadTx.UnsafeRange.wp_proof
     (hRange : backend.txReadBuffer.Range.spec (GF := GF) (hG := hG))
-    (hBucket : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
+    (hbkt : backend.sharedBoltTx.bucket.spec (GF := GF) (hG := hG))
+    (hlock : backend.sharedBoltTx.lock.spec (GF := GF) (hG := hG))
+    (hunlock : backend.sharedBoltTx.unlock.spec (GF := GF) (hG := hG))
     (hCursor : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Bucket.Cursor.spec (GF := GF) (hG := hG))
     (hur : backend.unsafeRange.spec (GF := GF) (hG := hG)) :
     backend.baseReadTx.UnsafeRange.spec (GF := GF) (hG := hG) := by
-  replace hBucket := bbolt.kvGlue_Tx__Bucket_kvr hBucket
   replace hCursor := bbolt.kvGlue_Bucket__Cursor_kvr hCursor
-  intro γ P W Pk b base dq rtx rv q bk bi key endKey kb eb dk de limit Hnil Hsafe Hhas
+  intro γ P W Pk b base st dq rtx rv q bk bi key endKey kb eb dk de limit Hnil Hsafe Hhas
   wp_start as ⟨Hrd, #Hbk, Hk, He⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   unfold baseRd
   icases Hrd with ⟨%m, %Pb, %cm, %tm, Hrb, Hrtx, Hcm, #Htm, Hown, #Hg, Hlive, #Hintv,
     %Hwf⟩
+  ihave #Htm0 := Htm
+  icases Htm0 with ⟨#Hrst, #Htmu⟩
   ihave %Hel := ownSlice_len _ _ _ $$ He
+  ihave #Hbkc := Hbk
   unfold isBucket
   icases Hbk with ⟨%bo, %hbo, #Hid, #Hname, #Hsafe'⟩
   subst hbo
@@ -117,54 +123,12 @@ theorem backend.baseReadTx.UnsafeRange.wp_proof
     intro h; apply Hif; apply BitVec.eq_of_toInt_eq
     show sint.Z keys.len = sint.Z (rangeLimit eb limit); rw [← h, ← Hkal, Hksl.1]; word
   rw [rtRange_rest rv bi kb eb limit hne]
-  wp_apply Hid
-  -- the buckets cache, under `txMu.RLock()`
-  wp_apply sync.RWMutex.wp_RLock $$ [$Hown] as ⟨Hrl, Hta⟩
-  unfold tmTok
-  imod intv_borrow γ P rtx cm rv.1 sync.rfrac ⊤ (by solve_ndisj) $$ [$Hintv $Hta]
-    with ⟨%M, HM, #Hf⟩
-  wp_apply wp_map_lookup2 $$ HM as HM
-  imod intv_return γ P rtx cm rv.1 sync.rfrac M ⊤ (by solve_ndisj) $$ [$Hintv $HM $Hf] with Hta
-  wp_apply sync.RWMutex.wp_RUnlock $$ [$Hrl Hta] as Hown
-  · iframe
-  -- not cached: `txMu.Lock()`, the bucket from the transaction, cached
-  wp_join iprop(∃ (bkv : Loc) (lh : Bool), bucket_ptr ↦ bkv ∗ lockHeld_ptr ↦ lh ∗
-      bktFact γ rtx rv.1 bi.name bkv ∗ rtxOf base ↦{dq} rtx ∗ txLive rtx γ.db q (bbolt.TxView.ro rv.1) ∗
-      baseReadTx_ptr ↦ base ∗ bucketType_ptr ↦ GoInterface.ok bo ∗ bn_ptr ↦ bi.id ∗
-      rbktOf base ↦{dq} cm ∗
-      (if lh then sync.ownRWMutexWLocked tm (fun q => tmTok γ q) ∗ ghostVar γ.txa 1 ()
-        else iprop(True)))
-    with [bucket lockHeld Hrtx Hlive baseReadTx bucketType bn Hcm]
-    as ⟨%bkv, %lh, bucket, lockHeld, #Hbf, Hrtx, Hlive, baseReadTx, bucketType, bn, Hcm, Hlh⟩
-  · -- in the cache
-    have hsome : ∃ bk0, M.lookup bi.id = some bk0 := by
-      cases h : M.lookup bi.id with
-      | none => rw [show M !! bi.id = M.lookup bi.id from rfl, h] at Hif; simp at Hif
-      | some bk0 => exact ⟨bk0, rfl⟩
-    obtain ⟨bk0, hbk0⟩ := hsome
-    ihave #Hbf := cmFacts_lookup γ P rtx rv.1 M bi bk0 Hwf.2.2.1 Hhas hbk0 $$ Hf
-    rw [show M !! bi.id = M.lookup bi.id from rfl, hbk0]
-    iexists bk0, false
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    iframe; iframe #
-  · -- not in the cache
-    wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hg] as ⟨Hwl, Hta⟩
-    unfold tmTok
-    wp_apply Hname as %sn #Hsn
-    wp_apply (hBucket rtx γ.db q rv.1) $$ [$Hlive $Hsn] as %bkv ⟨Hlive, -, #Hbf⟩
-    imod intv_borrow γ P rtx cm rv.1 1 ⊤ (by solve_ndisj) $$ [$Hintv $Hta]
-      with ⟨%M', HM, #Hf'⟩
-    wp_apply +noauto wp_mapInsert $$ HM as HM
-    ihave #Hf'' := cmFacts_insert γ P rtx rv.1 M' bi bkv Hhas $$ [Hf' Hbf]
-    · iframe #; unfold bktFact; iexact Hbf
-    imod intv_return γ P rtx cm rv.1 1 _ ⊤ (by solve_ndisj) $$ [$Hintv $HM $Hf''] with Hta
-    wp_auto
-    isplitr
-    · ipureintro; rfl
-    iexists bkv, true
-    simp only [↓reduceIte]
-    iframe; iframe #
-    unfold bktFact; iexact Hbf
+  -- the bucket (`baseReadTx.tx.bucket(bucketType)`: the cache, `sharedBoltTx.bucket`)
+  try wp_auto
+  wp_apply (hbkt γ P st dq rtx rv.1 q cm tm _ bi Hwf.2.2.1 Hhas) $$ [$Hrtx $Hcm $Hown $Hlive]
+    as %bkv ⟨Hrtx, Hcm, Hown, Hlive, #Hbf⟩
+  · iframe #
+    unfold isBucket; iexists bo; iframe #; ipureintro; rfl
   wp_if_destruct
   · -- no such bucket in the transaction's snapshot: the read buffer's entries
     unfold bktFact
@@ -173,50 +137,29 @@ theorem backend.baseReadTx.UnsafeRange.wp_proof
     · exfalso; exact Hsome.2 rfl
     rw [show bktOf rv.1 bi.name = ∅ by unfold bktOf; rw [Hnone.1]; rfl, bktEnts_empty,
       cursorRange_nil, List.nil_append]
-    cases lh
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      wp_auto
-      iapply HΦ
-      isplitl [Hrb Hrtx Hcm Hown Hlive]
-      · iexists m, Pb, cm, tm; iframe; iframe #; ipureintro; exact Hwf
-      iframe
-      iapply kvsOutRd_of_kvsOut
-      unfold kvsOut
-      iexists ks, vs
-      iframe; iframe #
-    · simp only [↓reduceIte]
-      icases Hlh with ⟨Hwl, Hta⟩
-      wp_auto
-      wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hta]
-      · unfold tmTok; iframe
-      iapply HΦ
-      isplitl [Hrb Hrtx Hcm Hown Hlive]
-      · iexists m, Pb, cm, tm; iframe; iframe #; ipureintro; exact Hwf
-      iframe
-      iapply kvsOutRd_of_kvsOut
-      unfold kvsOut
-      iexists ks, vs
-      iframe; iframe #
-  -- the bucket is there: a cursor, under `txMu.Lock()`
+    try wp_auto
+    iapply HΦ
+    isplitl [Hrb Hrtx Hcm Hown Hlive]
+    · iexists m, Pb, cm, tm; iframe; iframe #; ipureintro; exact Hwf
+    iframe
+    iapply kvsOutRd_of_kvsOut
+    unfold kvsOut
+    iexists ks, vs
+    iframe; iframe #
+  -- the bucket is there: a cursor, under `baseReadTx.tx.lock()`
   unfold bktFact
   icases Hbf with (%Hnone | ⟨%mb, %Hsome, #Hrb'⟩)
   · exfalso; exact Hif Hnone.2
-  wp_join iprop(baseReadTx_ptr ↦ base ∗
-      sync.ownRWMutexWLocked tm (fun q => tmTok γ q) ∗ ghostVar γ.txa 1 ())
-      at next with [baseReadTx Hlh] as ⟨baseReadTx, Hwl, Hta⟩
-  · cases lh
-    · simp only [Bool.false_eq_true, ↓reduceIte]
-      wp_auto
-      wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hg] as ⟨Hwl, Hta⟩
-      unfold tmTok
-      wp_join_done
-    · simp only [↓reduceIte]
-      icases Hlh with ⟨Hwl, Hta⟩
-      wp_auto
-      wp_join_done
+  try wp_auto
+  wp_apply (hlock st tm _) $$ [$Htmu $Hg] as ⟨Hwl, Hta⟩
+  try unfold tmTok
+  try wp_auto
   wp_apply (hCursor rtx γ.db q rv.1 bkv bi.name mb Hsome.1) $$ [$Hrb' $Hlive] as %c ⟨Hc, Hlive⟩
-  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hta]
-  · unfold tmTok; iframe
+  try wp_auto
+  wp_apply (hunlock st tm _) $$ [$Htmu $Hwl Hta]
+  · try unfold tmTok
+    iframe
+  try wp_auto
   have hkl : keys.len = W64 ((bbRange (bkOf rv.2.bks bi.id) kb eb (rangeLimit eb limit)).length : Int) := by
     rw [← Hkal, Hksl.1]; word
   rw [hkl, show bktOf rv.1 bi.name = mb by unfold bktOf; rw [Hsome.1]; rfl]

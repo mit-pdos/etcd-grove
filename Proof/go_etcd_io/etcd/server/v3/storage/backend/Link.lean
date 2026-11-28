@@ -82,6 +82,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.hooks__OnPreCommit
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBatchTxBuffered
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBoltLoggerZap
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newBucketBuffer
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.newSharedTx
 public import Proof.os.Exit
 public import Proof.os.Getenv
 public import Proof.go_uber_org.zap.internal.pool.Pool__Get
@@ -93,6 +94,14 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.backend.readTx__Unlock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.readTx__UnsafeForEach
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.readTx__UnsafeRange
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.readTx__reset
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__addWait
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__bucket
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__clone
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__finishWait
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__lock
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__reset
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__setTx
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__unlock
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.snapshot__Close
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.snapshot__Size
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.snapshot__UnsafeForEach
@@ -233,9 +242,29 @@ theorem backend.wp_begin :
     EtcdGrove.backend.backend.begin.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.begin.wp_proof backend.wp_unsafeBegin bbolt.Tx.wp_Size bbolt.Tx.wp_DB bbolt.DB.wp_Stats bbolt.DB.wp_Info
 
+theorem txBuffer.wp_reset :
+    EtcdGrove.backend.txBuffer.reset.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.txBuffer.reset.wp_proof
+
+theorem txReadBuffer.wp_reset :
+    EtcdGrove.backend.txReadBuffer.reset.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.txReadBuffer.reset.wp_proof txBuffer.wp_reset
+
+theorem sharedBoltTx.wp_reset :
+    EtcdGrove.backend.sharedBoltTx.reset.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.sharedBoltTx.reset.wp_proof bbolt.Tx.wp_Rollback
+
+theorem readTx.wp_reset :
+    EtcdGrove.backend.readTx.reset.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.readTx.reset.wp_proof txReadBuffer.wp_reset sharedBoltTx.wp_reset
+
+theorem sharedBoltTx.wp_setTx :
+    EtcdGrove.backend.sharedBoltTx.setTx.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.sharedBoltTx.setTx.wp_proof
+
 theorem wp_newBatchTxBuffered :
     EtcdGrove.backend.newBatchTxBuffered.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.newBatchTxBuffered.wp_proof backend.wp_begin
+  EtcdGrove.backend.newBatchTxBuffered.wp_proof backend.wp_begin readTx.wp_reset sharedBoltTx.wp_setTx
 
 theorem batchTx.wp_safePending :
     EtcdGrove.backend.batchTx.safePending.spec (GF := GF) (hG := hG) :=
@@ -249,18 +278,6 @@ theorem readTx.wp_Lock :
     EtcdGrove.backend.readTx.Lock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.readTx.Lock.wp_proof
 
-theorem txBuffer.wp_reset :
-    EtcdGrove.backend.txBuffer.reset.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.txBuffer.reset.wp_proof
-
-theorem txReadBuffer.wp_reset :
-    EtcdGrove.backend.txReadBuffer.reset.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.txReadBuffer.reset.wp_proof txBuffer.wp_reset
-
-theorem readTx.wp_reset :
-    EtcdGrove.backend.readTx.reset.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.readTx.reset.wp_proof txReadBuffer.wp_reset
-
 theorem time.Duration.wp_Seconds :
     EtcdGrove.time.Duration.Seconds.spec (GF := GF) (hG := hG) :=
   EtcdGrove.time.Duration.Seconds.wp_proof
@@ -271,7 +288,7 @@ theorem batchTx.wp_commit :
 
 theorem batchTxBuffered.wp_unsafeCommit :
     EtcdGrove.backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.batchTxBuffered.unsafeCommit.wp_proof bbolt.Tx.wp_Rollback readTx.wp_reset batchTx.wp_commit backend.wp_begin
+  EtcdGrove.backend.batchTxBuffered.unsafeCommit.wp_proof readTx.wp_reset batchTx.wp_commit backend.wp_begin sharedBoltTx.wp_setTx
 
 theorem readTx.wp_Unlock :
     EtcdGrove.backend.readTx.Unlock.spec (GF := GF) (hG := hG) :=
@@ -288,6 +305,10 @@ theorem batchTx.wp_Unlock :
 theorem batchTxBuffered.wp_CommitAndStop :
     EtcdGrove.backend.batchTxBuffered.CommitAndStop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.batchTxBuffered.CommitAndStop.wp_proof batchTx.wp_lock batchTxBuffered.wp_commit batchTx.wp_Unlock
+
+theorem wp_newSharedTx :
+    EtcdGrove.backend.newSharedTx.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.newSharedTx.wp_proof
 
 theorem backend.wp_BatchTx :
     EtcdGrove.backend.backend.BatchTx.spec (GF := GF) (hG := hG) :=
@@ -309,9 +330,17 @@ theorem txReadBuffer.wp_unsafeCopy :
     EtcdGrove.backend.txReadBuffer.unsafeCopy.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.txReadBuffer.unsafeCopy.wp_proof bucketBuffer.wp_CopyUsed
 
+theorem sharedBoltTx.wp_addWait :
+    EtcdGrove.backend.sharedBoltTx.addWait.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.sharedBoltTx.addWait.wp_proof
+
+theorem sharedBoltTx.wp_clone :
+    EtcdGrove.backend.sharedBoltTx.clone.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.sharedBoltTx.clone.wp_proof
+
 theorem backend.wp_ConcurrentReadTx :
     EtcdGrove.backend.backend.ConcurrentReadTx.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.backend.ConcurrentReadTx.wp_proof txReadBuffer.wp_unsafeCopy
+  EtcdGrove.backend.backend.ConcurrentReadTx.wp_proof txReadBuffer.wp_unsafeCopy sharedBoltTx.wp_addWait sharedBoltTx.wp_clone
 
 theorem batchTxBuffered.wp_Commit :
     EtcdGrove.backend.batchTxBuffered.Commit.spec (GF := GF) (hG := hG) :=
@@ -449,13 +478,25 @@ theorem txReadBuffer.wp_ForEach :
     EtcdGrove.backend.txReadBuffer.ForEach.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.txReadBuffer.ForEach.wp_proof bucketBuffer.wp_ForEach
 
+theorem sharedBoltTx.wp_lock :
+    EtcdGrove.backend.sharedBoltTx.lock.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.sharedBoltTx.lock.wp_proof
+
+theorem sharedBoltTx.wp_unlock :
+    EtcdGrove.backend.sharedBoltTx.unlock.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.sharedBoltTx.unlock.wp_proof
+
+theorem sharedBoltTx.wp_bucket :
+    EtcdGrove.backend.sharedBoltTx.bucket.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.sharedBoltTx.bucket.wp_proof bbolt.Tx.wp_Bucket sharedBoltTx.wp_lock sharedBoltTx.wp_unlock
+
 theorem wp_unsafeForEach :
     EtcdGrove.backend.unsafeForEach.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.unsafeForEach.wp_proof bbolt.Tx.wp_Bucket bbolt.Bucket.wp_ForEach
+  EtcdGrove.backend.unsafeForEach.wp_proof bbolt.Bucket.wp_ForEach
 
 theorem baseReadTx.wp_UnsafeForEach :
     EtcdGrove.backend.baseReadTx.UnsafeForEach.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.baseReadTx.UnsafeForEach.wp_proof txReadBuffer.wp_ForEach wp_unsafeForEach
+  EtcdGrove.backend.baseReadTx.UnsafeForEach.wp_proof txReadBuffer.wp_ForEach sharedBoltTx.wp_bucket sharedBoltTx.wp_lock sharedBoltTx.wp_unlock wp_unsafeForEach
 
 theorem bucketBuffer.wp_Range :
     EtcdGrove.backend.bucketBuffer.Range.spec (GF := GF) (hG := hG) :=
@@ -471,7 +512,7 @@ theorem wp_unsafeRange :
 
 theorem baseReadTx.wp_UnsafeRange :
     EtcdGrove.backend.baseReadTx.UnsafeRange.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.baseReadTx.UnsafeRange.wp_proof txReadBuffer.wp_Range bbolt.Tx.wp_Bucket bbolt.Bucket.wp_Cursor wp_unsafeRange
+  EtcdGrove.backend.baseReadTx.UnsafeRange.wp_proof txReadBuffer.wp_Range sharedBoltTx.wp_bucket sharedBoltTx.wp_lock sharedBoltTx.wp_unlock bbolt.Bucket.wp_Cursor wp_unsafeRange
 
 theorem batchTx.wp_Lock :
     EtcdGrove.backend.batchTx.Lock.spec (GF := GF) (hG := hG) :=
@@ -531,7 +572,7 @@ theorem batchTxBuffered.wp_UnsafeDeleteBucket :
 
 theorem batchTx.wp_UnsafeForEach :
     EtcdGrove.backend.batchTx.UnsafeForEach.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.batchTx.UnsafeForEach.wp_proof wp_unsafeForEach
+  EtcdGrove.backend.batchTx.UnsafeForEach.wp_proof bbolt.Tx.wp_Bucket wp_unsafeForEach
 
 theorem batchTxBuffered.wp_UnsafeForEach :
     EtcdGrove.backend.batchTxBuffered.UnsafeForEach.spec (GF := GF) (hG := hG) :=
@@ -593,9 +634,13 @@ theorem concurrentReadTx.wp_RLock :
     EtcdGrove.backend.concurrentReadTx.RLock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.concurrentReadTx.RLock.wp_proof
 
+theorem sharedBoltTx.wp_finishWait :
+    EtcdGrove.backend.sharedBoltTx.finishWait.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.sharedBoltTx.finishWait.wp_proof
+
 theorem concurrentReadTx.wp_RUnlock :
     EtcdGrove.backend.concurrentReadTx.RUnlock.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.concurrentReadTx.RUnlock.wp_proof
+  EtcdGrove.backend.concurrentReadTx.RUnlock.wp_proof sharedBoltTx.wp_finishWait
 
 theorem concurrentReadTx.wp_Unlock :
     EtcdGrove.backend.concurrentReadTx.Unlock.spec (GF := GF) (hG := hG) :=
@@ -638,7 +683,7 @@ theorem backend.wp_run :
 
 theorem wp_newBackend :
     EtcdGrove.backend.newBackend.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.newBackend.wp_proof wp_newBoltLoggerZap BackendConfig.wp_mmapSize zap.wp_NewNop zap.wp_String zap.wp_Error zap.Logger.wp_Panic wp_newBatchTxBuffered backend.wp_run bbolt.wp_Open
+  EtcdGrove.backend.newBackend.wp_proof wp_newBoltLoggerZap BackendConfig.wp_mmapSize zap.wp_NewNop zap.wp_String zap.wp_Error zap.Logger.wp_Panic wp_newBatchTxBuffered backend.wp_run bbolt.wp_Open wp_newSharedTx
 
 theorem wp_New :
     EtcdGrove.backend.New.spec (GF := GF) (hG := hG) :=
@@ -662,7 +707,7 @@ theorem snapshot.wp_Size :
 
 theorem snapshot.wp_UnsafeForEach :
     EtcdGrove.backend.snapshot.UnsafeForEach.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.backend.snapshot.UnsafeForEach.wp_proof wp_unsafeForEach
+  EtcdGrove.backend.snapshot.UnsafeForEach.wp_proof bbolt.Tx.wp_Bucket wp_unsafeForEach
 
 theorem snapshot.wp_UnsafeRange :
     EtcdGrove.backend.snapshot.UnsafeRange.spec (GF := GF) (hG := hG) :=

@@ -23,6 +23,10 @@ translate = ["!*",
   "baseReadTx.UnsafeForEach", "baseReadTx.UnsafeRange", "readTx.Lock", "readTx.Unlock",
   "readTx.RLock", "readTx.RUnlock", "readTx.reset", "concurrentReadTx.Lock",
   "concurrentReadTx.Unlock", "concurrentReadTx.RLock", "concurrentReadTx.RUnlock",
+  # (pr-nocrash/etcd-22215) the PR's sharedBoltTx, which now holds readTx's {txMu, tx, buckets, txWg}
+  "newSharedTx", "sharedBoltTx.lock", "sharedBoltTx.unlock", "sharedBoltTx.addWait",
+  "sharedBoltTx.wait", "sharedBoltTx.finishWait", "sharedBoltTx.setTx", "sharedBoltTx.bucket",
+  "sharedBoltTx.reset", "sharedBoltTx.clone",
   # batch_tx.go
   "batchTx.Lock", "batchTx.lock", "batchTx.LockInsideApply", "batchTx.LockOutsideApply",
   "batchTx.Unlock", "batchTx.UnsafeCreateBucket", "batchTx.UnsafeDeleteBucket",

@@ -378,7 +378,7 @@ theorem heldR_forEach (hFE : backend.readTx.UnsafeForEach.spec (GF := GF) (hG :=
   obtain ⟨HD, Hwf⟩ := Hrv
   ihave #Hbk := hbk bk $$ [$Hsch $Hg]
   have h := hFE γ P W Pk b rt x rv sync.rfrac.half bk mvcc.authUsersBI fn
-    (fun i => I ((rtForEach rv mvcc.authUsersBI).take i)) (fun _ _ => iprop(False))
+    (fun i => I ((rtForEach rv mvcc.authUsersBI).take i)) (fun _ _ => iprop(False)) hb
   rw [← rtHeld_eq] at h
   iapply h $$ %_ [Hh HI] [HY HΦ]
   · iframe Hh; iframe #

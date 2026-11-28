@@ -7,6 +7,7 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/storage/backend/newBackend.lean`: bbolt
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.newBackend
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.newSharedTx
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.newBatchTxBuffered
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.newBoltLoggerZap
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.BackendConfig__mmapSize
@@ -150,7 +151,8 @@ theorem backend.newBackend.wp_proof
     (hNew : backend.newBatchTxBuffered.spec (GF := GF) (hG := hG))
     (hRun : backend.backend.run.spec (GF := GF) (hG := hG))
     (hOpen :
-      bbolt.Open.spec (GF := GF) (hG := hG)) :
+      bbolt.Open.spec (GF := GF) (hG := hG))
+    (hNST : backend.newSharedTx.spec (GF := GF) (hG := hG)) :
     backend.newBackend.spec (GF := GF) (hG := hG) := by
   intro _ _ cfg P D W Pk K
   replace hOpen := bbolt.kvGlue_Open hOpen
@@ -238,7 +240,8 @@ theorem backend.newBackend.wp_proof
   wp_auto
   -- the backend's structure
   wp_apply wp_map_make1 (K := w64) (V := Loc) as %m Hm
-  wp_apply wp_map_make1 (K := w64) (V := Loc) as %cm Hcm
+  -- (etcd-io/etcd#22215) `newSharedTx()`: the read transaction's `sharedBoltTx`
+  wp_apply hNST as %st %tm %cm %wg ⟨Hstm, Htmz, Hstx, Hscm, Hcm, Hswg, Hwgz⟩
   try wp_auto
   wp_apply chan.wp_make1 (V := Unit) as %sc %γsc ⟨#Hscc, %-, Hsco⟩
   wp_apply chan.wp_make1 (V := Unit) as %dc %γdc ⟨#Hdcc, %-, Hdco⟩
@@ -253,7 +256,19 @@ theorem backend.newBackend.wp_proof
   ipersist batchInterval
   ipersist stopc
   ipersist donec
-  ipersist rtxMu
+  ipersist rtx
+  ipersist Hstm
+  -- the read buffer, empty
+  ihave HRB : ownRB (rbufOf (baseOf «$v5_ptr»)) ⟨∅, W64 0⟩ $$ [btxBuffer bbufVersion Hm]
+  · unfold ownRB ownBks bksAt
+    iexists m
+    iframe
+    iexists ∅
+    rw [GMap.fmap_empty]
+    iframe
+    isplitl
+    · iapply bbs_empty
+    · ipureintro; intro id x es h; simp at h
   -- the metrics
   imod inv_alloc (bN.@"metrics") ⊤ iprop(∃ (a c d e : w64), bF go!"size" «$r0_ptr» ↦ a ∗
       bF go!"sizeInUse" «$r0_ptr» ↦ c ∗ bF go!"commits" «$r0_ptr» ↦ d ∗
@@ -283,9 +298,10 @@ theorem backend.newBackend.wp_proof
     iexists lg
     iframe #
   -- `b.batchTx = newBatchTxBuffered(b)`
-  wp_apply (hNew «$r0_ptr» «$v5_ptr» db cfg.BatchLimit' γrw γd D) $$ [hooks rtx Hst Hmu1 Hown Hwr Htok]
-    as %t ⟨%wtx, %rtx, Hmx, Htxf, Hpend, Hdel, Hwb, #Hbe, hooks, rtx, Hst, Hmu1, Hown, Hwtx, #Hwdb,
-      Hlive, #Hrdb⟩
+  wp_apply (hNew «$r0_ptr» «$v5_ptr» st db cfg.BatchLimit' γrw γd D cm wg) $$
+      [hooks Hstx Hscm Hswg HRB Hst Hmu1 Hown Hwr Htok]
+    as %t ⟨%wtx, %rtx, %cm', %wg', Hmx, Htxf, Hpend, Hdel, Hwb, #Hbe, hooks, Hstx, Hscm, Hcmm, Hswg,
+      Hwgz', HRB, Hst, Hmu1, Hown, Hwtx, #Hwdb, Hlive, #Hrdb⟩
   · iframe
     iframe #
     ipureintro
@@ -294,10 +310,10 @@ theorem backend.newBackend.wp_proof
   ipersist batchTx
   ipersist hooks
   -- the backend's invariants
-  imod backend_init P W Pk K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γd
+  imod backend_init P W Pk K cfg.Hooks' «$r0_ptr» t «$v5_ptr» st tm wg' db lg wtx rtx cm' γd
     cfg.Path'
     γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
-      Hhalf Hwtx Hst Hrtoks rtx Hlive rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
+      Hhalf Hwtx Hst Hrtoks Hstx Hlive Hswg Hwgz' HRB Hscm Hcmm Htmz cmu
       cbuf cbufVersion Hsco Hdco Hsr1]
     with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr⟩
   · rw [HP.2.1]

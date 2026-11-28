@@ -9,6 +9,8 @@ is open): it only begins the two transactions. Lean-first (no Rocq counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.newBatchTxBuffered
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.readTx__reset
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__setTx
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__begin
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewLemmas
 
@@ -32,10 +34,15 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 set_option maxHeartbeats 0 in
 theorem backend.newBatchTxBuffered.wp_proof
-    (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
+    (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG))
+    (hReset : backend.readTx.reset.spec (GF := GF) (hG := hG))
+    (hSet : backend.sharedBoltTx.setTx.spec (GF := GF) (hG := hG)) :
     backend.newBatchTxBuffered.spec (GF := GF) (hG := hG) := by
-  intro b rt db lim γrw γd D
-  wp_start as ⟨#Hbc, #Hrt, #Hlim, %Hlimp, Hhk, Hrtx, #Hrw, Hst, Hmu, Hown, Hwr, Htok⟩
+  intro b rt st db lim γrw γd D cm wg
+  wp_start as ⟨#Hbc, #Hrt, #Hlim, %Hlimp, Hhk, #Hrst, Hrtx, Hcm, Hwg, HRB, #Hrw, Hst, Hmu, Hown, Hwr, Htok⟩
+  ihave #Hbc' := Hbc
+  iunfold beginCtx at Hbc'
+  icases Hbc' with ⟨%lg, #Hlg, -, -⟩
   wp_auto
   wp_apply wp_map_make1 (K := w64) (V := Loc) as %m0 Hm0
   wp_apply wp_map_make1 (K := w64) (V := Bool) as %s0 Hs0
@@ -73,9 +80,16 @@ theorem backend.newBatchTxBuffered.wp_proof
   imod Hmask with _
   imodintro
   try wp_auto
-  -- `unsafeCommit(false)`: no hooks, no read transaction open
+  -- `unsafeCommit(false)`: no hooks; `readTx.reset(lg)` with no read transaction open
   wp_method_call
   wp_call
+  try wp_auto
+  wp_apply (hReset rt st ⟨∅, W64 0⟩ cm Loc.null wg lg) $$ [$Hrst $HRB $Hcm $Hrtx $Hwg]
+    as %cm' %wg' ⟨HRB, Hcm, Hcmm, Hrtx, Hwg, Hwgz, -⟩
+  · ileft; ipureintro; rfl
+  have hr0 : (⟨∅, W64 0⟩ : RBuf).reset = ⟨∅, W64 0⟩ := by
+    simp only [RBuf.reset, bksReset, GMap.map_filter_empty, GMap.fmap_empty]
+  rw [hr0]
   try wp_auto
   -- `batchTx.commit(false)`: no write transaction open; `t.tx = b.begin(true)`
   wp_method_call
@@ -86,11 +100,13 @@ theorem backend.newBatchTxBuffered.wp_proof
     simp only [↓reduceIte]
     iexact Hwr
   try wp_auto
-  -- `b.readTx.tx = b.begin(false)`
+  -- `b.readTx.tx.setTx(b.begin(false))`
   wp_apply (hBegin γd b db D false) $$ [$Hmu $Hown Htok] as %rtx ⟨Hmu, Hown, #Hrdb, Hrd⟩
   · iframe #
     simp only [Bool.false_eq_true, ↓reduceIte]
     iexact Htok
+  try wp_auto
+  wp_apply (hSet st Loc.null rtx) $$ [$Hrtx] as Hrtx
   try wp_auto
   -- `readTx.Unlock()`
   wp_method_call
@@ -120,7 +136,7 @@ theorem backend.newBatchTxBuffered.wp_proof
   · iexact Mutex
   try wp_auto
   iapply HΦ
-  iexists wtx, rtx
+  iexists wtx, rtx, cm', wg'
   iframe
   iframe #
   unfold ownWB ownBks bksAt

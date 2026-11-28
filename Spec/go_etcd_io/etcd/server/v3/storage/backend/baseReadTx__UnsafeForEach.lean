@@ -30,18 +30,19 @@ then bbolt's walk under `txMu` with those keys skipped, then the buffer's walk. 
 (given back at the same view) and the slices as `UnsafeRange` returns them (`rdB`: the buffer's, or bbolt's
 valid while `rtx` is open). -/
 abbrev backend.baseReadTx.UnsafeForEach.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (base : Loc) (dq : DFrac) (rtx : Loc) (rv : RView) (q : Qp)
+  ∀ (γ : BNames) (P : BParams) (base st : Loc) (dq : DFrac) (rtx : Loc) (rv : RView) (q : Qp)
     (bk : GoInterface) (bi : BucketInfo) (fn : GoFunc) (I : Nat → IProp GF)
     (E : Nat → GoInterface → IProp GF),
+  P.has bi →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗
-      baseRd γ P base dq rtx rv q ∗ isBucket bk bi ∗ I 0 ∗
+      baseRd γ P base st dq rtx rv q ∗ isBucket bk bi ∗ I 0 ∗
       □ (∀ (i : Nat) (e : Ent) (k v : GoSlice), ⌜(rtForEach rv bi)[i]? = some e⌝ →
           {{ I i ∗ txLive rtx γ.db q (bbolt.TxView.ro rv.1) ∗ rdB γ.db rtx k e.1 ∗ rdB γ.db rtx v e.2 }}
             (App (App (Val #fn) (Val #k)) (Val #v))
           {{ (err : GoInterface), RET #err; txLive rtx γ.db q (bbolt.TxView.ro rv.1) ∗
               ((⌜err = GoInterface.nil⌝ ∗ I (i + 1)) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ E i err)) }}) }}
     (App (App (Val (base @!! go.GoType.PointerType baseReadTx.ty @!! go!"UnsafeForEach")) (Val #bk)) (Val #fn))
-  {{ (err : GoInterface), RET #err; baseRd γ P base dq rtx rv q ∗
+  {{ (err : GoInterface), RET #err; baseRd γ P base st dq rtx rv q ∗
       ((⌜err = GoInterface.nil⌝ ∗ I (rtForEach rv bi).length) ∨
        (∃ i : Nat, ⌜err ≠ GoInterface.nil ∧ i < (rtForEach rv bi).length⌝ ∗ E i err)) }}
 

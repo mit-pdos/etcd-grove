@@ -8,6 +8,9 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.backend.baseReadTx__UnsafeF
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.ReadLemmas
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.txReadBuffer__ForEach
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.unsafeForEach
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__bucket
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__lock
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.sharedBoltTx__unlock
 
 @[expose] public section
 
@@ -77,14 +80,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 theorem backend.baseReadTx.UnsafeForEach.wp_proof
     (hFE : backend.txReadBuffer.ForEach.spec (GF := GF) (hG := hG))
+    (hbkt : backend.sharedBoltTx.bucket.spec (GF := GF) (hG := hG))
+    (hlock : backend.sharedBoltTx.lock.spec (GF := GF) (hG := hG))
+    (hunlock : backend.sharedBoltTx.unlock.spec (GF := GF) (hG := hG))
     (hfe : backend.unsafeForEach.spec (GF := GF) (hG := hG)) :
     backend.baseReadTx.UnsafeForEach.spec (GF := GF) (hG := hG) := by
-  intro γ P base dq rtx rv q bk bi fn I E
+  intro γ P base st dq rtx rv q bk bi fn I E Hhas
   wp_start as ⟨Hrd, #Hbk, HI, #Hf⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   unfold baseRd
   icases Hrd with ⟨%m, %Pb, %cm, %tm, Hrb, Hrtx, Hcm, #Htm, Hown, #Hg, Hlive, #Hintv, %Hwf⟩
+  ihave #Htm0 := Htm
+  icases Htm0 with ⟨#Hrst, #Htmu⟩
   generalize hbf : bkOf rv.2.bks bi.id = bf
   generalize hes : bktEnts (bktOf rv.1 bi.name) = es
   have hrt : rtForEach rv bi = es.filter (fun e => !decide (e.1 ∈ bf.map Prod.fst)) ++ bf := by
@@ -125,14 +133,33 @@ theorem backend.baseReadTx.UnsafeForEach.wp_proof
   subst Hnil
   rw [hbf, List.take_length] at HMk
   wp_auto
-  -- bbolt's entries not in the buffer, under `txMu`
-  wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hg] as ⟨Hwl, Hta⟩
-  wp_apply (hfe rtx γ.db q (bbolt.TxView.ro rv.1) bk bi _
+  -- the bucket (`baseReadTx.tx.bucket(bucketType)`: the cache, `sharedBoltTx.bucket`)
+  wp_apply (hbkt γ P st dq rtx rv.1 q cm tm bk bi Hwf.2.2.1 Hhas) $$ [$Hrtx $Hcm $Hown $Hlive]
+    as %bkv ⟨Hrtx, Hcm, Hown, Hlive, #Hbf⟩
+  · iframe #
+  ihave #Hbr : (⌜(bbolt.TxView.ro rv.1).cur.lookup bi.name = none ∧ bkv = Loc.null⌝ ∨
+      (⌜(bbolt.TxView.ro rv.1).cur.lookup bi.name ≠ none ∧ bkv ≠ Loc.null⌝ ∗
+        wBkt rtx γ.db bkv bi.name ((bbolt.TxView.ro rv.1).gen bi.name))) $$ [Hbf]
+  · unfold bktFact
+    icases Hbf with (%Hn | ⟨%mb, %Hn, #Hw⟩)
+    · ileft; ipureintro; exact Hn
+    · iright
+      isplitr
+      · ipureintro
+        refine ⟨?_, Hn.2⟩
+        show rv.1.lookup bi.name ≠ none
+        rw [Hn.1]; simp
+      simp only [bbolt.TxView.ro.proj_gen]
+      iexact Hw
+  -- bbolt's entries not in the buffer, under `baseReadTx.tx.lock()`
+  try wp_auto
+  wp_apply (hlock st tm _) $$ [$Htmu $Hg] as ⟨Hwl, Hta⟩
+  try wp_auto
+  wp_apply (hfe rtx γ.db q (bbolt.TxView.ro rv.1) bkv bi.name _
       (fun j => iprop(visitor_ptr ↦ fn ∗ dups_ptr ↦ dm ∗ dm ↦$ M ∗
         I (((es.take j).filter (fun e => !decide (e.1 ∈ bf.map Prod.fst))).length)))
       (fun _ err => iprop(∃ i : Nat,
         ⌜i < (es.filter (fun e => !decide (e.1 ∈ bf.map Prod.fst)) ++ bf).length⌝ ∗ E i err)))
-    (fun h => absurd h (by simp [bbolt.TxView.ro]))
     $$ [Hlive visitor dups HM HI] as %err ⟨Hlive, Hres⟩
   · rw [show bktOf (bbolt.TxView.ro rv.1).cur bi.name = bktOf rv.1 bi.name from rfl, hes]
     iframe; iframe #
@@ -148,7 +175,7 @@ theorem backend.baseReadTx.UnsafeForEach.wp_proof
     by_cases hd : e.1 ∈ bf.map Prod.fst
     · have hp : (!decide (e.1 ∈ bf.map Prod.fst)) = false := by simp [hd]
       have hs : (M !! e.1).isSome = true := (HMk e.1).2 hd
-      simp only [hs, decide_true]
+      simp only [hs, _root_.decide_true]
       wp_auto
       iapply HΦ
       iframe
@@ -163,7 +190,7 @@ theorem backend.baseReadTx.UnsafeForEach.wp_proof
         cases h : (M !! e.1).isSome
         · rfl
         · exact absurd ((HMk e.1).1 h) hd
-      simp only [hs, Bool.false_eq_true, decide_false]
+      simp only [hs, Bool.false_eq_true, _root_.decide_false]
       wp_auto
       wp_apply Hf $$ %(((es.take j).filter (fun e => !decide (e.1 ∈ bf.map Prod.fst))).length) %e %k %v
         %(cnt_get He hp bf) [HI Hkback] as %err' ⟨Hl, Hr⟩
@@ -188,8 +215,10 @@ theorem backend.baseReadTx.UnsafeForEach.wp_proof
         exact cnt_lt He hp bf
   rw [hes] at *
   try wp_auto
-  wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hwl Hta]
-  · unfold tmTok; iframe
+  wp_apply (hunlock st tm _) $$ [$Htmu $Hwl Hta]
+  · try unfold tmTok
+    iframe
+  try wp_auto
   icases Hres with (⟨%Hnil, visitor, dups, HM, HI⟩ | ⟨%i, ⟨%Hn, -⟩, %i', %Hi', HE⟩)
   rotate_left
   · obtain ⟨eo, rfl⟩ : ∃ eo, err = GoInterface.ok eo := by

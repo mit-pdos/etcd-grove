@@ -8,7 +8,6 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.unsafeForEach
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
-public import Spec.go_etcd_io.bbolt.Tx__Bucket
 public import Spec.go_etcd_io.bbolt.Bucket__ForEach
 
 @[expose] public section
@@ -29,29 +28,6 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions]
-
-open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
-/-- bbolt's canonical `Tx.Bucket` in the backend's vocabulary, at `theFs`, at any view. -/
-private theorem bbolt.kvGlue_Tx__Bucket (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Bucket.spec (GF := GF) (hG := hG)) :
-  ∀ (tx : Loc) (γ : DBNames) (q : Qp) (T : bbolt.TxView) (name : GoSlice) (n : GoString) (dq : DFrac),
-  (T.rw = true → q = 1) →
-  {{ txLive (GF := GF) tx γ q T ∗ name ↦*{dq} n }}
-    (App (Val (tx @!! go.GoType.PointerType go_etcd_io.bbolt.Tx.ty @!! go!"Bucket")) (Val #name))
-  {{ (b : Loc), RET #b; txLive tx γ q T ∗ name ↦*{dq} n ∗
-      ((⌜T.cur.lookup n = none ∧ b = Loc.null⌝) ∨
-       (⌜T.cur.lookup n ≠ none ∧ b ≠ Loc.null⌝ ∗ wBkt tx γ b n (T.gen n))) }} := by
-  intro tx γ q T name n dq hq
-  rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
-  · simp only [backend.txLive, backend.wBkt, onFs_none hfs]
-    iintro %Φ ⟨H, -⟩ HΦ
-    iexfalso; iexact H
-  · simp only [backend.txLive, backend.wBkt, onFs_some hfs]
-    iintro %Φ ⟨Hl, Hn⟩ HΦ
-    wp_apply (h tx γ q T name n dq) $$ [$Hl $Hn] as %b ⟨Hl, Hn, Hr⟩
-    · ipureintro; exact hq
-    iapply HΦ; iframe Hl Hn
-    iexact Hr
 
 /-- bbolt's canonical `Bucket.ForEach` in the backend's vocabulary, at `theFs`: the visitor's
 `curAt` of an entry is its two slices. -/
@@ -97,21 +73,12 @@ private theorem bktEnts_bktOf_none {D : Data} {n : GoString} (h : D.lookup n = n
   unfold bktOf bktEnts; rw [h]; simp [GMap.toList_empty]
 
 theorem backend.unsafeForEach.wp_proof
-    (hB : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
-, bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
     (hF : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Bucket.ForEach.spec (GF := GF) (hG := hG)) :
     backend.unsafeForEach.spec (GF := GF) (hG := hG) := by
-  replace hB := bbolt.kvGlue_Tx__Bucket hB
   replace hF := bbolt.kvGlue_Bucket__ForEach hF
-  intro tx γd q T bk bi fn I E hq
-  wp_start as ⟨Hown, #Hbk, HI, #Hf⟩
-  unfold isBucket
-  icases Hbk with ⟨%bo, %Hbo, #-, #HName, #-⟩
-  subst Hbo
-  wp_auto
-  wp_apply HName as %ns #Hns
-  wp_apply (hB tx γd q T ns bi.name DFrac.discard hq) $$ [$Hown $Hns] as %b ⟨Hown, -, Hbr⟩
+  intro tx γd q T b n fn I E
+  wp_start as ⟨Hown, Hbr, HI, #Hf⟩
   icases Hbr with (%Hn | ⟨%Hn, #Hwb⟩)
   · obtain ⟨Hn, rfl⟩ := Hn
     wp_auto
@@ -122,12 +89,13 @@ theorem backend.unsafeForEach.wp_proof
     iframe
     ipureintro; rfl
   obtain ⟨Hn, Hnn⟩ := Hn
-  obtain ⟨m, Hm⟩ : ∃ m, T.cur.lookup bi.name = some m := Option.ne_none_iff_exists'.mp Hn
-  have hbm : bktOf T.cur bi.name = m := by unfold bktOf; rw [Hm]; rfl
+  obtain ⟨m, Hm⟩ : ∃ m, T.cur.lookup n = some m := Option.ne_none_iff_exists'.mp Hn
+  have hbm : bktOf T.cur n = m := by unfold bktOf; rw [Hm]; rfl
   rw [hbm]
+  wp_auto
   wp_if_destruct
   · exact absurd rfl Hnn
-  wp_apply (hF tx γd q T b bi.name m fn I E Hm) $$ [$Hown $Hwb $HI $Hf] as %err ⟨Hown, Hres⟩
+  wp_apply (hF tx γd q T b n m fn I E Hm) $$ [$Hown $Hwb $HI $Hf] as %err ⟨Hown, Hres⟩
   iapply HΦ
   iframe
 
