@@ -150,6 +150,9 @@ newObj:
 etcd3_store__Create: @
 etcd3_store__Delete: @
 etcd3_store__GuaranteedUpdate: @
+etcd3_store__CreateG: @
+etcd3_store__DeleteG: @
+etcd3_store__GuaranteedUpdateG: @
 etcd3_store__Get: @
 # (stage 7e-4) the decided pending hypothesis: the client's List (7e-1's), which the store's
 # GetList result takes
@@ -166,6 +169,8 @@ listOut: encodeItems
 preconditions:
 cachedObj:
 etcd3_call: errOut objOut storeKey splitKey preconditions validateFor cachedObj tryUpdateFor etcd3_store__Create etcd3_store__Delete etcd3_store__GuaranteedUpdate etcd3_store__Get listOptions listOut etcd3_store__GetList SelectionPredicate__Matches SelectionPredicate__Empty labelSel__Matches labelSel__Empty fieldSel__Matches fieldSel__Empty getAttrs meta_GetItemsPtr reflect_MakeSlice reflect_Copy reflect_Append decoder__DecodeListItem versioner__UpdateList
+# (K8-21) `call` on the shared KV, over the store's generic writes at the dist families
+etcd3_callD: errOut objOut storeKey splitKey preconditions validateFor cachedObj tryUpdateFor etcd3_store__CreateG etcd3_store__DeleteG etcd3_store__GuaranteedUpdateG etcd3_store__Get listOptions listOut etcd3_store__GetList SelectionPredicate__Matches SelectionPredicate__Empty labelSel__Matches labelSel__Empty fieldSel__Matches fieldSel__Empty getAttrs meta_GetItemsPtr reflect_MakeSlice reflect_Copy reflect_Append decoder__DecodeListItem versioner__UpdateList
 newCache:
 # (7f-6 stage E) the cache with the watchers' map, the watchers' cache reads and writes
 newWCache:
