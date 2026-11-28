@@ -1977,3 +1977,28 @@ outside generated code, `RunStore.wp_proof`'s WIP; log `/shared/tmp/k838-build1.
   the Go slice (or `os`' sizes: ≤ 6 items of bounded fields). No `Serve` law needed. Fallback, if (2) is refused:
   a `storeDoOk` law `OutItemsOk x y := x.Kind' = 4 → y.Err' = 0 → (decItemRVsL y.Items').isSome ∧ …`, K10's from
   `Serve` (`encodeItems`), which still leaves `K` to (1) or (3).
+
+## Handoff K8-39 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, top-level statement, trusted text or Go changed (rule #8). **One WIP `sorry`**,
+unchanged: `RunStore.wp_proof` (no `Link`/`Results` reaches it). Stopped at the context limit (coordinator).
+
+**Task A** (`258f28f2da`, section "K8-39 task A" above): the table of options for `K` and `HistOpOk`. **Recommendation:
+(4) + (2)**: tighten `opCost` to what `HistoryRevs` decodes (items only for ok lists, events only for unfailed watches),
+then bound ok lists by the model: `Linearizable (k8setcd3S g0).M (histOf lops)` (in `RunLin2.specChk`'s post, before
+`HistoryRevs`) and a reachable-config invariant (keys ⊆ seeds ∪ `wkKeysL`, foreign steps keep items) give `K = 6`. No
+program change, nothing for K10. `PreRV` length: `Gen`'s post (extend `RevsFrom`), into RunStore's `ioOk`. To check
+first: that `linkv.pM`'s `.ok y` step pins `plainOut y`.
+
+**Task B, I2 helpers done** (`9ccf0795bf`): `Calls.lean` gains `RevsFrom f c hasC x` (K8-36's plan), `revsFrom_lit`,
+`parseRVD_nil_le`, `parseRVD_rvStr_le`, `flooredL_leB`, `withPreL_revsPre`. Posts: `genFrom.spec`, `genWatchFrom.spec`,
+`genWatch.spec` gain `RevsFrom f c hasC x`; `genList.spec` gains `y.PreRV' = x.PreRV' ∧ y.HasPreRV' = x.HasPreRV'`
+and the `MinRV` bound. Proofs updated (`genList`'s `LK`/`LKf`, `genWatchFrom`'s `WK5` carry `HasPreRV'`/`PreRV'`); `Gen`'s
+proof adjusted, `Gen.spec` unchanged.
+**Not done:** I1 (the cache bound `B`: `isCacheB`, `Record` from `OutRevsBelow`, `newCache`/`newWCache`/`NewCache`),
+`Gen.spec`'s `InRevsBelow (max f B + 201)` post, and the vocab diff (no statement vocabulary touched yet: only
+helper specs below `Gen.spec`). `AwaitAccept`'s proof and `RunStore` from `CounterClock` on: not advanced.
+
+**Build of record**: `9ccf0795bf`, fk-lean1, exit 0, 0 errors (K8-38's targets; 12779 jobs; log
+`/shared/tmp/k839-build1.log`). `etc/tier-check.py --check`: ok.
+- **Next**: coordinator on task A; I1 and `Gen.spec`'s post per K8-36's plan, then the vocab diff; `AwaitAccept`; `RunStore`.
