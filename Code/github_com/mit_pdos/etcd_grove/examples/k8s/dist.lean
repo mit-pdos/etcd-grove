@@ -1014,11 +1014,12 @@ noncomputable def Deployment.Node.impl [GooseExts] [GoGlobalContext] : val :=
 /-- WellFormed checks d: the cluster etcd-dist's WellFormed with no auth, no etcd compactor and no
     etcd workload; the store workload's bounds (the driver's clients+watchers < 2^31, every count
     non-negative, at least one client, 1 to clients+watchers API servers, Ops and WOps below 2^29 and
-    clients·Ops + watchers·WOps below 2^60, lintest's operation count); the compactor's at least
+    clients·Ops + watchers·WOps below 2^48, lintest's operation count: with a watch answer capped at
+    etcd3's maxEvents = 200 events (consume), the history's size stays below 2^62); the compactor's at least
     one round; every client machine address valid (deployment.AddrOk), of at most deployment.MaxLen
     bytes, distinct from each other and from the members', AddrCount of them per workload.
 
-    go: deploy.go:75:6 -/
+    go: deploy.go:76:6 -/
 noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -1137,7 +1138,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (If (If (If (If (If (If (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals Kind.ty))) (Pair (App (Val (GoInstruction (GoLoad Kind.ty))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Kind"))) (Var "w"))) (Val Store)))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Clients"))) (Var "w"))) (Val #(W64 0))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Watchers"))) (Var "w"))) (Val #(W64 0))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Ops"))) (Var "w"))) (Val #(W64 0))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"WOps"))) (Var "w"))) (Val #(W64 0))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1))))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 2147483648))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Apiservers"))) (Var "w"))) (Val #(W64 1))))) (Val #true) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Apiservers"))) (Var "w"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Ops"))) (Var "w"))) (Val #(W64 536870912))))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"WOps"))) (Var "w"))) (Val #(W64 536870912))))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Clients"))) (Var "w"))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Ops"))) (Var "w"))))) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Watchers"))) (Var "w"))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"WOps"))) (Var "w"))))))) (Val #(W64 1152921504606846976))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (If (If (If (If (If (If (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals Kind.ty))) (Pair (App (Val (GoInstruction (GoLoad Kind.ty))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Kind"))) (Var "w"))) (Val Store)))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Clients"))) (Var "w"))) (Val #(W64 0))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Watchers"))) (Var "w"))) (Val #(W64 0))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Ops"))) (Var "w"))) (Val #(W64 0))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"WOps"))) (Var "w"))) (Val #(W64 0))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 1))))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "n")) (Val #(W64 2147483648))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Apiservers"))) (Var "w"))) (Val #(W64 1))))) (Val #true) (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Apiservers"))) (Var "w"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Ops"))) (Var "w"))) (Val #(W64 536870912))))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"WOps"))) (Var "w"))) (Val #(W64 536870912))))) (Val #true) (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Clients"))) (Var "w"))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Ops"))) (Var "w"))))) (App (Val (GoInstruction (GoOp GoMul go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"Watchers"))) (Var "w"))) (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef Workload.ty go!"WOps"))) (Var "w"))))))) (Val #(W64 281474976710656))))))
   (Let "$r0" (Let "$a0" (Val #(go!"store workload bounds"))
   (Let "$a1" (Val #slice.nil)
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -1187,7 +1188,7 @@ noncomputable def WellFormed.impl [GooseExts] [GoGlobalContext] : val :=
     has a workload j, MainReady of that workload, the members' client endpoints and the workload's
     addresses; otherwise it returns at once. obs is MainReady's (an observer only).
 
-    go: deploy.go:115:6 -/
+    go: deploy.go:116:6 -/
 noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -1256,7 +1257,7 @@ noncomputable def MainDeployment.impl [GooseExts] [GoGlobalContext] : val :=
     deployment names it: MainDeployment with no observer (the test's set-up signal, a file marker,
     and its history dump are the harness's), its result discarded (a failed check panics).
 
-    go: deploy.go:129:6 -/
+    go: deploy.go:130:6 -/
 noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "j"
@@ -1279,7 +1280,7 @@ noncomputable def Orchestrator.impl [GooseExts] [GoGlobalContext] : val :=
     formed and has an n-th client machine, NodeMain, client machine c of workload j over the
     workload's addresses; otherwise it returns at once.
 
-    go: deploy.go:136:6 -/
+    go: deploy.go:137:6 -/
 noncomputable def NodeDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam "n"
