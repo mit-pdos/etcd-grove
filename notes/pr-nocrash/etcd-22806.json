@@ -1,0 +1,20 @@
+{
+  "pr": 22806,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22806",
+  "fork_branch": "pr-22806-nocrash-goose-lean",
+  "start_utc": "2026-11-28T04:30:52Z",
+  "end_utc": "2026-11-28T05:20:30Z",
+  "vm_builds": 5,
+  "vm_build_seconds": 2089,
+  "lean_files_changed": 8,
+  "lean_lines_added": 37,
+  "lean_lines_removed": 28,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["etcd_dist.NewServer_dist.wp_proof: still true (identical on 8-byte revisions, strictly fewer panics otherwise)", "etcd_dist.authd.*_dist (auth RPCs reading the revision): still true, same reason"],
+  "functions_reproved": ["schema.unsafeReadAuthRevision", "schema.authReadTx.UnsafeReadAuthRevision", "schema.authBatchTx.UnsafeReadAuthRevision", "AuthRealRd/AuthRealWr call sites"],
+  "spec_changes": ["schema.unsafeReadAuthRevision.spec: new lg : Loc argument (revWf premise kept, warn branch unreachable)", "schema.authReadTx/authBatchTx.UnsafeReadAuthRevision.spec: take lg and the lg field points-to"],
+  "summary": "PR adds a logger argument and a warn-and-return-0 branch for a non-8-byte auth revision record. Applied cleanly to the fork, retranslated (schema.lean +36 -9); the three verified functions re-proved with an extra lg argument/field, two caller lines updated; full build green, etcd-dist collection unchanged, statement unchanged."
+}
