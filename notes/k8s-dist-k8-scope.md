@@ -748,3 +748,63 @@ handle), K8-6 (watches), K8-8.
 **Build of record**: fk-lean1 cone build at `21b2f5c4e1` (`etcd3/Link.lean`'s leaves `k8s.all.TopLevelRobustness` and
 `k8s.etcd3.Results`, plus `k8s.dist.StoreListCase`): exit 0. `etc/tier-check.py --check`: ok.
 
+
+## Handoff K8-16 (2026-11-28)
+
+**Coordinator decision (etcd-grove-03): option (B)**: `Serve` carries the prophecy in its Go source, as the in-process
+`Apply` does (`k8setcd3.go:1786-1790`); our own example code; no effect in Go (a binding and prophecy calls only).
+
+**The Go diff** (`97f83ddad9`, `examples/k8s/etcd3/export.go`; for the queue post):
+```diff
+ 	"github.com/anishathalye/porcupine"
++	"github.com/goose-lang/primitive"
+ ...
+-// watch: runWatch's output; otherwise call's), without the prophecy and without the cache, which
+-// stay with the orchestrator (Record).
++// watch: runWatch's output; otherwise call's, with Apply's prophecy on it), without the cache,
++// which stays with the orchestrator (Record).
+ func Serve(s storage.Interface, in Input) Output {
+ 	if in.Kind == KWatch {
+ 		out, _, _ := runWatch(s, in)
+ 		return out
+ 	}
+-	return call(s, in)
++	p := primitive.NewProph()
++	out := call(s, in)
++	p.ResolveU64(uint64(out.Err))
++	p.ResolveU64(uint64(out.ErrRV))
++	p.ResolveU64(out.RV)
++	return out
+ }
+```
+- **Programs that run `Serve`**: only the dist API server (`examples/k8s/dist/store.go:83`, `StoreNode`'s `op`; project
+  `k8s-dist`) and `examples/k8s/dist/risk_test.go`. The in-process programs of `k8s_robust_single_process` and
+  `k8s_authz_robust` never call it (they run `Apply`); their translation's module `Code/.../k8s/etcd3.lean` changes
+  (`Serve.impl`), so they rebuild, but no definition their statements or proofs use changes. No dist TopLevel
+  statement exists on `lean` yet (the packet is on `k8s-dist-stmt/2026-11-28`), so the change touches no landed
+  top-level theorem. No Lean proof of `Serve` existed, so nothing was re-proved; no spec of `Serve` exists yet.
+- **Goose**: `etc/goose.py --project k8s-apiserver`: one file, `Code/.../examples/k8s/etcd3.lean`: `Serve.impl`'s body,
+  `Serve`'s docstring, the `go: export.go:N` position comments after the new import line, and the `primitive` import's
+  place. `GeneratedProof/` unchanged. The new import moves `goose-lang/primitive` in the package's import order, so
+  `etc/gen-init.py` regenerates `etcd3/InitLinked.lean` and `all/PkgTable.lean` (`26cf55bdb8`; proof terms only:
+  the init chain's conjunct indices; `--check` up to date after). `etc/goose.py --check`: exit 0.
+- **Go**: `go vet ./...` in `examples/k8s/{etcd3,dist,all,authz}`: clean. `go test ./...` in `examples/k8s/etcd3`: ok
+  (335s). `go test ./...` in `examples/k8s/dist` (with `risk_test.go`): ok (34s). Both vet clean without `GOFLAGS` too.
+- Note: a `GOFLAGS=-mod=mod` run rewrites `examples/k8s/{all,etcd3}/go.mod` (`go-cmp` missing from etcd3's requires,
+  `client/v3` direct in all's): pre-existing drift, reverted, not committed.
+
+**Lean** (`42d04c4721`, `StoreListCase.lean`; no `sorry`, no axiom): `listCommitOk_of_proph` (pure: the prophecy's first
+resolution is `y.Err'`, so `tl = decide (y.Err' = 6)`; with `call`'s list post `plainOut y = lOut x σ` and
+`plainOut y = tooLargeL ∨ R = W64 σ.rev` it gives `listCommitOk`; the argument of `Apply.lean`'s list arm, extracted)
+and `listD_commit_proph` (`listD_commit` with it). So `Serve`'s list arm no longer needs `listCommitOk` as a hypothesis.
+
+**Build of record**: fk-lean1 cone build at `5279046c46` (`k8s.all.TopLevelRobustness`, `k8s.authz.TopLevelRobustness`,
+`k8s.etcd3.Results`, `k8s.dist.StoreListCase`, `GeneratedProof…k8s.dist`): exit 0. (The first build, before the
+`gen-init` regeneration, failed in `InitLinked`/`PkgTable`, and `listCommitOk_of_proph` needed the defs section's
+`GooseInterp`.) `etc/tier-check.py --check`: ok.
+
+**Next**: `Serve.spec` (dist) itself: Apply's proof minus the cache (`tbl.put`, `done.Add`) and with the dist
+pieces: the list arm is `listD_maker`/`listD_pre`/`call.spec`/`resolve3`/`listD_commit_proph`; the Get arm needs a
+`getD_maker` (StoreRead's `getCallD`), the write arms K8-4's AUs, the watch arm K8-6. Then the dist `K` of
+`newKubeClient`: a `K8sEtcd` (fields `kvs`, `live`, `eps`, `handle`, `kvAt`, `txnAt`, `get`, `list`, ...;
+`EtcdClient.lean:56`) over the shared cluster's `KVPfxDist` share, with `kubernetes.New.spec` at it (K8-4's size).
