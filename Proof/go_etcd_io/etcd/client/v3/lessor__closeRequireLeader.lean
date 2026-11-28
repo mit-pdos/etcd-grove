@@ -193,22 +193,27 @@ theorem lessor.closeRequireLeader.wp_proof
   iunfold lessorInv at Hinv
   icases Hinv with ⟨%mref, %mm, %stv, %scf, %e, Hkas, Hm, HM, Hstf, Hscf, #Hscok, Herrf, Hreg⟩
   (try wp_auto)
+  ipersist l
   wp_func_lits
   wp_bind (App (App (Val (map.forRange _ _)) _) _)
-  iapply wp_map_for_range (fun (_ : List w64) (_ : Int) =>
-      iprop(∃ k0 : Loc, "HM" ∷ ([∗map] _id ↦ ka ∈ mm, kaOwn (GF := GF) γr ka) ∗ "ka" ∷ ka_ptr ↦ k0))
-    _ _ _ mref mm (DFrac.own 1) $$ Hm
+  iapply wp_map_for_range_mut (fun (_ : Nat) (m' : GMap w64 Loc) =>
+      iprop(∃ (k0 : Loc) (i0 : w64),
+        "HM" ∷ ([∗map] _id ↦ ka ∈ m', kaOwn (GF := GF) γr ka) ∗
+        "Hkas" ∷ lsF go!"keepAlives" l ↦ mref ∗
+        "ka" ∷ ka_ptr ↦ k0 ∗ "id" ∷ id_ptr ↦ i0))
+    _ _ _ mref mm $$ Hm
   iintro %keys ⟨%Hkset, %Hklen, %Hknodup⟩
-  isplitl [HM ka]
-  · iexists _
+  isplitl [HM Hkas ka id]
+  · iexists _, _
     simp only [named]
     iframe
   isplitr
   · imodintro
-    iintro %i %key %v ⟨%Hki, %Hmv⟩ HP
+    iintro %i %key %v' %m' ⟨%Hki, %Hmv0, %Hagree⟩ HP Hm
     iNamed HP
+    have Hmv : m' !! key = some v' := by rw [Hagree i key (Nat.le_refl _) Hki]; exact Hmv0
     icases (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
-      (m := mm) Hmv).1 $$ HM with ⟨Hka, HM⟩
+      (m := m') Hmv).1 $$ HM with ⟨Hka, HM⟩
     iunfold kaOwn at Hka
     icases Hka with ⟨%chsS, %ctxsS, %chs, %ctxs, %dl, %nk, %kd, %γkd, Hchs, Hchsl, Hchscap,
       Hctxs, Hctxsl, Hctxscap, %Hlen, Hdl, Hnk, #Hkd, Hpend, Htoks, #Hctxok, #Hpair⟩
@@ -322,19 +327,41 @@ theorem lessor.closeRequireLeader.wp_proof
       ileft
       isplitr
       · ipureintro; rfl
-      iexists v
-      simp only [named]
-      iframe
-      iapply (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
-        (m := mm) Hmv).2
-      iframe HM
-      unfold kaOwn
-      iexists chsS, ctxsS, pre, ctxs, dl, nk, kd, γkd
-      iframe
-      iframe #
-      ipureintro; omega
+      iexists m'
+      iframe Hm
+      isplitl
+      · iexists _, _
+        simp only [named]
+        iframe
+        iapply (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
+          (m := m') Hmv).2
+        iframe HM
+        unfold kaOwn
+        iexists chsS, ctxsS, pre, ctxs, dl, nk, kd, γkd
+        iframe
+        iframe #
+        ipureintro; omega
+      ipureintro; intro k _; rfl
     have Hr : sint.nat r + (pre.filter kaChLive).length = chs.length := by omega
     (try wp_auto)
+    wp_if_destruct
+    · -- every channel closed (the PR): the entry is deleted, its `kaOwn` dropped
+      (try wp_auto)
+      wp_apply wp_mapDelete $$ [$Hm] as Hm
+      (try wp_auto)
+      unfold forMapPostcondition
+      ileft
+      isplitr
+      · ipureintro; rfl
+      iexists _
+      iframe Hm
+      isplitl
+      · iexists _, _
+        simp only [named]
+        iframe
+      ipureintro
+      intro k hk
+      rw [GMap.lookup_delete_ne _ (Ne.symm hk)]
     wp_apply wp_slice_make2 (V := GoChan) (chsS.len - r) $$ [] as %nchS ⟨Hnchl, Hnchcap⟩
     · ipureintro; word
     have HM' : sint.nat (chsS.len - r) = (pre.filter kaChLive).length := by word
@@ -472,22 +499,26 @@ theorem lessor.closeRequireLeader.wp_proof
     iright; ileft
     isplitr
     · ipureintro; rfl
-    iexists v
-    simp only [named]
-    iframe
-    iapply (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
-      (m := mm) Hmv).2
-    iframe HM
-    unfold kaOwn
-    iexists nchS, nctS, pre.filter kaChLive, cs, dl, nk, kd, γkd
-    iframe
-    iframe #
-    ipureintro; omega
-  iintro HP Hm
+    iexists m'
+    iframe Hm
+    isplitl
+    · iexists _, _
+      simp only [named]
+      iframe
+      iapply (BigSepM.bigSepM_delete (Φ := fun (_ : w64) (ka : Loc) => kaOwn (GF := GF) γr ka)
+        (m := m') Hmv).2
+      iframe HM
+      unfold kaOwn
+      iexists nchS, nctS, pre.filter kaChLive, cs, dl, nk, kd, γkd
+      iframe
+      iframe #
+      ipureintro; omega
+    ipureintro; intro k _; rfl
+  iintro %m' HP Hm
   iNamed HP
   (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hkas Hm HM Hstf Hscf Herrf Hreg]
-  · inext; unfold lessorInv; iexists mref, mm, stv, scf, e; iframe; iframe #
+  · inext; unfold lessorInv; iexists mref, m', stv, scf, e; iframe; iframe #
   (try wp_auto)
   iapply HΦ; itrivial
 
