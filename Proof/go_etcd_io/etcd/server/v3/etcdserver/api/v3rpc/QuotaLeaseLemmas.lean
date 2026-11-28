@@ -97,16 +97,16 @@ theorem v3rpc.quotaLease_revokeHandlerOk {Req Rep : ProtoMsg GF} (T : GoInterfac
 
 /-- **`quotaLeaseServer.LeaseTimeToLive`** (the embedded service's, promoted; the closed lease example) meets what the embedded
 service's meets. -/
-theorem v3rpc.quotaLease_ttlHandlerOk {Req Rep : ProtoMsg GF} (Spec : GrpcSpec Req Rep)
+theorem v3rpc.quotaLease_ttlHandlerOk {Req Rep : ProtoMsg GF} (T : GoInterfaceOk → IProp GF) (Spec : GrpcSpec Req Rep)
     (q s : Loc) (ls : GoInterfaceOk) (S : IProp GF) :
     v3rpc.quotaLeaseServerAt (GF := GF) q ls s ∗
-        grpcHandlerOk #(methods ls.ty go!"LeaseTimeToLive" ls.v) S Spec ⊢
-      grpcHandlerOk (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseTimeToLive")
-        S Spec := by
+        grpcHandlerOkT #(methods ls.ty go!"LeaseTimeToLive" ls.v) S Spec T ⊢
+      grpcHandlerOkT (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseTimeToLive")
+        S Spec T := by
   iintro ⟨#Hq, #Hh⟩
   iunfold v3rpc.quotaLeaseServerAt at Hq
   icases Hq with ⟨%Hqn, #Hls, -⟩
-  unfold grpcHandlerOk
+  unfold grpcHandlerOkT
   iintro %m %Φ %ci %cd %r !> %Ψ Hpre HΨ
   rw [method_unfold (t := go.GoType.PointerType v3rpc.quotaLeaseServer.ty) (m := go!"LeaseTimeToLive")]
   wp_pures
@@ -117,16 +117,16 @@ theorem v3rpc.quotaLease_ttlHandlerOk {Req Rep : ProtoMsg GF} (Spec : GrpcSpec R
 
 /-- **`quotaLeaseServer.LeaseLeases`** (the embedded service's, promoted; the closed lease example) meets what the embedded
 service's meets. -/
-theorem v3rpc.quotaLease_leasesHandlerOk {Req Rep : ProtoMsg GF} (Spec : GrpcSpec Req Rep)
+theorem v3rpc.quotaLease_leasesHandlerOk {Req Rep : ProtoMsg GF} (T : GoInterfaceOk → IProp GF) (Spec : GrpcSpec Req Rep)
     (q s : Loc) (ls : GoInterfaceOk) (S : IProp GF) :
     v3rpc.quotaLeaseServerAt (GF := GF) q ls s ∗
-        grpcHandlerOk #(methods ls.ty go!"LeaseLeases" ls.v) S Spec ⊢
-      grpcHandlerOk (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseLeases")
-        S Spec := by
+        grpcHandlerOkT #(methods ls.ty go!"LeaseLeases" ls.v) S Spec T ⊢
+      grpcHandlerOkT (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseLeases")
+        S Spec T := by
   iintro ⟨#Hq, #Hh⟩
   iunfold v3rpc.quotaLeaseServerAt at Hq
   icases Hq with ⟨%Hqn, #Hls, -⟩
-  unfold grpcHandlerOk
+  unfold grpcHandlerOkT
   iintro %m %Φ %ci %cd %r !> %Ψ Hpre HΨ
   rw [method_unfold (t := go.GoType.PointerType v3rpc.quotaLeaseServer.ty) (m := go!"LeaseLeases")]
   wp_pures
@@ -137,16 +137,16 @@ theorem v3rpc.quotaLease_leasesHandlerOk {Req Rep : ProtoMsg GF} (Spec : GrpcSpe
 
 /-- **`quotaLeaseServer.LeaseTimeToLive`** (the embedded service's, promoted) meets the metadata-indexed
 spec the embedded service's meets (auth-lease S4, Freeze §4: `etcd_lease_read_served`). -/
-theorem v3rpc.quotaLease_ttlHandlerOkMd {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep)
+theorem v3rpc.quotaLease_ttlHandlerOkMd {Req Rep : ProtoMsg GF} (T : GoInterfaceOk → IProp GF) (Spec : GrpcSpecMd Req Rep)
     (q s : Loc) (ls : GoInterfaceOk) (S : IProp GF) :
     v3rpc.quotaLeaseServerAt (GF := GF) q ls s ∗
-        grpcHandlerOkMd #(methods ls.ty go!"LeaseTimeToLive" ls.v) S Spec ⊢
-      grpcHandlerOkMd (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseTimeToLive")
-        S Spec := by
+        grpcHandlerOkMdT #(methods ls.ty go!"LeaseTimeToLive" ls.v) S Spec T ⊢
+      grpcHandlerOkMdT (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseTimeToLive")
+        S Spec T := by
   iintro ⟨#Hq, #Hh⟩
   iunfold v3rpc.quotaLeaseServerAt at Hq
   icases Hq with ⟨%Hqn, #Hls, -⟩
-  unfold grpcHandlerOkMd
+  unfold grpcHandlerOkMdT
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ Hpre HΨ
   rw [method_unfold (t := go.GoType.PointerType v3rpc.quotaLeaseServer.ty) (m := go!"LeaseTimeToLive")]
   wp_pures
@@ -157,16 +157,16 @@ theorem v3rpc.quotaLease_ttlHandlerOkMd {Req Rep : ProtoMsg GF} (Spec : GrpcSpec
 
 /-- **`quotaLeaseServer.LeaseLeases`** (the embedded service's, promoted) meets the metadata-indexed
 spec the embedded service's meets (auth-lease S4, Freeze §4: `etcd_lease_read_served`). -/
-theorem v3rpc.quotaLease_leasesHandlerOkMd {Req Rep : ProtoMsg GF} (Spec : GrpcSpecMd Req Rep)
+theorem v3rpc.quotaLease_leasesHandlerOkMd {Req Rep : ProtoMsg GF} (T : GoInterfaceOk → IProp GF) (Spec : GrpcSpecMd Req Rep)
     (q s : Loc) (ls : GoInterfaceOk) (S : IProp GF) :
     v3rpc.quotaLeaseServerAt (GF := GF) q ls s ∗
-        grpcHandlerOkMd #(methods ls.ty go!"LeaseLeases" ls.v) S Spec ⊢
-      grpcHandlerOkMd (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseLeases")
-        S Spec := by
+        grpcHandlerOkMdT #(methods ls.ty go!"LeaseLeases" ls.v) S Spec T ⊢
+      grpcHandlerOkMdT (q @!! go.GoType.PointerType v3rpc.quotaLeaseServer.ty @!! go!"LeaseLeases")
+        S Spec T := by
   iintro ⟨#Hq, #Hh⟩
   iunfold v3rpc.quotaLeaseServerAt at Hq
   icases Hq with ⟨%Hqn, #Hls, -⟩
-  unfold grpcHandlerOkMd
+  unfold grpcHandlerOkMdT
   iintro %m %Φ %Ψe %ci %cd %r !> %Ψ Hpre HΨ
   rw [method_unfold (t := go.GoType.PointerType v3rpc.quotaLeaseServer.ty) (m := go!"LeaseLeases")]
   wp_pures

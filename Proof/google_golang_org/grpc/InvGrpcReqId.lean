@@ -84,6 +84,20 @@ theorem libCtxOk_of_runCtxW (ci : GoInterfaceOk) : grpcRunCtxW (GF := GF) ci ⊢
   icases H with ⟨-, -, #H, -, -⟩
   iexact H
 
+/-- A handler's context's network values are well formed. -/
+theorem netCtxOk_of_runCtxW (ci : GoInterfaceOk) : grpcRunCtxW (GF := GF) ci ⊢ http.netCtxOk ci := by
+  iintro #H
+  iunfold grpcRunCtxW at H
+  icases H with ⟨-, -, -, #H, -⟩
+  iexact H
+
+/-- A handler's context's cause is well formed. -/
+theorem ctxCauseOk_of_runCtxW (ci : GoInterfaceOk) : grpcRunCtxW (GF := GF) ci ⊢ v3rpc.ctxCauseOk ci := by
+  iintro #H
+  iunfold grpcRunCtxW at H
+  icases H with ⟨-, -, -, -, #H⟩
+  iexact H
+
 /-- A handler's context's span is a span. -/
 theorem spanCtxOk_of_runCtxW (ci : GoInterfaceOk) : grpcRunCtxW (GF := GF) ci ⊢ trace.spanCtxOk ci := by
   iintro #H
