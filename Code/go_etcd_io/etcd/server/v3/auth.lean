@@ -4221,7 +4221,7 @@ noncomputable def authStore.Revision.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0"))))))
 
-/-- go: store.go:1072:22 -/
+/-- go: store.go:1071:22 -/
 noncomputable def authStore.AuthInfoFromCtx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "ctx"
@@ -4374,7 +4374,7 @@ noncomputable def authStore.AuthInfoFromCtx.impl [GooseExts] [GoGlobalContext] :
   (Val #())))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AuthInfo.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:1102:22 -/
+/-- go: store.go:1101:22 -/
 noncomputable def authStore.GenTokenPrefix.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -4397,7 +4397,7 @@ noncomputable def authStore.GenTokenPrefix.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: store.go:1106:6 -/
+/-- go: store.go:1105:6 -/
 noncomputable def decomposeOpts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "optstr"
@@ -4538,7 +4538,7 @@ noncomputable def decomposeOpts.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- NewTokenProvider creates a new token provider.
 
-    go: store.go:1139:6 -/
+    go: store.go:1138:6 -/
 noncomputable def NewTokenProvider.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "tokenOpts"
@@ -4664,7 +4664,7 @@ noncomputable def NewTokenProvider.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "tokenType") (Var "$r0"))))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad TokenProvider.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
-/-- go: store.go:1175:22 -/
+/-- go: store.go:1174:22 -/
 noncomputable def authStore.WithRoot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "ctx"
@@ -4801,7 +4801,7 @@ noncomputable def authStore.WithRoot.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
 
-/-- go: store.go:1215:22 -/
+/-- go: store.go:1214:22 -/
 noncomputable def authStore.HasRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam "user"
@@ -4878,7 +4878,7 @@ noncomputable def authStore.HasRole.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore AuthBatchTx.ty))) (Pair (Var "tx") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: store.go:1238:22 -/
+/-- go: store.go:1237:22 -/
 noncomputable def authStore.BcryptCost.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
@@ -4893,7 +4893,7 @@ noncomputable def authStore.BcryptCost.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: store.go:1242:22 -/
+/-- go: store.go:1241:22 -/
 noncomputable def authStore.setupMetricsReporter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "as"
   (Lam BAnon
