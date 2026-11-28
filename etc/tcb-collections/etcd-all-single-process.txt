@@ -46,6 +46,7 @@ axiom bridge.bridgeAt
 axiom contention.NewTimeoutDetector.wp_proof
 axiom context.WithCancelValCtx.wp_proof
 axiom context.WithValue.wp_proof
+axiom context.WithValueReqId.wp_proof
 axiom dataDirAbsent
 axiom dataDirFresh
 axiom dataDirsApart
@@ -186,6 +187,7 @@ axiom proto.MarshalUser.wp_proof
 axiom proto.Size.wp_proof
 axiom proto.SizeMessage.wp_proof
 axiom proto.SizePb.wp_proof
+axiom proto.SizeReply.wp_proof
 axiom proto.Unmarshal.wp_proof
 axiom proto.UnmarshalConfChange.wp_proof
 axiom proto.UnmarshalConfChangeV2.wp_proof
@@ -225,7 +227,6 @@ axiom types.NewURLs.wp_proof
 axiom v3alarm.NewAlarmStore.wp_proof
 axiom v3rpc.codec_proto
 axiom v3rpc.ctxCauseOk_cancellable
-axiom v3rpc.logUnaryRequestStats.wp_proof
 axiom v3rpc.pbWatchRequestT_reg
 axiom v3rpc.pbWatchResponseT_reg
 axiom withVersion.wp_proof

@@ -28,6 +28,7 @@ axiom NewLoggableTxnRequest.wp_proof
 axiom RangeRequest.String.wp_proof
 axiom bcrypt.GenerateFromPassword.wp_proof
 axiom context.WithValue.wp_proof
+axiom context.WithValueReqId.wp_proof
 axiom context.madeCancelCtx_of_isCancelCtx
 axiom go_humanize.Bytes.wp_proof
 axiom grpcProtoCodec
@@ -71,7 +72,6 @@ axiom traceutil.Tracer.Start.wp_proof
 axiom types.NewURLs.wp_proof
 axiom v3rpc.codec_proto
 axiom v3rpc.ctxCauseOk_cancellable
-axiom v3rpc.logUnaryRequestStats.wp_proof
 axiom v3rpc.pbWatchRequestT_reg
 axiom v3rpc.pbWatchResponseT_reg
 axiom v3rpc.wp_WithTimeout_weak
