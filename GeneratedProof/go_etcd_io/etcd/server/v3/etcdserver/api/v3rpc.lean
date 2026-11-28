@@ -23,6 +23,7 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.membership
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.apply
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.errors
+public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.health
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.txn
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.version
 public import GeneratedProof.go_etcd_io.etcd.server.v3.features
@@ -274,6 +275,29 @@ noncomputable instance header_access_store_rev (l : Loc) (v : go_etcd_io.etcd.se
 end def_
 end header
 
+namespace nopNotifier
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+
+noncomputable instance nopNotifier_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nopNotifier where
+  typedPointstoDef l v dq := iprop(
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance nopNotifier_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nopNotifier go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.nopNotifier.underlying := by
+  solve_into_val_typed_struct
+
+end def_
+end nopNotifier
+
 namespace healthNotifier
 section def_
 
@@ -287,7 +311,15 @@ noncomputable instance healthNotifier_typed_pointsto :
   typedPointstoDef l v dq := iprop(
     "hs" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"hs" l) v.hs' dq ∗
     "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"lg" l) v.lg' dq ∗
+    "mu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"mu" l) v.mu' dq ∗
+    "reasons" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"reasons" l) v.reasons' dq ∗
+    "now" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"now" l) v.now' dq ∗
+    "noLeaderVeto" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"noLeaderVeto" l) v.noLeaderVeto' dq ∗
+    "vetoLifted" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"vetoLifted" l) v.vetoLifted' dq ∗
+    "aggregateNotServing" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"aggregateNotServing" l) v.aggregateNotServing' dq ∗
+    "defragDepth" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"defragDepth" l) v.defragDepth' dq ∗
     "stopGRPCServiceOnDefrag" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"stopGRPCServiceOnDefrag" l) v.stopGRPCServiceOnDefrag' dq ∗
+    "serverHealthCheck" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"serverHealthCheck" l) v.serverHealthCheck' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -329,6 +361,118 @@ noncomputable instance healthNotifier_access_store_lg (l : Loc) (v : go_etcd_io.
  by
   solve_pointsto_access_struct
 
+noncomputable instance healthNotifier_access_load_mu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"mu" l) v.mu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"mu" l) v.mu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_store_mu (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (mu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"mu" l) v.mu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"mu" l) mu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_load_reasons (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"reasons" l) v.reasons' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"reasons" l) v.reasons' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_store_reasons (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (reasons' : GoMap) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"reasons" l) v.reasons' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"reasons" l) reasons' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with reasons' := reasons' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_load_now (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"now" l) v.now' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"now" l) v.now' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_store_now (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (now' : GoFunc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"now" l) v.now' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"now" l) now' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with now' := now' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_load_noLeaderVeto (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"noLeaderVeto" l) v.noLeaderVeto' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"noLeaderVeto" l) v.noLeaderVeto' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_store_noLeaderVeto (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (noLeaderVeto' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"noLeaderVeto" l) v.noLeaderVeto' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"noLeaderVeto" l) noLeaderVeto' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with noLeaderVeto' := noLeaderVeto' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_load_vetoLifted (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"vetoLifted" l) v.vetoLifted' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"vetoLifted" l) v.vetoLifted' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_store_vetoLifted (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (vetoLifted' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"vetoLifted" l) v.vetoLifted' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"vetoLifted" l) vetoLifted' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with vetoLifted' := vetoLifted' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_load_aggregateNotServing (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"aggregateNotServing" l) v.aggregateNotServing' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"aggregateNotServing" l) v.aggregateNotServing' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_store_aggregateNotServing (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (aggregateNotServing' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"aggregateNotServing" l) v.aggregateNotServing' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"aggregateNotServing" l) aggregateNotServing' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with aggregateNotServing' := aggregateNotServing' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_load_defragDepth (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"defragDepth" l) v.defragDepth' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"defragDepth" l) v.defragDepth' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_store_defragDepth (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (defragDepth' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"defragDepth" l) v.defragDepth' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"defragDepth" l) defragDepth' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with defragDepth' := defragDepth' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
 noncomputable instance healthNotifier_access_load_stopGRPCServiceOnDefrag (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"stopGRPCServiceOnDefrag" l) v.stopGRPCServiceOnDefrag' dq)
@@ -342,6 +486,22 @@ noncomputable instance healthNotifier_access_store_stopGRPCServiceOnDefrag (l : 
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"stopGRPCServiceOnDefrag" l) v.stopGRPCServiceOnDefrag' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"stopGRPCServiceOnDefrag" l) stopGRPCServiceOnDefrag' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with stopGRPCServiceOnDefrag' := stopGRPCServiceOnDefrag' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_load_serverHealthCheck (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"serverHealthCheck" l) v.serverHealthCheck' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"serverHealthCheck" l) v.serverHealthCheck' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance healthNotifier_access_store_serverHealthCheck (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (serverHealthCheck' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"serverHealthCheck" l) v.serverHealthCheck' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier go!"serverHealthCheck" l) serverHealthCheck' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with serverHealthCheck' := serverHealthCheck' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.healthNotifier) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

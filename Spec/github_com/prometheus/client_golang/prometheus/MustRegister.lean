@@ -38,6 +38,18 @@ abbrev prometheus.MustRegister.spec : Prop :=
     (App (Val (@! github_com.prometheus.client_golang.prometheus.MustRegister)) (Val #s))
   {{ RET #(); s ↦*{dq} [GoInterface.ok c] }}
 
+/-- `prometheus.MustRegister(cs...)` of several collectors (pr-nocrash etcd#22675: the health checker's
+`init()` registers ten in one call), each describing one descriptor whose name no built-in has, given
+prometheus's fact and the rights to their IDs (`regsNamed`, consumed), returns. -/
+abbrev prometheus.MustRegister.specList : Prop :=
+  ∀ [promreg_gs : prometheus.PromRegGS GF] (s : GoSlice) (dq : DFrac) (cs : List (GoInterfaceOk × GoString)),
+  (∀ n ∈ cs.map (·.2), n ∉ prometheus.builtinNames) →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.prometheus.client_golang.prometheus ∗
+      s ↦*{dq} (cs.map (fun cn => GoInterface.ok cn.1)) ∗
+      prometheus.regsNamed (prometheus.PromRegGS.γ (GF := GF)) cs }}
+    (App (Val (@! github_com.prometheus.client_golang.prometheus.MustRegister)) (Val #s))
+  {{ RET #(); s ↦*{dq} (cs.map (fun cn => GoInterface.ok cn.1)) }}
+
 end spec
 
 end EtcdGrove

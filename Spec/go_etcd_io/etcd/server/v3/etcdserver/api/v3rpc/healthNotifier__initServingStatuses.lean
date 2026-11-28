@@ -1,5 +1,6 @@
 /-
-`v3rpc.healthNotifier.startServe` (`v3rpc/health.go`; item 4, the server start). Lean-first (no Rocq counterpart); the
+`v3rpc.healthNotifier.initServingStatuses` (`v3rpc/health.go`; pr-nocrash etcd#22675, from item 4's
+`startServe`, which `newHealthNotifier` called until then). Lean-first (no Rocq counterpart); the
 vocabulary is `Proof/go_etcd_io/etcd/server/v3/etcdserver/api/v3rpc/InvGrpcStart.lean`.
 -/
 module
@@ -28,13 +29,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`hc.startServe()`** on a health notifier over grpc's health server `hs` with a zap
-logger (premise fixes 6): it logs and sets the health server's status. -/
-abbrev v3rpc.healthNotifier.startServe.spec : Prop :=
+/-- **`hc.initServingStatuses()`** on a health notifier over grpc's health server `hs` with a zap
+logger: it sets the aggregate entry's status, logs, and sets each per-check entry's (the package's
+`healthCheckServiceNames`, `healthVars`). -/
+abbrev v3rpc.healthNotifier.initServingStatuses.spec : Prop :=
   ∀ (hc hs lg : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗ structFieldRef v3rpc.healthNotifier go!"hs" hc ↦□ hs ∗ grpcHealthSrv hs ∗
       structFieldRef v3rpc.healthNotifier go!"lg" hc ↦□ lg ∗ zapLoggerOk lg }}
-    (App (Val (hc @!! go.GoType.PointerType v3rpc.healthNotifier.ty @!! go!"startServe"))
+    (App (Val (hc @!! go.GoType.PointerType v3rpc.healthNotifier.ty @!! go!"initServingStatuses"))
       (Val #()))
   {{ RET #(); True }}
 

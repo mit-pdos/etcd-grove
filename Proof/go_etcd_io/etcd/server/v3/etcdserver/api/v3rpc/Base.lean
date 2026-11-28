@@ -306,15 +306,24 @@ instance _root_.Perennial.EtcdGrove.v3rpc.watchPkgVars_persistent :
     Persistent (EtcdGrove.v3rpc.watchPkgVars (GF := GF)) := by
   unfold EtcdGrove.v3rpc.watchPkgVars; infer_instance
 
+/-- (pr-nocrash etcd#22675) **The health service names** (`health.go`): `healthCheckServiceNames`
+holds a read-only slice (of the check names), which `initServingStatuses` ranges over. -/
+def healthVars : IProp GF :=
+  iprop(∃ (sl : GoSlice) (l : List GoString), globalAddr healthCheckServiceNames ↦□ sl ∗ sl ↦*□ l)
+
+instance healthVars_persistent : Persistent (healthVars (GF := GF)) := by
+  unfold healthVars; infer_instance
+
 /-- The package's facts: the error map, the checks' errors, the sort-name maps,
 `context.Canceled`, (unit P3b) what the quota wrapper and the interceptors read, and (item 8,
 2026-10-17: until then premises of `getServerMetrics` and `Server`) `metricsServerLock` and what it
 guards (`metricsVars`) and `etcdserverpb`'s six `ServiceDesc`s (`svcDescsOk`), and (D19j,
-2026-10-18) what `watch.go` reads but `io.EOF` (`watchPkgVars`). -/
+2026-10-18) what `watch.go` reads but `io.EOF` (`watchPkgVars`), and (pr-nocrash etcd#22675) the health service names
+(`healthVars`). -/
 abbrev v3rpcInit : IProp GF :=
   iprop(grpcErrMap ∗ checkErrVars ∗ sortNameMaps ∗ ctxCanceledPtr ∗ interceptorVars ∗
     EtcdGrove.v3rpc.metricsVars ∗ EtcdGrove.v3rpc.svcDescsOk ∗ EtcdGrove.v3rpc.watchPkgVars ∗
-    ctxErrDescs)
+    ctxErrDescs ∗ healthVars)
 
 instance isPkgInit_inst :
     IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc :=

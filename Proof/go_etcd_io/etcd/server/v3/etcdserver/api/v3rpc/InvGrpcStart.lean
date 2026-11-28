@@ -30,6 +30,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvStreamInterceptor
 public import Perennial.Proof.sync.Base
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvGoAttach
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvHealthReg
 
 @[expose] public section
 
@@ -707,7 +708,11 @@ def v3rpc.grpcCfgOk (s : Loc) (C : v3rpc.GrpcCfg GF) : IProp GF :=
     srvCfgFieldAddr s go!"EnableDistributedTracing" ↦□ C.tr ∗
     srvCfgFieldAddr s go!"TracerOptions" ↦□ C.tsl ∗ C.tsl ↦*□ C.tos ∗
     srvCfgFieldAddr s go!"MaxConcurrentStreams" ↦□ C.mcs ∗
-    □ mvcc.api.isMvcc (v3rpc.wsIface C.wsl) C.E.γ)
+    □ mvcc.api.isMvcc (v3rpc.wsIface C.wsl) C.E.γ ∗
+    -- (pr-nocrash etcd#22675) the health check timeout `newHealthNotifier` reads, and the server's
+    -- health notifiers' registry (`AddHealthNotifier`, `GetHealthNotifier`)
+    (∃ hct : _root_.Perennial.time.Duration, srvCfgFieldAddr s go!"HealthCheckTimeout" ↦□ hct) ∗
+    srvHealthReg s)
 
 instance v3rpc.grpcCfgOk_persistent (s : Loc) (C : v3rpc.GrpcCfg GF) :
     Persistent (v3rpc.grpcCfgOk s C) := by

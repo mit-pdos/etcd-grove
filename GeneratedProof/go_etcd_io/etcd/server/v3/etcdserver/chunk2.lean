@@ -39,6 +39,7 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.api.v3discover
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.apply
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.cindex
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.errors
+public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.health
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.read
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.txn
 public import GeneratedProof.go_etcd_io.etcd.server.v3.etcdserver.version
@@ -81,6 +82,80 @@ namespace Perennial
 open Iris Iris.BI
 noncomputable section
 namespace go_etcd_io.etcd.server.v3.etcdserver
+
+namespace replayTermRun
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
+
+noncomputable instance replayTermRun_typed_pointsto :
+    TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.replayTermRun where
+  typedPointstoDef l v dq := iprop(
+    "first" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"first" l) v.first' dq ∗
+    "last" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"last" l) v.last' dq ∗
+    "term" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"term" l) v.term' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance replayTermRun_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go_etcd_io.etcd.server.v3.etcdserver.replayTermRun.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance replayTermRun_access_load_first (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"first" l) v.first' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"first" l) v.first' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance replayTermRun_access_store_first (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (first' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"first" l) v.first' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"first" l) first' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with first' := first' } : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance replayTermRun_access_load_last (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"last" l) v.last' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"last" l) v.last' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance replayTermRun_access_store_last (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (last' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"last" l) v.last' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"last" l) last' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with last' := last' } : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance replayTermRun_access_load_term (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"term" l) v.term' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"term" l) v.term' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance replayTermRun_access_store_term (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (term' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"term" l) v.term' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.replayTermRun go!"term" l) term' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with term' := term' } : go_etcd_io.etcd.server.v3.etcdserver.replayTermRun) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end replayTermRun
 
 namespace zapRaftLogger
 section def_

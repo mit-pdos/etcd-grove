@@ -42,7 +42,7 @@ variable [sem : go.Semantics]
 
 /-- **`features.NewDefaultServerFeatureGate(name, lg)`** returns a non-nil `*featureGate` (as a
 `featuregate.FeatureGate`) meeting the feature gate's contract on the server's features, with
-`CompactHashCheck` and `LeaseCheckpoint` off. -/
+`CompactHashCheck`, `LeaseCheckpoint` and `ServerHealthCheck` off. -/
 abbrev features.NewDefaultServerFeatureGate.spec : Prop :=
   ∀ (name : GoString) (lg : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.features }}
@@ -59,7 +59,12 @@ abbrev features.NewDefaultServerFeatureGate.spec : Prop :=
       -- checkpointer (`server.go:393-405`)
       featureIs (interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p)
-        go!"LeaseCheckpoint" false }}
+        go!"LeaseCheckpoint" false ∗
+      -- (pr-nocrash etcd#22675) `ServerHealthCheck` at its default, off: `EtcdServer.Start` starts no
+      -- health self-check goroutine
+      featureIs (interface.mkOk
+        (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #p)
+        go!"ServerHealthCheck" false }}
 
 end spec
 

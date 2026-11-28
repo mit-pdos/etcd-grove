@@ -27,6 +27,7 @@ postcondition (`v3rpc/ServeFromStart.lean`). Lean-first (no Rocq counterpart).
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvBuild
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvHealthReg
 
 @[expose] public section
 
@@ -98,7 +99,10 @@ def srvServeCfg (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
     srvCfgFieldAddr s go!"EnableDistributedTracing" ↦□ cfg.EnableDistributedTracing' ∗
     srvCfgFieldAddr s go!"TracerOptions" ↦□ cfg.TracerOptions' ∗
     srvCfgFieldAddr s go!"MaxConcurrentStreams" ↦□ cfg.MaxConcurrentStreams' ∗
-    srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ cfg.WatchProgressNotifyInterval')
+    srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ cfg.WatchProgressNotifyInterval' ∗
+    -- (pr-nocrash etcd#22675) the health check timeout `newHealthNotifier` reads (its gate on) and
+    -- the health notifiers' registry `v3rpc.Server` adds to
+    srvCfgFieldAddr s go!"HealthCheckTimeout" ↦□ cfg.HealthCheckTimeout' ∗ srvHealthReg s)
 
 instance srvServeCfg_persistent (s : Loc) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) :
     Persistent (srvServeCfg (GF := GF) s cfg) := by
@@ -131,7 +135,7 @@ theorem srvServeFacts_interval (s : Loc) (E : apply.AEnv GF)
   iunfold srvServeFacts at H
   icases H with ⟨-, #H⟩
   iunfold srvServeCfg at H
-  icases H with ⟨-, -, -, -, -, -, -, -, -, #H⟩
+  icases H with ⟨-, -, -, -, -, -, -, -, -, #H, -⟩
   iexact H
 
 /-- **What `NewServer` leaves for serving** (see the file header). -/

@@ -574,6 +574,37 @@ theorem collectorName_desc (c : GoInterfaceOk) (n : GoString) (hn : n ∉ builti
     exact ⟨herr, by rw [hid, hname], by rw [hname]; exact hn⟩
   · rw [descKeys_one, hid]
 
+/-- **Collectors ready to register, in order** (pr-nocrash etcd#22675, for a `MustRegister(cs...)` of
+several collectors: the health checker's `init()` registers ten in one call): each `c` of `cs`
+describes `ps` (values `ds`, `descsOk`), with the rights to its keys at `γ` (`Register`'s premises). -/
+def regsDesc (γ : GName) : List GoInterfaceOk → IProp GF
+  | [] => iprop(emp)
+  | c :: cs => iprop((∃ (ps : List Loc) (ds : List Desc), describes c ps ∗
+      ([∗list] p;d ∈ ps;ds, p ↦□ d) ∗ idToks γ (descKeys ds) ∗ ⌜descsOk ds⌝) ∗ regsDesc γ cs)
+
+/-- **One-descriptor collectors with the rights to their names' IDs, in order** (pr-nocrash
+etcd#22675): what `MustRegister(cs...)` of several collectors takes, each `(c, n)` a collector
+describing one descriptor named `n` (`collectorName`) and the right to `descId n`. -/
+def regsNamed (γ : GName) : List (GoInterfaceOk × GoString) → IProp GF
+  | [] => iprop(emp)
+  | cn :: cs => iprop((collectorName cn.1 cn.2 ∗ idToks γ [descId cn.2]) ∗ regsNamed γ cs)
+
+theorem regsDesc_of_named (γ : GName) (cs : List (GoInterfaceOk × GoString))
+    (hn : ∀ cn ∈ cs, cn.2 ∉ builtinNames) :
+    regsNamed (GF := GF) γ cs ⊢ regsDesc γ (cs.map (·.1)) := by
+  induction cs with
+  | nil => simp only [regsNamed, regsDesc, List.map_nil]; exact .rfl
+  | cons cn cs ih =>
+    simp only [regsNamed, regsDesc, List.map_cons]
+    iintro ⟨⟨#Hc, Ht⟩, Hr⟩
+    icases collectorName_desc cn.1 cn.2 (hn cn List.mem_cons_self) $$ Hc with ⟨%p, %d, #Hd, #Hp, %Hk⟩
+    isplitl [Ht]
+    · iexists [p], [d]
+      rw [Hk.2]
+      iframe Hd Hp Ht
+      ipureintro; exact Hk.1
+    · iapply (ih (fun x hx => hn x (List.mem_cons_of_mem _ hx))) $$ Hr
+
 end describes
 
 /-! ## The registry after a registration -/

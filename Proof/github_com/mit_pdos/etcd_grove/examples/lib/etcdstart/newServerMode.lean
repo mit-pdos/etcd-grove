@@ -73,7 +73,7 @@ theorem newServerMode.wp_proof
   iintro %curls ⟨Hcurls, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
-  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
+  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc, #Hfgh⟩
   (try wp_auto)
   -- (2026-10-27, the server port) the member's storage registry (D19r (B)), its `bootstrap`'s to
   -- join, is the member's names' (`memberBoot`; until then allocated here)
@@ -146,7 +146,7 @@ theorem newServerMode.wp_proof
     isplitr; · iExactEq Hmd; rfl
     isplitr
     · iexists _
-      iframe Hmf Hfgc
+      iframe Hmf Hfgc Hfgh
     -- (wal-link L2) no WAL purge: the literal leaves `MaxWALFiles` zero
     iExactEq Hmw; rfl
   ihave #Hlr : srvLeaseRd srv E lm $$ []
@@ -202,7 +202,7 @@ theorem newServerMode.wp_proofAt
   iintro %curls ⟨Hcurls, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
-  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
+  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc, #Hfgh⟩
   (try wp_auto)
   -- (2026-10-27, the server port) the member's storage registry (D19r (B)), its `bootstrap`'s to
   -- join, is the member's names' (`memberBoot`; until then allocated here)
@@ -276,7 +276,7 @@ theorem newServerMode.wp_proofAt
     isplitr; · iExactEq Hmd; rfl
     isplitr
     · iexists _
-      iframe Hmf Hfgc
+      iframe Hmf Hfgc Hfgh
     -- (wal-link L2) no WAL purge: the literal leaves `MaxWALFiles` zero
     iExactEq Hmw; rfl
   ihave #Hlr : srvLeaseRd srv E lm $$ []
@@ -341,7 +341,7 @@ theorem newServerMode.wp_proofRestart
   iintro %curls ⟨Hcurls, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
-  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
+  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc, #Hfgh⟩
   (try wp_auto)
   letI : MemStorReg GF := ⟨γ.reg⟩
   imod ownSlice_persist _ _ _ $$ Hcurls with #Hcurls
@@ -390,7 +390,7 @@ theorem newServerMode.wp_proofRestart
     isplitr; · iExactEq Hmd; rfl
     isplitr
     · iexists _
-      iframe Hmf Hfgc
+      iframe Hmf Hfgc Hfgh
     -- (wal-link L2) no WAL purge: the literal leaves `MaxWALFiles` zero
     iExactEq Hmw; rfl
   -- the lessor at the snapshot it recovered of the image's `lease` bucket

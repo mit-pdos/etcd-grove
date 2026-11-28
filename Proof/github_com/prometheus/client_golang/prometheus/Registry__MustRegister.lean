@@ -76,6 +76,63 @@ theorem prometheus.Registry.MustRegister.wp_proof
     ipureintro; word
   · iapply HΦ $$ Hs
 
+/-- (pr-nocrash etcd#22675) `r.MustRegister(cs...)` of several collectors: the loop registers each in
+turn, over `Register`'s spec, spending the front of `regsDesc`. -/
+theorem prometheus.Registry.MustRegister.wp_proofList
+    (wp_Register : prometheus.Registry.Register.spec (GF := GF) (hG := hG)) :
+    prometheus.Registry.MustRegister.specList (GF := GF) (hG := hG) := by
+  intro γ r s dq cs
+  wp_start as ⟨#Hreg, Hs, Htoks⟩
+  ihave %Hlen := ownSlice_len _ _ _ $$ Hs
+  rw [List.length_map] at Hlen
+  wp_auto
+  ihave IH : (∃ i : w64,
+      "Hs" ∷ s ↦*{dq} (cs.map GoInterface.ok) ∗ "i" ∷ i_ptr ↦ i ∗ "c" ∷ (∃ cv : GoInterface, c_ptr ↦ cv) ∗
+      "Ht" ∷ prometheus.regsDesc γ (cs.drop (sint.nat i)) ∗
+      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z s.len⌝ : IProp GF) $$ [Hs i c Htoks]
+  · iexists (zero_val w64)
+    have h0 : sint.nat (zero_val w64 : w64) = 0 := rfl
+    rw [h0, List.drop_zero]
+    iframe
+    isplitl [c]
+    · iexists _; iexact c
+    ipureintro
+    have : sint.Z (zero_val w64 : w64) = 0 := rfl
+    omega
+  wp_for IH
+  iNamed c
+  wp_if_destruct
+  · rename_i Hif
+    have hlt : sint.nat i < cs.length := by
+      obtain ⟨h1, h2⟩ := Hlen
+      word
+    have hy : (cs.map GoInterface.ok)[sint.nat i]? = some (GoInterface.ok cs[sint.nat i]) := by
+      rw [List.getElem?_map, List.getElem?_eq_getElem hlt]; rfl
+    (try wp_auto)
+    rw [if_pos ⟨Hi.1, Hif⟩]
+    wp_apply wp_load_slice_index s (sint.Z i) (cs.map GoInterface.ok) dq (GoInterface.ok cs[sint.nat i])
+      Hi.1 $$ [Hs] with Hs
+    · iframe Hs; ipureintro; exact hy
+    (try wp_auto)
+    rw [List.drop_eq_getElem_cons hlt]
+    simp only [prometheus.regsDesc]
+    icases Ht with ⟨⟨%ps, %ds, #Hdesc, #Hps, Hk, %Hok⟩, Ht⟩
+    wp_apply wp_Register $$ [$Hreg $Hdesc $Hps $Hk]
+    · ipureintro; exact Hok
+    (try wp_auto)
+    wp_for_post
+    iframe
+    iexists (i + W64 1)
+    have h1 : sint.nat (i + W64 1) = sint.nat i + 1 := by
+      obtain ⟨h1, h2⟩ := Hlen
+      word
+    rw [h1]
+    iframe
+    isplitl [c]
+    · iexists _; iexact c
+    ipureintro; word
+  · iapply HΦ $$ Hs
+
 end proof
 
 end EtcdGrove

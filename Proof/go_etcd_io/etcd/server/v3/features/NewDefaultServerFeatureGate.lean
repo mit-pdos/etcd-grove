@@ -42,7 +42,7 @@ theorem serverFeatureSpecs_addCompat [GooseExts] :
 theorem serverFeatures_registered [GooseExts] (f : GoString) (hf : f ∈ serverFeatures) :
     ((serverFeatureSpecs ∪ featuregate.defaultKnown) !! f).isSome := by
   simp only [serverFeatures, List.mem_cons, List.not_mem_nil, or_false] at hf
-  rcases hf with h|h|h|h|h|h|h|h|h|h <;> subst h <;>
+  rcases hf with h|h|h|h|h|h|h|h|h|h|h <;> subst h <;>
     simp (config := { decide := true }) [serverFeatureSpecs, GMap.lookup_insert_eq_iff]
 
 /-- The gate's features (the server's and featuregate's own) make valid metric labels: ASCII names
@@ -65,6 +65,12 @@ theorem gateValue_CompactHashCheck [GooseExts] :
 
 theorem gateValue_LeaseCheckpoint [GooseExts] :
     featuregate.gateValue (serverFeatureSpecs ∪ featuregate.defaultKnown) ∅ go!"LeaseCheckpoint" =
+      false := by
+  simp (config := { decide := true }) [featuregate.gateValue, serverFeatureSpecs,
+    GMap.lookup_insert_eq_iff, featuregate.spec]
+
+theorem gateValue_ServerHealthCheck [GooseExts] :
+    featuregate.gateValue (serverFeatureSpecs ∪ featuregate.defaultKnown) ∅ go!"ServerHealthCheck" =
       false := by
   simp (config := { decide := true }) [featuregate.gateValue, serverFeatureSpecs,
     GMap.lookup_insert_eq_iff, featuregate.spec]
@@ -146,6 +152,7 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
     rw [gateValue_CompactHashCheck]
     iapply HΦ'
     itrivial
+  isplitl []
   · unfold featureIs
     iexists _
     isplitr
@@ -157,6 +164,19 @@ theorem features.NewDefaultServerFeatureGate.wp_proof
       (Or.inr (serverFeatures_registered _ (by simp [serverFeatures]))))
     · iexact Hgate
     rw [gateValue_LeaseCheckpoint]
+    iapply HΦ'
+    itrivial
+  · unfold featureIs
+    iexists _
+    isplitr
+    · ipureintro; rfl
+    iintro !> %Φ'
+    imodintro
+    iintro - HΦ'
+    wp_apply (wp_Enabled p _ ∅ go!"ServerHealthCheck"
+      (Or.inr (serverFeatures_registered _ (by simp [serverFeatures]))))
+    · iexact Hgate
+    rw [gateValue_ServerHealthCheck]
     iapply HΦ'
     itrivial
 

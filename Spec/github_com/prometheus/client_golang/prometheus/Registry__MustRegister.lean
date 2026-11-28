@@ -38,6 +38,16 @@ abbrev prometheus.Registry.MustRegister.spec : Prop :=
       @!! go!"MustRegister")) (Val #s))
   {{ RET #(); s ↦*{dq} [GoInterface.ok c] }}
 
+/-- `r.MustRegister(cs...)` of several collectors `cs` (pr-nocrash etcd#22675), each ready to register
+(`regsDesc`: its descriptors and the rights to its keys, consumed in order), returns. -/
+abbrev prometheus.Registry.MustRegister.specList : Prop :=
+  ∀ (γ : GName) (r : Loc) (s : GoSlice) (dq : DFrac) (cs : List GoInterfaceOk),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.sync ∗ prometheus.isRegistry γ r ∗
+      s ↦*{dq} (cs.map GoInterface.ok) ∗ prometheus.regsDesc γ cs }}
+    (App (Val (r @!! go.GoType.PointerType github_com.prometheus.client_golang.prometheus.Registry.ty
+      @!! go!"MustRegister")) (Val #s))
+  {{ RET #(); s ↦*{dq} (cs.map GoInterface.ok) }}
+
 end spec
 
 end EtcdGrove

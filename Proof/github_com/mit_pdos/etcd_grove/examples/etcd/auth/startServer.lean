@@ -72,7 +72,7 @@ theorem startServer.wp_proof
   iintro %curls ⟨Hcurls, -⟩
   simp only [go.arrayLiteralSize, List.foldl]
   (try wp_auto)
-  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
+  wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc, #Hfgh⟩
   (try wp_auto)
   imod ownSlice_persist _ _ _ $$ Hpeer with #Hpeer
   imod ownMap_persist _ _ _ $$ Hpm with #Hpm
@@ -172,7 +172,7 @@ theorem startServer.wp_proof
     isplitr; · iExactEq Hmd; rfl
     isplitr
     · iexists _
-      iframe Hmf Hfgc
+      iframe Hmf Hfgc Hfgh
     -- (wal-link L2) no WAL purge: the literal leaves `MaxWALFiles` zero
     iExactEq Hmw; rfl
   iunfold srvServeBuilt at Hserve

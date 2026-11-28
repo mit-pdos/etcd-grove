@@ -1,0 +1,18 @@
+# (pr-nocrash etcd#22675) Types and names only: the server-side health checker (etcd-io/etcd#22675)
+# that `EtcdServer.Start` names under the `ServerHealthCheck` feature gate (Alpha, off by default; no
+# example enables it, so that branch is never taken and nothing here is called).
+# Its package initializer runs in every program importing the server: its metrics (`metrics.go`, over
+# prometheus's constructor specs) and `init.0` (`prometheus.MustRegister` of them, then
+# `healthCheckState.Set(1)`) translated, proved by `etc/gen-init.py` with the names' registration rights.
+translate = ["!*", "init.0", "healthCheckState", "healthCheckLastTick", "healthCheckStateTransitions",
+  "healthCheckDuration", "healthCheckFailures", "healthCheckSuccesses", "healthCheckSuppressed",
+  "healthCheckApplyLag", "healthCheckLearner", "healthCheckExited",
+  # the check names (v3rpc's `healthCheckServiceNames` and its reasons are built from them)
+  "CheckLinearRead", "CheckSerializableRead", "CheckApplyLag", "CheckNoLeader", "CheckApplyStall",
+  "CheckDataCorruption", "CheckLearner"]
+imports = ["!*", "github.com/prometheus/client_golang/prometheus", "context", "sync", "sync/atomic", "time", "go.uber.org/zap",
+  "go.etcd.io/etcd/api/v3/etcdserverpb", "go.etcd.io/etcd/client/pkg/v3/types",
+  "go.etcd.io/etcd/server/v3/auth", "go.etcd.io/raft/v3"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true

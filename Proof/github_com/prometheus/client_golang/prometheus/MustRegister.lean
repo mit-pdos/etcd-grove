@@ -50,6 +50,29 @@ theorem prometheus.MustRegister.wp_proof
   (try wp_auto)
   iapply HΦ $$ Hs
 
+/-- (pr-nocrash etcd#22675) `MustRegister(cs...)` of several collectors, over `(*Registry).MustRegister`'s
+list spec. -/
+theorem prometheus.MustRegister.wp_proofList
+    (wp_MustRegister : prometheus.Registry.MustRegister.specList (GF := GF) (hG := hG)) :
+    prometheus.MustRegister.specList (GF := GF) (hG := hG) := by
+  intro x s dq cs hn
+  wp_start as ⟨Hs, Hc⟩
+  ihave #Hp := promInit_of_isPkgInit $$ Hpkg
+  iunfold promInit at Hp
+  icases Hp with ⟨%r, #Hdr, #HDR, #Hreg⟩
+  ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
+  · iPkgInit
+  ihave Hd := prometheus.regsDesc_of_named _ cs (fun cn h => hn cn.2 (List.mem_map.2 ⟨cn, h, rfl⟩)) $$ Hc
+  have hm : cs.map (fun cn => GoInterface.ok cn.1) = (cs.map (·.1)).map GoInterface.ok := by
+    rw [List.map_map]; rfl
+  rw [hm]
+  wp_auto
+  wp_apply (wp_MustRegister (prometheus.PromRegGS.γ (GF := GF)) r s dq (cs.map (·.1))) $$ [Hs Hd] as Hs
+  · iframe
+    iframe #
+  (try wp_auto)
+  iapply HΦ $$ Hs
+
 end proof
 
 end EtcdGrove

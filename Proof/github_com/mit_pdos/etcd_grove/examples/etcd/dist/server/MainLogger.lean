@@ -210,7 +210,7 @@ theorem MainLogger.wp_proof
     (try wp_auto)
     -- `serverConfig(c, lg)`
     wp_apply (wp_serverConfig _ (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd)) $$ []
-      as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc⟩
+      as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hfgh⟩
     · iExactEq Hcl; rfl
     obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
     rw [memberCfg_off (configOf d m cl) lg cluster pu cu _ hau] at Hcfgeq
@@ -341,7 +341,7 @@ theorem MainLogger.wp_proof
       · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
         isplitr
         · iExactEq Hmf; rfl
-        iexact Hfgc
+        iframe Hfgc Hfgh
       iExactEq Hmw; rfl
     ihave #Hlr : srvLeaseRd srv E lm $$ []
     · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv
@@ -509,7 +509,7 @@ theorem MainLogger.wp_proof
     (try wp_auto)
     -- `serverConfig(c, lg)`: with the simple token provider
     wp_apply (wp_serverConfig _ (d.members.map peerOf) lg (by rw [peerOf_names]; exact Hnnd)) $$ []
-      as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc⟩
+      as %cfg ⟨%cluster, %M, %pu, %cu, %fgp, %Hsc, #Hclm, #Hsls, #Hpu, #Hcu, #Hfg, #Hfgc, #Hflc, #Hfgh⟩
     · iExactEq Hcl; rfl
     obtain ⟨Hcfgeq, Hfgp, Hdom⟩ := Hsc
     rw [memberCfg_on (configOf d m cl) lg cluster pu cu _ hau] at Hcfgeq
@@ -648,7 +648,7 @@ theorem MainLogger.wp_proof
       · iexists (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.pkg.v3.featuregate.featureGate.ty) #fgp)
         isplitr
         · iExactEq Hmf; rfl
-        iexact Hfgc
+        iframe Hfgc Hfgh
       iExactEq Hmw; rfl
     ihave #Hlr : srvLeaseRd srv E lm $$ []
     · iapply srvLeaseRd_of_srvInv srv E lm _ $$ Hlsrv

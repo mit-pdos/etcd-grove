@@ -49,7 +49,9 @@ variable [sem : go.Semantics]
 /-- `DefaultEtcdServerFeatureGates` (`server/features/etcd_features.go`), in the initializer's
 insertion order (featuregate-3, 2026-11-23). -/
 def serverFeatureSpecs [GooseExts] : GMap GoString go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec :=
-  <[go!"NonBlockingDefrag" := featuregate.spec true go!"BETA"]>
+  -- (pr-nocrash etcd#22675) the health self-check's gate
+  <[go!"ServerHealthCheck" := featuregate.spec false go!"ALPHA"]>
+  (<[go!"NonBlockingDefrag" := featuregate.spec true go!"BETA"]>
   (<[go!"PriorityRequest" := featuregate.spec false go!"ALPHA"]>
   (<[go!"FastLeaseKeepAlive" := featuregate.spec true go!"BETA"]>
   (<[go!"SetMemberLocalAddr" := featuregate.spec false go!"ALPHA"]>
@@ -58,7 +60,7 @@ def serverFeatureSpecs [GooseExts] : GMap GoString go_etcd_io.etcd.pkg.v3.featur
   (<[go!"TxnModeWriteWithSharedBuffer" := featuregate.spec true go!"BETA"]>
   (<[go!"CompactHashCheck" := featuregate.spec false go!"ALPHA"]>
   (<[go!"InitialCorruptCheck" := featuregate.spec false go!"ALPHA"]>
-  (<[go!"StopGRPCServiceOnDefrag" := featuregate.spec false go!"ALPHA"]> ∅)))))))))
+  (<[go!"StopGRPCServiceOnDefrag" := featuregate.spec false go!"ALPHA"]> ∅))))))))))
 
 /-- **`server/v3/features`' package fact** (featuregate-3, 2026-11-23; until then `True`):
 `DefaultEtcdServerFeatureGates` holds a read-only map of `serverFeatureSpecs`, for good (nothing
@@ -110,7 +112,7 @@ def serverFeatures : List GoString :=
   [go!"StopGRPCServiceOnDefrag", go!"InitialCorruptCheck", go!"CompactHashCheck",
    go!"TxnModeWriteWithSharedBuffer", go!"LeaseCheckpoint", go!"LeaseCheckpointPersist",
    go!"SetMemberLocalAddr", go!"FastLeaseKeepAlive", go!"PriorityRequest",
-   go!"NonBlockingDefrag"]
+   go!"NonBlockingDefrag", go!"ServerHealthCheck"]
 
 /-- **The feature gate** `fg` (`featuregate.FeatureGate`, a contract), with some registered features
 `K`, the server's among them, whose names and `PreRelease`s are valid UTF-8: `Enabled(f)` of a

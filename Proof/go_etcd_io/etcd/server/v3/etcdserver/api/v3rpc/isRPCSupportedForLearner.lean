@@ -48,8 +48,14 @@ theorem v3rpc.isRPCSupportedForLearner.wp_proof :
         itrivial
       · simp only [ht, ite_false, decide_false]
         wp_auto
-        iapply HΦ
-        itrivial
+        -- (pr-nocrash etcd#22675) the health check's requests
+        all_goals (try wp_if_destruct)
+        all_goals (try wp_auto)
+        all_goals (try wp_if_destruct)
+        all_goals (try wp_auto)
+        all_goals (try wp_if_destruct)
+        all_goals (try wp_auto)
+        all_goals (iapply HΦ; itrivial)
 
 end proof
 

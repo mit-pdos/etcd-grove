@@ -3624,7 +3624,7 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
     },
     finish=(['ipersist HtoGRPCErrorMap', 'ipersist HclientRequests',
              'ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []',
-             '· iapply isPkgInit_access $$ Hd22',
+             '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.api.v3.v3rpc.rpctypes}',
              'icases Hri with ⟨-, ⟨%eRCP, #RCPa, #RCPs, -⟩, -, -, -, -, -, -, ⟨%eNSL, #HNSL, -, -, #SNSL⟩, -, -, ' +
              ', '.join(f'#V{i}' for i in range(len(_V_ERRS) + 3)) + ', ' +
              ', '.join(f'#RW{i}' for i in range(len(_V_WERRS))) + ', -⟩',
@@ -4786,7 +4786,7 @@ its translated initializer, a map literal of `featuregate.FeatureSpec` literals 
 2026-11-20; until then the trust-boundary axiom `opaqueInitsOk`).''',
     alloc_types={'DefaultEtcdServerFeatureGates': 'Loc'},
     before={'DefaultEtcdServerFeatureGates': map_lit_steps('Hfg', 'GoString', f'{_FG}.FeatureSpec',
-        f'{_FG}.Feature.ty', f'{_FG}.FeatureSpec.ty', 10)},
+        f'{_FG}.Feature.ty', f'{_FG}.FeatureSpec.ty', 11)},  # (pr-nocrash etcd#22675) 11: `ServerHealthCheck`
     finish=['ipersist HDefaultEtcdServerFeatureGates', 'ipersist Hfg',
             'iframe Hown', 'is_pkg_init_finish', 'isplitr', '· ipureintro', '  exact isPanic_intoVal _',
             'imodintro', 'imodintro', 'unfold EtcdGrove.featuresInit',
@@ -5129,6 +5129,104 @@ register(SPECIAL[_EH], _EH, [
     reg_vec('healthCheckGauge', 'Gauge', _E, _S, 'healthcheck'),
     reg_vec('healthCheckCounter', 'Counter', _E, _S, 'healthchecks_total')])
 
+
+# (pr-nocrash etcd#22675) v3rpc's health variables (`health.go`): `healthCheckServiceNames` (a slice
+# literal of the check names, read-only: `healthVars`, the fact's last part, which
+# `initServingStatuses` ranges over), `clusterWideReasons` (a map literal) and `NopNotifier` (an
+# interface conversion of `nopNotifier{}`)
+_V3 = SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc']
+_V3['alloc_types'].update({'healthCheckServiceNames': 'GoSlice', 'clusterWideReasons': 'Loc',
+                           'NopNotifier': 'GoInterface'})
+_V3['before'].update({
+    'healthCheckServiceNames': ['try wp_auto',
+        'wp_apply (wp_slice_literal (l := _)); isplitr; (· ipureintro; rfl); iintro %shc ⟨Shc, -⟩',
+        'try wp_auto'],
+    'clusterWideReasons': map_lit_steps('Hcwr', 'GoString', 'Unit', 'go.string', '(go.GoType.StructType [])', 2)})
+_fi = _V3['finish']
+_k = _fi.index('iframe Hown')
+_fi[_k:_k] = ['ipersist HhealthCheckServiceNames', 'ipersist Shc',
+              'ihave #HHV : (healthVars : IProp GF) $$ []',
+              '· unfold healthVars; iexists _, _; iframe HhealthCheckServiceNames Shc']
+
+# (pr-nocrash etcd#22675) the server-side health checker's package (`server/etcdserver/health`, which the
+# server imports): its metrics (`metrics.go`), over prometheus's constructor specs, and its translated
+# `init()`, which registers the ten in one `MustRegister(cs...)` call (`MustRegister.wp_proofList`, with
+# the rights to their names) and then sets `healthCheckState` to 1 (`Set`, over `gaugeSetSpec`).
+_HC = 'go_etcd_io.etcd.server.v3.etcdserver.health'
+SPECIAL[_HC] = _more_metrics(dict(
+    doc='''Its fact is `True`. Its initializer initializes its imports, allocates its variables and runs
+their translated initializers (`metrics.go`, pr-nocrash etcd#22675): the gauges `healthCheckState`,
+`healthCheckLastTick`, `healthCheckApplyLag` and `healthCheckLearner` (over prometheus's `NewGauge` spec)
+and the vectors `healthCheckStateTransitions`, `healthCheckDuration`, `healthCheckFailures`,
+`healthCheckSuccesses`, `healthCheckSuppressed` and `healthCheckExited` (`NewCounterVec`,
+`NewHistogramVec`); then its translated `init` function, which registers the ten with prometheus's
+default registry in one call (`MustRegister(cs...)`), with the rights to their names, and sets
+`healthCheckState` to 1.'''),
+    [('healthCheckState', 'gauge'), ('healthCheckLastTick', 'gauge'), ('healthCheckApplyLag', 'gauge'),
+     ('healthCheckLearner', 'gauge')])
+for _x, _k, _l in [('healthCheckStateTransitions', 'Counter', ['from', 'to']),
+                   ('healthCheckDuration', 'Histogram', ['check']),
+                   ('healthCheckFailures', 'Counter', ['check']),
+                   ('healthCheckSuccesses', 'Counter', ['check']),
+                   ('healthCheckSuppressed', 'Counter', ['check', 'reason']),
+                   ('healthCheckExited', 'Counter', ['reason'])]:
+    promvec(SPECIAL[_HC], _x, _k, _l)
+SPECIAL[_HC]['imports'] = SPECIAL[_HC]['imports'] + [
+    'Proof.github_com.prometheus.client_golang.prometheus.MustRegister',
+    'Proof.github_com.prometheus.client_golang.prometheus.Registry__MustRegister']
+
+
+def register_many(cfg, p, regs, after=()):
+    """`p` registers the metrics `regs` in ONE `prometheus.MustRegister(cs...)` call of its translated
+    `init()` (pr-nocrash etcd#22675; `register` is for one call per metric): the rights split from the
+    front, the slice literal of the collectors, `MustRegister.wp_proofList` over `regsNamed`; then the
+    steps `after`."""
+    PRE_RES[p] = regs
+    b = cfg.setdefault('before', {})
+    for (x, _, n, _) in regs:
+        if x not in b:
+            continue
+        for i, l in enumerate(b[x]):
+            for a, z in [(f'⟨#C{x}, -⟩', f'⟨#C{x}, #{n}⟩'), (f'⟨#C{x}, #D{x}, -⟩', f'⟨#C{x}, #D{x}, #{n}⟩'),
+                         (f'⟨#R{x}, -⟩', f'⟨#R{x}, #{n}⟩'), (f'⟨#L{x}, -⟩', f'⟨#L{x}, #{n}⟩')]:
+                l = l.replace(a, z)
+            b[x][i] = l
+    P = 'EtcdGrove.prometheus'
+    L = []
+    pairs, hrs, ns = [], [], []
+    for i, (x, c, n, (a, bb, cc)) in enumerate(regs, 1):
+        L.append(f'icases ({P}.idToks_names_cons (GF := GF) _ _ _ _).1 $$ HR with ⟨HR{i}, HR⟩')
+        assert c.startswith('GoInterface.ok ')
+        pairs.append(f'({c[len("GoInterface.ok "):]}, {P}.fqName go!"{a}" go!"{bb}" go!"{cc}")')
+        hrs.append(f'HR{i}')
+        ns.append(n)
+    cs = '[' + ', '.join(pairs) + ']'
+    L += [f'wp_apply wp_slice_literal (l := {cs}.map (fun cn => GoInterface.ok cn.1))', 'isplitr',
+          '· ipureintro; rfl', 'iintro %sR ⟨SR, -⟩', 'try wp_auto',
+          f'wp_apply ({P}.MustRegister.wp_proofList ({P}.Registry.MustRegister.wp_proofList'
+          f' {P}.Registry.Register.wp_proof))',
+          f'    _ _ {cs} (by simp only [List.map_cons, List.map_nil]; decide +kernel) $$ [SR {" ".join(hrs)}] as SR',
+          '· iframe SR', f'  simp only [{P}.regsNamed]',
+          '  iframe ' + ' '.join(hrs) + ' ' + ' '.join(ns), '  try iframe #', '  try iPkgInit']
+    b['$end'] = b.get('$end', []) + L + list(after)
+
+
+register_many(SPECIAL[_HC], _HC, [
+    reg_scalar('healthCheckState', _E, _S, 'healthcheck_state'),
+    reg_scalar('healthCheckLastTick', _E, _S, 'healthcheck_last_tick_timestamp_seconds'),
+    reg_vec('healthCheckStateTransitions', 'Counter', _E, _S, 'healthcheck_state_transitions_total'),
+    reg_vec('healthCheckDuration', 'Histogram', _E, _S, 'healthcheck_duration_seconds'),
+    reg_vec('healthCheckFailures', 'Counter', _E, _S, 'healthcheck_failures_total'),
+    reg_vec('healthCheckSuccesses', 'Counter', _E, _S, 'healthcheck_successes_total'),
+    reg_vec('healthCheckSuppressed', 'Counter', _E, _S, 'healthcheck_suppressed_total'),
+    reg_scalar('healthCheckApplyLag', _E, _S, 'healthcheck_apply_lag'),
+    reg_scalar('healthCheckLearner', _E, _S, 'healthcheck_learner'),
+    reg_vec('healthCheckExited', 'Counter', _E, _S, 'healthcheck_exited_total')],
+    after=['try wp_auto',
+           # `healthCheckState.Set(1)`: publish the SERVING default
+           'iunfold EtcdGrove.prometheus.metric.gaugeSetSpec at DhealthCheckState',
+           'wp_apply DhealthCheckState',
+           'try wp_auto'])
 
 # (prom-registry, route (b), 2026-11-22: notes/prom-registry.md) prometheus's default registry is the real
 # client_golang code (translated with its bodies): its initializer allocates `defaultRegistry`,

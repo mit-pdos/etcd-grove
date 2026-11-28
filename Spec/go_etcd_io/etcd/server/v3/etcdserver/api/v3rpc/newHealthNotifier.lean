@@ -28,14 +28,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- **`newHealthNotifier(hs, s)`** over grpc's (non-nil) health server returns a notifier, having
-set the health server's status to serving; the logger's reader slot comes back. -/
+/-- **`newHealthNotifier(hs, s)`** over grpc's (non-nil) health server returns a notifier, a
+`*healthNotifier`, having set the health server's statuses to serving (`initServingStatuses`); the
+logger's reader slot comes back. (pr-nocrash etcd#22675) It reads the election timeout's fields and,
+with the `ServerHealthCheck` gate on, the health check timeout's (and only logs). -/
 abbrev v3rpc.newHealthNotifier.spec : Prop :=
-  ∀ (hs s lg : Loc) (fg : GoInterface),
+  ∀ (hs s lg : Loc) (fg : GoInterface) (et tm : w64) (hct : _root_.Perennial.time.Duration),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗ ⌜hs ≠ null⌝ ∗ grpcHealthSrv hs ∗ srvLgAddr s ↦□ lg ∗ zapLoggerOk lg ∗ srvLgReader s ∗
-      srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ isFeatureGate fg }}
+      srvCfgFieldAddr s go!"ServerFeatureGate" ↦□ fg ∗ isFeatureGate fg ∗
+      cfgElectionTicksAddr (srvCfgAddr s) ↦□ et ∗ cfgTickMsAddr (srvCfgAddr s) ↦□ tm ∗
+      srvCfgFieldAddr s go!"HealthCheckTimeout" ↦□ hct }}
     (App (App (Val (@! v3rpc.newHealthNotifier)) (Val #hs)) (Val #s))
-  {{ (n : GoInterface), RET #n; srvLgReader s }}
+  {{ (n : GoInterface), RET #n;
+      ⌜∃ p : Loc, n = interface.mkOk (go.GoType.PointerType v3rpc.healthNotifier.ty) #p⌝ ∗ srvLgReader s }}
 
 end spec
 

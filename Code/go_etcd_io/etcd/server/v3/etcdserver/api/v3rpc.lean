@@ -17,8 +17,10 @@ public import Code.google_golang_org.grpc.health
 public import Code.google_golang_org.grpc.health.grpc_health_v1
 public import Code.go_etcd_io.etcd.client.v3.credentials
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.apply
-public import Code.go_etcd_io.etcd.server.v3.features
+public import Perennial.Code.strings
 public import Perennial.Code.time
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.health
+public import Code.go_etcd_io.etcd.server.v3.features
 public import Perennial.Code.unicode.utf8
 public import Code.google_golang_org.grpc.metadata
 public import Code.google_golang_org.protobuf.proto
@@ -40,7 +42,6 @@ public import Code.go_etcd_io.etcd.server.v3.storage
 public import Code.go_etcd_io.etcd.server.v3.storage.backend
 public import Code.go_etcd_io.etcd.server.v3.storage.mvcc
 public import Code.go_etcd_io.etcd.server.v3.etcdserver.api.membership
-public import Perennial.Code.strings
 public import Perennial.Code.math.rand
 public import Code.go_opentelemetry_io.otel.«attribute»
 public import Code.go_opentelemetry_io.otel.trace
@@ -96,6 +97,11 @@ noncomputable def notifier.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.notifier" [])
 
 attribute [irreducible] notifier.ty
+
+noncomputable def nopNotifier.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.nopNotifier" [])
+
+attribute [irreducible] nopNotifier.ty
 
 noncomputable def healthNotifier.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.healthNotifier" [])
@@ -218,11 +224,38 @@ attribute [irreducible] serverWatchStream.ty
 @[reducible] noncomputable def allGRPCServices [GooseExts] [GoGlobalContext] : val :=
   #(go!"")
 
+@[reducible] noncomputable def healthPrefix [GooseExts] [GoGlobalContext] : val :=
+  #(go!"health:")
+
+@[reducible] noncomputable def healthServicePrefix [GooseExts] [GoGlobalContext] : val :=
+  #(go!"etcd.health/")
+
+@[reducible] noncomputable def defragReason [GooseExts] [GoGlobalContext] : val :=
+  #(go!"defrag is active")
+
+@[reducible] noncomputable def reasonLinearRead [GooseExts] [GoGlobalContext] : val :=
+  #(go!"health:linear_read")
+
+@[reducible] noncomputable def reasonNoLeader [GooseExts] [GoGlobalContext] : val :=
+  #(go!"health:no_leader")
+
+@[reducible] noncomputable def reasonApplyLag [GooseExts] [GoGlobalContext] : val :=
+  #(go!"health:apply_lag")
+
+@[reducible] noncomputable def defaultNoLeaderVetoWindow [GooseExts] [GoGlobalContext] : val :=
+  #(W64 30000000000)
+
+@[reducible] noncomputable def noLeaderVetoFactor [GooseExts] [GoGlobalContext] : val :=
+  #(10 : Int)
+
 @[reducible] noncomputable def maxNoLeaderCnt [GooseExts] [GoGlobalContext] : val :=
   #(3 : Int)
 
 @[reducible] noncomputable def snapshotMethod [GooseExts] [GoGlobalContext] : val :=
   #(go!"/etcdserverpb.Maintenance/Snapshot")
+
+@[reducible] noncomputable def healthWatchMethod [GooseExts] [GoGlobalContext] : val :=
+  #(go!"/grpc.health.v1.Health/Watch")
 
 opaque snapshotSendBufferSize [GooseExts] [GoGlobalContext] : val
 
@@ -237,6 +270,15 @@ noncomputable def metricsServerLock [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def metricsServerCached [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.metricsServerCached"
+
+noncomputable def healthCheckServiceNames [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.healthCheckServiceNames"
+
+noncomputable def clusterWideReasons [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.clusterWideReasons"
+
+noncomputable def NopNotifier [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.NopNotifier"
 
 noncomputable def sentBytes [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.sentBytes"
@@ -283,8 +325,17 @@ noncomputable def getServerMetrics [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def newHeader [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.newHeader"
 
+noncomputable def noLeaderVetoWindow [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.noLeaderVetoWindow"
+
 noncomputable def newHealthNotifier [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.newHealthNotifier"
+
+noncomputable def healthServiceEntry [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.healthServiceEntry"
+
+noncomputable def isRPCSupportedForLearnerStream [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.isRPCSupportedForLearnerStream"
 
 noncomputable def newUnaryInterceptor [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.newUnaryInterceptor"
@@ -1501,7 +1552,12 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty)))) (Var "hsrv"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))
   (App (App (App (Val (GoInstruction (FuncResolve newHealthNotifier []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "healthNotifier" (App (Val (GoInstruction (GoAlloc notifier.ty))) (App (Val (GoInstruction (GoZeroVal notifier.ty))) (Val #())))
+  (Let "listenerNotifier" (App (Val (GoInstruction (GoAlloc notifier.ty))) (App (Val (GoInstruction (GoZeroVal notifier.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"GetHealthNotifier"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Val #()))
+  (Let "serverNotifier" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.HealthNotifier.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.HealthNotifier.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1518,15 +1574,26 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty) _root_.Perennial.google_golang_org.grpc.ServiceRegistrar.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty)))) (Var "grpcServer")))
   (Let "$a1" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad notifier.ty))) (Var "healthNotifier"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.HealthNotifier.ty))) (Var "serverNotifier"))
   (App (App (App (Val (GoInstruction (FuncResolve NewMaintenanceServer []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.RegisterMaintenanceServer []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.HealthNotifier.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.HealthNotifier.ty))) (Var "serverNotifier")) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.HealthNotifier.ty))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad notifier.ty))) (Var "listenerNotifier"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.HealthNotifier.ty))) (Pair (Var "serverNotifier") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.HealthNotifier.ty))) (Pair (Var "serverNotifier") (Var "$r0")))))))))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty) _root_.Perennial.google_golang_org.grpc.ServiceRegistrar.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty)))) (Var "grpcServer")))
   (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty) _root_.Perennial.google_golang_org.grpc.health.grpc_health_v1.HealthServer.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty)))) (Var "hsrv")))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.grpc.health.grpc_health_v1.RegisterHealthServer []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore notifier.ty))) (Pair (Var "healthNotifier") (Var "$r0")))))))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad notifier.ty))) (Var "listenerNotifier"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"AddHealthNotifier"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore notifier.ty))) (Pair (Var "listenerNotifier") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty)))) (Pair (Var "hsrv") (Var "$r0")))))))))
   (App (Val doExecute)
@@ -1607,7 +1674,7 @@ noncomputable def Server.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.ServerOption.ty)))) (Pair (Var "opts") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.Server.ty)))) (Var "$res0"))))))))
 
-/-- go: grpc.go:97:6 -/
+/-- go: grpc.go:120:6 -/
 noncomputable def getServerMetrics.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "metricType"
   (Lam "lg"
@@ -1756,7 +1823,68 @@ noncomputable def header.fillWithoutRevision.impl [GooseExts] [GoGlobalContext] 
   (Val #())))))))
   (Val #()))))
 
-/-- go: health.go:35:6 -/
+/-- noLeaderVetoWindow bounds how long a failing no_leader vetoes
+    linear_read out of the aggregate entry. A leaderless cluster is
+    normally a transient election that resolves in a few election
+    timeouts, and evicting every member during it buys nothing. But a
+    minority-partition peer stays leaderless forever while the quorum
+    side keeps serving: past the window the member is stranded, can
+    never complete a linearizable read again, and evicting it moves the
+    client to a peer that can.
+
+    go: health.go:65:6 -/
+noncomputable def noLeaderVetoWindow.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "electionTimeout"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "electionTimeout" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "electionTimeout"))
+  (Let "$r0" (Let "$a0" (Val defaultNoLeaderVetoWindow)
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (Convert go.untypedInt _root_.Perennial.time.Duration.ty))) (Val noLeaderVetoFactor)) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "electionTimeout"))))
+  (App (App (App (Val (GoInstruction (FuncResolve go.max [_root_.Perennial.time.Duration.ty, _root_.Perennial.time.Duration.ty]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0")))))
+
+/-- go: health.go:198:20 -/
+noncomputable def nopNotifier.DefragStarted.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #()))))
+
+/-- go: health.go:199:20 -/
+noncomputable def nopNotifier.DefragFinished.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #()))))
+
+/-- go: health.go:200:20 -/
+noncomputable def nopNotifier.HealthCheckFailed.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #()))))
+
+/-- go: health.go:201:20 -/
+noncomputable def nopNotifier.HealthCheckRecovered.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (App (Val doExecute)
+  (Val #())))
+  (Val #()))))
+
+/-- go: health.go:208:6 -/
 noncomputable def newHealthNotifier.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "hs"
   (Lam "s"
@@ -1767,10 +1895,16 @@ noncomputable def newHealthNotifier.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc healthNotifier.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty)))) (Var "hs"))
   (Let "$v1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Val #()))
-  (Let "$v2" (Let "$a0" (Val #(go!"StopGRPCServiceOnDefrag"))
+  (Let "$v2" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.MapType go.string _root_.Perennial.time.Time.ty)]))) (Val #())) (Val #()))
+  (Let "$v3" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty) go!"ElectionTimeout"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty go!"Cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s")))) (Val #()))
+  (App (App (Val (GoInstruction (FuncResolve noLeaderVetoWindow []))) (Val #())) (Var "$a0")))
+  (Let "$v4" (Let "$a0" (Val #(go!"StopGRPCServiceOnDefrag"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"FeatureEnabled"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Var "$a0")))
-  (App (Val (GoInstruction (CompositeLiteral healthNotifier.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"hs")) (ElementExpression (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"stopGRPCServiceOnDefrag")) (ElementExpression go.bool (Var "$v2")))]))))))
+  (Let "$v5" (Let "$a0" (Val #(go!"ServerHealthCheck"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"FeatureEnabled"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral healthNotifier.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"hs")) (ElementExpression (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"reasons")) (ElementExpression (go.GoType.MapType go.string _root_.Perennial.time.Time.ty) (Var "$v2"))), (KeyedElement (some (KeyField go!"noLeaderVeto")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v3"))), (KeyedElement (some (KeyField go!"stopGRPCServiceOnDefrag")) (ElementExpression go.bool (Var "$v4"))), (KeyedElement (some (KeyField go!"serverHealthCheck")) (ElementExpression go.bool (Var "$v5")))])))))))))
   (Let "hc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType healthNotifier.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType healthNotifier.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType healthNotifier.ty) notifier.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc")))
@@ -1780,7 +1914,24 @@ noncomputable def newHealthNotifier.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore notifier.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType healthNotifier.ty) go!"startServe"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))) (Val #()))))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType healthNotifier.ty) go!"initServingStatuses"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))) (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"serverHealthCheck"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty go!"HealthCheckTimeout"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty go!"Cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType healthNotifier.ty) go!"warnOnBlindVeto"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"server health check no_leader veto window"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"window"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"noLeaderVeto"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Duration []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl1" (Let "$a0" (Val #(go!"election-timeout"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.config.ServerConfig.ty) go!"ElectionTimeout"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty go!"Cfg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s")))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Duration []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))) (Var "$a0")) (Var "$a1"))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType healthNotifier.ty)))) (Pair (Var "hc") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty)))) (Var "hs")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty)))) (Val UntypedNil)))))
@@ -1791,17 +1942,72 @@ noncomputable def newHealthNotifier.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad notifier.ty))) (Var "$res0"))))))
 
-/-- go: health.go:62:27 -/
-noncomputable def healthNotifier.startServe.impl [GooseExts] [GoGlobalContext] : val :=
+/-- warnOnBlindVeto logs a startup WARN when an explicitly configured
+    per-check timeout is large enough to make the no_leader veto
+    structurally blind: a hung linear_read probe runs for its whole
+    CheckTimeout budget, so a probe that can outlast the veto window
+    means no linear_read failure can ever be recorded while the veto is
+    still armed. A no_leader streak that outlives the window then ends
+    with every member evicted at once — the thundering herd the veto
+    exists to prevent. The derived default (ReqTimeout) stays inside
+    the window across election-timeout configurations, so this only
+    trips on --experimental-health-check-timeout, which has no
+    upper-bound validation.
+
+    go: health.go:244:27 -/
+noncomputable def healthNotifier.warnOnBlindVeto.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "hc"
+  (Lam "explicitCheckTimeout"
+  (Seq (App (Val exceptionDo)
+  (Let "hc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))
+  (Let "explicitCheckTimeout" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "explicitCheckTimeout"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"explicit health check timeout exceeds the no_leader veto window; a wedged linear read cannot be observed while the veto is armed, so a leaderless period past the window may evict every member at once"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"check-timeout"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "explicitCheckTimeout"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Duration []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl1" (Let "$a0" (Val #(go!"veto-window"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"noLeaderVeto"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Duration []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Warn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))) (Var "$a0")) (Var "$a1")))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "explicitCheckTimeout")) (Val #(W64 0)))) (Val #true) (App (Val (GoInstruction (GoOp GoLe _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "explicitCheckTimeout")) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"noLeaderVeto"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Val #()))))
+
+/-- initServingStatuses publishes the initial SERVING state on the
+    aggregate entry and on every pre-registered per-check entry. The
+    pre-registration is what makes Check never fail with NotFound and
+    Watch never stream SERVICE_UNKNOWN before a check has failed for
+    the first time.
+
+    go: health.go:260:27 -/
+noncomputable def healthNotifier.initServingStatuses.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "hc"
   (Lam BAnon
   (Seq (App (Val exceptionDo)
   (Let "hc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GlobalVarAddr healthCheckServiceNames))) (Val #())))
+  (Let "name" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val (slice.forRange go.string)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val allGRPCServices))
+  (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val healthServicePrefix)) (App (Val (GoInstruction (GoLoad go.string))) (Var "name"))))
   (Let "$a1" (Val #(W32 1))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty) go!"SetServingStatus"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty)))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"hs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))) (Var "$a0")) (Var "$a1")))))))
+  (App (Val doExecute)
+  (Var "$key")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "name") (Var "$value"))))))))))))
   (App (Val doExecute)
   (Let "$a0" (Val #(go!"grpc service status changed"))
   (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"service"))
@@ -1812,9 +2018,176 @@ noncomputable def healthNotifier.startServe.impl [GooseExts] [GoGlobalContext] :
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val allGRPCServices))
+  (Let "$a1" (Val #(W32 1))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty) go!"SetServingStatus"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty)))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"hs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))) (Var "$a0")) (Var "$a1"))))))))
   (Val #()))))
 
-/-- go: interceptor.go:47:6 -/
+/-- startServe is the inverse of stopServe: it removes reason from the
+    reasons set, flips the reason's per-check service entry back to
+    SERVING and recomputes the aggregate entry from what remains.
+
+    The recompute runs in both directions. Clearing no_leader while
+    linear_read is still failing removes the veto, so the aggregate
+    has to flip to NOT_SERVING even though this call is a recovery.
+
+    The veto latch is maintained here: clearing no_leader while
+    linear_read is still failing latches the veto off for the rest of
+    the linear_read episode (see vetoLifted), while clearing linear_read
+    itself starts a fresh episode and re-arms the veto.
+
+    The "reason not in set" branch is intentionally a no-op rather
+    than an error: the recovery side is called from paths (notably
+    DefragFinished) that may run after the failure side was a
+    no-op (e.g. both defrag gates are off, so DefragStarted
+    never inserted the reason). The "delete then recompute" shape
+    also makes the transition robust if a future call site clears the
+    same reason twice in a row.
+
+    go: health.go:537:27 -/
+noncomputable def healthNotifier.startServe.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "hc"
+  (Lam "reason"
+  (Seq (App (Val wrapDefer)
+  (Lam "$defer"
+  (Let "hc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))
+  (Let "reason" (App (Val (GoInstruction (GoAlloc go.string))) (Var "reason"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType healthNotifier.ty) go!"currentTime"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))) (Val #()))
+  (Let "now" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "reason"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "now"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType healthNotifier.ty) go!"logAggregateFlipLocked"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))) (Var "$a0")) (Var "$a1")))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "now"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType healthNotifier.ty) go!"syncAggregateLocked"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))) (Var "$a0"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "reason"))
+  (App (App (Val (GoInstruction (FuncResolve healthServiceEntry []))) (Val #())) (Var "$a0")))
+  (Let "entry" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "entry")) (Val #(go!""))))))
+  (App (Val doExecute)
+  (Let "$a0" (Val #(go!"grpc service status changed"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Val #(go!"service"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "entry"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl1" (Let "$a0" (Val #(go!"status"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.google_golang_org.grpc.health.grpc_health_v1.HealthCheckResponse_ServingStatus.ty go!"String"))) (Val #(W32 1))) (Val #()))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$sl2" (Let "$a0" (Val #(go!"reason"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "reason"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl1"))), (KeyedElement none (ElementExpression _root_.Perennial.go_uber_org.zap.Field.ty (Var "$sl2")))])))))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "entry") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "now") (Var "$r0")))))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "reason"))
+  (App (App (Val (GoInstruction (FuncResolve healthServiceEntry []))) (Val #())) (Var "$a0")))
+  (Let "entry" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "entry")) (Val #(go!""))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "entry"))
+  (Let "$a1" (Val #(W32 1))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty) go!"SetServingStatus"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty)))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"hs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "entry") (Var "$r0"))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "reason")) (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val reasonNoLeader)))))
+  (Let "__p" (App (App (Val (map.lookup2 go.string _root_.Perennial.time.Time.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"reasons"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))) (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val reasonLinearRead)))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "stillFailing" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "stillFailing"))
+  (Let "$r0" (Val #true)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"vetoLifted"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "stillFailing") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "reason")) (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val reasonLinearRead)))))
+  (Let "$r0" (Val #false)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"vetoLifted"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))) (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"reasons"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "reason"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.delete [(go.GoType.MapType go.string _root_.Perennial.time.Time.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (Let "__p" (App (App (Val (map.lookup2 go.string _root_.Perennial.time.Time.ty)) (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"reasons"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))) (App (Val (GoInstruction (GoLoad go.string))) (Var "reason")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "exists" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "exists")))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "exists") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (App (Val doExecute)
+  (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc"))))
+  (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
+  (Lam BAnon
+  (Seq (App (Var "$f") (Val #()))
+  (App (Var "$oldf") (Val #()))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef healthNotifier.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType healthNotifier.ty)))) (Var "hc")))) (Val #()))))))))
+  (Val #()))))
+
+/-- isRPCSupportedForLearnerStream reports whether the stream RPC
+    identified by fullMethod may run on a learner member.
+
+    go: interceptor.go:49:6 -/
+noncomputable def isRPCSupportedForLearnerStream.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "fullMethod"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "fullMethod" (App (Val (GoInstruction (GoAlloc go.string))) (Var "fullMethod"))
+  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "fullMethod")) (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val snapshotMethod)))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "fullMethod")) (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val healthWatchMethod)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
+/-- go: interceptor.go:58:6 -/
 noncomputable def newUnaryInterceptor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Val #())))
@@ -1965,7 +2338,7 @@ noncomputable def newUnaryInterceptor.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Var "$res0")))))
 
-/-- go: interceptor.go:79:6 -/
+/-- go: interceptor.go:90:6 -/
 noncomputable def newLogUnaryInterceptor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Val #())))
@@ -2043,7 +2416,7 @@ noncomputable def newLogUnaryInterceptor.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.UnaryServerInterceptor.ty))) (Var "$res0")))))
 
-/-- go: interceptor.go:216:6 -/
+/-- go: interceptor.go:227:6 -/
 noncomputable def newStreamInterceptor.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty))) (Val #())))
@@ -2192,7 +2565,8 @@ noncomputable def newStreamInterceptor.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.metadata.MD.ty))) (Pair (Var "md") (Var "$r0"))))))))))))))
   (If (If (If (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"MemberID"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Val #()))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"IsMemberExist"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Var "$a0"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"IsLearner"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Val #())) (Val #false)) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty go!"FullMethod"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "info")))) (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val snapshotMethod))))) (Val #false))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"IsMemberExist"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Var "$a0"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty) go!"IsLearner"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty)))) (Var "s"))) (Val #())) (Val #false)) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty go!"FullMethod"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.StreamServerInfo.ty)))) (Var "info"))))
+  (App (App (Val (GoInstruction (FuncResolve isRPCSupportedForLearnerStream []))) (Val #())) (Var "$a0")))) (Val #false))
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCNotSupportedForLearner))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -2221,7 +2595,7 @@ noncomputable def newStreamInterceptor.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType streamsMap.ty)))) (Pair (Var "smap") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.StreamServerInterceptor.ty))) (Var "$res0")))))
 
-/-- go: interceptor.go:278:6 -/
+/-- go: interceptor.go:289:6 -/
 noncomputable def newCancellableContext.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "parent"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType cancellableContext.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType cancellableContext.ty)))) (Val #())))
@@ -2254,7 +2628,7 @@ noncomputable def newCancellableContext.impl [GooseExts] [GoGlobalContext] : val
 /-- Cancel stores the cancellation reason and then delegates to context.WithCancel
     against the parent context.
 
-    go: interceptor.go:288:30 -/
+    go: interceptor.go:299:30 -/
 noncomputable def cancellableContext.Cancel.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "reason"
@@ -2278,7 +2652,7 @@ noncomputable def cancellableContext.Cancel.impl [GooseExts] [GoGlobalContext] :
 /-- Err will return the preserved cancel reason error if present, and will
     otherwise return the underlying error from the parent context.
 
-    go: interceptor.go:297:30 -/
+    go: interceptor.go:308:30 -/
 noncomputable def cancellableContext.Err.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -2314,7 +2688,7 @@ noncomputable def cancellableContext.Err.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.RWMutex.ty) go!"RLock"))) (App (Val (GoInstruction (StructFieldRef cancellableContext.ty go!"lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType cancellableContext.ty)))) (Var "c")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: interceptor.go:313:32 -/
+/-- go: interceptor.go:324:32 -/
 noncomputable def serverStreamWithCtx.Context.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ssc"
   (Lam BAnon
@@ -2329,7 +2703,7 @@ noncomputable def serverStreamWithCtx.Context.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0"))))))
 
-/-- go: interceptor.go:315:6 -/
+/-- go: interceptor.go:326:6 -/
 noncomputable def monitorLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType streamsMap.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType streamsMap.ty)))) (Val #())))
@@ -4314,7 +4688,16 @@ noncomputable def LeaseServer.leaseKeepAlive.impl [GooseExts] [GoGlobalContext] 
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: maintenance.go:97:6 -/
+/-- NewMaintenanceServer builds a *maintenanceServer wired to s.
+    healthNotifier must be non-nil and should be the server-level
+    fan-out notifier (EtcdServer.GetHealthNotifier): a Defragment has
+    to flip every registered listener's health.v1 state, not only the
+    listener the RPC arrived on. v3rpc.Server passes exactly that;
+    v3client.New passes v3rpc.NopNotifier because the in-process
+    wrapper owns no listener health state. The field is dereferenced
+    unconditionally in Defragment().
+
+    go: maintenance.go:105:6 -/
 noncomputable def NewMaintenanceServer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "healthNotifier"
@@ -4360,7 +4743,7 @@ noncomputable def NewMaintenanceServer.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType maintenanceServer.ty)))) (Pair (Var "srv") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MaintenanceServer.ty))) (Var "$res0"))))))
 
-/-- go: maintenance.go:335:35 -/
+/-- go: maintenance.go:343:35 -/
 noncomputable def authMaintenanceServer.Defragment.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4409,7 +4792,7 @@ noncomputable def authMaintenanceServer.Defragment.impl [GooseExts] [GoGlobalCon
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.DefragmentResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:343:35 -/
+/-- go: maintenance.go:351:35 -/
 noncomputable def authMaintenanceServer.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "sr"
@@ -4446,7 +4829,7 @@ noncomputable def authMaintenanceServer.Snapshot.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: maintenance.go:351:35 -/
+/-- go: maintenance.go:359:35 -/
 noncomputable def authMaintenanceServer.Hash.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4495,7 +4878,7 @@ noncomputable def authMaintenanceServer.Hash.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:359:35 -/
+/-- go: maintenance.go:367:35 -/
 noncomputable def authMaintenanceServer.HashKV.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4544,7 +4927,7 @@ noncomputable def authMaintenanceServer.HashKV.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.HashKVResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:366:35 -/
+/-- go: maintenance.go:374:35 -/
 noncomputable def authMaintenanceServer.Alarm.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4615,7 +4998,7 @@ noncomputable def authMaintenanceServer.Alarm.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.AlarmResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:380:35 -/
+/-- go: maintenance.go:388:35 -/
 noncomputable def authMaintenanceServer.Status.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4664,7 +5047,7 @@ noncomputable def authMaintenanceServer.Status.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.StatusResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:388:35 -/
+/-- go: maintenance.go:396:35 -/
 noncomputable def authMaintenanceServer.MoveLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -4713,7 +5096,7 @@ noncomputable def authMaintenanceServer.MoveLeader.impl [GooseExts] [GoGlobalCon
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.MoveLeaderResponse.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: maintenance.go:396:35 -/
+/-- go: maintenance.go:404:35 -/
 noncomputable def authMaintenanceServer.Downgrade.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ams"
   (Lam "ctx"
@@ -5481,7 +5864,7 @@ noncomputable def newBackendQuota.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.server.v3.storage.Quota.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.Quota.ty))) (Var "$res0"))))))
 
-/-- go: util.go:98:6 -/
+/-- go: util.go:99:6 -/
 noncomputable def togRPCError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -5534,7 +5917,7 @@ noncomputable def togRPCError.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
 
-/-- go: util.go:110:6 -/
+/-- go: util.go:111:6 -/
 noncomputable def isClientCtxErr.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctxErr"
   (Lam "err"
@@ -5626,7 +6009,7 @@ noncomputable def isClientCtxErr.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- in v3.4, learner is allowed to serve serializable read and endpoint status
 
-    go: util.go:143:6 -/
+    go: util.go:144:6 -/
 noncomputable def isRPCSupportedForLearner.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "req"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -5655,12 +6038,22 @@ noncomputable def isRPCSupportedForLearner.impl [GooseExts] [GoGlobalContext] : 
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))
+  (Let "$ok" (If (Snd (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.grpc_health_v1.HealthListRequest.ty)))) (Var "$y"))) (Val #true) (Snd (App (Val (GoInstruction (TypeAssert2 (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.grpc_health_v1.HealthCheckRequest.ty)))) (Var "$y"))))
+  (Let "$x" (Var "$y")
+  (If (Var "$ok")
+  (Let "r" (App (Val (GoInstruction (GoAlloc go.any))) (Var "$x"))
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))
   (Let "$r0" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))))))))))
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
 /-- NewWatchServer returns a new watch server.
@@ -7179,7 +7572,7 @@ noncomputable def FiltersFromRequest.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.FilterFunc.ty)))) (Var "$res0")))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.server.v3.auth, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.crypto.tls, pkg_id.math, pkg_id.sync, pkg_id.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.google_golang_org.grpc.health, pkg_id.google_golang_org.grpc.health.grpc_health_v1, pkg_id.go_etcd_io.etcd.client.v3.credentials, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply, pkg_id.go_etcd_io.etcd.server.v3.features, pkg_id.time, pkg_id.unicode.utf8, pkg_id.google_golang_org.grpc.metadata, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api, pkg_id.go_etcd_io.raft.v3, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.status, pkg_id.go_etcd_io.etcd.pkg.v3.adt, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn, pkg_id.errors, pkg_id.io, pkg_id.go_etcd_io.etcd.server.v3.lease, pkg_id.go_etcd_io.etcd.server.v3.config, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.version, pkg_id.go_etcd_io.etcd.server.v3.storage, pkg_id.go_etcd_io.etcd.server.v3.storage.backend, pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, pkg_id.strings, pkg_id.math.rand, pkg_id.go_opentelemetry_io.otel.«attribute», pkg_id.go_opentelemetry_io.otel.trace, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.client.pkg.v3.verify, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.pkg.v3.traceutil]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb, pkg_id.go_etcd_io.etcd.server.v3.auth, pkg_id.go_etcd_io.etcd.server.v3.etcdserver, pkg_id.crypto.tls, pkg_id.math, pkg_id.sync, pkg_id.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.grpc, pkg_id.google_golang_org.grpc.health, pkg_id.google_golang_org.grpc.health.grpc_health_v1, pkg_id.go_etcd_io.etcd.client.v3.credentials, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply, pkg_id.strings, pkg_id.time, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.health, pkg_id.go_etcd_io.etcd.server.v3.features, pkg_id.unicode.utf8, pkg_id.google_golang_org.grpc.metadata, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_etcd_io.etcd.api.v3.v3rpc.rpctypes, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api, pkg_id.go_etcd_io.raft.v3, pkg_id.google_golang_org.grpc.codes, pkg_id.google_golang_org.grpc.status, pkg_id.go_etcd_io.etcd.pkg.v3.adt, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn, pkg_id.errors, pkg_id.io, pkg_id.go_etcd_io.etcd.server.v3.lease, pkg_id.go_etcd_io.etcd.server.v3.config, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.errors, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.version, pkg_id.go_etcd_io.etcd.server.v3.storage, pkg_id.go_etcd_io.etcd.server.v3.storage.backend, pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership, pkg_id.math.rand, pkg_id.go_opentelemetry_io.otel.«attribute», pkg_id.go_opentelemetry_io.otel.trace, pkg_id.go_etcd_io.etcd.api.v3.mvccpb, pkg_id.go_etcd_io.etcd.client.pkg.v3.verify, pkg_id.go_etcd_io.etcd.client.v3, pkg_id.go_etcd_io.etcd.pkg.v3.traceutil]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -7246,6 +7639,26 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$v0" (Val #(go!"linear_read"))
+  (Let "$v1" (Val #(go!"serializable_read"))
+  (Let "$v2" (Val #(go!"apply_lag"))
+  (Let "$v3" (Val #(go!"apply_stall"))
+  (Let "$v4" (Val #(go!"no_leader"))
+  (Let "$v5" (Val #(go!"data_corruption"))
+  (Let "$v6" (Val #(go!"learner"))
+  (Let "$v7" (Val #(go!"defrag"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1"))), (KeyedElement none (ElementExpression go.string (Var "$v2"))), (KeyedElement none (ElementExpression go.string (Var "$v3"))), (KeyedElement none (ElementExpression go.string (Var "$v4"))), (KeyedElement none (ElementExpression go.string (Var "$v5"))), (KeyedElement none (ElementExpression go.string (Var "$v6"))), (KeyedElement none (ElementExpression go.string (Var "$v7")))]))))))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$k0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val reasonNoLeader))
+  (Let "$k1" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val reasonApplyLag))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType go.string (go.GoType.StructType []))))) (LiteralValue [(KeyedElement (some (KeyExpression go.string (Var "$k0"))) (ElementLiteralValue [])), (KeyedElement (some (KeyExpression go.string (Var "$k1"))) (ElementLiteralValue []))]))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert nopNotifier.ty notifier.ty))) (App (Val (GoInstruction (CompositeLiteral nopNotifier.ty))) (LiteralValue [])))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Let "$v0" (Val #(go!"etcd"))
   (Let "$v1" (Val #(go!"network"))
@@ -7458,6 +7871,12 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.prometheus.client_golang.prometheus.Counter.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr sentBytes))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore notifier.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr NopNotifier))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string (go.GoType.StructType []))))) (Pair (App (Val (GoInstruction (GlobalVarAddr clusterWideReasons))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GlobalVarAddr healthCheckServiceNames))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.context.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.initialize') (Val #()))))))
@@ -7490,9 +7909,13 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.apply.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.features.initialize') (Val #()))))))
+  (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.time.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.health.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.features.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.unicode.utf8.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -7536,8 +7959,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
-  (App (Val doExecute)
   (App (Val _root_.Perennial.math.rand.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_opentelemetry_io.otel.«attribute».initialize') (Val #()))))))
@@ -7555,6 +7976,12 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc metricsServerLock _root_.Perennial.sync.Mutex.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc metricsServerCached (go.GoType.PointerType _root_.Perennial.github_com.grpc_ecosystem.go_grpc_middleware.providers.prometheus.ServerMetrics.ty))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc healthCheckServiceNames (go.GoType.SliceType go.string))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc clusterWideReasons (go.GoType.MapType go.string (go.GoType.StructType [])))) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc NopNotifier notifier.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc sentBytes _root_.Perennial.github_com.prometheus.client_golang.prometheus.Counter.ty)) (Val #()))))))
   (App (Val doExecute)
@@ -7796,30 +8223,96 @@ attribute [instance] header.TypeAssumptions.type_repr
 abbrev notifier [GooseExts] : Type := GoInterface
 
 @[reducible] noncomputable def notifier.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.defragFinished" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.defragStarted" (go.signature.Signature [] false []))])
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"DefragFinished" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"DefragStarted" (go.signature.Signature [] false [])), (go.InterfaceElem.MethodElem go!"HealthCheckFailed" (go.signature.Signature [go.string] false [])), (go.InterfaceElem.MethodElem go!"HealthCheckRecovered" (go.signature.Signature [go.string] false []))])
 
 class notifier.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   underlying : go.UnderlyingDirectedEq notifier.ty notifier.underlying
-  method_set : go.MethodSetIs notifier.ty [(go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.defragFinished", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.defragStarted", (some (go.signature.Signature [] false [])))]
+  method_set : go.MethodSetIs notifier.ty [(go!"DefragFinished", (some (go.signature.Signature [] false []))), (go!"DefragStarted", (some (go.signature.Signature [] false []))), (go!"HealthCheckFailed", (some (go.signature.Signature [go.string] false []))), (go!"HealthCheckRecovered", (some (go.signature.Signature [go.string] false [])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType notifier.ty) []
 
 attribute [instance] notifier.TypeAssumptions.underlying
   notifier.TypeAssumptions.method_set
   notifier.TypeAssumptions.ptr_method_set
 
+structure nopNotifier [GooseExts] where
+  mk ::
+
+noncomputable instance nopNotifier.zero_val [GooseExts] : ZeroVal nopNotifier :=
+  ⟨nopNotifier.mk⟩
+
+@[reducible] noncomputable def nopNotifier.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  []
+
+@[irreducible] noncomputable def nopNotifier.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  nopNotifier.fieldsUnsealed
+
+noncomputable instance equals_unfold_nopNotifier [GooseExts] [GoGlobalContext] :
+    EqualsUnfold nopNotifier.fields nopNotifier.fieldsUnsealed :=
+  ⟨by unfold nopNotifier.fields; rfl⟩
+
+@[reducible] noncomputable def nopNotifier.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType nopNotifier.fields)
+
+class nopNotifier.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying nopNotifier.underlying nopNotifier
+  underlying : go.UnderlyingDirectedEq nopNotifier.ty nopNotifier.underlying
+  method_set : go.MethodSetIs nopNotifier.ty [(go!"DefragFinished", (some (go.signature.Signature [] false []))), (go!"DefragStarted", (some (go.signature.Signature [] false []))), (go!"HealthCheckFailed", (some (go.signature.Signature [go.string] false []))), (go!"HealthCheckRecovered", (some (go.signature.Signature [go.string] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType nopNotifier.ty) [(go!"DefragFinished", (some (go.signature.Signature [] false []))), (go!"DefragStarted", (some (go.signature.Signature [] false []))), (go!"HealthCheckFailed", (some (go.signature.Signature [go.string] false []))), (go!"HealthCheckRecovered", (some (go.signature.Signature [go.string] false [])))]
+  DefragFinished_unfold : MethodUnfold nopNotifier.ty go!"DefragFinished" nopNotifier.DefragFinished.impl
+  DefragStarted_unfold : MethodUnfold nopNotifier.ty go!"DefragStarted" nopNotifier.DefragStarted.impl
+  HealthCheckFailed_unfold : MethodUnfold nopNotifier.ty go!"HealthCheckFailed" nopNotifier.HealthCheckFailed.impl
+  HealthCheckRecovered_unfold : MethodUnfold nopNotifier.ty go!"HealthCheckRecovered" nopNotifier.HealthCheckRecovered.impl
+  ptr_DefragFinished_unfold : MethodUnfold (go.GoType.PointerType nopNotifier.ty) go!"DefragFinished" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve nopNotifier.ty go!"DefragFinished"))) (App (Val (GoInstruction (GoLoad nopNotifier.ty))) (Var "$r"))))
+  ptr_DefragStarted_unfold : MethodUnfold (go.GoType.PointerType nopNotifier.ty) go!"DefragStarted" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve nopNotifier.ty go!"DefragStarted"))) (App (Val (GoInstruction (GoLoad nopNotifier.ty))) (Var "$r"))))
+  ptr_HealthCheckFailed_unfold : MethodUnfold (go.GoType.PointerType nopNotifier.ty) go!"HealthCheckFailed" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve nopNotifier.ty go!"HealthCheckFailed"))) (App (Val (GoInstruction (GoLoad nopNotifier.ty))) (Var "$r"))))
+  ptr_HealthCheckRecovered_unfold : MethodUnfold (go.GoType.PointerType nopNotifier.ty) go!"HealthCheckRecovered" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve nopNotifier.ty go!"HealthCheckRecovered"))) (App (Val (GoInstruction (GoLoad nopNotifier.ty))) (Var "$r"))))
+
+attribute [instance] nopNotifier.TypeAssumptions.type_repr
+  nopNotifier.TypeAssumptions.underlying
+  nopNotifier.TypeAssumptions.method_set
+  nopNotifier.TypeAssumptions.ptr_method_set
+  nopNotifier.TypeAssumptions.DefragFinished_unfold
+  nopNotifier.TypeAssumptions.DefragStarted_unfold
+  nopNotifier.TypeAssumptions.HealthCheckFailed_unfold
+  nopNotifier.TypeAssumptions.HealthCheckRecovered_unfold
+  nopNotifier.TypeAssumptions.ptr_DefragFinished_unfold
+  nopNotifier.TypeAssumptions.ptr_DefragStarted_unfold
+  nopNotifier.TypeAssumptions.ptr_HealthCheckFailed_unfold
+  nopNotifier.TypeAssumptions.ptr_HealthCheckRecovered_unfold
+
 structure healthNotifier [GooseExts] where
   mk ::
   hs' : Loc
   lg' : Loc
+  mu' : _root_.Perennial.sync.Mutex
+  reasons' : GoMap
+  now' : GoFunc
+  noLeaderVeto' : _root_.Perennial.time.Duration
+  vetoLifted' : Bool
+  aggregateNotServing' : Bool
+  defragDepth' : w64
   stopGRPCServiceOnDefrag' : Bool
+  serverHealthCheck' : Bool
 
 noncomputable instance healthNotifier.zero_val [GooseExts] : ZeroVal healthNotifier :=
-  ⟨healthNotifier.mk zeroValDef zeroValDef zeroValDef⟩
+  ⟨healthNotifier.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def healthNotifier.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"hs" (go.GoType.PointerType _root_.Perennial.google_golang_org.grpc.health.Server.ty)),
 (go.field_decl.FieldDecl go!"lg" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)),
-(go.field_decl.FieldDecl go!"stopGRPCServiceOnDefrag" go.bool)]
+(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
+(go.field_decl.FieldDecl go!"reasons" (go.GoType.MapType go.string _root_.Perennial.time.Time.ty)),
+(go.field_decl.FieldDecl go!"now" (go.GoType.FunctionType (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))),
+(go.field_decl.FieldDecl go!"noLeaderVeto" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"vetoLifted" go.bool),
+(go.field_decl.FieldDecl go!"aggregateNotServing" go.bool),
+(go.field_decl.FieldDecl go!"defragDepth" go.int),
+(go.field_decl.FieldDecl go!"stopGRPCServiceOnDefrag" go.bool),
+(go.field_decl.FieldDecl go!"serverHealthCheck" go.bool)]
 
 @[irreducible] noncomputable def healthNotifier.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   healthNotifier.fieldsUnsealed
@@ -7838,11 +8331,29 @@ class healthNotifier.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalConte
   set_hs : ∀ (x : healthNotifier) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"hs") (PairV #x #y) (Val #(({ x with hs' := y } : healthNotifier)))
   get_lg : ∀ (x : healthNotifier), go.IsGoStepPureDetTagged under (StructFieldGet healthNotifier.underlying go!"lg") #x (Val #(x.lg'))
   set_lg : ∀ (x : healthNotifier) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"lg") (PairV #x #y) (Val #(({ x with lg' := y } : healthNotifier)))
+  get_mu : ∀ (x : healthNotifier), go.IsGoStepPureDetTagged under (StructFieldGet healthNotifier.underlying go!"mu") #x (Val #(x.mu'))
+  set_mu : ∀ (x : healthNotifier) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : healthNotifier)))
+  get_reasons : ∀ (x : healthNotifier), go.IsGoStepPureDetTagged under (StructFieldGet healthNotifier.underlying go!"reasons") #x (Val #(x.reasons'))
+  set_reasons : ∀ (x : healthNotifier) (y : GoMap), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"reasons") (PairV #x #y) (Val #(({ x with reasons' := y } : healthNotifier)))
+  get_now : ∀ (x : healthNotifier), go.IsGoStepPureDetTagged under (StructFieldGet healthNotifier.underlying go!"now") #x (Val #(x.now'))
+  set_now : ∀ (x : healthNotifier) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"now") (PairV #x #y) (Val #(({ x with now' := y } : healthNotifier)))
+  get_noLeaderVeto : ∀ (x : healthNotifier), go.IsGoStepPureDetTagged under (StructFieldGet healthNotifier.underlying go!"noLeaderVeto") #x (Val #(x.noLeaderVeto'))
+  set_noLeaderVeto : ∀ (x : healthNotifier) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"noLeaderVeto") (PairV #x #y) (Val #(({ x with noLeaderVeto' := y } : healthNotifier)))
+  get_vetoLifted : ∀ (x : healthNotifier), go.IsGoStepPureDetTagged under (StructFieldGet healthNotifier.underlying go!"vetoLifted") #x (Val #(x.vetoLifted'))
+  set_vetoLifted : ∀ (x : healthNotifier) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"vetoLifted") (PairV #x #y) (Val #(({ x with vetoLifted' := y } : healthNotifier)))
+  get_aggregateNotServing : ∀ (x : healthNotifier), go.IsGoStepPureDetTagged under (StructFieldGet healthNotifier.underlying go!"aggregateNotServing") #x (Val #(x.aggregateNotServing'))
+  set_aggregateNotServing : ∀ (x : healthNotifier) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"aggregateNotServing") (PairV #x #y) (Val #(({ x with aggregateNotServing' := y } : healthNotifier)))
+  get_defragDepth : ∀ (x : healthNotifier), go.IsGoStepPureDetTagged under (StructFieldGet healthNotifier.underlying go!"defragDepth") #x (Val #(x.defragDepth'))
+  set_defragDepth : ∀ (x : healthNotifier) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"defragDepth") (PairV #x #y) (Val #(({ x with defragDepth' := y } : healthNotifier)))
   get_stopGRPCServiceOnDefrag : ∀ (x : healthNotifier), go.IsGoStepPureDetTagged under (StructFieldGet healthNotifier.underlying go!"stopGRPCServiceOnDefrag") #x (Val #(x.stopGRPCServiceOnDefrag'))
   set_stopGRPCServiceOnDefrag : ∀ (x : healthNotifier) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"stopGRPCServiceOnDefrag") (PairV #x #y) (Val #(({ x with stopGRPCServiceOnDefrag' := y } : healthNotifier)))
+  get_serverHealthCheck : ∀ (x : healthNotifier), go.IsGoStepPureDetTagged under (StructFieldGet healthNotifier.underlying go!"serverHealthCheck") #x (Val #(x.serverHealthCheck'))
+  set_serverHealthCheck : ∀ (x : healthNotifier) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet healthNotifier.underlying go!"serverHealthCheck") (PairV #x #y) (Val #(({ x with serverHealthCheck' := y } : healthNotifier)))
   method_set : go.MethodSetIs healthNotifier.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType healthNotifier.ty) [(go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.defragFinished", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.defragStarted", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.startServe", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.stopServe", (some (go.signature.Signature [go.string] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType healthNotifier.ty) [(go!"DefragFinished", (some (go.signature.Signature [] false []))), (go!"DefragStarted", (some (go.signature.Signature [] false []))), (go!"HealthCheckFailed", (some (go.signature.Signature [go.string] false []))), (go!"HealthCheckRecovered", (some (go.signature.Signature [go.string] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.aggregateEligibleLocked", (some (go.signature.Signature [go.string, _root_.Perennial.time.Time.ty] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.aggregateServingLocked", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.currentTime", (some (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.eligibleReasonsLocked", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [(go.GoType.SliceType go.string)]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.initServingStatuses", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.logAggregateFlipLocked", (some (go.signature.Signature [go.string, _root_.Perennial.time.Time.ty] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.startServe", (some (go.signature.Signature [go.string] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.stopServe", (some (go.signature.Signature [go.string] false []))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.syncAggregateLocked", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false [go.bool]))), (go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3rpc.warnOnBlindVeto", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [])))]
+  ptr_initServingStatuses_unfold : MethodUnfold (go.GoType.PointerType healthNotifier.ty) go!"initServingStatuses" healthNotifier.initServingStatuses.impl
   ptr_startServe_unfold : MethodUnfold (go.GoType.PointerType healthNotifier.ty) go!"startServe" healthNotifier.startServe.impl
+  ptr_warnOnBlindVeto_unfold : MethodUnfold (go.GoType.PointerType healthNotifier.ty) go!"warnOnBlindVeto" healthNotifier.warnOnBlindVeto.impl
 
 attribute [instance] healthNotifier.TypeAssumptions.type_repr
   healthNotifier.TypeAssumptions.underlying
@@ -7850,11 +8361,29 @@ attribute [instance] healthNotifier.TypeAssumptions.type_repr
   healthNotifier.TypeAssumptions.set_hs
   healthNotifier.TypeAssumptions.get_lg
   healthNotifier.TypeAssumptions.set_lg
+  healthNotifier.TypeAssumptions.get_mu
+  healthNotifier.TypeAssumptions.set_mu
+  healthNotifier.TypeAssumptions.get_reasons
+  healthNotifier.TypeAssumptions.set_reasons
+  healthNotifier.TypeAssumptions.get_now
+  healthNotifier.TypeAssumptions.set_now
+  healthNotifier.TypeAssumptions.get_noLeaderVeto
+  healthNotifier.TypeAssumptions.set_noLeaderVeto
+  healthNotifier.TypeAssumptions.get_vetoLifted
+  healthNotifier.TypeAssumptions.set_vetoLifted
+  healthNotifier.TypeAssumptions.get_aggregateNotServing
+  healthNotifier.TypeAssumptions.set_aggregateNotServing
+  healthNotifier.TypeAssumptions.get_defragDepth
+  healthNotifier.TypeAssumptions.set_defragDepth
   healthNotifier.TypeAssumptions.get_stopGRPCServiceOnDefrag
   healthNotifier.TypeAssumptions.set_stopGRPCServiceOnDefrag
+  healthNotifier.TypeAssumptions.get_serverHealthCheck
+  healthNotifier.TypeAssumptions.set_serverHealthCheck
   healthNotifier.TypeAssumptions.method_set
   healthNotifier.TypeAssumptions.ptr_method_set
+  healthNotifier.TypeAssumptions.ptr_initServingStatuses_unfold
   healthNotifier.TypeAssumptions.ptr_startServe_unfold
+  healthNotifier.TypeAssumptions.ptr_warnOnBlindVeto_unfold
 
 structure streamsMap [GooseExts] where
   mk ::
@@ -8956,6 +9485,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   codec_instance : codec.TypeAssumptions
   header_instance : header.TypeAssumptions
   notifier_instance : notifier.TypeAssumptions
+  nopNotifier_instance : nopNotifier.TypeAssumptions
   healthNotifier_instance : healthNotifier.TypeAssumptions
   streamsMap_instance : streamsMap.TypeAssumptions
   cancellableContext_instance : cancellableContext.TypeAssumptions
@@ -8983,7 +9513,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Server_unfold : FuncUnfold Server [] Server.impl
   getServerMetrics_unfold : FuncUnfold getServerMetrics [] getServerMetrics.impl
   newHeader_unfold : FuncUnfold newHeader [] newHeader.impl
+  noLeaderVetoWindow_unfold : FuncUnfold noLeaderVetoWindow [] noLeaderVetoWindow.impl
   newHealthNotifier_unfold : FuncUnfold newHealthNotifier [] newHealthNotifier.impl
+  isRPCSupportedForLearnerStream_unfold : FuncUnfold isRPCSupportedForLearnerStream [] isRPCSupportedForLearnerStream.impl
   newUnaryInterceptor_unfold : FuncUnfold newUnaryInterceptor [] newUnaryInterceptor.impl
   newLogUnaryInterceptor_unfold : FuncUnfold newLogUnaryInterceptor [] newLogUnaryInterceptor.impl
   newStreamInterceptor_unfold : FuncUnfold newStreamInterceptor [] newStreamInterceptor.impl
@@ -9028,12 +9560,14 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_otelgrpc_Assumption : _root_.Perennial.go_opentelemetry_io.contrib.instrumentation.google_golang_org.grpc.otelgrpc.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
   import_grpc_Assumption : _root_.Perennial.google_golang_org.grpc.Assumptions
-  import_health_Assumption : _root_.Perennial.google_golang_org.grpc.health.Assumptions
+  import_grpc_health_Assumption : _root_.Perennial.google_golang_org.grpc.health.Assumptions
   import_grpc_health_v1_Assumption : _root_.Perennial.google_golang_org.grpc.health.grpc_health_v1.Assumptions
   import_credentials_Assumption : _root_.Perennial.go_etcd_io.etcd.client.v3.credentials.Assumptions
   import_apply_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.apply.Assumptions
-  import_features_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.features.Assumptions
+  import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_etcdserver_health_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.health.Assumptions
+  import_features_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.features.Assumptions
   import_utf8_Assumption : _root_.Perennial.unicode.utf8.Assumptions
   import_metadata_Assumption : _root_.Perennial.google_golang_org.grpc.metadata.Assumptions
   import_proto_Assumption : _root_.Perennial.google_golang_org.protobuf.proto.Assumptions
@@ -9055,7 +9589,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_backend_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.Assumptions
   import_mvcc_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions
   import_membership_Assumption : _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions
-  import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_rand_Assumption : _root_.Perennial.math.rand.Assumptions
   import_attribute_Assumption : _root_.Perennial.go_opentelemetry_io.otel.«attribute».Assumptions
   import_trace_Assumption : _root_.Perennial.go_opentelemetry_io.otel.trace.Assumptions
@@ -9070,6 +9603,7 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.codec_instance
   Assumptions.header_instance
   Assumptions.notifier_instance
+  Assumptions.nopNotifier_instance
   Assumptions.healthNotifier_instance
   Assumptions.streamsMap_instance
   Assumptions.cancellableContext_instance
@@ -9097,7 +9631,9 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.Server_unfold
   Assumptions.getServerMetrics_unfold
   Assumptions.newHeader_unfold
+  Assumptions.noLeaderVetoWindow_unfold
   Assumptions.newHealthNotifier_unfold
+  Assumptions.isRPCSupportedForLearnerStream_unfold
   Assumptions.newUnaryInterceptor_unfold
   Assumptions.newLogUnaryInterceptor_unfold
   Assumptions.newStreamInterceptor_unfold
@@ -9142,12 +9678,14 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.import_otelgrpc_Assumption
   Assumptions.import_zap_Assumption
   Assumptions.import_grpc_Assumption
-  Assumptions.import_health_Assumption
+  Assumptions.import_grpc_health_Assumption
   Assumptions.import_grpc_health_v1_Assumption
   Assumptions.import_credentials_Assumption
   Assumptions.import_apply_Assumption
-  Assumptions.import_features_Assumption
+  Assumptions.import_strings_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_etcdserver_health_Assumption
+  Assumptions.import_features_Assumption
   Assumptions.import_utf8_Assumption
   Assumptions.import_metadata_Assumption
   Assumptions.import_proto_Assumption
@@ -9169,7 +9707,6 @@ attribute [instance] Assumptions.AuthServer_instance
   Assumptions.import_backend_Assumption
   Assumptions.import_mvcc_Assumption
   Assumptions.import_membership_Assumption
-  Assumptions.import_strings_Assumption
   Assumptions.import_rand_Assumption
   Assumptions.import_attribute_Assumption
   Assumptions.import_trace_Assumption

@@ -33,6 +33,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewAuthServer
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RegisterAuthServer
 public import Spec.google_golang_org.grpc.health.NewServer
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newHealthNotifier
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AddHealthNotifier
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__GetHealthNotifier
 public import Spec.google_golang_org.grpc.health.grpc_health_v1.RegisterHealthServer
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NewMaintenanceServer
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RegisterMaintenanceServer
@@ -140,6 +142,8 @@ theorem v3rpc.Server.wp_proof
     (hRegA : etcdserverpb.RegisterAuthServer.spec (GF := GF) (hG := hG))
     (hHealth : health.NewServer.spec (GF := GF) (hG := hG))
     (hNotif : v3rpc.newHealthNotifier.spec (GF := GF) (hG := hG))
+    (hAdd : EtcdServer.AddHealthNotifier.spec (GF := GF) (hG := hG))
+    (hGet : EtcdServer.GetHealthNotifier.spec (GF := GF) (hG := hG))
     (hRegH : grpc_health_v1.RegisterHealthServer.spec (GF := GF) (hG := hG))
     (hNewM : v3rpc.NewMaintenanceServer.spec (GF := GF) (hG := hG))
     (hRegM : etcdserverpb.RegisterMaintenanceServer.spec (GF := GF) (hG := hG))
@@ -151,7 +155,7 @@ theorem v3rpc.Server.wp_proof
   iunfold v3rpc.grpcCfgOk at Hc
   icases Hc with ⟨#HKV, #Hws, #Hkv, #Hids, #Hlg0, #Hlg0n, #Hlg, #Hlgn, #Hqb, #Hmid, #Hn, %Hmx, #Hwd,
     #Hlead, #Hcl, #Hrc, #Hlk, #Hch, #Hstop, #Htm, #Het, #Hm, #Hfg, #Hgate, #Hmt, #Htr, #Htsl,
-    #Htos, #Hmcs, #Hmvcc⟩
+    #Htos, #Hmcs, #Hmvcc, ⟨%hct, #Hhct⟩, #Hhreg⟩
   ihave #Hlg0o := zapLoggerOk_orNil _ $$ Hlg0n
   -- the six `ServiceDesc`s: `v3rpc`'s package fact (item 8)
   ihave #Hdescs : (v3rpc.svcDescsOk : IProp GF) $$ []
@@ -417,60 +421,75 @@ theorem v3rpc.Server.wp_proof
   · iPkgInit
   wp_apply hHealth as %hs ⟨%Hhs, #Hhsrv⟩
   (try wp_auto)
-  wp_apply (hNotif hs s C.lg C.fg) $$ [Hlr] as %hn Hlr
+  wp_apply (hNotif hs s C.lg C.fg C.et C.tm hct) $$ [Hlr] as %hn ⟨%Hhn, Hlr⟩
   · iframe; iframe #; ipureintro; exact Hhs
+  obtain ⟨phn, rfl⟩ := Hhn
+  (try wp_auto)
+  -- (pr-nocrash etcd#22675) `s.AddHealthNotifier(listenerNotifier)`, over the registry's invariant
+  wp_apply (hAdd s _) $$ []
+  · iframe #; ipureintro; right; exact ⟨_, _, rfl⟩
   (try wp_auto)
   wp_apply (hRegH gs hs) $$ [Hgs] as ⟨%rs, %srs, Hgs, %Hrs1, %Hrs2⟩
   · iframe; iframe #; ipureintro; decide
   (try wp_auto)
-  wp_apply (hNewM s C.A C.lg0 C.wsl hn C.E.γ) as %mv %Hmv
+  -- `serverNotifier := s.GetHealthNotifier()`, the listener's notifier if nil
+  wp_apply (hGet s) $$ [] as %sn %Hsn
   · iframe #
-  obtain ⟨pmt, rfl⟩ := Hmv
   (try wp_auto)
-  wp_apply (hRegM gs _ _ _ _ _ _ _ _ mmds msds) $$ [Hgs] as Hgs
-  · iframe; iframe #
+  rcases Hsn with rfl | ⟨psn, rfl⟩
+  all_goals (try wp_auto)
+  all_goals (try wp_if_destruct)
+  all_goals (try wp_auto)
+  all_goals
+    wp_apply (hNewM s C.A C.lg0 C.wsl _ C.E.γ) as %mv %Hmv
+    · iframe #
+    obtain ⟨pmt, rfl⟩ := Hmv
+    (try wp_auto)
+    wp_apply (hRegM gs _ _ _ _ _ _ _ _ mmds msds) $$ [Hgs] as Hgs
+    · iframe; iframe #
+      ipureintro
+      refine ⟨by decide, ⟨etcdserverpb.MaintenanceServer.ty, ⟨_, _⟩, rfl, rfl, ?_⟩,
+        v3rpc.maintDesc_nodup mmds msds ⟨HmD.1, HmD.2.1⟩, ⟨_, rfl, v3rpc.ServerMethodSets.maint_te⟩,
+        HmD.2.2⟩
+      exact v3rpc.ServerMethodSets.maint_impl
+    (try wp_auto)
+    wp_apply (hInit pm gs) $$ [Hgs] as Hgs
+    · iframe; iframe #
+    (try wp_auto)
+    -- (2026-11-24) the chain is etcd's, by identity (what the members' axiom reads)
+    ihave #Hics := v3rpc.etcdUnaryIcs_intro s il im iu Himid $$ [Hilid Hiuid]
+    · iframe #
+    iapply HΦ
+    iexists q, p, pw, pa, ql, lp, pc, pmt, il, im, iu, ims, is, _, _, _, cid, mid', lcid, lmid,
+      ⟨s, C.E, C.wsl, C.tag, cidw, midw, lgw, C.m + W64 (512 * 1024)⟩
+    iframe Hgs
+    isplitr
+    · ipureintro
+      refine ⟨rs, srs, ?_, ?_, Hrs1, ?_⟩
+      · rw [v3rpc.descRegs_funcs _ kmds v3rpc.kvDescFuncs _ HkvD.1,
+          v3rpc.descRegs_funcs _ lmds v3rpc.leaseDescFuncs _ HlD.1,
+          v3rpc.descRegs_funcs _ cmds v3rpc.clusterDescFuncs _ HcD.1,
+          v3rpc.descRegs_funcs _ amds v3rpc.authDescFuncs _ HaD.1,
+          v3rpc.descRegs_funcs _ mmds v3rpc.maintDescFuncs _ HmD.1]
+        simp only [descRegs, List.map_nil, List.nil_append, List.append_nil, List.append_assoc]
+        rfl
+      · rw [v3rpc.descSRegs_funcs _ ksds [(go!"RangeStream", functions etcdserverpb._KV_RangeStream_Handler [])] _ HkvD.2.1,
+          v3rpc.descSRegs_funcs _ wsds [(go!"Watch", functions etcdserverpb._Watch_Watch_Handler [])] _ HwD.1,
+          v3rpc.descSRegs_funcs _ lsds [(go!"LeaseKeepAlive", functions etcdserverpb._Lease_LeaseKeepAlive_Handler [])] _ HlD.2.1,
+          v3rpc.descSRegs_funcs _ msds [(go!"Snapshot", functions etcdserverpb._Maintenance_Snapshot_Handler [])] _ HmD.2.1,
+          show csds = [] from HcD.2]
+        simp only [HaD.2, List.map_eq_nil_iff.mp HaD.2, descSRegs, List.map_nil, List.map_cons,
+          List.nil_append, List.append_nil, List.append_assoc]
+        rfl
+      · exact v3rpc.server_nodup kmds lmds cmds amds mmds ksds wsds lsds csds asds msds _ _ _ _ _ _
+          rs srs (v3rpc.kvDesc_nodup kmds ksds ⟨HkvD.1, HkvD.2.1⟩) (v3rpc.watchDesc_nodup wsds HwD.1)
+          (v3rpc.leaseDesc_nodup lmds lsds ⟨HlD.1, HlD.2.1⟩) (v3rpc.clusterDesc_nodup cmds csds HcD)
+          (v3rpc.authDesc_nodup amds asds HaD) (v3rpc.maintDesc_nodup mmds msds ⟨HmD.1, HmD.2.1⟩) Hrs2 Hrs1
+    iframe
+    iframe #
     ipureintro
-    refine ⟨by decide, ⟨etcdserverpb.MaintenanceServer.ty, ⟨_, _⟩, rfl, rfl, ?_⟩,
-      v3rpc.maintDesc_nodup mmds msds ⟨HmD.1, HmD.2.1⟩, ⟨_, rfl, v3rpc.ServerMethodSets.maint_te⟩,
-      HmD.2.2⟩
-    exact v3rpc.ServerMethodSets.maint_impl
-  (try wp_auto)
-  wp_apply (hInit pm gs) $$ [Hgs] as Hgs
-  · iframe; iframe #
-  (try wp_auto)
-  -- (2026-11-24) the chain is etcd's, by identity (what the members' axiom reads)
-  ihave #Hics := v3rpc.etcdUnaryIcs_intro s il im iu Himid $$ [Hilid Hiuid]
-  · iframe #
-  iapply HΦ
-  iexists q, p, pw, pa, ql, lp, pc, pmt, il, im, iu, ims, is, _, _, _, cid, mid', lcid, lmid,
-    ⟨s, C.E, C.wsl, C.tag, cidw, midw, lgw, C.m + W64 (512 * 1024)⟩
-  iframe Hgs
-  isplitr
-  · ipureintro
-    refine ⟨rs, srs, ?_, ?_, Hrs1, ?_⟩
-    · rw [v3rpc.descRegs_funcs _ kmds v3rpc.kvDescFuncs _ HkvD.1,
-        v3rpc.descRegs_funcs _ lmds v3rpc.leaseDescFuncs _ HlD.1,
-        v3rpc.descRegs_funcs _ cmds v3rpc.clusterDescFuncs _ HcD.1,
-        v3rpc.descRegs_funcs _ amds v3rpc.authDescFuncs _ HaD.1,
-        v3rpc.descRegs_funcs _ mmds v3rpc.maintDescFuncs _ HmD.1]
-      simp only [descRegs, List.map_nil, List.nil_append, List.append_nil, List.append_assoc]
-      rfl
-    · rw [v3rpc.descSRegs_funcs _ ksds [(go!"RangeStream", functions etcdserverpb._KV_RangeStream_Handler [])] _ HkvD.2.1,
-        v3rpc.descSRegs_funcs _ wsds [(go!"Watch", functions etcdserverpb._Watch_Watch_Handler [])] _ HwD.1,
-        v3rpc.descSRegs_funcs _ lsds [(go!"LeaseKeepAlive", functions etcdserverpb._Lease_LeaseKeepAlive_Handler [])] _ HlD.2.1,
-        v3rpc.descSRegs_funcs _ msds [(go!"Snapshot", functions etcdserverpb._Maintenance_Snapshot_Handler [])] _ HmD.2.1,
-        show csds = [] from HcD.2]
-      simp only [HaD.2, List.map_eq_nil_iff.mp HaD.2, descSRegs, List.map_nil, List.map_cons,
-        List.nil_append, List.append_nil, List.append_assoc]
-      rfl
-    · exact v3rpc.server_nodup kmds lmds cmds amds mmds ksds wsds lsds csds asds msds _ _ _ _ _ _
-        rs srs (v3rpc.kvDesc_nodup kmds ksds ⟨HkvD.1, HkvD.2.1⟩) (v3rpc.watchDesc_nodup wsds HwD.1)
-        (v3rpc.leaseDesc_nodup lmds lsds ⟨HlD.1, HlD.2.1⟩) (v3rpc.clusterDesc_nodup cmds csds HcD)
-        (v3rpc.authDesc_nodup amds asds HaD) (v3rpc.maintDesc_nodup mmds msds ⟨HmD.1, HmD.2.1⟩) Hrs2 Hrs1
-  iframe
-  iframe #
-  ipureintro
-  exact ⟨rfl, rfl, rfl, rfl⟩
+    exact ⟨rfl, rfl, rfl, rfl⟩
+
 
 end proof
 

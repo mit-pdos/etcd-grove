@@ -462,6 +462,22 @@ abbreviations, so `icases` sees through them: a proof destructs `srvInit` as `�
 abbrev srvInit : IProp GF :=
   iprop(srvRaftInit ∗ srvReqInit ∗ srvApplyLoopInit)
 
+end go_etcd_io.etcd.server.v3.etcdserver
+
+/- (pr-nocrash etcd#22675) The health checker's package (`server/etcdserver/health`, which the server
+imports): fact `True` (no verified code reads its variables; its initializer registers its metrics,
+`Init.lean`). -/
+namespace go_etcd_io.etcd.server.v3.etcdserver.health
+
+instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.health :=
+  define_is_pkg_init iprop(True)
+instance get_isPkgInit_wf_inst [EtcdGrove.prometheus.PromRegGS GF] : GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.health :=
+  build_get_is_pkg_init_wf
+
+end go_etcd_io.etcd.server.v3.etcdserver.health
+
+namespace go_etcd_io.etcd.server.v3.etcdserver
+
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver :=
   define_is_pkg_init srvInit
 instance get_isPkgInit_wf_inst [EtcdGrove.prometheus.PromRegGS GF] : GetIsPkgInitWf (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver :=

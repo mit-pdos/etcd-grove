@@ -1,0 +1,33 @@
+{
+  "pr": 22675,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22675",
+  "fork_branch": "pr-22675-nocrash-goose-lean",
+  "start_utc": "2026-11-27T23:26:21Z",
+  "end_utc": "2026-11-28T00:47:51Z",
+  "vm_builds": 9,
+  "vm_build_seconds": 3633,
+  "lean_files_changed": 132,
+  "lean_lines_added": 2080,
+  "lean_lines_removed": 729,
+  "hand_written_lean": {"files": 44, "added": 1088, "removed": 188},
+  "generated_translation_lines": {"files": 14, "added": 2826, "removed": 229},
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "etcd_dist.NewServer_dist.wp_proof: still true (post now also carries the HealthCheckTimeout field and the healthNotifiers registry invariant, which NewServer's in-process proof establishes of the PR's code)",
+    "etcd_dist.Serve_dist.wp_proof: still true (v3rpc.Server's new registry calls and health-notifier construction re-proved in process; client contracts unaffected)",
+    "Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk: still true (etcdserver's own init unchanged; health's metric names distinct)"
+  ],
+  "functions_reproved": ["EtcdServer.Start", "EtcdServer.AddHealthNotifier (new)", "EtcdServer.GetHealthNotifier (new)", "NewServer", "NewServerR", "v3rpc.Server", "v3rpc.newHealthNotifier", "v3rpc.healthNotifier.initServingStatuses (new, replaces startServe)", "v3rpc.isRPCSupportedForLearnerStream (new)", "v3rpc.newStreamInterceptor", "v3rpc.isRPCSupportedForLearner", "features.NewDefaultServerFeatureGate", "prometheus.MustRegister (list spec)", "prometheus.Registry.MustRegister (list spec)", "package initializers: health (new), v3rpc, features, etcdserver"],
+  "spec_changes": [
+    "features.NewDefaultServerFeatureGate.spec and etcd_dist.server.serverConfig.spec: post adds featureIs ServerHealthCheck false",
+    "srvMonitorsOff: adds featureIs ServerHealthCheck false (Start skips the health goroutine)",
+    "srvServeCfg and v3rpc.grpcCfgOk: add the HealthCheckTimeout field and srvHealthReg",
+    "v3rpc.newHealthNotifier.spec: takes election-timeout and health-timeout fields, returns a *healthNotifier",
+    "v3rpc.healthNotifier.startServe.spec replaced by initServingStatuses.spec",
+    "v3rpcInit: adds healthVars; serverFeatures/serverFeatureSpecs add ServerHealthCheck",
+    "new: EtcdServer.AddHealthNotifier/GetHealthNotifier specs, v3rpc.isRPCSupportedForLearnerStream spec, prometheus MustRegister list specs"
+  ]
+}

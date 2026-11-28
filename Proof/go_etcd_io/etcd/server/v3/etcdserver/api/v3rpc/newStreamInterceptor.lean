@@ -5,6 +5,7 @@ counterpart).
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newStreamInterceptor
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.isRPCSupportedForLearnerStream
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.monitorLeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.IsCapabilityEnabled
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
@@ -174,7 +175,8 @@ theorem v3rpc.newStreamInterceptor.wp_proof
     (wp_Leader : EtcdServer.Leader.spec (GF := GF) (hG := hG))
     (wp_newCC : v3rpc.newCancellableContext.spec (GF := GF) (hG := hG))
     (wp_Cancel : v3rpc.cancellableContext.Cancel.spec (GF := GF) (hG := hG))
-    (wp_Err : v3rpc.cancellableContext.Err.spec (GF := GF) (hG := hG)) :
+    (wp_Err : v3rpc.cancellableContext.Err.spec (GF := GF) (hG := hG))
+    (wp_LS : v3rpc.isRPCSupportedForLearnerStream.spec (GF := GF) (hG := hG)) :
     v3rpc.newStreamInterceptor.spec (GF := GF) (hG := hG) := by
   intro s c ch mid tm et
   wp_start as ⟨#Hmid, #Hlead, #Hcl, #Hrc', #Hkept, Hgr, Hlg, #Hst, #Hstc, #Htm, #Het, %Htb⟩
@@ -246,12 +248,20 @@ theorem v3rpc.newStreamInterceptor.wp_proof
     · wp_auto
       ileft; iframe; ipureintro; rfl
     wp_auto
-    wp_if_destruct
-    · ileft; iframe
-    · iright
+    -- (pr-nocrash etcd#22675) `!isRPCSupportedForLearnerStream(info.FullMethod)`
+    wp_apply (wp_LS _) as %b3 -
+    cases b3
+    · (try simp only [Bool.not_false])
+      (try wp_auto)
+      iright
       iexists (GoInterface.ok eNL)
       iframe «$res0»
+      isplitr
+      · ipureintro; rfl
       error_return eNL with SeNL
+    · (try simp only [Bool.not_true])
+      (try wp_auto)
+      ileft; iframe; (try (ipureintro; rfl))
   rename_i v
   iintro (⟨%Hv, «$res0», HL0, Hk⟩ | ⟨%e, %Hv, «$res0», HΨ⟩)
   rotate_left

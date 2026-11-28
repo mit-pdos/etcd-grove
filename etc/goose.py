@@ -586,6 +586,9 @@ PROJECTS = [
             # (featuregate-3) names only, but for its initializers and `init` (Code/flag.toml)
             "flag",
             "go.etcd.io/etcd/server/v3/etcdserver/api/v3discovery",
+            # (pr-nocrash etcd#22675) types only: the health checker `Start` names under the
+            # `ServerHealthCheck` feature (off: the branch is never taken)
+            "go.etcd.io/etcd/server/v3/etcdserver/health",
             # (go.etcd.io/bbolt, etcd's go.mod: v1.5.0, is the bbolt project's translation, from
             # the fork: not translated here)
             "go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc",

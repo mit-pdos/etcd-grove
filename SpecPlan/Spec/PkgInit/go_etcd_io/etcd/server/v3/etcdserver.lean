@@ -58,6 +58,7 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v2s
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3alarm
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.apply
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.health
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.read
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.features
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.lease

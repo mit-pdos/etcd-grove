@@ -25,6 +25,16 @@ translate = ["!*",
   "header", "newHeader", "header.fill", "header.fillWithoutRevision",
   # util.go
   "togRPCError", "isRPCSupportedForLearner",
+  # (pr-nocrash etcd#22675) health.go's package variables (a slice and a map literal of constant
+  # strings, `nopNotifier{}`), whose initializers run at the package's initialization
+  "healthCheckServiceNames", "clusterWideReasons", "NopNotifier", "nopNotifier",
+  "nopNotifier.DefragStarted", "nopNotifier.DefragFinished", "nopNotifier.HealthCheckFailed",
+  "nopNotifier.HealthCheckRecovered", "notifier", "healthNotifier",
+  # newHealthNotifier's callees
+  "noLeaderVetoWindow", "healthNotifier.initServingStatuses", "healthServicePrefix", "healthNotifier.warnOnBlindVeto",
+  "isRPCSupportedForLearnerStream", "healthWatchMethod", "healthPrefix", "reasonNoLeader",
+  "reasonApplyLag", "reasonLinearRead", "defragReason",
+  "defaultNoLeaderVetoWindow", "noLeaderVetoFactor",
   # (grpcerrmap, 2026-11-25) the error map toGRPCErrorMap (a map literal over sixty error variables
   # of seven packages), until then the trust-boundary axiom `toGRPCErrorMap_init`
   "toGRPCErrorMap",
@@ -120,7 +130,9 @@ imports = ["!*", "context", "errors", "strings", "time", "unicode/utf8", "go.ube
   # member.go (auth-mediation M2)
   "go.etcd.io/etcd/server/v3/etcdserver/api/membership",
   # (grpcerrmap, 2026-11-26) util.go's error map: the server's errors
-  "go.etcd.io/etcd/server/v3/etcdserver/errors"]
+  "go.etcd.io/etcd/server/v3/etcdserver/errors",
+  # (pr-nocrash etcd#22675) the health checker's check names (`healthCheckServiceNames`)
+  "go.etcd.io/etcd/server/v3/etcdserver/health"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

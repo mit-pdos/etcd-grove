@@ -1718,6 +1718,18 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   ipersist compactor
   ipersist MaxRequestBytesS
   ipersist ClientCertAuthEnabledS
+  -- (pr-nocrash etcd#22675) the health notifiers' registry's invariant, from the field's zero value
+  -- (a nil pointer)
+  ihave Hhn0 : typedPointsto (GF := GF) (srvHealthRegAddr s)
+      ({ «_#0'» := zero_val _, «_#1'» := zero_val _, v' := null } : sync.atomic.Pointer GoSlice)
+      (DFrac.own 1) $$ [healthNotifiers]
+  · rw [show ({ «_#0'» := zero_val _, «_#1'» := zero_val _, v' := null } : sync.atomic.Pointer GoSlice) =
+      zero_val _ from rfl]
+    iexact healthNotifiers
+  imod inv_alloc srvHealthRegN ⊤ (srvHealthRegBody (GF := GF) s) $$ [Hhn0] with #HhnI
+  · inext; unfold srvHealthRegBody; iexists null; iframe Hhn0; ileft; ipureintro; rfl
+  ihave #HhnR : srvHealthReg (GF := GF) s $$ []
+  · unfold srvHealthReg; iexact HhnI
   -- (D22 S-h) `s.inflightSnapshots`'s invariant, from the field's zero value
   ihave Hinfl0 : sync.atomic.ownInt64 (GF := GF) (srvInflightAddr s) (DFrac.own 1) (W64 0)
     $$ [inflightSnapshots]
@@ -1804,6 +1816,12 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   ipersist BootstrapDefragThresholdMegabytesS
   ipersist MaxLearnersS
   ipersist LocalAddressS
+  -- (pr-nocrash etcd#22675) the health check's configuration fields
+  ipersist HealthCheckIntervalS
+  ipersist HealthCheckTimeoutS
+  ipersist HealthCheckApplyLagThresholdS
+  ipersist HealthCheckFailureThresholdS
+  ipersist HealthCheckSuccessThresholdS
   ihave #HcfgRb : iprop(□ (∀ (sc scu : w64),
       srvCfgFieldAddr s go!"SnapshotCount" ↦□ sc -∗
       srvCfgFieldAddr s go!"SnapshotCatchUpEntries" ↦□ scu -∗
@@ -1903,7 +1921,7 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
       · iexists ws
         iframe kv HisKV
         ipureintro; rfl
-      · iframe MaxConcurrentStreamsS TracerOptionsS EnableDistributedTracingS MetricsS WarningUnaryRequestDurationS MaxTxnOpsS LoggerS QuotaBackendBytesS WatchProgressNotifyIntervalS
+      · iframe MaxConcurrentStreamsS TracerOptionsS EnableDistributedTracingS MetricsS WarningUnaryRequestDurationS MaxTxnOpsS LoggerS QuotaBackendBytesS WatchProgressNotifyIntervalS HealthCheckTimeoutS HhnR
         try (ipureintro; exact Hmto)
     iframe Hbmr2 HlgS1 HlgS2
   -- (per-type stage B2, r5 §3.2) the gRPC run pool's raw stock: `srvRevokePoolN` store tokens, each

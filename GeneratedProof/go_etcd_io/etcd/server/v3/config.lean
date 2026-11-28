@@ -98,6 +98,11 @@ noncomputable instance ServerConfig_typed_pointsto :
     "LocalAddress" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"LocalAddress" l) v.LocalAddress' dq ∗
     "ServerFeatureGate" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"ServerFeatureGate" l) v.ServerFeatureGate' dq ∗
     "Metrics" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Metrics" l) v.Metrics' dq ∗
+    "HealthCheckInterval" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckInterval" l) v.HealthCheckInterval' dq ∗
+    "HealthCheckTimeout" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckTimeout" l) v.HealthCheckTimeout' dq ∗
+    "HealthCheckApplyLagThreshold" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckApplyLagThreshold" l) v.HealthCheckApplyLagThreshold' dq ∗
+    "HealthCheckFailureThreshold" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckFailureThreshold" l) v.HealthCheckFailureThreshold' dq ∗
+    "HealthCheckSuccessThreshold" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckSuccessThreshold" l) v.HealthCheckSuccessThreshold' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -1016,6 +1021,86 @@ noncomputable instance ServerConfig_access_store_Metrics (l : Loc) (v : go_etcd_
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Metrics" l) v.Metrics' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"Metrics" l) Metrics' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Metrics' := Metrics' } : go_etcd_io.etcd.server.v3.config.ServerConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_load_HealthCheckInterval (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckInterval" l) v.HealthCheckInterval' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckInterval" l) v.HealthCheckInterval' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_store_HealthCheckInterval (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (HealthCheckInterval' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckInterval" l) v.HealthCheckInterval' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckInterval" l) HealthCheckInterval' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with HealthCheckInterval' := HealthCheckInterval' } : go_etcd_io.etcd.server.v3.config.ServerConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_load_HealthCheckTimeout (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckTimeout" l) v.HealthCheckTimeout' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckTimeout" l) v.HealthCheckTimeout' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_store_HealthCheckTimeout (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (HealthCheckTimeout' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckTimeout" l) v.HealthCheckTimeout' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckTimeout" l) HealthCheckTimeout' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with HealthCheckTimeout' := HealthCheckTimeout' } : go_etcd_io.etcd.server.v3.config.ServerConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_load_HealthCheckApplyLagThreshold (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckApplyLagThreshold" l) v.HealthCheckApplyLagThreshold' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckApplyLagThreshold" l) v.HealthCheckApplyLagThreshold' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_store_HealthCheckApplyLagThreshold (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (HealthCheckApplyLagThreshold' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckApplyLagThreshold" l) v.HealthCheckApplyLagThreshold' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckApplyLagThreshold" l) HealthCheckApplyLagThreshold' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with HealthCheckApplyLagThreshold' := HealthCheckApplyLagThreshold' } : go_etcd_io.etcd.server.v3.config.ServerConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_load_HealthCheckFailureThreshold (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckFailureThreshold" l) v.HealthCheckFailureThreshold' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckFailureThreshold" l) v.HealthCheckFailureThreshold' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_store_HealthCheckFailureThreshold (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (HealthCheckFailureThreshold' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckFailureThreshold" l) v.HealthCheckFailureThreshold' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckFailureThreshold" l) HealthCheckFailureThreshold' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with HealthCheckFailureThreshold' := HealthCheckFailureThreshold' } : go_etcd_io.etcd.server.v3.config.ServerConfig) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_load_HealthCheckSuccessThreshold (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckSuccessThreshold" l) v.HealthCheckSuccessThreshold' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckSuccessThreshold" l) v.HealthCheckSuccessThreshold' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ServerConfig_access_store_HealthCheckSuccessThreshold (l : Loc) (v : go_etcd_io.etcd.server.v3.config.ServerConfig) (HealthCheckSuccessThreshold' : w64) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckSuccessThreshold" l) v.HealthCheckSuccessThreshold' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"HealthCheckSuccessThreshold" l) HealthCheckSuccessThreshold' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with HealthCheckSuccessThreshold' := HealthCheckSuccessThreshold' } : go_etcd_io.etcd.server.v3.config.ServerConfig) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
