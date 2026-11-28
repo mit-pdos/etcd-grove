@@ -190,7 +190,7 @@ def authBucketsAre (st : auth.AuthState) (D : AuthData) : Prop :=
     ur.name = n ∧ st.users.lookup n = some ur.roles ∧ ur.roles.Pairwise go.GoStringLt) ∧
   (∀ n, (D.roles.lookup n).isSome ↔ (st.roles.lookup n).isSome) ∧
   (∀ n v, D.roles.lookup n = some v → ∃ rr : auth.RoleRec, v = auth.roleEncode rr ∧
-    rr.name = n ∧ ∃ ps, st.roles.lookup n = some ps ∧ rr.toRole.Perm ps)
+    rr.name = n ∧ ∃ ps, st.roles.lookup n = some ps ∧ rr.toRole.Perm ps ∧ rr.wf)
 
 /-- **The users bucket `m` holds the state `st`'s users with the records `dU`** (F-enc): a name
 is in `m` iff a user of `st`; its value is `dU n`'s encoding, a record of that name whose roles are
@@ -201,14 +201,14 @@ def usersAt (st : auth.AuthState) (m : backend.BktData) (dU : GoString → auth.
     st.users.lookup n = some (dU n).roles ∧ (dU n).roles.Pairwise go.GoStringLt
 
 /-- **The roles bucket `m` holds the state `st`'s roles with the records `dR`** (F-enc): a name is in `m`
-iff a role of `st`; its value is `dR n`'s encoding, a record of that name whose permissions are the state's up to
+iff a role of `st`; its value is `dR n`'s encoding, a record as etcd keeps it (`auth.RoleRec.wf`, etcd-io/etcd#21845) of that name whose permissions are the state's up to
 order (auth-schema-srv A6 (c), 2026-11-18, form decided by the agent: `UnsafePutRole` puts a record whose
 permissions are a permutation of the state's, `rr.toRole.Perm ps`, and what a read promises is up to order,
 `auth.roleOut`; until then exactly the state's). -/
 def rolesAt (st : auth.AuthState) (m : backend.BktData) (dR : GoString → auth.RoleRec) : Prop :=
   (∀ n, (m.lookup n).isSome ↔ (st.roles.lookup n).isSome) ∧
   ∀ n v, m.lookup n = some v → v = auth.roleEncode (dR n) ∧ (dR n).name = n ∧
-    ∃ ps, st.roles.lookup n = some ps ∧ (dR n).toRole.Perm ps
+    ∃ ps, st.roles.lookup n = some ps ∧ (dR n).toRole.Perm ps ∧ (dR n).wf
 
 theorem usersAt_dec {st : auth.AuthState} {m : backend.BktData} {dU : GoString → auth.UserRec}
     (h : usersAt st m dU) : usersDec m dU := fun n v hl => (h.2 n v hl).1
@@ -234,7 +234,7 @@ theorem authBucketsAre_rolesAt {st : auth.AuthState} {D : AuthData} (h : authBuc
     ∃ dR, rolesAt st D.roles dR := by
   obtain ⟨-, -, -, -, -, hu1, hu2⟩ := h
   have H : ∀ n, ∃ x : auth.RoleRec, ∀ v, D.roles.lookup n = some v →
-      v = auth.roleEncode x ∧ x.name = n ∧ ∃ ps, st.roles.lookup n = some ps ∧ x.toRole.Perm ps := by
+      v = auth.roleEncode x ∧ x.name = n ∧ ∃ ps, st.roles.lookup n = some ps ∧ x.toRole.Perm ps ∧ x.wf := by
     intro n
     cases hl : D.roles.lookup n with
     | none => exact ⟨default, fun v hv => by cases hv⟩

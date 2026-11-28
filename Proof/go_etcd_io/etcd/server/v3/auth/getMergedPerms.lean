@@ -159,7 +159,7 @@ theorem auth.getMergedPerms.wp_proof
             icases Hrole with ⟨%rr, %Hrr, Hr⟩
             iunfold ownRole at Hr
             icases Hr with ⟨%ms', %nm', %kp, %pps, %sc', Hr, -, #Hkp, %Hplen, #Hperms⟩
-            obtain ⟨-, Hrrps⟩ := Hrr
+            obtain ⟨-, Hrrps, -⟩ := Hrr
             ihave %Hkl := ownSlice_len _ _ _ $$ Hkp
             -- the outer counter, renamed before the inner loop's shadows it
             obtain ⟨io, hio⟩ : ∃ io, io = i_ptr := ⟨_, rfl⟩

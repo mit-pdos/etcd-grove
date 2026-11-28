@@ -226,10 +226,13 @@ open Classical in
 /-- `RoleGrantPermission(role, w)` for the wire permission `w` (`Buckets.lean`): no permission
 given (`ErrPermissionNotGiven`, `w = none`); an invalid range (`ErrInvalidAuthMgmt`,
 `isValidPermissionRange`); no such role (`ErrRoleNotFound`); else the role's permissions on `w`'s
-range replaced by `w` (`grantPerms`). The fork's code (`acafa0317`, the auth plan's E3z,
-2026-10-27; `issues/etcd-auth-grant-permission-same-key.md`) drops every permission on the range,
-appends `w` and sorts the record by key (`sort.Sort`, unstable): the record's order is not the
-model's, which a role's record matches up to order (`roleOut`). A function of the state: until
+range replaced by `w` (`grantPerms`). The code (etcd-io/etcd#21845, `notes/pr-nocrash/etcd-21845.md`;
+the same bug as `issues/etcd-auth-grant-permission-same-key.md`, which the fork's `acafa0317`, E3z,
+fixed by dropping every permission on the range) finds `w`'s key's run by `sort.Search`, sets the type
+of the permission on `w`'s range in place, or appends `w` and sorts the record by key (`sort.Sort`,
+unstable): on a record as etcd keeps it (`RoleRec.wf`: sorted, one permission per range) that is
+this step; the record's order is not the model's, which a role's record matches up to order
+(`roleOut`). A function of the state: until
 E3z the code updated the first permission of `w`'s key in place, appending beside it otherwise,
 and the step was a relation (any permutation, or the entry replaced), not determinate. -/
 def roleGrantPermissionR (role : GoString) (w : Option PermW) : StepRel := fun st o =>

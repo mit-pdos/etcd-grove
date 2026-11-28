@@ -99,6 +99,24 @@ def permOfWire (p : PermW) : Option Perm :=
 /-- The model's role of a role record: its permissions of a known type. -/
 def RoleRec.toRole (r : RoleRec) : Role := r.perms.filterMap permOfWire
 
+/-- **A role record as etcd keeps it** (etcd-io/etcd#21845, `notes/pr-nocrash/etcd-21845.md`): its
+permissions sorted by key (`RoleGrantPermission` sorts them, `sort.Sort(permSlice(...))`, and finds a
+key's run with `sort.Search`) and at most one on each range `[key, rangeEnd)` (`RoleGrantPermission`
+updates the permission on the range in place, or appends one when the run has none). Every record
+etcd stores is so: `RoleAdd`'s is empty, `RoleRevokePermission` keeps a sublist,
+`RoleGrantPermission` keeps both. -/
+def RoleRec.wf (r : RoleRec) : Prop :=
+  r.perms.Pairwise (fun a b => ¬ go.GoStringLt b.key a.key) ∧
+  r.perms.Pairwise (fun a b => ¬ (a.key = b.key ∧ a.rangeEnd = b.rangeEnd))
+
+/-- A record without permissions is as etcd keeps it. -/
+theorem RoleRec.wf_nil (n : GoString) : ({ name := n, perms := [] } : RoleRec).wf :=
+  ⟨List.Pairwise.nil, List.Pairwise.nil⟩
+
+/-- A record of some of a kept record's permissions, in order, is as etcd keeps it. -/
+theorem RoleRec.wf_sublist {r r' : RoleRec} (h : r.wf) (hs : r'.perms.Sublist r.perms) : r'.wf :=
+  ⟨h.1.sublist hs, h.2.sublist hs⟩
+
 /-- The protobuf encoding of a user record (`proto.Marshal`): opaque. -/
 opaque userEncode : UserRec → GoString
 
@@ -244,8 +262,8 @@ def ownUserX (p : Loc) (u : UserRec) : IProp GF :=
 
 /-- The `*authpb.Permission` at `p` as `proto.Unmarshal` returns it: as `ownPermS` (a stored
 role's permission, no unknown fields), but owned (as the decoder leaves it; `RoleGrantPermission`
-only reads the existing entries: it keeps those off the new permission's range and appends a fresh
-`newPerm`, store.go). -/
+sets the type of the one on the new permission's range in place, or appends a fresh `newPerm`,
+store.go, etcd-io/etcd#21845). -/
 def ownPermX (p : Loc) (w : PermW) : IProp GF :=
   iprop(⌜p ≠ null ∧ w.key.length < 2 ^ 63 - 1⌝ ∗ ∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
     (k re : GoSlice) (sc : w32),
@@ -394,11 +412,12 @@ def userOut (u : Loc) (st : AuthState) (name : GoString) : IProp GF :=
 
 /-- What `UnsafeGetRole(name)` returns of the state `st`: nil if `st` has no such role, else a
 message holding a record of that name whose permissions of a known type are the state's, up to
-order (`List.Perm`: the record is sorted by key, unstably; the auth plan's E3z). -/
+order (`List.Perm`: the record is sorted by key, unstably; the auth plan's E3z), the record as etcd
+keeps it (`RoleRec.wf`, etcd-io/etcd#21845). -/
 def roleOut (r : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   match st.roles.lookup name with
   | none => iprop(⌜r = null⌝)
-  | some ps => iprop(∃ rr : RoleRec, ⌜rr.name = name ∧ rr.toRole.Perm ps⌝ ∗ ownRole r rr)
+  | some ps => iprop(∃ rr : RoleRec, ⌜rr.name = name ∧ rr.toRole.Perm ps ∧ rr.wf⌝ ∗ ownRole r rr)
 
 /-- `userOut` with the message as `proto.Unmarshal` returns it (`ownUserX`): what a batch
 transaction's `UnsafeGetUser` returns (the auth plan's S4c). -/
@@ -408,11 +427,12 @@ def userOutX (u : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   | some roles => iprop(∃ ur : UserRec,
       ⌜ur.name = name ∧ ur.roles = roles ∧ roles.Pairwise go.GoStringLt⌝ ∗ ownUserX u ur)
 
-/-- `roleOut` with the message as `proto.Unmarshal` returns it (`ownRoleX`). -/
+/-- `roleOut` with the message as `proto.Unmarshal` returns it (`ownRoleX`), the record as etcd
+keeps it (`RoleRec.wf`: what the write side's `RoleGrantPermission` relies on). -/
 def roleOutX (r : Loc) (st : AuthState) (name : GoString) : IProp GF :=
   match st.roles.lookup name with
   | none => iprop(⌜r = null⌝)
-  | some ps => iprop(∃ rr : RoleRec, ⌜rr.name = name ∧ rr.toRole.Perm ps⌝ ∗ ownRoleX r rr)
+  | some ps => iprop(∃ rr : RoleRec, ⌜rr.name = name ∧ rr.toRole.Perm ps ∧ rr.wf⌝ ∗ ownRoleX r rr)
 
 theorem userOutX_persist (u : Loc) (st : AuthState) (name : GoString) :
     userOutX (GF := GF) u st name ⊢ |==> userOut u st name := by

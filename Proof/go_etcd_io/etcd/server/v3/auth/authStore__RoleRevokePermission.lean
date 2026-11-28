@@ -198,9 +198,9 @@ theorem auth.authStore.RoleRevokePermission.wp_tie
     simp only [outRes, authErrOf, AuthErr.var]
     iframe Hown
     iexists eRNF; iframe HeRNF; ipureintro; rfl
-  ihave Hrole' := roleOut_some _ st0 role Hif $$ Hrole
+  ihave Hrole' := roleOut_some_wf _ st0 role Hif $$ Hrole
   icases Hrole' with ⟨%ps, %rr, %Hrr, Hrole⟩
-  obtain ⟨Hlook, Hrrn, Hrrps⟩ := Hrr
+  obtain ⟨Hlook, Hrrn, Hrrps, Hrrwf⟩ := Hrr
   iunfold ownRole at Hrole
   icases Hrole with ⟨%rms, %rnm, %rkp, %pps, %rsc, Hrp, #Hrnm, #Hrkp, %Hplen, #Hperms⟩
   ihave %Hrespnn := typedPointsto_not_null _ _ _ $$ Hrp
@@ -417,7 +417,8 @@ theorem auth.authStore.RoleRevokePermission.wp_tie
     ipureintro
     exact ⟨by decide, show 0 < rr.name.length by
         rw [Hrrn]; exact List.length_pos_iff.2 ((Hok st0 Hl0).2.2.2.2 role (by rw [Hlook]; rfl)),
-      show rr.name.length ≤ _ by rw [Hrrn]; exact Hrolelen, hps'⟩
+      show rr.name.length ≤ _ by rw [Hrrn]; exact Hrolelen, hps',
+      RoleRec.wf_sublist (r' := rr') Hrrwf (by show (kept.map Prod.snd).Sublist _; rw [hsnd]; exact List.filter_sublist)⟩
   inext
   iintro ⟨HL, Hsw, Huu⟩
   (try wp_auto)
