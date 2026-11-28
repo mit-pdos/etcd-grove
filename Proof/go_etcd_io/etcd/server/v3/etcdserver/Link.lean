@@ -180,10 +180,6 @@ public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetFailure
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetSuccess
 public import Proof.github_com.Masterminds.semver.v3.Version__String
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.addFeatureGateMetrics
-public import Proof.go_opentelemetry_io.otel.attribute.Bool
-public import Proof.go_opentelemetry_io.otel.attribute.Int
-public import Proof.go_opentelemetry_io.otel.attribute.Int64
-public import Proof.go_opentelemetry_io.otel.attribute.String
 public import Proof.go_etcd_io.etcd.server.v3.auth.NewAuthStore
 public import Proof.go_etcd_io.etcd.server.v3.auth.NewTokenProvider
 public import Proof.go_etcd_io.etcd.server.v3.auth.authStore__AuthDisable
@@ -280,6 +276,7 @@ public import Proof.context.TODO
 public import Proof.context.ValueStartTime
 public import Proof.context.WithCancelBackground
 public import Proof.context.WithValue
+public import Proof.context.WithValueWeak
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToBackendFileName
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToMemberDir
 public import Proof.go_etcd_io.etcd.server.v3.storage.datadir.ToSnapDir
@@ -669,7 +666,6 @@ public import Proof.time.Duration__String_ptr
 public import Proof.time.Time__After
 public import Proof.time.Time__IsZero
 public import Proof.go_opentelemetry_io.otel.trace.SpanFromContext
-public import Proof.go_opentelemetry_io.otel.trace.WithAttributes
 public import Proof.go_opentelemetry_io.otel.trace.WithTimestamp
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Field__format
@@ -686,8 +682,6 @@ public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__SetStartTime
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__logInfo
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__updateFieldIfExist
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Tracer__Start
-public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldToAttribute
-public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldsToAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.newTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.writeFields
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.IsClosedConnError
@@ -891,34 +885,6 @@ theorem traceutil.Trace.wp_IsEmpty :
 theorem traceutil.wp_newTrace :
     traceutil.newTrace.spec (GF := GF) (hG := hG) :=
   traceutil.newTrace.wp_proof
-
-theorem «attribute».wp_String :
-    «attribute».String.spec (GF := GF) (hG := hG) :=
-  «attribute».String.wp_proof
-
-theorem «attribute».wp_Bool :
-    «attribute».Bool.spec (GF := GF) (hG := hG) :=
-  «attribute».Bool.wp_proof
-
-theorem «attribute».wp_Int :
-    «attribute».Int.spec (GF := GF) (hG := hG) :=
-  «attribute».Int.wp_proof
-
-theorem «attribute».wp_Int64 :
-    «attribute».Int64.spec (GF := GF) (hG := hG) :=
-  «attribute».Int64.wp_proof
-
-theorem traceutil.wp_fieldToAttribute :
-    traceutil.fieldToAttribute.spec (GF := GF) (hG := hG) :=
-  traceutil.fieldToAttribute.wp_proof «attribute».wp_String «attribute».wp_Bool «attribute».wp_Int «attribute».wp_Int64
-
-theorem traceutil.wp_fieldsToAttributes :
-    traceutil.fieldsToAttributes.spec (GF := GF) (hG := hG) :=
-  traceutil.fieldsToAttributes.wp_proof traceutil.wp_fieldToAttribute
-
-theorem trace.wp_WithAttributes :
-    trace.WithAttributes.spec (GF := GF) (hG := hG) :=
-  trace.WithAttributes.wp_proof
 
 theorem traceutil.Trace.wp_End :
     traceutil.Trace.End.spec (GF := GF) (hG := hG) :=
@@ -2303,13 +2269,9 @@ theorem EtcdServer.wp_raftRequest :
     EtcdServer.raftRequest.spec (GF := GF) (hG := hG) :=
   EtcdServer.raftRequest.wp_proof EtcdServer.wp_processInternalRaftRequestOnce traceutil.wp_Get traceutil.Trace.wp_RecordError context.wp_ValueStartTime traceutil.Trace.wp_GetStartTime traceutil.Trace.wp_SetStartTime traceutil.Trace.wp_InsertStep traceutil.Trace.wp_LogIfLong
 
-theorem traceutil.Tracer.wp_Start :
-    traceutil.Tracer.Start.spec (GF := GF) (hG := hG) :=
-  traceutil.Tracer.Start.wp_proof
-
 theorem EtcdServer.wp_DeleteRange :
     EtcdServer.DeleteRange.spec (GF := GF) (hG := hG) :=
-  EtcdServer.DeleteRange.wp_proof EtcdServer.wp_raftRequest DeleteRangeRequest.wp_GetKey DeleteRangeRequest.wp_GetRangeEnd traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String
+  EtcdServer.DeleteRange.wp_proof EtcdServer.wp_raftRequest DeleteRangeRequest.wp_GetKey DeleteRangeRequest.wp_GetRangeEnd EtcdServer.wp_Logger traceutil.wp_EnsureTrace traceutil.Trace.wp_End
 
 theorem EtcdServer.wp_Done :
     EtcdServer.Done.spec (GF := GF) (hG := hG) :=
@@ -2369,7 +2331,7 @@ theorem EtcdServer.wp_requireAuthInfoC :
 
 theorem EtcdServer.wp_LeaseGrant :
     EtcdServer.LeaseGrant.spec (GF := GF) (hG := hG) :=
-  EtcdServer.LeaseGrant.wp_proof idutil.Generator.wp_Next EtcdServer.wp_requireAuthInfoC EtcdServer.wp_raftRequest LeaseGrantRequest.wp_GetTTL traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Int64
+  EtcdServer.LeaseGrant.wp_proof idutil.Generator.wp_Next EtcdServer.wp_requireAuthInfoC EtcdServer.wp_raftRequest LeaseGrantRequest.wp_GetTTL EtcdServer.wp_Logger traceutil.wp_EnsureTrace traceutil.Trace.wp_End
 
 theorem EtcdServer.wp_checkLeaseLeases :
     EtcdServer.checkLeaseLeases.spec (GF := GF) (hG := hG) :=
@@ -2431,17 +2393,25 @@ theorem EtcdServer.wp_isLeader :
     EtcdServer.isLeader.spec (GF := GF) (hG := hG) :=
   EtcdServer.isLeader.wp_proof EtcdServer.wp_MemberID EtcdServer.wp_Lead
 
+theorem context.wp_WithValueWeak :
+    context.WithValue.specWeak (GF := GF) (hG := hG) :=
+  context.WithValue.wp_proofWeak
+
+theorem traceutil.wp_EnsureTraceWeak :
+    traceutil.EnsureTrace.specWeak (GF := GF) (hG := hG) :=
+  traceutil.EnsureTrace.wp_proofWeak traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValueWeak trace.wp_SpanFromContextOtel traceutil.wp_fieldsToAttributes trace.wp_WithAttributes
+
 theorem errors.wp_IsStatusErr :
     errors.IsStatusErr.spec (GF := GF) (hG := hG) :=
   errors.IsStatusErr.wp_proof _root_.Perennial.errors.wp_Is
 
 theorem EtcdServer.wp_LeaseRenew :
     EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG) :=
-  EtcdServer.LeaseRenew.wp_proof EtcdServer.wp_ensureLeadership EtcdServer.wp_waitAppliedIndex EtcdServer.wp_waitLeader EtcdServer.wp_checkLeaseRenew lease.lessor.wp_Renew lease.lessor.wp_Lookup leasehttp.wp_RenewHTTP EtcdServer.wp_isLeader EtcdServer.wp_FeatureEnabled config.ServerConfig.wp_ReqTimeout traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Int64 errors.wp_Is errors.wp_IsCtxErr errors.wp_IsStatusErr EtcdServer.wp_Logger zap.wp_Error zap.Logger.wp_Warn
+  EtcdServer.LeaseRenew.wp_proof EtcdServer.wp_ensureLeadership EtcdServer.wp_waitAppliedIndex EtcdServer.wp_waitLeader EtcdServer.wp_checkLeaseRenew lease.lessor.wp_Renew lease.lessor.wp_Lookup leasehttp.wp_RenewHTTP EtcdServer.wp_isLeader EtcdServer.wp_FeatureEnabled config.ServerConfig.wp_ReqTimeout traceutil.wp_EnsureTraceWeak traceutil.Trace.wp_End errors.wp_Is errors.wp_IsCtxErr errors.wp_IsStatusErr EtcdServer.wp_Logger zap.wp_Error zap.Logger.wp_Warn
 
 theorem EtcdServer.wp_LeaseRevoke :
     EtcdServer.LeaseRevoke.spec (GF := GF) (hG := hG) :=
-  EtcdServer.LeaseRevoke.wp_proof EtcdServer.wp_requireAuthInfoC EtcdServer.wp_raftRequest LeaseRevokeRequest.wp_GetID traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Int64
+  EtcdServer.LeaseRevoke.wp_proof EtcdServer.wp_requireAuthInfoC EtcdServer.wp_raftRequest LeaseRevokeRequest.wp_GetID EtcdServer.wp_Logger traceutil.wp_EnsureTrace traceutil.Trace.wp_End
 
 theorem EtcdServer.wp_checkLeaseTimeToLive :
     EtcdServer.checkLeaseTimeToLive.spec (GF := GF) (hG := hG) :=
@@ -2521,7 +2491,7 @@ theorem EtcdServer.wp_PromoteMember :
 
 theorem EtcdServer.wp_Put :
     EtcdServer.Put.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Put.wp_proof EtcdServer.wp_raftRequest PutRequest.wp_GetKey traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String context.wp_WithValue
+  EtcdServer.Put.wp_proof EtcdServer.wp_raftRequest PutRequest.wp_GetKey EtcdServer.wp_Logger traceutil.wp_EnsureTrace traceutil.Trace.wp_End context.wp_WithValue
 
 theorem rafthttp.wp_newPipelineHandler :
     rafthttp.newPipelineHandler.spec (GF := GF) (hG := hG) :=
@@ -3834,6 +3804,10 @@ theorem mvcc.store.wp_HashStorage :
 theorem rafthttp.wp_reportCriticalError :
     rafthttp.reportCriticalError.spec (GF := GF) (hG := hG) :=
   rafthttp.reportCriticalError.wp_proof
+
+theorem traceutil.Tracer.wp_Start :
+    traceutil.Tracer.Start.spec (GF := GF) (hG := hG) :=
+  traceutil.Tracer.Start.wp_proof
 
 theorem wait.wp_NewWithResponse :
     wait.NewWithResponse.spec (GF := GF) (hG := hG) :=
