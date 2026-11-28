@@ -10,8 +10,9 @@ S4's text unchanged; new are the driver's scope and mode and their reading as a 
 configuration (`AntSim.RunCfg`):
 
 - **The scope and the mode** (`H.Scope`, `H.Mode`): `mainScope` (`MainScope()`, the constants of
-  `main.go`, all on: the final program), `b1Scope` (batch B1's mask: messages and N servers, every
-  B2/B3 feature off and forwarding off, `antithesis-parity-plan.md` §3), `InScope s m` (what
+  `driver.go`, now `b2Scope`; all on in the final program), `b1Scope` (batch B1's mask: messages and N
+  servers, every B2/B3 feature off and forwarding off, `antithesis-parity-plan.md` §3), `b2Scope` (B2's:
+  B1's and restarts and parallel writes), `InScope s m` (what
   `DrawMode(s)` returns: every drawn flag allowed by `s`, rawnode's exclusions, the simulator's
   values), and `ModeRun s m R` (the run's configuration `R` read off the mode `m` drawn within the
   scope `s`: `N`, `K`, `boot`, the nodes' `Config` flags `modeK m`, the mask `scopeMd s m`, the
@@ -117,10 +118,16 @@ def b1Scope : H.Scope :=
     Async' := false, Batch' := false, Parallel' := false, Split' := false, Snapshots' := false,
     ConfChanges' := false }
 
-/-- `MainScope()`: the constants `scope*` of the driver (`driver.go`), at batch B1's mask (design
+/-- **Batch B2's mask** (`antithesis-parity-plan.md` §3, B2): B1's and durability (restarts,
+parallel writes); batching, AsyncStorageWrites and split writes staged to B2.5 (coordinator,
+2026-11-28: `notes/antithesis-b25-plan.md`); forwarding and B3's features off. -/
+def b2Scope : H.Scope :=
+  { b1Scope with Restarts' := true, Parallel' := true }
+
+/-- `MainScope()`: the constants `scope*` of the driver (`driver.go`), at batch B2's mask (design
 R3: flipping them is the only change to the program between the interim theorems; the final
-program has them all on). -/
-def mainScope : H.Scope := b1Scope
+program has them all on). `MainScope.spec` returns it. -/
+def mainScope : H.Scope := b2Scope
 
 /-- **`DrawMode(s)`'s result** (`driver.go`): every flag drawn on only where `s` allows it, within
 what rawnode allows (no batching with `Parallel` or `Split`; `Parallel` and `Split` only for

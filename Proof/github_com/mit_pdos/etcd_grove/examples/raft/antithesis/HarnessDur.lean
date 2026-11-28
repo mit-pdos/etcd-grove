@@ -70,12 +70,6 @@ end types
 section pure
 variable [GooseExts]
 
-/-- **Batch B2's mask** (`antithesis-parity-plan.md` §3, B2): B1's and durability (restarts,
-parallel writes); batching, AsyncStorageWrites and split writes staged to B2.5 (coordinator,
-2026-11-28: `notes/antithesis-b25-plan.md`); forwarding and B3's features off. -/
-def b2Scope : H.Scope :=
-  { b1Scope with Restarts' := true, Parallel' := true }
-
 /-- **The masked-off bits a node's input paths test under B2's mask** (B1's `DrainB1`, its B2 bits
 lifted): no snapshots and no snapshot reports (`drain`'s and `drainAsync`'s snapshot branches,
 `sent`), no conf changes, no forwarding; no split writes (`Split` `none`: split writes are staged to

@@ -5,16 +5,13 @@
 `raft_antithesis_robust_durable`: the Antithesis harness's top-level result for parity batch B2's
 scope (B1's messages and N servers, and durability: restarts and parallel writes; the **Scope**
 paragraph below; the plain name is kept for the theorem over Antithesis's whole model,
-mit-pdos/etcd-grove#33). It replaces B1's `raft_antithesis_robust_msgs` in place (one driver program:
+mit-pdos/etcd-grove#33). It replaces B1's top-level result in place (one driver program:
 B2 turns `driver.go`'s scope constants `scopeRestarts` and `scopeParallel` on). An instance of the generic robustness statement
 (`Robustness/Statement.lean`, `Robust crashing stable g threads bound`: in every execution of the
 machines that may crash and restart and of those that never crash, each a fresh Go process, of
 fewer than `bound` steps along which every machine keeps fewer than `threads` threads, no thread is
 stuck and none has an unrecovered panic). This file only states it (to audit); the proof is in
 `Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/TopLevelRobustness.lean`.
-
-**DRAFT for the B2 packet** (not yet proved: `LinkB2Dry.lean`'s `raft_antithesis_robust_durable_of`
-derives it from the B2 specs not proved yet, as hypotheses).
 -/
 module
 
@@ -44,7 +41,7 @@ variable [go_gctx : GoGlobalContext]
 /-- **The Antithesis harness never fails** (`Robustness.Robust`, `Robustness/Statement.lean`):
 `antithesisProgram` (`examples/raft/antithesis`: the package's initialization, then `Main()`) alone on
 one machine that never crashes, a fresh Go process (`Robust`'s premise): in every execution of fewer
-than `antStepBound` (`2 ^ 61 - 3`) steps along which fewer than `antThreadBound` (`2 ^ 31 - 9`) threads
+than `antStepBound` (`2 ^ 61 - 3`) steps along which fewer than `antThreadBound` (`2 ^ 31 - 5`) threads
 are live at once, no thread is stuck and none has an unrecovered panic.
 
 **What it says.** `Main` draws a run's mode within its scope (`DrawMode(MainScope())`) and runs a
@@ -90,8 +87,8 @@ the program never runs), in any initial state: the program touches no file and n
 raft hands its storage (raft's `readyFits`) and the stream's numbers (`check`'s `numBound`, `2 ^ 61`).
 `antThreadBound` is a real limit of the program: the network's and the nodes' goroutines are
 counted in `sync.WaitGroup`s, whose `int32` counters panic past `2 ^ 31`; the nodes' counter
-(`nodesWg`) holds the slots lent to the initial node goroutines (up to `9`, a constant bounding every
-mode's node count) plus every running goroutine, hence `2 ^ 31 - 9` (B1's was `2 ^ 31`).
+(`nodesWg`) holds the slots lent to the initial node goroutines (up to 5, the most servers a mode
+draws) plus every running goroutine, hence `2 ^ 31 - 5` (B1's was `2 ^ 31`).
 
 **Trust.** The Goose translations of the harness, `check`, raft and the standard library; the
 package assumptions above; the axioms the proof reaches (`etc/tcb-collections/antithesis.txt`):

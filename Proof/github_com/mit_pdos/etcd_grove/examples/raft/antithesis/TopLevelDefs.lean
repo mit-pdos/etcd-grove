@@ -47,17 +47,17 @@ def antGF : BundledGFunctors := fun i =>
 
 /-! ## The bounds of the top-level statement -/
 
-/-- **The thread bound**: executions along which fewer than `2 ^ 31 - 9` threads are live at once.
+/-- **The thread bound**: executions along which fewer than `2 ^ 31 - 5` threads are live at once.
 A cap the proof needs: the network's and the nodes' goroutines are counted in `sync.WaitGroup`s
 (`netWg`, `nodesWg`), whose counters are `int32`s in Go, so they panic past `2 ^ 31`. Under B2 the node
 goroutines' `nodesWg` is a thread-token-backed `sync.tokJoin` (the restarter adds without bound), and
 `RunCluster` lends its initial node goroutines slots of its counter without thread tokens of their own
-(`lendLawCtr_of_bound`, Perennial#715): up to `9` slots, a constant (it must bound every mode's node
-count before the mode is drawn; `Nodes ≤ 5` would allow `5`). The counter then holds the lent slots
-plus every running goroutine, so `threadBound + 9 ≤ 2 ^ 31`. The harness's specs take
-`[ThreadBoundLe GF (2 ^ 31 - 9)]` (`Main.specB2`, `RunCluster.specB2`), which the adequacy proves from
+(`lendLawCtr_of_bound`, Perennial#715): up to `5` slots, the most servers a mode draws (`InScope`:
+`Nodes ∈ {3, 5}`; the lending law at `K = 5`). The counter then holds the lent slots plus every running
+goroutine, so `threadBound + 5 ≤ 2 ^ 31`. The harness's specs take
+`[ThreadBoundLe GF (2 ^ 31 - 5)]` (`Main.specB2`, `RunCluster.specB2`), which the adequacy proves from
 this bound. -/
-def antThreadBound : Nat := 2 ^ 31 - 9
+def antThreadBound : Nat := 2 ^ 31 - 5
 
 /-- **The step bound**: executions of fewer than `2 ^ 61 - 3` steps, the most the proof allows.
 An execution of `n` steps gets `n + 1` time receipts (`receiptBound`), and the harness takes

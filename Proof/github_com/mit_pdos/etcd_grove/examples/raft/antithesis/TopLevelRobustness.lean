@@ -1,15 +1,57 @@
 /- Lean-first (no Rocq counterpart).
 
-# `raft/antithesis`: the top-level robustness result, proved (PENDING under B2)
+# `raft/antithesis`: the top-level robustness result, proved
 
-`raft_antithesis_robust_durable.spec`, stated (a DRAFT for the B2 packet) in
-`Spec/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/TopLevelRobustness.lean`, is not proved
-yet: B2's program (`driver.go`'s scope constants with restarts and parallel writes on) replaced B1's,
-and with it B1's `raft_antithesis_robust_msgs`, in place. Until `RunCluster.specB2` is proved,
-`LinkB2Dry.lean`'s `raft_antithesis_robust_durable_of` derives the statement from it; the B2 switch
-then proves `raft_antithesis_robust_durable` here, from `antithesis_adequate_of` and the linked
-`wp_MainB2`, with no hypothesis.
+`raft_antithesis_robust_durable.spec` (parity batch B2), stated in
+`Spec/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/TopLevelRobustness.lean`, from
+`antithesis_adequate_of` (`Adequacy.lean`) and the linked `Main` at B2's scope (`Link.lean`'s
+`AntHarness.wp_MainB2`, over `RunCluster.wp_proofB2` and every callee's B2 proof, at a storage model
+`Main.specB2` does not mention: `memStorageModel`), with no hypothesis.
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.LinkB2Dry
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.TopLevelRobustness
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Adequacy
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Link
+public import Proof.go_etcd_io.raft.v3.MemstorageInstance
+
+@[expose] public section
+
+noncomputable section
+
+set_option pp.fullNames true
+
+set_option linter.unusedSectionVars false
+
+namespace Perennial
+
+namespace EtcdGrove
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
+
+section closed
+
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt
+
+variable [go_gctx : GoGlobalContext]
+
+/-- `raft_antithesis_robust_durable.spec`
+(`Spec/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/TopLevelRobustness.lean`). -/
+theorem raft_antithesis_robust_durable :
+    raft_antithesis_robust_durable.spec := by
+  intro lctx sem package_sem hLog σ g
+  have wp_Main : antMainSpec := by
+    intro hG _ _
+    letI : MemStorReg antGF := ⟨default⟩
+    letI : StorageModel antGF := memStorageModel
+    intro _
+    exact AntHarness.wp_MainB2 (GF := antGF) (hG := hG)
+  exact
+    Robustness.Robust.of_single_below fun hf n κs t2 σ2 hn Hsteps =>
+      (antithesis_adequate_of wp_Main σ g hf.1 hf.2.1 hf.2.2 n hn κs t2 σ2 Hsteps).2
+
+end closed
+end EtcdGrove
+end Perennial
+
+end

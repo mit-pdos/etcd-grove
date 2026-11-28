@@ -9,7 +9,7 @@ of `n` steps with `n < antStepBound`, along which fewer than `antThreadBound` th
 has one, is `#()`. Over `init_adequate_below` (`examples/lib/etcdstart/Adequacy.lean`) as the trace
 check's (`RaftTla/.../tracecheck/Adequacy.lean`): the trivial extension, the receipt bound `n + 1`
 (so `antRunFits`, `receiptBound + 3 ≤ 2 ^ 61`, from `n + 4 ≤ 2 ^ 61`), the thread bound
-`antThreadBound` (`ThreadBoundLe (2 ^ 31 - 9)`), the package's initialization (`Init.lean`, `PkgTable.lean`,
+`antThreadBound` (`ThreadBoundLe (2 ^ 31 - 5)`), the package's initialization (`Init.lean`, `PkgTable.lean`,
 generated), and the main thread's token (`threadTok`, which `Main.specB2` takes).
 -/
 module
@@ -79,7 +79,7 @@ theorem antithesis_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial⟩
     ⟨trivial, trivial⟩ Hlctx Hinit Hthreads antThreadBound n κs t2 σ2 Hsteps fun hG HN HT => ?_
   letI : HeapGS .hasLC antGF := heapWith hG lctx
-  haveI : ThreadBoundLe antGF (2 ^ 31 - 9) := ⟨Nat.le_of_eq HT⟩
+  haveI : ThreadBoundLe antGF (2 ^ 31 - 5) := ⟨Nat.le_of_eq HT⟩
   have Hfits : AntHarness.antRunFits antGF := by
     unfold AntHarness.antRunFits; unfold antStepBound at Hn; rw [HN]; omega
   unfold progOk0

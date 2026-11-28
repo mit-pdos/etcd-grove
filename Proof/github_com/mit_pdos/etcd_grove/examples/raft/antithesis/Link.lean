@@ -17,6 +17,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Clus
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__pick
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__proposer
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__reader
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__restart
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__restarter
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__run
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__running
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__send
@@ -30,6 +32,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Name
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Recorder__Events
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Recorder__record
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RunCluster
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.b2i
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.below
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.bootData
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.bootStorage__Entries
@@ -46,6 +49,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.entr
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.entryOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.firstIndex
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.idNames
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.isRequest
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.may
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.memoryOf
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.msgOf
@@ -57,10 +61,12 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__applyCommitted
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__campaign
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__drain
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__drainAsync
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__emit
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__entries
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__input
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__msg
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__parallel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__parts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__propose
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__readIndex
@@ -98,7 +104,16 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1ReadStates
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1SendWp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1AdvWp
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RunCluster
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2SyncWp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2SendWp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2AdvWp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2ParReqWp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2ParWriteWp
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.SendXD
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.QuietD
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.MemP
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RunClusterB2
+public import Proof.go_etcd_io.raft.v3.MemstorageInstance
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Link
 public import Proof.go_etcd_io.raft.v3.Link
 
@@ -168,6 +183,22 @@ theorem AntHarness.Cluster.wp_deliver [StorageModel GF] [AntHarness.AntStor GF] 
 theorem AntHarness.Cluster.wp_campaigner [StorageModel GF] [AntHarness.AntStor GF] :
     AntHarness.Cluster.campaigner.spec (GF := GF) (hG := hG) :=
   AntHarness.Cluster.campaigner.wp_proof AntHarness.Cluster.wp_running AntHarness.Cluster.wp_pick AntHarness.Cluster.wp_deliver
+
+theorem AntHarness.Cluster.wp_runningB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.Cluster.running.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Cluster.running.wp_proofB2 _root_.Perennial.time.wp_Sleep
+
+theorem AntHarness.Cluster.wp_pickB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.Cluster.pick.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Cluster.pick.wp_proofB2 AntHarness.wp_below
+
+theorem AntHarness.Cluster.wp_deliverB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.Cluster.deliver.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Cluster.deliver.wp_proofB2
+
+theorem AntHarness.Cluster.wp_campaignerB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.Cluster.campaigner.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Cluster.campaigner.wp_proofB2 AntHarness.Cluster.wp_runningB2 AntHarness.Cluster.wp_pickB2 AntHarness.Cluster.wp_deliverB2
 
 theorem AntHarness.wp_roleOf :
     AntHarness.roleOf.spec (GF := GF) (hG := hG) :=
@@ -325,13 +356,121 @@ theorem AntHarness.Cluster.wp_handle [StorageModel GF] [AntHarness.AntStor GF] :
     AntHarness.Cluster.handle.spec (GF := GF) (hG := hG) :=
   AntHarness.Cluster.handle.wp_proof AntHarness.node.wp_step AntHarness.node.wp_propose AntHarness.node.wp_readIndex AntHarness.node.wp_transferLeader AntHarness.node.wp_campaign AntHarness.node.wp_unreachable
 
+theorem AntHarness.node.wp_drainAsync [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.drainAsync.spec (GF := GF) (hG := hG) :=
+  AntHarness.node.drainAsync.wp_proof
+
+theorem AntHarness.node.wp_emitB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.emit.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.emit.wp_proofB2 AntHarness.Recorder.wp_record
+
+theorem AntHarness.node.wp_reportCauseB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.reportCause.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.reportCause.wp_proofB2 AntHarness.node.wp_emitB2
+
+theorem AntHarness.node.wp_stateEvB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.stateEv.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.stateEv.wp_proofB2 AntHarness.node.wp_entries AntHarness.wp_firstIndex AntHarness.wp_Name raftpb.HardState.wp_GetTerm raftpb.HardState.wp_GetVote raftpb.HardState.wp_GetCommit
+
+theorem AntHarness.wp_b2i [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.b2i.spec (GF := GF) (hG := hG) :=
+  AntHarness.b2i.wp_proof
+
+theorem AntHarness.wp_isRequest [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.isRequest.spec (GF := GF) (hG := hG) :=
+  AntHarness.isRequest.wp_proof raftpb.Message.wp_GetType
+
+theorem AntHarness.node.wp_sendEvB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.sendEv.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.sendEv.wp_proofB2 AntHarness.node.wp_msg
+
+theorem AntHarness.Cluster.wp_sendB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.Cluster.send.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Cluster.send.wp_proofB2 AntHarness.Cluster.wp_deliverB2 AntHarness.Cluster.wp_node AntHarness.wp_below raftpb.Message.wp_GetType raftpb.Message.wp_GetTo raftpb.Message.wp_GetFrom _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done proto.wp_ClonePb rnTermLB_persistent
+
+theorem AntHarness.node.wp_sendMsgB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.sendMsg.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.sendMsg.wp_proofB2 AntHarness.Cluster.wp_sendB2 proto.wp_ClonePb
+
+theorem AntHarness.node.wp_announceB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.announce.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.announce.wp_proofB2 AntHarness.node.wp_emitB2 AntHarness.wp_below
+
+theorem AntHarness.node.wp_saveDiskB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.saveDisk.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.saveDisk.wp_proofB2 AntHarness.disk.wp_save
+
+theorem AntHarness.node.wp_parallel [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.parallel.spec (GF := GF) (hG := hG) :=
+  AntHarness.node.parallel.wp_proof AntHarness.view_update rawNode_wf rawNode_logRecs rawNode_leader rawNode_vote rawNode_commit rawNode_committed rawNode_commitInv rawNode_term_tc rnTermLB_persistent rawNode_appended AntSim.antSim_memP_in AntHarness.node.wp_reportCauseB2 AntHarness.node.wp_stateEvB2 AntHarness.wp_withByRole AntHarness.wp_b2i AntHarness.node.wp_emitB2 (AntHarness.parReqB2 AntHarness.view_update rnTermLB_persistent rnTermLB_le AntHarness.wp_isRequest AntHarness.node.wp_reportCauseB2 AntHarness.node.wp_sendEvB2 AntHarness.node.wp_emitB2 AntHarness.node.wp_sendMsgB2) (AntHarness.parWriteB2 AntHarness.view_update AntHarness.node.wp_stateEvB2 AntHarness.node.wp_announceB2 AntHarness.node.wp_saveDiskB2 AntHarness.node.wp_emitB2 AntHarness.node.wp_storeSave)
+
+theorem AntHarness.node.wp_partsB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.parts.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.parts.wp_proofB2 AntHarness.wp_u64p raftpb.HardState.wp_GetTerm raftpb.HardState.wp_GetVote raftpb.HardState.wp_GetCommit
+
+theorem AntHarness.node.wp_applyCommittedB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.applyCommitted.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.applyCommitted.wp_proofB2 AntHarness.node.wp_reportCauseB2 AntHarness.node.wp_emitB2 AntHarness.node.wp_entries AntHarness.node.wp_switchConf raftpb.Entry.wp_GetIndex
+
+theorem AntHarness.node.wp_readsB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.reads.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.reads.wp_proofB2 AntHarness.node.wp_reportCauseB2 AntHarness.node.wp_emitB2
+
+theorem AntHarness.node.wp_drainB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.drain.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.drain.wp_proofB2 (RawNode.HasReady.wp_apiProof SoftState.wp_equal wp_IsEmptyHardState wp_isHardStateEqual raftLog.wp_hasNextUnstableSnapshot raftLog.wp_hasNextUnstableEnts raftLog.wp_hasNextCommittedEnts raft.wp_softState raft.wp_hardState) AntHarness.view_update AntSim.antSim_noReadyD_in AntHarness.node.wp_drainAsync (RawNode.Ready.wp_apiProof RawNode.wp_readyWithoutAccept RawNode.wp_acceptReady) rawNode_wf rawNode_noSnap rawNode_term_tc rnBudget_persistent rnTermLB_persistent rawNode_logRecs rawNode_logTerms rnTermLB_rb AntHarness.wp_roleOf wp_IsEmptyHardState wp_IsEmptySnap AntHarness.node.wp_parallel (AntHarness.drainSyncB2 AntHarness.view_update rawNode_wf rawNode_logRecs rawNode_leader rawNode_vote rawNode_commit rawNode_committed rawNode_commitInv rawNode_term_tc rnTermLB_persistent rawNode_appended rawNode_logTerms AntHarness.node.wp_reportCauseB2 AntHarness.node.wp_stateEvB2 AntHarness.wp_withByRole AntHarness.node.wp_emitB2 AntHarness.node.wp_announceB2 AntHarness.node.wp_saveDiskB2 AntHarness.node.wp_storeSave AntHarness.node.wp_partsB2) (AntHarness.drainSendB2 AntHarness.view_update rnTermLB_persistent rnTermLB_le AntSim.antSim_sendXD_in AntHarness.wp_isRequest AntHarness.node.wp_reportCauseB2 AntHarness.node.wp_sendEvB2 AntHarness.node.wp_emitB2 AntHarness.node.wp_sendMsgB2) (AntHarness.drainAdvanceB2 AntHarness.view_update rawNode_wf AntHarness.node.wp_readsB2 AntHarness.node.wp_applyCommittedB2 (RawNode.Advance.wp_apiProof raft.wp_Step) AntHarness.node.wp_sent)
+
+theorem AntHarness.node.wp_inputB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.input.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.input.wp_proofB2 AntHarness.node.wp_drainB2
+
+theorem AntHarness.node.wp_stepB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.step.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.step.wp_proofB2 (RawNode.Step.wp_apiProof wp_IsResponseMsg wp_IsLocalMsg wp_IsLocalMsgTarget raft.wp_Step raftpb.Message.wp_GetType raftpb.Message.wp_GetFrom) AntHarness.node.wp_inputB2 AntHarness.wp_msgOf raftpb.Message.wp_GetType rawNode_wf rawNode_term_tc rawNode_raise_tc rnBudget_persistent rnBudget_step AntHarness.view_update
+
+theorem AntHarness.node.wp_proposeB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.propose.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.propose.wp_proofB2 (RawNode.Propose.wp_apiProof raft.wp_Step raftpb.MessageType.wp_Enum) AntHarness.node.wp_inputB2 rnBudget_persistent AntHarness.view_update
+
+theorem AntHarness.node.wp_readIndexB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.readIndex.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.readIndex.wp_proofB2 (RawNode.ReadIndex.wp_apiProof raft.wp_Step raftpb.MessageType.wp_Enum) AntHarness.node.wp_inputB2 AntHarness.node.wp_emitB2 rnBudget_persistent AntHarness.view_update
+
+theorem AntHarness.node.wp_transferLeaderB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.transferLeader.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.transferLeader.wp_proofB2 (RawNode.TransferLeader.wp_apiProof raft.wp_Step raftpb.MessageType.wp_Enum) AntHarness.node.wp_inputB2 rnBudget_persistent AntHarness.view_update
+
+theorem AntHarness.node.wp_campaignB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.campaign.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.campaign.wp_proofB2 (RawNode.Campaign.wp_apiProof raft.wp_Step raftpb.MessageType.wp_Enum) AntHarness.node.wp_inputB2 rawNode_wf rawNode_term_tc rawNode_raise_tc rnBudget_persistent rnBudget_spend AntHarness.view_update
+
+theorem AntHarness.node.wp_unreachableB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.unreachable.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.unreachable.wp_proofB2 (RawNode.ReportUnreachable.wp_apiProof raft.wp_Step raftpb.MessageType.wp_Enum) AntHarness.node.wp_inputB2 rnBudget_persistent AntHarness.view_update
+
+theorem AntHarness.wp_coin [StorageModel GF] :
+    AntHarness.coin.spec (GF := GF) (hG := hG) :=
+  AntHarness.coin.wp_proof AntHarness.wp_below
+
+theorem AntHarness.Cluster.wp_handleB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.Cluster.handle.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Cluster.handle.wp_proofB2 AntHarness.node.wp_stepB2 AntHarness.node.wp_proposeB2 AntHarness.node.wp_readIndexB2 AntHarness.node.wp_transferLeaderB2 AntHarness.node.wp_campaignB2 AntHarness.node.wp_unreachableB2 AntHarness.wp_coin AntHarness.wp_below
+
 theorem AntHarness.Cluster.wp_proposer [StorageModel GF] [AntHarness.AntStor GF] :
     AntHarness.Cluster.proposer.spec (GF := GF) (hG := hG) :=
   AntHarness.Cluster.proposer.wp_proof _root_.Perennial.strconv.wp_FormatUint AntHarness.Cluster.wp_running AntHarness.Cluster.wp_pick AntHarness.Cluster.wp_deliver
 
+theorem AntHarness.Cluster.wp_proposerB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.Cluster.proposer.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Cluster.proposer.wp_proofB2 _root_.Perennial.strconv.wp_FormatUint AntHarness.Cluster.wp_runningB2 AntHarness.Cluster.wp_pickB2 AntHarness.Cluster.wp_deliverB2
+
 theorem AntHarness.Cluster.wp_reader [StorageModel GF] [AntHarness.AntStor GF] :
     AntHarness.Cluster.reader.spec (GF := GF) (hG := hG) :=
   AntHarness.Cluster.reader.wp_proof _root_.Perennial.strconv.wp_FormatUint AntHarness.Cluster.wp_running AntHarness.Cluster.wp_pick AntHarness.Cluster.wp_deliver
+
+theorem AntHarness.Cluster.wp_readerB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.Cluster.reader.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Cluster.reader.wp_proofB2 _root_.Perennial.strconv.wp_FormatUint AntHarness.Cluster.wp_runningB2 AntHarness.Cluster.wp_pickB2 AntHarness.Cluster.wp_deliverB2
 
 theorem AntHarness.wp_memoryOf [StorageModel GF] :
     AntHarness.memoryOf.spec (GF := GF) (hG := hG) :=
@@ -341,9 +480,9 @@ theorem AntHarness.node.wp_storeBase [StorageModel GF] :
     AntHarness.node.storeBase.spec (GF := GF) (hG := hG) :=
   AntHarness.node.storeBase.wp_proof MemoryStorage.wp_Snapshot raftpb.Snapshot.wp_GetMetadata raftpb.SnapshotMetadata.wp_GetIndex
 
-theorem AntHarness.node.wp_storeConf [StorageModel GF] [AntHarness.AntStor GF] :
-    AntHarness.node.storeConf.spec (GF := GF) (hG := hG) :=
-  AntHarness.node.storeConf.wp_proof MemoryStorage.wp_Snapshot raftpb.Snapshot.wp_GetMetadata raftpb.SnapshotMetadata.wp_GetIndex
+theorem AntHarness.node.wp_storeConfB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.storeConf.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.storeConf.wp_proofB2 MemoryStorage.wp_Snapshot raftpb.Snapshot.wp_GetMetadata raftpb.SnapshotMetadata.wp_GetIndex
 
 theorem AntHarness.wp_idNames [StorageModel GF] :
     AntHarness.idNames.spec (GF := GF) (hG := hG) :=
@@ -389,6 +528,46 @@ theorem AntHarness.quietLogger.wp_Errorf [StorageModel GF] :
     AntHarness.quietLogger.Errorf.spec (GF := GF) (hG := hG) :=
   AntHarness.quietLogger.Errorf.wp_proof
 
+theorem AntHarness.node.wp_aloneB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.alone.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.alone.wp_proofB2
+
+theorem AntHarness.node.wp_startB2 [AntHarness.AntStor GF] :
+    letI : StorageModel GF := AntHarness.antStorageModelNC
+    AntHarness.node.start.specB2 (GF := GF) (hG := hG) := by
+  letI : StorageModel GF := AntHarness.antStorageModelNC
+  exact (AntHarness.node.start.wp_proofB2 AntHarness.disk.wp_save AntHarness.wp_u64p AntHarness.wp_bootData wp_IsEmptyHardState AntHarness.wp_memoryOf AntHarness.wp_copyHardState _root_.Perennial.sync.atomic.wp_StoreUint64 AntHarness.node.wp_storeBase AntHarness.node.wp_storeConfB2 MemoryStorage.wp_LastIndex MemoryStorage.wp_Term raftpb.HardState.wp_GetTerm raftpb.HardState.wp_GetVote raftpb.HardState.wp_GetCommit AntHarness.wp_Name AntHarness.wp_idNames raftpb.ConfState.wp_GetVoters raftpb.ConfState.wp_GetVotersOutgoing AntHarness.node.wp_emitB2 AntHarness.bootStorage.wp_InitialState AntHarness.bootStorage.wp_Snapshot AntHarness.bootStorage.wp_LastIndex AntHarness.bootStorage.wp_FirstIndex AntHarness.bootStorage.wp_Term AntHarness.bootStorage.wp_Entries (NewRawNode.wp_proofRestartAtApi wp_NewRawNode) AntHarness.nodeLogger.wp_Infof AntHarness.quietLogger.wp_Debugf AntHarness.quietLogger.wp_Warningf AntHarness.quietLogger.wp_Errorf AntHarness.node.wp_drainB2 AntHarness.node.wp_aloneB2 AntHarness.view_update raftState_open_rn raftState_durLog_holds rnTermLB_rb rnBudget_persistent rnTermLB_persistent :
+      AntHarness.node.start.specB2 (GF := GF) (hG := hG))
+
+theorem AntHarness.node.wp_tickB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.tick.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.node.tick.wp_proofB2 (RawNode.Tick.wp_apiProof raft.wp_tickElection raft.wp_tickHeartbeat) AntHarness.node.wp_inputB2 rawNode_wf rawNode_term_tc rawNode_raise_tc rnBudget_persistent rnBudget_spend AntHarness.view_update
+
+theorem AntHarness.Cluster.wp_runB2 [AntHarness.AntStor GF] :
+    letI : StorageModel GF := AntHarness.antStorageModelNC
+    AntHarness.Cluster.run.specB2 (GF := GF) (hG := hG) := by
+  letI : StorageModel GF := AntHarness.antStorageModelNC
+  exact (AntHarness.Cluster.run.wp_proofB2 _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.sync.WaitGroup.wp_Done _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock AntHarness.node.wp_startB2 AntHarness.node.wp_tickB2 AntHarness.Cluster.wp_handleB2 AntHarness.view_update rawNode_vacate_holds raftState_open_rn rnTermLB_le :
+      AntHarness.Cluster.run.specB2 (GF := GF) (hG := hG))
+
+theorem AntHarness.Cluster.wp_restart [AntHarness.AntStor GF] :
+    letI : StorageModel GF := AntHarness.antStorageModelNC
+    AntHarness.Cluster.restart.spec (GF := GF) (hG := hG) := by
+  letI : StorageModel GF := AntHarness.antStorageModelNC
+  exact (AntHarness.Cluster.restart.wp_proof _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock _root_.Perennial.sync.WaitGroup.wp_Add AntHarness.Cluster.wp_runB2 :
+      AntHarness.Cluster.restart.spec (GF := GF) (hG := hG))
+
+theorem AntHarness.Cluster.wp_restarter [AntHarness.AntStor GF] :
+    letI : StorageModel GF := AntHarness.antStorageModelNC
+    AntHarness.Cluster.restarter.spec (GF := GF) (hG := hG) := by
+  letI : StorageModel GF := AntHarness.antStorageModelNC
+  exact (AntHarness.Cluster.restarter.wp_proof AntHarness.Cluster.wp_runningB2 AntHarness.Cluster.wp_pickB2 AntHarness.Cluster.wp_deliverB2 AntHarness.Cluster.wp_restart :
+      AntHarness.Cluster.restarter.spec (GF := GF) (hG := hG))
+
+theorem AntHarness.node.wp_storeConf [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.node.storeConf.spec (GF := GF) (hG := hG) :=
+  AntHarness.node.storeConf.wp_proof MemoryStorage.wp_Snapshot raftpb.Snapshot.wp_GetMetadata raftpb.SnapshotMetadata.wp_GetIndex
+
 theorem AntHarness.node.wp_alone [StorageModel GF] [AntHarness.AntStor GF] :
     AntHarness.node.alone.spec (GF := GF) (hG := hG) :=
   AntHarness.node.alone.wp_proof
@@ -415,17 +594,21 @@ theorem AntHarness.Cluster.wp_spawn [StorageModel GF] :
     AntHarness.Cluster.spawn.spec (GF := GF) (hG := hG) :=
   AntHarness.Cluster.spawn.wp_proof _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done
 
+theorem AntHarness.Cluster.wp_spawnB2 [StorageModel GF] :
+    AntHarness.Cluster.spawn.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Cluster.spawn.wp_proofB2 _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done
+
 theorem AntHarness.Cluster.wp_transferer [StorageModel GF] [AntHarness.AntStor GF] :
     AntHarness.Cluster.transferer.spec (GF := GF) (hG := hG) :=
   AntHarness.Cluster.transferer.wp_proof AntHarness.wp_below AntHarness.Cluster.wp_running AntHarness.Cluster.wp_pick AntHarness.Cluster.wp_deliver
 
+theorem AntHarness.Cluster.wp_transfererB2 [StorageModel GF] [AntHarness.AntStor GF] :
+    AntHarness.Cluster.transferer.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Cluster.transferer.wp_proofB2 AntHarness.wp_below AntHarness.Cluster.wp_runningB2 AntHarness.Cluster.wp_pickB2 AntHarness.Cluster.wp_deliverB2
+
 theorem AntHarness.wp_DefaultConfig [StorageModel GF] :
     AntHarness.DefaultConfig.spec (GF := GF) (hG := hG) :=
   AntHarness.DefaultConfig.wp_proof
-
-theorem AntHarness.wp_coin [StorageModel GF] :
-    AntHarness.coin.spec (GF := GF) (hG := hG) :=
-  AntHarness.coin.wp_proof AntHarness.wp_below
 
 theorem AntHarness.wp_may [StorageModel GF] :
     AntHarness.may.spec (GF := GF) (hG := hG) :=
@@ -439,6 +622,14 @@ theorem AntHarness.wp_MainScope [StorageModel GF] :
     AntHarness.MainScope.spec (GF := GF) (hG := hG) :=
   AntHarness.MainScope.wp_proof
 
+theorem AntHarness.wp_RunClusterB2 [StorageModel GF] :
+    AntHarness.RunCluster.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.RunCluster.wp_proofB2 AntHarness.wp_Name (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_runB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_spawnB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_proposerB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_campaignerB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_readerB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_transfererB2) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_restarter) _root_.Perennial.time.wp_Sleep _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Wait
+
+theorem AntHarness.wp_MainB2 [StorageModel GF] :
+    AntHarness.Main.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Main.wp_proofB2 AntHarness.wp_DefaultConfig AntHarness.wp_MainScope AntHarness.wp_DrawMode AntHarness.wp_RunClusterB2 AntHarness.Cluster.wp_CheckConfig AntHarness.Cluster.wp_Events AntCheck.wp_Run
+
 theorem AntHarness.wp_RunCluster [StorageModel GF] :
     AntHarness.RunCluster.spec (GF := GF) (hG := hG) :=
   AntHarness.RunCluster.wp_proof AntHarness.wp_Name (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_run) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_spawn) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_proposer) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_campaigner) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_reader) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_transferer) _root_.Perennial.time.wp_Sleep _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Wait AntHarness.drainB1_of_inScope
@@ -448,23 +639,6 @@ theorem AntHarness.quietLogger.wp_Infof [StorageModel GF] :
   AntHarness.quietLogger.Infof.wp_proof
 
 end links_hasLC
-
-/-! The results that reach a function specified but not proved yet (a later unit's):
-its spec is a hypothesis (`h_<fn>`) of each of them. -/
-section links_pending
-variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
-variable (h_antithesis_RunCluster_B2 : AntHarness.RunCluster.specB2 (GF := GF) (hG := hG))
-include h_antithesis_RunCluster_B2
-
-theorem AntHarness.wp_MainB2 [StorageModel GF] :
-    AntHarness.Main.specB2 (GF := GF) (hG := hG) :=
-  AntHarness.Main.wp_proofB2 AntHarness.wp_DefaultConfig AntHarness.wp_MainScope AntHarness.wp_DrawMode h_antithesis_RunCluster_B2 AntHarness.Cluster.wp_CheckConfig AntHarness.Cluster.wp_Events AntCheck.wp_Run
-
-end links_pending
 
 end EtcdGrove
 end Perennial

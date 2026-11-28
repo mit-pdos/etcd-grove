@@ -51,11 +51,6 @@ antithesis_Cluster__spawn: =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Peren
 antithesis_Cluster__transferer: antithesis_below antithesis_Cluster__running antithesis_Cluster__pick antithesis_Cluster__deliver
 antithesis_DefaultConfig:
 antithesis_DrawMode: antithesis_below antithesis_coin antithesis_may
-# (parity B2) Main at B2's scope (driver.go's constants: restarts and parallel writes on): its B2 spec
-# over RunCluster's B2 spec, pending until RunCluster.wp_proofB2 (a hypothesis of `wp_MainB2`); B1's
-# Main.spec went with B1's constants
-antithesis_Main+B2: antithesis_DefaultConfig antithesis_MainScope antithesis_DrawMode antithesis_RunCluster+B2 antithesis_Cluster__CheckConfig antithesis_Cluster__Events check_Run
-antithesis_RunCluster+B2: ?
 antithesis_MainScope:
 antithesis_Name: =_root_.Perennial.strconv.wp_FormatUint
 antithesis_Recorder__Events: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock
@@ -118,3 +113,47 @@ antithesis_quietLogger__Warningf:
 antithesis_roleOf:
 antithesis_u64p:
 antithesis_withByRole:
+# (parity B2, the switch) the B2 program (driver.go's constants: restarts and parallel writes on):
+# every function's B2 spec and proof (`<fn>+B2`: `<F>.specB2`, `<F>.wp_proofB2`, result `wp_<M>B2`),
+# and B2's own functions (the restarter, `node.parallel`, ...); B1's results above stay linked
+antithesis_Main+B2: antithesis_DefaultConfig antithesis_MainScope antithesis_DrawMode antithesis_RunCluster+B2 antithesis_Cluster__CheckConfig antithesis_Cluster__Events check_Run
+antithesis_RunCluster+B2: antithesis_Name =(fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_runB2) =(fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_spawnB2) =(fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_proposerB2) =(fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_campaignerB2) =(fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_readerB2) =(fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_transfererB2) =(fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_restarter) =_root_.Perennial.time.wp_Sleep =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Wait
+antithesis_Cluster__spawn+B2: =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Done
+antithesis_Cluster__running+B2: =_root_.Perennial.time.wp_Sleep
+antithesis_Cluster__pick+B2: antithesis_below
+antithesis_Cluster__deliver+B2:
+antithesis_Cluster__proposer+B2: =_root_.Perennial.strconv.wp_FormatUint antithesis_Cluster__running+B2 antithesis_Cluster__pick+B2 antithesis_Cluster__deliver+B2
+antithesis_Cluster__campaigner+B2: antithesis_Cluster__running+B2 antithesis_Cluster__pick+B2 antithesis_Cluster__deliver+B2
+antithesis_Cluster__reader+B2: =_root_.Perennial.strconv.wp_FormatUint antithesis_Cluster__running+B2 antithesis_Cluster__pick+B2 antithesis_Cluster__deliver+B2
+antithesis_Cluster__transferer+B2: antithesis_below antithesis_Cluster__running+B2 antithesis_Cluster__pick+B2 antithesis_Cluster__deliver+B2
+antithesis_Cluster__restarter: antithesis_Cluster__running+B2 antithesis_Cluster__pick+B2 antithesis_Cluster__deliver+B2 antithesis_Cluster__restart
+antithesis_Cluster__restart: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock =_root_.Perennial.sync.WaitGroup.wp_Add antithesis_Cluster__run+B2
+antithesis_Cluster__run+B2: =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop =_root_.Perennial.sync.WaitGroup.wp_Done =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock antithesis_node__start+B2 antithesis_node__tick+B2 antithesis_Cluster__handle+B2 =AntHarness.view_update =rawNode_vacate_holds =raftState_open_rn =rnTermLB_le
+antithesis_Cluster__handle+B2: antithesis_node__step+B2 antithesis_node__propose+B2 antithesis_node__readIndex+B2 antithesis_node__transferLeader+B2 antithesis_node__campaign+B2 antithesis_node__unreachable+B2 antithesis_coin antithesis_below
+antithesis_Cluster__send+B2: antithesis_Cluster__deliver+B2 antithesis_Cluster__node antithesis_below raftpb_Message__GetType raftpb_Message__GetTo raftpb_Message__GetFrom =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Perennial.sync.WaitGroup.wp_Done =proto.wp_ClonePb =rnTermLB_persistent
+antithesis_b2i:
+antithesis_isRequest: raftpb_Message__GetType
+antithesis_node__alone+B2:
+antithesis_node__announce+B2: antithesis_node__emit+B2 antithesis_below
+antithesis_node__applyCommitted+B2: antithesis_node__reportCause+B2 antithesis_node__emit+B2 antithesis_node__entries antithesis_node__switchConf =raftpb.Entry.wp_GetIndex
+antithesis_node__campaign+B2: =(RawNode.Campaign.wp_apiProof raft.wp_Step raftpb.MessageType.wp_Enum) antithesis_node__input+B2 =rawNode_wf =rawNode_term_tc =rawNode_raise_tc =rnBudget_persistent =rnBudget_spend =AntHarness.view_update
+antithesis_node__drain+B2: =(RawNode.HasReady.wp_apiProof SoftState.wp_equal wp_IsEmptyHardState wp_isHardStateEqual raftLog.wp_hasNextUnstableSnapshot raftLog.wp_hasNextUnstableEnts raftLog.wp_hasNextCommittedEnts raft.wp_softState raft.wp_hardState) =AntHarness.view_update =AntSim.antSim_noReadyD_in antithesis_node__drainAsync =(RawNode.Ready.wp_apiProof RawNode.wp_readyWithoutAccept RawNode.wp_acceptReady) =rawNode_wf =rawNode_noSnap =rawNode_term_tc =rnBudget_persistent =rnTermLB_persistent =rawNode_logRecs =rawNode_logTerms =rnTermLB_rb antithesis_roleOf =wp_IsEmptyHardState =wp_IsEmptySnap antithesis_node__parallel =(AntHarness.drainSyncB2 AntHarness.view_update rawNode_wf rawNode_logRecs rawNode_leader rawNode_vote rawNode_commit rawNode_committed rawNode_commitInv rawNode_term_tc rnTermLB_persistent rawNode_appended rawNode_logTerms AntHarness.node.wp_reportCauseB2 AntHarness.node.wp_stateEvB2 AntHarness.wp_withByRole AntHarness.node.wp_emitB2 AntHarness.node.wp_announceB2 AntHarness.node.wp_saveDiskB2 AntHarness.node.wp_storeSave AntHarness.node.wp_partsB2) =(AntHarness.drainSendB2 AntHarness.view_update rnTermLB_persistent rnTermLB_le AntSim.antSim_sendXD_in AntHarness.wp_isRequest AntHarness.node.wp_reportCauseB2 AntHarness.node.wp_sendEvB2 AntHarness.node.wp_emitB2 AntHarness.node.wp_sendMsgB2) =(AntHarness.drainAdvanceB2 AntHarness.view_update rawNode_wf AntHarness.node.wp_readsB2 AntHarness.node.wp_applyCommittedB2 (RawNode.Advance.wp_apiProof raft.wp_Step) AntHarness.node.wp_sent)
+antithesis_node__drainAsync:
+antithesis_node__emit+B2: antithesis_Recorder__record
+antithesis_node__input+B2: antithesis_node__drain+B2
+antithesis_node__parallel: =AntHarness.view_update =rawNode_wf =rawNode_logRecs =rawNode_leader =rawNode_vote =rawNode_commit =rawNode_committed =rawNode_commitInv =rawNode_term_tc =rnTermLB_persistent =rawNode_appended =AntSim.antSim_memP_in antithesis_node__reportCause+B2 antithesis_node__stateEv+B2 antithesis_withByRole antithesis_b2i antithesis_node__emit+B2 =(AntHarness.parReqB2 AntHarness.view_update rnTermLB_persistent rnTermLB_le AntHarness.wp_isRequest AntHarness.node.wp_reportCauseB2 AntHarness.node.wp_sendEvB2 AntHarness.node.wp_emitB2 AntHarness.node.wp_sendMsgB2) =(AntHarness.parWriteB2 AntHarness.view_update AntHarness.node.wp_stateEvB2 AntHarness.node.wp_announceB2 AntHarness.node.wp_saveDiskB2 AntHarness.node.wp_emitB2 AntHarness.node.wp_storeSave)
+antithesis_node__parts+B2: antithesis_u64p =raftpb.HardState.wp_GetTerm =raftpb.HardState.wp_GetVote =raftpb.HardState.wp_GetCommit
+antithesis_node__propose+B2: =(RawNode.Propose.wp_apiProof raft.wp_Step raftpb.MessageType.wp_Enum) antithesis_node__input+B2 =rnBudget_persistent =AntHarness.view_update
+antithesis_node__readIndex+B2: =(RawNode.ReadIndex.wp_apiProof raft.wp_Step raftpb.MessageType.wp_Enum) antithesis_node__input+B2 antithesis_node__emit+B2 =rnBudget_persistent =AntHarness.view_update
+antithesis_node__reads+B2: antithesis_node__reportCause+B2 antithesis_node__emit+B2
+antithesis_node__reportCause+B2: antithesis_node__emit+B2
+antithesis_node__saveDisk+B2: antithesis_disk__save
+antithesis_node__sendEv+B2: antithesis_node__msg
+antithesis_node__sendMsg+B2: antithesis_Cluster__send+B2 =proto.wp_ClonePb
+antithesis_node__start+B2: antithesis_disk__save antithesis_u64p antithesis_bootData =wp_IsEmptyHardState antithesis_memoryOf antithesis_copyHardState =_root_.Perennial.sync.atomic.wp_StoreUint64 antithesis_node__storeBase antithesis_node__storeConf+B2 MemoryStorage__LastIndex MemoryStorage__Term =raftpb.HardState.wp_GetTerm =raftpb.HardState.wp_GetVote =raftpb.HardState.wp_GetCommit antithesis_Name antithesis_idNames =raftpb.ConfState.wp_GetVoters =raftpb.ConfState.wp_GetVotersOutgoing antithesis_node__emit+B2 antithesis_bootStorage__InitialState antithesis_bootStorage__Snapshot antithesis_bootStorage__LastIndex antithesis_bootStorage__FirstIndex antithesis_bootStorage__Term antithesis_bootStorage__Entries =(NewRawNode.wp_proofRestartAtApi wp_NewRawNode) antithesis_nodeLogger__Infof antithesis_quietLogger__Debugf antithesis_quietLogger__Warningf antithesis_quietLogger__Errorf antithesis_node__drain+B2 antithesis_node__alone+B2 =AntHarness.view_update =raftState_open_rn =raftState_durLog_holds =rnTermLB_rb =rnBudget_persistent =rnTermLB_persistent
+antithesis_node__stateEv+B2: antithesis_node__entries antithesis_firstIndex antithesis_Name =raftpb.HardState.wp_GetTerm =raftpb.HardState.wp_GetVote =raftpb.HardState.wp_GetCommit
+antithesis_node__step+B2: =(RawNode.Step.wp_apiProof wp_IsResponseMsg wp_IsLocalMsg wp_IsLocalMsgTarget raft.wp_Step raftpb.Message.wp_GetType raftpb.Message.wp_GetFrom) antithesis_node__input+B2 antithesis_msgOf raftpb_Message__GetType =rawNode_wf =rawNode_term_tc =rawNode_raise_tc =rnBudget_persistent =rnBudget_step =AntHarness.view_update
+antithesis_node__storeConf+B2: MemoryStorage__Snapshot raftpb_Snapshot__GetMetadata raftpb_SnapshotMetadata__GetIndex
+antithesis_node__tick+B2: =(RawNode.Tick.wp_apiProof raft.wp_tickElection raft.wp_tickHeartbeat) antithesis_node__input+B2 =rawNode_wf =rawNode_term_tc =rawNode_raise_tc =rnBudget_persistent =rnBudget_spend =AntHarness.view_update
+antithesis_node__transferLeader+B2: =(RawNode.TransferLeader.wp_apiProof raft.wp_Step raftpb.MessageType.wp_Enum) antithesis_node__input+B2 =rnBudget_persistent =AntHarness.view_update
+antithesis_node__unreachable+B2: =(RawNode.ReportUnreachable.wp_apiProof raft.wp_Step raftpb.MessageType.wp_Enum) antithesis_node__input+B2 =rnBudget_persistent =AntHarness.view_update
