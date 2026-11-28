@@ -4,6 +4,9 @@ Lean-first (no Rocq counterpart).
 -/
 module
 
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__End
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__DeleteRange
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
@@ -37,19 +40,25 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+set_option hygiene false in
+/-- (etcd-io/etcd#22774) The deferred `trace.End()`, from the trace's ownership `H`. -/
+local macro "del_end" h:ident : tactic => `(tactic| (
+  ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTraceOpt_split_end trc false $$ $h:ident
+  wp_apply hEnd trc vE $$ [HtE] as -
+  · iframe HtE; ipureintro; exact HsE))
+
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 theorem EtcdServer.DeleteRange.wp_proof
     (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     (hGK : DeleteRangeRequest.GetKey.spec (GF := GF) (hG := hG))
     (hGE : DeleteRangeRequest.GetRangeEnd.spec (GF := GF) (hG := hG))
-    (hTS : traceutil.Tracer.Start.spec (GF := GF) (hG := hG))
-    (hWA : trace.WithAttributes.spec (GF := GF) (hG := hG))
-    (hAS : «attribute».String.spec (GF := GF) (hG := hG))
-  :
+    (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
+    (hET : traceutil.EnsureTrace.spec (GF := GF) (hG := hG))
+    (hEnd : traceutil.Trace.End.spec (GF := GF) (hG := hG)) :
     EtcdServer.DeleteRange.spec (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hdel, Hnp, #HF⟩
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hct, #HlgOk, Hlgr, #Hdel, Hnp, #HF⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []
@@ -58,6 +67,13 @@ theorem EtcdServer.DeleteRange.wp_proof
   ihave #Hdel' := Hdel
   iunfold txn.deleteRangeRequestIs at Hdel'
   icases Hdel' with ⟨%Hrn, %ksl, %esl, %k, %e, %pk, #HK, #Hk, #HE, #He, -⟩
+  -- (etcd-io/etcd#22774) `ctx, trace := traceutil.EnsureTrace(ctx, s.Logger(), "delete_range",
+  -- key, range end)`, then `defer trace.End()` (no `Tracer.Start` here any more)
+  iunfold srvLoggerOk at HlgOk
+  icases HlgOk with ⟨%lg, #Hlgf, #Hlgn⟩
+  (try wp_auto)
+  wp_apply hLg s lg $$ [Hlgr] as ⟨-, Hlgr⟩
+  · iframe #; iframe Hlgr
   (try wp_auto)
   wp_apply hGK r ksl $$ []
   · iframe #; ipureintro; exact Hrn
@@ -65,39 +81,40 @@ theorem EtcdServer.DeleteRange.wp_proof
   wp_apply wp_bytes_to_string $$ [Hk] as -
   · iexact Hk
   (try wp_auto)
-  wp_apply hAS as %kv -
-  (try wp_auto)
   wp_apply hGE r esl $$ []
   · iframe #; ipureintro; exact Hrn
   (try wp_auto)
   wp_apply wp_bytes_to_string $$ [He] as -
   · iexact He
   (try wp_auto)
-  wp_apply hAS as %kv2 -
-  (try wp_auto)
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl
-  iintro %asl ⟨-, -⟩
+  iintro %fsl ⟨Hfl, Hflc⟩
   (try wp_auto)
-  wp_apply hWA as %opt -
-  (try wp_auto)
-  wp_apply wp_slice_literal
-  isplitr
-  · ipureintro; rfl
-  iintro %osl ⟨-, -⟩
-  (try wp_auto)
-  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, #Hst1, #Hlibw, -⟩
-  · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
-  ihave #Hstc1 := Hst1 $$ Hst
+  wp_apply hET ctx cd none false lg _ _ $$ [Hfl Hflc]
+    as %ctx1 %trc ⟨⟨%Htrcnn, -⟩, Hown0, #Hct1, #Hmd1, %vs1, #Hctx1t, Hctx1w, #Hspw, #Hlibw, #Hst1⟩
+  · isplitr
+    · iunfold mvcc.txnCtx; iright; iexact Hctx
+    isplitr
+    · iexact Hct
+    isplitr
+    · unfold traceutil.ownTraceOpt; itrivial
+    isplitl [Hfl Hflc]
+    · iunfold traceutil.ownFields
+      iexists _
+      iframe Hfl Hflc
+      ipureintro
+      exact traceutil.fieldsWf_cons_string _ _ _
+        (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
+    isplitl []
+    · iapply zapLoggerOk_orNil; iexact Hlgn
+    iright
+    iapply trace.spanValOk_of_libCtxOk $$ Hlib
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
   ihave #Hspc1 := Hspw $$ Hspc
-  -- (sweep repairs 1, B2) the request context's start time, kept by `Start`
   ihave #Hstc1 := Hst1 $$ Hst
-  iunfold trace.isSpan at Hsp
-  icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
-  subst Hsi
   (try wp_auto)
   ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
   iStructNamed Hirr
@@ -150,11 +167,13 @@ theorem EtcdServer.DeleteRange.wp_proof
   cases hon : E.authOn
   · -- auth off
     have hRR := EtcdServer.raftRequest.spec_off hRR
+    ihave Hown0' : traceutil.ownTraceOpt (some trc) false $$ [Hown0]
+    · simp only [traceutil.ownTraceOpt]; iexact Hown0
     wp_apply hRR s E ρ ctx1 _ «$a1_ptr» (irrDeleteRange op)
-        (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
+        (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F (some trc) false rfl (apply.irrDepthOk_of_txnW_none rfl)
         (by simp [apply.dispatchKind, irrDeleteRange, apply.irrEmpty])
-        $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
-    · iframe # Hrd Hard Hcred
+        $$ [Hrd Hard Hcred Header Hnp Hown0'] as %resp %err ⟨Hrd, Hard, Hown, Hres⟩
+    · iframe # Hrd Hard Hcred Hown0'
       isplitr
       · rw [← isServerReqM_false]; iexact Hsrv
       isplitl [Hnp]
@@ -182,10 +201,10 @@ theorem EtcdServer.DeleteRange.wp_proof
       -- the delete's result, with its token
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
       (try wp_auto)
-      wp_apply HEnd
+      del_end Hown
       (try wp_auto)
       iapply HΦ
-      iframe Hrd Hard
+      iframe Hrd Hlgr Hard
       ileft
       isplitr
       · ipureintro; rfl
@@ -215,10 +234,10 @@ theorem EtcdServer.DeleteRange.wp_proof
       (try wp_auto)
       rcases err with ei | _
       · (try wp_auto)
-        wp_apply HEnd
+        del_end Hown
         (try wp_auto)
         iapply HΦ
-        iframe Hrd Hard
+        iframe Hrd Hlgr Hard
         iright
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
@@ -244,10 +263,12 @@ theorem EtcdServer.DeleteRange.wp_proof
       · intro _ h; simp [irrDeleteRange, apply.irrEmpty] at h
       · intro o h; simp only [irrDeleteRange, Option.some.injEq] at h; subst h; exact Hnz0
       · intro _ h; simp [irrDeleteRange, apply.irrEmpty] at h
+    ihave Hown0' : traceutil.ownTraceOpt (some trc) false $$ [Hown0]
+    · simp only [traceutil.ownTraceOpt]; iexact Hown0
     wp_apply hRR ctx1 _ tok «$a1_ptr» (irrDeleteRange op)
-        (deleteQhOn ρ.kv op γc Q) F rfl (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
-    · iframe # Hrd Hard Hcred
+        (deleteQhOn ρ.kv op γc Q) F (some trc) false rfl (apply.irrDepthOk_of_txnW_none rfl)
+        $$ [Hrd Hard Hcred Header Hnp Hown0'] as %resp %err ⟨Hrd, Hard, Hown, Hres⟩
+    · iframe # Hrd Hard Hcred Hown0'
       isplitl [Hnp]
       · iapply deletePermitOn_reqPropOk ρ.raft ρ.kv _ _ op Q γc
           (fun _ => BIBase.Entails.rfl) $$ Hnp
@@ -282,10 +303,10 @@ theorem EtcdServer.DeleteRange.wp_proof
       rw [← Hrq] at Hga
       imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ
       (try wp_auto)
-      wp_apply HEnd
+      del_end Hown
       (try wp_auto)
       iapply HΦ
-      iframe Hrd Hard
+      iframe Hrd Hlgr Hard
       ileft
       isplitr
       · ipureintro; rfl
@@ -318,10 +339,10 @@ theorem EtcdServer.DeleteRange.wp_proof
       (try wp_auto)
       rcases err with ei | _
       · (try wp_auto)
-        wp_apply HEnd
+        del_end Hown
         (try wp_auto)
         iapply HΦ
-        iframe Hrd Hard
+        iframe Hrd Hlgr Hard
         iright
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩

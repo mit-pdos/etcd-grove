@@ -42,6 +42,10 @@ published (`pubAfterM`). Failure: no response and an error the gRPC layer can ta
 (`applyErrIs`): the apply's (`appliedErr`, at a header bound to the context with auth on), or the
 proposal's (made or not; if made, deposited: it may still be applied). Its clients take it at
 `E.authOn` (the auth component's stage 4 deleted the two modes' former specs, `specOff`/`specOn`). -/
+-- (pr-nocrash/etcd-22774, 2026-11-27) Since etcd-io/etcd#22774 `Put` traces its request
+-- (`EnsureTrace(ctx, s.Logger(), "put", ...)`, `defer trace.End()`): the context carries no trace
+-- (`traceutil.ctxTraceIs ctx none`), and `s.Logger()` needs the logger's field (`srvLoggerOk`) and a
+-- reader slot of `s.lgMu` (`srvLgReader`, lent and given back).
 abbrev EtcdServer.Put.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
@@ -50,10 +54,11 @@ abbrev EtcdServer.Put.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM E.authOn s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
       □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
+      traceutil.ctxTraceIs ctx none ∗ srvLoggerOk s ∗ srvLgReader s ∗
       txn.putRequestIs r op ∗ putPermitM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) op Q ∗ srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Put"))
       (Val #(GoInterface.ok ctx))) (Val #r))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (x x' : apply.ApplyKV)
           (o : apply.Outcome) (skip : Bool),
           ⌜apply.applyStep (apply.withHeader (irrPut op) hm) true x x' (.dispatched o skip) ∧
