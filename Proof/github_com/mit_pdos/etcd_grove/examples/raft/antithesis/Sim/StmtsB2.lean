@@ -142,8 +142,11 @@ entries whose commit is not yet written; they are within the binding's `chain`, 
 and sync, within the commit of the disk with the announced writes made (a `-parallel` leader's `mem`
 announces a commit its write makes later; #33 B2 round 11). The other conjuncts are `NodeFacts`', and
 a candidate's log of earlier terms (`CandLt`, Sim round 14), the log's terms at most the term
-(`LogTermsLe`, Sim round 15) and a leader's own `Match` and queued self-acknowledgements within its log
-(`SelfMatchLe`, Sim round 16). -/
+(`LogTermsLe`, Sim round 15), a leader's own `Match` and queued self-acknowledgements within its log
+(`SelfMatchLe`, Sim round 16), and, bootstrapped, the disk's log at least as long as the boot log (every
+write truncates past the first entry's index and appends a nonempty list: what the harness's restart reads,
+raft's `γ.bootLen ≤ σ.last` and `node.start`'s boot write skipped on a killed node's disk; #33 parity B2,
+Sim round 29, lead-approved). -/
 def NodeFactsD (R : RunCfg) (n : Fin R.N) (v : NodeView) : Prop :=
   (R.drv.batch = false → v.ps.outbox = []) ∧
   (R.md.snapshots = false → v.ps.base = base0 ∧ v.r.fp = [] ∧ v.r.snap = false) ∧
@@ -162,7 +165,7 @@ def NodeFactsD (R : RunCfg) (n : Fin R.N) (v : NodeView) : Prop :=
   (v.ps.role = .leader → ∀ q ∈ v.ps.rd.ro.pending, (q.src = W64 0 ∨ ∃ j : Fin R.N, q.src = nodeId j) ∧
     (R.md.confChanges = false → EntsNormal q.ents)) ∧
   ReadOk v.ps ∧ v.ps.rd.states = [] ∧ CandLt v.ps ∧ LogTermsLe v.ps ∧
-  SelfMatchLe (nodeId n) v.ps v.qs
+  SelfMatchLe (nodeId n) v.ps v.qs ∧ (R.boot = true → (bootLog R).length ≤ v.dur.log.length)
 
 /-- **A leader's confirmation, B2**: once the disk holds raft's whole log (sync) or an entry of the
 leader's term (its win's write is announced), its `confirmed` is at its term and covers the disk's
@@ -226,10 +229,11 @@ def PendOkB (S : AntCheck.State) {N : Nat} (n : Fin N) (v : NodeView) (q : Msg) 
   (q.ty ≠ .appResp → q.ty ≠ .voteResp → q.ty ≠ .vote → PendOk N (nodeId n) v q)
 
 /-- **The disk before an unmade write** (what a restart may revert to): its log indexed by position,
-normal without conf changes, its term within the disk's. -/
+normal without conf changes, its term within the disk's, and, bootstrapped, its log at least as long as
+the boot log (it was the disk's; #33 parity B2, Sim round 29, lead-approved). -/
 def UndoFacts (R : RunCfg) (v : NodeView) : Prop :=
   ∀ d, v.undo = some d → LogIdx d.log ∧ (R.md.confChanges = false → EntsNormal d.log) ∧
-    uint.Z d.term ≤ uint.Z v.dur.term
+    uint.Z d.term ≤ uint.Z v.dur.term ∧ (R.boot = true → (bootLog R).length ≤ d.log.length)
 
 /-- **The disk and the announced writes** (every mode): outside a split write's parts, the disk with
 the queued `mem`s' writes applied in order is raft's own hard state and full log. (Sync, unbatched:

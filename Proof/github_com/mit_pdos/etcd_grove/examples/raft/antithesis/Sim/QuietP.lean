@@ -15,6 +15,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.Quiet
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.B1Carry
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.SelfMatch
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.BootLen
 
 @[expose] public section
 
@@ -230,13 +231,14 @@ theorem nodeOk_syncOffD {R : RunCfg} {dec : CCDec} {S0 : State} {net : List Msg}
     (hpar : R.drv.parallel = true) (hm : v.mems = []) (hdu : v.dur = w.dur) (hun : v.undo = w.undo)
     (hp0 : v.parts = []) (hj : v.jobs = []) (haj : v.ajobs = []) (huf : UndoFacts R w) (hbo : BindingOkM R dec S0)
     (hcl : CandLt v.ps) (hlt : LogTermsLe v.ps) (hsm : SelfMatchLe (nodeId n) v.ps v.qs)
+    (hbl : BootLen R v.dur.log)
     (h : NodeOk R.syncOff dec (stripU n S0) net n v) : NodeOkD R dec (stripU n S0) net n v := by
   obtain ⟨d1, d2, d3, d4, d5, d6, d7, hf, hl, hc, hp, hx, hqs, ht, hca, hxc, hlo, hvs⟩ := h
   have hd : v.dur = durOf v.r := (d3 ha rfl rfl rfl).2.1
   obtain ⟨f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15⟩ := hf
   refine ⟨d1, d2, fun _ _ _ hp0 => (by rw [hpar] at hp0; cases hp0), d4, d5, d6, d7,
     ⟨fun _ => f1, f2, f3, f4, f5, fun _ => by rw [hm, hp0]; exact f6, f7, f8, f9, f10, f11, f12, f13, f14,
-      f15, hcl, hlt, hsm⟩, fun hrl => ?_, fun hrc => ?_, fun _ => hp,
+      f15, hcl, hlt, hsm, hbl⟩, fun hrl => ?_, fun hrc => ?_, fun _ => hp,
     fun hb' => (by rw [hb] at hb'; cases hb'), hx, fun q hq => .inl (hqs q hq), ht, hca, hxc, hlo, hvs, ?_, ?_, ?_, ?_,
     fun _ _ => (d3 ha rfl rfl rfl).2.2, (memCommitOk_of_disk (S := S0) hbo d1 hd :),
     parWriteOk_nil hm⟩
@@ -249,8 +251,8 @@ theorem nodeOk_syncOffD {R : RunCfg} {dec : CCDec} {S0 : State} {net : List Msg}
     exact ⟨c1, fun _ => c2⟩
   · intro d hd'
     rw [hun] at hd'
-    obtain ⟨u1, u2, u3⟩ := huf d hd'
-    exact ⟨u1, u2, by rw [hdu]; exact u3⟩
+    obtain ⟨u1, u2, u3, u4⟩ := huf d hd'
+    exact ⟨u1, u2, by rw [hdu]; exact u3, u4⟩
   · intro _; rw [hm]; exact hd
   · refine ⟨fun _ => ⟨hj, haj⟩, (by rw [hj]; simp), (by rw [haj]; simp), fun ha' => (by rw [ha] at ha'; cases ha'),
       fun j hj' => (by rw [hj] at hj'; cases hj'), fun ha' => (by rw [ha] at ha'; cases ha')⟩
@@ -337,7 +339,7 @@ theorem antSim_quietP_in (msk : SimMask) (hmsk : msk ≤ mskB2) :
   have hnB1 : NetOk R.syncOff (liftC (stripU n S)) net := netOkD_toB1L ha hsh.2.2.2.2.2.1 (netOkD_stripU n hn)
   have hrP := ReachIn.toP (SimMask.b1Of_le hmsk) hin.syncOff hnB1 hv' hr.syncOff
   have hsm : SelfMatchLe (nodeId n) (accepted r₁).p rd.qs :=
-    selfMatchLe_ready hfD.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+    selfMatchLe_ready hfD.selfMatch
       (fun q hq ht => (hv'.qs q hq).lead_of_app ht) hrP hrop hv'.facts.outbox hv'.leadOk.1
       (fun m hm h4 => ⟨h4, hnB1.2.2.1 m hm⟩) (fun m hm => (hnB1.2.2.1 m hm).2.1)
       (fun q hq hne => (hv'.qs q hq).self hne)
@@ -353,7 +355,7 @@ theorem antSim_quietP_in (msk : SimMask) (hmsk : msk ≤ mskB2) :
         rw [hrop.1, hc'] at hrl; cases hrl)
       (logTermsLe_quiet (r₁ := r₁) hlt0 hd hfp0
         ((reach_fp (SimMask.b1Of_le hmsk) hin.syncOff hv' hr.syncOff).trans hfp0) hrop hsnr hrep :)
-      hsm h1)
+      hsm hfD.bootLen h1)
   have h3 := nodeOkD_pendPerm (rd.msgs.filter isReqM ++ rd.msgs.filter (fun q => !isReqM q))
     (fun q => by
       show q ∈ _ ↔ q ∈ rd.msgs

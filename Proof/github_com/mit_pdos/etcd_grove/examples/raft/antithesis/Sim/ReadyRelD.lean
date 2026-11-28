@@ -15,6 +15,7 @@ The node's own part is a premise (#33 parity B2, Sim round 24).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.WriteRel
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.BootLen
 
 @[expose] public section
 
@@ -808,14 +809,14 @@ theorem nodeOkD_ofB1 {R : RunCfg} {dec : CCDec} {S : State} {net : List Msg} {n 
     (hm : w.mems = []) (hp0 : w.parts = []) (hj : w.jobs = []) (haj : w.ajobs = [])
     (huf : UndoFacts R w) (hbo : BindingOkM R dec S)
     (hcl : CandLt w.ps) (hlt : LogTermsLe w.ps) (hsm : SelfMatchLe (nodeId n) w.ps w.qs)
-    (hlp : LeaderPartD S n w)
+    (hbl : BootLen R w.dur.log) (hlp : LeaderPartD S n w)
     (h : NodeOk R.syncOff dec S net n w) : NodeOkD R dec S net n w := by
   obtain ⟨d1, d2, d3, d4, d5, d6, d7, hf, -, hc, hp, hx, hqs, ht, hca, hxc, hlo, hvs⟩ := h
   have hd : w.dur = durOf w.r := (d3 ha rfl rfl rfl).2.1
   obtain ⟨f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15⟩ := hf
   refine ⟨d1, d2, fun _ _ _ _ => d3 ha rfl rfl rfl, d4, d5, d6, d7,
     ⟨fun _ => f1, f2, f3, f4, f5, fun _ => by rw [hm, hp0]; exact f6, f7, f8, f9, f10, f11, f12, f13, f14,
-      f15, hcl, hlt, hsm⟩, hlp, fun hrc => ?_, fun _ => hp,
+      f15, hcl, hlt, hsm, hbl⟩, hlp, fun hrc => ?_, fun _ => hp,
     fun hb' => (by rw [hb] at hb'; cases hb'), hx, fun q hq => .inl (hqs q hq), ht, hca, hxc, hlo, hvs, huf,
     fun _ => by rw [hm]; exact hd, ?_, fun ha' => (by rw [ha] at ha'; cases ha'),
     fun _ _ => (d3 ha rfl rfl rfl).2.2, (memCommitOk_of_disk (S := S) hbo d1 hd :), parWriteOk_nil hm⟩

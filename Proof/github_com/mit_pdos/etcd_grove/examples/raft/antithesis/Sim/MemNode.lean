@@ -210,7 +210,7 @@ theorem memNode_lead {msk : SimMask} (hmsk : msk ≤ mskB2) {Adm : List EntryM �
     hr.syncOff hro
   have hvD := hs.2.2.2.2 n
   have hsm : SelfMatchLe (nodeId n) (accepted r₁).p rd.qs :=
-    selfMatchLe_ready (nodeOkD_factsS hvD).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+    selfMatchLe_ready (nodeOkD_factsS hvD).selfMatch
       (fun q hq ht => qsD_lead (nodeOkD_qsS hvD q hq) ht) hx.hr hro hx.d7 hx.hv.leadOk.1 hx.hin
       (fun m hm => (hx.hnet.2.2.1 m hm).2.1) hx.hqs
   obtain ⟨hNF, hCL, hpend, hxpend, hlead, hDF⟩ :=

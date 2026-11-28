@@ -11,6 +11,7 @@ for a write with nothing stored and the commit kept (`wr_lsame`) (#33 parity B2,
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.WriteRel
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.BootLen
 
 @[expose] public section
 
@@ -483,7 +484,8 @@ theorem wr_node_self {L1 : List Entry} {c : Int} {cf : Confirmed} {M : List Fact
   obtain ⟨d1, d2, -, -, -, d6, d7, d8, d9, -, d11, -, d13, d14, d15, d16, d17, d18, d19, -,
     -, d22, -, -, d25, -⟩ := hs.2.2.2.2 n
   have hmt := hx.mt
-  obtain ⟨f1, f2, f3, f4, f5, f6, f7, -, rest⟩ := d8
+  have hbl0 : BootLen R (V n).dur.log := d8.bootLen
+  obtain ⟨f1, f2, f3, f4, f5, f6, f7, -, r9, r10, r11, r12, r13, r14, r15, r16, r17, r18, -⟩ := d8
   refine ⟨⟨?_, ?_, ?_, ?_⟩, d2, fun _ _ _ h => absurd hpar (by rw [h]; decide), ?_, ?_, d6, d7, ?_, ?_,
     fun h => absurd (hx.hpl.symm.trans h) (by decide), d11, fun h => absurd hbat (by rw [h]; decide), d13,
     ?_, d15, d16, d17, d18, d19, ?_, fun _ => hx.hw, ?_, fun h => absurd h (by rw [ha]; decide),
@@ -505,7 +507,8 @@ theorem wr_node_self {L1 : List Entry} {c : Int} {cf : Confirmed} {M : List Fact
   · have h6 : R.md.async = false → ((V n).delivered ++ (V n).ce).length ≤
         uint.nat ((V n).dur.write m).commit := fun h => by
       have := f6 h; rw [hx.hm, hx.hpar0] at this; exact this
-    refine ⟨f1, f2, fun h => ⟨(f3 h).1, (f3 h).2.1, ?_⟩, hx.hidx, ?_, fun h => ?_, f7, ?_, rest⟩
+    refine ⟨f1, f2, fun h => ⟨(f3 h).1, (f3 h).2.1, ?_⟩, hx.hidx, ?_, fun h => ?_, f7, ?_, r9, r10, r11, r12,
+      r13, r14, r15, r16, r17, r18, bootLen_write m hbl0⟩
     · show EntsNormal ((V n).dur.write m).log; rw [hx.mlog]; exact (f3 h).2.1
     · exact List.IsPrefix.trans f5 hx.dur_pfx
     · show ((V n).delivered ++ (V n).ce).length ≤
@@ -531,7 +534,7 @@ theorem wr_node_self {L1 : List Entry} {c : Int} {cf : Confirmed} {M : List Fact
       exact .inl ⟨a1, a2, a3, .inl ⟨a5, .inl ⟨a4, a6, hA⟩⟩⟩
   · intro d hd
     obtain rfl := Option.some.inj hd.symm
-    refine ⟨f4, fun h => (f3 h).2.2, ?_⟩
+    refine ⟨f4, fun h => (f3 h).2.2, ?_, hbl0⟩
     show uint.Z (V n).dur.term ≤ uint.Z m.term
     rw [hx.hdt, hmt]; exact Int.le_refl _
   · obtain ⟨j1, j2, j3, -, -, -⟩ := d22
