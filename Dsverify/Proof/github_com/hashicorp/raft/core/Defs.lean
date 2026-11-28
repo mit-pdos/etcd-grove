@@ -1337,10 +1337,13 @@ def logWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : LogOp) : IProp GF :=
     (∃ mn mx : Nat, ⌜op = .del false mn mx⌝ ∗ compLb rc mx ∗ latLb rc mx ∗ durLb γ i mx))
 
 /-- (hraft_robust) **Raft's window family for its stable store** (`isStableStore`'s `Ws`): the vote's second
-write and the term writes lend `winRes`; the vote's first write (`LastVoteCand`) lends nothing. -/
+write and the term writes lend `winRes`; the vote's first write (`LastVoteCand`) lends a quarter of the main
+goroutine's view at a state that has not voted in its term (hraft_robust lo, r6x R7: so a crash keeping the new
+candidate keeps `voteMatches`, `dead_voteCand`). -/
 def stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
   iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winRes γ rc i s p) ∨
-    (∃ vb : List w8, ⌜op = .set (go!"LastVoteCand" : List w8) vb⌝) ∨
+    (∃ (vb : List w8) (s : SState), ⌜op = .set (go!"LastVoteCand" : List w8) vb ∧ s.vterm < s.term⌝ ∗
+      srvVq rc s) ∨
     (∃ (kb : List w8) (v : w64) (D : StableAbs) (g : w64),
       ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v⌝ ∗ stVq rc D g ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))

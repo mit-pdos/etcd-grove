@@ -2130,9 +2130,9 @@ theorem setUint64_term_win (s : SState) (tp : TermPend) (tv : Nat) (D : StableAb
     rcases ht with ⟨rfl, _⟩ | ⟨rfl, rfl⟩ <;> rfl
   iintro HW
   iunfold stWin at HW
-  icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%vb, %hop⟩ | ⟨%kb, %v, %D', %g', %hop, Hq3, Hpw3⟩)
+  icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%vb, %s0, %hop, -⟩ | ⟨%kb, %v, %D', %g', %hop, Hq3, Hpw3⟩)
   rotate_left
-  · cases hop
+  · cases hop.1
   · icombine Hpw3 Hpw gives %h
     exact absurd h.2 (by simp)
   ihave ⟨%heq, Hpw, Hv, Hst, Htp, -⟩ := winRes_back γ rc i s s' (.term tp) p' D g rfl $$ [HW Hpw Hq Hsq]
@@ -2203,9 +2203,26 @@ theorem set_voteCand_win (s : SState) (D : StableAbs) (g : w64) (c : List w8)
           (rc.ownS { D0 with bytes := D0.bytes.insert (go!"LastVoteCand" : List w8) c }
             ={∅, ⊤ \ ↑storeN}=∗ Ψ)) := by
   iintro #Hd Hv Hst Hk
-  isplitl []
-  · iunfold stWin; iright; ileft; iexists c; ipureintro; rfl
-  iintro -
+  unfold srvV
+  ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half rc.dur.sv (1 : Qp).half _).1 $$ Hv
+  isplitl [Hv2]
+  · iunfold stWin; iright; ileft; iexists c, s; unfold srvVq; iframe Hv2; ipureintro; exact ⟨rfl, hv⟩
+  iintro HW
+  iunfold stWin at HW
+  icases HW with (⟨%s', %p', %hok, -⟩ | ⟨%vb, %s', %hop, Hv2⟩ | ⟨%kb, %v, %D', %g', %hop, -⟩)
+  · exfalso
+    rcases p' with _ | _ | _ | _ | _ | _ | (_ | _) <;> simp [pendStOk] at hok
+  rotate_left
+  · exfalso; cases hop.1
+  unfold srvVq
+  icombine Hv1 Hv2 gives %h2
+  have e2 := h2.2
+  simp only [Prod.mk.injEq] at e2
+  obtain ⟨rfl, -, -⟩ := e2
+  ihave Hv := (ghostVar_split_half rc.dur.sv (1 : Qp).half _).2 $$ [Hv1 Hv2]
+  · iframe
+  ihave Hv : srvV rc s $$ [Hv]
+  · unfold srvV; iexact Hv
   iapply (stableWrite_au γ rc i (fun D0 => { D0 with bytes := D0.bytes.insert (go!"LastVoteCand" : List w8) c })
     iprop(srvV rc s ∗ stVS rc D g ∗
       (srvV rc s -∗ stVS rc { D with bytes := D.bytes.insert (go!"LastVoteCand" : List w8) c } g ={⊤ \ ↑storeN}=∗ Ψ)) Ψ)
@@ -2269,9 +2286,9 @@ theorem setUint64_vote_win (s : SState) (c : SID) (li lt : Nat) (D : StableAbs) 
   · iunfold stWin; ileft; iexists s, (Pend.vote c li lt); iframe HW; ipureintro; rfl
   iintro HW
   iunfold stWin at HW
-  icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%vb, %hop⟩ | ⟨%kb, %v, %D', %g', %hop, Hq3, Hpw3⟩)
+  icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%vb, %s0, %hop, -⟩ | ⟨%kb, %v, %D', %g', %hop, Hq3, Hpw3⟩)
   rotate_left
-  · cases hop
+  · cases hop.1
   · icombine Hpw3 Hpw gives %h
     exact absurd h.2 (by simp)
   ihave ⟨%heq, Hpw, Hv, Hst, Hcand, -⟩ := winRes_back γ rc i s s' (.vote c li lt) p' D g rfl $$ [HW Hpw Hq Hsq]
@@ -2653,6 +2670,41 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
       · intro k h1 h2; omega
       · intro _ k e h; simp at h
     · rw [hlat]; simp only [latIdxD]; omega
+
+/-- (hraft_robust lo, r6x R7) **A surviving `LastVoteCand` write** (the vote's first, `persistVote`): its
+window's quarter view agrees with the dead state's, which had not voted in its term, so the dead state over the
+image with the new candidate keeps `voteMatches` (no step fires). -/
+theorem dead_voteCand (X : SrvDur) (vb : List w8) :
+    srvDead γ rc i X ∗ stWin γ rc i (.set (go!"LastVoteCand" : List w8) vb) ⊢
+      ∃ X' : SrvDur, deadCore γ rc i X' ∗
+        ⌜X'.lat = X.lat ∧ X'.A = X.A ∧ X'.D = { X.D with bytes := X.D.bytes.insert (go!"LastVoteCand" : List w8) vb }⌝ := by
+  unfold srvDead
+  iintro ⟨⟨Hc, Hsv, Hst⟩, HW⟩
+  iunfold stWin at HW
+  icases HW with (⟨%s', %p', %hok, -⟩ | ⟨%vb', %s', %hop, Hq⟩ | ⟨%kb, %v, %D', %g', %hop, -⟩)
+  · exfalso
+    rcases p' with _ | _ | _ | _ | _ | _ | (_ | _) <;> simp [pendStOk] at hok
+  rotate_left
+  · exfalso; cases hop.1
+  unfold srvVq
+  icombine Hsv Hq gives %h1
+  have e1 := h1.2
+  simp only [Prod.mk.injEq] at e1
+  obtain ⟨hs, -, -⟩ := e1
+  have hv : X.s.vterm < X.s.term := by rw [hs]; exact hop.2
+  iunfold deadCore at Hc
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, Hlat, Htp, Hdp⟩
+  iexists ({ X with D := { X.D with bytes := X.D.bytes.insert (go!"LastVoteCand" : List w8) vb } })
+  isplitl
+  · iunfold deadCore
+    dsimp only
+    iframe
+    ipureintro
+    obtain ⟨hlo, hlc, hvm, htd, hrest⟩ := Hp
+    refine ⟨hlo, hlc, ?_, htd, hrest⟩
+    unfold voteMatches at hvm ⊢
+    exact ⟨hvm.1, Or.inr (Or.inl hv)⟩
+  ipureintro; exact ⟨rfl, rfl, rfl⟩
 
 /-- (R2) No window survived: the dead state as is. -/
 theorem srvDead_deadCore (X : SrvDur) : srvDead γ rc i X ⊢ deadCore γ rc i X := by
