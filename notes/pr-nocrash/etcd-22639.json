@@ -1,0 +1,20 @@
+{
+  "pr": 22639,
+  "outcome": "no-proof-change",
+  "branch": "pr-nocrash/etcd-22639",
+  "fork_branch": "pr-22639-nocrash-goose-lean",
+  "start_utc": "2026-11-28T05:13:39Z",
+  "end_utc": "2026-11-28T05:29:47Z",
+  "vm_builds": 1,
+  "vm_build_seconds": 850,
+  "go_conflicts": 0,
+  "lean_files_changed": 1,
+  "lean_lines_added": 8,
+  "lean_lines_removed": 5,
+  "theorem_axioms_unchanged": true,
+  "functions_reproved": [],
+  "spec_changes": [],
+  "new_axioms": [],
+  "axioms_rereviewed": ["transport.NewTimeoutTransport.wp_proof: still true of the PR's code (not in etcd_safe_nocrash's trust base); docstring updated"],
+  "generated_lines": {"Code": [6, 28], "GeneratedProof": [0, 19]}
+}
