@@ -546,3 +546,26 @@ never decreases: `CertBaseK`'s third conjunct).
   `k` (certified): `walHistCertsK_dangling`. `rnDurK_crash.law`'s post now carries
   `walDanglingValid γn.cl Hc` at the crashed prefix `Hc`. (No linked producer of `srvCrashImageAt` yet: the
   crash image is not linked, as before.)
+
+### Build and handoff (R3-8 stopped at the coordinator's context stop)
+
+- Done (commit `808036b3de`, plus the docstring commit after it): `walDanglingValid` (`InvWalCrash.lean`; its
+  docstring is exactly the approved sentence, provenance in a `--` comment above it), the conjunct in
+  `srvDiskImageAt` and `srvCrashImageAt`, `walHistCertsK` keeping `walDanglingValid cl (Hs.take k)`,
+  `walHistCertsK_dangling`/`_dangling_all`/`walDanglingValid_nil` (`InvWalCrashLaws.lean`), the take and
+  crash laws' posts, `rnWalClosedW`, `rnRestartWal cl h σ` (a new `cl` argument, carrying it),
+  `wal.restartOk_startRK` taking it, and the plumbing (`raftNode.onStop`, `StopShutdown`, `NewServerR`,
+  `srvFilesCH_dataDir_len` in place of `srvFilesC_dataDir_len`, `NodeStart`, `InvNodeStart`, `newRaftNode`).
+  No new `sorry`; the one `sorry` is still `wal.restartOk_startRK`'s `hrd` (step 3).
+- **Targeted build of `808036b3de` on fk-lean2: FAILED** (log `/shared/tmp/r3-8-b1.log`), at the first module
+  of the cone, unfixed:
+  `InvWalCrashLaws.lean:143:2: iframe: cannot frame iprop(walHistCerts cl sd (List.drop k Hs) ∗ walDanglingValid cl (List.take k Hs))`.
+  The fix: in `walHistCertsK_snapCert` (line 140) the pattern `⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc⟩` needs the new
+  component, `⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc, -⟩`. Nothing after `InvWalCrashLaws` was built, so the rest of the
+  cone is unchecked: next, fix that line and rebuild the same targets (`NewServerR`, `StopShutdown`,
+  `raftNode__onStop`, `InvWalCrashSteps`, `InvWalCrashLaws`, `bootstrappedRaft__newRaftNode`, `NodeStart`,
+  `NewServerRAt`, `NewServerCrash`), then the Link and a full build.
+- **The branch does not build at this hand-off** (the coordinator's stop came before the fix).
+- Step 3 (the consumer: generalize `recsAt`/`HistReadsK`/`CertBaseK` to the dangling records and close
+  `hrd`) is not started. Note for it: `walHistCertsK` now also gives `walDanglingValid` of the base history,
+  and `rnRestartWal` carries it into `rnRestartAllocK_law_holds`.

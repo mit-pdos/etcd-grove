@@ -247,13 +247,11 @@ instance walHistCerts_persistent (cl : Cluster) (sd : w64 → IProp GF) (Hs : Wa
     Persistent (walHistCerts (GF := GF) cl sd Hs) := by
   unfold walHistCerts; infer_instance
 
-/-- (Item 3, 2026-11-28, approved by coordinator-E on #50 22:57:17Z) **Every snapshot record above the last
-saved commit is a valid snapshot of the cluster** (persistent): every snapshot record of `Hs` above its last
-saved commit, which a restart's read drops now (`walRead`'s `walKeep`) and a later commit's read revives,
-is a valid snapshot of the cluster `cl` (`snapshotValid` of the snapshot of no data, `walOpCert`'s). The
-graceful and the crash images carry it at their files' history (`srvDiskImageAt`, `srvCrashImageAt`); a
-restart's invariant needs it for the dangling records it inherits. [trusted meaning: on the list for the
-final low-level crash review] -/
+-- (Item 3, 2026-11-28, approved by coordinator-E on #50 22:57:17Z; on the list for the final low-level crash
+-- review) The records above the last saved commit are those a restart's read drops now (`walRead`'s
+-- `walKeep`) and a later commit's read revives; `snapshotValid` of the snapshot of no data is `walOpCert`'s.
+-- The graceful and the crash images carry it at their files' history (`srvDiskImageAt`, `srvCrashImageAt`).
+/-- every snapshot record above the last saved commit is a valid snapshot of the cluster -/
 def walDanglingValid (cl : Cluster) (Hs : WalHist) : IProp GF :=
   iprop(□ ∀ (m : SnapshotMetadataM) (al : Bool),
     ⌜WalOpG.snap m al ∈ Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
