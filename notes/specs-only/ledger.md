@@ -9843,4 +9843,14 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `rvOfMsg(out.ErrMsg)` for an error message not of `preMsgL` form, which no spec bounds: either
   `storeDoOk` (undischarged) adds "`rvOfMsgL y.ErrMsg' < storeRevBound`" (`OutRevsBelow`), or `distS`'s
   `ioOk` carries it. Needs the coordinator's decision before Lean.
-- **Decision.** Pending (coordinator, etcd-grove-03).
+- **Decision.** Coordinator (etcd-grove-03), 2026-11-28: **strengthen `HistoryRevs.spec`'s post with `RevsLBelow R`**
+  (on `lean` since K9, an internal spec: in place, re-proved), the vocab diff of `k8s_robust_single_process` and
+  `k8s_authz_robust` against `/shared/tmp/k8-27/tcb-after/` to stay empty. **The `rvOfMsg(out.ErrMsg)` bound goes into
+  `storeDoOk`'s `OutRevsBelow`** (a revision an error message names is an output revision like the others, same
+  discharger: `Serve` + K10's store bound), not `distS`'s `ioOk`. As drafted (K8-46, not yet built): premise
+  `∀ p ∈ xs, RecBelow (2^62) p.1 p.2` (`HistRevsDefs`: exactly what export.go records, under its conditions) and post
+  `RevsLBelow R`; `OutRevsBelow` (Kind ≠ 5) gains `rvOfMsgL y.ErrMsg' < B` **and** the list's items as
+  `decItemRVsL` decodes them (`HistoryRevs` records the decoded items; the existing clause is over `encItemsL os`
+  and `decItemRVsL` is not injective, so it does not give them) — the latter is the same kind of change and the
+  same discharger (the store's answer is `encItemsL` of its objects, `decItemRVsL_encItemsL`), **for coordinator
+  confirmation**.

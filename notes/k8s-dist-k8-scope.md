@@ -1733,7 +1733,7 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no top-level statement or trusted tex
 
 | Premise | Discharged by |
 |---|---|
-| `storeDoOk`'s `OutRevsBelow storeRevBound x so.Out'` (contract post; its watch half bounds every decoded event but an error's, `e.t ≠ 4`: accepted, coordinator K8-42) | K10: a server's events have types 0–3 (the store's objects) and 5 (the zero object), all from the store at revisions `< storeRevBound`; with `Serve.spec`'s proof (answers from the store) and K10's revision law (store revision `< storeRevBound`) — decision 1 |
+| `storeDoOk`'s `OutRevsBelow storeRevBound x so.Out'` (contract post; its watch half bounds every decoded event but an error's, `e.t ≠ 4`: accepted, coordinator K8-42) | K10: a server's events have types 0–3 (the store's objects) and 5 (the zero object), all from the store at revisions `< storeRevBound`; (K8-46, ledger 2026-11-28 "`RevsLBelow`") the revision an error message names (`rvOfMsg`) is the store's, from etcd's compacted or future error, and a list's decoded items are the store's objects; with `Serve.spec`'s proof (answers from the store) and K10's revision law (store revision `< storeRevBound`) — decision 1 |
 | **`storeDoOk`'s `x.Kind' = 5 → ¬ WFailed → |decWEventsL WEvents'| ≤ 200`** (new, K8-43; coordinator etcd-grove-03: the answer is the **API server's** `consume` — the client's `apply` closure only calls `remote.Do`, the events come from `etcd3.Serve` → `runWatch` → `watchEvents` → `consume` on the server; so the bound is a contract post, not a closure fact) | K10 links it: `Serve` via `consume.spec`'s `rs.length ≤ 200` (K8-38), carried through `watchEvents`/`runWatch`/`Serve` posts and the codec |
 | `uint.nat r2 < storeRevBound` | K10's revision law (K8-34) |
 | `Clients·Ops + Watchers·WOps < 2^48` (K8-38: was `2^60`; B2 (b)) | `MainDeployment` from `WellFormed` (K12, K8-34) |
@@ -2208,3 +2208,24 @@ in `RunStore.wp_proof` (no `Link`/`Results` reaches it): right after the `Histor
 **Build of record**: `bef1089d9d` (this note's first version), fk-lean1, exit 0, 0 errors (K8-42's 12 targets,
 `/shared/tmp/k841-targets.txt`; one `sorry` warning in k8s/dist, `RunStore.wp_proof`'s WIP; log
 `/shared/tmp/k845-build1.log`). `etc/tier-check.py --check`: ok.
+
+## Handoff K8-46 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No Lean change committed (stopped at the context limit before a check came back):
+the branch is K8-45's build of record (`bef1089d9d`, Lean unchanged since). No axiom, top-level statement, trusted
+text or Go changed (rule #8).
+
+- **Coordinator decision (etcd-grove-03), recorded** (ledger 2026-11-28 "`HistoryRevs` / `CheckShared`: `RevsLBelow`",
+  premise table's `OutRevsBelow` row): `HistoryRevs.spec`'s post gains `RevsLBelow R`; `rvOfMsg(out.ErrMsg)`'s bound
+  goes into `storeDoOk`'s `OutRevsBelow`.
+- **Drafted, unchecked**: `/shared/tmp/k846-wip.patch` (`git apply` on this branch): `RecBelow` in `HistRevsDefs`
+  (premise of `HistoryRevs.spec`, post `∧ RevsLBelow R`, `SharedModelDefs` imported by the spec); `OutRevsBelow`
+  (`Calls.lean`, now importing `HistRevsDefs`) gains `rvOfMsgL y.ErrMsg' < B` and the decoded items' bound (**ask
+  the coordinator** to confirm the items half, ledger); `HistoryRevs.wp_proof`: `S` becomes `uint.nat v < 2^62 ∧ v ∈
+  flatMap insL`, `hrc := Hrec _ …` per operation, 11 `sorry -- BOUND` at the `Hnum'`/`Hobj'` sites (each: the
+  matching `hrc` conjunct with the branch's facts), the anchors' bound done (`hSB`), `byKey`/`fastByKey` `sorry`:
+  carry `∀ v ∈ Lb, S v` (and `Lf`) in the inner loop, keep `wp_Sort`'s `Perm` (now `-`), and give `slOwn` a `⌜∀ v ∈
+  L, S v⌝` so `slOwn_choose` yields the bound of `fb`/`ff`. The patch's `sorry`s are in a linked proof: never commit
+  them; finish, then `RunStore`'s call (`RecBelow` from `InRevsBelow`, the cached bound, `OutRevsBelow`).
+- **Then**: the vocab diff (`k8s_robust_single_process`, `k8s_authz_robust` vs `/shared/tmp/k8-27/tcb-after/`; must
+  be empty), `CheckShared` + `storeLin_shared`, then `FailureFree`, `NoForeign`, `RealCheck` + `storeLin_real`.
