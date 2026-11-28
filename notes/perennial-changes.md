@@ -4949,11 +4949,12 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   (`Dsverify/Proof/github_com/hashicorp/raft/examples/hraftnet/DeploymentLit.lean`).
 - **Workaround.** `Proof/SliceLit.lean` (imports only Perennial; moved unchanged out of etcd/dist's
   `DeploymentLit.lean`): `arrayLitKEe`, `arrayLiteralSize_unkeyed`, `wp_arrayLit_exprs_set_val`,
-  `wp_arrayLit_exprs_set`, `wp_arrayLit_exprs_fold`, `wp_slice_literal_ex`, `wp_sliceLit_exprs`, and the
+  `wp_arrayLit_exprs_set`, `wp_arrayLit_exprs_fold`, `wp_slice_literal_exprs_ex` (etcd/dist's
+  `wp_slice_literal_ex`, renamed: the tcb report loads the Dsverify part's roots together, and raxos's
+  copy declares `Perennial.wp_slice_literal_ex`), `wp_sliceLit_exprs`, and the
   helpers `bigSepL2_ownSlice_persist`, `bigSepL2_eq_map`. No axiom. Similar local copies:
   `Dsverify/Proof/raxos/Proxy/SliceLit.lean`, `Proof/.../mvccfull/SliceLiteralEx.lean` and raft's
-  `LemmasEnts.lean` each prove a `wp_slice_literal_ex` (the first in namespace `Perennial`, the same name
-  as `Proof/SliceLit.lean`'s: no module imports both today).
+  `LemmasEnts.lean` each prove a `wp_slice_literal_ex`.
 - **Proposed change.** These lemmas in Perennial's `Golang/Theory/ArrayLit.lean`/`Slice.lean` (one
   `wp_slice_literal_ex`, the copies here retired onto it), `bigSepL2_eq_map`/`bigSepL2_ownSlice_persist` with
   the big-op and slice lemmas. Facts about GooseLang only; no model change.

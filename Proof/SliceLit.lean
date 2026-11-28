@@ -141,7 +141,7 @@ theorem wp_arrayLit_exprs_fold {s : Stuckness} {E : CoPset} (n : Int) (t : go.Go
 set_option goose.wp.unfoldSliceLiterals true in
 /-- **A slice literal**, its array literal's elements chosen as it evaluates (Perennial's
 `wp_slice_literal_nonnull` fixes them beforehand). -/
-theorem wp_slice_literal_ex {s : Stuckness} {E : CoPset} {st t : go.GoType} {V : Type}
+theorem wp_slice_literal_exprs_ex {s : Stuckness} {E : CoPset} {st t : go.GoType} {V : Type}
     [ZeroVal V] [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V t] [st ↓u go.SliceType t]
     (kvs : List keyed_element) (Φ : val → IProp GF) :
     iprop(⌜go.arrayLiteralSize kvs < 2 ^ 63⌝ -∗
@@ -193,7 +193,7 @@ theorem wp_sliceLit_exprs {s : Stuckness} {E : CoPset} {st t : go.GoType} {A V :
     iprop(∀ (sl : GoSlice) (vs : List V), sl ↦* vs -∗ ([∗list] x;v ∈ xs;vs, P x v) -∗ Φ #sl) ⊢
       WP (App (Val (GoInstruction (CompositeLiteral st)))
         (Val (LiteralValueV (xs.map (fun x => arrayLitKEe t (f x)))))) @ s; E {{ Φ }} := by
-  refine .trans ?_ (wp_slice_literal_ex (V := V) _ Φ)
+  refine .trans ?_ (wp_slice_literal_exprs_ex (V := V) _ Φ)
   rw [arrayLiteralSize_unkeyed]
   have he0 : ∀ Ψ : val → IProp GF,
       iprop(∀ acc, ⌜acc = List.replicate (xs.length : Int).toNat (zero_val V)⌝ -∗
