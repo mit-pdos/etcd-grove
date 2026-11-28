@@ -616,3 +616,29 @@ checked. Left unfixed, as the coordinator asked.
 2. Run the "after" side of the vocabulary diff.
 3. Then the dist makers, and `Apply`'s list case on `listQD`: `listQD_pure` gives `kvKeysShortP regP` and
    `valsOkP`, which is what `call.spec` now asks.
+
+## Handoff K8-13 (2026-11-28)
+
+**The branch builds.** Cone build on fk-lean1 (`wt/k8s-dist-k8/2026-11-28`) at `0d307bdbce`: the `k8s/all`,
+`k8s/compactor`, `k8s/etcd3` and k8s-store (`k8s_io/apiserver/.../etcd3`) `Results`, dist `StoreList`,
+`StoreRW`, `PfxTxn`, and the `all`/`authz` `TopLevelRobustness`: **exit 0**. `etc/importers.py --leaves` of the
+changed specs (`call`, `runWatch`, `store__{GetList,Watch}`) and of `StoreInv` gives only those targets. No
+`sorry` added, so K8-12's WIP commit is closed.
+- `ListDefsP.lean`: `kInScope_prefix` ends with `List.prefix_refl _`. `filter_le_pfx` is proved as
+  `kvKeysShortP_mono` is: `l.filter g` is the prefix filter followed by `g` (`List.filter_filter`, `filter_congr`),
+  then `length_filter_le`. This toolchain's core has no `List.monotone_filter_right` (that lemma is Mathlib's).
+  `etc/lean-check.py` was not run because this worktree has no local build. The remote build checked it.
+- `watchChan__syncPaginated.lean`: at `:389` the prefix is `pk`, because `subst hpk0` eliminates `kp`. At `:663`
+  `hσpos` needs both bounds of `hwh0`: `obtain ⟨h1, h2, -⟩`.
+
+**Vocabulary diff: unchanged.** `etc/theorem-tcb.py` on the branch (`/shared/tmp/k8-13/tcb-after/`) against K8-12's
+base run (`/shared/tmp/k8-12/tcb-before/`): `diff -r` is empty for both `k8s_robust_single_process` and
+`k8s_authz_robust`. The comparison covers the whole TCB text, so every top-level statement, its premises and
+its axioms are the same.
+
+**Next** (not started):
+1. The dist makers: `list_maker`/`list_makerP`/`plainL_maker{,P}` (etcd3 `InvSteps.lean` ~1509-1660) restated
+   over `kvPfxHP ∗ kInvD ∗ monoListLbOwn`, from `listD_read_au`, `plainLD_read_au` and `listD_later_au`. Decide
+   the member list first: what the dist `Apply` iterates over (`c.K.kvs` in etcd3) when there is one shared KV.
+2. `Apply`'s list case on `listQD`. `listQD_pure` gives `kvKeysShortP regP σ ∧ valsOkP σ`, which is what
+   `call.spec` now asks for.
