@@ -1,20 +1,23 @@
 /-
-The hraft kit's deployment start (notes/dsv-hraft.md, S5g; vr's `vsrnet/Start.lean`): from the protocol
-library's registry and the deployment's addresses unset, the kit's ghost state and every machine's share:
+The hraft kit's deployment start (notes/dsv-hraft.md, S5g, "The deployment"; vr's `vsrnet/Start.lean`):
+for any well-formed deployment `D` (`hraft_dist.Deployment.WF`), from the protocol library's registry
+and the deployment's addresses unset, the kit's ghost state and every machine's share:
 
-* remote's slot map with the client addresses' call budgets `orchBud` (`mapCtx_alloc`), the clients'
-  ghost state (`kit_start`: the model's halves, the escrow's map, the counters at 1, the ids' invariant),
-  remote's pending library over the model's half (`pend_alloc`);
-* the protocols of sizes 3 and 5 before their receipts (`gprot.alloc_names`, over the six servers, the
-  first configuration `bootSrvs n`), the draw's map `γc`, the frontier's list `fr` (empty), the share
-  tokens `sh` (keys 0..6: 0 the orchestrator's `drawTok`, `j` server `j`'s), the draw's invariant
-  (undrawn);
+* remote's slot map with the client addresses' call budgets `orchBud` (`mapCtx_alloc`, over
+  `D.clients`), the clients' ghost state (`kit_start` for `D.nc` clients: the model's halves, the
+  escrow's map, the counters at 1, `seqs0`, the ids' invariant), remote's pending library over the
+  model's half (`pend_alloc`);
+* the protocols of sizes `1..D.ns` before their receipts (`alloc_family`: `gprot.alloc_names` per
+  size, over the deployment's servers, the first configuration `bootSrvs n`), the draw's map `γc`,
+  the frontier's list `fr` (empty), the share tokens `sh` (keys `0..D.ns`: 0 the orchestrator's
+  `drawTok`, `j` server `j`'s), the draw's invariant (undrawn);
 * the rpc world `W` (raw net/rpc; the services `kitSSOf`: the drawn protocol's `RaftRPC` and `API` at
-  each server address), its registry's invariant, a listener at each server address (`rpcLisP_set`,
-  from the address unset: `addrUnset_lisUnset`), the configuration addresses' `confProto`, the client
-  addresses' remote protocols of `regR K.g.st`;
+  each server address `D.srvA`), its registry's invariant, a listener at each server address
+  (`rpcLisP_set`, from the address unset: `addrUnset_lisUnset`), the configuration addresses'
+  (`D.cfgA`) `confProto`, the client addresses' remote protocols of `regR K.g.st`;
 * the shares: the orchestrator's `orchShare K γp`, client `c`'s `cliShare K c` (`Client.spec`'s
-  precondition but its packages' facts and the codec), server `j`'s `srvShare K j`.
+  precondition but its packages' facts, the codec and the deployment's value), server `j`'s
+  `srvShare K j`.
 -/
 module
 
@@ -39,13 +42,46 @@ open github_com.hashicorp.raft github_com.hashicorp.raft.gprot github_com.hashic
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-theorem serverAddrs_ok [GooseExts] : ∀ a ∈ serverAddrs, addrOk a = true ∧ listenOk a = true := by
-  decide
+/-! ## Maps with given keys -/
 
-/-- The clients' counters at the start: client `c < 5` at 1. -/
-def seqs0 : GMap Nat Nat :=
-  ((((((∅ : GMap Nat Nat).insert 4 1).insert 3 1).insert 2 1).insert 1 1).insert 0 1)
+/-- The map of every key of `l` to `v`. -/
+def keysMap {V : Type _} (l : List Nat) (v : V) : GMap Nat V := l.foldr (fun k m => m.insert k v) ∅
 
+theorem keysMap_cons {V : Type _} (a : Nat) (l : List Nat) (v : V) :
+    keysMap (a :: l) v = (keysMap l v).insert a v := rfl
+
+theorem keysMap_lookup {V : Type _} (v : V) :
+    ∀ (l : List Nat) (k : Nat), (keysMap l v).lookup k = if k ∈ l then some v else none
+  | [], k => by simp [keysMap]
+  | a :: l, k => by
+    rw [keysMap_cons, GMap.lookup_insert_eq_iff, keysMap_lookup v l k]
+    by_cases h : a = k
+    · subst h; simp
+    · have h' : k ≠ a := Ne.symm h
+      simp [h, h']
+
+/-- The clients' counters at the start: client `c < nc` at 1. -/
+def seqs0 (nc : Nat) : GMap Nat Nat := keysMap (List.range nc) 1
+
+theorem seqBound_seqs0 (nc : Nat) : SeqBound nc (seqs0 nc) := by
+  intro c m h
+  unfold seqs0 at h
+  rw [keysMap_lookup] at h
+  split at h
+  · rename_i hc; exact List.mem_range.1 hc
+  · cases h
+
+/-- `List.idxOf` of a list without duplicates finds an element at its index. -/
+theorem idxOf_getElem_nodup {α : Type _} [BEq α] [LawfulBEq α] :
+    ∀ (l : List α) (i : Nat) (h : i < l.length), l.Nodup → l.idxOf l[i] = i
+  | [], _, h, _ => absurd h (by simp)
+  | a :: l, 0, _, _ => by simp
+  | a :: l, i + 1, h, hnd => by
+    have hn := List.nodup_cons.1 hnd
+    have hi : i < l.length := by simpa using h
+    have hne : a ≠ l[i] := fun e => hn.1 (e ▸ List.getElem_mem hi)
+    rw [List.getElem_cons_succ, List.idxOf_cons, ite_eq_right (by simpa using hne),
+      idxOf_getElem_nodup l i hi hn.2]
 
 section lis
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
@@ -106,47 +142,136 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 
 /-- **The world's services** at the server addresses, of the deployment's ghost names `K`: server
-`j`'s address (`serverAddrs[j-1]`) offers the drawn protocol's `RaftRPC` of `j` and the `API`. -/
+`j`'s address (`K.D.srvA[j-1]`) offers the drawn protocol's `RaftRPC` of `j` and the `API`. -/
 def kitSSOf (K : HK GF) (a svc : GoString) : Option (net.rpc.MethodSpec GF) :=
-  if a ∈ serverAddrs then
-    (if svc = rpctransport.svcName then some (raftSvcK K (serverAddrs.idxOf a + 1))
+  if a ∈ K.D.srvA then
+    (if svc = rpctransport.svcName then some (raftSvcK K (K.D.srvA.idxOf a + 1))
      else if svc = go!"API" then some (apiSvcK K) else none)
   else none
 
-theorem serverAddrs_idx (j : Nat) (hj : 1 ≤ j ∧ j ≤ 6) :
-    serverAddrs.getD (j - 1) go!"" ∈ serverAddrs ∧
-      serverAddrs.idxOf (serverAddrs.getD (j - 1) go!"") + 1 = j := by
-  have : j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+theorem srvA_getD (D : hraft_dist.Deployment) (j : Nat) (hj : 1 ≤ j ∧ j ≤ D.ns) :
+    D.srvA[j - 1]? = some (D.srvA.getD (j - 1) go!"") := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by
+    rw [hraft_dist.Deployment.srvA_length]; omega)]
+  rfl
+
+theorem srvA_idx (D : hraft_dist.Deployment) (hnd : D.srvA.Nodup) (j : Nat) (hj : 1 ≤ j ∧ j ≤ D.ns) :
+    D.srvA.getD (j - 1) go!"" ∈ D.srvA ∧ D.srvA.idxOf (D.srvA.getD (j - 1) go!"") + 1 = j := by
+  have hl : j - 1 < D.srvA.length := by rw [hraft_dist.Deployment.srvA_length]; omega
+  have he : D.srvA.getD (j - 1) go!"" = D.srvA[j - 1] := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hl]; rfl
+  rw [he]
+  exact ⟨List.getElem_mem _, by rw [idxOf_getElem_nodup _ _ hl hnd]; omega⟩
 
 theorem kitSS_of (K : HK GF) (h : ∀ a svc, K.W.SS a svc = kitSSOf K a svc) : kitSS K := by
   intro j svc hj1 hj6
   rw [h]
   unfold kitSSOf
-  obtain ⟨hm, hi⟩ := serverAddrs_idx j ⟨hj1, hj6⟩
+  obtain ⟨hm, hi⟩ := srvA_idx K.D K.hD.srvA_nodup j ⟨hj1, hj6⟩
   rw [if_pos hm, hi]
 
-/-- Client machine `c`'s share of the start: `Client.spec`'s precondition but its packages' facts and
-net/rpc's codec. -/
+/-- Client machine `c`'s share of the start: `Client.spec`'s precondition but its packages' facts,
+net/rpc's codec and the deployment's value. -/
 def cliShare [ρ : RemoteGS] (K : HK GF) (c : Nat) : IProp GF :=
   iprop(⌜kitSS K⌝ ∗ drawInv K ∗ idInv K.g ∗ seqOwn K.g c 1 ∗
-    ([∗list] a ∈ serverAddrs, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
-    remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) (clientAddrs.getD c go!"") ∗
-    ⌜ρ.bud (clientAddrs.getD c go!"") = some orchBud⌝)
+    ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
+    remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) (K.D.clients.getD c go!"") ∗
+    ⌜ρ.bud (K.D.clients.getD c go!"") = some orchBud⌝)
 
-theorem seqs0_split (g : KG) :
-    ([∗map] c ↦ m ∈ seqs0, seqOwn (GF := GF) g c m) ⊢ [∗list] c ∈ List.range 5, seqOwn g c 1 := by
-  unfold seqs0
-  iintro H
-  icases (BigSepM.bigSepM_insert (by rfl)).1 $$ H with ⟨H0, H⟩
-  icases (BigSepM.bigSepM_insert (by rfl)).1 $$ H with ⟨H1, H⟩
-  icases (BigSepM.bigSepM_insert (by rfl)).1 $$ H with ⟨H2, H⟩
-  icases (BigSepM.bigSepM_insert (by rfl)).1 $$ H with ⟨H3, H⟩
-  icases (BigSepM.bigSepM_insert (by rfl)).1 $$ H with ⟨H4, -⟩
-  simp only [List.range_succ, List.range_zero, List.nil_append, List.cons_append]
-  iframe H0 H1 H2 H3 H4
-  iapply BigSepL.bigSepL_nil.2; iempintro
+/-- A map of keys without duplicates, as a list. -/
+theorem bigSepM_keysMap {V : Type _} (P : Nat → V → IProp GF) (v : V) :
+    ∀ l : List Nat, l.Nodup → ([∗map] k ↦ x ∈ keysMap l v, P k x) ⊢ [∗list] k ∈ l, P k v
+  | [], _ => by
+    iintro -
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  | a :: l, hl => by
+    have hn := List.nodup_cons.1 hl
+    have hnone : PartialMap.get? (keysMap l v) a = none := by
+      show (keysMap l v).lookup a = none
+      rw [keysMap_lookup, ite_eq_right hn.1]
+    rw [keysMap_cons]
+    iintro H
+    icases (BigSepM.bigSepM_insert hnone).1 $$ H with ⟨Ha, H⟩
+    iapply BigSepL.bigSepL_cons.2
+    iframe Ha
+    iapply bigSepM_keysMap P v l hn.2 $$ H
 
+theorem seqs0_split (g : KG) (nc : Nat) :
+    ([∗map] c ↦ m ∈ seqs0 nc, seqOwn (GF := GF) g c m) ⊢ [∗list] c ∈ List.range nc, seqOwn g c 1 :=
+  bigSepM_keysMap (seqOwn g) 1 (List.range nc) List.nodup_range
+
+/-- A family of protocols updated at `k`. -/
+def updFam (γs : Nat → GNames) (k : Nat) (γ : GNames) : Nat → GNames :=
+  fun n => if n = k then γ else γs n
+
+theorem updFam_eq (γs : Nat → GNames) (k : Nat) (γ : GNames) : updFam γs k γ k = γ := by
+  simp [updFam]
+
+theorem updFam_ne (γs : Nat → GNames) (k : Nat) (γ : GNames) (n : Nat) (h : n ≠ k) :
+    updFam γs k γ n = γs n := by
+  simp [updFam, h]
+
+/-- The protocols of sizes `1..k + 1` (over `ns` servers) before their receipts. -/
+theorem alloc_family_succ (ns : Nat) (hns : ns < 2 ^ 63) : ∀ k : Nat,
+    ⊢ |={⊤}=> ∃ γs : Nat → GNames,
+      ⌜∀ n, 1 ≤ n ∧ n ≤ k + 1 → (γs n).srvs = sidsUpTo ns ∧ (γs n).g = genesisOf (bootSrvs n) ∧
+        (γs n).cv = cfgDec (sidsUpTo ns)⌝ ∗
+      [∗list] m ∈ List.range' 1 (k + 1), (opsAuth (GF := GF) (γs m) ∅ ∗ allocPre (γs m))
+  | 0 => by
+    imod alloc_names (GF := GF) ⊤ (sidsUpTo ns) (genesisOf (bootSrvs 1)) (cfgDec (sidsUpTo ns))
+      (sidsUpTo_nodup ns hns) rfl with ⟨%γ, %h, Hops, Hpre⟩
+    imodintro
+    iexists fun _ => γ
+    isplitr
+    · ipureintro
+      intro n hn
+      have : n = 1 := by omega
+      subst this; exact h
+    rw [show List.range' 1 (0 + 1) = [1] from rfl]
+    iapply BigSepL.bigSepL_cons.2
+    iframe Hops Hpre
+    iapply BigSepL.bigSepL_nil.2; iempintro
+  | k + 1 => by
+    imod alloc_family_succ ns hns k with ⟨%γs, %hγs, Hl⟩
+    imod alloc_names (GF := GF) ⊤ (sidsUpTo ns) (genesisOf (bootSrvs (k + 2))) (cfgDec (sidsUpTo ns))
+      (sidsUpTo_nodup ns hns) rfl with ⟨%γ, %h, Hops, Hpre⟩
+    imodintro
+    iexists updFam γs (k + 2) γ
+    isplitr
+    · ipureintro
+      intro n hn
+      by_cases he : n = k + 2
+      · subst he; rw [updFam_eq]; exact h
+      · rw [updFam_ne _ _ _ _ he]; exact hγs n ⟨hn.1, by omega⟩
+    have hr : List.range' 1 (k + 1 + 1) = List.range' 1 (k + 1) ++ [k + 2] := by
+      rw [List.range'_concat (s := 1) (n := k + 1), show 1 + 1 * (k + 1) = k + 2 by omega]
+    rw [hr]
+    iapply BigSepL.bigSepL_append.2
+    isplitl [Hl]
+    · iapply (BigSepL.bigSepL_impl (Φ := fun _ m => iprop(opsAuth (GF := GF) (γs m) ∅ ∗ allocPre (γs m))))
+        $$ Hl
+      imodintro
+      iintro %i %m %hm Hm
+      have hmk : m ≠ k + 2 := by
+        have := List.mem_of_getElem? hm
+        simp only [List.mem_range'_1] at this
+        omega
+      rw [updFam_ne _ _ _ _ hmk]
+      iexact Hm
+    · iapply BigSepL.bigSepL_cons.2
+      rw [updFam_eq]
+      iframe Hops Hpre
+      iapply BigSepL.bigSepL_nil.2; iempintro
+
+/-- **The protocols of sizes `1..k`** (over `ns` servers, size `n`'s first configuration `bootSrvs n`)
+before their receipts. -/
+theorem alloc_family (ns : Nat) (hns : ns < 2 ^ 63) (k : Nat) (hk : 1 ≤ k) :
+    ⊢ |={⊤}=> ∃ γs : Nat → GNames,
+      ⌜∀ n, 1 ≤ n ∧ n ≤ k → (γs n).srvs = sidsUpTo ns ∧ (γs n).g = genesisOf (bootSrvs n) ∧
+        (γs n).cv = cfgDec (sidsUpTo ns)⌝ ∗
+      [∗list] m ∈ List.range' 1 k, (opsAuth (GF := GF) (γs m) ∅ ∗ allocPre (γs m)) := by
+  obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
+  exact alloc_family_succ ns hns k'
 
 theorem drawInv_alloc (K : HK GF) :
     ghostMapAuth (GF := GF) (K := Nat) (V := Nat) K.γc 1 ∅ ⊢ |={⊤}=> drawInv K := by
@@ -154,7 +279,7 @@ theorem drawInv_alloc (K : HK GF) :
   unfold drawInv
   imod inv_alloc drawN ⊤ iprop(∃ m : GMap Nat Nat, ghostMapAuth K.γc 1 m ∗
     (⌜m = ∅⌝ ∨ ∃ n : Nat, ⌜m = (∅ : GMap Nat Nat).insert 0 n⌝ ∗ drawTok K ∗
-      service.frInv (K.γs n) (K.fcs n) ∗ [∗list] j ∈ List.range' 1 6, (srvPkg K n j ∨ shareTok K j)))
+      service.frInv (K.γs n) (K.fcs n) ∗ [∗list] j ∈ List.range' 1 K.D.ns, (srvPkg K n j ∨ shareTok K j)))
     $$ [H] with #Hi
   · inext
     iexists ∅
@@ -165,14 +290,14 @@ theorem drawInv_alloc (K : HK GF) :
 
 /-- What every server's share holds but its token. -/
 def srvPers (K : HK GF) : IProp GF :=
-  iprop(confProtos K.γc ∗ ([∗list] a ∈ serverAddrs, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
-    ([∗list] a ∈ serverAddrs, net.rpc.rpcLisP (Gg := hG.goose_globalGS) K.W a [] []) ∗
+  iprop(confProtos K.γc K.D ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
+    ([∗list] a ∈ K.D.srvA, net.rpc.rpcLisP (Gg := hG.goose_globalGS) K.W a [] []) ∗
     ⌜kitSS K ∧ γsOk K⌝ ∗ drawInv K)
 
 instance srvPers_persistent (K : HK GF) : Persistent (srvPers K) := by
   unfold srvPers; infer_instance
 
-theorem srvShare_of (K : HK GF) (j : Nat) (hj : 1 ≤ j ∧ j ≤ 6) :
+theorem srvShare_of (K : HK GF) (j : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) :
     □ srvPers K ∗ shareTok K j ⊢ srvShare K j := by
   iintro ⟨#Hp, Ht⟩
   unfold srvPers
@@ -181,33 +306,29 @@ theorem srvShare_of (K : HK GF) (j : Nat) (hj : 1 ≤ j ∧ j ≤ 6) :
   iframe Hcp Hra Hdi Ht
   isplitr
   · iapply (BigSepL.bigSepL_lookup (Φ := fun _ a => net.rpc.rpcLisP (Gg := hG.goose_globalGS) K.W a [] [])
-      (i := j - 1) ?_) $$ Hl
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [serverAddrs]; omega)]
-    rfl
+      (srvA_getD K.D j hj)) $$ Hl
   ipureintro; exact Hss
 
-theorem clientAddrs_getD (c : Nat) (hc : c < 5) :
-    clientAddrs[c]? = some (clientAddrs.getD c go!"") := by
-  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa [clientAddrs] using hc)]
+theorem clients_getD (D : hraft_dist.Deployment) (c : Nat) (hc : c < D.nc) :
+    D.clients[c]? = some (D.clients.getD c go!"") := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hc]
   rfl
 
-/-- **The start**: the kit's ghost state, the addresses' protocols, remote's slot map and pending
-library, and every machine's share. -/
-theorem hraft_start :
+/-- **The start**, for any well-formed deployment `D`: the kit's ghost state, the addresses'
+protocols, remote's slot map and pending library, and every machine's share. -/
+theorem hraft_start (D : hraft_dist.Deployment) (hD : D.WF) :
     ⊢ regCtx (Gg := hG.goose_globalGS) -∗
-      ([∗list] a ∈ hraftKitAddrs, addrUnset (Gg := hG.goose_globalGS) a) ={⊤}=∗
-      ∃ (ρ : RemoteGS) (K : HK GF) (γp : PendNames), orchShare (ρ := ρ) K γp ∗
-        ([∗list] c ∈ List.range 5, cliShare (ρ := ρ) K c) ∗
-        ([∗list] j ∈ List.range' 1 6, srvShare K j) := by
+      ([∗list] a ∈ D.addrs, addrUnset (Gg := hG.goose_globalGS) a) ={⊤}=∗
+      ∃ (ρ : RemoteGS) (K : HK GF) (γp : PendNames), ⌜K.D = D⌝ ∗ orchShare (ρ := ρ) K γp ∗
+        ([∗list] c ∈ List.range D.nc, cliShare (ρ := ρ) K c) ∗
+        ([∗list] j ∈ List.range' 1 D.ns, srvShare K j) := by
   iintro #Hreg Hs
-  unfold hraftKitAddrs
+  unfold hraft_dist.Deployment.addrs
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hs, Hsc⟩
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hsv, Hscf⟩
-  imod mapCtx_alloc (Gg := hG.goose_globalGS) (I := HIn) ⊤ clientAddrs orchBud (by decide)
+  imod mapCtx_alloc (Gg := hG.goose_globalGS) (I := HIn) ⊤ D.clients orchBud hD.clients_nodup
     with ⟨%ρ, %Hρ, #Hmap, Hunits⟩
-  imod kit_start (GF := GF) 5 seqs0 (by decide)
-    (seqBound_insert (by decide) <| seqBound_insert (by decide) <| seqBound_insert (by decide) <|
-      seqBound_insert (by decide) <| seqBound_insert (by decide) (seqBound_empty 5))
+  imod kit_start (GF := GF) D.nc (seqs0 D.nc) hD.nc_le (seqBound_seqs0 D.nc)
     with ⟨%g, -, Hkp, Hst, #Hid, Hseqs⟩
   have hv : ghostVar (GF := GF) (A := service.Reg) g.st (1 : Qp).half [] ⊢
       (regR (GF := GF) (Gg := hG.goose_globalGS) g.st).sysState
@@ -217,31 +338,21 @@ theorem hraft_start :
     fun st => by unfold regR; infer_instance
   imod pend_alloc (Gg := hG.goose_globalGS) (regR g.st) ⊤ (regS (GF := GF)) rfl $$ Hst
     with ⟨%γp, #Hpend, Hlib⟩
-  imod alloc_names (GF := GF) ⊤ allSids (genesisOf (bootSrvs 3)) (cfgDec allSids) allSids_nodup rfl
-    with ⟨%γ3, %h3, Hops3, Hpre3⟩
-  imod alloc_names (GF := GF) ⊤ allSids (genesisOf (bootSrvs 5)) (cfgDec allSids) allSids_nodup rfl
-    with ⟨%γ5, %h5, Hops5, Hpre5⟩
+  have hns63 : D.ns < 2 ^ 63 := by have : D.ns ≤ 255 := hD.ns_le; omega
+  imod alloc_family (GF := GF) D.ns hns63 D.ns hD.ns_pos with ⟨%γs, %hγs, Hds⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Nat) with ⟨%γc, Hc⟩
   imod mono_list_own_alloc (GF := GF) (A := proto.Entry) [] with ⟨%fr, Hfr, -⟩
-  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Unit) with ⟨%sh, Hsh⟩
-  imod ghost_map_insert (GF := GF) 0 () (by rfl) $$ Hsh with ⟨Hsh, Ht0⟩
-  imod ghost_map_insert (GF := GF) 1 () (by rfl) $$ Hsh with ⟨Hsh, Ht1⟩
-  imod ghost_map_insert (GF := GF) 2 () (by rfl) $$ Hsh with ⟨Hsh, Ht2⟩
-  imod ghost_map_insert (GF := GF) 3 () (by rfl) $$ Hsh with ⟨Hsh, Ht3⟩
-  imod ghost_map_insert (GF := GF) 4 () (by rfl) $$ Hsh with ⟨Hsh, Ht4⟩
-  imod ghost_map_insert (GF := GF) 5 () (by rfl) $$ Hsh with ⟨Hsh, Ht5⟩
-  imod ghost_map_insert (GF := GF) 6 () (by rfl) $$ Hsh with ⟨-, Ht6⟩
+  have hnd : (0 :: List.range' 1 D.ns).Nodup :=
+    List.nodup_cons.2 ⟨by simp [List.mem_range'_1], List.nodup_range'⟩
+  imod ghost_map_alloc (GF := GF) (keysMap (0 :: List.range' 1 D.ns) ()) with ⟨%sh, -, Htoks⟩
+  ihave Htoks := bigSepM_keysMap (fun k x => ghostMapElem (GF := GF) (K := Nat) (V := Unit) sh k
+    (DFrac.own 1) x) () _ hnd $$ Htoks
+  icases BigSepL.bigSepL_cons.1 $$ Htoks with ⟨Ht0, Htoks⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := net.rpc.RpcConnNames) with ⟨%γw, Hw⟩
-  let K0 : HK GF := ⟨γc, fun n => if n = 3 then γ3 else γ5, g, fr,
-    ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩, sh⟩
-  let K : HK GF := ⟨γc, fun n => if n = 3 then γ3 else γ5, g, fr,
-    ⟨kitSSOf K0, γw, fun _ => [], fun _ => []⟩, sh⟩
+  let K0 : HK GF := ⟨D, hD, γc, γs, g, fr, ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩, sh⟩
+  let K : HK GF := ⟨D, hD, γc, γs, g, fr, ⟨kitSSOf K0, γw, fun _ => [], fun _ => []⟩, sh⟩
   have hss : kitSS K := kitSS_of K (fun _ _ => rfl)
-  have hγ : γsOk K := by
-    intro n hn
-    rcases hn with rfl | rfl
-    · exact h3
-    · exact h5
+  have hγ : γsOk K := fun n hn => hγs n hn
   imod inv_alloc net.rpc.regN' ⊤ (net.rpc.regInv (Gg := hG.goose_globalGS) K.W) $$ [Hw] with #HregW
   · inext
     unfold net.rpc.regInv
@@ -249,33 +360,36 @@ theorem hraft_start :
     isplitl [Hw]
     · iexact Hw
     iapply BigSepM.bigSepM_empty.2; iempintro
-  imod rpcLis_set_all (G := hG.goose_globalGS) K.W (fun _ => ⟨rfl, rfl⟩) serverAddrs serverAddrs_ok
+  have hsok : ∀ a ∈ D.srvA, addrOk a = true ∧ listenOk a = true := fun a ha =>
+    ⟨hD.srvA_ok a ha, by simp [listenOk, hD.srvA_ok a ha]⟩
+  imod rpcLis_set_all (G := hG.goose_globalGS) K.W (fun _ => ⟨rfl, rfl⟩) D.srvA hsok
     $$ Hreg HregW Hsv with #Hlis
-  ihave #Hra : [∗list] a ∈ serverAddrs, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a $$ []
+  ihave #Hra : [∗list] a ∈ D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a $$ []
   · iapply (BigSepL.bigSepL_mono (Φ := fun _ a => net.rpc.rpcLisP (Gg := hG.goose_globalGS) K.W a [] [])
       (Ψ := fun _ a => net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a)
       (fun {k a} hk => net.rpc.rpcLisP_addrOk K.W a [] []
-        (serverAddrs_ok a (List.mem_of_getElem? hk)).1)) $$ Hlis
-  imod addrs_set_proto (Gg := hG.goose_globalGS) ⊤ (fun _ => confProto γc) (fun _ => ackProto) confAddrs
+        (hsok a (List.mem_of_getElem? hk)).1)) $$ Hlis
+  imod addrs_set_proto (Gg := hG.goose_globalGS) ⊤ (fun _ => confProto γc D.ns) (fun _ => ackProto) D.cfgA
     $$ Hreg Hscf with #Hpcf
   imod addrs_set_proto (Gg := hG.goose_globalGS) ⊤
     (fun a => reqP (Gg := hG.goose_globalGS) (RBase.svc (regR (Gg := hG.goose_globalGS) g.st)) a)
-    (fun _ => repP (Gg := hG.goose_globalGS) (RBase.svc (regR (Gg := hG.goose_globalGS) g.st))) clientAddrs
+    (fun _ => repP (Gg := hG.goose_globalGS) (RBase.svc (regR (Gg := hG.goose_globalGS) g.st))) D.clients
     $$ Hreg Hsc with #Hpc
-  ihave #Hrem : [∗list] a ∈ clientAddrs, remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) a $$ [Hpc]
+  ihave #Hrem : [∗list] a ∈ D.clients, remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) a $$ [Hpc]
   · unfold remoteAddr svcAddr; iexact Hpc
-  ihave #Hcp : confProtos (G := hG.goose_globalGS) K.γc $$ [Hpcf]
+  ihave #Hcp : confProtos (G := hG.goose_globalGS) K.γc K.D $$ [Hpcf]
   · unfold confProtos; iexact Hpcf
   imod drawInv_alloc K $$ [Hc] with #Hdi
   · iexact Hc
-  ihave Hseqs := seqs0_split g $$ Hseqs
+  ihave Hseqs := seqs0_split g D.nc $$ Hseqs
   ihave #Hsp : srvPers K $$ []
   · unfold srvPers
     iframe Hcp Hra Hlis Hdi
     ipureintro; exact ⟨hss, hγ⟩
   imodintro
   iexists ρ, K, γp
-  isplitl [Ht0 Hops3 Hpre3 Hops5 Hpre5 Hkp Hfr Hlib Hunits]
+  isplitr; · ipureintro; rfl
+  isplitl [Ht0 Hds Hkp Hfr Hlib Hunits]
   · unfold orchShare
     iframe Hcp Hra Hdi Hrem Hmap Hpend Hlib Hunits
     isplitr
@@ -283,42 +397,33 @@ theorem hraft_start :
     isplitl [Ht0]
     · unfold drawTok; iexact Ht0
     unfold drawPre drawPre1
-    simp only [K, ↓reduceIte, Nat.reduceEqDiff]
-    iframe Hops3 Hpre3 Hops5 Hpre5 Hkp Hfr
+    iframe Hkp Hfr
+    iexact Hds
   isplitl [Hseqs]
   · iapply (BigSepL.bigSepL_impl (Φ := fun _ c => seqOwn (GF := GF) g c 1)) $$ Hseqs
     imodintro
     iintro %k %c %hk Hn
-    have hc : c < 5 := by
+    have hc : c < D.nc := by
       have := List.mem_of_getElem? hk
       simpa using this
     unfold cliShare
     iframe Hdi Hid Hra Hn
     isplitr; · ipureintro; exact hss
     isplitr
-    · iapply BigSepL.bigSepL_lookup (clientAddrs_getD c hc) $$ Hrem
+    · iapply BigSepL.bigSepL_lookup (clients_getD D c hc) $$ Hrem
     ipureintro
-    rw [Hρ, if_pos (List.mem_of_getElem? (clientAddrs_getD c hc))]
-  rw [show List.range' 1 6 = [1, 2, 3, 4, 5, 6] from rfl]
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [Ht1]
-  · iapply srvShare_of K 1 ⟨by omega, by omega⟩; iframe Hsp; unfold shareTok; iexact Ht1
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [Ht2]
-  · iapply srvShare_of K 2 ⟨by omega, by omega⟩; iframe Hsp; unfold shareTok; iexact Ht2
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [Ht3]
-  · iapply srvShare_of K 3 ⟨by omega, by omega⟩; iframe Hsp; unfold shareTok; iexact Ht3
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [Ht4]
-  · iapply srvShare_of K 4 ⟨by omega, by omega⟩; iframe Hsp; unfold shareTok; iexact Ht4
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [Ht5]
-  · iapply srvShare_of K 5 ⟨by omega, by omega⟩; iframe Hsp; unfold shareTok; iexact Ht5
-  iapply BigSepL.bigSepL_cons.2
-  isplitl [Ht6]
-  · iapply srvShare_of K 6 ⟨by omega, by omega⟩; iframe Hsp; unfold shareTok; iexact Ht6
-  iapply BigSepL.bigSepL_nil.2; iempintro
+    rw [Hρ, if_pos (List.mem_of_getElem? (clients_getD D c hc))]
+  iapply (BigSepL.bigSepL_impl (Φ := fun _ j => ghostMapElem (GF := GF) (K := Nat) (V := Unit) sh j
+    (DFrac.own 1) ())) $$ Htoks
+  imodintro
+  iintro %k %j %hk Ht
+  have hj : 1 ≤ j ∧ j ≤ D.ns := by
+    have := List.mem_of_getElem? hk
+    simp only [List.mem_range'_1, hraft_dist.Deployment.ns] at this ⊢
+    omega
+  iapply srvShare_of K j hj
+  iframe Hsp
+  unfold shareTok; iexact Ht
 
 end start
 
