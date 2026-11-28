@@ -1,0 +1,20 @@
+{
+  "pr": 22265,
+  "outcome": "pr-bug",
+  "branch": "pr-nocrash/etcd-22265",
+  "fork_branch": "pr-22265-nocrash-goose-lean",
+  "start_utc": "2026-11-28T02:08:43Z",
+  "end_utc": "2026-11-28T02:17:30Z",
+  "vm_builds": 1,
+  "vm_build_seconds": 133,
+  "lean_files_changed": 0,
+  "lean_lines_added": 0,
+  "lean_lines_removed": 0,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "axioms_rereviewed": [],
+  "new_axioms": [],
+  "functions_reproved": [],
+  "spec_changes": [],
+  "summary": "The PR bounds syncWatchers' range read to [minRev, minRev+watchBatchMaxRevs+1) but still sets each chosen watcher's minRev to curRev+1 (and moves a watcher with no batch, or an uncapped batch, to synced), so events of the watcher's key in [maxRev, curRev] are never delivered. The syncWatchers proof (verified, reached through syncWatchersLoop; the pre-computed list missed it) cannot re-establish evsWf (delivered = all range events up to minRev). Go test TestSyncWatchersNoEventLossBeyondWindow (fork commit 901bd8408) fails on the PR (fork and upstream head 2c43270eb) and passes without it. 0 conflicts; translation +22/-10 in Code mvcc.lean; no Lean proof change."
+}
