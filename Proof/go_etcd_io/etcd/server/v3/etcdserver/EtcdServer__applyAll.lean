@@ -223,7 +223,15 @@ theorem EtcdServer.applyAll.wp_proofBatch
   (try wp_auto)
   wp_apply hNAC ap _ $$ [Hdone Hdv]
   · iframe Hdone Hdv
+  -- (pr-nocrash etcd#22223) `ep.raftTerm = apply.raftTerm; ep.replayTerms = apply.replayTerms`, for
+  -- `run`'s merged-snapshot job
+  iunfold taReplayBatch at HreplayField
+  icases HreplayField with ⟨%terms, #Hterms, #Hjob⟩
+  iunfold epMergeOwn at Hepm
+  icases Hepm with ⟨%rt0, %terms0, Hrt0, Htm0⟩
   (try wp_auto)
+  ihave Hepm : epMergeAt ep γn rt n $$ [Hrt0 Htm0]
+  · iunfold epMergeAt; iexists terms; iframe Hrt0 Htm0 Hrt Hjob
   -- (D19i part 1) `select { case <-apply.raftAdvancedC: case <-s.stopping: return }`: raft has
   -- advanced past the batch, or the server stops (no snapshot)
   iunfold rnAdvChan at Hracc
@@ -244,10 +252,8 @@ theorem EtcdServer.applyAll.wp_proofBatch
       isplitr
       · iapply ownStopChan_is_chan $$ Hstgc
       iapply stop_chan_receive _ _ _ _ _ $$ Hstgc
-      iintro ⟨-, Hsdone⟩
+      iintro ⟨-, -⟩
       (try wp_auto)
-      ihave Hepm : epMergeAfter s ep γn rt n $$ [Hepm Hsdone]
-      · iunfold epMergeAfter; iright; iframe Hepm; iexists stg, γsg; iframe Hstgf Hsdone
       ihave HtokR : acTok C (ciEff γ st'.k) $$ [HtokR]
       · rw [← srvTokRights_eq C E _ hM]; iexact HtokR
       ihave HKV := (srvApplyKVM_C C s E ρ.wait x' sa').1 $$ HKV
@@ -385,7 +391,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
       srvGoRes s -∗ mvcc.api.mvccReaders E.γ 1 -∗ srvApplyKVC C s E ρ.wait x' sa' -∗
       kvAppliedM C.isOn γr.raft γr.kv srvAuthSt0 (ghostOf rp (A ++ unapplied ai ms)) x' sa' -∗
       srvRestRM C.isOn E γr rp (A ++ unapplied ai ms) -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ boot -∗ srvAppliedOwn γr g' -∗
-      epMergeAfter s ep γn rt n -∗ Φ #()) $$ [HΦ Hss Hbr HAR Hrun HwalT HtokR Hso]
+      epMergeAt ep γn rt n -∗ Φ #()) $$ [HΦ Hss Hbr HAR Hrun HwalT HtokR Hso]
   · iintro %stF %HF Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao Hepm
     ihave Hcs : epConfState ep cs' $$ [Hcs]
     · iunfold epConfState; iframe Hcs Hcsok
@@ -421,19 +427,8 @@ theorem EtcdServer.applyAll.wp_proofBatch
     ipureintro
     exact ⟨hg', HF.1, hai', by rw [HF.2]; exact hci'.imp_left And.right, by rw [HF.2]; exact hciL,
       hat'⟩
-  -- (pr-nocrash etcd#22223) `ep.raftTerm = apply.raftTerm; ep.replayTerms = apply.replayTerms` (until
-  -- the PR the merged-snapshot `select`, now `run`'s job, which reads them)
-  iunfold taReplayBatch at HreplayField
-  icases HreplayField with ⟨%terms, #Hterms, #Hjob⟩
-  iunfold epMergeOwn at Hepm
-  icases Hepm with ⟨%rt0, %terms0, Hrt0, Htm0⟩
-  wp_auto
-  iapply Hfin $$ %st'' %Hst'' Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
-  iunfold epMergeAfter
-  ileft
-  iunfold epMergeAt
-  iexists terms
-  iframe Hrt0 Htm0 Hrt Hjob
+  -- (pr-nocrash etcd#22223: until then the merged-snapshot `select`, now `run`'s job)
+  iapply Hfin $$ %st'' %Hst'' Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao Hepm
 
 set_option maxRecDepth 100000 in
 /-- **`applyAll.spec`** (the auth component's stage 2, 2026-11-04: in both auth modes): the batch

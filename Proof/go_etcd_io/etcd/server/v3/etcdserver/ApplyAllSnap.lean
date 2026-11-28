@@ -275,6 +275,16 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     (try wp_auto)
     wp_apply hNAC ap iprop(True) $$ [Hdone]
     · iframe Hdone
+    -- (pr-nocrash etcd#22223) `ep.raftTerm = apply.raftTerm; ep.replayTerms = apply.replayTerms`, for
+    -- `run`'s merged-snapshot job (the snapshot's replay view tells nothing: above the restart point)
+    iunfold taReplayField at HreplayField
+    icases HreplayField with ⟨%terms, #Hterms⟩
+    iunfold epMergeOwn at Hepm
+    icases Hepm with ⟨%rt0, %terms0, Hrt0, Htm0⟩
+    (try wp_auto)
+    ihave Hepm : epMergeAt ep γn rt n $$ [Hrt0 Htm0]
+    · iunfold epMergeAt; iexists terms; iframe Hrt0 Htm0 Hrt
+      iapply rnReplayJob_above γn terms rt n ha0n
     (try wp_auto)
     -- the post's facts: the KV at the image's log, the voters, the log's last term, the membership
     -- resource at `A'`, the snapshot path's resources at the new backend
@@ -347,7 +357,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         srvGoRes s -∗ mvcc.api.mvccReaders E'.γ 1 -∗ srvApplyKV s E' ρ.wait x' -∗
         kvApplied γr.raft γr.kv A' x' -∗
         srvRest E' γr A' -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ (null : Loc) -∗ srvAppliedOwn γr sv.Metadata'.Index' -∗
-        epMergeAfter s ep γn rt n -∗ Φ #()) $$ [HΦ Hbr HAR' HWA HwalT Hso']
+        epMergeAt ep γn rt n -∗ Φ #()) $$ [HΦ Hbr HAR' HWA HwalT Hso']
     · iintro %stF %HF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao Hepm
       ihave Hcs : epConfState ep cs' $$ [Hcs]
       · iunfold epConfState; iframe Hcs Hcsok
@@ -382,9 +392,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         isplitr
         · iapply ownStopChan_is_chan $$ Hstgc
         iapply stop_chan_receive _ _ _ _ _ $$ Hstgc
-        iintro ⟨-, Hsdone⟩
-        ihave Hepm : epMergeAfter s ep γn rt n $$ [Hepm Hsdone]
-        · iunfold epMergeAfter; iright; iframe Hepm; iexists stg, γsg; iframe Hstgf Hsdone
+        iintro ⟨-, -⟩
         (try wp_auto)
         ihave Hss : srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) $$ [Hsd Hsm Hsf0]
         · iunfold srvSnapState; iexists _, _, _; iframe Hsd Hsm Hsf0 Hmst Hslb0
@@ -416,21 +424,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     ihave Hss : srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) $$ [Hsd Hsm Hsf1]
     · iunfold srvSnapState; iexists _, _, _; iframe Hsd Hsm Hsf1 Hmst Hslb0
       ipureintro; constructor <;> word
-    -- (pr-nocrash etcd#22223) `ep.raftTerm = apply.raftTerm; ep.replayTerms = apply.replayTerms` (until
-    -- the PR the merged-snapshot `select`, now `run`'s job)
+    -- (pr-nocrash etcd#22223: until then the merged-snapshot `select`, now `run`'s job)
     have hF : loopOk γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' := ⟨hlo', hci'⟩
-    iunfold taReplayField at HreplayField
-    icases HreplayField with ⟨%terms, #Hterms⟩
-    iunfold epMergeOwn at Hepm
-    icases Hepm with ⟨%rt0, %terms0, Hrt0, Htm0⟩
-    wp_auto
-    iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
-    iunfold epMergeAfter
-    ileft
-    iunfold epMergeAt
-    iexists terms
-    iframe Hrt0 Htm0 Hrt
-    iapply rnReplayJob_above γn terms rt n ha0n
+    iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao Hepm
 
   | on γa =>
   have hon : E.authOn = true := by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]
@@ -664,6 +660,16 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   (try wp_auto)
   wp_apply hNAC ap iprop(True) $$ [Hdone]
   · iframe Hdone
+  -- (pr-nocrash etcd#22223) `ep.raftTerm = apply.raftTerm; ep.replayTerms = apply.replayTerms`, for
+  -- `run`'s merged-snapshot job (the snapshot's replay view tells nothing: above the restart point)
+  iunfold taReplayField at HreplayField
+  icases HreplayField with ⟨%terms, #Hterms⟩
+  iunfold epMergeOwn at Hepm
+  icases Hepm with ⟨%rt0, %terms0, Hrt0, Htm0⟩
+  (try wp_auto)
+  ihave Hepm : epMergeAt ep γn rt n $$ [Hrt0 Htm0]
+  · iunfold epMergeAt; iexists terms; iframe Hrt0 Htm0 Hrt
+    iapply rnReplayJob_above γn terms rt n ha0n
   (try wp_auto)
   -- the post's facts: the voters, the log's last term, the membership resource at `A'`, the
   -- snapshot path's resources at the new backend
@@ -729,7 +735,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       kvAppliedOn γr.raft γr.kv srvAuthSt0 A' x' (srvAuthAtLog γr.kv srvAuthSt0 A')
       (kvLeasesOn γr.kv srvAuthSt0 A') -∗
       srvRestM true E' γr A' -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ (null : Loc) -∗ srvAppliedOwn γr sv.Metadata'.Index' -∗
-        epMergeAfter s ep γn rt n -∗ Φ #()) $$ [HΦ Hbr HAR' HWA HwalT Hso']
+        epMergeAt ep γn rt n -∗ Φ #()) $$ [HΦ Hbr HAR' HWA HwalT Hso']
   · iintro %stF %HF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao Hepm
     ihave Hcs : epConfState ep cs' $$ [Hcs]
     · iunfold epConfState; iframe Hcs Hcsok
@@ -764,9 +770,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       isplitr
       · iapply ownStopChan_is_chan $$ Hstgc
       iapply stop_chan_receive _ _ _ _ _ $$ Hstgc
-      iintro ⟨-, Hsdone⟩
-      ihave Hepm : epMergeAfter s ep γn rt n $$ [Hepm Hsdone]
-      · iunfold epMergeAfter; iright; iframe Hepm; iexists stg, γsg; iframe Hstgf Hsdone
+      iintro ⟨-, -⟩
       (try wp_auto)
       ihave Hss : srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) $$ [Hsd Hsm Hsf0]
       · iunfold srvSnapState; iexists _, _, _; iframe Hsd Hsm Hsf0 Hmst Hslb0
@@ -798,21 +802,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   ihave Hss : srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) $$ [Hsd Hsm Hsf1]
   · iunfold srvSnapState; iexists _, _, _; iframe Hsd Hsm Hsf1 Hmst Hslb0
     ipureintro; constructor <;> word
-  -- (pr-nocrash etcd#22223) `ep.raftTerm = apply.raftTerm; ep.replayTerms = apply.replayTerms` (until
-  -- the PR the merged-snapshot `select`, now `run`'s job)
+  -- (pr-nocrash etcd#22223: until then the merged-snapshot `select`, now `run`'s job)
   have hF : loopOk γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' := ⟨hlo', hci'⟩
-  iunfold taReplayField at HreplayField
-  icases HreplayField with ⟨%terms, #Hterms⟩
-  iunfold epMergeOwn at Hepm
-  icases Hepm with ⟨%rt0, %terms0, Hrt0, Htm0⟩
-  wp_auto
-  iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
-  iunfold epMergeAfter
-  ileft
-  iunfold epMergeAt
-  iexists terms
-  iframe Hrt0 Htm0 Hrt
-  iapply rnReplayJob_above γn terms rt n ha0n
+  iapply Hfin $$ %st' %hF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao Hepm
 
 end proof
 

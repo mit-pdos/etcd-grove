@@ -99,14 +99,6 @@ def epMergeAt (ep : Loc) (γ : RNNames GF) (rt : w64) (n : Nat) : IProp GF :=
   iprop(∃ terms : GoSlice, epRaftTermAddr ep ↦ rt ∗ epReplayTermsAddr ep ↦ terms ∗
     rnRtOk γ rt n ∗ rnReplayJob γ terms rt n)
 
-/-- (pr-nocrash etcd#22223) **`ep`'s merge fields after `applyAll`**: the batch's (`epMergeAt`), or, when
-`applyAll` returned at the server's stop (its `case <-s.stopping: return` before the stores), still the
-old ones, with `stopping` closed. -/
-def epMergeAfter (s ep : Loc) (γ : RNNames GF) (rt : w64) (n : Nat) : IProp GF :=
-  iprop(epMergeAt ep γ rt n ∨
-    (epMergeOwn ep ∗ ∃ (stg : Loc) (γc : ChanNames), srvStoppingAddr s ↦□ stg ∗
-      ownStopChan stg γc iprop(True) .Done))
-
 theorem epMergeAt_own (ep : Loc) (γ : RNNames GF) (rt : w64) (n : Nat) :
     epMergeAt (GF := GF) ep γ rt n ⊢ epMergeOwn ep := by
   unfold epMergeAt epMergeOwn
