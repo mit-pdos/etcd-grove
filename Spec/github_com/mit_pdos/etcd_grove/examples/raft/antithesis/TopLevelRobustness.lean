@@ -85,10 +85,16 @@ the program never runs), in any initial state: the program touches no file and n
 
 **Bounds.** `antStepBound` is the most the proof allows: the run's time receipts bound the indices
 raft hands its storage (raft's `readyFits`) and the stream's numbers (`check`'s `numBound`, `2 ^ 61`).
-`antThreadBound` is a real limit of the program: the network's and the nodes' goroutines are
-counted in `sync.WaitGroup`s, whose `int32` counters panic past `2 ^ 31`; the nodes' counter
-(`nodesWg`) holds the slots lent to the initial node goroutines (up to 5, the most servers a mode
-draws) plus every running goroutine, hence `2 ^ 31 - 5` (B1's was `2 ^ 31`).
+`antThreadBound` comes from the program's `sync.WaitGroup`s: the network's and the nodes'
+goroutines are counted in `int32` counters, which panic past `2 ^ 31`. In Go each counter is at
+most the live threads (a goroutine that has not called `Done`, or an adder between its `Add(1)` and
+its `go`), so `2 ^ 31` would do. The bound is `2 ^ 31 - 5` (B1's was `2 ^ 31`) because of the proof,
+not the program: a running node goroutine needs a thread token of its own (it forks the network's
+goroutines), so its `nodesWg` slot is lent (`sync.tokJoin`) and the proof charges it twice, once
+for its token and once for its slot, for up to 5 node goroutines (the most servers a mode draws).
+The bound returns to `2 ^ 31` once Perennial has thread ids separate from thread tokens
+(mit-pdos/perennial#716; `notes/perennial-changes.md`, "Thread ids separate from thread tokens";
+approved by Upamanyu 2026-11-28, mit-pdos/etcd-grove#33).
 
 **Trust.** The Goose translations of the harness, `check`, raft and the standard library; the
 package assumptions above; the axioms the proof reaches (`etc/tcb-collections/antithesis.txt`):
