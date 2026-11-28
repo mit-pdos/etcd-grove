@@ -270,6 +270,8 @@ opaque Response.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque PeerHashKVPath [GooseExts] [GoGlobalContext] : val
 
+opaque maxHashKVHTTPRequestSize [GooseExts] [GoGlobalContext] : val
+
 @[reducible] noncomputable def maxSizePerMsg [GooseExts] [GoGlobalContext] : val :=
   #(1048576 : Int)
 
