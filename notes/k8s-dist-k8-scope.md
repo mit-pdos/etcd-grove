@@ -1476,3 +1476,33 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or
 
 **Build of record**: `2ff1fa6541`, fk-lean1, exit 0 (`k8s/etcd3/Link` and `k8s/dist/StoreCheck`, 12355 jobs; log
 `/shared/tmp/k828-build1.log`). `etc/tier-check.py --check`: ok.
+
+## Handoff K8-29 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or trusted text changed.
+- **Ledger** (`notes/specs-only/ledger.md`, two entries, approved etcd-grove-03 2026-11-28) for K8-28's findings
+  (a) and (b).
+- **(a) `RunLin2.specChk`** (`Spec/.../lib/lintest/RunLin2Chk.lean`, new, beside the unchanged `RunLin2.spec`):
+  checker `Sc` (`isModel Sc m`) apart from the ghost `S` (`applySpec S`), premises `∀ h, Linearizable S.M h →
+  Linearizable Sc.M h` and `∀ i o, S.ioOk i o ⊢ Sc.ioOk i o`; post on `Ok`: `opsIoOk S lops`, the length,
+  `Linearizable S.M (histOf lops)`, `HistOk lops`. Proof `RunLin2.wp_proofChk` (`Proof/.../RunLin2Chk.lean`), with
+  `isLinearization_reindex` (linearizability is independent of the order a history is listed in) and
+  `linearizable_order`; linked as `RunLin2+Chk` (`etc/link-lean-first-lintest.txt`, `wp_RunLin2Chk`).
+- **(b) `realCheck.spec` and `Seeded.RealCheck.spec`** take `Linearizable (pM (kSpec g0) decOp) (histOf lops)`;
+  `kM_lin` generic in the order, `realCheck_pure` takes `Linearizable`; `Check` passes `⟨_, Hlin⟩`.
+- **Vocabulary diff** (`etc/theorem-tcb.py`, `diff -r` against `/shared/tmp/k8-27/tcb-after/`) of
+  `k8s_robust_single_process` and `k8s_authz_robust`: **empty**.
+- **Not done**: `Record`: spec written, proof only begun (`wp_start`, then `sorry`), kept OFF the branch in
+  `/shared/tmp/k829-wip/Record.{spec,proof}.lean` (spec: `isCache c tbl ∗ (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧
+  y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y))`, post `True`; callees `decodeWEvents`, `lastObj`, `cache.putW`,
+  `objOf`, `cache.put`, `Int64.Add` as `Apply.lean`'s `done_add`; `decodeWEvents` gives `wevsOwnM`, `lastObj` takes
+  `wevsOwn`: `wevsOwnM_persist`). Add `Record: decodeWEvents lastObj cache__putW objOf cache__put` to
+  `etc/link-lean-first-k8setcd3.txt` once proved.
+- **GAP for `SeedShared`**: `wp_cliPut` (`etcd/dist/client/KVCallsDist.lean`) drops the response (`resp` and its
+  header revision); `SeedShared` reads `resp.Header.Revision`. `kv.Put.spec`'s post has it (`putRespMsg resp m`,
+  `m.hdr.revision = σ.rev + 1`): a `wp_cliPutR` keeping those is needed first. Then the loop's invariant against
+  `seedSharedL` (`SeededAt`'s).
+- **Next**: `Record`'s proof, `wp_cliPutR`, `SeedShared`, `storeLin_real`, `RunStore` (now over `RunLin2.specChk`).
+
+**Build of record**: `802e4f2e0b`, fk-lean1, exit 0 (the 31 leaves of `etc/importers.py --leaves` of the changed
+files, 20652 jobs; log `/shared/tmp/k829-build1.log`). `etc/tier-check.py --check`: ok.
