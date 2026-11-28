@@ -28,7 +28,7 @@ theorem traceutil.Trace.enableStep.wp_proof :
   intro t e
   wp_start as Ht
   iunfold traceutil.ownTrace at Ht
-  icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz⟩
+  icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz, %Hspk⟩
   wp_auto
   iapply HΦ
   iunfold traceutil.ownTrace
@@ -36,7 +36,7 @@ theorem traceutil.Trace.enableStep.wp_proof :
   (try simp only)
   iframe
   (try iframe Hlz)
-  ipureintro; exact He
+  ipureintro; exact ⟨He, Hspk⟩
 
 end proof
 

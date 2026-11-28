@@ -3,6 +3,7 @@
 -/
 module
 
+public import Proof.context.LibKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 
 @[expose] public section
@@ -48,7 +49,7 @@ abbrev txn.Put.spec : Prop :=
       txn.isTxnLessor le (mvccLeases γ) ∗
       lease.lessorUserW (mvccLeases γ) L I w ∗
       txn.putRequestIs p o ∗ mvcc.txnCtx ctx cd ∗
-      traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ zapLoggerOrNil lg ∗
+      traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ (⌜ot.isSome ∧ te = false⌝ ∨ trace.spanValOk ctx) ∗ zapLoggerOrNil lg ∗
       txn.kvBackend γ q B P f ∗ txn.csA P f Pre Q Post ∗
       (if decide (o.leaseID = W64 0 ∨ o.leaseID ∈ L) then txn.putAUW γ w o L I R
        else iprop(True)) ∗

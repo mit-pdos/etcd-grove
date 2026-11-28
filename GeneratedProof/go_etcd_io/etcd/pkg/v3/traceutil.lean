@@ -4,6 +4,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.context
 public import Perennial.GeneratedProof.fmt
+public import GeneratedProof.go_opentelemetry_io.otel.«attribute»
 public import GeneratedProof.go_opentelemetry_io.otel.trace
 public import GeneratedProof.go_opentelemetry_io.otel.trace.noop
 public import GeneratedProof.go_uber_org.zap
@@ -145,6 +146,7 @@ noncomputable instance Trace_typed_pointsto :
     "steps" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.traceutil.Trace go!"steps" l) v.steps' dq ∗
     "stepDisabled" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.traceutil.Trace go!"stepDisabled" l) v.stepDisabled' dq ∗
     "isEmpty" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.traceutil.Trace go!"isEmpty" l) v.isEmpty' dq ∗
+    "span" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.traceutil.Trace go!"span" l) v.span' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
   typedPointstoDef_timeless := by solve_typed_pointsto_timeless
@@ -263,6 +265,22 @@ noncomputable instance Trace_access_store_isEmpty (l : Loc) (v : go_etcd_io.etcd
       (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.traceutil.Trace go!"isEmpty" l) v.isEmpty' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.traceutil.Trace go!"isEmpty" l) isEmpty' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with isEmpty' := isEmpty' } : go_etcd_io.etcd.pkg.v3.traceutil.Trace) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Trace_access_load_span (l : Loc) (v : go_etcd_io.etcd.pkg.v3.traceutil.Trace) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.traceutil.Trace go!"span" l) v.span' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.traceutil.Trace go!"span" l) v.span' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Trace_access_store_span (l : Loc) (v : go_etcd_io.etcd.pkg.v3.traceutil.Trace) (span' : _root_.Perennial.go_opentelemetry_io.otel.trace.Span) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.traceutil.Trace go!"span" l) v.span' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.pkg.v3.traceutil.Trace go!"span" l) span' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with span' := span' } : go_etcd_io.etcd.pkg.v3.traceutil.Trace) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

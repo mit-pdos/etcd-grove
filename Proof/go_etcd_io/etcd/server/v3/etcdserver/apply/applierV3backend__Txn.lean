@@ -130,9 +130,12 @@ theorem apply.applierV3backend.Txn.wp_proof
   wp_auto
   wp_apply hTODO
   ihave #HlgN := zapLoggerOk_orNil _ $$ Hlg
+  ihave #HsvT : (⌜(none : Option Loc).isSome ∧ false = false⌝ ∨
+      trace.spanValOk _root_.Perennial.context.todoCtxVal) $$ []
+  · iright; iapply trace.spanValOk_todo; iPkgInit
   wp_apply (hTxn.1 todoCtxVal mvcc.neverCd opts.Logger' r opts.TxnModeWriteWithSharedBuffer'
       opts.KV' opts.Lessor' skip E.γ log t 1 B (E.Pk B) Pre Q Post E.f L none false _ _ E.win)
-      $$ [$Hkv $Hmr $Hkb $Hle $Hr $Hu $HlgN $Hcs $Hau $Hwand]
+      $$ [$HsvT $Hkv $Hmr $Hkb $Hle $Hr $Hu $HlgN $Hcs $Hau $Hwand]
     as %resp %trace %err ⟨Hmr, Hkb, %σr, -, Hout⟩
   · isplitr
     · iapply mvcc.txnCtx_todo

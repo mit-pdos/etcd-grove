@@ -53,8 +53,6 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.schema.snapshotme
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
 public import GeneratedProof.go_etcd_io.raft.v3
 public import GeneratedProof.go_etcd_io.raft.v3.raftpb
-public import GeneratedProof.go_opentelemetry_io.otel.«attribute»
-public import GeneratedProof.go_opentelemetry_io.otel.trace
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.golang_org.x.crypto.bcrypt
 public import GeneratedProof.google_golang_org.protobuf.proto

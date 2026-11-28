@@ -8,6 +8,10 @@ at `at`; an `at` past the end appends.
 module
 
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__InsertStep
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.fieldsToAttributes
+public import Spec.go_opentelemetry_io.otel.trace.WithAttributes
+public import Spec.go_opentelemetry_io.otel.trace.WithTimestamp
+public import Proof.go_opentelemetry_io.otel.trace.OtelSpanM
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.SliceShift
 
 @[expose] public section
@@ -28,12 +32,58 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
-theorem traceutil.Trace.InsertStep.wp_proof :
+set_option hygiene false in
+/-- (etcd-io/etcd#22774) `if t.span != nil && t.span.IsRecording() { t.span.AddEvent(msg,
+trace.WithTimestamp(time), trace.WithAttributes(fieldsToAttributes(fields)...)) }`, then `c` (which
+closes the trace with its span fact `Hspk'`). -/
+local macro "ins_span" c:tacticSeq : tactic => `(tactic| (
+  rcases Hspk with Hsn | Hso
+  · rw [Hsn]
+    wp_auto
+    have Hspk' : traceutil.spanOk GoInterface.nil := Or.inl rfl
+    ($c)
+  · ihave #HM := trace.otelSpan_methods (GF := GF) _ Hso
+    iunfold trace.otelSpanM at HM
+    icases HM with ⟨%si, %Hsi, -, #HAE, -, #HIR, -⟩
+    have Hspk' : traceutil.spanOk (GoInterface.ok si) := Or.inr (Hsi ▸ Hso)
+    rw [Hsi]
+    wp_auto
+    wp_apply HIR as %b -
+    cases b
+    · wp_auto
+      ($c)
+    · wp_auto
+      wp_apply hWT as %o1 -
+      (try wp_auto)
+      iunfold traceutil.ownFields at Hf
+      icases Hf with ⟨%ffs, Hffs, Hfcap, %Hfwf⟩
+      wp_apply hFA fields ffs _ $$ [Hffs] as %attrs Hffs
+      · iframe #; iframe Hffs; ipureintro; exact Hfwf
+      ihave Hf : traceutil.ownFields fields $$ [Hffs Hfcap]
+      · iunfold traceutil.ownFields
+        iexists _
+        iframe
+        ipureintro; exact Hfwf
+      (try wp_auto)
+      wp_apply hWA as %o -
+      (try wp_auto)
+      wp_apply wp_slice_literal
+      (try (isplitr; · ipureintro; rfl))
+      (try iintro %osl ⟨-, -⟩)
+      (try wp_auto)
+      wp_apply HAE
+      (try wp_auto)
+      ($c)))
+
+theorem traceutil.Trace.InsertStep.wp_proof
+    (hFA : traceutil.fieldsToAttributes.spec (GF := GF) (hG := hG))
+    (hWA : trace.WithAttributes.spec (GF := GF) (hG := hG))
+    (hWT : trace.WithTimestamp.spec (GF := GF) (hG := hG)) :
     traceutil.Trace.InsertStep.spec (GF := GF) (hG := hG) := by
   intro t e at' st msg fields
   wp_start as ⟨Ht, Hf, %Hat⟩
   iunfold traceutil.ownTrace at Ht
-  icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz⟩
+  icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz, %Hspk⟩
   ihave %Hsl := ownSlice_len _ _ _ $$ Hss
   ihave %Hswf := ownSlice_wf _ _ _ $$ Hss
   wp_auto
@@ -65,22 +115,23 @@ theorem traceutil.Trace.InsertStep.wp_proof :
         List.set_append_right _ _ (by rw [List.length_take]; omega)]
       rw [List.length_take, Nat.min_eq_left (by omega), Nat.sub_self, List.set_cons_zero]
     rw [hset]
-    iapply HΦ
-    iunfold traceutil.ownTrace
-    iexists _, _
-    (try simp only)
-    iframe Ht Hfs Hss Hcap
-    isplitl [Hsf Hf]
-    · ihave Hsf := (BigSepL.bigSepL_append (l₁ := ss.take (sint.nat at'))
-        (l₂ := ss.drop (sint.nat at'))).1 $$ [Hsf]
-      · rw [List.take_append_drop]; iexact Hsf
-      icases Hsf with ⟨H1, H2⟩
-      iapply BigSepL.bigSepL_append.2
-      iframe H1
-      iapply BigSepL.bigSepL_cons.2
-      iframe
-    (try iframe Hlz)
-    ipureintro; exact He
+    ins_span
+      iapply HΦ
+      iunfold traceutil.ownTrace
+      iexists _, _
+      (try simp only)
+      iframe Ht Hfs Hss Hcap
+      isplitl [Hsf Hf]
+      · ihave Hsf := (BigSepL.bigSepL_append (l₁ := ss.take (sint.nat at'))
+          (l₂ := ss.drop (sint.nat at'))).1 $$ [Hsf]
+        · rw [List.take_append_drop]; iexact Hsf
+        icases Hsf with ⟨H1, H2⟩
+        iapply BigSepL.bigSepL_append.2
+        iframe H1
+        iapply BigSepL.bigSepL_cons.2
+        iframe
+      (try iframe Hlz)
+      ipureintro; exact ⟨He, Hspk'⟩
   · wp_apply wp_slice_literal (V := traceutil.step)
       [({ time' := st, msg' := msg, fields' := fields, isSubTraceStart' := false, isSubTraceEnd' := false } : traceutil.step)]
     isplitr
@@ -90,16 +141,17 @@ theorem traceutil.Trace.InsertStep.wp_proof :
     wp_apply wp_slice_append (V := traceutil.step) _ _ _ _ _ $$ [$Hss $Hcap $Hsl2]
       as %sl3 ⟨Hss, Hcap, -⟩
     (try wp_auto)
-    iapply HΦ
-    iunfold traceutil.ownTrace
-    iexists _, _
-    (try simp only)
-    iframe Ht Hfs Hss Hcap
-    isplitl [Hsf Hf]
-    · iapply BigSepL.bigSepL_snoc.2
-      iframe
-    (try iframe Hlz)
-    ipureintro; exact He
+    ins_span
+      iapply HΦ
+      iunfold traceutil.ownTrace
+      iexists _, _
+      (try simp only)
+      iframe Ht Hfs Hss Hcap
+      isplitl [Hsf Hf]
+      · iapply BigSepL.bigSepL_snoc.2
+        iframe
+      (try iframe Hlz)
+      ipureintro; exact ⟨He, Hspk'⟩
 
 end proof
 

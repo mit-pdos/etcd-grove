@@ -3,6 +3,7 @@
 -/
 module
 
+public import Proof.context.LibKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 
 @[expose] public section
@@ -48,7 +49,7 @@ abbrev txn.DeleteRange.spec : Prop :=
       txn.deleteRangeRequestIs dr o ∗
       lease.leaseOwnW (mvccLeases γ) L I w ∗ lease.winWitOk (mvccLeases γ) ∗
       ⌜lease.winDrops w I (txn.delSelOf o)⌝ ∗ mvcc.txnCtx ctx cd ∗ traceutil.ctxTraceIs ctx ot ∗
-      traceutil.ownTraceOpt ot te ∗ (if nd then mvcc.neverDone cd else iprop(True)) ∗
+      traceutil.ownTraceOpt ot te ∗ (⌜ot.isSome ∧ te = false⌝ ∨ trace.spanValOk ctx) ∗ (if nd then mvcc.neverDone cd else iprop(True)) ∗
       zapLoggerOrNil lg ∗ txn.kvBackend γ q B P f ∗ txn.csA P f Pre Q Post ∗ txn.delAUW γ w o I R }}
     (App (App (App (App (Val (@! txn.DeleteRange)) (Val #(GoInterface.ok ctx))) (Val #lg))
       (Val #kv)) (Val #dr))

@@ -523,6 +523,30 @@ theorem context.libCtxOk_todo :
   iintro %k -
   iapply _root_.Perennial.context.ctxValue_todo
 
+/-- (pr-nocrash/etcd-22774) **A context's span fact**, from its library values. -/
+theorem trace.spanValOk_of_libCtxOk (ctx : GoInterfaceOk) :
+    context.libCtxOk (GF := GF) ctx ⊢ trace.spanValOk ctx := by
+  iintro #H
+  iunfold context.libCtxOk at H
+  icases H with ⟨-, -, -, #Hs⟩
+  iexact Hs
+
+/-- (pr-nocrash/etcd-22774) `context.TODO()`'s span is otel's (it has none). -/
+theorem trace.spanValOk_todo :
+    isPkgInit (PROP := IProp GF) pkg_id.context ⊢
+      trace.spanValOk _root_.Perennial.context.todoCtxVal := by
+  iintro #Hpkg
+  iapply trace.spanValOk_of_libCtxOk
+  iapply context.libCtxOk_todo $$ Hpkg
+
+/-- (pr-nocrash/etcd-22774) `context.Background()`'s span is otel's (it has none). -/
+theorem trace.spanValOk_background :
+    isPkgInit (PROP := IProp GF) pkg_id.context ⊢
+      trace.spanValOk _root_.Perennial.context.backgroundCtxVal := by
+  iintro #Hpkg
+  iapply trace.spanValOk_of_libCtxOk
+  iapply context.libCtxOk_background $$ Hpkg
+
 /-- A child of `Background()` (`WithCancel`, the deadline constructors). -/
 theorem context.libCtxOk_bgFrom (ctx : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.context ∗

@@ -6,6 +6,7 @@ was names-only).
 -/
 module
 
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__End
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__LogWithStepThreshold
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__logInfo
 public import Spec.go_uber_org.zap.Logger__Info
@@ -29,6 +30,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
 theorem traceutil.Trace.LogWithStepThreshold.wp_proof
+    (hEnd : traceutil.Trace.End.spec (GF := GF) (hG := hG))
     (hLog : traceutil.Trace.logInfo.spec (GF := GF) (hG := hG))
     (hInfo : zap.Logger.Info.spec (GF := GF) (hG := hG)) :
     traceutil.Trace.LogWithStepThreshold.spec (GF := GF) (hG := hG) := by
@@ -37,6 +39,10 @@ theorem traceutil.Trace.LogWithStepThreshold.wp_proof
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   wp_auto
+  -- (etcd-io/etcd#22774) `t.End()`
+  wp_apply hEnd t e $$ [Ht] as Ht
+  · iexact Ht
+  (try wp_auto)
   wp_apply hLog t e d $$ [Ht] as %msg %fs ⟨%v, Ht, #Hlz⟩
   · iframe #
     iframe

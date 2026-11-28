@@ -465,6 +465,23 @@ noncomputable def WithAttributes.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore SpanStartEventOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad SpanStartEventOption.ty))) (Var "$res0")))))
 
+/-- WithTimestamp sets the time of a Span or Event life-cycle moment (e.g.
+    started, stopped, errored).
+
+    go: config.go:267:6 -/
+noncomputable def WithTimestamp.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc SpanEventOption.ty))) (App (Val (GoInstruction (GoZeroVal SpanEventOption.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "t" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (Var "t"))
+  (Let "$r0" (App (Val (GoInstruction (Convert timestampOption.ty SpanEventOption.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "t")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore SpanEventOption.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad SpanEventOption.ty))) (Var "$res0")))))
+
 /-- SpanFromContext returns the current Span from ctx.
 
     If no Span is currently set in ctx an implementation of a Span that
@@ -1675,6 +1692,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   member_instance : member.TypeAssumptions
   TraceState_instance : TraceState.TypeAssumptions
   WithAttributes_unfold : FuncUnfold WithAttributes [] WithAttributes.impl
+  WithTimestamp_unfold : FuncUnfold WithTimestamp [] WithTimestamp.impl
   SpanFromContext_unfold : FuncUnfold SpanFromContext [] SpanFromContext.impl
   import_context_Assumption : _root_.Perennial.context.Assumptions
   import_attribute_Assumption : _root_.Perennial.go_opentelemetry_io.otel.«attribute».Assumptions
@@ -1721,6 +1739,7 @@ attribute [instance] Assumptions.autoTracerProvider_instance
   Assumptions.member_instance
   Assumptions.TraceState_instance
   Assumptions.WithAttributes_unfold
+  Assumptions.WithTimestamp_unfold
   Assumptions.SpanFromContext_unfold
   Assumptions.import_context_Assumption
   Assumptions.import_attribute_Assumption

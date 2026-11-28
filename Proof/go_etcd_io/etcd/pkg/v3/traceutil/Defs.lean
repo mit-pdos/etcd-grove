@@ -21,6 +21,7 @@ public import GeneratedProof.go_etcd_io.etcd.pkg.v3.traceutil
 public import Perennial.Proof.fmt
 public import Proof.fmt.SprintfPure
 public import Spec.go_uber_org.zap.Defs
+public import Proof.context.LibKeys
 
 @[expose] public section
 
@@ -52,15 +53,23 @@ def traceutil.ownFields (sl : GoSlice) : IProp GF :=
   iprop(∃ fs : List traceutil.Field, sl ↦* fs ∗ ownSliceCap traceutil.Field sl (DFrac.own 1) ∗
     ⌜traceutil.fieldsWf fs⌝)
 
+/-- **A trace's span** (pr-nocrash/etcd-22774: etcd-io/etcd#22774's `Trace.span`): nil (`TODO()`'s)
+or one of otel's (`trace.otelSpan`: `Get`'s, the context's span or otel's no-op span; `EnsureTrace`'s,
+the span otel's tracer started), whose methods the trace calls (`trace.otelSpan_ok`). -/
+def traceutil.spanOk [GooseExts] (sp : GoInterface) : Prop :=
+  sp = GoInterface.nil ∨ trace.otelSpan sp
+
 /-- **The trace `t`, owned** (see the file header), empty (`TODO()`'s) or not as `e` says (its
 `isEmpty` field, written only at its creation: what `IsEmpty` reads; `EnsureTrace` keeps a
 context's trace that is not empty). Its logger is nil (`TODO()`'s) or a zap logger
-(`zapLoggerOrNil`; premise fixes 6: `LogWithStepThreshold` logs through it when not nil). -/
+(`zapLoggerOrNil`; premise fixes 6: `LogWithStepThreshold` logs through it when not nil), and
+(pr-nocrash/etcd-22774) its span nil or otel's (`traceutil.spanOk`). -/
 def traceutil.ownTrace (t : Loc) (e : Bool) : IProp GF :=
   iprop(∃ (v : traceutil.Trace) (ss : List traceutil.step),
     t ↦ v ∗ traceutil.ownFields v.fields' ∗
     v.steps' ↦* ss ∗ ownSliceCap traceutil.step v.steps' (DFrac.own 1) ∗
-    ([∗list] st ∈ ss, traceutil.ownFields st.fields') ∗ ⌜v.isEmpty' = e⌝ ∗ zapLoggerOrNil v.lg')
+    ([∗list] st ∈ ss, traceutil.ownFields st.fields') ∗ ⌜v.isEmpty' = e⌝ ∗
+    (zapLoggerOrNil v.lg' ∗ ⌜traceutil.spanOk v.span'⌝))
 
 /-- The trace's ownership (at emptiness `e`), if the context carries one. -/
 def traceutil.ownTraceOpt : Option Loc → Bool → IProp GF

@@ -5,6 +5,7 @@
 module
 
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
+public import Proof.context.LibKeys
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.TxnRange
 public import Perennial.Proof.context
 
@@ -27,10 +28,13 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
 /-- `traceutil.Get(ctx)`, `ctx` carrying the trace `o` (`ctxTraceIs`): that trace (whose owner
-holds it), or a fresh empty one, owned (`TODO()`), if `ctx` carries none. -/
+holds it), or a fresh empty one, owned, if `ctx` carries none: since etcd-io/etcd#22774
+(pr-nocrash/etcd-22774) `&Trace{isEmpty: true, span: trace.SpanFromContext(ctx)}`, so then `ctx`'s
+span is otel's (`trace.spanValOk`: the span stored is otel's, `traceutil.spanOk`). -/
 abbrev traceutil.Get.spec : Prop :=
   ∀ (ctx : GoInterfaceOk) (o : Option Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil ∗ traceutil.ctxTraceIs ctx o }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil ∗ traceutil.ctxTraceIs ctx o ∗
+      (⌜o.isSome⌝ ∨ trace.spanValOk ctx) }}
     (App (Val (@! traceutil.Get)) (Val #(GoInterface.ok ctx)))
   {{ (t : Loc), RET #t; ⌜t ≠ null⌝ ∗
       match o with

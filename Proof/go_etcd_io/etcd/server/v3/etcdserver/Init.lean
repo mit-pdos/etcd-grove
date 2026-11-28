@@ -87,8 +87,6 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.Init
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.snapshotmeta.Init
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Init
 public import Proof.go_etcd_io.raft.v3.Init
-public import Proof.go_opentelemetry_io.otel.attribute.Init
-public import Proof.go_opentelemetry_io.otel.trace.Init
 public import Proof.go_uber_org.zap.Init
 public import Proof.golang_org.x.crypto.bcrypt.Init
 public import Proof.net.http.Init

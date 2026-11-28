@@ -980,7 +980,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h172 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.pkg.v3.traceutil (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h8, h19, h93, h20, h7, h170, h171, h84, True.intro⟩
+    exact ⟨h8, h19, h93, h20, h7, h167, h170, h171, h84, True.intro⟩
   have h173 : GetIsPkgInitProp pkg_id.container.heap (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -1056,7 +1056,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h191 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h8, h95, h69, h96, h97, h120, h121, h6, h19, h16, h123, h28, h20, h7, h98, h84, h40, h126, h118, h127, h136, h151, h150, h158, h153, h134, h159, h160, h165, h112, h164, h147, h143, h15, h5, h176, h111, h177, h106, h87, h178, h43, h0, h133, h179, h142, h175, h172, h180, h117, h181, h154, h182, h184, h186, h187, h188, h174, h189, h190, h58, h167, h170, h116, h185, True.intro⟩
+    exact ⟨h8, h95, h69, h96, h97, h120, h121, h6, h19, h16, h123, h28, h20, h7, h98, h84, h40, h126, h118, h127, h136, h151, h150, h158, h153, h134, h159, h160, h165, h112, h164, h147, h143, h15, h5, h176, h111, h177, h106, h87, h178, h43, h0, h133, h179, h142, h175, h172, h180, h117, h181, h154, h182, h184, h186, h187, h188, h174, h189, h190, h58, h116, h185, True.intro⟩
   have h192 : GetIsPkgInitProp pkg_id.k8s_io.apimachinery.pkg.runtime.schema (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

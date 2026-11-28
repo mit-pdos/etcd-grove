@@ -12,9 +12,14 @@ translate = ["!*", "TODO", "Trace", "step", "Field", "TraceKey", "StartTimeKey",
   "Trace.StartSubTrace", "Trace.StopSubTrace", "Trace.Step", "Trace.StepWithFunction",
   "Trace.AddField", "Trace.updateFieldIfExist", "Trace.disableStep", "Trace.enableStep",
   "Trace.LogIfLong", "Trace.LogAllStepsIfLong", "Tracer", "instrumentationScope",
-  "Trace.LogWithStepThreshold", "Trace.logInfo", "writeFields", "Field.format"]
+  "Trace.LogWithStepThreshold", "Trace.logInfo", "writeFields", "Field.format",
+  # (pr-nocrash/etcd-22774) the OpenTelemetry bridge of etcd-io/etcd#22774: the span's methods and
+  # the fields' conversion to attributes
+  "Trace.End", "Trace.RecordError", "fieldToAttribute", "fieldsToAttributes"]
 imports = ["!*", "context", "time", "fmt", "math/rand", "strings", "go.uber.org/zap", "go.opentelemetry.io/otel/trace",
-  "go.opentelemetry.io/otel/trace/noop"]
+  "go.opentelemetry.io/otel/trace/noop", "go.opentelemetry.io/otel/attribute"]
 
+# (pr-nocrash/etcd-22774) the OpenTelemetry bridge (etcd-io/etcd#22774): `Trace.End`, `Trace.RecordError`,
+# `fieldToAttribute`, `fieldsToAttributes` with bodies.
 # translate the definitions of all type declarations goose supports
 translate_types = true

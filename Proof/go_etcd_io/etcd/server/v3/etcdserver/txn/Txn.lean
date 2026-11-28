@@ -98,7 +98,7 @@ theorem txn.Txn_sole
     txn.Txn.specSole (GF := GF) (hG := hG) := by
   intro ctx cd lg rt shared kv le skip γ log t q B P Pre Q Post f L ot te Qr Qw wn
   haveI := hpers.1 kv γ
-  wp_start as ⟨#Hkv, Hrd, Hbk, #Hle, #Hrt, #Hctx, #Hct, Hto, #Hnd, #Hlg, #Hknown, Hu, %Hpre, Hcs, Hau, Hwand⟩
+  wp_start as ⟨#Hkv, Hrd, Hbk, #Hle, #Hrt, #Hctx, #Hct, Hto, #Hsv, #Hnd, #Hlg, #Hknown, Hu, %Hpre, Hcs, Hau, Hwand⟩
   iunfold txn.kvBackend at Hbk
   icases Hbk with ⟨Hbk, #Hhook⟩
   iunfold txn.csA at Hcs
@@ -109,7 +109,7 @@ theorem txn.Txn_sole
   ihave #Hmv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
   · iPkgInit
   wp_auto
-  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hctx $Hct $Hto $Hlg]
+  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hctx $Hct $Hto $Hsv $Hlg]
     as %ctx' %trace ⟨⟨%Htr, %Hteq⟩, Htrc, #Hct', -, %vs, #Hctx', -⟩
   · iapply traceutil.ownFields_nil
   wp_apply (hRO rt t) $$ [$Hrt]
@@ -370,7 +370,7 @@ theorem txn.Txn_read
     txn.Txn.specRead (GF := GF) (hG := hG) := by
   intro ctx cd lg rt shared kv le skip γ t ot te Q
   haveI := hpers.1 kv γ
-  wp_start as ⟨#Hkv, Hrd, #Hle, #Hrt, #Hctx, #Hct, Hto, #Hlg0, %Hpre, Hau⟩
+  wp_start as ⟨#Hkv, Hrd, #Hle, #Hrt, #Hctx, #Hct, Hto, #Hsv, #Hlg0, %Hpre, Hau⟩
   ihave #Hlg := zapLoggerOk_orNil _ $$ Hlg0
   obtain ⟨hro, hgets⟩ := Hpre
   icases txn.isMvcc_shape hsh kv γ $$ Hkv with ⟨%Hsh, -⟩
@@ -379,7 +379,7 @@ theorem txn.Txn_read
   ihave #Hmv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc $$ []
   · iPkgInit
   wp_auto
-  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hctx $Hct $Hto $Hlg]
+  wp_apply (hEnsure ctx cd ot te lg _ _) $$ [$Hctx $Hct $Hto $Hsv $Hlg]
     as %ctx' %trace ⟨⟨%Htr, %Hteq⟩, Htrc, #Hct', -, %vs, #Hctx', -⟩
   · iapply traceutil.ownFields_nil
   wp_apply (hRO rt t) $$ [$Hrt]

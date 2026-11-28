@@ -4,6 +4,7 @@ Lean-first; see `InvRange.lean`, `RangeModel.lean`.
 -/
 module
 
+public import Proof.context.LibKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 
 @[expose] public section
@@ -40,7 +41,7 @@ abbrev txn.Count.spec : Prop :=
     (te : Bool) (Q : MvccState → IProp GF),
   {{ pkgInit ∗ mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗
       key ↦*□ k ∗ rangeEnd ↦*□ e ∗
-      mvcc.txnCtx ctx cd ∗ traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
+      mvcc.txnCtx ctx cd ∗ traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ (⌜ot.isSome ∧ te = false⌝ ∨ trace.spanValOk ctx) ∗
       zapLoggerOrNil lg ∗ ⌜sint.Z key.len < 2 ^ 63 - 1⌝ ∗ txn.readAU γ Q }}
     (App (App (App (App (App (App (Val (@! txn.Count)) (Val #(GoInterface.ok ctx))) (Val #lg))
       (Val #kv)) (Val #key)) (Val #rangeEnd)) (Val #revision))

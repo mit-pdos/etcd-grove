@@ -47,7 +47,9 @@ theorem traceutil.TODO.wp_proof : traceutil.TODO.spec (GF := GF) (hG := hG) := b
     iempintro
   isplitr
   · ipureintro; rfl
-  iapply zapLoggerOrNil_null
+  isplitl []
+  · iapply zapLoggerOrNil_null
+  ipureintro; left; rfl
 
 end proof
 

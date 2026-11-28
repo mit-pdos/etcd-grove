@@ -113,9 +113,12 @@ theorem apply.applierV3backend.DeleteRange.wp_proof
   wp_auto
   wp_apply hTODO
   ihave #HlgN := zapLoggerOk_orNil _ $$ Hlg
+  ihave #HsvT : (⌜(none : Option Loc).isSome ∧ false = false⌝ ∨
+      trace.spanValOk _root_.Perennial.context.todoCtxVal) $$ []
+  · iright; iapply trace.spanValOk_todo; iPkgInit
   wp_apply (hDel todoCtxVal mvcc.neverCd true opts.Logger' opts.KV' E.γ r o 1 B (E.Pk B)
       Pre Q Post E.f none false L (mvcc.leaseItemsOf (mvcc.stateAfter log)) _ E.win)
-      $$ [$Hkv $Hmr $Hr $Hown $Hwit $HlgN $Hkb $Hcs $Hau]
+      $$ [$HsvT $Hkv $Hmr $Hr $Hown $Hwit $HlgN $Hkb $Hcs $Hau]
     as %resp %trace %err ⟨Hmr, Hkb, %Htrn, HPost, ⟨%te', Htrc⟩, -, %σ₀, -, Hout⟩
   · isplitl []
     · ipureintro; exact apply.delWinDrops E.win rq o log Tw Hwt hdel hk

@@ -136,9 +136,12 @@ theorem apply.applierV3backend.Put.wp_proof
   wp_auto
   wp_apply hTODO
   ihave #HlgN := zapLoggerOk_orNil _ $$ Hlg
+  ihave #HsvT : (⌜(none : Option Loc).isSome ∧ false = false⌝ ∨
+      trace.spanValOk _root_.Perennial.context.todoCtxVal) $$ []
+  · iright; iapply trace.spanValOk_todo; iPkgInit
   wp_apply (hPut todoCtxVal mvcc.neverCd opts.Logger' opts.Lessor' opts.KV' E.γ r o 1 B (E.Pk B)
       Pre Q Post E.f L (mvcc.leaseItemsOf (mvcc.stateAfter log)) none false _ E.win)
-      $$ [$Hkv $Hmr $Hle $Hu $Hr $HlgN $Hkb $Hcs $Hau]
+      $$ [$HsvT $Hkv $Hmr $Hle $Hu $Hr $HlgN $Hkb $Hcs $Hau]
     as %resp %trace %err ⟨Hmr, Hkb, %Htrn, ⟨%te', Htrc⟩, -, Hout⟩
   · isplitr
     · iapply mvcc.txnCtx_todo

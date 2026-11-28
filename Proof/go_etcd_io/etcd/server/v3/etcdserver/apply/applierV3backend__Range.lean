@@ -57,8 +57,11 @@ theorem apply.applierV3backend.Range.wp_proof
   wp_auto
   wp_apply hTODO
   obtain ⟨hr, hk, hlen, hsort⟩ := Hrq
+  ihave #HsvT : (⌜(none : Option Loc).isSome ∧ false = false⌝ ∨
+      trace.spanValOk _root_.Perennial.context.todoCtxVal) $$ []
+  · iright; iapply trace.spanValOk_todo; iPkgInit
   wp_apply (hRange todoCtxVal mvcc.neverCd true opts.Logger' opts.KV' E.γ r o true none false _)
-      $$ [$Hkv $Hmr $Hr $Hau]
+      $$ [$HsvT $Hkv $Hmr $Hr $Hau]
     as %resp %trace %err ⟨Hmr, %Htr, ⟨%te', Htrc⟩, -, %σ, ⟨%Hσ, Hw⟩, %Hreach, Hout, -, %Hnd⟩
   · isplitr
     · iapply mvcc.txnCtx_todo

@@ -6,6 +6,7 @@ public import Perennial.Code.fmt
 public import Perennial.Code.math.rand
 public import Perennial.Code.strings
 public import Perennial.Code.time
+public import Code.go_opentelemetry_io.otel.«attribute»
 public import Code.go_opentelemetry_io.otel.trace
 public import Code.go_opentelemetry_io.otel.trace.noop
 public import Code.go_uber_org.zap
@@ -65,6 +66,12 @@ noncomputable def Init [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def writeFields [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/pkg/v3/traceutil.writeFields"
 
+noncomputable def fieldToAttribute [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/pkg/v3/traceutil.fieldToAttribute"
+
+noncomputable def fieldsToAttributes [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/pkg/v3/traceutil.fieldsToAttributes"
+
 noncomputable def newTrace [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/pkg/v3/traceutil.newTrace"
 
@@ -77,7 +84,7 @@ noncomputable def Get [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def EnsureTrace [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/pkg/v3/traceutil.EnsureTrace"
 
-/-- go: trace.go:50:17 -/
+/-- go: trace.go:51:17 -/
 noncomputable def Field.format.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam BAnon
@@ -96,7 +103,7 @@ noncomputable def Field.format.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: trace.go:54:6 -/
+/-- go: trace.go:55:6 -/
 noncomputable def writeFields.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "fields"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -142,31 +149,193 @@ noncomputable def writeFields.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
-/-- go: trace.go:85:6 -/
+/-- go: trace.go:68:6 -/
+noncomputable def fieldToAttribute.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "f"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "f" (App (Val (GoInstruction (GoAlloc Field.ty))) (Var "f"))
+  (Let "$y" (App (Val (GoInstruction (GoLoad go.any))) (App (Val (GoInstruction (StructFieldRef Field.ty go!"Value"))) (Var "f")))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 go.string))) (Var "$y"))
+  (Let "$x" (Fst (Var "__p"))
+  (Let "$ok" (Snd (Var "__p"))
+  (If (Var "$ok")
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.string))) (Var "$x"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Field.ty go!"Key"))) (Var "f")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "v"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.«attribute».String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 go.bool))) (Var "$y"))
+  (Let "$x" (Fst (Var "__p"))
+  (Let "$ok" (Snd (Var "__p"))
+  (If (Var "$ok")
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "$x"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Field.ty go!"Key"))) (Var "f")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.bool))) (Var "v"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.«attribute».Bool' []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 go.int))) (Var "$y"))
+  (Let "$x" (Fst (Var "__p"))
+  (Let "$ok" (Snd (Var "__p"))
+  (If (Var "$ok")
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.int))) (Var "$x"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Field.ty go!"Key"))) (Var "f")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "v"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.«attribute».Int' []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 go.int64))) (Var "$y"))
+  (Let "$x" (Fst (Var "__p"))
+  (Let "$ok" (Snd (Var "__p"))
+  (If (Var "$ok")
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "$x"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Field.ty go!"Key"))) (Var "f")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (Var "v"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.«attribute».Int64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 go.uint64))) (Var "$y"))
+  (Let "$x" (Fst (Var "__p"))
+  (Let "$ok" (Snd (Var "__p"))
+  (If (Var "$ok")
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "$x"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Field.ty go!"Key"))) (Var "f")))
+  (Let "$a1" (App (Val (GoInstruction (Convert go.uint64 go.int64))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "v")))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.«attribute».Int64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 go.float64))) (Var "$y"))
+  (Let "$x" (Fst (Var "__p"))
+  (Let "$ok" (Snd (Var "__p"))
+  (If (Var "$ok")
+  (Let "v" (App (Val (GoInstruction (GoAlloc go.float64))) (Var "$x"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Field.ty go!"Key"))) (Var "f")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.float64))) (Var "v"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.«attribute».Float64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 (go.GoType.SliceType go.string)))) (Var "$y"))
+  (Let "$x" (Fst (Var "__p"))
+  (Let "$ok" (Snd (Var "__p"))
+  (If (Var "$ok")
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "$x"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Field.ty go!"Key"))) (Var "f")))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "v"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.«attribute».StringSlice []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Field.ty go!"Key"))) (Var "f")))
+  (Let "$a1" (Let "$a0" (Val #(go!"%v"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad go.any))) (App (Val (GoInstruction (StructFieldRef Field.ty go!"Value"))) (Var "f")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.«attribute».String []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (Pair (Var "$res0") (Var "$r0")))))))))))))))))))))))))))))))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (Var "$res0")))))
+
+/-- go: trace.go:90:6 -/
+noncomputable def fieldsToAttributes.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "fields"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "fields" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make2 [(go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)]))) (Val #())) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType Field.ty)]))) (Val #())) (Var "$a0"))))
+  (Let "attrs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (Var "attrs"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (Let "f" (App (Val (GoInstruction (GoAlloc Field.ty))) (App (Val (GoInstruction (GoZeroVal Field.ty))) (Val #())))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val (slice.forRange Field.ty)) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Field.ty))) (Var "f"))
+  (App (App (Val (GoInstruction (FuncResolve fieldToAttribute []))) (Val #())) (Var "$a0")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (Var "attrs")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$key")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Field.ty))) (Pair (Var "f") (Var "$value"))))))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (Pair (Var "attrs") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType Field.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.«attribute».KeyValue.ty)))) (Var "$res0")))))
+
+/-- go: trace.go:120:6 -/
 noncomputable def newTrace.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "op"
   (Lam "lg"
+  (Lam "span"
   (Lam "fields"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Trace.ty)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "fields" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (Let "span" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Var "span"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "op" (App (Val (GoInstruction (GoAlloc go.string))) (Var "op"))
   (Let "$r0" (App (Val (GoInstruction (GoAlloc Trace.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.string))) (Var "op"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$v2" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Now []))) (Val #())) (Val #()))
   (Let "$v3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
-  (App (Val (GoInstruction (CompositeLiteral Trace.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"operation")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"startTime")) (ElementExpression _root_.Perennial.time.Time.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"fields")) (ElementExpression (go.GoType.SliceType Field.ty) (Var "$v3")))])))))))
+  (Let "$v4" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Var "span"))
+  (App (Val (GoInstruction (CompositeLiteral Trace.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"operation")) (ElementExpression go.string (Var "$v0"))), (KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"startTime")) (ElementExpression _root_.Perennial.time.Time.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"fields")) (ElementExpression (go.GoType.SliceType Field.ty) (Var "$v3"))), (KeyedElement (some (KeyField go!"span")) (ElementExpression _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty (Var "$v4")))]))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Trace.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "$res0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Trace.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "$res0"))))))))
 
 /-- TODO returns a non-nil, empty Trace
 
-    go: trace.go:90:6 -/
+    go: trace.go:125:6 -/
 noncomputable def TODO.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Trace.ty)))) (Val #())))
@@ -180,14 +349,17 @@ noncomputable def TODO.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Trace.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "$res0")))))
 
-/-- go: trace.go:94:6 -/
+/-- go: trace.go:129:6 -/
 noncomputable def Get.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Trace.ty)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve TODO []))) (Val #())) (Val #()))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc Trace.ty))) (Let "$v0" (Val #true)
+  (Let "$v1" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.trace.SpanFromContext []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral Trace.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"isEmpty")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"span")) (ElementExpression _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty (Var "$v1")))])))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -219,8 +391,10 @@ noncomputable def Get.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "$res0")))))
 
 /-- EnsureTrace creates a new trace if needed and adds it to the context.
+    Similar to k8s.io/component-base/tracing, if the incoming context already
+    includes an OpenTelemetry span, it also creates a child OpenTelemetry span.
 
-    go: trace.go:102:6 -/
+    go: trace.go:139:6 -/
 noncomputable def EnsureTrace.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ctx"
   (Lam "lg"
@@ -235,11 +409,11 @@ noncomputable def EnsureTrace.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "ctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (App (App (Val (GoInstruction (FuncResolve Get []))) (Val #())) (Var "$a0")))
-  (Let "trace" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Trace.ty)))) (Val #())))
+  (Let "tr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Trace.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
-  (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "trace"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "tr"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -248,27 +422,49 @@ noncomputable def EnsureTrace.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Trace.ty)))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"IsEmpty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "trace"))) (Val #()))
+  (If (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"IsEmpty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "tr"))) (Val #()))
+  (Let "span" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Val #())))
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "operation"))
+  (Let "$a2" (Let "$sl0" (App (Val (GoInstruction (Convert _root_.Perennial.go_opentelemetry_io.otel.trace.SpanStartEventOption.ty _root_.Perennial.go_opentelemetry_io.otel.trace.SpanStartOption.ty))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (App (App (Val (GoInstruction (FuncResolve fieldsToAttributes []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.trace.WithAttributes []))) (Val #())) (Var "$a0"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.trace.SpanStartOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_opentelemetry_io.otel.trace.SpanStartOption.ty (Var "$sl0")))])))
+  (App (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_opentelemetry_io.otel.trace.Tracer.ty go!"Start"))) (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val instrumentationScope))
+  (Let "$a1" (Val #slice.nil)
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_opentelemetry_io.otel.trace.TracerProvider.ty go!"Tracer"))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty go!"TracerProvider"))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.trace.SpanFromContext []))) (Val #())) (Var "$a0")))) (Val #()))) (Var "$a0")) (Var "$a1"))))) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "operation"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
-  (App (App (App (App (Val (GoInstruction (FuncResolve newTrace []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Var "span"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve newTrace []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "ctx"))
   (Let "$a1" (App (Val (GoInstruction (Convert TraceKey.ty go.any))) (App (Val (GoInstruction (CompositeLiteral TraceKey.ty))) (LiteralValue [])))
-  (Let "$a2" (App (Val (GoInstruction (Convert (go.GoType.PointerType Trace.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "trace")))
+  (Let "$a2" (App (Val (GoInstruction (Convert (go.GoType.PointerType Trace.ty) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "tr")))
   (App (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.WithValue []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Trace.ty)))) (Pair (Var "trace") (Var "$r0"))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Trace.ty)))) (Pair (Var "tr") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Pair (Var "span") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0")))))))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Trace.ty)))) (Pair (Var "trace") (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Trace.ty)))) (Pair (Var "tr") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "$res1"))))))))))
 
-/-- go: trace.go:114:17 -/
+/-- go: trace.go:158:17 -/
 noncomputable def Trace.GetStartTime.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -283,7 +479,7 @@ noncomputable def Trace.GetStartTime.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "$res0"))))))
 
-/-- go: trace.go:118:17 -/
+/-- go: trace.go:162:17 -/
 noncomputable def Trace.SetStartTime.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "time"
@@ -295,7 +491,7 @@ noncomputable def Trace.SetStartTime.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (App (Val (GoInstruction (StructFieldRef Trace.ty go!"startTime"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Var "$r0"))))))))
   (Val #()))))
 
-/-- go: trace.go:122:17 -/
+/-- go: trace.go:166:17 -/
 noncomputable def Trace.InsertStep.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "at"
@@ -314,6 +510,19 @@ noncomputable def Trace.InsertStep.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral step.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"time")) (ElementExpression _root_.Perennial.time.Time.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"msg")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"fields")) (ElementExpression (go.GoType.SliceType Field.ty) (Var "$v2")))])))))
   (Let "newStep" (App (Val (GoInstruction (GoAlloc step.ty))) (App (Val (GoInstruction (GoZeroVal step.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t")))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Val UntypedNil))))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty go!"IsRecording"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))) (Val #())) (Val #false))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "msg"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert _root_.Perennial.go_opentelemetry_io.otel.trace.SpanEventOption.ty _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "time"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.trace.WithTimestamp []))) (Val #())) (Var "$a0"))))
+  (Let "$sl1" (App (Val (GoInstruction (Convert _root_.Perennial.go_opentelemetry_io.otel.trace.SpanStartEventOption.ty _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (App (App (Val (GoInstruction (FuncResolve fieldsToAttributes []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.trace.WithAttributes []))) (Val #())) (Var "$a0"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty (Var "$sl1")))]))))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty go!"AddEvent"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #())))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "at")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType step.ty)))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"steps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType step.ty)]))) (Val #())) (Var "$a0"))))))
   (Let "$r0" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType step.ty)))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"steps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))
@@ -332,7 +541,7 @@ noncomputable def Trace.InsertStep.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType step.ty)))) (LiteralValue [(KeyedElement none (ElementExpression step.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType step.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType step.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Trace.ty go!"steps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType step.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Trace.ty go!"steps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore step.ty))) (Pair (Var "newStep") (Var "$r0")))))))))))))
   (Val #())))))))
@@ -340,7 +549,7 @@ noncomputable def Trace.InsertStep.impl [GooseExts] [GoGlobalContext] : val :=
 /-- StartSubTrace adds step to trace as a start sign of sublevel trace
     All steps in the subtrace will log out the input fields of this function
 
-    go: trace.go:134:17 -/
+    go: trace.go:181:17 -/
 noncomputable def Trace.StartSubTrace.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "fields"
@@ -360,7 +569,7 @@ noncomputable def Trace.StartSubTrace.impl [GooseExts] [GoGlobalContext] : val :
 /-- StopSubTrace adds step to trace as a end sign of sublevel trace
     All steps in the subtrace will log out the input fields of this function
 
-    go: trace.go:140:17 -/
+    go: trace.go:187:17 -/
 noncomputable def Trace.StopSubTrace.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "fields"
@@ -379,7 +588,7 @@ noncomputable def Trace.StopSubTrace.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Step adds step to trace
 
-    go: trace.go:145:17 -/
+    go: trace.go:192:17 -/
 noncomputable def Trace.Step.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "msg"
@@ -396,15 +605,26 @@ noncomputable def Trace.Step.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (CompositeLiteral step.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"time")) (ElementExpression _root_.Perennial.time.Time.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"msg")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"fields")) (ElementExpression (go.GoType.SliceType Field.ty) (Var "$v2")))])))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType step.ty)))) (LiteralValue [(KeyedElement none (ElementExpression step.ty (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType step.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t")))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Val UntypedNil))))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty go!"IsRecording"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))) (Val #())) (Val #false))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType step.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Trace.ty go!"steps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Var "$r0")))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "msg"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert _root_.Perennial.go_opentelemetry_io.otel.trace.SpanStartEventOption.ty _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (App (App (Val (GoInstruction (FuncResolve fieldsToAttributes []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_opentelemetry_io.otel.trace.WithAttributes []))) (Val #())) (Var "$a0"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.go_opentelemetry_io.otel.trace.EventOption.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty go!"AddEvent"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType step.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef Trace.ty go!"steps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Var "$r0"))))))
   (App (Val doExecute)
   (Val #())))))))
   (Val #())))))
 
 /-- StepWithFunction will measure the input function as a single step
 
-    go: trace.go:152:17 -/
+    go: trace.go:202:17 -/
 noncomputable def Trace.StepWithFunction.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "f"
@@ -430,13 +650,21 @@ noncomputable def Trace.StepWithFunction.impl [GooseExts] [GoGlobalContext] : va
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"disableStep"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Val #())))))))))
   (Val #()))))))
 
-/-- go: trace.go:159:17 -/
+/-- go: trace.go:209:17 -/
 noncomputable def Trace.AddField.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "fields"
   (Seq (App (Val exceptionDo)
   (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (Var "t"))
   (Let "fields" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t")))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Val UntypedNil))))) (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty go!"IsRecording"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))) (Val #())) (Val #false))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
+  (App (App (Val (GoInstruction (FuncResolve fieldsToAttributes []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty go!"SetAttributes"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType Field.ty)))) (Var "fields"))
   (Let "f" (App (Val (GoInstruction (GoAlloc Field.ty))) (App (Val (GoInstruction (GoZeroVal Field.ty))) (Val #())))
   (App (App (Val (slice.forRange Field.ty)) (Var "$range"))
@@ -457,10 +685,44 @@ noncomputable def Trace.AddField.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Var "$key")))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore Field.ty))) (Pair (Var "f") (Var "$value")))))))))))))
+  (App (Val (GoInstruction (GoStore Field.ty))) (Pair (Var "f") (Var "$value"))))))))))))))
   (Val #()))))
 
-/-- go: trace.go:167:17 -/
+/-- RecordError records err as an exception span event on the underlying OpenTelemetry span.
+
+    go: trace.go:221:17 -/
+noncomputable def Trace.RecordError.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Lam "err"
+  (Seq (App (Val exceptionDo)
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (Var "t"))
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (Var "err"))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t")))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Val UntypedNil))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (Let "$a1" (Val #slice.nil)
+  (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty go!"RecordError"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (Val #()))))
+
+/-- End ends the underlying OpenTelemetry span.
+
+    go: trace.go:228:17 -/
+noncomputable def Trace.End.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (Var "t"))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"isEmpty"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t")))) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (Val UntypedNil))))) (Val #false))
+  (App (Val doExecute)
+  (Let "$a0" (Val #slice.nil)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty go!"End"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"span"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #())))))
+  (Val #()))))
+
+/-- go: trace.go:234:17 -/
 noncomputable def Trace.IsEmpty.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -477,13 +739,14 @@ noncomputable def Trace.IsEmpty.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- LogIfLong dumps logs if the duration is longer than threshold
 
-    go: trace.go:177:17 -/
+    go: trace.go:244:17 -/
 noncomputable def Trace.LogIfLong.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "threshold"
   (Seq (App (Val exceptionDo)
   (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (Var "t"))
   (Let "threshold" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "threshold"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"startTime"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "threshold")))))
   (Let "$r0" (App (Val (GoInstruction (GoOp GoDiv _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "threshold")) (App (Val (GoInstruction (Convert go.int _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType step.ty)))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"steps"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))
@@ -496,36 +759,42 @@ noncomputable def Trace.LogIfLong.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "stepThreshold") (Var "$r0")))))))
   (App (Val doExecute)
-  (Val #()))))))
+  (Val #())))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"End"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Val #())))))))
   (Val #()))))
 
 /-- LogAllStepsIfLong dumps all logs if the duration is longer than threshold
 
-    go: trace.go:185:17 -/
+    go: trace.go:253:17 -/
 noncomputable def Trace.LogAllStepsIfLong.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "threshold"
   (Seq (App (Val exceptionDo)
   (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (Var "t"))
   (Let "threshold" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "threshold"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt _root_.Perennial.time.Duration.ty))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (StructFieldRef Trace.ty go!"startTime"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Since []))) (Val #())) (Var "$a0"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "threshold")))))
   (App (Val doExecute)
   (Let "$a0" (Val #(W64 0))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"LogWithStepThreshold"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Var "$a0"))))
   (App (Val doExecute)
-  (Val #()))))))
+  (Val #())))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"End"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Val #())))))))
   (Val #()))))
 
 /-- LogWithStepThreshold only dumps step whose duration is longer than step threshold
 
-    go: trace.go:192:17 -/
+    go: trace.go:261:17 -/
 noncomputable def Trace.LogWithStepThreshold.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "threshold"
   (Seq (App (Val exceptionDo)
   (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Trace.ty)))) (Var "t"))
   (Let "threshold" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "threshold"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "threshold"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"logInfo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
@@ -546,10 +815,12 @@ noncomputable def Trace.LogWithStepThreshold.impl [GooseExts] [GoGlobalContext] 
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (Pair (Var "fs") (Var "$r1")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "msg") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "msg") (Var "$r0"))))))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Trace.ty) go!"End"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Trace.ty)))) (Var "t"))) (Val #())))))))
   (Val #()))))
 
-/-- go: trace.go:199:17 -/
+/-- go: trace.go:269:17 -/
 noncomputable def Trace.logInfo.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "threshold"
@@ -729,7 +1000,7 @@ noncomputable def Trace.logInfo.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "endTime") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)))) (Var "$res1"))))))))
 
-/-- go: trace.go:249:17 -/
+/-- go: trace.go:319:17 -/
 noncomputable def Trace.updateFieldIfExist.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "f"
@@ -773,7 +1044,7 @@ noncomputable def Trace.updateFieldIfExist.impl [GooseExts] [GoGlobalContext] : 
 
 /-- disableStep sets the flag to prevent the trace from adding steps
 
-    go: trace.go:260:17 -/
+    go: trace.go:330:17 -/
 noncomputable def Trace.disableStep.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -786,7 +1057,7 @@ noncomputable def Trace.disableStep.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- enableStep re-enable the trace to add steps
 
-    go: trace.go:265:17 -/
+    go: trace.go:335:17 -/
 noncomputable def Trace.enableStep.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -798,7 +1069,7 @@ noncomputable def Trace.enableStep.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.pkg.v3.traceutil where
-  pkgImportedPkgs := [pkg_id.context, pkg_id.fmt, pkg_id.math.rand, pkg_id.strings, pkg_id.time, pkg_id.go_opentelemetry_io.otel.trace, pkg_id.go_opentelemetry_io.otel.trace.noop, pkg_id.go_uber_org.zap]
+  pkgImportedPkgs := [pkg_id.context, pkg_id.fmt, pkg_id.math.rand, pkg_id.strings, pkg_id.time, pkg_id.go_opentelemetry_io.otel.«attribute», pkg_id.go_opentelemetry_io.otel.trace, pkg_id.go_opentelemetry_io.otel.trace.noop, pkg_id.go_uber_org.zap]
 
 opaque «_».init [GooseExts] [GoGlobalContext] : val
 
@@ -806,6 +1077,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.pkg.v3.traceutil)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -830,6 +1102,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.strings.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.time.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.go_opentelemetry_io.otel.«attribute».initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_opentelemetry_io.otel.trace.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -951,9 +1225,10 @@ structure Trace [GooseExts] where
   steps' : GoSlice
   stepDisabled' : Bool
   isEmpty' : Bool
+  span' : _root_.Perennial.go_opentelemetry_io.otel.trace.Span
 
 noncomputable instance Trace.zero_val [GooseExts] : ZeroVal Trace :=
-  ⟨Trace.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Trace.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Trace.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"operation" go.string),
@@ -962,7 +1237,8 @@ noncomputable instance Trace.zero_val [GooseExts] : ZeroVal Trace :=
 (go.field_decl.FieldDecl go!"startTime" _root_.Perennial.time.Time.ty),
 (go.field_decl.FieldDecl go!"steps" (go.GoType.SliceType step.ty)),
 (go.field_decl.FieldDecl go!"stepDisabled" go.bool),
-(go.field_decl.FieldDecl go!"isEmpty" go.bool)]
+(go.field_decl.FieldDecl go!"isEmpty" go.bool),
+(go.field_decl.FieldDecl go!"span" _root_.Perennial.go_opentelemetry_io.otel.trace.Span.ty)]
 
 @[irreducible] noncomputable def Trace.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Trace.fieldsUnsealed
@@ -991,15 +1267,19 @@ class Trace.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   set_stepDisabled : ∀ (x : Trace) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Trace.underlying go!"stepDisabled") (PairV #x #y) (Val #(({ x with stepDisabled' := y } : Trace)))
   get_isEmpty : ∀ (x : Trace), go.IsGoStepPureDetTagged under (StructFieldGet Trace.underlying go!"isEmpty") #x (Val #(x.isEmpty'))
   set_isEmpty : ∀ (x : Trace) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Trace.underlying go!"isEmpty") (PairV #x #y) (Val #(({ x with isEmpty' := y } : Trace)))
+  get_span : ∀ (x : Trace), go.IsGoStepPureDetTagged under (StructFieldGet Trace.underlying go!"span") #x (Val #(x.span'))
+  set_span : ∀ (x : Trace) (y : _root_.Perennial.go_opentelemetry_io.otel.trace.Span), go.IsGoStepPureDetTagged under (StructFieldSet Trace.underlying go!"span") (PairV #x #y) (Val #(({ x with span' := y } : Trace)))
   method_set : go.MethodSetIs Trace.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Trace.ty) [(go!"AddField", (some (go.signature.Signature [(go.GoType.SliceType Field.ty)] true []))), (go!"GetStartTime", (some (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))), (go!"InsertStep", (some (go.signature.Signature [go.int, _root_.Perennial.time.Time.ty, go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"IsEmpty", (some (go.signature.Signature [] false [go.bool]))), (go!"Log", (some (go.signature.Signature [] false []))), (go!"LogAllStepsIfLong", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"LogIfLong", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"LogWithStepThreshold", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"SetStartTime", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false []))), (go!"StartSubTrace", (some (go.signature.Signature [(go.GoType.SliceType Field.ty)] true []))), (go!"Step", (some (go.signature.Signature [go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"StepWithFunction", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false [])), go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"StopSubTrace", (some (go.signature.Signature [(go.GoType.SliceType Field.ty)] true []))), (go!"go.etcd.io/etcd/pkg/v3/traceutil.disableStep", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/pkg/v3/traceutil.enableStep", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/pkg/v3/traceutil.logInfo", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [go.string, (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)]))), (go!"go.etcd.io/etcd/pkg/v3/traceutil.updateFieldIfExist", (some (go.signature.Signature [Field.ty] false [go.bool])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Trace.ty) [(go!"AddField", (some (go.signature.Signature [(go.GoType.SliceType Field.ty)] true []))), (go!"End", (some (go.signature.Signature [] false []))), (go!"GetStartTime", (some (go.signature.Signature [] false [_root_.Perennial.time.Time.ty]))), (go!"InsertStep", (some (go.signature.Signature [go.int, _root_.Perennial.time.Time.ty, go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"IsEmpty", (some (go.signature.Signature [] false [go.bool]))), (go!"Log", (some (go.signature.Signature [] false []))), (go!"LogAllStepsIfLong", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"LogIfLong", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"LogWithStepThreshold", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false []))), (go!"RecordError", (some (go.signature.Signature [go.error] false []))), (go!"SetStartTime", (some (go.signature.Signature [_root_.Perennial.time.Time.ty] false []))), (go!"StartSubTrace", (some (go.signature.Signature [(go.GoType.SliceType Field.ty)] true []))), (go!"Step", (some (go.signature.Signature [go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"StepWithFunction", (some (go.signature.Signature [(go.GoType.FunctionType (go.signature.Signature [] false [])), go.string, (go.GoType.SliceType Field.ty)] true []))), (go!"StopSubTrace", (some (go.signature.Signature [(go.GoType.SliceType Field.ty)] true []))), (go!"go.etcd.io/etcd/pkg/v3/traceutil.disableStep", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/pkg/v3/traceutil.enableStep", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/pkg/v3/traceutil.logInfo", (some (go.signature.Signature [_root_.Perennial.time.Duration.ty] false [go.string, (go.GoType.SliceType _root_.Perennial.go_uber_org.zap.Field.ty)]))), (go!"go.etcd.io/etcd/pkg/v3/traceutil.updateFieldIfExist", (some (go.signature.Signature [Field.ty] false [go.bool])))]
   ptr_AddField_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"AddField" Trace.AddField.impl
+  ptr_End_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"End" Trace.End.impl
   ptr_GetStartTime_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"GetStartTime" Trace.GetStartTime.impl
   ptr_InsertStep_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"InsertStep" Trace.InsertStep.impl
   ptr_IsEmpty_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"IsEmpty" Trace.IsEmpty.impl
   ptr_LogAllStepsIfLong_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"LogAllStepsIfLong" Trace.LogAllStepsIfLong.impl
   ptr_LogIfLong_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"LogIfLong" Trace.LogIfLong.impl
   ptr_LogWithStepThreshold_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"LogWithStepThreshold" Trace.LogWithStepThreshold.impl
+  ptr_RecordError_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"RecordError" Trace.RecordError.impl
   ptr_SetStartTime_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"SetStartTime" Trace.SetStartTime.impl
   ptr_StartSubTrace_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"StartSubTrace" Trace.StartSubTrace.impl
   ptr_Step_unfold : MethodUnfold (go.GoType.PointerType Trace.ty) go!"Step" Trace.Step.impl
@@ -1026,15 +1306,19 @@ attribute [instance] Trace.TypeAssumptions.type_repr
   Trace.TypeAssumptions.set_stepDisabled
   Trace.TypeAssumptions.get_isEmpty
   Trace.TypeAssumptions.set_isEmpty
+  Trace.TypeAssumptions.get_span
+  Trace.TypeAssumptions.set_span
   Trace.TypeAssumptions.method_set
   Trace.TypeAssumptions.ptr_method_set
   Trace.TypeAssumptions.ptr_AddField_unfold
+  Trace.TypeAssumptions.ptr_End_unfold
   Trace.TypeAssumptions.ptr_GetStartTime_unfold
   Trace.TypeAssumptions.ptr_InsertStep_unfold
   Trace.TypeAssumptions.ptr_IsEmpty_unfold
   Trace.TypeAssumptions.ptr_LogAllStepsIfLong_unfold
   Trace.TypeAssumptions.ptr_LogIfLong_unfold
   Trace.TypeAssumptions.ptr_LogWithStepThreshold_unfold
+  Trace.TypeAssumptions.ptr_RecordError_unfold
   Trace.TypeAssumptions.ptr_SetStartTime_unfold
   Trace.TypeAssumptions.ptr_StartSubTrace_unfold
   Trace.TypeAssumptions.ptr_Step_unfold
@@ -1111,6 +1395,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Trace_instance : Trace.TypeAssumptions
   step_instance : step.TypeAssumptions
   writeFields_unfold : FuncUnfold writeFields [] writeFields.impl
+  fieldToAttribute_unfold : FuncUnfold fieldToAttribute [] fieldToAttribute.impl
+  fieldsToAttributes_unfold : FuncUnfold fieldsToAttributes [] fieldsToAttributes.impl
   newTrace_unfold : FuncUnfold newTrace [] newTrace.impl
   TODO_unfold : FuncUnfold TODO [] TODO.impl
   Get_unfold : FuncUnfold Get [] Get.impl
@@ -1120,6 +1406,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_rand_Assumption : _root_.Perennial.math.rand.Assumptions
   import_strings_Assumption : _root_.Perennial.strings.Assumptions
   import_time_Assumption : _root_.Perennial.time.Assumptions
+  import_attribute_Assumption : _root_.Perennial.go_opentelemetry_io.otel.«attribute».Assumptions
   import_trace_Assumption : _root_.Perennial.go_opentelemetry_io.otel.trace.Assumptions
   import_noop_Assumption : _root_.Perennial.go_opentelemetry_io.otel.trace.noop.Assumptions
   import_zap_Assumption : _root_.Perennial.go_uber_org.zap.Assumptions
@@ -1130,6 +1417,8 @@ attribute [instance] Assumptions.TraceKey_instance
   Assumptions.Trace_instance
   Assumptions.step_instance
   Assumptions.writeFields_unfold
+  Assumptions.fieldToAttribute_unfold
+  Assumptions.fieldsToAttributes_unfold
   Assumptions.newTrace_unfold
   Assumptions.TODO_unfold
   Assumptions.Get_unfold
@@ -1139,6 +1428,7 @@ attribute [instance] Assumptions.TraceKey_instance
   Assumptions.import_rand_Assumption
   Assumptions.import_strings_Assumption
   Assumptions.import_time_Assumption
+  Assumptions.import_attribute_Assumption
   Assumptions.import_trace_Assumption
   Assumptions.import_noop_Assumption
   Assumptions.import_zap_Assumption

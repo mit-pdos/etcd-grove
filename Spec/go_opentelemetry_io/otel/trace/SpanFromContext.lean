@@ -10,6 +10,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Base
 public import GeneratedProof.go_opentelemetry_io.otel.trace
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import Perennial.Proof.context
+public import Proof.context.LibKeys
 
 @[expose] public section
 
@@ -57,6 +58,26 @@ abbrev trace.SpanFromContext.spec : Prop :=
   {{ (sp : GoInterface), RET #sp; trace.isSpan sp }}
 
 end spec
+
+section specOtel
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- (pr-nocrash/etcd-22774, 2026-11-27) **`trace.SpanFromContext(ctx)` of a context whose span is
+otel's** (`trace.spanValOk`: its `Value(currentSpanKey)` returns `nil` or an otel span): an otel
+span (`trace.otelSpan`), the context's or the no-op span (`trace.otelSpan_noopSpan`). What
+`traceutil.Get` and `traceutil.EnsureTrace` need since etcd-io/etcd#22774: they keep the span in a
+trace, whose methods call its `IsRecording` and `SetAttributes`, and start a child span through its
+`TracerProvider()`, which `trace.isSpan` does not cover. -/
+abbrev trace.SpanFromContext.specOtel : Prop :=
+  ∀ (ctx : GoInterfaceOk),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.trace ∗ trace.spanValOk ctx }}
+    (App (Val (@! trace.SpanFromContext)) (Val #(GoInterface.ok ctx)))
+  {{ (sp : GoInterface), RET #sp; ⌜trace.otelSpan sp⌝ }}
+
+end specOtel
 
 end EtcdGrove
 end Perennial

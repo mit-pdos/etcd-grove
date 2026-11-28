@@ -8,6 +8,7 @@ and `RecordError` are empty (`noop.go`).
 module
 
 public import Spec.go_opentelemetry_io.otel.trace.SpanFromContext
+public import Proof.go_opentelemetry_io.otel.trace.OtelSpanM
 
 @[expose] public section
 
@@ -95,6 +96,49 @@ theorem trace.SpanFromContext.wp_proof : trace.SpanFromContext.spec (GF := GF) (
         iapply HΦ $$ Hs
 
 end proof
+
+section proofOtel
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_opentelemetry_io.otel.trace.Assumptions]
+
+theorem trace.SpanFromContext.wp_proofOtel : trace.SpanFromContext.specOtel (GF := GF) (hG := hG) := by
+  intro ctx
+  wp_start as #Hc
+  ihave #Hf : (go_opentelemetry_io.otel.trace.traceInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  iunfold go_opentelemetry_io.otel.trace.traceInit at Hf
+  icases Hf with ⟨%x, #Hv⟩
+  have Hnoop := trace.otelSpan_noopSpan x
+  iunfold trace.spanValOk at Hc
+  iunfold context.valueAt at Hc
+  wp_auto
+  wp_bind (App (Val #(methods ctx.ty go!"Value" ctx.v)) _)
+  iapply Hc
+  inext
+  iintro %w %Hw
+  rcases Hw with hn | Hs
+  · subst hn
+    wp_auto
+    iapply HΦ; ipureintro; exact Hnoop
+  · cases w with
+    | nil =>
+      wp_auto
+      iapply HΦ; ipureintro; exact Hnoop
+    | ok ii =>
+      cases h : go.typeSetContains ii.ty trace.Span.ty
+      · wp_auto
+        (try simp only [h, Bool.false_eq_true, ↓reduceIte])
+        (try wp_auto)
+        iapply HΦ; ipureintro; exact Hnoop
+      · wp_auto
+        (try simp only [h, ↓reduceIte])
+        (try wp_auto)
+        iapply HΦ; ipureintro; exact Hs
+
+end proofOtel
 
 end EtcdGrove
 end Perennial

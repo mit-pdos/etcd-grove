@@ -3,6 +3,7 @@
 -/
 module
 
+public import Proof.context.LibKeys
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApiVocab
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.InvWarn
 
@@ -56,7 +57,7 @@ abbrev txn.Txn.specSole : Prop :=
   {{ pkgInit ∗ mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗
       txn.kvBackend γ q B P f ∗
       txn.isTxnLessor le (mvccLeases γ) ∗ txn.txnRequestIs rt t ∗ mvcc.txnCtx ctx cd ∗
-      traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ mvcc.neverDone cd ∗ zapLoggerOrNil lg ∗
+      traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ (⌜ot.isSome ∧ te = false⌝ ∨ trace.spanValOk ctx) ∗ mvcc.neverDone cd ∗ zapLoggerOrNil lg ∗
       txn.leasesKnown L (mvcc.stateAfter log) ∗
       lease.lessorUserW (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) w ∗
       ⌜txn.TxnPreA log t ∧ t.putsLe etcdKeyMax⌝ ∗
@@ -111,7 +112,7 @@ abbrev txn.Txn.specRead : Prop :=
   {{ pkgInit ∗ mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗
       txn.isTxnLessor le (mvccLeases γ) ∗
       txn.txnRequestIs rt t ∗ mvcc.txnCtx ctx cd ∗ traceutil.ctxTraceIs ctx ot ∗
-      traceutil.ownTraceOpt ot te ∗ zapLoggerOk lg ∗ ⌜txn.txnReadonly t = true ∧ txn.txnGetsOk t⌝ ∗
+      traceutil.ownTraceOpt ot te ∗ (⌜ot.isSome ∧ te = false⌝ ∨ trace.spanValOk ctx) ∗ zapLoggerOk lg ∗ ⌜txn.txnReadonly t = true ∧ txn.txnGetsOk t⌝ ∗
       txn.readAU γ Q }}
     (App (App (App (App (App (App (App (Val (@! txn.Txn)) (Val #(GoInterface.ok ctx))) (Val #lg))
       (Val #rt)) (Val #shared)) (Val #kv)) (Val #le)) (Val #skip))

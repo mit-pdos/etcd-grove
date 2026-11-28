@@ -3,6 +3,7 @@ Proof of `Spec/go_etcd_io/etcd/pkg/v3/traceutil/Trace__LogAllStepsIfLong.lean`. 
 -/
 module
 
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__End
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__LogAllStepsIfLong
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__LogWithStepThreshold
 
@@ -25,15 +26,20 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
 theorem traceutil.Trace.LogAllStepsIfLong.wp_proof
+    (hEnd : traceutil.Trace.End.spec (GF := GF) (hG := hG))
     (hLog : traceutil.Trace.LogWithStepThreshold.spec (GF := GF) (hG := hG)) :
     traceutil.Trace.LogAllStepsIfLong.spec (GF := GF) (hG := hG) := by
   intro t e d
   wp_start as Ht
   ihave #Ptime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
   · iPkgInit
-  iunfold traceutil.ownTrace at Ht
-  icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz⟩
   wp_auto
+  -- (etcd-io/etcd#22774) `t.End()`
+  wp_apply hEnd t e $$ [Ht] as Ht
+  · iexact Ht
+  iunfold traceutil.ownTrace at Ht
+  icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz, %Hspk⟩
+  (try wp_auto)
   wp_apply _root_.Perennial.time.wp_Since as %el -
   (try wp_auto)
   wp_if_destruct
@@ -45,7 +51,7 @@ theorem traceutil.Trace.LogAllStepsIfLong.wp_proof
       (try simp only)
       iframe
       (try iframe Hlz)
-      ipureintro; exact He
+      ipureintro; exact ⟨He, Hspk⟩
     (try wp_auto)
     iapply HΦ
     itrivial

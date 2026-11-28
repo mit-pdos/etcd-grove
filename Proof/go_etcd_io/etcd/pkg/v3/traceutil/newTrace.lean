@@ -24,8 +24,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
 theorem traceutil.newTrace.wp_proof : traceutil.newTrace.spec (GF := GF) (hG := hG) := by
-  intro op lg fields
-  wp_start as ⟨Hf, #Hlz⟩
+  intro op lg span fields
+  wp_start as ⟨Hf, #Hlz, %Hsp⟩
   wp_auto
   wp_apply time.wp_Now as %now -
   (try wp_auto)
@@ -48,7 +48,8 @@ theorem traceutil.newTrace.wp_proof : traceutil.newTrace.spec (GF := GF) (hG := 
     iempintro
   isplitr
   · ipureintro; rfl
-  iexact Hlz
+  iframe Hlz
+  ipureintro; exact Hsp
 
 end proof
 

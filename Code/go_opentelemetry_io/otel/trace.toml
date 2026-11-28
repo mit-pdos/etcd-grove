@@ -13,7 +13,10 @@ translate = ["!*", "WithAttributes", "SpanFromContext", "currentSpanKey", "noopS
   # and the `var _ I = T{}` assertions (`"_"`): four are `json.Marshaler`, an alias in go1.27's
   # `encoding/json` (`= jsonv2.Marshaler`) that goose declares names-only as `opaque Marshaler` but
   # references as `Marshaler.ty` (notes/perennial-changes.md).
-  "tracerProviderInstance", "start", "ended", "autoInstEnabled"]
+  "tracerProviderInstance", "start", "ended", "autoInstEnabled",
+  # (pr-nocrash/etcd-22774) `WithTimestamp`, which `traceutil.Trace.InsertStep` calls since
+  # etcd-io/etcd#22774
+  "WithTimestamp"]
 imports = ["!*", "go.opentelemetry.io/otel/trace/embedded", "go.opentelemetry.io/otel/codes", "go.opentelemetry.io/otel/attribute",
   "context"]
 
