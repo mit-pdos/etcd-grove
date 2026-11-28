@@ -68,7 +68,8 @@ func (d Deployment) Node(n int) (j int, c int, ok bool) {
 
 // WellFormed checks d: the cluster etcd-dist's WellFormed with no auth, no etcd compactor and no
 // etcd workload; the store workload's bounds (the driver's clients+watchers < 2^31, every count
-// non-negative, at least one client, 1 to clients+watchers API servers); the compactor's at least
+// non-negative, at least one client, 1 to clients+watchers API servers, Ops and WOps below 2^29 and
+// clients·Ops + watchers·WOps below 2^60, lintest's operation count); the compactor's at least
 // one round; every client machine address valid (deployment.AddrOk), of at most deployment.MaxLen
 // bytes, distinct from each other and from the members', AddrCount of them per workload.
 func WellFormed(d Deployment) error {
@@ -82,7 +83,8 @@ func WellFormed(d Deployment) error {
 	w := d.StoreW
 	n := w.Clients + w.Watchers
 	if w.Kind != Store || w.Clients < 0 || w.Watchers < 0 || w.Ops < 0 || w.WOps < 0 || n < 1 ||
-		n >= 1<<31 || w.Apiservers < 1 || w.Apiservers > n {
+		n >= 1<<31 || w.Apiservers < 1 || w.Apiservers > n ||
+		w.Ops >= 1<<29 || w.WOps >= 1<<29 || w.Clients*w.Ops+w.Watchers*w.WOps >= 1<<60 {
 		return fmt.Errorf("store workload bounds")
 	}
 	if d.CompW.Kind != Compactor || d.CompW.Rounds < 1 {
