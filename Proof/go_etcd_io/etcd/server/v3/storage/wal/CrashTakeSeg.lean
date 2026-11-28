@@ -165,7 +165,8 @@ theorem tok_crash_past {st st' : OsState} {Γb : GMap (Ino × Nat) ByteG} {Γm :
   rw [hcache]
   rcases hcand b with ⟨s, hs⟩ | ⟨hl, h0⟩
   · rw [hc0] at hs; exact .inl ⟨s, hs⟩
-  · exact .inr ⟨Nat.le_trans hok.lo hl, h0⟩
+  · obtain ⟨s, hs, hsb⟩ := hl
+    exact .inr ⟨Nat.le_trans (hok.lo s hs) hsb, h0⟩
 
 theorem OsMeta.pc_congr {m1 m2 : OsMeta} {b : Nat} (htc : m1.tc !! b = m2.tc !! b)
     (hzf : m1.zf = m2.zf) : m1.pc b = m2.pc b := by
