@@ -31,7 +31,7 @@ namespace github_com.hashicorp.raft.examples.hraftnet.rserver
 open github_com.hashicorp.raft.examples.hraftnet
 
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet
-  kvraftExts_hasFs GooseGlobalGS.gooseInvGS
+  kvraftExts_hasFs kvraftExts_hasReflect GooseGlobalGS.gooseInvGS
 
 section first
 variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
