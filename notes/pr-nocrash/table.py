@@ -5,7 +5,9 @@ W=os.environ.get('JOURNALS','/root/.claude-stanford/projects/-shared-etcd-grove/
 def jr(w):
     out=[]
     try:
-        for l in open(W+w+'/journal.jsonl'):
+        f=W+w+'/journal.jsonl'
+        if not os.path.exists(f): f=W+w+'.jsonl'
+        for l in open(f):
             e=json.loads(l)
             if e.get('type')=='result':
                 r=e.get('result')

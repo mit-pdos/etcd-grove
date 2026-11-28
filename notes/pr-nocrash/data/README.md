@@ -9,4 +9,4 @@
 - `workflows/`: the workflow scripts (prompts) of each run.
 - `vm-logs/`: each agent's log of its VM runs.
 
-`../table.py <runs...>` rebuilds `../table.json`/`../effort.tsv` from these (it reads the journals from the session directory; point `W` at `journals/` to rerun from here), `../render.py` the README. The agent transcripts themselves (about 255 MB, 31 MB compressed) are not in the repository.
+`../table.py <runs...>` rebuilds `../table.json`/`../effort.tsv` from these (`JOURNALS=data/journals/ python3 table.py wf_b4a69a96-5cc wf_ccf229c3-ca7 wf_d872359d-65e wf_e969f6f7-254 wf_0156d203-f42`, run from this directory with `items.json`, `triage.json` and `data/tokens-all.jsonl` copied beside it), `../render.py` the README. The agent transcripts themselves (about 255 MB, 31 MB compressed) are not in the repository.
