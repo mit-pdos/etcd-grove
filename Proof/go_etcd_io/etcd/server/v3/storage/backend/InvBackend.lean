@@ -1819,66 +1819,6 @@ theorem cmtN_dbNs (p : GoString) : (↑cmtN : CoPset) ⊆ ⊤ \ ↑(dbNs p) := b
     exact nclose_subseteq _ _ x h'
   exact ndot_ne_disjoint nroot (show ("backend" : String) ≠ "etcdBackendDb" by decide) x ⟨h1, h2⟩
 
-/-- `b` is a backend with parameters `P`, ghost names `γ`, the client's batch-lock resources
-`W` (the lock holder's) and `Pk` (the hooks') (persistent). (Sweep repairs 1, B4, 2026-11-07) With
-`ETCD_VERIFY` off (`EtcdVerifyOff`): what its batch transaction's lock checks
-(`ValidateCalledInsideApply` and the others) take; from the opener's precondition. -/
-def isBackendX (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IProp GF) : IProp GF :=
-  iprop(□ ∃ (t rt tm db lg : Loc) (h : GoInterface),
-    bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
-    bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗
-    rtmuOf (baseOf rt) ↦□ tm ∗ hooksSpec γ P Pk b t h ∗
-    sync.isMutex (muOf t) (batchFree γ P W Pk b t) ∗
-    sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
-    sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
-    sync.isMutex (cmuOf b) (cacheRes γ P b) ∗ cacheInv γ ∗ metricsInv b ∗
-    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
-    isDB db γ.db ∗ ⌜P.Wf⌝ ∗
-    -- (2026-11-04, R2b-3c) the database and its file
-    (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
-    -- (sweep repairs 1, B4) `ETCD_VERIFY` off
-    ⌜EtcdVerifyOff⌝ ∗
-    -- (backend-snapshot B1) the commit invariant
-    C)
-
-instance isBackendX_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IProp GF) :
-    Persistent (isBackendX γ P W Pk b C) := by
-  unfold isBackendX; infer_instance
-
-/-- `b` is a backend with parameters `P`, ghost names `γ`, the client's batch-lock resources
-`W` (the lock holder's) and `Pk` (the hooks') (persistent): `isBackendX` at the (plain) commit invariant.
-(G1, 2026-11-28: the text moved to `isBackendX`, whose last conjunct is the commit invariant `C`, so that the
-crash mode's `isBackendM` is the same predicate at `cmtInvK`.) -/
-def isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IProp GF :=
-  isBackendX γ P W Pk b (cmtInv γ P W Pk)
-
-instance isBackend_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    Persistent (isBackend γ P W Pk b) := by
-  unfold isBackend isBackendX; infer_instance
-
-/-- (Sweep repairs 1, B4) **A backend's `ETCD_VERIFY` off** (what the lock checks and
-`VerifyBackendConsistency` take). -/
-theorem isBackend_etcdVerifyOff (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackend γ P W Pk b ⊢ ⌜EtcdVerifyOff⌝ := by
-  iintro #Hb
-  unfold isBackend isBackendX
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, -, %Hv, -⟩
-  ipureintro; exact Hv
-
-/-- (backend-snapshot B1) **A backend's commit invariant**, and its database's namespace (what a
-commit or a snapshot opens it beside: `cmtN_dbNs`). -/
-theorem isBackend_cmtInv (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackend γ P W Pk b ⊢ cmtInv γ P W Pk ∗ ∃ path : GoString, ⌜γ.db.ns = dbNs path⌝ := by
-  iintro #Hb
-  unfold isBackend isBackendX
-  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
-    -, -, ⟨%path, -, #Hf⟩, -, #Hc⟩
-  iframe Hc
-  iexists path
-  unfold dbFile
-  iexact Hf
-
 /-! ## (G1, 2026-11-28) The crash mode
 
 `notes/etcd-dist-d6.md`, "G1"; decision 4a (i), coordinator-E (#50, 2026-11-28 18:01Z). In crash mode the
@@ -1890,8 +1830,10 @@ specs are instances. A stopping commit keeps the record there (`bStopped` beside
 `DB.Close.specC`) reaches it in the invariant.
 
 `isBackend` is `isBackendX` (the backend's text, its last conjunct the commit invariant) at today's (plain)
-`cmtInv`; `isBackendM md` is `isBackendX` at the mode's (`cmtInvM`: `cmtInv` or `cmtInvK`). **To be retired** once every backend user is in
-crash mode (the clean end state): `isBackend` then becomes `isBackendM` at the mode the opens choose. -/
+`cmtInv`; `isBackend … md` is `isBackendX` at the mode's (`cmtInvM`: `cmtInv` or `cmtInvK`), the mode defaulting
+to `plain`, so that every spec stating `isBackend γ P W Pk b` is the plain one and a spec generic in the mode binds
+`md`. **The default is to be retired** once every backend user is in
+crash mode (the clean end state): the mode is then the one the opens choose. -/
 
 open Classical in
 /-- **The client payload's step at a commit point** (G1; T10's `kbStep.law` without the batch lock's view):
@@ -1934,17 +1876,68 @@ instance cmtInvM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : 
     Persistent (cmtInvM γ P W Pk md) := by
   cases md <;> unfold cmtInvM <;> infer_instance
 
-/-- **`b` is a backend in the mode `md`** (G1): `isBackendX` at the mode's commit invariant. -/
-def isBackendM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (md : BMode hlc GF) : IProp GF :=
+/-- `b` is a backend with parameters `P`, ghost names `γ`, the client's batch-lock resources
+`W` (the lock holder's) and `Pk` (the hooks') (persistent). (Sweep repairs 1, B4, 2026-11-07) With
+`ETCD_VERIFY` off (`EtcdVerifyOff`): what its batch transaction's lock checks
+(`ValidateCalledInsideApply` and the others) take; from the opener's precondition. -/
+def isBackendX (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IProp GF) : IProp GF :=
+  iprop(□ ∃ (t rt tm db lg : Loc) (h : GoInterface),
+    bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
+    bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗
+    rtmuOf (baseOf rt) ↦□ tm ∗ hooksSpec γ P Pk b t h ∗
+    sync.isMutex (muOf t) (batchFree γ P W Pk b t) ∗
+    sync.isRWMutexGuard (rmuOf (baseOf rt)) (rtRes γ P rt) ∗
+    sync.isRWMutexGuard tm (fun q => tmTok γ q) ∗
+    sync.isMutex (cmuOf b) (cacheRes γ P b) ∗ cacheInv γ ∗ metricsInv b ∗
+    sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
+    isDB db γ.db ∗ ⌜P.Wf⌝ ∗
+    -- (2026-11-04, R2b-3c) the database and its file
+    (∃ path : GoString, bDBAt γ db path ∗ dbFile db γ.db path) ∗
+    -- (sweep repairs 1, B4) `ETCD_VERIFY` off
+    ⌜EtcdVerifyOff⌝ ∗
+    -- (backend-snapshot B1) the commit invariant
+    C)
+
+instance isBackendX_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IProp GF) :
+    Persistent (isBackendX γ P W Pk b C) := by
+  unfold isBackendX; infer_instance
+
+/-- `b` is a backend with parameters `P`, ghost names `γ`, the client's batch-lock resources
+`W` (the lock holder's) and `Pk` (the hooks') (persistent): `isBackendX` at the (plain) commit invariant.
+(G1, 2026-11-28: the text moved to `isBackendX`, whose last conjunct is the commit invariant `C`, so that the
+crash mode is the same predicate at `cmtInvK`: the mode `md`, default `plain`.) -/
+def isBackend (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (md : BMode hlc GF := .plain) :
+    IProp GF :=
   isBackendX γ P W Pk b (cmtInvM γ P W Pk md)
 
-instance isBackendM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (md : BMode hlc GF) :
-    Persistent (isBackendM γ P W Pk b md) := by
-  unfold isBackendM; infer_instance
+instance isBackend_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (md : BMode hlc GF) :
+    Persistent (isBackend γ P W Pk b md) := by
+  unfold isBackend isBackendX; infer_instance
 
-/-- At the plain mode, `isBackendM` is `isBackend`. -/
-theorem isBackendM_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    isBackendM (hlc := hlc) γ P W Pk b .plain = isBackend γ P W Pk b := rfl
+/-- (Sweep repairs 1, B4) **A backend's `ETCD_VERIFY` off** (what the lock checks and
+`VerifyBackendConsistency` take). -/
+theorem isBackend_etcdVerifyOff (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) {md : BMode hlc GF} :
+    isBackend γ P W Pk b md ⊢ ⌜EtcdVerifyOff⌝ := by
+  iintro #Hb
+  unfold isBackend isBackendX
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, -, %Hv, -⟩
+  ipureintro; exact Hv
+
+/-- (backend-snapshot B1) **A backend's commit invariant**, and its database's namespace (what a
+commit or a snapshot opens it beside: `cmtN_dbNs`). -/
+theorem isBackend_cmtInv (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
+    isBackend γ P W Pk b ⊢ cmtInv γ P W Pk ∗ ∃ path : GoString, ⌜γ.db.ns = dbNs path⌝ := by
+  iintro #Hb
+  unfold isBackend isBackendX
+  icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
+    -, -, ⟨%path, -, #Hf⟩, -, #Hc⟩
+  iunfold cmtInvM at Hc
+  isplitr
+  · iexact Hc
+  iexists path
+  unfold dbFile
+  iexact Hf
 
 /-- (G1) **A backend's commit invariant in its mode**, and its database's namespace (`isBackend_cmtInv`'s). -/
 theorem isBackendX_cmtInv (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (C : IProp GF) :

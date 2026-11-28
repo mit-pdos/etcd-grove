@@ -260,6 +260,7 @@ theorem isBackendNH_of_hooksAt (γ : backend.BNames) (P : backend.BParams) (W Pk
   iunfold backend.hooksAt at Hh
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h', #Ht, #Hrt, #Hlim, #Hlg, #Hlg0, #Hh', #Hbe, #Htm, -,
     #Hmu, #Hrmu, #Htmu, #Hcmu, #Hci, #Hmet, #Hdbmu, #Hdb, %Hwf, #Hdbf⟩
+  isimp only [backend.cmtInvM] at Hdbf
   icombine Hh Hh' gives %Heq
   subst Heq
   iunfold backend.isBackendNH
