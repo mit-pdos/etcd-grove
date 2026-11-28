@@ -941,3 +941,103 @@ up), targets `…etcd3.store__CreateG`, `…etcd3.store__Create`, `…etcd3.Link
 and fix what fails. Likely spots: `pendD_au1`'s new `True ∗ …` post (the last `iframe`/`ipureintro`), `exact
 wp_CreateG …` in `store.Create.wp_proof`, `k8sAu1D_optPut`'s `simp only … at hop`. fk-lean2 was at 32G free after the seed.
 `etc/tier-check.py --check`: ok. Changes no top-level statement, axiom, trusted text or `sorry`.
+
+## Handoff K8-19 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28` (K8-18b's `k8s-dist-k8-calld/2026-11-28` merged in, `9d0ed7cf98`; that branch can
+go). `callD.spec` is **not proved yet**: steps 1-2 of K8-18b's plan done, steps 3-4 open.
+
+**Coordinator decisions (etcd-grove-03, recorded here):**
+- K8-18b finding 1: the premise `∀ ch, okS ch` on `callD.spec` and the dist `Serve.spec` (internal specs, not
+  top-level; the deployment's `okS := etcd_dist.pfxOk regP` meets it trivially, discharged at the instance).
+  Done (`24244636e3`): after `c.K.live` in both; `Serve.wp_proof` passes its `hokS` to every `wp_callD`.
+- K8-18b finding 2: follow its 4-step plan (generalize the share lemmas over the mask; restate `k8sAuRWD` at
+  `rwMask` with a plain-read clause; the RW specs generic like `CreateG`; then `callD.wp_proof`).
+
+**Done:**
+- K8-18b's uncompiled Create work compiles (`StoreFire`: `pendD_au1`/`createD_au`'s post split, `isplitl` then
+  `rotate_left`, `isplitr` in `kInvDV`; `CallD` imports `PfxTxn` for `pfxLocal_txnOf`).
+- Step 1 (`KVPfxHist.lean`): `kvPfxP_au1HE`/`kvPfxP_readAuHE`, the AU at a mask `E ⊇ kvClientN`, the step at
+  `E \ kvClientN` (`kvPfxCbE_subE`, `kvShareN_maskE`); `kvPfxP_au1H`/`kvPfxP_readAuH` are now their instances at
+  the client's mask (statements unchanged).
+- Step 2 (dist side): `StoreRead.lean` has the `rwMask` pieces (`kvPfxCbRW := rwMask \ kvClientN`,
+  `rwMask_client`, `drvED_cbRW`, `callN_cbRW`, `drvED_cb_callRW`, `kvOpAu1RW` = `kvOpAu1` at `rwMask`,
+  `kvPfxP_au1HRW`/`kvPfxP_readAuHRW`); `rwD_au`/`pendD_rw` (`StoreRW`) now give `kvOpAu1RW`. `k8sAuRWD`
+  (`CallD.lean`) is `(□ ∀ op ok hand A, … -∗ □ (W -∗ kvOpAu1RW γk op …)) ∗ □ AU@rwMask <etcdKV σ>
+  <etcdKV σ ∗ ⌜kvRoom σ⌝, COMM □ rdFacts c σ>`; the read clause is `rwD_read` (`plainLD_read_au`'s catch-up at
+  `rwMask`, `kvSeen` by `histOwn_seen` + `kvSeen_sameL`). `rwD_k8sAuRWD`/`pendD_k8sAuRWD` keep their
+  statements (`isplit`: old body, then `rwD_read`), so `Serve` is unchanged.
+
+**Next (step 3, then 4):** the in-process side (`Proof/k8s_io/apiserver/pkg/storage/etcd3/`). The plain-read law
+for `k8sAuRW` is written and checked (`etc/lean-check.py`, 0 errors) but **not committed**: `Updates.lean` and
+`FirstRead.lean` each have ~635 importers, so it goes in with the rest of step 3 (one big rebuild). Its text
+(insert before "The caller's updates at the members and its token give", `Updates.lean`):
+```lean
+theorem k8sAuRW_read (γk : KVNames) (c : StoreCfg GF Obj) (step : KSt Obj → KSt Obj)
+    (W : IProp GF) (Φ : KVState → IProp GF) :
+    k8sAuRW γk c step W Φ ⊢
+      □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ rwMask, ∅
+        <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ rdFacts c σ }> := by
+  have h : k8sAuRW γk c step W Φ ⊢ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ rwMask, ∅
+      <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ rdFacts c σ }> := by
+    refine (BI.and_intro BI.true_intro .rfl).trans (aupd_intro ?_)
+    iintro ⟨-, #HAU0⟩
+    ihave #HAU := HAU0
+    iunfold k8sAuRW at HAU
+    ihave HAC := aupd_aacc $$ HAU
+    iunfold atomic_acc at HAC
+    unfold atomic_acc
+    imod HAC with HAC
+    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at HAC
+    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+    icases HAC with ⟨%σ, ⟨Hkv, %Hwf, #Hseen⟩, Hcl⟩
+    imodintro
+    iexists σ
+    iframe Hkv
+    isplit
+    · iintro Hkv
+      icases Hcl with ⟨Habort, -⟩
+      imod Habort $$ [Hkv] with -
+      · iframe Hkv Hseen
+        ipureintro; exact Hwf
+      imodintro
+      iframe HAU0
+    · icases Hcl with ⟨-, Hcommit⟩
+      iintro ⟨Hkv, %Hroom⟩
+      have hr : σ.rev + 2 < 2 ^ 63 := by unfold kvRoom at Hroom; omega
+      ispecialize Hcommit $$ %false %σ
+      isimp only [Bool.false_eq_true, ↓reduceIte] at Hcommit
+      imod Hcommit $$ [Hkv] with -
+      · iframe Hkv
+        ipureintro; exact ⟨Hroom, trivial⟩
+      imodintro
+      imodintro
+      unfold rdFacts
+      iframe Hseen
+      ipureintro; exact ⟨Hwf, hr⟩
+  iintro #H
+  imodintro
+  iapply h
+  iexact H
+```
+Then, as K8-18b's step 3: the conditional law at `rwMask` (`k8sAuRW_kvAu1`'s statement with `kvOpAu1RW`: its
+proof minus the `atomic_update_mask_weaken rwMask_sub`; the dist one is `k8sAuRWD`'s first clause, whose
+premise `OpOkD` the store discharges at its concrete delete/update transactions as `k8sAu1D_optPut` does for
+Create); `rwInv_readAu`/`rwInv_maker` over the two laws; `conditionalDeleteG` (682 lines), `deleteOnceG`,
+`DeleteG` (100), `updateOnceG`, `GuaranteedUpdateG` (963) over a persistent `U` with the two laws, each
+in-process proof its `G` at `k8sAuRW`; `etc/link-lean-first-k8s-etcd3.txt` entries as `store__Create:
+store__CreateG`. Then step 4, `callD.wp_proof`.
+
+**Link (task 5, not reached):** `Serve` stays out of `etc/link-lean-first-k8setcd3.txt` until `callD` and
+`runWatchD` (K8-6) are proved. `etc/gen-link.py` takes a callee as the name of a list entry (the module
+`<fn>.lean` with `<fn>.wp_proof`, so `Serve: callD runWatchD` once both have entries) or `=<theorem>` for a
+law proved elsewhere.
+
+**Checking:** `/shared/tmp/k819-lc.sh <lean-check args>` syncs this worktree's uncommitted files into fk-lean1's
+`wt/k8s-dist-k8/2026-11-28` and runs `etc/lean-check.py` there (never while a `fklean1-check.sh` build of the
+branch runs: the build would read the synced files).
+
+**Build of record**: fk-lean1 `lake build …k8s.etcd3.Serve …storage.etcd3.Link` at `6ec1af3d49` (the
+steps 1-2 commit): exit 0 (11566 jobs; `Serve` rebuilt). Earlier: `store__CreateG`, `store__Create`,
+`…storage.etcd3.Link`, `dist.StoreFire`, `dist.CallD`, `etcd3.Serve` at the `CallD` import fix: exit 0.
+`etc/tier-check.py --check`: ok. Changes no top-level statement, axiom, trusted text or `sorry`.
