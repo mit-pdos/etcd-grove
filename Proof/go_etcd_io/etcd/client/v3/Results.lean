@@ -1368,7 +1368,7 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdDeleteSpecM, etcdDeleteSpecMW at Hspec
-  icases Hspec with ⟨#HΨe, %F, #HF, %Q, %Hz, Hau, Hk⟩
+  icases Hspec with ⟨#HΨe, %F, #HF, %Q, Hau, Hk⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none)
     (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) F (.op1 (.deleteRange o) Q) 0 (auth.mdTokenOf md)) cid mid n rfl]
   iunfold etcdRunSlot at Hslot
@@ -1401,7 +1401,7 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
       ipureintro; rfl
     iframe
     iframe HcA
-    ipureintro; exact ⟨⟨Q, rfl⟩, Hz⟩
+    ipureintro; exact ⟨Q, rfl⟩
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   cases hc : v3rpc.deleteCheck o with
@@ -1750,8 +1750,8 @@ theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
       cases ht'
       right
       have hfl := v3rpc.txnModelOf_ops Hmod
-      obtain ⟨-, hpl, hnz, hn1, hn2, hs1, hs2⟩ := Hw
-      exact ⟨⟨Q, rfl⟩, hpl.imp id (fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩), hnz,
+      obtain ⟨-, hpl, hn1, hn2, hs1, hs2⟩ := Hw
+      exact ⟨⟨Q, rfl⟩, hpl.imp id (fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩),
         siblingSafeL_of_model ts t.thenOps hfl.1 hs1,
         siblingSafeL_of_model es t.elseOps hfl.2 hs2, hn1, hn2⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none)
@@ -2901,9 +2901,8 @@ theorem client_delete_any (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk
     · unfold isKV kvRegs; iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl, ?_⟩
-      · simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
-      · simp [op_simps, deleteWireOf, txn.deleteOpOf]
+      refine ⟨?_, rfl⟩
+      simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
     isplitl []
     · iunfold floorsAt; iframe #
     isplitl [Hau]; rotate_left
