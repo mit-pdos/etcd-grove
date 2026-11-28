@@ -2258,3 +2258,29 @@ top-level statement, trusted text or Go changed (rule #8).
   `cluster3/StartCluster.lean`), `Hst0`, `Hh0` made persistent, `Hhs`, `Hrevs`, `Hlops`. The `Illegal` panic:
   `obtain ⟨π, hπ⟩ := Hl.2.2.1` and `storeLin_shared_linearizable` (`hA := HR.2.1`, `hseed` from `seedSharedL_in`).
   Then `FailureFree`, `NoForeign` (pass `(Hxs p hp).2.2.2.2`), `RealCheck` + `storeLin_real`.
+
+## Handoff K8-48 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28` @ the commit of this handoff; build of record `b736110e62` (fk-lean1, targets
+`k8s.all.TopLevelRobustness`, `k8s.dist.RunStoreLinked`, `k8s.etcd3.Results`, `k8s.etcd3.SeedSharedLinked`: exit 0).
+**No `sorry` left on the branch's k8s-dist path**: `RunStore.wp_proof` is complete. `etc/tier-check.py --check`
+passes. No axiom, top-level statement, trusted text or Go changed (rule #8).
+
+- **Coordinator decision (etcd-grove-03), recorded** (ledger "`k8s_dist.CheckShared.spec`: the mode's range"):
+  approved; `CheckShared.spec`'s post gives `0 ≤ sint.Z mode ≤ 2` in every case, `CheckShared.wp_proof` re-proved
+  (`bcaed2be27`).
+- **Spec change (routine, ledger "`k8s_etcd3.realCheck.spec`, `Seeded.RealCheck.spec`: the history slice at any
+  fraction")**: both take `sl ↦*{dq} lops` (new binder `dq` after `dur`); `RunStore` holds only a discarded fraction
+  of the history slice by then (`19d2300dad`).
+- **Done** (`88ac5b97e8`): `RunStore.wp_proof`'s tail: `CheckShared` (the mode's name indexed in range; the `Illegal`
+  panic refuted by `storeLin_shared_linearizable`, `hseed` from `seedSharedL_ok`), `ended`, the compacted counts,
+  `FailureFree`, `rawLost`, `NoForeign`, `RealCheck` (`Linearizable (pM (kSpec g0))` from `storeLin_real`;
+  `RunOk` from `runOk_seedShared`; `opsIoOk (k8setcd3S g0)` from `distS`'s by `distS_opsIoOk_k8s`), whose post
+  excludes the second panic. New callees of `RunStore.wp_proof`: `wp_CheckShared`, `wp_FailureFree`, `wp_NoForeign`,
+  `wp_RealCheck`.
+- **Linked** (`b736110e62`): `k8s/dist/RunStoreLinked.lean`, `wp_RunStore` over every callee's linked proof,
+  **except `AwaitAccept`** (`etcd/dist/client`, spec only, no proof): `wp_RunStore` takes `AwaitAccept.spec` as a
+  hypothesis. Next: prove `AwaitAccept` (a loop of `net.DialTimeout` + `Conn.Close` over `addrProto`, K8-37's
+  `dial_rdl_au`), then drop the hypothesis.
+- **Vocab diff: empty.** `etc/theorem-tcb.py` of `k8s_robust_single_process` and `k8s_authz_robust` at `b736110e62`
+  (`/shared/tmp/k8-48/tcb-after/`, 220 files) against `/shared/tmp/k8-27/tcb-after/`: `diff -r` empty.
