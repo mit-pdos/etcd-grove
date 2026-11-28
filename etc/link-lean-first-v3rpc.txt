@@ -118,7 +118,33 @@ NewQuotaKVServer: NewKVServer
 quotaAlarmer__check: newBackendQuota
 quotaKVServer__Put: quotaAlarmer__check
 quotaKVServer__Txn: quotaAlarmer__check
-newLogUnaryInterceptor: EtcdServer__Logger
+# (etcd#21401, pr-nocrash follow-up 3) the log interceptor: the request id it draws and stores in a
+# child context (`requestid.NewContext` over the trust boundary `context.WithValue` at the request-id
+# key), and its logs after the handler (the request's fields, the response's size and getters)
+RangeRequest__GetKey: @
+RangeRequest__GetRangeEnd: @
+RangeRequest__GetRevision: @
+RangeRequest__GetLimit: @
+RangeRequest__GetCountOnly: @
+RangeRequest__GetKeysOnly: @
+PutRequest__GetKey: @
+DeleteRangeRequest__GetKey: @
+DeleteRangeRequest__GetRangeEnd: @
+TxnRequest__GetCompare: @
+TxnRequest__GetSuccess: @
+TxnRequest__GetFailure: @
+zap_Int64: @
+zap_Int: @
+zap_Bool: @
+zap_Uint64: @
+zap_Logger__Core: @
+EtcdServer__RequestID: @
+requestid_FromContext: @
+context_WithValueReqId:
+requestid_NewContext: context_WithValueReqId
+requestLogFields: RangeRequest__GetKey RangeRequest__GetRangeEnd RangeRequest__GetRevision RangeRequest__GetLimit RangeRequest__GetCountOnly RangeRequest__GetKeysOnly PutRequest__GetKey DeleteRangeRequest__GetKey DeleteRangeRequest__GetRangeEnd TxnRequest__GetCompare TxnRequest__GetSuccess TxnRequest__GetFailure zap_String zap_Int64 zap_Int zap_Bool
+logUnaryResponseStats: requestid_FromContext zap_String zap_Duration zap_Int zap_Int64 zap_Uint64
+newLogUnaryInterceptor: EtcdServer__Logger EtcdServer__RequestID requestid_NewContext zap_Logger__Core zap_Logger__Warn requestLogFields logUnaryResponseStats
 newUnaryInterceptor: api_IsCapabilityEnabled EtcdServer__MemberID EtcdServer__IsMemberExist EtcdServer__IsLearner isRPCSupportedForLearner metadata_FromIncomingContext metadata_MD__Get utf8_ValidString prometheus_CounterVec__WithLabelValues EtcdServer__Leader
 #
 # Unit W-S (the watch slice): the gRPC watch service (watch.go), over mvcc's API (its laws, `=mvcc.api.*`:

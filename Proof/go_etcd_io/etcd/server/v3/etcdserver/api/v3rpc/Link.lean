@@ -100,6 +100,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.checkTxnReque
 public import Proof.google_golang_org.grpc.codes.Code__String
 public import Proof.go_etcd_io.etcd.server.v3.config.ServerConfig__MaxRequestBytesWithOverhead
 public import Proof.context.TODO
+public import Proof.context.WithValueReqId
 public import Proof.errors.Is
 public import Proof.errors.IsCtxErr
 public import Proof.errors.IsDeadlineExceeded
@@ -144,6 +145,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__Put
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__Range
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__RangeStream
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__Txn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryResponseStats
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.membersToProtoMembers
 public import Proof.google_golang_org.grpc.metadata.FromIncomingContext
 public import Proof.google_golang_org.grpc.metadata.MD__Get
@@ -170,6 +172,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer__Txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaLeaseServer__LeaseGrant
 public import Proof.math.rand.Int63n
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.requestLogFields
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.requestid.NewContext
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Error
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.serverWatchStream__close
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.serverWatchStream__isWatchPermitted
@@ -320,6 +324,10 @@ theorem config.ServerConfig.wp_MaxRequestBytesWithOverhead :
     EtcdGrove.config.ServerConfig.MaxRequestBytesWithOverhead.spec (GF := GF) (hG := hG) :=
   EtcdGrove.config.ServerConfig.MaxRequestBytesWithOverhead.wp_proof
 
+theorem zap.wp_String :
+    EtcdGrove.zap.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.String.wp_proof
+
 theorem api.wp_IsCapabilityEnabled :
     EtcdGrove.api.IsCapabilityEnabled.spec (GF := GF) (hG := hG) :=
   EtcdGrove.api.IsCapabilityEnabled.wp_proof
@@ -339,10 +347,6 @@ theorem utf8.wp_word :
 theorem utf8.wp_ValidString :
     EtcdGrove.utf8.ValidString.spec (GF := GF) (hG := hG) :=
   EtcdGrove.utf8.ValidString.wp_proof utf8.wp_word
-
-theorem zap.wp_String :
-    EtcdGrove.zap.String.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.String.wp_proof
 
 theorem zap.Logger.wp_Info :
     EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
@@ -743,9 +747,25 @@ theorem wp_getServerMetrics :
     EtcdGrove.v3rpc.getServerMetrics.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.getServerMetrics.wp_proof grpc_prometheus.wp_NewServerMetrics grpc_prometheus.wp_WithServerHandlingTimeHistogram prometheus.wp_Register zap.Logger.wp_Warn zap.wp_Error
 
+theorem context.wp_WithValueReqId :
+    EtcdGrove.context.WithValueReqId.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.context.WithValueReqId.wp_proof
+
+theorem requestid.wp_NewContext :
+    EtcdGrove.requestid.NewContext.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.requestid.NewContext.wp_proof context.wp_WithValueReqId
+
+theorem wp_requestLogFields :
+    EtcdGrove.v3rpc.requestLogFields.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.requestLogFields.wp_proof RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly RangeRequest.wp_GetKeysOnly PutRequest.wp_GetKey DeleteRangeRequest.wp_GetKey DeleteRangeRequest.wp_GetRangeEnd TxnRequest.wp_GetCompare TxnRequest.wp_GetSuccess TxnRequest.wp_GetFailure zap.wp_String zap.wp_Int64 zap.wp_Int' zap.wp_Bool
+
+theorem wp_logUnaryResponseStats :
+    EtcdGrove.v3rpc.logUnaryResponseStats.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.v3rpc.logUnaryResponseStats.wp_proof requestid.wp_FromContext zap.wp_String zap.wp_Duration zap.wp_Int' zap.wp_Int64 zap.wp_Uint64
+
 theorem wp_newLogUnaryInterceptor :
     EtcdGrove.v3rpc.newLogUnaryInterceptor.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.newLogUnaryInterceptor.wp_proof EtcdServer.wp_Logger
+  EtcdGrove.v3rpc.newLogUnaryInterceptor.wp_proof EtcdServer.wp_Logger EtcdServer.wp_RequestID requestid.wp_NewContext zap.Logger.wp_Core zap.Logger.wp_Warn wp_requestLogFields wp_logUnaryResponseStats
 
 theorem grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor :
     EtcdGrove.grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec (GF := GF) (hG := hG) :=
