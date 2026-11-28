@@ -53,14 +53,14 @@ theorem hraftDataDir_rootForm : RootForm hraftDataDir :=
 
 theorem hraft_robust.premisesSat : premise_sat% hraft_robust.spec := by
   intros
-  have hs : ∀ m, m ∈ crashServers (fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())))
-      ++ stableMachines (fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))) →
-      m.2 = freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())) := by
+  have hs : ∀ m, m ∈ crashServers (fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ()))))
+      ++ stableMachines (fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))) →
+      m.2 = freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ()))) := by
     simp [crashServers, stableMachines]
-  refine ⟨fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())),
-    (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
+  refine ⟨fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ()))),
+    (⟨((default : Net.NetGlobal), ((), ((), ()))), ∅⟩ : GlobalState),
     fun _ _ _ => ⟨fsOneRoot_root_mem _, fun c => fsOneRoot_lookup_joinPath _ _ (List.cons_ne_nil _ _)⟩,
-    robustStart_same hs (fresh_freshState _) (by exts_init) ⟨rfl, fsInit_fsOneRoot _ hraftDataDir_rootForm, trivial⟩⟩
+    robustStart_same hs (fresh_freshState _) (by exts_init) ⟨rfl, fsInit_fsOneRoot _ hraftDataDir_rootForm, trivial, trivial⟩⟩
 
 end crash
 
