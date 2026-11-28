@@ -1,0 +1,19 @@
+{
+  "pr": 22896,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22896",
+  "fork_branch": "pr-22896-nocrash-goose-lean",
+  "start_utc": "2026-11-28T04:00:33Z",
+  "end_utc": "2026-11-28T04:55:00Z",
+  "vm_builds": 9,
+  "vm_build_seconds": 2585,
+  "lean_files_changed": 27,
+  "lean_lines_added": 251,
+  "lean_lines_removed": 32,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["etcd_dist.NewServer_dist.wp_proof: still true (lessor threads: checkpointMu taken and released around each checkpointScheduledLeases pass, same lock order as Renew, no checkpointer call with LeaseCheckpoint off; its in-process justification re-checked by the build)", "etcd_dist.*Lease*_dist axioms: still true (Grant/Revoke/Leases/TimeToLive untouched by the PR)"],
+  "functions_reproved": ["lease.lessor.Renew", "lease.lessor.checkpointScheduledLeases", "lease.newLessor (via newLessor_alloc_at)"],
+  "spec_changes": ["lessorInv (internal invariant): fifth conjunct sync.isMutex (checkpointMu) True", "newLessor_alloc_at/newLessor_alloc: premise lF checkpointMu ↦ zero Mutex", "Renew/checkpointScheduledLeases specs: docstrings only"]
+}
