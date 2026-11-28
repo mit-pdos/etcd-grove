@@ -1343,6 +1343,12 @@ batch lock's client resources `W ∗ Pk`, which the stopped lock no longer holds
 def bDBOut (γ : BNames) (P : BParams) (W Pk : IProp GF) : IProp GF :=
   iprop(bDBOutG γ P ∗ W ∗ Pk)
 
+/-- (G1, 2026-11-28) **`bDBOutG` in the backend's mode `md`**: the half the stop's commit hands out is
+`stopOutM` (plain: `dbHalf`, as `bDBOutG`; crash: nothing, the record staying in the commit invariant). Its
+definition follows `stopOutM`'s (below), so it is stated over that predicate's arguments here. -/
+def bDBOutGX (γ : BNames) (P : BParams) (Hf : Data → IProp GF) : IProp GF :=
+  iprop(∃ (db : Loc) (C : Data), bDB γ db ∗ ownDB db γ.db C ∗ Hf C ∗ bStopG γ P C)
+
 /-! ## The batch transaction -/
 
 /-- The batch transaction's physical state for `st`: its fields, the write buffer, the
@@ -1882,6 +1888,10 @@ there). -/
 def stopOutM (γ : BNames) : BMode hlc GF → Data → IProp GF
   | .plain, S => dbHalf γ.db S
   | .crash _ _ _ _ _, _ => iprop(True)
+
+/-- (G1) **What the stopped batch transaction gives up, in the mode `md`** (`bDBOutG` at `plain`). -/
+def bDBOutGM (γ : BNames) (P : BParams) (md : BMode hlc GF) : IProp GF :=
+  bDBOutGX γ P (stopOutM γ md)
 
 /-- `b` is a backend with parameters `P`, ghost names `γ`, the client's batch-lock resources
 `W` (the lock holder's) and `Pk` (the hooks') (persistent). (Sweep repairs 1, B4, 2026-11-07) With

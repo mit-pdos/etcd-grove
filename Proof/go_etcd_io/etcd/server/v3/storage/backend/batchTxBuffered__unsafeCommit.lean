@@ -59,13 +59,14 @@ private theorem bbolt.kvGlue_Tx__Rollback_kv (h : ∀ [ExtSemantics Fs.fsExt] [F
     wp_apply h' $$ [$Hl] as ⟨#Hd, Ht⟩
     iapply HΦ; iframe Ht; iexact Hd
 
-theorem backend.batchTxBuffered.unsafeCommit.wp_proof
+theorem backend.batchTxBuffered.unsafeCommit.wp_proofM
     (hRollback : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Rollback.spec (GF := GF) (hG := hG))
     (hReset : backend.readTx.reset.spec (GF := GF) (hG := hG))
-    (hBC : backend.batchTx.commit.spec (GF := GF) (hG := hG))
+    (md : BMode hlc GF)
+    (hBC : backend.batchTx.commit.specM (GF := GF) (hG := hG) md)
     (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
-    backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG) := by
+    backend.batchTxBuffered.unsafeCommit.specM (GF := GF) (hG := hG) md := by
   replace hRollback := bbolt.kvGlue_Tx__Rollback_kv hRollback
   intro γ P W Pk b t rt st win stop m u X Y L' c Sc Rr E nc Qw hE
   wp_start as ⟨#Hb, #Ht, #Hrt, Hl, HWR, Hrr, %Hc, Hpre, %Hdlw, %Hhw0, Hpay, HX, #Hrq, %Hsc, HRr, #Hacc, #Hlb, HWc⟩
@@ -238,7 +239,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   cases stop
   · -- (backend-snapshot B2) not stopping: the commit point's inputs, a frame kept whole through it
     simp only [Bool.false_eq_true, ↓reduceIte]
-    icases isBackend_cmtInv γ P W Pk b $$ Hb with ⟨-, %path, %hns⟩
+    icases isBackend_cmtInvM γ P W Pk b $$ Hb with ⟨-, %path, %hns⟩
     have e1 : sData P st.S = sData P st'.S := by rw [hSs, setHw_S]
     have hA : armStep (GF := GF) γ P W Pk γ.db.ns
         (iprop((if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) ∗ rtCm γ P st'.C st'.R win ∗
@@ -415,7 +416,8 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     simp only [Bool.true_eq_false, _root_.false_and, ↓reduceIte]
     iframe Hown Hbs Hpend Htok
     -- (R2b-3c part 2) the database, and the lock's ghost shares at the committed data
-    iunfold bDBOutG
+    iunfold bDBOutGM
+    iunfold bDBOutGX
     iexists db, st'.S
     iframe Hbdb Hdb Hhalf
     unfold bStopG fkHalf
@@ -434,6 +436,20 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       ipureintro; rw [vData_reset P st'.S st'.R]; exact dlVd_of_dlsOk Hdlc.2
     iexists _
     iexact Hfkr
+
+/-- The plain instance. -/
+theorem backend.batchTxBuffered.unsafeCommit.wp_proof
+    (hRollback : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.Tx.Rollback.spec (GF := GF) (hG := hG))
+    (hReset : backend.readTx.reset.spec (GF := GF) (hG := hG))
+    (hBC : backend.batchTx.commit.spec (GF := GF) (hG := hG))
+    (hBegin : backend.backend.begin.spec (GF := GF) (hG := hG)) :
+    backend.batchTxBuffered.unsafeCommit.spec (GF := GF) (hG := hG) := by
+  have hBC' : backend.batchTx.commit.specM (GF := GF) (hG := hG) .plain := by
+    simpa only [backend.batchTx.commit.specM, backend.batchTx.commit.spec, stopOutM] using hBC
+  have h := backend.batchTxBuffered.unsafeCommit.wp_proofM hRollback hReset .plain hBC' hBegin
+  simpa only [backend.batchTxBuffered.unsafeCommit.specM, backend.batchTxBuffered.unsafeCommit.spec,
+    bDBOutGM, bDBOutGX, bDBOutG, stopOutM] using h
 
 end proof
 
