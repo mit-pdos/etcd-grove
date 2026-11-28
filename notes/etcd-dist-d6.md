@@ -3929,3 +3929,42 @@ mechanical fallout. Not committed: gen-init's output (so `gen-init --check` fail
 Not done: build, gates, tcb, vocabulary diff. Options: (1) the lead merges this branch into `etcd-safe-keepfix` (whose (c)
 step 1 fixes both) and builds there; (2) a fork commit without fix (c) (`d26dd5da6` + crash line + `251a430ce..01b0497d0`,
 t10s3b-a's level), whose retranslation should leave `Code/` unchanged, built here as the mechanical sync.
+
+## G1: the crash-mode backend (2026-11-28, branch `etcd-safe-g1/2026-11-28`; the etcd_safe owner)
+
+**Decision 4a (i)** (coordinator-E, #50 2026-11-28 18:01Z, on 7243464126): bbolt's crash record `dbCrashKeep γ.db i0 Dl Dc`
+(C-I1) lives **inside the backend's own commit invariant**, in place of `dbHalf`, with the client payload `KB Dl Dc`
+beside it; not in the slot's `Kb` (P5s §2.4 / B4 §9's text, superseded). Why: commits stay backend-internal, so the
+apply path's specs are instances; under (ii) every commit spec would thread an atomic update to an outside invariant.
+Consequences for P5s: `Close` (W5's `DB.Close.specC`) reaches the record in the invariant (a stopping commit keeps it
+there beside `bStopped`); `kbClose.law` moves the slot's phase from `Close`'s post.
+
+**The shape** (`storage/backend/InvBackend.lean`, "The crash mode"):
+- `BMode hlc GF`: `plain` or `crash i0 KB hlc_eq hKBt hKB` (the crash laws' `hlc = hasLC`, the payload timeless,
+  its step law `kbStepK`: T10's `kbStep.law` without the batch lock's view; a payload reading the committed data
+  will add it).
+- `cmtBodyK`/`cmtInvK`: the record at the committed data with the payload, the readers' bound and the
+  registrations, or `bStopped` with the record kept. `cmtInvM md` dispatches.
+- **One body**: `isBackendX γ P W Pk b C` (the old text, the commit invariant `C` its last conjunct);
+  `isBackend γ P W Pk b (md := .plain) := isBackendX … (cmtInvM … md)`. Every spec stating `isBackend γ P W Pk b`
+  is the plain one; the projection lemmas take any mode.
+- Stop: `stopOutM md S` (plain `dbHalf`, crash nothing), `bDBOutGM`/`bDBOutM` (`bDBOutG`/`bDBOut` at `plain`).
+
+**The pattern for specs**: `X.specM (md)` is `X.spec`'s text at `isBackend … md` (and `bDBOutGM`/`stopOutM`
+where the stop hands the half out); `X.wp_proofM md` the one proof, over its callees' `specM md`; `X.spec` keeps
+its text and `X.wp_proof` is derived at `.plain` (`simpa` over the unfolded abbrevs), so `Link.lean` is unchanged.
+Tool: `etc`-less, the session's `mkM.py` (the same edit each time).
+
+**Done (VM builds, through the backend's and the server's Links)**:
+- `CommitK.lean`: `cmtK_commitAU` (bbolt's versioned commit update through the record: `_take`, `Tx.Commit` at
+  ν+1, `_putStep`, `_putSame` on abort, the payload stepped), `cmtK_stopAU`, `cmtK_arm_noop`.
+- In either mode: `batchTx.commit` (its glue by cases on the mode), `batchTxBuffered.unsafeCommit`, `.commit`,
+  `.Unlock` (`unlock_coreC`), `.Commit` (+`specCnt`), `.CommitAndStop`, `backend.ForceCommit`, the lock and
+  unsafe-operation specs and wrappers (35 specs in all).
+
+**Left** (in order): `backend.Snapshot` and `RegSnap` (they read or register in the invariant: a crash branch
+like the commit's); the stop path (`bDoneEsc`/`isStopChans` over `bDBOutM`, `backend.run`, `backend.Close` over W5,
+whose branch is not on this line yet); the crash-mode open (`dbCrashKeep_new`; D-B4-5 (b) first: derive the write
+transaction and inode without changing `OpenBackend`'s axiom post); the specs above the backend that name
+`isBackend` (schema, lease, etcdserver). **Retire the default** once every user is in crash mode (coordinator-E):
+the opens then choose the mode.

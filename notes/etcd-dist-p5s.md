@@ -303,3 +303,5 @@ from `etcd-safe-crash-p5s` @3a301609d6 and the WIP @aa03cce8f6: `srvDoneInvG`/`s
 integration head has no `walRecsH`). Not ported: the `dist/crash/*` hunks (`memberStop.law`'s retirement in
 `MemberBoot`/`MemberCrashBoot`), since those modules are only on the held branch; they come back with it
 (after row 3), with `member_crash_boot`'s `hstop` as `HardStop.specG` at `Img := True`.
+
+**Superseded in part (2026-11-28, G1 decision 4a (i), `notes/etcd-dist-d6.md`, "G1")**: the record lives in the backend's own commit invariant, not in the slot's `Kb`; §2.4's `backend.Close.specC` reaches it there (no atomic update into `Kb`), and §2.5's `kbClose.law` moves the slot from `Close`'s post.
