@@ -23,16 +23,17 @@ variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 
 open github_com.hashicorp.raft.examples.hraftnet
 
-/-- `adminTarget(conns)`: the server the admin asks, `1 ≤ j ≤ 6` (a `Status` call to a random server,
-through its connection `conns[j-1]`, with what the admin knows, `adminCtx`). -/
+/-- `adminTarget(conns)`: the server the admin asks, `1 ≤ j ≤ n` for the deployment's `n` servers (a
+`Status` call to a random server, through its connection `conns[j-1]`, with what the admin knows,
+`adminCtx`). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.adminTarget.spec : Prop :=
   ∀ (K : HK GF) (sl : GoSlice) (ps : List Loc),
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗
-        net.rpc.codecSet (hraftCodec (GF := GF)) ∗ adminCtx K ∗ sl ↦*□ ps ∗ ⌜ps.length = 6⌝ ∗
-        [∗list] k ↦ p ∈ ps, rpctransport.isConn p K.W (serverAddrs.getD k go!"") }}
+        net.rpc.codecSet (hraftCodec (GF := GF)) ∗ adminCtx K ∗ sl ↦*□ ps ∗ ⌜ps.length = K.D.ns⌝ ∗
+        [∗list] k ↦ p ∈ ps, rpctransport.isConn p K.W (K.D.srvA.getD k go!"") }}
       (App (Val (@! adminTarget)) (Val #sl))
-    {{ (j : w64), RET #j; ⌜1 ≤ uint.Z j ∧ uint.Z j ≤ 6⌝ }}
+    {{ (j : w64), RET #j; ⌜1 ≤ uint.Z j ∧ uint.Z j ≤ K.D.ns⌝ }}
 
 end spec
 

@@ -19,17 +19,16 @@ func serverID(s uint64) raft.ServerID {
 	return raft.ServerID(strconv.Itoa(int(s)))
 }
 
-// serverAddr is server s's raft address: its ID (the transport maps it to ServerAddrs).
+// serverAddr is server s's raft address: its ID (the transport maps it to its net/rpc address).
 func serverAddr(s uint64) raft.ServerAddress {
 	return raft.ServerAddress(strconv.Itoa(int(s)))
 }
 
-// peers is every server's network address, by raft address (the transport's peers).
-func peers() map[raft.ServerAddress]string {
+// peers is every server's net/rpc address in d, by raft address (the transport's peers).
+func peers(d Deployment) map[raft.ServerAddress]string {
 	ps := make(map[raft.ServerAddress]string)
-	addrs := ServerAddrs()
-	for i := uint64(1); i <= NS; i++ {
-		ps[serverAddr(i)] = addrs[i-1]
+	for i, s := range d.Servers {
+		ps[serverAddr(uint64(i)+1)] = s.RPC
 	}
 	return ps
 }
@@ -75,15 +74,27 @@ func listen(addr string) net.Listener {
 	return l
 }
 
-// Server is server machine id's program (1 <= id <= NS): it waits for the first configuration's
-// size n0 (configure), then runs raft over in-memory log and stable stores and the snapshot store
-// examples/snapstore, with the register as its FSM, bootstrapped with servers 1..n0 as voters if
-// it is one of them (else it starts empty, a non-member until a leader adds it), and serves its
-// raft RPCs and its API on one net/rpc server at ServerAddrs()[id-1]. It returns only if its
-// raft configuration is invalid or raft does not start.
-func Server(id uint64) {
+// Server is the program of the machine of d's server i (0 <= i < len(d.Servers); raft server
+// ID i+1): it returns at once if d is not well formed (WellFormed) or i is not a server's index;
+// otherwise it runs server.
+func Server(d Deployment, i uint64) {
+	if !WellFormed(d) || uint64(len(d.Servers)) <= i {
+		return
+	}
+	server(d, i+1)
+}
+
+// server is server id's program (1 <= id <= len(d.Servers)) in the well-formed deployment d: it
+// waits for the first configuration's size n0 (configure), then runs raft over in-memory log and
+// stable stores and the snapshot store examples/snapstore, with the list as its FSM,
+// bootstrapped with servers 1..n0 as voters if it is one of them (else it starts empty, a
+// non-member until a leader adds it), and serves its raft RPCs and its API on one net/rpc server
+// at its RPC address. It returns only if its raft configuration is invalid or raft does not
+// start.
+func server(d Deployment, id uint64) {
+	me := d.Servers[id-1]
 	ch := make(chan uint64, 1)
-	go awaitConf(ConfAddrs()[id-1], ch)
+	go awaitConf(me.Conf, uint64(len(d.Servers)), ch)
 	n0 := <-ch
 	Register()
 	conf := raftConfig(id)
@@ -93,7 +104,7 @@ func Server(id uint64) {
 	logs := raft.NewInmemStore()
 	stable := raft.NewInmemStore()
 	snaps := snapstore.New()
-	trans := rpctransport.New(serverAddr(id), peers(), time.Duration(RPCTimeoutMs)*time.Millisecond)
+	trans := rpctransport.New(serverAddr(id), peers(d), time.Duration(RPCTimeoutMs)*time.Millisecond)
 	srv := rpc.NewServer()
 	if err := srv.Register(trans.Receiver()); err != nil {
 		return
@@ -115,7 +126,7 @@ func Server(id uint64) {
 	// Serve once both services are registered (kit change 6: a request that arrives before its
 	// service is registered would be answered "can't find service"; peers and clients retry a
 	// failed dial).
-	go srv.Accept(listen(ServerAddrs()[id-1]))
+	go srv.Accept(listen(me.RPC))
 	for {
 		time.Sleep(time.Duration(IdleMs) * time.Millisecond)
 	}

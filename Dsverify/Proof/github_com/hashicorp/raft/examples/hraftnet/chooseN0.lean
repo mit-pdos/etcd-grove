@@ -1,6 +1,6 @@
 /-
-`hraftnet.chooseN0`'s proof: `3 + 2*rnd(2)`; its multiplication and addition are counted steps, each
-with a receipt (`wp_go_step_receipt'`).
+`hraftnet.chooseN0`'s proof: `1 + rnd(ns)`; its result's zero value and its addition are counted steps,
+each with a receipt (`wp_go_step_receipt'`).
 -/
 module
 
@@ -29,16 +29,22 @@ variable [package_sem : Assumptions]
 set_option goose.wp.extras true
 
 theorem chooseN0.wp_proof (wp_rnd : rnd.spec (GF := GF)) : chooseN0.spec (GF := GF) := by
+  intro ns hns
   wp_start as -
-  wp_auto
-  wp_apply +noauto (wp_rnd (W64 2) (by decide)) as %x %Hx
+  wp_alloc r0 as Hr0
+  wp_pures
+  wp_alloc np as Hn
+  wp_pures
+  wp_load
   wp_pure
-  wp_bind (App (Val (GoInstruction (GoOp GoMul go.uint64))) (Val _))
+  wp_pure
+  wp_bind (App (Val (GoInstruction (FuncResolve rnd []))) (Val #()))
   iapply wp_go_step_receipt'
-  · rfl
+  · exact isPanic_intoVal _
   inext
   iintro Hr1 -
   iapply wp_value'
+  wp_apply +noauto (wp_rnd ns hns) as %x %Hx
   wp_pure
   wp_bind (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Val _))
   iapply wp_go_step_receipt'
@@ -48,16 +54,11 @@ theorem chooseN0.wp_proof (wp_rnd : rnd.spec (GF := GF)) : chooseN0.spec (GF := 
   iapply wp_value'
   wp_auto
   iapply HΦ
-  have hx : x = W64 0 ∨ x = W64 1 := by
-    have : uint.Z x < 2 := Hx
-    rcases (show uint.Z x = 0 ∨ uint.Z x = 1 by have := uint_Z_nonneg x; omega) with h | h
-    · left; word
-    · right; word
-  iexists (if x = W64 0 then 3 else 5)
+  have hx : uint.Z x < uint.Z ns := Hx
+  iexists uint.nat x + 1
   isplitr
   · ipureintro
-    rcases hx with rfl | rfl
-    · exact ⟨by decide, Or.inl rfl⟩
-    · exact ⟨by decide, Or.inr rfl⟩
+    refine ⟨by word, ?_⟩
+    unfold N0Ok; constructor <;> word
   iapply (receipt_add 1 1).2
   iframe Hr1 Hr2

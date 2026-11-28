@@ -18,11 +18,11 @@ import (
 	"github.com/mit-pdos/etcd-grove/examples/lib/remote"
 )
 
-// The deployment's machines listen at 10.77.k.1 (kit_gen.go; examples/lib/robust's machine
-// addresses). TestDeployment runs all twelve in this process, in a network namespace of its own
-// whose loopback holds those addresses (a child of this test: unshare -rn, which needs user
-// namespaces or root). Each run is a child of its own (the servers never stop, and hold their
-// ports), so runs are independent and may run in parallel.
+// A test deployment's machines listen at 10.77.k.1 (examples/lib/robust's machine addresses, k
+// from 1 to testHosts: randomDeployment). TestDeployment runs a random deployment's machines in
+// this process, in a network namespace of its own whose loopback holds those addresses (a child
+// of this test: unshare -rn, which needs user namespaces or root). Each run is a child of its own
+// (the servers never stop, and hold their ports), so runs are independent and may run in parallel.
 // (The multi-process deployment, one network namespace per machine with the network faults the
 // kernel makes, is examples/dsverify/hraftrobust's, over the machines of ./covmachine.)
 
@@ -39,10 +39,18 @@ const (
 // so that porcupine's check of the history, run to completion, ends quickly.
 const testOps = 8
 
-// machineIPs is every machine's address: servers 1..6, clients 0..4, the orchestrator.
+// testHosts is how many hosts a run's namespace has (10.77.1.1 to 10.77.testHosts.1): at least
+// runMaxServers + MaxClients.
+const testHosts = 16
+
+// runMaxServers is the most servers a run of TestDeployment has (raft in one process: the
+// theorem's MaxServers is TestWellFormed's).
+const runMaxServers = 7
+
+// machineIPs is every test host's address.
 func machineIPs() []string {
 	var ips []string
-	for k := 1; k <= 12; k++ {
+	for k := 1; k <= testHosts; k++ {
 		ips = append(ips, fmt.Sprintf("10.77.%d.1", k))
 	}
 	return ips
@@ -150,29 +158,35 @@ func kind(x In) string {
 	return []string{"read-log", "read-barrier", "read-verify"}[x.Way]
 }
 
-// TestDeploymentRun is one run of the deployment, in this process (in a child of TestDeployment):
-// the six servers and five client machines (Server, Client, as their commands run them, but with
-// a client's operations counted by kind), then the orchestrator's steps (Orch's, with the admin's
+// TestDeploymentRun is one run of a random deployment (randomDeployment: 1 to runMaxServers
+// servers, 1 to MaxClients clients), in this process (in a child of TestDeployment): its servers
+// (Server(d, i), as the theorem's machines run it) and client machines (Client's, but with a
+// client's operations counted by kind), then the orchestrator's steps (Orch's, with the admin's
 // successes counted and remote.Run in place of remote.Check, at HRAFTNET_OPS operations per client
-// (default testOps: a small number Orch can draw),
-// after the admin has run alone for HRAFTNET_WARM ms).
+// (default testOps: a small number Orch can draw), after the admin has run alone for HRAFTNET_WARM
+// ms).
 func TestDeploymentRun(t *testing.T) {
 	if os.Getenv(childVar) == "" || !inNamespace() {
 		t.Skip("run by TestDeployment, in a namespace of its own")
 	}
-	for id := uint64(1); id <= NS; id++ {
-		go Server(id)
+	d := randomDeployment(1+rnd(runMaxServers), 1+rnd(MaxClients))
+	if !WellFormed(d) {
+		t.Fatalf("a random deployment is not well formed: %v", d)
+	}
+	ns, nc := uint64(len(d.Servers)), uint64(len(d.Clients))
+	for i := uint64(0); i < ns; i++ {
+		go Server(d, i)
 	}
 	var counts sync.Map
 	count := func(k string) {
 		v, _ := counts.LoadOrStore(k, new(atomic.Int64))
 		v.(*atomic.Int64).Add(1)
 	}
-	for c := uint64(0); c < NC; c++ {
+	for c := uint64(0); c < nc; c++ {
 		go func(c uint64) {
 			Register()
 			newClient := func(id int) any {
-				return &Sys{c: c, conns: serverConns(), j: 1 + rnd(NS)}
+				return &Sys{c: c, conns: serverConns(d), j: 1 + rnd(ns)}
 			}
 			opc := func(sys any, in any) any {
 				x := in.(In)
@@ -185,15 +199,15 @@ func TestDeploymentRun(t *testing.T) {
 				}
 				return o
 			}
-			remote.ServeClient(int(c), ClientAddrs()[c], newClient, opc, Codec(), attempt())
+			remote.ServeClient(int(c), d.Clients[c], newClient, opc, Codec(), attempt())
 		}(c)
 	}
-	n0 := chooseN0()
-	configure(n0)
+	n0 := chooseN0(ns)
+	configure(d, n0)
 	Register()
 	stop := make(chan bool)
 	go func() {
-		conns := serverConns()
+		conns := serverConns(d)
 		ms := adminMethods()
 		for {
 			select {
@@ -204,7 +218,7 @@ func TestDeploymentRun(t *testing.T) {
 			time.Sleep(time.Duration(rnd(AdminMs)) * time.Millisecond)
 			j := adminTarget(conns)
 			k := rnd(uint64(len(ms)))
-			s := 1 + rnd(NS)
+			s := 1 + rnd(ns)
 			args := &service.AdminArgs{ID: string(serverID(s)), Addr: string(serverAddr(s))}
 			if k == 4 && rnd(2) == 0 {
 				args = &service.AdminArgs{ID: "", Addr: ""}
@@ -217,22 +231,27 @@ func TestDeploymentRun(t *testing.T) {
 	}()
 	// the admin alone for a while first (the test's schedule: in the theorem, any)
 	time.Sleep(time.Duration(envInt(warmVar, 3000)) * time.Millisecond)
-	r := remote.Run(Model(), ClientAddrs(), Codec(), newGen(NC), envInt(opsVar, testOps), attempt(), 0)
+	r := remote.Run(Model(), d.Clients, Codec(), newGen(nc), envInt(opsVar, testOps), attempt(), 0)
 	close(stop)
 	if r != porcupine.Ok {
-		t.Fatalf("porcupine: %v (n0 = %d)", r, n0)
+		t.Fatalf("porcupine: %v (n0 = %d, deployment %v)", r, n0, d)
 	}
 	fmt.Printf("hraftnet-count n0=%d 1\n", n0)
+	fmt.Printf("hraftnet-count servers=%d 1\n", ns)
+	fmt.Printf("hraftnet-count clients=%d 1\n", nc)
 	counts.Range(func(k, v any) bool {
 		fmt.Printf("hraftnet-count %s %d\n", k, v.(*atomic.Int64).Load())
 		return true
 	})
 }
 
-// controlAddrs is NC free local addresses, for the control tests' fake client machines.
+// controlClients is how many fake client machines the control tests run.
+const controlClients = 5
+
+// controlAddrs is controlClients free local addresses, for the control tests' fake client machines.
 func controlAddrs(t *testing.T) []string {
 	var addrs []string
-	for c := uint64(0); c < NC; c++ {
+	for c := uint64(0); c < controlClients; c++ {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
 			t.Fatal(err)
@@ -255,7 +274,7 @@ func controlCaught(t *testing.T, mk func() func(any, any) any) bool {
 			go remote.ServeClient(c, addrs[c], func(int) any { return nil }, op, Codec(), attempt())
 		}
 		time.Sleep(100 * time.Millisecond)
-		if remote.Run(Model(), addrs, Codec(), newGen(NC), 2, attempt(), 0) == porcupine.Illegal {
+		if remote.Run(Model(), addrs, Codec(), newGen(controlClients), 2, attempt(), 0) == porcupine.Illegal {
 			return true
 		}
 	}

@@ -23,13 +23,14 @@ variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 
 open github_com.hashicorp.raft.examples.hraftnet
 
-/-- `admin()`: forever, a random membership change, transfer or snapshot asked of a server, with what
-the admin knows (`adminCtx`). It never returns. -/
+/-- `admin(d)`: forever, a random membership change, transfer or snapshot asked of a server of the
+deployment, with what the admin knows (`adminCtx`). It never returns. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.admin.spec : Prop :=
-  ∀ (K : HK GF),
+  ∀ (K : HK GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment),
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
-        net.rpc.codecSet (hraftCodec (GF := GF)) ∗ adminCtx K ∗ ⌜receiptBound GF ≤ 2 ^ 64⌝ }}
-      (App (Val (@! admin)) (Val #()))
+        net.rpc.codecSet (hraftCodec (GF := GF)) ∗ hraft_dist.deployRepr dv K.D ∗ adminCtx K ∗
+        ⌜receiptBound GF ≤ 2 ^ 64⌝ }}
+      (App (Val (@! admin)) (Val #dv))
     {{ RET #(); False }}
 
 end spec

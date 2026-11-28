@@ -1,28 +1,16 @@
 /- Lean-first (no Rocq counterpart).
 
-The hraft kit's crash deployment (`hraft_robust`; notes/dsv-hraft.md, "hraft_robust"): its twelve
-machines' boot programs over the net extension and the Linux file extension (`kvraftExts`), the
-definitions the statement (`Spec/.../hraftnet/TopLevelRobustness.lean`, `hraft_robust.spec`) names.
-Hand-written beside kitgen's `TopLevelDefs.lean` (the no-crash deployment's, over `netExts` alone),
-which stays as it is: the servers here are the restartable ones (`cmd/rserver1..6`, package
-`rserver`), the orchestrator and the clients the same commands.
+The hraft kit's crash deployment (`hraft_robust`; notes/dsv-hraft.md, "hraft_robust"): its
+machines' programs over the net extension and the Linux file extension (`kvraftExts`), the
+definitions the statement (`Spec/.../hraftnet/TopLevelRobustness.lean`, `hraft_robust.spec`) names
+beyond `TopLevelDefs.lean`'s: the servers here are the restartable ones (package `rserver`), the
+orchestrator and the clients the same programs (`orchProg`, `clientProg`).
 -/
 module
 
 public import GooseLang.Ext.NetFs.Adequacy
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.orch
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.client0
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.client1
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.client2
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.client3
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.client4
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver1
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver2
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver3
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver4
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver5
-public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver6
-public import Robustness.Statement
+public import Dsverify.GeneratedProof.github_com.hashicorp.raft.examples.hraftnet.rserver
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.TopLevelDefs
 
 @[expose] public section
 
@@ -36,38 +24,6 @@ open Iris Iris.BI NetFs
 
 namespace github_com.hashicorp.raft.examples.hraftnet
 
-section programs
-attribute [local instance] kvraftExts
-variable [GoGlobalContext]
-
-/-- The boot program of a command, over `kvraftExts`: run its package's initializer `init`, then
-call its `main` (kitgen's `boot`, over the net and file extensions). -/
-def bootFs (init : val) (main : GoString) : Expr :=
-  Seq (App (Val init) (Val #()))
-    (App (App (Val (GoInstruction (FuncResolve main []))) (Val #())) (Val #()))
-
-/-- The machines that crash: the restartable server machines 1..6 (`cmd/rserver<id>`:
-`rserver.ServerR(id, rserver.DataDir)`), from the local states `σ 6`, ..., `σ 11`. -/
-def crashServers (σ : Nat → state) : List (Expr × state) :=
-  [(bootFs cmd.rserver1.initialize' cmd.rserver1.main, σ 6),
-   (bootFs cmd.rserver2.initialize' cmd.rserver2.main, σ 7),
-   (bootFs cmd.rserver3.initialize' cmd.rserver3.main, σ 8),
-   (bootFs cmd.rserver4.initialize' cmd.rserver4.main, σ 9),
-   (bootFs cmd.rserver5.initialize' cmd.rserver5.main, σ 10),
-   (bootFs cmd.rserver6.initialize' cmd.rserver6.main, σ 11)]
-
-/-- The machines that never crash: the orchestrator and client machines 0..4 (the no-crash
-deployment's commands), from the local states `σ 0`, ..., `σ 5`. -/
-def stableMachines (σ : Nat → state) : List (Expr × state) :=
-  [(bootFs cmd.orch.initialize' cmd.orch.main, σ 0),
-   (bootFs cmd.client0.initialize' cmd.client0.main, σ 1),
-   (bootFs cmd.client1.initialize' cmd.client1.main, σ 2),
-   (bootFs cmd.client2.initialize' cmd.client2.main, σ 3),
-   (bootFs cmd.client3.initialize' cmd.client3.main, σ 4),
-   (bootFs cmd.client4.initialize' cmd.client4.main, σ 5)]
-
-end programs
-
 section fs
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExts_hasFs
 
@@ -80,4 +36,33 @@ def hraftDataDir : GoString := go!"/var/lib/hraft"
 end fs
 
 end github_com.hashicorp.raft.examples.hraftnet
+
+namespace hraft_dist
+
+section programs
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+open github_com.hashicorp.raft.examples in
+/-- **Server `i`'s restartable machine's program** (raft server `i + 1`): `rserver`'s
+initialization, then `rserver.ServerR(d, i, "/var/lib/hraft")` (`hraftnet.WellFormed(d)` and
+`i < len(d.Servers)`, then raft over stores kept in the data directory, at `d.Servers[i]`'s
+addresses): the same expression at the first start and after every crash. -/
+def rserverProg (d : Deployment) (i : Nat) : Expr :=
+  hraftnet.rserver.initialize' #() ;;
+  App (App (App (Val (@! hraftnet.rserver.ServerR)) (deploymentLit d)) (Val #(W64 i)))
+    (Val #hraftnet.hraftDataDir)
+
+/-- **The machines that crash**: server `i`'s restartable machine, from the local state
+`σ (1 + d.clients.length + i)` (`i < d.servers.length`; `machines`' numbering). -/
+def crashServers (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
+  (List.range d.servers.length).map (fun i => (rserverProg d i, σ (1 + d.clients.length + i)))
+
+/-- **The machines that never crash**: the orchestrator (`σ 0`) and client `c`'s machine
+(`σ (1 + c)`, `c < d.clients.length`), the no-crash deployment's programs. -/
+def stableMachines (d : Deployment) (σ : Nat → state) : List (Expr × state) :=
+  (orchProg d, σ 0) :: (List.range d.clients.length).map (fun c => (clientProg d c, σ (1 + c)))
+
+end programs
+
+end hraft_dist
 end Perennial

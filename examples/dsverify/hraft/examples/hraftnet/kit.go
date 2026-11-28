@@ -1,23 +1,26 @@
 // Package hraftnet is the hraft kit (notes/dsv-hraft.md), an instance of examples/lib/remote:
 // hashicorp/raft's servers over net/rpc (the transport of package rpctransport), each with a
-// state machine that keeps a list of appended elements and an API service, five clients each on a machine of its own, and
-// an orchestrator that changes the cluster's membership and checks the clients' history with
-// porcupine. 1+NC+NS machines, each a command of cmd/:
+// state machine that keeps a list of appended elements and an API service, clients each on a
+// machine of its own, and an orchestrator that changes the cluster's membership and checks the
+// clients' history with porcupine. A deployment d (Deployment, deployment.go: 1 to MaxServers
+// servers and 1 to MaxClients clients, at the addresses d gives) has one machine per server and
+// per client and the orchestrator's, each running one of three programs, which receive d and
+// first check it (WellFormed), returning at once if it fails:
 //
-//   - the orchestrator (Orch): picks the first configuration's size n0 (3 or 5 voters) at random
-//     and sends it to the servers (configure); starts the admin goroutine, which forever asks a
-//     random server (or the leader a random server names) for a random membership change of a
-//     random server (AddVoter, AddNonvoter, DemoteVoter, RemoveServer), a leadership transfer or a
-//     snapshot; then remote.Check of NC
-//     clients' operations against the list of appends with pending appends (Model);
-//   - client machine c (Client): remote.ServeClient whose operation is a write through the log
-//     (Apply), or a read in one of three ways: through the log, after a Barrier, or with
-//     VerifyLeader after a barrier of the server's term (op), each tried at the servers in turn
-//     until one takes it;
-//   - server machine id, 1 <= id <= NS (Server, server.go): raft over this kit's net/rpc
-//     transport (package rpctransport), bootstrapped with servers 1..n0 as voters if id <= n0 (the
-//     others start empty, non-members until a leader adds them), with the list as its state
-//     machine and its API (package service).
+//   - the orchestrator (Orch): picks the first configuration's size n0 (1 to the number of
+//     servers, as voters) at random and sends it to the servers (configure); starts the admin
+//     goroutine, which forever asks a random server (or the leader a random server names) for a
+//     random membership change of a random server (AddVoter, AddNonvoter, DemoteVoter,
+//     RemoveServer), a leadership transfer or a snapshot; then remote.Check of the clients'
+//     operations against the list of appends with pending appends (Model);
+//   - client c's machine, 0 <= c < len(d.Clients) (Client): remote.ServeClient whose operation is
+//     a write through the log (Apply), or a read in one of three ways: through the log, after a
+//     Barrier, or with VerifyLeader after a barrier of the server's term (op), each tried at the
+//     servers in turn until one takes it;
+//   - server i's machine, 0 <= i < len(d.Servers), raft server ID i+1 (Server, server.go): raft
+//     over this kit's net/rpc transport (package rpctransport), bootstrapped with servers 1..n0 as
+//     voters if its ID is at most n0 (the others start empty, non-members until a leader adds
+//     them), with the list as its state machine and its API (package service).
 //
 // A write (an append of a fresh element) whose outcome is unknown (appended but its future failed, or no answer) is answered
 // Out{Unknown: true}: it may have taken effect, may take effect later, or never. A read that no
@@ -48,16 +51,15 @@ func rnd(n uint64) uint64 {
 // confAck is a server's answer to a configuration it accepted.
 const confAck = 0x6b
 
-// chooseN0 is the first configuration's number of voters: 3 or 5, at random.
-func chooseN0() uint64 {
-	return 3 + 2*rnd(2)
+// chooseN0 is the first configuration's number of voters, for n servers (n > 0): 1 to n, at random.
+func chooseN0(n uint64) uint64 {
+	return 1 + rnd(n)
 }
 
-// configure sends n0 to every server machine, each until it acknowledges it.
-func configure(n0 uint64) {
-	cfgs := ConfAddrs()
-	for i := uint64(1); i <= NS; i++ {
-		for !sendConf(cfgs[i-1], n0) {
+// configure sends n0 to every server machine of d, each until it acknowledges it.
+func configure(d Deployment, n0 uint64) {
+	for _, s := range d.Servers {
+		for !sendConf(s.Conf, n0) {
 			time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 		}
 	}
@@ -82,10 +84,10 @@ func sendConf(addr string, n0 uint64) bool {
 }
 
 // awaitConf listens on addr (retrying a failed Listen) and answers every configuration it reads
-// (a size from 1 to NS) with an acknowledgment (the orchestrator sends again until it has one);
+// (a size from 1 to n, the number of servers) with an acknowledgment (the orchestrator sends again until it has one);
 // the first is sent on ch. A connection that fails, or whose byte is not a size, is closed
 // without an answer.
-func awaitConf(addr string, ch chan uint64) {
+func awaitConf(addr string, n uint64, ch chan uint64) {
 	l := listen(addr)
 	first := true
 	for {
@@ -96,7 +98,7 @@ func awaitConf(addr string, ch chan uint64) {
 		var b [1]byte
 		if _, err := io.ReadFull(c, b[:]); err == nil {
 			n0 := uint64(b[0])
-			if 1 <= n0 && n0 <= NS {
+			if 1 <= n0 && n0 <= n {
 				if first {
 					ch <- n0
 					first = false
@@ -403,14 +405,17 @@ func attempt() time.Duration {
 
 // --- the orchestrator
 
-// Orch is the orchestrator machine's program: it picks n0 and sends it, starts the admin, then
-// checks NC clients' operations, a random 1 to MaxOps each (remote.Check panics if porcupine
-// rejects the history).
-func Orch() {
-	configure(chooseN0())
+// Orch is the orchestrator machine's program: it returns at once if d is not well formed
+// (WellFormed); otherwise it picks n0 and sends it, starts the admin, then checks the clients'
+// operations, a random 1 to MaxOps each (remote.Check panics if porcupine rejects the history).
+func Orch(d Deployment) {
+	if !WellFormed(d) {
+		return
+	}
+	configure(d, chooseN0(uint64(len(d.Servers))))
 	Register()
-	go admin()
-	remoteCheck(chooseOps())
+	go admin(d)
+	remoteCheck(d, chooseOps())
 }
 
 // chooseOps is the number of operations each client makes: 1 to MaxOps, at random (as n0 and
@@ -419,10 +424,10 @@ func chooseOps() uint64 {
 	return 1 + rnd(MaxOps)
 }
 
-// remoteCheck checks NC clients' operations, ops each: remote.Check panics if porcupine rejects
+// remoteCheck checks d's clients' operations, ops each: remote.Check panics if porcupine rejects
 // the history (it runs to completion, with no timeout).
-func remoteCheck(ops uint64) {
-	remote.Check(Model(), ClientAddrs(), Codec(), newGen(NC), int(ops), attempt())
+func remoteCheck(d Deployment, ops uint64) {
+	remote.Check(Model(), d.Clients, Codec(), newGen(uint64(len(d.Clients))), int(ops), attempt())
 }
 
 // The admin's requests (API methods), by kind.
@@ -438,14 +443,15 @@ func adminMethods() []string {
 // asked is a random one, or (one time in two) the leader a random one names (adminTarget). A
 // removed server keeps running and may be added again. Every request waits for its answer
 // (APITimeoutMs at most); its outcome does not matter.
-func admin() {
-	conns := serverConns()
+func admin(d Deployment) {
+	conns := serverConns(d)
+	n := uint64(len(conns))
 	ms := adminMethods()
 	for {
 		time.Sleep(time.Duration(rnd(AdminMs)) * time.Millisecond)
 		j := adminTarget(conns)
 		k := rnd(uint64(len(ms)))
-		s := 1 + rnd(NS)
+		s := 1 + rnd(n)
 		args := &service.AdminArgs{ID: string(serverID(s)), Addr: string(serverAddr(s))}
 		if k == 4 && rnd(2) == 0 {
 			args = &service.AdminArgs{ID: "", Addr: ""}
@@ -455,9 +461,10 @@ func admin() {
 }
 
 // adminTarget is the server the admin asks: a random server j, or, one time in two, the leader j
-// names (its Status), if it names one of the servers.
+// names (its Status), if it names one of the servers (conns: one per server, index id-1).
 func adminTarget(conns []*rpctransport.Conn) uint64 {
-	j := 1 + rnd(NS)
+	n := uint64(len(conns))
+	j := 1 + rnd(n)
 	if rnd(2) == 0 {
 		return j
 	}
@@ -468,7 +475,7 @@ func adminTarget(conns []*rpctransport.Conn) uint64 {
 	if st.Leader {
 		return j
 	}
-	for i := uint64(1); i <= NS; i++ {
+	for i := uint64(1); i <= n; i++ {
 		if string(serverID(i)) == st.LeaderID {
 			return i
 		}
@@ -478,11 +485,11 @@ func adminTarget(conns []*rpctransport.Conn) uint64 {
 
 // --- the clients
 
-// serverConns is a connection to every server's API (index id-1).
-func serverConns() []*rpctransport.Conn {
+// serverConns is a connection to every server's API in d (index id-1).
+func serverConns(d Deployment) []*rpctransport.Conn {
 	var cs []*rpctransport.Conn
-	for _, a := range ServerAddrs() {
-		cs = append(cs, rpctransport.NewConn(a))
+	for _, s := range d.Servers {
+		cs = append(cs, rpctransport.NewConn(s.RPC))
 	}
 	return cs
 }
@@ -569,21 +576,31 @@ func (s *Sys) op(x In) Out {
 		if final {
 			return o
 		}
-		s.j = 1 + s.j%NS
+		s.j = 1 + s.j%uint64(len(s.conns))
 		time.Sleep(time.Duration(RetryMs) * time.Millisecond)
 	}
 	return Out{Unknown: true}
 }
 
-// Client is client machine c's program: remote.ServeClient whose client is a fresh Sys (its first
-// server at random) and whose operation is op. It never returns.
-func Client(c uint64) {
+// Client is the program of the machine of d's client c (0 <= c < len(d.Clients)): it returns at
+// once if d is not well formed (WellFormed) or c is not a client's index; otherwise it runs client.
+func Client(d Deployment, c uint64) {
+	if !WellFormed(d) || uint64(len(d.Clients)) <= c {
+		return
+	}
+	client(d, c)
+}
+
+// client is client c's program in the well-formed deployment d: remote.ServeClient at its address,
+// whose client is a fresh Sys (its first server at random) and whose operation is op. It never
+// returns.
+func client(d Deployment, c uint64) {
 	Register()
 	newClient := func(id int) any {
-		return &Sys{c: c, conns: serverConns(), j: 1 + rnd(NS)}
+		return &Sys{c: c, conns: serverConns(d), j: 1 + rnd(uint64(len(d.Servers)))}
 	}
 	opc := func(sys any, in any) any {
 		return sys.(*Sys).op(in.(In))
 	}
-	remote.ServeClient(int(c), ClientAddrs()[c], newClient, opc, Codec(), attempt())
+	remote.ServeClient(int(c), d.Clients[c], newClient, opc, Codec(), attempt())
 }

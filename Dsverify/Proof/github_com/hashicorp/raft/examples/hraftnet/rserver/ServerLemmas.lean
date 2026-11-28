@@ -193,7 +193,7 @@ the phase `unm` and its boot resources; on a restart `n`, the phase `rstd n g v`
 def rdPost (K : HK GF) (j : Nat) (rg : RG) : Option Nat → IProp GF
   | none => iprop(rgPh rg .unm ∗ dghostVar rg.γb (DFrac.own 1) (0 : Nat) ∗ token rg.γF ∗ token rg.γFs)
   | some n => iprop(∃ (g : DiskGen) (I : DiskImg) (v : Option GoString), rgPh rg (.rstd n g v) ∗
-      ⌜N0Ok n ∧ g.γd = rg.dr ∧ g.f = fRaft rg.J ∧ g.R = rg.R ∧ I.Ok ∧ ∃ S : SnapImg, S.Ok ∧ v = some (encSnap S)⌝ ∗
+      ⌜N0Ok K.D.ns n ∧ g.γd = rg.dr ∧ g.f = fRaft rg.J ∧ g.R = rg.R ∧ I.Ok ∧ ∃ S : SnapImg, S.Ok ∧ v = some (encSnap S)⌝ ∗
       chosen K.γc n ∗ srvPkgP K n j ∗
       diskInv g (rgWl K j n rg) (rgWs K j n rg) (token rg.γF) ∗
       ghostVar g.γw (1 : Qp).half ((I, W64 0, DiskWin.idle) : DiskRec))
@@ -203,7 +203,7 @@ theorem rg_readN0_au (K : HK GF) (j : Nat) (rg : RG) (Ψ : Option Nat → IProp 
     ⊢ rgInv K j rg -∗ rgPh rg .pre -∗ £ 2 -∗ dghostVar rg.γb (DFrac.own 1) (0 : Nat) -∗ token rg.γF -∗
       token rg.γFs -∗ (∀ o, (rdPost K j rg o ∨ rgCrashed) -∗ Ψ o) -∗
       AU <{ ∃∃ s : DurFs.DurSt, DurFs.durSt (GF := GF) rg.dn0 s }> @ DurFs.durAuMask, ∅
-        <{ DurFs.durSt (GF := GF) rg.dn0 s, COMM Ψ (n0Of s.cur) }> := by
+        <{ DurFs.durSt (GF := GF) rg.dn0 s, COMM Ψ (n0Of K.D.ns s.cur) }> := by
   iintro #Hinv Hph ⟨Hlc1, Hlc2⟩ Hb HF HFs HK
   iauintro
   unfold atomic_acc
@@ -309,7 +309,7 @@ theorem rg_readN0_au (K : HK GF) (j : Nat) (rg : RG) (Ψ : Option Nat → IProp 
     iexact Hc
 
 /-- **`claim_pkg` with the generation's invariant open** (any mask holding the draw's). -/
-theorem claim_pkg_E (K : HK GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ 6) {E : CoPset} (hE : ↑drawN ⊆ E) :
+theorem claim_pkg_E (K : HK GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) {E : CoPset} (hE : ↑drawN ⊆ E) :
     £ 1 ∗ drawInv K ∗ chosen K.γc n ∗ shareTok K j ⊢ |={E}=> srvPkg K n j := by
   iintro ⟨Hlc, #Hinv, #Hc, Htok⟩
   unfold drawInv
@@ -327,7 +327,7 @@ theorem claim_pkg_E (K : HK GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ 6) {E : CoPs
     rw [show ((∅ : GMap Nat Nat).insert 0 n').lookup 0 = some n' from lookup_insert _ _ _] at this
     exact Option.some.inj this
   subst hn
-  ihave ⟨Hj, Hrest⟩ := (BigSepL.bigSepL_lookup_acc (range6_get j hj)).1 $$ Hlist
+  ihave ⟨Hj, Hrest⟩ := (BigSepL.bigSepL_lookup_acc (range'_get K.D.ns j hj)).1 $$ Hlist
   icases Hj with (Hp | Ht)
   · imod Hclose $$ [Ha Hd Hrest Htok] with -
     · inext
@@ -339,7 +339,7 @@ theorem claim_pkg_E (K : HK GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ 6) {E : CoPs
       isplitr; · ipureintro; rfl
       ihave H := Hrest $$ %j [Htok]
       · iright; iexact Htok
-      rw [range6_set j hj]
+      rw [range'_set K.D.ns j hj]
       iexact H
     imodintro
     iexact Hp
@@ -374,7 +374,7 @@ def freshPost (K : HK GF) (j : Nat) (rg : RG) (n : Nat) : IProp GF :=
 
 /-- **The first start's boot step** (`unm` → `fresh n g gs`): the package claimed (or found claimed), the
 stores booted empty over the generation's families. -/
-theorem rg_unm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (hj : 1 ≤ j ∧ j ≤ 6) (hn : N0Ok n) :
+theorem rg_unm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) (hn : N0Ok K.D.ns n) :
     ⊢ rgInv K j rg -∗ rgPh rg .unm -∗ £ 1 -∗ £ 1 -∗ £ 2 -∗ drawInv K -∗ chosen K.γc n -∗ token rg.γF -∗ token rg.γFs -∗
       |NC={⊤}=> freshPost K j rg n := by
   iintro #Hinv Hph Hlc1 Hlc2 Hlc3 #Hdraw #Hc HF HFs Hnc
@@ -430,14 +430,15 @@ theorem rg_unm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (hj : 1 ≤ j ∧
 `mark` (the bootstrapped stores' views, the boot phase `1` and the stores' `Wf` tokens deposited), the sync moves
 `mark` to `marked`. -/
 theorem rg_mark_au (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs : SnapGen) (sst : StableAbs)
-    (hsst : bootSst K n j sst) (hn6 : 1 ≤ n ∧ n ≤ 6) (Ψ : IProp GF) :
+    (hsst : bootSst K n j sst) (hn6 : 1 ≤ n ∧ n ≤ K.D.ns) (Ψ : IProp GF) :
     ⊢ rgInv K j rg -∗ rgPh rg (.fresh n g gs) -∗ £ 2 -∗
       diskOwnL g (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst).A -∗ diskOwnS g sst -∗ snapsOwn gs none -∗
       dghostVar rg.γb (DFrac.own 1) (1 : Nat) -∗ token rg.γF -∗ token rg.γFs -∗ (rgPh rg (.marked n g gs) -∗ Ψ) -∗
       AU <{ ∃∃ s : DurFs.DurSt, DurFs.durSt (GF := GF) rg.dn0 s }> @ DurFs.durAuMask, ∅
         <{ DurFs.durSt (GF := GF) rg.dn0 ⟨some [W8 n], some s.cur⟩, COMM DurFs.durWriteSync (GF := GF) rg.dn0 Ψ }> := by
-  have hn0 : n0Of (some [W8 n]) = some n := by
+  have hn0 : n0Of K.D.ns (some [W8 n]) = some n := by
     unfold n0Of
+    have hns : K.D.ns ≤ 255 := K.hD.ns_le
     have : uint.nat (W8 (n : Int)) = n := by word
     simp only [this]
     rw [if_pos hn6]

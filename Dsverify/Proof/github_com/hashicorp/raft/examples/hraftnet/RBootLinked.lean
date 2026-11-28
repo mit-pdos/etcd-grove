@@ -3,15 +3,15 @@
 notes/dsv-hraft.md, "The boot"; as `BootLinked.lean`'s `boot_hraftnet`). A linking module: it
 composes the initializers' proofs.
 
-Every command `cmd/rserverj` imports `rserver` only, whose initializer runs, innermost first,
+Every restartable server machine's program (`hraft_dist.rserverProg`) initializes `rserver`, whose initializer runs, innermost first,
 durable's (over `os`, `path/filepath`: initialized as any package, the file system's extension is
 not touched), `service`'s, then `rpctransport`'s, whose initializer runs net/rpc's first run on the
 machine (Net's `net.rpc.wp_init_first`, given Net's proved `NewServer.spec_owned`), then the disk's,
 `hraftnet`'s (net/rpc initialized by then: an ordinary initialization), raft's, .... The packages
 whose first run is proved here, `rserver`, `rpctransport` and net/rpc, are initialized from a table
 (`gOff S G`, `rserver/BootTable.lean`) in which they are not initialized yet: `boot_rserver` returns
-net/rpc's codec unregistered (`codecUnset`, `rpcFirstRes`'s), and so does every command's boot
-(`RBootCmdsLinked.lean`).
+net/rpc's codec unregistered (`codecUnset`, `rpcFirstRes`'s), from the machine's empty package state at
+`rserver`'s own table (`rserver/BootLinked.lean`, `wp_rserverProg`).
 -/
 module
 
