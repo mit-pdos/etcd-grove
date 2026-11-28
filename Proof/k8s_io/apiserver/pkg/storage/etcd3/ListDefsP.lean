@@ -60,15 +60,22 @@ theorem kInScope_prefix {kp : GoString} {recur : Bool} {k : GoString} (h : kInSc
     kp <+: k := by
   unfold kInScope at h
   cases recur
-  · simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at h; rw [h]
+  · simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at h; rw [h]; exact List.prefix_refl _
   · simpa using h
 
 /-- A filter selecting keys under `kp` (a list's scope, a page from a key) keeps no more than the
 key-values under `kp`. -/
 theorem filter_le_pfx (l : List EtcdKv) (kp : GoString) (g : EtcdKv → Bool)
     (hg : ∀ v, g v = true → kp <+: v.key) :
-    (l.filter g).length ≤ (l.filter fun kv => decide (kp <+: kv.key)).length :=
-  (List.monotone_filter_right l (fun v hv => by simpa using hg v hv)).length_le
+    (l.filter g).length ≤ (l.filter fun kv => decide (kp <+: kv.key)).length := by
+  have e : l.filter g = (l.filter fun kv => decide (kp <+: kv.key)).filter g := by
+    rw [List.filter_filter]
+    apply List.filter_congr
+    intro v _
+    cases hv : g v
+    · simp
+    · simp [hg v hv]
+  rw [e]; exact List.length_filter_le _ _
 
 end pure
 
