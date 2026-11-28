@@ -24,6 +24,9 @@ translate = ["!*",
   "authStore.isRangeOpPermitted", "checkKeyPoint", "checkKeyInterval", "isOpenEnded",
   "getMergedPerms", "authStore.refreshRangePermCache", "isValidPermissionRange",
   "authStore.AuthInfoFromCtx", "authStore.authInfoFromToken",
+  # etcd-io/etcd#19775 (pr-nocrash): the constant `AuthInfoFromCtx` strips (a names-only constant
+  # is a value of unknown shape)
+  "bearerPrefix",
   "ErrUserEmpty", "ErrUserNotFound", "ErrPermissionDenied", "ErrAuthOldRevision",
   "ErrInvalidAuthToken",
   # The admin side (the auth plan's S4, 2026-10-24): the store's write methods, their helpers
