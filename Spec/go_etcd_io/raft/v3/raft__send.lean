@@ -100,8 +100,10 @@ clause per shape a caller builds:
     is) -- and then (since 2026-10-10) carries no `Entries` and no `Context`, does not
     reject, and the node's term is nonzero (`AAMsgOk`, as for (a)).
 (e) `MsgProp`, forwarded to the leader: `Term` must be unset and stays `0` (the body's
-    `MsgProp`/`MsgReadIndex` exception); onto `r.msgs`, not self-addressed. And
-    (2026-10-12) `MsgReadIndex`, forwarded the same way (the right disjunct).
+    `MsgProp`/`MsgReadIndex` exception); onto `r.msgs`, not self-addressed; (2026-11-28, #44) its
+    `From` kept if set (a proposal forwarded over the network keeps its proposer; until then only
+    an unset or the node's own `From`). And (2026-10-12) `MsgReadIndex`, forwarded the same way
+    (the right disjunct).
 
 `ctx` (2026-10-12) is the list `m.Context` holds (the precondition's `"Hctx"`), which the
 abstract message carries.
@@ -180,7 +182,8 @@ def SendOk (id : w64) (s : NState) (m : MessageM) (ents : List EntryM)
   ((m.Type' = MsgProp ∧
     m.Term' = W64 0 ∧
     m.To' ≠ id ∧
-    out = [absMsgFrom .propose m id (W64 0) ents ctx])
+    -- (2026-11-28, #44; until then from `id`) from its proposer, stamped `id` if unset
+    out = [absMsgFrom .propose m (if m.From' = W64 0 then id else m.From') (W64 0) ents ctx])
    ∨
    (m.Type' = MsgReadIndex ∧
     m.Term' = W64 0 ∧
@@ -262,7 +265,9 @@ abbrev raft.send.spec : Prop :=
   -- (2026-10-12) or a read-index request forwarded on, which keeps its requester
   -- (2026-10-13) or a leader-transfer request forwarded to the leader, which keeps its
   -- transferee
-  (m.From' = W64 0 ∨ m.From' = id ∨ m.Type' = MsgReadIndex ∨ m.Type' = MsgTransferLeader) →
+  -- (2026-11-28, #44) or a proposal forwarded on, which keeps its proposer
+  (m.From' = W64 0 ∨ m.From' = id ∨ m.Type' = MsgReadIndex ∨ m.Type' = MsgTransferLeader ∨
+    m.Type' = MsgProp) →
   SendOk id s m ents ctx out →
   SnapOut id s m sn out →
   -- (2026-10-22, D38a) a `MsgApp` of raft's shape (`maybeSendAppend`'s), for `SentMsgOk`

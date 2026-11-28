@@ -9821,3 +9821,34 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Callers: `takeSnapshot`, `installSnapshot`, hraftnet `Server` (Qc chosen after the arm; BootstrapCluster at
   `True`). `hraft_nocrash_robust` unchanged.
 - **Decision.** The hraft_robust lead (raft-internal design, statements outside the top-level unchanged).
+
+## 2026-11-28: `raft.Step.spec` admits a forwarded network `MsgProp`; `SentMsgOk`/`SentMsgShape` exempt `MsgProp` from `From ≠ To` (#44, raft part)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__Step.lean` (`raft.Step.spec`'s `MsgProp` premise); the callees whose
+  `MsgProp` premise or forward pinned `From`: `stepFollower.spec` (its premise; `propForward`), `raft.send.spec`
+  (its `From` premise; `SendOk`'s clause (e)); the protocol's forward (`StepC.propForward`, `StepCF.propForward`,
+  `StepR.propForward`, `ownRaftGhost_step_prop_forward`); and `SentMsgOk`/`SentMsgShape` (`ApiVocab.lean`).
+- **Defect.** (1) `raft.Step.spec` took a `MsgProp` only with `From = 0` or `From = id` (a proposal not yet
+  stamped, or `RawNode.Propose`'s), so a proposal a follower forwarded over the network (`From` the proposer,
+  another node) was outside it, and the follower's forward was specified as stamping `From = id`; Go's `send`
+  stamps only an unset `From` (raft.go:515-517) and keeps the proposer's. (2) `SentMsgOk`/`SentMsgShape` promised
+  `From ≠ To` of every queued `MsgProp`, false once a forwarded proposal is forwarded on: `X` (a follower whose
+  leader `F` is stale) forwards to `F` with `From = X`; `X` becomes leader and `F` its follower; `F`'s
+  `stepFollower` forwards the proposal on to `lead = X` keeping `From`, so `From = To = X`.
+- **Evidence.** raft.go:515-517 (`send`: `if m.From == None { m.From = r.id }`), raft.go `stepFollower`'s `MsgProp`
+  arm (`m.To = r.lead; r.send(m)`). The clause at `MsgProp` has no reader: `sentMsgShape_fromTo`
+  (`TracedNodeRecv`, read by `TracedRaftStep`) uses it only at `MsgVote`/`MsgApp`/`MsgHeartbeat`; etcdserver's
+  `InvNet` goes through `NetMsgOk.of_shape`, which excludes `MsgProp` (`Hnp`); the antithesis harness's
+  `netFacts_of_ready` only at the network types (no proposal, forwarding off). Re-checked 2026-11-28.
+- **Change.** `raft.Step.spec`: `(m.Type' = MsgProp → m.Term' = W64 0)` (the proposal resources in `"Hm"`
+  unchanged). `stepFollower.spec`: the `From` conjunct dropped; `propForward` from `if m.From' = 0 then id else
+  m.From'` (as `readForward`). `raft.send.spec` (and its `untracedTriple`, `tracedSpec`): `m.Type' = MsgProp` a
+  fifth disjunct of the `From` premise; `SendOk` (e)'s message from `if m.From' = 0 then id else m.From'`. The
+  protocol's forward likewise from `if m.src = 0 then id else m.src` (for `From ∈ {0, id}` the message is
+  unchanged). `SentMsgOk`/`SentMsgShape`: the `From ≠ To` clause takes `Type ≠ MsgProp` after `Type ≠
+  MsgReadIndex`. The lifts to `ProposeEnd` (`ie_handle_prop`, `proposeEnd_of_stepEnd`,
+  `recvEnd_of_stepEnd_prop`) take `From = 0 ∨ From = id` (`ProposeEnd`, unchanged, forwards from `id`;
+  `RawNode.Propose` gives it). `RawNode.Step`'s specs, `InputEnd`'s `ProposeEnd` and the antithesis harness are
+  unchanged (the joint step, later); the derived instances (`raft.Step.untraced`, the no-snapshot and traced
+  ones, `stepFollower.untraced`) keep their narrower premise.
+- **Decision.** coordinator-E 2026-11-25, #44 (the exemption: option (a), as `MsgReadIndex` is).

@@ -42,7 +42,8 @@ theorem sentMsgShape_fromTo {st : MsgSt} (H : SentMsgShape st) :
   intro hty
   obtain ⟨-, -, -, -, Hft, -⟩ := H
   rcases hty with h | h | h <;> rw [h] at Hft <;>
-    exact Hft (by simp [MsgVote, MsgApp, MsgHeartbeat, MsgReadIndex]) (by simp [MsgVote, MsgApp,
+    exact Hft (by simp [MsgVote, MsgApp, MsgHeartbeat, MsgReadIndex])
+      (by simp [MsgVote, MsgApp, MsgHeartbeat, MsgProp]) (by simp [MsgVote, MsgApp,
       MsgHeartbeat, MsgVoteResp]) (by simp [MsgVote, MsgApp, MsgHeartbeat, MsgPreVoteResp])
       (by simp [MsgVote, MsgApp, MsgHeartbeat, MsgTransferLeader])
       (fun h' => by simp [MsgVote, MsgApp, MsgHeartbeat, MsgAppResp] at h')
