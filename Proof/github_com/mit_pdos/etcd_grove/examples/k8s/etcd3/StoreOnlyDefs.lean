@@ -16,7 +16,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace k8s_etcd3
 
-open k8s
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode k8s
 
 section cfg
 variable [GooseExts] [GooseSemantics] [GooseInterp]
