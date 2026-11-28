@@ -28,7 +28,8 @@ variable [package_sem : context.Assumptions]
 /-- `context.WithCancel(context.Background())`: a cancellable context (`isContext`, no deadline, done
 only when cancelled) and its `cancel` function, callable from anywhere. What Go's `WithCancel`
 does for a parent that is never done (`propagateCancel` returns at once: `parent.Done()` is
-`nil`), as `context.WithCancelValCtx` says of etcd's `valCtx`. (k8s 7f-4, Addendum T-i) A `*cancelCtx`
+`nil`), as `context.WithCancelWithoutCancel` says of `WithoutCancel`'s `withoutCancelCtx`
+(`context.WithCancelValCtx` of etcd's `valCtx` until etcd-io/etcd#22982). (k8s 7f-4, Addendum T-i) A `*cancelCtx`
 child of `Background()` (`context.bgCancelChild`): what net/http's round trippers need of a
 request's context (`http.reqCtxBg`). -/
 abbrev context.WithCancelBackground.spec : Prop :=

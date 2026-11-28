@@ -77,8 +77,9 @@ public import Proof.go_etcd_io.etcd.client.v3.contextErrToGRPCErr
 public import Proof.context.TODO
 public import Proof.context.ValueKeepAlive
 public import Proof.context.WithCancelTodo
-public import Proof.context.WithCancelValCtx
+public import Proof.context.WithCancelWithoutCancel
 public import Proof.context.WithValue
+public import Proof.context.WithoutCancel
 public import Proof.go_etcd_io.etcd.client.v3.credentials.NewPerRPCCredentialBundle
 public import Proof.go_etcd_io.etcd.client.v3.credentials.perRPCCredentialBundle__PerRPCCredentials
 public import Proof.go_etcd_io.etcd.client.v3.credentials.perRPCCredentialBundle__UpdateAuthToken
@@ -208,9 +209,6 @@ public import Proof.go_etcd_io.etcd.client.v3.lessor__recvKeepAlive
 public import Proof.go_etcd_io.etcd.client.v3.lessor__recvKeepAliveLoop
 public import Proof.go_etcd_io.etcd.client.v3.lessor__resetRecv
 public import Proof.go_etcd_io.etcd.client.v3.lessor__sendKeepAliveLoop
-public import Proof.go_etcd_io.etcd.client.v3.valCtx__Deadline
-public import Proof.go_etcd_io.etcd.client.v3.valCtx__Done
-public import Proof.go_etcd_io.etcd.client.v3.valCtx__Err
 public import Proof.go_etcd_io.etcd.client.v3.waitRetryBackoff
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.watchClient__Watch
 public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__addSubstream
@@ -864,13 +862,17 @@ theorem context.wp_ValueKeepAlive :
     EtcdGrove.context.ValueKeepAlive.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.ValueKeepAlive.wp_proof
 
-theorem context.wp_WithCancelValCtx :
-    EtcdGrove.context.WithCancelValCtx.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.context.WithCancelValCtx.wp_proof
+theorem context.wp_WithCancelWithoutCancel :
+    EtcdGrove.context.WithCancelWithoutCancel.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.context.WithCancelWithoutCancel.wp_proof
 
 theorem context.wp_WithValue :
     EtcdGrove.context.WithValue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithValue.wp_proof
+
+theorem context.wp_WithoutCancel :
+    EtcdGrove.context.WithoutCancel.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.context.WithoutCancel.wp_proof
 
 theorem v3.wp_ensureWatchHeader [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.ensureWatchHeader.spec (GF := GF) (hG := hG) :=
@@ -1160,18 +1162,6 @@ theorem v3.lessor.wp_TimeToLive :
     EtcdGrove.lessor.TimeToLive.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lessor.TimeToLive.wp_proof v3.wp_toLeaseTimeToLiveRequest v3.retryLeaseClient.wp_LeaseTimeToLive LeaseTimeToLiveResponse.wp_GetHeader v3.wp_ContextError
 
-theorem v3.valCtx.wp_Deadline [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
-    EtcdGrove.valCtx.Deadline.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.valCtx.Deadline.wp_proof
-
-theorem v3.valCtx.wp_Done [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
-    EtcdGrove.valCtx.Done.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.valCtx.Done.wp_proof
-
-theorem v3.valCtx.wp_Err [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
-    EtcdGrove.valCtx.Err.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.valCtx.Err.wp_proof
-
 theorem watchClient.wp_Watch :
     EtcdGrove.watchClient.Watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.watchClient.Watch.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_NewStream grpc.GenericClientStream.wp_Send grpc.GenericClientStream.wp_Recv grpc.GenericClientStream.wp_CloseSend grpc.GenericClientStream.wp_Context
@@ -1270,7 +1260,7 @@ theorem v3.watcher.wp_Close [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assu
 
 theorem v3.watcher.wp_newWatcherGRPCStream [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watcher.newWatcherGRPCStream.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.watcher.newWatcherGRPCStream.wp_proof context.wp_WithCancelValCtx v3.wp_streamKeyFromCtx v3.watchGRPCStream.wp_run
+  EtcdGrove.watcher.newWatcherGRPCStream.wp_proof context.wp_WithoutCancel context.wp_WithCancelWithoutCancel v3.wp_streamKeyFromCtx v3.watchGRPCStream.wp_run
 
 theorem v3.watcher.wp_RequestProgress [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watcher.RequestProgress.spec (GF := GF) (hG := hG) :=

@@ -391,11 +391,10 @@ instance ctxErrClientAllW_persistent : Persistent (ctxErrClientAllW (GF := GF)) 
   unfold ctxErrClientAllW; infer_instance
 
 /-- **`watch.go`'s package variables** (persistent; assumptions about the package's
-initialization, as `clientv3Init`): `valCtxCh`, `zeroTime`, `maxBackoff`, never written. -/
+initialization, as `clientv3Init`): `maxBackoff`, never written (`valCtxCh` and `zeroTime` until
+etcd-io/etcd#22982 removed them with `valCtx`). -/
 def clientWatchVars : IProp GF :=
-  iprop(∃ (ch : GoChan) (t : _root_.Perennial.time.Time) (d : _root_.Perennial.time.Duration),
-    globalAddr go_etcd_io.etcd.client.v3.valCtxCh ↦□ ch ∗
-    globalAddr go_etcd_io.etcd.client.v3.zeroTime ↦□ t ∗
+  iprop(∃ d : _root_.Perennial.time.Duration,
     globalAddr go_etcd_io.etcd.client.v3.maxBackoff ↦□ d)
 
 instance clientWatchVars_persistent : Persistent (clientWatchVars (GF := GF)) := by
@@ -1408,7 +1407,7 @@ def closingBody (V : WEnv GF) (ws : Loc) : IProp GF :=
   iprop(∃ (P : WsPrm GF), ⌜P.ws = ws⌝ ∗ wsIs V P ∗ stopBody V P)
 
 /-- **A gRPC watch stream's values** (fixed by `newWatcherGRPCStream`): its owner and context key,
-its context (`ctx`, the `*cancelCtx` over `valCtx{inctx}`, never done until cancelled, `cd`) and
+its context (`ctx`, the `*cancelCtx` over `WithoutCancel(inctx)`, never done until cancelled, `cd`) and
 `cancel`, its channels and their names, its wait group's. -/
 structure WgsPrm (GF : BundledGFunctors) where
   wgs : Loc
@@ -1452,7 +1451,7 @@ def closingP (V : WEnv GF) (G : WgsPrm GF) (ws : Loc) : IProp GF :=
 server's facts (`watchSrvFacts`, as the watcher's), its read-only fields, its
 context and `cancel` (callable from anywhere), its channels (`reqc`, `errc`, `closingc` bags;
 `donec` publishing `closeErrPub`). Since premise fixes 8 also the context's outgoing metadata, in the
-chain form (`WithCancelValCtx`'s post; `openWatchClient`'s `ctxOk`), beside the call options: since
+chain form (`WithCancelWithoutCancel`'s post; `openWatchClient`'s `ctxOk`), beside the call options: since
 errdesc stage 1 (2026-11-20) the metadata `G.omd` (`metadata.outMD`). -/
 def isWGS (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice) : IProp GF :=
   iprop(⌜G.wgs ≠ null⌝ ∗

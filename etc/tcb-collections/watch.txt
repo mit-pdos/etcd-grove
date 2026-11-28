@@ -18,7 +18,7 @@
 # `CounterVec.WithLabelValues`); the leader monitor (`monitorLeader`) adds none.
 # Unit W-C (2026-10-16): the client's watcher (`client_watcher_rangeWatcher`,
 # `client_newWatcher_rangeWatcher`, client/v3/Results.lean: client/v3/watch.go over the stub); new
-# boundary: `streamKeyFromCtx`, `context.WithCancelValCtx`, grpc's `status.FromError`/`status.Error`,
+# boundary: `streamKeyFromCtx`, `context.WithCancelWithoutCancel`, grpc's `status.FromError`/`status.Error`,
 # `time.Time.IsZero`, zap's `String`/`Int`/`Int64`/`Duration`/`Error`/`Logger.Info`/`Logger.Debug`.
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/watch.txt [--check [--update]]
@@ -30,7 +30,7 @@ roots \bv3rpc\.(watch_handler|watch_streamHandlerOk|etcd_watchMethodOk|etcd_watc
 roots \bclient\.watchClient_Watch$
 roots \bv3rpc\.(new_stream_interceptor|etcd_watch_served_etcd_chain)$
 roots \bclient\.(client_watcher_rangeWatcher|client_newWatcher_rangeWatcher|client_watcher_etcdWatcher|client_watcher_progressNotifier)$
-axiom context.WithCancelValCtx.wp_proof
+axiom context.WithCancelWithoutCancel.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.NewStream.wp_proof
 axiom grpcConn

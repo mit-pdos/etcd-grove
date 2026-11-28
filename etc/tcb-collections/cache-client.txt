@@ -2,7 +2,7 @@
 # (cache/v3/Results.lean), the cache's `New` for etcd's client (a real `*kv`, etcd's client
 # watcher) over etcd's server; its trust base adds to the cache's (cache.txt) the client's and
 # the wire's (as watch.txt and client.txt: grpc's client streams and unary calls, zap,
-# `streamKeyFromCtx`, `context.WithCancelValCtx`, the backend's read transactions).
+# `streamKeyFromCtx`, `context.WithCancelWithoutCancel`, the backend's read transactions).
 #
 #   etc/tcb-report.py --collection etc/tcb-collections/cache-client.txt [--check [--update]]
 #
@@ -12,7 +12,7 @@ roots \b(cache_end_to_end_(client|new)|etcd_cache_served)$
 axiom NewLoggableTxnRequest.wp_proof
 axiom RangeRequest.String.wp_proof
 axiom addrClaim
-axiom context.WithCancelValCtx.wp_proof
+axiom context.WithCancelWithoutCancel.wp_proof
 axiom context.WithValue.wp_proof
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof

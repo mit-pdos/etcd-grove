@@ -573,11 +573,6 @@ noncomputable def watcherStream.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] watcherStream.ty
 
-noncomputable def valCtx.ty [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.Named go!"go.etcd.io/etcd/client/v3.valCtx" [])
-
-attribute [irreducible] valCtx.ty
-
 @[reducible] noncomputable def Event.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.Event.ty
 
@@ -720,12 +715,6 @@ noncomputable def defaultCallOpts [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def defaultOptions [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/v3.defaultOptions"
-
-noncomputable def valCtxCh [GooseExts] [GoGlobalContext] : GoString :=
-  go!"go.etcd.io/etcd/client/v3.valCtxCh"
-
-noncomputable def zeroTime [GooseExts] [GoGlobalContext] : GoString :=
-  go!"go.etcd.io/etcd/client/v3.zeroTime"
 
 noncomputable def maxBackoff [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/v3.maxBackoff"
@@ -9230,7 +9219,7 @@ noncomputable def ensureWatchHeader.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Err is the error value if this WatchResponse holds an error.
 
-    go: watch.go:123:26 -/
+    go: watch.go:122:26 -/
 noncomputable def WatchResponse.Err.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "wr"
   (Lam BAnon
@@ -9287,7 +9276,7 @@ noncomputable def WatchResponse.Err.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- IsProgressNotify returns true if the WatchResponse is progress notification.
 
-    go: watch.go:139:26 -/
+    go: watch.go:138:26 -/
 noncomputable def WatchResponse.IsProgressNotify.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "wr"
   (Lam BAnon
@@ -9303,7 +9292,7 @@ noncomputable def WatchResponse.IsProgressNotify.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: watch.go:252:6 -/
+/-- go: watch.go:251:6 -/
 noncomputable def NewWatcher.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Watcher.ty))) (App (Val (GoInstruction (GoZeroVal Watcher.ty))) (Val #())))
@@ -9320,7 +9309,7 @@ noncomputable def NewWatcher.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Watcher.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Watcher.ty))) (Var "$res0")))))
 
-/-- go: watch.go:256:6 -/
+/-- go: watch.go:255:6 -/
 noncomputable def NewWatchFromWatchClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "wc"
   (Lam "c"
@@ -9354,57 +9343,7 @@ noncomputable def NewWatchFromWatchClient.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType watcher.ty)))) (Pair (Var "w") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad Watcher.ty))) (Var "$res0"))))))
 
-/-- go: watch.go:277:19 -/
-noncomputable def valCtx.Deadline.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "vc"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
-  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "vc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType valCtx.ty)))) (Var "vc"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GlobalVarAddr zeroTime))) (Val #())))
-  (Let "$r1" (Val #false)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res1") (Var "$r1")))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
-  (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Time.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
-
-/-- go: watch.go:278:19 -/
-noncomputable def valCtx.Done.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "vc"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "vc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType valCtx.ty)))) (Var "vc"))
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])) (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (GlobalVarAddr valCtxCh))) (Val #()))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.recvonly (go.GoType.StructType []))))) (Var "$res0"))))))
-
-/-- go: watch.go:279:19 -/
-noncomputable def valCtx.Err.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "vc"
-  (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
-  (Seq (App (Val exceptionDo)
-  (Let "vc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType valCtx.ty)))) (Var "vc"))
-  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
-
-/-- go: watch.go:281:19 -/
+/-- go: watch.go:267:19 -/
 noncomputable def watcher.newWatcherGRPCStream.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "inctx"
@@ -9412,8 +9351,8 @@ noncomputable def watcher.newWatcherGRPCStream.impl [GooseExts] [GoGlobalContext
   (Seq (App (Val exceptionDo)
   (Let "w" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType watcher.ty)))) (Var "w"))
   (Let "inctx" (App (Val (GoInstruction (GoAlloc _root_.Perennial.context.Context.ty))) (Var "inctx"))
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert (go.GoType.PointerType valCtx.ty) _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (GoAlloc valCtx.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "inctx"))
-  (App (Val (GoInstruction (CompositeLiteral valCtx.ty))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.context.Context.ty (Var "$v0")))])))))
+  (Let "__p" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (Var "inctx"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.WithoutCancel []))) (Val #())) (Var "$a0")))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.context.WithCancel []))) (Val #())) (Var "$a0")))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -9462,7 +9401,7 @@ noncomputable def watcher.newWatcherGRPCStream.impl [GooseExts] [GoGlobalContext
 
 /-- Watch posts a watch request to run() and waits for a new watcher channel
 
-    go: watch.go:304:19 -/
+    go: watch.go:290:19 -/
 noncomputable def watcher.Watch.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "ctx"
@@ -9678,7 +9617,7 @@ noncomputable def watcher.Watch.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Op.ty))) (Pair (Var "ow") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad WatchChan.ty))) (Var "$res0"))))))))
 
-/-- go: watch.go:395:19 -/
+/-- go: watch.go:381:19 -/
 noncomputable def watcher.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -9743,7 +9682,7 @@ noncomputable def watcher.Close.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- RequestProgress requests a progress notify response be sent in all watch channels.
 
-    go: watch.go:413:19 -/
+    go: watch.go:399:19 -/
 noncomputable def watcher.RequestProgress.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "ctx"
@@ -9847,7 +9786,7 @@ noncomputable def watcher.RequestProgress.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "ctxKey") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: watch.go:446:27 -/
+/-- go: watch.go:432:27 -/
 noncomputable def watchGRPCStream.close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -9881,7 +9820,7 @@ noncomputable def watchGRPCStream.close.impl [GooseExts] [GoGlobalContext] : val
   (App (App (Val (GoInstruction (GoLoad _root_.Perennial.context.CancelFunc.ty))) (App (Val (GoInstruction (StructFieldRef watchGRPCStream.ty go!"cancel"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watchGRPCStream.ty)))) (Var "w")))) (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: watch.go:456:19 -/
+/-- go: watch.go:442:19 -/
 noncomputable def watcher.closeStream.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "wgs"
@@ -9910,7 +9849,7 @@ noncomputable def watcher.closeStream.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef watcher.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watcher.ty)))) (Var "w")))) (Val #())))))))
   (Val #()))))
 
-/-- go: watch.go:466:27 -/
+/-- go: watch.go:452:27 -/
 noncomputable def watchGRPCStream.addSubstream.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "resp"
@@ -9944,7 +9883,7 @@ noncomputable def watchGRPCStream.addSubstream.impl [GooseExts] [GoGlobalContext
   (Val #()))))))))
   (Val #())))))
 
-/-- go: watch.go:478:27 -/
+/-- go: watch.go:464:27 -/
 noncomputable def watchGRPCStream.sendCloseSubstream.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "ws"
@@ -9972,7 +9911,7 @@ noncomputable def watchGRPCStream.sendCloseSubstream.impl [GooseExts] [GoGlobalC
   (Val #()))))])))))))))))
   (Val #())))))
 
-/-- go: watch.go:487:27 -/
+/-- go: watch.go:473:27 -/
 noncomputable def watchGRPCStream.closeSubstream.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "ws"
@@ -10042,7 +9981,7 @@ noncomputable def watchGRPCStream.closeSubstream.impl [GooseExts] [GoGlobalConte
 
 /-- run is the root of the goroutines for managing a watcher client
 
-    go: watch.go:517:27 -/
+    go: watch.go:503:27 -/
 noncomputable def watchGRPCStream.run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -10634,7 +10573,7 @@ noncomputable def watchGRPCStream.run.impl [GooseExts] [GoGlobalContext] : val :
 /-- nextResume chooses the next resuming to register with the grpc stream. Abandoned
     streams are marked as nil in the queue since the head must wait for its inflight registration.
 
-    go: watch.go:724:27 -/
+    go: watch.go:710:27 -/
 noncomputable def watchGRPCStream.nextResume.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -10672,7 +10611,7 @@ noncomputable def watchGRPCStream.nextResume.impl [GooseExts] [GoGlobalContext] 
 
 /-- dispatchEvent sends a WatchResponse to the appropriate watcher stream
 
-    go: watch.go:735:27 -/
+    go: watch.go:721:27 -/
 noncomputable def watchGRPCStream.dispatchEvent.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "pbresp"
@@ -10715,7 +10654,7 @@ noncomputable def watchGRPCStream.dispatchEvent.impl [GooseExts] [GoGlobalContex
 
 /-- broadcastResponse send a watch response to all watch substreams.
 
-    go: watch.go:756:27 -/
+    go: watch.go:742:27 -/
 noncomputable def watchGRPCStream.broadcastResponse.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "wr"
@@ -10753,7 +10692,7 @@ noncomputable def watchGRPCStream.broadcastResponse.impl [GooseExts] [GoGlobalCo
 
 /-- unicastResponse sends a watch response to a specific watch substream.
 
-    go: watch.go:767:27 -/
+    go: watch.go:753:27 -/
 noncomputable def watchGRPCStream.unicastResponse.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "wr"
@@ -10809,7 +10748,7 @@ noncomputable def watchGRPCStream.unicastResponse.impl [GooseExts] [GoGlobalCont
 
 /-- serveWatchClient forwards messages from the grpc stream to run()
 
-    go: watch.go:781:27 -/
+    go: watch.go:767:27 -/
 noncomputable def watchGRPCStream.serveWatchClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "wc"
@@ -10860,7 +10799,7 @@ noncomputable def watchGRPCStream.serveWatchClient.impl [GooseExts] [GoGlobalCon
 
 /-- serveSubstream forwards watch responses from run() to the subscriber
 
-    go: watch.go:800:27 -/
+    go: watch.go:786:27 -/
 noncomputable def watchGRPCStream.serveSubstream.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "ws"
@@ -11090,7 +11029,7 @@ noncomputable def watchGRPCStream.serveSubstream.impl [GooseExts] [GoGlobalConte
   (Val #())))))))))
   (Val #())))))
 
-/-- go: watch.go:908:27 -/
+/-- go: watch.go:894:27 -/
 noncomputable def watchGRPCStream.startBufWait.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "ws"
@@ -11108,7 +11047,7 @@ noncomputable def watchGRPCStream.startBufWait.impl [GooseExts] [GoGlobalContext
   (Val #())))))))
   (Val #()))))
 
-/-- go: watch.go:915:27 -/
+/-- go: watch.go:901:27 -/
 noncomputable def watchGRPCStream.recordBufWait.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "ws"
@@ -11130,7 +11069,7 @@ noncomputable def watchGRPCStream.recordBufWait.impl [GooseExts] [GoGlobalContex
   (Val #())))))))
   (Val #()))))
 
-/-- go: watch.go:923:26 -/
+/-- go: watch.go:909:26 -/
 noncomputable def watcherStream.resetBufWait.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ws"
   (Lam BAnon
@@ -11141,7 +11080,7 @@ noncomputable def watcherStream.resetBufWait.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (App (Val (GoInstruction (StructFieldRef watcherStream.ty go!"bufWaitStartTime"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType watcherStream.ty)))) (Var "ws"))) (Var "$r0")))))))
   (Val #()))))
 
-/-- go: watch.go:927:27 -/
+/-- go: watch.go:913:27 -/
 noncomputable def watchGRPCStream.newWatcherStreamBufLogger.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "ws"
@@ -11196,7 +11135,7 @@ noncomputable def watchGRPCStream.newWatcherStreamBufLogger.impl [GooseExts] [Go
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType blockLogger.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType blockLogger.ty)))) (Var "$res0")))))))
 
-/-- go: watch.go:942:27 -/
+/-- go: watch.go:928:27 -/
 noncomputable def watchGRPCStream.newWatchClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -11362,7 +11301,7 @@ noncomputable def watchGRPCStream.newWatchClient.impl [GooseExts] [GoGlobalConte
   (App (App (Val (GoInstruction (FuncResolve go.close [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Var "$a0")))))))
   (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.api.v3.etcdserverpb.Watch_WatchClient.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: watch.go:988:27 -/
+/-- go: watch.go:974:27 -/
 noncomputable def watchGRPCStream.waitCancelSubstreams.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "stopc"
@@ -11490,7 +11429,7 @@ noncomputable def watchGRPCStream.waitCancelSubstreams.impl [GooseExts] [GoGloba
 
 /-- joinSubstreams waits for all substream goroutines to complete.
 
-    go: watch.go:1027:27 -/
+    go: watch.go:1013:27 -/
 noncomputable def watchGRPCStream.joinSubstreams.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -11528,7 +11467,7 @@ noncomputable def watchGRPCStream.joinSubstreams.impl [GooseExts] [GoGlobalConte
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType watcherStream.ty)))) (Pair (Var "ws") (Var "$value")))))))))))))
   (Val #()))))
 
-/-- go: watch.go:1040:27 -/
+/-- go: watch.go:1026:27 -/
 noncomputable def watchGRPCStream.backoffIfUnavailable.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "backoff"
@@ -11573,7 +11512,7 @@ noncomputable def watchGRPCStream.backoffIfUnavailable.impl [GooseExts] [GoGloba
     manually retry in case "ws==nil && err==nil"
     TODO: remove FailFast=false
 
-    go: watch.go:1058:27 -/
+    go: watch.go:1044:27 -/
 noncomputable def watchGRPCStream.openWatchClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -11675,7 +11614,7 @@ noncomputable def watchGRPCStream.openWatchClient.impl [GooseExts] [GoGlobalCont
 
 /-- toPB converts an internal watch request structure to its protobuf WatchRequest structure.
 
-    go: watch.go:1081:25 -/
+    go: watch.go:1067:25 -/
 noncomputable def watchRequest.toPB.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "wr"
   (Lam BAnon
@@ -11711,7 +11650,7 @@ noncomputable def watchRequest.toPB.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- toPB converts an internal progress request structure to its protobuf WatchRequest structure.
 
-    go: watch.go:1096:28 -/
+    go: watch.go:1082:28 -/
 noncomputable def progressRequest.toPB.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pr"
   (Lam BAnon
@@ -11747,8 +11686,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.client.v3)) (Lam BAnon
   (App (Val exceptionDo)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -11837,22 +11774,12 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$v3" (Val #true)
   (App (Val (GoInstruction (CompositeLiteral options.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"retryPolicy")) (ElementExpression retryPolicy.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"max")) (ElementExpression go.uint (Var "$v1"))), (KeyedElement (some (KeyField go!"backoffFunc")) (ElementExpression backoffFunc.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"retryAuth")) (ElementExpression go.bool (Var "$v3")))])))))))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve go.make1 [(go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))]))) (Val #())) (Val #()))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (Val #(W64 0))
-  (Let "$a1" (Val #(W64 0))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.time.Unix []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 100)) (Val #(W64 1000000))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (App (Val (GoInstruction (FuncResolve init.«0» []))) (Val #())) (Val #())))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr maxBackoff))) (Val #())) (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Time.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr zeroTime))) (Val #())) (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (Pair (App (Val (GoInstruction (GlobalVarAddr valCtxCh))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType options.ty)))) (Pair (App (Val (GoInstruction (GlobalVarAddr defaultOptions))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -11967,10 +11894,6 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc defaultCallOpts (go.GoType.SliceType _root_.Perennial.google_golang_org.grpc.CallOption.ty))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc defaultOptions (go.GoType.PointerType options.ty))) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (go.GlobalAlloc valCtxCh (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType [])))) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (go.GlobalAlloc zeroTime _root_.Perennial.time.Time.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc maxBackoff _root_.Perennial.time.Duration.ty)) (Val #()))))))))
 
@@ -13533,26 +13456,6 @@ noncomputable instance equals_unfold_watcherStream [GooseExts] [GoGlobalContext]
 
 @[reducible] noncomputable def watcherStream.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.StructType watcherStream.fields)
-
-structure valCtx [GooseExts] where
-  mk ::
-  Context' : _root_.Perennial.context.Context
-
-noncomputable instance valCtx.zero_val [GooseExts] : ZeroVal valCtx :=
-  ⟨valCtx.mk zeroValDef⟩
-
-@[reducible] noncomputable def valCtx.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.EmbeddedField go!"Context" _root_.Perennial.context.Context.ty)]
-
-@[irreducible] noncomputable def valCtx.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  valCtx.fieldsUnsealed
-
-noncomputable instance equals_unfold_valCtx [GooseExts] [GoGlobalContext] :
-    EqualsUnfold valCtx.fields valCtx.fieldsUnsealed :=
-  ⟨by unfold valCtx.fields; rfl⟩
-
-@[reducible] noncomputable def valCtx.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.StructType valCtx.fields)
 
 end go_etcd_io.etcd.client.v3
 

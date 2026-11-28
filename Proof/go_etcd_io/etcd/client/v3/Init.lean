@@ -8,9 +8,7 @@ Its fact (`clientv3Init`, `cache/v3/Base.lean`): `noPrefixEnd` (`op.go`, transla
 `[]byte{0}`) and `defaultOptions` (`retry_interceptor.go`, translated since 2026-11-22: `&options{...}`
 whose backoff function, `backoffLinearWithJitter`'s, returns; until then the trust-boundary axiom
 `defaultOptions_init`), and its translated
-`valCtxCh`, `zeroTime` (`time.Unix(0, 0)`, `time.Unix.wp_proof`: proved over Perennial's translation since
-2026-11-20, until then a trust-boundary axiom) and
-`maxBackoff`, and `LeaseResponseChSize` (`lease.go`, translated: `16`; until 2026-11-19 the
+`maxBackoff` (`valCtxCh` and `zeroTime`, `time.Unix(0, 0)`, until etcd-io/etcd#22982 removed them), and `LeaseResponseChSize` (`lease.go`, translated: `16`; until 2026-11-19 the
 trust-boundary axiom `LeaseResponseChSize_init`), and the translated constants
 `defaultUnaryMaxRetries`, `defaultStreamMaxRetries` and `defaultBackoffWaitBetween`
 (`options.go`). (prove-smallinits, 2026-11-20) Its other variables' initializers are translated

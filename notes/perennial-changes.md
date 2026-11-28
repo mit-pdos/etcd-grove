@@ -17,6 +17,33 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Context model: `WithoutCancel`'s `withoutCancelCtx` (2026-11-28, pr-nocrash/etcd-22982)
+
+- **Limitation.** Perennial's context model has no `withoutCancelCtx` (go1.27.3 `WithoutCancel`'s
+  context): `ctxChain` (`Proof/context/CtxValue.lean`) has no link for it (it is in
+  `valueSpecialTypes`, so no root either), so `ctxValue`/`metadata.outMD` cannot be stated of a context
+  over one; and `WithCancel` (`isParentCtx`, `cancelCtx.propagateCancel.spec`, `removeChild`) takes a
+  parent that is `Background()`, `TODO()` or an `isContext`, none of which a `withoutCancelCtx` is (its
+  `Done()` is `nil`, so `isContext`'s `"#HDone"` fails).
+- **Who needs it.** etcd-io/etcd#22982 (`client/v3: use WithoutCancel for watch stream context`):
+  `newWatcherGRPCStream` runs `context.WithCancel(context.WithoutCancel(inctx))` in place of
+  `WithCancel(&valCtx{inctx})`.
+- **Done (branch, not landed).** Perennial branch `pr-nocrash-22982-withoutcancel` (`260d5ce1e`, on the pin
+  `9065982fa`, in the package checkout `/shared/etcd-grove-pkgs/zp3-pr22982/perennial` only): the link
+  `CtxLink.without` (`ctxChain`: `⌜notIntPtrKey k⌝ ∗ ∃ p, ⌜x = withoutCancelCtx{p}⌝ ∗ ctxChain k R p l`),
+  its cases in `wp_value_chain` (`value`'s `case withoutCancelCtx`), `ctxChain_Value`
+  (`withoutCancelCtx.Value` calls `value(c, key)`), `ctxChain_mono` and the persistence instance, and the
+  laws `ctxValue_withoutCancel`, `ctxValueFrom_withoutCancel`. With it, the local axiom's post
+  (`metadata.outMD ctx' md`, a chain `cancel c`, `without`, then `inctx`'s) is true of Go.
+- **Workaround here.** The trust-boundary axiom `context.WithCancelWithoutCancel.wp_proof`
+  (`Proof/context/WithCancelWithoutCancel.lean`, replacing `context.WithCancelValCtx.wp_proof`);
+  `context.WithoutCancel` itself is proved over Perennial's translation (`Proof/context/WithoutCancel.lean`).
+- **Proposed.** Land the branch by Perennial's workflow, then add `withoutCancelCtx{p}` to `isParentCtx`
+  (its `Done()` is `nil`: `propagateCancel` returns at once, `parentCancelCtx` and so `removeChild` return
+  `false`), which proves `WithCancel(WithoutCancel(p))` from `wp_WithCancel_gen_of` and retires the axiom.
+  Adding the disjunct changes every construction of `isParentCtx` (about 15 sites in Perennial and here).
+- **Status.** Open (the branch is unreviewed; the pin of branch `pr-nocrash/etcd-22982` names it).
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`

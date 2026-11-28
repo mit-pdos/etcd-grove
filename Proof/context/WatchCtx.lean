@@ -7,7 +7,9 @@ The client's watch reads two things of its caller's context (W0's survey):
   `sendCloseSubstream`;
 - its `Err()`: while it may not be done (`waitCancelSubstreams`, `closeSubstream`), and once it is
   (`closeSubstream`, after `waitCancelSubstreams` saw `Done()` closed: the error is not `nil`).
-Its gRPC stream runs under a context of its own, `WithCancel(&valCtx{ctx})` (an `isContext`). So the
+Its gRPC stream runs under a context of its own, `WithCancel(&valCtx{ctx})` (an `isContext`;
+`WithCancel(WithoutCancel(ctx))` since etcd-io/etcd#22982, which reads only `ctx`'s `Value` at keys
+other than `&cancelCtxKey`, so `"#HCC"` below is no longer needed for it). So the
 watch's premise on the caller's context is `isContext`'s `Done()` triple (`"#HDone"`: a channel with
 `isContextDone`) and its `Err()` triples (`"#HErr"`, Go's contract of `Err()`), without its `Value()`
 or its `*cancelCtx` parent. Every `isContext` gives both (`watchCtx_of_isContext`). So does a context
