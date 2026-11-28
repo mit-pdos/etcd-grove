@@ -8,6 +8,8 @@
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.Vacant
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.disk.Crash
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.disk.SnapCrash
 
 @[expose] public section
 
@@ -179,6 +181,9 @@ variable [disk_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumption
 
 /-! ## The phases' window families, refuted or taken -/
 
+instance armedP_persistent (rg : RG) : Persistent (armedP (GF := GF) rg) := by
+  unfold armedP; infer_instance
+
 theorem rgWin_refute (K : HK GF) (j n : Nat) (rg : RG) (op : DiskOp) :
     winOf (rgWl K j n rg) (rgWs K j n rg) op ∗ dghostVar rg.γb (DFrac.own 1) (1 : Nat) ⊢ False := by
   cases op <;> unfold winOf rgWl rgWs armedP bootLend <;> iintro ⟨(⟨Ha, -⟩ | Hl), Hb⟩
@@ -206,6 +211,175 @@ theorem rgWs_armed (K : HK GF) (j n : Nat) (rg : RG) (op : StableOp) :
   iintro ⟨(⟨-, H⟩ | Hl), Ha⟩
   · iexact H
   · ihave %h := dghostVar_agree _ _ _ _ _ $$ Hl Ha; exact absurd h (by decide)
+
+/-! ## The stores' crashes, at the generation's names -/
+
+/-- **`dir/raft`'s crash, with the views, the bootstrap done** (`γb` at `1`: the windows refuted; `Wf` held). -/
+theorem rg_disk_b1 (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+    (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"raft" ∉ bs) (hb' : go!".durable-raft" ∉ bs) (A : LogAbs) (S : StableAbs) :
+    rgDisk K j n rg g ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
+      DurFs.durInv (L := hG.goose_localGS) rg.dr (fRaft rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.dr ∗
+      Fs.osSharedInv (L := hG.goose_localGS) rg.R ∗ diskOwnL g A ∗ diskOwnS g S ∗
+      Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) Dl false V' ∗
+      dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ⊢ |={⊤}=>
+      (∃ (v : Option GoString) (D' : List Fs.Ino), ⌜takenAt rg.J (go!"raft" :: go!".durable-raft" :: bs) (D' ++ Dl) V'⌝ ∗
+        DurFs.durFound (L := nextL L') (fRaft rg.J) V'.now v ∗ DurFs.durFoundTmp (L := nextL L') (fRaft rg.J) V'.now ∗
+        Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) (D' ++ Dl) false V' ∗ ⌜imgHolds v ⟨A, S⟩⌝) ∗
+      dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF := by
+  unfold rgDisk
+  iintro ⟨⟨%hg, #Hdi, Htk⟩, #Hcr, Hlc, #Hdur, Hdc, #Hsh, HA, HS, Hrest, Hb, HF⟩
+  obtain ⟨hgd, hgf, hgR⟩ := hg
+  rcases g with ⟨γd, f, R, γl, γs, γw, γk⟩
+  simp only at hgd hgf hgR
+  subst hgd hgf hgR
+  imod diskCrash (fun _ _ => True) (nextL L') ⟨rg.dr, fRaft rg.J, rg.R, γl, γs, γw, γk⟩ _ _ _ Dl false V' A S
+    (hD_of (fRaft rg.J) rg.J bs Dl V' rfl hwf ht hb hb') $$ Hdi Hcr Htk Hlc Hdur Hdc Hsh HA HS Hrest
+    with ⟨%v, %D', %hD', Hf, Ht, Hrest, Hw⟩
+  icases Hw with (%hi | ⟨%op, Hw, -⟩ | HF')
+  · imodintro; iframe Hb HF; iexists v, D'; iframe Hf Ht Hrest
+    ipureintro; exact ⟨takenAt_add (fRaft rg.J) rg.J bs Dl D' V' rfl ht hD', hi⟩
+  · iexfalso; iapply rgWin_refute K j n rg op; iframe Hw Hb
+  · iexfalso; iapply token_exclusive $$ HF HF'
+
+/-- **`dir/raft`'s crash, without the views** (the first start before the bootstrap: the contents do not matter). -/
+theorem rg_disk_nv (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+    (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"raft" ∉ bs) (hb' : go!".durable-raft" ∉ bs) :
+    rgDisk K j n rg g ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
+      DurFs.durInv (L := hG.goose_localGS) rg.dr (fRaft rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.dr ∗
+      Fs.osSharedInv (L := hG.goose_localGS) rg.R ∗ Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) Dl false V' ⊢ |={⊤}=> ∃ (v : Option GoString) (D' : List Fs.Ino), ⌜takenAt rg.J (go!"raft" :: go!".durable-raft" :: bs) (D' ++ Dl) V'⌝ ∗
+        DurFs.durFound (L := nextL L') (fRaft rg.J) V'.now v ∗ DurFs.durFoundTmp (L := nextL L') (fRaft rg.J) V'.now ∗
+        Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) (D' ++ Dl) false V' := by
+  unfold rgDisk
+  iintro ⟨⟨%hg, #Hdi, Htk⟩, #Hcr, Hlc, #Hdur, Hdc, #Hsh, Hrest⟩
+  obtain ⟨hgd, hgf, hgR⟩ := hg
+  rcases g with ⟨γd, f, R, γl, γs, γw, γk⟩
+  simp only at hgd hgf hgR
+  subst hgd hgf hgR
+  imod diskCrash_nv (fun _ _ => True) (nextL L') ⟨rg.dr, fRaft rg.J, rg.R, γl, γs, γw, γk⟩ _ _ _ Dl false V'
+    (hD_of (fRaft rg.J) rg.J bs Dl V' rfl hwf ht hb hb') $$ Hdi Hcr Htk Hlc Hdur Hdc Hsh Hrest
+    with ⟨%v, %D', %hD', Hf, Ht, Hrest⟩
+  imodintro; iexists v, D'; iframe Hf Ht Hrest
+  ipureintro; exact takenAt_add (fRaft rg.J) rg.J bs Dl D' V' rfl ht hD'
+
+/-- **`dir/raft`'s crash, armed** (raft's windows; `Wf` held). -/
+theorem rg_disk_armed (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+    (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"raft" ∉ bs) (hb' : go!".durable-raft" ∉ bs) (A : LogAbs) (S : StableAbs) :
+    rgDisk K j n rg g ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
+      DurFs.durInv (L := hG.goose_localGS) rg.dr (fRaft rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.dr ∗
+      Fs.osSharedInv (L := hG.goose_localGS) rg.R ∗ diskOwnL g A ∗ diskOwnS g S ∗
+      Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) Dl false V' ∗
+      armedP rg ∗ token rg.γF ⊢ |={⊤}=>
+      (∃ (v : Option GoString) (D' : List Fs.Ino), ⌜takenAt rg.J (go!"raft" :: go!".durable-raft" :: bs) (D' ++ Dl) V'⌝ ∗
+        DurFs.durFound (L := nextL L') (fRaft rg.J) V'.now v ∗ DurFs.durFoundTmp (L := nextL L') (fRaft rg.J) V'.now ∗
+        Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) (D' ++ Dl) false V' ∗ (⌜imgHolds v ⟨A, S⟩⌝ ∨
+        ∃ op : DiskOp, winOf (logWin (K.γs n) (rcW K n rg.dn) (sidJ j)) (stWin (K.γs n) (rcW K n rg.dn) (sidJ j)) op ∗
+          ⌜imgHolds v (op.apply ⟨A, S⟩)⌝)) ∗ token rg.γF := by
+  unfold rgDisk
+  iintro ⟨⟨%hg, #Hdi, Htk⟩, #Hcr, Hlc, #Hdur, Hdc, #Hsh, HA, HS, Hrest, #Hb, HF⟩
+  obtain ⟨hgd, hgf, hgR⟩ := hg
+  rcases g with ⟨γd, f, R, γl, γs, γw, γk⟩
+  simp only at hgd hgf hgR
+  subst hgd hgf hgR
+  imod diskCrash (fun _ _ => True) (nextL L') ⟨rg.dr, fRaft rg.J, rg.R, γl, γs, γw, γk⟩ _ _ _ Dl false V' A S
+    (hD_of (fRaft rg.J) rg.J bs Dl V' rfl hwf ht hb hb') $$ Hdi Hcr Htk Hlc Hdur Hdc Hsh HA HS Hrest
+    with ⟨%v, %D', %hD', Hf, Ht, Hrest, Hw⟩
+  icases Hw with (%hi | ⟨%op, Hw, %hi⟩ | HF')
+  · imodintro; iframe HF; iexists v, D'; iframe Hf Ht Hrest
+    isplitl []
+    · ipureintro; exact takenAt_add (fRaft rg.J) rg.J bs Dl D' V' rfl ht hD'
+    ileft; ipureintro; exact hi
+  · imodintro; iframe HF; iexists v, D'; iframe Hf Ht Hrest
+    isplitl []
+    · ipureintro; exact takenAt_add (fRaft rg.J) rg.J bs Dl D' V' rfl ht hD'
+    iright; iexists op
+    isplitl [Hw]
+    · cases op
+      · unfold winOf; iapply rgWl_armed K j n rg; iframe Hw Hb
+      · unfold winOf; iapply rgWs_armed K j n rg; iframe Hw Hb
+    · ipureintro; exact hi
+  · iexfalso; iapply token_exclusive $$ HF HF'
+
+/-- **`dir/snap`'s crash, with the view, the bootstrap done** (the close window refuted; `Wf` held). -/
+theorem rg_snaps_b1 (K : HK GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+    (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"snap" ∉ bs) (hb' : go!".durable-snap" ∉ bs) (lat : SnapLatest) :
+    rgSnaps K j n rg gs ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
+      DurFs.durInv (L := hG.goose_localGS) rg.ds (fSnap rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.ds ∗
+      Fs.osSharedInv (L := hG.goose_localGS) rg.R ∗ snapsOwn gs lat ∗
+      Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) Dl false V' ∗
+      dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γFs ⊢ |={⊤}=>
+      (∃ (v : Option GoString) (D' : List Fs.Ino), ⌜takenAt rg.J (go!"snap" :: go!".durable-snap" :: bs) (D' ++ Dl) V'⌝ ∗
+        DurFs.durFound (L := nextL L') (fSnap rg.J) V'.now v ∗ DurFs.durFoundTmp (L := nextL L') (fSnap rg.J) V'.now ∗
+        Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) (D' ++ Dl) false V' ∗ ∃ svs : List github_com.hashicorp.raft.Server, ⌜snapHolds v lat svs⌝ ∗ latSrvs lat svs) ∗
+      dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γFs := by
+  unfold rgSnaps
+  iintro ⟨⟨%hg, #Hdi, Htk⟩, #Hcr, Hlc, #Hdur, Hdc, #Hsh, HA, Hrest, Hb, HF⟩
+  obtain ⟨hgd, hgf, hgR⟩ := hg
+  rcases gs with ⟨γd, f, R, γl, γw, γk⟩
+  simp only at hgd hgf hgR
+  subst hgd hgf hgR
+  imod snapsCrash (fun _ _ => True) (nextL L') ⟨rg.ds, fSnap rg.J, rg.R, γl, γw, γk⟩ _ _ Dl false V' lat
+    (hD_of (fSnap rg.J) rg.J bs Dl V' rfl hwf ht hb hb') $$ Hdi Hcr Htk Hlc Hdur Hdc Hsh HA Hrest
+    with ⟨%v, %D', %hD', Hf, Ht, Hrest, Hw⟩
+  icases Hw with (⟨%svs, %hs, #Hl⟩ | ⟨%m, %b, Hq, -⟩ | HF')
+  · imodintro; iframe Hb HF; iexists v, D'; iframe Hf Ht Hrest
+    isplitl []
+    · ipureintro; exact takenAt_add (fSnap rg.J) rg.J bs Dl D' V' rfl ht hD'
+    iexists svs; iframe Hl; ipureintro; exact hs
+  · iexfalso; iapply rgQc_refute K j n rg m b; iframe Hq Hb
+  · iexfalso; iapply token_exclusive $$ HF HF'
+
+/-- **`dir/snap`'s crash, without the view.** -/
+theorem rg_snaps_nv (K : HK GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+    (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"snap" ∉ bs) (hb' : go!".durable-snap" ∉ bs) :
+    rgSnaps K j n rg gs ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
+      DurFs.durInv (L := hG.goose_localGS) rg.ds (fSnap rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.ds ∗
+      Fs.osSharedInv (L := hG.goose_localGS) rg.R ∗ Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) Dl false V' ⊢ |={⊤}=> ∃ (v : Option GoString) (D' : List Fs.Ino), ⌜takenAt rg.J (go!"snap" :: go!".durable-snap" :: bs) (D' ++ Dl) V'⌝ ∗
+        DurFs.durFound (L := nextL L') (fSnap rg.J) V'.now v ∗ DurFs.durFoundTmp (L := nextL L') (fSnap rg.J) V'.now ∗
+        Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) (D' ++ Dl) false V' := by
+  unfold rgSnaps
+  iintro ⟨⟨%hg, #Hdi, Htk⟩, #Hcr, Hlc, #Hdur, Hdc, #Hsh, Hrest⟩
+  obtain ⟨hgd, hgf, hgR⟩ := hg
+  rcases gs with ⟨γd, f, R, γl, γw, γk⟩
+  simp only at hgd hgf hgR
+  subst hgd hgf hgR
+  imod snapsCrash_nv (fun _ _ => True) (nextL L') ⟨rg.ds, fSnap rg.J, rg.R, γl, γw, γk⟩ _ _ Dl false V'
+    (hD_of (fSnap rg.J) rg.J bs Dl V' rfl hwf ht hb hb') $$ Hdi Hcr Htk Hlc Hdur Hdc Hsh Hrest
+    with ⟨%v, %D', %hD', Hf, Ht, Hrest⟩
+  imodintro; iexists v, D'; iframe Hf Ht Hrest
+  ipureintro; exact takenAt_add (fSnap rg.J) rg.J bs Dl D' V' rfl ht hD'
+
+/-- **`dir/snap`'s crash, armed** (raft's close obligation; `Wf` held). -/
+theorem rg_snaps_armed (K : HK GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino) (bs : List GoString)
+    (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J bs Dl V') (hb : go!"snap" ∉ bs) (hb' : go!".durable-snap" ∉ bs) (lat : SnapLatest) :
+    rgSnaps K j n rg gs ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 1 ∗
+      DurFs.durInv (L := hG.goose_localGS) rg.ds (fSnap rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.ds ∗
+      Fs.osSharedInv (L := hG.goose_localGS) rg.R ∗ snapsOwn gs lat ∗
+      Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) Dl false V' ∗ token rg.γFs ⊢ |={⊤}=>
+      (∃ (v : Option GoString) (D' : List Fs.Ino), ⌜takenAt rg.J (go!"snap" :: go!".durable-snap" :: bs) (D' ++ Dl) V'⌝ ∗
+        DurFs.durFound (L := nextL L') (fSnap rg.J) V'.now v ∗ DurFs.durFoundTmp (L := nextL L') (fSnap rg.J) V'.now ∗
+        Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) (D' ++ Dl) false V' ∗ ((∃ svs : List github_com.hashicorp.raft.Server, ⌜snapHolds v lat svs⌝ ∗ latSrvs lat svs) ∨
+        ∃ (m : SnapshotMeta) (b : List w8), rgQc K j n rg m b ∗ ⌜b.length < 2 ^ 63⌝ ∗
+          ∃ svs : List github_com.hashicorp.raft.Server, ⌜snapHolds v (newerSnap lat m b) svs⌝ ∗
+            latSrvs (newerSnap lat m b) svs)) ∗ token rg.γFs := by
+  unfold rgSnaps
+  iintro ⟨⟨%hg, #Hdi, Htk⟩, #Hcr, Hlc, #Hdur, Hdc, #Hsh, HA, Hrest, HF⟩
+  obtain ⟨hgd, hgf, hgR⟩ := hg
+  rcases gs with ⟨γd, f, R, γl, γw, γk⟩
+  simp only at hgd hgf hgR
+  subst hgd hgf hgR
+  imod snapsCrash (fun _ _ => True) (nextL L') ⟨rg.ds, fSnap rg.J, rg.R, γl, γw, γk⟩ _ _ Dl false V' lat
+    (hD_of (fSnap rg.J) rg.J bs Dl V' rfl hwf ht hb hb') $$ Hdi Hcr Htk Hlc Hdur Hdc Hsh HA Hrest
+    with ⟨%v, %D', %hD', Hf, Ht, Hrest, Hw⟩
+  icases Hw with (Hw | Hw | HF')
+  · imodintro; iframe HF; iexists v, D'; iframe Hf Ht Hrest
+    isplitl []
+    · ipureintro; exact takenAt_add (fSnap rg.J) rg.J bs Dl D' V' rfl ht hD'
+    ileft; iexact Hw
+  · imodintro; iframe HF; iexists v, D'; iframe Hf Ht Hrest
+    isplitl []
+    · ipureintro; exact takenAt_add (fSnap rg.J) rg.J bs Dl D' V' rfl ht hD'
+    iright; iexact Hw
+  · iexfalso; iapply token_exclusive $$ HF HF'
 
 end crash'
 
