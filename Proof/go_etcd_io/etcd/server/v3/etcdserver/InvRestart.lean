@@ -137,24 +137,26 @@ def srvFilesCH (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D 
 (`srvFiles` with the WAL's files `walFilesC`: without the WAL's synced mark at its whole history,
 which a crash keeps at the old mark (`walCrash`'s `m`); nothing on the restart path reads the mark).
 (P8, 2026-11-25: the graceful image `srvDiskImageAt` and `bootstrap`'s restart contract take these,
-so that a crash image is a graceful one; a stopped member's `srvFiles` are an instance,
-`srvFiles_srvFilesC`.) (Row 3: at some history,
+so that a crash image is a graceful one; a stopped member's files are an instance, from `Close`'s
+`walFilesAt` with the index bound, `walFilesAt_walFilesC`; item 2, 2026-11-28: `srvFiles_srvFilesC` is gone,
+`walFiles` not naming its history.) (Row 3: at some history,
 `srvFilesCH`.) -/
 def srvFilesC (dd : GoString) (id : w64) (σ : StorContents) (D : backend.Data) : IProp GF :=
   iprop(∃ Hs : WalHist, srvFilesCH dd id σ Hs D)
 
-/-- **A stopped member's files are files a crash may leave.** -/
-theorem srvFiles_srvFilesC (dd : GoString) (id : w64) (σ : StorContents) (D : backend.Data) :
-    srvFiles (GF := GF) dd id σ D ⊢ srvFilesC dd id σ D := by
-  unfold srvFiles srvFilesC srvFilesCH
+/-- (Item 2, 2026-11-28) **The files' history's indices are within raft's room** (`walFilesC`'s). -/
+theorem srvFilesCH_idxLe (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) :
+    srvFilesCH (GF := GF) dd id σ Hs D ⊢ srvFilesCH dd id σ Hs D ∗ ⌜walIdxLe (2 ^ 61 - 1) Hs⌝ := by
+  unfold srvFilesCH
   iintro ⟨⟨%a, %cid, %ha, Hw⟩, Hb⟩
-  icases walFiles_walFilesC _ _ _ _ _ $$ Hw with ⟨%Hs, Hw⟩
-  iexists Hs
-  iframe Hb
-  iexists a, cid
-  isplitr
-  · ipureintro; exact ha
-  iexact Hw
+  icases walFilesC_idxLe _ _ _ _ _ _ $$ Hw with ⟨Hw, %hidx⟩
+  isplitl [Hw Hb]
+  · iframe Hb
+    iexists a, cid
+    isplitr
+    · ipureintro; exact ha
+    iexact Hw
+  · ipureintro; exact hidx
 
 /-- **The data directory of a crashed member's files is shorter than `2^60` bytes**
 (`srvFiles_dataDir_len`'s). -/

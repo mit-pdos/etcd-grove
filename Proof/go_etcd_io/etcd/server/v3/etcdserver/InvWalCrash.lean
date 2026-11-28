@@ -495,13 +495,16 @@ abbrev rnDurK_ownSnap.law : Prop :=
 
 /-- **The stop takes the records and raft's state out** (`rnDur_take` with raft's state: the stop's
 image holds it), the loop idle at the view `(v, none)`, with `notCrashed` and a later credit (raft's
-state is under the invariant's later). -/
+state is under the invariant's later). (Item 2, 2026-11-28) The records with their history named and its
+indices within raft's room (`HistReadOk`'s), for `Close`'s files at that history (`walFilesAt`). -/
 abbrev rnDurK_take.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (v : WalView),
     v.pend = none →
     ⊢ rnDurInvK γn id νk h -∗ notCrashed -∗ £ 1 -∗ token νk.ν.stop -∗ token νk.ν.app -∗
       rnWalViewK νk (v, none) ={⊤}=∗
-      notCrashed ∗ rnTakenK νk ∗ raftState γn.cl id v.S ∗ ∃ σ : StorContents, walRecs h σ true ∗
+      notCrashed ∗ rnTakenK νk ∗ raftState γn.cl id v.S ∗ ∃ (σ : StorContents) (Hs : WalHist),
+        walHistH h Hs true ∗
+        ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ walIdxLe (2 ^ 61 - 1) Hs⌝ ∗
         ⌜StorageHolds v.S σ ∧ σ.b ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧ σ.hs = v.hs ∧
           DurAgrees v.S v.l⌝ ∗ walSnapCert γn.cl σ
 

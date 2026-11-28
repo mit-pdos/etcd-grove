@@ -66,7 +66,7 @@ theorem raftNode.onStop.wp_proof :
   unfold ncfupd
   iintro Hnc
   imod rnDurK_take_law_holds γ.node γ.id γ.walK γ.wal.h _ rfl $$ Hdur Hnc Hlc1 Hwst Hwap Hwvo
-    with ⟨Hnc, -, HrS, %σ, Hrecs, %Hσ, #Hσc⟩
+    with ⟨Hnc, -, HrS, %σ, %Hs, Hrecs, %Hfh, %Hσ, #Hσc⟩
   imodintro
   iframe Hnc
   rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Stop")]
@@ -76,10 +76,10 @@ theorem raftNode.onStop.wp_proof :
   wp_apply HStop $$ [$Hrun] as ⟨-, Hvac⟩
   wp_apply HtkStop
   wp_apply HTrStop $$ [$HST]
-  ihave #HClose := walClose_spec stm γ.wal.h γ.ss si Hsieq σ γ.id cid true $$ Hsti
+  ihave #HClose := walClose_spec stm γ.wal.h γ.ss si Hsieq σ γ.id cid Hs true $$ Hsti
   subst Hsieq
   wp_apply HClose $$ [$Hwo $Hrecs $Hmeta $Hpurge] as %cerr ⟨%hcerr, Hfiles⟩
-  · ipureintro; omega
+  · ipureintro; refine ⟨Hfh.1, Hfh.2.1, ?_⟩; omega
   subst hcerr
   (try wp_auto)
   -- (R2b-3b) the stop's escrow, with the image: the id vacant, the durable state, the files
@@ -92,7 +92,7 @@ theorem raftNode.onStop.wp_proof :
     iexists S, σ, sent, L
     iframe HrS Hprod Hidx Hσc
     isplitl [Hfiles]
-    · iunfold rnWalClosedW; iexists cid; iframe Hfiles
+    · iunfold rnWalClosedW; iexists cid, Hs; iframe Hfiles; ipureintro; exact Hfh.2.2
     obtain ⟨Hh, Hb, Hc, Hhs, Hag⟩ := Hσ
     isplitr
     · ipureintro

@@ -140,10 +140,11 @@ snapshotter to the storage, `isWalStorage_ss_agree`, as `rnStorageOf` did until 
       {{ (err : GoInterface), RET #err; storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗ Q ∗
           ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }}) ∗
-    □ (∀ (sized : Bool) (σ : StorContents) (id cid : w64),
-      {{ storage.walOpen h 1 ∗ walRecs h σ sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜σ.b ≤ σ.commit⌝ }}
+    □ (∀ (sized : Bool) (σ : StorContents) (id cid : w64) (Hs : WalHist),
+      {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
+          ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ σ.b ≤ σ.commit⌝ }}
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFiles h.toWalA id cid σ sized }}))
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }}))
 
 instance isWalStorage_persistent (st : GoInterface) (h : WalH GF) (ss : Loc) :
     Persistent (isWalStorage (GF := GF) st h ss) := by
@@ -206,10 +207,11 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
       {{ (err : GoInterface), RET #err; storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗ Q ∗
           ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }})
-    (hClose : ∀ (sized : Bool) (σ : StorContents) (id cid : w64), R ⊢
-      {{ storage.walOpen h 1 ∗ walRecs h σ sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜σ.b ≤ σ.commit⌝ }}
+    (hClose : ∀ (sized : Bool) (σ : StorContents) (id cid : w64) (Hs : WalHist), R ⊢
+      {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
+          ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ σ.b ≤ σ.commit⌝ }}
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFiles h.toWalA id cid σ sized }}) :
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }}) :
     R ⊢ isWalStorage st h ss := by
   unfold isWalStorage
   iintro #HR
@@ -557,17 +559,19 @@ theorem walRelease_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInte
   iapply HR
   ipureintro; exact hm
 
-/-- **`Close`** (the contract's law): the WAL's files hold its records and metadata. -/
+/-- **`Close`** (the contract's law): the WAL's files hold its records and metadata, at the history closed
+(item 2, 2026-11-28: the history named, `walHistH`/`walFilesAt`). -/
 theorem walClose_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInterfaceOk)
-    (hst : st = GoInterface.ok si) (σ : StorContents) (id cid : w64) (sized : Bool := false) :
+    (hst : st = GoInterface.ok si) (σ : StorContents) (id cid : w64) (Hs : WalHist) (sized : Bool := false) :
     isWalStorage (GF := GF) st h ss ⊢
-      {{ storage.walOpen h 1 ∗ walRecs h σ sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜σ.b ≤ σ.commit⌝ }}
+      {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
+          ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ σ.b ≤ σ.commit⌝ }}
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFiles h.toWalA id cid σ sized }} := by
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }} := by
   unfold isWalStorage
   iintro ⟨-, %si', %Heq, -, -, -, -, #HC⟩
   rw [hst] at Heq; cases Heq
-  ispecialize HC $$ %sized %σ %id %cid
+  ispecialize HC $$ %sized %σ %id %cid %Hs
   iexact HC
 
 /-- **`serverstorage.NewStorage(lg, w, ss)`** (translated, wal-link L2): over the open WAL `h` at `w = h.w`

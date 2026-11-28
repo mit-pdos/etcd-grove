@@ -2400,9 +2400,12 @@ def rnStopN : Namespace := nroot.@"rnStop"
 /-- **The WAL `w`, closed, its files holding the records `σ`** (R2b-3b; until then an opaque draft):
 `Close`'s files (`walFiles`) in the WAL's directory, its metadata naming the member `γ.id`. What
 the stop image's `srvFiles` is made of (R2b-3c). (out_size C3, MAJ-2) Sized (`walFiles … true`): the
-records the durability invariant holds are (`walAsViewed`), and `Close` keeps the flag. -/
+records the durability invariant holds are (`walAsViewed`), and `Close` keeps the flag. (Item 2,
+2026-11-28) At the history closed (`walFilesAt`), its indices within raft's room (the durability
+invariant's `HistReadOk`, at `Close`): what the stop image's `walFilesC` takes. -/
 def rnWalClosedW (γ : RNNames GF) (σ : StorContents) : IProp GF :=
-  iprop(∃ cid : w64, walFiles γ.wal.h.toWalA γ.id cid σ true)
+  iprop(∃ (cid : w64) (Hs : WalHist), walFilesAt γ.wal.h.toWalA γ.id cid σ Hs true ∗
+    ⌜walIdxLe (2 ^ 61 - 1) Hs⌝)
 
 /-- **The wrapper `r`'s WAL, closed, its records `σ`** (`raftNode.stop.spec`'s): `rnWalClosedW` at
 the WAL of `r`'s storage. -/

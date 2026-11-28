@@ -275,6 +275,8 @@ theorem NewServer.wp_proofRG
   -- (row 3, 2026-11-28) the files' history, which the restart contract passes through
   iunfold srvFilesC at Hfiles
   icases Hfiles with ⟨%Hs, Hfiles⟩
+  -- (item 2, 2026-11-28) its indices within raft's room, for the restart's handover
+  icases srvFilesCH_idxLe _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hidx⟩
   rw [Hρo] at Himp
   ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A $$ []
   · rw [← Hρo]; iexact HA
@@ -377,7 +379,7 @@ theorem NewServer.wp_proofRG
     ipureintro; exact ⟨Hl'b, Hag⟩
   -- (P5, 2026-11-25: until then the durability allocated here, `wal.restartOk_start`) the restart's
   -- handover of the WAL, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
-  icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl S i _ Hl0len $$ [Hwal Hwsi Hl0] with
+  icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl S i _ Hl0len Hidx $$ [Hwal Hwsi Hl0] with
     ⟨%hw, %Hhw, Hwrec, %Hwvok, Hwsi, Hwalo, Hwmeta, Hwpurge, %HwDir⟩
   · iframe Hwal Hwsi Hl0
   iStructNamed Hbc

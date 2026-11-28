@@ -685,11 +685,11 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold rnWalClosedW at Hw
   icombine Hst' Hst2 gives %hsteq
   subst hsteq
-  icases Hw with ⟨%cidw, Hw⟩
+  icases Hw with ⟨%cidw, %Hsw, Hw, %Hidx⟩
   -- (2026-11-27, the restart axiom's review R2) the records' read facts I1-I4 (`walReadFacts`), which
   -- the restart's contract takes: I1, I4 of the files' read; I3 from raft's durable log at `S`
   -- (`raftState_logView`); I2 from the cluster's room (`raftState_lastFits`; `StopReadFacts.lean`)
-  icases walFiles_readShape _ _ _ σ true $$ Hw with ⟨Hw, %Hshape⟩
+  icases walFilesAt_readShape _ _ _ σ _ true $$ Hw with ⟨Hw, %Hshape⟩
   ihave Hrst : raftState C.γr.raft.raft.cl C.rn.id S $$ [Hrst]
   · rw [hγ]; iexact Hrst
   imod (letI : StorageModel GF := srvStor C.γr.raft.raft;
@@ -702,7 +702,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · rw [← hγ]; iexact Hrst
   -- (wal-link L3) the WAL's files at its directory, (P2) the data directory's dedicated one (`srvFiles`' form)
   -- (P8, 2026-11-25) as the image takes them (`srvFilesC`: the WAL's files without the synced mark)
-  icases walFiles_walFilesC _ _ _ _ _ $$ Hw with ⟨%Hsw, Hw⟩
+  ihave Hw := walFilesAt_walFilesC _ _ _ _ _ _ Hidx $$ Hw
   ihave Hw : iprop(∃ (a : WalA GF) (cid : w64), ⌜a.dir = srvWalDirOf dd⌝ ∗
       walFilesC a C.rn.id cid σ Hsw true) $$ [Hw]
   · iexists C.rn.wal.h.toWalA, cidw

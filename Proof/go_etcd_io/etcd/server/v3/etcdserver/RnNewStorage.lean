@@ -375,20 +375,22 @@ theorem walRelease_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (q : Qp)
 /-- **`Close`'s law** from the storage's `Close` (the records read, `walRecs_closeAU`; no error under
 `h.cov`): the WAL's files. -/
 theorem walClose_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized : Bool) (σ : StorContents)
-    (id cid : w64) :
+    (id cid : w64) (Hs : WalHist) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ storage.storageOver p h.w ss ⊢
-      {{ storage.walOpen h 1 ∗ walRecs h σ sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜σ.b ≤ σ.commit⌝ }}
+      {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
+          ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ σ.b ≤ σ.commit⌝ }}
         (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) go!"Close" #p))
           (Val #()))
-      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFiles h.toWalA id cid σ sized }} := by
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }} := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj; haveI := h.sat; haveI := h.satL
   obtain ⟨-, -, -, hClose, -⟩ := hS
   iintro ⟨#Hpkg, #Hover⟩
-  iintro !> %Φ ⟨Ho, Hr, #Hmd, Hpr, %hb⟩ HΦ
+  iintro !> %Φ ⟨Ho, Hr, #Hmd, Hpr, %hfb⟩ HΦ
+  obtain ⟨hfold, hcl, hb⟩ := hfb
   iunfold storage.walOpen at Ho
   icases Ho with ⟨Hws, #Harea, -⟩
   iunfold walPurgeRight at Hpr
-  ihave HAU := walRecs_closeAU h σ sized id cid hb $$ [Hr]
+  ihave HAU := walHistH_closeAU h σ Hs sized id cid hfold hcl hb $$ [Hr]
   · iframe Hr Hmd
   wp_apply (hClose p ss h.R h.jr h.r h.w h.dir h.γ _) $$ [Hws Hpr HAU] as %err Hpost
   · iframe Hover Harea Hws Hpr HAU
@@ -434,9 +436,9 @@ theorem rnNewStorageOk_holds (wpNew : storage.NewStorage.spec (GF := GF) (hG := 
         iintro ⟨#H1, #H2, -⟩ %hm
         iapply (walRelease_law h (hS h) p ss q sn mp dq dq' md sd' γd img Rm i m Q hm)
         iframe H1 H2)
-      (fun sized σ id cid => by
+      (fun sized σ id cid Hs => by
         iintro ⟨#H1, #H2, -⟩
-        iapply (walClose_law h (hS h) p ss sized σ id cid)
+        iapply (walClose_law h (hS h) p ss sized σ id cid Hs)
         iframe H1 H2))
     iframe Hpkg Hover Hss
   isplitl [Hr1]
