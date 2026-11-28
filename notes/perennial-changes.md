@@ -17,6 +17,22 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `errors`' model translates `Join` but not `joinError`'s methods (2026-11-28, pr-nocrash/etcd-19935)
+
+- **Limitation.** Perennial's `Perennial/Code/errors.toml` translates `Join` and `errorString*` but not
+  `joinError*`: `(*joinError).Unwrap() []error` and `Error()` have no body in the semantics (no
+  `MethodUnfold`), so `errors.Is`/`errors.As` on a `Join` error cannot be proved to walk it. And
+  `errors.Join.spec` forgets the result's structure (only `nil` iff every error is `nil`).
+- **Who needs it.** `watcher.Close` with etcd-io/etcd#19935 (`err = errors.Join(err, werr)` then
+  `errors.Is(err, context.Canceled)`).
+- **Workaround here.** The trust-boundary axiom `errors.joinError.Unwrap.wp_proof`
+  (`Proof/errors/joinError__Unwrap.lean`: returns the `errs` field), and `errors.JoinPtr.spec` (the
+  result is a fresh `*joinError` whose `errs` holds the non-`nil` errors, persistently) proved here over
+  Perennial's translation (`Proof/errors/JoinPtr.lean`, a copy of Perennial's proof of `Join`).
+- **Proposed change.** Add `joinError*` to `errors.toml`'s `translate`, and strengthen `errors.Join.spec`
+  to `JoinPtr`'s post (plus `errorIsTree` lemmas for a join, `Proof/errors/JoinTree.lean`).
+- **Status.** Not proposed yet (the branch of this experiment is not landed).
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`

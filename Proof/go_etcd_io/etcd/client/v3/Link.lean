@@ -90,6 +90,8 @@ public import Proof.go_etcd_io.etcd.client.v3.ensureWatchHeader
 public import Proof.errors.Is
 public import Proof.errors.IsDeadlineExceeded
 public import Proof.errors.IsStatusErr
+public import Proof.errors.JoinPtr
+public import Proof.errors.joinError__Unwrap
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__AuthEnable
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__Authenticate
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.authClient__RoleAdd
@@ -876,6 +878,14 @@ theorem v3.wp_ensureWatchHeader [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.
     EtcdGrove.ensureWatchHeader.spec (GF := GF) (hG := hG) :=
   EtcdGrove.ensureWatchHeader.wp_proof
 
+theorem errors.wp_JoinPtr :
+    EtcdGrove.errors.JoinPtr.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.errors.JoinPtr.wp_proof
+
+theorem errors.joinError.wp_Unwrap :
+    EtcdGrove.errors.joinError.Unwrap.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.errors.joinError.Unwrap.wp_proof
+
 theorem etcdserverpb.authClient.wp_AuthEnable :
     EtcdGrove.etcdserverpb.authClient.AuthEnable.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdserverpb.authClient.AuthEnable.wp_proof grpc.wp_StaticMethod grpc.ClientConn.wp_Invoke
@@ -1266,7 +1276,7 @@ theorem v3.watchGRPCStream.wp_run [go_etcd_io.etcd.server.v3.etcdserver.api.v3rp
 
 theorem v3.watcher.wp_Close [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watcher.Close.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.watcher.Close.wp_proof v3.watchGRPCStream.wp_close errors.wp_IsStatusErr
+  EtcdGrove.watcher.Close.wp_proof v3.watchGRPCStream.wp_close errors.wp_JoinPtr errors.joinError.wp_Unwrap
 
 theorem v3.watcher.wp_newWatcherGRPCStream [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watcher.newWatcherGRPCStream.spec (GF := GF) (hG := hG) :=

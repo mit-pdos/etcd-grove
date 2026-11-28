@@ -214,7 +214,12 @@ watcher__Watch: OpWatch streamKeyFromCtx watcher__newWatcherGRPCStream
 watcher__RequestProgress: streamKeyFromCtx watcher__newWatcherGRPCStream
 NewWatchFromWatchClient: Client__GetLogger
 NewWatcher: NewWatchClient NewWatchFromWatchClient
-watcher__Close: watchGRPCStream__close errors_IsStatusErr
+# (etcd-io/etcd#19935) `Close` joins its streams' close errors: `errors.Join` with its result's
+# structure (proved over Perennial's), `(*errors.joinError).Unwrap` the trust boundary (untranslated
+# in Perennial's model of `errors`)
+errors_JoinPtr:
+errors_joinError__Unwrap:
+watcher__Close: watchGRPCStream__close errors_JoinPtr errors_joinError__Unwrap
 # Item 1 (the client lease, branch `lease-client`): the lessor (lease.go: `Grant`, `Revoke`,
 # `KeepAlive` and its goroutines, `NewLeaseFromLeaseClient`, `NewLease`), the retry lease client,
 # the generated Lease stub. Trust boundary: `WithRequireLeader` (names only: grpc's `metadata`),

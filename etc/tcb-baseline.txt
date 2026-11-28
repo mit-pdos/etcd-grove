@@ -97,6 +97,7 @@ axiom dataDirFresh
 axiom dataDirsApart
 axiom encoding.json.Marshal.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
+axiom errors.joinError.Unwrap.wp_proof
 axiom etcdResolver_grpc
 axiom etcd_dist.KV_Compact_dist.wp_proof
 axiom etcd_dist.KV_Delete_dist.wp_proof

@@ -1,12 +1,17 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/client/v3/watcher__Close.lean` (the watch slice's unit W-C).
 Lean-first (no Rocq counterpart).
+(etcd-io/etcd#19935) The loop joins the streams' close errors (`errors.Join(err, werr)`) unless
+`errors.Is(err, context.Canceled)`: the accumulated error is kept in an error tree
+(`closeErrTree`, `WatcherCloseErr.lean`) over which Perennial's `errors.Is` (`wp_Is_tree`) returns.
 -/
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.watcher__Close
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__close
-public import Spec.errors.IsStatusErr
+public import Spec.errors.JoinPtr
+public import Proof.go_etcd_io.etcd.client.v3.WatcherCloseErr
+public import Perennial.Proof.errors.Results
 
 @[expose] public section
 
@@ -32,7 +37,8 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 set_option maxHeartbeats 0 in
 theorem watcher.Close.wp_proof
     (wp_close : watchGRPCStream.close.spec (GF := GF) (hG := hG))
-    (wp_Is : errors.IsStatusErr.spec (GF := GF) (hG := hG)) :
+    (wp_Join : errors.JoinPtr.spec (GF := GF) (hG := hG))
+    (wp_Unwrap : errors.joinError.Unwrap.spec (GF := GF) (hG := hG)) :
     watcher.Close.spec (GF := GF) (hG := hG) := by
   intro V w
   wp_start as ⟨⟨%ce, #Hce, %Hcep⟩, #Hw⟩
@@ -52,32 +58,28 @@ theorem watcher.Close.wp_proof
   wp_auto
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hst]
   · inext; unfold watcherMu; iexists map.nil; iframe Hst; ileft; ipureintro; rfl
-  ihave Hnil : iprop(∃ e : GoInterface, err_ptr ↦ e ∗ statusErrOk e) $$ [err]
-  · iexists _; iframe
-    unfold statusErrOk
-    iintro !> %e0 %h; cases h
+  have hptr : ∀ tii, GoInterface.ok ce = GoInterface.ok tii →
+      _root_.Perennial.errors.IsPointerError tii := by
+    intro tii h; cases h; exact Hcep
   icases HM with (%Hn | ⟨%M, HM, #HMs⟩)
   · subst Hn
-    icases Hnil with ⟨%e, err, #Hse⟩
     wp_func_lits
     wp_bind (App (App (Val (map.forRange _ _)) _) _)
     wp_call
     try simp only [show (null : Loc) = map.nil from rfl, _root_.decide_true]
     wp_auto
-    wp_apply wp_Is e (GoInterface.ok ce) none (Or.inr (Or.inl ⟨ce, rfl, Hcep⟩)) $$ [] as %bIs -
-    · iframe #; try iapply go_etcd_io.etcd.cache.v3.isDescs_none
-    cases bIs <;> (wp_auto; iapply HΦ; itrivial)
-  · wp_func_lits
+    iapply HΦ; itrivial
+  · ihave #Hnil := closeErrTree_nil (GF := GF) (GoInterface.ok ce)
+    wp_func_lits
     wp_bind (App (App (Val (map.forRange _ _)) _) _)
     iapply wp_map_for_range (fun (_ : List GoString) (_ : Int) => iprop(∃ (v : Loc) (e : GoInterface),
-        wgs_ptr ↦ v ∗ err_ptr ↦ e ∗ statusErrOk e)) _ _ _ m M (DFrac.own 1) $$ HM
+        wgs_ptr ↦ v ∗ err_ptr ↦ e ∗ closeErrTree (GoInterface.ok ce) e)) _ _ _ m M (DFrac.own 1) $$ HM
     iintro %keys %Hkeys
-    isplitl [wgs Hnil]
-    · icases Hnil with ⟨%e, err, #Hse⟩
-      iexists _, e; iframe; iframe #
+    isplitl [wgs err]
+    · iexists _, _; iframe; iframe #
     isplitr
     · imodintro
-      iintro %i %key %v ⟨%Hki, %Hmv⟩ ⟨%v0, %e, Hws, err, #Hse⟩
+      iintro %i %key %v ⟨%Hki, %Hmv⟩ ⟨%v0, %e, Hws, err, #Htr⟩
       wp_auto
       ihave ⟨%G, %HG, #HGg⟩ := BigSepM.bigSepM_lookup Hmv $$ HMs
       ihave #HGw := wgsGuard_elim V G callSl $$ [$Hf $HGg]
@@ -93,19 +95,44 @@ theorem watcher.Close.wp_proof
         · ipureintro; rfl
         iexists _, e
         iframe; iframe #
-      | ok i =>
+      | ok wi =>
         wp_auto
-        unfold forMapPostcondition
-        iright; ileft
-        isplitr
-        · ipureintro; rfl
-        iexists _, _
-        iframe; iframe #
+        ihave #Htr' := Htr
+        iunfold closeErrTree at Htr'
+        icases Htr' with ⟨%S, #Htree, %hSe, %hty⟩
+        wp_apply _root_.Perennial.errors.wp_Is_tree S (fun _ => True) e (GoInterface.ok ce) hptr hty
+          $$ [] as %bIs -
+        · iframe #; ipureintro; exact hSe
+        cases bIs
+        · wp_auto
+          wp_apply wp_slice_literal (V := GoInterface) [e, GoInterface.ok wi]
+          isplitr
+          · ipureintro; rfl
+          iintro %sl2 ⟨Hsl2, -⟩
+          wp_apply wp_Join _ _ _ $$ Hsl2 as %e' ⟨-, Hj⟩
+          icases Hj with (⟨%-, %Hall⟩ | ⟨%l, %s, %He', #Hjf, #Hjs⟩)
+          · exact absurd (Hall (GoInterface.ok wi) (by simp)) (by simp)
+          subst He'
+          ihave #Htr2 := closeErrTree_join wp_Unwrap (GoInterface.ok ce) e (GoInterface.ok wi) l s _
+            (fun c hc => by have h := (List.mem_filter.mp hc).1; simpa using h) hptr
+            $$ [$Htr $Hwe $HtdC $Hjf $Hjs]
+          unfold forMapPostcondition
+          iright; ileft
+          isplitr
+          · ipureintro; rfl
+          iexists _, _
+          iframe; iframe #
+        · wp_auto
+          unfold forMapPostcondition
+          iright; ileft
+          isplitr
+          · ipureintro; rfl
+          iexists _, e
+          iframe; iframe #
     iintro ⟨%v, %e, Hws, err, #Hse⟩ HM
     wp_auto
-    wp_apply wp_Is e (GoInterface.ok ce) none (Or.inr (Or.inl ⟨ce, rfl, Hcep⟩)) $$ [] as %bIs -
-    · iframe #; try iapply go_etcd_io.etcd.cache.v3.isDescs_none
-    cases bIs <;> (wp_auto; iapply HΦ; itrivial)
+    iapply HΦ
+    itrivial
 
 end proof
 

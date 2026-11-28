@@ -17,6 +17,7 @@ axiom addrClaim
 axiom context.WithCancelValCtx.wp_proof
 axiom context.WithValue.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
+axiom errors.joinError.Unwrap.wp_proof
 axiom etcdResolver_grpc
 axiom go_humanize.Bytes.wp_proof
 axiom grpc.ClientConn.Invoke.wp_proof
