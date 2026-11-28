@@ -40,23 +40,29 @@ theorem traceutil.Trace.LogWithStepThreshold.wp_proof
   · iPkgInit
   wp_auto
   -- (etcd-io/etcd#22774) `t.End()`
-  wp_apply hEnd t e $$ [Ht] as Ht
-  · iexact Ht
+  ihave ⟨%v0, Ht0, %Hsp0, Hback⟩ := traceutil.ownTrace_split_end t e $$ Ht
+  wp_apply hEnd t v0 $$ [Ht0] as Ht0
+  · iframe Ht0; ipureintro; exact Hsp0
+  ihave Ht := Hback $$ Ht0
   (try wp_auto)
-  wp_apply hLog t e d $$ [Ht] as %msg %fs ⟨%v, Ht, #Hlz⟩
+  wp_apply hLog t e d $$ [Ht] as %msg %fs ⟨%v, Ht, #Hlz, %Hspv⟩
   · iframe #
     iframe
   (try wp_auto)
   wp_if_destruct
   · (try wp_auto)
     iapply HΦ
-    itrivial
+    iexists v
+    iframe Ht
+    ipureintro; exact Hspv
   · ihave #Hl := zapLoggerOrNil_ok _ (by simpa using Hif) $$ Hlz
     wp_apply hInfo v.lg' msg fs $$ []
     · iframe #
     (try wp_auto)
     iapply HΦ
-    itrivial
+    iexists v
+    iframe Ht
+    ipureintro; exact Hspv
 
 end proof
 

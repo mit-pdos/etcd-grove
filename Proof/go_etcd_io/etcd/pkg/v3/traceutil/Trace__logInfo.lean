@@ -381,7 +381,9 @@ theorem traceutil.Trace.logInfo.wp_proof
       iapply HΦ
       iexists v
       iframe
-      iexact Hlz
+      isplitr
+      · iexact Hlz
+      ipureintro; exact Hspk
 
 end proof
 

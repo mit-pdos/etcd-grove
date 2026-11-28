@@ -35,8 +35,10 @@ theorem traceutil.Trace.LogAllStepsIfLong.wp_proof
   · iPkgInit
   wp_auto
   -- (etcd-io/etcd#22774) `t.End()`
-  wp_apply hEnd t e $$ [Ht] as Ht
-  · iexact Ht
+  ihave ⟨%v0, Ht0, %Hsp0, Hback⟩ := traceutil.ownTrace_split_end t e $$ Ht
+  wp_apply hEnd t v0 $$ [Ht0] as Ht0
+  · iframe Ht0; ipureintro; exact Hsp0
+  ihave Ht := Hback $$ Ht0
   iunfold traceutil.ownTrace at Ht
   icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz, %Hspk⟩
   (try wp_auto)
@@ -44,7 +46,7 @@ theorem traceutil.Trace.LogAllStepsIfLong.wp_proof
   (try wp_auto)
   wp_if_destruct
   · (try wp_auto)
-    wp_apply hLog t e _ $$ [Ht Hfs Hss Hcap Hsf]
+    wp_apply hLog t e _ $$ [Ht Hfs Hss Hcap Hsf] as ⟨%v1, Ht1, %Hs1⟩
     · iframe #
       iunfold traceutil.ownTrace
       iexists _, _
@@ -54,10 +56,14 @@ theorem traceutil.Trace.LogAllStepsIfLong.wp_proof
       ipureintro; exact ⟨He, Hspk⟩
     (try wp_auto)
     iapply HΦ
-    itrivial
+    iexists v1
+    iframe Ht1
+    ipureintro; exact Hs1
   · (try wp_auto)
     iapply HΦ
-    itrivial
+    iexists v
+    iframe Ht
+    ipureintro; exact Hspk
 
 end proof
 

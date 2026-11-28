@@ -25,25 +25,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
-set_option hygiene false in
-/-- The trace, owned again. -/
-local macro "end_close" : tactic => `(tactic| (
-  iapply HΦ
-  iunfold traceutil.ownTrace
-  iexists v, ss
-  iframe Ht Hfs Hss Hcap Hsf
-  isplitr
-  · ipureintro; exact He
-  isplitr
-  · iexact Hlz
-  ipureintro; exact Hspk0))
-
 theorem traceutil.Trace.End.wp_proof : traceutil.Trace.End.spec (GF := GF) (hG := hG) := by
-  intro t e
-  wp_start as Ht
-  iunfold traceutil.ownTrace at Ht
-  icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz, %Hspk⟩
-  have Hspk0 := Hspk
+  intro t v
+  wp_start as ⟨Ht, %Hspk⟩
   wp_auto
   cases hie : v.isEmpty'
   · wp_auto
@@ -52,7 +36,7 @@ theorem traceutil.Trace.End.wp_proof : traceutil.Trace.End.spec (GF := GF) (hG :
       (try wp_auto)
       (try rw [Hsn])
       (try wp_auto)
-      end_close
+      iapply HΦ; iexact Ht
     · ihave #HM := trace.otelSpan_methods (GF := GF) _ Hso
       iunfold trace.otelSpanM at HM
       icases HM with ⟨%si, %Hsi, #HE, -, -, -, -⟩
@@ -62,9 +46,9 @@ theorem traceutil.Trace.End.wp_proof : traceutil.Trace.End.spec (GF := GF) (hG :
       (try wp_auto)
       wp_apply HE
       (try wp_auto)
-      end_close
+      iapply HΦ; iexact Ht
   · wp_auto
-    end_close
+    iapply HΦ; iexact Ht
 
 end proof
 

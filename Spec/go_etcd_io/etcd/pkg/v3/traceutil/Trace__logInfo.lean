@@ -34,7 +34,8 @@ abbrev traceutil.Trace.logInfo.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil ∗ traceutil.ownTrace t e }}
     (App (Val (t @!! go.GoType.PointerType go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty @!! go!"logInfo")) (Val #d))
   {{ (msg : GoString) (fs : GoSlice), RET (PairV #msg #fs);
-      ∃ v : go_etcd_io.etcd.pkg.v3.traceutil.Trace, t ↦ v ∗ zapLoggerOrNil v.lg' }}
+      ∃ v : go_etcd_io.etcd.pkg.v3.traceutil.Trace, t ↦ v ∗ zapLoggerOrNil v.lg' ∗
+        ⌜traceutil.spanOk v.span'⌝ }}
 
 end spec
 

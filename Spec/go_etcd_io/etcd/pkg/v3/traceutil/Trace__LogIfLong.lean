@@ -28,11 +28,13 @@ variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 /-- `t.LogIfLong(d)` of an owned trace returns. The trace is consumed: the logger's `logInfo`
 merges a subtrace's fields into its steps' with `append`, so the steps' fields slices may then
 share their arrays (each caller logs a trace last). -/
+-- (pr-nocrash/etcd-22774) The trace's struct is held after (`t ↦ v`, its span nil or otel's): what
+-- a deferred `trace.End()` after it reads (etcd-io/etcd#22774's `Txn`).
 abbrev traceutil.Trace.LogIfLong.spec : Prop :=
   ∀ (t : Loc) (e : Bool) (d : _root_.Perennial.time.Duration),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil ∗ traceutil.ownTrace t e }}
     (App (Val (t @!! go.GoType.PointerType go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty @!! go!"LogIfLong")) (Val #d))
-  {{ RET #(); True }}
+  {{ RET #(); ∃ v : go_etcd_io.etcd.pkg.v3.traceutil.Trace, t ↦ v ∗ ⌜traceutil.spanOk v.span'⌝ }}
 
 end spec
 

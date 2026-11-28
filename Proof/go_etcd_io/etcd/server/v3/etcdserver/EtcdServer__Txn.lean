@@ -243,6 +243,8 @@ local macro "txn_tail" : tactic => `(tactic| (
         isplitl [Hown0]
         · simp only [traceutil.ownTraceOpt]; iexact Hown0
         isplitr
+        · ileft; ipureintro; exact ⟨rfl, rfl⟩
+        isplitr
         · ipureintro; exact ⟨hro, Hg⟩
         iunfold srvApi.auRead at HAU
         iexact HAU
@@ -504,6 +506,8 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       · iframe # Hmr
         isplitl [Hown0]
         · simp only [traceutil.ownTraceOpt]; iexact Hown0
+        isplitr
+        · ileft; ipureintro; exact ⟨rfl, rfl⟩
         isplitr
         · ipureintro; exact ⟨hro, Hg⟩
         iunfold srvApi.auRead at HAU

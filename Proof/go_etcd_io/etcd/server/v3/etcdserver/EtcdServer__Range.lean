@@ -224,7 +224,7 @@ set_option hygiene false in
 /-- The deferred closure from `LogIfLong` on, then the span's `End`. -/
 local macro "range_defer_c" : tactic => `(tactic| (
   icases Hown with ⟨%teL, HownL⟩
-  wp_apply hLong trc teL _ $$ [HownL]
+  wp_apply hLong trc teL _ $$ [HownL] as -
   · iexact HownL
   (try wp_auto)
   wp_apply time.wp_Since as %_ -
@@ -245,8 +245,6 @@ local macro "range_defer_c" : tactic => `(tactic| (
   iunfold prometheus.observerSpec at Hobs
   (try wp_auto)
   wp_apply Hobs
-  (try wp_auto)
-  wp_apply HEnd
   (try wp_auto)))
 
 set_option hygiene false in
@@ -346,6 +344,8 @@ local macro "range_tail" : tactic => `(tactic| (
       · iframe # Hmr
         isplitl [Hown0]
         · simp only [traceutil.ownTraceOpt]; iexact Hown0
+        isplitr
+        · ileft; ipureintro; exact ⟨rfl, rfl⟩
         simp only [Bool.false_eq_true, ↓reduceIte]
         isplitr
         · itrivial
@@ -569,6 +569,8 @@ local macro "range_tailOn" : tactic => `(tactic| (
       · iframe # Hmr
         isplitl [Hown0]
         · simp only [traceutil.ownTraceOpt]; iexact Hown0
+        isplitr
+        · ileft; ipureintro; exact ⟨rfl, rfl⟩
         simp only [Bool.false_eq_true, ↓reduceIte]
         isplitr
         · itrivial
@@ -733,11 +735,6 @@ local macro "range_tailOn" : tactic => `(tactic| (
 set_option maxRecDepth 20000 in
 set_option maxHeartbeats 8000000 in
 theorem EtcdServer.Range.wp_proof
-    (hTS : traceutil.Tracer.Start.spec (GF := GF) (hG := hG))
-    (hWA : trace.WithAttributes.spec (GF := GF) (hG := hG))
-    (hAS : «attribute».String.spec (GF := GF) (hG := hG))
-    (hAI64 : «attribute».Int64.spec (GF := GF) (hG := hG))
-    (hAB : «attribute».Bool.spec (GF := GF) (hG := hG))
     (hGK : RangeRequest.GetKey.spec (GF := GF) (hG := hG))
     (hGE : RangeRequest.GetRangeEnd.spec (GF := GF) (hG := hG))
     (hGR : RangeRequest.GetRevision.spec (GF := GF) (hG := hG))
@@ -811,13 +808,16 @@ theorem EtcdServer.Range.wp_proof
   icases Hr' with ⟨%Hrn, %ksl, %esl, %k, %e, %rev0, %limit, %order, %target, %ser, %ko, %co, %minM,
     %maxM, %minC, %maxC, #HK, #Hks, #HE, #Hes, #Hlim, #Hrev, -, -, #Hser, #Hko, #Hco, -, -, -, -, %Ho, %Hkb⟩
   (try wp_auto)
+  -- (etcd-io/etcd#22774) the trace's fields, its child span started by `EnsureTrace` (no
+  -- `Tracer.Start` here any more)
+  wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
+  · iframe #; iframe Hlr
+  (try wp_auto)
   wp_apply hGK r ksl DFrac.discard $$ [] as -
   · iframe #; ipureintro; exact Hrn
   (try wp_auto)
   wp_apply wp_bytes_to_string $$ [Hks] as -
   · iexact Hks
-  (try wp_auto)
-  wp_apply hAS as %a1 -
   (try wp_auto)
   wp_apply hGE r esl $$ []
   · iframe #; ipureintro; exact Hrn
@@ -825,77 +825,45 @@ theorem EtcdServer.Range.wp_proof
   wp_apply wp_bytes_to_string $$ [Hes] as -
   · iexact Hes
   (try wp_auto)
-  wp_apply hAS as %a2 -
-  (try wp_auto)
   wp_apply hGR r rev0 DFrac.discard $$ [] as -
   · iframe #; ipureintro; exact Hrn
-  (try wp_auto)
-  wp_apply hAI64 as %a3 -
   (try wp_auto)
   wp_apply hGL r limit DFrac.discard $$ [] as -
   · iframe #; ipureintro; exact Hrn
   (try wp_auto)
-  wp_apply hAI64 as %a4 -
-  (try wp_auto)
   wp_apply hGC r co $$ []
   · iframe #; ipureintro; exact Hrn
   (try wp_auto)
-  wp_apply hAB as %a5 -
-  (try wp_auto)
   wp_apply hGKO r ko $$ []
   · iframe #; ipureintro; exact Hrn
-  (try wp_auto)
-  wp_apply hAB as %a6 -
-  (try wp_auto)
-  wp_apply wp_slice_literal
-  isplitr
-  · ipureintro; rfl
-  iintro %asl ⟨-, -⟩
-  (try wp_auto)
-  wp_apply hWA as %opt -
-  (try wp_auto)
-  wp_apply wp_slice_literal
-  isplitr
-  · ipureintro; rfl
-  iintro %osl ⟨-, -⟩
-  (try wp_auto)
-  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, -, -, #Hlibw, -⟩
-  · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
-  ihave #Hlib1 := Hlibw $$ Hlib
-  iunfold trace.isSpan at Hsp
-  icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
-  subst Hsi
-  (try wp_auto)
-  wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
-  · iframe #; iframe Hlr
-  (try wp_auto)
-  wp_apply wp_bytes_to_string $$ [Hks] as -
-  · iexact Hks
-  (try wp_auto)
-  wp_apply wp_bytes_to_string $$ [Hes] as -
-  · iexact Hes
   (try wp_auto)
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl
   iintro %fsl ⟨Hfl, Hflc⟩
   (try wp_auto)
-  wp_apply hET ctx1 _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
-    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2, -, -, #Hlibw2⟩
+  wp_apply hET ctx _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
+    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2, -, -, #Hlibw2, -⟩
   · iframe #
     isplitr
-    · iapply Hctr1 $$ Hct
+    · iunfold mvcc.txnCtx; iright; iexact Hctx
     iframe Hto
-    iunfold traceutil.ownFields
-    iexists _
-    iframe Hfl Hflc
-    ipureintro
-    exact traceutil.fieldsWf_cons_string _ _ _
-      (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
-  ihave #Hlib2 := Hlibw2 $$ Hlib1
+    isplitl [Hfl Hflc]
+    · iunfold traceutil.ownFields
+      iexists _
+      iframe Hfl Hflc
+      ipureintro
+      exact traceutil.fieldsWf_cons_string _ _ _
+        (traceutil.fieldsWf_cons_string _ _ _
+          (traceutil.fieldsWf_cons_int _ _ _ (.int64 _) _
+            (traceutil.fieldsWf_cons_int _ _ _ (.int64 _) _
+              (traceutil.fieldsWf_cons_bool _ _ _
+                (traceutil.fieldsWf_cons_bool _ _ _ traceutil.fieldsWf_nil)))))
+    iright
+    iapply trace.spanValOk_of_libCtxOk $$ Hlib
+  ihave #Hlib2 := Hlibw2 $$ Hlib
   ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
-  · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
-    iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
+  · iapply auth.ctxToken_transfer_gate E.authOn ctx ctx2 tok $$ [$Hmd2 $HtokC]
   (try wp_auto)
   wp_apply time.wp_Now as %start -
   (try wp_auto)

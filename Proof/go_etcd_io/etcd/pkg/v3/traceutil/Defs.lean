@@ -107,6 +107,28 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
+/-- (pr-nocrash/etcd-22774) **What `End` reads of an owned trace**: the struct, whose span is nil or
+otel's, and the rest back once given back. -/
+theorem traceutil.ownTrace_split_end (t : Loc) (e : Bool) :
+    traceutil.ownTrace (GF := GF) t e ⊢ ∃ v : traceutil.Trace, t ↦ v ∗ ⌜traceutil.spanOk v.span'⌝ ∗
+      (t ↦ v -∗ traceutil.ownTrace t e) := by
+  iintro Ht
+  iunfold traceutil.ownTrace at Ht
+  icases Ht with ⟨%v, %ss, Ht, Hfs, Hss, Hcap, Hsf, %He, #Hlz, %Hspk⟩
+  iexists v
+  iframe Ht
+  isplitr
+  · ipureintro; exact Hspk
+  iintro Ht
+  iunfold traceutil.ownTrace
+  iexists v, ss
+  iframe Ht Hfs Hss Hcap Hsf
+  isplitr
+  · ipureintro; exact He
+  isplitr
+  · iexact Hlz
+  ipureintro; exact Hspk
+
 /-- No fields: the `nil` slice (a variadic call without arguments). -/
 theorem traceutil.ownFields_nil : ⊢ traceutil.ownFields (GF := GF) slice.nil := by
   unfold traceutil.ownFields

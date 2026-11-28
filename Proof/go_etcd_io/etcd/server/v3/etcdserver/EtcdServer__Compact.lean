@@ -482,7 +482,7 @@ theorem EtcdServer.Compact.wp_proof
           irename : (rpl ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
           irename : («$r0_ptr» ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
           compact_ok_tail
-          wp_apply hLogIfLong _ _ _ $$ [$Hown0]
+          wp_apply hLogIfLong _ _ _ $$ [$Hown0] as -
           (try wp_auto)
           compact_ok_post
         · ihave ⟨Hcv, %Hrpnn⟩ := typedPointsto_not_null_dup _ _ _ $$ Hcv
@@ -495,7 +495,7 @@ theorem EtcdServer.Compact.wp_proof
             irename : (rp ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
             irename : («$r0_ptr» ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
             compact_ok_tail
-            wp_apply hLogIfLong _ _ _ $$ [$Hown0]
+            wp_apply hLogIfLong _ _ _ $$ [$Hown0] as -
             (try wp_auto)
             compact_ok_post
           · -- its header
@@ -505,7 +505,7 @@ theorem EtcdServer.Compact.wp_proof
             irename : (rp ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.CompactionResponse) : IProp GF) => Hrsp
             irename : (cv.Header' ↦ (_ : go_etcd_io.etcd.api.v3.etcdserverpb.ResponseHeader) : IProp GF) => Hhdr
             compact_ok_tail
-            wp_apply hLogIfLong _ _ _ $$ [$Hown0]
+            wp_apply hLogIfLong _ _ _ $$ [$Hown0] as -
             (try wp_auto)
             compact_ok_post
       · -- the compaction's error (the store's `ErrCompacted` or `ErrFutureRev`)
@@ -513,7 +513,7 @@ theorem EtcdServer.Compact.wp_proof
         · ihave #HaEi : applyErrIs (GoInterface.ok ei) $$ []
           · rw [← hae]; iexact HaE
           (try wp_auto)
-          wp_apply hLogIfLong _ _ _ $$ [$Hown0]
+          wp_apply hLogIfLong _ _ _ $$ [$Hown0] as -
           (try wp_auto)
           wp_apply HEnd
           (try wp_auto)

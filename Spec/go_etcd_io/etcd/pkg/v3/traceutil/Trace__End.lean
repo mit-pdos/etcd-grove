@@ -25,13 +25,15 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
-/-- `t.End()` of an owned trace: it returns (it ends the trace's span, otel's, when the trace is not
-empty and the span not nil); the trace kept. -/
+/-- `t.End()` of a trace whose struct is held (it reads the trace's `isEmpty` and `span`; a trace
+logged by `LogIfLong` is no longer owned whole, `logInfo`'s post, but still held): it returns (it
+ends the trace's span, otel's, when the trace is not empty and the span not nil); the struct
+kept. An owned trace gives it (`traceutil.ownTrace_split_end`). -/
 abbrev traceutil.Trace.End.spec : Prop :=
-  ∀ (t : Loc) (e : Bool),
-  {{ traceutil.ownTrace (GF := GF) t e }}
+  ∀ (t : Loc) (v : go_etcd_io.etcd.pkg.v3.traceutil.Trace),
+  {{ (t ↦ v : IProp GF) ∗ ⌜traceutil.spanOk v.span'⌝ }}
     (App (Val (t @!! go.GoType.PointerType go_etcd_io.etcd.pkg.v3.traceutil.Trace.ty @!! go!"End")) (Val #()))
-  {{ RET #(); traceutil.ownTrace t e }}
+  {{ RET #(); t ↦ v }}
 
 end spec
 

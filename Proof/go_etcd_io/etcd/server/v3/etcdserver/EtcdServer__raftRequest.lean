@@ -192,7 +192,7 @@ theorem EtcdServer.raftRequest.wp_proof
               · iapply traceutil.ownFields_nil
               ipureintro; decide
             (try wp_auto)
-            wp_apply hLL v.Trace' te _ $$ [$Htrc]
+            wp_apply hLL v.Trace' te _ $$ [$Htrc] as -
             (try wp_auto)
             rr_ok
   · obtain ⟨rfl, Hne⟩ := Hres

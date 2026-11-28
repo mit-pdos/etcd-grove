@@ -52,7 +52,7 @@ local macro "loop_tail" : tactic => `(tactic| (
   wp_apply hStep t false _ slice.nil $$ [Htrc] as Htrc
   · iframe Htrc; iapply traceutil.ownFields_nil
   (try wp_auto)
-  wp_apply hLog t false _ $$ [Htrc]
+  wp_apply hLog t false _ $$ [Htrc] as -
   · iexact Htrc
   (try wp_auto)
   wp_for_post
@@ -144,7 +144,9 @@ theorem read.Read.LinearizableReadLoop.wp_proof
       · simp only [traceutil.ownTraceOpt]; itrivial
       isplitl []
       · iapply traceutil.ownFields_nil
-      iapply zapLoggerOk_orNil; iexact Hlg
+      isplitl []
+      · iapply zapLoggerOk_orNil; iexact Hlg
+      iright; iapply trace.spanValOk_background; iPkgInit
     wp_apply hNN γr as %nc' ⟨%γn', #Hnis', Hown', Hauth', Hlist'⟩
     wp_apply sync.RWMutex.wp_Lock_guard (readMuAddr r) (readMuP r γr) $$ [] as ⟨Hwl, HP⟩
     · iframe #

@@ -92,11 +92,13 @@ theorem apply.applierV3backend.Compaction.wp_proof
     · iapply traceutil.ctxTraceIs_todo
     isplitr
     · unfold traceutil.ownTraceOpt; itrivial
-    iunfold traceutil.ownFields
-    iexists _
-    iframe Hfl Hflc
-    ipureintro
-    exact traceutil.fieldsWf_cons_int _ _ _ (.int64 _) _ traceutil.fieldsWf_nil
+    isplitl [Hfl Hflc]
+    · iunfold traceutil.ownFields
+      iexists _
+      iframe Hfl Hflc
+      ipureintro
+      exact traceutil.fieldsWf_cons_int _ _ _ (.int64 _) _ traceutil.fieldsWf_nil
+    iright; iapply trace.spanValOk_todo; iPkgInit
   -- `a.kv.Compact(trace, rev)`: `KV.Compact.contract` at the KV's type, by the builder's update
   iunfold apply.isApplyKV at Hkv
   icases Hkv with #Hkv
