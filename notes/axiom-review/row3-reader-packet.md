@@ -291,3 +291,22 @@ the two sealed images (internal, no trusted text) and prove it at `StopShutdown`
 3. Items 2-3 (`restartOk_startRK`): item 2 needs `walIdxLe` of the images' `Hs` (from `HistOkK`, through
    `rnWalClosedW`/`srvFilesC`, internal); item 3 is the invariant generalization (several sessions).
 4. The axiom and vocab lists (step 6 of R3-4's brief) and `/shared/tmp/r3-4/post.md`.
+
+## R3-5 (2026-11-28): A-1 discharged; build green; tcb
+
+- **A-1's `sorry` discharged** (`83ac40e4fd`) at `NewServer.wp_proofR`, with no image or trusted-text change.
+  - New raft lemma `raftState_termPos` (`raft/v3/DurableLogView.lean`; it rode in R3-4's notes commit `99d60a1cd4`, because this worktree is shared): `raftState γ id S ⊢ raftState γ id S ∗ ⌜1 ≤ uint.Z S.commit → 1 ≤ uint.Z S.term⌝`, given `0 < γ.bootLen`, from `durPers` and `termPos_of_full`.
+  - The caller adds `StorageHolds` (`σ.hs.Term' = S.term`, `σ.commit ≤ S.commit`), `i ≤ σ.commit` and `srvRaftLogInv_bootLen_pos`.
+  - The crash contract's A-1 cases have no linked caller (`NewServerCrash` is not linked).
+- **Build** of `83ac40e4fd` on fk-lean2 (all default targets): green.
+- **`etc/tcb-report.py --check`**: one difference, `sorry wal.restartOk_startRK` (items 2–3).
+  - `etcd-dist`, `etcd-dist-lease` and `putget-dist` pass. `etcd-all-single-process` and `server` fail on that `sorry`.
+  - Baselines are not updated.
+- **Axiom and vocabulary lists**: `/shared/tmp/r3-4/post.md`. In short, only `bootstrap.wp_proofRestart` (via the contract) and `srvDiskImageAt` (`srvFiles` becomes `srvFilesC`) change. No TopLevel statement's premise vocabulary changes; the axiom vocabulary of `etcd_safe_nocrash`, `etcd_kv_safe_nocrash` and `putget_safe` changes. Method: `/shared/tmp/r3-5/delta/` (the base tree is a detached worktree, `/shared/tmp/r3-5/base-wt`).
+- **Handoff:**
+  1. Items 2–3 (`wal.restartOk_startRK`) are open, not started:
+     - item 2: `walIdxLe` of `Hs` carried by `walFilesC`/the images from `HistOkK`;
+     - item 3: the `HistReads` generalization.
+  2. The tcb baselines need the coordinator's approval of that `sorry`.
+  3. The post for coordinator-E is `/shared/tmp/r3-4/post.md`, not posted.
+  4. Remove `/shared/tmp/r3-5/base-wt` (`git worktree remove`) when the lists are accepted.
