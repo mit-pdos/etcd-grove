@@ -251,7 +251,7 @@ rangeRev(σ.rev, o.rev) < crev⌝`, i.e. `0 < o.rev ∧ o.rev < σ.rev`; never o
   lines 27-32): the other-descriptions arm excludes `futureRevDesc` only, the future arm in `∗` with the success
   arm. In process: `rangeErrReply_futureV` (`KVService.lean`, beside `rangeErrReply`), `etcdRangeSpecV_E`/`_M`
   give the members' compacted arm from the other-descriptions arm (`compactedDesc_ne_futureRevDesc`);
-  `kubernetes.rangeErrReply_future` is `rangeErrReply_futureV`'s linearizable case. Asks A1-A2 lapse with it.
+  `kubernetes.rangeErrReply_future` keeps its own proof (unchanged). Asks A1-A2 lapse with it.
 - **The compacted half lands separately**, on `gap1-compacted/2026-11-28` (@ `a80cff0857`, pushed; NOT queued).
   Its state: Lean with the arm `o.rev ≤ σ.rev` (A1's weak form, not C1), `∧` between the arms,
   `rangeErrReply_compactedV`, and the Go test `rangecompacted_test.go` (§7.3). Not built (its build was
@@ -260,3 +260,6 @@ rangeRev(σ.rev, o.rev) < crev⌝`, i.e. `0 < o.rev ∧ o.rev < σ.rev`; never o
   (`store.Read`'s "a revision of `log` (or -1)", through `EtcdServer__Range`'s `hlL`, `rangeErrAt`,
   `rangeErrReply`) so `etcdRangeSpecV_E`/`_M` re-prove; a trusted mvcc spec change, if needed, goes to
   coordinator-E first; (c) a short re-review of that exact text.
+  Note for `gap1-compacted`: its `rangeErrReply_{future,compacted}V` need `(by simp [hs])` in the serializable
+  case, and its `kubernetes/Defs.lean` wrapper fails (`client.Assumptions` not in scope there): keep the
+  original proof, as this branch does.
