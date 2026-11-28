@@ -17,6 +17,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SharedPend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SharedHist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SharedRename
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.MDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HistRevsDefs
 
 @[expose] public section
 
@@ -614,6 +615,134 @@ theorem lin_list_fit {g0 : HSt} {h : List (Op github_com.anishathalye.porcupine.
       exact mlistL_fit hc₁.1 he
     | obs _ hobs _ => simp [hk] at hobs
   · simp at hsome
+
+/-! ## (K8-42) Both together: one item list, bounded and fitting; it decodes -/
+
+/-- **A successful list of a store within `K` whose objects fit** answers one list of at most
+`K.length` objects that fit. -/
+theorem mlistL_itemsFit {K : List GoString} {x : Input} {h : HSt} (hh : HStIn K h) (hhf : HStFit h)
+    (he : (mlistL x h).Err' = W64 0) :
+    ∃ os : List Obj, (mlistL x h).Items' = encItemsL os ∧ os.length ≤ K.length ∧ ∀ o ∈ os, ObjFit o := by
+  have hO : otherL.Err' ≠ W64 0 := by simp [otherL, errOutL]
+  have hT : tooLargeL.Err' ≠ W64 0 := by simp [tooLargeL, errOutL]
+  unfold mlistL at he ⊢
+  split at he
+  · exact absurd he hO
+  next req _ =>
+  split at he
+  · exact absurd he hT
+  split at he
+  · exact absurd he hO
+  next prepared _ =>
+  simp only [*, ↓reduceIte]
+  generalize hg : listStL x h req = g
+  have hgin : StoreIn K g := by
+    rw [← hg]; unfold listStL; split
+    · exact histAtL_in hh.2 req
+    · exact hh.1
+  have hgf : StoreFit g := by
+    rw [← hg]; unfold listStL; split
+    · exact histAtL_fit hhf.2 req
+    · exact hhf.1
+  have hlen : (listLoopL x g.items).items.reverse.length ≤ K.length := by
+    have h1 := loop_items_length (selOkL x) (limitN x) (scopeL x g.items) ⟨[], none, false, 0⟩
+    have h2 : (scopeL x g.items).length ≤ g.items.length := by
+      unfold scopeL; exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+    have h3 : g.items.length ≤ K.length := by
+      have := (List.subperm_of_subset hgin.1 hgin.2).length_le
+      simpa [keysL] using this
+    simp only [listLoopL, ListModel.loop, List.length_reverse] at h1 ⊢
+    simp at h1; omega
+  have hfit : ∀ o ∈ (listLoopL x g.items).items.reverse, ObjFit o := by
+    intro o ho
+    rw [List.mem_reverse] at ho
+    refine loop_items_fit ObjFit (selOkL x) (limitN x) (scopeL x g.items) ⟨[], none, false, 0⟩ ?_
+      (by simp) o ho
+    intro ko hko
+    unfold scopeL at hko
+    obtain ⟨⟨it, hit, rfl⟩, -⟩ := by simpa using hko
+    exact hgf it hit
+  rw [hg] at he
+  unfold listOutL at he ⊢
+  simp only at he ⊢
+  split at he <;> rename_i hm
+  · split at he <;> rename_i hk
+    · simp only [hm, hk, ↓reduceIte]; exact ⟨_, rfl, hlen, hfit⟩
+    · exact absurd he hO
+  · simp only [hm]; exact ⟨_, rfl, hlen, hfit⟩
+
+/-- **A successful list's items, bounded and fitting, by linearizability** (`lin_list_items` and
+`lin_list_fit` at once: one list of objects). -/
+theorem lin_list_itemsFit {K : List GoString} {g0 : HSt} {h : List (Op github_com.anishathalye.porcupine.OpV)}
+    (hg0 : HStIn K g0) (hg0f : HStFit g0) (hops : OpsIn K h) (hopsf : OpsFit h)
+    (hlin : Linearizable (pMF g0 decOp) h)
+    {op : Op github_com.anishathalye.porcupine.OpV} (hop : op ∈ h) {x : Input} {y : Output}
+    (hd : decOp op.val = some (x, .ok y)) (hk : x.Kind' = W64 4) (he : y.Err' = W64 0) :
+    ∃ os : List Obj, y.Items' = encItemsL os ∧ os.length ≤ K.length ∧ ∀ o ∈ os, ObjFit o := by
+  obtain ⟨π, -, hπ, hrun, -⟩ := hlin
+  have hinit : (fun S => SetIn K S ∧ SetFit S) (pMF g0 decOp).init :=
+    ⟨fun c hc => SReach_in hc ⟨hg0, fun _ hx => by cases hx⟩,
+     fun c hc => SReach_fit hc ⟨hg0f, fun _ hx => by cases hx⟩⟩
+  obtain ⟨i, hi, hget⟩ := List.getElem_of_mem hop
+  have hmem : op.val ∈ vals h π :=
+    List.mem_filterMap.2 ⟨i, (hπ i).2 ⟨hi, id⟩, by simp [List.getElem?_eq_getElem hi, hget]⟩
+  have hok : ∀ v ∈ vals h π, ∀ x a, decOp v = some (x, a) → WriteIn K x ∧ WriteFit x := fun v hv => by
+    obtain ⟨j, -, hj⟩ := List.mem_filterMap.1 hv
+    rcases hj' : h[j]? with _ | o <;> rw [hj'] at hj
+    · simp at hj
+    · simp at hj; subst hj
+      exact fun x a hxa => ⟨hops o (List.mem_of_getElem? hj') x a hxa, hopsf o (List.mem_of_getElem? hj') x a hxa⟩
+  obtain ⟨S, ⟨hS, hSf⟩, hsome⟩ := run_inv (pMF g0 decOp) (fun S => SetIn K S ∧ SetFit S)
+    (fun v => ∀ x a, decOp v = some (x, a) → WriteIn K x ∧ WriteFit x)
+    (fun _ v _ hs hv hst => ⟨pMF_step_in (fun x a h => (hv x a h).1) hs.1 hst,
+      pMF_step_fit (fun x a h => (hv x a h).2) hs.2 hst⟩) _ _ hinit hok hrun _ hmem
+  simp only [pMF, hd, Option.bind_some, pSeqF] at hsome
+  split at hsome
+  · next hex =>
+    obtain ⟨_, c₀, c₁, c₂, h0, hr, -, hp, -⟩ := hex
+    have hc₁ := SReach_in hr (hS c₀ h0)
+    have hc₁f := SReach_fit hr (hSf c₀ h0)
+    cases hp with
+    | ok ho =>
+      simp only [kstepL, hk, ↓reduceIte] at he ⊢
+      exact mlistL_itemsFit hc₁.1 hc₁f.1 he
+    | obs _ hobs _ => simp [hk] at hobs
+  · simp at hsome
+
+/-- One item's encoding, for an object that fits. -/
+theorem encItemL_length_fit (o : Obj) (h : ObjFit o) : (encItemL o).length ≤ 24 + 5 * 255 + 2 ^ 20 := by
+  obtain ⟨⟨h1, h2, h3, h4, h5⟩, h6⟩ := h
+  have ht : tagV1.length = 3 := rfl
+  simp only [encItemL, List.length_append, rvBytes_length, encodeWith_length, ht]
+  omega
+
+/-- **The encoded length of a list of objects that fit.** -/
+theorem encItemsL_length_fit : ∀ (os : List Obj), (∀ o ∈ os, ObjFit o) →
+    (encItemsL os).length ≤ os.length * (24 + 5 * 255 + 2 ^ 20)
+  | [], _ => by simp [encItemsL]
+  | o :: os, h => by
+    have e : encItemsL (o :: os) = encItemL o ++ encItemsL os := by simp [encItemsL_eq]
+    rw [e, List.length_append, List.length_cons, Nat.succ_mul]
+    have := encItemL_length_fit o (h o List.mem_cons_self)
+    have := encItemsL_length_fit os (fun o' ho => h o' (List.mem_cons_of_mem _ ho))
+    omega
+
+/-- **(K8-42) A successful list's items decode** (`HistOpOk`'s list half), by linearizability, for a
+store within at most six keys whose objects fit. -/
+theorem lin_list_decodes {K : List GoString} {g0 : HSt} {h : List (Op github_com.anishathalye.porcupine.OpV)}
+    (hK : K.length ≤ 6) (hg0 : HStIn K g0) (hg0f : HStFit g0) (hops : OpsIn K h) (hopsf : OpsFit h)
+    (hlin : Linearizable (pMF g0 decOp) h)
+    {op : Op github_com.anishathalye.porcupine.OpV} (hop : op ∈ h) {x : Input} {y : Output}
+    (hd : decOp op.val = some (x, .ok y)) (hk : x.Kind' = W64 4) (he : y.Err' = W64 0) :
+    (decItemRVsL y.Items').isSome ∧ y.Items'.length < 2 ^ 64 := by
+  obtain ⟨os, hy, hl, hf⟩ := lin_list_itemsFit hg0 hg0f hops hopsf hlin hop hd hk he
+  have hlen : (encItemsL os).length < 2 ^ 64 := by
+    have := encItemsL_length_fit os hf
+    have : os.length * (24 + 5 * 255 + 2 ^ 20) ≤ 6 * (24 + 5 * 255 + 2 ^ 20) :=
+      Nat.mul_le_mul_right _ (by omega)
+    omega
+  rw [hy]
+  exact ⟨decItemRVsL_encItemsL_isSome os hlen (fun o ho => (hf o ho).1), hlen⟩
 
 end go
 

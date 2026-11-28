@@ -159,6 +159,44 @@ theorem decItemRVsL_encItemsL (os : List Obj) (hl : (encItemsL os).length < 2 ^ 
       refine ⟨{ d with ResourceVersion' := o.ResourceVersion' } :: ds, by simp [hds], ?_⟩
       simp [hmap]
 
+/-- **(K8-42) A list's items whose fields fit decode** (`decItemRVsL_encItemsL`'s premise). -/
+theorem decItemRVsL_encItemsL_isSome (os : List Obj) (hl : (encItemsL os).length < 2 ^ 64)
+    (hf : ∀ o ∈ os, fitsD o) : (decItemRVsL (encItemsL os)).isSome := by
+  induction os with
+  | nil => simp [encItemsL, decItemRVsL]
+  | cons o os ih =>
+    have he : encItemsL (o :: os) = encItemL o ++ encItemsL os := by
+      simp [encItemsL_eq]
+    rw [he] at hl ⊢
+    have hl' : (encItemsL os).length < 2 ^ 64 := by simp at hl; omega
+    obtain ⟨e, he'⟩ : ∃ e, e = encodeWith tagV1 o := ⟨_, rfl⟩
+    have hel : e.length < 2 ^ 64 := by simp [encItemL, ← he', rvBytes_length] at hl; omega
+    have hn : (bytesBE (rvBytes (W64 (e.length : Int)))).toNat = e.length := by
+      rw [bytesBE_rvBytes]; simp only [W64, BitVec.toNat_ofInt]; omega
+    have hne : encItemL o ++ encItemsL os ≠ [] := by simp [encItemL, rvBytes]
+    have hdrop : (encItemL o ++ encItemsL os).drop 16 = e ++ encItemsL os := by
+      simp [encItemL, ← he', rvBytes]
+    have h8 : ((encItemL o ++ encItemsL os).drop 8).take 8 = rvBytes (W64 (e.length : Int)) := by
+      simp [encItemL, ← he', rvBytes]
+    have h0 : (encItemL o ++ encItemsL os).take 8 = rvBytes o.ResourceVersion' := by
+      simp [encItemL, ← he', rvBytes]
+    have hlen16 : ¬ (encItemL o ++ encItemsL os).length < 16 := by
+      simp [encItemL, rvBytes]
+    have hunf : decItemRVsL (encItemL o ++ encItemsL os) =
+        match decodeD e with
+        | none => none
+        | some d => (decItemRVsL (encItemsL os)).map fun rest =>
+            { d with ResourceVersion' := o.ResourceVersion' } :: rest := by
+      rw [decItemRVsL]
+      simp only [hne, hlen16, dite_false, ite_false]
+      simp only [hdrop, h8, h0, hn]
+      simp only [bytesBE_rvBytes, List.length_append, List.take_left', List.drop_left']
+      simp only [Nat.not_lt.mpr (Nat.le_add_right _ _), ite_false]
+      rfl
+    rw [hunf, he', decodeD_encode tagV1 (Or.inl rfl) o (hf o List.mem_cons_self)]
+    simp only [Option.isSome_map]
+    exact ih hl' (fun o' ho' => hf o' (List.mem_cons_of_mem _ ho'))
+
 /-- **What `HistoryRevs` needs of one operation** (see the file header): the precondition's string is
 shorter than `rvOfMsg`'s pattern, and a successful list's items decode, their encoding shorter than
 `2^64`. -/
