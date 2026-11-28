@@ -661,6 +661,31 @@ theorem bootDpRes {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLate
   iframe #
   unfold latLb; iexact Hll
 
+/-- (hraft_robust dsc) **The log store's lower bound during the boot** (persistent `loLb`), with the boot
+state's log coupling at it (for fix 2's `discLo`). -/
+theorem bootLoLb {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLatest) (s : SState)
+    (tp : Option TermPend) (dp : Option DiscPend) :
+    srvDurInvRaw γ rc i ∗ bootV rc A lat ∗ srvVP rc s tp dp ⊢
+      |NC={E}=> bootV rc A lat ∗ srvVP rc s tp dp ∗ ∃ lo : Nat, loLb rc lo ∗ ⌜logOk rc.fx A s.log lo⌝ := by
+  iintro ⟨#Hi, Hv, Hsv⟩ Hnc
+  imod (bootOpen γ rc i hE A lat) $$ [Hv] Hnc with ⟨Hnc, %X, %HX, Hc, Hs, Hcl⟩
+  · iframe #; iframe
+  ihave ⟨Hc, Hsv, %Hag⟩ := durCoreB_srvVP_agree γ rc i X s tp dp $$ [Hc Hsv]
+  · iframe
+  iunfold durCoreB at Hc
+  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp, H10, H11, H12, #H13, H14⟩
+  ihave #Hlo := latLoAuth_getLo rc $$ H14
+  imod Hcl $$ %X [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14] Hs with Hv
+  · iunfold durCoreB; iframe; iframe #; ipureintro; exact Hp
+  obtain ⟨hA, hlat⟩ := HX
+  obtain ⟨hs, -, hdp⟩ := Hag
+  subst hA hlat hs hdp
+  imodintro
+  iframe
+  iexists X.lo
+  iframe Hlo
+  ipureintro; exact Hp.1
+
 /-- (hraft_robust R5) **Fix 2's discard during the boot**, at `DeleteRange(mn, mx)` with every stored index
 in `mn..mx` (the smallest and largest keys): the window of `.discard d` (`winRes`), and at its commit
 `installDiscard_core` (the log becomes the committed prefix of length `d.x`, the store empty), the snapshot
@@ -673,6 +698,7 @@ theorem bootDiscard_win (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPe
       srvVP rc s none (some d) -∗ stVS rc D g -∗ pendHyps γ i s (.discard d) -∗
       ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) -∗
       monoNatAuthOwn rc.dur.comp (1 : Qp).half c0 -∗ latLb rc d.x -∗ applLb rc d.x -∗
+      discLo rc s (.discard d) (.del true mn mx) -∗
       (ghostVar rc.dur.pw 1 (none : Option Pend) -∗ ∀ (s' : SState) (hi' : w64), srvV rc s' -∗ stVS rc D g -∗
         ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) -∗
         monoNatAuthOwn rc.dur.comp (1 : Qp).half d.x -∗ durLb γ i d.x -∗
@@ -684,15 +710,17 @@ theorem bootDiscard_win (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPe
       |==> (logWin γ rc i (.del true mn mx) ∗
       (logWin γ rc i (.del true mn mx) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A' : LogAbs,
         rc.ownL A' ∗ (∀ hi' : w64, rc.ownL (A'.delete mn mx hi') ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
-  iintro #HI #Hd Hb Hpw Hv Hst Hh Hpe Hcm #Hll #Happ Hk
+  iintro #HI #Hd Hb Hpw Hv Hst Hh Hpe Hcm #Hll #Happ #Hdlo Hk
   imod (winRes_makeP γ rc i s (.discard d) D g ⟨hpre, trivial⟩) $$ [Hpw Hv Hst Hh] with ⟨HW, Hpw, Hq, Hsq⟩
   · iframe
   imodintro
   isplitl [HW]
-  · iunfold logWin; ileft; iexists s, (Pend.discard d); iframe HW; ipureintro; exact ⟨mn, mx, rfl⟩
+  · iunfold logWin; ileft; iexists s, (Pend.discard d); isplitl []; · ipureintro; exact ⟨mn, mx, rfl⟩
+    isplitl []; · iexact Hdlo
+    iexact HW
   iintro HW
   iunfold logWin at HW
-  icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%mn', %mx', %hop, -⟩)
+  icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn', %mx', %hop, -⟩)
   rotate_left
   · cases hop
   ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_backP γ rc i s s' (.discard d) p' D g $$ [HW Hpw Hq Hsq]

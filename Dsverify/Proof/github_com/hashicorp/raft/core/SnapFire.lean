@@ -65,7 +65,7 @@ theorem raft_crash_snap {E : CoPset} (hE : ↑durN ⊆ E) :
     icases Hb with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HL, HS, HSS, %Hp, %Hq, -, Hcomp, %Hr, %Hs5,
       Hlaa, Hlat, Hpend, Htp, Hdp⟩
     iunfold latLoAuth at Hlaa
-    icases Hlaa with ⟨Hlaa, -⟩
+    icases Hlaa with ⟨Hlaa, Hloa⟩
     unfold srvDead deadCore
     iframe
     ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2, Hq, Hr, Hs5⟩
@@ -169,7 +169,7 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
         X'.lo = X.lo ∧ X'.c = X.c ∧ X'.pend = X.pend⌝ := by
   iintro ⟨#HI, Hd, Hcomp, Hlat, Hpd, Hw⟩
   unfold srvDead
-  icases Hd with ⟨Hc, Hsv, Hst⟩
+  icases Hd with ⟨Hc, Hsv, Hst, Hloa⟩
   iunfold snapWin at Hw
   ihave ⟨Hnew, Hbr⟩ := Hw $$ %hb
   iunfold deadCore at Hc
@@ -192,7 +192,7 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
     iexists X
     rw [hkeep]
     iframe Hcomp Hlat Hpd
-    isplitl [Ho Hdv Hlc Htc Hcc Hlok Hcase Htp Hdp Hsv Hst]
+    isplitl [Ho Hdv Hlc Htc Hcc Hlok Hcase Htp Hdp Hsv Hst Hloa]
     · ileft
       unfold deadCore latestDur
       iframe
@@ -253,7 +253,7 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
     iexists { X with lat := some (m, b) }
     rw [hnew]
     iframe Hcomp Hlat
-    isplitl [Ho Hdv Hlc Htc Hcc Hnew Hcase' Htp Hdp Hsv Hst]
+    isplitl [Ho Hdv Hlc Htc Hcc Hnew Hcase' Htp Hdp Hsv Hst Hloa]
     · ileft
       unfold deadCore latestDur
       dsimp only

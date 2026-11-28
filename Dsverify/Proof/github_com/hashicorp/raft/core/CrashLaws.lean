@@ -1618,10 +1618,12 @@ theorem storeLogs_app_win (s : SState) (es : RLog) (D : StableAbs) (g : w64)
   · iframe
   imodintro
   isplitl [HW]
-  · iunfold logWin; ileft; iexists s, (Pend.app es); iframe HW; ipureintro; rfl
+  · iunfold logWin; ileft; iexists s, (Pend.app es); isplitl []; · ipureintro; rfl
+    isplitl []; · simp only [discLo]; ipureintro; trivial
+    iexact HW
   iintro HW
   iunfold logWin at HW
-  icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%mn, %mx, %hop, -⟩)
+  icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn, %mx, %hop, -⟩)
   rotate_left
   · cases hop
   ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_back γ rc i s s' (.app es) p' D g rfl $$ [HW Hpw Hq Hsq]
@@ -1690,10 +1692,12 @@ theorem storeLogs_cfg_win (s : SState) (e : Entry) (k p : Nat) (D : StableAbs) (
   · iframe
   imodintro
   isplitl [HW]
-  · iunfold logWin; ileft; iexists s, (Pend.cfg e k p); iframe HW; ipureintro; rfl
+  · iunfold logWin; ileft; iexists s, (Pend.cfg e k p); isplitl []; · ipureintro; rfl
+    isplitl []; · simp only [discLo]; ipureintro; trivial
+    iexact HW
   iintro HW
   iunfold logWin at HW
-  icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%mn, %mx, %hop, -⟩)
+  icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn, %mx, %hop, -⟩)
   rotate_left
   · cases hop
   ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_back γ rc i s s' (.cfg e k p) p' D g rfl $$ [HW Hpw Hq Hsq]
@@ -1771,11 +1775,12 @@ theorem storeLogs_fstore_win_k (s : SState) (prev pt : Nat) (ents : RLog) (lci j
   · iframe
   imodintro
   isplitl [HW]
-  · iunfold logWin; ileft; iexists s, (Pend.fstore prev pt ents lci j lc); iframe HW; ipureintro
-    rw [hk]; rfl
+  · iunfold logWin; ileft; iexists s, (Pend.fstore prev pt ents lci j lc); isplitl []; · ipureintro; rw [hk]; rfl
+    isplitl []; · simp only [discLo]; ipureintro; trivial
+    iexact HW
   iintro HW
   iunfold logWin at HW
-  icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%mn, %mx, %hop, -⟩)
+  icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn, %mx, %hop, -⟩)
   rotate_left
   · cases hop
   ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_back γ rc i s s' (.fstore prev pt ents lci j lc) p' D g rfl $$ [HW Hpw Hq Hsq]
@@ -1920,10 +1925,12 @@ theorem deleteRange_trunc_win (s : SState) (prev pt : Nat) (ents : RLog) (lci j 
   · iunfold pendHyps; iframe; iexact Hh
   imodintro
   isplitl [HW]
-  · iunfold logWin; ileft; iexists s, (Pend.trunc prev pt ents lci j); iframe HW; ipureintro; rfl
+  · iunfold logWin; ileft; iexists s, (Pend.trunc prev pt ents lci j); isplitl []; · ipureintro; rfl
+    isplitl []; · simp only [discLo]; ipureintro; trivial
+    iexact HW
   iintro HW
   iunfold logWin at HW
-  icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%mn, %mx, %hop, -, -, #Hlb⟩)
+  icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn, %mx, %hop, -, -, #Hlb⟩)
   rotate_left
   · cases hop
   ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_back γ rc i s s' (.trunc prev pt ents lci j) p' D g rfl $$ [HW Hpw Hq Hsq]
@@ -2000,10 +2007,19 @@ theorem deleteRange_discard_win (s : SState) (d : DiscPend) (D : StableAbs) (g :
   · iframe
   imodintro
   isplitl [HW]
-  · iunfold logWin; ileft; iexists s, (Pend.discard d); iframe HW; ipureintro; exact ⟨1, mx, rfl⟩
+  · iunfold logWin; ileft; iexists s, (Pend.discard d)
+    isplitl []
+    · ipureintro; exact ⟨1, mx, rfl⟩
+    isplitl []
+    · simp only [discLo]
+      iright
+      isplitl []
+      · ipureintro; exact hmx
+      ileft; ipureintro; exact Nat.le_refl 1
+    iexact HW
   iintro HW
   iunfold logWin at HW
-  icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%mn, %mx', %hop, -⟩)
+  icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn, %mx', %hop, -⟩)
   rotate_left
   · cases hop
   ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_backP γ rc i s s' (.discard d) p' D g $$ [HW Hpw Hq Hsq]
@@ -2394,7 +2410,7 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
     Inv γ ∗ srvDead γ rc i X ∗ winRes γ rc i s p ⊢ |={E}=> ∃ X' : SrvDur, deadCore γ rc i X' ∗
       ⌜X'.A.m = A'.m ∧ X'.A.ci = A'.ci ∧ X'.D = D' ∧ X'.lat = X.lat⌝ := by
   unfold srvDead
-  iintro ⟨#HI, ⟨Hc, Hsv, Hst⟩, HW⟩
+  iintro ⟨#HI, ⟨Hc, Hsv, Hst, -⟩, HW⟩
   iunfold winRes at HW
   icases HW with ⟨-, Hq, ⟨%D0, %g0, Hsq, %hwp⟩, Hh, %hpre⟩
   unfold srvVPq stVq
@@ -2679,7 +2695,7 @@ theorem dead_voteCand (X : SrvDur) (vb : List w8) :
       ∃ X' : SrvDur, deadCore γ rc i X' ∗
         ⌜X'.lat = X.lat ∧ X'.A = X.A ∧ X'.D = { X.D with bytes := X.D.bytes.insert (go!"LastVoteCand" : List w8) vb }⌝ := by
   unfold srvDead
-  iintro ⟨⟨Hc, Hsv, Hst⟩, HW⟩
+  iintro ⟨⟨Hc, Hsv, Hst, -⟩, HW⟩
   iunfold stWin at HW
   icases HW with (⟨%s', %p', %hok, -⟩ | ⟨%vb', %s', %hop, Hq⟩ | ⟨%kb, %v, %D', %g', %hop, -⟩)
   · exfalso
@@ -2709,8 +2725,91 @@ theorem dead_voteCand (X : SrvDur) (vb : List w8) :
 /-- (R2) No window survived: the dead state as is. -/
 theorem srvDead_deadCore (X : SrvDur) : srvDead γ rc i X ⊢ deadCore γ rc i X := by
   unfold srvDead
-  iintro ⟨H, -, -⟩
+  iintro ⟨H, -, -, -⟩
   iexact H
+
+/-- (hraft_robust dsc) With an exact `FirstIndex`'s `logOk` (every stored key in `max lo 1..|L|`), deleting a
+range from at most `max lo 1` to at least `|L|` empties the store. -/
+theorem del_empty_of_logOk (A : LogAbs) (L : RLog) (lo mn mx : Nat) (h : logOk true A L lo)
+    (hmn : mn ≤ 1 ∨ mn ≤ lo) (hmx : L.length ≤ mx) : LogAbs.del A.m mn mx = ∅ := by
+  apply GMap.ext
+  intro k
+  rw [crash_lookup_del, GMap.lookup_empty]
+  split
+  · rfl
+  · rename_i hr
+    rcases hk : A.m.lookup k with _ | e
+    · rfl
+    · have he := h.1 k e hk
+      have h1 := gprot.ent_pos he
+      have h2 := gprot.ent_le_length he
+      have h3 := h.2.2 rfl k e hk
+      exact absurd ⟨by omega, by omega⟩ hr
+
+/-- (hraft_robust dsc) `deadCore`'s log coupling, keeping it. -/
+theorem deadCore_logOk (X : SrvDur) :
+    deadCore γ rc i X ⊢ deadCore γ rc i X ∗ ⌜logOk rc.fx X.A X.s.log X.lo⌝ := by
+  iintro Hc
+  iunfold deadCore at Hc
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, Hlat, Htp, Hdp⟩
+  isplitl
+  · iunfold deadCore; iframe; ipureintro; exact Hp
+  · ipureintro; exact Hp.1
+
+open Iris.MonoNat in
+private theorem dsc_auth_lb_le (γn : GName) (q : Qp) (n m : Nat) :
+    monoNatAuthOwn (GF := GF) γn q n ∗ monoNatLbOwn γn m ⊢ monoNatAuthOwn γn q n ∗ ⌜m ≤ n⌝ := by
+  unfold monoNatAuthOwn monoNatLbOwn
+  iintro ⟨H1, #H2⟩
+  icombine H1 H2 gives %Hvalid
+  iframe H1
+  ipureintro; exact ((both_dfrac_valid _ _ _).mp Hvalid).2
+
+/-- (hraft_robust dsc, r6x R6) **A surviving discard empties the store** (with an exact `FirstIndex`,
+`rc.fx = true`): the window of a main-goroutine log write `op` firing `p` at `s` (`logWin`'s first disjunct:
+`pendLogOk`, `discLo`, `winRes`) over the dead state `X`: if `p` is a discard, `op` deletes `mn..mx` and the
+image `LogAbs.del X.A.m mn mx` is empty (the window's view is `X.s`; `discLo` bounds the range by `|X.s.log|`
+and `max X.lo 1`, `srvDead`'s `lo` authority; every stored key is in between, `logOk`). For `dead_fire`'s
+`pendStoreOk (.discard _)`. -/
+theorem dead_discard_empty (X : SrvDur) (s : SState) (p : Pend) (op : LogOp) (hfx : rc.fx = true)
+    (hp : pendLogOk s p op) :
+    srvDead γ rc i X ∗ winRes γ rc i s p ∗ discLo rc s p op ⊢
+      srvDead γ rc i X ∗ winRes γ rc i s p ∗
+        ⌜∀ d, p = .discard d → ∃ mn mx, op = .del true mn mx ∧ LogAbs.del X.A.m mn mx = ∅⌝ := by
+  cases p
+  case discard d =>
+    obtain ⟨mn, mx, rfl⟩ := hp
+    iintro ⟨Hd, HW, Hdl⟩
+    iunfold discLo at Hdl
+    icases Hdl with (%hf | ⟨%hmx, Hmn⟩)
+    · rw [hfx] at hf; cases hf
+    unfold srvDead winRes
+    icases Hd with ⟨Hc, Hsv, Hst, Hloa⟩
+    icases HW with ⟨Hpw, Hq, Hrest⟩
+    unfold srvVPq
+    icombine Hsv Hq gives %h1
+    have e1 := h1.2
+    simp only [Prod.mk.injEq] at e1
+    obtain ⟨hs, -, -⟩ := e1
+    ihave ⟨Hc, %hlog⟩ := deadCore_logOk γ rc i X $$ Hc
+    rw [hfx] at hlog
+    ihave ⟨Hloa, %hmn⟩ : monoNatAuthOwn rc.dur.lo 1 X.lo ∗ ⌜mn ≤ 1 ∨ mn ≤ X.lo⌝ $$ [Hloa Hmn]
+    · icases Hmn with (%h | #Hlb)
+      · iframe Hloa; ipureintro; exact Or.inl h
+      · unfold loLb
+        ihave ⟨Hloa, %h⟩ := dsc_auth_lb_le rc.dur.lo 1 X.lo mn $$ [$Hloa $Hlb]
+        iframe Hloa; ipureintro; exact Or.inr h
+    iframe Hc Hsv Hst Hloa Hpw Hq Hrest
+    ipureintro
+    intro d' _
+    refine ⟨mn, mx, rfl, del_empty_of_logOk X.A X.s.log X.lo mn mx hlog hmn ?_⟩
+    rw [hs]; exact hmx
+  all_goals
+    iintro ⟨Hd, HW, -⟩
+    iframe Hd HW
+    ipureintro
+    intro d hd
+    cases hd
 
 /-- (R2) **The next generation's vacant state**, from the dead state and the store authorities of
 the next generation's handles `rc'` at the surviving image (the same entries and written commit

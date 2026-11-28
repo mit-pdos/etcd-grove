@@ -161,6 +161,15 @@ theorem latLoAuth_get (rc : RCtx GF) {lat : SnapLatest} {lo : Nat} :
   icases H with ⟨Hl, -⟩
   iapply monoNatLbOwn_get $$ Hl
 
+/-- (hraft_robust dsc) The log store's lower bound's lower bound (`latLoAuth`). -/
+theorem latLoAuth_getLo (rc : RCtx GF) {lat : SnapLatest} {lo : Nat} :
+    ⊢ latLoAuth rc lat lo -∗ loLb rc lo := by
+  iintro H
+  iunfold latLoAuth at H
+  icases H with ⟨-, Hl⟩
+  unfold loLb
+  iapply monoNatLbOwn_get $$ Hl
+
 /-- (hraft_robust lo) The latest snapshot's index's lower bounds are below it (`latLoAuth`). -/
 theorem latLoAuth_valid (rc : RCtx GF) {lat : SnapLatest} {lo : Nat} (x : Nat) :
     ⊢ latLoAuth rc lat lo -∗ monoNatLbOwn rc.dur.lat x -∗ ⌜x ≤ latIdxD lat⌝ := by
@@ -484,10 +493,11 @@ def deadCore (X : SrvDur) : IProp GF :=
     latestDur γ rc i X.lat X.pend X.dp ∗ tpRes γ X.tp ∗ dpRes γ i X.s X.dp)
 
 /-- (R2) What `raft_crash` leaves: `deadCore` and `durBody`'s halves of the main goroutine's state
-and stable-store views (for a surviving window's agreement, `dead_fire`). -/
+and stable-store views (for a surviving window's agreement, `dead_fire`), and the log store's lower bound's
+authority (hraft_robust dsc: a surviving discard's `loLb`, `dead_discard_empty`). -/
 def srvDead (X : SrvDur) : IProp GF :=
   iprop(deadCore γ rc i X ∗ ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗
-    ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged))
+    ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗ monoNatAuthOwn rc.dur.lo 1 X.lo)
 
 /-- (R2, R1 §1.3) **The crash of a generation**: with `crashed`, the generation's crash token and a
 later credit (`durBody`'s stores are not timeless), the crash state is taken out of the invariant
@@ -509,7 +519,9 @@ theorem raft_crash {E : CoPset} (hE : ↑durN ⊆ E) :
     imodintro
     iexists X
     iunfold durBody at Hb
-    icases Hb with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HL, HS, HSS, %Hp, %Hq, -, Hcomp, %Hr, %Hs5, -, Hlat, Hpend, Htp, Hdp⟩
+    icases Hb with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HL, HS, HSS, %Hp, %Hq, -, Hcomp, %Hr, %Hs5, Hlaa, Hlat, Hpend, Htp, Hdp⟩
+    iunfold latLoAuth at Hlaa
+    icases Hlaa with ⟨-, Hloa⟩
     unfold srvDead deadCore
     iframe
     ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2, Hq, Hr, Hs5⟩
@@ -535,7 +547,7 @@ theorem raft_crash_auth {E : CoPset} (hE : ↑durN ⊆ E) :
     iunfold durBody at Hb
     icases Hb with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HL, HS, HSS, %Hp, %Hq, -, Hcomp, %Hr, %Hs5, Hlaa, Hlat, Hpend, Htp, Hdp⟩
     iunfold latLoAuth at Hlaa
-    icases Hlaa with ⟨Hlaa, -⟩
+    icases Hlaa with ⟨Hlaa, Hloa⟩
     unfold srvDead deadCore
     iframe
     ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2, Hq, Hr, Hs5⟩

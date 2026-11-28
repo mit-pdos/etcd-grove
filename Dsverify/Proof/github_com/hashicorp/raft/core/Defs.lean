@@ -1328,12 +1328,25 @@ def pendStOk (s : SState) : Pend → StableOp → Prop
   | .term .elect, op => op = .setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))
   | _, _ => False
 
+/-- (hraft_robust dsc, r6x R6) **A discard's range covers the store** (`logWin`'s main writes): with an exact
+`FirstIndex` (`rc.fx = true`), the deleted range `mn..mx` reaches the log's end (`|s.log| ≤ mx`) and starts at
+most at `max lo 1` (`loLb rc mn`, or `mn ≤ 1`), so that, every stored key being in `max lo 1..|s.log|`
+(`logOk`'s clauses), a crash keeping the delete finds the store empty (`dead_discard_empty`). The install's discard
+deletes `1..mx` with `|s.log| ≤ mx`; fix 2's (`NewRaft`) `FirstIndex..LastIndex` of a non-empty store. With
+`rc.fx = false` (no crash) nothing. Other writes: nothing. -/
+def discLo (rc : RCtx GF) (s : SState) : Pend → LogOp → IProp GF
+  | .discard _, .del _ mn mx => iprop(⌜rc.fx = false⌝ ∨ ⌜s.log.length ≤ mx⌝ ∗ (⌜mn ≤ 1⌝ ∨ loLb rc mn))
+  | _, _ => iprop(True)
+
+instance discLo_persistent (rc : RCtx GF) s p op : Persistent (discLo (GF := GF) rc s p op) := by
+  unfold discLo; rcases p with _ | _ | _ | _ | _ | _ | _ <;> rcases op with _ | _ <;> infer_instance
+
 /-- (hraft_robust) **Raft's window family for its log store** (`isLogStore`'s `Wl`): a write of the main
 goroutine lends `winRes` of the step it fires; the snapshot goroutine's compaction (`DeleteRange` up to the
 frontier) lends only the frontier's bound. (Pre-model writes, `BootstrapCluster` on a fresh disk: stage
 R5/the kit.) -/
 def logWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : LogOp) : IProp GF :=
-  iprop((∃ (s : SState) (p : Pend), ⌜pendLogOk s p op⌝ ∗ winRes γ rc i s p) ∨
+  iprop((∃ (s : SState) (p : Pend), ⌜pendLogOk s p op⌝ ∗ discLo rc s p op ∗ winRes γ rc i s p) ∨
     (∃ mn mx : Nat, ⌜op = .del false mn mx⌝ ∗ compLb rc mx ∗ latLb rc mx ∗ durLb γ i mx))
 
 /-- (hraft_robust) **Raft's window family for its stable store** (`isStableStore`'s `Ws`): the vote's second
