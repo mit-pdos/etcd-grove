@@ -31,8 +31,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Fresh.wp_proof
     (wp_raftFile : github_com.hashicorp.raft.examples.hraftnet.disk.raftFile.spec (GF := GF) (hG := hG))
     (wp_persist : github_com.hashicorp.raft.examples.hraftnet.disk.Disk.persist.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.disk.Fresh.spec (GF := GF) (hG := hG) := by
-  intro γd f R qc dir Wl Ws Wf s hf hname
-  iintro %Φ #Hpkg #Hos #Hsh #Hdi Hds Hdh Hcp HWf HΦ
+  intro g qc dir Wl Ws Wf hf hname
+  iintro %Φ #Hpkg #Hos #Hsh #Hdi #Hinv Hrec Hdh Hcp HΦ
   wp_func_call
   wp_call
   try wp_auto
@@ -43,9 +43,6 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Fresh.wp_proof
   ihave Hmem := diskMem0_empty «$r0_ptr» $$ [ents keys vals ikeys ivals staged commit]
   · iunfold diskMem0; iframe
   rw [show (⟨[], [], [], W64 0⟩ : DiskImg) = emptyImg from rfl]
-  imod (disk_boot_fresh γd f R Wl Ws Wf s ⊤) $$ Hds HWf with ⟨%g, %Hg, #Hinv, Htk, Hl, Hs, Hrec⟩
-  obtain ⟨hgd, hgf, hgR⟩ := Hg
-  subst hgd hgf hgR
   ipersist file
   wp_bind (App (Val #(methods (go.GoType.PointerType Disk.ty) go!"persist" #«$r0_ptr»)) (Val #()))
   iapply (wp_persist g «$r0_ptr» emptyImg (W64 0) qc) $$ Hpkg file [] Hos Hsh Hdi Hmem Hdh Hcp
@@ -59,8 +56,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Fresh.wp_proof
   ipersist mu
   try wp_auto
   imodintro
-  iapply HΦ $$ %g %«$r0_ptr» [] [] Htk Hl Hs HWf
-  · ipureintro; exact ⟨rfl, rfl, rfl⟩
+  iapply HΦ $$ %«$r0_ptr» [] HWf
   · iunfold isDisk; iexists «$v0_ptr»; iframe #; ipureintro; exact hf
 
 end sec

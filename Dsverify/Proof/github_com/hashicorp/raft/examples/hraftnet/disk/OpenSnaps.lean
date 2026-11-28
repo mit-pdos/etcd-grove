@@ -35,7 +35,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.OpenSnaps.wp_proof
     github_com.hashicorp.raft.examples.hraftnet.disk.OpenSnaps.spec (GF := GF) (hG := hG) := by
   intro γd f R qc dir Qc Wf v lat svs hf hname hv
   obtain ⟨S, hok, rfl, hm⟩ := hv
-  iintro %Φ #Hpkg #Hos #Hsh #Hdi Hds Hdh Hcp HΦ
+  iintro %Φ #Hpkg #Hos #Hsh #Hdi Hdh Hcp HAU
   ihave #Hdur : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.durable $$ []
   · iPkgInit
   wp_func_call
@@ -44,21 +44,41 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.OpenSnaps.wp_proof
   wp_apply wp_snapFile
   rw [← hname]
   wp_bind (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.durable.Read)) _)
+  -- the read: the caller's first atomic update, its state unchanged; its commit gives the boot's
   iapply (wp_wand_r (Φ := fun w => iprop(⌜w = DurFs.readRes (some (encSnap S))⌝ ∗
-    DurFs.durSt γd ⟨some (encSnap S), none⟩ ∗ DurFs.durHandle γd f R ∗ Fs.osCallPerm (Fs.callKey R f.d) qc)))
-  isplitl [Hds Hdh Hcp]
+    AU <{ ∃∃ s : DurFs.DurSt, DurFs.durSt (GF := GF) γd s ∗ ⌜s = ⟨some (encSnap S), none⟩⌝ }> @ ⊤, ∅
+      <{ ∀∀ (g : SnapGen) (lat' : SnapLatest), ⌜g.γd = γd ∧ g.f = f ∧ g.R = R⌝ ∗ snapsInv g Qc Wf ∗
+          token g.γk ∗ snapsOwn g lat' ∗ latEquiv lat lat' svs,
+        COMM (∀ s : Loc, isSnaps g s Qc Wf -∗ Φ (PairV #s #interface.nil)) }> ∗
+    DurFs.durHandle γd f R ∗ Fs.osCallPerm (Fs.callKey R f.d) qc)))
+  isplitl [HAU Hdh Hcp]
   · iapply (wp_Read γd f R qc hf) $$ Hdur Hos Hsh Hdi Hdh Hcp
     iauintro
     unfold atomic_acc
-    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ DurFs.durAuMask from Std.LawfulSet.empty_subset)
-    iintro Hclose
+    ihave Hacc := aupd_aacc $$ HAU
+    unfold atomic_acc
+    imod Hacc with Hacc
+    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+    icases Hacc with ⟨%s, ⟨Hds, %Hs⟩, Hucl⟩
+    subst Hs
+    imodintro
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
     iexists ⟨some (encSnap S), none⟩
     iframe Hds
     isplit
-    · iintro Hds; imod Hclose with -; imodintro; iframe
-    · iintro Hds; imod Hclose with -; imodintro; iintro Hdh Hcp; iframe; ipureintro; rfl
-  iintro %w ⟨%Hw, Hds, Hdh, Hcp⟩
+    · iintro Hds
+      icases Hucl with ⟨Habort, -⟩
+      iapply Habort
+      iframe
+      ipureintro; rfl
+    · iintro Hds
+      icases Hucl with ⟨-, Hcommit⟩
+      imod Hcommit $$ Hds with HB
+      imodintro
+      iintro Hdh Hcp
+      iframe
+      ipureintro; rfl
+  iintro %w ⟨%Hw, HB, Hdh, Hcp⟩
   subst Hw
   try wp_auto
   simp only [Option.isSome_some, Bool.not_true]
@@ -74,7 +94,30 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.OpenSnaps.wp_proof
   · iframe #; iunfold snapsMem0; iexists zeroValDef, slice.nil, W64 0; iframe; ipureintro; rfl
   icases snapsMem_at _ _ $$ Hmem with ⟨%has, %mv, %dt, Hmem⟩
   icases snapMem_lat _ _ _ _ _ $$ Hmem with ⟨Hmem, #Hr, %Hmv⟩
-  imod (snap_boot γd f R Qc Wf S hok (latOfMem S.latest mv) ⊤) $$ Hds Hr with ⟨%g, %Hg, #Hinv, Htk, Hl, Hrec⟩
+  -- the boot: the caller's second atomic update hands over the state, the invariant is allocated over it
+  ihave Hboot : iprop(|={⊤}=> ∃ g : SnapGen, ⌜g.γd = γd ∧ g.f = f ∧ g.R = R⌝ ∗ snapsInv g Qc Wf ∗
+      ghostVar g.γw (1 : Qp).half ((latOfMem S.latest mv, S.latest, SnapWin.idle) : SnapRec) ∗
+      (∀ s : Loc, isSnaps g s Qc Wf -∗ Φ (PairV #s #interface.nil))) $$ [HB]
+  · ihave Hacc := aupd_aacc $$ HB
+    unfold atomic_acc
+    imod Hacc with Hacc
+    isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+    icases Hacc with ⟨%s, ⟨Hds, %Hs⟩, Hucl⟩
+    subst Hs
+    imod (snap_boot γd f R Qc Wf S hok (latOfMem S.latest mv) ∅) $$ Hds Hr with ⟨%g, %Hg, #Hinv, Htk, Hl, Hrec⟩
+    icases Hucl with ⟨-, Hcommit⟩
+    imod Hcommit $$ %g %(latOfMem S.latest mv) [Htk Hl] with HΦ
+    · isplitr
+      · ipureintro; exact Hg
+      isplitr
+      · iexact Hinv
+      iframe Htk Hl
+      iapply latEquiv_of lat _ S.latest svs hm; iexact Hr
+    imodintro
+    iexists g
+    iframe HΦ Hrec Hinv
+    ipureintro; exact Hg
+  imod Hboot with ⟨%g, %Hg, #Hinv, Hrec, HΦ⟩
   obtain ⟨hgd, hgf, hgR⟩ := Hg
   subst hgd hgf hgR
   imod sync.init_Mutex (snapsLockInv g «$r0_ptr») ⊤ «$v0_ptr» $$ [«$v0»] [Hmem Hrec Hdh Hcp] with #Hmu
@@ -85,10 +128,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.OpenSnaps.wp_proof
   ipersist file
   try wp_auto
   imodintro
-  iapply HΦ $$ %g %«$r0_ptr» %(latOfMem S.latest mv) [] [] Htk Hl []
-  · ipureintro; exact ⟨rfl, rfl, rfl⟩
-  · iunfold isSnaps; iexists «$v0_ptr»; iframe #; ipureintro; exact hf
-  · iapply latEquiv_of lat _ S.latest svs hm; iexact Hr
+  iapply HΦ $$ %«$r0_ptr»
+  iunfold isSnaps; iexists «$v0_ptr»; iframe #; ipureintro; exact hf
 
 end proof
 

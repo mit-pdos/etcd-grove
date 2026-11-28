@@ -150,6 +150,39 @@ theorem snapsCrash (Q : OsState → OsState → Prop) (L' : GooseLocalGS GF) (g 
   iframe
   ipureintro; exact hDl'
 
+/-- **The snapshot store's crash lemma without the client view** (`snapsCrash`'s first part): the file's state
+after the crash, its content unconstrained (for a generation whose contents do not matter to the next one, as
+when its first start had not written its marker). -/
+theorem snapsCrash_nv (Q : OsState → OsState → Prop) (L' : GooseLocalGS GF) (g : SnapGen)
+    (Qc : SnapshotMeta → List w8 → IProp GF) (Wf : IProp GF) (Dl : List Ino) (tt : Bool) (V' : Hist)
+    (hD : ∀ i ∈ Dl, V'.now.entry g.f.J g.f.b ≠ some (.file i) ∧ V'.now.entry g.f.J g.f.tb ≠ some (.file i)) :
+    ⊢ snapsInv g Qc Wf -∗ crashed (hC := hG.goose_localGS.goose_crashGS) -∗ token g.γk -∗ £ 1 -∗
+      DurFs.durInv (L := hG.goose_localGS) g.γd g.f -∗ DurFs.durCrashTok (GF := GF) g.γd -∗
+      osSharedInv (L := hG.goose_localGS) g.R -∗
+      crashRest Q (gooseOsGS (L := hG.goose_localGS)) (gooseOsGS (L := L')) Dl tt V' ={⊤}=∗
+      ∃ (v : Option GoString) (Dl' : List Ino),
+        ⌜∀ i ∈ Dl', V'.now.entry g.f.J g.f.b = some (.file i) ∨ V'.now.entry g.f.J g.f.tb = some (.file i)⌝ ∗
+        DurFs.durFound (L := L') g.f V'.now v ∗ DurFs.durFoundTmp (L := L') g.f V'.now ∗
+        crashRest Q (gooseOsGS (L := hG.goose_localGS)) (gooseOsGS (L := L')) (Dl' ++ Dl) tt V' := by
+  iintro #Hinv #Hcr Htk Hlc #Hdi Hdc #Hsh Hrest
+  iunfold snapsInv at Hinv
+  imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hb, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hb with Hb
+  iunfold snapsBody at Hb
+  icases Hb with ⟨%lat0, %lt, %w, %s, Hds, Hrec0, Hb⟩
+  icases Hb with (- | ⟨-, Htk'⟩)
+  rotate_left
+  · iexfalso; iapply token_exclusive $$ Htk Htk'
+  imod DurFs.durInv_crash Q hG.goose_localGS L' g.γd g.f g.R Dl tt V' s (⊤ \ ↑snapsN) durN_sub_diff_snaps
+    osShN_sub_diff_snaps hD $$ Hdi Hcr Hdc Hds Hsh Hrest
+    with ⟨%v, %Dl', ⟨-, %hDl'⟩, Hds, Hf, Ht, Hrest⟩
+  imod Hclose $$ [Hds Hrec0 Htk] with -
+  · inext; iunfold snapsBody; iexists lat0, lt, w, s; iframe Hds Hrec0; iright; iframe #; iframe
+  imodintro
+  iexists v, Dl'
+  iframe
+  ipureintro; exact hDl'
+
 end crash
 
 end github_com.hashicorp.raft.examples.hraftnet.disk
