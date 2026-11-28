@@ -1313,3 +1313,49 @@ for the law's discharge.
 `Client__List.lean`'s 16 importers (k8s `all.TopLevelRobustness`, `compactor`/`etcd3`/`storage.etcd3` `Results`,
 `KvLinked`). `etc/tier-check.py --check`: ok. No top-level statement, axiom, trusted
 text or `sorry` changed.
+
+## Handoff K8-25 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. **The watch refactor is done, as K8-24 designed** (`38ba9134bd`). No axiom, no `sorry`,
+no top-level statement or trusted text changed.
+- Checked first in the source: neither call site reads the auth row or the element's KV names. `startWatching:~760`
+  and `runWatchLoop:~260` both drop the last two components of `watchStateElemP` (the row and `cmpOkOf γk`).
+- New defs module `Proof/k8s_io/apiserver/pkg/storage/etcd3/KvWatcherDefs.lean` defines:
+  - `kvWatcherK w γk`: the triple, with post `∃ γ' R, ⌜γ'.st = γk.st⌝ ∗ isSpsc … (watchStateElemP γ' γw norm Q R) …`
+    and the pkgInits captured;
+  - `clientWatchOk` (moved from `CompactorDefs.lean`): `∃ w, Watcher ↦□ … ∗ kvWatcherK w γk ∗ ctxErrClientAllW`;
+  - the in-process instance `kvWatcherK_of_client`/`clientWatchOk_of_client`, from `watcher.Watch.spec` at `n = 0`;
+  - `ctxErrClientAllW_of_client`.
+- `client_Watch_field` (runWatchLoop) now goes through the contract. `runWatchLoop` and `startWatching` lost their
+  `watcher.Watch.spec` callee (`etc/link-lean-first-k8s-etcd3.txt`, Link regenerated).
+- The producers now take `wp_Watch`: `WatchEnvN.clientWatchOk_of_regs`, `k8s_compactor.{Main,MainPartition}` and
+  `k8s_etcd3.{Main,MainPartition,MainCluster}`. They are linked in `etc/link-lean-first-k8setcd3.txt` (Link
+  regenerated) and by hand in both `MainLinked.lean`.
+- `WatchCons.clientWatchOk_ctxErr` and `storeWatchOk_ctxErr` now read `ctxErrClientAllW` directly.
+- Dist instance still to write: `kvWatcherK w Γ.kv` from `kvWatcherW_of_dist` (`γ' := Γ.kv`, `R := True`), plus
+  `ctxErrClientAllW_of`.
+
+**Vocabulary diff: empty.** `etc/theorem-tcb.py` for `k8s_robust_single_process` and `k8s_authz_robust` was run
+before (`/shared/tmp/k8-25/tcb-before/`) and after (`/shared/tmp/k8-25/tcb-after/`); `diff -r` is empty.
+
+**`kv.Get`'s owned variant: drafted, never checked (session stopped for context).** The draft is in
+`/shared/tmp/k8-25/draft/` and is not on the branch:
+- `Spec_kv__GetO.lean` goes to `Spec/go_etcd_io/etcd/client/v3/kv__GetO.lean`: `kv.Get.specO` is `kv.Get.spec` with
+  `rangeRespMsgO`.
+- `Proof_kv__GetO.lean` goes to `Proof/…/kv__GetO.lean`: `kv.Get.wp_proofO` is `kv.Get.wp_proof` without
+  `rangeCallOut_persist`. It unfolds `rangeCallOut` and `rangeStOk` in the success arm; the error arm is unchanged
+  and still goes through `rangeCallOut_st`.
+
+Copy both into place, then check them with `etc/lean-check.py`.
+
+**Next:** check and commit `kv.Get.specO`. Then build the dist `K` over `kvGetFuture.law` and `NewStoreOnly` on it,
+and the dist `storeWatchOk` over `kvWatcherK`.
+
+**Build of record**: `38ba9134bd`, fk-lean1, exit 0. That is the cone of 703 modules through the 6 leaves:
+- k8s `all.TopLevelRobustness`;
+- `compactor`/`etcd3` `Results`;
+- `dist.NoForeignErase`;
+- `etcd3.SharedAccept`;
+- the k8s etcd3 `Results`.
+
+Log: `/shared/tmp/k8-25/build1.log`. `etc/tier-check.py --check`: ok.
