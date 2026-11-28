@@ -88,6 +88,44 @@ def taChansAtS (ta : Loc) (S1 : IProp GF) : IProp GF :=
       ownBroadcastChan c γc S1 .Unknown) ∗
     taChansAtN ta iprop(True))
 
+/-- (pr-nocrash etcd#22223, 2026-11-28) `ep`'s merge fields (`raftTerm`, `replayTerms`), at any values. -/
+def epMergeOwn (ep : Loc) : IProp GF :=
+  iprop(∃ (rt : w64) (terms : GoSlice), epRaftTermAddr ep ↦ rt ∗ epReplayTermsAddr ep ↦ terms)
+
+/-- (pr-nocrash etcd#22223) **`ep`'s merge fields after a batch** of raft term `rt` at the log length `n`:
+what `run`'s merged-snapshot job reads (until the PR `applyAll` merged a queued `MsgSnap` itself,
+at its batch's `rt` and replay view). -/
+def epMergeAt (ep : Loc) (γ : RNNames GF) (rt : w64) (n : Nat) : IProp GF :=
+  iprop(∃ terms : GoSlice, epRaftTermAddr ep ↦ rt ∗ epReplayTermsAddr ep ↦ terms ∗
+    rnRtOk γ rt n ∗ rnReplayJob γ terms rt n)
+
+/-- (pr-nocrash etcd#22223) **`ep`'s merge fields after `applyAll`**: the batch's (`epMergeAt`), or, when
+`applyAll` returned at the server's stop (its `case <-s.stopping: return` before the stores), still the
+old ones, with `stopping` closed. -/
+def epMergeAfter (s ep : Loc) (γ : RNNames GF) (rt : w64) (n : Nat) : IProp GF :=
+  iprop(epMergeAt ep γ rt n ∨
+    (epMergeOwn ep ∗ ∃ (stg : Loc) (γc : ChanNames), srvStoppingAddr s ↦□ stg ∗
+      ownStopChan stg γc iprop(True) .Done))
+
+theorem epMergeAt_own (ep : Loc) (γ : RNNames GF) (rt : w64) (n : Nat) :
+    epMergeAt (GF := GF) ep γ rt n ⊢ epMergeOwn ep := by
+  unfold epMergeAt epMergeOwn
+  iintro ⟨%terms, Hrt, Htm, -, -⟩
+  iexists rt, terms
+  iframe Hrt Htm
+
+/-- (pr-nocrash etcd#22223) **A replay view above the restart point tells nothing** (any slice). -/
+theorem rnReplayJob_above (γ : RNNames GF) (terms : GoSlice) (rt : w64) (n : Nat)
+    (h : γ.a0 = [] ∨ γ.a0.length < n) : ⊢ rnReplayJob (GF := GF) γ terms rt n := by
+  iunfold rnReplayJob
+  imodintro
+  iintro %sm %ci %hc -
+  exfalso
+  obtain ⟨-, -, hlt, -⟩ := hc
+  rcases h with h | h
+  · rw [h] at hlt; simp at hlt
+  · omega
+
 /-- The replay view of the particular Ready copied into this apply job. -/
 def taReplayField (ta : Loc) : IProp GF :=
   iprop(∃ terms : GoSlice, taReplayTermsAddr ta ↦□ terms)
