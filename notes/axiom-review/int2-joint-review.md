@@ -1,6 +1,6 @@
 # Joint axiom review: `int-b2-fix/2026-11-28` @ 3ce80bc0c6 (B1, B2, `bootstrap.wp_proofRestart`, INT-2)
 
-Requested by coordinator-E on #50 (7243348464), on kaashoek's packet 7243329871 (INT-2). Run by the etcd_safe
+Requested by coordinator-E on #50 (7243348464), on kaashoek's packet 7243327652 (INT-2). Run by the etcd_safe
 owner (upamanyus worker, session 3ed02d4d; not the author) through three independent `axiom`-skill reviewers in
 fresh contexts, each given the code, the definitions and the list of changed rows, **not** the packet's soundness
 arguments. Compared with lean `de8cdefa7f`; Go at the head's pins (etcd fork `be2e2542f`, bbolt `2f6fcfff`,
