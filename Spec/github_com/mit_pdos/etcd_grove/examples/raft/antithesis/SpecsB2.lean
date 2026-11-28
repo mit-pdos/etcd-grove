@@ -133,6 +133,23 @@ abbrev Cluster.deliver.specB2 : Prop :=
     (App (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"deliver")) (Val #n)) (Val #inp))
   {{ RET #(); True }}
 
+/-- **`(*Cluster).pick()` under B2** (`Cluster.pick.spec`'s text over the B2 vocabulary): a node, at
+random. -/
+abbrev Cluster.pick.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
+      antClusterB2 c γ }}
+    (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"pick")) (Val #()))
+  {{ (n : Loc), RET #n; ∃ j : Fin γ.R.N, nodeROB2 c γ n j }}
+
+/-- **`(*Cluster).running(d)` under B2** (`Cluster.running.spec`'s text over the B2 vocabulary). -/
+abbrev Cluster.running.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2) (d : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
+      antClusterB2 c γ }}
+    (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"running")) (Val #d))
+  {{ (b : Bool), RET #b; True }}
+
 /-- **`(*Cluster).send(m)` under B2** (`Cluster.send.spec`'s text over the B2 vocabulary). -/
 abbrev Cluster.send.specB2 : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (ml : Loc) (st : MsgSt) (q : Qp),

@@ -9393,3 +9393,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   approved.
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (F4 approved; `NodeView.boot` reset and the
   `LogTermsLe r0.p` premise approved; the lemma form preferred). No axiom, no top-level premise.
+
+## 2026-11-28: B2 harness round 27, `downInvB2`'s thread token, `antClusterB2`'s `DrainB2` (antithesis parity B2, #33)
+
+- **Spec.** `downInvB2` and `antClusterB2` (`HarnessDur.lean`), hence `Cluster.restart.spec`, `Cluster.run.specB2`.
+- **Defect.** (harness r26) `Cluster.restart.spec` was unprovable: `nodesWg` is a `sync.tokJoin` without lending
+  (`L = False`), so `nodesWg.Add(1)` takes the restarter's thread token into the new slot and `go` gives back one,
+  but both the restarter's post and the new goroutine's `Cluster.run.specB2` pre need one. And `Cluster.run.specB2`
+  needs `DrainB2 γ.scope γ.mode`, which `antClusterB2` (only `InScope`) did not give the restarter.
+- **Evidence.** `sync.tokJoin.WaitGroup.wp_Add_of` (pre `threadTok`), `wp_fork_tok_self` (one token, to the forking
+  thread), `wp_Done_of` (post `threadTok`: the slot's).
+- **Change.** `downInvB2`: a down node's deposit is `(∃ v, nodeOwnB2 c γ j ns[j]! v .down) ∗ threadTok` (the dying
+  goroutine deposits its own token before `Done`, which returns the slot's; `Cluster.run.specB2`'s text unchanged).
+  `antClusterB2 += ⌜DrainB2 γ.scope γ.mode⌝` (last conjunct; established at `RunCluster` from `drainB2_of_inScope` at
+  `b2Scope`); `antClusterB2_drainB2` (`HarnessReportB2.lean`) reads it. The specs that take `⌜DrainB2 …⌝` separately keep
+  it (not dropped: their proofs and callers would change, not mechanically). New, cluster-free restatements
+  `Cluster.pick.specB2`, `Cluster.running.specB2` (B1's text over `antClusterB2`, `nodeROB2`).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (token deposit and `DrainB2` in
+  `antClusterB2` approved). No axiom, no top-level premise.

@@ -92,11 +92,19 @@ instance antClusterB2_persistent (c : Loc) (γ : AntNamesB2) :
   constructor
   unfold antClusterB2
   iintro ⟨%cfg, %r, %ns, %stop, #H1, %H2, %H3, #H4, #H5, #H6, #H7, #H8, #H9, #H10, #H11, #H12, %H13,
-    #H14, #H15, #H16, %H17⟩
+    #H14, #H15, #H16, %H17, %H18⟩
   imodintro
   iexists cfg, r, ns, stop
   iframe H1 H4 H5 H6 H7 H8 H9 H10 H11 H12 H14 H15 H16
-  ipureintro; exact ⟨H2, H3, H13, H17⟩
+  ipureintro; exact ⟨H2, H3, H13, H17, H18⟩
+
+/-- The cluster's drawn mode is within B2's drain (`antClusterB2`'s last conjunct). -/
+theorem antClusterB2_drainB2 (c : Loc) (γ : AntNamesB2) :
+    antClusterB2 (GF := GF) c γ ⊢ ⌜DrainB2 γ.scope γ.mode⌝ := by
+  iintro Hc
+  iunfold antClusterB2 at Hc
+  icases Hc with ⟨%cfg, %r, %ns, %stop, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, %H⟩
+  ipureintro; exact H
 
 instance antOpenB2_timeless (γ : AntNames) : Timeless (antOpenB2 (GF := GF) γ) := by
   unfold antOpenB2; infer_instance
@@ -113,6 +121,28 @@ theorem runLive_excl (γ : AntNamesB2) (q : Qp) :
   exfalso
   have := DFrac.valid_own_op H.1
   simp at this
+
+/-- **A node goroutine's exit shares, split** (`nodeExitB2`: the run's liveness and the network's
+adders, at the same fraction). -/
+theorem nodeExitB2_split (c : Loc) (γ : AntNamesB2) (q1 q2 : Qp) :
+    nodeExitB2 (GF := GF) c γ (q1 + q2) ⊢ nodeExitB2 c γ q1 ∗ nodeExitB2 c γ q2 := by
+  unfold nodeExitB2 runLive netAdder
+  iintro ⟨Hl, Ha⟩
+  icases dghostVar_split γ.liveR () (DFrac.own q1) (DFrac.own q2) $$ [Hl] with ⟨Hl1, Hl2⟩
+  · rw [DFrac.op_own]; iexact Hl
+  icases njAdder_split antNetN _ γ.net q1 q2 $$ Ha with ⟨Ha1, Ha2⟩
+  iframe Hl1 Hl2 Ha1 Ha2
+
+/-- **A node goroutine's exit shares, joined.** -/
+theorem nodeExitB2_join (c : Loc) (γ : AntNamesB2) (q1 q2 : Qp) :
+    nodeExitB2 (GF := GF) c γ q1 ∗ nodeExitB2 c γ q2 ⊢ nodeExitB2 c γ (q1 + q2) := by
+  unfold nodeExitB2 runLive netAdder
+  iintro ⟨⟨Hl1, Ha1⟩, ⟨Hl2, Ha2⟩⟩
+  ihave Ha := njAdder_join antNetN _ γ.net q1 q2 $$ [Ha1 Ha2]
+  · iframe Ha1 Ha2
+  iframe Ha
+  icombine Hl1 Hl2 as Hl
+  iexact Hl
 
 /-- `report_updB2`'s atomic update (`report_au`'s, under B2). -/
 theorem report_auB2 (h_vu : view_update.law (GF := GF))

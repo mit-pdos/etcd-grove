@@ -502,15 +502,19 @@ abbrev nodeOwnB2 (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : Ant
 
 /-- **The `mu` lock's invariant under B2** (`Cluster.down`, `downInv`'s): which node goroutines have
 stopped dead and not been restarted; each such node's state deposited (`nodeOwnB2 … .down`, killed),
-for the restarter. -/
+for the restarter, with a thread token (the dead goroutine's, deposited before its `nodesWg.Done`, which
+gives it back the token of its `nodesWg` slot): the restarted goroutine's own, since the restarter's
+`Add(1)` deposits the restarter's token in the new slot and `go` gives the restarter a fresh one. -/
 def downInvB2 (c : Loc) (γ : AntNamesB2) (ns : List Loc) : IProp GF :=
   iprop(∃ (dsl : GoSlice) (ds : List Bool), c.[H.Cluster, go!"down"] ↦ dsl ∗ dsl ↦* ds ∗
     ⌜ds.length = γ.R.N ∧ (γ.mode.Restarts' = false → ∀ b ∈ ds, b = false)⌝ ∗
     [∗list] j ∈ List.finRange γ.R.N,
-      if ds[j.val]! then iprop(∃ v : AntSim.NodeView, nodeOwnB2 c γ j ns[j.val]! v .down) else iprop(emp))
+      if ds[j.val]! then iprop((∃ v : AntSim.NodeView, nodeOwnB2 c γ j ns[j.val]! v .down) ∗ threadTok)
+      else iprop(emp))
 
 /-- **The cluster under B2** (`antCluster`'s, with the `mu` lock's invariant `downInvB2`, the nodes'
-records `nodeROB2`, the invariant `antInvB2`); raft's static facts a `Ready`'s report reads (the boot
+records `nodeROB2`, the invariant `antInvB2`, the drawn mode within B2's drain (`DrainB2`, from
+`drainB2_of_inScope` at `RunCluster`)); raft's static facts a `Ready`'s report reads (the boot
 log, raft's namespace outside the driver's, no trace hook, no `MaxData`: `nodeRaft`'s, which B2's node
 state does not keep). -/
 def antClusterB2 [AntStor GF] (c : Loc) (γ : AntNamesB2) : IProp GF :=
@@ -530,7 +534,8 @@ def antClusterB2 [AntStor GF] (c : Loc) (γ : AntNamesB2) : IProp GF :=
       (∀ j : Fin γ.R.N, (γ.raft.raftNames.reAcks !! AntSim.nodeId j).isSome) ∧
       γ.raft.raftNames.reBoot = AntSim.bootLog γ.R ∧
       (↑(raftN γ.raft.raftNames) : CoPset) ⊆ ⊤ \ ↑antN ∧
-      γ.raft.raftNames.reTrace = none ∧ γ.raft.raftNames.maxData = none⌝)
+      γ.raft.raftNames.reTrace = none ∧ γ.raft.raftNames.maxData = none⌝ ∗
+    ⌜DrainB2 γ.scope γ.mode⌝)
 
 /-- The node goroutines' join's namespace (`nodesWg` under B2: `sync.tokJoin`, its counter backed by
 thread tokens, since the restarter adds without bound). -/
