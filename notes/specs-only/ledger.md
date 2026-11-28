@@ -9821,3 +9821,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Callers: `takeSnapshot`, `installSnapshot`, hraftnet `Server` (Qc chosen after the arm; BootstrapCluster at
   `True`). `hraft_nocrash_robust` unchanged.
 - **Decision.** The hraft_robust lead (raft-internal design, statements outside the top-level unchanged).
+
+
+## 2026-11-28: the dist KV axioms' shape premises dropped (nomode N5 item 1)
+
+- **Spec.** `KV_DeleteOn_dist.spec` (`Spec/.../examples/etcd/dist/KVDeleteOnDist.lean`), `Txn_CommitOn_dist.spec`
+  (`Spec/.../examples/etcd/dist/TxnCommitOnDist.lean`); both interim trust-boundary axioms.
+- **Defect.** Premises `auth.reqShape key rangeEnd ∧ kvShapeAll (irrDeleteRange …)` (Delete) and
+  `∀ tw, … → kvShapeAll (irrTxn tw)` (Txn's write arm), added 2026-11-27 (`onpairs-deleteon.md`,
+  `txnshape-narrowing.md`) because the auth model then granted empty/inverted ranges Go refuses. Since N1b-1 the
+  model's verdict is `auth.coversX`, Go's exact one for every range, and the in-process twins
+  (`client_delete_on`, `client_txn_on`) have no shape premise: the premises only narrowed the axioms.
+- **Evidence.** `notes/axiom-review/n5-item1.md` (independent review, SOUND, no conditions; remark: inverted-range
+  verdicts rely on the fork's (key, range end) permission sort); Go test `examples/axiomcx/n5item1/` (three-member
+  auth-on cluster at fork `18ab647b0`, 16 Delete/Txn cases incl. nested, all as the model).
+- **Change.** The premises dropped (a strengthening of the two axioms); callers (`authwork.work_deleteD`,
+  `work_commitD`, `WorkDist`, `dist/client/RunAuthLease`) stop proving them; `etc/dist-axiom-diff-allow.txt`
+  lines updated. Trust base unchanged in count (364 axioms).
+- **Decision.** coordinator-E (Upamanyu's delegation), on #50; the etcd_safe owner's branch `etcd-safe-n5/2026-11-28`.
