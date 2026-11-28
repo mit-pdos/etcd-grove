@@ -1,0 +1,35 @@
+{
+  "pr": 22731,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22731",
+  "fork_branch": "pr-22731-nocrash-goose-lean",
+  "first": {
+    "outcome": "stuck",
+    "start_utc": "2026-11-27T17:39:23Z",
+    "end_utc": "2026-11-27T17:50:23Z",
+    "vm_builds": 1,
+    "vm_build_seconds": 428,
+    "go_conflicts": 1,
+    "lean_files_changed": 2,
+    "lean_lines_added": 10,
+    "lean_lines_removed": 4,
+    "functions_reproved": ["client/v3.Client.dial"],
+    "axioms_rereviewed": [],
+    "new_axioms": [],
+    "spec_changes": []
+  },
+  "followup": {
+    "start_utc": "2026-11-28T07:32:00Z",
+    "end_utc": "2026-11-28T07:50:41Z",
+    "started_at": "dacd701a34",
+    "vm_builds": 1,
+    "vm_build_seconds": 1081,
+    "lean_files_changed": 0,
+    "lean_lines_added": 0,
+    "lean_lines_removed": 0,
+    "what": "check of record only: full lake build green, tcb-report etcd-dist --check passes, statement and TopLevelDefs identical to c123838fbc"
+  },
+  "total_lean_lines_added": 10,
+  "total_lean_lines_removed": 4,
+  "theorem_axioms_unchanged": true
+}
