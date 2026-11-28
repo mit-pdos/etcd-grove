@@ -862,11 +862,38 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
     have he := irrWireOf_eq rq rq' hm hw Hz
     subst he
     ihave ⟨Hok, Hq⟩ := reqPropOkOn_qinv γ γ γk srvAuthSt0 Gb rq hm (Qh hm) $$ Hok
-    imod kv_prop_au_on γ γk srvAuthSt0 d Gb rq hm (Qh hm) hd hdec hk id γf hid Ha' E hE
-      $$ Hinv Hcl Hreg Hgb' Hok with Hau
+    ihave #Hcf := entryClaimFor_of γk.ids id d γf $$ [$Hcl $Hreg]
+    imod kv_prop_au_on γ γk srvAuthSt0 d Gb rq hm (Qh hm) hd hdec hk id hid Ha' E hE
+      $$ Hinv Hcf Hgb' Hok with Hau
     imodintro
     iframe Hau
     iapply Hq $$ Hinv
+
+/-- (etcd#21401 follow-up 4) **A proposal's update in the mode `on` for a claim of the data's id
+as the entries will record it** (`kv_prop_au_M`'s, at `on`: a family's claim of the id included). -/
+theorem kv_prop_au_fam (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
+    (Gb : apply.HeaderModel → IProp GF) (rq rq' : apply.IRRModel) (hm : apply.HeaderModel)
+    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (hd : d ≠ [])
+    (hdec : apply.irrDecode d = some rq') (hw : irrWireOf (apply.withHeader rq hm) rq')
+    (hk : apply.irrPutsLe etcdKeyMax rq') (id : w64) (hid : apply.irrId rq' = some id)
+    (E : CoPset) (hE : ↑kvN ⊆ E) :
+    ⊢ kvInvM (GF := GF) true γ γk srvAuthSt0 -∗ entryClaimFor γk.ids id d -∗ □ Gb hm -∗
+      reqPropOkM true γ γk Gb rq Qh ={E}=∗ srvPropAu1 γ d (Qh hm) ∗ srvQInv γ (Qh hm) := by
+  rw [kvInvM_true]
+  iintro #Hinv #Hcf #Hgb' Hok
+  iunfold reqPropOkM at Hok
+  icases Hok with ⟨Hok, %Ha⟩
+  have Ha' := attrIdOk_wire _ rq rq' hm hw Ha
+  ispecialize Hok $$ %hm
+  ihave ⟨%Hz, Hok⟩ := reqPropOkOn_noZero γ γk srvAuthSt0 Gb rq hm (Qh hm) $$ Hok
+  have he := irrWireOf_eq rq rq' hm hw Hz
+  subst he
+  ihave ⟨Hok, Hq⟩ := reqPropOkOn_qinv γ γ γk srvAuthSt0 Gb rq hm (Qh hm) $$ Hok
+  imod kv_prop_au_on γ γk srvAuthSt0 d Gb rq hm (Qh hm) hd hdec hk id hid Ha' E hE
+    $$ Hinv Hcf Hgb' Hok with Hau
+  imodintro
+  iframe Hau
+  iapply Hq $$ Hinv
 
 /-- **An admin result without error, as the proposer reads it** (E3x): the tie (`adminTieM`) of a
 dispatched result whose `Err` is `nil` gives the step's success (`adminDoneM`). -/

@@ -437,6 +437,17 @@ def entryClaim (γi : IdNames) (m : EntryModel) : IProp GF :=
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id ∧ claimOk b d0 m.data⌝ ∗
       id ↪[γi.issued]□ (some (d0, γf, k, b) : Option IdClaimV) ∗ (⌜b = false⌝ → idRegdAt γi k id))
 
+/-- (etcd#21401 follow-up 4) **A proposer's claim of its data `d` under its id**, as the entries of
+its data will record it (`entryClaim`): a data's claim with the id registered, or a family's whose
+data `d` are. -/
+def entryClaimFor (γi : IdNames) (id : w64) (d : List w8) : IProp GF :=
+  iprop(∃ (γf : GName) (k : IdKey) (d0 : List w8) (b : Bool), ⌜claimOk b d0 d⌝ ∗
+    id ↪[γi.issued]□ (some (d0, γf, k, b) : Option IdClaimV) ∗ (⌜b = false⌝ → idRegdAt γi k id))
+
+instance entryClaimFor_persistent (γi : IdNames) (id : w64) (d : List w8) :
+    Persistent (entryClaimFor (GF := GF) γi id d) := by
+  unfold entryClaimFor; infer_instance
+
 instance entryClaim_persistent (γi : IdNames) (m : EntryModel) :
     Persistent (entryClaim (GF := GF) γi m) := by
   unfold entryClaim; infer_instance
@@ -453,6 +464,33 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- A data's claim and the id's registration: the claim the data's entries record. -/
+theorem entryClaimFor_of (γi : IdNames) (id : w64) (d : List w8) (γf : GName) :
+    idClaim (GF := GF) γi id d γf ∗ idRegd γi id ⊢ entryClaimFor γi id d := by
+  iintro ⟨#Hcl, #Hreg⟩
+  iunfold entryClaimFor
+  iexists γf, γi.key, d, false
+  iunfold idClaim at Hcl
+  iframe Hcl
+  isplitr
+  · ipureintro; rfl
+  iintro %-; iexact Hreg
+
+/-- The entry of the data's claim. -/
+theorem entryClaim_of_for (γi : IdNames) (id : w64) (d : List w8) (rq : apply.IRRModel)
+    (m : EntryModel) (hd : m.data = d) (hdec : apply.irrDecode d = some rq)
+    (hid : apply.irrId rq = some id) :
+    entryClaimFor (GF := GF) γi id d ⊢ entryClaim γi m := by
+  iintro #H
+  iunfold entryClaimFor at H
+  icases H with ⟨%γf, %k, %d0, %b, %hc, #Hc, #Hr⟩
+  iunfold entryClaim
+  iright
+  iexists rq, id, γf, k, d0, b
+  rw [hd]
+  iframe Hc Hr
+  ipureintro; exact ⟨hdec, hid, hc⟩
 
 
 /-- Every conf change of `L` is one the server's `applyConfChange` takes (`ccPolOk`, at raft's

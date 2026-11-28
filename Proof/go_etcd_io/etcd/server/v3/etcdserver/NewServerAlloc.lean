@@ -100,7 +100,7 @@ theorem etcdKV_congr (γk γk' : KVNames) (h : γk.st = γk'.st) (σ : KVState) 
 /-- The proposals' mint reads only the claims' map. -/
 theorem srvPropMint_congr (γs : ServerRaftNames) (γi γi' : IdNames) (h : γi.issued = γi'.issued) :
     srvPropMint (GF := GF) γs γi = srvPropMint γs γi' := by
-  unfold srvPropMint idClaimAny; rw [h]
+  unfold srvPropMint srvMintFact; rw [h]
 
 /-- A list whose image is without repeats is without repeats. -/
 theorem nodup_of_map {α β : Type} (f : α → β) : ∀ {l : List α}, (l.map f).Nodup → l.Nodup

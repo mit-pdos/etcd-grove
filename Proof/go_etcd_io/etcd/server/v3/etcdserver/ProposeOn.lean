@@ -621,13 +621,13 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel) (hm : apply.HeaderModel)
     (Qr : List EntryModel → IProp GF) (hd : d ≠ [])
     (hdec : apply.irrDecode d = some (apply.withHeader rq₀ hm))
-    (hk : apply.irrPutsLe etcdKeyMax (apply.withHeader rq₀ hm)) (id : w64) (γf : GName)
+    (hk : apply.irrPutsLe etcdKeyMax (apply.withHeader rq₀ hm)) (id : w64)
     (hid : apply.irrId (apply.withHeader rq₀ hm) = some id)
     (ha : attrIdOk γ.raft.cfg (apply.withHeader rq₀ hm)) (E : CoPset) (hE : ↑kvN ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γ γk st₀ -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ □ Gb hm -∗
+    ⊢ kvInvOn (GF := GF) γ γk st₀ -∗ entryClaimFor γk.ids id d -∗ □ Gb hm -∗
       reqPropOkOn γ γk st₀ Gb rq₀ hm Qr ={E}=∗ srvPropAu1 γ d Qr := by
   have Hdisj := kvN_raftN
-  iintro #Hinv #Hcl #Hreg #Hgb Hok
+  iintro #Hinv #Hcf #Hgb Hok
   have hsh : ∀ e : EntryModel, e.typ = W32 0 → e.data = d → rqShape γk.lm (apply.withHeader rq₀ hm) →
       entryShapeOn γk.lm e := by
     intro e het hed hs
@@ -639,15 +639,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
     entryRevGrantId_nonGrant _ e (fun _ rq' h' => by rw [hed, hdec] at h'; cases h'; exact hk)
   ihave #Hecl : iprop(∀ e : EntryModel, ⌜e.data = d⌝ -∗ entryClaim γk.ids e) $$ []
   · iintro %e %hed
-    iunfold entryClaim
-    iright
-    iexists (apply.withHeader rq₀ hm), id, γf, γk.ids.key, d, false
-    rw [hed]
-    iunfold idClaim at Hcl
-    iframe Hcl
-    isplitr
-    · ipureintro; exact ⟨hdec, hid, rfl⟩
-    iintro %-; iexact Hreg
+    iapply entryClaim_of_for γk.ids id d (apply.withHeader rq₀ hm) e hed hdec hid $$ Hcf
   iunfold reqPropOkOn at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %γc, %L₀, %Hop, #HL₀, Hau, Hgo⟩ | Had)
   · -- no KV write: the state kept, granted or refused

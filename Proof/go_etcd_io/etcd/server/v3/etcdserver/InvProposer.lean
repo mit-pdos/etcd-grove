@@ -372,10 +372,22 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 `srvPropMint_alloc`): the authority of raft's fresh-data tokens `F`, each token's data decoding to a
 request claimed under its id (in the cluster's claims, D21e (A): every member's proposals mint
 here). -/
+def srvMintFact (γ : ServerRaftNames) (γi : IdNames) (d : List w8) : IProp GF :=
+  iprop(∃ (rq : apply.IRRModel) (id : w64),
+    ⌜apply.irrDecode d = some rq ∧ apply.irrId rq = some id⌝ ∗
+    ∃ (γf : GName) (k : IdKey) (d0 : List w8) (b : Bool),
+      id ↪[γi.issued]□ (some (d0, γf, k, b) : Option IdClaimV) ∗ ⌜claimOk b d0 d⌝ ∗
+      (⌜b = false⌝ ∨ d ↪[γ.raft.fresh]□ ()))
+
+instance srvMintFact_persistent (γ : ServerRaftNames) (γi : IdNames) (d : List w8) :
+    Persistent (srvMintFact (GF := GF) γ γi d) := by
+  unfold srvMintFact; infer_instance
+
+/-- (etcd#21401 follow-up 4: a family's data, each with its token discarded, `srvPropDup`, are
+minted under the family's claim) -/
 def srvPropMint (γ : ServerRaftNames) (γi : IdNames) : IProp GF :=
   inv srvMintN iprop(∃ F : GMap (List w8) Unit, ghostMapAuth γ.raft.fresh 1 F ∗
-    [∗map] d ↦ _u ∈ F, ∃ (rq : apply.IRRModel) (id : w64),
-      ⌜apply.irrDecode d = some rq ∧ apply.irrId rq = some id⌝ ∗ ∃ γf : GName, idClaimAny γi id d γf)
+    [∗map] d ↦ _u ∈ F, srvMintFact γ γi d)
 
 instance srvPropMint_persistent (γ : ServerRaftNames) (γi : IdNames) :
     Persistent (srvPropMint (GF := GF) γ γi) := by
