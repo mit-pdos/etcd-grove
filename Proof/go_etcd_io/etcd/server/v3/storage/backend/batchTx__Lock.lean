@@ -27,10 +27,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions] [_root_.Perennial.time.Assumptions]
 
-theorem backend.batchTx.Lock.wp_proof
+theorem backend.batchTx.Lock.wp_proofM (md : BMode hlc GF)
     (hValidate : backend.ValidateCalledInsideUnittest.spec (GF := GF) (hG := hG))
-    (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.Lock.spec (GF := GF) (hG := hG) := by
+    (hlock : backend.batchTx.lock.specM (GF := GF) (hG := hG) md) :
+    backend.batchTx.Lock.specM (GF := GF) (hG := hG) md := by
   intro γ P W Pk b t qo
   wp_start as ⟨#Hb, #Ht, Ho⟩
   -- (sweep repairs 1, B4) `ETCD_VERIFY` off, the backend's (what the lock check takes)
@@ -50,6 +50,16 @@ theorem backend.batchTx.Lock.wp_proof
   iframe
   ipureintro
   exact Hfo.1
+
+/-- The plain instance (G1). -/
+theorem backend.batchTx.Lock.wp_proof
+    (hValidate : backend.ValidateCalledInsideUnittest.spec (GF := GF) (hG := hG))
+    (hlock : backend.batchTx.lock.spec (GF := GF) (hG := hG)) :
+    backend.batchTx.Lock.spec (GF := GF) (hG := hG) := by
+  have hlock' : backend.batchTx.lock.specM (GF := GF) (hG := hG) .plain := by
+    simpa only [backend.batchTx.lock.specM, backend.batchTx.lock.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hlock
+  have h := backend.batchTx.Lock.wp_proofM (GF := GF) (hG := hG) .plain hValidate hlock'
+  simpa only [backend.batchTx.Lock.specM, backend.batchTx.Lock.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

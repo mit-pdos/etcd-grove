@@ -26,9 +26,9 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [go_etcd_io.bbolt.Assumptions] [go_uber_org.zap.Assumptions]
 
-theorem backend.batchTxBuffered.UnsafeRange.wp_proof
-    (hBT : backend.batchTx.UnsafeRange.spec (GF := GF) (hG := hG)) :
-    backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG) := by
+theorem backend.batchTxBuffered.UnsafeRange.wp_proofM (md : BMode hlc GF)
+    (hBT : backend.batchTx.UnsafeRange.specM (GF := GF) (hG := hG) md) :
+    backend.batchTxBuffered.UnsafeRange.specM (GF := GF) (hG := hG) md := by
   intro γ P W Pk b t st bk bi key endKey kb eb dk de limit Hend c
   wp_start as ⟨#Hb, #Ht, Hl, #Hbk, Hkey, HendKey⟩
   ihave #Hacc : (□ (∀ (s : GoSlice) (v : GoString) (st' : BSess), rdB γ.db st.tx s v -∗
@@ -62,6 +62,15 @@ theorem backend.batchTxBuffered.UnsafeRange.wp_proof
     ipureintro
     exact Hwf
   iexact Hacc
+
+/-- The plain instance (G1). -/
+theorem backend.batchTxBuffered.UnsafeRange.wp_proof
+    (hBT : backend.batchTx.UnsafeRange.spec (GF := GF) (hG := hG)) :
+    backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG) := by
+  have hBT' : backend.batchTx.UnsafeRange.specM (GF := GF) (hG := hG) .plain := by
+    simpa only [backend.batchTx.UnsafeRange.specM, backend.batchTx.UnsafeRange.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using hBT
+  have h := backend.batchTxBuffered.UnsafeRange.wp_proofM (GF := GF) (hG := hG) .plain hBT'
+  simpa only [backend.batchTxBuffered.UnsafeRange.specM, backend.batchTxBuffered.UnsafeRange.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

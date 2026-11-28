@@ -22,6 +22,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
+/-- (G1, 2026-11-28: generic in the backend's mode `md`; `spec` is its plain text.) `t.Lock()` (unit tests): as `lock`. -/
+abbrev backend.batchTx.Lock.specM (md : BMode hlc GF) : Prop :=
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Loc) (qo : Qp),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b md ∗ bF go!"batchTx" b ↦□ t ∗ bOpen γ qo }}
+    (App (Val (btOf t @!! go.GoType.PointerType batchTx.ty @!! go!"Lock")) (Val #()))
+  {{ RET #(); ∃ st : BSess, batchLocked γ P b st ∗ ⌜freeOk P st⌝ ∗ (W ∗ Pk) ∗ bOpen γ qo }}
+
 /-- `t.Lock()` (unit tests): as `lock`. -/
 abbrev backend.batchTx.Lock.spec : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Loc) (qo : Qp),
