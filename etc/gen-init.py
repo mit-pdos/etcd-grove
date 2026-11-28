@@ -3578,7 +3578,7 @@ _SV['alloc_types']['monitorVersionInterval'] = 'w64'
 _SV['before']['monitorVersionInterval'] = [
     'ihave Hrhi : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []',
     '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp}',
-    'icases Hrhi with ⟨' + '-, ' * 34 + '#HCWT⟩',
+    'icases Hrhi with ⟨' + '-, ' * 34 + '#HCWT, -⟩',
     'try wp_auto']
 _SV['doc'] += """ (prove-errinits, 2026-11-19) Its other metrics (`learnerPromoteFailed`,
 `learnerPromoteSucceed`, `currentVersion`, `currentGoVersion`, `fdUsed`, `fdLimit`),

@@ -29,6 +29,9 @@ public import SpecPlan.Spec.PkgInit.go_etcd_io.raft.v3
 public import Perennial.Proof.bytes.Base
 public import Perennial.Proof.runtime.Base
 public import SpecPlan.Spec.PkgInit.github_com.xiang90.probing
+public import SpecPlan.Spec.PkgInit.crypto.sha256
+public import SpecPlan.Spec.PkgInit.encoding.hex
+public import Perennial.Proof.hash.Base
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.pkg.v3.httputil
 public import SpecPlan.Spec.PkgInit.github_com.Masterminds.semver.v3
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.transport
