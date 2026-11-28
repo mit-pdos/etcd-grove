@@ -1771,3 +1771,69 @@ the rest of `RunStore`'s proof, its link.
 `etc/tier-check.py --check`: ok.
 - **Next**: coordinator on B1/B2; I1, I2 (approved); then `RunStore`'s proof from `CounterClock` on and its link
   (as `SeedSharedLinked.lean`), with proofs of the four new callee specs.
+
+## Handoff K8-36 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no top-level statement or trusted text changed (rule #8); `WellFormed`
+unchanged (B2 below). **One WIP `sorry`**, unchanged: `RunStore.wp_proof` (no `Link`/`Results` reaches it).
+**Coordinator decisions (etcd-grove-03), recorded:**
+- **B1:** a variant of `lintest.genSpec` with `id < clients + clients2`, beside the old one (its users unchanged);
+  `RunLin2.specChk` takes it (new, K8-29, no other users).
+- **B2:** option (c): (c1) `WellFormed`'s bound to `Clients·Ops + Watchers·WOps < 2^56`; (c2) `HistOpOk` as a size law
+  in `storeDoOk` if the API server enforces it; else STOP and write up what is needed, beside K9-18's (a)/(b).
+- **I1/I2:** proceed as approved; vocab diff after.
+
+**Done:**
+- **B1** (`e5e809ec46`): `genSpecB f inOk n` (`{{ 0 ≤ id < n }}`) in `lintest/Defs.lean`, with `genSpec_genSpecB`,
+  `genSpecB_mono`. `runClient.spec` (internal to lintest, used by `RunLin2.wp_proof`/`wp_proofChk` only) takes
+  `genSpecB gen inOk n` and `id < n`; `RunLin2.wp_proof` passes `genSpec_genSpecB` (so `RunLin2.spec` and
+  `genSpec`'s 27 users are unchanged), `RunLin2.specChk` takes `genSpecB gen inOk (clients + clients2)`.
+- **I2, start** (`Calls.lean`, pure): `cRV c hasC` (the cached revision, `0` without one), `minRVL_le` (`minRV`'s
+  string parses to `≤ max(floor, cRV) + 200`, for `d ≤ 200`), `withPreL_pre` (`withPre`'s `PreRV` is the input's
+  own or parses to `≤ cRV`). Note `parseRVD [] = some 0`.
+- Proofs of three of K8-35's four new callee specs: `Proof/.../k8s/etcd3/SetFeatures.lean`,
+  `Proof/.../k8s/dist/{ended,itoa}.lean` (`itoa` over `strconv.Itoa.spec`). Not linked yet (with `RunStore`'s
+  link). **`AwaitAccept` has no proof yet** (`net.DialTimeout`/`Conn.Close`/`time.Sleep`, nested loop).
+
+**B2: STOP. `histCost xs ≤ 2^62` does not follow with `2^56` operations, whatever the server enforces per answer.**
+`opCost x y = 7 + |decoded watch events| + |decoded list items|`. A list answer holds at most the store's objects
+(the workload's four keys, `workloadKeys`, plus seeds), but **a watch answer is bounded by time, not count**:
+`consume` (watch.go) collects every event the store's `Watch` delivers until `watchDuration`, and a watch from an
+old `MinRV` replays every change since it; the API server (`Serve`, which runs `runWatch`) has no cap either. So
+one answer can hold up to (writes so far) `≤ 2^56` events, and `histCost` up to `2^56·(11 + 2^56)`. The size half of
+`HistOpOk` (successful lists' items decode) *is* enforced (the server answers with `encodeItems`), and its `PreRV`
+half (`< 32` bytes) is `Gen`'s (`rvString` of a `w64`, ≤ 20 digits), not the server's; neither bounds the count.
+`WellFormed` is therefore left at `2^60` (c1 alone buys nothing). What would close it, for comparison:
+- **(a)** K9-18's step receipts (Perennial change, receipts through every loop): faithful, no program change, long.
+- **(b)** K9-18's driver cap (stop recording after `N` ops, exit on an output decoding to `> M` elements):
+  `histCost ≤ (7 + 2M)·N`; a change to the statement's program.
+- **(c')** a per-answer cap in the store's server, `consume` stopping after `M` events (say `M = 32`, a real run's
+  watch within `watchDuration` sees a handful), giving `storeDoOk` a size law `|decWEvents| ≤ M ∧ |decItems| ≤ K`
+  (discharged by `Serve` as `OutRevsBelow`), and (c1)'s `< 2^56`: `histCost ≤ 2^56·(7 + M + K) ≤ 2^62` for
+  `M + K ≤ 57`. A change to the server program (rule #8: coordinator), and it changes what a watch answer is (a
+  watch with more than `M` events is cut short; the checker's model must accept a truncated stream).
+- **(d)** no program change: restate `HistoryRevs`' premise over *distinct* revisions (its sorts take one entry per
+  recorded revision, duplicates included; deduplicating per key before sorting bounds them by the store's
+  revisions `< 2^61`): a change to `HistoryRevs`' Go code (etcd3, K9's) and proof.
+Coordinator: pick one; (b) or (d) look cheapest.
+
+**I1/I2 plan (not done beyond the lemmas above; no spec changed yet):**
+- I2's helper posts gain `RevsFrom f c hasC x` := `(∀ q, parseRVD x.MinRV' = some q → uint.nat q ≤ max (uint.nat f)
+  (cRV c hasC) + 200) ∧ (x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC)`:
+  `genFrom.spec`, `genList.spec` (from `minRVL_le`, `withPreL_pre`), `genWatchFrom`/`genWatch` (its own clamp
+  `c.RV ≥ 2^62 → hasC := false` only lowers `cRV`). B-free, so the single-process result is unaffected.
+- I1: `cacheInv`'s maps carry `uint.nat ob.ResourceVersion' < B` (unary and watchers' map: `getW`'s post is
+  `True` today, so its `(o, true)` needs the bound), `isCacheB c tbl B` with `isCache c tbl := isCacheB c tbl
+  (2^64)` (an abbrev: single-process specs unchanged), `Record.spec` over `isCacheB` with the stored objects' bound
+  (from `OutRevsBelow`, moved to etcd3's defs, name unchanged), `Seeded.NewCache`/`newCache`/`newWCache` start it.
+- `Gen.spec`'s post over `isCacheB c tbl B`: `InRevsBelow (max (uint.nat f) B + 201) x y` from `RevsFrom` and the
+  cache bound. Files: `Cache.lean`, `cache__{get,put,getW,putW}`, `newCache`, `newWCache`, `Seeded__NewCache`,
+  `Record`, `Gen`, `genFrom`, `genList`, `genWatch(From)`, `Check` (≈ 1800 lines of proof touched).
+- Then the vocab diff against `/shared/tmp/k8-27/tcb-after/`.
+
+**Build of record**: `3fba94a208`, fk-lean1, exit 0, 0 errors (`k8s.all.TopLevelRobustness`, `k8s.etcd3.Results`,
+`k8s.etcd3.SeedSharedLinked`, `k8s.dist.{StoreCheck,CheckShared,RunStore,ended,itoa}`, `k8s.etcd3.SetFeatures`,
+`lintest.Link`; 12779 jobs; one `sorry` warning outside generated code, `RunStore.wp_proof`'s WIP; log
+`/shared/tmp/k836-build2.log`). `etc/tier-check.py --check`: ok.
+- **Next**: coordinator on B2 (a/b/c'/d); I1/I2 as planned above; `AwaitAccept`'s proof; `RunStore`'s proof from
+  `CounterClock` on (with `genSpecB`: `Gen.spec`'s `x.Client' = id` and the bound give `addrs[in.Client]`) and its link.
