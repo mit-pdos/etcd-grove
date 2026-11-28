@@ -1,25 +1,83 @@
 {
-  "pr": 21065,
-  "outcome": "stuck",
-  "branch": "pr-nocrash/etcd-21065",
-  "fork_branch": "pr-21065-nocrash-goose-lean",
-  "start_utc": "2026-11-28T05:30:46Z",
-  "end_utc": "2026-11-28T06:13:00Z",
-  "vm_builds": 2,
-  "vm_build_seconds": 1686,
-  "go_conflicts": 0,
-  "lean_files_changed": 8,
-  "lean_lines_added": 46,
-  "lean_lines_removed": 24,
-  "theorem_axioms_unchanged": true,
-  "new_axioms": [],
-  "axioms_rereviewed": [
-    "etcd_dist.Watch_dist.wp_proof: still true of the PR's code (fresh send channels per stream, cancels only after their create, drops = old ignored Send failures, WatchId AutoWatchID = 0); its in-process support (watcher.Watch.spec over run) not re-established",
-    "etcd_dist.RequestProgress_dist.wp_proof: still true (progress may now be dropped; the axiom claims no answer)",
-    "etcd_dist.authd.WatchOn_dist.wp_proof: still true (server create check untouched)",
-    "etcd_dist.Serve_dist.wp_proof: still true (ctrlStreamBufLen 16->128 only; watchServer.Watch re-proved)"
-  ],
-  "functions_reproved": ["v3rpc.watchServer.Watch", "watchRequest.toPB", "watchGRPCStream.recvLoop (was serveWatchClient)"],
-  "spec_changes": ["watchGRPCStream.serveWatchClient.spec renamed watchGRPCStream.recvLoop.spec (statement unchanged)"],
-  "summary": "Stuck: the PR moves the watch client's sends to a sendLoop goroutine fed by two buffered channels (creates and best-effort requests, which may be reordered on the wire and dropped); run's 3505-line proof and its model (WatchClientModel/WatchRun) assume run owns the stream's send token and indexes its exact sent list, so newWatchClient and run need a new queue protocol and re-indexed model (days). The theorem's cone links client/v3/Link, so it does not build. Re-proved: watchServer.Watch (ctrlStreamBufLen 128), toPB, recvLoop. Axioms Watch_dist, RequestProgress_dist, WatchOn_dist, Serve_dist re-reviewed: still true. 0 Go conflicts; no PR bug found."
+  "first": {
+    "pr": 21065,
+    "outcome": "stuck",
+    "branch": "pr-nocrash/etcd-21065",
+    "fork_branch": "pr-21065-nocrash-goose-lean",
+    "start_utc": "2026-11-28T05:30:46Z",
+    "end_utc": "2026-11-28T06:13:00Z",
+    "vm_builds": 2,
+    "vm_build_seconds": 1686,
+    "go_conflicts": 0,
+    "lean_files_changed": 8,
+    "lean_lines_added": 46,
+    "lean_lines_removed": 24,
+    "theorem_axioms_unchanged": true,
+    "new_axioms": [],
+    "axioms_rereviewed": [
+      "etcd_dist.Watch_dist.wp_proof: still true of the PR's code (fresh send channels per stream, cancels only after their create, drops = old ignored Send failures, WatchId AutoWatchID = 0); its in-process support (watcher.Watch.spec over run) not re-established",
+      "etcd_dist.RequestProgress_dist.wp_proof: still true (progress may now be dropped; the axiom claims no answer)",
+      "etcd_dist.authd.WatchOn_dist.wp_proof: still true (server create check untouched)",
+      "etcd_dist.Serve_dist.wp_proof: still true (ctrlStreamBufLen 16->128 only; watchServer.Watch re-proved)"
+    ],
+    "functions_reproved": [
+      "v3rpc.watchServer.Watch",
+      "watchRequest.toPB",
+      "watchGRPCStream.recvLoop (was serveWatchClient)"
+    ],
+    "spec_changes": [
+      "watchGRPCStream.serveWatchClient.spec renamed watchGRPCStream.recvLoop.spec (statement unchanged)"
+    ],
+    "summary": "Stuck: the PR moves the watch client's sends to a sendLoop goroutine fed by two buffered channels (creates and best-effort requests, which may be reordered on the wire and dropped); run's 3505-line proof and its model (WatchClientModel/WatchRun) assume run owns the stream's send token and indexes its exact sent list, so newWatchClient and run need a new queue protocol and re-indexed model (days). The theorem's cone links client/v3/Link, so it does not build. Re-proved: watchServer.Watch (ctrlStreamBufLen 128), toPB, recvLoop. Axioms Watch_dist, RequestProgress_dist, WatchOn_dist, Serve_dist re-reviewed: still true. 0 Go conflicts; no PR bug found."
+  },
+  "followup": {
+    "pr": 21065,
+    "outcome": "proved-new-axioms",
+    "branch": "pr-nocrash/etcd-21065",
+    "fork_branch": "pr-21065-nocrash-goose-lean",
+    "start_utc": "2026-11-28T07:54:24Z",
+    "end_utc": "2026-11-28T09:20:00Z",
+    "vm_builds": 5,
+    "vm_build_seconds": 904,
+    "vm_lean_check_runs": 35,
+    "vm_lean_check_seconds": 754,
+    "vm_tcb_runs": 1,
+    "vm_tcb_seconds": 292,
+    "lean_files_changed": 17,
+    "lean_lines_added": 1869,
+    "lean_lines_removed": 767,
+    "total_lean_files_changed": 22,
+    "total_lean_lines_added": 1913,
+    "total_lean_lines_removed": 789,
+    "generated_lines_added": 384,
+    "generated_lines_removed": 209,
+    "theorem_axioms_unchanged": true,
+    "new_axioms": [
+      "grpc.ClientConn.NewStream.wp_proof (strengthened, not renamed: cliStreamIs, the client end grpcStreamerOk claims, gains a logically atomic SendMsg clause cliSendAuIs; grpc-go v1.84.0 SendMsg commits the message with one controlBuf.put of its dataFrame, http2_client.go:1150). Outside etcd-dist's trust base (that theorem's collection does not list NewStream)."
+    ],
+    "axioms_rereviewed": [
+      "grpc.ClientConn.NewStream.wp_proof: strengthened as above; true of grpc-go v1.84.0 (stream.go:1053 SendMsg -> withRetry -> csAttempt.sendMsg stream.go:1244 -> one transportStream.Write -> http2Client.write http2_client.go:1128 -> controlBuf.put(df) at :1150, the stream's ordered write path; the caller is the only sender).",
+      "etcd_dist.Watch_dist.wp_proof: still true of the PR's code (first attempt's review), and its in-process support (watcher.Watch.spec over run) is now re-established over the PR's code.",
+      "etcd_dist.RequestProgress_dist.wp_proof: still true (a progress request may be dropped; the axiom claims no answer).",
+      "etcd_dist.authd.WatchOn_dist.wp_proof: still true (the server's create check is untouched).",
+      "etcd_dist.Serve_dist.wp_proof: still true (ctrlStreamBufLen 16 -> 128 only; watchServer.Watch re-proved)."
+    ],
+    "functions_reproved": [
+      "watchGRPCStream.newWatchClient",
+      "watchGRPCStream.run",
+      "watcher.newWatcherGRPCStream",
+      "watchGRPCStream.sendLoop (new)",
+      "watchGRPCStream.enqueueCreateReq (new)",
+      "watchGRPCStream.enqueueBestEffortReq (new)",
+      "cliBidiStreamIs_of_raw (grpc wrapper lemma)"
+    ],
+    "spec_changes": [
+      "cliStreamIs/cliBidiStreamIs: + cliSendAuIs conjunct (logically atomic send)",
+      "watchGRPCStream.newWatchClient.spec: takes and returns the send side (sendIdle G before; sendH V G γs' γq' [] on success, sendIdle on failure); no stream result; wsElem gains the enqueue list's name",
+      "watchGRPCStream.run.spec: + sendIdle G in the precondition",
+      "new: watchGRPCStream.sendLoop.spec, enqueueCreateReq.spec, enqueueBestEffortReq.spec",
+      "WatchRun: runCore holds sendH (enqueue list) instead of cliSendTok; ansd's tokens are ansE (by enqueue index); wsRest/upAtOpt name the enqueue list; new runCoreC/runExit_of_coreC after errc closes the queues"
+    ],
+    "summary": "Proved. etcd_safe_nocrash builds over the PR's code: full lake build green (29736 jobs), statement and TopLevelDefs unchanged, tcb-report --collection etcd-dist --check passes (and the global, client, etcd-all-single-process, k8s-all-single-process checks). The PR moves the watch client's sends to sendLoop; run's model now indexes the list of requests it enqueued, and a send invariant maps each up position to the enqueue index it came from, which needs grpc's SendMsg to be logically atomic (one strengthened third-party axiom, NewStream's)."
+  }
 }
