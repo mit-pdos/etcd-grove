@@ -89,7 +89,125 @@ theorem dead_compact (rc : RCtx GF) (X : SrvDur) (mn mx : Nat) (hi' : w64) :
     exact hlo2 k (by omega) hk2
   · have := hdl d hd; have := hcd d hd; omega
 
+/-! ## The next generation's file system -/
+
+/-- What the three files' crash lemmas leave at the next generation's names (`L''`), their contents. -/
+def nextFiles (L'' : GooseLocalGS GF) (J : Fs.Ino) (V' : Fs.Hist) (vr vs vn : Option GoString) : IProp GF :=
+  iprop(DurFs.durFound (L := L'') (fRaft J) V'.now vr ∗ DurFs.durFoundTmp (L := L'') (fRaft J) V'.now ∗
+    DurFs.durFound (L := L'') (fSnap J) V'.now vs ∗ DurFs.durFoundTmp (L := L'') (fSnap J) V'.now ∗
+    DurFs.durFound (L := L'') (fN0 J) V'.now vn ∗ DurFs.durFoundTmp (L := L'') (fN0 J) V'.now)
+
+/-- The durable phase names no local ghost state: the same at the next generation's heap. -/
+theorem rsrvDur_gen (L' : GooseLocalGS GF) (K : HK GF) (j : Nat) (vr vs vn : Option GoString) :
+    rsrvDur K j vr vs vn ⊢ rsrvDur (hG := ⟨hG.goose_globalGS, nextL L'⟩) K j vr vs vn := by
+  with_unfolding_all exact .rfl
+
+set_option maxHeartbeats 1000000 in
+theorem srvShareP_gen (L' : GooseLocalGS GF) (K : HK GF) (j : Nat) :
+    srvShareP K j ⊢ srvShareP (hG := ⟨hG.goose_globalGS, nextL L'⟩) K j := by
+  with_unfolding_all exact .rfl
+
+/-- **The next generation from the crash's files**: the crashed tree's shared view (`crashRest_treeWf`,
+`crashRest_treeS`), split at the data directory. -/
+theorem rgen_assemble (K : HK GF) (j : Nat) (R : Fs.Roots) (J : Fs.Ino) (L' : GooseLocalGS GF) (V' : Fs.Hist)
+    (D : List Fs.Ino) (vr vs vn : Option GoString) (hR : Fs.RootsOk R) (hr : (rDir, J) ∈ R) :
+    srvShareP K j ∗ Fs.osSharedInv (L := hG.goose_localGS) R ∗
+      Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) D false V' ∗
+      Fs.osInv (L := nextL L') ∗ nextFiles (nextL L') J V' vr vs vn ∗ rsrvDur K j vr vs vn ⊢
+      |={⊤}=> rsrvGen (hG := ⟨hG.goose_globalGS, nextL L'⟩) K j := by
+  iintro ⟨#Hsp, #Hsh, Hrest, #Hos', Hf, Hd⟩
+  imod Fs.crashRest_treeWf (fun _ _ => True) hG.goose_localGS (nextL L') D false V' R ⊤ (fun _ _ => CoPset.mem_full)
+    $$ Hsh Hrest with ⟨%hwf, Hrest⟩
+  imod Fs.crashRest_treeS (fun _ _ => True) hG.goose_localGS (nextL L') D V' R ⊤ (fun _ _ => CoPset.mem_full)
+    $$ Hsh Hrest with ⟨%hV', Ht', -⟩
+  imod rShared_split (L := nextL L') R V' J ⊤ hR hr hwf (fun _ _ => CoPset.mem_full) $$ Ht'
+    with ⟨#Hsh', Hcp, H1, H2, H3⟩
+  ihave Hsp' := srvShareP_gen L' K j $$ Hsp
+  ihave Hd' := rsrvDur_gen L' K j vr vs vn $$ Hd
+  unfold nextFiles
+  icases Hf with ⟨Hf1, Ht1, Hf2, Ht2, Hf3, Ht3⟩
+  imodintro
+  unfold rsrvGen
+  iframe Hsp'
+  iexists R, J, V', vr, vs, vn
+  unfold fileGen
+  iframe Hos' Hsh' Hcp H1 H2 H3 Hf1 Ht1 Hf2 Ht2 Hf3 Ht3 Hd'
+  ipureintro; exact ⟨hV', hR, hr⟩
+
 end crash
+
+/-! ## The files taken by the crash lemmas -/
+
+/-- The files `D` taken so far are named, in the data directory `J` of the new tree, at one of the names `bs`. -/
+def takenAt (J : Fs.Ino) (bs : List GoString) (D : List Fs.Ino) (V' : Fs.Hist) : Prop :=
+  ∀ i ∈ D, ∃ b ∈ bs, V'.now.entry J b = some (.file i)
+
+theorem takenAt_nil (J : Fs.Ino) (V' : Fs.Hist) : takenAt J [] [] V' := fun _ h => by cases h
+
+/-- A crash lemma's premise from `takenAt`. -/
+theorem hD_of {R : Fs.Roots} (f : DurFs.DFile) (J : Fs.Ino) (bs : List GoString) (D : List Fs.Ino) (V' : Fs.Hist)
+    (hfJ : f.J = J) (hwf : Fs.TreeWf R V'.now) (ht : takenAt J bs D V') (hb : f.b ∉ bs) (htb : f.tb ∉ bs) :
+    ∀ i ∈ D, V'.now.entry f.J f.b ≠ some (.file i) ∧ V'.now.entry f.J f.tb ≠ some (.file i) :=
+  rCrash_hD f D V' hwf (fun i hi => by
+    obtain ⟨b, hb', he⟩ := ht i hi
+    exact ⟨b, fun e => hb (e ▸ hb'), fun e => htb (e ▸ hb'), hfJ ▸ he⟩)
+
+theorem takenAt_add (f : DurFs.DFile) (J : Fs.Ino) (bs : List GoString) (D D' : List Fs.Ino) (V' : Fs.Hist)
+    (hfJ : f.J = J) (ht : takenAt J bs D V')
+    (hD' : ∀ i ∈ D', V'.now.entry f.J f.b = some (.file i) ∨ V'.now.entry f.J f.tb = some (.file i)) :
+    takenAt J (f.b :: f.tb :: bs) (D' ++ D) V' := by
+  intro i hi
+  rcases List.mem_append.1 hi with hi | hi
+  · rcases hD' i hi with h | h
+    · exact ⟨f.b, List.mem_cons_self, hfJ ▸ h⟩
+    · exact ⟨f.tb, List.mem_cons_of_mem _ List.mem_cons_self, hfJ ▸ h⟩
+  · obtain ⟨b, hb, he⟩ := ht i hi
+    exact ⟨b, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hb), he⟩
+
+/-- The names' lists the crash wand's three lemmas build. -/
+abbrev nN0 : List GoString := [go!"n0", go!".durable-n0"]
+abbrev nRaftN0 : List GoString := [go!"raft", go!".durable-raft", go!"n0", go!".durable-n0"]
+abbrev nSnapN0 : List GoString := [go!"snap", go!".durable-snap", go!"n0", go!".durable-n0"]
+
+section crash'
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk]
+  [HasExt Fs.fsExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics] [π : NetProtoGS] [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [disk_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumptions]
+
+/-! ## The phases' window families, refuted or taken -/
+
+theorem rgWin_refute (K : HK GF) (j n : Nat) (rg : RG) (op : DiskOp) :
+    winOf (rgWl K j n rg) (rgWs K j n rg) op ∗ dghostVar rg.γb (DFrac.own 1) (1 : Nat) ⊢ False := by
+  cases op <;> unfold winOf rgWl rgWs armedP bootLend <;> iintro ⟨(⟨Ha, -⟩ | Hl), Hb⟩
+  · ihave %h := dghostVar_agree _ _ _ _ _ $$ Ha Hb; exact absurd h (by decide)
+  · ihave %h := dghostVar_agree _ _ _ _ _ $$ Hl Hb; exact absurd h (by decide)
+  · ihave %h := dghostVar_agree _ _ _ _ _ $$ Ha Hb; exact absurd h (by decide)
+  · ihave %h := dghostVar_agree _ _ _ _ _ $$ Hl Hb; exact absurd h (by decide)
+
+theorem rgQc_refute (K : HK GF) (j n : Nat) (rg : RG) (m : SnapshotMeta) (b : List w8) :
+    rgQc K j n rg m b ∗ dghostVar rg.γb (DFrac.own 1) (1 : Nat) ⊢ False := by
+  unfold rgQc armedP
+  iintro ⟨⟨Ha, -⟩, Hb⟩
+  ihave %h := dghostVar_agree _ _ _ _ _ $$ Ha Hb; exact absurd h (by decide)
+
+theorem rgWl_armed (K : HK GF) (j n : Nat) (rg : RG) (op : LogOp) :
+    rgWl K j n rg op ∗ armedP rg ⊢ logWin (K.γs n) (rcW K n rg.dn) (sidJ j) op := by
+  unfold rgWl armedP bootLend
+  iintro ⟨(⟨-, H⟩ | Hl), Ha⟩
+  · iexact H
+  · ihave %h := dghostVar_agree _ _ _ _ _ $$ Hl Ha; exact absurd h (by decide)
+
+theorem rgWs_armed (K : HK GF) (j n : Nat) (rg : RG) (op : StableOp) :
+    rgWs K j n rg op ∗ armedP rg ⊢ stWin (K.γs n) (rcW K n rg.dn) (sidJ j) op := by
+  unfold rgWs armedP bootLend
+  iintro ⟨(⟨-, H⟩ | Hl), Ha⟩
+  · iexact H
+  · ihave %h := dghostVar_agree _ _ _ _ _ $$ Hl Ha; exact absurd h (by decide)
+
+end crash'
 
 end github_com.hashicorp.raft.examples.hraftnet.rserver
 
