@@ -251,11 +251,13 @@ instance perPausedInv_fractional (pc : Loc) : Fractional (perPausedInv (GF := GF
 the clock's contract, the mutex's writer guard. -/
 def isPeriodic (pc : Loc) (E : CompactEnv GF) (period : Int) : IProp GF :=
   iprop(∃ (lg : Loc) (clk : GoInterface) (pd : time.Duration) (ctx : GoInterfaceOk)
-      (cd : context.ContextDesc (IProp GF)) (γctx : context.ContextNames) (cancel : GoFunc),
+      (cd : context.ContextDesc (IProp GF)) (γctx : context.ContextNames) (cancel : GoFunc)
+      (itv : time.Duration),
     structFieldRef v3compactor.Periodic go!"lg" pc ↦□ lg ∗ zapLoggerOk lg ∗
     structFieldRef v3compactor.Periodic go!"clock" pc ↦□ clk ∗
     clockwork.clockOk clockwork.realClock clk ∗
     structFieldRef v3compactor.Periodic go!"period" pc ↦□ pd ∗ ⌜sint.Z pd = period ∧ 10 ≤ period⌝ ∗
+    structFieldRef v3compactor.Periodic go!"interval" pc ↦□ itv ∗
     structFieldRef v3compactor.Periodic go!"rg" pc ↦□ E.rg ∗
     structFieldRef v3compactor.Periodic go!"c" pc ↦□ E.c ∗
     structFieldRef v3compactor.Periodic go!"ctx" pc ↦□ GoInterface.ok ctx ∗
@@ -287,11 +289,13 @@ def revPausedInv (rc : Loc) : IProp GF :=
 /-- **A revision compactor** (`*Revision`, from `newRevision`) of retention `ret`. -/
 def isRevision (rc : Loc) (E : CompactEnv GF) (ret : Int) : IProp GF :=
   iprop(∃ (lg : Loc) (clk : GoInterface) (rt : w64) (ctx : GoInterfaceOk)
-      (cd : context.ContextDesc (IProp GF)) (γctx : context.ContextNames) (cancel : GoFunc),
+      (cd : context.ContextDesc (IProp GF)) (γctx : context.ContextNames) (cancel : GoFunc)
+      (itv : time.Duration),
     structFieldRef v3compactor.Revision go!"lg" rc ↦□ lg ∗ zapLoggerOk lg ∗
     structFieldRef v3compactor.Revision go!"clock" rc ↦□ clk ∗
     clockwork.clockOk clockwork.realClock clk ∗
     structFieldRef v3compactor.Revision go!"retention" rc ↦□ rt ∗ ⌜sint.Z rt = ret⌝ ∗
+    structFieldRef v3compactor.Revision go!"interval" rc ↦□ itv ∗
     structFieldRef v3compactor.Revision go!"rg" rc ↦□ E.rg ∗
     structFieldRef v3compactor.Revision go!"c" rc ↦□ E.c ∗
     structFieldRef v3compactor.Revision go!"ctx" rc ↦□ GoInterface.ok ctx ∗

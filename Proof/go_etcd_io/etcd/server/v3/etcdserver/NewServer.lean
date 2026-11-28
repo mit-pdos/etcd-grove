@@ -1017,6 +1017,7 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   -- (at the names here: the environment is built below)
   ipersist Logger
   ipersist AutoCompactionMode
+  ipersist AutoCompactionInterval
   ipersist num
   ipersist kv
   wp_join iprop(err_ptr ↦ GoInterface.nil ∗ srv_ptr ↦ s ∗ ∃ cpv : GoInterface,
@@ -1050,7 +1051,7 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
     ihave #Hcppkg : isPkgInit (PROP := IProp GF)
         pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor $$ []
     · iPkgInit
-    have hNew := h31 cfg.Logger' cfg.AutoCompactionMode' cfg.AutoCompactionRetention'
+    have hNew := h31 cfg.Logger' cfg.AutoCompactionMode' cfg.AutoCompactionRetention' cfg.AutoCompactionInterval'
         ⟨srvRevLb ({ E₀ with kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, Nx := srvApi.kvNx ρ.rd on, RD := RD } : apply.AEnv GF), interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws,
           interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s,
@@ -1785,6 +1786,7 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   ipersist BootstrapTimeoutS
   ipersist AutoCompactionRetentionS
   ipersist AutoCompactionModeS
+  ipersist AutoCompactionIntervalS
   ipersist CompactionBatchLimitS
   ipersist CompactionSleepIntervalS
   ipersist StrictReconfigCheckS

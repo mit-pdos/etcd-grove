@@ -28,13 +28,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Ass
 
 theorem v3compactor.newRevision.wp_proof :
     v3compactor.newRevision.spec (GF := GF) (hG := hG) := by
-  intro lg clk ret E
+  intro lg clk ret itv E
   wp_start as ⟨#Hlgnn, #Hclk⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   wp_auto
+  -- `if interval == 0 { interval = time.Minute * 5 }`
+  wp_join iprop(∃ i : time.Duration, "interval" ∷ interval_ptr ↦ i) at next with [interval] as ⟨%i, interval⟩
+  · wp_if_destruct
+    · (try wp_auto)
+      wp_join_done
+    · wp_join_done
+  (try wp_auto)
   iStructNamed «$r0»
   -- `mu` over `paused`
   imod sync.init_Mutex (revPausedInv «$r0_ptr») ⊤ (structFieldRef v3compactor.Revision go!"mu" «$r0_ptr»)
@@ -49,6 +56,7 @@ theorem v3compactor.newRevision.wp_proof :
   ipersist lg
   ipersist clock
   ipersist retention
+  ipersist interval
   ipersist rg
   ipersist c
   ipersist ctx
@@ -57,7 +65,7 @@ theorem v3compactor.newRevision.wp_proof :
   iapply HΦ
   unfold isRevision
   iexists lg, clk, ret, ctx, { Values := ∅, Deadline := none, Done_gn := γctx, PDone := iprop(True) },
-    γctx, cancel
+    γctx, cancel, _
   iframe
   iframe #
   ipureintro; rfl

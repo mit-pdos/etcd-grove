@@ -1742,6 +1742,7 @@ theorem NewServer.wp_proofRG
   ipersist BootstrapTimeoutS
   ipersist AutoCompactionRetentionS
   ipersist AutoCompactionModeS
+  ipersist AutoCompactionIntervalS
   ipersist CompactionBatchLimitS
   ipersist CompactionSleepIntervalS
   ipersist StrictReconfigCheckS

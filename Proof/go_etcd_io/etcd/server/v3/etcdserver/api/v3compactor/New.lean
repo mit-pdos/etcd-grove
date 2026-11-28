@@ -53,7 +53,7 @@ theorem v3compactor.New.wp_proof
     (hRevision_Pause : v3compactor.Revision.Pause.spec (GF := GF) (hG := hG))
     (hRevision_Resume : v3compactor.Revision.Resume.spec (GF := GF) (hG := hG)) :
     v3compactor.New.spec (GF := GF) (hG := hG) := by
-  intro lg mode ret E Hper
+  intro lg mode ret itv E Hper
   wp_start as #Hlg0
   ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
@@ -77,7 +77,7 @@ theorem v3compactor.New.wp_proof
   · -- `periodic`
     wp_apply hNewRealClock as %clk #Hclk
     (try wp_auto)
-    wp_apply (hnewPeriodic l clk ret E (Hper rfl)) $$ [] as %pc ⟨#Hpc, %γf, Htok⟩
+    wp_apply (hnewPeriodic l clk ret itv E (Hper rfl)) $$ [] as %pc ⟨#Hpc, %γf, Htok⟩
     · iframe #
     (try wp_auto)
     iapply HΦ
@@ -114,7 +114,7 @@ theorem v3compactor.New.wp_proof
     · -- `revision`
       wp_apply hNewRealClock as %clk #Hclk
       (try wp_auto)
-      wp_apply (hnewRevision l clk ret E) $$ [] as %rc #Hrc
+      wp_apply (hnewRevision l clk ret itv E) $$ [] as %rc #Hrc
       · iframe #
       (try wp_auto)
       iapply HΦ

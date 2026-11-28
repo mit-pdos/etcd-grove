@@ -39,6 +39,7 @@ noncomputable instance Periodic_typed_pointsto :
     "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"lg" l) v.lg' dq ∗
     "clock" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"clock" l) v.clock' dq ∗
     "period" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"period" l) v.period' dq ∗
+    "interval" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"interval" l) v.interval' dq ∗
     "rg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"rg" l) v.rg' dq ∗
     "c" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"c" l) v.c' dq ∗
     "revs" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"revs" l) v.revs' dq ∗
@@ -100,6 +101,22 @@ noncomputable instance Periodic_access_store_period (l : Loc) (v : go_etcd_io.et
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"period" l) v.period' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"period" l) period' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with period' := period' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Periodic_access_load_interval (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"interval" l) v.interval' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"interval" l) v.interval' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Periodic_access_store_interval (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic) (interval' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"interval" l) v.interval' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic go!"interval" l) interval' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with interval' := interval' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Periodic) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
@@ -232,6 +249,7 @@ noncomputable instance Revision_typed_pointsto :
     "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"lg" l) v.lg' dq ∗
     "clock" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"clock" l) v.clock' dq ∗
     "retention" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"retention" l) v.retention' dq ∗
+    "interval" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"interval" l) v.interval' dq ∗
     "rg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"rg" l) v.rg' dq ∗
     "c" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"c" l) v.c' dq ∗
     "ctx" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"ctx" l) v.ctx' dq ∗
@@ -292,6 +310,22 @@ noncomputable instance Revision_access_store_retention (l : Loc) (v : go_etcd_io
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"retention" l) v.retention' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"retention" l) retention' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with retention' := retention' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Revision_access_load_interval (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"interval" l) v.interval' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"interval" l) v.interval' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Revision_access_store_interval (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision) (interval' : _root_.Perennial.time.Duration) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"interval" l) v.interval' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision go!"interval" l) interval' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with interval' := interval' } : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Revision) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

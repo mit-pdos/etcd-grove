@@ -101,8 +101,8 @@ theorem v3compactor.Periodic.Run.wp_proof
   intro pc E period γf
   wp_start as ⟨#Hpc, Htok, Hpre⟩
   iunfold isPeriodic at Hpc
-  icases Hpc with ⟨%lg, %clk, %pd, %ctx, %cd, %γctx, %cancel, #Hlg, #Hlgnn, #Hclkf, #Hclk, #Hpdf,
-    %Hpd, #Hrg, #Hc, #Hctxf, #Hctx, #Htrc, #Hspc, #Hclib, #Hcancelf, #Hcs, #Hguard⟩
+  icases Hpc with ⟨%lg, %clk, %pd, %ctx, %cd, %γctx, %cancel, %itv, #Hlg, #Hlgnn, #Hclkf, #Hclk, #Hpdf,
+    %Hpd, #Hitvf, #Hrg, #Hc, #Hctxf, #Hctx, #Htrc, #Hspc, #Hclib, #Hcancelf, #Hcs, #Hguard⟩
   obtain ⟨Hpd, H10⟩ := Hpd
   -- (one `word` in this declaration: several shared a cached proof the kernel rejected,
   -- `notes/perennial-changes.md`, "`word`'s caches")
@@ -114,7 +114,7 @@ theorem v3compactor.Periodic.Run.wp_proof
   iunfold runPre at Hpre
   icases Hpre with ⟨#HRev, #HCompact, HR, #HLb0⟩
   (try wp_auto)
-  wp_apply (hPeriodic_getCompactInterval pc pd DFrac.discard) $$ [$Hpdf] as %ci0 ⟨%Hci0, -⟩
+  wp_apply (hPeriodic_getCompactInterval pc pd itv DFrac.discard DFrac.discard) $$ [$Hpdf $Hitvf] as %ci0 ⟨%Hci0, -⟩
   wp_apply (hPeriodic_getRetryInterval pc pd DFrac.discard (by omega)) $$ [$Hpdf] as %ri ⟨%Hri, -⟩
   wp_apply (hPeriodic_getRetentions pc pd DFrac.discard (by omega)) $$ [$Hpdf] as %rn ⟨%Hrn, -⟩
   (try wp_auto)

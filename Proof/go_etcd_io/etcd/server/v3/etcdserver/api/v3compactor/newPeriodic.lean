@@ -30,7 +30,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.Ass
 theorem v3compactor.newPeriodic.wp_proof
     (hPeriodic_getRetentions : v3compactor.Periodic.getRetentions.spec (GF := GF) (hG := hG)) :
     v3compactor.newPeriodic.spec (GF := GF) (hG := hG) := by
-  intro lg clk h E H10
+  intro lg clk h itv E H10
   wp_start as ⟨#Hlgnn, #Hclk⟩
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
@@ -64,6 +64,7 @@ theorem v3compactor.newPeriodic.wp_proof
   ipersist lg
   ipersist clock
   ipersist period
+  ipersist interval
   ipersist rg
   ipersist c
   ipersist ctx
@@ -73,7 +74,7 @@ theorem v3compactor.newPeriodic.wp_proof
   isplitr
   · unfold isPeriodic
     iexists lg, clk, h, ctx, { Values := ∅, Deadline := none, Done_gn := γctx, PDone := iprop(True) },
-      γctx, cancel
+      γctx, cancel, itv
     iframe
     iframe #
     ipureintro

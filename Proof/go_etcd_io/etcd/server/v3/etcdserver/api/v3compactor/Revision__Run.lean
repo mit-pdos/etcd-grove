@@ -82,7 +82,7 @@ theorem v3compactor.Revision.Run.wp_proof
   intro rc E ret
   wp_start as ⟨#Hrc, Hpre⟩
   iunfold isRevision at Hrc
-  icases Hrc with ⟨%lg, %clk, %rt, %ctx, %cd, %γctx, %cancel, #Hlg, #Hlgnn, #Hclkf, #Hclk, #Hrt, %Hrt,
+  icases Hrc with ⟨%lg, %clk, %rt, %ctx, %cd, %γctx, %cancel, %itv, #Hlg, #Hlgnn, #Hclkf, #Hclk, #Hrt, %Hrt, #Hitvf,
     #Hrg, #Hc, #Hctxf, #Hctx, #Htrc, #Hspc, #Hclib, #Hcancelf, #Hcs, #Hmu⟩
   iunfold runPre at Hpre
   icases Hpre with ⟨#HRev, #HCompact, HR, #HLb0⟩
@@ -106,9 +106,8 @@ theorem v3compactor.Revision.Run.wp_proof
     obtain ⟨ci, Hci⟩ := Hci
     subst Hci
     icases clockwork.clockLb_init _ _ $$ Hclk with ⟨%n0, #Hn0⟩
-    simp only [go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.revInterval]
     (try wp_auto)
-    ihave #HA := clockwork.clockOk_After _ _ (W64 300000000000) (iprop(True) : IProp GF) n0 $$ Hclk [] Hn0
+    ihave #HA := clockwork.clockOk_After _ _ itv (iprop(True) : IProp GF) n0 $$ Hclk [] Hn0
     · iintro !>; itrivial
     wp_apply +noauto HA as %tch %γt ⟨%T, %HnT, -, #Htch⟩
     wp_auto_lc 2
@@ -129,7 +128,7 @@ theorem v3compactor.Revision.Run.wp_proof
       iframe Htok
     iapply BigAndL.bigAndL_cons.2
     isplit
-    · -- `<-rc.clock.After(revInterval)`
+    · -- `<-rc.clock.After(rc.interval)`
       simp only [chan.blockingClausePre]
       iexists time.Time, inferInstance, inferInstance, inferInstance, inferInstance, tch, γt
       isplitr

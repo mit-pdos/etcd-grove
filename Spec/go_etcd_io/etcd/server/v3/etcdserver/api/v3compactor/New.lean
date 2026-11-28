@@ -21,7 +21,8 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- `New(lg, mode, retention, rg, c)`: for mode `"periodic"` (a retention of at least `10ns`: the
+/-- `New(lg, mode, retention, interval, rg, c)` (the compaction `interval` any: etcd-io/etcd#18472,
+which only changes how often the compactor wakes, not which revisions C1 permits): for mode `"periodic"` (a retention of at least `10ns`: the
 pilot's configuration, `notes/compactor-pilot-plan.md`, phase 0; the code runs with
 `|retention| ≥ 10ns`, `nonissues/etcd-compactor-periodic-tiny-retention.md`, but a negative period
 busy-loops with an effective retention of zero, the misconfiguration that issue's etcd-io/etcd#22396
@@ -32,10 +33,10 @@ for another mode, an error. `γf` names the periodic mode's first sample
 (`firstSample γf`, which the server reads to bound young compactions; unused in revision mode). A nil `lg` is replaced by
 `zap.NewNop()`; any other is a zap logger (`zapLoggerOrNil`, premise fixes 6). (Until 2026-10-27 an axiom whose post was `True`.) -/
 abbrev v3compactor.New.spec : Prop :=
-  ∀ (lg : Loc) (mode : GoString) (ret : time.Duration) (E : CompactEnv GF),
+  ∀ (lg : Loc) (mode : GoString) (ret itv : time.Duration) (E : CompactEnv GF),
   (mode = go!"periodic" → 10 ≤ sint.Z ret) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor ∗ zapLoggerOrNil lg }}
-    (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.New)) (Val #lg)) (Val #mode)) (Val #ret)) (Val #E.rg)) (Val #E.c))
+    (App (App (App (App (App (App (Val (@! go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.New)) (Val #lg)) (Val #mode)) (Val #ret)) (Val #itv)) (Val #E.rg)) (Val #E.c))
   {{ (cp err : GoInterface), RET (PairV #cp #err);
       (⌜err = GoInterface.nil⌝ ∗ ∃ (RunTok : IProp GF) (γf : GName),
         compactorOk cp RunTok (runPre E (modePermit mode E.RevLb (sint.Z ret) γf)) ∗ RunTok) ∨

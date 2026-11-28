@@ -63,9 +63,6 @@ attribute [irreducible] Revision.ty
 @[reducible] noncomputable def retryDivisor [GooseExts] [GoGlobalContext] : val :=
   #(10 : Int)
 
-@[reducible] noncomputable def revInterval [GooseExts] [GoGlobalContext] : val :=
-  #(W64 300000000000)
-
 noncomputable def New [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/v3compactor.New"
 
@@ -82,6 +79,7 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "mode"
   (Lam "retention"
+  (Lam "interval"
   (Lam "rg"
   (Lam "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Compactor.ty))) (App (Val (GoInstruction (GoZeroVal Compactor.ty))) (Val #())))
@@ -89,6 +87,7 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (Seq (App (Val exceptionDo)
   (Let "c" (App (Val (GoInstruction (GoAlloc Compactable.ty))) (Var "c"))
   (Let "rg" (App (Val (GoInstruction (GoAlloc RevGetter.ty))) (Var "rg"))
+  (Let "interval" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "interval"))
   (Let "retention" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "retention"))
   (Let "mode" (App (Val (GoInstruction (GoAlloc go.string))) (Var "mode"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
@@ -98,9 +97,10 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Periodic.ty) Compactor.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$a1" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.jonboulle.clockwork.NewRealClock []))) (Val #())) (Val #()))
   (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "retention"))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad RevGetter.ty))) (Var "rg"))
-  (Let "$a4" (App (Val (GoInstruction (GoLoad Compactable.ty))) (Var "c"))
-  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve newPeriodic []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4"))))))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "interval"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad RevGetter.ty))) (Var "rg"))
+  (Let "$a5" (App (Val (GoInstruction (GoLoad Compactable.ty))) (Var "c"))
+  (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve newPeriodic []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")))))))))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -114,9 +114,10 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType Revision.ty) Compactor.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$a1" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.jonboulle.clockwork.NewRealClock []))) (Val #())) (Val #()))
   (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "retention"))
-  (Let "$a3" (App (Val (GoInstruction (GoLoad RevGetter.ty))) (Var "rg"))
-  (Let "$a4" (App (Val (GoInstruction (GoLoad Compactable.ty))) (Var "c"))
-  (App (App (App (App (App (App (Val (GoInstruction (FuncResolve newRevision []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4"))))))))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "interval"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad RevGetter.ty))) (Var "rg"))
+  (Let "$a5" (App (Val (GoInstruction (GoLoad Compactable.ty))) (Var "c"))
+  (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve newRevision []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")))))))))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -144,32 +145,35 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Pair (Var "lg") (Var "$r0")))))
   (App (Val doExecute)
-  (Val #()))))))))))
-  (Pair (App (Val (GoInstruction (GoLoad Compactor.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))))
+  (Val #())))))))))))
+  (Pair (App (Val (GoInstruction (GoLoad Compactor.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))))
 
 /-- newPeriodic creates a new instance of Periodic compactor that purges
     the log older than h Duration.
 
-    go: periodic.go:51:6 -/
+    go: periodic.go:52:6 -/
 noncomputable def newPeriodic.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "clock"
   (Lam "h"
+  (Lam "interval"
   (Lam "rg"
   (Lam "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Periodic.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Periodic.ty)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "c" (App (Val (GoInstruction (GoAlloc Compactable.ty))) (Var "c"))
   (Let "rg" (App (Val (GoInstruction (GoAlloc RevGetter.ty))) (Var "rg"))
+  (Let "interval" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "interval"))
   (Let "h" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "h"))
   (Let "clock" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty))) (Var "clock"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$r0" (App (Val (GoInstruction (GoAlloc Periodic.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty))) (Var "clock"))
   (Let "$v2" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "h"))
-  (Let "$v3" (App (Val (GoInstruction (GoLoad RevGetter.ty))) (Var "rg"))
-  (Let "$v4" (App (Val (GoInstruction (GoLoad Compactable.ty))) (Var "c"))
-  (App (Val (GoInstruction (CompositeLiteral Periodic.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"clock")) (ElementExpression _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"period")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"rg")) (ElementExpression RevGetter.ty (Var "$v3"))), (KeyedElement (some (KeyField go!"c")) (ElementExpression Compactable.ty (Var "$v4")))]))))))))
+  (Let "$v3" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "interval"))
+  (Let "$v4" (App (Val (GoInstruction (GoLoad RevGetter.ty))) (Var "rg"))
+  (Let "$v5" (App (Val (GoInstruction (GoLoad Compactable.ty))) (Var "c"))
+  (App (Val (GoInstruction (CompositeLiteral Periodic.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"clock")) (ElementExpression _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"period")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"interval")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v3"))), (KeyedElement (some (KeyField go!"rg")) (ElementExpression RevGetter.ty (Var "$v4"))), (KeyedElement (some (KeyField go!"c")) (ElementExpression Compactable.ty (Var "$v5")))])))))))))
   (Let "pc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Periodic.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Periodic.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (App (Val (GoInstruction (FuncResolve go.make3 [(go.GoType.SliceType go.int64)]))) (Val #())) (Val #(W64 0))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Periodic.ty) go!"getRetentions"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Periodic.ty)))) (Var "pc"))) (Val #())))
@@ -197,12 +201,12 @@ noncomputable def newPeriodic.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.int64)))) (Pair (App (Val (GoInstruction (StructFieldRef Periodic.ty go!"revs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Periodic.ty)))) (Var "pc"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Periodic.ty)))) (Pair (Var "pc") (Var "$r0")))))))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Periodic.ty)))) (Var "$res0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Periodic.ty)))) (Pair (Var "pc") (Var "$r0"))))))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Periodic.ty)))) (Var "$res0"))))))))))
 
 /-- Run runs periodic compactor.
 
-    go: periodic.go:100:21 -/
+    go: periodic.go:102:21 -/
 noncomputable def Periodic.Run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pc"
   (Lam BAnon
@@ -378,18 +382,20 @@ noncomputable def Periodic.Run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "compactInterval") (Var "$r0")))))))))
   (Val #()))))
 
-/-- if given compaction period x is <1-hour, compact every x duration.
+/-- if static interval is provided, compact every x duration.
+    if given compaction period x is <1-hour, compact every x duration.
     (e.g. --auto-compaction-mode 'periodic' --auto-compaction-retention='10m', then compact every 10-minute)
     if given compaction period x is >1-hour, compact every hour.
     (e.g. --auto-compaction-mode 'periodic' --auto-compaction-retention='2h', then compact every 1-hour)
 
-    go: periodic.go:169:21 -/
+    go: periodic.go:172:21 -/
 noncomputable def Periodic.getCompactInterval.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pc"
   (Lam BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "pc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Periodic.ty)))) (Var "pc"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef Periodic.ty go!"period"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Periodic.ty)))) (Var "pc"))))
   (Let "itv" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -408,9 +414,18 @@ noncomputable def Periodic.getCompactInterval.impl [GooseExts] [GoGlobalContext]
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "itv") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef Periodic.ty go!"interval"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Periodic.ty)))) (Var "pc")))) (Val #(W64 0))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef Periodic.ty go!"interval"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Periodic.ty)))) (Var "pc"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: periodic.go:177:21 -/
+/-- go: periodic.go:183:21 -/
 noncomputable def Periodic.getRetentions.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pc"
   (Lam BAnon
@@ -425,7 +440,7 @@ noncomputable def Periodic.getRetentions.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: periodic.go:183:21 -/
+/-- go: periodic.go:189:21 -/
 noncomputable def Periodic.getRetryInterval.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pc"
   (Lam BAnon
@@ -454,7 +469,7 @@ noncomputable def Periodic.getRetryInterval.impl [GooseExts] [GoGlobalContext] :
 
 /-- Stop stops periodic compactor.
 
-    go: periodic.go:192:21 -/
+    go: periodic.go:198:21 -/
 noncomputable def Periodic.Stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pc"
   (Lam BAnon
@@ -466,7 +481,7 @@ noncomputable def Periodic.Stop.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Pause pauses periodic compactor.
 
-    go: periodic.go:197:21 -/
+    go: periodic.go:203:21 -/
 noncomputable def Periodic.Pause.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pc"
   (Lam BAnon
@@ -485,7 +500,7 @@ noncomputable def Periodic.Pause.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Resume resumes periodic compactor.
 
-    go: periodic.go:204:21 -/
+    go: periodic.go:210:21 -/
 noncomputable def Periodic.Resume.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "pc"
   (Lam BAnon
@@ -505,26 +520,30 @@ noncomputable def Periodic.Resume.impl [GooseExts] [GoGlobalContext] : val :=
 /-- newRevision creates a new instance of Revisonal compactor that purges
     the log older than retention revisions from the current revision.
 
-    go: revision.go:50:6 -/
+    go: revision.go:51:6 -/
 noncomputable def newRevision.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "clock"
   (Lam "retention"
+  (Lam "interval"
   (Lam "rg"
   (Lam "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Revision.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Revision.ty)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "c" (App (Val (GoInstruction (GoAlloc Compactable.ty))) (Var "c"))
   (Let "rg" (App (Val (GoInstruction (GoAlloc RevGetter.ty))) (Var "rg"))
+  (Let "interval" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (Var "interval"))
   (Let "retention" (App (Val (GoInstruction (GoAlloc go.int64))) (Var "retention"))
   (Let "clock" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty))) (Var "clock"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc Revision.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty))) (Var "clock"))
   (Let "$v2" (App (Val (GoInstruction (GoLoad go.int64))) (Var "retention"))
-  (Let "$v3" (App (Val (GoInstruction (GoLoad RevGetter.ty))) (Var "rg"))
-  (Let "$v4" (App (Val (GoInstruction (GoLoad Compactable.ty))) (Var "c"))
-  (App (Val (GoInstruction (CompositeLiteral Revision.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"clock")) (ElementExpression _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"retention")) (ElementExpression go.int64 (Var "$v2"))), (KeyedElement (some (KeyField go!"rg")) (ElementExpression RevGetter.ty (Var "$v3"))), (KeyedElement (some (KeyField go!"c")) (ElementExpression Compactable.ty (Var "$v4")))]))))))))
+  (Let "$v3" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "interval"))
+  (Let "$v4" (App (Val (GoInstruction (GoLoad RevGetter.ty))) (Var "rg"))
+  (Let "$v5" (App (Val (GoInstruction (GoLoad Compactable.ty))) (Var "c"))
+  (App (Val (GoInstruction (CompositeLiteral Revision.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"clock")) (ElementExpression _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"retention")) (ElementExpression go.int64 (Var "$v2"))), (KeyedElement (some (KeyField go!"interval")) (ElementExpression _root_.Perennial.time.Duration.ty (Var "$v3"))), (KeyedElement (some (KeyField go!"rg")) (ElementExpression RevGetter.ty (Var "$v4"))), (KeyedElement (some (KeyField go!"c")) (ElementExpression Compactable.ty (Var "$v5")))])))))))))
   (Let "rc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Revision.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Revision.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$l0" (App (Val (GoInstruction (StructFieldRef Revision.ty go!"ctx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Revision.ty)))) (Var "rc")))
@@ -548,12 +567,18 @@ noncomputable def newRevision.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "$l0") (Var "$r0"))))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Revision.ty)))) (Pair (Var "rc") (Var "$r0")))))))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Revision.ty)))) (Var "$res0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType Revision.ty)))) (Pair (Var "rc") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "interval")) (Val #(W64 0)))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 60000000000)) (Val #(W64 5))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "interval") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Revision.ty)))) (Var "$res0"))))))))))
 
 /-- Run runs revision-based compactor.
 
-    go: revision.go:65:21 -/
+    go: revision.go:69:21 -/
 noncomputable def Revision.Run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rc"
   (Lam BAnon
@@ -616,7 +641,7 @@ noncomputable def Revision.Run.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef Revision.ty go!"retention"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Revision.ty)))) (Var "rc"))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Int64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$sl2" (Let "$a0" (Val #(go!"retry-interval"))
-  (Let "$a1" (Val revInterval)
+  (Let "$a1" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef Revision.ty go!"interval"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Revision.ty)))) (Var "rc"))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Duration []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (Let "$sl3" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.Error []))) (Val #())) (Var "$a0")))
@@ -645,7 +670,7 @@ noncomputable def Revision.Run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "rev") (Var "$r0")))))))))
   (Let "$ch0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.context.Context.ty go!"Done"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.context.Context.ty))) (App (Val (GoInstruction (StructFieldRef Revision.ty go!"ctx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Revision.ty)))) (Var "rc"))))) (Val #()))
-  (Let "$ch1" (Let "$a0" (Val revInterval)
+  (Let "$ch1" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (StructFieldRef Revision.ty go!"interval"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Revision.ty)))) (Var "rc"))))
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty go!"After"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty))) (App (Val (GoInstruction (StructFieldRef Revision.ty go!"clock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Revision.ty)))) (Var "rc"))))) (Var "$a0")))
   (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses none [(CommClause (RecvCase (go.GoType.StructType []) (Var "$ch0")) (Lam "$recvVal"
   (App (Val doReturn)
@@ -678,7 +703,7 @@ noncomputable def Revision.Run.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Stop stops revision-based compactor.
 
-    go: revision.go:115:21 -/
+    go: revision.go:119:21 -/
 noncomputable def Revision.Stop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rc"
   (Lam BAnon
@@ -690,7 +715,7 @@ noncomputable def Revision.Stop.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Pause pauses revision-based compactor.
 
-    go: revision.go:120:21 -/
+    go: revision.go:124:21 -/
 noncomputable def Revision.Pause.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rc"
   (Lam BAnon
@@ -709,7 +734,7 @@ noncomputable def Revision.Pause.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Resume resumes revision-based compactor.
 
-    go: revision.go:127:21 -/
+    go: revision.go:131:21 -/
 noncomputable def Revision.Resume.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "rc"
   (Lam BAnon
@@ -807,6 +832,7 @@ structure Periodic [GooseExts] where
   lg' : Loc
   clock' : _root_.Perennial.github_com.jonboulle.clockwork.Clock
   period' : _root_.Perennial.time.Duration
+  interval' : _root_.Perennial.time.Duration
   rg' : RevGetter
   c' : Compactable
   revs' : GoSlice
@@ -816,12 +842,13 @@ structure Periodic [GooseExts] where
   paused' : Bool
 
 noncomputable instance Periodic.zero_val [GooseExts] : ZeroVal Periodic :=
-  ⟨Periodic.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Periodic.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Periodic.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"lg" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)),
 (go.field_decl.FieldDecl go!"clock" _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty),
 (go.field_decl.FieldDecl go!"period" _root_.Perennial.time.Duration.ty),
+(go.field_decl.FieldDecl go!"interval" _root_.Perennial.time.Duration.ty),
 (go.field_decl.FieldDecl go!"rg" RevGetter.ty),
 (go.field_decl.FieldDecl go!"c" Compactable.ty),
 (go.field_decl.FieldDecl go!"revs" (go.GoType.SliceType go.int64)),
@@ -849,6 +876,8 @@ class Periodic.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   set_clock : ∀ (x : Periodic) (y : _root_.Perennial.github_com.jonboulle.clockwork.Clock), go.IsGoStepPureDetTagged under (StructFieldSet Periodic.underlying go!"clock") (PairV #x #y) (Val #(({ x with clock' := y } : Periodic)))
   get_period : ∀ (x : Periodic), go.IsGoStepPureDetTagged under (StructFieldGet Periodic.underlying go!"period") #x (Val #(x.period'))
   set_period : ∀ (x : Periodic) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Periodic.underlying go!"period") (PairV #x #y) (Val #(({ x with period' := y } : Periodic)))
+  get_interval : ∀ (x : Periodic), go.IsGoStepPureDetTagged under (StructFieldGet Periodic.underlying go!"interval") #x (Val #(x.interval'))
+  set_interval : ∀ (x : Periodic) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Periodic.underlying go!"interval") (PairV #x #y) (Val #(({ x with interval' := y } : Periodic)))
   get_rg : ∀ (x : Periodic), go.IsGoStepPureDetTagged under (StructFieldGet Periodic.underlying go!"rg") #x (Val #(x.rg'))
   set_rg : ∀ (x : Periodic) (y : RevGetter), go.IsGoStepPureDetTagged under (StructFieldSet Periodic.underlying go!"rg") (PairV #x #y) (Val #(({ x with rg' := y } : Periodic)))
   get_c : ∀ (x : Periodic), go.IsGoStepPureDetTagged under (StructFieldGet Periodic.underlying go!"c") #x (Val #(x.c'))
@@ -881,6 +910,8 @@ attribute [instance] Periodic.TypeAssumptions.type_repr
   Periodic.TypeAssumptions.set_clock
   Periodic.TypeAssumptions.get_period
   Periodic.TypeAssumptions.set_period
+  Periodic.TypeAssumptions.get_interval
+  Periodic.TypeAssumptions.set_interval
   Periodic.TypeAssumptions.get_rg
   Periodic.TypeAssumptions.set_rg
   Periodic.TypeAssumptions.get_c
@@ -910,6 +941,7 @@ structure Revision [GooseExts] where
   lg' : Loc
   clock' : _root_.Perennial.github_com.jonboulle.clockwork.Clock
   retention' : w64
+  interval' : _root_.Perennial.time.Duration
   rg' : RevGetter
   c' : Compactable
   ctx' : _root_.Perennial.context.Context
@@ -918,12 +950,13 @@ structure Revision [GooseExts] where
   paused' : Bool
 
 noncomputable instance Revision.zero_val [GooseExts] : ZeroVal Revision :=
-  ⟨Revision.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Revision.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Revision.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"lg" (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)),
 (go.field_decl.FieldDecl go!"clock" _root_.Perennial.github_com.jonboulle.clockwork.Clock.ty),
 (go.field_decl.FieldDecl go!"retention" go.int64),
+(go.field_decl.FieldDecl go!"interval" _root_.Perennial.time.Duration.ty),
 (go.field_decl.FieldDecl go!"rg" RevGetter.ty),
 (go.field_decl.FieldDecl go!"c" Compactable.ty),
 (go.field_decl.FieldDecl go!"ctx" _root_.Perennial.context.Context.ty),
@@ -950,6 +983,8 @@ class Revision.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   set_clock : ∀ (x : Revision) (y : _root_.Perennial.github_com.jonboulle.clockwork.Clock), go.IsGoStepPureDetTagged under (StructFieldSet Revision.underlying go!"clock") (PairV #x #y) (Val #(({ x with clock' := y } : Revision)))
   get_retention : ∀ (x : Revision), go.IsGoStepPureDetTagged under (StructFieldGet Revision.underlying go!"retention") #x (Val #(x.retention'))
   set_retention : ∀ (x : Revision) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Revision.underlying go!"retention") (PairV #x #y) (Val #(({ x with retention' := y } : Revision)))
+  get_interval : ∀ (x : Revision), go.IsGoStepPureDetTagged under (StructFieldGet Revision.underlying go!"interval") #x (Val #(x.interval'))
+  set_interval : ∀ (x : Revision) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet Revision.underlying go!"interval") (PairV #x #y) (Val #(({ x with interval' := y } : Revision)))
   get_rg : ∀ (x : Revision), go.IsGoStepPureDetTagged under (StructFieldGet Revision.underlying go!"rg") #x (Val #(x.rg'))
   set_rg : ∀ (x : Revision) (y : RevGetter), go.IsGoStepPureDetTagged under (StructFieldSet Revision.underlying go!"rg") (PairV #x #y) (Val #(({ x with rg' := y } : Revision)))
   get_c : ∀ (x : Revision), go.IsGoStepPureDetTagged under (StructFieldGet Revision.underlying go!"c") #x (Val #(x.c'))
@@ -977,6 +1012,8 @@ attribute [instance] Revision.TypeAssumptions.type_repr
   Revision.TypeAssumptions.set_clock
   Revision.TypeAssumptions.get_retention
   Revision.TypeAssumptions.set_retention
+  Revision.TypeAssumptions.get_interval
+  Revision.TypeAssumptions.set_interval
   Revision.TypeAssumptions.get_rg
   Revision.TypeAssumptions.set_rg
   Revision.TypeAssumptions.get_c

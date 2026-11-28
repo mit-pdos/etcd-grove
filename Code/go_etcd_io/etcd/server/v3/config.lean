@@ -45,7 +45,7 @@ noncomputable def CheckDuplicateURL [GooseExts] [GoGlobalContext] : GoString :=
 /-- VerifyBootstrap sanity-checks the initial config for bootstrap case
     and returns an error for things that should never happen.
 
-    go: config.go:207:24 -/
+    go: config.go:208:24 -/
 noncomputable def ServerConfig.VerifyBootstrap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -118,7 +118,7 @@ noncomputable def ServerConfig.VerifyBootstrap.impl [GooseExts] [GoGlobalContext
 
 /-- hasLocalMember checks that the cluster at least contains the local server.
 
-    go: config.go:241:24 -/
+    go: config.go:242:24 -/
 noncomputable def ServerConfig.hasLocalMember.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -151,7 +151,7 @@ noncomputable def ServerConfig.hasLocalMember.impl [GooseExts] [GoGlobalContext]
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.URLs.ty))) (Pair (Var "urls") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: config.go:300:24 -/
+/-- go: config.go:301:24 -/
 noncomputable def ServerConfig.MemberDir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -167,7 +167,7 @@ noncomputable def ServerConfig.MemberDir.impl [GooseExts] [GoGlobalContext] : va
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:302:24 -/
+/-- go: config.go:303:24 -/
 noncomputable def ServerConfig.WALDir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -193,7 +193,7 @@ noncomputable def ServerConfig.WALDir.impl [GooseExts] [GoGlobalContext] : val :
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:309:24 -/
+/-- go: config.go:310:24 -/
 noncomputable def ServerConfig.SnapDir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -211,7 +211,7 @@ noncomputable def ServerConfig.SnapDir.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:311:24 -/
+/-- go: config.go:312:24 -/
 noncomputable def ServerConfig.ShouldDiscover.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -229,7 +229,7 @@ noncomputable def ServerConfig.ShouldDiscover.impl [GooseExts] [GoGlobalContext]
 
 /-- ReqTimeout returns timeout for request to finish.
 
-    go: config.go:316:24 -/
+    go: config.go:317:24 -/
 noncomputable def ServerConfig.ReqTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -244,7 +244,7 @@ noncomputable def ServerConfig.ReqTimeout.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:322:24 -/
+/-- go: config.go:323:24 -/
 noncomputable def ServerConfig.ElectionTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -259,7 +259,7 @@ noncomputable def ServerConfig.ElectionTimeout.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:326:24 -/
+/-- go: config.go:327:24 -/
 noncomputable def ServerConfig.PeerDialTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -274,7 +274,7 @@ noncomputable def ServerConfig.PeerDialTimeout.impl [GooseExts] [GoGlobalContext
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:331:6 -/
+/-- go: config.go:332:6 -/
 noncomputable def CheckDuplicateURL.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "urlsmap"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -331,7 +331,7 @@ noncomputable def CheckDuplicateURL.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.MapType go.string go.bool)))) (Pair (Var "um") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
 
-/-- go: config.go:345:24 -/
+/-- go: config.go:346:24 -/
 noncomputable def ServerConfig.BootstrapTimeoutEffective.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -356,7 +356,7 @@ noncomputable def ServerConfig.BootstrapTimeoutEffective.impl [GooseExts] [GoGlo
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0"))))))
 
-/-- go: config.go:352:24 -/
+/-- go: config.go:353:24 -/
 noncomputable def ServerConfig.BackendPath.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -372,7 +372,7 @@ noncomputable def ServerConfig.BackendPath.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: config.go:354:24 -/
+/-- go: config.go:355:24 -/
 noncomputable def ServerConfig.MaxRequestBytesWithOverhead.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -455,6 +455,7 @@ structure ServerConfig [GooseExts] where
   BootstrapTimeout' : _root_.Perennial.time.Duration
   AutoCompactionRetention' : _root_.Perennial.time.Duration
   AutoCompactionMode' : GoString
+  AutoCompactionInterval' : _root_.Perennial.time.Duration
   CompactionBatchLimit' : w64
   CompactionSleepInterval' : _root_.Perennial.time.Duration
   QuotaBackendBytes' : w64
@@ -490,7 +491,7 @@ structure ServerConfig [GooseExts] where
   Metrics' : GoString
 
 noncomputable instance ServerConfig.zero_val [GooseExts] : ZeroVal ServerConfig :=
-  ⟨ServerConfig.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨ServerConfig.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def ServerConfig.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Name" go.string),
@@ -517,6 +518,7 @@ noncomputable instance ServerConfig.zero_val [GooseExts] : ZeroVal ServerConfig 
 (go.field_decl.FieldDecl go!"BootstrapTimeout" _root_.Perennial.time.Duration.ty),
 (go.field_decl.FieldDecl go!"AutoCompactionRetention" _root_.Perennial.time.Duration.ty),
 (go.field_decl.FieldDecl go!"AutoCompactionMode" go.string),
+(go.field_decl.FieldDecl go!"AutoCompactionInterval" _root_.Perennial.time.Duration.ty),
 (go.field_decl.FieldDecl go!"CompactionBatchLimit" go.int),
 (go.field_decl.FieldDecl go!"CompactionSleepInterval" _root_.Perennial.time.Duration.ty),
 (go.field_decl.FieldDecl go!"QuotaBackendBytes" go.int64),
@@ -612,6 +614,8 @@ class ServerConfig.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   set_AutoCompactionRetention : ∀ (x : ServerConfig) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"AutoCompactionRetention") (PairV #x #y) (Val #(({ x with AutoCompactionRetention' := y } : ServerConfig)))
   get_AutoCompactionMode : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"AutoCompactionMode") #x (Val #(x.AutoCompactionMode'))
   set_AutoCompactionMode : ∀ (x : ServerConfig) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"AutoCompactionMode") (PairV #x #y) (Val #(({ x with AutoCompactionMode' := y } : ServerConfig)))
+  get_AutoCompactionInterval : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"AutoCompactionInterval") #x (Val #(x.AutoCompactionInterval'))
+  set_AutoCompactionInterval : ∀ (x : ServerConfig) (y : _root_.Perennial.time.Duration), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"AutoCompactionInterval") (PairV #x #y) (Val #(({ x with AutoCompactionInterval' := y } : ServerConfig)))
   get_CompactionBatchLimit : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"CompactionBatchLimit") #x (Val #(x.CompactionBatchLimit'))
   set_CompactionBatchLimit : ∀ (x : ServerConfig) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet ServerConfig.underlying go!"CompactionBatchLimit") (PairV #x #y) (Val #(({ x with CompactionBatchLimit' := y } : ServerConfig)))
   get_CompactionSleepInterval : ∀ (x : ServerConfig), go.IsGoStepPureDetTagged under (StructFieldGet ServerConfig.underlying go!"CompactionSleepInterval") #x (Val #(x.CompactionSleepInterval'))
@@ -743,6 +747,8 @@ attribute [instance] ServerConfig.TypeAssumptions.type_repr
   ServerConfig.TypeAssumptions.set_AutoCompactionRetention
   ServerConfig.TypeAssumptions.get_AutoCompactionMode
   ServerConfig.TypeAssumptions.set_AutoCompactionMode
+  ServerConfig.TypeAssumptions.get_AutoCompactionInterval
+  ServerConfig.TypeAssumptions.set_AutoCompactionInterval
   ServerConfig.TypeAssumptions.get_CompactionBatchLimit
   ServerConfig.TypeAssumptions.set_CompactionBatchLimit
   ServerConfig.TypeAssumptions.get_CompactionSleepInterval
