@@ -1,0 +1,23 @@
+{
+  "pr": 22076,
+  "outcome": "no-proof-change",
+  "branch": "pr-nocrash/etcd-22076",
+  "fork_branch": "pr-22076-nocrash-goose-lean",
+  "start_utc": "2026-11-28T00:37:37Z",
+  "end_utc": "2026-11-28T00:43:57Z",
+  "vm_builds": 1,
+  "vm_build_seconds": 308,
+  "go_conflicts": 0,
+  "lean_files_changed": 0,
+  "lean_lines_added": 0,
+  "lean_lines_removed": 0,
+  "generated_files_changed": 1,
+  "generated_lines_added": 2,
+  "generated_lines_removed": 2,
+  "functions_reproved": [],
+  "spec_changes": [],
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "theorem_axioms_unchanged": true,
+  "summary": "Comment-only PR (5 lines in 4 files); applied with 0 conflicts; retranslation changed only isPrimary's docstring in Code/go_etcd_io/etcd/server/v3/lease.lean (+2/-2); full lake build green with no Lean change; etcd-dist collection check passes (142 axioms, 0 sorries); statement unchanged."
+}
