@@ -71,6 +71,19 @@ theorem raft_crash_snap {E : CoPset} (hE : ↑durN ⊆ E) :
     icombine Htok Htok' gives %H
     exact absurd H.1 (Qp_one_add_not_le _)
 
+/-- A latest's committed entry (persistent), keeping the latest's facts. -/
+theorem latestOk_CIdx (m : SnapshotMeta) (b : List w8) :
+    latestOk γ rc (some (m, b)) ⊢ latestOk γ rc (some (m, b)) ∗ ∃ e : Entry, CIdx γ (uint.nat m.Index') e ∗
+      ⌜e.term = uint.nat m.Term' ∧ 1 ≤ uint.nat m.Index'⌝ := by
+  simp only [latestOk]
+  iintro ⟨⟨%e, #HC, %He⟩, HP, Hcf, %Hpp⟩
+  isplitl [HP Hcf]
+  · isplitl []; · iexists e; iframe HC; ipureintro; exact He
+    isplitl [HP]; · iexact HP
+    isplitl [Hcf]; · iexact Hcf
+    ipureintro; exact Hpp
+  iexists e; iframe HC; ipureintro; exact He
+
 /-- How a closed snapshot `(m, b)` compares with a latest `lat`, from their committed entries' terms. -/
 def snapMono (lat : SnapLatest) (m : SnapshotMeta) : Prop :=
   ∀ m0 b0, lat = some (m0, b0) →
@@ -307,6 +320,118 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
           · rw [hds] at hd; cases hd; exact ⟨m, b, rfl, rfl, rfl⟩
       rw [hs0]; iexact Hdpr
     ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+
+/-! ## The install's side of its close obligation -/
+
+/-- (hraft_robust, sw) **Lending an install's close obligation** (`snapInstW`): a quarter of the main
+goroutine's view and of the compaction frontier's authority, its `lastApplied` half, its pending-install
+record's half and half of its pending-write record go in the window; it keeps the other quarters (the commit's
+`Qx`, `snapInst_commit`) and the other half of the pending-write record. -/
+theorem snapInst_lend (m : SnapshotMeta) (s : SState) (a c : Nat) (dp : Option DiscPend)
+    (h : a < uint.nat m.Index' ∧ c ≤ a ∧
+      ((dp = none ∧ prevMatch s.log (uint.nat m.Index') (uint.nat m.Term') ∧ uint.nat m.Index' ≤ s.dur.1) ∨
+        (∃ ℓ, dp = some ⟨uint.nat m.Index', uint.nat m.Term', ℓ⟩ ∧ ℓ ≠ i ∧
+          ¬ prevMatch s.log (uint.nat m.Index') (uint.nat m.Term')))) :
+    srvV rc s ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+      monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
+      ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
+      snapFollow γ i (uint.nat m.Index') (uint.nat m.Term') ∗ dpRes γ i s dp ⊢
+      snapInstW γ rc i m ∗ (srvVPq rc s none none ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half.half c) ∗
+        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) := by
+  iintro ⟨Hv, Hc, Hpw, Ha, Hpn, #Hf, #Hd⟩
+  unfold srvV
+  ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half rc.dur.sv (1 : Qp).half _).1 $$ Hv
+  ihave ⟨Hpw1, Hpw2⟩ := (ghostVar_split_half rc.dur.pw 1 (none : Option Pend)).1 $$ Hpw
+  ihave ⟨Hc1, Hc2⟩ := ((monoNatAuthOwn_fractional (GF := GF) rc.dur.comp c).fractional
+    (1 : Qp).half.half (1 : Qp).half.half).1 $$ [Hc]
+  · rw [Qp.half_add_half]; iexact Hc
+  unfold snapInstW srvVPq
+  isplitl [Hv1 Hc1 Ha Hpn Hpw1]
+  · iexists s, a, c, dp
+    iframe
+    iframe #
+    ipureintro; exact h
+  iframe
+
+/-- (hraft_robust, sw) **The install's commit** (its sink's `Close`), from its close obligation (`snapWin`,
+`Qc`) and the quarters it kept (`Qx`): the snapshot goroutine's obligation is excluded (its `compLb x` is above
+the kept frontier `c < x`); the window's witnesses are the install's (its view's and frontier's quarters
+agree, the discard's leader by `leaderIs_agree`), and `snapProof.install_commit` runs with them; the
+pending-write record's half comes back with its result. -/
+theorem snapInst_commit (s : SState) (x st c : Nat) (id : GoString) (ver idx term cfgIdx : w64)
+    (cfg : Configuration) (b : List w8) (dp : Option DiscPend) (hb : b.length < 2 ^ 63)
+    (hs : uint.nat idx = x) (ht : uint.nat term = st) (hcx : c < x)
+    (hdp : (dp = none ∧ prevMatch s.log x st ∧ x ≤ s.dur.1) ∨
+      (∃ ℓ, dp = some ⟨x, st, ℓ⟩ ∧ ℓ ≠ i ∧ ¬ prevMatch s.log x st)) :
+    Inv γ ∗ srvDurInv γ rc i ∗ snapWin γ rc i (sinkMeta ver idx term cfgIdx cfg id b) b ∗
+      srvVPq rc s none none ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half.half c ∗ dpRes γ i s dp ⊢
+    |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ old, rc.ownSS old ∗
+      (rc.ownSS (newerSnap old (sinkMeta ver idx term cfgIdx cfg id b) b) ={∅, ⊤ \ ↑storeN}=∗
+        srvVP rc s none dp ∗ ghostVar rc.dur.pend (1 : Qp).half (some (x, st, id)) ∗
+        monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ latLb rc x ∗
+        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
+  iintro ⟨#HI, #Hd, Hw, Hq, Hc, #Hdp⟩
+  iunfold snapWin at Hw
+  ihave ⟨Hlok, Hbr⟩ := Hw $$ %hb
+  unfold snapOwnW snapInstW
+  icases Hbr with (⟨-, -, #Hcl⟩ | ⟨%s', %a', %c', %dp', Hq', Ha', Hc', Hpn, Hpw, #Hf, #Hdp', %Hw⟩)
+  · ihave %Hle := snapProof.compLb_le rc _ c _ $$ Hc Hcl
+    simp only [sinkMeta] at Hle
+    exfalso; omega
+  unfold srvVPq
+  ihave %Hsa := ghostVar_agree _ _ _ _ _ $$ Hq' Hq
+  simp only [Prod.mk.injEq] at Hsa
+  obtain ⟨hss, -, -⟩ := Hsa
+  subst s'
+  ihave %Hca := monoNatAuthOwn_agree _ _ _ _ _ $$ Hc' Hc
+  obtain ⟨-, hcc⟩ := Hca
+  subst c'
+  simp only [sinkMeta] at Hw
+  rw [hs, ht] at Hw
+  obtain ⟨hax, hca, hdp'⟩ := Hw
+  -- the window's discard is the install's
+  ihave %Hdeq : ⌜dp' = dp⌝ $$ []
+  · rcases hdp with ⟨h1, h2, -⟩ | ⟨ℓ, h1, -, h2⟩ <;> rcases hdp' with ⟨h1', h2', -⟩ | ⟨ℓ', h1', -, h2'⟩
+    · ipureintro; rw [h1, h1']
+    · exact absurd h2 h2'
+    · exact absurd h2' h2
+    · subst h1 h1'
+      unfold dpRes
+      icases Hdp with ⟨-, #Hl, -⟩
+      icases Hdp' with ⟨-, #Hl', -⟩
+      ihave %He := leaderIs_agree γ _ ℓ' ℓ $$ [$Hl' $Hl]
+      ipureintro; rw [He]
+  subst dp'
+  ihave Hv := (ghostVar_split_half rc.dur.sv (1 : Qp).half _).2 $$ [Hq' Hq]
+  · iframe
+  ihave Hcm := ((monoNatAuthOwn_fractional (GF := GF) rc.dur.comp c).fractional
+    (1 : Qp).half.half (1 : Qp).half.half).2 $$ [Hc' Hc]
+  · iframe
+  rw [Qp.half_add_half] at *
+  ihave ⟨Hlok, %e, #HC, %He⟩ := latestOk_CIdx γ rc _ b $$ Hlok
+  simp only [sinkMeta] at He
+  rw [hs, ht] at He
+  ihave #HC' : CIdx γ x e $$ []
+  · rw [← hs]; simp only [sinkMeta]; iexact HC
+  ihave #Hf' : snapFollow γ i x st $$ []
+  · rw [← hs, ← ht]; simp only [sinkMeta]; iexact Hf
+  ihave Hv : srvV rc s $$ [Hv]
+  · unfold srvV; iexact Hv
+  iintro Hnc
+  ihave H := snapProof.install_commit γ rc i s x st a' c id ver idx term cfgIdx cfg b e dp hs ht hax hca He.2 He.1
+    hdp' $$ [$HI $Hd $HC' $Hf' $Hlok $Hv $Hpn $Ha' $Hcm $Hdp]
+  imod H $$ Hnc with ⟨Hnc, H⟩
+  imodintro
+  iframe Hnc
+  inext
+  icases H with ⟨%old, Hown, Hcl⟩
+  iexists old
+  iframe Hown
+  iintro Hown
+  imod Hcl $$ Hown with ⟨HR1, HR2, HR3, HR4⟩
+  imodintro
+  iframe
 
 end snapfire
 
