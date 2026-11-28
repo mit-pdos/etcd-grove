@@ -14,11 +14,12 @@ Premises, each with who discharges it in the dist composition (the table in `not
 - the machine's own: the package's initialization, `levelTok 0`, the two slices, the error type, the thread bound
   `NewClients` takes (`threadBound GF ≤ 2^30`; adequacy fixes it at `etcdThreads = 2^28`);
 - the workload's bounds (`WellFormed`, checked by `MainDeployment` before it calls here) and RunLin2's operation
-  count `Clients·Ops + Watchers·WOps < 2^60` (NOT checked by `WellFormed`: no discharger yet, see the handoff);
+  count `Clients·Ops + Watchers·WOps < 2^60` (`WellFormed` checks it since K8-33, coordinator's decision);
 - the cluster: `eps` serves the one cluster's view `Γ` (`membersAt`, auth off) and its `/registry/` share gives
   this machine the two seeds' atomic updates (committing `Q k σ`);
 - the API servers' contract (`storeDoOk`, `RunStoreDefs.lean`), for every seeded store: from the seeds' `Q`s at
-  their revisions `r1 < r2`, the store `g0 = seedSharedL r1 r2` has its revision below `2^62` and lintest's state
+  their revisions `r1 < r2`, the store `g0 = seedSharedL r1 r2` has its revision below `2^62` (a premise of the
+  contract, for K10's revision law: statement packet D7(a)) and lintest's state
   `libState` at the model's start, and `StoreCodec()` returns a codec at which `remote.Do` at `addrs` keeps
   `storeDoOk` at `g0`. The seeds end before any API server is called (`SeedShared` precedes `AwaitAccept`, whose
   dials send no request, and `RunLin2`), so no prophecy of `g0` is needed;
