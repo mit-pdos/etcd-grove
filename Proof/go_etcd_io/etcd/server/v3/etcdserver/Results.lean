@@ -824,8 +824,13 @@ theorem txn_readonly (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNa
   rw [hon] at hT
   simp only [hro, ↓reduceIte, txnReadOkM_false, isServerReqM_false, isServerReadM_false,
     kvStM_false] at hT
-  iapply hT $$ [Hlt Hcr Hrc Hct Hot]
-  · iframe #; iframe Hlt Hcr Hrc Hct Hot
+  iunfold idCred at Hcr
+  icases Hcr with %Hrb0
+  ihave #Hcr0 : idCred (GF := GF) ρ.ids 1 $$ []
+  · iunfold idCred; ipureintro; exact Hrb0
+  ihave Htk := reqIdTok_zero ρ ctx $$ [$Hrid $Hcr0]
+  iapply hT $$ [Hlt Htk Hrc Hct Hot]
+  · iframe #; iframe Hlt Htk Hrc Hct Hot
     isplitr
     · ipureintro; exact fun _ => ⟨Hg, by rw [hM]; simp⟩
     isplitr
@@ -835,9 +840,9 @@ theorem txn_readonly (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNa
     · unfold auth.authPubLbM; itrivial
     iunfold kvDep; iright; ipureintro; rfl
   inext
-  iintro %resp %err ⟨Hlt, Hrc, Hcr, H⟩
+  iintro %resp %err ⟨Hlt, Hrc, -, H⟩
   iapply HΦ
-  iframe Hlt Hrc Hcr
+  iframe Hlt Hrc Hcr0
   icases H with (⟨%Hok, -, H⟩ | ⟨%Hne, #HE, -⟩)
   · ileft; iframe H; ipureintro; exact Hok
   · iright; iframe HE; ipureintro; exact Hne
@@ -869,8 +874,13 @@ theorem txn_applied (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNam
   have hT := EtcdServer.wp_Txn s E ρ γr c ctx cd none r t Q (fun _ => iprop(True)) ot te F 0
   rw [hon] at hT
   simp only [hw, Bool.false_eq_true, ↓reduceIte, isServerReqM_false, isServerReadM_false] at hT
-  iapply hT $$ [Hlt Hcr Hrc Hct Hot Hnp]
-  · iframe #; iframe Hlt Hcr Hrc Hct Hot Hnp; ipureintro; exact ⟨fun h => h.elim, fun _ => hd⟩
+  iunfold idCred at Hcr
+  icases Hcr with %Hrb0
+  ihave #Hcr0 : idCred (GF := GF) ρ.ids 1 $$ []
+  · iunfold idCred; ipureintro; exact Hrb0
+  ihave Htk := reqIdTok_zero ρ ctx $$ [$Hrid $Hcr0]
+  iapply hT $$ [Hlt Htk Hrc Hct Hot Hnp]
+  · iframe #; iframe Hlt Htk Hrc Hct Hot Hnp; ipureintro; exact ⟨fun h => h.elim, fun _ => hd⟩
   inext
   iintro %resp %err ⟨Hlt, Hrc, H⟩
   iapply HΦ
