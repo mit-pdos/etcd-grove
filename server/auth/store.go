@@ -827,22 +827,35 @@ func (as *authStore) RoleGrantPermission(r *pb.AuthRoleGrantPermissionRequest) (
 		return nil, ErrRoleNotFound
 	}
 
-	// Replace every permission on the range [Key, RangeEnd) by the new one. Looking up the
-	// existing permission by key alone (sort.Search) found it only when it was the first with
-	// its key; otherwise the new one was appended beside it and the old type stayed in effect.
-	var kept []*authpb.Permission
-	for _, perm := range role.KeyPermission {
-		if !bytes.Equal(perm.Key, r.Perm.Key) || !bytes.Equal(perm.RangeEnd, r.Perm.RangeEnd) {
-			kept = append(kept, perm)
+	idx := sort.Search(len(role.KeyPermission), func(i int) bool {
+		return bytes.Compare(role.KeyPermission[i].Key, r.Perm.Key) >= 0
+	})
+
+	// KeyPermission is sorted by Key only, so a role may hold several
+	// permissions sharing Key but differing in RangeEnd. Scan all of them
+	// for the exact (Key, RangeEnd) pair instead of only the first match.
+	existing := -1
+	for i := idx; i < len(role.KeyPermission) && bytes.Equal(role.KeyPermission[i].Key, r.Perm.Key); i++ {
+		if bytes.Equal(role.KeyPermission[i].RangeEnd, r.Perm.RangeEnd) {
+			existing = i
+			break
 		}
 	}
-	newPerm := &authpb.Permission{
-		Key:      r.Perm.Key,
-		RangeEnd: r.Perm.RangeEnd,
-		PermType: r.Perm.PermType,
+
+	if existing >= 0 {
+		// update existing permission
+		role.KeyPermission[existing].PermType = r.Perm.PermType
+	} else {
+		// append new permission to the role
+		newPerm := &authpb.Permission{
+			Key:      r.Perm.Key,
+			RangeEnd: r.Perm.RangeEnd,
+			PermType: r.Perm.PermType,
+		}
+
+		role.KeyPermission = append(role.KeyPermission, newPerm)
+		sort.Sort(permSlice(role.KeyPermission))
 	}
-	role.KeyPermission = append(kept, newPerm)
-	sort.Sort(permSlice(role.KeyPermission))
 
 	tx.UnsafePutRole(role)
 
