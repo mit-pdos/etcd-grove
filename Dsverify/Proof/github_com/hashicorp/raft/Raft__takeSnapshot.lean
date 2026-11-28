@@ -176,7 +176,7 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
           wp_auto
           wp_apply wp_getSnapshotVersion
           ihave ⟨%ssx, %eof', #Hssf, #HSS, -⟩ := isRaft_snapshotStore r γ rc i $$ Hr
-          ihave #Hsc := isRaft_snapCell r γ rc i $$ Hr
+          ihave #Hsc := isRaft_durInv r γ rc i $$ Hr
           unfold isSnapStore
           icases HSS with ⟨#HCreate, -, -⟩
           ihave ⟨%xtr, %rpcCh, #Htr, -, -⟩ := isRaft_transport r γ rc i $$ Hr
@@ -184,16 +184,42 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
           wp_bind
           iapply HCreate
           iintro %k %sid Hcont
-          imod Hcont $$ %(fun bs => rc.snapP x bs) %(fun _ => iprop(True)) [] with ⟨%own, #Hsink, Hown⟩
-          · iintro %bs %Hbs HsPb
-            iapply snapProof.own_commit γ rc i x tx sid cf.committed' cf.committedIndex' ss bs ex Hx1 Hx62 Hex
-              (by rw [← Hex]; exact Hex62) Hbs
+          have hxw : uint.nat (W64 (x : Int)) = x := by word
+          imod Hcont $$ %(fun _ => compLb rc x) %(fun _ => latLb rc x) [] with ⟨%own, #Hsink, Hown⟩
+          · iintro %bs %Hbs Hwin #Hcx'
+            iunfold snapWin at Hwin
+            ihave ⟨Hlat, Hbr⟩ := Hwin $$ []
+            · ipureintro; exact Hbs
+            unfold snapOwnW snapInstW
+            icases Hbr with (- | ⟨%s0, %a0, %c0, %dp0, -, -, Hc0, -, -, -, -, %Hw0⟩)
+            rotate_left
+            · -- an install's obligation at the own snapshot's index: its frontier `c0 < x` is below `compLb x`
+              ihave %Hle := snapProof.compLb_le rc _ c0 _ $$ Hc0 Hcx'
+              simp only [sinkMeta] at Hw0
+              rw [hxw] at Hw0
+              exfalso; omega
+            iapply snapProof.own_commit γ rc i x tx sid cf.committed' cf.committedIndex' bs ex Hx1 Hx62 Hex
+              (by rw [← Hex]; exact Hex62)
             iframe # ∗
           wp_auto
           wp_bind
-          iapply HPersist $$ %k %sid %own %(fun bs => rc.snapP x bs) %(fun _ => iprop(True)) Hsink [] Hown
-          · iintro !> %b0 H; iexact H
-          iintro Hown
+          iapply HPersist $$ %k %sid %own
+            %(fun bs => iprop(snapWin γ rc i (sinkMeta (W64 1) (W64 x) (W64 tx) cf.committedIndex' cf.committed' sid bs) bs ∗ compLb rc x))
+            %(fun _ => latLb rc x) Hsink [] Hown
+          · iintro !> %b0 H
+            isplitl; rotate_left; · iexact Hcx
+            unfold snapWin
+            iintro %Hb0
+            isplitl
+            · iapply snapProof.own_latestOk γ rc x tx sid cf.committed' cf.committedIndex' ss b0 ex Hx1 Hx62 Hex
+                (by rw [← Hex]; exact Hex62) Hb0
+              iframe # ∗
+            ileft
+            unfold snapOwnW
+            simp only [sinkMeta]
+            rw [show uint.nat (W64 (x : Int)) = x by word]
+            iframe Hdx Hax Hcx
+          iintro Hown ⟨%bL, #HlatLb⟩
           wp_auto
           ihave #Hsink' := Hsink
           unfold isSink
@@ -212,7 +238,7 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
             · ipureintro; exact Hex
             ileft; iexact Hdx
           wp_apply wp_compactLogs r γ rc i (W64 x) tid $$ [$Hr $Htok] as %cerr ⟨%Hce, Htok⟩
-          · rw [hx']; iframe Hcx; ipureintro; exact Hx62
+          · rw [hx']; iframe Hcx HlatLb Hdx; ipureintro; exact Hx62
           subst Hce
           wp_auto
           wp_apply HID

@@ -37,8 +37,8 @@ theorem github_com.hashicorp.raft.BootstrapCluster.wp_proof
     (wp_EncodeConfiguration :
       github_com.hashicorp.raft.EncodeConfiguration.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.BootstrapCluster.spec (GF := GF) (hG := hG) := by
-  intro cp c logsI stableI snapsI trans cfgv ss dq γ i ownL ownS ownSS eof sst tid
-  wp_start as ⟨Hcp, %Hcfg, #Hlog, #Hst, #Hsn, Hss, %Hsrv, HL, HS, %Hct, HSS, Htok⟩
+  intro Wl Ws Qc cp c logsI stableI snapsI trans cfgv ss dq γ i ownL ownS ownSS eof sst tid
+  wp_start as ⟨Hcp, %Hcfg, #Hlog, #Hst, #Hsn, Hss, %Hsrv, HL, HS, %Hct, HSS, HWs, HWl, Htok⟩
   ihave #Hglob := pkgGlobals_of_isPkgInit $$ Hpkg
   unfold pkgGlobals
   icases Hglob with ⟨-, ⟨%kCT, #HkCT, #HkCTs⟩, -, -, -⟩
@@ -55,14 +55,23 @@ theorem github_com.hashicorp.raft.BootstrapCluster.wp_proof
     · exact absurd Hv Hvne
   subst Herr'
   wp_auto
-  wp_apply (wp_HasExistingState logsI stableI snapsI γ i ownL ownS ownSS eof sst tid)
+  wp_apply (wp_HasExistingState Wl Ws Qc logsI stableI snapsI γ i ownL ownS ownSS eof sst tid)
     $$ [$HL $HS $HSS $Htok] as ⟨HL, HS, HSS, Htok⟩
   · iframe #; ipureintro; exact Hct
   unfold isStableStore
   icases Hst with ⟨-, #HSetU, -, -⟩
   wp_bind (App (App (Val #(methods _ _ _)) _) _)
-  iapply HSetU $$ HS HkCTs
+  iapply HSetU $$ HkCTs HWs
+  iintro HWs
+  iapply ncfupd_of_fupd
+  iapply fupd_mask_intro (by simp)
+  iintro Hclose
+  inext
+  iexists sst
+  iframe HS
   iintro HS
+  imod Hclose
+  imodintro
   wp_auto
   rw [decide_eq_false (by rw [Hcfg.1]; decide)]
   wp_auto
@@ -75,7 +84,7 @@ theorem github_com.hashicorp.raft.BootstrapCluster.wp_proof
   unfold isLogStore
   icases Hlog with ⟨-, -, -, -, #HStoreLog, -⟩
   wp_bind (App (Val #(methods _ _ _)) _)
-  iapply HStoreLog $$ %«$r0_ptr» %1 %(genesisOf ss) [] []
+  iapply HStoreLog $$ %«$r0_ptr» %1 %(genesisOf ss) [] [] HWl
   · ipureintro; omega
   · unfold logPtr
     iexists _
@@ -87,6 +96,8 @@ theorem github_com.hashicorp.raft.BootstrapCluster.wp_proof
     · simp only [genesisOf]; iexact Hbs
     · iexists []
       iapply ownSlice_nil
+  iintro HWl
+  iapply ncfupd_of_fupd
   iapply fupd_mask_intro (by simp)
   iintro Hclose
   inext

@@ -129,13 +129,15 @@ theorem github_com.hashicorp.raft.InmemStore.DeleteRange.wp_proof :
       i.[InmemStore, go!"highIndex"] ↦ high2 ∗ iptr ↦ i) with [Hlow Hhigh Hrcv]
     as ⟨%low2, %high2, Hlow, Hhigh, Hrcv⟩
   -- the linearization point
-  iapply fupd_wp
-  imod HΦ with HAU
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  imod (fupd_mask_subseteq (PROP := IProp GF) (E1 := ⊤) (E2 := ⊤ \ ↑storeN) (by solve_ndisj)) with Hmask
+  imod HΦ $$ Hnc with ⟨Hnc, HAU⟩
   imod lc_fupd_elim_later (E := ∅) $$ Hlc2 HAU with ⟨%L, HL, Hclose⟩
   ihave %HLeq := inmemLogs_agree γs _ L c.L $$ HL Hgl
   subst HLeq
   have hmap := delInv_exit c.lm mn mx j lm Hinv (by word) Hmn
-  let L' : LogAbs := ⟨LogAbs.del c.L.m (uint.nat mn) (uint.nat mx), high2⟩
+  let L' : LogAbs := c.L.delete (uint.nat mn) (uint.nat mx) high2
   have hdel : ∀ k, L'.m.lookup k =
       if uint.nat mn ≤ k ∧ k ≤ uint.nat mx then none else c.L.m.lookup k := by
     intro k
@@ -147,7 +149,9 @@ theorem github_com.hashicorp.raft.InmemStore.DeleteRange.wp_proof :
   imod inmemLogs_update γs c.L c.L L' $$ HL Hgl with ⟨HL, Hgl⟩
   imod conc_update γs c { c with L := L', lo := low2, lm := lm } $$ Hgc with Hgc
   imod Hclose $$ HL with HΦ
+  imod Hmask with -
   imodintro
+  iframe Hnc
   ihave #Hpers' : (concPers (GF := GF) { c with L := L', lo := low2, lm := lm })
     $$ [Hpers]
   · unfold concPers
@@ -188,6 +192,7 @@ theorem github_com.hashicorp.raft.InmemStore.DeleteRange.wp_proof :
       · rw [if_pos hr, if_pos hr]; exact Iff.rfl
       · rw [if_neg hr, if_neg hr, Hok.2.1 key]
   iapply HΦ
+
 
 end proof
 

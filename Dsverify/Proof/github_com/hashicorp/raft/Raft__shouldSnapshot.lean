@@ -7,6 +7,7 @@ The proof of `raft.(*Raft).shouldSnapshot`.
 module
 
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__shouldSnapshot
+public import Dsverify.Proof.github_com.hashicorp.raft.core.CrashLaws
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getLastSnapshot
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__config
 
@@ -24,6 +25,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 open github_com.hashicorp.raft proto gprot
 
@@ -41,19 +43,12 @@ theorem github_com.hashicorp.raft.Raft.shouldSnapshot.wp_proof
   wp_apply wp_getLastSnapshot $$ [$Hr] as %si %st -
   wp_bind
   iapply HLast $$ Htok
-  ihave #HlogC := isRaft_logCell r γ rc i $$ Hr
-  iunfold logCell at HlogC
-  iinv HlogC with Hi Hclose
-  iapply fupd_mask_intro Std.LawfulSet.empty_subset
-  iintro Hmask
-  inext
-  icases Hi with ⟨%A, %L, %ps, %lo, %c, HL, Hrest⟩
-  iexists A
-  iframe HL
-  iintro HL
-  imod Hmask with -
-  imod Hclose $$ [HL Hrest] with -
-  · inext; iexists A, L, ps, lo, c; iframe
+  ihave #HlogC := isRaft_durInv r γ rc i $$ Hr
+  iapply (logRead_au γ rc i iprop(True) (fun A => iprop(rtok tid -∗ _))) $$ HlogC []
+  · itrivial
+  iintro %X HX -
+  imodintro
+  iframe HX
   imodintro
   iintro Htok
   wp_auto

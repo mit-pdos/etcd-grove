@@ -28,7 +28,7 @@ open github_com.hashicorp.raft proto
 
 theorem github_com.hashicorp.raft.HasExistingState.wp_proof :
     github_com.hashicorp.raft.HasExistingState.spec (GF := GF) (hG := hG) := by
-  intro logsI stableI snapsI γ i ownL ownS ownSS eof sst tid
+  intro Wl Ws Qc logsI stableI snapsI γ i ownL ownS ownSS eof sst tid
   wp_start as ⟨#Hlog, #Hst, #Hsn, HL, HS, %Hct, HSS, Htok⟩
   ihave #Hglob := pkgGlobals_of_isPkgInit $$ Hpkg
   unfold pkgGlobals
@@ -41,13 +41,23 @@ theorem github_com.hashicorp.raft.HasExistingState.wp_proof :
   icases Hsn with ⟨-, #HList, -⟩
   wp_auto
   wp_bind (App (Val #(methods _ _ _)) _)
-  iapply HGetU $$ HS HkCTs Htok
-  iintro HS Htok
+  iapply HGetU $$ HkCTs Htok
+  iapply ncfupd_of_fupd
+  iapply fupd_mask_intro (by simp)
+  iintro Hclose
+  inext
+  iexists sst
+  iframe HS
+  iintro HS
+  imod Hclose
+  imodintro
+  iintro Htok
   wp_auto
   rw [show (sst.ints !! (go!"CurrentTerm" : List w8)).getD (W64 0) = W64 0 from Hct]
   wp_auto
   wp_bind (App (Val #(methods _ _ _)) _)
   iapply HLastIdx $$ Htok
+  iapply ncfupd_of_fupd
   iapply fupd_mask_intro (by simp)
   iintro Hclose
   inext
@@ -60,6 +70,7 @@ theorem github_com.hashicorp.raft.HasExistingState.wp_proof :
   wp_auto
   wp_bind (App (Val #(methods _ _ _)) _)
   iapply HList $$ Htok
+  iapply ncfupd_of_fupd
   iapply fupd_mask_intro (by simp)
   iintro Hclose
   inext
