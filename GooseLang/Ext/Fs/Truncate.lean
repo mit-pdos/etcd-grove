@@ -757,7 +757,7 @@ theorem resize_done_worldK (keep : Bool) {st : OsState} {Γb Γm Γf Γt} {h h' 
             split at hl
             · rename_i heq
               exact hmo.xs l (by rw [OsMeta.announce_xs]; exact hl) s
-                (OsFile.crashSz_land_same (by show sz' = f.size; rw [heq]; exact hmsz) hs)
+                (OsFile.crashSz_land_same hszs.1 (by show sz' = f.size; rw [heq]; exact hmsz) hs)
             · cases hl⟩
       rotate_right 1
       · -- the page cache past the new size's last page

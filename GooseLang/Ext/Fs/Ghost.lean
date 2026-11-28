@@ -35,6 +35,7 @@ public import GooseLang.Ext.Fs.Bridge
 public import GooseLang.Ext.Fs.Crash
 public import GooseLang.Ext.Fs.SemOk
 public import GooseLang.Ext.Fs.CommitMono
+public import GooseLang.Ext.Fs.CrashSizes
 
 @[expose] public section
 
@@ -315,41 +316,15 @@ theorem OsFile.crashSz_land {f : OsFile} {c : OsChange} {e sz s : Nat}
     (h : (f.land c e sz).CrashSz s) :
     f.CrashSz s ∨ (if c.kind.isTrunc then s = sz else min f.size sz ≤ s ∧ s ≤ max f.size sz) := h
 
-/-- `OsWf.sizes` of a landed file, from the file's and the new size's bound. -/
-theorem OsFile.sizes_land {f : OsFile} {c : OsChange} {e sz : Nat}
-    (h : f.crashSizes f.size ∧ ∀ s, f.crashSizes s → s ≤ maxBytes) (hsz : sz ≤ maxBytes) :
-    (f.land c e sz).crashSizes (f.land c e sz).size ∧
-      ∀ s, (f.land c e sz).crashSizes s → s ≤ maxBytes := by
-  have hm := h.2 _ h.1
-  simp only [OsFile.land]
-  refine ⟨.inr (by split <;> omega), fun s hs => ?_⟩
-  rcases hs with hs | hs
-  · exact h.2 s hs
-  · split at hs <;> omega
-
-/-- `OsWf.sizes` of a synced file. -/
-theorem OsFile.sizes_synced {f : OsFile} {busy : Nat → Prop} [DecidablePred busy]
-    (h : f.crashSizes f.size ∧ ∀ s, f.crashSizes s → s ≤ maxBytes) :
-    (f.synced busy).crashSizes (f.synced busy).size ∧
-      ∀ s, (f.synced busy).crashSizes s → s ≤ maxBytes := by
-  have hm := h.2 _ h.1
-  simp only [OsFile.synced]
-  exact ⟨rfl, fun s hs => hs ▸ hm⟩
-
-/-- `OsWf.sizes` of a file read from disk. -/
-theorem OsFile.sizes_ofDisk {img : Nat → w8} {sz : Nat} (hsz : sz ≤ maxBytes) :
-    (OsFile.ofDisk img sz).crashSizes (OsFile.ofDisk img sz).size ∧
-      ∀ s, (OsFile.ofDisk img sz).crashSizes s → s ≤ maxBytes := by
-  simp only [OsFile.ofDisk]
-  exact ⟨rfl, fun s hs => hs ▸ hsz⟩
-
 /-- A landing that leaves the size as it was adds no crash size. -/
 theorem OsFile.crashSz_land_same {f : OsFile} {c : OsChange} {e sz s : Nat}
+    (hf : f.crashSizes f.size)
     (hsz : (f.land c e sz).size = f.size) (h : (f.land c e sz).CrashSz s) : f.CrashSz s := by
   have hs : sz = f.size := hsz
   rcases OsFile.crashSz_land h with h | h
   · exact h
-  · left; split at h <;> omega
+  · have hs' : s = f.size := by split at h <;> omega
+    subst hs'; exact hf
 
 /-- An `ftruncate`'s landing adds its size alone. -/
 theorem OsFile.crashSz_land_trunc {f : OsFile} {c : OsChange} {e sz s : Nat}

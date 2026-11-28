@@ -47,6 +47,7 @@ module
 public import GooseLang.Ext.Fs.Lookup
 public import GooseLang.Ext.Fs.Premises
 public import GooseLang.Ext.Fs.CommitMono
+public import GooseLang.Ext.Fs.CrashSizes
 public import Perennial.Golang.Defn.PostLang
 
 @[expose] public section
@@ -237,9 +238,9 @@ theorem crash_mix (st : OsState) (i : Ino) (o x : List w8) (ho : o.length = 4096
     CrashFile st i (fMix o x n k) (OsFile.ofDisk img 4096) := by
   have hs0 : (OsFile.ofBytes o).size = 4096 := ho
   refine crashFile_of _ _ _ _ _
-    (by simp only [fMix, OsFile.land, OsFile.announce]; left; simp [OsFile.ofBytes, OsFile.ofDisk, ho])
+    (Or.inl (show (OsFile.ofBytes o).crashSizes 4096 by
+      simp [OsFile.ofBytes, OsFile.ofDisk, ho]))
     (fun b => ?_)
-    (hsc := .inr (.inl (by simp only [fMix, OsFile.land, OsFile.announce]; rw [hs0]; simp [OsFile.ofBytes, OsFile.ofDisk, ho]; omega)))
   show ∃ s, (img b, s) ∈ ((OsFile.ofBytes o).announce (OsChange.ofWrite 0 (OsFile.ofBytes o) 0 x) n).cand b
   obtain ⟨hlt, hge⟩ := himg b
   have hbase : (diskByte (fun b => o.getD b 0) o.length b, 0) ∈ (OsFile.ofBytes o).cand b := by
@@ -276,19 +277,18 @@ theorem crash_after_sync (st : OsState) (i : Ino) (f f' : OsFile)
     (hnone : ∀ t c, st.proc.inflight !! t = some c → c.ino ≠ i)
     (hc : CrashFile st i (f.synced (fun _ => False)) f') :
     f'.contents = f.contents := by
-  obtain ⟨sz, img, ⟨hlo, hhi, -⟩, -, himg, rfl⟩ := hc
+  obtain ⟨sz, img, hsc, -, himg, rfl⟩ := hc
   have hsz : sz = f.size := by
-    rcases hlo with h | ⟨t, c, ht, hi, -⟩
-    · rcases hhi with h' | ⟨t, c, ht, hi, -⟩
-      · simp only [OsFile.synced] at h h'; omega
-      · exact absurd hi (hnone t c ht)
+    rcases hsc with h | ⟨t, c, ht, hi, -⟩
+    · exact h
     · exact absurd hi (hnone t c ht)
   subst hsz
   have hi : ∀ b, b < f.size → img b = f.cache b := by
     intro b hb
-    rcases himg b with ⟨s, h⟩ | ⟨h, -⟩
+    rcases himg b with ⟨s, h⟩ | ⟨⟨s, hs, hsb⟩, -⟩
     · simp [OsFile.synced] at h; rw [h.1, diskByte_lt _ hb]
-    · simp only [OsFile.synced] at h; omega
+    · have hs' : s = f.size := hs
+      omega
   simp only [OsFile.contents, OsFile.ofDisk]
   refine List.map_congr_left (fun b hb => ?_)
   have hb := List.mem_range.1 hb
@@ -300,13 +300,20 @@ def fApp (img : Nat → w8) (n : Nat) : OsFile :=
   let ch := OsChange.ofWrite 0 (OsFile.ofDisk img 1) 1 [byt]
   ((OsFile.ofDisk img 1).announce ch n).land ch 2 2
 
+/-- `fApp`'s size is a crash size. -/
+theorem fApp_crashSizes (img : Nat → w8) (n : Nat) : (fApp img n).crashSizes 2 :=
+  Or.inr (by
+    split
+    · rfl
+    · exact ⟨Nat.min_le_right _ _, Nat.le_max_right _ _⟩)
+
 /-- **An append into the block holding the old end is not ordered**: a crash may keep the new size
 with the block's old bytes, the stale one included. -/
 theorem crash_append_old_block (st : OsState) (i : Ino) (img : Nat → w8) (n : Nat)
     (hz : ∀ b, 4096 ≤ b → img b = 0) :
     CrashFile st i (fApp img n) (OsFile.ofDisk img 2) := by
   refine crashFile_of _ _ _ _ _
-    (by simp only [fApp, OsFile.land, OsFile.announce]; right; split <;> omega) (fun b => ⟨0, ?_⟩)
+    (fApp_crashSizes img n) (fun b => ⟨0, ?_⟩)
   show _ ∈ ((OsFile.ofDisk img 1).announce (OsChange.ofWrite 0 (OsFile.ofDisk img 1) 1 [byt]) n).cand b
   have hv : diskByte img 1 b = img b := by
     by_cases hb : b < 4096
@@ -321,12 +328,10 @@ candidates are the stale byte and `Y` (`ext4_bio_write_folio`; `eof-page.md`, `p
 theorem crash_wb_tail_zero (st : OsState) (i : Ino) (img : Nat → w8) (n : Nat)
     (hz : ∀ b, 4096 ≤ b → img b = 0) :
     CrashFile st i (fApp img n) (OsFile.ofDisk (fun b => if b = 1 then 0 else img b) 2) := by
-  refine ⟨2, _, ⟨.inl (by simp [fApp, OsFile.land, OsFile.announce, OsFile.ofDisk]),
-    .inl (by simp [fApp, OsFile.land, OsFile.announce, OsFile.ofDisk]),
-    .inl (by simp [fApp, OsFile.land, OsFile.announce, OsFile.ofDisk])⟩, by simp [maxBytes], fun b => ?_, rfl⟩
+  refine ⟨2, _, .inl (fApp_crashSizes img n), by simp [maxBytes], fun b => ?_, rfl⟩
   by_cases hb1 : b = 1
   · subst hb1
-    exact .inr ⟨by simp [fApp, OsFile.land, OsFile.announce, OsFile.ofDisk], by simp⟩
+    exact .inr ⟨⟨1, Or.inl (rfl : (1 : Nat) = 1), Nat.le_refl 1⟩, by simp⟩
   refine .inl ⟨0, ?_⟩
   show ((if b = 1 then (0 : w8) else img b), 0) ∈
     ((OsFile.ofDisk img 1).announce (OsChange.ofWrite 0 (OsFile.ofDisk img 1) 1 [byt]) n).cand b
@@ -377,13 +382,14 @@ synced leaves it at 1 or 8192, never in between. -/
 theorem crash_trunc_size_exact (st : OsState) (i : Ino) (img : Nat → w8) (n : Nat) (f' : OsFile)
     (hnone : ∀ t c, st.proc.inflight !! t = some c → c.ino ≠ i)
     (hc : CrashFile st i (fGrow img n) f') : f'.size = 1 ∨ f'.size = 8192 := by
-  obtain ⟨sz, img', ⟨-, -, h⟩, -, -, rfl⟩ := hc
-  simp only [OsFile.ofDisk]
-  rcases h with h | h | h | ⟨t, c, ht, hi, -⟩
-  · right; simpa [fGrow, OsFile.land, OsFile.announce, OsChange.ofResize] using h
-  · left; simpa [fGrow, OsFile.land, OsFile.announce, OsChange.ofResize, OsFile.ofDisk] using h
-  · simpa [fGrow, OsFile.land, OsFile.announce, OsChange.ofResize, OsFile.ofDisk,
-      OsChangeKind.isTrunc] using h
+  obtain ⟨sz, img', h, -, -, rfl⟩ := hc
+  show sz = 1 ∨ sz = 8192
+  rcases h with (h | h) | ⟨t, c, ht, hi, -⟩
+  · exact .inl h
+  · right
+    first
+      | exact h
+      | simpa [OsChange.ofResize, OsChangeKind.isTrunc] using h
   · exact absurd hi (hnone t c ht)
 
 /-- A file of size 5000 as a crash may find it on disk (its bytes `img`, stale past its end),
@@ -671,14 +677,13 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
     exact cacheOk_start h t _ hf rfl ⟨fun o dd hk => by
       simp only [OsChange.ofWrite, OsChangeKind.write.injEq] at hk ⊢
       obtain ⟨rfl, rfl⟩ := hk; rfl, fun sz hk => by simp [OsChange.ofWrite] at hk,
-      by have := (h.1 _ _ hf).2.2; simp only [OsChange.ofWrite]; omega⟩
+      by have := (h.1 _ _ hf).2.2 _ (h.1 _ _ hf).2.1; simp only [OsChange.ofWrite]; omega⟩
   next => -- PWriteFinish
     obtain ⟨t, c, off, data, f, k, e, -, ht, hk, hf, hkl, -, -, hkm, hst, -⟩ := hs
     subst hst
     obtain ⟨-, -, -, hw⟩ := h.2.1 t c ht
     have hhi := hw.1 off data hk
-    have hmx := (h.1 _ _ hf).2.2.2
-    have hsz := (h.1 _ _ hf).2.2.1
+    have hmx := (h.1 _ _ hf).2.2 _ (h.1 _ _ hf).2.1
     have hclo := hw.2.2
     refine cacheOk_finish h ht hf _ _ (by split <;> omega) fun b hb => ?_
     split at hb
@@ -691,7 +696,7 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
     subst hst
     exact cacheOk_start h t _ hf rfl ⟨fun o dd hk => by simp [OsChange.ofResize] at hk,
       fun sz hk => by simp [OsChange.ofResize] at hk,
-      by have := (h.1 _ _ hf).2.2; simp only [OsChange.ofResize]; omega⟩
+      by have := (h.1 _ _ hf).2.2 _ (h.1 _ _ hf).2.1; simp only [OsChange.ofResize]; omega⟩
   next => -- FtruncateFinish
     obtain ⟨t, c, sz, f, -, ht, -, hf, hr⟩ := hs
     dsimp only at hr
@@ -782,7 +787,7 @@ theorem cacheOk_step [GooseExts] [GoGlobalContext] {op : String} {v : val} {st s
     subst hst
     exact cacheOk_start h t _ hf rfl ⟨fun o dd hk => by simp [OsChange.ofResize] at hk,
       fun sz hk => by simp only [OsChange.ofResize, Bool.false_eq_true, if_false]; omega,
-      by have := (h.1 _ _ hf).2.2; simp only [OsChange.ofResize]; omega⟩
+      by have := (h.1 _ _ hf).2.2 _ (h.1 _ _ hf).2.1; simp only [OsChange.ofResize]; omega⟩
   next => -- FallocFinish
     obtain ⟨t, c, sz, f, -, ht, hck, hf, hr⟩ := hs
     dsimp only at hr

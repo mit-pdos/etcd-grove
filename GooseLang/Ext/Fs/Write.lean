@@ -1454,7 +1454,7 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
           split at hl
           · rename_i heq
             exact hmo.xs l (by rw [OsMeta.announce_xs]; exact hl) s
-              (OsFile.crashSz_land_same (hsz2.trans (by
+              (OsFile.crashSz_land_same hszs.1 (hsz2.trans (by
                 rw [← hmsz]; unfold pwSize; split <;> omega)) hs)
           · cases hl⟩
       rotate_right 1
