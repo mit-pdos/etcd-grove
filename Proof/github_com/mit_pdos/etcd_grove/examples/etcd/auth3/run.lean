@@ -124,6 +124,8 @@ theorem serve_member [go_etcd_io.etcd.cache.v3.Assumptions]
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
   haveI := Hms
+  ihave #HidCr : idCred (GF := GF) ({ ρ with wait := γw }).ids 1 $$ []
+  · iunfold idCred; ipureintro; exact Hrb48
   wp_apply (wp_Serve s addr E { ρ with wait := γw } ρ.rd cfg
       (fun cid mid R => iprop(⌜R.E = E ∧ R.s = s⌝ ∗
         akKVOn addr s E { ρ with wait := γw } cid mid ∗
@@ -165,10 +167,7 @@ theorem serve_member [go_etcd_io.etcd.cache.v3.Assumptions]
         wp_BcryptCost Hrf Hnd HLv)
       $$ [Hgsn Hlis Hleft] with ⟨Hserv, #Hss, #HKV, #HSA, #HAu, -⟩
     · iframe; iframe #
-      iintro !>
-      imodintro
-      iunfold idCred
-      ipureintro; exact Hrb48
+      try (iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb48)
     imod (ak_served_watch hP (akV addr ρ R) addr pw s E ρ.rd rfl hRE hRs
         (by simp [akV]) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl)
       $$ [] with ⟨#HWF, #Htag⟩

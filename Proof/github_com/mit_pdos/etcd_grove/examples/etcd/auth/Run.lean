@@ -126,6 +126,8 @@ theorem Run.wp_proof
   have hon : E.authOn = true := by unfold apply.AEnv.authOn; rw [HEo]; rfl
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
+  ihave #HidCr : idCred (GF := GF) ({ ρ with wait := γw }).ids 1 $$ []
+  · iunfold idCred; ipureintro; exact Hrb48
   wp_apply (wp_Serve srv addr E { ρ with wait := γw } ρ.rd cfg
       (fun cid mid R => iprop(⌜R.E = E ∧ R.s = srv⌝ ∗ srvGoRes srv ∗
         akKVOn addr srv E { ρ with wait := γw } cid mid ∗
@@ -168,10 +170,7 @@ theorem Run.wp_proof
         wp_BcryptCost Hrf Hnd HLv)
       $$ [Hgsn Hlis Hleft] with ⟨Hserv, #Hss, #HKV, #HSA, #HAu, -⟩
     · iframe; iframe #
-      iintro !>
-      imodintro
-      iunfold idCred
-      ipureintro; exact Hrb48
+      try (iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb48)
     imod (ak_served_watch hP (akV R) addr pw srv E ρ.rd rfl hRE hRs
         (by simp) (kvSame_refl _) hlog (by omega) rfl rfl rfl rfl)
       $$ [] with ⟨#HWF, #Htag⟩

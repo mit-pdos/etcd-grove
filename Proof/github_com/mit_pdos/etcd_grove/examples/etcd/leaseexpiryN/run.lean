@@ -172,6 +172,8 @@ theorem run.wp_proof
     · iframe #
     ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
     · rw [HElg]; iexact Hlgz
+    ihave #HidCr : idCred (GF := GF) ({ xj.2.ρ with wait := γw }).ids 1 $$ []
+    · iunfold idCred; ipureintro; exact Hrb48
     wp_apply (wp_Serve sj xj.1.Client' E { xj.2.ρ with wait := γw } xj.2.ρ.rd cfg
         (fun _ _ _ => iprop(etcdstart.etcdLeaseGrantLiveAt (GF := GF) xj.1.Client' sj E xj.2.ρ.rd ∗
           srvGoRes sj)))

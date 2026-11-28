@@ -74,7 +74,7 @@ theorem lease_served_on (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : Re
     $$ []
   · iframe #
   imod (client.etcd_lease_read_served addr ql pl s A lcid lmid E ρ.rd (mvcc.api.mvccLeases E.γ)
-      il im iu regs sms hA HLr HL) $$ [] with ⟨#HT', #HL'⟩
+      il im iu ρ regs sms hA HLr HL) $$ [] with ⟨#HT', #HL'⟩
   · iframe #
   imodintro
   iunfold etcdLeaseServedOn

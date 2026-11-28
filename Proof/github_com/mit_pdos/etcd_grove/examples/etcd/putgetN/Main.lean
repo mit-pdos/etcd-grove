@@ -298,6 +298,8 @@ theorem Main.wp_proof
   · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
+  ihave #HidCr : idCred (GF := GF) ({ g0.ρ with wait := γw }).ids 1 $$ []
+  · iunfold idCred; ipureintro; exact Hrb48
   wp_apply (wp_Serve s0 m0.Client' E { g0.ρ with wait := γw } g0.ρ.rd cfg
       (fun cid mid _ => iprop(etcdstart.etcdKVAt m0.Client' E { g0.ρ with wait := γw } g0.ρ.rd cid mid ∗ srvGoRes s0)))
     $$ [Hac Hlg3 Hbemu Hgo Hstk] as %serr Hs

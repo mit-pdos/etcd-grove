@@ -353,6 +353,8 @@ theorem Main.wp_proof
   · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
+  ihave #HidCr : idCred (GF := GF) ({ ρ₁ with wait := γw }).ids 1 $$ []
+  · iunfold idCred; ipureintro; exact Hrb48
   wp_apply (wp_Serve s₁ clientAddr₁ E { ρ₁ with wait := γw } ρ₁.rd cfg
       (fun cid mid _ => iprop(etcdstart.etcdKVAt clientAddr₁ E { ρ₁ with wait := γw } ρ₁.rd cid mid ∗ srvGoRes s₁)))
     $$ [Hac Hlg3 Hbemu Hgo Hstk] as %serr Hs

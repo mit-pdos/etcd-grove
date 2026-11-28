@@ -206,6 +206,8 @@ theorem Main.wp_proof
   · iframe #
   ihave #HzlgC : zapLoggerOk cfg.Logger' $$ []
   · rw [HElg]; iexact Hlgz
+  ihave #HidCr : idCred (GF := GF) ({ ρ with wait := γw }).ids 1 $$ []
+  · iunfold idCred; ipureintro; exact Hrb48
   wp_apply (wp_Serve srv go!"127.0.0.1:23794" E { ρ with wait := γw } ρ.rd cfg
       (fun cid mid R => iprop(⌜R.E = E ∧ noRefusalAt go!"127.0.0.1:23794"⌝ ∗
         srvGoRes srv ∗
@@ -259,10 +261,7 @@ theorem Main.wp_proof
         (by rw [sync.rwmutex.actualMaxReaders_unseal]; omega) HLv)
       $$ [Hgsn Hleft HWok] with ⟨Hserv, #HKV, #HWF⟩
     · iframe; iframe #
-      iintro !>
-      imodintro
-      iunfold idCred
-      ipureintro; exact Hrb48
+      try (iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb48)
     imodintro
     iframe Hserv HKV HWF Hgo
     ipureintro; exact ⟨rfl, Hnr⟩

@@ -185,7 +185,14 @@ theorem StartMember.wp_proof
   (try wp_auto)
   imod ownSlice_persist _ _ _ $$ Hgsl with #Hgsl
   ihave #Hwpi := srvServeFacts_interval srv E cfg $$ Hsf
-  wp_apply (wp_Server Hms srv C _ _ [kv] Hbuq (by omega)) $$ [Hlg3 Hbemu Hgo]
+  ihave #HreqM0 : isServerReqM false srv E { ρ with wait := γw } $$ []
+  · rw [isServerReqM_false]; iexact Hreq
+  ihave ⟨⟨%v, #Hv⟩, -⟩ := (isServerReqM_split _ _ _ _).1 $$ HreqM0
+  iunfold srvReqFieldsAtM at Hv
+  icases Hv with ⟨#Hgen, #HidGen, -⟩
+  ihave #HidCr : idCred (GF := GF) ({ ρ with wait := γw }).ids 1 $$ []
+  · iunfold idCred; ipureintro; exact Hrb48
+  wp_apply (wp_Server Hms srv C _ _ [kv] { ρ with wait := γw } v.gen (srvFloorFact E) Hbuq (by omega)) $$ [Hlg3 Hbemu Hgo]
     as %gs ⟨%q, %p, %pw, %pa, %ql, %pl, %pc, %pm, %il, %im, %iu, %ims, %is, %svcs, %regs, %sregs, %cid, %mid,
       %lcid, %lmid, %R,
       Hgsn, %Hregs, -, #Hql, #Hlat, #Hq, #Hkvs, #Hws, %HR, #Hil, #Him, #Hiu, #Hims, #His, Hlg4,

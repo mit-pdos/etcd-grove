@@ -104,6 +104,12 @@ private theorem kv_lease_served_core (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E 
     iexact H
   -- the lease reads' contract (`raftLeaseRead_server`), auth off
   ihave %Hoff := isServerReq_authOff s E ρ $$ Hreq
+  ihave #HlgO := srvLoggerOk_of_read s E γr $$ Hrd
+  ihave #HNR : iprop(□ (|==> idCred (GF := GF) ρ.ids 1)) $$ []
+  · iintro !>
+    imodintro
+    iunfold idCred
+    ipureintro; exact Hrb
   have hM : E.authMode = .off := by
     unfold apply.AEnv.authOn at Hoff
     cases hM : E.authMode <;> simp_all [auth.AuthMode.isOn]
@@ -144,7 +150,7 @@ private theorem kv_lease_served_core (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E 
   cases m with
   | none =>
     -- the KV calls and the lease reads
-    ihave #Hlms := client.etcd_leaseReadMethodsOk pl ql s C.A lcid lmid E γr (mvcc.api.mvccLeases E.γ) il im iu
+    ihave #Hlms := client.etcd_leaseReadMethodsOk pl ql s C.A lcid lmid E γr (mvcc.api.mvccLeases E.γ) il im iu ρ
         (by rw [HCA]; rfl) $$ []
     · iframe #
     ihave #Hks := client.srvRunOks_of_slot s E γr [il, im, iu]
@@ -170,10 +176,7 @@ private theorem kv_lease_served_core (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E 
         (by cases Wo <;> simp)
         Hrf Hnd hρ HL) $$ [Hgsn Hleft] with ⟨Hserv, -, -, -, -, -, -, -, #Hsat, #Htab⟩
     · iframe; iframe #
-      iintro !>
-      imodintro
-      iunfold idCred
-      ipureintro; exact Hrb
+      try (iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb)
     -- (phase 7's switch, SW1) the registrations at every address serving the table, then at `addr`
     ihave #Htab' : iprop(□ ∀ a, grpcServerAt a [il, im, iu] regs etcdTys
         (Wo.toList.map (fun W => v3rpc.watchMethod pw R W)) ={⊤}=∗
@@ -211,16 +214,11 @@ private theorem kv_lease_served_core (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E 
     ihave #HGL := v3rpc.lessorGrantOkLM_server s E ρ iprop(client.etcdRunSlot s E γr ∗ levelTok 0)
         hlg (by rw [hm]; decide) on $$ []
     · iframe #
-      isplitr
-      · iintro !>
-        imodintro
-        iunfold idCred
-        ipureintro; exact Hrb
       iintro !> ⟨HR, Ht⟩
       unfold client.etcdRunSlot
       icases HR with ⟨Hlt, Hst, Hlg, Hrr, Hrd⟩
-      iframe Hlt Hrd
-      iintro ⟨Hlt, Hrd⟩
+      iframe Hlt Hrd Hlg
+      iintro ⟨Hlt, Hlg, Hrd⟩
       iframe
     ihave #Hlms := client.etcd_leaseGrantMethodsOk pl ql s C.A lcid lmid E ρ γr il im iu
         (by rw [HCA]; rfl) Hoff hNx $$ []
@@ -248,10 +246,7 @@ private theorem kv_lease_served_core (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E 
         (by cases Wo <;> simp)
         Hrf Hnd hρ HL) $$ [Hgsn Hleft] with ⟨Hserv, -, -, -, -, -, -, -, #Hsat, #Htab⟩
     · iframe; iframe #
-      iintro !>
-      imodintro
-      iunfold idCred
-      ipureintro; exact Hrb
+      try (iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb)
     -- (phase 7's switch, SW1) the registrations at every address serving the table, then at `addr`
     ihave #Htab' : iprop(□ ∀ a, grpcServerAt a [il, im, iu] regs etcdTys
         (Wo.toList.map (fun W => v3rpc.watchMethod pw R W)) ={⊤}=∗
@@ -292,16 +287,11 @@ private theorem kv_lease_served_core (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E 
         iprop(client.etcdRunSlot s E γr ∗ levelTok 0) (fun q => q.2 = W64 0)
         (fun _ h _ => h) hlg $$ []
     · iframe #
-      isplitr
-      · iintro !>
-        imodintro
-        iunfold idCred
-        ipureintro; exact Hrb
       iintro !> ⟨HR, Ht⟩
       unfold client.etcdRunSlot
       icases HR with ⟨Hlt, Hst, Hlg, Hrr, Hrd⟩
-      iframe Hlt Hrd
-      iintro ⟨Hlt, Hrd⟩
+      iframe Hlt Hrd Hlg
+      iintro ⟨Hlt, Hlg, Hrd⟩
       iframe
     ihave #Hlms := client.etcd_leaseGrantLiveMethodsOk pl ql s C.A lcid lmid E ρ γr il im iu
         (by rw [HCA]; rfl) Hoff hNx $$ []
@@ -329,10 +319,7 @@ private theorem kv_lease_served_core (Wo : Option (v3rpc.SrvW GF)) (s : Loc) (E 
         (by cases Wo <;> simp)
         Hrf Hnd hρ HL) $$ [Hgsn Hleft] with ⟨Hserv, -, -, -, -, -, -, -, #Hsat, #Htab⟩
     · iframe; iframe #
-      iintro !>
-      imodintro
-      iunfold idCred
-      ipureintro; exact Hrb
+      try (iintro !>; imodintro; iunfold idCred; ipureintro; exact Hrb)
     -- (phase 7's switch, SW1) the registrations at every address serving the table, then at `addr`
     ihave #Htab' : iprop(□ ∀ a, grpcServerAt a [il, im, iu] regs etcdTys
         (Wo.toList.map (fun W => v3rpc.watchMethod pw R W)) ={⊤}=∗
