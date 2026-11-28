@@ -275,8 +275,32 @@ theorem RunStore.wp_proof
       -- before `RunLin2`, the atomics `past`/`pinned`/`rawLost` in invariants (their values are not used)
       sorry
     isplitr
-    · -- WIP (K8-43): `gen`'s `genSpecB` from `Gen.spec` (`x.Client' = id < clients + watchers ≤ |addrsL|`, `hlen`)
-      sorry
+    · iunfold lintest.genSpecB
+      iintro %id
+      imodintro
+      iintro %Φ' %hid HΦ'
+      wp_auto
+      wp_apply wp_Gen c tbl storeRevBound id sd.st0'.rv' as %x ⟨%Hx, %Hxr, #Hxc⟩
+      · iframe #
+      iapply HΦ'
+      imodintro
+      iunfold inOkD
+      iexists x
+      iframe Hxc
+      ipureintro
+      obtain ⟨hga, hfl, hcl⟩ := Hx
+      obtain ⟨hrb', hpre⟩ := Hxr
+      have hfn : uint.nat sd.st0'.rv' < 2 ^ 61 := by rw [Hs0rv, Hg0rv]; exact Hrb
+      refine ⟨rfl, hga, ?_, ?_, ?_, ?_, hpre⟩
+      · rw [← Hs0rv]; exact hfl
+      · rw [hcl]; exact hid.1
+      · rw [hcl]; obtain ⟨h1, h2⟩ := hid; have : (sint.nat id : Int) = sint.Z id := Int.toNat_of_nonneg h1
+        omega
+      · intro y
+        obtain ⟨ha, hb⟩ := hrb' y
+        have hm : max (uint.nat sd.st0'.rv') storeRevBound + 201 ≤ 2 ^ 62 := by
+          simp only [storeRevBound]; omega
+        exact ⟨fun h r hr => Nat.lt_of_lt_of_le (ha h r hr) hm, fun r h1 h2 => Nat.lt_of_lt_of_le (hb r h1 h2) hm⟩
     iframe Hclk Ht0; dsimp only [distS]; iexact Hlib
   -- WIP (K8-43): `HistoryRevs` from `historyRevs_premises` (`Hio` gives each op's `distS` facts, `Hl` the count
   -- `< 2^48` and `Linearizable`), then `CheckShared`
