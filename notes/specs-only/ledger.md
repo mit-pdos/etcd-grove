@@ -9432,7 +9432,8 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `plusG V G` (`Sim/PlusG.lean`: raft's facts with the disk votes, the clashing raft votes dropped; `simStepD_adapt`), a
   reported `Ready` keeps a nonzero vote at the disk's term (`Sim/KindVote.lean`). Harness: `antOpenB2` holds `GlobalOkV`.
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (direction 2 of Sim round 28; the
-  disk-keyed exemption, `VotesCur`/undo conjunct and `DurVoteIn` in place of (a) PROPOSED by the Sim helper, pending).
+  disk-keyed exemption with `GlobalOkV`, the `VotesCur`/`UndoRevOk` conjuncts and readyS taking `ReadyFactsNV` +
+  `DurVoteIn` in place of (a), proposed by the Sim helper, APPROVED by the lead, 2026-11-28).
 
 ## 2026-11-28: B2 Sim round 28, `antSim_bootD_in.stmt` (new; antithesis parity B2, #33)
 
