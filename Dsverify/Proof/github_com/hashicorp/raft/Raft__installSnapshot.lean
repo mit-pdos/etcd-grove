@@ -9,6 +9,7 @@ through the sink's `Close` (`snapProof.install_commit`), the FSM goroutine's res
 module
 
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__installSnapshot
+public import Dsverify.Proof.github_com.hashicorp.raft.core.SnapFire
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getCurrentTerm
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getLastApplied
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__setLastApplied
@@ -324,21 +325,18 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   wp_bind
   iapply HCreate
   iintro %k %sid Hcont
-  imod Hcont $$ %(fun bs => iprop(⌜bs = b⌝ ∗ srvV rc { { s with term := T } with dur := d } ∗
-      ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-      monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗
-      dpRes γ i { { s with term := T } with dur := d } dp))
+  icases Hdpr with #Hdpr
+  imod Hcont $$ %(fun bs => iprop(⌜bs = b⌝ ∗ srvVPq rc { { s with term := T } with dur := d } none none ∗
+      monoNatAuthOwn rc.dur.comp (1 : Qp).half.half c ∗ dpRes γ i { { s with term := T } with dur := d } dp))
     %(fun _ => iprop(srvVP rc { { s with term := T } with dur := d } none dp ∗
       ghostVar rc.dur.pend (1 : Qp).half (some (x, stx, sid)) ∗
-      monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ latLb rc x)) [] with
+      monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ latLb rc x ∗
+      ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend))) [] with
     ⟨%own, #Hsink, Hown⟩
-  · iintro %bs %Hbl Hwin ⟨%Hbs, Hs, Hpnd, Happ, Hcomp, Hdpr⟩
+  · iintro %bs %Hbl Hwin ⟨%Hbs, Hq, Hcq, #Hdpr'⟩
     subst bs
-    iunfold snapWin at Hwin
-    ihave ⟨Hlok, -⟩ := Hwin $$ []
-    · ipureintro; exact Hbl
-    iapply snapProof.install_commit γ rc i { { s with term := T } with dur := d } x stx a c sid (W64 1) rq.LastLogIndex' rq.LastLogTerm'
-      rq.ConfigurationIndex' rcfg b ex dp Hxe Hste Hxa Hca Hx1 Hex
+    iapply snapInst_commit γ rc i { { s with term := T } with dur := d } x stx c sid (W64 1) rq.LastLogIndex' rq.LastLogTerm'
+      rq.ConfigurationIndex' rcfg b dp Hbl Hxe Hste (by omega)
       (by rcases Hdp.2 with h | ⟨h1, h2⟩
           · exact Or.inl h
           · exact Or.inr ⟨snd, h1, Hsnd, h2⟩)
@@ -404,11 +402,17 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   wp_auto
   -- close the sink: the install's commit (the pending record)
   simp only [List.nil_append, List.take_length]
-  wp_apply HClose $$ %b Hown [Hs Hpnd Happ Hcomp Hdpr] as Hown ⟨Hs, Hpnd, Hcomp, #Hlatx⟩
-  · isplitr
+  ihave #Hfol' : snapFollow γ i (uint.nat (sinkMeta (W64 1) rq.LastLogIndex' rq.LastLogTerm' rq.ConfigurationIndex' rcfg sid b).Index') (uint.nat (sinkMeta (W64 1) rq.LastLogIndex' rq.LastLogTerm' rq.ConfigurationIndex' rcfg sid b).Term') $$ []
+  · simp only [sinkMeta]; rw [Hxe, Hste]; iexact Hfol
+  ihave ⟨Hwin, ⟨Hq, Hcq⟩, Hpw2⟩ := snapInst_lend γ rc i (sinkMeta (W64 1) rq.LastLogIndex' rq.LastLogTerm' rq.ConfigurationIndex' rcfg sid b) { { s with term := T } with dur := d } a c dp
+    (by simp only [sinkMeta]; rw [Hxe, Hste]; exact ⟨Hxa, Hca, Hdp.2.imp id (fun h => ⟨snd, h.1, Hsnd, h.2⟩)⟩)
+    $$ [Hs Hcomp Hpw Happ Hpnd]
+  · iframe; iframe #
+  wp_apply HClose $$ %b Hown [Hwin HsP Hq Hcq] as Hown ⟨Hs, Hpnd, Hcomp, #Hlatx, Hpw1⟩
+  · isplitl [Hwin HsP]
     · unfold snapWin
       iintro %Hb
-      isplitl
+      isplitl [HsP]
       · unfold latestOk
         simp only [sinkMeta]
         rw [Hxe, Hste]
@@ -422,11 +426,12 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
         have : (b.length : Int) < 2 ^ 63 := by omega
         simp only [uint.nat]; word
       iright
-      simp only [sinkMeta]
-      rw [Hxe, Hste]
-      iexact Hfol
-    iframe
-    ipureintro; rfl
+      iexact Hwin
+    isplitl []; · ipureintro; rfl
+    iframe Hq Hcq
+    iexact Hdpr
+  ihave Hpw := (ghostVar_split_half rc.dur.pw 1 (none : Option Pend)).2 $$ [Hpw1 Hpw2]
+  · iframe
   wp_apply HID
   -- the restore future
   ihave #Hsd := isRaft_shutdownCh r γ rc i $$ Hr

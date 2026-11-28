@@ -1323,13 +1323,66 @@ def stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
       ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v⌝ ∗ stVq rc D g ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
 
-/-- (hraft_robust) **Raft's close obligation for its snapshot store** (`isSnapStore`'s `Qc`): the closed
-snapshot's facts (`latestOk`) and its index durable at `i` or installed while `i` followed (what
-`latestDur` keeps), given the bytes' bound (the store has it from its Go slice: its commit and its crash
-lemma; R4b). Persistent facts only, so the FSM's `Persist` can be given it from `snapP`. -/
+/-- (hraft_robust, sw) **The snapshot goroutine's close obligation** (`takeSnapshot`'s sink) for the snapshot
+`m`: its index `x` durable at `i`, at most `lastApplied` and the compaction frontier (persistent facts, so the
+FSM's `Persist` can be given it from `snapP`). At a crash in the Close's window, `applLb x` bounds the main
+goroutine's `lastApplied` half that a pending install or discard keeps in `latestDur` (`dead_snapfire`), and
+`compLb x` tells it from an install's (`snapInstW`, at a frontier `c < x`). -/
+def snapOwnW (γ : GNames) (rc : RCtx GF) (i : SID) (m : SnapshotMeta) : IProp GF :=
+  iprop(durLb γ i (uint.nat m.Index') ∗ applLb rc (uint.nat m.Index') ∗ compLb rc (uint.nat m.Index'))
+
+/-- (hraft_robust, sw) **An install's close obligation** (`installSnapshot`'s sink, the main goroutine) for the
+snapshot `m` at `(x, st)`: what the install's commit (`install_commit`) and a crash in its window
+(`dead_snapfire`) need of the main goroutine, lent until the commit: a quarter of its view `s` (no term step,
+no discard pending; the install keeps the other quarter, so the commit and the crash find the same `s`), its
+half of `lastApplied`'s authority at `a < x`, a quarter of the compaction frontier's at `c ≤ a` (the install
+keeps the other), its halves of the pending-install record (none) and of the pending-write record (none: no
+log or stable write of the main goroutine is in its window meanwhile), the install's `snapFollow`, and the
+discard `dp` decided before (`install_prep`: none when the log has the snapshot's entry, durable). -/
+def snapInstW (γ : GNames) (rc : RCtx GF) (i : SID) (m : SnapshotMeta) : IProp GF :=
+  iprop(∃ (s : SState) (a c : Nat) (dp : Option DiscPend),
+    srvVPq rc s none none ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
+    monoNatAuthOwn rc.dur.comp (1 : Qp).half.half c ∗
+    ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
+    ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
+    snapFollow γ i (uint.nat m.Index') (uint.nat m.Term') ∗ dpRes γ i s dp ∗
+    ⌜a < uint.nat m.Index' ∧ c ≤ a ∧
+      ((dp = none ∧ prevMatch s.log (uint.nat m.Index') (uint.nat m.Term') ∧ uint.nat m.Index' ≤ s.dur.1) ∨
+        (∃ ℓ, dp = some ⟨uint.nat m.Index', uint.nat m.Term', ℓ⟩ ∧ ℓ ≠ i ∧
+          ¬ prevMatch s.log (uint.nat m.Index') (uint.nat m.Term')))⌝)
+
+/-- (hraft_robust; sw: the window carries the crash's link) **Raft's close obligation for its snapshot store**
+(`isSnapStore`'s `Qc`, which a durable store gives back at a crash in the Close's window, its new file
+surviving): given the bytes' bound (the store has it from its Go slice), the closed snapshot's facts
+(`latestOk`) and the closer's obligation: the snapshot goroutine's (`snapOwnW`, persistent) or an install's
+(`snapInstW`, the main goroutine's resources). `dead_snapfire` (core/SnapFire.lean) turns it and the dead
+crash state into the crash state at the new latest. -/
 def snapWin (γ : GNames) (rc : RCtx GF) (i : SID) (m : SnapshotMeta) (b : List w8) : IProp GF :=
-  iprop(⌜b.length < 2 ^ 63⌝ -∗ latestOk γ rc (some (m, b)) ∗
-    (durLb γ i (uint.nat m.Index') ∨ snapFollow γ i (uint.nat m.Index') (uint.nat m.Term')))
+  iprop(⌜b.length < 2 ^ 63⌝ -∗ latestOk γ rc (some (m, b)) ∗ (snapOwnW γ rc i m ∨ snapInstW γ rc i m))
+
+/-- (hraft_robust, sw) `snapWin` shows the configuration's servers (`latestOk`'s `cfgVal`), for bytes of a Go
+slice's length (the durable snapshot store encodes them: `snaps_isSnapStore`'s `hQc`). -/
+theorem snapWin_servers (γ : GNames) (rc : RCtx GF) (i : SID) (m : SnapshotMeta) (b : List w8)
+    (hb : b.length < 2 ^ 63) :
+    snapWin γ rc i m b ⊢ (∃ svs : List Server, m.Configuration'.Servers' ↦*□ svs) ∗ snapWin γ rc i m b := by
+  iintro Hw
+  iunfold snapWin at Hw
+  ihave ⟨Hl, Hr⟩ := Hw $$ %hb
+  simp only [latestOk]
+  icases Hl with ⟨HC, HP, ⟨%ss, #Hcv, Hsc⟩, %Hp⟩
+  ihave #Hcv' := Hcv
+  iunfold cfgVal at Hcv'
+  icases Hcv' with ⟨#Hs, -⟩
+  isplitr
+  · iexists ss; iexact Hs
+  · unfold snapWin
+    iintro %_
+    iframe Hr
+    simp only [latestOk]
+    iframe HC HP
+    isplitl [Hsc]
+    · iexists ss; iframe Hsc; iexact Hcv
+    · ipureintro; exact Hp
 
 /-- `isRaft`'s interface values and their contracts. (Stage 3: the log store over a partial map,
 not a `MonotonicLogStore`; the snapshot store `isSnapStore` with `io.EOF`'s value; the transport and
