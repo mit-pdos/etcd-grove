@@ -1,0 +1,6 @@
+{"pr": 22215, "outcome": "proved", "branch": "pr-nocrash/etcd-22215", "fork_branch": "pr-22215-nocrash-goose-lean",
+ "start_utc": "2026-11-27T23:28:16Z", "end_utc": "2026-11-28T00:27:30Z", "vm_builds": 19, "vm_build_seconds": 1985,
+ "lean_files_changed": 49, "lean_lines_added": 1372, "lean_lines_removed": 403, "go_conflicts": 2,
+ "theorem_axioms_unchanged": true, "new_axioms": [],
+ "axioms_rereviewed": ["storage.OpenBackend.wp_proof: still true", "schema.membershipBackend.MustReadMembersFromBackend.wp_proof: still true", "schema.MustUnsafeGetAllLeases.wp_proof: still true"],
+ "spec_changes": ["readTx.reset (goroutine moved in, sharedBoltTx)", "newBatchTxBuffered (first reset)", "unsafeForEach (bucket handle)", "baseReadTx.UnsafeRange/UnsafeForEach (st param)", "baseReadTx/readTx.UnsafeForEach: + P.has bi", "BNames.rst, baseRd, crtSnap, isBackend/crTok rtTm"]}
