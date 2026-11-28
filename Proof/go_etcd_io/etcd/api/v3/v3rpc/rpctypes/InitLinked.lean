@@ -105,6 +105,7 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrMemberNotEnoughStarted _ as HErrMemberNotEnoughStarted
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrPeerURLExist _ as HErrPeerURLExist
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrMemberExist _ as HErrMemberExist
+  wp_apply wp_GlobalAlloc (V := GoInterface) ErrLeaseNotPrimary _ as HErrLeaseNotPrimary
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrLeaseTTLTooLarge _ as HErrLeaseTTLTooLarge
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrLeaseExist _ as HErrLeaseExist
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrLeaseNotFound _ as HErrLeaseNotFound
@@ -169,6 +170,7 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrGRPCPeerURLExist _ as HErrGRPCPeerURLExist
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrGRPCMemberExist _ as HErrGRPCMemberExist
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrGRPCWatchCanceled _ as HErrGRPCWatchCanceled
+  wp_apply wp_GlobalAlloc (V := GoInterface) ErrGRPCLeaseNotPrimary _ as HErrGRPCLeaseNotPrimary
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrGRPCLeaseTTLTooLarge _ as HErrGRPCLeaseTTLTooLarge
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrGRPCLeaseExist _ as HErrGRPCLeaseExist
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrGRPCLeaseNotFound _ as HErrGRPCLeaseNotFound
@@ -314,6 +316,15 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   ihave #EErrGRPCLeaseTTLTooLarge : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCLeaseTTLTooLarge : IProp GF) $$ []
   · ihave ⟨%mErrGRPCLeaseTTLTooLarge, #MErrGRPCLeaseTTLTooLarge⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_msg _ $$ OErrGRPCLeaseTTLTooLarge
     iapply go_etcd_io.etcd.cache.v3.errorMsgIs_errorStringSpec; iapply MErrGRPCLeaseTTLTooLarge; ipureintro; rfl
+  try wp_auto
+  -- translated initializer of ErrGRPCLeaseNotPrimary))
+  try wp_auto
+  wp_apply _root_.Perennial.EtcdGrove.status.Error.wp_linked as %rErrGRPCLeaseNotPrimary ⟨%NErrGRPCLeaseNotPrimary, #OErrGRPCLeaseNotPrimary, #DRErrGRPCLeaseNotPrimary, -⟩
+  · ipureintro; simp only [google_golang_org.grpc.codes.OK]; exact fun h => absurd (go.intoVal_inj h) (by decide)
+  obtain ⟨eErrGRPCLeaseNotPrimary, rfl⟩ : ∃ e, rErrGRPCLeaseNotPrimary = GoInterface.ok e := match rErrGRPCLeaseNotPrimary, NErrGRPCLeaseNotPrimary with | .ok e, _ => ⟨e, rfl⟩ | .nil, h => absurd rfl h
+  ihave #EErrGRPCLeaseNotPrimary : (go_etcd_io.etcd.cache.v3.errorStringSpec eErrGRPCLeaseNotPrimary : IProp GF) $$ []
+  · ihave ⟨%mErrGRPCLeaseNotPrimary, #MErrGRPCLeaseNotPrimary⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_msg _ $$ OErrGRPCLeaseNotPrimary
+    iapply go_etcd_io.etcd.cache.v3.errorMsgIs_errorStringSpec; iapply MErrGRPCLeaseNotPrimary; ipureintro; rfl
   try wp_auto
   -- translated initializer of ErrGRPCWatchCanceled))
   try wp_auto
@@ -790,6 +801,8 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   try wp_auto
   wp_apply ((EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (GoInterface.ok eErrGRPCLeaseTTLTooLarge) _) $$ [$Hd2 $OErrGRPCLeaseTTLTooLarge $DRErrGRPCLeaseTTLTooLarge]
   try wp_auto
+  wp_apply ((EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (GoInterface.ok eErrGRPCLeaseNotPrimary) _) $$ [$Hd2 $OErrGRPCLeaseNotPrimary $DRErrGRPCLeaseNotPrimary]
+  try wp_auto
   wp_apply ((EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (GoInterface.ok eErrGRPCMemberExist) _) $$ [$Hd2 $OErrGRPCMemberExist $DRErrGRPCMemberExist]
   try wp_auto
   wp_apply ((EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (GoInterface.ok eErrGRPCPeerURLExist) _) $$ [$Hd2 $OErrGRPCPeerURLExist $DRErrGRPCPeerURLExist]
@@ -906,6 +919,8 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   wp_apply (EtcdGrove.rpctypes_wp_errMapInsert mesm _ eErrGRPCLeaseExist _) $$ [$Hesm $OErrGRPCLeaseExist $DRErrGRPCLeaseExist] as Hesm
   try wp_auto
   wp_apply (EtcdGrove.rpctypes_wp_errMapInsert mesm _ eErrGRPCLeaseTTLTooLarge _) $$ [$Hesm $OErrGRPCLeaseTTLTooLarge $DRErrGRPCLeaseTTLTooLarge] as Hesm
+  try wp_auto
+  wp_apply (EtcdGrove.rpctypes_wp_errMapInsert mesm _ eErrGRPCLeaseNotPrimary _) $$ [$Hesm $OErrGRPCLeaseNotPrimary $DRErrGRPCLeaseNotPrimary] as Hesm
   try wp_auto
   wp_apply (EtcdGrove.rpctypes_wp_errMapInsert mesm _ eErrGRPCMemberExist _) $$ [$Hesm $OErrGRPCMemberExist $DRErrGRPCMemberExist] as Hesm
   try wp_auto
@@ -1099,6 +1114,13 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   try wp_auto
   wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCLeaseTTLTooLarge _)
       $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaseTTLTooLarge $DRErrGRPCLeaseTTLTooLarge] as %xErrLeaseTTLTooLarge ⟨%XErrLeaseTTLTooLarge, #SErrLeaseTTLTooLarge⟩
+  · ipureintro
+    repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
+  try wp_auto
+  -- translated initializer of ErrLeaseNotPrimary))
+  try wp_auto
+  wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCLeaseNotPrimary _)
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCLeaseNotPrimary $DRErrGRPCLeaseNotPrimary] as %xErrLeaseNotPrimary ⟨%XErrLeaseNotPrimary, #SErrLeaseNotPrimary⟩
   · ipureintro
     repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
@@ -1459,6 +1481,7 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   -- translated initializer of ErrGRPCMemberNotEnoughStarted))
   -- translated initializer of ErrGRPCPeerURLExist))
   -- translated initializer of ErrGRPCMemberExist))
+  -- translated initializer of ErrGRPCLeaseNotPrimary))
   -- translated initializer of ErrGRPCLeaseTTLTooLarge))
   -- translated initializer of ErrGRPCLeaseExist))
   -- translated initializer of ErrGRPCLeaseNotFound))
@@ -1560,6 +1583,8 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   -- translated initializer of ErrGRPCPeerURLExist))
   -- translated initializer of ErrGRPCMemberExist))
   -- translated initializer of ErrGRPCMemberExist))
+  -- translated initializer of ErrGRPCLeaseNotPrimary))
+  -- translated initializer of ErrGRPCLeaseNotPrimary))
   -- translated initializer of ErrGRPCLeaseTTLTooLarge))
   -- translated initializer of ErrGRPCLeaseTTLTooLarge))
   -- translated initializer of ErrGRPCLeaseExist))
@@ -1652,6 +1677,7 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   ipersist HErrGRPCLeaseNotFound
   ipersist HErrGRPCLeaseExist
   ipersist HErrGRPCLeaseTTLTooLarge
+  ipersist HErrGRPCLeaseNotPrimary
   ipersist HErrGRPCRootUserNotExist
   ipersist HErrGRPCRootRoleNotExist
   ipersist HErrGRPCUserAlreadyExist
@@ -1742,6 +1768,8 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   · iexists eErrGRPCLeaseExist; iframe HErrGRPCLeaseExist OErrGRPCLeaseExist DRErrGRPCLeaseExist
   isplitl []
   · iexists eErrGRPCLeaseTTLTooLarge; iframe HErrGRPCLeaseTTLTooLarge OErrGRPCLeaseTTLTooLarge DRErrGRPCLeaseTTLTooLarge
+  isplitl []
+  · iexists eErrGRPCLeaseNotPrimary; iframe HErrGRPCLeaseNotPrimary OErrGRPCLeaseNotPrimary DRErrGRPCLeaseNotPrimary
   isplitl []
   · iexists eErrGRPCRootUserNotExist; iframe HErrGRPCRootUserNotExist OErrGRPCRootUserNotExist DRErrGRPCRootUserNotExist
   isplitl []

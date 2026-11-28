@@ -1141,6 +1141,7 @@ abbrev rpctypesMapVals : IProp GF :=
     statusErrVar go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCLeaseNotFound go!"etcdserver: requested lease not found" ∗
     statusErrVar go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCLeaseExist go!"etcdserver: lease already exists" ∗
     statusErrVar go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCLeaseTTLTooLarge go!"etcdserver: too large lease TTL" ∗
+    statusErrVar go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCLeaseNotPrimary go!"etcdserver: not primary lessor" ∗
     statusErrVar go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCRootUserNotExist go!"etcdserver: root user does not exist" ∗
     statusErrVar go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCRootRoleNotExist go!"etcdserver: root user does not have root role" ∗
     statusErrVar go_etcd_io.etcd.api.v3.v3rpc.rpctypes.ErrGRPCUserAlreadyExist go!"etcdserver: user name already exists" ∗

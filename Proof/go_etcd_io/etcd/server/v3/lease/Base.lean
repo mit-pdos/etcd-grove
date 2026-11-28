@@ -112,7 +112,9 @@ abbrev leaseConsts : IProp GF :=
 cell (`errVarCell`, D19k: what tells it apart from the server's `ErrNoSpace`); `ErrNotPrimary`
 (`leaseErrVar`; the lease-renew plan, 2026-11-01: `LeaseRenew` returns it); (prove-ps2-renew,
 2026-11-21) the counter `leaseRenewed` (`Renew`'s `Inc()`), beside `leaseRevoked` (grouped with it,
-so that the clients' patterns, which name the facts by position, stay as they were). -/
+so that the clients' patterns, which name the facts by position, stay as they were); (pr-nocrash
+etcd#21684, 2026-11-28) `ErrNotPrimary`'s message cell, last: `v3rpc`'s error map now has it as a key
+(`util.go`'s `lease.ErrNotPrimary: rpctypes.ErrGRPCLeaseNotPrimary`), whose description it gives. -/
 abbrev leaseInit : IProp GF :=
   iprop(leaseErrVar ErrLeaseNotFound ∗ leaseErrVar ErrLeaseExists ∗
     leaseErrVar ErrLeaseTTLTooLarge ∗
@@ -124,7 +126,8 @@ abbrev leaseInit : IProp GF :=
       go_etcd_io.etcd.server.v3.storage.backend.histSpec h) ∗
     EtcdGrove.errVarCell ErrLeaseNotFound go!"lease not found" ∗
     EtcdGrove.errVarCell ErrLeaseExists go!"lease already exists" ∗
-    EtcdGrove.errVarCell ErrLeaseTTLTooLarge go!"too large lease TTL" ∗ leaseErrVar ErrNotPrimary)
+    EtcdGrove.errVarCell ErrLeaseTTLTooLarge go!"too large lease TTL" ∗ leaseErrVar ErrNotPrimary ∗
+    EtcdGrove.errVarCell ErrNotPrimary go!"not a primary lessor")
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease :=
   define_is_pkg_init leaseInit

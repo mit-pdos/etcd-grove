@@ -2482,7 +2482,7 @@ other untranslated initializers run.''',
                  'ErrLeaseTTLTooLarge': 'GoInterface', 'ErrLeaseExists': 'GoInterface',
                  'ErrLeaseNotFound': 'GoInterface', 'forever': '_root_.Perennial.time.Time'},
     before={'leaseGranted': [
-        'wp_apply _root_.Perennial.context.wp_New_errorString as %xNP ⟨-, #MNP⟩',
+        'wp_apply EtcdGrove.wp_New_errorString_cell as %xNP ⟨#MNP, #CNP⟩',
         'wp_apply EtcdGrove.wp_New_errorString_cell as %xNF ⟨#MNF, #CNF⟩',
         'wp_apply EtcdGrove.wp_New_errorString_cell as %xEx ⟨#MEx, #CEx⟩',
         'wp_apply EtcdGrove.wp_New_errorString_cell as %xTL ⟨#MTL, #CTL⟩'] +
@@ -2508,6 +2508,9 @@ other untranslated initializers run.''',
             '· unfold EtcdGrove.errVarCell; iexists _; iframe HErrLeaseExists CEx',
             'ihave #VTL : (EtcdGrove.errVarCell ErrLeaseTTLTooLarge go!"too large lease TTL" : IProp GF) $$ []',
             '· unfold EtcdGrove.errVarCell; iexists _; iframe HErrLeaseTTLTooLarge CTL',
+            # (pr-nocrash etcd#21684, 2026-11-28) `ErrNotPrimary`'s cell: a key of `v3rpc`'s error map
+            'ihave #VNP : (EtcdGrove.errVarCell ErrNotPrimary go!"not a primary lessor" : IProp GF) $$ []',
+            '· unfold EtcdGrove.errVarCell; iexists _; iframe HErrNotPrimary CNP',
             # (prove-ps2-newlessor3, 2026-11-21) the rates and intervals
             'ihave #HlC : (leaseConsts : IProp GF) $$ []',
             '· unfold leaseConsts; iframe HdefaultLeaseRevokeRate HleaseCheckpointRate HmaxLeaseCheckpointBatchSize',
@@ -3051,7 +3054,7 @@ def _rpc_map_vals():
     body = s[i:s.index('\n\n', i)]
     return re.findall(r'statusErrVar go_etcd_io\.etcd\.api\.v3\.v3rpc\.rpctypes\.(\w+) go!"([^"]*)"', body)
 _RPC_MAPVALS = _rpc_map_vals()
-assert len(_RPC_MAPVALS) == 51, len(_RPC_MAPVALS)
+assert len(_RPC_MAPVALS) == 52, len(_RPC_MAPVALS)  # 51 until etcd#21684's ErrGRPCLeaseNotPrimary
 _rmv = [f'ipersist H{x}' for x, _ in _RPC_MAPVALS if f'ipersist H{x}' not in _R['finish']]
 _rmv += ['-- (grpcerrmap) the values of `v3rpc`\'s error map, with their descriptions',
          'ihave #RMV : (go_etcd_io.etcd.cache.v3.rpctypesMapVals : IProp GF) $$ []']
@@ -3618,7 +3621,7 @@ specs; until 2026-11-19 the trust-boundary axioms `<X>_init`),
                  'metricsServerLock': '_root_.Perennial.sync.Mutex'},
     custom={
         'toGRPCErrorMap': dict(
-            doc='/-- `toGRPCErrorMap = map[error]error{...}` (`util.go`): a map whose values are `rpctypes.ErrGRPC*` errors (and `ErrTooManyRequests`, `ErrMemberNotEnoughStarted`), non-nil; mvcc\'s `ErrFutureRev` and `ErrCompacted` (the values of their cells) map to `ErrGRPCFutureRev` and `ErrGRPCCompacted`, and no other key maps to an error with one of those two descriptions, nor has one itself (k8s etcd3 7c: `grpcErrMapOk`), and the two have their `errors.New` descriptions (`kvstore.go:38-39`; k8s etcd3 7c-2 part 2, G2-a); every value is one grpc\'s `status.FromError` accepts (`statusErrOk`; k8s etcd3 7c, HS-6: the `status.Error`s and the two `EtcdError`s, leaves with only `Code` and `Error`); the value of each variable of `grpcErrKeyGlobals` (the literal\'s 53 keys) is a key (k8s etcd3 7c-2 part 2, S2: stated as a persistent wand on the variable\'s persisted cell, asserting no cell of another package). -/',
+            doc='/-- `toGRPCErrorMap = map[error]error{...}` (`util.go`): a map whose values are `rpctypes.ErrGRPC*` errors (and `ErrTooManyRequests`, `ErrMemberNotEnoughStarted`), non-nil; mvcc\'s `ErrFutureRev` and `ErrCompacted` (the values of their cells) map to `ErrGRPCFutureRev` and `ErrGRPCCompacted`, and no other key maps to an error with one of those two descriptions, nor has one itself (k8s etcd3 7c: `grpcErrMapOk`), and the two have their `errors.New` descriptions (`kvstore.go:38-39`; k8s etcd3 7c-2 part 2, G2-a); every value is one grpc\'s `status.FromError` accepts (`statusErrOk`; k8s etcd3 7c, HS-6: the `status.Error`s and the two `EtcdError`s, leaves with only `Code` and `Error`); the value of each variable of `grpcErrKeyGlobals` (the literal\'s 54 keys) is a key (k8s etcd3 7c-2 part 2, S2: stated as a persistent wand on the variable\'s persisted cell, asserting no cell of another package). -/',
             post='∃ (mp : Loc) (M : GMap GoInterface GoInterface) (kf kc : GoInterface), globalAddr toGRPCErrorMap ↦ mp ∗ mp ↦$□ M ∗ globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrFutureRev ↦□ kf ∗ globalAddr go_etcd_io.etcd.server.v3.storage.mvcc.ErrCompacted ↦□ kc ∗ □ (∀ (k v : GoInterface), ⌜M !! k = some v⌝ → go_etcd_io.etcd.cache.v3.statusErrOk v) ∗ □ (∀ (g : GoString) (k : GoInterface), ⌜g ∈ grpcErrKeyGlobals⌝ → globalAddr g ↦□ k -∗ ⌜(M !! k).isSome⌝) ∗ grpcErrMapOk M kf kc',
             pat='⟨%mp@, %M@, %kf@, %kc@, H@, #S@, #F@, #C@, #V@, #K@, #P@⟩'),
     },
@@ -3738,10 +3741,11 @@ _EMK_ONE = {f'{_MV}.ErrCompacted': (30, 'mvcc: required revision has been compac
             f'{_MV}.ErrFutureRev': (31, 'mvcc: required revision is a future revision'),
             f'{_LE}.ErrLeaseNotFound': (7, 'lease not found'),
             f'{_LE}.ErrLeaseExists': (8, 'lease already exists'),
-            f'{_LE}.ErrLeaseTTLTooLarge': (9, 'too large lease TTL')}
+            f'{_LE}.ErrLeaseTTLTooLarge': (9, 'too large lease TTL'),
+            f'{_LE}.ErrNotPrimary': (11, 'not a primary lessor')}
 _EMK_FACT = {_MB: (f'{_MB}.membershipInit', 4, 1), _ER: (f'{_ER}.errorsInit', 3, 1),
              _AU: (f'{_AU}.authInit', 24, 23), _MV: (f'{_MV}.mvccInit', 43, None),
-             _LE: (f'{_LE}.leaseInit', 11, None)}
+             _LE: (f'{_LE}.leaseInit', 12, None)}
 def _mem_term(i):
     t = 'List.Mem.head _'
     for _ in range(i):
@@ -3805,7 +3809,7 @@ _V3C = _v3rpc_code()
 _GA = r'\(App \(Val \(GoInstruction \(GoLoad go\.error\)\)\) \(App \(Val \(GoInstruction \(GlobalVarAddr _root_\.Perennial\.([\w.]+)\)\)\) \(Val #\(\)\)\)\)'
 _EMKEYS = re.findall(r'\(Let "\$k\d+" ' + _GA, _V3C)
 _EMVALS = re.findall(r'\(Let "\$v\d+" ' + _GA, _V3C)
-assert len(_EMKEYS) == 53 and len(_EMVALS) == 53, (len(_EMKEYS), len(_EMVALS))
+assert len(_EMKEYS) == 54 and len(_EMVALS) == 54, (len(_EMKEYS), len(_EMVALS))  # 53 until etcd#21684's lease.ErrNotPrimary
 _RT = 'go_etcd_io.etcd.api.v3.v3rpc.rpctypes.'
 _VIDX = {x: j for j, (x, _) in enumerate(_RPC_MAPVALS)}
 _VMSG = dict(_RPC_MAPVALS)
@@ -3847,7 +3851,7 @@ for _i, (_g, _vg) in enumerate(zip(_EMKEYS, _EMVALS)):
             f'    $$ [$HmE $KP{_i} $KD{_i} $VS{_j} $VD{_j}] as HmE',
             'try wp_auto']
 _st += ['-- the map built: the fact\'s pieces',
-        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ 53 (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
+        f'ihave ⟨StoGRPCErrorMap, #VtoGRPCErrorMap, #KtoGRPCErrorMap, #PtoGRPCErrorMap⟩ := EtcdGrove.v3rpc.errMap_done _ _ _ _ {len(_EMKEYS)} (Nat.le_of_eq rfl) $$ HmE KP{_ifr} KP{_icp}',
         'ipersist StoGRPCErrorMap']
 _V['before']['toGRPCErrorMap'] = _st
 _V['rec_depth'] = 200000

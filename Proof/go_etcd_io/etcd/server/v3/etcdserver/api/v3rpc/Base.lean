@@ -61,8 +61,8 @@ def errVarSet (g : GoString) : IProp GF :=
 instance errVarSet_persistent (g : GoString) : Persistent (errVarSet (GF := GF) g) := by
   unfold errVarSet; infer_instance
 
-/-- **The gRPC error map's keys** (k8s etcd3 7c-2 part 2, S2): the 53 error variables the literal
-`toGRPCErrorMap` (`util.go:35-93`) maps, in its order: membership's, `etcdserver/errors`', mvcc's,
+/-- **The gRPC error map's keys** (k8s etcd3 7c-2 part 2, S2): the 54 error variables the literal
+`toGRPCErrorMap` (`util.go:35-94`; 53 until etcd#21684 added `lease.ErrNotPrimary`) maps, in its order: membership's, `etcdserver/errors`', mvcc's,
 `version`'s, lease's, auth's and `context`'s. -/
 def grpcErrKeyGlobals [GooseExts] [GoGlobalContext] : List GoString :=
   [go_etcd_io.etcd.server.v3.etcdserver.api.membership.ErrIDRemoved,
@@ -99,6 +99,7 @@ def grpcErrKeyGlobals [GooseExts] [GoGlobalContext] : List GoString :=
    go_etcd_io.etcd.server.v3.lease.ErrLeaseNotFound,
    go_etcd_io.etcd.server.v3.lease.ErrLeaseExists,
    go_etcd_io.etcd.server.v3.lease.ErrLeaseTTLTooLarge,
+   go_etcd_io.etcd.server.v3.lease.ErrNotPrimary,
    go_etcd_io.etcd.server.v3.auth.ErrRootUserNotExist,
    go_etcd_io.etcd.server.v3.auth.ErrRootRoleNotExist,
    go_etcd_io.etcd.server.v3.auth.ErrUserAlreadyExist,

@@ -1,7 +1,7 @@
 /-
 **Building `togRPCError`'s error map** (grpcerrmap, 2026-11-26). Lean-first.
 
-`toGRPCErrorMap = map[error]error{...}` (`util.go:35-93`): fifty-three keys, the server's error
+`toGRPCErrorMap = map[error]error{...}` (`util.go:35-94`): fifty-four keys, the server's error
 variables (membership's, `etcdserver/errors`', mvcc's, `version`'s, lease's, auth's and `context`'s),
 each mapped to one of `rpctypes`' errors. The package initializer (translated since grpcerrmap; until
 then the trust-boundary axiom `toGRPCErrorMap_init`, whose post was unsatisfiable: it owned the map at
