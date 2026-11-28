@@ -542,6 +542,296 @@ theorem armed_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG)
     refine ⟨⟨I, hI, hv, by rw [hA2]; exact h1, by rw [hA2]; exact h2, by rw [hD2']; exact h3⟩, ?_⟩
     rw [hl2, hl1]; exact hs
 
+/-- The restart's snapshot file holds the dead state's latest (with its servers), from the view's. -/
+theorem rst_snap_fact (v : Option GoString) (lat lat' : SnapLatest) (svs svs' : List github_com.hashicorp.raft.Server) :
+    latSrvs (GF := GF) lat' svs' ∗ latEquiv lat lat' svs ⊢ ⌜snapHolds v lat' svs' → snapHolds v lat svs⌝ := by
+  iintro ⟨#Hl, #He⟩
+  ihave %hq := latEquiv_pure lat lat' svs $$ He
+  rcases lat' with _ | ⟨m', b'⟩
+  · ipureintro
+    intro h
+    obtain ⟨S, hS, hv, hm⟩ := h
+    rcases hq with ⟨h1, -⟩ | ⟨m, b, m', -, h2, -⟩
+    · subst h1
+      exact ⟨S, hS, hv, by rcases hl : S.latest with _ | _ <;> rw [hl] at hm <;> exact hm⟩
+    · cases h2
+  · rcases lat with _ | ⟨m, b⟩
+    · unfold latEquiv; iexfalso; iexact He
+    · unfold latEquiv latSrvs
+      icases He with ⟨-, #Hs⟩
+      ihave %he := ownSlice_agree _ _ _ _ _ $$ Hl Hs
+      subst he
+      ipureintro
+      exact snapHolds_equiv v _ _ svs' hq
+
+/-! ## The crash wand -/
+
+theorem rgCr_tok (rg : RG) : rgCr (GF := GF) rg ∗ token rg.γk ⊢ False := by
+  unfold rgCr
+  iintro ⟨⟨-, H1⟩, H2⟩
+  iapply token_exclusive $$ H1 H2
+
+/-- **The crash of a generation** (see the file header and `BootDefs.lean`): the wand's later credit opens `rgInv`;
+the marker's crash lemma, and the files whose `durSt` the phase keeps outside its crash disjunct, inside it; the
+phase's crashed side closes it (the generation's token); the stores' crashes outside it (their banked credits);
+the next generation's durable phase from the phase's, and its file system (`rgen_assemble`). -/
+theorem rg_crash [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) (L' : GooseLocalGS GF) (V' : Fs.Hist) :
+    rgKeep K j rg ∗ srvShareP K j ∗ £ 1 ∗ crashed (hC := hG.goose_localGS.goose_crashGS) ∗
+      Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) [] false V' ∗ Fs.osInv (L := nextL L') ⊢
+      |={⊤}=> rsrvGen (hG := ⟨hG.goose_globalGS, nextL L'⟩) K j := by
+  have mD : (↑DurFs.durN : CoPset) ⊆ ⊤ \ ↑rgN := ndot_sub_top_diff "durable" "hraftrgen" (by decide)
+  have mO : (↑Fs.osShN : CoPset) ⊆ ⊤ \ ↑rgN := ndot_sub_top_diff "osfsShared" "hraftrgen" (by decide)
+  iintro ⟨Hk, #Hsp, Hlc, #Hcr, Hrest, #Hos'⟩
+  unfold rgKeep
+  icases Hk with ⟨#Hinv, Htk, #Hdir, Hdcr, #Hdis, Hdcs, #Hdin, Hdcn, #Hsh, %hRr⟩
+  obtain ⟨hR, hr⟩ := hRr
+  imod Fs.crashRest_treeWf (fun _ _ => True) hG.goose_localGS (nextL L') [] false V' rg.R ⊤
+    (fun _ _ => CoPset.mem_full) $$ Hsh Hrest with ⟨%hwf, Hrest⟩
+  unfold rgInv
+  imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hb, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hb with Hb
+  icases Hb with ⟨%sn, %ph, Hdsn, Hph, Hres⟩
+  -- the marker, inside `rgInv`
+  imod DurFs.durInv_crash (fun _ _ => True) hG.goose_localGS (nextL L') rg.dn0 (fN0 rg.J) rg.R [] false V' sn
+    (⊤ \ ↑rgN) mD mO (fun i hi => by cases hi) $$ Hdin Hcr Hdcn Hdsn Hsh Hrest
+    with ⟨%vn, %Dn, %hn, Hdsn, Hfn, Htn, Hrest⟩
+  obtain ⟨hvn, hDn⟩ := hn
+  have ht0 : takenAt rg.J nN0 (Dn ++ []) V' := takenAt_add (fN0 rg.J) rg.J [] [] Dn V' rfl (takenAt_nil _ _) hDn
+  cases ph with
+  | pre =>
+    iunfold phRes at Hres
+    icases Hres with ⟨%sr, %ss, Hdsr, Hdss, %hal, Hres⟩
+    icases Hres with (Hlive | Hcr')
+    rotate_left
+    · iexfalso; iapply rgCr_tok rg; iframe Hcr' Htk
+    imod DurFs.durInv_crash (fun _ _ => True) hG.goose_localGS (nextL L') rg.dr (fRaft rg.J) rg.R (Dn ++ []) false V' sr
+      (⊤ \ ↑rgN) mD mO (hD_of (fRaft rg.J) rg.J nN0 _ V' rfl hwf ht0 (by simp only [fRaft, fSnap, DurFs.DFile.tb]; decide) (by simp only [fRaft, fSnap, DurFs.DFile.tb]; decide))
+      $$ Hdir Hcr Hdcr Hdsr Hsh Hrest with ⟨%vr, %D1, %h1, Hdsr, Hfr, Htr, Hrest⟩
+    have ht1 : takenAt rg.J nRaftN0 (D1 ++ (Dn ++ [])) V' :=
+      takenAt_add (fRaft rg.J) rg.J nN0 _ D1 V' rfl ht0 h1.2
+    imod DurFs.durInv_crash (fun _ _ => True) hG.goose_localGS (nextL L') rg.ds (fSnap rg.J) rg.R _ false V' ss
+      (⊤ \ ↑rgN) mD mO (hD_of (fSnap rg.J) rg.J nRaftN0 _ V' rfl hwf ht1 (by simp only [fRaft, fSnap, DurFs.DFile.tb]; decide) (by simp only [fRaft, fSnap, DurFs.DFile.tb]; decide))
+      $$ Hdis Hcr Hdcs Hdss Hsh Hrest with ⟨%vs, %D2, %h2, Hdss, Hfs, Hts, Hrest⟩
+    imod Hclose $$ [Hdsn Hph Hdsr Hdss Htk] with -
+    · inext; iexists sn, RPh.pre; iframe Hdsn Hph; iunfold phRes; iexists sr, ss; iframe Hdsr Hdss
+      isplitl []; · ipureintro; exact hal
+      iright; iunfold rgCr; iframe Hcr Htk
+    iapply rgen_assemble K j rg.R rg.J L' V' _ vr vs vn hR hr
+    iframe Hsp Hsh Hrest Hos'
+    isplitl [Hfr Htr Hfs Hts Hfn Htn]
+    · unfold nextFiles; iframe Hfr Htr Hfs Hts Hfn Htn
+    rw [cur_of_alt_none hal.1 h1.1, cur_of_alt_none hal.2 h2.1]
+    unfold rsrvDur
+    icases Hlive with (⟨%hu, HU⟩ | ⟨%n, %hm, HM⟩)
+    · ileft; iframe HU; ipureintro; exact n0_unmarked hu hvn
+    · iright; iexists n; iframe HM; ipureintro; exact n0_marked hm hvn
+  | unm =>
+    iunfold phRes at Hres
+    icases Hres with ⟨%sr, %ss, Hdsr, Hdss, %hal, Hres⟩
+    icases Hres with (⟨%hu, HU⟩ | Hcr')
+    rotate_left
+    · iexfalso; iapply rgCr_tok rg; iframe Hcr' Htk
+    imod DurFs.durInv_crash (fun _ _ => True) hG.goose_localGS (nextL L') rg.dr (fRaft rg.J) rg.R (Dn ++ []) false V' sr
+      (⊤ \ ↑rgN) mD mO (hD_of (fRaft rg.J) rg.J nN0 _ V' rfl hwf ht0 (by simp only [fRaft, fSnap, DurFs.DFile.tb]; decide) (by simp only [fRaft, fSnap, DurFs.DFile.tb]; decide))
+      $$ Hdir Hcr Hdcr Hdsr Hsh Hrest with ⟨%vr, %D1, %h1, Hdsr, Hfr, Htr, Hrest⟩
+    have ht1 : takenAt rg.J nRaftN0 (D1 ++ (Dn ++ [])) V' :=
+      takenAt_add (fRaft rg.J) rg.J nN0 _ D1 V' rfl ht0 h1.2
+    imod DurFs.durInv_crash (fun _ _ => True) hG.goose_localGS (nextL L') rg.ds (fSnap rg.J) rg.R _ false V' ss
+      (⊤ \ ↑rgN) mD mO (hD_of (fSnap rg.J) rg.J nRaftN0 _ V' rfl hwf ht1 (by simp only [fRaft, fSnap, DurFs.DFile.tb]; decide) (by simp only [fRaft, fSnap, DurFs.DFile.tb]; decide))
+      $$ Hdis Hcr Hdcs Hdss Hsh Hrest with ⟨%vs, %D2, %h2, Hdss, Hfs, Hts, Hrest⟩
+    imod Hclose $$ [Hdsn Hph Hdsr Hdss Htk] with -
+    · inext; iexists sn, RPh.unm; iframe Hdsn Hph; iunfold phRes; iexists sr, ss; iframe Hdsr Hdss
+      isplitl []; · ipureintro; exact hal
+      iright; iunfold rgCr; iframe Hcr Htk
+    iapply rgen_assemble K j rg.R rg.J L' V' _ vr vs vn hR hr
+    iframe Hsp Hsh Hrest Hos'
+    isplitl [Hfr Htr Hfs Hts Hfn Htn]
+    · unfold nextFiles; iframe Hfr Htr Hfs Hts Hfn Htn
+    unfold rsrvDur
+    ileft; iframe HU; ipureintro; exact n0_unmarked hu hvn
+  | fresh n g gs =>
+    iunfold phRes at Hres
+    icases Hres with (⟨%hf, #Hch, Hpkg, Hdk, Hsn, Hl2⟩ | Hcr')
+    rotate_left
+    · iexfalso; iapply rgCr_tok rg; iframe Hcr' Htk
+    imod Hclose $$ [Hdsn Hph Htk] with -
+    · inext; iexists sn, RPh.fresh n g gs; iframe Hdsn Hph; iunfold phRes; iright; iunfold rgCr; iframe Hcr Htk
+    icases (lc_split (n := 1) (m := 1)).1 $$ Hl2 with ⟨Hl1, Hl1'⟩
+    imod rg_disk_nv K j n rg g L' V' _ nN0 hwf ht0 (by decide) (by decide) $$ [Hdk Hl1 Hdcr Hrest]
+      with ⟨%vr, %D1, %h1, Hfr, Htr, Hrest⟩
+    · iframe Hdk Hcr Hl1 Hdir Hdcr Hsh Hrest
+    imod rg_snaps_nv K j n rg gs L' V' _ nRaftN0 hwf h1 (by decide) (by decide) $$ [Hsn Hl1' Hdcs Hrest]
+      with ⟨%vs, %D2, %h2, Hfs, Hts, Hrest⟩
+    · iframe Hsn Hcr Hl1' Hdis Hdcs Hsh Hrest
+    iapply rgen_assemble K j rg.R rg.J L' V' _ vr vs vn hR hr
+    iframe Hsp Hsh Hrest Hos'
+    isplitl [Hfr Htr Hfs Hts Hfn Htn]
+    · unfold nextFiles; iframe Hfr Htr Hfs Hts Hfn Htn
+    unfold rsrvDur rsrvU
+    ileft
+    isplitl []; · ipureintro; exact n0_unmarked hf.1 hvn
+    iright; iexists n; iframe Hch Hpkg; ipureintro; exact hf.2
+  | mark n g gs =>
+    iunfold phRes at Hres
+    icases Hres with (⟨%hf, #Hch, Hpkg, Hdk, Hsn, Hl2, ⟨%sst, %hsst, HA, HS⟩, HSS, Hb, HF, HFs⟩ | Hcr')
+    rotate_left
+    · iexfalso; iapply rgCr_tok rg; iframe Hcr' Htk
+    imod Hclose $$ [Hdsn Hph Htk] with -
+    · inext; iexists sn, RPh.mark n g gs; iframe Hdsn Hph; iunfold phRes; iright; iunfold rgCr; iframe Hcr Htk
+    icases (lc_split (n := 1) (m := 1)).1 $$ Hl2 with ⟨Hl1, Hl1'⟩
+    imod rg_disk_b1 K j n rg g L' V' _ nN0 hwf ht0 (by decide) (by decide) _ sst $$ [Hdk Hl1 Hdcr HA HS Hrest Hb HF]
+      with ⟨⟨%vr, %D1, %h1, Hfr, Htr, Hrest, %hi⟩, Hb, -⟩
+    · iframe Hdk Hcr Hl1 Hdir Hdcr Hsh HA HS Hrest Hb HF
+    imod rg_snaps_b1 K j n rg gs L' V' _ nRaftN0 hwf h1 (by decide) (by decide) none
+      $$ [Hsn Hl1' Hdcs HSS Hrest Hb HFs] with ⟨⟨%vs, %D2, %h2, Hfs, Hts, Hrest, %svs, %hs, -⟩, -, -⟩
+    · iframe Hsn Hcr Hl1' Hdis Hdcs Hsh HSS Hrest Hb HFs
+    iapply rgen_assemble K j rg.R rg.J L' V' _ vr vs vn hR hr
+    iframe Hsp Hsh Hrest Hos'
+    isplitl [Hfr Htr Hfs Hts Hfn Htn]
+    · unfold nextFiles; iframe Hfr Htr Hfs Hts Hfn Htn
+    unfold rsrvDur
+    rcases n0_marking hf.1 hvn with hm | hu
+    · iright; iexists n
+      isplitl []; · ipureintro; exact hm
+      unfold rsrvM srvPkg
+      icases Hpkg with ⟨#HI, Hbun, #Hfr', #Hls⟩
+      ihave ⟨#Hsv, Hdc⟩ := bundle_deadCore (K.γs n) (sidJ j) (rcW K n rg.dn) sst hsst $$ Hbun
+      iframe Hch
+      isplitl []; · ipureintro; exact hf.2
+      isplitl []; · unfold srvPkgP; iframe HI Hsv Hfr' Hls
+      iexists (rcW K n rg.dn), (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst), svs
+      isplitl [Hdc]
+      · iapply deadCore_toH; iframe Hdc; unfold latSrvs freshDur; itrivial
+      ipureintro; exact ⟨rfl, rstOk_raft vr _ sst _ hi rfl rfl rfl, hs⟩
+    · ileft
+      isplitl []; · ipureintro; exact hu
+      unfold rsrvU; iright; iexists n; iframe Hch Hpkg; ipureintro; exact hf.2
+  | marked n g gs =>
+    iunfold phRes at Hres
+    icases Hres with (⟨%hf, #Hch, Hpkg, Hdk, Hsn, Hl2, ⟨%sst, %hsst, HA, HS⟩, HSS, Hb, HF, HFs⟩ | Hcr')
+    rotate_left
+    · iexfalso; iapply rgCr_tok rg; iframe Hcr' Htk
+    imod Hclose $$ [Hdsn Hph Htk] with -
+    · inext; iexists sn, RPh.marked n g gs; iframe Hdsn Hph; iunfold phRes; iright; iunfold rgCr; iframe Hcr Htk
+    icases (lc_split (n := 1) (m := 1)).1 $$ Hl2 with ⟨Hl1, Hl1'⟩
+    imod rg_disk_b1 K j n rg g L' V' _ nN0 hwf ht0 (by decide) (by decide) _ sst $$ [Hdk Hl1 Hdcr HA HS Hrest Hb HF]
+      with ⟨⟨%vr, %D1, %h1, Hfr, Htr, Hrest, %hi⟩, Hb, -⟩
+    · iframe Hdk Hcr Hl1 Hdir Hdcr Hsh HA HS Hrest Hb HF
+    imod rg_snaps_b1 K j n rg gs L' V' _ nRaftN0 hwf h1 (by decide) (by decide) none
+      $$ [Hsn Hl1' Hdcs HSS Hrest Hb HFs] with ⟨⟨%vs, %D2, %h2, Hfs, Hts, Hrest, %svs, %hs, -⟩, -, -⟩
+    · iframe Hsn Hcr Hl1' Hdis Hdcs Hsh HSS Hrest Hb HFs
+    iapply rgen_assemble K j rg.R rg.J L' V' _ vr vs vn hR hr
+    iframe Hsp Hsh Hrest Hos'
+    isplitl [Hfr Htr Hfs Hts Hfn Htn]
+    · unfold nextFiles; iframe Hfr Htr Hfs Hts Hfn Htn
+    unfold rsrvDur
+    iright; iexists n
+    isplitl []; · ipureintro; exact n0_marked hf.1 hvn
+    unfold rsrvM srvPkg
+    icases Hpkg with ⟨#HI, Hbun, #Hfr', #Hls⟩
+    ihave ⟨#Hsv, Hdc⟩ := bundle_deadCore (K.γs n) (sidJ j) (rcW K n rg.dn) sst hsst $$ Hbun
+    iframe Hch
+    isplitl []; · ipureintro; exact hf.2
+    isplitl []; · unfold srvPkgP; iframe HI Hsv Hfr' Hls
+    iexists (rcW K n rg.dn), (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst), svs
+    isplitl [Hdc]
+    · iapply deadCore_toH; iframe Hdc; unfold latSrvs freshDur; itrivial
+    ipureintro; exact ⟨rfl, rstOk_raft vr _ sst _ hi rfl rfl rfl, hs⟩
+  | rstd n g v =>
+    iunfold phRes at Hres
+    icases Hres with ⟨Hdss, Hres⟩
+    icases Hres with (⟨%hm, Hdk, Hl1, %hN, #Hch, #HpP, ⟨%rc, %X, %svs, %A, %S, Hdh, HA, HS, %hfx⟩, Hb, HF, HFs⟩ |
+      Hcr')
+    rotate_left
+    · iexfalso; iapply rgCr_tok rg; iframe Hcr' Htk
+    imod DurFs.durInv_crash (fun _ _ => True) hG.goose_localGS (nextL L') rg.ds (fSnap rg.J) rg.R (Dn ++ []) false V'
+      ⟨v, none⟩ (⊤ \ ↑rgN) mD mO (hD_of (fSnap rg.J) rg.J nN0 _ V' rfl hwf ht0 (by simp only [fRaft, fSnap, DurFs.DFile.tb]; decide) (by simp only [fRaft, fSnap, DurFs.DFile.tb]; decide))
+      $$ Hdis Hcr Hdcs Hdss Hsh Hrest with ⟨%vs, %D2, %h2, Hdss, Hfs, Hts, Hrest⟩
+    have ht1 : takenAt rg.J nSnapN0 (D2 ++ (Dn ++ [])) V' :=
+      takenAt_add (fSnap rg.J) rg.J nN0 _ D2 V' rfl ht0 h2.2
+    imod Hclose $$ [Hdsn Hph Hdss Htk] with -
+    · inext; iexists sn, RPh.rstd n g v; iframe Hdsn Hph; iunfold phRes; isplitl [Hdss]; · iexact Hdss
+      iright; iunfold rgCr
+      iframe Hcr Htk
+    imod rg_disk_b1 K j n rg g L' V' _ nSnapN0 hwf ht1 (by decide) (by decide) A S $$ [Hdk Hl1 Hdcr HA HS Hrest Hb HF]
+      with ⟨⟨%vr, %D1, %h1, Hfr, Htr, Hrest, %hi⟩, -, -⟩
+    · iframe Hdk Hcr Hl1 Hdir Hdcr Hsh HA HS Hrest Hb HF
+    iapply rgen_assemble K j rg.R rg.J L' V' _ vr vs vn hR hr
+    iframe Hsp Hsh Hrest Hos'
+    isplitl [Hfr Htr Hfs Hts Hfn Htn]
+    · unfold nextFiles; iframe Hfr Htr Hfs Hts Hfn Htn
+    obtain ⟨hsh, hsnap, hAm, hAci, -, hS, -⟩ := hfx
+    have hvs : vs = v := cur_of_alt_none (s := ⟨v, none⟩) rfl h2.1
+    unfold rsrvDur
+    iright; iexists n
+    isplitl []; · ipureintro; exact n0_marked hm hvn
+    unfold rsrvM
+    iframe Hch HpP
+    isplitl []; · ipureintro; exact hN
+    iexists rc, X, svs
+    iframe Hdh
+    ipureintro; exact ⟨hsnap, rstOk_raft vr A S X hi hAm hAci hS, by rw [hvs]; exact hsh⟩
+  | rst n g gs =>
+    iunfold phRes at Hres
+    icases Hres with (⟨%hm, Hdk, Hsn, Hl2, %hN, #Hch, #HpP,
+      ⟨%rc, %X, %svs, %A, %S, %lat', Hdh, HA, HS, HSS, #He, %hfx⟩, Hb, HF, HFs⟩ | Hcr')
+    rotate_left
+    · iexfalso; iapply rgCr_tok rg; iframe Hcr' Htk
+    imod Hclose $$ [Hdsn Hph Htk] with -
+    · inext; iexists sn, RPh.rst n g gs; iframe Hdsn Hph; iunfold phRes; iright; iunfold rgCr; iframe Hcr Htk
+    icases (lc_split (n := 1) (m := 1)).1 $$ Hl2 with ⟨Hl1, Hl1'⟩
+    imod rg_disk_b1 K j n rg g L' V' _ nN0 hwf ht0 (by decide) (by decide) A S $$ [Hdk Hl1 Hdcr HA HS Hrest Hb HF]
+      with ⟨⟨%vr, %D1, %h1, Hfr, Htr, Hrest, %hi⟩, Hb, -⟩
+    · iframe Hdk Hcr Hl1 Hdir Hdcr Hsh HA HS Hrest Hb HF
+    imod rg_snaps_b1 K j n rg gs L' V' _ nRaftN0 hwf h1 (by decide) (by decide) lat'
+      $$ [Hsn Hl1' Hdcs HSS Hrest Hb HFs] with ⟨⟨%vs, %D2, %h2, Hfs, Hts, Hrest, %svs', %hs, #Hl⟩, -, -⟩
+    · iframe Hsn Hcr Hl1' Hdis Hdcs Hsh HSS Hrest Hb HFs
+    ihave %hsf := rst_snap_fact vs X.lat lat' svs svs' $$ [Hl He]
+    · iframe Hl He
+    iapply rgen_assemble K j rg.R rg.J L' V' _ vr vs vn hR hr
+    iframe Hsp Hsh Hrest Hos'
+    isplitl [Hfr Htr Hfs Hts Hfn Htn]
+    · unfold nextFiles; iframe Hfr Htr Hfs Hts Hfn Htn
+    obtain ⟨hsnap, hAm, hAci, -, hS, -⟩ := hfx
+    unfold rsrvDur
+    iright; iexists n
+    isplitl []; · ipureintro; exact n0_marked hm hvn
+    unfold rsrvM
+    iframe Hch HpP
+    isplitl []; · ipureintro; exact hN
+    iexists rc, X, svs
+    iframe Hdh
+    ipureintro; exact ⟨hsnap, rstOk_raft vr A S X hi hAm hAci hS, hsf hs⟩
+  | armed n g gs alb =>
+    iunfold phRes at Hres
+    icases Hres with (⟨%hf, Hdk, Hsn, Hl3, #Hch, #HpP, #Hdi, Hct, #Ha, HF, HFs⟩ | Hcr')
+    rotate_left
+    · iexfalso; iapply rgCr_tok rg; iframe Hcr' Htk
+    imod Hclose $$ [Hdsn Hph Htk] with -
+    · inext; iexists sn, RPh.armed n g gs alb; iframe Hdsn Hph; iunfold phRes; iright; iunfold rgCr
+      iframe Hcr Htk
+    iunfold srvPkgP at HpP
+    icases HpP with ⟨#HI, #Hsv, #Hfr', #Hls⟩
+    imod armed_out K j n rg g gs alb L' V' _ hwf ht0 $$ [Hct Hl3 Hdk Hsn Hdcr Hdcs Hrest HF HFs]
+      with ⟨%vr, %vs, %D, Hout, %X, %svs, Hdh, %hrs⟩
+    · iframe HI Hdi Hct Hcr Hl3 Hdk Hsn Hdir Hdcr Hdis Hdcs Hsh Hrest Ha HF HFs
+    unfold storesOut
+    icases Hout with ⟨Hfr, Htr, Hfs, Hts, Hrest⟩
+    iapply rgen_assemble K j rg.R rg.J L' V' _ vr vs vn hR hr
+    iframe Hsp Hsh Hrest Hos'
+    isplitl [Hfr Htr Hfs Hts Hfn Htn]
+    · unfold nextFiles; iframe Hfr Htr Hfs Hts Hfn Htn
+    unfold rsrvDur
+    iright; iexists n
+    isplitl []; · ipureintro; exact n0_marked hf.1 hvn
+    unfold rsrvM
+    iframe Hch
+    isplitl []; · ipureintro; exact hf.2
+    isplitl []; · unfold srvPkgP; iframe HI Hsv Hfr' Hls
+    iexists (rcOf K n g gs alb rg.dn), X, svs
+    iframe Hdh
+    ipureintro; exact ⟨rfl, hrs⟩
+
 end crash'
 
 end github_com.hashicorp.raft.examples.hraftnet.rserver
