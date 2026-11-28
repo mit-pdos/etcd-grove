@@ -1,0 +1,28 @@
+{
+ "pr": 22095,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-22095",
+ "fork_branch": "pr-22095-nocrash-goose-lean",
+ "start_utc": "2026-11-28T02:16:35Z",
+ "end_utc": "2026-11-28T03:09:43Z",
+ "vm_builds": 7,
+ "vm_build_seconds": 2738,
+ "lean_files_changed": 11,
+ "lean_lines_added": 64,
+ "lean_lines_removed": 31,
+ "go_conflicts": 1,
+ "theorem_axioms_unchanged": true,
+ "new_axioms": [],
+ "axioms_rereviewed": [
+  "etcd_dist.NewServer_dist.wp_proof: still true (the PR changes NewServer only where the compactor is built, which is local; the precondition's v3compactor.bootCfg excludes the auto-periodic mode; the in-process proof it rests on is re-proved)"
+ ],
+ "functions_reproved": [
+  "v3compactor.New",
+  "etcdserver.NewServer (NewServer.wp_proofGAtA)",
+  "v3compactor package initializer (wp_initialize'_res, generated)"
+ ],
+ "spec_changes": [
+  "v3compactor.New.spec: takes the new sg : GoInterface and maxBytes : w64 (any values) and the premise mode != \"auto-periodic\" (scope restriction: the new mode is not covered; NewServer meets it through v3compactor.bootCfg)"
+ ],
+ "summary": "etcd#22095 adds an auto-periodic compaction mode: v3compactor.New takes 2 more args and a new case, NewServer computes quotaBytes and passes srv.be, and v3compactor has 5 new translated package variables. Re-proved New (the spec takes sg/maxBytes and excludes the new mode), NewServer (a wp_join over the quota if; s.be threaded through the compactor join), and the generated v3compactor initializer (a gen-init SPECIAL entry with w64 globals). Full lake build green, the etcd-dist TCB check matches (142 axioms, 0 sorries), the statement files are unchanged. 1 fork conflict, in help.go (help text only). Lean lines exclude Code/ and GeneratedProof/ (+922/-120 generated translation); of the +64/-31, +30/-20 are gen-init output."
+}
