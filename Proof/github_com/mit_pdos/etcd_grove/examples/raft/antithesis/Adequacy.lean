@@ -9,8 +9,8 @@ of `n` steps with `n < antStepBound`, along which fewer than `antThreadBound` th
 has one, is `#()`. Over `init_adequate_below` (`examples/lib/etcdstart/Adequacy.lean`) as the trace
 check's (`RaftTla/.../tracecheck/Adequacy.lean`): the trivial extension, the receipt bound `n + 1`
 (so `antRunFits`, `receiptBound + 3 ≤ 2 ^ 61`, from `n + 4 ≤ 2 ^ 61`), the thread bound
-`antThreadBound` (`ThreadBoundLe (2 ^ 31)`), the package's initialization (`Init.lean`, `PkgTable.lean`,
-generated), and the main thread's token (`threadTok`, which `Main.spec` takes).
+`antThreadBound` (`ThreadBoundLe (2 ^ 31 - 9)`), the package's initialization (`Init.lean`, `PkgTable.lean`,
+generated), and the main thread's token (`threadTok`, which `Main.specB2` takes).
 -/
 module
 
@@ -53,12 +53,12 @@ section adequacy
 variable [go_gctx : GoGlobalContext]
 
 /-- `Main`'s spec at `antGF`, for every `HeapGS`, every semantics and every package assumptions
-(with, inside `Main.spec`, the thread bound and `antRunFits`): the hypothesis of
+(with, inside `Main.specB2`, the thread bound and `antRunFits`): the hypothesis of
 `antithesis_adequate_of`. -/
 abbrev antMainSpec : Prop :=
   ∀ [hG : HeapGS HasLC.hasLC antGF] [go.Semantics]
     [github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions],
-    AntHarness.Main.spec (GF := antGF) (hG := hG)
+    AntHarness.Main.specB2 (GF := antGF) (hG := hG)
 
 /-- **The harness never fails**, from `Main`'s spec (see the file header). -/
 theorem antithesis_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
@@ -79,7 +79,7 @@ theorem antithesis_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial⟩
     ⟨trivial, trivial⟩ Hlctx Hinit Hthreads antThreadBound n κs t2 σ2 Hsteps fun hG HN HT => ?_
   letI : HeapGS .hasLC antGF := heapWith hG lctx
-  haveI : ThreadBoundLe antGF (2 ^ 31) := ⟨Nat.le_of_eq HT⟩
+  haveI : ThreadBoundLe antGF (2 ^ 31 - 9) := ⟨Nat.le_of_eq HT⟩
   have Hfits : AntHarness.antRunFits antGF := by
     unfold AntHarness.antRunFits; unfold antStepBound at Hn; rw [HN]; omega
   unfold progOk0

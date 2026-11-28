@@ -51,7 +51,11 @@ antithesis_Cluster__spawn: =_root_.Perennial.sync.WaitGroup.wp_Add =_root_.Peren
 antithesis_Cluster__transferer: antithesis_below antithesis_Cluster__running antithesis_Cluster__pick antithesis_Cluster__deliver
 antithesis_DefaultConfig:
 antithesis_DrawMode: antithesis_below antithesis_coin antithesis_may
-antithesis_Main: antithesis_DefaultConfig antithesis_MainScope antithesis_DrawMode antithesis_RunCluster antithesis_Cluster__CheckConfig antithesis_Cluster__Events check_Run
+# (parity B2) Main at B2's scope (driver.go's constants: restarts and parallel writes on): its B2 spec
+# over RunCluster's B2 spec, pending until RunCluster.wp_proofB2 (a hypothesis of `wp_MainB2`); B1's
+# Main.spec went with B1's constants
+antithesis_Main+B2: antithesis_DefaultConfig antithesis_MainScope antithesis_DrawMode antithesis_RunCluster+B2 antithesis_Cluster__CheckConfig antithesis_Cluster__Events check_Run
+antithesis_RunCluster+B2: ?
 antithesis_MainScope:
 antithesis_Name: =_root_.Perennial.strconv.wp_FormatUint
 antithesis_Recorder__Events: =_root_.Perennial.sync.Mutex.wp_Lock =_root_.Perennial.sync.Mutex.wp_Unlock

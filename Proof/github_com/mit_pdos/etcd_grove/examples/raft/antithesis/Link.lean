@@ -98,6 +98,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1ReadStates
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1SendWp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1AdvWp
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RunCluster
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Link
 public import Proof.go_etcd_io.raft.v3.Link
 
@@ -442,15 +443,28 @@ theorem AntHarness.wp_RunCluster [StorageModel GF] :
     AntHarness.RunCluster.spec (GF := GF) (hG := hG) :=
   AntHarness.RunCluster.wp_proof AntHarness.wp_Name (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_run) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_spawn) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_proposer) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_campaigner) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_reader) (fun [AntHarness.AntStor GF] => letI : StorageModel GF := AntHarness.antStorageModelNC; AntHarness.Cluster.wp_transferer) _root_.Perennial.time.wp_Sleep _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Wait AntHarness.drainB1_of_inScope
 
-theorem AntHarness.wp_Main [StorageModel GF] :
-    AntHarness.Main.spec (GF := GF) (hG := hG) :=
-  AntHarness.Main.wp_proof AntHarness.wp_DefaultConfig AntHarness.wp_MainScope AntHarness.wp_DrawMode AntHarness.wp_RunCluster AntHarness.Cluster.wp_CheckConfig AntHarness.Cluster.wp_Events AntCheck.wp_Run
-
 theorem AntHarness.quietLogger.wp_Infof [StorageModel GF] :
     AntHarness.quietLogger.Infof.spec (GF := GF) (hG := hG) :=
   AntHarness.quietLogger.Infof.wp_proof
 
 end links_hasLC
+
+/-! The results that reach a function specified but not proved yet (a later unit's):
+its spec is a hypothesis (`h_<fn>`) of each of them. -/
+section links_pending
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
+variable (h_antithesis_RunCluster_B2 : AntHarness.RunCluster.specB2 (GF := GF) (hG := hG))
+include h_antithesis_RunCluster_B2
+
+theorem AntHarness.wp_MainB2 [StorageModel GF] :
+    AntHarness.Main.specB2 (GF := GF) (hG := hG) :=
+  AntHarness.Main.wp_proofB2 AntHarness.wp_DefaultConfig AntHarness.wp_MainScope AntHarness.wp_DrawMode h_antithesis_RunCluster_B2 AntHarness.Cluster.wp_CheckConfig AntHarness.Cluster.wp_Events AntCheck.wp_Run
+
+end links_pending
 
 end EtcdGrove
 end Perennial

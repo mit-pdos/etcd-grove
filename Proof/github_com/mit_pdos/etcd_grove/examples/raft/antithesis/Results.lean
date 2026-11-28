@@ -4,8 +4,9 @@ The Antithesis harness's results (`examples/raft/antithesis`, #33 S4 and parity 
 `etc/gen-link.py --antithesis`), with `#print axioms` of each: every harness function, over the
 checker's results (`check/Link.lean`), raft's and Perennial's; every driver function proved.
 
-The top-level result is `TopLevelRobustness.lean`'s `raft_antithesis_robust_msgs` (from
-`Adequacy.lean`'s `antithesis_adequate_of` and `wp_Main`).
+The top-level result is `TopLevelRobustness.lean`'s `raft_antithesis_robust_durable` (B2), pending:
+`LinkB2Dry.lean`'s `raft_antithesis_robust_durable_of` derives it from `RunCluster.specB2` (from
+`Adequacy.lean`'s `antithesis_adequate_of` and `wp_MainB2`, whose hypothesis that is).
 -/
 module
 
@@ -94,7 +95,7 @@ namespace EtcdGrove
 #print axioms AntHarness.node.wp_tick
 #print axioms AntHarness.Cluster.wp_run
 #print axioms AntHarness.wp_RunCluster
-#print axioms AntHarness.wp_Main
+#print axioms AntHarness.wp_MainB2
 
 end EtcdGrove
 end Perennial

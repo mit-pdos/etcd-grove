@@ -1,8 +1,9 @@
 /-
-Lean-first (no Rocq counterpart). #33 parity B1: the proof of
-`Spec/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/Main.lean`, over its callees' specs.
+Lean-first (no Rocq counterpart). #33 parity B2: the proof of
+`Spec/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/Main.lean`'s `Main.specB2`, over its
+callees' specs (`RunCluster`'s B2 spec, `RunCluster.specB2`, a hypothesis until it is proved).
 
-`MainScope()` is `mainScope = b1Scope`; `DrawMode` draws a mode within it (`InScope`), and
+`MainScope()` is `b2Scope`; `DrawMode` draws a mode within it (`InScope`), and
 `RunCluster(DefaultConfig(), mode)` returns the run over (`runOver`). `c.CheckConfig()` builds the
 binding's constants of the mode (`Nodes`, `Voters`, `Boot`), which are `R.cfg` for the run's `R`
 (`ModeRun`; the mode the one `c.Events()` names, the same read-only field); `c.Events()` gives the
@@ -12,7 +13,7 @@ verdict is `Accepts`' one, of kind `Accepted`, so no panic.
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Main
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RunCluster
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DefaultConfig
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrawMode
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.MainScope
@@ -65,16 +66,17 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-theorem Main.wp_proof
+theorem Main.wp_proofB2
     (wp_DefaultConfig : DefaultConfig.spec (GF := GF) (hG := hG))
     (wp_MainScope : MainScope.spec (GF := GF) (hG := hG))
     (wp_DrawMode : DrawMode.spec (GF := GF) (hG := hG))
-    (wp_RunCluster : RunCluster.spec (GF := GF) (hG := hG))
+    (wp_RunCluster : RunCluster.specB2 (GF := GF) (hG := hG))
     (wp_CheckConfig : Cluster.CheckConfig.spec (GF := GF) (hG := hG))
     (wp_Events : Cluster.Events.spec (GF := GF) (hG := hG))
     (wp_Run : AntCheck.Run.spec (GF := GF) (hG := hG)) :
-    Main.spec (GF := GF) (hG := hG) := by
+    Main.specB2 (GF := GF) (hG := hG) := by
   intro _ Hrb
+  haveI : ThreadBoundLe GF (2 ^ 31) := ThreadBoundLe.weaken (2 ^ 31 - 9) (by omega)
   wp_start as Htok
   ihave #Hck : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check $$ []
@@ -82,7 +84,6 @@ theorem Main.wp_proof
   wp_apply wp_DefaultConfig
   wp_apply wp_MainScope
   wp_apply wp_DrawMode as %mode %Hsc
-  rw [show mainScope = b1Scope from rfl] at Hsc
   wp_apply (wp_RunCluster Hrb defaultCfg mode cfgOk_defaultCfg Hsc) $$ [$Htok] as %c ⟨Hrun, -⟩
   try wp_auto
   ihave Hrun' := Hrun
@@ -90,7 +91,7 @@ theorem Main.wp_proof
   icases Hrun' with ⟨%r, %γr, %evs, %m, %R, #Hr, #Hrec, Hdone, #Hm, %Hacc⟩
   wp_apply wp_CheckConfig c m $$ [$Hm] as %p #Hp
   · ipureintro; exact inScope_sizes Hacc.1
-  wp_apply wp_Events c b1Scope $$ [Hr Hrec Hdone Hm] as %sl ⟨%evs', %m', %R', #Hsl, #Hm', %Hacc'⟩
+  wp_apply wp_Events c b2Scope $$ [Hr Hrec Hdone Hm] as %sl ⟨%evs', %m', %R', #Hsl, #Hm', %Hacc'⟩
   · iunfold runOver
     iexists r, γr, evs, m, R
     iframe Hr Hrec Hdone Hm

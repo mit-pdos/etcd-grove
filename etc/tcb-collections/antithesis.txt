@@ -1,5 +1,5 @@
 # The Antithesis harness (examples/raft/antithesis, #33; notes/antithesis-parity-design.md): the top-level
-# robustness theorem `raft_antithesis_robust_msgs`
+# robustness theorem `raft_antithesis_robust_durable` (B2; pending: LinkB2Dry's `raft_antithesis_robust_durable_of`)
 # (Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/TopLevelRobustness.lean), the harness's linked results (Link.lean, Results.lean) and the checker's (check/Link.lean,
 # `etc/gen-link.py --antithesis`). The axioms are raft's protobuf boundary (also the harness's
 # `proto.Clone`, `proto.ClonePb`) and the raftpb codec registrations, all in etc/tcb-baseline.txt, and the
@@ -11,7 +11,7 @@
 #
 # `roots PATTERN`: regular expressions selecting roots (etc/tcb-report.py --help);
 # `axiom X`/`sorry X`: the baseline, written by --check --update.
-roots ^Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/(check/)?(Link|Results|TopLevelRobustness)\.lean$
+roots ^Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/(check/)?(Link|Results|TopLevelRobustness|LinkB2Dry)\.lean$
 axiom pbEntryC_reg
 axiom pbMessageC_reg
 axiom proto.CloneConfState.wp_proof

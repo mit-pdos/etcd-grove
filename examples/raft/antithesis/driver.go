@@ -33,8 +33,10 @@ type Scope struct {
 }
 
 // Main's scope: one constant per feature. Flipping these constants is the only change to the
-// program between the interim theorems; the plain theorem's scope has them all on. Here: batch B1's
-// (messages and N servers; forwarding, and every B2/B3 feature, off).
+// program between the interim theorems; the plain theorem's scope has them all on. Here: batch B2's
+// (B1's messages and N servers, and durability: restarts and parallel writes). Batch, Async and
+// Split are STAGED to B2.5 (notes/antithesis-b25-plan.md): our scope choice for B2, not a limit of
+// Antithesis's model or binding, which allow all three. Forwarding and B3's features stay off.
 const (
 	scopePreVote     = true
 	scopeCheckQuorum = true
@@ -45,10 +47,10 @@ const (
 	scopeNonVoters   = true
 	scopeBoot        = true
 	scopeLimits      = true
-	scopeRestarts    = false
+	scopeRestarts    = true
 	scopeAsync       = false
 	scopeBatch       = false
-	scopeParallel    = false
+	scopeParallel    = true
 	scopeSplit       = false
 	scopeSnapshots   = false
 	scopeConfChanges = false
