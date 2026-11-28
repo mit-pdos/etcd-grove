@@ -1,6 +1,7 @@
 """The hraft kit (notes/dsv-hraft.md; the plan: mit-pdos/etcd-grove#48): its etc/goose.py project
 and etc/gen-init.py configuration (format: etc/dsv/README.md): hashicorp/raft's package, the
-snapshot store and the kit `examples/hraftnet` with its twelve machines' commands (stage S1: the
+snapshot store and the kit `examples/hraftnet` (no per-machine commands since the deployment value,
+2026-11-28: every machine calls the kit's entry point over the deployment; stage S1: the
 kit translated, with the generated initializers; no proofs of the kit yet)."""
 import os
 
@@ -34,7 +35,7 @@ GOOSE = dict(
     std_models=["net/rpc", "net/http"],
 )
 
-# etc/gen-init.py: raft's package, the snapshot store, the kit and its twelve machines' commands.
+# etc/gen-init.py: raft's package, the snapshot store, the kit, the restartable server.
 # net/rpc's and net/http's initializers are `Net/`'s (external; their `wp_initialize'` and first-run
 # `wp_init_first` Net's interim axioms, `etc/gen-init.py`'s `NET_AXIOM_INITS`), as craq's
 HRAFT = 'github_com.hashicorp.raft'
@@ -202,7 +203,7 @@ allocates its variables, initializes its imports and runs their translated initi
     return SPECIAL
 
 
-# etc/dsv/kitgen.py (notes/dsv-kitgen.md): the twelve machines' commands, the kit's constants and
+# etc/dsv/kitgen.py (notes/dsv-kitgen.md): the kit's constants and
 # addresses (`kit_gen.go`), the net/rpc codec (rpcgen, from `rpc.toml`), the addresses' Lean module
 # and the statement's definitions (`TopLevelDefs.lean`). The statement itself is hand-written
 # (its thread and step bounds are the proof's: `Dsverify/Spec/.../hraftnet/TopLevelRobustness.lean`);
@@ -244,7 +245,7 @@ KITGEN = dict(
     boot=dict(
         # the table: `hraftnet`'s own package table (etc/gen-init.py's PROGRAMS: every machine of the
         # no-crash deployment runs `hraftnet.initialize'`, then its entry point); no per-machine
-        # commands, so no command boots (the machines' boots: `Progs.lean`)
+        # commands, so no command boots (the machines' boots: `ProgsLinked.lean`)
         table_file=f'Dsverify/Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/PkgTable.lean',
         cmds_file=None,
         owned=[_HRAFTNET, 'net.rpc'],
@@ -254,32 +255,15 @@ facts at `G` (`wf_*`) and, for the packages whose closure avoids the kit's owned
 (`ownedPkgs`: `hraftnet`, whose first initialization the boot proves, and net/rpc's, Net's first run),
 at `gOff S G` for `S` a sub-list of `ownedPkgs` (`wfO_*`): the table in which the packages of `S` are
 not initialized yet.''',
-        cmds_doc='''The hraft kit's twelve commands' boots (notes/dsv-hraft.md, "The boot"): each command's
-initialization from the machine's empty package state, its first, through `hraftnet`'s
-(`BootLinked.lean`, `boot_hraftnet`), at the command's table (`getIsPkgInit`, its `PkgTable.lean`;
-`kitG`).''',
-        opens=['open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net',
-               f'open {HRAFT} {_HRAFTNET}',
-               'open EtcdGrove (wp_package_init_first)'],
-        attributes=['attribute [local instance] GooseGlobalGS.gooseInvGS'],
-        variables='''variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-variable [package_sem : cmd.{n}.Assumptions] [π : NetProtoGS]''',
-        returns="returns net/rpc's codec unregistered (`codecUnset`, net/rpc's first run's).",
-        q='net.rpc.codecUnset',
-        post='        isPkgInit (PROP := IProp GF) pkg_id.{pkg}.cmd.{n} ∗ net.rpc.codecUnset',
     ),
-    # hraft_robust: the restartable server machines' commands `cmd/rserver1..6` (package `rserver`),
-    # their table rserver1's chain, in `rserver`'s namespace; the boot lemma `rserver.boot_rserver`
-    # (`RBootLinked.lean`): `rserver`'s first initialization, through `rpctransport`'s, net/rpc's first
-    # run (the packages whose first run is proved there: `rserver`, `rpctransport`, net/rpc)
+    # hraft_robust: the restartable servers' boot table (package `rserver`'s own package table, in
+    # `rserver`'s namespace); the boot lemma `rserver.boot_rserver` (`RBootLinked.lean`): `rserver`'s
+    # first initialization, through `rpctransport`'s, net/rpc's first run
     boots=[dict(
         table_file=f'Dsverify/Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/rserver/PkgTable.lean',
         table_pkg=f'{_HRAFTNET}.rserver',
         table_ns='rserver.',
         cmds_file=None,
-        boot='rserver.boot_rserver',
-        boot_import=f'Dsverify.Proof.{_HRAFTNET}.RBootLinked',
         owned=[f'{_HRAFTNET}.rserver', f'{_HRAFTNET}.rpctransport', 'net.rpc'],
         table_doc='''The package facts of the hraft kit's restartable servers' boot (hraft_robust; notes/dsv-hraft.md, "The
 boot"): generic in a program's table `G` that gives every package of `rserver`'s import closure its
@@ -287,19 +271,5 @@ boot"): generic in a program's table `G` that gives every package of `rserver`'s
 packages (`ownedPkgs`: `rserver` and `rpctransport`, whose first initializations the boot proves, and
 net/rpc's, Net's first run), at `gOff S G` for `S` a sub-list of `ownedPkgs` (`wfO_*`): the table in which
 the packages of `S` are not initialized yet.''',
-        cmds_doc='''The hraft kit's restartable server commands' boots (hraft_robust; notes/dsv-hraft.md, "The boot"):
-each command's initialization from the machine's empty package state, its first, through `rserver`'s
-(`RBootLinked.lean`, `rserver.boot_rserver`), at the command's table (`getIsPkgInit`, its
-`PkgTable.lean`; `kitG`).''',
-        opens=['open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net',
-               f'open {HRAFT} {_HRAFTNET}',
-               'open EtcdGrove (wp_package_init_first)'],
-        attributes=['attribute [local instance] GooseGlobalGS.gooseInvGS'],
-        variables='''variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
-variable [package_sem : cmd.{n}.Assumptions] [π : NetProtoGS]''',
-        returns="returns net/rpc's codec unregistered (`codecUnset`, net/rpc's first run's), as the servers'.",
-        q='net.rpc.codecUnset',
-        post='        isPkgInit (PROP := IProp GF) pkg_id.{pkg}.cmd.{n} ∗ net.rpc.codecUnset',
     )],
 )
