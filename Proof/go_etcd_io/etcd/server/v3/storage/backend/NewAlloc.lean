@@ -578,8 +578,11 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
   -- (backend-snapshot B2) the registry's map and commit counter, their names on `γ.txb`
   imod ghost_map_alloc_empty (K := Nat) (V := GName × GName × Nat) with ⟨%gregm, Hregm⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%gregc, Hregc, -⟩
-  imod dghostVar_alloc ((gregm, gregc) : GName × GName) with ⟨%gtxb, Hgtxb⟩
-  imod dghostVar_persist gtxb 1 ((gregm, gregc) : GName × GName) $$ Hgtxb with #Hgtxb
+  -- (G1 (β)) the mode tag, `none` (a plain backend)
+  imod dghostVar_alloc (none : Option Fs.Ino) with ⟨%gtag, Hgtag⟩
+  imod dghostVar_persist gtag 1 (none : Option Fs.Ino) $$ Hgtag with #Hgtag
+  imod dghostVar_alloc ((gregm, gregc, gtag) : GName × GName × GName) with ⟨%gtxb, Hgtxb⟩
+  imod dghostVar_persist gtxb 1 ((gregm, gregc, gtag) : GName × GName × GName) $$ Hgtxb with #Hgtxb
   imod ghostVar_alloc ((rv0 D, false) : RView × Bool) with ⟨%grvs, Hrvs⟩
   imod ghostVar_alloc () with ⟨%gcvw, Hcvw⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%gwbc, Hwbc, -⟩
@@ -797,7 +800,7 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     iexists gregm, gregc, 0, ∅
     iframe Hregc Hregm
     isplitr
-    · unfold cmtNames; iexact Hgtxb
+    · unfold cmtNames; iexists gtag; iexact Hgtxb
     iapply BigSepM.bigSepM_empty.2
     iempintro
   -- the backend

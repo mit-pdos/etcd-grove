@@ -210,20 +210,23 @@ theorem reg_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (i n : Nat) (R : 
   iunfold cmtRegs at Hregs
   icases Hregs with ⟨%gm, %gc, %c, %M, >#Hn, >Hc, >Hm, Hes⟩
   iunfold cmtNames at Hn Hn'
-  ihave %Hg := dghostVar_agree γ.txb ((gm, gc) : GName × GName) _ ((gm', gc') : GName × GName) _
-    $$ Hn Hn'
+  icases Hn with ⟨%gt, #Hn⟩
+  icases Hn' with ⟨%gt', #Hn'⟩
+  ihave %Hg := dghostVar_agree γ.txb ((gm, gc, gt) : GName × GName × GName) _
+    ((gm', gc', gt') : GName × GName × GName) _ $$ Hn Hn'
   simp only [Prod.mk.injEq] at Hg
-  obtain ⟨rfl, rfl⟩ := Hg
+  obtain ⟨rfl, rfl, rfl⟩ := Hg
   ihave %Hlk := ghost_map_lookup $$ Hm Hel
   -- a commit point came after the registration: `n < c`
   iunfold cntLb at Hlb
   icases Hlb with (%h0 | ⟨%gm2, %gc2, #Hn2, #Hl⟩)
   · omega
   iunfold cmtNames at Hn2
-  ihave %Hg2 := dghostVar_agree γ.txb ((gm, gc) : GName × GName) _ ((gm2, gc2) : GName × GName) _
-    $$ Hn Hn2
+  icases Hn2 with ⟨%gt2, #Hn2⟩
+  ihave %Hg2 := dghostVar_agree γ.txb ((gm, gc, gt) : GName × GName × GName) _
+    ((gm2, gc2, gt2) : GName × GName × GName) _ $$ Hn Hn2
   simp only [Prod.mk.injEq] at Hg2
-  obtain ⟨rfl, rfl⟩ := Hg2
+  obtain ⟨rfl, rfl, rfl⟩ := Hg2
   icases monoNat_lb_le gc c (n + 1) $$ [$Hc $Hl] with ⟨Hc, %Hle⟩
   have hnc : n < c := Hle
   -- the entry out
@@ -263,7 +266,9 @@ theorem reg_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (i n : Nat) (R : 
     iunfold cmtRegs
     iexists gm, gc, c, M.delete i
     iunfold cmtNames
-    iframe Hn Hc Hm Hes
+    iframe Hc Hm Hes
+    iexists gt
+    iexact Hn
   ipureintro; exact HQ
 
 end lemmas

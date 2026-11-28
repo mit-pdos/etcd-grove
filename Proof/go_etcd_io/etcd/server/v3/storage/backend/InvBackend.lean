@@ -1738,13 +1738,35 @@ theorem obsWand_apply_later (γ : BNames) (P : BParams) (W Pk R : IProp GF) (Q :
   refine except0_and.2.trans (except0_mono persistent_and_sep_mp)
 
 /-- **The registry's names** (persistent): the free name `γ.txb` (unused since stage S1) holds, read-only,
-the registry map's `gm` and the commit counter's `gc`. -/
+the registry map's `gm` and the commit counter's `gc`, and (G1 (β), 2026-11-28) the name of the backend's
+mode tag (`bModeTag`). -/
 def cmtNames (γ : BNames) (gm gc : GName) : IProp GF :=
-  dghostVar γ.txb DFrac.discard ((gm, gc) : GName × GName)
+  iprop(∃ gt : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName))
 
 instance cmtNames_persistent (γ : BNames) (gm gc : GName) :
     Persistent (cmtNames (GF := GF) γ gm gc) := by
   unfold cmtNames; infer_instance
+
+/-- (G1 (β)) **The backend's mode tag** (persistent): `none` for a plain backend, `some i0` for one in crash mode
+over the file `i0`; read-only under the name `γ.txb` names. Whoever opens the backend learns it (`isBackend`
+holds it beside its mode's commit invariant), and two tags of one backend agree (`bModeTag_agree`). -/
+def bModeTag (γ : BNames) (t : Option Fs.Ino) : IProp GF :=
+  iprop(∃ gm gc gt : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
+    dghostVar gt DFrac.discard t)
+
+instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bModeTag (GF := GF) γ t) := by
+  unfold bModeTag; infer_instance
+
+/-- Two tags of one backend agree. -/
+theorem bModeTag_agree (γ : BNames) (t t' : Option Fs.Ino) :
+    bModeTag (GF := GF) γ t ∗ bModeTag γ t' ⊢ ⌜t = t'⌝ := by
+  unfold bModeTag
+  iintro ⟨⟨%gm, %gc, %gt, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', #Hn', #Ht'⟩⟩
+  icombine Hn Hn' gives %Hag
+  simp only [Prod.mk.injEq] at Hag
+  obtain ⟨-, rfl, rfl, rfl⟩ := Hag
+  icombine Ht Ht' gives %Hag'
+  ipureintro; exact Hag'.2
 
 /-- **A registration's entry** at the commit count `c` and the committed data `Dc`, of the
 registration `e = (γR, γΨ, n)` (the saved `R`, the saved observation, the count it was made at): the
@@ -1860,9 +1882,9 @@ the payload, the readers' lower bound and the registrations, as `cmtBody`'s; or 
 kept (for `Close`). -/
 def cmtBodyK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF) :
     IProp GF :=
-  iprop((∃ Dc Dl : Data, crashLaws.dbCrashKeep γ.db i0 Dl Dc ∗ KB Dl Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
+  iprop((∃ Dc Dl : Data, dbCrashKeep γ.db i0 Dl Dc ∗ KB Dl Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
       cmtRegs γ P W Pk Dc) ∨
-    (bStopped γ ∗ ∃ Dl Dn : Data, crashLaws.dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn))
+    (bStopped γ ∗ ∃ Dl Dn : Data, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn))
 
 /-- **The commit invariant in crash mode**. -/
 def cmtInvK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF) :

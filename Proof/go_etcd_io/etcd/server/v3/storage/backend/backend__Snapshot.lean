@@ -184,7 +184,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       rotate_left
       · iexfalso
         iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
-      ihave Hk := later_mono (crashLaws.dbCrashKeep_take γ.db i0 Dl Dc) $$ Hk
+      ihave Hk := later_mono (dbCrashKeep_take γ.db i0 Dl Dc) $$ Hk
       icases Hk with ⟨%ν, Hh, Hhole⟩
       isimp only [backend.dbHalfV, onFs_some hfs] at Hh
       icases Hh with >Hh
@@ -212,7 +212,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
           ileft
           iexists Dc, Dl
           iframe HK Hregs Hfk
-          iapply crashLaws.dbCrashKeep_putSame γ.db i0 Dl Dc ν'
+          iapply dbCrashKeep_putSame γ.db i0 Dl Dc ν'
           iframe Hhole
           isimp only [backend.dbHalfV, onFs_some hfs]
           iexact Hh
@@ -233,7 +233,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
           ileft
           iexists Dc, Dl
           iframe HK Hregs Hfk
-          iapply crashLaws.dbCrashKeep_putSame γ.db i0 Dl Dc ν'
+          iapply dbCrashKeep_putSame γ.db i0 Dl Dc ν'
           iframe Hhole
           isimp only [backend.dbHalfV, onFs_some hfs]
           iexact Hh

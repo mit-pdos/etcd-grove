@@ -22,7 +22,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace backend
 
-open Iris Iris.BI Iris.ProofMode Fs crashLaws
+open Iris Iris.BI Iris.ProofMode Fs
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
