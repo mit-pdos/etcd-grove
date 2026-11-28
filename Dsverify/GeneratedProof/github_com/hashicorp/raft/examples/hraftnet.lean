@@ -30,6 +30,120 @@ open Iris Iris.BI
 noncomputable section
 namespace github_com.hashicorp.raft.examples.hraftnet
 
+namespace Member
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+
+noncomputable instance Member_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.hashicorp.raft.examples.hraftnet.Member where
+  typedPointstoDef l v dq := iprop(
+    "RPC" ∷ typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Member go!"RPC" l) v.RPC' dq ∗
+    "Conf" ∷ typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Member go!"Conf" l) v.Conf' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance Member_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.hashicorp.raft.examples.hraftnet.Member github_com.hashicorp.raft.examples.hraftnet.Member.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Member_access_load_RPC (l : Loc) (v : github_com.hashicorp.raft.examples.hraftnet.Member) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Member go!"RPC" l) v.RPC' dq)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Member go!"RPC" l) v.RPC' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Member_access_store_RPC (l : Loc) (v : github_com.hashicorp.raft.examples.hraftnet.Member) (RPC' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Member go!"RPC" l) v.RPC' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Member go!"RPC" l) RPC' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with RPC' := RPC' } : github_com.hashicorp.raft.examples.hraftnet.Member) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Member_access_load_Conf (l : Loc) (v : github_com.hashicorp.raft.examples.hraftnet.Member) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Member go!"Conf" l) v.Conf' dq)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Member go!"Conf" l) v.Conf' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Member_access_store_Conf (l : Loc) (v : github_com.hashicorp.raft.examples.hraftnet.Member) (Conf' : GoString) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Member go!"Conf" l) v.Conf' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Member go!"Conf" l) Conf' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Conf' := Conf' } : github_com.hashicorp.raft.examples.hraftnet.Member) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end Member
+
+namespace Deployment
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+
+noncomputable instance Deployment_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.hashicorp.raft.examples.hraftnet.Deployment where
+  typedPointstoDef l v dq := iprop(
+    "Servers" ∷ typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Deployment go!"Servers" l) v.Servers' dq ∗
+    "Clients" ∷ typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Deployment go!"Clients" l) v.Clients' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance Deployment_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.hashicorp.raft.examples.hraftnet.Deployment github_com.hashicorp.raft.examples.hraftnet.Deployment.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance Deployment_access_load_Servers (l : Loc) (v : github_com.hashicorp.raft.examples.hraftnet.Deployment) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Deployment go!"Servers" l) v.Servers' dq)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Deployment go!"Servers" l) v.Servers' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_store_Servers (l : Loc) (v : github_com.hashicorp.raft.examples.hraftnet.Deployment) (Servers' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Deployment go!"Servers" l) v.Servers' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Deployment go!"Servers" l) Servers' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Servers' := Servers' } : github_com.hashicorp.raft.examples.hraftnet.Deployment) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_load_Clients (l : Loc) (v : github_com.hashicorp.raft.examples.hraftnet.Deployment) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Deployment go!"Clients" l) v.Clients' dq)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Deployment go!"Clients" l) v.Clients' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance Deployment_access_store_Clients (l : Loc) (v : github_com.hashicorp.raft.examples.hraftnet.Deployment) (Clients' : GoSlice) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Deployment go!"Clients" l) v.Clients' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.hashicorp.raft.examples.hraftnet.Deployment go!"Clients" l) Clients' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Clients' := Clients' } : github_com.hashicorp.raft.examples.hraftnet.Deployment) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end Deployment
+
 namespace In
 section def_
 

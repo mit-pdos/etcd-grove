@@ -27,12 +27,9 @@ GOOSE = dict(
                 "golang.org/x/sys=", "path/filepath=", "internal/filepathlite=",
                 "golang.org/x/net/http/httpguts=Net", "go/token=Net"],
     packages=[".", "./examples/snapstore", "./examples/hraftnet/rpctransport",
-              "./examples/hraftnet/service", "./examples/hraftnet", "./examples/hraftnet/cmd/orch"]
-             + ["./examples/hraftnet/cmd/client%d" % c for c in range(5)]
-             + ["./examples/hraftnet/cmd/server%d" % s for s in range(1, 7)]
-             # hraft_robust (notes/dsv-hraft.md): the durable stores and the restartable servers
-             + ["./examples/hraftnet/disk", "./examples/hraftnet/rserver"]
-             + ["./examples/hraftnet/cmd/rserver%d" % s for s in range(1, 7)],
+              "./examples/hraftnet/service", "./examples/hraftnet",
+              # hraft_robust (notes/dsv-hraft.md): the durable stores and the restartable servers
+              "./examples/hraftnet/disk", "./examples/hraftnet/rserver"],
     owned=[os.path.join("github_com", "hashicorp")],
     std_models=["net/rpc", "net/http"],
 )
@@ -45,20 +42,18 @@ HRAFT = 'github_com.hashicorp.raft'
 # translation of a package the main tree keeps trusted): its configuration is WalTester's
 _DURABLE = 'github_com.mit_pdos.etcd_grove.examples.lib.durable'
 OWN = {_DURABLE}
-HRAFT_NODES = ['orch'] + [f'client{c}' for c in range(5)] + [f'server{s}' for s in range(1, 7)]
-# hraft_robust: the restartable server machines' commands (`rserver.ServerR`)
-HRAFT_RNODES = [f'rserver{s}' for s in range(1, 7)]
 PKGS = [HRAFT, f'{HRAFT}.examples.snapstore', f'{HRAFT}.examples.hraftnet.rpctransport',
         f'{HRAFT}.examples.hraftnet.service', f'{HRAFT}.examples.hraftnet',
         # hraft_robust (R3): the durable stores
         f'{HRAFT}.examples.hraftnet.disk', _DURABLE,
         # hraft_robust: the restartable server machine
-        f'{HRAFT}.examples.hraftnet.rserver'] + \
-    [f'{HRAFT}.examples.hraftnet.cmd.{n}' for n in HRAFT_NODES + HRAFT_RNODES]
-# the twelve commands' package tables (the deployment's boots), and the restartable servers'
-PROGRAMS = {f'{HRAFT}.examples.hraftnet.cmd.{n}':
-            f'Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/cmd/{n}/PkgTable.lean'
-            for n in HRAFT_NODES + HRAFT_RNODES}
+        f'{HRAFT}.examples.hraftnet.rserver']
+# the machines' package tables (the deployment's boots: every machine runs `hraftnet`'s or
+# `rserver`'s initializer, then its entry point over the deployment value)
+PROGRAMS = {f'{HRAFT}.examples.hraftnet':
+            f'Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/PkgTable.lean',
+            f'{HRAFT}.examples.hraftnet.rserver':
+            f'Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/rserver/PkgTable.lean'}
 HYP_INITS = []
 # the main tree's packages net/http's closure needs, added to `NET_MAIN` (as craq's)
 MAIN = ['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls',
@@ -230,17 +225,8 @@ KITGEN = dict(
     prompt=dict(system='a hashicorp/raft deployment over net/rpc',
                 check="whose driver changes the membership at random and runs a linearizability check of "
                       "the clients' history"),
-    roles=[
-        dict(cmd='orch', go_doc="the hraft kit's orchestrator machine", go_call='Orch()'),
-        dict(cmd='client{id}', ids=list(range(5)), go_doc="the hraft kit's client machine {id}",
-             go_call='Client({id})'),
-        dict(cmd='server{id}', ids=list(range(1, 7)), go_doc="the hraft kit's server machine {id}",
-             go_call='Server({id})'),
-    ],
     go_consts=dict(
         consts=[
-            ('NC', 'uint64', '5', 'clients'),
-            ('NS', 'uint64', '6', 'servers (the first configuration holds 3 or 5 of them, as voters)'),
             ('MaxOps', 'uint64', '1 << 20', 'the most operations a client makes (Orch draws 1 to MaxOps)'),
             ('Tries', 'uint64', '30', 'the most servers an operation is tried at'),
             ('RetryMs', 'uint64', '10', 'the wait before an operation is tried at the next server, or a Listen again'),
@@ -252,49 +238,9 @@ KITGEN = dict(
             ('IdleMs', 'uint64', '10000', "a server's main goroutine's sleep"),
             ('AttemptMs', 'uint64', '30000', "a call between the orchestrator and a client machine"),
         ],
-        addrs={
-            'ServerAddrs': ("ServerAddrs is the server machines' net/rpc addresses (raft's RPCs and the "
-                            "API), index id-1 server id's.", [f'{h}:7700' for h in _SRV]),
-            'ConfAddrs': ("ConfAddrs is the server machines' configuration addresses (awaitConf), index "
-                          "id-1 server id's.", [f'{h}:7701' for h in _SRV]),
-            'ClientAddrs': ("ClientAddrs is the client machines' addresses for the orchestrator's calls "
-                            "(remote.Serve), index c client c's.", [f'{h}:7700' for h in _CLI]),
-        },
     ),
     codecs=[('rpc', 'examples/dsverify/hraft/examples/hraftnet/rpc.toml',
              'examples/dsverify/hraft/examples/hraftnet', 'hraftnet')],
-    addrs_module=dict(
-        doc='''The hraft kit's addresses: the server machines' net/rpc addresses (`ServerAddrs()`) and
-configuration addresses (`ConfAddrs()`), and the client machines' (`ClientAddrs()`), the lists the
-statement's `hraftKitAddrs` joins (`TopLevelDefs.lean`).''',
-        defs=[(_HRAFTNET, '\n\n'.join([
-            "/-- The server machines' net/rpc addresses (`ServerAddrs()`). -/\ndef serverAddrs : List GoString :=\n  ["
-            + ', '.join(f'go!"{h}:7700"' for h in _SRV) + ']',
-            "/-- The server machines' configuration addresses (`ConfAddrs()`). -/\ndef confAddrs : List GoString :=\n  ["
-            + ', '.join(f'go!"{h}:7701"' for h in _SRV) + ']',
-            "/-- The client machines' addresses (`ClientAddrs()`), for the orchestrator's calls. -/\n"
-            "def clientAddrs : List GoString :=\n  [" + ', '.join(f'go!"{h}:7700"' for h in _CLI) + ']']))],
-    ),
-    defs=dict(
-        doc='''The hraft kit's deployment (notes/dsv-hraft.md): its twelve machines' boot programs and addresses, the
-definitions its top-level statement (`Spec/.../hraftnet/TopLevelRobustness.lean`) names.''',
-        imports=[f'public import Dsverify.Proof.{HRAFT}.examples.hraftnet.Addrs',
-                 'public import Net.Statement.DistDeploy', 'public import Robustness.Statement'],
-        system_doc='''The system: the twelve machines, from the local states `σ i`: the orchestrator, client machines
-0..4, server machines 1..6 (each a command of `examples/hraftnet/cmd`).''',
-        addrs_def='''/-- The deployment's addresses: the server machines' net/rpc and configuration addresses, the client
-machines' (`ServerAddrs()`, `ConfAddrs()`, `ClientAddrs()`). -/
-def hraftKitAddrs : List GoString := serverAddrs ++ confAddrs ++ clientAddrs
-
-/-- The step bound: the proof's (dsverify-lab hraft-4's receipt bound, `ReceiptBoundLe (2 ^ 62)`:
-terms and indexes stay below `2 ^ 62`). -/
-def hraftStepBound : Nat := 2 ^ 62
-
-/-- The thread bound: the proof's (dsverify-lab hraft-4's D15: `goFunc`'s `WaitGroup` and the
-`RWMutex` reader pools split into quarter thread tokens); below net/rpc's server's `2 ^ 31` and
-net/http's first initialization's `2 ^ 30`. -/
-def hraftThreadBound : Nat := 2 ^ 28''',
-    ),
     boot=dict(
         # the table: server1's chain (etc/gen-init.py's cmd/server1/PkgTable.lean); every command's
         # chain is the same but its own package
