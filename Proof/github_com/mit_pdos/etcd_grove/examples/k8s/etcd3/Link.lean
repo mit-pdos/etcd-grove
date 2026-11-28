@@ -116,9 +116,11 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Check
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Gen
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Main
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Model
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Serve
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.call
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.callD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.orderByLinearization
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.runWatchD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.evRange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.eventsEqual
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.failureFree
@@ -1297,6 +1299,14 @@ theorem wp_Main :
 theorem wp_callD :
     EtcdGrove.k8s_etcd3.callD.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.callD.wp_proof wp_errOut wp_objOut wp_storeKey wp_splitKey wp_preconditions wp_validateFor wp_cachedObj wp_tryUpdateFor k8s.store.wp_CreateG k8s.store.wp_DeleteG k8s.store.wp_GuaranteedUpdateG k8s.store.wp_Get wp_listOptions wp_listOut k8s.store.wp_GetList k8s.storage.SelectionPredicate.wp_Matches k8s.storage.SelectionPredicate.wp_Empty labelSel.wp_Matches labelSel.wp_Empty fieldSel.wp_Matches fieldSel.wp_Empty wp_getAttrs apimeta.wp_GetItemsPtr reflect.wp_MakeSlice reflect.wp_Copy reflect.wp_Append decoder.wp_DecodeListItem versioner.wp_UpdateList
+
+theorem wp_runWatchD :
+    EtcdGrove.k8s_etcd3.runWatchD.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.runWatchD.wp_proof wp_runWatch
+
+theorem wp_Serve :
+    EtcdGrove.k8s_etcd3.Serve.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.Serve.wp_proof wp_callD wp_runWatchD
 
 theorem fieldSel.wp_RequiresExactMatch :
     EtcdGrove.k8s_etcd3.fieldSel.RequiresExactMatch.spec (GF := GF) (hG := hG) :=

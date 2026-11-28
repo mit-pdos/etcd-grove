@@ -233,6 +233,9 @@ consume: toWEvent =_root_.Perennial.time.wp_NewTimer =_root_.Perennial.time.wp_A
 etcd3_store__Watch: @
 watchEvents: etcd3_store__Watch watchOptions consume SelectionPredicate__Matches SelectionPredicate__Empty labelSel__Matches labelSel__Empty fieldSel__Matches fieldSel__Empty getAttrs
 runWatch: watchEvents lastObj encodeWEvents =_root_.Perennial.time.wp_Now =_root_.Perennial.time.wp_Since =_root_.Perennial.time.wp_Sleep
+# (K8-22) the watch arm on the shared KV (`runWatch` at the dist read update `watchQD`), and `Serve`
+etcd3_runWatchD: runWatch
+etcd3_Serve: etcd3_callD etcd3_runWatchD
 #
 # (k8s 7g) the maintainers' checker (`correctness`, `examples/k8s/etcd3/correctness`) and `realCheck`
 # (`realcheck.go`), which `Check` runs on a failure-free `Ok` history; the storage and apimachinery
