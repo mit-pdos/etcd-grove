@@ -295,7 +295,7 @@ theorem logCell_getLog (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (dp :
   imod Hclose $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv HownL HownS HownSS HpB Hbp Hcomp Hrest] with -
   · inext; iexists X; iframe; ipureintro; exact HpA
   imodintro
-  obtain ⟨⟨h1, h2⟩, hlo, -⟩ := HpA
+  obtain ⟨⟨h1, h2, -⟩, hlo, -⟩ := HpA
   iapply HΨ $$ [] Hv Hcm
   ipureintro
   rw [← hs]
@@ -580,10 +580,20 @@ theorem stateCell_val (r : Loc) (rc : RCtx GF) (st : w32) :
 
 omit [GooseSemantics] [GooseInterp] go_gctx package_sem hRB in
 /-- A compaction's deletion keeps the log store's coupling, with the window past what it deleted. -/
-theorem logOk_delete (A : LogAbs) (L : RLog) (lo mn mx : Nat) (hi' : w64) (h : logOk A L lo) :
-    logOk (A.delete mn mx hi') L (Max.max lo (mx + 1)) := by
-  obtain ⟨h1, h2⟩ := h
-  constructor
+theorem logOk_delete (fx : Bool) (A : LogAbs) (L : RLog) (lo mn mx : Nat) (hi' : w64) (h : logOk fx A L lo)
+    (hmn : fx = true → mn ≤ Max.max lo 1) :
+    logOk fx (A.delete mn mx hi') L (Max.max lo (mx + 1)) := by
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨?_, ?_, ?_⟩
+  rotate_left
+  rotate_left
+  · intro hfx k e hk
+    obtain ⟨hk1, hk2⟩ := (del_lookup_some A.m mn mx k e).1 hk
+    have := h3 hfx k e hk1
+    have := (proto.ent_le_length (h1 k e hk1)).1
+    have hm := hmn hfx
+    rw [Nat.max_def] at hm ⊢
+    split at hm <;> split <;> omega
   · intro k e hk
     exact h1 k e ((del_lookup_some A.m mn mx k e).1 hk).1
   · intro k hlo hk
@@ -602,32 +612,87 @@ theorem logOk_delete (A : LogAbs) (L : RLog) (lo mn mx : Nat) (hi' : w64) (h : l
 `mx` with the compaction frontier and the latest snapshot's index at least `mx` (`compLb`, `latLb`, its
 window): the store's window moves past `mx`. -/
 theorem logCell_compact (γ : GNames) (rc : RCtx GF) (i : SID) (mn mx : Nat) (Ψ : IProp GF) :
-    srvDurInv γ rc i ∗ compLb rc mx ∗ latLb rc mx ∗ Ψ ⊢
+    srvDurInv γ rc i ∗ compLb rc mx ∗ latLb rc mx ∗ (⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn) ∗ Ψ ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A, rc.ownL A ∗
       (∀ hi' : w64, rc.ownL (A.delete mn mx hi') ={∅, ⊤ \ ↑storeN}=∗ Ψ) := by
-  iintro ⟨#Hd, #Hc, #Hl, HΨ⟩
-  iapply (logDelete_au γ rc i mn mx iprop(compLb rc mx ∗ latLb rc mx ∗ Ψ) Ψ) $$ Hd [HΨ]
+  iintro ⟨#Hd, #Hc, #Hl, #Hmn, HΨ⟩
+  iapply (logDelete_au γ rc i mn mx iprop(compLb rc mx ∗ latLb rc mx ∗ (⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn) ∗ Ψ) Ψ) $$ Hd [HΨ]
   · iframe; iframe #
-  iintro %X %hi' HX ⟨#Hc, #Hl, HΨ⟩
+  iintro %X %hi' HX ⟨#Hc, #Hl, #Hmn, HΨ⟩
   unfold durCore
   icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, %Hok, Hcomp, Hpd, Htp, Hdp, Hlat, Hbp⟩
   ihave %Hmc := compLb_le rc _ X.c mx $$ Hcomp Hc
+  iunfold latLoAuth at Hlat
+  icases Hlat with ⟨Hlat, Hlo⟩
   ihave %Hml : ⌜mx ≤ latIdxD X.lat⌝ $$ [Hlat]
   · unfold latLb
     ihave %Hv := monoNatLbOwn_valid _ _ _ _ $$ Hlat Hl
     ipureintro; exact Hv.2
+  ihave %Hmnlo : ⌜rc.fx = true → mn ≤ Max.max X.lo 1⌝ $$ [Hlo]
+  · icases Hmn with (%h | %h | #Hlb)
+    · ipureintro; intro h'; rw [h] at h'; cases h'
+    · ipureintro; intro _; simp only [Nat.max_def]; split <;> omega
+    · unfold loLb
+      ihave %Hv := monoNatLbOwn_valid _ _ _ _ $$ Hlo Hlb
+      ipureintro; intro _; simp only [Nat.max_def]; split <;> omega
+  imod (mono_nat_own_update (γ := rc.dur.lo) (Max.max X.lo (mx + 1)) (by simp only [Nat.max_def]; split <;> omega)) $$ Hlo with ⟨Hlo, -⟩
+  ihave Hlat : latLoAuth rc X.lat (Max.max X.lo (mx + 1)) $$ [Hlat Hlo]
+  · iunfold latLoAuth; iframe
   obtain ⟨hlog, hlo, hv, ht, hci, ⟨hdl, hpd, hll⟩, ⟨hdc, hrest⟩⟩ := Hok
   imodintro
   iexists { X with A := X.A.delete mn mx hi', lo := Max.max X.lo (mx + 1) }
   isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp]
   · iframe
     ipureintro
-    refine ⟨logOk_delete X.A X.s.log X.lo mn mx hi' hlog, ?_, hv, ht, hci, ⟨?_, hpd, ?_⟩, ⟨hdc, hrest⟩⟩
+    refine ⟨logOk_delete _ X.A X.s.log X.lo mn mx hi' hlog Hmnlo, ?_, hv, ht, hci, ⟨?_, hpd, ?_⟩, ⟨hdc, hrest⟩⟩
     · simp only [Nat.max_def]; split <;> omega
     · intro d hd; have := hdl d hd; have := hdc d hd; simp only [Nat.max_def]; split <;> omega
     · simp only [Nat.max_def]; split <;> omega
   isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
   imodintro; iexact HΨ
+
+/-- (hraft_robust lo) **A compaction's exact `FirstIndex`** (`isLogStoreFirst`'s atomic update, with `rc.fx`):
+`0` (an empty store) or the smallest key, which is at most `max lo 1` (the keys are at least `lo`, and the store
+holds every entry of the log from `lo` on), so `r ≤ 1` or `lo ≥ r` (`loLb`), for the compaction's `DeleteRange`
+later (`logCell_compact`): `lo` only grows. -/
+theorem logCell_first (γ : GNames) (rc : RCtx GF) (i : SID) (hfx : rc.fx = true) (Φ : w64 → IProp GF) :
+    srvDurInv γ rc i ∗ (∀ r : w64, (⌜uint.nat r ≤ 1⌝ ∨ loLb rc (uint.nat r)) -∗ Φ r) ⊢
+    |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A, rc.ownL A ∗ (rc.ownL A ={∅, ⊤ \ ↑storeN}=∗ ∀ r : w64,
+      ⌜(uint.nat r = 0 ∧ A.m = ∅) ∨
+        ((A.m.lookup (uint.nat r)).isSome ∧ ∀ k e, A.m.lookup k = some e → uint.nat r ≤ k)⌝ -∗ Φ r) := by
+  iintro ⟨#Hd, HΦ⟩
+  iapply (logRead_au γ rc i iprop(∀ r : w64, (⌜uint.nat r ≤ 1⌝ ∨ loLb rc (uint.nat r)) -∗ Φ r)
+    (fun A => iprop(∀ r : w64, ⌜(uint.nat r = 0 ∧ A.m = ∅) ∨
+        ((A.m.lookup (uint.nat r)).isSome ∧ ∀ k e, A.m.lookup k = some e → uint.nat r ≤ k)⌝ -∗ Φ r))) $$ Hd HΦ
+  iintro %X HX HΦ
+  unfold durCore
+  icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, %Hok, Hcomp, Hpd, Htp, Hdp, Hlat, Hbp⟩
+  iunfold latLoAuth at Hlat
+  icases Hlat with ⟨Hlat, Hlo⟩
+  ihave #Hlb := monoNatLbOwn_get rc.dur.lo 1 X.lo $$ Hlo
+  have hlog := Hok.1
+  imodintro
+  isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hlo Hbp]
+  · iunfold latLoAuth; iframe; ipureintro; exact Hok
+  imodintro
+  iintro %r %hr
+  iapply HΦ
+  rcases hr with ⟨h0, -⟩ | ⟨hs, hmin⟩
+  · ileft; ipureintro; omega
+  by_cases h1 : uint.nat r ≤ 1
+  · ileft; ipureintro; exact h1
+  iright
+  obtain ⟨e0, he0⟩ := Option.isSome_iff_exists.mp hs
+  obtain ⟨h1a, h2a, h3a⟩ := hlog
+  have hlo0 := h3a hfx _ _ he0
+  have hlen := (proto.ent_le_length (h1a _ _ he0)).2
+  obtain ⟨et, het⟩ := proto.ent_isSome X.s.log (Max.max X.lo 1) (by simp only [Nat.max_def]; split <;> omega)
+    (by simp only [Nat.max_def]; split <;> omega)
+  have hst := h2a (Max.max X.lo 1) (by simp only [Nat.max_def]; split <;> omega) (by simp only [Nat.max_def]; split <;> omega)
+  rw [het] at hst
+  have := hmin _ _ hst
+  unfold loLb
+  iapply (monoNatLbOwn_le (uint.nat r) (by simp only [Nat.max_def] at this; split at this <;> omega)) $$ Hlb
 
 /-- The snapshot goroutine's snapshot `(x, tx)` as the store's latest (`latestOk`; the length bound
 of its bytes from the store's commit, SNAP-2). -/
@@ -744,7 +809,7 @@ theorem install_commit (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (x st
       rw [hl] at Hold; simp only [latIdxD] at Hold
       unfold newerSnap sinkMeta; dsimp only
       rw [if_pos (by rw [hs, ht]; omega)]
-  imod mono_nat_own_update (latIdxD (some ((sinkMeta ver idx term cfgIdx cfg id b), b)))
+  imod latLoAuth_update rc (some ((sinkMeta ver idx term cfgIdx cfg id b), b))
     (show latIdxD X.lat ≤ uint.nat idx by omega) $$ Hlat with ⟨Hlat, #Hllb⟩
   imod ghostVar_update_halves (X.s, X.tp, dp') _ _ _ $$ Hsv Hv with ⟨Hsv, Hv⟩
   imod ghostVar_update_halves (some (x, st, id)) _ _ _ $$ Hpd Hpend with ⟨Hpd, Hpend⟩
@@ -883,7 +948,7 @@ theorem own_commit (γ : GNames) (rc : RCtx GF) (i : SID) (x tx : Nat) (id : GoS
         cases hd : X.dp with
         | none => rfl
         | some d => obtain ⟨_, _, h, _⟩ := Hok.2.2.2.2.2.2.2.2 d hd; rw [hl] at h; cases h
-      imod mono_nat_own_update (latIdxD (some ((sinkMeta (W64 1) (W64 x) (W64 tx) ci cfg id b), b))) (by simp [latIdxD]) $$ Hlat with ⟨Hlat, #Hlbn⟩
+      imod latLoAuth_update rc (some ((sinkMeta (W64 1) (W64 x) (W64 tx) ci cfg id b), b)) (by simp [latIdxD]) $$ Hlat with ⟨Hlat, #Hlbn⟩
       ihave Hbp := bootPinF_newLat rc _ (some ((sinkMeta (W64 1) (W64 x) (W64 tx) ci cfg id b), b)) _ _ x (by simp only [latIdxD, sinkMeta]; omega) $$ [Hbp]
       · iframe; iframe #
       imodintro
@@ -925,7 +990,7 @@ theorem own_commit (γ : GNames) (rc : RCtx GF) (i : SID) (x tx : Nat) (id : GoS
           · exact h
         rcases hd : X.dp with _ | d
         · -- no discard pending: the own snapshot becomes the latest, durable
-          imod mono_nat_own_update (latIdxD (some ((sinkMeta (W64 1) (W64 x) (W64 tx) ci cfg id b), b))) (by simp only [latIdxD, sinkMeta]; omega)
+          imod latLoAuth_update rc (some ((sinkMeta (W64 1) (W64 x) (W64 tx) ci cfg id b), b)) (by simp only [latIdxD, sinkMeta]; omega)
             $$ Hlat with ⟨Hlat, #Hlbn⟩
           ihave Hbp := bootPinF_newLat rc _ (some ((sinkMeta (W64 1) (W64 x) (W64 tx) ci cfg id b), b)) _ _ x (by simp only [latIdxD, sinkMeta]; omega) $$ [Hbp]
           · iframe; iframe #
@@ -978,7 +1043,7 @@ theorem own_commit (γ : GNames) (rc : RCtx GF) (i : SID) (x tx : Nat) (id : GoS
           · rw [hxe]; iexact HC0
           ihave %Heqe := CIdx_agree γ x e e0 $$ [$HC $HC0']
           have htx0 : tx = uint.nat m0.Term' := by rw [← he, Heqe]; exact He0.1
-          imod mono_nat_own_update (latIdxD (some ((sinkMeta (W64 1) (W64 x) (W64 tx) ci cfg id b), b))) (by simp only [latIdxD, sinkMeta]; omega)
+          imod latLoAuth_update rc (some ((sinkMeta (W64 1) (W64 x) (W64 tx) ci cfg id b), b)) (by simp only [latIdxD, sinkMeta]; omega)
             $$ Hlat with ⟨Hlat, #Hlbn⟩
           ihave Hbp := bootPinF_newLat rc _ (some ((sinkMeta (W64 1) (W64 x) (W64 tx) ci cfg id b), b)) _ _ x (by simp only [latIdxD, sinkMeta]; omega) $$ [Hbp]
           · iframe; iframe #
@@ -1022,7 +1087,7 @@ theorem own_commit (γ : GNames) (rc : RCtx GF) (i : SID) (x tx : Nat) (id : GoS
           rcases Nat.lt_or_ge (uint.nat m0.Index') x with h | h
           · have := Ht (by omega); exfalso; apply hc; omega
           · exact h
-        ihave #Hlbn := monoNatLbOwn_get _ _ _ $$ Hlat
+        ihave #Hlbn := latLoAuth_get rc $$ Hlat
         iclear Hnew
         imodintro
         iexists X
@@ -1061,7 +1126,7 @@ theorem own_commit (γ : GNames) (rc : RCtx GF) (i : SID) (x tx : Nat) (id : GoS
     have hc : ¬ (uint.nat m.Term' < tx ∨ (uint.nat m.Term' = tx ∧ uint.nat m.Index' ≤ x)) := by omega
     have hnew : newerSnap (some (m, b')) (sinkMeta (W64 1) (W64 x) (W64 tx) ci cfg id b) b = some (m, b') := by
       simp only [newerSnap, sinkMeta, htt, hix]; split <;> first | rfl | (exfalso; omega) | simp_all
-    ihave #Hlbn := monoNatLbOwn_get _ _ _ $$ Hlat
+    ihave #Hlbn := latLoAuth_get rc $$ Hlat
     iclear Hnew
     imodintro
     iexists X

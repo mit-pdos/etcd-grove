@@ -422,12 +422,12 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     ipureintro; exact ⟨rfl, hctv⟩
   iintro HW
   iunfold stWin at HW
-  icases HW with (⟨%s', %p', -, Hwr⟩ | ⟨%vb, %Hvb⟩ | ⟨%kb, %v, %D2, %g2, -, HstQ, HpwQ⟩)
+  icases HW with (⟨%s', %p', -, Hwr⟩ | ⟨%vb, %s0, %Hvb, -⟩ | ⟨%kb, %v, %D2, %g2, -, HstQ, HpwQ⟩)
   · unfold winRes
     icases Hwr with ⟨HpwQ, -⟩
     icombine Hpw HpwQ gives %Hag
     cases Hag.2
-  · cases Hvb
+  · cases Hvb.1
   iunfold stVq at HstQ
   icombine HstV HstQ gives %Hag
   obtain ⟨-, Hag⟩ := Hag
@@ -636,7 +636,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
       rotate_left
       · exfalso; apply Hif; have := He.2; word
       icases Hfirst with (%hn | #HFI)
-      · cases hn
+      · cases hn.1
       iunfold isLogStoreFirst at HFI
       simp only [Hif, decide_true]
       wp_auto
@@ -826,7 +826,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
             rcases Nat.lt_or_ge X.s.log.length d.x with hlt | hge'
             · have := (proto.ent_le_length (hlog2.1 _ _ he0)).2; omega
             · obtain ⟨e3, he3⟩ := proto.ent_isSome X.s.log d.x Hdpp.2.1 hge'
-              have h3 := hlog2.2 d.x hlo hge'
+              have h3 := hlog2.2.1 d.x hlo hge'
               rw [he3] at h3
               exact hr0m _ _ h3
           wp_if_destruct
@@ -1154,7 +1154,13 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     · unfold raftImm; rw [hLID] at *; iframe #
       try (iexists _; iexact RestoreCommittedLogs)
     isplitr
-    · unfold raftIfaces
+    · ihave #Hfx : (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst logsI rc.ownL) $$ []
+      · icases Hfirst with (%hn | #HFI)
+        · ileft; ipureintro; exact hn.2
+        · rcases hfx : rc.fx
+          · ileft; ipureintro; rfl
+          · iright; iframe #; ipureintro; rfl
+      unfold raftIfaces
       rw [show logWin γ rc' i = logWin γ rc i from rfl, show stWin γ rc' i = stWin γ rc i from rfl,
         show snapWin γ rc' i = snapWin γ rc i from rfl, show rc'.ownL = rc.ownL from rfl,
         show rc'.ownS = rc.ownS from rfl, show rc'.ownSS = rc.ownSS from rfl, show rc'.snapP = rc.snapP from rfl,
@@ -1172,6 +1178,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
         | (rw [show (stWin γ rc i) = (fun op => stWin γ rc i op) from rfl]; unfold stWin; iexact HstableC)
         | iexact HtransC
         | (unfold isTransport; iexact HtransC)
+        | iexact Hfx
         | (ipureintro; first | exact Hnmono | exact Hpv | exact Hnb | exact ⟨Hpv, Hnb⟩)
         | isplitr)
     isplitr

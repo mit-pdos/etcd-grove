@@ -64,6 +64,8 @@ theorem raft_crash_snap {E : CoPset} (hE : ↑durN ⊆ E) :
     iunfold durBody at Hb
     icases Hb with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HL, HS, HSS, %Hp, %Hq, -, Hcomp, %Hr, %Hs5,
       Hlaa, Hlat, Hpend, Htp, Hdp⟩
+    iunfold latLoAuth at Hlaa
+    icases Hlaa with ⟨Hlaa, -⟩
     unfold srvDead deadCore
     iframe
     ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2, Hq, Hr, Hs5⟩
