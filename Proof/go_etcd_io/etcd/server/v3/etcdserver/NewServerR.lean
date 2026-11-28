@@ -294,17 +294,24 @@ theorem NewServer.wp_proofRG
   imod restart_peerURLs ρ.rd.raft ρ.rd.kv A (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hpurl
   · rw [HρRaft]; iexact HA0
   rw [HρRaft] at Hpurl
+  -- (A-1, 2026-11-28) raft's `TermPos` of the durable state, in the server's cluster (non-empty boot log)
+  icases srvRaftLogInv_bootLen_pos _ $$ Hsrl with %Hbp
+  icases raftState_termPos γ.cl _ S (by rw [HρRaft] at Hbp; exact Hbp) $$ HrS with ⟨HrS, %Htp⟩
   -- `bootstrap`'s restart contract at the image (D6 T4: its instance, `bootstrapAtR`)
   ihave #Hboot' := HbootR
   iunfold bootstrapAtR at Hboot'
   ihave Hbc := Hboot' $$ %Hs [] [] []
   · ipureintro
-    -- WIP (A-1, 2026-11-28): the restarted records' hard state has a non-zero term once the stored index is
-    -- non-zero. Missing at this caller: the stop image (`wal.stopImage`, and the crash image's
-    -- `wal.crashImageR`) does not carry raft's `TermPos` of the saved hard state (`1 ≤ σ.hs.Commit' →
-    -- 1 ≤ σ.hs.Term'`, `ownRaftGhost_termPos`/`rnHsC`'s F2' at the last `Save`), nor `σ.commit =
-    -- uint.nat σ.hs.Commit'` with it; with both, `i ≤ σ.commit` (`Hsw.2.2`) gives it.
-    have Hterm : uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0 := sorry
+    -- (A-1, 2026-11-28) the records' hard state has a non-zero term once the stored index is non-zero:
+    -- `i ≤ σ.commit ≤ S.commit` (`StorageHolds`), `σ.hs.Term' = S.term`, raft's `TermPos` of `S`
+    have Hterm : uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0 := by
+      by_cases hi : uint.nat i = 0
+      · exact Or.inl hi
+      · right
+        obtain ⟨-, -, -, hT, -, -, -, hSc, -⟩ := Hsw.1
+        have hic := Hsw.2.2
+        have h1 := Htp (by word)
+        rw [hT]; intro h0; rw [h0] at h1; revert h1; word
     exact ⟨Hsw.2.1, Hsw.2.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm⟩
   · iexists ρo.rd.kv, A, u
     iframe Hmvi
