@@ -236,9 +236,12 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           ihave #HtokC : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
           · iintro !> -; iexact Htk
           imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0
-          wp_apply hLR s E ρ ctx cd tok _ id (fun _ => iprop(True)) 0 $$ [Ilt ILg IRD] as %resp %err ⟨Ilt, ILg, IRD, Hres⟩
+          ihave Hcu := Hcred
+          imod Hcu with Hc1
+          ihave Htk := reqIdTok_zero ρ ctx $$ [$HridZ $Hc1]
+          wp_apply hLR s E ρ ctx cd tok _ id (fun _ => iprop(True)) 0 $$ [Ilt ILg IRD Htk] as %resp %err ⟨Ilt, ILg, IRD, Hres⟩
           · rw [hoff, isServerReqM_false]
-            iframe #; iframe Ilt ILg IRD
+            iframe #; iframe Ilt ILg IRD Htk
             isplitr
             · ipureintro; exact hRL
             isplitr

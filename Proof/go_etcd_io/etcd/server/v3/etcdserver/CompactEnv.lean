@@ -158,8 +158,9 @@ theorem compactableOk_server_of (hC : EtcdServer.Compact.spec (GF := GF) (hG := 
       (by omega)
     iunfold kvRevLb at Hrev; iexact Hrev
   -- (M2, the storage side, item 35) the permit's revision is past `0`: the scope premise
-  iapply (hC s E ρ ctx cd p r (by omega)) $$ [Hlt Hlr Hrd Hmr Hp]
-  · iframe Hlt Hlr Hrd Hmr; iframe #
+  ihave Htk := reqIdTok_zero ρ ctx $$ [$HridZ $Hcred]
+  iapply (hC s E ρ ctx cd p r (by omega)) $$ [Hlt Hlr Hrd Hmr Hp Htk]
+  · iframe Hlt Hlr Hrd Hmr Htk; iframe #
     isplitr
     · ipureintro; exact hcmp
     iunfold compactReqIs

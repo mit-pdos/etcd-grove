@@ -62,8 +62,11 @@ theorem lessorRevokeOk_of_server (hLR : EtcdServer.LeaseRevoke.spec (GF := GF) (
   -- the permit at the server's context form (`hdrBoundM_tok`)
   ihave Hp := leaseRevokePermitM_mono E.authOn ρ.raft ρ.kv _ (hdrBoundM true s E tok) id Q
     (fun hm => hdrBoundM_tok s E tok hm) $$ Hp
-  wp_apply (hLR s E ρ ci cd tok r id Q n) $$ [Hlt HLg HRD Hp] as %resp %err ⟨Hlt, HLg, HRD, Hans⟩
-  · iframe # Hlt HLg HRD
+  ihave Hcu := Hcred
+  imod Hcu with Hc1
+  ihave Htk := reqIdTok_zero ρ ci $$ [$HridZ $Hc1]
+  wp_apply (hLR s E ρ ci cd tok r id Q n) $$ [Hlt HLg HRD Hp Htk] as %resp %err ⟨Hlt, HLg, HRD, Hans⟩
+  · iframe # Hlt HLg HRD Htk
     isplitr
     · ipureintro; exact h
     isplitr
