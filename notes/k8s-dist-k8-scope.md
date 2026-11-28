@@ -2154,3 +2154,30 @@ in `RunStore.wp_proof` (no `Link`/`Results` reaches it): the `apply` closure, th
 
 **Build of record**: `b681c19baf`, fk-lean1, exit 0, 0 errors (K8-42's 12 targets; one `sorry` warning outside generated code, `RunStore.wp_proof`'s WIP; log `/shared/tmp/k843-build1.log`). `etc/tier-check.py --check`: ok.
 - **Next**: (a), (b), (c) above, in that order; then `RunStore`'s link.
+
+## Handoff K8-44 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, top-level statement, trusted text or Go changed (rule #8). **WIP `sorry`**: one,
+in `RunStore.wp_proof` (no `Link`/`Results` reaches it): the tail after `RunLin2`.
+
+- **Coordinator decisions (etcd-grove-03), recorded**: K8-43's `RunLin2.specChk` post fix (covers every case, empty unless
+  `Ok`) is **accepted** (internal; `RunStore` its only user). The watch bound in `storeDoOk`, discharged by "`Serve` via
+  `consume.spec`", is **accepted**.
+- **Done** (`RunStore.lean`): (1) `addrs`/`codec`/`tbl` persisted; `past`/`pinned`/`rawLost` each in an invariant under
+  `k8sdistAtomN` (plain ownership, `ownInt64_zero`/`ownBool_zero`), with local triples `wp_Int64_Add_inv`,
+  `wp_Int64_Load_inv`, `wp_Bool_Store_inv`, `wp_Bool_Load_inv` over Perennial's `sync.atomic.*.wp_*` (imports
+  `Perennial.Proof.sync.atomic.Link`, base tier); (2) the `gen` closure from `Gen.spec`; (3) the `apply` closure
+  (`applySpec` over `Hdo`: AU passed through, `PastRead`/`PinnedRead` + counter adds, `Record`, `rawLost`, post via
+  `revsBelow_of`).
+- **Spec defect found and fixed** (ledger 2026-11-28 "`storeDoOk`"; **for coordinator review**): `storeDoOk`'s triple was
+  of `remote.Do(…, #StoreAttempt)`, but `StoreAttempt` is already a `val` and `#` is `intoVal` (not the identity), so it
+  was about a call the closure never makes. Now `(Val StoreAttempt)`. No discharger existed yet.
+- **Left**: (c) after `RunLin2`: `HistoryRevs` via `historyRevs_premises` + `lin_hist_lists (K := wkKeysL)` +
+  `seedSharedL_in/_fit`. **Caution**: `lin_hist_lists` needs `OpsIn wkKeysL`/`OpsFit` of `histOf lops`, i.e. `GenInA`
+  of every recorded input; `distS.ioOk` does not carry `GenInA` (only `inOkD` does). Check whether `k8setcd3S`'s ioOk
+  gives it; otherwise add `GenInA x` to `distS`'s ioOk pure part (the `apply` closure has `hga` at hand, a one-line
+  change in its post). Then the observer's `History`, `CheckShared`; then `RunStore`'s link (it now also uses
+  Perennial's atomics directly, no new hypotheses).
+
+**Build of record**: `7a333e1e21` + this note, fk-lean1, exit 0 (K8-42's 12 targets; one `sorry` warning in k8s/dist,
+`RunStore.wp_proof`'s WIP; log `/shared/tmp/k844-build1.log`). `etc/tier-check.py --check`: ok.
