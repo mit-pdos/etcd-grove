@@ -21,6 +21,7 @@ public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetSuccess
 public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.TxnRequest__GetFailure
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Tracer__Start
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__End
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__Step
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__LogIfLong
 public import Spec.go_opentelemetry_io.otel.trace.WithAttributes
@@ -141,7 +142,7 @@ set_option hygiene false in
 local macro "txn_defer" : tactic => `(tactic| (
   (try wp_auto)
   icases Hown with ⟨%teL, HownL⟩
-  wp_apply hLong trc teL _ $$ [HownL]
+  wp_apply hLong trc teL _ $$ [HownL] as ⟨%vE, HtE, %HsE⟩
   · iexact HownL
   (try wp_auto)
   wp_apply time.wp_Since as %_ -
@@ -163,8 +164,18 @@ local macro "txn_defer" : tactic => `(tactic| (
   (try wp_auto)
   wp_apply Hobs
   (try wp_auto)
-  wp_apply HEnd
+  wp_apply hEnd trc vE $$ [HtE] as -
+  · iframe HtE; ipureintro; exact HsE
   (try wp_auto)))
+
+set_option hygiene false in
+/-- (etcd-io/etcd#22774) The deferred `trace.End()`, from the trace's ownership `H`. -/
+local macro "txn_end" h:ident : tactic => `(tactic| (
+  first
+  | ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTraceOpt_split_end trc false $$ $h:ident
+  | ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTrace_split_end trc false $$ $h:ident
+  wp_apply hEnd trc vE $$ [HtE] as -
+  · iframe HtE; ipureintro; exact HsE))
 
 set_option hygiene false in
 /-- A read-only transaction's error answer (`HeE : applyErrIs err`). -/
@@ -702,21 +713,16 @@ set_option maxRecDepth 20000 in
 set_option maxHeartbeats 8000000 in
 theorem EtcdServer.Txn.wp_proof
     (hRO : txn.IsTxnReadonly.spec (GF := GF) (hG := hG))
-    (hTS : traceutil.Tracer.Start.spec (GF := GF) (hG := hG))
-    (hWA : trace.WithAttributes.spec (GF := GF) (hG := hG))
     (hGC : TxnRequest.GetCompare.spec (GF := GF) (hG := hG))
     (hFCK : firstCompareKey.spec (GF := GF) (hG := hG))
-    (hAS : «attribute».String.spec (GF := GF) (hG := hG))
     (hGS : TxnRequest.GetSuccess.spec (GF := GF) (hG := hG))
     (hFOK : firstOpKey.spec (GF := GF) (hG := hG))
     (hFOT : firstOpType.spec (GF := GF) (hG := hG))
     (hFOL : firstOpLease.spec (GF := GF) (hG := hG))
-    (hAI64 : «attribute».Int64.spec (GF := GF) (hG := hG))
-    (hAI : «attribute».Int.spec (GF := GF) (hG := hG))
     (hGF : TxnRequest.GetFailure.spec (GF := GF) (hG := hG))
-    (hAB : «attribute».Bool.spec (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hET : traceutil.EnsureTrace.spec (GF := GF) (hG := hG))
+    (hEnd : traceutil.Trace.End.spec (GF := GF) (hG := hG))
     (hSer : txn.IsTxnSerializable.spec (GF := GF) (hG := hG))
     (hStep : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
     (hCTA : apply.CheckTxnAuth.spec (GF := GF) (hG := hG))
@@ -791,13 +797,16 @@ theorem EtcdServer.Txn.wp_proof
   wp_apply hRO r t $$ []
   · iframe Hrt
   (try wp_auto)
+  -- (etcd-io/etcd#22774) the trace's fields, its child span started by `EnsureTrace` (no
+  -- `Tracer.Start` here any more), then `defer trace.End()`
+  wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
+  · iframe Hlgf; iframe Hlr; iexact Hlgn
+  (try wp_auto)
   wp_apply hGC r csl $$ []
   · iframe Hc; ipureintro; exact Hrn
   (try wp_auto)
   wp_apply hFCK csl cps t.cmps $$ [] as %k1 -
   · iframe Hcm Hcs
-  (try wp_auto)
-  wp_apply hAS as %a1 -
   (try wp_auto)
   wp_apply hGS r ssl $$ []
   · iframe Hs; ipureintro; exact Hrn
@@ -805,15 +814,11 @@ theorem EtcdServer.Txn.wp_proof
   wp_apply hFOK ssl sps t.thenOps $$ [] as %k2 -
   · iframe Hsm Hss
   (try wp_auto)
-  wp_apply hAS as %a2 -
-  (try wp_auto)
   wp_apply hGS r ssl $$ []
   · iframe Hs; ipureintro; exact Hrn
   (try wp_auto)
   wp_apply hFOT ssl sps t.thenOps $$ [] as %k3 -
   · iframe Hsm Hss
-  (try wp_auto)
-  wp_apply hAS as %a3 -
   (try wp_auto)
   wp_apply hGS r ssl $$ []
   · iframe Hs; ipureintro; exact Hrn
@@ -821,71 +826,45 @@ theorem EtcdServer.Txn.wp_proof
   wp_apply hFOL ssl sps t.thenOps $$ [] as %k4 -
   · iframe Hsm Hss
   (try wp_auto)
-  wp_apply hAI64 as %a4 -
-  (try wp_auto)
   wp_apply hGC r csl $$ []
   · iframe Hc; ipureintro; exact Hrn
-  (try wp_auto)
-  wp_apply hAI as %a5 -
   (try wp_auto)
   wp_apply hGS r ssl $$ []
   · iframe Hs; ipureintro; exact Hrn
   (try wp_auto)
-  wp_apply hAI as %a6 -
-  (try wp_auto)
   wp_apply hGF r fsl $$ []
   · iframe Hfl; ipureintro; exact Hrn
   (try wp_auto)
-  wp_apply hAI as %a7 -
-  (try wp_auto)
-  wp_apply hAB as %a8 -
-  (try wp_auto)
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl
-  iintro %asl ⟨-, -⟩
+  iintro %fsl' ⟨Hfl', Hflc⟩
   (try wp_auto)
-  wp_apply hWA as %opt -
-  (try wp_auto)
-  wp_apply wp_slice_literal
-  isplitr
-  · ipureintro; rfl
-  iintro %osl ⟨-, -⟩
-  (try wp_auto)
-  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, -, #Hlibw, -⟩
-  · iframe Htr Hlib; iunfold mvcc.txnCtx; iright; iexact Hctx
-  ihave #Hctx1 := Hctx1w $$ Hctx
-  ihave #Hlib1 := Hlibw $$ Hlib
-  ihave #Hspc1 := Hspw $$ Hspc
-  iunfold trace.isSpan at Hsp
-  icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
-  subst Hsi
-  (try wp_auto)
-  wp_apply hLg s w.lg $$ [Hlr] as ⟨-, Hlr⟩
-  · iframe Hlgf; iframe Hlr; iexact Hlgn
-  (try wp_auto)
-  wp_apply wp_slice_literal
-  isplitr
-  · ipureintro; rfl
-  iintro %fsl' ⟨Hfl, Hflc⟩
-  (try wp_auto)
-  wp_apply hET ctx1 _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
-    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #HmdE, %vs2, #Hctx2, Hctx2w, #Hspw2, #Hlibw2⟩
-  · iframe Hctx1t
+  wp_apply hET ctx _ ot te w.lg _ _ $$ [Hto Hfl' Hflc]
+    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #HmdE, %vs2, #Hctx2, Hctx2w, #Hspw2, #Hlibw2, -⟩
+  · iframe Hct Hto HlgnO
     isplitr
-    · iapply Hctr1 $$ Hct
-    iframe Hto HlgnO
-    iunfold traceutil.ownFields
-    iexists _
-    iframe Hfl Hflc
-    ipureintro
-    exact traceutil.fieldsWf_cons_bool _ _ _ traceutil.fieldsWf_nil
-  ihave #Hctx2i := Hctx2w $$ Hctx1
-  ihave #Hspc2 := Hspw2 $$ Hspc1
-  ihave #Hlib2 := Hlibw2 $$ Hlib1
+    · iunfold mvcc.txnCtx; iright; iexact Hctx
+    isplitl [Hfl' Hflc]
+    · iunfold traceutil.ownFields
+      iexists _
+      iframe Hfl' Hflc
+      ipureintro
+      exact traceutil.fieldsWf_cons_string _ _ _
+        (traceutil.fieldsWf_cons_string _ _ _
+          (traceutil.fieldsWf_cons_string _ _ _
+            (traceutil.fieldsWf_cons_int _ _ _ (.int64 _) _
+              (traceutil.fieldsWf_cons_int _ _ _ (.int _) _
+                (traceutil.fieldsWf_cons_int _ _ _ (.int _) _
+                  (traceutil.fieldsWf_cons_int _ _ _ (.int _) _
+                    (traceutil.fieldsWf_cons_bool _ _ _ traceutil.fieldsWf_nil)))))))
+    iright
+    iapply trace.spanValOk_of_libCtxOk $$ Hlib
+  ihave #Hctx2i := Hctx2w $$ Hctx
+  ihave #Hspc2 := Hspw2 $$ Hspc
+  ihave #Hlib2 := Hlibw2 $$ Hlib
   ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
-  · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
-    iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$HmdE $Htok1]
+  · iapply auth.ctxToken_transfer_gate E.authOn ctx ctx2 tok $$ [$HmdE $HtokC]
   (try wp_auto)
   cases hro : txn.txnReadonly t
   · -- a write: through raft, as `Put`; the modes differ at the permit and the grant
@@ -896,7 +875,7 @@ theorem EtcdServer.Txn.wp_proof
       (try wp_auto)
       wp_apply time.wp_Now as %now -
       (try wp_auto)
-      wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', #Hmd3, -, -, -, -, #Hdel3⟩
+      wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', #Hmd3, -, -, -, #Htr3, #Hdel3⟩
       · ipureintro; right; right; left; rfl
       ihave ⟨%ctx3, %vs3, %Hc3e, #Hctx3⟩ := Hc3w $$ %_ Hctx2i
       subst Hc3e
@@ -927,6 +906,14 @@ theorem EtcdServer.Txn.wp_proof
         · iintro %hne; exact absurd rfl hne
         · itrivial
         · iexact HΦ'
+      -- (etcd-io/etcd#22774) the trace, which `raftRequest` steps, carried by `WithValue`
+      ihave #Hct3 : traceutil.ctxTraceIs ctx3 (some trc) $$ []
+      · rw [show ctx3 = c3' from GoInterface.ok.inj Hc3e']
+        iapply Htr3
+        · ipureintro
+          simp [go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty,
+            go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty]
+        iexact Hct2
       (try wp_auto)
       ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
       iStructNamed Hirr
@@ -980,10 +967,12 @@ theorem EtcdServer.Txn.wp_proof
       ihave Hnp := txnPermit_of_false _ _ _ _ _ $$ Hnp
       iunfold txnPermit at Hnp
       icases Hnp with ⟨%Htp, Hnp⟩
+      ihave Hown0' : traceutil.ownTraceOpt (some trc) false $$ [Hown0]
+      · simp only [traceutil.ownTraceOpt]; iexact Hown0
       wp_apply hRR s E ρ ctx3 _ «$a1_ptr» (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L)))
-          F rfl (apply.irrDepthOk_irrTxn (Hdpt hro)) (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty])
-          $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
-      · iframe # Hlt Hard Hcred
+          F (some trc) false rfl (apply.irrDepthOk_irrTxn (Hdpt hro)) (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty])
+          $$ [Hlt Hard Hcred Header Hnp Hown0'] as %resp %err ⟨Hlt, Hard, Hown, Hres⟩
+      · iframe # Hlt Hard Hcred Hown0'
         isplitl [Hnp]
         · iapply txnPermit_reqPropOk ρ.kv tw Q γc
           iunfold txnPermit
@@ -1020,7 +1009,7 @@ theorem EtcdServer.Txn.wp_proof
         -- the transaction's result, with its token
         imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQq Htok Hlc1 with HQ
         (try wp_auto)
-        wp_apply HEnd
+        txn_end Hown
         (try wp_auto)
         iapply HΦ
         iframe Hlt
@@ -1064,7 +1053,7 @@ theorem EtcdServer.Txn.wp_proof
         (try wp_auto)
         rcases err with ei | _
         · (try wp_auto)
-          wp_apply HEnd
+          txn_end Hown
           (try wp_auto)
           iapply HΦ
           iframe Hlt
@@ -1095,7 +1084,7 @@ theorem EtcdServer.Txn.wp_proof
       (try wp_auto)
       wp_apply time.wp_Now as %now -
       (try wp_auto)
-      wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', #Hmd3, -, -, -, -, #Hdel3⟩
+      wp_apply hWV ctx2 ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _ $$ [] as %c3 ⟨%Hc3, -, #Hc3w, %c3', %vs3', %Hc3e', #Hmd3, -, -, -, #Htr3, #Hdel3⟩
       · ipureintro; right; right; left; rfl
       ihave ⟨%ctx3, %vs3, %Hc3e, #Hctx3⟩ := Hc3w $$ %_ Hctx2i
       subst Hc3e
@@ -1133,6 +1122,14 @@ theorem EtcdServer.Txn.wp_proof
         iapply auth.ctxToken_transfer ctx2 c3' tok
         iframe Hmd3
         iapply HtokC2; ipureintro; first | rfl | exact hon
+      -- (etcd-io/etcd#22774) the trace, which `raftRequest` steps, carried by `WithValue`
+      ihave #Hct3 : traceutil.ctxTraceIs ctx3 (some trc) $$ []
+      · rw [show ctx3 = c3' from GoInterface.ok.inj Hc3e']
+        iapply Htr3
+        · ipureintro
+          simp [go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty,
+            go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty]
+        iexact Hct2
       (try wp_auto)
       ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
       iStructNamed Hirr
@@ -1182,10 +1179,12 @@ theorem EtcdServer.Txn.wp_proof
       (try wp_auto)
       -- (2026-10-20, linkv-txn stage A) the token of the transaction's result
       imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
+      ihave Hown0' : traceutil.ownTraceOpt (some trc) false $$ [Hown0]
+      · simp only [traceutil.ownTraceOpt]; iexact Hown0
       wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (txnQhOn ρ.kv tw γc Q)
-          F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
-          $$ [Hlt Hard Hcred Header Hau] as %resp %err ⟨Hlt, Hard, Hres⟩
-      · iframe # Hlt Hard Hcred
+          F (some trc) false rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
+          $$ [Hlt Hard Hcred Header Hau Hown0'] as %resp %err ⟨Hlt, Hard, Hown, Hres⟩
+      · iframe # Hlt Hard Hcred Hown0'
         isplitr
         · iintro !> -; iapply HtokR; first | itrivial | (ipureintro; trivial)
         isplitl [Hau]
@@ -1238,7 +1237,7 @@ theorem EtcdServer.Txn.wp_proof
           (modelOutM_true_table ρ.kv _ Lq x.log _ Hmo) hne
         imod kvRes_take γc Q _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ
         (try wp_auto)
-        wp_apply HEnd
+        txn_end Hown
         (try wp_auto)
         iapply HΦ
         iframe Hlt
@@ -1283,7 +1282,7 @@ theorem EtcdServer.Txn.wp_proof
         (try wp_auto)
         rcases err with ei | _
         · (try wp_auto)
-          wp_apply HEnd
+          txn_end Hown
           (try wp_auto)
           iapply HΦ
           iframe Hlt
@@ -1403,7 +1402,7 @@ theorem EtcdServer.Txn.wp_proof
       · -- the read index's error: returned
         subst Hv
         wp_auto
-        wp_apply HEnd
+        txn_end Hown0
         (try wp_auto)
         iapply HΦ
         iframe Hlt
@@ -1549,7 +1548,7 @@ theorem EtcdServer.Txn.wp_proof
       · -- the read index's error: returned
         subst Hv
         wp_auto
-        wp_apply HEnd
+        txn_end Hown0
         (try wp_auto)
         iapply HΦ
         iframe Hlt

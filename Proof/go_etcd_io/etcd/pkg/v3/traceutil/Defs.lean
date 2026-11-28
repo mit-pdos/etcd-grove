@@ -129,6 +129,12 @@ theorem traceutil.ownTrace_split_end (t : Loc) (e : Bool) :
   · iexact Hlz
   ipureintro; exact Hspk
 
+/-- `ownTrace_split_end` for a context's trace (`ownTraceOpt (some t)`). -/
+theorem traceutil.ownTraceOpt_split_end (t : Loc) (e : Bool) :
+    traceutil.ownTraceOpt (GF := GF) (some t) e ⊢ ∃ v : traceutil.Trace, t ↦ v ∗
+      ⌜traceutil.spanOk v.span'⌝ ∗ (t ↦ v -∗ traceutil.ownTrace t e) :=
+  traceutil.ownTrace_split_end t e
+
 /-- No fields: the `nil` slice (a variadic call without arguments). -/
 theorem traceutil.ownFields_nil : ⊢ traceutil.ownFields (GF := GF) slice.nil := by
   unfold traceutil.ownFields
