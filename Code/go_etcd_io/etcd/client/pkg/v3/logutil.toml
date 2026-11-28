@@ -1,20 +1,12 @@
 # Types and names only: function and method bodies are axiomatized.
-translate = ["!*"]
-imports = ["!*"]
+# (prove-logutil, 2026-11-28) the package variables, so that their initializers are translated
+# (`etc/gen-init.py`; until then `DefaultZapLoggerConfig`'s was the trust-boundary axiom
+# `opaqueInitsOk`, and `DefaultLogFormat`/`DefaultLogLevel` were goose `[[skip]]` entries, #23), with
+# what `DefaultZapLoggerConfig` calls: `ConvertToZapLevel` (zapcore's `Level.Set`) and zap's
+# `NewAtomicLevelAt`
+translate = ["!*", "JSONLogFormat", "ConsoleLogFormat", "JsonLogFormat",
+  "DefaultLogFormat", "DefaultLogLevel", "DefaultZapLoggerConfig", "ConvertToZapLevel"]
+imports = ["!*", "go.uber.org/zap", "go.uber.org/zap/zapcore", "time"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true
-
-# --- skipped package variables (mit-pdos/etcd-grove#23) ---
-# Not translated: no Lean name, no initializer, no allocation (goose `[[skip]]`; until 2026-11-22
-# their initializers were untranslated, `opaqueInitsOk`). goose refuses a reference to one from
-# translated code, so no verified code reads them; each reason says why not running the
-# initializer is unobservable.
-[[skip]]
-names = ["DefaultLogFormat", "DefaultLogLevel"]
-reason = """
-Literals: composite literals, conversions and allocations (`make`, `new`, `&T{}`) of constants,
-function values (built, not called) and other package variables' values or addresses, with no call.
-Each terminates, cannot panic (its sizes, indices and keys are constants the compiler checks) and
-has no effect beyond its variable."""
-# --- end of skipped package variables ---
