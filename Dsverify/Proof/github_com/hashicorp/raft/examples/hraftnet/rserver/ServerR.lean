@@ -665,14 +665,125 @@ theorem ServerR.wp_proof
   · iframe #
   unfold armPost
   icases Hap with ⟨Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
-  have hNR := wp_NewRaft hTB cp c' _ ⟨_, #dp⟩ ⟨_, #dp⟩ ⟨_, #sp⟩ _ rpcCh (K.γs n) (sidOf (W64 (j : Int)))
-      (rcOf K n g gs alb rg.dn) _ X t
+  have hNR := wp_NewRaft hTB cp c' ⟨Store.ty.PointerType, #fsm⟩ ⟨Disk.ty.PointerType, #dp⟩
+      ⟨Disk.ty.PointerType, #dp⟩ ⟨Snaps.ty.PointerType, #sp⟩ ⟨rpctransport.Transport.ty.PointerType, #tr⟩ rpcCh
+      (K.γs n) (sidOf (W64 (j : Int))) (rcOf K n g gs alb rg.dn) (interface.mkOk errors.errorString.ty.PointerType #eofl)
+      X t
   simp only [rcOf] at hNR ⊢
   wp_apply hNR
     $$ [$Hcp $HFSM $HLS $HST $HSS $Heof $HT $HI $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
-  · sorry
-  sorry
+  · isplitr; · ipureintro; exact hcfg'
+    isplitr; · ipureintro; exact store_fsmNotBatching fsm
+    isplitr; · ipureintro; go_type_set
+    isplitr; · ipureintro; exact Or.inr (by go_type_set)
+    isplitr; · ipureintro; go_type_set
+    isplitr; · ipureintro; exact HRec
+    ipureintro
+    refine ⟨?_, ⟨bootSrvs n, ?_, hg⟩⟩
+    · rw [hcv, hsrvs]
+    · show srvsOkIn (K.γs n).srvs (bootSrvs n); rw [hsrvs]; exact hok
+  try wp_auto
+  -- the API
+  wp_apply (wp_New r fsm _ _ (K.γs n) (⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, fsmOwn alb,
+        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+      (K.fcs n) alb) as %api ⟨#Hapi, %Hann⟩
+  · iframe #; ipureintro; rfl
+  ihave HRa := apiRcv _ api _ (apiRcvLaws_svcK _ api K n (apiRcvLaws_of wpAp wpAV wpAN wpDV wpRS wpLT
+      wpSn api (K.γs n) (⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, fsmOwn alb,
+        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+      (K.fcs n) alb wpRd wpSt)) $$ []
+  · isplitr; · ipureintro; exact Hann
+    isplitr; · iexact Hcs
+    isplitr
+    · isplitr; · iexact Hsvinit
+      iexact Hapi
+    iexact Hc
+  wp_apply (wp_SRegister srv γs γo _ hraftCodec (ptrI service.API.ty api) (apiSvcK K) go!"API"
+      (W8 65) go!"PI" rfl (by decide)) $$ [Hso HRa] as %e2 ⟨%He2, #Hreg2, Hso⟩
+  · iframe Hso; iframe #
+    isplitr; · ipureintro; simp [GMap.mem_iff]
+    unfold apiSvcK
+    iexact HRa
+  subst He2
+  try wp_auto
+  -- serve: `listen` at the server's address, `Accept` on a goroutine of its own
+  wp_apply wp_ServerAddrs as %ss ⟨%L2, Hss2, %HL2⟩
+  subst HL2
+  ihave %Hslen := ownSlice_len $$ Hss2
+  have hsb : 0 ≤ sint.Z (W64 (j : Int) - W64 1) ∧ sint.Z (W64 (j : Int) - W64 1) < sint.Z ss.len := by
+    have : serverAddrs.length = 6 := rfl
+    constructor <;> word
+  try (rw [ite_eq_left hsb])
+  have hsa : serverAddrs[(sint.Z (W64 (j : Int) - W64 1)).toNat]? =
+      some (serverAddrs.getD (j - 1) go!"") := by
+    rw [show (sint.Z (W64 (j : Int) - W64 1)).toNat = j - 1 by word, List.getD_eq_getElem?_getD,
+      List.getElem?_eq_getElem (by have : serverAddrs.length = 6 := rfl; omega)]
+    rfl
+  wp_apply (wp_load_slice_index ss _ serverAddrs _ _ hsb.1) $$ [Hss2] as Hss2
+  · iframe; ipureintro; exact hsa
+  have haok : addrOk (serverAddrs.getD (j - 1) go!"") = true := by
+    have : j - 1 < 6 := by omega
+    generalize hk : j - 1 = k at this
+    rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 by omega) with
+      rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+  wp_apply (wp_listen (serverAddrs.getD (j - 1) go!"")) as %lv ⟨%l, #Hli, Hnl, #Hla⟩
+  · isplitr; · ipureintro; exact haok
+    imodintro
+    imod (net.rpc.rpcLisP_lis _ _ _ _) $$ Hlp with ⟨Ht, Hk⟩
+    imodintro
+    isplitl [Ht]
+    · iapply (lisToks_addrOk _ haok).1 $$ Ht
+    · iintro Ht
+      iapply Hk
+      iapply (lisToks_addrOk _ haok).2 $$ Ht
+  iapply fupd_wp
+  imod (lisInv_alloc ⊤ _ l (serverAddrs.getD (j - 1) go!"") true) $$ Hnl with #Hlinv
+  imodintro
+  ihave #Hon := netLisAt_on _ l _ $$ Hla
+  wp_apply wp_fork $$ []
+  · wp_apply (wp_Accept srv γs hraftCodec K.W (serverAddrs.getD (j - 1) go!"") lv l) $$ []
+    · iframe #
+      isplitr; · ipureintro; exact Hb.2
+      isplitr; · iapply net.rpc.isServerO_any $$ Hsrv
+      imodintro
+      iintro %a ⟨%hok, %hacc⟩
+      have ha : a = serverAddrs.getD (j - 1) go!"" := ((lisAccepts_addrOk haok).1 hacc).symm
+      subst ha
+      isplitr
+      · unfold net.rpc.rpcAddr
+        iapply net.rpc.rpcLisP_addrOk _ _ _ _ haok $$ Hlp
+      · unfold net.rpc.srvServes
+        iintro !> %svc %S %HS
+        have h := hss j svc hj1 hj2
+        rw [HS] at h
+        by_cases hr : svc = svcName
+        · rw [if_pos hr] at h
+          cases h
+          subst hr
+          iframe Hreg1
+          unfold raftSvcK
+          iapply svcK_errOk $$ []
+          iintro !> %m
+          iapply raftSvc_errOk
+        · rw [if_neg hr] at h
+          by_cases ha : svc = go!"API"
+          · rw [if_pos ha] at h
+            cases h
+            subst ha
+            iframe Hreg2
+            unfold apiSvcK
+            iapply svcKE_errOk K.γc apiArgsOk _ n $$ [Hc]
+            iframe Hc
+            iapply apiSvc_errOk
+          · rw [if_neg ha] at h
+            cases h
+    itrivial
+  wp_for
+  try (rw [if_pos (by simp)])
+  wp_apply time.wp_Sleep
+  wp_for_post
+  iframe
 
 end proof
 
