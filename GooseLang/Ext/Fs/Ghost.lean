@@ -91,7 +91,7 @@ structure OsMeta where
   resize's zero candidates from a `pwrite`'s (W1, `notes/wal-fsext-plan.md` §2.5). -/
   rz : List Nat := []
   /-- **The sizes a crash may leave the file at**, if known (`some l`): each of `OsFile.CrashSz`
-  (the size, the smallest and largest sizes since the last sync, `OsFile.szCrash`) is in `l` (`MetaOk.xs`), where
+  (`OsFile.crashSizes`) is in `l` (`MetaOk.xs`), where
   `lo` and `hi` only bound them. A sync, a boot or a crash makes it the size alone; a landed
   `ftruncate` adds its size (`OsFile.land` adds only that one); a `pwrite` that may reach past
   the size, or an `fallocate` that changes it, forgets them (`none`: `land` adds every size in
@@ -295,39 +295,53 @@ structure OsWf : Prop where
   /-- At most one change is in flight on a file. -/
   infl_one : ∀ t1 c1 t2 c2, st.proc.inflight !! t1 = some c1 →
     st.proc.inflight !! t2 = some c2 → c1.ino = c2.ino → t1 = t2
-  /-- The sizes in order, and none past `maxBytes` (the model's bound: no step, crash or start
+  /-- The size is a crash size, and none past `maxBytes` (the model's bound: no step, crash or start
   makes a file larger, `Impl.lean`'s `maxBytes`). -/
-  sizes : ∀ i f, st.file i = some f → f.sizeLo ≤ f.size ∧ f.size ≤ f.sizeHi ∧ f.sizeHi ≤ maxBytes
+  sizes : ∀ i f, st.file i = some f → f.crashSizes f.size ∧ ∀ s, f.crashSizes s → s ≤ maxBytes
   /-- Every candidate's stamp is at most the last change's number. -/
   stamps : ∀ i f b p, st.file i = some f → p ∈ f.cand b → p.2 ≤ st.fs.stamp
 
 /-- The sizes a crash may leave the file `f` at, apart from a change in flight (`CrashFile`): its
-size, its smallest and largest sizes since the last sync (the bounds of a change in flight's), and
-its crash sizes (`OsFile.szCrash`). -/
-def OsFile.CrashSz (f : OsFile) (s : Nat) : Prop :=
-  s = f.size ∨ s = f.sizeLo ∨ s = f.sizeHi ∨ f.szCrash s
+crash sizes (`OsFile.crashSizes`). -/
+def OsFile.CrashSz (f : OsFile) (s : Nat) : Prop := f.crashSizes s
 
 /-- After a sync, the size is the one crash size. -/
 theorem OsFile.crashSz_synced {f : OsFile} {busy : Nat → Prop} [DecidablePred busy] {s : Nat}
-    (h : (f.synced busy).CrashSz s) : s = f.size := by
-  simp only [OsFile.CrashSz, OsFile.synced] at h; rcases h with h | h | h | h <;> exact h
+    (h : (f.synced busy).CrashSz s) : s = f.size := h
 
 /-- A landing adds the sizes `OsFile.land` adds: its size for an `ftruncate`, every size between
 the old and the new one otherwise. -/
 theorem OsFile.crashSz_land {f : OsFile} {c : OsChange} {e sz s : Nat}
     (h : (f.land c e sz).CrashSz s) :
-    f.CrashSz s ∨ (if c.kind.isTrunc then s = sz else min f.size sz ≤ s ∧ s ≤ max f.size sz) := by
-  simp only [OsFile.CrashSz, OsFile.land] at h ⊢
-  rcases h with h | h | h | h | h
-  · right; subst h; split <;> omega
-  · by_cases hl : f.sizeLo ≤ sz
-    · left; right; left; omega
-    · right; split <;> omega
-  · by_cases hl : sz ≤ f.sizeHi
-    · left; right; right; left; omega
-    · right; split <;> omega
-  · left; right; right; right; exact h
-  · right; exact h
+    f.CrashSz s ∨ (if c.kind.isTrunc then s = sz else min f.size sz ≤ s ∧ s ≤ max f.size sz) := h
+
+/-- `OsWf.sizes` of a landed file, from the file's and the new size's bound. -/
+theorem OsFile.sizes_land {f : OsFile} {c : OsChange} {e sz : Nat}
+    (h : f.crashSizes f.size ∧ ∀ s, f.crashSizes s → s ≤ maxBytes) (hsz : sz ≤ maxBytes) :
+    (f.land c e sz).crashSizes (f.land c e sz).size ∧
+      ∀ s, (f.land c e sz).crashSizes s → s ≤ maxBytes := by
+  have hm := h.2 _ h.1
+  simp only [OsFile.land]
+  refine ⟨.inr (by split <;> omega), fun s hs => ?_⟩
+  rcases hs with hs | hs
+  · exact h.2 s hs
+  · split at hs <;> omega
+
+/-- `OsWf.sizes` of a synced file. -/
+theorem OsFile.sizes_synced {f : OsFile} {busy : Nat → Prop} [DecidablePred busy]
+    (h : f.crashSizes f.size ∧ ∀ s, f.crashSizes s → s ≤ maxBytes) :
+    (f.synced busy).crashSizes (f.synced busy).size ∧
+      ∀ s, (f.synced busy).crashSizes s → s ≤ maxBytes := by
+  have hm := h.2 _ h.1
+  simp only [OsFile.synced]
+  exact ⟨rfl, fun s hs => hs ▸ hm⟩
+
+/-- `OsWf.sizes` of a file read from disk. -/
+theorem OsFile.sizes_ofDisk {img : Nat → w8} {sz : Nat} (hsz : sz ≤ maxBytes) :
+    (OsFile.ofDisk img sz).crashSizes (OsFile.ofDisk img sz).size ∧
+      ∀ s, (OsFile.ofDisk img sz).crashSizes s → s ≤ maxBytes := by
+  simp only [OsFile.ofDisk]
+  exact ⟨rfl, fun s hs => hs ▸ hsz⟩
 
 /-- A landing that leaves the size as it was adds no crash size. -/
 theorem OsFile.crashSz_land_same {f : OsFile} {c : OsChange} {e sz s : Nat}
@@ -354,8 +368,8 @@ theorem OsFile.xs_synced {f : OsFile} {busy : Nat → Prop} [DecidablePred busy]
 /-- What the ghost `OsMeta` `m` of the file `f` of inode `i` says of it. -/
 structure MetaOk (i : Ino) (m : OsMeta) (f : OsFile) : Prop where
   size : m.size = f.size
-  lo : m.lo ≤ f.sizeLo
-  hi : f.sizeHi ≤ m.hi
+  lo : ∀ s, f.crashSizes s → m.lo ≤ s
+  hi : ∀ s, f.crashSizes s → s ≤ m.hi
   maps : ∀ b len, m.maps !! b = some len ↔ st.proc.maps !! b = some ⟨i, len⟩
   targets : ∀ t c, st.proc.inflight !! t = some c → c.ino = i →
     m.lo ≤ c.target ∧ c.target ≤ m.hi
@@ -1431,7 +1445,7 @@ theorem metaOk_ofDisk {st : OsState} {i : Ino} (img : Nat → w8) (sz : Nat)
     simp only [initMeta, Option.some.injEq] at hl; subst hl
     simp only [OsFile.CrashSz, OsFile.ofDisk] at hx
     simp only [List.mem_singleton]
-    rcases hx with h | h | h | h <;> exact h
+    exact hx
 
 theorem osInit_wf_coh {st : OsState} (h : FsInit st) :
     OsWf st ∧ OsCoh st (bytesMap st) (metaMap st) ∅ ∅ := by
@@ -1445,7 +1459,7 @@ theorem osInit_wf_coh {st : OsState} (h : FsInit st) :
   · intro t c h; simp [hproc, ProcState.empty] at h
   · intro t1 c1 _ _ h; simp [hproc, ProcState.empty] at h
   · intro i f hf
-    obtain ⟨img, sz, hsz, rfl⟩ := (hdisk i f hf).2; simp [OsFile.ofDisk, hsz]
+    obtain ⟨img, sz, hsz, rfl⟩ := (hdisk i f hf).2; exact OsFile.sizes_ofDisk hsz
   · intro i f b p hf hp
     obtain ⟨img, sz, rfl⟩ := hdisk' i f hf
     simp only [OsFile.ofDisk, List.mem_singleton] at hp; subst hp; simp

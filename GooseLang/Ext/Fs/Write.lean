@@ -79,26 +79,21 @@ theorem announce_tc (m : OsMeta) (lo hi tg b : Nat) :
 /-- `MetaOk` of the `OsMeta` a change's first step leaves, for the file it leaves, from `MetaOk` of
 the `OsMeta` before: the file's candidates change only in the announced range, its sizes do not. -/
 theorem metaOk_announce {st st' : OsState} {i : Ino} {m : OsMeta} {f f' : OsFile} {lo hi tg : Nat}
-    (hmo : MetaOk st i m f) (hsz : f'.size = f.size ∧ f'.sizeLo = f.sizeLo ∧ f'.sizeHi = f.sizeHi)
+    (hmo : MetaOk st i m f) (hsz : f'.size = f.size)
     (hcache : ∀ b, f'.cache b = f.cache b)
     (hcand : ∀ b, ¬ (lo ≤ b ∧ b < hi) → f'.cand b = f.cand b)
     (hmaps : ∀ b len, m.maps !! b = some len ↔ st'.proc.maps !! b = some ⟨i, len⟩)
     (htg : ∀ t c, st'.proc.inflight !! t = some c → c.ino = i → c.target = tg)
-    (hrz : ∀ s ∈ f.rzs, s ∈ f'.rzs) (hsc : ∀ s, f'.szCrash s → f.szCrash s) :
+    (hrz : ∀ s ∈ f.rzs, s ∈ f'.rzs) (hsc : ∀ s, f'.crashSizes s → f.crashSizes s) :
     MetaOk st' i (m.announce lo hi tg) f' := by
-  refine ⟨by simp [hmo.size, hsz.1], by simp; have := hmo.lo; omega,
-    by simp; have := hmo.hi; omega, by simpa using hmaps, fun t c ht hc => ?_, ?_, ?_, ?_,
+  refine ⟨by simp [hmo.size, hsz], fun s hs => by simp; have := hmo.lo s (hsc s hs); omega,
+    fun s hs => by simp; have := hmo.hi s (hsc s hs); omega, by simpa using hmaps, fun t c ht hc => ?_, ?_, ?_, ?_,
     fun b hb hbz => by
       rw [announce_cz] at hbz
-      rw [hcache b]; exact hmo.cz b (by rw [← hsz.1]; exact hb) hbz,
+      rw [hcache b]; exact hmo.cz b (by rw [← hsz]; exact hb) hbz,
     fun s hs => hrz s (hmo.rz s (by simpa using hs)), fun z hz b hb => ?_,
-    fun b hb => by rw [hcache b]; exact hmo.ce b (by rw [← hsz.1]; exact hb),
-    fun l hl s hs => hmo.xs l (by simpa using hl) s (by
-      rcases hs with h | h | h | h
-      · exact .inl (h.trans hsz.1)
-      · exact .inr (.inl (h.trans hsz.2.1))
-      · exact .inr (.inr (.inl (h.trans hsz.2.2)))
-      · exact .inr (.inr (.inr (hsc s h))))⟩
+    fun b hb => by rw [hcache b]; exact hmo.ce b (by rw [← hsz]; exact hb),
+    fun l hl s hs => hmo.xs l (by simpa using hl) s (hsc s hs)⟩
   rotate_right
   · simp only [announce_zf, Option.map_eq_some_iff] at hz
     obtain ⟨z0, hz0, rfl⟩ := hz
@@ -120,7 +115,7 @@ theorem metaOk_announce {st st' : OsState} {i : Ino} {m : OsMeta} {f f' : OsFile
     · cases hc
     · rename_i hr
       rw [hcand b (by simpa [inRange] using hr)]
-      exact hmo.tail b c (by rw [← hsz.1]; exact hb) hc
+      exact hmo.tail b c (by rw [← hsz]; exact hb) hc
 
 /-! ## The bytes and the file of a write -/
 
@@ -522,7 +517,7 @@ theorem osCoh_start {Γb Γm Γf Γt} (hcoh : OsCoh st Γb Γm Γf Γt) (ht : st
     · subst_vars; cases hm
       refine ⟨f', by simp [startState, OsState.addInflight, OsState.stampFile, f'], ?_⟩
       have := metaOk_announce (st' := startState st ti.ino f c t) (f' := f') (lo := ti.lo) (hi := ti.hi)
-        (tg := ti.target) hmo ⟨rfl, rfl, rfl⟩ (fun _ => rfl)
+        (tg := ti.target) hmo rfl (fun _ => rfl)
         (fun b hb => by
           simp only [f', OsFile.announce]
           rw [if_neg (by simp only [inRange, Bool.and_eq_true, decide_eq_true_eq]; rw [hlo, hhi]; exact hb)])
@@ -861,7 +856,7 @@ theorem wp_osPWriteStartG (fd off : w64) (data : List w8) (dq : DFrac) (d : OsFd
     exact Nat.lt_succ_of_le (hxs k hk q hq), fun b c hb hc q hq => by
     rw [← hmo.pc_cand b c (by rw [← hmo.size]; exact hb) hc] at hq
     exact Nat.lt_succ_of_le (hwf.stamps d.ino f _ q hf hq), Nat.succ_pos _,
-    hmo.size ▸ Nat.le_trans hmo.lo (hwf.sizes d.ino f hf).1⟩) Hfd
+    hmo.size ▸ hmo.lo _ (hwf.sizes d.ino f hf).1⟩) Hfd
   unfold pwTokG osTok
   iframe Ht; ipureintro; exact ⟨hd, hlen⟩
 
@@ -1354,7 +1349,7 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
   have hfin := fun (k : Nat) (_hk : k ≤ data.length) (hkm : k = 0 ∨ off + k ≤ maxBytes) =>
     osWf_setFile' (osWf_done (t := t) hwf)
     (f' := pwFile f c off k) hf
-    (by simp only [pwFile, OsFile.land]; split <;> omega)
+    (OsFile.sizes_land hszs (by have := hszs.2 _ hszs.1; split <;> omega))
     (fun b p0 hp0 => hwf.stamps c.ino f b p0 hf hp0)
   imodintro
   isplitr
@@ -1515,8 +1510,18 @@ theorem wp_osPWriteFinishKG (keep : Bool) (t : Nat) (p : Ino) (off : Nat) (data 
         rw [if_pos hlt] at hzb
         rw [hcache b, if_neg (by omega)]
         exact hz1
-      · simp only [pwFile, OsFile.land, announce_lo]; omega
-      · simp only [pwFile, OsFile.land, announce_hi]; split <;> omega
+      · intro s hs
+        have := hlo _ hszs.1
+        simp only [pwFile, OsFile.land, announce_lo] at hs ⊢
+        rcases hs with hs | hs
+        · exact hlo s hs
+        · split at hs <;> (try split at hs) <;> omega
+      · intro s hs
+        have := hhi _ hszs.1
+        simp only [pwFile, OsFile.land, announce_hi] at hs ⊢
+        rcases hs with hs | hs
+        · exact hhi s hs
+        · split at hs <;> (try split at hs) <;> omega
       · exfalso
         have h1' := doneInflight_sub st t t2 c2 h1
         have := hwf.infl_one t2 c2 t c h1' hct h2

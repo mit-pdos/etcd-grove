@@ -125,7 +125,7 @@ theorem wp_osMeta_sizeU (e : Expr) (Φ : val → IProp GF) (h : toVal e = none) 
   icases Hl with ⟨⟨%Γb, %Γm, %Γf, %Γt, %Hwc, HAb, HAm, HAf, HAt, Htok, Hv⟩, Hns, Hof⟩
   icases gAuth_lookup _ _ _ _ _ _ $$ HAm Hm with %Hml
   obtain ⟨f, hf, hmo⟩ := coh_meta Hwc.2 Hml
-  have hsz : m.size ≤ maxBytes := by have := Hwc.1.sizes i f hf; rw [hmo.size]; omega
+  have hsz : m.size ≤ maxBytes := by rw [hmo.size]; exact (Hwc.1.sizes i f hf).2 _ (Hwc.1.sizes i f hf).1
   imod Hk $$ %hsz Hm with Hwp
   imodintro
   iframe Hg Hwp
@@ -597,7 +597,7 @@ theorem wp_osFsync2 (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (lo : Nat) (
   let f' := f.synced (InflightAt st d.ino ·)
   have hszf := hwf.sizes d.ino f hf
   have hwfS : OsWf (st.setFile d.ino f') :=
-    osWf_setFile' hwf hf (by simp only [f', OsFile.synced]; omega) (fun b p hp => by
+    osWf_setFile' hwf hf (OsFile.sizes_synced (hwf.sizes d.ino f hf)) (fun b p hp => by
       simp only [f', OsFile.synced, if_neg (hnoI b), List.mem_singleton] at hp; subst hp; simp)
   have hcvS : cellView (st.setFile d.ino f') = cellView st :=
     cellView_congr hwf hwfS rfl (fun q => by
@@ -856,7 +856,7 @@ theorem wp_osFsyncB (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (hE : ↑osN
   let f' := f.synced (InflightAt st d.ino ·)
   have hszf := hwf.sizes d.ino f hf
   have hwfS : OsWf (st.setFile d.ino f') :=
-    osWf_setFile' hwf hf (by simp only [f', OsFile.synced]; omega) (fun b p hp => by
+    osWf_setFile' hwf hf (OsFile.sizes_synced (hwf.sizes d.ino f hf)) (fun b p hp => by
       simp only [f', OsFile.synced, if_neg (hnoI b), List.mem_singleton] at hp; subst hp; simp)
   have hcvS : cellView (st.setFile d.ino f') = cellView st :=
     cellView_congr hwf hwfS rfl (fun q => by
@@ -889,8 +889,12 @@ theorem wp_osFsyncB (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (hE : ↑osN
       refine ⟨hwfS, osCoh_setFile hcoh hf Hnt Γb (m.bsynced st.fs.stamp) _ rfl rfl ?_ ?_ ?_
         (fun _ _ _ => rfl) (Nat.le_refl _) (fun c hc => ?_)⟩
       · refine ⟨by simp [OsMeta.bsynced, hmo.size, f', synced_size],
-          by simp only [OsMeta.bsynced, f', OsFile.synced]; have := hmo.lo; omega,
-          by simp only [OsMeta.bsynced, f', OsFile.synced]; have := hmo.hi; omega, hmo.maps,
+          fun s hs => by
+            simp only [OsMeta.bsynced, f', OsFile.synced] at hs ⊢; subst hs
+            have := hmo.lo _ hszf.1; have := hmo.size; omega,
+          fun s hs => by
+            simp only [OsMeta.bsynced, f', OsFile.synced] at hs ⊢; subst hs
+            have := hmo.hi _ hszf.1; have := hmo.size; omega, hmo.maps,
           fun t c ht hc => absurd hc (hni t c ht), ?_, ?_, ?_, ?_, hmo.rz, ?_,
           fun b hb => by
             simp only [f', synced_size] at hb

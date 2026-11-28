@@ -170,13 +170,14 @@ sync (`OsFile.synced`) collapses every byte not under a change in flight to its 
 a failed one changes nothing (no failed writeback). **The crash rule** (`OsCrash`, a machine
 crash; a restart of the process is one, by the environment's assumption on restarts): the durable
 tree is kept with a set of the metadata operations since replayed (the committed ones, closed
-under the journal's order, `Follows`); every file that tree names gets a size between the smallest
-and the largest it had since its last successful sync (ext4's delayed allocation leaves on-disk
-sizes the program never set in between), or towards the target of a change in flight, but **a
-size an `ftruncate` set only exactly** (ext4 sets the on-disk size of a truncate in one journal
-handle: `OsFile.szCrash`, `data_truncate_size_exact.go`, pending the user's review), and **each
-byte any one of its candidates, independently**, or zero at or past the smallest size since the
-last sync (writeback's zeroing, below) (`CrashFile`); every other file, and the process's state,
+under the journal's order, `Follows`); every file that tree names gets one of its **crash sizes**
+(`OsFile.crashSizes`: its size at its last successful sync and, for each change landed since, the
+size an `ftruncate` set, exactly, or every size between the old and the new one of a `pwrite` or
+`fallocate`: ext4's delayed allocation leaves on-disk sizes the program never set in between, but
+sets the on-disk size of a truncate in one journal handle; `data_truncate_size_exact.go`, pending
+the user's review), or, with a change in flight, its target for an `ftruncate` and any size
+between a crash size and its target otherwise, and **each byte any one of its candidates,
+independently**, or zero at or past a crash size (writeback's zeroing, below) (`CrashFile`); every other file, and the process's state,
 is gone. Bytes are independent because
 Linux's are: one `pwrite` of a page can reach disk torn mid-sector, a prefix of it new (its source
 crossed a page that was migrated during the copy) or any mix of two writes (a page rewritten while
@@ -200,10 +201,11 @@ limit could skip the zeroing of an uncached folio, leaving the stale tail on dis
 `ftruncate`. **Pending the user's review** (P2 of `eof-page.md`, 2026-11-13). **Writeback zeroes the page holding
 the end past the size** (`ext4_bio_write_folio`, "The folio straddles i_size. It must be zeroed out
 on each and every writepage invocation", in the page cache and in the block it writes): a byte that
-was past the size at some writeback since the last sync, so at or past the smallest size since then
-(`sizeLo`), may come back zero whatever its candidates (`CrashFile`; a byte below `sizeLo` was
-below the size throughout and is never zeroed so; after a sync `sizeLo` is the size, so the stale
-candidate a sync keeps past the size is covered too). Measured on C
+was past the size at some writeback since the last sync, so at or past one of the sizes since then
+(a crash size, `crashSizes`: they hold every size the file had since), may come back zero whatever
+its candidates (`CrashFile`; a byte below every crash size was below the size throughout and is
+never zeroed so; after a sync the size is the one crash size, so the stale candidate a sync keeps
+past the size is covered too). Measured on C
 (`notes/axiom-review/eof-page.md`, `pl-wb-zero`: size 5020 reading `00` at bytes 5010..5019, whose
 candidates were the stale `53` and the written `43`). **Pending the user's review** (P1 of
 `eof-page.md`, 2026-11-13).
@@ -237,14 +239,26 @@ the file's last successful sync (or boot, or crash), stamped 0. -/
 abbrev Cands := List (w8 × Nat)
 
 /-- A regular file: its page cache (`cache b` is byte `b` as reads see it below the size; past the
-size, what its page holds there), each byte's crash candidates, its size, the smallest and
-largest sizes since its last successful sync, and the stamps of its resizes. -/
+size, what its page holds there), each byte's crash candidates, its size, the sizes a crash may
+leave it at, and the stamps of its resizes. -/
 structure OsFile where
   cache : Nat → w8
   cand : Nat → Cands
   size : Nat
-  sizeLo : Nat
-  sizeHi : Nat
+  /-- **The sizes a crash may leave the file at** (a set, as its predicate; 2026-11-28, restated from
+  `sizeLo`/`sizeHi` and `szCrash` at the user's review, `notes/axiom-review/szcrash-restate.md`;
+  `examples/osfs/semantics/data_truncate_size_exact.go`; **pending the user's review**), apart from
+  the change in flight (`CrashFile`): `{sz}` when read from disk (`ofDisk`: a boot or a crash),
+  `{size}` after a successful sync (`synced`), and each change landed since adds the size an
+  `ftruncate` (or `open`'s `O_TRUNC`) set, exactly, or every size between the old and the new one of
+  a `pwrite` or a `fallocate` (`OsFile.land`). ext4 sets the on-disk size (`i_disksize`) of a
+  truncate to its target in one journal handle (`ext4_setattr`), but moves it through intermediate
+  sizes for writes (delayed allocation's writeback, a range of pages at a time) and `fallocate`
+  (`ext4_alloc_file_blocks`, a chunk at a time). Claimed for configuration C only (ext4 with its
+  defaults, `notes/axiom-review/fs-config/`): not with `fast_commit`, `inline_data`, `data=journal`
+  or `nodelalloc`. Evidence: 700 crashes on C, none outside this set
+  (`notes/axiom-review/fs-szcrash-evidence.md`, raw output in `fs-config/out/`). -/
+  crashSizes : Nat → Prop
   /-- **Bookkeeping only** (2026-11-14, `notes/wal-fsext-plan.md` §2.5; pending the user's review):
   the stamps of the resizes (`ftruncate`, `fallocate`'s growth, `open`'s `O_TRUNC`) announced on
   the file since it was last read from disk (`ofDisk`: a boot or a crash; a new file starts with
@@ -254,18 +268,6 @@ structure OsFile where
   in flight keeps its candidates across a sync, and stamps are never reused, so an old stamp in the
   list says nothing wrong. `examples/osfs/semantics/model_resize_stamps.go`. -/
   rzs : List Nat := []
-  /-- **The sizes a crash may leave the file at** (2026-11-25, `examples/osfs/semantics/
-  data_truncate_size_exact.go`; **pending the user's review**), apart from the change in flight
-  (`CrashFile`): its size at its last successful sync (or boot, or crash), and for each change
-  landed since, the size an `ftruncate` (or `open`'s `O_TRUNC`) set, exactly, and every size between
-  the old and the new one of a `pwrite` or a `fallocate` (`OsFile.land`). ext4 sets the on-disk size
-  (`i_disksize`) of a truncate to its target in one journal handle (`ext4_setattr`), but moves it
-  through intermediate sizes for writes (delayed allocation's writeback, a range of pages at a
-  time) and `fallocate` (`ext4_alloc_file_blocks`, a chunk at a time). The default (every size) is
-  the weakest. Claimed for configuration C only (ext4 with its defaults, `notes/axiom-review/fs-config/`):
-  not with `fast_commit`, `inline_data`, `data=journal` or `nodelalloc`. Evidence: 700 crashes on C,
-  none outside this set (`notes/axiom-review/fs-szcrash-evidence.md`, raw output in `fs-config/out/`). -/
-  szCrash : Nat → Prop := fun _ => True
 
 /-- The page of byte `b` holds a byte below the size `sz` (4096-byte pages, which are the blocks
 of the configuration: the header). -/
@@ -284,7 +286,7 @@ so): the bytes past the size in its last page are whatever `img` holds there (st
 the pages past it zeros (`diskByte`); each byte's one candidate is what it holds. -/
 def OsFile.ofDisk (img : Nat → w8) (sz : Nat) : OsFile :=
   { cache := diskByte img sz, cand := fun b => [(diskByte img sz b, 0)],
-    size := sz, sizeLo := sz, sizeHi := sz, szCrash := fun s => s = sz }
+    size := sz, crashSizes := fun s => s = sz }
 
 /-- A file holding `c`, all of it on disk, zero past its end. -/
 def OsFile.ofBytes (c : List w8) : OsFile := OsFile.ofDisk (fun b => c.getD b 0) c.length
@@ -534,23 +536,23 @@ def OsChangeKind.isTrunc : OsChangeKind → Bool
   | _ => false
 
 /-- `f` with the change `c` landed up to `e` (`c.lo ≤ e ≤ c.hi`): the bytes `[c.lo, e)` take their
-announced values in the page cache, and the size becomes `sz`; the size range widens to it; the
-crash sizes (`szCrash`) gain `sz` for a truncate, every size from the old one to `sz` otherwise. -/
+announced values in the page cache, and the size becomes `sz`; the crash sizes (`crashSizes`) gain
+`sz` for a truncate, every size from the old one to `sz` otherwise. -/
 def OsFile.land (f : OsFile) (c : OsChange) (e sz : Nat) : OsFile :=
   { f with cache := fun b => if inRange c.lo e b then c.val b else f.cache b,
-           size := sz, sizeLo := min f.sizeLo sz, sizeHi := max f.sizeHi sz,
-           szCrash := fun s => f.szCrash s ∨
+           size := sz,
+           crashSizes := fun s => f.crashSizes s ∨
              (if c.kind.isTrunc then s = sz else min f.size sz ≤ s ∧ s ≤ max f.size sz) }
 
 /-- `f` after a successful sync: the size is durable; each byte not under an in-flight change
 (`busy`) is durable: its page-cache value in a page that holds a byte below the size, zero in a
 page past it (the sync committed the freeing of the blocks a shrink cut off; durable zeros, the
-header), its one candidate that value. -/
+header), its one candidate that value; the size is its one crash size. -/
 def OsFile.synced (f : OsFile) (busy : Nat → Prop) [DecidablePred busy] : OsFile :=
   { f with
     cache := fun b => if busy b then f.cache b else diskByte f.cache f.size b,
     cand := fun b => if busy b then f.cand b else [(diskByte f.cache f.size b, 0)],
-    sizeLo := f.size, sizeHi := f.size, szCrash := fun s => s = f.size }
+    crashSizes := fun s => s = f.size }
 
 end effects
 
@@ -1290,26 +1292,25 @@ end step
 
 /-! ## Crash -/
 
-/-- `f'` is what a machine crash may leave of the file `f` of inode `i`: a size between the
-smallest and the largest it had since its last successful sync, or between such a size and the
-target of the change in flight; one of its crash sizes (`OsFile.szCrash`: an `ftruncate`'s
-target exactly, any size a `pwrite` or `fallocate` passed through), its size or smallest size since
-the sync (both among them), or, with a change in flight, any such size for a `pwrite` or
-`fallocate`, the target for an `ftruncate` (`data_truncate_size_exact.go`, pending the user's
-review); and never past `maxBytes` (a size the file had: no step makes one
+/-- `f'` is what a machine crash may leave of the file `f` of inode `i`: a size among its crash
+sizes (`OsFile.crashSizes`: its size at the last successful sync, an `ftruncate`'s target exactly,
+any size a `pwrite` or `fallocate` passed through), or, with a change in flight on `i`, its target
+for an `ftruncate`, any size between a crash size and its target for a `pwrite` or `fallocate`
+(`data_truncate_size_exact.go`, pending the user's review); and never past `maxBytes` (a size the file had: no step makes one
 larger, `data_maxbytes.go`, pending the user's review); each byte
 any one of its crash candidates, each independently (its bytes past the size included), or zero
-at or past the smallest size since the last sync (writeback zeroes the page holding the end past
+at or past one of its crash sizes (writeback zeroes the page holding the end past
 the size of the moment, the header; **pending the user's review**); all of it on disk (`ofDisk`:
 the pages past the size durable zeros). -/
 def CrashFile (st : OsState) (i : Ino) (f f' : OsFile) : Prop :=
   ∃ (sz : Nat) (img : Nat → w8),
-    ((f.sizeLo ≤ sz ∨ ∃ t c, st.proc.inflight !! t = some c ∧ c.ino = i ∧ c.target ≤ sz) ∧
-     (sz ≤ f.sizeHi ∨ ∃ t c, st.proc.inflight !! t = some c ∧ c.ino = i ∧ sz ≤ c.target) ∧
-     (sz = f.size ∨ sz = f.sizeLo ∨ f.szCrash sz ∨
-       ∃ t c, st.proc.inflight !! t = some c ∧ c.ino = i ∧ (c.kind.isTrunc → sz = c.target))) ∧
+    (f.crashSizes sz ∨
+      ∃ t c, st.proc.inflight !! t = some c ∧ c.ino = i ∧
+        (if c.kind.isTrunc then sz = c.target
+         else ∃ s, f.crashSizes s ∧ min s c.target ≤ sz ∧ sz ≤ max s c.target)) ∧
     sz ≤ maxBytes ∧
-    (∀ b, (∃ s, (img b, s) ∈ f.cand b) ∨ (f.sizeLo ≤ b ∧ img b = 0)) ∧ f' = OsFile.ofDisk img sz
+    (∀ b, (∃ s, (img b, s) ∈ f.cand b) ∨ ((∃ s, f.crashSizes s ∧ s ≤ b) ∧ img b = 0)) ∧
+    f' = OsFile.ofDisk img sz
 
 /-- The file `i` is named in the tree `m`. -/
 def Named (m : Tree) (i : Ino) : Prop := ∃ j b, m.entry j b = some (.file i)

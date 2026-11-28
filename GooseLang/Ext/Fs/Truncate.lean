@@ -691,7 +691,8 @@ theorem resize_done_worldK (keep : Bool) {st : OsState} {Γb Γm Γf Γt} {h h' 
       rcases hland with ⟨h2, h3, hl3⟩ | ⟨h2, h3, h4, hl4⟩ <;> rw [hclo] at h1 <;> omega
     · rw [if_neg h1, if_neg h1]
   have hwf2 : OsWf ((st.doneInflight t).setFile c.ino f2) :=
-    osWf_setFile' (osWf_done (t := t) hwf) hf (by simp only [f2, OsFile.land]; omega)
+    osWf_setFile' (osWf_done (t := t) hwf) hf
+      (OsFile.sizes_land hszs (by have := hszs.2 _ hszs.1; omega))
       (fun b p0 hp0 => hwf.stamps c.ino f b p0 hf hp0)
   -- the bytes
   obtain ⟨zs, hzs0⟩ : ∃ zs : List Cands,
@@ -842,10 +843,20 @@ theorem resize_done_worldK (keep : Bool) {st : OsState} {Γb Γm Γf Γt} {h h' 
             rw [← hmsz]
             exact rsCz_past htr (by rw [← hclo]; exact hne) hsb hbc hbz2
         · rw [if_pos hin]
-      · simp only [rsPostK_lo, rsPost, f2, OsFile.land, announce_lo]
-        rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
-      · simp only [rsPostK_hi, rsPost, f2, OsFile.land, announce_hi]
-        rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
+      · intro s hs
+        have := hlo _ hszs.1
+        simp only [rsPostK_lo, rsPost, f2, OsFile.land, announce_lo] at hs ⊢
+        rcases hs with hs | hs
+        · have := hlo s hs
+          rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
+        · split at hs <;> rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
+      · intro s hs
+        have := hhi _ hszs.1
+        simp only [rsPostK_hi, rsPost, f2, OsFile.land, announce_hi] at hs ⊢
+        rcases hs with hs | hs
+        · have := hhi s hs
+          rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
+        · split at hs <;> rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
       · exfalso
         have h1' := doneInflight_sub st t t2 c2 h1
         have := hwf.infl_one t2 c2 t c h1' hct h2
@@ -1374,7 +1385,7 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
     rw [hm0]; rfl
   have hwf1 : c.target ≤ maxBytes → OsWf ((st.doneInflight t).setFile c.ino (f.land c c.hi c.target)) :=
     fun htm => osWf_setFile' (osWf_done (t := t) hwf) hF.hf
-      (by have := hwf.sizes c.ino f hF.hf; simp only [OsFile.land]; omega)
+      (OsFile.sizes_land (hwf.sizes c.ino f hF.hf) htm)
       (fun b p0 hp0 => hwf.stamps c.ino f b p0 hF.hf hp0)
   have hland' : (max m.size tg ≤ c.hi ∧ c.hi = rsHi true m.size tg ∧ tg = tg) ∨
       (m.size ≤ tg ∧ m.size ≤ c.hi ∧ c.hi ≤ tg ∧ tg = c.hi) :=

@@ -100,7 +100,7 @@ sync. -/
 def XsOne (m : OsMeta) : Prop := ∀ l, m.xs = some l → ∀ x ∈ l, x = m.size
 
 /-- **The crash sizes are whole pages**: the sizes the ghost state knows a crash may leave
-(`OsMeta.xs`, exact since the fs ghost state mirrors `OsFile.szCrash`) are whole pages, so is the
+(`OsMeta.xs`, exact since the fs ghost state mirrors `OsFile.crashSizes`) are whole pages, so is the
 target of a truncate in flight, and a write is in flight only when they are the size alone (a crash
 during a write inside the file then leaves the size, `CSt.crashSize_write_in`; `DB.grow` syncs its
 truncate before `Tx.write`'s writes). -/
