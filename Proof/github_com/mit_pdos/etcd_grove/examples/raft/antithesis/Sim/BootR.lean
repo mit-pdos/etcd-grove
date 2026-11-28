@@ -939,6 +939,9 @@ theorem antSim_bootR_in_len :
         exact rv_node_other hx hs1 hbat hk
     exact ⟨_, Prefix.snoc hp hgc hstep (violated_nil hbo.1 hl hgo2), hrel, hgo2⟩
 
+/-- **`antSim_bootR_in`** (`antSim_bootR_in_len`). -/
+theorem antSim_bootR_in : antSim_bootR_in.stmt := antSim_bootR_in_len
+
 end main
 
 end AntSim

@@ -9393,3 +9393,13 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   approved.
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (F4 approved; `NodeView.boot` reset and the
   `LogTermsLe r0.p` premise approved; the lemma form preferred). No axiom, no top-level premise.
+
+## 2026-11-28: B2 Sim round 28, `antSim_bootR_in.stmt` += `a ≤ d.log.length` (antithesis parity B2, #33)
+
+- **Spec.** `antSim_bootR_in.stmt` (`Sim/StmtsB2.lean`).
+- **Defect.** `Boot` checks the reported applied index within the restarted log (`a ≤ Len(log)`, B 184); nothing in
+  `AntSimD` bounds it (a commit is not bounded by the log's length there), so the statement without it was unprovable.
+- **Evidence.** Sim round 27: `antSim_bootR_in_len` proves the statement with the premise (std axioms).
+- **Change.** The premise `a ≤ d.log.length` (raft's `applied ≤ lastIndex` at the restart, which the harness supplies),
+  after `LogTermsLe r0.p`; `antSim_bootR_in : antSim_bootR_in.stmt := antSim_bootR_in_len` (`Sim/BootR.lean`).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (decision 1 of Sim round 28).

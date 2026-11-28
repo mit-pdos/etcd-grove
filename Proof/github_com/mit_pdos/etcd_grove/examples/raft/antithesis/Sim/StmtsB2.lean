@@ -524,7 +524,8 @@ abbrev antSim_kill_in.stmt : Prop :=
 
 /-- **`boot` after a restart** (B 162-194): a stopped node restarts from its disk, or from the disk
 before an unmade write (the binding's `Recovered` against `undo[n]`); raft's restart state
-(`RestartR`, with no read state), its disk's log certified, its applied prefix committed. -/
+(`RestartR`, with no read state), its disk's log certified, its applied prefix committed and within
+the log (raft's `applied ≤ lastIndex` at the restart; #33 parity B2, Sim round 28, lead-approved). -/
 abbrev antSim_bootR_in.stmt : Prop :=
   ∀ (msk : SimMask), msk ≤ mskB2 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
@@ -533,7 +534,7 @@ abbrev antSim_bootR_in.stmt : Prop :=
     InMask msk R net xnet → SimPreD R dec S V net xnet evs G → R.drv.restarts = true →
     (V n).alive = false →
     (d = (V n).dur ∨ ((V n).undo = some d ∧ (V n).made = false)) → RestartR dec R d a cs r0 →
-    LogTermsLe r0.p →
+    LogTermsLe r0.p → a ≤ d.log.length →
     d.log ∈ G.logs → d.log.take a <+: G.committed →
     SimStepD R dec evs G
       (evBootR (nodeId n) d.term d.vote d.commit (lastIT d.log).1 (lastIT d.log).2 a
