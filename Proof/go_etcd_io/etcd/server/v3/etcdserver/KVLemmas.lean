@@ -478,7 +478,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, #Hau⟩ | ⟨%op, %Q, %γc, %Hop, Hau⟩)
   · -- no KV write
-    obtain ⟨hplain, hnw, -, hshape, hQr⟩ := Hno
+    obtain ⟨hplain, hnw, hshape, hQr⟩ := Hno
     subst hQr
     imodintro
     unfold srvPropAu1
@@ -525,7 +525,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
       iintro !>
       itrivial
   · -- a plain write, with its client's update
-    obtain ⟨hplain, hop, -, hshape, hQr⟩ := Hop
+    obtain ⟨hplain, hop, hshape, hQr⟩ := Hop
     subst hQr
     iunfold kvOpAu at Hau
     iunfold kvAu at Hau
@@ -594,7 +594,7 @@ theorem kv_prop_auW (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : a
       iexact HQ
   · -- (D21 M6) a plain write, with its client's update fired at most once, the result left at
     -- its token
-    obtain ⟨hplain, hop, -, hshape, hQr⟩ := Hop
+    obtain ⟨hplain, hop, hshape, hQr⟩ := Hop
     subst hQr
     iunfold kvOpAu1 at Hau
     iunfold kvAu1 at Hau
@@ -773,11 +773,11 @@ theorem kv_prop_au (γ : ServerRaftNames) (γk : KVNames) (d : List w8) (rq : ap
   iunfold reqPropOk at Hok
   icases Hok with (Hok | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩)
   · iapply (kv_prop_auW γ γk d rq Qr hd hdec hk id γf hid ha E hE) $$ Hinv Hcl Hreg Hok
-  · obtain ⟨hc, hcp, hs, -, hQ⟩ := Hc
+  · obtain ⟨hc, hcp, hs, hQ⟩ := Hc
     subst hQ
     iapply (kv_prop_au_cmp γ γk d rq hdec hk id γf hid ha E hE1 hE2 r hr ⟨hc, hcp, hs⟩)
       $$ Hinv Hci Hrl Hcl Hreg Hr
-  · obtain ⟨hg, hs, -, hQ⟩ := Hg
+  · obtain ⟨hg, hs, hQ⟩ := Hg
     subst hQ
     iapply (kv_prop_au_grant γ γk d rq hdec hk id γf hid E hE ⟨hg, hs⟩) $$ Hinv Hcl Hreg Hgo
 
@@ -806,13 +806,13 @@ theorem reqPropOk_shape (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryMo
   iunfold reqPropOk at Hok
   icases Hok with (Hok | ⟨%Hc, -⟩ | ⟨%Hg, -⟩)
   rotate_left
-  · ipureintro; exact ⟨fun _ => iprop(True), Hc.2.2.2.2⟩
-  · ipureintro; exact ⟨fun _ => iprop(True), Hg.2.2.2⟩
+  · ipureintro; exact ⟨fun _ => iprop(True), Hc.2.2.2⟩
+  · ipureintro; exact ⟨fun _ => iprop(True), Hg.2.2⟩
   iunfold reqPropOkW at Hok
   icases Hok with (%Hno | ⟨%op, %Q, %Hop, -⟩ | ⟨%op, %Q, %γc, %Hop, -⟩)
-  · ipureintro; exact ⟨fun _ => iprop(True), Hno.2.2.2.2⟩
-  · ipureintro; exact ⟨fun l => iprop(□ Q (kvStateOf l)), Hop.2.2.2.2⟩
-  · ipureintro; exact ⟨fun l => kvRes γc Q (kvStateOf l), Hop.2.2.2.2⟩
+  · ipureintro; exact ⟨fun _ => iprop(True), Hno.2.2.2⟩
+  · ipureintro; exact ⟨fun l => iprop(□ Q (kvStateOf l)), Hop.2.2.2⟩
+  · ipureintro; exact ⟨fun l => kvRes γc Q (kvStateOf l), Hop.2.2.2⟩
 
 theorem reqPropOk_qinv (γ : ServerRaftNames) (γk : KVNames) (rq : apply.IRRModel)
     (Qr : List EntryModel → IProp GF) :

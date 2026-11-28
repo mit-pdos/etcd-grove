@@ -271,15 +271,15 @@ theorem rangeClassFrom_off (n : Nat) (info : auth.AuthInfo) (o : OpFull) :
   iintro ⟨%e, %he, -⟩
   iexists e
   unfold auth.permVerdictFrom
-  ipureintro; exact ⟨he, rfl⟩
+  ipureintro; exact ⟨authEndOf_of_eq _ _ he, rfl⟩
 
 theorem rangeClass_of_from_off (n : Nat) (info : auth.AuthInfo) (o : OpFull) :
     rangeClassFrom (GF := GF) .off n info o ⊢ rangeClass .off info o := by
   unfold rangeClass rangeClassFrom
-  iintro ⟨%e, %he, -⟩
-  iexists e
+  iintro ⟨%e, -, -⟩
+  iexists o.base.rangeEnd
   unfold classRes
-  ipureintro; exact ⟨he, trivial⟩
+  ipureintro; exact ⟨rfl, trivial⟩
 
 /-- A check's verdict in the mode `off` is a pass. -/
 theorem permVerdictFrom_isOn (M : auth.AuthMode) (n : Nat) (info : auth.AuthInfo)
