@@ -14,10 +14,10 @@ context_ErrAny:
 context_ErrDone: context_ErrAny
 errors_Is:
 strconv_FormatUint:
-traceutil_EnsureTrace: traceutil_Get traceutil_Trace__IsEmpty traceutil_newTrace context_WithValue
-traceutil_Trace__Step:
-traceutil_Trace__AddField: traceutil_Trace__updateFieldIfExist
-traceutil_Trace__LogAllStepsIfLong: traceutil_Trace__LogWithStepThreshold
+traceutil_EnsureTrace: traceutil_Get traceutil_Trace__IsEmpty traceutil_newTrace context_WithValue trace_SpanFromContext+Otel traceutil_fieldsToAttributes trace_WithAttributes
+traceutil_Trace__Step: traceutil_fieldsToAttributes trace_WithAttributes
+traceutil_Trace__AddField: traceutil_Trace__updateFieldIfExist traceutil_fieldsToAttributes
+traceutil_Trace__LogAllStepsIfLong: traceutil_Trace__End traceutil_Trace__LogWithStepThreshold
 zap_Error:
 zap_Uint64:
 zap_Duration:
@@ -38,7 +38,7 @@ read_NewRead: read_newNotifier read_Read__LinearizableReadNotify
 read_Read__LinearizableReadLoop: traceutil_EnsureTrace read_newNotifier read_Read__requestCurrentIndex read_isStopped read_notifier__notify traceutil_Trace__Step traceutil_Trace__AddField strconv_FormatUint traceutil_Trace__LogAllStepsIfLong
 # traceutil, proved (unit P1b): the callees of the functions above; `context.WithValue` is an axiom
 # (`LogWithStepThreshold` proved since traceutil-log, 2026-11-23, over the axiom `rand.Int31`).
-traceutil_Get: traceutil_TODO
+traceutil_Get: trace_SpanFromContext+Otel
 traceutil_TODO:
 traceutil_Trace__updateFieldIfExist:
 traceutil_Trace__IsEmpty:
@@ -52,8 +52,19 @@ zap_Strings:
 zap_Int:
 rand_Int31:
 traceutil_Trace__logInfo: traceutil_writeFields rand_Int31 zap_Int32 zap_String zap_Duration zap_Time zap_Strings zap_Int
-traceutil_Trace__LogWithStepThreshold: traceutil_Trace__logInfo zap_Logger__Info
+traceutil_Trace__LogWithStepThreshold: traceutil_Trace__End traceutil_Trace__logInfo zap_Logger__Info
 context_WithValue:
 # (zap-z2, 2026-11-23) zap's pool `Get`/`Put`, `os.Exit` and `syscall.Exit` (what `CheckedEntry.Write`,
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:
+# (pr-nocrash/etcd-22774) etcd-io/etcd#22774's otel bridge in traceutil: the span's child, the fields
+# as attributes, End and RecordError; `trace.WithTimestamp` is a trust-boundary axiom.
+traceutil_fieldsToAttributes: traceutil_fieldToAttribute
+traceutil_fieldToAttribute: attribute_String attribute_Bool attribute_Int attribute_Int64
+attribute_String:
+attribute_Bool:
+attribute_Int:
+attribute_Int64:
+trace_WithAttributes:
+trace_SpanFromContext+Otel:
+traceutil_Trace__End:

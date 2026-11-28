@@ -668,20 +668,26 @@ public import Proof.time.Duration__Seconds_ptr
 public import Proof.time.Duration__String_ptr
 public import Proof.time.Time__After
 public import Proof.time.Time__IsZero
+public import Proof.go_opentelemetry_io.otel.trace.SpanFromContext
 public import Proof.go_opentelemetry_io.otel.trace.WithAttributes
+public import Proof.go_opentelemetry_io.otel.trace.WithTimestamp
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Field__format
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Get
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__AddField
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__End
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__GetStartTime
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__InsertStep
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__IsEmpty
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__LogIfLong
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__LogWithStepThreshold
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__RecordError
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__SetStartTime
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__logInfo
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__updateFieldIfExist
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Tracer__Start
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldToAttribute
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldsToAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.newTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.writeFields
 public import Proof.go_etcd_io.etcd.client.pkg.v3.transport.IsClosedConnError
@@ -878,22 +884,6 @@ theorem membership.Member.wp_JSONModelMarshal :
     membership.Member.JSONModelMarshal.spec (GF := GF) (hG := hG) :=
   membership.Member.JSONModelMarshal.wp_proof membership.wp_jenc_Member
 
-theorem trace.wp_WithAttributes :
-    trace.WithAttributes.spec (GF := GF) (hG := hG) :=
-  trace.WithAttributes.wp_proof
-
-theorem «attribute».wp_Bool :
-    «attribute».Bool.spec (GF := GF) (hG := hG) :=
-  «attribute».Bool.wp_proof
-
-theorem «attribute».wp_Int64 :
-    «attribute».Int64.spec (GF := GF) (hG := hG) :=
-  «attribute».Int64.wp_proof
-
-theorem traceutil.wp_Get :
-    traceutil.Get.spec (GF := GF) (hG := hG) :=
-  traceutil.Get.wp_proof traceutil.wp_TODO
-
 theorem traceutil.Trace.wp_IsEmpty :
     traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
   traceutil.Trace.IsEmpty.wp_proof
@@ -901,6 +891,38 @@ theorem traceutil.Trace.wp_IsEmpty :
 theorem traceutil.wp_newTrace :
     traceutil.newTrace.spec (GF := GF) (hG := hG) :=
   traceutil.newTrace.wp_proof
+
+theorem «attribute».wp_String :
+    «attribute».String.spec (GF := GF) (hG := hG) :=
+  «attribute».String.wp_proof
+
+theorem «attribute».wp_Bool :
+    «attribute».Bool.spec (GF := GF) (hG := hG) :=
+  «attribute».Bool.wp_proof
+
+theorem «attribute».wp_Int :
+    «attribute».Int.spec (GF := GF) (hG := hG) :=
+  «attribute».Int.wp_proof
+
+theorem «attribute».wp_Int64 :
+    «attribute».Int64.spec (GF := GF) (hG := hG) :=
+  «attribute».Int64.wp_proof
+
+theorem traceutil.wp_fieldToAttribute :
+    traceutil.fieldToAttribute.spec (GF := GF) (hG := hG) :=
+  traceutil.fieldToAttribute.wp_proof «attribute».wp_String «attribute».wp_Bool «attribute».wp_Int «attribute».wp_Int64
+
+theorem traceutil.wp_fieldsToAttributes :
+    traceutil.fieldsToAttributes.spec (GF := GF) (hG := hG) :=
+  traceutil.fieldsToAttributes.wp_proof traceutil.wp_fieldToAttribute
+
+theorem trace.wp_WithAttributes :
+    trace.WithAttributes.spec (GF := GF) (hG := hG) :=
+  trace.WithAttributes.wp_proof
+
+theorem traceutil.Trace.wp_End :
+    traceutil.Trace.End.spec (GF := GF) (hG := hG) :=
+  traceutil.Trace.End.wp_proof
 
 theorem idutil.wp_lowbit :
     idutil.lowbit.spec (GF := GF) (hG := hG) :=
@@ -990,9 +1012,13 @@ theorem traceutil.Trace.wp_SetStartTime :
     traceutil.Trace.SetStartTime.spec (GF := GF) (hG := hG) :=
   traceutil.Trace.SetStartTime.wp_proof
 
+theorem trace.wp_WithTimestamp :
+    trace.WithTimestamp.spec (GF := GF) (hG := hG) :=
+  trace.WithTimestamp.wp_proof
+
 theorem traceutil.Trace.wp_InsertStep :
     traceutil.Trace.InsertStep.spec (GF := GF) (hG := hG) :=
-  traceutil.Trace.InsertStep.wp_proof
+  traceutil.Trace.InsertStep.wp_proof traceutil.wp_fieldsToAttributes trace.wp_WithAttributes trace.wp_WithTimestamp
 
 theorem traceutil.Field.wp_format :
     traceutil.Field.format.spec (GF := GF) (hG := hG) :=
@@ -1024,11 +1050,11 @@ theorem traceutil.Trace.wp_logInfo :
 
 theorem traceutil.Trace.wp_LogWithStepThreshold :
     traceutil.Trace.LogWithStepThreshold.spec (GF := GF) (hG := hG) :=
-  traceutil.Trace.LogWithStepThreshold.wp_proof traceutil.Trace.wp_logInfo zap.Logger.wp_Info
+  traceutil.Trace.LogWithStepThreshold.wp_proof traceutil.Trace.wp_End traceutil.Trace.wp_logInfo zap.Logger.wp_Info
 
 theorem traceutil.Trace.wp_LogIfLong :
     traceutil.Trace.LogIfLong.spec (GF := GF) (hG := hG) :=
-  traceutil.Trace.LogIfLong.wp_proof traceutil.Trace.wp_LogWithStepThreshold
+  traceutil.Trace.LogIfLong.wp_proof traceutil.Trace.wp_End traceutil.Trace.wp_LogWithStepThreshold
 
 theorem traceutil.Trace.wp_updateFieldIfExist :
     traceutil.Trace.updateFieldIfExist.spec (GF := GF) (hG := hG) :=
@@ -1036,11 +1062,11 @@ theorem traceutil.Trace.wp_updateFieldIfExist :
 
 theorem traceutil.Trace.wp_AddField :
     traceutil.Trace.AddField.spec (GF := GF) (hG := hG) :=
-  traceutil.Trace.AddField.wp_proof traceutil.Trace.wp_updateFieldIfExist
+  traceutil.Trace.AddField.wp_proof traceutil.Trace.wp_updateFieldIfExist traceutil.wp_fieldsToAttributes
 
-theorem «attribute».wp_String :
-    «attribute».String.spec (GF := GF) (hG := hG) :=
-  «attribute».String.wp_proof
+theorem traceutil.Trace.wp_RecordError :
+    traceutil.Trace.RecordError.spec (GF := GF) (hG := hG) :=
+  traceutil.Trace.RecordError.wp_proof
 
 theorem membership.RaftCluster.wp_IsIDRemoved :
     membership.RaftCluster.IsIDRemoved.spec (GF := GF) (hG := hG) :=
@@ -1642,10 +1668,6 @@ theorem PutRequest.wp_GetLease :
     PutRequest.GetLease.spec (GF := GF) (hG := hG) :=
   PutRequest.GetLease.wp_proof
 
-theorem «attribute».wp_Int :
-    «attribute».Int.spec (GF := GF) (hG := hG) :=
-  «attribute».Int.wp_proof
-
 theorem TxnRequest.wp_GetFailure :
     TxnRequest.GetFailure.spec (GF := GF) (hG := hG) :=
   TxnRequest.GetFailure.wp_proof
@@ -2197,13 +2219,17 @@ theorem EtcdServer.wp_CommittedIndex :
     EtcdServer.CommittedIndex.spec (GF := GF) (hG := hG) :=
   EtcdServer.CommittedIndex.wp_proof EtcdServer.wp_getCommittedIndex
 
-theorem traceutil.Tracer.wp_Start :
-    traceutil.Tracer.Start.spec (GF := GF) (hG := hG) :=
-  traceutil.Tracer.Start.wp_proof
-
 theorem EtcdServer.wp_Logger :
     EtcdServer.Logger.spec (GF := GF) (hG := hG) :=
   EtcdServer.Logger.wp_proof
+
+theorem trace.wp_SpanFromContextOtel :
+    trace.SpanFromContext.specOtel (GF := GF) (hG := hG) :=
+  trace.SpanFromContext.wp_proofOtel
+
+theorem traceutil.wp_Get :
+    traceutil.Get.spec (GF := GF) (hG := hG) :=
+  traceutil.Get.wp_proof trace.wp_SpanFromContextOtel
 
 theorem context.wp_WithValue :
     context.WithValue.spec (GF := GF) (hG := hG) :=
@@ -2211,7 +2237,7 @@ theorem context.wp_WithValue :
 
 theorem traceutil.wp_EnsureTrace :
     traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=
-  traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue
+  traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue trace.wp_SpanFromContextOtel traceutil.wp_fieldsToAttributes trace.wp_WithAttributes
 
 theorem EtcdServer.wp_FeatureEnabled :
     EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG) :=
@@ -2243,11 +2269,11 @@ theorem EtcdServer.wp_parseProposeCtxErr :
 
 theorem EtcdServer.wp_processInternalRaftRequestOnce :
     EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG) :=
-  EtcdServer.processInternalRaftRequestOnce.wp_proof EtcdServer.wp_getAppliedIndex EtcdServer.wp_getCommittedIndex EtcdServer.wp_FeatureEnabled wp_exceedsRequestLimit idutil.Generator.wp_Next EtcdServer.wp_AuthInfoFromCtx wp_getRequestType proto.wp_MarshalIRR config.ServerConfig.wp_ReqTimeout trace.wp_SpanFromContext EtcdServer.wp_parseProposeCtxErr context.wp_ErrDone strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues
+  EtcdServer.processInternalRaftRequestOnce.wp_proof EtcdServer.wp_getAppliedIndex EtcdServer.wp_getCommittedIndex EtcdServer.wp_FeatureEnabled wp_exceedsRequestLimit idutil.Generator.wp_Next EtcdServer.wp_AuthInfoFromCtx wp_getRequestType proto.wp_MarshalIRR config.ServerConfig.wp_ReqTimeout traceutil.wp_Get traceutil.Trace.wp_Step EtcdServer.wp_parseProposeCtxErr context.wp_ErrDone strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues
 
 theorem EtcdServer.wp_Compact [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdServer.Compact.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Compact.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_Bool «attribute».wp_Int64 CompactionRequest.wp_GetPhysical CompactionRequest.wp_GetRevision EtcdServer.wp_Logger traceutil.wp_EnsureTrace EtcdServer.wp_processInternalRaftRequestOnce traceutil.Trace.wp_GetStartTime traceutil.Trace.wp_SetStartTime traceutil.Trace.wp_InsertStep traceutil.Trace.wp_LogIfLong mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law traceutil.Trace.wp_AddField
+  EtcdServer.Compact.wp_proof CompactionRequest.wp_GetPhysical CompactionRequest.wp_GetRevision EtcdServer.wp_Logger traceutil.wp_EnsureTrace traceutil.Trace.wp_End EtcdServer.wp_processInternalRaftRequestOnce traceutil.Trace.wp_GetStartTime traceutil.Trace.wp_SetStartTime traceutil.Trace.wp_InsertStep traceutil.Trace.wp_LogIfLong mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_shapes_law traceutil.Trace.wp_AddField
 
 theorem rafthttp.streamReader.wp_pause :
     rafthttp.streamReader.pause.spec (GF := GF) (hG := hG) :=
@@ -2275,7 +2301,11 @@ theorem context.wp_ValueStartTime :
 
 theorem EtcdServer.wp_raftRequest :
     EtcdServer.raftRequest.spec (GF := GF) (hG := hG) :=
-  EtcdServer.raftRequest.wp_proof EtcdServer.wp_processInternalRaftRequestOnce trace.wp_SpanFromContext context.wp_ValueStartTime traceutil.Trace.wp_GetStartTime traceutil.Trace.wp_SetStartTime traceutil.Trace.wp_InsertStep traceutil.Trace.wp_LogIfLong
+  EtcdServer.raftRequest.wp_proof EtcdServer.wp_processInternalRaftRequestOnce traceutil.wp_Get traceutil.Trace.wp_RecordError context.wp_ValueStartTime traceutil.Trace.wp_GetStartTime traceutil.Trace.wp_SetStartTime traceutil.Trace.wp_InsertStep traceutil.Trace.wp_LogIfLong
+
+theorem traceutil.Tracer.wp_Start :
+    traceutil.Tracer.Start.spec (GF := GF) (hG := hG) :=
+  traceutil.Tracer.Start.wp_proof
 
 theorem EtcdServer.wp_DeleteRange :
     EtcdServer.DeleteRange.spec (GF := GF) (hG := hG) :=
@@ -2727,7 +2757,7 @@ theorem EtcdServer.wp_doSerialize :
 
 theorem EtcdServer.wp_Range [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdServer.Range.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Range.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly RangeRequest.wp_GetKeysOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_WarnOfExpensiveReadOnlyRangeRequest traceutil.Trace.wp_AddField traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues traceutil.Trace.wp_Step EtcdServer.wp_KV txn.wp_Range mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize RangeRequest.wp_String proto.wp_Size
+  EtcdServer.Range.wp_proof RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly RangeRequest.wp_GetKeysOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_WarnOfExpensiveReadOnlyRangeRequest traceutil.Trace.wp_AddField traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues traceutil.Trace.wp_Step EtcdServer.wp_KV txn.wp_Range mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize RangeRequest.wp_String proto.wp_Size
 
 theorem EtcdServer.wp_rangeStream :
     EtcdServer.rangeStream.spec (GF := GF) (hG := hG) :=
@@ -2735,7 +2765,7 @@ theorem EtcdServer.wp_rangeStream :
 
 theorem EtcdServer.wp_RangeStream :
     EtcdServer.RangeStream.spec (GF := GF) (hG := hG) :=
-  EtcdServer.RangeStream.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace traceutil.Trace.wp_Step EtcdServer.wp_doSerialize EtcdServer.wp_rangeStream
+  EtcdServer.RangeStream.wp_proof RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace traceutil.Trace.wp_LogIfLong traceutil.Trace.wp_Step EtcdServer.wp_doSerialize EtcdServer.wp_rangeStream
 
 theorem EtcdServer.wp_RemoveMember :
     EtcdServer.RemoveMember.spec (GF := GF) (hG := hG) :=
@@ -3303,7 +3333,7 @@ theorem wp_firstOpLease :
 
 theorem EtcdServer.wp_Txn [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Txn.wp_proof txn.wp_IsTxnReadonly traceutil.Tracer.wp_Start trace.wp_WithAttributes TxnRequest.wp_GetCompare wp_firstCompareKey «attribute».wp_String TxnRequest.wp_GetSuccess wp_firstOpKey wp_firstOpType wp_firstOpLease «attribute».wp_Int64 «attribute».wp_Int TxnRequest.wp_GetFailure «attribute».wp_Bool EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_IsTxnSerializable traceutil.Trace.wp_Step apply.wp_CheckTxnAuth txn.wp_WarnOfExpensiveReadOnlyTxnRequest traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues EtcdServer.wp_KV txn.wp_Txn mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize context.wp_WithValue EtcdServer.wp_raftRequest proto.wp_Size apply.CheckTxnAuth.wp_lbW_linked
+  EtcdServer.Txn.wp_proof txn.wp_IsTxnReadonly TxnRequest.wp_GetCompare wp_firstCompareKey TxnRequest.wp_GetSuccess wp_firstOpKey wp_firstOpType wp_firstOpLease TxnRequest.wp_GetFailure EtcdServer.wp_Logger traceutil.wp_EnsureTrace traceutil.Trace.wp_End txn.wp_IsTxnSerializable traceutil.Trace.wp_Step apply.wp_CheckTxnAuth txn.wp_WarnOfExpensiveReadOnlyTxnRequest traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues EtcdServer.wp_KV txn.wp_Txn mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize context.wp_WithValue EtcdServer.wp_raftRequest proto.wp_Size apply.CheckTxnAuth.wp_lbW_linked
 
 theorem EtcdServer.wp_UpdateMember :
     EtcdServer.UpdateMember.spec (GF := GF) (hG := hG) :=

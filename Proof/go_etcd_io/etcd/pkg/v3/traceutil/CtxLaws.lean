@@ -123,6 +123,35 @@ theorem traceutil.wp_WithCancelBackground_noTrace :
   · iapply _root_.Perennial.context.ctxValueFrom_cancel c
     iexact Hf
 
+/-- (pr-nocrash/etcd-22774) `TraceKey{}` is no `*int` key (as `restart1/Requests.lean`'s). -/
+theorem traceutil.traceKeyVal_notIntPtr' : _root_.Perennial.context.notIntPtrKey traceutil.traceKeyVal := by
+  intro ki h
+  simp only [interface.mkOk, GoInterface.ok.injEq] at h
+  subst h
+  unfold go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty
+  simp
+
+/-- (pr-nocrash/etcd-22774) **A child of `Background()` carries no trace** (`restart1/Requests.lean`'s
+`traceutil.ctxTraceIs_bgFrom`, for the server's own proofs): its `Value(TraceKey{})` is
+`Background()`'s, `nil`. -/
+theorem traceutil.ctxTraceIs_bgFrom' (ctx : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      _root_.Perennial.context.ctxValueFrom _root_.Perennial.context.backgroundCtxVal ctx ⊢
+      traceutil.ctxTraceIs ctx none := by
+  iintro ⟨#Hpkg, #Hf⟩
+  ihave #Hv : _root_.Perennial.context.ctxValue ctx traceutil.traceKeyVal (· = interface.nil) $$ []
+  · iunfold _root_.Perennial.context.ctxValueFrom at Hf
+    iapply Hf
+    · ipureintro; exact traceutil.traceKeyVal_notIntPtr'
+    iapply _root_.Perennial.context.ctxValue_background
+  iunfold traceutil.ctxTraceIs
+  imodintro
+  iintro %Φ HΦ
+  wp_apply _root_.Perennial.context.ctxValue_Value ctx traceutil.traceKeyVal _ $$ [] as %w %Hw
+  · iframe #
+  iapply HΦ
+  ipureintro; left; exact Hw
+
 end lemmas
 
 end EtcdGrove

@@ -58,8 +58,8 @@ txn_Txn: @
 txn_ApplySecObserve: @
 # (M2, the apply side, 2026-10-31) the backend applier's `Compaction`: `EnsureTrace` (with its
 # callees, as the txn and read packages link it)
-traceutil_EnsureTrace: traceutil_Get traceutil_Trace__IsEmpty traceutil_newTrace context_WithValue
-traceutil_Get: traceutil_TODO
+traceutil_EnsureTrace: traceutil_Get traceutil_Trace__IsEmpty traceutil_newTrace context_WithValue trace_SpanFromContext+Otel traceutil_fieldsToAttributes trace_WithAttributes
+traceutil_Get: trace_SpanFromContext+Otel
 traceutil_TODO:
 traceutil_Trace__IsEmpty:
 traceutil_newTrace:
@@ -150,3 +150,13 @@ Apply: pbutil_MustUnmarshalMessage zap_Stringer zap_Logger__Debug noSideEffect
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Put:
 pool_Pool__Get:
+# (pr-nocrash/etcd-22774) etcd-io/etcd#22774's otel bridge in traceutil: the span's child, the fields
+# as attributes, End and RecordError; `trace.WithTimestamp` is a trust-boundary axiom.
+traceutil_fieldsToAttributes: traceutil_fieldToAttribute
+traceutil_fieldToAttribute: attribute_String attribute_Bool attribute_Int attribute_Int64
+attribute_String:
+attribute_Bool:
+attribute_Int:
+attribute_Int64:
+trace_WithAttributes:
+trace_SpanFromContext+Otel:

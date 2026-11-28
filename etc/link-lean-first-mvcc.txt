@@ -59,7 +59,7 @@ storeTxnRead__End:
 # The read transaction's range (kvstore_txn.go): `Range` reads the index then the bucket; the
 # trace's `Step` and protobuf's `Unmarshal` are its trust boundary (axioms).
 sliceCapWithLimit:
-traceutil_Trace__Step:
+traceutil_Trace__Step: traceutil_fieldsToAttributes trace_WithAttributes
 proto_Unmarshal:
 # `fmt.Errorf`'s `%w` of the context's error (errorf-wrap, 2026-11-06): the trust boundary.
 fmt_ErrorfWrap:
@@ -310,3 +310,12 @@ store__setupMetricsReporter:
 # `Logger.Panic` and `Logger.Fatal`, proved over zap's code, call)
 pool_Pool__Get:
 pool_Pool__Put:
+# (pr-nocrash/etcd-22774) etcd-io/etcd#22774's otel bridge in traceutil: the span's child, the fields
+# as attributes, End and RecordError; `trace.WithTimestamp` is a trust-boundary axiom.
+traceutil_fieldsToAttributes: traceutil_fieldToAttribute
+traceutil_fieldToAttribute: attribute_String attribute_Bool attribute_Int attribute_Int64
+attribute_String:
+attribute_Bool:
+attribute_Int:
+attribute_Int64:
+trace_WithAttributes:

@@ -14,6 +14,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__publishV3
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.CtxLaws
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__ID
 public import Spec.go_uber_org.zap.String
@@ -326,8 +327,13 @@ theorem EtcdServer.publishV3.wp_proof
     iexists _; iframe #; try (ipureintro; simp)
   imod HNR with Hid
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request
+  -- (etcd-io/etcd#22774) `raftRequest` reads the context's trace: a child of `Background()` has none
+  ihave #Hctr := traceutil.ctxTraceIs_bgFrom' cctx $$ [Hctxp Hcbg']
+  · iframe Hctxp Hcbg'
+  ihave Hon : traceutil.ownTraceOpt (GF := GF) none false $$ []
+  · simp only [traceutil.ownTraceOpt]; itrivial
   wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) (fun _ _ => iprop(True))
-      log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header]
+      log₀ none false rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header Hon]
     as %resp %err ⟨Hlt, HRD, -⟩
   · iframe; iframe #
     iapply Hprop

@@ -207,6 +207,7 @@ theorem txn.executeTxn.wp_proof
   ihave %Hplen := ownSlice_len _ _ _ $$ Hpl
   wp_auto
   wp_apply (hGet ctx (some trace)) $$ [$Hct] as %t ⟨%Htrace, %Hteq⟩
+  · ileft; ipureintro; rfl
   subst t
   -- the branch the path's first verdict chooses
   generalize hs0 : mvcc.stateAfter kt.state.log = s0 at *

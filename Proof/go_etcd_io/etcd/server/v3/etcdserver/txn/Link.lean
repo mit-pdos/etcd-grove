@@ -20,6 +20,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.applyCompare
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.applyCompares
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.asembleRangeResponse
+public import Proof.go_opentelemetry_io.otel.attribute.Bool
+public import Proof.go_opentelemetry_io.otel.attribute.Int
+public import Proof.go_opentelemetry_io.otel.attribute.Int64
+public import Proof.go_opentelemetry_io.otel.attribute.String
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.checkAndGetPrevKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.checkLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.checkPut
@@ -61,6 +65,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.sortRangeResults
 public import Proof.sort.Reverse
 public import Proof.sort.Sort
 public import Proof.strconv.FormatBool
+public import Proof.go_opentelemetry_io.otel.trace.SpanFromContext
+public import Proof.go_opentelemetry_io.otel.trace.WithAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Get
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.TODO
@@ -73,6 +79,8 @@ public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__StopSubTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__disableStep
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__enableStep
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__updateFieldIfExist
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldToAttribute
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldsToAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.newTrace
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.txn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.ApplySecObserve
@@ -109,14 +117,6 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
-theorem traceutil.wp_TODO :
-    EtcdGrove.traceutil.TODO.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.TODO.wp_proof
-
-theorem traceutil.wp_Get :
-    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Get.wp_proof traceutil.wp_TODO
-
 theorem traceutil.Trace.wp_IsEmpty :
     EtcdGrove.traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.IsEmpty.wp_proof
@@ -124,6 +124,34 @@ theorem traceutil.Trace.wp_IsEmpty :
 theorem traceutil.wp_newTrace :
     EtcdGrove.traceutil.newTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.newTrace.wp_proof
+
+theorem «attribute».wp_String :
+    EtcdGrove.«attribute».String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».String.wp_proof
+
+theorem «attribute».wp_Bool :
+    EtcdGrove.«attribute».Bool.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».Bool.wp_proof
+
+theorem «attribute».wp_Int :
+    EtcdGrove.«attribute».Int.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».Int.wp_proof
+
+theorem «attribute».wp_Int64 :
+    EtcdGrove.«attribute».Int64.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».Int64.wp_proof
+
+theorem traceutil.wp_fieldToAttribute :
+    EtcdGrove.traceutil.fieldToAttribute.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.fieldToAttribute.wp_proof «attribute».wp_String «attribute».wp_Bool «attribute».wp_Int «attribute».wp_Int64
+
+theorem traceutil.wp_fieldsToAttributes :
+    EtcdGrove.traceutil.fieldsToAttributes.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.fieldsToAttributes.wp_proof traceutil.wp_fieldToAttribute
+
+theorem trace.wp_WithAttributes :
+    EtcdGrove.trace.WithAttributes.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.trace.WithAttributes.wp_proof
 
 theorem wp_mkGteRange :
     EtcdGrove.txn.mkGteRange.spec (GF := GF) (hG := hG) :=
@@ -159,7 +187,7 @@ theorem traceutil.Trace.wp_enableStep :
 
 theorem traceutil.Trace.wp_Step :
     EtcdGrove.traceutil.Trace.Step.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Trace.Step.wp_proof
+  EtcdGrove.traceutil.Trace.Step.wp_proof traceutil.wp_fieldsToAttributes trace.wp_WithAttributes
 
 theorem traceutil.Trace.wp_StepWithFunction :
     EtcdGrove.traceutil.Trace.StepWithFunction.spec (GF := GF) (hG := hG) :=
@@ -175,7 +203,7 @@ theorem traceutil.Trace.wp_updateFieldIfExist :
 
 theorem traceutil.Trace.wp_AddField :
     EtcdGrove.traceutil.Trace.AddField.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Trace.AddField.wp_proof traceutil.Trace.wp_updateFieldIfExist
+  EtcdGrove.traceutil.Trace.AddField.wp_proof traceutil.Trace.wp_updateFieldIfExist traceutil.wp_fieldsToAttributes
 
 theorem traceutil.Trace.wp_StartSubTrace :
     EtcdGrove.traceutil.Trace.StartSubTrace.spec (GF := GF) (hG := hG) :=
@@ -321,6 +349,10 @@ theorem strconv.wp_FormatBool :
     EtcdGrove.strconv.FormatBool.spec (GF := GF) (hG := hG) :=
   EtcdGrove.strconv.FormatBool.wp_proof
 
+theorem traceutil.wp_TODO :
+    EtcdGrove.traceutil.TODO.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.TODO.wp_proof
+
 theorem wp_ApplySecObserve :
     EtcdGrove.txn.ApplySecObserve.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.ApplySecObserve.wp_proof strconv.wp_FormatBool prometheus.HistogramVec.wp_WithLabelValues
@@ -348,13 +380,21 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.txn.Assumptions]
 
+theorem trace.wp_SpanFromContextOtel :
+    EtcdGrove.trace.SpanFromContext.specOtel (GF := GF) (hG := hG) :=
+  EtcdGrove.trace.SpanFromContext.wp_proofOtel
+
+theorem traceutil.wp_Get :
+    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.Get.wp_proof trace.wp_SpanFromContextOtel
+
 theorem context.wp_WithValue :
     EtcdGrove.context.WithValue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithValue.wp_proof
 
 theorem traceutil.wp_EnsureTrace :
     EtcdGrove.traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue
+  EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue trace.wp_SpanFromContextOtel traceutil.wp_fieldsToAttributes trace.wp_WithAttributes
 
 theorem wp_deleteRange [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.txn.deleteRange.spec (GF := GF) (hG := hG) :=

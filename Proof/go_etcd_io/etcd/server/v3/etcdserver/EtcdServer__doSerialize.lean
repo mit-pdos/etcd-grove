@@ -124,6 +124,7 @@ theorem EtcdServer.doSerialize.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   wp_auto
   wp_apply hGet ctx (some t) $$ [$Hct] as %tr ⟨%Htr, %Hteq⟩
+  · ileft; ipureintro; rfl
   subst tr
   wp_apply EtcdServer.AuthInfoFromCtx.wpMLb E.authOn hAI s E v.auth v.cca ctx cd n tok $$ [Hard]
     as %a %err ⟨Hard, Ha, #HaE, #Hab, #Hz, #Hne, #Hnn⟩

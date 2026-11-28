@@ -61,6 +61,10 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend_
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__UserList
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__UserRevokeRole
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.applierV3backend__newHeader
+public import Proof.go_opentelemetry_io.otel.attribute.Bool
+public import Proof.go_opentelemetry_io.otel.attribute.Int
+public import Proof.go_opentelemetry_io.otel.attribute.Int64
+public import Proof.go_opentelemetry_io.otel.attribute.String
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.authApplierV3__Apply
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.authApplierV3__DeleteRange
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.authApplierV3__LeaseRevoke
@@ -103,10 +107,14 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.BackendQuota__Cost
 public import Proof.go_etcd_io.etcd.server.v3.storage.NewBackendQuota
 public import Proof.strconv.FormatUint
 public import Proof.strconv.Itoa
+public import Proof.go_opentelemetry_io.otel.trace.SpanFromContext
+public import Proof.go_opentelemetry_io.otel.trace.WithAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Get
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.TODO
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__IsEmpty
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldToAttribute
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldsToAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.newTrace
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfExpensiveRequest
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WarnOfFailedRequest
@@ -250,14 +258,6 @@ theorem zap.Logger.wp_Info :
     EtcdGrove.zap.Logger.Info.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Info.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
 
-theorem traceutil.wp_TODO :
-    EtcdGrove.traceutil.TODO.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.TODO.wp_proof
-
-theorem traceutil.wp_Get :
-    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Get.wp_proof traceutil.wp_TODO
-
 theorem traceutil.Trace.wp_IsEmpty :
     EtcdGrove.traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.IsEmpty.wp_proof
@@ -265,6 +265,34 @@ theorem traceutil.Trace.wp_IsEmpty :
 theorem traceutil.wp_newTrace :
     EtcdGrove.traceutil.newTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.newTrace.wp_proof
+
+theorem «attribute».wp_String :
+    EtcdGrove.«attribute».String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».String.wp_proof
+
+theorem «attribute».wp_Bool :
+    EtcdGrove.«attribute».Bool.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».Bool.wp_proof
+
+theorem «attribute».wp_Int :
+    EtcdGrove.«attribute».Int.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».Int.wp_proof
+
+theorem «attribute».wp_Int64 :
+    EtcdGrove.«attribute».Int64.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».Int64.wp_proof
+
+theorem traceutil.wp_fieldToAttribute :
+    EtcdGrove.traceutil.fieldToAttribute.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.fieldToAttribute.wp_proof «attribute».wp_String «attribute».wp_Bool «attribute».wp_Int «attribute».wp_Int64
+
+theorem traceutil.wp_fieldsToAttributes :
+    EtcdGrove.traceutil.fieldsToAttributes.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.fieldsToAttributes.wp_proof traceutil.wp_fieldToAttribute
+
+theorem trace.wp_WithAttributes :
+    EtcdGrove.trace.WithAttributes.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.trace.WithAttributes.wp_proof
 
 theorem RequestOp.wp_GetRequestPut :
     EtcdGrove.RequestOp.GetRequestPut.spec (GF := GF) (hG := hG) :=
@@ -285,6 +313,10 @@ theorem errors.wp_Is :
 theorem zap.internal.pool.Pool.wp_Get :
     EtcdGrove.zap.internal.pool.Pool.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.internal.pool.Pool.Get.wp_proof
+
+theorem traceutil.wp_TODO :
+    EtcdGrove.traceutil.TODO.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.TODO.wp_proof
 
 theorem txn.wp_WarnOfExpensiveRequest :
     EtcdGrove.txn.WarnOfExpensiveRequest.spec (GF := GF) (hG := hG) :=
@@ -461,9 +493,17 @@ theorem applierV3backend.wp_DowngradeInfoSet :
     EtcdGrove.apply.applierV3backend.DowngradeInfoSet.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apply.applierV3backend.DowngradeInfoSet.wp_proof
 
+theorem trace.wp_SpanFromContextOtel :
+    EtcdGrove.trace.SpanFromContext.specOtel (GF := GF) (hG := hG) :=
+  EtcdGrove.trace.SpanFromContext.wp_proofOtel
+
+theorem traceutil.wp_Get :
+    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.Get.wp_proof trace.wp_SpanFromContextOtel
+
 theorem traceutil.wp_EnsureTrace :
     EtcdGrove.traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue
+  EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue trace.wp_SpanFromContextOtel traceutil.wp_fieldsToAttributes trace.wp_WithAttributes
 
 theorem applierV3backend.wp_Compaction [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.apply.applierV3backend.Compaction.spec (GF := GF) (hG := hG) :=

@@ -8,6 +8,10 @@ hand.
 -/
 module
 
+public import Proof.go_opentelemetry_io.otel.attribute.Bool
+public import Proof.go_opentelemetry_io.otel.attribute.Int
+public import Proof.go_opentelemetry_io.otel.attribute.Int64
+public import Proof.go_opentelemetry_io.otel.attribute.String
 public import Proof.context.ErrAny
 public import Proof.context.ErrDone
 public import Proof.context.WithTimeoutBackground
@@ -25,17 +29,22 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.newNotifier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.notifier__notify
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.uint64ToBigEndianBytes
 public import Proof.strconv.FormatUint
+public import Proof.go_opentelemetry_io.otel.trace.SpanFromContext
+public import Proof.go_opentelemetry_io.otel.trace.WithAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Field__format
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Get
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.TODO
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__AddField
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__End
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__IsEmpty
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__LogAllStepsIfLong
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__LogWithStepThreshold
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__Step
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__logInfo
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__updateFieldIfExist
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldToAttribute
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldsToAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.newTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.writeFields
 public import Proof.go_uber_org.zap.Duration
@@ -68,6 +77,22 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.read.Assumptions]
 
+theorem «attribute».wp_Bool :
+    EtcdGrove.«attribute».Bool.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».Bool.wp_proof
+
+theorem «attribute».wp_Int :
+    EtcdGrove.«attribute».Int.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».Int.wp_proof
+
+theorem «attribute».wp_Int64 :
+    EtcdGrove.«attribute».Int64.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».Int64.wp_proof
+
+theorem «attribute».wp_String :
+    EtcdGrove.«attribute».String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.«attribute».String.wp_proof
+
 theorem errors.wp_Is :
     EtcdGrove.errors.Is.spec (GF := GF) (hG := hG) :=
   EtcdGrove.errors.Is.wp_proof
@@ -80,14 +105,6 @@ theorem rand.wp_Int31 :
     EtcdGrove.rand.Int31.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rand.Int31.wp_proof
 
-theorem traceutil.wp_TODO :
-    EtcdGrove.traceutil.TODO.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.TODO.wp_proof
-
-theorem traceutil.wp_Get :
-    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Get.wp_proof traceutil.wp_TODO
-
 theorem traceutil.Trace.wp_IsEmpty :
     EtcdGrove.traceutil.Trace.IsEmpty.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.Trace.IsEmpty.wp_proof
@@ -95,6 +112,18 @@ theorem traceutil.Trace.wp_IsEmpty :
 theorem traceutil.wp_newTrace :
     EtcdGrove.traceutil.newTrace.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.newTrace.wp_proof
+
+theorem traceutil.wp_fieldToAttribute :
+    EtcdGrove.traceutil.fieldToAttribute.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.fieldToAttribute.wp_proof «attribute».wp_String «attribute».wp_Bool «attribute».wp_Int «attribute».wp_Int64
+
+theorem traceutil.wp_fieldsToAttributes :
+    EtcdGrove.traceutil.fieldsToAttributes.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.fieldsToAttributes.wp_proof traceutil.wp_fieldToAttribute
+
+theorem trace.wp_WithAttributes :
+    EtcdGrove.trace.WithAttributes.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.trace.WithAttributes.wp_proof
 
 theorem zap.wp_Error :
     EtcdGrove.zap.Error.spec (GF := GF) (hG := hG) :=
@@ -126,7 +155,7 @@ theorem zap.Logger.wp_Info :
 
 theorem traceutil.Trace.wp_Step :
     EtcdGrove.traceutil.Trace.Step.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Trace.Step.wp_proof
+  EtcdGrove.traceutil.Trace.Step.wp_proof traceutil.wp_fieldsToAttributes trace.wp_WithAttributes
 
 theorem traceutil.Trace.wp_updateFieldIfExist :
     EtcdGrove.traceutil.Trace.updateFieldIfExist.spec (GF := GF) (hG := hG) :=
@@ -134,11 +163,15 @@ theorem traceutil.Trace.wp_updateFieldIfExist :
 
 theorem traceutil.Trace.wp_AddField :
     EtcdGrove.traceutil.Trace.AddField.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Trace.AddField.wp_proof traceutil.Trace.wp_updateFieldIfExist
+  EtcdGrove.traceutil.Trace.AddField.wp_proof traceutil.Trace.wp_updateFieldIfExist traceutil.wp_fieldsToAttributes
 
 theorem strconv.wp_FormatUint :
     EtcdGrove.strconv.FormatUint.spec (GF := GF) (hG := hG) :=
   EtcdGrove.strconv.FormatUint.wp_proof
+
+theorem traceutil.Trace.wp_End :
+    EtcdGrove.traceutil.Trace.End.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.Trace.End.wp_proof
 
 theorem traceutil.Field.wp_format :
     EtcdGrove.traceutil.Field.format.spec (GF := GF) (hG := hG) :=
@@ -174,11 +207,15 @@ theorem traceutil.Trace.wp_logInfo :
 
 theorem traceutil.Trace.wp_LogWithStepThreshold :
     EtcdGrove.traceutil.Trace.LogWithStepThreshold.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Trace.LogWithStepThreshold.wp_proof traceutil.Trace.wp_logInfo zap.Logger.wp_Info
+  EtcdGrove.traceutil.Trace.LogWithStepThreshold.wp_proof traceutil.Trace.wp_End traceutil.Trace.wp_logInfo zap.Logger.wp_Info
 
 theorem traceutil.Trace.wp_LogAllStepsIfLong :
     EtcdGrove.traceutil.Trace.LogAllStepsIfLong.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.Trace.LogAllStepsIfLong.wp_proof traceutil.Trace.wp_LogWithStepThreshold
+  EtcdGrove.traceutil.Trace.LogAllStepsIfLong.wp_proof traceutil.Trace.wp_End traceutil.Trace.wp_LogWithStepThreshold
+
+theorem traceutil.wp_TODO :
+    EtcdGrove.traceutil.TODO.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.TODO.wp_proof
 
 end links
 
@@ -219,9 +256,17 @@ theorem wp_NewRead :
     EtcdGrove.read.NewRead.spec (GF := GF) (hG := hG) :=
   EtcdGrove.read.NewRead.wp_proof wp_newNotifier Read.wp_LinearizableReadNotify
 
+theorem trace.wp_SpanFromContextOtel :
+    EtcdGrove.trace.SpanFromContext.specOtel (GF := GF) (hG := hG) :=
+  EtcdGrove.trace.SpanFromContext.wp_proofOtel
+
+theorem traceutil.wp_Get :
+    EtcdGrove.traceutil.Get.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.traceutil.Get.wp_proof trace.wp_SpanFromContextOtel
+
 theorem traceutil.wp_EnsureTrace :
     EtcdGrove.traceutil.EnsureTrace.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue
+  EtcdGrove.traceutil.EnsureTrace.wp_proof traceutil.wp_Get traceutil.Trace.wp_IsEmpty traceutil.wp_newTrace context.wp_WithValue trace.wp_SpanFromContextOtel traceutil.wp_fieldsToAttributes trace.wp_WithAttributes
 
 theorem wp_uint64ToBigEndianBytes :
     EtcdGrove.read.uint64ToBigEndianBytes.spec (GF := GF) (hG := hG) :=

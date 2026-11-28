@@ -17,6 +17,34 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### goose leaves a type switch's variable unbound in a `default:` clause (2026-11-27, pr-nocrash/etcd-22774)
+
+- **What is missing.** In `switch v := x.(type) { ...; default: ... v ... }`, Go gives `v` the switch
+  expression's value (and static type) in the `default` clause; goose binds `v` in each `case` clause
+  but not in `default`, so a use of `v` there translates to a free `Var "v"`, a stuck program that no
+  WP can be proved of (`Code/go_etcd_io/etcd/pkg/v3/traceutil.lean`, `fieldToAttribute.impl`, as first
+  translated from etcd-io/etcd#22774's `return attribute.String(f.Key, fmt.Sprintf("%v", v))`).
+- **Who needs it.** `traceutil.fieldToAttribute` (etcd-io/etcd#22774, `notes/pr-nocrash/etcd-22774.md`).
+- **Workaround.** The PR's fork branch `pr-22774-nocrash-goose-lean` rewrites the clause to name the
+  switch expression, `fmt.Sprintf("%v", f.Value)` (same semantics: in `default`, `v == f.Value`), as a
+  separate commit (`2274a4523`, a divergence from the PR listed in the note).
+- **Proposed change.** goose: in a `default` (or multi-type `case`) clause of a type switch with a bound
+  variable, bind the variable to the switch expression's value at its interface type.
+- **Status.** Open.
+
+### goose declares a named struct type over another package's struct opaque, conversions included (2026-11-27, pr-nocrash/etcd-22774)
+
+- **What is missing.** otel's `type timestampOption time.Time` is translated `opaque` (its
+  `underlying` too), so `WithTimestamp`'s `timestampOption(t)` converted to the interface
+  `SpanEventOption` cannot be evaluated (`go.isInterfaceType timestampOption.underlying` does not
+  reduce): its body is translated but unprovable.
+- **Who needs it.** `traceutil.Trace.InsertStep` (etcd-io/etcd#22774).
+- **Workaround.** The trust-boundary axiom `trace.WithTimestamp.wp_proof`
+  (`Proof/go_opentelemetry_io/otel/trace/WithTimestamp.lean`).
+- **Proposed change.** goose: translate a named type whose underlying type is another package's struct
+  (`time.Time`) with that underlying type, as for a locally declared struct.
+- **Status.** Open.
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`

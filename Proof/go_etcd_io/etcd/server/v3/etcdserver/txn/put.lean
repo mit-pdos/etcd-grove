@@ -128,6 +128,7 @@ theorem txn.put.wp_proof
   have Hklen : (k.length : Int) < 2 ^ 63 - 1 := by rw [Hkl.1]; word
   wp_auto
   wp_apply (hGet ctx (some trace)) $$ [$Hct] as %t ⟨%Ht, %Hteq⟩
+  · ileft; ipureintro; rfl
   subst t
   (try wp_auto)
   irename «$r0» => Hresp

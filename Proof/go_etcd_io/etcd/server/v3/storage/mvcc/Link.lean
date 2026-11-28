@@ -26,6 +26,10 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.UnsafeReadFinishedCom
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.UnsafeReadScheduledCompact
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.UnsafeSetFinishedCompact
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.UnsafeSetScheduledCompact
+public import Proof.go_opentelemetry_io.otel.attribute.Bool
+public import Proof.go_opentelemetry_io.otel.attribute.Int
+public import Proof.go_opentelemetry_io.otel.attribute.Int64
+public import Proof.go_opentelemetry_io.otel.attribute.String
 public import Proof.encoding.binary.bigEndian__PutUint64
 public import Proof.encoding.binary.bigEndian__Uint64
 public import Proof.cmp.Compare
@@ -135,8 +139,11 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.store__updateCompactR
 public import Proof.strings.ToLower
 public import Proof.time.Time__Unix
 public import Proof.go_opentelemetry_io.otel.trace.SpanFromContext
+public import Proof.go_opentelemetry_io.otel.trace.WithAttributes
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.TODO
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Trace__Step
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldToAttribute
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.fieldsToAttributes
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Compact
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__CountRevisions
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.treeIndex__Get
@@ -501,9 +508,37 @@ theorem mvcc.hashStorage.wp_Store :
     mvcc.hashStorage.Store.spec (GF := GF) (hG := hG) :=
   mvcc.hashStorage.Store.wp_proof zap.wp_Uint32 zap.wp_Int64 zap.Logger.wp_Info cmp.wp_Compare
 
+theorem «attribute».wp_String :
+    «attribute».String.spec (GF := GF) (hG := hG) :=
+  «attribute».String.wp_proof
+
+theorem «attribute».wp_Bool :
+    «attribute».Bool.spec (GF := GF) (hG := hG) :=
+  «attribute».Bool.wp_proof
+
+theorem «attribute».wp_Int :
+    «attribute».Int.spec (GF := GF) (hG := hG) :=
+  «attribute».Int.wp_proof
+
+theorem «attribute».wp_Int64 :
+    «attribute».Int64.spec (GF := GF) (hG := hG) :=
+  «attribute».Int64.wp_proof
+
+theorem traceutil.wp_fieldToAttribute :
+    traceutil.fieldToAttribute.spec (GF := GF) (hG := hG) :=
+  traceutil.fieldToAttribute.wp_proof «attribute».wp_String «attribute».wp_Bool «attribute».wp_Int «attribute».wp_Int64
+
+theorem traceutil.wp_fieldsToAttributes :
+    traceutil.fieldsToAttributes.spec (GF := GF) (hG := hG) :=
+  traceutil.fieldsToAttributes.wp_proof traceutil.wp_fieldToAttribute
+
+theorem trace.wp_WithAttributes :
+    trace.WithAttributes.spec (GF := GF) (hG := hG) :=
+  trace.WithAttributes.wp_proof
+
 theorem traceutil.Trace.wp_Step :
     traceutil.Trace.Step.spec (GF := GF) (hG := hG) :=
-  traceutil.Trace.Step.wp_proof
+  traceutil.Trace.Step.wp_proof traceutil.wp_fieldsToAttributes trace.wp_WithAttributes
 
 theorem prometheus.gauge.wp_Add :
     prometheus.gauge.Add.spec (GF := GF) (hG := hG) :=
