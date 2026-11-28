@@ -528,7 +528,7 @@ variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
 variable [bvi : go.BasicIntoValInj]
 
 theorem hraftnet.wp_newGen : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.newGen.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.newGen.wp_proof
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.newGen.wp_proof hraftnet.wp_opID
 
 end link
 
@@ -1083,6 +1083,9 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
 variable [bvi : go.BasicIntoValInj]
 
+theorem hraftnet.wp_decLStr : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.decLStr.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.decLStr.wp_proof
+
 theorem hraftnet.wp_decStr : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.decStr.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.decStr.wp_proof
 
@@ -1422,6 +1425,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
 variable [bvi : go.BasicIntoValInj]
+
+theorem hraftnet.wp_encLStr : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.encLStr.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.encLStr.wp_proof
 
 theorem hraftnet.wp_encStr : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.encStr.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.encStr.wp_proof

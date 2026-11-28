@@ -4,9 +4,7 @@
 the decoded answer, `ModelStep.lean`) over read-only slices of the state's values, `regDec` on boxed values
 (`regDec_box`), `Model.spec`, `newGen.spec`; and the store's decoding facts remote's `Check` needs
 (`regS_pendDec`, `regR_encOut_inj`). `KitProof.lean` proves `Model.wp_proof` and `newGen.wp_proof`.
-
-BASE (hraft append): the helpers' WPs (`pushLog`, `pushPend`, `findPend`, `erasePend`, `split8`, `match`)
-and `wp_step` are A2's.
+The helpers' WPs (`pushLog`, `pushPend`, `findPend`, `erasePend`, `split8`, `match`) are `ModelGo.lean`'s.
 -/
 module
 
@@ -374,10 +372,11 @@ abbrev Model.spec : Prop :=
     (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.Model)) (Val #()))
   {{ (m : github_com.anishathalye.porcupine.Model), RET #m; isModel (regS (GF := GF)) m }}
 
-/-- `newGen(nc)` (`nc > 0`): a generator whose every call is a boxed input of the kit (`HIn`: a way
-below 3; a put's value an 8-byte element, its way 0). Under the package's initialization. -/
+/-- `newGen(nc)` (`0 < nc < 2 ^ 32`: `make` takes an `int` length; the kit passes `NC`): a generator
+whose every call is a boxed input of the kit (`HIn`: a way below 3; a put's value an 8-byte element, its
+way 0). Under the package's initialization. -/
 abbrev newGen.spec : Prop :=
-  ∀ nc : w64, 0 < uint.Z nc →
+  ∀ nc : w64, 0 < uint.Z nc → uint.Z nc < 2 ^ 32 →
   {{ isPkgInit (PROP := IProp GF) kpkg }}
     (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.newGen)) (Val #nc))
   {{ (f : GoFunc), RET #f; EtcdGrove.lintest.genSpec (GF := GF) f
