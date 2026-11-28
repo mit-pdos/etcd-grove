@@ -173,15 +173,45 @@ theorem rafthttp.snapshotSender.send.wp_proof
   (try wp_auto)
   wp_apply hIDString as %ts %Hts
   (try wp_auto)
-  wp_apply hBody lg m ml rc st _ Hlgnn Hrsp $$ [$Hrs Hsw] as %body ⟨%bs, %bi, ⟨%Hbi, %Hwire, %Hwe, %Hbl⟩, Hbody, #Hbc⟩
+  -- (pr-nocrash/etcd-22953) `trailer := http.Header{snapshotDigestTrailer: nil}`
+  wp_apply (wp_map_make1 (K := GoString) (V := GoSlice) go.string (go.GoType.SliceType go.string))
+    as %tm Htm
+  (try wp_auto)
+  wp_apply (wp_mapInsert (K := GoString) (V := GoSlice) go.string) $$ Htm as Htm
+  (try wp_auto)
+  ihave Hto : http.hdrOwn tm [] $$ [Htm]
+  · unfold http.hdrOwn http.hdrMap
+    iexists _; iframe Htm
+    isplitr
+    · iintro !> %k %sl %hk
+      rcases (GMap.lookup_insert_Some _ _ _ _ _).1 hk with ⟨-, rfl⟩ | ⟨-, hk'⟩
+      · simp only [http.hdrVals, List.filter_nil, List.map_nil]
+        iapply ownSlice_nil
+      · simp at hk'
+    · ipureintro; intro k _; simp [http.hdrVals]
+  wp_apply hBody lg m ml rc st _ tm [] Hlgnn Hrsp $$ [$Hrs Hsw $Hto] as %body ⟨%bs, %bi, ⟨%Hbi, %Hwire, %Hwe, %Hbl⟩, Hbody, #Hbc⟩
   · iframe #
   subst Hbi
   (try wp_auto)
   wp_apply hPick pk (peerURL Rh pid) $$ [$Hpick] as %u %Hu
   (try wp_auto)
   wp_apply hCreate lg u go!"/raft/snapshot" _ (.stream (snapPre bs) (snapPhi bs (fun t => backend.boltImage t D)))
-      _ urls uvs lid cid Hlgnn Hu.1 rfl Hturls.fit $$ [Hbody $Huvs] as %req ⟨%hdrs, Hreq, Hstr, %Hfrom⟩
-  · unfold http.bodyHas; iexact Hbody
+      _ urls uvs lid cid (some tm) Hlgnn Hu.1 rfl Hturls.fit $$ [Hbody $Huvs]
+    as %req ⟨%hdrs, Hreq, Hstr, %Hfrom, Htrq⟩
+  · iexact Hbody
+  (try wp_auto)
+  -- `req.Trailer = trailer`: the request's trailer, the body's stream's map
+  iunfold http.reqOwn at Hreq
+  icases Hreq with ⟨%hm, #Hhf, Hhm, Hrest⟩
+  ihave ⟨%v0, Htf, Hcl⟩ := http.reqRest_trailer req _ $$ Hrest
+  (try wp_auto)
+  ihave Hrest : http.reqRest req ⟨go!"POST", u.Host', go!"/raft/snapshot", hdrs, []⟩ $$ [Hcl Htf Htrq]
+  · iapply Hcl $$ Htf
+    iright; iunfold http.trInReqO at Htrq; iexact Htrq
+  ihave Hreq : http.reqOwn req ⟨go!"POST", u.Host', go!"/raft/snapshot", hdrs, []⟩ $$ [Hhm Hrest]
+  · iunfold http.reqOwn
+    iexists hm
+    iframe; iframe #
   (try wp_auto)
   wp_apply hBytes as %ssz -
   ihave ⟨%psn, %pm, #HmSn, #HmMd, Hsm⟩ := msgOwn_snapMeta ml st sn Hsn $$ Hml

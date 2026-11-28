@@ -27,6 +27,9 @@ public import Code.go_etcd_io.raft.v3
 public import Perennial.Code.bytes
 public import Perennial.Code.runtime
 public import Code.github_com.xiang90.probing
+public import Code.crypto.sha256
+public import Code.encoding.hex
+public import Perennial.Code.hash
 public import Code.go_etcd_io.etcd.pkg.v3.httputil
 public import Code.github_com.Masterminds.semver.v3
 public import Code.go_etcd_io.etcd.client.pkg.v3.transport
@@ -141,6 +144,11 @@ noncomputable def remote.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] remote.ty
 
+noncomputable def snapshotDigestReader.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.snapshotDigestReader" [])
+
+attribute [irreducible] snapshotDigestReader.ty
+
 noncomputable def snapshotSender.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.snapshotSender" [])
 
@@ -253,6 +261,9 @@ attribute [irreducible] urlPicker.ty
 @[reducible] noncomputable def RoundTripperNameSnapshot [GooseExts] [GoGlobalContext] : val :=
   #(go!"ROUND_TRIPPER_SNAPSHOT")
 
+@[reducible] noncomputable def snapshotDigestTrailer [GooseExts] [GoGlobalContext] : val :=
+  #(go!"X-Etcd-Snapshot-Sha256")
+
 @[reducible] noncomputable def streamTypeMessage [GooseExts] [GoGlobalContext] : val :=
   #(go!"message")
 
@@ -349,6 +360,9 @@ noncomputable def statusMonitoringInterval [GooseExts] [GoGlobalContext] : GoStr
 noncomputable def statusErrorInterval [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.statusErrorInterval"
 
+noncomputable def errSnapshotDigest [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.errSnapshotDigest"
+
 noncomputable def snapResponseReadTimeout [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.snapResponseReadTimeout"
 
@@ -417,6 +431,12 @@ noncomputable def monitorProbingStatus [GooseExts] [GoGlobalContext] : GoString 
 
 noncomputable def startRemote [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.startRemote"
+
+noncomputable def newSnapshotDigestReader [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.newSnapshotDigestReader"
+
+noncomputable def snapshotPayloadReader [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.snapshotPayloadReader"
 
 noncomputable def newSnapshotSender [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/etcdserver/api/rafthttp.newSnapshotSender"
@@ -801,7 +821,8 @@ noncomputable def snapshotHandler.ServeHTTP.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "__p" (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.io.ReadCloser.ty _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Body"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r")))))
+  (Let "__p" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "r"))
+  (App (App (Val (GoInstruction (FuncResolve snapshotPayloadReader []))) (Val #())) (Var "$a0")))
   (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty go!"Metadata"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty go!"Snapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))))))) (Val #()))
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty) go!"SaveDBFrom"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter.ty)))) (App (Val (GoInstruction (StructFieldRef snapshotHandler.ty go!"snapshotter"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotHandler.ty)))) (Var "h"))))) (Var "$a0")) (Var "$a1"))))
   (Let "$ret0" (Fst (Var "__p"))
@@ -4161,6 +4182,174 @@ noncomputable def remote.Resume.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef remote.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType remote.ty)))) (Var "g")))) (Val #())))))))
   (Val #()))))
 
+/-- go: snapshot_digest.go:39:6 -/
+noncomputable def newSnapshotDigestReader.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "r"
+  (Lam "finish"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType snapshotDigestReader.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType snapshotDigestReader.ty)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "finish" (App (Val (GoInstruction (GoAlloc (go.GoType.FunctionType (go.signature.Signature [go.string] false [go.error]))))) (Var "finish"))
+  (Let "r" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Reader.ty))) (Var "r"))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc snapshotDigestReader.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (Var "r"))
+  (Let "$v1" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.crypto.sha256.New []))) (Val #())) (Val #()))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string] false [go.error]))))) (Var "finish"))
+  (App (Val (GoInstruction (CompositeLiteral snapshotDigestReader.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"reader")) (ElementExpression _root_.Perennial.io.Reader.ty (Var "$v0"))), (KeyedElement (some (KeyField go!"hash")) (ElementExpression _root_.Perennial.hash.Hash.ty (Var "$v1"))), (KeyedElement (some (KeyField go!"finish")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [go.string] false [go.error])) (Var "$v2")))]))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType snapshotDigestReader.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotDigestReader.ty)))) (Var "$res0"))))))
+
+/-- go: snapshot_digest.go:43:32 -/
+noncomputable def snapshotDigestReader.Read.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "r"
+  (Lam "p"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType snapshotDigestReader.ty)))) (Var "r"))
+  (Let "p" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.Reader.ty go!"Read"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (StructFieldRef snapshotDigestReader.ty go!"reader"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotDigestReader.ty)))) (Var "r"))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "__p" (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "p"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.int))) (Var "n")))))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.hash.Hash.ty go!"Write"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.hash.Hash.ty))) (App (Val (GoInstruction (StructFieldRef snapshotDigestReader.ty go!"hash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotDigestReader.ty)))) (Var "r"))))) (Var "$a0")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.int))) (Var "n"))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (StructFieldRef snapshotDigestReader.ty go!"end"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotDigestReader.ty)))) (Var "r"))) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err")) (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr _root_.Perennial.io.EOF))) (Val #()))))))
+  (Let "$r0" (Let "$a0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.hash.Hash.ty go!"Sum"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.hash.Hash.ty))) (App (Val (GoInstruction (StructFieldRef snapshotDigestReader.ty go!"hash"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotDigestReader.ty)))) (Var "r"))))) (Var "$a0")))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.encoding.hex.EncodeToString []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [go.string] false [go.error]))))) (App (Val (GoInstruction (StructFieldRef snapshotDigestReader.ty go!"finish"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotDigestReader.ty)))) (Var "r")))) (Var "$a0")))
+  (Let "verifyErr" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "verifyErr")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (Var "verifyErr"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "verifyErr") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (Var "$r1")))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "n") (Var "$r0"))))))))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef snapshotDigestReader.ty go!"end"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotDigestReader.ty)))) (Var "r")))) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (Let "$r0" (Val #(W64 0))
+  (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (StructFieldRef snapshotDigestReader.ty go!"end"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotDigestReader.ty)))) (Var "r"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
+
+/-- go: snapshot_digest.go:58:6 -/
+noncomputable def snapshotPayloadReader.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "req"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.io.Reader.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "req" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "req"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType snapshotDigestReader.ty) _root_.Perennial.io.Reader.ty))) (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.io.ReadCloser.ty _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Body"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "req")))))
+  (Let "$a1" (Lam "digest"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "digest" (App (Val (GoInstruction (GoAlloc go.string))) (Var "digest"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val snapshotDigestTrailer))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.Header.ty) go!"Values"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Trailer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "req")))) (Var "$a0")))
+  (Let "values" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "values"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.string)]))) (Val #())) (Var "$a0"))) (Val #(W64 1))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.string)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "values")) (Val #(W64 0))))) (App (Val (GoInstruction (GoLoad go.string))) (Var "digest")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr errSnapshotDigest))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "values") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+  (App (App (App (Val (GoInstruction (FuncResolve newSnapshotDigestReader []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Reader.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "__p" (App (App (Val (map.lookup2 go.string (go.GoType.SliceType go.string))) (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Header.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Trailer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "req"))))) (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val snapshotDigestTrailer)))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "declared" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "declared")))
+  (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.io.ReadCloser.ty _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Body"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "req")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Reader.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "declared") (Var "$r1")))))))
+  (App (Val doExecute)
+  (Var "$r0"))))))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (Var "$res0")))))
+
 /-- go: snapshot_sender.go:51:6 -/
 noncomputable def newSnapshotSender.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tr"
@@ -4218,9 +4407,15 @@ noncomputable def snapshotSender.send.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty go!"String"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty) go!"GetTo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Var "m"))) (Val #()))) (Val #()))
   (Let "to" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$k0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val snapshotDigestTrailer))
+  (Let "$v1" (Val UntypedNil)
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.net.http.Header.ty))) (LiteralValue [(KeyedElement (some (KeyExpression go.string (Var "$k0"))) (ElementExpression go.untypedNil (Var "$v1")))]))))
+  (Let "trailer" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.Header.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.http.Header.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef Transport.ty go!"Logger"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Transport.ty)))) (App (Val (GoInstruction (StructFieldRef snapshotSender.ty go!"tr"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotSender.ty)))) (Var "s"))))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty)))) (Var "merged"))
-  (App (App (App (Val (GoInstruction (FuncResolve createSnapBody []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Header.ty))) (Var "trailer"))
+  (App (App (App (App (Val (GoInstruction (FuncResolve createSnapBody []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "body" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.io.ReadCloser.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4237,6 +4432,8 @@ noncomputable def snapshotSender.send.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$a7" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID.ty))) (App (Val (GoInstruction (StructFieldRef snapshotSender.ty go!"cid"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotSender.ty)))) (Var "s"))))
   (App (App (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve createPostRequest []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6")) (Var "$a7"))))))))))
   (Let "req" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Header.ty))) (Var "trailer"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.int64 go.uint64))) (App (Val (GoInstruction (GoLoad go.int64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty go!"TotalSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty)))) (Var "merged")))))
   (Let "snapshotSizeVal" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -4415,6 +4612,8 @@ noncomputable def snapshotSender.send.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "snapshotSizeVal") (Var "$r0")))))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Header.ty))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Request.ty go!"Trailer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Var "req"))) (Var "$r0"))))))))
+  (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.net.http.Request.ty)))) (Pair (Var "req") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.net.url.URL.ty))) (Pair (Var "u") (Var "$r0")))))))))
@@ -4427,6 +4626,8 @@ noncomputable def snapshotSender.send.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.io.ReadCloser.ty))) (Pair (Var "body") (Var "$r0")))))))))
   (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.http.Header.ty))) (Pair (Var "trailer") (Var "$r0")))))))))
+  (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "to") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Pair (Var "m") (Var "$r0")))))))))
@@ -4437,7 +4638,7 @@ noncomputable def snapshotSender.send.impl [GooseExts] [GoGlobalContext] : val :
 /-- post posts the given request.
     It returns nil when request is sent out and processed successfully.
 
-    go: snapshot_sender.go:147:26 -/
+    go: snapshot_sender.go:149:26 -/
 noncomputable def snapshotSender.post.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "req"
@@ -4581,12 +4782,14 @@ noncomputable def snapshotSender.post.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0"))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: snapshot_sender.go:185:6 -/
+/-- go: snapshot_sender.go:187:6 -/
 noncomputable def createSnapBody.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "merged"
+  (Lam "trailer"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.io.ReadCloser.ty))) (Val #())))
   (Seq (App (Val exceptionDo)
+  (Let "trailer" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.http.Header.ty))) (Var "trailer"))
   (Let "merged" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty)))) (Var "merged"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.bytes.Buffer.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.bytes.Buffer.ty))) (Val #())))
@@ -4597,8 +4800,12 @@ noncomputable def createSnapBody.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "enc" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType messageEncoder.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType messageEncoder.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert _root_.Perennial.io.ReadCloser.ty _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty go!"ReadCloser"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty)))) (Var "merged")))))
+  (Let "payload" (App (Val (GoInstruction (GoAlloc _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.io.Reader.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.ioutil.ReaderAndCloser.ty) _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.pkg.v3.ioutil.ReaderAndCloser.ty))) (Let "$v0" (Let "$a0" (Let "$sl0" (App (Val (GoInstruction (Convert (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty)))) (Var "buf")))
-  (Let "$sl1" (App (Val (GoInstruction (Convert _root_.Perennial.io.ReadCloser.ty _root_.Perennial.io.Reader.ty))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty go!"ReadCloser"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty)))) (Var "merged")))))
+  (Let "$sl1" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (Var "payload"))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType _root_.Perennial.io.Reader.ty)))) (LiteralValue [(KeyedElement none (ElementExpression _root_.Perennial.io.Reader.ty (Var "$sl0"))), (KeyedElement none (ElementExpression _root_.Perennial.io.Reader.ty (Var "$sl1")))]))))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.io.MultiReader []))) (Val #())) (Var "$a0")))
   (Let "$v1" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty go!"ReadCloser"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty)))) (Var "merged"))))
@@ -4608,6 +4815,31 @@ noncomputable def createSnapBody.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.io.ReadCloser.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.net.http.Header.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.net.http.Header.ty))) (Var "trailer")) (App (Val (GoInstruction (Convert go.untypedNil _root_.Perennial.net.http.Header.ty))) (Val UntypedNil))))))
+  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType snapshotDigestReader.ty) _root_.Perennial.io.Reader.ty))) (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.io.Reader.ty))) (Var "payload"))
+  (Let "$a1" (Lam "digest"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "digest" (App (Val (GoInstruction (GoAlloc go.string))) (Var "digest"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedString go.string))) (Val snapshotDigestTrailer))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "digest"))
+  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.net.http.Header.ty) go!"Set"))) (Var "trailer")) (Var "$a0")) (Var "$a1"))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
+  (App (App (App (Val (GoInstruction (FuncResolve newSnapshotDigestReader []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Reader.ty))) (Pair (Var "payload") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.io.Reader.ty))) (Pair (Var "payload") (Var "$r0")))))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty go!"Message"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message.ty)))) (Var "merged"))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType messageEncoder.ty) go!"encode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType messageEncoder.ty)))) (Var "enc"))) (Var "$a0")))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -4629,8 +4861,8 @@ noncomputable def createSnapBody.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType messageEncoder.ty)))) (Pair (Var "enc") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty)))) (Pair (Var "buf") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty)))) (Pair (Var "buf") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (Var "$res0")))))))
 
 /-- go: stream.go:71:21 -/
 noncomputable def streamType.endpoint.impl [GooseExts] [GoGlobalContext] : val :=
@@ -8143,12 +8375,16 @@ noncomputable def addRemoteFromRequest.impl [GooseExts] [GoGlobalContext] : val 
   (Val #()))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp where
-  pkgImportedPkgs := [pkg_id.go_etcd_io.raft.v3.raftpb, pkg_id.context, pkg_id.errors, pkg_id.fmt, pkg_id.io, pkg_id.net.http, pkg_id.path, pkg_id.strings, pkg_id.time, pkg_id.github_com.dustin.go_humanize, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_etcd_io.etcd.api.v3.version, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.pkg.v3.ioutil, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.encoding.binary, pkg_id.go_etcd_io.etcd.pkg.v3.pbutil, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats, pkg_id.sync, pkg_id.golang_org.x.time.rate, pkg_id.go_etcd_io.raft.v3, pkg_id.bytes, pkg_id.runtime, pkg_id.github_com.xiang90.probing, pkg_id.go_etcd_io.etcd.pkg.v3.httputil, pkg_id.github_com.Masterminds.semver.v3, pkg_id.go_etcd_io.etcd.client.pkg.v3.transport, pkg_id.net.url, pkg_id.net]
+  pkgImportedPkgs := [pkg_id.go_etcd_io.raft.v3.raftpb, pkg_id.context, pkg_id.errors, pkg_id.fmt, pkg_id.io, pkg_id.net.http, pkg_id.path, pkg_id.strings, pkg_id.time, pkg_id.github_com.dustin.go_humanize, pkg_id.go_uber_org.zap, pkg_id.google_golang_org.protobuf.proto, pkg_id.go_etcd_io.etcd.api.v3.version, pkg_id.go_etcd_io.etcd.client.pkg.v3.types, pkg_id.go_etcd_io.etcd.pkg.v3.ioutil, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.snap, pkg_id.github_com.prometheus.client_golang.prometheus, pkg_id.encoding.binary, pkg_id.go_etcd_io.etcd.pkg.v3.pbutil, pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v2stats, pkg_id.sync, pkg_id.golang_org.x.time.rate, pkg_id.go_etcd_io.raft.v3, pkg_id.bytes, pkg_id.runtime, pkg_id.github_com.xiang90.probing, pkg_id.crypto.sha256, pkg_id.encoding.hex, pkg_id.hash, pkg_id.go_etcd_io.etcd.pkg.v3.httputil, pkg_id.github_com.Masterminds.semver.v3, pkg_id.go_etcd_io.etcd.client.pkg.v3.transport, pkg_id.net.url, pkg_id.net]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -8406,6 +8642,9 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 5)) (Val #(W64 1000000000))))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(go!"rafthttp: database snapshot digest does not match"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoOp GoMul _root_.Perennial.time.Duration.ty))) (Pair (Val #(W64 5)) (Val #(W64 1000000000))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"unsupported stream type"))
@@ -8481,6 +8720,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr errUnsupportedStreamType))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr snapResponseReadTimeout))) (Val #())) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr errSnapshotDigest))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (App (Val (GoInstruction (GlobalVarAddr statusErrorInterval))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -8592,6 +8833,12 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.xiang90.probing.initialize') (Val #()))))))
   (App (Val doExecute)
+  (App (Val _root_.Perennial.crypto.sha256.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.encoding.hex.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.hash.initialize') (Val #()))))))
+  (App (Val doExecute)
   (App (Val _root_.Perennial.go_etcd_io.etcd.pkg.v3.httputil.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.github_com.Masterminds.semver.v3.initialize') (Val #()))))))
@@ -8659,6 +8906,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val (go.GlobalAlloc statusMonitoringInterval _root_.Perennial.time.Duration.ty)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc statusErrorInterval _root_.Perennial.time.Duration.ty)) (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (go.GlobalAlloc errSnapshotDigest go.error)) (Val #()))))))
   (App (Val doExecute)
   (App (Val (go.GlobalAlloc snapResponseReadTimeout _root_.Perennial.time.Duration.ty)) (Val #()))))))
   (App (Val doExecute)
@@ -9679,6 +9928,61 @@ attribute [instance] remote.TypeAssumptions.type_repr
   remote.TypeAssumptions.ptr_send_unfold
   remote.TypeAssumptions.ptr_stop_unfold
 
+structure snapshotDigestReader [GooseExts] where
+  mk ::
+  reader' : _root_.Perennial.io.Reader
+  hash' : _root_.Perennial.hash.Hash
+  finish' : GoFunc
+  end' : GoError
+
+noncomputable instance snapshotDigestReader.zero_val [GooseExts] : ZeroVal snapshotDigestReader :=
+  ⟨snapshotDigestReader.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def snapshotDigestReader.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"reader" _root_.Perennial.io.Reader.ty),
+(go.field_decl.FieldDecl go!"hash" _root_.Perennial.hash.Hash.ty),
+(go.field_decl.FieldDecl go!"finish" (go.GoType.FunctionType (go.signature.Signature [go.string] false [go.error]))),
+(go.field_decl.FieldDecl go!"end" go.error)]
+
+@[irreducible] noncomputable def snapshotDigestReader.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  snapshotDigestReader.fieldsUnsealed
+
+noncomputable instance equals_unfold_snapshotDigestReader [GooseExts] [GoGlobalContext] :
+    EqualsUnfold snapshotDigestReader.fields snapshotDigestReader.fieldsUnsealed :=
+  ⟨by unfold snapshotDigestReader.fields; rfl⟩
+
+@[reducible] noncomputable def snapshotDigestReader.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType snapshotDigestReader.fields)
+
+class snapshotDigestReader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying snapshotDigestReader.underlying snapshotDigestReader
+  underlying : go.UnderlyingDirectedEq snapshotDigestReader.ty snapshotDigestReader.underlying
+  get_reader : ∀ (x : snapshotDigestReader), go.IsGoStepPureDetTagged under (StructFieldGet snapshotDigestReader.underlying go!"reader") #x (Val #(x.reader'))
+  set_reader : ∀ (x : snapshotDigestReader) (y : _root_.Perennial.io.Reader), go.IsGoStepPureDetTagged under (StructFieldSet snapshotDigestReader.underlying go!"reader") (PairV #x #y) (Val #(({ x with reader' := y } : snapshotDigestReader)))
+  get_hash : ∀ (x : snapshotDigestReader), go.IsGoStepPureDetTagged under (StructFieldGet snapshotDigestReader.underlying go!"hash") #x (Val #(x.hash'))
+  set_hash : ∀ (x : snapshotDigestReader) (y : _root_.Perennial.hash.Hash), go.IsGoStepPureDetTagged under (StructFieldSet snapshotDigestReader.underlying go!"hash") (PairV #x #y) (Val #(({ x with hash' := y } : snapshotDigestReader)))
+  get_finish : ∀ (x : snapshotDigestReader), go.IsGoStepPureDetTagged under (StructFieldGet snapshotDigestReader.underlying go!"finish") #x (Val #(x.finish'))
+  set_finish : ∀ (x : snapshotDigestReader) (y : GoFunc), go.IsGoStepPureDetTagged under (StructFieldSet snapshotDigestReader.underlying go!"finish") (PairV #x #y) (Val #(({ x with finish' := y } : snapshotDigestReader)))
+  get_end : ∀ (x : snapshotDigestReader), go.IsGoStepPureDetTagged under (StructFieldGet snapshotDigestReader.underlying go!"end") #x (Val #(x.end'))
+  set_end : ∀ (x : snapshotDigestReader) (y : GoError), go.IsGoStepPureDetTagged under (StructFieldSet snapshotDigestReader.underlying go!"end") (PairV #x #y) (Val #(({ x with end' := y } : snapshotDigestReader)))
+  method_set : go.MethodSetIs snapshotDigestReader.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType snapshotDigestReader.ty) [(go!"Read", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.int, go.error])))]
+  ptr_Read_unfold : MethodUnfold (go.GoType.PointerType snapshotDigestReader.ty) go!"Read" snapshotDigestReader.Read.impl
+
+attribute [instance] snapshotDigestReader.TypeAssumptions.type_repr
+  snapshotDigestReader.TypeAssumptions.underlying
+  snapshotDigestReader.TypeAssumptions.get_reader
+  snapshotDigestReader.TypeAssumptions.set_reader
+  snapshotDigestReader.TypeAssumptions.get_hash
+  snapshotDigestReader.TypeAssumptions.set_hash
+  snapshotDigestReader.TypeAssumptions.get_finish
+  snapshotDigestReader.TypeAssumptions.set_finish
+  snapshotDigestReader.TypeAssumptions.get_end
+  snapshotDigestReader.TypeAssumptions.set_end
+  snapshotDigestReader.TypeAssumptions.method_set
+  snapshotDigestReader.TypeAssumptions.ptr_method_set
+  snapshotDigestReader.TypeAssumptions.ptr_Read_unfold
+
 structure snapshotSender [GooseExts] where
   mk ::
   from' : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.types.ID
@@ -10447,6 +10751,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   peerStatus_instance : peerStatus.TypeAssumptions
   pipeline_instance : pipeline.TypeAssumptions
   remote_instance : remote.TypeAssumptions
+  snapshotDigestReader_instance : snapshotDigestReader.TypeAssumptions
   snapshotSender_instance : snapshotSender.TypeAssumptions
   responseAndError_instance : responseAndError.TypeAssumptions
   streamType_instance : streamType.TypeAssumptions
@@ -10472,6 +10777,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   newPeerStatus_unfold : FuncUnfold newPeerStatus [] newPeerStatus.impl
   waitSchedule_unfold : FuncUnfold waitSchedule [] waitSchedule.impl
   startRemote_unfold : FuncUnfold startRemote [] startRemote.impl
+  newSnapshotDigestReader_unfold : FuncUnfold newSnapshotDigestReader [] newSnapshotDigestReader.impl
+  snapshotPayloadReader_unfold : FuncUnfold snapshotPayloadReader [] snapshotPayloadReader.impl
   newSnapshotSender_unfold : FuncUnfold newSnapshotSender [] newSnapshotSender.impl
   createSnapBody_unfold : FuncUnfold createSnapBody [] createSnapBody.impl
   isLinkHeartbeatMessage_unfold : FuncUnfold isLinkHeartbeatMessage [] isLinkHeartbeatMessage.impl
@@ -10515,6 +10822,9 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
   import_runtime_Assumption : _root_.Perennial.runtime.Assumptions
   import_probing_Assumption : _root_.Perennial.github_com.xiang90.probing.Assumptions
+  import_sha256_Assumption : _root_.Perennial.crypto.sha256.Assumptions
+  import_hex_Assumption : _root_.Perennial.encoding.hex.Assumptions
+  import_hash_Assumption : _root_.Perennial.hash.Assumptions
   import_httputil_Assumption : _root_.Perennial.go_etcd_io.etcd.pkg.v3.httputil.Assumptions
   import_semver_Assumption : _root_.Perennial.github_com.Masterminds.semver.v3.Assumptions
   import_transport_Assumption : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.transport.Assumptions
@@ -10539,6 +10849,7 @@ attribute [instance] Assumptions.encoder_instance
   Assumptions.peerStatus_instance
   Assumptions.pipeline_instance
   Assumptions.remote_instance
+  Assumptions.snapshotDigestReader_instance
   Assumptions.snapshotSender_instance
   Assumptions.responseAndError_instance
   Assumptions.streamType_instance
@@ -10564,6 +10875,8 @@ attribute [instance] Assumptions.encoder_instance
   Assumptions.newPeerStatus_unfold
   Assumptions.waitSchedule_unfold
   Assumptions.startRemote_unfold
+  Assumptions.newSnapshotDigestReader_unfold
+  Assumptions.snapshotPayloadReader_unfold
   Assumptions.newSnapshotSender_unfold
   Assumptions.createSnapBody_unfold
   Assumptions.isLinkHeartbeatMessage_unfold
@@ -10607,6 +10920,9 @@ attribute [instance] Assumptions.encoder_instance
   Assumptions.import_bytes_Assumption
   Assumptions.import_runtime_Assumption
   Assumptions.import_probing_Assumption
+  Assumptions.import_sha256_Assumption
+  Assumptions.import_hex_Assumption
+  Assumptions.import_hash_Assumption
   Assumptions.import_httputil_Assumption
   Assumptions.import_semver_Assumption
   Assumptions.import_transport_Assumption

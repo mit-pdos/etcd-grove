@@ -32,7 +32,7 @@ theorem rafthttp.newStreamRoundTripper.wp_proof
   · iPkgInit
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT⟩
+  icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCRT, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #HCWT, -⟩
   wp_auto
   wp_apply hNTT H tls dt (W64 5000000000) (W64 5000000000) Htls as %tr %err Hres
   iapply HΦ

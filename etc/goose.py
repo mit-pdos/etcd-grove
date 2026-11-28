@@ -448,7 +448,7 @@ PROJECTS = [
                     "github.com/prometheus/client_model=",
                     "github.com/jonboulle/clockwork=",
                     "net/http=", "net/url=", "net/textproto=", "net/http/httptrace=", "net=Net", "hash/crc32=", "hash/fnv=", "path=", "internal/nettrace=",
-                    "encoding/hex=", "container/heap=",
+                    "encoding/hex=", "container/heap=", "crypto/sha256=",
                     "github.com/Masterminds/semver=", "go.etcd.io/raft/v3=",
                     "golang.org/x/time=", "golang.org/x/crypto=", "github.com/xiang90/probing=",
                     "crypto/tls=",
@@ -641,6 +641,8 @@ PROJECTS = [
             # (net-swap, 2026-11-22) `net` is the part Net/'s (project net's, over the net extension:
             # `net=Net` below), no longer translated here names only
             "encoding/hex",
+            # (pr-nocrash/etcd-22953) names only: rafthttp's snapshot digest (`sha256.New`)
+            "crypto/sha256",
             # (container/heap: the lessor's expiry notifier pushes and fixes its queue)
             "container/heap",
             # types and names only (their .toml)
@@ -772,7 +774,7 @@ PROJECTS = [
                os.path.join("net", "http"), os.path.join("net", "textproto"), os.path.join("net", "url"),
                os.path.join("hash", "crc32"), os.path.join("hash", "fnv"), "path",
                os.path.join("internal", "nettrace"), os.path.join("encoding", "hex"),
-               os.path.join("crypto", "tls"),
+               os.path.join("crypto", "tls"), os.path.join("crypto", "sha256"),
                os.path.join("container", "heap"),
                os.path.join("github_com", "dustin"), os.path.join("github_com", "jonboulle"),
                os.path.join("golang_org", "x", "time"),

@@ -1942,6 +1942,29 @@ noncomputable def Header.Get.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
+/-- Values returns all values associated with the given key.
+    It is case insensitive; [textproto.CanonicalMIMEHeaderKey] is
+    used to canonicalize the provided key. To use non-canonical
+    keys, access the map directly.
+    The returned slice is not a copy.
+
+    go: header.go:58:17 -/
+noncomputable def Header.Values.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Lam "key"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "h" (App (Val (GoInstruction (GoAlloc Header.ty))) (Var "h"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc go.string))) (Var "key"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.net.textproto.MIMEHeader.ty go!"Values"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "h"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
+
 /-- StatusText returns a text for the HTTP status code. It returns the empty
     string if the code is unknown.
 
@@ -3454,18 +3477,23 @@ class Header.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Header.ty) [(go!"Add", (some (go.signature.Signature [go.string, go.string] false []))), (go!"Clone", (some (go.signature.Signature [] false [Header.ty]))), (go!"Del", (some (go.signature.Signature [go.string] false []))), (go!"Get", (some (go.signature.Signature [go.string] false [go.string]))), (go!"Set", (some (go.signature.Signature [go.string, go.string] false []))), (go!"Values", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)]))), (go!"Write", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" [])] false [go.error]))), (go!"WriteSubset", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" []), (go.GoType.MapType go.string go.bool)] false [go.error]))), (go!"net/http.get", (some (go.signature.Signature [go.string] false [go.string]))), (go!"net/http.has", (some (go.signature.Signature [go.string] false [go.bool]))), (go!"net/http.sortedKeyValues", (some (go.signature.Signature [(go.GoType.MapType go.string go.bool)] false [(go.GoType.SliceType keyValues.ty), (go.GoType.PointerType headerSorter.ty)]))), (go!"net/http.write", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" []), (go.GoType.PointerType (go.GoType.Named go!"net/http/httptrace.ClientTrace" []))] false [go.error]))), (go!"net/http.writeSubset", (some (go.signature.Signature [(go.GoType.Named go!"io.Writer" []), (go.GoType.MapType go.string go.bool), (go.GoType.PointerType (go.GoType.Named go!"net/http/httptrace.ClientTrace" []))] false [go.error])))]
   Get_unfold : MethodUnfold Header.ty go!"Get" Header.Get.impl
   Set_unfold : MethodUnfold Header.ty go!"Set" Header.Set.impl
+  Values_unfold : MethodUnfold Header.ty go!"Values" Header.Values.impl
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType Header.ty) go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Header.ty go!"Get"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "$r"))))
   ptr_Set_unfold : MethodUnfold (go.GoType.PointerType Header.ty) go!"Set" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Header.ty go!"Set"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "$r"))))
+  ptr_Values_unfold : MethodUnfold (go.GoType.PointerType Header.ty) go!"Values" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve Header.ty go!"Values"))) (App (Val (GoInstruction (GoLoad Header.ty))) (Var "$r"))))
 
 attribute [instance] Header.TypeAssumptions.underlying
   Header.TypeAssumptions.method_set
   Header.TypeAssumptions.ptr_method_set
   Header.TypeAssumptions.Get_unfold
   Header.TypeAssumptions.Set_unfold
+  Header.TypeAssumptions.Values_unfold
   Header.TypeAssumptions.ptr_Get_unfold
   Header.TypeAssumptions.ptr_Set_unfold
+  Header.TypeAssumptions.ptr_Values_unfold
 
 opaque stringWriter.nonempty_type : NonemptyType.{0}
 def stringWriter : Type := stringWriter.nonempty_type.type

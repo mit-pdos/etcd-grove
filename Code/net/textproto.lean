@@ -233,6 +233,39 @@ noncomputable def MIMEHeader.Get.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
+/-- Values returns all values associated with the given key.
+    It is case insensitive; [CanonicalMIMEHeaderKey] is
+    used to canonicalize the provided key. To use non-canonical
+    keys, access the map directly.
+    The returned slice is not a copy.
+
+    go: header.go:46:21 -/
+noncomputable def MIMEHeader.Values.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Lam "key"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "h" (App (Val (GoInstruction (GoAlloc MIMEHeader.ty))) (Var "h"))
+  (Let "key" (App (Val (GoInstruction (GoAlloc go.string))) (Var "key"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (App (Val (map.lookup1 go.string (go.GoType.SliceType go.string))) (App (Val (GoInstruction (GoLoad MIMEHeader.ty))) (Var "h"))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "key"))
+  (App (App (Val (GoInstruction (FuncResolve CanonicalMIMEHeaderKey []))) (Val #())) (Var "$a0"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals MIMEHeader.ty))) (Pair (App (Val (GoInstruction (GoLoad MIMEHeader.ty))) (Var "h")) (App (Val (GoInstruction (Convert go.untypedNil MIMEHeader.ty))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.string)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0"))))))
+
 /-- CanonicalMIMEHeaderKey returns the canonical format of the
     MIME header key s. The canonicalization converts the first
     letter and any letter following a hyphen to upper case;
@@ -656,18 +689,23 @@ class MIMEHeader.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType MIMEHeader.ty) [(go!"Add", (some (go.signature.Signature [go.string, go.string] false []))), (go!"Del", (some (go.signature.Signature [go.string] false []))), (go!"Get", (some (go.signature.Signature [go.string] false [go.string]))), (go!"Set", (some (go.signature.Signature [go.string, go.string] false []))), (go!"Values", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType go.string)])))]
   Get_unfold : MethodUnfold MIMEHeader.ty go!"Get" MIMEHeader.Get.impl
   Set_unfold : MethodUnfold MIMEHeader.ty go!"Set" MIMEHeader.Set.impl
+  Values_unfold : MethodUnfold MIMEHeader.ty go!"Values" MIMEHeader.Values.impl
   ptr_Get_unfold : MethodUnfold (go.GoType.PointerType MIMEHeader.ty) go!"Get" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve MIMEHeader.ty go!"Get"))) (App (Val (GoInstruction (GoLoad MIMEHeader.ty))) (Var "$r"))))
   ptr_Set_unfold : MethodUnfold (go.GoType.PointerType MIMEHeader.ty) go!"Set" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve MIMEHeader.ty go!"Set"))) (App (Val (GoInstruction (GoLoad MIMEHeader.ty))) (Var "$r"))))
+  ptr_Values_unfold : MethodUnfold (go.GoType.PointerType MIMEHeader.ty) go!"Values" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve MIMEHeader.ty go!"Values"))) (App (Val (GoInstruction (GoLoad MIMEHeader.ty))) (Var "$r"))))
 
 attribute [instance] MIMEHeader.TypeAssumptions.underlying
   MIMEHeader.TypeAssumptions.method_set
   MIMEHeader.TypeAssumptions.ptr_method_set
   MIMEHeader.TypeAssumptions.Get_unfold
   MIMEHeader.TypeAssumptions.Set_unfold
+  MIMEHeader.TypeAssumptions.Values_unfold
   MIMEHeader.TypeAssumptions.ptr_Get_unfold
   MIMEHeader.TypeAssumptions.ptr_Set_unfold
+  MIMEHeader.TypeAssumptions.ptr_Values_unfold
 
 structure sequencer [GooseExts] where
   mk ::

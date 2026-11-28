@@ -23,7 +23,7 @@ translate = ["*",
   ]
 # (2026-10-24, rafthttp stage 6d) `ProbingPrefix`, `RaftStreamPrefix` and `RaftSnapshotPrefix`
 # translated: `path.Join(RaftPrefix, ...)`, their values facts of `rafthttpInit`
-imports = ["!*", "bytes", "context", "encoding/binary", "errors", "fmt", "io", "net", "net/http",
+imports = ["!*", "bytes", "context", "crypto/sha256", "encoding/binary", "encoding/hex", "errors", "hash", "fmt", "io", "net", "net/http",
   "net/url", "path", "runtime", "strings", "sync", "time",
   "github.com/Masterminds/semver/v3", "github.com/dustin/go-humanize",
   "github.com/prometheus/client_golang/prometheus", "github.com/xiang90/probing",

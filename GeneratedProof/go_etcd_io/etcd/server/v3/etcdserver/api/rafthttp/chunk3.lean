@@ -4,7 +4,9 @@ module
 public import Perennial.Proof.ProofPrelude
 public import Perennial.GeneratedProof.bytes
 public import Perennial.GeneratedProof.context
+public import GeneratedProof.crypto.sha256
 public import Perennial.GeneratedProof.encoding.binary
+public import GeneratedProof.encoding.hex
 public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.Masterminds.semver.v3
@@ -24,6 +26,7 @@ public import GeneratedProof.go_etcd_io.raft.v3.raftpb
 public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.golang_org.x.time.rate
 public import GeneratedProof.google_golang_org.protobuf.proto
+public import Perennial.GeneratedProof.hash
 public import Perennial.GeneratedProof.io
 public import Net.GeneratedProof.net
 public import GeneratedProof.net.http

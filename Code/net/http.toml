@@ -3,7 +3,9 @@
 # `StatusText` with its body (2026-11-20, prove-http: `http.StatusText_ok` proved).
 # `Header.Set`/`Get` with their bodies, over net/textproto's (2026-11-21, prove-http3: the axioms
 # `http.HeaderSet_ok`, `HeaderSetPtr_ok`, `HeaderGetPtr_ok`, `HeaderGetOwnPtr_ok` proved).
-translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get"]
+# (pr-nocrash/etcd-22953) `Header.Values` with its body, over net/textproto's: rafthttp's snapshot
+# handler reads its request's trailer with it.
+translate = ["!*", "Method*", "Status*", "Header.Set", "Header.Get", "Header.Values"]
 imports = ["!*", "net/textproto"]
 
 # translate the definitions of all type declarations goose supports

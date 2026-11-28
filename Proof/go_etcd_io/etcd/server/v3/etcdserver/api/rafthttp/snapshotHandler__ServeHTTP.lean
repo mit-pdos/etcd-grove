@@ -11,6 +11,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotHan
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.checkClusterCompatibilityFromHeader
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.messageDecoder__decodeLimit
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Snapshotter__SaveDBFrom
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotPayloadReader
 public import Spec.google_golang_org.protobuf.proto.SizeMessage
 public import Spec.fmt.SprintfArgs
 public import Spec.errors.AsLeaf
@@ -238,11 +239,11 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
     (hHeaderSet : http.HeaderSet_spec (GF := GF))
     (hError : ∀ H : http.HttpNet GF, http.Error_spec H)
     (hWriteHeader : ∀ H : http.HttpNet GF, http.respWriteHeader_spec H)
-    (hBodyRead : http.bodyStreamRead_spec (GF := GF))
     (hReadFull : http.ReadFull_stream_spec (GF := GF))
     (hCheck : rafthttp.checkClusterCompatibilityFromHeader.spec (GF := GF) (hG := hG))
     (hDecode : rafthttp.messageDecoder.decodeLimit.spec (GF := GF) (hG := hG))
     (hSave : snap.Snapshotter.SaveDBFrom.spec (GF := GF) (hG := hG))
+    (hPayload : rafthttp.snapshotPayloadReader.spec (GF := GF) (hG := hG))
     (hSize : proto.SizeMessage.spec (GF := GF) (hG := hG))
     (hSprintf : fmt.SprintfArgs.spec (GF := GF) (hG := hG))
     (hAs : errors.AsLeaf.spec (GF := GF) (hG := hG))
@@ -414,13 +415,23 @@ theorem rafthttp.snapshotHandler.ServeHTTP.wp_proof
           ihave #Heof0 := io.eof_of_init $$ Hio
           iunfold errors.newVar at Heof0
           icases Heof0 with ⟨%xe, #Heof, -⟩
-          ihave #Hsro := http.bodyStream_streamReaderOk hBodyRead rd Pre Φ
-            (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) Hrdnn
-          wp_apply hSave hv.snapshotter' sd rd (http.bodyStream rd Pre Φ) Pre Φ _ (msgFrame bs)
+          -- (pr-nocrash/etcd-22953) `snapshotPayloadReader(r)`: the rest of the body's stream,
+          -- through a digest reader if the request declares the digest trailer
+          iunfold http.bodyStream at Hbs
+          icases Hbs with ⟨Hbsr, %HpreF⟩
+          ihave Hbs : http.bodyStream rd Pre Φ (msgFrame bs) $$ [Hbsr]
+          · iunfold http.bodyStream; iframe Hbsr; ipureintro; exact HpreF
+          wp_apply hPayload r R rd Pre Φ
+              (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #xe) (msgFrame bs) HpreF.1
+              $$ [$Hbs] as %pr ⟨%Src, #Hsro, HSrc⟩
+          · iframe #
+            unfold http.ioEOF; iexact Heof
+          zap_log
+          wp_apply hSave hv.snapshotter' sd pr Src Pre Φ _ (msgFrame bs)
               sn.Metadata'.Index' D γd Rh.γn.N.img Rm
               (fun t ht => by
                 obtain ⟨t', he, hi⟩ := HPhi _ ht
-                rw [List.append_cancel_left he]; exact hi) $$ [$Hbs]
+                rw [List.append_cancel_left he]; exact hi) $$ [$HSrc]
             as %n %serr ⟨#He, %t, Hbs, Hsok⟩
           · iframe #
             unfold http.ioEOF; iexact Heof

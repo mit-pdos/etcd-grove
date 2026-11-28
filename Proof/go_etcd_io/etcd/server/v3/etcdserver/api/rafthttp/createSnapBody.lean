@@ -9,6 +9,9 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.messageEnco
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message__fields
 public import Spec.bytes.Buffer__Write
 public import Spec.io.MultiReader
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newSnapshotDigestReader
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.SnapshotDigestLemmas
+public import Proof.io.ReaderStreamsRead
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Transport
 
 @[expose] public section
@@ -52,14 +55,19 @@ theorem buffer_writerAtF (hW : bytes.Buffer.Write.spec (GF := GF) (hG := hG)) (b
   · iapply http.errStrOk_nil
   ipureintro; intro _; rfl
 
+set_option maxHeartbeats 4000000 in
 theorem rafthttp.createSnapBody.wp_proof
     (hFields : snap.Message.fields.spec (GF := GF) (hG := hG))
     (hEnc : rafthttp.messageEncoder.encode.spec (GF := GF) (hG := hG))
     (hWrite : bytes.Buffer.Write.spec (GF := GF) (hG := hG))
-    (hMulti : io.MultiReader.spec (GF := GF) (hG := hG)) :
+    (hMulti : io.MultiReader.spec (GF := GF) (hG := hG))
+    (hNew : rafthttp.newSnapshotDigestReader.spec (GF := GF) (hG := hG))
+    (hRead : rafthttp.snapshotDigestReader.Read.spec (GF := GF) (hG := hG))
+    (hSet : http.HeaderSetPtr_spec (GF := GF)) :
     rafthttp.createSnapBody.spec (GF := GF) (hG := hG) := by
-  intro lg m ml rc st Φ Hlg Hms
-  wp_start as ⟨#Hmsg, #Hml, #Hmb, Hrs⟩
+  intro lg m ml rc st Φ tm hs Hlg Hms
+  wp_start as ⟨#Hmsg, #Hml, #Hmb, Hrs, Htm⟩
+  ihave %Htnn := http.hdrOwn_not_nil tm hs $$ Htm
   -- the envelope's message, bounded: the sender's bound (raft-entsize [r3c])
   ihave ⟨#HfM, ⟨%tsz, #HfT, -⟩, %rd, %ri, #HfR, %Hrd, #Hwrap, #Hclose⟩ := hFields m ml rc $$ Hmsg
   wp_auto
@@ -68,8 +76,16 @@ theorem rafthttp.createSnapBody.wp_proof
   ihave Hbuf := bufferM.ownBuffer_new bp $$ Hb0
   iStructNamed «$r0»
   ipersist w
+  ipersist trailer
   ihave #Hbpk : isPkgInit (PROP := IProp GF) pkg_id.bytes $$ []
   · iPkgInit
+  ihave #Hhttp : isPkgInit (PROP := IProp GF) pkg_id.net.http $$ []
+  · iPkgInit
+  ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
+  · iPkgInit
+  ihave HEOF := _root_.Perennial.io.eof_of_init $$ Hio
+  iunfold _root_.Perennial.errors.newVar at HEOF
+  icases HEOF with ⟨%xe, #HEOF, -⟩
   ihave #Hwr := buffer_writerAtF hWrite bp (fun _ => iprop(True)) $$ Hbpk
   wp_apply hEnc False «$r0_ptr» ⟨go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty, #bp⟩ ml st
       (bufferM.ownBuffer bp) (fun _ => iprop(True)) [] true Hms $$ [$Hbuf]
@@ -83,14 +99,50 @@ theorem rafthttp.createSnapBody.wp_proof
   obtain ⟨bs, Hwire, Hwe, Hbl, Hh⟩ := Hok
   simp only [List.nil_append] at Hh
   subst Hh
-  wp_auto
+  -- the payload: the merged message's reader, through a digest reader setting the trailer
   ihave Hrs' := Hwrap $$ %Φs Hrs
+  ihave ⟨%Src0, HS0, #HSr⟩ := backend.readerStreams_strong rd Φs $$ Hrs'
+  ihave Htr : http.trMap tm $$ [Htm]
+  · iunfold http.trMap; iright; iexists hs; iexact Htm
+  wp_auto
+  wp_if_destruct
+  · exfalso; exact Htnn rfl
+  try wp_auto
+  rw [recV_func]
+  wp_apply (hNew rd _ Src0 (http.trMap tm) (fun _ => True) Φs
+      (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe) [] trivial)
+      $$ [$HS0] as %d Hd
+  · iframe #
+    isplitr
+    · iapply HSr
+    iunfold digestFinOk
+    iintro !> %r1 %dg %Ψ ⟨HS1, Htr⟩ HΨ
+    rw [← recV_func]
+    wp_auto
+    iunfold http.trMap at Htr
+    icases Htr with (%Hn | ⟨%hs1, Hh1⟩)
+    · exfalso; exact Htnn Hn
+    wp_apply hSet trailer_ptr tm hs1 _ _ $$ [Hh1] as Hh1
+    · iframe #; iframe
+    try wp_auto
+    iapply HΨ
+    iframe HS1
+    iunfold http.trMap; iright; iexists _; iexact Hh1
+  try wp_auto
   wp_apply (wp_slice_literal (V := GoInterface)
-    [interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #bp, rd])
+    [interface.mkOk (go.GoType.PointerType _root_.Perennial.bytes.Buffer.ty) #bp,
+      interface.mkOk (go.GoType.PointerType rafthttp.snapshotDigestReader.ty) #d])
   isplitr
   · ipureintro; rfl
   iintro %slp ⟨Hsl, -⟩
-  wp_apply hMulti _ _ bp (msgFrame bs) rd Φs $$ [$Hsl $Hbuf $Hrs'] as %mr Hmr
+  ihave #Hdr := digest_streamReaderOk hRead d Src0 (http.trMap tm) (fun _ => True) Φs
+    (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe) $$ Hpkg
+  wp_apply hMulti _ _ bp (msgFrame bs) _ (fun r => digestOwn d Src0 (http.trMap tm) (fun _ => True) Φs
+      (interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xe) r)
+      (http.trMap tm) Φs _ $$ [$Hsl $Hbuf Hd Htr] as %mr Hmr
+  · iframe Hd Htr
+    iframe #
+    unfold http.ioEOF; iexact HEOF
   (try wp_auto)
   wp_alloc rac as Hrac
   iStructNamed Hrac
@@ -103,11 +155,12 @@ theorem rafthttp.createSnapBody.wp_proof
   · ipureintro; exact ⟨rfl, Hwire, Hwe.enc, Hbl⟩
   isplitl [Hmr]
   · unfold snapPre snapPhi
-    iunfold http.streamHas at Hmr
-    icases Hmr with ⟨%Src, %e, #He, #Hsr, HSrc, %Hpc⟩
-    iunfold http.streamHas
+    iunfold http.streamHasF at Hmr
+    icases Hmr with ⟨%Src, %e, #He, #Hsr, HSrc, HF, %Hpc⟩
+    unfold http.streamHasTr
+    iunfold http.streamHasF
     iexists Src, e
-    iframe #; iframe HSrc
+    iframe #; iframe HSrc HF
     isplitl
     · iunfold http.streamReaderOk at Hsr
       icases Hsr with ⟨%mri, %Hmri, #HR⟩

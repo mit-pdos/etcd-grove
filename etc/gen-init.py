@@ -497,6 +497,7 @@ trust-boundary axioms `<X>_init`).''',
             'ipersist HlinkHeartbeatSize',
             'ipersist HreadBytesLimit', 'ipersist HerrUnsupportedStreamType',
             'ipersist HsupportedStream', 'ipersist HsnapResponseReadTimeout', 'ipersist HerrMemberNotFound',
+            'ipersist HerrSnapshotDigest',
             'ipersist Hss'] + [f'ipersist Sss{i}' for i in range(13)] + [
             'iframe Hown', 'imodintro', 'isplitr',
             '· ipureintro', '  exact isPanic_intoVal _', 'is_pkg_init_finish',
@@ -2203,7 +2204,9 @@ promvec(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp'], 'rttSec', 
 # `errors.New`, and (`errMemberRemoved`, `errUnsupportedStreamType`) `fmt.Errorf` without verbs
 newvars_cfg(SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp'],
             ['ErrExceedSizeLimit', 'errIncompatibleVersion', 'ErrClusterIDMismatch', 'errStopped',
-             'errMemberRemoved', 'errUnsupportedStreamType'], cell=True,
+             'errMemberRemoved', 'errUnsupportedStreamType',
+             # (pr-nocrash/etcd-22953) the snapshot handler's digest mismatch (`snapshot_digest.go`)
+             'errSnapshotDigest'], cell=True,
             errorf={'errMemberRemoved': 'the member has been permanently removed from the cluster',
                     'errUnsupportedStreamType': 'unsupported stream type'})
 SPECIAL['go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp']['finish'][0:0] = [

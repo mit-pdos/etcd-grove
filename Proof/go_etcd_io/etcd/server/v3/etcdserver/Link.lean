@@ -324,6 +324,7 @@ public import Proof.container.heap.Pop
 public import Proof.container.heap.Push
 public import Proof.container.heap.down
 public import Proof.container.heap.up
+public import Proof.encoding.hex.EncodeToString
 public import Proof.go_etcd_io.etcd.pkg.v3.httputil.GracefulClose
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.Generator__Next
 public import Proof.go_etcd_io.etcd.pkg.v3.idutil.NewGenerator
@@ -508,6 +509,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newMsgAppV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newMsgAppV2Encoder
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newPeerStatus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newPipelineHandler
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newSnapshotDigestReader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newSnapshotHandler
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newSnapshotSender
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.newStreamHandler
@@ -537,7 +539,9 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.remote__st
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.reportCriticalError
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.serverVersion
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.setPeerURLsHeader
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotDigestReader__Read
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotHandler__ServeHTTP
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotPayloadReader
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__post
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__send
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.snapshotSender__stop
@@ -643,6 +647,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeReadAuthRevis
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.unsafeUpdateConsistentIndex
 public import Proof.github_com.Masterminds.semver.v3.New
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.setIsLearnerMetric
+public import Proof.crypto.sha256.New
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message__CloseNotify
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message__CloseWithError
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.snap.Message__GetTo
@@ -2625,9 +2630,29 @@ theorem snap.Snapshotter.wp_SaveDBFrom :
     snap.Snapshotter.SaveDBFrom.spec (GF := GF) (hG := hG) :=
   snap.Snapshotter.SaveDBFrom.wp_proof
 
+theorem sha256.wp_New :
+    sha256.New.spec (GF := GF) (hG := hG) :=
+  sha256.New.wp_proof
+
+theorem rafthttp.wp_newSnapshotDigestReader :
+    rafthttp.newSnapshotDigestReader.spec (GF := GF) (hG := hG) :=
+  rafthttp.newSnapshotDigestReader.wp_proof sha256.wp_New
+
+theorem hex.wp_EncodeToString :
+    hex.EncodeToString.spec (GF := GF) (hG := hG) :=
+  hex.EncodeToString.wp_proof
+
+theorem rafthttp.snapshotDigestReader.wp_Read :
+    rafthttp.snapshotDigestReader.Read.spec (GF := GF) (hG := hG) :=
+  rafthttp.snapshotDigestReader.Read.wp_proof hex.wp_EncodeToString
+
+theorem rafthttp.wp_snapshotPayloadReader :
+    rafthttp.snapshotPayloadReader.spec (GF := GF) (hG := hG) :=
+  rafthttp.snapshotPayloadReader.wp_proof rafthttp.wp_newSnapshotDigestReader rafthttp.snapshotDigestReader.wp_Read http.bodyStreamRead_ok
+
 theorem rafthttp.snapshotHandler.wp_ServeHTTP :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
-  rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWriteHeader_ok http.bodyStreamRead_ok http.ReadFull_stream_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since time.Duration.wp_String_ptr time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
+  rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWriteHeader_ok http.ReadFull_stream_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom rafthttp.wp_snapshotPayloadReader proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since time.Duration.wp_String_ptr time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
 
 theorem rafthttp.wp_addRemoteFromRequest :
     rafthttp.addRemoteFromRequest.spec (GF := GF) (hG := hG) :=
@@ -2655,7 +2680,7 @@ theorem rafthttp.wp_setPeerURLsHeader :
 
 theorem rafthttp.wp_createPostRequest :
     rafthttp.createPostRequest.spec (GF := GF) (hG := hG) :=
-  rafthttp.createPostRequest.wp_proof http.URLString_ok http.NewRequest_ok http.HeaderSetPtr_ok types.ID.wp_String_ptr rafthttp.wp_setPeerURLsHeader
+  rafthttp.createPostRequest.wp_proof http.URLString_ok http.NewRequestT_ok http.HeaderSetPtr_ok types.ID.wp_String_ptr rafthttp.wp_setPeerURLsHeader
 
 theorem strings.wp_TrimSuffix :
     strings.TrimSuffix.spec (GF := GF) (hG := hG) :=
@@ -3699,7 +3724,7 @@ theorem io.wp_MultiReader :
 
 theorem rafthttp.wp_createSnapBody :
     rafthttp.createSnapBody.spec (GF := GF) (hG := hG) :=
-  rafthttp.createSnapBody.wp_proof snap.Message.wp_fields rafthttp.messageEncoder.wp_encode _root_.Perennial.EtcdGrove.bytes.Buffer.Write.wp_linked io.wp_MultiReader
+  rafthttp.createSnapBody.wp_proof snap.Message.wp_fields rafthttp.messageEncoder.wp_encode _root_.Perennial.EtcdGrove.bytes.Buffer.Write.wp_linked io.wp_MultiReader rafthttp.wp_newSnapshotDigestReader rafthttp.snapshotDigestReader.wp_Read http.HeaderSetPtr_ok
 
 theorem snap.Message.wp_CloseWithError :
     snap.Message.CloseWithError.spec (GF := GF) (hG := hG) :=

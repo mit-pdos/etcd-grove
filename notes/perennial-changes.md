@@ -4878,3 +4878,15 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   #(discard.mk)`; raft's initializer, which loads it, is unaffected), and specs of `discard.Write`,
   `WriteString` and `ReadFrom` (`Write` returns `(len p, nil)` and reads nothing of `p`).
 - **Status.** Open.
+
+## `io.MultiReader`'s state drops a finished reader's state (2026-11-28, pr-nocrash/etcd-22953)
+
+- **Limitation.** Perennial's proved `io.MultiReader` (`Proof/io/Multi.lean`, `io.mrState`) keeps, of a reader
+  that has returned `EOF`, only its persistent evidence (`mrDone`); its state `c.S` is dropped. A resource that
+  every `Read` of the multi-reader must be handed and give back (rafthttp's snapshot digest: the request's trailer
+  map, which Go's transport reads after the body's `EOF`, etcd-io/etcd#22953) is then not expressible.
+- **Workaround.** This repository's `io.MultiReader` axiom (`Spec/io/MultiReader.lean`), restated over any stream
+  reader with a framed resource `F` (`http.streamHasF`).
+- **Proposed change.** `io.multiReader.Read.spec` with a frame `F` passed to every reader's `Read` (or `mrDone`
+  keeping the finished readers' states), so that the axiom can be retired for a proof over Perennial's.
+- **Status.** Open.

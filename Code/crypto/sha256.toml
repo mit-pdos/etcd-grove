@@ -1,0 +1,8 @@
+# (pr-nocrash/etcd-22953) Types and names only (project etcd): rafthttp's snapshot digest
+# (etcd-io/etcd#22953) hashes the snapshot's database payload with `sha256.New`, whose spec is a
+# trust-boundary axiom (`Proof/crypto/sha256/New.lean`).
+translate = ["!*"]
+imports = ["!*", "hash"]
+
+# translate the definitions of all type declarations goose supports
+translate_types = true

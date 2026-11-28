@@ -45,6 +45,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import Proof.go_etcd_io.etcd.pkg.v3.ioutil.PkgInit
 public import Proof.go_etcd_io.etcd.server.v3.features.PkgInit
 public import Proof.go_etcd_io.etcd.pkg.v3.runtime.PkgInit
+public import Proof.crypto.sha256.PkgInit
 
 @[expose] public section
 
@@ -228,7 +229,10 @@ abbrev rafthttpInit : IProp GF :=
     -- `DefaultConnWriteTimeout`, five seconds, read-only for good (tests change it), which the
     -- server's `monitorVersionInterval` reads at its initialization (last, so that the positional
     -- patterns before it keep their places)
-    globalAddr ConnWriteTimeout ↦□ (W64 5000000000))
+    globalAddr ConnWriteTimeout ↦□ (W64 5000000000) ∗
+    -- (pr-nocrash/etcd-22953) the snapshot handler's digest mismatch (`snapshot_digest.go`, an
+    -- `errors.New` error)
+    EtcdGrove.errorsNewVar errSnapshotDigest go!"rafthttp: database snapshot digest does not match")
 
 instance isPkgInit_inst : IsPkgInit (IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp :=
   define_is_pkg_init rafthttpInit

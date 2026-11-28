@@ -3,7 +3,7 @@
 # package variables (`commonHeader`, its `sync.Once`, the byte-slice literals and
 # `errMessageTooLarge`) translated, so that the package initializer has no trust-boundary axiom.
 # The other functions are names only.
-translate = ["!*", "MIMEHeader", "MIMEHeader.Set", "MIMEHeader.Get", "CanonicalMIMEHeaderKey",
+translate = ["!*", "MIMEHeader", "MIMEHeader.Set", "MIMEHeader.Get", "MIMEHeader.Values", "CanonicalMIMEHeaderKey",
              "canonicalMIMEHeaderKey", "validHeaderFieldByte", "toLower", "commonHeader",
              "commonHeaderOnce", "initCommonHeader", "crnl", "dotcrnl", "colon", "nl",
              "errMessageTooLarge"]
