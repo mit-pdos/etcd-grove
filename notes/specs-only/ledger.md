@@ -9480,3 +9480,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** `nodeFieldsB2 n` (the twelve fields at any values) at the head of the `.down` arm. The death path of
   `Cluster.run` gets them from `nodeMemB2`, `RunCluster` from the node's allocation.
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28. No axiom, no top-level premise.
+
+## 2026-11-28: B2 raft round 6, `raftState_durLog.law` (antithesis parity B2, #33)
+
+- **Spec.** New raft API law `raftState_durLog.law` (`Proof/go_etcd_io/raft/v3/RawNodeStartApi.lean`), proved by
+  `raftState_durLog_holds` (`RawNodeApiLinked.lean`).
+- **Defect.** The harness's restart (`node.start.specB2`'s restart arm, `Cluster.run`'s death path) holds only
+  `raftState γ id S` (after `rawNode_vacate`) and `StorageHolds`; the durable log's facts it needs (terms at most the
+  term, records, indices) were only laws of a live `rawNode` (`rawNode_logTerms`, `rawNode_logRecs`, `rawNode_wf`).
+- **Evidence.** `durPers` (`Protocol/GhostState.lean`) holds them of `S`: `PlogWf S.base S.ents`, the term bound over
+  `fp ++ S.ents` with `FullOk S.base fp` (`fp = []` at `base0`), `logRecs γ S.base S.ents`.
+- **Change.** At `S.base = base0`: `raftState γ id S -∗ ⌜(∀ k e, S.ents[k]? = some e → uint.Z e.Index' = k + 1) ∧
+  ∀ e ∈ S.ents, uint.Z e.Term' ≤ uint.Z S.term⌝ ∗ logRecs γ.raftNames base0 S.ents ∗ raftState γ id S`. Dropped from
+  the harness's draft, as raft's durable invariants do not give them: `γ.bootLen ≤ S.ents.length` (`durPers` bounds
+  the log from above only; `NewRawNode.restartAtApiSpec` takes `γ.bootLen ≤ σ.last` as a premise), `AllNormal S.ents`
+  (no record states an entry's type), `1 + |S.ents| ≤ 2^61` (derivable by the harness from the returned `logRecs`,
+  as `rawNode_stateNums_b1` does). No change to `StorageHolds`, `memStorRestarted`, `durPers`, `raftState`.
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28; a new raft API law, untrusted.
