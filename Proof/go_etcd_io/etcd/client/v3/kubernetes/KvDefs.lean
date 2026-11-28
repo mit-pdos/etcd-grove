@@ -16,7 +16,8 @@ calls over it, as the dist `K`'s laws will take them (`K8sEtcd.Laws`, `EtcdClien
 a state below the revision asked (`k8s.rangeErrSound`). In process it is proved (`rangeErrReply_future`);
 across machines the view's Range registration (`etcdSvcRest`'s `etcdRangeSpecV`) does not carry it
 (`notes/k8s-dist-k8-scope.md`, "K8-23 plan"). `kvGetFuture.law` is `kv.Get.spec` with that soundness in
-its error arm, for a checked linearizable range; the `Get`/`List` proofs over `isKv` take it as a
+its error arm and the reply's key-value slice owned (`rangeRespMsgO`, as `kv.Do.spec` gives it and
+`K8sEtcd.Laws.list`/`kvGet` need it; `kv.Get.spec` makes it persistent), for a checked linearizable range; the `Get`/`List` proofs over `isKv` take it as a
 hypothesis, and so will the dist `K`'s construction, until GAP-1's packet decides how it is provided.
 It is no axiom: nothing here assumes it.
 -/
@@ -67,7 +68,7 @@ def kvClientIs (cl : Loc) (γ : KVNames) : IProp GF :=
 instance kvClientIs_persistent (cl : Loc) (γ : KVNames) : Persistent (kvClientIs (GF := GF) cl γ) := by
   unfold kvClientIs; infer_instance
 
-/-- **GAP-1's hypothesis** (see the file header): `kv.Get.spec`, whose error, for a range the server's
+/-- **GAP-1's hypothesis** (see the file header): `kv.Get.spec` with the reply owned, whose error, for a range the server's
 check passes (`v3rpc.rangeCheck`) and that is linearizable, is sound for the future revision
 (`k8s.rangeErrSound` at the revision asked, of the read update `Q`). -/
 abbrev kvGetFuture.law : Prop :=
@@ -84,7 +85,7 @@ abbrev kvGetFuture.law : Prop :=
       ⌜opSizeOk (opGetModel key opts)⌝) }}
     (App (App (App (Val (kv @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!
         go!"Get")) (Val #(GoInterface.ok ctx))) (Val #key)) (Val #opts_sl))
-  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (R ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : EtcdGrove.RangeRespM) (σ : KVState), EtcdGrove.rangeRespMsg resp m ∗
+  {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (R ∗ ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : EtcdGrove.RangeRespM) (σ : KVState), EtcdGrove.rangeRespMsgO resp m ∗
           (if (rangeWireOf (opGetModel key opts)).base.serializable then iprop(True) else iprop(□ Q σ)) ∗
           ⌜sint.Z (rangeWireOf (opGetModel key opts)).base.rev ≤ (σ.rev : Int) ∧
             txn.srvRangeOk (rangeWireOf (opGetModel key opts)) (σ.at (σ.readRev (rangeWireOf (opGetModel key opts)).base.rev)).kvs m.kvs m.more ∧

@@ -115,6 +115,7 @@ theorem Client.Get.wp_proofKv (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
     rw [hbr] at hsel hrevle
     have hle := readRev_le_of (σ := σ) (rev := opts.Revision') hrevle
     have hkvs := srvRangeOk_getKey1 key opts.Revision' _ m.kvs m.more hsel
+    imod rangeRespMsgO_persist _ _ $$ Hm with #Hm
     iunfold rangeRespMsg at Hm
     icases Hm with ⟨%Hnn, %h, %sl2, %ps, #Hh, #Hhf, #Hkvf2, #Hsl2, #Hkvs, #Hmore, #Hcount⟩
     iunfold hdrFull at Hhf
