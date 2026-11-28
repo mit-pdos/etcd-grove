@@ -26,6 +26,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HistoryRevs
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2Chk
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.CounterClock
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.LeaseDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.ListBound
 
 @[expose] public section
 
@@ -75,6 +76,41 @@ theorem clientCoreAt_of_new' (cl : Loc) (eps : List GoString) (V : WEnv GF) :
   isplitr
   · iexists sl; iexact Hco
   iexists cfg; iexact Hcfg
+
+/-- The clock's invariant (`CounterClock`), apart from lintest's. -/
+abbrev k8sdistClockN : Namespace := nroot.@"k8sdistClock"
+
+theorem lintestN_k8sdistClockN : (↑lintest.lintestN : CoPset) ⊆ ⊤ \ ↑k8sdistClockN :=
+  mask_ndot_ne' nroot "lintest" "k8sdistClock" (by decide)
+
+/-- `AcceptAll`'s model allows every history (`RunLin2.specChk`'s first premise). -/
+theorem acceptS_lin {σ : Type} (M : github_com.anishathalye.porcupine.Theory.SeqModel σ github_com.anishathalye.porcupine.OpV)
+    (h : List (github_com.anishathalye.porcupine.Theory.Op github_com.anishathalye.porcupine.OpV)) :
+    github_com.anishathalye.porcupine.Theory.Linearizable M h →
+      github_com.anishathalye.porcupine.Theory.Linearizable (acceptS (GF := GF)).M h := by
+  rintro ⟨π, hnd, hmem, -, hpw⟩
+  refine ⟨π, hnd, hmem, ?_, hpw⟩
+  generalize github_com.anishathalye.porcupine.Theory.vals h π = l
+  show (github_com.anishathalye.porcupine.Theory.run acceptM () l).isSome
+  induction l with
+  | nil => rfl
+  | cons a t ih => exact ih
+
+/-- **The clients' model spec of `RunStore`** (K8-43): the store's model with foreign revisions (`pMF g0 decOp`,
+`storeDoOk`'s), its answers' `ioOk` at `k8setcd3S g0`, and what `HistoryRevs` and `CheckShared` need of each
+operation: `RevsBelow`, `Gen`'s short `PreRV`, and at most 200 events in an unfailed watch's answer. -/
+def distS (g0 : HSt) : github_com.anishathalye.porcupine.ModelSpec GF (linkv.PSet HSt Input) where
+  M := pMF g0 decOp
+  rep := (k8setcd3S (GF := GF) g0).rep
+  ioOk i o := iprop((k8setcd3S (GF := GF) g0).ioOk i o ∗ ⌜∃ x y, i = boxIn x ∧ o = boxOut y ∧ RevsBelow x y ∧
+    x.PreRV'.length ≤ 8 ∧ (x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200)⌝)
+  ioOk_pers _ _ := by infer_instance
+
+/-- What `gen` gives `apply` (K8-43): an input `Gen` made for a client `< n`, with `storeDoOk`'s premises and
+`Gen`'s revision facts. -/
+def inOkD (c : StoreCfg GF DObj) (g0 : HSt) (n : Nat) (i : GoInterface) : IProp GF :=
+  iprop(∃ x : Input, ⌜i = boxIn x ∧ GenInA x ∧ FloorOk g0.st.rv x ∧ 0 ≤ sint.Z x.Client' ∧ sint.nat x.Client' < n ∧
+    (∀ y, InRevsBelow (2 ^ 62) x y) ∧ x.PreRV'.length ≤ 8⌝ ∗ cachedIn c x)
 
 theorem RunStore.wp_proof
     (wp_SetFeatures : SetFeatures.spec (GF := GF) (hG := hG))
@@ -188,9 +224,27 @@ theorem RunStore.wp_proof
   iintro %cd #Hdo
   wp_auto
   wp_apply wp_AcceptAll as %m ⟨%Hp, #Hinit, %Hsc, #Hstep, #Heh⟩
-  -- WIP (K8-35): `CounterClock`, then `RunLin2.specChk` with `S` = `pMF g0 decOp` (ioOk: `k8setcd3S g0`'s and
-  -- `OutRevsBelow`, later `InRevsBelow`) and `Sc` = `acceptS`; blocked: the `apply` closure's `addrs[in.Client]`
-  -- needs `in.Client < len(addrs)`, which `lintest.genSpec` does not give (handoff K8-35, B1)
+  wp_apply wp_CounterClock k8sdistClockN hrb as %clk ⟨%clockVal, #Hclk, Ht0⟩
+  (try wp_auto)
+  have h60' : sint.Z w.Clients' * sint.Z w.Ops' + sint.Z w.Watchers' * sint.Z w.WOps' < 2 ^ 60 := by omega
+  wp_apply wp_Run _ (distS (seedSharedL r1 r2)) _ acceptS m _ _ clk
+    (inOkD c (seedSharedL r1 r2) addrsL.length) libState clockVal (W64 0) E (↑k8sdistClockN) _ _ _ _ _
+    (acceptS_lin _) (fun _ _ => by dsimp only [acceptS]; iintro -; ipureintro; trivial) hE lintestN_k8sdistClockN hC hW h31 hO hWO h60'
+    $$ [Hcc Hlib Ht0] as %rr %lsl ⟨%Hrr, %lops, Hlops, #Hio, %Hl⟩
+  · isplitl [Hcc]
+    · iexact Hcc
+    isplitr
+    · iapply github_com.anishathalye.porcupine.isModel_of_step; iframe Hinit Hstep Heh; ipureintro; exact ⟨Hp, Hsc⟩
+    isplitr
+    · -- WIP (K8-43): the `apply` closure's `applySpec` over `storeDoOk` (`Hdo`): persist `addrs`, `codec`, `tbl`
+      -- before `RunLin2`, the atomics `past`/`pinned`/`rawLost` in invariants (their values are not used)
+      sorry
+    isplitr
+    · -- WIP (K8-43): `gen`'s `genSpecB` from `Gen.spec` (`x.Client' = id < clients + watchers ≤ |addrsL|`, `hlen`)
+      sorry
+    iframe Hclk Ht0; dsimp only [distS]; iexact Hlib
+  -- WIP (K8-43): `HistoryRevs` from `historyRevs_premises` (`Hio` gives each op's `distS` facts, `Hl` the count
+  -- `< 2^48` and `Linearizable`), then `CheckShared`
   sorry
 
 end proof
