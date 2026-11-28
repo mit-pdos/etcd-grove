@@ -271,10 +271,10 @@ theorem NewServer.wp_proofRG
   icases Himg with ⟨Hvac, HrS, %Himr, #HA, %Himp, ⟨%u, #Hmvi⟩, #Hpair, %Hbl, #Hconf, %Hcsm, Hwsi, Hrauth,
     Hfiles, Hsdimg⟩
   -- (bkarea, 2026-11-22) the data directory shorter than `2^60` bytes (`srvSnapRO`'s)
-  icases srvFilesC_dataDir_len _ _ _ _ $$ Hfiles with ⟨%Hddl, Hfiles⟩
-  -- (row 3, 2026-11-28) the files' history, which the restart contract passes through
-  iunfold srvFilesC at Hfiles
-  icases Hfiles with ⟨%Hs, Hfiles⟩
+  -- (row 3, 2026-11-28) the files' history, which the restart contract passes through; (item 3) its
+  -- dangling snapshot records valid (`walDanglingValid`), for the restart's invariant
+  icases Hfiles with ⟨%Hs, Hfiles, #Hdang⟩
+  icases srvFilesCH_dataDir_len _ _ _ _ _ $$ Hfiles with ⟨%Hddl, Hfiles⟩
   -- (item 2, 2026-11-28) its indices within raft's room, for the restart's handover
   icases srvFilesCH_idxLe _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hidx⟩
   rw [Hρo] at Himp
@@ -381,7 +381,7 @@ theorem NewServer.wp_proofRG
   -- handover of the WAL, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
   icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl S i _ Hl0len Hidx $$ [Hwal Hwsi Hl0] with
     ⟨%hw, %Hhw, Hwrec, %Hwvok, Hwsi, Hwalo, Hwmeta, Hwpurge, %HwDir⟩
-  · iframe Hwal Hwsi Hl0
+  · iframe Hwal Hwsi Hl0 Hdang
   iStructNamed Hbc
   wp_auto
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)

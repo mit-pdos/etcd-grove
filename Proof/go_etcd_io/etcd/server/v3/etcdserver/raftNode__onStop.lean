@@ -66,7 +66,7 @@ theorem raftNode.onStop.wp_proof :
   unfold ncfupd
   iintro Hnc
   imod rnDurK_take_law_holds γ.node γ.id γ.walK γ.wal.h _ rfl $$ Hdur Hnc Hlc1 Hwst Hwap Hwvo
-    with ⟨Hnc, -, HrS, %σ, %Hs, Hrecs, %Hfh, %Hσ, #Hσc⟩
+    with ⟨Hnc, -, HrS, %σ, %Hs, Hrecs, %Hfh, %Hσ, #Hσc, #Hdg⟩
   imodintro
   iframe Hnc
   rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Stop")]
@@ -92,7 +92,7 @@ theorem raftNode.onStop.wp_proof :
     iexists S, σ, sent, L
     iframe HrS Hprod Hidx Hσc
     isplitl [Hfiles]
-    · iunfold rnWalClosedW; iexists cid, Hs; iframe Hfiles; ipureintro; exact Hfh.2.2
+    · iunfold rnWalClosedW; iexists cid, Hs; iframe Hfiles Hdg; ipureintro; exact Hfh.2.2
     obtain ⟨Hh, Hb, Hc, Hhs, Hag⟩ := Hσ
     isplitr
     · ipureintro

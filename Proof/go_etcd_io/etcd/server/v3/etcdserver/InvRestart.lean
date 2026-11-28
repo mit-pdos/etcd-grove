@@ -159,11 +159,12 @@ theorem srvFilesCH_idxLe (dd : GoString) (id : w64) (σ : StorContents) (Hs : Wa
   · ipureintro; exact hidx
 
 /-- **The data directory of a crashed member's files is shorter than `2^60` bytes**
-(`srvFiles_dataDir_len`'s). -/
-theorem srvFilesC_dataDir_len (dd : GoString) (id : w64) (σ : StorContents) (D : backend.Data) :
-    srvFilesC (GF := GF) dd id σ D ⊢ ⌜dd.length < 2 ^ 60⌝ ∗ srvFilesC dd id σ D := by
-  unfold srvFilesC srvFilesCH
-  iintro ⟨%Hs, ⟨%a, %cid, %ha, Hw⟩, Hb⟩
+(`srvFiles_dataDir_len`'s; item 3, 2026-11-28: at the files' history). -/
+theorem srvFilesCH_dataDir_len (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist)
+    (D : backend.Data) :
+    srvFilesCH (GF := GF) dd id σ Hs D ⊢ ⌜dd.length < 2 ^ 60⌝ ∗ srvFilesCH dd id σ Hs D := by
+  unfold srvFilesCH
+  iintro ⟨⟨%a, %cid, %ha, Hw⟩, Hb⟩
   have hf := a.fits
   rw [ha] at hf
   have hl : (srvWalDirOf dd).length < 3800 := hf.1
@@ -171,7 +172,6 @@ theorem srvFilesC_dataDir_len (dd : GoString) (id : w64) (σ : StorContents) (D 
   have hdb : dataBase.length = 20 := by decide
   isplitr
   · ipureintro; omega
-  iexists Hs
   iframe Hb
   iexists a, cid
   iframe Hw
@@ -257,7 +257,9 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
     -- and the records' snapshot certificate (Q14 (a); its margin, a static cluster, in its docstring)
     wal.stopImage γ.cl S σ i ∗
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
-    srvFilesC dd id σ D ∗
+    -- (item 3, 2026-11-28, approved by coordinator-E on #50 22:57:17Z) the files at their history `Hs`,
+    -- and its dangling snapshot records valid snapshots of the cluster (`walDanglingValid`)
+    (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl Hs) ∗
     -- (restart S6a, (b′)) the member's snapshot directory: the invariant its first start allocated
     -- (at raft's names for the member, its images' certificate the cluster's auth mode's), and the
     -- member's removal counter, at most one past the image's index; (S6a-2) the invariant's

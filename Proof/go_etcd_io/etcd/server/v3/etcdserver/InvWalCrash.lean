@@ -247,6 +247,22 @@ instance walHistCerts_persistent (cl : Cluster) (sd : w64 → IProp GF) (Hs : Wa
     Persistent (walHistCerts (GF := GF) cl sd Hs) := by
   unfold walHistCerts; infer_instance
 
+/-- (Item 3, 2026-11-28, approved by coordinator-E on #50 22:57:17Z) **Every snapshot record above the last
+saved commit is a valid snapshot of the cluster** (persistent): every snapshot record of `Hs` above its last
+saved commit, which a restart's read drops now (`walRead`'s `walKeep`) and a later commit's read revives,
+is a valid snapshot of the cluster `cl` (`snapshotValid` of the snapshot of no data, `walOpCert`'s). The
+graceful and the crash images carry it at their files' history (`srvDiskImageAt`, `srvCrashImageAt`); a
+restart's invariant needs it for the dangling records it inherits. [trusted meaning: on the list for the
+final low-level crash review] -/
+def walDanglingValid (cl : Cluster) (Hs : WalHist) : IProp GF :=
+  iprop(□ ∀ (m : SnapshotMetadataM) (al : Bool),
+    ⌜WalOpG.snap m al ∈ Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
+      snapshotValid cl (SnapshotM.mk [] m))
+
+instance walDanglingValid_persistent (cl : Cluster) (Hs : WalHist) :
+    Persistent (walDanglingValid (GF := GF) cl Hs) := by
+  unfold walDanglingValid; infer_instance
+
 /-- **The pending batch's *enter*, as the loop received it** (kvnet's `kdBatchRec`): node `n` of the
 server's cluster `γn`, started from arm `x`, its *enter* from the driver's state `st` (durable state
 `S`) to `st'` (durable state `S2`) with the messages `ms`, and the share `q` of its liveness that waits
@@ -281,10 +297,12 @@ then `walHistCerts` of the whole history): some records `σ0` read at a position
 lower bound `n` (`CertBaseK`), certified (`walSnapCert`, `walSnapDur`), and every snapshot record after
 `k` certified (`walHistCerts`). At a first start `k = 0` and `σ0` the fresh records; at a restart `k` is
 the restarted history's length and `σ0` what it reads as (`rnRestartAllocK.law`'s certificate), so a
-restart needs no certificate of the records it restarted from. -/
+restart needs no certificate of the records it restarted from. (Item 3, 2026-11-28) And the dangling
+snapshot records of the base's history `Hs.take k` valid (`walDanglingValid`: a restart's, from its image),
+so that every prefix's dangling records are (`walHistCertsK_dangling`). -/
 def walHistCertsK (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat) : IProp GF :=
   iprop(∃ (σ0 : StorContents) (k : Nat), ⌜k ≤ n ∧ CertBaseK σ0 k Hs⌝ ∗ walSnapCert cl σ0 ∗
-    walSnapDur sd σ0 ∗ walHistCerts cl sd (Hs.drop k))
+    walSnapDur sd σ0 ∗ walHistCerts cl sd (Hs.drop k) ∗ walDanglingValid cl (Hs.take k))
 
 instance walHistCertsK_persistent (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat) :
     Persistent (walHistCertsK (GF := GF) cl sd Hs n) := by
@@ -496,7 +514,8 @@ abbrev rnDurK_ownSnap.law : Prop :=
 /-- **The stop takes the records and raft's state out** (`rnDur_take` with raft's state: the stop's
 image holds it), the loop idle at the view `(v, none)`, with `notCrashed` and a later credit (raft's
 state is under the invariant's later). (Item 2, 2026-11-28) The records with their history named and its
-indices within raft's room (`HistReadOk`'s), for `Close`'s files at that history (`walFilesAt`). -/
+indices within raft's room (`HistReadOk`'s), for `Close`'s files at that history (`walFilesAt`). (Item 3,
+2026-11-28) Its dangling snapshot records valid (`walDanglingValid`, for the stop image). -/
 abbrev rnDurK_take.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (v : WalView),
     v.pend = none →
@@ -506,16 +525,17 @@ abbrev rnDurK_take.law : Prop :=
         walHistH h Hs true ∗
         ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ walIdxLe (2 ^ 61 - 1) Hs⌝ ∗
         ⌜StorageHolds v.S σ ∧ σ.b ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧ σ.hs = v.hs ∧
-          DurAgrees v.S v.l⌝ ∗ walSnapCert γn.cl σ
+          DurAgrees v.S v.l⌝ ∗ walSnapCert γn.cl σ ∗ walDanglingValid γn.cl Hs
 
 /-- (P5) **The restart's handover of the WAL** (`wal.restartOk_startK`'s, for the crash-aware
 durability's allocation at a restart): the open WAL's history `Hs`, the whole history synced, its indices
 within raft's room, and (P5 (b), 2026-11-26: until then the records with their history, `walRecsH`, and
 the eager fold's facts) what it reads as at every commit from its last saved one on: the records `σ`
-(`HistReads`). -/
-def rnRestartWal (h : WalH GF) (σ : StorContents) : IProp GF :=
+(`HistReads`). (Item 3, 2026-11-28) Its dangling snapshot records valid in the cluster `cl`
+(`walDanglingValid`, the image's). -/
+def rnRestartWal (cl : Cluster) (h : WalH GF) (σ : StorContents) : IProp GF :=
   iprop(∃ Hs : WalHist, walHistH h Hs true ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ∗
-    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ HistReads σ Hs⌝)
+    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ HistReads σ Hs⌝ ∗ walDanglingValid cl Hs)
 
 /-- (P5) **The crash-aware durability's allocation at a restart** (the isolated restart step, pending
 the restart slot's decision on #50: `wal.restartOk` over the reader's fold): from the restart's handover
@@ -529,7 +549,7 @@ abbrev rnRestartAllocK.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (S : RaftState) (l₀ : List LogEntry),
     ViewOk ⟨S, σ.hs, none, l₀⟩ σ →
-    ⊢ rnRestartWal h σ -∗ walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
+    ⊢ rnRestartWal γn.cl h σ -∗ walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
       raftState γn.cl id S ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
         rnWalViewK νk (⟨S, σ.hs, none, l₀⟩, none) ∗
@@ -554,7 +574,8 @@ invariant's `HistReadOk` (`walReadFacts_of_read`).
 (P5 (a), 2026-11-26) `Φ` sees the crashed prefix's history `Hs.take j` too, and the post gives that
 history `Hc` (`walRead Hc = some σ`). (P5-RESTART, option (B), 2026-11-26: until then the post had the
 certificates of every snapshot record of `Hc`, `walHistCerts`, for the image route, which no caller used;
-the body no longer holds those of a restarted history's records.) -/
+the body no longer holds those of a restarted history's records.) (Item 3, 2026-11-28) The crashed
+prefix's dangling snapshot records valid (`walDanglingValid`, for the crash image). -/
 abbrev rnDurK_crash.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (E : CoPset)
     (Φ : WalHist → StorContents → IProp GF),
@@ -571,7 +592,7 @@ abbrev rnDurK_crash.law : Prop :=
       (∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist), Φ Hc σ ∗
         raftState γn.cl id S ∗ nodeVacant γn.cl id ∗
         ⌜StorageHolds S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ ∧ walRead Hc = some σ⌝ ∗
-        walSnapCert γn.cl σ ∗ walSnapDur νk.sd σ ∗
+        walSnapCert γn.cl σ ∗ walSnapDur νk.sd σ ∗ walDanglingValid γn.cl Hc ∗
         isCommittedLogLb γn.cl l) ∨
       rnTakenK νk)
 

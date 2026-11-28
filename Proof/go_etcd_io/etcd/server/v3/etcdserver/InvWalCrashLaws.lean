@@ -154,6 +154,53 @@ theorem walHistCerts_take (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) 
   iunfold walHistCerts
   iexact Hc1
 
+/-- (Item 3, 2026-11-28) The empty history has no dangling snapshot record. -/
+theorem walDanglingValid_nil (cl : Cluster) : ⊢ walDanglingValid (GF := GF) cl [] := by
+  iunfold walDanglingValid
+  imodintro
+  iintro %m %al %hm
+  exact absurd hm.1 (by simp)
+
+/-- (Item 3, 2026-11-28) **The body's certificates give each crash prefix's dangling records valid**: a
+dangling snapshot record of a prefix `Hs.take j` (`n ≤ j`) is in the base's history `Hs.take k`, where it
+is dangling too (the base's last commit is at most the prefix's, `CertBaseK`), or after `k`, where it is
+certified (`walHistCerts`). The producer of the stop image's and the crash image's `walDanglingValid`. -/
+theorem walHistCertsK_dangling (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (n j : Nat)
+    (hnj : n ≤ j) (hj : j ≤ Hs.length) :
+    walHistCertsK (GF := GF) cl sd Hs n ⊢ walDanglingValid cl (Hs.take j) := by
+  iintro #Hk
+  iunfold walHistCertsK at Hk
+  icases Hk with ⟨%σ0, %k, %Hb, -, -, #Hc, #Hdk⟩
+  obtain ⟨hkn, hb⟩ := Hb
+  have hmono := hb.2.2 j (by omega) hj
+  iunfold walDanglingValid at Hdk
+  iunfold walHistCerts at Hc
+  iunfold walDanglingValid
+  imodintro
+  iintro %m %al %hm
+  obtain ⟨hmem, hlt⟩ := hm
+  obtain ⟨d, hd⟩ : ∃ d, j = k + d := ⟨j - k, by omega⟩
+  have hmem' : WalOpG.snap m al ∈ Hs.take k ++ (Hs.drop k).take d := by
+    rw [← List.take_add, ← hd]; exact hmem
+  rcases List.mem_append.1 hmem' with h1 | h2
+  · iapply Hdk
+    ipureintro
+    exact ⟨h1, by omega⟩
+  · obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 (List.mem_of_mem_take h2)
+    ihave #Hv := BigSepL.bigSepL_lookup (Φ := fun _ (o : WalOp) => walOpCert (GF := GF) cl sd o) hi $$ Hc
+    iunfold walOpCert at Hv
+    icases Hv with ⟨#Hv, -⟩
+    iexact Hv
+
+/-- (Item 3) `walHistCertsK_dangling` at the whole history (the stop's). -/
+theorem walHistCertsK_dangling_all (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat)
+    (hn : n ≤ Hs.length) :
+    walHistCertsK (GF := GF) cl sd Hs n ⊢ walDanglingValid cl Hs := by
+  iintro #Hk
+  ihave #H := walHistCertsK_dangling cl sd Hs n Hs.length hn (Nat.le_refl _) $$ Hk
+  rw [List.take_length]
+  iexact H
+
 /-- `rnPendK` at a pending view, unfolded. -/
 theorem rnPendK_some (γn : SrvRaft) (id : w64) (x : CrashNames) (v v0 : WalView) (γb : GName)
     (pos : Nat) :
@@ -204,6 +251,8 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
     walReadFacts_of_read hrd (walIdxLe_take Hhr.1 j) (Hhr.2 j hnj hjl)
   -- the image's certificate
   ihave ⟨#Hcert, #Hsdur⟩ := walHistCertsK_snapCert γn.cl νk.sd Hs n j σ'' hnj hjl hrd $$ Hhc
+  -- (item 3, 2026-11-28) the crashed prefix's dangling snapshot records valid, for the crash image
+  ihave #Hdg := walHistCertsK_dangling γn.cl νk.sd Hs n j hnj hjl $$ Hhc
   -- close with the crash's side
   imod Hclose $$ [Hv Hcm Htn Hr Htk] with -
   · inext; ileft; iunfold rnDurBodyK
@@ -222,7 +271,7 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
     ileft
     have hS : ImgOk v.S v.l σ'' := hok
     iexists v.S, σ'', v.l, Hs.take j
-    iframe HΦ Hvac Hcert Hsdur
+    iframe HΦ Hvac Hcert Hsdur Hdg
     rw [rnLogLbsK_none]
     icases Hlb with ⟨Hl, -⟩
     iframe Hl
@@ -252,7 +301,7 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
       imodintro
       ileft
       iexists v.S, σ'', v.l, Hs.take j
-      iframe HΦ Hvac Hcert Hsdur Hl
+      iframe HΦ Hvac Hcert Hsdur Hdg Hl
       isplitl [HrS]
       · rw [← Hst2]; iexact HrS
       ipureintro
@@ -263,7 +312,7 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
       imodintro
       ileft
       iexists v0.S, σ'', v0.l, Hs.take j
-      iframe HΦ Hvac Hcert Hsdur Hl0
+      iframe HΦ Hvac Hcert Hsdur Hdg Hl0
       isplitl [HrS]
       · iexact HrS
       ipureintro

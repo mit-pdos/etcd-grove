@@ -685,7 +685,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold rnWalClosedW at Hw
   icombine Hst' Hst2 gives %hsteq
   subst hsteq
-  icases Hw with ⟨%cidw, %Hsw, Hw, %Hidx⟩
+  icases Hw with ⟨%cidw, %Hsw, Hw, %Hidx, #Hdang⟩
   -- (2026-11-27, the restart axiom's review R2) the records' read facts I1-I4 (`walReadFacts`), which
   -- the restart's contract takes: I1, I4 of the files' read; I3 from raft's durable log at `S`
   -- (`raftState_logView`); I2 from the cluster's room (`raftState_lastFits`; `StopReadFacts.lean`)
@@ -721,8 +721,10 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   ihave Hfh := backend.bPath_join d.γB.db (config.backendPathOf dd) D $$ [Hpath Hcd]
   · iframe Hpath Hcd
   -- (row 3, 2026-11-28) the files at their history
-  ihave Hfc : srvFilesC dd C.rn.id σ D $$ [Hw Hfh]
-  · iunfold srvFilesC; iexists Hsw; iunfold srvFilesCH; iframe Hw Hfh
+  -- (item 3, 2026-11-28) with the history's dangling snapshot records valid (`rnWalClosedW`'s)
+  ihave Hfc : iprop(∃ Hs : WalHist, srvFilesCH dd C.rn.id σ Hs D ∗ walDanglingValid C.rn.node.cl Hs)
+    $$ [Hw Hfh]
+  · iexists Hsw; iframe Hdang; iunfold srvFilesCH; iframe Hw Hfh
   -- the image
   imodintro
   iapply HΦ
