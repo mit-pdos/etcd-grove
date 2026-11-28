@@ -1,0 +1,39 @@
+{
+ "pr": 22861,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-22861",
+ "fork_branch": "pr-22861-nocrash-goose-lean",
+ "start_utc": "2026-11-27T22:56:51Z",
+ "end_utc": "2026-11-28T00:35:00Z",
+ "vm_builds": 4,
+ "vm_build_seconds": 2397,
+ "lean_files_changed": 28,
+ "lean_lines_added": 1119,
+ "lean_lines_removed": 1062,
+ "go_conflicts": 2,
+ "theorem_axioms_unchanged": false,
+ "axioms_rereviewed": [
+  "schema.MustUnsafeGetAllLeases.wp_proof -> schema.UnsafeGetAllLeases.wp_proof: still true of the new code (the premise that every Lease-bucket entry is a record Grant wrote excludes the new key-length and decode errors as it excluded the old panic); restated over the renamed function with second result nil"
+ ],
+ "new_axioms": [],
+ "functions_reproved": [
+  "lessor.Recover (initAndRecover folded in; wp_core, wp_proof, wp_proofFresh)",
+  "NewLessor (newLessor folded in)",
+  "NewServer",
+  "NewServerR",
+  "EtcdServer.applySnapshot",
+  "EtcdServer.applyAll",
+  "EtcdServer.run",
+  "mvccfull runner.open (example)"
+ ],
+ "spec_changes": [
+  "lease.lessor.Recover.spec: result nil",
+  "lease.lessor.Recover.specFresh: new (NewLessor's call on the unshared lessor)",
+  "lease.NewLessor.spec/specAt: result (l, nil)",
+  "EtcdServer.applySnapshot.specEmpty/specSnapM: result nil",
+  "EtcdServer.applyAll.specBatch/specSnapM: result nil, ep.applyFailed ↦ false in pre and post",
+  "schema.UnsafeGetAllLeases.spec: renamed from MustUnsafeGetAllLeases.spec, second result nil",
+  "removed: lease.lessor.initAndRecover.spec, lease.newLessor.spec/specAt"
+ ],
+ "summary": "etcd#22861 re-verified under etcd_safe_nocrash: full build green, statement and TopLevelDefs unchanged, no sorry, no new axiom; the etcd-dist trust base differs only by the rename of schema.MustUnsafeGetAllLeases's axiom to UnsafeGetAllLeases (re-reviewed: true of the new code). The PR's error paths are unreachable under the existing lease-bucket premise; the work was restructuring proofs (Recover over an abstract lock, NewLessor's fresh-lock call, NewServer's reordering, ep.applyFailed, applyErrC as a bag of False)."
+}
