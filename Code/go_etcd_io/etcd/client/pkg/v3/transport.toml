@@ -3,7 +3,10 @@ translate = ["!*",
   # (prove-errinits, 2026-11-19) `ErrNotTCP` (`errors.New`) translated
   "ErrNotTCP",
   # (prove-etcdapi, 2026-11-20) `IsClosedConnError`, proved over `strings.Contains`'s spec
-  "IsClosedConnError"]
+  "IsClosedConnError",
+  # (pr-nocrash/etcd-22566, 2026-11-28) etcd-io/etcd#22566's `var _ TLSConfigProvider = TLSInfo{}`
+  # translated: its initializer is a conversion `etc/gen-init.py` steps through (else `opaqueInitsOk`)
+  "_"]
 # (unit N4, 2026-10-17: `crypto/tls` and zap, so that `TLSInfo` is translated)
 imports = ["!*", "crypto/tls", "errors", "go.uber.org/zap", "strings"]
 

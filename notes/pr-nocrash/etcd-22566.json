@@ -1,0 +1,27 @@
+{
+  "pr": 22566,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22566",
+  "fork_branch": "pr-22566-nocrash-goose-lean",
+  "start_utc": "2026-11-28T05:24:33Z",
+  "end_utc": "2026-11-28T05:59:00Z",
+  "vm_builds": 3,
+  "vm_build_seconds": 1728,
+  "lean_files_changed": 7,
+  "lean_lines_added": 22,
+  "lean_lines_removed": 13,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "functions_reproved": [],
+  "axioms_rereviewed": [
+    "etcd_dist.NewServer_dist.wp_proof: true with tlsEmpty strengthened (nil ConfigProvider); false of the PR's code with the old tlsEmpty",
+    "bootstrap.wp_proof_dist: same as NewServer_dist",
+    "transport.NewTimeoutTransport.wp_proof (not in this theorem's TCB): same",
+    "etcd_dist.PeerServe_dist.wp_proof, etcd_dist.Serve_dist.wp_proof, etcd_dist.NewPeerHandler_dist.wp_proof: unaffected (plain net.Listen, no TLS listener), true"
+  ],
+  "spec_changes": [
+    "transport.tlsEmpty (Proof/go_etcd_io/etcd/client/pkg/v3/transport/Defs.lean): adds ConfigProvider' = nil, Go's new Empty(); five discharges become ⟨rfl, rfl, rfl⟩",
+    "Code/go_etcd_io/etcd/client/pkg/v3/transport.toml: translate \"_\" (the PR's var _ TLSConfigProvider = TLSInfo{}) instead of an opaque initializer"
+  ]
+}

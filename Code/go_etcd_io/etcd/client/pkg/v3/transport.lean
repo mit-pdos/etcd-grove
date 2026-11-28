@@ -99,6 +99,11 @@ noncomputable def rwTimeoutListener.ty [GooseExts] [GoGlobalContext] : go.GoType
 
 attribute [irreducible] rwTimeoutListener.ty
 
+noncomputable def TLSConfigProvider.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/client/pkg/v3/transport.TLSConfigProvider" [])
+
+attribute [irreducible] TLSConfigProvider.ty
+
 noncomputable def unixTransport.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/client/pkg/v3/transport.unixTransport" [])
 
@@ -229,6 +234,9 @@ noncomputable def NewTimeoutTransport [GooseExts] [GoGlobalContext] : GoString :
 noncomputable def ValidateSecureEndpoints [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/pkg/v3/transport.ValidateSecureEndpoints"
 
+noncomputable def cloneTLSConfig [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/client/pkg/v3/transport.cloneTLSConfig"
+
 noncomputable def NewTransport [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/pkg/v3/transport.NewTransport"
 
@@ -238,7 +246,7 @@ noncomputable def NewUnixListener [GooseExts] [GoGlobalContext] : GoString :=
 /-- IsClosedConnError returns true if the error is from closing listener, cmux.
     copied from golang.org/x/net/http2/http2.go
 
-    go: listener.go:617:6 -/
+    go: listener.go:629:6 -/
 noncomputable def IsClosedConnError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -257,8 +265,6 @@ noncomputable def IsClosedConnError.impl [GooseExts] [GoGlobalContext] : val :=
 noncomputable instance info' : PkgInfo pkg_id.go_etcd_io.etcd.client.pkg.v3.transport where
   pkgImportedPkgs := [pkg_id.crypto.tls, pkg_id.errors, pkg_id.strings, pkg_id.go_uber_org.zap]
 
-opaque «_».init [GooseExts] [GoGlobalContext] : val
-
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_etcd_io.etcd.client.pkg.v3.transport)) (Lam BAnon
@@ -270,8 +276,12 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (Val #(go!"only tcp connections have keepalive"))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.New []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert TLSInfo.ty TLSConfigProvider.ty))) (App (Val (GoInstruction (CompositeLiteral TLSInfo.ty))) (LiteralValue [])))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrNotTCP))) (Val #())) (Var "$r0")))))))
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (App (Val (GoInstruction (GlobalVarAddr ErrNotTCP))) (Val #())) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.crypto.tls.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -378,8 +388,23 @@ attribute [instance] limitListenerConn.TypeAssumptions.type_repr
   limitListenerConn.TypeAssumptions.method_set
   limitListenerConn.TypeAssumptions.ptr_method_set
 
+abbrev TLSConfigProvider [GooseExts] : Type := GoInterface
+
+@[reducible] noncomputable def TLSConfigProvider.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.InterfaceType [(go.InterfaceElem.MethodElem go!"ClientConfig" (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error])), (go.InterfaceElem.MethodElem go!"ServerConfig" (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))])
+
+class TLSConfigProvider.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  underlying : go.UnderlyingDirectedEq TLSConfigProvider.ty TLSConfigProvider.underlying
+  method_set : go.MethodSetIs TLSConfigProvider.ty [(go!"ClientConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error]))), (go!"ServerConfig", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.crypto.tls.Config.ty), go.error])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType TLSConfigProvider.ty) []
+
+attribute [instance] TLSConfigProvider.TypeAssumptions.underlying
+  TLSConfigProvider.TypeAssumptions.method_set
+  TLSConfigProvider.TypeAssumptions.ptr_method_set
+
 structure TLSInfo [GooseExts] where
   mk ::
+  ConfigProvider' : TLSConfigProvider
   CertFile' : GoString
   KeyFile' : GoString
   ClientCertFile' : GoString
@@ -405,10 +430,11 @@ structure TLSInfo [GooseExts] where
   LocalAddr' : GoString
 
 noncomputable instance TLSInfo.zero_val [GooseExts] : ZeroVal TLSInfo :=
-  ⟨TLSInfo.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨TLSInfo.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def TLSInfo.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
-  [(go.field_decl.FieldDecl go!"CertFile" go.string),
+  [(go.field_decl.FieldDecl go!"ConfigProvider" TLSConfigProvider.ty),
+(go.field_decl.FieldDecl go!"CertFile" go.string),
 (go.field_decl.FieldDecl go!"KeyFile" go.string),
 (go.field_decl.FieldDecl go!"ClientCertFile" go.string),
 (go.field_decl.FieldDecl go!"ClientKeyFile" go.string),
@@ -445,6 +471,8 @@ noncomputable instance equals_unfold_TLSInfo [GooseExts] [GoGlobalContext] :
 class TLSInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying TLSInfo.underlying TLSInfo
   underlying : go.UnderlyingDirectedEq TLSInfo.ty TLSInfo.underlying
+  get_ConfigProvider : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"ConfigProvider") #x (Val #(x.ConfigProvider'))
+  set_ConfigProvider : ∀ (x : TLSInfo) (y : TLSConfigProvider), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"ConfigProvider") (PairV #x #y) (Val #(({ x with ConfigProvider' := y } : TLSInfo)))
   get_CertFile : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"CertFile") #x (Val #(x.CertFile'))
   set_CertFile : ∀ (x : TLSInfo) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet TLSInfo.underlying go!"CertFile") (PairV #x #y) (Val #(({ x with CertFile' := y } : TLSInfo)))
   get_KeyFile : ∀ (x : TLSInfo), go.IsGoStepPureDetTagged under (StructFieldGet TLSInfo.underlying go!"KeyFile") #x (Val #(x.KeyFile'))
@@ -496,6 +524,8 @@ class TLSInfo.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
 
 attribute [instance] TLSInfo.TypeAssumptions.type_repr
   TLSInfo.TypeAssumptions.underlying
+  TLSInfo.TypeAssumptions.get_ConfigProvider
+  TLSInfo.TypeAssumptions.set_ConfigProvider
   TLSInfo.TypeAssumptions.get_CertFile
   TLSInfo.TypeAssumptions.set_CertFile
   TLSInfo.TypeAssumptions.get_KeyFile
@@ -787,6 +817,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   timeoutConn_instance : timeoutConn.TypeAssumptions
   rwTimeoutDialer_instance : rwTimeoutDialer.TypeAssumptions
   rwTimeoutListener_instance : rwTimeoutListener.TypeAssumptions
+  TLSConfigProvider_instance : TLSConfigProvider.TypeAssumptions
   unixTransport_instance : unixTransport.TypeAssumptions
   unixListener_instance : unixListener.TypeAssumptions
   IsClosedConnError_unfold : FuncUnfold IsClosedConnError [] IsClosedConnError.impl
@@ -810,6 +841,7 @@ attribute [instance] Assumptions.keepaliveListener_instance
   Assumptions.timeoutConn_instance
   Assumptions.rwTimeoutDialer_instance
   Assumptions.rwTimeoutListener_instance
+  Assumptions.TLSConfigProvider_instance
   Assumptions.unixTransport_instance
   Assumptions.unixListener_instance
   Assumptions.IsClosedConnError_unfold

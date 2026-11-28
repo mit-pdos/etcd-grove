@@ -7664,3 +7664,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retryApplyOk`). No top-level statement changes.
 - **Decision.** (1) option (a) and (2) decided by the user (through the coordinator, 2026-11-26); (2) with an
   independent axiom review before landing (`notes/axiom-review/s3-interceptor.md`).
+
+## 2026-11-28: `transport.tlsEmpty` without the PR's `ConfigProvider` (pr-nocrash/etcd-22566, on the PR's code only)
+
+- **Spec.** `transport.NewTimeoutTransport.spec` (trust boundary, `Spec/go_etcd_io/etcd/client/pkg/v3/transport/`)
+  and every spec whose premise is `transport.tlsEmpty` (`rafthttp.NewRoundTripper`, `newStreamRoundTripper`,
+  `Transport.Start`, `bootCfgOk`).
+- **Defect.** etcd-io/etcd#22566 adds `TLSInfo.ConfigProvider`; with one set, `ClientConfig` returns the clone of the
+  provider's `ClientConfig()` (any code), whatever `CertFile`/`KeyFile` say. `tlsEmpty` (`CertFile = "" ∧ KeyFile =
+  ""`) no longer pins the old certificate-free path, so the axiom would be false of the PR's code.
+- **Evidence.** The PR's `listener.go` (`ClientConfig`, `ServerConfig`: `if info.ConfigProvider != nil`), and its
+  `Empty()`, which now checks the provider.
+- **Change.** `tlsEmpty` adds `info.ConfigProvider' = zeroValDef` (Go's new `Empty()`); its discharges at the
+  examples' zero `PeerTLSInfo` are `⟨rfl, rfl, rfl⟩`. SpecPlan's `NewRoundTripper.spec` (every `TLSInfo`) was already
+  too wide (EmptyCN) and is left.
+- **Decision.** On the experiment branch `pr-nocrash/etcd-22566` (not landed).

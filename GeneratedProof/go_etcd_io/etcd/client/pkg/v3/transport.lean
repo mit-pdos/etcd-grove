@@ -126,6 +126,7 @@ variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
 noncomputable instance TLSInfo_typed_pointsto :
     TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo where
   typedPointstoDef l v dq := iprop(
+    "ConfigProvider" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ConfigProvider" l) v.ConfigProvider' dq ∗
     "CertFile" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"CertFile" l) v.CertFile' dq ∗
     "KeyFile" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"KeyFile" l) v.KeyFile' dq ∗
     "ClientCertFile" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ClientCertFile" l) v.ClientCertFile' dq ∗
@@ -157,6 +158,22 @@ noncomputable instance TLSInfo_typed_pointsto :
 noncomputable instance TLSInfo_into_val_typed :
     IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo.underlying := by
   solve_into_val_typed_struct
+
+noncomputable instance TLSInfo_access_load_ConfigProvider (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ConfigProvider" l) v.ConfigProvider' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ConfigProvider" l) v.ConfigProvider' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance TLSInfo_access_store_ConfigProvider (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (ConfigProvider' : go_etcd_io.etcd.client.pkg.v3.transport.TLSConfigProvider) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ConfigProvider" l) v.ConfigProvider' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo go!"ConfigProvider" l) ConfigProvider' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with ConfigProvider' := ConfigProvider' } : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
 
 noncomputable instance TLSInfo_access_load_CertFile (l : Loc) (v : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dq : DFrac) :
     AccessStrict (PROP := IProp GF)

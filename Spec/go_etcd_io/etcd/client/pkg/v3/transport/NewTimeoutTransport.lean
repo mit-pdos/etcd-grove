@@ -50,7 +50,11 @@ key file (`transport.tlsEmpty`, Go's `info.Empty()`), the only kind etcd's examp
 every `TLSInfo`, false of Go in two ways: with `EmptyCN` set, `ClientConfig` reads the certificate file
 a second time and dereferences `pem.Decode`'s block unchecked, so a file rewritten between the two reads
 panics (`issues/etcd-transport-emptycn-cert-reread-panic.md`); and with a certificate and `AllowedCN`,
-`baseConfig` logs a warning through `info.Logger`, which panics on a zero `&zap.Logger{}`. -/
+`baseConfig` logs a warning through `info.Logger`, which panics on a zero `&zap.Logger{}`.
+(pr-nocrash/etcd-22566, 2026-11-28) etcd-io/etcd#22566 adds `TLSInfo.ConfigProvider`: with one set,
+`ClientConfig` returns the clone of what the provider's `ClientConfig` (any code) returns, so the
+premise `transport.tlsEmpty` now also says the provider is nil; without that conjunct the spec would
+be false of the new code (a provider that panics). -/
 abbrev transport.NewTimeoutTransport.spec : Prop :=
   ∀ (H : http.HttpNet GF) (info : go_etcd_io.etcd.client.pkg.v3.transport.TLSInfo) (dt rd wr : w64),
   transport.tlsEmpty info →
