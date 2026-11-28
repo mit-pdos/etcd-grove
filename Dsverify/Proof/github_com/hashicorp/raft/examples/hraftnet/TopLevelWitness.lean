@@ -38,6 +38,7 @@ theorem hraft_nocrash_robust.premisesSat : premise_sat% hraft_nocrash_robust.spe
       (fun _ => freshState ((default : Net.NetLocal), ())) →
       m.2 = freshState ((default : Net.NetLocal), ()) := by
     simp [hraft_dist.machines]
+    rintro a b (⟨_, _, _, rfl⟩ | ⟨_, _, _, rfl⟩) <;> rfl
   exact ⟨hraft_dist.kitDeployment, fun _ => freshState ((default : Net.NetLocal), ()),
     (⟨((default : Net.NetGlobal), ()), ∅⟩ : GlobalState),
     robustStart_same hs (fresh_freshState _) (by exts_init) (by exts_init)⟩
@@ -81,6 +82,7 @@ theorem hraft_robust.premisesSat : premise_sat% hraft_robust.spec := by
         (fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))) →
       m.2 = freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())) := by
     simp [hraft_dist.crashServers, hraft_dist.stableMachines]
+    rintro a b (⟨_, _, _, rfl⟩ | ⟨_, rfl⟩ | ⟨_, _, _, rfl⟩) <;> rfl
   exact ⟨hraft_dist.kitDeployment, fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())),
     (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
     fun _ _ => ⟨fsOneRoot_root_mem _, fun c => fsOneRoot_lookup_joinPath _ _ (List.cons_ne_nil _ _)⟩,
