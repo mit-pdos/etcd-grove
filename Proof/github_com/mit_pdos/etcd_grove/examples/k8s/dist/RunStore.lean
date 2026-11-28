@@ -103,6 +103,90 @@ theorem ownBool_zero (l : Loc) :
   unfold sync.atomic.ownBoolDef
   rw [show ({ «_#0'» := zero_val _, v' := sync.atomic.b32w false } : sync.atomic.Bool') = zeroValDef from rfl]
 
+/-- `atomic.Int64.Add` on a counter kept in an invariant. -/
+theorem wp_Int64_Add_inv (N : Namespace) (u : Loc) (d : w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ inv N (∃ v, sync.atomic.ownInt64 (GF := GF) u (DFrac.own 1) v) }}
+      (App (Val (u @!! go.GoType.PointerType sync.atomic.Int64.ty @!! go!"Add")) (Val #d))
+    {{ (v : w64), RET #v; True }} := by
+  iintro %Φ ⟨#Hp, #Hi⟩ HΦ
+  wp_apply_core sync.atomic.Int64.wp_Add u d $$ [] [HΦ]
+  · iexact Hp
+  iinv Hi with ⟨%av, >Ha⟩ Hclose
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑N from Std.LawfulSet.empty_subset)
+  iintro Hcl3
+  inext
+  iexists av
+  iframe
+  iintro Ha
+  imod Hcl3 with -
+  imod Hclose $$ [Ha] with -
+  · inext; iexists _; iframe
+  imodintro
+  iapply HΦ; ipureintro; trivial
+
+/-- `atomic.Int64.Load` of a counter kept in an invariant. -/
+theorem wp_Int64_Load_inv (N : Namespace) (u : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ inv N (∃ v, sync.atomic.ownInt64 (GF := GF) u (DFrac.own 1) v) }}
+      (App (Val (u @!! go.GoType.PointerType sync.atomic.Int64.ty @!! go!"Load")) (Val #()))
+    {{ (v : w64), RET #v; True }} := by
+  iintro %Φ ⟨#Hp, #Hi⟩ HΦ
+  wp_apply_core sync.atomic.Int64.wp_Load u (DFrac.own 1) $$ [] [HΦ]
+  · iexact Hp
+  iinv Hi with ⟨%av, >Ha⟩ Hclose
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑N from Std.LawfulSet.empty_subset)
+  iintro Hcl3
+  inext
+  iexists av
+  iframe
+  iintro Ha
+  imod Hcl3 with -
+  imod Hclose $$ [Ha] with -
+  · inext; iexists _; iframe
+  imodintro
+  iapply HΦ; ipureintro; trivial
+
+/-- `atomic.Bool.Store` to a flag kept in an invariant. -/
+theorem wp_Bool_Store_inv (N : Namespace) (u : Loc) (b : Bool) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ inv N (∃ v, sync.atomic.ownBool (GF := GF) u (DFrac.own 1) v) }}
+      (App (Val (u @!! go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Store")) (Val #b))
+    {{ RET #(); True }} := by
+  iintro %Φ ⟨#Hp, #Hi⟩ HΦ
+  wp_apply_core sync.atomic.Bool.wp_Store u b $$ [] [HΦ]
+  · iexact Hp
+  iinv Hi with ⟨%av, >Ha⟩ Hclose
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑N from Std.LawfulSet.empty_subset)
+  iintro Hcl3
+  inext
+  iexists av
+  iframe
+  iintro Ha
+  imod Hcl3 with -
+  imod Hclose $$ [Ha] with -
+  · inext; iexists _; iframe
+  imodintro
+  iapply HΦ; ipureintro; trivial
+
+/-- `atomic.Bool.Load` of a flag kept in an invariant. -/
+theorem wp_Bool_Load_inv (N : Namespace) (u : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ inv N (∃ v, sync.atomic.ownBool (GF := GF) u (DFrac.own 1) v) }}
+      (App (Val (u @!! go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Load")) (Val #()))
+    {{ (v : Bool), RET #v; True }} := by
+  iintro %Φ ⟨#Hp, #Hi⟩ HΦ
+  wp_apply_core sync.atomic.Bool.wp_Load u (DFrac.own 1) $$ [] [HΦ]
+  · iexact Hp
+  iinv Hi with ⟨%av, >Ha⟩ Hclose
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑N from Std.LawfulSet.empty_subset)
+  iintro Hcl3
+  inext
+  iexists av
+  iframe
+  iintro Ha
+  imod Hcl3 with -
+  imod Hclose $$ [Ha] with -
+  · inext; iexists _; iframe
+  imodintro
+  iapply HΦ; ipureintro; trivial
+
 /-- `AcceptAll`'s model allows every history (`RunLin2.specChk`'s first premise). -/
 theorem acceptS_lin {σ : Type} (M : github_com.anishathalye.porcupine.Theory.SeqModel σ github_com.anishathalye.porcupine.OpV)
     (h : List (github_com.anishathalye.porcupine.Theory.Op github_com.anishathalye.porcupine.OpV)) :
@@ -271,9 +355,137 @@ theorem RunStore.wp_proof
     isplitr
     · iapply github_com.anishathalye.porcupine.isModel_of_step; iframe Hinit Hstep Heh; ipureintro; exact ⟨Hp, Hsc⟩
     isplitr
-    · -- WIP (K8-43): the `apply` closure's `applySpec` over `storeDoOk` (`Hdo`): persist `addrs`, `codec`, `tbl`
-      -- before `RunLin2`, the atomics `past`/`pinned`/`rawLost` in invariants (their values are not used)
-      sorry
+    · iunfold lintest.applySpec
+      iintro %i
+      imodintro
+      iintro %Φ' ⟨Hin, Htt⟩ HAU
+      iunfold inOkD at Hin
+      icases Hin with ⟨%x, %Hx, #Hxc⟩
+      obtain ⟨rfl, hga, hfl, hc0, hcn, hin, hpre⟩ := Hx
+      obtain ⟨a, ha⟩ : ∃ a, addrsL[sint.nat x.Client']? = some a := ⟨_, List.getElem?_eq_getElem hcn⟩
+      ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
+      have hcn' : (sint.nat x.Client' : Int) = sint.Z x.Client' := Int.toNat_of_nonneg hc0
+      have hix : 0 ≤ sint.Z x.Client' ∧ sint.Z x.Client' < sint.Z addrs.len := by
+        obtain ⟨h1, h2⟩ := Hal
+        refine ⟨hc0, ?_⟩
+        have : (addrsL.length : Int) = sint.Z addrs.len := by
+          rw [h1]; exact Int.toNat_of_nonneg h2
+        omega
+      wp_auto
+      (try simp only [hix, _root_.and_self, ↓reduceIte])
+      wp_apply wp_load_slice_index addrs (sint.Z x.Client') addrsL _ a hc0 $$ [] as -
+      · iframe #; ipureintro; exact ha
+      (try wp_auto)
+      wp_bind (App (App (App (App (Val _) (Val _)) (Val _)) (Val _)) (Val _))
+      iunfold storeDoOk at Hdo
+      iapply Hdo $$ %a %x %ha [Hxc Htt]
+      · iframe Hxc Htt; ipureintro; exact ⟨hga, hfl⟩
+      inext
+      imod HAU with ⟨%S, Hs, Hc⟩
+      imodintro
+      iexists S
+      iframe Hs
+      iintro %S' %o Hb
+      icases Hb with ⟨Hs', %Hstp⟩
+      imod Hc $$ %S' %o [Hs'] with HQ
+      · iframe Hs'; ipureintro; exact Hstp
+      imodintro
+      iintro %v ⟨%so, %Hv, %Hst, #Hio3, %Hob, %Hw200, %Hcmp, Hobj, Htt⟩
+      subst Hv
+      wp_auto
+      cases hcp : so.Compacted'
+      · wp_auto
+        wp_apply wp_Record c tbl storeRevBound x so.Out' Hob $$ [Hobj]
+        · iframe #; iframe Hobj
+        (try wp_auto)
+        cases hrk : so.RawOK'
+        · wp_auto
+          wp_apply wp_Bool_Store_inv (k8sdistAtomN.@"rawLost") rawLost_ptr true
+          · iframe #
+          (try wp_auto)
+          iapply HQ
+          iframe Htt
+          isplitr
+          · ipureintro; exact Hst
+          dsimp only [distS]
+          iframe Hio3
+          ipureintro
+          exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
+        · wp_auto
+          iapply HQ
+          iframe Htt
+          isplitr
+          · ipureintro; exact Hst
+          dsimp only [distS]
+          iframe Hio3
+          ipureintro
+          exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
+      · obtain hpp := Hcmp hcp
+        wp_auto
+        wp_apply wp_PastRead x
+        cases hpr : pastReadPubL x
+        · have hpn : pinnedReadL x = true := by simpa [hpr] using hpp
+          wp_auto
+          wp_apply wp_PinnedRead x
+          rw [hpn]
+          wp_auto
+          wp_apply wp_Int64_Add_inv (k8sdistAtomN.@"pinned") pinned_ptr (W64 1) as %_ -
+          · iframe #
+          (try wp_auto)
+          wp_apply wp_Record c tbl storeRevBound x so.Out' Hob $$ [Hobj]
+          · iframe #; iframe Hobj
+          (try wp_auto)
+          cases hrk : so.RawOK'
+          · wp_auto
+            wp_apply wp_Bool_Store_inv (k8sdistAtomN.@"rawLost") rawLost_ptr true
+            · iframe #
+            (try wp_auto)
+            iapply HQ
+            iframe Htt
+            isplitr
+            · ipureintro; exact Hst
+            dsimp only [distS]
+            iframe Hio3
+            ipureintro
+            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
+          · wp_auto
+            iapply HQ
+            iframe Htt
+            isplitr
+            · ipureintro; exact Hst
+            dsimp only [distS]
+            iframe Hio3
+            ipureintro
+            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
+        · wp_auto
+          wp_apply wp_Int64_Add_inv (k8sdistAtomN.@"past") past_ptr (W64 1) as %_ -
+          · iframe #
+          (try wp_auto)
+          wp_apply wp_Record c tbl storeRevBound x so.Out' Hob $$ [Hobj]
+          · iframe #; iframe Hobj
+          (try wp_auto)
+          cases hrk : so.RawOK'
+          · wp_auto
+            wp_apply wp_Bool_Store_inv (k8sdistAtomN.@"rawLost") rawLost_ptr true
+            · iframe #
+            (try wp_auto)
+            iapply HQ
+            iframe Htt
+            isplitr
+            · ipureintro; exact Hst
+            dsimp only [distS]
+            iframe Hio3
+            ipureintro
+            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
+          · wp_auto
+            iapply HQ
+            iframe Htt
+            isplitr
+            · ipureintro; exact Hst
+            dsimp only [distS]
+            iframe Hio3
+            ipureintro
+            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
     isplitr
     · iunfold lintest.genSpecB
       iintro %id

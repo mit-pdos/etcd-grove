@@ -75,7 +75,7 @@ def storeDoOk (c : StoreCfg GF DObj) (g0 : HSt) (libState : linkv.PSet HSt Input
     {{ ⌜GenInA x ∧ FloorOk g0.st.rv x⌝ ∗ cachedIn c x ∗ threadTok }} <<{ ∀∀ S, libState S }>>
       (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.remote.Do)) (Val #a))
         (Val #(interface.mkOk github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Input.ty #x))) (Val #cd))
-        (Val #github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreAttempt)) @@ E
+        (Val github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreAttempt)) @@ E
     <<{ ∃∃ S' o, libState S' ∗ ⌜(pMF g0 decOp).step S (boxIn x, o) = some S'⌝ }>>
     {{ (v : GoInterface), RET #v; ∃ so : github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut,
         ⌜v = interface.mkOk github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut.ty #so⌝ ∗

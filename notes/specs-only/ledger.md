@@ -27,6 +27,18 @@ One entry per defect, newest first, in this format:
   its users neither change nor rebuild.
 - **Decision.** Approved, etcd-grove-03, 2026-11-28.
 
+## 2026-11-28: `storeDoOk` -- states `remote.Do` of the wrong last argument (k8s-dist K8-44)
+
+- **Spec.** `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStoreDefs.lean`, `storeDoOk` (the contract
+  `RunStore.spec` takes).
+- **Defect.** Wrong: its triple is of `remote.Do(a, in, cd, #StoreAttempt)`, but `StoreAttempt` is already a `val`
+  (`#(W64 30000000000)`, `Code/.../k8s/dist.lean`), and `#` on a `val` is `intoVal`, an opaque encoding, not the
+  identity: the triple was about a call the closure never makes, and could not be applied.
+- **Evidence.** `RunStore.wp_proof`'s `apply` closure (K8-44): `iapply Hdo` fails on `#StoreAttempt` vs
+  `StoreAttempt`; `#StoreAttempt = StoreAttempt` is not `rfl`.
+- **Change.** `(Val StoreAttempt)`, the code's. No discharger of `storeDoOk` exists yet; `RunStore` is its only user.
+- **Decision.** K8-44, a correction (the intended statement); for coordinator review.
+
 ## 2026-11-28: `RunLin2.specChk`'s post -- says nothing of the slice when porcupine does not answer `Ok` (k8s-dist K8-43)
 
 - **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/RunLin2Chk.lean`, `RunLin2.specChk`.
