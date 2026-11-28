@@ -1941,3 +1941,39 @@ from `CounterClock` on.
 outside generated code, `RunStore.wp_proof`'s WIP; log `/shared/tmp/k838-build1.log`). `etc/tier-check.py --check`: ok.
 - **Next**: coordinator on B2's list half and `HistOpOk` (1–2 above: (i), (ii) or (iii)); I1/I2 as K8-36 planned,
   then the vocab diff; `AwaitAccept`'s proof; `RunStore` from `CounterClock` on and its link.
+
+## K8-39 task A: the list-item bound `K` and `HistOpOk` (scope only, no Lean; coordinator decides)
+
+**Facts read** (`examples/k8s/etcd3/k8setcd3.go`, `export.go`; `MDefs.lean`, `SharedSem.lean`, `RunLin2Chk.lean`):
+- `Gen` draws keys from `workloadKeys()` only (`genFrom`'s `keys[ki]`): `InOk x` (in `GenIn`, hence in
+  `k8setcd3S.ioOk`'s `GenInA`) has `x.Key' ∈ wkKeysL` (4 keys). Lists scan `/objs/…` (`InOk`: `"/objs/" <+:
+  x.ListKey'`), so a list sees every key under `/registry/objs/`. `SeedShared` puts two more (`ns-1/pod-1`,
+  `ns-2/pod-2`). Six keys in all, if nothing else writes under the prefix.
+- **`NoForeign` does not help:** it is checked *after* `HistoryRevs` and `CheckShared` (and only selects the
+  "model only" verdict); it is about foreign *revisions*, not keys. Foreign writers (compactors, other
+  workloads) write *outside* the prefix (`export.go:132`).
+- **The model keeps it to six:** `SSilent.foreign` (`foreignL`) keeps the store's items; items change only by
+  `kSpec` writes of inputs in the history (pending ones too), all `InOk`. `RunLin2.specChk`'s post has
+  `Linearizable S.M (histOf lops)` with `S = k8setcd3S g0`, known **before** `HistoryRevs` runs.
+- **`HistoryRevs` decodes items only for `Kind = KList ∧ Err = ENone`** (and events only for `KWatch ∧ !WFailed`),
+  but `opCost` counts `decItemRVsL y.Items'` of every output: an `EOther` answer's `Items'` is not pinned by the
+  model (`ansOf` → `.err`) nor by `rawOk`, so `opCost` as defined charges bytes no one bounds.
+
+| option | sound? | cost | who |
+|---|---|---|---|
+| (1) size law `\|decItems\| ≤ K` in `storeDoOk` | yes as a law; but K10 cannot prove it from `Serve` alone: the count is the store's keys under the prefix, a fact of the *run's* state (`libState`'s `S` is arbitrary in the atomic update), so K10 would need the same six-key invariant | statement-side law + K10 invariant over all writers of etcd | K10, and a cross-machine key-set invariant |
+| (2) lemma from linearizability + model | yes: reachable configs of `pM (kSpec g0)` keep keys ⊆ seeds ∪ `wkKeysL`, no duplicates (`foreignL` keeps items; writes are `InOk` inputs); an ok list's `y` is the model's answer (`plainOut`), `Items' = encItemsL os`, `os` a sub-list of ≤ 6 items | pure Lean, this branch: a reachable-config invariant over `kSpec`'s steps (create/delete/update; lists/gets/watches keep), a lemma from `Linearizable` to "each ok output is a step from a reachable config"; plus (4) | this branch (RunStore side) |
+| (3) Go cap | `genList` always `Limit ≥ 1`: needs K10 to prove the server honors `Limit` (same proof size), changes the workload (upstream's 70% unlimited lists). A `panic` on `> K` items in `apply`: the proof must still show it never fires (= (2)). An `os.Exit`: sound, cheap, but hides a fault (`etc/exit-check.py`: checkers panic) | Go change to the statement's program (rule #8) | coordinator |
+| (4) tighten `opCost` to what `HistoryRevs` decodes | yes: `opCost x y := 7 + (if Kind=5 ∧ ¬WFailed then events) + (if Kind=4 ∧ Err=0 then items)` (it bounds the maps `HistoryRevs` builds, which skip the rest); a defs change in `HistRevsDefs.lean` and `HistoryRevs`' proof, not statement vocabulary (to check with the vocab diff) | small, needed by (2) anyway | this branch |
+
+**Recommendation: (4) + (2).** No program change and nothing for K10: `K = 6 ≤ 16177`. To verify first: that
+`linkv.pM`'s `.ok y` step pins `plainOut y` (so `Items'`) to the model's answer.
+
+**`HistOpOk`:**
+- `x.PreRV'.length < rvPatL.length`: `Gen`'s (`rvString` of a `w64`, ≤ 20 digits, or empty). Extend I2's `RevsFrom`
+  post with it; it reaches `lops` through lintest's `inOk` (`genSpecB gen inOk n`) or a RunStore-local `S` whose
+  `ioOk` adds it (`specChk` takes `S` with `∀ h, Linearizable S.M h → Linearizable Sc.M h`). This branch, small.
+- Ok lists' items decode: also from (2): an ok list's `Items' = encItemsL os` decodes; `Items'.length < 2^64` from
+  the Go slice (or `os`' sizes: ≤ 6 items of bounded fields). No `Serve` law needed. Fallback, if (2) is refused:
+  a `storeDoOk` law `OutItemsOk x y := x.Kind' = 4 → y.Err' = 0 → (decItemRVsL y.Items').isSome ∧ …`, K10's from
+  `Serve` (`encodeItems`), which still leaves `K` to (1) or (3).
