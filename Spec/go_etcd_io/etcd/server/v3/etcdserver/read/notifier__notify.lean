@@ -25,14 +25,14 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.read.Assumptions]
 
-/-- `nc.notify(err)`, with the right to notify `nc`, an error the gRPC layer can take, and if it is
+/-- `nc.notify(err, readIndexID)` (etcd#21401: the read-index id, logged by the waiters), with the right to notify `nc`, an error the gRPC layer can take, and if it is
 `nil` the loop's answer (`frozenOk`): `nc.err` becomes `err` for good and the close tells the
 waiters `notified`. -/
 abbrev read.notifier.notify.spec : Prop :=
-  ∀ (nc : Loc) (γn : NeedNames) (γr : ReadNames) (err : GoInterface),
+  ∀ (nc : Loc) (γn : NeedNames) (γr : ReadNames) (err : GoInterface) (rid : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.read ∗
       notifierOwn nc γn γr ∗ applyErrIs err ∗ readErrIs err ∗ (⌜err = GoInterface.nil⌝ -∗ frozenOk γn γr) }}
-    (App (Val (nc @!! go.GoType.PointerType notifier.ty @!! go!"notify")) (Val #err))
+    (App (App (Val (nc @!! go.GoType.PointerType notifier.ty @!! go!"notify")) (Val #err)) (Val #rid))
   {{ RET #(); True }}
 
 end spec

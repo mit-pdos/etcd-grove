@@ -19,6 +19,7 @@ public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__Wi
 public import Perennial.Spec.time.Now
 public import Perennial.Proof.time.PtrMethods
 public import Perennial.Spec.sync.WaitGroup__Done
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.logRaftCommunication
 
 @[expose] public section
 
@@ -56,7 +57,8 @@ theorem rafthttp.pipeline.handle.wp_proof
     (hWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG))
     (wp_Sub : time.Time.Sub.spec (GF := GF) (hG := hG))
-    (wp_Done : sync.WaitGroup.Done.spec (GF := GF) (hG := hG)) :
+    (wp_Done : sync.WaitGroup.Done.spec (GF := GF) (hG := hG))
+    (hLRC : rafthttp.logRaftCommunication.spec (GF := GF) (hG := hG)) :
     rafthttp.pipeline.handle.spec (GF := GF) (hG := hG) := by
   intro Rh p to R
   wp_start as ⟨#Hh, Hdone⟩
@@ -71,8 +73,8 @@ theorem rafthttp.pipeline.handle.wp_proof
     · iexact Hf
   ihave #Hs' := Hs
   iunfold pipeSenderOk at Hs'
-  icases Hs' with ⟨%tr, %pk, %sc, %ec, %γs, %lg, %urls, %uvs, %lid, %cid, %rt, -, -, #Hsc, -,
-    -, -, -, -, -, -, -, -, -, -, #Hstop, -⟩
+  icases Hs' with ⟨%tr, %pk, %sc, %ec, %γs, %lg, %urls, %uvs, %lid, %cid, %rt, #Htr, -, #Hsc, -,
+    #Hpid, #Htrlg, #Hlg, -, -, #Htrid, -, -, -, -, #Hstop, -⟩
   ihave Hri : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, -, -, ⟨%vSB, #HSB, %HSBl⟩, ⟨%vSF, #HSF, %HSFl⟩, -⟩
@@ -107,6 +109,10 @@ theorem rafthttp.pipeline.handle.wp_proof
     ihave %Hp := msgRoC_enc ml c $$ Hc
     obtain ⟨Hw0, hlenc, Hu⟩ := Hp hm' (by omega)
     rw [hcm] at Hw0
+    (try wp_auto)
+    -- (etcd#21401) the debug log of the message: the logger's core not enabled
+    wp_apply hLRC lg _ ml _ _ $$ []
+    · iframe #
     (try wp_auto)
     wp_apply wp_Now as %t0 -
     (try wp_auto)

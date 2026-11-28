@@ -10,6 +10,9 @@ public import Spec.context.WithTimeoutBackground
 public import Spec.errors.Is
 public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Logger__Warn
+public import Spec.go_uber_org.zap.Logger__Debug
+public import Spec.go_uber_org.zap.Uint64
+public import Spec.go_uber_org.zap.Duration
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.isStopped
 
 @[expose] public section
@@ -36,7 +39,10 @@ theorem read.Read.sendReadIndex.wp_proof
     (hWT : context.WithTimeoutBackground.spec (GF := GF) (hG := hG))
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hZE : zap.Error.spec (GF := GF) (hG := hG))
-    (hW : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
+    (hW : zap.Logger.Warn.spec (GF := GF) (hG := hG))
+    (hZU : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hZD : zap.Duration.spec (GF := GF) (hG := hG))
+    (hD : zap.Logger.Debug.spec (GF := GF) (hG := hG)) :
     read.Read.sendReadIndex.spec (GF := GF) (hG := hG) := by
   intro r γr RQ LR NR id n Qr F
   wp_start as ⟨#Hpre, HLR, #Hc, #HRA, Hfr⟩
@@ -57,11 +63,24 @@ theorem read.Read.sendReadIndex.wp_proof
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
   wp_auto
+  -- (etcd#21401) the logger and the timeout first, and a debug log of the request
+  wp_apply HLg $$ [HLR] as %lg ⟨#Hlg, HLR⟩
+  · iexact HLR
+  wp_apply HRT as %d -
+  wp_apply hZU as %f1 -
+  wp_apply hZD as %f2 -
+  wp_apply wp_slice_literal
+  isplitr
+  · ipureintro; rfl
+  iintro %fs0 ⟨-, -⟩
+  (try wp_auto)
+  wp_apply hD lg _ _ $$ []
+  · iframe #
+  (try wp_auto)
   wp_apply hB as %sl Hsl
   -- the context's bytes read-only: raft keeps them in its read state
   ipersist Hsl
   wp_apply context.wp_Background
-  wp_apply HRT as %d -
   wp_apply hWT d $$ [] as %cctx %cd %cancel ⟨#Hcancel, #Hcctx, -⟩
   · iframe #
   wp_apply HRI $$ %cctx %cd %sl %id %n %Qr [Hfr] as %err ⟨#HerrE, #HnE, Hrq⟩
@@ -75,8 +94,6 @@ theorem read.Read.sendReadIndex.wp_proof
   · cases err with
     | ok ei =>
       wp_auto
-      wp_apply HLg $$ [HLR] as %lg ⟨#Hlg, HLR⟩
-      · iexact HLR
       wp_apply hZE as %f -
       wp_apply wp_slice_literal
       isplitr

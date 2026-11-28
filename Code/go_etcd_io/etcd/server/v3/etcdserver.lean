@@ -8259,6 +8259,21 @@ noncomputable def addFeatureGateMetrics.impl [GooseExts] [GoGlobalContext] : val
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.etcd.pkg.v3.featuregate.FeatureSpec.ty))) (Pair (Var "featureSpec") (Var "$value"))))))))))))))
   (Val #()))))
 
+/-- go: server.go:2507:22 -/
+noncomputable def EtcdServer.RequestID.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.idutil.Generator.ty) go!"Next"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.pkg.v3.idutil.Generator.ty)))) (App (Val (GoInstruction (StructFieldRef EtcdServer.ty go!"reqIDGen"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType EtcdServer.ty)))) (Var "s"))))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0"))))))
+
 /-- createMergedSnapshotMessage creates a snapshot message that contains: raft status (term, conf),
     a snapshot of v2 store inside raft.Snapshot as []byte, a snapshot of v3 KV in the top level message
     as ReadCloser.
@@ -15628,6 +15643,7 @@ class EtcdServer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] 
   ptr_RemoveMember_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"RemoveMember" EtcdServer.RemoveMember.impl
   ptr_ReportSnapshot_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"ReportSnapshot" EtcdServer.ReportSnapshot.impl
   ptr_ReportUnreachable_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"ReportUnreachable" EtcdServer.ReportUnreachable.impl
+  ptr_RequestID_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"RequestID" EtcdServer.RequestID.impl
   ptr_RequestTimeout_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"RequestTimeout" EtcdServer.RequestTimeout.impl
   ptr_RoleAdd_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"RoleAdd" EtcdServer.RoleAdd.impl
   ptr_RoleDelete_unfold : MethodUnfold (go.GoType.PointerType EtcdServer.ty) go!"RoleDelete" EtcdServer.RoleDelete.impl
@@ -15851,6 +15867,7 @@ attribute [instance] EtcdServer.TypeAssumptions.type_repr
   EtcdServer.TypeAssumptions.ptr_RemoveMember_unfold
   EtcdServer.TypeAssumptions.ptr_ReportSnapshot_unfold
   EtcdServer.TypeAssumptions.ptr_ReportUnreachable_unfold
+  EtcdServer.TypeAssumptions.ptr_RequestID_unfold
   EtcdServer.TypeAssumptions.ptr_RequestTimeout_unfold
   EtcdServer.TypeAssumptions.ptr_RoleAdd_unfold
   EtcdServer.TypeAssumptions.ptr_RoleDelete_unfold

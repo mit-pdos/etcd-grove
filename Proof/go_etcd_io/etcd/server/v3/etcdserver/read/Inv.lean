@@ -62,6 +62,8 @@ variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 abbrev ncCAddr (nc : Loc) : Loc := structFieldRef notifier go!"c" nc
 /-- A notifier's error (`nc.err`). -/
 abbrev ncErrAddr (nc : Loc) : Loc := structFieldRef notifier go!"err" nc
+/-- A notifier's read-index id (`nc.readIndexID`; etcd#21401: set by `notify`, logged by the waiters). -/
+abbrev ncRidAddr (nc : Loc) : Loc := structFieldRef notifier go!"readIndexID" nc
 /-- The read loop's server (`r.server`). -/
 abbrev readServerAddr (r : Loc) : Loc := structFieldRef go_etcd_io.etcd.server.v3.etcdserver.read.Read go!"server" r
 /-- The read loop's raft (`r.raft`). -/
@@ -112,7 +114,7 @@ before the close for good (`nc.err ↦□`), one the gRPC layer can take (`apply
 (`readErrIs`; k8s etcd3 7c-2 part 2, S3b), and, if `nil`, the loop's answer (`frozenOk`). -/
 def notified (nc : Loc) (γn : NeedNames) (γr : ReadNames) : IProp GF :=
   iprop(∃ err : GoInterface, ncErrAddr nc ↦□ err ∗ applyErrIs err ∗ readErrIs err ∗
-    (⌜err ≠ GoInterface.nil⌝ ∨ frozenOk γn γr))
+    (⌜err ≠ GoInterface.nil⌝ ∨ frozenOk γn γr) ∗ ∃ rid : w64, ncRidAddr nc ↦□ rid)
 
 /-- **A channel closed (never sent on) whose close tells `Q`** (persistent; Perennial's broadcast
 idiom, any receiver's view). -/
@@ -174,8 +176,8 @@ def notifierIs (nc : Loc) (γn : NeedNames) (γr : ReadNames) : IProp GF :=
 /-- **The right to notify `nc`** (the loop's, once it swapped `nc` out): the channel not closed
 yet, and `nc.err` (written once, before the close). -/
 def notifierOwn (nc : Loc) (γn : NeedNames) (γr : ReadNames) : IProp GF :=
-  iprop(∃ (ch : Loc) (γ : ChanNames) (e : GoInterface), ncCAddr nc ↦□ ch ∗
-    ownBroadcastChan ch γ (notified nc γn γr) .Pending ∗ ncErrAddr nc ↦ e)
+  iprop(∃ (ch : Loc) (γ : ChanNames) (e : GoInterface) (rid : w64), ncCAddr nc ↦□ ch ∗
+    ownBroadcastChan ch γ (notified nc γn γr) .Pending ∗ ncErrAddr nc ↦ e ∗ ncRidAddr nc ↦ rid)
 
 /-- **The read invariant** (`γr.notifier`'s half; the lock's resource `readMuP` holds the other):
 the current notifier `nc` and its need `γn` (its waiter's view and the right to notify it), the

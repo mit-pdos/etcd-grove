@@ -14,12 +14,19 @@ user `Context` may panic in `Value`.
   or a `*context.Context`, what `client/v3`'s `lessor.keepAliveCtxCloser` compares. Until B2b an axiom
   (`context.ValueKeepAlive`) claimed it of every `isContext`. Its producer: `lessor.KeepAlive`'s
   `context.WithValue(ctx, keepAliveCtxKey{}, &ctx)` (`WithValue`'s `Value` wand at the key).
+* (etcd#21401) `reqIdOk ctx` (persistent): `ctx.Value(requestid.requestIDKey{})` returns `nil` or a
+  `uint64`, what `requestid.FromContext`'s `val.(uint64)` asserts (a panic otherwise); `reqIdIs ctx x`:
+  and `FromContext` reads `x` (`reqIdOf`: `0` for `nil`). The key's type is unexported, so only
+  `requestid.NewContext` stores under it, a `uint64` (D4). Producers as `startTimeOk`'s: a gRPC
+  run's context (an etcd-named key: `nil`), Perennial's `ctxValue`, children of `Background()`.
 -/
 module
 
 public import Proof.google_golang_org.grpc.InvGrpc
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Code.go_etcd_io.etcd.client.v3
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.requestid
+public import Proof.context.LibKeys
 
 @[expose] public section
 
@@ -129,6 +136,101 @@ def context.keepAliveOk (ctx : GoInterfaceOk) : IProp GF :=
 instance context.keepAliveOk_persistent (ctx : GoInterfaceOk) :
     Persistent (context.keepAliveOk (GF := GF) ctx) := by
   unfold context.keepAliveOk; infer_instance
+
+/-- The key `requestid.requestIDKey{}` as `ctx.Value` takes it (the empty struct, as `any`). -/
+abbrev requestIdKeyAny : GoInterface :=
+  interface.mkOk go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey.ty
+    #(zero_val go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey)
+
+/-- What `requestid.FromContext` accepts of `Value(requestIDKey{})`: `nil` or a `uint64`. -/
+def reqIdRes (v : GoInterface) : Prop :=
+  v = GoInterface.nil ∨ ∃ x : w64, v = interface.mkOk go.uint64 #x
+
+/-- The id `FromContext` reads from the value `v` (`0` for `nil`). -/
+def reqIdOf (v : GoInterface) (x : w64) : Prop :=
+  (v = GoInterface.nil ∧ x = W64 0) ∨ v = interface.mkOk go.uint64 #x
+
+/-- **`ctx`'s request id is `nil` or a `uint64`** (persistent; see the file header). -/
+def context.reqIdOk (ctx : GoInterfaceOk) : IProp GF :=
+  context.valueAt ctx requestIdKeyAny reqIdRes
+
+/-- **`ctx`'s request id, as `FromContext` reads it, is `x`** (persistent). -/
+def context.reqIdIs (ctx : GoInterfaceOk) (x : w64) : IProp GF :=
+  context.valueAt ctx requestIdKeyAny (fun v => reqIdOf v x)
+
+instance context.reqIdOk_persistent (ctx : GoInterfaceOk) :
+    Persistent (context.reqIdOk (GF := GF) ctx) := by
+  unfold context.reqIdOk; infer_instance
+
+instance context.reqIdIs_persistent (ctx : GoInterfaceOk) (x : w64) :
+    Persistent (context.reqIdIs (GF := GF) ctx x) := by
+  unfold context.reqIdIs; infer_instance
+
+theorem reqIdOf_res (v : GoInterface) (x : w64) (h : reqIdOf v x) : reqIdRes v := by
+  rcases h with ⟨h, -⟩ | h
+  · exact Or.inl h
+  · exact Or.inr ⟨x, h⟩
+
+/-- A context whose request id is `x` has one. -/
+theorem context.reqIdOk_of_is (ctx : GoInterfaceOk) (x : w64) :
+    context.reqIdIs (GF := GF) ctx x ⊢ context.reqIdOk ctx := by
+  unfold context.reqIdIs context.reqIdOk
+  exact context.valueAt_mono ctx _ _ _ (fun v h => reqIdOf_res v x h)
+
+theorem requestIdKeyAny_notIntPtr : context.notIntPtrKey requestIdKeyAny := by
+  intro ki h
+  simp only [interface.mkOk, GoInterface.ok.injEq] at h
+  subst h
+  unfold go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey.ty
+  simp
+
+/-- A gRPC run's context answers `nil` (an etcd-named key): request id `0`. -/
+theorem reqIdIs_of_grpcRunCtx (ci : GoInterfaceOk) :
+    grpcRunCtx (GF := GF) ci ⊢ context.reqIdIs ci (W64 0) := by
+  iintro #Hg
+  unfold context.reqIdIs context.valueAt
+  imodintro
+  iintro %Φ HΦ
+  iunfold grpcRunCtx at Hg
+  icases Hg with ⟨#Hg, -⟩
+  have hk : requestIdKeyAny = interface.mkOk
+      (go.GoType.Named go!"go.etcd.io/etcd/server/v3/etcdserver/requestid.requestIDKey" [])
+      #(zero_val go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey) := by
+    unfold requestIdKeyAny go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey.ty; rfl
+  rw [hk]
+  iapply Hg
+  · ipureintro; unfold etcdPkgPrefix; decide
+  inext
+  iapply HΦ
+  ipureintro; left; exact ⟨rfl, rfl⟩
+
+/-- A context with Perennial's `ctxValue` at the key answers as it says. -/
+theorem reqIdIs_of_ctxValue (ctx : GoInterfaceOk) (R : GoInterface → Prop) (x : w64)
+    (hR : ∀ v, R v → reqIdOf v x) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ∗ context.ctxValue ctx requestIdKeyAny R ⊢
+      context.reqIdIs ctx x := by
+  iintro ⟨#Hpkg, #Hv⟩
+  unfold context.reqIdIs context.valueAt
+  imodintro
+  iintro %Φ HΦ
+  iapply context.ctxValue_Value ctx requestIdKeyAny R $$ [] [HΦ]
+  · iframe #
+  inext
+  iintro %v %hv
+  iapply HΦ; ipureintro; exact hR v hv
+
+/-- A child of `Background()` answers `nil`: request id `0`. -/
+theorem reqIdIs_of_bgFrom (ctx : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      context.ctxValueFrom context.backgroundCtxVal ctx ⊢ context.reqIdIs ctx (W64 0) := by
+  iintro ⟨#Hpkg, #Hf⟩
+  ihave #Hb := context.ctxValue_background (GF := GF) requestIdKeyAny
+  unfold context.ctxValueFrom
+  iapply reqIdIs_of_ctxValue ctx (· = GoInterface.nil) (W64 0) (fun v h => Or.inl ⟨h, rfl⟩)
+  iframe #
+  iapply Hf
+  · ipureintro; exact requestIdKeyAny_notIntPtr
+  iexact Hb
 
 end defs
 

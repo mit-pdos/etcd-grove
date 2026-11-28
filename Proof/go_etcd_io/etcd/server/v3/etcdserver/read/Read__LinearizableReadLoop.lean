@@ -39,7 +39,7 @@ set_option hygiene false in
 iteration. -/
 local macro "loop_tail" : tactic => `(tactic| (
   (try wp_auto)
-  wp_apply hNotify nc γn γr GoInterface.nil $$ [Hown]
+  wp_apply hNotify nc γn γr GoInterface.nil rid $$ [Hown]
   · iframe #; iframe Hown
     isplitr
     · iapply readErrIs_nil
@@ -158,7 +158,7 @@ theorem read.Read.LinearizableReadLoop.wp_proof
     ihave #HRA := Hcomp' $$ %gs Hregs
     wp_apply sync.RWMutex.wp_Unlock_guard (readMuAddr r) (readMuP r γr) $$ [Hwl Hpt Hg]
     · iframe #; iframe Hwl; iunfold readMuP; iexists nc', γn'; iframe Hpt Hg
-    wp_apply hRCI r γr RQ LR NR lcn n (readQs gs) F $$ [HLR] as %ci %err ⟨HLR, #HaE, #HrE, Hci⟩
+    wp_apply hRCI r γr RQ LR NR lcn n (readQs gs) F $$ [HLR] as %ci %rid %err ⟨HLR, #HaE, #HrE, Hci⟩
     · iframe #; iframe HLR
     wp_apply hStopped err $$ [] as %bst Hns
     · iframe #
@@ -171,7 +171,7 @@ theorem read.Read.LinearizableReadLoop.wp_proof
     cases err with
     | ok ei =>
       wp_auto
-      wp_apply hNotify nc γn γr (GoInterface.ok ei) $$ [Hown Hns]
+      wp_apply hNotify nc γn γr (GoInterface.ok ei) rid $$ [Hown Hns]
       · iframe #; iframe Hown
         isplitl [Hns]
         · iunfold readLoopErrIs at HrE

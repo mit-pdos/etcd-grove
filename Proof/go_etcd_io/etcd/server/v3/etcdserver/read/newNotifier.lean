@@ -45,7 +45,7 @@ theorem read.newNotifier.wp_proof : read.newNotifier.spec (GF := GF) (hG := hG) 
   iframe Hauth Hlist
   isplitr
   · iunfold notifierIs; iexists ch; iframe c; iunfold bcastChan; iexists γ; iexact Hbu
-  · iunfold notifierOwn; iexists ch, γ, GoInterface.nil; iframe c Hbc err
+  · iunfold notifierOwn; iexists ch, γ, GoInterface.nil, _; iframe c Hbc err; iexact readIndexID
 
 end proof
 

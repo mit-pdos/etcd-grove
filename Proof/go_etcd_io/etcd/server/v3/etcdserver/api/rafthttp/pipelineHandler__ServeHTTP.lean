@@ -20,6 +20,7 @@ public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__Wi
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetFrom
 public import Proof.go_etcd_io.raft.v3.MsgRead
 
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.logRaftCommunication
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -58,7 +59,8 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
     (hIDStringPtr : types.ID.String_ptr.spec (GF := GF) (hG := hG))
     (hWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hGetFrom : raftpb.Message.GetFrom.spec (GF := GF) (hG := hG))
-    (hAsT : errors.AsTarget rafthttp.writerToResponse.ty) :
+    (hAsT : errors.AsTarget rafthttp.writerToResponse.ty)
+    (hLRC : rafthttp.logRaftCommunication.spec (GF := GF) (hG := hG)) :
     rafthttp.pipelineHandler.ServeHTTP.spec (GF := GF) (hG := hG) := by
   intro Rh a γd Rs h wi r R γk rd Hhost Hpath
   iintro #Hpkg #Hh #HR #Hreq Htk Hbody Hw Hhd %hfl HRs
@@ -195,6 +197,14 @@ theorem rafthttp.pipelineHandler.ServeHTTP.wp_proof
           icases Hc with ⟨-, #HAdd⟩
           ihave #HA := HAdd $$ %sl.len %Hsllen.2
           wp_apply HA
+          -- (etcd#21401) `logRaftCommunication(h.lg, h.localID, &m, types.ID(m.GetFrom()), "receive")`:
+          -- the logger's core not enabled
+          (try wp_auto)
+          wp_apply hGetFrom.1 m_ptr _ _ _ st $$ [$Hm'] as Hm'
+          (try wp_auto)
+          wp_apply hLRC hv.lg' _ m_ptr _ _ $$ []
+          · iframe #
+          (try wp_auto)
           -- `h.r.Process(context.TODO(), &m)`: the copy, with its bundle
           wp_apply hTODO
           iunfold netRaftOk at Hraft

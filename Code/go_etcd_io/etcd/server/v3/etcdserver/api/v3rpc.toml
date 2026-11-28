@@ -31,12 +31,14 @@ translate = ["!*",
   # (prove-grpcext, 2026-11-20) isClientCtxErr, over status.FromError and strings.HasPrefix/HasSuffix
   "isClientCtxErr",
   # unit P3b: quota.go's KV wrapper (the quota check, the NOSPACE alarm) and interceptor.go's
-  # unary interceptors (logUnaryRequestStats names only)
+  # unary interceptors (logUnaryRequestStats names only; pr-nocrash etcd#21401: the PR's logging
+  # functions with bodies, `logUnaryRequest`, `requestLogFields`, `logUnaryResponseStats`)
   "quotaKVServer", "quotaAlarmer", "quotaAlarmer.check", "NewQuotaKVServer", "quotaKVServer.Put",
   "quotaKVServer.Txn", "quotaKVServer.Range", "quotaKVServer.DeleteRange", "newBackendQuota",
   # the client's `kv.Compact` (2026-11-01): the wrapper's promoted `Compact`
   "quotaKVServer.Compact",
   "newUnaryInterceptor", "newLogUnaryInterceptor",
+  "logUnaryRequest", "requestLogFields", "logUnaryResponseStats",
   # the watch slice's unit W-S: watch.go with bodies (the metrics names only)
   "watchServer", "NewWatchServer", "GetProgressReportInterval", "SetProgressReportInterval",
   "serverWatchStream", "watchServer.Watch", "serverWatchStream.isWatchPermitted",

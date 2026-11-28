@@ -23,6 +23,7 @@ public import Spec.go_uber_org.zap.Bool
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 public import Proof.go_etcd_io.raft.v3.MsgRead
 
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.logRaftCommunication
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -226,6 +227,10 @@ local macro "dl_rest" T:term : tactic => `(tactic| (
       · iapply isPkgInit_access $$ Hpkg
       icases Hri with ⟨-, -, -, -, -, -, -, -, -, -, ⟨%vRB, #HRB, %HRBl⟩, ⟨%vRF, #HRF, %HRFl⟩, -⟩
       wp_auto
+      -- (etcd#21401) the debug log of the message: the logger's core not enabled
+      wp_apply hLRC lg _ ml _ _ $$ []
+      · iframe #
+      (try wp_auto)
       -- `receivedBytes.WithLabelValues(types.ID(m.GetFrom()).String()).Add(float64(proto.Size(m)))`:
       -- (rafthttpfix) at the content, below `2^63` bytes
       wp_apply hSize.2 ml _ _ _ c Hres $$ [Hm] as %n ⟨Hm, %Hn0⟩
@@ -363,7 +368,8 @@ theorem rafthttp.streamReader.decodeLoop.wp_proof
     (hWLV : prometheus.CounterVec.WithLabelValues.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
-    (hZBool : zap.Bool.spec (GF := GF) (hG := hG)) :
+    (hZBool : zap.Bool.spec (GF := GF) (hG := hG))
+    (hLRC : rafthttp.logRaftCommunication.spec (GF := GF) (hG := hG)) :
     rafthttp.streamReader.decodeLoop.spec (GF := GF) (hG := hG) := by
   intro Rh lid pid γd cr ty rc R γk γw Hown Hpath
   wp_start as ⟨#Hf, Hrr, #Hcl, %Hrcnn, #Hreg, Hrd⟩

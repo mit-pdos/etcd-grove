@@ -51,7 +51,7 @@ translate = ["!*",
   # the read loop's server interface (interface.go, server.go; the request path's unit 4a:
   # translated, proved in 4b) and raft.Node's ReadIndex, promoted as Propose
   "EtcdServer.ApplyWait", "EtcdServer.Done", "EtcdServer.LeaderChanged",
-  "EtcdServer.NextRequestID", "EtcdServer.RequestTimeout", "EtcdServer.Stopping",
+  "EtcdServer.NextRequestID", "EtcdServer.RequestID", "EtcdServer.RequestTimeout", "EtcdServer.Stopping",
   "EtcdServer.FirstCommitInTermNotify", "EtcdServer.AppliedIndex", "EtcdServer.CommittedIndex",
   "raftNode.ReadIndex", "raftNodeConfig.ReadIndex",
   # the apply loop (server.go; the request path's unit 4b): applyAll, the snapshot it applies

@@ -25,6 +25,7 @@ public import Perennial.Spec.time.NewTicker
 public import Perennial.Spec.time.Ticker__Stop
 public import Proof.github_com.mit_pdos.etcd_grove.FirstCallee
 
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.logRaftCommunication
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -213,6 +214,10 @@ local macro "run_msg" : tactic => `(tactic| (
     exact ⟨rfl, Hst.2.1, Hst.2.2.1, Hst.2.2.2.1⟩
   ihave #Hperm := stream_perm Rh ty lid pid a R γk γw fr s st Hc HR3.1 $$ Hreg Hfs Hdep
   ihave #Hwr := respWriter_writerAt (raftHttpNet Rh) (hWrite _) wi a R γk
+  (try wp_auto)
+  -- (etcd#21401) the debug log of the message: the logger's core not enabled
+  wp_apply hLRC lg _ ml _ _ $$ []
+  · iframe #
   (try wp_auto)
   wp_apply (wp_stream_encode hMsgEnc hV2Enc True ty lid pid fs _ ei rfl wi s _ _ (chainBytes fr) ml st
       ⟨Hst.1, Hst.2.2.2.2⟩) $$ [HencO Hrw]
@@ -510,7 +515,8 @@ theorem rafthttp.streamWriter.run.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
     (hZString : zap.String.spec (GF := GF) (hG := hG))
     (hNewTicker : time.NewTicker.spec (GF := GF) (hG := hG))
-    (hTickStop : time.Ticker.Stop.spec (GF := GF) (hG := hG)) :
+    (hTickStop : time.Ticker.Stop.spec (GF := GF) (hG := hG))
+    (hLRC : rafthttp.logRaftCommunication.spec (GF := GF) (hG := hG)) :
     rafthttp.streamWriter.run.spec (GF := GF) (hG := hG) := by
   intro Rh ty lid pid Rr cw mc
   wp_start as ⟨#Hf, Hrun, Hdone⟩
