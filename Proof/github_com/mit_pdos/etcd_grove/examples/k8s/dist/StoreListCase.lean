@@ -16,6 +16,8 @@ which `pfxHs_of_eq` gives from the one handle when every member is `Γ.kv`.
 - `listQD_callPure`, `listQDP_pure`: `call.spec`'s two premises on `QL := listQD`, `PL := listP`.
 - `lOut_sameL`, `listCommitOk_sameL`, `listCallD_take`, `listD_commit`: after the call, the list's continuation
   from the first page's post, given where the list commits (`listCommitOk`: in-process `Apply`'s prophecy).
+- `listCommitOk_of_proph`, `listD_commit_proph`: `listCommitOk` from the prophecy `Serve` (as `Apply`) resolves
+  with the output's error kind, and the continuation with it.
 -/
 module
 
@@ -51,6 +53,23 @@ theorem listCommitOk_sameL (x : Input) (tl : Bool) (R : w64) {σc σ : KVState} 
   unfold listCommitOk
   rw [lOut_sameL x hs, (at_congr hs.1 hs.2.1 hs.2.2).1]
   exact id
+
+/-- **Where a list commits, from the prophecy** (`Apply`'s and `Serve`'s list arm): the prophecy's first
+resolution is the output's error kind, so `tl` (the prophecy says `ETooLarge`) is `y.Err' = 6`; `call`'s list
+post (the first page's answer at `σ`, and `ETooLarge` or the revision `R` the update was made for) then gives
+`listCommitOk`. -/
+theorem listCommitOk_of_proph (x : Input) (σ : KVState) (y : Output) (R : w64) (hx : InOk x)
+    (h4 : x.Kind' = W64 4) (hy : plainOut y = lOut x σ) (hR : plainOut y = tooLargeL ∨ R = W64 (σ.rev : Int))
+    (hrev : σ.rev = uint.nat (W64 (σ.rev : Int))) :
+    listCommitOk x (decide (y.Err' = W64 6)) R σ := by
+  unfold listCommitOk
+  by_cases h6 : y.Err' = W64 6
+  · simp only [h6, _root_.decide_true, ↓reduceIte]
+    exact lOut_tooLarge x σ hx h4 (by rw [← hy]; exact h6)
+  · simp only [h6, decide_false, Bool.false_eq_true, ↓reduceIte]
+    rcases hR with h | h
+    · exact absurd (by rw [show y.Err' = (plainOut y).Err' from rfl, h]; rfl) h6
+    · rw [h]; exact hrev
 
 end pure
 
@@ -298,6 +317,17 @@ theorem listD_commit (c : StoreCfg GF DObj) (γ : KNames) (g0 : HSt) (γc γt γ
   isplitr
   · iexact Hc
   iexact Hv
+
+/-- `listD_commit` with `listCommitOk` from the prophecy (`listCommitOk_of_proph`): `Serve`'s list arm after
+`call` and its three resolutions, whose first is the output's error kind (`tl`). -/
+theorem listD_commit_proph (c : StoreCfg GF DObj) (γ : KNames) (g0 : HSt) (γc γt γp : GName) (x : Input)
+    (Φ : val → IProp GF) (R : w64) (σ : KVState) (y : Output) (hx : InOk x) (h4 : x.Kind' = W64 4)
+    (hy : plainOut y = lOut x σ) (hR : plainOut y = tooLargeL ∨ R = W64 (σ.rev : Int))
+    (hrev : σ.rev = uint.nat (W64 (σ.rev : Int))) :
+    listCallD γ g0 γc γt γp x (decide (y.Err' = W64 6)) Φ ∗
+      □ listQD c γ γc x (decide (y.Err' = W64 6)) R σ ∗ dghostVar γt (DFrac.own 1) () ∗ £ 1 ⊢
+      |={⊤}=> contAt g0 x (lOut x σ) Φ :=
+  listD_commit c γ g0 γc γt γp x _ Φ R σ (listCommitOk_of_proph x σ y R hx h4 hy hR hrev)
 
 end defs
 
