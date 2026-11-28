@@ -1497,11 +1497,13 @@ open Iris.ProofMode in
 view `respQr` (etcd#21401, pr-nocrash follow-up 3): `proto.Size` by the trust boundary
 `proto.SizeReply`; the two getters are never reached (another type's response). -/
 theorem v3rpc.logRespLaws_respQr (hSize : proto.SizeReply.spec (GF := GF) (hG := hG))
-    (T : ProtoMsgT GF) (hreg : grpcRepModelOf GF T.ty = some T)
+    (Rep : ProtoMsg GF) (T : ProtoMsgT GF) (hT : T.toProtoMsg = Rep)
+    (hreg : grpcRepModelOf GF T.ty = some T)
     (h1 : T.ty ≠ etcdserverpb.RangeResponse.ty) (h2 : T.ty ≠ etcdserverpb.DeleteRangeResponse.ty)
     [hs : ∀ l m, Persistent (T.send l m)] :
     isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
-      v3rpc.logRespLaws (respQr T.toProtoMsg) := by
+      v3rpc.logRespLaws (respQr Rep) := by
+  subst hT
   iintro #Pp
   unfold v3rpc.logRespLaws
   isplitr
@@ -1639,52 +1641,42 @@ theorem etcd_auth_served (hSize : proto.SizeReply.spec (GF := GF) (hG := hG)) (a
   ihave #Hr' := grpcHandlerOwnOkMdT_frame _ _ iprop([∗list] R ∈ Rs, R) _ _ $$ Hr
   ihave #Hp' := grpcHandlerOwnOkMdT_frame _ _ iprop([∗list] R ∈ Rs, R) _ _ $$ Hp
   ihave #He' := grpcHandlerOwnOkMdT_frame _ _ iprop([∗list] R ∈ Rs, R) _ _ $$ He
-  ihave #HmuL := (v3rpc.logRespLaws_respQr (hs := fun _ _ => by
-      unfold pbAuthUserAddResponseT pbAuthUserAddResponse; dsimp only; infer_instance) hSize pbAuthUserAddResponseT pbAuthUserAddResponseT_reg
+  ihave #HmuL := v3rpc.logRespLaws_respQr (hs := fun _ _ => by
+      unfold pbAuthUserAddResponseT pbAuthUserAddResponse; dsimp only; infer_instance) hSize pbAuthUserAddResponse pbAuthUserAddResponseT rfl pbAuthUserAddResponseT_reg
     (by simp [pbAuthUserAddResponseT, pbAuthUserAddResponse, etcdserverpb.AuthUserAddResponse.ty, etcdserverpb.RangeResponse.ty])
-    (by simp [pbAuthUserAddResponseT, pbAuthUserAddResponse, etcdserverpb.AuthUserAddResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) :
-    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
-      v3rpc.logRespLaws (respQr (GF := GF) pbAuthUserAddResponse)) $$ Pproto
+    (by simp [pbAuthUserAddResponseT, pbAuthUserAddResponse, etcdserverpb.AuthUserAddResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) $$ Pproto
   ihave #HmuC0 := Hics $$ %(respQr (GF := GF) pbAuthUserAddResponse)
   ihave #HmuC := HmuC0 $$ HmuL
   ihave #Hmu := etcd_userAddMethodOk p _ _ ics Rs ρ $$ [Hu' Ppb HmuC]
   · iframe #
-  ihave #HmgL := (v3rpc.logRespLaws_respQr (hs := fun _ _ => by
-      unfold pbAuthUserGrantRoleResponseT pbAuthUserGrantRoleResponse; dsimp only; infer_instance) hSize pbAuthUserGrantRoleResponseT pbAuthUserGrantRoleResponseT_reg
+  ihave #HmgL := v3rpc.logRespLaws_respQr (hs := fun _ _ => by
+      unfold pbAuthUserGrantRoleResponseT pbAuthUserGrantRoleResponse; dsimp only; infer_instance) hSize pbAuthUserGrantRoleResponse pbAuthUserGrantRoleResponseT rfl pbAuthUserGrantRoleResponseT_reg
     (by simp [pbAuthUserGrantRoleResponseT, pbAuthUserGrantRoleResponse, etcdserverpb.AuthUserGrantRoleResponse.ty, etcdserverpb.RangeResponse.ty])
-    (by simp [pbAuthUserGrantRoleResponseT, pbAuthUserGrantRoleResponse, etcdserverpb.AuthUserGrantRoleResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) :
-    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
-      v3rpc.logRespLaws (respQr (GF := GF) pbAuthUserGrantRoleResponse)) $$ Pproto
+    (by simp [pbAuthUserGrantRoleResponseT, pbAuthUserGrantRoleResponse, etcdserverpb.AuthUserGrantRoleResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) $$ Pproto
   ihave #HmgC0 := Hics $$ %(respQr (GF := GF) pbAuthUserGrantRoleResponse)
   ihave #HmgC := HmgC0 $$ HmgL
   ihave #Hmg := etcd_userGrantRoleMethodOk p _ _ ics Rs ρ $$ [Hg' Ppb HmgC]
   · iframe #
-  ihave #HmrL := (v3rpc.logRespLaws_respQr (hs := fun _ _ => by
-      unfold pbAuthRoleAddResponseT pbAuthRoleAddResponse; dsimp only; infer_instance) hSize pbAuthRoleAddResponseT pbAuthRoleAddResponseT_reg
+  ihave #HmrL := v3rpc.logRespLaws_respQr (hs := fun _ _ => by
+      unfold pbAuthRoleAddResponseT pbAuthRoleAddResponse; dsimp only; infer_instance) hSize pbAuthRoleAddResponse pbAuthRoleAddResponseT rfl pbAuthRoleAddResponseT_reg
     (by simp [pbAuthRoleAddResponseT, pbAuthRoleAddResponse, etcdserverpb.AuthRoleAddResponse.ty, etcdserverpb.RangeResponse.ty])
-    (by simp [pbAuthRoleAddResponseT, pbAuthRoleAddResponse, etcdserverpb.AuthRoleAddResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) :
-    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
-      v3rpc.logRespLaws (respQr (GF := GF) pbAuthRoleAddResponse)) $$ Pproto
+    (by simp [pbAuthRoleAddResponseT, pbAuthRoleAddResponse, etcdserverpb.AuthRoleAddResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) $$ Pproto
   ihave #HmrC0 := Hics $$ %(respQr (GF := GF) pbAuthRoleAddResponse)
   ihave #HmrC := HmrC0 $$ HmrL
   ihave #Hmr := etcd_roleAddMethodOk p _ _ ics Rs ρ $$ [Hr' Ppb HmrC]
   · iframe #
-  ihave #HmpL := (v3rpc.logRespLaws_respQr (hs := fun _ _ => by
-      unfold pbAuthRoleGrantPermissionResponseT pbAuthRoleGrantPermissionResponse; dsimp only; infer_instance) hSize pbAuthRoleGrantPermissionResponseT pbAuthRoleGrantPermissionResponseT_reg
+  ihave #HmpL := v3rpc.logRespLaws_respQr (hs := fun _ _ => by
+      unfold pbAuthRoleGrantPermissionResponseT pbAuthRoleGrantPermissionResponse; dsimp only; infer_instance) hSize pbAuthRoleGrantPermissionResponse pbAuthRoleGrantPermissionResponseT rfl pbAuthRoleGrantPermissionResponseT_reg
     (by simp [pbAuthRoleGrantPermissionResponseT, pbAuthRoleGrantPermissionResponse, etcdserverpb.AuthRoleGrantPermissionResponse.ty, etcdserverpb.RangeResponse.ty])
-    (by simp [pbAuthRoleGrantPermissionResponseT, pbAuthRoleGrantPermissionResponse, etcdserverpb.AuthRoleGrantPermissionResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) :
-    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
-      v3rpc.logRespLaws (respQr (GF := GF) pbAuthRoleGrantPermissionResponse)) $$ Pproto
+    (by simp [pbAuthRoleGrantPermissionResponseT, pbAuthRoleGrantPermissionResponse, etcdserverpb.AuthRoleGrantPermissionResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) $$ Pproto
   ihave #HmpC0 := Hics $$ %(respQr (GF := GF) pbAuthRoleGrantPermissionResponse)
   ihave #HmpC := HmpC0 $$ HmpL
   ihave #Hmp := etcd_roleGrantPermissionMethodOk p _ _ ics Rs ρ $$ [Hp' Ppb HmpC]
   · iframe #
-  ihave #HmeL := (v3rpc.logRespLaws_respQr (hs := fun _ _ => by
-      unfold pbAuthEnableResponseT pbAuthEnableResponse; dsimp only; infer_instance) hSize pbAuthEnableResponseT pbAuthEnableResponseT_reg
+  ihave #HmeL := v3rpc.logRespLaws_respQr (hs := fun _ _ => by
+      unfold pbAuthEnableResponseT pbAuthEnableResponse; dsimp only; infer_instance) hSize pbAuthEnableResponse pbAuthEnableResponseT rfl pbAuthEnableResponseT_reg
     (by simp [pbAuthEnableResponseT, pbAuthEnableResponse, etcdserverpb.AuthEnableResponse.ty, etcdserverpb.RangeResponse.ty])
-    (by simp [pbAuthEnableResponseT, pbAuthEnableResponse, etcdserverpb.AuthEnableResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) :
-    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ⊢
-      v3rpc.logRespLaws (respQr (GF := GF) pbAuthEnableResponse)) $$ Pproto
+    (by simp [pbAuthEnableResponseT, pbAuthEnableResponse, etcdserverpb.AuthEnableResponse.ty, etcdserverpb.DeleteRangeResponse.ty]) $$ Pproto
   ihave #HmeC0 := Hics $$ %(respQr (GF := GF) pbAuthEnableResponse)
   ihave #HmeC := HmeC0 $$ HmeL
   ihave #Hme := etcd_authEnableMethodOk p _ _ ics Rs ρ $$ [He' Ppb HmeC]
