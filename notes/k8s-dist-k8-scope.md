@@ -1087,3 +1087,35 @@ RW specs; `Updates.lean`/`FirstRead.lean` untouched, so no 635-module rebuild):
 **Build of record**: fk-lean1 `lake build …storage.etcd3.Link …k8s.etcd3.Serve` at `e34c3eddb8`: exit 0 (11571
 jobs, 0 errors). `etc/tier-check.py --check`: ok. No top-level statement, axiom, trusted text or
 `sorry` changed.
+
+## Handoff K8-21 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. **Steps 3 and 4 done: `callD.wp_proof` proved and linked** (`k8setcd3`'s
+`wp_callD`). `Serve` stays unlinked until `runWatchD` (K8-6).
+
+**Done:**
+- `etcd_dist.kvPfxP_readAuHET` (`KVPfxHist.lean`, beside `kvPfxP_readAuHE`, 13-module cone): the share's
+  persistent read AU `<∀∀ b, etcdKV σ ∗ ⌜kvRoom σ⌝ ∗ T b σ, COMM Q b σ>`, the □ callback taking `T b σ`.
+  `readAuHE` is left as it was (not re-derived as the instance `T := True`: an AU telescope conversion, not
+  worth it).
+- `StoreRW.lean`: `rwD_au`/`pendD_rw` split into their steps `rwD_cb`/`pendD_cb` (at any next state `f`, with
+  `hnext : KvNext σ (f σ)` for `kvNext_step`) and the AU wrappers (statements unchanged).
+- `CallD.lean`: `k8sAuRWD`'s second clause is now `rwHandAu γk c step W Φ`. `rwD_read` → `rwD_readCb` (its
+  step); `kvPfxP_readAuHTRW` (`readAuHET` at `rwMask`); `rwD_hand` (the read law from a hand step:
+  `b = false` is `rwD_readCb`, `b = true` the step); `rwD_handCb`/`pendD_handCb` = `rwD_cb`/`pendD_cb` at
+  `f := id`, `ok := false`, `hand := handD c step` (classical `decide (kvWf c σ → step (c.abs σ) = c.abs σ)`,
+  `handD_eq`), so the token goes in at the read's commit. `k8sAuRWD_laws c okS hokS key (regP <+: key) step W Φ
+  : RWLaws c key step W Φ (k8sAuRWD · c okS step W Φ)`.
+- `Proof/.../k8s/etcd3/callD.lean`: `callD.wp_proof`, `call.lean`'s proof with `wp_{Create,Delete,
+  GuaranteedUpdate}G` at `U := k8sAu1D`/`k8sAuRWD` and laws `k8sAu1D_optPut` (+ `stepOk_create`) and
+  `k8sAuRWD_laws` (key `mkeyL`, `regP_mkeyL`). The private helpers are duplicated from `call.lean` (private,
+  no clash); merging the two proofs into one generic lemma in a defs module is a possible cleanup.
+- Link list `etc/link-lean-first-k8setcd3.txt`: `etcd3_store__{Create,Delete,GuaranteedUpdate}G: @`,
+  `etcd3_callD: ...`; `Link.lean` regenerated.
+
+**Next:** `runWatchD` (K8-6), then link `Serve`. Old `rwInv_readAu`/`rwInv_maker`/`k8sAusRW_kvAu1` (in-process,
+unused since K8-20) are still to delete with the next change to those files.
+
+**Build of record**: fk-lean1 `lake build …k8s.etcd3.Link …k8s.etcd3.Serve …storage.etcd3.Link` at `e244be8aeb`:
+exit 0 (12341 jobs, 0 errors). `etc/tier-check.py --check`: ok. No top-level statement,
+axiom, trusted text or `sorry` changed.
