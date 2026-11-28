@@ -179,6 +179,69 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS] [package_sem : github_com.hashicorp.raft.Assumptions]
 variable [disk_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumptions]
 
+
+/-! ## Pure facts of the durable phase after a crash -/
+
+theorem n0_unmarked {sn : DurFs.DurSt} {vn : Option GoString} (h : unmarked sn)
+    (hv : vn = sn.cur ∨ sn.alt = some vn) : n0Of vn = none := by
+  rcases hv with rfl | hv
+  · exact h.1
+  · exact h.2 _ hv
+
+theorem n0_marked {sn : DurFs.DurSt} {vn : Option GoString} {n : Nat} (h : markedAt sn n)
+    (hv : vn = sn.cur ∨ sn.alt = some vn) : n0Of vn = some n := by
+  rcases hv with rfl | hv
+  · exact h.1
+  · rw [h.2] at hv; cases hv
+
+theorem n0_marking {sn : DurFs.DurSt} {vn : Option GoString} {n : Nat} (h : marking sn n)
+    (hv : vn = sn.cur ∨ sn.alt = some vn) : n0Of vn = some n ∨ n0Of vn = none := by
+  rcases hv with rfl | hv
+  · exact Or.inl h.1
+  · exact Or.inr (h.2 _ hv)
+
+theorem cur_of_alt_none {s : DurFs.DurSt} {v : Option GoString} (h : s.alt = none)
+    (hv : v = s.cur ∨ s.alt = some v) : v = s.cur := by
+  rcases hv with hv | hv
+  · exact hv
+  · rw [h] at hv; cases hv
+
+/-- `dir/raft`'s part of `rstOk` from the store's crash lemma's committed image. -/
+theorem rstOk_raft (v : Option GoString) (A : LogAbs) (S : StableAbs) (X : SrvDur) (h : imgHolds v ⟨A, S⟩)
+    (hm : A.m = X.A.m) (hci : A.ci = X.A.ci) (hS : S = X.D) :
+    ∃ I : DiskImg, I.Ok ∧ v = some (encImg I) ∧ (I.absL (W64 0)).m = X.A.m ∧ (I.absL (W64 0)).ci = X.A.ci ∧
+      I.absS = X.D := by
+  obtain ⟨I, hI, hv, he⟩ := h
+  have h1 := congrArg DiskAbs.L he
+  have h2 := congrArg DiskAbs.S he
+  refine ⟨I, hI, hv, ?_, ?_, ?_⟩
+  · have := congrArg LogAbs.m h1; rw [← hm]; exact this
+  · have := congrArg LogAbs.ci h1; rw [← hci]; exact this
+  · rw [← hS]; exact h2
+
+/-- `latMatch` across `latEquiv`'s pure facts. -/
+theorem latMatch_equiv (lat lat' : SnapLatest) (lt : SLat) (svs : List github_com.hashicorp.raft.Server)
+    (hq : (lat = none ∧ lat' = none) ∨ ∃ m b m', lat = some (m, b) ∧ lat' = some (m', b) ∧ metaEquiv m m')
+    (h : latMatch lat' lt svs) : latMatch lat lt svs := by
+  rcases hq with ⟨rfl, rfl⟩ | ⟨m, b, m', rfl, rfl, hv, hid, hidx, hterm, hpeers, hci, hsize⟩
+  · exact h
+  · rcases lt with _ | ⟨sm, b'⟩
+    · exact h
+    · obtain ⟨hb, ⟨h1, h2, h3, h4, h5, h6, h7⟩, hs⟩ := h
+      exact ⟨hb, ⟨hv ▸ h1, hid ▸ h2, hidx ▸ h3, hterm ▸ h4, hpeers ▸ h5, hci ▸ h6, hsize ▸ h7⟩, hs⟩
+
+theorem snapHolds_equiv (v : Option GoString) (lat lat' : SnapLatest) (svs : List github_com.hashicorp.raft.Server)
+    (hq : (lat = none ∧ lat' = none) ∨ ∃ m b m', lat = some (m, b) ∧ lat' = some (m', b) ∧ metaEquiv m m')
+    (h : snapHolds v lat' svs) : snapHolds v lat svs := by
+  obtain ⟨S, hS, hv, hm⟩ := h
+  exact ⟨S, hS, hv, latMatch_equiv lat lat' S.latest svs hq hm⟩
+
+theorem ndot_sub_top_diff (a b : String) (h : a ≠ b) : (↑(nroot.@a) : CoPset) ⊆ ⊤ \ ↑(nroot.@b) := by
+  intro p hp
+  have := mask_ndot_ne' nroot a b h _ hp
+  rw [Iris.Std.LawfulSet.mem_diff] at this ⊢
+  exact ⟨CoPset.mem_full, this.2⟩
+
 /-! ## The phases' window families, refuted or taken -/
 
 instance armedP_persistent (rg : RG) : Persistent (armedP (GF := GF) rg) := by
@@ -380,6 +443,104 @@ theorem rg_snaps_armed (K : HK GF) (j n : Nat) (rg : RG) (gs : SnapGen) (L' : Go
     · ipureintro; exact takenAt_add (fSnap rg.J) rg.J bs Dl D' V' rfl ht hD'
     iright; iexact Hw
   · iexfalso; iapply token_exclusive $$ HF HF'
+
+/-! ## The armed phase's crash -/
+
+/-- `dir/raft` and `dir/snap`'s crash results at the next generation's names. -/
+def storesOut (L' : GooseLocalGS GF) (J : Fs.Ino) (V' : Fs.Hist) (vr vs : Option GoString) (D : List Fs.Ino) :
+    IProp GF :=
+  iprop(DurFs.durFound (L := nextL L') (fRaft J) V'.now vr ∗ DurFs.durFoundTmp (L := nextL L') (fRaft J) V'.now ∗
+    DurFs.durFound (L := nextL L') (fSnap J) V'.now vs ∗ DurFs.durFoundTmp (L := nextL L') (fSnap J) V'.now ∗
+    Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) D false V')
+
+/-- `rstOk`'s `dir/raft` part. -/
+def rstRaft (vr : Option GoString) (X : SrvDur) : Prop :=
+  ∃ I : DiskImg, I.Ok ∧ vr = some (encImg I) ∧ (I.absL (W64 0)).m = X.A.m ∧ (I.absL (W64 0)).ci = X.A.ci ∧
+    I.absS = X.D
+
+/-- (SCAFFOLD, r6: helper sw proves the real one, `dead_snapfire`, `core/SnapFire.lean`) **A surviving snapshot
+`Close`**: the dead state at the newer latest. -/
+private theorem dead_snapfire_scaffold (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (X : SrvDur)
+    (m : SnapshotMeta) (b : List w8) :
+    Inv (K.γs n) ∗ deadCore (K.γs n) rc (sidJ j) X ∗ rgQc K j n rg m b ∗ ⌜b.length < 2 ^ 63⌝ ⊢ |={⊤}=>
+      ∃ X' : SrvDur, deadCore (K.γs n) rc (sidJ j) X' ∗ ⌜X'.lat = newerSnap X.lat m b ∧ X'.A = X.A ∧ X'.D = X.D⌝ := by
+  sorry
+
+/-- (SCAFFOLD) **A surviving store write of raft's** (the log's or the stable store's window: `dead_fire` with the
+image's `pendStoreOk`, or a compaction: `dead_compact`, or a write lending nothing). -/
+private theorem dead_winfire_scaffold [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF)
+    (X : SrvDur) (op : DiskOp) (v : Option GoString) (h : imgHolds v (op.apply ⟨X.A, X.D⟩)) :
+    Inv (K.γs n) ∗ srvDead (K.γs n) rc (sidJ j) X ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
+      monoNatAuthOwn rc.dur.lat 1 (latIdxD X.lat) ∗
+      winOf (logWin (K.γs n) (rcW K n rg.dn) (sidJ j)) (stWin (K.γs n) (rcW K n rg.dn) (sidJ j)) op ⊢ |={⊤}=>
+      ∃ X' : SrvDur, deadCore (K.γs n) rc (sidJ j) X' ∗ ⌜X'.lat = X.lat ∧ rstRaft v X'⌝ := by
+  sorry
+
+/-- **The armed phase's crash, outside `rgInv`**: raft's crash state taken out (`raft_crash_auth`), the stores'
+crashes at its store views, a surviving window fired. -/
+theorem armed_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
+    (alb : GName) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino)
+    (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J nN0 Dl V') :
+    Inv (K.γs n) ∗ srvDurInvRaw (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) ∗ srvCrashTok (rcOf K n g gs alb rg.dn) ∗
+      crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 3 ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗
+      DurFs.durInv (L := hG.goose_localGS) rg.dr (fRaft rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.dr ∗
+      DurFs.durInv (L := hG.goose_localGS) rg.ds (fSnap rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.ds ∗
+      Fs.osSharedInv (L := hG.goose_localGS) rg.R ∗ Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := hG.goose_localGS)) (Fs.gooseOsGS (L := nextL L')) Dl false V' ∗ armedP rg ∗ token rg.γF ∗ token rg.γFs ⊢
+      |={⊤}=> ∃ (vr vs : Option GoString) (D : List Fs.Ino), storesOut L' rg.J V' vr vs D ∗
+        ∃ (X : SrvDur) (svs : List github_com.hashicorp.raft.Server),
+          deadCoreH (K.γs n) (sidJ j) (rcOf K n g gs alb rg.dn) X svs ∗ ⌜rstOk vr vs X svs⌝ := by
+  iintro ⟨#HI, #Hdi, Hct, #Hcr, Hlc, Hdk, Hsn, #Hdir, Hdcr, #Hdis, Hdcs, #Hsh, Hrest, #Ha, HF, HFs⟩
+  icases (lc_split (n := 1) (m := 2)).1 $$ Hlc with ⟨Hl1, Hl⟩
+  icases (lc_split (n := 1) (m := 1)).1 $$ Hl with ⟨Hl2, Hl3⟩
+  have hc := raft_crash_auth (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (E := ⊤) (fun _ _ => CoPset.mem_full)
+  have eL : ∀ A, (rcOf K n g gs alb rg.dn).ownL A = diskOwnL g A := fun _ => rfl
+  have eS : ∀ S, (rcOf K n g gs alb rg.dn).ownS S = diskOwnS g S := fun _ => rfl
+  have eSS : ∀ l, (rcOf K n g gs alb rg.dn).ownSS l = snapsOwn gs l := fun _ => rfl
+  simp only [eL, eS, eSS] at hc
+  imod hc $$ Hcr Hct Hdi Hl1 with ⟨%X, Hdead, HL, HS, HSS, Hcomp, Hlat⟩
+  imod rg_disk_armed K j n rg g L' V' Dl nN0 hwf ht (by decide) (by decide) X.A X.D
+    $$ [Hdk Hl2 Hdcr HL HS Hrest HF] with ⟨⟨%vr, %D1, %hD1, Hfr, Htr, Hrest, Hw⟩, -⟩
+  · iframe Hdk Hcr Hl2 Hdir Hdcr Hsh HL HS Hrest Ha HF
+  imod rg_snaps_armed K j n rg gs L' V' (D1 ++ Dl) nRaftN0 hwf hD1 (by decide) (by decide) X.lat
+    $$ [Hsn Hl3 Hdcs HSS Hrest HFs] with ⟨⟨%vs, %D2, %hD2, Hfs, Hts, Hrest, Hws⟩, -⟩
+  · iframe Hsn Hcr Hl3 Hdis Hdcs Hsh HSS Hrest HFs
+  -- the log and stable store's image: committed, or a window fired
+  ihave HX1 : |={⊤}=> ∃ X1 : SrvDur, deadCore (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X1 ∗
+      ⌜X1.lat = X.lat ∧ rstRaft vr X1⌝ $$ [Hdead Hw Hcomp Hlat]
+  · icases Hw with (%hi | ⟨%op, Hw, %hi⟩)
+    · imodintro
+      iexists X
+      isplitl [Hdead]
+      · iapply srvDead_deadCore; iexact Hdead
+      ipureintro; exact ⟨rfl, rstOk_raft vr X.A X.D X hi rfl rfl rfl⟩
+    · iapply dead_winfire_scaffold K j n rg (rcOf K n g gs alb rg.dn) X op vr hi
+      iframe HI Hdead Hcomp Hlat Hw
+  imod HX1 with ⟨%X1, Hc1, %hX1⟩
+  obtain ⟨hl1, hr1⟩ := hX1
+  -- the snapshot store's image: committed, or a close fired
+  icases Hws with (⟨%svs, %hs, #Hl⟩ | ⟨%m, %b, Hq, %hb, %svs, %hs, #Hl⟩)
+  · imodintro
+    iexists vr, vs, D2 ++ (D1 ++ Dl)
+    unfold storesOut
+    iframe Hfr Htr Hfs Hts Hrest
+    iexists X1, svs
+    isplitl [Hc1]
+    · iapply deadCore_toH; iframe Hc1; rw [hl1]; iexact Hl
+    ipureintro; exact ⟨hr1, by rw [hl1]; exact hs⟩
+  · imod dead_snapfire_scaffold K j n rg (rcOf K n g gs alb rg.dn) X1 m b $$ [Hc1 Hq] with ⟨%X2, Hc2, %hX2⟩
+    · iframe HI Hc1 Hq; ipureintro; exact hb
+    obtain ⟨hl2, hA2, hD2'⟩ := hX2
+    imodintro
+    iexists vr, vs, D2 ++ (D1 ++ Dl)
+    unfold storesOut
+    iframe Hfr Htr Hfs Hts Hrest
+    iexists X2, svs
+    isplitl [Hc2]
+    · iapply deadCore_toH; iframe Hc2; rw [hl2, hl1]; iexact Hl
+    ipureintro
+    obtain ⟨I, hI, hv, h1, h2, h3⟩ := hr1
+    refine ⟨⟨I, hI, hv, by rw [hA2]; exact h1, by rw [hA2]; exact h2, by rw [hD2']; exact h3⟩, ?_⟩
+    rw [hl2, hl1]; exact hs
 
 end crash'
 
