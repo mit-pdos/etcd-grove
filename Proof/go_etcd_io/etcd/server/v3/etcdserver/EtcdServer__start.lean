@@ -220,6 +220,8 @@ theorem EtcdServer.start.wp_proof
   -- the revocation's `LeaseRevoke` takes the span fact, `srvRevokeCtx`)
   wp_apply traceutil.wp_WithCancelBackground_noTrace $$ [] as %cctx %γcx %cancel
     ⟨#Hcancel, #Hcctx, -, #Hcspan, #Hcst, #Hclib, #Hcfrom⟩
+  ihave #Hcrid := reqIdIs_of_bgFrom cctx $$ [Hpctx Hcfrom]
+  · iframe Hpctx Hcfrom
   iunfold context.cancelSpec at Hcancel
   icases Hctx with ⟨%ctx0, Hctx⟩
   icases Hcancel0 with ⟨%cn0, Hcancel0⟩
@@ -646,7 +648,7 @@ theorem EtcdServer.start.wp_proof
       · rw [← isServerReadM_false, ← hCoff]; iexact Hrd
     iframe HNR
     iexists cctx, _
-    iframe Hctx Hcctx Hclib Hcspan Hcst
+    iframe Hctx Hcctx Hclib Hcspan Hcst Hcrid
   -- (R2d'a swap batch 5; restart S4) `run`'s start conjuncts in restart form, at `P` and the backend's
   -- ghost log `γn.a0`, rows 6 and 7 from row 8 in the raft node (Q38 (a), `srvRunRows_of_rn`)
   ihave %Hrows := srvRunRows_of_rn Er γn (srvRAddr s) $$ Hrn

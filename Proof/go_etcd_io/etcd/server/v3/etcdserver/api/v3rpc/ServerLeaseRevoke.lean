@@ -47,21 +47,23 @@ E.authOn`, the client's update passed through and the result at the request cont
 theorem lessorRevokeOk_of_server (hLR : EtcdServer.LeaseRevoke.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (S : IProp GF) (h : srvRevokesLeases E ρ) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
-      □ (S -∗ srvLeadTimeReader s ∗ E.RD ∗ (srvLeadTimeReader s ∗ E.RD -∗ S)) ⊢
+      isServerReqM E.authOn s E ρ ∗ srvLoggerOk s ∗ srvAuthAt s E ∗ □ (|==> idCred ρ.ids 1) ∗
+      □ (S -∗ srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗
+        (srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD -∗ S)) ⊢
       lessorRevokeOkM E.authOn s E ρ S := by
-  iintro ⟨#Hpkg, #Hq, #Hau, #Hcred, #HS⟩
+  iintro ⟨#Hpkg, #Hq, #HlgO, #Hau, #Hcred, #HS⟩
   unfold lessorRevokeOkM
   iintro %ci %tok %cd %r %id %Q %n !> %Φ ⟨HSr, #Hn, #Hctx, #Hrun, #HtokC, #Hreq, Hp⟩ HΦ
   ihave #Hspan := spanCtxOk_of_runCtx ci $$ Hrun
   ihave #Hlibc := libCtxOk_of_runCtx ci $$ Hrun
   ihave #Hst := startTimeOk_of_grpcRunCtx ci $$ Hrun
-  ihave ⟨Hlt, HRD, Hback⟩ := HS $$ HSr
+  ihave #HridZ := reqIdIs_of_grpcRunCtx ci $$ Hrun
+  ihave ⟨Hlt, HLg, HRD, Hback⟩ := HS $$ HSr
   -- the permit at the server's context form (`hdrBoundM_tok`)
   ihave Hp := leaseRevokePermitM_mono E.authOn ρ.raft ρ.kv _ (hdrBoundM true s E tok) id Q
     (fun hm => hdrBoundM_tok s E tok hm) $$ Hp
-  wp_apply (hLR s E ρ ci cd tok r id Q n) $$ [Hlt HRD Hp] as %resp %err ⟨Hlt, HRD, Hans⟩
-  · iframe # Hlt HRD
+  wp_apply (hLR s E ρ ci cd tok r id Q n) $$ [Hlt HLg HRD Hp] as %resp %err ⟨Hlt, HLg, HRD, Hans⟩
+  · iframe # Hlt HLg HRD
     isplitr
     · ipureintro; exact h
     isplitr
@@ -69,8 +71,8 @@ theorem lessorRevokeOk_of_server (hLR : EtcdServer.LeaseRevoke.spec (GF := GF) (
       iunfold leaseRevokeReqIs at Hreq
       iexact Hreq
     iexact Hp
-  ihave HSr := Hback $$ [Hlt HRD]
-  · iframe Hlt HRD
+  ihave HSr := Hback $$ [Hlt HLg HRD]
+  · iframe Hlt HLg HRD
   iapply HΦ
   iframe HSr
   icases Hans with (⟨%He, Hresp, -, #Hfr, Hres⟩ | ⟨%He, #HaE⟩)

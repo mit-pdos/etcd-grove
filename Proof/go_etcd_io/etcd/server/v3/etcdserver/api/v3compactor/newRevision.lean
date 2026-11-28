@@ -5,6 +5,7 @@ the proof is phase 1's glue.
 -/
 module
 
+public import Proof.context.ReqKeys
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3compactor.newRevision
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.CtxLaws
 
@@ -45,7 +46,11 @@ theorem v3compactor.newRevision.wp_proof :
   iapply wp_fupd
   wp_apply _root_.Perennial.context.wp_Background
   -- `WithCancel(Background())`, carrying no trace (M2's freeze repair)
-  wp_apply traceutil.wp_WithCancelBackground_noTrace as %ctx %γctx %cancel ⟨#Hcs, #Hctx, #Htr, #Hspc, -, #Hclib, -⟩
+  wp_apply traceutil.wp_WithCancelBackground_noTrace as %ctx %γctx %cancel ⟨#Hcs, #Hctx, #Htr, #Hspc, -, #Hclib, #Hcvf⟩
+  ihave #Pctx' : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
+  · iPkgInit
+  ihave #HridZ := reqIdIs_of_bgFrom ctx $$ [Pctx' Hcvf]
+  · iframe Pctx' Hcvf
   ipersist lg
   ipersist clock
   ipersist retention

@@ -139,7 +139,7 @@ def compactableOk (c : GoInterface) (P : Int → IProp GF) (R : IProp GF) : IPro
   iprop(∃ ci : GoInterfaceOk, ⌜c = GoInterface.ok ci⌝ ∗
     □ (∀ (r : Int) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (p : Loc),
         {{ P r ∗ R ∗ threadTok ∗ context.isContext ctx cd ∗ trace.spanCtxOk ctx ∗ context.libCtxOk ctx ∗
-            traceutil.ctxTraceIs ctx none ∗
+            context.reqIdIs ctx (W64 0) ∗ traceutil.ctxTraceIs ctx none ∗
             compactReqIs p r }}
           (App (App (Val #(methods ci.ty go!"Compact" ci.v)) (Val #(GoInterface.ok ctx))) (Val #p))
         {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); R ∗ threadTok ∗ errTreeOk err }}))
@@ -260,7 +260,7 @@ def isPeriodic (pc : Loc) (E : CompactEnv GF) (period : Int) : IProp GF :=
     structFieldRef v3compactor.Periodic go!"c" pc ↦□ E.c ∗
     structFieldRef v3compactor.Periodic go!"ctx" pc ↦□ GoInterface.ok ctx ∗
     context.isContext ctx cd ∗
-    traceutil.ctxTraceIs ctx none ∗ trace.spanCtxOk ctx ∗ context.libCtxOk ctx ∗
+    traceutil.ctxTraceIs ctx none ∗ trace.spanCtxOk ctx ∗ context.libCtxOk ctx ∗ context.reqIdIs ctx (W64 0) ∗
     structFieldRef v3compactor.Periodic go!"cancel" pc ↦□ cancel ∗
     context.cancelSpec cancel γctx iprop(True) ∗
     sync.isRWMutexGuard (structFieldRef v3compactor.Periodic go!"mu" pc) (perPausedInv pc))
@@ -296,7 +296,7 @@ def isRevision (rc : Loc) (E : CompactEnv GF) (ret : Int) : IProp GF :=
     structFieldRef v3compactor.Revision go!"c" rc ↦□ E.c ∗
     structFieldRef v3compactor.Revision go!"ctx" rc ↦□ GoInterface.ok ctx ∗
     context.isContext ctx cd ∗
-    traceutil.ctxTraceIs ctx none ∗ trace.spanCtxOk ctx ∗ context.libCtxOk ctx ∗
+    traceutil.ctxTraceIs ctx none ∗ trace.spanCtxOk ctx ∗ context.libCtxOk ctx ∗ context.reqIdIs ctx (W64 0) ∗
     structFieldRef v3compactor.Revision go!"cancel" rc ↦□ cancel ∗
     context.cancelSpec cancel γctx iprop(True) ∗
     sync.isMutex (structFieldRef v3compactor.Revision go!"mu" rc) (revPausedInv rc))

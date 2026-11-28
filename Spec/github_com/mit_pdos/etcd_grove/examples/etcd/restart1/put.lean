@@ -37,7 +37,7 @@ abbrev put.spec : Prop :=
     [ReceiptBoundLe GF (2 ^ 48)],
   i < r1NPuts → E.authOn = false → srvLevels (GF := GF) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.restart1 ∗
-      isServerReq s E ρ ∗ srvRevokeBuilt s E ∗ threadTok ∗
+      isServerReq s E ρ ∗ srvLoggerOk s ∗ srvRevokeBuilt s E ∗ threadTok ∗
       r1Inv ρ.kv γc ∗ monoNatAuthOwn γc (1 : Qp).half i }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.restart1.put))
       (Val #s)) (Val #(W64 (i : Int))))
