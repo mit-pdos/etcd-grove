@@ -15,6 +15,8 @@ the race with `AuthEnable` is in its callers' `srvStep` (here: the revision is r
 **Margin.** None (mirrors the code). `chk` runs on the context's `AuthInfo` (`p`'s or `tls`'s user)
 or on an empty one (`&auth.AuthInfo{}`, made read-only: nothing writes it).
 
+Changes: etcd-io/etcd#21595 (2026-11-28): `get` returns an error, which `doSerialize` returns (`Rg e`).
+
 Changes: verify-round (A7-provability F5): takes the context's otel span (`reqCtxSpan`) for `AuthInfoFromCtx`, which no longer asks for a trace-free context (the caller's `EnsureTrace` installed `ctxTrace`'s trace).
 -/
 module
@@ -41,23 +43,24 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **Check, then read**: `AuthInfoFromCtx`'s error; or `chk`'s (with `chk`'s post); or `get` run
-(with its post), then `nil` or `ErrAuthOldRevision` (a refusal) if the token's auth revision changed.
+(with its post at the error it returned), then `get`'s error, or `ErrAuthOldRevision` (a refusal) if
+`get` returned `nil` and the token's auth revision changed (etcd-io/etcd#21595: `get` returns an error).
 `Chk`, `Get`: the closures' contracts, given by the caller. -/
 def EtcdServer.doSerialize.spec : Prop :=
   ∀ (s : Loc) (γ : Cluster) (ctx : GoInterface) (p tls : Principal) (chk get : GoFunc)
-    (Pc : IProp GF) (Rc : GoInterface → IProp GF) (Pg Rg : IProp GF),
+    (Pc : IProp GF) (Rc : GoInterface → IProp GF) (Pg : IProp GF) (Rg : GoInterface → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ isServer s γ ∗ Context.ctxOk ctx ∗ reqCtxSpan ctx ∗ ctxTrace ctx ∗ reqPrin ctx p tls ∗ threadTok ∗ Pc ∗
       (∀ (ai : Loc), {{ Pc ∗ threadTok ∗ ctxTrace ctx ∗ ∃ (u : GoString) (rev : w64),
           ai.[go_etcd_io.etcd.server.v3.auth.AuthInfo, go!"Username"] ↦□ u ∗
           ai.[go_etcd_io.etcd.server.v3.auth.AuthInfo, go!"Revision"] ↦□ rev ∗
           ⌜p = some u ∨ tls = some u ∨ (u = [] ∧ rev = W64 0)⌝ }} (App (Val #chk) (Val #ai))
         {{ (e : GoInterface), RET #e; threadTok ∗ ctxTrace ctx ∗ Rc e }}) ∗
-      ({{ Pg ∗ threadTok ∗ ctxTrace ctx }} (App (Val #get) (Val #())) {{ RET #(); threadTok ∗ ctxTrace ctx ∗ Rg }}) ∗
+      ({{ Pg ∗ threadTok ∗ ctxTrace ctx }} (App (Val #get) (Val #())) {{ (e : GoInterface), RET #e; threadTok ∗ ctxTrace ctx ∗ Rg e }}) ∗
       (Rc GoInterface.nil -∗ Pg) }}
     (App (App (App (Val (s @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.EtcdServer.ty @!! go!"doSerialize")) (Val #ctx)) (Val #chk)) (Val #get))
   {{ (err : GoInterface), RET #err; threadTok ∗ ctxTrace ctx ∗
       ((srvErr err .invalidAuthToken ∗ srvErrShape err ∗ Pc) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ Rc err) ∨
-       (Rg ∗ (⌜err = GoInterface.nil⌝ ∨ srvErr err .authOldRevision ∗ srvErrShape err))) }}
+       Rg err ∨ (Rg GoInterface.nil ∗ srvErr err .authOldRevision ∗ srvErrShape err))) }}
 
 end spec
 end EtcdServer

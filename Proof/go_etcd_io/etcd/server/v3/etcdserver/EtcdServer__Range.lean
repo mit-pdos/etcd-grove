@@ -294,12 +294,12 @@ local macro "range_tail" : tactic => `(tactic| (
   wp_apply (hDS s E ρ γr ctx2 _ _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
       mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s)
-    iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log) (crev : Int), resp_ptr ↦ respv ∗
+    (fun errv => iprop(∃ (respv : Loc) (log : mvcc.Log) (crev : Int), resp_ptr ↦ respv ∗
       err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
       srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗ E.Cp crev ∗
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log ∧ -1 ≤ crev⌝ ∗
       txn.rangeResult respv errv log (W64 ((log.length : Int) - 1)) crev o true ∗
-      txn.rangeHdr respv errv ∗ (∃ te, traceutil.ownTrace trc te))
+      txn.rangeHdr respv errv ∗ (∃ te, traceutil.ownTrace trc te)))
     (fun info => apply.rangeClass E.authMode info o) trc false)
       $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
   · iframe #
@@ -372,18 +372,18 @@ local macro "range_tail" : tactic => `(tactic| (
       ihave Hsr : iprop(mvcc.api.mvccReaders E.γ 1) $$ [Hmr]
       · iexact Hmr
       iapply HΦ'
-      iexists respv, errv, σ.log, σ.crev
+      iexists respv, σ.log, σ.crev
       iframe Hres' Hcert Hrok Hrc Hcp
       iframe
       ipureintro
       refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf, (txn.reach_crev σ Hσ.1).1⟩
       intro h; rw [h] at Hst2; simp at Hst2
     iframe
-  icases Hds with ⟨Hard, (⟨%Hs0, ⟨%infoc, #Hcls⟩, %respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩ |
+  icases Hds with ⟨Hard, (⟨⟨%infoc, #Hcls⟩, %respv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩ |
     ⟨%Hs0, #HsE, Hg⟩)⟩
-  · subst Hs0
+  · -- (etcd#21595) `doSerialize` returned `get`'s error (`txn.Range`'s), or `nil`
     ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
-    rcases errv with ei | _
+    rcases serr with ei | _
     · wp_auto_lc 6
       ihave HQf : iprop(|={⊤}=> (if o.base.serializable then iprop(True) else
           ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L)) $$
@@ -413,7 +413,7 @@ local macro "range_tail" : tactic => `(tactic| (
       iright
       ihave #HeW := rangeWhyOut_off s E.authMode n tok o (GoInterface.ok ei) hon
       iframe HeE HeO HeW
-      ipureintro; exact ⟨Hrn0, by intro h; cases h⟩
+      ipureintro; exact ⟨rfl, by intro h; cases h⟩
     · wp_auto_lc 6
       ihave HQf : iprop(|={⊤}=> (if o.base.serializable then iprop(True) else
           ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L)) $$
@@ -469,7 +469,7 @@ local macro "range_tail" : tactic => `(tactic| (
     | nil => exact absurd rfl Hs0
     | ok sei =>
       icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
-        ⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩)
+        ⟨%respv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩)
       · wp_auto
         ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
         · iexists false; iexact Hown0
@@ -512,12 +512,12 @@ local macro "range_tailOn" : tactic => `(tactic| (
   wp_apply (hDS ctx2 _ tok _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
       mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s)
-    iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log) (crev : Int), resp_ptr ↦ respv ∗
+    (fun errv => iprop(∃ (respv : Loc) (log : mvcc.Log) (crev : Int), resp_ptr ↦ respv ∗
       err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
       srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗ E.Cp crev ∗
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log ∧ -1 ≤ crev⌝ ∗
       txn.rangeResult respv errv log (W64 ((log.length : Int) - 1)) crev o true ∗
-      txn.rangeHdr respv errv ∗ (∃ te, traceutil.ownTrace trc te))
+      txn.rangeHdr respv errv ∗ (∃ te, traceutil.ownTrace trc te)))
     (fun info => apply.rangeClassFrom E.authMode nA info o)
     (fun info err => auth.permRefusalM E.authMode nA info o.key e .read err) trc false n)
       $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
@@ -595,18 +595,18 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ihave Hsr : iprop(mvcc.api.mvccReaders E.γ 1) $$ [Hmr]
       · iexact Hmr
       iapply HΦ'
-      iexists respv, errv, σ.log, σ.crev
+      iexists respv, σ.log, σ.crev
       iframe Hres' Hcert Hrok Hrc Hcp
       iframe
       ipureintro
       refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf, (txn.reach_crev σ Hσ.1).1⟩
       intro h; rw [h] at Hst2; simp at Hst2
     iframe
-  icases Hds with ⟨Hard, (⟨%Hs0, ⟨%infoc, #Hcls, #Hib⟩, %respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩ |
+  icases Hds with ⟨Hard, (⟨⟨%infoc, #Hcls, #Hib⟩, %respv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩ |
     ⟨%Hs0, #HsE, HsW, Hg⟩)⟩
-  · subst Hs0
+  · -- (etcd#21595) `doSerialize` returned `get`'s error (`txn.Range`'s), or `nil`
     ihave #Hshow := rangeResult_show _ _ _ _ _ _ _ $$ Hres
-    rcases errv with ei | _
+    rcases serr with ei | _
     · wp_auto_lc 6
       ihave HQf : iprop(|={⊤}=> (if o.base.serializable then iprop(True) else
           ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelOn γr.kv srvAuthSt0 L = log⌝ ∗ □ Q L)) $$
@@ -636,7 +636,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       iright
       ihave #HeW := rangeWhyOut_of_result s E.authMode n tok o respv ei log _ crev $$ Hres
       iframe HeE HeO HeW
-      ipureintro; exact ⟨Hrn0, by intro h; cases h⟩
+      ipureintro; exact ⟨rfl, by intro h; cases h⟩
     · wp_auto_lc 6
       ihave HQf : iprop(|={⊤}=> (if o.base.serializable then iprop(True) else
           ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM true γr.kv L = log⌝ ∗ □ Q L)) $$
@@ -696,7 +696,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
       · unfold rangeWhyOut; ileft; iexact HsW1
       icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
-        ⟨%respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩)
+        ⟨%respv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩)
       · wp_auto
         ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
         · iexists false; iexact Hown0

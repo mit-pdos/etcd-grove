@@ -397,10 +397,11 @@ failure: an error the gRPC layer can take, and `get` ran or not (`G ∨ Q`). 202
 the auth store's reader resource `E.RD`, which `AuthInfoFromCtx` and `chk` take and give back.
 2026-10-23 (auth plan A1): `C info`, what a passed `chk` establishes of the auth info it saw (the
 permission class of the request's keys, `apply.rangeClass`, `apply.txnClass`); success gives it
-of some auth info (the context's, or the empty one). -/
+of some auth info (the context's, or the empty one). (etcd#21595, 2026-11-28) `get` returns an
+error, which `doSerialize` returns (`Q err`), as the spec's. -/
 abbrev EtcdServer.doSerialize.specOff : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ctx : GoInterfaceOk)
-    (cd : context.ContextDesc (IProp GF)) (chk get : GoFunc) (G Q : IProp GF)
+    (cd : context.ContextDesc (IProp GF)) (chk get : GoFunc) (G : IProp GF) (Q : GoInterface → IProp GF)
     (C : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF) [∀ info, Persistent (C info)]
     (t : Loc) (e : Bool),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -410,13 +411,13 @@ abbrev EtcdServer.doSerialize.specOff : Prop :=
         {{ a ↦{dq} info ∗ E.RD }} (App (Val #chk) (Val #a))
         {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ E.RD ∗ authApplyErrIs err ∗
             (∀ _ : err = GoInterface.nil, C info) }}) ∗
-      {{ G ∗ traceutil.ownTrace t e }} (App (Val #get) (Val #())) {{ RET #(); Q }} ∗ G ∗
+      {{ G ∗ traceutil.ownTrace t e }} (App (Val #get) (Val #())) {{ (gerr : GoInterface), RET #gerr; Q gerr }} ∗ G ∗
       traceutil.ownTrace t e ∗ E.RD }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"doSerialize"))
       (Val #(GoInterface.ok ctx))) (Val #chk)) (Val #get))
   {{ (err : GoInterface), RET #err; E.RD ∗
-      ((⌜err = GoInterface.nil⌝ ∗ (∃ info, C info) ∗ Q) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ authApplyErrIs err ∗
-        ((G ∗ traceutil.ownTrace t e) ∨ Q))) }}
+      (((∃ info, C info) ∗ Q err) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ authApplyErrIs err ∗
+        ((G ∗ traceutil.ownTrace t e) ∨ Q GoInterface.nil))) }}
 
 
 end specs
@@ -558,10 +559,9 @@ theorem EtcdServer.doSerialize.spec_off
   iintro %err ⟨Hrd, Hres⟩
   iapply HΦ
   iframe Hrd
-  icases Hres with (⟨%He, ⟨%info, HC, -⟩, HQ⟩ | ⟨%Hne, HE, -, Hr⟩)
-  · ileft; iframe HQ; isplitr
-    · ipureintro; exact He
-    · iexists info; iexact HC
+  icases Hres with (⟨⟨%info, HC, -⟩, HQ⟩ | ⟨%Hne, HE, -, Hr⟩)
+  · ileft; iframe HQ
+    iexists info; iexact HC
   · iright; iframe HE Hr; ipureintro; exact Hne
 
 end corollaries

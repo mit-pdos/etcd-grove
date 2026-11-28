@@ -210,51 +210,58 @@ theorem EtcdServer.doSerialize.wp_proof
       · iframe HG Htrc
         iexists info; iframe HCi Hib
       inext
-      iintro HQ
+      iintro %gerr HQ
       wp_auto
-      iStructNamed Hai
-      icombine Has Has2 gives %Heq
-      iunfold apply.isAuthStore at Hauth
-      icases Hauth with ⟨%ai0, %Hst, -, -, -, -, -, -, #HRev, -⟩
-      icases Hinit with ⟨-, ⟨-, -, -, -, ⟨-, -, -, -, -, -, -, #HOld, -⟩⟩, -⟩
-      ihave ⟨%eOld, #HeOld, #HaOld⟩ := errVarLeaf_get _ $$ HOld
-      ihave #HaOldA : authApplyErrIs (GoInterface.ok eOld) $$ []
-      · iapply apply.errVarLeaf_authApplyErrIs _
-          (by simp [go_etcd_io.etcd.server.v3.auth.authErrMsgs]) _ $$ HOld
-        iexists eOld; iframe HeOld; ipureintro; rfl
-      ihave #HaOldE : auth.authErrOf (GF := GF) .authOldRevision (GoInterface.ok eOld) $$ []
-      · iunfold auth.authErrOf; iexists eOld; simp only [auth.AuthErr.var]; iframe HeOld
-      rw [Heq, Hst]
-      ihave #HRevLb := srvAuthLb_revision s E ai0 n $$ [$HaLb $Hpub $HRev]
-      · rw [← Hst, ← Heq]; iexact Has
-      wp_auto
-      wp_if_destruct
-      · iapply HΦ
+      cases gerr with
+      | ok gei =>
+        -- (etcd#21595) `get`'s error, returned
+        wp_auto
+        iapply HΦ
         iframe Hard
         ileft
         iframe HQ
-        isplitr
-        · ipureintro; rfl
         iexists _; iframe HCi Hib
-      · wp_apply HRevLb as %x #Hx
+      | nil =>
+        wp_auto
+        iStructNamed Hai
+        icombine Has Has2 gives %Heq
+        iunfold apply.isAuthStore at Hauth
+        icases Hauth with ⟨%ai0, %Hst, -, -, -, -, -, -, #HRev, -⟩
+        icases Hinit with ⟨-, ⟨-, -, -, -, ⟨-, -, -, -, -, -, -, #HOld, -⟩⟩, -⟩
+        ihave ⟨%eOld, #HeOld, #HaOld⟩ := errVarLeaf_get _ $$ HOld
+        ihave #HaOldA : authApplyErrIs (GoInterface.ok eOld) $$ []
+        · iapply apply.errVarLeaf_authApplyErrIs _
+            (by simp [go_etcd_io.etcd.server.v3.auth.authErrMsgs]) _ $$ HOld
+          iexists eOld; iframe HeOld; ipureintro; rfl
+        ihave #HaOldE : auth.authErrOf (GF := GF) .authOldRevision (GoInterface.ok eOld) $$ []
+        · iunfold auth.authErrOf; iexists eOld; simp only [auth.AuthErr.var]; iframe HeOld
+        rw [Heq, Hst]
+        ihave #HRevLb := srvAuthLb_revision s E ai0 n $$ [$HaLb $Hpub $HRev]
+        · rw [← Hst, ← Heq]; iexact Has
+        wp_auto
         wp_if_destruct
         · iapply HΦ
           iframe Hard
           ileft
           iframe HQ
-          isplitr
-          · ipureintro; rfl
           iexists _; iframe HCi Hib
-        · iapply HΦ
-          iframe Hard
-          iright
-          isplitr
-          · ipureintro; intro h; cases h
-          iframe HaOldA
-          isplitr
-          · iapply (serialWhy_of_oldRev s E.authMode n _ _ R info x ‹_› ‹_›)
-            iframe Hio Hx HaOldE
-          iright; iexact HQ
+        · wp_apply HRevLb as %x #Hx
+          wp_if_destruct
+          · iapply HΦ
+            iframe Hard
+            ileft
+            iframe HQ
+            iexists _; iframe HCi Hib
+          · iapply HΦ
+            iframe Hard
+            iright
+            isplitr
+            · ipureintro; intro h; cases h
+            iframe HaOldA
+            isplitr
+            · iapply (serialWhy_of_oldRev s E.authMode n _ _ R info x ‹_› ‹_›)
+              iframe Hio Hx HaOldE
+            iright; iexact HQ
 
 end proof
 

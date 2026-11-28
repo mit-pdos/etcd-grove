@@ -188,7 +188,7 @@ local macro "txn_tail" : tactic => `(tactic| (
   wp_apply (hDS s E ρ γr ctx2 _ _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
       mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s)
-    iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log), resp_ptr ↦ respv ∗
+    (fun errv => iprop(∃ (respv : Loc) (log : mvcc.Log), resp_ptr ↦ respv ∗
       err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
       srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log⌝ ∗
@@ -200,7 +200,7 @@ local macro "txn_tail" : tactic => `(tactic| (
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv)) ∨
        (mvcc.ctxErrorf errv ∗ txn.roTxnRespRd respv ∗
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv))) ∗
-      (∃ te, traceutil.ownTrace trc te)) (fun info => apply.txnClass E.authMode info t) trc false)
+      (∃ te, traceutil.ownTrace trc te))) (fun info => apply.txnClass E.authMode info t) trc false)
       $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
   · iframe #
     isplitr
@@ -263,7 +263,7 @@ local macro "txn_tail" : tactic => `(tactic| (
       ihave Hsr : iprop(mvcc.api.mvccReaders E.γ 1) $$ [Hmr]
       · iexact Hmr
       iapply HΦ'
-      iexists respv, errv, σ.log
+      iexists respv, σ.log
       iframe Hresp Herr Hsr Hlr Hcert Hcok Hrc
       isplitr
       · ipureintro
@@ -304,11 +304,10 @@ local macro "txn_tail" : tactic => `(tactic| (
       □ (⌜respv = null⌝ ∨ txn.txnRespShow respv ∗
         txn.sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #respv) P) ∗
       (P -∗ srvLgReader s -∗ Φ (PairV #rr #re)))) at (exceptionDo _) with [-defer trace]
-  · icases Hds with ⟨Hard, (⟨%Hs0, #Hcls, %respv, %errv, %log, resp, err, Hsr, Hlr, #Hcert, #Hcok, #Hrc, %Hlog, Hres, Hown⟩ |
+  · icases Hds with ⟨Hard, (⟨#Hcls, %respv, %log, resp, err, Hsr, Hlr, #Hcert, #Hcok, #Hrc, %Hlog, Hres, Hown⟩ |
       ⟨%Hs0, #HsE, Hg⟩)⟩
-    · subst Hs0
-      wp_auto_lc 6
-      rcases errv with ei | _
+    · -- (etcd#21595) `doSerialize` returned `get`'s error (`txn.Txn`'s), or `nil`
+      rcases serr with ei | _ <;> wp_auto_lc 6
       · icases Hres with (⟨%Hnull, #Hce⟩ | ⟨%Hn, -⟩ | ⟨#He, #Hrd, Hh⟩)
         · ihave #HeE : applyErrIs (GoInterface.ok ei) $$ []
           · iapply checkErrIs_applyErrIs $$ Hvars Hce
@@ -391,32 +390,21 @@ local macro "txn_tail" : tactic => `(tactic| (
         · iapply authApplyErrIs_apply _ $$ HsE
         ihave #HeW := txnWhyOut_off s E.authMode n tok t (GoInterface.ok sei) hon
         icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
-          ⟨%respv, %errv, %log, resp, err, Hsr, Hlr, -, -, -, -, Hres, Hown⟩)
+          ⟨%respv, %log, resp, err, Hsr, Hlr, -, -, -, -, Hres, Hown⟩)
         · wp_auto
           ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
           · iexists false; iexact Hown0
           txn_ret_null
           txn_close_err
         · wp_auto
-          rcases errv with ei | _
-          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨-, #Hrd, Hh⟩)
-            · replace Hnull := Hnull.1
-              txn_ret_null
-              txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
-              txn_ret_rd
-              txn_close_err
-            · txn_ret_rd
-              txn_close_err
-          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨-, #Hrd, Hh⟩)
-            · replace Hnull := Hnull.1
-              txn_ret_null
-              txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
-              txn_ret_rd
-              txn_close_err
-            · txn_ret_rd
-              txn_close_err
+          -- (etcd#21595) `get` returned `nil` (`Q nil`): not `txn.Txn`'s error case
+          icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨-, #Hrd, Hh⟩)
+          · exact Hnull.elim
+          · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+            txn_ret_rd
+            txn_close_err
+          · txn_ret_rd
+            txn_close_err
   iintro Hj
   imod Hj with ⟨%rr, %re, %respv, %errv, %P, %Hv, «$res0», «$res1», resp, err, Hlr, Hown, HP, #Hw, Hfin⟩
   subst Hv
@@ -442,7 +430,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
   wp_apply (hDS ctx2 _ tok _ _
     iprop(resp_ptr ↦ (null : Loc) ∗ err_ptr ↦ GoInterface.nil ∗
       mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s)
-    iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log), resp_ptr ↦ respv ∗
+    (fun errv => iprop(∃ (respv : Loc) (log : mvcc.Log), resp_ptr ↦ respv ∗
       err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
       srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
       ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log⌝ ∗
@@ -454,7 +442,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv)) ∨
        (mvcc.ctxErrorf errv ∗ txn.roTxnRespRd respv ∗
          txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" respv))) ∗
-      (∃ te, traceutil.ownTrace trc te)) (fun info => txnClassFrom (.on γa) nA info t)
+      (∃ te, traceutil.ownTrace trc te))) (fun info => txnClassFrom (.on γa) nA info t)
       (fun info err => iprop(∃ x : apply.Perm3, ⌜apply.txnMay tw x⌝ ∗
         auth.permRefusalM (.on γa) nA info x.1 x.2.1 .read err)) trc false n)
       $$ [resp err Hsr Hlr Hown0 Hard] as %serr Hds
@@ -525,7 +513,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       ihave Hsr : iprop(mvcc.api.mvccReaders E.γ 1) $$ [Hmr]
       · iexact Hmr
       iapply HΦ'
-      iexists respv, errv, σ.log
+      iexists respv, σ.log
       iframe Hresp Herr Hsr Hlr Hcert Hcok Hrc
       isplitr
       · ipureintro
@@ -566,11 +554,10 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
       □ (⌜respv = null⌝ ∨ txn.txnRespShow respv ∗
         txn.sizeOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnResponse.ty) #respv) P) ∗
       (P -∗ srvLgReader s -∗ Φ (PairV #rr #re)))) at (exceptionDo _) with [-defer trace]
-  · icases Hds with ⟨Hard, (⟨%Hs0, #Hcls, %respv, %errv, %log, resp, err, Hsr, Hlr, #Hcert, #Hcok, #Hrc, %Hlog, Hres, Hown⟩ |
+  · icases Hds with ⟨Hard, (⟨#Hcls, %respv, %log, resp, err, Hsr, Hlr, #Hcert, #Hcok, #Hrc, %Hlog, Hres, Hown⟩ |
       ⟨%Hs0, #HsE, HsW, Hg⟩)⟩
-    · subst Hs0
-      wp_auto_lc 6
-      rcases errv with ei | _
+    · -- (etcd#21595) `doSerialize` returned `get`'s error (`txn.Txn`'s), or `nil`
+      rcases serr with ei | _ <;> wp_auto_lc 6
       · icases Hres with (⟨%Hnull, #Hce⟩ | ⟨%Hn, -⟩ | ⟨#He, #Hrd, Hh⟩)
         · ihave #HeE : applyErrIs (GoInterface.ok ei) $$ []
           · iapply checkErrIs_applyErrIs $$ Hvars Hce
@@ -653,32 +640,21 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         ihave #HeW : txnWhyOut (GF := GF) s E.authMode n tok t (GoInterface.ok sei) $$ []
         · unfold txnWhyOut; ileft; iexact HsW1
         icases Hg with (⟨⟨resp, err, Hsr, Hlr⟩, Hown0⟩ |
-          ⟨%respv, %errv, %log, resp, err, Hsr, Hlr, -, -, -, -, Hres, Hown⟩)
+          ⟨%respv, %log, resp, err, Hsr, Hlr, -, -, -, -, Hres, Hown⟩)
         · wp_auto
           ihave Hown : iprop(∃ te, traceutil.ownTrace trc te) $$ [Hown0]
           · iexists false; iexact Hown0
           txn_ret_null
           txn_close_err
         · wp_auto
-          rcases errv with ei | _
-          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨-, #Hrd, Hh⟩)
-            · replace Hnull := Hnull.1
-              txn_ret_null
-              txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
-              txn_ret_rd
-              txn_close_err
-            · txn_ret_rd
-              txn_close_err
-          · icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨-, #Hrd, Hh⟩)
-            · replace Hnull := Hnull.1
-              txn_ret_null
-              txn_close_err
-            · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
-              txn_ret_rd
-              txn_close_err
-            · txn_ret_rd
-              txn_close_err
+          -- (etcd#21595) `get` returned `nil` (`Q nil`): not `txn.Txn`'s error case
+          icases Hres with (⟨%Hnull, -⟩ | ⟨-, #Hr, Hh⟩ | ⟨-, #Hrd, Hh⟩)
+          · exact Hnull.elim
+          · ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
+            txn_ret_rd
+            txn_close_err
+          · txn_ret_rd
+            txn_close_err
   iintro Hj
   imod Hj with ⟨%rr, %re, %respv, %errv, %P, %Hv, «$res0», «$res1», resp, err, Hlr, Hown, HP, #Hw, Hfin⟩
   subst Hv

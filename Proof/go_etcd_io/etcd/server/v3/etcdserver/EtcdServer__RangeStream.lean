@@ -69,7 +69,6 @@ local macro "rs_get" : tactic => `(tactic| (
     iapply HΨ $$ Hch HC
   (try wp_auto)
   iapply HΦ'
-  iexists errv
   iframe err Hmr Hlr Hback
   iexact Hres))
 
@@ -90,31 +89,34 @@ local macro "rs_why" : tactic => `(tactic| (
 set_option hygiene false in
 /-- From `doSerialize`'s result on: its error, or `rangeStream`'s. -/
 local macro "rs_out" : tactic => `(tactic| (
-  icases Hds with ⟨Hard, (⟨%Hs0, -, %errv, err, Hmr, Hlr, Hback, Hres⟩ |
+  icases Hds with ⟨Hard, (⟨-, err, Hmr, Hlr, Hback, Hres⟩ |
     ⟨%Hs0, #HsE, HsW0, Hg⟩)⟩
-  · subst Hs0
-    wp_auto
-    wp_apply HEnd
-    (try wp_auto)
-    iapply HΦ
-    isplitl [Hmr Hlr Hrr Hard]
-    · iunfold srvRdCall; iframe Hmr Hlr Hcal Hrr Hard
-    iframe Hback
-    icases Hres with (%He | ⟨%He, #HeE, #HeR⟩ | HΞ)
-    · ileft; ipureintro; exact He
-    · iright; ileft
-      iframe HeE
-      isplitr
-      · ipureintro; exact He
-      iapply rangeWhyOut_of_rangeReadErr $$ HeR
-    · iright; iright; iexact HΞ
+  · -- (etcd#21595) `doSerialize` returned `get`'s error (`rangeStream`'s), which `RangeStream`
+    -- returns either way
+    rcases serr with ei | _
+    all_goals
+      wp_auto
+      wp_apply HEnd
+      (try wp_auto)
+      iapply HΦ
+      isplitl [Hmr Hlr Hrr Hard]
+      · iunfold srvRdCall; iframe Hmr Hlr Hcal Hrr Hard
+      iframe Hback
+      icases Hres with (%He | ⟨%He, #HeE, #HeR⟩ | HΞ)
+      · ileft; ipureintro; exact He
+      · iright; ileft
+        iframe HeE
+        isplitr
+        · ipureintro; exact He
+        iapply rangeWhyOut_of_rangeReadErr $$ HeR
+      · iright; iright; iexact HΞ
   · cases serr with
     | nil => exact absurd rfl Hs0
     | ok sei =>
       rs_why
       ihave #HsE1 := authApplyErrIs_apply _ $$ HsE
       icases Hg with (⟨⟨err, Hmr, Hlr, HK, Hlim, Hrev⟩, -⟩ |
-        ⟨%errv, err, Hmr, Hlr, Hback, -⟩)
+        ⟨err, Hmr, Hlr, Hback, -⟩)
       · wp_auto
         wp_apply HEnd
         (try wp_auto)
@@ -367,10 +369,10 @@ theorem EtcdServer.RangeStream.wp_proof
         structFieldRef etcdserverpb.RangeRequest go!"Key" r ↦ ksl ∗
         structFieldRef etcdserverpb.RangeRequest go!"Limit" r ↦ limit ∗
         structFieldRef etcdserverpb.RangeRequest go!"Revision" r ↦ rev0)
-      iprop(∃ errv : GoInterface, err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
+      (fun errv => iprop(err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
         rangeRequestBack r ∗
         (⌜errv = GoInterface.nil⌝ ∨ (⌜errv ≠ GoInterface.nil⌝ ∗ applyErrIs errv ∗ rangeReadErr errv) ∨
-          ∃ resp : Loc, Ξ resp errv))
+          ∃ resp : Loc, Ξ resp errv)))
       (fun info => apply.rangeClass E.authMode info o) (fun _ _ => iprop(True)) trc false n)
         $$ [err Hmr Hlr HK Hlim Hrev Hown0 Hard] as %serr Hds
     · iframe #
@@ -447,10 +449,10 @@ theorem EtcdServer.RangeStream.wp_proof
         structFieldRef etcdserverpb.RangeRequest go!"Key" r ↦ ksl ∗
         structFieldRef etcdserverpb.RangeRequest go!"Limit" r ↦ limit ∗
         structFieldRef etcdserverpb.RangeRequest go!"Revision" r ↦ rev0)
-      iprop(∃ errv : GoInterface, err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
+      (fun errv => iprop(err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
         rangeRequestBack r ∗
         (⌜errv = GoInterface.nil⌝ ∨ (⌜errv ≠ GoInterface.nil⌝ ∗ applyErrIs errv ∗ rangeReadErr errv) ∨
-          ∃ resp : Loc, Ξ resp errv))
+          ∃ resp : Loc, Ξ resp errv)))
       (fun info => apply.rangeClassFrom E.authMode n info o)
       (fun info err => auth.permRefusalM E.authMode n info o.key e .read err) trc false n)
         $$ [err Hmr Hlr HK Hlim Hrev Hown0 Hard] as %serr Hds

@@ -27,7 +27,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`s.doSerialize(ctx, chk, get)`** at a context, with the permission check `chk` (a triple:
-on any auth info, an error the gRPC layer can take) and the read `get` (`{G} get() {Q}`): the
+on any auth info, an error the gRPC layer can take) and the read `get` (`{G} get() {Q gerr}`, its error `gerr`): the
 request's auth info (`AuthInfoFromCtx`, or an empty one), `chk` of it, `get()`, then the
 token's revision against the auth store's (`ErrAuthOldRevision`). Success: `get` ran (`Q`);
 failure: an error the gRPC layer can take, and `get` ran or not (`G ∨ Q`). (k8s etcd3 7c-2 part 2,
@@ -59,11 +59,17 @@ and `□ auth.authPubLbM E.authMode 0` added (`specOff` discharges both with aut
 the check passed**: `get` is given what the passed `chk` established, `C info` of the auth info it saw
 with `infoBoundM` (`C` persistent, a Lean premise: every caller's is), so that a `get` that sends
 (`RangeStream`'s pages) can show each send passed the check; and `chk` may read the caller's frame `G`
-(given back), so that it can read a request `get` later rewrites. -/
+(given back), so that it can read a request `get` later rewrites.
+
+(etcd-io/etcd#21595, 2026-11-28) **`get` returns an error**, which `doSerialize` returns: `get`'s
+post is `Q gerr` of the error `gerr` it returned. `doSerialize` returns `get`'s error after the
+check passed (`Q err`: `err` is `get`'s, `nil` when the revision re-check passed too), or its own
+refusal (the check's, the request side's, or the revision re-check's, after `get` returned `nil`:
+`Q nil`). -/
 abbrev EtcdServer.doSerialize.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
-    (tok : Option GoString) (chk get : GoFunc) (G Q : IProp GF)
+    (tok : Option GoString) (chk get : GoFunc) (G : IProp GF) (Q : GoInterface → IProp GF)
     (C : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF)
     [∀ info, Persistent (C info)]
     (R : go_etcd_io.etcd.server.v3.auth.AuthInfo → GoInterface → IProp GF) (t : Loc) (e : Bool) (n : Nat),
@@ -77,13 +83,13 @@ abbrev EtcdServer.doSerialize.spec : Prop :=
         {{ (err : GoInterface), RET #err; a ↦{dq} info ∗ E.RD ∗ G ∗ authApplyErrIs err ∗
             (∀ _ : err = GoInterface.nil, C info) ∗ (∀ _ : err ≠ GoInterface.nil, R info err) }}) ∗
       {{ G ∗ traceutil.ownTrace t e ∗ (∃ info, C info ∗ infoBoundM E.authOn s E tok info) }}
-        (App (Val #get) (Val #())) {{ RET #(); Q }} ∗ G ∗
+        (App (Val #get) (Val #())) {{ (gerr : GoInterface), RET #gerr; Q gerr }} ∗ G ∗
       traceutil.ownTrace t e ∗ E.RD }}
     (App (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"doSerialize"))
       (Val #(GoInterface.ok ctx))) (Val #chk)) (Val #get))
   {{ (err : GoInterface), RET #err; E.RD ∗
-      ((⌜err = GoInterface.nil⌝ ∗ (∃ info, C info ∗ infoBoundM E.authOn s E tok info) ∗ Q) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ authApplyErrIs err ∗
-        serialWhy s E.authMode n tok err R ∗ ((G ∗ traceutil.ownTrace t e) ∨ Q))) }}
+      (((∃ info, C info ∗ infoBoundM E.authOn s E tok info) ∗ Q err) ∨ (⌜err ≠ GoInterface.nil⌝ ∗ authApplyErrIs err ∗
+        serialWhy s E.authMode n tok err R ∗ ((G ∗ traceutil.ownTrace t e) ∨ Q GoInterface.nil))) }}
 
 end spec
 
