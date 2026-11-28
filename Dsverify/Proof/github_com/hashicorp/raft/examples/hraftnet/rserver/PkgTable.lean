@@ -1,5 +1,5 @@
 /-
-The package table of the program of `github_com.hashicorp.raft.examples.hraftnet.cmd.rserver1`
+The package table of the program of `github_com.hashicorp.raft.examples.hraftnet.rserver`
 (item 9, D19r, 2026-10-18): `getIsPkgInit`, each package of its import closure mapped to its
 `isPkgInit`, what `ownInitializing` hands out for an initialized package, and `getIsPkgInit_wf`,
 the program's `GetIsPkgInitProp`, proved package by package in import order (each package's proof
@@ -8,7 +8,7 @@ do not edit.
 -/
 module
 
-public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver1.Init
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.Init
 
 @[expose] public section
 
@@ -18,7 +18,7 @@ set_option maxRecDepth 100000
 noncomputable section
 
 namespace Perennial
-namespace github_com.hashicorp.raft.examples.hraftnet.cmd.rserver1
+namespace github_com.hashicorp.raft.examples.hraftnet.rserver
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std
 
@@ -27,7 +27,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
-variable [package_sem : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver1.Assumptions]
+variable [package_sem : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rserver.Assumptions]
 
 /-- Every package of the program's import closure, with its `isPkgInit`. -/
 def pkgInitTable : List (GoString × IProp GF) :=
@@ -42,7 +42,6 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.github_com.goose_lang.primitive, isPkgInit (PROP := IProp GF) pkg_id.github_com.goose_lang.primitive),
    (pkg_id.github_com.hashicorp.raft, isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft),
    (pkg_id.github_com.hashicorp.raft.examples.hraftnet, isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet),
-   (pkg_id.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver1, isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver1),
    (pkg_id.github_com.hashicorp.raft.examples.hraftnet.disk, isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.disk),
    (pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport, isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport),
    (pkg_id.github_com.hashicorp.raft.examples.hraftnet.rserver, isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rserver),
@@ -102,7 +101,7 @@ def pkgInitTable : List (GoString × IProp GF) :=
 def getIsPkgInit (s : GoString) : IProp GF :=
   ((pkgInitTable (GF := GF)).lookup s).getD iprop(True)
 
-theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver1 (getIsPkgInit (GF := GF)) := by
+theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet.rserver (getIsPkgInit (GF := GF)) := by
   have h0 : GetIsPkgInitProp pkg_id.errors (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
@@ -363,13 +362,9 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.exam
     refine And.intro ?_ ?_
     · rfl
     exact ⟨h23, h25, h7, h26, h32, h60, h12, h53, h63, h55, h56, h62, True.intro⟩
-  have h65 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver1 (getIsPkgInit (GF := GF)) := by
-    refine And.intro ?_ ?_
-    · rfl
-    exact ⟨h64, True.intro⟩
-  exact h65
+  exact h64
 
 end table
 
-end github_com.hashicorp.raft.examples.hraftnet.cmd.rserver1
+end github_com.hashicorp.raft.examples.hraftnet.rserver
 end Perennial
