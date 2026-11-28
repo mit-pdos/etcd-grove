@@ -1,0 +1,6 @@
+{"pr": 22243, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-22243", "fork_branch": "pr-22243-nocrash-goose-lean",
+ "start_utc": "2026-11-28T03:34:11Z", "end_utc": "2026-11-28T04:01:00Z", "vm_builds": 1, "vm_build_seconds": 1451,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "generated_lines_added": 2, "generated_lines_removed": 0,
+ "go_conflicts": 0, "functions_reproved": [], "spec_changes": [], "new_axioms": [],
+ "axioms_rereviewed": ["etcd_dist.PeerServe_dist.wp_proof: still true", "etcd_dist.NewPeerHandler_dist.wp_proof: still true", "Perennial.go_etcd_io.etcd.server.v3.etcdserver.initFuncsOk: unaffected"],
+ "theorem_axioms_unchanged": true}
