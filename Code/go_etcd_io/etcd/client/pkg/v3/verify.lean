@@ -48,6 +48,9 @@ noncomputable def getEnvVerify [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def IsVerificationEnabled [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/pkg/v3/verify.IsVerificationEnabled"
 
+noncomputable def restoreEnv [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/client/pkg/v3/verify.restoreEnv"
+
 noncomputable def EnableVerifications [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/pkg/v3/verify.EnableVerifications"
 
@@ -104,7 +107,7 @@ noncomputable def IsVerificationEnabled.impl [GooseExts] [GoGlobalContext] : val
 /-- Verify performs verification if the assertions are enabled.
     In the default setup running in tests and skipped in the production code.
 
-    go: verify.go:69:6 -/
+    go: verify.go:78:6 -/
 noncomputable def Verify.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "msg"
   (Lam "f"
@@ -135,7 +138,7 @@ noncomputable def Verify.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Val #()))))
 
-/-- go: verify.go:78:6 -/
+/-- go: verify.go:87:6 -/
 noncomputable def verifier.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "condition"
   (Lam "msg"
@@ -158,7 +161,7 @@ noncomputable def verifier.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Assert will panic with a given formatted message if the given condition is false.
 
-    go: verify.go:85:6 -/
+    go: verify.go:94:6 -/
 noncomputable def Assert.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "condition"
   (Lam "msg"
