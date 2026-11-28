@@ -30,8 +30,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptio
 theorem v3rpc.quotaKVServer.Txn.wp_proof
     (wp_check : v3rpc.quotaAlarmer.check.spec (GF := GF) (hG := hG)) :
     v3rpc.quotaKVServer.Txn.spec (GF := GF) (hG := hG) := by
-  intro Req Rep Spec q s kv S m Φ' Ψe ci cd r
-  wp_start_folded as ⟨#Hq, #Hh, HS, Hqr, #Hctx, #Hrc, #Hr, #Hquota, HSpec⟩
+  intro Req Rep Spec q s kv S T m Φ' Ψe ci cd r
+  wp_start_folded as ⟨#Hq, #Hh, HS, Hqr, #Hctx, #Hrc, HT, #Hr, #Hquota, HSpec⟩
   rw [method_unfold (t := go.GoType.PointerType v3rpc.quotaKVServer.ty) (m := go!"Txn")]
   wp_call
   iunfold v3rpc.quotaKVServerAt at Hq
@@ -46,13 +46,14 @@ theorem v3rpc.quotaKVServer.Txn.wp_proof
     iunfold v3rpc.quotaRd at Hqr
     icases Hqr with ⟨Hlg, Hbm⟩
     wp_auto
-    iunfold grpcHandlerOkMd at Hh
-    wp_apply Hh $$ %m %Φ' %Ψe %ci %cd %r [HS Hlg HSpec] as %resp %err' ⟨⟨HS, Hlg⟩, Hres, Hd, #Hse⟩
+    iunfold grpcHandlerOkMdT at Hh
+    wp_apply Hh $$ %m %Φ' %Ψe %ci %cd %r [HS Hlg HSpec HT] as %resp %err' ⟨⟨HS, Hlg⟩, Hres, %Hnull, Hd, #Hse⟩
     · iframe; iframe #
     iapply HΦ
     iunfold v3rpc.quotaRd
     iframe
     iframe Hse
+    try (ipureintro; exact Hnull)
 
 end proof
 

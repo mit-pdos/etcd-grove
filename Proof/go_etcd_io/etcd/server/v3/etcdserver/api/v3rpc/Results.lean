@@ -1316,7 +1316,7 @@ theorem etcd_userAddMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUserA
   iapply (v3rpc.etcdserverpb.wp__Auth_UserAdd_Handler pbAuthUserAddRequest pbAuthUserAddResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer
-    (fun _ _ => by unfold pbAuthUserAddResponse; infer_instance))
+    (fun l m => @intuitionistic_alias _ _ _ (by unfold pbAuthUserAddResponse; infer_instance) inferInstance))
     $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
@@ -1353,7 +1353,7 @@ theorem etcd_roleAddMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRoleA
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleAdd_Handler pbAuthRoleAddRequest pbAuthRoleAddResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer
-    (fun _ _ => by unfold pbAuthRoleAddResponse; infer_instance))
+    (fun l m => @intuitionistic_alias _ _ _ (by unfold pbAuthRoleAddResponse; infer_instance) inferInstance))
     $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
@@ -1390,7 +1390,7 @@ theorem etcd_userGrantRoleMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAut
   iapply (v3rpc.etcdserverpb.wp__Auth_UserGrantRole_Handler pbAuthUserGrantRoleRequest pbAuthUserGrantRoleResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer
-    (fun _ _ => by unfold pbAuthUserGrantRoleResponse; infer_instance))
+    (fun l m => @intuitionistic_alias _ _ _ (by unfold pbAuthUserGrantRoleResponse; infer_instance) inferInstance))
     $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
@@ -1427,7 +1427,7 @@ theorem etcd_roleGrantPermissionMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF)
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleGrantPermission_Handler pbAuthRoleGrantPermissionRequest pbAuthRoleGrantPermissionResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer
-    (fun _ _ => by unfold pbAuthRoleGrantPermissionResponse; infer_instance))
+    (fun l m => @intuitionistic_alias _ _ _ (by unfold pbAuthRoleGrantPermissionResponse; infer_instance) inferInstance))
     $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
@@ -1464,7 +1464,7 @@ theorem etcd_authEnableMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthEn
   iapply (v3rpc.etcdserverpb.wp__Auth_AuthEnable_Handler pbAuthEnableRequest pbAuthEnableResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
     S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer
-    (fun _ _ => by unfold pbAuthEnableResponse; infer_instance))
+    (fun l m => @intuitionistic_alias _ _ _ (by unfold pbAuthEnableResponse; infer_instance) inferInstance))
     $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
@@ -1521,6 +1521,9 @@ theorem v3rpc.logRespLaws_respQr (hSize : proto.SizeReply.spec (GF := GF) (hG :=
     · rw [Hl]
       iapply (hSize T l' hreg) $$ [] [HΦ]
       · iframe #
+        icases Hs with (%Hn | ⟨%m', #Hm⟩)
+        · ileft; ipureintro; exact Hn
+        · iright; iexists m'; iexact Hm
       · inext
         iintro %n -
         iapply HΦ

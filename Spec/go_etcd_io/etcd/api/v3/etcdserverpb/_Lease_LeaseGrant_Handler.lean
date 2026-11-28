@@ -43,7 +43,7 @@ abbrev etcdserverpb._Lease_LeaseGrant_Handler.spec : Prop :=
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
   Req.ty = etcdserverpb.LeaseGrantRequest.ty → Rep.ty = etcdserverpb.LeaseGrantResponse.ty →
   go.typeSetContains srv.ty etcdserverpb.LeaseServer.ty = true →
-  (∀ l m', Persistent (Rep.send l m')) →
+  (∀ l m', Rep.send l m' ⊢ □ Rep.send l m') →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       (□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.LeaseGrantRequest) -∗ Req.blank l) ∗
       grpcHandlerOwnOkMdT #(methods srv.ty go!"LeaseGrant" srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec T ∗

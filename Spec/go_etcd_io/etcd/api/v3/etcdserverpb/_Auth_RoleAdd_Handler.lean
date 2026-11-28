@@ -41,7 +41,7 @@ abbrev etcdserverpb._Auth_RoleAdd_Handler.spec : Prop :=
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
   Req.ty = etcdserverpb.AuthRoleAddRequest.ty → Rep.ty = etcdserverpb.AuthRoleAddResponse.ty →
   go.typeSetContains srv.ty etcdserverpb.AuthServer.ty = true →
-  (∀ l m', Persistent (Rep.send l m')) →
+  (∀ l m', Rep.send l m' ⊢ □ Rep.send l m') →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       (□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthRoleAddRequest) -∗ Req.blank l) ∗
       grpcHandlerOwnOkMdT #(methods srv.ty go!"RoleAdd" srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec T ∗

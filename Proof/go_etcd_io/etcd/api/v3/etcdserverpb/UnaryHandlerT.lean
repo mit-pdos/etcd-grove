@@ -118,15 +118,66 @@ theorem grpcHandlerOwnOkT_md [EtcdGrove.ErrorStringLeaf] {Req Rep : ProtoMsg GF}
   · iapply (handlerErrOut_allSrv _ err) $$ Hall Hse
   · iexact Hse
 
+/-- A method's resource exchanged for one that splits into it and a frame (`grpcHandlerOkMd_slot`). -/
+theorem grpcHandlerOkMdT_slot {Req Rep : ProtoMsg GF} (h : val) (S S' F : IProp GF)
+    (Spec : GrpcSpecMd Req Rep) (T : GoInterfaceOk → IProp GF) (h1 : S' ⊢ S ∗ F) (h2 : S ∗ F ⊢ S') :
+    grpcHandlerOkMdT h S Spec T ⊢ grpcHandlerOkMdT h S' Spec T := by
+  iintro #Hh
+  unfold grpcHandlerOkMdT
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS', #Hctx, #Hrc, HT, #Hr, HSpec⟩ HΨ
+  ihave ⟨HS, HF⟩ := h1 $$ HS'
+  iapply Hh $$ %m %Φ %Ψe %ci %cd %r [HS HSpec HT]
+  · iframe; iframe #
+  inext
+  iintro %resp %err ⟨HS, Hres⟩
+  iapply HΨ
+  iframe Hres
+  iapply h2
+  iframe
+
+/-- `grpcHandlerOkMdT_slot`, for an owning method. -/
+theorem grpcHandlerOwnOkMdT_slot {Req Rep : ProtoMsg GF} (h : val) (S S' F : IProp GF)
+    (Spec : GrpcSpecMd Req Rep) (T : GoInterfaceOk → IProp GF) (h1 : S' ⊢ S ∗ F) (h2 : S ∗ F ⊢ S') :
+    grpcHandlerOwnOkMdT h S Spec T ⊢ grpcHandlerOwnOkMdT h S' Spec T := by
+  iintro #Hh
+  unfold grpcHandlerOwnOkMdT
+  iintro %m %Φ %Ψe %ci %cd %r !> %Ψ ⟨HS', #Hctx, #Hrc, HT, #Hr, Ho, HSpec⟩ HΨ
+  ihave ⟨HS, HF⟩ := h1 $$ HS'
+  iapply Hh $$ %m %Φ %Ψe %ci %cd %r [HS HSpec HT Ho]
+  · iframe; iframe #
+  inext
+  iintro %resp %err ⟨HS, Hres⟩
+  iapply HΨ
+  iframe Hres
+  iapply h2
+  iframe
+
+/-- `grpcHandlerOkMdT_slot`, for an owning method at a plain spec. -/
+theorem grpcHandlerOwnOkT_slot {Req Rep : ProtoMsg GF} (h : val) (S S' F : IProp GF)
+    (Spec : GrpcSpec Req Rep) (T : GoInterfaceOk → IProp GF) (h1 : S' ⊢ S ∗ F) (h2 : S ∗ F ⊢ S') :
+    grpcHandlerOwnOkT h S Spec T ⊢ grpcHandlerOwnOkT h S' Spec T := by
+  iintro #Hh
+  unfold grpcHandlerOwnOkT
+  iintro %m %Φ %ci %cd %r !> %Ψ ⟨HS', #Hctx, #Hrc, HT, #Hr, Ho, HSpec⟩ HΨ
+  ihave ⟨HS, HF⟩ := h1 $$ HS'
+  iapply Hh $$ %m %Φ %ci %cd %r [HS HSpec HT Ho]
+  · iframe; iframe #
+  inext
+  iintro %resp %err ⟨HS, Hres⟩
+  iapply HΨ
+  iframe Hres
+  iapply h2
+  iframe
+
 /-- **What the chain reads of a method's response** (`Rep`'s): `nil`, or a `*T` of the method's
 response type that is `nil` (an error's) or holds some message (`Rep.send`). -/
 def respQr (Rep : ProtoMsg GF) (resp : GoInterface) : IProp GF :=
   iprop(⌜resp = GoInterface.nil⌝ ∨ ∃ l : Loc,
     ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗
-    (⌜l = null⌝ ∨ ∃ m' : Rep.M, Rep.send l m'))
+    (⌜l = null⌝ ∨ ∃ m' : Rep.M, □ Rep.send l m'))
 
-instance respQr_persistent (Rep : ProtoMsg GF) [hs : ∀ l m', Persistent (Rep.send l m')]
-    (resp : GoInterface) : Persistent (respQr Rep resp) := by
+instance respQr_persistent (Rep : ProtoMsg GF) (resp : GoInterface) :
+    Persistent (respQr Rep resp) := by
   unfold respQr; infer_instance
 
 end defs
@@ -151,7 +202,7 @@ theorem wp_unaryHandlerOwnMdT (h : GoString) (srvTy reqTy repTy : go.GoType) (me
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
   Req.ty = reqTy → Rep.ty = repTy →
   go.typeSetContains srv.ty srvTy = true →
-  (∀ l m', Persistent (Rep.send l m')) →
+  (∀ l m', Rep.send l m' ⊢ □ Rep.send l m') →
   {{ isPkgInit (PROP := IProp GF) pkg ∗
       (□ ∀ l : Loc, l ↦ (zero_val V) -∗ Req.blank l) ∗
       grpcHandlerOwnOkMdT #(methods srv.ty meth srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec T ∗
@@ -166,7 +217,6 @@ theorem wp_unaryHandlerOwnMdT (h : GoString) (srvTy reqTy repTy : go.GoType) (me
         ⌜resp = interface.mkOk (go.GoType.PointerType Rep.ty) #l⌝ ∗ Rep.send l m' ∗ Φ m') ∗
       handlerErrOut Ψe err ∗ go_etcd_io.etcd.cache.v3.srvErrOk err }} := by
   intro Req Rep Spec srv S ics Rs Q T m Φ' Ψe ci cd dec ui hReq hRep hsrv hsp
-  haveI := hsp
   wp_start as ⟨#Hblank, #Hh, #Hics, #HQ, HS, HRs, #Hctx, #Hrc, HT, #Hdec, #Hchain, HSpec⟩
   wp_auto
   ihave Hb := Hblank $$ %«$r0_ptr» «$r0»
@@ -253,7 +303,8 @@ theorem wp_unaryHandlerOwnMdT (h : GoString) (srvTy reqTy repTy : go.GoType) (me
               (interface.mkOk (go.GoType.PointerType repTy) #resp) ∗
             (⌜err' = GoInterface.nil⌝ -∗ ∃ m' : Rep.M, Rep.send resp m' ∗ Φ' m') $$ [Hres]
           · by_cases he : err' = GoInterface.nil
-            · ihave ⟨%m', #Hsd, HΦm⟩ := Hres $$ %he
+            · ihave ⟨%m', Hsd, HΦm⟩ := Hres $$ %he
+              ihave #Hsd := hsp resp m' $$ Hsd
               iunfold respQr
               isplitl []
               · iright; iexists resp
@@ -325,7 +376,7 @@ theorem wp_unaryHandlerMdT (h : GoString) (srvTy reqTy repTy : go.GoType) (meth 
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
   Req.ty = reqTy → Rep.ty = repTy →
   go.typeSetContains srv.ty srvTy = true →
-  (∀ l m', Persistent (Rep.send l m')) →
+  (∀ l m', Rep.send l m' ⊢ □ Rep.send l m') →
   {{ isPkgInit (PROP := IProp GF) pkg ∗
       (□ ∀ l : Loc, l ↦ (zero_val V) -∗ Req.blank l) ∗
       grpcHandlerOkMdT #(methods srv.ty meth srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec T ∗

@@ -41,7 +41,7 @@ abbrev etcdserverpb._Auth_AuthEnable_Handler.spec : Prop :=
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (dec ui : GoFunc),
   Req.ty = etcdserverpb.AuthEnableRequest.ty → Rep.ty = etcdserverpb.AuthEnableResponse.ty →
   go.typeSetContains srv.ty etcdserverpb.AuthServer.ty = true →
-  (∀ l m', Persistent (Rep.send l m')) →
+  (∀ l m', Rep.send l m' ⊢ □ Rep.send l m') →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       (□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthEnableRequest) -∗ Req.blank l) ∗
       grpcHandlerOwnOkMdT #(methods srv.ty go!"AuthEnable" srv.v) iprop(S ∗ [∗list] R ∈ Rs, R) Spec T ∗

@@ -91,6 +91,8 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RunAdapt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.QuotaLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.QuotaLeaseLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Link
+public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse__GetCount
+public import Spec.go_etcd_io.etcd.api.v3.etcdserverpb.DeleteRangeResponse__GetDeleted
 public import Proof.go_etcd_io.etcd.client.v3.KVServiceOn
 public import Proof.go_etcd_io.etcd.client.v3.KeyOps
 public import Proof.go_etcd_io.etcd.client.v3.GrpcTys
@@ -2136,29 +2138,37 @@ theorem rangeReq_etcdReqOk (l : Loc) (o : OpFull) :
 /-- **etcd's `Compact`, as grpc runs it** (as `etcd_rangeMethodMd`, the handler owning its request;
 the client's `kv.Compact`, 2026-11-01). -/
 theorem etcd_compactMethodOk (q : Loc) (E : apply.AEnv GF)
-    (γr : ReadNames) (cid mid : w64) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) :
-    grpcHandlerOwnOk (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Compact")
-        iprop(S ∗ [∗list] R ∈ Rs, R) (etcdCompactSpec E γr cid mid) ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ srvInterceptorsOk v3rpc.learnerReqOk ics Rs ⊢
+    (γr : ReadNames) (cid mid : w64) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) (ρ : ReqNames) :
+    grpcHandlerOwnOkT (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Compact")
+        iprop(S ∗ [∗list] R ∈ Rs, R) (etcdCompactSpec E γr cid mid) (reqIdTok ρ) ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ □ (|==> idCred ρ.ids 1) ∗
+        srvInterceptorsOkT v3rpc.etcdReqOk (respQr pbCompactionResponse) (reqIdTok ρ) ics Rs ⊢
       grpcMethodOk (@! etcdserverpb._KV_Compact_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) (etcdCompactSpec E γr cid mid) := by
-  iintro ⟨#Hh, #Ppb, #Hics⟩
+  iintro ⟨#Hh, #Ppb, #Hcr, #Hics⟩
   unfold grpcMethodOk
   iintro %m %Φ %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.CompactionRequest) -∗
       (pbCompactionRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbCompactionRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbCompactionRequest (GF := GF)).recv l m -∗
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.CompactionRequest.ty) #l)) $$ []
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.CompactionRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.CompactionRequest.ty, etcdserverpb.RangeRequest.ty]))
-  ihave #Hh' := (grpcHandlerOwnOk_md _ _ _).1 $$ Hh
+    iapply (v3rpc.etcdReqOk_ptr _ l) <;> simp [etcdserverpb.CompactionRequest.ty, etcdserverpb.RangeRequest.ty,
+      etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]
+  ihave #Hh' := grpcHandlerOwnOkT_md _ _ _ _ $$ Hh
+  ihave #Hrid := reqIdIs_of_grpcRunCtx ci $$ Hrc
+  ihave Hcu := Hcr
+  imod Hcu with Hcr1
+  ihave HT := reqIdTok_zero ρ ci $$ [$Hrid $Hcr1]
+  ihave #HrcW := grpcRunCtxW_of_runCtx ci $$ Hrc
   iapply (v3rpc.etcdserverpb.wp__KV_Compact_Handler pbCompactionRequest pbCompactionResponse
     (GrpcSpec.md (etcdCompactSpec E γr cid mid))
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
-    S ics Rs v3rpc.learnerReqOk m Φ (fun _ => iprop(True)) ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ (fun _ => iprop(True)) ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv
+    (fun l m => @intuitionistic_alias _ _ _ ((pbCompactionResponse (GF := GF)).recv_persistent l m) inferInstance))
+    $$ [HS HRs HSpec HT]
   · iframe; iframe #
     iapply (grpcSpecAt_md_intro _ ci m Φ (fun _ => iprop(True)))
     iframe HSpec Hrc
@@ -2204,27 +2214,35 @@ theorem txnReq_etcdReqOk (l : Loc) (t : TxnModel) :
 
 /-- **A `*quotaKVServer`'s `Put`, as grpc runs it, at a metadata-indexed spec** (`etcd_putMethodMd`'s). -/
 theorem etcd_putMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
-    (Spec : GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse) :
-    grpcHandlerOkMd (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Put")
-        iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        srvInterceptorsOk v3rpc.learnerReqOk ics Rs ⊢
+    (Spec : GrpcSpecMd (GF := GF) pbPutRequest pbPutResponse) (ρ : ReqNames) :
+    grpcHandlerOkMdT (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Put")
+        iprop(S ∗ [∗list] R ∈ Rs, R) Spec (reqIdTok ρ) ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+        □ (|==> idCred ρ.ids 1) ∗ srvInterceptorsOkT v3rpc.etcdReqOk (respQr pbPutResponse) (reqIdTok ρ) ics Rs ⊢
       grpcMethodOkMd (@! etcdserverpb._KV_Put_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
-  iintro ⟨#Hh, #Ppb, #Hics⟩
+  iintro ⟨#Hh, #Ppb, #Hcr, #Hics⟩
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.PutRequest) -∗
       (pbPutRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbPutRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbPutRequest (GF := GF)).recv l m -∗
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) #l)) $$ []
-  · iintro !> %l -
-    iapply putReq_learnerOk
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.PutRequest.ty) #l)) $$ []
+  · iintro !> %l #Hr
+    simp only [pbPutRequest]
+    iapply (putReq_etcdReqOk l m)
+    iexact Hr
+  ihave #Hrid := reqIdIs_of_grpcRunCtx ci $$ Hrc
+  ihave Hcu := Hcr
+  imod Hcu with Hcr1
+  ihave HT := reqIdTok_zero ρ ci $$ [$Hrid $Hcr1]
+  ihave #HrcW := grpcRunCtxW_of_runCtx ci $$ Hrc
   iapply (v3rpc.etcdserverpb.wp__KV_Put_Handler pbPutRequest pbPutResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
-    S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv
+    (fun l m => @intuitionistic_alias _ _ _ ((pbPutResponse (GF := GF)).recv_persistent l m) inferInstance))
+    $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -2233,29 +2251,35 @@ theorem etcd_putMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List
 
 /-- **`Range`, as grpc runs it, at a metadata-indexed spec** (`etcd_rangeMethodMd`'s). -/
 theorem etcd_rangeMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
-    (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) :
-    grpcHandlerOkMd (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Range")
-        iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        srvInterceptorsOk v3rpc.learnerReqOk ics Rs ⊢
+    (Spec : GrpcSpecMd (GF := GF) pbRangeRequest pbRangeResponse) (ρ : ReqNames) :
+    grpcHandlerOkMdT (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Range")
+        iprop(S ∗ [∗list] R ∈ Rs, R) Spec (reqIdTok ρ) ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+        □ (|==> idCred ρ.ids 1) ∗ srvInterceptorsOkT v3rpc.etcdReqOk (respQr pbRangeResponse) (reqIdTok ρ) ics Rs ⊢
       grpcMethodOkMd (@! etcdserverpb._KV_Range_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
-  iintro ⟨#Hh, #Ppb, #Hics⟩
+  iintro ⟨#Hh, #Ppb, #Hcr, #Hics⟩
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.RangeRequest) -∗
       (pbRangeRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbRangeRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbRangeRequest (GF := GF)).recv l m -∗
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l)) $$ []
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.RangeRequest.ty) #l)) $$ []
   · iintro !> %l #Hr
-    rw [show (pbRangeRequest (GF := GF)).recv l m = txn.rangeRequestIs l m from rfl]
-    iapply (v3rpc.learnerReqOk_range l m)
+    simp only [pbRangeRequest]
+    iapply (rangeReq_etcdReqOk l m)
     iexact Hr
+  ihave #Hrid := reqIdIs_of_grpcRunCtx ci $$ Hrc
+  ihave Hcu := Hcr
+  imod Hcu with Hcr1
+  ihave HT := reqIdTok_zero ρ ci $$ [$Hrid $Hcr1]
+  ihave #HrcW := grpcRunCtxW_of_runCtx ci $$ Hrc
   iapply (v3rpc.etcdserverpb.wp__KV_Range_Handler pbRangeRequest pbRangeResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
-    S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv
+    (fun l m => @intuitionistic_alias _ _ ((pbRangeResponse (GF := GF)).send l m) (by simp only [pbRangeResponse, rangeRespMsg]; infer_instance) (by simp only [pbRangeResponse, rangeRespMsg]; infer_instance)))
+    $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -2264,27 +2288,35 @@ theorem etcd_rangeMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : Li
 
 /-- **`DeleteRange`, as grpc runs it, at a metadata-indexed spec** (`etcd_deleteMethodMd`'s). -/
 theorem etcd_deleteMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
-    (Spec : GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse) :
-    grpcHandlerOkMd (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"DeleteRange")
-        iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        srvInterceptorsOk v3rpc.learnerReqOk ics Rs ⊢
+    (Spec : GrpcSpecMd (GF := GF) pbDeleteRangeRequest pbDeleteRangeResponse) (ρ : ReqNames) :
+    grpcHandlerOkMdT (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"DeleteRange")
+        iprop(S ∗ [∗list] R ∈ Rs, R) Spec (reqIdTok ρ) ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+        □ (|==> idCred ρ.ids 1) ∗ srvInterceptorsOkT v3rpc.etcdReqOk (respQr pbDeleteRangeResponse) (reqIdTok ρ) ics Rs ⊢
       grpcMethodOkMd (@! etcdserverpb._KV_DeleteRange_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
-  iintro ⟨#Hh, #Ppb, #Hics⟩
+  iintro ⟨#Hh, #Ppb, #Hcr, #Hics⟩
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.DeleteRangeRequest) -∗
       (pbDeleteRangeRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbDeleteRangeRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbDeleteRangeRequest (GF := GF)).recv l m -∗
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l)) $$ []
-  · iintro !> %l -
-    iapply deleteReq_learnerOk
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.DeleteRangeRequest.ty) #l)) $$ []
+  · iintro !> %l #Hr
+    simp only [pbDeleteRangeRequest]
+    iapply (deleteReq_etcdReqOk l m)
+    iexact Hr
+  ihave #Hrid := reqIdIs_of_grpcRunCtx ci $$ Hrc
+  ihave Hcu := Hcr
+  imod Hcu with Hcr1
+  ihave HT := reqIdTok_zero ρ ci $$ [$Hrid $Hcr1]
+  ihave #HrcW := grpcRunCtxW_of_runCtx ci $$ Hrc
   iapply (v3rpc.etcdserverpb.wp__KV_DeleteRange_Handler pbDeleteRangeRequest pbDeleteRangeResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
-    S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv
+    (fun l m => @intuitionistic_alias _ _ _ ((pbDeleteRangeResponse (GF := GF)).recv_persistent l m) inferInstance))
+    $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -2293,27 +2325,36 @@ theorem etcd_deleteMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : L
 
 /-- **`Txn`, as grpc runs it, at a metadata-indexed spec** (`etcd_txnMethodMd`'s). -/
 theorem etcd_txnMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF))
-    (Spec : GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse) :
-    grpcHandlerOkMd (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Txn")
-        iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        srvInterceptorsOk v3rpc.learnerReqOk ics Rs ⊢
+    (Spec : GrpcSpecMd (GF := GF) pbTxnRequest pbTxnResponse) (ρ : ReqNames) :
+    grpcHandlerOkMdT (q @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty @!! go!"Txn")
+        iprop(S ∗ [∗list] R ∈ Rs, R) Spec (reqIdTok ρ) ∗ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
+        □ (|==> idCred ρ.ids 1) ∗ srvInterceptorsOkT v3rpc.etcdReqOk (respQr pbTxnResponse) (reqIdTok ρ) ics Rs ⊢
       grpcMethodOkMd (@! etcdserverpb._KV_Txn_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
-  iintro ⟨#Hh, #Ppb, #Hics⟩
+  iintro ⟨#Hh, #Ppb, #Hcr, #Hics⟩
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.TxnRequest) -∗
       (pbTxnRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbTxnRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbTxnRequest (GF := GF)).recv l m -∗
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l)) $$ []
-  · iintro !> %l -
-    iapply txnReq_learnerOk
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.TxnRequest.ty) #l)) $$ []
+  · iintro !> %l #Hr
+    simp only [pbTxnRequest]
+    icases Hr with ⟨#Hr, -⟩
+    iapply (txnReq_etcdReqOk l m)
+    iexact Hr
+  ihave #Hrid := reqIdIs_of_grpcRunCtx ci $$ Hrc
+  ihave Hcu := Hcr
+  imod Hcu with Hcr1
+  ihave HT := reqIdTok_zero ρ ci $$ [$Hrid $Hcr1]
+  ihave #HrcW := grpcRunCtxW_of_runCtx ci $$ Hrc
   iapply (v3rpc.etcdserverpb.wp__KV_Txn_Handler pbTxnRequest pbTxnResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty, #q⟩
-    S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv)
-    $$ [HS HRs HSpec]
+    S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl v3rpc.QuotaKVServerIsKVServer.is_kv
+    (fun l m => @intuitionistic_alias _ _ _ ((pbTxnResponse (GF := GF)).recv_persistent l m) inferInstance))
+    $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -2331,7 +2372,7 @@ theorem etcd_compactMethodM (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (�
         v3rpc.kvServerAt p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none) cid mid n ∗
         □ (|==> idCred ρ.ids 1) ∗
         v3rpc.quotaKVServerAt q ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
-        srvInterceptorsOk v3rpc.learnerReqOk ics (etcdIcRs s) ⊢
+        srvInterceptorsOkT v3rpc.etcdReqOk (respQr pbCompactionResponse) (reqIdTok ρ) ics (etcdIcRs s) ⊢
       grpcMethodOkMd (@! etcdserverpb._KV_Compact_Handler) (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.quotaKVServer.ty) #q) ics
         (etcdGrpcSlot s E γr) (GrpcSpec.md (etcdCompactSpecM E.authOn E ρ cid mid)) := by
   iintro ⟨#Pv, #Ps, #Hsrv, #Hsrd, #Hat, #HNR, #Hq, #Hics⟩
@@ -2343,9 +2384,9 @@ theorem etcd_compactMethodM (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (�
   · simp only [isServerReqM_false, isServerReadM_false]
     ihave #Hc := etcd_compactHandlerOk p s E ρ γr cid mid n (hρ hon) $$ []
     · iframe #
-    ihave #Hc' := grpcHandlerOwnOk_slot _ (etcdRunSlot s E γr)
+    ihave #Hc' := grpcHandlerOwnOkT_slot _ (etcdRunSlot s E γr)
       iprop((etcdKVSlot s E γr ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R)
-      iprop(srvBemuReader s ∗ levelTok 0) (etcdCompactSpec E ρ.rd cid mid)
+      iprop(srvBemuReader s ∗ levelTok 0) (etcdCompactSpec E ρ.rd cid mid) (reqIdTok ρ)
       (by iintro ⟨⟨HK, Hb⟩, Hl⟩
           icases (etcdIcRs_eq s).1 $$ Hl with ⟨Hl, H0⟩
           isplitl [HK Hl]
@@ -2355,7 +2396,7 @@ theorem etcd_compactMethodM (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (�
           icases (etcdRunSlot_split s E γr).1 $$ HR with ⟨HK, Hl⟩
           iframe
           iapply (etcdIcRs_eq s).2; iframe) $$ Hc
-    ihave #Hqc := v3rpc.quotaKV_promotedHandlerOwnOk (etcdCompactSpec E ρ.rd cid mid) q s
+    ihave #Hqc := v3rpc.quotaKV_promotedHandlerOwnOk (reqIdTok ρ) (etcdCompactSpec E ρ.rd cid mid) q s
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩
       iprop((etcdKVSlot s E γr ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) go!"Compact"
       inferInstance $$ [Hq Hc']
@@ -2363,7 +2404,7 @@ theorem etcd_compactMethodM (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (�
     ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
     · iPkgInit
     ihave #Hmc := etcd_compactMethodOk q E ρ.rd cid mid
-      iprop(etcdKVSlot s E γr ∗ srvBemuReader s) ics (etcdIcRs s) $$ [Hqc Ppb Hics]
+      iprop(etcdKVSlot s E γr ∗ srvBemuReader s) ics (etcdIcRs s) ρ $$ [Hqc Ppb HNR Hics]
     · iframe #
     ihave #Hmc' := (grpcMethodOk_md _ _ _ _ _).1 $$ Hmc
     unfold etcdGrpcSlot
@@ -2379,15 +2420,167 @@ theorem etcd_compactMethodM (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (�
     icases HSpec with ⟨⟨%h, -⟩, -⟩
     cases h
 
+/-- **What the log interceptor reads of a `Range` reply** (`v3rpc.logRespLaws_respQr` with its
+count's getter). -/
+theorem logRespLaws_range (hSize : proto.SizeReply.spec (GF := GF) (hG := hG))
+    (hCount : RangeResponse.GetCount.spec (GF := GF) (hG := hG))
+    (Rep : ProtoMsg GF) (T : ProtoMsgT GF) (hT : T.toProtoMsg = Rep)
+    (hreg : grpcRepModelOf GF T.ty = some T) (hty : T.ty = etcdserverpb.RangeResponse.ty)
+    (hsend : ∀ l m, T.send l m ⊢ ∃ v : w64, structFieldRef etcdserverpb.RangeResponse go!"Count" l ↦□ v) :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ⊢
+      v3rpc.logRespLaws (respQr Rep) := by
+  subst hT
+  iintro ⟨#Pp, #Ppb⟩
+  unfold v3rpc.logRespLaws
+  isplitr
+  · iintro !> %resp #H
+    iunfold respQr at H
+    icases H with (%H | ⟨%l, %Hl, -⟩)
+    · ipureintro; left; exact H
+    · ipureintro; right; exact ⟨_, l, Hl⟩
+  isplitr
+  · iintro !> %t %l %Φ #H HΦ
+    ihave #H0 := H
+    iunfold respQr at H
+    icases H with (%H | ⟨%lq, %Hl, #Hs⟩)
+    · exfalso; simp [interface.mkOk] at H
+    · rw [Hl]
+      iapply (hSize T lq hreg) $$ [] [HΦ]
+      · iframe #
+        icases Hs with (%Hn | ⟨%m', #Hm⟩)
+        · ileft; ipureintro; exact Hn
+        · iright; iexists m'; iexact Hm
+      · inext
+        iintro %n -
+        iapply HΦ
+        iexact H0
+  isplitr
+  · iintro !> %r %Φ #H HΦ
+    ihave #H0 := H
+    iunfold respQr at H
+    icases H with (%H | ⟨%lq, %Hl, #Hs⟩)
+    · exfalso; simp [interface.mkOk] at H
+    · obtain ⟨-, rfl⟩ := mkOk_ptr_inj Hl
+      iapply (hCount _) $$ [] [HΦ]
+      · iframe #
+        icases Hs with (%Hn | ⟨%m', #Hm⟩)
+        · ileft; ipureintro; exact Hn
+        · iright
+          iapply hsend $$ Hm
+      · inext
+        iintro %n -
+        iapply HΦ
+        iexact H0
+  · iintro !> %r %Φ #H -
+    iunfold respQr at H
+    icases H with (%H | ⟨%lq, %Hl, -⟩)
+    · exfalso; simp [interface.mkOk] at H
+    · exfalso
+      have := mkOk_ptr_ty_inj Hl
+      rw [hty] at this
+      simp [etcdserverpb.RangeResponse.ty, etcdserverpb.DeleteRangeResponse.ty] at this
+
+/-- **What the log interceptor reads of a `DeleteRange` reply** (with its deleted count's getter). -/
+theorem logRespLaws_delete (hSize : proto.SizeReply.spec (GF := GF) (hG := hG))
+    (hDel : DeleteRangeResponse.GetDeleted.spec (GF := GF) (hG := hG))
+    (Rep : ProtoMsg GF) (T : ProtoMsgT GF) (hT : T.toProtoMsg = Rep)
+    (hreg : grpcRepModelOf GF T.ty = some T) (hty : T.ty = etcdserverpb.DeleteRangeResponse.ty)
+    (hsend : ∀ l m, T.send l m ⊢ ∃ v : w64, structFieldRef etcdserverpb.DeleteRangeResponse go!"Deleted" l ↦□ v) :
+    isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗
+      isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ⊢
+      v3rpc.logRespLaws (respQr Rep) := by
+  subst hT
+  iintro ⟨#Pp, #Ppb⟩
+  unfold v3rpc.logRespLaws
+  isplitr
+  · iintro !> %resp #H
+    iunfold respQr at H
+    icases H with (%H | ⟨%l, %Hl, -⟩)
+    · ipureintro; left; exact H
+    · ipureintro; right; exact ⟨_, l, Hl⟩
+  isplitr
+  · iintro !> %t %l %Φ #H HΦ
+    ihave #H0 := H
+    iunfold respQr at H
+    icases H with (%H | ⟨%lq, %Hl, #Hs⟩)
+    · exfalso; simp [interface.mkOk] at H
+    · rw [Hl]
+      iapply (hSize T lq hreg) $$ [] [HΦ]
+      · iframe #
+        icases Hs with (%Hn | ⟨%m', #Hm⟩)
+        · ileft; ipureintro; exact Hn
+        · iright; iexists m'; iexact Hm
+      · inext
+        iintro %n -
+        iapply HΦ
+        iexact H0
+  isplitr
+  · iintro !> %r %Φ #H -
+    iunfold respQr at H
+    icases H with (%H | ⟨%lq, %Hl, -⟩)
+    · exfalso; simp [interface.mkOk] at H
+    · exfalso
+      have := mkOk_ptr_ty_inj Hl
+      rw [hty] at this
+      simp [etcdserverpb.RangeResponse.ty, etcdserverpb.DeleteRangeResponse.ty] at this
+  · iintro !> %r %Φ #H HΦ
+    ihave #H0 := H
+    iunfold respQr at H
+    icases H with (%H | ⟨%lq, %Hl, #Hs⟩)
+    · exfalso; simp [interface.mkOk] at H
+    · obtain ⟨-, rfl⟩ := mkOk_ptr_inj Hl
+      iapply (hDel _) $$ [] [HΦ]
+      · iframe #
+        icases Hs with (%Hn | ⟨%m', #Hm⟩)
+        · ileft; ipureintro; exact Hn
+        · iright
+          iapply hsend $$ Hm
+      · inext
+        iintro %n -
+        iapply HΦ
+        iexact H0
+
+/-- **etcd's unary chain over the server, with request ids** (`v3rpc.Server`'s contracts of its
+three interceptors): for every response view with the log interceptor's laws, the chain's contract
+at what etcd's chain reads of a request and the request id's token. -/
+theorem etcdIcsT (il im iu : GoFunc) (s : Loc) (ρ : ReqNames) :
+    v3rpc.logIcOk (GF := GF) il s ρ ∗
+      (□ ∀ (Q Qr : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF),
+        srvInterceptorOkT im iprop(True) Q Qr T) ∗ v3rpc.unaryIcOk iu ⊢
+    □ ∀ (Qr : GoInterface → IProp GF), iprop(v3rpc.logRespLaws Qr -∗
+      srvInterceptorsOkT v3rpc.etcdReqOk Qr (reqIdTok ρ) [il, im, iu] (etcdIcRs s)) := by
+  iintro ⟨#Hil, #Him, #Hiu⟩
+  iintro !> %Qr #HL
+  unfold etcdIcRs srvInterceptorsOkT srvInterceptorsOkT srvInterceptorsOkT srvInterceptorsOkT
+  isplitr
+  · iunfold v3rpc.logIcOk at Hil
+    iapply Hil $$ %v3rpc.etcdReqOk %Qr [] HL
+    iintro !> %req #Hr
+    iunfold v3rpc.etcdReqOk at Hr
+    icases Hr with ⟨-, #Hr⟩
+    iexact Hr
+  isplitr
+  · iapply Him
+  isplitr
+  · iunfold v3rpc.unaryIcOk at Hiu
+    iapply (srvInterceptorOkT_mono iu (levelTok 0) v3rpc.learnerReqOk v3rpc.etcdReqOk Qr (reqIdTok ρ)) $$ [] []
+    · iapply Hiu
+    · iintro !> %req #Hr
+      iunfold v3rpc.etcdReqOk at Hr
+      icases Hr with ⟨#Hr, -⟩
+      iexact Hr
+  · itrivial
+
 /-- **A method of a quota wrapper proved at a resource `K` and the quota readers, at the run's lent
 form** (per-type stage B3): the handler is handed `K`, the check's `bemu` reader and the
 interceptors' lent resources (`etcdIcRs`, the `lgMu` reader among them). -/
 theorem etcd_quotaHandler_lent {Req Rep : ProtoMsg GF} (h : val) (K : IProp GF) (s : Loc)
-    (Spec : GrpcSpecMd Req Rep) :
-    grpcHandlerOkMd h iprop(K ∗ v3rpc.quotaRd s) Spec ⊢
-      grpcHandlerOkMd h iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) Spec :=
-  grpcHandlerOkMd_slot h iprop(K ∗ v3rpc.quotaRd s)
-    iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) (levelTok 0) Spec
+    (T : GoInterfaceOk → IProp GF) (Spec : GrpcSpecMd Req Rep) :
+    grpcHandlerOkMdT h iprop(K ∗ v3rpc.quotaRd s) Spec T ⊢
+      grpcHandlerOkMdT h iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) Spec T :=
+  grpcHandlerOkMdT_slot h iprop(K ∗ v3rpc.quotaRd s)
+    iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) (levelTok 0) Spec T
     (by iintro H
         icases (quotaRd_lent K s).2 $$ H with ⟨⟨HK, H0⟩, Hq⟩
         iframe)
@@ -2395,11 +2588,11 @@ theorem etcd_quotaHandler_lent {Req Rep : ProtoMsg GF} (h : val) (K : IProp GF) 
 
 /-- `etcd_quotaHandler_lent`'s, for an owning service method. -/
 theorem etcd_quotaHandlerOwn_lent {Req Rep : ProtoMsg GF} (h : val) (K : IProp GF) (s : Loc)
-    (Spec : GrpcSpec Req Rep) :
-    grpcHandlerOwnOk h iprop(K ∗ v3rpc.quotaRd s) Spec ⊢
-      grpcHandlerOwnOk h iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) Spec :=
-  grpcHandlerOwnOk_slot h iprop(K ∗ v3rpc.quotaRd s)
-    iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) (levelTok 0) Spec
+    (T : GoInterfaceOk → IProp GF) (Spec : GrpcSpec Req Rep) :
+    grpcHandlerOwnOkT h iprop(K ∗ v3rpc.quotaRd s) Spec T ⊢
+      grpcHandlerOwnOkT h iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) Spec T :=
+  grpcHandlerOwnOkT_slot h iprop(K ∗ v3rpc.quotaRd s)
+    iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) (levelTok 0) Spec T
     (by iintro H
         icases (quotaRd_lent K s).2 $$ H with ⟨⟨HK, H0⟩, Hq⟩
         iframe)
@@ -2408,11 +2601,11 @@ theorem etcd_quotaHandlerOwn_lent {Req Rep : ProtoMsg GF} (h : val) (K : IProp G
 /-- `etcd_quotaHandlerOwn_lent`'s, for a method that uses the level-0 token the interceptors lend
 (the lease grant's lessor pool; prove-ps2-cap, 2026-11-23). -/
 theorem etcd_quotaHandlerOwn_lent0 {Req Rep : ProtoMsg GF} (h : val) (K : IProp GF) (s : Loc)
-    (Spec : GrpcSpec Req Rep) :
-    grpcHandlerOwnOk h iprop((K ∗ levelTok 0) ∗ v3rpc.quotaRd s) Spec ⊢
-      grpcHandlerOwnOk h iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) Spec :=
-  grpcHandlerOwnOk_slot h iprop((K ∗ levelTok 0) ∗ v3rpc.quotaRd s)
-    iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) iprop(True) Spec
+    (T : GoInterfaceOk → IProp GF) (Spec : GrpcSpec Req Rep) :
+    grpcHandlerOwnOkT h iprop((K ∗ levelTok 0) ∗ v3rpc.quotaRd s) Spec T ⊢
+      grpcHandlerOwnOkT h iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) Spec T :=
+  grpcHandlerOwnOkT_slot h iprop((K ∗ levelTok 0) ∗ v3rpc.quotaRd s)
+    iprop((K ∗ srvBemuReader s) ∗ [∗list] R ∈ etcdIcRs s, R) iprop(True) Spec T
     (by iintro H; isplitl [H]
         · iapply (quotaRd_lent K s).2; iexact H
         itrivial)
