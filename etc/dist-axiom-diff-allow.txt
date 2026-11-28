@@ -191,7 +191,7 @@ dev Auth_UserGrantRole_dist.wp_proof <<< err ||| = null ⌝ >>> the error arm: `
 # The pairing surfaced the dropped `reqShape` premise (key ≠ [] and a well-formed range), added to the axiom 2026-11-27.
 pair KV_DeleteOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVDeleteOnDist.lean KV_DeleteOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_delete_on
 dev KV_DeleteOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
-dev KV_DeleteOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom, stated over its file's extension variables, does not take it (open question on #40: whether the `*_dist` axioms should)
+dev KV_DeleteOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev KV_DeleteOn_dist.wp_proof <<<  ||| cl >>> binders: the client `cl` (its `KV` field's `*kv` is `api`, `userClientAt`)
 dev KV_DeleteOn_dist.wp_proof <<< conn |||  >>> binders: no connection `conn`: the call goes through `userClientAt`'s client, not a registered connection
 dev KV_DeleteOn_dist.wp_proof <<< addr ||| eps >>> binders: the endpoints `eps` in place of the one registered address `addr`
@@ -249,7 +249,7 @@ dev KV_DeleteOn_dist.wp_proof <<< ( hsz : opSizeOk ( opDeleteModel key [ ] ) ) :
 # theorem `client.client_range_on` (`ResultsOn.lean`), not the auth-off spec (onrevlb-weakening.md's blind spot).
 pair KV_GetOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVGetOnDist.lean KV_GetOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_range_on
 dev KV_GetOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
-dev KV_GetOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom, stated over its file's extension variables, does not take it (open question on #40: whether the `*_dist` axioms should)
+dev KV_GetOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev KV_GetOn_dist.wp_proof <<<  ||| cl >>> binders: the client `cl` (its `KV` field's `*kv` is `api`, `userClientAt`)
 dev KV_GetOn_dist.wp_proof <<< conn |||  >>> binders: no connection `conn`: the call goes through `userClientAt`'s client, not a registered connection
 dev KV_GetOn_dist.wp_proof <<< addr ||| eps >>> binders: the endpoints `eps` in place of the one registered address `addr`
@@ -301,7 +301,7 @@ dev KV_GetOn_dist.wp_proof <<< ∗ kvErr err ) |||  >>> the error arm without `k
 # contract gives only with auth off (false at auth on; now dropped).
 pair KV_PutOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVPutOnDist.lean KV_PutOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_put_on
 dev KV_PutOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
-dev KV_PutOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom, stated over its file's extension variables, does not take it (open question on #40: whether the `*_dist` axioms should)
+dev KV_PutOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev KV_PutOn_dist.wp_proof <<<  ||| cl >>> binders: the client `cl` (its `KV` field's `*kv` is `api`, `userClientAt`)
 dev KV_PutOn_dist.wp_proof <<< conn |||  >>> binders: no connection `conn`: the call goes through `userClientAt`'s client, not a registered connection
 dev KV_PutOn_dist.wp_proof <<< addr ||| eps >>> binders: the endpoints `eps` in place of the one registered address `addr`
@@ -361,7 +361,7 @@ dev New_user_dist.wp_proof <<<  ||| ∗ ∃ ( mid : w64 ) ( rev : w64 ) , served
 # contract gives only with auth off (false at auth on; now dropped).
 pair Txn_CommitOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TxnCommitOnDist.lean Txn_CommitOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_txn_on
 dev Txn_CommitOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state
-dev Txn_CommitOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom, stated over its file's extension variables, does not take it (open question on #40: whether the `*_dist` axioms should)
+dev Txn_CommitOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev Txn_CommitOn_dist.wp_proof <<< tp ||| cl >>> binders: the client `cl` in place of the builder `tp` (now `txn_ptr`)
 dev Txn_CommitOn_dist.wp_proof <<< conn ||| txn_ptr >>> binders: the builder `txn_ptr` in place of the connection `conn` (none: `userClientAt`'s client)
 dev Txn_CommitOn_dist.wp_proof <<< addr ||| eps >>> binders: the endpoints `eps` in place of the one registered address `addr`
@@ -476,7 +476,7 @@ dev Lease_GrantLive_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk e
 # theorem `client.client_lease_grant_on` (`ResultsOn.lean`), not the auth-off spec (onrevlb-weakening.md's blind spot).
 pair Lease_GrantOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseGrantOnDist.lean Lease_GrantOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_lease_grant_on
 dev Lease_GrantOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
-dev Lease_GrantOn_dist.wp_proof <<< HasExt reflectExt ||| π : NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom, stated over its file's extension variables, does not take it (open question on #40: whether the `*_dist` axioms should)
+dev Lease_GrantOn_dist.wp_proof <<< HasExt reflectExt ||| π : NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev Lease_GrantOn_dist.wp_proof <<< l conn ||| cl lp >>> binders: the client `cl` and its `*lessor` `lp` (`leaseUserAt`) in place of the lessor `l` over `conn`
 dev Lease_GrantOn_dist.wp_proof <<< addr ||| ep >>> binders: the member's endpoint `ep` in place of the registered address `addr`
 dev Lease_GrantOn_dist.wp_proof <<< T ||| V >>> binders: the client's environment `V` in place of the server's TLS identity `T`
@@ -621,7 +621,7 @@ dev Lease_LeasesOn_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk er
 # theorem `client.client_lease_revoke_on` (`ResultsOn.lean`), not the auth-off spec (onrevlb-weakening.md's blind spot).
 pair Lease_RevokeOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseRevokeOnDist.lean Lease_RevokeOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_lease_revoke_on
 dev Lease_RevokeOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
-dev Lease_RevokeOn_dist.wp_proof <<< HasExt reflectExt ||| π : NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom, stated over its file's extension variables, does not take it (open question on #40: whether the `*_dist` axioms should)
+dev Lease_RevokeOn_dist.wp_proof <<< HasExt reflectExt ||| π : NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev Lease_RevokeOn_dist.wp_proof <<< l conn ||| cl lp >>> binders: the client `cl` and its `*lessor` `lp` (`leaseUserAt`) in place of the lessor `l` over `conn`
 dev Lease_RevokeOn_dist.wp_proof <<< addr ||| ep >>> binders: the member's endpoint `ep` in place of the registered address `addr`
 dev Lease_RevokeOn_dist.wp_proof <<< T ||| V >>> binders: the client's environment `V` in place of the server's TLS identity `T`
