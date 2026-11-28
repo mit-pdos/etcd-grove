@@ -689,3 +689,40 @@ commit point found some other way. That is why `listD_commit` takes `listCommitO
 **Build of record**: the branch tree is `d658e98370`'s plus notes only. K8-13's cone build (exit 0) still stands.
 
 **Next**: restore `StoreListCase.lean` and fix the errors above; decide the `Serve` prophecy question; then K8-7.
+
+## Handoff K8-15 (2026-11-28)
+
+**`StoreListCase.lean` builds** (restored from `fbe5304bf7`; fk-lean1, `lake build …k8s.dist.StoreListCase`, exit 0
+at `36d34b1e2f`; no `sorry`, no axiom). Fixes: `lOut_sameL` by `simp only [lOut, KVState.store, er, ea]` (the second
+`at` is under the `match`'s `let`, where `rw` cannot reach); the `pure` section takes `[GooseSemantics]` (for
+`lOut`) and `listCommitOk_sameL` rewrites the revision by `(at_congr …).1` (`SameL.kvs_rev` needs the defs
+section's instances); every maker and `listD_pre` frame explicitly (`isplitr` + `iexact` per conjunct, `imodintro;
+iexact Hpfx` for the `□ [∗list]` one): the bare `iframe` left the intuitionistic hypotheses unframed;
+`listD_commit` ends `iframe Htok Hlc` then `isplitr`/`iexact Hc`/`iexact Hv`.
+
+**Serve prophecy: coordinator decision (etcd-grove-03)**: use a prophecy patch, the same way the in-process
+`Apply` gets its prophecy; `NewProph` plus `Resolve*` on read-only expressions only; it must pass `etc/prophcheck`
+and `etc/goose.py --project <it>` must change nothing else; if it needs more than the rule allows, stop and write it
+up; the queue post must list the patch (it changes the translated program, by prophecy operations only).
+
+**Finding: the rule does not admit it, so no patch was written** (stopped as the decision says).
+- In-process `Apply` gets its prophecy **from the Go source, not from a patch**: `examples/k8s/etcd3/k8setcd3.go:1786-1790`
+  (`p := primitive.NewProph()`, `out := call(s, in)`, `p.ResolveU64(uint64(out.Err))`, `…(uint64(out.ErrRV))`,
+  `…(out.RV)`). `etc/proph-patches/` has none for `examples/k8s/etcd3` (project `k8s-apiserver`).
+- `Serve` (`export.go:73`) ends `return call(s, in)`, and its only caller (`examples/k8s/dist/store.go:83`, project
+  `k8s-dist`) is `return k8s.Serve(s, in.(k8s.Input))`. No local holds the output, so no statement can resolve with
+  it. Binding one (`out := call(s, in)` … `return out`) is not prophecy-only code: `prophcheck`'s erasure would not
+  give back the original (`notes/proph-patch-rule.md` admits no such rewrite).
+- The only placements the rule admits are below `Serve`: in `call` (a `NewProph` at its top, a resolution before each
+  of its four `return`s) or in the store's `GetList`. Both change code the in-process proofs already cover
+  (`call.spec`/`Apply`, or `store__GetList`), and the prophecy would then be allocated inside the callee. So
+  `call.spec`'s list arm, which takes `γp` and `listCallD` from its caller, has to be restated, and `Apply` ends up
+  with two prophecies. That is a redesign of a landed spec, not "the same way as `Apply`".
+- Options for the coordinator: **(B)** edit `Serve` in the source as `Apply` is (`p := primitive.NewProph(); out :=
+  call(s, in); p.ResolveU64(uint64(out.Err)); p.ResolveU64(uint64(out.ErrRV)); p.ResolveU64(out.RV); return out` in
+  the non-watch branch). It is semantically `return call(s, in)` and has the same prophecy as `Apply`, but it changes the
+  program of the k8s-dist statement (Rule #8: needs approval; regenerate `k8s-apiserver` and every project that
+  reaches it; the queue post lists it). **(C)** widen the rule to admit `return E` → `x := E; <resolutions>; return x`
+  (Upamanyu's call, `etc/prophcheck` change). **(A)** the prophecy in `call`, with `call.spec` restated (above).
+  Recommendation: (B), because it is how `Apply` already does it.
+- So `listD_commit` still takes `listCommitOk` as a hypothesis.
