@@ -1,0 +1,5 @@
+{"pr": 22757, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-22757", "fork_branch": "pr-22757-nocrash-goose-lean",
+ "start_utc": "2026-11-28T01:37:06Z", "end_utc": "2026-11-28T02:10:00Z", "vm_builds": 2, "vm_build_seconds": 1721,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "generated_lines_added": 16, "generated_lines_removed": 13,
+ "go_conflicts": 0, "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "spec_changes": [], "functions_reproved": [],
+ "summary": "AddRemote now returns (Warn) instead of Logger.Panic on a NewURLs error; the error branch is unreachable under AddRemote's spec premise (plain peer URLs, NewURLs spec returns nil error), so the existing proof goes through unchanged. Full build green, etcd-dist TCB check passes, statement unchanged."}
