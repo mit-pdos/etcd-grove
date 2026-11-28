@@ -67,28 +67,15 @@ theorem termLenOkM_of_B1 {N : Nat} {S : State} (hq : ∀ i : Fin N, S.queue[i.va
     (h : TermLenOk N S) : TermLenOkM N S :=
   ⟨h.1, fun n hl => termLenOkM_lead_of (hq n) (h.2 n hl)⟩
 
-theorem TermLenOkM.toB1 {N : Nat} {S : State} (hq : ∀ i : Fin N, S.queue[i.val]! = [])
-    (h : TermLenOkM N S) : TermLenOk N S :=
-  ⟨h.1, fun n hl => h.lead_nil (hq n) hl⟩
-
 /-- `BindingOk` with the leader clause replaced. -/
 theorem bindingOkM_of {R : RunCfg} {dec : CCDec} {S : State} (hb : BindingOk R dec S)
     (ht : TermLenOkM R.N S) : BindingOkM R dec S := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, -, h16, h17, h18⟩ := hb
   exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, ht, h16, h17, h18⟩
 
-theorem BindingOkM.toB1' {R : RunCfg} {dec : CCDec} {S : State} (hb : BindingOkM R dec S)
-    (ht : TermLenOk R.N S) : BindingOk R dec S := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, -, h16, h17, h18⟩ := hb
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, ht, h16, h17, h18⟩
-
 theorem bindingOkM_of_B1 {R : RunCfg} {dec : CCDec} {S : State}
     (hq : ∀ i : Fin R.N, S.queue[i.val]! = []) (hb : BindingOk R dec S) : BindingOkM R dec S :=
   bindingOkM_of hb (termLenOkM_of_B1 hq hb.termLenOk)
-
-theorem BindingOkM.toB1 {R : RunCfg} {dec : CCDec} {S : State}
-    (hq : ∀ i : Fin R.N, S.queue[i.val]! = []) (hb : BindingOkM R dec S) : BindingOk R dec S :=
-  hb.toB1' (hb.termLenOkM.toB1 hq)
 
 theorem BindingOkM.factsWf {R : RunCfg} {dec : CCDec} {S : State} (hb : BindingOkM R dec S) :
     FactsWf R S :=

@@ -9,13 +9,13 @@ receipt of `deliver`'s resolution).
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__reader
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
 public import Perennial.Spec.strconv.FormatUint
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__running
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__pick
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__deliver
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessPersist
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__deliver
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__pick
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__reader
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__running
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 public import Proof.ReceiptTactics
 public import Perennial.Proof.internal.strconv.FormatBasics
@@ -83,79 +83,6 @@ private theorem gset_insert_eq (c : List w8) (U : GSet (List w8)) :
 /-- The counter below the receipts' bound. -/
 private theorem kv_bound {B : Nat} (hB : B + 3 ≤ 2 ^ 61) (n : Nat) (h : n - 1 + 1 < B) (h1 : 1 ≤ n) :
     n < 2 ^ 61 := by omega
-
-theorem Cluster.reader.wp_proof (wp_FormatUint : strconv.FormatUint.spec (GF := GF) (hG := hG))
-    (wp_running : Cluster.running.spec (GF := GF) (hG := hG))
-    (wp_pick : Cluster.pick.spec (GF := GF) (hG := hG))
-    (wp_deliver : Cluster.deliver.spec (GF := GF) (hG := hG)) :
-    Cluster.reader.spec (GF := GF) (hG := hG) := by
-  intro c γ
-  wp_start as ⟨#Hc, Htok, Hro, %Hreads⟩
-  ihave #Hc' := Hc
-  iunfold antCluster at Hc'
-  icases Hc' with ⟨%cfg, %r, %ns, %stop, #Hcfg, %Hcok, %Hmode, #Hr, #Hrec, #Hro', #Hnodes, #Hstop, #Hbc,
-    #Hnj, #Hmu, #Hinv, %Hfits, #Hpm⟩
-  ihave Hcf := Hcfg
-  iStructNamed Hcf
-  imod (receipt_zero (GF := GF)) with Hr0
-  wp_auto
-  ihave #Hsc : isPkgInit (PROP := IProp GF) pkg_id.strconv $$ []
-  · iPkgInit
-  ihave IH : iprop(∃ kv : w64, "c" ∷ c_ptr ↦ c ∗ "k" ∷ k_ptr ↦ kv ∗ "Hrd" ∷ readerOwn γ kv ∗
-      "Hrk" ∷ ⧗ (uint.nat kv - 1) ∗ "%Hk1" ∷ ⌜1 ≤ uint.nat kv⌝) $$ [c k Hro Hr0]
-  · iexists (W64 1)
-    iframe
-    ipureintro; decide
-  wp_for IH
-  wp_apply wp_running c γ $$ [$Hpkg $Hc] as %b -
-  wp_if_destruct
-  · try wp_auto
-    wp_apply +noauto wp_pick c γ $$ [$Hpkg $Hc] as %n ⟨%j, #Hn⟩
-    wp_take_receipt as Hr1
-    ihave ⟨%Hlt, Hrk⟩ := receipt_add_one_lt (GF := GF) _ $$ [$Hr1 $Hrk]
-    have hkb : uint.nat kv < 2 ^ 61 := kv_bound Hfits _ Hlt Hk1
-    wp_apply wp_FormatUint kv (W64 10) (by decide) (by decide) $$ [$Hsc]
-    try wp_auto
-    wp_apply +noauto wp_string_to_bytes as %ds ⟨Hds, -⟩
-    imod ownSlice_persist $$ Hds with #Hds
-    iunfold readerOwn at Hrd
-    icases Hrd with ⟨Hrd, HU, %N, #Hcl⟩
-    imod (auth_set_alloc _ _ _ (rctx_fresh kv Hk1)) $$ Hrd with ⟨Hrd, Hok⟩
-    imod rawNode_read_mint (GF := GF) γ.raft N _ _ ⊤ (fun _ _ => CoPset.mem_full) $$ Hcl HU
-      %(rctx_fresh kv Hk1) with ⟨HU, Hfr, #Hau⟩
-    wp_take_receipt as Hr2
-    wp_apply wp_deliver c γ n j _ $$ [$Hpkg $Hc $Hn Hds Hok Hfr Hr2]
-    · iunfold inputOk
-      iright; iright; ileft
-      isplitr
-      · ipureintro; exact ⟨rfl, Hreads⟩
-      iexists _
-      isplitr [Hok Hfr Hr2]
-      · iexact Hds
-      iunfold readOk
-      iframe Hok Hfr Hau Hr2
-    try wp_auto
-    wp_for_post
-    iframe
-    iexists _
-    iframe
-    isplitl [Hrd HU]
-    · iunfold readerOwn
-      rw [rctx_step kv Hk1 hkb]
-      isplitl [Hrd]
-      · iexact Hrd
-      isplitl [HU]
-      · rw [← gset_insert_eq]; iexact HU
-      iexists N; iexact Hcl
-    isplitl [Hrk]
-    · have : uint.nat (kv + W64 1) - 1 = uint.nat kv - 1 + 1 := by word
-      rw [this]; iexact Hrk
-    ipureintro; word
-  · wp_if_destruct
-    · try wp_auto
-      iapply HΦ
-      iframe
-    · exfalso; cases b <;> simp_all
 
 /-- (#33 parity B2, harness round 32) **Under B2** (`Cluster.reader.specB2`): `Cluster.reader.wp_proof` over
 the B2 callees (`running`, `pick`, `deliver`), its inputs `inputOkB2`'s B1 arm. -/

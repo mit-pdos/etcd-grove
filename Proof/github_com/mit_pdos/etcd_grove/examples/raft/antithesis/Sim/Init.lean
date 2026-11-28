@@ -287,10 +287,6 @@ theorem antSim_initS (R : RunCfg) (dec : CCDec) (V : Fin R.N → NodeView) (hV :
     · intro p hp; cases hp
     · intro m hm; cases hm
 
-/-- **The initial state** (B 755-764). -/
-theorem antSim_init : antSim_init.stmt := fun R dec V hV =>
-  ⟨initS R, prefix_init R, antSim_initS R dec V hV⟩
-
 end init
 
 end AntSim

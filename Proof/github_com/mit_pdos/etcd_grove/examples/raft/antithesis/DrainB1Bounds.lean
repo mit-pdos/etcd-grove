@@ -40,33 +40,6 @@ variable [GooseExts]
 theorem bootLog_length_le (R : AntSim.RunCfg) : (AntSim.bootLog R).length ≤ 1 := by
   unfold AntSim.bootLog; split <;> simp
 
-/-- **Without reads, the view's read requests are within any bound**: none deferred, a leader's
-queue empty (`NodeFacts`). -/
-theorem readNums_noReads {R : AntSim.RunCfg} {n : Fin R.N} {v : AntSim.NodeView} {K : Int}
-    (hf : AntSim.NodeFacts R n v) (hr : R.md.reads = false) : AntSim.ReadNums K v.ps := by
-  refine ⟨fun p hp => ?_, fun hl q hq => ?_⟩
-  · rw [hf.pend0 hr] at hp; cases hp
-  · rw [hf.roPend hr hl] at hq; cases hq
-
-/-- **Without reads, the drain's cause's numbers**: its index and log term (`ViewNormal`), not a
-proposal, and no `MsgReadIndex` (the network's messages are under the mask, `MsgMask`). -/
-theorem causeNums_noReads {R : AntSim.RunCfg} {dec : CCDec} {S : AntCheck.State} {net : List Msg}
-    {n : Fin R.N} {v : AntSim.NodeView} (hnet : AntSim.NetOk R S net)
-    (hv : AntSim.NodeOk R dec S net n v) (hN : ViewNormal v) (hr : R.md.reads = false) :
-    ∀ m, v.cause = some m → AntSim.InNums (2 ^ 61) m ∧ m.ty ≠ .propose ∧
-      (m.ty = .readIndex → AntSim.MsgNums (2 ^ 61) m) := by
-  intro m hm
-  obtain ⟨-, hi, hl, hp⟩ := hN.2 m hm
-  refine ⟨⟨hi, hl⟩, hp, fun hty => ?_⟩
-  have hmn := (hv.cause m hm).1
-  have hmask := hnet.2.2.2.2.1 m hmn
-  exfalso
-  rcases hmask.2.2.1 with h | h
-  · unfold AntSim.NetTy at h
-    rw [hty, hr] at h
-    rcases h with h | h | h | h | h | h | ⟨-, h | h⟩ | ⟨h, -⟩ | ⟨-, h⟩ <;> cases h
-  · rw [hty] at h; cases h
-
 end pure
 
 /-! ## A node's numbers, from its log's records and the term budget -/

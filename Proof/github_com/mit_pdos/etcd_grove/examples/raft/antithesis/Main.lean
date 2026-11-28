@@ -13,7 +13,7 @@ verdict is `Accepts`' one, of kind `Accepted`, so no panic.
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Main
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RunCluster
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DefaultConfig
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrawMode
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.MainScope

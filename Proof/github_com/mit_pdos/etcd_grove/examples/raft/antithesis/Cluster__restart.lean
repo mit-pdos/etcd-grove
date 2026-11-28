@@ -11,7 +11,7 @@ fresh token.
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__restart
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__run
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock

@@ -34,19 +34,6 @@ variable {cf : CfgM} {N : Nat} {kk : NodeK} {cc : Bool}
 /-- The view `w` with raft's protocol state `s`. -/
 def NodeView.withP (w : NodeView) (s : PState) : NodeView := { w with r := { w.r with p := s } }
 
-/-- **`QsOk` with pre-vote off** (no self pre-vote): the S4 shape, a self-acknowledgement or a
-self-vote at the node's term. -/
-theorem QsOk.old {R : RunCfg} {S : AntCheck.State} {n : Fin R.N} {v : NodeView} {q : Msg}
-    (h : QsOk R S n v q) (hk : (R.k n).prevote = false) :
-    q.src = nodeId n ∧ q.dst = nodeId n ∧ q.term = v.ps.term ∧ q.reject = false ∧
-    ((q.ty = .appResp ∧ v.ps.role = .leader ∧
-        AckIn S (nameOf (nodeId n)) (nameOf (nodeId n)) (uint.Z v.ps.term) (uint.Z q.index)) ∨
-     (q.ty = .voteResp ∧
-        { voter := nameOf (nodeId n), term := uint.Z v.ps.term, cand := nameOf (nodeId n) } ∈ S.votes)) := by
-  obtain ⟨h1, h2, h3, ⟨h4, h5⟩ | ⟨-, -, -, h6, -⟩⟩ := h
-  · exact ⟨h1, h2, h4, h3, h5⟩
-  · rw [hk] at h6; cases h6
-
 /-! ## `PendOk` per message type -/
 
 /-- `PendOk` reads only the view's role, term, vote, log, base, commit, `Match`, `by` and cause. -/

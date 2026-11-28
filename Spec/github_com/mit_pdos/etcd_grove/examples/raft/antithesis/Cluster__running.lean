@@ -1,11 +1,11 @@
 /-
-Lean-first (no Rocq counterpart). #33 parity B1, specs first (`notes/antithesis-parity-design.md` §3;
-the vocabulary is `HarnessRun.lean`'s).
-`(*Cluster).running(d)`: sleeps `d`; whether the run goes on.
+Lean-first (no Rocq counterpart). #33 parity B2 (`notes/antithesis-parity-design.md` §3.5, §4; the
+vocabulary is `HarnessDur.lean`'s): the spec of `(*Cluster).running(d)`, `Cluster.running.specB2`.
+(Until 2026-11-28 it was in `SpecsB2.lean`, beside B1's spec of this file, removed with B1's proofs.)
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessDur
 
 @[expose] public section
 
@@ -28,11 +28,11 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- See the file header. -/
-abbrev Cluster.running.spec : Prop :=
-  ∀ (c : Loc) (γ : AntNames) (d : w64),
+/-- **`(*Cluster).running(d)` under B2** (`Cluster.running.spec`'s text over the B2 vocabulary). -/
+abbrev Cluster.running.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2) (d : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ }}
+      antClusterB2 c γ }}
     (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"running")) (Val #d))
   {{ (b : Bool), RET #b; True }}
 

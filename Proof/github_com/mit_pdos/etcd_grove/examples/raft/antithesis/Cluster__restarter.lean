@@ -9,7 +9,9 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__restarter
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__restart
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__deliver
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__pick
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__running
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RangeRo
 

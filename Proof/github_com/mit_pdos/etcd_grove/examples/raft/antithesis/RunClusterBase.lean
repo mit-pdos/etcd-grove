@@ -1,6 +1,6 @@
 /-
 Lean-first (no Rocq counterpart). #33 parity B1/B2: `RunCluster`'s proofs' shared definitions and
-lemmas (moved out of `RunCluster.lean`, the B1 proof, unchanged, for the B2 proof `RunClusterB2.lean`;
+lemmas (moved out of B1's proof of `RunCluster`, unchanged, for B2's, `RunCluster.lean`;
 #33 parity B2, harness round 33): the run's configuration of a mode within B1's mask (`runCfgOf`)
 and the fresh views (`viewInit`); the network adders' shares (`qh`); lists over `finRange`; a made
 node (`nodeMade`, `nodeMade_own`); the read-only range loop (`wp_slice_for_range_ro`).
@@ -30,34 +30,6 @@ attribute [-instance] pure_wp_slice_for_range
 section cfg
 variable [GooseExts]
 
-/-- **The run's configuration of a mode drawn within B1's mask** (`ModeRun`'s `R`). -/
-def runCfgOf (m : H.Mode) (h : InScope b1Scope m) : AntSim.RunCfg where
-  N := uint.nat m.Nodes'
-  K := uint.nat m.Voters'
-  boot := m.Boot'
-  k := fun _ => modeK m
-  md := scopeMd b1Scope m
-  drv := modeDrv m
-  hK := by
-    have h3 : uint.nat (W64 3) = 3 := rfl
-    have h5 : uint.nat (W64 5) = 5 := rfl
-    obtain ⟨hN, hV, -⟩ := h
-    rcases hV with hV | ⟨-, hN', hV⟩
-    · rw [hV]; rcases hN with hN | hN <;> rw [hN] <;> omega
-    · rw [hV, hN']; omega
-  hKpar := fun _ => by
-    have h3 : uint.nat (W64 3) = 3 := rfl
-    have h5 : uint.nat (W64 5) = 5 := rfl
-    obtain ⟨hN, hV, -⟩ := h
-    rcases hV with hV | ⟨-, -, hV⟩
-    · rw [hV]; rcases hN with hN | hN <;> rw [hN] <;> omega
-    · rw [hV]; omega
-  hpv := fun _ _ => rfl
-
-theorem modeRun_runCfgOf (m : H.Mode) (h : InScope b1Scope m) :
-    ModeRun b1Scope m (runCfgOf m h) :=
-  ⟨rfl, rfl, rfl, fun _ => rfl, rfl, rfl⟩
-
 /-- A node's raft state at the run's start (`PInitR`). -/
 def rInit (R : AntSim.RunCfg) : RState :=
   { p := { term := W64 (if R.boot then 1 else 0), vote := W64 0, lead := W64 0, role := .follower,
@@ -70,14 +42,6 @@ state's. -/
 def viewInit (R : AntSim.RunCfg) : AntSim.NodeView :=
   { r := rInit R, delivered := [], dur := AntSim.durOf (rInit R), conf := R.c0, alive := false,
     byE := go!"boot" }
-
-/-- A mode within B1's mask: `1 ≤ Voters ≤ Nodes ≤ 5`. -/
-theorem inScope_b1_sizes {m : H.Mode} (h : InScope b1Scope m) :
-    1 ≤ uint.Z m.Voters' ∧ uint.Z m.Voters' ≤ uint.Z m.Nodes' ∧ uint.Z m.Nodes' ≤ 5 := by
-  obtain ⟨hN, hV, -⟩ := h
-  rcases hV with hV | ⟨-, hN5, hV3⟩
-  · rw [hV]; rcases hN with hN | hN <;> rw [hN] <;> decide
-  · rw [hN5, hV3]; decide
 
 theorem viewInit_fresh (R : AntSim.RunCfg) : AntSim.FreshView R (viewInit R) := by
   unfold AntSim.FreshView AntSim.PInitR AntSim.NodeView.Idle
@@ -184,55 +148,6 @@ def nodeMade (c n : Loc) (i : Nat) (γch : ChanNames) : IProp GF :=
     n.[H.node, go!"role"] ↦ (zero_val GoString) ∗ n.[H.node, go!"hs"] ↦ null ∗
     n.[H.node, go!"cause"] ↦ null ∗ n.[H.node, go!"applied"] ↦ W64 0 ∗
     n.[H.node, go!"conf"] ↦ null)
-
-/-- **A made node, in the run** (`γ` its names, `γ.inCh j` its channel's): its read-only record (the
-channel a bag of `inputOk` inputs) and its goroutine's state before `start`, at the fresh view. -/
-theorem nodeMade_own (c : Loc) (γ : AntNames) (j : Fin γ.R.N) (n : Loc) :
-    ⊢ nodeMade (GF := GF) c n j.val (γ.inCh j) -∗ viewFrag γ j (viewInit γ.R) -∗ nodeLive γ j -∗
-      nodeDownRaft γ j ={⊤}=∗ nodeRO c γ n j ∗ nodeOwn c γ j n (viewInit γ.R) .down := by
-  iintro Hm Hv Hl Hdr
-  iunfold nodeMade at Hm
-  icases Hm with ⟨%ch, %d, #Hc, #Hid, #Hname, #Hin, #Hich, Hoch, #Hd, #Hlog, Hdisk, Hmem, Hrn, Hst,
-    Hrole, Hhs, Hcause, Happ, Hconf⟩
-  imod start_bag (V := H.input) (inputOk γ j) (ChanState.Buffered []) ch (γ.inCh j) trivial
-    $$ Hich Hoch with #Hbag
-  imodintro
-  isplitr
-  · iunfold nodeRO
-    iexists ch, d
-    iframe Hc Hin Hbag Hd Hlog
-    rw [show AntSim.nodeId j = W64 ((j.val : Int) + 1) from rfl]
-    isplitr
-    · iexact Hid
-    iexact Hname
-  · iunfold nodeOwn
-    iexists d, null, null, null, null, null, zero_val GoString, W64 0
-    dsimp only
-    iframe Hd Hmem Hrn Hst Hrole Hhs Hcause Happ Hconf Hv Hl Hdr Hdisk
-    isplitr
-    · ipureintro; exact viewInit_normal γ.R
-    ipureintro
-    exact ⟨viewInit_fresh γ.R, rfl⟩
-
-/-- **The network adders' shares joined**: what is left after `i` nodes and the shares of those `i`
-nodes make the whole right. -/
-theorem adders_join (c : Loc) (γ : AntNames) :
-    ∀ i, i ≤ γ.R.N → netAdder (GF := GF) c γ (qh i) ∗
-      ([∗list] j ∈ (List.finRange γ.R.N).take i, netAdder c γ (qh (j.val + 1))) ⊢ netAdder c γ 1
-  | 0, _ => by
-    simp only [List.take_zero]
-    rw [show qh 0 = 1 from rfl]
-    iintro ⟨H, -⟩; iexact H
-  | i + 1, hi => by
-    rw [finRange_take_succ i (by omega)]
-    iintro ⟨H, Hl⟩
-    icases (BigSepL.bigSepL_snoc).1 $$ Hl with ⟨Hl, Hi⟩
-    iapply adders_join c γ i (by omega)
-    iframe Hl
-    unfold netAdder
-    rw [← qh_succ i]
-    iapply njAdder_join
-    iframe H Hi
 
 end made
 

@@ -5,20 +5,20 @@ specs: the input's kind (`inputOk`, by cases) picks its client call: `n.step` (i
 `n.propose`, `n.readIndex` (the context's bytes as a string), `n.transferLeader`, `n.campaign`,
 `n.unreachable` (each drained by its own `by`, not `recv`: idle again, `nodeOwn_drained_idle`); the
 kinds of batches B2/B3 are not delivered (`inputOk`'s other arms). #33 parity B2: `Cluster.handle.specB2`
-(`SpecsB2.lean`) over its callees' B2 specs: B1's kinds, `inFlush` and `inWork` not delivered (batching
+over its callees' B2 specs: B1's kinds, `inFlush` and `inWork` not delivered (batching
 and async storage off in `DrainB2`), `inKill` the kill flag set or a fuse of 1 to 6 (`nodeOwnB2_killSet`).
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessInput
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__handle
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__step
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__campaign
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__propose
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__readIndex
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__step
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__transferLeader
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__campaign
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__unreachable
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessInput
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.coin
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.below
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.InputB2
@@ -44,71 +44,6 @@ variable [AntStor GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
-
-theorem Cluster.handle.wp_proof
-    (wp_step : node.step.spec (GF := GF) (hG := hG))
-    (wp_propose : node.propose.spec (GF := GF) (hG := hG))
-    (wp_readIndex : node.readIndex.spec (GF := GF) (hG := hG))
-    (wp_transferLeader : node.transferLeader.spec (GF := GF) (hG := hG))
-    (wp_campaign : node.campaign.spec (GF := GF) (hG := hG))
-    (wp_unreachable : node.unreachable.spec (GF := GF) (hG := hG)) :
-    Cluster.handle.spec (GF := GF) (hG := hG) := by
-  intro _ c γ n j v inp q
-  wp_start as ⟨#Hc, #Hn, Hown, Hinp, Had, Htok, %Hb1⟩
-  wp_auto
-  iStructNamedPrefix inp "I"
-  iunfold inputOk at Hinp
-  icases Hinp with (⟨%hk, %st, Hm⟩ | ⟨%hk, %data, #Hd, Hp⟩ | ⟨⟨%hk, %hr⟩, %ctx, #Hd, Hr⟩ |
-    ⟨⟨%hk, %ht, %hto⟩⟩ | %hk | %hk)
-  · rw [hk]
-    try wp_auto
-    wp_apply wp_step c γ n j v q inp.msg' st $$ [$Hpkg $Hc $Hn $Hown $Had $Htok $Hm] as %v' ⟨Hown, Had, Htok⟩
-    · ipureintro; exact Hb1
-    try wp_auto
-    iapply HΦ; iframe Hown Had Htok
-  · rw [hk]
-    try wp_auto
-    wp_apply wp_propose c γ n j v q inp.data' data $$ [$Hpkg $Hc $Hn $Hown $Had $Htok $Hd $Hp]
-      as %v' ⟨Hown, Had, Htok, %Hby⟩
-    · ipureintro; exact Hb1
-    try wp_auto
-    ihave Hown := nodeOwn_drained_idle c γ j n v' (by rw [Hby]; decide) $$ Hown
-    iapply HΦ; iframe Hown Had Htok
-  · rw [hk]
-    try wp_auto
-    wp_apply wp_bytes_to_string inp.data' ctx DFrac.discard $$ [Hd] as -
-    · iexact Hd
-    try wp_auto
-    wp_apply wp_readIndex c γ n j v q ctx $$ [$Hpkg $Hc $Hn $Hown $Had $Htok $Hr]
-      as %v' ⟨Hown, Had, Htok, %Hby⟩
-    · ipureintro; exact ⟨Hb1, hr⟩
-    try wp_auto
-    ihave Hown := nodeOwn_drained_idle c γ j n v' (by rw [Hby]; decide) $$ Hown
-    iapply HΦ; iframe Hown Had Htok
-  · rw [hk]
-    try wp_auto
-    wp_apply wp_transferLeader c γ n j v q inp.to' $$ [$Hpkg $Hc $Hn $Hown $Had $Htok]
-      as %v' ⟨Hown, Had, Htok, %Hby⟩
-    · ipureintro; exact ⟨Hb1, ht, hto⟩
-    try wp_auto
-    ihave Hown := nodeOwn_drained_idle c γ j n v' (by rw [Hby]; decide) $$ Hown
-    iapply HΦ; iframe Hown Had Htok
-  · rw [hk]
-    try wp_auto
-    wp_apply wp_campaign c γ n j v q $$ [$Hpkg $Hc $Hn $Hown $Had $Htok]
-      as %v' ⟨Hown, Had, Htok, %Hby⟩
-    · ipureintro; exact Hb1
-    try wp_auto
-    ihave Hown := nodeOwn_drained_idle c γ j n v' (by rw [Hby]; decide) $$ Hown
-    iapply HΦ; iframe Hown Had Htok
-  · rw [hk]
-    try wp_auto
-    wp_apply wp_unreachable c γ n j v q inp.to' $$ [$Hpkg $Hc $Hn $Hown $Had $Htok]
-      as %v' ⟨Hown, Had, Htok, %Hby⟩
-    · ipureintro; exact Hb1
-    try wp_auto
-    ihave Hown := nodeOwn_drained_idle c γ j n v' (by rw [Hby]; decide) $$ Hown
-    iapply HΦ; iframe Hown Had Htok
 
 theorem Cluster.handle.wp_proofB2
     (wp_step : node.step.specB2 (GF := GF) (hG := hG))

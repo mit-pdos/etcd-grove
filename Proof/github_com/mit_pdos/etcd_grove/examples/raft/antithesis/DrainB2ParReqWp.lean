@@ -13,7 +13,10 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2ParPhases
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1SendWp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.Mono
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__emit
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__reportCause
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__sendEv
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__sendMsg
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.isRequest
 
 @[expose] public section

@@ -421,47 +421,6 @@ theorem setV_self_s {N : Nat} {V : Fin N → AntSim.NodeView} {j : Fin N} {v : A
   · rename_i hij; subst hij; exact h.symm
   · rfl
 
-/-- **(B2) Node `j`'s binding relation, read from the run's invariant** (`view_update.law` at
-`v' = v`, as `view_quiet`): some checker state and sent list at which node `j`, at its view `v`, is
-related (`NodeOk`): its pending messages' `MsgMask`, `PendOk`, `XPendOk` (`pendFacts_of`). -/
-theorem drain_peekB1 (h_vu : view_update.law (GF := GF)) (h_lo : nodeLive_over.law (GF := GF))
-    (γ : AntNames) (j : Fin γ.R.N) (v : AntSim.NodeView) :
-    inv antN (antInv (GF := GF) γ) ∗ viewFrag γ j v ∗ nodeLive γ j ⊢
-      |={⊤}=> ⌜∃ (S : AntCheck.State) (net : List Msg), AntSim.NodeOk γ.R γ.dec S net j v⌝ ∗
-        viewFrag γ j v ∗ nodeLive γ j := by
-  iintro ⟨#Hinv, Hv, Hl⟩
-  iinv Hinv with >Hi Hclose
-  iunfold antInv at Hi
-  icases Hi with (Hi | Hover)
-  · iunfold antOpen at Hi
-    icases Hi with ⟨%evs, %S, %V, %net, %xnet, %G, Hstr, Hviews, Hnet, Hxnet, %Hpure, #HF⟩
-    imod h_vu (⊤ \ ↑antN) γ j V v v $$ [Hv Hviews] with ⟨%HVj, Hv, Hviews⟩
-    · iframe Hv Hviews
-    rw [setV_self_s HVj]
-    imod Hclose $$ [Hstr Hviews Hnet Hxnet] with -
-    · inext
-      iunfold antInv
-      ileft
-      iunfold antOpen
-      iexists evs, S, V, net, xnet, G
-      iframe Hstr Hviews Hnet Hxnet HF
-      ipureintro; exact Hpure
-    imodintro
-    iframe Hv Hl
-    ipureintro
-    exact ⟨S, net, by rw [← HVj]; exact Hpure.1.2.1.2.2.2.2 j⟩
-  · iexfalso
-    iapply h_lo γ j
-    iframe Hl Hover
-
-/-- **The pending messages' facts** out of `NodeOk`. -/
-theorem pendFacts_of {R : AntSim.RunCfg} {dec : CCDec} {S : AntCheck.State} {net : List Msg}
-    {j : Fin R.N} {v : AntSim.NodeView} (h : AntSim.NodeOk R dec S net j v) :
-    (∀ q ∈ v.pend, AntSim.MsgMask R q ∧ AntSim.PendOk R.N (AntSim.nodeId j) v q) ∧
-      (∀ x ∈ v.xpend, AntSim.XPendOk R.N (AntSim.nodeId j) v.ps x) :=
-  ⟨fun q hq => ⟨h.facts.2.2.2.2.2.2.1 q hq, h.2.2.2.2.2.2.2.2.2.2.1 q hq⟩,
-    h.2.2.2.2.2.2.2.2.2.2.2.1⟩
-
 /-- Raft's shape of a message it hands out. -/
 theorem isRaftMsg_shape_s (γ : RaftNames) (id : w64) (st : MsgSt) :
     isRaftMsg (GF := GF) γ id st ⊢ ⌜SentMsgShape st⌝ := by
@@ -555,18 +514,6 @@ theorem sendFacts_of_x (γ : AntNames) (id : w64) (st : MsgSt) (x : XMsg)
   isplitr
   · iexact Hxf
   iexact Hto
-
-/-- **(B5) A `Ready`'s message frozen** (raft's `msgOwnZ` without the size flag, `maxData = none`):
-read-only, as `msgPtsC`, what `sendEv`, `sendMsg` and `sent` take. -/
-theorem msgOwnZ_ptsC (l : Loc) (dq : DFrac) (st : MsgSt) :
-    msgOwnZ (GF := GF) false l dq st ⊢ |==> msgPtsC l DFrac.discard DFrac.discard false st := by
-  unfold msgOwnZ
-  iintro ⟨%c, Hc, %H⟩
-  imod msgPtsCC_persist _ _ _ $$ Hc with Hc
-  imodintro
-  rw [← H.1]
-  iapply msgPtsCC_msgPtsC _ _ _ _ c H.2.1.1
-  iexact Hc
 
 end proof
 
