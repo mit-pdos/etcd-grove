@@ -60,13 +60,14 @@ def pageBuf (v : GoAny) : IProp GF :=
     s ↦* List.replicate 4096 (W8 0))
 
 /-- **What a caller of the page pool's `Get` lends its `New`** (U11i): a resource `P` that
-excludes the whole of `boltState`'s validity token `γ` (the database's `B.bq`; `N` its namespace). Every caller of `Get` is inside a
+excludes any share of `boltState`'s validity token `γ` (the database's `B.bq`; `N` its namespace). Every caller of `Get` is inside a
 `Commit`, which holds the client's commit update over `boltState γ 1` (an atomic update excludes
-the whole state: opening it gives the state); `Open`, while it writes its named result `db`
-(which `New` reads), holds the whole `boltState` itself, so no `New` runs then (`Open.lean`). The
+the whole state: opening it gives the state, its token whole); `Open`, while it writes its named result `db`
+(which `New` reads), holds a share of the token itself (all of `boltState`, or, in the crash-mode
+`Open`, the client's half: W6), so no `New` runs then (`Open.lean`). The
 caller gets `P` back (`Get` returns `R`). -/
 def poolR (γ : GName) (N : Namespace) (P : IProp GF) : IProp GF :=
-  iprop(P ∗ □ (P ∗ ghostVar γ 1 () ={⊤ \ ↑N}=∗ False))
+  iprop(P ∗ □ (∀ q : Qp, P ∗ ghostVar γ q () ={⊤ \ ↑N}=∗ False))
 
 /-- A logger whose dynamic type is a pointer type holds a location (batch 34: Go's `lg !=
 discardLogger` compares at the dynamic type, a pointer type's `==` on locations; the model's
@@ -103,10 +104,8 @@ def dbFixed (γ : GName) (N : Namespace) (db sp : Loc) : IProp GF :=
     (∃ lg, db.[DB, go!"logger"] ↦□ lg ∗ ⌜logPtrTyped lg⌝))
 
 /-- **The file's mode** (W1 of `plans/bbolt-crash-plan.md` §7; persistent): outside a crash
-invariant (`p.cs = none`), the sync options' values, of which, if the file system does not fail and
-the opened file's meta tails were zero (`metaTailsZero X0`, `Open`'s interim condition until the
-tails are known zero: the crash invariant's reference image needs them), one is on, the opened file's
-bytes `X0` being a database image (`fileOK`: what `TailsZeroOnOpen` speaks of); inside one
+invariant (`p.cs = none`), the sync options' values, of which, if the file system does not fail,
+one is on; inside one
 (`p.cs = some c`), its names are bbolt's (closing token `gbq`, namespace `N .@ "crash"`), the file
 system does not fail, the crash invariant (`bCsInv`) and the sync options off (`bSyncs`). So crash
 mode is on iff `NoSync` and `NoGrowSync` are off and the file system does not fail (`Open` chooses it
@@ -114,10 +113,8 @@ then). Either way the registry `gcn` (`B.cn`, `cnReg`) holds the crash invariant
 (W3), `none` outside crash mode. -/
 def bMode (gbq gcn : GName) (N : Namespace) (db : Loc) (p : BFile) : IProp GF :=
   match p.cs with
-  | none => iprop((∃ (ns ngs : Bool) (X0 : List w8), db.[DB, go!"NoSync"] ↦□ ns ∗
-      db.[DB, go!"NoGrowSync"] ↦□ ngs ∗
-      ⌜(FsNoErr → metaTailsZero X0 → ns = true ∨ ngs = true) ∧
-        ∃ D, fileOK X0 X0.length D ∧ X0.length < 2 ^ 62 ∧ X0.length % 4096 = 0⌝) ∗
+  | none => iprop((∃ (ns ngs : Bool), db.[DB, go!"NoSync"] ↦□ ns ∗
+      db.[DB, go!"NoGrowSync"] ↦□ ngs ∗ ⌜FsNoErr → ns = true ∨ ngs = true⌝) ∗
       dghostVar gcn DFrac.discard (none : Option CsG))
   | some c => iprop(⌜c.gc = gbq ∧ c.N = N .@ "crash" ∧ FsNoErr⌝ ∗ bCsInv p ∗ bSyncs db p ∗
       dghostVar gcn DFrac.discard (some c.cg))
@@ -167,7 +164,7 @@ theorem bfile_out_dur (gbq gcn : GName) (N : Namespace) (db : Loc) (p : BFile) (
     (hE : (↑(N .@ "crash") : CoPset) ⊆ E) :
     ⊢ bMode (GF := GF) gbq gcn N db p -∗ bMeta p C L m -∗ bBytes p 0 (DFrac.own 1) xs -∗
       ghostVar gbq 1 () ={E}=∗ osMeta p.ino (DFrac.own 1) m ∗ osBytes p.ino 0 (DFrac.own 1) xs ∗
-        ⌜p.cs ≠ none → DurOut L xs⌝ := by
+        ⌜p.cs ≠ none → DurOut L xs ∧ m.cut = none ∧ ∃ l, m.xs = some l ∧ ∀ x ∈ l, x = m.size⌝ := by
   iintro #Hmd Hm Hb Hq
   unfold bMode
   cases hc : p.cs with
