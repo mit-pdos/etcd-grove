@@ -1,0 +1,367 @@
+pr	title	tier	draft	outcome	first_outcome	attempts	wall_min	vm_builds	vm_min	lean_add	lean_del	out_tok	input_tok	cache_read	new_axioms	axioms_unchanged	functions	draft
+22986	mvcc: hold store mutex across compaction job scheduling	A	True	proved	proved	1	36	2	33	6	3	15490	3517820	3200629	0	True	1	True
+22985	tools/etcd-dump-logs: use entry.GetType() to fix nil deref on normal entries [release-3.7 backport]	C		untouched		0												
+22984	MVCC correctness testing	C		untouched		0												
+22982	client/v3: use WithoutCancel for watch stream context	B	False	proved-new-axioms	proved-new-axioms	1	54	3	38	244	548	83701	22624793	21381622	1	True	0	False
+22981	api/etcdserverpb: redact simple token in raft log string	B	False	no-proof-change	no-proof-change	1	8	1	6	0	0	11329	2556255	2424686	0	True	0	False
+22980	api/v3rpc/rpctypes: map missing gRPC errors in errStringToError	B	False	proved	proved	1	36	2	31	28	2	15292	3702177	3338560	0	True	0	False
+22979	server/auth: avoid panic in AuthInfoFromTLS on non-TLS peer	B	False	no-proof-change	no-proof-change	1	7	1	4	0	0	9038	1467736	1409432	0	True	0	False
+22978	client/pkg/fileutil: fix TryLockFile build on plan9	C		untouched		0												
+22977	pkg/flags: return a copy from UniqueURLsMapFromFlag	C		untouched		0												
+22976	pkg/flags: return a copy from UniqueStringsMapFromFlag	C		untouched		0												
+22975	pkg/report: return a copy from Percentiles	C		untouched		0												
+22974	pkg/expect: return a copy from Lines	C		untouched		0												
+22973	client/v3/leasing: evaluate LEASE comparisons in cached txns	C		untouched		0												
+22972	pkg/traceutil: clamp negative InsertStep index to zero	A	False	proved	proved	1	29	4	26	6	1	16389	2786277	2559413	0	True	1	False
+22971	pkg/httputil: strip brackets from bare IPv6 host	C		untouched		0												
+22970	pkg/adt: guard nil intervals in tree queries	A	False	no-proof-change	no-proof-change	1	35	2	32	0	0	10634	2418356	2144190	0	True	1	False
+22969	client/v3: let WithValueBytes set the VALUE target	B	False	no-proof-change	no-proof-change	1	6	1	4	0	0	9469	2003264	1937358	0	True	0	False
+22968	client/pkg/verify: preserve unset env state in restore funcs	B	False	no-proof-change	no-proof-change	1	47	1	42	0	0	10086	1950275	1664667	0	True	0	False
+22967	pkg/schedule: make Stop idempotent	A	False	proved	proved	1	36	4	33	3	0	14580	3421723	3103351	0	True	1	False
+22966	client/pkg/transport: unblock LimitListener.Accept on Close	B	False	no-proof-change	stuck	2	13	3	10	0	0	13756	2494982	2350294	0	True	0	False
+22965	client/pkg/transport: include bare hosts in self-signed cert SAN	B	False	no-proof-change	no-proof-change	1	12	1	11	0	0	9634	1754109	1641315	0	True	0	False
+22964	pkg/featuregate: retain logger and name in DeepCopy	B	False	no-proof-change	no-proof-change	1	13	1	11	0	0	11448	2725584	2573422	0	True	0	False
+22963	pkg/crc: restore initial CRC on Reset	C		untouched		0												
+22962	pkg/ioutil: report consumed bytes on exactReadCloser overflow	C		untouched		0												
+22961	Documentation: explain performance testing architecture	C		untouched		0												
+22960	Move genproto to scripts/fix/genproto.sh	C		untouched		0												
+22959	client/v3: build the watch stream context with context.WithoutCancel	B	False	proved	proved	1	58	7	40	273	546	97657	28616100	27431786	0	True	0	False
+22957	scripts: add ETCD_CLUSTER_SIZE option to benchmark_test.sh	C		untouched		0												
+22956	auth: preserve JWT revision precision	B	False	proved	proved	1	30	2	26	24	24	12303	2723674	2432915	0	True	0	False
+22955	e2e: fix watch test with coreutils 9.12	C		untouched		0												
+22953	rafthttp: verify snapshot payloads with a SHA-256 trailer	B	False	proved-new-axioms	proved-new-axioms	1	128	10	31	2132	654	246198	93428721	89058413	2	False	0	False
+22952	client/v3/namespace: fix range end for prefixes ending in 0xff	C		untouched		0												
+22951	auth: preserve revision precision in JWT tokens	B	False	no-proof-change	no-proof-change	1	34	1	13	24	24	13424	2653912	2511972	0	True	0	False
+22950	client/pkg/transport: close accepted conn on keepalive setup failure	B	False	no-proof-change	no-proof-change	1	7	2	5	0	0	9985	1895033	1829750	0	True	0	False
+22949	client/pkg/transport: return nil conn when rwTimeoutDialer fails	B	False	no-proof-change	no-proof-change	1	10	1	6	0	0	9017	1485815	1372801	0	True	0	False
+22948	pkg/traceutil: re-enable steps when StepWithFunction panics	A	False	proved	proved	1	35	2	33	6	0	10891	2159311	1911536	0	True	1	False
+22947	pkg/proxy: avoid panic in computeLatency with tiny latencies	C		untouched		0												
+22946	pkg/flags: keep uint32Value unchanged on invalid input	C		untouched		0												
+22945	client/pkg/fileutil: propagate filepath.Walk errors in ListFiles	C		untouched		0												
+22944	pkg/flags: leave SelectiveStringsValue unchanged on rejected set	C		untouched		0												
+22943	pkg/ioutil: report short writes in PageWriter	C		untouched		0												
+22942	client/v3/namespace: fix prefixInterval upper bound for 0xff prefixes	C		untouched		0												
+22941	etcdserver: reject unknown AlarmAction with InvalidArgument	A	False	proved	proved	1	35	10	24	232	172	46930	15154592	14729126	0	True	1	False
+22940	[2026-11-23] Weekly depenency bump	C		untouched		0												
+22938	mvcc: allocate the KeyValues of a range in one batch	A	False	proved	proved	1	37	8	31	67	16	33026	5744979	5384103	0	True	1	False
+22931	mvcc: avoid reading a future revision in put	A	False	proved	proved	1	28	3	21	209	136	25389	4064563	3742303	0	True	1	False
+22929	server/proxy: scope serializable Range cache entries to the caller auth token	C		untouched		0												
+22927	server: check the storage quota against the current backend	A	False	axiom-invalidated	axiom-invalidated	2	34	8	15	106	29	45491	7373410	7017465	0	True	1	False
+22925	etcdserver: persist initial Raft state atomically in bootstrap WAL	B	False	axiom-invalidated	axiom-invalidated	1	24	1	5	0	0	38137	9750947	9412527	0	True	0	False
+22923	build(deps): bump github.com/cloudflare/cfssl from 1.7.1 to 1.7.2	C		untouched		0												
+22922	build(deps): bump github.com/GoogleCloudPlatform/testgrid from 0.0.178 to 0.0.179	C		untouched		0												
+22921	build(deps): bump github.com/grpc-ecosystem/grpc-gateway/v2 from 2.33.0 to 2.34.0	C		untouched		0												
+22920	build(deps): bump golang.org/x/vuln from 1.9.0 to 1.10.0	C		untouched		0												
+22918	build(deps): bump github.com/cloudflare/cfssl from 1.7.1 to 1.7.2 in /tools/mod	C		untouched		0												
+22917	build(deps): bump golang.org/x/tools from 0.52.0 to 0.53.0 in /tools/mod	C		untouched		0												
+22916	build(deps): bump golang.org/x/net from 0.62.0 to 0.63.0	C		untouched		0												
+22914	build(deps): bump golang.org/x/vuln from 1.9.0 to 1.10.0 in /tools/mod	C		untouched		0												
+22911	build(deps): bump github.com/grpc-ecosystem/grpc-gateway/v2 from 2.33.0 to 2.34.0 in /tools/mod	C		untouched		0												
+22910	Fix consistency flag error message	C		untouched		0												
+22909	Fix typo in cherry-pick docs	C		untouched		0												
+22908	embed: return an error for invalid CORS URLs in config files	C		untouched		0												
+22907	etcdctl: reject watch commands with more than two arguments	C		untouched		0												
+22904	etcdctl: fix consistency flag validation in member list	C		untouched		0												
+22902	storage/mvcc: add a reference model for index tests	C		untouched		0												
+22901	v3rpc: apply per-watch options when flushing pending watch responses	C		untouched		0												
+22900	backend: increment txReadBuffer bufVersion on reset	B	False	proved	proved	1	45	6	35	148	87	64205	16567084	15723985	0	True	0	False
+22898	Fix role permission range handling for empty keys	C		untouched		0												
+22897	Fix watch command argument parsing when exec arguments repeat	C		untouched		0												
+22896	lease: serialize renewals with scheduled checkpoints	B	False	proved	proved	1	54	9	43	251	32	46204	11228484	10401218	0	True	0	False
+22894	auth: preserve uint64 JWT revisions	B	False	proved	proved	1	10	2	7	24	24	12527	2253920	2114987	0	True	0	False
+22892	v3rpc: preserve options on pending watch responses	C		untouched		0												
+22890	mvcc: copy caller values retained by watch events	A	False	proved	proved	1	37	2	33	10	2	13757	3222256	2902745	0	True	1	False
+22888	mvcc: copy caller keys retained by storage	A	False	proved	proved	1	76	7	40	519	150	140250	34691698	33079606	0	True	2	False
+22886	mvcc: copy keys returned from fast ranges	A	False	proved	proved	1	65	3	43	21	14	19677	4849985	4281476	0	True	1	False
+22884	backend: invalidate cached read buffers on reset	B	False	proved	proved	1	44	4	34	116	75	60975	13382938	12527472	0	True	0	False
+22882	backend: preserve ordering in limited ranges	A	False	proved	proved	1	97	30	52	577	86	112830	31566084	29451501	0	True	1	False
+22880	tests/common: migrate TestCtlV3Lock to the common test framework	C		untouched		0												
+22879	tests/common: migrate TestEtcdHealthyWithTinySnapshotCatchupEntries	C		untouched		0												
+22878	client/transport: accept PEM-encoded CRL files	B	False	no-proof-change	no-proof-change	1	8	1	5	0	0	9252	1813576	1749490	0	True	0	False
+22875	client: limit size of TLS and YAML config files	C		untouched		0												
+22874	etcdctl: validate get output options up front	C		untouched		0												
+22873	etcdctl: bound /metrics response size in check datascale	C		untouched		0												
+22869	etcdserver: handle ambiguous MemberPromote outcomes	B	False	proved	proved	1	52	13	36	278	113	88906	26998615	26110923	0	True	0	False
+22867	[release-3.6] server/etcdserver/txn: treat a zero-length range_end as a single key	B	False	proved	proved	1	33	6	28	43	24	27049	5610410	5271122	0	True	0	False
+22866	mvcc: restore-robustness fix for out-of-order revisions	A	False	proved	proved	1	41	8	33	105	7	34993	10162989	9709501	0	True	1	False
+22865	etcdserver: return an uncertain-outcome error for MemberPromote after a lost forwarded response	B	False	proved	proved	1	39	9	29	90	26	44990	14501746	13937704	0	True	0	False
+22864	Document Bash 4.3+ requirement and check it in test_lib.sh	C		untouched		0												
+22863	tests/e2e: deflake TestResumeCompactionOnTombstone	C		untouched		0												
+22861	lease: return an error when persisted leases cannot be recovered	A	False	proved	proved	1	98	4	40	1119	1062	165550	84714224	82538740	0	False	5	False
+22859	docs: fix typos	C		untouched		0												
+22856	pkg/proxy: hide connection close while blackholed	C		untouched		0												
+22851	etcdmain: drop --discovery-proxy from help and sample config	C		untouched		0												
+22850	etcdserver: confirm leadership with the cluster before revoking expired leases	A	False	proved	proved	1	29	2	25	243	113	21254	4013697	3725278	0	True	2	False
+22849	etcdctl: handle bad txn input without panicking or hanging	C		untouched		0												
+22845	Reject snapshot restore revision bump that overflows int64	C		untouched		0												
+22842	test: Migrate Txn Range Consistency Tests to Common Testing Framework	C		untouched		0												
+22832	etcdutl: don't hang when the membership trim panics	C		untouched		0												
+22831	etcdutl: hash a temporary copy in hashkv so the input file is left untouched	C		untouched		0												
+22829	Documentation: fix dead links in contributor guide	C		untouched		0												
+22828	cache: deflake TestCacheCompactionResync	C		untouched		0												
+22827	etcdutl: clean up after a failed snapshot restore	C		untouched		0												
+22823	Fix TestLessorGrant to verify the expected lease error	C		untouched		0												
+22822	Rework on Raft async storage writes	A	True	axiom-invalidated	axiom-invalidated	1	9	3	3	0	0	35539	8460037	8301501	0	True	5	True
+22821	scripts: print PATH instructions after installing golangci-lint	C		untouched		0												
+22813	chore: migrate `ctl_v3_member_test.go`  tests to common testing framework	C		untouched		0												
+22812	mvcc, etcdutl: guard bytesToRev against malformed revision bytes (release-3.5)	C		untouched		0												
+22811	docs: classify all exit codes returned by etcdserver	C		untouched		0												
+22807	client/pkg/transport,server/embed: add poll-based file-backed trusted-CA rotation	B	False	proved	proved	1	70	5	57	1436	1214	60198	19996602	18916914	0	True	0	False
+22806	auth: avoid panic when the auth revision record is corrupted	B	False	proved	proved	1	49	5	35	37	28	24647	5814227	5258590	0	True	0	False
+22798	fix(test): TestMemberRemove flakiness	C		untouched		0												
+22797	server: use registration revision for watch Created header	A	False	proved	stuck	2	51	3	14	29	22	40227	11223586	10949300	0	True	2	False
+22789	Add AGENTS.md	C		untouched		0												
+22774	traceutil: bridge Trace with OpenTelemetry spans	A	False	proved-new-axioms	stuck	2	193	73	124	3215	925	475539	234271394	230749670	7	False	12	False
+22773	tests/antithesis: move initial Get request to entrypoint step	C		untouched		0												
+22772	etcdserver: check strict reconfig against the applied membership	B	False	no-proof-change	no-proof-change	1	22	2	18	0	0	10028	1859742	1681201	0	True	0	False
+22771	pkg/ioutil: enforce total byte limit in limitedBufferReader	C		untouched		0												
+22770	Cleanup verify go versions	C		untouched		0												
+22757	rafthttp: skip remote instead of panicking on malformed X-PeerURLs header	B	False	no-proof-change	no-proof-change	1	31	2	29	0	0	11182	2604126	2284111	0	True	0	False
+22751	rafthttp: return error on malformed msgappv2 protobuf	A	False	proved	stuck	2	33	8	15	58	23	32484	6801909	6489453	0	True	1	False
+22732	report: avoid NaN stats when every result fails	C		untouched		0												
+22731	fix: client/v3: data race on c.endpoints between dial() and SetEndpoints (autoSync)	A	False	proved	stuck	2	30	2	25	10	4	19654	3620633	3358309	0	True	1	False
+22730	etcdserver: skip expiry revokes proposed by a deposed leader	A	False	proved	proved	1	58	3	43	428	63	86998	24240387	22980388	0	True	1	False
+22713	etcdmain: centralize exit handling and unify exit codes	C		untouched		0												
+22712	wal: fsync tail file after ZeroToEnd in ReadAll	C		untouched		0												
+22704	feat: add --listen-curve-preferences to configure tls curves	B	False	no-proof-change	no-proof-change	1	28	1	24	0	0	12692	2790660	2568313	0	True	0	False
+22702	proxy/grpcproxy: do not coalesce a catching-up watcher past a gap	C		untouched		0												
+22701	contrib/mixin: count failed proposals over 15 minutes	C		untouched		0												
+22698	mvcc: eliminate allocations in watcher event filtering hot path	A	False	proved	proved	1	42	23	31	386	190	67949	18550150	18327183	0	True	1	False
+22684	server, etcdctl, etcdutl: disable Multipath TCP on listeners by default	C		untouched		0												
+22677	tests/robustness: derive Kubernetes watch ProgressNotify from resource	C		untouched		0												
+22675	server: add server-side health self-check with gRPC health reporting	A	False	proved	proved	1	82	9	61	2080	729	212407	114516843	112944011	0	True	1	False
+22674	server/v3rpc: drop events of canceled watches instead of buffering them	C		untouched		0												
+22666	server/auth: drop tokens when the auth store is recovered	A	False	proved	proved	1	56	7	40	61	37	29201	6690954	6140033	0	True	1	False
+22658	client/v3: fix nil panic in SetEndpoints on NewCtxClient	A	False	proved	proved	1	51	4	39	12	0	15144	3446584	2997875	0	True	1	False
+22657	tests: migrate elect test to common framework	C		untouched		0												
+22656	CHANGELOG(3.8): update go version entry to 1.27.3	C		untouched		0												
+22651	clientv3: Added opt-in gRPC health check dial options helper	C		untouched		0												
+22650	server: propagate raftRequest error from lease Checkpointer	B	False	no-proof-change	no-proof-change	1	30	1	27	0	0	11064	2331000	2064251	0	True	0	False
+22639	client/pkg/transport: apply timeouts through DialContext	B	False	no-proof-change	no-proof-change	1	16	1	14	8	5	11912	1867083	1740608	0	True	0	False
+22619	cache: initialize the demux before registering the store watcher	A	False	no-proof-change	no-proof-change	1	11	1	8	0	0	9300	2050169	1932685	0	True	2	False
+22618	cache: make the cache ready again after a watch retry	A	False	no-proof-change	no-proof-change	1	10	1	8	0	0	8862	1540462	1426256	0	True	2	False
+22617	client/v3: fail Mutex.Lock when its key was recreated while waiting	C		untouched		0												
+22616	etcdserver: read the whole range before sorting with SortOrder NONE	A	False	proved	proved	1	26	7	19	199	58	38472	7399642	6995655	0	True	2	False
+22615	etcdserver: fix range limit with non-key sort target and sort order NONE	A	False	proved	proved	1	33	13	24	213	56	45705	8271505	7812869	0	True	2	False
+22594	server: bound syncWatchers backend scan by entry count	B	False	pr-bug	pr-bug	1	12	1	3	0	0	22073	3456278	3362194	0	True	0	False
+22593	tests/integration/clientv3: replace flaky time.Sleep with require.Eve…	C		untouched		0												
+22589	etcdserver: reject downgrade requests when the cluster version is unset	B	False	no-proof-change	no-proof-change	1	10	1	6	0	0	13771	2537223	2399925	0	True	0	False
+22588	etcdctl: enforce context timeouts in role commands	C		untouched		0												
+22585	client: clear leasing cache Count after key delete	C		untouched		0												
+22584	docs: document etcdserver exit codes	C		untouched		0												
+22576	server: sync flag usage strings with etcd --help output	C		untouched		0												
+22575	server: fix nil pointer dereference in downgrade RPCs (#22574)	B	False	no-proof-change	no-proof-change	1	8	1	5	0	0	12142	2649758	2578146	0	True	0	False
+22566	transport: support programmatic TLS configuration for embedded etcd	B	False	proved	proved	1	35	3	29	22	13	25683	5406716	5097266	0	True	0	False
+22562	mvcc: fuzz compaction hashes and handle empty keep sets	A	False	proved	proved	1	48	1	37	8	49	13780	3073288	2724472	0	True	1	False
+22551	Update otel semconv with dependencies when possible	C		untouched		0												
+22550	Fix keys_only not including lease in response	A	False	proved	proved	1	127	50	87	1048	482	225356	84267679	80492862	0	True	19	False
+22544	cli: enforce context timeouts in lock commands	C		untouched		0												
+22541	tests/integration: add v3 auth matrix test	C		untouched		0												
+22529	etcdserver: advance appliedIndex and term when applying a leader snapshot	A	False	proved	proved	1	53	16	38	272	56	79069	22366910	21244985	0	True	1	False
+22527	etcdserver: wait for apply before retrying a rejected publish	A	False	proved	proved	1	33	3	26	231	5	34572	9720281	9267564	0	True	1	False
+22525	etcdserver: finish publishV3 when a leader snapshot already carries it	A	False	proved-new-axioms	proved-new-axioms	1	76	6	40	520	83	102072	43299324	40957492	1	False	3	False
+22521	cli: enforce context timeouts in role commands	C		untouched		0												
+22518	server/storage: fsync snap directory after adopting snapshot db	A	False	proved	proved	1	62	5	21	726	38	99500	34677377	33389628	0	True	1	False
+22515	mvcc: keep HashKV stable while a compaction deletes every key	A	False	proved	proved	1	32	4	27	71	21	16503	3713219	3435594	0	True	1	False
+22514	server/verify: remove invalid upper bound checks on consistent index and term	C		untouched		0												
+22513	test(etcdserver): fix state leakage in TestRangeSecObserve	C		untouched		0												
+22512	"Add ""task"" issue template, as discussed"	C		untouched		0												
+22511	contrib/mixin: fix etcdHighNumberOfLeaderChanges counting counter resets	C		untouched		0												
+22510	etcdserver: update applied index after applying a snapshot	A	False	proved	proved	1	52	7	39	187	67	70245	18184875	17127921	0	True	1	False
+22507	client/v3/leasing: reset Count to 0 when a cached key is deleted	C		untouched		0												
+22504	fix: tolerate already-removed snapshot db files during purge	C		untouched		0												
+22497	docs: fix anchor case in CONTRIBUTING.md table of contents	C		untouched		0												
+22496	etcdserver: decouple queued apply jobs from raft log lifetime	A	False	proved	proved	1	53	22	46	409	34	73885	24758550	23954934	0	True	3	False
+22495	pkg/wait: avoid full map scan in applyWait.Trigger	A	False	proved	proved	1	68	3	26	745	100	149127	54397442	53159603	0	True	3	False
+22494	fix(etcdctl): handle unhandled fmt.Scanf errors when reading passwords	C		untouched		0												
+22493	perf(auth): use process-local root identity for internal requests	A	False	proved-new-axioms	stuck	2	54	15	26	384	60	154621	44528735	43903340	2	False	1	False
+22482	Fix: handle error from io.ReadAll in gRPC proxy metrics handler	C		untouched		0												
+22481	rafthttp: prevent peerStatus from latching inactive after stream recovery	A	False	proved	proved	1	28	2	24	13	1	16158	4199640	3935273	0	True	2	False
+22479	refactor(etcdctl): replace single-case select with direct channel rec…	C		untouched		0												
+22478	fix(etcdserver): handle error from backend close in Bootstrap	B	False	not-applicable	not-applicable	1	2	0	0	0	0	7600	987060	928480	0	True	0	False
+22475	mvcc: add live KV payload size metric	A	False	proved	proved	1	53	8	30	421	217	119748	40671340	39538931	0	True	7	False
+22443	wal: apply entry truncation regardless of the opening snapshot	C		untouched		0												
+22441	rafthttp: return 400 when MsgSnap lacks Snapshot	B	False	proved	proved	1	32	9	28	11	4	21644	3908212	3605873	0	True	0	False
+22422	etcdctl: preserve the source prefix when resuming a mirror	C		untouched		0												
+22418	client/v3/leasing: clear cached response count on delete	C		untouched		0												
+22408	cache: apply the configured back-off and Get timeout	A	False	proved	proved	1	44	3	34	150	42	48013	15164158	14394654	0	True	3	False
+22399	pkg/flags: make UniqueURLs.Set replace the previous value	C		untouched		0												
+22398	server/proxy/grpcproxy: treat a zero-byte range end as open-ended in the cache	C		untouched		0												
+22396	server/embed: bound --auto-compaction-retention	C		untouched		0												
+22395	server/etcdserver: detect txn overlap for open-ended delete ranges	C		untouched		0												
+22393	docs: add EOL process documentation	C		untouched		0												
+22391	embed: close active peer connections after shutdown timeout	C		untouched		0												
+22390	docs: add AGENTS.md for AI-assisted contributions	C		untouched		0												
+22387	client/v3: stop concurrency waits when session expires	C		untouched		0												
+22385	Add nonblock logsink for non-blocking log writes to stderr/stdout/file	C		untouched		0												
+22384	client/v3: add ResumeMutex to concurrency package	C		untouched		0												
+22383	etcdctl: add --from-key to watch command	C		untouched		0												
+22380	wal: reduce per-record allocations in the decoder	C		untouched		0												
+22379	server/v2auth: reject empty permission patterns	C		untouched		0												
+22377	mvcc: keep the live value of a key re-created in the compacted revision	A	False	no-proof-change	no-proof-change	1	12	1	10	0	0	9413	1829020	1708316	0	True	2	False
+22369	Create complete PULL_REQUEST_TEMPLATE.md following CNCF standards (#2…	C		untouched		0												
+22359	clientv3/naming: reject range delete options in DeleteEndpoint	C		untouched		0												
+22358	pkg/adt: fix Int64Comparable Compare overflow and NewInt64Point endpoint overflow	B	False	no-proof-change	no-proof-change	1	27	1	25	0	0	8262	1509128	1342294	0	True	0	False
+22342	tests: close gRPC-level test gaps for server/etcdserver/api/v3election	C		untouched		0												
+22339	Storage correctness	C		untouched		0												
+22338	auth: add etcd_debugging_auth_simple_tokens metric	B	False	proved	proved	1	44	9	31	165	40	59677	16015651	15116496	0	True	0	False
+22333	MVCC benchmarks	C		untouched		0												
+22330	embed: wrap stdout/stderr log sinks with non-blocking timeout to prevent deadlock	C		untouched		0												
+22328	client v3: implement leader-aware balancer (via gRPC)	A	True	proved-new-axioms	proved-new-axioms	1	91	30	65	2414	1575	167444	76911234	74014547	3	False	8	True
+22304	storage/mvcc: bound the syncWatchers scan to watchBatchMaxRevs	B	False	proved-new-axioms	proved-new-axioms	1	94	56	56	2626	1129	245377	94823104	92444813	1	True	0	False
+22292	Support --created-notify for etcdctl	C		untouched		0												
+22291	client/v3: remove orphaned keepAlive entry on closeRequireLeader (fixes #22094)	B	False	proved	proved	1	39	7	34	64	32	25980	5425114	5001722	0	True	0	False
+22269	mvcc: Deflake `TestWatchVictims` with `synctime`	B	False	proved	proved	1	36	3	32	13	0	14261	3103103	2764187	0	True	0	False
+22265	mvcc: bound syncWatchers scan to deliverable revisions	B	False	pr-bug	pr-bug	1	8	1	2	0	0	14688	1889882	1809733	0	True	0	False
+22262	tests: migrate move leader test to common test framework	C		untouched		0												
+22261	fix sending v prefixed semver version to older etcd peer versions that use the coreos/go-semver	A	False	stuck	stuck	1	78	6	28	826	47	122919	47109013	45462265	4	False	3	False
+22260	amend e2e tests to read the built etcd version	C		untouched		0												
+22255	benchmark: add compaction benchmark subcommand	C		untouched		0												
+22253	client/v3: remove keepAlive entries without subscribers in closeRequireLeader (#22094)	B	False	proved	proved	1	45	3	38	62	31	24821	6053597	5572826	0	True	0	False
+22252	pkg/adt: fix int64 overflow in Int64Comparable.Compare	B	False	no-proof-change	no-proof-change	1	37	1	35	0	0	10151	1871943	1659070	0	True	0	False
+22249	tools/benchmark: measure watch event latency from the put that caused it	C		untouched		0												
+22245	Add lease test cases for TestKVGet	A	False	proved	proved	1	73	18	43	841	518	173165	56770960	55388687	0	True	19	False
+22243	server: bound hashKVHandler request body size	B	False	no-proof-change	no-proof-change	1	27	1	24	0	0	10982	2374513	2179679	0	True	0	False
+22242	trace: fix nonblocking read loop in issue #22214	A	False	proved	proved	1	51	5	32	495	31	76676	25742965	24985271	0	True	1	False
+22241	tests: Migrate TestWatchWithLowPermissionUser to common framework	C		untouched		0												
+22239	[release-3.7] etcdserver: handle updated semver versioning	C		untouched		0												
+22223	Raft async storage writes	A	False	axiom-invalidated	stuck	2	156	79	73	2244	1318	410612	209144724	205264271	0	True	4	False
+22220	Antithesis k8s - Update the image path to the full registry image reference	C		untouched		0												
+22215	etcdserver: refactor baseReadTx	A	False	proved	proved	1	59	19	33	1372	403	158600	51553428	49843761	0	True	7	False
+22213	[release-3.7] etcdctl: fix lease ID parsing in txn comparison	A	False	no-proof-change	no-proof-change	1	12	1	10	0	0	13097	3092926	2956934	0	True	1	False
+22211	concurrency: retain leader state in Resign when the delete transaction fails	C		untouched		0												
+22205	fix(membership): prevent panic in IsLocalMemberLearner during concurrent removal	A	False	pr-bug	pr-bug	1	2	0	0	0	0	7699	969278	911441	0	True	8	False
+22204	Add image scan script	C		untouched		0												
+22203	Add information about release announcements and docs	C		untouched		0												
+22192	fix robustness check failed due to nil pointer	C		untouched		0												
+22191	clientv3: remove canceled watch substream before broadcast	B	False	no-proof-change	no-proof-change	1	23	2	21	0	0	12260	2244343	2072777	0	True	0	False
+22190	etcdserver: don't read storage version from a closed backend	A	False	no-proof-change	no-proof-change	1	10	1	7	0	0	15325	3659104	3479659	0	True	1	False
+22188	membership: don't panic in IsLocalMemberLearner when local member is absent	B	False	proved	proved	1	39	2	33	35	30	26853	5272036	4874016	0	True	0	False
+22172	fix: ensure consistent Docker image manifest format across releases	C		untouched		0												
+22126	server: add defer cancel for context lifecycle safety and close response body on error	A	False	proved	proved	1	57	3	33	32	4	28670	7093237	6394280	0	True	1	False
+22125	server: fix infinite loop on snapshot write failure and session leak on expiry	C		untouched		0												
+22120	mvcc: convert TestCompactionHash to fuzz test	C		untouched		0												
+22113	naming/endpoints: reject range endpoint deletes	C		untouched		0												
+22099	fix(rafthttp): properly cancel context and close response body in snapshot sender	B	False	proved	proved	1	35	4	32	16	3	16412	3968008	3615532	0	True	0	False
+22098	fix(proxy): add dial timeout and prevent double-close in TCP proxy	C		untouched		0												
+22096	mvcc: expose the logical live-keyspace size as a metric	A	False	proved	proved	1	53	11	41	971	150	107010	40444153	39001983	0	True	5	False
+22095	server: add workload-adaptive auto-periodic compaction mode	B	False	proved	proved	1	53	7	46	64	31	37223	10828360	10058521	0	True	0	False
+22091	etcdutl: add init command	C		untouched		0												
+22087	client/v3: fix ctx/channel misalignment in closeRequireLeader	B	False	no-proof-change	no-proof-change	1	10	1	8	0	0	7341	933919	839590	0	True	0	False
+22078	add grpc gateway client metric	C		untouched		0												
+22076	etcdserver: fix grammatical errors in code comments	B	False	no-proof-change	no-proof-change	1	6	1	5	0	0	8178	1501428	1440292	0	True	0	False
+22075	etcdserver: fix typos in code comments	B	False	no-proof-change	no-proof-change	1	6	1	4	0	0	8245	1532287	1475060	0	True	0	False
+22067	tests/integration: poll instead of sleeping in TestV3WatchCancellation	C		untouched		0												
+22066	Fix the calculation of remaining bytes while sending snapshot to client.	C		untouched		0												
+22064	README: remove Go Report Card badge	C		untouched		0												
+22051	rafthttp: add byte-based backpressure to stream replication	A	False	proved	proved	1	58	19	44	228	44	81332	21376918	20431610	0	True	1	False
+22049	devcontainer image: drop sha checksum	C		untouched		0												
+22047	[release-3.6] Instrument watchstream send loop	C		untouched		0												
+22046	snap: keep snapshot db files until they have been applied	A	False	proved	proved	1	56	17	40	157	12	51734	14874166	13906125	0	True	1	False
+21995	tools: add continuous reporting feature to benchmark tool	C		untouched		0												
+21987	server/storage/backend: dedupe intra-batch duplicate keys in writeback before merge	A	False	no-proof-change	no-proof-change	1	7	1	5	0	0	7617	1017091	918348	0	True	1	False
+21982	server: commit compaction deletes after unlocking batch tx	A	False	proved	proved	1	77	20	42	1140	360	232340	102240271	100436405	0	True	1	False
+21979	Update TestEtcdHealthyWithTinySnapshotCatchupEntries to mitigate the context timeout flaky	C		untouched		0												
+21974	fix: remove extra spaces in comments	B	False	no-proof-change	no-proof-change	1	6	1	4	0	0	7274	1360148	1305011	0	True	0	False
+21971	Add release cadence section to ensure a more predictable release cycle	C		untouched		0												
+21968	mvcc: don't return ErrCompacted when compacting on the latest revision	A	False	proved	proved	1	55	12	40	282	70	85363	24041178	22765236	0	True	3	False
+21963	etcdmain: centralize exit handling	C		untouched		0												
+21960	fix(v3rpc): make lease keep-alive stream processing synchronous to prevent goroutine leak	C		untouched		0												
+21951	server/mvcc: add index-driven compaction feature gate	A	False	proved	proved	1	92	37	60	378	77	128502	54386679	51998611	0	True	4	False
+21938	Update release_mod to use discoverable local modules	C		untouched		0												
+21937	Clean up old module functions	C		untouched		0												
+21923	robustness: fix mixed-version robustness test failing	C		untouched		0												
+21920	tools/benchmark: add --output-format flag for JSON output	C		untouched		0												
+21909	auth: skip strict revision validation for verify-only JWT providers	B	False	no-proof-change	no-proof-change	1	38	1	35	0	0	12295	2921332	2631118	0	True	0	False
+21899	tests/robustness: add k8s-coverage-test make target	C		untouched		0												
+21881	grpcproxy: drop re-established Created in watch broadcast	C		untouched		0												
+21880	grpcproxy: honor client-supplied watch ID in watch proxy	C		untouched		0												
+21879	etcdutl: handle malformed revision key during snapshot restore	C		untouched		0												
+21874	rafthttp: bound msgappv2 entry count and size before allocating	A	False	proved	stuck	2	18	7	13	47	0	21794	4447653	4271017	0	True	1	False
+21867	etcdserver: remove stale members from backend during force-new-cluster	B	False	no-proof-change	no-proof-change	1	36	2	34	0	0	11738	2610349	2310565	0	True	0	False
+21862	etcdserver: allow defrag on learner members	C		untouched		0												
+21855	add test to validate ClusterVersionMetrics after restarting member	C		untouched		0												
+21845	auth: match (key, range_end) pair when updating role permission	B	False	proved	proved	1	60	19	42	667	318	138382	45946035	45561449	0	True	0	False
+21829	rafthttp: tolerate malformed peer version headers	A	False	proved	proved	1	54	2	30	70	33	19588	4426403	3933838	0	True	1	False
+21816	etcdctl: support custom check perf config	C		untouched		0												
+21814	grpcproxy: fix adding watchers to stopped watchBroadcast. Fixes #21813	C		untouched		0												
+21809	Set default Client.callOpts in NewCtxClient	B	False	no-proof-change	no-proof-change	1	14	1	13	0	0	8874	1860253	1751095	0	True	0	False
+21804	PR Draft: membership: fix SHA-1 panic under GODEBUG=fips140=only	B	False	proved-new-axioms	proved-new-axioms	1	98	16	77	1131	881	60937	20876901	18958620	1	False	0	False
+21803	tests/e2e: Added cluster rolling replacement strategy and tests	C		untouched		0												
+21795	scripts/container_scan.sh: add container image CVE scanning	C		untouched		0												
+21779	add test for leak of file lock	C		untouched		0												
+21776	[POC] feat: defragmented snapshots	A	False	proved	proved	1	54	4	37	273	160	42904	12424823	11566785	0	True	1	False
+21765	[RFC] clientv3: add context-keyed channel pool	A	False	proved	proved	1	94	48	61	1734	469	234588	94667980	92353046	0	True	6	False
+21764	v3rpc: add lightweight request audit logging	A	False	proved	proved	1	47	5	31	760	429	70995	30966310	29769184	0	True	1	False
+21759	[benchmark]: collect resource metrics during benchmark runs	C		untouched		0												
+21744	server, e2e: auto-promote learners that have caught up with the leader	A	True	proved	proved	1	32	2	23	84	30	35397	8923106	8460745	0	True	1	True
+21742	fix(etcdctl): parse lease txn compare values	C		untouched		0												
+21739	clientv3: don't log warn/error for expected context cancellation on shutdown	A	False	proved	proved	1	62	2	29	121	44	26949	7133024	6457219	0	True	2	False
+21732	docs: update HTTP links to HTTPS	C		untouched		0												
+21714	client/v3: improve error messages to include endpoint information	A	False	proved-new-axioms	proved-new-axioms	1	61	11	40	148	54	77680	24999256	24003020	1	True	1	False
+21684	v3rpc: return Unavailable instead of Unknown for ErrNotPrimary	B	False	proved	proved	1	38	2	33	135	88	25675	6108628	5535018	0	True	0	False
+21676	cache: add k8s-aligned ringbuffer helpers	B	False	no-proof-change	no-proof-change	1	30	1	28	0	0	10134	2373018	2109993	0	True	0	False
+21672	embed: add option for client listener	C		untouched		0												
+21651	server: limit gRPC-gateway request body size before decoding	C		untouched		0												
+21650	add --tls-curve-preferences flag to grpc-proxy	C		untouched		0												
+21639	fix: resolve transaction data inconsistency on followers	B	False	no-proof-change	no-proof-change	1	38	2	34	0	0	15937	3210656	2928021	0	True	0	False
+21621	etcdserver: add histogram for client certification expiry	C		untouched		0												
+21612	Add --keys-only option for mvcc range	B	False	proved	proved	1	44	1	37	3	3	13720	3392444	3001649	0	True	0	False
+21607	client/pkg/transport: add dynamic trust root reloading for TLSInfo	B	False	proved	proved	1	47	4	37	1454	1219	53531	19412542	18559690	0	True	0	False
+21604	cache: Add cache benchmarks	C		untouched		0												
+21602	Add regression tests for snapshot transfer	C		untouched		0												
+21600	cache: Add support for WithPrevKV() for watch	A	False	proved-new-axioms	proved-new-axioms	1	80	5	49	190	105	65691	20420211	18680270	1	False	2	False
+21596	Add benchmarks for range limit optimization	C		untouched		0												
+21595	etcdserver: propagate get() errors through doSerialize	B	False	proved	proved	1	44	3	32	140	146	47694	10819151	10314896	0	True	0	False
+21574	Cleanup snapshot force	A	False	proved	proved	1	70	12	48	422	232	184634	49220709	47866749	0	True	3	False
+21569	fix: Fix snapshot transfer error propagation	A	False	no-proof-change	no-proof-change	1	51	1	30	17	15	21094	5311439	4834199	0	True	1	False
+21541	Migrate antithesis to K8s	C		untouched		0												
+21485	Testing linearizability of cache in robustness tests	C		untouched		0												
+21472	robustness: 20221 reproduction	C		untouched		0												
+21471	robustness: implement cluster client endpoint switching	C		untouched		0												
+21401	Experimenting with making debug log level useful for debugging linearizability issues	A	True	proved-new-axioms	stuck	4	501	253	241	8692	2627	1373707	656210296	649357168	3	True	4	True
+21397	optimize scheduleCompaction	A	True	pr-bug	pr-bug	1	12	1	4	0	0	22678	2655673	2569551	0	True	1	True
+21368	add test and benchmark for scheduleCompaction	C		untouched		0												
+21333	tests: migrate ctl_v3_kv_test.go to common testing framework	C		untouched		0												
+21330	client/v3: validate key is non-empty before sending KV requests	B	False	proved	proved	1	67	5	56	118	5	52727	19095834	17723366	0	True	0	False
+21285	snap: write snapshots atomically and cleanup broken snapshots	B	False	no-proof-change	no-proof-change	1	32	1	28	0	0	14005	2709462	2449982	0	True	0	False
+21271	etcdserver: prevent re-adding learner with empty data-dir	C		untouched		0												
+21230	etcdctl: refactor global flags management and simplify command initialization	C		untouched		0												
+21209	robustness: add Count and Keys to Kubernetes traffic generator	C		untouched		0												
+21203	client/v3: Add configurable buffer limit for watch streams to prevent OOM	A	False	proved	proved	1	66	4	42	55	22	78170	21654675	20461542	0	True	1	False
+21202	etcdutl: Add three parameters in order to support more complex hashkv compare operations	A	False	proved	stuck	2	23	7	16	204	184	33545	6956451	6709978	0	True	1	False
+21201	etcdutl: add cases to hashkv_command_test	C		untouched		0												
+21165	concurrency: resign election on campaign failure	C		untouched		0												
+21156	tlsutil: add CAReloader for dynamic CA certificate reloading	C		untouched		0												
+21154	Time all stages of robustness tests using t.Run	C		untouched		0												
+21126	lease: Client should stop sending keepAlive requests after recv channel closed	B	False	proved	proved	1	43	10	37	66	32	30946	6353161	6001452	0	True	0	False
+21065	watch: Fix the deadlock between in-process client-server due to cancellation storm	B	False	proved-new-axioms	stuck	2	126	7	43	1913	789	344993	120709123	118773975	1	True	0	False
+20923	tests: refactor commonAllowedErrors to reduce duplication	C		untouched		0												
+20915	add support for building images using a ci pipeline	A	False	stuck	stuck	1	48	4	17	793	48	105781	35341388	34349219	6	False	3	False
+20908	tests: Add make-mirror test implementation	C		untouched		0												
+20837	tests: Migrate watch tests to common pkg	C		untouched		0												
+20819	[benchmark] a benchmark for k8s event workload	C		untouched		0												
+20774	etcdctl: fix lease comparison in txn	C		untouched		0												
+20731	clientv3: implement exponential backoff mechanism	A	False	proved-new-axioms	proved-new-axioms	1	73	4	51	251	30	45123	13285714	12145645	1	False	2	False
+20490	fix(grpcproxy): support grpc context propagation in grpc proxy	C		untouched		0												
+20449	grafana_dashboard: update `cluster` variable to follow kubernetes-mixin	C		untouched		0												
+20355	[Robustness] Timeout if watch doesn't collect all events within 1 second after writes finish and max revision is provided	C		untouched		0												
+20303	scripts: modernize SBOM generation and workflow	C		untouched		0												
+20270	etcdctl: add fake client for UT	C		untouched		0												
+20239	Add growing member test scenario	C		untouched		0												
+19935	client: Better error handling in Watcher.Close()	B	False	proved-new-axioms	proved-new-axioms	1	66	5	49	620	27	78415	16520204	15357241	1	True	0	False
+19809	Combine common txn arguments into TxnContext	A	True	proved	proved	1	32	7	25	230	112	65687	20953025	20452378	0	True	2	True
+19775	Add bearer support for authorization headers	B	False	proved	proved	1	53	6	47	129	95	25818	5505871	4955416	0	True	0	False
+19711	grpcproxy: add support for WatchRequest_ProgressRequest	C		untouched		0												
+19693	Bootstrap from backend position	A	False	proved	proved	1	48	14	32	242	223	106845	53836505	52819259	0	True	5	False
+19506	robustness-test: Migrate `experimental-compaction-batch-limit` flag	C		untouched		0												
+19397	chore: fix the output of `etcdctl watch -i`	C		untouched		0												
+19033	grpcproxy: use metadata instead of context withvalue in with client auth token	C		untouched		0												
+18886	release: release (undraft) GitHub release from release script	C		untouched		0												
+18779	Define a `DLocker` interface for distributed locker	C		untouched		0												
+18680	[WIP] Execute the same validation for TXN to avoid data inconsistency	A	False	proved	proved	1	50	3	33	17	44	22843	5192237	4735951	0	True	1	False
+18557	use uint64 for priority variable	C		untouched		0												
+18508	KEP-4578: make the featuragate test more extensible.	C		untouched		0												
+18472	etcdserver: add auto compaction interval option	B	False	proved	proved	1	53	7	47	83	47	36860	8286148	7570389	0	True	0	False
+18336	fix dial-timeout not affected for client watch command	C		untouched		0												
+18184	Experiments with replacing index implementation of `btree with key -> revisions` with `revision list of immutable trees`	A	True	pr-bug	pr-bug	1	5	0	0	0	0	21799	3464456	3367085	0	True	14	True

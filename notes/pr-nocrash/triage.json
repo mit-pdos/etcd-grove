@@ -1,0 +1,5761 @@
+[
+ {
+  "number": 22986,
+  "title": "mvcc: hold store mutex across compaction job scheduling",
+  "draft": true,
+  "base": "main",
+  "head": "e46cb1e1782188d5660fa9b46777d847623cf704",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22985,
+  "title": "tools/etcd-dump-logs: use entry.GetType() to fix nil deref on normal entries [release-3.7 backport]",
+  "draft": false,
+  "base": "release-3.7",
+  "head": "d7ebdf4ec1c77b357a7990b7aae21888c1ad9dce",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tools/etcd-dump-logs/main.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22984,
+  "title": "MVCC correctness testing",
+  "draft": false,
+  "base": "main",
+  "head": "0830a792398dad1a465cf7965abd5b1638fd97c6",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/correctness/client.go",
+   "server/storage/mvcc/correctness/describe.go",
+   "server/storage/mvcc/correctness/model.go",
+   "server/storage/mvcc/correctness/replay.go",
+   "server/storage/mvcc/correctness/traffic.go",
+   "server/storage/mvcc/correctness/types.go",
+   "server/storage/mvcc/correctness/validate.go"
+  ],
+  "nfiles": 11
+ },
+ {
+  "number": 22982,
+  "title": "client/v3: use WithoutCancel for watch stream context",
+  "draft": false,
+  "base": "main",
+  "head": "9a99773a5933ec0e4a899e56e0705571ab95d8ea",
+  "tier": "file",
+  "hit": [
+   "client/v3/watch.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/watch.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22981,
+  "title": "api/etcdserverpb: redact simple token in raft log string",
+  "draft": false,
+  "base": "main",
+  "head": "e0ebb4b89646a0cdb1d5ffd4dca7ac73d1057f3c",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "api/etcdserverpb/raft_internal_stringer.go"
+  ],
+  "go": [
+   "api/etcdserverpb/raft_internal_stringer.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22980,
+  "title": "api/v3rpc/rpctypes: map missing gRPC errors in errStringToError",
+  "draft": false,
+  "base": "main",
+  "head": "a032e1c25c5d9a4222166332c01949661542894c",
+  "tier": "file",
+  "hit": [
+   "api/v3rpc/rpctypes/error.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "api/v3rpc/rpctypes/error.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22979,
+  "title": "server/auth: avoid panic in AuthInfoFromTLS on non-TLS peer",
+  "draft": false,
+  "base": "main",
+  "head": "0db418c3b6be2a4297a6c0f1c8b5cf46cf9a4ee3",
+  "tier": "file",
+  "hit": [
+   "server/auth/store.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/auth/store.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22978,
+  "title": "client/pkg/fileutil: fix TryLockFile build on plan9",
+  "draft": false,
+  "base": "main",
+  "head": "f942f9060a71d07ff955d366b5c736c0412b0773",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/fileutil/lock_plan9.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22977,
+  "title": "pkg/flags: return a copy from UniqueURLsMapFromFlag",
+  "draft": false,
+  "base": "main",
+  "head": "db64cc9a910f242f5392c5b9f4289617584e84fd",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/flags/unique_urls.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22976,
+  "title": "pkg/flags: return a copy from UniqueStringsMapFromFlag",
+  "draft": false,
+  "base": "main",
+  "head": "d5c7ad40200d8873c0c431e735794b5df161e370",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/flags/unique_strings.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22975,
+  "title": "pkg/report: return a copy from Percentiles",
+  "draft": false,
+  "base": "main",
+  "head": "98206504003e6d58f3f3e3a84dd55cf1a155acdb",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/report/report.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22974,
+  "title": "pkg/expect: return a copy from Lines",
+  "draft": false,
+  "base": "main",
+  "head": "766f0f4c62034d2b2529ce61db4433fe46aabec5",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/expect/expect.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22973,
+  "title": "client/v3/leasing: evaluate LEASE comparisons in cached txns",
+  "draft": false,
+  "base": "main",
+  "head": "096d13ef424c3dd41ac2903ca93519accf35e083",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/leasing/util.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22972,
+  "title": "pkg/traceutil: clamp negative InsertStep index to zero",
+  "draft": false,
+  "base": "main",
+  "head": "2504a4ce80b43ba308b32b90d807b9459b9b94bb",
+  "tier": "file",
+  "hit": [
+   "pkg/traceutil/trace.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "pkg/traceutil/trace.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22971,
+  "title": "pkg/httputil: strip brackets from bare IPv6 host",
+  "draft": false,
+  "base": "main",
+  "head": "c194a750d4e2e391cd3ec868f6be9fbc3198323c",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/httputil/httputil.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22970,
+  "title": "pkg/adt: guard nil intervals in tree queries",
+  "draft": false,
+  "base": "main",
+  "head": "c5527090eff1bdc1522f7208b77da736d3a9e4e6",
+  "tier": "file",
+  "hit": [
+   "pkg/adt/interval_tree.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "pkg/adt/interval_tree.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22969,
+  "title": "client/v3: let WithValueBytes set the VALUE target",
+  "draft": false,
+  "base": "main",
+  "head": "cffa2549e25b1bd3c71d8583659222200a798f60",
+  "tier": "file",
+  "hit": [
+   "client/v3/compare.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/compare.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22968,
+  "title": "client/pkg/verify: preserve unset env state in restore funcs",
+  "draft": false,
+  "base": "main",
+  "head": "5dc974931d0ec9809bd34208b8f5ab762efa8331",
+  "tier": "file",
+  "hit": [
+   "client/pkg/verify/verify.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/verify/verify.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22967,
+  "title": "pkg/schedule: make Stop idempotent",
+  "draft": false,
+  "base": "main",
+  "head": "48e276b131185f6489aea5adb835b28fe34a90c7",
+  "tier": "file",
+  "hit": [
+   "pkg/schedule/schedule.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "pkg/schedule/schedule.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22966,
+  "title": "client/pkg/transport: unblock LimitListener.Accept on Close",
+  "draft": false,
+  "base": "main",
+  "head": "be3244e22fd821f431fe38e565e7cfc81c6c0018",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "client/pkg/transport/limit_listen.go"
+  ],
+  "go": [
+   "client/pkg/transport/limit_listen.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22965,
+  "title": "client/pkg/transport: include bare hosts in self-signed cert SAN",
+  "draft": false,
+  "base": "main",
+  "head": "9cf00de858799e42bd5f9b397afdc48abdaa6531",
+  "tier": "file",
+  "hit": [
+   "client/pkg/transport/listener.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/transport/listener.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22964,
+  "title": "pkg/featuregate: retain logger and name in DeepCopy",
+  "draft": false,
+  "base": "main",
+  "head": "991a383d45507c53daa049edcff3586750c284b5",
+  "tier": "file",
+  "hit": [
+   "pkg/featuregate/feature_gate.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "pkg/featuregate/feature_gate.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22963,
+  "title": "pkg/crc: restore initial CRC on Reset",
+  "draft": false,
+  "base": "main",
+  "head": "36c022026e5fea4349b426001a5ef85642f55171",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/crc/crc.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22962,
+  "title": "pkg/ioutil: report consumed bytes on exactReadCloser overflow",
+  "draft": false,
+  "base": "main",
+  "head": "7b310b49758d1261ef0fbc673974d315281b8996",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/ioutil/readcloser.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22961,
+  "title": "Documentation: explain performance testing architecture",
+  "draft": false,
+  "base": "main",
+  "head": "ea071f627dd3f7ce17a450f111400add08364d97",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22960,
+  "title": "Move genproto to scripts/fix/genproto.sh",
+  "draft": false,
+  "base": "main",
+  "head": "5626dec26768b7490aadc860e8695d6a6afd9396",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 5
+ },
+ {
+  "number": 22959,
+  "title": "client/v3: build the watch stream context with context.WithoutCancel",
+  "draft": false,
+  "base": "main",
+  "head": "5a4728add4047f0d3e3c06fc43d8e30e102f6669",
+  "tier": "file",
+  "hit": [
+   "client/v3/watch.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/watch.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22957,
+  "title": "scripts: add ETCD_CLUSTER_SIZE option to benchmark_test.sh",
+  "draft": false,
+  "base": "main",
+  "head": "75a3947e56ea35dacf08b70edc84f9a4bb3a4600",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22956,
+  "title": "auth: preserve JWT revision precision",
+  "draft": false,
+  "base": "main",
+  "head": "3d6d78511a80891b34ee727ee0433542a1ca3910",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "server/auth/jwt.go"
+  ],
+  "go": [
+   "server/auth/jwt.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22955,
+  "title": "e2e: fix watch test with coreutils 9.12",
+  "draft": false,
+  "base": "main",
+  "head": "a78a845faca3ac0bfae3761233a1500e7070120d",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22953,
+  "title": "rafthttp: verify snapshot payloads with a SHA-256 trailer",
+  "draft": false,
+  "base": "main",
+  "head": "43ad8c05bb2b5345dce3c3e88bbe87dd8e358a24",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/rafthttp/snapshot_sender.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/api/rafthttp/http.go",
+   "server/etcdserver/api/rafthttp/snapshot_digest.go"
+  ],
+  "go": [
+   "server/etcdserver/api/rafthttp/http.go",
+   "server/etcdserver/api/rafthttp/snapshot_digest.go",
+   "server/etcdserver/api/rafthttp/snapshot_sender.go"
+  ],
+  "nfiles": 6
+ },
+ {
+  "number": 22952,
+  "title": "client/v3/namespace: fix range end for prefixes ending in 0xff",
+  "draft": false,
+  "base": "main",
+  "head": "4d264862c6ceb7699ccd2649d27fcee1fbcb9d85",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/namespace/util.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22951,
+  "title": "auth: preserve revision precision in JWT tokens",
+  "draft": false,
+  "base": "main",
+  "head": "2ecbfbfb8aae1775e7fca9e666eb56173c30b931",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "server/auth/jwt.go"
+  ],
+  "go": [
+   "server/auth/jwt.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22950,
+  "title": "client/pkg/transport: close accepted conn on keepalive setup failure",
+  "draft": false,
+  "base": "main",
+  "head": "04638e650ed3c5bd48ac27247d206a4bb325240d",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "client/pkg/transport/keepalive_listener.go"
+  ],
+  "go": [
+   "client/pkg/transport/keepalive_listener.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22949,
+  "title": "client/pkg/transport: return nil conn when rwTimeoutDialer fails",
+  "draft": false,
+  "base": "main",
+  "head": "adb72a98cd7fe0fe20c9f0d0b2efbd1ff2dcae29",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "client/pkg/transport/timeout_dialer.go"
+  ],
+  "go": [
+   "client/pkg/transport/timeout_dialer.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22948,
+  "title": "pkg/traceutil: re-enable steps when StepWithFunction panics",
+  "draft": false,
+  "base": "main",
+  "head": "596537d0da0657f6b82c5fefcaf74e4b5593c830",
+  "tier": "file",
+  "hit": [
+   "pkg/traceutil/trace.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "pkg/traceutil/trace.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22947,
+  "title": "pkg/proxy: avoid panic in computeLatency with tiny latencies",
+  "draft": false,
+  "base": "main",
+  "head": "19e28f2cca8324cfb6febc59b51e9aa10a4f3ab0",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/proxy/server.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22946,
+  "title": "pkg/flags: keep uint32Value unchanged on invalid input",
+  "draft": false,
+  "base": "main",
+  "head": "313bfc70bc0cea2cdbb7f8f97c018a981a1a1817",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/flags/uint32.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22945,
+  "title": "client/pkg/fileutil: propagate filepath.Walk errors in ListFiles",
+  "draft": false,
+  "base": "main",
+  "head": "c67829f0f45de1f0f375144b1b609f3d414bc374",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/fileutil/fileutil.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22944,
+  "title": "pkg/flags: leave SelectiveStringsValue unchanged on rejected set",
+  "draft": false,
+  "base": "main",
+  "head": "af45bd68a3cf69e77019caa114ee1539218bc3e3",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/flags/selective_string.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22943,
+  "title": "pkg/ioutil: report short writes in PageWriter",
+  "draft": false,
+  "base": "main",
+  "head": "db9e34ca8c11c4419ac2bb0a3361fcc4af6aaf93",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/ioutil/pagewriter.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22942,
+  "title": "client/v3/namespace: fix prefixInterval upper bound for 0xff prefixes",
+  "draft": false,
+  "base": "main",
+  "head": "3a866403e4746ab660fa56af931914bf105f9a67",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/namespace/util.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22941,
+  "title": "etcdserver: reject unknown AlarmAction with InvalidArgument",
+  "draft": false,
+  "base": "main",
+  "head": "5baa47a7899b4ad3e3b1739a4645b7628b547602",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/apply/backend.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/maintenance.go",
+   "server/etcdserver/api/v3rpc/util.go",
+   "server/etcdserver/apply/backend.go",
+   "server/etcdserver/errors/errors.go"
+  ],
+  "nfiles": 6
+ },
+ {
+  "number": 22940,
+  "title": "[2026-11-23] Weekly depenency bump",
+  "draft": false,
+  "base": "main",
+  "head": "931ba241954e9937d4def9438c4196aa92a74b27",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "api/etcdserverpb/gw/rpc.pb.gw.go",
+   "server/etcdserver/api/v3election/v3electionpb/gw/v3election.pb.gw.go",
+   "server/etcdserver/api/v3lock/v3lockpb/gw/v3lock.pb.gw.go"
+  ],
+  "nfiles": 26
+ },
+ {
+  "number": 22938,
+  "title": "mvcc: allocate the KeyValues of a range in one batch",
+  "draft": false,
+  "base": "main",
+  "head": "656c03fd6d3e1ed61784e1e61b589e94ff06bd37",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22931,
+  "title": "mvcc: avoid reading a future revision in put",
+  "draft": false,
+  "base": "main",
+  "head": "7549de5d464d87b5ae7fde487a7b52757dd0c018",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22929,
+  "title": "server/proxy: scope serializable Range cache entries to the caller auth token",
+  "draft": false,
+  "base": "main",
+  "head": "e9c22c1bef05cae5ac4a9c5ba3db4f22c5252395",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/proxy/grpcproxy/cache/store.go",
+   "server/proxy/grpcproxy/kv.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22927,
+  "title": "server: check the storage quota against the current backend",
+  "draft": false,
+  "base": "main",
+  "head": "2f944ad70270b9f301578461d91ab423f3a74757",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/apply/quota.go",
+   "server/storage/quota.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/quota.go",
+   "server/etcdserver/apply/quota.go",
+   "server/storage/quota.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22925,
+  "title": "etcdserver: persist initial Raft state atomically in bootstrap WAL",
+  "draft": false,
+  "base": "main",
+  "head": "808136a892c4f54f4b555a4f71dd05e707486ee6",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "server/etcdserver/bootstrap.go"
+  ],
+  "go": [
+   "server/etcdserver/bootstrap.go",
+   "server/storage/wal/wal.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22923,
+  "title": "build(deps): bump github.com/cloudflare/cfssl from 1.7.1 to 1.7.2",
+  "draft": false,
+  "base": "main",
+  "head": "cf39eed8bf278d930e324dc826c7c1ae353a05a2",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22922,
+  "title": "build(deps): bump github.com/GoogleCloudPlatform/testgrid from 0.0.178 to 0.0.179",
+  "draft": false,
+  "base": "main",
+  "head": "f09f663d232d6dc6d6439913ad56e5265b934f73",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22921,
+  "title": "build(deps): bump github.com/grpc-ecosystem/grpc-gateway/v2 from 2.33.0 to 2.34.0",
+  "draft": false,
+  "base": "main",
+  "head": "8a0c577b067d4e27dcd768bd38fd08d773eed69c",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 23
+ },
+ {
+  "number": 22920,
+  "title": "build(deps): bump golang.org/x/vuln from 1.9.0 to 1.10.0",
+  "draft": false,
+  "base": "main",
+  "head": "0e59c101d766fc5c98effdfc2feacb1e3e8a4943",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 22
+ },
+ {
+  "number": 22918,
+  "title": "build(deps): bump github.com/cloudflare/cfssl from 1.7.1 to 1.7.2 in /tools/mod",
+  "draft": false,
+  "base": "main",
+  "head": "7b91cae21c7e10e9680df1890bec36b1dda29cd5",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22917,
+  "title": "build(deps): bump golang.org/x/tools from 0.52.0 to 0.53.0 in /tools/mod",
+  "draft": false,
+  "base": "main",
+  "head": "987c2813a670013ac1cc681e618126a641263be8",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22916,
+  "title": "build(deps): bump golang.org/x/net from 0.62.0 to 0.63.0",
+  "draft": false,
+  "base": "main",
+  "head": "2cbf55db0a8fabe2a90ad51450194d8734153964",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 22
+ },
+ {
+  "number": 22914,
+  "title": "build(deps): bump golang.org/x/vuln from 1.9.0 to 1.10.0 in /tools/mod",
+  "draft": false,
+  "base": "main",
+  "head": "61c11d4a793ffe647e0dc95f1d4d10f0f6a91646",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22911,
+  "title": "build(deps): bump github.com/grpc-ecosystem/grpc-gateway/v2 from 2.33.0 to 2.34.0 in /tools/mod",
+  "draft": false,
+  "base": "main",
+  "head": "0e2d1c33cab36e9bc2cdadd77dacc915dac9f9c9",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22910,
+  "title": "Fix consistency flag error message",
+  "draft": false,
+  "base": "main",
+  "head": "0960325924606f8fbc3bed5153f59c6ecbd0643d",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/util.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22909,
+  "title": "Fix typo in cherry-pick docs",
+  "draft": false,
+  "base": "main",
+  "head": "ab3b9ec2c92de53c63f74899c14901beb5830c99",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22908,
+  "title": "embed: return an error for invalid CORS URLs in config files",
+  "draft": false,
+  "base": "main",
+  "head": "ca9b9d4859ae76d38aa83ac80bc6e385ee2df90b",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/embed/config.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22907,
+  "title": "etcdctl: reject watch commands with more than two arguments",
+  "draft": false,
+  "base": "main",
+  "head": "cf028dc96a96012a6bca6e11cffe3829c215e774",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/watch_command.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22904,
+  "title": "etcdctl: fix consistency flag validation in member list",
+  "draft": false,
+  "base": "main",
+  "head": "b69b724fd84ef1c6432297259f5dffde9d25f48a",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/util.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22902,
+  "title": "storage/mvcc: add a reference model for index tests",
+  "draft": true,
+  "base": "main",
+  "head": "b1c25d09e70fa0d6703aa59ff08ade3aa96d22b8",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/testutil/indexmodel/history.go",
+   "server/storage/mvcc/testutil/indexmodel/model.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22901,
+  "title": "v3rpc: apply per-watch options when flushing pending watch responses",
+  "draft": false,
+  "base": "main",
+  "head": "671c6cef2444b1421baba8fb3bc28985ebd9f19b",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/watch.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22900,
+  "title": "backend: increment txReadBuffer bufVersion on reset",
+  "draft": false,
+  "base": "main",
+  "head": "e98488e134328945d6179b8e1e0c55a9b3222b62",
+  "tier": "file",
+  "hit": [
+   "server/storage/backend/tx_buffer.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/backend/tx_buffer.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22898,
+  "title": "Fix role permission range handling for empty keys",
+  "draft": false,
+  "base": "main",
+  "head": "057c9950208f29a78765c631de6b5912f392214e",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/role_command.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22897,
+  "title": "Fix watch command argument parsing when exec arguments repeat",
+  "draft": false,
+  "base": "main",
+  "head": "87cc56bcb0cf4f0a73975fe17e1576a2715690ca",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/watch_command.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22896,
+  "title": "lease: serialize renewals with scheduled checkpoints",
+  "draft": false,
+  "base": "main",
+  "head": "9003764137ecb253cc9f19391b5430b9c2ffd87a",
+  "tier": "file",
+  "hit": [
+   "server/lease/lessor.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/lease/lessor.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22894,
+  "title": "auth: preserve uint64 JWT revisions",
+  "draft": false,
+  "base": "main",
+  "head": "4c3c30509733fa868c5bb1d1a0cdafbeceb4f21c",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "server/auth/jwt.go"
+  ],
+  "go": [
+   "server/auth/jwt.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22892,
+  "title": "v3rpc: preserve options on pending watch responses",
+  "draft": false,
+  "base": "main",
+  "head": "dd2490062527025eafb30c3c87bdac909f0cd12c",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/watch.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22890,
+  "title": "mvcc: copy caller values retained by watch events",
+  "draft": false,
+  "base": "main",
+  "head": "53c22541cfa4bc5b4c27752b1b7cf11c26eab3e9",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22888,
+  "title": "mvcc: copy caller keys retained by storage",
+  "draft": false,
+  "base": "main",
+  "head": "59b28be1e0f719e8345ce09904d18089534c64ed",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22886,
+  "title": "mvcc: copy keys returned from fast ranges",
+  "draft": false,
+  "base": "main",
+  "head": "ee14cb6880bf03adcc434246c867706510b7dec5",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/index.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/index.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22884,
+  "title": "backend: invalidate cached read buffers on reset",
+  "draft": false,
+  "base": "main",
+  "head": "28abca1092bcb2eb14dd2102f148b4f6024bc9b9",
+  "tier": "file",
+  "hit": [
+   "server/storage/backend/tx_buffer.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/backend/tx_buffer.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22882,
+  "title": "backend: preserve ordering in limited ranges",
+  "draft": false,
+  "base": "main",
+  "head": "b4b8dd71acf268eb6ff750c8695156d5bd9e1e5f",
+  "tier": "file",
+  "hit": [
+   "server/storage/backend/read_tx.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/backend/read_tx.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22880,
+  "title": "tests/common: migrate TestCtlV3Lock to the common test framework",
+  "draft": false,
+  "base": "main",
+  "head": "9f8d8b831c3aca4726cb9036c4dc5a1996818185",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/config/cluster.go",
+   "tests/framework/e2e/e2e.go",
+   "tests/framework/e2e/etcdctl.go",
+   "tests/framework/integration/integration.go",
+   "tests/framework/interfaces/interface.go"
+  ],
+  "nfiles": 9
+ },
+ {
+  "number": 22879,
+  "title": "tests/common: migrate TestEtcdHealthyWithTinySnapshotCatchupEntries",
+  "draft": false,
+  "base": "main",
+  "head": "11278562f0430afb207710fa5cc6f0f28415973d",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/config/cluster.go",
+   "tests/framework/e2e/e2e.go",
+   "tests/framework/integration/integration.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22878,
+  "title": "client/transport: accept PEM-encoded CRL files",
+  "draft": false,
+  "base": "main",
+  "head": "be6676aca4a81ed2193f5a8a9238f74c905961d1",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "client/pkg/transport/listener_tls.go"
+  ],
+  "go": [
+   "client/pkg/transport/listener_tls.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22875,
+  "title": "client: limit size of TLS and YAML config files",
+  "draft": false,
+  "base": "main",
+  "head": "aa625fd700b2595fe536ef3ddcab1c65976fde3b",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/tlsutil/tlsutil.go",
+   "client/v3/yaml/config.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22874,
+  "title": "etcdctl: validate get output options up front",
+  "draft": false,
+  "base": "main",
+  "head": "d211382624c2c27ca90e9713d2f593ee7c823341",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/get_command.go",
+   "etcdctl/ctlv3/command/global.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22873,
+  "title": "etcdctl: bound /metrics response size in check datascale",
+  "draft": false,
+  "base": "main",
+  "head": "18d1ee7114145c0bb4f51fdec64ae62d4e75a863",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/util.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22869,
+  "title": "etcdserver: handle ambiguous MemberPromote outcomes",
+  "draft": false,
+  "base": "main",
+  "head": "b7a4fe47c4c812477f61e531dfa521eb5f942607",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/cluster_util.go"
+  ],
+  "go": [
+   "server/etcdserver/cluster_util.go",
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22867,
+  "title": "[release-3.6] server/etcdserver/txn: treat a zero-length range_end as a single key",
+  "draft": false,
+  "base": "release-3.6",
+  "head": "6a7b6c2fec2278106b367dbb47b954d1a6954cb3",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/txn/txn.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/txn/txn.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22866,
+  "title": "mvcc: restore-robustness fix for out-of-order revisions",
+  "draft": false,
+  "base": "main",
+  "head": "3acb79a20d918ff3ea0aef2da8e70a9b431c1559",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22865,
+  "title": "etcdserver: return an uncertain-outcome error for MemberPromote after a lost forwarded response",
+  "draft": false,
+  "base": "main",
+  "head": "62f71c4669d101677974d4b8172062fb38ed694f",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/cluster_util.go"
+  ],
+  "go": [
+   "server/etcdserver/cluster_util.go",
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22864,
+  "title": "Document Bash 4.3+ requirement and check it in test_lib.sh",
+  "draft": false,
+  "base": "main",
+  "head": "e2654a3d5c64e50d2bc0ee71e81189dd17ee352a",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22863,
+  "title": "tests/e2e: deflake TestResumeCompactionOnTombstone",
+  "draft": false,
+  "base": "main",
+  "head": "e8304262049d46f349ddfee70f3ca1ce9fecdfb7",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22861,
+  "title": "lease: return an error when persisted leases cannot be recovered",
+  "draft": false,
+  "base": "main",
+  "head": "beb27b1844863cf9505e590c541abef3349e42ad",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go",
+   "server/lease/lessor.go",
+   "server/storage/schema/lease.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "etcdutl/etcdutl/common.go",
+   "server/etcdserver/server.go",
+   "server/lease/lessor.go",
+   "server/storage/schema/lease.go"
+  ],
+  "nfiles": 11
+ },
+ {
+  "number": 22859,
+  "title": "docs: fix typos",
+  "draft": false,
+  "base": "main",
+  "head": "accb0f8fb9c81a3cc1bd4e60ace60e58ebf5720d",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 5
+ },
+ {
+  "number": 22856,
+  "title": "pkg/proxy: hide connection close while blackholed",
+  "draft": false,
+  "base": "main",
+  "head": "37be668b5ad17c4025a2868a2aa14b2c790a0ba8",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/proxy/server.go",
+   "tests/robustness/failpoint/network.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22851,
+  "title": "etcdmain: drop --discovery-proxy from help and sample config",
+  "draft": false,
+  "base": "main",
+  "head": "ba860681204d79024abe1c66b240ec9b8cbe3b19",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdmain/help.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22850,
+  "title": "etcdserver: confirm leadership with the cluster before revoking expired leases",
+  "draft": false,
+  "base": "main",
+  "head": "6cad9c7f7c31b396de7f2fe023bc61622f9a2f2b",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22849,
+  "title": "etcdctl: handle bad txn input without panicking or hanging",
+  "draft": true,
+  "base": "main",
+  "head": "1445b5736f99c048a266c5a1a94846a5b42add0a",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/txn_command.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22845,
+  "title": "Reject snapshot restore revision bump that overflows int64",
+  "draft": false,
+  "base": "main",
+  "head": "4c91fcbf48eece7f734fc7c9f86faa6c8ef64fea",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdutl/etcdutl/snapshot_command.go",
+   "etcdutl/snapshot/v3_snapshot.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22842,
+  "title": "test: Migrate Txn Range Consistency Tests to Common Testing Framework",
+  "draft": false,
+  "base": "main",
+  "head": "66077b095ae52774b394c691602cec8206109588",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/integration/integration.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22832,
+  "title": "etcdutl: don't hang when the membership trim panics",
+  "draft": false,
+  "base": "main",
+  "head": "0aa4a9491093f8bfdbad52ba7778f7ecdec5d849",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdutl/snapshot/v3_snapshot.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22831,
+  "title": "etcdutl: hash a temporary copy in hashkv so the input file is left untouched",
+  "draft": false,
+  "base": "main",
+  "head": "704ec1c342f489800ed550dac87be1454f4680f5",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdutl/etcdutl/hashkv_command.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22829,
+  "title": "Documentation: fix dead links in contributor guide",
+  "draft": false,
+  "base": "main",
+  "head": "ddaf31062a4f8168924396d5844eb229b4e9881c",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22828,
+  "title": "cache: deflake TestCacheCompactionResync",
+  "draft": false,
+  "base": "main",
+  "head": "c805966da0e9beacf83e2d77a7d34f143ca156db",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22827,
+  "title": "etcdutl: clean up after a failed snapshot restore",
+  "draft": false,
+  "base": "main",
+  "head": "54a6af0a8fd828ed42f02f99be406364c2e48764",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdutl/snapshot/v3_snapshot.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22823,
+  "title": "Fix TestLessorGrant to verify the expected lease error",
+  "draft": false,
+  "base": "main",
+  "head": "6d523954a7474a230e313273c13ef1c5f16eb676",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22822,
+  "title": "Rework on Raft async storage writes",
+  "draft": true,
+  "base": "main",
+  "head": "5a6cde53902b7665aab91431940a8045c966a57a",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/raft.go",
+   "server/etcdserver/server.go",
+   "server/features/etcd_features.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/bootstrap.go",
+   "server/etcdserver/raft_async_storage.go"
+  ],
+  "go": [
+   "server/etcdserver/bootstrap.go",
+   "server/etcdserver/raft.go",
+   "server/etcdserver/raft_async_storage.go",
+   "server/etcdserver/server.go",
+   "server/features/etcd_features.go",
+   "tests/e2e/utils.go",
+   "tests/robustness/failpoint/gofail.go",
+   "tests/robustness/scenarios/scenarios.go"
+  ],
+  "nfiles": 15
+ },
+ {
+  "number": 22821,
+  "title": "scripts: print PATH instructions after installing golangci-lint",
+  "draft": false,
+  "base": "main",
+  "head": "e3bf21800c2c5f05ccdd4ee7c0ef6c29d2965982",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22813,
+  "title": "chore: migrate `ctl_v3_member_test.go`  tests to common testing framework",
+  "draft": false,
+  "base": "main",
+  "head": "9ca32a67eceae86631c88cf55d4b7c678f283bb8",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/e2e/etcdctl.go",
+   "tests/framework/integration/integration.go",
+   "tests/framework/interfaces/interface.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22812,
+  "title": "mvcc, etcdutl: guard bytesToRev against malformed revision bytes (release-3.5)",
+  "draft": false,
+  "base": "release-3.5",
+  "head": "07b48081d1b14560671f06aa97507580ea4d938f",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdutl/snapshot/util.go",
+   "etcdutl/snapshot/v3_snapshot.go",
+   "server/mvcc/revision.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22811,
+  "title": "docs: classify all exit codes returned by etcdserver",
+  "draft": false,
+  "base": "main",
+  "head": "15836194edcefbbb17fcd1781bdf5ab4b36f6729",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdmain/exit_codes.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22807,
+  "title": "client/pkg/transport,server/embed: add poll-based file-backed trusted-CA rotation",
+  "draft": false,
+  "base": "main",
+  "head": "8d2659c30ecaa162ede5b693e98f6b879299b6b3",
+  "tier": "file",
+  "hit": [
+   "client/pkg/transport/listener.go"
+  ],
+  "pkgonly": [
+   "client/pkg/transport/cert_pool_file_provider.go"
+  ],
+  "go": [
+   "client/pkg/transport/cert_pool_file_provider.go",
+   "client/pkg/transport/listener.go",
+   "server/embed/config.go",
+   "server/embed/etcd.go",
+   "server/etcdmain/help.go"
+  ],
+  "nfiles": 7
+ },
+ {
+  "number": 22806,
+  "title": "auth: avoid panic when the auth revision record is corrupted",
+  "draft": false,
+  "base": "main",
+  "head": "92277cc4e1117a90076357ff18e11e30dc1ad732",
+  "tier": "file",
+  "hit": [
+   "server/storage/schema/auth.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/schema/auth.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22798,
+  "title": "fix(test): TestMemberRemove flakiness",
+  "draft": false,
+  "base": "main",
+  "head": "b5ed66bb1ed27cf862c0d32e7e4c8a0e403d711a",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22797,
+  "title": "server: use registration revision for watch Created header",
+  "draft": false,
+  "base": "main",
+  "head": "b12443f0e8b2a3eb86c9f71885867358db79f9ca",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/watchable_store.go",
+   "server/storage/mvcc/watcher.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/watch.go",
+   "server/storage/mvcc/watchable_store.go",
+   "server/storage/mvcc/watcher.go"
+  ],
+  "nfiles": 7
+ },
+ {
+  "number": 22789,
+  "title": "Add AGENTS.md",
+  "draft": false,
+  "base": "main",
+  "head": "8169e5a325a0c6831bcc84fe38d6cce5b4e53c1d",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22774,
+  "title": "traceutil: bridge Trace with OpenTelemetry spans",
+  "draft": false,
+  "base": "main",
+  "head": "cc0dec745abb628b2719f965997c0aa6a35e0865",
+  "tier": "file",
+  "hit": [
+   "pkg/traceutil/trace.go",
+   "server/etcdserver/v3_server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "pkg/traceutil/trace.go",
+   "server/etcdserver/v3_server.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22773,
+  "title": "tests/antithesis: move initial Get request to entrypoint step",
+  "draft": false,
+  "base": "main",
+  "head": "ff3a87e0974962f93a54e42d541134e6eec4c152",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/antithesis/test-template/entrypoint/main.go",
+   "tests/antithesis/test-template/robustness/common/path.go",
+   "tests/antithesis/test-template/robustness/finally/main.go",
+   "tests/antithesis/test-template/robustness/traffic/main.go",
+   "tests/robustness/report/client.go",
+   "tests/robustness/report/report.go"
+  ],
+  "nfiles": 7
+ },
+ {
+  "number": 22772,
+  "title": "etcdserver: check strict reconfig against the applied membership",
+  "draft": false,
+  "base": "main",
+  "head": "44be951e06e0828cbce59fd7be294f7ff6e2dd98",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22771,
+  "title": "pkg/ioutil: enforce total byte limit in limitedBufferReader",
+  "draft": false,
+  "base": "main",
+  "head": "25d49e266318aca55eb2a3843c91f61b61273ef5",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/ioutil/reader.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22770,
+  "title": "Cleanup verify go versions",
+  "draft": false,
+  "base": "main",
+  "head": "ef2fcf99607f4073e170241170824cf370770411",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22757,
+  "title": "rafthttp: skip remote instead of panicking on malformed X-PeerURLs header",
+  "draft": false,
+  "base": "main",
+  "head": "f3136980cfb13b655b9ca28e1328c704bc797bc4",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/rafthttp/transport.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/rafthttp/transport.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22751,
+  "title": "rafthttp: return error on malformed msgappv2 protobuf",
+  "draft": false,
+  "base": "main",
+  "head": "fef357e2391f15ead6858ac5eef9b267a017c54d",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/rafthttp/msgappv2_codec.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/rafthttp/msgappv2_codec.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22732,
+  "title": "report: avoid NaN stats when every result fails",
+  "draft": false,
+  "base": "main",
+  "head": "8c6cfd793768911e03a259ddc0d53e5a234adfa2",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/report/report.go",
+   "pkg/report/weighted.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22731,
+  "title": "fix: client/v3: data race on c.endpoints between dial() and SetEndpoints (autoSync)",
+  "draft": false,
+  "base": "main",
+  "head": "6a5082f3ebd8acdfcf0621abf9947811a64229bc",
+  "tier": "file",
+  "hit": [
+   "client/v3/client.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/client.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22730,
+  "title": "etcdserver: skip expiry revokes proposed by a deposed leader",
+  "draft": false,
+  "base": "main",
+  "head": "1ad663e76b96649e03bfc1b10e55db62eef0aae0",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22713,
+  "title": "etcdmain: centralize exit handling and unify exit codes",
+  "draft": false,
+  "base": "main",
+  "head": "ad180aa8ee3d915781727081bf021c8a761806cc",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdmain/config.go",
+   "server/etcdmain/etcd.go",
+   "server/etcdmain/exit.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22712,
+  "title": "wal: fsync tail file after ZeroToEnd in ReadAll",
+  "draft": false,
+  "base": "main",
+  "head": "21de2f1db17b19984ce6ea24c2211d65fa324338",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/storage/wal/wal.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22704,
+  "title": "feat: add --listen-curve-preferences to configure tls curves",
+  "draft": false,
+  "base": "main",
+  "head": "d60e806034d3a016ac1c0c6efae92b74f8d6aae2",
+  "tier": "file",
+  "hit": [
+   "client/pkg/transport/listener.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/tlsutil/curves.go",
+   "client/pkg/transport/listener.go",
+   "server/embed/config.go",
+   "server/embed/etcd.go",
+   "server/etcdmain/config.go",
+   "server/etcdmain/grpc_proxy.go",
+   "server/etcdmain/help.go",
+   "tests/framework/e2e/cluster.go",
+   "tests/framework/e2e/curl.go"
+  ],
+  "nfiles": 15
+ },
+ {
+  "number": 22702,
+  "title": "proxy/grpcproxy: do not coalesce a catching-up watcher past a gap",
+  "draft": false,
+  "base": "main",
+  "head": "78d682283ce784f2fd86b94a94cac298f1a808d9",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/proxy/grpcproxy/watch_broadcast.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22701,
+  "title": "contrib/mixin: count failed proposals over 15 minutes",
+  "draft": false,
+  "base": "main",
+  "head": "cac1d80b670a16512209577db679814eee577e7d",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22698,
+  "title": "mvcc: eliminate allocations in watcher event filtering hot path",
+  "draft": false,
+  "base": "main",
+  "head": "778a03cc949adb4c13c0cb4ca63585248c609bcb",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/watchable_store.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/watchable_store.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22684,
+  "title": "server, etcdctl, etcdutl: disable Multipath TCP on listeners by default",
+  "draft": false,
+  "base": "main",
+  "head": "ad492bd3e083cf76fcebf5464273e6c26daf2372",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/main.go",
+   "etcdutl/main.go",
+   "server/main.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22677,
+  "title": "tests/robustness: derive Kubernetes watch ProgressNotify from resource",
+  "draft": false,
+  "base": "main",
+  "head": "9756992fb489b86e189740a482fe99ec257bdfb0",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/robustness/scenarios/scenarios.go",
+   "tests/robustness/traffic/etcd.go",
+   "tests/robustness/traffic/kubernetes.go",
+   "tests/robustness/traffic/traffic.go"
+  ],
+  "nfiles": 6
+ },
+ {
+  "number": 22675,
+  "title": "server: add server-side health self-check with gRPC health reporting",
+  "draft": false,
+  "base": "main",
+  "head": "85beb20271acaa250b9948aab5cb0d696d522d2b",
+  "tier": "file",
+  "hit": [
+   "server/config/config.go",
+   "server/etcdserver/server.go",
+   "server/features/etcd_features.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/health_notifier.go"
+  ],
+  "go": [
+   "client/v3/healthcheck/healthcheck.go",
+   "server/config/config.go",
+   "server/embed/config.go",
+   "server/embed/etcd.go",
+   "server/etcdmain/help.go",
+   "server/etcdserver/api/v3client/v3client.go",
+   "server/etcdserver/api/v3rpc/grpc.go",
+   "server/etcdserver/api/v3rpc/health.go",
+   "server/etcdserver/api/v3rpc/interceptor.go",
+   "server/etcdserver/api/v3rpc/maintenance.go",
+   "server/etcdserver/api/v3rpc/util.go",
+   "server/etcdserver/health/aggregator.go",
+   "server/etcdserver/health/checker.go",
+   "server/etcdserver/health/checks.go",
+   "server/etcdserver/health/config.go",
+   "server/etcdserver/health/metrics.go",
+   "server/etcdserver/health_notifier.go",
+   "server/etcdserver/server.go",
+   "server/features/etcd_features.go",
+   "tests/framework/e2e/cluster.go",
+   "tests/framework/e2e/config.go",
+   "tests/framework/integration/cluster.go"
+  ],
+  "nfiles": 40
+ },
+ {
+  "number": 22674,
+  "title": "server/v3rpc: drop events of canceled watches instead of buffering them",
+  "draft": false,
+  "base": "main",
+  "head": "157493cee4b5b4f668b7ffe3052249b36dba46dd",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/watch.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22666,
+  "title": "server/auth: drop tokens when the auth store is recovered",
+  "draft": false,
+  "base": "main",
+  "head": "af9a7d751294aeb0271524b73fc5f88e5e06aa32",
+  "tier": "file",
+  "hit": [
+   "server/auth/store.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/auth/store.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22658,
+  "title": "client/v3: fix nil panic in SetEndpoints on NewCtxClient",
+  "draft": false,
+  "base": "main",
+  "head": "8265a260b40ac680525800e84ae3ad262e52f07c",
+  "tier": "file",
+  "hit": [
+   "client/v3/client.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/client.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22657,
+  "title": "tests: migrate elect test to common framework",
+  "draft": false,
+  "base": "main",
+  "head": "6e3a641ab8e3b2e8296010480e0c7470bbc80d8b",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/e2e/etcdctl.go",
+   "tests/framework/integration/integration.go",
+   "tests/framework/interfaces/interface.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22656,
+  "title": "CHANGELOG(3.8): update go version entry to 1.27.3",
+  "draft": false,
+  "base": "main",
+  "head": "0b955eb82c223c42dc643f79ca26e79ba672506b",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22651,
+  "title": "clientv3: Added opt-in gRPC health check dial options helper",
+  "draft": false,
+  "base": "main",
+  "head": "996c6c3e90a71ea9fcc43693cfc5dec7a0e2c2f1",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/healthcheck/healthcheck.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22650,
+  "title": "server: propagate raftRequest error from lease Checkpointer",
+  "draft": false,
+  "base": "main",
+  "head": "a6b36f39996fd1150928e7eecc3844df79912d1b",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22639,
+  "title": "client/pkg/transport: apply timeouts through DialContext",
+  "draft": false,
+  "base": "main",
+  "head": "eeb10191e82537fa108a449e65852efc39a21fc0",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "client/pkg/transport/timeout_dialer.go",
+   "client/pkg/transport/timeout_transport.go",
+   "client/pkg/transport/transport.go"
+  ],
+  "go": [
+   "client/pkg/transport/timeout_dialer.go",
+   "client/pkg/transport/timeout_transport.go",
+   "client/pkg/transport/transport.go"
+  ],
+  "nfiles": 6
+ },
+ {
+  "number": 22619,
+  "title": "cache: initialize the demux before registering the store watcher",
+  "draft": false,
+  "base": "main",
+  "head": "27352098dfcd7a07e936719e0d78d65bf98ede69",
+  "tier": "file",
+  "hit": [
+   "cache/cache.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "cache/cache.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22618,
+  "title": "cache: make the cache ready again after a watch retry",
+  "draft": false,
+  "base": "main",
+  "head": "74a5c4ada9137078e5e893dd53dd3230d490837c",
+  "tier": "file",
+  "hit": [
+   "cache/cache.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "cache/cache.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22617,
+  "title": "client/v3: fail Mutex.Lock when its key was recreated while waiting",
+  "draft": false,
+  "base": "main",
+  "head": "34adb1693e4355163e0f97c6cd31b412d8e63b48",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/concurrency/mutex.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22616,
+  "title": "etcdserver: read the whole range before sorting with SortOrder NONE",
+  "draft": false,
+  "base": "main",
+  "head": "6cb3f6108d7598a675ad4e70251171f268c1c6a1",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/txn/range.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/txn/range.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22615,
+  "title": "etcdserver: fix range limit with non-key sort target and sort order NONE",
+  "draft": false,
+  "base": "main",
+  "head": "b194a2ba4ae57da6f7976a4d0f3b54ff45369836",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/txn/range.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/txn/range.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22594,
+  "title": "server: bound syncWatchers backend scan by entry count",
+  "draft": false,
+  "base": "main",
+  "head": "9b68342c8666ac290bde49b79837bfe50fc6ce00",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/watchable_store.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/watchable_store.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22593,
+  "title": "tests/integration/clientv3: replace flaky time.Sleep with require.Eve\u2026",
+  "draft": false,
+  "base": "main",
+  "head": "3a4cc1d28325c73c812380273c479a84d0430ab5",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22589,
+  "title": "etcdserver: reject downgrade requests when the cluster version is unset",
+  "draft": false,
+  "base": "main",
+  "head": "aa0116420814d09f1c88cc2b3688c15a7ddfa610",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/v3_server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/v3_server.go",
+   "server/etcdserver/version/version.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22588,
+  "title": "etcdctl: enforce context timeouts in role commands",
+  "draft": false,
+  "base": "main",
+  "head": "f954513cc68c2f42ea0393335f5fea20869f613b",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/role_command.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22585,
+  "title": "client: clear leasing cache Count after key delete",
+  "draft": false,
+  "base": "main",
+  "head": "3097507cc2b8fc7b950e16847d6165dbe346cbba",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/leasing/cache.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22584,
+  "title": "docs: document etcdserver exit codes",
+  "draft": false,
+  "base": "main",
+  "head": "90d7c19e136f664fdb087ef270f13f37241d9222",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22576,
+  "title": "server: sync flag usage strings with etcd --help output",
+  "draft": false,
+  "base": "main",
+  "head": "3c9e4aa347802c078f2cfd4d038c094e904d572d",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/embed/config.go",
+   "server/etcdmain/config.go",
+   "server/etcdmain/help.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22575,
+  "title": "server: fix nil pointer dereference in downgrade RPCs (#22574)",
+  "draft": false,
+  "base": "main",
+  "head": "5aa78069a1ffd07243961a81dffcfa97aeed3d93",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/v3_server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/v3_server.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22566,
+  "title": "transport: support programmatic TLS configuration for embedded etcd",
+  "draft": false,
+  "base": "main",
+  "head": "75181685c8a9916f559c290e3c5b76ee67315b2d",
+  "tier": "file",
+  "hit": [
+   "client/pkg/transport/listener.go"
+  ],
+  "pkgonly": [
+   "client/pkg/transport/listener_tls.go",
+   "client/pkg/transport/tls_config_provider.go"
+  ],
+  "go": [
+   "client/pkg/transport/listener.go",
+   "client/pkg/transport/listener_tls.go",
+   "client/pkg/transport/tls_config_provider.go",
+   "server/embed/config.go",
+   "server/embed/doc.go"
+  ],
+  "nfiles": 9
+ },
+ {
+  "number": 22562,
+  "title": "mvcc: fuzz compaction hashes and handle empty keep sets",
+  "draft": false,
+  "base": "main",
+  "head": "e35b5916f4cef64cd4b6bcfb5b1a243f2ad0ab03",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/hash.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/hash.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22551,
+  "title": "Update otel semconv with dependencies when possible",
+  "draft": false,
+  "base": "main",
+  "head": "6306c6a55bd446172c274ec4e079e561a4775598",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 3
+ },
+ {
+  "number": 22550,
+  "title": "Fix keys_only not including lease in response",
+  "draft": false,
+  "base": "main",
+  "head": "4dd8e296b242e700a139624d76edaa5af4b44d7d",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/key_index.go",
+   "server/storage/mvcc/kvstore.go",
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/key_index.go",
+   "server/storage/mvcc/kvstore.go",
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "nfiles": 9
+ },
+ {
+  "number": 22544,
+  "title": "cli: enforce context timeouts in lock commands",
+  "draft": false,
+  "base": "main",
+  "head": "e7314215bad5593a94a58a69893baeb5a4511061",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/lock_command.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22541,
+  "title": "tests/integration: add v3 auth matrix test",
+  "draft": true,
+  "base": "main",
+  "head": "ec615597ed994a92c201e848c1243d7677f6394c",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22529,
+  "title": "etcdserver: advance appliedIndex and term when applying a leader snapshot",
+  "draft": false,
+  "base": "main",
+  "head": "cdaa4d718f5509de81ac08625cedf17473d00bc2",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22527,
+  "title": "etcdserver: wait for apply before retrying a rejected publish",
+  "draft": false,
+  "base": "main",
+  "head": "6d1df10c5e463d701fa987deb95fa8c829bbc2f8",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22525,
+  "title": "etcdserver: finish publishV3 when a leader snapshot already carries it",
+  "draft": false,
+  "base": "main",
+  "head": "429b52576ed06213ea8008acac3b039024e5d754",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22521,
+  "title": "cli: enforce context timeouts in role commands",
+  "draft": false,
+  "base": "main",
+  "head": "1e45e717d3a9168a448f94bce4d2a30974987163",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/role_command.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22518,
+  "title": "server/storage: fsync snap directory after adopting snapshot db",
+  "draft": false,
+  "base": "main",
+  "head": "7a68a7c896f9f2975e3bafea17e688490f1b075a",
+  "tier": "file",
+  "hit": [
+   "server/storage/backend.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/backend.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22515,
+  "title": "mvcc: keep HashKV stable while a compaction deletes every key",
+  "draft": false,
+  "base": "main",
+  "head": "de2627f9f00511c285b7a4b135c4e3ee6b194805",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/hash.go",
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/hash.go",
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22514,
+  "title": "server/verify: remove invalid upper bound checks on consistent index and term",
+  "draft": false,
+  "base": "main",
+  "head": "8ebef25dac743d51fc3db97a85c8dc3fb867e4d2",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/verify/verify.go",
+   "tests/robustness/scenarios/scenarios.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22513,
+  "title": "test(etcdserver): fix state leakage in TestRangeSecObserve",
+  "draft": false,
+  "base": "main",
+  "head": "970117f4c735d9666899d80429da87edb05c05e5",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22512,
+  "title": "Add \"task\" issue template, as discussed",
+  "draft": false,
+  "base": "main",
+  "head": "3fc762afcaf73a5af9824c3d54c2b7f45f867463",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22511,
+  "title": "contrib/mixin: fix etcdHighNumberOfLeaderChanges counting counter resets",
+  "draft": false,
+  "base": "main",
+  "head": "71e8fa324c6ada6126f19ef0eaa9881edf0d7cc8",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22510,
+  "title": "etcdserver: update applied index after applying a snapshot",
+  "draft": false,
+  "base": "main",
+  "head": "3a12930b662ebe7f41b579edc4d08d0352623dee",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22507,
+  "title": "client/v3/leasing: reset Count to 0 when a cached key is deleted",
+  "draft": false,
+  "base": "main",
+  "head": "4c832698add2865fe185362b6f977716e4b69fe9",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/leasing/cache.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22504,
+  "title": "fix: tolerate already-removed snapshot db files during purge",
+  "draft": false,
+  "base": "main",
+  "head": "7708a45896d67810fffa6cf46f665f0eeaa2cfd2",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/fileutil/purge.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22497,
+  "title": "docs: fix anchor case in CONTRIBUTING.md table of contents",
+  "draft": false,
+  "base": "main",
+  "head": "ae581d436089fbbfaad7473f97f297235f34967a",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22496,
+  "title": "etcdserver: decouple queued apply jobs from raft log lifetime",
+  "draft": false,
+  "base": "main",
+  "head": "bb2f0f7695cc0e048d089ab277d83e7c40ccf79c",
+  "tier": "file",
+  "hit": [
+   "pkg/schedule/schedule.go",
+   "server/etcdserver/metrics.go",
+   "server/etcdserver/raft.go",
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "pkg/schedule/schedule.go",
+   "server/etcdserver/metrics.go",
+   "server/etcdserver/raft.go",
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22495,
+  "title": "pkg/wait: avoid full map scan in applyWait.Trigger",
+  "draft": false,
+  "base": "main",
+  "head": "6f89dd5293dcd3dd25dd0b6c50006aaf1ce8c2ee",
+  "tier": "file",
+  "hit": [
+   "pkg/wait/wait_time.go",
+   "server/etcdserver/metrics.go",
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "pkg/wait/wait_time.go",
+   "server/etcdserver/metrics.go",
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22494,
+  "title": "fix(etcdctl): handle unhandled fmt.Scanf errors when reading passwords",
+  "draft": false,
+  "base": "main",
+  "head": "7613a0b8a69e78a249567b87e407b0a89f8606c9",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/user_command.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22493,
+  "title": "perf(auth): use process-local root identity for internal requests",
+  "draft": false,
+  "base": "main",
+  "head": "85b3b1a6a5e9f43d7b2786a8fbc631032337f22a",
+  "tier": "file",
+  "hit": [
+   "server/auth/store.go",
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/auth/store.go",
+   "server/etcdserver/api/etcdhttp/health.go",
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22482,
+  "title": "Fix: handle error from io.ReadAll in gRPC proxy metrics handler",
+  "draft": false,
+  "base": "main",
+  "head": "ab43173e0943bee0e6b9000d9a0352c06fca9e96",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/proxy/grpcproxy/metrics.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22481,
+  "title": "rafthttp: prevent peerStatus from latching inactive after stream recovery",
+  "draft": false,
+  "base": "main",
+  "head": "2fa022bc9d4b9f7ea3a4ea4c8a7d672af9a27335",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/rafthttp/stream.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/rafthttp/stream.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22479,
+  "title": "refactor(etcdctl): replace single-case select with direct channel rec\u2026",
+  "draft": false,
+  "base": "main",
+  "head": "8f3e0c23d59a942d6bfa2b1cb256c565f2c74af2",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/check.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22478,
+  "title": "fix(etcdserver): handle error from backend close in Bootstrap",
+  "draft": false,
+  "base": "main",
+  "head": "76f956d4e2ba50ef368e10e6fb8e206910d2fe82",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "server/etcdserver/bootstrap.go"
+  ],
+  "go": [
+   "server/etcdserver/bootstrap.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22475,
+  "title": "mvcc: add live KV payload size metric",
+  "draft": false,
+  "base": "main",
+  "head": "6debb5c29aa0975befa9d2774c4e4c86ea0e2f0d",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/key_index.go",
+   "server/storage/mvcc/kvstore.go",
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "pkgonly": [
+   "server/storage/mvcc/metrics.go"
+  ],
+  "go": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/key_index.go",
+   "server/storage/mvcc/kvstore.go",
+   "server/storage/mvcc/kvstore_txn.go",
+   "server/storage/mvcc/metrics.go"
+  ],
+  "nfiles": 11
+ },
+ {
+  "number": 22443,
+  "title": "wal: apply entry truncation regardless of the opening snapshot",
+  "draft": false,
+  "base": "main",
+  "head": "e441515d91e2357ac0a5d9f797c2c1448764f037",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/storage/wal/wal.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22441,
+  "title": "rafthttp: return 400 when MsgSnap lacks Snapshot",
+  "draft": false,
+  "base": "main",
+  "head": "d7c763b5c6d4a37ef8f0e4a5e443597588799766",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "server/etcdserver/api/rafthttp/http.go"
+  ],
+  "go": [
+   "server/etcdserver/api/rafthttp/http.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22422,
+  "title": "etcdctl: preserve the source prefix when resuming a mirror",
+  "draft": false,
+  "base": "main",
+  "head": "78211944207054f306364ce91030e3160517c0da",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/make_mirror_command.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22418,
+  "title": "client/v3/leasing: clear cached response count on delete",
+  "draft": false,
+  "base": "main",
+  "head": "d23dd2ba47bc93bed511495c478c72b7226842f4",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/leasing/cache.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22408,
+  "title": "cache: apply the configured back-off and Get timeout",
+  "draft": false,
+  "base": "main",
+  "head": "baf38e97b57b4765872900df30b55b4228591dd3",
+  "tier": "file",
+  "hit": [
+   "cache/cache.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "cache/cache.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22399,
+  "title": "pkg/flags: make UniqueURLs.Set replace the previous value",
+  "draft": false,
+  "base": "main",
+  "head": "e6793bee81e55f7a3876282db98a3342ab36cb10",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/flags/unique_urls.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22398,
+  "title": "server/proxy/grpcproxy: treat a zero-byte range end as open-ended in the cache",
+  "draft": false,
+  "base": "main",
+  "head": "94497ab4a2c5e30e60b6c88c8f020dc8a699e877",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/proxy/grpcproxy/cache/store.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22396,
+  "title": "server/embed: bound --auto-compaction-retention",
+  "draft": false,
+  "base": "main",
+  "head": "baba0bb11b714b0b6e466ff7cba138cfa072409f",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/embed/etcd.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22395,
+  "title": "server/etcdserver: detect txn overlap for open-ended delete ranges",
+  "draft": false,
+  "base": "main",
+  "head": "eb347e2b404e181463adcc63dc51fe01d2ac5969",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/key.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22393,
+  "title": "docs: add EOL process documentation",
+  "draft": false,
+  "base": "main",
+  "head": "c5cd4367cfc4350aabe248e485b4e506c690c72c",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 3
+ },
+ {
+  "number": 22391,
+  "title": "embed: close active peer connections after shutdown timeout",
+  "draft": false,
+  "base": "main",
+  "head": "f22e98b4b90bb3608eb1878485d775399fa49f56",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/embed/etcd.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22390,
+  "title": "docs: add AGENTS.md for AI-assisted contributions",
+  "draft": false,
+  "base": "main",
+  "head": "2b53000531a1b588d6fa6003b427132612f0c1d5",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22387,
+  "title": "client/v3: stop concurrency waits when session expires",
+  "draft": false,
+  "base": "main",
+  "head": "31197665285b7fc8b150684868adec32fbbee02b",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/concurrency/election.go",
+   "client/v3/concurrency/key.go",
+   "client/v3/concurrency/mutex.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22385,
+  "title": "Add nonblock logsink for non-blocking log writes to stderr/stdout/file",
+  "draft": false,
+  "base": "main",
+  "head": "9fbe9a7e715a576096fdb58ab3b633f6bdf88e4e",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/fileutil/dup_plan9.go",
+   "client/pkg/fileutil/dup_unix.go",
+   "client/pkg/fileutil/dup_windows.go",
+   "client/pkg/logutil/nonblock/nonblock.go",
+   "server/embed/config_logging.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22384,
+  "title": "client/v3: add ResumeMutex to concurrency package",
+  "draft": false,
+  "base": "main",
+  "head": "7ee0cfdf37db777e9ba37fe8941b1ccb609f30df",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/concurrency/mutex.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22383,
+  "title": "etcdctl: add --from-key to watch command",
+  "draft": false,
+  "base": "main",
+  "head": "1ef4c6e499cf6450cf3ee45041e30bdec0a2c330",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/watch_command.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22380,
+  "title": "wal: reduce per-record allocations in the decoder",
+  "draft": false,
+  "base": "main",
+  "head": "2a7094bac0007523ba92033dcca10ffac6ffea03",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/storage/wal/decoder.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22379,
+  "title": "server/v2auth: reject empty permission patterns",
+  "draft": false,
+  "base": "release-3.5",
+  "head": "2ae42e18fd212448453bac6f588e8b1d3540f453",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v2auth/auth.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22377,
+  "title": "mvcc: keep the live value of a key re-created in the compacted revision",
+  "draft": false,
+  "base": "main",
+  "head": "edf94357c334d1c68854f626128d240c0a4f3562",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/key_index.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/key_index.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22369,
+  "title": "Create complete PULL_REQUEST_TEMPLATE.md following CNCF standards (#2\u2026",
+  "draft": false,
+  "base": "main",
+  "head": "d34f749f354525717f636668d3b53cd9b5279d4e",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22359,
+  "title": "clientv3/naming: reject range delete options in DeleteEndpoint",
+  "draft": false,
+  "base": "main",
+  "head": "936a3b6f7cbf4d9e38c554ba4b3431620708b5a7",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/naming/endpoints/endpoints_impl.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22358,
+  "title": "pkg/adt: fix Int64Comparable Compare overflow and NewInt64Point endpoint overflow",
+  "draft": false,
+  "base": "main",
+  "head": "283ea1d3c8d0d797d4043d52244b3f5eb51caef1",
+  "tier": "file",
+  "hit": [
+   "pkg/adt/interval_tree.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "pkg/adt/interval_tree.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22342,
+  "title": "tests: close gRPC-level test gaps for server/etcdserver/api/v3election",
+  "draft": false,
+  "base": "main",
+  "head": "43299d0e295f62b619d5e122e69123cb3bf5fa8d",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22339,
+  "title": "Storage correctness",
+  "draft": true,
+  "base": "main",
+  "head": "c80ad786f30a4d7a57ec726780b9470a9863e8d9",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 22338,
+  "title": "auth: add etcd_debugging_auth_simple_tokens metric",
+  "draft": false,
+  "base": "main",
+  "head": "6b04e70c31aff45994f6f4cc0d77a1d9782ae34a",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "server/auth/metrics.go",
+   "server/auth/simple_token.go"
+  ],
+  "go": [
+   "server/auth/metrics.go",
+   "server/auth/simple_token.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22333,
+  "title": "MVCC benchmarks",
+  "draft": false,
+  "base": "main",
+  "head": "3bd295213460d2f02ea0121b5270160c2ac6b712",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 3
+ },
+ {
+  "number": 22330,
+  "title": "embed: wrap stdout/stderr log sinks with non-blocking timeout to prevent deadlock",
+  "draft": false,
+  "base": "main",
+  "head": "324ea7ca4b74cc82e0928d229d29948a0cd14964",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/logutil/zap.go",
+   "server/embed/config_logging.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22328,
+  "title": "client v3: implement leader-aware balancer (via gRPC)",
+  "draft": true,
+  "base": "main",
+  "head": "a5bb09daf032389de3a85d82fb0e597c7f150c43",
+  "tier": "file",
+  "hit": [
+   "client/v3/client.go",
+   "client/v3/internal/resolver/resolver.go"
+  ],
+  "pkgonly": [
+   "client/v3/config.go",
+   "client/v3/leader_routing.go"
+  ],
+  "go": [
+   "client/v3/client.go",
+   "client/v3/config.go",
+   "client/v3/internal/balancer/leader/leader.go",
+   "client/v3/internal/resolver/resolver.go",
+   "client/v3/leader_routing.go"
+  ],
+  "nfiles": 12
+ },
+ {
+  "number": 22304,
+  "title": "storage/mvcc: bound the syncWatchers scan to watchBatchMaxRevs",
+  "draft": false,
+  "base": "main",
+  "head": "09a0b7af22a040159ff2ba71c35e36dc93d632d6",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/watchable_store.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/watchable_store.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22292,
+  "title": "Support --created-notify for etcdctl",
+  "draft": false,
+  "base": "main",
+  "head": "3ac9defcf9850f8263deffd4fed3c145f9dcca1a",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/watch_command.go",
+   "tests/framework/config/client.go",
+   "tests/framework/e2e/etcdctl.go",
+   "tests/framework/integration/integration.go"
+  ],
+  "nfiles": 8
+ },
+ {
+  "number": 22291,
+  "title": "client/v3: remove orphaned keepAlive entry on closeRequireLeader (fixes #22094)",
+  "draft": false,
+  "base": "main",
+  "head": "71d57990be7323b6457b3d5fdcedbeba41ae8d28",
+  "tier": "file",
+  "hit": [
+   "client/v3/lease.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/lease.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22269,
+  "title": "mvcc: Deflake `TestWatchVictims` with `synctime`",
+  "draft": false,
+  "base": "main",
+  "head": "4d6a3b013433b5d522e83a180b84b9226d88fd44",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/watchable_store.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/watchable_store.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22265,
+  "title": "mvcc: bound syncWatchers scan to deliverable revisions",
+  "draft": false,
+  "base": "main",
+  "head": "2c43270eba29472c17296f66e1719527a4325f9a",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/watchable_store.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/watchable_store.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22262,
+  "title": "tests: migrate move leader test to common test framework",
+  "draft": false,
+  "base": "main",
+  "head": "f0d549081d81229dd97c890fe57e3986a111f5a8",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/integration/integration.go",
+   "tests/framework/interfaces/interface.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 22261,
+  "title": "fix sending v prefixed semver version to older etcd peer versions that use the coreos/go-semver",
+  "draft": false,
+  "base": "main",
+  "head": "4f47eb361f772b81a958bce198df893522d3173b",
+  "tier": "file",
+  "hit": [
+   "api/version/version.go",
+   "client/v3/client.go",
+   "server/etcdserver/api/rafthttp/pipeline.go",
+   "server/etcdserver/api/rafthttp/snapshot_sender.go",
+   "server/etcdserver/api/rafthttp/stream.go",
+   "server/etcdserver/api/rafthttp/transport.go",
+   "server/etcdserver/api/rafthttp/util.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/api/rafthttp/http.go"
+  ],
+  "go": [
+   "api/version/version.go",
+   "client/v3/client.go",
+   "server/etcdserver/api/rafthttp/http.go",
+   "server/etcdserver/api/rafthttp/pipeline.go",
+   "server/etcdserver/api/rafthttp/snapshot_sender.go",
+   "server/etcdserver/api/rafthttp/stream.go",
+   "server/etcdserver/api/rafthttp/transport.go",
+   "server/etcdserver/api/rafthttp/util.go"
+  ],
+  "nfiles": 11
+ },
+ {
+  "number": 22260,
+  "title": "amend e2e tests to read the built etcd version",
+  "draft": false,
+  "base": "main",
+  "head": "8c472c16b25a2c3b8c6e75a0a5639f2a847195b3",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/e2e/etcd_process.go"
+  ],
+  "nfiles": 7
+ },
+ {
+  "number": 22255,
+  "title": "benchmark: add compaction benchmark subcommand",
+  "draft": false,
+  "base": "main",
+  "head": "ebb1362399d3847caa9314dd74b93f07caa7c8ce",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tools/benchmark/cmd/compaction.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22253,
+  "title": "client/v3: remove keepAlive entries without subscribers in closeRequireLeader (#22094)",
+  "draft": false,
+  "base": "main",
+  "head": "5cb98a85a969cc2e23962d397bfe46d598ba8d8f",
+  "tier": "file",
+  "hit": [
+   "client/v3/lease.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/lease.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22252,
+  "title": "pkg/adt: fix int64 overflow in Int64Comparable.Compare",
+  "draft": false,
+  "base": "main",
+  "head": "cd4a82b516cf129c6bd16a28df09e09e3627a83e",
+  "tier": "file",
+  "hit": [
+   "pkg/adt/interval_tree.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "pkg/adt/interval_tree.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22249,
+  "title": "tools/benchmark: measure watch event latency from the put that caused it",
+  "draft": false,
+  "base": "main",
+  "head": "06df1a0e4518a8f7eab7cd0760774910748fbbfe",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tools/benchmark/cmd/watch.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22245,
+  "title": "Add lease test cases for TestKVGet",
+  "draft": false,
+  "base": "main",
+  "head": "ab44f11fdf9bc05910e4a5045666857c32f1b9e9",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/key_index.go",
+   "server/storage/mvcc/kvstore.go",
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/key_index.go",
+   "server/storage/mvcc/kvstore.go",
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "nfiles": 9
+ },
+ {
+  "number": 22243,
+  "title": "server: bound hashKVHandler request body size",
+  "draft": false,
+  "base": "main",
+  "head": "31530b6b4bedd91b824cdfbb9f64f002bcd33773",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "server/etcdserver/corrupt.go"
+  ],
+  "go": [
+   "server/etcdserver/corrupt.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22242,
+  "title": "trace: fix nonblocking read loop in issue #22214",
+  "draft": false,
+  "base": "main",
+  "head": "3d53e5a41201d3d278acdc638bb6e6b76f649ed6",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/read/read.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/read/metrics.go"
+  ],
+  "go": [
+   "server/etcdserver/read/metrics.go",
+   "server/etcdserver/read/read.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22241,
+  "title": "tests: Migrate TestWatchWithLowPermissionUser to common framework",
+  "draft": false,
+  "base": "main",
+  "head": "6bc9259ff68732dcdc616e72468239da41f338ad",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/config/client.go",
+   "tests/framework/integration/integration.go"
+  ],
+  "nfiles": 7
+ },
+ {
+  "number": 22239,
+  "title": "[release-3.7] etcdserver: handle updated semver versioning",
+  "draft": false,
+  "base": "release-3.7",
+  "head": "2a7c05afe4958815d64bd4df1dabdcb3c7bd9cde",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/version/monitor.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22223,
+  "title": "Raft async storage writes",
+  "draft": false,
+  "base": "main",
+  "head": "3a64fae28a34524b0b159d46ae8820f9cc992da2",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/raft.go",
+   "server/etcdserver/server.go",
+   "server/features/etcd_features.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/bootstrap.go"
+  ],
+  "go": [
+   "server/etcdserver/bootstrap.go",
+   "server/etcdserver/raft.go",
+   "server/etcdserver/server.go",
+   "server/features/etcd_features.go",
+   "tests/robustness/scenarios/scenarios.go"
+  ],
+  "nfiles": 12
+ },
+ {
+  "number": 22220,
+  "title": "Antithesis k8s - Update the image path to the full registry image reference",
+  "draft": false,
+  "base": "main",
+  "head": "d3d4b6f28fd3573f9934566d935f695ce8409e27",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 9
+ },
+ {
+  "number": 22215,
+  "title": "etcdserver: refactor baseReadTx",
+  "draft": false,
+  "base": "main",
+  "head": "1fe4029cd2d1c448f1d7bec9bf0709b63f47cbac",
+  "tier": "file",
+  "hit": [
+   "server/storage/backend/backend.go",
+   "server/storage/backend/batch_tx.go",
+   "server/storage/backend/read_tx.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/backend/backend.go",
+   "server/storage/backend/batch_tx.go",
+   "server/storage/backend/read_tx.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22213,
+  "title": "[release-3.7] etcdctl: fix lease ID parsing in txn comparison",
+  "draft": false,
+  "base": "release-3.7",
+  "head": "b5f06ec6afe2b5339810923862aaefbeabd52d50",
+  "tier": "file",
+  "hit": [
+   "client/v3/compare.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/compare.go",
+   "etcdctl/ctlv3/command/txn_command.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22211,
+  "title": "concurrency: retain leader state in Resign when the delete transaction fails",
+  "draft": false,
+  "base": "main",
+  "head": "02ea797798b275a281fa61b5b5dc6b7ea97a9207",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/concurrency/election.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22205,
+  "title": "fix(membership): prevent panic in IsLocalMemberLearner during concurrent removal",
+  "draft": false,
+  "base": "main",
+  "head": "ad10472c63abf0417716ed931c88b8ceac83a34f",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/membership/cluster.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/membership/cluster.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22204,
+  "title": "Add image scan script",
+  "draft": false,
+  "base": "main",
+  "head": "795ff175e5b52cd892ee19c3a94cd4490ae7025d",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 4
+ },
+ {
+  "number": 22203,
+  "title": "Add information about release announcements and docs",
+  "draft": false,
+  "base": "main",
+  "head": "619ccb6ff14751e8f252f2eabd2a898b66999acc",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22192,
+  "title": "fix robustness check failed due to nil pointer",
+  "draft": false,
+  "base": "main",
+  "head": "628c81b63f30e0c992dc907cf1afdc48d14a0edb",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/antithesis/test-template/robustness/finally/main.go",
+   "tests/robustness/validate/result.go",
+   "tests/robustness/validate/validate.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22191,
+  "title": "clientv3: remove canceled watch substream before broadcast",
+  "draft": false,
+  "base": "main",
+  "head": "34aa7c606c3307ec17af8ae7c05b4e7629871b43",
+  "tier": "file",
+  "hit": [
+   "client/v3/watch.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/watch.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22190,
+  "title": "etcdserver: don't read storage version from a closed backend",
+  "draft": false,
+  "base": "main",
+  "head": "455bf3f8a30406899268c6925e607beaf6f52cac",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22188,
+  "title": "membership: don't panic in IsLocalMemberLearner when local member is absent",
+  "draft": false,
+  "base": "main",
+  "head": "d0851cbf3c6d8305b518c63a759750948f5b6d37",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/membership/cluster.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/membership/cluster.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22172,
+  "title": "fix: ensure consistent Docker image manifest format across releases",
+  "draft": false,
+  "base": "main",
+  "head": "30f34701267aee67a9584f0d6a6ddb250b3f951b",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 5
+ },
+ {
+  "number": 22126,
+  "title": "server: add defer cancel for context lifecycle safety and close response body on error",
+  "draft": false,
+  "base": "main",
+  "head": "66bf6a7f1e631e9d72b6be9181113f3f71006ae3",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/rafthttp/pipeline.go",
+   "server/etcdserver/api/rafthttp/snapshot_sender.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/rafthttp/pipeline.go",
+   "server/etcdserver/api/rafthttp/snapshot_sender.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22125,
+  "title": "server: fix infinite loop on snapshot write failure and session leak on expiry",
+  "draft": false,
+  "base": "main",
+  "head": "a6c293d3726caf84a7eca85f862655c6f28fc945",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/maintenance.go",
+   "server/proxy/grpcproxy/register.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22120,
+  "title": "mvcc: convert TestCompactionHash to fuzz test",
+  "draft": false,
+  "base": "main",
+  "head": "d1079e8e9972bb3e53871f664e41834ca866aea2",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22113,
+  "title": "naming/endpoints: reject range endpoint deletes",
+  "draft": false,
+  "base": "main",
+  "head": "f5295fc634a238f668bd0a3a25279069c49b36db",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/naming/endpoints/endpoints_impl.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22099,
+  "title": "fix(rafthttp): properly cancel context and close response body in snapshot sender",
+  "draft": false,
+  "base": "main",
+  "head": "2032b5c916c37f951816feee1a8f533668c69ed6",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/rafthttp/snapshot_sender.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/rafthttp/snapshot_sender.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22098,
+  "title": "fix(proxy): add dial timeout and prevent double-close in TCP proxy",
+  "draft": false,
+  "base": "main",
+  "head": "a1ee8ef68572deae71916734a7f493e5eacda89c",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/proxy/tcpproxy/userspace.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22096,
+  "title": "mvcc: expose the logical live-keyspace size as a metric",
+  "draft": false,
+  "base": "main",
+  "head": "811687dc57b38a17350bce1a11012361bc0172b2",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/key_index.go",
+   "server/storage/mvcc/kv.go",
+   "server/storage/mvcc/kvstore.go",
+   "server/storage/mvcc/kvstore_txn.go"
+  ],
+  "pkgonly": [
+   "server/storage/mvcc/metrics.go"
+  ],
+  "go": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/key_index.go",
+   "server/storage/mvcc/kv.go",
+   "server/storage/mvcc/kvstore.go",
+   "server/storage/mvcc/kvstore_txn.go",
+   "server/storage/mvcc/metrics.go"
+  ],
+  "nfiles": 9
+ },
+ {
+  "number": 22095,
+  "title": "server: add workload-adaptive auto-periodic compaction mode",
+  "draft": false,
+  "base": "main",
+  "head": "b67f4119a8414c9e042ca66841e7144753ecd4b6",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/embed/config.go",
+   "server/embed/etcd.go",
+   "server/etcdmain/help.go",
+   "server/etcdserver/api/v3compactor/autoperiodic.go",
+   "server/etcdserver/api/v3compactor/compactor.go",
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 8
+ },
+ {
+  "number": 22091,
+  "title": "etcdutl: add init command",
+  "draft": false,
+  "base": "main",
+  "head": "c3fab84a59b2c0ef365e9cbd75d839fb19d9ad0a",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdutl/ctl.go",
+   "etcdutl/etcdutl/init_command.go",
+   "etcdutl/etcdutl/snapshot_command.go",
+   "server/embed/config.go"
+  ],
+  "nfiles": 7
+ },
+ {
+  "number": 22087,
+  "title": "client/v3: fix ctx/channel misalignment in closeRequireLeader",
+  "draft": false,
+  "base": "main",
+  "head": "41ee0c1e249826fa58896281de6af5256e8d6962",
+  "tier": "file",
+  "hit": [
+   "client/v3/lease.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/lease.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22078,
+  "title": "add grpc gateway client metric",
+  "draft": false,
+  "base": "main",
+  "head": "d7ceedbd37a2f1df7d9ab23de1b9b3562aaccec9",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/embed/etcd.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 22076,
+  "title": "etcdserver: fix grammatical errors in code comments",
+  "draft": false,
+  "base": "main",
+  "head": "1d992204b3b8160124c1222d7ad6ec07b428fc40",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go",
+   "server/lease/lessor.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/embed/config_tracing.go",
+   "server/etcdserver/api/v3rpc/watch.go",
+   "server/etcdserver/server.go",
+   "server/lease/lessor.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 22075,
+  "title": "etcdserver: fix typos in code comments",
+  "draft": false,
+  "base": "main",
+  "head": "54b488073cc8521f9c6b5db3d8f9586de12b7c38",
+  "tier": "file",
+  "hit": [
+   "server/auth/range_perm_cache.go",
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [
+   "server/storage/schema/schema.go"
+  ],
+  "go": [
+   "server/auth/range_perm_cache.go",
+   "server/etcdserver/server.go",
+   "server/etcdserver/version/downgrade.go",
+   "server/storage/schema/schema.go",
+   "server/storage/wal/wal.go"
+  ],
+  "nfiles": 6
+ },
+ {
+  "number": 22067,
+  "title": "tests/integration: poll instead of sleeping in TestV3WatchCancellation",
+  "draft": false,
+  "base": "main",
+  "head": "fa948b79db4a113a70df9b2b1230bc01d10d3d48",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22066,
+  "title": "Fix the calculation of remaining bytes while sending snapshot to client.",
+  "draft": false,
+  "base": "main",
+  "head": "10fe6348a776783bd60fb68364ddc3057cd246de",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/maintenance.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22064,
+  "title": "README: remove Go Report Card badge",
+  "draft": false,
+  "base": "main",
+  "head": "01ec6f87bfabcfc7125618bcda2d8cd08a801c15",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22051,
+  "title": "rafthttp: add byte-based backpressure to stream replication",
+  "draft": false,
+  "base": "main",
+  "head": "0320bde0c317ae2249f972d1cdde5570be38eb11",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/rafthttp/peer.go",
+   "server/etcdserver/api/rafthttp/stream.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/rafthttp/peer.go",
+   "server/etcdserver/api/rafthttp/stream.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 22049,
+  "title": "devcontainer image: drop sha checksum",
+  "draft": false,
+  "base": "main",
+  "head": "cee2f189e19ad418825fda60f86fb73b4803a5bb",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 22047,
+  "title": "[release-3.6] Instrument watchstream send loop",
+  "draft": false,
+  "base": "release-3.6",
+  "head": "e85559d9175c1f6bab8f934b6e97ec9b07904723",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/metrics.go",
+   "server/etcdserver/api/v3rpc/watch.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 22046,
+  "title": "snap: keep snapshot db files until they have been applied",
+  "draft": false,
+  "base": "main",
+  "head": "9314c0bd58d63e49b9d7bf42cbd55cacb91d3d4b",
+  "tier": "file",
+  "hit": [
+   "server/storage/backend.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/api/snap/db.go",
+   "server/etcdserver/api/snap/snapshotter.go"
+  ],
+  "go": [
+   "server/etcdserver/api/snap/db.go",
+   "server/etcdserver/api/snap/snapshotter.go",
+   "server/storage/backend.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 21995,
+  "title": "tools: add continuous reporting feature to benchmark tool",
+  "draft": false,
+  "base": "main",
+  "head": "5fa7cd44de5981bf89eabcc282ed9a9040be8b7a",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tools/benchmark/cmd/live_report.go",
+   "tools/benchmark/cmd/put.go",
+   "tools/benchmark/cmd/range.go",
+   "tools/benchmark/cmd/stm.go",
+   "tools/benchmark/cmd/txn_mixed.go",
+   "tools/benchmark/cmd/txn_put.go"
+  ],
+  "nfiles": 6
+ },
+ {
+  "number": 21987,
+  "title": "server/storage/backend: dedupe intra-batch duplicate keys in writeback before merge",
+  "draft": false,
+  "base": "main",
+  "head": "fa9871b07ab1a43c2e952a15d3231a4d10d4cecd",
+  "tier": "file",
+  "hit": [
+   "server/storage/backend/tx_buffer.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/backend/tx_buffer.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21982,
+  "title": "server: commit compaction deletes after unlocking batch tx",
+  "draft": false,
+  "base": "main",
+  "head": "9f62dc886b4a5ef248ee993e3a9ef87ed474342a",
+  "tier": "file",
+  "hit": [
+   "server/storage/backend/batch_tx.go",
+   "server/storage/mvcc/kvstore_compaction.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/backend/batch_tx.go",
+   "server/storage/mvcc/kvstore_compaction.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 21979,
+  "title": "Update TestEtcdHealthyWithTinySnapshotCatchupEntries to mitigate the context timeout flaky",
+  "draft": false,
+  "base": "main",
+  "head": "9e2679e70a90af37228f31bf36363b82a05e81cc",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 21974,
+  "title": "fix: remove extra spaces in comments",
+  "draft": false,
+  "base": "main",
+  "head": "a5742e678b83c449e1048a53f129c7706065354a",
+  "tier": "file",
+  "hit": [
+   "client/v3/retry_interceptor.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/retry_interceptor.go",
+   "pkg/flags/flag.go",
+   "server/etcdserver/api/v3rpc/watch.go",
+   "server/storage/wal/version.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 21971,
+  "title": "Add release cadence section to ensure a more predictable release cycle",
+  "draft": false,
+  "base": "main",
+  "head": "d746001f39bcddb1f65b4f018d1bcbfdb4d33d4e",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 21968,
+  "title": "mvcc: don't return ErrCompacted when compacting on the latest revision",
+  "draft": false,
+  "base": "main",
+  "head": "0190002950d54094dfc77726f9d7ce43964c84c4",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 21963,
+  "title": "etcdmain: centralize exit handling",
+  "draft": false,
+  "base": "main",
+  "head": "a7979d65b2c526a7ae53cc92621dd05aca1169c7",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdmain/config.go",
+   "server/etcdmain/etcd.go",
+   "server/etcdmain/exit.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 21960,
+  "title": "fix(v3rpc): make lease keep-alive stream processing synchronous to prevent goroutine leak",
+  "draft": false,
+  "base": "main",
+  "head": "bd0d15a12bb0472a0f5441fc8973d7a367dfae53",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/lease.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21951,
+  "title": "server/mvcc: add index-driven compaction feature gate",
+  "draft": false,
+  "base": "main",
+  "head": "6a7dbdf3f8f4d5f583a7fae36b53d7c6a161d8e9",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go",
+   "server/features/etcd_features.go",
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/key_index.go",
+   "server/storage/mvcc/kvstore.go",
+   "server/storage/mvcc/kvstore_compaction.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go",
+   "server/features/etcd_features.go",
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/key_index.go",
+   "server/storage/mvcc/kvstore.go",
+   "server/storage/mvcc/kvstore_compaction.go"
+  ],
+  "nfiles": 10
+ },
+ {
+  "number": 21938,
+  "title": "Update release_mod to use discoverable local modules",
+  "draft": false,
+  "base": "main",
+  "head": "df752601c1373fecb0da71833787bcbdc410ddfb",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 4
+ },
+ {
+  "number": 21937,
+  "title": "Clean up old module functions",
+  "draft": true,
+  "base": "main",
+  "head": "f3c7748937a16dd103b755f8c301ef5696d59e1c",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 21923,
+  "title": "robustness: fix mixed-version robustness test failing",
+  "draft": true,
+  "base": "main",
+  "head": "f4dc43e001020cf1c701374b62de469f09d89cb9",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/robustness/report/wal.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21920,
+  "title": "tools/benchmark: add --output-format flag for JSON output",
+  "draft": false,
+  "base": "main",
+  "head": "6e7dfef2e15481d46ea2658249f8a7cdabc9df79",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/report/report.go",
+   "tools/benchmark/cmd/lease.go",
+   "tools/benchmark/cmd/output.go",
+   "tools/benchmark/cmd/put.go",
+   "tools/benchmark/cmd/range.go",
+   "tools/benchmark/cmd/stm.go",
+   "tools/benchmark/cmd/txn_put.go",
+   "tools/benchmark/cmd/watch.go",
+   "tools/benchmark/cmd/watch_get.go"
+  ],
+  "nfiles": 10
+ },
+ {
+  "number": 21909,
+  "title": "auth: skip strict revision validation for verify-only JWT providers",
+  "draft": false,
+  "base": "main",
+  "head": "6f565cae6b96067b6cb47b1c0aafd387e54f28ba",
+  "tier": "file",
+  "hit": [
+   "client/v3/client.go"
+  ],
+  "pkgonly": [
+   "server/auth/jwt.go"
+  ],
+  "go": [
+   "client/v3/client.go",
+   "server/auth/jwt.go",
+   "tests/common/auth_util.go",
+   "tests/framework/e2e/etcdctl.go",
+   "tests/framework/integration/integration.go",
+   "tests/framework/interfaces/interface.go"
+  ],
+  "nfiles": 8
+ },
+ {
+  "number": 21899,
+  "title": "tests/robustness: add k8s-coverage-test make target",
+  "draft": false,
+  "base": "main",
+  "head": "f1ebeb6bcf63258aaea39db5cf1f9b59b3110040",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 21881,
+  "title": "grpcproxy: drop re-established Created in watch broadcast",
+  "draft": false,
+  "base": "main",
+  "head": "4607893ca19320d8f211251bd1ef15aa266ca7df",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/proxy/grpcproxy/watch_broadcast.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21880,
+  "title": "grpcproxy: honor client-supplied watch ID in watch proxy",
+  "draft": false,
+  "base": "main",
+  "head": "59df943d81fbcddded03a80a9898017a03cfda04",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/proxy/grpcproxy/watch.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21879,
+  "title": "etcdutl: handle malformed revision key during snapshot restore",
+  "draft": false,
+  "base": "main",
+  "head": "c1b83903fe9c30695a3be7d8d6052445c81e7f36",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdutl/snapshot/v3_snapshot.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21874,
+  "title": "rafthttp: bound msgappv2 entry count and size before allocating",
+  "draft": false,
+  "base": "main",
+  "head": "b1fd8a5a9543892dd79c2e48607d3f1e0eb3f369",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/rafthttp/msgappv2_codec.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/rafthttp/msgappv2_codec.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 21867,
+  "title": "etcdserver: remove stale members from backend during force-new-cluster",
+  "draft": false,
+  "base": "main",
+  "head": "8e685ea555050fdd92a08e36b81f8710b833d050",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "server/etcdserver/bootstrap.go"
+  ],
+  "go": [
+   "server/etcdserver/bootstrap.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21862,
+  "title": "etcdserver: allow defrag on learner members",
+  "draft": false,
+  "base": "main",
+  "head": "775f2ff7bfd77d4ef61f1aa6ce41891618ff4343",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/util.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 21855,
+  "title": "add test to validate ClusterVersionMetrics after restarting member",
+  "draft": false,
+  "base": "main",
+  "head": "2bbdb2ebd297512bbb096ddcd8aeccbd3017a1b5",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 21845,
+  "title": "auth: match (key, range_end) pair when updating role permission",
+  "draft": false,
+  "base": "main",
+  "head": "7b8af956ee27f2a911cc38f664ef9cb0d32ce436",
+  "tier": "file",
+  "hit": [
+   "server/auth/store.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/auth/store.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21829,
+  "title": "rafthttp: tolerate malformed peer version headers",
+  "draft": false,
+  "base": "main",
+  "head": "5d720822cf09c0ef24f7b1ddb16b96917fe57a35",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/rafthttp/util.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/rafthttp/util.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21816,
+  "title": "etcdctl: support custom check perf config",
+  "draft": false,
+  "base": "main",
+  "head": "dec93eb326e54b84af8f62a4e8ac6d5b7160883b",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/check.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 21814,
+  "title": "grpcproxy: fix adding watchers to stopped watchBroadcast. Fixes #21813",
+  "draft": false,
+  "base": "main",
+  "head": "cd9a0254aea62903d54d77854003c978af791dc4",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/proxy/grpcproxy/watch_broadcast.go",
+   "server/proxy/grpcproxy/watch_broadcasts.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21809,
+  "title": "Set default Client.callOpts in NewCtxClient",
+  "draft": false,
+  "base": "main",
+  "head": "e00972631391e3b2dd74500b5cbfd7b2128d0601",
+  "tier": "file",
+  "hit": [
+   "client/v3/client.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/client.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 21804,
+  "title": "PR Draft: membership: fix SHA-1 panic under GODEBUG=fips140=only",
+  "draft": false,
+  "base": "main",
+  "head": "66b4299cbcf896c96a0d30d859c9359f05d46351",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/membership/cluster.go",
+   "server/etcdserver/api/membership/member.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/membership/cluster.go",
+   "server/etcdserver/api/membership/member.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 21803,
+  "title": "tests/e2e: Added cluster rolling replacement strategy and tests",
+  "draft": false,
+  "base": "main",
+  "head": "d9b22394ed3641aac2de531845ae41726c317bea",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/e2e/downgrade.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21795,
+  "title": "scripts/container_scan.sh: add container image CVE scanning",
+  "draft": false,
+  "base": "main",
+  "head": "c154ac0755aa172929b23d8bab05996fe0e0cc73",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 3
+ },
+ {
+  "number": 21779,
+  "title": "add test for leak of file lock",
+  "draft": false,
+  "base": "main",
+  "head": "c5a713bf04dd463a177a197ac4102e60eeb8ce3b",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 21776,
+  "title": "[POC] feat: defragmented snapshots",
+  "draft": false,
+  "base": "main",
+  "head": "b5ff2318bfa0faae657d7d23f5ea9053eff94082",
+  "tier": "file",
+  "hit": [
+   "server/features/etcd_features.go",
+   "server/storage/backend/backend.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/maintenance.go",
+   "server/features/etcd_features.go",
+   "server/storage/backend/backend.go",
+   "tests/framework/integration/cluster.go"
+  ],
+  "nfiles": 9
+ },
+ {
+  "number": 21765,
+  "title": "[RFC] clientv3: add context-keyed channel pool",
+  "draft": false,
+  "base": "main",
+  "head": "ca815f2104a34539bb95736b0aacad8e457389ae",
+  "tier": "file",
+  "hit": [
+   "client/v3/client.go",
+   "client/v3/retry.go"
+  ],
+  "pkgonly": [
+   "client/v3/channel_key.go",
+   "client/v3/channel_pool.go",
+   "client/v3/config.go"
+  ],
+  "go": [
+   "client/v3/channel_key.go",
+   "client/v3/channel_pool.go",
+   "client/v3/client.go",
+   "client/v3/config.go",
+   "client/v3/retry.go"
+  ],
+  "nfiles": 7
+ },
+ {
+  "number": 21764,
+  "title": "v3rpc: add lightweight request audit logging",
+  "draft": false,
+  "base": "main",
+  "head": "88333e43e15966f379177d9c81afe6a9d8cacf66",
+  "tier": "file",
+  "hit": [
+   "server/config/config.go",
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/config/config.go",
+   "server/embed/config.go",
+   "server/embed/etcd.go",
+   "server/etcdmain/help.go",
+   "server/etcdserver/api/v3rpc/interceptor.go",
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 7
+ },
+ {
+  "number": 21759,
+  "title": "[benchmark]: collect resource metrics during benchmark runs",
+  "draft": false,
+  "base": "main",
+  "head": "2fcdab8f81ad0335bdf0385be9db984de0d0f9d2",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "pkg/report/perfdash.go",
+   "pkg/report/report.go",
+   "pkg/report/weighted.go",
+   "tools/benchmark/cmd/metrics.go",
+   "tools/benchmark/cmd/root.go",
+   "tools/benchmark/cmd/util.go"
+  ],
+  "nfiles": 9
+ },
+ {
+  "number": 21744,
+  "title": "server, e2e: auto-promote learners that have caught up with the leader",
+  "draft": true,
+  "base": "main",
+  "head": "b3a94fda4d5d860dfbf4ef9491fcb9c05264fea0",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go",
+   "server/features/etcd_features.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go",
+   "server/features/etcd_features.go",
+   "tests/framework/integration/cluster.go"
+  ],
+  "nfiles": 7
+ },
+ {
+  "number": 21742,
+  "title": "fix(etcdctl): parse lease txn compare values",
+  "draft": false,
+  "base": "main",
+  "head": "258c636750810edc6867136ae3f28cc9a2366cef",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/txn_command.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21739,
+  "title": "clientv3: don't log warn/error for expected context cancellation on shutdown",
+  "draft": false,
+  "base": "main",
+  "head": "d9ade6c32612091dca778dac59bdee8598d41f3f",
+  "tier": "file",
+  "hit": [
+   "client/v3/retry_interceptor.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/retry_interceptor.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 21732,
+  "title": "docs: update HTTP links to HTTPS",
+  "draft": false,
+  "base": "main",
+  "head": "b2eeb29b3e5500394b18c818e2ddfaa75430682a",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 21714,
+  "title": "client/v3: improve error messages to include endpoint information",
+  "draft": false,
+  "base": "main",
+  "head": "e5b66fb8b1b0008c7bbd7dfd728e1cfb400e877c",
+  "tier": "file",
+  "hit": [
+   "client/v3/client.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/client.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 21684,
+  "title": "v3rpc: return Unavailable instead of Unknown for ErrNotPrimary",
+  "draft": false,
+  "base": "main",
+  "head": "df54e049bf70a4d966691ee6c5f3982d4766589d",
+  "tier": "file",
+  "hit": [
+   "api/v3rpc/rpctypes/error.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "api/v3rpc/rpctypes/error.go",
+   "server/etcdserver/api/v3rpc/util.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 21676,
+  "title": "cache: add k8s-aligned ringbuffer helpers",
+  "draft": false,
+  "base": "main",
+  "head": "64514520baeb6996c968f73eb8b0cd40a270b103",
+  "tier": "file",
+  "hit": [
+   "cache/ringbuffer.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "cache/ringbuffer.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21672,
+  "title": "embed: add option for client listener",
+  "draft": false,
+  "base": "main",
+  "head": "de6268da61963d64b50c0674831507f37189607b",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/embed/config.go",
+   "server/embed/etcd.go",
+   "server/embed/serve.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 21651,
+  "title": "server: limit gRPC-gateway request body size before decoding",
+  "draft": false,
+  "base": "main",
+  "head": "b20f03c56ae191b90fecd5c2f2fc7563dcdf22ad",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/embed/serve.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 21650,
+  "title": "add --tls-curve-preferences flag to grpc-proxy",
+  "draft": false,
+  "base": "main",
+  "head": "e24eb19b5beba334e935ad0347d8ffcc4d4f4941",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/tlsutil/curves.go",
+   "server/etcdmain/grpc_proxy.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 21639,
+  "title": "fix: resolve transaction data inconsistency on followers",
+  "draft": false,
+  "base": "main",
+  "head": "cb56c8ad050d5418760d4102a2808f1f1a592f44",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/apply/apply.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/apply/apply.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21621,
+  "title": "etcdserver: add histogram for client certification expiry",
+  "draft": false,
+  "base": "main",
+  "head": "83a3bbc4a1460b5f16a14bfd4c1b4df6fc2a582a",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/v3rpc/connstats.go",
+   "server/etcdserver/api/v3rpc/grpc.go",
+   "server/etcdserver/api/v3rpc/metrics.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 21612,
+  "title": "Add --keys-only option for mvcc range",
+  "draft": false,
+  "base": "main",
+  "head": "efad77f50780ac31035787303817260b4a713f6b",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/kv.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/kv.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 21607,
+  "title": "client/pkg/transport: add dynamic trust root reloading for TLSInfo",
+  "draft": false,
+  "base": "main",
+  "head": "84f64ac5a656fa5c0b682e696297ebb884a7ee6b",
+  "tier": "file",
+  "hit": [
+   "client/pkg/transport/listener.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/transport/listener.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21604,
+  "title": "cache: Add cache benchmarks",
+  "draft": false,
+  "base": "main",
+  "head": "03b38f321bfd22278b0ff4965425f47001200dfb",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 21602,
+  "title": "Add regression tests for snapshot transfer",
+  "draft": false,
+  "base": "main",
+  "head": "68c40477ac2e0e91fc3b3014b459a8ff123245a5",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 21600,
+  "title": "cache: Add support for WithPrevKV() for watch",
+  "draft": false,
+  "base": "main",
+  "head": "d14b7d49441eebddd3031e40bb8a7aaa0bcb6784",
+  "tier": "file",
+  "hit": [
+   "cache/cache.go",
+   "cache/store.go",
+   "cache/watcher.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "cache/cache.go",
+   "cache/store.go",
+   "cache/watcher.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 21596,
+  "title": "Add benchmarks for range limit optimization",
+  "draft": false,
+  "base": "main",
+  "head": "acf97cd947acbd463ffb9ea8f3d640b847e55ac6",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 2
+ },
+ {
+  "number": 21595,
+  "title": "etcdserver: propagate get() errors through doSerialize",
+  "draft": false,
+  "base": "main",
+  "head": "a376fbb3e0be118979d0506ac6614dfa319ea1b4",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/v3_server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/v3_server.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21574,
+  "title": "Cleanup snapshot force",
+  "draft": false,
+  "base": "main",
+  "head": "2d00f549c3fb07f13a7bec9e441b328c8dcfcc43",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 21569,
+  "title": "fix: Fix snapshot transfer error propagation",
+  "draft": false,
+  "base": "main",
+  "head": "8d183a2e94934f6669fa1d46b76147b4a3a7393e",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/snap/message.go",
+   "server/etcdserver/snapshot_merge.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/api/snap/message.go",
+   "server/etcdserver/snapshot_merge.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21541,
+  "title": "Migrate antithesis to K8s",
+  "draft": false,
+  "base": "main",
+  "head": "dec1e4e969995813f82ffe8da80358c636b4992b",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 9
+ },
+ {
+  "number": 21485,
+  "title": "Testing linearizability of cache in robustness tests",
+  "draft": false,
+  "base": "main",
+  "head": "c6a493bee2cf7932e93ebfdb5ecf442e42851cd0",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/robustness/client/client.go",
+   "tests/robustness/failpoint/failpoint.go",
+   "tests/robustness/traffic/traffic.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 21472,
+  "title": "robustness: 20221 reproduction",
+  "draft": true,
+  "base": "main",
+  "head": "20f3037d02d9910cb2f4c1dbe5aad2a2ba3acd74",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/robustness/client/client.go",
+   "tests/robustness/scenarios/scenarios.go",
+   "tests/robustness/traffic/traffic.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 21471,
+  "title": "robustness: implement cluster client endpoint switching",
+  "draft": true,
+  "base": "main",
+  "head": "582772816e12508ff83cd1f37e0e757060a6bf80",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/robustness/client/client.go",
+   "tests/robustness/traffic/traffic.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21401,
+  "title": "Experimenting with making debug log level useful for debugging linearizability issues",
+  "draft": true,
+  "base": "main",
+  "head": "afd8dffbf85a6db8ca001f3e4be003051f01bcd5",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/rafthttp/pipeline.go",
+   "server/etcdserver/api/rafthttp/stream.go",
+   "server/etcdserver/api/rafthttp/transport.go",
+   "server/etcdserver/server.go",
+   "server/etcdserver/util.go",
+   "server/etcdserver/v3_server.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/api/rafthttp/http.go"
+  ],
+  "go": [
+   "server/etcdserver/api/rafthttp/http.go",
+   "server/etcdserver/api/rafthttp/pipeline.go",
+   "server/etcdserver/api/rafthttp/stream.go",
+   "server/etcdserver/api/rafthttp/transport.go",
+   "server/etcdserver/api/v3rpc/interceptor.go",
+   "server/etcdserver/requestid/requestid.go",
+   "server/etcdserver/server.go",
+   "server/etcdserver/util.go",
+   "server/etcdserver/v3_server.go"
+  ],
+  "nfiles": 9
+ },
+ {
+  "number": 21397,
+  "title": "optimize scheduleCompaction",
+  "draft": true,
+  "base": "main",
+  "head": "5d6f5c02ea5574da5cb321c0217471b218d3d775",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/kvstore_compaction.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/kvstore_compaction.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 21368,
+  "title": "add test and benchmark for scheduleCompaction",
+  "draft": false,
+  "base": "main",
+  "head": "56b24992b8f158f09eedf2df2f2dd5aea4c8eb53",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tools/rw-heatmaps/cmd/compaction_chart.go",
+   "tools/rw-heatmaps/cmd/root.go"
+  ],
+  "nfiles": 6
+ },
+ {
+  "number": 21333,
+  "title": "tests: migrate ctl_v3_kv_test.go to common testing framework",
+  "draft": false,
+  "base": "main",
+  "head": "113319e27790ef1c7d3769057f0755adb6262783",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/config/client.go",
+   "tests/framework/e2e/etcdctl.go",
+   "tests/framework/integration/integration.go"
+  ],
+  "nfiles": 6
+ },
+ {
+  "number": 21330,
+  "title": "client/v3: validate key is non-empty before sending KV requests",
+  "draft": false,
+  "base": "main",
+  "head": "f864d993ab100c009a745a1178041c560d70bd15",
+  "tier": "file",
+  "hit": [
+   "client/v3/kv.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/kv.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21285,
+  "title": "snap: write snapshots atomically and cleanup broken snapshots",
+  "draft": false,
+  "base": "main",
+  "head": "e04aa058b99372ce5f7cd529b27c7f9907490f40",
+  "tier": "pkg",
+  "hit": [],
+  "pkgonly": [
+   "server/etcdserver/api/snap/snapshotter.go"
+  ],
+  "go": [
+   "server/etcdserver/api/snap/snapshotter.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21271,
+  "title": "etcdserver: prevent re-adding learner with empty data-dir",
+  "draft": false,
+  "base": "main",
+  "head": "bb5642ea8042d5e710ef21cc268920aff998ef1a",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 21230,
+  "title": "etcdctl: refactor global flags management and simplify command initialization",
+  "draft": false,
+  "base": "main",
+  "head": "fc8bef498aa5184819572edcbc8a073b6c32a978",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/diagnosis_command.go",
+   "etcdctl/ctlv3/command/ep_command.go",
+   "etcdctl/ctlv3/command/global.go",
+   "etcdctl/ctlv3/command/util.go",
+   "etcdctl/ctlv3/ctl.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 21209,
+  "title": "robustness: add Count and Keys to Kubernetes traffic generator",
+  "draft": false,
+  "base": "main",
+  "head": "3a8cd47e645d71d632eb97d38c8ecc07ae71ba7c",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/kubernetes/client.go",
+   "client/v3/kubernetes/interface.go",
+   "tests/robustness/traffic/kubernetes.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 21203,
+  "title": "client/v3: Add configurable buffer limit for watch streams to prevent OOM",
+  "draft": false,
+  "base": "main",
+  "head": "1a8852ebc19ebcbc0b2881ccdc7474c1287809fe",
+  "tier": "file",
+  "hit": [
+   "client/v3/watch.go"
+  ],
+  "pkgonly": [
+   "client/v3/config.go"
+  ],
+  "go": [
+   "client/v3/config.go",
+   "client/v3/watch.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 21202,
+  "title": "etcdutl: Add three parameters in order to support more complex hashkv compare operations",
+  "draft": false,
+  "base": "main",
+  "head": "a9522b1542ecf015cfa50dd1a30cb86781584da2",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/hash.go",
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "etcdutl/etcdutl/hashkv_command.go",
+   "server/storage/mvcc/hash.go",
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "nfiles": 7
+ },
+ {
+  "number": 21201,
+  "title": "etcdutl: add cases to hashkv_command_test",
+  "draft": false,
+  "base": "main",
+  "head": "d49fd2de7c91a721926d3fce90f83a65f2a88a3d",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 21165,
+  "title": "concurrency: resign election on campaign failure",
+  "draft": false,
+  "base": "main",
+  "head": "3982e162ec6a1193806d3daa11565a1acb2de82a",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/concurrency/election.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 21156,
+  "title": "tlsutil: add CAReloader for dynamic CA certificate reloading",
+  "draft": false,
+  "base": "main",
+  "head": "b174a5421721882b7245b73e4339dec37f0a9759",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/pkg/tlsutil/metrics.go",
+   "client/pkg/tlsutil/tlsutil.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 21154,
+  "title": "Time all stages of robustness tests using t.Run",
+  "draft": false,
+  "base": "main",
+  "head": "9181286f9fd0b53c39b427c94cccede89929fa46",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/antithesis/test-template/robustness/finally/main.go",
+   "tests/robustness/validate/operations.go",
+   "tests/robustness/validate/timer.go",
+   "tests/robustness/validate/validate.go",
+   "tests/robustness/validate/watch.go"
+  ],
+  "nfiles": 8
+ },
+ {
+  "number": 21126,
+  "title": "lease: Client should stop sending keepAlive requests after recv channel closed",
+  "draft": false,
+  "base": "main",
+  "head": "15e720e9cca16b3abfad782a5eedfdc98b347304",
+  "tier": "file",
+  "hit": [
+   "client/v3/lease.go"
+  ],
+  "pkgonly": [
+   "client/v3/ctx.go"
+  ],
+  "go": [
+   "client/v3/ctx.go",
+   "client/v3/lease.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 21065,
+  "title": "watch: Fix the deadlock between in-process client-server due to cancellation storm",
+  "draft": false,
+  "base": "main",
+  "head": "0efd6744fcd06b75e9a4d183d536466dc58ad335",
+  "tier": "file",
+  "hit": [
+   "client/v3/watch.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/watch.go",
+   "server/etcdserver/api/v3rpc/watch.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 20923,
+  "title": "tests: refactor commonAllowedErrors to reduce duplication",
+  "draft": false,
+  "base": "main",
+  "head": "7309e2256bacd5871fad1bead6b2124ae6ab3bb9",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 20915,
+  "title": "add support for building images using a ci pipeline",
+  "draft": false,
+  "base": "main",
+  "head": "b7e2d97fc251f874173d8900a820f8a36bf84994",
+  "tier": "file",
+  "hit": [
+   "api/version/version.go",
+   "client/v3/client.go",
+   "server/etcdserver/api/rafthttp/pipeline.go",
+   "server/etcdserver/api/rafthttp/snapshot_sender.go",
+   "server/etcdserver/api/rafthttp/stream.go",
+   "server/etcdserver/api/rafthttp/transport.go",
+   "server/etcdserver/api/rafthttp/util.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/api/rafthttp/http.go"
+  ],
+  "go": [
+   "api/version/version.go",
+   "client/v3/client.go",
+   "server/etcdserver/api/rafthttp/http.go",
+   "server/etcdserver/api/rafthttp/pipeline.go",
+   "server/etcdserver/api/rafthttp/snapshot_sender.go",
+   "server/etcdserver/api/rafthttp/stream.go",
+   "server/etcdserver/api/rafthttp/transport.go",
+   "server/etcdserver/api/rafthttp/util.go",
+   "tests/framework/e2e/etcd_process.go"
+  ],
+  "nfiles": 37
+ },
+ {
+  "number": 20908,
+  "title": "tests: Add make-mirror test implementation",
+  "draft": false,
+  "base": "main",
+  "head": "293f8f6eb3425d1c9c8628ea26f82945a9b975f9",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/config/client.go",
+   "tests/framework/e2e/config.go",
+   "tests/framework/e2e/e2e.go",
+   "tests/framework/e2e/etcdctl.go",
+   "tests/framework/integration/integration.go",
+   "tests/framework/interfaces/interface.go"
+  ],
+  "nfiles": 11
+ },
+ {
+  "number": 20837,
+  "title": "tests: Migrate watch tests to common pkg",
+  "draft": false,
+  "base": "main",
+  "head": "71136858b8753cb887773c20681916d45395d565",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 3
+ },
+ {
+  "number": 20819,
+  "title": "[benchmark] a benchmark for k8s event workload",
+  "draft": false,
+  "base": "main",
+  "head": "dfa14e839d5c1892bf17ba3a05aba48998d37801",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tools/benchmark/cmd/k8s_event.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 20774,
+  "title": "etcdctl: fix lease comparison in txn",
+  "draft": false,
+  "base": "main",
+  "head": "b1078c18d523faf1b13c3be91185568564ffa269",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/txn_command.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 20731,
+  "title": "clientv3: implement exponential backoff mechanism",
+  "draft": false,
+  "base": "main",
+  "head": "58e2a6a28c2be278bf787daa1b1e81121dff9b21",
+  "tier": "file",
+  "hit": [
+   "client/v3/client.go",
+   "client/v3/utils.go"
+  ],
+  "pkgonly": [
+   "client/v3/config.go",
+   "client/v3/options.go"
+  ],
+  "go": [
+   "client/v3/client.go",
+   "client/v3/config.go",
+   "client/v3/options.go",
+   "client/v3/utils.go"
+  ],
+  "nfiles": 6
+ },
+ {
+  "number": 20490,
+  "title": "fix(grpcproxy): support grpc context propagation in grpc proxy",
+  "draft": false,
+  "base": "main",
+  "head": "7a054131b9c138790cb258285f62c9fc6967eb9b",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/etcdmain/grpc_proxy.go",
+   "server/proxy/grpcproxy/watch.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 20449,
+  "title": "grafana_dashboard: update `cluster` variable to follow kubernetes-mixin",
+  "draft": true,
+  "base": "main",
+  "head": "c489da1925dd81ad6ef40ba77229e9630006d7ff",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 5
+ },
+ {
+  "number": 20355,
+  "title": "[Robustness] Timeout if watch doesn't collect all events within 1 second after writes finish and max revision is provided",
+  "draft": false,
+  "base": "main",
+  "head": "243a4b67ae48f75f4f5a9d6d6aab5760766754bc",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/robustness/client/watch.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 20303,
+  "title": "scripts: modernize SBOM generation and workflow",
+  "draft": false,
+  "base": "main",
+  "head": "dec95f4890fef1b9dc597ccfcbdbf165ad943057",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 6
+ },
+ {
+  "number": 20270,
+  "title": "etcdctl: add fake client for UT",
+  "draft": false,
+  "base": "main",
+  "head": "88c6f10d43c6fa96ca4d8b99c79e7f71be9482b9",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/ep_command.go",
+   "etcdctl/ctlv3/command/fakeclient/client.go",
+   "etcdctl/ctlv3/command/global.go",
+   "etcdctl/ctlv3/command/test_utils.go",
+   "etcdctl/ctlv3/command/util.go",
+   "etcdctl/ctlv3/ctl.go"
+  ],
+  "nfiles": 7
+ },
+ {
+  "number": 20239,
+  "title": "Add growing member test scenario",
+  "draft": false,
+  "base": "main",
+  "head": "17b929e6f721aaf241dc5cceb50877ba35101b31",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/robustness/failpoint/cluster.go",
+   "tests/robustness/failpoint/failpoint.go",
+   "tests/robustness/scenarios/scenarios.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 19935,
+  "title": "client: Better error handling in Watcher.Close()",
+  "draft": false,
+  "base": "main",
+  "head": "e157465cd3853d9ec30a934481c530708abd3ff5",
+  "tier": "file",
+  "hit": [
+   "client/v3/watch.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "client/v3/watch.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 19809,
+  "title": "Combine common txn arguments into TxnContext",
+  "draft": true,
+  "base": "main",
+  "head": "23baf839b39e565f1933ea6c76bfb18f948fa93c",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/apply/apply.go",
+   "server/etcdserver/txn/txn.go",
+   "server/etcdserver/v3_server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/apply/apply.go",
+   "server/etcdserver/txn/txn.go",
+   "server/etcdserver/v3_server.go"
+  ],
+  "nfiles": 5
+ },
+ {
+  "number": 19775,
+  "title": "Add bearer support for authorization headers",
+  "draft": false,
+  "base": "main",
+  "head": "cad46b8e7067d478f6f200ba96a88ce5fb3b5a26",
+  "tier": "file",
+  "hit": [
+   "server/auth/store.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/auth/store.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 19711,
+  "title": "grpcproxy: add support for WatchRequest_ProgressRequest",
+  "draft": false,
+  "base": "main",
+  "head": "4dfd84d1cd72068e46e408efe896b57b613cdb81",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/proxy/grpcproxy/watch.go",
+   "server/proxy/grpcproxy/watcher.go"
+  ],
+  "nfiles": 3
+ },
+ {
+  "number": 19693,
+  "title": "Bootstrap from backend position",
+  "draft": false,
+  "base": "main",
+  "head": "05e2b0b1ed23085db060de5a6c57c977e7c0dece",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/api/membership/cluster.go",
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [
+   "server/etcdserver/bootstrap.go",
+   "server/storage/schema/confstate.go",
+   "server/storage/storage.go",
+   "server/storage/util.go"
+  ],
+  "go": [
+   "contrib/raftexample/raft.go",
+   "etcdutl/etcdutl/migrate_command.go",
+   "server/etcdserver/api/membership/cluster.go",
+   "server/etcdserver/bootstrap.go",
+   "server/etcdserver/server.go",
+   "server/storage/schema/confstate.go",
+   "server/storage/storage.go",
+   "server/storage/util.go",
+   "server/storage/wal/testing/waltesting.go",
+   "server/storage/wal/wal.go",
+   "server/verify/verify.go",
+   "tests/robustness/report/wal.go",
+   "tools/etcd-dump-logs/main.go"
+  ],
+  "nfiles": 21
+ },
+ {
+  "number": 19506,
+  "title": "robustness-test: Migrate `experimental-compaction-batch-limit` flag",
+  "draft": true,
+  "base": "main",
+  "head": "938345cef4b39b791c5fbee737459a7d4404e93e",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "tests/framework/e2e/cluster.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 19397,
+  "title": "chore: fix the output of `etcdctl watch -i`",
+  "draft": false,
+  "base": "main",
+  "head": "16b3c80e22e77d504ddc67322daa9073298619a8",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/watch_command.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 19033,
+  "title": "grpcproxy: use metadata instead of context withvalue in with client auth token",
+  "draft": false,
+  "base": "main",
+  "head": "aff93fa376d1ea22ee604d1cd5d6f2a5d029d17c",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "server/proxy/grpcproxy/util.go",
+   "tests/framework/e2e/cluster.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 18886,
+  "title": "release: release (undraft) GitHub release from release script",
+  "draft": true,
+  "base": "main",
+  "head": "cc0e4394220772e29523efb9ea0139ac83b817de",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 18779,
+  "title": "Define a `DLocker` interface for distributed locker",
+  "draft": false,
+  "base": "main",
+  "head": "9786c9e1c208ff63a96ea22c9ddc9de7da3dfebb",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/concurrency/mutex.go",
+   "contrib/lock/client/client.go",
+   "contrib/lock/storage/storage.go"
+  ],
+  "nfiles": 4
+ },
+ {
+  "number": 18680,
+  "title": "[WIP] Execute the same validation for TXN to avoid data inconsistency",
+  "draft": false,
+  "base": "main",
+  "head": "fa880f585b88d4021191f8b137962ae645d1e510",
+  "tier": "file",
+  "hit": [
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 1
+ },
+ {
+  "number": 18557,
+  "title": "use uint64 for priority variable",
+  "draft": false,
+  "base": "main",
+  "head": "749efe80c6b398a071ce1b83ea197858e17879e0",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "client/v3/experimental/recipes/priority_queue.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 18508,
+  "title": "KEP-4578: make the featuragate test more extensible.",
+  "draft": false,
+  "base": "main",
+  "head": "a2be72917104df6949d3c9764617ba763dc670eb",
+  "tier": "none",
+  "hit": [],
+  "pkgonly": [],
+  "go": [],
+  "nfiles": 1
+ },
+ {
+  "number": 18472,
+  "title": "etcdserver: add auto compaction interval option",
+  "draft": false,
+  "base": "main",
+  "head": "7842e283ce2e591e78e9c59f5ed287722782ab08",
+  "tier": "file",
+  "hit": [
+   "server/config/config.go",
+   "server/etcdserver/server.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/config/config.go",
+   "server/embed/config.go",
+   "server/embed/etcd.go",
+   "server/etcdmain/help.go",
+   "server/etcdserver/api/v3compactor/compactor.go",
+   "server/etcdserver/api/v3compactor/periodic.go",
+   "server/etcdserver/api/v3compactor/revision.go",
+   "server/etcdserver/server.go"
+  ],
+  "nfiles": 12
+ },
+ {
+  "number": 18336,
+  "title": "fix dial-timeout not affected for client watch command",
+  "draft": false,
+  "base": "main",
+  "head": "3d8fe917f9c36ae4cc4d02f534706b106f02e8b6",
+  "tier": "go",
+  "hit": [],
+  "pkgonly": [],
+  "go": [
+   "etcdctl/ctlv3/command/global.go",
+   "etcdctl/ctlv3/command/watch_command.go"
+  ],
+  "nfiles": 2
+ },
+ {
+  "number": 18184,
+  "title": "Experiments with replacing index implementation of `btree with key -> revisions` with `revision list of immutable trees`",
+  "draft": true,
+  "base": "main",
+  "head": "4d92c28ea27deb79b99f589884af8fb14a5ffe20",
+  "tier": "file",
+  "hit": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "pkgonly": [],
+  "go": [
+   "server/storage/mvcc/index.go",
+   "server/storage/mvcc/kvstore.go"
+  ],
+  "nfiles": 4
+ }
+]
