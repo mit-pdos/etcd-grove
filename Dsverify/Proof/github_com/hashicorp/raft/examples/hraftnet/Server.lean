@@ -22,6 +22,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.ValidateConfig
 public import Dsverify.Spec.github_com.hashicorp.raft.NewInmemStore
 public import Dsverify.Spec.github_com.hashicorp.raft.BootstrapCluster
 public import Dsverify.Spec.github_com.hashicorp.raft.NewRaft
+public import Dsverify.Proof.github_com.hashicorp.raft.core.Crash
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.snapstore.New
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.rpctransport.New
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport__Receiver
@@ -164,9 +165,7 @@ theorem Server.wp_proof
     (wpAN : API.AddNonvoter.spec (GF := GF)) (wpDV : API.DemoteVoter.spec (GF := GF))
     (wpRS : API.RemoveServer.spec (GF := GF)) (wpLT : API.LeadershipTransfer.spec (GF := GF))
     (wpSn : API.Snapshot.spec (GF := GF)) (wpSt : API.Status.spec (GF := GF))
-    (mRead : ∀ (a : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (fc : FCtx GF) (alb : GName),
-      apiMeth.spec (apiP a γ rc i fc alb) a go!"Read" readArgsOwn encReadArgs readReplyOwn
-        encReadReply (apiSvc γ fc go!"Read")) :
+    (wpRd : API.Read.spec (GF := GF)) :
     Server.spec (GF := GF) := by
   intro hTB K j hj1 hj2
   wp_start as ⟨Hsh, Hboot, %Hb, Htt⟩
@@ -249,6 +248,7 @@ theorem Server.wp_proof
   · iframe Hun; iframe #
   -- raft's options
   wp_apply (wp_raftConfig (W64 (j : Int))) as %cp ⟨%c, Hcp, %Hcfg⟩
+  obtain ⟨Hcfg, HrclF⟩ := Hcfg
   wp_apply (wp_ValidateConfig cp c (DFrac.own 1) (sidOf (W64 (j : Int)))) $$ [Hcp] as Hcp
   · iframe Hcp; iframe #; ipureintro; exact Hcfg
   try wp_auto
@@ -259,6 +259,9 @@ theorem Server.wp_proof
   · iframe #
   ihave #Hsinit : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.snapstore $$ []
   · iPkgInit
+  -- the snapshot store (its close obligation, raft's `snapWin`, fixed once the crash-state names are armed)
+  obtain ⟨nm0⟩ : Nonempty RNames := ⟨by constructor <;> repeat' (first | exact 0 | constructor)⟩
+  obtain ⟨dn0⟩ : Nonempty DurNames := ⟨by constructor <;> exact 0⟩
   wp_apply (wp_SSNew _) $$ [] as %snp ⟨%ownSS, #HSS, Hssown⟩
   · iframe #
   -- the transport, over the wrapped world
@@ -300,9 +303,11 @@ theorem Server.wp_proof
   subst He1
   try wp_auto
   -- the stores' and the transport's contracts
+  -- (the bootstrap's writes lend nothing: no generation is armed yet)
   ihave #HLS := inmem_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
-    wp_DeleteRange γs1 logs $$ Hlogs
-  ihave #HST := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb $$ Hstb
+    wp_DeleteRange γs1 logs (fun _ => iprop(True)) $$ Hlogs
+  ihave #HST := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
+    (fun _ => iprop(True)) $$ Hstb
   icases Transport_isTransport wp_TConsumer wp_TLocalAddr wp_TEncodePeer wp_TDecodePeer
     wp_TSetHeartbeatHandler wp_TAppendEntriesPipeline wp_TAppendEntries wp_TRequestVote
     wp_TRequestPreVote wp_TInstallSnapshot wp_TTimeoutNow tr (K.γs n) (snapP (K.γs n) (K.fcs n))
@@ -351,9 +356,10 @@ theorem Server.wp_proof
     · have hin : sidOf (W64 (j : Int)) ∈ (K.γs n).cv (K.γs n).g.data := hmem.2 ((hle j n hj2 hn6).1 Hif)
       try wp_auto
       wp_apply (wp_bootConfiguration n (by unfold N0Ok at hn; omega)) as %cfgv Hcfgv
-      wp_apply (wp_BootstrapCluster cp c ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ cfgv (bootSrvs n)
+      ihave #HSS0 := HSS $$ %(fun _ _ => iprop(True))
+      wp_apply (wp_BootstrapCluster _ _ _ cp c ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ cfgv (bootSrvs n)
         (DFrac.own 1) (K.γs n) (sidOf (W64 (j : Int))) (inmemLogs γs1) (kvView γs2) ownSS _ ⟨∅, ∅⟩ t)
-        $$ [$Hcp $HLS $HST $HSS $Hcfgv $Hl1 $Hkv2 $Hssown $Ht1] as ⟨Hcp, -, Hl1, Hkv2, Hssown, Ht1⟩
+        $$ [$Hcp $HLS $HST $HSS0 $Hcfgv $Hl1 $Hkv2 $Hssown $Ht1] as ⟨Hcp, -, Hl1, Hkv2, Hssown, -, -, Ht1⟩
       · ipureintro
         refine ⟨Hcfg, ⟨?_, ?_, ?_⟩, rfl⟩
         · show srvsOkIn (K.γs n).srvs (bootSrvs n); rw [hsrvs]; exact hok
@@ -394,27 +400,83 @@ theorem Server.wp_proof
   ihave #HFSM := store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
     wp_SStoreConfiguration (K.γs n) (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
   · iframe #
+  -- the generation's crash state: the fresh server's (`freshDur`), armed (nothing crashes here: the
+  -- crash token is dropped)
+  have hid : (initSrv (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int)))).dur.1 = 0 := by
+    unfold initSrv; split <;> rfl
+  have hic : (initSrv (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int)))).cidx = 0 := by
+    unfold initSrv; split <;> rfl
+  ihave Hvac : srvVacant (K.γs n) (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+      (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) $$ [Hown Hdur Hlcp Htc Hcc Hl1 Hkv2 Hssown]
+  · unfold srvVacant latestDurV freshDur
+    dsimp only
+    rw [hid, hic]
+    iframe
+    isplitr
+    · ipureintro
+      obtain ⟨h1, h2⟩ := Hsst
+      by_cases hm : sidOf (W64 (j : Int)) ∈ (K.γs n).cv (K.γs n).g.data
+      · rw [if_pos hm] at h1
+        simp only [initSrv, hm, ite_true]
+        refine ⟨⟨?_, ?_⟩, by omega, ⟨by rw [h2]; rfl, Or.inl rfl⟩, Or.inl ⟨rfl, by rw [h1]; rfl⟩, ?_⟩
+        · intro k e h; rw [genesisStore_lookup] at h; split at h
+          · subst_vars; cases h; simp [ent]
+          · cases h
+        · intro k hk1 hk2; have : k = 1 := by simp at hk2; omega
+          subst this; rw [genesisStore_lookup]; simp [ent]
+        · simp [LogAbs.store, LogAbs.empty, latIdxD]
+      · rw [if_neg hm] at h1
+        simp only [initSrv, hm, ite_false]
+        refine ⟨⟨?_, ?_⟩, by omega, ⟨by rw [h2]; rfl, Or.inl rfl⟩, Or.inl ⟨rfl, by rw [h1]; rfl⟩, ?_⟩
+        · intro k e h; simp [LogAbs.store, LogAbs.empty, LogAbs.ins] at h
+        · intro k hk1 hk2; simp at hk2; omega
+        · simp [LogAbs.store, LogAbs.empty, latIdxD]
+    isplitr
+    · isplitr; · unfold latestOk; itrivial
+      ileft; ipureintro; rfl
+    unfold tpRes dpRes
+    isplitr <;> itrivial
+  iapply fupd_wp
+  imod (raft_arm (K.γs n) (sidOf (W64 (j : Int))) (E := ⊤) _ _) $$ Hvac
+    with ⟨%dn, #Hdi, -, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
+  imodintro
+  -- the stores' contracts over raft's window families
+  ihave #HLS2 := inmem_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
+    wp_DeleteRange γs1 logs (logWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hlogs
+  ihave #HST2 := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
+    (stWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hstb
+  -- the snapshot store's contract at raft's close obligation for the armed context
+  ihave #HSS := HSS $$ %(snapWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int))))
   wp_apply (wp_NewRaft hTB cp c _ ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ rpcCh (K.γs n) (sidOf (W64 (j : Int)))
-      (inmemLogs γs1) (kvView γs2) ownSS _ (snapP (K.γs n) (K.fcs n)) (fsmOwn alb)
-      (respP (K.γs n) (K.fcs n) alb) sst t)
-    $$ [$Hcp $HFSM $HLS $HST $HSS $Heof $HT $Hl1 $Hkv2 $Hssown $Hinv $Hvot
-      $Hown $Htc $Hlcp $Hcc $Hdur $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
-  · ipureintro
-    refine ⟨Hcfg, store_fsmNotBatching fsm, ?_, ?_, Hsst, ?_, ⟨bootSrvs n, ?_, hg⟩⟩
-    · go_type_set
-    · go_type_set
+      { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
+    $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Heof $HT $Hinv $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+      $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
+  · isplitr; · ipureintro; exact Hcfg
+    isplitr; · ipureintro; exact store_fsmNotBatching fsm
+    isplitr; · ipureintro; go_type_set
+    isplitr; · ipureintro; exact Or.inl HrclF
+    isplitr; · ipureintro; go_type_set
+    isplitr; · ipureintro; exact RecOk_fresh _ _ _ _
+    isplitr; · ileft; ipureintro; rfl
+    ipureintro
+    refine ⟨?_, ⟨bootSrvs n, ?_, hg⟩⟩
     · rw [hcv, hsrvs]
     · show srvsOkIn (K.γs n).srvs (bootSrvs n); rw [hsrvs]; exact hok
   try wp_auto
   -- the API
-  wp_apply (wp_New r fsm _ _ (K.γs n) (RCtx.mk (inmemLogs γs1) ownSS (snapP (K.γs n) (K.fcs n))
-      (kvView γs2) (fsmOwn alb) (respP (K.γs n) (K.fcs n) alb) names) (sidOf (W64 (j : Int)))
+  wp_apply (wp_New r fsm _ _ (K.γs n) { { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } with names := names } (sidOf (W64 (j : Int)))
       (K.fcs n) alb) as %api ⟨#Hapi, %Hann⟩
   · iframe #; ipureintro; rfl
   ihave HRa := apiRcv _ api _ (apiRcvLaws_svcK _ api K n (apiRcvLaws_of wpAp wpAV wpAN wpDV wpRS wpLT
-      wpSn api (K.γs n) (RCtx.mk (inmemLogs γs1) ownSS (snapP (K.γs n) (K.fcs n))
-      (kvView γs2) (fsmOwn alb) (respP (K.γs n) (K.fcs n) alb) names) (sidOf (W64 (j : Int)))
-      (K.fcs n) alb (mRead _ _ _ _ _ _) wpSt)) $$ []
+      wpSn api (K.γs n) { { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } with names := names } (sidOf (W64 (j : Int)))
+      (K.fcs n) alb wpRd wpSt)) $$ []
   · isplitr; · ipureintro; exact Hann
     isplitr; · iexact Hcs
     isplitr

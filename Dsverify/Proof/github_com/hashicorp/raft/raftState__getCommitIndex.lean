@@ -10,6 +10,7 @@ module
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getCommitIndex
 public import Perennial.Proof.sync.atomic.Link
 public import Dsverify.Proof.github_com.hashicorp.raft.core.Helpers
+public import Dsverify.Proof.github_com.hashicorp.raft.DurHelpers
 
 @[expose] public section
 
@@ -32,14 +33,18 @@ open github_com.hashicorp.raft proto gprot
 theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG) := by
   constructor
-  · intro r γ i s
-    wp_start as ⟨#HInv, #Hcell, Hs⟩
+  · intro r γ rc i s
+    wp_start as ⟨#HInv, #Hcell, #Hdur, Hs⟩
     wp_method_call; wp_call
     wp_auto
-    wp_apply_core sync.atomic.wp_LoadUint64 _ (DFrac.own 1) $$ [] [-]
+    wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
     · iPkgInit
+    iintro Hnc
     unfold cidxCell
     imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hcell with ⟨Hi, Hclose⟩
+    ihave Hacc := durOpen γ rc i durN_diff_cidxN $$ Hdur
+    imod Hacc $$ Hnc with ⟨Hnc, %X, HX, HXs, Hclose2⟩
+    iframe Hnc
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
@@ -48,23 +53,33 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     iframe Hpt
     iintro Hpt
     imod Hmask with -
-    imod cidxCouple_agree γ (⊤ \ ↑cidxN) gprotN_diff_cidxN i s _ $$ [HInv Hs Hc] with ⟨Hs, Hc, %ht⟩
-    · iframe; iframe #
+    unfold durCore
+    icases HX with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, Hrest⟩
+    unfold srvV cidxV
+    icombine Hsv Hs gives %hs
+    icombine Hcv Hc gives %ht
+    imod Hclose2 $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hrest] HXs with -
+    · iframe
     imod Hclose $$ [Hpt Hc] with -
     · inext; iexists t; iframe
     imodintro
     wp_auto
-    have : t = W64 (s.cidx : Int) := by rw [← ht]; word
+    have hs' : X.s = s := (Prod.mk.inj hs.2).1
+    have : t = W64 (s.cidx : Int) := by rw [← hs', ht.2]; word
     subst this
     iapply HΦ $$ Hs
-  · intro r γ i T
-    wp_start as ⟨#HInv, #Hcell, #Hl, #Hlb⟩
+  · intro r γ rc i T
+    wp_start as ⟨#HInv, #Hcell, #Hdur, #Hl, #Hlb⟩
     wp_method_call; wp_call
     wp_auto
-    wp_apply_core sync.atomic.wp_LoadUint64 _ (DFrac.own 1) $$ [] [-]
+    wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
     · iPkgInit
+    iintro Hnc
     unfold cidxCell
     imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hcell with ⟨Hi, Hclose⟩
+    ihave Hacc := durOpen γ rc i durN_diff_cidxN $$ Hdur
+    imod Hacc $$ Hnc with ⟨Hnc, %X, HX, HXs, Hclose2⟩
+    iframe Hnc
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
@@ -73,13 +88,21 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     iframe Hpt
     iintro Hpt
     imod Hmask with -
-    imod readCidx_repl γ (⊤ \ ↑cidxN) gprotN_diff_cidxN i T _ $$ [HInv Hc Hl Hlb] with ⟨Hc, Hres⟩
+    unfold durCore
+    icases HX with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, Hrest⟩
+    unfold cidxV
+    icombine Hcv Hc gives %ht
+    imod readCidx_repl γ _ gprotN_diff_cidxN_durN i T _ $$ [HInv Hcc Hl Hlb] with ⟨Hcc, Hres⟩
     · iframe #; iframe
+    imod Hclose2 $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hrest] HXs with -
+    · iframe
     imod Hclose $$ [Hpt Hc] with -
     · inext; iexists c; iframe
     imodintro
     wp_auto
-    iapply HΦ $$ Hres
+    iapply HΦ
+    rw [← ht.2]
+    iexact Hres
 
 end proof
 

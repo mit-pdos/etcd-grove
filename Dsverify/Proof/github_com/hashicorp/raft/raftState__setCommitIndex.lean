@@ -10,6 +10,7 @@ module
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__setCommitIndex
 public import Perennial.Proof.sync.atomic.Link
 public import Dsverify.Proof.github_com.hashicorp.raft.core.Helpers
+public import Dsverify.Proof.github_com.hashicorp.raft.DurHelpers
 
 @[expose] public section
 
@@ -30,23 +31,26 @@ open github_com.hashicorp.raft proto gprot
 
 theorem github_com.hashicorp.raft.raftState.setCommitIndex.wp_proof :
     github_com.hashicorp.raft.raftState.setCommitIndex.spec (GF := GF) (hG := hG) := by
-  intro r γ i x Q
+  intro r γ rc i x Q
   wp_start as ⟨#Hcell, Hupd⟩
   (try (wp_method_call; wp_call))
   wp_auto
-  wp_apply_core sync.atomic.wp_StoreUint64 _ _ $$ [] [-]
+  wp_apply_core sync.atomic.wp_StoreUint64_nc _ _ $$ [] [-]
   · iPkgInit
-  unfold cidxCell
+  iintro Hnc
+  unfold cidxCell cidxV
   imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hcell with ⟨Hi, Hclose⟩
+  icases Hi with ⟨%t, >Hpt, >Hc⟩
+  ihave Hu := Hupd $$ %(uint.nat t) Hc
+  imod Hu $$ Hnc with ⟨Hnc, Hc, HQ⟩
+  iframe Hnc
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmask
   inext
-  icases Hi with ⟨%t, Hpt, Hc⟩
   iexists t
   iframe Hpt
   iintro Hpt
   imod Hmask with -
-  imod Hupd $$ %(uint.nat t) Hc with ⟨Hc, HQ⟩
   imod Hclose $$ [Hpt Hc] with -
   · inext; iexists x; iframe
   imodintro

@@ -105,7 +105,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro CS N id ctxs boot Hbf Htb HLv Hrb48 HrbN HwbN Haf Hbuq Hrf Hdbo Hms hAs
+  intro N id ctxs boot Hbf Htb HLv Hrb48 HrbN HwbN Haf Hbuq Hrf Hdbo Hms hAs
   wp_start as ⟨Hstart, Htok, #Hprem⟩
   -- (hub step 7) the client address's listen right, out of the member's start bundle (to `Serve`)
   icases etcdstart.memberStartRes_client _ _ _ rfl $$ Hstart with ⟨Haddr, Hstart⟩
@@ -162,9 +162,8 @@ theorem Main.wp_proof [HasExt reflectExt]
   rw [kvModelSt_boot _ (fun _ _ => True) _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot)]
   imod (roundsInv_alloc ρ.rd (kvModel ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))) keysL
       go!"v" ⊤ (by
-        have h := (kvRaftOf_extends ρ.rd.kv.c0 ρ.rd.kv.ch0 ρ.rd.kv.log0
-          (bootEntries (LogEntry.toEntries boot 0))).length_le
-        unfold kvModel; rw [hlog] at h ⊢; simpa using h)
+        have h := (kvModel_extends ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))).length_le
+        rw [hlog] at h; simpa using h)
       (by
         rw [etcdstart.kvModel_boot _ _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog]
         intro cs hcs

@@ -68,7 +68,7 @@ theorem EtcdServer.UserAdd.wp_proof
               (errReflOk_of_valKey _ (errKeyOk_invalidCost _ hic hc).2.1)
           iunfold errMsgOk; iexact Hm
       · cases Hnil
-    icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, %hs, Hh⟩)
+    icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, -, %hs, Hh⟩)
     · cases Hei.1
     wp_auto
     wp_apply Henc $$ [$Hh] as Hh
@@ -178,7 +178,7 @@ theorem EtcdServer.UserAdd.wp_proof
               (errReflOk_of_valKey _ (errKeyOk_invalidCost _ hic hc).2.1)
             iunfold errMsgOk; iexact Hm
         · cases Hnil
-      icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, %hs, Hh⟩)
+      icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, -, %hs, Hh⟩)
       · cases Hei.1
       wp_auto
       wp_apply Henc $$ [$Hh] as Hh

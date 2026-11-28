@@ -50,7 +50,12 @@ theorem v3.txn.wp_CommitG [HasExt reflectExt] :
     EtcdGrove.txn.Commit.specG (GF := GF) (hG := hG) :=
   EtcdGrove.txn.Commit.wp_generic v3.retryKVClient.wp_Txn v3.wp_ContextError
 
-theorem v3.kv.wp_DoM [HasExt reflectExt] :
+theorem v3.kv.wp_CompactG [HasExt reflectExt] :
+    EtcdGrove.kv.Compact.specG (GF := GF) (hG := hG) :=
+  EtcdGrove.kv.Compact.wp_generic v3.wp_OpCompact v3.CompactOp.wp_toRequest
+    v3.retryKVClient.wp_Compact v3.wp_ContextError
+
+theorem v3.kv.wp_DoM :
     EtcdGrove.kv.Do.specM (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Do.wp_members v3.Op.wp_IsSortOptionValid v3.Op.wp_toRangeRequest
     v3.retryKVClient.wp_Range v3.retryKVClient.wp_Put v3.retryKVClient.wp_DeleteRange

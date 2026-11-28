@@ -20,14 +20,19 @@ GOOSE = dict(
     root="Dsverify",
     lean_roots=["github.com/hashicorp/raft=Dsverify",
                 "github.com/mit-pdos/etcd-grove/examples/lib/remote=Net",
+                "github.com/mit-pdos/etcd-grove/examples/lib/durable=Dsverify",
                 "github.com/mit-pdos/etcd-grove=", "github.com/anishathalye/porcupine=",
                 "net=Net", "os=", "syscall=", "io/fs=", "internal/poll=", "internal/syscall=",
                 "bufio=", "net/url=", "path=", "crypto/tls=", "vendor=Net",
+                "golang.org/x/sys=", "path/filepath=", "internal/filepathlite=",
                 "golang.org/x/net/http/httpguts=Net", "go/token=Net"],
     packages=[".", "./examples/snapstore", "./examples/hraftnet/rpctransport",
               "./examples/hraftnet/service", "./examples/hraftnet", "./examples/hraftnet/cmd/orch"]
              + ["./examples/hraftnet/cmd/client%d" % c for c in range(5)]
-             + ["./examples/hraftnet/cmd/server%d" % s for s in range(1, 7)],
+             + ["./examples/hraftnet/cmd/server%d" % s for s in range(1, 7)]
+             # hraft_robust (notes/dsv-hraft.md): the durable stores and the restartable servers
+             + ["./examples/hraftnet/disk", "./examples/hraftnet/rserver"]
+             + ["./examples/hraftnet/cmd/rserver%d" % s for s in range(1, 7)],
     owned=[os.path.join("github_com", "hashicorp")],
     std_models=["net/rpc", "net/http"],
 )
@@ -36,17 +41,29 @@ GOOSE = dict(
 # net/rpc's and net/http's initializers are `Net/`'s (external; their `wp_initialize'` and first-run
 # `wp_init_first` Net's interim axioms, `etc/gen-init.py`'s `NET_AXIOM_INITS`), as craq's
 HRAFT = 'github_com.hashicorp.raft'
+# (hraft_robust R3) `examples/lib/durable`, translated with its bodies into the part (the kit's own
+# translation of a package the main tree keeps trusted): its configuration is WalTester's
+_DURABLE = 'github_com.mit_pdos.etcd_grove.examples.lib.durable'
+OWN = {_DURABLE}
 HRAFT_NODES = ['orch'] + [f'client{c}' for c in range(5)] + [f'server{s}' for s in range(1, 7)]
+# hraft_robust: the restartable server machines' commands (`rserver.ServerR`)
+HRAFT_RNODES = [f'rserver{s}' for s in range(1, 7)]
 PKGS = [HRAFT, f'{HRAFT}.examples.snapstore', f'{HRAFT}.examples.hraftnet.rpctransport',
-        f'{HRAFT}.examples.hraftnet.service', f'{HRAFT}.examples.hraftnet'] + \
-    [f'{HRAFT}.examples.hraftnet.cmd.{n}' for n in HRAFT_NODES]
-# the twelve commands' package tables (the deployment's boots)
+        f'{HRAFT}.examples.hraftnet.service', f'{HRAFT}.examples.hraftnet',
+        # hraft_robust (R3): the durable stores
+        f'{HRAFT}.examples.hraftnet.disk', _DURABLE,
+        # hraft_robust: the restartable server machine
+        f'{HRAFT}.examples.hraftnet.rserver'] + \
+    [f'{HRAFT}.examples.hraftnet.cmd.{n}' for n in HRAFT_NODES + HRAFT_RNODES]
+# the twelve commands' package tables (the deployment's boots), and the restartable servers'
 PROGRAMS = {f'{HRAFT}.examples.hraftnet.cmd.{n}':
             f'Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/cmd/{n}/PkgTable.lean'
-            for n in HRAFT_NODES}
+            for n in HRAFT_NODES + HRAFT_RNODES}
 HYP_INITS = []
 # the main tree's packages net/http's closure needs, added to `NET_MAIN` (as craq's)
-MAIN = ['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls']
+MAIN = ['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls',
+        # (hraft_robust R3) the bodied durable's imports that os does not import
+        'internal.filepathlite', 'path.filepath']
 MAIN_GEN = ['bufio']
 
 # raft's `errors.New` package variables, with their messages (api.go, kept.go, replication.go,
@@ -71,6 +88,9 @@ RAFT_ERRS = dict(
     errShortBuffer="encoding: short buffer",
 )
 SNAP_ERRS = dict(ErrNoSnapshot="snapstore: no such snapshot", ErrClosed="snapstore: sink closed")
+# the disk's (codec.go, disk.go, snap.go)
+DISK_ERRS = dict(ErrCorrupt="disk: corrupt file", ErrNotFound="not found", ErrMissing="disk: missing file",
+                 ErrNoSnapshot="disk: no such snapshot", ErrClosed="disk: sink closed")
 
 
 # raft's three stable-store keys (raft.go), with the bytes they hold
@@ -178,6 +198,12 @@ allocates its variables, initializes its imports and runs their translated initi
     fin = SPECIAL[f'{HRAFT}.examples.snapstore']['finish']
     i = fin.index('unfold _root_.Perennial.errors.newVar')
     fin[i:i] = ['unfold isInit']
+    # (hraft_robust R3) the disk's fact: its error variables' `errors.newVar`s
+    SPECIAL[f'{HRAFT}.examples.hraftnet.disk'] = errs_cfg(list(DISK_ERRS), {})
+    fin = SPECIAL[f'{HRAFT}.examples.hraftnet.disk']['finish']
+    i = fin.index('unfold _root_.Perennial.errors.newVar')
+    fin[i:i] = ['unfold isInit']
+    SPECIAL[_DURABLE] = g.WT_SPECIAL[_DURABLE]
     return SPECIAL
 
 
@@ -269,4 +295,64 @@ def hraftStepBound : Nat := 2 ^ 62
 net/http's first initialization's `2 ^ 30`. -/
 def hraftThreadBound : Nat := 2 ^ 28''',
     ),
+    boot=dict(
+        # the table: server1's chain (etc/gen-init.py's cmd/server1/PkgTable.lean); every command's
+        # chain is the same but its own package
+        table='server1',
+        owned=[_HRAFTNET, 'net.rpc'],
+        table_doc='''The package facts of the hraft kit's boot (notes/dsv-hraft.md, "The boot"): generic in a program's
+table `G` that gives every package of `hraftnet`'s import closure its `isPkgInit` (`KitG G`), the
+facts at `G` (`wf_*`) and, for the packages whose closure avoids the kit's owned packages
+(`ownedPkgs`: `hraftnet`, whose first initialization the boot proves, and net/rpc's, Net's first run),
+at `gOff S G` for `S` a sub-list of `ownedPkgs` (`wfO_*`): the table in which the packages of `S` are
+not initialized yet.''',
+        cmds_doc='''The hraft kit's twelve commands' boots (notes/dsv-hraft.md, "The boot"): each command's
+initialization from the machine's empty package state, its first, through `hraftnet`'s
+(`BootLinked.lean`, `boot_hraftnet`), at the command's table (`getIsPkgInit`, its `PkgTable.lean`;
+`kitG`).''',
+        opens=['open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net',
+               f'open {HRAFT} {_HRAFTNET}',
+               'open EtcdGrove (wp_package_init_first)'],
+        attributes=['attribute [local instance] GooseGlobalGS.gooseInvGS'],
+        variables='''variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable [package_sem : cmd.{n}.Assumptions] [π : NetProtoGS]''',
+        returns="returns net/rpc's codec unregistered (`codecUnset`, net/rpc's first run's).",
+        q='net.rpc.codecUnset',
+        post='        isPkgInit (PROP := IProp GF) pkg_id.{pkg}.cmd.{n} ∗ net.rpc.codecUnset',
+    ),
+    # hraft_robust: the restartable server machines' commands `cmd/rserver1..6` (package `rserver`),
+    # their table rserver1's chain, in `rserver`'s namespace; the boot lemma `rserver.boot_rserver`
+    # (`RBootLinked.lean`): `rserver`'s first initialization, through `rpctransport`'s, net/rpc's first
+    # run (the packages whose first run is proved there: `rserver`, `rpctransport`, net/rpc)
+    boots=[dict(
+        table='rserver1',
+        table_pkg=f'{_HRAFTNET}.rserver',
+        table_ns='rserver.',
+        cmds=[f'rserver{s}' for s in range(1, 7)],
+        cmds_file='RBootCmdsLinked.lean',
+        boot='rserver.boot_rserver',
+        boot_import=f'Dsverify.Proof.{_HRAFTNET}.RBootLinked',
+        owned=[f'{_HRAFTNET}.rserver', f'{_HRAFTNET}.rpctransport', 'net.rpc'],
+        table_doc='''The package facts of the hraft kit's restartable servers' boot (hraft_robust; notes/dsv-hraft.md, "The
+boot"): generic in a program's table `G` that gives every package of `rserver`'s import closure its
+`isPkgInit` (`KitG G`), the facts at `G` (`wf_*`) and, for the packages whose closure avoids the owned
+packages (`ownedPkgs`: `rserver` and `rpctransport`, whose first initializations the boot proves, and
+net/rpc's, Net's first run), at `gOff S G` for `S` a sub-list of `ownedPkgs` (`wfO_*`): the table in which
+the packages of `S` are not initialized yet.''',
+        cmds_doc='''The hraft kit's restartable server commands' boots (hraft_robust; notes/dsv-hraft.md, "The boot"):
+each command's initialization from the machine's empty package state, its first, through `rserver`'s
+(`RBootLinked.lean`, `rserver.boot_rserver`), at the command's table (`getIsPkgInit`, its
+`PkgTable.lean`; `kitG`).''',
+        opens=['open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net',
+               f'open {HRAFT} {_HRAFTNET}',
+               'open EtcdGrove (wp_package_init_first)'],
+        attributes=['attribute [local instance] GooseGlobalGS.gooseInvGS'],
+        variables='''variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+variable [package_sem : cmd.{n}.Assumptions] [π : NetProtoGS]''',
+        returns="returns net/rpc's codec unregistered (`codecUnset`, net/rpc's first run's), as the servers'.",
+        q='net.rpc.codecUnset',
+        post='        isPkgInit (PROP := IProp GF) pkg_id.{pkg}.cmd.{n} ∗ net.rpc.codecUnset',
+    )],
 )

@@ -110,7 +110,7 @@ theorem Main.wp_proof [HasExt reflectExt]
     -- (premises to axioms, 2026-11-24: until then the premise `bootMarshal`) `proto.Marshal`'s spec at a boot conf change
     (wp_MarshalBoot : proto.MarshalBootConfChange.spec (GF := GF) (hG := hG)) :
     Main.spec (GF := GF) (hG := hG) := by
-  intro CS k N ids ps ctxs boot hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Haf Hbuq Hrf Hdbo
+  intro k N ids ps ctxs boot hk1 hk Hlen Hbf Htb HLv Hrb48 HrbN HwbN Haf Hbuq Hrf Hdbo
     Hms hAs
   wp_start as ⟨Hss, Htok, #Hprem⟩
   iunfold premises at Hprem
@@ -351,7 +351,7 @@ theorem Main.wp_proof [HasExt reflectExt]
   · rw [etcdKV_congr γk g0.ρ.rd.kv hst0.symm,
       show kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)) =
         kvModelSt g0.ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0)) by
-        unfold kvModelSt kvLeases kvModel; rw [hc00, hch0, hlog0],
+        unfold kvModelSt kvLeases kvModel kvFold; rw [hc00, hch0, hlog0],
       kvModelSt_boot _ (fun _ _ => True) _ _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot)]
     iexact Hetcd
   imod (client.putGetInv_alloc_log g0.ρ.rd (kvModel g0.ρ.rd.kv

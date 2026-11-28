@@ -16,6 +16,7 @@ module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.leader.Verify
 public import Dsverify.Proof.github_com.hashicorp.raft.gprot.Snap
+public import Dsverify.Proof.github_com.hashicorp.raft.leader.DurView
 
 @[expose] public section
 
@@ -155,28 +156,29 @@ facts and the future's responder state at a quorum (or already answered): the `f
 empty batch after the last one, `fsmVerifyP`) and the producer's state back after the send. -/
 theorem leader_verify_send (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
     (vf : Loc) :
-    Inv γ ∗ mainOwnAt r γ rc i s stLeader ∗
+    Inv γ ∗ srvDurInv γ rc i ∗ mainOwnAt r γ rc i s stLeader ∗
       ((∃ (sc sv : Snap) (L : RLog) (Q : List SID) (n0 : Nat), histLb γ sc ∗ histLb γ sv ∗
           llogPre γ s.term L ∗ len0Is γ s.term n0 ∗
           ⌜snapLe sc sv ∧ L.length = sv.llen s.term ∧ n0 < L.length ∧
             isQuorumOf (cfgOfC γ.cv L) Q⌝ ∗
           respWit γ i s.term sv ∗ ([∗list] j ∈ Q, respWit γ j s.term sv) ∗
           deferResp (vf.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc)) ∨
-        deferDone (vf.[verifyFuture, go!"deferError"])) ⊢ |={⊤}=>
+        deferDone (vf.[verifyFuture, go!"deferError"])) ⊢ |NC={⊤}=>
     ∃ sent : List GoInterface, spscProducer rc.names.fsmCh sent ∗
       fsmP γ rc i sent.length (interface.mkOk (go.GoType.PointerType verifyFuture.ty) #vf) ∗
       (spscProducer rc.names.fsmCh
           (sent ++ [interface.mkOk (go.GoType.PointerType verifyFuture.ty) #vf]) -∗
         mainOwnAt r γ rc i s stLeader) := by
   unfold mainOwnAt
-  iintro ⟨#HI, ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hsrv, Hdur, HownS, %Hvm, HlastLog,
+  iintro ⟨#HI, #HD, ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hsrv, Hdur, HownS, %Hvm, HlastLog,
     Hstv, Hldr0, HlogPend, Hreg, Happ, %Ha, Hprod, Hpdn, Hcomp, %Hc, Hconf, #Hcfg, #Hccfg, %Hli,
-    #Hcmt, #Hlch, #Hlchan, Hlown, %Hlcap⟩, Hst⟩
+    #Hcmt, #Hlch, #Hlchan, Hlown, %Hlcap⟩, Hst⟩ HNC
   icases Hldr0 with (%Hc | ⟨#Hldr, ⟨%m, Hpo, %Hma⟩, Hcc, Hn0r⟩)
   · exact absurd rfl Hc
   -- the item's facts
-  imod srvOwn_durLb γ ⊤ (by solve_ndisj) i s $$ [Hsrv] with ⟨Hsrv, #Hdlb⟩
+  ihave Hf := srvV_durLb γ rc i s $$ [Hsrv]
   · iframe; iframe #
+  imod Hf $$ HNC with ⟨HNC, Hsrv, #Hdlb⟩
   ihave #Hda := durLb_mono γ i s.dur.1 a Ha.1 $$ Hdlb
   imod verify_item_or γ rc i s.term m a vf Hma $$ [Hpo Hst] with ⟨Hpo, Hitem⟩
   · iframe; iframe #
@@ -189,7 +191,7 @@ theorem leader_verify_send (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s :
     cases hl : M.lookup sent.length with
     | none => rfl
     | some _ => exfalso; rw [hl] at h; simp at h
-  ihave #Hend : (⌜sent = [] ∧ e = 0⌝ ∨ batchEnd rc (sent.length - 1) e : IProp GF) $$ [Hend]
+  ihave #Hend : (⌜sent = [] ∧ e = rc.names.fsm0⌝ ∨ batchEnd rc (sent.length - 1) e : IProp GF) $$ [Hend]
   · icases Hend with (%Hn | #Hend)
     · ileft; ipureintro; exact Hn
     · iright; iexact Hend
@@ -213,6 +215,7 @@ theorem leader_verify_send (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s :
           iexact Hend
   imod ghost_map_insert_persist sent.length e hnone $$ Ha2 with ⟨Ha2, #Hend1⟩
   imodintro
+  iframe HNC
   iexists sent
   iframe Hp
   isplitl [Hitem]

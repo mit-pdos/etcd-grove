@@ -62,21 +62,24 @@ theorem github_com.hashicorp.raft.Raft.configurationChangeChIfStable.wp_proof
   unfold raftCells
   icases Hcells with ⟨-, #HcidxC, -⟩
   ihave ⟨%ccch, %γq, #Hccf, #Hccb⟩ := isRaft_configurationChangeCh r γ rc i $$ Hr
-  ihave ⟨%a, Hsrv, HlastLog, Happ, %Ha, HlogPend, #Hldr, Hrest, Hconf⟩ := mainOwnAt_lopen r γ rc i s $$ Hm
+  ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  ihave ⟨%a, Hsrv, Hpw, HlastLog, Happ, %Ha, #Hldr, Hrest, Hconf⟩ := mainOwnAt_lopen r γ rc i s $$ Hm
   iunfold confOwn at Hconf
   icases Hconf with ⟨%cfg, %ccfg, %cidx, %li, Hconfs, #Hcfg, #Hccfg, %Hli, #Hcmt, Hcc, %n0, #Hn0, #Hcix, #Hcl⟩
   ihave ⟨%si, %n0', #Hsi, #Hn0', %Hsin⟩ := commitment_startIndex γ i s.term cm $$ Hcmi
   ihave %Hnn := len0Is_agree γ s.term n0 n0' $$ [Hn0 Hn0']
   · iframe #
   subst Hnn
-  imod srvOwn_facts γ ⊤ (by solve_ndisj) i s $$ [Hsrv] with ⟨Hsrv, -, %Hfacts⟩
+  iapply wp_ncmod _ _ rfl (srvV_facts γ rc i s)
+  isplitl [Hsrv]
   · iframe; iframe #
+  iintro ⟨Hsrv, -, %Hfacts⟩
   wp_auto
   wp_if_destruct
   · have hcl' : cidx = li := by
       first | exact Hif.symm | exact Hif | (simp only [decide_eq_true_eq] at Hif; exact Hif.symm)
     subst hcl'
-    wp_apply wp_getCommitIndex.1 $$ [$Hsrv $HInv $HcidxC] as Hsrv
+    wp_apply wp_getCommitIndex.1 $$ [$Hsrv $HInv $HcidxC $Hdur] as Hsrv
     wp_if_destruct
     · have hc : n0 < s.cidx := by
         have h62 : s.cidx < 2 ^ 62 := by have := Hfacts.2.2.1; have := Hfacts.2.1; have := Hfacts.2.2.2.2.2.2.1; omega
@@ -103,7 +106,7 @@ theorem github_com.hashicorp.raft.Raft.configurationChangeChIfStable.wp_proof
       · isplitr; · iexists γq; iexact Hccb
         iexact Hst
       iapply mainOwnAtSt_close r γ rc i s a
-      iframe Hsrv HlastLog Happ HlogPend Hrest Hldr
+      iframe Hsrv Hpw HlastLog Happ Hrest Hldr
       isplitr; · ipureintro; exact Ha
       unfold confOwnSt
       iexists cfg, ccfg, cidx
@@ -114,7 +117,7 @@ theorem github_com.hashicorp.raft.Raft.configurationChangeChIfStable.wp_proof
       ileft
       isplitr; · ipureintro; rfl
       iapply mainOwnAt_lclose r γ rc i s a
-      iframe Hsrv HlastLog Happ HlogPend Hrest
+      iframe Hsrv Hpw HlastLog Happ Hrest
       iframe #
       isplitr; · ipureintro; exact Ha
       iapply confOwn_intro r γ i s a cfg ccfg cidx cidx n0 Hli
@@ -124,55 +127,12 @@ theorem github_com.hashicorp.raft.Raft.configurationChangeChIfStable.wp_proof
   ileft
   isplitr; · ipureintro; rfl
   iapply mainOwnAt_lclose r γ rc i s a
-  iframe Hsrv HlastLog Happ HlogPend Hrest
+  iframe Hsrv Hpw HlastLog Happ Hrest
   iframe #
   isplitr; · ipureintro; exact Ha
   iapply confOwn_intro r γ i s a cfg ccfg cidx li n0 Hli
   iframe; iframe #
 
-  /- stage-3 proof (of wp_proof):
-  :=
-  fun r γ rc i s st T cm => by
-  wp_start as ⟨#Hr, Hm, Hcm, #Hcmi⟩
-  ihave ⟨#HInv, -⟩ := isRaft_proto r γ rc i $$ Hr
-  ihave #Hcells := isRaft_cells r γ rc i $$ Hr
-  unfold raftCells
-  icases Hcells with ⟨-, #HcidxC, -, -, -, -, -⟩
-  ihave #Hch := isRaft_chans r γ rc i $$ Hr
-  unfold raftChans
-  icases Hch with ⟨-, -, -, -, -, -, -, -, -, #Hccc, -⟩
-  unfold deadField
-  icases Hccc with ⟨%ccch, #Hccf, #Hccd⟩
-  unfold mainOwnAt
-  icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hsrv, Hm⟩
-  ihave ⟨%si, #Hsi⟩ := commitment_startIndex γ i T cm $$ Hcmi
-  icases Hm with ⟨Hdur, HownS, %Hvm, HlastLog, Hst, Hldr', HlogPend, Hreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hconf,
-    #Hcfg, %Hccfg, #Hlch, #Hlchan, Hlown, %Hlcap⟩
-  wp_auto
-  wp_if_destruct
-  · have hcl' : cidx = li := by
-      first | exact Hif.symm | exact Hif | (simp only [decide_eq_true_eq] at Hif; exact Hif.symm)
-    wp_apply wp_getCommitIndex.1 $$ [$Hsrv $HInv $HcidxC] as Hsrv
-    wp_if_destruct
-    · iapply HΦ
-      isplitl [Hsrv Hdur HownS HlastLog Hst Hldr' HlogPend Hreg Happ Hprod Hpnd Hcomp Hconf Hlown]
-      · iexists a, sst, cfg, ccfg, _, lch, γl, bs, cmp
-        iframe; iframe #; ipureintro; exact ⟨Hvm, Ha, Hcmp, Hccfg, Hlcap⟩
-      isplitl [Hcm]; · iexact Hcm
-      iright; iexact Hccd
-    · iapply HΦ
-      isplitl [Hsrv Hdur HownS HlastLog Hst Hldr' HlogPend Hreg Happ Hprod Hpnd Hcomp Hconf Hlown]
-      · iexists a, sst, cfg, ccfg, _, lch, γl, bs, cmp
-        iframe; iframe #; ipureintro; exact ⟨Hvm, Ha, Hcmp, Hccfg, Hlcap⟩
-      isplitl [Hcm]; · iexact Hcm
-      ileft; ipureintro; rfl
-  · iapply HΦ
-    isplitl [Hsrv Hdur HownS HlastLog Hst Hldr' HlogPend Hreg Happ Hprod Hpnd Hcomp Hconf Hlown]
-    · iexists a, sst, cfg, ccfg, _, lch, γl, bs, cmp
-      iframe; iframe #; ipureintro; exact ⟨Hvm, Ha, Hcmp, Hccfg, Hlcap⟩
-    isplitl [Hcm]; · iexact Hcm
-    ileft; ipureintro; rfl
-  -/
 
 end proof
 
