@@ -9869,3 +9869,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** `RunStore.wp_proof`'s `inOkD` (K8-47); `Gen.wp_proof` has the bound (`Hok`, from `get`'s cache bound `B`).
 - **Change.** Post adds `x.UseCached' = true → uint.nat x.Cached'.ResourceVersion' < B` (a strengthening of an internal
   spec, proved in place; its other caller, `Check`, discards the conjunct). Per the decision above ("`Gen`'s inputs").
+
+## 2026-11-28: `k8s_etcd3.Seeded.NoForeign.spec`: premise `RecBelow` (k8s-dist K8-47)
+
+- **Spec.** `k8s_etcd3.Seeded.NoForeign.spec` (premises).
+- **Defect.** Its premises are `HistoryRevs`' (it calls it); `HistoryRevs.spec` gained `∀ p ∈ xs, RecBelow (2^62) p.1 p.2`
+  (entry "`HistoryRevs` / `CheckShared`: `RevsLBelow`"), so `NoForeign.wp_proof` no longer meets it.
+- **Evidence.** The build of `Seeded__NoForeign.lean` (K8-47).
+- **Change.** The same premise added (no caller yet; `RunStore` will pass `DistOpOk`'s `RecBelow`, as for `HistoryRevs`).

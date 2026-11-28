@@ -28,7 +28,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 theorem Seeded.NoForeign.wp_proof (wp_isWrite : isWrite.spec (GF := GF) (hG := hG))
     (wp_HistoryRevs : HistoryRevs.spec (GF := GF) (hG := hG)) :
     Seeded.NoForeign.spec (GF := GF) (hG := hG) := by
-  intro s sl ops xs dq Hops Hok Hcost
+  intro s sl ops xs dq Hops Hok Hcost Hrec
   have hmax : (#(functions go.max [go.uint64, go.uint64]) : val) = max.impl go.uint64 2 :=
     FuncUnfold.func_unfold (f := go.max) (type_args := List.replicate 2 go.uint64)
   wp_start as Hs
@@ -135,7 +135,7 @@ theorem Seeded.NoForeign.wp_proof (wp_isWrite : isWrite.spec (GF := GF) (hG := h
         have h := congrArg uint.nat ‹W64 ↑W.size = mv - s.st0'.rv'›
         rw [show uint.nat (W64 ↑W.size) = W.size by word] at h
         rw [h]; word
-      wp_apply wp_HistoryRevs sl ops xs dq Hops Hok Hcost $$ [Hs] as %r ⟨Hs, %R, HR, %HRa⟩
+      wp_apply wp_HistoryRevs sl ops xs dq Hops Hok Hcost Hrec $$ [Hs] as %r ⟨Hs, %R, HR, %HRa⟩
       · iframe
       unfold revsOwn
       icases HR with ⟨#Ha, %Hsort, -, -⟩
@@ -148,7 +148,7 @@ theorem Seeded.NoForeign.wp_proof (wp_isWrite : isWrite.spec (GF := GF) (hG := h
         ipureintro
         intro _
         have hnil : R.anchors = [] := List.eq_nil_of_length_eq_zero (by rw [Halen.1]; word)
-        exact ⟨mv, noForeignOk_of Hinv hsz HRa.2 (by simp [hnil])⟩
+        exact ⟨mv, noForeignOk_of Hinv hsz HRa.2.1 (by simp [hnil])⟩
       · (try wp_auto)
         have hne : R.anchors ≠ [] := fun h => Hif (by rw [h] at Halen; simp at Halen; word)
         have hb : 0 ≤ sint.Z (r.anchors'.len - W64 1) ∧
@@ -167,7 +167,7 @@ theorem Seeded.NoForeign.wp_proof (wp_isWrite : isWrite.spec (GF := GF) (hG := h
         iframe
         ipureintro
         intro hle
-        refine ⟨mv, noForeignOk_of Hinv hsz HRa.2 (fun a ha => ?_)⟩
+        refine ⟨mv, noForeignOk_of Hinv hsz HRa.2.1 (fun a ha => ?_)⟩
         have := le_getLast_of_sorted Hsort hne a ha
         have : uint.nat (R.anchors.getLast hne) ≤ uint.nat mv := by
           simp at hle; word
