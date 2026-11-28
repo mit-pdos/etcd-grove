@@ -39,7 +39,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **`cli.Put(ctx, key, val)` through a client whose `KV` is a `*kv` over `conn`** (`clientTokAt`'s
 parts) to a member with auth on: `client_put_on` through the `*Client` method. -/
-theorem client_Put_on (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
+theorem client_Put_on [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (key val : GoString) (sl : GoSlice) (Q : KVState → IProp GF) (F : mvcc.Log)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -85,13 +85,13 @@ theorem client_Put_on (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply
     · ipureintro; exact Herr.1
     · iexact Hke
 
-theorem client_Put_on_law_holds : client_Put_on.law (GF := GF) (hG := hG) :=
+theorem client_Put_on_law_holds [HasExt reflectExt] : client_Put_on.law (GF := GF) (hG := hG) :=
   client_Put_on
 
 /-- **`cli.Put(ctx, key, val)` with the update told the put's grant** (Work's puts, F-C1's second
 `Put` spec): `client_put_on`'s persistent update through the `*Client` method, so that the caller's
 update (`akHist_writeAu`) sees the grant. -/
-theorem client_Put_onG (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
+theorem client_Put_onG [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (key val : GoString) (sl : GoSlice) (Q : KVState → IProp GF) (F : mvcc.Log)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -131,7 +131,7 @@ theorem client_Put_onG (cl api conn : Loc) (addr : GoString) (s : Loc) (E : appl
 
 /-- **`cli.Get(ctx, key, opts...)` through a client whose `KV` is a `*kv` over `conn`** to a
 member with auth on: `client_range_on` through the `*Client` method. -/
-theorem client_Get_on (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
+theorem client_Get_on [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid c : w64) (n : Nat) (ci : GoInterfaceOk) (om : GrpcMd)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) (Q : KVState → IProp GF) (F : mvcc.Log)
@@ -169,13 +169,13 @@ theorem client_Get_on (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply
   iframe Hlt
   iexact Hout
 
-theorem client_Get_on_law_holds : client_Get_on.law (GF := GF) (hG := hG) :=
+theorem client_Get_on_law_holds [HasExt reflectExt] : client_Get_on.law (GF := GF) (hG := hG) :=
   client_Get_on
 
 /-- **`cli.Delete(ctx, key)` through a client whose `KV` is a `*kv` over `conn`** to a member with
 auth on, the update persistent and told the delete's grant: `client_delete_on` through the
 `*Client` method. -/
-theorem client_Delete_on (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
+theorem client_Delete_on [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (key : GoString) (sl : GoSlice) (Q : KVState → IProp GF) (F : mvcc.Log) (hk : key ≠ [])
     (hsz : opSizeOk (opDeleteModel key [])) :

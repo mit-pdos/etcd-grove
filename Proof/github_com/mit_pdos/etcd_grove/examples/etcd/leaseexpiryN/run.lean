@@ -89,7 +89,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiry
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8192 in
 /-- See the file header. -/
-theorem run.wp_proof
+theorem run.wp_proof [HasExt reflectExt]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_NewClient : etcdstart.NewClient.spec (GF := GF) (hG := hG))
     (wp_grant : grant.spec (GF := GF) (hG := hG))

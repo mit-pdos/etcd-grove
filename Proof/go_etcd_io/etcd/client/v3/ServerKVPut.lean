@@ -302,7 +302,7 @@ instance kvLeasedPutTodo_persistent (api : Loc) (E : apply.AEnv GF) (γr : ReadN
 quiet or model context with `ctxErrClient`): `putResult`. 2026-10-15 (unit T2): a put with no
 lease with the caller's update `kvAnyAu` (etcd's `Put` spec over the whole state), one with a
 lease by the premise `kvLeasedPutTodo`. -/
-theorem kv_put_result (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem kv_put_result [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key val : GoString) (sl : GoSlice) (gs : List (OpFull → OpFull)) (op : TxnOp) (lo : w64)
     (pfx : GoString)
@@ -375,7 +375,7 @@ theorem kv_put_result (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AE
 registration of etcd's `Put` at `addr`, the server's read side (`isServerRead`: the first
 floor and the KV invariants), the receipts' bound (`hrb`, since strict M1: a reply's log is
 small by its receipt), and that `errors.As` can take `*rpctypes.EtcdError` (`hAs`). -/
-theorem isEtcdPutKVTodo_of_kv (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem isEtcdPutKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
@@ -499,7 +499,7 @@ theorem deleteResult_of_reply (E : apply.AEnv GF) (γw : ReadNames) (F : Log) (l
 
 /-- **`kv.Delete` on a `*kv` over a connection to etcd's server, in the clients' model** (at a
 quiet or model context with `ctxErrClient`): `deleteResult`. -/
-theorem kv_delete_result (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem kv_delete_result [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key : GoString) (sl : GoSlice) (gs : List (OpFull → OpFull)) (lo : w64) (pfx : GoString)
     (h : ¬ opDeletePanics key gs ∧
@@ -561,7 +561,7 @@ theorem kv_delete_result (api : Loc) (addr : List GoString) (s : Loc) (E : apply
 
 /-- **A real `*kv` meets the recipes' delete contract** (`isEtcdDeleteKVTodo`) at the server's
 model: `kv.Delete(context.TODO(), ...)` returns `deleteResult` (see the file header). -/
-theorem isEtcdDeleteKVTodo_of_kv (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem isEtcdDeleteKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (hrb : receiptBound GF ≤ 2 ^ 62) :

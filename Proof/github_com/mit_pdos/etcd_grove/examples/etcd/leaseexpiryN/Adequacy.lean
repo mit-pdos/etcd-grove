@@ -61,7 +61,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
+attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk etcdFsNoErr
 
 /-! ## The ghost-state bundle -/
@@ -168,7 +168,7 @@ theorem etcd_leaseexpiryN_adequate [lctx : GoLocalContext] [sem : go.Semantics]
     (etcd_leaseexpiryN.leaseexpiryNAddrs_nodup k) (etcd_leaseexpiryN.leaseexpiryNDirs k)
     (etcd_leaseexpiryN.leaseexpiryNDirs_nodup k) (etcd_leaseexpiryN.startAddrs k) []
     (etcd_leaseexpiryN.leaseexpiryNAddrs_perm k) (etcd_leaseexpiryN.leaseexpiryNDirs_perm k)
-    σ g ⟨trivial, trivial, Hg.2.2.1, trivial⟩ ⟨trivial, Hfs, trivial, trivial⟩ Hlctx Hinit Hthreads github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiryN.regQs leaseexpiryN_regQsOk HAs HDs
+    σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiryN.regQs leaseexpiryN_regQsOk HAs HDs
     (2 ^ 28) n κs t2 σ2 Hsteps fun hG HN HT => ?_
   intro _
   letI : HeapGS .hasLC putgetNGF := heapAtN hG lctx

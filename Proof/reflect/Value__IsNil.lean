@@ -25,7 +25,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [reflect.Assumptions]
 
-theorem reflect.Value.IsNil.wp_proof :
+theorem reflect.Value.IsNil.wp_proof [HasExt reflectExt] :
     reflect.Value.IsNil.spec (GF := GF) (hG := hG) := by
   intro vp dq dq' v T p s
   wp_start as ⟨Hvp, %Hel, Hp⟩

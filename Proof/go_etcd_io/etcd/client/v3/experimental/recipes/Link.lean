@@ -161,15 +161,15 @@ theorem rpctypes.EtcdError.wp_Error :
     EtcdGrove.rpctypes.EtcdError.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.EtcdError.Error.wp_proof
 
-theorem status.wp_FromError :
+theorem status.wp_FromError [HasExt reflectExt] :
     EtcdGrove.status.FromError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.FromError.wp_proof rpctypes.EtcdError.wp_Error
 
-theorem rpctypes.wp_ErrorDesc :
+theorem rpctypes.wp_ErrorDesc [HasExt reflectExt] :
     EtcdGrove.rpctypes.ErrorDesc.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.ErrorDesc.wp_proof status.wp_FromError
 
-theorem rpctypes.wp_Error :
+theorem rpctypes.wp_Error [HasExt reflectExt] :
     EtcdGrove.rpctypes.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.Error.wp_proof rpctypes.wp_ErrorDesc status.wp_FromError rpctypes.EtcdError.wp_Error
 
@@ -185,7 +185,7 @@ theorem status.wp_Error :
     EtcdGrove.status.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.Error.wp_proof _root_.Perennial.fmt.wp_Sprintf codes.Code.wp_String proto.wp_EqualStatus
 
-theorem v3.WatchResponse.wp_Err :
+theorem v3.WatchResponse.wp_Err [HasExt reflectExt] :
     EtcdGrove.WatchResponse.Err.spec (GF := GF) (hG := hG) :=
   EtcdGrove.WatchResponse.Err.wp_proof rpctypes.wp_Error status.wp_Error rpctypes.EtcdError.wp_Error
 
@@ -289,15 +289,15 @@ theorem Barrier.wp_Release :
     EtcdGrove.recipes.Barrier.Release.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.Barrier.Release.wp_proof
 
-theorem wp_waitEvents :
+theorem wp_waitEvents [HasExt reflectExt] :
     EtcdGrove.recipes.waitEvents.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.waitEvents.wp_proof v3.WatchResponse.wp_Err
 
-theorem wp_WaitEvents :
+theorem wp_WaitEvents [HasExt reflectExt] :
     EtcdGrove.recipes.WaitEvents.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.WaitEvents.wp_proof v3.wp_WithRev wp_waitEvents
 
-theorem Barrier.wp_Wait :
+theorem Barrier.wp_Wait [HasExt reflectExt] :
     EtcdGrove.recipes.Barrier.Wait.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.Barrier.Wait.wp_proof wp_WaitEvents
 
@@ -333,7 +333,7 @@ theorem RemoteKV.wp_Revision :
     EtcdGrove.recipes.RemoteKV.Revision.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.RemoteKV.Revision.wp_proof
 
-theorem DoubleBarrier.wp_Enter :
+theorem DoubleBarrier.wp_Enter [HasExt reflectExt] :
     EtcdGrove.recipes.DoubleBarrier.Enter.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.DoubleBarrier.Enter.wp_proof concurrency.Session.wp_Client DoubleBarrier.wp_enteredClients wp_newUniqueEphemeralKey RemoteKV.wp_Delete RemoteKV.wp_Revision wp_WaitEvents
 
@@ -341,7 +341,7 @@ theorem RemoteKV.wp_Key :
     EtcdGrove.recipes.RemoteKV.Key.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.RemoteKV.Key.wp_proof
 
-theorem DoubleBarrier.wp_Leave :
+theorem DoubleBarrier.wp_Leave [HasExt reflectExt] :
     EtcdGrove.recipes.DoubleBarrier.Leave.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.DoubleBarrier.Leave.wp_proof concurrency.Session.wp_Client v3.wp_WithPrefix RemoteKV.wp_Key RemoteKV.wp_Delete wp_WaitEvents
 
@@ -373,11 +373,11 @@ theorem wp_claimFirstKey :
     EtcdGrove.recipes.claimFirstKey.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.claimFirstKey.wp_proof wp_deleteRevKey
 
-theorem wp_WaitPrefixEvents :
+theorem wp_WaitPrefixEvents [HasExt reflectExt] :
     EtcdGrove.recipes.WaitPrefixEvents.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.WaitPrefixEvents.wp_proof v3.wp_WithPrefix v3.wp_WithRev wp_waitEvents
 
-theorem PriorityQueue.wp_Dequeue :
+theorem PriorityQueue.wp_Dequeue [HasExt reflectExt] :
     EtcdGrove.recipes.PriorityQueue.Dequeue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.PriorityQueue.Dequeue.wp_proof v3.wp_WithFirstKey wp_claimFirstKey wp_WaitPrefixEvents wp_deleteRevKey
 
@@ -389,7 +389,7 @@ theorem PriorityQueue.wp_Enqueue :
     EtcdGrove.recipes.PriorityQueue.Enqueue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.PriorityQueue.Enqueue.wp_proof wp_newSequentialKV
 
-theorem Queue.wp_Dequeue :
+theorem Queue.wp_Dequeue [HasExt reflectExt] :
     EtcdGrove.recipes.Queue.Dequeue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.Queue.Dequeue.wp_proof v3.wp_WithFirstRev wp_claimFirstKey wp_WaitPrefixEvents wp_deleteRevKey
 
@@ -401,15 +401,15 @@ theorem Queue.wp_Enqueue :
     EtcdGrove.recipes.Queue.Enqueue.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.Queue.Enqueue.wp_proof wp_newUniqueKV
 
-theorem RWMutex.wp_waitOnLastRev :
+theorem RWMutex.wp_waitOnLastRev [HasExt reflectExt] :
     EtcdGrove.recipes.RWMutex.waitOnLastRev.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.RWMutex.waitOnLastRev.wp_proof concurrency.Session.wp_Client v3.wp_WithLastRev RemoteKV.wp_Revision v3.wp_WithMaxModRev wp_WaitEvents
 
-theorem RWMutex.wp_Lock :
+theorem RWMutex.wp_Lock [HasExt reflectExt] :
     EtcdGrove.recipes.RWMutex.Lock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.RWMutex.Lock.wp_proof wp_newUniqueEphemeralKey RWMutex.wp_waitOnLastRev
 
-theorem RWMutex.wp_RLock :
+theorem RWMutex.wp_RLock [HasExt reflectExt] :
     EtcdGrove.recipes.RWMutex.RLock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.recipes.RWMutex.RLock.wp_proof wp_newUniqueEphemeralKey RWMutex.wp_waitOnLastRev
 

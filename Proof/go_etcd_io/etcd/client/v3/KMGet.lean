@@ -41,7 +41,7 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- **A `*kv`'s linearizable exact get at the adapter's model** (see the file header). -/
-theorem kv_get_km (api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString) (hpfx : pfx ≠ [])
+theorem kv_get_km [HasExt reflectExt] (api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString) (hpfx : pfx ≠ [])
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) (lo : w64)
     (Hnp : ¬ opGetPanics gs) (Ht : (opGetModel key gs).t = W64 1)
@@ -201,7 +201,7 @@ theorem kv_get_km (api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString) (hpfx
 /-- **A client of etcd's KV meets the recipes' get contract** (`isEtcdKVTodo`) at the adapter's
 model, for a non-empty prefix: `kv_get_km` at `context.TODO()` (`todo_ctx`, given that
 `errors.As` can take `*rpctypes.EtcdError`, `hAs`). -/
-theorem isEtcdKVTodo_of_km (api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString)
+theorem isEtcdKVTodo_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString)
     (hpfx : pfx ≠ [])
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv dup ∗
@@ -228,7 +228,7 @@ theorem isEtcdKVTodo_of_km (api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoStri
 model, for a non-empty prefix: `kv_get_km` at any context (`ctxErrClientAll`: its `Err()`
 returns client errors), with no resource for the options and no sort enumerations (the cache's
 gets do not sort, `isEtcdKVE`). -/
-theorem isEtcdKVE_of_km (api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString)
+theorem isEtcdKVE_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames) (dup : Bool) (pfx : GoString)
     (hpfx : pfx ≠ []) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv dup ∗
         kmInv γ ∗ ctxErrClientAll ⊢

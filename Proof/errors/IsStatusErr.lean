@@ -95,7 +95,7 @@ theorem errors.IsStatusErr.wp_proof
       (∀ m m', dm = some (m, m') → m = m') ∧
         methodSet ii.ty !! go!"Is" = some (go.Signature [go.error] false [go.bool])
     have hcmp := statusErr_comparableTarget (GF := GF) (· = GoInterface.ok e) target htgt
-      (fun ii h => by cases h; exact hty)
+      (fun ii h => by cases h; exact hty.1)
     ihave #Htree : _root_.Perennial.errors.errorIsTree (GF := GF) (· = GoInterface.ok e) M
         target $$ []
     · iintro !> %ii %h

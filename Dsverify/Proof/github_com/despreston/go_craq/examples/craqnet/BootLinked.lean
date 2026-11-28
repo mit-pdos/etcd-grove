@@ -79,7 +79,7 @@ include hk
 set_option maxHeartbeats 4000000 in
 /-- `transport/netrpc`'s first initialization: through net/rpc's (and net/http's) first run, the
 machine's net/rpc boot resources. -/
-theorem boot_netrpc :
+theorem boot_netrpc [HasExt reflectExt] :
     {{ ownInitializing (gOff bootS2 G) }}
       (App (Val github_com.despreston.go_craq.transport.netrpc.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) netrpcPkg ∗ rpcBootRes }} := by
@@ -114,7 +114,7 @@ theorem boot_netrpc :
 set_option maxHeartbeats 8000000 in
 /-- **`craqnet`'s first initialization**: through `transport/netrpc`'s, the machine's net/rpc boot
 resources. -/
-theorem boot_craqnet :
+theorem boot_craqnet [HasExt reflectExt] :
     {{ ownInitializing (gOff bootS1 G) }}
       (App (Val examples.craqnet.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) craqPkg ∗ rpcBootRes }} := by

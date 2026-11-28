@@ -64,7 +64,7 @@ theorem wp_checkCompactRev : checkCompactRev.spec (GF := GF) (hG := hG) :=
     etcdstart.wp_CompactRev KV_Get_dist.wp_proof
 
 /-- **compact's orchestrator, linked.** -/
-theorem wp_RunCompact : RunCompact.spec (GF := GF) (hG := hG) :=
+theorem wp_RunCompact [HasExt reflectExt] : RunCompact.spec (GF := GF) (hG := hG) :=
   RunCompact.wp_proof (newClient.wp_proof zap.NewNop.wp_proof etcdstart.wp_NewClients)
     checked.wp_proof ended.wp_proof wp_checkCompactRev EtcdGrove.strconv.Itoa.wp_proof
     context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny

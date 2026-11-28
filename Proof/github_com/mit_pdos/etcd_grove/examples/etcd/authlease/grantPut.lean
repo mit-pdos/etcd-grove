@@ -43,7 +43,7 @@ theorem opPutModel_lease_ok (k : GoString) (id : w64) :
   refine ⟨?_, rfl⟩
   simp [opPutModel, OpFull.putPanics, opFold, withLeaseM, OpFull.putInit, OpFull.newOp, OpModel.zero]
 
-theorem grantPut.wp_proof
+theorem grantPut.wp_proof [HasExt reflectExt]
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (wp_WithTimeout : context.WithTimeoutBackgroundMd.spec (GF := GF) (hG := hG))
     (wp_WithLease : WithLease.spec (GF := GF) (hG := hG)) :

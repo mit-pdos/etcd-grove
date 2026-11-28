@@ -79,7 +79,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.watch.Assumptions]
 
 set_option maxHeartbeats 1600000 in
-theorem Main.wp_proof
+theorem Main.wp_proof [HasExt reflectExt]
     (wp_GenAll : etcdstart.GenAll.spec (GF := GF) (hG := hG))
     (wp_Writer : etcdstart.Writer.spec (GF := GF) (hG := hG))
     (wp_MaxRev : etcdstart.MaxRev.spec (GF := GF) (hG := hG))

@@ -39,7 +39,6 @@ open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.etcd.cache
 
 section links
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -67,7 +66,6 @@ end links
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -101,7 +99,7 @@ theorem wp_checkProgress :
     EtcdGrove.etcd_cache.checkProgress.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_cache.checkProgress.wp_proof
 
-theorem wp_Main [go_etcd_io.etcd.cache.v3.Assumptions] :
+theorem wp_Main [HasExt reflectExt] [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.etcd_cache.Main.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_cache.Main.wp_proof etcdstart.wp_GenAll etcdstart.wp_Writer etcdstart.wp_MaxRev wp_collect etcdstart.wp_Check zap.wp_NewNop etcdstart.wp_StartPeriodicServer etcdstart.wp_Serve etcdstart.wp_NewClient context.wp_ErrAny client.v3.watcher.wp_Watch v3.wp_WithPrefix v3.wp_WithRev client.v3.watcher.wp_RequestProgress wp_New Cache.wp_Watch Cache.wp_Get context.wp_WithTimeoutBackground wp_checkGet Cache.wp_RequestProgress wp_awaitProgress wp_checkProgress mvcc.api.mvccApi_names_nonempty_law_holds mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds mvcc.api.mvccApi_mvccReaders_split_law_holds _root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
 

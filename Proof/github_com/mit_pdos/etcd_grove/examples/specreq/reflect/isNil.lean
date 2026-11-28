@@ -26,7 +26,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
 
-theorem isNil.wp_proof :
+theorem isNil.wp_proof [HasExt reflectExt] :
     isNil.spec (GF := GF) (hG := hG) := by
   intro msg
   wp_start as %Hmsg

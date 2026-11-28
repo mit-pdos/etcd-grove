@@ -50,7 +50,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3
 
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
+attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
   etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk etcdFsNoErr
 
 /-! ## The ghost-state bundle -/
@@ -236,7 +236,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
       (etcd_all.etcdStarts (uint.nat k₁) (uint.nat k₂) (uint.nat k₃) (uint.nat k₄) (uint.nat k₅))
       (etcd_all.etcdBridges (uint.nat k₁))
       (etcd_all.etcdAddrs_perm _ _ _ _ _) (etcd_all.etcdDirs_perm _ _ _ _ _)
-      σ g ⟨trivial, trivial, Hg.2.2.1, trivial⟩ ⟨trivial, Hfs, trivial, trivial⟩ Hlctx Hinit Hthreads
+      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
       github_com.mit_pdos.etcd_grove.examples.etcd.all.regQs etcd_regQsOk HAs HDs
       (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT => ?_
     intro _
@@ -299,7 +299,7 @@ theorem etcd_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
         (Val #k₂)) (Val #k₃)) (Val #k₄)) (Val #k₅))
       (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm)
       [] List.nodup_nil [] List.nodup_nil [] [] (List.Perm.refl _) (List.Perm.refl _)
-      σ g ⟨trivial, trivial, Hg.2.2.1, trivial⟩ ⟨trivial, Hfs, trivial, trivial⟩ Hlctx Hinit Hthreads
+      σ g ⟨trivial, trivial, Hg.2.2.1, trivial, trivial⟩ ⟨trivial, Hfs, trivial, trivial, trivial⟩ Hlctx Hinit Hthreads
       github_com.mit_pdos.etcd_grove.examples.etcd.all.regQs etcd_regQsOk
       (fun a ha => by cases ha) ⟨fun d hd => (by cases hd), List.Pairwise.nil⟩
       (2 ^ 28) n κs t2 σ2 Hsteps' fun hG HN HT => ?_

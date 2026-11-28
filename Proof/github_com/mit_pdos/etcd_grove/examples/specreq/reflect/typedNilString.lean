@@ -26,7 +26,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
 
-theorem typedNilString.wp_proof :
+theorem typedNilString.wp_proof [HasExt reflectExt] :
     typedNilString.spec (GF := GF) (hG := hG) := by
   intro T p
   wp_start
@@ -53,7 +53,7 @@ theorem typedNilString.wp_proof :
     iapply HΦ
     itrivial
 
-theorem typedNilString.wp_proof_int :
+theorem typedNilString.wp_proof_int [HasExt reflectExt] :
     typedNilString.spec_int (GF := GF) (hG := hG) := by
   intro n
   wp_start

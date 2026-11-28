@@ -102,7 +102,6 @@ open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.txnwork github_com
 
 section links
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -367,7 +366,6 @@ end links
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -378,7 +376,7 @@ theorem context.wp_WithTimeoutBackground :
     EtcdGrove.context.WithTimeoutBackground.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithTimeoutBackground.wp_proof
 
-theorem wp_callGet :
+theorem wp_callGet [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callGet.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callGet.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_vrOf client.client_Get_st_law_holds
 
@@ -386,15 +384,15 @@ theorem wp_kvsFrom :
     EtcdGrove.etcd_txnlin.kvsFrom.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.kvsFrom.wp_proof wp_vrOf
 
-theorem wp_callList :
+theorem wp_callList [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callList.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_kvsFrom wp_withKVs v3.wp_WithRange client_List_st_law_holds
 
-theorem wp_callPut :
+theorem wp_callPut [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callPut.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny client.client_Put_st_law_holds
 
-theorem wp_callDel :
+theorem wp_callDel [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callDel.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callDel.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny client.client_Delete_st_law_holds
 
@@ -402,19 +400,19 @@ theorem wp_txnRes :
     EtcdGrove.etcd_txnlin.txnRes.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.txnRes.wp_proof wp_vrOf ResponseOp.wp_GetResponseRange ResponseOp.wp_GetResponseDeleteRange
 
-theorem wp_callTxn :
+theorem wp_callTxn [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.callTxn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.callTxn.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_cmpsFor wp_opsOf wp_thenOf wp_elseOf wp_txnRes wp_withRes client.client_Txn_st_law_holds client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else txn_Commit_st_law_holds
 
-theorem wp_call :
+theorem wp_call [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.call.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.call.wp_proof wp_callGet wp_callList wp_callPut wp_callDel wp_callTxn
 
-theorem wp_Apply :
+theorem wp_Apply [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.Apply.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.Apply.wp_proof wp_call wp_isWrite
 
-theorem wp_Call :
+theorem wp_Call [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.Call.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.Call.wp_proof wp_call
 

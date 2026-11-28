@@ -44,7 +44,7 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 watch condition** (`srvWOk V.W`, `srvOnce V.W`: the store does not compact, watchkv's and
 cachekv's, `client.srvOnce_noCmp`; or no revision writes a key twice, `compactkv`'s; watches across a
 compaction, W4, 2026-11-01). -/
-theorem wk_served_nd (Hp : mvcc.api.persistent.law (GF := GF)) (V : client.WEnv GF) (addr : GoString)
+theorem wk_served_nd [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF)) (V : client.WEnv GF) (addr : GoString)
     (gs q p pw s : Loc) (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid n : w64) (il im iu ims is : GoFunc) (svcs : List GoString)
     (regs sregs : List (GoString × GoFunc × GoInterface))

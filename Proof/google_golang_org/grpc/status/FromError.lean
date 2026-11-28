@@ -28,7 +28,7 @@ variable [status_sem : google_golang_org.grpc.status.Assumptions]
 /-- `status.FromError` (`status/status.go:96-127`): `nil` gives `(nil, true)`; an error whose type
 has `GRPCStatus() *Status` (a `*status.Error`, `grpcStatusIs`) the status it holds and `true`; any
 other (a leaf, so `errors.As` finds nothing) `New(Unknown, err.Error())` and `false`. -/
-theorem status.FromError.wp_triple (err : GoInterface) (m : GoString) (c : w32)
+theorem status.FromError.wp_triple [HasExt reflectExt] (err : GoInterface) (m : GoString) (c : w32)
     (hE : ∀ x : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
       err = interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #x →
       ⊢ (□ ∀ Ψ : val → IProp GF, ▷ Ψ #x.desc' -∗
@@ -115,6 +115,12 @@ theorem status.FromError.wp_triple (err : GoInterface) (m : GoString) (c : w32)
       · unfold statusErrOk
         icases Hok $$ %e %rfl with ⟨-, %hl, -⟩
         ipureintro; exact hl
+      -- (reflect-ext) the model's reflection on `e`'s type is defined, and the type has a Lean
+      -- representation (`statusErrOk`'s `errReflOk`): what `errors.As`'s no-match needs
+      ihave %hrefl : ⌜errReflOk (GF := GF) e⌝ $$ [Hok]
+      · unfold statusErrOk
+        icases Hok $$ %e %rfl with ⟨-, -, -, -, -, %hr⟩
+        ipureintro; exact hr
       wp_auto
       rw [hts]
       simp only [Bool.false_eq_true, ↓reduceIte]
@@ -128,11 +134,14 @@ theorem status.FromError.wp_triple (err : GoInterface) (m : GoString) (c : w32)
       · iframe gs
         simp only [_root_.Perennial.errors.asNoMatch]
         ipureintro
-        right
-        refine ⟨e, rfl, hleaf, ?_, ?_⟩
+        have hm : go.layoutModelled google_golang_org.grpc.status.grpcstatus.ty = false := by
+          unfold google_golang_org.grpc.status.grpcstatus.ty; decide
+        obtain ⟨hk, hn, -⟩ := _root_.Perennial.errors.asTargetKind_interface grpcstatus_isInterface hm
+        refine ⟨Or.inr ⟨e, rfl, hleaf, ?_, hrefl.1, hk, hn, hm, ?_⟩, fun ii h => ?_⟩
         · unfold _root_.Perennial.errors.asAssignable
           rw [grpcstatus_isInterface]; simpa using hts
         · intro h; rw [grpcstatus_isInterface] at h; cases h
+        · cases h; exact errReflOk_tyRepr hrefl _
       wp_apply HE
       wp_apply status.wp_New_statusAt as %st #Hst
       iapply HΦ
@@ -158,7 +167,7 @@ theorem status.FromError.wp_triple (err : GoInterface) (m : GoString) (c : w32)
       · ipureintro; rintro ⟨e', he, hg'⟩; cases he; exact absurd hg' hg
 
 /-- `status.FromError` of every error, given `EtcdError.Error()`'s spec. -/
-theorem status.FromError.wp_proof
+theorem status.FromError.wp_proof [HasExt reflectExt]
     (wp_EtcdErrorError : rpctypes.EtcdError.Error.spec (GF := GF) (hG := hG)) :
     status.FromError.spec (GF := GF) (hG := hG) := by
   intro err m c
@@ -168,7 +177,7 @@ theorem status.FromError.wp_proof
   iapply HΨ
 
 /-- `status.FromError` of an error that is no `EtcdError` value. -/
-theorem status.FromError.wp_proofNE : status.FromError.specNE (GF := GF) (hG := hG) := by
+theorem status.FromError.wp_proofNE [HasExt reflectExt] : status.FromError.specNE (GF := GF) (hG := hG) := by
   intro err m c hne
   exact status.FromError.wp_triple err m c (fun x hx => absurd hx (hne x))
 

@@ -28,47 +28,47 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem v3.kv.wp_DoG :
+theorem v3.kv.wp_DoG [HasExt reflectExt] :
     EtcdGrove.kv.Do.specG (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Do.wp_generic v3.Op.wp_IsSortOptionValid v3.Op.wp_toRangeRequest
     v3.retryKVClient.wp_Range v3.retryKVClient.wp_Put v3.retryKVClient.wp_DeleteRange
     v3.wp_ContextError
 
-theorem v3.kv.wp_DeleteG :
+theorem v3.kv.wp_DeleteG [HasExt reflectExt] :
     EtcdGrove.kv.Delete.specG (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Delete.wp_generic v3.wp_OpDelete v3.kv.wp_DoG v3.wp_ContextError
 
-theorem v3.kv.wp_GetG :
+theorem v3.kv.wp_GetG [HasExt reflectExt] :
     EtcdGrove.kv.Get.specG (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Get.wp_generic v3.wp_NewOp v3.kv.wp_DoG v3.wp_ContextError
 
-theorem v3.kv.wp_PutG :
+theorem v3.kv.wp_PutG [HasExt reflectExt] :
     EtcdGrove.kv.Put.specG (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Put.wp_generic v3.wp_OpPut v3.kv.wp_DoG v3.wp_ContextError
 
-theorem v3.txn.wp_CommitG :
+theorem v3.txn.wp_CommitG [HasExt reflectExt] :
     EtcdGrove.txn.Commit.specG (GF := GF) (hG := hG) :=
   EtcdGrove.txn.Commit.wp_generic v3.retryKVClient.wp_Txn v3.wp_ContextError
 
-theorem v3.kv.wp_DoM :
+theorem v3.kv.wp_DoM [HasExt reflectExt] :
     EtcdGrove.kv.Do.specM (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Do.wp_members v3.Op.wp_IsSortOptionValid v3.Op.wp_toRangeRequest
     v3.retryKVClient.wp_Range v3.retryKVClient.wp_Put v3.retryKVClient.wp_DeleteRange
     v3.wp_ContextError
 
-theorem v3.kv.wp_DeleteM :
+theorem v3.kv.wp_DeleteM [HasExt reflectExt] :
     EtcdGrove.kv.Delete.specM (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Delete.wp_members v3.kv.wp_DeleteG
 
-theorem v3.kv.wp_GetM :
+theorem v3.kv.wp_GetM [HasExt reflectExt] :
     EtcdGrove.kv.Get.specM (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Get.wp_members v3.kv.wp_GetG
 
-theorem v3.kv.wp_PutM :
+theorem v3.kv.wp_PutM [HasExt reflectExt] :
     EtcdGrove.kv.Put.specM (GF := GF) (hG := hG) :=
   EtcdGrove.kv.Put.wp_members v3.kv.wp_PutG
 
-theorem v3.txn.wp_CommitM :
+theorem v3.txn.wp_CommitM [HasExt reflectExt] :
     EtcdGrove.txn.Commit.specM (GF := GF) (hG := hG) :=
   EtcdGrove.txn.Commit.wp_members v3.retryKVClient.wp_Txn v3.wp_ContextError
 

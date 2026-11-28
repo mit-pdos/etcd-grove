@@ -91,7 +91,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.auth3.Assum
 /-- **A member served** (`Run`'s `Serve` step): `etcdstart.Serve(s, addr)` with the ghost steps
 `ak_served_kv` and `ak_served_watch`; on success, the member's served facts at its environment and
 the thread token (from the `GoAttach` resources `grpcUpOn` holds). -/
-theorem serve_member [go_etcd_io.etcd.cache.v3.Assumptions]
+theorem serve_member [HasExt reflectExt] [go_etcd_io.etcd.cache.v3.Assumptions]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_BcryptCost : auth.authStore.BcryptCost.spec (GF := GF) (hG := hG))
     (hP : mvcc.api.persistent.law (GF := GF))
@@ -196,7 +196,7 @@ theorem serve_member [go_etcd_io.etcd.cache.v3.Assumptions]
 
 
 set_option maxHeartbeats 3200000 in
-theorem run.wp_proof
+theorem run.wp_proof [HasExt reflectExt]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_NewClient : etcdstart.NewClient.spec (GF := GF) (hG := hG))
     (wp_BcryptCost : auth.authStore.BcryptCost.spec (GF := GF) (hG := hG))

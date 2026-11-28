@@ -34,7 +34,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **`cli.Put(ctx, k, v)` of `who`'s**: a reply with no error was granted to `who` (`hop`: a
 granted put keeps the history). -/
-theorem work_put (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64)
+theorem work_put [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64)
     (γa : auth.AuthNames) (Lset : List EntryModel) (n : Nat) (who : GoString) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (k v : GoString) (hγa : E.authMode = .on γa)
     (hop : akOpGranted who (.put (putKeyOp k v)) → opHistOk (.put (putKeyOp k v)))
@@ -63,11 +63,11 @@ theorem work_put (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv
     ipureintro; intro _; exact Hq
   · ipureintro; intro h; exact absurd h Herr
 
-theorem work_put_law_holds : work_put.law (GF := GF) (hG := hG) :=
+theorem work_put_law_holds [HasExt reflectExt] : work_put.law (GF := GF) (hG := hG) :=
   work_put
 
 /-- **`cli.Delete(ctx, k)` of `who`'s**: a reply with no error was granted to `who`. -/
-theorem work_delete (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem work_delete [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) (γa : auth.AuthNames) (Lset : List EntryModel) (n : Nat) (who : GoString)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (k : GoString) (hk : k ≠ [])
     (hγa : E.authMode = .on γa)
@@ -98,13 +98,13 @@ theorem work_delete (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.A
     ipureintro; intro _; exact Hq
   · ipureintro; intro h; exact absurd h Herr.1
 
-theorem work_delete_law_holds : work_delete.law (GF := GF) (hG := hG) :=
+theorem work_delete_law_holds [HasExt reflectExt] : work_delete.law (GF := GF) (hG := hG) :=
   work_delete
 
 /-- **`cli.Get(ctx, key, opts...)` of `who`'s** (no sort, no panic): a reply with no error was
 granted at `setupSt` to a user of `who`'s, for the request's range (`akRead_granted`), and its
 keys are in that range (`srvRangeOk_keys`). -/
-theorem work_get (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem work_get [HasExt reflectExt] (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) (γa : auth.AuthNames) (Lset : List EntryModel) (n : Nat) (who : GoString)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (hγa : E.authMode = .on γa)
@@ -178,13 +178,13 @@ theorem work_get (cl api conn : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv
     ileft
     ipureintro; exact Herr.1
 
-theorem work_get_law_holds : work_get.law (GF := GF) (hG := hG) :=
+theorem work_get_law_holds [HasExt reflectExt] : work_get.law (GF := GF) (hG := hG) :=
   work_get
 
 /-- **`t.Commit()` of `who`'s writing transaction** (plain, no range end `[0]`, of the shape the
 permission cache decides): a reply with no error was granted to `who` (`hop`: a granted
 transaction keeps the history). -/
-theorem work_commit (cl api conn tp : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem work_commit [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) (γa : auth.AuthNames) (Lset : List EntryModel) (n : Nat) (who : GoString)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (hγa : E.authMode = .on γa)
@@ -252,7 +252,7 @@ theorem work_commit (cl api conn tp : Loc) (addr : GoString) (s : Loc) (E : appl
     · ipureintro; intro h; exact absurd h Herr.1
     ileft; ipureintro; exact Herr.1
 
-theorem work_commit_law_holds : work_commit.law (GF := GF) (hG := hG) :=
+theorem work_commit_law_holds [HasExt reflectExt] : work_commit.law (GF := GF) (hG := hG) :=
   work_commit
 
 /-- **T4, a nested transaction putting outside `[a, b)`, is refused**: `t.Then(OpTxn(nil,
@@ -260,7 +260,7 @@ theorem work_commit_law_holds : work_commit.law (GF := GF) (hG := hG) :=
 principal may write `c/...`: `t4M_not_granted`; etcd checks a nested transaction's operations,
 `checkTxnReqsPermission`). `hwho`: `who` is a principal of the program, so the request fits a gRPC
 message (`t4M_size`; `Commit`'s size premise, 2026-10-30, postdates this statement). -/
-theorem then_commit_nested_refused (cl api conn tp : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
+theorem then_commit_nested_refused [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) (γa : auth.AuthNames) (Lset : List EntryModel) (n : Nat)
     (who : GoString) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (sl tsl : GoSlice)
     (op : go_etcd_io.etcd.client.v3.Op) (hwho : who ∈ principals) (hγa : E.authMode = .on γa) :
@@ -350,7 +350,7 @@ theorem then_commit_nested_refused (cl api conn tp : Loc) (addr : GoString) (s :
   · iapply HΦ' $$ Hlt
     ipureintro; exact Herr.1
 
-theorem then_commit_nested_refused_law_holds : then_commit_nested_refused.law (GF := GF) (hG := hG) :=
+theorem then_commit_nested_refused_law_holds [HasExt reflectExt] : then_commit_nested_refused.law (GF := GF) (hG := hG) :=
   then_commit_nested_refused
 
 end calls

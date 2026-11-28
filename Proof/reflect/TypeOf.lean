@@ -26,7 +26,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [reflect.Assumptions]
 
-theorem reflect.TypeOf.wp_proof
+theorem reflect.TypeOf.wp_proof [HasExt reflectExt]
     (wp_String : reflect.rtype.String.spec (GF := GF) (hG := hG)) :
     reflect.TypeOf.spec (GF := GF) (hG := hG) := by
   intro x

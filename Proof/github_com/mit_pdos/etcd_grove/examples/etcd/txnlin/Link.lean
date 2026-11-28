@@ -29,7 +29,6 @@ open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.etcd.txnlin github_com
 
 section links
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -46,18 +45,17 @@ end links
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.txnlin.Assumptions]
 variable [NaInvG GF]
 
-theorem wp_Check :
+theorem wp_Check [HasExt reflectExt] :
     EtcdGrove.etcd_txnlin.Check.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.Check.wp_proof lintest.wp_Run lintest.wp_CounterClock wp_Model wp_Gen wp_Apply
 
-theorem wp_Main [go_etcd_io.etcd.cache.v3.Assumptions] :
+theorem wp_Main [HasExt reflectExt] [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.etcd_txnlin.Main.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_txnlin.Main.wp_proof zap.wp_NewNop etcdstart.wp_StartServer etcdstart.wp_Serve etcdstart.wp_NewClient wp_Check mvcc.api.mvccApi_names_nonempty_law_holds _root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
 

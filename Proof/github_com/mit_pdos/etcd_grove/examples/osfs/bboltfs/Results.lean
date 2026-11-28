@@ -162,11 +162,12 @@ theorem startAt_startSt [L : GooseLocalGS GF] (p : GoString) (R : Roots) (m : Tr
 
 end start
 
-attribute [local instance] fsExts fsExtsInterp
+attribute [local instance] fsExts fsExtsInterp fsExts_hasReflect
 
 local instance : GooseSemantics := fsExtsSemanticsWithS AnyStep P1
 local instance : ExtSemantics fsExt := fsSemWithS AnyStep P1
 local instance : HasExt fsExt := fsExtsWithS_hasFs AnyStep P1
+local instance : HasExt reflectExt := fsExtsWithS_hasReflect AnyStep P1
 
 section adequacy
 variable [GoGlobalContext] {GF : BundledGFunctors}

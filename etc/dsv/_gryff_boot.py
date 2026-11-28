@@ -13,6 +13,10 @@ import os
 import re
 import sys
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import link_exts  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 P = 'Dsverify/Proof/gryff'
 REPLICAS = ['server1', 'server2', 'server3', 'server4']
@@ -317,6 +321,9 @@ def main(argv):
     for cmd in REPLICAS:
         path = os.path.join(ROOT, f'{P}/examples/gryffnet/cmd/{cmd}/Boot.lean')
         txt = boot(cmd)
+        # the extensions the initializers it applies need (`etc/link_exts.py`: errors' initializer
+        # steps `reflectExt`)
+        txt = link_exts.add_ext_binders(txt, ROOT, os.environ.get('PERENNIAL_DIR', os.path.join(ROOT, '.lake/packages/perennial')))
         old = open(path).read() if os.path.exists(path) else None
         if old == txt:
             continue

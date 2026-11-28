@@ -50,7 +50,7 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 (see the file header), for a prefix not empty and not all `0xff` (`watcher.Watch.spec`'s
 prefix-watch condition): the channel `Watch` returns, its elements etcd's
 (`etcdWatchElem_of_km`). -/
-theorem isEtcdWatcher_of_km (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx ≠ [])
+theorem isEtcdWatcher_of_km [HasExt reflectExt] (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx ≠ [])
     (hff : prefixRangeEnd pfx ≠ [W8 0]) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
@@ -114,7 +114,7 @@ theorem isEtcdWatcher_of_km (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx 
 
 /-- **A client watcher of etcd's KV is the cache's progress notifier** (`isKvWatcher`'s client
 watcher, `isEtcdProgressNotifier_of_watcher`). -/
-theorem isEtcdProgressNotifier_of_km (w : Loc) (γk : KVNames) :
+theorem isEtcdProgressNotifier_of_km [HasExt reflectExt] (w : Loc) (γk : KVNames) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ isKvWatcher w γk ⊢

@@ -35,13 +35,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
 
-theorem wp_isNil : isNil.spec (GF := GF) (hG := hG) := isNil.wp_proof
-theorem wp_typedNilString : typedNilString.spec (GF := GF) (hG := hG) := typedNilString.wp_proof
-theorem wp_typedNilString_int : typedNilString.spec_int (GF := GF) (hG := hG) :=
+theorem wp_isNil [HasExt reflectExt] : isNil.spec (GF := GF) (hG := hG) := isNil.wp_proof
+theorem wp_typedNilString [HasExt reflectExt] : typedNilString.spec (GF := GF) (hG := hG) := typedNilString.wp_proof
+theorem wp_typedNilString_int [HasExt reflectExt] : typedNilString.spec_int (GF := GF) (hG := hG) :=
   typedNilString.wp_proof_int
-theorem wp_MustPanicIsNilZeroValue : MustPanicIsNilZeroValue.spec (GF := GF) (hG := hG) :=
+theorem wp_MustPanicIsNilZeroValue [HasExt reflectExt] : MustPanicIsNilZeroValue.spec (GF := GF) (hG := hG) :=
   MustPanicIsNilZeroValue.wp_proof
-theorem wp_MustPanicIsNilStruct : MustPanicIsNilStruct.spec (GF := GF) (hG := hG) :=
+theorem wp_MustPanicIsNilStruct [HasExt reflectExt] : MustPanicIsNilStruct.spec (GF := GF) (hG := hG) :=
   MustPanicIsNilStruct.wp_proof
 
 end results

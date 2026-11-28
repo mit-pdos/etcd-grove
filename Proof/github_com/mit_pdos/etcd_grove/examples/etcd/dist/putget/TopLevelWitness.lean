@@ -296,9 +296,9 @@ theorem putget_safe.premisesSat :
     premise_sat% putget_safe.spec without [Haf, Hbuq, Hrf, Hdbo, Hfips, HEnv] := by
   intros
   refine ⟨peerA, clientA, pgId, [pgCtx], pgBoot, pgBootCore, pgBootGo,
-    freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ()),
-    freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ()),
-    ⟨((), (), (default : Net.NetGlobal), ()), ∅⟩,
+    freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ((), ())),
+    freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ((), ())),
+    ⟨((), (), (default : Net.NetGlobal), ((), ())), ∅⟩,
     ⟨memberRoots_init, memberRoots_walAreas⟩, fsInit_fsOneRoot _ tmp_rootForm,
     by unfold peerA; decide +kernel, by unfold clientA; decide +kernel, ?_, by exts_init, ?_⟩
   · intro m hm

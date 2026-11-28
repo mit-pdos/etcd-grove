@@ -237,7 +237,7 @@ variable [NaInvG GF]
 
 /-- The kv Node, linked: `Call` across machines from `Call_dist_holds` at N2's interim contracts
 (`KV_Put_dist`, `KV_Get_dist`, `KV_Delete_dist`, `Txn_Commit_dist`: axioms until #24's S2 client side). -/
-theorem wp_Node : Node.spec (GF := GF) (hG := hG) :=
+theorem wp_Node [HasExt reflectExt] : Node.spec (GF := GF) (hG := hG) :=
   Node.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClients wp_Codec
     (EtcdGrove.etcd_txnlin.Call_dist_holds KV_Put_dist.wp_proof KV_Get_dist.wp_proof
       KV_Delete_dist.wp_proof Txn_Commit_dist.wp_proof)

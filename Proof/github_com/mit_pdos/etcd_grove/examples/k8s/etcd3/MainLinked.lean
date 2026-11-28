@@ -48,7 +48,7 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 /-- **The driver's `startCluster(k)`** (stage A of `notes/k8s-7f6-scope.md`), over the examples'
 shared start's linked `Members`, `StartMembers`, `Serve`, cluster3's `StartBridge` and the kubernetes
 client's `New`, as txnlinfaultsN's. -/
-theorem wp_startCluster :
+theorem wp_startCluster [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.startCluster.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.startCluster.wp_proof etcdstart.wp_Members etcdstart.wp_StartMembers
     etcdstart.wp_Serve kubernetes.wp_New cluster3.wp_StartBridge
@@ -60,7 +60,7 @@ theorem wp_startCluster :
 /-- **The driver's `MainCluster` does not panic** (see the file header;
 `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/MainCluster.lean`), under the semantic
 premises of its callees' linked results (`Main`'s, and the `k`-member start's). -/
-theorem wp_MainCluster
+theorem wp_MainCluster [HasExt reflectExt]
     [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.k8s_etcd3.MainCluster.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.MainCluster.wp_proof zap.wp_NewNop wp_startCluster wp_newStore context.wp_ErrAny
@@ -69,7 +69,7 @@ theorem wp_MainCluster
 /-- **The driver's `MainPartition` does not panic** (see the file header;
 `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/MainPartition.lean`), under the semantic
 premises of its callees' linked results (`MainCluster`'s, and the cluster's `Partitioner`). -/
-theorem wp_MainPartition
+theorem wp_MainPartition [HasExt reflectExt]
     [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.k8s_etcd3.MainPartition.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s_etcd3.MainPartition.wp_proof zap.wp_NewNop wp_startCluster
