@@ -56,7 +56,7 @@ end pure
 
 section defs
 
-variable [GooseExts] [GooseSemantics]
+variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
