@@ -73,6 +73,13 @@ heap). What differs across machines is how a call's deposit reaches the run, `a`
 reading is the defined `grpcCliP`/`grpcSrvP`), and, for the KV entries, the no-refusal conjunct above. The post
 is `True`: the member's proof only branches on the error.
 
+The `Range` entry's error arms (GAP-1, 2026-11-28, `notes/axiom-review/k8s-rangeerr-packet.md`): the view's
+`etcdRangeSpecV` owes the future-revision description only with the read's update fired below the revision
+asked, the compacted one only at or above it. The member's handler meets the in-process `etcdRangeSpecM`, whose
+arms give the read's facts at the error (`rangeErrReply`), and `etcdRangeSpecV_M` converts them
+(`rangeErrReply_futureV`, `rangeErrReply_compactedV`); across machines the claim is the success arm's, that the
+remote member fires the caller's read update at the cluster's state (the Go: `etcdRangeSpecV`'s docstring).
+
 Retired by S2's etcd side: `grpcServes (etcdSvc Γ mid)` from the handlers' contracts (`phase7-plan.md` §2.4,
 §3, "`etcdstart`"), with `grpcRunNRMd` of etcd's KV handlers and chain (a voter fact and the auth store's
 disabled state carried by the server's invariants), and the remaining entries defined. **Obligation for S2's

@@ -249,24 +249,13 @@ theorem rangeReply_state_at (E : apply.AEnv GF) (γr : ReadNames) (c cid mid : w
 
 open client Iris.ProofMode in
 /-- **A linearizable range's future-revision error** (k8s 7e-1, the Draft's §2.5): the read's
-update fired at a state below the revision asked. -/
+update fired at a state below the revision asked. (GAP-1, 2026-11-28: `client.rangeErrReply_futureV`'s
+linearizable case, moved down to `KVService.lean` for the view's conversions.) -/
 theorem rangeErrReply_future (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (Q : KVState → IProp GF) (hs : o.base.serializable = false) :
     rangeErrReply E γr c F o Q (rangeFutureAt o) ⊢
-      ∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝ := by
-  iintro #H
-  iunfold rangeErrReply at H
-  icases H with ⟨%l, %crev, -, -, -, -, %Hl, -, #HQ⟩
-  simp only [hs, Bool.false_eq_true, ↓reduceIte]
-  obtain ⟨-, hlen, hlen', -, -, hfut⟩ := Hl
-  unfold rangeFutureAt at hfut
-  have h2 : sint.Z (W64 ((l.length : Int) - 1)) = (l.length : Int) - 1 := by word
-  icases HQ with ⟨%ltq, -, #HQ⟩
-  iexists kvStateOf l ltq
-  iframe HQ
-  ipureintro
-  rw [kvStateOf_rev]
-  omega
+      ∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝ :=
+  rangeErrReply_futureV E γr c F o Q (Or.inr hs)
 
 /-- The one key-value of a list, if it has exactly one (`len(Kvs) == 1`). -/
 def single {α : Type} : List α → Option α
