@@ -71,19 +71,20 @@ section pure
 variable [GooseExts]
 
 /-- **Batch B2's mask** (`antithesis-parity-plan.md` §3, B2): B1's and durability (restarts,
-batching, parallel writes); AsyncStorageWrites and split writes staged to B2.5; forwarding and B3's
-features off. -/
+parallel writes); batching, AsyncStorageWrites and split writes staged to B2.5 (coordinator,
+2026-11-28: `notes/antithesis-b25-plan.md`); forwarding and B3's features off. -/
 def b2Scope : H.Scope :=
-  { b1Scope with Restarts' := true, Batch' := true, Parallel' := true }
+  { b1Scope with Restarts' := true, Parallel' := true }
 
 /-- **The masked-off bits a node's input paths test under B2's mask** (B1's `DrainB1`, its B2 bits
 lifted): no snapshots and no snapshot reports (`drain`'s and `drainAsync`'s snapshot branches,
 `sent`), no conf changes, no forwarding; no split writes (`Split` `none`: split writes are staged to
 B2.5, which allows `splitTermEntriesCommit`), and no AsyncStorageWrites in the scope (staged to B2.5,
-which drops this conjunct: `drainAsync` is then vacuous, `InScope`'s `m.Async' → s.Async'`). -/
+which drops this conjunct: `drainAsync` is then vacuous, `InScope`'s `m.Async' → s.Async'`), and no
+batching in the mode (staged to B2.5 with them, which drops this conjunct). -/
 def DrainB2 (scope : H.Scope) (mode : H.Mode) : Prop :=
   mode.SnapStatus' = false ∧ scope.Snapshots' = false ∧ scope.ConfChanges' = false ∧
-  scope.Forwarding' = false ∧ mode.Split' = W64 0 ∧ scope.Async' = false
+  scope.Forwarding' = false ∧ mode.Split' = W64 0 ∧ scope.Async' = false ∧ mode.Batch' = false
 
 /-- `InScope b2Scope` gives every bit `DrainB2` tests. -/
 abbrev drainB2_of_inScope.law : Prop :=
@@ -92,12 +93,13 @@ abbrev drainB2_of_inScope.law : Prop :=
 /-- **B2's mask gives the bits `DrainB2` tests** (`drainB2_of_inScope.law`). -/
 theorem drainB2_of_inScope : drainB2_of_inScope.law := by
   intro m h
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, hS, -, -, -, hSn, -, hSS, -⟩ := h
-  refine ⟨?_, rfl, rfl, rfl, ?_, rfl⟩
+  obtain ⟨-, -, -, -, -, -, -, -, -, hB, -, hS, -, -, -, hSn, -, hSS, -⟩ := h
+  refine ⟨?_, rfl, rfl, rfl, ?_, rfl, ?_⟩
   · cases hb : m.SnapStatus' <;> simp_all [b2Scope, b1Scope]
   · rcases hS with hS | ⟨hS, -⟩
     · exact hS
     · simp [b2Scope, b1Scope] at hS
+  · cases hb : m.Batch' <;> simp_all [b2Scope, b1Scope]
 
 /-- A drain's `by` under B2 (`node.go`): B1's, and the batch's Ready (`"batch"`), the storage
 goroutine's steps (`"write"`, `"apply"`). -/

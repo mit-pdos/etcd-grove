@@ -143,9 +143,9 @@ theorem sendHstepD {R : AntSim.RunCfg} {dec : CCDec}
 /-- B2's masks are B2.5's. -/
 theorem mskB25_of_le {msk : AntSim.SimMask} (h : msk ≤ AntSim.mskB2) : msk ≤ AntSim.mskB25 := by
   have h' : AntSim.SimMask.Le msk AntSim.mskB2 := h
-  obtain ⟨⟨m1, m2, m3, m4, m5, m6, m7, -, m9⟩, hk, h3, h4, h5, h6, -, h8⟩ := h'
+  obtain ⟨⟨m1, m2, m3, m4, m5, m6, m7, -, m9⟩, hk, h3, h4, -, h6, -, h8⟩ := h'
   show AntSim.SimMask.Le msk AntSim.mskB25
-  exact ⟨⟨m1, m2, m3, m4, m5, m6, m7, fun _ => rfl, m9⟩, hk, h3, h4, h5, h6, fun _ => rfl, h8⟩
+  exact ⟨⟨m1, m2, m3, m4, m5, m6, m7, fun _ => rfl, m9⟩, hk, h3, h4, fun _ => rfl, h6, fun _ => rfl, h8⟩
 
 /-- **`-parallel`'s `mem` report's B2 step** (`antSim_memP_in.stmt` in `report_updB2`'s shape): at a
 reported leader's `Ready` (`ReachIn` over the lower bounds, `ReadyOutP`), raft's facts grown by the

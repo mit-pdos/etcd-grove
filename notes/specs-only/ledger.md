@@ -9304,3 +9304,39 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   source of it); event without the snapshot argument. Proved (`Sim/ReadyS.lean`, std axioms).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28: shape approved (Sim r23);
   the `LogTermsLe r₁.p` premise reported for approval with the proof.
+
+## 2026-11-28: B2 Sim round 27, batching staged to B2.5 (`mskB2`, `b2Scope`, `DrainB2`; antithesis parity B2, #33)
+
+- **Spec.** `mskB2`, `mskB25` and the batch kinds' statements (`antSim_{batchEnd,note,noteQ,readyB,flush,net,made,
+  sendB}_in.stmt`, `Sim/StmtsB2.lean`); the harness's `b2Scope` and `DrainB2` (`HarnessDur.lean`), `inMask_b2_of`
+  (`RunInMaskB2.lean`).
+- **Defect.** The batch kinds' statements are false as written (Sim r26's F1, F2, F3, F5: a batch's messages are raft's
+  at several states; batch GC; the net premise; `EffTerm` after a batch's first vote request), and their invariants
+  (`OutOkB`, `BatchMemsOk`) are not designed (`notes/antithesis-b25-plan.md`).
+- **Evidence.** The counterexamples of `notes/antithesis-b25-plan.md` (Sim r26), checked against `check/binding.go`.
+- **Change.** `mskB2.batch := false`; `mskB25 := { mskB2 with md.async := true, batch := true, split := true }`; the
+  batch kinds' statements at `msk ≤ mskB25` (at `mskB2` they would hold vacuously). Harness: `b2Scope` drops
+  `Batch' := true` (`InScope b2Scope m` then gives `m.Batch' = false`); `DrainB2 += mode.Batch' = false` (appended;
+  B2.5 drops it); `inMask_b2_of` takes `R.drv.batch = false` (from `DrainB2` in `inMask_b2_run`). Theorems over
+  `msk ≤ mskB2` only get weaker; `RunCluster.specB2`'s scope (`InScope b2Scope`) narrows to unbatched modes.
+- **Decision.** Coordinator-E, 2026-11-28 (B2 lands `_durable` with Batch, Async and Split staged to B2.5), relayed by
+  the Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28. No axiom, no top-level premise.
+
+## 2026-11-28: B2 harness round 25, `OkB2`, `drainDeadB2`, `node.drain.batchB2` (antithesis parity B2, #33)
+
+- **Spec.** `DrainIterB1.OkB2` (`DrainB2Phases.lean`), `drainDeadB2` (`DrainB2Tail.lean`), `node.drain.batchB2.stmt`
+  (`DrainB2Enter.lean`).
+- **Defect.** `drainAdvanceB2.stmt` was unprovable from them: (P1) `ReachIn.advance` at the iteration's end needs
+  `DrainBy v.byE`, which `OkB2`'s `ByOkB2` does not give (`"batch"` is a `ByOkB2` but no drain's `by`) and
+  `drainMidB2` keeps no `ReachIn`; (P2) in the dead arm `tailE` still calls `rn.Advance`, whose premises (no queued
+  `MsgPreVoteResp` at pre-vote off; `undecFree` of the delivered entries) need the frozen view's queue and state the
+  `Ready`'s and the iteration's facts, which `drainDeadB2` did not pin.
+- **Evidence.** `node.go` `drain`: `n.reads(rd)`, `n.applyCommitted`, `n.rn.Advance(rd)`, `sent` run whether or not a
+  fuse burnt out on the way.
+- **Change.** (P1) `OkB2 += AntSim.DrainBy I.v.byE` (last conjunct; produced at the loop head from its `ReachIn`,
+  `drainBy_of_reachIn`). (P2) `drainDeadB2`'s pure `+= v.qs = I.qs ∧ v.r = AntSim.accepted I.r ∧ I.OkB2 γ.toAntNames j`
+  (produced by `drainMidB2_open`'s dead closer from `drainMidB2`'s pure). Batching staged to B2.5 (the Sim r27 entry
+  above): `node.drain.batchB2` proved vacuously (`DrainB2`'s `mode.Batch' = false`), `node.drain.wp_proofB2` no longer
+  takes it. With these, `drainAdvanceB2 : drainAdvanceB2.stmt` is proved (`DrainB2AdvWp.lean`, std axioms).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (P1, P2 approved; the batch staging
+  coordinator-E's). Strengthenings of premises whose only producers are the harness's own proofs; no axiom.

@@ -269,7 +269,7 @@ theorem drainMidB2_open (h_tlp : rnTermLB_persistent.law (GF := GF) (hG := hG))
     iframe Hd0 Hrn Hms Hrole Hhs Hcause Hpc Happl Hconf Hkill Hv Hdisk Hstor Hraw Hgv Hdur Htlb Hbud Hmem
       Hhsro Hdf Hce Hrs Hrso
     ipureintro
-    exact ⟨⟨Hvn.1, .inl hdkv, Hr, Hp.2.2.2.2.1⟩, Hsto, Hhold⟩
+    exact ⟨⟨Hvn.1, .inl hdkv, Hr, Hp.2.2.2.2.1, Hp.2.1, Hp.1, Hp.2.2.2.2.2.2⟩, Hsto, Hhold⟩
 
 /-- `wp_slice_range_ro` with a body that may `continue`. -/
 theorem wp_slice_range_ro_c {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (t : go.GoType)

@@ -3,7 +3,7 @@ Lean-first (no Rocq counterpart).
 
 # The refinement to Antithesis's binding: parity B2's statements (#33, durability)
 
-Restarts, batching and `-parallel` (`mskB2`); split writes and `AsyncStorageWrites` with them (`mskB25`, B2.5). Statements only
+Restarts and `-parallel` (`mskB2`); batching, split writes and `AsyncStorageWrites` with them (`mskB25`, B2.5). Statements only
 (round 1): the relation the B2 reports keep (`AntSimD`) and one `abbrev …_in.stmt` per report kind
 or reportless step, each over the runs and inputs a mask `msk ≤ mskB2` admits.
 
@@ -33,18 +33,19 @@ namespace AntSim
 
 open GMap go_etcd_io.raft.v3
 
-/-- **Parity B2's scope**: `mskB1` with batching, `-parallel` and restarts, storage synchronous (the
-driver's `DrawMode`: parallel only without batching). Split writes and async storage writes are
-B2.5's (`mskB25`). -/
+/-- **Parity B2's scope**: `mskB1` with `-parallel` and restarts, storage synchronous. Batching, split
+writes and async storage writes are B2.5's (`mskB25`; staged by the coordinator, 2026-11-28: the
+batch kinds' statements are false as written, `notes/antithesis-b25-plan.md`). -/
 def mskB2 : SimMask :=
   { md := { prevote := true, cq := true, reads := true, transfer := true, nonVoters := true },
     k := { prevote := true, cq := true, sdr := true }, campaign := true, unreachable := true,
-    batch := true, parallel := true, split := false, restarts := true }
+    batch := false, parallel := true, split := false, restarts := true }
 
-/-- **Parity B2.5's scope**: `mskB2` with split writes (`splitTermEntriesCommit`, without batching)
-and async storage writes (`AsyncStorageWrites`; drawn independently of batching). -/
+/-- **Parity B2.5's scope**: `mskB2` with batching, split writes (`splitTermEntriesCommit`, without
+batching) and async storage writes (`AsyncStorageWrites`; drawn independently of batching; the
+driver's `DrawMode`: parallel only without batching). -/
 def mskB25 : SimMask :=
-  { mskB2 with md := { mskB2.md with async := true }, split := true }
+  { mskB2 with md := { mskB2.md with async := true }, batch := true, split := true }
 
 section b2
 variable [GooseExts]
@@ -589,7 +590,7 @@ abbrev antSim_runW0_in.stmt : Prop :=
 batching node between inputs again takes the next `Ready`'s drain as the write's (`by = "write"`), so
 that the batch's `Advance` is `ReachIn.advance` (whose `DrainBy` has `"write"`, `Input.storeAck`'s). -/
 abbrev antSim_batchEnd_in.stmt : Prop :=
-  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (n : Fin R.N),
     InMask msk R net xnet → AntSimD R dec S V net xnet → R.drv.batch = true → (V n).Idle →
@@ -736,7 +737,7 @@ its hard state or role changed, it appended, or the input was a request to appen
 role change alone); raft's state moves, its outbox kept for the batch's `Ready`. `es` is what the
 input appended (the full log after it is the one before cut at `es`'s first index). -/
 abbrev antSim_note_in.stmt : Prop :=
-  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (r₁ : RState)
     (pre : Bool) (es : List EntryM) (w : Bool) (Adm : List EntryM → CCState → Prop),
@@ -756,7 +757,7 @@ abbrev antSim_note_in.stmt : Prop :=
 
 /-- **An input a batching node does not report** (`note` with nothing changed). -/
 abbrev antSim_noteQ_in.stmt : Prop :=
-  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (r₁ : RState)
     (Adm : List EntryM → CCState → Prop),
@@ -770,7 +771,7 @@ abbrev antSim_noteQ_in.stmt : Prop :=
 /-- **The batch's `Ready`** (sync, reportless: `flush`'s `Ready()`, before its `flush` reports): taken
 at raft's state, read against the disk (the last batch's write); the drain phase, `by = "batch"`. -/
 abbrev antSim_readyB_in.stmt : Prop :=
-  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (rd : ReadyD),
     InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G → GlobalOk R S net G →
@@ -783,7 +784,7 @@ abbrev antSim_readyB_in.stmt : Prop :=
 /-- **`flush`** (batch, B 474-478): the oldest queued `mem` joins the batch's write (`more` for every
 one after the first): the disk is its result; the first's undo record is the batch's. -/
 abbrev antSim_flush_in.stmt : Prop :=
-  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (m : MemRec)
     (rest : List MemRec) (more : Bool),
@@ -797,7 +798,7 @@ abbrev antSim_flush_in.stmt : Prop :=
 /-- **`net`** (batch, B 483-492): the batch's write is announced: the disk's hard state and its
 entries from the lowest conflict with the disk before the batch. -/
 abbrev antSim_net_in.stmt : Prop :=
-  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (d0 : DurW)
     (es : List EntryM),
@@ -811,7 +812,7 @@ abbrev antSim_net_in.stmt : Prop :=
 
 /-- **`made`** (batch, B 496-499): the batch's write is on disk. -/
 abbrev antSim_made_in.stmt : Prop :=
-  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N),
     InMask msk R net xnet → SimPreD R dec S V net xnet evs G → R.drv.batch = true →
@@ -821,7 +822,7 @@ abbrev antSim_made_in.stmt : Prop :=
 /-- **`send` of a batch** (B 510-593 with `b`): the next message of the batch's `Ready` (sync: after
 `made`; async: those sent at once, never a vote request or an `AfterAppTy` one). -/
 abbrev antSim_sendB_in.stmt : Prop :=
-  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (q : Msg)
     (rest : List Msg),

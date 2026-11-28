@@ -37,8 +37,19 @@ variable [GooseExts]
 with the `Ready`'s entries not yet appended to the storage (`rawNode_appended` moves it to `rs₂`). -/
 def DrainIterB1.rs₁ (I : DrainIterB1) : RNState := { I.rs₂ with unpersisted := I.es }
 
+/-- A loop head's `by` is a drain's (`ReachIn`'s arms each carry it). -/
+theorem drainBy_of_reachIn {msk : AntSim.SimMask} {R : AntSim.RunCfg} {dec : CCDec}
+    {Adm : List EntryM → CCState → Prop} {net : List Msg} {xnet : List XMsg} {n : Fin R.N}
+    {v : AntSim.NodeView} {r : RState} (h : AntSim.ReachIn msk R dec Adm net xnet n v r) :
+    AntSim.DrainBy v.byE := by
+  cases h with
+  | stay _ hb => exact hb
+  | input inp _ _ _ hb => exact .inr ⟨inp, hb⟩
+  | advance _ _ _ _ _ hb => exact hb
+
 /-- **An iteration's pure facts under B2** (`DrainIterB1.Ok` with the drain's `by` one of B2's,
-`ByOkB2`). -/
+`ByOkB2`, and a drain's, `DrainBy`: the loop head's `ReachIn`'s, kept for `ReachIn.advance` at the
+iteration's end). -/
 def DrainIterB1.OkB2 (γ : AntNames) (j : Fin γ.R.N) (I : DrainIterB1) : Prop :=
   RsView I.rs I.v ∧ I.rs.k = γ.R.k j ∧ ByOkB2 I.v.byE ∧
   I.qs ≡ₚ I.r.p.outbox.filter (fun m => decide (m.dst = AntSim.nodeId j)) ∧
@@ -50,7 +61,7 @@ def DrainIterB1.OkB2 (γ : AntNames) (j : Fin γ.R.N) (I : DrainIterB1) : Prop :
   (γ.R.md.transfer = false → ∀ q ∈ I.ms, (absMsgOf q.st).isSome) ∧
   I.sts = I.r.p.rd.states ∧
   uint.Z I.rs.tc < 2 ^ 61 ∧ AntSim.StateNums (2 ^ 61) I.r.p ∧
-  (∀ st ∈ I.sts, uint.Z st.Index' < 2 ^ 61)
+  (∀ st ∈ I.sts, uint.Z st.Index' < 2 ^ 61) ∧ AntSim.DrainBy I.v.byE
 
 end pure
 

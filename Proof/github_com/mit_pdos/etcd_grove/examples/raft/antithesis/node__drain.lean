@@ -978,7 +978,6 @@ theorem node.drain.wp_proofB2
     (h_vu : view_update.law (GF := GF) (hG := hG))
     (h_nr : antSim_noReadyD_in.law)
     (wp_drainAsync : node.drainAsync.spec (GF := GF) (hG := hG))
-    (h_batch : node.drain.batchB2.stmt (GF := GF) (hG := hG))
     (wp_Ready : RawNode.Ready.apiSpec (GF := GF) (hG := hG))
     (h_wf : rawNode_wf.law (GF := GF) (hG := hG))
     (h_ns : rawNode_noSnap.law (GF := GF) (hG := hG))
@@ -998,7 +997,7 @@ theorem node.drain.wp_proofB2
     node.drain.specB2 (GF := GF) (hG := hG) := by
   intro _ c γ n j v net₀ xnet₀ r₁ xs₁ q
   by_cases hbat : γ.mode.Async' = false ∧ γ.mode.Batch' = true
-  · exact h_batch c γ n j v net₀ xnet₀ r₁ xs₁ q hbat.1 hbat.2
+  · exact node.drain.batchB2 c γ n j v net₀ xnet₀ r₁ xs₁ q hbat.1 hbat.2
   wp_start as ⟨#Hc, #Hn, Hown, Hexit, Htok, %Hb2⟩
   iapply wp_fupd
   ihave #Hrpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
@@ -1284,7 +1283,7 @@ theorem node.drain.wp_proofB2
         ⟨rn, rs, v₀, r, rd, ce, es, rms, sts, h, steps, ss, W, qs', ip'⟩ :=
       ⟨rsView_of_b2 hrv has, hk, hbyok, hqs', hro, hip', habs,
         fun q hq x hx => ⟨hxok q hq x hx, hxz q hq x hx⟩, htr, hsts, Hsn.2, Hsn.1,
-        by show ∀ st ∈ sts, _; rw [hsts]; exact hb.2⟩
+        by show ∀ st ∈ sts, _; rw [hsts]; exact hb.2, drainBy_of_reachIn hR⟩
     have hPure : AntSim.ReachIn (if γ.mode.Async' then AntSim.mskB25 else AntSim.mskB2) γ.R γ.dec
           (AdmFold γ.dec γ.R.c0) n₀ x₀ j v₀ r ∧
         ((∀ x ∈ rms.filterMap (fun q => xmsgOf q.st), AntSim.XPendOk γ.R.N (AntSim.nodeId j) r.p x) →

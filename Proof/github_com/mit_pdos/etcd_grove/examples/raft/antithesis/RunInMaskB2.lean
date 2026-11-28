@@ -27,14 +27,14 @@ variable [GooseExts]
 `MsgMask`). -/
 theorem inMask_b2_of {R : AntSim.RunCfg} {dec : CCDec} {S : AntCheck.State}
     {V : Fin R.N → AntSim.NodeView} {net : List Msg} {xnet : List XMsg}
-    (hmd : AntSim.RnMode.Le R.md AntSim.mskB2.md) (hs : R.drv.split = 0)
+    (hmd : AntSim.RnMode.Le R.md AntSim.mskB2.md) (hs : R.drv.split = 0) (hbt : R.drv.batch = false)
     (hA : AntSim.AntSimD R dec S V net xnet) : AntSim.InMask AntSim.mskB2 R net xnet := by
   obtain ⟨-, -, hn, -, -⟩ := hA
   have hmm : ∀ m ∈ net, AntSim.MsgMask R m := hn.2.2.2.2.1
   obtain ⟨m1, m2, m3, m4, m5, m6, m7, m8, m9⟩ := hmd
   refine ⟨⟨m1, m2, m3, m4, m5, m6, m7, m8, m9⟩, fun _ => ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp [AntSim.NodeK.Le, AntSim.BLe, AntSim.mskB2]
-  · simp [AntSim.BLe, AntSim.mskB2]
+  · simp [AntSim.BLe, AntSim.mskB2, hbt]
   · simp [AntSim.BLe, AntSim.mskB2]
   · intro h; exact absurd hs h
   · simp [AntSim.BLe, AntSim.mskB2]
@@ -63,11 +63,12 @@ theorem inMask_b2_run {s : H.Scope} {m : H.Mode} {R : AntSim.RunCfg} {dec : CCDe
     ∀ S V net xnet, AntSim.AntSimD R dec S V net xnet → AntSim.InMask AntSim.mskB2 R net xnet := by
   intro S V net xnet hA
   obtain ⟨-, -, -, -, hmd, hdrv⟩ := hmr
-  obtain ⟨-, hsn, hcc, hfw, -⟩ := hb2
-  refine inMask_b2_of ?_ ?_ hA
+  obtain ⟨-, hsn, hcc, hfw, -, -, hbt⟩ := hb2
+  refine inMask_b2_of ?_ ?_ ?_ hA
   · rw [hmd]
     simp [AntSim.RnMode.Le, AntSim.BLe, scopeMd, AntSim.mskB2, hfw, has, hsn, hcc]
   · rw [hdrv]; simp [modeDrv, hsp]
+  · rw [hdrv]; simp [modeDrv, hbt]
 
 end pure
 
