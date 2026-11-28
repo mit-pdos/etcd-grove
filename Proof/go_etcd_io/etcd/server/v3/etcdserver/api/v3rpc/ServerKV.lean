@@ -141,8 +141,8 @@ def deleteApplied (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (o : OpFu
     (Q : KVState → IProp GF) (resp : Loc) (r : w64) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel) (op' : OpFull)
       (x x' : apply.ApplyKV) (l : mvcc.Log) (skip : Bool),
-    ⌜irrWireOf (apply.withHeader (irrDeleteRange o) hm) rq' ∧ rq'.deleteRange = some op' ∧
-      (irrNoZeroEnd (irrDeleteRange o) → op' = o) ∧
+    ⌜rq' = apply.withHeader (irrDeleteRange o) hm ∧ rq'.deleteRange = some op' ∧
+      op' = o ∧
       apply.applyStep rq' true x x' (.dispatched (.applied l false) skip) ∧
       r = W64 ((mvcc.writeRev x.log (txn.delChanges (mvcc.stateAfter x.log) op') : Nat) : Int) ∧
       F <+: x.log ∧ 2 ≤ x.log.length ∧ x.log.length + 4 ≤ 2 ^ 63⌝ ∗
@@ -152,7 +152,7 @@ def deleteApplied (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (o : OpFu
     (∃ lt, ⌜E.authOn = false ∨ γw.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)))
 
 /-- **A successful `DeleteRange` of `o`**: as `putAppliedOk`, for the request the proposed data
-decode to (`rq'`, whose delete `op'` is `o` unless its range end is `[0]`, `irrWireOf`); the
+decode to (`rq'`, the stamped request, whose delete `op'` is `o`); the
 header's revision the delete's (`writeRev`). -/
 def deleteAppliedOk (s : Loc) (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (o : OpFull)
     (Q : KVState → IProp GF) (resp : Loc) (r : w64) : IProp GF :=
@@ -176,7 +176,7 @@ def putErrOk (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (F : mvcc.Log) (o : O
 def deleteErr (E : apply.AEnv GF) (ρ : ReqNames) (F : mvcc.Log) (o : OpFull) (err : GoInterface) :
     IProp GF :=
   iprop((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-      ⌜irrWireOf (apply.withHeader (irrDeleteRange o) hm) rq'⌝ ∗ appliedErr E rq' F err) ∨
+      ⌜rq' = apply.withHeader (irrDeleteRange o) hm⌝ ∗ appliedErr E rq' F err) ∨
     srvMaybeDeposited ρ (irrDeleteRange o))
 
 /-- **A failed `DeleteRange` of `o`** (as `putErrOk`). -/
@@ -258,8 +258,8 @@ def txnAppliedAns (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (t : TxnM
     (Q : KVState → IProp GF) (resp : Loc) (r : w64) : IProp GF :=
   iprop(∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (rq' : apply.IRRModel) (t' : TxnModel)
       (x x' : apply.ApplyKV) (l : mvcc.Log) (skip : Bool),
-    ⌜tw.toModel = t ∧ irrWireOf (apply.withHeader (irrTxn tw) hm) rq' ∧ rq'.txn = some t' ∧
-      (irrNoZeroEnd (irrTxn tw) → t' = t) ∧
+    ⌜tw.toModel = t ∧ rq' = apply.withHeader (irrTxn tw) hm ∧ rq'.txn = some t' ∧
+      t' = t ∧
       apply.applyStep rq' true x x' (.dispatched (.applied l false) skip) ∧
       r = W64 (mvcc.writeRev x.log
         (txn.srvRunTxn (W64 (x.log.length : Int)) (mvcc.stateAfter x.log) t').2.1 : Int) ∧
@@ -308,8 +308,8 @@ abbrev rangeDepQ (γk : KVNames) : KVDep GF → List EntryModel → IProp GF :=
   rangeDepQM false γk
 
 /-- **What a request must be under the deposit** (2026-10-15, unit T2): a put, a delete or a
-writing transaction the deposited write's operation (a put with no lease; a delete with its range
-end not `[0]`; a plain transaction, `txn.txnPlain`, no range end `[0]`: `txnNoZeroEnd`); a range
+writing transaction the deposited write's operation (a put with no lease; a delete; a plain
+transaction, `txn.txnPlain`; until N1b-4 no range end `[0]` of either); a range
 linearizable if a read is deposited. Since D19c (2026-10-18) a writing transaction also has no
 nested transaction putting a key a later sibling deletes (`ReqOp.siblingSafeL`) and no get, at any
 depth, sorting cut by a limit (`txn.OpsNoCut`): with the checks they give its apply's shape
@@ -317,10 +317,10 @@ depth, sorting cut by a limit (`txn.OpsNoCut`): with the checks they give its ap
 def kvDepPre (d : KVDep GF) : KVReq → Prop
   | .put o => (∃ Q, d = .op1 (.put o) Q) ∧ o.leaseID = W64 0
   | .range o => ∀ Q, d = .read Q → o.base.serializable = false
-  | .deleteRange o => (∃ Q, d = .op1 (.deleteRange o) Q) ∧ o.base.rangeEnd ≠ [W8 0]
+  | .deleteRange o => ∃ Q, d = .op1 (.deleteRange o) Q
   | .txn cs ts es => ∀ t, txnModelOf cs ts es = some t →
       (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnSerializable t = false) ∨
-      ((∃ Q, d = .op1 (.txn t) Q) ∧ txn.txnPlain t ∧ txnNoZeroEnd t ∧
+      ((∃ Q, d = .op1 (.txn t) Q) ∧ txn.txnPlain t ∧
         ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps)
 
@@ -375,10 +375,8 @@ theorem deletePermit_of_dep (ρ : ReqNames) (γr : ReadNames) (d : KVDep GF) (o 
   iintro H
   iunfold deletePermit
   simp only [kvDepPre] at hd
-  obtain ⟨⟨Q, rfl⟩, hz⟩ := hd
+  obtain ⟨Q, rfl⟩ := hd
   isimp only [kvDepOwn] at H
-  isplitr
-  · ipureintro; exact hz
   simp only [opDepQ]
   iexact H
 

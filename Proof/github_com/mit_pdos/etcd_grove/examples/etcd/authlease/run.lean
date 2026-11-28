@@ -845,7 +845,7 @@ theorem run.wp_proof
   ihave #Hc₂ : committedAtLeast xu.2.ρ.rd (W64 0) $$ []
   · iapply (committedAtLeast_of_rlog xu.2.ρ.rd (W64 0) Lc (by word))
     iexact HLc₂
-  obtain ⟨hro, htsz, htpl, htnz, htnest⟩ := leaseTxn_ok tK lu (by decide)
+  obtain ⟨hro, htsz, htpl, -, htnest⟩ := leaseTxn_ok tK lu (by decide)
   ihave #HTx₂ : isGrpcRpcMd xu.1.Client' go!"/etcdserverpb.KV/Txn"
       (client.etcdTxnSpecOn (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } xu.2.ρ.rd wu.cid wu.mid) $$ []
   · iunfold akKVOn at HKV₂
@@ -901,7 +901,7 @@ theorem run.wp_proof
     iunfold client.txnUpdAtOn
     iright; iright
     isplitl []
-    · ipureintro; exact ⟨hro, Or.inr ⟨hlm xu hxum, htpl⟩, htnz, htnest⟩
+    · ipureintro; exact ⟨hro, Or.inr ⟨hlm xu hxum, htpl⟩, htnest⟩
     iunfold client.clientOpAuOn
     iexists Lset
     iframe Hll₂
@@ -1081,7 +1081,7 @@ theorem run.wp_proof
       (opChecksLease_txn su wu.E _ xK lz) hcellZ
       (Or.inr (Or.inr (Or.inr ⟨rfl, not_inRangeK_zK⟩))) $$ [Hinvu HlbZ Hps1 Hfix₂ Htls₂]
   · iframe #
-  obtain ⟨hro', htsz', htpl', htnz', htnest'⟩ := leaseTxn_ok xK lz (by decide)
+  obtain ⟨hro', htsz', htpl', -, htnest'⟩ := leaseTxn_ok xK lz (by decide)
   wp_apply context.wp_Background
   (try wp_auto)
   wp_apply (client.wp_WithTimeout_bgMd wp_WithTimeout wp_ErrAny hAs _)
@@ -1133,7 +1133,7 @@ theorem run.wp_proof
     iunfold client.txnUpdAtOn
     iright; iright
     isplitl []
-    · ipureintro; exact ⟨hro', Or.inr ⟨hlm xu hxum, htpl'⟩, htnz', htnest'⟩
+    · ipureintro; exact ⟨hro', Or.inr ⟨hlm xu hxum, htpl'⟩, htnest'⟩
     iapply Hrft
     · iexact Hutok
     · ipureintro; exact hau.symm

@@ -343,7 +343,7 @@ theorem Work.wp_proof
   wp_apply (h_work_commit cl api conn tp addr s E ρ cid mid γa Lset n who ci cd
       ⟨t1M (keyOfK go!"a" who go!"t") go!"vt", false, true, false⟩ hγa hp1 hin1
       (t1M_size _ _ (keyOfK_principal_le hwho (by decide) (by decide)) (by decide))
-      hro1 hpl1 hop1)
+      hro1 hpl1.1 hop1)
     $$ [$Hlt Hobj] as %resp %err ⟨Hlt, %Herr, Hres⟩
   · iframe #
     iframe Hobj
@@ -440,7 +440,7 @@ theorem Work.wp_proof
       hγa hp2 hin2
       (t2M_size _ _ _ (keyOfK_principal_le hwho (by decide) (by decide))
         (keyOfK_principal_le hwho (by decide) (by decide)) (by decide))
-      hro2 hpl2 (fun h => absurd h hng2))
+      hro2 hpl2.1 (fun h => absurd h hng2))
     $$ [$Hlt Hobj] as %resp %err ⟨Hlt, %Herr, -⟩
   · iframe #
     iframe Hobj
@@ -550,7 +550,7 @@ theorem Work.wp_proof
           by simp [compareM, cmpKeyM], by simp [compareM, cmpKeyM]⟩
         (keyOfK_principal_le hwho (by decide) (by decide))
         (keyOfK_principal_le hwho (by decide) (by decide)) (by decide))
-      hro3 hpl3 (fun h => absurd h hng3))
+      hro3 hpl3.1 (fun h => absurd h hng3))
     $$ [$Hlt Hobj] as %resp %err ⟨Hlt, %Herr, -⟩
   · iframe #
     iframe Hobj

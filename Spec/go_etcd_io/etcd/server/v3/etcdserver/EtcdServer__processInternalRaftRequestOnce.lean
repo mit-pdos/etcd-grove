@@ -32,7 +32,8 @@ auth info's user name and revision), with no `ID` (the server's requests have no
 the header's), one id credit, a reader slot of `s.leadTimeMu` and (2026-10-14, unit A2) the auth store's reader
 resource `E.RD` (`AuthInfoFromCtx`):
 * success (`err = nil`): `res` is the apply thread's result of applying `rq'`, the request the
-  proposed data decode to (`irrWireOf`: `rq` with its header, up to the model's `[0]` range ends):
+  proposed data decode to (`rq` with its header, `proto.MarshalIRR`; until N1b-4 up to the model's
+  `[0]` range ends):
   `resultIs E rq' res` (the apply package's `applyStep` and `applyResultIs` at the KV state the
   entry met, and mvcc's certificate of the log after; 2026-10-14, unit C2a: `resultIsW E ρ.rd`, with
   the witness that the log after is applied through an index of the committed log, `appliedWit`);
@@ -82,7 +83,7 @@ abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #p))
   {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-          ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ apply.resTrace res ∗
+          ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
           ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ resPostM E.authOn E ρ rq' F res L ∗
             pubAfterM E.authOn E ρ rq' L ∗ □ Qh hm L ∗ hdrBoundM E.authOn s E tok hm) ∨
        (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ srvMaybeDeposited ρ rq)) }}

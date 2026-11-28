@@ -1,0 +1,55 @@
+=== RUN   TestUnknownFieldsLoadBearing
+    condition_test.go:51: (1) permission, unknown (2,LEN): before ID=0|hdr=none|||||||en=false dis=false st=false||ul=false rl=false|rgp=("",perm=(0,"k",""))|dvt=false
+            after  ID=0|hdr=none|||||||en=false dis=false st=false||ul=false rl=false|rgp=("",perm=(0,"hidden",""))|dvt=false (err <nil>)
+    condition_test.go:58: (1) permission, unknown 0xff: Unmarshal err proto: cannot parse invalid wire-format data
+    condition_test.go:66: (2) RangeRequest, unknown (1,LEN): before ID=0|hdr=none|Range{k="k" re="" rev=0 lim=0 ord=0 tgt=0 sortSet=false ser=false ko=false co=false 0 0 0 0}||||||en=false dis=false st=false||ul=false rl=false||dvt=false
+            after  ID=0|hdr=none|Range{k="other" re="" rev=0 lim=0 ord=0 tgt=0 sortSet=false ser=false ko=false co=false 0 0 0 0}||||||en=false dis=false st=false||ul=false rl=false||dvt=false (err <nil>)
+--- PASS: TestUnknownFieldsLoadBearing (0.00s)
+=== RUN   TestDecoderEdgeCases
+    decode_test.go:134: VALUE: version then value (oneof set twice, last wins)                 decoded=true predicate=true
+    decode_test.go:134: VALUE: value then version (last wins: a Version wrapper under VALUE)   decoded=true predicate=false
+    decode_test.go:134: VERSION target with a Value wrapper                                    decoded=true predicate=false
+    decode_test.go:134: VERSION: version twice                                                 decoded=true predicate=true
+    decode_test.go:134: target after operand (out of order)                                    decoded=true predicate=true
+    decode_test.go:134: target out of the enum (7)                                             decoded=true predicate=false
+    decode_test.go:134: result out of the enum (-1)                                            decoded=true predicate=false
+    decode_test.go:134: empty range end on the wire (decoded nil)                              decoded=true predicate=true
+    decode_test.go:134: compare with unknown fields                                            decoded=true predicate=true
+    decode_test.go:134: RequestOp: range then put (oneof set twice)                            decoded=true predicate=true
+    decode_test.go:134: RequestOp: empty                                                       decoded=true predicate=false
+    decode_test.go:134: perm: none                                                             decoded=true predicate=true
+    decode_test.go:134: perm: empty                                                            decoded=true predicate=true
+    decode_test.go:134: perm: repeated records merged                                          decoded=true predicate=true
+    decode_test.go:134: perm: declared numbers, wrong wire types                               decoded=true predicate=true
+    decode_test.go:134: perm: wrong wire type under a non-minimal tag (re-minimized)           decoded=true predicate=true
+    decode_test.go:134: perm: right wire type under a non-minimal tag (a key)                  decoded=true predicate=true
+    decode_test.go:134: perm: unknown under a non-minimal tag                                  decoded=true predicate=true
+    decode_test.go:134: perm: number 2^29-1                                                    decoded=true predicate=true
+    decode_test.go:134: perm: number 2^29 (beyond MaxValidNumber)                              decoded=false predicate=false
+    decode_test.go:134: perm: group with an inner number 2^30 and non-minimal inner tags       decoded=true predicate=true
+    decode_test.go:134: perm: group, wrong end number                                          decoded=false predicate=false
+    decode_test.go:134: perm: 10001 nested groups                                              decoded=true predicate=true
+    decode_test.go:134: perm: 10002 nested groups                                              decoded=false predicate=false
+    decode_test.go:134: perm: wire type 6                                                      decoded=false predicate=false
+    decode_test.go:134: perm: 10-byte varint value 2^64-1                                      decoded=true predicate=true
+    decode_test.go:134: perm: 11-byte varint                                                   decoded=false predicate=false
+    decode_test.go:134: user options: declared number, wrong wire type, and a group            decoded=true predicate=true
+--- PASS: TestDecoderEdgeCases (0.01s)
+=== RUN   TestDecoderRandom
+    decode_test.go:241: 300000 random inputs, 133169 decoded; ufWire held of 60231 permissions and 72938 options
+--- PASS: TestDecoderRandom (4.38s)
+=== RUN   TestRoundTrip
+    roundtrip_test.go:203: 265 heaps: Marshal, Unmarshal, same model; header => non-empty; puts fit
+--- PASS: TestRoundTrip (0.02s)
+=== RUN   TestSameBytesSameModel
+    roundtrip_test.go:235: nil union vs zero wrapper: bytes equal false (32020a00 vs 32040a022000), models equal true
+--- PASS: TestSameBytesSameModel (0.00s)
+=== RUN   TestDepthBoundary
+    roundtrip_test.go:266: 5000 empty txns (depth 10000): irrDepthOk=true, Unmarshal err=<nil>
+    roundtrip_test.go:266: 5000 txns, innermost a compare (10001): irrDepthOk=false, Unmarshal err=proto: exceeded maximum recursion depth
+    roundtrip_test.go:266: 4999 txns, innermost a compare (9999): irrDepthOk=true, Unmarshal err=<nil>
+    roundtrip_test.go:266: 4999 txns, innermost a get (10000): irrDepthOk=true, Unmarshal err=<nil>
+    roundtrip_test.go:266: 5000 txns, innermost a get (10002): irrDepthOk=false, Unmarshal err=proto: exceeded maximum recursion depth
+--- PASS: TestDepthBoundary (0.09s)
+PASS
+ok  	n1b4pinrereview	(cached)

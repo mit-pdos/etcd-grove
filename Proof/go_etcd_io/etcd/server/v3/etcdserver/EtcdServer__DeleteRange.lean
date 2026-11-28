@@ -167,7 +167,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, Hrcpt, %Hwf⟩
       obtain ⟨Hstep, Hfl, Hxlb, -⟩ := Hstep0
       have Hk : apply.dispatchKind rq' = .deleteRange := by
-        rw [Hwire.2.2.1]; simp [apply.dispatchKind, apply.withHeader, irrDeleteRange, apply.irrEmpty]
+        rw [Hwire]; simp [apply.dispatchKind, apply.withHeader, irrDeleteRange, apply.irrEmpty]
       have Hfl' := Hfl rfl (by unfold apply.isFloorKind; rw [Hk])
       iunfold apply.dispatchAnswer at Hans
       rw [Hk] at *
@@ -204,10 +204,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       ipureintro
       refine ⟨Hwire, Hop', ?_, Hstep, ⟨log', rfl⟩,
         Hfl' log' false rfl⟩
-      intro Hnz
-      have Hrq : rq' = apply.withHeader (irrDeleteRange op) hm := by
-        refine (Hwire.2.2.2 ?_)
-        simpa [irrNoZeroEnd, apply.withHeader, irrDeleteRange, apply.irrEmpty] using Hnz
+      have Hrq : rq' = apply.withHeader (irrDeleteRange op) hm := Hwire
       subst Hrq
       simp [apply.withHeader, irrDeleteRange] at Hop'
       exact Hop'.symm
@@ -238,12 +235,6 @@ theorem EtcdServer.DeleteRange.wp_proof
       iapply HtokC; ipureintro; first | rfl | exact hon
     have hRR := hRR s E ρ
     rw [hon] at hRR
-    ihave ⟨%Hnz0, Hnp⟩ := deletePermitOn_nz ρ.raft ρ.kv _ op Q $$ Hnp
-    have HnzW : irrNoZeroEnd (irrDeleteRange op) := by
-      refine ⟨?_, ?_, ?_⟩
-      · intro _ h; simp [irrDeleteRange, apply.irrEmpty] at h
-      · intro o h; simp only [irrDeleteRange, Option.some.injEq] at h; subst h; exact Hnz0
-      · intro _ h; simp [irrDeleteRange, apply.irrEmpty] at h
     wp_apply hRR ctx1 _ tok «$a1_ptr» (irrDeleteRange op)
         (deleteQhOn ρ.kv op γc Q) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hrd Hard Hcred Header Hnp] as %resp %err ⟨Hrd, Hard, Hres⟩
@@ -258,9 +249,9 @@ theorem EtcdServer.DeleteRange.wp_proof
       iunfold appliedOkM at Hok
       icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, -, Hrcpt, %Hwf, -⟩
       obtain ⟨Hstep, Hfl, -, Hmo, -⟩ := Hstep0
-      have Hrq : rq' = apply.withHeader (irrDeleteRange op) hm := Hwire.2.2.2 HnzW
+      have Hrq : rq' = apply.withHeader (irrDeleteRange op) hm := Hwire
       have Hk : apply.dispatchKind rq' = .deleteRange := by
-        rw [Hwire.2.2.1]; simp [apply.dispatchKind, apply.withHeader, irrDeleteRange, apply.irrEmpty]
+        rw [Hwire]; simp [apply.dispatchKind, apply.withHeader, irrDeleteRange, apply.irrEmpty]
       have Hfl' := Hfl rfl (by unfold apply.isFloorKind; rw [Hk])
       iunfold apply.dispatchAnswer at Hans
       rw [Hk] at *
@@ -307,10 +298,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       ipureintro
       refine ⟨Hwire, Hop', ?_, Hstep, ⟨log', rfl⟩,
         Hfl' log' false rfl⟩
-      intro Hnz
-      have Hrq : rq' = apply.withHeader (irrDeleteRange op) hm := by
-        refine (Hwire.2.2.2 ?_)
-        simpa [irrNoZeroEnd, apply.withHeader, irrDeleteRange, apply.irrEmpty] using Hnz
+      have Hrq : rq' = apply.withHeader (irrDeleteRange op) hm := Hwire
       subst Hrq
       simp [apply.withHeader, irrDeleteRange] at Hop'
       exact Hop'.symm

@@ -495,13 +495,7 @@ theorem client_Delete_st (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : G
     iunfold deleteReplied at Hr
     icases Hr with ⟨%hm, %rq', %op', %y, %y', %l, %skip, %Hp, -, -, -, -, HQ⟩
     obtain ⟨-, -, Hz, -, hrev, -, -, hdel, -, -, hlen, hb⟩ := Hp
-    have hnz : irrNoZeroEnd (irrDeleteRange (txn.deleteOpOf key [] false)) := by
-      refine ⟨fun o' h => by simp [irrDeleteRange, apply.irrEmpty] at h, fun o' h => ?_,
-        fun t h => by simp [irrDeleteRange, apply.irrEmpty] at h⟩
-      simp only [irrDeleteRange, Option.some.injEq] at h
-      subst h
-      simp [txn.deleteOpOf, op_simps]
-    have hop : op' = txn.deleteOpOf key [] false := Hz hnz
+    have hop : op' = txn.deleteOpOf key [] false := Hz
     subst hop
     icases HQ with ⟨%ltq, -, HQ⟩
     iexists m, kvStateOf y.log ltq

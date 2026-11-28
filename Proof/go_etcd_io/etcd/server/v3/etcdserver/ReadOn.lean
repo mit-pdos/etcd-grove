@@ -336,11 +336,12 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **A read-only transaction's checks passed no older than `m`** (persistent; E3v): the wire
-transaction `tw` whose model `t` is, every permission its checks see (`apply.txnChecked`) granted at
+transaction `tw` whose model `t` is, every permission its checks see (`apply.txnCheckedW`: up to
+`authEndOf`, the form the etcd_safe lead's `KV_GetOn_dist` names; `apply.txnCheckedW_of`) granted at
 states recorded at indices at least `m` (`apply.verdictsFrom`, E3m's `CheckTxnAuth.specLb`). -/
 def txnClassFrom (M : auth.AuthMode) (m : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (t : TxnModel) : IProp GF :=
-  iprop(∃ (tw : txn.TxnModelW) (L : List apply.Perm3), ⌜tw.toModel = t ∧ apply.txnChecked tw L⌝ ∗
+  iprop(∃ (tw : txn.TxnModelW) (L : List apply.Perm3), ⌜tw.toModel = t ∧ apply.txnCheckedW tw L⌝ ∗
     apply.verdictsFrom M m info L)
 
 instance txnClassFrom_persistent (M : auth.AuthMode) (m : Nat)
@@ -364,7 +365,7 @@ theorem cmpsChecked_exists (cs : List CmpModel) : ∃ L, apply.cmpsChecked cs L 
   | nil => exact ⟨[], rfl⟩
   | cons cm cs ih =>
     obtain ⟨L, hL⟩ := ih
-    exact ⟨(cm.key, cm.rangeEnd, .read) :: L, cm.rangeEnd, L, Or.inl rfl, hL, rfl⟩
+    exact ⟨(cm.key, cm.rangeEnd, .read) :: L, cm.rangeEnd, L, rfl, hL, rfl⟩
 
 /-- A list of gets has its checked reads. -/
 theorem opsChecked_gets (ops : List txn.TxnOpW) (h : ∀ op ∈ ops, apply.opW_isGet op = true) :
@@ -377,7 +378,7 @@ theorem opsChecked_gets (ops : List txn.TxnOpW) (h : ∀ op ∈ ops, apply.opW_i
     | get o =>
       refine ⟨[(o.key, o.base.rangeEnd, .read)] ++ L, ?_⟩
       simp only [apply.opsChecked]
-      exact ⟨_, L, by simp only [apply.opChecked]; exact ⟨_, Or.inl rfl, rfl⟩, hL, rfl⟩
+      exact ⟨_, L, by simp only [apply.opChecked]; exact ⟨_, rfl, rfl⟩, hL, rfl⟩
     | _ => simp [apply.opW_isGet] at h
 
 /-- Off, every check passes (`permVerdictFrom .off` of no error). -/
@@ -406,7 +407,7 @@ theorem txnClassFrom_off (m : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthIn
   unfold txnClassFrom
   iexists tw, L1 ++ (L2 ++ L3)
   isplitr
-  · ipureintro; exact ⟨rfl, L1, L2, L3, h1, h2, h3, rfl⟩
+  · ipureintro; exact ⟨rfl, apply.txnCheckedW_of tw _ ⟨L1, L2, L3, h1, h2, h3, rfl⟩⟩
   iapply verdictsFrom_off
 
 /-- **The auth state at an applied log through an index at least `c` is published** (persistent;

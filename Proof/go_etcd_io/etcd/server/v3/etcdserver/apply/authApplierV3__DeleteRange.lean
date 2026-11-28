@@ -45,7 +45,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
   iunfold apply.permCheck3 at HDel
   ihave #Hr' := Hr
   iunfold txn.deleteRangeRequestIs at Hr'
-  icases Hr' with ⟨%Hrn, %ksl, %esl, %k, %e, %pk, #HK, #Hk, #HE, #He, #HPK, %Ho, %Hkb⟩
+  icases Hr' with ⟨%Hrn, %ksl, %esl, %k, %e, %pk, #HK, #Hk, #HE, #He, #HPK, %Ho, %Hkb, %Hend⟩
   ihave %Hel := ownSlice_len _ _ _ $$ He
   have hkey : o.key = k := by rw [Ho]; simp only [txn.deleteOpOf.proj_key]
   have hre : o.base.rangeEnd = txn.rangeEndOf esl e := by rw [Ho]; simp only [txn.deleteOpOf.proj_base]
@@ -84,7 +84,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
   · wp_auto
     ihave #Hdc : apply.deleteClass (GF := GF) E.authMode info o $$ []
     · rw [← hkey]
-      iapply (apply.deleteClass_of_verdicts E.authMode info o esl e Hel.1 hre)
+      iapply (apply.deleteClass_of_verdicts E.authMode info o esl e Hel.1 Hend hre)
       iframe Hpw
       iintro %h; rw [hpk] at h; cases h
     ihave #Hrc := apply.reqClass_deleteRange E.authMode info rq o Hk.1 Hk.2.1 $$ Hdc
@@ -133,7 +133,7 @@ theorem apply.authApplierV3.DeleteRange.wp_proof :
   wp_auto
   ihave #Hdc : apply.deleteClass (GF := GF) E.authMode info o $$ []
   · rw [← hkey]
-    iapply (apply.deleteClass_of_verdicts E.authMode info o esl e Hel.1 hre)
+    iapply (apply.deleteClass_of_verdicts E.authMode info o esl e Hel.1 Hend hre)
     iframe Hpw
     iintro %_; iexact Hpr
   ihave #Hrc := apply.reqClass_deleteRange E.authMode info rq o Hk.1 Hk.2.1 $$ Hdc

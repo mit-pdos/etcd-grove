@@ -112,31 +112,49 @@ def cmpArgOf (t : CmpTarget) (v : GoInterface) (x : CmpArg) : Prop :=
   | _ => ∃ n : w64, (v = interface.mkOk go.int64 #n ∨ v = interface.mkOk go.int #n) ∧ x = .num n
 
 /-- The comparison's operand `u` (`TargetUnion`, read-only): nil (etcd reads the empty value or
-`0`), or the wrapper of the target's type holding `m`'s operand. -/
+`0`), or the wrapper of the target's type holding `m`'s operand. The operand the target does not
+read is pinned (`num = 0` for a value comparison, `val = []` for the others: N1b-4's axiom review,
+`notes/axiom-review/n1b4-marshalirr.md`): the wire has no bits for it, so without the pin one heap
+held two models, and `proto.MarshalIRR`'s exact decoding was `False`. -/
 def compareUnionAt (u : GoInterface) (m : CmpModel) : IProp GF :=
   match m.target with
-  | .value => iprop(⌜u = interface.nil ∧ m.val = []⌝ ∨
+  | .value => iprop(⌜m.num = W64 0⌝ ∗ (⌜u = interface.nil ∧ m.val = []⌝ ∨
       ∃ (w : Loc) (vsl : GoSlice),
         ⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.Compare_Value.ty) #w⌝ ∗
-        structFieldRef etcdserverpb.Compare_Value go!"Value" w ↦□ vsl ∗ vsl ↦*□ m.val)
-  | .version => iprop(⌜u = interface.nil ∧ m.num = W64 0⌝ ∨
+        structFieldRef etcdserverpb.Compare_Value go!"Value" w ↦□ vsl ∗ vsl ↦*□ m.val))
+  | .version => iprop(⌜m.val = []⌝ ∗ (⌜u = interface.nil ∧ m.num = W64 0⌝ ∨
       ∃ w : Loc, ⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.Compare_Version.ty) #w⌝ ∗
-        structFieldRef etcdserverpb.Compare_Version go!"Version" w ↦□ m.num)
-  | .create => iprop(⌜u = interface.nil ∧ m.num = W64 0⌝ ∨
+        structFieldRef etcdserverpb.Compare_Version go!"Version" w ↦□ m.num))
+  | .create => iprop(⌜m.val = []⌝ ∗ (⌜u = interface.nil ∧ m.num = W64 0⌝ ∨
       ∃ w : Loc,
         ⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.Compare_CreateRevision.ty) #w⌝ ∗
-        structFieldRef etcdserverpb.Compare_CreateRevision go!"CreateRevision" w ↦□ m.num)
-  | .mod => iprop(⌜u = interface.nil ∧ m.num = W64 0⌝ ∨
+        structFieldRef etcdserverpb.Compare_CreateRevision go!"CreateRevision" w ↦□ m.num))
+  | .mod => iprop(⌜m.val = []⌝ ∗ (⌜u = interface.nil ∧ m.num = W64 0⌝ ∨
       ∃ w : Loc,
         ⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.Compare_ModRevision.ty) #w⌝ ∗
-        structFieldRef etcdserverpb.Compare_ModRevision go!"ModRevision" w ↦□ m.num)
-  | .lease => iprop(⌜u = interface.nil ∧ m.num = W64 0⌝ ∨
+        structFieldRef etcdserverpb.Compare_ModRevision go!"ModRevision" w ↦□ m.num))
+  | .lease => iprop(⌜m.val = []⌝ ∗ (⌜u = interface.nil ∧ m.num = W64 0⌝ ∨
       ∃ w : Loc, ⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.Compare_Lease.ty) #w⌝ ∗
-        structFieldRef etcdserverpb.Compare_Lease go!"Lease" w ↦□ m.num)
+        structFieldRef etcdserverpb.Compare_Lease go!"Lease" w ↦□ m.num))
+
+/-- **The operand a comparison's target does not read is zero** (`compareUnionAt`'s pin). -/
+def CmpModel.wireNorm (m : CmpModel) : Prop :=
+  match m.target with
+  | .value => m.num = W64 0
+  | .version => m.val = []
+  | .create => m.val = []
+  | .mod => m.val = []
+  | .lease => m.val = []
 
 instance compareUnionAt_persistent (u : GoInterface) (m : CmpModel) :
     Persistent (compareUnionAt (GF := GF) u m) := by
   unfold compareUnionAt; split <;> infer_instance
+
+theorem compareUnionAt_wireNorm (u : GoInterface) (m : CmpModel) :
+    compareUnionAt (GF := GF) u m ⊢ ⌜m.wireNorm⌝ := by
+  unfold compareUnionAt CmpModel.wireNorm
+  rcases m with ⟨key, re, target, op, num, val⟩
+  cases target <;> iintro ⟨%h, -⟩ <;> ipureintro <;> exact h
 
 /-- The `*pb.Compare` `p` holds `m`, for good (its fields read-only; the byte slices and the
 operand's wrapper too). -/
