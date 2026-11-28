@@ -65,7 +65,7 @@ theorem Gen.wp_proof (wp_get : cache.get.spec (GF := GF) (hG := hG))
        wp_if_destruct
        · iapply HΦ
          isplitr
-         · ipureintro; exact ⟨Or.inr ⟨rfl, rfl, fun _ => rfl, fun h => by simp at h⟩, floorOk_nil _ _ rfl⟩
+         · ipureintro; exact ⟨Or.inr ⟨rfl, rfl, fun _ => rfl, fun h => by simp at h⟩, floorOk_nil _ _ rfl, rfl⟩
          unfold cachedIn; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
        · wp_apply wp_getW c tbl id $$ [Hc] as %o %ok -
          · iframe Hc

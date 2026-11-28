@@ -38,7 +38,7 @@ abbrev Gen.spec : Prop :=
       isCache c tbl ∗ cacheFloor tbl f }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Gen)) (Val #tbl))
       (Val #id))
-  {{ (x : Input), RET #x; ⌜GenInA x ∧ FloorOk f x⌝ ∗ cachedIn c x }}
+  {{ (x : Input), RET #x; ⌜GenInA x ∧ FloorOk f x ∧ x.Client' = id⌝ ∗ cachedIn c x }}
 
 end spec
 

@@ -129,7 +129,7 @@ theorem Check.wp_proof
       iunfold kInOk
       iexists x
       iframe Hcx
-      ipureintro; exact ⟨rfl, Hx.1, Hs0rv ▸ Hx.2⟩
+      ipureintro; exact ⟨rfl, Hx.1, Hs0rv ▸ Hx.2.1⟩
     · iExactEq Hks; rfl
   iintro %r %lsl ⟨%Hr, Hok⟩
   wp_auto

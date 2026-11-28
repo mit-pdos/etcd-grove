@@ -36,7 +36,7 @@ private def LK (x y : Input) : Prop :=
   y.Key' = x.Key' ∧ y.UID' = x.UID' ∧ y.Node' = x.Node' ∧ y.App' = x.App' ∧ y.Val' = x.Val' ∧
     y.UseCached' = x.UseCached' ∧ y.Kind' = W64 4 ∧ go!"/objs/" <+: y.ListKey' ∧
     (∀ r, (k8s.prepareKeyM go!"/objs" y.ListKey' r).isSome) ∧ y.ListKey'.length ≤ 2 ^ 20 ∧
-    y.Match' = W64 0 ∧ 0 ≤ sint.Z y.Limit'
+    y.Match' = W64 0 ∧ 0 ≤ sint.Z y.Limit' ∧ y.Client' = x.Client'
 
 /-- What `genList` returns: `LK` with the options set (`ListOptOk`). -/
 private def LKf (x y : Input) : Prop :=
@@ -44,18 +44,19 @@ private def LKf (x y : Input) : Prop :=
     y.UseCached' = x.UseCached' ∧ y.Kind' = W64 4 ∧ go!"/objs/" <+: y.ListKey' ∧
     (∀ r, (k8s.prepareKeyM go!"/objs" y.ListKey' r).isSome) ∧ y.ListKey'.length ≤ 2 ^ 20 ∧
     (y.Match' = W64 0 ∨ y.Match' = W64 1 ∨ y.Match' = W64 2) ∧ 0 ≤ sint.Z y.Limit' ∧
-    (y.MinRV' = [] → y.Match' = W64 0) ∧ (y.Match' = W64 2 → parseRVD y.MinRV' ≠ some 0)
+    (y.MinRV' = [] → y.Match' = W64 0) ∧ (y.Match' = W64 2 → parseRVD y.MinRV' ≠ some 0) ∧
+    y.Client' = x.Client'
 
 /-- The input `genList` returns is one `Gen` may return. -/
 private theorem lk_genIn (x y : Input) (hy : LKf x y) (hk : x.Key' ∈ wkKeysL)
     (hu : x.UID'.length < 256) (hn : x.Node'.length < 256) (ha : x.App'.length < 256)
     (hv : x.Val'.length ≤ 2 ^ 20) (f : w64)
     (hr : ∃ k, parseRVD y.MinRV' = some k ∧ uint.Z k < 2 ^ 63 ∧ (k = 0 ∨ uint.nat f ≤ uint.nat k)) :
-    GenIn y ∧ y.UseCached' = x.UseCached' ∧ FloorOk f y := by
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14⟩ := hy
+    GenIn y ∧ y.UseCached' = x.UseCached' ∧ FloorOk f y ∧ y.Client' = x.Client' := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15⟩ := hy
   obtain ⟨k, hr1, hr2, hr3⟩ := hr
   refine ⟨⟨⟨h1 ▸ hk, h2 ▸ hu, h3 ▸ hn, h4 ▸ ha, ⟨k, hr1, hr2⟩, fun _ => ⟨h11, h8, h12, h9 _, h10⟩⟩, ?_,
-    h5 ▸ hv, ?_, fun _ => ⟨h13, h14⟩⟩, h6, fun q hq => ?_⟩
+    h5 ▸ hv, ?_, fun _ => ⟨h13, h14⟩⟩, h6, fun q hq => ?_, h15⟩
   · exact Or.inr (Or.inr (Or.inr (Or.inr h7)))
   · intro _ h; rw [h7] at h; exact absurd h (by decide)
   · rw [hr1] at hq; cases hq; exact hr3
@@ -66,8 +67,8 @@ local macro "gl_fin" : tactic => `(tactic| (
   (try wp_auto); iapply HΦ; ipureintro
   refine lk_genIn x _ ?_ hk hu hn ha hv f ⟨k, ?_, hk2, hkf⟩
   · simp only [LK, LKf] at Hy ⊢
-    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := Hy
-    refine ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, ?_, ?_, ?_, ?_⟩
+    obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := Hy
+    refine ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, ?_, ?_, ?_, ?_, h13⟩
     · first | exact Or.inl h11 | simp
     · first | exact h12 | word
     · intro hmn; first | exact h11 | exact absurd hmn (by assumption)
@@ -82,7 +83,7 @@ set_option hygiene false in
 /-- `LK x y` of the record after the list key is set (the first join). -/
 local macro "lk_key" : tactic => `(tactic| (
   simp only [LK]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hm, hl⟩ <;> (try rfl) <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hm, hl, ?_⟩ <;> (try rfl) <;>
   (simp only [wkKeysL, List.mem_cons, List.not_mem_nil, or_false] at hk
    rcases hk with h | h | h | h <;> (try rw [h]) <;>
      first | decide | (intro r; cases r <;> decide))))

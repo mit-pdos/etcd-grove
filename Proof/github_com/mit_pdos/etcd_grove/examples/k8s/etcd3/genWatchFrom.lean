@@ -66,12 +66,12 @@ theorem wkeyOk_obj (k ns nm : GoString) (hk : k ∈ wksD) (hns : nsCand k ns) (h
 
 /-- What `genWatchFrom` has established of its record `y` once the key is set: a watch, no cached
 object, not skipped, its key `WKeyOk`, its RV `rv`, the initial-events and match options unset. -/
-def WK5 (rv : GoString) (y : Input) : Prop :=
+def WK5 (cl : w64) (rv : GoString) (y : Input) : Prop :=
   y.Kind' = W64 5 ∧ y.UseCached' = false ∧ y.Skip' = false ∧ WKeyOk y.WKey' ∧ y.MinRV' = rv ∧
-    y.Limit' = W64 0
+    y.Limit' = W64 0 ∧ y.Client' = cl
 
 /-- `WK5`, the initial-events and match options still unset. -/
-def WK (rv : GoString) (y : Input) : Prop := WK5 rv y ∧ y.SendInit' = W64 0 ∧ y.Match' = W64 0
+def WK (cl : w64) (rv : GoString) (y : Input) : Prop := WK5 cl rv y ∧ y.SendInit' = W64 0 ∧ y.Match' = W64 0
 
 end pure
 
@@ -243,12 +243,12 @@ theorem genWatchFrom.wp_proof (wp_pick : pick.spec (GF := GF) (hG := hG))
   (try wp_auto)
   irename «in» => Hin
   -- the key's scope
-  wp_join iprop(∃ (y : Input), in_ptr ↦ y ∗ ⌜WK rvs y⌝) with [Hin]
+  wp_join iprop(∃ (y : Input), in_ptr ↦ y ∗ ⌜WK id rvs y⌝) with [Hin]
   jcases
     repeat' (first | wp_if_destruct | wp_auto | (wp_apply wp_storeKey; (try wp_auto)))
     all_goals (
       jfin; iexists _; iframe; ipureintro
-      refine ⟨⟨rfl, rfl, rfl, ?_, rfl, rfl⟩, rfl, rfl⟩
+      refine ⟨⟨rfl, rfl, rfl, ?_, rfl, rfl, rfl⟩, rfl, rfl⟩
       first
         | exact wkeyOk_cluster
         | exact wkeyOk_ns k nsv hgk Hnn.1
@@ -256,14 +256,14 @@ theorem genWatchFrom.wp_proof (wp_pick : pick.spec (GF := GF) (hG := hG))
   iintro ⟨%y, Hin, %Hy⟩
   (try wp_auto)
   -- `Recursive`, the field selector
-  wp_join iprop(∃ (y : Input), in_ptr ↦ y ∗ ⌜WK rvs y⌝) with [Hin]
+  wp_join iprop(∃ (y : Input), in_ptr ↦ y ∗ ⌜WK id rvs y⌝) with [Hin]
   jcases
     repeat' (first | wp_if_destruct | wp_auto)
     all_goals wk_keep
   iintro ⟨%y, Hin, %Hy⟩
   (try wp_auto)
   -- the label selector
-  wp_join iprop(∃ (y : Input), in_ptr ↦ y ∗ ⌜WK rvs y⌝) with [Hin]
+  wp_join iprop(∃ (y : Input), in_ptr ↦ y ∗ ⌜WK id rvs y⌝) with [Hin]
   jcases
     repeat' (first | wp_if_destruct | wp_auto)
     all_goals (
@@ -288,7 +288,7 @@ theorem genWatchFrom.wp_proof (wp_pick : pick.spec (GF := GF) (hG := hG))
   subst hrr
   (try wp_auto)
   (try ipersist r)
-  wp_join iprop(∃ (y : Input), in_ptr ↦ y ∗ ⌜WK5 rvs y ∧
+  wp_join iprop(∃ (y : Input), in_ptr ↦ y ∗ ⌜WK5 id rvs y ∧
       WatchInOk y (uint.nat r) ∧ (y.SendInit' = W64 2 → y.Bookmarks' = true) ∧
       (y.SendInit' ≠ W64 2 → y.SendInit' = W64 1 ∨ 0 < uint.nat r)⌝) with [Hin]
   jcases
@@ -312,7 +312,7 @@ theorem genWatchFrom.wp_proof (wp_pick : pick.spec (GF := GF) (hG := hG))
   iintro ⟨%y, Hin, %Hy⟩
   (try wp_auto)
   -- the behaviour
-  wp_join iprop(∃ (y : Input), in_ptr ↦ y ∗ ⌜WK5 rvs y ∧ WatchInOk y (uint.nat r) ∧
+  wp_join iprop(∃ (y : Input), in_ptr ↦ y ∗ ⌜WK5 id rvs y ∧ WatchInOk y (uint.nat r) ∧
       (y.SendInit' = W64 2 → y.Bookmarks' = true) ∧
       (y.SendInit' ≠ W64 2 → y.SendInit' = W64 1 ∨ 0 < uint.nat r)⌝) with [Hin]
   jcases
@@ -324,9 +324,9 @@ theorem genWatchFrom.wp_proof (wp_pick : pick.spec (GF := GF) (hG := hG))
   (try wp_auto)
   iapply HΦ
   ipureintro
-  obtain ⟨⟨h1, h2, h3, ⟨h4a, h4b, h4c⟩, h5, h6⟩, hw, hb, hs⟩ := Hy
+  obtain ⟨⟨h1, h2, h3, ⟨h4a, h4b, h4c⟩, h5, h6, h7⟩, hw, hb, hs⟩ := Hy
   refine ⟨⟨h1, h2, ?_, fun _ => ⟨h4a, h4b _, h4c, r, by rw [h5]; exact hr0, by word, hw, hb, hs, h6⟩⟩,
-    fun q hq => ?_⟩
+    fun q hq => ?_, h7⟩
   · intro h; rw [h3] at h; cases h
   · rw [h5, hr0] at hq; cases hq; exact hr0f
 

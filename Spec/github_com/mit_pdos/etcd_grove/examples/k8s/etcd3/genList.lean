@@ -38,7 +38,7 @@ abbrev genList.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 }}
     (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.genList))
       (Val #n)) (Val #x)) (Val #c)) (Val #hasC)) (Val #f))
-  {{ (y : Input), RET #y; ⌜GenIn y ∧ y.UseCached' = x.UseCached' ∧ FloorOk f y⌝ }}
+  {{ (y : Input), RET #y; ⌜GenIn y ∧ y.UseCached' = x.UseCached' ∧ FloorOk f y ∧ y.Client' = x.Client'⌝ }}
 
 end spec
 
