@@ -120,7 +120,7 @@ theorem bootPeek {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLates
     (tp : Option TermPend) (dp : Option DiscPend) (Q : IProp GF) :
     srvDurInvRaw γ rc i ∗ bootV rc A lat ∗ srvVP rc s tp dp ∗
       ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-      (∀ X : SrvDur, ⌜X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ durPure X⌝ -∗
+      (∀ X : SrvDur, ⌜X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ durPure rc X⌝ -∗
         latDurLb γ i lat dp -∗ srvOwn γ i X.s ={E \ ↑durN}=∗ srvOwn γ i X.s ∗ Q) ⊢
       |NC={E}=> bootV rc A lat ∗ srvVP rc s tp dp ∗
         ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗ Q := by
@@ -135,7 +135,7 @@ theorem bootPeek {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLates
   icombine Hpe H11 gives %hpe
   ihave Hs := later_mono (durStores_dlb γ rc i X hpe.2.symm) $$ Hs
   icases Hs with ⟨Hs, >#Hdl⟩
-  have hpq : X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ durPure X :=
+  have hpq : X.A = A ∧ X.lat = lat ∧ X.s = s ∧ X.tp = tp ∧ X.dp = dp ∧ durPure rc X :=
     ⟨HX.1, HX.2, Hag.1, Hag.2.1, Hag.2.2, Hp⟩
   obtain ⟨hA, hlat⟩ := HX
   obtain ⟨hs, htp, hdp⟩ := Hag

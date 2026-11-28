@@ -23,7 +23,7 @@ variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.service.Assu
 open github_com.hashicorp.raft.examples.hraftnet.service github_com.hashicorp.raft
   github_com.hashicorp.raft.proto github_com.hashicorp.raft.gprot
 
-/-- `NewStore()`: an empty register, the store of server `i` (a protocol server) in the FSMs' context
+/-- `NewStore()`: an empty list, the store of server `i` (a protocol server) in the FSMs' context
 `fc`, with its FSM goroutine's state at `0`. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.service.NewStore.spec : Prop :=
   ∀ (γ : GNames) (fc : FCtx GF) (i : SID),

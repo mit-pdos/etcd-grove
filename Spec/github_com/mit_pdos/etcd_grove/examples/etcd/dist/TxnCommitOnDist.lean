@@ -57,6 +57,10 @@ transaction may nest `OpTxn`s (`examples/lib/authwork`'s T4), as in the in-proce
 permission of the request to have the shape the permission cache decides, `kvShapeAll (irrTxn tw)` for the wire
 transaction, as `client.client_txn_on`'s `hsh`. With auth on, Go refuses a transaction with an empty or inverted
 range (the entry commits as a no-op), while the model granted it and `writeAuD`'s update applied its puts.
+**2026-11-28, N5 item 1: the shape premise dropped again** (a strengthening; `notes/axiom-review/n5-item1.md`): since
+N1b-1 the auth model's verdict is `auth.coversX`, Go's exact one for every range, so the model refuses what Go
+refuses and `writeAuD`'s update no longer applies a refused transaction; the in-process `client.client_txn_on`
+dropped its `hsh` then.
 
 An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TxnCommitOnDist.lean`). Reviews (`notes/axiom-review/`): first `f7-a.md` (`d946f6cbda`: UNSOUND, the member names a free binder `A`; fixed by `Γ.au`), then `f7-rerev-a.md` (`6d9d9fd662`): SOUND (condition C, the Serve tie). Widened since (S5, S11); reviewed `f7-txn-review.md`, `f7-txn-nested-review.md`, and with the set `f9-auth-combined-review.md` (SOUND). -/
@@ -77,8 +81,7 @@ abbrev Txn_CommitOn_dist.spec : Prop :=
         (⌜txn.txnReadonly (txnWireOf b.model) = false ∧
             (txn.txnPlain (txnWireOf b.model) ∨
               (Γ.kv.lm = .revocable ∧ txnPlainL (txnWireOf b.model))) ∧
-            txnNoZeroEnd (txnWireOf b.model) ∧ txnNestOk (txnWireOf b.model) ∧
-            ∀ tw : txn.TxnModelW, tw.toModel = txnWireOf b.model → kvShapeAll (irrTxn tw)⌝ ∗
+            txnNoZeroEnd (txnWireOf b.model) ∧ txnNestOk (txnWireOf b.model)⌝ ∗
           writeAuD Γ.kv (principalOf cfg) (.txn (txnWireOf b.model)) L₀ Q)) ∗
       ⌜txnSizeOk (txnWireOf b.model)⌝ }}
     (App (Val (txn_ptr @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))

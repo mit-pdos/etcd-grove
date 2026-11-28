@@ -73,7 +73,7 @@ theorem Sys.try.wp_proof
       · iframe Hps; ipureintro; rw [hidx]; exact hp
       ihave #Hc := BigSepL.bigSepL_lookup hp $$ Hcs
       ipersist Hap
-      wp_apply (wp_Call p K.W (serverAddrs.getD (uint.nat j - 1) go!"") go!"API.Apply" go!"API" go!"Apply"
+      wp_apply (wp_Call p K.W (K.D.srvA.getD (uint.nat j - 1) go!"") go!"API.Apply" go!"API" go!"Apply"
           (apiSvcK K) (ptrI service.ApplyArgs.ty ap) (ptrI service.ApplyReply.ty «$r0_ptr»)
           (okAns (applyOk K d ⟨(false, W64 0, v), hok⟩ Ψ)) iprop(True)
           iprop(«$r0_ptr» ↦ (Perennial.zero_val service.ApplyReply))
@@ -245,7 +245,7 @@ theorem Sys.try.wp_proof
     · iframe Hps; ipureintro; rw [hidx]; exact hp
     ihave #Hc := BigSepL.bigSepL_lookup hp $$ Hcs
     ipersist Hap
-    wp_apply (wp_Call p K.W (serverAddrs.getD (uint.nat j - 1) go!"") go!"API.Apply" go!"API" go!"Apply"
+    wp_apply (wp_Call p K.W (K.D.srvA.getD (uint.nat j - 1) go!"") go!"API.Apply" go!"API" go!"Apply"
         (apiSvcK K) (ptrI service.ApplyArgs.ty ap) (ptrI service.ApplyReply.ty «$r0_ptr»)
         (okAns (applyOk K d ⟨(true, way, v), hok⟩ Ψ)) iprop(True)
         iprop(«$r0_ptr» ↦ (Perennial.zero_val service.ApplyReply))

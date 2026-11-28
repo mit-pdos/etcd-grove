@@ -1,5 +1,5 @@
 /-
-(hraft_robust R3) The spec of `disk.Open` (`disk.go`): the `*Disk` of a generation started from the image `dir/raft` holds.
+(hraft_robust R3) The spec of `disk.Open` (`disk.go`): the `*Disk` of the generation the caller booted at the image `dir/raft` holds.
 -/
 module
 
@@ -23,19 +23,20 @@ variable [dur_sem : github_com.mit_pdos.etcd_grove.examples.lib.durable.Assumpti
 
 open github_com.hashicorp.raft proto github_com.hashicorp.raft.examples.hraftnet.disk EtcdGrove
 
-/-- `Open(dir)` on a file holding `v` with `imgHolds v D` (durable's state `⟨v, none⟩`, as `durBoot` leaves it):
-a `*Disk` of a fresh generation `g` (its invariant idle, the caller's window families), the crash token, and the
-client views at `D.crash` (nothing staged). -/
+/-- `Open(dir)` on the store `g` the caller booted at the image `I` (`disk_boot`, or `disk_boot_img` from what
+`diskCrash` gives: the invariant idle at `I`, which `dir/raft` holds, and the record's other half, for the lock
+invariant): a `*Disk` of `g`. The caller keeps the crash token and the client views from the boot, so a crash
+during the call is the boot's. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.disk.Open.spec : Prop :=
-  ∀ (γd : DurFs.DurGS) (f : DurFs.DFile) (R : Fs.Roots) (qc : Qp) (dir : GoString)
-    (Wl : LogOp → IProp GF) (Ws : StableOp → IProp GF) (Wf : IProp GF) (v : Option GoString) (D : DiskAbs),
-  f.Ok → f.name = dir ++ go!"/raft" → imgHolds v D →
+  ∀ (g : DiskGen) (qc : Qp) (dir : GoString)
+    (Wl : LogOp → IProp GF) (Ws : StableOp → IProp GF) (Wf : IProp GF) (I : DiskImg),
+  g.f.Ok → g.f.name = dir ++ go!"/raft" → I.Ok →
   ⊢ ∀ Φ : val → IProp GF,
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.disk -∗
-    Fs.osInv -∗ Fs.osSharedInv R -∗ DurFs.durInv γd f -∗ DurFs.durSt γd ⟨v, none⟩ -∗
-    DurFs.durHandle γd f R -∗ Fs.osCallPerm (Fs.callKey R f.d) qc -∗
-    (∀ (g : DiskGen) (d : Loc), ⌜g.γd = γd ∧ g.f = f ∧ g.R = R⌝ -∗ isDisk g d Wl Ws Wf -∗ token g.γk -∗
-      diskOwnL g D.crash.L -∗ diskOwnS g D.crash.S -∗ Φ (PairV #d #interface.nil)) -∗
+    Fs.osInv -∗ Fs.osSharedInv g.R -∗ DurFs.durInv g.γd g.f -∗ diskInv g Wl Ws Wf -∗
+    ghostVar g.γw (1 : Qp).half ((I, W64 0, DiskWin.idle) : DiskRec) -∗
+    DurFs.durHandle g.γd g.f g.R -∗ Fs.osCallPerm (Fs.callKey g.R g.f.d) qc -∗
+    (∀ d : Loc, isDisk g d Wl Ws Wf -∗ Φ (PairV #d #interface.nil)) -∗
     WP (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.disk.Open)) (Val #dir)) {{ Φ }}
 
 end sec

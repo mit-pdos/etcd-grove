@@ -1,5 +1,6 @@
 /-
-`hraftnet.Server`'s spec (the hraft kit's server machine, `server.go`; notes/dsv-hraft.md, S5d).
+`hraftnet.Server`'s spec (the hraft kit's server machine's entry point, `server.go`; notes/dsv-hraft.md,
+S5d, "The deployment").
 -/
 module
 
@@ -24,16 +25,16 @@ variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 
 open github_com.hashicorp.raft.examples.hraftnet
 
-/-- `Server(j)`, `1 ≤ j ≤ 6`: server machine `j` (its share of the deployment, `srvShare K j`, and a
-thread token): waits for the drawn first configuration, takes its package of the drawn protocol, runs
-raft (bootstrapped with servers `1..n0` if `j ≤ n0`) with the register as its FSM, serves its
-transport's receiver and its API, then sleeps forever. -/
+/-- `Server(d, i)`, `i < K.D.ns`, `d` holding the deployment `K.D`: server `i + 1`'s machine (its share of
+the deployment, `srvShare K (i + 1)`, and a thread token): `WellFormed(d)` holds and `i` is a server's
+index, so it runs `server(d, i + 1)`. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.Server.spec : Prop :=
   ThreadBoundLe GF (2 ^ 28) →
-  ∀ (K : HK GF) (j : Nat), 1 ≤ j → j ≤ 6 →
+  ∀ (K : HK GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment) (i : Nat), i < K.D.ns →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
-        srvShare K j ∗ srvBoot ∗ ⌜receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31⌝ ∗ threadTok }}
-      (App (Val (@! Server)) (Val #(W64 (j : Int))))
+        hraft_dist.deployRepr dv K.D ∗ srvShare K (i + 1) ∗ srvBoot ∗
+        ⌜receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31⌝ ∗ threadTok }}
+      (App (App (Val (@! Server)) (Val #dv)) (Val #(W64 (i : Int))))
     {{ RET #(); True }}
 
 end spec

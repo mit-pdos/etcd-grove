@@ -8,7 +8,7 @@ first (a snapshot `s1 ⊒ sc` with `i`'s term `t`), a barrier of `t` (`barrierFa
 (below the barrier's `s_b`) or at most `s_v` (`fsmAt s_v`); the two term reads pin the barrier's and the
 verify's terms to `t`. Either way `sc.maxDur ≤ s` with `fsmAt s`; then `Store.read` gives the store's
 prefix `es`, at least as long as what the FSM had applied at `s` (`k0`), and the read's claim
-(`rdClaim`, with `noCmdBetween γ k0 (s + 1)` and `n0 ≤ sc.maxDur ≤ s`) gives `Ψ` of its register.
+(`rdClaim`, with `noCmdBetween γ k0 (s + 1)` and `n0 ≤ sc.maxDur ≤ s`) gives `Ψ` of its list.
 -/
 module
 

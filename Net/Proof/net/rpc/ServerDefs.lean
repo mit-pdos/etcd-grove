@@ -277,6 +277,7 @@ theorem isServer_any (s : Loc) (γ : GName) : isServer (GF := GF) s γ ⊢ isSer
   iexists none
   iexact H
 
+omit [HasExt netExt] [π : NetProtoGS] in
 theorem isServerO_any (s : Loc) (γ : GName) (o : Option GName) :
     isServerO (GF := GF) s γ o ⊢ isServerAny s γ := by
   unfold isServerAny
@@ -316,6 +317,7 @@ theorem defaultServer_any (γ : GName) : defaultServer (GF := GF) γ ⊢ default
   iframe Hs
   iapply isServer_any $$ H
 
+omit [HasExt netExt] [π : NetProtoGS] in
 theorem defaultServerO_any (γ γf : GName) : defaultServerO (GF := GF) γ γf ⊢ defaultServerAny γ := by
   unfold defaultServerO defaultServerAny
   iintro ⟨%s, #Hs, #H⟩

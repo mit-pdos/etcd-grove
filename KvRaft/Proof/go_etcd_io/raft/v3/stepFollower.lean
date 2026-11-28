@@ -116,7 +116,7 @@ theorem stepFollower.wp_proof
     · ipureintro; simp [MsgApp, MsgHeartbeat, MsgTimeoutNow]
     iidx HG
   · -- `MsgProp`
-    obtain ⟨Hfrom0, Hterm0, Hlid⟩ := Hprop Hty
+    obtain ⟨Hterm0, Hlid⟩ := Hprop Hty
     simp only [Hty, MsgProp]
     wp_auto
     wp_apply raft.wp_load_leadC $$ Hphys as Hphys
@@ -163,7 +163,7 @@ theorem stepFollower.wp_proof
           %(by intro x hx; simp only [List.mem_singleton] at hx; subst hx; exact ⟨rfl, by simp [propForward, readForward]⟩) HG
       wp_apply wp_raft_send c r id s ml { m with To' := s.lead } ents sn cl rs
           [propForward id s.lead m ents cl] (G (s.outbox ++ [propForward id s.lead m ents cl]))
-          (Or.imp_right Or.inl Hfrom0)
+          (Or.inr (Or.inr (Or.inr (Or.inr Hty))))
           (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨Hty, Hterm0, fun h => Hlid h, rfl⟩)))))
           (fun h => by simp [Hty, MsgProp, MsgSnap] at h)
           (fun h => by simp [Hty, MsgProp, MsgApp] at h)
@@ -589,7 +589,7 @@ theorem stepFollower.wp_proof
         iapply Hgfwd $$ %(by first | exact Or.inr (Or.inr trivial) | exact Or.inr (Or.inr Hty)) %([] : List Msg)
           %(by intro x hx; cases hx) HG
       wp_apply wp_raft_send c r id s ml { m with To' := s.lead } [] sn [] rs [] (G (s.outbox ++ []))
-          (Or.inr (Or.inr (Or.inr Hty)))
+          (Or.inr (Or.inr (Or.inr (Or.inl Hty))))
           (Or.inr (Or.inr (Or.inl (Or.inr ⟨Or.inr Hty, fun h => absurd (Hty.symm.trans h) (by simp [MsgTransferLeader, MsgTimeoutNow]),
             rfl, rfl, Hterm0', Hzf, fun h => Hlid h, rfl, fun _ => Hxo Hlead,
             fun h => absurd (Hty.symm.trans h) (by simp [MsgTransferLeader, MsgTimeoutNow]), Hxs Hty Hlead,

@@ -42,8 +42,10 @@ type Codec struct {
 }
 
 // MaxLen bounds a frame's body: a reader drops a connection that announces a longer one, and
-// Do never sends a longer request (it waits forever instead).
-const MaxLen uint64 = 1 << 20
+// Do never sends a longer request (it waits forever instead). 64 MiB: an answer that holds a
+// whole history's worth of data fits (the hraft kit's reads return the list of every append, up
+// to 5 * 2^20 elements of 8 bytes, 40 MiB).
+const MaxLen uint64 = 1 << 26
 
 // ReadTries is how many attempts a read gets.
 const ReadTries = 3

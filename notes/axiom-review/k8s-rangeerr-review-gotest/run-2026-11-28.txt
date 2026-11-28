@@ -1,0 +1,13 @@
+axrev-restart.log:    rangeerr_test.go:445: restarted member: lin reads=20141 lin future=0 lin other err=4 | ser reads=51499 ser future=5408
+axrev-restart.log:--- PASS: TestRestartedMemberCatchUp (22.53s)
+axrev-restart.log:ok  	go.etcd.io/etcd/tests/v3/integration/axrevrangeerr	22.586s
+axrev-chaos.log:    rangeerr_test.go:226: counters: puts=16632 linAtR=16632 linAtR-future=0 linAtR-otherErr=41 | linAhead=1664 linAhead-future=1664 | serAtR=16632 serAtR-future=0 | restartReads=17 restart-future=0 | moves=69 restarts=17 pauses=69 | compacts=69 rev0Reads=0 rev0-compacted=0 oldReads=0 old-compacted=0 old-otherErr=0
+axrev-chaos.log:--- PASS: TestLinFutureRevChaos (61.34s)
+axrev-chaos.log:    rangeerr_test.go:328: counters: puts=0 linAtR=0 linAtR-future=0 linAtR-otherErr=0 | linAhead=0 linAhead-future=0 | serAtR=0 serAtR-future=0 | restartReads=0 restart-future=0 | moves=0 restarts=0 pauses=0 | compacts=4000 rev0Reads=218101 rev0-compacted=0 oldReads=218056 old-compacted=33033 old-otherErr=0
+axrev-chaos.log:--- PASS: TestCompactedChaos (60.28s)
+axrev-chaos.log:ok  	go.etcd.io/etcd/tests/v3/integration/axrevrangeerr	121.706s
+    rangeerr_test.go:361: C=6; Range at C-1: err=etcdserver: mvcc: required revision has been compacted
+    rangeerr_test.go:369: state revision after = 6 (== compaction revision 6)
+    rangeerr_test.go:379: Range at C+1: err=etcdserver: mvcc: required revision is a future revision
+--- PASS: TestCompactedAtCurrentRev (0.25s)
+ok  	go.etcd.io/etcd/tests/v3/integration/axrevrangeerr	0.318s
