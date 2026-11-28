@@ -26,19 +26,21 @@ open github_com.hashicorp.raft.examples.hraftnet
 
 open github_com.mit_pdos.etcd_grove.examples.lib.remote
 
-/-- `remoteCheck(ops)`, `1 ≤ ops ≤ 2 ^ 20`: remote's `Check` of the five clients' operations, `ops`
-each (inputs from `newGen(NC)`), against the list of appends' porcupine model (`Model()`, `regS`) of the far side's store
+/-- `remoteCheck(d, ops)`, `1 ≤ ops ≤ 2 ^ 20`: remote's `Check` of the operations of the deployment
+`D`'s clients (1 to 8 of them), `ops` each (inputs from `newGen(len(d.Clients))`), against the list of appends' porcupine model (`Model()`, `regS`) of the far side's store
 `regR g`; it returns (porcupine accepts the history). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.remoteCheck.spec : Prop :=
-  ∀ (g : GName) (γp : PendNames) (ops : w64), 1 ≤ uint.Z ops → uint.Z ops ≤ 2 ^ 20 →
-    receiptBound GF ≤ 2 ^ 63 →
+  ∀ (g : GName) (γp : PendNames) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment)
+    (D : hraft_dist.Deployment) (ops : w64), 1 ≤ uint.Z ops → uint.Z ops ≤ 2 ^ 20 →
+    1 ≤ D.nc → D.nc ≤ hraft_dist.maxClients → receiptBound GF ≤ 2 ^ 63 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
-        ([∗list] a ∈ clientAddrs, remoteAddr (Gg := hG.goose_globalGS) (regR g) a) ∗
+        hraft_dist.deployRepr dv D ∗
+        ([∗list] a ∈ D.clients, remoteAddr (Gg := hG.goose_globalGS) (regR g) a) ∗
         mapCtx (Gg := hG.goose_globalGS) (I := HIn) ∗
         pendCtx (Gg := hG.goose_globalGS) (regR g) (regS (GF := GF)) γp ∗
         pendLib (Gg := hG.goose_globalGS) (regS (GF := GF)) γp (regS (GF := GF)).M.init ∗
-        [∗list] a ∈ clientAddrs, budUnits (Gg := hG.goose_globalGS) a orchBud }}
-      (App (Val (@! remoteCheck)) (Val #ops))
+        [∗list] a ∈ D.clients, budUnits (Gg := hG.goose_globalGS) a orchBud }}
+      (App (App (Val (@! remoteCheck)) (Val #dv)) (Val #ops))
     {{ RET #(); True }}
 
 end spec
