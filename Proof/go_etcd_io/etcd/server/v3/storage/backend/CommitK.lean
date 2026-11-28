@@ -1,0 +1,140 @@
+/-
+(G1, 2026-11-28) **The commit point in crash mode**: bbolt's commit update fired through the crash-mode commit
+invariant `cmtInvK` (`InvBackend.lean`, "The crash mode"), whose committed half is bbolt's crash record
+`dbCrashKeep` (C-I1). The record lends its half at its version (`dbCrashKeep_take`), bbolt's `Tx.Commit` gives the
+data back at the next version, and the record takes it back (`dbCrashKeep_putStep`; `_putSame` on an abort), the
+client payload `KB` moved by its step law (`hKB`; T10's `kbStep.law` without the batch lock's view, which a payload
+reading the committed data will add). `batchTx__commit.lean`'s plain commit point, `kvGlue_Tx__Commit_kv`'s
+ordinary case, is the model. Lean-first (no Rocq counterpart).
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.RegLemmas
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace backend
+
+open Iris Iris.BI Iris.ProofMode Fs crashLaws
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+open Classical in
+/-- **The client payload's step at a commit point** (G1; T10's `kbStep.law` without the batch lock's view):
+the fallback becomes the old committed data unless the commit kept it, the committed data the new one. -/
+abbrev kbStepK (KB : Data → Data → IProp GF) : Prop :=
+  ∀ (Dl Dn S : Data), KB Dl Dn ⊢ |==> KB (if S = Dn then Dl else Dn) S
+
+open Classical in
+/-- **An ordinary commit point in crash mode** (G1): with the crash-mode commit invariant, the batch lock's half of
+`boltState` at `D`, its quarter of the open flag (which rules out the stopped case), the readers' lower bound at
+the new data `S` and the arming frame, bbolt's versioned commit update: on commit the batch lock's half is at `S`,
+the record at `S` (its fallback `D` unless the commit kept the data), every registration armed there and the
+counter up by one (as `kvGlue_Tx__Commit_kv`'s ordinary case). -/
+theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
+    (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB)
+    (D S : Data) (n : Nat) (F : IProp GF) (hA : armStep γ P W Pk γ.db.ns F S n)
+    (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns) :
+    cmtInvK γ P W Pk i0 KB ∗ fkRd γ P (S, ⟨∅, W64 0⟩) ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
+        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ n ⊢
+      AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
+        <{ ⌜D' = D⌝ ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
+           COMM bbolt.boltState γ.db (1 : Qp).half S ∗
+             dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1) }> := by
+  iintro ⟨#Hinv, #Hfk, Hs, Hopn, Hsp⟩
+  iauintro
+  unfold atomic_acc
+  iunfold cmtInvK at Hinv
+  iinv Hinv with Hb Hclose <;> try exact hE
+  iunfold cmtBodyK at Hb
+  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs⟩ | ⟨>#Hst, -⟩)
+  rotate_left
+  · unfold bStopped
+    icombine Hopn Hst gives %Hcb
+    exact absurd Hcb.2 (by decide)
+  haveI := hKBt Dl Dc
+  icases HK with >HK
+  ihave Hk := later_mono (dbCrashKeep_take γ.db i0 Dl Dc) $$ Hk
+  icases Hk with ⟨%ν, Hh, Hhole⟩
+  isimp only [backend.dbHalfV, onFs_some hfs] at Hh
+  icases Hh with >Hh
+  icases (bbolt.boltState_eq_V γ.db (1 : Qp).half D).1 $$ Hs with ⟨%ν', Hs⟩
+  ihave %HD := bbolt.boltStateV_agree γ.db _ _ D Dc ν' ν $$ [Hs Hh]
+  · iframe Hs Hh
+  obtain ⟨rfl, rfl⟩ := HD
+  have hfr : ∀ (X : Data) (μ : Nat), bbolt.boltStateV (GF := GF) γ.db 1 X μ ⊣⊢
+      bbolt.boltStateV γ.db (1 : Qp).half X μ ∗ bbolt.boltStateV γ.db (1 : Qp).half X μ := by
+    intro X μ
+    conv => lhs; rw [← Qp.half_add_half 1]
+    exact (bbolt.boltStateV_fractional γ.db X μ).fractional _ _
+  ihave Hw := (hfr D ν').2 $$ [Hs Hh]
+  · iframe Hs Hh
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hcl
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists D, ν'
+  iframe Hw
+  isplit
+  · -- abort: the halves back, the record whole again
+    iintro Hw
+    imod Hcl with -
+    icases (hfr D ν').1 $$ Hw with ⟨Hs, Hh⟩
+    imod Hclose $$ [Hh Hhole HK Hregs] with -
+    · inext
+      iunfold cmtBodyK
+      ileft
+      iexists D, Dl
+      iframe HK Hregs
+      iframe #
+      iapply dbCrashKeep_putSame γ.db i0 Dl D ν'
+      iframe Hhole
+      isimp only [backend.dbHalfV, onFs_some hfs]
+      iexact Hh
+    imodintro
+    iframe Hopn Hsp
+    iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half D).2
+    iexists ν'
+    iexact Hs
+  · -- commit: the halves at `S` (one version up), the record stepped, the registrations armed
+    iintro ⟨-, Hw⟩
+    imod Hcl with -
+    icases Hsp with ⟨Hi, #Hlb⟩
+    imod (hA D) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
+    icases (hfr S (ν' + 1)).1 $$ Hw with ⟨Hs, Hh⟩
+    imod (hKB Dl D S) $$ HK with HK
+    imod Hclose $$ [Hh Hhole HK Hregs] with -
+    · inext
+      iunfold cmtBodyK
+      ileft
+      iexists S, (if S = D then Dl else D)
+      iframe HK Hregs
+      iframe #
+      iapply dbCrashKeep_putStep γ.db i0 Dl D S ν'
+      iframe Hhole
+      isimp only [backend.dbHalfV, onFs_some hfs]
+      iexact Hh
+    imodintro
+    iframe Hopn Hi Hlb'
+    iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half S).2
+    iexists (ν' + 1)
+    iexact Hs
+
+end proof
+
+end backend
+end EtcdGrove
+end Perennial
