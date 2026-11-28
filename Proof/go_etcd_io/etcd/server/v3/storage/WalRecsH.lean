@@ -137,9 +137,7 @@ theorem walHistH_closeAU (h : WalH GF) (σ : StorContents) (Hs : WalHist) (sized
   · iintro Hd
     imod Hclose with -
     imodintro
-    iexists d
-    iframe Hd Ha Hn
-    ipureintro; exact ⟨hmd, hsz, hes, hH⟩
+    iframe Hd Ha
   · iintro Hd
     imod Hclose with -
     imodintro
