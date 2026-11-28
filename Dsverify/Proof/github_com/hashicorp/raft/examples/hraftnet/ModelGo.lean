@@ -29,6 +29,9 @@ open EtcdGrove EtcdGrove.linkv
 section pure
 variable [GooseExts]
 
+/-- The test `findPend` makes of a pending append: element `v`, `At ≤ k`. -/
+def pendOk (v : GoString) (k : Nat) (p : PendA) : Bool := decide (pendV p.1 = v ∧ p.2 ≤ k)
+
 /-- `matchLoop` on a concatenation: on the first part, then on the second from where it ended. -/
 theorem matchLoop_append (L : List GoString) (a b : List GoString) : ∀ (k : Nat) (P : List PendA),
     matchLoop L k P (a ++ b) = (matchLoop L k P a).bind (fun kp => matchLoop L kp.1 kp.2 b) := by
@@ -73,6 +76,80 @@ theorem matchLoop_bound (L : List GoString) : ∀ (r : List GoString) (k : Nat) 
         refine ⟨h1, Nat.le_trans h2 (List.length_eraseIdx_le _ _), fun y hy => ?_⟩
         exact List.mem_of_mem_eraseIdx (h3 y hy)
       · cases h
+
+/-- Storing the next element of `l1` over `l2`. -/
+theorem take_drop_set {α : Type} {l1 l2 : List α} {n : Nat} {a : α} (h1 : l1[n]? = some a)
+    (h2 : n < l2.length) :
+    (l1.take n ++ l2.drop n).set n a = l1.take (n + 1) ++ l2.drop (n + 1) := by
+  have hn : n < l1.length := by
+    rcases Nat.lt_or_ge n l1.length with h | h
+    · exact h
+    · rw [List.getElem?_eq_none h] at h1; cases h1
+  have ht : (l1.take n).length = n := by simp; omega
+  rw [List.set_append, ite_eq_right (by omega), ht, Nat.sub_self, List.take_add_one, h1]
+  rw [List.drop_eq_getElem_cons h2, List.set_cons_zero]
+  simp
+
+/-- `findPend`'s answer as `List.findIdx?`. -/
+theorem findIdx_of_first {α : Type} (P : List α) (pr : α → Bool) (i : Nat) (x : α)
+    (h1 : ∀ j < i, ∀ y, P[j]? = some y → pr y = false) (h2 : P[i]? = some x) (h3 : pr x = true) :
+    P.findIdx? pr = some i := by
+  have hi : i < P.length := (List.getElem?_eq_some_iff.1 h2).1
+  rw [List.findIdx?_eq_some_iff_getElem]
+  refine ⟨hi, ?_, fun j hj => ?_⟩
+  · have := (List.getElem?_eq_some_iff.1 h2).2; rw [this]; exact h3
+  · have := h1 j hj _ (List.getElem?_eq_getElem (by omega)); simp [this]
+
+theorem findIdx_none {α : Type} (P : List α) (pr : α → Bool)
+    (h1 : ∀ j < P.length, ∀ y, P[j]? = some y → pr y = false) : P.findIdx? pr = none := by
+  rw [List.findIdx?_eq_none_iff]
+  intro y hy
+  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hy
+  exact h1 j hj _ (List.getElem?_eq_getElem hj)
+
+theorem map_eraseIdx' {α β : Type} (g : α → β) (l : List α) (j : Nat) :
+    (l.eraseIdx j).map g = (l.map g).eraseIdx j := by
+  induction l generalizing j with
+  | nil => simp
+  | cons x l ih => cases j <;> simp_all [List.eraseIdx]
+
+theorem take_succ_of {α : Type} (r : List α) (j : Nat) (x : α) (hx : r[j]? = some x) :
+    r.take (j + 1) = r.take j ++ [x] := by
+  rw [List.take_add_one, hx, Option.toList_some]
+
+theorem split_at {α : Type} (r : List α) (j : Nat) (x : α) (hx : r[j]? = some x) :
+    r = r.take j ++ x :: r.drop (j + 1) := by
+  have hj : j < r.length := (List.getElem?_eq_some_iff.1 hx).1
+  have := List.take_append_drop j r
+  rw [List.drop_eq_getElem_cons hj] at this
+  rw [(List.getElem?_eq_some_iff.1 hx).2] at this
+  exact this.symm
+
+/-- `match`'s step on an element equal to `L`'s next. -/
+theorem matchLoop_step_log (L r : List GoString) (P P1 : List PendA) (j k : Nat) (x : GoString)
+    (hx : r[j]? = some x) (hm : matchLoop L 0 P (r.take j) = some (k, P1)) (hy : L[k]? = some x) :
+    matchLoop L 0 P (r.take (j + 1)) = some (k + 1, P1) := by
+  rw [take_succ_of r j x hx, matchLoop_snoc, hm]
+  simp [matchLoop, hy]
+
+/-- `match`'s step on a pending append's element. -/
+theorem matchLoop_step_pend (L r : List GoString) (P P1 : List PendA) (j k i : Nat) (x : GoString)
+    (hx : r[j]? = some x) (hm : matchLoop L 0 P (r.take j) = some (k, P1)) (hne : L[k]? ≠ some x)
+    (hf : P1.findIdx? (pendOk x k) = some i) :
+    matchLoop L 0 P (r.take (j + 1)) = some (k, P1.eraseIdx i) := by
+  rw [take_succ_of r j x hx, matchLoop_snoc, hm]
+  simp only [Option.bind_some, matchLoop, if_neg hne]
+  rw [show (fun p : PendA => decide (pendV p.1 = x ∧ p.2 ≤ k)) = pendOk x k from rfl, hf]
+
+/-- `match` fails on an element neither `L`'s next nor a pending append's. -/
+theorem goMatch_fail (L r : List GoString) (P P1 : List PendA) (j k : Nat) (x : GoString)
+    (hx : r[j]? = some x) (hm : matchLoop L 0 P (r.take j) = some (k, P1)) (hne : L[k]? ≠ some x)
+    (hf : P1.findIdx? (pendOk x k) = none) : goMatch L P r = none := by
+  have hml : matchLoop L 0 P r = none := by
+    rw [split_at r j x hx, matchLoop_append, hm]
+    simp only [Option.bind_some, matchLoop, if_neg hne]
+    rw [show (fun p : PendA => decide (pendV p.1 = x ∧ p.2 ≤ k)) = pendOk x k from rfl, hf]
+  simp [goMatch, hml]
 
 end pure
 
@@ -226,8 +303,6 @@ theorem wp_erasePend (p : GoSlice) (P : List pend) (i : w64) (hi : 0 ≤ sint.Z 
     rw [hn, List.take_length]
     iframe
 
-/-- The test `findPend` makes of a pending append: element `v`, `At ≤ k`. -/
-def pendOk (v : GoString) (k : Nat) (p : PendA) : Bool := decide (pendV p.1 = v ∧ p.2 ≤ k)
 
 /-- `findPend(p, v, k)`: the first pending append of `v` with `At ≤ k` (the `At`s and `k` within
 `int`s). -/
@@ -322,8 +397,8 @@ theorem wp_findPend (p : GoSlice) (P : List PendA) (v : GoString) (k : w64) (hk 
 def chunks8 (v : GoString) (n : Nat) : List GoString :=
   (List.range n).map (fun j => (v.drop (elemLen * j)).take elemLen)
 
-/-- `split8(v)`: `split8P v` (`v` shorter than `2 ^ 62` bytes). -/
-theorem wp_split8 (v : GoString) (hv : v.length < 2 ^ 62) :
+/-- `split8(v)`: `split8P v` (`v` shorter than `2 ^ 63` bytes). -/
+theorem wp_split8 (v : GoString) (hv : v.length < 2 ^ 63) :
     {{ (True : IProp GF) }}
       (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.split8)) (Val #v))
     {{ (r : GoSlice) (ok : Bool), RET (PairV #r #ok); ⌜ok = (split8P v).isSome⌝ ∗
@@ -414,6 +489,252 @@ theorem wp_split8 (v : GoString) (hv : v.length < 2 ^ 62) :
     isplitr
     · ipureintro; rfl
     · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+
+/-- `match(s, r)`: `goMatch` (the lengths and `At`s within `int`s). -/
+theorem wp_match (lsl psl rsl : GoSlice) (L : List GoString) (P : List PendA) (r : List GoString)
+    (hL : L.length < 2 ^ 62) (hA : ∀ x ∈ P, x.2 < 2 ^ 62) (hr : r.length < 2 ^ 62) :
+    {{ (lsl ↦*□ L ∗ psl ↦*□ P.map pendG ∗ rsl ↦*□ r : IProp GF) }}
+      (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.match'))
+        (Val #(State.mk lsl psl))) (Val #rsl))
+    {{ (ok : Bool) (s' : State), RET (PairV #ok #s'); ⌜ok = (goMatch L P r).isSome⌝ ∗
+        if ok then ∃ (psl' : GoSlice) (P' : List PendA),
+          ⌜s' = State.mk rsl psl' ∧ goMatch L P r = some (r, P')⌝ ∗ psl' ↦* P'.map pendG
+        else True }} := by
+  wp_start as ⟨#Hl, #Hp, #Hr⟩
+  ihave %HlL := ownSlice_len _ _ _ $$ Hl
+  ihave %Hrl := ownSlice_len _ _ _ $$ Hr
+  wp_auto
+  imod (typedPointsto_dfractional _ _).dfractional_persist (DFrac.own 1) $$ s with #s
+  icases typedPointsto_split _ _ _ $$ s with s2
+  try simp only [TypedPointsto.typedPointstoDef]
+  icases s2 with ⟨#Log, #Pend, -⟩
+  ihave HI : (∃ (j k : w64) (ps1 : GoSlice) (P1 : List PendA), "j" ∷ j_ptr ↦ j ∗ "k" ∷ k_ptr ↦ k ∗
+      "p" ∷ p_ptr ↦ ps1 ∗ "#Hp1" ∷ ps1 ↦*□ P1.map pendG ∗
+      "%Hm" ∷ ⌜matchLoop L 0 P (r.take (sint.nat j)) = some (sint.nat k, P1) ∧ 0 ≤ sint.Z j ∧
+        sint.Z j ≤ sint.Z rsl.len ∧ 0 ≤ sint.Z k ∧ sint.nat k ≤ L.length ∧
+        ∀ x ∈ P1, x ∈ P⌝ : IProp GF) $$ [j k p]
+  · iexists W64 0, W64 0, psl, P
+    iframe
+    isplitr
+    · iexact Hp
+    ipureintro
+    have e0 : sint.nat (W64 0) = 0 := rfl
+    rw [e0]
+    refine ⟨by simp [matchLoop], by decide, Hrl.2, by decide, by simp, fun x hx => hx⟩
+  wp_for HI
+  wp_if_destruct
+  · have hj : sint.Z j < sint.Z rsl.len := by
+      first | exact Hif | exact of_decide_eq_true (go.intoVal_inj Hif)
+    list_elem r (sint.nat j) as x
+    have hjn : (sint.Z j).toNat = sint.nat j := rfl
+    have hj1 : sint.Z (j + W64 1) = sint.Z j + 1 := by word
+    have hk0 := Hm.2.2.2.1
+    have hkn : ((sint.nat k : Nat) : Int) = sint.Z k := Int.toNat_of_nonneg hk0
+    have hA1 : ∀ y ∈ P1, y.2 < 2 ^ 62 := fun y hy => hA y (Hm.2.2.2.2.2 y hy)
+    by_cases hkL : sint.Z k < sint.Z lsl.len
+    · rw [decide_eq_true hkL]
+      wp_auto
+      rw [ite_eq_left ⟨Hm.2.1, hj⟩]
+      wp_apply wp_load_slice_index rsl (sint.Z j) r DFrac.discard x Hm.2.1 $$ [$Hr] with -
+      · ipureintro; rw [hjn]; exact Hx_lookup
+      list_elem L (sint.nat k) as y
+      rw [ite_eq_left ⟨hk0, hkL⟩]
+      wp_apply wp_load_slice_index lsl (sint.Z k) L DFrac.discard y hk0 $$ [$Hl] with -
+      · ipureintro; exact Hy_lookup
+      by_cases hxy : x = y
+      · rw [decide_eq_true hxy]
+        wp_auto
+        wp_for_post
+        iframe
+        iexists j + W64 1, k + W64 1, ps1, P1
+        iframe
+        isplitr
+        · iexact Hp1
+        ipureintro
+        have hL1 : sint.nat k + 1 ≤ L.length := by
+          have := (List.getElem?_eq_some_iff.1 Hy_lookup).1; omega
+        rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word,
+          show sint.nat (k + W64 1) = sint.nat k + 1 by word]
+        refine ⟨matchLoop_step_log L r P P1 _ _ x Hx_lookup Hm.1 (by rw [Hy_lookup, hxy]),
+          by rw [hj1]; omega, by rw [hj1]; omega, by word, hL1, Hm.2.2.2.2.2⟩
+      · have hne : L[sint.nat k]? ≠ some x := by
+          rw [Hy_lookup]; intro h; exact hxy (Option.some.inj h).symm
+        rw [decide_eq_false hxy]
+        wp_auto
+        rw [ite_eq_left ⟨Hm.2.1, hj⟩]
+        wp_apply wp_load_slice_index rsl (sint.Z j) r DFrac.discard x Hm.2.1 $$ [$Hr] with -
+        · ipureintro; rw [hjn]; exact Hx_lookup
+        wp_apply wp_findPend ps1 P1 x k hk0 hA1 $$ [$Hp1] as %i %ok %Hf
+        cases ok
+        · have hfn : P1.findIdx? (pendOk x (sint.nat k)) = none :=
+            findIdx_none P1 _ (by simpa using Hf.1)
+          wp_auto
+          rw [forPostcondition_unseal]; unfold forPostconditionDef
+          iright; iright; iright; ileft
+          iexists #()
+          isplitr
+          · ipureintro; rfl
+          dsimp only
+          wp_auto
+          iapply HΦ
+          rw [goMatch_fail L r P P1 _ _ x Hx_lookup Hm.1 hne hfn]
+          isplitr
+          · ipureintro; rfl
+          · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+        · obtain ⟨hi0, y', hy', hok⟩ := Hf.2 rfl
+          have hfs : P1.findIdx? (pendOk x (sint.nat k)) = some (sint.nat i) :=
+            findIdx_of_first P1 _ _ y' (by simpa using Hf.1) hy' hok
+          wp_auto
+          wp_apply +noauto wp_erasePend ps1 (P1.map pendG) i hi0 $$ [$Hp1] as %q Hq
+          iapply fupd_wp
+          imod ownSlice_persist _ _ _ $$ Hq with #Hq
+          imodintro
+          wp_auto
+          wp_for_post
+          iframe
+          iexists j + W64 1, k, q, P1.eraseIdx (sint.nat i)
+          rw [← map_eraseIdx']
+          iframe
+          isplitr
+          · iexact Hq
+          ipureintro
+          rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word]
+          exact ⟨matchLoop_step_pend L r P P1 _ _ _ x Hx_lookup Hm.1 hne hfs, by rw [hj1]; omega, by rw [hj1]; omega, hk0,
+            Hm.2.2.2.2.1, fun z hz => Hm.2.2.2.2.2 z (List.mem_of_mem_eraseIdx hz)⟩
+    · have hne : L[sint.nat k]? ≠ some x := by
+        have : ((sint.nat lsl.len : Nat) : Int) = sint.Z lsl.len := Int.toNat_of_nonneg HlL.2
+        rw [List.getElem?_eq_none (show L.length ≤ sint.nat k by rw [HlL.1]; omega)]; simp
+      rw [decide_eq_false hkL]
+      wp_auto
+      rw [ite_eq_left ⟨Hm.2.1, hj⟩]
+      wp_apply wp_load_slice_index rsl (sint.Z j) r DFrac.discard x Hm.2.1 $$ [$Hr] with -
+      · ipureintro; rw [hjn]; exact Hx_lookup
+      wp_apply wp_findPend ps1 P1 x k hk0 hA1 $$ [$Hp1] as %i %ok %Hf
+      cases ok
+      · have hfn : P1.findIdx? (pendOk x (sint.nat k)) = none :=
+          findIdx_none P1 _ (by simpa using Hf.1)
+        wp_auto
+        rw [forPostcondition_unseal]; unfold forPostconditionDef
+        iright; iright; iright; ileft
+        iexists #()
+        isplitr
+        · ipureintro; rfl
+        dsimp only
+        wp_auto
+        iapply HΦ
+        rw [goMatch_fail L r P P1 _ _ x Hx_lookup Hm.1 hne hfn]
+        isplitr
+        · ipureintro; rfl
+        · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+      · obtain ⟨hi0, y', hy', hok⟩ := Hf.2 rfl
+        have hfs : P1.findIdx? (pendOk x (sint.nat k)) = some (sint.nat i) :=
+          findIdx_of_first P1 _ _ y' (by simpa using Hf.1) hy' hok
+        wp_auto
+        wp_apply +noauto wp_erasePend ps1 (P1.map pendG) i hi0 $$ [$Hp1] as %q Hq
+        iapply fupd_wp
+        imod ownSlice_persist _ _ _ $$ Hq with #Hq
+        imodintro
+        wp_auto
+        wp_for_post
+        iframe
+        iexists j + W64 1, k, q, P1.eraseIdx (sint.nat i)
+        rw [← map_eraseIdx']
+        iframe
+        isplitr
+        · iexact Hq
+        ipureintro
+        rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word]
+        exact ⟨matchLoop_step_pend L r P P1 _ _ _ x Hx_lookup Hm.1 hne hfs, by rw [hj1]; omega, by rw [hj1]; omega, hk0,
+          Hm.2.2.2.2.1, fun z hz => Hm.2.2.2.2.2 z (List.mem_of_mem_eraseIdx hz)⟩
+  · have hjr : sint.nat j = r.length := by
+      have h1 : ((sint.nat rsl.len : Nat) : Int) = sint.Z rsl.len := Int.toNat_of_nonneg Hrl.2
+      have h2 : ((sint.nat j : Nat) : Int) = sint.Z j := Int.toNat_of_nonneg Hm.2.1
+      have h3 := Hm.2.2.1
+      rw [Hrl.1]; omega
+    have hm : matchLoop L 0 P r = some (sint.nat k, P1) := by
+      have := Hm.1; rwa [hjr, List.take_length] at this
+    have hLn : ((sint.nat lsl.len : Nat) : Int) = sint.Z lsl.len := Int.toNat_of_nonneg HlL.2
+    have hk0 := Hm.2.2.2.1
+    have hkn : ((sint.nat k : Nat) : Int) = sint.Z k := Int.toNat_of_nonneg hk0
+    by_cases hkl : k = lsl.len
+    · rw [decide_eq_true hkl]
+      wp_auto
+      ihave %Hp1l0 := ownSlice_len _ _ _ $$ Hp1
+      have Hp1l : P1.length = sint.nat ps1.len ∧ 0 ≤ sint.Z ps1.len := by
+        rw [List.length_map] at Hp1l0; exact Hp1l0
+      have hrw : (W64 (r.length : Int) : w64) = rsl.len := by rw [Hrl.1]; word
+      wp_apply wp_slice_make2 (V := pend) $$ [] as %qs ⟨Hq, -⟩
+      · ipureintro; exact Hp1l.2
+      ihave %Hql := ownSlice_len _ _ _ $$ Hq
+      ihave HJ : (∃ (i : w64), "i" ∷ i_ptr ↦ i ∗
+          "Hq" ∷ qs ↦* (((P1.map (fun p => (p.1, r.length))).map pendG).take (sint.nat i) ++
+            (List.replicate (sint.nat ps1.len) (zero_val pend)).drop (sint.nat i)) ∗
+          "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z ps1.len⌝ : IProp GF) $$ [i Hq]
+      · iexists W64 0
+        rw [show sint.nat (W64 0) = 0 from rfl, List.take_zero, List.drop_zero, List.nil_append]
+        iframe
+        ipureintro; exact ⟨by decide, Hp1l.2⟩
+      wp_for HJ
+      wp_if_destruct
+      · have hi : sint.Z i < sint.Z ps1.len := by
+          first | exact Hif | exact of_decide_eq_true (go.intoVal_inj Hif)
+        list_elem P1 (sint.nat i) as e
+        have hlk : (P1.map pendG)[(sint.Z i).toNat]? = some (pendG e) := by
+          rw [List.getElem?_map, show (sint.Z i).toNat = sint.nat i from rfl, He_lookup]; rfl
+        rw [ite_eq_left ⟨Hi.1, hi⟩]
+        icases ownSlice_elem_acc (sint.Z i) (pendG e) ps1 DFrac.discard _ Hi.1 hlk $$ Hp1 with ⟨He, -⟩
+        icases typedPointsto_split _ _ _ $$ He with He2
+        try simp only [TypedPointsto.typedPointstoDef]
+        icases He2 with ⟨#HV, #HAt, -⟩
+        wp_auto
+        have hqi : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z qs.len := by
+          have := Hql.1; simp only [List.length_replicate] at this
+          exact ⟨Hi.1, by word⟩
+        rw [ite_eq_left hqi]
+        wp_apply wp_store_slice_index qs (sint.Z i) _ (pend.mk (pendV e.1) rsl.len) $$ [Hq] as Hq
+        · iframe Hq; ipureintro
+          simp only [List.length_append, List.length_take, List.length_drop, List.length_map,
+            List.length_replicate]
+          constructor <;> word
+        wp_for_post
+        iframe
+        iexists i + W64 1
+        have hT : ((P1.map (fun p => (p.1, r.length))).map pendG)[sint.nat i]? =
+            some (pend.mk (pendV e.1) rsl.len) := by
+          rw [List.map_map, List.getElem?_map, He_lookup]
+          simp [pendG, hrw]
+        rw [show (sint.Z i).toNat = sint.nat i from rfl, take_drop_set hT (by simp; word),
+          show sint.nat (i + W64 1) = sint.nat i + 1 by word]
+        iframe
+        ipureintro; constructor <;> word
+      · have hin : sint.nat i = sint.nat ps1.len := by
+          have : ¬ sint.Z i < sint.Z ps1.len := by
+            first | exact Hif | exact fun h => Hif (by rw [decide_eq_true h])
+          word
+        rw [hin, ← Hp1l.1] at *
+        rw [List.take_of_length_le (by simp), List.drop_of_length_le (by simp), List.append_nil]
+        iapply HΦ
+        have hkL : sint.nat k = L.length := by rw [HlL.1, hkl]
+        have hg : goMatch L P r = some (r, P1.map (fun p => (p.1, r.length))) := by
+          simp [goMatch, hm, hkL]
+        rw [hg]
+        isplitr
+        · ipureintro; rfl
+        simp only [Option.isSome_some, ↓reduceIte]
+        iexists qs, P1.map (fun p => (p.1, r.length))
+        iframe
+        ipureintro; exact ⟨rfl, rfl⟩
+    · rw [decide_eq_false hkl]
+      wp_auto
+      iapply HΦ
+      have hne : sint.nat k ≠ L.length := by
+        intro h; apply hkl; rw [HlL.1] at h; apply BitVec.eq_of_toInt_eq
+        show sint.Z k = sint.Z lsl.len; omega
+      have hg : goMatch L P r = none := by simp [goMatch, hm, hne]
+      rw [hg]
+      isplitr
+      · ipureintro; rfl
+      · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
 
 end proof
 
