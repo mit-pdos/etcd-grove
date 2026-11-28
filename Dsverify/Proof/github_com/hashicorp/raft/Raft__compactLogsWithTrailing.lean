@@ -40,8 +40,8 @@ theorem github_com.hashicorp.raft.Raft.compactLogsWithTrailing.wp_proof
   wp_auto
   -- (hraft_robust lo) the first index: with `rc.fx`, the exact one (`loLb` of it, or `≤ 1`)
   wp_bind (App (Val #(methods _ _ _)) _)
-  iapply (wp_wand _ _ _ (fun v => iprop(rtok tid ∗ ∃ mn : w64, ⌜v = PairV #mn #interface.nil⌝ ∗
-      (⌜rc.fx = false⌝ ∨ ⌜uint.nat mn ≤ 1⌝ ∨ loLb rc (uint.nat mn)))))
+  iapply (wp_wand (Φ := fun v => iprop(rtok tid ∗ ∃ mn : w64, ⌜v = PairV #mn #interface.nil⌝ ∗
+      (⌜rc.fx = false⌝ ∨ ⌜uint.nat mn ≤ 1⌝ ∨ loLb rc (uint.nat mn))))) $$ [Htok] [-]
   · icases Hfx with (%hfx | ⟨%hfx, #HFI⟩)
     · iapply HFirst $$ Htok
       iintro %r Htok
@@ -54,10 +54,12 @@ theorem github_com.hashicorp.raft.Raft.compactLogsWithTrailing.wp_proof
           (⌜rc.fx = false⌝ ∨ ⌜uint.nat mn ≤ 1⌝ ∨ loLb rc (uint.nat mn)))))
       iframe HlogC
       iintro %r Hr0 Htok
-      iframe; iexists r; isplitr; · ipureintro; rfl
+      isplitl [Htok]; · iexact Htok
+      iexists r; isplitr; · ipureintro; rfl
       iright; iexact Hr0
   iintro %v ⟨Htok, %mn, %hv, #Hmn⟩
   subst hv
+  wp_auto
   wp_if_destruct
   · iapply HΦ; iframe; ipureintro; rfl
   wp_apply wp_min

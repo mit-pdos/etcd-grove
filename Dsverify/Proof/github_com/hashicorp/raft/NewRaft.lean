@@ -636,7 +636,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
       rotate_left
       · exfalso; apply Hif; have := He.2; word
       icases Hfirst with (%hn | #HFI)
-      · cases hn
+      · cases hn.1
       iunfold isLogStoreFirst at HFI
       simp only [Hif, decide_true]
       wp_auto
@@ -1154,7 +1154,13 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     · unfold raftImm; rw [hLID] at *; iframe #
       try (iexists _; iexact RestoreCommittedLogs)
     isplitr
-    · unfold raftIfaces
+    · ihave #Hfx : (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst logsI rc.ownL) $$ []
+      · icases Hfirst with (%hn | #HFI)
+        · ileft; ipureintro; exact hn.2
+        · rcases hfx : rc.fx
+          · ileft; ipureintro; rfl
+          · iright; iframe #; ipureintro; rfl
+      unfold raftIfaces
       rw [show logWin γ rc' i = logWin γ rc i from rfl, show stWin γ rc' i = stWin γ rc i from rfl,
         show snapWin γ rc' i = snapWin γ rc i from rfl, show rc'.ownL = rc.ownL from rfl,
         show rc'.ownS = rc.ownS from rfl, show rc'.ownSS = rc.ownSS from rfl, show rc'.snapP = rc.snapP from rfl,
@@ -1172,6 +1178,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
         | (rw [show (stWin γ rc i) = (fun op => stWin γ rc i op) from rfl]; unfold stWin; iexact HstableC)
         | iexact HtransC
         | (unfold isTransport; iexact HtransC)
+        | iexact Hfx
         | (ipureintro; first | exact Hnmono | exact Hpv | exact Hnb | exact ⟨Hpv, Hnb⟩)
         | isplitr)
     isplitr
