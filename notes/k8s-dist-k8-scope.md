@@ -1249,3 +1249,66 @@ meanwhile the watch refactor (one session, heavy cone) and the four `kubernetes.
 
 **Build of record**: unchanged from K8-22 (`f35ce6ab85`, fk-lean1, exit 0); this session changed only this note.
 `etc/tier-check.py --check`: ok. No top-level statement, axiom, trusted text or `sorry` changed.
+
+## Handoff K8-24 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. **The four `kubernetes.Client` calls are proved over a client of one KV** (no
+axiom, no `sorry`, no statement changed), all new files beside the in-process ones in
+`{Spec,Proof}/go_etcd_io/etcd/client/v3/kubernetes/`:
+- `KvDefs.lean` (defs): `kvClientIs cl γ` (the client's `KV` field's `*kv` with `client.isKv api γ false`; the
+  dist `K`'s handle gives it by `isKv_of_kvClientAt`), and **GAP-1's named hypothesis `kvGetFuture.law`**:
+  `kv.Get.spec` with (1) in the error arm, for a checked (`v3rpc.rangeCheck = none`) linearizable range,
+  `k8s.rangeErrSound rev (fun _ σ => Q σ) err`, and (2) the reply owned (`rangeRespMsgO`, as `kv.Do.spec`
+  gives it; `kv.Get.spec` makes it persistent, which `Laws.list` and `Laws.kvGet` cannot use: `listRespIs`
+  owns the `Kvs` slice). **Correction to K8-23's plan**: `Laws.kvGet` does not follow from `kv.Get.spec` as
+  is; it needs an owned variant (`kv.Get.wp_proof` without its `rangeCallOut_persist` step, from
+  `kv.Do.spec`; no axiom). GAP-1's packet should provide `kvGetFuture.law` (owned + future-sound) for the
+  dist `K`. Also `kvLogOk_vals`, `readRev_le_of`, and `rangeCheck_page`/`sepL2_of_kvsIs` (moved from
+  `Client__List.lean` for the import tiers: names and statements unchanged).
+- `KvCommit.lean` (defs): `txnCommitKv.law` (linkvtxn's `txn_Commit_st.law` over `isKv` at one `γ`), proved
+  from `txn.Commit.spec` (`txnCommitKv_of`).
+- `Client__{Get,List,OptimisticPut,OptimisticDelete}Kv.lean`: `Client.*.specKv` (the in-process spec with
+  `kvClientIs kc.Client' γ` for `isNewClient`/`clientWriteOnce`/`kvRegsAt`, the update at `γ` only, the
+  range error's soundness under `key ≠ []` alone) and `Client.*.wp_proofKv`; Get/List take
+  `kvGetFuture.law`, Put/Delete `txn.Commit.spec`.
+- `KvLinked.lean` (linking): `Client.wp_{Get,List}Kv (h_get : kvGetFuture.law)`, `Client.wp_Optimistic{Put,
+  Delete}Kv` closed. Not under `etc/gen-link.py` (variants with a law hypothesis); the dist `K` imports it.
+The dist `K`'s `Laws.get`/`list` are then `Client.wp_GetKv h`/`wp_ListKv h` at `K.kvs = [Γ.kv]` (`[∧list]`
+of one) with `h : kvGetFuture.law` a hypothesis of the construction; not written yet.
+
+**The watch refactor: design** (not started in Lean; answers to K8-23's two questions).
+- *The in-process watch's auth condition.* `watcher.Watch.spec` has (a) an extra precondition
+  `□ (⌜V.nm = 1 ∧ 0 < n⌝ → authPubLbM … n)`, with `n` the caller's: the in-process instance takes `n = 0`,
+  which discharges it; and (b) the element row `Au := □ (⌜V.nm = 1⌝ → watchCheckOk … om n …)` where
+  `Watch_dist` has `True`. `watchStateElemP` uses `Au` only as `□ (⌜r.events ≠ []⌝ → Au)`. **Decision: the
+  contract keeps the row existential** — no `isSpsc` weakening (that would need a Perennial lemma, and
+  `isSpsc` is an invariant over `P`), no parameter: the post is `∃ R, isSpsc γw.spsc ch
+  (watchStateElemP γ' γw norm Q R) (fun _ => True) ∗ …`. The library's proofs must then treat the row
+  opaquely; check first with `--goal` at `watchChan__startWatching.lean:680` and `compactor__runWatchLoop.lean:147`
+  that no proof reads it (K8-23: the store does not, auth off).
+- *The partially fixed KV names.* `clientWatchOk` fixes only `V.kst = γk.st`, and the in-process post is at
+  `V.kv`; `watchStateElemP` reads its `γk` in `cmpOkOf γk` (`kvCmpPermit γk`), not only `.st`. **Decision:
+  the contract's post is at `∃ γ', ⌜γ'.st = γk.st⌝`**, exactly what the library knows today (so no in-process
+  proof loses a fact); dist instance `γ' := Γ.kv = γk`. (Tightening to `γ' = γk` would need `V.kv = γk` from
+  the in-process producers, `compactor/Main.lean:343`, `WatchEnvN.lean:209`: a later cleanup.)
+- *The contract*: `kvWatcherK w γk := □ ∀ ctx cd om key opts_sl opts rev Q, {{ watchCtx ∗ outMD ∗ optsAt ∗
+  ⌜isRangeWatchP ∧ ¬panics ∧ 1 ≤ rev ∧ watchSizeOk⌝ ∗ □ AU(γk) }} w.Watch … {{ ch γw, ∃ γ' R, ⌜γ'.st =
+  γk.st⌝ ∗ isSpsc … (watchStateElemP γ' γw norm Q R) … ∗ spscConsumer … [] ∗ monoListIdxOwn γw.cur 0 (rev-1) }}`
+  in a new k8s defs module (beside `CompactorDefs.lean`), the packages' `isPkgInit`s captured by the
+  instances; `clientWatchOk cl γk := ∃ w, Watcher ↦□ watcherIfaceOf w ∗ kvWatcherK w γk ∗ ctxErrClientAllW`.
+  In-process instance: from `watcher.Watch.spec` at `isClientWatcher V w` (`n = 0`), a lemma taking the spec
+  as hypothesis, which `compactor/Main.lean` and `WatchEnvN.lean` apply (their linking modules pass
+  `wp_Watch`). Dist instance: `kvWatcherW_of_dist` + `ctxErrClientAllW_of` (`R := True`, `γ' := Γ.kv`).
+  Sites: `WatchCons.lean:497`, `watchEventsLemmas.lean:42` (only `ctxErrClientAllW`),
+  `watchChan__startWatching.lean:680`, `compactor__runWatchLoop.lean:147` (apply the contract; their
+  `watcher.Watch.spec` callee goes: `etc/link-lean-first-*.txt`, `Link` regenerated), the two producers.
+  ONE cone build (~702 modules); `etc/theorem-tcb.py` of the in-process TopLevel theorems before/after,
+  `diff -r` empty (method in `/shared/tmp/k8-12/`, `/shared/tmp/k8-13/`).
+
+**Next:** the watch refactor as designed; `kv.Get`'s owned variant (`kv.Get.specO` from `kv.Do.spec`) for
+`Laws.kvGet`; the dist `K` (`EtcdClientDist.lean`, linking) over `kvGetFuture.law`, waiting on GAP-1's packet
+for the law's discharge.
+
+**Build of record**: see the commit after this note (fk-lean1, the cone of the new files and of
+`Client__List.lean`'s 16 importers). `etc/tier-check.py --check`: ok. No top-level statement, axiom, trusted
+text or `sorry` changed.
