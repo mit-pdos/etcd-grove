@@ -9701,6 +9701,21 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (`Sim/BootLen.lean`): `simPreD_bootLen`, `simPreD_undoBootLen` (and `antSimD_bootLen`, `antSimD_undoBootLen`).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (task of Sim round 29; the length form
   chosen by the Sim helper as the lead allowed if the prefix is hard).
+
+## 2026-11-28: B2 Sim round 30, `antSim_initD.stmt` (new; antithesis parity B2, #33)
+
+- **Spec.** `antSim_initD.stmt` (`Sim/StmtsB2.lean`): B1's `antSim_init` over `AntSimD` and `GlobalOkV`, what the B2
+  `RunCluster` allocates its invariant from: `∀ R dec V, (∀ n, FreshView R (V n) ∧ (V n).jobs = [] ∧ (V n).ajobs = []) →
+  ∃ S, Prefix R.cfg [] S ∧ AntSimD R dec S V [] [] ∧ ∀ G, BootFacts R G → GlobalOkV R S V [] G`.
+- **Change from B1's shape.** The premise gains `jobs = [] ∧ ajobs = []`: `FreshView` does not name async's queues, and
+  `JobsOk`/`ApplyChainOk` are false for a fresh view with a queued job or apply (nothing sent, nothing handed out). The
+  harness's `viewInit` has both empty (defaults). Bootstrapped, a fresh view's disk is its own state (term 1, the boot
+  log), so `NodeFactsD`'s boot-length bound holds with equality; no disk fact of the Go side is read (`nodeOwnB2HD`'s
+  `down` arm no longer needs `DiskRel`).
+- **Evidence.** Proved (`Sim/InitD.lean`, at B1's `initS`: `antSim_initS`, the B1 proof restated at that state, with
+  `antSim_init` from it, its statement unchanged), std axioms.
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (task of Sim round 30, pre-approved
+  within B1's shape).
 ## 2026-11-28: B2 harness round 29, `nodeOwnB2HD`'s `down` arm += `nodeFieldsB2` (antithesis parity B2, #33)
 
 - **Spec.** `nodeOwnB2HD` (`HarnessDur.lean`), its `.down` arm.

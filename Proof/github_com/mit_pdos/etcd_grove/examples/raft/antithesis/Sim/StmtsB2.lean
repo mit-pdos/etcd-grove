@@ -575,6 +575,18 @@ def SimStepG (R : RunCfg) (dec : CCDec) (evs : List AntCheck.Event) (G : RaftFac
     (ev : AntCheck.Event) (V' : Fin R.N → NodeView) (net' : List Msg) (xnet' : List XMsg) : Prop :=
   ∃ S', Prefix R.cfg (evs ++ [ev]) S' ∧ AntSimD R dec S' V' net' xnet' ∧ GlobalOk R S' net' G
 
+/-- **The initial state, B2** (`Init0`, B 755-764; B1's `antSim_init` over `AntSimD` and `GlobalOkV`,
+#33 parity B2, Sim round 30): before any report, at the run's fresh nodes with no storage job or apply
+queued (async's queues, which `FreshView` does not name), the checker is at a state related to them,
+with nothing sent; its facts are certified by any `G` with the run's boot facts. Bootstrapped, a fresh
+view's disk is the boot state (term 1, the boot log), which `node.start`'s boot write gives the Go
+disk; `NodeFactsD`'s boot-length bound reads it. -/
+abbrev antSim_initD.stmt : Prop :=
+  ∀ (R : RunCfg) (dec : CCDec) (V : Fin R.N → NodeView),
+    (∀ n, FreshView R (V n) ∧ (V n).jobs = [] ∧ (V n).ajobs = []) →
+    ∃ S, Prefix R.cfg [] S ∧ AntSimD R dec S V [] [] ∧
+      ∀ G : RaftFacts, BootFacts R G → GlobalOkV R S V [] G
+
 /-! ## Restarts -/
 
 /-- **A kill** (reportless, `inKill`/`fuse`): the node stops; nothing else moves (the binding keeps its
