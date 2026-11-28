@@ -71,3 +71,22 @@ func TestPR22223BootstrapAsyncDefault(t *testing.T) {
 	}
 	t.Logf("bootstrap's raft configuration: AsyncStorageWrites = %v", b.raft.config.AsyncStorageWrites)
 }
+
+// bootstrap with no feature gate (the axiom's precondition allows ServerFeatureGate = nil: before
+// the PR bootstrap read the gate only under `if cfg.ServerFeatureGate != nil`, storage/backend.go):
+// with the PR, raftConfig calls Enabled on the nil gate, and bootstrap panics.
+func TestPR22223BootstrapNilGatePanics(t *testing.T) {
+	cfg := pr22223Cfg(t)
+	cfg.ServerFeatureGate = nil
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Fatalf("bootstrap with a nil feature gate did not panic")
+		}
+		t.Logf("bootstrap with a nil feature gate panics: %v", r)
+	}()
+	b, err := bootstrap(cfg)
+	if err == nil {
+		b.Close()
+	}
+}
