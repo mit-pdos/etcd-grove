@@ -9877,3 +9877,14 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (entry "`HistoryRevs` / `CheckShared`: `RevsLBelow`"), so `NoForeign.wp_proof` no longer meets it.
 - **Evidence.** The build of `Seeded__NoForeign.lean` (K8-47).
 - **Change.** The same premise added (no caller yet; `RunStore` will pass `DistOpOk`'s `RecBelow`, as for `HistoryRevs`).
+
+## 2026-11-28: `k8s_dist.CheckShared.spec`: the mode's range (k8s-dist K8-47)
+
+- **Spec.** `k8s_dist.CheckShared.spec` (post).
+- **Defect.** `RunStore` (store.go:57-58) indexes `[]string{"lazy", "eager", "full"}[mode]` with `CheckShared`'s `mode`
+  before testing the result; the post bounds `mode` only when the result is `Illegal` (`mode = 2`), so the index's
+  bounds check is unprovable at the call. Not a Go bug: `CheckShared`'s loop (store.go:206-210) returns at
+  `mode == Full` at the latest, so `mode ∈ {0, 1, 2}`.
+- **Evidence.** `RunStore.wp_proof` (K8-47, reading the call site; not yet in Lean).
+- **Proposed change.** Post adds `0 ≤ sint.Z mode ∧ sint.Z mode ≤ 2` (the loop's invariant `mode ≤ Full`); for the
+  coordinator's decision before Lean.

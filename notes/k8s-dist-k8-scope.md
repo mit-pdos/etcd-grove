@@ -2230,3 +2230,31 @@ text or Go changed (rule #8).
   them; finish, then `RunStore`'s call (`RecBelow` from `InRevsBelow`, the cached bound, `OutRevsBelow`).
 - **Then**: the vocab diff (`k8s_robust_single_process`, `k8s_authz_robust` vs `/shared/tmp/k8-27/tcb-after/`; must
   be empty), `CheckShared` + `storeLin_shared`, then `FailureFree`, `NoForeign`, `RealCheck` + `storeLin_real`.
+
+## Handoff K8-47 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28` @ the commit of this handoff; build of record `5d1b5287c1` (fk-lean1, targets
+`k8s.all.TopLevelRobustness`, `k8s.dist.RunStore`, `k8s.etcd3.Results`, `k8s.etcd3.SeedSharedLinked`: built; the only
+`sorry` is `RunStore.wp_proof`'s, K8-45's, reached by no Link/Results). `etc/tier-check.py --check` passes. No axiom,
+top-level statement, trusted text or Go changed (rule #8).
+
+- **Coordinator decisions (etcd-grove-03), recorded** (ledger "`HistoryRevs` / `CheckShared`: `RevsLBelow`", K8-47
+  decision): `OutRevsBelow` bounds a list's items as `decItemRVsL` decodes them (discharger `Serve` + K10's store bound,
+  as for the error message): confirmed. `HistoryRevs.spec`'s premise `RecBelow`: accepted (`RunStore` supplies it).
+- **Done** (`89ec2b621e`, `5d1b5287c1`): `HistoryRevs.wp_proof` with no `sorry`: premise `∀ p ∈ xs, RecBelow (2^62)`,
+  post `∧ RevsLBelow R` (the 11 record sites from `RecBelow`; `byKey`/`fastByKey` via `slOwn`'s `⌜∀ v ∈ L, v < 2^62⌝`,
+  the inner loop's `HLbS`/`HLfS` and `slices.Sort`'s `Perm`, `slOwn_choose` giving the bound). `OutRevsBelow` gains
+  `rvOfMsgL` and the decoded items. `Gen.spec`'s post gains the cached object's bound (ledger "`k8s_etcd3.Gen.spec`").
+  `Seeded.NoForeign.spec` takes `RecBelow` too (ledger "`Seeded.NoForeign.spec`"). `RunStore`: `recBelow_of`
+  (`RunStoreDefs`), carried by `inOkD`, `distS`'s `ioOk` and `DistOpOk` (last conjunct), passed to `HistoryRevs`.
+- **Vocab diff: empty.** `etc/theorem-tcb.py` of `k8s_robust_single_process` and `k8s_authz_robust` at `5d1b5287c1`
+  (`/shared/tmp/k8-47/tcb-after/`, 220 files) against `/shared/tmp/k8-27/tcb-after/`: `diff -r` empty.
+- **Next: `CheckShared` in `RunStore`, blocked on a spec decision** (ledger "`k8s_dist.CheckShared.spec`: the mode's
+  range", **for the coordinator**): store.go:58 indexes `[]string{…}[mode]` before the `Illegal` test, and
+  `CheckShared.spec` bounds `mode` only under `Illegal`; proposed post `0 ≤ sint.Z mode ≤ 2`. Then, at the
+  `sorry` (RunStore.lean ~638): add `wp_CheckShared` as a callee (import its spec); premises `Hwf`, `rv ≤ 2^62`
+  (`Hg0rv`, `Hrb`), the seeded items' length, `HR.2.2`, `Hl.2.2.2` (`HistOk`), `fun o ho => (Hops o ho)` with `.1` of
+  `DistOpOk`; resources `Hpkg`, `context.isClosedchanInit` (`context.isClosedchanInit_of_init` + `iPkgInit`, as in
+  `cluster3/StartCluster.lean`), `Hst0`, `Hh0` made persistent, `Hhs`, `Hrevs`, `Hlops`. The `Illegal` panic:
+  `obtain ⟨π, hπ⟩ := Hl.2.2.1` and `storeLin_shared_linearizable` (`hA := HR.2.1`, `hseed` from `seedSharedL_in`).
+  Then `FailureFree`, `NoForeign` (pass `(Hxs p hp).2.2.2.2`), `RealCheck` + `storeLin_real`.
