@@ -332,7 +332,7 @@ theorem Work.wp_proof
     simp [TxnModel.empty, t1M]
   (try wp_auto)
   have hk1 : keyOfK go!"a" who go!"t" ≠ [] := keyOfK_ne_nil _ _ _ (by decide)
-  obtain ⟨hp1, hin1, -, hro1, hpl1⟩ := t1M_ok (keyOfK go!"a" who go!"t") go!"vt" hk1
+  obtain ⟨hp1, hin1, hro1, hpl1⟩ := t1M_ok (keyOfK go!"a" who go!"t") go!"vt"
   have hop1 : akOpGranted who (.txn (txnWireOf (t1M (keyOfK go!"a" who go!"t") go!"vt"))) →
       opHistOk (.txn (txnWireOf (t1M (keyOfK go!"a" who go!"t") go!"vt"))) := by
     intro h
@@ -429,8 +429,8 @@ theorem Work.wp_proof
     simp [TxnModel.empty, t2M]
   (try wp_auto)
   have hk2 : keyOfK go!"c" who go!"t1" ≠ [] := keyOfK_ne_nil _ _ _ (by decide)
-  obtain ⟨hp2, hin2, -, hro2, hpl2⟩ := t2M_ok (keyOfK go!"a" who go!"t1")
-    (keyOfK go!"c" who go!"t1") go!"vt" (keyOfK_ne_nil _ _ _ (by decide)) hk2
+  obtain ⟨hp2, hin2, hro2, hpl2⟩ := t2M_ok (keyOfK go!"a" who go!"t1")
+    (keyOfK go!"c" who go!"t1") go!"vt"
   have hng2 : ¬ akOpGranted who (.txn (txnWireOf
       (t2M (keyOfK go!"a" who go!"t1") (keyOfK go!"c" who go!"t1") go!"vt"))) := fun h =>
     not_permitted_c who _ (akOpGranted_txn_put who _ go!"vt" (W64 0) _ hk2
@@ -531,11 +531,10 @@ theorem Work.wp_proof
     simp [TxnModel.empty, t3M]
   (try wp_auto)
   have hk2 : keyOfK go!"c" who go!"t2" ≠ [] := keyOfK_ne_nil _ _ _ (by decide)
-  obtain ⟨hp3, hin3, -, hro3, hpl3⟩ := t3M_ok
+  obtain ⟨hp3, hin3, hro3, hpl3⟩ := t3M_ok
     (compareM (cmpKeyM .value (keyOfK go!"a" who go!"0")) .eq (.str go!"none"))
     (keyOfK go!"a" who go!"t2") (keyOfK go!"c" who go!"t2") go!"vt"
-    ⟨keyOfK_ne_nil _ _ _ (by decide), Or.inl rfl⟩ (by simp [compareM, cmpKeyM])
-    (keyOfK_ne_nil _ _ _ (by decide)) hk2
+    (by simp [compareM, cmpKeyM])
   have hng3 : ¬ akOpGranted who (.txn (txnWireOf
       (t3M (compareM (cmpKeyM .value (keyOfK go!"a" who go!"0")) .eq (.str go!"none"))
         (keyOfK go!"a" who go!"t2") (keyOfK go!"c" who go!"t2") go!"vt"))) := fun h =>

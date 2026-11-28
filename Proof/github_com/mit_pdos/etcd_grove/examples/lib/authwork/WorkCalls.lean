@@ -171,57 +171,6 @@ theorem akOpGranted_txn_put (who k v : GoString) (le : w64) (t : TxnModel) (hk :
   · have h1 := put_mem_opsPerms k v [] le _ hm
     simp [reqPerms, irrTxn, apply.dispatchKind, apply.irrEmpty, h1]
 
-/-- The shape of a wire operation's permissions, from its model's: a plain put's key not empty, a
-get's range of the cache's shape. -/
-def opShapeOk : TxnOp → Prop
-  | .put k _ _ => k ≠ []
-  | .get o => auth.reqShape o.key o.base.rangeEnd
-  | _ => False
-
-theorem opsPerms_shape (ops : List txn.TxnOpW)
-    (h : ∀ op ∈ txn.TxnOpW.toOps ops, opShapeOk op) :
-    ∀ x ∈ opsPerms ops, auth.reqShape x.1 x.2.1 := by
-  induction ops with
-  | nil => intro x hx; simp [opsPerms] at hx
-  | cons w ops ih =>
-    intro x hx
-    simp only [opsPerms, List.mem_append] at hx
-    have hw : opShapeOk w.toOp := h _ (by simp [txn.TxnOpW.toOps])
-    rcases hx with hx | hx
-    · cases w with
-      | put o =>
-        simp only [txn.TxnOpW.toOp, txn.putTxnOp] at hw
-        split at hw
-        · exact hw.elim
-        split at hw
-        · exact hw.elim
-        simp only [opPerms, apply.putPerms] at hx
-        split at hx <;> simp at hx <;> rcases hx with rfl | rfl <;>
-          exact ⟨hw, Or.inl rfl⟩
-      | get o =>
-        simp only [opPerms, List.mem_singleton] at hx
-        subst hx; exact hw
-      | delete o => exact hw.elim
-      | txn cs ts es => exact hw.elim
-    · exact ih (fun op hop => h op (by simp [txn.TxnOpW.toOps, hop])) x hx
-
-/-- **A transaction's permissions have the shape the cache decides** when its comparisons' and
-operations' models do. -/
-theorem kvShapeAll_irrTxn (tw : txn.TxnModelW)
-    (hc : ∀ c ∈ tw.toModel.cmps, auth.reqShape c.key c.rangeEnd)
-    (ho : ∀ op ∈ tw.toModel.thenOps ++ tw.toModel.elseOps, opShapeOk op) :
-    kvShapeAll (irrTxn tw) := by
-  intro x hx
-  have hr : reqPerms (irrTxn tw) = tw.cmps.map (fun cm => ((cm.key, cm.rangeEnd, .read) :
-      apply.Perm3)) ++ opsPerms tw.thenOps ++ opsPerms tw.elseOps := by
-    simp [reqPerms, irrTxn, apply.dispatchKind, apply.irrEmpty]
-  rw [hr, List.mem_append, List.mem_append] at hx
-  rcases hx with (hx | hx) | hx
-  · obtain ⟨c, hcm, rfl⟩ := List.mem_map.1 hx
-    exact hc c hcm
-  · exact opsPerms_shape _ (fun op hop => ho op (List.mem_append_left _ hop)) x hx
-  · exact opsPerms_shape _ (fun op hop => ho op (List.mem_append_right _ hop)) x hx
-
 /-! ### `Work`'s transactions T1–T3 -/
 
 /-- `OpPut(k, v)`'s model operation. -/
@@ -239,7 +188,6 @@ theorem txnOpOf_get_ab :
 /-- What `work_commit` asks of a transaction's model. -/
 def akTxnOk (m : TxnModel) : Prop :=
   TxnModel.plain (txnWireOf m) ∧ txnModelIn (txnWireOf m) ∧
-  (∀ tw : txn.TxnModelW, tw.toModel = txnWireOf m → kvShapeAll (irrTxn tw)) ∧
   txn.txnReadonly (txnWireOf m) = false ∧
   (txn.txnPlain (txnWireOf m) ∧ txnNoZeroEnd (txnWireOf m))
 
@@ -255,8 +203,8 @@ def t2M (k1 k2 v : GoString) : TxnModel :=
 def t3M (c : CmpModel) (k1 k2 v : GoString) : TxnModel :=
   { cmps := [c], thenOps := [.put k1 v (W64 0)], elseOps := [.put k2 v (W64 0)] }
 
-theorem t1M_ok (k v : GoString) (hk : k ≠ []) : akTxnOk (t1M k v) := by
-  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+theorem t1M_ok (k v : GoString) : akTxnOk (t1M k v) := by
+  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_⟩
   · intro op hop; simp [t1M, txnWireOf, opWire] at hop; rcases hop with rfl | rfl <;> trivial
   · intro op hop; simp [t1M, txnWireOf] at hop
   · intro o ho
@@ -264,15 +212,6 @@ theorem t1M_ok (k v : GoString) (hk : k ≠ []) : akTxnOk (t1M k v) := by
     subst ho
     simp [rangeWireOf, txn.rangeOpOf, opGetModel, opFold, OpFull.getInit, OpFull.newOp, OpModel.zero, withRangeM,
       txn.cutEarly, OpFull.effSortOrder, sortOrderWire, sortTargetWire]
-  · intro tw htw
-    refine kvShapeAll_irrTxn tw (by rw [htw]; simp [t1M, txnWireOf]) ?_
-    rw [htw]
-    intro op hop
-    simp [t1M, txnWireOf, opWire] at hop
-    rcases hop with rfl | rfl
-    · exact hk
-    · simp only [opShapeOk]
-      exact ⟨by decide, Or.inr (Or.inr (by decide))⟩
   · simp [t1M, txnWireOf, opWire, txn.txnReadonly, txn.opIsGet]
   · simp [t1M, txnWireOf, opWire, txn.txnPlain, txn.opsPlain, txn.opPlain, rangeWireOf,
       txn.rangeOpOf, opGetModel, opFold, OpFull.getInit, OpFull.newOp, OpModel.zero, withRangeM]
@@ -280,37 +219,21 @@ theorem t1M_ok (k v : GoString) (hk : k ≠ []) : akTxnOk (t1M k v) := by
     simp [t1M, txnWireOf, opWire, txnOpsNoZeroEnd, txnOpNoZeroEnd, rangeWireOf, txn.rangeOpOf,
       opGetModel, opFold, OpFull.getInit, OpFull.newOp, OpModel.zero, withRangeM]
 
-theorem t2M_ok (k1 k2 v : GoString) (hk1 : k1 ≠ []) (hk2 : k2 ≠ []) : akTxnOk (t2M k1 k2 v) := by
-  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+theorem t2M_ok (k1 k2 v : GoString) : akTxnOk (t2M k1 k2 v) := by
+  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_⟩
   · intro op hop; simp [t2M, txnWireOf, opWire] at hop; rcases hop with rfl | rfl <;> trivial
   · intro op hop; simp [t2M, txnWireOf] at hop
   · intro o ho; simp [t2M, txnWireOf, opWire] at ho
-  · intro tw htw
-    refine kvShapeAll_irrTxn tw (by rw [htw]; simp [t2M, txnWireOf]) ?_
-    rw [htw]
-    intro op hop
-    simp [t2M, txnWireOf, opWire] at hop
-    rcases hop with rfl | rfl
-    · exact hk1
-    · exact hk2
   · simp [t2M, txnWireOf, opWire, txn.txnReadonly, txn.opIsGet]
   · simp [t2M, txnWireOf, opWire, txn.txnPlain, txn.opsPlain, txn.opPlain]
   · simp [t2M, txnWireOf, opWire, txnNoZeroEnd, txnOpsNoZeroEnd, txnOpNoZeroEnd]
 
-theorem t3M_ok (c : CmpModel) (k1 k2 v : GoString) (hc : auth.reqShape c.key c.rangeEnd)
-    (hc0 : c.rangeEnd ≠ [W8 0]) (hk1 : k1 ≠ []) (hk2 : k2 ≠ []) : akTxnOk (t3M c k1 k2 v) := by
-  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+theorem t3M_ok (c : CmpModel) (k1 k2 v : GoString)
+    (hc0 : c.rangeEnd ≠ [W8 0]) : akTxnOk (t3M c k1 k2 v) := by
+  refine ⟨⟨?_, ?_⟩, ?_, ?_, ?_, ?_⟩
   · intro op hop; simp [t3M, txnWireOf, opWire] at hop; subst hop; trivial
   · intro op hop; simp [t3M, txnWireOf, opWire] at hop; subst hop; trivial
   · intro o ho; simp [t3M, txnWireOf, opWire] at ho
-  · intro tw htw
-    refine kvShapeAll_irrTxn tw (by rw [htw]; simpa [t3M, txnWireOf] using hc) ?_
-    rw [htw]
-    intro op hop
-    simp [t3M, txnWireOf, opWire] at hop
-    rcases hop with rfl | rfl
-    · exact hk1
-    · exact hk2
   · simp [t3M, txnWireOf, opWire, txn.txnReadonly, txn.opIsGet]
   · simp [t3M, txnWireOf, opWire, txn.txnPlain, txn.opsPlain, txn.opPlain]
   · simpa [t3M, txnWireOf, opWire, txnNoZeroEnd, txnOpsNoZeroEnd, txnOpNoZeroEnd] using hc0
@@ -658,62 +581,6 @@ theorem t4M_size (k v : GoString) (hk : k.length ≤ 2 ^ 20) (hv : v.length ≤ 
     simp only [TxnOp.bytesLe]; exact ⟨hk, hv⟩
   · intro o ho; simp [t4M] at ho
   · simp [TxnModel.nodes, t4M, TxnOp.nodes]
-
-/-- **A wire transaction of T4's has every permission of the shape the cache decides**: the one
-put's, on its non-empty key. -/
-theorem t4M_shape (k v : GoString) (hk : k ≠ []) (tw : txn.TxnModelW)
-    (h : tw.toModel = t4M k v) : kvShapeAll (irrTxn tw) := by
-  obtain ⟨cs, ths, els⟩ := tw
-  simp only [txn.TxnModelW.toModel, t4M, TxnModel.mk.injEq] at h
-  obtain ⟨rfl, hth, hel⟩ := h
-  have hel' : els = [] := by
-    cases els with
-    | nil => rfl
-    | cons _ _ => simp [txn.TxnOpW.toOps] at hel
-  subst hel'
-  obtain ⟨w, rfl⟩ : ∃ w, ths = [w] := by
-    match ths, hth with
-    | [w], _ => exact ⟨w, rfl⟩
-    | [], h => simp [txn.TxnOpW.toOps] at h
-    | _ :: _ :: _, h => simp [txn.TxnOpW.toOps] at h
-  simp only [txn.TxnOpW.toOps, List.cons.injEq, and_true] at hth
-  cases w with
-  | get o => simp [txn.TxnOpW.toOp] at hth
-  | delete o => simp [txn.TxnOpW.toOp] at hth
-  | put o =>
-    simp only [txn.TxnOpW.toOp, txn.putTxnOp] at hth
-    split at hth
-    · cases hth
-    split at hth <;> cases hth
-  | txn cs' ts' es' =>
-    simp only [txn.TxnOpW.toOp, TxnOp.txn.injEq] at hth
-    obtain ⟨rfl, hts, hes⟩ := hth
-    have hes' : es' = [] := by
-      cases es' with
-      | nil => rfl
-      | cons _ _ => simp [txn.TxnOpW.toOps] at hes
-    subst hes'
-    obtain ⟨w2, rfl⟩ : ∃ w2, ts' = [w2] := by
-      match ts', hts with
-      | [w2], _ => exact ⟨w2, rfl⟩
-      | [], h => simp [txn.TxnOpW.toOps] at h
-      | _ :: _ :: _, h => simp [txn.TxnOpW.toOps] at h
-    simp only [txn.TxnOpW.toOps, List.cons.injEq, and_true] at hts
-    cases w2 with
-    | get o => simp [txn.TxnOpW.toOp] at hts
-    | delete o => simp [txn.TxnOpW.toOp] at hts
-    | txn _ _ _ => simp [txn.TxnOpW.toOp] at hts
-    | put o =>
-      simp only [txn.TxnOpW.toOp, txn.putTxnOp] at hts
-      split at hts
-      · cases hts
-      split at hts
-      · cases hts
-      obtain ⟨hko, -, -⟩ := TxnOp.put.inj hts
-      intro x hx
-      simp [reqPerms, irrTxn, apply.dispatchKind, apply.irrEmpty, opsPerms, opPerms,
-        apply.putPerms] at hx
-      rcases hx with rfl | ⟨-, rfl⟩ <;> exact ⟨by rw [hko]; exact hk, Or.inl rfl⟩
 
 /-- **No principal is granted T4 on a key under `c/`** (`not_permitted_c`: its nested put needs the
 write permission on the key, `reqPerms_irrTxn_nestedPut`). -/
