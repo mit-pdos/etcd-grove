@@ -139,7 +139,7 @@ variable [_root_.Perennial.github_com.go_redis.redis.v8.Assumptions]
 /-- **QuePaxa's hypothesis-class premises hold**, in the statement's order, at every heap and
 every global ghost state, for the vocabulary `local_qv` (the statement takes each at `remoteGF` and
 every machine's heap `heapAt G L`). -/
-theorem premises_hold :
+theorem premises_hold [HasExt reflectExt] :
     _root_.Perennial.github_com.go_redis.redis.v8.InitHyp GF ∧
     _root_.Perennial.google_golang_org.grpc.InitHyp GF ∧
     (∀ [NetProtoGS], grpc.GrpcHyp (cd := qpCodec) (local_qv (GF := GF)).grpc) ∧
@@ -155,7 +155,7 @@ end bundle
 
 section statement
 open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
 variable [GoGlobalContext] [lctx : GoLocalContext] [go.Semantics]
 variable [_root_.Perennial.github_com.go_redis.redis.v8.Assumptions]
   [_root_.Perennial.google_golang_org.grpc.Assumptions]

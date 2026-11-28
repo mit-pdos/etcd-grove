@@ -69,7 +69,7 @@ variable [package_sem : _root_.Perennial.raxos.replica.src.Assumptions]
 
 namespace raxos.replica.src
 
-theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.raxos.replica.src get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -161,7 +161,7 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   iexact Hml
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.raxos.replica.src get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))

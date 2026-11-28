@@ -26,7 +26,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
 
-theorem MustPanicIsNilZeroValue.wp_proof :
+theorem MustPanicIsNilZeroValue.wp_proof [HasExt reflectExt] :
     MustPanicIsNilZeroValue.spec (GF := GF) (hG := hG) := by
   have hz : (zero_val _root_.Perennial.reflect.Value).flag' = W64 0 := rfl
   wp_start

@@ -59,7 +59,7 @@ instance kmRecipesRest_persistent (api : Loc) (γ : client.KMNames) [client.KMWr
 
 /-- **A client of etcd's KV meets the recipes' `KV` contracts** (`isRecipesKV`) at the adapter's
 model: gets, transactions, deletes and puts at `context.TODO()` (see the file header). -/
-theorem isRecipesKV_of_km (api : Loc) (γ : client.KMNames) [client.KMWritable γ] (pfx : GoString) (hpfx : pfx ≠ [])
+theorem isRecipesKV_of_km [HasExt reflectExt] (api : Loc) (γ : client.KMNames) [client.KMWritable γ] (pfx : GoString) (hpfx : pfx ≠ [])
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
         client.isKv api γ.kv false ∗ client.kmInv γ ∗ sortNamesOk ∗
@@ -85,7 +85,7 @@ theorem isRecipesKV_of_km (api : Loc) (γ : client.KMNames) [client.KMWritable �
 /-- **A client over a `*kv` of etcd's KV meets the recipes' client contract**
 (`isEtcdRecipesClient`) at the adapter's model: its `KV` field the `*kv` (`isRecipesKV_of_km`), its
 `Watcher` field a watcher meeting the watcher contract (`isEtcdRangeWatcher`, a premise). -/
-theorem isEtcdRecipesClient_of_km (cl : Loc) (w : GoInterfaceOk) (api : Loc) (γ : client.KMNames) [client.KMWritable γ]
+theorem isEtcdRecipesClient_of_km [HasExt reflectExt] (cl : Loc) (w : GoInterfaceOk) (api : Loc) (γ : client.KMNames) [client.KMWritable γ]
     (pfx : GoString) (hpfx : pfx ≠ [])
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗

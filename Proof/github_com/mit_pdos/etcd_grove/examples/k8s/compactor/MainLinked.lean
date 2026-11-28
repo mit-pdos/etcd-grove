@@ -56,21 +56,21 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.compactor.Assumptions]
 variable (h_After : EtcdGrove.clock.RealClock.After.spec (GF := GF) (hG := hG))
 
-theorem k8s_compactor.wp_ready : k8s_compactor.ready.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_ready [HasExt reflectExt] : k8s_compactor.ready.spec (GF := GF) (hG := hG) :=
   k8s_compactor.ready.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.wp_ErrAny client.client_Get_st_law_holds
 
-theorem k8s_compactor.wp_writer : k8s_compactor.writer.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_writer [HasExt reflectExt] : k8s_compactor.writer.spec (GF := GF) (hG := hG) :=
   k8s_compactor.writer.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.wp_ErrAny strconv.Itoa.wp_proof client.client_Put_kv_law_holds
 
-theorem k8s_compactor.wp_check : k8s_compactor.check.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_check [HasExt reflectExt] : k8s_compactor.check.spec (GF := GF) (hG := hG) :=
   k8s_compactor.check.wp_proof k8s.compactor.wp_CompactRevision k8s.compactor.wp_Stop
     strconv.ParseInt.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
     context.wp_ErrAny client.client_Get_st_law_holds
 
 include h_After in
-theorem k8s_compactor.wp_apiserver : k8s_compactor.apiserver.spec (GF := GF) (hG := hG) :=
+theorem k8s_compactor.wp_apiserver [HasExt reflectExt] : k8s_compactor.apiserver.spec (GF := GF) (hG := hG) :=
   k8s_compactor.apiserver.wp_proof (k8s.wp_NewCompactor h_After)
     (k8s.wp_StartCompactorPerEndpoint h_After) k8s_compactor.wp_check
     k8s.inProcEtcd_laws_law_holds
@@ -80,7 +80,7 @@ include h_After in
 `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/compactor/Main.lean`), under the semantic premises
 of its callees' linked results (as `compactwatch`'s) and the named hypothesis of
 `clock.RealClock.After` (`time.After(d)`: a channel some time is sent on). -/
-theorem k8s_compactor.wp_Main :
+theorem k8s_compactor.wp_Main [HasExt reflectExt] :
     k8s_compactor.Main.spec (GF := GF) (hG := hG) :=
   k8s_compactor.Main.wp_proof zap.NewNop.wp_proof etcdstart.wp_StartCompactingServer
     etcdstart.wp_Serve etcdstart.wp_NewClient context.wp_ErrAny
@@ -90,7 +90,7 @@ theorem k8s_compactor.wp_Main :
 
 /-- `startCluster`'s callees linked (the k8s etcd3 driver's `wp_startCluster`, without its
 kubernetes client). -/
-theorem k8s_compactor.wp_startCluster :
+theorem k8s_compactor.wp_startCluster [HasExt reflectExt] :
     k8s_compactor.startCluster.spec (GF := GF) (hG := hG) :=
   k8s_compactor.startCluster.wp_proof etcdstart.wp_Members etcdstart.wp_StartMembers
     etcdstart.wp_Serve cluster3.wp_StartBridge
@@ -104,7 +104,7 @@ include h_After in
 `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/compactor/MainPartition.lean`), under the semantic
 premises of its callees' linked results (`Main`'s, and the `k`-member cluster's) and the named
 hypothesis of `clock.RealClock.After`. -/
-theorem k8s_compactor.wp_MainPartition
+theorem k8s_compactor.wp_MainPartition [HasExt reflectExt]
     [go_etcd_io.etcd.cache.v3.Assumptions] :
     k8s_compactor.MainPartition.spec (GF := GF) (hG := hG) :=
   k8s_compactor.MainPartition.wp_proof zap.NewNop.wp_proof k8s_compactor.wp_startCluster

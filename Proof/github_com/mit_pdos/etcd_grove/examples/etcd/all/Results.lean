@@ -63,7 +63,7 @@ theorem etcd_all_MainChecked :
 end results
 
 section adequacy
-attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
+attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue etcdNetExts_hasReflect
   etcdNetExts_hasFs etcdNetExts_hasNet
 variable [go_gctx : GoGlobalContext]
 

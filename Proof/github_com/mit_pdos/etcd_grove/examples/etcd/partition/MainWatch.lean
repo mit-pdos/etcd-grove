@@ -105,7 +105,7 @@ theorem checkOkK_of (γ : client.KMNames) (trs : List wkv) (upTo : w64) (evs : L
 
 set_option maxHeartbeats 1600000 in
 set_option maxRecDepth 8192 in
-theorem MainWatch.wp_proof
+theorem MainWatch.wp_proof [HasExt reflectExt]
     (wp_GenAll : etcdstart.GenAll.spec (GF := GF) (hG := hG))
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_startCluster : startCluster.spec (GF := GF) (hG := hG))

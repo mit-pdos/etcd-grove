@@ -63,7 +63,6 @@ open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.etcdstart
 
 section links
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -111,7 +110,6 @@ end links
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -161,7 +159,7 @@ theorem wp_BuildServerRestart [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.etcdstart.BuildServer.specRestart (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.BuildServer.wp_proofRestart wp_newServerRestart
 
-theorem wp_Collect :
+theorem wp_Collect [HasExt reflectExt] :
     EtcdGrove.etcdstart.Collect.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.Collect.wp_proof client.v3.WatchResponse.wp_Err
 
@@ -177,11 +175,11 @@ theorem grpc.wp_WithNoProxy :
     EtcdGrove.grpc.WithNoProxy.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.WithNoProxy.wp_proof
 
-theorem wp_NewClients :
+theorem wp_NewClients [HasExt reflectExt] :
     EtcdGrove.etcdstart.NewClients.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.NewClients.wp_proof client.v3.clientv3.wp_New grpc.wp_WithNoProxy
 
-theorem wp_NewClient :
+theorem wp_NewClient [HasExt reflectExt] :
     EtcdGrove.etcdstart.NewClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.NewClient.wp_proof wp_NewClients
 
@@ -189,7 +187,7 @@ theorem net.wp_ListenHttp :
     EtcdGrove.net.Listen.specHttp (GF := GF) (hG := hG) :=
   EtcdGrove.net.Listen.wp_proofHttp _root_.Perennial.net.Listen.wp_proof
 
-theorem wp_NewMember [go_etcd_io.etcd.cache.v3.Assumptions] :
+theorem wp_NewMember [HasExt reflectExt] [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.etcdstart.NewMember.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.NewMember.wp_proof wp_newServer net.wp_ListenHttp EtcdServer.wp_RaftHandler
 
@@ -205,7 +203,7 @@ theorem grpc.Server.wp_Serve :
     EtcdGrove.grpc.Server.Serve.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.Server.Serve.wp_proof
 
-theorem wp_Serve [go_etcd_io.etcd.cache.v3.Assumptions] :
+theorem wp_Serve [HasExt reflectExt] [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.etcdstart.Serve.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.Serve.wp_proof grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server net.wp_Listen grpc.Server.wp_Serve client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
 
@@ -213,11 +211,11 @@ theorem wp_StartCompactingServer [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.etcdstart.StartCompactingServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartCompactingServer.wp_proof wp_newServerMode EtcdServer.wp_Start
 
-theorem wp_StartMember [go_etcd_io.etcd.cache.v3.Assumptions] :
+theorem wp_StartMember [HasExt reflectExt] [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.etcdstart.StartMember.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartMember.wp_proof wp_NewMember EtcdServer.wp_Start
 
-theorem wp_StartMembers [go_etcd_io.etcd.cache.v3.Assumptions] :
+theorem wp_StartMembers [HasExt reflectExt] [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.etcdstart.StartMembers.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartMembers.wp_proof wp_NewMember EtcdServer.wp_Start
 
@@ -241,7 +239,7 @@ theorem wp_StartServerAt [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.etcdstart.StartServer.specAt (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartServer.wp_proofAt wp_newServerAt EtcdServer.wp_Start
 
-theorem wp_Writer :
+theorem wp_Writer [HasExt reflectExt] :
     EtcdGrove.etcdstart.Writer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.Writer.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny client.client_Put_kv_law_holds
 

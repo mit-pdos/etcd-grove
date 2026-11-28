@@ -26,7 +26,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.specreq.reflect.Assumptions]
 
-theorem MustPanicIsNilStruct.wp_proof :
+theorem MustPanicIsNilStruct.wp_proof [HasExt reflectExt] :
     MustPanicIsNilStruct.spec (GF := GF) (hG := hG) := by
   wp_start
   wp_auto

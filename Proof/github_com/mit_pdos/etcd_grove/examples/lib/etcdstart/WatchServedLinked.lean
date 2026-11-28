@@ -34,7 +34,7 @@ variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 
 /-- **etcd's KV calls and the watch registration at the address** (see the file header); under
 `grpcRepliesFit` (`grpc.start'`'s), the mvcc laws `srvWOk_of_up` reads, and v3rpc's method sets. -/
-theorem kvWatch_served_tbl (Hp : mvcc.api.persistent.law (GF := GF))
+theorem kvWatch_served_tbl [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)
@@ -102,7 +102,7 @@ theorem kvWatch_served_tbl (Hp : mvcc.api.persistent.law (GF := GF))
 
 /-- **etcd's KV calls and the watch registration at the address** (`kvWatch_served_tbl` at the
 address itself). -/
-theorem kvWatch_served (Hp : mvcc.api.persistent.law (GF := GF))
+theorem kvWatch_served [HasExt reflectExt] (Hp : mvcc.api.persistent.law (GF := GF))
     (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) (s : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig)
     (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64) (R : v3rpc.WSrv GF)

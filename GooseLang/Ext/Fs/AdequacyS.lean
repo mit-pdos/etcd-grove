@@ -39,6 +39,13 @@ over a semantics with `FsSemOk` (`fsSemWithS_ok`), apply to it. -/
   letI := fsExtsSemanticsWithS SQ Q; letI := fsSemWithS SQ Q
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
+set_option linter.defProp false in
+/-- The program has Go's reflection extension, with the restricted semantics (by computation). -/
+@[reducible] def fsExtsWithS_hasReflect (SQ : StepPrem) (Q : OsState → OsState → Prop) :
+    letI := fsExtsSemanticsWithS SQ Q; HasExt reflectExt :=
+  letI := fsExtsSemanticsWithS SQ Q
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
 section adequacySQ
 variable [GoGlobalContext] {GF : BundledGFunctors}
 

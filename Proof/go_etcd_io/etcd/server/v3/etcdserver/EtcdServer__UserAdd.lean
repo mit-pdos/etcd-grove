@@ -65,6 +65,7 @@ theorem EtcdServer.UserAdd.wp_proof
         · iapply applyErrIs_valLeaf _ hl hIs (errKeyOk_invalidCost _ hic hc).1
               (errKeyOk_invalidCost _ hic hc).2.1 hG hF
               (deTypedErr_of_ty _ (errKeyOk_invalidCost _ hic hc).2.2)
+              (errReflOk_of_valKey _ (errKeyOk_invalidCost _ hic hc).2.1)
           iunfold errMsgOk; iexact Hm
       · cases Hnil
     icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, %hs, Hh⟩)
@@ -174,6 +175,7 @@ theorem EtcdServer.UserAdd.wp_proof
           · iapply applyErrIs_valLeaf _ hl hIs (errKeyOk_invalidCost _ hic hc).1
               (errKeyOk_invalidCost _ hic hc).2.1 hG hF
               (deTypedErr_of_ty _ (errKeyOk_invalidCost _ hic hc).2.2)
+              (errReflOk_of_valKey _ (errKeyOk_invalidCost _ hic hc).2.1)
             iunfold errMsgOk; iexact Hm
         · cases Hnil
       icases Hor with (⟨%ei', %Hei, -⟩ | ⟨-, %hs, Hh⟩)

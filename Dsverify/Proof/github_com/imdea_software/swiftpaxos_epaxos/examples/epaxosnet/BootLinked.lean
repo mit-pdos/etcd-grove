@@ -69,7 +69,7 @@ include hk
 
 set_option maxHeartbeats 4000000 in
 /-- `master`'s first initialization: through net/rpc's first run, net/rpc's boot resources. -/
-theorem boot_master :
+theorem boot_master [HasExt reflectExt] :
     {{ ownInitializing (gOff bootS2 G) }}
       (App (Val github_com.imdea_software.swiftpaxos_epaxos.master.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) masterPkg ∗ rpcBootRes }} := by
@@ -110,7 +110,7 @@ theorem boot_master :
 set_option maxHeartbeats 8000000 in
 /-- **`epaxosnet`'s first initialization**: through `master`'s, the machine's net/rpc boot
 resources. -/
-theorem boot_epaxosnet :
+theorem boot_epaxosnet [HasExt reflectExt] :
     {{ ownInitializing (gOff bootS1 G) }}
       (App (Val examples.epaxosnet.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) epnetPkg ∗ rpcBootRes }} := by

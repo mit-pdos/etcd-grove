@@ -35,6 +35,7 @@ local instance : GooseSemantics := fsExtsSemanticsWithS AnyStep P1
 local instance : ExtSemantics fsExt := fsSemWithS AnyStep P1
 
 local instance : HasExt fsExt := fsExtsWithS_hasFs AnyStep P1
+local instance : HasExt reflectExt := fsExtsWithS_hasReflect AnyStep P1
 
 section adequacy
 

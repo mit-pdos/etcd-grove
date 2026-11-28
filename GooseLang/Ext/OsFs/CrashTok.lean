@@ -275,7 +275,6 @@ end crash
 
 section gen
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt osFsExt] [GoGlobalContext]
-variable [HasExt reflectExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF]
 
 /-- `crashRestT_take_runs` from the old generation `L` to the new one `L'`. -/

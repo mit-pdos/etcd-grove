@@ -81,7 +81,7 @@ member's start with auth on
 (`authkv_startServer`, 2026-10-30: `Link.lean` links only `.spec`s) and hypotheses on the
 semantics (`ErrorStringLeaf`). `Main.spec`'s named workload premises
 include `grpcRepliesFit` (2026-10-31, `grpcServeTok`'s: the replies' encoded size). -/
-theorem authkv_Main
+theorem authkv_Main [HasExt reflectExt]
     [EtcdGrove.ErrorStringLeaf] :
     etcd_auth.Main.spec (GF := GF) (hG := hG) :=
   etcd_auth.wp_Main authkv_startServer
@@ -91,7 +91,7 @@ theorem authkv_Permitted : etcd_auth.Permitted.spec (GF := GF) (hG := hG) :=
   etcd_auth.wp_Permitted
 
 /-- **The history's check** (`Link.lean`'s `etcd_auth.wp_CheckHistory`; E2f). -/
-theorem authkv_CheckHistory : etcd_auth.CheckHistory.spec (GF := GF) (hG := hG) :=
+theorem authkv_CheckHistory [HasExt reflectExt] : etcd_auth.CheckHistory.spec (GF := GF) (hG := hG) :=
   etcd_auth.wp_CheckHistory
 
 /-- **A range reply's check** (`Link.lean`'s `etcd_auth.wp_checkKVs`; E2f). -/
@@ -109,7 +109,7 @@ theorem authkv_reqCtx : etcd_auth.reqCtx.spec (GF := GF) (hG := hG) :=
 /-- **The set-up** (`Link.lean`'s `etcd_auth.wp_SetUp`; E2h, 5b): the puts, then the admin calls
 through the client's Auth API at etcd's Auth specs (`setupAuthServed`); on success the auth
 history frozen at `setupSt r`, published. -/
-theorem authkv_SetUp : etcd_auth.SetUp.spec (GF := GF) (hG := hG) :=
+theorem authkv_SetUp [HasExt reflectExt] : etcd_auth.SetUp.spec (GF := GF) (hG := hG) :=
   etcd_auth.wp_SetUp
 
 /-- **The bad principal's request has no principal** (`ClientAuth.lean`'s `badCtx_unbound`;
@@ -140,7 +140,7 @@ theorem authkv_badToken_not_issued {GF : BundledGFunctors} [AllG GF] (γa : auth
   etcd_auth.tokIssued_badToken γa u
 
 /-- **A token is issued to one user** (`Tokens.lean`'s `auth.tokIssued_agree`; E2c). -/
-theorem authkv_token_one_user {GF : BundledGFunctors} [AllG GF] (γa : auth.AuthNames)
+theorem authkv_token_one_user [HasExt reflectExt] {GF : BundledGFunctors} [AllG GF] (γa : auth.AuthNames)
     (t u1 u2 : GoString) : auth.tokIssued (GF := GF) γa t u1 ∗ auth.tokIssued γa t u2 ⊢ ⌜u1 = u2⌝ :=
   auth.tokIssued_agree γa t u1 u2
 

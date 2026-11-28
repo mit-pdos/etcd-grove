@@ -131,7 +131,6 @@ end crash
 
 section gen
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt osFsExt] [GoGlobalContext]
-variable [HasExt reflectExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF]
 
 /-- `crashRestQ_take` from the old generation `L` to the new one `L'` (`osCrash_take` with the

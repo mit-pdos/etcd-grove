@@ -44,7 +44,6 @@ open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.lib.cluster3
 
 section links
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -56,7 +55,6 @@ end links
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -82,7 +80,7 @@ theorem wp_ClientStep :
     EtcdGrove.cluster3.ClientStep.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cluster3.ClientStep.wp_proof bridge.bridge.wp_Blackhole bridge.bridge.wp_Unblackhole bridge.bridge.wp_DropConnections
 
-theorem wp_NewClient :
+theorem wp_NewClient [HasExt reflectExt] :
     EtcdGrove.cluster3.NewClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cluster3.NewClient.wp_proof etcdstart.wp_NewClients
 
@@ -122,11 +120,11 @@ theorem wp_holdToken :
     EtcdGrove.cluster3.holdToken.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cluster3.holdToken.wp_proof
 
-theorem wp_StartMember [go_etcd_io.etcd.cache.v3.Assumptions] :
+theorem wp_StartMember [HasExt reflectExt] [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.cluster3.StartMember.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cluster3.StartMember.wp_proof etcdstart.wp_NewMember EtcdServer.wp_Start net.wp_Listen grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server grpc.Server.wp_Serve wp_holdToken mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
 
-theorem wp_StartCluster [go_etcd_io.etcd.cache.v3.Assumptions] :
+theorem wp_StartCluster [HasExt reflectExt] [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.cluster3.StartCluster.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cluster3.StartCluster.wp_proof wp_StartMember wp_StartBridge mvcc.api.mvccApi_names_nonempty_law_holds _root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
 

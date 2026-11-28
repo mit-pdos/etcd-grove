@@ -44,7 +44,7 @@ theorem robust_of_distBootLisRB [lctx : GoLocalContext] (addrs las : List GoStri
   rintro ⟨Hnd, Hok, Hconns, -⟩ hfresh _ _ n κs c hsteps hn i tp σ hi e he
   simp only [List.map_nil, List.nil_append] at hfresh hsteps
   have H := goose_dist_adequacy_below (GF := GF) (n + 1) threads nodes g (fun _ v => v = #())
-    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial⟩ (fun _ _ => ⟨trivial, trivial⟩)
+    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial, trivial⟩ (fun _ _ => ⟨trivial, trivial, trivial⟩)
     ?_ n κs c hsteps (Nat.lt_succ_self n) (fun m hm => (hfresh m hm).2.2) i tp σ hi
   · exact ⟨H.2.1 e he, H.2.2 e he⟩
   · intro G HN
@@ -124,7 +124,7 @@ theorem robust_of_distBootLisRBT [lctx : GoLocalContext] (addrs las : List GoStr
   rintro ⟨Hnd, Hok, Hconns, -⟩ hfresh _ _ n κs c hsteps hn i tp σ hi e he
   simp only [List.map_nil, List.nil_append] at hfresh hsteps
   have H := goose_dist_adequacy_below (GF := GF) (n + 1) threads nodes g (fun _ v => v = #())
-    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial⟩ (fun _ _ => ⟨trivial, trivial⟩)
+    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial, trivial⟩ (fun _ _ => ⟨trivial, trivial, trivial⟩)
     ?_ n κs c hsteps (Nat.lt_succ_self n) (fun m hm => (hfresh m hm).2.2) i tp σ hi
   · exact ⟨H.2.1 e he, H.2.2 e he⟩
   · intro G HN
@@ -194,7 +194,7 @@ theorem robust_of_distBootLisRBTT [lctx : GoLocalContext] (addrs las : List GoSt
   rintro ⟨Hnd, Hok, Hconns, -⟩ hfresh _ _ n κs c hsteps hn i tp σ hi e he
   simp only [List.map_nil, List.nil_append] at hfresh hsteps
   have H := goose_dist_adequacy_below (GF := GF) (n + 1) threads nodes g (fun _ v => v = #())
-    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial⟩ (fun _ _ => ⟨trivial, trivial⟩)
+    (fun _ p h => intoVal_ne_PanicV () p h.symm) ⟨Hconns, trivial, trivial⟩ (fun _ _ => ⟨trivial, trivial, trivial⟩)
     ?_ n κs c hsteps (Nat.lt_succ_self n) (fun m hm => (hfresh m hm).2.2) i tp σ hi
   · exact ⟨H.2.1 e he, H.2.2 e he⟩
   · intro G HN

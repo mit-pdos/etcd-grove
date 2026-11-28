@@ -190,7 +190,6 @@ variable [os.Assumptions]
 variable [_root_.Perennial.errors.Assumptions]
 variable [_root_.Perennial.internal.filepathlite.Assumptions]
 variable [_root_.Perennial.path.filepath.Assumptions]
-variable [HasExt reflectExt]
 variable [time.Assumptions]
 
 theorem kvraft.wp_itoa :
@@ -1134,7 +1133,6 @@ variable [os.Assumptions]
 variable [_root_.Perennial.errors.Assumptions]
 variable [_root_.Perennial.internal.filepathlite.Assumptions]
 variable [_root_.Perennial.path.filepath.Assumptions]
-variable [HasExt reflectExt]
 variable [time.Assumptions]
 
 end links_pending

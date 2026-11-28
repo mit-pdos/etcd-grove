@@ -72,7 +72,7 @@ theorem errors.errRepr_of_leaf {T : go.GoType} {e : GoInterface}
     subst he
     exact hp
 
-theorem errors.AsNoMatch.wp_proof : errors.AsNoMatch.spec (GF := GF) (hG := hG) := by
+theorem errors.AsNoMatch.wp_proof [HasExt reflectExt] : errors.AsNoMatch.spec (GF := GF) (hG := hG) := by
   intro err l T' _ _ T _ v hT hk hn hm
   iintro %Φ ⟨Hinit, Hl, Hno⟩ HΦ
   wp_apply (_root_.Perennial.errors.wp_As.2.2 1 err l v hT) $$ [Hinit Hl Hno] as Hl

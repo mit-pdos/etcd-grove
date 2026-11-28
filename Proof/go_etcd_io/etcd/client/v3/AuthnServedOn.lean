@@ -295,7 +295,7 @@ registration in `v3rpc.authRegs` (per-type stage B3: the server at `addr` with t
 borrowing from the server's built pools and run pool, `srvRevokeBuilt`, `srvRunPool`, with the
 levels `srvLevels`). Premises: the server's with auth on, the `*AuthServer` over it,
 its auth store's bcrypt cost (`bcryptCostOk`) and `Authenticate` side (`authnStoreOk`, at the server's reader resource). -/
-theorem etcd_kv_auth_served_on (addr : GoString) (p q pa s : Loc)
+theorem etcd_kv_auth_served_on [HasExt reflectExt] (addr : GoString) (p q pa s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64) (il im iu : GoFunc)
     (ast : GoInterfaceOk) (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))
     (γa : auth.AuthNames) (hγa : E.authMode = .on γa)

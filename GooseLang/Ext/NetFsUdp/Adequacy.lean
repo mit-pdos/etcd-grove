@@ -183,8 +183,8 @@ theorem kvraft_udp_dist_crash_adequacy (N T : Nat)
       (∀ v tp', tp = Val v :: tp' → φ i v) ∧
       (∀ e, e ∈ tp → RealNotStuck e (σ, c.global)) ∧
       (∀ e, e ∈ tp → ¬ UnrecoveredPanic e) :=
-  goose_dist_crash_adequacy (GF := kvraftUdpGF) N T es g φ hφ ⟨Hconns, trivial, Hudp, trivial⟩
-    (fun m hm => ⟨trivial, Hfs m hm, trivial, trivial⟩) P Hstart
+  goose_dist_crash_adequacy (GF := kvraftUdpGF) N T es g φ hφ ⟨Hconns, trivial, Hudp, trivial, trivial⟩
+    (fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial⟩) P Hstart
     (by
       -- the crash obligation's later credit is not needed
       intro hG HN HT i e σ Hes Hlctx

@@ -94,7 +94,7 @@ theorem etcdNetExts_initP (g : GlobalState) (nodes : List (Expr × state))
     (Hfs : ∀ m, m ∈ nodes → Fs.FsInit (extLocal Fs.fsExt m.2.world)) :
     extsInitGlobal g → (∀ m, m ∈ nodes → extsInitLocal m.2 g) →
       extsInitgP g.globalWorld ∧ ∀ m, m ∈ nodes → extsInitP m.2.world g.globalWorld :=
-  fun hg _ => ⟨⟨trivial, trivial, hg.2.2.1, trivial⟩, fun m hm => ⟨trivial, Hfs m hm, trivial, trivial⟩⟩
+  fun hg _ => ⟨⟨trivial, trivial, hg.2.2.1, trivial, trivial⟩, fun m hm => ⟨trivial, Hfs m hm, trivial, trivial, trivial⟩⟩
 
 
 section start

@@ -32,7 +32,6 @@ open Iris Iris.BI github_com.mit_pdos.etcd_grove.examples.etcd.auth github_com.m
 
 section links
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
@@ -48,17 +47,16 @@ end links
 `context` (Perennial states them there: their invariants need later credits). -/
 section links_hasLC
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.auth.Assumptions]
 
-theorem wp_newUserClient :
+theorem wp_newUserClient [HasExt reflectExt] :
     EtcdGrove.etcd_auth.newUserClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.newUserClient.wp_proof client.v3.clientv3.wp_New
 
-theorem wp_Run [go_etcd_io.etcd.cache.v3.Assumptions] :
+theorem wp_Run [HasExt reflectExt] [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.etcd_auth.Run.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.Run.wp_proof etcdstart.wp_Serve etcdstart.wp_NewClient auth.authStore.wp_BcryptCost context.wp_ErrAny wp_SetUp wp_newUserClient wp_Work wp_Principals wp_CheckHistory wp_LastIn context.wp_WithTimeoutBackground etcdstart.wp_Collect client.v3.watcher.wp_Watch v3.wp_WithPrefix v3.wp_WithRev v3.wp_WithRange wp_Permitted mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds
 
@@ -68,7 +66,6 @@ end links_hasLC
 its spec is a hypothesis (`h_<fn>`) of each of them. -/
 section links_pending
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -76,7 +73,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.auth.Assump
 variable (h_auth_startServer : EtcdGrove.etcd_auth.startServer.spec (GF := GF) (hG := hG))
 include h_auth_startServer
 
-theorem wp_Main [go_etcd_io.etcd.cache.v3.Assumptions] :
+theorem wp_Main [HasExt reflectExt] [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.etcd_auth.Main.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.Main.wp_proof zap.wp_NewNop h_auth_startServer wp_Run mvcc.api.mvccApi_names_nonempty_law_holds _root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
 
