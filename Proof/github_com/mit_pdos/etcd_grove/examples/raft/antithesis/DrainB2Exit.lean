@@ -273,7 +273,7 @@ theorem drain_exitB2 (h_vu : view_update.law (GF := GF)) (h_nr : antSim_noReadyD
   · ipureintro; exact Hc0
   iframe Hco
   ipureintro
-  exact ⟨⟨rfl, hidle⟩, trivial, fun _ => hP, fun _ => ⟨trivial, hip⟩, fun h => (Hpv.2.2.2.2 h).1⟩
+  exact ⟨⟨rfl, hidle⟩, trivial, fun _ => hP, fun _ => ⟨trivial, hip⟩, fun h => Hpv.2.2.2.2 h⟩
 
 end laws
 

@@ -9522,3 +9522,23 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (no record states an entry's type), `1 + |S.ents| ≤ 2^61` (derivable by the harness from the returned `logRecs`,
   as `rawNode_stateNums_b1` does). No change to `StorageHolds`, `memStorRestarted`, `durPers`, `raftState`.
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28; a new raft API law, untrusted.
+
+## 2026-11-28: B2 callee round 1, the input calls take a live node; `nodeOwnB2HD`'s idle and drained arms += disk and parts (antithesis parity B2, #33)
+
+- **Spec.** (P1) `node.tick/campaign/propose/readIndex/unreachable/transferLeader/step.specB2` and
+  `Cluster.handle.specB2` (`SpecsB2.lean`), their preconditions; (P2) `nodeOwnB2HD` (`HarnessDur.lean`), its `.idle`
+  and `.drained` arms.
+- **Defect.** (P1) The precondition `nodeOwnB2 … .idle` allowed a dead node, whose arm gives neither `v.Idle` nor
+  `RsViewB2` (`rs.flw = false`, which `RawNode.Tick`/`Step` require); a node killed by its fuse mid-drain keeps a frozen
+  view with `pend ≠ []`, so the post's `⌜v'.byE = go!"tick"⌝` (etc.) is out of reach (the input step needs `Idle`,
+  `nodeOkD_byE` needs `pend = []`). (P2) An input builds the drain's loop head, whose sync arm needs `dk = v.dur ∧
+  v.parts = []`; at idle neither is derivable (`DiskRel` allows the undo record, `StorageHolds` bounds the commit only,
+  no `AntSimD` fact on `parts`).
+- **Evidence.** Callee round 1 (callee helper), `node.tick.wp_proofB2`; `run`'s loop calls the input functions only while
+  `!n.dead` (`driver.go` 340), and `Cluster.run.wp_proofB2` already calls them at `dead = false`.
+- **Change.** (P1) `nodeOwnB2 c γ j n v .idle` → `nodeOwnB2HD c γ j n v .idle none false` in those eight
+  preconditions (`Cluster.run.wp_proofB2` drops its `nodeOwnB2HD_own` wrap). (P2) both arms' `(γ.mode.Async' = false →
+  hn = HardStateM.mk v.dur.term v.dur.vote v.dur.commit)` += `∧ dk = v.dur ∧ v.parts = []` (`drain_exitB2` supplies them
+  from the loop arm; `node.start.specB2`'s proof, the harness helper's, supplies them at the boot drain).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (both). Untrusted; no axiom, no
+  top-level premise.
