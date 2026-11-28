@@ -1278,28 +1278,33 @@ theorem etcd_authEnableHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
 `_Auth_UserAdd_Handler` on the `*AuthServer` `p` whose `UserAdd` meets etcd's spec, under a chain of
 transparent interceptors. -/
 theorem etcd_userAddMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUserAddRequest pbAuthUserAddResponse)
-    (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) :
-    grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserAdd")
-        iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        srvInterceptorsOk v3rpc.learnerReqOk ics Rs ⊢
+    (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) (ρ : ReqNames) :
+    grpcHandlerOwnOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserAdd")
+        iprop(S ∗ [∗list] R ∈ Rs, R) Spec (reqIdTok ρ) ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ idCred ρ.ids 1 ∗
+        srvInterceptorsOkT v3rpc.etcdReqOk (respQr pbAuthUserAddResponse) (reqIdTok ρ) ics Rs ⊢
       grpcMethodOkMd (@! etcdserverpb._Auth_UserAdd_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
-  iintro ⟨#Hh, #Ppb, #Hics⟩
+  iintro ⟨#Hh, #Ppb, #Hcr, #Hics⟩
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthUserAddRequest) -∗
       (pbAuthUserAddRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthUserAddRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthUserAddRequest (GF := GF)).recv l m -∗
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserAddRequest.ty) #l)) $$ []
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserAddRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthUserAddRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.etcdReqOk_ptr _ l) <;> simp [etcdserverpb.AuthUserAddRequest.ty, etcdserverpb.RangeRequest.ty,
+      etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]
+  ihave #Hrid := reqIdIs_of_grpcRunCtx ci $$ Hrc
+  ihave HT := reqIdTok_zero ρ ci $$ [$Hrid $Hcr]
+  ihave #HrcW := grpcRunCtxW_of_runCtx ci $$ Hrc
   iapply (v3rpc.etcdserverpb.wp__Auth_UserAdd_Handler pbAuthUserAddRequest pbAuthUserAddResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
-    S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer
+    (fun _ _ => by unfold pbAuthUserAddResponse; infer_instance))
+    $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -1310,28 +1315,33 @@ theorem etcd_userAddMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUserA
 `_Auth_RoleAdd_Handler` on the `*AuthServer` `p` whose `RoleAdd` meets etcd's spec, under a chain of
 transparent interceptors. -/
 theorem etcd_roleAddMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRoleAddRequest pbAuthRoleAddResponse)
-    (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) :
-    grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleAdd")
-        iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        srvInterceptorsOk v3rpc.learnerReqOk ics Rs ⊢
+    (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) (ρ : ReqNames) :
+    grpcHandlerOwnOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleAdd")
+        iprop(S ∗ [∗list] R ∈ Rs, R) Spec (reqIdTok ρ) ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ idCred ρ.ids 1 ∗
+        srvInterceptorsOkT v3rpc.etcdReqOk (respQr pbAuthRoleAddResponse) (reqIdTok ρ) ics Rs ⊢
       grpcMethodOkMd (@! etcdserverpb._Auth_RoleAdd_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
-  iintro ⟨#Hh, #Ppb, #Hics⟩
+  iintro ⟨#Hh, #Ppb, #Hcr, #Hics⟩
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthRoleAddRequest) -∗
       (pbAuthRoleAddRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthRoleAddRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthRoleAddRequest (GF := GF)).recv l m -∗
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleAddRequest.ty) #l)) $$ []
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleAddRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthRoleAddRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.etcdReqOk_ptr _ l) <;> simp [etcdserverpb.AuthRoleAddRequest.ty, etcdserverpb.RangeRequest.ty,
+      etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]
+  ihave #Hrid := reqIdIs_of_grpcRunCtx ci $$ Hrc
+  ihave HT := reqIdTok_zero ρ ci $$ [$Hrid $Hcr]
+  ihave #HrcW := grpcRunCtxW_of_runCtx ci $$ Hrc
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleAdd_Handler pbAuthRoleAddRequest pbAuthRoleAddResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
-    S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer
+    (fun _ _ => by unfold pbAuthRoleAddResponse; infer_instance))
+    $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -1342,28 +1352,33 @@ theorem etcd_roleAddMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRoleA
 `_Auth_UserGrantRole_Handler` on the `*AuthServer` `p` whose `UserGrantRole` meets etcd's spec, under a chain of
 transparent interceptors. -/
 theorem etcd_userGrantRoleMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthUserGrantRoleRequest pbAuthUserGrantRoleResponse)
-    (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) :
-    grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserGrantRole")
-        iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        srvInterceptorsOk v3rpc.learnerReqOk ics Rs ⊢
+    (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) (ρ : ReqNames) :
+    grpcHandlerOwnOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"UserGrantRole")
+        iprop(S ∗ [∗list] R ∈ Rs, R) Spec (reqIdTok ρ) ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ idCred ρ.ids 1 ∗
+        srvInterceptorsOkT v3rpc.etcdReqOk (respQr pbAuthUserGrantRoleResponse) (reqIdTok ρ) ics Rs ⊢
       grpcMethodOkMd (@! etcdserverpb._Auth_UserGrantRole_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
-  iintro ⟨#Hh, #Ppb, #Hics⟩
+  iintro ⟨#Hh, #Ppb, #Hcr, #Hics⟩
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthUserGrantRoleRequest) -∗
       (pbAuthUserGrantRoleRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthUserGrantRoleRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthUserGrantRoleRequest (GF := GF)).recv l m -∗
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserGrantRoleRequest.ty) #l)) $$ []
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthUserGrantRoleRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthUserGrantRoleRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.etcdReqOk_ptr _ l) <;> simp [etcdserverpb.AuthUserGrantRoleRequest.ty, etcdserverpb.RangeRequest.ty,
+      etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]
+  ihave #Hrid := reqIdIs_of_grpcRunCtx ci $$ Hrc
+  ihave HT := reqIdTok_zero ρ ci $$ [$Hrid $Hcr]
+  ihave #HrcW := grpcRunCtxW_of_runCtx ci $$ Hrc
   iapply (v3rpc.etcdserverpb.wp__Auth_UserGrantRole_Handler pbAuthUserGrantRoleRequest pbAuthUserGrantRoleResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
-    S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer
+    (fun _ _ => by unfold pbAuthUserGrantRoleResponse; infer_instance))
+    $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -1374,28 +1389,33 @@ theorem etcd_userGrantRoleMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAut
 `_Auth_RoleGrantPermission_Handler` on the `*AuthServer` `p` whose `RoleGrantPermission` meets etcd's spec, under a chain of
 transparent interceptors. -/
 theorem etcd_roleGrantPermissionMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthRoleGrantPermissionRequest pbAuthRoleGrantPermissionResponse)
-    (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) :
-    grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleGrantPermission")
-        iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        srvInterceptorsOk v3rpc.learnerReqOk ics Rs ⊢
+    (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) (ρ : ReqNames) :
+    grpcHandlerOwnOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"RoleGrantPermission")
+        iprop(S ∗ [∗list] R ∈ Rs, R) Spec (reqIdTok ρ) ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ idCred ρ.ids 1 ∗
+        srvInterceptorsOkT v3rpc.etcdReqOk (respQr pbAuthRoleGrantPermissionResponse) (reqIdTok ρ) ics Rs ⊢
       grpcMethodOkMd (@! etcdserverpb._Auth_RoleGrantPermission_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
-  iintro ⟨#Hh, #Ppb, #Hics⟩
+  iintro ⟨#Hh, #Ppb, #Hcr, #Hics⟩
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthRoleGrantPermissionRequest) -∗
       (pbAuthRoleGrantPermissionRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthRoleGrantPermissionRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthRoleGrantPermissionRequest (GF := GF)).recv l m -∗
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleGrantPermissionRequest.ty) #l)) $$ []
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthRoleGrantPermissionRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthRoleGrantPermissionRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.etcdReqOk_ptr _ l) <;> simp [etcdserverpb.AuthRoleGrantPermissionRequest.ty, etcdserverpb.RangeRequest.ty,
+      etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]
+  ihave #Hrid := reqIdIs_of_grpcRunCtx ci $$ Hrc
+  ihave HT := reqIdTok_zero ρ ci $$ [$Hrid $Hcr]
+  ihave #HrcW := grpcRunCtxW_of_runCtx ci $$ Hrc
   iapply (v3rpc.etcdserverpb.wp__Auth_RoleGrantPermission_Handler pbAuthRoleGrantPermissionRequest pbAuthRoleGrantPermissionResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
-    S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer
+    (fun _ _ => by unfold pbAuthRoleGrantPermissionResponse; infer_instance))
+    $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩
@@ -1406,28 +1426,33 @@ theorem etcd_roleGrantPermissionMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF)
 `_Auth_AuthEnable_Handler` on the `*AuthServer` `p` whose `AuthEnable` meets etcd's spec, under a chain of
 transparent interceptors. -/
 theorem etcd_authEnableMethodOk (p : Loc) (Spec : GrpcSpecMd (GF := GF) pbAuthEnableRequest pbAuthEnableResponse)
-    (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) :
-    grpcHandlerOwnOkMd (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthEnable")
-        iprop(S ∗ [∗list] R ∈ Rs, R) Spec ∗
-        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
-        srvInterceptorsOk v3rpc.learnerReqOk ics Rs ⊢
+    (S : IProp GF) (ics : List GoFunc) (Rs : List (IProp GF)) (ρ : ReqNames) :
+    grpcHandlerOwnOkMdT (p @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty @!! go!"AuthEnable")
+        iprop(S ∗ [∗list] R ∈ Rs, R) Spec (reqIdTok ρ) ∗
+        isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗ idCred ρ.ids 1 ∗
+        srvInterceptorsOkT v3rpc.etcdReqOk (respQr pbAuthEnableResponse) (reqIdTok ρ) ics Rs ⊢
       grpcMethodOkMd (@! etcdserverpb._Auth_AuthEnable_Handler)
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty) #p)
         ics iprop(S ∗ [∗list] R ∈ Rs, R) Spec := by
-  iintro ⟨#Hh, #Ppb, #Hics⟩
+  iintro ⟨#Hh, #Ppb, #Hcr, #Hics⟩
   unfold grpcMethodOkMd
   iintro %m %Φ %Ψe %ci %cd %dec %ui !> %Ψ ⟨⟨HS, HRs⟩, #Hctx, #Hrc, #Hdec, #Hch, HSpec⟩ HΨ
   ihave #Hbl : iprop(□ ∀ l : Loc, l ↦ (zero_val etcdserverpb.AuthEnableRequest) -∗
       (pbAuthEnableRequest (GF := GF)).blank l) $$ []
   · iintro !> %l Hl; simp only [pbAuthEnableRequest]; iexact Hl
   ihave #HQr : iprop(□ ∀ l : Loc, (pbAuthEnableRequest (GF := GF)).recv l m -∗
-      v3rpc.learnerReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthEnableRequest.ty) #l)) $$ []
+      v3rpc.etcdReqOk (interface.mkOk (go.GoType.PointerType etcdserverpb.AuthEnableRequest.ty) #l)) $$ []
   · iintro !> %l -
-    iapply (v3rpc.learnerReqOk_ptr _ l (by simp [etcdserverpb.AuthEnableRequest.ty, etcdserverpb.RangeRequest.ty]))
+    iapply (v3rpc.etcdReqOk_ptr _ l) <;> simp [etcdserverpb.AuthEnableRequest.ty, etcdserverpb.RangeRequest.ty,
+      etcdserverpb.PutRequest.ty, etcdserverpb.DeleteRangeRequest.ty, etcdserverpb.TxnRequest.ty]
+  ihave #Hrid := reqIdIs_of_grpcRunCtx ci $$ Hrc
+  ihave HT := reqIdTok_zero ρ ci $$ [$Hrid $Hcr]
+  ihave #HrcW := grpcRunCtxW_of_runCtx ci $$ Hrc
   iapply (v3rpc.etcdserverpb.wp__Auth_AuthEnable_Handler pbAuthEnableRequest pbAuthEnableResponse Spec
     ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.AuthServer.ty, #p⟩
-    S ics Rs v3rpc.learnerReqOk m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer)
-    $$ [HS HRs HSpec]
+    S ics Rs v3rpc.etcdReqOk (reqIdTok ρ) m Φ Ψe ci cd dec ui rfl rfl authServer_isAuthServer
+    (fun _ _ => by unfold pbAuthEnableResponse; infer_instance))
+    $$ [HS HRs HSpec HT]
   · iframe; iframe #
   inext
   iintro %resp %err ⟨HS, HRs, Hres, Hed⟩

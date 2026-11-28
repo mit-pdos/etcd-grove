@@ -105,6 +105,43 @@ instance v3rpc.logIcOk_persistent (ic : GoFunc) (s : Loc) (ρ : ReqNames) :
     Persistent (v3rpc.logIcOk (GF := GF) ic s ρ) := by
   unfold v3rpc.logIcOk; infer_instance
 
+/-- **What etcd's chain reads of a request** (persistent): the learner check's (`learnerReqOk`) and
+the log interceptor's (`logReqOk`). -/
+def v3rpc.etcdReqOk (req : GoInterface) : IProp GF :=
+  iprop(v3rpc.learnerReqOk req ∗ v3rpc.logReqOk req)
+
+instance v3rpc.etcdReqOk_persistent (req : GoInterface) : Persistent (v3rpc.etcdReqOk (GF := GF) req) := by
+  unfold v3rpc.etcdReqOk v3rpc.learnerReqOk; infer_instance
+
+/-- **A pointer request of a type neither check reads** has what the chain reads. -/
+theorem v3rpc.etcdReqOk_ptr (T : go.GoType) (l : Loc)
+    (h1 : T ≠ etcdserverpb.RangeRequest.ty) (h2 : T ≠ etcdserverpb.PutRequest.ty)
+    (h3 : T ≠ etcdserverpb.DeleteRangeRequest.ty) (h4 : T ≠ etcdserverpb.TxnRequest.ty) :
+    ⊢ v3rpc.etcdReqOk (GF := GF) (interface.mkOk (go.GoType.PointerType T) #l) := by
+  unfold v3rpc.etcdReqOk v3rpc.learnerReqOk v3rpc.logReqOk
+  have hinj : ∀ (U : go.GoType) (r : Loc),
+      (interface.mkOk (go.GoType.PointerType T) #l : GoInterface) =
+        interface.mkOk (go.GoType.PointerType U) #r → T = U := by
+    intro U r h
+    simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq,
+      go.GoType.PointerType.injEq] at h
+    exact h.1
+  isplitr
+  · isplitr
+    · ipureintro; right; exact ⟨_, l, rfl⟩
+    iintro %r %Hr
+    exact absurd (hinj _ _ Hr) h1
+  iintro !>
+  isplitr
+  · ipureintro; right; exact ⟨_, l, rfl⟩
+  isplitr
+  · iintro %r %Hr; exact absurd (hinj _ _ Hr) h1
+  isplitr
+  · iintro %r %Hr; exact absurd (hinj _ _ Hr) h2
+  isplitr
+  · iintro %r %Hr; exact absurd (hinj _ _ Hr) h3
+  · iintro %r %Hr; exact absurd (hinj _ _ Hr) h4
+
 end defs
 
 end EtcdGrove
