@@ -1,7 +1,9 @@
 /-
 `(*clientv3.watcher).newWatcherGRPCStream(inctx)` (`client/v3/watch.go`; (the watch slice's unit W-C). Lean-first (no Rocq counterpart).
 Its premise on `inctx`, `watchCtx`, includes `Value(&cancelCtxKey)` (the context sweep's fixes,
-2026-11-13): `WithCancel(&valCtx{inctx})` calls it (`WithCancelValCtx`).
+2026-11-13): `WithCancel(&valCtx{inctx})` called it (`WithCancelValCtx`) until etcd-io/etcd#22959,
+which builds the context as `WithCancel(WithoutCancel(inctx))` (`WithCancelWithoutCancel`, which needs
+only `inctx`'s metadata). The spec is unchanged.
 -/
 module
 
@@ -31,8 +33,8 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- `w.newWatcherGRPCStream(inctx)` (a model context): a new gRPC watch stream of `w` (`isWGS`,
-over the watcher's call options), its context `WithCancel(&valCtx{inctx})`, with `inctx`'s outgoing
-metadata (`WithCancelValCtx`'s; G2, 2026-10-30), its key `streamKeyFromCtx(inctx)`'s (`streamKeyOf`),
+over the watcher's call options), its context `WithCancel(WithoutCancel(inctx))`, with `inctx`'s outgoing
+metadata (`WithCancelWithoutCancel`'s; G2, 2026-10-30), its key `streamKeyFromCtx(inctx)`'s (`streamKeyOf`),
 its channels made, with its `run` started (under the thread bound `isClientWatcher` carries, which
 keeps its wait group's counter below `2^31`: `InvWatchWg.lean`). -/
 abbrev watcher.newWatcherGRPCStream.spec : Prop :=

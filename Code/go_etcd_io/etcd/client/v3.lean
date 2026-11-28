@@ -4,7 +4,6 @@ module
 public import Code.go_etcd_io.etcd.client.v3.chunk0
 public import Code.go_etcd_io.etcd.client.v3.chunk1
 public import Code.go_etcd_io.etcd.client.v3.chunk2
-public import Code.go_etcd_io.etcd.client.v3.chunk3
 
 @[expose] public section
 
@@ -125,7 +124,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   watchRequest_instance : watchRequest.TypeAssumptions
   progressRequest_instance : progressRequest.TypeAssumptions
   watcherStream_instance : watcherStream.TypeAssumptions
-  valCtx_instance : valCtx.TypeAssumptions
   NewAuth_unfold : FuncUnfold NewAuth [] NewAuth.impl
   newBlockLogger_unfold : FuncUnfold newBlockLogger [] newBlockLogger.impl
   New_unfold : FuncUnfold New [] New.impl
@@ -341,7 +339,6 @@ attribute [instance] Assumptions.AuthEnableResponse_instance
   Assumptions.watchRequest_instance
   Assumptions.progressRequest_instance
   Assumptions.watcherStream_instance
-  Assumptions.valCtx_instance
   Assumptions.NewAuth_unfold
   Assumptions.newBlockLogger_unfold
   Assumptions.New_unfold

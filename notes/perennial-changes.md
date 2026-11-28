@@ -17,6 +17,25 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `context`'s chain and `isParentCtx` have no case for `WithoutCancel` (2026-11-28, pr-nocrash/etcd-22959)
+
+- **Missing.** Go's `value()` walks through a `withoutCancelCtx` (Perennial's `valueSpecialTypes` lists it),
+  but `ctxChain` (`Perennial/Proof/context/CtxValue.lean`) had no link for one, so no `ctxValue` (hence no
+  `metadata.outMD`) could hold of a context derived from `WithoutCancel(p)`: the fact was not merely
+  unproved but false of every such context. And `isParentCtx` (`Base.lean`), which `cancelCtx.cancel`
+  needs of the parent for `removeChild`, admitted only `Background()`, `TODO()` and `isContext`s, though
+  `parentCancelCtx` returns `(nil, false)` for `WithoutCancel(p)` (`Done()` is `nil`) as for the empty contexts.
+- **Needed by.** etcd-io/etcd#22959 (`client/v3/watch.go`: the watch stream's context
+  `WithCancel(WithoutCancel(inctx))`, replacing etcd's `valCtx`).
+- **Change (made, local).** Perennial branch `ctxchain-withoutcancel` (in the experiment's package copy
+  `/shared/etcd-grove-pkgs/zp3-pr22959/perennial`, off `9065982fa`, not pushed): `CtxLink.withoutCancel p`
+  with its `ctxChain` case and the cases of `wp_value_chain`, `ctxChain_Value`, `ctxChain_mono`;
+  `ctxValue_withoutCancel`, `ctxValueFrom_withoutCancel`; `withoutCancelCtxVal`; `isParentCtx`'s pure case
+  `∃ p, parent = withoutCancelCtxVal p`, with `removeChild`'s case over `wp_parentCancelCtx_withoutCancel`.
+  General (no proof here shaped it): proposed as a Perennial change on its own; the branch
+  `pr-nocrash/etcd-22959` pins it.
+- **Status.** Made on the experiment branch only; not proposed upstream yet.
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`

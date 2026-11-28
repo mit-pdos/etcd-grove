@@ -42,8 +42,9 @@ that the create request the watch sends stays below the bound the stream's `Send
 
 **The context** (`watchCtx`): its `Done()`, `Err()`, grpc's outgoing metadata, and (the context
 sweep's fixes, 2026-11-13, `notes/ctx-sweep-fixes.md`) `Value(&cancelCtxKey)` as `isContext` says
-(it returns, and a `*cancelCtx` it returns is a valid one): `newWatcherGRPCStream` runs
-`WithCancel(&valCtx{ctx})` on the caller's goroutine, whose `parentCancelCtx` calls it.
+(it returns, and a `*cancelCtx` it returns is a valid one): `newWatcherGRPCStream` ran
+`WithCancel(&valCtx{ctx})` on the caller's goroutine, whose `parentCancelCtx` called it (since
+etcd-io/etcd#22959 `WithCancel(WithoutCancel(ctx))`, which does not; the premise is kept).
 
 **`WithPrevKV`** (k8s 7f-3c, `notes/k8s-7f3a-draft.md` S1, S6): the watch may ask for previous
 key-values (`isRangeWatchP`; the other options that change which events are sent, fragments and the

@@ -34,7 +34,7 @@ theorem watchGRPCStream.backoffIfUnavailable.wp_proof
   intro wgs ci cd backoff err
   wp_start as ⟨#Hctx, #HC, #Hse, #Hv⟩
   iunfold clientWatchVars at Hv
-  icases Hv with ⟨%ch, %t, %d, #Hch, #Ht, #Hd⟩
+  icases Hv with ⟨%d, #Hd⟩
   wp_auto
   wp_apply wp_isUnavailableErr ci cd err $$ [$HC $Hse] as %b -
   wp_if_destruct

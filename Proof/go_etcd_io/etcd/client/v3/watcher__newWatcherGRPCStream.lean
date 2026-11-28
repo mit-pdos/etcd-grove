@@ -1,13 +1,15 @@
 /-
 Proof of `Spec/go_etcd_io/etcd/client/v3/watcher__newWatcherGRPCStream.lean` (the watch slice's
-unit W-C). Lean-first (no Rocq counterpart).
+unit W-C). Lean-first (no Rocq counterpart). Since etcd-io/etcd#22959 the stream's context is
+`WithCancel(WithoutCancel(inctx))` (until then `WithCancel(&valCtx{inctx})`).
 -/
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.watcher__newWatcherGRPCStream
 public import Spec.go_etcd_io.etcd.client.v3.watchGRPCStream__run
 public import Spec.go_etcd_io.etcd.client.v3.streamKeyFromCtx
-public import Spec.context.WithCancelValCtx
+public import Spec.context.WithoutCancel
+public import Spec.context.WithCancelWithoutCancel
 public import Proof.go_etcd_io.etcd.client.v3.WatchApiLemmas
 
 @[expose] public section
@@ -34,7 +36,8 @@ variable [ctx_sem : context.Assumptions]
 
 set_option maxHeartbeats 0 in
 theorem watcher.newWatcherGRPCStream.wp_proof
-    (wp_WithCancel : context.WithCancelValCtx.spec (GF := GF) (hG := hG))
+    (wp_WithoutCancel : context.WithoutCancel.spec (GF := GF) (hG := hG))
+    (wp_WithCancel : context.WithCancelWithoutCancel.spec (GF := GF) (hG := hG))
     (wp_key : streamKeyFromCtx.spec (GF := GF) (hG := hG))
     (wp_run : watchGRPCStream.run.spec (GF := GF) (hG := hG)) :
     watcher.newWatcherGRPCStream.spec (GF := GF) (hG := hG) := by
@@ -44,9 +47,8 @@ theorem watcher.newWatcherGRPCStream.wp_proof
   iunfold isClientWatcher at Hw'
   icases Hw' with ⟨%callSl, %vs, %Hwnn, #Hrem, #Hco, #Hvs, #Hok, #Hlg, #Hmu, #Hf, #Hlgok, %Hlgb⟩
   wp_auto
-  wp_alloc vcp as Hvc
-  ipersist Hvc
-  wp_apply wp_WithCancel vcp inctx cs om $$ [] as %cx %γc %cancel ⟨#Hcspec, #Hcx, #Hmd, #HcxO⟩
+  wp_apply wp_WithoutCancel inctx
+  wp_apply wp_WithCancel inctx om $$ [] as %cx %γc %cancel ⟨#Hcspec, #Hcx, #Hmd, #HcxO⟩
   · iframe #
   wp_apply wp_key inctx cs om $$ []
   · iframe #

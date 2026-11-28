@@ -35,7 +35,6 @@ public import Proof.google_golang_org.grpc.keepalive.Init
 public import Proof.google_golang_org.grpc.metadata.InitLinked
 public import Proof.google_golang_org.grpc.peer.InitLinked
 public import Proof.google_golang_org.grpc.status.InitLinked
-public import Proof.time.Unix
 public import Proof.math.rand.Float64
 public import Proof.go_etcd_io.etcd.client.v3.jitterUp
 public import Proof.go_etcd_io.etcd.client.v3.backoffLinearWithJitter
@@ -81,8 +80,6 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   wp_auto
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := w64) maxBackoff _ as HmaxBackoff
-  wp_apply wp_GlobalAlloc (V := _root_.Perennial.time.Time) zeroTime _ as HzeroTime
-  wp_apply wp_GlobalAlloc (V := GoChan) valCtxCh _ as HvalCtxCh
   wp_apply wp_GlobalAlloc (V := Loc) defaultOptions _ as HdefaultOptions
   wp_apply wp_GlobalAlloc (V := GoSlice) defaultCallOpts _ as HdefaultCallOpts
   wp_apply wp_GlobalAlloc (V := w64) defaultBackoffJitterFraction _ as HdefaultBackoffJitterFraction
@@ -177,11 +174,7 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   try wp_auto
   wp_apply (EtcdGrove.backoffLinearWithJitter.wp_proof (EtcdGrove.jitterUp.wp_proof EtcdGrove.rand.Float64.wp_proof)) as %bfdo #BdefaultOptions
   try wp_auto
-  -- translated initializer of valCtxCh))
-  -- translated initializer of zeroTime))
   -- translated initializer of maxBackoff))
-  wp_apply chan.wp_make1 (V := Unit) as %ch %γ ⟨#His_ch, %Hcap, Hch⟩
-  wp_apply EtcdGrove.time.Unix.wp_proof as %zt -
   wp_apply (initFuncsOk init.«0» (by mem_tac))
   -- translated initializer of defaultMaxCallRecvMsgSize))
   -- translated initializer of defaultMaxCallSendMsgSize))
@@ -194,8 +187,6 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   ipersist HdefaultUnaryMaxRetries
   ipersist HdefaultBackoffWaitBetween
   ipersist HdefaultBackoffJitterFraction
-  ipersist HvalCtxCh
-  ipersist HzeroTime
   ipersist HmaxBackoff
   ipersist HLeaseResponseChSize
   ipersist Sco

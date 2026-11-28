@@ -2,7 +2,7 @@
 # The client watcher's internals (batch 1b): vocabulary of `watch.go`'s internal specs
 
 Not part of the client's API: the predicates the specs of `watch.go`'s internal functions
-(`watchGRPCStream.*`, `watcher.newWatcherGRPCStream`, `watcher.closeStream`, `valCtx.*`, the
+(`watchGRPCStream.*`, `watcher.newWatcherGRPCStream`, `watcher.closeStream`, the
 `toPB`s) are stated over, so that each of those functions keeps a spec (they were all proved:
 `specs-ref/Spec/go_etcd_io/etcd/client/v3/watchGRPCStream__*.lean`). Only `watch.go`'s own proofs
 import this module; the client-facing statements (`ApiWatch.lean`) mention none of it.
@@ -21,7 +21,7 @@ the channel `watchChAt` is the consumer of.
   context's metadata, `ctxPrin`; the internal specs name it `who`): `s`'s read-only fields (its
   watcher `w` with `∃ c who', watcherHandle w c γ who'` for the teardown's `closeStream`, the stub
   (a `remoteWatchAt`: the stream is made only on a ready client, verify-round W3), the call
-  options, the context `ctx` (a `WithCancel` over a `valCtx`: never done until `cancel`), `ctxKey`,
+  options, the context `ctx` (a `WithCancel` over `WithoutCancel(inctx)`: never done until `cancel`), `ctxKey`,
   `cancel`, the channels, the logger) and the invariants of its channels: `reqc` (a `Watch`'s
   `*watchRequest`, with its `retc`'s protocol: the channel received on it comes with its
   consumer's `watchChAt`; or a `*progressRequest`), `respc` and `errc` (`serveWatchClient`'s
@@ -158,14 +158,15 @@ def watchInternal_persistent.spec : Prop :=
   (∀ wr ctx w, Persistent (initReqAt (GF := GF) wr ctx w)) ∧
   (∀ (α : Type) bl (A : α → IProp GF), Persistent (blockLoggerAt (GF := GF) bl A))
 
-/-- **A `valCtx` is a context never done** (its `Done` the package's never-closed `valCtxCh`, its
-`Err` `nil`, its values `inctx`'s): what `newWatcherGRPCStream` wraps `WithCancel` around. -/
-def valCtx_ctxOk.spec : Prop := ∀ (vc : Loc) (inctx : GoInterface) (dflt p : Principal),
-  isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
-    vc ↦□ ({ Context' := inctx } : go_etcd_io.etcd.client.v3.valCtx) ∗ Context.ctxOk inctx ∗
-    ctxPrin dflt inctx p ⊢
-  Context.ctxOk (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.valCtx.ty) #vc) ∗
-  ctxPrin dflt (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.valCtx.ty) #vc) p
+/-- **`WithoutCancel(inctx)` is a context never done** (its `Done` `nil`, its `Err` `nil`, its values
+`inctx`'s): what `newWatcherGRPCStream` wraps `WithCancel` around (etcd-io/etcd#22959; until then
+etcd's own `valCtx`, `valCtx_ctxOk`). -/
+def withoutCancel_ctxOk.spec : Prop := ∀ (inctx : GoInterface) (dflt p : Principal),
+  isPkgInit (PROP := IProp GF) pkg_id.context ∗ Context.ctxOk inctx ∗ ctxPrin dflt inctx p ⊢
+  Context.ctxOk (interface.mkOk _root_.Perennial.context.withoutCancelCtx.ty
+      #(_root_.Perennial.context.withoutCancelCtx.mk inctx)) ∗
+  ctxPrin dflt (interface.mkOk _root_.Perennial.context.withoutCancelCtx.ty
+      #(_root_.Perennial.context.withoutCancelCtx.mk inctx)) p
 
 /-- A response without events (a progress notification, broadcast to every substream) may be
 shared: its header is read-only, it has no events. -/

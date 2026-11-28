@@ -1412,11 +1412,8 @@ abbrev clientv3Init : IProp GF :=
     (∃ d : time.Duration, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffWaitBetween ↦□ d) ∗
     (∃ f : w64, globalAddr go_etcd_io.etcd.client.v3.defaultBackoffJitterFraction ↦□ f) ∗
     -- (2026-10-18: `client/v3`'s `clientWatchVars`, which the watcher took as a premise)
-    -- `watch.go`'s `valCtxCh`, `zeroTime`, `maxBackoff`
-    (∃ (ch : GoChan) (t : time.Time) (d : time.Duration),
-      globalAddr go_etcd_io.etcd.client.v3.valCtxCh ↦□ ch ∗
-      globalAddr go_etcd_io.etcd.client.v3.zeroTime ↦□ t ∗
-      globalAddr go_etcd_io.etcd.client.v3.maxBackoff ↦□ d) ∗
+    -- `watch.go`'s `maxBackoff` (and until etcd-io/etcd#22959 `valCtxCh`, `zeroTime`)
+    (∃ d : time.Duration, globalAddr go_etcd_io.etcd.client.v3.maxBackoff ↦□ d) ∗
     -- (item 1, the client lease, 2026-10-18) `lease.go`'s `LeaseResponseChSize` (never written)
     globalAddr go_etcd_io.etcd.client.v3.LeaseResponseChSize ↦□ (W64 16 : w64) ∗
     -- (real fmt stage 1, 2026-11-24) `client.go`'s `clientTargetSeq`, the counter `Client.dial`

@@ -7664,3 +7664,16 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retryApplyOk`). No top-level statement changes.
 - **Decision.** (1) option (a) and (2) decided by the user (through the coordinator, 2026-11-26); (2) with an
   independent axiom review before landing (`notes/axiom-review/s3-interceptor.md`).
+
+## 2026-11-28: `valCtx_ctxOk` follows the code to `WithoutCancel` (pr-nocrash/etcd-22959, not landed)
+
+- **Spec.** `valCtx_ctxOk.spec` (`SpecPlan/Spec/go_etcd_io/etcd/client/v3/WatchInternal.lean`) and the specs of
+  `valCtx.{Deadline,Done,Err}`.
+- **Defect.** None in the specs: etcd-io/etcd#22959 deletes `valCtx` (its type, methods and `valCtxCh`/`zeroTime`)
+  and builds the watch stream's context as `WithCancel(WithoutCancel(inctx))`, so the names they are stated over
+  no longer exist.
+- **Evidence.** The PR's `client/v3/watch.go`; the main tree's proof of `newWatcherGRPCStream` over
+  `context.WithoutCancel.spec` and `context.WithCancelWithoutCancel.spec` (`notes/pr-nocrash/etcd-22959.md`).
+- **Change.** The three `valCtx` specs deleted; `valCtx_ctxOk.spec` becomes `withoutCancel_ctxOk.spec` (the same law
+  of `WithoutCancel(inctx)`'s value).
+- **Decision.** Made in the PR experiment's branch only (it follows the PR's code).

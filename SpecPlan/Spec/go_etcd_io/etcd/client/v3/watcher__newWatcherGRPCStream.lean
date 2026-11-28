@@ -1,5 +1,5 @@
 /-
-`(*watcher).newWatcherGRPCStream(inctx)`: a stream over `WithCancel(&valCtx{inctx})` (`valCtx_ctxOk`, `Context.WithCancel.spec`, `ctxPrin_child`), its channels, `run` forked (with `wgsRun` at `RunM.init` and `wgsDoneTok`). Users: `Watch`, `RequestProgress` (under `mu`).
+`(*watcher).newWatcherGRPCStream(inctx)`: a stream over `WithCancel(WithoutCancel(inctx))` (`withoutCancel_ctxOk`; etcd-io/etcd#22959, until then `WithCancel(&valCtx{inctx})`, `Context.WithCancel.spec`, `ctxPrin_child`), its channels, `run` forked (with `wgsRun` at `RunM.init` and `wgsDoneTok`). Users: `Watch`, `RequestProgress` (under `mu`).
 Internal (`WatchInternal.lean`'s vocabulary). **Changes** from `specs-ref`'s file of the same
 name: restated over this branch's vocabulary (the old `isWGS`, `WEnv`, `watchSrvFacts` gone).
 verify-round (W3): `clientReady c` turns the handle's gated stub into the `remoteWatchAt` that
