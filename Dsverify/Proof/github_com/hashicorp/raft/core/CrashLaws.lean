@@ -2506,7 +2506,7 @@ theorem dead_vacant {E : CoPset} (hE : ↑gprotN ⊆ E)
     Inv γ ∗ deadCore γ rc i X ∗ rc'.ownL A' ∗ rc'.ownS D' ∗ rc'.ownSS lat' ⊢ |={E}=>
       ∃ X' : SrvDur, srvVacant γ rc' i X' ∗
         ⌜X'.s.cidx = 0 ∧ X'.tp = none ∧ X'.A = A' ∧ X'.D = D' ∧ X'.lat = lat' ∧
-          X'.s.log = X.s.log ∧ X'.s.dur = X.s.dur⌝ := by
+          X'.s.log = X.s.log ∧ X'.s.dur = X.s.dur ∧ X'.dp = X.dp⌝ := by
   obtain ⟨hAm, hAci, hstg, hD', hlat', hsnap⟩ := h
   iintro ⟨#HI, Hc, HL, HS, HSS⟩
   iunfold deadCore at Hc
@@ -2632,7 +2632,7 @@ theorem dead_vacant {E : CoPset} (hE : ↑gprotN ⊆ E)
   ipureintro
   refine ⟨⟨(logOk_m X.A A' _ _ hAm).2 hlo, hlc, ?_, ?_, by rw [hAci]; exact hci,
     hstg, rfl, ⟨⟨hdl, fun x st id h => (by cases h), by rw [hlat']; exact hll⟩, hcd,
-      Or.inl rfl, by rw [hlat']; exact hq5b⟩⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      Or.inl rfl, by rw [hlat']; exact hq5b⟩⟩, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
   · rw [hD']
     unfold voteMatches at hvm ⊢
     obtain ⟨h1, h2⟩ := hvm
