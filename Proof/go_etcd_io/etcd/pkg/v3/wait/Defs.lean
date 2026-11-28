@@ -72,18 +72,37 @@ variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF] [GoLocalCon
 variable [sem : go.Semantics]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- **`id` was registered** (persistent) with a channel whose consumer token is named `t`: the
-names of `id`'s shard (`id % 64`) in the wait's ghost map `γw` (the shard's live map `γs`, its
-record `γr` of every id ever registered there; `wait/List.lean`), and `id`'s element of `γr`: `t`
-and the name `g` of the registration's flag, exclusive while the registration is live, discarded
-(`waitGone`) once a `Trigger` took it out. (An id is registered at most once: `Register` takes the
-id's slot.) -/
+/-- **A registration's record** (etcd#21401, pr-nocrash follow-up 4): the registered id, its
+channel's consumer token's name, whether the registration is final (its id's slot kept by the
+registry forever: no later registration of the id) and the name of its escrow token (a non-final
+registration's proposer takes the slot back with it once the registration is gone). Records are
+keyed by the registration's flag's name, fresh per registration. -/
+abbrev WaitRec := w64 × GName × Bool × GName
+
+/-- **`id` was registered, finally** (persistent) with a channel whose consumer token is named
+`t`: the names of `id`'s shard (`id % 64`) in the wait's ghost map `γw` (the shard's live map
+`γs`, its record `γr` of every registration ever made there; `wait/List.lean`), and the
+registration's element of `γr`, keyed by its flag `g` (exclusive while the registration is live,
+discarded, `waitGone`, once a `Trigger` took it out). (A final registration keeps the id's slot:
+the id is never registered again. Since etcd#21401 an id may be registered again after a
+non-final registration, `waitEsc`.) -/
 def waitRegd (γw : GName) (id : w64) (t : GName) : IProp GF :=
-  iprop(∃ (γs γr g : GName), (id % W64 64) ↪[γw]□ (γs, γr) ∗ id ↪[γr]□ (t, g))
+  iprop(∃ (γs γr g e : GName), (id % W64 64) ↪[γw]□ (γs, γr) ∗
+    g ↪[γr]□ ((id, t, true, e) : WaitRec))
 
 instance waitRegd_persistent (γw : GName) (id : w64) (t : GName) :
     Persistent (waitRegd (GF := GF) γw id t) := by
   unfold waitRegd; infer_instance
+
+/-- **A non-final registration's escrow** (exclusive; etcd#21401, pr-nocrash follow-up 4): the
+registration of `id` with the consumer token named `t` and the flag `g`, not final, and its escrow
+token. Once the registration is gone (its flag discarded, which its channel's value carries), the
+escrow gives the id's slot back (`isWait`'s reclaim law), so that the proposer can register the
+id again (`Authenticate`'s retry loop, under the interceptor's request id). Held, it also says
+that no later registration of `id` is live (`Trigger(id, nil)`'s premise). -/
+def waitEsc (γw : GName) (id : w64) (t g : GName) : IProp GF :=
+  iprop(∃ (γs γr e : GName), (id % W64 64) ↪[γw]□ (γs, γr) ∗
+    g ↪[γr]□ ((id, t, false, e) : WaitRec) ∗ dghostVar e (DFrac.own 1) ())
 
 end waitG1
 
@@ -94,13 +113,14 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 
-/-- **`id`'s registration is gone** (persistent): it was registered (with the consumer token
-named `t`) and a `Trigger(id, _)` took it out of the registry since, so its channel has been or
-is being sent its one value (the expectation's, or the proposer's `nil` with its consumer token):
-`IsRegistered(id)` returning `false` to a caller that knew of the registration says this. -/
+/-- **`id`'s final registration is gone** (persistent): it was registered finally (with the
+consumer token named `t`) and a `Trigger(id, _)` took it out of the registry since, so its channel
+has been or is being sent its one value (the expectation's, or the proposer's `nil` with its
+consumer token): `IsRegistered(id)` returning `false` to a caller that knew of the registration
+says this. -/
 def waitGone (γw : GName) (id : w64) (t : GName) : IProp GF :=
-  iprop(∃ (γs γr g : GName), (id % W64 64) ↪[γw]□ (γs, γr) ∗ id ↪[γr]□ (t, g) ∗
-    dghostVar g DFrac.discard ())
+  iprop(∃ (γs γr g e : GName), (id % W64 64) ↪[γw]□ (γs, γr) ∗
+    g ↪[γr]□ ((id, t, true, e) : WaitRec) ∗ dghostVar g DFrac.discard ())
 
 instance waitGone_persistent (γw : GName) (id : w64) (t : GName) :
     Persistent (waitGone (GF := GF) γw id t) := by
@@ -133,26 +153,46 @@ def waitTrig (R : w64 → (GoInterface → IProp GF) → IProp GF) (id : w64) (x
     IProp GF :=
   iprop(∀ Ψ, R id Ψ -∗ Ψ x)
 
+/-- What `Register(id)` returns (`fin`: a final registration; etcd#21401 follow-up 4): the
+channel's receive right for `Ψ` and the final record, or, not final, the receive right for `Ψ`
+with the registration's flag discarded (what its escrow needs to give the slot back) and the
+escrow. -/
+def waitRegRes (γw : GName) (id : w64) (fin : Bool) (Ψ : GoInterface → IProp GF) (ch : Loc) :
+    IProp GF :=
+  iprop(∃ γh : HandoffNames, if fin then waitRecv γh ch Ψ ∗ waitRegd γw id γh.takenName
+    else ∃ g : GName, waitRecv γh ch (fun x => iprop(Ψ x ∗ dghostVar g DFrac.discard ())) ∗
+      waitEsc γw id γh.takenName g)
+
+theorem waitRegRes_true (γw : GName) (id : w64) (Ψ : GoInterface → IProp GF) (ch : Loc) :
+    waitRegRes (GF := GF) γw id true Ψ ch =
+      iprop(∃ γh : HandoffNames, waitRecv γh ch Ψ ∗ waitRegd γw id γh.takenName) := by
+  simp [waitRegRes]
+
 /-- **The `wait.Wait` `w`** (persistent: the contract `New` establishes; see the file header),
 with the ids' names `γi` (their wait slots), the registered ids' ghost map `γw`, the
-registration condition `R` (persistent) and the reader's resource `RD`. -/
+registration condition `R` (persistent) and the reader's resource `RD`. (etcd#21401, follow-up 4:
+`Register` final or not, `Trigger(id, nil)` from a non-final registration's proposer, and the
+reclaim law: a gone non-final registration's escrow gives the id's slot back.) -/
 def isWait (w : GoInterface) (γi : IdNames) (γw : GName)
     (R : w64 → (GoInterface → IProp GF) → IProp GF) (RD : IProp GF) : IProp GF :=
   iprop(∃ wi : GoInterfaceOk, ⌜w = GoInterface.ok wi⌝ ∗
-    □ (∀ (id : w64) (Ψ : GoInterface → IProp GF),
+    □ (∀ (id : w64) (fin : Bool) (Ψ : GoInterface → IProp GF),
       {{ idSlot γi id ∗ □ R id Ψ }}
         (App (Val #(methods wi.ty go!"Register" wi.v)) (Val #id))
-      {{ (ch : Loc), RET #ch; ∃ γh, waitRecv γh ch Ψ ∗ waitRegd γw id γh.takenName }}) ∗
+      {{ (ch : Loc), RET #ch; waitRegRes γw id fin Ψ ch }}) ∗
     □ (∀ (id : w64) (x : GoInterface),
       {{ (∃ t : GName, waitGone γw id t) ∨
           (∃ γh : HandoffNames, ⌜x = GoInterface.nil⌝ ∗ handoffConsumer γh false ∗
-            waitRegd γw id γh.takenName) ∨ waitTrig R id x }}
+            (waitRegd γw id γh.takenName ∨ ∃ g : GName, waitEsc γw id γh.takenName g)) ∨
+          waitTrig R id x }}
         (App (App (Val #(methods wi.ty go!"Trigger" wi.v)) (Val #id)) (Val #x))
       {{ RET #(); True }}) ∗
     □ (∀ (id : w64) (ot : Option GName),
       {{ RD ∗ waitRegdOpt γw id ot }}
         (App (Val #(methods wi.ty go!"IsRegistered" wi.v)) (Val #id))
-      {{ (b : Bool), RET #b; RD ∗ (⌜b = true⌝ ∨ waitGoneOpt γw id ot) }}))
+      {{ (b : Bool), RET #b; RD ∗ (⌜b = true⌝ ∨ waitGoneOpt γw id ot) }}) ∗
+    □ (∀ (id : w64) (t g : GName),
+      waitEsc γw id t g -∗ dghostVar g DFrac.discard () -∗ £ 1 ={⊤}=∗ idSlot γi id))
 
 instance isWait_persistent (w : GoInterface) (γi : IdNames) (γw : GName)
     (R : w64 → (GoInterface → IProp GF) → IProp GF) (RD : IProp GF) :

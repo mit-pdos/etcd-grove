@@ -89,11 +89,13 @@ theorem wait_shard_init (γi : IdNames) (γw : GName) (R : w64 → (GoInterface 
         waitShardReader γi γw R ea k := by
   iintro Hgw Hl Hm Hmap
   imod ghost_map_alloc_empty (K := w64) (V := Loc) with ⟨%γs, Hg⟩
-  imod ghost_map_alloc_empty (K := w64) (V := GName × GName) with ⟨%γr, Hgr⟩
+  imod ghost_map_alloc_empty (K := GName) (V := WaitRec) with ⟨%γr, Hgr⟩
   imod ghost_map_insert_persist k (γs, γr) hk $$ Hgw with ⟨Hgw, #Hnm⟩
   icases (waitAuth_halves γs ∅).1 $$ Hg with ⟨Hg1, Hg2⟩
   imod inv_alloc waitShardN ⊤ (waitShardInv γi R γs γr) $$ [Hg2 Hgr] with #Hinv
-  · inext; unfold waitShardInv; iexists ∅, ∅; iframe Hg2 Hgr
+  · inext; unfold waitShardInv; iexists ∅, ∅, ∅; iframe Hg2 Hgr
+    isplitr
+    · ipureintro; intro k; simp
     isplitl []
     · iapply BigSepM.bigSepM_empty.2; iempintro
     unfold waitRegs
@@ -255,10 +257,10 @@ theorem wait.New.wp_proof
       · ipureintro; rfl
       isplitr
       · imodintro
-        iintro %id %Ψ %Φ'
+        iintro %id %fin %Ψ %Φ'
         imodintro
         iintro ⟨Hs, #HRi⟩ HΦ'
-        iapply (hR res_ptr γi γw R id Ψ) $$ [Hs] HΦ'
+        iapply (hR res_ptr γi γw R id fin Ψ) $$ [Hs] HΦ'
         iframe Hs Hpkg Hlist HRi
       isplitr
       · imodintro
@@ -267,12 +269,16 @@ theorem wait.New.wp_proof
         iintro Hp HΦ'
         iapply (hT res_ptr γi γw R id x) $$ [Hp] HΦ'
         iframe Hp Hpkg Hlist
+      isplitr
       · imodintro
         iintro %id %ot %Φ'
         imodintro
         iintro ⟨Hrd, #Hk⟩ HΦ'
         iapply (hI res_ptr γi γw R id ot) $$ [Hrd] HΦ'
         iframe Hrd Hpkg Hk
+      · imodintro
+        iintro %id %t %g Hesc #Hd Hlc
+        iapply waitList_reclaim res_ptr γi γw R id t g $$ Hlist Hesc Hd Hlc
     · iunfold waitListReader
       iexists sl
       iframe e

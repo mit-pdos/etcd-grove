@@ -67,17 +67,18 @@ theorem wait.list.IsRegistered.wp_proof : wait.list.IsRegistered.spec (GF := GF)
       | some t =>
         iunfold waitRegdOpt at Hreg
         iunfold waitRegd at Hreg
-        icases Hreg with ⟨%γs', %γr', %g, #Hnm', #Hrg⟩
+        icases Hreg with ⟨%γs', %γr', %g, %e, #Hnm', #Hrg⟩
         rw [← hk]
         ihave %Hagree := ghostMapElem_agree $$ Hnm Hnm'
         cases Hagree
-        imod waitShard_gone γi R γs γr id M _ t g hM $$ Hinv Hlc1 Hg Hrg with ⟨Hg, #Hd⟩
+        imod waitShard_gone γi R γs γr id M _ g ((id, t, true, e) : WaitRec) rfl hM
+          $$ Hinv Hlc1 Hg Hrg with ⟨Hg, #Hd⟩
         imodintro
         iframe Hg
         iright
         iunfold waitGoneOpt
         iunfold waitGone
-        iexists γs, γr, g
+        iexists γs, γr, g, e
         rw [← hk]
         iframe #
   imod Hgone with ⟨Hg, Hb⟩

@@ -1015,7 +1015,7 @@ theorem isWait_waitOk (w : GoInterface) (γi : IdNames) (γw : GName)
       waitOk w RD (fun ot id => waitRegdOpt γw id ot) (fun ot id => waitGoneOpt γw id ot) := by
   iintro H
   iunfold isWait at H
-  icases H with ⟨%wi, %Hw, -, -, #HI⟩
+  icases H with ⟨%wi, %Hw, -, -, #HI, -⟩
   iunfold waitOk
   iexists wi
   iframe HI

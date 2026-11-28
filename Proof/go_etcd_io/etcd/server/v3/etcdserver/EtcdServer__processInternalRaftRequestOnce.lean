@@ -212,13 +212,15 @@ local macro "piro_tail" : tactic => `(tactic| (
     icases Hwait with ⟨%wi, %Hwi', #HReg, #HTrig, -⟩
     rw [Hwi']
     (try wp_auto)
-    wp_apply HReg $$ %id %(resultΨM on E ρ rq' F) [Hslot] as %ch ⟨%γh, Hrecv, #Hregd⟩
+    wp_apply HReg $$ %id %true %(resultΨM on E ρ rq' F) [Hslot] as %ch Hres
     · iframe Hslot
       imodintro
       iunfold reqWaitRM
       iexists bs, rq', γf, F
       iframe Hclaim Hfl
       ipureintro; exact ⟨Hdec, rfl, Hpfx⟩
+    rw [waitRegRes_true]
+    icases Hres with ⟨%γh, Hrecv, #Hregd⟩
     (try wp_auto)
     wp_apply hTO (structFieldRef EtcdServer go!"Cfg" s) v.electionTicks v.tickMs $$ [] as %tmo -
     · iframe #
@@ -291,7 +293,7 @@ local macro "piro_tail" : tactic => `(tactic| (
       wp_apply HInc
       (try wp_auto)
       wp_apply HTrig $$ %_ %_ [Hcons]
-      · iright; ileft; iexists γh; iframe Hcons Hregd; ipureintro; rfl
+      · iright; ileft; iexists γh; iframe Hcons; isplitr; (· ipureintro; rfl); ileft; iexact Hregd
       (try wp_auto)
       wp_apply Hcancel
       run_metrics
@@ -491,7 +493,7 @@ local macro "piro_tail" : tactic => `(tactic| (
           wp_apply HInc
           (try wp_auto)
           wp_apply HTrig $$ %_ %_ [Hcons]
-          · iright; ileft; iexists γh; iframe Hcons Hregd; ipureintro; rfl
+          · iright; ileft; iexists γh; iframe Hcons; isplitr; (· ipureintro; rfl); ileft; iexact Hregd
           (try wp_auto)
           wp_apply hED cctx _ $$ [HCC] as %cerr ⟨%Hcerr, #Hcerrv⟩
           · iframe #

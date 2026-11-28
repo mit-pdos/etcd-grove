@@ -31,7 +31,8 @@ abbrev wait.list.Trigger.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.wait ∗ waitList l γi γw R ∗
       ((∃ t : GName, waitGone γw id t) ∨
         (∃ γh : HandoffNames, ⌜x = GoInterface.nil⌝ ∗ handoffConsumer γh false ∗
-          waitRegd γw id γh.takenName) ∨ waitTrig R id x) }}
+          (waitRegd γw id γh.takenName ∨ ∃ g : GName, waitEsc γw id γh.takenName g)) ∨
+        waitTrig R id x) }}
     (App (App (Val (l @!! go.GoType.PointerType wait.list'.ty @!! go!"Trigger")) (Val #id))
       (Val #x))
   {{ RET #(); True }}

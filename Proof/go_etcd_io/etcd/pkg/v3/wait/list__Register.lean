@@ -49,8 +49,13 @@ theorem start_handoff_dep {V : Type} [Pos.Countable V] [ZeroVal V] [TypedPointst
   iframe #
   ipureintro; rfl
 
+/-- The value a registration's receiver expects: the expectation's, and (not final) the
+registration's flag discarded. -/
+def waitPost (fin : Bool) (g : GName) (Ψ : GoInterface → IProp GF) : GoInterface → IProp GF :=
+  if fin then Ψ else fun x => iprop(Ψ x ∗ dghostVar g DFrac.discard ())
+
 theorem wait.list.Register.wp_proof : wait.list.Register.spec (GF := GF) (hG := hG) := by
-  intro l γi γw R id Ψ
+  intro l γi γw R id fin Ψ
   wp_start as ⟨#Hl, Hslot, #HR⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -65,13 +70,21 @@ theorem wait.list.Register.wp_proof : wait.list.Register.spec (GF := GF) (hG := 
   ihave #Hs := Hsh $$ %n %hn64
   iunfold waitShard at Hs
   icases Hs with ⟨%mref, %γs, %γr, #Hnm, #Hm, #Hg, #Hinv⟩
+  imod dghostVar_alloc (GF := GF) () with ⟨%g, Hflag⟩
+  imod dghostVar_alloc (GF := GF) () with ⟨%e, Hesc⟩
+  ihave #HΨ : iprop(□ (∀ x, Ψ x -∗ dghostVar (GF := GF) g DFrac.discard () -∗ waitPost fin g Ψ x)) $$ []
+  · imodintro
+    iintro %x HΨx #Hd
+    cases fin
+    · simp only [waitPost, Bool.false_eq_true, ↓reduceIte]; iframe HΨx Hd
+    · simp only [waitPost, ↓reduceIte]; iexact HΨx
   wp_auto
   wp_apply wp_with_defer as %defer defer
   wp_apply chan.wp_make2 (V := GoInterface) (W64 1) as %ch %γc ⟨#Hch, %Hcap, Hoc⟩
   · ipureintro; decide
   (try simp only [show (W64 1 = W64 0) = False by decide, ↓reduceIte] at *)
-  imod start_handoff_dep ch (fun γh => waitVal γh Ψ) iprop(True) iprop(False) γc $$ Hch Hoc
-    with ⟨%γh, %Hγh, #Hh, Hp, Hc⟩
+  imod start_handoff_dep ch (fun γh => waitVal γh (waitPost fin g Ψ)) iprop(True) iprop(False) γc
+    $$ Hch Hoc with ⟨%γh, %Hγh, #Hh, Hp, Hc⟩
   (try wp_auto)
   (try simp only [hidx, and_self, ↓reduceIte])
   (try rw [hn'])
@@ -97,20 +110,37 @@ theorem wait.list.Register.wp_proof : wait.list.Register.spec (GF := GF) (hG := 
     rw [hn']
     wp_auto
     wp_apply wp_mapInsert $$ [$Hmap] as Hmap
-    imod waitShard_register γi R γs γr id M ch hM γh Ψ $$ Hinv Hlc1 Hga Hslot Hh Hp HR
-      with ⟨Hga, %g, #Hr⟩
+    imod waitShard_register γi R γs γr id M ch hM γh Ψ (waitPost fin g Ψ) fin e g
+      $$ Hinv Hlc1 Hga Hslot Hh Hp HR Hflag HΨ with ⟨Hga, #Hr⟩
     wp_apply sync.RWMutex.wp_Unlock_guard $$ [$Hlk Hga Hmap]
     · inext; iunfold waitShardP; iexists _; iframe
     (try wp_auto)
     iapply HΦ
+    iunfold waitRegRes
     iexists γh
-    isplitl [Hc]
-    · iunfold waitRecv
-      iframe Hc Hh
-    iunfold waitRegd
-    iexists γs, γr, g
-    rw [← hk]
-    iframe #
+    cases fin
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      iexists g
+      isplitl [Hc]
+      · iunfold waitRecv
+        iframe Hc
+        simp only [waitPost, Bool.false_eq_true, ↓reduceIte] at *
+        iexact Hh
+      iunfold waitEsc
+      iexists γs, γr, e
+      rw [← hk]
+      iframe Hesc
+      iframe #
+    · simp only [↓reduceIte]
+      isplitl [Hc]
+      · iunfold waitRecv
+        iframe Hc
+        simp only [waitPost, ↓reduceIte] at *
+        iexact Hh
+      iunfold waitRegd
+      iexists γs, γr, g, e
+      rw [← hk]
+      iframe #
 
 end proof
 

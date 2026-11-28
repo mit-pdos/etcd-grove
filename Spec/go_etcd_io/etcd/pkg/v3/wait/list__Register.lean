@@ -22,14 +22,15 @@ variable [sem : go.Semantics]
 
 /-- `l.Register(id)`, with the id's slot (so the `dup id` panic does not happen) and an
 expectation `Ψ` the registration condition allows: a channel to receive one value satisfying `Ψ`
-from (`waitRecv`), and the record of the registration. -/
+from (`waitRecv`), and the record of the registration: final (`fin`), or (etcd#21401 follow-up 4)
+not final, with its escrow (`waitRegRes`). -/
 abbrev wait.list.Register.spec : Prop :=
   ∀ (l : Loc) (γi : IdNames) (γw : GName) (R : w64 → (GoInterface → IProp GF) → IProp GF)
-    (id : w64) (Ψ : GoInterface → IProp GF),
+    (id : w64) (fin : Bool) (Ψ : GoInterface → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.wait ∗ waitList l γi γw R ∗
       idSlot γi id ∗ □ R id Ψ }}
     (App (Val (l @!! go.GoType.PointerType wait.list'.ty @!! go!"Register")) (Val #id))
-  {{ (ch : Loc), RET #ch; ∃ γh, waitRecv γh ch Ψ ∗ waitRegd γw id γh.takenName }}
+  {{ (ch : Loc), RET #ch; waitRegRes γw id fin Ψ ch }}
 
 end spec
 
