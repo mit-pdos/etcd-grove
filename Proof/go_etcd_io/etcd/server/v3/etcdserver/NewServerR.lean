@@ -1496,7 +1496,7 @@ theorem NewServer.wp_proofRG
   ihave #Hlrdinv : lease.lessorRdInv (GF := GF) γl $$ []
   · ihave #Hli := Hlinv
     iunfold lease.lessorInv at Hli
-    icases Hli with ⟨-, -, -, #H⟩
+    icases Hli with ⟨-, -, -, #H, -⟩
     iexact H
   ihave ⟨Hw0, Hst4⟩ : srvApi.wStQ E₀.γs (1 : Qp).half.half (kvModel ρ.rd.kv A) (crevOf ρ.rd.kv A) ∗
       ghostVar E₀.γs.st (1 : Qp).half.half ((kvModel ρ.rd.kv A), (none : Option (List mvcc.Change))) $$ [Hw0]
