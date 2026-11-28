@@ -239,17 +239,19 @@ theorem hraft_robust : hraft_robust.spec := by
         rw [← hKD]
         iapply (wp_orchProg EtcdGrove.hraftnet.wp_Orch K γp) $$ [HP] Hgs
         iapply orchShare_atFs G Lexts Lheap Lgs Lthr Lcr K γp $$ HP
-      · rw [if_neg (by omega), show 1 + c - 1 = c by omega]
+      · dsimp only
+        rw [if_neg (by omega), show 1 + c - 1 = c by omega]
         iintro HP Hgs
         rw [← hKD] at hc ⊢
         iapply (wp_clientProg EtcdGrove.hraftnet.wp_Client K c hc hrb64) $$ [HP] Hgs
         iapply cliShare_atFs G Lexts Lheap Lgs Lthr Lcr K c $$ HP
+    letI hG0 : HeapGS .hasLC kvraftGF := atStartFs lctx G
     isplitl [Hss]
     · -- every server's first generation
       ihave Hss := range'_one_bigSepL d.servers.length (fun j => srvShare (hG := atStartFs lctx G) K j) $$ Hss
       unfold hraft_dist.crashServers
       iapply (bigSepL_range_map d.servers.length _ _ _ (fun k hk => ?_)) $$ Hss
-      have hk' : k + 1 ≤ K.D.ns := by rw [hKD]; omega
+      have hk' : 1 + k ≤ K.D.ns := by rw [hKD]; show 1 + k ≤ d.servers.length; omega
       iintro Hsh %hfs
       ihave H := rserver.rsrvPc_first K (1 + k) ⟨by omega, by omega⟩ _ hfs (hdir k hk).1 (hdir k hk).2 $$ Hsh
       rw [show 1 + k = k + 1 by omega]
@@ -261,7 +263,8 @@ theorem hraft_robust : hraft_robust.spec := by
       · simp only [↓reduceIte]; iexact Ho
       iapply (bigSepL_range_map d.clients.length _ _ _ (fun k hk => ?_)) $$ Hcs
       show cliShare (hG := atStartFs lctx G) (ρ := ρ) K k ⊢ _
-      rw [if_neg (by omega), show k + 1 - 1 = k by omega]
+      dsimp only
+      rw [if_neg (show k + 1 ≠ 0 by omega), show k + 1 - 1 = k by omega]
   · refine robust_of_netFsBootT (GF := kvraftGF) [] (hraft_dist.crashServers d σ)
       (hraft_dist.stableMachines d σ) g hraftThreadBound hraftStepBound List.nodup_nil (by simp) ?_
     intro G π hrb

@@ -65,7 +65,7 @@ local macro "bad_finish" : tactic => `(tactic|
 /-- **The orchestrator's machine** (see the file header). -/
 theorem wp_orchProg [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
     (wp_Orch : Orch.spec (GF := GF) (hG := hG)) (K : HK GF) (γp : PendNames) :
-    ⊢ orchShare K γp -∗ ownGoState ∅ -∗
+    ⊢ orchShare K γp -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (hraft_dist.orchProg K.D) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs
   unfold hraft_dist.orchProg
@@ -73,7 +73,7 @@ theorem wp_orchProg [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
   wp_apply (boot_hraftnet kitG_own) $$ Hown as ⟨-, #Hkp, Hcu⟩
   wp_pures
   wp_bind (hraft_dist.deploymentLit K.D)
-  iapply wp_deploymentLit
+  iapply hraft_dist.wp_deploymentLit
   iintro %v #Hrepr
   ihave #Hsy : (isPkgInit (PROP := IProp GF) pkg_id.sync) $$ []
   · iPkgInit
@@ -90,7 +90,7 @@ theorem wp_orchProg [ρ : RemoteGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
 /-- **Client `c`'s machine** (see the file header). -/
 theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG := hG)) (K : HK GF)
     (c : Nat) (hc : c < K.D.nc) (hrb : receiptBound GF ≤ 2 ^ 64) :
-    ⊢ cliShare K c -∗ ownGoState ∅ -∗
+    ⊢ cliShare K c -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗
       WP (hraft_dist.clientProg K.D c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs
   unfold hraft_dist.clientProg
@@ -98,7 +98,7 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG :=
   wp_apply (boot_hraftnet kitG_own) $$ Hown as ⟨-, #Hkp, Hcu⟩
   wp_pures
   wp_bind (hraft_dist.deploymentLit K.D)
-  iapply wp_deploymentLit
+  iapply hraft_dist.wp_deploymentLit
   iintro %v #Hrepr
   ihave #Hsy : (isPkgInit (PROP := IProp GF) pkg_id.sync) $$ []
   · iPkgInit
@@ -119,7 +119,7 @@ theorem wp_clientProg [ρ : RemoteGS] (wp_Client : Client.spec (GF := GF) (hG :=
 theorem wp_serverProg (wp_Server : Server.spec (GF := GF) (hG := hG))
     [htb : ThreadBoundLe GF (2 ^ 28)] (K : HK GF) (k : Nat) (hk : k < K.D.ns)
     (hb : receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31) :
-    ⊢ srvShare K (k + 1) -∗ ownGoState ∅ -∗ threadTok -∗
+    ⊢ srvShare K (k + 1) -∗ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ threadTok -∗
       WP (hraft_dist.serverProg K.D k) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hsh Hgs Htok
   unfold hraft_dist.serverProg
@@ -127,7 +127,7 @@ theorem wp_serverProg (wp_Server : Server.spec (GF := GF) (hG := hG))
   wp_apply (boot_hraftnet kitG_own) $$ Hown as ⟨-, #Hkp, Hcu⟩
   wp_pures
   wp_bind (hraft_dist.deploymentLit K.D)
-  iapply wp_deploymentLit
+  iapply hraft_dist.wp_deploymentLit
   iintro %v #Hrepr
   ihave #Hlog : (isPkgInit (PROP := IProp GF) pkg_id.log) $$ []
   · iPkgInit
@@ -148,14 +148,14 @@ theorem wp_serverProg (wp_Server : Server.spec (GF := GF) (hG := hG))
 /-- **The orchestrator's machine on a malformed deployment** (see the file header). -/
 theorem wp_orchProg_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (d : hraft_dist.Deployment) (hd : ¬ d.WF) :
-    ⊢ ownGoState ∅ -∗ WP (hraft_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
+    ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ WP (hraft_dist.orchProg d) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs
   unfold hraft_dist.orchProg
   ihave Hown := ownInitializing_of_empty (gOff bootS1 (getIsPkgInit (GF := GF))) $$ Hgs
   wp_apply (boot_hraftnet kitG_own) $$ Hown as ⟨-, #Hkp, -⟩
   wp_pures
   wp_bind (hraft_dist.deploymentLit d)
-  iapply wp_deploymentLit
+  iapply hraft_dist.wp_deploymentLit
   iintro %v #Hrepr
   wp_func_call
   wp_call
@@ -168,14 +168,14 @@ theorem wp_orchProg_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
 /-- **Client `c`'s machine on a malformed deployment** (see the file header). -/
 theorem wp_clientProg_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (d : hraft_dist.Deployment) (hd : ¬ d.WF) (c : Nat) :
-    ⊢ ownGoState ∅ -∗ WP (hraft_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
+    ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ WP (hraft_dist.clientProg d c) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs
   unfold hraft_dist.clientProg
   ihave Hown := ownInitializing_of_empty (gOff bootS1 (getIsPkgInit (GF := GF))) $$ Hgs
   wp_apply (boot_hraftnet kitG_own) $$ Hown as ⟨-, #Hkp, -⟩
   wp_pures
   wp_bind (hraft_dist.deploymentLit d)
-  iapply wp_deploymentLit
+  iapply hraft_dist.wp_deploymentLit
   iintro %v #Hrepr
   wp_func_call
   wp_call
@@ -188,14 +188,14 @@ theorem wp_clientProg_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG)
 /-- **Server `k`'s machine on a malformed deployment** (see the file header). -/
 theorem wp_serverProg_bad (wp_WellFormed : WellFormed.spec (GF := GF) (hG := hG))
     (d : hraft_dist.Deployment) (hd : ¬ d.WF) (k : Nat) :
-    ⊢ ownGoState ∅ -∗ WP (hraft_dist.serverProg d k) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
+    ⊢ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ -∗ WP (hraft_dist.serverProg d k) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }} := by
   iintro Hgs
   unfold hraft_dist.serverProg
   ihave Hown := ownInitializing_of_empty (gOff bootS1 (getIsPkgInit (GF := GF))) $$ Hgs
   wp_apply (boot_hraftnet kitG_own) $$ Hown as ⟨-, #Hkp, -⟩
   wp_pures
   wp_bind (hraft_dist.deploymentLit d)
-  iapply wp_deploymentLit
+  iapply hraft_dist.wp_deploymentLit
   iintro %v #Hrepr
   wp_func_call
   wp_call

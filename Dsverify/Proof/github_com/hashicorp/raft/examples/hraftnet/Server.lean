@@ -28,6 +28,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : Assumptions]
 variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
+variable [bvi : go.BasicIntoValInj]
+variable [net.rpc.Assumptions] [rpcpkg : rpctransport.Assumptions] [svcpkg : service.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 set_option goose.wp.extras true
 

@@ -24,15 +24,18 @@ namespace github_com.hashicorp.raft.examples.hraftnet.rserver
 open github_com.hashicorp.raft.examples.hraftnet
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk]
-  [HasExt Fs.fsExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.rserver.Assumptions]
 variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 variable [disk_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumptions]
+variable [dur_sem : github_com.mit_pdos.etcd_grove.examples.lib.durable.Assumptions]
 variable [hpkg : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+variable [bvi : go.BasicIntoValInj]
+variable [net.rpc.Assumptions] [rpcpkg : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Assumptions] [svcpkg : github_com.hashicorp.raft.examples.hraftnet.service.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 set_option goose.wp.extras true
 
