@@ -808,3 +808,56 @@ pieces: the list arm is `listD_maker`/`listD_pre`/`call.spec`/`resolve3`/`listD_
 `getD_maker` (StoreRead's `getCallD`), the write arms K8-4's AUs, the watch arm K8-6. Then the dist `K` of
 `newKubeClient`: a `K8sEtcd` (fields `kvs`, `live`, `eps`, `handle`, `kvAt`, `txnAt`, `get`, `list`, ...;
 `EtcdClient.lean:56`) over the shared cluster's `KVPfxDist` share, with `kubernetes.New.spec` at it (K8-4's size).
+
+
+## Handoff K8-17 (2026-11-28)
+
+**Specs written** (`d2d757dd5d`; no `sorry`, no axiom, no proof of them yet; fk-lean1 build of the four modules: exit 0):
+- **`Serve.spec`** (`Spec/.../k8s/etcd3/Serve.lean`): `Apply.spec` without the cache and over the shared cluster:
+  `∀ x : Input, {{ kInOk c g0.st.rv (boxIn x) ∗ threadTok }} <<{ ∀∀ S, kStateD γ g0 S }>> Serve(s, x) @@ drvED
+  <<{ ∃∃ S' o, kStateD γ g0 S' ∗ ⌜(pMF g0 decOp).step S (boxIn x, o) = some S'⌝ }>> {{ y, RET #y; ⌜∀ s, step s
+  (boxIn x, boxOut y) = step s (boxIn x, o)⌝ ∗ ioOk (boxIn x) (boxOut y) ∗ threadTok }}`, under `isStore sp c`,
+  `kvPfxHP γk regP γs okS γsh σ₀` (persistent), `kInvD γ c g0 γs γsh σ₀`, `monoListLbOwn γsh l0`, `rangeStreamOff`,
+  `storeWatchOk sp c driverW γk`, `watchListOn`, and `Apply.spec`'s pure premises with `∀ sv ∈ c.K.kvs, sv = γk`
+  (every member is the one cluster's KV: `pfxHs_of_eq`) in place of `c.K.kvs ≠ []`. `SpecPlan/` has no k8s spec,
+  so the vocabulary is the dist defs' (`StoreFire.lean`). The caller (`StoreNode`'s `op`) boxes `y`.
+- **Finding: `call.spec` cannot take the dist write updates.** Its `callPre` hands the store `k8sAu1`/`k8sAuRW`,
+  whose atomic precondition gives `⌜kvWf c σ⌝ ∗ kvSeen c.γh σ` at etcd's state; on the shared KV those exist only
+  after the store's catch-up inside the share's step (K8-11), so `createD_au`/`rwD_au`/`pendD_*` are already at the
+  `kvOpAu1` level, for one transaction `op`. So:
+  - `Proof/.../k8s/dist/CallD.lean` (defs, proved): the families `k8sAu1D γk c okS step Φ` (`∀ op, ⌜OpOkD c okS op
+    ∧ StepOk c op step⌝ -∗ kvOpAu1 γk op Φ`) and `k8sAuRWD` (`□ ∀ op ok hand A, ⌜OpOkD ∧ RWOkD⌝ -∗ □ (kvSeen → A) -∗
+    □ (W -∗ kvOpAu1 γk op …)`: `k8sAuRW_kvAu1`'s output shape), `callPreD` (`callPre` with them; a `Get`'s reads
+    unchanged), and K8-4's firings into them: `createD_k8sAu1D`, `pendD_k8sAu1D`, `rwD_k8sAuRWD`,
+    `pendD_k8sAuRWD`; and **`getD_maker`** (`get_maker` over `getD_read_au`, `Q R m := readQD c γc R`).
+  - **`callD.spec`** (`Spec/.../k8s/etcd3/callD.lean`): `call.spec` with `callPreD c okS …` for the non-list kinds.
+    Its proof needs the store's write specs (`store__{Create,Delete,GuaranteedUpdate}`, which take `k8sAu1`/
+    `k8sAuRW` and convert them inside with `k8sAu1_kvAu1`/`k8sAuRW_kvAu1`) generalized to the families (or to "an
+    update family with a conversion law", instantiated in-process by those two lemmas). That is library work,
+    ~1 session, and is what K8-4's "end to end" left.
+- **The watch arm, one named hypothesis**: **`runWatchD.spec`** (`Spec/.../k8s/etcd3/runWatchD.lean`): a watcher's
+  input through the store commits `linUD` and returns `y` with `Φ #(boxOut y) ∗ threadTok`, under `Serve.spec`'s
+  resources plus `cachedIn c x`. K8-6 proves it. Not a `sorry`, not an axiom: a callee spec of `Serve.wp_proof`.
+
+**Not done: `Serve.wp_proof`** (no file yet; context ran out). Recipe, `Proof/.../k8s/etcd3/Serve.lean`,
+`theorem Serve.wp_proof (wp_callD : callD.spec) (wp_runWatchD : runWatchD.spec) : Serve.spec`, from
+`etcd3/Apply.lean`'s proof with: no `isCache`/`done_add`/`cache_tail`/`list_tail` (after `resolve3`, `wp_auto` and
+return); `kInv`/`linU`/`write_err_commit`/`read_err_commit` → `kInvD`/`linUD`/`writeD_err_commit`/`readD_err_commit`
+(no member `s0` needed); `Φt v := ∀ y, ⌜v = #(boxOut y)⌝ -∗ threadTok -∗ Φ #y`, and building `linUD` from the AU
+needs `o' = boxOut y` from `#o' = #(boxOut y)` (`intoVal_inj`, `IntoValInj GoInterface` from `go.Semantics`);
+members: `pfxHs_of_eq γk c.K.kvs … hmem` once, then `client.bigAndL_of_sep`/`BigSepL.bigSepL_mono` over
+`kvPfxHP` with the arms' lemmas:
+- Create: answer `createD_k8sAu1D`; `EOther` `writeD_err_commit` then `pendD_k8sAu1D`.
+- Delete/GU: answer `rwCallD` (inv `callN`, as `rwCall`) then `rwD_k8sAuRWD … hstep`; `EOther` `pendD_k8sAuRWD`.
+- Get: answer `getCallD` (inv as `getCall`, `readQD`), `getD_maker`, after the call `getCall_take`'s dist twin
+  (not written: `getCallD_take`, as `listCallD_take`); `EOther` `readD_err_commit` and `Q := fun _ _ => plainLD c γ`
+  with `plainLD_maker` (`plainLD_pure` gives call's `kvWf` premise).
+- List: answer `listCallD`, `listD_maker`/`listD_makerP` (or `listD_pre`), `listQD_callPure`/`listQDP_pure`, then
+  `listCallD_take` and `listD_commit_proph`; `EOther` `readD_err_commit`, `plainLD_maker`/`plainLD_makerP`.
+- Watch: `wp_runWatchD` with `linUD`.
+Then link it once `callD`/`runWatchD` have proofs (until then it stays out of `etc/link-lean-first-k8setcd3.txt`).
+
+**Then**: the dist `K` of `newKubeClient` (not started).
+
+**Build of record**: fk-lean1 `lake build …k8s.dist.CallD …etcd3.{callD,runWatchD,Serve}` at `d2d757dd5d`: exit 0
+(5299 jobs). `etc/tier-check.py --check`: ok. Changes no top-level statement, axiom, trusted text or `sorry`.
