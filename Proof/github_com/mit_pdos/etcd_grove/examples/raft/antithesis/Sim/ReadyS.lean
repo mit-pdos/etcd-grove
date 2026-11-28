@@ -8,8 +8,7 @@ unbatched run: its context (`rdCtxD_of`: `ldCtxD_of` for the run with the driver
 view's kind-independent fields `afterOk_loc`, the leaders' own records, C4's announced commits), B1's
 kind proofs (`ready_nonleader` with `ready_win`, `ready_prop`, `ready_cmt`: `Ready`'s evaluation and
 `ReadyOk`, node-local since Sim round 25), the node's B2 part at the new state (`nodeOkD_ofB1` of B1's
-`rd_node_self1`), then `ready_relD` (#33 parity B2, Sim round 25). The node's leader part at the new
-state is a premise (`LeaderPartD`; a non-leader's holds trivially).
+`rd_node_self1`; its leader part `readyS_leaderPart`), then `ready_relD` (#33 parity B2, Sim round 25).
 -/
 module
 
@@ -69,6 +68,65 @@ theorem rdCtxD_of {msk : SimMask} (hmsk : msk ≤ mskB2) {R : RunCfg} {dec : CCD
   rw [leader_ct hs1 hvk]
   exact (hv.2.2.2.2.2.2.2.2.1 hvk).1
 
+/-- **The leader part after a sync `ready`** (B2): B1's `LeaderPart` at the new state for its
+leaders record, leader log and confirmation; the `Match` facts outside the other nodes' unmade writes
+(`AckInX`) from the `mem` kinds' (`memLead_lpWin`, `memLead_lpProp`, `memLead_lpCmt`: they read the
+binding's facts and undo records, which `InMemory` keeps), carried to the new state (`rd_ackInX`). -/
+theorem readyS_leaderPart {R : RunCfg} {dec : CCDec} {S1 : State} {V : Fin R.N → NodeView}
+    {net : List Msg} {xnet : List XMsg} {G : RaftFacts} {n : Fin R.N} {r₁ : RState} {rd : ReadyD}
+    {t1 : Int} {vo : Option Str} {L1 : List Entry} {c1 : Int} {ro : List Str} {cf : Confirmed}
+    {M : List Fact} {Vs : List VoteRec} {ld : List LeaderRec} {ll : TermFn (List Entry)} {p : Pre}
+    {ch : List Entry} {tl : TermFn Int} {vi : SSet} {r : MemResult}
+    (hs1 : AntSimD R dec S1 V net xnet) (hx : RdCtx R.syncOff dec V net xnet G n r₁ rd S1)
+    (ha : R.md.async = false) (hbat : R.drv.batch = false)
+    (hm : (V n).mems = []) (hparts : (V n).parts = [])
+    (hok : ReadyOk R dec S1 V net G n ((V n).afterReady r₁ rd) t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi r)
+    (hd : ReadyOkD S1 n M p tl) :
+    LeaderPartD (readyS S1 n.val t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi r) n ((V n).afterReady r₁ rd) := by
+  intro hl
+  have hrl1 : r₁.p.role = .leader := hl
+  obtain ⟨l1, l2, -, -, l5⟩ := hok.lpart hl
+  -- the `Match` facts at `S1`, from the `mem` kinds'
+  have hA : (∀ (j : Fin R.N) (k : w64), uint.Z k ≤ uint.Z (matchOf (accepted r₁).p (nodeId j)) →
+        plogTermAt (accepted r₁).p.base (accepted r₁).p.log k = some (accepted r₁).p.term →
+        AckInX S1 n j (uint.Z (accepted r₁).p.term) (uint.Z k)) ∧
+      (∀ j : Fin R.N, j ≠ n → matchOf (accepted r₁).p (nodeId j) = W64 0 ∨
+        AckInX S1 n j (uint.Z (accepted r₁).p.term) (uint.Z (matchOf (accepted r₁).p (nodeId j)))) := by
+    have hnormF : EntsNormal r₁.full := (hx.ha.facts.conf0 hx.hcc).2.1
+    have hk := hx.hk
+    cases hk with
+    | camp _ _ hr' => cases hrl1.symm.trans hr'
+    | grant _ _ _ _ _ _ _ hr' => cases hrl1.symm.trans hr'
+    | adopt _ _ _ _ _ hr' => cases hrl1.symm.trans hr'
+    | follow hr' => cases hrl1.symm.trans hr'
+    | store _ _ _ _ _ hr' => cases hrl1.symm.trans hr'
+    | hb _ _ _ _ _ hr' => cases hrl1.symm.trans hr'
+    | adoptX _ _ _ _ _ _ _ _ hr' => cases hrl1.symm.trans hr'
+    | win src rej mt hvc hsrc hq hlm hL hents hpc =>
+      obtain ⟨r', -, -, hok', hrll, hplog, hmo, hct, hT0, hpt⟩ :=
+        memOk_win hs1 hx.toLdCtx hnormF src rej mt hvc hsrc hq hlm hL hents hpc
+      obtain ⟨-, -, h3, h4, -⟩ := memLead_lpWin (it := default) (i := 0) (P := [])
+        hs1 hok' hx.toLdCtx hvc hrll hplog hmo hct hT0 hpt hrl1
+      exact ⟨h3, h4⟩
+    | prop es hby hvl hne hents hplog hpl hpt hpv hpc =>
+      have hnorm : ∀ x ∈ rd.ents, x.Type' = W32 0 := fun x hxe =>
+        hnormF x (by rw [hx.hfl, hplog]; exact List.mem_append_right _ hxe)
+      obtain ⟨r', -, -, hok', hrll, hmt⟩ :=
+        memOk_prop hs1 hx.toLdCtx hnorm es hby hvl hne hents hplog hpl hpt hpv hpc
+      obtain ⟨-, -, h3, h4, -⟩ := memLead_lpProp (it := default) (i := 0) (P := [])
+        hs1 hok' hx.toLdCtx hvl hrll hmt hplog hpt hrl1
+      exact ⟨h3, h4⟩
+    | cmt hvl hpl hpt hpv hplog hents hlt hcm hns =>
+      obtain ⟨r', -, -, -, hlead, hrll, -⟩ := memOk_cmt hs1 hx.toLdCtx hvl hpl hpt hpv hplog hents hlt hcm hns
+      obtain ⟨-, -, h3, h4, -⟩ := memLead_lpCmt (it := default) (i := 0) (P := [])
+        hs1 hx.toLdCtx ha hbat hm hparts hvl hpl hpt hplog hlead hrll hrl1
+      exact ⟨h3, h4⟩
+  refine ⟨l1, l2, fun j k hk hkt => rd_ackInX hs1.1 hok hd (hA.1 j k hk hkt),
+    fun j hj => (hA.2 j hj).imp_right (rd_ackInX hs1.1 hok hd), fun _ => ?_⟩
+  have hdl : ((V n).afterReady r₁ rd).dur.log = ((V n).afterReady r₁ rd).r.full := by
+    rw [hok.hdur]; rfl
+  rw [hdl]; exact l5
+
 /-- **A sync, unbatched `ready` over `AntSimD`**, given the node's leader part at the new state: the
 checker's prefix one event longer, `AntSimD` and `GlobalOk` after it. -/
 theorem readyS_step {msk : SimMask} (hmsk : msk ≤ mskB2) {R : RunCfg} {dec : CCDec} {S : State}
@@ -79,7 +137,7 @@ theorem readyS_step {msk : SimMask} (hmsk : msk ≤ mskB2) {R : RunCfg} {dec : C
     (hm : (V n).mems = []) (hparts : (V n).parts = [])
     (hr : ReachIn msk R dec Adm net xnet n (V n) r₁) (hro : ReadyOutP R n (V n) r₁ rd)
     (hrep : Reported (V n) rd) (htold : Told (V n)) (hrf : ReadyFacts G (nodeId n) r₁)
-    (htb : TermRoom (V n)) (hlt : LogTermsLe r₁.p) (hnl : rd.role ≠ .leader) :
+    (htb : TermRoom (V n)) (hlt : LogTermsLe r₁.p) :
     SimStepD R dec evs G
       (evReady (nodeId n) (V n).byE (roleStr rd.pre rd.role) rd.term rd.vote rd.commit rd.ents)
       (setV V n ((V n).afterReady r₁ rd)) net xnet := by
@@ -118,13 +176,17 @@ theorem readyS_step {msk : SimMask} (hmsk : msk ≤ mskB2) {R : RunCfg} {dec : C
     rw [hok.hterm, hx.d1] at h1
     rw [hok.hdur, hx.hdn]
     exact h1
-  have hlp' : LeaderPartD (readyS S1 n.val t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi r) n
-      ((V n).afterReady r₁ rd) :=
-    leaderPartD_nonleader (by show r₁.p.role ≠ .leader; rw [← hR]; exact hnl)
+  have hlp' := readyS_leaderPart hs1 hx ha hbat hm hparts hok' hd
   have hw := nodeOkD_ofB1 (w := (V n).afterReady r₁ rd) ha hbat hm hparts (hjo.1 ha).1 (hjo.1 ha).2 huf
     hbo hcl hlt hsm hlp'
     (rd_node_self1 hx.hsh hb.2.2.2.2.2.2.2.2.2.2.1 hb.2.2.2.2.2.2.2.2.2.2.2.2.1 hx.hv hok)
   exact readyD_finish hpre.1 hgc hs1 hgo1 hl hev hok' hd ha hbat hw
+
+/-- **`antSim_readyS_in`** (`readyS_step`). -/
+theorem antSim_readyS_in : antSim_readyS_in.stmt := by
+  intro msk hmsk R dec S V net xnet evs G n r₁ rd Adm hin hpre ha hbat hm hparts hr hro _ _ hrep htold
+    hrf htb hlt
+  exact readyS_step hmsk hin hpre ha hbat hm hparts hr hro hrep htold hrf htb hlt
 
 end readyS
 

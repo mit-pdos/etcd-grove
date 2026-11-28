@@ -675,11 +675,32 @@ abbrev antSim_memP_in.stmt : Prop :=
         pend := rd.msgs.filter isReqM ++ rd.msgs.filter (fun q => !isReqM q),
         mems := if w then (V n).mems ++ [rd.memRec (V n)] else (V n).mems }) net xnet
 
+/-! ## A sync `ready` (B2: no split write) -/
+
+/-- **`ready`, sync** (B 439-447): a reported `Ready` of a sync, unbatched node with no write queued and
+no split write in progress, not a `-parallel` leader's (those are `mem`, the requests, `write`):
+B1's `antSim_ready_in` over `AntSimD`, without snapshots; raft's log terms at its state at most its
+term (`LogTermsLe`, the harness's `rawNode_logTerms` at the `Ready`'s state) (#33 parity B2, Sim round
+25). -/
+abbrev antSim_readyS_in.stmt : Prop :=
+  ∀ (msk : SimMask), msk ≤ mskB2 →
+  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
+    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (r₁ : RState)
+    (rd : ReadyD) (Adm : List EntryM → CCState → Prop),
+    InMask msk R net xnet → SimPreD R dec S V net xnet evs G →
+    R.md.async = false → R.drv.batch = false → (V n).mems = [] → (V n).parts = [] →
+    ReachIn msk R dec Adm net xnet n (V n) r₁ → ReadyOutP R n (V n) r₁ rd →
+    ¬ (R.drv.parallel = true ∧ rd.role = .leader) → rd.snap = none →
+    Reported (V n) rd → Told (V n) → ReadyFacts G (nodeId n) r₁ → TermRoom (V n) → LogTermsLe r₁.p →
+    SimStepD R dec evs G
+      (evReady (nodeId n) (V n).byE (roleStr rd.pre rd.role) rd.term rd.vote rd.commit rd.ents)
+      (setV V n ((V n).afterReady r₁ rd)) net xnet
+
 /-! ## Split writes (sync, `splitTermEntriesCommit`; B2.5: `mskB25`) -/
 
 /-- **`ready`, the first part of a split write** (B 439-447): a sync `Ready` that writes is reported
 part by part; the first part is announced at the drain's start. -/
-abbrev antSim_readyS_in.stmt : Prop :=
+abbrev antSim_readySplit_in.stmt : Prop :=
   ∀ (msk : SimMask), msk ≤ mskB25 →
   ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
     (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (r₁ : RState)
