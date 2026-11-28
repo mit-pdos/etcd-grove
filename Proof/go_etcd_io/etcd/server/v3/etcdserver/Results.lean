@@ -55,6 +55,8 @@ public import Proof.go_etcd_io.etcd.server.v3.auth.TokenKeeperRun
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthBound
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.Link
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Authenticate
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequestFam
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnceFam
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Results
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthSteps
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.AuthFuel
@@ -2500,7 +2502,17 @@ theorem server_role_grant_permission_on :
 `nil` an `*AuthenticateResponse` whose token was issued to the request's user. Every callee
 linked; the auth store's side is the premise `authnStoreOk`. -/
 theorem server_authenticate_on : EtcdServer.Authenticate.spec (GF := GF) (hG := hG) :=
-  EtcdServer.Authenticate.wp_proof server_raft_request EtcdServer.wp_Logger EtcdServer.wp_AuthStore
+  EtcdServer.Authenticate.wp_proof server_raft_request
+    (EtcdServer.raftRequest.wp_proofFam
+      (EtcdServer.processInternalRaftRequestOnce.wp_proofFam EtcdServer.wp_getAppliedIndex
+        EtcdServer.wp_getCommittedIndex EtcdServer.wp_FeatureEnabled wp_exceedsRequestLimit
+        wp_getRequestType proto.wp_MarshalIRR config.ServerConfig.wp_ReqTimeout
+        trace.wp_SpanFromContext EtcdServer.wp_parseProposeCtxErr context.wp_ErrDone
+        strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues
+        EtcdServer.wp_Logger requestid.wp_FromContext zap.Logger.wp_Debug zap.wp_String zap.wp_Uint64)
+      trace.wp_SpanFromContext context.wp_ValueStartTime traceutil.Trace.wp_GetStartTime
+      traceutil.Trace.wp_SetStartTime traceutil.Trace.wp_InsertStep traceutil.Trace.wp_LogIfLong)
+    EtcdServer.wp_Logger EtcdServer.wp_AuthStore
     zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error errors.wp_Is
 
 end serverProposeOn

@@ -39,7 +39,8 @@ the user name `name` (read-only) and its password owned (the `defer` writes it),
 store `ast` (its `authStore` field, read-only) whose `Authenticate` side meets `authnStoreOk` at
 the server's reader resource `E.RD`; with the server's views in the mode `on` (`isServerReqM`,
 `isServerReadM`), an id per round of the retry loop (`□ |==> idCred`), a certificate of the index
-log, and the run's reader slots (of `s.leadTimeMu`, `s.lgMu`, the read loop's lock, and `E.RD`),
+log, (etcd#21401, pr-nocrash follow-up 4) the token of the context's request id (the
+interceptor's, under which every round proposes: the rounds a family, `FamDefs.lean`), and the run's reader slots (of `s.leadTimeMu`, `s.lgMu`, the read loop's lock, and `E.RD`),
 which come back. The password field owned, cleared on success; the error one the gRPC layer can
 take (`applyErrIs`); on `nil` an `*AuthenticateResponse` whose token was issued to `name`
 (`auth.tokIssued`). The premise `E.authMode = .on γa` is a scope restriction, not one the code
@@ -54,7 +55,7 @@ abbrev EtcdServer.Authenticate.spec : Prop :=
       isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗
       structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
       authnStoreOk (GoInterface.ok ast) E.RD ∗
-      □ (|==> idCred ρ.ids 1) ∗ srvApi.kvLogLb E.γs F ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ context.reqIdIs ctx (W64 0) ∗
+      □ (|==> idCred ρ.ids 1) ∗ srvApi.kvLogLb E.γs F ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ reqIdTok ρ ctx ∗
       trace.spanCtxOk ctx ∗
       context.startTimeOk ctx ∗
       ⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthenticateRequest go!"Name" r ↦□ name ∗

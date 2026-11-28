@@ -10,6 +10,7 @@ round's answer: each round `CheckPassword` and `GenTokenPrefix` (`authnStoreOk`)
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Authenticate
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthnFam
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthnOn
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthStore
@@ -42,6 +43,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 set_option maxHeartbeats 4000000 in
 theorem EtcdServer.Authenticate.wp_proof
     (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
+    (hRRF : EtcdServer.raftRequest.specFam (GF := GF) (hG := hG))
     (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG))
     (hAS : EtcdServer.AuthStore.spec (GF := GF) (hG := hG))
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG))
@@ -51,8 +53,15 @@ theorem EtcdServer.Authenticate.wp_proof
     (hIs : errors.Is.spec (GF := GF) (hG := hG)) :
     EtcdServer.Authenticate.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr γa ctx cd ast r name pw F hγa
-  wp_start as ⟨#Hsrv, #Hrdv, #Hast, #Hauthn, #HNR, #HF, #Hctx, #Hlib, #HridZ, #Hspc, #Hst, %Hrn, #HN, Hpw, Hlt, Hlg, Hrr, Hrd⟩
-  ihave #Hrid := context.reqIdOk_of_is ctx (W64 0) $$ HridZ
+  wp_start as ⟨#Hsrv, #Hrdv, #Hast, #Hauthn, #HNR, #HF, #Hctx, #Hlib, Hrtok, #Hspc, #Hst, %Hrn, #HN, Hpw, Hlt, Hlg, Hrr, Hrd⟩
+  iunfold reqIdTok at Hrtok
+  icases Hrtok with ⟨%x0, #Hx0, Htx0⟩
+  ihave #Hrid := context.reqIdOk_of_is ctx x0 $$ Hx0
+  ihave Hrt : iprop(authnRoundTok ρ ctx name) $$ [Htx0]
+  · iapply authnRoundTok_of
+    iunfold reqIdTok
+    iexists x0
+    iframe Hx0 Htx0
   ihave #HlgO := srvLoggerOk_of_readM true s E γr $$ Hrdv
   ihave #Hrd' := Hrdv
   iunfold isServerReadM at Hrd'
@@ -219,16 +228,14 @@ theorem EtcdServer.Authenticate.wp_proof
           rw [h0]; iexact ID
         repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
         iexists _; iframe #; try (ipureintro; simp)
-      ihave Hid := HNR
-      imod Hid
-      -- (etcd#21401) the context carries no request id: the token from the id credit (each round)
-      ihave Hid := reqIdTok_zero ρ ctx $$ [$HridZ $Hid]
-      wp_apply authnRaft_on hRR s E ρ γa hγa ctx cd «$a1_ptr» name pre Hpre F $$ [Hlt Hlg Hrd Hid Header]
+      -- (etcd#21401, pr-nocrash follow-up 4) the round under the context's request id: the
+      -- generator's for `0`, else the interceptor's, the rounds a family; the token back
+      wp_apply authnRound hRR hRRF s E ρ γa hγa ctx cd «$a1_ptr» name pre Hpre F $$ [Hlt Hlg Hrd Hrt Header]
         as %resp %rerr ⟨Hlt, Hlg, Hrd, #HrE, Hout⟩
-      · iframe #; iframe Hlt Hlg Hrd Hid
+      · iframe #; iframe Hlt Hlg Hrd Hrt
         iexists _; iexact Header
       (try wp_auto)
-      icases Hout with (⟨%He, %rp, %v, %Hresp, Hrp, %Hvu, #Ht⟩ | ⟨%Hre, %Hne⟩)
+      icases Hout with (⟨%He, Hrt, %rp, %v, %Hresp, Hrp, %Hvu, #Ht⟩ | ⟨%Hre, %Hne⟩)
       · subst He
         wp_auto
         wp_apply hAS s (GoInterface.ok ast) $$ []

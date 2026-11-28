@@ -118,14 +118,14 @@ theorem etcd_authenticateHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqName
   ihave #Hst := startTimeOk_of_grpcRunCtxW ci $$ Hrc
   ihave #Hin : v3rpc.authInnerOk s go!"Authenticate" (GoInterface.ok ci) r
       iprop(structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ m.2 ∗
-        srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD)
+        srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD ∗ reqIdTok ρ ci)
       (authnAns s E γr γa r m.1) $$ []
   · iunfold v3rpc.authInnerOk
-    iintro !> %Ψ' ⟨Hpw', Hlt', Hlg', Hrr', Hrd'⟩ HΨ'
+    iintro !> %Ψ' ⟨Hpw', Hlt', Hlg', Hrr', Hrd', HT'⟩ HΨ'
     iapply wp_fupd
     iapply (server_authenticate_on s E ρ γr γa ci cd ast r m.1 m.2 [] hγa)
-      $$ [Hpw' Hlt' Hlg' Hrr' Hrd']
-    · iframe Hpw' Hlt' Hlg' Hrr' Hrd'; iframe #
+      $$ [Hpw' Hlt' Hlg' Hrr' Hrd' HT']
+    · iframe Hpw' Hlt' Hlg' Hrr' Hrd' HT'; iframe #
       ipureintro; exact Hrn
     inext
     iintro %resp %err ⟨Hlt', Hlg', Hrr', Hrd', ⟨%pw', Hpw', -⟩, #HaE, Hout⟩
@@ -165,9 +165,9 @@ theorem etcd_authenticateHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqName
       exact absurd He Hne
   iapply (v3rpc.AuthServer.wp_Authenticate p s ci r
       iprop(structFieldRef etcdserverpb.AuthenticateRequest go!"Password" r ↦ m.2 ∗
-        srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD)
-      (authnAns s E γr γa r m.1)) $$ [Hpw Hlt Hlg Hrr Hrd]
-  · iframe #; iframe Hpw Hlt Hlg Hrr Hrd
+        srvLeadTimeReader s ∗ srvLgReader s ∗ srvReadReader s γr ∗ E.RD ∗ reqIdTok ρ ci)
+      (authnAns s E γr γa r m.1)) $$ [Hpw Hlt Hlg Hrr Hrd HT]
+  · iframe #; iframe Hpw Hlt Hlg Hrr Hrd HT
   inext
   iintro %resp %err Hout
   ihave ⟨#HSe, Hout⟩ := v3rpc.authWrapOut_srvErrOk _ resp err $$ Hout
