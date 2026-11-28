@@ -108,8 +108,15 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   moved out of the trusted file. Strengthening everywhere; one trusted text change (`MarshalIRR`'s post, stronger,
   and `MustUnmarshalMessage`'s through the predicates), no new axiom or top-level premise. Before/after:
   `notes/nomode-n1b.md`, "N1b-4".
+- **Narrowed conclusion.** `apply_kv_entry_pre_on` (`etcdserver/Results.lean`, restating `kv_entry_pre_on`) no
+  longer concludes `noZeroEnds rq`: the log no longer keeps it. An exported Results lemma, not a top-level theorem;
+  the only premise that consumed it is gone; the same as N1b-1's `kvShapeAll rq` drop there.
 - **Decision.** Decided by Upamanyu (D2, 2026-11-27: no premise that only simplifies proofs); staged by the
-  coordinator as N1b-4 (2026-11-28).
+  coordinator as N1b-4 (2026-11-28). Three decisions of the finished stage, by coordinator-E (2026-11-28, #24):
+  (1) the trusted text (`proto.MarshalIRR.spec`'s post; `pbutil.MustUnmarshalMessage.spec`'s, through the request
+  predicates) approved, conditional on an independent axiom review; (2) `apply_kv_entry_pre_on`'s narrowed
+  conclusion (above) approved; (3) `txn.Count.spec`'s added premise (the end `nil` or non-empty) approved: `Count`
+  has no caller.
 
 ## 2026-11-28: the auth-on KV model's verdict (`kvGranted`, `leaseOk`) is the coverage, exact only on `reqShape`; the log and every auth-on spec ask the shape (nomode N1b-1)
 
