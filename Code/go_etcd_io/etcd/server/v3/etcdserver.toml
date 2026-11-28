@@ -121,6 +121,9 @@ translate = ["!*",
   # `wal.Create` (its no-error spec), `MustMarshalMessage`, the cluster's `MemberIDs`/`MemberByName`/
   # `Member`, `json.Marshal`, `MemoryStorage` and `NewRaftLoggerZap`
   "bootstrapStorage", "bootstrapNewWAL", "bootstrapRaft", "bootstrapRaftFromCluster", "raftConfig",
+  # (pr-nocrash/etcd-22925, 2026-11-28) etcd-io/etcd#22925's new cluster's initial raft state, which
+  # `bootstrapNewWAL` now builds and persists in the new WAL
+  "initialClusterRaftState",
   "maxSizePerMsg", "maxInflightMsgs",
   # the client lease (item 1, branch `lease-client`): v3_server.go's lease grant and revoke
   "EtcdServer.LeaseGrant", "EtcdServer.LeaseRevoke", "EtcdServer.requireAuthInfo",

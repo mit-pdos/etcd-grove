@@ -482,7 +482,6 @@ noncomputable instance bootstrappedRaft_typed_pointsto :
   typedPointstoDef l v dq := iprop(
     "lg" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft go!"lg" l) v.lg' dq ∗
     "heartbeat" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft go!"heartbeat" l) v.heartbeat' dq ∗
-    "peers" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft go!"peers" l) v.peers' dq ∗
     "config" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft go!"config" l) v.config' dq ∗
     "storage" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft go!"storage" l) v.storage' dq ∗
     "_" ∷ True)
@@ -523,22 +522,6 @@ noncomputable instance bootstrappedRaft_access_store_heartbeat (l : Loc) (v : go
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft go!"heartbeat" l) v.heartbeat' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft go!"heartbeat" l) heartbeat' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with heartbeat' := heartbeat' } : go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance bootstrappedRaft_access_load_peers (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft go!"peers" l) v.peers' dq)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft go!"peers" l) v.peers' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance bootstrappedRaft_access_store_peers (l : Loc) (v : go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft) (peers' : GoSlice) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft go!"peers" l) v.peers' (DFrac.own 1))
-      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft go!"peers" l) peers' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with peers' := peers' } : go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
