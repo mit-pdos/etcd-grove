@@ -1,0 +1,217 @@
+/-
+Lean-first (no Rocq counterpart).
+# k8s-dist K8-17: what the driver's `call` needs on the shared KV
+`Calls.lean`'s `callPre` hands the store the in-process updates (`k8sAu1`, `k8sAuRW`), whose atomic
+precondition gives the store `kvWf c σ ∗ kvSeen c.γh σ` at etcd's state `σ`. On the shared KV those facts exist
+only after the store's catch-up, inside the share's step (K8-11), so the dist updates (`createD_au`, `rwD_au`,
+`pendD_au1`, `pendD_rw`) are already the client's update of etcd at the store's transaction `op`
+(`kvOpAu1`), for every `op` with `k8sAu1_kvAu1`'s premises plus the share's (`PfxLocal regP`, `okS` of its
+changes). Here:
+- `k8sAu1D`, `k8sAuRWD`: those families, the store choosing `op` (and, for a write that may decline, its `ok`,
+  `hand`, `A`), as `k8sAu1_kvAu1`/`k8sAuRW_kvAu1` instantiate the in-process ones;
+- `callPreD`: `callPre` with them (a `Get`'s reads unchanged: `kvReadAu` already is the share's);
+- `createD_k8sAu1D`, `pendD_k8sAu1D`, `rwD_k8sAuRWD`, `pendD_k8sAuRWD`: K8-4's firings into the families;
+- `getD_maker` (`get_maker`): the maker of a `Get`'s read updates, from `getD_read_au`.
+`callD.spec` (`Spec/.../k8s/etcd3/callD.lean`) is `call.spec` over `callPreD`; its proof needs the store's write
+specs (`store__{Create,Delete,GuaranteedUpdate}`) over the families (next step of K8-4/K8-7).
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreListCase
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreRW
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace k8s_dist
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode k8s k8s_etcd3
+open github_com.anishathalye.porcupine github_com.anishathalye.porcupine.Theory
+open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output Obj item)
+open go_etcd_io.etcd.server.v3.etcdserver
+
+section defs
+
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
+variable [go_etcd_io.etcd.client.v3.Assumptions]
+variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+
+/-- What a store's transaction `op` must be for the share to take it (`createD_au`'s premises on `op`):
+a KV operation local to `/registry/`, whose changes `okS` admits, with the store's keys and one change. -/
+def OpOkD (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop) (op : KVOp) : Prop :=
+  op.isKV ∧ etcd_dist.PfxLocal regP (kvOpStep op) ∧
+    (∀ σ new, (kvOpStep op σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ ch ∈ cs, okS ch) ∧
+    (∀ σ, kvWf c σ → KeysIn c.pfx σ (kvOpStep op σ)) ∧ (∀ σ, kvWf c σ → KvOne σ (kvOpStep op σ))
+
+/-- **A write's one-shot update on the shared KV** (`k8sAu1`, after `k8sAu1_kvAu1`): for the store's
+transaction `op` whose step is the model's `step`, the client's update of etcd at `op`. -/
+def k8sAu1D (γk : KVNames) (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop) (step : KSt DObj → KSt DObj)
+    (Φ : KVState → IProp GF) : IProp GF :=
+  iprop(∀ op : KVOp, ⌜OpOkD c okS op ∧ StepOk c op step⌝ -∗ kvOpAu1 γk op Φ)
+
+/-- The condition `k8sAuRW_kvAu1` asks of a write that may decline. -/
+def RWOkD (c : StoreCfg GF DObj) (step : KSt DObj → KSt DObj) (op : KVOp) (ok hand : KVState → Bool)
+    (A : KVState → Prop) : Prop :=
+  ∀ σ, kvWf c σ → σ.rev + 2 < 2 ^ 63 → A σ →
+    (ok σ = true → kvWf c (kvOpStep op σ) ∧ c.abs (kvOpStep op σ) = step (c.abs σ)) ∧
+    (ok σ = false → kvOpStep op σ = σ ∧ (hand σ = true → step (c.abs σ) = c.abs σ))
+
+/-- **A write's update that may decline, on the shared KV** (`k8sAuRW`, after `k8sAuRW_kvAu1`): for the
+store's transaction `op`, its success `ok`, its read-like answer `hand` and what its history tells `A`, the
+client's one-shot update of etcd at `op`, given the token `W`; persistent. -/
+def k8sAuRWD (γk : KVNames) (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop) (step : KSt DObj → KSt DObj)
+    (W : IProp GF) (Φ : KVState → IProp GF) : IProp GF :=
+  iprop(□ ∀ (op : KVOp) (ok hand : KVState → Bool) (A : KVState → Prop),
+    ⌜OpOkD c okS op ∧ RWOkD c step op ok hand A⌝ -∗ □ (∀ σ, kvSeen c.γh σ -∗ ⌜A σ⌝) -∗
+      □ (W -∗ kvOpAu1 γk op (fun σ => iprop(
+        (if ok σ || hand σ then Φ σ else W) ∗ rdFacts c σ ∗ ⌜A σ⌝))))
+
+instance k8sAuRWD_persistent (γk : KVNames) (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop)
+    (step : KSt DObj → KSt DObj) (W : IProp GF) (Φ : KVState → IProp GF) :
+    Persistent (k8sAuRWD γk c okS step W Φ) := by
+  unfold k8sAuRWD; infer_instance
+
+/-- **What `call` needs on the shared KV** (`callPre` over `k8sAu1D`, `k8sAuRWD`). -/
+def callPreD (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop) (eD eU : GoInterface) (x : Input)
+    (W : IProp GF) (Φ : KVState → IProp GF) (Q : w64 → w64 → KVState → IProp GF) : IProp GF :=
+  if x.Kind' = W64 0 then iprop([∧list] sv ∈ c.K.kvs, k8sAu1D sv c okS (createStep x) Φ)
+  else if x.Kind' = W64 1 then
+    iprop(W ∗ [∗list] sv ∈ c.K.kvs,
+      k8sAuRWD sv c okS (delStep (mkeyL x.Key') (preD x) (rejD eD x.HasReject' x.Reject')) W Φ)
+  else if x.Kind' = W64 2 then
+    iprop(W ∗ [∗list] sv ∈ c.K.kvs,
+      k8sAuRWD sv c okS (updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD eU x)) W Φ)
+  else iprop(∀ R m, |==> □ [∧list] sv ∈ c.K.kvs,
+    ⌜Q R m = fun _ => iprop(True)⌝ ∨ kvReadAu sv (Q R m))
+
+/-- **A `Create`'s firing is the family's** (`createD_au`). -/
+theorem createD_k8sAu1D (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γk : KVNames)
+    (γs γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
+    (eD eU : GoInterface) (x : Input) (hx : InOk x) (hval : x.Val'.length ≤ 2 ^ 20) (hk : x.Kind' = W64 0)
+    (Φ : val → IProp GF) :
+    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
+      linUD γ g0 (boxIn x) Φ ⊢
+    k8sAu1D γk c okS (createStep x) (fun σ =>
+      iprop(contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2)) := by
+  iintro H
+  iunfold k8sAu1D
+  iintro %op %hop
+  obtain ⟨⟨h1, h2, h3, h4, h5⟩, h6⟩ := hop
+  unfold kvOpAu1 kvAu1
+  iapply (createD_au γ c hc g0 γk γs γsh okS σ₀ l0 eD eU x hx hval hk op h1 h2 h3 h6 h4 h5 Φ)
+  iexact H
+
+/-- **A pending `Create`'s late firing is the family's** (`pendD_au1`). -/
+theorem pendD_k8sAu1D (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γk : KVNames)
+    (γs γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
+    (eD eU : GoInterface) (n : Nat) (x : Input) (hk : x.Kind' = W64 0) :
+    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
+      pendTok γ n x ⊢
+    k8sAu1D γk c okS (createStep x) (fun _ => iprop(True)) := by
+  iintro H
+  iunfold k8sAu1D
+  iintro %op %hop
+  obtain ⟨⟨h1, h2, h3, h4, h5⟩, h6⟩ := hop
+  unfold kvOpAu1 kvAu1
+  iapply (pendD_au1 γ c hc g0 γk γs γsh okS σ₀ l0 eD eU n x hk op h1 h2 h3 h6 h4 h5)
+  iexact H
+
+/-- **A `Delete`'s or `GuaranteedUpdate`'s firing is the family's** (`rwD_au`). -/
+theorem rwD_k8sAuRWD (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γk : KVNames)
+    (γs γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
+    (eD eU : GoInterface) (x : Input) (hx : InOk x) (hval : x.Val'.length ≤ 2 ^ 20)
+    (hk : x.Kind' = W64 1 ∨ x.Kind' = W64 2) (step : KSt DObj → KSt DObj)
+    (hstep : ∀ ks, step ks = (kStep eD eU x ks).1) (γt : GName) (Φ : val → IProp GF) :
+    □ (etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
+      rwCallD γ g0 γt x Φ) ⊢
+    k8sAuRWD γk c okS step (dghostVar γt (DFrac.own 1) ()) (fun σ =>
+      iprop(contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2)) := by
+  iintro #H
+  iunfold k8sAuRWD
+  imodintro
+  iintro %op %ok %hand %A %hop #HA
+  obtain ⟨⟨h1, h2, h3, h4, h5⟩, h6⟩ := hop
+  have h' : ∀ σ, kvWf c σ → σ.rev + 2 < 2 ^ 63 → A σ →
+      (ok σ = true → kvWf c (kvOpStep op σ) ∧
+        c.abs (kvOpStep op σ) = (kStep eD eU x (c.abs σ)).1) ∧
+      (ok σ = false → kvOpStep op σ = σ ∧ (hand σ = true → (kStep eD eU x (c.abs σ)).1 = c.abs σ)) := by
+    intro σ a b d
+    have := h6 σ a b d
+    simp only [hstep] at this
+    exact this
+  iapply (rwD_au γ c hc g0 γk γs γsh okS σ₀ l0 eD eU x hx hval hk γt Φ op h1 h2 h3 ok hand A h' h4 h5)
+  icases H with ⟨H1, H2, H3, H4⟩
+  iframe H1 H2 H3 H4 HA
+
+/-- **A pending write's late firing is the family's** (`pendD_rw`). -/
+theorem pendD_k8sAuRWD (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γk : KVNames)
+    (γs γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
+    (eD eU : GoInterface) (n : Nat) (x : Input) (step : KSt DObj → KSt DObj)
+    (hstep : ∀ ks, step ks = (kStep eD eU x ks).1) :
+    □ (etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0) ⊢
+    k8sAuRWD γk c okS step (pendTok γ n x) (fun _ => iprop(True)) := by
+  iintro #H
+  iunfold k8sAuRWD
+  imodintro
+  iintro %op %ok %hand %A %hop #HA
+  obtain ⟨⟨h1, h2, h3, h4, h5⟩, h6⟩ := hop
+  have h' : ∀ σ, kvWf c σ → σ.rev + 2 < 2 ^ 63 → A σ →
+      (ok σ = true → kvWf c (kvOpStep op σ) ∧
+        c.abs (kvOpStep op σ) = (kStep eD eU x (c.abs σ)).1) ∧
+      (ok σ = false → kvOpStep op σ = σ ∧ (hand σ = true → (kStep eD eU x (c.abs σ)).1 = c.abs σ)) := by
+    intro σ a b d
+    have := h6 σ a b d
+    simp only [hstep] at this
+    exact this
+  iapply (pendD_rw γ c hc g0 γk γs γsh okS σ₀ l0 eD eU n x op h1 h2 h3 ok hand A h' h4 h5)
+  icases H with ⟨H1, H2, H3⟩
+  iframe H1 H2 H3 HA
+
+/-- **The maker of a `Get`'s read updates, on the shared KV** (`get_maker`). -/
+theorem getD_maker (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (ms : List KVNames)
+    (γs γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
+    (eD eU : GoInterface) (γc γt γp : GName) (x : Input) (hx : InOk x) (hval : x.Val'.length ≤ 2 ^ 20)
+    (hk : x.Kind' = W64 3) (Φ : val → IProp GF) :
+    □ ([∗list] sv ∈ ms, etcd_dist.kvPfxHP sv regP γs okS γsh σ₀) ∗ kInvD γ c g0 γs γsh σ₀ ∗
+      monoListLbOwn γsh l0 ∗ getCallD γ c g0 eD eU γc γt γp x Φ ∗
+      dghostVar γp (DFrac.own 1) (none : Option w64) ⊢
+      (iprop(∀ (R m : w64), |==> □ [∧list] sv ∈ ms,
+        ⌜(fun σ => readQD c γc R σ) = fun _ => iprop(True)⌝ ∨
+          kvReadAu sv (fun σ => readQD c γc R σ)) : IProp GF) := by
+  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hc, Hp⟩ %R %m
+  imod dghostVar_update (some R) γp none $$ Hp with Hp
+  imod dghostVar_persist γp 1 _ $$ Hp with #Hp
+  imodintro
+  imodintro
+  refine BigAndL.bigAndL_intro (PROP := IProp GF) fun j sv hj => ?_
+  have hsv : sv ∈ ms := List.mem_of_getElem? hj
+  iintro ⟨⟨⟨⟨#Hpfx, #Hinv⟩, #Hl0⟩, #Hc⟩, #Hp⟩
+  iright
+  ihave #Hsv := (BigSepL.bigSepL_mem
+    (Φ := fun sv : KVNames => etcd_dist.kvPfxHP (GF := GF) sv regP γs okS γsh σ₀) hsv) $$ Hpfx
+  iapply getD_read_au γ c hc g0 sv γs γsh okS σ₀ l0 eD eU γc γt γp x hx hval hk R Φ
+  isplitr
+  · iexact Hsv
+  isplitr
+  · iexact Hinv
+  isplitr
+  · iexact Hl0
+  isplitr
+  · iexact Hc
+  iexact Hp
+
+end defs
+
+end k8s_dist
+end EtcdGrove
+end Perennial
