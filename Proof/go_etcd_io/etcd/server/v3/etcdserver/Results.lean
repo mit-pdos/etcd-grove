@@ -606,12 +606,12 @@ rejection), the log after the outcome's. -/
 theorem deleteRange_applied_model (op op' : OpFull) (hm : apply.HeaderModel) (rq' : apply.IRRModel)
     (x x' : apply.ApplyKV) (o : apply.Outcome) (skip on ns cr : Bool)
     (hc : x.chain = apply.alarmChain on ns cr)
-    (hw : rq' = apply.withHeader (irrDeleteRange op) hm)
+    (hw : irrWireOf (apply.withHeader (irrDeleteRange op) hm) rq')
     (hop : rq'.deleteRange = some op')
     (h : apply.applyStep rq' true x x' (.dispatched o skip)) :
     x'.log = o.logAfter x.log ∧ apply.alarmDelete cr op' x.log o := by
   have hk : apply.dispatchKind rq' = .deleteRange := by
-    rw [hw]; simp [apply.dispatchKind, apply.withHeader, irrDeleteRange, apply.irrEmpty]
+    rw [hw.2.2.1]; simp [apply.dispatchKind, apply.withHeader, irrDeleteRange, apply.irrEmpty]
   rcases apply.apply_kv _ x x' _ on ns cr hc (by rw [hk]; rfl) h with ⟨hout, -⟩ | ⟨o', sk, hout, hlog, -, hcases⟩
   · rcases hout with h1 | h1 <;> cases h1
   · cases hout
@@ -886,12 +886,12 @@ the outcome's. -/
 theorem txn_applied_model (tw : txn.TxnModelW) (t' : TxnModel) (hm : apply.HeaderModel) (rq' : apply.IRRModel)
     (x x' : apply.ApplyKV) (o : apply.Outcome) (skip on ns cr : Bool)
     (hc : x.chain = apply.alarmChain on ns cr)
-    (hw : rq' = apply.withHeader (irrTxn tw) hm)
+    (hw : irrWireOf (apply.withHeader (irrTxn tw) hm) rq')
     (ht : rq'.txn = some t')
     (h : apply.applyStep rq' true x x' (.dispatched o skip)) :
     x'.log = o.logAfter x.log ∧ apply.alarmTxn ns cr t' x.log o := by
   have hk : apply.dispatchKind rq' = .txn := by
-    rw [hw]; simp [apply.dispatchKind, apply.withHeader, irrTxn, apply.irrEmpty]
+    rw [hw.2.2.1]; simp [apply.dispatchKind, apply.withHeader, irrTxn, apply.irrEmpty]
   rcases apply.apply_kv _ x x' _ on ns cr hc (by rw [hk]; rfl) h with ⟨hout, -⟩ | ⟨o', sk, hout, hlog, -, hcases⟩
   · rcases hout with h1 | h1 <;> cases h1
   · cases hout

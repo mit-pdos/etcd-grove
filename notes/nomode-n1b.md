@@ -285,6 +285,13 @@ drop `txnNoZeroEnd`; `adminRepliedD` take `rq' = apply.withHeader rq hm` (or the
 registrations (`pbRangeRequestT_reg`, `pbDeleteRangeRequestT_reg`, `pbTxnRequestT_reg`) are axioms; their `ReqSat`
 (the store gives `recv`) is proved (`endOk_of_nil`), so no trusted claim of theirs grows.
 
+**Kept as on `lean`** (the finishing pass): the WIP had changed the premise `hw : irrWireOf (apply.withHeader … hm)
+rq'` of three linked pure results, `deleteRange_applied_model`, `txn_applied_model` (`etcdserver/Results.lean`) and
+`v3rpc.deleteRange_end_to_end_model` (`v3rpc/Results.lean`), to `rq' = apply.withHeader … hm`: a stronger premise, so a
+weaker theorem. They use only its kind (`hw.2.2.1`); restored, `irrWireOf` being kept in `DistWireDefs.lean`.
+The one narrowed linked conclusion left: `apply_kv_entry_pre_on` no longer concludes `noZeroEnds rq` (deleted with
+the log's conjunct, as N1b-1 dropped its `kvShapeAll rq`).
+
 **Verified** (2026-11-28, merged with `lean` `de8cdefa7f`): full `lake build` on the VM green (31112 jobs);
 `etc/gates.sh` all passed; `etc/tcb-report.py --check` matches `etc/tcb-baseline.txt` (364 axioms, 0 `sorry`, 90
 opaques), 70 collections match; the Go witness passes (`go test`, `notes/axiom-review/n1b4-gotest/`).
