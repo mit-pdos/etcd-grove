@@ -35,7 +35,7 @@ theorem node.drainAsync.wp_proof : node.drainAsync.spec (GF := GF) (hG := hG) :=
   icases Hc with ⟨%cfg, %r, %ns, %stop, -, -, %Hm, -⟩
   exfalso
   have h := Hm.1.2.2.2.2.2.2.2.2.1 Hd.2
-  rw [Hd.1.2.2.2.2.2] at h
+  rw [Hd.1.2.2.2.2.2.1] at h
   exact Bool.false_ne_true h
 
 end proof
