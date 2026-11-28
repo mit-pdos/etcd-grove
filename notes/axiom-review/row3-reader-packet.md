@@ -569,3 +569,50 @@ never decreases: `CertBaseK`'s third conjunct).
 - Step 3 (the consumer: generalize `recsAt`/`HistReadsK`/`CertBaseK` to the dangling records and close
   `hrd`) is not started. Note for it: `walHistCertsK` now also gives `walDanglingValid` of the base history,
   and `rnRestartWal` carries it into `rnRestartAllocK_law_holds`.
+
+## R3-9 (2026-11-28): R3-8's fix built; step 3 refined, not started in Lean
+
+### Build
+
+- R3-8's fix applied (`InvWalCrashLaws.lean:140`, `walHistCertsK_snapCert`'s pattern takes the new component,
+  `#Hc, -⟩`): commit `e75fffdb06`, pushed.
+- fk-lean2, `wt/row3-integ/2026-11-28`: R3-8's nine targets built (exit 0, log `/shared/tmp/r3-9-b1.log`), then
+  every leaf importer of `InvWalCrash`/`InvRestart`/`InvCrashImage` (`etc/importers.py --leaves`, the `notes.*`
+  modules left out: 48 targets, every `Link`/`Results`/`TopLevelRobustness` above the change; exit 0, 14569
+  jobs, log `/shared/tmp/r3-9-b2.log`). **The branch builds at `e75fffdb06`.** No full `lake build`, gates or
+  tcb run yet; the one item-3 `sorry` is still `wal.restartOk_startRK`'s `hrd`.
+
+### Step 3: the design's formula is too strong; what the invariant should say instead
+
+The design (above, "Internal work" 1) says the generalized `HistReads σ Hs` is "the read at `c` is `σ` with the
+dangling records `≤ c` applied in history order". Read as `walReadAt Hs c = some (foldl walSaveSnap σ (dangling
+records ≤ c))`, it is **false** of reachable histories. Example (a restarted generation, last saved commit 7):
+
+`Hs = [save(C5, 1..5), snap 3, snap 10, save(C7, 6..12)]` (the restart read commit 5 with `snap 10` dangling;
+then a new leader whose own commit index still lags, 7, sends `MsgApp 6..12` with commit 7: a leader's commit
+can be below an index committed in the cluster until it commits an entry of its term).
+- `walReadAt Hs 12` (keeps `snap 10`): base 10, entries `[11 12]`, commit 7 (the snapshot comes before the
+  entries; `readEnt` skips those `≤ 10`).
+- `walRead Hs` = σ = base 3, entries `4..12`, commit 7; `walSaveSnap σ 10` = base 10, **no entries** (10 is
+  above σ's commit 7).
+
+So the read at `c` is not a function of `σ` and the dangling records alone: the order of the later `Save`s
+matters. The same goes for the live invariant's exact form: `rnDurK_save.law`'s post takes the new records to
+be `walSave (recsOf v σ) hs es`, but after the restart above the next commit-raising `Save` reads
+`walSave (walReadAt Hs c') hs es`, which has the revived base. Proposed shape (for the next session to
+check before Lean):
+
+1. `HistReadsK` keeps a read per commit instead of `recsAt v σ`:
+   `∀ c ≥ last, ∃ τ, walReadAt Hs c = some τ ∧ walCommitLeAt Hs c ∧ RdOk c τ`, where `RdOk` is what a crash
+   image and the next `Save` need of a read (its snapshot is `σ0`'s or a record's with `snapshotValid`,
+   `SnapFrom`; its entries agree with the committed log; `τ.hs = σ.hs`), not its exact value. At `c = last`
+   it is still `walRead Hs = some σ` (`histReadsK_read`).
+2. The `Save` law's post records become `walSave τ hs es` for the `τ` of the `Save`'s commit, and `ViewOk v' ·`
+   of it is the risk item (2): `StorageHolds v'.S` of a read whose base (10) is above raft's own durable
+   snapshot (3). Check `StorageHolds` first: if it ties the records' base to raft's snapshot index, the
+   restarted member's records and raft's state genuinely differ and `ViewOk` itself must be loosened (an
+   internal predicate, not trusted text).
+3. `recsAt`/`pend` stay for the live generation's own pending snapshot (one at a time), now one of the
+   records `RdOk` allows.
+
+None of this is in Lean. Effort as R3-7 estimated (1–2 sessions for the laws, 1 for the risk item).
