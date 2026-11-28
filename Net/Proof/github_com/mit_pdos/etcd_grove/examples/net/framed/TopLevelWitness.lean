@@ -26,7 +26,7 @@ open Robustness
 
 theorem framed_crash_robust.premisesSat : premise_sat% framed_crash_robust.spec := by
   intros
-  refine ⟨freshState ((default : Net.NetLocal), ()), freshState ((default : Net.NetLocal), ()), freshState ((default : Net.NetLocal), ()), (⟨((default : Net.NetGlobal), ()), ∅⟩ : GlobalState), 0, robustStart_same (σ := freshState ((default : Net.NetLocal), ())) (by simp [system]) (fresh_freshState _)
+  refine ⟨freshState ((default : Net.NetLocal), ((), ())), freshState ((default : Net.NetLocal), ((), ())), freshState ((default : Net.NetLocal), ((), ())), (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState), 0, robustStart_same (σ := freshState ((default : Net.NetLocal), ((), ()))) (by simp [system]) (fresh_freshState _)
     (by exts_init) (by exts_init)⟩
 
 end github_com.mit_pdos.etcd_grove.examples.net.framed

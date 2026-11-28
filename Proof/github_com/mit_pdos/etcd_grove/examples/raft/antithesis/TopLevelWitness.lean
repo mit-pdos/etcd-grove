@@ -27,7 +27,7 @@ open Robustness
 
 theorem raft_antithesis_robust_msgs.premisesSat : premise_sat% raft_antithesis_robust_msgs.spec := by
   intros
-  exact ⟨freshState ((∅ : IdIssueState), ()), ⟨((), ()), ∅⟩,
+  exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩,
     (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end EtcdGrove

@@ -131,6 +131,7 @@ end crash
 
 section gen
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt osFsExt] [GoGlobalContext]
+variable [HasExt reflectExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF]
 
 /-- `crashRestQ_take` from the old generation `L` to the new one `L'` (`osCrash_take` with the
@@ -177,10 +178,12 @@ theorem osFsWith_extStep_iff (Q : OsState → OsState → Prop) (ext op : String
   unfold extStep
   refine exists_congr fun E => exists_congr fun h => ?_
   generalize ExtIn.ofNamed h = m
-  change ExtIn E [osFsExt] at m
+  change ExtIn E [osFsExt, reflectExt] at m
   cases m with
   | here => exact Iff.rfl
-  | there m => cases m
+  | there m => cases m with
+    | here => exact Iff.rfl
+    | there m => cases m
 
 /-- **Crash adequacy for a program with Linux files, under a premise `Q` on crashes**: as
 `osFs_crash_adequacy`, for executions of the semantics whose crash relation is
@@ -219,7 +222,7 @@ theorem osFsQ_crash_adequacy (Q : OsState → OsState → Prop) [hPre : GooseGpr
       (∀ e2, e2 ∈ t2 → @RealNotStuck osFsExts (osFsExtsSemanticsWith Q) _ e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine @goose_crash_adequacy osFsExts osFsExtsInterp (osFsExtsSemanticsWith Q) _
-    (osFsExtsCrashInterpWith Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial⟩ ⟨Hinit, trivial⟩ P
+    (osFsExtsCrashInterpWith Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs

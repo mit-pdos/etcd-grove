@@ -150,7 +150,7 @@ theorem goose_prophkv_safe [lctx : GoLocalContext] [sem : go.Semantics]
       (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine goose_adequacy (GF := prophkvGF) (n + 1) (n + 2) prog σ g (fun v => v = #()) ?_
-    ⟨trivial, trivial⟩ ⟨trivial, trivial⟩ ?_ n κs t2 σ2 Hsteps (by omega) Hthreads
+    ⟨trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial⟩ ?_ n κs t2 σ2 Hsteps (by omega) Hthreads
     (realThreadsBelow_single Hthreads)
   · intro p h
     exact intoVal_ne_PanicV () p h.symm

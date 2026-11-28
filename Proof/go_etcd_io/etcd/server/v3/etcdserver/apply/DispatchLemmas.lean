@@ -32,6 +32,7 @@ theorem preV3Kind_dispatchKind (rq : IRRModel) (h1 : rq.clusterVersionSet = none
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -61,6 +62,7 @@ theorem optReqIs_some {α : Type} (l : Loc) (o : Option α) (a : α) (P : Loc �
     (h : o = some a) : optReqIs l o P ⊢ P l a := by
   subst h; simp only [optReqIs]; iintro H; iexact H
 
+omit [HasExt reflectExt] in
 theorem headerIs_nn (l : Loc) (a : HeaderModel) : headerIs (GF := GF) l a ⊢ ⌜l ≠ null⌝ := by
   unfold headerIs; iintro ⟨%h, -⟩; ipureintro; exact h
 
@@ -201,6 +203,7 @@ theorem chainStep_cmp_log (rq : IRRModel) (hk : dispatchKind rq = .compaction) (
 
 section errIs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [_root_.Perennial.errors.Assumptions]

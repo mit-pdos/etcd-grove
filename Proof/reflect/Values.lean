@@ -38,7 +38,7 @@ namespace reflectM
 open Iris Iris.BI
 
 section vocab
-variable [GooseExts] [go_gctx : GoGlobalContext] [GoSemanticsFunctions]
+variable [GooseExts] [go_gctx : GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
 
 /-- `v` is the addressable `reflect.Value` of the `T` at `p` (`Elem()` of the `Value` of a non-nil
 `*T`): Perennial's `reflect.reflElem`. -/

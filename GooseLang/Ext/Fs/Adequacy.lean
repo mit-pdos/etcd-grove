@@ -140,7 +140,7 @@ theorem fs_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : state)
     (Hlive : RealThreadsBelow T n ([e], ((σ, g) : CfgState))) :
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧ (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
-  refine goose_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial⟩ ⟨Hinit, trivial⟩ ?_
+  refine goose_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ ?_
     n κs t2 σ2 Hsteps Hbound Hthreads Hlive
   intro hG HN HT Hlctx
   iintro _ Hs Hgs Htok
@@ -187,7 +187,7 @@ theorem fs_crash_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : st
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧
       (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
-  refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial⟩ ⟨Hinit, trivial⟩ P
+  refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs
@@ -231,10 +231,12 @@ theorem fsWith_extStep_iff (Q : OsState → OsState → Prop) (ext op : String) 
   unfold extStep
   refine exists_congr fun E => exists_congr fun h => ?_
   generalize ExtIn.ofNamed h = m
-  change ExtIn E [fsExt] at m
+  change ExtIn E [fsExt, reflectExt] at m
   cases m with
   | here => exact Iff.rfl
-  | there m => cases m
+  | there m => cases m with
+    | here => exact Iff.rfl
+    | there m => cases m
 
 /-- **Crash adequacy for a program with Linux files, under a premise `Q` on crashes**: as
 `fs_crash_adequacy`, for executions of the semantics whose crash relation is `OsCrash ∧ Q`
@@ -275,7 +277,7 @@ theorem fsQ_crash_adequacy (Q : OsState → OsState → Prop) [hPre : GooseGpreS
       (∀ e2, e2 ∈ t2 → @RealNotStuck fsExts (fsExtsSemanticsWith Q) _ e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine @goose_crash_adequacy fsExts fsExtsInterp (fsExtsSemanticsWith Q) _
-    (fsExtsCrashInterpWith Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial⟩ ⟨Hinit, trivial⟩ P
+    (fsExtsCrashInterpWith Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs

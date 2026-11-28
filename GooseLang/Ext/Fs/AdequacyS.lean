@@ -19,7 +19,7 @@ namespace Fs
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 
-attribute [local instance] fsExts fsExtsInterp
+attribute [local instance] fsExts fsExtsInterp fsExts_hasReflect
 
 /-! ## Crash adequacy under premises on steps and crashes -/
 
@@ -121,7 +121,7 @@ theorem fsSQ_crash_adequacy (SQ : StepPrem) (Q : OsState → OsState → Prop) (
   haveI : FsSemOk := fsSemWithS_ok SQ Q hk
   intro N T e σ g φ hφ Hinit P Hstart Hwp n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   refine @goose_crash_adequacy fsExts fsExtsInterp (fsExtsSemanticsWithS SQ Q) _
-    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial⟩ ⟨Hinit, trivial⟩ P
+    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs
@@ -186,7 +186,7 @@ theorem fsSQ_crash_adequacy_below (SQ : StepPrem) (Q : OsState → OsState → P
   haveI : FsSemOk := fsSemWithS_ok SQ Q hk
   intro N T e σ g φ hφ Hinit P Hstart Hwp n κs t2 σ2 b Hsteps Hbound Hthreads
   refine @goose_crash_adequacy_below fsExts fsExtsInterp (fsExtsSemanticsWithS SQ Q) _
-    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial⟩ ⟨Hinit, trivial⟩ P
+    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs

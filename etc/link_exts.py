@@ -45,19 +45,20 @@ def imported_exts(text, root, perennial):
     return out
 
 
-def add_ext_binders(text, root, perennial):
+def add_ext_binders(text, root, perennial, force=()):
     """`text` (a generated Link) with the imported modules' `[HasExt X]` binders added to each of
     its sections that takes `[GooseExts]` and does not name `HasExt X` already (Perennial's modules
-    read from `$PERENNIAL_DIR` if set, else `perennial`)."""
+    read from `$PERENNIAL_DIR` if set, else `perennial`); `force`: these extensions instead."""
     perennial = os.environ.get("PERENNIAL_DIR") or perennial
-    exts = imported_exts(text, root, perennial)
+    exts = list(force) or imported_exts(text, root, perennial)
     if not exts:
         return text
     lines = text.split("\n")
     out = []
     # the sections: from a `section` line to its `end`; a binder already in the section's
     # variables is not repeated
-    starts = [i for i, l in enumerate(lines) if l.startswith("variable [GooseExts]")]
+    starts = [i for i, l in enumerate(lines) if l.startswith("variable [GooseExts]")
+              and "[GooseSemantics]" in l and "[GooseInterp]" in l]
     for i, l in enumerate(lines):
         out.append(l)
         if i in starts:

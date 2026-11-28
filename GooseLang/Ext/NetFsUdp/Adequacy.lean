@@ -74,7 +74,7 @@ attribute [local instance] kvraftUdpExts_hasNet kvraftUdpExts_hasFs kvraftUdpExt
 
 /-- The interpretations of `[netExt, fsExt, udpExt]` accept every initial state of the semantics. -/
 theorem kvraftUdpInitCompat : GooseInitCompat :=
-  ⟨Net.net_init_compat, Fs.fs_init_compat, Udp.udp_init_compat, trivial⟩
+  ⟨Net.net_init_compat, Fs.fs_init_compat, Udp.udp_init_compat, reflect_init_compat, trivial⟩
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 

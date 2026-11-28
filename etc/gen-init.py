@@ -6907,6 +6907,14 @@ def main(argv):
         stale += st
         # (after every tree's generation: the registrations are those the generated files name)
         outs += gen_ext()
+    # the extensions the imported results need (`etc/link_exts.py`: errors' initializer steps
+    # `reflectExt`, so an initializer proof that runs it takes `[HasExt reflectExt]`)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import link_exts  # noqa: E402
+    # (the initializer proofs only: a package table's definitions would take the binder too)
+    outs = [(path, txt if path.endswith(('PkgTable.lean', 'BootTable.lean')) else
+             link_exts.add_ext_binders(txt, '.', os.environ.get('PERENNIAL_DIR', '.lake/packages/perennial')))
+            for path, txt in outs]
     outs += [part_copy(path, txt, root) for root, (inits, _) in PARTS.items()
              for path, txt in outs if path in part_paths(inits)]
     # the files of the parts' that are now the main tree's (`shared_inits`), and the parts' former

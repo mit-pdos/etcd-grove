@@ -42,14 +42,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
   LocalState := Unit
   GlobalState := Unit
 
-/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
-`internal/reflectcore`'s primitive calls; by computation). -/
-@[reducible] def trivialExt : GooseExt where
-  name := "github.com/mit-pdos/etcd-grove/examples/lib/etcdstart.trivialExt"
-  Val := Empty
-  LocalState := Unit
-  GlobalState := Unit
-
 /-- It never steps (it has no operation) and survives a crash unchanged. -/
 instance trivial_semantics : ExtSemantics trivialExt where
   step _ _ _ _ _ _ _ _ _ _ := False
@@ -91,6 +83,13 @@ attribute [local instance] trivialExtsSemantics trivialExtsInterp
 /-- The examples' programs have the issue record (by computation; a local instance of a closed
 theorem). -/
 theorem trivialExts_hasExt : HasExt idIssueExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+theorem trivialExts_hasReflect : HasExt reflectExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl

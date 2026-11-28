@@ -22,6 +22,8 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 instance reflect_crash_interp : ExtCrashInterp reflectExt where
   crashStart _ _ := iprop(emp)
   local_crash _ _ _ _ _ _ := by
+    unfold ExtInterp.localCtx reflect_interp
+    simp only
     iintro -
     imodintro
     iexists ()

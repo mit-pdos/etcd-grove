@@ -125,7 +125,7 @@ theorem osFs_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : state)
     (Hlive : RealThreadsBelow T n ([e], ((σ, g) : CfgState))) :
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧ (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
-  refine goose_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial⟩ ⟨Hinit, trivial⟩ ?_
+  refine goose_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ ?_
     n κs t2 σ2 Hsteps Hbound Hthreads Hlive
   intro hG HN HT Hlctx
   iintro _ Hs Hgs Htok
@@ -169,7 +169,7 @@ theorem osFs_crash_adequacy [hPre : GooseGpreS GF] (N T : Nat) (e : Expr) (σ : 
     (∀ v t2', t2 = Val v :: t2' → φ v) ∧
       (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
-  refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial⟩ ⟨Hinit, trivial⟩ P
+  refine goose_crash_adequacy (GF := GF) N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs

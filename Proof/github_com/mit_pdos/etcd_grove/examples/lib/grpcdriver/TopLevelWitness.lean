@@ -25,11 +25,11 @@ open Robustness
 
 theorem grpcdriver_robust.premisesSat : premise_sat% grpcdriver_robust.spec := by
   intros
-  have hs : ∀ m, m ∈ [] ++ system (freshState ((default : Net.NetLocal), ()))
-      (freshState ((default : Net.NetLocal), ())) → m.2 = freshState ((default : Net.NetLocal), ()) := by
+  have hs : ∀ m, m ∈ [] ++ system (freshState ((default : Net.NetLocal), ((), ())))
+      (freshState ((default : Net.NetLocal), ((), ()))) → m.2 = freshState ((default : Net.NetLocal), ((), ())) := by
     simp [system]
-  refine ⟨freshState ((default : Net.NetLocal), ()), freshState ((default : Net.NetLocal), ()),
-    (⟨((default : Net.NetGlobal), ()), ∅⟩ : GlobalState),
+  refine ⟨freshState ((default : Net.NetLocal), ((), ())), freshState ((default : Net.NetLocal), ((), ())),
+    (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
     ⟨by unfold grpcAddrs; decide, by unfold grpcAddrs; decide, rfl,
       fun m hm => by rw [hs m (by simpa using hm)]; rfl⟩,
     robustStart_same hs (fresh_freshState _) (by exts_init) (by exts_init)⟩

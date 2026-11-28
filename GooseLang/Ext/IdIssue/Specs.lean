@@ -35,11 +35,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 class IdIssueGpreS (GF : BundledGFunctors) where
   idIssuePreAllG : AllG GF
 
-/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
-`internal/reflectcore`'s primitive calls; by computation). -/
-class IdIssueGpreS (GF : BundledGFunctors) where
-  idIssuePreAllG : AllG GF
-
 /-- The ghost map of the record. -/
 structure IdIssueGS (GF : BundledGFunctors) where
   idIssueAllG : AllG GF
@@ -289,6 +284,13 @@ attribute [local instance] idIssueExtsSemantics idIssueExtsInterp
 /-- Closing off a program proves `HasExt` by computation. Not an instance (it holds only under
 `idIssueExts`): a closed theorem makes it a local one. -/
 theorem idIssueExts_hasExt : HasExt idIssueExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+theorem idIssueExts_hasReflect : HasExt reflectExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl

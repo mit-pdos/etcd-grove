@@ -64,8 +64,8 @@ end start
 theorem httpdriver_robust : httpdriver_robust.spec := by
   intro _ lctx sem srv_sem cli_sem _ σs σc g HEnv hd
   refine robust_of_distBootIT (GF := netGF) httpAddrs (system σs σc) g httpThreads httpSteps
-    (fun hg hl => ⟨extsInitgP_of_init ⟨net_init_compat, trivial⟩ hg,
-      fun m hm => extsInitP_of_init ⟨net_init_compat, trivial⟩ (hl m hm)⟩) ?_ hd.1 hd.2.1
+    (fun hg hl => ⟨extsInitgP_of_init ⟨net_init_compat, reflect_init_compat, trivial⟩ hg,
+      fun m hm => extsInitP_of_init ⟨net_init_compat, reflect_init_compat, trivial⟩ (hl m hm)⟩) ?_ hd.1 hd.2.1
   intro G hrb
   iintro Hs
   unfold httpAddrs

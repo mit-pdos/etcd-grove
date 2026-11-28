@@ -49,11 +49,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 class DurableGpreS (GF : BundledGFunctors) where
   durablePreAllG : AllG GF
 
-/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
-`internal/reflectcore`'s primitive calls; by computation). -/
-class DurableGpreS (GF : BundledGFunctors) where
-  durablePreAllG : AllG GF
-
 /-- The ghost variable of the files, and the WAL area's reservation. -/
 structure DurableGS (GF : BundledGFunctors) where
   durableAllG : AllG GF
@@ -480,6 +475,13 @@ attribute [local instance] durableExtsSemantics durableExtsInterp
 extension named `durableExt.name`, with its semantics and ghost state. Not an instance (it holds
 only under `durableExts`): a closed theorem makes it a local one. -/
 theorem durableExts_hasExt : HasExt durableExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+theorem durableExts_hasReflect : HasExt reflectExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl

@@ -27,7 +27,7 @@ open Robustness
 
 theorem logkvrw_robust.premisesSat : premise_sat% logkvrw_robust.spec := by
   intros
-  exact ⟨freshState PUnit.unit, ⟨PUnit.unit, ∅⟩,
+  exact ⟨freshState ((), PUnit.unit), ⟨((), PUnit.unit), ∅⟩,
     (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end logkvrw
