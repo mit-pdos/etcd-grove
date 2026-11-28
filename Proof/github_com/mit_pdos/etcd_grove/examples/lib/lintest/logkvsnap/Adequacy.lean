@@ -17,7 +17,7 @@ translated `CheckOperationsVerbose` with no timeout -- and panics unless the ans
 So no panic means porcupine answered `Ok`.
 
 It follows from Perennial's `goose_adequacy` (through `examples/lib/etcdstart/Adequacy.lean`'s `init_adequate`), as the counter's (`counter/Adequacy.lean`):
-no extension (`Robustness.noExts`, `Robustness/NoExts.lean`; the proofs are generic over the
+Go's reflection as the only extension (`Robustness.goExts`, `Robustness/GoExts.lean`; the proofs are generic over the
 extensions), a concrete ghost-state bundle `logkvsnapGF`,
 the bounds `N = n + 1` (time receipts) and `T = n + 2` (threads, `Proof/runtime/Threads.lean`),
 the package initialization (`logkvsnap/Init.lean`, at the program's table `PkgTable.lean`, both
@@ -63,7 +63,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 /-! ## The ghost-state bundle -/
 
-attribute [local instance] Robustness.noExts Robustness.noExtsSemantics Robustness.noExtsInterp
+attribute [local instance] Robustness.goExts Robustness.goExtsSemantics Robustness.goExtsInterp
 
 /-- The functors: the register's (`registerGF`: the universal camera `AllG` at slot 0, then
 invariants, later credits, GooseLang's heap, prophecies and package state), and iris-lean's non-atomic invariants at slot 11. Every other slot is the unit
