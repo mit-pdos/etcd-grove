@@ -1,0 +1,40 @@
+{
+ "pr": 22953,
+ "outcome": "proved-new-axioms",
+ "branch": "pr-nocrash/etcd-22953",
+ "fork_branch": "pr-22953-nocrash-goose-lean",
+ "start_utc": "2026-11-28T05:21:39Z",
+ "end_utc": "2026-11-28T07:30:00Z",
+ "vm_builds": 10,
+ "vm_build_seconds": 1876,
+ "lean_files_changed": 40,
+ "lean_lines_added": 2132,
+ "lean_lines_removed": 654,
+ "go_conflicts": 0,
+ "theorem_axioms_unchanged": false,
+ "new_axioms": [
+  "Perennial.crypto.sha256.initFuncsOk",
+  "http.NewRequestTr_ok"
+ ],
+ "axioms_rereviewed": [
+  "etcd_dist.PeerServe_dist.wp_proof: still true",
+  "etcd_dist.NewServer_dist.wp_proof: still true",
+  "io.MultiReader.wp_proof: restated over a framed stream reader, true of Go's MultiReader"
+ ],
+ "functions_reproved": [
+  "rafthttp.createSnapBody",
+  "rafthttp.snapshotSender.send",
+  "rafthttp.snapshotHandler.ServeHTTP",
+  "rafthttp.createPostRequest",
+  "rafthttp.pipeline.post",
+  "rafthttp.newSnapshotDigestReader (new)",
+  "rafthttp.snapshotDigestReader.Read (new)",
+  "rafthttp.snapshotPayloadReader (new)"
+ ],
+ "spec_changes": [
+  "createSnapBody.spec: trailer map argument, result streamHasTr",
+  "createPostRequest.spec: otm/bodyHasT/trInReqO",
+  "io.MultiReader.spec (axiom): any stream reader with framed F"
+ ],
+ "summary": "See notes/pr-nocrash/etcd-22953.md"
+}
