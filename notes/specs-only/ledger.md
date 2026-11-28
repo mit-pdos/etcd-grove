@@ -9288,3 +9288,19 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   by `readyRespOwn` (a self-addressed one whole, `msgPtsCC … (DFrac.own 1) DFrac.discard … ∗ ⌜c.model = st ∧
   c.csUfNil⌝`, as `RawNode.Step`/`StoreAck` take it; to a peer frozen as before).
 - **Decision.** Lead-approved design (b2raft3/slot-design.md); asyncForm's response form the lead's ask (D).
+
+## 2026-11-28: B2 Sim round 25, `antSim_readyS_in.stmt` (antithesis parity B2, #33)
+
+- **Spec.** `antSim_readyS_in.stmt` (`Sim/StmtsB2.lean`); the split write's first part renamed
+  `antSim_readySplit_in.stmt` (B2.5, unused, text unchanged).
+- **Defect.** The name `antSim_readyS_in` held the split write's first part (B2.5 scope); the sync drain needs
+  the plain sync `ready` over `AntSimD`, which no statement gave.
+- **Evidence.** `node.go` drain's non-`-parallel` `Ready` arm reports one `ready` (B 439-447) per `Ready`
+  (split off in B2, `scopeSplit = false`).
+- **Change.** `antSim_readyS_in.stmt`: B1's `antSim_ready_in` over `SimPreD`/`SimStepD` at `msk ≤ mskB2`,
+  premises `R.md.async = false`, `R.drv.batch = false`, `(V n).mems = []`, `(V n).parts = []`,
+  `¬ (R.drv.parallel = true ∧ rd.role = .leader)`, `rd.snap = none`, and `LogTermsLe r₁.p` (raft's log terms
+  at most its term at the `Ready`'s state: the harness's `rawNode_logTerms`; a follower's store has no other
+  source of it); event without the snapshot argument. Proved (`Sim/ReadyS.lean`, std axioms).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28: shape approved (Sim r23);
+  the `LogTermsLe r₁.p` premise reported for approval with the proof.
