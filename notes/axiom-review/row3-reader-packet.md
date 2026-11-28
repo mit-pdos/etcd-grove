@@ -238,3 +238,56 @@ condition the hold waited for, so the hold is undone; every later int-b2-fix cha
 | `NewServerRAt.lean` | the hold's removal of the crash parts | row 3's file plus INT-2's `walReadFacts σ` premise of `bootstrapAtR` (`8ca88f0eac`); INT-1's removal of `bootstrapCrashContract_persistent` (`5a3f3695fb`, dead after the hold) **not** taken: the contract is back |
 | `WalApi.lean` | int-b2-fix's B2 edit of `wal.restartOk_start` (commit-le from the slot) vs row 3's deletion of it | row 3's: deleted (no user; row 3's post has no eager fold) |
 | `WalRecsCrash.lean` | `walFiles_walFilesC`'s pure step: B2's (no `Hs`) vs row 3's (`Hs`, F1 `sorry`) | row 3's statement; **F1 discharged** from `walFiles`' `walCommitLeFrom walFresh (walSrvHist d.H)` (walcommitle): `⟨rfl, hf.1, hf.2.2.2.2.2, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1⟩`; the WIP note dropped |
+
+### Later fixes on the branch (commit `60eb1a172b`, WIP)
+
+- **The dist crash line stays held.** Its modules (`dist/NewServerCDist` Spec/Proof, `dist/ServeDistR`,
+  `dist/crash/*`) import modules int-b2-fix's `f231e96e7a` dropped with their unreached interim axioms
+  (backend `CrashInterim` C-I1 `dbCrash*`, the `Serve_distR` spec) and carry the axiom `NewServerC_dist`
+  that `6012b741b4` dropped. None is in row 3's approved text, so they are not restored (the server-level
+  crash part is: `NewServerCrash`, `CrashInterim`, `InvCrashImage`, `SrvKeep`, `SrvCrash`). The etc lists keep
+  `NewServerCrash`'s entries only; `etc/dist-axiom-diff-allow.txt` is int-b2-fix's. The row-3 `MemberCrash.lean`
+  (the F1 crash-caller discharge in the dist file) is still on `row3-reader/2026-11-28`.
+- `NewServerRAt`: `bootstrapAtR_of_crash`'s premise tuple (INT-2's `walReadFacts σ` in `bootstrapAtR`);
+  `wal.stopImage_intro`'s `walReadFacts` argument in `srvCrashImageAt_disk`.
+- Patch `.orig` files committed by mistake in the merge commit, removed.
+
+### A-1 (the int2 joint review's A4, coordinator 2026-11-28): applied, one WIP `sorry`
+
+Premise `uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0` added to `bootstrapRestartContract` (`InvRestart.lean`, so the
+axiom `bootstrap.wp_proofRestart`'s pre: stronger, claims less), `bootstrapAtR` (`NewServerRAt.lean`), and both
+cases of `bootstrapCrashContract` (`InvCrashImage.lean`; case 2 at its index `j`; the same `bootOkR` post, so the
+same unsoundness). `bootstrapAtR_of_restart`/`_of_crash` pass it through. **WIP `sorry`** at the caller,
+`NewServerR.lean` (`Hterm`, in `NewServer.wp_proofR`'s use of `bootstrapAtR`). Missing: the stop image
+(`wal.stopImage`, and the crash image's `wal.crashImageR`) does not carry raft's `TermPos` of the saved hard
+state (`1 ≤ σ.hs.Commit' → 1 ≤ σ.hs.Term'`: `ownRaftGhost_termPos`, `rnHsC`'s F2' at the last `Save`), nor
+`σ.commit = uint.nat σ.hs.Commit'` with it. With both, `i ≤ σ.commit` gives the premise. To do: add the fact to
+the two sealed images (internal, no trusted text) and prove it at `StopShutdown` and at the crash image.
+
+### Other conditions
+
+- `bootLen ≤ σ.commit`: nothing added (already implied, R3-3's table). Purge note and F2: as in R3-3's table, in the
+  merged text unchanged.
+
+### Build and tcb
+
+- Full build (all default targets) on fk-lean2, `60eb1a172b`: **green** (exit 0, 6171 s). Project `sorry`s
+  warned: `InvWalCrashSteps.lean:677` (`restartOk_startRK`, items 2-3, R3-3's WIP), `NewServerR.lean:105`
+  (A-1's WIP), `NewServerCrash.lean:54` (the held line's labeled WIP, not linked), and `MemstorageApi` (main and
+  RaftNoAx, pre-existing).
+- `etc/tcb-report.py --check` (+ the etcd collections, `/shared/tmp/r3-4/rtcb.sh`): queued on fk-lean2's
+  build lock behind another session's build when this session stopped; **no result**. Expected differences:
+  the two WIP `sorry`s above in the restart roots; `bootstrap.wp_proofRestart`'s text.
+- Not done: the axiom-text list and the TopLevel vocab diff vs int-b2-fix (`etc/theorem-tcb.py`, method
+  `/shared/tmp/int-2/delta/`). Known axiom text changes vs int-b2-fix: `bootstrap.wp_proofRestart`
+  (via `bootstrapRestartContract`): pre `srvFiles σ` → `srvFilesCH σ Hs` (+F1 commit-le, history named) and
+  +A-1 (stronger pre); post `wal.restartOk` eager fold → `walRead Hs`, idxLe/commit-le dropped, history = pre's.
+
+### Handoff (R3-4 stopped at its context budget)
+
+1. Rerun `/shared/tmp/r3-4/rtcb.sh` on fk-lean2 (the worktree `wt/row3-integ/2026-11-28` is built at
+   `60eb1a172b`), update the baselines only if the coordinator approves the two WIP `sorry`s.
+2. A-1's `sorry`: the stop/crash images carry `TermPos` of `σ.hs` (above).
+3. Items 2-3 (`restartOk_startRK`): item 2 needs `walIdxLe` of the images' `Hs` (from `HistOkK`, through
+   `rnWalClosedW`/`srvFilesC`, internal); item 3 is the invariant generalization (several sessions).
+4. The axiom and vocab lists (step 6 of R3-4's brief) and `/shared/tmp/r3-4/post.md`.
