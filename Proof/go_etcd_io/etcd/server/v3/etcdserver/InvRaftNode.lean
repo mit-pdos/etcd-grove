@@ -2238,7 +2238,7 @@ theorem taChansS_intro (ap : toApply) (S1 : IProp GF) (γsp γrs γac : ChanName
 
 /-- (pr-nocrash etcd#22223) **A broadcast channel's two views** at its allocation: the closer's
 (`.Pending`) and a reader's (`.Unknown`, persistent). -/
-theorem ownBroadcastChan_pending_unknown (ch : GoChan) (γ : ChanNames) (Q : IProp GF) :
+theorem rnBroadcast_pending_unknown (ch : GoChan) (γ : ChanNames) (Q : IProp GF) :
     ownBroadcastChan (GF := GF) ch γ Q .Pending ⊢
       ownBroadcastChan ch γ Q .Pending ∗ ownBroadcastChan ch γ Q .Unknown := by
   iintro Hown

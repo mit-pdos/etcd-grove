@@ -496,10 +496,10 @@ theorem raftNode.start.wp_proof
         wp_apply chan.wp_make1 (V := Unit) as %spc %γsp ⟨#Hspch, -, Hspown⟩
         imod alloc_broadcast_chan (E := ⊤) (iprop(∃ (j : Nat) (m : SnapshotMetadataM), walSnapRec γ.wal.h j m ∗
             ⌜m.Index' = l.snap.Metadata'.Index'⌝)) γsp spc $$ Hspch Hspown with Hspp
-        icases ownBroadcastChan_pending_unknown _ _ _ $$ Hspp with ⟨Hspp, #HspU⟩
+        icases rnBroadcast_pending_unknown _ _ _ $$ Hspp with ⟨Hspp, #HspU⟩
         wp_apply chan.wp_make1 (V := Unit) as %rsc %γrs ⟨#Hrsch, -, Hrsown⟩
         imod alloc_broadcast_chan (E := ⊤) iprop(True) γrs rsc $$ Hrsch Hrsown with Hrsp
-        icases ownBroadcastChan_pending_unknown _ _ _ $$ Hrsp with ⟨Hrsp, #HrsU⟩
+        icases rnBroadcast_pending_unknown _ _ _ $$ Hrsp with ⟨Hrsp, #HrsU⟩
         wp_apply chan.wp_make1 (V := Unit) as %acc %γacc ⟨#Haccch, -, Haccown⟩
         ihave %Haccnn := isChan_not_null _ _ _ $$ Haccch
         imod alloc_once_chan (E := ⊤) iprop(True) γacc acc $$ Haccch Haccown with ⟨%γt, Hacccl, -⟩
@@ -1364,7 +1364,7 @@ theorem raftNode.start.wp_proof
       wp_apply chan.wp_make1 (V := Unit) as %spc %γsp ⟨#Hspch, -, -⟩
       wp_apply chan.wp_make1 (V := Unit) as %rsc %γrs ⟨#Hrsch, -, Hrsown⟩
       imod alloc_broadcast_chan (E := ⊤) iprop(True) γrs rsc $$ Hrsch Hrsown with Hrsp
-      icases ownBroadcastChan_pending_unknown _ _ _ $$ Hrsp with ⟨Hrsp, #HrsU⟩
+      icases rnBroadcast_pending_unknown _ _ _ $$ Hrsp with ⟨Hrsp, #HrsU⟩
       wp_apply chan.wp_make1 (V := Unit) as %acc %γacc ⟨#Haccch, -, Haccown⟩
       ihave %Haccnn := isChan_not_null _ _ _ $$ Haccch
       imod alloc_once_chan (E := ⊤) (rnApR γ L' ce) γacc acc $$ Haccch Haccown with ⟨%γt, Hacccl, Haccrv⟩
