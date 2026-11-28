@@ -9821,3 +9821,51 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   Callers: `takeSnapshot`, `installSnapshot`, hraftnet `Server` (Qc chosen after the arm; BootstrapCluster at
   `True`). `hraft_nocrash_robust` unchanged.
 - **Decision.** The hraft_robust lead (raft-internal design, statements outside the top-level unchanged).
+
+## 2026-11-28: the compaction's FirstIndex, "every stored key ≥ lo" under an exact-FirstIndex flag (hraft_robust lo, dsc)
+
+- **Spec.** `NewRaft.spec` (hraft); `logOk` (takes `rc.fx`); `isRaft`/`raftIfaces`; `logWin`'s compaction and discard
+  disjuncts; `stWin`'s `LastVoteCand` disjunct; `srvDead` (the `lo` authority); `dead_vacant` (`hfx`); `durNamesOwn`.
+- **Defect.** The compaction's `FirstIndex` is "some index" in the generic log-store contract, so a compaction
+  `DeleteRange(mn, mx)` with `mn` above the smallest key leaves stored keys below the new `lo` (`logCell_compact`), and
+  `RecOk`'s prefix clause does not follow after a crash; a surviving discard window could not be fired (no range); a
+  surviving `LastVoteCand` write lent nothing (r6x R6, R7).
+- **Evidence.** `compactLogsWithTrailing` (snapshot.go:217-245, from takeSnapshot and installSnapshot) against `isLogStore`
+  (iface/Stores.lean); the disk's exact `FirstIndex` (`disk_isLogStoreFirst`) keeps the clause; `deadCore_recPrefix`,
+  `dead_discard_empty`, `dead_compact_lo`, `dead_voteCand(V)` proved.
+- **Change.** `RCtx.fx : Bool` (default false; the crash kit true). `NewRaft`'s premise `⌜X.lat = none⌝ ∨ isLogStoreFirst`
+  becomes `⌜X.lat = none ∧ rc.fx = false⌝ ∨ isLogStoreFirst`; `isRaft` keeps `⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗
+  isLogStoreFirst`; `logOk` gains, under `rc.fx`, "every stored key ≥ lo"; `DurNames.lo` with `loLb`; the compaction's
+  window carries `⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn`, the discard's its range; `stWin`'s `LastVoteCand` disjunct lends
+  `srvVq rc s` with `s.vterm < s.term`; the `.fstore` window op is `k = j` only. The nocrash kit runs at `fx = false`, unchanged.
+- **Decision.** The hraft_robust lead 2 (options 1+2 of lo's analysis; no Go change).
+- **dsc's part.** `logWin`'s main-write disjunct carries `discLo rc s p op` (a discard `mn..mx`: `⌜rc.fx = false⌝ ∨
+  ⌜|s.log| ≤ mx⌝ ∗ (⌜mn ≤ 1⌝ ∨ loLb rc mn)`); `srvDead` gains the `lo` authority; `dead_snapfire`'s install case returns
+  `deadCore X'` with the `pw`, `st`, `sv` halves and the `lo` authority; `bootDiscard_win` takes `discLo`.
+
+## 2026-11-28: the kit disk's constructors over a caller-booted store; the sink's servers under the length bound (hraft_robust R6)
+
+- **Spec.** `disk.Open`, `disk.Fresh`, `disk.FreshSnaps`, `disk.OpenSnaps`; `Sink.Close`'s `hQc`, `snaps_sink_isSink`,
+  `snaps_isSnapStore`; new `disk_boot_img`, `diskCrash_nv`, `snapsCrash_nv` (`Dsverify/{Spec,Proof}/.../hraftnet/disk/`).
+- **Defect.** Each constructor allocated its store's invariant inside the call, so a crash during the call left the
+  restartable server's crash wand without the store's names (no `diskCrash`/`durInv_crash` for `dir/raft`, `dir/snap`);
+  and raft's `snapWin` gives the snapshot's servers slice only under `|b| < 2^63`, which `hQc` did not assume.
+- **Evidence.** `rserver`'s per-generation invariant `rgInv` and its crash wand `rg_crash` (r6), proved over the new specs.
+- **Change.** The caller boots the store first (`disk_boot*`/`snap_boot*`), records its generation in its own invariant and
+  passes `diskInv g` with the record half; `Open`/`Fresh`/`FreshSnaps` return `isDisk`/`isSnaps`; `OpenSnaps` takes two
+  chained atomic updates on the caller's `durSt` (a read, then the boot, its private post the decoded generation) and needs a
+  decodable file; `hQc` gains `b.length < 2^63 →`. `ServerR` is the only caller.
+- **Decision.** The hraft_robust lead 2 (r6 Q2, Q3).
+
+## 2026-11-28: rserver.ServerR, cmd/rserver1..6 (new specs, hraft_robust R6)
+
+- **Spec.** `rserver.ServerR.spec`, `rserver.readN0.spec`, `rserver.awaitConfDurable.spec`; the commands' `wp_main`.
+- **What they say.**
+  - `ServerR` runs one generation from the server's persistent share, the generation's invariant `rgInv` (at phase
+    `pre`) and the main goroutine's resources (`rgMain`).
+  - `readN0` is a read atomic update on the marker's `durSt`, giving `n0Res (n0Of s.cur)`.
+  - `awaitConfDurable` takes either `known ≠ 0` (a restart, needing only the address protocol), or `known = 0` with a
+    future channel `Fulfill γf (confOk γc)` and the broadcast channel `persisted` (`.Unknown`).
+- **Go change** (approved by coordinator-E, Q1). ServerR reads the marker and waits for n0 before creating the
+  transport and registering its receiver (GOCHANGES.md). The transport's spec takes the drawn protocol.
+- **Decision.** r6.
