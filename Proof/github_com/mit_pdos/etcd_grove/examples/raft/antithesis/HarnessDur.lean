@@ -498,7 +498,8 @@ def downInvB2 (c : Loc) (γ : AntNamesB2) (ns : List Loc) : IProp GF :=
 
 /-- **The cluster under B2** (`antCluster`'s, with the `mu` lock's invariant `downInvB2`, the nodes'
 records `nodeROB2`, the invariant `antInvB2`); raft's static facts a `Ready`'s report reads (the boot
-log, raft's namespace outside the driver's: `nodeRaft`'s, which B2's node state does not keep). -/
+log, raft's namespace outside the driver's, no trace hook, no `MaxData`: `nodeRaft`'s, which B2's node
+state does not keep). -/
 def antClusterB2 [AntStor GF] (c : Loc) (γ : AntNamesB2) : IProp GF :=
   iprop(∃ (cfg : H.Config) (r : Loc) (ns : List Loc) (stop : Loc),
     c.[H.Cluster, go!"cfg"] ↦□ cfg ∗ ⌜CfgOk cfg⌝ ∗
@@ -515,7 +516,8 @@ def antClusterB2 [AntStor GF] (c : Loc) (γ : AntNamesB2) : IProp GF :=
       (∀ a : w64, (γ.raft.raftNames.reWins !! a).isSome → ∃ j : Fin γ.R.N, a = AntSim.nodeId j) ∧
       (∀ j : Fin γ.R.N, (γ.raft.raftNames.reAcks !! AntSim.nodeId j).isSome) ∧
       γ.raft.raftNames.reBoot = AntSim.bootLog γ.R ∧
-      (↑(raftN γ.raft.raftNames) : CoPset) ⊆ ⊤ \ ↑antN⌝)
+      (↑(raftN γ.raft.raftNames) : CoPset) ⊆ ⊤ \ ↑antN ∧
+      γ.raft.raftNames.reTrace = none ∧ γ.raft.raftNames.maxData = none⌝)
 
 /-- The node goroutines' join's namespace (`nodesWg` under B2: `sync.tokJoin`, its counter backed by
 thread tokens, since the restarter adds without bound). -/
