@@ -9,6 +9,7 @@ module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.StableBoot
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.First
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.Boot
 
 @[expose] public section
 
@@ -53,6 +54,62 @@ theorem rsrvPc_first [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] (K : HK GF)
   imodintro
   unfold rsrvPc
   iframe Hgs Hg
+
+
+/-- The next generation's local ghost state at the statement's Go context (`rsrvPc`'s). -/
+abbrev atCtx (L : GooseLocalGS GF) : GooseLocalGS GF := { L with goose_go_local_context := lctx }
+
+/-- **Every generation of server `j`, from its boot's pieces** (see the file header): the command's first-run boot
+`Hboot`, its `main` from the generation's resources `Hmain` (RMains over `ServerR`), the crash wand `Hcrash` (`rg_crash`). -/
+theorem rsrvPc_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+    (K : HK GF) (j : Nat) (init : val) (main pkg : GoString) (getIs : GoString → IProp GF)
+    [hpi : IsPkgInit (IProp GF) pkg]
+    (Hboot : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
+        (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      {{ ownGoState (hG := Lgs) ∅ }} (App (Val init) (Val #()))
+        {{ RET #(); ownInitializing getIs ∗ isPkgInit (PROP := IProp GF) pkg ∗ net.rpc.codecUnset }})
+    (Hmain : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
+        (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (rg : RG),
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      ThreadBoundLe GF (2 ^ 28) → receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31 →
+      {{ isPkgInit (PROP := IProp GF) pkg ∗ (srvShareP K j ∗ threadTok ∗ rgInv K j rg ∗ rgMain rg) ∗
+          net.rpc.codecUnset }} (App (Val (@! main)) (Val #())) {{ RET #(); True }})
+    (Hcrash : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
+        (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (rg : RG) (L' : GooseLocalGS GF)
+        (V' : Fs.Hist),
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      rgKeep K j rg ∗ srvShareP K j ∗ £ 1 ∗ crashed (hC := Lcr) ∗
+        Fs.crashRest (fun _ _ => True) (Fs.gooseOsGS (L := ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩))
+          (Fs.gooseOsGS (L := atCtx L')) [] false V' ∗ Fs.osInv (L := atCtx L') ⊢
+        |={⊤}=> rsrvGen (hG := ⟨G, atCtx L'⟩) K j) :
+    CrashBootWpT hraftThreadBound (bootFs init main) (rsrvPc K j) := by
+  intro L hL hT
+  obtain ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩ := L
+  dsimp only at hL
+  subst hL
+  letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+  haveI htb : ThreadBoundLe GF (2 ^ 28) := ⟨hT⟩
+  have hb : receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31 := by
+    have := hRB.receiptBound_le
+    have h2 : threadBound GF ≤ 2 ^ 28 := hT
+    constructor <;> omega
+  unfold rsrvPc
+  iintro ⟨Hgs, Hgen⟩ Htok
+  imod rg_boot K j $$ Hgen with ⟨%rg, #Hsh, #Hinv, Hmain, Hkeep⟩
+  imodintro
+  isplitl [Hgs Hmain Htok]
+  · iapply (wp_bootFs init main pkg getIs net.rpc.codecUnset (Hboot Lexts Lheap Lgs Lthr Lcr)
+      iprop(srvShareP K j ∗ threadTok ∗ rgInv K j rg ∗ rgMain rg) (Hmain Lexts Lheap Lgs Lthr Lcr rg htb hb))
+      $$ [Htok Hmain] Hgs
+    iframe Hsh Hinv Hmain Htok
+  · iintro %L' %V' #Hcr Hos' Hrest Hgs' Hlc
+    imod Hcrash Lexts Lheap Lgs Lthr Lcr rg L' V' $$ [Hkeep Hsh Hlc Hcr Hrest Hos'] with Hg'
+    · iframe Hkeep Hsh Hlc Hcr; iframe
+      iapply (show Fs.osInv (L := L') ⊢ Fs.osInv (L := atCtx L') from by with_unfolding_all exact .rfl)
+      iexact Hos'
+    imodintro
+    iframe Hgs' Hg'
 
 end first
 
