@@ -466,15 +466,142 @@ private theorem dead_snapfire_scaffold (K : HK GF) (j n : Nat) (rg : RG) (rc : R
       ∃ X' : SrvDur, deadCore (K.γs n) rc (sidJ j) X' ∗ ⌜X'.lat = newerSnap X.lat m b ∧ X'.A = X.A ∧ X'.D = X.D⌝ := by
   sorry
 
-/-- (SCAFFOLD) **A surviving store write of raft's** (the log's or the stable store's window: `dead_fire` with the
-image's `pendStoreOk`, or a compaction: `dead_compact`, or a write lending nothing). -/
-private theorem dead_winfire_scaffold [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF)
-    (X : SrvDur) (op : DiskOp) (v : Option GoString) (h : imgHolds v (op.apply ⟨X.A, X.D⟩)) :
-    Inv (K.γs n) ∗ srvDead (K.γs n) rc (sidJ j) X ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
-      monoNatAuthOwn rc.dur.lat 1 (latIdxD X.lat) ∗
-      winOf (logWin (K.γs n) (rcW K n rg.dn) (sidJ j)) (stWin (K.γs n) (rcW K n rg.dn) (sidJ j)) op ⊢ |={⊤}=>
-      ∃ X' : SrvDur, deadCore (K.γs n) rc (sidJ j) X' ∗ ⌜X'.lat = X.lat ∧ rstRaft v X'⌝ := by
+/-- A log write's `pendStoreOk` from the window's op (`pendLogOk`), the image after the op; a discard's needs the
+store emptied (`hdisc`: not given by `pendLogOk`, REQUESTS R6). -/
+theorem pendStoreOk_log (p : Pend) (s : SState) (X : SrvDur) (o : LogOp) (hp : pendLogOk s p o)
+    (hdisc : ∀ d, p = .discard d → ((DiskOp.log o).apply ⟨X.A, X.D⟩).L.m = ∅) :
+    pendStoreOk p s X ((DiskOp.log o).apply ⟨X.A, X.D⟩).L ((DiskOp.log o).apply ⟨X.A, X.D⟩).S := by
+  cases p with
+  | app es => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
+  | cfg e k q => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
+  | trunc prev pt ents lci j => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
+  | fstore prev pt ents lci j lc =>
+    obtain ⟨k, hk, ho, hm⟩ := hp; subst ho; exact ⟨⟨k, hk, hm, rfl⟩, rfl, rfl⟩
+  | discard d => obtain ⟨mn, mx, ho⟩ := hp; subst ho; exact ⟨hdisc d rfl, rfl, rfl⟩
+  | vote c li lt => exact absurd hp id
+  | term tp => exact absurd hp id
+
+/-- A stable store write's `pendStoreOk` from the window's op (`pendStOk`). -/
+theorem pendStoreOk_stab (p : Pend) (s : SState) (X : SrvDur) (o : StableOp) (hp : pendStOk s p o) :
+    pendStoreOk p s X ((DiskOp.stab o).apply ⟨X.A, X.D⟩).L ((DiskOp.stab o).apply ⟨X.A, X.D⟩).S := by
+  cases p with
+  | vote c li lt => simp only [pendStOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
+  | term tp =>
+    cases tp with
+    | set t => simp only [pendStOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
+    | elect => simp only [pendStOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
+  | app es => exact absurd hp id
+  | cfg e k q => exact absurd hp id
+  | trunc prev pt ents lci j => exact absurd hp id
+  | fstore prev pt ents lci j lc => exact absurd hp id
+  | discard d => exact absurd hp id
+
+/-- A write of a stable integer to the value it reads as (`getD 0`) changes neither `voteMatches` nor `termDurOk`. -/
+theorem noop_ints (D : StableAbs) (s : SState) (tp : Option TermPend) (kb : List w8) (w : w64)
+    (hD : (D.ints.lookup kb).getD (W64 0) = w) :
+    (voteMatches { D with ints := D.ints.insert kb w } s ↔ voteMatches D s) ∧
+      (termDurOk { D with ints := D.ints.insert kb w } s tp ↔ termDurOk D s tp) := by
+  have e : ∀ k, ((D.ints.insert kb w).lookup k).getD (W64 0) = (D.ints.lookup k).getD (W64 0) := by
+    intro k
+    show ((<[kb := w]> D.ints) !! k).getD (W64 0) = (D.ints !! k).getD (W64 0)
+    rw [GMap.lookup_insert_eq_iff]
+    by_cases h : kb = k
+    · subst h; rw [if_pos rfl]; exact hD.symm
+    · rw [if_neg h]
+  unfold voteMatches termDurOk
+  simp only [e]
+  first | exact ⟨Iff.rfl, Iff.rfl⟩ | exact ⟨trivial, trivial⟩ | trivial
+
+/-- (SCAFFOLD, REQUESTS R6) A surviving discard's image is the emptied store. -/
+private theorem discard_scaffold (X : SrvDur) (o : LogOp) (d : DiscPend) (s : SState) (hp : pendLogOk s (.discard d) o) :
+    ((DiskOp.log o).apply ⟨X.A, X.D⟩).L.m = ∅ := by
   sorry
+
+/-- (SCAFFOLD, REQUESTS R7) A surviving `LastVoteCand` write (the vote's first, lending nothing): the dead state
+over the image with it. -/
+private theorem voteCand_scaffold [ReceiptBoundLe GF (2 ^ 62)] (γ : GNames) (i : SID) (rc : RCtx GF) (X : SrvDur)
+    (vb : List w8) :
+    srvDead γ rc i X ⊢ |={⊤}=> ∃ X' : SrvDur, deadCore γ rc i X' ∗
+      ⌜X'.lat = X.lat ∧ X'.A = X.A ∧ X'.D = { X.D with bytes := X.D.bytes.insert (go!"LastVoteCand" : List w8) vb }⌝ := by
+  sorry
+
+theorem logWin_rcOf (K : HK GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) (dn : DurNames) (i : SID)
+    (o : LogOp) : logWin (K.γs n) (rcW K n dn) i o ⊢ logWin (K.γs n) (rcOf K n g gs alb dn) i o := by
+  with_unfolding_all exact .rfl
+
+theorem stWin_rcOf (K : HK GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) (dn : DurNames) (i : SID)
+    (o : StableOp) : stWin (K.γs n) (rcW K n dn) i o ⊢ stWin (K.γs n) (rcOf K n g gs alb dn) i o := by
+  with_unfolding_all exact .rfl
+
+/-- **A surviving store write of raft's** (the log's or the stable store's window): `dead_fire` with the image's
+`pendStoreOk`, a compaction (`dead_compact`), or a write lending nothing (a no-op integer write; the vote's
+`LastVoteCand`). -/
+theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
+    (alb : GName) (X : SrvDur) (op : DiskOp) (v : Option GoString) (h : imgHolds v (op.apply ⟨X.A, X.D⟩)) :
+    Inv (K.γs n) ∗ srvDead (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X ∗
+      monoNatAuthOwn (rcOf K n g gs alb rg.dn).dur.comp (1 : Qp).half X.c ∗
+      monoNatAuthOwn (rcOf K n g gs alb rg.dn).dur.lat 1 (latIdxD X.lat) ∗
+      winOf (logWin (K.γs n) (rcW K n rg.dn) (sidJ j)) (stWin (K.γs n) (rcW K n rg.dn) (sidJ j)) op ⊢ |={⊤}=>
+      ∃ X' : SrvDur, deadCore (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X' ∗ ⌜X'.lat = X.lat ∧ rstRaft v X'⌝ := by
+  iintro ⟨#HI, Hd, Hca, Hla, Hw⟩
+  cases op with
+  | log o =>
+    unfold winOf
+    ihave Hw := logWin_rcOf K n g gs alb rg.dn (sidJ j) o $$ Hw
+    unfold logWin
+    icases Hw with (⟨%s, %p, %hp, Hwr⟩ | ⟨%mn, %mx, %ho, #Hcl, #Hll, -⟩)
+    · have hst := pendStoreOk_log p s X o hp (fun d hd => by subst hd; exact discard_scaffold X o d s hp)
+      imod (dead_fire (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (E := ⊤) (fun _ _ => CoPset.mem_full) p s X _ _ hst)
+        $$ [HI Hd Hwr] with ⟨%X', Hc, %hX'⟩
+      · iframe HI Hd Hwr
+      imodintro; iexists X'; iframe Hc
+      ipureintro
+      exact ⟨hX'.2.2.2, rstOk_raft v _ _ X' h hX'.1.symm hX'.2.1.symm hX'.2.2.1.symm⟩
+    · subst ho
+      ihave Hc := srvDead_deadCore (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X $$ Hd
+      ihave ⟨%X', Hc, %hX'⟩ := dead_compact (K.γs n) (sidJ j) (rcOf K n g gs alb rg.dn) X mn mx
+        (maxKey (LogAbs.del X.A.m mn mx)) $$ [Hc Hca Hla Hcl Hll]
+      · iframe Hc Hca Hla Hcl Hll
+      imodintro; iexists X'; iframe Hc
+      ipureintro
+      obtain ⟨hA, hD, hl, -⟩ := hX'
+      exact ⟨hl, rstOk_raft v _ _ X' h (by rw [hA]) (by rw [hA]) hD.symm⟩
+  | stab o =>
+    unfold winOf
+    ihave Hw := stWin_rcOf K n g gs alb rg.dn (sidJ j) o $$ Hw
+    unfold stWin
+    icases Hw with (⟨%s, %p, %hp, Hwr⟩ | ⟨%vb, %ho⟩ | ⟨%kb, %w, %D, %gg, %hkw, Hsq, -⟩)
+    · have hst := pendStoreOk_stab p s X o hp
+      imod (dead_fire (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (E := ⊤) (fun _ _ => CoPset.mem_full) p s X _ _ hst)
+        $$ [HI Hd Hwr] with ⟨%X', Hc, %hX'⟩
+      · iframe HI Hd Hwr
+      imodintro; iexists X'; iframe Hc
+      ipureintro
+      exact ⟨hX'.2.2.2, rstOk_raft v _ _ X' h hX'.1.symm hX'.2.1.symm hX'.2.2.1.symm⟩
+    · subst ho
+      imod voteCand_scaffold (K.γs n) (sidJ j) (rcOf K n g gs alb rg.dn) X vb $$ Hd with ⟨%X', Hc, %hX'⟩
+      imodintro; iexists X'; iframe Hc
+      ipureintro
+      obtain ⟨hl, hA, hD⟩ := hX'
+      exact ⟨hl, rstOk_raft v _ _ X' h (by rw [hA]) (by rw [hA]) hD.symm⟩
+    · obtain ⟨ho, hkv⟩ := hkw
+      subst ho
+      unfold srvDead
+      icases Hd with ⟨Hc, -, Hst⟩
+      unfold stVq
+      icombine Hst Hsq gives %hag
+      have hDX : X.D = D := (Prod.mk.inj hag.2).1
+      subst hDX
+      have hno := noop_ints X.D X.s X.tp kb w hkv
+      imodintro
+      iexists { X with D := { X.D with ints := X.D.ints.insert kb w } }
+      unfold deadCore
+      icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, Hlat, Htp, Hdp⟩
+      dsimp only
+      iframe Ho Hdv Hlc Htc Hcc Hlat Htp Hdp
+      ipureintro
+      obtain ⟨hlo, hlc, hvm, htd, hrest⟩ := Hp
+      exact ⟨⟨hlo, hlc, hno.1.2 hvm, hno.2.2 htd, hrest⟩, rfl, rstOk_raft v _ _ _ h rfl rfl rfl⟩
 
 /-- **The armed phase's crash, outside `rgInv`**: raft's crash state taken out (`raft_crash_auth`), the stores'
 crashes at its store views, a surviving window fired. -/
@@ -513,7 +640,7 @@ theorem armed_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG)
       isplitl [Hdead]
       · iapply srvDead_deadCore; iexact Hdead
       ipureintro; exact ⟨rfl, rstOk_raft vr X.A X.D X hi rfl rfl rfl⟩
-    · iapply dead_winfire_scaffold K j n rg (rcOf K n g gs alb rg.dn) X op vr hi
+    · iapply dead_winfire K j n rg g gs alb X op vr hi
       iframe HI Hdead Hcomp Hlat Hw
   imod HX1 with ⟨%X1, Hc1, %hX1⟩
   obtain ⟨hl1, hr1⟩ := hX1
