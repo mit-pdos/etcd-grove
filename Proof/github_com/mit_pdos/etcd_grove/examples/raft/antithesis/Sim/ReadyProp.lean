@@ -241,25 +241,25 @@ theorem prop_mem (hx : LdCtx R dec V net xnet G n r₁ rd S1)
 
 set_option maxHeartbeats 4000000 in
 /-- **`antSim_ready` for a leader's proposal** (`ReadyKind.prop`). -/
-theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
+theorem ready_prop (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     (es : List EntryM) (hby : (V n).byE = go!"propose") (hvl : (V n).ps.role = .leader) (hne : es ≠ [])
     (hents : rd.ents = es.mapIdx (stamp (V n).ps.term (plastIndex (V n).ps)))
     (hplog : r₁.p.log = (V n).ps.log ++ rd.ents) (hpl : r₁.p.role = .leader)
     (hpt : r₁.p.term = (V n).ps.term) (hpv : r₁.p.vote = (V n).ps.vote)
     (hpc : r₁.p.commit = (V n).ps.commit) :
-    ReadyGoal R dec V net xnet evs G n r₁ rd := by
-  have hb := hx.hs1.2.1
+    ReadyGoal R dec V net G n r₁ rd S1 := by
+  have hb := hx.hb
   have hgo1 := hx.hgo1
-  have hv := hx.hs1.2.2.2.2 n
+  have hv := hx.hv
   have ha := hx.ha
   have hc : S1.cfg = R.cfg := hx.hc
-  have hrl : S1.role.length = R.N := hx.hs1.1.2.2.2.2.2.2.1
+  have hrl : S1.role.length = R.N := hx.hsh.2.2.2.2.2.2.1
   have hn3 := hx.hn3
   have hrf := hx.hrf
   have hfl := hx.hfl
   have hlogG : r₁.p.log ∈ G.logs := by rw [← hfl]; exact hrf.1
   have hfullL : logOf (V n).r.full = logOf (V n).ps.log := by
-    rw [← hx.d3, hv.disk.2.2.1, hx.hdk n]; rfl
+    rw [← hx.d3, hv.disk.2.2.1, hx.hdn]; rfl
   obtain ⟨lp1, lp2, lp3, lp4, -⟩ := hv.leader hvl
   rw [hfullL] at lp2
   rw [hx.d8] at lp3
@@ -278,7 +278,7 @@ theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
     exact h
   have hfirst : uint.Z e.Index' = ((logOf (V n).ps.log).length : Int) + 1 := by rw [logOf_length]; exact hfirst0
   have hcmi : S1.commitIndex[n.val]! = uint.Z r₁.p.commit := by rw [hx.d4, hpc]
-  have hTL := (hb.termLenOk.2 n hrole)
+  have hTL := (hb.termLenOkM.lead_nil hx.hq0 hrole)
   rw [hlogn, hcmi, hT] at hTL
   -- `OnDisk`
   have hL1eq : (S1.log[n.val]!).take (uint.Z e.Index' - 1).toNat ++ logOf (e :: es') = logOf r₁.p.log := by
@@ -297,12 +297,12 @@ theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
       (by rw [hplog]; simp) (by rw [hplog, ← hE]; simp) (.inl rfl)
     have e1 : (((V n).ps.log.length : Nat) : Int) = uint.Z e.Index' - 1 := by omega
     rw [e1] at h; exact h
-  obtain ⟨p, hpm, -, -, hod⟩ := onDisk_lstore n hc go!"propose" r₁.p.term r₁.p.vote r₁.p.commit e es'
+  obtain ⟨p, hpm, hpcf, hpms, hod⟩ := onDisk_lstore n hc go!"propose" r₁.p.term r₁.p.vote r₁.p.commit e es'
     (if go!"propose" = go!"recv" then S1.pending[n.val]! else []) (S1.role.set n.val leader) S1.leaders
     (S1.ledLog.with (uint.Z r₁.p.term) (logOf r₁.p.log)) S1.chain S1.termLen S1.viol (logOf r₁.p.log) eqb
     hT.symm (by rw [hx.d2, hpv]) (get!_set_self _ hn3) (by rw [hlogn, logOf_length]; exact hfirst0)
     (TermFn.get_with_self _ _ _) hsend hcmi.symm (by rw [hL1eq, hlogn]; exact heqb)
-    (by rw [hL1eq]; exact lm_ok hx.hl hlogG hgo1.2.2.1 hx.hs1.1.2.2.2.2.1) hcch
+    (by rw [hL1eq]; exact lm_ok hx.hl hlogG hgo1.2.2.1 hx.hsh.2.2.2.2.1) hcch
     (by rw [hL1eq]; exact ch_ok hgo1.2.2.2.2.1 hcG hcch)
   have hlast : uint.Z e.Index' - 1 + ((es'.length + 1 : Nat) : Int) = (r₁.p.log.length : Int) := by
     rw [hplog, hE, List.length_append, List.length_cons]; push_cast; omega
@@ -312,7 +312,7 @@ theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
   rw [hpl, hE]
   have hcf : (S1.confirmed.set n.val (Confirmed.mk (uint.Z r₁.p.term) (r₁.p.log.length : Int)))[n.val]! =
       Confirmed.mk (uint.Z r₁.p.term) (r₁.p.log.length : Int) :=
-    get!_set_self _ (by rw [hx.hs1.1.2.2.2.2.2.2.2.2.2.2.1]; exact n.isLt)
+    get!_set_self _ (by rw [hx.hsh.2.2.2.2.2.2.2.2.2.2.1]; exact n.isLt)
   have hmsub : ∀ f ∈ S1.msgs, f ∈ lset.add S1.msgs (ackFact (nameOf (nodeId n)) (nameOf (nodeId n))
       (uint.Z r₁.p.term) (r₁.p.log.length : Int)) := fun f hf => mem_lset_add.mpr (.inl hf)
   have hackN : ackFact (nameOf (nodeId n)) (nameOf (nodeId n)) (uint.Z r₁.p.term) (r₁.p.log.length : Int) ∈
@@ -351,6 +351,8 @@ theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
     hmem := ⟨rfl, rfl⟩
     hviol := hb.1
     pre := hpm
+    pconf := hpcf
+    pmsgs := fun a => by rw [hpms, hlast]; exact lset_minus_mem
     msub := hmsub
     mnew := fun f hf hn => by
       rcases mem_lset_add.mp hf with h | h

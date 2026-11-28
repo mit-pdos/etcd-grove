@@ -432,6 +432,8 @@ theorem onDisk_fcommit {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cf
     (hlc : ∀ p ∈ ll, p.1 > uint.Z t → isPrefix ((S.log[n.val]!).take (uint.Z c).toNat) p.2 = .ok true)
     (hch : uint.Z c ≤ ch.length → ch.take (uint.Z c).toNat = (S.log[n.val]!).take (uint.Z c).toNat) :
     ∃ p : Pre, PreOk S n.val (S.log[n.val]!) p ∧
+      p.confirmed = S.confirmed[n.val]! ∧ p.msgs = lset.minus (lset.add S.msgs (ackFact (nameOf (nodeId n)) (nameOf m.src) (uint.Z t)
+        (uint.Z m.index + m.entries.length))) S.msgs ∧
       S.onDisk n.val ⟨evReady (nodeId n) go!"recv" (roleOf .follower) t v c [], [msgOf m (nodeId n)]⟩ false ro ld
           ll ch tl vi
         = .ok (some (odS S n.val (uint.Z t) none (S.log[n.val]!) (uint.Z c) ro
@@ -467,7 +469,7 @@ theorem onDisk_fcommit {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cf
     ox_ackAt hX hs hr, ox_ch1 hX (ox_L1_nil hX) hcL, ox_newC hX (ox_L1_nil hX) hcL, hcm', hadv, hge', hcL',
     hcc', hv, hro, hty, hany, hsend, hprev, hfirst, snapOk_msgOf _ _ _ hs, hcs, anyM_lc hlc, hsub,
     isPrefix_take, hcb, take_len_c hcL, hcc]
-  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp⟩, rfl⟩
+  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp⟩, rfl, rfl, rfl⟩
 
 /-- The announced write's log of a store at `k + 1` (`keep = k`, the suffix from there). -/
 theorem pre_store_log (L0 X : List Entry) (k : Nat) (hk : k ≤ L0.length) :
@@ -512,6 +514,9 @@ theorem onDisk_fstore {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg
       ((S.log[n.val]!).take (uint.Z e.Index' - 1).toNat ++ logOf (e :: es')).take (uint.Z c).toNat)
     (hcch : uint.Z c = S.commitIndex[n.val]! → uint.Z c ≤ ch.length) :
     ∃ p : Pre, PreOk S n.val ((S.log[n.val]!).take (uint.Z e.Index' - 1).toNat ++ logOf (e :: es')) p ∧
+      p.confirmed = S.confirmed[n.val]! ∧ p.msgs = lset.minus (if S.commitIndex[n.val]! < uint.Z c then
+        lset.add S.msgs (ackFact (nameOf (nodeId n)) (nameOf m.src) (uint.Z t)
+          (uint.Z m.index + m.entries.length)) else S.msgs) S.msgs ∧
       S.onDisk n.val ⟨evReady (nodeId n) go!"recv" (roleOf .follower) t v c (e :: es'), [msgOf m (nodeId n)]⟩ false
           ro ld ll ch tl vi
         = .ok (some (odS S n.val (uint.Z t) none
@@ -578,13 +583,13 @@ theorem onDisk_fstore {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg
         hge', hv, hro, hty, hany, hsend, hprev, hhf, snapOk_msgOf _ _ _ hs, hcs, anyM_lc hlc, hsub,
         isPrefix_take, hcb, take_len_c hcL, hcc hlt, hsubE, hsuf, hK1', hK2', he1, hat, hneq hfl, hfl, hee,
         anyM_lm hlm, hcL', firstOf]
-      exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, pre_store_log _ _ _ (by simp only; omega)⟩, rfl⟩
+      exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, pre_store_log _ _ _ (by simp only; omega)⟩, rfl, rfl, rfl⟩
     · od_run2 [hL1 hX, ox_fm hX hs, ox_f hX hs hr, ox_acks_app hX hty hr, ox_conf1_app hX hty hr,
         ox_k hX hs hr, ox_ackAt hX hs hr, ox_ch1 hX (hL1 hX) hcL, ox_newC hX (hL1 hX) hcL, hcm', hadv,
         hge', hv, hro, hty, hany, hsend, hprev, hhf, snapOk_msgOf _ _ _ hs, hcs, anyM_lc hlc, hsub,
         isPrefix_take, hcb, take_len_c hcL, hcc hlt, hsubE, hsuf, hK1', hK2', he1, hne1 hfl, hfl, hee,
         anyM_lm hlm, hcL', firstOf]
-      exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, pre_store_log _ _ _ (by simp only; omega)⟩, rfl⟩
+      exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, pre_store_log _ _ _ (by simp only; omega)⟩, rfl, rfl, rfl⟩
   · have hcm' : (uint.Z c != S.commitIndex[n.val]!) = false := by rw [heq]; exact bne_self_eq_false _
     have hadv : decide (uint.Z c > S.commitIndex[n.val]!) = false := decide_eq_false (by omega)
     have hnlt : ¬ S.commitIndex[n.val]! < uint.Z c := by omega
@@ -600,13 +605,13 @@ theorem onDisk_fstore {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg
         hge', hv, hro, hty, hany, hsend, hprev, hhf, snapOk_msgOf _ _ _ hs, hsub0,
         isPrefix_take, hsubE, hsuf, hK1', hK2', he1, hat, hneq hfl, hfl, hee,
         anyM_lm hlm, firstOf]
-      exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, pre_store_log _ _ _ (by simp only; omega)⟩, rfl⟩
+      exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, pre_store_log _ _ _ (by simp only; omega)⟩, rfl, rfl, rfl⟩
     · od_run2 [hL1 hX, ox_fm hX hs, ox_f hX hs hr, ox_acks_app hX hty hr, ox_conf1_app hX hty hr,
         ox_k hX hs hr, ox_ackAt hX hs hr, ox_ch1_noadv hX hadv, hcm', hadv,
         hge', hv, hro, hty, hany, hsend, hprev, hhf, snapOk_msgOf _ _ _ hs, hsub0,
         isPrefix_take, hsubE, hsuf, hK1', hK2', he1, hne1 hfl, hfl, hee,
         anyM_lm hlm, firstOf]
-      exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, pre_store_log _ _ _ (by simp only; omega)⟩, rfl⟩
+      exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, pre_store_log _ _ _ (by simp only; omega)⟩, rfl, rfl, rfl⟩
 
 /-- **A follower's commit on a heartbeat** (`handleHeartbeat`'s `commitTo(m.Commit)`), at the
 heartbeat's term (the node's, or adopted): nothing recorded; `CommitBeyondConfirmed` (B 435) passes
@@ -628,6 +633,7 @@ theorem onDisk_fhb {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg) (
     (hlc : ∀ p ∈ ll, p.1 > uint.Z t → isPrefix ((S.log[n.val]!).take (uint.Z c).toNat) p.2 = .ok true)
     (hch : uint.Z c ≤ ch.length → ch.take (uint.Z c).toNat = (S.log[n.val]!).take (uint.Z c).toNat) :
     ∃ p : Pre, PreOk S n.val (S.log[n.val]!) p ∧
+      p.confirmed = S.confirmed[n.val]! ∧ p.msgs = lset.minus S.msgs S.msgs ∧
       S.onDisk n.val ⟨evReady (nodeId n) go!"recv" (roleOf .follower) t v c [], [msgOf m (nodeId n)]⟩ false ro ld
           ll ch tl vi
         = .ok (some (odS S n.val (uint.Z t) none (S.log[n.val]!) (uint.Z c) ro (S.confirmed[n.val]!)
@@ -658,7 +664,7 @@ theorem onDisk_fhb {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg) (
     ox_ch1 hX (ox_L1_nil hX) hcL, ox_newC hX (ox_L1_nil hX) hcL, hcm', hadv, hge', hcL',
     hv, hro, hty, hany, hsend, snapOk_msgOf _ _ _ hs, hcs, anyM_lc hlc, hsub,
     isPrefix_take, hcb1, hcb2, take_len_c hcL, hcc]
-  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp⟩, rfl⟩
+  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp⟩, rfl, rfl, rfl⟩
 
 /-- **A leader's commit, nothing stored** (`AppRespEnd`'s `maybeCommit`, or a drain's later
 `Ready` after `Advance` stepped the leader's self-acknowledgement): its own request with the commit

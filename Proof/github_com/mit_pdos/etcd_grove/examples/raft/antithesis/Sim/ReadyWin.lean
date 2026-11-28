@@ -399,7 +399,7 @@ theorem win_mem (hx : LdCtx R dec V net xnet G n r₁ rd S1)
 
 set_option maxHeartbeats 8000000 in
 /-- **`antSim_ready` for a candidate's win** (`ReadyKind.win`), its commit kept (`hpc`). -/
-theorem ready_win (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
+theorem ready_win (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     (src : w64) (rej : Bool) (mt : GMap w64 w64) (hvc : (V n).ps.role = .candidate)
     (hsrc : (∃ m, RecvAt (nodeId n) net (V n) m ∧ m.ty = .voteResp ∧ m.term = (V n).ps.term ∧
         m.src = src ∧ m.reject = rej) ∨ (src = nodeId n ∧ rej = false ∧ ∃ q ∈ (V n).qs, q.ty = .voteResp))
@@ -408,13 +408,13 @@ theorem ready_win (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
     (hL : LeadC (CfgM.simple R.voters0 ∅) (nodeId n)
       (pwinState (nodeId n) { (V n).ps with votes := recordVote (V n).ps.votes src (!rej) } mt) r₁.p)
     (hents : rd.ents = [pleaderEntry (V n).ps]) (hpc : r₁.p.commit = (V n).ps.commit) :
-    ReadyGoal R dec V net xnet evs G n r₁ rd := by
-  have hb := hx.hs1.2.1
+    ReadyGoal R dec V net G n r₁ rd S1 := by
+  have hb := hx.hb
   have hgo1 := hx.hgo1
   have hl := hx.hl
   have ha := hx.ha
   have hc : S1.cfg = R.cfg := hx.hc
-  have hrl : S1.role.length = R.N := hx.hs1.1.2.2.2.2.2.2.1
+  have hrl : S1.role.length = R.N := hx.hsh.2.2.2.2.2.2.1
   have hn3 := hx.hn3
   have hrf := hx.hrf
   have hfl := hx.hfl
@@ -465,13 +465,13 @@ theorem ready_win (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
       (by rw [hplog']; simp) (by rw [hplog']; simp) (.inl rfl)
     have e1 : (((V n).ps.log.length : Nat) : Int) = uint.Z (pleaderEntry (V n).ps).Index' - 1 := by omega
     rw [e1] at h; exact h
-  obtain ⟨p, hpm, -, -, hod⟩ := onDisk_lstore n hc (V n).byE r₁.p.term r₁.p.vote r₁.p.commit (pleaderEntry (V n).ps) []
+  obtain ⟨p, hpm, hpcf, hpms, hod⟩ := onDisk_lstore n hc (V n).byE r₁.p.term r₁.p.vote r₁.p.commit (pleaderEntry (V n).ps) []
     (if (V n).byE = go!"recv" then S1.pending[n.val]! else []) (S1.role.set n.val leader)
     (lset.add S1.leaders { server := nameOf (nodeId n), term := uint.Z r₁.p.term })
     (S1.ledLog.with (uint.Z r₁.p.term) (logOf r₁.p.log)) S1.chain S1.termLen S1.viol (logOf r₁.p.log) eqb
     hT.symm (by rw [hx.d2, hpv']) (get!_set_self _ hn3) (by rw [d3, logOf_length]; exact hfirst0)
     (TermFn.get_with_self _ _ _) hsend hcmi.symm (by rw [hL1eq, d3]; exact heqb)
-    (by rw [hL1eq]; exact lm_ok hl hlogG hgo1.2.2.1 hx.hs1.1.2.2.2.2.1) hcch
+    (by rw [hL1eq]; exact lm_ok hl hlogG hgo1.2.2.1 hx.hsh.2.2.2.2.1) hcch
     (by rw [hL1eq]; exact ch_ok hgo1.2.2.2.2.1 hcG hcch)
   have hlast : uint.Z (pleaderEntry (V n).ps).Index' - 1 + (((([] : List EntryM).length + 1 : Nat)) : Int) =
       (r₁.p.log.length : Int) := by
@@ -482,7 +482,7 @@ theorem ready_win (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
   rw [hpl, hents]
   have hcf : (S1.confirmed.set n.val (Confirmed.mk (uint.Z r₁.p.term) (r₁.p.log.length : Int)))[n.val]! =
       Confirmed.mk (uint.Z r₁.p.term) (r₁.p.log.length : Int) :=
-    get!_set_self _ (by rw [hx.hs1.1.2.2.2.2.2.2.2.2.2.2.1]; exact n.isLt)
+    get!_set_self _ (by rw [hx.hsh.2.2.2.2.2.2.2.2.2.2.1]; exact n.isLt)
   have hmsub : ∀ f ∈ S1.msgs, f ∈ lset.add S1.msgs (ackFact (nameOf (nodeId n)) (nameOf (nodeId n))
       (uint.Z r₁.p.term) (r₁.p.log.length : Int)) := fun f hf => mem_lset_add.mpr (.inl hf)
   have hackN : ackFact (nameOf (nodeId n)) (nameOf (nodeId n)) (uint.Z r₁.p.term) (r₁.p.log.length : Int) ∈
@@ -517,6 +517,8 @@ theorem ready_win (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
     hmem := ⟨rfl, rfl⟩
     hviol := hb1
     pre := hpm
+    pconf := hpcf
+    pmsgs := fun a => by rw [hpms, hlast]; exact lset_minus_mem
     msub := hmsub
     mnew := fun f hf hn => by
       rcases mem_lset_add.mp hf with h | h

@@ -288,22 +288,22 @@ set_option maxHeartbeats 4000000 in
 /-- **`antSim_ready` for a leader's commit** (`ReadyKind.cmt`). The `Acked` quorum (B 252) is read
 in the leader configuration at the node's term, the initial one: with conf changes off the leader
 log has no conf entry (`LedConfOk`), so its fold is the start (`cfgFold_normal`). -/
-theorem ready_cmt (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
+theorem ready_cmt (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     (hvl : (V n).ps.role = .leader) (hpl : r₁.p.role = .leader) (hpt : r₁.p.term = (V n).ps.term)
     (hpv : r₁.p.vote = (V n).ps.vote) (hplog : r₁.p.log = (V n).ps.log) (hents : rd.ents = [])
     (hlt : uint.Z (V n).ps.commit < uint.Z r₁.p.commit)
     (hcm : CmtOk (CfgM.simple R.voters0 ∅) r₁.p r₁.p.commit) (hns : NoSelf (nodeId n) r₁.p) :
-    ReadyGoal R dec V net xnet evs G n r₁ rd := by
-  have hb := hx.hs1.2.1
-  have hv := hx.hs1.2.2.2.2 n
+    ReadyGoal R dec V net G n r₁ rd S1 := by
+  have hb := hx.hb
+  have hv := hx.hv
   have hc : S1.cfg = R.cfg := hx.hc
-  have hsh := hx.hs1.1
+  have hsh := hx.hsh
   have hrl : S1.role.length = R.N := hsh.2.2.2.2.2.2.1
   have hn3 := hx.hn3
   have hfl : r₁.full = r₁.p.log := hx.hfl
   obtain ⟨lp1, lp2, lp3, lp4, lp5⟩ := hv.leader hvl
   have hfull : logOf (V n).r.full = logOf (V n).ps.log := by
-    rw [← hx.d3, hv.disk.2.2.1, hx.hdk n]; rfl
+    rw [← hx.d3, hv.disk.2.2.1, hx.hdn]; rfl
   have hlenF : (V n).r.full.length = (V n).ps.log.length := by
     have := congrArg List.length hfull
     rw [logOf_length, logOf_length] at this; exact this
@@ -338,7 +338,7 @@ theorem ready_cmt (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
         by have := f2.2; rw [uZ_toNat_nat] at this; exact this⟩)
     have e : ((uint.nat r₁.p.commit : Nat) : Int) = uint.Z r₁.p.commit := by word
     rw [e] at h; exact h
-  obtain ⟨p, hpm, -, -, hod⟩ := onDisk_lcommit n hc (V n).byE r₁.p.term r₁.p.vote r₁.p.commit
+  obtain ⟨p, hpm, hpcf, hpms, hod⟩ := onDisk_lcommit n hc (V n).byE r₁.p.term r₁.p.vote r₁.p.commit
     (if (V n).byE = go!"recv" then S1.pending[n.val]! else []) (S1.role.set n.val leader) S1.leaders
     S1.ledLog ch tl S1.viol hT.symm (by rw [hx.d2, hpv]) (get!_set_self _ hn3) hsend hcmi
     (by rw [hlogn]; exact hcL)
@@ -384,6 +384,8 @@ theorem ready_cmt (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
     hmem := ⟨rfl, rfl⟩
     hviol := hb.1
     pre := hpm
+    pconf := hpcf
+    pmsgs := fun a => by rw [hpms]; exact lset_minus_mem
     msub := fun f hf => hf
     mnew := fun f hf hn => absurd hf hn
     vsub := fun y hy => hy
@@ -436,7 +438,7 @@ theorem ready_cmt (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
       have lp1' : S1.leaders.contains { server := nameOf (nodeId n), term := uint.Z r₁.p.term } = true := by
         rw [hpt]; exact lp1
       refine ⟨hT', ⟨_, List.contains_iff_mem.mp lp1', rfl⟩, fun k hkn hkl hkt => ?_⟩
-      exact absurd (lead_unique hx.hs1 hx.hgo1 hx.hl hx.hdk hkl (by rw [hkt, hpt]; exact lp1)) hkn
+      exact absurd (hx.hlu k hkl (by rw [hkt, hpt]; exact lp1)) hkn
     tlSelf := fun _ => ⟨fun _ => by rw [← htl, tlOld_with, if_pos rfl]; exact Int.le_refl _, by
       rw [← htl, tlOld_with, if_pos rfl]; exact Int.le_refl _⟩
     lconf := hb.ledConfOk
