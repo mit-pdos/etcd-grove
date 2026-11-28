@@ -1,0 +1,15 @@
+=== RUN   TestMarshalNonNil
+    marshalpb_test.go:20: empty *etcdserverpb.Metadata: len=0 cap=0 nil=false
+    marshalpb_test.go:20: empty *raftpb.HardState: len=0 cap=0 nil=false
+    marshalpb_test.go:20: empty *raftpb.Entry: len=0 cap=0 nil=false
+    marshalpb_test.go:20: empty *raftpb.ConfState: len=0 cap=0 nil=false
+    marshalpb_test.go:20: empty *walpb.Snapshot: len=0 cap=0 nil=false
+    marshalpb_test.go:20: empty *walpb.Record: len=0 cap=0 nil=false
+    marshalpb_test.go:20: empty *etcdserverpb.InternalRaftRequest: len=0 cap=0 nil=false
+    marshalpb_test.go:20: non-empty *etcdserverpb.Metadata: len=4 cap=4 nil=false
+    marshalpb_test.go:20: non-empty *raftpb.HardState: len=2 cap=2 nil=false
+    marshalpb_test.go:20: nil *etcdserverpb.Metadata: len=0 cap=0 nil=true
+    marshalpb_test.go:20: nil *raftpb.HardState: len=0 cap=0 nil=true
+--- PASS: TestMarshalNonNil (0.00s)
+PASS
+ok  	github.com/mit-pdos/etcd-grove/examples/axiomcx/marshalpb-nonnil	0.015s

@@ -1,0 +1,13 @@
+=== RUN   TestRestartTermZero
+    term0_test.go:61: before: term=1 vote=0 commit=1 ents=1
+    term0_test.go:75: after NewServer: consistentIndex=1 term=1 raftTerm=0
+    term0_test.go:77: CONFIRMED: stored index 1 != 0 with raftTerm 0: bootOkR's pair invariant (k = 0 or rt != 0) is false
+--- PASS: TestRestartTermZero (0.30s)
+=== RUN   TestFirstStartFields
+    term0_test.go:104: first start, after NewServer: consistentIndex=0 term=0 raftTerm=0
+--- PASS: TestFirstStartFields (0.05s)
+=== RUN   TestRestartFields
+    term0_test.go:127: restart, after NewServer: consistentIndex=1 term=1 raftTerm=1
+--- PASS: TestRestartFields (0.25s)
+PASS
+ok  	github.com/mit-pdos/etcd-grove/examples/axiomcx/bootrestartterm0	0.691s
