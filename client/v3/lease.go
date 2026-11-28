@@ -383,7 +383,7 @@ func (l *lessor) keepAliveCtxCloser(ctx context.Context, id LeaseID, donec <-cha
 func (l *lessor) closeRequireLeader() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	for _, ka := range l.keepAlives {
+	for leaseID, ka := range l.keepAlives {
 		reqIdxs := 0
 		// find all required leader channels, close, mark as nil
 		for i, ctx := range ka.ctxs {
@@ -400,6 +400,11 @@ func (l *lessor) closeRequireLeader() {
 			reqIdxs++
 		}
 		if reqIdxs == 0 {
+			continue
+		}
+		// All ctxs for this lease ID require leader but now there's no leader
+		if reqIdxs == len(ka.chs) {
+			delete(l.keepAlives, leaseID)
 			continue
 		}
 		// remove all channels that required a leader from keepalive
