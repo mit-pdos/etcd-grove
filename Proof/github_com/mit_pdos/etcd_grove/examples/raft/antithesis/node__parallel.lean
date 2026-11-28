@@ -271,7 +271,7 @@ theorem node.parallel.wp_proof
   have hfp : (rAccepted I.r).fp = [] :=
     (AntSim.reach_fpD mskB2_refl hin0 hbtR hok0 hreach0).trans ((AntSim.nodeOkD_factsS hok0).2.1 hsn0).2.1
   imod readyExt_b1 h_wf h_recs h_ld h_vote h_cm h_cmd h_inv γ.toAntNames j γ.R.md hs hcc hfw hasR I.rn
-    I.rs₁ (rAccepted I.r) I.qs I.ip I.rs.dur hfp hS Hγ.2.2.2.1 Hγ.2.2.2.2 $$ [$Hraw $Hdur]
+    I.rs₁ (rAccepted I.r) I.qs I.ip I.rs.dur hfp hS Hγ.2.2.2.1 Hγ.2.2.2.2.1 $$ [$Hraw $Hdur]
     with ⟨#Hext, Hraw, Hdur⟩
   icases h_ttc γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Httc, Hraw⟩
   ihave #Hents' := entsROz_entsRO _ _ _ $$ Hents
