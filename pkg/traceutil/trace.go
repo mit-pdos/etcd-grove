@@ -82,7 +82,8 @@ func fieldToAttribute(f Field) attribute.KeyValue {
 	case []string:
 		return attribute.StringSlice(f.Key, v)
 	default:
-		return attribute.String(f.Key, fmt.Sprintf("%v", v))
+		// goose: the type switch's variable is unbound in a default clause; here it is f.Value
+		return attribute.String(f.Key, fmt.Sprintf("%v", f.Value))
 	}
 }
 
