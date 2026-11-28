@@ -9913,3 +9913,27 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Go change** (approved by coordinator-E, Q1). ServerR reads the marker and waits for n0 before creating the
   transport and registering its receiver (GOCHANGES.md). The transport's spec takes the drawn protocol.
 - **Decision.** r6.
+
+## 2026-11-28: hraft's porcupine model over a list of appends (#48, Upamanyu's requirement; approved by zeldovich)
+
+- **Spec.** The kit's store and model (`Kit.lean`: `HInOk`, `HOut`, `outBound`, `regB`, `encOutB`; `ModelStep.lean`,
+  `ModelSet.lean`: `goStep`, `GoInv`, `Sim`; `ModelDefs.lean`: `regRep`, `regS`, `wp_step`, `Gen.spec` → `newGen.spec`);
+  the FSM (`service/FsmDefs.lean`: `Reg`, `applyEnt`, `regOf`, `resOf`, `encodeReg`, `storeInv`, `snapVal`;
+  `service/Store.read.spec`, `service/encodeState.spec`, `ApiDefs.rdClaim`); the frontier (`KitQ.lean`: `KG.nc`, `idTok`,
+  `idInv`, `kitPre`, `kit_start`, `putsElem`, `regShort`, `firedOut_respAt`, `kit_claim`; `KitRead.lean`: `readOut_eq`,
+  `kit_rdClaim`); porcupine's `stepSpec`/`stepCtxSpec` (`Proof/github_com/anishathalye/porcupine/Defs.lean`).
+- **Defect.** A register cannot show a committed command applied twice (two identical puts leave one put's state), so
+  the check missed the class of bug a restart's replay after a snapshot restore produces.
+- **Change.** The kit's Go (notes/dsv-hraft.md, "Appends", the six changes) and its specs: the store is the list's bytes,
+  a put appends its 8-byte element, a read answers `(true, list)`; outputs at most `outBound = 2^63 - 16` bytes; the Go
+  model's state `(L, P)` (pending appends with their `At`) is exactly the model's set (`Sim`, an equivalence).
+  `newGen.spec` takes `0 < nc < 2^32` (`make` of the counters). Porcupine's `Step` premise is `k + 1 < 2^60` (was
+  `k < 2^60`): A1 found `sim_step` false otherwise (after `2^59 + 1` known appends the longest configuration exceeds any
+  encodable bound, so the model accepts a read answered not-found, which Go's step refuses); the checker steps the state
+  at its stack's depth, below the history's length, so it proves the stronger premise (`checkSingle`'s `hfsl`); gryff,
+  rabia and quepaxa's `Model` proofs pass `(by omega)`. The list's length at the frontier (R1) is bounded by counting the
+  committed puts' distinct ids, for any client count `m ≤ 8` (`regOf_bound`).
+- **Evidence.** A1's counterexample (`/shared/tmp/ps2/hraft/append/a1/REQUESTS.md`); `TestModelAppend`, `TestControlDup`,
+  `TestControlHonest`; every proof re-proved, both top-level theorems' Lean text unchanged.
+- **Decision.** The hraft append lead (zeldovich's approval for hraft; the porcupine premise is a strengthening for every
+  instance and is proved by the checker).
