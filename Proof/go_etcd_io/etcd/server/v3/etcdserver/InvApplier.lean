@@ -868,7 +868,7 @@ def srvApplyKV (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV) :
 incarnation's of this member). Until R2c: its prefix was not the member's. -/
 def idOther (γi : IdNames) (id : w64) (d : List w8) : IProp GF :=
   iprop(□ ∀ (γf : GName) (k : IdKey),
-    id ↪[γi.issued]□ (some (d, γf, k) : Option IdClaimV) -∗ ⌜k ≠ γi.key⌝)
+    id ↪[γi.issued]□ (some (d, γf, k, false) : Option IdClaimV) -∗ ⌜k ≠ γi.key⌝)
 
 instance idOther_persistent (γi : IdNames) (id : w64) (d : List w8) :
     Persistent (idOther (GF := GF) γi id d) := by
@@ -895,7 +895,7 @@ incarnation's. -/
 theorem entryRegd_none_key (γw : GName) (γi : IdNames) (m : EntryModel) (ot : Option GName)
     (rq : apply.IRRModel) (id : w64) (γf : GName) (k : IdKey)
     (h : apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id) :
-    ⊢ entryRegd (GF := GF) γw γi m ot -∗ id ↪[γi.issued]□ (some (m.data, γf, k) : Option IdClaimV) -∗
+    ⊢ entryRegd (GF := GF) γw γi m ot -∗ id ↪[γi.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) -∗
       ⌜ot = none → m.data ≠ [] → k ≠ γi.key⌝ := by
   iintro #Hr #Hc
   iunfold entryRegd at Hr
@@ -980,7 +980,7 @@ theorem entryRegd_of_wait (ρ : ReqNames) (E : apply.AEnv GF) (m : EntryModel)
         ihave %He := idClaim_entry_agree ρ.ids _ _ _ $$ Hcl Hcl'
         simp only [Prod.mk.injEq] at He
         ipureintro
-        rw [← He.2.2]; exact hk
+        rw [← He.2.2.1]; exact hk
 
 /-- The member's registry, from the server's view (linkv-txn stage B1). -/
 theorem isServer_waitIs (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
@@ -1246,13 +1246,13 @@ theorem idClaim_agree' (γi : IdNames) (id : w64) (d1 d2 : List w8) (γ1 γ2 : G
 data, the ghost name, and the entry's key, the incarnation's. -/
 theorem idClaim_agree_entry (γi : IdNames) (id : w64) (d1 d2 : List w8) (γ1 γ2 : GName)
     (k : IdKey) :
-    ⊢ idClaim (GF := GF) γi id d1 γ1 -∗ id ↪[γi.issued]□ (some (d2, γ2, k) : Option IdClaimV) -∗
+    ⊢ idClaim (GF := GF) γi id d1 γ1 -∗ id ↪[γi.issued]□ (some (d2, γ2, k, false) : Option IdClaimV) -∗
       ⌜d1 = d2 ∧ γ1 = γ2 ∧ γi.key = k⌝ := by
   iintro #H1 #H2
   iunfold idClaim at H1
   ihave %H := idClaim_entry_agree γi id _ _ $$ H1 H2
   simp only [Prod.mk.injEq] at H
-  ipureintro; exact H
+  ipureintro; exact ⟨H.1, H.2.1, H.2.2.1⟩
 
 /-! ### The write budget backed by time receipts (D19b) -/
 

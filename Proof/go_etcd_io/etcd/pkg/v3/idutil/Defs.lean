@@ -89,8 +89,10 @@ abbrev IdKey := w64 × Nat
 abbrev IdNames.key (γi : IdNames) : IdKey := (γi.pfx, γi.inc)
 
 /-- **A claim** (an entry of the issued ids' map, once claimed; R2c): the request's data, the
-claimer's ghost name and the claimer's key. -/
-abbrev IdClaimV := List w8 × GName × IdKey
+claimer's ghost name, the claimer's key and (etcd#21401 follow-up 4) whether the claim is a
+family's (`true`: the id's requests are the claimer's family of requests of which the data is the
+first, what the server reads into it; `false`: the one request of the data). -/
+abbrev IdClaimV := List w8 × GName × IdKey × Bool
 
 /-- `id` is among the first `k` ids of the generator with prefix `pfx` and initial suffix
 `s0`: `pfx | lowbit(s0 + j, 48)` for `1 ≤ j ≤ k`. -/
@@ -335,7 +337,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 `γf` (persistent; agreeing): the claim records the claimer's key (R2c, 2026-11-02). What the
 proposer makes (`idClaim_make`) and a waiter of the incarnation holds. -/
 def idClaim (γi : IdNames) (id : w64) (d : List w8) (γf : GName) : IProp GF :=
-  id ↪[γi.issued]□ (some (d, γf, γi.key) : Option IdClaimV)
+  id ↪[γi.issued]□ (some (d, γf, γi.key, false) : Option IdClaimV)
 
 instance idClaim_persistent (γi : IdNames) (id : w64) (d : List w8) (γf : GName) :
     Persistent (idClaim (GF := GF) γi id d γf) := by
@@ -344,7 +346,7 @@ instance idClaim_persistent (γi : IdNames) (id : w64) (d : List w8) (γf : GNam
 /-- **The id `id` was claimed for `d`, with `γf`, by some incarnation** (persistent; R2c): what a
 committed entry's reader knows, whoever proposed it. -/
 def idClaimAny (γi : IdNames) (id : w64) (d : List w8) (γf : GName) : IProp GF :=
-  iprop(∃ k : IdKey, id ↪[γi.issued]□ (some (d, γf, k) : Option IdClaimV))
+  iprop(∃ k : IdKey, id ↪[γi.issued]□ (some (d, γf, k, false) : Option IdClaimV))
 
 instance idClaimAny_persistent (γi : IdNames) (id : w64) (d : List w8) (γf : GName) :
     Persistent (idClaimAny (GF := GF) γi id d γf) := by
@@ -420,13 +422,13 @@ parameter. -/
 def idClaimFact {X : Type} [Pos.Countable X] (Φs : X → w64 → List w8 → GName → IProp GF)
     (fs : GName) (id : w64) (v : Option IdClaimV) : IProp GF :=
   match v with
-  | some (d, γf, k) => iprop(∃ x : X, idKeyFactAt fs k x ∗ □ Φs x id d γf)
+  | some (d, γf, k, _) => iprop(∃ x : X, idKeyFactAt fs k x ∗ □ Φs x id d γf)
   | none => iprop(True)
 
 instance idClaimFact_persistent {X : Type} [Pos.Countable X]
     (Φs : X → w64 → List w8 → GName → IProp GF) (fs : GName) (id : w64) (v : Option IdClaimV) :
     Persistent (idClaimFact (GF := GF) Φs fs id v) := by
-  rcases v with _ | ⟨d, γf, k⟩ <;> unfold idClaimFact <;> infer_instance
+  rcases v with _ | ⟨d, γf, k, b⟩ <;> unfold idClaimFact <;> infer_instance
 
 /-- The claimers' facts over the claimed ids of the map `I`, each by its claimer's key. -/
 def idClaimsFacts {X : Type} [Pos.Countable X] (Φs : X → w64 → List w8 → GName → IProp GF)

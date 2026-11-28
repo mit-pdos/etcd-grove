@@ -27,10 +27,10 @@ variable [sem : go.Semantics]
 the claimer's fact `□ Φ id d γf`: its element of the cluster's issued map goes from `none` to
 `some (d, γf, key)`, read-only from then on, and the fact is kept in the cluster's claims invariant
 under the claimer's key, whose facts are the generator's `Φ` (D21e (A); by key since R2c). -/
-theorem idClaim_make (γi : IdNames) (g : Loc) (Φ : w64 → List w8 → GName → IProp GF) (id : w64)
-    (d : List w8) (γf : GName) (E : CoPset) (HE : ↑idClusterN ⊆ E) :
+theorem idClaim_makeF (γi : IdNames) (g : Loc) (Φ : w64 → List w8 → GName → IProp GF) (id : w64)
+    (d : List w8) (γf : GName) (fam : Bool) (E : CoPset) (HE : ↑idClusterN ⊆ E) :
     ⊢ idGen (GF := GF) γi g Φ -∗ idUnclaimed γi id -∗ ⌜idPfx id = γi.pfx⌝ -∗ □ Φ id d γf ={E}=∗
-      idClaim γi id d γf := by
+      id ↪[γi.issued]□ (some (d, γf, γi.key, fam) : Option IdClaimV) := by
   iintro #Hg Hu %Hp #HΦ
   iunfold idGen at Hg
   icases Hg with ⟨%s0, %Hgn, #Hpfx, %Hs0, #Hinv, %X, %hX, %Φs, %x, %HΦx, #Hkf, #Hcl, #Hpi⟩
@@ -40,17 +40,17 @@ theorem idClaim_make (γi : IdNames) (g : Loc) (Φ : w64 → List w8 → GName �
   iunfold idUnclaimed at Hu
   icombine HI Hu gives %Hlk
   have Hlk' : I.lookup id = some none := Hlk
-  imod ghost_map_update (some (d, γf, γi.key)) $$ HI Hu with ⟨HI, Hu⟩
+  imod ghost_map_update (some (d, γf, γi.key, fam)) $$ HI Hu with ⟨HI, Hu⟩
   imod ghostMapElem_persist $$ Hu with Hu
   imod Hclose $$ [HI HC HR HF] with -
   · inext
-    iexists (I.insert id (some (d, γf, γi.key))), C, R, Fm
+    iexists (I.insert id (some (d, γf, γi.key, fam))), C, R, Fm
     iframe HI HC HR HF HG
     isplitr
     · ipureintro
       refine ⟨fun id' => ?_, Hok.2⟩
       rw [← Hok.1 id']
-      have := GMap.lookup_insert_is_Some I id id' (some (d, γf, γi.key))
+      have := GMap.lookup_insert_is_Some I id id' (some (d, γf, γi.key, fam))
       rw [this]
       by_cases h : id = id'
       · subst h; simp [Hlk]
@@ -66,8 +66,16 @@ theorem idClaim_make (γi : IdNames) (g : Loc) (Φ : w64 → List w8 → GName �
     rw [HΦx]
     iexact HΦ
   imodintro
-  iunfold idClaim
   iexact Hu
+
+theorem idClaim_make (γi : IdNames) (g : Loc) (Φ : w64 → List w8 → GName → IProp GF) (id : w64)
+    (d : List w8) (γf : GName) (E : CoPset) (HE : ↑idClusterN ⊆ E) :
+    ⊢ idGen (GF := GF) γi g Φ -∗ idUnclaimed γi id -∗ ⌜idPfx id = γi.pfx⌝ -∗ □ Φ id d γf ={E}=∗
+      idClaim γi id d γf := by
+  iintro #Hg Hu %Hp #HΦ
+  iunfold idClaim
+  iapply idClaim_makeF γi g Φ id d γf false E HE $$ Hg Hu [] HΦ
+  ipureintro; exact Hp
 
 /-- **A claim's fact**, of a claim of the incarnation's own key: the claimer's `Φ`, from the
 cluster's claims invariant through the key's saved predicate (D21e (A); by key since R2c: a claim of
@@ -136,7 +144,7 @@ theorem idClaimAny_agree (γi : IdNames) (id : w64) (d1 d2 : List w8) (γ1 γ2 :
 theorem idClaimAny_own_or (γi : IdNames) (id : w64) (d : List w8) (γf : GName) :
     ⊢ idClaimAny (GF := GF) γi id d γf -∗
       idClaim γi id d γf ∨ ∃ k : IdKey, ⌜k ≠ γi.key⌝ ∗
-        id ↪[γi.issued]□ (some (d, γf, k) : Option IdClaimV) := by
+        id ↪[γi.issued]□ (some (d, γf, k, false) : Option IdClaimV) := by
   iintro #Hc
   iunfold idClaimAny at Hc
   icases Hc with ⟨%k, #Hc⟩
@@ -154,13 +162,13 @@ theorem idClaimAny_own_or (γi : IdNames) (id : w64) (d : List w8) (γf : GName)
 waiter of it, for an id another key claimed. -/
 theorem idClaim_other_excl (γi : IdNames) (id : w64) (d d' : List w8) (γf γf' : GName) (k : IdKey)
     (hk : k ≠ γi.key) :
-    ⊢ id ↪[γi.issued]□ (some (d, γf, k) : Option IdClaimV) -∗ idClaim (GF := GF) γi id d' γf' -∗
+    ⊢ id ↪[γi.issued]□ (some (d, γf, k, false) : Option IdClaimV) -∗ idClaim (GF := GF) γi id d' γf' -∗
       False := by
   iintro #H1 #H2
   iunfold idClaim at H2
   ihave %H := idClaim_entry_agree γi id _ _ $$ H1 H2
   simp only [Prod.mk.injEq] at H
-  exact absurd H.2.2 hk
+  exact absurd H.2.2.1 hk
 
 theorem idClaim_unclaimed (γi : IdNames) (id : w64) (d : List w8) (γf : GName) :
     ⊢ idClaimAny (GF := GF) γi id d γf -∗ idUnclaimed γi id -∗ False := by

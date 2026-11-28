@@ -418,7 +418,7 @@ def entryClaim (γi : IdNames) (m : EntryModel) : IProp GF :=
   iprop(⌜m.typ ≠ W32 0 ∨ m.data = []⌝ ∨
     ∃ (rq : apply.IRRModel) (id : w64) (γf : GName) (k : IdKey),
       ⌜apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ ∗
-      id ↪[γi.issued]□ (some (m.data, γf, k) : Option IdClaimV) ∗ idRegdAt γi k id)
+      id ↪[γi.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗ idRegdAt γi k id)
 
 instance entryClaim_persistent (γi : IdNames) (m : EntryModel) :
     Persistent (entryClaim (GF := GF) γi m) := by
@@ -2653,7 +2653,7 @@ def entryWaitOk (ρ : ReqNames) (_E : apply.AEnv GF) (m : EntryModel) : IProp GF
     iprop((∀ (rq : apply.IRRModel) (id : w64),
       ⌜m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ -∗
         ∃ (γf : GName) (k : IdKey),
-          id ↪[ρ.ids.issued]□ (some (m.data, γf, k) : Option IdClaimV) ∗ idRegdAt ρ.ids k id) ∗
+          id ↪[ρ.ids.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗ idRegdAt ρ.ids k id) ∗
       ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜m ∈ L ∧ attrEntryOk ρ.raft.raft.cfg m⌝)
   else iprop(reqWaitNone ρ (ccIdOf m.data) ∗ ⌜ccPolOk ρ.raft.raft m.data⌝)
 

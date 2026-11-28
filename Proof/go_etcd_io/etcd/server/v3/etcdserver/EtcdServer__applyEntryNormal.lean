@@ -836,14 +836,14 @@ theorem EtcdServer.applyEntryNormal.wp_proofOff
       have he : entryWaitOk ρ E m = iprop((∀ (rq : apply.IRRModel) (id : w64),
             ⌜m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ -∗
               ∃ (γf : GName) (k : IdKey),
-                id ↪[ρ.ids.issued]□ (some (m.data, γf, k) : Option IdClaimV) ∗
+                id ↪[ρ.ids.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗
                 idRegdAt ρ.ids k id) ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜m ∈ L ∧ attrEntryOk ρ.raft.raft.cfg m⌝) := by
         unfold entryWaitOk; rw [ite_eq_left Htyp]
       ihave #Hewo' : iprop((∀ (rq : apply.IRRModel) (id : w64),
             ⌜m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ -∗
               ∃ (γf : GName) (k : IdKey),
-                id ↪[ρ.ids.issued]□ (some (m.data, γf, k) : Option IdClaimV) ∗
+                id ↪[ρ.ids.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗
                 idRegdAt ρ.ids k id) ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜m ∈ L ∧ attrEntryOk ρ.raft.raft.cfg m⌝) $$ []
       · rw [← he]; iexact Hewo
@@ -1929,14 +1929,14 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       have he : entryWaitOk ρ E m = iprop((∀ (rq : apply.IRRModel) (id : w64),
             ⌜m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ -∗
               ∃ (γf : GName) (k : IdKey),
-                id ↪[ρ.ids.issued]□ (some (m.data, γf, k) : Option IdClaimV) ∗
+                id ↪[ρ.ids.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗
                 idRegdAt ρ.ids k id) ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜m ∈ L ∧ attrEntryOk ρ.raft.raft.cfg m⌝) := by
         unfold entryWaitOk; rw [ite_eq_left Htyp]
       ihave #Hewo' : iprop((∀ (rq : apply.IRRModel) (id : w64),
             ⌜m.data ≠ [] ∧ apply.irrDecode m.data = some rq ∧ apply.irrId rq = some id⌝ -∗
               ∃ (γf : GName) (k : IdKey),
-                id ↪[ρ.ids.issued]□ (some (m.data, γf, k) : Option IdClaimV) ∗
+                id ↪[ρ.ids.issued]□ (some (m.data, γf, k, false) : Option IdClaimV) ∗
                 idRegdAt ρ.ids k id) ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜m ∈ L ∧ attrEntryOk ρ.raft.raft.cfg m⌝) $$ []
       · rw [← he]; iexact Hewo
