@@ -56,7 +56,7 @@ open EtcdGrove github_com.hashicorp.raft.examples.hraftnet.service
 /-! ## The data directory's files -/
 
 /-- The data directory (`rserver.DataDir`; `hraftDataDir` of the statement). -/
-def rDir : GoString := go!"/var/lib/hraft"
+abbrev rDir : GoString := go!"/var/lib/hraft"
 
 /-- `dir/raft`, the log and stable store's file, in the data directory of inode `J`. -/
 def fRaft (J : Fs.Ino) : DurFs.DFile := ⟨rDir, J, go!"raft"⟩
