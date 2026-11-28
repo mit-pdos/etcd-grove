@@ -4487,6 +4487,7 @@ noncomputable def snapshotSender.post.impl [GooseExts] [GoGlobalContext] : val :
   (Let "body" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$chan" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv responseAndError.ty)))) (Var "result"))
   (Let "$v" (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Response.ty)))) (Var "resp"))
@@ -4494,6 +4495,8 @@ noncomputable def snapshotSender.post.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$v2" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
   (App (Val (GoInstruction (CompositeLiteral responseAndError.ty))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.PointerType _root_.Perennial.net.http.Response.ty) (Var "$v0"))), (KeyedElement none (ElementExpression (go.GoType.SliceType go.byte) (Var "$v1"))), (KeyedElement none (ElementExpression go.error (Var "$v2")))])))))
   (App (App (Val (chan.send responseAndError.ty)) (Var "$chan")) (Var "$v")))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.io.ReadCloser.ty go!"Close"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.io.ReadCloser.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.net.http.Response.ty go!"Body"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.net.http.Response.ty)))) (Var "resp"))))) (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r1")))))))
   (App (Val doExecute)
@@ -4529,12 +4532,15 @@ noncomputable def snapshotSender.post.impl [GooseExts] [GoGlobalContext] : val :
   (Let "$ch0" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))))) (App (Val (GoInstruction (StructFieldRef snapshotSender.ty go!"stopc"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshotSender.ty)))) (Var "s"))))
   (Let "$ch1" (App (Val (GoInstruction (GoLoad (go.GoType.ChannelType go.ChanDir.sendrecv responseAndError.ty)))) (Var "result"))
   (App (Val (GoInstruction SelectStmt)) (SelectStmtClauses none [(CommClause (RecvCase (go.GoType.StructType []) (Var "$ch0")) (Lam "$recvVal"
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr errStopped))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))),
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (GoLoad _root_.Perennial.context.CancelFunc.ty))) (Var "cancel")) (Val #())))))),
   (CommClause (RecvCase responseAndError.ty (Var "$ch1")) (Lam "$recvVal"
   (Let "$r0" (Fst (Var "$recvVal"))
   (Let "r" (App (Val (GoInstruction (GoAlloc responseAndError.ty))) (App (Val (GoInstruction (GoZeroVal responseAndError.ty))) (Val #())))
@@ -4581,7 +4587,7 @@ noncomputable def snapshotSender.post.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore _root_.Perennial.context.Context.ty))) (Pair (Var "ctx") (Var "$r0"))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: snapshot_sender.go:185:6 -/
+/-- go: snapshot_sender.go:188:6 -/
 noncomputable def createSnapBody.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "merged"

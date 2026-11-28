@@ -57,6 +57,7 @@ theorem rafthttp.snapshotSender.post.wp_proof
     (hReadAll : http.ReadAll_any_spec (GF := GF))
     (hAny : ∀ H : http.HttpNet GF, http.respReadAny_of_spec H)
     (hGraceful : httputil.GracefulClose.spec (GF := GF) (hG := hG))
+    (hCloseAny : http.RespCloseAny_spec (GF := GF))
     (hAfterFunc : time.AfterFunc.spec (GF := GF) (hG := hG))
     (hWithCancel : context.WithCancelBackground.spec (GF := GF) (hG := hG))
     (hBackground : context.Background.spec (GF := GF) (hG := hG)) :
@@ -158,6 +159,14 @@ theorem rafthttp.snapshotSender.post.wp_proof
     (try wp_auto)
     wp_apply hReadAll rd $$ [$Hany] as %sl %berr ⟨%bbs, Hsl, #HbS, #HbN⟩
     (try wp_auto)
+    -- `resp.Body.Close()` (etcd-io/etcd#22099), with the closer right `RoundTrip` gave
+    cases rd with
+    | nil => exact absurd rfl Hrdnn
+    | ok ri =>
+    (try wp_auto)
+    wp_apply hCloseAny (GoInterface.ok ri) ri rfl $$ [] as %cerr -
+    · iexact Hrc
+    (try wp_auto)
     wp_apply (wp_future_fulfill γf rc _) $$ [Hfl Hsl Hreq]
     · iframe #
       iunfold Fulfilled
@@ -168,7 +177,7 @@ theorem rafthttp.snapshotSender.post.wp_proof
       · iright
         isplitr
         · ipureintro; exact hb
-        iexists rst, rd, _, bbs
+        iexists rst, (GoInterface.ok ri), _, bbs
         iframe; iframe #
         imodintro; simp only [raftProto]; iexact Hrw
       · ileft
@@ -191,8 +200,12 @@ theorem rafthttp.snapshotSender.post.wp_proof
     iapply broadcast_chan_receive $$ Hstop
     iintro ⟨-, -⟩
     (try wp_auto)
-    -- stopped: `errStopped`, after the deferred `cancel()`
+    -- stopped: `cancel()` (etcd-io/etcd#22099), then `errStopped`, after the deferred `cancel()`
     iunfold context.cancelSpec at Hcancel
+    wp_apply Hcancel
+    · imodintro; itrivial
+    iintro -
+    (try wp_auto)
     wp_apply Hcancel
     · imodintro; itrivial
     iintro -

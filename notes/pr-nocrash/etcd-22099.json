@@ -1,0 +1,6 @@
+{"pr": 22099, "outcome": "proved", "branch": "pr-nocrash/etcd-22099", "fork_branch": "pr-22099-nocrash-goose-lean",
+ "start_utc": "2026-11-28T02:13:28Z", "end_utc": "2026-11-28T02:48:53Z", "vm_builds": 4, "vm_build_seconds": 1948,
+ "go_conflicts": 0, "lean_files_changed": 2, "lean_lines_added": 16, "lean_lines_removed": 3,
+ "generated_translation_lines_added": 8, "generated_translation_lines_removed": 2,
+ "theorem_axioms_unchanged": true, "functions_reproved": ["rafthttp.snapshotSender.post"],
+ "spec_changes": [], "new_axioms": [], "axioms_rereviewed": ["http.RespCloseAny_ok: still true (now also used by snapshotSender.post; net/http body Close is safe from any goroutine and repeatable)"]}

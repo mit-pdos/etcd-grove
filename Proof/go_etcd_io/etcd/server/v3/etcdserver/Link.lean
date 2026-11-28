@@ -3687,7 +3687,7 @@ theorem rafthttp.remote.wp_stop :
 
 theorem rafthttp.snapshotSender.wp_post :
     rafthttp.snapshotSender.post.spec (GF := GF) (hG := hG) :=
-  rafthttp.snapshotSender.post.wp_proof rafthttp.wp_checkPostResponse http.WithContext_ok http.ReadAll_any_ok http.respReadAny_of_ok httputil.wp_GracefulClose _root_.Perennial.time.wp_AfterFunc context.wp_WithCancelBackground _root_.Perennial.context.wp_Background
+  rafthttp.snapshotSender.post.wp_proof rafthttp.wp_checkPostResponse http.WithContext_ok http.ReadAll_any_ok http.respReadAny_of_ok httputil.wp_GracefulClose http.RespCloseAny_ok _root_.Perennial.time.wp_AfterFunc context.wp_WithCancelBackground _root_.Perennial.context.wp_Background
 
 theorem snap.Message.wp_fields :
     snap.Message.fields.spec (GF := GF) (hG := hG) :=
