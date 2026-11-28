@@ -590,6 +590,103 @@ theorem ready_relD {R : RunCfg} {dec : CCDec} {xnet : List XMsg} {S : State} {V 
   · subst hk; rw [show setV V k w k = w by simp [setV]]; exact hw
   · rw [show setV V n w k = V k by simp [setV, hk]]; exact rd_node_other hs hgo hl hok hd ha hbat hk
 
+/-! ## The node's own part after a sync `ready` -/
+
+/-- B1's node part at the new state (`rr_node_self` from the shape and the node's old B1 part). -/
+theorem rd_node_self1 {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → NodeView}
+    {net : List Msg} {G : RaftFacts} {n : Fin R.N}
+    {w : NodeView} {t1 : Int} {vo : Option Str} {L1 : List Entry} {c : Int} {ro : List Str}
+    {cf : Confirmed} {M : List Fact} {Vs : List VoteRec} {ld : List LeaderRec}
+    {ll : TermFn (List Entry)} {p : Pre} {ch : List Entry} {tl : TermFn Int} {vi : SSet}
+    {r : MemResult} (sh : Shape R S)
+    (hb11 : ∀ k : Fin R.N, S.vote k.val ≠ [] →
+      { voter := nameOf (nodeId k), term := S.currentTerm[k.val]!, cand := S.vote k.val } ∈ S.votes)
+    (hb13 : VoteTermOk R.N S) (hv0 : NodeOk R dec S net n (V n))
+    (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) :
+    NodeOk R dec (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) net n w := by
+  have hv := rd_vote sh hb11 hb13 hok
+  obtain ⟨d1, d2, d3, -, d5, d6, -, -, -, -, -, -, -, d14, d15, d16, -, -⟩ := hv0
+  have hfull : w.r.full = w.ps.log := by unfold RState.full; rw [hok.hfp]; rfl
+  have hu : (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r).undo[n.val]! = some p :=
+    get!_set_self _ (by rw [sh.2.2.2.2.2.2.2.2.2.2.2.1]; exact n.isLt)
+  refine ⟨⟨by rw [rr_ct_n sh.2.1, hok.hterm, hok.hdur]; rfl, by rw [hv.1, hok.hdur]; rfl,
+      by rw [rr_log_n sh.2.2.2.2.1, hok.hlog, hok.hdur]; show logOf w.ps.log = logOf w.r.full; rw [hfull],
+      by rw [rr_cm_n sh.2.2.2.2.2.1, hok.hcommit, hok.hdur]; rfl⟩,
+    ⟨hok.hrole, by rw [hok.hdel]; exact d2.2.1,
+      by show r.config[n.val]! = _; rw [hok.hmem.1, hok.hcfg.1]; exact d2.2.2.1,
+      by show r.confAt[n.val]! = _; rw [hok.hmem.2, hok.hcfg.2]; exact d2.2.2.2⟩,
+    fun a b c e => ⟨by rw [hok.hmems]; exact (d3 a b c e).1, hok.hdur, fun _ => hok.hmade⟩,
+    ⟨by rw [hu, hok.hundo]; simp, fun q hq => ?_⟩,
+    by unfold QueueIs; rw [hok.hmems]; exact d5, by unfold ReadsIs; rw [hok.hreads]; exact d6,
+    hok.confLag, hok.facts, hok.lpart, hok.cpart, hok.hpend, hok.hxpend, hok.hqs, ?_, ?_, ?_,
+    hok.hlead, hok.hvself⟩
+  · rw [hu] at hq
+    obtain rfl := Option.some.inj hq
+    obtain ⟨pm, pt, pvt, pvf, pc, plog⟩ := hok.pre
+    refine ⟨pm.trans hok.hmade.symm, (V n).dur, hok.hundo, by rw [pt]; exact d1.1, ?_,
+      by rw [pc]; exact d1.2.2.2, ?_⟩
+    · rw [pt, pvt, pvf]; exact d1.2.1
+    · rw [rr_log_n sh.2.2.2.2.1]; exact plog.trans d1.2.2.1
+  · intro ht
+    rw [hok.drain.1] at ht
+    rw [hok.drain.2.1, hok.drain.2.2]
+    exact d14 ht
+  · intro m hm
+    rw [hok.drain.2.1] at hm
+    exact d15 m hm
+  · intro x hx
+    rw [hok.drain.2.2] at hx
+    rw [hok.drain.2.1]
+    exact d16 x hx
+
+/-- **The B2 node part from B1's**, sync and unbatched, with no write queued and the disk raft's
+state: given the B2 bookkeeping (the undo record's facts, no jobs, the three raft facts B2 adds) and
+the leader part with its acknowledgements outside the other nodes' unmade writes. -/
+theorem nodeOkD_ofB1 {R : RunCfg} {dec : CCDec} {S : State} {net : List Msg} {n : Fin R.N}
+    {w : NodeView} (ha : R.md.async = false) (hb : R.drv.batch = false)
+    (hm : w.mems = []) (hp0 : w.parts = []) (hj : w.jobs = []) (haj : w.ajobs = [])
+    (huf : UndoFacts R w) (hbo : BindingOkM R dec S)
+    (hcl : CandLt w.ps) (hlt : LogTermsLe w.ps) (hsm : SelfMatchLe (nodeId n) w.ps w.qs)
+    (hlp : LeaderPartD S n w)
+    (h : NodeOk R.syncOff dec S net n w) : NodeOkD R dec S net n w := by
+  obtain ⟨d1, d2, d3, d4, d5, d6, d7, hf, -, hc, hp, hx, hqs, ht, hca, hxc, hlo, hvs⟩ := h
+  have hd : w.dur = durOf w.r := (d3 ha rfl rfl rfl).2.1
+  obtain ⟨f1, f2, f3, f4, f5, f6, f7, f8, f9, f10, f11, f12, f13, f14, f15⟩ := hf
+  refine ⟨d1, d2, fun _ _ _ _ => d3 ha rfl rfl rfl, d4, d5, d6, d7,
+    ⟨fun _ => f1, f2, f3, f4, f5, fun _ => by rw [hm, hp0]; exact f6, f7, f8, f9, f10, f11, f12, f13, f14,
+      f15, hcl, hlt, hsm⟩, hlp, fun hrc => ?_, fun _ => hp,
+    fun hb' => (by rw [hb] at hb'; cases hb'), hx, fun q hq => .inl (hqs q hq), ht, hca, hxc, hlo, hvs, huf,
+    fun _ => by rw [hm]; exact hd, ?_, fun ha' => (by rw [ha] at ha'; cases ha'),
+    fun _ _ => (d3 ha rfl rfl rfl).2.2, (memCommitOk_of_disk (S := S) hbo d1 hd :), parWriteOk_nil hm⟩
+  · obtain ⟨c1, c2⟩ := hc hrc
+    exact ⟨c1, fun _ => c2⟩
+  · refine ⟨fun _ => ⟨hj, haj⟩, (by rw [hj]; simp), (by rw [haj]; simp), fun ha' => (by rw [ha] at ha'; cases ha'),
+      fun j hj' => (by rw [hj] at hj'; cases hj'), fun ha' => (by rw [ha] at ha'; cases ha')⟩
+
+/-- `LeaderPartD` of a view that does not lead. -/
+theorem leaderPartD_nonleader {N : Nat} {S : State} {n : Fin N} {w : NodeView}
+    (h : w.ps.role ≠ .leader) : LeaderPartD S n w := fun hl => absurd hl h
+
+/-- **A sync, unbatched `ready` over `AntSimD`** (`ready_finish` with `ready_relD`): the checker's
+prefix one event longer, the B2 relation and `GlobalOk` after it. -/
+theorem readyD_finish {R : RunCfg} {dec : CCDec} {xnet : List XMsg} {S S1 : State}
+    {V : Fin R.N → NodeView} {net : List Msg} {evs : List Event}
+    {G : RaftFacts} {n : Fin R.N} {w : NodeView} {b rr : Str} {t v c : w64}
+    {es : List EntryM} {t1 : Int} {vo : Option Str} {L1 : List Entry} {c1 : Int} {ro : List Str}
+    {cf : Confirmed} {M : List Fact} {Vs : List VoteRec} {ld : List LeaderRec}
+    {ll : TermFn (List Entry)} {p : Pre} {ch : List Entry} {tl : TermFn Int} {vi : SSet}
+    {r : MemResult}
+    (hp : Prefix R.cfg evs S) (hgc : gcLoop (gcFuel S) S = .ok (S1, none))
+    (hs1 : AntSimD R dec S1 V net xnet) (hgo1 : GlobalOk R S1 net G) (hl : RaftLaws G)
+    (h : S1.ready n.val (evReady (nodeId n) b rr t v c es) =
+      .ok (some (rdS (odS S1 n.val t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi) r)))
+    (hok : ReadyOk R dec S1 V net G n w t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi r)
+    (hd : ReadyOkD S1 n M p tl) (ha : R.md.async = false) (hbat : R.drv.batch = false)
+    (hw : NodeOkD R dec (readyS S1 n.val t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi r) net n w) :
+    SimStepD R dec evs G (evReady (nodeId n) b rr t v c es) (setV V n w) net xnet := by
+  obtain ⟨h1, h2, h3⟩ := ready_relD hs1 hgo1 hl hok hd ha hbat hw
+  exact ⟨_, Prefix.snoc hp hgc (ready_step hs1.1.1 h) h3, h1, h2⟩
+
 end readyRelD
 
 end AntSim
