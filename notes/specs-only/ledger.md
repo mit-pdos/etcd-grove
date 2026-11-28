@@ -9441,3 +9441,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   with `InMask msk R net xnet`, a `FreshView` node booting (the harness's fresh boot under B2; `antSim_bootR_in` needs
   restarts). Text as the lead gave it, premises unchanged. Proved (`Sim/BootD.lean`, std axioms).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (added to Sim round 28).
+
+## 2026-11-28: B2 Sim round 29, `NodeFactsD` and `UndoFacts` += the boot-log bound (antithesis parity B2, #33)
+
+- **Spec.** `NodeFactsD`, `UndoFacts` (`Sim/StmtsB2.lean`; in `AntSimD`).
+- **Defect.** The harness's restart (`node.start`'s restart arm) needs a lower bound on a killed node's disk log: raft's
+  `restartAtApiSpec` takes `γ.bootLen ≤ σ.last`, and `node.start` must not redo the boot write on that disk
+  (`m.Boot && len(d.ents) == 0 && …` false). `AntSimD` said nothing of the disk log's length, and raft's durable
+  invariants do not give it (raft round 6: `bootLen` not derivable, dropped).
+- **Evidence.** Every write truncates the log at its first entry's index and appends its entries (`DurW.write`), a sync
+  `Ready` without entries or snapshot leaves the full log the disk's (`ReadyOutP`), a restart's disk is the disk or an
+  undo record's, and every node starts with `bootLog R`.
+- **Change.** `NodeFactsD += (R.boot = true → (bootLog R).length ≤ v.dur.log.length)` (last conjunct) and `UndoFacts`'
+  per-record conjunction `+= (R.boot = true → (bootLog R).length ≤ d.log.length)`. The length form, not the asked-for
+  prefix `bootLog R <+: v.dur.log`: at a `Ready` whose entries start at index 1 (`ReadyOutP`'s conflict with the disk's
+  entry there), only raft's internal `reBoot <+:` invariant excludes a non-boot first entry, and neither raft's API nor
+  `RaftLaws` (log matching needs equal terms at the index) gives it; the length is all the restart needs. Re-proved at
+  every B2 step (readyS: `bootLen_ready`; writeP: `bootLen_write`; memP, quiet/noReady/silent, wroteP, sendD/sendXD,
+  applyD, kill: the disk unchanged; bootR: the disk or the undo record's; bootD: unchanged). Lemmas for the harness
+  (`Sim/BootLen.lean`): `simPreD_bootLen`, `simPreD_undoBootLen` (and `antSimD_bootLen`, `antSimD_undoBootLen`).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (task of Sim round 29; the length form
+  chosen by the Sim helper as the lead allowed if the prefix is hard).

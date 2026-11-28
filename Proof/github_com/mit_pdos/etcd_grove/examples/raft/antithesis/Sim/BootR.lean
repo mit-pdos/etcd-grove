@@ -204,7 +204,7 @@ theorem nodeOkD_boot {R : RunCfg} {dec : CCDec} {S : State} {net : List Msg} (n 
     (d : DurW) (a : Nat) (cs : CCState) (r0 : RState)
     (hR : RestartR dec R d a cs r0) (hLT : LogTermsLe r0.p) (ha : R.md.async = false)
     (hcc : R.md.confChanges = false) (hcs : cs = R.c0)
-    (hidx : LogIdx d.log) (hnorm : EntsNormal d.log) (hal : a ≤ d.log.length)
+    (hidx : LogIdx d.log) (hnorm : EntsNormal d.log) (hal : a ≤ d.log.length) (hbl : BootLen R d.log)
     (hct : S.currentTerm[n.val]! = uint.Z d.term) (hvt : S.vote n.val = nameOf d.vote)
     (hlog : S.log[n.val]! = logOf d.log) (hci : S.commitIndex[n.val]! = uint.Z d.commit)
     (hrole : S.role[n.val]! = follower) (hla : S.lastApplied[n.val]! = (a : Int))
@@ -251,7 +251,7 @@ theorem nodeOkD_boot {R : RunCfg} {dec : CCDec} {S : State} {net : List Msg} (n 
       fun h => (by simp at h), fun p' hp => (by rw [r19] at hp; simp at hp),
       fun h => (by rw [r8] at h; cases h),
       ⟨fun p' hp => (by rw [r19] at hp; simp at hp), fun h => (by rw [r8] at h; cases h)⟩,
-      (by rw [r19]), fun h => (by rw [r8] at h; cases h), hLT, fun h => (by rw [r8] at h; cases h)⟩
+      (by rw [r19]), fun h => (by rw [r8] at h; cases h), hLT, fun h => (by rw [r8] at h; cases h), hbl⟩
   · -- MemCommitOk
     have hc0 := hch
     rw [hci, hlog] at hc0
@@ -811,6 +811,10 @@ theorem antSim_bootR_in_len :
     rcases hd with rfl | ⟨hu, -⟩
     · exact hF.2.2.2.1
     · exact (hUF d hu).1
+  have hbl : BootLen R d.log := by
+    rcases hd with rfl | ⟨hu, -⟩
+    · exact hF.bootLen
+    · exact (hUF d hu).2.2.2
   have hRR' := hRR
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, r17, r18, -⟩ := hRR'
   have hcs : cs = R.c0 := by
@@ -862,7 +866,7 @@ theorem antSim_bootR_in_len :
       by_cases hk : k = n
       · subst hk
         rw [show setV V k ((V k).boot r0 d a cs) k = (V k).boot r0 d a cs by simp [setV]]
-        exact nodeOkD_boot k (V k) d a cs r0 hRR hLT ha hcc hcs hidx hnorm hal p1.symm p2.symm hlog p3.symm
+        exact nodeOkD_boot k (V k) d a cs r0 hRR hLT ha hcc hcs hidx hnorm hal hbl p1.symm p2.symm hlog p3.symm
           (get!_set_self _ hn6) (get!_set_self _ (by rw [hsh.2.2.2.2.2.2.2.1]; exact k.isLt))
           (by rw [hcv]; exact get!_set_self _ (by rw [hsh.2.2.2.2.2.2.2.2.1]; exact k.isLt))
           (by rw [hlc0]; exact get!_set_self _ (by rw [hsh.2.2.2.2.2.2.2.2.2.1]; exact k.isLt))
@@ -944,7 +948,7 @@ theorem antSim_bootR_in_len :
         rw [show setV V k ((V k).boot r0 d a cs) k = (V k).boot r0 d a cs by simp [setV]]
         have hc3 := hbo.2.2.1 k
         have hc4 := hbo.2.2.2.1 k
-        exact nodeOkD_boot k (V k) d a cs r0 hRR hLT ha hcc hcs hidx hnorm hal
+        exact nodeOkD_boot k (V k) d a cs r0 hRR hLT ha hcc hcs hidx hnorm hal hbl
           (by rw [rv_ct_n hx]; exact ut) (by rw [rv_vote_n hx]; exact uv) (by rw [rv_log_n hx]; exact hrv)
           (by rw [rv_ci_n hx]; exact uc) (rv_role_n hx)
           (get!_set_self _ (by show k.val < S1.lastApplied.length; rw [hsh.2.2.2.2.2.2.2.1]; exact k.isLt))

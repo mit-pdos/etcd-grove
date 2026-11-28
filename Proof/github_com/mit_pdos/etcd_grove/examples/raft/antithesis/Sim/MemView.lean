@@ -73,9 +73,11 @@ theorem memView_of {R : RunCfg} {dec : CCDec} {V : Fin R.N → NodeView} {n : Fi
       ((V n).parts = [] → (V n).dur.write (rd.memRec (V n)) = durOf (accepted r₁)) := by
   have hw := write_memRec hro hsn
   obtain ⟨f1, f2, f3, -, -, f6, f7, -, f9, f10, f11, f12, f13, f14, f15⟩ := ha.facts
+  have hbl := hv.bootLen
   obtain ⟨-, -, v3, v4, -, -, -, v8, -⟩ := hv
   refine ⟨⟨fun _ => f1, f2, fun h => ⟨(f3 h).1, (f3 h).2.1, (v3 h).2.2⟩, v4, hpfx, fun _ => ?_,
-    fun q hq => f7 q ((hP q).mp hq), Int.le_trans v8 hterm, f9, f10, f11, f12, f13, f14, f15, hcl, hlt, hsm⟩,
+    fun q hq => f7 q ((hP q).mp hq), Int.le_trans v8 hterm, f9, f10, f11, f12, f13, f14, f15, hcl, hlt, hsm,
+    hbl⟩,
     ha.confLag, fun q hq => ha.hpend q ((hP q).mp hq), ha.hxpend, ha.hlead, fun _ => hw⟩
   show _ ≤ uint.nat (([rd.memRec (V n)] ++ (V n).parts).foldl DurW.write (V n).dur).commit
   rw [hpar0]

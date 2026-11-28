@@ -138,7 +138,7 @@ theorem readyS_step {msk : SimMask} (hmsk : msk ≤ mskB2) {R : RunCfg} {dec : C
     (hm : (V n).mems = []) (hparts : (V n).parts = [])
     (hr : ReachIn msk R dec Adm net xnet n (V n) r₁) (hro : ReadyOutP R n (V n) r₁ rd)
     (hrep : Reported (V n) rd) (htold : Told (V n)) (hrf : ReadyFacts G (nodeId n) r₁)
-    (htb : TermRoom (V n)) (hlt : LogTermsLe r₁.p)
+    (htb : TermRoom (V n)) (hlt : LogTermsLe r₁.p) (hsn : rd.snap = none)
     (hnc2 : r₁.p.term = (V n).dur.term → (V n).dur.vote ≠ W64 0 → r₁.p.vote = (V n).dur.vote) :
     SimStepG R dec evs G
       (evReady (nodeId n) (V n).byE (roleStr rd.pre rd.role) rd.term rd.vote rd.commit rd.ents)
@@ -176,27 +176,30 @@ theorem readyS_step {msk : SimMask} (hmsk : msk ≤ mskB2) {R : RunCfg} {dec : C
   have hb := hx.hb
   have hcl : CandLt r₁.p := candLt_reachP hcl0 hlt0 (by have := htb; unfold TermRoom at this; omega) hx.hr
   have hsm : SelfMatchLe (nodeId n) (accepted r₁).p rd.qs :=
-    selfMatchLe_ready hfD.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2
+    selfMatchLe_ready hfD.selfMatch
       (fun q hq ht => qsD_lead (nodeOkD_qsS hvD q hq) ht) hx.hr hx.hro hx.d7 hx.hv.leadOk.1 hx.hin
       (fun m hm => (hx.hnet.2.2.1 m hm).2.1) hx.hqs
   have hdl : (V n).dur.log = (V n).r.full := by rw [hx.hdn]; rfl
   have huf : UndoFacts R ((V n).afterReady r₁ rd) := by
     intro d hdu
     obtain rfl : (V n).dur = d := Option.some.inj hdu
-    refine ⟨by rw [hx.dlog]; exact hx.d9, fun hcc => by rw [hdl]; exact (hx.hv.facts.conf0 hcc).2.1, ?_⟩
+    refine ⟨by rw [hx.dlog]; exact hx.d9, fun hcc => by rw [hdl]; exact (hx.hv.facts.conf0 hcc).2.1, ?_,
+      hfD.bootLen⟩
     have h1 := hok.tge
     rw [hok.hterm, hx.d1] at h1
     rw [hok.hdur, hx.hdn]
     exact h1
+  have hbl : BootLen R ((V n).afterReady r₁ rd).dur.log := by
+    rw [hok.hdur]; exact (bootLen_ready hro hsn hfD.bootLen : BootLen R r₁.full)
   have hlp' := readyS_leaderPart hs1 hx ha hbat hm hparts hok' hd
   have hw := nodeOkD_ofB1 (w := (V n).afterReady r₁ rd) ha hbat hm hparts (hjo.1 ha).1 (hjo.1 ha).2 huf
-    hbo hcl hlt hsm hlp'
+    hbo hcl hlt hsm hbl hlp'
     (rd_node_self1 hx.hsh hb.2.2.2.2.2.2.2.2.2.2.1 hb.2.2.2.2.2.2.2.2.2.2.2.2.1 hx.hv hok)
   exact readyD_finish hpre.1 hgc hs1 hgo1 hl hev hok' hd ha hbat hkv hw
 
 /-- **`antSim_readyS_in`** (`readyS_step`). -/
 theorem antSim_readyS_in : antSim_readyS_in.stmt := by
-  intro msk hmsk R dec S V net xnet evs G n r₁ rd Adm hin hpre ha hbat hm hparts hr hro _ _ hrep htold
+  intro msk hmsk R dec S V net xnet evs G n r₁ rd Adm hin hpre ha hbat hm hparts hr hro _ hsn hrep htold
     hrf hdv htb hlt
   have hnc := readyD_noClash hmsk hin hpre.2.1 ha hbat hm hparts hr hro hrep htb
   have hs := hpre.2.1
@@ -265,7 +268,7 @@ theorem antSim_readyS_in : antSim_readyS_in.stmt := by
       rw [hV'n] at this; exact this⟩
   have hpreG : SimPreG R dec S V net xnet evs (plusG (setV V n ((V n).afterReady r₁ rd)) G) :=
     ⟨hpre.1, hs, plusG_laws hpre.2.2.1, hglob⟩
-  exact simStepD_of_G (readyS_step hmsk hin hpreG ha hbat hm hparts hr hro hrep htold hrfG htb hlt
+  exact simStepD_of_G (readyS_step hmsk hin hpreG ha hbat hm hparts hr hro hrep htold hrfG htb hlt hsn
     (fun e h => hnc.2 e h)) (fun _ => rfl)
 
 end readyS

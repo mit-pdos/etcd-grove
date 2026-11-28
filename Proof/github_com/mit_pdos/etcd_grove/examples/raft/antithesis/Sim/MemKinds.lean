@@ -126,7 +126,7 @@ theorem memLead_lpProp (hs : AntSimD R dec S V net xnet) (hok : MemOk R dec S V 
   intro _
   have hv := hs.2.2.2.2 n
   obtain ⟨l1, -, l3, l4, l5⟩ := hv.2.2.2.2.2.2.2.2.1 hvl
-  have hsm := ((nodeOkD_factsS hv).2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2 hvl).1
+  have hsm := ((nodeOkD_factsS hv).selfMatch hvl).1
   rw [hx.d8] at hsm
   unfold plogLastIndexZ at hsm
   have hb0 : uint.Z (base0 : go_etcd_io.raft.v3.entryID).index' = 0 := rfl
