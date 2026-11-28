@@ -901,4 +901,13 @@ mask minus `k8sN`), as the linearization point (handing `W`) and, once `W` is go
    instances from `k8sAuRW` (`b = false` is the plain read); each in-process proof becomes its `G` at `k8sAuRW`.
 4. `callD.wp_proof`: `call`'s proof (1071 lines) with the `G` specs and the dist laws (`k8sAu1D_optPut`, ...).
 
-**Build**: see the commit message of this handoff. Changes no top-level statement, axiom, trusted text or `sorry`.
+**Build: NOT CHECKED — nothing above has been elaborated.** fk-lean2 worktree `wt/k8s-dist-k8-calld/2026-11-28` was
+seeded by hand (`git worktree add` + `cp -a --reflink=auto` of `wt/k8s-dist-k9/2026-11-28/.lake/build`, not through
+`remote-check.sh`), so its `.lake/packages` is not set up: `etc/lean-check.py` on the four changed files
+(`store__CreateG` spec/proof, `store__Create`, `StoreFire`) failed in `lake setup-file` with `permission denied` while
+reusing Iris/Batteries/Perennial artifacts from the shared lake cache (no Lean error reached). Next session, first:
+build the branch through `fkcheck.sh` (FKLEAN_HOST=fk-lean2; or remove that worktree and let `remote-check.sh` set it
+up), targets `…etcd3.store__CreateG`, `…etcd3.store__Create`, `…etcd3.Link`, `…k8s.dist.StoreFire`, `…k8s.dist.CallD`,
+and fix what fails. Likely spots: `pendD_au1`'s new `True ∗ …` post (the last `iframe`/`ipureintro`), `exact
+wp_CreateG …` in `store.Create.wp_proof`, `k8sAu1D_optPut`'s `simp only … at hop`. fk-lean2 was at 32G free after the seed.
+`etc/tier-check.py --check`: ok. Changes no top-level statement, axiom, trusted text or `sorry`.
