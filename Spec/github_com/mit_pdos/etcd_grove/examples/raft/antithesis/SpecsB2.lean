@@ -82,7 +82,19 @@ abbrev node.start.specB2 : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
       antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .down ∗ nodeExitB2 c γ q ∗ threadTok ∗ ⌜DrainB2 γ.scope γ.mode⌝ }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"start")) (Val #()))
-  {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok }}
+  {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
+      ⌜v'.byE = go!"boot"⌝ }}
+
+/-- **`(*node).storeConf()` under B2** (`node.storeConf.spec`'s text over `antClusterB2`, `nodeROB2`). -/
+abbrev node.storeConf.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (ms : Loc) (γs : MemStorNames) (h : HardStateM)
+    (sv : SnapshotM), sv.Metadata'.Index' = W64 0 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ n.[H.node, go!"store"] ↦ ms ∗ memStorLock ms γs ∗ memStorMeta ms γs h ∗
+      memStorFresh ms γs 0 sv }}
+    (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"storeConf")) (Val #()))
+  {{ (cs : Loc), RET #cs; n.[H.node, go!"store"] ↦ ms ∗ memStorMeta ms γs h ∗ memStorFresh ms γs 0 sv ∗
+      csPts cs DFrac.discard (ConfStateM.mk ((List.range γ.R.K).map fun (i : Nat) => W64 ((i : Int) + 1)) [] [] [] false) false }}
 
 /-- **`(*node).emit(p)` under B2**: dead, nothing recorded; a fuse that burns out kills, nothing
 recorded; otherwise recorded (`emitStep`). The caller's update (`reports`) is asked for, and `Q` given
@@ -328,7 +340,8 @@ abbrev node.alone.specB2 : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
       antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗ ⌜DrainB2 γ.scope γ.mode⌝ }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"alone")) (Val #()))
-  {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok }}
+  {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
+      ⌜v'.byE = v.byE⌝ }}
 
 /-- **The `read` reports of the read states `rss` under B2, kill-aware** (`readsAfter`'s): at the kill
 fields `dead fuse` before the next `emit`, each report's update asked for only when that `emit` records

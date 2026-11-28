@@ -459,8 +459,8 @@ def nodeOwnB2HD (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntS
     ⌜ViewNormal v ∧ DiskRel v dk ∧ (γ.mode.Restarts' = false → dead = false ∧ fuse = W64 0)⌝ ∗
     match ph with
     | .down => iprop(nodeFieldsB2 n ∗
-        (⌜AntSim.FreshView γ.R v ∧ v.byE = go!"boot" ∧ dk = emptyDisk⌝ ∗ nodeDownRaft γ.toAntNames j) ∨
-        (⌜v.alive = false⌝ ∗ restartRaft γ j dk))
+        ((⌜AntSim.FreshView γ.R v ∧ v.byE = go!"boot" ∧ dk = emptyDisk⌝ ∗ nodeDownRaft γ.toAntNames j) ∨
+         (⌜v.alive = false⌝ ∗ restartRaft γ j dk)))
     | _ => iprop(∃ (si : Loc) (rs : RNState) (qs : List Msg) (ip : Nat) (r : RState) (x : CrashNames)
           (g : Nat) (D : RaftState) (hn : HardStateM),
         nodeStor si ms ((List.range γ.R.K).map fun (i : Nat) => W64 ((i : Int) + 1)) hn ∗

@@ -9479,7 +9479,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** Harness round 29, `node.start.wp_proofB2`: no points-to for `n.items` at the `down` phase.
 - **Change.** `nodeFieldsB2 n` (the twelve fields at any values) at the head of the `.down` arm. The death path of
   `Cluster.run` gets them from `nodeMemB2`, `RunCluster` from the node's allocation.
-- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28. No axiom, no top-level premise.
+- **Later (same round).** The text parenthesized as intended (`nodeFieldsB2 n ∗ ((fresh) ∨ (killed))`; the first commit
+  parsed as `(nodeFieldsB2 n ∗ fresh) ∨ killed`). `node.start.specB2`'s post gets B1's `⌜v'.byE = go!"boot"⌝` back and
+  `node.alone.specB2`'s post `⌜v'.byE = v.byE⌝`: `Cluster.run.wp_proofB2` needs the started node idle (its cause cell
+  `nil`, from `byE ≠ "recv"`, as B1's `nodeOwn_drained_idle`).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (all three). No axiom, no top-level premise.
 
 ## 2026-11-28: B2 raft round 6, `raftState_durLog.law` (antithesis parity B2, #33)
 
