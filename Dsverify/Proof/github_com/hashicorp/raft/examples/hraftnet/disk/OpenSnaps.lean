@@ -7,6 +7,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.disk.Ope
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.disk.snapFile
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.disk.Snaps__decode
 public import Dsverify.Spec.github_com.mit_pdos.etcd_grove.examples.lib.durable.Read
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.disk.SnapCrash
 
 @[expose] public section
 
@@ -33,8 +34,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.OpenSnaps.wp_proof
     (wp_decode : github_com.hashicorp.raft.examples.hraftnet.disk.Snaps.decode.spec (GF := GF) (hG := hG))
     (wp_Read : github_com.mit_pdos.etcd_grove.examples.lib.durable.Read.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.disk.OpenSnaps.spec (GF := GF) (hG := hG) := by
-  intro γd f R qc dir Qc Wf v lat svs hf hname hv
-  obtain ⟨S, hok, rfl, hm⟩ := hv
+  intro γd f R qc dir Qc Wf v hf hname
   iintro %Φ #Hpkg #Hos #Hsh #Hdi Hdh Hcp HAU
   ihave #Hdur : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.durable $$ []
   · iPkgInit
@@ -44,11 +44,14 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.OpenSnaps.wp_proof
   wp_apply wp_snapFile
   rw [← hname]
   wp_bind (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.durable.Read)) _)
-  -- the read: the caller's first atomic update, its state unchanged; its commit gives the boot's
-  iapply (wp_wand_r (Φ := fun w => iprop(⌜w = DurFs.readRes (some (encSnap S))⌝ ∗
-    AU <{ ∃∃ s : DurFs.DurSt, DurFs.durSt (GF := GF) γd s ∗ ⌜s = ⟨some (encSnap S), none⟩⌝ }> @ ⊤, ∅
+  -- the read: the caller's first atomic update, its state unchanged; its commit gives the image and the boot's
+  iapply (wp_wand_r (Φ := fun w => iprop(∃ S : SnapImg, ⌜S.Ok ∧ v = some (encSnap S) ∧
+      w = DurFs.readRes (some (encSnap S))⌝ ∗
+    AU <{ ∃∃ s : DurFs.DurSt, DurFs.durSt (GF := GF) γd s ∗ ⌜s = ⟨v, none⟩⌝ }> @ ⊤, ∅
       <{ ∀∀ (g : SnapGen) (lat' : SnapLatest), ⌜g.γd = γd ∧ g.f = f ∧ g.R = R⌝ ∗ snapsInv g Qc Wf ∗
-          token g.γk ∗ snapsOwn g lat' ∗ latEquiv lat lat' svs,
+          token g.γk ∗ snapsOwn g lat' ∗
+          ∃ (S : SnapImg) (svs' : List Server), ⌜S.Ok ∧ v = some (encSnap S) ∧ latMatch lat' S.latest svs'⌝ ∗
+            latSrvs lat' svs',
         COMM (∀ s : Loc, isSnaps g s Qc Wf -∗ Φ (PairV #s #interface.nil)) }> ∗
     DurFs.durHandle γd f R ∗ Fs.osCallPerm (Fs.callKey R f.d) qc)))
   isplitl [HAU Hdh Hcp]
@@ -60,26 +63,27 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.OpenSnaps.wp_proof
     imod Hacc with Hacc
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
     icases Hacc with ⟨%s, ⟨Hds, %Hs⟩, Hucl⟩
-    subst Hs
+    obtain ⟨rfl, S, hok, hv⟩ := Hs
     imodintro
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-    iexists ⟨some (encSnap S), none⟩
+    iexists ⟨v, none⟩
     iframe Hds
     isplit
     · iintro Hds
       icases Hucl with ⟨Habort, -⟩
       iapply Habort
       iframe
-      ipureintro; rfl
+      ipureintro; exact ⟨rfl, S, hok, hv⟩
     · iintro Hds
       icases Hucl with ⟨-, Hcommit⟩
       imod Hcommit $$ Hds with HB
       imodintro
       iintro Hdh Hcp
+      iexists S
       iframe
-      ipureintro; rfl
-  iintro %w ⟨%Hw, HB, Hdh, Hcp⟩
-  subst Hw
+      ipureintro; exact ⟨hok, hv, by rw [hv]⟩
+  iintro %w ⟨%S, %HS, HB, Hdh, Hcp⟩
+  obtain ⟨hok, rfl, rfl⟩ := HS
   try wp_auto
   simp only [Option.isSome_some, Bool.not_true]
   try wp_auto
@@ -112,7 +116,10 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.OpenSnaps.wp_proof
       isplitr
       · iexact Hinv
       iframe Htk Hl
-      iapply latEquiv_of lat _ S.latest svs hm; iexact Hr
+      icases latMatch_of_rep _ _ $$ Hr with ⟨%svs', %hmt, #Hsv⟩
+      iexists S, svs'
+      iframe #
+      ipureintro; exact ⟨hok, rfl, hmt⟩
     imodintro
     iexists g
     iframe HΦ Hrec Hinv
