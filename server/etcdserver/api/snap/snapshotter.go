@@ -17,6 +17,7 @@ package snap
 import (
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -35,10 +36,39 @@ func New(lg *zap.Logger, dir string) *Snapshotter {
 	if lg == nil {
 		lg = zap.NewNop()
 	}
+
 	return &Snapshotter{
 		lg:       lg,
 		dir:      dir,
 		fsyncDir: fsyncSnapDir,
+	}
+}
+
+// Clean up stale broken snapshot files left behind by crashes during snapshot creation.
+// Keep only the most recent broken snapshot to avoid unbounded disk usage.
+func cleanupBrokenSnapshots(dir string, keep int, lg *zap.Logger) {
+	files, err := filepath.Glob(filepath.Join(dir, "*.snap.broken"))
+	if err != nil {
+		lg.Warn("failed to list broken snapshots", zap.Error(err))
+		return
+	}
+	if len(files) <= keep {
+		return
+	}
+
+	sort.Slice(files, func(i, j int) bool {
+		fi, err1 := os.Stat(files[i])
+		fj, err2 := os.Stat(files[j])
+		if err1 != nil || err2 != nil {
+			return files[i] > files[j] // fallback deterministic order
+		}
+		return fi.ModTime().After(fj.ModTime())
+	})
+
+	for _, f := range files[keep:] {
+		if err := os.Remove(f); err != nil && !os.IsNotExist(err) {
+			lg.Warn("failed to remove broken snapshot", zap.String("path", f), zap.Error(err))
+		}
 	}
 }
 
