@@ -73,10 +73,12 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
   have hR := hs.2.1
   have hcnt := hs.2.2.2.2.2.2.2.2.2.1
   have hb'0 := hb'
+  have hver := bgOk_ver hb'
   obtain ⟨hb1, hb2, hb3, -⟩ := hb'0
   have hwv : (w : Int) ≤ uint.Z st.R.ver := by
     have := hb'.2.2.2.2.2.2.2.2.2.1; rw [hR] at this; exact this
   rw [hcnt, hR] at hb1
+  rw [hR] at hver
   rw [hcnt] at hb3
   unfold payIn payOut
   simp only [Bool.false_eq_true, ↓reduceIte]
@@ -103,10 +105,14 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       ihave #Hbrc := bufRc_commitSt st' C' tx' ⟨st.cnt.k + 1, st.cnt.c + 1, 0, 0, false⟩ $$ Hbr
       iframe Hbrc
       ipureintro
-      have hb4 : uint.Z st.R.ver + ((n - 1 : Nat) : Int) + ((st.cnt.k + 1 : Nat) : Int) < 2 ^ 62 := by
-        omega
+      have hsl := verSlk_paid st.cnt.c w u0
+      have hb4 : ((w : Nat) : Int) + ((n - 1 : Nat) : Int) + ((st.cnt.k + 1 : Nat) : Int) < 2 ^ 62 ∧
+          uint.Z st.R.ver + 1 + 3 * ((n - 1 : Nat) : Int) + (verSlk (st.cnt.c + 1) w u0 : Int) ≤
+            3 * 2 ^ 62 := by
+        obtain ⟨hb1a, hb1b⟩ := hb1
+        constructor <;> omega
       refine (commit_bgOk (k' := st.cnt.k + 1) hW hp0 hs hst hb' (n - 1) w u0
-        hb4 hb2 ?_ hwv (hT _))
+        hb4 hver hb2 ?_ hwv (hT _))
       split at hb3 <;> split <;> omega
     · itrivial
   by_cases hm1 : m = 1
@@ -134,8 +140,9 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       ihave #Hbrc := bufRc_commitSt st' C' tx' ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩ $$ Hbr
       iframe Hbrc
       ipureintro
+      have hsl := verSlk_run st.cnt.c w u0 (by omega)
       refine (commit_bgOk (k' := st.cnt.k) hW hp0 hs hst hb' n w w
-        hb1 (Nat.le_refl _) ?_ hwv (hT _))
+        (by obtain ⟨hb1a, hb1b⟩ := hb1; constructor <;> omega) hver (Nat.le_refl _) ?_ hwv (hT _))
       have : u0 ≠ w := by omega
       simp only [this, ↓reduceIte] at hb3
       simp only [↓reduceIte]
@@ -143,7 +150,8 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
     · iexists w
       iexact Hru
   · rw [if_neg hm0, if_neg hm1, if_neg (fun h : True ∧ m = 1 => hm1 h.2)]
-    icases Hpay with ⟨%Hc0, -⟩
+    icases Hpay with ⟨%Hc0, #Hlb⟩
+    ihave %Hlw := monoNatLbOwn_valid γ.wbc 1 w 1 $$ Hm Hlb
     imodintro
     iexists ⟨st.cnt.k, st.cnt.c + 1, 0, 0, false⟩
     isplitr
@@ -163,7 +171,11 @@ theorem commit_ghost (γ : BNames) (P : BParams) (st st' : BSess) (C' : Data) (t
       iframe Hbrc
       ipureintro
       refine (commit_bgOk (k' := st.cnt.k) hW hp0 hs hst hb' n w u0
-        hb1 hb2 ?_ hwv (hT _))
+        ?_ hver hb2 ?_ hwv (hT _))
+      · have hsl := verSlk_unlock w u0 (by omega)
+        rw [Hc0] at hb1 ⊢
+        obtain ⟨hb1a, hb1b⟩ := hb1
+        constructor <;> omega
       rw [Hc0]
       split <;> omega
     · itrivial

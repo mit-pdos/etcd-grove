@@ -312,14 +312,34 @@ theorem commit_final {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {cnt
   simp only [commitSt]
   exact this
 
+/-- (etcd-io/etcd#22900) A paid commit leaves no more unpaid commits than before. -/
+theorem verSlk_paid (c w u : Nat) : verSlk (c + 1) w u ≤ verSlk c w u := by
+  unfold verSlk
+  rw [if_neg (by omega : ¬(c + 1 = 0 ∧ 1 ≤ w))]
+  split <;> omega
+
+/-- (etcd-io/etcd#22900) The `run` goroutine's unpaid commit (`u < w`) uses up one. -/
+theorem verSlk_run (c w u : Nat) (h : u < w) : verSlk (c + 1) w w + 1 ≤ verSlk c w u := by
+  unfold verSlk
+  rw [if_neg (by omega : ¬(c + 1 = 0 ∧ 1 ≤ w)), if_neg (Nat.lt_irrefl w), if_pos h]
+  split <;> omega
+
+/-- (etcd-io/etcd#22900) `Unlock`'s unpaid commit (`c = 0`, a write-back so far) uses up one. -/
+theorem verSlk_unlock (w u : Nat) (h : 1 ≤ w) : verSlk (0 + 1) w u + 1 ≤ verSlk 0 w u := by
+  unfold verSlk
+  rw [if_neg (by omega : ¬(0 + 1 = 0 ∧ 1 ≤ w)), if_pos (⟨rfl, h⟩ : 0 = 0 ∧ 1 ≤ w)]
+  omega
+
 /-- The bounds after a commit from `st` (the hook ran into `st'`; every put written back before
 the hook: `p0 = pend`), with the new counters `k'` paid commits and `c + 1` commits, given the
-budget. -/
+budget (etcd-io/etcd#22900: the commit's increment of the read buffer's version in it). -/
 theorem commit_bgOk {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {n w u k' : Nat}
     (hW : ∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = [])
     (hp0 : st.cnt.p0 = sint.nat st.pend) (hs : hookStep P st st') (hst : sessWf P st)
     (hb' : bgOk P st' false n w u) (n' w' u' : Nat)
-    (hbud : uint.Z st.R.ver + n' + k' < 2 ^ 62) (huw : u' ≤ w')
+    (hbud : (w' : Int) + n' + k' < 2 ^ 62 ∧
+      uint.Z st.R.ver + 1 + 3 * (n' : Int) + (verSlk (st.cnt.c + 1) w' u' : Int) ≤ 3 * 2 ^ 62)
+    (hver : uint.Z st.R.ver + 1 < 2 ^ 64) (huw : u' ≤ w')
     (hc : st.cnt.c + 1 ≤ k' + 1 + (if u' = w' then 1 else 0)) (hwv : (w' : Int) ≤ uint.Z st.R.ver)
     (ht : trkOk P (commitSt st' C' tx' ⟨k', st.cnt.c + 1, 0, 0, false⟩) tkIdle) :
     bgOk P (commitSt st' C' tx' ⟨k', st.cnt.c + 1, 0, 0, false⟩) true n' w' u' := by
@@ -328,8 +348,11 @@ theorem commit_bgOk {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {n w 
   have hp := hst.2.2.2.2.1
   refine ⟨?_, huw, hc, by simp [commitSt],
     ⟨Or.inl rfl, Or.inr (fun i => bkOf_bksResetC _ i)⟩, Nat.zero_le _, ?_, ?_, ?_, ?_⟩
-  · show uint.Z (bksReset st'.R.bks, st'.R.ver).2 + n' + k' < 2 ^ 62
-    rw [hsR]; exact hbud
+  · show (w' : Int) + n' + k' < 2 ^ 62 ∧
+      uint.Z (st'.R.ver + W64 1) + 3 * (n' : Int) + (verSlk (st.cnt.c + 1) w' u' : Int) ≤ 3 * 2 ^ 62
+    rw [hsR]
+    have : uint.Z (st.R.ver + W64 1) = uint.Z st.R.ver + 1 := by word
+    rw [this]; exact hbud
   · intro i
     refine ⟨?_, by show (bkOf (bksReset st'.R.bks) i).length ≤ _; rw [bkOf_bksResetC]; simp⟩
     obtain ⟨a1, -⟩ := h7 i
@@ -348,8 +371,10 @@ theorem commit_bgOk {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {n w 
   · intro _
     exact ⟨rfl, fun h => absurd rfl h⟩
   · refine ⟨?_, ht, fun _ _ _ => rfl⟩
-    show (w' : Int) ≤ uint.Z (bksReset st'.R.bks, st'.R.ver).2
-    rw [hsR]; exact hwv
+    show (w' : Int) ≤ uint.Z (st'.R.ver + W64 1)
+    rw [hsR]
+    have : uint.Z (st.R.ver + W64 1) = uint.Z st.R.ver + 1 := by word
+    omega
 
 end backend
 end EtcdGrove

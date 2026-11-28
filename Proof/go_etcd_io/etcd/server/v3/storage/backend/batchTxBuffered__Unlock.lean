@@ -281,10 +281,7 @@ private theorem unlock_coreC
       ihave %hbb := bufRc_bufBound st $$ Hbr
       wp_apply (hWB (wbOf t) st.W (rbufOf (backend.baseOf rt)) st.R Hwf.1 Hwf.2.1 (fun i => hbb i)) $$ [$HW $HRB]
         as ⟨HW, HRB⟩
-      have hver : uint.Z st.R.ver + 1 < 2 ^ 64 := by
-        have := Hbg.1
-        have : 0 ≤ uint.Z st.R.ver := by word
-        omega
+      have hver : uint.Z st.R.ver + 1 < 2 ^ 64 := bgOk_ver Hbg
       have hbg' := bgOk_writeback Hbg Hle
       have hwf' := sessWf_writeback Hwf hp0
       have hsafe : safeRv P (st.C, writebackR st.W st.R) := hwf'.2.2.2.2.2.2.2.2.2.2.1.1
@@ -364,10 +361,7 @@ private theorem unlock_coreC
       ihave %hbb := bufRc_bufBound st $$ Hbr
       wp_apply (hWB (wbOf t) st.W (rbufOf (backend.baseOf rt)) st.R Hwf.1 Hwf.2.1 (fun i => hbb i)) $$ [$HW $HRB]
         as ⟨HW, HRB⟩
-      have hver : uint.Z st.R.ver + 1 < 2 ^ 64 := by
-        have := Hbg.1
-        have : 0 ≤ uint.Z st.R.ver := by word
-        omega
+      have hver : uint.Z st.R.ver + 1 < 2 ^ 64 := bgOk_ver Hbg
       have hbg' := bgOk_writeback Hbg Hle
       have hwf' := sessWf_writeback Hwf hp0
       have hsafe : safeRv P (st.C, writebackR st.W st.R) := hwf'.2.2.2.2.2.2.2.2.2.2.1.1

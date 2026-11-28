@@ -393,6 +393,10 @@ def trkOk (P : BParams) (st : BSess) (tk : TkMap) : Prop :=
   (st.pend = W64 0 → ∀ n, P.RB n = true → wEmpty P st.W n ∧ tk n = .idle) ∧
   (st.ndel = W64 0 → ∀ n, P.RB n = true → tk n = .idle ∨ tk n = .put)
 
+/-- The unpaid commits a state still allows (etcd-io/etcd#22900): `Unlock`'s right after a write-back
+(`c = 0`, a write-back so far) and the `run` goroutine's after its last one (`u < w`). -/
+def verSlk (c w u : Nat) : Nat := (if c = 0 ∧ 1 ≤ w then 1 else 0) + (if u < w then 1 else 0)
+
 /-- The buffers' sizes, bounded through the batch lock's ghost counters (`st.cnt`, and `n` the
 write-back tokens out, `w` the write-backs so far, `u` the write-back after which the `run`
 goroutine's last unpaid commit came: at most one unpaid commit after each write-back; after a
@@ -402,9 +406,15 @@ does not write the write buffer back: the hook's puts stay in it (at most `hookM
 (`pend - p0`). `free`: the lock is free (every session's puts written back: `p0 = pend`; a
 pending operation means a write-back since `run`'s last unpaid commit). (D22 receiver epochs,
 S8a, 2026-10-24) The write-backs are at most the read buffer's version (each increments both), so
-a write-back since the backend was made means a write-back token spent (`hook_fresh_false`). -/
+a write-back since the backend was made means a write-back token spent (`hook_fresh_false`).
+(etcd-io/etcd#22900, 2026-11-28) A commit increments the read buffer's version too (`RBuf.reset`), so
+its budget is three units a token (`ver + 3 n + verSlk c w u ≤ 3 · 2^62`): a write-back token pays its
+write-back and the two unpaid commits it allows (the `run` goroutine's, while `u < w`; `Unlock`'s, while
+`c = 0` after a write-back), a paid commit's token its commit; the tokens spent and left are below
+`2 ^ 62` (`w + n + k`). -/
 def bgOk (P : BParams) (st : BSess) (free : Bool) (n w u : Nat) : Prop :=
-  uint.Z st.R.ver + n + st.cnt.k < 2 ^ 62 ∧ u ≤ w ∧
+  ((w : Int) + n + st.cnt.k < 2 ^ 62 ∧
+    uint.Z st.R.ver + 3 * (n : Int) + (verSlk st.cnt.c w u : Int) ≤ 3 * 2 ^ 62) ∧ u ≤ w ∧
   st.cnt.c ≤ st.cnt.k + 1 + (if u = w then 1 else 0) ∧
   st.cnt.p0 ≤ sint.nat st.pend ∧
   ((st.cnt.e = 0 ∨ st.cnt.c = 0) ∧ (st.cnt.c = 0 ∨ ∀ i, bkOf st.R.bks i = [])) ∧
@@ -418,6 +428,16 @@ def bgOk (P : BParams) (st : BSess) (free : Bool) (n w u : Nat) : Prop :=
   -- (A1 of `auth-schema-srv`, 2026-11-17) the tracked buckets' agreement with the readers, every
   -- tracked bucket untouched when the lock is free
   trkOk P st st.tk ∧ (free = true → ∀ n, P.RB n = true → st.tk n = .idle)
+
+/-- The read buffer's version has room for one more increment (a write-back's or a commit's). -/
+theorem bgOk_ver {P : BParams} {st : BSess} {free : Bool} {n w u : Nat}
+    (h : bgOk P st free n w u) : uint.Z st.R.ver + 1 < 2 ^ 64 := by
+  have h1 := h.1.2
+  omega
+
+/-- The write-back tokens left are below `2 ^ 62`. -/
+theorem bgOk_n {P : BParams} {st : BSess} {free : Bool} {n w u : Nat}
+    (h : bgOk P st free n w u) : (w : Int) + n + st.cnt.k < 2 ^ 62 := h.1.1
 
 end backend
 end EtcdGrove

@@ -77,7 +77,10 @@ theorem st0_trkOk (P : BParams) (D : Data) (tx : Loc) : trkOk P (st0 D tx) tkIdl
 theorem st0_bgOk (P : BParams) (D : Data) (tx : Loc) : bgOk P (st0 D tx) true wbInit 0 0 := by
   refine ⟨?_, Nat.le_refl 0, ?_, ?_, ⟨Or.inl rfl, Or.inl rfl⟩, ?_, ?_, ?_, ?_, ?_, st0_trkOk P D tx,
     fun _ _ _ => rfl⟩
-  · simp only [st0, rb0, wbInit]; word
+  · simp only [st0, rb0, wbInit, verSlk]
+    refine ⟨by word, ?_⟩
+    simp only [Nat.lt_irrefl, if_false, Nat.le_zero, Nat.one_ne_zero, and_false]
+    word
   · simp [st0]
   · simp [st0]
   · simp [st0]

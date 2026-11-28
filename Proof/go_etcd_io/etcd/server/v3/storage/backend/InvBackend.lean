@@ -21,7 +21,8 @@ bbolt as a key-value contract, the locks and the views".
   the hook then never changes);
   `γ.opn`: the backend open, half the clients' (`bOpen γ q`), half the `run` goroutine's;
   `γ.wb`: the write-back budget (`wbTok γ`: an `Unlock` may increment the read buffer's version,
-  a `uint64`, whose wrap-around would make a stale cache look current); `γ.rdt`: the readers'
+  a `uint64`, whose wrap-around would make a stale cache look current; since etcd-io/etcd#22900 a
+  commit increments it too, `bgOk`); `γ.rdt`: the readers'
   budget (`rdTok` holds one: `txWg`'s counter is an `int32`).
 
 **The locks.**

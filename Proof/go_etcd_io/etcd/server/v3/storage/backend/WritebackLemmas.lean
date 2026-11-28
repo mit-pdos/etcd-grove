@@ -157,14 +157,20 @@ theorem bgOk_writeback {P : BParams} {st : BSess} {n w u : Nat}
     (h : bgOk P st false n w u) (hn : 1 ≤ n) (b : Bool)
     (hb : b = true → ∀ m, P.RB m = true → tkWb st.tk m = .idle) :
     bgOk P (wbSt P st) b (n - 1) (w + 1) u := by
+  have hver := bgOk_ver h
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, -, h10, ht, -⟩ := h
   have hv : 0 ≤ uint.Z st.R.ver := by word
-  have hk : st.cnt.k < 2 ^ 62 := by omega
+  have hk : st.cnt.k < 2 ^ 62 := by have := h1.1; omega
   have hc : st.cnt.c ≤ st.cnt.k + 2 := by split at h3 <;> omega
+  have hsl : verSlk 0 (w + 1) u = 2 := by
+    unfold verSlk; rw [if_pos (⟨rfl, by omega⟩ : 0 = 0 ∧ 1 ≤ w + 1), if_pos (by omega : u < w + 1)]
   refine ⟨?_, by omega, by simp [wbSt], by simp [wbSt], ⟨Or.inr rfl, Or.inl rfl⟩, ?_, ?_, ?_, ?_, ?_⟩
-  · show uint.Z (st.R.ver + W64 1) + ((n - 1 : Nat) : Int) + ((0 : Nat) : Int) < 2 ^ 62
+  · show ((w + 1 : Nat) : Int) + ((n - 1 : Nat) : Int) + ((0 : Nat) : Int) < 2 ^ 62 ∧
+      uint.Z (st.R.ver + W64 1) + 3 * ((n - 1 : Nat) : Int) + (verSlk 0 (w + 1) u : Int) ≤ 3 * 2 ^ 62
     have : uint.Z (st.R.ver + W64 1) = uint.Z st.R.ver + 1 := by word
-    omega
+    rw [hsl]
+    have := h1.1; have := h1.2
+    constructor <;> omega
   · show st.cnt.e + P.hookMax * st.cnt.c ≤ P.hookMax * (2 ^ 62 + 2)
     rcases h5.1 with he | hc0
     · rw [he, Nat.zero_add]

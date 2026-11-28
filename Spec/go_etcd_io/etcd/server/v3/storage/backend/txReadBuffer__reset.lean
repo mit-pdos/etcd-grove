@@ -1,5 +1,6 @@
 /-
-`txReadBuffer.reset` (`tx_buffer.go`). `txr.reset()` (`txBuffer.reset`, promoted): the buckets reset, the version unchanged.
+`txReadBuffer.reset` (`tx_buffer.go`). `txr.reset()`: the buckets reset (`txBuffer.reset`), the version
+incremented (etcd-io/etcd#22900; until then `txBuffer.reset`, promoted, with the version unchanged).
 Lean-first (no Rocq counterpart); see `InvBuffer.lean`.
 -/
 module
@@ -22,7 +23,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-/-- `txr.reset()` (`txBuffer.reset`, promoted): the buckets reset, the version unchanged. -/
+/-- `txr.reset()`: the buckets reset, the version incremented (`RBuf.reset`). -/
 abbrev backend.txReadBuffer.reset.spec : Prop :=
   ∀ (txr : Loc) (R : RBuf),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ ownRB txr R }}
