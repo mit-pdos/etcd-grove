@@ -1,0 +1,33 @@
+{
+ "pr": 22884,
+ "outcome": "proved",
+ "branch": "pr-nocrash/etcd-22884",
+ "fork_branch": "pr-22884-nocrash-goose-lean",
+ "start_utc": "2026-11-28T01:28:34Z",
+ "end_utc": "2026-11-28T02:12:08Z",
+ "vm_builds": 4,
+ "vm_build_seconds": 2011,
+ "lean_files_changed": 12,
+ "lean_lines_added": 116,
+ "lean_lines_removed": 75,
+ "go_conflicts": 0,
+ "new_axioms": [],
+ "axioms_rereviewed": [
+  "storage.OpenBackend.wp_proof: still true (post is backend.New's proved post; New re-proved, spec unchanged; newBackend does not call reset)",
+  "schema.* and storage.NewBackendQuota.wp_proof: still true (no commit/reset in their code; specs over batchLocked/isBackend unchanged in text)"
+ ],
+ "functions_reproved": [
+  "backend.txReadBuffer.reset (new body: version incremented)",
+  "backend.batchTxBuffered.unsafeCommit (passes the version bound to rtRes_cm_close)",
+  "backend.batchTxBuffered.Unlock (version bound from the new bgOk)",
+  "lemmas: rtRes_cm_close, commit_ghost, commit_bgOk, bgOk_writeback, st0_bgOk, hook_fresh_false"
+ ],
+ "spec_changes": [
+  "RBuf.reset (model of txReadBuffer.reset): version incremented; txReadBuffer.reset.spec text unchanged",
+  "bgOk (backend batch-lock invariant): version budget ver+3n+k+wbSlack <= 3(2^62-1) and n+k<2^62 (was ver+n+k<2^62), since every commit now increments the version",
+  "rtRes_cm_close: commit records history state (ver+1,0) instead of (ver,i+1), new hypothesis hver",
+  "commit_bgOk: budget hypothesis restated"
+ ],
+ "theorem_axioms_unchanged": true,
+ "summary": "etcd#22884 adds txReadBuffer.reset (shadowing the promoted txBuffer.reset) that also increments bufVersion. Applied cleanly to the fork (0 conflicts), retranslated (only Code/.../storage/backend.lean changed). The model RBuf.reset now increments the version; the commit's read-side history state moves to (ver+1,0) like a write-back (simplifying cacheValid); the backend's version budget bgOk is re-weighted because every commit (paid or not, at most two unpaid per write-back) now bumps the version. All changes inside storage/backend (12 Lean files, +116/-75); no client-visible spec, no new axiom. Full lake build green, etcd-dist TCB check passes, statement and TopLevelDefs unchanged."
+}
