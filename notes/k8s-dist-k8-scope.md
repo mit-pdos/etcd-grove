@@ -2284,3 +2284,42 @@ passes. No axiom, top-level statement, trusted text or Go changed (rule #8).
   `dial_rdl_au`), then drop the hypothesis.
 - **Vocab diff: empty.** `etc/theorem-tcb.py` of `k8s_robust_single_process` and `k8s_authz_robust` at `b736110e62`
   (`/shared/tmp/k8-48/tcb-after/`, 220 files) against `/shared/tmp/k8-27/tcb-after/`: `diff -r` empty.
+
+## K8 complete (K8-49, 2026-11-28; partial: premise table from the handoffs, not re-derived)
+
+- **Proved and linked**: `RunStore.wp_proof` (no `sorry`, K8-48) and `wp_RunStore` in `k8s/dist/RunStoreLinked.lean`
+  over every callee's linked proof, now with **no hypothesis**: `AwaitAccept.wp_proof`
+  (`Proof/.../etcd/dist/client/AwaitAccept.lean`, K8-49) linked there as `wp_AwaitAccept` over `net.DialTimeout`,
+  `net.Conn.Close`, `time.Sleep`. `wp_RunStore` now takes the instance `etcd.dist.client.Assumptions` (the proof
+  unfolds `AwaitAccept`; the spec mentions no instance). Build of record `3156b7ae15` (fk-lean1, exit 0).
+- **Premise table** (`RunStore.spec`'s premises; discharger):
+  | premise | discharger |
+  |---|---|
+  | store revision bound | **K10** (the store servers' deployment) |
+  | `OutRevsBelow` (incl. decoded items and the error message) | **K10** |
+  | watch ≤ 200 events, via `Serve`/`consume` | **K10** |
+  | `addrProto` of the API server addresses (`AwaitAccept`'s and `RunStore`'s premise) | **K10** (`svcAddr S a = addrProto a (reqP S a) (repP S)`) |
+  | seed revision bound | **K10** |
+  | `WellFormed` ops `< 2^48` | **K12** (the workload generator / top-level statement) |
+  | `kvGetFuture.law` (`rangeErrSound`) | open: lean's `etcdRangeSpecV` future arm (GAP-1, `ed57edc694`), not yet checked (merge not done) |
+- **Statement packet change lines**: `WellFormed` gains the bound ops `< 2^48`; the 200-event watch cap is the
+  test's own (the driver's), not etcd's.
+
+## Handoff K8-49 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28` @ this handoff; build of record `3156b7ae15` (fk-lean1, targets
+`k8s.all.TopLevelRobustness`, `k8s.dist.RunStoreLinked`, `k8s.etcd3.Results`, `k8s.etcd3.SeedSharedLinked`: exit 0).
+`etc/tier-check.py --check`: ok. No axiom, top-level statement, trusted text or Go changed (rule #8).
+
+- **Coordinator decision (etcd-grove-03), recorded**: K8-48's `realCheck.spec`/`Seeded.RealCheck.spec` change
+  (the history slice at any fraction, binder `dq`) is **accepted**: a weaker pre on an internal spec (ledger entry
+  "`k8s_etcd3.realCheck.spec`, `Seeded.RealCheck.spec`: the history slice at any fraction").
+- **Done**: task 1, `AwaitAccept` proved and linked, `wp_RunStore`'s hypothesis dropped (`3156b7ae15`).
+  Note: an incremental `lean-check` reported a spurious kernel error (`_proof_1_15` type mismatch); a fresh check
+  (`--stop`, then `-a`) and the build were clean.
+- **Not done (stopped at the context limit)**: task 2, the merge of `lean` (`ed57edc694`): a trial merge was clean
+  (auto-merged `k8s/all/PkgTable.lean`, `notes/STATUS.md`, the ledger, `status-history.md`) but aborted unbuilt;
+  next session: merge, build the four targets, `etc/tier-check.py --check`, vocab diff of
+  `k8s_robust_single_process` and `k8s_authz_robust` against `/shared/tmp/k8-27/tcb-after/` (name lean-only diffs as
+  base), then whether `kvGetFuture.law` follows from `etcdRangeSpecV`'s future arm. Task 3's "K8 complete" section
+  above is partial: re-derive the premise table from `RunStore.spec`.

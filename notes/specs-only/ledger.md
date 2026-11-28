@@ -9902,3 +9902,5 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** A new binder `(dq : DFrac)` after `dur`, pre `sl ↦*{dq} lops`; `realCheck.wp_proof`'s loop invariant
   keeps `sl ↦*{dq} lops`; `Check` passes `DFrac.own 1`. A weaker premise only: no caller loses anything.
 - **Decision.** Made in K8-48 (an internal spec's read-only premise; routine).
+
+**Decision (2026-11-28, coordinator etcd-grove-03)**: accepted: a weaker pre on an internal spec (recorded by K8-49).
