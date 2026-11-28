@@ -40,7 +40,7 @@ theorem awaitConf.wp_proof (wp_listen : listen.spec (GF := GF))
     (wp_Close : net.Conn.Close.spec (GF := GF) (hG := hG))
     (wp_Read : net.Conn.Read.spec (GF := GF) (hG := hG)) :
     awaitConf.spec (GF := GF) := by
-  intro γc γf ch addr
+  intro γc γf ch addr ns hns
   wp_start as ⟨#Hpr, #Hfut, Hful⟩
   ihave ⟨%eof, %ueof, %ed, %Hev, #Heof, #Hue, #Hed⟩ := errs_init $$ Hpkg
   ihave #Hio : (isPkgInit (PROP := IProp GF) pkg_id.io) $$ []
@@ -57,7 +57,7 @@ theorem awaitConf.wp_proof (wp_listen : listen.spec (GF := GF))
   icases Hl with ⟨%t, %x, %Ht, #Hlt⟩
   subst Ht
   ihave HI : (∃ (fst : Bool), "first" ∷ first_ptr ↦ fst ∗
-      "Hful" ∷ (if fst then Fulfill γf (confOk (G := hG.goose_globalGS) γc) else True) : IProp GF)
+      "Hful" ∷ (if fst then Fulfill γf (confOk (G := hG.goose_globalGS) γc ns) else True) : IProp GF)
     $$ [first Hful]
   · iexists true; iframe first; simp only [↓reduceIte]; iexact Hful
   wp_for HI
@@ -65,12 +65,12 @@ theorem awaitConf.wp_proof (wp_listen : listen.spec (GF := GF))
   wp_apply (net.Listener.Accept.spec_addrOk wp_Accept) t l x addr
       (fun _ => netLis (extLocalGS netExt (L := hG.goose_localGS)) l addr true)
       (fun cn => iprop(netLis (extLocalGS netExt (L := hG.goose_localGS)) l addr true ∗
-        connEnd (Gg := hG.goose_globalGS) cn true ackProto (confProto γc) [] [] ∗
+        connEnd (Gg := hG.goose_globalGS) cn true ackProto (confProto γc ns) [] [] ∗
         connFresh (Gg := hG.goose_globalGS) cn true))
       $$ [Hlis]
     as %cv %err (⟨%Herr, %cn, #Hc, Hlis, Hend, -⟩ | ⟨%k, Hlis, #Herr⟩)
   · iframe Hlt Hla
-    iapply accept_au addr (confProto γc) ackProto _ l true $$ Hpr Hlis
+    iapply accept_au addr (confProto γc ns) ackProto _ l true $$ Hpr Hlis
   rotate_left
   · icases net.resErr_netErr _ _ _ _ _ _ _ $$ Herr with %Herr'
     obtain ⟨pe, rfl⟩ := Herr'.2 (by simp)
@@ -86,7 +86,7 @@ theorem awaitConf.wp_proof (wp_listen : listen.spec (GF := GF))
   icases Hend with ⟨Hs, Hrv⟩
   ihave #Hconn := sendTok_connIs cn true _ _ $$ Hs
   wp_auto
-  ihave #Hrd := net.conn_readerOk wp_Read tc cn true addr la ra eof ed (confProto γc) $$ [$Hio $Hca $Heof $Hed]
+  ihave #Hrd := net.conn_readerOk wp_Read tc cn true addr la ra eof ed (confProto γc ns) $$ [$Hio $Hca $Heof $Hed]
   iunfold net.connIface at Hrd
   ihave Hrv := recvTok_L $$ Hrv
   ihave Hb := slice_array b_ptr 1 _ (by decide) $$ b
@@ -94,7 +94,7 @@ theorem awaitConf.wp_proof (wp_listen : listen.spec (GF := GF))
     show (W64 1 - W64 0) = W64 1 from rfl,
     show (zero_val (GoArray w8 1)).arr = [W8 0] from rfl]
   wp_apply io.wp_ReadFull ⟨go.GoType.PointerType net.TCPConn.ty, #tc⟩ (fun _ m => 0 < m)
-      (recvTokL (Gg := hG.goose_globalGS) cn true (confProto γc)) (net.connReadE eof la ra ed) []
+      (recvTokL (Gg := hG.goose_globalGS) cn true (confProto γc ns)) (net.connReadE eof la ra ed) []
       (slice.mk b_ptr (W64 1) (W64 1)) [W8 0] eof ueof
       $$ [Hrv Hb] as %n2 %err2 ⟨%ys, %Hys, Hb, Hrv, #Hres⟩
   · iframe Hrd Heof Hue Hrv Hb; ipureintro; intro _ hl; simp only [List.length_cons, List.length_nil] at hl ⊢; omega
@@ -133,7 +133,7 @@ theorem awaitConf.wp_proof (wp_listen : listen.spec (GF := GF))
     imod (lc_fupd_elim_later (GF := GF) (E := ⊤)) $$ Hlc1 Hrv with Hrv
     imodintro
     ihave ⟨-, Hpp⟩ := recvTok_proto $$ Hrv
-    ihave #Hok := conf_learn γc cn x1 $$ Hpp
+    ihave #Hok := conf_learn γc ns hns cn x1 $$ Hpp
     wp_if_destruct
     · cases fst
       · wp_auto

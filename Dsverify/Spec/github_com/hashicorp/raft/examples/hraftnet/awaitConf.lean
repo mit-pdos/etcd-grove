@@ -23,16 +23,16 @@ variable [π : NetProtoGS]
 
 open github_com.hashicorp.raft.examples.hraftnet
 
-/-- `awaitConf(addr, ch)`: listens on `addr` (a failed `Listen` retried), accepts forever; a
-connection's byte (`io.ReadFull`) is a prefix of the drawn size's (`confProto`), so the size; the
-first is sent on `ch` (the future's `Fulfill`: `confOk γc`), each acknowledged, the connection
-closed. It never returns. -/
+/-- `awaitConf(addr, n, ch)`, for `n = ns` servers: listens on `addr` (a failed `Listen` retried),
+accepts forever; a connection's byte (`io.ReadFull`) is a prefix of the drawn size's (`confProto γc
+ns`), so the size; the first is sent on `ch` (the future's `Fulfill`: `confOk γc ns`), each
+acknowledged, the connection closed. It never returns. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.awaitConf.spec : Prop :=
-  ∀ (γc : GName) (γf : FutureNames) (ch : Loc) (addr : GoString),
+  ∀ (γc : GName) (γf : FutureNames) (ch : Loc) (addr : GoString) (ns : Nat), ns < 256 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
-        addrProto (Gg := hG.goose_globalGS) addr (confProto γc) ackProto ∗
-        isFuture w64 γf ch ∗ Fulfill γf (confOk (G := hG.goose_globalGS) γc) }}
-      (App (App (Val (@! awaitConf)) (Val #addr)) (Val #ch))
+        addrProto (Gg := hG.goose_globalGS) addr (confProto γc ns) ackProto ∗
+        isFuture w64 γf ch ∗ Fulfill γf (confOk (G := hG.goose_globalGS) γc ns) }}
+      (App (App (App (Val (@! awaitConf)) (Val #addr)) (Val #(W64 (ns : Int)))) (Val #ch))
     {{ RET #(); True }}
 
 end spec
