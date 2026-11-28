@@ -146,3 +146,97 @@ below the asked revision, `listCommitOk`). Nothing else reads the view's Range e
    what `Serve_dist` serves, and the view spec is the only Range spec a remote client holds.
 
 Recommended: the change of §2 (in place), with the compacted half if #24 wants one review for both.
+
+## 7. The compacted half (K8-5), and the Lean text (session GAP1b, 2026-11-28)
+
+coordinator-E's approval (#50, 18:39:19Z) covers the future half, conditional on the #24 `axiom` review; the
+compacted half rides in the same review with its own Go evidence (below). The Lean text is on this branch
+(`KVService.lean`, `etcdRangeSpecV`; §7.4 lists where it differs from §2, as asks).
+
+### 7.1 What k8s needs, and what the view says today
+
+- **Need** (`notes/k8s-dist-k8-scope.md` on `k8s-dist-k8/2026-11-28`, row K8-5): `IsResourceExpired e →` the
+  etcd range was at `withRev > 0`, so `compacted(raw) → PastRead ∨ PinnedRead`. Nothing in `lean`'s k8s cone
+  states it yet: `k8s.rangeErrSound` (`kubernetes/Defs.lean`) is the future half only (B4), and `kvGetFuture.law`
+  (`kubernetes/KvDefs.lean` on that branch @ `ec580c7cd3`) carries only `rangeErrSound`. K8-5's dist half was
+  already marked blocked on **D2** (`crev ≤ cur`).
+- **Today**: the view's error case is `□ ∀ d, Ψe d`: nothing about `compactedDesc`. In process,
+  `etcdRangeSpecEW`/`MW` give `rangeErrReply … (rangeCompactedAt o)`: a log `l` read after the read index
+  (linearizable), the update `□ Q (kvStateOf l lt)` fired there, `o.rev ≤ len l - 1` and
+  `rangeRev(len l - 1, o.rev) < crev` with `-1 ≤ crev` and `E.Cp crev`. **It does not give `crev ≤ len l - 1`**,
+  so not `0 < o.rev`: positivity needs D2 in process (§7.4).
+
+### 7.2 The Go (fork `upamanyus/etcd` @ `18ab647b0`)
+
+- **Only producer on `KV/Range`**: `rangeKeys` (`server/storage/mvcc/kvstore_txn.go:73-83`): future check first
+  (`ro.Rev > curRev`); then `rev <= 0 → rev = curRev`; then `rev < tr.s.compactMainRev → ErrCompacted`. So a
+  compacted answer has `ro.Rev ≤ curRev`, and, for `ro.Rev ≤ 0`, `curRev < compactMainRev`. `v3rpc/util.go:45`
+  maps it to `ErrGRPCCompacted` (`OutOfRange`, "etcdserver: mvcc: required revision has been compacted" =
+  `compactedDesc`, `cache/v3/Base.lean:99`); not retried (`retry.go:54-73`, only `Unavailable`). Other producers
+  are other methods (`HashKV` `kvstore.go:178`, `Compact` `kvstore.go:204`, `Txn`'s `checkRange`
+  `txn/range.go:181`, the corruption checker, the gRPC proxy's cache, watch cancel reasons).
+- **`compactMainRev ≤ curRev`, so never at revision 0** (D2 in Go): `store.Read` takes `s.mu.RLock` and holds it
+  until `End` (`kvstore_txn.go:47-63,161-164`); `Compact` takes `s.mu.Lock` around `updateCompactRev`
+  (`kvstore.go:272-281`), which refuses `rev > currentRev` (`:206`) before setting `compactMainRev`
+  (`:211`): so during a read `compactMainRev` is fixed and at most the `currentRev` it was set under, which is at
+  most the read's `curRev`. `restore` (`kvstore.go:367-385`, under `Restore`'s `s.mu.Lock`) raises
+  `currentRev` to `compactMainRev` and to the scheduled compaction. A snapshot install restores the same way.
+- **Linearizable vs serializable**: the read state's `curRev` is, for a linearizable read, the cluster's revision
+  at a point of the request's window (§3), so the arm `o.rev ≤ σ.rev` at a fired update holds; for a serializable
+  read `Q = True` (`rangeUpdKV`) and only the existence of some state at or above `o.rev` is claimed (true:
+  `curRev` is a revision the cluster has reached). Positivity holds for both (it is local to the member).
+- **A compaction racing the read**: excluded by `s.mu` (above); a compaction applied before the read is seen whole,
+  one after is not seen at all.
+
+### 7.3 The test (`examples/axiomcx/rangefuturerev/rangecompacted_test.go`, `TestCompactedStress`)
+
+3-member cluster at the pin, Go 1.27.3, run like `rangefuturerev_test.go` (both files copied). A writer; a
+compactor at the **latest committed revision** every 1-4 ms; readers on every member; a nemesis partitioning a
+follower and restarting members (the leader half the time; a restart restores `compactMainRev`). Run
+2026-11-28, `RFR_STRESS_SECONDS=90`, **PASS**: final revision 7522, 2091 compactions (834 refused as already
+compacted), 37 partitions, 39 restarts.
+
+| Reads | ok | future | compacted | other |
+|---|---|---|---|---|
+| k8s `Get`/`List` at revision 0 (linearizable) | 366550 | 0 | **0** | 15 |
+| serializable `Get` at revision 0 | 183647 | 0 | **0** | 7 |
+| k8s `Get` 1-3 above the committed revision (racing) | 12916 | 171329 | 10 (all with the cluster at or above the revision after the error: **0 refuted**) | 7 |
+| positive control: k8s `Get` at a committed revision | 125857 | 0 | 57886 | 9 |
+
+### 7.4 The Lean text, and its asks to coordinator-E
+
+On this branch, `etcdRangeSpecV` (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`, docstring with the Go
+citations):
+
+```lean
+    iprop((⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, Ψe d) ∗
+      (□ ∀ d, ⌜d ≠ futureRevDesc ∧ d ≠ compactedDesc⌝ → Ψe d) ∗
+      ∃ Q : KVState → IProp GF, rangeUpdKV γk o Q ∗
+        (((∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝) -∗ Ψe futureRevDesc) ∧
+          ((∃ σ : KVState, □ Q σ ∗ ⌜sint.Z o.base.rev ≤ (σ.rev : Int)⌝) -∗ Ψe compactedDesc)) ∗
+        ∀ m : RangeRespM, rangeStOkV o Q m -∗ Φ m)
+```
+
+In process: `rangeErrReply_futureV`/`rangeErrReply_compactedV` (`KVService.lean`, beside `rangeErrReply`, taking
+`Q = True ∨ linearizable`), used by `etcdRangeSpecV_E` and `etcdRangeSpecV_M` (`KVServiceV.lean`);
+`kubernetes.rangeErrReply_future` is now their linearizable case (same statement). `Serve_dist`'s docstring
+gains a paragraph on the Range arms.
+
+**Ask A1 (compacted arm without positivity).** The arm is `o.rev ≤ σ.rev`, not `0 < o.rev ∧ o.rev ≤ σ.rev`:
+positivity (K8-5's actual need) is D2, which the in-process facts do not give (`rangeErrReply` has
+`-1 ≤ crev`, not `crev ≤ len l - 1`), so `etcdRangeSpecV_E`/`_M` could not be re-proved with it. Getting it means
+threading `crev ≤ rev` from mvcc's read (`store.Read`'s docstring says `crev` is "a revision of `log` (or -1)";
+`MvccReachable`'s `compact` step keeps `crev ≤ rev`) through `EtcdServer__Range`'s `hlL`, `rangeErrAt`
+(`ReadOn.lean`) and `rangeErrReply`: a server-read change, not this session's. Proposed: the review covers both
+forms (the Go evidence of §7.2-7.3 is for positivity too), this branch lands the weak form, and positivity follows
+as a theorem-side change plus adding `0 < sint.Z o.base.rev ∧` to the arm under the same review verdict. The weak
+arm alone does not unblock K8-5.
+
+**Ask A2 (`∧`, not `∗`, between the error arms).** §2 put the future arm in `∗` with the success arm; with two
+error arms they are `∧` (as `etcdRangeSpecEW`/`MW`): the caller gives one resource for whichever error comes. The
+server's claim is only that it answers one error at most once, which `Serve_dist` already relies on for success
+vs error.
+
+**K8-24 (`kvGetFuture.law`, owned `Kvs`)**: no conflict. The law's owned reply is the success arm's
+(`rangeRespMsgO`, from `kv.Do.spec`); the change touches only the error arms, and the law's error arm (under
+`rangeCheck = none ∧ linearizable`) is what the future arm gives.
