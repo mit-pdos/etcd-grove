@@ -592,7 +592,7 @@ theorem rangeErrReply_futureV (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F
     ipureintro
     rw [kvStateOf_rev]
     omega
-  · have hQ : Q = fun _ => iprop(True) := hq.resolve_right (by simp)
+  · have hQ : Q = fun _ => iprop(True) := hq.resolve_right (by simp [hs])
     subst hQ
     iexists kvStateOf l []
     isplitr
