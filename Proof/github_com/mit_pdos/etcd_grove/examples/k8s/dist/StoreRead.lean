@@ -81,6 +81,79 @@ theorem kvPfxP_readAuHG (γk : KVNames) (p : GoString) (γ' : GName) (okp : mvcc
     kvReadAu γk Q :=
   etcd_dist.kvPfxP_readAuH γk p γ' okp γh σ₀ s hs W l0 Q
 
+/-! ### Firings at `rwMask` (K8-19)
+
+The store fires a `Delete`'s or `GuaranteedUpdate`'s update inside its own invariant (`rwInv`, at `k8sN`), so
+the dist update families of those writes (`k8sAuRWD`) are atomic updates at `rwMask`, the client's mask
+without `k8sN`; their steps run at `kvPfxCbRW`. -/
+
+/-- **The callback mask of a firing at `rwMask`.** -/
+abbrev kvPfxCbRW : CoPset := rwMask \ ↑client.kvClientN
+
+theorem rwMask_client : (↑client.kvClientN : CoPset) ⊆ rwMask := by
+  intro p hp
+  have h := client.kvClientN_mask p hp
+  simp only [rwMask, Std.LawfulSet.mem_diff] at h ⊢
+  exact ⟨h, fun hk => ndot_ne_disjoint nroot (by decide) p ⟨hp, hk⟩⟩
+
+theorem drvED_cbRW : ⊤ \ drvED ⊆ kvPfxCbRW := by
+  intro p hp
+  have h := drvED_cb p hp
+  simp only [drvED, drvE, Std.LawfulSet.mem_diff, Std.LawfulSet.mem_union] at hp
+  simp only [etcd_dist.kvPfxCbE, kvPfxCbRW, rwMask, Std.LawfulSet.mem_diff] at h ⊢
+  exact ⟨⟨h.1, fun hk => hp.2 (Or.inl (Or.inl (Or.inr hk)))⟩, h.2⟩
+
+theorem callN_cbRW : (↑callN : CoPset) ⊆ kvPfxCbRW := by
+  intro p hp
+  have h := callN_cb p hp
+  have hd : p ∈ (↑drvN : CoPset) := nclose_subseteq drvN "call" p hp
+  obtain ⟨-, -, h3⟩ := drvN_out p hd
+  simp only [etcd_dist.kvPfxCbE, kvPfxCbRW, rwMask, Std.LawfulSet.mem_diff] at h ⊢
+  exact ⟨⟨h.1, h3⟩, h.2⟩
+
+theorem drvED_cb_callRW : ⊤ \ drvED ⊆ kvPfxCbRW \ ↑callN := by
+  intro p hp
+  have h := drvED_cbRW p hp
+  simp only [drvED, drvE, Std.LawfulSet.mem_diff, Std.LawfulSet.mem_union] at hp
+  refine Std.LawfulSet.mem_diff.2 ⟨h, fun hc => hp.2 (Or.inl (Or.inr (nclose_subseteq drvN "call" p hc)))⟩
+
+/-- **A client's one-shot update of etcd at `op`, at `rwMask`** (`kvOpAu1` without `k8sN`). -/
+def kvOpAu1RW (γk : KVNames) (op : KVOp) (Q : KVState → IProp GF) : IProp GF :=
+  iprop(AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ rwMask, ∅
+    <{ etcdKV γk (kvOpStep op σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)
+
+/-- **`kvPfxP_au1HG` at `rwMask`** (`etcd_dist.kvPfxP_au1HE`). -/
+theorem kvPfxP_au1HRW (γk : KVNames) (p : GoString) (γ' : GName) (okp : mvcc.Change → Prop) (γh : GName)
+    (σ₀ : KVState) (s : String) (hs : s ≠ "share")
+    (W : etcd_dist.PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
+    (f : KVState → KVState) (hf : etcd_dist.PfxLocal p f)
+    (hok : ∀ σ new, (f σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ c ∈ cs, okp c)
+    (Q : KVState → IProp GF) :
+    etcd_dist.kvPfxHP γk p γ' okp γh σ₀ ∗
+      inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ' (1 : Qp).half v ∗ W v) ∗
+      monoListLbOwn γh l0 ∗
+      (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+        monoListAuthOwn γh 1 σ.changes -∗ W (etcd_dist.pfxVH p σ) -∗ |={kvPfxCbRW}=>
+          (monoListAuthOwn γh 1 (f σ).changes ∗ W (etcd_dist.pfxVH p (f σ)) ∗ Q σ)) ⊢
+    AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ rwMask, ∅
+      <{ etcdKV γk (f σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> :=
+  etcd_dist.kvPfxP_au1HE rwMask rwMask_client γk p γ' okp γh σ₀ s hs W l0 f hf hok Q
+
+/-- **`kvPfxP_readAuHG` at `rwMask`** (`etcd_dist.kvPfxP_readAuHE`). -/
+theorem kvPfxP_readAuHRW (γk : KVNames) (p : GoString) (γ' : GName) (okp : mvcc.Change → Prop) (γh : GName)
+    (σ₀ : KVState) (s : String) (hs : s ≠ "share")
+    (W : etcd_dist.PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
+    (Q : KVState → IProp GF) :
+    etcd_dist.kvPfxHP γk p γ' okp γh σ₀ ∗
+      inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ' (1 : Qp).half v ∗ W v) ∗
+      monoListLbOwn γh l0 ∗
+      □ (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+        monoListAuthOwn γh 1 σ.changes -∗ W (etcd_dist.pfxVH p σ) -∗ |={kvPfxCbRW}=>
+          (monoListAuthOwn γh 1 σ.changes ∗ W (etcd_dist.pfxVH p σ) ∗ □ Q σ)) ⊢
+    □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ rwMask, ∅
+      <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }> :=
+  etcd_dist.kvPfxP_readAuHE rwMask rwMask_client γk p γ' okp γh σ₀ s hs W l0 Q
+
 /-- **A `Get`'s call invariant on the shared KV** (`getCall` over `linUD`): the commit bit `γc` records the
 store's caught-up state at the firing that committed. -/
 def getCallD (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (eD eU : GoInterface)

@@ -80,16 +80,16 @@ theorem rwD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γ
     etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
       rwCallD γ g0 γt x Φ ∗ □ (∀ σ, kvSeen c.γh σ -∗ ⌜A σ⌝) ⊢
     □ (dghostVar γt (DFrac.own 1) () -∗
-      kvOpAu1 γk op (fun σ => iprop(
+      kvOpAu1RW γk op (fun σ => iprop(
         (if ok σ || hand σ then
           contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2
         else dghostVar γt (DFrac.own 1) ()) ∗ rdFacts c σ ∗ ⌜A σ⌝))) := by
-  have Hcm := callN_cb
-  have HE := drvED_cb_call
-  unfold kInvD drvDInvN kInvDBody kvOpAu1 kvAu1
+  have Hcm := callN_cbRW
+  have HE := drvED_cb_callRW
+  unfold kInvD drvDInvN kInvDBody kvOpAu1RW
   iintro ⟨#Hpfx, #Hinv, #Hl0, #Hc, #HA⟩
   iintro !> Htok
-  iapply (kvPfxP_au1HG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
+  iapply (kvPfxP_au1HRW γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
     (kvOpStep op) hloc hokS)
   isplitl []
   · iexact Hpfx
@@ -223,12 +223,12 @@ theorem pendD_rw (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (
     etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
       □ (∀ σ, kvSeen c.γh σ -∗ ⌜A σ⌝) ⊢
     □ (pendTok γ n x -∗
-      kvOpAu1 γk op (fun σ => iprop(
+      kvOpAu1RW γk op (fun σ => iprop(
         (if ok σ || hand σ then iprop(True) else pendTok γ n x) ∗ rdFacts c σ ∗ ⌜A σ⌝))) := by
-  unfold kInvD drvDInvN kInvDBody kvOpAu1 kvAu1
+  unfold kInvD drvDInvN kInvDBody kvOpAu1RW
   iintro ⟨#Hpfx, #Hinv, #Hl0, #HA⟩
   iintro !> Htok
-  iapply (kvPfxP_au1HG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
+  iapply (kvPfxP_au1HRW γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
     (kvOpStep op) hloc hokS)
   isplitl []
   · iexact Hpfx

@@ -324,6 +324,22 @@ client's invariants (the owner's and the share's, open around the step), so the 
 invariants, e.g. a linearization ghost's. -/
 abbrev kvPfxCbE : CoPset := ((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑client.kvClientN
 
+/-- **`kvPfxCbE_sub` at a mask `E`** (K8-19: the client's update at a smaller mask, e.g. a store's own
+invariant open around the firing). -/
+theorem kvPfxCbE_subE (E : CoPset) (s : String) :
+    E \ ↑client.kvClientN ⊆ (E \ ↑(client.kvClientN .@ s)) \ ↑kvShareN := by
+  intro x hx
+  simp only [Std.LawfulSet.mem_diff] at hx ⊢
+  exact ⟨⟨hx.1, fun h => hx.2 (nclose_subseteq client.kvClientN s x h)⟩,
+    fun h => hx.2 (nclose_subseteq client.kvClientN "share" x h)⟩
+
+theorem kvShareN_maskE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E) (s : String) (hs : s ≠ "share") :
+    (↑kvShareN : CoPset) ⊆ E \ ↑(client.kvClientN .@ s) := by
+  intro p hp
+  rw [Std.LawfulSet.mem_diff]
+  exact ⟨hE p (nclose_subseteq client.kvClientN "share" p hp),
+    fun h => ndot_ne_disjoint client.kvClientN (Ne.symm hs) p ⟨hp, h⟩⟩
+
 theorem kvPfxCbE_sub (s : String) :
     kvPfxCbE ⊆ (((⊤ \ ↑srvRaftN) \ ↑kvN) \ ↑(client.kvClientN .@ s)) \ ↑kvShareN := by
   intro x hx
@@ -331,15 +347,9 @@ theorem kvPfxCbE_sub (s : String) :
   exact ⟨⟨hx.1, fun h => hx.2 (nclose_subseteq client.kvClientN s x h)⟩,
     fun h => hx.2 (nclose_subseteq client.kvClientN "share" x h)⟩
 
-/-- **An owner's update of the KV, fired at most once, reading the history** (`KVPfxDist.kvPfx_au1H`'s,
-at the ghost value `pfxVH`, and from a lower bound `l0` of the changes, e.g. the owner's last update's): the
-step learns that the changes extend `l0`; with its `W` recording `pfxVH p` at `l0`'s state, `pfxChs_same_ext`
-then says no change after `l0` is under `p`. The step holds the history's authority over the firing (at the
-state's changes, handed back at the update's: it takes the update's step itself, `monoListAuthOwn_update`),
-so a lower bound its `W` keeps (the owner's last state's changes, inside its invariant) is a prefix of the
-state's changes (K8-8, decision 1). The step also learns the room the server reports (`kvRoom σ`), and
-is a fancy update at `kvPfxCbE`, so it can commit another atomic update (a linearization ghost's; K8-9). -/
-theorem kvPfxP_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
+/-- **`kvPfxP_au1H` at a mask `E` holding the client's invariants** (K8-19), the step at `E \ kvClientN`. -/
+theorem kvPfxP_au1HE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
+    (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
     (σ₀ : KVState) (s : String) (hs : s ≠ "share")
     (W : PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
     (f : KVState → KVState) (hf : PfxLocal p f)
@@ -349,12 +359,12 @@ theorem kvPfxP_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Chan
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
       monoListLbOwn γh l0 ∗
       (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
-        monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={kvPfxCbE}=>
+        monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={E \ ↑client.kvClientN}=>
           (monoListAuthOwn γh 1 (f σ).changes ∗ W (pfxVH p (f σ)) ∗ Q σ)) ⊢
-    AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+    AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ E, ∅
       <{ etcdKV γk (f σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> := by
-  have Hm := client.kvClientN_mask
-  have Hm2 := kvShareN_mask s hs
+  have Hm := hE
+  have Hm2 := kvShareN_maskE E hE s hs
   iintro ⟨#Hpfx, #Hinv, #Hl0, Hstep⟩
   iunfold kvPfxHP at Hpfx
   icases Hpfx with ⟨%ps, %i, %ok, %Hps, #Hsh⟩
@@ -393,7 +403,7 @@ theorem kvPfxP_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Chan
     have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ :=
       ⟨Hp.2, Hσok.1, fun cs hcs c hc hpc =>
         (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc), Hroom⟩
-    imod (fupd_mask_subseteq (kvPfxCbE_sub s)) with Hclcb
+    imod (fupd_mask_subseteq (kvPfxCbE_subE E s)) with Hclcb
     imod Hstep $$ %σ %hpre' Hh HW with ⟨Hh, HW, HQ⟩
     imod Hclcb with -
     ihave Hrest := viewsP_frame ps i σ (f σ) (viewsP_local Hap Hi hf σ) $$ Hrest
@@ -413,6 +423,30 @@ theorem kvPfxP_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Chan
     · inext; iexists (pfxVH p (f σ)); iframe Hhalf HW
     imodintro
     iexact HQ
+
+/-- **An owner's update of the KV, fired at most once, reading the history** (`KVPfxDist.kvPfx_au1H`'s,
+at the ghost value `pfxVH`, and from a lower bound `l0` of the changes, e.g. the owner's last update's): the
+step learns that the changes extend `l0`; with its `W` recording `pfxVH p` at `l0`'s state, `pfxChs_same_ext`
+then says no change after `l0` is under `p`. The step holds the history's authority over the firing (at the
+state's changes, handed back at the update's: it takes the update's step itself, `monoListAuthOwn_update`),
+so a lower bound its `W` keeps (the owner's last state's changes, inside its invariant) is a prefix of the
+state's changes (K8-8, decision 1). The step also learns the room the server reports (`kvRoom σ`), and
+is a fancy update at `kvPfxCbE`, so it can commit another atomic update (a linearization ghost's; K8-9). -/
+theorem kvPfxP_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
+    (σ₀ : KVState) (s : String) (hs : s ≠ "share")
+    (W : PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
+    (f : KVState → KVState) (hf : PfxLocal p f)
+    (hok : ∀ σ new, (f σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ c ∈ cs, okp c)
+    (Q : KVState → IProp GF) :
+    kvPfxHP γk p γ okp γh σ₀ ∗
+      inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
+      monoListLbOwn γh l0 ∗
+      (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+        monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={kvPfxCbE}=>
+          (monoListAuthOwn γh 1 (f σ).changes ∗ W (pfxVH p (f σ)) ∗ Q σ)) ⊢
+    AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+      <{ etcdKV γk (f σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> :=
+  kvPfxP_au1HE (((⊤ \ ↑srvRaftN) \ ↑kvN)) client.kvClientN_mask γk p γ okp γh σ₀ s hs W l0 f hf hok Q
 
 /-- **An owner's persistent update of the KV that may decline, reading the history** (K8-10; `k8sAuRW`'s
 share law): `kvPfxP_au1H`'s step, persistent, at the update `F b` the caller's commit chooses (`b`; e.g. `F true`
@@ -495,13 +529,9 @@ theorem kvPfxP_auRWH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Cha
     imodintro
     iexact HQ
 
-/-- **An owner's persistent read update of the KV, reading the history** (F5): `kvPfx_readAu`'s, the step
-also learning that the state's changes extend `l0` (a lower bound the caller has), its compaction revision
-and base, that its changes keep the owner's discipline, and holding the history's authority over the
-firing, handed back unchanged (a lower bound its `W` keeps is a prefix of the state's changes). As
-`kvPfxP_au1H`'s (K8-10), the step learns the room the server reports (`kvRoom σ`) and is a fancy update at
-`kvPfxCbE`, so it can commit another atomic update (a linearization ghost's). -/
-theorem kvPfxP_readAuH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
+/-- **`kvPfxP_readAuH` at a mask `E` holding the client's invariants** (K8-19), the step at `E \ kvClientN`. -/
+theorem kvPfxP_readAuHE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
+    (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
     (σ₀ : KVState) (s : String) (hs : s ≠ "share")
     (W : PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
     (Q : KVState → IProp GF) :
@@ -509,18 +539,17 @@ theorem kvPfxP_readAuH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.C
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
       monoListLbOwn γh l0 ∗
       □ (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
-        monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={kvPfxCbE}=>
+        monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={E \ ↑client.kvClientN}=>
           (monoListAuthOwn γh 1 σ.changes ∗ W (pfxVH p σ) ∗ □ Q σ)) ⊢
-    kvReadAu γk Q := by
-  have Hm := client.kvClientN_mask
-  have Hm2 := kvShareN_mask s hs
+    □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ E, ∅
+      <{ etcdKV γk σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }> := by
+  have Hm := hE
+  have Hm2 := kvShareN_maskE E hE s hs
   iintro ⟨#Hpfx, #Hinv, #Hl0, #Hstep⟩
   iunfold kvPfxHP at Hpfx
   icases Hpfx with ⟨%ps, %i, %ok, %Hps, #Hsh⟩
   obtain ⟨Hap, Hi, Hok⟩ := Hps
   iunfold kvPfxInvP at Hsh
-  iunfold kvReadAu
-  iunfold kvAu
   iintro !>
   iauintro
   unfold atomic_acc
@@ -551,7 +580,7 @@ theorem kvPfxP_readAuH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.C
     have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ :=
       ⟨Hp.2, Hσok.1, fun cs hcs c hc hpc =>
         (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc), Hroom⟩
-    imod (fupd_mask_subseteq (kvPfxCbE_sub s)) with Hclcb
+    imod (fupd_mask_subseteq (kvPfxCbE_subE E s)) with Hclcb
     imod Hstep $$ %σ %hpre' Hh HW with ⟨Hh, HW, #HQ⟩
     imod Hclcb with -
     imod Hcloses $$ [Hσ Hown Hrest Hh] with -
@@ -565,6 +594,26 @@ theorem kvPfxP_readAuH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.C
     imodintro
     iintro !>
     iexact HQ
+
+/-- **An owner's persistent read update of the KV, reading the history** (F5): `kvPfx_readAu`'s, the step
+also learning that the state's changes extend `l0` (a lower bound the caller has), its compaction revision
+and base, that its changes keep the owner's discipline, and holding the history's authority over the
+firing, handed back unchanged (a lower bound its `W` keeps is a prefix of the state's changes). As
+`kvPfxP_au1H`'s (K8-10), the step learns the room the server reports (`kvRoom σ`) and is a fancy update at
+`kvPfxCbE`, so it can commit another atomic update (a linearization ghost's). -/
+theorem kvPfxP_readAuH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
+    (σ₀ : KVState) (s : String) (hs : s ≠ "share")
+    (W : PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
+    (Q : KVState → IProp GF) :
+    kvPfxHP γk p γ okp γh σ₀ ∗
+      inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
+      monoListLbOwn γh l0 ∗
+      □ (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+        monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={kvPfxCbE}=>
+          (monoListAuthOwn γh 1 σ.changes ∗ W (pfxVH p σ) ∗ □ Q σ)) ⊢
+    kvReadAu γk Q := by
+  unfold kvReadAu kvAu
+  exact kvPfxP_readAuHE (((⊤ \ ↑srvRaftN) \ ↑kvN)) client.kvClientN_mask γk p γ okp γh σ₀ s hs W l0 Q
 
 /-- `n` ghost variables at `[]`, each whole. -/
 theorem ghostVarsP_alloc (n : Nat) :
