@@ -191,6 +191,7 @@ theorem Cluster.handle.wp_proofB2
     obtain ⟨hk, hre⟩ := hk
     rw [hk]
     try wp_auto
+    ihave Hown := nodeOwnB2HD_own c γ j n v .idle false $$ Hown
     icases nodeOwnB2_killSet c γ j n v hre $$ Hown with ⟨%dead, %fuse, Hk, Hclose⟩
     iunfold killOwn at Hk
     icases Hk with ⟨Hdead, Hfuse⟩

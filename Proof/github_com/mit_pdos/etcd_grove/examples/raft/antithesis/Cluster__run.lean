@@ -279,7 +279,7 @@ theorem Cluster.run.wp_proofB2
     cleanup_bool_decide
     wp_auto_lc 1
     irename Hlc0 => Hlc2
-    ihave Hown := nodeOwnB2HD_own c γ j n v .idle false $$ (Hown $$ Hdead)
+    ihave Hown := Hown $$ Hdead
     wp_apply_core chan.wp_select_blocking
     iapply BigAndL.bigAndL_cons.2
     isplit
