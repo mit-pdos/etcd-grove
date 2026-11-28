@@ -572,7 +572,7 @@ theorem kvTable_plainOn_none (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (
         split
         · rfl
         · rcases plainEntryOn_none m hp ht hd rq hdec with h | h
-          · exact chainTable_plain rq lt h.1.1 ch
+          · exact chainTable_plain rq lt h.1 ch
           · have hw : ¬ writeKind (apply.dispatchKind rq) := by
               have hk := h.1
               unfold apply.adminKindOk at hk
