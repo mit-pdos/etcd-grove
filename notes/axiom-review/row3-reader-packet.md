@@ -276,7 +276,7 @@ the two sealed images (internal, no trusted text) and prove it at `StopShutdown`
   (A-1's WIP), `NewServerCrash.lean:54` (the held line's labeled WIP, not linked), and `MemstorageApi` (main and
   RaftNoAx, pre-existing).
 - `etc/tcb-report.py --check` (+ the etcd collections, `/shared/tmp/r3-4/rtcb.sh`): queued on fk-lean2's
-  build lock behind another session's build when this session stopped; **no result**. Expected differences:
+  build lock behind another session's build; the job was killed (exit 144) before it got the lock: **no result**. Expected differences:
   the two WIP `sorry`s above in the restart roots; `bootstrap.wp_proofRestart`'s text.
 - Not done: the axiom-text list and the TopLevel vocab diff vs int-b2-fix (`etc/theorem-tcb.py`, method
   `/shared/tmp/int-2/delta/`). Known axiom text changes vs int-b2-fix: `bootstrap.wp_proofRestart`
