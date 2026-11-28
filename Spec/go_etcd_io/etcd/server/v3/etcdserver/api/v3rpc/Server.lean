@@ -9,6 +9,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvGrpcStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvAuthServer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvLease
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.UnaryChain
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ReqIdChain
 
 @[expose] public section
 
@@ -51,7 +52,8 @@ type checker's facts). The server's resources come back (J8a-3: the progress int
 `NewWatchServer` no longer writes it). (2026-11-24) The unary chain is etcd's by identity
 (`etcdUnaryIcs`: the three constructors' closures), what the members' axiom `etcd_noRefusal` reads. -/
 abbrev v3rpc.Server.spec : Prop :=
-  v3rpc.ServerMethodSets → ∀ (s : Loc) (C : v3rpc.GrpcCfg GF) (d : w64) (gsl : GoSlice) (gvs : List GoInterface),
+  v3rpc.ServerMethodSets → ∀ (s : Loc) (C : v3rpc.GrpcCfg GF) (d : w64) (gsl : GoSlice) (gvs : List GoInterface)
+    (ρ : ReqNames) (g : Loc) (Φg : w64 → List w8 → GName → IProp GF),
   -- the backend stays under its quota (audit phase B3, D19h)
   apply.backendUnderQuota →
   -- the thread bound etcd's stream interceptor's cancellable contexts need (k8s 7f-4 item 7), and
@@ -60,7 +62,9 @@ abbrev v3rpc.Server.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.grpcCfgOk s C ∗ srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       srvCfgFieldAddr s go!"WatchProgressNotifyInterval" ↦□ d ∗ ⌜sint.Z d ≤ 2 ^ 62⌝ ∗
-      gsl ↦*□ gvs ∗ ([∗list] v ∈ gvs, grpcSrvOpt v .neutral) }}
+      gsl ↦*□ gvs ∗ ([∗list] v ∈ gvs, grpcSrvOpt v .neutral) ∗
+      -- (etcd#21401, pr-nocrash follow-up 3) the log interceptor's request ids
+      srvReqIDGenAddr s ↦□ g ∗ idGen ρ.ids g Φg ∗ idCred ρ.ids 1 }}
     (App (App (App (App (Val (@! v3rpc.Server)) (Val #s)) (Val #(null : Loc)))
       (Val #(func.nil : GoFunc))) (Val #gsl))
   {{ (gs : Loc), RET #gs; ∃ (q p pw pa ql pl pc pm : Loc) (il im iu ims is : GoFunc) (svcs : List GoString)
@@ -73,9 +77,10 @@ abbrev v3rpc.Server.spec : Prop :=
       v3rpc.quotaKVServerAt q ⟨go.GoType.PointerType v3rpc.kvServer.ty, #p⟩ s ∗
       v3rpc.kvServerIs p s C.A cid mid C.n ∗
       v3rpc.isWatchServer pw R ∗ ⌜R.s = s ∧ R.E = C.E ∧ R.wsl = C.wsl ∧ R.tag = C.tag⌝ ∗
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
-      (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
-      srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+      v3rpc.logIcOk il s ρ ∗
+      (□ ∀ (Q Qr : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF),
+      srvInterceptorOkT im iprop(True) Q Qr T) ∗
+      v3rpc.unaryIcOk iu ∗
       srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
       srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
       v3rpc.etcdUnaryIcs s [il, im, iu] }}

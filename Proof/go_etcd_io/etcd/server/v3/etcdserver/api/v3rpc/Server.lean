@@ -146,8 +146,8 @@ theorem v3rpc.Server.wp_proof
     (hInit : grpc_prometheus.ServerMetrics.InitializeMetrics.spec (GF := GF) (hG := hG)) :
     v3rpc.Server.spec (GF := GF) (hG := hG) := by
   intro _
-  intro s C d gsl gvs Hbuq Htb30
-  wp_start as ⟨#Hc, Hlr, Hbr, Hgo, #Hd, %Hdb, #Hgvs, #Hgn⟩
+  intro s C d gsl gvs ρ g Φg Hbuq Htb30
+  wp_start as ⟨#Hc, Hlr, Hbr, Hgo, #Hd, %Hdb, #Hgvs, #Hgn, #Hgf, #Hgen, #Hcred⟩
   iunfold v3rpc.grpcCfgOk at Hc
   icases Hc with ⟨#HKV, #Hws, #Hkv, #Hids, #Hlg0, #Hlg0n, #Hlg, #Hlgn, #Hqb, #Hmid, #Hn, %Hmx, #Hwd,
     #Hlead, #Hcl, #Hrc, #Hlk, #Hch, #Hstop, #Htm, #Het, #Hm, #Hfg, #Hgate, #Hmt, #Htr, #Htsl,
@@ -187,7 +187,7 @@ theorem v3rpc.Server.wp_proof
   wp_apply (hMetrics C.mt C.lg0) as %pm #Hpm
   · iframe #
   (try wp_auto)
-  wp_apply (hLogIc s C.lg C.wd) as %il ⟨#Hil, #Hilid⟩
+  wp_apply (hLogIc s C.lg C.wd g ρ Φg) as %il ⟨#Hil, #Hilid⟩
   · iframe #
   (try wp_auto)
   wp_apply (hPromU pm) as %im ⟨#Him, %Himid⟩

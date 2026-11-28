@@ -63,6 +63,8 @@ abbrev Serve.spec : Prop :=
       isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ∗
       srvServeFacts s E cfg ∗ srvWatchBuilt s E ∗
       srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
+      -- (etcd#21401, pr-nocrash follow-up 3) the log interceptor's id credit
+      idCred ρ.ids 1 ∗
       (∀ (gs : Loc) (lis : GoInterface) (cid mid : w64) (R : v3rpc.WSrv GF),
         grpcUpM E.authOn s E ρ γr gs lis addr cid mid R ={⊤}=∗
           (∃ Svc, grpcServeTok gs lis addr Svc) ∗ Q cid mid R) }}

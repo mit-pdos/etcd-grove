@@ -32,6 +32,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvWatch
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvStreamInterceptor
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvGrpcStart
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.UnaryChain
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ReqIdChain
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRaftHandler
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuildGap
 public import Proof.net.InvNet
@@ -540,9 +541,10 @@ def grpcUp (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (gs :
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer.ty, #p⟩ s ∗
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
     v3rpc.isWatchServer pw R ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
-    srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+    v3rpc.logIcOk il s ρ ∗
+    (□ ∀ (Q Qr : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF),
+      srvInterceptorOkT im iprop(True) Q Qr T) ∗
+    v3rpc.unaryIcOk iu ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
     netAddrLeft addr ∗ grpcLeaseUp s C.A regs ∗ v3rpc.etcdUnaryIcs s [il, im, iu])
@@ -658,9 +660,10 @@ def grpcUpOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (gs
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
     v3rpc.authServerIs pa s ∗
     v3rpc.isWatchServer pw R ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
-    srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+    v3rpc.logIcOk il s ρ ∗
+    (□ ∀ (Q Qr : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF),
+      srvInterceptorOkT im iprop(True) Q Qr T) ∗
+    v3rpc.unaryIcOk iu ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
     netListenerAt lis addr ∗ netAddrLeft addr ∗ grpcLeaseUp s C.A regs)
@@ -685,9 +688,10 @@ def grpcUpM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
     v3rpc.kvServerIs p s C.A cid mid C.n ∗
     v3rpc.authServerIs pa s ∗
     v3rpc.isWatchServer pw R ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk il (srvLgReader s) Q) ∗
-    (□ ∀ Q : GoInterface → IProp GF, srvInterceptorOk im iprop(True) Q) ∗
-    srvInterceptorOk iu (levelTok 0) v3rpc.learnerReqOk ∗
+    v3rpc.logIcOk il s ρ ∗
+    (□ ∀ (Q Qr : GoInterface → IProp GF) (T : GoInterfaceOk → IProp GF),
+      srvInterceptorOkT im iprop(True) Q Qr T) ∗
+    v3rpc.unaryIcOk iu ∗
     srvStreamInterceptorOk ims iprop(True) ∗ srvStreamInterceptorWOk is (levelTok 0) ∗
     srvLgReader s ∗ srvBemuReader s ∗ srvGoRes s ∗
     netListenerAt lis addr ∗ netAddrLeft addr ∗ grpcLeaseUp s C.A regs ∗

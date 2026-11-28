@@ -11,6 +11,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__IsLearner
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.isRPCSupportedForLearner
 public import Spec.google_golang_org.grpc.metadata.FromIncomingContext
 public import Proof.google_golang_org.grpc.metadata.FromIncomingWeak
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ReqIdChain
 public import Spec.google_golang_org.grpc.metadata.MD__Get
 public import Spec.unicode.utf8.ValidString
 public import Spec.github_com.prometheus.client_golang.prometheus.CounterVec__WithLabelValues
@@ -43,14 +44,17 @@ set_option hygiene false in
 local macro "handler_tail" : tactic => `(tactic| (
   icases Hk with ⟨Hk, -⟩;
   iunfold srvHandlerCall at Hk;
-  ispecialize Hk $$ HR;
+  ispecialize Hk $$ %ci %cd HR Hctx Hrc HT [];
+  · (iintro !> %md Hmd; iexact Hmd)
   wp_bind (App (App (Val #h) _) _);
   iapply (wp_wand (Φ := fun v => iprop(∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-    go_etcd_io.etcd.cache.v3.srvErrOk err ∗ levelTok 0 ∗ (levelTok 0 -∗ Ψ v)))) $$ Hk;
-  iintro %v ⟨%resp, %err, %Hv, -, HR, HΨ⟩;
+    go_etcd_io.etcd.cache.v3.srvErrOk err ∗ levelTok 0 ∗ Qr resp ∗
+      ((levelTok 0 ∗ Qr resp) -∗ Ψ v)))) $$ Hk;
+  iintro %v ⟨%resp, %err, %Hv, -, HR, HQr, HΨ⟩;
   subst Hv;
   wp_auto;
-  iapply HΨ $$ HR))
+  iapply HΨ;
+  iframe))
 
 set_option hygiene false in
 /-- An early `return nil, err` of the interceptor, from the error continuation of `Hk` (`s`: the
@@ -116,8 +120,10 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
     iexists s_ptr
     iframe Hs
     ipureintro; rfl
-  unfold srvInterceptorOk
-  iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc #Hinfo #HQ Hk
+  unfold v3rpc.unaryIcOk
+  iintro !> %Qr %T
+  unfold srvInterceptorOkT
+  iintro !> %ci %cd %req %info %h %Ψ HR #Hctx #Hrc HT #Hinfo #HQ Hk
   iunfold srvInterceptorCall
   wp_auto
   wp_apply wp_IsCap $$ [HR] as %b HR
@@ -132,15 +138,19 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
   ipersist Hreqp
   wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ «$res0_ptr» ↦ GoInterface.nil ∗
       «$res1_ptr» ↦ GoInterface.nil ∗
-      levelTok 0 ∗
-      ((levelTok 0 -∗ WP (srvHandlerCall h #(GoInterface.ok ci) #req)
+      levelTok 0 ∗ T ci ∗
+      ((∀ (ci' : GoInterfaceOk) (cd' : context.ContextDesc (IProp GF)),
+          levelTok 0 -∗ context.isContext ci' cd' -∗ grpcRunCtxW ci' -∗ T ci' -∗
+          (□ ∀ md, metadata.ctxInMD ci md -∗ metadata.ctxInMD ci' md) -∗
+          WP (srvHandlerCall h #(GoInterface.ok ci') #req)
           {{ v, ∃ resp err : GoInterface, ⌜v = PairV #resp #err⌝ ∗
-            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ levelTok 0 ∗ (levelTok 0 -∗ Ψ v) }}) ∧
+            go_etcd_io.etcd.cache.v3.srvErrOk err ∗ levelTok 0 ∗ Qr resp ∗
+              ((levelTok 0 ∗ Qr resp) -∗ Ψ v) }}) ∧
         (levelTok 0 -∗ ∀ err : GoInterface,
           notHandlerErr err -∗
           go_etcd_io.etcd.cache.v3.srvErrOk err -∗ Ψ (PairV #GoInterface.nil #err)))) ∨
       ∃ e : GoInterface, ⌜v = returnVal #()⌝ ∗ «$res0_ptr» ↦ GoInterface.nil ∗
-        «$res1_ptr» ↦ e ∗ Ψ (PairV #GoInterface.nil #e))) at next with [HR Hk «$res0» «$res1»]
+        «$res1_ptr» ↦ e ∗ Ψ (PairV #GoInterface.nil #e))) at next with [HR HT Hk «$res0» «$res1»]
   · wp_apply wp_MemberID s mid $$ []
     · iframe #
     wp_apply wp_IsMemberExist s c mid $$ [] as %b1 -
@@ -170,14 +180,14 @@ theorem v3rpc.newUnaryInterceptor.wp_proof
     · wp_auto
       ileft; iframe; ipureintro; rfl
   rename_i v
-  iintro (⟨%Hv, «$res0», «$res1», HR, Hk⟩ | ⟨%e, %Hv, «$res0», «$res1», HΨ⟩)
+  iintro (⟨%Hv, «$res0», «$res1», HR, HT, Hk⟩ | ⟨%e, %Hv, «$res0», «$res1», HΨ⟩)
   rotate_left
   · subst Hv
     wp_auto
     iexact HΨ
   subst Hv
   wp_auto
-  ihave #Hlibu := libCtxOk_of_runCtx ci $$ Hrc
+  ihave #Hlibu := libCtxOk_of_runCtxW ci $$ Hrc
   iunfold context.libCtxOk at Hlibu
   icases Hlibu with ⟨#Hincu, -, -, -⟩
   wp_apply (wp_FromIncoming ci) $$ [$Hincu] as %md %ok Hmd

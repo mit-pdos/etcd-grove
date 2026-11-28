@@ -18,6 +18,8 @@ root google_golang_org.grpc
 ## The root package: the per-function specs, and the vocabulary they are written in
 importable Spec.google_golang_org.grpc.*
 importable Proof.google_golang_org.grpc.InvGrpcBase
+# (etcd#21401, pr-nocrash follow-up 3) the chain's contract with request ids
+importable Proof.google_golang_org.grpc.InvGrpcReqId
 importable Proof.google_golang_org.grpc.InvGrpcCall
 # the service table, the address facts (sealed) and their laws
 importable Proof.google_golang_org.grpc.InvGrpcWire

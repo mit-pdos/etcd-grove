@@ -7,6 +7,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.InvQuota
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.UnaryChain
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.ReqIdChain
 
 @[expose] public section
 
@@ -47,8 +48,7 @@ abbrev v3rpc.newUnaryInterceptor.spec : Prop :=
       srvMemberIDAddr s ↦□ mid ∗ srvLeadInv s ∗ srvClusterAddr s ↦□ c ∗
       membership.isRaftCluster c ∗ membership.localKept c }}
     (App (Val (@! v3rpc.newUnaryInterceptor)) (Val #s))
-  {{ (ic : GoFunc), RET #ic; srvInterceptorOk ic (levelTok 0) v3rpc.learnerReqOk ∗
-      v3rpc.isUnaryIc ic s }}
+  {{ (ic : GoFunc), RET #ic; v3rpc.unaryIcOk ic ∗ v3rpc.isUnaryIc ic s }}
 
 end spec
 
