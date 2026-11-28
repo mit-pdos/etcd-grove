@@ -56,7 +56,7 @@ def rangeWhy (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Option GoString) (o 
   match M with
   | .on γa => iprop(reqSideWhy M n tok err ∨
       (∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (e : GoString),
-        ⌜apply.authEndOf o.base.rangeEnd e⌝ ∗ permWhy s M n tok err info o.key e .read) ∨
+        ⌜e = o.base.rangeEnd⌝ ∗ permWhy s M n tok err info o.key e .read) ∨
       oldRevWhy s γa n tok err)
   | _ => iprop(True)
 
@@ -117,7 +117,7 @@ instance txnWhyOut_persistent (s : Loc) (M : auth.AuthMode) (n : Nat) (tok : Opt
 /-- `doSerialize`'s reason, its check the store's range check of `[o.key, e)` at a bound `n' ≥ n`
 (`permRefusalM`), is `rangeWhy` at `n`. -/
 theorem rangeWhy_of_serialWhy (s : Loc) (M : auth.AuthMode) (n n' : Nat) (h : n ≤ n')
-    (tok : Option GoString) (o : OpFull) (e : GoString) (he : apply.authEndOf o.base.rangeEnd e)
+    (tok : Option GoString) (o : OpFull) (e : GoString) (he : e = o.base.rangeEnd)
     (err : GoInterface) (herr : err ≠ GoInterface.nil) :
     serialWhy (GF := GF) s M n tok err
         (fun info err => auth.permRefusalM M n' info o.key e .read err) ⊢

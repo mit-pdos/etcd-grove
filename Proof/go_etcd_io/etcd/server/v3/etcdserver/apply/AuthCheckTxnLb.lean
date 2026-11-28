@@ -540,10 +540,10 @@ theorem apply.checkTxnReqs_lbW :
       icases Hop with ⟨%Hpn, %w, %r, #HR, #Hw, #Hr⟩
       iunfold txn.rangeRequestIs at Hr
       icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %x1, %x2, %x3, %x4, %x5, %x6, %x7, %x8, %x9, %x10,
-        %x11, #HK, #Hk, #HE, #He, -, -, -, -, -, -, -, -, -, -, -, %Ho, %Hkb⟩
+        %x11, #HK, #Hk, #HE, #He, -, -, -, -, -, -, -, -, -, -, -, %Ho, %Hkb, %Hend⟩
       ihave %Hel := ownSlice_len _ _ _ $$ He
-      have hend : apply.authEndOf o.base.rangeEnd e := by
-        rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+      have hend : e = o.base.rangeEnd := by
+        rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
       have hko : o.key = k := by rw [Ho]; simp only [txn.rangeOpOf.proj_key]
       have hmay : apply.opsMay ops (k, e, .read) :=
         apply.opsMay_of_getElem ops _ _ _ hop' (by rw [← hko]; exact ⟨e, hend, rfl⟩)
@@ -742,9 +742,9 @@ theorem apply.checkTxnPermission.wp_lbW :
     · ipureintro; exact hp
     · ipureintro; exact hcm
     iunfold txn.compareIs at Hp
-    icases Hp with ⟨%Hpn, %ksl, %esl, %e, %u, -, -, #HK, #Hk, #HE, #He, %Hce, -, -, -, %Hkb⟩
+    icases Hp with ⟨%Hpn, %ksl, %esl, %e, %u, -, -, #HK, #Hk, #HE, #He, %Hce, -, -, -, %Hkb, %Hend⟩
     ihave %Hel := ownSlice_len _ _ _ $$ He
-    have hend : apply.authEndOf cm.rangeEnd e := by rw [Hce]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+    have hend : e = cm.rangeEnd := by rw [Hce]; exact apply.authEnd_eq esl e Hel.1 Hend
     have hmay : apply.txnMay t (cm.key, e, .read) :=
       Or.inl (apply.cmpsMay_of_getElem _ _ cm e hcm hend)
     icases Hvs with ⟨%Lp, %hLp, #HLp⟩

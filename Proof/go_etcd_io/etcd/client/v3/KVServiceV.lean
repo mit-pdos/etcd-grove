@@ -180,7 +180,7 @@ theorem etcdDeleteSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.A
       |==> etcdDeleteSpecM on T E ρ cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   unfold etcdDeleteSpecV etcdDeleteSpecM etcdDeleteSpecMW
-  iintro ⟨#HΨe, %Q, %Hz, Hau, Hk⟩
+  iintro ⟨#HΨe, %Q, Hau, Hk⟩
   imod (srvStart_free (GF := GF) E ρ.rd) with ⟨-, #HF⟩
   ihave Hau : kvOpAu1 ρ.rd.kv (.deleteRange o) Q $$ [Hau]
   · rw [kvOpAu1_names ρ.rd.kv γk hk.1]; iexact Hau
@@ -192,14 +192,12 @@ theorem etcdDeleteSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.A
   isplitr
   · iexact HF
   iexists Q
-  isplitr
-  · ipureintro; exact Hz
   isplitl [Hau]
   · iexact Hau
   iintro %m Hm -
   iapply Hk
   iapply (delStOk_V o Q m)
-  iapply (delAns_st hrb [srvV E ρ.rd cid mid] [] o Q m Hz)
+  iapply (delAns_st hrb [srvV E ρ.rd cid mid] [] o Q m)
   iunfold delAns
   iexists srvV E ρ.rd cid mid
   simp only [srvV]

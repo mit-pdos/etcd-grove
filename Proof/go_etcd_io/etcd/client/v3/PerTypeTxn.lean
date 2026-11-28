@@ -257,6 +257,14 @@ theorem bytes_freeze (sl : GoSlice) (e : GoString) (hnil : e = [] → sl = slice
   ipureintro
   exact ⟨(rangeEndOf_stored sl e hnil Hl.1).1, (rangeEndOf_stored sl e hnil Hl.1).2, Hl.1, Hl.2⟩
 
+/-- A stored range end (`treeWp_bytes`: `nil` if empty) is `nil` or not empty (the request
+predicates' last conjunct, `txn.rangeEndOf_ok`). -/
+theorem endOk_of_nil (sl : GoSlice) (e : GoString) (hnil : e = [] → sl = slice.nil) :
+    sl = slice.nil ∨ e ≠ [] := by
+  by_cases h : e = []
+  · exact Or.inl (hnil h)
+  · exact Or.inr h
+
 theorem treeWp_union (c : CmpModel) (Φ : val → IProp GF) :
     (∀ w : Loc, ⌜w ≠ null⌝ -∗ compareUnionAt (interface.mkOk (unionTy c.target) #w) c -∗ Φ #w) ⊢
       treeWp (unionTree c) Φ := by
@@ -440,7 +448,7 @@ theorem treeWp_cmp (c : CmpModel) (hk : c.key.length < 2 ^ 32) (Φ : val → IPr
       obtain ⟨-, h2⟩ := h
       cases go.IntoValInj.intoVal_inj (V := Loc) h2
       exact Hw
-    · ipureintro; exact len_bound ksl c.key hk Hk'.2.2.1
+    · ipureintro; exact ⟨len_bound ksl c.key hk Hk'.2.2.1, endOk_of_nil esl c.rangeEnd He.2⟩
 
 /-- **A get's request, stored.** -/
 theorem treeWp_get (o : OpFull) (hg : GetOk o) (hk : o.key.length < 2 ^ 32) (Φ : val → IProp GF) :
@@ -493,7 +501,7 @@ theorem treeWp_get (o : OpFull) (hg : GetOk o) (hk : o.key.length < 2 ^ 32) (Φ 
   iframe HK Hks HE Hes HL HR HSO HST HS HKO HCO H1 H2 H3 H4
   isplitr
   · ipureintro; rw [He'.1]; refine (getOk_eq hg).trans ?_; simp
-  · ipureintro; exact len_bound ksl o.key hk Hk'.2.2.1
+  · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd He.2⟩
 
 /-- **A delete's request, stored**, with its range end as decoded (`nil` or not empty) through any
 points-to of the field. -/
@@ -538,7 +546,7 @@ theorem treeWp_del (o : OpFull) (hd : DelOk o) (hk : o.key.length < 2 ^ 32) (Φ 
     iframe HK Hks HE Hes HP
     isplitr
     · ipureintro; rw [He'.1]; refine (delOk_eq hd).trans ?_; simp
-    · ipureintro; exact len_bound ksl o.key hk Hk'.2.2.1
+    · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd He.2⟩
   · imodintro
     iintro %esl' HE'
     ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ HE HE'

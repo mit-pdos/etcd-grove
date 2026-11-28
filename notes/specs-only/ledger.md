@@ -70,6 +70,47 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-11-28: a one-byte `"\x00"` range end excluded from every KV spec (`noZeroEnds`, `irrNoZeroEnd`, `txnNoZeroEnd`) (nomode N1b-4)
+
+- **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean` (`proto.MarshalIRR.spec`'s post: the decoded
+  request is the request only under `irrNoZeroEnd`, via `irrWireOf`); the request predicates
+  (`Proof/.../etcdserver/txn/Requests.lean`: `rangeRequestIs`, `deleteRangeRequestIs`, `compareIs`); the auth
+  checks' range end (`apply/AuthClass.lean`: `authEndOf`); the model's log (`KVAuthModel.lean`: `plainEntryOn`'s
+  `noZeroEnds`; `KVAuthModelDefs.lean`: `noZeroEnds`); the proposers and server rows (`ReqOn.lean`,
+  `ProposeOn.lean`, `InvRequest.lean`, `ServerKV.lean`, `ServerKVOn.lean`: `irrNoZeroEnd`, `txnNoZeroEnd`); the
+  server specs `EtcdServer.DeleteRange.spec` (`irrNoZeroEnd → op' = op`), the gRPC layer's
+  `txnShape_of_check`/`txnKeysNodup_of_check` (`txnOpsNoZeroEnd`); the client specs `kv.Delete.spec`
+  (`rangeEnd ≠ [W8 0]`), `kv.Do.spec` (`doRunOk`'s delete arm), `txn.Commit.spec` (`txnNoZeroEnd`).
+- **Defect.** The model read a non-`nil` empty `RangeEnd` and the one byte `"\x00"` as the same value `[0]`
+  (`txn.rangeEndOf`), and the auth checks' end as either (`authEndOf`: `e = m ∨ (e = [] ∧ m = [0])`). protobuf-go
+  turns the former into `nil` on the wire, and the auth checks read it as a point, so a request whose model end is
+  `[0]` neither survives the wire (`irrNoZeroEnd`) nor has a determined verdict (`noZeroEnds`): every spec excluded
+  the range end `"\x00"`, which Go accepts and treats as from-key everywhere (`mkGteRange`, `isOpenEnded`,
+  `watch.go`). A proof-only premise on requests Go accepts (D2), and the client's `WithFromKey` deletes and
+  transactions with from-key operations were out of every spec.
+- **Evidence.** `notes/axiom-review/n1b4-gotest/` (protobuf-go v1.36.12, the fork's `etcdserverpb`): every
+  `RangeEnd` of an `InternalRaftRequest` (its `Range`, `DeleteRange`, a transaction's compares, operations and a
+  nested transaction's) round-trips, an empty one (`nil` or `[]byte{}`) to `nil`, `"\x00"` to itself; an explicit
+  zero-length `range_end` field decodes to `nil`. SpecPlan's `endsOk` (`SpecPlan/.../etcdserverpb/Api.lean`,
+  `apply/Api.lean`: the request predicates carry `es = slice.nil ∨ ebs ≠ []`).
+- **Proposed change.** The three request predicates carry `esl = slice.nil ∨ e ≠ []` (`txn.endOk`), which the
+  decode boundaries give (the gRPC stores' `treeWp_bytes`: an empty slice is `nil`; `pbutil.MustUnmarshalMessage`'s
+  `internalRaftRequestIs`, whose meaning grows by it: true of protobuf-go, the witness above); a request the program
+  allocates itself (`restart*`'s `rangeRequestIs_alloc`) shows it (its `RangeEnd` is `nil`). Then the model's end is
+  the slice's contents, `authEndOf` is equality for every in-process check, and `proto.MarshalIRR.spec`'s post
+  decodes to the request itself (`irrDecode bs = some rq`, no `irrWireOf`). `noZeroEnds`, and the premises
+  `irrNoZeroEnd`/`txnNoZeroEnd`/`rangeEnd ≠ [W8 0]` of every proved statement, are deleted; the gRPC layer's
+  `txnShape_of_check`/`txnKeysNodup_of_check` lose `txnOpsNoZeroEnd` (`check_gives_nodup` without
+  `noFromKeyDelL`: the fork carries etcd-io/etcd#22395, `delIvl` reads a from-key delete as `[k, +∞)`).
+  Exceptions: `irrNoZeroEnd`, `txnOpNoZeroEnd`, `txnOpsNoZeroEnd`, `txnNoZeroEnd`, `irrWireOf` and `authEndOf`'s
+  disjunction stay as definitions for the etcd_safe lead's `_dist` axioms (`TxnCommitOnDist`'s `txnNoZeroEnd`,
+  `KVDeleteOnDist`'s `≠ [W8 0]`, the admin `_dist` posts' `adminRepliedD` and `KV_GetOn_dist`'s `readAuthedD`),
+  moved out of the trusted file. Strengthening everywhere; one trusted text change (`MarshalIRR`'s post, stronger,
+  and `MustUnmarshalMessage`'s through the predicates), no new axiom or top-level premise. Before/after:
+  `notes/nomode-n1b.md`, "N1b-4".
+- **Decision.** Decided by Upamanyu (D2, 2026-11-27: no premise that only simplifies proofs); staged by the
+  coordinator as N1b-4 (2026-11-28).
+
 ## 2026-11-28: the auth-on KV model's verdict (`kvGranted`, `leaseOk`) is the coverage, exact only on `reqShape`; the log and every auth-on spec ask the shape (nomode N1b-1)
 
 - **Spec.** The model (`Proof/.../etcdserver/KVAuthModelDefs.lean`: `kvGranted`, `leaseOk`, `kvDet`;

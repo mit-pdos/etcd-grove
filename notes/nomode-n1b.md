@@ -134,3 +134,93 @@ of the twins, N2/N5, can use it).
   `snapRecv_imageR`, `NewServer.wp_proofRG` rewrite with `kvModel_offM` from the `kv_log_plain` they
   already had.
 - No top-level statement, axiom or premise changes.
+
+## N1b-4: the range end `"\x00"` is from-key everywhere; no `noZeroEnds`
+
+Root cause: the model read a non-`nil` empty `RangeEnd` and the one byte `"\x00"` as the same `[0]`
+(`txn.rangeEndOf`), and the auth checks' end as either (`apply.authEndOf`). protobuf-go decodes an empty proto3
+`bytes` field as `nil`, so a request whose model end was `[0]` could not be said to survive the wire, nor its
+verdict to be determined: every spec excluded `"\x00"` (`noZeroEnds`, `irrNoZeroEnd`, `txnNoZeroEnd`,
+`rangeEnd ≠ [W8 0]`), which Go accepts as from-key (`mkGteRange`, `isOpenEnded`, `watch.go`). Ledger:
+`notes/specs-only/ledger.md`, 2026-11-28, "a one-byte `"\x00"` range end excluded".
+
+**The decode boundaries.** `txn.rangeRequestIs`, `deleteRangeRequestIs`, `compareIs` (and `rangeRequestAt`,
+`RangeStreamDefs.rangeRequestOwn`) gain a last conjunct `⌜esl = slice.nil ∨ e ≠ []⌝` (SpecPlan's `endsOk`), so
+`txn.rangeEndOf esl e = e` (`txn.rangeEndOf_ok`). Given by: the gRPC server's stores (`PerTypeKVRest`,
+`PerTypeTxn`: `treeWp_bytes` stores an empty slice as `nil`, `endOk_of_nil`); `pbutil.MustUnmarshalMessage`
+(axiom text unchanged; its post's `internalRaftRequestIs` now says it: true of protobuf-go, witness below); in-process
+builders: `restart*`'s `rangeRequestIs_alloc` (premise, discharged: `RangeEnd` is `"l"`) and `txn.Count.spec`
+(premise `rangeEnd = slice.nil ∨ e ≠ []`; `Count` has no caller; a non-`nil` empty end there is read by mvcc
+alone, consistently, so this is the one narrowing: an in-process request with a non-`nil` empty end, which Go
+itself reads two ways under auth).
+
+**Trusted text: `proto.MarshalIRR.spec`'s post.** Before:
+```lean
+(⌜err = GoInterface.nil⌝ ∗ ∃ (bs : List w8) (rq' : apply.IRRModel),
+  d ↦* bs ∗ ownSliceCap w8 d (DFrac.own 1) ∗
+  ⌜apply.irrDecode bs = some rq' ∧ irrWireOf rq rq' ∧ (rq.header ≠ none → bs ≠ []) ∧
+    apply.irrPutsLe bs.length rq'⌝) ∨ ...
+-- irrWireOf rq rq' := rq'.id = rq.id ∧ rq'.header = rq.header ∧
+--   apply.dispatchKind rq' = apply.dispatchKind rq ∧ (irrNoZeroEnd rq → rq' = rq)
+```
+After:
+```lean
+(⌜err = GoInterface.nil⌝ ∗ ∃ (bs : List w8),
+  d ↦* bs ∗ ownSliceCap w8 d (DFrac.own 1) ∗
+  ⌜apply.irrDecode bs = some rq ∧ (rq.header ≠ none → bs ≠ []) ∧ apply.irrPutsLe bs.length rq⌝) ∨ ...
+```
+The precondition `apply.internalRaftRequestIs p rq` is unchanged in text and now carries the ends' shape. The file's
+header paragraph says so; the defs `txnOpNoZeroEnd`, `txnOpsNoZeroEnd`, `irrNoZeroEnd`, `irrWireOf` left the file.
+
+**Witness** (`notes/axiom-review/n1b4-gotest/`, `go test`, protobuf-go v1.36.12, the fork's `etcdserverpb` at
+`examples/go.mod`'s pin): for `RangeEnd` ∈ {nil, `[]byte{}`, `"\x00"`, `"a\x00"`, `"z"`} in an `InternalRaftRequest`'s
+`Range`, `DeleteRange`, a transaction's compare, its `Success` range and delete, `Failure` delete, and a nested
+transaction's compare, `Success` delete and `Failure` range: `Unmarshal(Marshal(x))` is `proto.Equal` to `x`, every
+empty end decodes to `nil`, every non-empty one to its bytes (`"\x00"` the one byte 0). A `range_end` field
+explicitly encoded with length 0 decodes to `nil` (`RangeRequest`, `DeleteRangeRequest`, `Compare`, an IRR's
+`Range`). PASS (`test-output.txt`).
+
+**Kept for the etcd_safe lead's `_dist` axioms** (`DistWireDefs.lean`, a defs module `InvRequest` imports): `irrWireOf`
+(the admin contracts' `adminRepliedD`), `irrNoZeroEnd`, `txnOpNoZeroEnd`, `txnOpsNoZeroEnd`, `txnNoZeroEnd`
+(`Txn_CommitOn_dist`'s premise), `irrWireOf_eq`, `irrNoZeroEnd_admin`, `irrNoZeroEnd_withHeader`; and `apply.authEndOf`
+(the disjunction, `KV_GetOn_dist`'s `readAuthedD`, `rangeClassFrom`) with the weak `apply.txnCheckedW` family for
+`txnClassFrom` (`txnReadCheckedD`): the in-process proofs give them by `authEndOf_of_eq`/`txnCheckedW_of`. What
+those axioms would need (N5): `KVDeleteOnDist` drop `(deleteWireOf …).base.rangeEnd ≠ [W8 0]`; `TxnCommitOnDist`
+drop `txnNoZeroEnd`; `adminRepliedD` take `rq' = apply.withHeader rq hm` (or the stamped request itself);
+`readAuthedD`/`rangeClassFrom`/`txnClassFrom` take `e = o.base.rangeEnd` (`txnChecked`); then the kept defs go.
+
+**Untrusted vocabulary.** `apply.authEnd_eq` (the check's end is the model's); `rangeClass`, `deleteClass`,
+`cmpsClass`, `cmpsChecked`/`opChecked`/`opsChecked`/`txnChecked`, `cmpsMay`/`opMay`, `DispatchKVL`'s and
+`AuthApplyLatest`'s chain facts, `ReadWhy` say `e = …` (were `authEndOf`). Deleted: `noZeroEnds` and
+`putPerms_noZero`, `opPerms_noZero`, `opsPerms_noZero`, `noZeroEnds_of_irr` (`KVAuthModelDefs`), `noZeroEnds_revoke`,
+`authEndOf_eq`, `endsOk` (`KVOutcomeOn`), `reqPropOkOn_noZero`, `deletePermitOn_nz`, `authEndOf_rangeEndOf`,
+`txnUpdK_nz`, `writeUpd_txn_nz`, `irrNoZeroEnd_delete`, `irrNoZeroEnd_txn`, `txnNoZeroEnd_wire0`,
+`noZeroEnd_wire`, `txnNoZeroEnd_wire`, `irrNoZeroEnd_txnOf`, `noFromKeyDel_of`/`noFromKeyDelL_of` (`CheckShape`).
+`check_gives_nodup` (`CheckNodup.lean`) no longer takes `noFromKeyDelL`: the fork carries etcd-io/etcd#22395,
+`delIvl` reads a from-key delete as `[k, +∞)`.
+
+**Statements that lost premises** (strengthenings).
+- `plainEntryOn` (in `plainLogOn`, in `kvInvOn`): its first case `plainReqL lm rq ∧ noZeroEnds rq` is now
+  `plainReqL lm rq` (the log keeps less).
+- Apply/outcome: `txnVerdictOwn_of`, `authOutL_of_kvOutL`, `outcomeOn_of_kvOutL(L, _revoke)`, `kvGrantedL_of_kvOutL`,
+  `authTie_of_kvOutL`, `kvOn_after_kv`, `kv_certPreW(V)_on`, `revokeOn_after`, `kv_outcome_on_latest`,
+  `apply_kv_after_on`: `noZeroEnds`. Narrowed conclusions: `kv_entry_pre_on`/`apply_kv_entry_pre_on` no longer
+  conclude `noZeroEnds rq` (the log no longer keeps it).
+- Proposers: `reqPropOkW`, `reqPropOk`, `reqPropOkOn` (every case), `attrIdOk`, `monitorReq`, `deletePermit`,
+  `deletePermitOn`, `txnPermit`, `txnPermitOn`, `txnPermitM`: `irrNoZeroEnd`/`rangeEnd ≠ [W8 0]`/`txnNoZeroEnd`;
+  `reqPropOkM_true_write(L)`, `reqPropOkM_true_nowrite`, `reqPropOkM_true_admin`, `authRaftOk_on`, `commitOkOn_plain`,
+  `commitOkOn_L`, `compactResultIs_of`, `monitorReq_prop`: the premise.
+- Server specs: `EtcdServer.processInternalRaftRequestOnce.spec`, `EtcdServer.raftRequest.spec`, `srvMaybeDeposited`,
+  `ModeSpecs`, `AdminOn`'s and `AuthService`'s replies, `InvRead`'s `txnAppliedAns`: `irrWireOf (withHeader rq hm) rq'`
+  became `rq' = withHeader rq hm`; `EtcdServer.DeleteRange.spec`'s post `(irrNoZeroEnd … → op' = op)` became `op' = op`
+  (likewise `deleteApplied`, `txnAppliedAns`'s `t' = t`), its precondition `deletePermitM` without the end.
+- Server rows: `v3rpc.kvDepPre` (delete: no end; transaction: no `txnNoZeroEnd`), `kvDepPreL`,
+  `txnShape_of_check`/`txnKeysNodup_of_check` (`txnOpsNoZeroEnd`), `deletePermitM_of_dep`, `txnPermitM_of_dep`.
+- Client: `kv.Delete.spec` (`rangeEnd ≠ [W8 0]`), `kv.Do.spec`'s `doRunOk` (the delete arm), `txn.Commit.spec`
+  (`txnNoZeroEnd`), `kv.Delete.specM`, `doRunM`, `etcdDeleteSpecW`, `etcdDeleteSpecOnW`, `etcdDeleteSpecMW`,
+  `etcdDeleteSpecV`, `etcdTxnSpecW`, `etcdTxnSpecOnW`, `etcdTxnSpecMW`, `txnUpdK`, `txnUpdKV`, `txnUpdAtOn`,
+  `deleteSpec_of`, `delPre_V`, `delAns_st`, `txnAns_st`, `deleteResult_of_reply`, `kv_delete_result`,
+  `client_txn_end_to_end`; the authwork example's `work_commit`(.law) and `txnReplied_facts`.
+- Left with a `[0]` condition in this repository's statements: the cache's `TxnModel.exactGets` and its
+  recipes' contract `isEtcdDeleteKVTodo` (`cache/v3/InvEtcdTxn.lean`, N1b-3's files: the client no longer uses
+  those parts), and the `_dist` axioms above.

@@ -1024,41 +1024,31 @@ theorem grantIdOwn_withHeader (γk : KVNames) (rq : apply.IRRModel) (hm : apply.
 
 /-- **The permission's fact carries to the request the wire decodes** (`reqPropOk_wire`'s). -/
 theorem attrIdOk_wire (S : GSet w64) (rq rq' : apply.IRRModel) (hm : apply.HeaderModel)
-    (hw : irrWireOf (apply.withHeader rq hm) rq') (h : attrIdOk S rq) : attrIdOk S rq' := by
-  intro hk'
-  have hk : apply.dispatchKind rq = .clusterMemberAttrSet := by
-    have := hw.2.2.1; rw [hk'] at this; exact this.symm
-  obtain ⟨hz, ha⟩ := h hk
-  have he : rq' = apply.withHeader rq hm := hw.2.2.2 hz
-  subst he
-  exact ⟨hz, ha⟩
+    (hw : rq' = apply.withHeader rq hm) (h : attrIdOk S rq) : attrIdOk S rq' := by
+  subst hw
+  exact h
 
-/-- **A proposal's permission carries to the request the wire decodes.** -/
+/-- **A proposal's permission carries to the request the wire decodes** (the stamped one). -/
 theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.HeaderModel)
-    (Qr : List EntryModel → IProp GF) (hw : irrWireOf (apply.withHeader rq hm) rq') :
+    (Qr : List EntryModel → IProp GF) (hw : rq' = apply.withHeader rq hm) :
     reqPropOk γk rq Qr ⊢ reqPropOk γk rq' Qr := by
-  obtain ⟨-, -, hk, hrq⟩ := hw
-  rw [dispatchKind_withHeader] at hk
+  subst hw
   unfold reqPropOk
   iintro (H | ⟨%Hc, %r, %hr, #Hr⟩ | ⟨%Hg, Hgo⟩)
   rotate_left
   · -- (M2's apply side, item 6) a compaction: the header is all the wire changes
     iright; ileft
-    obtain ⟨hc, hcp, hs, hnz, hQ⟩ := Hc
-    have he := hrq hnz
-    subst he
+    obtain ⟨hc, hcp, hs, hQ⟩ := Hc
     isplitr
-    · ipureintro; exact ⟨hc, hcp, hs, hnz, hQ⟩
+    · ipureintro; exact ⟨hc, hcp, hs, hQ⟩
     iexists r
     iframe Hr
     ipureintro; exact hr
   · -- (the lease-grant stage) a grant: likewise
     iright; iright
-    obtain ⟨hg, hs, hnz, hQ⟩ := Hg
-    have he := hrq hnz
-    subst he
+    obtain ⟨hg, hs, hQ⟩ := Hg
     isplitr
-    · ipureintro; exact ⟨hg, hs, hnz, hQ⟩
+    · ipureintro; exact ⟨hg, hs, hQ⟩
     rw [grantIdOwn_withHeader]
     iexact Hgo
   ileft
@@ -1066,27 +1056,21 @@ theorem reqPropOk_wire (γk : KVNames) (rq rq' : apply.IRRModel) (hm : apply.Hea
   irevert H
   iintro (%Hno | ⟨%op, %Q, %Hop, #Hau⟩ | ⟨%op, %Q, %γc, %Hop, Hau⟩)
   · ileft
-    obtain ⟨hp, hnw, hnz, hs, hQ⟩ := Hno
-    have he := hrq hnz
-    subst he
+    obtain ⟨hp, hnw, hs, hQ⟩ := Hno
     ipureintro
-    exact ⟨⟨hp.1, putgetKind_header _ _ hp.2⟩, hnw, hnz, hs, hQ⟩
+    exact ⟨⟨hp.1, putgetKind_header _ _ hp.2⟩, hnw, hs, hQ⟩
   · iright; ileft
-    obtain ⟨hp, hop, hnz, hs, hQ⟩ := Hop
-    have he := hrq hnz
-    subst he
+    obtain ⟨hp, hop, hs, hQ⟩ := Hop
     iexists op, Q
     iframe Hau
     ipureintro
-    exact ⟨⟨hp.1, putgetKind_header _ _ hp.2⟩, hop, hnz, hs, hQ⟩
+    exact ⟨⟨hp.1, putgetKind_header _ _ hp.2⟩, hop, hs, hQ⟩
   · iright; iright
-    obtain ⟨hp, hop, hnz, hs, hQ⟩ := Hop
-    have he := hrq hnz
-    subst he
+    obtain ⟨hp, hop, hs, hQ⟩ := Hop
     iexists op, Q, γc
     iframe Hau
     ipureintro
-    exact ⟨⟨hp.1, putgetKind_header _ _ hp.2⟩, hop, hnz, hs, hQ⟩
+    exact ⟨⟨hp.1, putgetKind_header _ _ hp.2⟩, hop, hs, hQ⟩
 
 /-! ### The KV logs' certificates (2026-10-14, unit T1) -/
 

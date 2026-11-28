@@ -562,8 +562,8 @@ theorem setup_reply (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc) (
   icases Hrec with ⟨#Hlb, #Hrec⟩
   icases Hrec with (⟨%Hadm, #Hq⟩ | %Hnadm)
   · imodintro; iexact Hq
-  obtain ⟨hna, hz⟩ := setupReqAt_admin j rq₀ hj hm
-  have hrq := irrWireOf_eq rq₀ rq' hm Hw.1 hz
+  obtain ⟨hna, -⟩ := setupReqAt_admin j rq₀ hj hm
+  have hrq := Hw.1
   subst hrq
   have hok := Hw.2 hna
   ihave %Hu := setupHdr_anon s conn ctx E.authMode hm md $$ hmd Hx Hb
@@ -605,8 +605,8 @@ theorem setup_reply_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn :
   icases Hq with ⟨-, #Hrec⟩
   iunfold adminRecRes at Hrec
   icases Hrec with ⟨#Hlb, #Hrec⟩
-  obtain ⟨hna, hz⟩ := setupReqAt_admin 7 irrAuthEnable rfl hm
-  have hrq := irrWireOf_eq irrAuthEnable rq' hm Hw.1 hz
+  obtain ⟨hna, -⟩ := setupReqAt_admin 7 irrAuthEnable rfl hm
+  have hrq := Hw.1
   subst hrq
   have hok := Hw.2 hna
   ihave %Hu := setupHdr_anon s conn ctx E.authMode hm md $$ hmd Hx Hb

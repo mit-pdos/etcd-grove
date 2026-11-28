@@ -97,7 +97,7 @@ theorem kv.Delete.wp_members
   ihave #HctxO := ctxOk_outgoingC ci cd $$ Hctx
   iunfold metadata.outgoingCtxOkC at HctxO
   icases HctxO with ⟨%om, #Hom⟩
-  obtain ⟨Hnp, Ht, Hz⟩ := Hnp
+  obtain ⟨Hnp, Ht⟩ := Hnp
   iunfold isKV at Hkv
   icases Hkv with ⟨#Hobj, #Hregs⟩
   icases (kvObjAt_conn api (ms.map SrvAt.addr)).1 $$ Hobj with ⟨%conn, #Hobj⟩
@@ -112,7 +112,7 @@ theorem kv.Delete.wp_members
   isplitl [Hrun]; rotate_left
   · ipureintro; exact Hsz
   iapply (kvReqPre_wand api (ms.map SrvAt.addr) (floorsAt ms F) _ _
-    ((deleteSpec_of ms F (deleteWireOf (opDeleteModel key gs)) Q Hz).trans
+    ((deleteSpec_of ms F (deleteWireOf (opDeleteModel key gs)) Q).trans
       (attemptPre_md conn om (kvDeleteSpec ms) _ _)))
   iframe HF Hrun
 
@@ -123,7 +123,7 @@ theorem kv.Delete.wp_proof
     kv.Delete.spec (GF := GF) (hG := hG) := by
   intro api γ dup ci cd key sl gs Q
   wp_start as ⟨Hlt, #Hkv, #Hctx, #Hce, #Hopts, %Hnp, Hrun, %Hsz⟩
-  obtain ⟨Hnp, Ht, Hz⟩ := Hnp
+  obtain ⟨Hnp, Ht⟩ := Hnp
   wp_auto
   wp_apply wp_OpDelete key sl gs $$ [] as %opv #Hat
   · iframe #; ipureintro; exact Hnp
@@ -137,7 +137,7 @@ theorem kv.Delete.wp_proof
     iright
     iright
     iframe # Hrun
-    ipureintro; exact ⟨Ht, Hz⟩
+    ipureintro; exact Ht
   ihave Hout' : deleteCallOut (delStOk (deleteWireOf (opDeleteModel key gs)) Q) r.del' err
       $$ [Hout]
   · have Heq : doOut (opDeleteModel key gs) (putStOk γ (putWireOf (opDeleteModel key gs)) Q)

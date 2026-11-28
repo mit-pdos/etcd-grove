@@ -50,11 +50,11 @@ map of the log's state included. -/
 def kvOutL (M : auth.AuthMode) (hs : List auth.AuthState) (ai : auth.AuthInfoM) (ci : Chain)
     (rq : IRRModel) (log : mvcc.Log) (oc : Outcome) : Prop :=
   match dispatchKind rq with
-  | .range => ∃ o, rq.range = some o ∧ ∃ e, authEndOf o.base.rangeEnd e ∧
+  | .range => ∃ o, rq.range = some o ∧ ∃ e, e = o.base.rangeEnd ∧
       authOutL M hs ai ci rq log [(o.key, e, .read)] oc
   | .put => ∃ o, rq.put = some o ∧
       authOutLL M hs ai ci rq log (putPerms o) (mvcc.leaseItemsOf (mvcc.stateAfter log)) [o.leaseID] oc
-  | .deleteRange => ∃ o, rq.deleteRange = some o ∧ ∃ e, authEndOf o.base.rangeEnd e ∧
+  | .deleteRange => ∃ o, rq.deleteRange = some o ∧ ∃ e, e = o.base.rangeEnd ∧
       authOutL M hs ai ci rq log
         ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []) oc
   | .txn => ∃ t, rq.txnW = some t ∧
@@ -128,14 +128,14 @@ def applierKVL (E : AEnv GF) (c ci : Chain) (a : GoInterface)
     □ (∀ (r : Loc) (rq : IRRModel) (o : OpFull) (log F : mvcc.Log) (Pre Q Post : IProp GF)
         (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (hs : List auth.AuthState),
       {{ deletePreW E c (.ok ai) info r rq o log Pre Q Post
-            (fun oc => ∃ e, authEndOf o.base.rangeEnd e ∧
+            (fun oc => ∃ e, e = o.base.rangeEnd ∧
               authOutL E.authMode hs (auth.authInfoM info) ci rq log
                 ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []) oc) ∗
           srvApi.kvLogLb E.γs F ∗ L hs ∗ apply.applyTok E }}
         (App (Val #(methods ai.ty go!"DeleteRange" ai.v)) (Val #r))
       {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
           kvPostFL E c (.ok ai) info rq log F (deleteAnswerIs log o resp err) Pre Post
-            (fun oc => ∃ e, authEndOf o.base.rangeEnd e ∧
+            (fun oc => ∃ e, e = o.base.rangeEnd ∧
               authOutL E.authMode hs (auth.authInfoM info) ci rq log
                 ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []) oc) ∗
           L hs ∗ traceRes trace ∗ apply.applyTok E }}) ∗
@@ -145,7 +145,7 @@ def applierKVL (E : AEnv GF) (c ci : Chain) (a : GoInterface)
         (App (Val #(methods ai.ty go!"Range" ai.v)) (Val #r))
       {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
           rangePostL E c (.ok ai) info rq o log resp err
-            (fun oc => ∃ e, authEndOf o.base.rangeEnd e ∧
+            (fun oc => ∃ e, e = o.base.rangeEnd ∧
               authOutL E.authMode hs (auth.authInfoM info) ci rq log [(o.key, e, .read)] oc) ∗
           L hs ∗ traceRes trace ∗ apply.applyTok E }}) ∗
     □ (∀ (r : Loc) (skip : Bool) (rq : IRRModel) (t : TxnModel) (tw : txn.TxnModelW)

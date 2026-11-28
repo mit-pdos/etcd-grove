@@ -10,13 +10,11 @@ in `on γa`.
 
 - `classRes M info perms`: in the mode `on γa`, each `(key, rangeEnd, op)` of `perms` is permitted to
   the principal `info` at some recorded state (`classOk`); otherwise `True`.
-- The range end **as the check sees it** (`authEndOf`): the checks take the request's `RangeEnd`
-  bytes, the model (`rangeEndOf`, `txn/Requests.lean`) reads a non-`nil` empty `RangeEnd` as
-  open-ended (as mvcc does), while `isOpPermitted` reads any empty one as a point. The two agree
-  except for a non-`nil` empty `RangeEnd`, which no wire request produces (protobuf-go decodes a
-  present empty `bytes` field as `nil`; checked with a probe, 2026-10-23) but an in-process caller
-  could build; so a range's class is stated for some end `e` with `authEndOf o.base.rangeEnd e`:
-  the model's end, or empty when the model's is open-ended.
+- The range end **as the check sees it**: the checks take the request's `RangeEnd` bytes `e`, which
+  are the model's end (`authEnd_eq`): the request predicates hold of a `nil` or non-empty
+  `RangeEnd` only (nomode N1b-4; a non-`nil` empty one, which mvcc reads as open-ended and
+  `isOpPermitted` as a point, is outside them), so a range's class is stated for `e =
+  o.base.rangeEnd` (until N1b-4, `authEndOf`: the model's end, or empty when open-ended).
 - A put: the write of its key (a point: `IsPutPermitted(key)`), and with `PrevKv` the read of
   the key (`IsRangePermitted(key, nil)`: a point). The keys of the put's lease (`checkLeasePuts`:
   admin, or `IsPutPermitted` of each key `Keys()` returns) are a separate class, over the lease
@@ -145,36 +143,31 @@ theorem classOk_of_mem (γa : auth.AuthNames) (info : go_etcd_io.etcd.server.v3.
     auth.authStateAt (GF := GF) γa i st ∗ ⌜auth.permitted st (auth.authInfoM info) x.1 x.2.1 x.2.2⌝)) h)
   iexact H
 
-/-- The range end a check saw, given the model's (see the file header): the model's end, or empty
-when the model's is open-ended (a non-`nil` empty `RangeEnd`). -/
+/-- The range end a check saw, given the model's: the model's end, or empty when the model's is
+open-ended. Kept for the etcd_safe lead's `KV_GetOn_dist` (`readAuthedD`, `AuthViewDist.lean`) and
+the authwork example's laws stated over it; the apply thread's own statements say `e = modelEnd`
+(nomode N1b-4: a decoded request's end is its contents, `txn.rangeEndOf_ok`). -/
 def authEndOf (modelEnd e : GoString) : Prop :=
   e = modelEnd ∨ (e = [] ∧ modelEnd = [W8 0])
 
-/-- The check sees the request's `RangeEnd` contents `e`, the model `rangeEndOf esl e`; a `nil`
-slice has no contents. -/
-theorem authEndOf_rangeEndOf (esl : GoSlice) (e : GoString) (hl : e.length = sint.nat esl.len) :
-    authEndOf (txn.rangeEndOf esl e) e := by
-  unfold authEndOf txn.rangeEndOf
-  by_cases h1 : esl = slice.nil
-  · subst h1
-    simp only [↓reduceIte]
-    left
-    have : e.length = 0 := by rw [hl]; rfl
-    exact List.length_eq_zero_iff.1 this
-  · simp only [h1, ↓reduceIte]
-    by_cases h2 : e = []
-    · subst h2; simp
-    · simp [h2]
+theorem authEndOf_of_eq (modelEnd e : GoString) (h : e = modelEnd) : authEndOf modelEnd e :=
+  Or.inl h
+
+/-- **The check sees the model's range end**: the request's `RangeEnd` contents `e`, `nil` or not
+empty (the request predicates' last conjunct), are the model's `rangeEndOf esl e`. -/
+theorem authEnd_eq (esl : GoSlice) (e : GoString) (hl : e.length = sint.nat esl.len)
+    (h : esl = slice.nil ∨ e ≠ []) : e = txn.rangeEndOf esl e :=
+  (txn.rangeEndOf_ok esl e hl h).symm
 
 /-- The read of a range or get `o` (`IsRangePermitted(key, rangeEnd)`). -/
 def rangeClass (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (o : OpFull) : IProp GF :=
-  iprop(∃ e : GoString, ⌜authEndOf o.base.rangeEnd e⌝ ∗ classRes M info [(o.key, e, .read)])
+  iprop(∃ e : GoString, ⌜e = o.base.rangeEnd⌝ ∗ classRes M info [(o.key, e, .read)])
 
 /-- The write of a delete `o`'s range, and with `PrevKv` its read. -/
 def deleteClass (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (o : OpFull) : IProp GF :=
-  iprop(∃ e : GoString, ⌜authEndOf o.base.rangeEnd e⌝ ∗
+  iprop(∃ e : GoString, ⌜e = o.base.rangeEnd⌝ ∗
     classRes M info ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []))
 
 /-- The permissions a put `o` needs: the write of its key, and with `PrevKv` its read. -/
@@ -189,7 +182,7 @@ def putClass (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo
 /-- The reads of a transaction's comparisons. -/
 def cmpsClass (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (cs : List CmpModel) : IProp GF :=
-  iprop([∗list] cm ∈ cs, ∃ e : GoString, ⌜authEndOf cm.rangeEnd e⌝ ∗
+  iprop([∗list] cm ∈ cs, ∃ e : GoString, ⌜e = cm.rangeEnd⌝ ∗
     classRes M info [(cm.key, e, .read)])
 
 mutual
@@ -505,7 +498,7 @@ theorem cmpsClass_nil (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.auth
   iempintro
 
 theorem cmpsClass_snoc (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
-    (l : List CmpModel) (cm : CmpModel) (e : GoString) (he : authEndOf cm.rangeEnd e) :
+    (l : List CmpModel) (cm : CmpModel) (e : GoString) (he : e = cm.rangeEnd) :
     cmpsClass (GF := GF) M info l ∗ classRes M info [(cm.key, e, .read)] ⊢
       cmpsClass M info (l ++ [cm]) := by
   unfold cmpsClass
@@ -618,19 +611,21 @@ theorem reqLeaseClass_noLease (M : auth.AuthMode) (info : go_etcd_io.etcd.server
 request's slices, the model's end `rangeEndOf esl e`). -/
 theorem rangeClass_of_verdict (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (o : OpFull) (esl : GoSlice) (e : GoString) (hl : e.length = sint.nat esl.len)
+    (hend : esl = slice.nil ∨ e ≠ [])
     (hre : o.base.rangeEnd = txn.rangeEndOf esl e) :
     auth.permVerdict (GF := GF) M info o.key e .read GoInterface.nil ⊢ rangeClass M info o := by
   unfold rangeClass
   iintro H
   iexists e
   isplitl []
-  · ipureintro; rw [hre]; exact authEndOf_rangeEndOf esl e hl
+  · ipureintro; rw [hre]; exact authEnd_eq esl e hl hend
   · iapply (classRes_of_permVerdict M info o.key e .read) $$ H
 
 /-- The class of a delete `o` from its checks' verdicts (`IsDeleteRangePermitted`, and with
 `PrevKv` `IsRangePermitted`, on the request's slices). -/
 theorem deleteClass_of_verdicts (M : auth.AuthMode) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (o : OpFull) (esl : GoSlice) (e : GoString) (hl : e.length = sint.nat esl.len)
+    (hend : esl = slice.nil ∨ e ≠ [])
     (hre : o.base.rangeEnd = txn.rangeEndOf esl e) :
     auth.permVerdict (GF := GF) M info o.key e .write GoInterface.nil ∗
       (∀ _ : o.base.prevKV = true, auth.permVerdict M info o.key e .read GoInterface.nil) ⊢
@@ -639,7 +634,7 @@ theorem deleteClass_of_verdicts (M : auth.AuthMode) (info : go_etcd_io.etcd.serv
   iintro ⟨Hw, Hr⟩
   iexists e
   isplitl []
-  · ipureintro; rw [hre]; exact authEndOf_rangeEndOf esl e hl
+  · ipureintro; rw [hre]; exact authEnd_eq esl e hl hend
   iapply classRes_cons
   isplitl [Hw]
   · iapply (classRes_of_permVerdict M info o.key e .write) $$ Hw

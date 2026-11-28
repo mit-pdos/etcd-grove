@@ -44,7 +44,7 @@ def doRunM (api : Loc) (ms : List (SrvAt GF)) (o : OpFull) (c : w64) (F : mvcc.L
       □ rangeUpd ms (rangeWireOf o) Q) ∨
     (⌜o.t = W64 2 ∧ (putWireOf o).leaseID = W64 0⌝ ∗ floorsAt ms F ∗
       kvReqPre api (ms.map SrvAt.addr) (putUpd ms (putWireOf o) Q)) ∨
-    (⌜o.t = W64 3 ∧ (deleteWireOf o).base.rangeEnd ≠ [W8 0]⌝ ∗ floorsAt ms F ∗
+    (⌜o.t = W64 3⌝ ∗ floorsAt ms F ∗
       kvReqPre api (ms.map SrvAt.addr) (delUpd ms (deleteWireOf o) Q)))
 
 /-- `kv.Do(ctx, op)` on a `*kv` of the members `ms` (`isKV`, D44), for an `Op` `op` modelled by
@@ -124,8 +124,7 @@ abbrev kv.Delete.specM : Prop :=
     (F : mvcc.Log),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (isKV api ms ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ optsAt sl gs ∗
-      ⌜¬ opDeletePanics key gs ∧ (opDeleteModel key gs).t = W64 3 ∧
-        (deleteWireOf (opDeleteModel key gs)).base.rangeEnd ≠ [W8 0]⌝ ∗
+      ⌜¬ opDeletePanics key gs ∧ (opDeleteModel key gs).t = W64 3⌝ ∗
       floorsAt ms F ∗
       kvReqPre api (ms.map SrvAt.addr) (delUpd ms (deleteWireOf (opDeleteModel key gs)) Q) ∗
       ⌜opSizeOk (opDeleteModel key gs)⌝) }}

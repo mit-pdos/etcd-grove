@@ -197,9 +197,7 @@ theorem EtcdServer.Put.wp_proof
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %lb, %Hwire, Hok, %Lq, #HLq, %HLlb, #HQq⟩ | ⟨%Hre, #HaE, Hfail⟩)
     · subst Herr
-      have Hrq : rq' = apply.withHeader (irrPut op) hm := by
-        refine (Hwire.2.2.2 ?_)
-        simp [irrNoZeroEnd, apply.withHeader, irrPut, apply.irrEmpty]
+      have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
       subst Hrq
       iunfold appliedOk at Hok
       icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, Hrcpt, %Hwf⟩
@@ -257,9 +255,7 @@ theorem EtcdServer.Put.wp_proof
         icases Hfail with (⟨%hm, %rq', %Hwire, Herr⟩ | Hdep)
         · ileft
           iexists hm
-          have Hrq : rq' = apply.withHeader (irrPut op) hm := by
-            refine (Hwire.2.2.2 ?_)
-            simp [irrNoZeroEnd, apply.withHeader, irrPut, apply.irrEmpty]
+          have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
           iframe Herr
           iunfold hdrBoundM; ipureintro; trivial
@@ -281,9 +277,7 @@ theorem EtcdServer.Put.wp_proof
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, Hfail⟩)
     · subst Herr
-      have Hrq : rq' = apply.withHeader (irrPut op) hm := by
-        refine (Hwire.2.2.2 ?_)
-        simp [irrNoZeroEnd, apply.withHeader, irrPut, apply.irrEmpty]
+      have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
       subst Hrq
       iunfold appliedOkM at Hok
       icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, -, Hrcpt, %Hwf, -⟩
@@ -351,9 +345,7 @@ theorem EtcdServer.Put.wp_proof
         icases Hfail with (⟨%hm, %rq', %Hwire, Herr, #Hhb⟩ | Hdep)
         · ileft
           iexists hm
-          have Hrq : rq' = apply.withHeader (irrPut op) hm := by
-            refine (Hwire.2.2.2 ?_)
-            simp [irrNoZeroEnd, apply.withHeader, irrPut, apply.irrEmpty]
+          have Hrq : rq' = apply.withHeader (irrPut op) hm := Hwire
           subst Hrq
           ihave Herr := appliedErr_of_M _ _ _ _ _ _ $$ Herr
           iframe Herr

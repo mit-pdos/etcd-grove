@@ -232,7 +232,7 @@ theorem apply.checkTxnReqs_of
     · -- a range
       iunfold txn.rangeRequestIs at Hr
       icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %x1, %x2, %x3, %x4, %x5, %x6, %x7, %x8, %x9, %x10,
-        %x11, #HK, #Hk, #HE, #He, -, -, -, -, -, -, -, -, -, -, -, %Ho, %Hkb⟩
+        %x11, #HK, #Hk, #HE, #He, -, -, -, -, -, -, -, -, -, -, -, %Ho, %Hkb, %Hend⟩
       wp_auto
       simp only [Hrn, decide_false]
       wp_auto
@@ -265,7 +265,7 @@ theorem apply.checkTxnReqs_of
           unfold apply.rangeClass
           iexists e
           isplitl []
-          · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+          · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
           · rw [Ho]; simp only [txn.rangeOpOf.proj_key]
             iapply (apply.classRes_of_permVerdict on info k e .read) $$ Hv1
       | ok e' =>
@@ -322,7 +322,7 @@ theorem apply.checkTxnReqs_of
         iapply HΦ; iframe Hai Hrd Hu; isplitr; (first | iexact HeI9 | iexact HeI8 | iexact HeI7 | iexact HeI6 | iexact HeI5 | iexact HeI4 | iexact HeI3 | iexact HeI2 | iexact HeI1 | iapply authApplyErrIs_nil); isplitr; (ipureintro; first | assumption | (intro _; rfl)); (iintro %h; cases h)
     · -- a delete
       iunfold txn.deleteRangeRequestIs at Hr
-      icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %pk, #HK, #Hk, #HE, #He, #HPK, %Ho, %Hkb⟩
+      icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %pk, #HK, #Hk, #HE, #He, #HPK, %Ho, %Hkb, %Hend⟩
       wp_auto
       simp only [Hrn, decide_false]
       wp_auto
@@ -357,7 +357,7 @@ theorem apply.checkTxnReqs_of
             unfold apply.deleteClass
             iexists e
             isplitl []
-            · ipureintro; rw [Ho]; simp only [txn.deleteOpOf.proj_base]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+            · ipureintro; rw [Ho]; simp only [txn.deleteOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
             · rw [Ho]; simp only [txn.deleteOpOf.proj_key, txn.deleteOpOf.proj_base, Bool.false_eq_true, ↓reduceIte]
               iapply (apply.classRes_of_permVerdict on info k e .write) $$ Hv3
         | ok e' =>
@@ -403,7 +403,7 @@ theorem apply.checkTxnReqs_of
           unfold apply.deleteClass
           iexists e
           isplitl []
-          · ipureintro; rw [Ho]; simp only [txn.deleteOpOf.proj_base]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+          · ipureintro; rw [Ho]; simp only [txn.deleteOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
           · rw [Ho]; simp only [txn.deleteOpOf.proj_key, txn.deleteOpOf.proj_base, ↓reduceIte]
             iapply apply.classRes_cons
             isplitl []
@@ -514,7 +514,7 @@ theorem apply.checkTxnPermission_loeb
     · ipureintro; exact hp
     · ipureintro; exact hcm
     iunfold txn.compareIs at Hp
-    icases Hp with ⟨%Hpn, %ksl, %esl, %e, %u, -, -, #HK, #Hk, #HE, #He, %Hce, -, -, -, %Hkb⟩
+    icases Hp with ⟨%Hpn, %ksl, %esl, %e, %u, -, -, #HK, #Hk, #HE, #He, %Hce, -, -, -, %Hkb, %Hend⟩
     wp_auto
     wp_apply HRange $$ %ai %info %dq %ksl %esl %cm.key %e %DFrac.discard %DFrac.discard [Hai Hrd] as %err ⟨Hai, -, -, Hrd, #HeI7, %Hof7, #Hv7⟩
     · iframe; iframe #; try (ipureintro; exact Hkb)
@@ -530,7 +530,7 @@ theorem apply.checkTxnPermission_loeb
       · ihave %Hel := ownSlice_len _ _ _ $$ He
         have hsn : sint.nat (n + W64 1) = sint.nat n + 1 := by unfold sint.nat at *; word
         rw [hsn, List.take_add_one, show t.cmps[sint.nat n]? = some cm from hcm, Option.toList_some]
-        iapply (apply.cmpsClass_snoc on info _ cm e (by rw [Hce]; exact apply.authEndOf_rangeEndOf esl e Hel.1))
+        iapply (apply.cmpsClass_snoc on info _ cm e (by rw [Hce]; exact apply.authEnd_eq esl e Hel.1 Hend))
         iframe Hcc
         iapply (apply.classRes_of_permVerdict on info cm.key e .read) $$ Hv7
     | ok e' =>

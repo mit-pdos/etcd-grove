@@ -42,7 +42,7 @@ theorem apply.authApplierV3.Range.wp_proof :
   ihave #Hr' := Hr
   iunfold txn.rangeRequestIs at Hr'
   icases Hr' with ⟨%Hrn, %ksl, %esl, %k, %e, %x1, %x2, %x3, %x4, %x5, %x6, %x7, %x8, %x9, %x10,
-    %x11, #HK, #Hk, #HE, #He, -, -, -, -, -, -, -, -, -, -, -, %Ho, %Hkb⟩
+    %x11, #HK, #Hk, #HE, #He, -, -, -, -, -, -, -, -, -, -, -, %Ho, %Hkb, %Hend⟩
   ihave %Hel := ownSlice_len _ _ _ $$ He
   have hkey : o.key = k := by rw [Ho]; simp only [txn.rangeOpOf.proj_key]
   have hre : o.base.rangeEnd = txn.rangeEndOf esl e := by rw [Ho]; simp only [txn.rangeOpOf.proj_base]
@@ -85,7 +85,7 @@ theorem apply.authApplierV3.Range.wp_proof :
   wp_auto
   ihave #Hrc' : apply.rangeClass (GF := GF) E.authMode info o $$ []
   · rw [← hkey]
-    iapply (apply.rangeClass_of_verdict E.authMode info o esl e Hel.1 hre) $$ Hpv
+    iapply (apply.rangeClass_of_verdict E.authMode info o esl e Hel.1 Hend hre) $$ Hpv
   ihave #Hrc := apply.reqClass_range E.authMode info rq o Hk.1 Hk.2.1 $$ Hrc'
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩

@@ -362,7 +362,7 @@ theorem pbRangeRequestT_reqSat : (pbRangeRequestT (GF := GF)).ReqSat := by
     iframe HK Hks HE Hes HL HR HSO HST HS HKO HCO H1 H2 H3 H4
     isplitr
     · ipureintro; rw [He'.1]; refine (getOk_eq hg).trans ?_; simp
-    · ipureintro; exact len_bound ksl o.key hk Hk'.2.2.1
+    · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd Hes.2⟩
   · ipureintro; trivial
 
 /-- **`pbDeleteRangeRequest` with its store.** -/
@@ -438,7 +438,7 @@ theorem pbDeleteRangeRequestT_reqSat : (pbDeleteRangeRequestT (GF := GF)).ReqSat
     iframe HK Hks HE Hes HP
     isplitr
     · ipureintro; rw [He'.1]; refine (delOk_eq hd).trans ?_; simp
-    · ipureintro; exact len_bound ksl o.key hk Hk'.2.2.1
+    · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd Hes.2⟩
   · ipureintro; trivial
 
 /-! ## Transaction responses -/

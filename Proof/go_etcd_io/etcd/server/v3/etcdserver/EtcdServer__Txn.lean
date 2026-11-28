@@ -476,7 +476,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         iunfold txnClassFrom
         iexists tw, L
         iframe Hv
-        ipureintro; exact ⟨Htw, HL⟩
+        ipureintro; exact ⟨Htw, apply.txnCheckedW_of tw L HL⟩
       · iintro %hne
         ihave ⟨%x, %hx, -, Hw⟩ := Hrf $$ %hne
         iexists x; iframe Hw; ipureintro; exact hx
@@ -993,7 +993,7 @@ theorem EtcdServer.Txn.wp_proof
         icases Hok with ⟨%x, %x', %oc, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, Hrcpt, %Hwf⟩
         obtain ⟨Hstep, Hfl, Hxlb, Hskip⟩ := Hstep0
         have Hk : apply.dispatchKind rq' = .txn := by
-          rw [Hwire.2.2.1]
+          rw [Hwire]
           simp [apply.dispatchKind, apply.withHeader, irrTxn, apply.irrEmpty]
         have Hfl' := Hfl rfl (by unfold apply.isFloorKind; rw [Hk])
         iunfold apply.dispatchAnswer at Hans
@@ -1036,13 +1036,8 @@ theorem EtcdServer.Txn.wp_proof
         · isplitr
           · ipureintro; exact Hwf
           -- (auth-lease S3b D7) a plain transaction's path names lease `0` only
-          have hz : irrNoZeroEnd (irrTxn tw) := by
-            refine ⟨?_, ?_, ?_⟩
-            · intro _ h; simp [irrTxn, apply.irrEmpty] at h
-            · intro _ h; simp [irrTxn, apply.irrEmpty] at h
-            · intro t'' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Htp.2.1
           have ht' : t' = tw.toModel := by
-            have := Hwire.2.2.2 hz
+            have := Hwire
             subst this
             simp [apply.withHeader, irrTxn] at Ht'
             exact Ht'.symm
@@ -1051,8 +1046,8 @@ theorem EtcdServer.Txn.wp_proof
           rw [ht']
           exact txnPathsLeaseOk_of_plain _ _ _ _ Htp.1
         ipureintro
-        refine ⟨trivial, Hwire, Ht', fun hz => ?_, Hstep, Hfl' log' false rfl, Hskip⟩
-        have := Hwire.2.2.2 hz
+        refine ⟨trivial, Hwire, Ht', ?_, Hstep, Hfl' log' false rfl, Hskip⟩
+        have := Hwire
         subst this
         simp [apply.withHeader, irrTxn] at Ht'
         exact Ht'.symm
@@ -1195,12 +1190,7 @@ theorem EtcdServer.Txn.wp_proof
       (try wp_auto)
       icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, #HLq, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, Hfail⟩)
       · subst Herr
-        have hz : irrNoZeroEnd (apply.withHeader (irrTxn tw) hm) := by
-          refine ⟨?_, ?_, ?_⟩
-          · intro _ h; simp [apply.withHeader, irrTxn, apply.irrEmpty] at h
-          · intro _ h; simp [apply.withHeader, irrTxn, apply.irrEmpty] at h
-          · intro t' h; simp only [apply.withHeader_txn, irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.1
-        have Hrq : rq' = apply.withHeader (irrTxn tw) hm := Hwire.2.2.2 hz
+        have Hrq : rq' = apply.withHeader (irrTxn tw) hm := Hwire
         subst Hrq
         iunfold appliedOkM at Hok
         icases Hok with ⟨%x, %x', %oc, %skip, %Hstep0, Hans, #Hcert, HMint, #Hwit, Hcok, -, Hrcpt, %Hwf, -⟩

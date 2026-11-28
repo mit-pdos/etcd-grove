@@ -62,7 +62,7 @@ local macro "rs_get" : tactic => `(tactic| (
       iexists ksl, esl, k, e, rev0, limit, order, target, ser, ko, co, minM, maxM, minC, maxC
       iframe HK Hlim Hrev
       iframe #
-      ipureintro; exact ⟨Ho, Hkb⟩
+      ipureintro; exact ⟨Ho, Hkb, Hend⟩
     isplitr
     · ipureintro; exact Hvst
     iintro !> %resp Hch
@@ -80,8 +80,8 @@ local macro "rs_why" : tactic => `(tactic| (
   first
     | (ihave #HsW := rangeWhyOut_off s E.authMode n tok o (GoInterface.ok sei) hon)
     | (ihave %Hel := ownSlice_len _ _ _ $$ Hes
-       have he : apply.authEndOf o.base.rangeEnd e := by
-         rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+       have he : e = o.base.rangeEnd := by
+         rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
        ihave #HsW1 := rangeWhy_of_serialWhy s E.authMode n n (Nat.le_refl _) _ o e he
          (GoInterface.ok sei) (by intro h; cases h) $$ HsW0
        ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
@@ -178,7 +178,7 @@ theorem EtcdServer.RangeStream.wp_proof
   iunfold rangeRequestOwn at Hr
   icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %rev0, %limit, %order, %target, %ser, %ko, %co, %minM,
     %maxM, %minC, %maxC, HK, #Hks, #HE, #Hes, Hlim, Hrev, #Hord, #Htgt, #Hser, #Hko, #Hco, #HminM,
-    #HmaxM, #HminC, #HmaxC, %Ho, %Hkb⟩
+    #HmaxM, #HminC, #HmaxC, %Ho, %Hkb, %Hend⟩
   -- `ctx := rs.Context()`
   iunfold rangeStreamCtx at HrsC
   icases HrsC with ⟨%si, %Hsi, #HCtx⟩
@@ -395,7 +395,7 @@ theorem EtcdServer.RangeStream.wp_proof
           iexists e
           isplitl []
           · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
-            exact apply.authEndOf_rangeEndOf esl e Hel.1
+            exact apply.authEnd_eq esl e Hel.1 Hend
           · rw [Ho]; simp only [txn.rangeOpOf.proj_key]
             iapply (apply.classRes_of_permVerdict E.authMode info k e .read) $$ Hpv
         · iintro %_; itrivial
@@ -476,7 +476,7 @@ theorem EtcdServer.RangeStream.wp_proof
           iexists e
           isplitl []
           · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
-            exact apply.authEndOf_rangeEndOf esl e Hel.1
+            exact apply.authEndOf_of_eq _ _ (apply.authEnd_eq esl e Hel.1 Hend)
           · rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
             iexact Hpv
         · iintro %_

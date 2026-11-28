@@ -3271,7 +3271,7 @@ the server at `addr`, then `If`/`Then`/`Else`), whose operations are plain (as `
 `c` and has the floor `F`: `nil` and the reply's message `m` with `txnReplied` at `c` and `F` for
 the transaction the server decodes (`txnWireOf b.model`), with (2026-10-15, unit T2) `Q` of the
 state at which the caller's update over the whole state, `kvOpAu1 (.txn (txnWireOf b.model)) Q`,
-linearized a writing transaction (plain in the KV model, `txn.txnPlain`, no range end `[0]`; a
+linearized a writing transaction (plain in the KV model, `txn.txnPlain`; a
 read-only one takes no update, `Q` trivial; unit W-M3: in `txnReplied`, the state of the log the
 transaction met); or an error and no reply. A writing transaction's update is `txnAuOk`:
 persistent; a linearizable read-only one may take a read update (`kvReadAu`), whose `□ Q` at the
@@ -3289,8 +3289,8 @@ theorem client_txn_end_to_end (tp : Loc) (addr : List GoString) (E : apply.AEnv 
           -- (2026-10-20, linkv-txn stage B2) a linearizable read-only one's read update
           (⌜txn.txnReadonly (txnWireOf b.model) = true ∧
             txn.txnSerializable (txnWireOf b.model) = false⌝ ∗ kvReadAu γr.kv Q) ∨
-          (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model) ∧
-            txnNoZeroEnd (txnWireOf b.model)⌝ ∗ txnAuOk tp addr γr.kv (.txn (txnWireOf b.model)) Q)) }}
+          (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
+            txnAuOk tp addr γr.kv (.txn (txnWireOf b.model)) Q)) }}
       (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
         (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (

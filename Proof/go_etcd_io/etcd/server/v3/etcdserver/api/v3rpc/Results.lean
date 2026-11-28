@@ -718,7 +718,7 @@ matched), the corrupt alarm not raised (`deleteRange_applied_model`). -/
 theorem deleteRange_end_to_end_model (op op' : OpFull) (hm : apply.HeaderModel)
     (rq' : apply.IRRModel) (x x' : apply.ApplyKV) (l : mvcc.Log) (skip on ns cr : Bool)
     (hc : x.chain = apply.alarmChain on ns cr)
-    (hw : irrWireOf (apply.withHeader (irrDeleteRange op) hm) rq')
+    (hw : rq' = apply.withHeader (irrDeleteRange op) hm)
     (hop : rq'.deleteRange = some op')
     (h : apply.applyStep rq' true x x' (.dispatched (.applied l false) skip)) :
     x'.log = mvcc.commitLog x.log (txn.delChanges (mvcc.stateAfter x.log) op') ∧ cr = false := by

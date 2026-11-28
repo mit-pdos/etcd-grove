@@ -15,7 +15,7 @@ specs are trust-boundary contracts (names-only, `server.go`):
 Their contracts take `srvMonitorPermitM on s E ρ` (`MonitorsOn.lean`): the server's request
 path in the auth mode `on`, the server's id field `lid`, and the proposals' permission
 (`reqPropOkM`, with a trivial result) for exactly those requests (`monitorReq lid`), a plain
-non-write request of one of the two kinds with no range end `[0]` (no range, delete or transaction
+non-write request of one of the two kinds (no range, delete or transaction
 field set), for a member's attributes the server's own id `lid`, and for a version a valid one not
 above the server's (2026-11-02, the cluster-rows stage: the id and the bound; until then the
 mode-off `srvMonitorPermit`, used by no spec, deleted). So the committed entries they produce have the shapes the KV
@@ -53,7 +53,7 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver
 
 /-- **The requests the monitors propose** (pure): a member's attributes, or a valid cluster
-version, with no range end `[0]` and no auth request field set (`needAdminPermission`: D19k,
+version, with no auth request field set (`needAdminPermission`: D19k,
 2026-10-18, the KV model's `plainReq` asks it), and (D22, 2026-10-23) no side-effect-free field
 set (`noSideEffect`: the monitors' requests set only their own field); (2026-11-02, the
 cluster-rows stage) the attributes' member is the server's own id `lid` (`publishV3`: `Member_ID:
@@ -62,7 +62,7 @@ after) and the version is not above the server's (`semverAtMostServer`: `monitor
 proposes `Major.Minor.0` of the members' minimum, the local member's among them, or `3.0.0`). Their
 kinds are plain (`putgetKind_cluster`). -/
 def monitorReq (lid : w64) (rq : apply.IRRModel) : Prop :=
-  (irrNoZeroEnd rq ∧ apply.needAdminPermission rq = false ∧ apply.noSideEffect rq = false ∧
+  (apply.needAdminPermission rq = false ∧ apply.noSideEffect rq = false ∧
     (apply.dispatchKind rq = .clusterMemberAttrSet ∨
       (apply.dispatchKind rq = .clusterVersionSet ∧
         ∀ v, rq.clusterVersionSet = some v → apply.semverValid v))) ∧
@@ -72,7 +72,7 @@ def monitorReq (lid : w64) (rq : apply.IRRModel) : Prop :=
 /-- A monitor's request has a good shape. -/
 theorem rqShape_of_monitorReq (lid : w64) (rq : apply.IRRModel) (h : monitorReq lid rq) :
     rqShape .none rq := by
-  obtain ⟨⟨-, -, -, hk⟩, -, hsv⟩ := h
+  obtain ⟨⟨-, -, hk⟩, -, hsv⟩ := h
   refine ⟨fun on => ?_, fun log _ => ?_⟩
   · unfold apply.dispatchOk
     rcases hk with hk | ⟨hk, -⟩ <;> rw [hk] <;> exact ⟨by decide, fun h => by cases h⟩

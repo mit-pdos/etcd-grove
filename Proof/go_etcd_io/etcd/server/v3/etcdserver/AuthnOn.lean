@@ -74,8 +74,7 @@ theorem reqPropOkM_true_authn (γ : ServerRaftNames) (γk : KVNames)
   iright
   ileft
   ipureintro
-  exact ⟨adminPropOk_authenticate name pre h,
-    irrNoZeroEnd_admin _ rfl rfl rfl, by simp [apply.needAdminPermission, apply.withHeader,
+  exact ⟨adminPropOk_authenticate name pre h, by simp [apply.needAdminPermission, apply.withHeader,
       irrAuthenticate, apply.irrEmpty], rfl⟩
 
 /-- **An `Authenticate`'s answer, read out of `raftRequest`'s success** (with auth on at `γa`):
@@ -136,7 +135,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   · iframe; iframe #
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, -⟩)
   · subst Herr
-    have hrq := irrWireOf_eq _ rq' hm Hwire (irrNoZeroEnd_admin _ rfl rfl rfl)
+    have hrq := Hwire
     have hk : apply.dispatchKind rq' = .authenticate := by
       rw [hrq]; exact dispatchKind_irrAuthenticate name pre hm
     ihave ⟨%am, %rp, %v, %Hp, Hrp, %Hvu, #Ht⟩ := appliedOkM_authn E ρ γa hγa rq' F resp L hk $$ Hok
