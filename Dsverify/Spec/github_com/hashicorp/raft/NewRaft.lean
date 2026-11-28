@@ -37,7 +37,8 @@ configuration's voters is `DecodeConfiguration`'s (`γ.cv = cfgDec γ.srvs`; `is
 (hraft_robust rcl) With `RestoreCommittedLogs` on, the log store is a `CommitTrackingLogStore` (else
 `restoreFromCommittedLogs` returns `ErrIncompatibleLogStore`), and the entries up to its written commit
 index are applied before the scan. A store holding a snapshot gives
-`FirstIndex` as its smallest key (`isLogStoreFirst`, for fix 2). -/
+`FirstIndex` as its smallest key (`isLogStoreFirst`, for fix 2); so does one of a server whose `rc.fx` is set
+(hraft_robust lo: `isRaft` keeps it, for the compactions, and then every stored key is at least `lo`). -/
 abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
   ThreadBoundLe GF (2 ^ 28) →
   ∀ (cp : Loc) (c : Config) (fsmI logsI stableI snapsI transI : GoInterfaceOk) (rpcCh : Loc)
@@ -57,7 +58,7 @@ abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
      ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
      ghostVar rc.dur.pw 1 (none : Option Pend) ∗
      dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∗
-     ⌜RecOk X⌝ ∗ (⌜X.lat = none⌝ ∨ isLogStoreFirst logsI rc.ownL) ∗
+     ⌜RecOk X⌝ ∗ (⌜X.lat = none ∧ rc.fx = false⌝ ∨ isLogStoreFirst logsI rc.ownL) ∗
      ⌜γ.cv = cfgDec γ.srvs ∧ ∃ ss, srvsOk γ ss ∧ γ.g = genesisOf ss⌝ ∗ rc.fsmOwn 0 ∗ rtok tid }}
     (App (App (App (App (App (App (Val (@! github_com.hashicorp.raft.NewRaft)) (Val #cp)) (Val #(GoInterface.ok fsmI))) (Val #(GoInterface.ok logsI))) (Val #(GoInterface.ok stableI))) (Val #(GoInterface.ok snapsI))) (Val #(GoInterface.ok transI)))
   {{ (r : Loc), RET (PairV #r #interface.nil);

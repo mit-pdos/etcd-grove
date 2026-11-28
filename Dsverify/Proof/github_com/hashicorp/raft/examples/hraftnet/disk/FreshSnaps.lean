@@ -31,8 +31,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.FreshSnaps.wp_proof
     (wp_snapFile : github_com.hashicorp.raft.examples.hraftnet.disk.snapFile.spec (GF := GF) (hG := hG))
     (wp_persist : github_com.hashicorp.raft.examples.hraftnet.disk.Snaps.persist.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.disk.FreshSnaps.spec (GF := GF) (hG := hG) := by
-  intro γd f R qc dir Qc Wf st hf hname
-  iintro %Φ #Hpkg #Hos #Hsh #Hdi Hds Hdh Hcp HWf HΦ
+  intro g qc dir Qc Wf hf hname
+  iintro %Φ #Hpkg #Hos #Hsh #Hdi #Hinv Hrec Hdh Hcp HΦ
   wp_func_call
   wp_call
   try wp_auto
@@ -42,9 +42,6 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.FreshSnaps.wp_proof
   iStructNamed «$r0»
   ihave Hmem : snapsMemAt «$r0_ptr» emptySnap false zeroValDef slice.nil $$ [has meta' data nextID]
   · unfold snapsMemAt emptySnap; iframe; ipureintro; rfl
-  imod (snap_boot_fresh γd f R Qc Wf st ⊤) $$ Hds HWf with ⟨%g, %Hg, #Hinv, Htk, Hl, Hrec⟩
-  obtain ⟨hgd, hgf, hgR⟩ := Hg
-  subst hgd hgf hgR
   ipersist file
   wp_bind (App (Val #(methods (go.GoType.PointerType Snaps.ty) go!"persist" #«$r0_ptr»)) (Val #()))
   iapply (wp_persist g «$r0_ptr» emptySnap false zeroValDef slice.nil qc) $$ Hpkg file [] Hos Hsh Hdi Hmem Hdh Hcp
@@ -61,8 +58,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.FreshSnaps.wp_proof
   ipersist mu
   try wp_auto
   imodintro
-  iapply HΦ $$ %g %«$r0_ptr» [] [] Htk Hl HWf
-  · ipureintro; exact ⟨rfl, rfl, rfl⟩
+  iapply HΦ $$ %«$r0_ptr» [] HWf
   · iunfold isSnaps; iexists «$v0_ptr»; iframe #; ipureintro; exact hf
 
 end proof

@@ -364,7 +364,7 @@ theorem Work.wp_proof_dist
     simp [TxnModel.empty, t1M]
   (try wp_auto)
   have hk1 : keyOfK go!"a" who go!"t" ≠ [] := keyOfK_ne_nil _ _ _ (by decide)
-  obtain ⟨hp1, hin1, hsh1, hro1, hpl1⟩ := t1M_ok (keyOfK go!"a" who go!"t") go!"vt" hk1
+  obtain ⟨hp1, hin1, -, hro1, hpl1⟩ := t1M_ok (keyOfK go!"a" who go!"t") go!"vt" hk1
   have hop1 : akOpGranted who (.txn (txnWireOf (t1M (keyOfK go!"a" who go!"t") go!"vt"))) →
       opHistOk (.txn (txnWireOf (t1M (keyOfK go!"a" who go!"t") go!"vt"))) := by
     intro h
@@ -375,7 +375,7 @@ theorem Work.wp_proof_dist
   wp_apply (work_commitD wp_Commit cl api tp a V Γ cfg γR who γz hs Lset r ci cd
       ⟨t1M (keyOfK go!"a" who go!"t") go!"vt", false, true, false⟩ (by simp [TxnModel.plain, TxnOp.plain, t1M]) hin1
       (t1M_size _ _ (keyOfK_principal_le hwho (by decide) (by decide)) (by decide))
-      hro1 hpl1 hsh1 hop1)
+      hro1 hpl1 hop1)
     $$ [$Hlt Hobj] as %resp %err ⟨Hlt, %Herr, Hres⟩
   · iframe #
     iframe Hobj
@@ -461,7 +461,7 @@ theorem Work.wp_proof_dist
     simp [TxnModel.empty, t2M]
   (try wp_auto)
   have hk2 : keyOfK go!"c" who go!"t1" ≠ [] := keyOfK_ne_nil _ _ _ (by decide)
-  obtain ⟨hp2, hin2, hsh2, hro2, hpl2⟩ := t2M_ok (keyOfK go!"a" who go!"t1")
+  obtain ⟨hp2, hin2, -, hro2, hpl2⟩ := t2M_ok (keyOfK go!"a" who go!"t1")
     (keyOfK go!"c" who go!"t1") go!"vt" (keyOfK_ne_nil _ _ _ (by decide)) hk2
   have hng2 : ¬ akOpGranted who (.txn (txnWireOf
       (t2M (keyOfK go!"a" who go!"t1") (keyOfK go!"c" who go!"t1") go!"vt"))) := fun h =>
@@ -472,7 +472,7 @@ theorem Work.wp_proof_dist
       (by simp [TxnModel.plain, TxnOp.plain, t2M]) hin2
       (t2M_size _ _ _ (keyOfK_principal_le hwho (by decide) (by decide))
         (keyOfK_principal_le hwho (by decide) (by decide)) (by decide))
-      hro2 hpl2 hsh2 (fun h => absurd h hng2))
+      hro2 hpl2 (fun h => absurd h hng2))
     $$ [$Hlt Hobj] as %resp %err ⟨Hlt, %Herr, -⟩
   · iframe #
     iframe Hobj
@@ -563,7 +563,7 @@ theorem Work.wp_proof_dist
     simp [TxnModel.empty, t3M]
   (try wp_auto)
   have hk2 : keyOfK go!"c" who go!"t2" ≠ [] := keyOfK_ne_nil _ _ _ (by decide)
-  obtain ⟨hp3, hin3, hsh3, hro3, hpl3⟩ := t3M_ok
+  obtain ⟨hp3, hin3, -, hro3, hpl3⟩ := t3M_ok
     (compareM (cmpKeyM .value (keyOfK go!"a" who go!"0")) .eq (.str go!"none"))
     (keyOfK go!"a" who go!"t2") (keyOfK go!"c" who go!"t2") go!"vt"
     ⟨keyOfK_ne_nil _ _ _ (by decide), Or.inl rfl⟩ (by simp [compareM, cmpKeyM])
@@ -582,7 +582,7 @@ theorem Work.wp_proof_dist
           by simp [compareM, cmpKeyM], by simp [compareM, cmpKeyM]⟩
         (keyOfK_principal_le hwho (by decide) (by decide))
         (keyOfK_principal_le hwho (by decide) (by decide)) (by decide))
-      hro3 hpl3 hsh3 (fun h => absurd h hng3))
+      hro3 hpl3 (fun h => absurd h hng3))
     $$ [$Hlt Hobj] as %resp %err ⟨Hlt, %Herr, -⟩
   · iframe #
     iframe Hobj

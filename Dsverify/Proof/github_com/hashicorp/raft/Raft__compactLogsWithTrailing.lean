@@ -33,12 +33,33 @@ theorem github_com.hashicorp.raft.Raft.compactLogsWithTrailing.wp_proof
     github_com.hashicorp.raft.Raft.compactLogsWithTrailing.spec (GF := GF) (hG := hG) :=
   fun r γ rc i x li tl tid => by
   wp_start as ⟨#Hr, #Hcx, #Hlx, #Hdx, %Hx, Htok⟩
-  ihave ⟨%lsx, #Hlsf, #Hls, -⟩ := isRaft_logStore r γ rc i $$ Hr
+  ihave ⟨%lsx, #Hlsf, #Hls, #Hfx⟩ := isRaft_logStoreFx r γ rc i $$ Hr
   ihave #HlogC := isRaft_durInv r γ rc i $$ Hr
   unfold isLogStore
   icases Hls with ⟨-, #HFirst, -, -, -, #HDel, -⟩
   wp_auto
-  wp_apply HFirst $$ Htok as %mn Htok
+  -- (hraft_robust lo) the first index: with `rc.fx`, the exact one (`loLb` of it, or `≤ 1`)
+  wp_bind (App (Val #(methods _ _ _)) _)
+  iapply (wp_wand (Φ := fun v => iprop(rtok tid ∗ ∃ mn : w64, ⌜v = PairV #mn #interface.nil⌝ ∗
+      (⌜rc.fx = false⌝ ∨ ⌜uint.nat mn ≤ 1⌝ ∨ loLb rc (uint.nat mn))))) $$ [Htok] [-]
+  · icases Hfx with (%hfx | ⟨%hfx, #HFI⟩)
+    · iapply HFirst $$ Htok
+      iintro %r Htok
+      iframe; iexists r; isplitr; · ipureintro; rfl
+      ileft; ipureintro; exact hfx
+    · unfold isLogStoreFirst
+      iapply HFI $$ Htok
+      iapply (snapProof.logCell_first γ rc i hfx
+        (fun r => iprop(rtok tid -∗ rtok tid ∗ ∃ mn : w64, ⌜PairV #r #interface.nil = PairV #mn #interface.nil⌝ ∗
+          (⌜rc.fx = false⌝ ∨ ⌜uint.nat mn ≤ 1⌝ ∨ loLb rc (uint.nat mn)))))
+      iframe HlogC
+      iintro %r Hr0 Htok
+      isplitl [Htok]; · iexact Htok
+      iexists r; isplitr; · ipureintro; rfl
+      iright; iexact Hr0
+  iintro %v ⟨Htok, %mn, %hv, #Hmn⟩
+  subst hv
+  wp_auto
   wp_if_destruct
   · iapply HΦ; iframe; ipureintro; rfl
   wp_apply wp_min
@@ -58,14 +79,16 @@ theorem github_com.hashicorp.raft.Raft.compactLogsWithTrailing.wp_proof
     · iapply monoNatLbOwn_le (uint.nat mx) Hmxx $$ Hcx
     isplitr
     · iapply monoNatLbOwn_le (uint.nat mx) Hmxx $$ Hlx
-    iapply durLb_mono γ i (uint.nat x) (uint.nat mx) Hmxx $$ Hdx
+    isplitr
+    · iapply durLb_mono γ i (uint.nat x) (uint.nat mx) Hmxx $$ Hdx
+    iexact Hmn
   iintro -
   ihave #Hcm : compLb rc (uint.nat mx) $$ []
   · unfold compLb; iapply monoNatLbOwn_le (uint.nat mx) Hmxx $$ Hcx
   ihave #Hlm : latLb rc (uint.nat mx) $$ []
   · unfold latLb; iapply monoNatLbOwn_le (uint.nat mx) Hmxx $$ Hlx
   iapply (snapProof.logCell_compact γ rc i (uint.nat mn) (uint.nat mx) _)
-  iframe HlogC Hcm Hlm
+  iframe HlogC Hcm Hlm Hmn
   wp_auto
   iapply HΦ; iframe; ipureintro; rfl
 

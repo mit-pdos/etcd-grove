@@ -93,6 +93,18 @@ func ServerR(id uint64, dir string) {
 	if err := raft.ValidateConfig(conf); err != nil {
 		return
 	}
+	// The transport after n0 is known (on a first start, from the orchestrator): its RPCs' meaning
+	// is the protocol of the drawn size (nothing listens before Accept, below).
+	n0, ok := readN0(dir)
+	var persisted chan struct{}
+	if ok {
+		go awaitConfDurable(hraftnet.ConfAddrs()[id-1], n0, nil, nil)
+	} else {
+		ch := make(chan uint64, 1)
+		persisted = make(chan struct{})
+		go awaitConfDurable(hraftnet.ConfAddrs()[id-1], 0, ch, persisted)
+		n0 = <-ch
+	}
 	trans := rpctransport.New(serverAddr(id), peers(), time.Duration(hraftnet.RPCTimeoutMs)*time.Millisecond)
 	srv := rpc.NewServer()
 	if err := srv.Register(trans.Receiver()); err != nil {
@@ -100,9 +112,7 @@ func ServerR(id uint64, dir string) {
 	}
 	var d *disk.Disk
 	var snaps *disk.Snaps
-	n0, ok := readN0(dir)
 	if ok {
-		go awaitConfDurable(hraftnet.ConfAddrs()[id-1], n0, nil, nil)
 		var err error
 		if d, err = disk.Open(dir); err != nil {
 			return
@@ -111,10 +121,6 @@ func ServerR(id uint64, dir string) {
 			return
 		}
 	} else {
-		ch := make(chan uint64, 1)
-		persisted := make(chan struct{})
-		go awaitConfDurable(hraftnet.ConfAddrs()[id-1], 0, ch, persisted)
-		n0 = <-ch
 		d = disk.Fresh(dir)
 		snaps = disk.FreshSnaps(dir)
 		if id <= n0 {

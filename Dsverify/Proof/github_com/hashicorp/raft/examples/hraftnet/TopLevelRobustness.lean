@@ -17,6 +17,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Mains
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.BootCmdsLinked
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Bridge
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.StableBoot
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.BootLinked
 
 @[expose] public section
 
@@ -536,6 +537,30 @@ theorem hraft_robust_of [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Sema
     iempintro
 
 #print axioms hraft_robust_of
+
+/-- **hraft with servers that crash and restart** (the statement's file, `hraft_robust`):
+`hraft_robust_of` at the restartable servers' precondition `rserver.rsrvPc`, its first generation
+(`rserver.rsrvPc_first`) and every generation's boot (`rserver.rsrvPc_crashBoot1` .. `6`,
+`rserver/BootLinked.lean`). -/
+theorem hraft_robust : hraft_robust.spec := by
+  intro gctx lctx sem s0 s1 s2 s3 s4 s5 r1 r2 r3 r4 r5 r6 bvi σ g hdir
+  refine hraft_robust_of (Pc := fun K j L => rserver.rsrvPc K j L) ?_ ?_ σ g hdir
+  · intro G π _ K j hj st hst hroot hempty
+    exact rserver.rsrvPc_first K j hj st hst hroot hempty
+  · intro G π _ K j e hj he
+    obtain ⟨h1, h6⟩ := hj
+    have hj' : j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 := by omega
+    rcases hj' with rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp only [rserverBoots, Nat.reduceSub, List.getElem?_cons_zero, List.getElem?_cons_succ,
+        Option.some.injEq] at he <;> subst he
+    · exact rserver.rsrvPc_crashBoot1 K
+    · exact rserver.rsrvPc_crashBoot2 K
+    · exact rserver.rsrvPc_crashBoot3 K
+    · exact rserver.rsrvPc_crashBoot4 K
+    · exact rserver.rsrvPc_crashBoot5 K
+    · exact rserver.rsrvPc_crashBoot6 K
+
+#print axioms hraft_robust
 
 end crash
 

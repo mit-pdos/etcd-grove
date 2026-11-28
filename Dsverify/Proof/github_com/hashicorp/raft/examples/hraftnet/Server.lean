@@ -407,7 +407,7 @@ theorem Server.wp_proof
   have hic : (initSrv (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int)))).cidx = 0 := by
     unfold initSrv; split <;> rfl
   ihave Hvac : srvVacant (K.γs n) (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) (sidOf (W64 (j : Int)))
       (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) $$ [Hown Hdur Hlcp Htc Hcc Hl1 Hkv2 Hssown]
   · unfold srvVacant latestDurV freshDur
     dsimp only
@@ -419,7 +419,7 @@ theorem Server.wp_proof
       by_cases hm : sidOf (W64 (j : Int)) ∈ (K.γs n).cv (K.γs n).g.data
       · rw [if_pos hm] at h1
         simp only [initSrv, hm, ite_true]
-        refine ⟨⟨?_, ?_⟩, by omega, ⟨by rw [h2]; rfl, Or.inl rfl⟩, Or.inl ⟨rfl, by rw [h1]; rfl⟩, ?_⟩
+        refine ⟨⟨?_, ?_, fun hfx => by simp at hfx⟩, by omega, ⟨by rw [h2]; rfl, Or.inl rfl⟩, Or.inl ⟨rfl, by rw [h1]; rfl⟩, ?_⟩
         · intro k e h; rw [genesisStore_lookup] at h; split at h
           · subst_vars; cases h; simp [ent]
           · cases h
@@ -428,7 +428,7 @@ theorem Server.wp_proof
         · simp [LogAbs.store, LogAbs.empty, latIdxD]
       · rw [if_neg hm] at h1
         simp only [initSrv, hm, ite_false]
-        refine ⟨⟨?_, ?_⟩, by omega, ⟨by rw [h2]; rfl, Or.inl rfl⟩, Or.inl ⟨rfl, by rw [h1]; rfl⟩, ?_⟩
+        refine ⟨⟨?_, ?_, fun hfx => by simp at hfx⟩, by omega, ⟨by rw [h2]; rfl, Or.inl rfl⟩, Or.inl ⟨rfl, by rw [h1]; rfl⟩, ?_⟩
         · intro k e h; simp [LogAbs.store, LogAbs.empty, LogAbs.ins] at h
         · intro k hk1 hk2; simp at hk2; omega
         · simp [LogAbs.store, LogAbs.empty, latIdxD]
@@ -444,16 +444,16 @@ theorem Server.wp_proof
   -- the stores' contracts over raft's window families
   ihave #HLS2 := inmem_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
     wp_DeleteRange γs1 logs (logWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hlogs
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hlogs
   ihave #HST2 := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
     (stWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hstb
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hstb
   -- the snapshot store's contract at raft's close obligation for the armed context
   ihave #HSS := HSS $$ %(snapWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int))))
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int))))
   wp_apply (wp_NewRaft hTB cp c _ ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ rpcCh (K.γs n) (sidOf (W64 (j : Int)))
       { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
     $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Heof $HT $Hinv $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
   · isplitr; · ipureintro; exact Hcfg
@@ -462,7 +462,7 @@ theorem Server.wp_proof
     isplitr; · ipureintro; exact Or.inl HrclF
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact RecOk_fresh _ _ _ _
-    isplitr; · ileft; ipureintro; rfl
+    isplitr; · ileft; ipureintro; exact ⟨rfl, rfl⟩
     ipureintro
     refine ⟨?_, ⟨bootSrvs n, ?_, hg⟩⟩
     · rw [hcv, hsrvs]
@@ -470,12 +470,12 @@ theorem Server.wp_proof
   try wp_auto
   -- the API
   wp_apply (wp_New r fsm _ _ (K.γs n) { { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } with names := names } (sidOf (W64 (j : Int)))
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } with names := names } (sidOf (W64 (j : Int)))
       (K.fcs n) alb) as %api ⟨#Hapi, %Hann⟩
   · iframe #; ipureintro; rfl
   ihave HRa := apiRcv _ api _ (apiRcvLaws_svcK _ api K n (apiRcvLaws_of wpAp wpAV wpAN wpDV wpRS wpLT
       wpSn api (K.γs n) { { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0⟩ : RCtx GF) with dur := dn } with names := names } (sidOf (W64 (j : Int)))
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } with names := names } (sidOf (W64 (j : Int)))
       (K.fcs n) alb wpRd wpSt)) $$ []
   · isplitr; · ipureintro; exact Hann
     isplitr; · iexact Hcs
