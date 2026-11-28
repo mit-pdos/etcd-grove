@@ -229,7 +229,7 @@ theorem node.parallel.wp_proof
   icases Hc' with ⟨%cfg, %r, %ns, %stop, -, -, %Hmode, -, -, -, -, -, -, -, -, -, -, -, -, -, %Hγ⟩
   iunfold drainPreB2 at Hpre
   icases Hpre with ⟨Hrn, Hraw, Hrest, Hgv, Hdur, Henter, #Hhard, #Hents, Hrout, #Hce, Hrs, #Hrsr,
-    Hmsgs, Hcap, Hown, Hlead, %Hpure⟩
+    Hmsgs, Hcap, Hown, Hlead, -, %Hpure⟩
   iunfold loopRestB2 at Hrest
   icases Hrest with ⟨%d, %ms, %cl, %csl, %role, %applied, %fuse, %dk, %si, %hn, #Hd, Hms, Hrole, Hhs,
     Hcause, Happl, Hconf, Hkill, Hv, Hdisk, %Hvn, Hstor, %Hsto, #Htlb, Hbud, %Hhold, Hmem, #Hhsro,

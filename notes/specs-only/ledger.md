@@ -9340,3 +9340,22 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   takes it. With these, `drainAdvanceB2 : drainAdvanceB2.stmt` is proved (`DrainB2AdvWp.lean`, std axioms).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (P1, P2 approved; the batch staging
   coordinator-E's). Strengthenings of premises whose only producers are the harness's own proofs; no axiom.
+
+## 2026-11-28: B2 harness round 25, `RawNode.Ready.form`'s `#HearlyX` and `drainPreB2` (antithesis parity B2, #33)
+
+- **Spec.** `RawNode.Ready.form` (`Proof/go_etcd_io/raft/v3/RawNodeAbsSpecs.lean`, the sync `Ready`'s post);
+  `drainPreB2` (`DrainB2Phases.lean`).
+- **Defect.** `drainSyncB2.stmt` was unprovable: a reported (writing) non-leader `Ready` with a forwarded
+  `MsgTransferLeader` must announce (`antSim_readyS_in`, `ReadyOutP`) before `saveDisk`, which needs the transfer
+  messages' `XPendOk`, i.e. raft's certificate (`isRaftMsg`); the sync post gave it only through the write's enter
+  promise (`Henter`, fired at `saveDisk`: firing it earlier leaves the durable ghost ahead of the disk at a kill) or
+  through `Hlead` (leaders only).
+- **Evidence.** Raft's facts of a transfer message (`isRaftMsg`: shape, origin, `xfW`'s leader/ack witnesses) read
+  only the queue's records, not the unwritten durable state (`isRaftMsg_of_noModel`); the async form already hands
+  such messages out at once (`asyncForm`'s `#Hearly`).
+- **Change.** `RawNode.Ready.form`'s post `+= "#HearlyX" ∷ ([∗list] q ∈ ms, ⌜(xmsgOf q.st).isSome⌝ -∗ isRaftMsg γ id
+  q.st)` (a strengthening of a raft post, proved: `ownRawNodeReadyS_xcerts`, `isRaftMsg_of_noModel` in
+  `RawNode__ReadyAbs.lean`; part copies regenerated); `drainPreB2 += [∗list] q ∈ I.ms, ⌜(xmsgOf q.st).isSome⌝ -∗
+  isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st` (produced in `node.drain.wp_proofB2` from `#HearlyX`).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (confirmed by coordinator-E); a
+  strengthening of a raft post, no new axiom.

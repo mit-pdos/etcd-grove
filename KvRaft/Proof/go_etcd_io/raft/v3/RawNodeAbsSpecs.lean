@@ -544,6 +544,11 @@ abbrev RawNode.Ready.form (R : RaftNames → Loc → w64 → RNState → RState 
           genView γ id x q' g ∗
           slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
       "#Hlead" ∷ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
+      -- (antithesis parity B2, the Antithesis lead's decision, 2026-11-28) a transfer message's
+      -- certificate at once, before the write is entered (`asyncForm`'s `#Hearly`, restricted to the
+      -- transfer messages: their facts read only the queue's records and the transfer witnesses, not
+      -- the unwritten durable state)
+      "#HearlyX" ∷ ([∗list] q ∈ ms, ⌜(xmsgOf q.st).isSome⌝ -∗ isRaftMsg γ id q.st) ∗
       "#Hsnapto" ∷ ([∗list] q ∈ ms, snapToOk γ id q.st) ∗
       "#Hsrcs" ∷ readyMsgOrigins γ id rs.sn ms ∗
       "#Hss" ∷ softStateIs rd.SoftState' ss ∗

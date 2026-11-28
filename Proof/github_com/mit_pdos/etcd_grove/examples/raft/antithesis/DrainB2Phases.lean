@@ -122,12 +122,12 @@ head's view `I.v`, record `I.rs` and durable ghost `I.rs.dur` (`n.hs` at `hsl`),
 the durable ghost, the enter promise (`readyEnterB2`); the `Ready`'s fields read-only (hard state,
 entries, committed entries, read states with raft's certificates), its append receipt to come
 (`readyOut`), its messages owned (a leader's certified at once: `RawNode.Ready.form`'s `Hlead`); the
+transfer messages certified at once (`RawNode.Ready.form`'s `HearlyX`: their facts need no write); the
 loop head's facts (`ReachIn` at B2's mask, B2.5's with async storage, from the sent lists' lower
 bounds `net₀ xnet₀`; `n.hs` the view's disk's), raft's `Ready` the Sim's (`ReadyOutP`, the caller's
 `readyOutP_d` at the loop head, whose premises (the boundary at the loop head's common prefix, the first
 entry's index) only the caller has; no ghost prefix), with the messages' facts (`DrainMsgOkB1`), both
-given the transfer messages' `XPendOk` (from raft's certificates, which only `Hlead` or the enter promise
-gives), the iteration's (`OkB2`). -/
+given the transfer messages' `XPendOk` (from raft's certificates: the early ones above), the iteration's (`OkB2`). -/
 def drainPreB2 (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (I : DrainIterB1) (x : CrashNames) (g : Nat)
     (net₀ : List Msg) (xnet₀ : List XMsg) (hsl : Loc) : IProp GF :=
   iprop(n.[H.node, go!"rn"] ↦ I.rn ∗
@@ -145,6 +145,7 @@ def drainPreB2 (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (I : DrainIterB1) (x
     ([∗list] q ∈ I.ms, msgOwnZ false q.loc (readyDq q.st) q.st) ∗
     (⌜roleAfter I.rs.role I.ss = StateLeader⌝ -∗
       [∗list] q ∈ I.ms, isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
+    ([∗list] q ∈ I.ms, ⌜(xmsgOf q.st).isSome⌝ -∗ isRaftMsg γ.raft.raftNames (AntSim.nodeId j) q.st) ∗
     ⌜AntSim.ReachIn (if γ.mode.Async' then AntSim.mskB25 else AntSim.mskB2) γ.R γ.dec
         (AdmFold γ.dec γ.R.c0) net₀ xnet₀ j I.v I.r ∧
       ((∀ x ∈ I.ms.filterMap (fun q => xmsgOf q.st), AntSim.XPendOk γ.R.N (AntSim.nodeId j) I.r.p x) →

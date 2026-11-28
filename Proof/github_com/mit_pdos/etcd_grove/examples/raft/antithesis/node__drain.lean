@@ -237,7 +237,7 @@ theorem node.drain.wp_proof
     wp_apply wp_Ready γ.R.md hs hcc hfw has γ.raft.raftNames rn (AntSim.nodeId j) x rs r [] ip 1 g
       hrv.2.2.2.1 hrv.2.2.2.2.1 Hγ.1 $$ [$Hrpkg $Hraw $Hgv $Hfree]
       as %rd %ce %es %rms %sts %h %steps %L %ss %W %r' %qs' %ip' Hpost
-    icases Hpost with ⟨Hraw, Hlive, Henter, #Hlead, #Hsnapto, #Hsrcs, #Hss, #Hce, #Hcommitted,
+    icases Hpost with ⟨Hraw, Hlive, Henter, #Hlead, #HearlyX, #Hsnapto, #Hsrcs, #Hss, #Hce, #Hcommitted,
       #Hents, Hmsgs, Hmsgs_cap, Hmsgs_own, Hmsgs_cred, %Hmsgs_term, Hsnapz, %Hpsn, #Hrs, #Hrs_ok,
       #Hhard, #Hhsw, Happ, #Hfrz, #Hdk, %Hout⟩
     obtain ⟨hr', hqs', hro, hfirst, hip', hhne, habs, hxok, htr, hxz, hpk, hsts⟩ := Hout γ.R.md rfl
@@ -1122,7 +1122,7 @@ theorem node.drain.wp_proofB2
     wp_apply wp_Ready γ.R.md hs hcc hfw hasR γ.raft.raftNames rn (AntSim.nodeId j) x rs r [] ip 1 g
       hrv.2.1 hunp Hγ.2.2.2.2.2.1 $$ [$Hrpkg $Hraw $Hgv $Hfree]
       as %rd %ce %es %rms %sts %h %steps %L %ss %W %r' %qs' %ip' Hpost
-    icases Hpost with ⟨Hraw, Hlive, Henter, #Hlead, #Hsnapto, #Hsrcs, #Hss, #Hce, #Hcommitted,
+    icases Hpost with ⟨Hraw, Hlive, Henter, #Hlead, #HearlyX, #Hsnapto, #Hsrcs, #Hss, #Hce, #Hcommitted,
       #Hents, Hmsgs, Hmsgs_cap, Hmsgs_own, Hmsgs_cred, %Hmsgs_term, Hsnapz, %Hpsn, #Hrs, #Hrs_ok,
       #Hhard, #Hhsw, Happ, #Hfrz, #Hdk, %Hout⟩
     obtain ⟨hr', hqs', hro, hfirst, hip', hhne, habs, hxok, htr, hxz, hpk, hsts⟩ := Hout γ.R.md rfl
@@ -1310,7 +1310,7 @@ theorem node.drain.wp_proofB2
           Hlive Hdur Henter Happ Hmsgs Hmsgs_cap Hmsgs_own]
     · iintro Hrole Hhs
       iunfold drainPreB2
-      iframe Hrn Hlive Hdur Hhard Hents0 Happ Hce Hrs Hrs_ok Hmsgs Hmsgs_cap Hmsgs_own Hlead
+      iframe Hrn Hlive Hdur Hhard Hents0 Happ Hce Hrs Hrs_ok Hmsgs Hmsgs_cap Hmsgs_own Hlead HearlyX
       isplitl [Hraw]
       · unfold DrainIterB1.rs₁ DrainIterB1.rs₂
         try simp only
