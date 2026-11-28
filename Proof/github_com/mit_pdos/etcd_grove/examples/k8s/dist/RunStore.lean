@@ -96,7 +96,7 @@ theorem RunStore.wp_proof
     (wp_itoa : itoa.spec (GF := GF) (hG := hG)) :
     RunStore.spec (GF := GF) (hG := hG) := by
   intro _ _ w eps addrs epsL addrsL obs Γ c Q E hAs hV hauth htb hrb hpl hE hC hW hO hWO h31 hlen h60
-  wp_start as ⟨Hcc, Hlt, #Heps, #Haddrs, #Hms, Hseeds, Hcontract, Hobs⟩
+  wp_start as ⟨Hcc, Hlt, #Heps, #Haddrs, #Hms, #Hap, Hseeds, Hcontract, Hobs⟩
   ihave #P3 : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 $$ []
   · iPkgInit
   ihave #Pes : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart $$ []

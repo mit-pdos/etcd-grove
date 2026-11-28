@@ -1,6 +1,7 @@
 /-
 `AwaitAccept(addrs)` (`examples/etcd/dist/client/await.go`): a liveness wait, dialing every address until it
-accepts a connection, closing it unused. Lean-first (no Rocq counterpart); k8s-dist K8-35, a callee of
+accepts a connection, closing it unused (each address's net protocols, `addrProto`, some `P`/`Q`: a dial deposits the acceptor's end at
+the address, `dial_rdl_au`; K8-37, the spec K8-35 wrote could not be proved without them). Lean-first (no Rocq counterpart); k8s-dist K8-35, a callee of
 `k8s/dist.RunStore`. Its answer is a liveness report: no caller relies on it, so the post says nothing of it.
 -/
 module
@@ -28,9 +29,9 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
 
 /-- `AwaitAccept(addrs)` returns (see the file header). -/
 abbrev AwaitAccept.spec : Prop :=
-  ∀ (addrs : GoSlice) (addrsL : List GoString),
+  ∀ [NetProtoGS] (addrs : GoSlice) (addrsL : List GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client ∗
-      addrs ↦*□ addrsL }}
+      addrs ↦*□ addrsL ∗ ([∗list] a ∈ addrsL, ∃ P Q, addrProto (Gg := hG.goose_globalGS) a P Q) }}
     (App (Val (@! client.AwaitAccept)) (Val #addrs))
   {{ (b : Bool), RET #b; True }}
 

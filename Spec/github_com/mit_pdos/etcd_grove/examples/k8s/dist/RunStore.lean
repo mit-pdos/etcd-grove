@@ -26,6 +26,8 @@ Premises, each with who discharges it in the dist composition (the table in `not
   `libState` at the model's start, and `StoreCodec()` returns a codec at which `remote.Do` at `addrs` keeps
   `storeDoOk` at `g0`. The seeds end before any API server is called (`SeedShared` precedes `AwaitAccept`, whose
   dials send no request, and `RunLin2`), so no prophecy of `g0` is needed;
+- the API server machines' addresses: each has its net protocols (`addrProto`, some `P`/`Q`), which
+  `AwaitAccept`'s dials need (K8-37; K10's: the store servers' `svcAddr`);
 - the observer (`storeObsOk`).
 -/
 module
@@ -69,6 +71,7 @@ abbrev RunStore.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist ∗
       context.isClosedchanInit ∗ levelTok 0 ∗ eps ↦*□ epsL ∗ addrs ↦*□ addrsL ∗
       membersAt (Gg := hG.goose_globalGS) epsL Γ ∗
+      ([∗list] a ∈ addrsL, ∃ P Q, addrProto (Gg := hG.goose_globalGS) a P Q) ∗
       ([∗list] k ∈ [kA, kB], AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗ ⌜kvRoom σ⌝, COMM Q k σ }>) ∗
       (∀ (r1 r2 : w64) (σ1 σ2 : KVState), Q kA σ1 -∗ Q kB σ2 -∗
