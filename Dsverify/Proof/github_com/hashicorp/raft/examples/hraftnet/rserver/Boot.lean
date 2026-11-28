@@ -35,9 +35,8 @@ variable [disk_sem : github_com.hashicorp.raft.examples.hraftnet.disk.Assumption
 
 /-- `rgInv`'s body. -/
 def rgBody (K : HK GF) (j : Nat) (rg : RG) : IProp GF :=
-  iprop((∃ (sn : DurFs.DurSt) (ph : RPh), DurFs.durSt rg.dn0 sn ∗ ghostVar rg.γph (1 : Qp).half ph ∗
-      phRes K j rg sn ph) ∨
-    crashed (hC := hG.goose_localGS.goose_crashGS) ∗ token rg.γk)
+  iprop(∃ (sn : DurFs.DurSt) (ph : RPh), DurFs.durSt rg.dn0 sn ∗ ghostVar rg.γph (1 : Qp).half ph ∗
+      phRes K j rg sn ph)
 
 theorem rgInv_eq (K : HK GF) (j : Nat) (rg : RG) : rgInv K j rg = inv rgN (rgBody K j rg) := rfl
 
@@ -51,6 +50,7 @@ theorem rsrvDur_pre (K : HK GF) (j : Nat) (rg : RG) (vr vs vn : Option GoString)
   iframe Hr Hs
   isplitl []
   · ipureintro; exact ⟨rfl, rfl⟩
+  ileft
   unfold rsrvDur
   icases Hd with (⟨%h, HU⟩ | ⟨%n, %h, HM⟩)
   · ileft; iframe HU; ipureintro; exact ⟨h, fun v hv => by cases hv⟩
@@ -82,7 +82,6 @@ theorem rg_boot (K : HK GF) (j : Nat) :
     $$ [Hdsr Hdss Hdsn Hph1 Hdur] with #Hinv
   · inext
     unfold rgBody
-    ileft
     iexists ⟨vn, none⟩, .pre
     iframe Hdsn Hph1
     iapply rsrvDur_pre K j ⟨R, J, dr, ds, dn0, dn, γb, γF, γFs, γph, γk⟩ vr vs vn
