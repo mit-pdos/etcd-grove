@@ -83,6 +83,11 @@ noncomputable def WAL.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] WAL.ty
 
+noncomputable def Position.ty [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.Named go!"go.etcd.io/etcd/server/v3/storage/wal.Position" [])
+
+attribute [irreducible] Position.ty
+
 noncomputable def walReadRange.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/server/v3/storage/wal.walReadRange" [])
 
@@ -286,8 +291,8 @@ noncomputable def Open [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def OpenForRead [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/wal.OpenForRead"
 
-noncomputable def openAtIndex [GooseExts] [GoGlobalContext] : GoString :=
-  go!"go.etcd.io/etcd/server/v3/storage/wal.openAtIndex"
+noncomputable def openAtPosition [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/storage/wal.openAtPosition"
 
 noncomputable def selectWALFiles [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/wal.selectWALFiles"
@@ -2498,7 +2503,7 @@ noncomputable def walName.impl [GooseExts] [GoGlobalContext] : val :=
     recorded at the head of each WAL file, and can be retrieved with ReadAll
     after the file is Open.
 
-    go: wal.go:111:6 -/
+    go: wal.go:115:6 -/
 noncomputable def Create.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "dirpath"
@@ -3110,7 +3115,7 @@ noncomputable def Create.impl [GooseExts] [GoGlobalContext] : val :=
     To create a standard file, use *os.File type parameter.
     If forceNew is true, the file will be truncated if it already exists.
 
-    go: wal.go:273:6 -/
+    go: wal.go:277:6 -/
 noncomputable def createNewWALFile.impl [GooseExts] [GoGlobalContext] (T : go.GoType) : val :=
   (LamV "path"
   (Lam "forceNew"
@@ -3228,16 +3233,16 @@ noncomputable def createNewWALFile.impl [GooseExts] [GoGlobalContext] (T : go.Go
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "flag") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad T))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: wal.go:294:15 -/
+/-- go: wal.go:298:15 -/
 noncomputable def WAL.Reopen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "lg"
-  (Lam "snap"
+  (Lam "pos"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WAL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType WAL.ty)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "w" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WAL.ty)))) (Var "w"))
-  (Let "snap" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "pos" (App (Val (GoInstruction (GoAlloc Position.ty))) (Var "pos"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WAL.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))) (Val #()))
   (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -3245,7 +3250,7 @@ noncomputable def WAL.Reopen.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"dir"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad Position.ty))) (Var "pos"))
   (App (App (App (App (Val (GoInstruction (FuncResolve Open []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -3272,7 +3277,7 @@ noncomputable def WAL.Reopen.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: wal.go:302:15 -/
+/-- go: wal.go:306:15 -/
 noncomputable def WAL.SetUnsafeNoFsync.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -3286,7 +3291,7 @@ noncomputable def WAL.SetUnsafeNoFsync.impl [GooseExts] [GoGlobalContext] : val 
 /-- cleanupWAL closes the WAL and moves its directory aside, to "<dir>.broken.<timestamp>". It
     returns the error of the close or of the rename (the directory then keeps its name).
 
-    go: wal.go:308:15 -/
+    go: wal.go:312:15 -/
 noncomputable def WAL.cleanupWAL.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "lg"
@@ -3365,7 +3370,7 @@ noncomputable def WAL.cleanupWAL.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- syncDir fsyncs the directory dir.
 
-    go: wal.go:328:6 -/
+    go: wal.go:332:6 -/
 noncomputable def syncDir.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "dir"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -3421,7 +3426,7 @@ noncomputable def syncDir.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.os.File.ty)))) (Pair (Var "df") (Var "$r0"))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
 
-/-- go: wal.go:340:15 -/
+/-- go: wal.go:344:15 -/
 noncomputable def WAL.renameWAL.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "tmpdirpath"
@@ -3539,7 +3544,7 @@ noncomputable def WAL.renameWAL.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: wal.go:362:15 -/
+/-- go: wal.go:366:15 -/
 noncomputable def WAL.renameWALUnlock.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "tmpdirpath"
@@ -3553,7 +3558,9 @@ noncomputable def WAL.renameWALUnlock.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"dir"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))
-  (Let "$a2" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty))) (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty))) (LiteralValue [])))
+  (Let "$a2" (Let "$v0" (Val #(W64 0))
+  (Let "$v1" (Val #(W64 0))
+  (App (Val (GoInstruction (CompositeLiteral Position.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Index")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"Term")) (ElementExpression go.uint64 (Var "$v1")))]))))
   (App (App (App (App (Val (GoInstruction (FuncResolve Open []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -3664,29 +3671,27 @@ noncomputable def WAL.renameWALUnlock.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) go!"Info"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"lg"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))) (Var "$a0")) (Var "$a1")))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- Open opens the WAL at the given snap.
-    The snap SHOULD have been previously saved to the WAL, or the following
-    ReadAll will fail.
+/-- Open opens the WAL at the given position.
     The returned WAL is ready to read and the first record will be the one after
-    the given snap. The WAL cannot be appended to before reading out all of its
+    the given position. The WAL cannot be appended to before reading out all of its
     previous records.
 
-    go: wal.go:394:6 -/
+    go: wal.go:396:6 -/
 noncomputable def Open.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "dirpath"
-  (Lam "snap"
+  (Lam "pos"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WAL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType WAL.ty)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "snap" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "pos" (App (Val (GoInstruction (GoAlloc Position.ty))) (Var "pos"))
   (Let "dirpath" (App (Val (GoInstruction (GoAlloc go.string))) (Var "dirpath"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "dirpath"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad Position.ty))) (Var "pos"))
   (Let "$a3" (Val #true)
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve openAtIndex []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve openAtPosition []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -3764,22 +3769,22 @@ noncomputable def Open.impl [GooseExts] [GoGlobalContext] : val :=
 /-- OpenForRead only opens the wal files for read.
     Write on a read only wal panics.
 
-    go: wal.go:408:6 -/
+    go: wal.go:410:6 -/
 noncomputable def OpenForRead.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "dirpath"
-  (Lam "snap"
+  (Lam "pos"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WAL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType WAL.ty)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "snap" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "pos" (App (Val (GoInstruction (GoAlloc Position.ty))) (Var "pos"))
   (Let "dirpath" (App (Val (GoInstruction (GoAlloc go.string))) (Var "dirpath"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "dirpath"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad Position.ty))) (Var "pos"))
   (Let "$a3" (Val #false)
-  (App (App (App (App (App (Val (GoInstruction (FuncResolve openAtIndex []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
+  (App (App (App (App (App (Val (GoInstruction (FuncResolve openAtPosition []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
   (Let "$r0" (Var "$ret0")
@@ -3794,26 +3799,23 @@ noncomputable def OpenForRead.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType WAL.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: wal.go:412:6 -/
-noncomputable def openAtIndex.impl [GooseExts] [GoGlobalContext] : val :=
+/-- go: wal.go:414:6 -/
+noncomputable def openAtPosition.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "dirpath"
-  (Lam "startSnap"
+  (Lam "pos"
   (Lam "write"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WAL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType WAL.ty)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "write" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "write"))
-  (Let "startSnap" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "startSnap"))
+  (Let "pos" (App (Val (GoInstruction (GoAlloc Position.ty))) (Var "pos"))
   (Let "dirpath" (App (Val (GoInstruction (GoAlloc go.string))) (Var "dirpath"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"Clone"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "startSnap"))) (Val #()))
-  (Let "snap" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "dirpath"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad Position.ty))) (Var "pos"))
   (App (App (App (App (Val (GoInstruction (FuncResolve selectWALFiles []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
@@ -3852,12 +3854,12 @@ noncomputable def openAtIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoAlloc WAL.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (Var "dirpath"))
-  (Let "$v2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "$v2" (App (Val (GoInstruction (GoLoad Position.ty))) (Var "pos"))
   (Let "$v3" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.FileReader.ty)))) (Var "rs"))
   (App (App (Val (GoInstruction (FuncResolve NewDecoder []))) (Val #())) (Var "$a0")))
   (Let "$v4" (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false [go.error]))))) (Var "closer"))
   (Let "$v5" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty))))) (Var "ls"))
-  (App (Val (GoInstruction (CompositeLiteral WAL.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"dir")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"start")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) (Var "$v2"))), (KeyedElement (some (KeyField go!"decoder")) (ElementExpression Decoder.ty (Var "$v3"))), (KeyedElement (some (KeyField go!"readClose")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [] false [go.error])) (Var "$v4"))), (KeyedElement (some (KeyField go!"locks")) (ElementExpression (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty)) (Var "$v5")))])))))))))
+  (App (Val (GoInstruction (CompositeLiteral WAL.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"lg")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty) (Var "$v0"))), (KeyedElement (some (KeyField go!"dir")) (ElementExpression go.string (Var "$v1"))), (KeyedElement (some (KeyField go!"start")) (ElementExpression Position.ty (Var "$v2"))), (KeyedElement (some (KeyField go!"decoder")) (ElementExpression Decoder.ty (Var "$v3"))), (KeyedElement (some (KeyField go!"readClose")) (ElementExpression (go.GoType.FunctionType (go.signature.Signature [] false [go.error])) (Var "$v4"))), (KeyedElement (some (KeyField go!"locks")) (ElementExpression (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty)) (Var "$v5")))])))))))))
   (Let "w" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType WAL.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType WAL.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -3980,8 +3982,6 @@ noncomputable def openAtIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "nameIndex") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "names") (Var "$r0")))))))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Pair (Var "snap") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Val UntypedNil)))))
   (Let "$r0" (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_uber_org.zap.NewNop []))) (Val #())) (Val #()))
   (App (Val doExecute)
@@ -3990,16 +3990,16 @@ noncomputable def openAtIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
-/-- go: wal.go:460:6 -/
+/-- go: wal.go:461:6 -/
 noncomputable def selectWALFiles.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "dirpath"
-  (Lam "snap"
+  (Lam "pos"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (Let "$res2" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "snap" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "pos" (App (Val (GoInstruction (GoAlloc Position.ty))) (Var "pos"))
   (Let "dirpath" (App (Val (GoInstruction (GoAlloc go.string))) (Var "dirpath"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
@@ -4016,7 +4016,7 @@ noncomputable def selectWALFiles.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "names"))
-  (Let "$a2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))) (Val #()))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Index"))) (Var "pos")))
   (App (App (App (App (Val (GoInstruction (FuncResolve searchIndex []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -4068,8 +4068,8 @@ noncomputable def selectWALFiles.impl [GooseExts] [GoGlobalContext] : val :=
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.string)))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (App (Val (GoInstruction (GoUnOp GoNeg go.untypedInt))) (Val #(1 : Int))))
-  (Let "$r2" (Let "$a0" (Val #(go!"wal: file not found which matches the snapshot index '%d'"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))) (Val #())))
+  (Let "$r2" (Let "$a0" (Val #(go!"wal: file not found which matches the index '%d'"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Index"))) (Var "pos"))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4115,7 +4115,7 @@ noncomputable def selectWALFiles.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.string)))) (Pair (Var "names") (Var "$r0"))))))))))))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.int))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res2"))))))))))
 
-/-- go: wal.go:478:6 -/
+/-- go: wal.go:479:6 -/
 noncomputable def openWALFiles.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "dirpath"
@@ -4350,9 +4350,8 @@ noncomputable def openWALFiles.impl [GooseExts] [GoGlobalContext] : val :=
     If opened in write mode, it must read out all records until EOF. Or an error
     will be returned.
     If opened in read mode, it will try to read all records if possible.
-    If it cannot read out the expected snap, it will return ErrSnapshotNotFound.
-    If loaded snap doesn't match with the expected one, it will return
-    all the records and error ErrSnapshotMismatch.
+    If the position matches snapshot and term doesn't match, it will
+    return error ErrSnapshotMismatch.
     TODO: detect not-last-snap error.
     TODO: maybe loose the checking of match.
     After ReadAll, the WAL will be ready for appending new records.
@@ -4455,13 +4454,12 @@ noncomputable def WAL.readAll.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.google_golang_org.protobuf.proto.Clone []))) (Val #())) (Var "$a0"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty))) (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty))) (LiteralValue [])))
+  (Let "$r0" (App (Val (GoInstruction (CompositeLiteral Position.ty))) (LiteralValue []))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "metadata"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil Decoder.ty))) (Val UntypedNil))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "metadata"))
   (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "state"))
@@ -4481,12 +4479,6 @@ noncomputable def WAL.readAll.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Pair (Var "$res1") (Var "$r1")))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0")))))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "match")))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrSnapshotNotFound))) (Val #())))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Decoder.ty))) (Pair (App (Val (GoInstruction (StructFieldRef WAL.ty go!"decoder"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty)))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType WAL.ty) go!"tail"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))) (Val #())) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty)))) (Val UntypedNil))))))
@@ -4530,7 +4522,7 @@ noncomputable def WAL.readAll.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (StructFieldRef WAL.ty go!"metadata"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))) (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore Position.ty))) (Pair (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.FunctionType (go.signature.Signature [] false [go.error]))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [] false [go.error]))))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"readClose"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w")))) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [] false [go.error]))))) (Val UntypedNil))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.FunctionType (go.signature.Signature [] false [go.error]))))) (Val UntypedNil))
@@ -4829,8 +4821,8 @@ noncomputable def WAL.readAll.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (Var "e"))) (Val #()))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef WAL.ty go!"enti"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))) (Var "$r0")))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (Var "e"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))) (Val #())))))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (Var "e"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))) (Val #())))) (Val #(W64 1))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (Var "e"))) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Index"))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (Var "e"))) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Index"))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))))) (Val #(W64 1))))
   (Let "offset" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4849,8 +4841,8 @@ noncomputable def WAL.readAll.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
   (Let "$r3" (Let "$a0" (Val #(go!"%w, snapshot[Index: %d, Term: %d], current entry[Index: %d, Term: %d], len(ents): %d"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.error go.any))) (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrSliceOutOfRange))) (Val #()))))
-  (Let "$sl1" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))) (Val #())))
-  (Let "$sl2" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))) (Val #())))
+  (Let "$sl1" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Index"))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))))
+  (Let "$sl2" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Term"))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))))
   (Let "$sl3" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (Var "e"))) (Val #())))
   (Let "$sl4" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (Var "e"))) (Val #())))
   (Let "$sl5" (App (Val (GoInstruction (Convert go.int go.any))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
@@ -4942,7 +4934,7 @@ noncomputable def WAL.readAll.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "offset") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (Var "e"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))) (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (Var "e"))) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Index"))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))))))
   (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
   (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Var "$s") (Val #(W64 0))) (Val #(W64 0)))))
   (App (Val doExecute)
@@ -5097,7 +5089,7 @@ noncomputable def WAL.readAll.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "snap" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (Var "snap")) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))) (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (Var "snap")) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Index"))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #true)
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5117,7 +5109,7 @@ noncomputable def WAL.readAll.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "match") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetTerm"))) (Var "snap")) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))) (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetTerm"))) (Var "snap")) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Term"))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w")))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "state"))
@@ -5224,7 +5216,7 @@ noncomputable def WAL.readAll.impl [GooseExts] [GoGlobalContext] : val :=
     again at the segment containing the snapshot and validates the CRC chain
     across the entire extended range before accepting its state or entries.
 
-    go: wal.go:749:15 -/
+    go: wal.go:743:15 -/
 noncomputable def WAL.reopenAtRecord.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "r"
@@ -5237,7 +5229,7 @@ noncomputable def WAL.reopenAtRecord.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"dir"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (StructFieldRef walReadRange.ty go!"names"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType walReadRange.ty)))) (Var "r"))))
   (Let "$a3" (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef walReadRange.ty go!"first"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType walReadRange.ty)))) (Var "r"))))
-  (Let "$a4" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w"))))) (Val #()))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Index"))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w")))))
   (App (App (App (App (App (App (Val (GoInstruction (FuncResolve snapshotPrefix []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -5457,7 +5449,7 @@ noncomputable def WAL.reopenAtRecord.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- snapshotPrefix locates the start of a legacy replay before the filename-selected suffix.
 
-    go: wal.go:785:6 -/
+    go: wal.go:779:6 -/
 noncomputable def snapshotPrefix.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "dir"
@@ -5588,7 +5580,7 @@ noncomputable def snapshotPrefix.impl [GooseExts] [GoGlobalContext] : val :=
 /-- segmentContainsSnapshot locates the record by index. readAll checks its term
     and replays the records, including entries saved before the snapshot record.
 
-    go: wal.go:809:6 -/
+    go: wal.go:803:6 -/
 noncomputable def segmentContainsSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "dir"
@@ -5749,7 +5741,7 @@ noncomputable def segmentContainsSnapshot.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.FileReader.ty)))) (Pair (Var "rs") (Var "$r0")))))))))))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))))
 
-/-- go: wal.go:839:15 -/
+/-- go: wal.go:833:15 -/
 noncomputable def WAL.LatestSnapshotEntry.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -5825,7 +5817,7 @@ noncomputable def WAL.LatestSnapshotEntry.impl [GooseExts] [GoGlobalContext] : v
 /-- ValidSnapshotEntries returns all the valid snapshot entries in the wal logs in the given directory.
     Snapshot entries are valid if their index is less than or equal to the most recent committed hardstate.
 
-    go: wal.go:859:6 -/
+    go: wal.go:853:6 -/
 noncomputable def ValidSnapshotEntries.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "walDir"
@@ -5926,7 +5918,7 @@ noncomputable def ValidSnapshotEntries.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "attempt") (Var "$r0")))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1"))))))))
 
-/-- go: wal.go:886:6 -/
+/-- go: wal.go:880:6 -/
 noncomputable def validSnapshotEntries.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "walDir"
@@ -6165,25 +6157,24 @@ noncomputable def validSnapshotEntries.impl [GooseExts] [GoGlobalContext] : val 
     It creates a new decoder to read through the records of the given WAL.
     It does not conflict with any open WAL, but it is recommended not to
     call this function after opening the WAL for writing.
-    If it cannot read out the expected snap, it will return ErrSnapshotNotFound.
-    If the loaded snap doesn't match with the expected one, it will
+    If the position matches snapshot and term doesn't match, it will
     return error ErrSnapshotMismatch.
 
-    go: wal.go:955:6 -/
+    go: wal.go:948:6 -/
 noncomputable def Verify.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "walDir"
-  (Lam "snap"
+  (Lam "pos"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Val #())))
   (Let "$res1" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "snap" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "pos" (App (Val (GoInstruction (GoAlloc Position.ty))) (Var "pos"))
   (Let "walDir" (App (Val (GoInstruction (GoAlloc go.string))) (Var "walDir"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "walDir"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad Position.ty))) (Var "pos"))
   (App (App (App (App (Val (GoInstruction (FuncResolve selectWALFiles []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (Let "$ret0" (Fst (Fst (Var "__p")))
   (Let "$ret1" (Snd (Fst (Var "__p")))
@@ -6200,7 +6191,7 @@ noncomputable def Verify.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "walDir"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad Position.ty))) (Var "pos"))
   (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "names"))
   (Let "$a4" (App (Val (GoInstruction (GoLoad go.int))) (Var "nameIndex"))
   (App (App (App (App (App (App (Val (GoInstruction (FuncResolve verifyRange []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
@@ -6216,7 +6207,7 @@ noncomputable def Verify.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "walDir"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "names"))
   (Let "$a3" (App (Val (GoInstruction (GoLoad go.int))) (Var "nameIndex"))
-  (Let "$a4" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))) (Val #()))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Index"))) (Var "pos")))
   (App (App (App (App (App (App (Val (GoInstruction (FuncResolve snapshotPrefix []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
   (Let "$ret0" (Fst (Var "__p"))
   (Let "$ret1" (Snd (Var "__p"))
@@ -6229,7 +6220,7 @@ noncomputable def Verify.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (Var "walDir"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad Position.ty))) (Var "pos"))
   (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.string)))) (Var "names"))
   (Let "$a4" (App (Val (GoInstruction (GoLoad go.int))) (Var "first"))
   (App (App (App (App (App (App (Val (GoInstruction (FuncResolve verifyRange []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")))))))
@@ -6321,11 +6312,11 @@ noncomputable def Verify.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.error))) (Var "$res1")))))))))
 
-/-- go: wal.go:978:6 -/
+/-- go: wal.go:971:6 -/
 noncomputable def verifyRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "walDir"
-  (Lam "snap"
+  (Lam "pos"
   (Lam "names"
   (Lam "nameIndex"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Val #())))
@@ -6334,7 +6325,7 @@ noncomputable def verifyRange.impl [GooseExts] [GoGlobalContext] : val :=
   (Lam "$defer"
   (Let "nameIndex" (App (Val (GoInstruction (GoAlloc go.int))) (Var "nameIndex"))
   (Let "names" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (Var "names"))
-  (Let "snap" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))
+  (Let "pos" (App (Val (GoInstruction (GoAlloc Position.ty))) (Var "pos"))
   (Let "walDir" (App (Val (GoInstruction (GoAlloc go.string))) (Var "walDir"))
   (Let "lg" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)))) (Var "lg"))
   (Let "metadata" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
@@ -6468,12 +6459,12 @@ noncomputable def verifyRange.impl [GooseExts] [GoGlobalContext] : val :=
   (If (App (Val (GoInstruction (GoOp GoEquals go.int64))) (Pair (Var "$sw") (Val SnapshotType)))
   (Let "loadedSnap" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (Var "loadedSnap")) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))) (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetIndex"))) (Var "loadedSnap")) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Index"))) (Var "pos"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #true)
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "match") (Var "$r0")))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetTerm"))) (Var "loadedSnap")) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)))) (Var "snap"))) (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty) go!"GetTerm"))) (Var "loadedSnap")) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Position.ty go!"Term"))) (Var "pos")))))))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Val UntypedNil))
   (Let "$r1" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrSnapshotMismatch))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6566,7 +6557,7 @@ noncomputable def verifyRange.impl [GooseExts] [GoGlobalContext] : val :=
     cut first creates a temp wal file and writes necessary headers into it.
     Then cut atomically rename temp wal file to a wal file.
 
-    go: wal.go:1051:15 -/
+    go: wal.go:1044:15 -/
 noncomputable def WAL.cut.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -6934,7 +6925,7 @@ noncomputable def WAL.cut.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int64))) (Pair (Var "off") (Var "$r0"))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: wal.go:1143:15 -/
+/-- go: wal.go:1136:15 -/
 noncomputable def WAL.sync.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -7012,7 +7003,7 @@ noncomputable def WAL.sync.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: wal.go:1170:15 -/
+/-- go: wal.go:1163:15 -/
 noncomputable def WAL.Sync.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -7043,7 +7034,7 @@ noncomputable def WAL.Sync.impl [GooseExts] [GoGlobalContext] : val :=
     For example, if WAL is holding lock 1,2,3,4,5,6, ReleaseLockTo(4) will release
     lock 1,2 but keep 3. ReleaseLockTo(5) will release 1,2,3 but keep 4.
 
-    go: wal.go:1180:15 -/
+    go: wal.go:1173:15 -/
 noncomputable def WAL.ReleaseLockTo.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "index"
@@ -7203,7 +7194,7 @@ noncomputable def WAL.ReleaseLockTo.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Close closes the current WAL file and directory.
 
-    go: wal.go:1225:15 -/
+    go: wal.go:1218:15 -/
 noncomputable def WAL.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -7288,7 +7279,7 @@ noncomputable def WAL.Close.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef WAL.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType WAL.ty)))) (Var "w")))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: wal.go:1251:15 -/
+/-- go: wal.go:1244:15 -/
 noncomputable def WAL.saveEntry.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "e"
@@ -7337,7 +7328,7 @@ noncomputable def WAL.saveEntry.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: wal.go:1262:15 -/
+/-- go: wal.go:1255:15 -/
 noncomputable def WAL.saveState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "s"
@@ -7382,7 +7373,7 @@ noncomputable def WAL.saveState.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: wal.go:1283:15 -/
+/-- go: wal.go:1276:15 -/
 noncomputable def WAL.Save.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "st"
@@ -7561,7 +7552,7 @@ noncomputable def WAL.Save.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (Pair (Var "e") (Var "$value")))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: wal.go:1335:15 -/
+/-- go: wal.go:1328:15 -/
 noncomputable def WAL.SaveSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "e"
@@ -7693,7 +7684,7 @@ noncomputable def WAL.SaveSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: wal.go:1375:15 -/
+/-- go: wal.go:1368:15 -/
 noncomputable def WAL.saveCrc.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "prevCrc"
@@ -7712,7 +7703,7 @@ noncomputable def WAL.saveCrc.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: wal.go:1379:15 -/
+/-- go: wal.go:1372:15 -/
 noncomputable def WAL.tail.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -7739,7 +7730,7 @@ noncomputable def WAL.tail.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty)))) (Var "$res0"))))))
 
-/-- go: wal.go:1386:15 -/
+/-- go: wal.go:1379:15 -/
 noncomputable def WAL.seq.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam BAnon
@@ -7802,7 +7793,7 @@ noncomputable def WAL.seq.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty)))) (Pair (Var "t") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0"))))))
 
-/-- go: wal.go:1398:6 -/
+/-- go: wal.go:1391:6 -/
 noncomputable def closeAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "rcs"
@@ -8383,6 +8374,47 @@ attribute [instance] Visitor.TypeAssumptions.underlying
   Visitor.TypeAssumptions.method_set
   Visitor.TypeAssumptions.ptr_method_set
 
+structure Position [GooseExts] where
+  mk ::
+  Term' : w64
+  Index' : w64
+
+noncomputable instance Position.zero_val [GooseExts] : ZeroVal Position :=
+  ⟨Position.mk zeroValDef zeroValDef⟩
+
+@[reducible] noncomputable def Position.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  [(go.field_decl.FieldDecl go!"Term" go.uint64),
+(go.field_decl.FieldDecl go!"Index" go.uint64)]
+
+@[irreducible] noncomputable def Position.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
+  Position.fieldsUnsealed
+
+noncomputable instance equals_unfold_Position [GooseExts] [GoGlobalContext] :
+    EqualsUnfold Position.fields Position.fieldsUnsealed :=
+  ⟨by unfold Position.fields; rfl⟩
+
+@[reducible] noncomputable def Position.underlying [GooseExts] [GoGlobalContext] : go.GoType :=
+  (go.GoType.StructType Position.fields)
+
+class Position.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
+  type_repr : go.TypeReprUnderlying Position.underlying Position
+  underlying : go.UnderlyingDirectedEq Position.ty Position.underlying
+  get_Term : ∀ (x : Position), go.IsGoStepPureDetTagged under (StructFieldGet Position.underlying go!"Term") #x (Val #(x.Term'))
+  set_Term : ∀ (x : Position) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Position.underlying go!"Term") (PairV #x #y) (Val #(({ x with Term' := y } : Position)))
+  get_Index : ∀ (x : Position), go.IsGoStepPureDetTagged under (StructFieldGet Position.underlying go!"Index") #x (Val #(x.Index'))
+  set_Index : ∀ (x : Position) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Position.underlying go!"Index") (PairV #x #y) (Val #(({ x with Index' := y } : Position)))
+  method_set : go.MethodSetIs Position.ty []
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Position.ty) []
+
+attribute [instance] Position.TypeAssumptions.type_repr
+  Position.TypeAssumptions.underlying
+  Position.TypeAssumptions.get_Term
+  Position.TypeAssumptions.set_Term
+  Position.TypeAssumptions.get_Index
+  Position.TypeAssumptions.set_Index
+  Position.TypeAssumptions.method_set
+  Position.TypeAssumptions.ptr_method_set
+
 structure WAL [GooseExts] where
   mk ::
   lg' : Loc
@@ -8390,7 +8422,7 @@ structure WAL [GooseExts] where
   dirFile' : Loc
   metadata' : GoSlice
   state' : Loc
-  start' : Loc
+  start' : Position
   decoder' : Decoder
   readClose' : GoFunc
   fallback' : Loc
@@ -8412,7 +8444,7 @@ noncomputable instance WAL.zero_val [GooseExts] : ZeroVal WAL :=
 (go.field_decl.FieldDecl go!"dirFile" (go.GoType.PointerType _root_.Perennial.os.File.ty)),
 (go.field_decl.FieldDecl go!"metadata" (go.GoType.SliceType go.byte)),
 (go.field_decl.FieldDecl go!"state" (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)),
-(go.field_decl.FieldDecl go!"start" (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)),
+(go.field_decl.FieldDecl go!"start" Position.ty),
 (go.field_decl.FieldDecl go!"decoder" Decoder.ty),
 (go.field_decl.FieldDecl go!"readClose" (go.GoType.FunctionType (go.signature.Signature [] false [go.error]))),
 (go.field_decl.FieldDecl go!"fallback" (go.GoType.PointerType walReadRange.ty)),
@@ -8449,7 +8481,7 @@ class WAL.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSema
   get_state : ∀ (x : WAL), go.IsGoStepPureDetTagged under (StructFieldGet WAL.underlying go!"state") #x (Val #(x.state'))
   set_state : ∀ (x : WAL) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet WAL.underlying go!"state") (PairV #x #y) (Val #(({ x with state' := y } : WAL)))
   get_start : ∀ (x : WAL), go.IsGoStepPureDetTagged under (StructFieldGet WAL.underlying go!"start") #x (Val #(x.start'))
-  set_start : ∀ (x : WAL) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet WAL.underlying go!"start") (PairV #x #y) (Val #(({ x with start' := y } : WAL)))
+  set_start : ∀ (x : WAL) (y : Position), go.IsGoStepPureDetTagged under (StructFieldSet WAL.underlying go!"start") (PairV #x #y) (Val #(({ x with start' := y } : WAL)))
   get_decoder : ∀ (x : WAL), go.IsGoStepPureDetTagged under (StructFieldGet WAL.underlying go!"decoder") #x (Val #(x.decoder'))
   set_decoder : ∀ (x : WAL) (y : Decoder), go.IsGoStepPureDetTagged under (StructFieldSet WAL.underlying go!"decoder") (PairV #x #y) (Val #(({ x with decoder' := y } : WAL)))
   get_readClose : ∀ (x : WAL), go.IsGoStepPureDetTagged under (StructFieldGet WAL.underlying go!"readClose") #x (Val #(x.readClose'))
@@ -8473,7 +8505,7 @@ class WAL.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSema
   get_fp : ∀ (x : WAL), go.IsGoStepPureDetTagged under (StructFieldGet WAL.underlying go!"fp") #x (Val #(x.fp'))
   set_fp : ∀ (x : WAL) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet WAL.underlying go!"fp") (PairV #x #y) (Val #(({ x with fp' := y } : WAL)))
   method_set : go.MethodSetIs WAL.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType WAL.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LatestSnapshotEntry", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty), go.error]))), (go!"ReadAll", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty), (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)), go.error]))), (go!"ReleaseLockTo", (some (go.signature.Signature [go.uint64] false [go.error]))), (go!"Reopen", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)] false [(go.GoType.PointerType WAL.ty), go.error]))), (go!"Save", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty), (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))] false [go.error]))), (go!"SaveSnapshot", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)] false [go.error]))), (go!"SetUnsafeNoFsync", (some (go.signature.Signature [] false []))), (go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.cleanupWAL", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.cut", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.readAll", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty), (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.renameWAL", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType WAL.ty), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.renameWALUnlock", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType WAL.ty), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.reopenAtRecord", (some (go.signature.Signature [(go.GoType.PointerType walReadRange.ty)] false [go.bool, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.saveCrc", (some (go.signature.Signature [go.uint32] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.saveEntry", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.saveState", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.seq", (some (go.signature.Signature [] false [go.uint64]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.sync", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.tail", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty)])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType WAL.ty) [(go!"Close", (some (go.signature.Signature [] false [go.error]))), (go!"LatestSnapshotEntry", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty), go.error]))), (go!"ReadAll", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty), (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)), go.error]))), (go!"ReleaseLockTo", (some (go.signature.Signature [go.uint64] false [go.error]))), (go!"Reopen", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty), Position.ty] false [(go.GoType.PointerType WAL.ty), go.error]))), (go!"Save", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty), (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))] false [go.error]))), (go!"SaveSnapshot", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.ty)] false [go.error]))), (go!"SetUnsafeNoFsync", (some (go.signature.Signature [] false []))), (go!"Sync", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.cleanupWAL", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_uber_org.zap.Logger.ty)] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.cut", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.readAll", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty), (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.renameWAL", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType WAL.ty), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.renameWALUnlock", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType WAL.ty), go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.reopenAtRecord", (some (go.signature.Signature [(go.GoType.PointerType walReadRange.ty)] false [go.bool, go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.saveCrc", (some (go.signature.Signature [go.uint32] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.saveEntry", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.saveState", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.seq", (some (go.signature.Signature [] false [go.uint64]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.sync", (some (go.signature.Signature [] false [go.error]))), (go!"go.etcd.io/etcd/server/v3/storage/wal.tail", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.fileutil.LockedFile.ty)])))]
   ptr_Close_unfold : MethodUnfold (go.GoType.PointerType WAL.ty) go!"Close" WAL.Close.impl
   ptr_LatestSnapshotEntry_unfold : MethodUnfold (go.GoType.PointerType WAL.ty) go!"LatestSnapshotEntry" WAL.LatestSnapshotEntry.impl
   ptr_ReadAll_unfold : MethodUnfold (go.GoType.PointerType WAL.ty) go!"ReadAll" WAL.ReadAll.impl
@@ -8606,6 +8638,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   walVersion_instance : walVersion.TypeAssumptions
   Visitor_instance : Visitor.TypeAssumptions
   WAL_instance : WAL.TypeAssumptions
+  Position_instance : Position.TypeAssumptions
   walReadRange_instance : walReadRange.TypeAssumptions
   NewDecoderAdvanced_unfold : FuncUnfold NewDecoderAdvanced [] NewDecoderAdvanced.impl
   NewDecoder_unfold : FuncUnfold NewDecoder [] NewDecoder.impl
@@ -8634,7 +8667,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   syncDir_unfold : FuncUnfold syncDir [] syncDir.impl
   Open_unfold : FuncUnfold Open [] Open.impl
   OpenForRead_unfold : FuncUnfold OpenForRead [] OpenForRead.impl
-  openAtIndex_unfold : FuncUnfold openAtIndex [] openAtIndex.impl
+  openAtPosition_unfold : FuncUnfold openAtPosition [] openAtPosition.impl
   selectWALFiles_unfold : FuncUnfold selectWALFiles [] selectWALFiles.impl
   openWALFiles_unfold : FuncUnfold openWALFiles [] openWALFiles.impl
   snapshotPrefix_unfold : FuncUnfold snapshotPrefix [] snapshotPrefix.impl
@@ -8676,6 +8709,7 @@ attribute [instance] Assumptions.Decoder_instance
   Assumptions.walVersion_instance
   Assumptions.Visitor_instance
   Assumptions.WAL_instance
+  Assumptions.Position_instance
   Assumptions.walReadRange_instance
   Assumptions.NewDecoderAdvanced_unfold
   Assumptions.NewDecoder_unfold
@@ -8704,7 +8738,7 @@ attribute [instance] Assumptions.Decoder_instance
   Assumptions.syncDir_unfold
   Assumptions.Open_unfold
   Assumptions.OpenForRead_unfold
-  Assumptions.openAtIndex_unfold
+  Assumptions.openAtPosition_unfold
   Assumptions.selectWALFiles_unfold
   Assumptions.openWALFiles_unfold
   Assumptions.snapshotPrefix_unfold

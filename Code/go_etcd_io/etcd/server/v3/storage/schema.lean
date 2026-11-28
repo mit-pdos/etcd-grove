@@ -293,6 +293,9 @@ noncomputable def unsafeUpdateConsistentIndex [GooseExts] [GoGlobalContext] : Go
 noncomputable def MustUnsafeSaveConfStateToBackend [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/schema.MustUnsafeSaveConfStateToBackend"
 
+noncomputable def ReadConfStateFromBackend [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/storage/schema.ReadConfStateFromBackend"
+
 noncomputable def UnsafeConfStateFromBackend [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/schema.UnsafeConfStateFromBackend"
 
