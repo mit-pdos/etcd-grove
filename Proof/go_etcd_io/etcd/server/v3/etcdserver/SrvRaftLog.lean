@@ -112,6 +112,15 @@ structure SrvRaft [GooseExts] where
   to it (`kvInv`: off, `kvInvOn`: on) -/
   authOn : Bool
 
+/-- (etcd#21401 follow-up 4) **A registered proposal** (keyed by its one-shot token's name): its
+data, its result predicate's name and whether its data is single (`srvPropFresh`) or re-proposable
+(`srvPropDup`). -/
+abbrev SrvPropV := List w8 × GName × Bool
+
+/-- (etcd#21401 follow-up 4) **A fired proposal** (keyed by its one-shot token's name): its data and
+the server's log before its entry. -/
+abbrev SrvFiredV := List w8 × List EntryModel
+
 /-- The voters the cluster started with, as a set (raft's `reCfg` until 2026-10-27). -/
 def SrvRaft.cfg [GooseExts] (γ : SrvRaft) : GSet w64 := GMap.listToSet γ.vs
 
@@ -657,9 +666,29 @@ theorem srvPropTk_excl (γt : GName) : ⊢ srvPropTk (GF := GF) γt -∗ srvProp
 /-- The token for registering `d` the first time (the server mints it, `srvPropMint`). -/
 def srvPropFresh (γ : ServerRaftNames) (d : List w8) : IProp GF := d ↪[γ.raft.fresh] ()
 
+/-- (etcd#21401 follow-up 4) **A re-proposable data's token** (persistent): the fresh-data token of
+`d`, discarded: a data whose request may be proposed again (`Authenticate`'s retry loop under the
+interceptor's request id may propose the same bytes twice), each proposal with its own update. A
+single data's token (`srvPropFresh`) is exclusive, so no proposal of a single data shares its data
+with another proposal (what `srvPropWits` needs). -/
+def srvPropDup (γ : ServerRaftNames) (d : List w8) : IProp GF := d ↪[γ.raft.fresh]□ ()
+
+instance srvPropDup_persistent (γ : ServerRaftNames) (d : List w8) :
+    Persistent (srvPropDup (GF := GF) γ d) := by
+  unfold srvPropDup; infer_instance
+
+/-- A proposal's data token: single (`s`, exclusive) or re-proposable (persistent). -/
+def srvPropTok (γ : ServerRaftNames) (d : List w8) (s : Bool) : IProp GF :=
+  if s then srvPropFresh γ d else srvPropDup γ d
+
+theorem srvPropTok_eq (γ : ServerRaftNames) (d : List w8) (s : Bool) :
+    srvPropTok (GF := GF) γ d s =
+      iprop(if s then d ↪[γ.raft.fresh] () else d ↪[γ.raft.fresh]□ ()) := by
+  cases s <;> rfl
+
 /-- `d` was registered (persistent). -/
 def srvDeposited (γ : ServerRaftNames) (d : List w8) : IProp GF :=
-  iprop(∃ x : GName × GName, d ↪[γ.raft.props]□ x)
+  iprop(∃ (γt : GName) (x : GName × Bool), γt ↪[γ.raft.props]□ ((d, x) : SrvPropV))
 
 instance srvDeposited_persistent (γ : ServerRaftNames) (d : List w8) :
     Persistent (srvDeposited (GF := GF) γ d) := by
@@ -707,8 +736,8 @@ theorem srvQInv_of_eq (γ : ServerRaftNames) (Q : List EntryModel → IProp GF)
 /-- **The proposer's handle on its proposal**, with result `Q` (persistent): `d` registered with
 the result predicate `Q`, one the logs agree on. -/
 def srvIsProp (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel → IProp GF) : IProp GF :=
-  iprop(∃ γQ γt : GName, d ↪[γ.raft.props]□ (γQ, γt) ∗ savedPredOwn γQ DFrac.discard Q ∗
-    srvQInv γ Q)
+  iprop(∃ γQ γt : GName, γt ↪[γ.raft.props]□ ((d, γQ, true) : SrvPropV) ∗
+    savedPredOwn γQ DFrac.discard Q ∗ srvQInv γ Q)
 
 instance srvIsProp_persistent (γ : ServerRaftNames) (d : List w8)
     (Q : List EntryModel → IProp GF) : Persistent (srvIsProp (GF := GF) γ d Q) := by
@@ -729,14 +758,14 @@ def srvPropAu1 (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel → IPr
 
 /-- What `Propose` takes for `d`: its fresh token, its update, fired at most once, and its result
 predicate's invariance. (2026-10-27: the invariance added.) -/
-def srvPropArg (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel → IProp GF) :
+def srvPropArg (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel → IProp GF) (s : Bool) :
     IProp GF :=
-  iprop(srvPropFresh γ d ∗ srvPropAu1 γ d Q ∗ srvQInv γ Q)
+  iprop(srvPropTok γ d s ∗ srvPropAu1 γ d Q ∗ srvQInv γ Q)
 
 /-- What it gives back: `d` registered, and the proposal's handle. -/
-def srvPropRes (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel → IProp GF) :
+def srvPropRes (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel → IProp GF) (s : Bool) :
     IProp GF :=
-  iprop(srvDeposited γ d ∗ srvIsProp γ d Q)
+  iprop(srvDeposited γ d ∗ if s then srvIsProp γ d Q else iprop(True))
 
 /-- **The proposals' witnesses** (persistent): for a registered proposal of `d` with result `Q`
 and an entry `e` of data `d` (not empty) at position `m` of a committed log `L`, `□ Q` of the log
@@ -813,22 +842,22 @@ API's committed requested entries (`pre`'s and `Lf`'s), the other half of `Lf`; 
 registry `P` (each registered data's fresh token kept), the fired proposals `F`, the reads `R`;
 `Lf` consecutive, without fillers, each of its normal entries fired at the log before it, each
 read registered at most at `Lf`'s length. -/
-def srvLogCore (γ : ServerRaftNames) (Lf : List EntryModel) (P : GMap (List w8) (GName × GName))
-    (F : GMap (List w8) (List EntryModel)) (R : List (GName × Nat)) : IProp GF :=
+def srvLogCore (γ : ServerRaftNames) (Lf : List EntryModel) (P : GMap GName SrvPropV)
+    (F : GMap GName SrvFiredV) (R : List (GName × Nat)) : IProp GF :=
   iprop(ownCommittedOps γ.raft.cl (opsOf (srvLE γ Lf)) ∗
     monoListAuthOwn γ.raft.log (1 : Qp).half Lf ∗
     ghostMapAuth γ.raft.props 1 P ∗ ghostMapAuth γ.raft.fired 1 F ∗
     monoListAuthOwn γ.raft.pend 1 R ∗
-    ([∗map] d ↦ _x ∈ P, d ↪[γ.raft.fresh] ()) ∗
+    ([∗map] _γt ↦ x ∈ P, if x.2.2 then x.1 ↪[γ.raft.fresh] () else x.1 ↪[γ.raft.fresh]□ ()) ∗
     ⌜srvIdxOkW γ.ai0 Lf ∧ (∀ m ∈ Lf, ¬ m.toLE.isFiller ∧ ¬ m.toLE.isEmptyV2) ∧
       (∀ (j : Nat) (m : EntryModel), Lf[j]? = some m → m.typ = W32 0 →
-        F.lookup m.data = some (Lf.take j)) ∧
+        ∃ γt, F.lookup γt = some (m.data, Lf.take j)) ∧
       (∀ r ∈ R, r.2 ≤ Lf.length) ∧
       -- (2026-10-30, the repair; D3) its conf entries changes the server takes (the boot log's)
       (∀ m ∈ Lf, m.typ = W32 1 → ccPolOk γ.raft m.data)⌝)
 
 instance srvLogCore_timeless (γ : ServerRaftNames) (Lf : List EntryModel)
-    (P : GMap (List w8) (GName × GName)) (F : GMap (List w8) (List EntryModel))
+    (P : GMap GName SrvPropV) (F : GMap GName SrvFiredV)
     (R : List (GName × Nat)) : Timeless (srvLogCore (GF := GF) γ Lf P F R) := by
   unfold srvLogCore; infer_instance
 
@@ -845,15 +874,16 @@ instance srvPendRead_persistent (γ : ServerRaftNames) (Lf : List EntryModel) (r
 /-- **The log invariant's other part**: each fired proposal's result at the log before its entry
 (with its one-shot token), and the registered reads. -/
 def srvLogRegs (γ : ServerRaftNames) (Lf : List EntryModel)
-    (F : GMap (List w8) (List EntryModel)) (R : List (GName × Nat)) : IProp GF :=
-  iprop(([∗map] d ↦ Lb ∈ F, ∃ (γQ γt : GName) (Q : List EntryModel → IProp GF),
-      d ↪[γ.raft.props]□ (γQ, γt) ∗ savedPredOwn γQ DFrac.discard Q ∗ □ Q Lb ∗ srvPropTk γt) ∗
+    (F : GMap GName SrvFiredV) (R : List (GName × Nat)) : IProp GF :=
+  iprop(([∗map] γt ↦ y ∈ F, ∃ (γQ : GName) (s : Bool) (Q : List EntryModel → IProp GF),
+      γt ↪[γ.raft.props]□ ((y.1, γQ, s) : SrvPropV) ∗ savedPredOwn γQ DFrac.discard Q ∗
+      □ Q y.2 ∗ srvPropTk γt) ∗
     [∗list] r ∈ R, srvPendRead γ Lf r)
 
 /-- **The server's log invariant**. -/
 def srvLogInv (γ : ServerRaftNames) : IProp GF :=
-  inv srvLogN iprop(∃ (Lf : List EntryModel) (P : GMap (List w8) (GName × GName))
-      (F : GMap (List w8) (List EntryModel)) (R : List (GName × Nat)),
+  inv srvLogN iprop(∃ (Lf : List EntryModel) (P : GMap GName SrvPropV)
+      (F : GMap GName SrvFiredV) (R : List (GName × Nat)),
     srvLogCore γ Lf P F R ∗ srvLogRegs γ Lf F R)
 
 instance srvLogInv_persistent (γ : ServerRaftNames) : Persistent (srvLogInv (GF := GF) γ) := by
@@ -1599,42 +1629,45 @@ theorem srvFireReads (γ : ServerRaftNames) (Lf : List EntryModel) (e : EntryMod
       rw [this, List.take_length]
       iexact HQL
 
-/-- **Registering a proposal** of `d` with the result `Q`, by its fresh token: the registry's
-element, the result predicate's name and the proposal's one-shot token. -/
+/-- **Registering a proposal** of `d` with the result `Q`, by its data token (single or, etcd#21401
+follow-up 4, re-proposable): the registry's element (keyed by the proposal's fresh one-shot token),
+the result predicate's name and the proposal's one-shot token. -/
 theorem srvProp_register (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel → IProp GF)
-    (E : CoPset) (hE : ↑srvLogN ⊆ E) :
-    ⊢ srvRaftLogInv (GF := GF) γ -∗ srvPropFresh γ d ={E}=∗
-      ∃ γQ γt : GName, d ↪[γ.raft.props]□ (γQ, γt) ∗ savedPredOwn γQ DFrac.discard Q ∗
-        srvPropTk γt := by
+    (s : Bool) (E : CoPset) (hE : ↑srvLogN ⊆ E) :
+    ⊢ srvRaftLogInv (GF := GF) γ -∗ srvPropTok γ d s ={E}=∗
+      ∃ γQ γt : GName, γt ↪[γ.raft.props]□ ((d, γQ, s) : SrvPropV) ∗
+        savedPredOwn γQ DFrac.discard Q ∗ srvPropTk γt := by
   iintro #Hinv Hfr
   imod saved_pred_alloc Q DFrac.discard DFrac.valid_discard with ⟨%γQ, #HQ⟩
-  imod dghostVar_alloc (GF := GF) () with ⟨%γt, Htk⟩
   iunfold srvRaftLogInv at Hinv
   icases Hinv with ⟨#Hli, -, -, -⟩
   iunfold srvLogInv at Hli
   iinv Hli with ⟨%Lf, %P, %F, %R, >Hcore, Hregs⟩ Hclose
   iunfold srvLogCore at Hcore
   icases Hcore with ⟨Hown, Hlog, HP, HF, HR, Hfrs, %Hfacts⟩
-  have hcase : P.lookup d = none ∨ ∃ x, P.lookup d = some x := by
-    cases P.lookup d <;> simp
-  rcases hcase with HPd | ⟨x, HPd⟩
-  rotate_left
-  · iexfalso
-    icases (BigSepM.bigSepM_lookup_acc (Φ := fun d _x => iprop(d ↪[γ.raft.fresh] ()))
-      (m := P) HPd).1 $$ Hfrs with ⟨Hfr', -⟩
-    iunfold srvPropFresh at Hfr
-    ihave %Hne := ghostMapElem_ne γ.raft.fresh d d (DFrac.own 1) () () $$ Hfr Hfr'
-    exact absurd rfl Hne
-  imod ghost_map_insert_persist d (γQ, γt) HPd $$ HP with ⟨HP, #Hel⟩
+  imod dghostVar_alloc_strong (GF := GF) () (· ∉ P.domList) (pred_infinite_not_mem _)
+    with ⟨%γt, %Hγt, Htk⟩
+  have HPd : P.lookup γt = none := by
+    cases h : P.lookup γt with
+    | none => rfl
+    | some v =>
+      have hm : γt ∈ P.domList := (GMap.mem_dom_list P γt).2 (by
+        show (P.lookup γt).isSome = true
+        rw [h]; rfl)
+      exact absurd hm (by simpa using Hγt)
+  imod ghost_map_insert_persist γt ((d, γQ, s) : SrvPropV) HPd $$ HP with ⟨HP, #Hel⟩
   imod Hclose $$ [Hown Hlog HP HF HR Hfrs Hfr Hregs] with -
   · inext
-    iexists Lf, P.insert d (γQ, γt), F, R
+    iexists Lf, P.insert γt (d, γQ, s), F, R
     iunfold srvLogCore
     iframe Hown Hlog HP HF HR Hregs
     isplitl [Hfrs Hfr]
-    · iapply (BigSepM.bigSepM_insert (Φ := fun d _x => iprop(d ↪[γ.raft.fresh] ())) HPd).2
-      iunfold srvPropFresh at Hfr
-      iframe Hfr Hfrs
+    · iapply (BigSepM.bigSepM_insert (Φ := fun _γt (x : SrvPropV) =>
+          iprop(if x.2.2 then x.1 ↪[γ.raft.fresh] () else x.1 ↪[γ.raft.fresh]□ ()))
+        (m := P) (x := ((d, γQ, s) : SrvPropV)) HPd).2
+      iframe Hfrs
+      rw [srvPropTok_eq] at *
+      iexact Hfr
     ipureintro; exact Hfacts
   imodintro
   iexists γQ, γt
@@ -1643,17 +1676,18 @@ theorem srvProp_register (γ : ServerRaftNames) (d : List w8) (Q : List EntryMod
   iexact Htk
 
 /-- The fired registry after one more fired proposal. -/
-theorem srv_fired_snoc (Lf : List EntryModel) (F : GMap (List w8) (List EntryModel))
-    (e : EntryModel) (d : List w8) (hed : e.data = d) (HFd : F.lookup d = none)
+theorem srv_fired_snoc (Lf : List EntryModel) (F : GMap GName SrvFiredV)
+    (e : EntryModel) (d : List w8) (γt : GName) (hed : e.data = d) (HFd : F.lookup γt = none)
     (H : ∀ (j : Nat) (m : EntryModel), Lf[j]? = some m → m.typ = W32 0 →
-      F.lookup m.data = some (Lf.take j)) :
+      ∃ γt', F.lookup γt' = some (m.data, Lf.take j)) :
     ∀ (j : Nat) (m : EntryModel), (Lf ++ [e])[j]? = some m → m.typ = W32 0 →
-      (F.insert d Lf).lookup m.data = some ((Lf ++ [e]).take j) := by
+      ∃ γt', (F.insert γt (d, Lf)).lookup γt' = some (m.data, (Lf ++ [e]).take j) := by
   intro j m hm ht
   rcases Nat.lt_or_ge j Lf.length with hj | hj
   · rw [List.getElem?_append_left hj] at hm
-    have h1 := H j m hm ht
-    have hne : m.data ≠ d := fun h => by rw [h, HFd] at h1; cases h1
+    obtain ⟨γt', h1⟩ := H j m hm ht
+    have hne : γt' ≠ γt := fun h => by rw [h, HFd] at h1; cases h1
+    refine ⟨γt', ?_⟩
     rw [GMap.lookup_insert_ne _ _ (Ne.symm hne), h1, List.take_append_of_le_length (by omega)]
   · rw [List.getElem?_append_right hj] at hm
     have hj' : j = Lf.length := by
@@ -1663,6 +1697,7 @@ theorem srv_fired_snoc (Lf : List EntryModel) (F : GMap (List w8) (List EntryMod
     subst hj'
     simp only [Nat.sub_self, List.getElem?_cons_zero, Option.some.injEq] at hm
     subst hm
+    refine ⟨γt, ?_⟩
     rw [hed, GMap.lookup_insert_eq, List.take_left]
 
 /-- **A proposal's update, as the node API's `Propose` takes it** (2026-10-27): when raft commits
@@ -1670,8 +1705,8 @@ the requested entry `⟨t, normal, d⟩`, the server's log grows by it (its inde
 server's log), the server's update fires (the KV invariant's half), the registered reads fire again,
 and the result is left in the registry. One later credit, for the registries. -/
 theorem srvPropAu_api (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel → IProp GF)
-    (γQ γt : GName) (hd : d ≠ []) :
-    ⊢ srvRaftLogInv (GF := GF) γ -∗ d ↪[γ.raft.props]□ (γQ, γt) -∗
+    (γQ γt : GName) (s : Bool) (hd : d ≠ []) :
+    ⊢ srvRaftLogInv (GF := GF) γ -∗ γt ↪[γ.raft.props]□ ((d, γQ, s) : SrvPropV) -∗
       savedPredOwn γQ DFrac.discard Q -∗ srvPropTk γt -∗ £ 1 -∗ srvPropAu1 γ d Q -∗
       AU <{ ∃∃ (ops : List LogEntry), ownCommittedOps γ.raft.cl ops }>
           @ ⊤ \ ↑srvClusterN, ∅
@@ -1711,17 +1746,15 @@ theorem srvPropAu_api (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel 
     iunfold srvLogRegs at Hregs
     icases Hregs with ⟨HFr, HRr⟩
     -- the proposal fires once: not fired before
-    have hcase : F.lookup d = none ∨ ∃ Lb, F.lookup d = some Lb := by
-      cases F.lookup d <;> simp
-    rcases hcase with HFd | ⟨Lb, HFd⟩
+    have hcase : F.lookup γt = none ∨ ∃ y, F.lookup γt = some y := by
+      cases F.lookup γt <;> simp
+    rcases hcase with HFd | ⟨y, HFd⟩
     rotate_left
     · iexfalso
-      icases (BigSepM.bigSepM_lookup_acc (Φ := fun d Lb => iprop(∃ (γQ γt : GName)
-          (Q : List EntryModel → IProp GF), d ↪[γ.raft.props]□ (γQ, γt) ∗
-          savedPredOwn γQ DFrac.discard Q ∗ □ Q Lb ∗ srvPropTk γt)) (m := F) HFd).1 $$ HFr
-        with ⟨⟨%γQ', %γt', %Q', #Hp', -, -, Htk'⟩, -⟩
-      ihave %Hag := ghostMapElem_agree d γ.raft.props _ _ _ _ $$ Hp Hp'
-      cases Hag
+      icases (BigSepM.bigSepM_lookup_acc (Φ := fun γt (y : SrvFiredV) => iprop(∃ (γQ : GName)
+          (s : Bool) (Q : List EntryModel → IProp GF), γt ↪[γ.raft.props]□ ((y.1, γQ, s) : SrvPropV) ∗
+          savedPredOwn γQ DFrac.discard Q ∗ □ Q y.2 ∗ srvPropTk γt)) (m := F) HFd).1 $$ HFr
+        with ⟨⟨%γQ', %s', %Q', -, -, -, Htk'⟩, -⟩
       iapply srvPropTk_excl γt $$ Htk Htk'
     -- the next index fits
     ihave ⟨Hown, %l, #Hl, %Hlops⟩ := ownCommittedOps_get_lb γ.raft.cl _ $$ Hown
@@ -1768,12 +1801,12 @@ theorem srvPropAu_api (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel 
     imod srvFireReads γ Lf e R $$ Hlog HRr with ⟨Hlog, HRr⟩
     imod Hback with -
     -- the registries
-    imod ghost_map_insert d Lf HFd $$ HF with ⟨HF, -⟩
+    imod ghost_map_insert γt ((d, Lf) : SrvFiredV) HFd $$ HF with ⟨HF, -⟩
     have Hnfe : ¬ e.toLE.isFiller ∧ ¬ e.toLE.isEmptyV2 :=
       ⟨fun h => hd h.1, fun h => by have := h.2; simp [e, EntryModel.toLE] at this⟩
     imod Hclose $$ [Hown Hlog HP HF HR Hfrs HFr HRr Htk] with -
     · inext
-      iexists Lf ++ [e], P, F.insert d Lf, R
+      iexists Lf ++ [e], P, F.insert γt (d, Lf), R
       iunfold srvLogCore
       have Hops : opsOf (srvLE γ Lf) ++ [⟨t, W32 0, d⟩] = opsOf (srvLE γ (Lf ++ [e])) := by
         rw [srvLE_append, opsOf_append, opsOf_nofill ([e].map EntryModel.toLE) (by simpa using Hnfe)]
@@ -1783,7 +1816,7 @@ theorem srvPropAu_api (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel 
       isplitr
       · ipureintro
         refine ⟨srvIdxOkW_snoc γ.ai0 Lf e Hidx He (Or.inl rfl), ?_,
-          srv_fired_snoc Lf F e d rfl HFd Hfired, ?_⟩
+          srv_fired_snoc Lf F e d γt rfl HFd Hfired, ?_⟩
         · intro m hm
           rcases List.mem_append.1 hm with hm | hm
           · exact Hnf m hm
@@ -1795,11 +1828,11 @@ theorem srvPropAu_api (γ : ServerRaftNames) (d : List w8) (Q : List EntryModel 
           · rw [List.mem_singleton.1 hm] at ht; simp [e] at ht
       iunfold srvLogRegs
       iframe HRr
-      iapply (BigSepM.bigSepM_insert (Φ := fun d Lb => iprop(∃ (γQ γt : GName)
-          (Q : List EntryModel → IProp GF), d ↪[γ.raft.props]□ (γQ, γt) ∗
-          savedPredOwn γQ DFrac.discard Q ∗ □ Q Lb ∗ srvPropTk γt)) HFd).2
+      iapply (BigSepM.bigSepM_insert (Φ := fun γt (y : SrvFiredV) => iprop(∃ (γQ : GName)
+          (s : Bool) (Q : List EntryModel → IProp GF), γt ↪[γ.raft.props]□ ((y.1, γQ, s) : SrvPropV) ∗
+          savedPredOwn γQ DFrac.discard Q ∗ □ Q y.2 ∗ srvPropTk γt)) HFd).2
       iframe HFr
-      iexists γQ, γt, Q
+      iexists γQ, s, Q
       iframe Hp HQ HQL Htk
     imodintro
     itrivial
@@ -1874,20 +1907,46 @@ theorem srvPropWits_of (γ : ServerRaftNames) : ⊢ srvRaftLogInv (GF := GF) γ 
     have h2 := congrArg LogEntry.type Hme
     simp only [EntryModel.toLE] at h h2
     exact ⟨h.trans Hed, h2.trans Het⟩
-  have HFd := Hfired j m' Hm' Hm'd.2
+  obtain ⟨γt', HFd⟩ := Hfired j m' Hm' Hm'd.2
   rw [Hm'd.1] at HFd
   imod lc_fupd_elim_later $$ Hlc1 Hregs with Hregs
   iunfold srvLogRegs at Hregs
   icases Hregs with ⟨HFr, HRr⟩
-  icases (BigSepM.bigSepM_lookup_acc (Φ := fun d Lb => iprop(∃ (γQ γt : GName)
-      (Q : List EntryModel → IProp GF), d ↪[γ.raft.props]□ (γQ, γt) ∗
-      savedPredOwn γQ DFrac.discard Q ∗ □ Q Lb ∗ srvPropTk γt)) (m := F) HFd).1 $$ HFr
-    with ⟨⟨%γQ', %γt', %Q', #Hel', #HQ', #HQL', Htk'⟩, Hacc⟩
-  ihave %Hag := ghostMapElem_agree d γ.raft.props _ _ _ _ $$ Hel Hel'
+  icases (BigSepM.bigSepM_lookup_acc (Φ := fun γt (y : SrvFiredV) => iprop(∃ (γQ : GName)
+      (s : Bool) (Q : List EntryModel → IProp GF), γt ↪[γ.raft.props]□ ((y.1, γQ, s) : SrvPropV) ∗
+      savedPredOwn γQ DFrac.discard Q ∗ □ Q y.2 ∗ srvPropTk γt)) (m := F) HFd).1 $$ HFr
+    with ⟨⟨%γQ', %s', %Q', #Hel', #HQ', #HQL', Htk'⟩, Hacc⟩
+  -- (etcd#21401 follow-up 4) the entry's proposal is this one: a single data's token is exclusive
+  ihave %HPt := ghost_map_lookup $$ HP Hel
+  ihave %HPt' := ghost_map_lookup $$ HP Hel'
+  ihave ⟨Hfrs, %Htt⟩ : iprop(([∗map] _γt ↦ x ∈ P,
+        if x.2.2 then x.1 ↪[γ.raft.fresh] () else x.1 ↪[γ.raft.fresh]□ ()) ∗
+      ⌜γt' = γt⌝) $$ [Hfrs]
+  · by_cases htt : γt' = γt
+    · iframe Hfrs; ipureintro; exact htt
+    iexfalso
+    icases (BigSepM.bigSepM_delete (Φ := fun _γt (x : SrvPropV) =>
+        iprop(if x.2.2 then x.1 ↪[γ.raft.fresh] () else x.1 ↪[γ.raft.fresh]□ ()))
+      (m := P) HPt).1 $$ Hfrs with ⟨Ht1, Hfrs⟩
+    have HPt'' : (GMap.delete γt P).lookup γt' = some ((d, γQ', s') : SrvPropV) := by
+      rw [GMap.lookup_delete_ne P (Ne.symm htt)]; exact HPt'
+    icases (BigSepM.bigSepM_lookup_acc (Φ := fun _γt (x : SrvPropV) =>
+        iprop(if x.2.2 then x.1 ↪[γ.raft.fresh] () else x.1 ↪[γ.raft.fresh]□ ()))
+      (m := GMap.delete γt P) HPt'').1 $$ Hfrs with ⟨Ht2, -⟩
+    simp only [↓reduceIte]
+    cases s'
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      ihave %Hv := ghostMapElem_valid_2 _ _ _ _ _ _ $$ Ht1 Ht2
+      exact absurd (DFrac.valid_own_op_discard.mp Hv.1) (by simp)
+    · simp only [↓reduceIte]
+      ihave %Hv := ghostMapElem_valid_2 _ _ _ _ _ _ $$ Ht1 Ht2
+      exact absurd (DFrac.valid_op_own Hv.1) (by simp)
+  subst Htt
+  ihave %Hag := ghostMapElem_agree γt' γ.raft.props _ _ _ _ $$ Hel Hel'
   cases Hag
   ihave #Hsag := saved_pred_agree γQ DFrac.discard DFrac.discard Q' Q (Lf.take j) $$ HQ' HQ
   ihave HFr := Hacc $$ [Htk']
-  · iexists γQ, γt, Q'
+  · iexists γQ, true, Q'
     iframe Hel' HQ' HQL' Htk'
   imod Hclose $$ [Hown Hlog HP HF HR Hfrs HFr HRr] with -
   · inext
@@ -2573,8 +2632,8 @@ theorem srvLogInv_alloc (cl : Cluster) (vs : List w64)
   iintro Hown
   imod mono_list_own_alloc (GF := GF) Lf0 with ⟨%γlog, Hlog, -⟩
   imod ghost_map_alloc_empty (GF := GF) (K := List w8) (V := Unit) with ⟨%γfresh, Hfresh⟩
-  imod ghost_map_alloc_empty (GF := GF) (K := List w8) (V := GName × GName) with ⟨%γprops, HP⟩
-  imod ghost_map_alloc_empty (GF := GF) (K := List w8) (V := List EntryModel) with ⟨%γfired, HF⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := SrvPropV) with ⟨%γprops, HP⟩
+  imod ghost_map_alloc_empty (GF := GF) (K := GName) (V := SrvFiredV) with ⟨%γfired, HF⟩
   imod ghost_map_alloc_empty (GF := GF) (K := List w8) (V := Unit) with ⟨%γrd, Hrd⟩
   imod mono_list_own_alloc (GF := GF) ([] : List (GName × Nat)) with ⟨%γpend, HR, -⟩
   let γr : SrvRaft := ⟨cl, vs, rule, boot, reg, snapLoc, γlog, γfresh, γprops, γfired, γrd, γpend, authOn⟩
@@ -2588,8 +2647,8 @@ theorem srvLogInv_alloc (cl : Cluster) (vs : List w64)
     · intro e he
       obtain ⟨m, hm, rfl⟩ := List.mem_map.1 (by simpa [srvLE] using he)
       exact hnf m hm
-  imod inv_alloc srvLogN E iprop(∃ (Lf : List EntryModel) (P : GMap (List w8) (GName × GName))
-      (F : GMap (List w8) (List EntryModel)) (R : List (GName × Nat)),
+  imod inv_alloc srvLogN E iprop(∃ (Lf : List EntryModel) (P : GMap GName SrvPropV)
+      (F : GMap GName SrvFiredV) (R : List (GName × Nat)),
     srvLogCore (⟨γr, [], W64 0⟩ : ServerRaftNames) Lf P F R ∗
       srvLogRegs (⟨γr, [], W64 0⟩ : ServerRaftNames) Lf F R) $$ [Hown Hlog HP HF HR] with #Hli
   · inext

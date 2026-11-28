@@ -266,7 +266,7 @@ local macro "piro_tail" : tactic => `(tactic| (
     (try wp_auto)
     rw [Hni]
     (try wp_auto)
-    wp_apply HPropose $$ %cctx %_ %dsl %bs %(Qh ⟨id, hv.Username', hv.AuthRevision'⟩) [Hpf Hau HlcP] as %perr Hpres
+    wp_apply HPropose $$ %cctx %_ %dsl %bs %(Qh ⟨id, hv.Username', hv.AuthRevision'⟩) %true [Hpf Hau HlcP] as %perr Hpres
     · iframe Hbs
       isplitr
       · iunfold mvcc.txnCtx; iright; iexact Hcctx
@@ -279,9 +279,12 @@ local macro "piro_tail" : tactic => `(tactic| (
         word
       iframe HlcP
       iunfold srvPropArg
-      iframe Hpf Hau Hqi
+      iframe Hau Hqi
+      simp only [srvPropTok, ↓reduceIte]
+      iexact Hpf
     (try wp_auto)
     iunfold srvPropRes at Hpres
+    simp only [↓reduceIte]
     icases Hpres with ⟨⟨#Hdep, #HisP⟩, #HaE⟩
     iunfold waitRecv at Hrecv
     icases Hrecv with ⟨#Hho, Hcons⟩

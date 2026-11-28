@@ -326,15 +326,15 @@ theorem raftPropose_of_isNode (E : RNEnv GF) (γ : RNNames GF)
   · iexact Hinv
   isplitr
   · iapply srvPropWits_of E.γr.raft $$ Hinv
-  iintro !> %ctx %cd %dsl %data %Q %Φ !> ⟨#Hctx, #Hdata, %Hne, %Hlen, Harg, Hlc⟩ HΦ
+  iintro !> %ctx %cd %dsl %data %Q %sg %Φ !> ⟨#Hctx, #Hdata, %Hne, %Hlen, Harg, Hlc⟩ HΦ
   ihave #Hnctx := txnCtx_nodeCtx ctx cd $$ Hctx
   iunfold srvPropArg at Harg
   icases Harg with ⟨Hfr, Hau, #HQinv⟩
   -- (2026-10-27) the proposal registered with the server's registry, then proposed once with the
   -- node API's update
-  imod srvProp_register E.γr.raft data Q ⊤ (fun _ _ => CoPset.mem_full) $$ Hinv Hfr
+  imod srvProp_register E.γr.raft data Q sg ⊤ (fun _ _ => CoPset.mem_full) $$ Hinv Hfr
     with ⟨%γQ, %γt, #Hel, #HQ, Htk⟩
-  ihave Hapi := srvPropAu_api E.γr.raft data Q γQ γt Hne $$ Hinv Hel HQ Htk Hlc Hau
+  ihave Hapi := srvPropAu_api E.γr.raft data Q γQ γt sg Hne $$ Hinv Hel HQ Htk Hlc Hau
   wp_apply wp_Propose γ.nl E.γr.raft.raft.cl srvClusterN γ.id dsl data ctx cd $$ [Hapi]
     as %err #Herr
   · iframe #
@@ -348,8 +348,11 @@ theorem raftPropose_of_isNode (E : RNEnv GF) (γ : RNNames GF)
   · iunfold srvPropRes
     isplitr
     · iunfold srvDeposited
-      iexists (γQ, γt)
+      iexists γt, (γQ, sg)
       iexact Hel
+    cases sg
+    · simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
+    simp only [↓reduceIte]
     iunfold srvIsProp
     iexists γQ, γt
     iframe Hel HQ HQinv
