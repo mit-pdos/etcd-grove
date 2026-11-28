@@ -95,7 +95,7 @@ func envInt(name string, def int) int {
 // TestDeployment (the non-vacuity test) makes HRAFTNET_RUNS runs of the deployment, each in a
 // child (TestDeploymentRun): porcupine must accept every history, and over the runs every kind of
 // operation must be answered and every kind of the admin's requests must succeed (the
-// configuration chosen, n0 = 3 and 5, both reached).
+// configuration chosen, n0 = 3 and 5, both reached), and some read must see two elements or more.
 func TestDeployment(t *testing.T) {
 	if os.Getenv(childVar) != "" {
 		t.Skip("a child runs TestDeploymentRun only")
@@ -134,7 +134,7 @@ func TestDeployment(t *testing.T) {
 	}
 	wg.Wait()
 	t.Logf("over %d runs: %v", runs, totals)
-	for _, k := range []string{"put", "read-log", "read-barrier", "read-verify", "AddVoter", "AddNonvoter",
+	for _, k := range []string{"put", "read-log", "read-barrier", "read-verify", "read-list>1", "AddVoter", "AddNonvoter",
 		"DemoteVoter", "RemoveServer", "LeadershipTransfer", "Snapshot"} {
 		if totals[k] == 0 {
 			t.Errorf("no %s answered (succeeded) over %d runs", k, runs)
@@ -179,6 +179,9 @@ func TestDeploymentRun(t *testing.T) {
 				o := sys.(*Sys).op(x)
 				if !o.Unknown {
 					count(kind(x))
+					if !x.Put && len(o.V) > ElemLen {
+						count("read-list>1")
+					}
 				}
 				return o
 			}
@@ -214,7 +217,7 @@ func TestDeploymentRun(t *testing.T) {
 	}()
 	// the admin alone for a while first (the test's schedule: in the theorem, any)
 	time.Sleep(time.Duration(envInt(warmVar, 3000)) * time.Millisecond)
-	r := remote.Run(Model(), ClientAddrs(), Codec(), Gen, envInt(opsVar, testOps), attempt(), 0)
+	r := remote.Run(Model(), ClientAddrs(), Codec(), newGen(NC), envInt(opsVar, testOps), attempt(), 0)
 	close(stop)
 	if r != porcupine.Ok {
 		t.Fatalf("porcupine: %v (n0 = %d)", r, n0)
@@ -226,11 +229,8 @@ func TestDeploymentRun(t *testing.T) {
 	})
 }
 
-// TestControlStale (the negative control): client machines whose reads return the first value
-// they ever wrote, as a server that serves stale reads would, are caught (two operations a client:
-// porcupine's search of a rejected history, with Model's Equal always false, grows fast with its
-// length).
-func TestControlStale(t *testing.T) {
+// controlAddrs is NC free local addresses, for the control tests' fake client machines.
+func controlAddrs(t *testing.T) []string {
 	var addrs []string
 	for c := uint64(0); c < NC; c++ {
 		l, err := net.Listen("tcp", "127.0.0.1:0")
@@ -240,32 +240,124 @@ func TestControlStale(t *testing.T) {
 		addrs = append(addrs, l.Addr().String())
 		l.Close()
 	}
-	var mu sync.Mutex
-	var first string
-	stale := func(sys any, in any) any {
-		x := in.(In)
-		mu.Lock()
-		defer mu.Unlock()
-		if x.Put {
-			if first == "" {
-				first = x.V
+	return addrs
+}
+
+// controlCaught runs the orchestrator's check up to 20 times, 2 operations a client (porcupine's
+// search of a rejected history, with Model's Equal always false, grows fast with its length), each
+// time over fresh fake client machines that share one fresh store, mk()'s operation: whether
+// porcupine rejected a history.
+func controlCaught(t *testing.T, mk func() func(any, any) any) bool {
+	for i := 0; i < 20; i++ {
+		addrs := controlAddrs(t)
+		op := mk()
+		for c := range addrs {
+			go remote.ServeClient(c, addrs[c], func(int) any { return nil }, op, Codec(), attempt())
+		}
+		time.Sleep(100 * time.Millisecond)
+		if remote.Run(Model(), addrs, Codec(), newGen(NC), 2, attempt(), 0) == porcupine.Illegal {
+			return true
+		}
+	}
+	return false
+}
+
+// fakeStore is a fake client machine's operation over one list shared by all of them: an append
+// adds apply(element) to it, a read answers it; with stale, a read answers the list as it was
+// after the first append.
+func fakeStore(apply func(string) string, stale bool) func() func(any, any) any {
+	return func() func(any, any) any {
+		var mu sync.Mutex
+		var log, first string
+		return func(sys any, in any) any {
+			x := in.(In)
+			mu.Lock()
+			defer mu.Unlock()
+			if x.Put {
+				log += apply(x.V)
+				if first == "" {
+					first = log
+				}
+				return Out{}
 			}
-			return Out{}
+			if stale {
+				return Out{Found: true, V: first}
+			}
+			return Out{Found: true, V: log}
 		}
-		if first == "" {
-			return Out{}
-		}
-		return Out{Found: true, V: first}
 	}
-	for c := range addrs {
-		go remote.ServeClient(c, addrs[c], func(int) any { return nil }, stale, Codec(), attempt())
-	}
-	time.Sleep(200 * time.Millisecond)
-	illegal := false
-	for i := 0; i < 20 && !illegal; i++ {
-		illegal = remote.Run(Model(), addrs, Codec(), Gen, 2, attempt(), 0) == porcupine.Illegal
-	}
-	if !illegal {
+}
+
+// TestControlStale (a negative control): client machines whose reads return the list as it was
+// after the first append, as a server that serves stale reads would, are caught.
+func TestControlStale(t *testing.T) {
+	if !controlCaught(t, fakeStore(func(v string) string { return v }, true)) {
 		t.Fatalf("porcupine accepted every stale history")
+	}
+}
+
+// TestControlDup (a negative control): client machines whose store applies every append twice, as
+// a server that replays a committed command already applied would (a restart's replay after a
+// snapshot's restore), are caught.
+func TestControlDup(t *testing.T) {
+	if !controlCaught(t, fakeStore(func(v string) string { return v + v }, false)) {
+		t.Fatalf("porcupine accepted every history with duplicated applies")
+	}
+}
+
+// TestControlHonest (the controls' own control): client machines whose store applies every append
+// once are never caught.
+func TestControlHonest(t *testing.T) {
+	if controlCaught(t, fakeStore(func(v string) string { return v }, false)) {
+		t.Fatalf("porcupine rejected a history of a correct store")
+	}
+}
+
+// TestModelAppend: Model on hand-made histories (an unknown operation's return is at the end).
+func TestModelAppend(t *testing.T) {
+	a, b := string(opID(0, 1)), string(opID(1, 1))
+	type op struct {
+		c         int
+		in        In
+		out       Out
+		call, ret int64
+	}
+	put := func(c int, v string, unknown bool, call, ret int64) op {
+		if unknown {
+			ret = 1000
+		}
+		return op{c, In{Put: true, V: v}, Out{Unknown: unknown}, call, ret}
+	}
+	read := func(c int, call, ret int64, vs ...string) op {
+		return op{c, In{Put: false, Way: WayLog}, Out{Found: true, V: strings.Join(vs, "")}, call, ret}
+	}
+	cases := []struct {
+		name string
+		ops  []op
+		want porcupine.CheckResult
+	}{
+		{"applied twice", []op{put(0, a, false, 0, 1), read(1, 2, 3, a, a)}, porcupine.Illegal},
+		{"unknown applied twice", []op{put(0, a, true, 0, 0), read(1, 2, 3, a, a)}, porcupine.Illegal},
+		{"pending before", []op{put(0, a, true, 0, 0), put(1, b, false, 1, 2), read(2, 3, 4, a, b)}, porcupine.Ok},
+		{"pending after", []op{put(0, a, true, 0, 0), put(1, b, false, 1, 2), read(2, 3, 4, b, a)}, porcupine.Ok},
+		{"pending not yet", []op{put(0, a, true, 0, 0), put(1, b, false, 1, 2), read(2, 3, 4, b)}, porcupine.Ok},
+		{"pending too early", []op{put(0, a, true, 0, 0), put(1, b, false, 1, 2), read(2, 3, 4, b),
+			read(3, 5, 6, a, b)}, porcupine.Illegal},
+		{"never appended", []op{read(0, 0, 1, a)}, porcupine.Illegal},
+		{"real-time order", []op{put(0, a, false, 0, 1), put(1, b, false, 2, 3), read(2, 4, 5, b, a)}, porcupine.Illegal},
+		{"in order", []op{put(0, a, false, 0, 1), put(1, b, false, 2, 3), read(2, 4, 5, a, b)}, porcupine.Ok},
+		{"concurrent", []op{put(0, a, false, 0, 3), put(1, b, false, 1, 2), read(2, 4, 5, b, a)}, porcupine.Ok},
+		{"empty", []op{put(0, a, true, 0, 0), read(1, 1, 2)}, porcupine.Ok},
+		{"lost", []op{put(0, a, false, 0, 1), read(1, 2, 3)}, porcupine.Illegal},
+		{"not a list", []op{put(0, a, false, 0, 1), op{1, In{Way: WayLog}, Out{Found: true, V: a[:4]}, 2, 3}}, porcupine.Illegal},
+	}
+	for _, tc := range cases {
+		var ops []porcupine.Operation
+		for _, o := range tc.ops {
+			ops = append(ops, porcupine.Operation{ClientId: o.c, Input: o.in, Call: o.call, Output: o.out, Return: o.ret})
+		}
+		if got := porcupine.CheckOperations(Model(), ops); got != (tc.want == porcupine.Ok) {
+			t.Errorf("%s: porcupine says %v, want %v", tc.name, got, tc.want)
+		}
 	}
 }
