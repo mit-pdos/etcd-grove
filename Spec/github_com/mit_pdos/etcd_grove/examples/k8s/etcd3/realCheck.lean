@@ -7,7 +7,7 @@ answers `Ok` with no timeout (`timeout ≤ 0`): porcupine's run on the unary ope
 operation validates (`Replay.Validate`, B4), and every watch that ran is accepted by `ValidateWatch` (B5).
 
 The premises are what `Check` has at the call: `RunLin2`'s `Ok` post (the history `ops` with its operations'
-`ioOk` facts, linearized by its own order for the driver's model `pM (kSpec g0) decOp`, `HistOk`), `failureFree`'s
+`ioOk` facts, linearizable for the driver's model `pM (kSpec g0) decOp` in some order, `HistOk`), `failureFree`'s
 answer (`okOut` of every operation), the seeded configuration's facts (`RunOk g0`, what B2/B4 need of it), a
 history short enough that the revisions do not wrap (`2^63`), and a seeded store of fewer than `2^60` items (`Model`'s
 premise: the checker's models stay below `2^62` items, `slices.Sorted`'s bound).
@@ -41,8 +41,8 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 abbrev realCheck.spec : Prop :=
   ∀ (s0 : mstore) (g0 : HSt) (sl : GoSlice) (lops : List github_com.anishathalye.porcupine.Operation)
     (dur : w64),
-  github_com.anishathalye.porcupine.Theory.IsLinearization (linkv.pM (kSpec g0) decOp)
-    (github_com.anishathalye.porcupine.histOf lops) (List.range lops.length) →
+  github_com.anishathalye.porcupine.Theory.Linearizable (linkv.pM (kSpec g0) decOp)
+    (github_com.anishathalye.porcupine.histOf lops) →
   github_com.anishathalye.porcupine.HistOk lops →
   (∀ o ∈ lops, ∀ x y, o.Input' = boxIn x → o.Output' = boxOut y → okOut x y = true) →
   RunOk g0 → uint.nat g0.st.rv + lops.length < 2 ^ 63 → g0.st.items.length < 2 ^ 60 →

@@ -10,6 +10,7 @@ runClient:
 orderByLinearization:
 groupOps:
 RunLin2: runClient CheckOperationsVerbose LinearizationInfo__PartialLinearizations orderByLinearization groupOps
+RunLin2+Chk: runClient CheckOperationsVerbose LinearizationInfo__PartialLinearizations orderByLinearization groupOps
 RunLin: RunLin2
 Run: RunLin
 CounterClock:

@@ -8,6 +8,40 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-28: `RunLin2`'s spec -- one model for porcupine's checker and the ghost linearization (k8s-dist K8-28 finding (a))
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/RunLin2.lean`, `RunLin2.spec` (no SpecPlan
+  counterpart).
+- **Defect.** Too weak for a caller whose checker model is not the ghost model: one `ModelSpec S` serves both
+  `isModel S m` (porcupine's model) and `applySpec S` (the clients' linearization). The k8s dist store's run checks
+  with `AcceptAll` (every operation allowed), and `isModel S AcceptAll` forces `S.M` trivial (`stepSpec`: `ok =
+  (S.M.step s io).isSome` with `Step` always true; `equalSpec`: `Equal = true -> s = t`), so the spec gives no fact
+  of the ghost model `pMF` that `storeLin_shared` needs.
+- **Evidence.** `notes/k8s-dist-k8-scope.md`, "Handoff K8-28", finding (a); `etcd3/AcceptAll` (`Model.spec`'s
+  pieces at `acceptS`).
+- **Proposed change.** A second spec beside it, `RunLin2.specChk` (`Spec/.../lintest/RunLin2Chk.lean`, proof
+  `RunLin2.wp_proofChk`, linked as `RunLin2+Chk`): a checker `Sc` (`isModel Sc m`) apart from the ghost `S`
+  (`applySpec S`, `libState`), premises `forall h, Linearizable S.M h -> Linearizable Sc.M h` and `S.ioOk i o |-
+  Sc.ioOk i o`; post on `Ok`: `opsIoOk S lops`, the length, `Linearizable S.M (histOf lops)` (any order: `lops`
+  is in porcupine's order for `Sc`, which says nothing of `S`) and `HistOk lops`. `RunLin2.spec` is unchanged, so
+  its users neither change nor rebuild.
+- **Decision.** Approved, etcd-grove-03, 2026-11-28.
+
+## 2026-11-28: `realCheck`'s spec -- asks the history linearized in its own order (k8s-dist K8-28 finding (b))
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/realCheck.lean`, `realCheck.spec` (no
+  SpecPlan counterpart).
+- **Defect.** A premise stronger than needed, which the dist store cannot meet: `IsLinearization (pM (kSpec g0)
+  decOp) (histOf lops) (List.range lops.length)`. With `RunLin2.specChk` the history `lops` is in the checker's
+  (`AcceptAll`'s) order, and only `Linearizable` of the ghost model holds of it.
+- **Evidence.** `notes/k8s-dist-k8-scope.md`, "Handoff K8-28", finding (b): `realCheck_pure` uses the premise only
+  through `kM_lin` (`isLinearization_map`, generic in the order) and `realReplay_ok` (which takes any order).
+- **Proposed change.** The premise becomes `Linearizable (pM (kSpec g0) decOp) (histOf lops)`. A weaker premise,
+  so a stronger spec; the single-process caller (`Check`) passes `<List.range _, h>`. `Seeded.RealCheck.spec`
+  (`realCheck`'s at the seeded store, K8-28, no users yet) takes the same premise. `kM_lin` (`RealGlue`) becomes
+  generic in the order.
+- **Decision.** Approved, etcd-grove-03, 2026-11-28.
+
 ## 2026-11-27: the interval tree's specs -- the tree's shape hidden, `visit` under a query premise (nomode X-a2)
 
 - **Spec.** `Spec/go_etcd_io/etcd/pkg/v3/adt/`: `intervalTree.insertFixup.spec`, `intervalTree.Insert_gen.spec`,
