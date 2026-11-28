@@ -1,0 +1,20 @@
+{
+  "pr": 22807,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22807",
+  "fork_branch": "pr-22807-nocrash-goose-lean",
+  "start_utc": "2026-11-28T05:59:29Z",
+  "end_utc": "2026-11-28T07:09:38Z",
+  "vm_builds": 5,
+  "vm_build_seconds": 3422,
+  "lean_files_changed": 14,
+  "lean_lines_added": 1436,
+  "lean_lines_removed": 1214,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": ["transport.NewTimeoutTransport.wp_proof (not in the collection): still true"],
+  "functions_reproved": [],
+  "spec_changes": [],
+  "summary": "No verified function changes; TLSInfo gains a field of type CertPoolProvider, which goose axiomatized (sorry instances reaching the theorem). Fixed by translating crypto/x509 types only (its vars [[skip]]ped, its two inits translated and proved in gen-init, no axiom). Build green, collection unchanged."
+}
