@@ -1132,6 +1132,72 @@ noncomputable def Duration.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Field.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad Field.ty))) (Var "$res0"))))))
 
+/-- NewAtomicLevel creates an AtomicLevel with InfoLevel and above logging
+    enabled.
+
+    go: level.go:79:6 -/
+noncomputable def NewAtomicLevel.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc AtomicLevel.ty))) (App (Val (GoInstruction (GoZeroVal AtomicLevel.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.sync.atomic.Int32.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.sync.atomic.Int32.ty))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral AtomicLevel.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"l")) (ElementExpression (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty) (Var "$v0")))])))
+  (Let "lvl" (App (Val (GoInstruction (GoAlloc AtomicLevel.ty))) (App (Val (GoInstruction (GoZeroVal AtomicLevel.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "lvl"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore AtomicLevel.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.go_uber_org.zap.zapcore.Level.ty go.int32))) (Val InfoLevel))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty) go!"Store"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty)))) (App (Val (GoInstruction (StructFieldRef AtomicLevel.ty go!"l"))) (Var "lvl")))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore AtomicLevel.ty))) (Pair (Var "lvl") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "$res0")))))
+
+/-- NewAtomicLevelAt is a convenience function that creates an AtomicLevel
+    and then calls SetLevel with the given level.
+
+    go: level.go:87:6 -/
+noncomputable def NewAtomicLevelAt.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc AtomicLevel.ty))) (App (Val (GoInstruction (GoZeroVal AtomicLevel.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "l"))
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve NewAtomicLevel []))) (Val #())) (Val #()))
+  (Let "a" (App (Val (GoInstruction (GoAlloc AtomicLevel.ty))) (App (Val (GoInstruction (GoZeroVal AtomicLevel.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "a"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore AtomicLevel.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "l"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType AtomicLevel.ty) go!"SetLevel"))) (Var "a")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore AtomicLevel.ty))) (Pair (Var "a") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "$res0")))))
+
+/-- SetLevel alters the logging level.
+
+    go: level.go:122:24 -/
+noncomputable def AtomicLevel.SetLevel.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "lvl"
+  (Lam "l"
+  (Seq (App (Val exceptionDo)
+  (Let "lvl" (App (Val (GoInstruction (GoAlloc AtomicLevel.ty))) (Var "lvl"))
+  (Let "l" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "l"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert _root_.Perennial.go_uber_org.zap.zapcore.Level.ty go.int32))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_uber_org.zap.zapcore.Level.ty))) (Var "l")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty) go!"Store"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.atomic.Int32.ty)))) (App (Val (GoInstruction (StructFieldRef AtomicLevel.ty go!"l"))) (Var "lvl")))) (Var "$a0")))))))
+  (Val #()))))
+
 /-- NewNop returns a no-op Logger. It never writes out logs or internal errors,
     and it never runs user-defined hooks.
 
@@ -2433,6 +2499,9 @@ class AtomicLevel.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext]
   set_l : ∀ (x : AtomicLevel) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet AtomicLevel.underlying go!"l") (PairV #x #y) (Val #(({ x with l' := y } : AtomicLevel)))
   method_set : go.MethodSetIs AtomicLevel.ty [(go!"Enabled", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty] false [go.bool]))), (go!"Level", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"ServeHTTP", (some (go.signature.Signature [(go.GoType.Named go!"net/http.ResponseWriter" []), (go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false []))), (go!"SetLevel", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"go.uber.org/zap.serveHTTP", (some (go.signature.Signature [(go.GoType.Named go!"net/http.ResponseWriter" []), (go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType AtomicLevel.ty) [(go!"Enabled", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty] false [go.bool]))), (go!"Level", (some (go.signature.Signature [] false [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty]))), (go!"MarshalText", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte), go.error]))), (go!"ServeHTTP", (some (go.signature.Signature [(go.GoType.Named go!"net/http.ResponseWriter" []), (go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false []))), (go!"SetLevel", (some (go.signature.Signature [_root_.Perennial.go_uber_org.zap.zapcore.Level.ty] false []))), (go!"String", (some (go.signature.Signature [] false [go.string]))), (go!"UnmarshalText", (some (go.signature.Signature [(go.GoType.SliceType go.byte)] false [go.error]))), (go!"go.uber.org/zap.serveHTTP", (some (go.signature.Signature [(go.GoType.Named go!"net/http.ResponseWriter" []), (go.GoType.PointerType (go.GoType.Named go!"net/http.Request" []))] false [go.error])))]
+  SetLevel_unfold : MethodUnfold AtomicLevel.ty go!"SetLevel" AtomicLevel.SetLevel.impl
+  ptr_SetLevel_unfold : MethodUnfold (go.GoType.PointerType AtomicLevel.ty) go!"SetLevel" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve AtomicLevel.ty go!"SetLevel"))) (App (Val (GoInstruction (GoLoad AtomicLevel.ty))) (Var "$r"))))
 
 attribute [instance] AtomicLevel.TypeAssumptions.type_repr
   AtomicLevel.TypeAssumptions.underlying
@@ -2440,6 +2509,8 @@ attribute [instance] AtomicLevel.TypeAssumptions.type_repr
   AtomicLevel.TypeAssumptions.set_l
   AtomicLevel.TypeAssumptions.method_set
   AtomicLevel.TypeAssumptions.ptr_method_set
+  AtomicLevel.TypeAssumptions.SetLevel_unfold
+  AtomicLevel.TypeAssumptions.ptr_SetLevel_unfold
 
 structure Config [GooseExts] where
   mk ::
@@ -3084,6 +3155,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Stringer_unfold : FuncUnfold Stringer [] Stringer.impl
   Time_unfold : FuncUnfold Time [] Time.impl
   Duration_unfold : FuncUnfold Duration [] Duration.impl
+  NewAtomicLevel_unfold : FuncUnfold NewAtomicLevel [] NewAtomicLevel.impl
+  NewAtomicLevelAt_unfold : FuncUnfold NewAtomicLevelAt [] NewAtomicLevelAt.impl
   NewNop_unfold : FuncUnfold NewNop [] NewNop.impl
   terminalHookOverride_unfold : FuncUnfold terminalHookOverride [] terminalHookOverride.impl
   newSinkRegistry_unfold : FuncUnfold newSinkRegistry [] newSinkRegistry.impl
@@ -3165,6 +3238,8 @@ attribute [instance] Assumptions.objects_instance
   Assumptions.Stringer_unfold
   Assumptions.Time_unfold
   Assumptions.Duration_unfold
+  Assumptions.NewAtomicLevel_unfold
+  Assumptions.NewAtomicLevelAt_unfold
   Assumptions.NewNop_unfold
   Assumptions.terminalHookOverride_unfold
   Assumptions.newSinkRegistry_unfold

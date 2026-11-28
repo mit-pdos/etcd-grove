@@ -444,9 +444,10 @@ its entries normal, its disk at `dk` related to the view (`DiskRel`); then by ph
   name), its bookkeeping (`nodeMemB2`), the cause cell; and either **dead** (`n.dead`: the view frozen,
   nothing more), or alive with B1's per-phase facts over `RsViewB2` (`idle`'s `PIdle` and empty queue
   only without batching and, for the queue, without async storage), the Go fields agreeing with the
-  view (with synchronous storage `n.hs` the view's disk's hard state at the drain's loop head and
-between inputs, and the disk the view's at the drain's loop head: `DiskRel` alone allows the undo
-record, and `StorageHolds` does not pin the disk's commit; no split write in progress there). The kill flag `n.dead` is the index `dead`. -/
+  view (with synchronous storage `n.hs` the view's disk's hard state, the disk the view's and no split write in
+progress, at the drain's loop head and between inputs (`DiskRel` alone allows the undo record, and
+`StorageHolds` does not pin the disk's commit; idle and drained since #33 parity B2 callee round 1,
+lead-approved: an input's loop head needs them)). The kill flag `n.dead` is the index `dead`. -/
 def nodeOwnB2HD (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntSim.NodeView) (ph : Phase)
     (hole : Option WorkHole) (dead : Bool) : IProp GF :=
   iprop(∃ (d rn ms hsl cl csl : Loc) (role : GoString) (applied : w64) (fuse : w64)
@@ -459,8 +460,8 @@ def nodeOwnB2HD (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntS
     ⌜ViewNormal v ∧ DiskRel v dk ∧ (γ.mode.Restarts' = false → dead = false ∧ fuse = W64 0)⌝ ∗
     match ph with
     | .down => iprop(nodeFieldsB2 n ∗
-        (⌜AntSim.FreshView γ.R v ∧ v.byE = go!"boot" ∧ dk = emptyDisk⌝ ∗ nodeDownRaft γ.toAntNames j) ∨
-        (⌜v.alive = false⌝ ∗ restartRaft γ j dk))
+        ((⌜AntSim.FreshView γ.R v ∧ v.byE = go!"boot" ∧ dk = emptyDisk⌝ ∗ nodeDownRaft γ.toAntNames j) ∨
+         (⌜v.alive = false⌝ ∗ restartRaft γ j dk)))
     | _ => iprop(∃ (si : Loc) (rs : RNState) (qs : List Msg) (ip : Nat) (r : RState) (x : CrashNames)
           (g : Nat) (D : RaftState) (hn : HardStateM),
         nodeStor si ms ((List.range γ.R.K).map fun (i : Nat) => W64 ((i : Int) + 1)) hn ∗
@@ -485,7 +486,8 @@ def nodeOwnB2HD (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntS
           | .idle => iprop(⌜v.Idle ∧ r = v.r ∧ cl = null ∧
               (γ.mode.Batch' = false → PIdle rs r.p) ∧
               (γ.mode.Batch' = false ∧ γ.mode.Async' = false → qs = [] ∧ ip = v.r.p.log.length) ∧
-              (γ.mode.Async' = false → hn = HardStateM.mk v.dur.term v.dur.vote v.dur.commit)⌝)
+              (γ.mode.Async' = false → hn = HardStateM.mk v.dur.term v.dur.vote v.dur.commit ∧ dk = v.dur ∧
+                v.parts = [])⌝)
           | .loop net₀ xnet₀ r₁ xs₁ => iprop(⌜r = r₁ ∧
               AntSim.ReachIn (if γ.mode.Async' then AntSim.mskB25 else AntSim.mskB2) γ.R γ.dec
                 (AdmFold γ.dec γ.R.c0) net₀ xnet₀ j v r₁ ∧
@@ -496,7 +498,8 @@ def nodeOwnB2HD (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntS
           | .drained => iprop(⌜v.Idle ∧ r = v.r ∧
               (γ.mode.Batch' = false → PIdle rs r.p) ∧
               (γ.mode.Batch' = false ∧ γ.mode.Async' = false → qs = [] ∧ ip = v.r.p.log.length) ∧
-              (γ.mode.Async' = false → hn = HardStateM.mk v.dur.term v.dur.vote v.dur.commit)⌝ ∗
+              (γ.mode.Async' = false → hn = HardStateM.mk v.dur.term v.dur.vote v.dur.commit ∧ dk = v.dur ∧
+                v.parts = [])⌝ ∗
               causeOwn γ.toAntNames j v cl))))
 
 /-- **Node `j`'s goroutine's state under B2**, its kill flag `n.dead` (`nodeOwnB2HD`) left open. -/

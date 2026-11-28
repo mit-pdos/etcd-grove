@@ -58,7 +58,8 @@ public import Spec.go_etcd_io.etcd.cache.v3.Cache__Get
 public import Spec.context.WithTimeoutBackground
 public import Proof.go_etcd_io.etcd.client.v3.TimeoutCtx
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.cache.checkGet
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.cache.GetFacts
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.CacheGetFacts
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.cache.hasKey
 public import Spec.go_etcd_io.etcd.cache.v3.Cache__RequestProgress
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.cache.awaitProgress
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.cache.checkProgress
@@ -70,7 +71,7 @@ public import Proof.go_etcd_io.etcd.client.v3.ServeFromStart
 public import Proof.go_etcd_io.etcd.client.v3.InvServerKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.NoRefusal
 public import Proof.go_etcd_io.etcd.client.v3.KMClient
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.txnlin.Boot
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Boot
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.watch.Served
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Served
@@ -258,8 +259,8 @@ theorem Main.wp_proof
   -- (D48) the adapter's invariant over the KV state's half, at the plan's fact: the bootstrap log
   -- changes no KV state (`linkv.kvRaftOf_boot`), so the start state's changes are `[[]]`
   have hσ0 : (kvModelSt ρ.rd.kv (bootEntries (LogEntry.toEntries boot 0))).changes = [[]] := by
-    unfold kvModelSt kvModel
-    rw [linkv.kvRaftOf_boot _ _ _ (fun _ _ => True) _ (LogEntry.toEntries boot 0) (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog]
+    unfold kvModelSt
+    rw [kvModel_bootE _ _ (LogEntry.toEntries boot 0) (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog]
     rfl
   imod (client.kmInv_alloc ρ.rd.kv _ (etcd_watch.wkW (trs.map pairOf))
       (by rw [hσ0]; exact etcd_watch.wkW_start _)) $$ Hetcd with ⟨%γk, %Hγk, #Hkm, #Hl0⟩
@@ -430,8 +431,7 @@ theorem Main.wp_proof
     iexists _
     iframe Hcw
     ipureintro; rw [hγkv]
-  ihave #Hecl := client.isEtcdClient_of_km cl w api γk true ckPfx (by decide)
-    (show prefixRangeEnd ckPfx ≠ [W8 0] by decide) $$ []
+  ihave #Hecl := client.isEtcdClient_of_km cl w api γk true ckPfx (by decide) $$ []
   · iframe #
   (try wp_auto)
   -- `c, err := cache.New(cli, prefix)`: the default configuration

@@ -85,7 +85,6 @@ ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          'github_com.mit_pdos.etcd_grove.examples.etcd.putgetN',
          # leaseN (2026-11-16, notes/leaseN-plan.md): the lease examples with any number of members
          'github_com.mit_pdos.etcd_grove.examples.etcd.leaseN',
-         'github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiryN',
          # txnlinfaultsN (2026-11-15, notes/txnlinfaultsN-plan.md): partition with any number of members
          'github_com.mit_pdos.etcd_grove.examples.etcd.txnlinfaultsN',
          # the restart plan (2026-11-02, notes/restart-plan.md): putget3 with a member restarted
@@ -108,10 +107,14 @@ ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          'github_com.mit_pdos.gokv.trusted_proph',
          'github_com.mit_pdos.etcd_grove.examples.etcd.partition',
          'github_com.mit_pdos.etcd_grove.examples.etcd.txnlin',
+         # (2026-11-27) its workload and model, moved out of the driver
+         'github_com.mit_pdos.etcd_grove.examples.lib.txnwork',
          'github_com.mit_pdos.etcd_grove.examples.etcd.watch',
          'github_com.mit_pdos.etcd_grove.examples.etcd.cache',
          # the auth plan's E2b (2026-10-25): the authentication example
          'github_com.mit_pdos.etcd_grove.examples.etcd.auth',
+         # (2026-11-27) its set-up, workload and checks, moved out of the driver
+         'github_com.mit_pdos.etcd_grove.examples.lib.authwork',
          # the auth3 Scope's A1 (2026-11-14): authkv with three members
          'github_com.mit_pdos.etcd_grove.examples.etcd.auth3',
          # authN (2026-11-15, notes/authN-plan.md): auth3 with any number of members
@@ -654,11 +657,12 @@ SPECIAL['runtime'] = dict(
 which `Version` returns, holds some string, read-only for good. Its initializer runs the trusted
 model of `buildVersion`'s initialization (Perennial's `TrustedCode/runtime.lean`: it allocates the
 variable and stores an arbitrary string, the linker's; Perennial's `runtime.wp_buildVersion_init`,
-whose cell is made persistent here), initializes its imports, runs the untranslated
-initializers of its variables (`X.init`, axioms of the translation), which the
-trust-boundary axiom `opaqueInitsOk` says run without panicking, and its untranslated
-`init` functions, which the trust-boundary axiom `initFuncsOk` says return. (Until Perennial
-`160fcf12a`, 2026-11-23, its fact was `True` and `buildVersion` untranslated.)
+whose cell is made persistent here), initializes its imports, and runs its untranslated
+`init` functions, which the trust-boundary axiom `initFuncsOk` says return. Its other 94 initialized
+variables are skipped (goose `[[skip]]`, Perennial's `Code/runtime.toml`: the runtime's own tables and
+state, which no translated code reads), so its initializer does not run them. (Until Perennial
+`160fcf12a`, 2026-11-23, its fact was `True` and `buildVersion` untranslated; until 2026-11-27 the
+94 were names-only, run as `X.init`s that the trust-boundary axiom `opaqueInitsOk` said return.)
 
 And the trust-boundary assumptions `GOOS_linux` and `GOARCH_amd64`: the program runs on
 linux/amd64 (`runtime.GOOS` and `runtime.GOARCH`, constants that goose leaves axiom `val`s, are
@@ -2553,7 +2557,7 @@ initializers (`error.go`, `metadatafields.go`) are untranslated: the trust-bound
     pre=['/-- **The method set of `rpctypes.EtcdError`** is `{Code, Error}` (`error.go`): no `As`,',
          '`Unwrap`, `GRPCStatus` or `Is` method: a theorem of the method set goose emits',
          '(`EtcdError.TypeAssumptions.method_set`), as `EtcdGrove.ErrorStringLeaf`. -/',
-         'class EtcdGrove.RpctypesEtcdErrorMethods [GooseExts] [GoGlobalContext] [GoSemanticsFunctions] : Prop where',
+         'class EtcdGrove.RpctypesEtcdErrorMethods [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where',
          '  leaf : ∀ v : val, errors.isLeafError ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, v⟩',
          '  noGRPCStatus : methodSet go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty !! go!"GRPCStatus" = none',
          '  noIs : methodSet go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty !! go!"Is" = none',
@@ -4688,6 +4692,127 @@ SPECIAL[_Z]['before'].update({
                       '{Hd:sync} as %srl -',
                       'try wp_auto'],
 })
+# (prove-logutil, 2026-11-28) logutil's package variables, translated (until then `DefaultZapLoggerConfig`'s
+# initializer was the trust-boundary axiom `opaqueInitsOk`, and `DefaultLogFormat`/`DefaultLogLevel` goose
+# `[[skip]]` entries): `ConvertToZapLevel("info")` and `zap.NewAtomicLevelAt`, proved over the real code
+_LU = 'go_etcd_io.etcd.client.pkg.v3.logutil'
+SPECIAL[_LU] = dict(
+    doc='''Its fact is `True`. Its initializer initializes its imports (zap, zapcore, time), allocates its
+variables and runs their translated initializers (prove-logutil, 2026-11-28; until then `DefaultZapLoggerConfig`'s
+was the trust-boundary axiom `opaqueInitsOk`, and `DefaultLogFormat`/`DefaultLogLevel` were not translated):
+`DefaultLogFormat = "json"`, `DefaultLogLevel = "info"` and `DefaultZapLoggerConfig`, a `zap.Config` literal
+whose level is `zap.NewAtomicLevelAt(ConvertToZapLevel(DefaultLogLevel))` (`Level.Set("info")`, which
+succeeds, so `ConvertToZapLevel` does not panic) and whose `EncodeTime` is a function literal (built, not
+called).''',
+    alloc_types={'DefaultZapLoggerConfig': '_root_.Perennial.go_uber_org.zap.Config',
+                 'DefaultLogLevel': 'GoString', 'DefaultLogFormat': 'GoString'},
+    before={
+        'DefaultLogFormat': ['unfold JSONLogFormat', 'try wp_auto'],
+        'DefaultZapLoggerConfig': [
+            'try wp_auto',
+            'wp_apply EtcdGrove.logutil_wp_ConvertToZapLevel_info as %lv -',
+            'try wp_auto',
+            'wp_apply (EtcdGrove.logutil_wp_NewAtomicLevelAt _root_.Perennial.sync.atomic.Int32.wp_Store lv) $$ {Hd:go_uber_org.zap} as %al -',
+            'try wp_auto',
+            "-- `EncodeTime`'s function literal, a `func` value",
+            'wp_func_lits',
+            'try wp_auto',
+            '-- `OutputPaths`, `ErrorOutputPaths`',
+            'wp_apply (wp_slice_literal (l := [go!"stderr"])); isplitr; (· ipureintro; rfl); iintro %pS1 ⟨S1, -⟩',
+            'try wp_auto',
+            'wp_apply (wp_slice_literal (l := [go!"stderr"])); isplitr; (· ipureintro; rfl); iintro %pS2 ⟨S2, -⟩',
+            'try wp_auto',
+        ],
+    },
+    pre=[
+        'section logutilinit',
+        'variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]',
+        'variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]',
+        'variable [package_sem : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions]',
+        '',
+        '/-- (prove-logutil) `ConvertToZapLevel("info")` returns (`Level.Set` over `UnmarshalText`: `[]byte("info")`,',
+        'whose `unmarshalText` matches the case `"info"`, so the error is nil and nothing panics). -/',
+        'theorem EtcdGrove.logutil_wp_ConvertToZapLevel_info :',
+        '    {{ (True : IProp GF) }}',
+        '      (App (Val (@! _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapLevel)) (Val #(go!"info")))',
+        '    {{ (l : _root_.Perennial.go_uber_org.zap.zapcore.Level), RET #l; True }} := by',
+        '  wp_start',
+        '  wp_auto',
+        '  wp_method_call',
+        '  wp_call',
+        '  wp_auto',
+        '  wp_apply wp_string_to_bytes as %sl ⟨Hsl, Hcap⟩',
+        '  try wp_auto',
+        '  wp_method_call',
+        '  wp_call',
+        '  wp_auto',
+        '  ihave ⟨level, %hnn⟩ := typedPointsto_not_null_dup _ _ _ $$ level',
+        '  simp only [hnn, decide_false]',
+        '  wp_auto',
+        '  wp_method_call',
+        '  wp_call',
+        '  wp_auto',
+        '  wp_apply (wp_bytes_to_string sl _ _) $$ Hsl as Hsl',
+        '  try wp_auto',
+        '  unfold _root_.Perennial.go_uber_org.zap.zapcore.InfoLevel',
+        '  wp_auto',
+        '  iapply HΦ',
+        '  itrivial',
+        '',
+        '/-- (prove-logutil) `zap.NewAtomicLevelAt(l)`: a fresh `atomic.Int32` (`NewAtomicLevel`, `Store(InfoLevel)`),',
+        "then `SetLevel(l)` (`Store(l)`), over `atomic.Int32.Store`'s spec. -/",
+        'theorem EtcdGrove.logutil_wp_NewAtomicLevelAt (hStore : _root_.Perennial.sync.atomic.Int32.Store.spec (GF := GF) (hG := hG))',
+        '    (l : _root_.Perennial.go_uber_org.zap.zapcore.Level) :',
+        '    {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap }}',
+        '      (App (Val (@! _root_.Perennial.go_uber_org.zap.NewAtomicLevelAt)) (Val #l))',
+        '    {{ (a : _root_.Perennial.go_uber_org.zap.AtomicLevel), RET #a; True }} := by',
+        '  wp_start',
+        '  wp_auto',
+        '  wp_func_call',
+        '  wp_call',
+        '  wp_auto',
+        '  ihave H32 : sync.atomic.ownInt32 «$v0_ptr» (DFrac.own 1) (W32 0) $$ [«$v0»]',
+        '  · rw [sync.atomic.ownInt32_unseal]',
+        '    unfold sync.atomic.ownInt32Def',
+        "    rw [show ({ «_#0'» := zero_val _, v' := W32 0 } : sync.atomic.Int32) =",
+        '      zero_val sync.atomic.Int32 from rfl]',
+        '    iexact «$v0»',
+        '  wp_apply_core hStore $$ [] [-]',
+        '  · iPkgInit',
+        '  iapply fupd_mask_intro Std.LawfulSet.empty_subset',
+        '  iintro Hmask',
+        '  inext',
+        '  iexists _',
+        '  iframe H32',
+        '  iintro H32',
+        '  imod Hmask with _',
+        '  imodintro',
+        '  wp_auto',
+        '  wp_method_call',
+        '  wp_call',
+        '  wp_auto',
+        '  wp_method_call',
+        '  wp_call',
+        '  wp_auto',
+        '  wp_apply_core hStore $$ [] [-]',
+        '  · iPkgInit',
+        '  iapply fupd_mask_intro Std.LawfulSet.empty_subset',
+        '  iintro Hmask',
+        '  inext',
+        '  iexists _',
+        '  iframe H32',
+        '  iintro H32',
+        '  imod Hmask with _',
+        '  imodintro',
+        '  wp_auto',
+        '  iapply HΦ',
+        '  itrivial',
+        '',
+        'end logutilinit',
+        '',
+    ],
+    imports=['Perennial.Spec.sync.atomic.Int32__Store', 'Perennial.Proof.sync.atomic.Link'],
+)
 _i = SPECIAL[_Z]['pre'].index('end zapinit')
 SPECIAL[_Z]['pre'][_i:_i] = [
     '/-- (prove-zap3) `normalizeScheme("file")` is `("file", nil)`: `strings.ToLower` of an ASCII word with',
@@ -5980,12 +6105,10 @@ PROGRAMS = {'github_com.mit_pdos.etcd_grove.examples.etcd.all':
             'Proof/github_com/mit_pdos/etcd_grove/examples/lib/lintest/logkvrw/PkgTable.lean',
             'github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvappend':
             'Proof/github_com/mit_pdos/etcd_grove/examples/lib/lintest/logkvappend/PkgTable.lean',
-            # (2026-11-23, etcd-grove#28) k8s_safe_single_process's and etcd_leaseexpiryN_safe_single_process's
-            # tables, restored
+            # (2026-11-23, etcd-grove#28) k8s_safe_single_process's table, restored (leaseexpiryN's went with
+            # its theorem, 2026-11-27, rule 41)
             'github_com.mit_pdos.etcd_grove.examples.k8s.all':
-            'Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/PkgTable.lean',
-            'github_com.mit_pdos.etcd_grove.examples.etcd.leaseexpiryN':
-            'Proof/github_com/mit_pdos/etcd_grove/examples/etcd/leaseexpiryN/PkgTable.lean'}
+            'Proof/github_com/mit_pdos/etcd_grove/examples/k8s/all/PkgTable.lean'}
 # (F1 Prove, 2026-11-10) mvcc's full tester, for its closed theorem (`mvccfull_adequate`)
 PROGRAMS['github_com.mit_pdos.etcd_grove.examples.mvccfull'] = \
     'Proof/github_com/mit_pdos/etcd_grove/examples/mvccfull/PkgTable.lean'

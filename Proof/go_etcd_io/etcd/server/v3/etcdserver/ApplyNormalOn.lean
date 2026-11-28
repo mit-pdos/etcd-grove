@@ -4,9 +4,6 @@ plan's E3o, 2026-10-27). Lean-first (no Rocq counterpart).
 
 - `entryOkOn`: the entry's premise in the mode `on` (`entryOk`'s, with an admitted admin request,
   `adminKindOk`, beside the requests `rqOk` admits);
-- `kvShapedL_of_log`: a KV request of the mode-`on` log (`noZeroEnds`, `kvShapeAll`, which the log
-  keeps since E3o) has its checks of the cache's shape at any history (`apply.kvShapedL`, what the
-  latest-state triple `apply.Apply.kvSpecL` asks);
 - `kvEntryOn_below`: an entry at or below the start's consistent index (replayed, `v3` false)
   leaves the mode-`on` model's state;
 - `kvApplied_nextOn`: after the entry, the apply thread's ghost state at the next state and the
@@ -72,130 +69,6 @@ theorem latestOk_all (M : auth.AuthMode) (hs : List auth.AuthState) (P : auth.Au
   | off => trivial
   | any => trivial
 
-/-- **A KV request of the mode-`on` log has its checks of the cache's shape at any history**: its
-permissions are (`kvShapeAll`), and with no range end `"\x00"` every permission a transaction's
-check may see is one of them (`cmps_may_mem`, `ops_may_mem`); (auth-lease S2) its leases, the lease `0`
-of the log's plain shape (`plainCover`), attach no key. -/
-theorem kvShapedL_of_log (M : auth.AuthMode) (hs : List auth.AuthState) (log : mvcc.Log)
-    (rq : apply.IRRModel) (hz : noZeroEnds rq) (ha : kvShapeAll rq) (hpc : plainCover rq) :
-    apply.kvShapedL M hs log rq := by
-  have hz0l := leaseItemsOf_zero_none log
-  have hall : ∀ L : List apply.Perm3, (∀ x ∈ L, x ∈ reqPerms rq) →
-      apply.shapedL M hs L := by
-    intro L hL
-    exact latestOk_all M hs _ (fun _ _ x hx => ha x (hL x hx))
-  unfold apply.kvShapedL
-  split
-  · rename_i hk
-    intro o ho
-    apply hall
-    intro x hx
-    simp only [reqPerms, hk, ho]
-    exact hx
-  · rename_i hk
-    intro o ho
-    refine ⟨?_, ?_⟩
-    · apply hall
-      intro x hx
-      simp only [reqPerms, hk, ho]
-      exact hx
-    · have hl0 : o.leaseID = W64 0 := by
-        unfold plainCover at hpc; rw [hk] at hpc; exact hpc.2.2 o ho
-      rw [hl0]; exact apply.leaseShapedL_of_none _ _ _ _ hz0l
-  · rename_i hk
-    intro o ho
-    apply hall
-    intro x hx
-    simp only [reqPerms, hk, ho]
-    exact hx
-  · rename_i hk
-    intro t ht
-    refine ⟨?_, ?_⟩
-    rotate_left
-    · have hpl : txn.txnPlain t.toModel := by
-        unfold plainCover at hpc; rw [hk] at hpc
-        exact hpc.2.2 t.toModel (by rw [← apply.IRRModel.txnW_map, ht]; rfl)
-      intro o ho
-      rw [txnPutsW_plain t hpl o ho]; exact apply.leaseShapedL_of_none _ _ _ _ hz0l
-    have hp : reqPerms rq = cmpPerms t.cmps ++ opsPerms t.thenOps ++ opsPerms t.elseOps := by
-      simp only [reqPerms, hk, ht]
-    have hz0 : endsOk (reqPerms rq) := hz
-    rw [hp] at hz0
-    have hz1 := endsOk_append _ _ hz0
-    have hz2 := endsOk_append _ _ hz1.1
-    apply latestOk_all M hs _
-    intro _ _ x hx
-    apply ha x
-    rw [hp]
-    simp only [List.mem_append]
-    rcases hx with hx | hx | hx
-    · exact Or.inl (Or.inl (cmps_may_mem _ x hz2.1 hx))
-    · exact Or.inl (Or.inr (ops_may_mem _ x hz2.2 hx))
-    · exact Or.inr (ops_may_mem _ x hz1.2 hx)
-  · rename_i hk
-    unfold plainCover at hpc; rw [hk] at hpc; exact hpc.elim
-  · trivial
-
-/-- (auth-lease S3a §6) **A lease's keys are of the cache's shape** at a log whose leased keys are not
-empty (`keysNonEmpty`, Draft §1). -/
-theorem leaseShapedL_of_keysNE (M : auth.AuthMode) (hs : List auth.AuthState) (log : mvcc.Log)
-    (id : w64) (h : keysNonEmpty log) :
-    apply.leaseShapedL M hs (mvcc.leaseItemsOf (mvcc.stateAfter log)) id :=
-  latestOk_all M hs _ (fun _ _ k hk => ⟨h k id hk, Or.inl rfl⟩)
-
-/-- **`kvShapedL` from the auth-on log's shapes and the keys' invariant** (Draft §3: `kvShapedL_of_log`
-without `plainCover`): the checked permissions from `kvShapeAll`, every lease's keys from
-`keysNonEmpty`; for any kind, a revocation's included. -/
-theorem kvShapedL_of_logL (M : auth.AuthMode) (hs : List auth.AuthState) (log : mvcc.Log)
-    (rq : apply.IRRModel) (hz : noZeroEnds rq) (ha : kvShapeAll rq) (hne : keysNonEmpty log) :
-    apply.kvShapedL M hs log rq := by
-  have hall : ∀ L : List apply.Perm3, (∀ x ∈ L, x ∈ reqPerms rq) →
-      apply.shapedL M hs L := by
-    intro L hL
-    exact latestOk_all M hs _ (fun _ _ x hx => ha x (hL x hx))
-  unfold apply.kvShapedL
-  split
-  · rename_i hk
-    intro o ho
-    apply hall
-    intro x hx
-    simp only [reqPerms, hk, ho]
-    exact hx
-  · rename_i hk
-    intro o ho
-    refine ⟨?_, leaseShapedL_of_keysNE M hs log _ hne⟩
-    apply hall
-    intro x hx
-    simp only [reqPerms, hk, ho]
-    exact hx
-  · rename_i hk
-    intro o ho
-    apply hall
-    intro x hx
-    simp only [reqPerms, hk, ho]
-    exact hx
-  · rename_i hk
-    intro t ht
-    refine ⟨?_, fun o _ => leaseShapedL_of_keysNE M hs log _ hne⟩
-    have hp : reqPerms rq = cmpPerms t.cmps ++ opsPerms t.thenOps ++ opsPerms t.elseOps := by
-      simp only [reqPerms, hk, ht]
-    have hz0 : endsOk (reqPerms rq) := hz
-    rw [hp] at hz0
-    have hz1 := endsOk_append _ _ hz0
-    have hz2 := endsOk_append _ _ hz1.1
-    apply latestOk_all M hs _
-    intro _ _ x hx
-    apply ha x
-    rw [hp]
-    simp only [List.mem_append]
-    rcases hx with hx | hx | hx
-    · exact Or.inl (Or.inl (cmps_may_mem _ x hz2.1 hx))
-    · exact Or.inl (Or.inr (ops_may_mem _ x hz2.2 hx))
-    · exact Or.inr (ops_may_mem _ x hz1.2 hx)
-  · intro id _
-    exact leaseShapedL_of_keysNE M hs log id hne
-  · trivial
-
 /-- **An entry at or below the start's consistent index leaves the mode-`on` model's state**
 (replayed: `dispatch` runs with `v3` false, `dispatchLog`'s first case). -/
 theorem kvEntryOn_below (c₀ : w64) (ch : apply.Chain) (s : OnState)
@@ -223,10 +96,12 @@ theorem kvEntryOn_below (c₀ : w64) (ch : apply.Chain) (s : OnState)
   unfold kvEntryOn
   split
   · split
-    · rw [if_neg (fun h => hv h.1)]
-      split
+    · split
       · rfl
-      · rw [hk, hl]
+      · rw [if_neg (fun h => hv h.1)]
+        split
+        · rfl
+        · rw [hk, hl]
     · rfl
   · rw [hk, hl]
 
@@ -298,7 +173,9 @@ theorem kvEntryOn_len (c₀ : w64) (ch : apply.Chain) (st : auth.AuthState) (x :
       · simp only; omega
       · split
         · simp only; omega
-        · exact hk
+        · split
+          · simp only; omega
+          · exact hk
     · simp only; omega
   · exact hk
 
@@ -364,19 +241,9 @@ theorem dispatchKind_field (rq : apply.IRRModel) :
 theorem adminKindOk_needAdmin (rq : apply.IRRModel) (h : apply.adminKindOk rq)
     (ha : apply.dispatchKind rq ≠ .authenticate) :
     apply.needAdminPermission rq = true := by
-  have hk : apply.dispatchKind rq = .authUserAdd ∨ apply.dispatchKind rq = .authRoleAdd ∨
-      apply.dispatchKind rq = .authUserGrantRole ∨
-      apply.dispatchKind rq = .authRoleGrantPermission ∨ apply.dispatchKind rq = .authEnable := by
-    unfold apply.adminKindOk at h
-    cases hd : apply.dispatchKind rq <;> rw [hd] at h ha <;> simp at h ha ⊢
-  obtain ⟨h1, h2, h3, h4, h5⟩ := dispatchKind_field rq
-  unfold apply.needAdminPermission
-  rcases hk with hk | hk | hk | hk | hk
-  · simp [h1 hk]
-  · simp [h2 hk]
-  · simp [h3 hk]
-  · simp [h4 hk]
-  · simp [h5 hk]
+  apply needAdminPermission_of_adminDispatchKind
+  unfold apply.adminKindOk at h
+  split at h <;> rename_i heq <;> simp_all [adminDispatchKind]
 
 /-- The floor of a request that is no KV write holds trivially. -/
 theorem applyFloorOk_nonFloor (rq : apply.IRRModel) (v3 : Bool) (F log : mvcc.Log)
@@ -403,9 +270,10 @@ theorem kvEntryOn_keep (c₀ : w64) (ch : apply.Chain) (s : OnState)
     Or.inr (Or.inr (fun rq' h => by rw [hdec] at h; cases h; exact hw))
   have hk : kvEntry c₀ ch s.2.2 s.2.1 m = s.2.1 := kvEntry_nonwrite c₀ ch s.2.2 s.2.1 m hw'
   have hl : kvTable c₀ ch s.2.2 m = s.2.2 := kvTable_nonwrite c₀ ch s.2.2 m hw'
+  have hnk := adminDispatchKind_of_needAdmin_false rq hna
   unfold kvEntryOn
   rw [if_pos ⟨ht, hd⟩, hdec]
-  simp only [hna, Bool.false_eq_true, _root_.and_false, ↓reduceIte]
+  simp only [hna, hnk, Bool.false_eq_true, _root_.false_and, _root_.and_false, ↓reduceIte]
   split
   · rfl
   · rw [hk, hl]
@@ -796,6 +664,12 @@ theorem srv_uberAuthStepsL_at
     (hUGR : apply.applierV3backend.UserGrantRole.fuelSpecX (GF := GF) (hG := hG))
     (hRGP : apply.applierV3backend.RoleGrantPermission.fuelSpecX (GF := GF) (hG := hG))
     (hAE : apply.applierV3backend.AuthEnable.fuelSpecX (GF := GF) (hG := hG))
+    (hAD : apply.applierV3backend.AuthDisable.fuelSpecX (GF := GF) (hG := hG))
+    (hUD : apply.applierV3backend.UserDelete.fuelSpecX (GF := GF) (hG := hG))
+    (hUC : apply.applierV3backend.UserChangePassword.fuelSpecX (GF := GF) (hG := hG))
+    (hURR : apply.applierV3backend.UserRevokeRole.fuelSpecX (GF := GF) (hG := hG))
+    (hRD : apply.applierV3backend.RoleDelete.fuelSpecX (GF := GF) (hG := hG))
+    (hRRP : apply.applierV3backend.RoleRevokePermission.fuelSpecX (GF := GF) (hG := hG))
     (hAu : apply.applierV3backend.Authenticate.specX (GF := GF) (hG := hG))
     (hApplyL : apply.authApplierV3.Apply.specL (GF := GF) (hG := hG))
     (hApply : apply.applierV3backend.Apply.spec (GF := GF) (hG := hG))
@@ -819,7 +693,7 @@ theorem srv_uberAuthStepsL_at
       iprop(□ ∀ γc : auth.AuthBkNames, apply.isAuthStoreL (auth.authIface stl) E.RD E.authMode
         (auth.latestResC stl (.on γa) γc)) := by
     rw [hM]; rfl
-  iapply (apply.uberAuthStepsL_of_base hUA hRA hUGR hRGP hAE hAu hApplyL hApply ua E (auth.authIface stl)
+  iapply (apply.uberAuthStepsL_of_base hUA hRA hUGR hRGP hAE hAD hUD hUC hURR hRD hRRP hAu hApplyL hApply ua E (auth.authIface stl)
     le (auth.tieRes stl (.on γa)) (adminWC stl bel γa Pk E.f T Wb) (auth.latestResC stl (.on γa) T))
   iframe Hpkg Hub
   isplitr

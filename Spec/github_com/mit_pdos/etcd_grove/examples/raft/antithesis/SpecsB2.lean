@@ -68,7 +68,7 @@ abbrev Cluster.handle.specB2 : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N)
     (v : AntSim.NodeView) (inp : H.input) (q : Qp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .idle ∗ inputOkB2 γ j inp ∗ nodeExitB2 c γ q ∗ threadTok ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2HD c γ j n v .idle none false ∗ inputOkB2 γ j inp ∗ nodeExitB2 c γ q ∗ threadTok ∗
       ⌜DrainB2 γ.scope γ.mode⌝ }}
     (App (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"handle")) (Val #n)) (Val #inp))
   {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .idle ∗ nodeExitB2 c γ q ∗ threadTok }}
@@ -82,7 +82,19 @@ abbrev node.start.specB2 : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
       antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .down ∗ nodeExitB2 c γ q ∗ threadTok ∗ ⌜DrainB2 γ.scope γ.mode⌝ }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"start")) (Val #()))
-  {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok }}
+  {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
+      ⌜v'.byE = go!"boot"⌝ }}
+
+/-- **`(*node).storeConf()` under B2** (`node.storeConf.spec`'s text over `antClusterB2`, `nodeROB2`). -/
+abbrev node.storeConf.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (ms : Loc) (γs : MemStorNames) (h : HardStateM)
+    (sv : SnapshotM), sv.Metadata'.Index' = W64 0 →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ n.[H.node, go!"store"] ↦ ms ∗ memStorLock ms γs ∗ memStorMeta ms γs h ∗
+      memStorFresh ms γs 0 sv }}
+    (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"storeConf")) (Val #()))
+  {{ (cs : Loc), RET #cs; n.[H.node, go!"store"] ↦ ms ∗ memStorMeta ms γs h ∗ memStorFresh ms γs 0 sv ∗
+      csPts cs DFrac.discard (ConfStateM.mk ((List.range γ.R.K).map fun (i : Nat) => W64 ((i : Int) + 1)) [] [] [] false) false }}
 
 /-- **`(*node).emit(p)` under B2**: dead, nothing recorded; a fuse that burns out kills, nothing
 recorded; otherwise recorded (`emitStep`). The caller's update (`reports`) is asked for, and `Q` given
@@ -246,11 +258,14 @@ abbrev node.drain.specB2 : Prop :=
 
 /-- **`(*node).tick()` under B2** (the shape of every input call's, `campaign`, `propose`,
 `readIndex`, `unreachable`, `transferLeader`, `step`: B1's text over the B2 vocabulary, `DrainB2` for
-`DrainB1`; the others' below are stated with their B1 premises the same way). -/
+`DrainB1`; the others' below are stated with their B1 premises the same way). The node is alive
+(`nodeOwnB2HD … false`: `run`'s loop calls the input functions only while `!n.dead`; a dead node's
+view may be frozen mid-drain and its `RawNode` record unconstrained; #33 parity B2 callee round 1,
+lead-approved). -/
 abbrev node.tick.specB2 : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (v : AntSim.NodeView) (q : Qp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .idle ∗ nodeExitB2 c γ q ∗ threadTok ∗ ⌜DrainB2 γ.scope γ.mode⌝ }}
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2HD c γ j n v .idle none false ∗ nodeExitB2 c γ q ∗ threadTok ∗ ⌜DrainB2 γ.scope γ.mode⌝ }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"tick")) (Val #()))
   {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
       ⌜v'.byE = go!"tick"⌝ }}
@@ -260,7 +275,7 @@ abbrev node.campaign.specB2 : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N)
     (v : AntSim.NodeView) (q : Qp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .idle ∗ nodeExitB2 c γ q ∗ threadTok ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2HD c γ j n v .idle none false ∗ nodeExitB2 c γ q ∗ threadTok ∗
       ⌜DrainB2 γ.scope γ.mode⌝ }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"campaign")) (Val #()))
   {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
@@ -271,7 +286,7 @@ abbrev node.propose.specB2 : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N)
     (v : AntSim.NodeView) (q : Qp) (sl : GoSlice) (data : List w8),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .idle ∗ nodeExitB2 c γ q ∗ threadTok ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2HD c γ j n v .idle none false ∗ nodeExitB2 c γ q ∗ threadTok ∗
       ⌜DrainB2 γ.scope γ.mode⌝ ∗ sl ↦*□ data ∗ propOk γ.toAntNames data }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"propose")) (Val #sl))
   {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
@@ -282,7 +297,7 @@ abbrev node.readIndex.specB2 : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N)
     (v : AntSim.NodeView) (q : Qp) (ctx : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .idle ∗ nodeExitB2 c γ q ∗ threadTok ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2HD c γ j n v .idle none false ∗ nodeExitB2 c γ q ∗ threadTok ∗
       ⌜DrainB2 γ.scope γ.mode⌝ ∗ readOk γ.toAntNames ctx ∗ ⌜γ.mode.Reads' = true⌝ }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"readIndex")) (Val #ctx))
   {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
@@ -293,7 +308,7 @@ abbrev node.unreachable.specB2 : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N)
     (v : AntSim.NodeView) (q : Qp) (id : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .idle ∗ nodeExitB2 c γ q ∗ threadTok ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2HD c γ j n v .idle none false ∗ nodeExitB2 c γ q ∗ threadTok ∗
       ⌜DrainB2 γ.scope γ.mode⌝ }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"unreachable")) (Val #id))
   {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
@@ -304,7 +319,7 @@ abbrev node.transferLeader.specB2 : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N)
     (v : AntSim.NodeView) (q : Qp) (to : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .idle ∗ nodeExitB2 c γ q ∗ threadTok ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2HD c γ j n v .idle none false ∗ nodeExitB2 c γ q ∗ threadTok ∗
       ⌜DrainB2 γ.scope γ.mode⌝ ∗ ⌜γ.mode.Transfer' = true ∧ ∃ i : Fin γ.R.N, to = AntSim.nodeId i⌝ }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"transferLeader")) (Val #to))
   {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
@@ -315,7 +330,7 @@ abbrev node.step.specB2 : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N)
     (v : AntSim.NodeView) (q : Qp) (ml : Loc) (st : MsgSt),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .idle ∗ nodeExitB2 c γ q ∗ threadTok ∗ ⌜DrainB2 γ.scope γ.mode⌝ ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2HD c γ j n v .idle none false ∗ nodeExitB2 c γ q ∗ threadTok ∗ ⌜DrainB2 γ.scope γ.mode⌝ ∗
       ((∃ m : Msg, netMsg γ.toAntNames ml st m ∗ ⌜m.dst = AntSim.nodeId j⌝) ∨
        (∃ x : XMsg, netXMsg γ.toAntNames ml st x ∗ ⌜x.dst = AntSim.nodeId j⌝)) }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"step")) (Val #ml))
@@ -328,7 +343,8 @@ abbrev node.alone.specB2 : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
       antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗ ⌜DrainB2 γ.scope γ.mode⌝ }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"alone")) (Val #()))
-  {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok }}
+  {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
+      ⌜v'.byE = v.byE⌝ }}
 
 /-- **The `read` reports of the read states `rss` under B2, kill-aware** (`readsAfter`'s): at the kill
 fields `dead fuse` before the next `emit`, each report's update asked for only when that `emit` records

@@ -1,7 +1,7 @@
 /-
 `examples/lib/remote`'s wire format (`notes/remote-port-plan.md`, §3): a frame is an 8-byte
 little-endian length, then the body (`frame`, kvraft's format); a body is at most `maxLen` bytes
-(`MaxLen`, 2^20). One connection carries one request frame and at most one reply frame. A reader
+(`MaxLen`, 2^26). One connection carries one request frame and at most one reply frame. A reader
 that reads a whole frame at the start of a direction whose bytes are a prefix of a frame reads that
 frame (`frame_prefix_eq`): no frame is a proper prefix of another.
 -/
@@ -21,7 +21,7 @@ namespace Perennial
 namespace github_com.mit_pdos.etcd_grove.examples.lib.remote
 
 /-- `MaxLen`: the longest body a frame may have. -/
-abbrev maxLen : Nat := 2 ^ 20
+abbrev maxLen : Nat := 2 ^ 26
 
 /-- A frame: `body`'s length (8 bytes, little-endian), then `body` (`writeFrame`). -/
 def frame (body : List w8) : List w8 := u64Le (W64 body.length) ++ body

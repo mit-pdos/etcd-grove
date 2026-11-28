@@ -8,6 +8,51 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-27: the interval tree's specs -- the tree's shape hidden, `visit` under a query premise (nomode X-a2)
+
+- **Spec.** `Spec/go_etcd_io/etcd/pkg/v3/adt/`: `intervalTree.insertFixup.spec`, `intervalTree.Insert_gen.spec`,
+  `intervalNode.visit.spec`, `intervalTree.Visit_gen.spec`, `intervalTree.Contains_gen.spec` (no SpecPlan
+  counterpart states the shape).
+- **Defect.** The specs gave the tree's entries only (`ownIvtK K t L`), and `visit`/`Visit`/`Contains` their result
+  only for a query that is not empty-and-finite (`b = "" ∨ b < e`), some sublist/boolean otherwise. etcd's auth
+  check calls `Contains` on any range Go accepts, inverted ones included, whose answer depends on the tree's
+  shape (`visit` prunes on the subtrees' `max`): with the shape hidden, the verdict cannot be a function of the
+  auth state (design X).
+- **Evidence.** `issues/etcd-auth-perm-order-go-version.md`; the D2 tests (`d2_shape_test.go`).
+- **Proposed change.** `ownIvtT K t T dq` (`Defs.lean`): the tree is exactly `T`; `ownIvtK` unchanged, equivalent to
+  `∃ T, ownIvtT K t T dq ∗ ⌜T.inorder = L⌝` (`ownIvtK_T`, `ownIvtT_K`; an empty tree is `.leaf`, `ownIvtK_nil`, so
+  `NewIntervalTree`'s spec stays). `insertFixup`: the tree is also `C.fixup tz` (`RbCtx.fixup`, the loop as a
+  function). `Insert_gen`: on `ownIvtT`, the result `T.insertRB z` (descent, red leaf, fixup), with its entries
+  `ivtInsert z T.inorder`. `visit`/`Visit_gen`: no query premise, no `IvSorted`; the visited entries are
+  `T.visitL q` when no visitor stopped, a non-empty prefix of it else; the visitor is told a prefix. `Contains_gen`:
+  `r = containsT q T` (the scan over `visitL`) for every query. The entry-level forms follow
+  (`VisitL.lean`: `Visit_gen_L`, `Insert_gen_L`; `containsT_eq`), so the string- and bytes-affine instance specs
+  (`Insert`, `Insert_bytes`, `Visit`, `Contains`, `Contains_bytes`, `Stab`, `Union`) and the clients (mvcc's watcher
+  groups, v3rpc, auth) are unchanged.
+- **Decision.** Accepted (coordinator, design X, 2026-11-27: "visit/Visit: visited entries = a prefix of T.visitL q,
+  with NO query premise; Contains: result = containsT q T; NewIntervalTree: T = leaf").
+
+## 2026-11-27: the auth model's roles -- a role's record matches the state only up to order (nomode X-a1)
+
+- **Spec.** `auth.grantPerms` (`Proof/.../auth/Steps.lean`, in `roleGrantPermissionR`: the step of
+  `authStore.RoleGrantPermission.spec`), `auth.roleOut`/`roleOutX` (`Buckets.lean`: the reads of
+  `Spec/.../storage/schema/{unsafeGetRole,authBackend__GetRole,authReadTx__UnsafeGetRole,authBatchTx__UnsafeGetRole}.lean`),
+  `auth.roleGetOut` (`Reads.lean`: `authStore.RoleGet.spec`), the batch contract's `UnsafePutRole` (`authBatchTxLk`,
+  `InvAuth.lean`), and the backend's `schema.rolesAt`/`authBucketsAre` (`InvAuthBackend.lean`).
+- **Defect.** `permSlice.Less` compared keys only, so a role's record kept same-key permissions in grant-history
+  order; the model appended (`grantPerms`) and every read promised the state's permissions up to order
+  (`rr.toRole.Perm ps`). The permission cache's interval tree is built from the record in record order, so
+  with the record's order unknown the cache's shape (and the verdict on an inverted range, which depends on it:
+  `issues/etcd-auth-perm-order-go-version.md`) is not a function of the state.
+- **Evidence.** The D2 tests (`d2_shape_test.go`): two grant orders of one permission set give two records and
+  two verdicts on `[d, c)`.
+- **Proposed change.** The fork sorts by (key, range end) (`goose-lean-permsort`, local, unpushed). `grantPerms`
+  inserts at the sorted place (`permInsert`, order `permLt`); `roleOut`/`roleOutX`/`rolesAt`/`authBucketsAre`/
+  `UnsafePutRole`'s premise say the record's model role **is** the state's (`rr.toRole = ps`) and is strictly sorted
+  (`ps.Pairwise permLt`: distinct ranges), as the users' records already are (`roles.Pairwise GoStringLt`);
+  `roleGetOut` gives the state's permissions in order. Strengthening only; no axiom or top-level premise moves.
+- **Decision.** Accepted (coordinator, design X, 2026-11-27: "roleOut uses equality instead of permutation").
+
 ## <date>: <spec> -- <one-line defect>
 
 - **Spec.** The file and the declaration (`SpecPlan/Spec/<pkg>/<fn>.lean`, `<fn>.spec`; or a law,
@@ -25,6 +70,155 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-11-28: the auth-on KV model's verdict (`kvGranted`, `leaseOk`) is the coverage, exact only on `reqShape`; the log and every auth-on spec ask the shape (nomode N1b-1)
+
+- **Spec.** The model (`Proof/.../etcdserver/KVAuthModelDefs.lean`: `kvGranted`, `leaseOk`, `kvDet`;
+  `KVAuthModel.lean`: `plainEntryOn`, `entryDetOn`, so `kvInvOn`'s `plainLogOn`/`detLogOn`); the apply thread's
+  latest-state specs (`apply/AuthLatest.lean`: `granted1`, `shapedL`, `leaseShapedL`; `apply.*.specL` of `Range`,
+  `DeleteRange`, `Put`, `Txn`, `LeaseRevoke`, `checkLeasePuts*`, `checkPutAuth`, `checkTxnPermission`,
+  `CheckTxnAuth`, `dispatch.kvSpecL`, `uberApplier.Apply.kvSpecL`, `Apply.kvSpecL`, `applierKVL`, `uberKVC`:
+  `kvShapedL`, `shapedMay`); the proposers' permits (`ReqOn.lean`: `reqPropOkOn`, `putPermitOn`'s non-empty key,
+  `deletePermitOn`, `txnPermitOn`, `txnPermitM`); the server's request rows (`ServerKVOn.lean`: `kvReqShape` in
+  `kvDepPreOn`/`kvDepPreM`/`kvDepPreML`); the client's gRPC specs with auth on (`KVServiceOn.lean`:
+  `etcdDeleteSpecOnW`, `etcdTxnSpecOnW`, `etcdDeleteSpecMW`, `etcdTxnSpecMW`; `client_delete_on`'s `key ≠ []`,
+  `client_txn_on`'s `hsh`, `etcdDeleteSpecV_M`'s `hsh`); the watch registration (`InvWatchStream.lean`:
+  `watchAuthed`'s `reqShape`).
+- **Defect.** The model's verdict was the coverage `auth.covers`, which is Go's verdict (`auth.coversX`, X-a3)
+  only on `auth.reqShape` (non-empty key; point, open-ended or proper range) in a state with valid ranges. So the
+  mode-`on` log had to keep every check of that shape (`plainEntryOn`'s `kvShapeAll`, `detLogOn`'s `kvDet`), and
+  every proposer and client spec with auth on asked it of the request: a proof-only premise on requests Go
+  accepts (an empty or inverted range, an empty key), against D2 (Upamanyu, 2026-11-27: no shape premise; the
+  model correct for every request Go accepts).
+- **Evidence.** X-a3 (`notes/nomode-x.md`): `coversX` is a function of the auth state for every request; the
+  bridges `coversX_iff_covers`, `coversX_emptyKey`, `coversX_point_of_not_lt`.
+- **Proposed change.** `kvGranted` and `leaseOk` over `auth.coversX … = true` (Go's verdict, every request);
+  `granted1` likewise; `permVerdictL_granted` without its `reqShape` premise (`permVerdictL_iff`'s exactness);
+  `kvDet` deleted and `entryDetOn` only the admin determinacy; `plainEntryOn` without `kvShapeAll`; `shapedL`,
+  `leaseShapedL`, `shapedMay`, `kvShapedL` and every premise of them deleted; the permits, rows, gRPC specs and
+  client results above without the shape (`kvShapeAll`, `reqShape`, and `putPermitOn`'s/`client_delete_on`'s
+  non-empty key, which only the shape needed); `watchAuthed` without `reqShape` (`watch_permitted_covers` through
+  the new `granted_covers`: Go's verdict covers every key of the range, for every request). Exceptions:
+  `reqShape`/`kvShapeAll` stay as definitions for the etcd_safe lead's `KV_DeleteOn_dist`/`Txn_CommitOn_dist`
+  axioms (their premises, removed at N5) and the authwork example's dist path that discharges them. Strengthening
+  everywhere but `apply_kv_entry_pre_on` (`etcdserver/Results.lean`), whose conclusion loses `kvShapeAll rq`: the
+  log no longer carries it. No axiom, no top-level premise added. Before/after: `notes/nomode-n1b.md`.
+- **Decision.** Decided by Upamanyu (D2, 2026-11-27); staged by the coordinator as N1b-1 (2026-11-28).
+
+## 2026-11-27: `kvEntryOn` (the auth-aware KV model) -- an admin field beside a KV field drops the KV op (D1)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/KVAuthModelDefs.lean`, `kvEntryOn` (and its
+  relational twin `outcomeOn`, `KVApplyOn.lean`; the recorded-entry predicate `admEntry`): the model
+  `kvInvOn`, `writeAuD` and the `*On_dist` axioms are written over.
+- **Defect.** A request with an admin field and a KV field (`needAdminPermission = true`, `dispatchKind
+  = .put`, ...) takes the admin branch, so the model drops the put. Go (`authApplierV3.Apply`,
+  `server/etcdserver/apply/auth.go:43-58`) checks `IsAdminPermitted`, then dispatches the first set
+  field: the put is applied. Today's log premises (`adminKindOk`) exclude such entries, so no proof is
+  wrong, but the model is not Go's for every request Go accepts.
+- **Evidence.** `apply.dispatchKind` (`apply/InvRequest.lean:276`) vs `apply.needAdminPermission`
+  (`:319`); the scoping `~/coordinator-notes/plans/nomode-packet.md`, section 2.
+- **Proposed change.** `kvEntryOn`: refuse (state kept) when `needAdminPermission ∧ ¬ adminOk`, at
+  any index (the check runs before `dispatch`, whatever `shouldApplyV3`); take the admin step only above
+  `c₀` and for a kind `dispatch` applies as an admin step (`adminDispatchKind`); otherwise the KV
+  branches as today. `outcomeOn` and `admEntry` follow (`admEntry`'s `needAdminPermission rq = true`
+  becomes `adminDispatchKind (dispatchKind rq) = true`). On every log today's premises admit the model's
+  value is unchanged (an admitted admin entry is of an admin kind, `adminDispatchKind_of_adminKindOk`;
+  a refused one kept the state through `adminNext_refused`). No top-level statement changes.
+  Before/after text: `notes/nomode-n1.md`.
+- **Decision.** Accepted (the user, through the coordinator, 2026-11-27: D1); independent review of
+  the before/after pending.
+## 2026-11-28: `walFiles` / `walRecs` -- admit histories with a saved commit above the last index, where Go's `ReadAll` differs from the model (C1)
+
+- **Spec.** `walRecs` and `walFiles` (`Proof/go_etcd_io/etcd/server/v3/storage/WalRecs.lean`), through `srvFiles`
+  the pre of `bootstrapRestartContract` (`etcdserver/InvRestart.lean`), the statement of the interim axiom
+  `bootstrap.wp_proofRestart` (`Spec/.../etcdserver/bootstrapRestart.lean`) on branch `etcd-safe-rule41rm/2026-11-27`.
+- **Defect.** `walRecs`' `Save` law (`walRecs_saveAU`) takes any hard state, so `walRecs`, and from it `walFiles`
+  (`walRecs_closeAU`), admit WAL histories where some prefix has its commit above its last index (`walCommitLe`
+  false). On those the eager fold and `walRead` agree and `walReadFacts σ` holds, yet Go's restart read
+  (`ValidSnapshotEntries`, the newest record, `Open`, `ReadAll`) returns other entries than `σ`, so `bootOkR`'s
+  `σ` (`wal.restartOk`'s `walRecs h σ`) is false of Go there. Not reachable: in the verified programs the only
+  writer is raft's node loop through `isWalStorage`'s `Save`/`SaveSnap` laws, and raft keeps
+  `committed ≤ lastIndex` in every `Ready`; `walFiles`/`walRecs` are `@[no_expose]`, and Go's `bootstrap` is
+  unexported. The axiom's soundness rests on that invariant of the producer, which no statement records.
+- **Evidence.** The fresh review of `bootstrap.wp_proofRestart` after walfiles-fold
+  (`~/coordinator-notes/plans/review-bootstrap-restart-postDELTA8.md`, verdict sound with condition C1). Its
+  differential test `TestBrrDifferential` (copy: `~/coordinator-notes/plans/review-bootstrap-restart-postDELTA8.walread_diff_test.go.txt`,
+  run in a scratch copy of the fork's `server/storage/wal`): of 100000 random histories the Lean write laws admit,
+  29036 kept (eager fold = `walRead`, `walReadFacts`), 4 mismatches, every one with `walCommitLe` false; with only
+  `walCommitLe` histories, 7350 kept, 0 mismatches. Minimal counterexample (`TestBrrMinimal`):
+  1. `Save(hs{T1,C1}, ents 1..6)`;
+  2. `SaveSnapshot(3)` (above commit 1: the model clears the entries);
+  3. `Save(hs{T1,C4}, [])` (commit 4 above the last index 3);
+  4. `SaveSnapshot(4)`.
+  The model and `walRead` give base 4, no entries, commit 4; Go reads `err = nil`, commit 4, entries `[5 6]` (it
+  clears entries only at the start record 4, not at the earlier record 3). Not an etcd history: raft never
+  persists step 3. It is our spec gap, not a Go bug (no `issues/` or `nonissues/` file).
+- **Proposed change.** `walRecs` carries `walCommitLe` (or `WalEnc.walReadsBack`, the premise of the proved
+  real-WAL read `readAllFold_zero_eq`), and `walFiles` with it through `walRecs_closeAU`; WAL `Save`'s spec
+  (`walRecs_saveAU`) requires the hard state empty or its commit ≤ the last index after the save, which the raft
+  driver supplies (raft's `Ready` invariant). The constraint goes on the producer, not into a new law.
+- **Decision.** Land rule41rm with C1 recorded (`bootstrap.wp_proofRestart`'s docstring, `notes/audit.md`;
+  approved by the etcd_safe lead under Upamanyu's delegation, 2026-11-28); the follow-up is owned on the walfiles line.
+
+## 2026-11-28: etcd's table `etcdSvc`, the KV `_dist` contracts and `isKv`'s dup clause -- a remote member cannot supply `noRefusalAt`; the table is opaque (stage B′)
+
+- **Spec.** `etcd_dist.etcdSvc` (`Proof/.../examples/etcd/dist/S2Interim.lean`, trusted), `Serve_dist.spec`
+  (`Spec/.../dist/ServeDist.lean`, meaning only), the axioms `KV_{Put,Get,Delete,Compact}_dist`,
+  `Txn_Commit_dist` and the theorems `Client_{Put,Get}_dist` (`Spec/.../dist/*.lean`), the client's `isKv`
+  (`Proof/go_etcd_io/etcd/client/v3/KVService.lean`, the vocabulary of `kv.Put.spec`, ...) and its write path
+  (`kvReqPre`, `txnReqPre`, `reqPre`, `modePre`: `InvKVConn.lean`, `InvTxnBuilder.lean`), and the internal specs
+  `checkCompactRev.spec`, `watchShare` (`RunWatch.spec`, `RunCache.spec`), `client_{Get,List}_dist.law`.
+- **Defect.** Across machines the client's KV calls were five interim axioms, because `etcdSvc` had no law and
+  `isKv`'s at-most-once clause asked for `noRefusalAt` (opaque; only the in-process `etcd_noRefusal` gives it).
+- **Evidence.** `notes/etcdsvc-plan` (coordinator, stage B′), `notes/grpc-nr-e.md` (E: `GrpcEntry.nr`,
+  `isGrpcRpcsNR`); the users of the five axioms (`notes/etcdsvc-b.md`).
+- **Proposed change.** `etcdSvc` defined: with `Γ.auth = false`, the KV methods at stage A's view specs, flagged
+  `nr`; every other entry the new opaque `etcdSvcRest` (no law). `isKv`'s clause becomes `kvDupNR dup addrs`
+  (`noRefusalAt` at every endpoint, or flagged `Put`/`DeleteRange`/`Txn` entries at every endpoint), carried by
+  the write path to the interceptor's proof. `isKv_of_kvClientAt` proves `kvClientAt ⊢ isKv api Γ.kv false` for
+  an auth-off view; the five axioms and two theorems are deleted, their users re-proved over the client specs.
+  `checkCompactRev.spec`, `watchShare` and the Get/List laws gain `Γ.auth = false` (their users had `KV_Get_dist`/
+  `KV_Compact_dist`, which took no auth premise; every start's view has auth off). `Serve_dist`'s statement is
+  unchanged; it now claims an auth-off member's KV handlers never refuse (`grpcRunNRMd`): the auth store stays
+  disabled, the member is a voter (`notes/etcdsvc-b.md`). No top-level statement changes. Net −5 axioms.
+- **Decision.** Approved design B′ (coordinator, 2026-11-27; the guard `Γ.auth = false` approved as interim,
+  removed at N4). Trusted text drafted on `etcdsvc-b/2026-11-27`; landing waits for Upamanyu's review.
+## 2026-11-28: `walFiles` (hence `srvFiles` and `bootstrapRestartContract`) -- the files' records are only what a restart reads, not the history's eager fold
+
+- **Spec.** `walFiles` (`Proof/go_etcd_io/etcd/server/v3/storage/WalRecs.lean`), the WAL part of `srvFiles`
+  (`etcdserver/InvRestart.lean`), the pre of the trusted premise `bootstrapRestartContract` of
+  `etcd_robust_single_process` (`etcd_restartN.premises`, `etcd_restart1.premises`).
+- **Defect.** Vacuous premise (false statement). The pre fixes `σ` by `walRead (walSrvHist d.H) = some σ` (the
+  snapshot records above the saved commit dropped); the post (`bootOkR` → `wal.restartOk` → `walOpened` →
+  `walRecs h σ`) asks for the eager fold `walFoldChkFrom walFresh (walSrvHist d.H) = some σ`. They differ on a
+  WAL ending with a synced snapshot record above the commit: `Save(commit 5, entries 1..5)`, `SaveSnapshot(3)`,
+  `SaveSnapshot(10)`, `Close`; `bootstrap` returns `nil` on it and no post state exists, so the premise is
+  false and the theorem vacuous.
+- **Evidence.** `notes/axiom-review/bootstrap-restart-eagerfold.md`; the review `/shared/tmp/efr/report.md`
+  (2026-11-28); Go: `examples/axiomcx/restarteagerfold` (the WAL read, `err = nil`, commit 5, entries `[4 5]`)
+  and `examples/axiomcx/restarteagerfoldboot` (a real member's files with such a record, restarted by
+  `embed.StartEtcd`: ready).
+- **Proposed change.** `walFiles`' pure fact gains the conjunct `walFoldChkFrom walFresh (walSrvHist d.H) =
+  some σ` (only that: not DELTA-8's `σ.b ≤ σ.commit` variant). The producer `walRecs_closeAU` already has it
+  (its `hf.1`); no consumer unfolds `walFiles`. etcd's graceful runs never write the excluded files (the note's
+  (d)). No axiom or `sorry` moves; the statement of `etcd_robust_single_process` changes only through
+  `walFiles`.
+- **Decision.** Accepted (coordinator-E, #50, 2026-11-28 01:31Z, under Upamanyu's delegation); applied on
+  branch `walfiles-fold/2026-11-28`.
+
+## 2026-11-27: grpc's service table -- no way to say "this method never refuses" except the opaque `noRefusalAt`
+
+- **Spec.** `GrpcEntry` (`Proof/google_golang_org/grpc/InvGrpcWire.lean`), `grpcServesEnt` (`InvGrpcRun.lean`),
+  `grpcInvokerOk` (`InvGrpc.lean`; `ClientConn.Invoke`'s axiom), `grpcDecOk` (`InvGrpcBase.lean`; `Server.Serve`'s).
+- **Defect.** Too weak for a user: the only route from a server to the client's "not a refusal" is the per-address
+  opaque `noRefusalAt` (with `etcd_noRefusal`, `grpcSrvAtLis`), so a table that is a definition (`etcdSvc`, stage B′)
+  cannot carry the fact, and its five KV `_dist` axioms stay.
+- **Evidence.** `notes/grpc-nr-e.md`; the packet `etcdsvc-grpc-nr-packet` (option E).
+- **Proposed change.** `GrpcEntry.nr : Bool`; `grpcSvcNRAt`/`isGrpcRpcNR`/`isGrpcRpcsNR`; `grpcServesEnt`'s unary clause
+  gives `grpcRunNRMd` (the run contract plus "nil or not a refusal") for a flagged entry; `grpcInvokerOk`'s error arm
+  gains `isGrpcRpcsNR addrs method -∗ ⌜d ∉ refusalDescs⌝`; `grpcDecOk`'s error arm gains `notDescIn refusalDescs`.
+  Every existing entry unflagged. No top-level statement changes.
+- **Decision.** Accepted (the user, option E, 2026-11-27); trusted text, lands after the coordinator's check.
+
 ## 2026-11-25: the antithesis harness's `CfgOk` -- `0 ≤ MaxDelay` goes with the delay (#33 S4)
 
 - **Spec.** `Proof/.../raft/antithesis/HarnessDefs.lean` (`CfgOk`, `defaultCfg`, `clusterRO`), the premise
@@ -38,6 +232,22 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   mutex; `defaultCfg` the three remaining fields. `RunCluster.spec`, `Main.spec`, `Cluster.send.spec`
   unchanged but for their headers. No SpecPlan counterpart.
 - **Decision.** Applied (the S4 lead's brief: spec changes that only drop what the removed knobs needed).
+## 2026-11-27: `bootstrap.specDist` and the dist member specs -- the 64-member cap is below the single-process theorems' 1000
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrapDist.lean` (`bootstrap.specDist`, the interim axiom
+  `bootstrap.wp_proof_dist`'s statement); `Spec/.../examples/etcd/dist/server/ConfigOf.lean` (`ConfigOf.spec`),
+  `Spec/.../examples/etcd/dist/client/NodeMain.lean` (`NodeMain.spec`); the deployment bound `typed.maxMembers`
+  (now in `Proof/.../examples/etcd/dist/MaxMembers.lean`) and Go's `deployment.MaxMembers`. No SpecPlan counterpart.
+- **Defect.** Too weak for rule 41 (the multi-machine `etcd_safe_nocrash` subsumes the single-process theorems, which
+  reach 1000 members): the axiom's premise `GMap.size U.initMap ≤ 64` capped every deployment at 64 members.
+- **Evidence.** `bootstrap.spec` (#34) allows `2 ^ 58` entries (`bootGo.initMapOk`), and
+  `etcd_dist.bootstrap.specDist_of_spec` derives `specDist` without the cap; every other bound is arithmetic at 1000
+  (`initMapOk`'s joined-URL total 1000 * 300 < 2 ^ 61, `peersMax = 2 ^ 20`, `clusterAllocN`'s receipts, `ConfigOf`'s
+  `append`); Go: `TestWellFormedMaxMembers` (`examples/etcd/dist/dist_test.go`).
+- **Proposed change.** The premise becomes `GMap.size U.initMap ≤ etcd_dist.typed.maxMembers`, `typed.maxMembers = 1000`
+  (= `deployment.MaxMembers`); `ConfigOf.spec`'s and `NodeMain.spec`'s literal 64 become `typed.maxMembers`.
+- **Decision.** Accepted (Upamanyu, 2026-11-27, rule 41 item 2, via the etcd_safe lead); applied on
+  `etcd-safe-rule41/2026-11-27`; the axiom's delta review survives (`notes/axiom-review/bootstrap-dist.md`, 2026-11-27).
 
 ## 2026-11-26: `EtcdServer.leaseTimeToLive`'s contract owns no reply keys (F7 fork, SPECULATIVE)
 
@@ -9500,7 +9710,11 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Evidence.** Harness round 29, `node.start.wp_proofB2`: no points-to for `n.items` at the `down` phase.
 - **Change.** `nodeFieldsB2 n` (the twelve fields at any values) at the head of the `.down` arm. The death path of
   `Cluster.run` gets them from `nodeMemB2`, `RunCluster` from the node's allocation.
-- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28. No axiom, no top-level premise.
+- **Later (same round).** The text parenthesized as intended (`nodeFieldsB2 n ∗ ((fresh) ∨ (killed))`; the first commit
+  parsed as `(nodeFieldsB2 n ∗ fresh) ∨ killed`). `node.start.specB2`'s post gets B1's `⌜v'.byE = go!"boot"⌝` back and
+  `node.alone.specB2`'s post `⌜v'.byE = v.byE⌝`: `Cluster.run.wp_proofB2` needs the started node idle (its cause cell
+  `nil`, from `byE ≠ "recv"`, as B1's `nodeOwn_drained_idle`).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (all three). No axiom, no top-level premise.
 
 ## 2026-11-28: B2 raft round 6, `raftState_durLog.law` (antithesis parity B2, #33)
 
@@ -9518,3 +9732,597 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   (no record states an entry's type), `1 + |S.ents| ≤ 2^61` (derivable by the harness from the returned `logRecs`,
   as `rawNode_stateNums_b1` does). No change to `StorageHolds`, `memStorRestarted`, `durPers`, `raftState`.
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28; a new raft API law, untrusted.
+
+## 2026-11-28: B2 callee round 1, the input calls take a live node; `nodeOwnB2HD`'s idle and drained arms += disk and parts (antithesis parity B2, #33)
+
+- **Spec.** (P1) `node.tick/campaign/propose/readIndex/unreachable/transferLeader/step.specB2` and
+  `Cluster.handle.specB2` (`SpecsB2.lean`), their preconditions; (P2) `nodeOwnB2HD` (`HarnessDur.lean`), its `.idle`
+  and `.drained` arms.
+- **Defect.** (P1) The precondition `nodeOwnB2 … .idle` allowed a dead node, whose arm gives neither `v.Idle` nor
+  `RsViewB2` (`rs.flw = false`, which `RawNode.Tick`/`Step` require); a node killed by its fuse mid-drain keeps a frozen
+  view with `pend ≠ []`, so the post's `⌜v'.byE = go!"tick"⌝` (etc.) is out of reach (the input step needs `Idle`,
+  `nodeOkD_byE` needs `pend = []`). (P2) An input builds the drain's loop head, whose sync arm needs `dk = v.dur ∧
+  v.parts = []`; at idle neither is derivable (`DiskRel` allows the undo record, `StorageHolds` bounds the commit only,
+  no `AntSimD` fact on `parts`).
+- **Evidence.** Callee round 1 (callee helper), `node.tick.wp_proofB2`; `run`'s loop calls the input functions only while
+  `!n.dead` (`driver.go` 340), and `Cluster.run.wp_proofB2` already calls them at `dead = false`.
+- **Change.** (P1) `nodeOwnB2 c γ j n v .idle` → `nodeOwnB2HD c γ j n v .idle none false` in those eight
+  preconditions (`Cluster.run.wp_proofB2` drops its `nodeOwnB2HD_own` wrap). (P2) both arms' `(γ.mode.Async' = false →
+  hn = HardStateM.mk v.dur.term v.dur.vote v.dur.commit)` += `∧ dk = v.dur ∧ v.parts = []` (`drain_exitB2` supplies them
+  from the loop arm; `node.start.specB2`'s proof, the harness helper's, supplies them at the boot drain).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (both). Untrusted; no axiom, no
+  top-level premise.
+## 2026-11-27: Q2 widening stopped: the model's verdict on an empty or inverted range is not Go's (q2)
+
+- **Spec.** The auth-on request-shape premises the Q2 widening was to remove: `auth.reqShape` (`auth/Model.lean`;
+  in `granted`, `refusedV`, hence `auth.permitted`) and `kvShapeAll`/`kvDet` (`KVAuthModel.lean`), through the
+  member specs `etcdDeleteSpecV_M`/`etcdTxnSpecOn` and `client_delete_on`/`client_txn_on`. And the vocabulary they
+  guard: `kvGranted` (in `grantedAt`, so in `writeGrantG`, `opGrantD`/`writeAuD` and `writeCheckedD`: the posts
+  and premises of `KV_PutOn_dist`, `KV_DeleteOn_dist`, `Txn_CommitOn_dist`), and `auth.permitted`/`refusedV`
+  (`readAuthedD` in `KV_GetOn_dist`; `Spec/.../examples/etcd/auth/Main.lean`).
+- **Defect.** For a range whose end is non-empty, not `"\x00"` and at or below its key (`[a,a)`, `[e,b)`),
+  `auth.covers` is `coversRange`, vacuous: the model grants it to any existing user. Go's `checkKeyInterval` asks
+  `IntervalTree.Contains`, which refuses it in general, and for an inverted query answers by the tree's shape
+  (the order the permissions were inserted), not by the set of intervals. So (1) for a writing transaction with
+  such a compare (or nested get/delete) range and a covered put, the model applies the put and Go refuses the
+  whole transaction: `kvShapeAll` cannot be dropped from `client_txn_on`/`etcdTxnSpecOn` over the current
+  `kvGranted`, and no `Contains` spec over the interval set can state the inverted answer. (2) Restating
+  `granted`/`refusedV` without `reqShape →` (the plan's step 3) changes `auth.permitted`/`refusedV`, trusted
+  vocabulary (`KV_GetOn_dist`'s `readAuthedD`, the auth example's `Main`), and `refusedV` would become false
+  (a Go refusal of `[e,b)` with `covers` true). (3) `Txn_CommitOn_dist` (and `KV_DeleteOn_dist`) take no shape
+  premise, so they cover requests whose in-process counterpart needs `kvShapeAll`/`reqShape`: proving
+  `Txn_CommitOn_dist` (its retirement by #24) needs `kvGranted` changed. Not shown exploitable: the error arm claims
+  nothing, and no axiom tells a program that a refused entry is in a committed prefix it learns; but the model's
+  KV state `kvStateOf (kvModelOn L)` after such an entry is not Go's (the put applied, the revision bumped).
+  For a delete the outcome agrees (an empty range deletes nothing: `kvOpStep` is the identity,
+  `KVState.commit_nil`), so `KV_DeleteOn_dist` is consistent with Go, and a delete outside `reqShape` is provable
+  without trusted change, but by a different route than planned: the apply thread taking an inexact verdict for
+  a no-op request (Go grant implies model grant; a Go refusal of a model-granted no-op keeps the state), not by
+  widening `Contains`/`Visit` (the inverted answer is shape-dependent; the specs' "some boolean" is all there is).
+  The empty key is as analysed (the gRPC layer refuses it before auth, `ErrGRPCEmptyKey`).
+- **Evidence.** Go tests `notes/axiom-review/q2-shape-gotest/` (etcd `8c28a4296`, go1.27.3): the three
+  transactions and the delete refused with `permission denied`, `p` absent and the revision unchanged; `Contains`
+  `false` on `[a,a)`/`[e,b)` over `{p}`, and `false`/`true` on `[e,b)` over `{[c,d),[d,z)}` by insertion order.
+  The model's grant by unfolding `kvGranted`, `auth.covers`, `inRange` (`Model.lean:147-166`).
+- **Proposed change.** Needs a decision (trusted text either way): (a) a scope premise on `Txn_CommitOn_dist`'s
+  write arm, `∀ tw, tw.toModel = txnWireOf b.model → kvShapeAll (irrTxn tw)`, as `client_txn_on` has (a
+  weakening of the axiom: the user's sign-off); or (b) keep the axiom and record that its retirement needs a
+  model verdict for these ranges, which is Go's only if it follows the cache tree's shape (the red-black tree
+  built from the user's permissions in `getMergedPerms`' order), not the permission set. Recommendation: (a).
+  For the member specs: keep `kvShapeAll` on transactions; the delete can drop `reqShape` by the inexact-verdict
+  route above (untrusted, a few days), if wanted.
+- **Decision.** Open: stopped and reported to the dsverify-net lead (2026-11-27); no spec or proof changed.
+## 2026-11-27: the auth verdict as Go's, for every request (nomode X-a3)
+
+- **Spec.** The auth model's verdict vocabulary (`auth/Model.lean`: `granted`, `refusedV`; `auth/PermTree.lean`:
+  `cacheVerdictP`, `cacheEntryIs`; `InvAuth.lean`: `permsAt`, `cacheVerdict`; `FreshCheck.lean`: `permRefusalFrom`;
+  `Latest.lean`: `permVerdictL`) and the cache's specs (`checkKeyInterval`, `checkKeyPoint`, `getMergedPerms`,
+  adt's `Insert_bytes`, `Contains_bytes`).
+- **Defect.** The verdict was stated only for requests of the cache's shape (`reqShape`: non-empty key, point,
+  open-ended or proper range); for the others (`[k, k)`, inverted, empty key) nothing, so the request side needed
+  shape premises (`reqShape`, `kvShapeAll`, `kvDet`), which the decision of 2026-11-27 (no shape premise) removes.
+- **Evidence.** Go's verdict for every class (measured, `d2_*_test.go`): a function of the state once the trees are
+  exact (X-a1: canonical role order; X-a2: exact tree specs). `coversX` states it: `Intersects` of the point for an
+  empty range end, `containsT` of the queried interval on `treeOf` (the tree `getMergedPerms` builds) otherwise.
+- **Change.** As in `notes/nomode-x.md`, "X-a3" (before/after of each definition): `granted`/`refusedV`/
+  `cacheVerdictP`/`cacheVerdict`/`permRefusalFrom` over `coversX`, no `reqShape` guard, no `permKeysOk` premise;
+  the cache entry is the exact trees (`permsAt` over `adt.ownIvtTB`, `cacheEntryIs`: `Tr = treeOf .read …`);
+  `checkKeyInterval` returns `containsT` for every query; `permVerdictL` also carries `permKeysOk` of the latest
+  state (for the bridge `permVerdictL_granted`). Bridges (`PermTree.lean`): `coversX_iff_covers`,
+  `granted_iff_covers` (under `reqShape` and `permKeysOk`), `coversX_emptyKey`, `coversX_point_of_not_lt`. The
+  request side's shape premises stay until N1b.
+- **Decision.** Design X, decided by the user 2026-11-27 (`~/coordinator-notes/plans/nomode-packet.md`); trusted-
+  visible definitions to independent review before landing.
+
+## 2026-11-28: a role holds its stored permissions, unknown types included (nomode X-a4)
+
+- **Spec.** The auth model's `Perm` (`auth/Model.lean`), `permOfWire`/`RoleRec.toRole` (`Buckets.lean`),
+  `grantPerms`/`roleRevokePermissionR` (`Steps.lean`), and through `Perm.covers`/`ivlsOf` the verdict
+  vocabulary (`coversPoint`, `coversRange`, `covers`, `coversX`, `granted`; `kvGranted` uses `covers`).
+- **Defect.** `RoleGrantPermission` stores a permission of any `PermType` unchecked (`store.go:845-849 at the pin `18ab647b0``);
+  `RoleRevokePermission` removes on `(Key, RangeEnd)` whatever the type (`store.go:700-704`). The model
+  dropped unknown types (`permOfWire = none`), so revoke was a relation (a success allowed whatever the
+  model's role), not a function of the model's state (the D3 blocker, `notes/nomode-n1.md` on
+  `nomode-n1/2026-11-27`; `nonissues/etcd-auth-unknown-permtype-stored.md`).
+- **Evidence.** `TestD3RevokeUnknownTypedPermission` (the nonissue's test): grant of `PermType 7`, revoke
+  succeeds (revision +1); on a role without it, `ErrPermissionNotGranted`.
+- **Change.** `Perm.ty` is the stored `int32` (`w32`, any value); `permKind` decodes READ/WRITE/READWRITE
+  (`range_perm_cache.go:53-63`'s switch, no default), `Perm.grants` is false for another value, so the
+  checks and the tree build ignore it exactly where Go does; `permOfWire` is total, `toRole` a `map`;
+  `grantPerms` always inserts the granted permission; `roleRevokePermissionR` is a function (an error iff
+  no stored permission is on the range). Before/after in `notes/nomode-x.md`, "X-a4".
+- **Decision.** Option 1 of the D3 blocker, decided by the coordinator for the user (2026-11-28).
+## 2026-11-27: the k8s storage library's specs take the etcd client through `k8sClient` (k8s-dist K5)
+
+- **Specs.** `Spec/k8s_io/apiserver/pkg/storage/etcd3/*` that name `StoreCfg.ms`/`V` (store `Get`, `GetList`,
+  `getList`, `pagedChunks`, `Create`, `Delete`, `conditionalDelete`, `deleteOnce`, `updateOnce`,
+  `GuaranteedUpdate`, `GetCurrentResourceVersion`, `refreshOnError`, `Watch`, `watcher.Watch`,
+  `watchChan.{run,startWatching,sync,syncPaginated}`, `New`, the compactor's), and the driver's
+  (`Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/{Apply,Check,call,watchEvents,runWatch}`).
+- **Defect.** Not a wrong spec: the statements hard-code the in-process client (`StoreCfg.ms : List SrvAt`, `V`,
+  `isNewClient … ∗ [∗list] kvRegsAt`, per-member `x.γr.kv`, `noRefusalAt x.addr`), so a client of a cluster over
+  the network (k8s-dist K7, #24 S2) would re-thread about 550 modules.
+- **Evidence.** `notes/k8s-dist-lean-plan.md` §2.3 and §4.1.
+- **Change.** `StoreCfg`'s `ms`/`V` become `K : K8sEtcd GF` (`EtcdClient.lean`); `isStore` holds `k8sClient c.K
+  c.cl`; in the specs `∀ x ∈ c.ms, noRefusalAt x.addr` becomes `c.K.live`, `[∗list]/[∧list] x ∈ c.ms, F x.γr.kv`
+  becomes `[∗list]/[∧list] γ ∈ c.K.kvs, F γ`, `c.ms ≠ []` becomes `c.K.kvs ≠ []`. The in-process instance
+  `inProcEtcd ms V` gives back exactly the old statements (`bigAndL_map`/`bigSepL_map`, definitional `live`).
+  The library's proofs take no client spec as a callee. No top-level statement, axiom, premise or trusted text
+  changes (`k8s_all`'s and authz's `TopLevelRobustness` Spec files byte-identical).
+- **Decision.** Coordinator brief (K5, 2026-11-27); intermediate specs only.
+- **Extension (K5-3, 2026-11-27).** The interface grew while the specs moved onto it; each addition is a
+  Spec-visible part of `K8sEtcd`/`K8sEtcd.Laws` (defs `EtcdClient.lean`), named by the specs through
+  `k8sClient`: `K.kvAt api` and the laws `kvField`/`kvGet` (the watch's initial list, C2: `wp_syncGet` now takes
+  `□ c.K.kvAt api`), `ctxFields` (`New`'s ctx and `CheckClient` fields), the derived `K8sEtcd.Laws.getLatest`,
+  and C3 for the compactor: `K.txnAt` (a transaction of the client's `KV.Txn`) and the laws `endpoints` (returns
+  `K.eps`), `kvTxn`, `txnIf`/`txnThen`/`txnElse`, `casCommit` (the round's `casClientTxn`, update at each of
+  `K.kvs`). The compactor's specs (`Compact`, `compactor.{runCompactLoop,runWatchLoop}`, `NewCompactor`,
+  `StartCompactorPerEndpoint`) take `K` and `k8sClient K cl` for `ms`/`V`/`isNewClient … ∗ clientWriteOnce … ∗
+  [∗list] kvRegsAt` (also dropped from `Compact`'s post: persistent), `∀ γ ∈ K.kvs, kvSame γ γk`, `casOk K.kvs`
+  (`casOk` over `List KVNames`), `[∗list] ep ∈ K.eps, epOf …`. `Compact`'s `Client.Compact` and
+  `getCompactRev`'s `Get` still go through `clientKvOk cl γk`, and `runWatchLoop`'s `Watch` through
+  `clientWatchOk`: per-cluster predicates already, as the store's watch (K5-2), so no law. The in-process
+  proofs (`inProcEtcd_laws`) take the specs as hypotheses; `inProcEtcd_laws.law` is proved in the linking
+  module `InProcLinked.lean` and passed to the drivers' proofs (`newStore`) as `=k8s.inProcEtcd_laws_law_holds`.
+## 2026-11-27: grpc health `HealthCheckResponse_ServingStatus.String.spec` takes its package's `isPkgInit` (prove-healthstr)
+
+- **Spec.** `grpc_health_v1.HealthCheckResponse_ServingStatus.String.spec`
+  (`Spec/google_golang_org/grpc/health/grpc_health_v1/HealthCheckResponse_ServingStatus__String.lean`), until now the
+  trust-boundary axiom `….String.wp_proof` with precondition `True`.
+- **Defect.** None of Go: the axiom is replaced by a proof over goose's translation of the grpc model's method
+  (`models/grpc/health/grpc_health_v1/health.pb.go`, a `MODEL:` switch in place of protoimpl's `EnumStringOf`;
+  etcd-grove#24 7225943254), whose decimal fallback `strconv.Itoa` needs `strconv`'s `isPkgInit`, which the
+  precondition `True` does not give.
+- **Evidence.** `EnumStringOf` calls `strconv.Itoa` (protobuf-go v1.36.12 `internal/impl/api_export.go:74-80`); the
+  model's package imports `strconv`. The only caller, `healthNotifier.startServe` (`v3rpc/health.go`), derives the
+  package's `isPkgInit` from v3rpc's (`iPkgInit`).
+- **Change.** The precondition becomes `isPkgInit pkg_id.google_golang_org.grpc.health.grpc_health_v1`, SpecPlan's
+  (`SpecPlan/Spec/google_golang_org/grpc/health/grpc_health_v1/HealthCheckResponse_ServingStatus__String.lean`); the
+  post is unchanged. No top-level statement changes.
+- **Decision.** Upamanyu, through coordinator-E (#24 7225943254: a Go model overlay, not a TrustedCode model).
+## 2026-11-27: `io.Copy.spec`, `io.Copy_Discard.spec`: the reader not a `*LimitedReader`, its errors well-typed, the calls in resolved form (hraft-iocopy)
+
+- **Spec.** `io.Copy.spec`, `io.Copy_Discard.spec` and their vocabulary `io.streamReader`, `io.streamWriter`
+  (`Spec/io/Copy.lean`, the lab's `KitStd.Spec.io.Copy`, ported in hraft P3; callee hypotheses of
+  `Raft__installSnapshot`), assumed in the lab, to be proved over Perennial's translated `io.Copy`, `copyBuffer` and
+  `discard.ReadFrom`.
+- **Defect.** Not provable as stated (P4 group C, `notes/dsv-hraft.md`): (1) `io.Copy.spec` admits a reader whose
+  dynamic type is `*io.LimitedReader` (not an `io.WriterTo`), for which `copyBuffer` loads `l.N` to size its buffer,
+  memory `streamReader` does not own; (2) `copyBuffer` and `discard.ReadFrom` compare the reader's error with
+  `io.EOF` (`er != EOF`), which the model steps only for a pointer-typed error whose value is a location
+  (`io.ptrTyped`), which `streamReader` does not say; (3) `io.Copy_Discard.spec`'s `w` is any value `Discard`
+  holds, and Perennial's `io` fact said nothing of which (nor of `blackHolePool`, where `ReadFrom` takes its buffer).
+- **Evidence.** Go 1.27 `io.go` `copyBuffer` (`if l, ok := src.(*LimitedReader); ok && int64(size) > l.N`, `if er
+  != EOF`) and `discard.ReadFrom` (`blackHolePool.Get().(*[]byte)`, `if err == EOF`); Perennial's
+  `Perennial/Code/io.lean`. The only caller's readers: the RPC's stream and the install's `*countingReader`
+  (`streamReaderOk`: errors `nil` or `io.EOF`, an `*errors.errorString`), so both premises hold there.
+- **Change.** (1) `io.Copy.spec` takes `ts ≠ *io.LimitedReader` (exactly what makes `copyBuffer` keep the 32 KiB
+  buffer); (2) `io.streamReader`'s post adds `io.ptrTyped err` (Perennial's `io.readerOk` has it too); (3) Perennial
+  `io.isInit` gains `"#HDiscardV"` (`Discard` holds `discard{}`) and `"#HblackHolePool"` (a pool of 8192-byte
+  buffers), proved from the translated initializer (no axiom; Perennial branch `io-discard-init`); the spec's `w`
+  stays any value `Discard` holds. Also `streamReader`/`streamWriter` take the reader and writer as
+  `GoInterfaceOk`, state the call in its resolved form (`methods ty "Read" v`, as Perennial's `io.readerOk` and
+  this repository's `io.readerStream`), the form a proof reaches after the call's method resolution, and are WP
+  specs in `streamReaderOk`'s form (continuation not under a later: the readers and sinks that meet them are given by
+  such WP specs, with no step to take a later off); pre and post otherwise unchanged. Proved in `Proof/io/Copy.lean`; `Raft__installSnapshot` and `InstallBase` discharge the premises. No
+  top-level statement changes.
+- **Decision.** Untrusted spec, proved here; the caller still proves (the task, coordinator-E on #48).
+## 2026-11-28: the request model, its decoder axioms and the admin step for the six unmodelled admin kinds (nomode D3)
+
+- **Spec.** `apply.IRRModel` (`authUserDelete`, `authUserChangePassword`, `authUserRevokeRole`, `authRoleDelete`,
+  `authRoleRevokePermission`), `apply.internalRaftRequestIs` and `irrNoHdrIs` (their fields), so the trust-boundary
+  statements written in them (`pbutil.MustUnmarshalMessage.wp_proof`'s `irrDecode`, `proto.MarshalIRR.spec`);
+  `adminStateR`/`adminStepO`/`adminNext` (`KVAuthModelDefs.lean`), `apply.adminKindOk` (`Chain.lean`); the store's
+  `X.specTB` for `AuthDisable`, `UserDelete`, `UserRevokeRole`, `RoleDelete`, `RoleRevokePermission` and
+  `UserChangePassword.specTSureB` (`LatestTie.lean`); `apply.isAuthStepsX` (six clauses), the backend's
+  `X.stepSpecX`/`fuelSpecX`, `apply.AdminReq` (six constructors); `EtcdServer.{UserDelete,UserRevokeRole,RoleDelete,
+  RoleRevokePermission}.spec` (the request's names, as `RoleAdd.spec`'s).
+- **Defect.** The six kinds were a `Bool` in the request model and excluded by `adminKindOk`, so a log with one of
+  them was outside every mode-`on` statement (`notes/nomode-n1.md`, Step 3).
+- **Evidence.** `store.go` at the fork pin `18ab647b0` (`AuthDisable` 305-324, `UserDelete` 473-500,
+  `UserChangePassword` 502-545, `UserRevokeRole` 611-656, `RoleRevokePermission` 686-722, `RoleDelete` 724-765);
+  `apply/auth.go` `needAdminPermission` (all six need the admin permission); `v3_server.go:949-964`
+  (`EtcdServer.UserChangePassword` proposes the bcrypt hash, base64-encoded, with `Password` cleared).
+- **Change.** Each field an `Option` of the request's model (`authUserDeleteIs` = `auth.userDeleteReqIs`, ...;
+  `ChangePasswordModel` with its `pwSure`); `adminStateR` steps the six (the flag the steps read the state's own);
+  `adminKindOk` admits them (the user's or role's name a bbolt key where the store writes that key; a
+  `UserChangePassword`'s password choice that cannot fail). Exact before/after: `notes/nomode-n1.md`, "D3".
+- **Decision.** D3 approved by the coordinator for Upamanyu (2026-11-27/28); the trusted-visible text goes to his
+  review packet before landing.
+
+## 2026-11-28: `Raft.GetConfiguration.spec` gives the future's `deferWait` (hraft S5c)
+
+- **Spec.** `Dsverify/Spec/github_com/hashicorp/raft/Raft__GetConfiguration.lean` (hashicorp/raft, ported from
+  dsverify-lab; its only user was raft's Link).
+- **Defect.** Too weak for the kit's `API.Status` (S5c): the post gave the future's `configurations` field but not
+  the right to wait for its answer, so a caller could not call `Error()` (`waitFuture(f, …)`) on it; the lab's
+  hr3 client never called it.
+- **Evidence.** `examples/dsverify/hraft/examples/hraftnet/service/service.go`, `API.Status`: `waitFuture(f,
+  a.wait)` then `f.Configuration()`.
+- **Change.** The post gains `deferWait (f.[configurationsFuture, "deferError"]) (fun _ => True)` (the consumer side
+  of `init`'s channel, the `err` and `ShutdownCh` fields still zero); a strengthening, proved
+  (`Raft__GetConfiguration.lean`). `API.Status` waits on it with `snapFut.wp_cf_Error` (the sixth conjunct of
+  `deferError.Error.spec`, unchanged). No top-level statement changes.
+- **Decision.** Untrusted spec, proved here (task S5c, coordinator-E on #48).
+
+## 2026-11-28: `walRecs`/`walFiles` carry raft's `committed ≤ lastIndex`; `Save`'s spec requires it (walcommitle, C1)
+
+- **Spec.** `walRecs`, `walFiles` (`Proof/go_etcd_io/etcd/server/v3/storage/WalRecs.lean`), `Save`'s law of the server's
+  WAL storage (`isWalStorage`'s `Save`, `walSaveSized_spec`, `walSaveRn_spec`: `WalApi.lean`; `rnNewStorageOk`:
+  `RnNewStorage.lean`), and the restart premise `bootstrapRestartContract` (through `walFiles`).
+- **Defect.** The etcd_safe lead's C1 (#50, 2026-11-28 05:02Z): with the eager-fold conjunct (walfiles-fold,
+  `c4b79f5406`) `walFiles` still admits histories that Go's `ReadAll` reads back differently from the model:
+  `Save(hs{Term 1, Commit 1}, entries 1..6)`, `SaveSnapshot(3)`, `Save(hs{Term 1, Commit 4}, [])`, `SaveSnapshot(4)`:
+  the model's records have no entries, the real WAL's `ReadAll` returns `[5 6]`, no error. Every mismatch of 100k
+  random histories had a prefix whose commit exceeds its last index (0 of 7,350 without). Not a soundness problem
+  today (raft's node loop, the only writer, keeps `committed ≤ lastIndex`), but nothing stated it, and the restart
+  premise had the same gap.
+- **Evidence.** `examples/axiomcx/restartcommitle` (the four calls at the etcd pin; `ReadAll` returns `[5 6]`); the
+  lead's random runs; raft's `ReadyRestFacts` (`(phsNext hs h).Commit ≤ (readyDurable …).last`).
+- **Change.** `walRecs` and `walFiles` gain `walCommitLeFrom walFresh (walSrvHist d.H)` (every prefix of the history's
+  eager fold has its commit within its last index; the crash line's `wal.restartOk` conjunct, same definition);
+  `Save`'s atomic update requires `WalSaveCommitLe σ hs es` (`(walSave σ hs es).commit ≤ (walSave σ hs es).last`)
+  beside `WalSaveOk`; `walRecs_saveAU`, `walRecs_saveSnapAU` (`walSaveSnap_commitLe`), `walRecs_releaseAU` and
+  `walRecs_closeAU` keep it; the node driver supplies it from `ReadyRestFacts` (`WalSaveStep`). `walFiles` is
+  stronger, so `bootstrapRestartContract` (a premise) assumes less of what a restart reads; `wal.Create.specSrv`'s
+  post (`walOpened … walFresh`) claims the conjunct of the fresh WAL, where it holds.
+- **Decision.** Approved (the lead's proposal, #50; WCL-1 owns it, coordinator etcd-grove-03). No axiom or `sorry`.
+## 2026-11-28: `rpctransport.New.spec` takes `svcAt`; `CodecLaws` gains `enc_mono` (hraft S5d)
+
+- **Spec.** `Dsverify/Spec/github_com/hashicorp/raft/examples/hraftnet/rpctransport/New.lean` (the kit's transport,
+  S4b) and its vocabulary `rpctransport/Trans.lean` (`peerOk`), `rpctransport/CodecLaws.lean` (`CodecLaws`).
+- **Defect.** Too strong a premise for the server machine (S5d): `New` asked each peer's rpc address to have the
+  service spec `raftSvc γ snapP a` exactly (`W.SS na svcName = some (raftSvc γ snapP a)`), but the deployment's rpc
+  world is fixed at its start, before the orchestrator draws the first configuration's size, so the world's spec
+  is the wrap `svcK γc (fun n => raftSvc (γs n) …)` over the protocols of both sizes (coordinator-E, #48 7233410712).
+- **Evidence.** `examples/dsverify/hraft/examples/hraftnet/kit.go`: `chooseN0` at run time, `configure`;
+  `server.go`'s `bootConfiguration(n0)`, the genesis of `gprot.GNames`.
+- **Change.** `peerOk`'s and `New.spec`'s per-peer fact is `svcAt γ snapP W a na`: the world's spec `S` at `na`
+  accepts every `raftSvc γ snapP a` deposit (`svcAt_of_eq` gives it for the old form, so the old premise implies
+  the new one); `Transport.send` converts the deposit with `CodecLaws.enc_mono`, a new law (the encoder's
+  continuation can be weakened), proved of the generated codec (`hraftCodec_enc_mono`, emitted into
+  `hraftCodecLaws` by `etc/dsv/tools/hraft-codec.py`). No caller outside the kit; no top-level statement changes.
+- **Decision.** Untrusted specs, proved here (S5d, coordinator-E's approval of the draw's design on #48).
+
+## 2026-11-28: `service.New.spec`'s post gives `a ≠ null` (hraft S5d)
+
+- **Spec.** `Dsverify/Spec/github_com/hashicorp/raft/examples/hraftnet/service/New.lean` (the kit's API, S5b).
+- **Defect.** Too weak for the server machine: `Server.Register` of the API (`apiRcv`) needs the receiver not
+  `nil`, and `isAPI` holds only its fields' points-tos, from which `a ≠ null` does not follow.
+- **Evidence.** `examples/dsverify/hraft/examples/hraftnet/server.go`: `srv.Register(api)` of `service.New`'s result.
+- **Change.** The post gains `⌜a ≠ null⌝` (`typedPointsto_not_null` of the allocated `API`, before its fields are
+  split); a strengthening, proved. Its only caller is `Server`. No top-level statement changes.
+- **Decision.** Untrusted spec, proved here (S5d).
+
+## 2026-11-28: `rpctransport.Conn.Call.spec`'s deposit given back on `CallNotSent` (hraft S5f)
+
+- **Spec.** `Dsverify/Spec/github_com/hashicorp/raft/examples/hraftnet/rpctransport/Conn__Call.lean` (the kit's
+  transport, S4; proved, no axiom).
+- **Defect.** Too weak for the kit's clients: on `CallNotSent` the post gave back the encoder's premise `C.enc args
+  Ψ`, a WP of the encoder, from which a caller cannot recover the deposit inside `Ψ`; a client retries its
+  operation at the next server, with a fresh argument struct, after `CallNotSent`, and needs its operation's state
+  back.
+- **Evidence.** `examples/dsverify/hraft/examples/hraftnet/rpctransport/rpctransport.go`: `Conn.Call` returns
+  `CallNotSent` when the dial fails, before it uses `args`; `kit.go`'s `Sys.op` retries `try` at the next server.
+- **Change.** The premise is `R ∗ (R -∗ C.enc args Ψ)` for any `R`, and `CallNotSent` gives `R ∗ D` back (a
+  strengthening: `R := C.enc args Ψ` gives the old spec). `Conn.Call.wp_proof` and `Transport.send` (its only
+  caller) updated; no top-level statement changes.
+- **Decision.** Untrusted spec, proved here (S5f, #48).
+
+## 2026-11-28: the hraft kit's reads outside the log: `frInv`, `isStore`, `NewStore.spec`, `apiSvc`'s `Read`, `readCall.law` (hraft S6)
+
+- **Specs.** `Dsverify/Proof/.../hraftnet/service/FsmDefs.lean` (`frInv`, `isStore`, `frontier_apply`),
+  `Dsverify/Spec/.../hraftnet/service/NewStore.lean`, `ApiDefs.lean` (`apiMuInv`, `isAPI`), `ApiSvc.lean`
+  (`apiSvc`'s `Read`), `ClientDeps.lean` (`readCall.law`); all untrusted, proved.
+- **Defect.** Too weak for a read outside the log to linearize: (1) a read registered at the frontier must
+  find the frontier within the gprot snapshot it gives `Barrier`/`VerifyLeader` (whose bounds speak of the
+  servers' durable prefixes at the snapshot), and `frInv` kept only that the frontier is committed; (2)
+  `apiSvc`'s `Read` carried no facts, so its answer said nothing; (3) `API.Read`'s `WayVerify` skips the barrier
+  in a term whose barrier it saw complete (`barrierIn`), and `isAPI`'s mutex invariant kept only the term.
+- **Evidence.** `examples/dsverify/hraft/examples/hraftnet/service/service.go`: `API.Read`; raft's
+  `barrierOk`/`verifyOk` (`core/Defs.lean`); the lab's hr3 `readAt` (241f27e).
+- **Change.** (1) `frInv` holds `frDur γ es` (a server's durable prefix covers the frontier, `durLb`);
+  `frontier_apply` takes the moving server's `isSrv γ i ∗ durLb γ i |es'|` (`Store.Apply` has both: `isStore`
+  now holds `isSrv γ i`, and `NewStore.spec`'s premise gains `isSrv γ i`, which `Server` has). (2) `apiSvc`'s
+  `Read` deposit carries a snapshot `sc` covering the read's registration frontier and the claim `rdClaim`, its
+  reply `Ok → Ψ Found V` (design: `notes/dsv-hraft.md`, "S6"). (3) `apiMuInv` keeps `barrierFact` of the term
+  (`New` starts it at `0`). `readCall.law`'s premise gains `drawInv K ∗ £ 1 ∗ £ 1` (the server's registration of
+  the read); the law is proved (`readCall_law_holds`), no longer a hypothesis of `Sys.try.wp_proof`. No
+  top-level statement changes; no axiom.
+- **Decision.** Untrusted specs, proved here (S6, #48).
+
+## 2026-11-28: `HistoryRevs.spec` has no size bound for `slices.Sort` (k8s-dist K9-16)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/HistoryRevs.lean`, `HistoryRevs.spec`.
+- **Defect.** `HistoryRevs` sorts `r.anchors` (all of `all`'s keys) and each `r.byKey[k]`/`r.fastByKey[k]`
+  with `slices.Sort`, whose spec (`Spec/slices/Sort.lean`, Perennial's `slices.Sort.spec`) takes
+  `xs.length ≤ 2 ^ 62`. Those lengths are the sizes of maps the function builds (`GMap.size A` for
+  `all`, the per-key maps' sizes), and nothing in the spec bounds them: Go never calls `len` on them
+  (`wp_map_len_lt`, which K9-14 planned on, needs a `len` call, and gives only `< 2 ^ 63`), and
+  Perennial's map model has no size bound of its own. The number of keys is at most the number of
+  `num`/`obj` calls: 6 per operation plus each watch's decoded events plus each list's decoded items.
+- **Evidence.** The ops loop is proved (K9-16, `HistoryRevs.wp_proof`); the tail's first `slices.Sort`
+  needs `GMap.size A ≤ 2 ^ 62`, and the context has no fact about `A`'s size.
+- **Proposed change.** Add a premise bounding that count, e.g. `histCost xs ≤ 2 ^ 62` with
+  `histCost xs := Σ_{(x, y) ∈ xs} (6 + (decWEventsL y.WEvents').getD [] |>.length +
+  (decItemRVsL y.Items').getD [] |>.length)`, and carry `GMap.size A ≤ n` (and the per-key maps' sizes
+  `≤ n`) in `allSt`, `n` the calls so far (`Hnum'`/`Hobj'` take `n` to `n + 1`). Its caller (step 5's
+  check) discharges it from the history's size (the run's step bound). Alternative: a premise
+  bounding the length of every string of the history and `xs.length`.
+- **Decision (coordinator etcd-grove-03, 2026-11-28).** Add the premise `histCost xs ≤ 2 ^ 62` (an internal
+  spec, not a top-level one); track the map sizes in `allSt`. Done (K9-17): `opCost`/`histCost` in
+  `HistRevsDefs.lean` (`opCost` counts 7, not the 6 proposed above: `MinRV`, `PreRV`, the cached object,
+  `ErrRV`, `ListRV`, `RV`, the error message; plus the decoded events and items). The sizes are bounded
+  not by a call count but by a fixed key set: `allSt S` keeps every key of `all` and of `byKey`'s maps in
+  `S = xs.flatMap insL` (each `num`/`obj` call site shows its value is in `insL x y`), so
+  `GMap.size ≤ (xs.flatMap insL).length = histCost xs` (`size_le_of_keys`, `histCost_eq`); this left the
+  ops loop's 25 `allSt_mono` weakenings untouched. Discharge at step 5: see Handoff K9-17.
+## 2026-11-28: `kvModel`/`kvLeases` (and so `kvRevLbZ`/`kvRevLb`) -- the fold of the auth-aware model from `srvAuthSt0` (nomode N1b-2)
+
+- **Spec.** `kvModel`, `kvLeases` (`Proof/.../etcdserver/InvRequest.lean`), the vocabulary of `kvRevLbZ`/`kvRevLb`,
+  which `kv.Put.spec`, `kv.Compact.spec`, `txn.Commit.spec`, `EtcdServer.Compact.spec` and the client `_dist`
+  contracts name (their text unchanged).
+- **Defect.** Two models of one log (auth-free `kvRaftOf`, auth-aware `kvRaftOfOn`), so a mode: `kvRevLb` spoke of
+  the auth-free one, which an auth-on server does not follow (`notes/axiom-review/onrevlb-weakening.md`).
+- **Evidence.** The no-mode packet (local `nomode-packet.md`, sections 1-2); the porting lemma `kvRaftOfOn_disabled`.
+- **Change.** `kvFold γk L := kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L`; `kvModel := (kvFold ·).2.1`,
+  `kvLeases := (kvFold ·).2.2`, `kvAuth := (kvFold ·).1`. Equal to the old values on every log with no `AuthEnable`
+  (`kvFold_off`), which every `plainLogM` log is (`noAuthEnable_of_plainLogM`): under auth off `kvRevLbZ` holds of
+  the same revisions. `notes/nomode-n1b.md`, "N1b-2".
+- **Decision.** The user (no auth modes; one `kvModel`, one `kvRevLb`), relayed by the dsverify-net lead; the
+  meaning change of `kvRevLb` is trusted-visible and goes in the statement review.
+## 2026-11-28: the rewrite kinds' name bounds replaced by the stored names' (nomode D3, narrowed)
+
+- **Spec.** `apply.adminKindOk` (UserGrantRole, RoleGrantPermission, UserChangePassword, UserRevokeRole,
+  RoleRevokePermission); the store specs of those five (`spec`, `specT`, `specTB`, `specTSureB`);
+  `auth.authSmall`; `isAuthSteps(X)`, `stepSpec(X)`, `fuelSpec(X)`, `AdminReq.nameOk`;
+  `EtcdServer.{UserGrantRole,RoleGrantPermission}.specOn`.
+- **Defect.** A premise bounding the request's name, which Go does not need: these kinds rewrite an
+  existing record only, and a long name returns "not found" (review rev-d3, NEEDS-NARROWING).
+- **Evidence.** `notes/axiom-review/d3-gotest/` (`TestLongNames`, fork `18ab647b02`).
+- **Change.** The request's bound dropped; the store specs take `auth.userKeysOk`/`roleKeysOk` (every stored
+  name a bbolt key), which `authSmall.names`/the new `authSmall.roleNames` give. `notes/nomode-n1.md`, "D3,
+  narrowed".
+- **Decision.** The lead (dsverify-net), relaying the review; strengthening, no new trust.
+## 2026-11-28: hashicorp/raft's store contracts and term/vote specs made crash-aware (hraft_robust L0)
+
+- **Spec.** `isLogStore`, `isStableStore`, `isSnapStore` (`Dsverify/Proof/github_com/hashicorp/raft/iface/Stores.lean`;
+  `LogAbs` gains `staged`/`ci`); `raftState.{get,set}CurrentTerm`, `raftState.{get,set}CommitIndex`,
+  `Raft.CurrentTerm`, `Raft.setCurrentTerm`, `Raft.persistVote`; `core/Defs`' `mainOwnAt`/`mainOwnAtSt`,
+  `termCell`/`cidxCell`, `voteMatches`, `obsArg`, `filterOk`/`obsOk`/`observersP`; `logCell`/`snapCell` removed.
+- **Defect.** With crashes (`hraft_robust`, #48) the specs pin no durable commit point: the stable store is
+  owned, not atomic; the leader's appends enter the protocol before `StoreLogs`; `grantVote` fires after both
+  vote writes, whose order (upstream: term first) lets a torn vote be granted again without the log check
+  (`issues/hraft-persistvote-torn-vote.md`); the per-server protocol halves live in per-generation cells.
+- **Evidence.** `/shared/tmp/ps2/hraft/robust/R1-DESIGN.md` §§1–5 (agreed by coordinator-E, #48 7237516368);
+  the R0 fork fix `aaca6ccd8d` (candidate written first).
+- **Change.** Every store atomic update is a crash-token update (`|NC={⊤,∅}=>`); writes lend a client window
+  resource `W` until their commit point; the stable store is TaDa; commit tracking (`StageCommitIndex`,
+  `GetCommitIndex`) is specified when the dynamic type implements it. gprot's per-server halves and the stores'
+  authorities move into one crash invariant per server and generation, `srvDurInv` (`durBody`); the main
+  goroutine holds views (`srvV`/`srvVP`, `stV`), the atomics `termV`/`cidxV`. `voteMatches` admits
+  `vterm < term` (a torn vote's candidate). `setCurrentTerm` takes the term step `tp` (adopt or elect) and
+  returns its results; `persistVote` takes `candIs` and the vote's premises and returns `voteIs` (it fires
+  `grantVote`). `obsArg`'s leader case lends only `leaderIs` (no observer filter in scope uses the state).
+  Statements only: the proofs are re-done by stages R2–R5 (integration branch `hraft-robust-int/2026-11-28`).
+- **Decision.** coordinator-E (#48, R1 points 1–8); ported specs, internal to raft and its kit; no new trust.
+## 2026-11-28: the cache's "prefix not all `0xff`" premise dropped (nomode N1b-3)
+
+- **Spec.** `cache_end_to_end_client`, `cache_end_to_end_new` (`cache/v3/Results.lean`);
+  `client.isEtcdClient_of_km`, `isEtcdWatcher_of_km`, `etcdWatchElem_of_km`, `watchRespOk_of_km`,
+  `pfxRange`/`pfxRange_covers`; `isEtcdClient_of_dist`, `isEtcdWatcher_of_kmW`.
+- **Defect.** A premise `prefixRangeEnd pfx ≠ [W8 0]` (prefix not all `0xff`) that only simplified the
+  proof: the proof-internal range `pfxRange` registered the from-key end `[0]` as a literal key.
+- **Evidence.** `client/v3/op.go` `getPrefix` (all-`0xff` → `"\x00"`); `v3rpc/watch.go` `recvLoop`
+  (`"\x00"` → `[]byte{}`); `concurrency.inRange_prefix` (no such premise).
+- **Change.** `pfxRange` registers `[]` for the from-key end, as `createRangeOk` does; the premise is
+  dropped everywhere. `notes/nomode-n1b.md`, "N1b-3".
+- **Decision.** The lead (dsverify-net); strengthening, pre-approved, no new trust.
+
+## 2026-11-28: `UserChangePassword` exact: the password choice's outcome, the user's `NoPassword` (nomode D3 follow-up (a))
+
+- **Spec.** `bcrypt.GenerateFromPassword.spec` (the trust-boundary axiom's); `encoding.base64.stdDecInit`
+  (`Base.lean`) and `base64.Encoding.{decodeQuantum,Decode,DecodeString}.spec`;
+  `auth.authStore.selectPassword.spec`; `auth.authStore.UserChangePassword.{spec,specT,specTB}` (was
+  `specTSureB`), `UserAdd.{spec,specSure,specT,specTSure,specTSureB}`; the model (`auth.AuthState.noPwUsers`,
+  `userAddF`, `userChangePasswordF`, `putUserRec`), `auth.userOut(X)`, `schema.authBucketsAre`/`usersAt`,
+  the batch-transaction put contract (`authBatchTxLk`); `apply.adminKindOk`, `adminStateR`, `adminStepO`,
+  `adminDetReq`; the apply layer's `isAuthSteps(X)`/`stepSpec(X)`/`fuelSpec(X)` and `AdminReq`.
+- **Defect.** `UserChangePassword`'s outcome was not a function of the state and the request: the store spec
+  allowed `ErrNoPasswordUser` on any request, so `adminKindOk` needed the proof-simplifying premise
+  `ChangePasswordModel.pwSure` (`notes/nomode-n1.md`, "D3, narrowed"). The gaps: `selectPassword`'s spec gave
+  only "an empty password with a base64 hash succeeds" (bcrypt's axiom allowed an error on any input,
+  `stdDecInit` gave only "an encoding decodes"), and the model did not keep the user's `NoPassword` option,
+  which decides whether `UserChangePassword` selects a password at all (store.go:516).
+- **Evidence.** `notes/axiom-review/pw-gotest/` (bcrypt v0.57.0's exact error, base64's exact acceptance on
+  1.36M texts, the real store's outcomes against the model).
+- **Change.** bcrypt errs iff the password is over 72 bytes or `cost > 31` (narrowed axiom); `stdDecInit`
+  and the decoder specs: no error iff the text without newlines is padded base64 (`stdDecOk`, proved);
+  `selectPassword`: `err = nil ↔ selectPwOk pw hpw` at a cost ≤ 31 (`authInv` keeps the bound,
+  `NewAuthStore` clamps); the model keeps `noPwUsers` (set by `UserAdd`, kept by every rewrite), the store's
+  reads and the bucket relation give a record's `NoPassword` as the state's; `userChangePasswordF name ok`
+  refuses with `ErrNoPasswordUser` iff the user has a password and `ok` fails, the specs take the request's
+  passwords and have no extra error; `adminKindOk`'s `UserChangePassword` clause is `True`. `UserAdd` keeps
+  its `pwSure` (a workload fact `EtcdServer.UserAdd` discharges) and only gains `nob` in its step.
+- **Decision.** The lead (dsverify-net), follow-up (a) decided by the coordinator for Upamanyu
+  (2026-11-28); the bcrypt narrowing is trusted text, for an independent axiom review before landing.
+## 2026-11-28: hashicorp/raft's specs re-stated over the crash state (hraft_robust R2–R5, L2)
+
+- **Spec.** Beyond the L0 entry above: the store contracts (R3: atomic updates at `⊤ ∖ ↑storeN`; per-store window
+  families `Wl : LogOp → IProp`, `Ws : StableOp → IProp`, the snapshot store's `Qc` and a per-sink `Qx`; deletes tagged
+  `LogOp.del (main : Bool)`; `isLogStoreFirst` for an exact `FirstIndex`; `StoreLogs` takes `1 ≤ first`; `isNotFoundErr`
+  is the error's field); `tryStageCommitIndex`, `setCurrentTerm`, `persistVote` (stVS, pw), `getLastLog`, `setLastLog`
+  (R4a); `compactLogs` (`latLb`, `durLb`), iface/FSM `Persist` (the commit's result), `setLastApplied` (`|NC=`), `fsmCons`
+  (R4b); `NewRaft` (from `raft_arm`'s armed, recovered state, `RecOk`, `⌜X.lat = none⌝ ∨ isLogStoreFirst`),
+  `restoreSnapshot` (concrete, boot state), `BootstrapCluster`/`HasExistingState` (their windows) (R5, R5b).
+- **Defect.** Each change was forced by a proof over the crash state; several earlier statements were false (listed
+  with evidence in `/shared/tmp/ps2/hraft-robust/r{3,4a,4b,5}/REQUESTS.md`, `r5/NEWRAFT.md`, `r5b/LEDGER.md`): an atomic
+  `FirstIndex` false of InmemStore; `lastLog` after an install-then-restart (fixed by fork fix 4); a window that could not
+  identify its own step; `voteMatches_term` without the term bound; `fsmCons` at a restored position.
+- **Evidence.** The proofs on `hraft-robust-int/2026-11-28`; the helpers' request files above.
+- **Change.** As listed; every caller re-proved; `hraft_nocrash_robust` unchanged and proved (`#print axioms`: Lean's
+  three plus Net's two interim initializer axioms).
+- **Decision.** The lead (design changes inside raft and its kit), coordinator-E for fork fix 4 (#48 7238885945).
+
+## 2026-11-28: hashicorp/raft's `RestoreCommittedLogs` on (hraft_robust rcl)
+- **Spec.** `cfgOk`, `raftImm` (`Dsverify/Proof/github_com/hashicorp/raft/core/Defs.lean`); `NewRaft.spec`;
+  `Raft.restoreFromCommittedLogs.spec`; `Raft.processLogs.spec`, `Raft.config.spec` (now over `isRaftCore`, new in
+  core/Defs with laws in core/Laws); `hraftnet.raftConfig.spec`.
+- **Defect.** `cfgOk` required `RestoreCommittedLogs = false`, but the robust kit (`rserver`) draws it at random, so
+  `hraft_robust` needs NewRaft for both values. With it on, `restoreFromCommittedLogs` returns `ErrIncompatibleLogStore`
+  unless the log store is a `CommitTrackingLogStore`. It also runs `processLogs` (spec: `isRaft`) while NewRaft still pins
+  `lastLock`'s fields, and `isRaft` excludes that pin.
+- **Evidence.** api.go:613-631, 722-753 (fork with fixes 1-4); raft.go:1349 (`tryStageCommitIndex` reads the field at run
+  time).
+- **Change.** `cfgOk` loses the clause. `raftImm`'s field becomes `∃ rcl, ↦□ rcl`. `NewRaft.spec` gains
+  `⌜c.RestoreCommittedLogs' = false ∨ go.typeSetContains logsI.ty CommitTrackingLogStore.ty = true⌝`.
+  `restoreFromCommittedLogs.spec`: over `isRaftCore`, `srvV s`, `fsmProd a`, applied ½ a, comp ½ c (c ≤ a, s.cidx ≤ a). Its post
+  is `∃ k, (rcl off ∧ k = s.cidx) ∨ (rcl on ∧ k ≤ s.dur.1)`, `srvV {s with cidx := k}`, `fsmProd`/applied at `max a k`.
+  `isRaft ⊣⊢ isRaftCore ∗ dghostVar llb discard none` (`isRaft_iff_core`; a `Frame` instance, so no call site changed).
+  `processLogs.spec` and `config.spec` take `isRaftCore`. `hraftnet.raftConfig.spec`'s post adds `RestoreCommittedLogs = false`
+  (that kit's `InmemStore` is not commit-tracking). `tryStageCommitIndex.spec` is unchanged, proved for both values.
+- **Decision.** The lead (Q1, 2026-11-28: isRaftCore rather than a Go reorder). Applied on hraft-robust-rcl/2026-11-28
+  (74509edca4, c4c5f5cdfa, 98a51a0041).
+
+## 2026-11-28: raft's snapshot close obligation carries the crash's link; snapstore.New for every Qc (hraft_robust, sw)
+
+- **Spec.** `snapWin` (core/Defs, the snapshot store's `Qc`); `examples/snapstore` `New.spec`.
+- **Defect.** A crash in a snapshot `Close`'s window (rename done, directory sync not) may keep the new file:
+  the durable store's crash lemma (`snapsCrash`) gives back `snapWin m b` and an image at `newerSnap X.lat m b`,
+  but `snapWin` (the latest's facts and `durLb x ∨ snapFollow x st`, persistent only) did not determine the
+  crash state at that latest: an install's Close needs the main goroutine's view (no term step, no discard),
+  its pending-install record, its `lastApplied` half and the compaction frontier to record the discard and
+  keep `latestDur`; the snapshot goroutine's needs `applLb x` to exclude a pending install (r6x R3). And
+  `snapstore.New` fixed `Qc` at creation, before `raft_arm` allocates the crash-state names `snapWin` now names.
+- **Evidence.** `core/SnapFire.lean`: `dead_snapfire` proved from the new `snapWin`; the commits
+  (`takeSnapshot`, `installSnapshot` through `snapInst_commit` = `install_commit` unchanged) re-proved.
+  (a) of r6x R3 is true: both snapshots are committed (`CIdx`), committed terms grow with the index
+  (`CIdx_term_mono`), so `newerSnap` never lowers the latest's index (`newerSnap_cases`).
+- **Change.** `snapWin m b := ⌜|b|<2^63⌝ -∗ latestOk (some (m,b)) ∗ (snapOwnW m ∨ snapInstW m)`:
+  `snapOwnW` = `durLb x ∗ applLb x ∗ compLb x` (persistent, from `Persist`); `snapInstW` = `∃ s a c dp`,
+  `srvVPq s none none`, `applied ½ a`, `comp ¼ c`, `pend ½ none`, `pw ½ none`, `snapFollow x st`,
+  `dpRes s dp`, `⌜a < x ∧ c ≤ a ∧ install_prep's case for dp⌝` (the install keeps the other quarters in its
+  `Qx`; the branches exclude each other by `compLb x` against `comp` at `c < x`). `snapstore.New`'s post:
+  `∃ own, (∀ Qc, isSnapStore … own eof Qc) ∗ own none` (stronger: the in-memory store holds no `Qc`).
+  Callers: `takeSnapshot`, `installSnapshot`, hraftnet `Server` (Qc chosen after the arm; BootstrapCluster at
+  `True`). `hraft_nocrash_robust` unchanged.
+- **Decision.** The hraft_robust lead (raft-internal design, statements outside the top-level unchanged).
+
+## 2026-11-28: `raft.Step.spec` admits a forwarded network `MsgProp`; `SentMsgOk`/`SentMsgShape` exempt `MsgProp` from `From ≠ To` (#44, raft part)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__Step.lean` (`raft.Step.spec`'s `MsgProp` premise); the callees whose
+  `MsgProp` premise or forward pinned `From`: `stepFollower.spec` (its premise; `propForward`), `raft.send.spec`
+  (its `From` premise; `SendOk`'s clause (e)); the protocol's forward (`StepC.propForward`, `StepCF.propForward`,
+  `StepR.propForward`, `ownRaftGhost_step_prop_forward`); and `SentMsgOk`/`SentMsgShape` (`ApiVocab.lean`).
+- **Defect.** (1) `raft.Step.spec` took a `MsgProp` only with `From = 0` or `From = id` (a proposal not yet
+  stamped, or `RawNode.Propose`'s), so a proposal a follower forwarded over the network (`From` the proposer,
+  another node) was outside it, and the follower's forward was specified as stamping `From = id`; Go's `send`
+  stamps only an unset `From` (raft.go:515-517) and keeps the proposer's. (2) `SentMsgOk`/`SentMsgShape` promised
+  `From ≠ To` of every queued `MsgProp`, false once a forwarded proposal is forwarded on: `X` (a follower whose
+  leader `F` is stale) forwards to `F` with `From = X`; `X` becomes leader and `F` its follower; `F`'s
+  `stepFollower` forwards the proposal on to `lead = X` keeping `From`, so `From = To = X`.
+- **Evidence.** raft.go:515-517 (`send`: `if m.From == None { m.From = r.id }`), raft.go `stepFollower`'s `MsgProp`
+  arm (`m.To = r.lead; r.send(m)`). The clause at `MsgProp` has no reader: `sentMsgShape_fromTo`
+  (`TracedNodeRecv`, read by `TracedRaftStep`) uses it only at `MsgVote`/`MsgApp`/`MsgHeartbeat`; etcdserver's
+  `InvNet` goes through `NetMsgOk.of_shape`, which excludes `MsgProp` (`Hnp`); the antithesis harness's
+  `netFacts_of_ready` only at the network types (no proposal, forwarding off). Re-checked 2026-11-28.
+- **Change.** `raft.Step.spec`: `(m.Type' = MsgProp → m.Term' = W64 0)` (the proposal resources in `"Hm"`
+  unchanged). `stepFollower.spec`: the `From` conjunct dropped; `propForward` from `if m.From' = 0 then id else
+  m.From'` (as `readForward`). `raft.send.spec` (and its `untracedTriple`, `tracedSpec`): `m.Type' = MsgProp` a
+  fifth disjunct of the `From` premise; `SendOk` (e)'s message from `if m.From' = 0 then id else m.From'`. The
+  protocol's forward likewise from `if m.src = 0 then id else m.src` (for `From ∈ {0, id}` the message is
+  unchanged). `SentMsgOk`/`SentMsgShape`: the `From ≠ To` clause takes `Type ≠ MsgProp` after `Type ≠
+  MsgReadIndex`. The lifts to `ProposeEnd` (`ie_handle_prop`, `proposeEnd_of_stepEnd`,
+  `recvEnd_of_stepEnd_prop`) take `From = 0 ∨ From = id` (`ProposeEnd`, unchanged, forwards from `id`;
+  `RawNode.Propose` gives it). `RawNode.Step`'s specs, `InputEnd`'s `ProposeEnd` and the antithesis harness are
+  unchanged (the joint step, later); the derived instances (`raft.Step.untraced`, the no-snapshot and traced
+  ones, `stepFollower.untraced`) keep their narrower premise.
+- **Decision.** coordinator-E 2026-11-25, #44 (the exemption: option (a), as `MsgReadIndex` is).
+
+## 2026-11-28: the dist KV axioms' shape premises dropped (nomode N5 item 1)
+
+- **Spec.** `KV_DeleteOn_dist.spec` (`Spec/.../examples/etcd/dist/KVDeleteOnDist.lean`), `Txn_CommitOn_dist.spec`
+  (`Spec/.../examples/etcd/dist/TxnCommitOnDist.lean`); both interim trust-boundary axioms.
+- **Defect.** Premises `auth.reqShape key rangeEnd ∧ kvShapeAll (irrDeleteRange …)` (Delete) and
+  `∀ tw, … → kvShapeAll (irrTxn tw)` (Txn's write arm), added 2026-11-27 (`onpairs-deleteon.md`,
+  `txnshape-narrowing.md`) because the auth model then granted empty/inverted ranges Go refuses. Since N1b-1 the
+  model's verdict is `auth.coversX`, Go's exact one for every range, and the in-process twins
+  (`client_delete_on`, `client_txn_on`) have no shape premise: the premises only narrowed the axioms.
+- **Evidence.** `notes/axiom-review/n5-item1.md` (independent review, SOUND, no conditions; remark: inverted-range
+  verdicts rely on the fork's (key, range end) permission sort); Go test `examples/axiomcx/n5item1/` (three-member
+  auth-on cluster at fork `18ab647b0`, 16 Delete/Txn cases incl. nested, all as the model).
+- **Change.** The premises dropped (a strengthening of the two axioms); callers (`authwork.work_deleteD`,
+  `work_commitD`, `WorkDist`, `dist/client/RunAuthLease`) stop proving them; `etc/dist-axiom-diff-allow.txt`
+  lines updated. Trust base unchanged in count (364 axioms).
+- **Decision.** coordinator-E (Upamanyu's delegation), on #50; the etcd_safe owner's branch `etcd-safe-n5/2026-11-28`.
+## 2026-11-28: the compaction's FirstIndex, "every stored key ≥ lo" under an exact-FirstIndex flag (hraft_robust lo, dsc)
+
+- **Spec.** `NewRaft.spec` (hraft); `logOk` (takes `rc.fx`); `isRaft`/`raftIfaces`; `logWin`'s compaction and discard
+  disjuncts; `stWin`'s `LastVoteCand` disjunct; `srvDead` (the `lo` authority); `dead_vacant` (`hfx`); `durNamesOwn`.
+- **Defect.** The compaction's `FirstIndex` is "some index" in the generic log-store contract, so a compaction
+  `DeleteRange(mn, mx)` with `mn` above the smallest key leaves stored keys below the new `lo` (`logCell_compact`), and
+  `RecOk`'s prefix clause does not follow after a crash; a surviving discard window could not be fired (no range); a
+  surviving `LastVoteCand` write lent nothing (r6x R6, R7).
+- **Evidence.** `compactLogsWithTrailing` (snapshot.go:217-245, from takeSnapshot and installSnapshot) against `isLogStore`
+  (iface/Stores.lean); the disk's exact `FirstIndex` (`disk_isLogStoreFirst`) keeps the clause; `deadCore_recPrefix`,
+  `dead_discard_empty`, `dead_compact_lo`, `dead_voteCand(V)` proved.
+- **Change.** `RCtx.fx : Bool` (default false; the crash kit true). `NewRaft`'s premise `⌜X.lat = none⌝ ∨ isLogStoreFirst`
+  becomes `⌜X.lat = none ∧ rc.fx = false⌝ ∨ isLogStoreFirst`; `isRaft` keeps `⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗
+  isLogStoreFirst`; `logOk` gains, under `rc.fx`, "every stored key ≥ lo"; `DurNames.lo` with `loLb`; the compaction's
+  window carries `⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn`, the discard's its range; `stWin`'s `LastVoteCand` disjunct lends
+  `srvVq rc s` with `s.vterm < s.term`; the `.fstore` window op is `k = j` only. The nocrash kit runs at `fx = false`, unchanged.
+- **Decision.** The hraft_robust lead 2 (options 1+2 of lo's analysis; no Go change).
+- **dsc's part.** `logWin`'s main-write disjunct carries `discLo rc s p op` (a discard `mn..mx`: `⌜rc.fx = false⌝ ∨
+  ⌜|s.log| ≤ mx⌝ ∗ (⌜mn ≤ 1⌝ ∨ loLb rc mn)`); `srvDead` gains the `lo` authority; `dead_snapfire`'s install case returns
+  `deadCore X'` with the `pw`, `st`, `sv` halves and the `lo` authority; `bootDiscard_win` takes `discLo`.
+
+## 2026-11-28: the kit disk's constructors over a caller-booted store; the sink's servers under the length bound (hraft_robust R6)
+
+- **Spec.** `disk.Open`, `disk.Fresh`, `disk.FreshSnaps`, `disk.OpenSnaps`; `Sink.Close`'s `hQc`, `snaps_sink_isSink`,
+  `snaps_isSnapStore`; new `disk_boot_img`, `diskCrash_nv`, `snapsCrash_nv` (`Dsverify/{Spec,Proof}/.../hraftnet/disk/`).
+- **Defect.** Each constructor allocated its store's invariant inside the call, so a crash during the call left the
+  restartable server's crash wand without the store's names (no `diskCrash`/`durInv_crash` for `dir/raft`, `dir/snap`);
+  and raft's `snapWin` gives the snapshot's servers slice only under `|b| < 2^63`, which `hQc` did not assume.
+- **Evidence.** `rserver`'s per-generation invariant `rgInv` and its crash wand `rg_crash` (r6), proved over the new specs.
+- **Change.** The caller boots the store first (`disk_boot*`/`snap_boot*`), records its generation in its own invariant and
+  passes `diskInv g` with the record half; `Open`/`Fresh`/`FreshSnaps` return `isDisk`/`isSnaps`; `OpenSnaps` takes two
+  chained atomic updates on the caller's `durSt` (a read, then the boot, its private post the decoded generation) and needs a
+  decodable file; `hQc` gains `b.length < 2^63 →`. `ServerR` is the only caller.
+- **Decision.** The hraft_robust lead 2 (r6 Q2, Q3).
+
+## 2026-11-28: rserver.ServerR, cmd/rserver1..6 (new specs, hraft_robust R6)
+
+- **Spec.** `rserver.ServerR.spec`, `rserver.readN0.spec`, `rserver.awaitConfDurable.spec`; the commands' `wp_main`.
+- **What they say.**
+  - `ServerR` runs one generation from the server's persistent share, the generation's invariant `rgInv` (at phase
+    `pre`) and the main goroutine's resources (`rgMain`).
+  - `readN0` is a read atomic update on the marker's `durSt`, giving `n0Res (n0Of s.cur)`.
+  - `awaitConfDurable` takes either `known ≠ 0` (a restart, needing only the address protocol), or `known = 0` with a
+    future channel `Fulfill γf (confOk γc)` and the broadcast channel `persisted` (`.Unknown`).
+- **Go change** (approved by coordinator-E, Q1). ServerR reads the marker and waits for n0 before creating the
+  transport and registering its receiver (GOCHANGES.md). The transport's spec takes the drawn protocol.
+- **Decision.** r6.
+
+## 2026-11-28: hraft's porcupine model over a list of appends (#48, Upamanyu's requirement; approved by zeldovich)
+
+- **Spec.** The kit's store and model (`Kit.lean`: `HInOk`, `HOut`, `outBound`, `regB`, `encOutB`; `ModelStep.lean`,
+  `ModelSet.lean`: `goStep`, `GoInv`, `Sim`; `ModelDefs.lean`: `regRep`, `regS`, `wp_step`, `Gen.spec` → `newGen.spec`);
+  the FSM (`service/FsmDefs.lean`: `Reg`, `applyEnt`, `regOf`, `resOf`, `encodeReg`, `storeInv`, `snapVal`;
+  `service/Store.read.spec`, `service/encodeState.spec`, `ApiDefs.rdClaim`); the frontier (`KitQ.lean`: `KG.nc`, `idTok`,
+  `idInv`, `kitPre`, `kit_start`, `putsElem`, `regShort`, `firedOut_respAt`, `kit_claim`; `KitRead.lean`: `readOut_eq`,
+  `kit_rdClaim`); porcupine's `stepSpec`/`stepCtxSpec` (`Proof/github_com/anishathalye/porcupine/Defs.lean`).
+- **Defect.** A register cannot show a committed command applied twice (two identical puts leave one put's state), so
+  the check missed the class of bug a restart's replay after a snapshot restore produces.
+- **Change.** The kit's Go (notes/dsv-hraft.md, "Appends", the six changes) and its specs: the store is the list's bytes,
+  a put appends its 8-byte element, a read answers `(true, list)`; outputs at most `outBound = 2^63 - 16` bytes; the Go
+  model's state `(L, P)` (pending appends with their `At`) is exactly the model's set (`Sim`, an equivalence).
+  `newGen.spec` takes `0 < nc < 2^32` (`make` of the counters). Porcupine's `Step` premise is `k + 1 < 2^60` (was
+  `k < 2^60`): A1 found `sim_step` false otherwise (after `2^59 + 1` known appends the longest configuration exceeds any
+  encodable bound, so the model accepts a read answered not-found, which Go's step refuses); the checker steps the state
+  at its stack's depth, below the history's length, so it proves the stronger premise (`checkSingle`'s `hfsl`); gryff,
+  rabia and quepaxa's `Model` proofs pass `(by omega)`. The list's length at the frontier (R1) is bounded by counting the
+  committed puts' distinct ids, for any client count `m ≤ 8` (`regOf_bound`).
+- **Evidence.** A1's counterexample (`/shared/tmp/ps2/hraft/append/a1/REQUESTS.md`); `TestModelAppend`, `TestControlDup`,
+  `TestControlHonest`; every proof re-proved, both top-level theorems' Lean text unchanged.
+- **Decision.** The hraft append lead (zeldovich's approval for hraft; the porcupine premise is a strengthening for every
+  instance and is proved by the checker).

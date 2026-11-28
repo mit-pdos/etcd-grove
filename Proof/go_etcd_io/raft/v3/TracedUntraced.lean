@@ -218,7 +218,9 @@ abbrev raft.send.untracedTriple : Prop :=
   ∀ (c : CfgM) (r : Loc) (id : w64) (s : NState) (ml : Loc) (m : MessageM)
     (ents : List EntryM) (sn : Option SnapshotM) (ctx : List w8) (rs : List Loc)
     (out : List Msg),
-  (m.From' = W64 0 ∨ m.From' = id ∨ m.Type' = MsgReadIndex ∨ m.Type' = MsgTransferLeader) →
+  -- (2026-11-28, #44) or a forwarded proposal (`raft.send.spec`'s)
+  (m.From' = W64 0 ∨ m.From' = id ∨ m.Type' = MsgReadIndex ∨ m.Type' = MsgTransferLeader ∨
+    m.Type' = MsgProp) →
   SendOk id s m ents ctx out →
   SnapOut id s m sn out →
   (m.Type' = MsgApp → AppShape ⟨m, ents, sn, ctx, rs⟩) →
