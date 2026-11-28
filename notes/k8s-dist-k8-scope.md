@@ -2042,3 +2042,44 @@ post `InRevsBelow (max f B + 201)` (and `PreRV'.length < rvPatL.length` in it), 
 - **Next**: I1; I2 (`Gen.spec`'s post, with the `PreRV` length); the decodability of ok lists' items (above); the vocab
   diff after I2 (it touches `Gen.spec`, statement-adjacent); `AwaitAccept`; `RunStore` (`lin_list_items` with
   `K = seeds ++ wkKeysL`, `histCost` bound from `|xs| < 2^48`).
+
+## Handoff K8-41 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, top-level statement, trusted text or Go changed (rule #8). **One WIP `sorry`**,
+unchanged: `RunStore.wp_proof` (no `Link`/`Results` reaches it).
+
+- **I1 done** (`fe66878f91`): `cacheInv c tbl B` keeps every object of both maps (unary and watchers') below `B`
+  (`mapRVsBelow`, `Cache.lean`); `isCacheB c tbl B`, `isCache c tbl := isCacheB c tbl (2^64)` (abbrev: `Apply.spec`
+  unchanged). `cache.{get,getW}` give the bound, `cache.{put,putW}` take it (a Lean premise), `newCache`/`newWCache`/
+  `Seeded.NewCache` start at any `B`, `Record.spec` takes `OutRevsBelow B x y`. `OutRevsBelow`/`InRevsBelow` moved
+  from `k8s.dist.RunStoreDefs` to `k8s.etcd3.Calls` (names unchanged; `RunStoreDefs` opens `k8s_etcd3`).
+  **Contract change (internal, `storeDoOk`'s post, discharged by the API server side / K10):** `OutRevsBelow`'s watch
+  half now bounds every decoded event's object but an error's (`e.t ≠ 4`, was `e.t < 4`): `Record` caches
+  `lastObj`'s, which skips only types 4 and 5, and decoded types reach 255; a server's events are `toWEvL`'s (types
+  0-3 carry the store's objects, 5 the zero object), so it is no harder to discharge. `revsBelow_of` adjusted.
+  `RunStore` builds its cache at `B = storeRevBound`.
+- **I2 done** (`9adb740f84`): `RevsFrom` gains `x.PreRV'.length ≤ 8` (`withPreL_preLen`, `rvStr_length`;
+  `genWatchFrom`'s `WK5` keeps `PreRV' = []`); `Gen.spec` is over `isCacheB c tbl B` and its post adds
+  `⌜(∀ y, InRevsBelow (max (uint.nat f) B + 201) x y) ∧ x.PreRV'.length ≤ 8⌝` (`inRevsBelow_of_revsFrom`).
+  With `f = r2 < 2^61`, `B = 2^61`: below `2^62` (`revsBelow_of`'s input half); `8 < rvPatL.length` (33).
+  **Vocab diff** (`etc/theorem-tcb.py` on `k8s_robust_single_process`, `k8s_authz_robust`, `/shared/tmp/k8-41/tcb-after/`
+  against `/shared/tmp/k8-27/tcb-after/`): `diff -r` **empty**.
+- **Item 3 (ok-list decoding), half done** (`970ddc940a`, `ListBound.lean`, no `sorry`, no new premise or law):
+  `lin_list_fit (hg0 : HStFit g0) (hops : OpsFit h) (hlin) (hop) (hd) (hk : Kind 4) (he : Err 0) :
+  ∃ os, y.Items' = encItemsL os ∧ ∀ o ∈ os, ObjFit o` (`ObjFit o := fitsD o ∧ o.Value'.length ≤ 2^20`; `WriteFit x`:
+  a write's key halves (`splitKeyL`), UID, node, app `< 256`, value `≤ 2^20`, i.e. `GenIn`'s `InOk` + `Val'` bound
+  + `splitKeyL` of a `wkKeysL` key). Same route as `lin_list_items` (objects only ever come from writes and seeds).
+  **Left for item 3** (pure, no premise): (a) one `os` with both `length ≤ K.length` and `ObjFit`: run the two
+  invariants together (`run_inv` with `SetIn K S ∧ SetFit S`, `mlistL_items`+`mlistL_fit` merged), or prove
+  `encItemsL` injective; (b) `decItemRVsL_encItemsL_isSome (hl : (encItemsL os).length < 2^64) (hf : ∀ o ∈ os, fitsD o)`
+  beside `decItemRVsL_encItemsL` (`HistRevsDefs.lean`): its proof's prelude through `hunf`, then
+  `rw [he', decodeD_encode tagV1 (Or.inl rfl) o (hf o _)]`, `Option.isSome_map`, `ih`; (c) `(encItemsL os).length`
+  from `ObjFit` (`encodeWith`'s length from the fields' and value's) and `os.length ≤ 6`: far below `2^64`.
+  In `RunStore`: `HStFit (seedSharedL r1 r2)` by `simp`/`decide` on the seeds, `OpsFit` from `ioOk`'s `GenInA`.
+- **Item 4** (`HistoryRevs` in `RunStore`'s proof, `K = 6`): not started (RunStore's proof is WIP from
+  `CounterClock` on).
+
+**Build of record**: `970ddc940a`, fk-lean1, exit 0, 0 errors (K8-40's 12 targets; 12780 jobs; logs
+`/shared/tmp/k841-build{1,2,3}.log`). `etc/tier-check.py --check`: ok.
+- **Next**: item 3's (a)-(c); `AwaitAccept`; `RunStore` (I1/I2's `Gen`/`Record` posts give `RevsBelow` per op through
+  `revsBelow_of`; `lin_list_items`/`lin_list_fit` for `HistoryRevs`).
