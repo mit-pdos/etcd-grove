@@ -96,7 +96,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.wp_opening
   wp_start as ⟨#Harea, Hop, Hrh, Hperm, Hdf⟩
   unfold walReadH walOpenIn walReadTie
   simp only [↓reduceIte]
-  icases Hrh with ⟨⟨%lg, %sp, Hlg, #Hzap, Hdir, Hstart, #Hsp⟩, %dec, %IoE, %eof, %ueof, %fs, %locks,
+  icases Hrh with ⟨⟨%lg, Hlg, #Hzap, Hdir, Hstart⟩, %dec, %IoE, %eof, %ueof, %fs, %locks,
     %lfs, %fp, %rc, %j, Hdecf, Hdec, #Hdenv, ⟨%X, %hj, %gs, %fls, Hn, Hout, ⟨Htf, Hnf⟩, #Hk, %Hgs,
     %Hfs, -, #Hlks⟩, Hlocks, Hls, Hcap, Hrc, Hfp, ⟨%hrc, Hpipe⟩, He, Hst, Hmd, Henti, Hsnapi, Hns,
     #Hmu, #Henv, #Hcrc, -⟩

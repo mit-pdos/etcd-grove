@@ -182,7 +182,7 @@ func restartRead(lg *zap.Logger, walDir string, m *member) (uint64, contents, *e
 			m.o.opens = append(m.o.opens, idx)
 			storeOracle(m.orPath, m.o)
 		}
-		w, err2 := etcdwal.Open(lg, walDir, &walpb.Snapshot{Index: newU64(idx), Term: newU64(term)})
+		w, err2 := etcdwal.Open(lg, walDir, etcdwal.Position{Index: idx, Term: term})
 		if err2 != nil {
 			return readFail, c, nil
 		}

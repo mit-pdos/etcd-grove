@@ -1,6 +1,6 @@
 /-
 The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/Open.lean` (W3/W5 of
-`notes/wal-fsext-plan.md`, thirteenth session): `openAtIndex` in write mode (its spec), then
+`notes/wal-fsext-plan.md`, thirteenth session): `openAtPosition` in write mode (its spec), then
 `fileutil.OpenDir(w.dir)` (`OpenDir.wp_proofOk`) over a path to the WAL directory (`walInv_dirPath`,
 from the WAL's key and the lock's `walNamesFrag none` the handle holds, `walReadH_namesOut`; until
 2026-11-14 the hypothesis `WalDirPathLaw`); on its error, `w.Close()` (`WAL.Close.spec` at the state `opening`,
@@ -10,7 +10,7 @@ proved: `WAL.Close.wp_opening`, `WAL__CloseOpening.lean`) and the error wrapped.
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Open
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openAtIndex
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openAtPosition
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Close
 public import Spec.fmt.ErrorfErrs
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDirOk
@@ -79,13 +79,13 @@ theorem walOpenDir_errOk (e : GoInterfaceOk) :
   exact errOk_of_fmtErrorOkOrNil e
 
 theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
-    (wp_open : go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.spec (W := W) Mr)
+    (wp_open : go_etcd_io.etcd.server.v3.storage.wal.openAtPosition.spec (W := W) Mr)
     (wp_Close : go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (W := W) (Sio := WalFs.ioNone) WalFs.walPbNone Mr)
     (wp_Errorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.Open.spec (W := W) Mr := by
-  intro lg R jr r dir nm sp s qp Q hin hnmO hr hdl
+  intro lg R jr r dir nm s qp Q hin hnmO hr hdl
   have hdl' : dir.length < 4096 := hdl.1
-  wp_start as ⟨#Hzap, #Hok, Hp, Hres, Hperm, #Hsp, Hu, Hau⟩
+  wp_start as ⟨#Hzap, #Hok, Hp, Hres, Hperm, Hu, Hau⟩
   ihave #Hok' := Hok
   iunfold WalFs.walAreaOk at Hok'
   icases Hok' with ⟨#Hinv, #Hosi, #Hsi, %hrb0, %hrb1, -⟩
@@ -96,12 +96,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
   icases walInv_roots _ _ _ _ _ $$ Hinv with %hWR
   rw [← hkd]
   try wp_auto
-  wp_apply wp_open lg R jr r dir nm sp s true qp Q hin hnmO hr hdl $$ [Hp Hres Hperm Hu Hau]
+  wp_apply wp_open lg R jr r dir nm s true qp Q hin hnmO hr hdl $$ [Hp Hres Hperm Hu Hau]
     as %w %err ⟨Hp, Hres, %o, HQ, Hr⟩
   · (try rw [hkd]); iframe; iframe #
   (try rw [← hkd])
   icases Hr with (⟨%he, Hu, Hperm, %e, %hee, #He⟩ | ⟨%he, %ho, Hdf, Hop, Hrh, Hperm, Hcp⟩)
-  · -- `openAtIndex` failed
+  · -- `openAtPosition` failed
     subst hee
     try wp_auto
     try wp_auto
@@ -134,7 +134,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
     iframe Hnc
     ihave Hrh' := Hrh
     unfold walReadH walOpenIn
-    icases Hrh' with ⟨⟨%lg', %sp', Hlg, #Hzap', Hdir, Hstart, #Hsp'⟩, Hrest⟩
+    icases Hrh' with ⟨⟨%lg', Hlg, #Hzap', Hdir, Hstart⟩, Hrest⟩
     try wp_auto
     wp_apply go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.wp_proofOk dir R j (DFrac.own qd)
       (1 : Qp).half $$ [Hpd Hcp] as %f %err2 ⟨Hpd, Hcp, Hod⟩
@@ -158,7 +158,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
       isplitl [Hlg Hdir Hstart Hrest]
       · unfold walReadH walOpenIn
         iframe Hrest
-        iexists lg', sp'
+        iexists lg'
         iframe
         iframe #
       iexists f, fd, j, X
@@ -180,7 +180,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.Open.wp_proof (Mr : WalMarshal)
         isplitr [Hdf]
         · unfold walReadH walOpenIn
           iframe Hrest
-          iexists lg', sp'
+          iexists lg'
           iframe
           iframe #
         iexact Hdf

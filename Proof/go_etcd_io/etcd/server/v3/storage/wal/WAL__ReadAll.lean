@@ -313,7 +313,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
   icases Hop with ⟨Hgh, Hrh, Hph, %df, %dfd, %jd, %Xd, Hdff, Hdf, Hdfs, #Hkd⟩
   unfold walReadH walOpenIn walReadTie
   simp only [↓reduceIte]
-  icases Hrh with ⟨⟨%lg, %sp, Hlg, #Hzap, Hdir, Hstart, #Hsp⟩, %dec, %IoE, %eof, %ueof, %fs, %locks,
+  icases Hrh with ⟨⟨%lg, Hlg, #Hzap, Hdir, Hstart⟩, %dec, %IoE, %eof, %ueof, %fs, %locks,
     %lfs, %fp, %rc, %j, Hdecf, Hdec, ⟨#Hdenv, %hIoN⟩, ⟨%X, %hj, %gs, %fls, Hn, Hout, ⟨Htf, Hnf⟩, #Hk, %Hgs,
     %Hfs, Hfallback, #Hlks⟩, Hlocks, Hls, Hcap, Hrc, Hfp, ⟨%hrc, Hpipe⟩, He, Hst, Hmd, Henti, Hsnapi, Hns,
     #Hmu, #Henv, #Hcrc, Hbefore⟩
@@ -820,77 +820,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           ihave #Hsyn1 := walSyncedLb_le dir (n' := dc.H.length) (by rw [hle1.1]; exact hHle d0 hd1) $$ Hsyn
           iframe Hnc
           imodintro
-          -- `if !match { err = ErrSnapshotNotFound }`
+          -- (etcd-io/etcd#19693: `ReadAll` returns no `ErrSnapshotNotFound`) at `io.EOF` the start's
+          -- record was read (`heMatch`), so the read is the success
           cases hmt : st.matched
-          · -- `!match`: the handle failed; the rest of the code runs on what the program holds
-            ihave #Hwi : (wal.walInit : IProp GF) $$ []
-            · iapply isPkgInit_access $$ Hpkg
-            ihave #HeX := wal.walInit_ErrSnapshotNotFound $$ Hwi
-            iunfold wal.errVar at HeX
-            icases HeX with ⟨%eX, #HeX, -⟩
-            (try wp_auto)
-            -- `w.state = proto.Clone(state)`
-            ihave %Hstpn := hHs.notNull stp st.hs $$ Hhs
-            imod hHs.freeze stp st.hs ⊤ $$ Hhs with Hhs
-            wp_apply wp_CloneHs stp st.hs Hstpn $$ [Hhs] as %m ⟨%p', %hm', Hhs⟩
-            · iexact Hhs
-            subst hm'
-            (try wp_auto)
-            -- `w.readClose` is nil in write mode; `w.start`, `w.metadata`
-            subst hrc
-            simp only [show zero_val GoFunc = func.nil from rfl, _root_.decide_true]
-            (try wp_auto)
-            -- `w.encoder, err = newFileEncoder(w.tail().File, w.decoder.LastCRC())`
-            wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
-            · iframe
-            simp only [decide_eq_false hltn]
-            (try wp_auto)
-            wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
-            · iframe
-            (try wp_auto)
-            wp_apply (wp_LastCRC dec IoE eof _ lay.wr c' _) $$ [$Hdec] as Hdec
-            (try wp_auto)
-            unfold walTailW
-            icases Htw with ⟨Hf, Hfd, Hoff, Hk, %m, %bs, Hm, Hby, %hp, Hv⟩
-            ihave #Hioi : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.ioutil $$ []
-            · iPkgInit
-            wp_apply (wp_newFileEncoder fl fdl _ _ (W64 (lay.wr + ([] : List w8).length)) c' hfdl
-              (by simpa using hso1) (by simpa using hso2)) $$ [Hf Hoff] as %e ⟨Henc, Hf, Hoff, %hne⟩
-            · iframe; iframe #
-            (try wp_auto)
-            obtain ⟨gs0, rfl⟩ := List.getLast?_eq_some_iff.1 hglast
-            obtain ⟨rfl, rfl⟩ := hjd
-            have hfI : fsI.length = gs0.length := by simpa using hnI
-            have hft : fls.getD gs0.length null = fl := by rw [← hfI, ← hlsl]; exact hgetD
-            have hfk0 : ∀ (k : Nat) (F : DecFile GF) (g : SegG), fsI[k]? = some F → gs0[k]? = some g →
-                ∃ (f : Loc) (fd : w64) (lo lk : Option Bool), fls[k]? = some f ∧
-                  F.S = walFileS f fd (child dir g.name) (walSegFd true lo lk g.ino) g := fun k F g h1 h2 =>
-              (hfk k F g (by rw [hfsI, List.getElem?_append_left (List.getElem?_eq_some_iff.1 h1).1]; exact h1)
-                (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.1 h2).1]; exact h2)).2.2
-            obtain ⟨hlastN, hXt⟩ := hglastN trivial
-            have hlastN := hlastN gl hglast
-            have hsz0 : ∀ g ∈ gs0, g.om.size = g.bs.length := fun g hg => hgsz g (List.mem_append_left _ hg)
-            have hls0 : ls.length = gs0.length := by rw [hlsl, hfI]
-            have hfll0 : gs0.length ≤ fls.length := by rw [hfll]; simp
-            ihave Henc : (⌜e = null⌝ ∨ ∃ c : w32, ownEncoder e (wal.fileWi fl) c []) $$ [Henc]
-            · iright; iexists _; iexact Henc
-            rw [← hft]
-            ihave Hph := walPerm_ofW hWR dir _ $$ Hph
-            iapply readAll_failSynced Mr R jr rt w dir s Q dc _ _ rfl lg locks ls lt fls fp _ _ hj gs0 gl fsI df dfd _ γt
-              d0.H d0.metadata lay.cuts lay.wr m bs fdl e hfI hls0 hfll0 hfk0 hlastN hiL hXt hsz0 hp.2.1 hwrT
-              $$ Hinv Hgh HQ Hlg Hzap Hdir Hlocks Hls Hfp Hpipe Hns Hmu Henv Hdff Hdf Hdfs Hph Hn Hout Hnf Hkd Hlks Hleft
-              Htf Hf Hfd Hk Hm Hby Hv He Henc
-            iintro %dq HQ Hrf
-            wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hlocked]
-            · ipureintro; trivial
-            iapply HΦ
-            iframe Hp Hperm
-            iexists dq
-            iframe HQ
-            ileft
-            isplitr
-            · ipureintro; simp
-            iexact Hrf
+          · exact absurd (heMatch heof) (by simp [hmt])
           · -- `match`: the success (phase 4); the fold at the state read at the commit (`d0`, `lay`, `kk`)
             have hR0eq1 : rdRest walCodec (fs.map (·.bs)) 0 0#32 =
                 walDecodeFiles walCodec ((lay.segs.drop kk).map segImg) 0#32 := by
@@ -1192,7 +1125,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           ihave %hlS := ownSlice_len (GF := GF) entsv _ esL $$ Hents
           ihave %hcS := ownSliceCap_wf (GF := GF) (V := Loc) entsv _ $$ Hecap
           wp_apply wp_EntIndex el e $$ Hel
-          wp_apply wp_SnapIndex sp s $$ Hsp
+          (try wp_auto)
           by_cases hle : uint.nat e.Index' ≤ uint.nat s.1
           · -- at or below the start: `ents = ents[:0]`
             have hre : readEnt (uint.nat s.1) st.ents e = some [] := by simp [readEnt, hle]
@@ -1215,7 +1148,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               rw [show subslice (sint.nat (W64 0)) (sint.nat (W64 0)) esL = [] by simp [subslice]]
               wp_auto
               wp_apply wp_EntIndex el e $$ Hel
-              wp_apply wp_SnapIndex sp s $$ Hsp
+              (try wp_auto)
               wp_if_destruct
               · exfalso; word
               wp_apply wp_EntIndex el e $$ Hel
@@ -1239,10 +1172,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             wp_if_destruct
             · exfalso; word
             wp_apply wp_EntIndex el e $$ Hel
-            wp_apply wp_SnapIndex sp s $$ Hsp
+            (try wp_auto)
             wp_if_destruct
             · wp_apply wp_EntIndex el e $$ Hel
-              wp_apply wp_SnapIndex sp s $$ Hsp
+              (try wp_auto)
               (try wp_auto)
               have hoff := entOff_nat e.Index' s.1 hlt
               wp_if_destruct
@@ -1276,9 +1209,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                   · unfold accP prefixScanState
                     iframe Hpkg Hzap HosI Hsi Hinv Hk
                     unfold probeAccess; iintro Hnc; imodintro; unfold probeHandles; iframe
-                  wp_apply (wp_reopen accP w fb lg sp dir s v (walNames hj.cur) (by omega) (by omega) hpfiles)
+                  wp_apply (wp_reopen accP w fb lg dir s v (walNames hj.cur) (by omega) (by omega) hpfiles)
                     $$ [Hlg Hdir Hstart Hv Hnames Hacc] as %errP ⟨HP, Hlg, Hdir, Hstart, Hv, Hnames⟩
-                  · iframe; iframe #
+                  · iframe; (try iframe #)
                   iapply wp_notCrashed_acc _ _ rfl
                   iintro Hnc
                   iunfold accP at HP
@@ -1340,8 +1273,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                   iunfold wal.errVar at HeX
                   icases HeX with ⟨%eX, #HeX, #HeXok, -⟩
                   (try wp_auto)
-                  wp_apply wp_SnapIndex sp s $$ Hsp
-                  wp_apply wp_SnapTerm sp s $$ Hsp
+                  (try wp_auto)
+                  (try wp_auto)
                   wp_apply wp_EntIndex el e $$ Hel
                   wp_apply wp_EntTerm el e $$ Hel
                   (try wp_auto)
@@ -1723,12 +1656,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           have hi1 : r.typ ≠ entryType := by rw [hT]; simp [snapshotType, entryType]
           have hi3 : r.typ ≠ crcType := by rw [hT]; simp [snapshotType, crcType]
           wp_apply wp_SnapIndex snap_ptr p $$ Hsn
-          wp_apply wp_SnapIndex sp s $$ Hsp
+          (try wp_auto)
           wp_if_destruct
           · -- the start's snapshot
             have hps : p.1 = s.1 := Hif
             wp_apply wp_SnapTerm snap_ptr p $$ Hsn
-            wp_apply wp_SnapTerm sp s $$ Hsp
+            (try wp_auto)
             wp_if_destruct
             · -- matched
               have hpt : p.2 = s.2 := Hif

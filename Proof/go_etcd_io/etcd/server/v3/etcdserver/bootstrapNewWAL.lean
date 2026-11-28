@@ -94,7 +94,7 @@ theorem bootstrapNewWAL.wp_proof
   rw [Hnf]
   try wp_auto
   iapply HΦ
-  iexists (bootstrappedWAL.mk cfg.Logger' false w null slice.nil null null)
+  iexists (bootstrappedWAL.mk cfg.Logger' false (zero_val go_etcd_io.etcd.server.v3.storage.wal.Position) null w null slice.nil null)
   iframe
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩

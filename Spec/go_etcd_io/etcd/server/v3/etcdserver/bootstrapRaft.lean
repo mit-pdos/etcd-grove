@@ -56,7 +56,7 @@ abbrev bootstrapRaft.spec : Prop :=
     (bc : bootstrappedCluster) (bw : bootstrappedWAL) (dq dqw : DFrac),
   cfg.NewCluster' = true → bootCfgOk cfg → bootGo.membersOk cfg U → bootGo.idRaftOk cfg U →
   bootGo.urlsNe U →
-  bw.haveWAL' = false → bw.st' = null → bw.ents' = slice.nil → bw.snapshot' = null →
+  bw.haveWAL' = false → bw.st' = null → bw.ents' = slice.nil → bw.confstate' = null →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗ c ↦{dq} bc ∗ w ↦{dqw} bw ∗
       membership.isRaftCluster bc.cl' ∗

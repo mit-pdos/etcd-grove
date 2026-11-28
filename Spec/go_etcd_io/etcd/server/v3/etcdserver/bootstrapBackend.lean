@@ -1,5 +1,5 @@
 /-
-`bootstrapBackend(cfg, haveWAL)` (`bootstrap.go:259-309` at the etcd pin `edc800c6f`; names-only, a
+`bootstrapBackend(cfg)` (etcd-io/etcd#19693: no `haveWAL`, no `recoverSnapshot`) (`bootstrap.go:259-309` at the etcd pin `edc800c6f`; names-only, a
 callee of `bootstrap`'s proof, `?` in the server's link until stage 4 proves it over the
 `OpenBackend` axiom). Lean-first; claim #34, stage 3 (2026-11-23), `notes/bootstrap-proof-plan.md`
 §7.3. Its vocabulary: `Proof/.../etcdserver/BootParts.lean`.
@@ -60,11 +60,11 @@ abbrev bootstrapBackend.spec : Prop :=
       zapLoggerOk cfg.Logger' ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff⌝ ∗ backend.fileFree (config.backendPathOf cfg.DataDir') }}
-    (App (App (Val (@! bootstrapBackend)) (Val #cfg)) (Val #false))
+    (App (Val (@! bootstrapBackend)) (Val #cfg))
   {{ (bkl : Loc) (err : GoInterface), RET (PairV #bkl #err);
       ⌜err = GoInterface.nil⌝ ∗
       ∃ (bk : bootstrappedBackend) (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (D : backend.Data),
-        bkl ↦ bk ∗ ⌜bk.snapshot' = null ∧ bootBackendData γA d D⌝ ∗
+        bkl ↦ bk ∗ ⌜bootBackendData γA d D⌝ ∗
         bootBackendRows cfg bk γA cil d ∗ bootBackendNew N γA d D ∗ backend.wbTok d.γB }}
 
 end spec

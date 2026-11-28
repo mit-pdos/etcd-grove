@@ -42,7 +42,7 @@ abbrev bootstrapRaftFromCluster.spec : Prop :=
   ∀ (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs) (cl : Loc) (ids : GoSlice)
     (w : Loc) (bw : bootstrappedWAL) (dqi dqw : DFrac),
   bootCfgOk cfg → bootGo.membersOk cfg U → bootGo.idRaftOk cfg U → bootGo.urlsNe U →
-  bw.st' = null → bw.ents' = slice.nil → bw.snapshot' = null →
+  bw.st' = null → bw.ents' = slice.nil → bw.confstate' = null →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       zapLoggerOk cfg.Logger' ∗ ids ↦*{dqi} bootGo.ps U cfg.InitialClusterToken' ∗ w ↦{dqw} bw ∗
       membership.isRaftCluster cl ∗

@@ -169,11 +169,11 @@ theorem bootstrappedCluster.Finalize.wp_proof
   · iapply typedPointsto_combine _ _ _ Hsnn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
-  ihave Hbk : (sto.backend' ↦{dqb} bk : IProp GF) $$ [KbeHooks Kbe Kci KbeExist Ksnapshot]
+  ihave Hbk : (sto.backend' ↦{dqb} bk : IProp GF) $$ [KbeHooks Kbe Kci KbeExist]
   · iapply typedPointsto_combine _ _ _ Hbknn
     simp only [TypedPointsto.typedPointstoDef]
     iframe
-  ihave Hbw : (sto.wal' ↦{dqw} bw : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+  ihave Hbw : (sto.wal' ↦{dqw} bw : IProp GF) $$ [Wlg WhaveWAL Wpos Wconfstate Ww Wst Wents Wmeta']
   · iapply typedPointsto_combine _ _ _ Hbwnn
     simp only [TypedPointsto.typedPointstoDef, Hhw]
     iframe

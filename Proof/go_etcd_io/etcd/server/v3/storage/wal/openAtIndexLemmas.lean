@@ -1,11 +1,11 @@
 /-
-The lemmas of `openAtIndex.lean`'s proof (`walLay_nameFmt`, `WalDecEnvSupply`, `wal_osInit`, ...), in a
+The lemmas of `openAtPosition.lean`'s proof (`walLay_nameFmt`, `WalDecEnvSupply`, `wal_osInit`, ...), in a
 module of their own so that `validSnapshotEntriesPinned.lean` and `openLastHeld.lean` import them
 without the proof (import tiers, 2026-11-18).
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openAtIndex
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openAtPosition
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.selectWALFilesLemmas
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.selectWALFilesAbsent

@@ -246,16 +246,13 @@ theorem restartRead.wp_proof
     $$ [Hh Hor Hrep1 Ho Hwo] as ⟨Hh, Hor, Hrep1, Ho, Hwo⟩
   · iframe; iframe #
   try wp_auto
-  -- `Open(lg, walDir, &walpb.Snapshot{Index: newU64(idx), Term: newU64(term)})`
-  wp_apply wp_newU64 as %pi Hpi
-  try wp_auto
-  wp_apply wp_newU64 as %pt Hpt
-  try wp_auto
-  imod walSnapIdTerm_lit «$a2_ptr» pi pt _ _ pr.1 pr.2 $$ «$a2» Hpi Hpt with #Hsnap
+  -- `Open(lg, walDir, etcdwal.Position{Index: idx, Term: term})` (etcd-io/etcd#19693)
+  rw [show ({ Term' := pr.2, Index' := pr.1 } : go_etcd_io.etcd.server.v3.storage.wal.Position) =
+    walPos pr from rfl]
   have hlen1 : (tCandHist (tWithOpens o l) cd).length < 2 ^ 63 := hlen
   have hok2 : tCandOk (tWithOpens o (l ++ [pr.1])) cd (walOpenRaise pr dc) := by
     rw [← tWithOpens_add]; exact tCandOk_open pr.1 hokl hlen1
-  wp_apply (wp_open W lg e.R e.jr e.area (tWalDir e.area) go!"wal" «$a2_ptr» pr qp
+  wp_apply (wp_open W lg e.R e.jr e.area (tWalDir e.area) go!"wal" pr qp
       (fun od => iprop(⌜od = some dc⌝ ∗ tOrOwn γ (tWithOpens o (l ++ [pr.1])) none ∗
         tWalOwn γ (some (walOpenRaise pr dc)))) hia hnm hca hpf)
       $$ [Hpath Hres Hperm Htok Ho Hwo]

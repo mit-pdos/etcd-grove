@@ -57,7 +57,7 @@ abbrev bootstrapStorage.spec : Prop :=
   {{ (s : Loc), RET #s;
       ∃ (sto : bootstrappedStorage) (bw : bootstrappedWAL), s ↦ sto ∗ sto.wal' ↦ bw ∗
         ⌜sto.backend' = bkl ∧ bw.lg' = cfg.Logger' ∧ bw.haveWAL' = false ∧ bw.st' = null ∧
-          bw.ents' = slice.nil ∧ bw.snapshot' = null ∧ bw.meta' = null⌝ ∗
+          bw.ents' = slice.nil ∧ bw.confstate' = null ∧ bw.meta' = null⌝ ∗
         wal.bootOk cfg bc.nodeID' cid bw.w' ∗
         c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid }}
 

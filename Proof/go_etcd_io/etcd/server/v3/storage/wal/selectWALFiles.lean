@@ -4,7 +4,6 @@ The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/selectWALFiles.lean`.
 module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
 public import Spec.fmt.ErrorfErrs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.selectWALFilesLemmas
 
@@ -29,11 +28,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
     (HNames : go_etcd_io.etcd.server.v3.storage.wal.readWALNames.spec (GF := GF) (hG := hG))
     (HSearch : go_etcd_io.etcd.server.v3.storage.wal.searchIndex.spec (GF := GF) (hG := hG))
     (HSeq : go_etcd_io.etcd.server.v3.storage.wal.isValidSeq.spec (GF := GF) (hG := hG))
-    (HIdx : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF) (hG := hG))
     (HErrorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.spec (GF := GF) (hG := hG) := by
-  intro lg d sp s R j dq qc N dqn h hd
-  wp_start as ⟨#Hlg, #Hos, #Hsi, Hp, Hperm, Hn, #Hsp⟩
+  intro lg d s R j dq qc N dqn h hd
+  wp_start as ⟨#Hlg, #Hos, #Hsi, Hp, Hperm, Hn⟩
   wp_auto
   wp_apply HNames lg d R j dq qc N dqn h $$ [Hp Hperm Hn] as %r %err ⟨Hp, Hperm, Hn, Hr⟩
   · iframe
@@ -45,8 +43,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
   icases Hr with (⟨%ws, ⟨%herr, %hout⟩, Hws⟩ | ⟨%e, %herr, #He, -⟩)
   · subst herr
     try wp_auto
-    wp_apply HIdx sp s $$ []
-    · iexact Hsp
     try wp_auto
     have hstr := walNamesOut_str hd hout
     wp_apply HSearch lg r ws (DFrac.own 1) s.1 hstr $$ [Hws] as Hws
@@ -56,8 +52,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proof
     | none =>
       simp only [Option.isSome_none]
       try wp_auto
-      wp_apply HIdx sp s $$ []
-      · iexact Hsp
       try wp_auto
       wp_apply wp_slice_literal
       isplitr

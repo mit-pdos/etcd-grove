@@ -3507,7 +3507,7 @@ theorem bootstrappedServer.wp_Close :
 
 theorem bootstrappedWAL.wp_MemoryStorage :
     bootstrappedWAL.MemoryStorage.spec (GF := GF) (hG := hG) :=
-  bootstrappedWAL.MemoryStorage.wp_proof srvApi_wp_NewMemoryStorage MemoryStorage.wp_ApplySnapshot srvApi_wp_MemSetHardState srvApi_wp_MemAppend
+  bootstrappedWAL.MemoryStorage.wp_proof srvApi_wp_NewMemoryStorage MemoryStorage.wp_ApplySnapshot srvApi_wp_MemSetHardState srvApi_wp_MemAppend proto.wp_CloneConfState
 
 theorem clockwork.realClock.wp_Now :
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) :=

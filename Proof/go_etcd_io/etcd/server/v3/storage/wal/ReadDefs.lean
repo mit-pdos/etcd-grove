@@ -47,6 +47,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Handle
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandlePend
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Pos
 
 @[expose] public section
 
@@ -135,11 +136,10 @@ def walReadTie (dir : GoString) (write : Bool) (s : w64 × w64) (j : Ino) (fs : 
 /-- **The fields of a handle `Open` made** (draft, see the file header): the logger, the
 directory, the start snapshot `s`. -/
 def walOpenIn (w : Loc) (dir : GoString) (s : w64 × w64) : IProp GF :=
-  iprop(∃ (lg sp : Loc),
+  iprop(∃ (lg : Loc),
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"lg" w ↦ lg ∗ zapLoggerOk lg ∗
     structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"dir" w ↦ dir ∗
-    structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"start" w ↦ sp ∗
-    walSnapIdTerm sp s)
+    structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"start" w ↦ walPos s)
 
 /-- See the file header. -/
 def walReadH (write : Bool) (w : Loc) (dir : GoString) (s : w64 × w64) : IProp GF :=

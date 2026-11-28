@@ -15,6 +15,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.readWALNames
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.searchIndex
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.isValidSeq
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalDisk
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Pos
 
 @[expose] public section
 
@@ -50,14 +51,14 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
 /-- See the file header. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.spec : Prop :=
-  ∀ (lg : Loc) (d : GoString) (sp : Loc) (s : w64 × w64) (R : Roots) (j : Ino) (dq : DFrac)
+  ∀ (lg : Loc) (d : GoString) (s : w64 × w64) (R : Roots) (j : Ino) (dq : DFrac)
     (qc : Qp) (N : NameSet) (dqn : DFrac) (h : NamesH),
   WalDirNamesOk N h →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ zapLoggerOk lg ∗
       osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osPathS (GF := GF) R d dq j ∗
-      osCallPerm (GF := GF) (callKey R d) qc ∗ osNames (GF := GF) j N dqn h ∗ walSnapIdTerm sp s }}
+      osCallPerm (GF := GF) (callKey R d) qc ∗ osNames (GF := GF) j N dqn h }}
     (App (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles)) (Val #lg))
-      (Val #d)) (Val #sp))
+      (Val #d)) (Val #(walPos s)))
   {{ (r : GoSlice) (k : w64) (err : GoInterface), RET (PairV (PairV #r #k) #err);
       osPathS R d dq j ∗ osCallPerm (callKey R d) qc ∗ osNames j N dqn h ∗
       ((∃ ws : List GoString, ⌜err = interface.nil ∧ 0 ≤ sint.Z k ∧

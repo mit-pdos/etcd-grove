@@ -28,7 +28,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- `wal.MemoryStorage()` with nothing read: `NewMemoryStorage`'s post (for a caller's flag `sz`). -/
 abbrev bootstrappedWAL.MemoryStorage.specFresh : Prop :=
   ∀ (sz : Bool) (w : Loc) (dq : DFrac) (bw : bootstrappedWAL),
-  bw.snapshot' = null → bw.st' = null → bw.ents' = slice.nil →
+  bw.confstate' = null → bw.st' = null → bw.ents' = slice.nil →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ w ↦{dq} bw }}
     (App (Val (w @!! go.GoType.PointerType bootstrappedWAL.ty @!! go!"MemoryStorage")) (Val #()))
   {{ (ms : Loc) (γs : MemStorNames), RET #ms; w ↦{dq} bw ∗ ⌜γs.sz = sz⌝ ∗

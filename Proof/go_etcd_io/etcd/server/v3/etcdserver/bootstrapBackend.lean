@@ -323,7 +323,7 @@ theorem bootstrapBackend.wp_proof
   iframe «$r0»
   isplitr
   · ipureintro
-    refine ⟨rfl, ⟨rfl, rfl⟩, mvcc.keyView_of_dget hbr' (fun _ => rfl), fun _ _ => rfl, rfl⟩
+    refine ⟨⟨rfl, rfl⟩, mvcc.keyView_of_dget hbr' (fun _ => rfl), fun _ _ => rfl, rfl⟩
   isplitl [Hst Happ Hown HwReg Hpath]
   · iunfold bootBackendRows
     iframe Hst Happ Hown HwReg Hpath HisCI0 HhkAt Hbfile HmB

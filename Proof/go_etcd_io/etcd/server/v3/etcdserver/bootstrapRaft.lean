@@ -56,7 +56,7 @@ theorem bootstrapRaft.wp_proof
   have hids := bootGo.ids_eq_ps U cfg.InitialClusterToken' Hmok.2.1 ids Hids.1 Hids.2
   subst hids
   try wp_auto
-  ihave Hw : (w ↦{dqw} bw : IProp GF) $$ [Wlg WhaveWAL Ww Wst Wents Wsnapshot Wmeta']
+  ihave Hw : (w ↦{dqw} bw : IProp GF) $$ [Wlg WhaveWAL Wpos Wconfstate Ww Wst Wents Wmeta']
   · iapply typedPointsto_combine _ _ _ Hwnn
     simp only [TypedPointsto.typedPointstoDef, Hhw]
     iframe

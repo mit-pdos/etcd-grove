@@ -48,7 +48,7 @@ abbrev bootstrapNewWAL.spec : Prop :=
   {{ (w : Loc), RET #w;
       ∃ bw : bootstrappedWAL, w ↦ bw ∗
         ⌜bw.lg' = cfg.Logger' ∧ bw.haveWAL' = false ∧ bw.st' = null ∧
-          bw.ents' = slice.nil ∧ bw.snapshot' = null ∧ bw.meta' = null⌝ ∗
+          bw.ents' = slice.nil ∧ bw.confstate' = null ∧ bw.meta' = null⌝ ∗
         wal.bootOk cfg bc.nodeID' cid bw.w' ∗
         c ↦{dq} bc ∗ membership.rcCidAddr bc.cl' ↦{dqc} cid }}
 

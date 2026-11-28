@@ -949,7 +949,7 @@ etcdserver_bootClusterRows: ?
 bootstrappedCluster__Finalize: membership_RaftCluster__ID+O membership_RaftCluster__SetID schema_NewMembershipBackend membership_RaftCluster__SetBackend+Fresh RaftCluster__Members membership_ValidateMaxLearnerConfig RaftCluster__IsIDRemoved etcdserver_bootClusterRows
 # (restart S3, D2 (b), 2026-11-11) the restarted raft storage (bootstrap.go), with its body, over
 # raft's storage methods: the restart contract's `memStorRestarted` is its post
-bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__ApplySnapshot =srvApi_wp_MemSetHardState =srvApi_wp_MemAppend
+bootstrappedWAL__MemoryStorage: =srvApi_wp_NewMemoryStorage MemoryStorage__ApplySnapshot =srvApi_wp_MemSetHardState =srvApi_wp_MemAppend proto_CloneConfState
 # (claim #34 stage 4, 2026-11-25) `bootstrap`'s WAL and raft callees at a first start, with their bodies
 # (`notes/bootstrap-proof-plan.md` §7.4): `bootstrapStorage` over `bootstrapNewWAL`, over the WAL
 # metadata's marshal and `wal.Create` in the fresh area (hypotheses: the metadata's protobuf type is not

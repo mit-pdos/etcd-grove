@@ -1,5 +1,5 @@
 /-
-The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/openAtIndex.lean` (W5 of
+The proof of `Spec/go_etcd_io/etcd/server/v3/storage/wal/openAtPosition.lean` (W5 of
 `notes/wal-fsext-plan.md`; the W3/W5 log, twelfth session). The update commits and the WAL is pinned at
 the first step (`walInv_openAt`, `OpenAtPin.lean`); then `selectWALFiles`, `openWALFiles`, the decoder
 (`walDecFiles_mk`, `NewDecoder`), the struct, and in write mode `parseWALName` of the tail's name and the
@@ -12,7 +12,7 @@ specs: `WalDecEnvSupply` (the decoder's environment from the package's initializ
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openAtIndex
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openAtPosition
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.selectWALFilesAbsent
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.openWALFiles
@@ -20,7 +20,6 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.NewDecoder
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.parseWALName
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.newFilePipeline
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__tail
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__Clone
 public import Spec.os.File__Name
 public import Spec.path.filepath.Base
 public import Spec.fmt.ErrorfErrs
@@ -58,11 +57,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [os_sem : os.Assumptions] [bufio_sem : _root_.Perennial.bufio.Assumptions]
 variable [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 
-theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMarshal)
+theorem go_etcd_io.etcd.server.v3.storage.wal.openAtPosition.wp_proof (Mr : WalMarshal)
     (hEnv : WalDecEnvSupply (GF := GF))
     (wp_IsEof : errors.IsPathErrnoEof.spec (GF := GF) (hG := hG))
     (wp_Term : errors.IsPathErrnoTerm.spec (GF := GF) (hG := hG))
-    (wp_Clone : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.Clone.spec (GF := GF) (hG := hG))
     (wp_select : go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.spec (GF := GF) (hG := hG))
     (wp_selectAbs : go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.specAbsent (GF := GF) (hG := hG))
     (wp_openFiles : go_etcd_io.etcd.server.v3.storage.wal.openWALFiles.spec (GF := GF) (hG := hG))
@@ -75,10 +73,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
     (wp_Stat : os.File.Stat.spec (GF := GF) (hG := hG))
     (wp_Size : os.fileStat.Size.spec (GF := GF) (hG := hG))
     (wp_FName : os.fileStat.Name.spec (GF := GF) (hG := hG)) :
-    go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.spec (W := W) Mr := by
-  intro lg R jr r dir nm sp s write qp Q hin hnmO hr hdl
+    go_etcd_io.etcd.server.v3.storage.wal.openAtPosition.spec (W := W) Mr := by
+  intro lg R jr r dir nm s write qp Q hin hnmO hr hdl
   have hdl' : dir.length < 4096 := hdl.1
-  wp_start as ⟨#Hzap, #Hok, Hp, Hres, Hperm, #Hsp, Hu, Hau⟩
+  wp_start as ⟨#Hzap, #Hok, Hp, Hres, Hperm, Hu, Hau⟩
   ihave #Hok' := Hok
   iunfold WalFs.walAreaOk at Hok'
   icases Hok' with ⟨#Hinv, #Hosi, #Hsi, %hrb0, %hrb1, -⟩
@@ -102,12 +100,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
     subst ho
     imodintro
     iframe Hnc
-    wp_apply wp_Clone sp s $$ [] as %sp' #Hsp'
-    · iexact Hsp
     try wp_auto
     have hdc := dir_child hin
     subst hdc
-    wp_apply wp_selectAbs lg r nm sp' R jr (DFrac.own qp) 1 N (DFrac.own (1 : Qp).half) h hnmO hNnm hcn
+    wp_apply wp_selectAbs lg r nm (walPos s) R jr (DFrac.own qp) 1 N (DFrac.own (1 : Qp).half) h hnmO hNnm hcn
       $$ [Hp Hperm HN] as %rr %kk %err ⟨Hp, Hperm, HN, %e, %herr, #He⟩
     · rw [hkd]; iframe; iframe #
     rw [← hkd]
@@ -154,10 +150,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
     iintro %hsz0 HS
     have hsz : ∀ g ∈ lay.segs.drop (walOpenK s.1 lay), g.bs.length + 2 ^ 12 < 2 ^ 62 := fun g hg => by
       have h1 := hsz0 g hg; rw [hS g hg] at h1; omega
-    wp_apply wp_Clone sp s $$ [] as %sp' #Hsp'
-    · iexact Hsp
     try wp_auto
-    wp_apply wp_select lg dir sp' s R lay.j (DFrac.own qd) 1 (.except X) (DFrac.own (1 : Qp).half) hj hdn
+    wp_apply wp_select lg dir s R lay.j (DFrac.own qd) 1 (.except X) (DFrac.own (1 : Qp).half) hj hdn
       $$ [Hpd Hperm Hj] as %rr %kk %err ⟨Hpd, Hperm, Hj, Hsel⟩
     · iframe; iframe #
     icases Hsel with (⟨%ws, ⟨%herr, %hk0, %hsel⟩, Hws⟩ | ⟨%e, %herr, #He⟩)
@@ -356,7 +350,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
       iframe Hl Hperm
       unfold walReadH walOpenIn walReadTie
       isplitl [lg dir start]
-      · iexists lg, sp'
+      · iexists lg
         iframe
         iframe #
       iexists dec, IoE, eof, ueof, fs, lsl, lfs, null, clo, lay.j
@@ -447,7 +441,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.openAtIndex.wp_proof (Mr : WalMars
       iframe dirFile Hop Hperm2 Hcp
       unfold walReadH walOpenIn walReadTie
       isplitl [lg dir start]
-      · iexists lg, sp'
+      · iexists lg
         iframe
         iframe #
       rw [← hlfs]

@@ -302,7 +302,7 @@ theorem bootstrap.wp_proof
   ihave Hwal : wal.bootOk cfg (bootGo.id cfg U) (bootGo.cid U cfg.InitialClusterToken') bw.w' $$ [Hwal]
   · rw [← Hbc.1]; iexact Hwal
   iapply (bootOk_of_parts cfg U γ N _ _ sto bk bw bc bv γA cil d D Hvs hlog Hmem Hbc.2.2 Hbc.1
-    Hbc.2.1 Hbk0.2)
+    Hbc.2.1 Hbk0)
   isplitl [«$r0»]
   · iexact «$r0»
   isplitl [Hs]

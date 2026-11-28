@@ -28,7 +28,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.wp_proofAbsent
     (HNames : go_etcd_io.etcd.server.v3.storage.wal.readWALNames.specAbsent (GF := GF) (hG := hG))
     (HErrorf : fmt.ErrorfErrs.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.selectWALFiles.specAbsent (GF := GF) (hG := hG) := by
-  intro lg d b sp R j dq qc N dqn h hb hN hi
+  intro lg d b pos R j dq qc N dqn h hb hN hi
   wp_start as ⟨#Hlg, #Hos, #Hsi, Hp, Hperm, Hn⟩
   wp_auto
   wp_apply HNames lg d b R j dq qc N dqn h hb hN hi $$ [Hp Hperm Hn]

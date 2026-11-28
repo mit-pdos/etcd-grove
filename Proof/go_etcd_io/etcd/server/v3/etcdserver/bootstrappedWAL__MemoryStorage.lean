@@ -3,8 +3,8 @@ Proof of `Spec/go_etcd_io/etcd/server/v3/etcdserver/bootstrappedWAL__MemoryStora
 (no Rocq counterpart); restart S3 (2026-11-11), D2 (b).
 
 The storage stays detached throughout (`memStorFresh`, justifications `trivJ` nothing reads), as
-kvdurable's `openStorage`: `NewMemoryStorage`; `ApplySnapshot` of the WAL's snapshot (always set,
-`snapArg` not `nil`) from the fresh range at `1` (base `≥ 1`: the first triple at `j = 1`; base `0`:
+kvdurable's `openStorage`: `NewMemoryStorage`; `ApplySnapshot` of the snapshot built at the WAL's start
+position with a clone of the conf state (etcd-io/etcd#19693; the conf state always set) from the fresh range at `1` (base `≥ 1`: the first triple at `j = 1`; base `0`:
 the second, the dummy `NewMemoryStorage` froze at `0` the snapshot's, its term `0`); `SetHardState`
 (skipped on `nil`: the hard state already zero); `Append` of the entries at the base `+ 1` (skipped
 when there are none).
@@ -13,6 +13,8 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__MemoryStorage
 public import Spec.go_etcd_io.raft.v3.NewMemoryStorage
+public import Spec.google_golang_org.protobuf.proto.CloneConfState
+public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
 
 @[expose] public section
 
@@ -88,16 +90,51 @@ private theorem wp_ApplySnapshot_fresh
     unfold StorContents.b; rw [Nat.zero_max]
     iframe Hsnap Hcomp Hdum Hend Hslb Hfresh
 
+/-- A fresh `*pb.SnapshotMetadata` literal (hidden fields zero) whose cells hold `md`'s is an owned
+metadata holding `md` (as `ownSnapM_of_struct` for the snapshot). -/
+private theorem smOpt_of_struct (p : Loc) (v : raftpb.SnapshotMetadata) (md : SnapshotMetadataM)
+    (E : CoPset) (Hu : v.unknownFields' = slice.nil) :
+    (p ↦ v ∗ csOpt v.ConfState' (DFrac.own 1) md.ConfState' ∗ cellRO v.Index' md.Index' ∗
+      cellRO v.Term' md.Term' : IProp GF) ⊢ |={E}=> smOpt p (DFrac.own 1) md := by
+  iintro ⟨Hp, Hc, #cI, #cT⟩
+  ihave Hc := csOpt_csOptA _ _ _ $$ Hc
+  ihave %Hnn := typedPointsto_not_null $$ Hp
+  icases typedPointsto_split _ _ _ $$ Hp with Hp
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hp with ⟨state, ConfState, Index, Term, unknownFields, sizeCache, -⟩
+  rw [Hu]
+  ihave Hnil : (slice.nil ↦* ([] : List w8) : IProp GF) $$ []
+  · iapply ownSlice_nil
+  imod pbMsg_alloc raftpb.SnapshotMetadata p v.state' v.sizeCache' slice.nil [] E (ufWire_nil _)
+    $$ [state sizeCache unknownFields Hnil] with #Hpb
+  · iframe
+  imodintro
+  iunfold smOpt
+  iright
+  iunfold smPts
+  iexists v.ConfState', v.Index', v.Term', []
+  isplitr
+  · ipureintro; exact Hnn
+  iframe ConfState Hc Index Term
+  iframe cI cT Hpb
+
 theorem bootstrappedWAL.MemoryStorage.wp_proof
     (wp_NewMemoryStorage : NewMemoryStorage.spec (GF := GF) (hG := hG))
     (wp_ApplySnapshot : MemoryStorage.ApplySnapshot.spec (GF := GF) (hG := hG))
     (wp_SetHardState : MemoryStorage.SetHardState.spec (GF := GF) (hG := hG))
-    (wp_Append : MemoryStorage.Append.spec (GF := GF) (hG := hG)) :
+    (wp_Append : MemoryStorage.Append.spec (GF := GF) (hG := hG))
+    (wp_Clone : proto.CloneConfState.spec (GF := GF) (hG := hG)) :
     bootstrappedWAL.MemoryStorage.spec (GF := GF) (hG := hG) := by
-  intro sz w dq bw σ cs sdq edq Hidx Hlast H0t
-  wp_start as ⟨Hw, Hsnap, #Hhs, Hents⟩
+  intro sz w dq bw σ cs cdq edq Hidx Hlast H0t Hpos
+  wp_start as ⟨Hw, Hcs, #Hhs, Hents⟩
+  icases csPts_nn _ _ _ _ $$ Hcs with ⟨Hcs, %Hcsnn⟩
   icases typedPointsto_not_null_dup _ _ _ $$ Hw with ⟨Hw, %Hwnn⟩
   iStructNamed Hw
+  -- the start position's fields (`wal.pos.Index`, `wal.pos.Term` are loaded through them)
+  ihave %Hposnn := typedPointsto_not_null _ _ _ $$ pos
+  icases typedPointsto_split _ _ _ $$ pos with pos
+  simp only [TypedPointsto.typedPointstoDef]
+  icases pos with ⟨posTerm, posIndex, -⟩
   ihave #Hraft : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
   · iPkgInit
   try wp_auto
@@ -108,12 +145,44 @@ theorem bootstrappedWAL.MemoryStorage.wp_proof
   iNamed Hinit
   iunfold errorsNewVar at ErrSnapOODNew
   icases ErrSnapOODNew with ⟨%eood, #Heood, -⟩
-  icases snapArg_not_null $$ Hsnap with ⟨Hsnap, %Hspnn⟩
   have Hb61 : σ.b < 2 ^ 61 := by unfold StorContents.last at Hlast; omega
-  rw [decide_eq_false Hspnn]
+  rw [decide_eq_false Hcsnn]
   try wp_auto
-  wp_apply wp_ApplySnapshot_fresh wp_ApplySnapshot ms γs σ cs bw.snapshot' sdq _ Hb61 H0t
-    $$ [Hfresh Hend Hsnap Hnone] as ⟨Hsnap, #Hcomp, #Hdum, Hend, Hslb, Hfresh⟩
+  -- the snapshot literal at the WAL's start position, with a clone of the conf state
+  have hpI : bw.pos'.Index' = σ.base.index' := by rw [Hpos]
+  have hpT : bw.pos'.Term' = σ.base.term' := by rw [Hpos]
+  ihave #Hproto : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
+  · iPkgInit
+  wp_apply wp_Clone.1 bw.confstate' cdq cs $$ [Hcs] as %pc ⟨Hcs, Hpc⟩
+  · iframe Hcs
+  try wp_auto
+  rename_i pi
+  irename : (pi ↦ bw.pos'.Index' : IProp GF) => Hpi
+  imod cellRO_alloc pi _ $$ Hpi with #cI0
+  imod cellRO_alloc «$v1_ptr» _ $$ «$v1» with #cT0
+  ihave #cI : cellRO (GF := GF) pi σ.base.index' $$ []
+  · rw [← hpI]; iexact cI0
+  ihave #cT : cellRO (GF := GF) «$v1_ptr» σ.base.term' $$ []
+  · rw [← hpT]; iexact cT0
+  imod smOpt_of_struct «$v0_ptr»
+    ({ state' := zeroValDef, ConfState' := pc, Index' := pi, Term' := «$v1_ptr»,
+       unknownFields' := slice.nil, sizeCache' := 0 } : raftpb.SnapshotMetadata)
+    (walSnapCS σ cs).Metadata' ⊤ rfl $$ [«$v0» Hpc] with Hmd
+  · simp only [walSnapCS]
+    iframe «$v0»
+    isplitl [Hpc]
+    · iunfold csOpt; iright; iexact Hpc
+    iframe cI cT
+  imod ownSnapM_of_struct «$a0_ptr»
+    ({ state' := zeroValDef, Data' := slice.nil, Metadata' := «$v0_ptr», unknownFields' := slice.nil,
+       sizeCache' := 0 } : raftpb.Snapshot) (walSnapCS σ cs) ⊤ rfl $$ [«$a0» Hmd] with Hsnap
+  · iframe «$a0» Hmd
+    simp only [walSnapCS]
+    iapply ownSlice_nil
+  ihave Hsnap : snapArg «$a0_ptr» (DFrac.own 1) (walSnapCS σ cs) $$ [Hsnap]
+  · iunfold snapArg; ileft; iframe Hsnap; ipureintro; rfl
+  wp_apply wp_ApplySnapshot_fresh wp_ApplySnapshot ms γs σ cs «$a0_ptr» (DFrac.own 1) _ Hb61 H0t
+    $$ [Hfresh Hend Hsnap Hnone] as ⟨-, #Hcomp, #Hdum, Hend, Hslb, Hfresh⟩
   · iframe Hlock Hfresh Hend Hd0 Hsnap Hnone Heood
   try wp_auto
   -- the hard state (`nil`: already zero)
@@ -178,11 +247,15 @@ theorem bootstrappedWAL.MemoryStorage.wp_proof
       iframe Hlog Hend Hents s wal ents
   try wp_auto
   iapply HΦ
-  iframe Hsnap Hents Hlock
-  isplitl [lg haveWAL w st ents snapshot meta']
+  iframe Hcs Hents Hlock
+  ihave pos : (w.[bootstrappedWAL, go!"pos"] ↦{dq} bw.pos' : IProp GF) $$ [posTerm posIndex]
+  · iapply typedPointsto_combine _ _ _ Hposnn
+    simp only [TypedPointsto.typedPointstoDef]
+    iframe
+  isplitl [lg haveWAL pos confstate w st ents meta']
   · iapply typedPointsto_combine _ _ _ Hwnn
     simp only [TypedPointsto.typedPointstoDef]
-    iframe lg haveWAL w st ents snapshot meta'
+    iframe lg haveWAL pos confstate w st ents meta'
   isplitr
   · ipureintro; exact Hsz
   iunfold memStorRestarted
