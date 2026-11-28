@@ -129,6 +129,7 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := GoString) recommendedMaxRequestBytesString _ as HrecommendedMaxRequestBytesString
   wp_apply wp_GlobalAlloc (V := w64) monitorVersionInterval _ as HmonitorVersionInterval
+  wp_apply wp_GlobalAlloc (V := GoInterface) errMemberPromoteOutcomeUnknown _ as HerrMemberPromoteOutcomeUnknown
   wp_apply wp_GlobalAlloc (V := GoFunc) raftStatus _ as HraftStatus
   wp_apply wp_GlobalAlloc (V := _root_.Perennial.sync.Mutex) raftStatusMu _ as HraftStatusMu
   wp_apply wp_GlobalAlloc (V := GoInterface) fdLimit _ as HfdLimit
@@ -497,6 +498,9 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   · iunfold EtcdGrove.prometheus.metric.gaugeSetSpec at DfdLimit
     unfold go_etcd_io.etcd.server.v3.etcdserver.gaugeSetSpec
     iexact DfdLimit
+  -- translated initializer of errMemberPromoteOutcomeUnknown))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xerrMemberPromoteOutcomeUnknown ⟨#_, #MerrMemberPromoteOutcomeUnknown⟩
   -- translated initializer of monitorVersionInterval))
   ihave Hrhi : (go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.rafthttpInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hd24
@@ -608,6 +612,11 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   ihave Hsi : (go_etcd_io.etcd.server.v3.storage.schema.schemaInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hsch
   icases Hsi with ⟨-, -, -, -, #HAB, -, -⟩
+  ipersist HerrMemberPromoteOutcomeUnknown
+  ihave #NPOU : (EtcdGrove.errorsNewVar errMemberPromoteOutcomeUnknown go!"etcdserver: member promotion outcome is unknown" : IProp GF) $$ []
+  · iunfold EtcdGrove.errorsNewVar
+    iexists xerrMemberPromoteOutcomeUnknown
+    iframe HerrMemberPromoteOutcomeUnknown MerrMemberPromoteOutcomeUnknown
   iframe Hown
   imodintro
   isplitr

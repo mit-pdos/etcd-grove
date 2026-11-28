@@ -148,6 +148,8 @@ translate = ["!*",
   # only, contracts
   "EtcdServer.AddMember", "EtcdServer.UpdateMember", "EtcdServer.PromoteMember",
   "EtcdServer.promoteMember",
+  # (pr-nocrash/etcd-22865) etcd-io/etcd#22865's uncertain-outcome error PromoteMember returns
+  "errMemberPromoteOutcomeUnknown",
   # the auth plan's A3, the API layer (2026-10-24): v3_server.go's Auth service methods (the
   # `Authenticator` interface the gRPC AuthServer calls): each proposes its request through
   # raftRequest; Authenticate checks the password and loops on the revision. UserAdd and

@@ -432,7 +432,8 @@ M2, 2026-11-20) `learnerPromoteSucceed` a fixed counter and `learnerPromoteFaile
 its label name (`PromoteMember`'s); (prove-ps2-srvgoroutines, 2026-11-24) `fdUsed` and `fdLimit` fixed
 gauges (`monitorFileDescriptor`'s `Set`); (claim #34, 2026-11-23) and `recommendedMaxRequestBytesString`'s
 value (`bootstrap`'s, placed last here so that the destructuring patterns of the other conjuncts
-keep their shape). -/
+keep their shape); (pr-nocrash/etcd-22865) and `errMemberPromoteOutcomeUnknown` an `errors.New` error
+(`PromoteMember`'s, last for the same reason). -/
 abbrev srvApplyLoopInit : IProp GF :=
   iprop((∃ g : GoInterfaceOk, globalAddr proposalsApplied ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗
     (∃ sl : GoSlice, globalAddr go_etcd_io.etcd.server.v3.storage.schema.AllBuckets ↦□ sl) ∗
@@ -453,7 +454,11 @@ abbrev srvApplyLoopInit : IProp GF :=
     (∃ g : GoInterfaceOk, globalAddr fdLimit ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗
     -- (claim #34, 2026-11-23) `recommendedMaxRequestBytesString` (`humanize.Bytes` of 10 MiB, written
     -- once by the initializer), which `bootstrap`'s request-size warning reads (`bootstrap.go:59`)
-    (∃ s : GoString, globalAddr recommendedMaxRequestBytesString ↦□ s))
+    (∃ s : GoString, globalAddr recommendedMaxRequestBytesString ↦□ s) ∗
+    -- (pr-nocrash/etcd-22865) `errMemberPromoteOutcomeUnknown` (`server.go`, etcd-io/etcd#22865), the
+    -- `errors.New` error `PromoteMember` returns when a forwarded promotion's outcome is unknown
+    EtcdGrove.errorsNewVar errMemberPromoteOutcomeUnknown
+      go!"etcdserver: member promotion outcome is unknown")
 
 /-- **The server package's facts**: the raft wrapper's (`srvRaftInit`), the request path's
 (`srvReqInit`), merged 2026-10-12, and the apply loop's (`srvApplyLoopInit`, 2026-10-13). All are

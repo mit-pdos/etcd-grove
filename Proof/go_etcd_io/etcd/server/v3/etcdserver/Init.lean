@@ -20,7 +20,8 @@ names-only, the trust-boundary axiom `initFuncsOk`: translating it needs Perenni
 (`metrics.go`, translated: `prometheus.NewCounter` of a `CounterOpts` literal, the trust-boundary
 axiom `NewCounter.wp_proof`), which
 `revokeExpiredLeases` increments. (auth-mediation M2, 2026-11-20) And `PromoteMember`'s metrics,
-the counter `learnerPromoteSucceed` and the counter vector `learnerPromoteFailed`. (prove-errinits, 2026-11-19) Its other metrics (`learnerPromoteFailed`,
+the counter `learnerPromoteSucceed` and the counter vector `learnerPromoteFailed`. (pr-nocrash/etcd-22865) And `errMemberPromoteOutcomeUnknown` (`server.go`, an `errors.New`
+error `PromoteMember` returns when a forwarded promotion's outcome is unknown, etcd-io/etcd#22865). (prove-errinits, 2026-11-19) Its other metrics (`learnerPromoteFailed`,
 `learnerPromoteSucceed`, `currentVersion`, `currentGoVersion`, `fdUsed`, `fdLimit`),
 and `recommendedMaxRequestBytesString` (`humanize.Bytes`, over its spec) are translated too;
 (prove-etcdserver, 2026-11-20) and `monitorVersionInterval` (`rafthttp.ConnWriteTimeout - time.Second`,
@@ -94,6 +95,7 @@ public import Proof.golang_org.x.crypto.bcrypt.Init
 public import Proof.net.http.Init
 public import Proof.os.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.MetricLaws
+public import Perennial.Proof.errors.NewVar
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
 public import Proof.runtime.PkgInitRes
 

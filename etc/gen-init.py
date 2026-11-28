@@ -3543,6 +3543,13 @@ the counter `learnerPromoteSucceed` and the counter vector `learnerPromoteFailed
              'ihave Hsi : (go_etcd_io.etcd.server.v3.storage.schema.schemaInit : IProp GF) $$ []',
              '· iapply isPkgInit_access $$ Hsch',
              'icases Hsi with ⟨-, -, -, -, #HAB, -, -⟩'] +
+            # (pr-nocrash/etcd-22865) `errMemberPromoteOutcomeUnknown` (`server.go`, an `errors.New`),
+            # which `PromoteMember` returns: `errorsNewVar`, the last of `srvApplyLoopInit`
+            ['ipersist HerrMemberPromoteOutcomeUnknown',
+             'ihave #NPOU : (EtcdGrove.errorsNewVar errMemberPromoteOutcomeUnknown '
+             'go!"etcdserver: member promotion outcome is unknown" : IProp GF) $$ []',
+             '· iunfold EtcdGrove.errorsNewVar', '  iexists xerrMemberPromoteOutcomeUnknown',
+             '  iframe HerrMemberPromoteOutcomeUnknown MerrMemberPromoteOutcomeUnknown'] +
             FIN_PRE[:6] +
             ['imodintro', 'unfold srvInit srvRaftInit srvReqInit srvApplyLoopInit srvErrVars', 'iframe #',
              'ipureintro', 'first | exact fun x => EtcdGrove.errorString_errLeaf x | exact fun x => EtcdGrove.errorString_leaf x']),
@@ -3577,6 +3584,10 @@ _SV['before']['monitorVersionInterval'] = [
     '· iapply isPkgInit_access $$ {Hd:go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp}',
     'icases Hrhi with ⟨' + '-, ' * 34 + '#HCWT⟩',
     'try wp_auto']
+# (pr-nocrash/etcd-22865) etcd-io/etcd#22865's `errMemberPromoteOutcomeUnknown = errors.New(...)`
+newvars_cfg(_SV, ['errMemberPromoteOutcomeUnknown'])
+_SV['doc'] += """ (pr-nocrash/etcd-22865) And `errMemberPromoteOutcomeUnknown` (`server.go`, an `errors.New`
+error `PromoteMember` returns when a forwarded promotion's outcome is unknown, etcd-io/etcd#22865)."""
 _SV['doc'] += """ (prove-errinits, 2026-11-19) Its other metrics (`learnerPromoteFailed`,
 `learnerPromoteSucceed`, `currentVersion`, `currentGoVersion`, `fdUsed`, `fdLimit`),
 and `recommendedMaxRequestBytesString` (`humanize.Bytes`, over its spec) are translated too;

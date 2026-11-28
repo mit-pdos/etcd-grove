@@ -15,6 +15,7 @@ public import Spec.errors.IsCtxErr
 public import Spec.errors.IsStatusErr
 public import Proof.errors.CtxErr
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.SrvCtxWeak
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Init
 
 @[expose] public section
 
@@ -138,7 +139,15 @@ theorem EtcdServer.PromoteMember.wp_proof
   icases Hprt with ⟨%rt, #Hrtf, %Hrt⟩
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
-  icases Hinit with ⟨-, ⟨-, -, -, -, #HsEV⟩, ⟨-, -, -, -, ⟨%cS, #HcS, #HcSs⟩, ⟨%hvF, #HhvF, %HhvFl⟩, -⟩⟩
+  icases Hinit with ⟨-, ⟨-, -, -, -, #HsEV⟩, ⟨-, -, -, -, ⟨%cS, #HcS, #HcSs⟩, ⟨%hvF, #HhvF, %HhvFl⟩, -, -,
+    -, #HOUv⟩⟩
+  -- (etcd-io/etcd#22865) `errMemberPromoteOutcomeUnknown`: a pointer error (`errors.Is`' target) that
+  -- `togRPCError` can take (`applyErrIs`)
+  ihave ⟨%eOU, #HeOU, %HptOU⟩ := errorsNewVar_ptr _ _ $$ HOUv
+  ihave #LOU := EtcdGrove.errVarLeaf_of_newVar _ _ $$ HOUv
+  ihave #HeOUE : applyErrIs (GF := GF) (GoInterface.ok eOU) $$ []
+  · iapply errVar_applyErrIs _ _ $$ LOU
+    iexists eOU; iframe HeOU; ipureintro; rfl
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
@@ -234,7 +243,10 @@ theorem EtcdServer.PromoteMember.wp_proof
     iunfold context.isContext at Hcc
     iNamed Hcc
     ihave #HErrU := HErr $$ %Broadcast.Unknown
-    wp_for
+    -- (etcd-io/etcd#22865) `outcomeUnknown`, set once a forwarded attempt's outcome is unknown
+    ihave HOU : iprop(∃ b : Bool, "outcomeUnknown" ∷ outcomeUnknown_ptr ↦ b) $$ [outcomeUnknown]
+    · iexists _; simp only [named]; iframe
+    wp_for HOU
     wp_apply HErrU $$ [] as %ce - -
     ihave #Prd : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.read $$ []
     · iPkgInit
@@ -261,6 +273,11 @@ theorem EtcdServer.PromoteMember.wp_proof
       try simp only [false_neq_true, decide_false, Bool.false_eq_true, ↓reduceIte]
       (try wp_auto)
       try simp only [_root_.decide_true, ↓reduceIte]
+      (try wp_auto)
+      -- (etcd-io/etcd#22865) `if outcomeUnknown`
+      cases b
+      rotate_left
+      · promote_err HeOUE
       (try wp_auto)
       -- `if errorspkg.Is(cctx.Err(), context.DeadlineExceeded)`
       wp_apply HErrU $$ [] as %cerr - #Hcv
@@ -294,7 +311,11 @@ theorem EtcdServer.PromoteMember.wp_proof
     rotate_left
     · obtain ⟨rfl, Hne⟩ := Hln
       rcases lerr with lei | _
-      · promote_err Hle
+      · (try wp_auto)
+        -- (etcd-io/etcd#22865) `if outcomeUnknown`
+        cases b
+        · promote_err Hle
+        · promote_err HeOUE
       · exact absurd rfl Hne
     subst Hln
     (try wp_auto)
@@ -327,9 +348,10 @@ theorem EtcdServer.PromoteMember.wp_proof
     iunfold promoteHTTPOk at Hfw'
     (try wp_auto)
     -- `for _, url := range leader.PeerURLs`
-    ihave IH : iprop(∃ (j : w64) (u : GoString), "i" ∷ i_ptr ↦ j ∗ "url" ∷ url_ptr ↦ u ∗
-        "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z mv.RaftAttributes'.PeerURLs'.len⌝) $$ [i url]
-    · iexists W64 0, _
+    ihave IH : iprop(∃ (j : w64) (u : GoString) (ou : Bool), "i" ∷ i_ptr ↦ j ∗ "url" ∷ url_ptr ↦ u ∗
+        "outcomeUnknown" ∷ outcomeUnknown_ptr ↦ ou ∗
+        "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z mv.RaftAttributes'.PeerURLs'.len⌝) $$ [i url outcomeUnknown]
+    · iexists W64 0, _, _
       simp only [named]
       iframe
       ipureintro; constructor
@@ -362,32 +384,58 @@ theorem EtcdServer.PromoteMember.wp_proof
         · ipureintro; rfl
         iexact HQf
       (try wp_auto)
-      -- `errorspkg.Is(err, ErrLearnerNotReady) || ... ErrIDNotFound || ... ErrMemberNotLearner`
-      wp_apply (wp_Is_any hIs (GoInterface.ok hei) (GoInterface.ok eLNR) HptLNR) $$ [] as %b1 -
+      -- (etcd-io/etcd#22865) `if errorspkg.Is(err, errMemberPromoteOutcomeUnknown) { outcomeUnknown = true }`
+      wp_apply (wp_Is_any hIs (GoInterface.ok hei) (GoInterface.ok eOU) HptOU) $$ [] as %bOU -
       · iframe #
-      cases b1 with
-      | true => promote_err Hhe
-      | false =>
+      cases bOU
+      all_goals
         (try wp_auto)
-        wp_apply (wp_Is_any hIs (GoInterface.ok hei) (GoInterface.ok eINF) HptINF) $$ [] as %b2 -
+        ihave HOU2 : iprop(∃ ou2 : Bool, "outcomeUnknown" ∷ outcomeUnknown_ptr ↦ ou2) $$ [outcomeUnknown]
+        · iexists _; simp only [named]; iframe
+        iNamed HOU2
+        (try wp_auto)
+        -- `errorspkg.Is(err, ErrLearnerNotReady) || ... ErrIDNotFound || ... ErrMemberNotLearner`
+        -- (etcd-io/etcd#22865: on a refusal, `errMemberPromoteOutcomeUnknown` if `outcomeUnknown`)
+        wp_apply (wp_Is_any hIs (GoInterface.ok hei) (GoInterface.ok eLNR) HptLNR) $$ [] as %b1 -
         · iframe #
-        cases b2 with
-        | true => promote_err Hhe
+        cases b1 with
+        | true =>
+          (try wp_auto)
+          cases ou2
+          · promote_err Hhe
+          · promote_err HeOUE
         | false =>
           (try wp_auto)
-          wp_apply (wp_Is_any hIs (GoInterface.ok hei) (GoInterface.ok eMNL) HptMNL) $$ [] as %b3 -
+          wp_apply (wp_Is_any hIs (GoInterface.ok hei) (GoInterface.ok eINF) HptINF) $$ [] as %b2 -
           · iframe #
-          cases b3 with
-          | true => promote_err Hhe
+          cases b2 with
+          | true =>
+            (try wp_auto)
+            cases ou2
+            · promote_err Hhe
+            · promote_err HeOUE
           | false =>
             (try wp_auto)
-            wp_for_post
-            iframe
-            iexists j + W64 1, u
-            iframe
-            ipureintro; constructor <;> word
+            wp_apply (wp_Is_any hIs (GoInterface.ok hei) (GoInterface.ok eMNL) HptMNL) $$ [] as %b3 -
+            · iframe #
+            cases b3 with
+            | true =>
+              (try wp_auto)
+              cases ou2
+              · promote_err Hhe
+              · promote_err HeOUE
+            | false =>
+              (try wp_auto)
+              wp_for_post
+              iframe
+              iexists j + W64 1, u, ou2
+              iframe
+              ipureintro; constructor <;> word
     · (try wp_auto)
       wp_for_post
+      iframe
+      simp only [named]
+      iexists _
       iframe
 
 
