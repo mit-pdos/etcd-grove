@@ -1,6 +1,6 @@
 /-
-Adequacy, plain and with crashes, for a program whose only extension is the Linux file extension
-(`[osFsExt]`, `osFsExts`).
+Adequacy, plain and with crashes, for a program whose extensions are the Linux file extension and
+Go's reflection (`[osFsExt, reflectExt]`, `osFsExts`; `reflectExt` is stateless).
 
 * The initial state of the extension is an `OsInit` state: no fd, change or mapping, and every
   file at an allowed path as on disk (the environment assumptions of `Impl.lean`'s header are
@@ -16,6 +16,7 @@ Adequacy, plain and with crashes, for a program whose only extension is the Linu
 -/
 module
 
+public import GooseLang.Ext.Reflect.CrashInterp
 public import GooseLang.Ext.OsFs.Crash
 
 @[expose] public section
@@ -26,18 +27,19 @@ namespace Perennial
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 
-/-- The extensions of a program with Linux files: that extension alone. -/
-@[reducible] def osFsExts : GooseExts := ⟨[osFsExt]⟩
+/-- The extensions of a program with Linux files: that extension alone. Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def osFsExts : GooseExts := ⟨[osFsExt, reflectExt]⟩
 
 attribute [local instance] osFsExts
 
-@[reducible] def osFsExtsSemantics : GooseSemantics := ⟨(osFs_semantics, ⟨⟩)⟩
+@[reducible] def osFsExtsSemantics : GooseSemantics := ⟨(osFs_semantics, reflect_semantics, ⟨⟩)⟩
 
-@[reducible] def osFsExtsInterp : GooseInterp := ⟨(os_interp, ⟨⟩)⟩
+@[reducible] def osFsExtsInterp : GooseInterp := ⟨(os_interp, reflect_interp, ⟨⟩)⟩
 
 attribute [local instance] osFsExtsSemantics osFsExtsInterp
 
-@[reducible] def osFsExtsCrashInterp : GooseCrashInterp := ⟨(os_crash_interp, ⟨⟩)⟩
+@[reducible] def osFsExtsCrashInterp : GooseCrashInterp := ⟨(os_crash_interp, reflect_crash_interp, ⟨⟩)⟩
 
 attribute [local instance] osFsExtsCrashInterp
 
@@ -47,7 +49,15 @@ set_option linter.defProp false in
   sem_eq := rfl
   interp_eq := rfl
 
-attribute [local instance] osFsExts_hasOsFs
+set_option linter.defProp false in
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+@[reducible] def osFsExts_hasReflect : HasExt reflectExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+attribute [local instance] osFsExts_hasOsFs osFsExts_hasReflect
 
 /-- Ghost state for a program with Linux files: one slot for each camera that `GooseGpreS` needs
 for `[osFsExt]` (the extension needs only the universal camera, `AllG`, at slot 0), so that a
@@ -67,7 +77,7 @@ noncomputable instance osFsGpreS : GooseGpreS osFsGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, PUnit.unit)
+  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (), PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := allGOfSlot 0 rfl
 

@@ -350,7 +350,7 @@ end gen
 
 attribute [local instance] osFsExts osFsExtsSemantics osFsExtsInterp osFsExts_hasOsFs
 
-@[reducible] def osFsExtsCrashInterpT : GooseCrashInterp := ⟨(os_crash_interpT, ⟨⟩)⟩
+@[reducible] def osFsExtsCrashInterpT : GooseCrashInterp := ⟨(os_crash_interpT, reflect_crash_interp, ⟨⟩)⟩
 
 attribute [local instance] osFsExtsCrashInterpT
 

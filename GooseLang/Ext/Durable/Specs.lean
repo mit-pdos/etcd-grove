@@ -27,6 +27,7 @@ Notes:
 -/
 module
 
+public import Perennial.GooseLang.Ext.Reflect.Specs
 public import Perennial.GooseLang.Lifting
 public import Perennial.Ghost.GhostVar
 public import Perennial.Golang.Defn.PostLang
@@ -45,6 +46,11 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 /-! ## Ghost state -/
 
 /-- What the adequacy theorem provides: ghost variables. -/
+class DurableGpreS (GF : BundledGFunctors) where
+  durablePreAllG : AllG GF
+
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
 class DurableGpreS (GF : BundledGFunctors) where
   durablePreAllG : AllG GF
 
@@ -458,14 +464,15 @@ end lifting
 
 section closed
 
-/-- A program whose only extension is the durable state. -/
-@[reducible] def durableExts : GooseExts := ⟨[durableExt]⟩
+/-- A program whose only extension is the durable state. Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def durableExts : GooseExts := ⟨[durableExt, reflectExt]⟩
 
 attribute [local instance] durableExts
 
-@[reducible] def durableExtsSemantics : GooseSemantics := ⟨(durable_semantics, ⟨⟩)⟩
+@[reducible] def durableExtsSemantics : GooseSemantics := ⟨(durable_semantics, reflect_semantics, ⟨⟩)⟩
 
-@[reducible] def durableExtsInterp : GooseInterp := ⟨(durable_interp, ⟨⟩)⟩
+@[reducible] def durableExtsInterp : GooseInterp := ⟨(durable_interp, reflect_interp, ⟨⟩)⟩
 
 attribute [local instance] durableExtsSemantics durableExtsInterp
 

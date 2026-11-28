@@ -159,11 +159,11 @@ end gen
 /-- The semantics of a program whose only extension is the Linux file extension, with crashes
 restricted by `Q`. -/
 @[reducible] def osFsExtsSemanticsWith (Q : OsState → OsState → Prop) :
-    @GooseSemantics osFsExts := @GooseSemantics.mk osFsExts (osFsSemWith Q, ⟨⟩)
+    @GooseSemantics osFsExts := @GooseSemantics.mk osFsExts (osFsSemWith Q, reflect_semantics, ⟨⟩)
 
 @[reducible] def osFsExtsCrashInterpWith (Q : OsState → OsState → Prop) :
     @GooseCrashInterp osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp :=
-  @GooseCrashInterp.mk osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp (os_crash_interpQ Q, ⟨⟩)
+  @GooseCrashInterp.mk osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp (os_crash_interpQ Q, reflect_crash_interp, ⟨⟩)
 
 section adequacy
 attribute [local instance] osFsExts osFsExtsSemantics osFsExtsInterp osFsExts_hasOsFs

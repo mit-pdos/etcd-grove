@@ -18,6 +18,7 @@ valid addresses, `netAddrFree`, from the net extension's listening tokens in `ex
 -/
 module
 
+public import Perennial.GooseLang.Ext.Reflect.Specs
 public import Robustness.Statement
 public import Perennial.GooseLang.InitAdequacy
 public import GooseLang.Ext.Net.Ghost
@@ -39,18 +40,19 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 /-- **The etcd examples' extensions over the network**: the request ids' issue record (`idutil`'s generator: the member's),
 the Linux file extension (the member's WAL, backend and snapshots; every machine's `fileutil`
 initializer) and the net extension (the member's listener, the client's connection): the etcd
-examples' `etcdFsExts` with the net extension (`notes/etcd-dist-plan.md`, D2's `net` half, option (i)). -/
-@[reducible] def etcdNetExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, Net.netExt]⟩
+examples' `etcdFsExts` with the net extension (`notes/etcd-dist-plan.md`, D2's `net` half, option (i)). Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def etcdNetExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, Net.netExt, reflectExt]⟩
 
 attribute [local instance] etcdNetExts
 
 /-- Their semantics: the issue record's, the file extension's restricted by `etcdSQ` (`etcdFsSem`: no
 file system call fails), the net extension's own (every fault it allows). -/
 @[reducible] def etcdNetExtsSemantics : GooseSemantics :=
-  ⟨(idIssue_semantics, etcdFsSem, Net.net_semantics, ⟨⟩)⟩
+  ⟨(idIssue_semantics, etcdFsSem, Net.net_semantics, reflect_semantics, ⟨⟩)⟩
 
 /-- Their ghost state: each extension's own. -/
-@[reducible] def etcdNetExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, ⟨⟩)⟩
+@[reducible] def etcdNetExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, Net.net_interp, reflect_interp, ⟨⟩)⟩
 
 attribute [local instance] etcdNetExtsSemantics etcdNetExtsInterp etcdFsSem
 
@@ -75,7 +77,15 @@ set_option linter.defProp false in
   sem_eq := rfl
   interp_eq := rfl
 
-attribute [local instance] etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk
+set_option linter.defProp false in
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+@[reducible] def etcdNetExts_hasReflect : HasExt reflectExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+attribute [local instance] etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk etcdNetExts_hasReflect
 
 /-- **The interpretations' conditions on the machines' initial states**, for `etcdNetExts`: the network's
 from `Robust`'s `extsInitGlobal` (no connection), each machine's files from `FsInit` (the issue record's

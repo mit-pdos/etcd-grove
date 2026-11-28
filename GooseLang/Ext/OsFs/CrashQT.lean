@@ -298,7 +298,7 @@ end gen
 
 @[reducible] def osFsExtsCrashInterpQT (Q : OsState → OsState → Prop) :
     @GooseCrashInterp osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp :=
-  @GooseCrashInterp.mk osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp (os_crash_interpQT Q, ⟨⟩)
+  @GooseCrashInterp.mk osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp (os_crash_interpQT Q, reflect_crash_interp, ⟨⟩)
 
 section adequacy
 attribute [local instance] osFsExts osFsExtsSemantics osFsExtsInterp osFsExts_hasOsFs

@@ -25,11 +25,11 @@ attribute [local instance] fsExts fsExtsInterp
 
 /-- The semantics of a program with Linux files, steps restricted by `SQ` and crashes by `Q`. -/
 @[reducible] def fsExtsSemanticsWithS (SQ : StepPrem) (Q : OsState → OsState → Prop) :
-    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemWithS SQ Q, ⟨⟩)
+    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemWithS SQ Q, reflect_semantics, ⟨⟩)
 
 @[reducible] def fsExtsCrashInterpWithS (SQ : StepPrem) (Q : OsState → OsState → Prop) :
     @GooseCrashInterp fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp :=
-  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp (fs_crash_interpS SQ Q, ⟨⟩)
+  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp (fs_crash_interpS SQ Q, reflect_crash_interp, ⟨⟩)
 
 set_option linter.defProp false in
 /-- The program's extension is the file extension, with the restricted semantics: the specs, stated

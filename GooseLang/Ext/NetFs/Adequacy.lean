@@ -1,6 +1,6 @@
 /-
 The closed list of extensions of a networked program with Linux files: the net extension and the
-Linux file extension, `[Net.netExt, Fs.fsExt]` (`kvraftExts`), with its semantics, ghost state,
+Linux file extension, `[Net.netExt, Fs.fsExt, reflectExt]` (`kvraftExts`; Go's reflection, stateless, last), with its semantics, ghost state,
 crash interpretation, the `HasExt` instances of both, ghost state `kvraftGF` for it, and the
 projections of its start and crash resources onto each extension's; what kvraft's top-level theorem
 (`notes/kvraft-robust-goal.md`) fixes as its extensions, and what its distributed crash adequacy
@@ -16,6 +16,7 @@ connection and no machine a listener (`Net.NetGlobal.init`, `Net.NetLocal.init`:
 -/
 module
 
+public import GooseLang.Ext.Reflect.CrashInterp
 public import GooseLang.Ext.Net.Adequacy
 public import GooseLang.Ext.Fs.Adequacy
 public import Perennial.GooseLang.InitAdequacy
@@ -31,19 +32,20 @@ namespace NetFs
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 
 /-- The extensions of a networked program with Linux files: the net extension, then the Linux file
-extension. -/
-@[reducible] def kvraftExts : GooseExts := ⟨[Net.netExt, Fs.fsExt]⟩
+extension. Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def kvraftExts : GooseExts := ⟨[Net.netExt, Fs.fsExt, reflectExt]⟩
 
 attribute [local instance] kvraftExts
 
-@[reducible] def kvraftExtsSemantics : GooseSemantics := ⟨(Net.net_semantics, (Fs.fs_semantics, ⟨⟩))⟩
+@[reducible] def kvraftExtsSemantics : GooseSemantics := ⟨(Net.net_semantics, (Fs.fs_semantics, reflect_semantics, ⟨⟩))⟩
 
-@[reducible] def kvraftExtsInterp : GooseInterp := ⟨(Net.net_interp, (Fs.fs_interp, ⟨⟩))⟩
+@[reducible] def kvraftExtsInterp : GooseInterp := ⟨(Net.net_interp, (Fs.fs_interp, reflect_interp, ⟨⟩))⟩
 
 attribute [local instance] kvraftExtsSemantics kvraftExtsInterp
 
 @[reducible] def kvraftExtsCrashInterp : GooseCrashInterp :=
-  ⟨(Net.net_crash_interp, (Fs.fs_crash_interp, ⟨⟩))⟩
+  ⟨(Net.net_crash_interp, (Fs.fs_crash_interp, reflect_crash_interp, ⟨⟩))⟩
 
 attribute [local instance] kvraftExtsCrashInterp
 
@@ -59,7 +61,15 @@ set_option linter.defProp false in
   sem_eq := rfl
   interp_eq := rfl
 
-attribute [local instance] kvraftExts_hasNet kvraftExts_hasFs
+set_option linter.defProp false in
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+@[reducible] def kvraftExts_hasReflect : HasExt reflectExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+attribute [local instance] kvraftExts_hasNet kvraftExts_hasFs kvraftExts_hasReflect
 
 /-- The interpretations of `[netExt, fsExt]` accept every initial state of the semantics
 (`Net.net_init_compat`, `Fs.fs_init_compat`): Perennial's `*_adequacy_init` theorems apply. -/
@@ -90,7 +100,7 @@ noncomputable instance kvraftGpreS : GooseGpreS kvraftGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (⟨allGOfSlot 0 rfl⟩, PUnit.unit))
+  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (⟨allGOfSlot 0 rfl⟩, (), PUnit.unit))
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := allGOfSlot 0 rfl
 

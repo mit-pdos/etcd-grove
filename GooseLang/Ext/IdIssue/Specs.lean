@@ -14,6 +14,7 @@ to generators.
 -/
 module
 
+public import Perennial.GooseLang.Ext.Reflect.Specs
 public import Perennial.GooseLang.Lifting
 public import Perennial.GooseLang.Countable
 public import Perennial.Ghost.GhostVar
@@ -31,6 +32,11 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 /-! ## Ghost state -/
 
 /-- What the adequacy theorem provides: the universal camera, for a ghost map. -/
+class IdIssueGpreS (GF : BundledGFunctors) where
+  idIssuePreAllG : AllG GF
+
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
 class IdIssueGpreS (GF : BundledGFunctors) where
   idIssuePreAllG : AllG GF
 
@@ -268,14 +274,15 @@ end instanceFree
 
 section closed
 
-/-- A program whose only extension is the issue record. -/
-@[reducible] def idIssueExts : GooseExts := ⟨[idIssueExt]⟩
+/-- A program whose only extension is the issue record. Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def idIssueExts : GooseExts := ⟨[idIssueExt, reflectExt]⟩
 
 attribute [local instance] idIssueExts
 
-@[reducible] def idIssueExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, ⟨⟩)⟩
+@[reducible] def idIssueExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, reflect_semantics, ⟨⟩)⟩
 
-@[reducible] def idIssueExtsInterp : GooseInterp := ⟨(idIssue_interp, ⟨⟩)⟩
+@[reducible] def idIssueExtsInterp : GooseInterp := ⟨(idIssue_interp, reflect_interp, ⟨⟩)⟩
 
 attribute [local instance] idIssueExtsSemantics idIssueExtsInterp
 

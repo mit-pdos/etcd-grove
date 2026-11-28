@@ -1,6 +1,6 @@
 /-
-Adequacy, plain and with crashes, for a program whose only extension is the Linux file extension
-(`[fsExt]`, `fsExts`). Untrusted.
+Adequacy, plain and with crashes, for a program whose extensions are the Linux file extension and
+Go's reflection (`[fsExt, reflectExt]`, `fsExts`; `reflectExt` is stateless). Untrusted.
 
 * The initial state of the extension is an `FsInit` state: no process state, nothing logged, every
   file named and on disk (the environment assumptions of `Impl.lean`'s header are what make a real
@@ -18,6 +18,7 @@ Adequacy, plain and with crashes, for a program whose only extension is the Linu
 -/
 module
 
+public import GooseLang.Ext.Reflect.CrashInterp
 public import GooseLang.Ext.Fs.CrashTok
 public import GooseLang.Ext.Fs.TreeSharedRes
 public import GooseLang.Ext.Fs.SemCongr
@@ -31,18 +32,19 @@ namespace Fs
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 
-/-- The extensions of a program with Linux files: that extension alone. -/
-@[reducible] def fsExts : GooseExts := ⟨[fsExt]⟩
+/-- The extensions of a program with Linux files: that extension alone. Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def fsExts : GooseExts := ⟨[fsExt, reflectExt]⟩
 
 attribute [local instance] fsExts
 
-@[reducible] def fsExtsSemantics : GooseSemantics := ⟨(fs_semantics, ⟨⟩)⟩
+@[reducible] def fsExtsSemantics : GooseSemantics := ⟨(fs_semantics, reflect_semantics, ⟨⟩)⟩
 
-@[reducible] def fsExtsInterp : GooseInterp := ⟨(fs_interp, ⟨⟩)⟩
+@[reducible] def fsExtsInterp : GooseInterp := ⟨(fs_interp, reflect_interp, ⟨⟩)⟩
 
 attribute [local instance] fsExtsSemantics fsExtsInterp
 
-@[reducible] def fsExtsCrashInterp : GooseCrashInterp := ⟨(fs_crash_interp, ⟨⟩)⟩
+@[reducible] def fsExtsCrashInterp : GooseCrashInterp := ⟨(fs_crash_interp, reflect_crash_interp, ⟨⟩)⟩
 
 attribute [local instance] fsExtsCrashInterp
 
@@ -52,7 +54,15 @@ set_option linter.defProp false in
   sem_eq := rfl
   interp_eq := rfl
 
-attribute [local instance] fsExts_hasFs
+set_option linter.defProp false in
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+@[reducible] def fsExts_hasReflect : HasExt reflectExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+attribute [local instance] fsExts_hasFs fsExts_hasReflect
 
 /-- Ghost state for a program with Linux files: one slot for each camera that `GooseGpreS` needs
 for `[fsExt]` (the extension needs only the universal camera, `AllG`, at slot 0), so that a client's
@@ -72,7 +82,7 @@ noncomputable instance fsGpreS : GooseGpreS fsGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, PUnit.unit)
+  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, (), PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := allGOfSlot 0 rfl
 
@@ -204,11 +214,11 @@ end adequacy
 
 /-- The semantics of a program with Linux files, crashes restricted by the premise `Q`. -/
 @[reducible] def fsExtsSemanticsWith (Q : OsState → OsState → Prop) :
-    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemWith Q, ⟨⟩)
+    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemWith Q, reflect_semantics, ⟨⟩)
 
 @[reducible] def fsExtsCrashInterpWith (Q : OsState → OsState → Prop) :
     @GooseCrashInterp fsExts (fsExtsSemanticsWith Q) fsExtsInterp :=
-  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWith Q) fsExtsInterp (fs_crash_interpQ Q, ⟨⟩)
+  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWith Q) fsExtsInterp (fs_crash_interpQ Q, reflect_crash_interp, ⟨⟩)
 
 section adequacyQ
 variable [GoGlobalContext] {GF : BundledGFunctors}

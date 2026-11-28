@@ -12,6 +12,7 @@ imports, its `Assumptions`) is assumed.
 module
 
 public import Perennial.GooseLang.Adequacy
+public import Perennial.GooseLang.Ext.Reflect.Specs
 
 @[expose] public section
 
@@ -21,15 +22,24 @@ namespace Perennial
 namespace Robustness
 
 /-- **No extension.** -/
-@[reducible] def noExts : GooseExts := ⟨[]⟩
+@[reducible] def noExts : GooseExts := ⟨[reflectExt]⟩
 
 attribute [local instance] noExts
 
 /-- The semantics of no extension: nothing. -/
-@[reducible] def noExtsSemantics : GooseSemantics := ⟨PUnit.unit⟩
+@[reducible] def noExtsSemantics : GooseSemantics := ⟨(reflect_semantics, ⟨⟩)⟩
 
 /-- The ghost state of no extension: nothing. -/
-@[reducible] def noExtsInterp : GooseInterp := ⟨PUnit.unit⟩
+@[reducible] def noExtsInterp : GooseInterp := ⟨(reflect_interp, ⟨⟩)⟩
+
+attribute [local instance] noExtsSemantics noExtsInterp
+
+set_option linter.defProp false in
+/-- The programs have Go's reflection extension (by computation). -/
+@[reducible] def noExts_hasReflect : HasExt reflectExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
 
 end Robustness
 end Perennial

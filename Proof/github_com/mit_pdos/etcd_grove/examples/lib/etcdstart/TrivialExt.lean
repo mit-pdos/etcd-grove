@@ -22,6 +22,7 @@ this one.
 -/
 module
 
+public import Perennial.GooseLang.Ext.Reflect.Specs
 public import Perennial.GooseLang.Adequacy
 public import GooseLang.Ext.IdIssue.Specs
 
@@ -35,6 +36,14 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 /-- The extension with no operations, no values and no state. -/
+@[reducible] def trivialExt : GooseExt where
+  name := "github.com/mit-pdos/etcd-grove/examples/lib/etcdstart.trivialExt"
+  Val := Empty
+  LocalState := Unit
+  GlobalState := Unit
+
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
 @[reducible] def trivialExt : GooseExt where
   name := "github.com/mit-pdos/etcd-grove/examples/lib/etcdstart.trivialExt"
   Val := Empty
@@ -67,14 +76,15 @@ plan's R2c stage 2; until then `trivialExt`). The record (`GooseLang/Ext/IdIssue
 trusted model of `idutil`'s `Generator.Next` steps through; a program that never calls it sees
 GooseLang's semantics, as with `trivialExt`. The names stay (`trivialExts`, ...), so that the
 examples' closures need not change but for the extension's ghost state (`goosePreGExts`: the
-universal camera, `IdIssueGpreS`) and its `HasExt` (`trivialExts_hasExt`). -/
-@[reducible] def trivialExts : GooseExts := ⟨[idIssueExt]⟩
+universal camera, `IdIssueGpreS`) and its `HasExt` (`trivialExts_hasExt`). Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def trivialExts : GooseExts := ⟨[idIssueExt, reflectExt]⟩
 
 attribute [local instance] trivialExts
 
-@[reducible] def trivialExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, ⟨⟩)⟩
+@[reducible] def trivialExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, reflect_semantics, ⟨⟩)⟩
 
-@[reducible] def trivialExtsInterp : GooseInterp := ⟨(idIssue_interp, ⟨⟩)⟩
+@[reducible] def trivialExtsInterp : GooseInterp := ⟨(idIssue_interp, reflect_interp, ⟨⟩)⟩
 
 attribute [local instance] trivialExtsSemantics trivialExtsInterp
 
