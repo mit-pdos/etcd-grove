@@ -31,6 +31,7 @@ from it (`srvRevokeBuilt_bound`).
 -/
 module
 
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRunRes
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthGuard
@@ -201,7 +202,7 @@ revocation never runs, `srvRevokesLeases`). (Review round 1, NIT 3.3, 2026-11-06
     □ (|==> idCred ρ.ids 1) ∗
     (∃ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
       srvCtxAddr s ↦□ GoInterface.ok ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-        trace.spanCtxOk ctx ∗ context.startTimeOk ctx))
+        trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ traceutil.ctxTraceIs ctx none))
 
 instance srvRevokeCtx_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (γg : GoNames) : Persistent (srvRevokeCtx (GF := GF) s E ρ γr γg) := by
@@ -215,7 +216,7 @@ theorem srvRevokeCtx_intro (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
       □ (|==> idCred ρ.ids 1) ∗
       (∃ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
         srvCtxAddr s ↦□ GoInterface.ok ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-        trace.spanCtxOk ctx ∗ context.startTimeOk ctx) ⊢
+        trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ traceutil.ctxTraceIs ctx none) ⊢
     srvRevokeCtx s E ρ γr γg := by
   unfold srvRevokeCtx; exact .rfl
 
@@ -414,7 +415,7 @@ theorem srvRevokeCtx_ctx (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Re
     srvRevokeCtx (GF := GF) s E ρ γr γg ⊢
       ∃ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
         srvCtxAddr s ↦□ GoInterface.ok ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-        trace.spanCtxOk ctx ∗ context.startTimeOk ctx := by
+        trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ traceutil.ctxTraceIs ctx none := by
   iintro #H
   iunfold srvRevokeCtx at H
   icases H with ⟨-, -, -, -, Hc⟩

@@ -75,10 +75,13 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
   ihave #Hauth := srvAuthAt_of_views s E ρ γr $$ [$Hreq $Hrd]
   ihave #HrP := srvRevokeCtx_raftPool s E ρ γr γg $$ Hrvk
   ihave #Hcred := srvRevokeCtx_cred s E ρ γr γg $$ Hrvk
-  ihave ⟨%ctx, %cd, #Hctxf, #Hctx, #Hlib, #Hspc, #Hcst⟩ := srvRevokeCtx_ctx s E ρ γr γg $$ Hrvk
+  ihave ⟨%ctx, %cd, #Hctxf, #Hctx, #Hlib, #Hspc, #Hcst, #Hct⟩ := srvRevokeCtx_ctx s E ρ γr γg $$ Hrvk
   ihave ⟨%stl, #Hauf, #HEn⟩ := srvRevokeCtx_withRoot s E ρ γr γg hoff $$ Hrvk
   iunfold srvFieldsAt at Hf
   icases Hf with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid, -, -, -, -, -, -⟩
+  -- (etcd-io/etcd#22774) `LeaseRevoke` logs: the logger's field
+  ihave #HlgOk : srvLoggerOk s $$ []
+  · iunfold srvLoggerOk; iexists _; iframe Hlgf Hlgnn
   iunfold srvRunFieldsAt at Hrf
   icases Hrf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hgok⟩
   ihave ⟨%sch, #Hsch, #Hstop⟩ := srvGoAttachOk_stopping s γg $$ Hgok
@@ -212,13 +215,18 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           iapply wp_fupd
           icases (threadTokFrom_succ (GF := GF) 1 (by word)).1 $$ Ifr with ⟨I1, It2⟩
           icases (threadTokFrom_succ (GF := GF) 2 (by word)).1 $$ It2 with ⟨I2, It3⟩
-          wp_auto_lc 1
+          wp_auto_lc 2
           imod srvRevokeCtx_innerBorrow s E ρ γr γg ⊤ (fun _ _ => CoPset.mem_full)
             $$ [Hlc1 Hrvk I2] with ⟨⟨Ilt, IRD⟩, IloanI⟩
           · iframe Hlc1 I2; iexact Hrvk
+          -- (etcd-io/etcd#22774) a reader slot of `s.lgMu` for `LeaseRevoke`'s `s.Logger()`, with
+          -- level 1 of the goroutine's token
+          imod raftPool_borrowL (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc2 HrP I1]
+            with ⟨Ilr, IloanR⟩
+          · iframe Hlc2 I1; iexact HrP
           -- (`wp_apply hWR stl E.RD …` aborts without an error: the call by hand)
           wp_bind (App (Val _) (Val #(GoInterface.ok ctx)))
-          iapply hWR stl E.RD (GoInterface.ok ctx) $$ [IRD] [Irun HΨ I1 It3 Ilt IloanI]
+          iapply hWR stl E.RD (GoInterface.ok ctx) $$ [IRD] [Irun HΨ Ilr IloanR It3 Ilt IloanI]
           · iframe #; iframe IRD
           inext
           iintro IRD
@@ -230,9 +238,10 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           ihave #HtokC : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
           · iintro !> -; iexact Htk
           imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn0
-          wp_apply hLR s E ρ ctx cd tok _ id (fun _ => iprop(True)) 0 $$ [Ilt IRD] as %resp %err ⟨Ilt, IRD, Hres⟩
+          wp_apply hLR s E ρ ctx cd tok _ id (fun _ => iprop(True)) 0 $$ [Ilt IRD Ilr]
+            as %resp %err ⟨Ilt, Ilr, IRD, Hres⟩
           · rw [hoff, isServerReqM_false]
-            iframe #; iframe Ilt IRD
+            iframe #; iframe Ilt IRD Ilr
             isplitr
             · ipureintro; exact hRL
             isplitr
@@ -241,10 +250,13 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
               ipureintro; exact Hrnn
             iapply leaseRevokePermitM_false
           (try wp_auto)
-          ihave Hdone : iprop(|={⊤}=> Ψ #()) $$ [HΨ Irun I1 It3 IloanI Ilt IRD]
+          ihave Hdone : iprop(|={⊤}=> Ψ #()) $$ [HΨ Irun IloanR Ilr It3 IloanI Ilt IRD]
           · imod srvRevokeInnerLoan_giveBack s E ⊤ (fun _ _ => CoPset.mem_full)
               $$ [IloanI Ilt IRD] with I2
             · iframe IloanI Ilt IRD
+            imod raftLoanL_giveBack (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [IloanR Ilr]
+              with I1
+            · iframe
             imodintro
             iapply HΨ
             iframe Irun
