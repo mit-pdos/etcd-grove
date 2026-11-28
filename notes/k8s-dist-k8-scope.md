@@ -1041,3 +1041,49 @@ branch runs: the build would read the synced files).
 steps 1-2 commit): exit 0 (11566 jobs; `Serve` rebuilt). Earlier: `store__CreateG`, `store__Create`,
 `…storage.etcd3.Link`, `dist.StoreFire`, `dist.CallD`, `etcd3.Serve` at the `CallD` import fix: exit 0.
 `etc/tier-check.py --check`: ok. Changes no top-level statement, axiom, trusted text or `sorry`.
+
+## Handoff K8-20 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. **Step 3 done on the in-process side; step 4 (`callD.wp_proof`) not started**:
+the dist family `k8sAuRWD` cannot meet the store's read law yet (finding below).
+
+**Finding (K8-18b's step-3 plan does not work):** `rwInv_readAu` hands the caller's token `W` inside a
+*read's* firing (the persistent `kvReadAu` that `Client.Get` fires many times), with `rwInv` (`k8sN`) open.
+K8-18b planned the hand through the conditional law (`k8sAuRWD`'s first clause, a one-shot `kvOpAu1RW` at a no-op
+transaction, given `W` up front). That fails at the read's **abort**: the store must take `W` out of `rwInv` to
+build the one-shot update before opening it, and an aborted one-shot update gives back the update, not `W`, so
+`rwInv` cannot be closed. (Committing it instead on abort needs `kvRoom σ`, which only the commit gives.) So the
+read law must itself be able to hand: a persistent update whose **commit** takes `W` (`b = true`), as `k8sAuRW`
+does. Done that way:
+
+**Done (`e34c3eddb8`):** new module `Proof/k8s_io/apiserver/pkg/storage/etcd3/RWLaws.lean` (imported only by the
+RW specs; `Updates.lean`/`FirstRead.lean` untouched, so no 635-module rebuild):
+- `rwHandAu γk c step W Φ` := `□ AU <σ, etcdKV σ> @ rwMask <∀∀ b, etcdKV σ ∗ ⌜kvRoom σ⌝ ∗ (if b then W ∗
+  ⌜kvWf c σ → step (c.abs σ) = c.abs σ⌝ else True), COMM rdFacts c σ ∗ (if b then Φ σ else True)>` (the read
+  law; `rdFacts` in the COMM, as the dist can only give them after its catch-up);
+- `RWOp key op` (OptimisticDelete/OptimisticPut of `key`), `RWStepOk` (`k8sAuRW_kvAu1`'s premises `h`, `hk`,
+  `hone`), `RWLaws c key step W Φ U` := read law ∧ (`∀ γv ∈ kvs, ∀ op ok hand A, RWOp key op → RWStepOk … →
+  U γv ∗ W ∗ □(∀σ, kvSeen → ⌜A σ⌝) ⊢ kvOpAu1 γv op (…)`, at the **client** mask: deleteOnce/updateOnce hand it to
+  the client directly; the dist gets it from `k8sAuRWD`'s first clause by `atomic_update_mask_weaken rwMask_sub`);
+- `k8sAuRW_hand`, `k8sAuRW_laws` (in process), `rwLaws_kvAus`, `rwInv_readAuG`, `rwInv_makerG` (the old
+  `rwInv_readAu`/`rwInv_maker`/`k8sAusRW_kvAu1` are now unused; delete them with the next change to those files).
+- `store.{conditionalDelete,deleteOnce,updateOnce}.spec` generalized in place (`U` + `[∀ γv, Persistent (U γv)]`,
+  premise `RWLaws` after `c.pfx <+: key → key.length ≤ opKeyMax`); `store.{Delete,GuaranteedUpdate}G.spec` new
+  (premise `RWLaws c (c.pathPrefix ++ k) STEP W Φ U`), their proofs moved to `store__{Delete,GuaranteedUpdate}G.lean`;
+  `store.{Delete,GuaranteedUpdate}.wp_proof` are now the instances at `k8sAuRW` (statements unchanged); link list
+  and `Link.lean` regenerated (`store__Delete: store__DeleteG`, ...).
+
+**Next (step 3, dist side), then step 4:**
+1. A share lemma beside `etcd_dist.kvPfxP_readAuHE` (`examples/etcd/dist/KVPfxHist.lean`, l. 533): the persistent
+   read AU with a committer's resource, `<∀∀ b, etcdKV σ ∗ ⌜kvRoom σ⌝ ∗ T b, COMM Q b σ>`, the □ callback taking
+   `T b` (and giving `Q b σ`, not necessarily persistent); `readAuHE` its instance at `T _ := True`.
+2. `k8sAuRWD`'s second clause becomes `rwHandAu γk c (step) W Φ` (dist `rwD_read` → a hand variant: at `b = true`
+   the callback is `rwD_au`'s at an identity step: the call's linearization with `W`, giving `Φ σ`; the
+   `kvWf c σ → step id` premise is the commit's). Then `k8sAuRWD_laws : RWLaws c key step W Φ (k8sAuRWD · c okS
+   step W Φ)` given `hokS : ∀ ch, okS ch` and `regP <+: key` (`OpOkD` from `RWOp`: `PfxLocal` of the
+   optDel/optPut txns as `k8sAu1D_optPut`; `RWOkD` = `RWStepOk`'s first part), and the mask weaken.
+3. `callD.wp_proof`: `call`'s proof with `wp_CreateG`/`wp_DeleteG`/`wp_GuaranteedUpdateG` at the dist families.
+
+**Build of record**: fk-lean1 `lake build …storage.etcd3.Link …k8s.etcd3.Serve` at `e34c3eddb8`: exit 0 (11571
+jobs, 0 errors). `etc/tier-check.py --check`: ok. No top-level statement, axiom, trusted text or
+`sorry` changed.
