@@ -96,7 +96,6 @@ opaque mvcc.viewFk
 opaque peer.transportPeer
 opaque promUnaryIc
 opaque prometheus.vecLabels
-opaque reflectM.reflElem
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan

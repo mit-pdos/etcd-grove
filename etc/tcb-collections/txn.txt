@@ -24,5 +24,4 @@ opaque mvcc.kvEncode
 opaque mvcc.viewFk
 opaque peer.transportPeer
 opaque prometheus.vecLabels
-opaque reflectM.reflElem
 opaque trace.otelSpan

@@ -190,7 +190,6 @@ opaque mvcc.kvEncode
 opaque pbModelOf
 opaque peer.transportPeer
 opaque prometheus.vecLabels
-opaque reflectM.reflElem
 opaque snap.dirReadOk
 opaque snapDecode
 opaque storage.dbOpensOk

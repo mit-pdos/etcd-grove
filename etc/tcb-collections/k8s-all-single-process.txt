@@ -293,11 +293,7 @@ opaque pbModelOf
 opaque peer.transportPeer
 opaque promUnaryIc
 opaque prometheus.vecLabels
-opaque reflectM.reflElem
-opaque reflectM.reflNew
-opaque reflectM.reflPtr
 opaque reflectM.reflSliceV
-opaque reflectM.reflType
 opaque reflectM.reflZero
 opaque snap.dirReadOk
 opaque snapDecode
