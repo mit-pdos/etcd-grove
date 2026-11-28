@@ -344,3 +344,147 @@ trust base reads, so this needs the coordinator's decision (the brief's stop rul
   it or the stop takes it from `rnWalClosedW`; (2) approve the tcb baselines with the one `sorry` meanwhile, or
   hold; (3) staff item 3, with (a)'s image change.
 - `/shared/tmp/r3-5/base-wt` is kept: the vocabulary lists in `/shared/tmp/r3-4/post.md` change if (1) lands.
+
+## R3-7 (2026-11-28): item 2 in Lean; item 3 designed
+
+### Coordinator decisions (etcd-grove-03, 2026-11-28)
+
+- **Item 2 approved on the branch:** the conjunct `walIdxLe (2 ^ 61 - 1) Hs` in `walFilesC`'s pure row. It
+  strengthens `bootstrap.wp_proofRestart`'s pre (the axiom assumes less) and adds no vocabulary. The stop
+  side goes through `rnWalClosedW` (internal), **not** `walFiles`; the crash side from the invariant. It goes
+  to coordinator-E in the row-3 confirmation as a change to the approved text (the table below).
+- **Baselines held:** no baseline update with the `sorry`; row 3 is not queued for landing until item 3 closes.
+- **Item 3:** design only in this session (below).
+
+### The conditions, with item 2
+
+| Condition | Where | Text | Direction | State |
+|---|---|---|---|---|
+| F1 (commit-le) | `walFilesC` (`storage/WalRecsCrash.lean`), so `srvFilesCH`, the restart contract's pre, `srvDiskImageAt` | `walCommitLeFrom walFresh Hs` | pre stronger | discharged (stop: `walFilesAt`'s; crash: premise of `walFilesC_crash`) |
+| A-1 | `bootstrapRestartContract`, `bootstrapAtR`, `bootstrapCrashContract` | `uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0` | pre stronger | discharged (R3-5) |
+| **Item 2 (new)** | `walFilesC`'s pure row, beside F1 (same places as F1) | `walIdxLe (2 ^ 61 - 1) Hs` | pre stronger (axiom claims less); no new vocabulary (`walIdxLe` was already in `rnRestartWal`) | discharged: stop via `rnWalClosedW`; crash as a premise of `walFilesC_crash`/`walHistH_crash` (no linked caller: the crash image is not linked); used by `wal.restartOk_startRK` |
+
+### Item 2: what changed (internal unless said)
+
+- `walFilesC` (trusted text): `… ∧ walCommitLeFrom walFresh Hs ∧ walIdxLe (2 ^ 61 - 1) Hs ∧ d.metadata = …`.
+- New `walFilesAt a id cid σ Hs sized` (`WalRecsCrash.lean`, sealed): `walFiles` with its history named
+  (`walSrvHist d.H = Hs`, the reader's `walRead Hs = some σ`, commit-le). Lemmas `walFilesAt_readShape`,
+  `walFilesAt_walFilesC` (takes `walIdxLe … Hs`), `walFilesC_idxLe`; `walFiles_walFilesC` and
+  `srvFiles_srvFilesC` (unused) are gone (`walFiles` does not name its history).
+- `Close`'s clause of `isWalStorage` (`WalApi.lean`, internal: proved by `walClose_law`): pre
+  `walHistH h Hs sized ∗ ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ σ.b ≤ σ.commit⌝`
+  (was `walRecs h σ sized ∗ ⌜σ.b ≤ σ.commit⌝`), post `walFilesAt … σ Hs sized` (was `walFiles`); new
+  `walHistH_closeAU` (`WalRecsH.lean`, `walRecs_closeAU` at the history).
+- `rnDurK_take.law` gives `walHistH h Hs true` with the fold, the commit-le and `walIdxLe` (the invariant's
+  `HistReadOk`), in place of `walRecs h σ true`.
+- `rnWalClosedW γ σ := ∃ cid Hs, walFilesAt … σ Hs true ∗ ⌜walIdxLe (2 ^ 61 - 1) Hs⌝` (`InvRaftNode.lean`);
+  `raftNode.onStop` builds it, `StopShutdown` turns it into the image's `walFilesC`.
+- `wal.restartOk_startRK` takes `hidx` (its `sorry` for it is gone); `NewServer.wp_proofR` reads it off the
+  image's files (`srvFilesCH_idxLe`) before `bootstrap` consumes them.
+- `walFilesC_crash`/`walHistH_crash`: the crash prefix's `walIdxLe` is a premise, which the invariant's
+  `HistReadOk` gives with `walIdxLe_take`.
+
+The `sorry` of `wal.restartOk_startRK` is now item 3's alone (`hrd : HistReads σ Hs`).
+
+### Item 3 design (for coordinator-E)
+
+**(a) Why `HistReads σ Hs` is false.** `HistReads σ Hs` says: at every commit `c` at or above the history's last
+saved commit, the restart's read `walReadAt Hs c` (the snapshot records above `c` dropped, `walKeep c`, the rest
+folded) is `σ`. Concrete Go run (`examples/axiomcx/row3reader/`, `TestSnapBeforeSaveCrash` then
+`TestDanglingSnapRevived`, passing at the examples' pin):
+
+1. A follower saves `Save(hs{T1, commit 5}, entries 1..5)` and `SaveSnapshot(3)` (its own snapshot).
+2. It receives `MsgSnap` at index 10. `raftNode` writes `SaveSnap(10)`: the `.snap.db`, then the WAL record, synced
+   (`wal.go:1423`). This comes before `Save(hs{commit 10}, …)` (`raft.go:266-291`).
+3. It is killed (`kill -9`; in the test, `os.Exit` of the writer child) between the two. The crash prefix is
+   `Hs = [save(C5, 1..5), snap 3, snap 10]`.
+4. The restart reads at the last saved commit, 5. `ValidSnapshotEntries` drops record 10, so
+   `σ = walRead Hs` = base 3, entries `[4 5]`, commit 5 (what `bootstrap` returns, by the test).
+5. `HistReads σ Hs` fails at `c = 10`: `walReadAt Hs 10` keeps record 10, giving base 10 and no entries, `≠ σ`.
+6. This is real behavior, not only a fact about the model. The restarted member appends
+   `Save(hs{commit 12}, 6..12)`, and its next restart reads base 10, entries `[11 12]`: the dangling record is
+   revived. The invariant the restart allocates (`rnDurBodyK`'s `HistReadsK (v, none) σ Hs`) predicts base 3,
+   entries `4..12`, which is wrong.
+
+   The state is not reachable on lean's graceful-only line: `rnDurK_take.law` needs `v.pend = none`, so a stop
+   never closes between `SaveSnap` and `Save`. A restarted generation does inherit a dangling record from a
+   crash, though, and can then stop gracefully with it. So the stop image needs the same treatment as the crash
+   image.
+
+**What the proof needs.** The invariant generalizes its one pending received snapshot (`recsAt`, `HistReadsK`,
+`CertBaseK`) to the history's dangling snapshot records, those above its last saved commit: the read at `c`
+revives those `≤ c`. Each revived read must be an image raft accepts (`ImgOk`). That needs the record's snapshot
+to be committed in the cluster: `snapshotValid cl (SnapshotM.mk [] m)`, the certificate `walOpCert` carries. The
+old generation's invariant holds the certificate (`walHistCertsK`); a restart allocates a new invariant from the
+image alone, and since P5-RESTART option (B) the image carries no certificate of the history it restarts from.
+So the certificates of the **dangling** records (only those: records at or below the last saved commit are
+folded into `σ` or superseded, and `walSnapCert cl σ` covers `σ`'s base) must cross the restart in the image.
+
+**(b) The trusted-text change (proposed).** One new definition, and one conjunct in each of the two image
+predicates, next to the files and outside the axiom's pre:
+
+```lean
+/-- **The history's dangling snapshot records are committed snapshots** (persistent): every snapshot record
+of `Hs` above its last saved commit, which a restart's read drops now and a later commit's read revives
+(`walKeep`), is a valid snapshot of the cluster `cl` (`walOpCert`'s `snapshotValid`). -/
+def walDanglingValid (cl : Cluster) (Hs : WalHist) : IProp GF :=
+  iprop(□ ∀ (m : SnapshotMetadataM) (al : Bool),
+    ⌜WalOpG.snap m al ∈ Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
+      snapshotValid cl (SnapshotM.mk [] m))
+```
+
+- `srvDiskImageAt` (`InvRestart.lean`): `srvFilesC dd id σ D` becomes
+  `(∃ Hs, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl Hs)`.
+- The crash image, at its `srvFilesCH … Hs …` (`InvCrashImage.lean`, `bootstrapCrashContract`'s callers and
+  the crash image predicate): `∗ walDanglingValid γ.cl Hs` at the same `Hs`.
+- **Directions.**
+  - No axiom's own text changes. `bootstrap.wp_proofRestart`'s pre stays `srvFilesCH …` (`bootstrap` reads
+    no certificate), and `bootstrapCrashContract`'s triple is unchanged.
+  - `srvDiskImageAt` and the crash image get **stronger**. The stop and the crash must prove more: the take
+    law gives the certificates from the invariant. The restart may use more.
+  - In the TopLevel TCBs this is a vocabulary change of `srvDiskImageAt`. It adds `walDanglingValid`, built
+    from `snapshotValid`, `walLastHS` and `walKeep`'s threshold, all already in the trust base's vocabulary.
+- **`.snap.db` durability (`sd`).** The linked restart has `sd = fun _ => True` (T6 open), so the conjunct
+  needs no `sd`. Once T6 lands, the fact is R3-2's: "`S.snap.db` exists or the durable `ci ≥ S`", per dangling
+  record. It joins the same conjunct, over the snapshot directory's invariant that the image already names
+  (`snapDirInvH`).
+
+**(c) Alternatives that avoid trusted text: none found.**
+- *Weaken the consumer* (keep `HistReads` only up to the first dangling index, and make a `Save` past it
+  unobservable): fails. Raft does commit past it (step 6 above, which Go does). The invariant then has to show
+  the revived read's base `m` committed, and only the certificate gives that.
+- *Re-derive the certificate after the restart* (from raft's cluster invariant, persistent across the
+  member's crash): raft knows index 10 is committed, but not that the WAL's record `m` (its term, its
+  conf state) is that snapshot. The link between `Hs`'s records and cluster facts is a ghost fact of the
+  dead generation. Only the image crosses the restart, so the link must be stated there.
+- *Put it inside an existing image component instead of a new conjunct:*
+  - In `srvFilesCH`: that changes the axiom's pre (stronger, so the axiom claims less) for a fact `bootstrap`
+    does not use. Rejected: it puts a cluster-level ghost fact in a file predicate.
+  - In `snapDirInvH`'s body: still trusted vocabulary, and it would need `Hs`.
+
+  The new conjunct is the smallest form.
+- *Discharge the certificates from the invariant without generalizing it*: possible only for the stop/crash
+  producers. The restart's allocation still needs `HistReadsK` over dangling records, so the generalization is
+  needed either way.
+
+**Internal work (no further trusted text).**
+1. The invariant body gains `walDanglingValid cl Hs` and generalizes `recsAt`/`HistReadsK`/`CertBaseK` from one
+   pending snapshot to the history's dangling records (`HistReads σ Hs` becomes "the read at `c` is `σ` with the
+   dangling records `≤ c` applied in history order"). This means re-proving each law: save, saveSnap,
+   commit-only enter, crash, take, alloc.
+2. `ImgOk` of a revived read, from its record's `snapshotValid` and the restarted committed log (the base's term
+   agrees at its index). This is the risk, as R3-6 said; it is the same argument as the pending-snapshot case
+   (`recsAt`'s `walSaveSnap`), iterated.
+3. Plumbing:
+   - the take law and the crash law produce `walDanglingValid` (from the body);
+   - `StopShutdown` and the crash image put it in the image;
+   - `NewServer.wp_proofR` reads it and passes it to `rnRestartWal`'s allocation;
+   - `rnRestartWal`'s `HistReads` becomes the generalized form;
+   - `wal.restartOk_startRK`'s `hrd` is discharged, and the last `sorry` goes.
+
+**(d) Estimate.** 3–4 sessions:
+- (1) 1–2 sessions;
+- (2) 1 session (the risk);
+- (3) 0.5 session, plus a full build and tcb.
+
+The trusted text in (b) can be confirmed first, independently: it is about 15 lines.
