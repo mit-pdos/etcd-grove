@@ -109,7 +109,9 @@ abbrev setupNode.spec : Prop :=
             cfg := cfgState (GMap.listToSet ps) ∅, tc := W64 1 } ∗
         peers ↦*{dq} pv ∗
         -- (step 5, A8.3) the completion witness
-        bootDoneG γ.reTrace cv.ID' }}
+        bootDoneG γ.reTrace cv.ID' ∗
+        -- (pr-nocrash etcd#22223) the configuration back
+        cfgBack c cv }}
 
 end spec
 

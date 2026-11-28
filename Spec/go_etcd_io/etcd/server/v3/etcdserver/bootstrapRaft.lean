@@ -58,7 +58,10 @@ abbrev bootstrapRaft.spec : Prop :=
   bootGo.urlsNe U →
   bw.haveWAL' = false → bw.st' = null → bw.ents' = slice.nil → bw.snapshot' = null →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      zapLoggerOk cfg.Logger' ∗ c ↦{dq} bc ∗ w ↦{dqw} bw ∗
+      zapLoggerOk cfg.Logger' ∗
+      -- (pr-nocrash etcd#22223) `bootstrapRaftFromCluster`'s: `RaftAsyncStorageWrites` off
+      featureIs cfg.ServerFeatureGate' go!"RaftAsyncStorageWrites" false ∗
+      c ↦{dq} bc ∗ w ↦{dqw} bw ∗
       membership.isRaftCluster bc.cl' ∗
       membership.clusterCid bc.cl' (bootGo.cid U cfg.InitialClusterToken') ∗
       membership.clusterMem bc.cl' (bootGo.memMap U cfg.InitialClusterToken') ∗

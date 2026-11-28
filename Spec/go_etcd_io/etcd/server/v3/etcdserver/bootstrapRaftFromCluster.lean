@@ -44,7 +44,11 @@ abbrev bootstrapRaftFromCluster.spec : Prop :=
   bootCfgOk cfg → bootGo.membersOk cfg U → bootGo.idRaftOk cfg U → bootGo.urlsNe U →
   bw.st' = null → bw.ents' = slice.nil → bw.snapshot' = null →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      zapLoggerOk cfg.Logger' ∗ ids ↦*{dqi} bootGo.ps U cfg.InitialClusterToken' ∗ w ↦{dqw} bw ∗
+      zapLoggerOk cfg.Logger' ∗
+      -- (pr-nocrash etcd#22223) `raftConfig` asks the gate for `RaftAsyncStorageWrites`: off (the
+      -- asynchronous storage writes' path is not proved; the deployment's gate answers its default, true)
+      featureIs cfg.ServerFeatureGate' go!"RaftAsyncStorageWrites" false ∗
+      ids ↦*{dqi} bootGo.ps U cfg.InitialClusterToken' ∗ w ↦{dqw} bw ∗
       membership.isRaftCluster cl ∗
       membership.clusterCid cl (bootGo.cid U cfg.InitialClusterToken') ∗
       membership.clusterMem cl (bootGo.memMap U cfg.InitialClusterToken') ∗

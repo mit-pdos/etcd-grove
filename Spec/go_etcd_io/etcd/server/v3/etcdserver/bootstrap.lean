@@ -72,6 +72,9 @@ abbrev bootstrap.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       ⌜bootCfgOk cfg ∧ bootCfgFresh cfg U ∧ N + 7 + bootWB ≤ backend.wbInit ∧ storage.dbOpensOk⌝ ∗
       zapLoggerOk cfg.Logger' ∗
+      -- (pr-nocrash etcd#22223) `raftConfig` asks the gate for `RaftAsyncStorageWrites` (a nil gate
+      -- panics): off (the asynchronous storage writes' path is not proved; the default gate answers true)
+      featureIs cfg.ServerFeatureGate' go!"RaftAsyncStorageWrites" false ∗
       (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
       ⌜EtcdVerifyOff⌝ ∗ bootCfgRO cfg U ∗ memStorRegAuth (∅ : GMap Loc MemStorNamesRec) ∗
       wal.bootRes cfg }}

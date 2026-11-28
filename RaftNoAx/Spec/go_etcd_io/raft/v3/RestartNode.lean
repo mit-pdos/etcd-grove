@@ -135,7 +135,9 @@ abbrev RestartNode.spec : Prop :=
         nodeDriver n γ N ⟨interface.ok si, l, σ.hs, none, K, S, StateFollower⟩ ∗
         nodeConfig n γ N ⟨a, m⟩ ∗
         nodeRunning n γ N 1 ∗ nodeTagPin γ n SV ∗ nodeArm n γ x ∗
-        Q S ∗ F K }}
+        Q S ∗ F K ∗
+        -- (pr-nocrash etcd#22223) the configuration back (etcd reads its `ID` and `AsyncStorageWrites`)
+        cfgBack c cv }}
 
 end spec
 

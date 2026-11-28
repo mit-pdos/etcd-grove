@@ -93,7 +93,7 @@ theorem bootstrap.wp_proof
     (hWrap : fmt.ErrorfWrap.spec (GF := GF) (hG := hG)) :
     bootstrap.spec (GF := GF) (hG := hG) := by
   intro _ _ cfg U γ N Hnf Hidr Hune HU Hfips HiOk Hvs Hlog Hmem
-  wp_start as ⟨%Hpure, #Hzlg, Hfg, Hvoff, #Hro, Hrauth, Hres⟩
+  wp_start as ⟨%Hpure, #Hzlg, #Hraw, Hfg, Hvoff, #Hro, Hrauth, Hres⟩
   obtain ⟨Hcok, Hfresh, Hwb, Hdb⟩ := Hpure
   wp_auto
   ipersist cfg

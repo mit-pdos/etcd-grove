@@ -79,7 +79,7 @@ theorem setupNode.wp_proof
     A1 S3 A2 A3 A4 A5 S6 A7 HAR (.inl Hhs) (.inl P10) A8 A9 A10
     (fun _ => ⟨Hhs, S1, S2, Q1, Q2, Q3, Q4, Q5⟩)
     $$ [Hc HR Hcs]
-    as %rn %err ⟨⟨#Hnscap, HR'⟩, #Hnc, %s, %r, Hfresh, %Herr, %Hsn2, Hcap⟩
+    as %rn %err ⟨Hcfgb, ⟨#Hnscap, HR'⟩, #Hnc, %s, %r, Hfresh, %Herr, %Hsn2, Hcap⟩
   · iframe Hc Hlg HR Hcs
     isplitr
     · iintro !> !>
@@ -106,7 +106,7 @@ theorem setupNode.wp_proof
   iapply HΦ
   iframe HR'
   iexists nv, rn
-  iframe n Hchans Hrn Hpeers HbD
+  iframe n Hchans Hrn Hpeers HbD Hcfgb
   ipureintro; exact Hnvrn
 
 end proof

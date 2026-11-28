@@ -139,7 +139,7 @@ abbrev StartNode.gatedSpec : Prop :=
         isNode n γ N cv.ID' ∗ nodeDriver n γ N (NodeDriverState.init (interface.ok si) K) ∗
         nodeConfig n γ N ⟨0, Membership.simple (GMap.listToSet vs)⟩ ∗
         nodeRunning n γ N 1 ∗ nodeTagPin γ n SV ∗ nodeArm n γ x ∗ Q ∗ F K ∗ peers ↦*{dq} pv ∗
-        startDoneB γ cv.ID' }}
+        startDoneB γ cv.ID' ∗ cfgBack c cv }}
 
 /-- For an untraced cluster, the gated statement is `StartNode.spec`'s: the gate's only content is
 the nil logger, `StartNode.spec`'s premise (and the post's `startDoneB` is `True`, `startDoneB_untraced`). -/

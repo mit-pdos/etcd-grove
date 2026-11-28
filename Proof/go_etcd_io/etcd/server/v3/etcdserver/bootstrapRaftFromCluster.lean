@@ -154,7 +154,7 @@ theorem bootstrapRaftFromCluster.wp_proof
     (hCfg : raftConfig.spec (GF := GF) (hG := hG)) :
     bootstrapRaftFromCluster.spec (GF := GF) (hG := hG) := by
   intro cfg U cl ids w bw dqi dqw Hcok Hmok Hidr Hune Hst Hents Hsnap
-  wp_start as ⟨#Hzlg, Hids, Hw, #Hrc, #Hcid, Hmem, Hauth⟩
+  wp_start as ⟨#Hzlg, #Hraw, Hids, Hw, #Hrc, #Hcid, Hmem, Hauth⟩
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit
@@ -318,7 +318,7 @@ theorem bootstrapRaftFromCluster.wp_proof
   -- the storage registered
   imod (memStorReg_register (∅ : GMap Loc MemStorNamesRec) ms γs rfl) $$ Hauth with ⟨Hauth, #Hreg⟩
   -- `raftConfig(cfg, uint64(member.ID), s)`
-  wp_apply (hCfg cfg mv.ID' ms) as %cfgl ⟨%lok, Hcv, #Hlok⟩
+  wp_apply (hCfg cfg mv.ID' ms false) as %cfgl ⟨%lok, Hcv, #Hlok⟩
   try (· iframe #)
   try wp_auto
   have hid : mv.ID' = bootGo.id cfg U := Hmbid

@@ -30,14 +30,20 @@ theorem raftConfig.wp_proof
     (hNamed : zap.Logger.Named.spec (GF := GF) (hG := hG))
     (hNRL : NewRaftLoggerZap.spec (GF := GF) (hG := hG)) :
     raftConfig.spec (GF := GF) (hG := hG) := by
-  intro cfg id s
-  wp_start as #Hzlg
+  intro cfg id s b
+  wp_start as ⟨#Hzlg, #Hfg⟩
+  iunfold featureIs at Hfg
+  icases Hfg with ⟨%fi, %Hfi, #Hen⟩
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   wp_auto
   try ipersist cfg
   try ihave #Hcf := cfg
   try iStructNamedSuffix Hcf "F"
+  try wp_auto
+  rw [Hfi]
+  try wp_auto
+  wp_apply Hen $$ []
   try wp_auto
   wp_apply (hNamed cfg.Logger' go!"raft") as %l' #Hl'
   · iframe #

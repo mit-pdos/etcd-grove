@@ -188,7 +188,7 @@ abbrev newRaft.spec : Prop :=
     (App (Val #(functions newRaft [])) (Val #c))
   {{ (r : Loc) (s : NState) (cv' : Config), RET #r;
       R' ∗ ownRaftPhysC cs'.cfg r cv.ID' s ∗
-      c ↦ cv' ∗ ⌜cv'.AsyncStorageWrites' = cv.AsyncStorageWrites'⌝ ∗
+      c ↦ cv' ∗ ⌜cv'.AsyncStorageWrites' = cv.AsyncStorageWrites' ∧ cv'.ID' = cv.ID'⌝ ∗
       ⌜NStateWf s ∧
         s.term = hs.Term' ∧
         s.vote = hs.Vote' ∧

@@ -34,7 +34,7 @@ theorem bootstrapRaft.wp_proof
     (hFC : bootstrapRaftFromCluster.spec (GF := GF) (hG := hG)) :
     bootstrapRaft.spec (GF := GF) (hG := hG) := by
   intro cfg U c w bc bw dq dqw Hnc Hcok Hmok Hidr Hune Hhw Hst Hents Hsnap
-  wp_start as ⟨#Hzlg, Hc, Hw, #Hrc, #Hcid, Hmem, Hauth⟩
+  wp_start as ⟨#Hzlg, #Hraw, Hc, Hw, #Hrc, #Hcid, Hmem, Hauth⟩
   ihave #Hmpkg : isPkgInit (PROP := IProp GF)
       pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.membership $$ []
   · iPkgInit

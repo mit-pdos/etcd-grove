@@ -1132,5 +1132,21 @@ instance ready_countable : Pos.Countable Ready :=
 
 end readyCountable
 
+section cfgBack
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+
+/-- (pr-nocrash etcd#22223, 2026-11-28) **The configuration handed back** by `NewRawNode`, `setupNode`,
+`StartNode` and `RestartNode`: `c` at the configuration `Config.validate` left (its defaults filled
+in), its `ID` and `AsyncStorageWrites` the caller's (etcd's `bootstrappedRaft.newRaftNode` reads both
+after `StartNode`/`RestartNode`). -/
+def cfgBack (c : Loc) (cv : go_etcd_io.raft.v3.Config) : IProp GF :=
+  iprop(∃ cv' : go_etcd_io.raft.v3.Config, c ↦ cv' ∗
+    ⌜cv'.ID' = cv.ID' ∧ cv'.AsyncStorageWrites' = cv.AsyncStorageWrites'⌝)
+
+end cfgBack
+
 end EtcdGrove
 end Perennial

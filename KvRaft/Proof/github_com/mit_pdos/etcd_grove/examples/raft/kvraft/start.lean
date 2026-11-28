@@ -583,7 +583,7 @@ theorem start.wp_proof
       (by rw [Hbl0]; omega) Hinit Hns HcTL Htr0 fl.x)
     $$ [$Hraft $Hcv $Hlogger $HisC $Hfits Hvac Hau Hrs]
     as %nd ⟨%n, %S', %l, %K, %Hnd, #HisNode, #Hl', %Hllen, %HS1b, Hdrv, Hncfg, Hrun, -, Harm, ⟨Hwr, %HS'⟩,
-      ⟨Hmeta, #HmsInv⟩⟩
+      ⟨Hmeta, #HmsInv⟩, -⟩
   · rw [HcID, ← Hiface, HA]
     iframe Hvac Hrs
     isplitl [Hau]
