@@ -89,11 +89,6 @@ noncomputable def timeoutConn.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 
 attribute [irreducible] timeoutConn.ty
 
-noncomputable def rwTimeoutDialer.ty [GooseExts] [GoGlobalContext] : go.GoType :=
-  (go.GoType.Named go!"go.etcd.io/etcd/client/pkg/v3/transport.rwTimeoutDialer" [])
-
-attribute [irreducible] rwTimeoutDialer.ty
-
 noncomputable def rwTimeoutListener.ty [GooseExts] [GoGlobalContext] : go.GoType :=
   (go.GoType.Named go!"go.etcd.io/etcd/client/pkg/v3/transport.rwTimeoutListener" [])
 
@@ -128,8 +123,6 @@ opaque tlsCheckFunc.underlying [GooseExts] [GoGlobalContext] : go.GoType
 opaque Controls.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque timeoutConn.underlying [GooseExts] [GoGlobalContext] : go.GoType
-
-opaque rwTimeoutDialer.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
 opaque rwTimeoutListener.underlying [GooseExts] [GoGlobalContext] : go.GoType
 
@@ -220,6 +213,9 @@ noncomputable def setReusePort [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def setReuseAddress [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/pkg/v3/transport.setReuseAddress"
 
+noncomputable def withTimeouts [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/client/pkg/v3/transport.withTimeouts"
+
 noncomputable def NewTimeoutListener [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/pkg/v3/transport.NewTimeoutListener"
 
@@ -231,6 +227,9 @@ noncomputable def ValidateSecureEndpoints [GooseExts] [GoGlobalContext] : GoStri
 
 noncomputable def NewTransport [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/pkg/v3/transport.NewTransport"
+
+noncomputable def newTransport [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/client/pkg/v3/transport.newTransport"
 
 noncomputable def NewUnixListener [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/client/pkg/v3/transport.NewUnixListener"
@@ -695,25 +694,6 @@ attribute [instance] timeoutConn.TypeAssumptions.type_repr
   timeoutConn.TypeAssumptions.method_set
   timeoutConn.TypeAssumptions.ptr_method_set
 
-opaque rwTimeoutDialer.nonempty_type : NonemptyType.{0}
-def rwTimeoutDialer : Type := rwTimeoutDialer.nonempty_type.type
-instance rwTimeoutDialer.nonempty : Nonempty rwTimeoutDialer := rwTimeoutDialer.nonempty_type.property
-opaque rwTimeoutDialer.zero_val : ZeroVal rwTimeoutDialer := ⟨Classical.ofNonempty⟩
-attribute [instance] rwTimeoutDialer.zero_val
-
-class rwTimeoutDialer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying rwTimeoutDialer.underlying rwTimeoutDialer
-  underlying : go.UnderlyingDirectedEq rwTimeoutDialer.ty rwTimeoutDialer.underlying
-  isUnderlying : go.IsUnderlying rwTimeoutDialer.underlying rwTimeoutDialer.underlying
-  method_set : go.MethodSetIs rwTimeoutDialer.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType rwTimeoutDialer.ty) [(go!"Dial", (some (go.signature.Signature [go.string, go.string] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"DialContext", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, go.string] false [(go.GoType.Named go!"net.Conn" []), go.error]))), (go!"DialIP", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.Named go!"net/netip.Addr" []), (go.GoType.Named go!"net/netip.Addr" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net.IPConn" [])), go.error]))), (go!"DialTCP", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net.TCPConn" [])), go.error]))), (go!"DialUDP", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.Named go!"net/netip.AddrPort" []), (go.GoType.Named go!"net/netip.AddrPort" [])] false [(go.GoType.PointerType (go.GoType.Named go!"net.UDPConn" [])), go.error]))), (go!"DialUnix", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), go.string, (go.GoType.PointerType (go.GoType.Named go!"net.UnixAddr" [])), (go.GoType.PointerType (go.GoType.Named go!"net.UnixAddr" []))] false [(go.GoType.PointerType (go.GoType.Named go!"net.UnixConn" [])), go.error]))), (go!"MultipathTCP", (some (go.signature.Signature [] false [go.bool]))), (go!"SetMultipathTCP", (some (go.signature.Signature [go.bool] false []))), (go!"net.deadline", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" []), (go.GoType.Named go!"time.Time" [])] false [(go.GoType.Named go!"time.Time" [])]))), (go!"net.dialCtx", (some (go.signature.Signature [(go.GoType.Named go!"context.Context" [])] false [(go.GoType.Named go!"context.Context" []), (go.GoType.Named go!"context.CancelFunc" [])]))), (go!"net.dualStack", (some (go.signature.Signature [] false [go.bool]))), (go!"net.fallbackDelay", (some (go.signature.Signature [] false [(go.GoType.Named go!"time.Duration" [])]))), (go!"net.resolver", (some (go.signature.Signature [] false [(go.GoType.PointerType (go.GoType.Named go!"net.Resolver" []))])))]
-
-attribute [instance] rwTimeoutDialer.TypeAssumptions.type_repr
-  rwTimeoutDialer.TypeAssumptions.underlying
-  rwTimeoutDialer.TypeAssumptions.isUnderlying
-  rwTimeoutDialer.TypeAssumptions.method_set
-  rwTimeoutDialer.TypeAssumptions.ptr_method_set
-
 opaque rwTimeoutListener.nonempty_type : NonemptyType.{0}
 def rwTimeoutListener : Type := rwTimeoutListener.nonempty_type.type
 instance rwTimeoutListener.nonempty : Nonempty rwTimeoutListener := rwTimeoutListener.nonempty_type.property
@@ -785,7 +765,6 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   Controls_instance : Controls.TypeAssumptions
   SocketOpts_instance : SocketOpts.TypeAssumptions
   timeoutConn_instance : timeoutConn.TypeAssumptions
-  rwTimeoutDialer_instance : rwTimeoutDialer.TypeAssumptions
   rwTimeoutListener_instance : rwTimeoutListener.TypeAssumptions
   unixTransport_instance : unixTransport.TypeAssumptions
   unixListener_instance : unixListener.TypeAssumptions
@@ -808,7 +787,6 @@ attribute [instance] Assumptions.keepaliveListener_instance
   Assumptions.Controls_instance
   Assumptions.SocketOpts_instance
   Assumptions.timeoutConn_instance
-  Assumptions.rwTimeoutDialer_instance
   Assumptions.rwTimeoutListener_instance
   Assumptions.unixTransport_instance
   Assumptions.unixListener_instance

@@ -681,25 +681,6 @@ noncomputable instance timeoutConn_into_val_typed :
 end def_
 end timeoutConn
 
-namespace rwTimeoutDialer
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : go_etcd_io.etcd.client.pkg.v3.transport.Assumptions]
-
-noncomputable instance rwTimeoutDialer_typed_pointsto :
-    TypedPointsto (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer :=
-  sorry -- axiomatized type
-
-noncomputable instance rwTimeoutDialer_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer go_etcd_io.etcd.client.pkg.v3.transport.rwTimeoutDialer.underlying :=
-  sorry -- axiomatized type
-
-end def_
-end rwTimeoutDialer
-
 namespace rwTimeoutListener
 section def_
 

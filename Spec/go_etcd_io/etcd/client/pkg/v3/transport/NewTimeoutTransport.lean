@@ -29,11 +29,14 @@ variable [sem : go.Semantics]
 /-- **`NewTimeoutTransport(info, dt, rd, wr)`**: an error, or an `*http.Transport` that is a round
 tripper of any network `H` (`http.roundTripperOk`).
 
-Against etcd's `client/pkg/transport/timeout_transport.go` (the fork's pin): `NewTransport(info, dt)`
-(an `*http.Transport` with `info`'s TLS configuration, `info.ClientConfig()`, or the error of reading
-its certificates),
-`MaxIdleConnsPerHost` set, and its `Dial` a `rwTimeoutDialer` (a `net.Dialer` with the dial timeout,
-whose connections set read and write deadlines `rd`, `wr` before each read and write when non-zero).
+Against etcd's `client/pkg/transport/timeout_transport.go` (the fork's pin with etcd-io/etcd#22639
+applied): `newTransport(info, dt, rd, wr)` (an `*http.Transport` with `info`'s TLS configuration,
+`info.ClientConfig()`, or the error of reading its certificates), `MaxIdleConnsPerHost` set; its
+`DialContext` (and its `unix` transport's) is a `net.Dialer`'s with the dial timeout wrapped by
+`withTimeouts`, whose connections set read and write deadlines `rd`, `wr` before each read and write
+when non-zero (a failed dial returns the dialer's error and a nil connection). (Before #22639 the
+timeouts were applied by a `rwTimeoutDialer` set as the transport's deprecated `Dial`, which
+`DialContext` took precedence over; either way a deadline only makes more `RoundTrip`s fail.)
 Go's `http.Transport` is a client of the HTTP boundary (`http.roundTripperOk`'s docstring: a
 `RoundTrip` fails, with a `net/http` error, or returns the response a handler run of the request
 wrote, or one the server made itself; a deadline only makes more `RoundTrip`s and reads fail, which
