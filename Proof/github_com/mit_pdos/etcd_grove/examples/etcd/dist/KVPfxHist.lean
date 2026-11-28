@@ -595,6 +595,73 @@ theorem kvPfxP_readAuHE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
     iintro !>
     iexact HQ
 
+/-- **`kvPfxP_readAuHE` with a committer's resource** (K8-21): the read's commit at `b` takes `T b` (at the state read) from the
+committer (a token handed at the read, as `k8s.rwHandAu`'s `b = true`), and the step gives `Q b σ`, not
+necessarily persistent. -/
+theorem kvPfxP_readAuHET (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
+    (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
+    (σ₀ : KVState) (s : String) (hs : s ≠ "share")
+    (W : PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
+    (T : Bool → KVState → IProp GF) (Q : Bool → KVState → IProp GF) :
+    kvPfxHP γk p γ okp γh σ₀ ∗
+      inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
+      monoListLbOwn γh l0 ∗
+      □ (∀ b σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+        monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ T b σ -∗ |={E \ ↑client.kvClientN}=>
+          (monoListAuthOwn γh 1 σ.changes ∗ W (pfxVH p σ) ∗ Q b σ)) ⊢
+    □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ E, ∅
+      <{ ∀∀ (b : Bool), etcdKV γk σ ∗ ⌜kvRoom σ⌝ ∗ T b σ, COMM Q b σ }> := by
+  have Hm := hE
+  have Hm2 := kvShareN_maskE E hE s hs
+  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hstep⟩
+  iunfold kvPfxHP at Hpfx
+  icases Hpfx with ⟨%ps, %i, %ok, %Hps, #Hsh⟩
+  obtain ⟨Hap, Hi, Hok⟩ := Hps
+  iunfold kvPfxInvP at Hsh
+  iintro !>
+  iauintro
+  unfold atomic_acc
+  iinv Hinv with >Hw Hclosew
+  icases Hw with ⟨%v, Hhalf, HW⟩
+  iinv Hsh with >Hs Hcloses
+  icases Hs with ⟨%σ, Hσ, Hviews, Hh, %Hσok⟩
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iexists σ
+  iframe Hσ
+  isplit
+  · iintro Hσ
+    imod Hmask with -
+    imod Hcloses $$ [Hσ Hviews Hh] with -
+    · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok
+    imod Hclosew $$ [Hhalf HW] with -
+    · inext; iexists v; iframe Hhalf HW
+    imodintro
+    itrivial
+  · iintro %b ⟨Hσ, %Hroom, HT⟩
+    imod Hmask with -
+    ihave %Hp := mono_list_auth_lb_valid (GF := GF) γh 1 σ.changes l0 $$ Hh Hl0
+    icases (viewsP_acc ps i p γ Hi σ).1 $$ Hviews with ⟨Hown, Hrest⟩
+    ihave %Hv := ghostVar_agree γ v _ (pfxVH p σ) _ $$ Hhalf Hown
+    subst Hv
+    have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ :=
+      ⟨Hp.2, Hσok.1, fun cs hcs c hc hpc =>
+        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc), Hroom⟩
+    imod (fupd_mask_subseteq (kvPfxCbE_subE E s)) with Hclcb
+    imod Hstep $$ %b %σ %hpre' Hh HW HT with ⟨Hh, HW, HQ⟩
+    imod Hclcb with -
+    imod Hcloses $$ [Hσ Hown Hrest Hh] with -
+    · inext; iexists σ; iframe Hσ Hh
+      isplitl [Hown Hrest]
+      · iapply (viewsP_acc ps i p γ Hi σ).2
+        iframe Hown Hrest
+      ipureintro; exact Hσok
+    imod Hclosew $$ [Hhalf HW] with -
+    · inext; iexists (pfxVH p σ); iframe Hhalf HW
+    imodintro
+    iexact HQ
+
 /-- **An owner's persistent read update of the KV, reading the history** (F5): `kvPfx_readAu`'s, the step
 also learning that the state's changes extend `l0` (a lower bound the caller has), its compaction revision
 and base, that its changes keep the owner's discipline, and holding the history's authority over the

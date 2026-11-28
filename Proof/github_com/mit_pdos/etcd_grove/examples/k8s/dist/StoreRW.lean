@@ -57,47 +57,27 @@ instance rwCallD_persistent (γ : KNames) (g0 : HSt) (γt : GName) (x : Input)
     (Φ : val → IProp GF) : Persistent (rwCallD (GF := GF) γ g0 γt x Φ) := by
   unfold rwCallD; infer_instance
 
-/-- **A `Delete` or `GuaranteedUpdate` whose prophecy says it answers, on the shared KV** (`rw_au`, then
-`k8sAuRW_kvAu1` at the transaction `op`): given the token `γt`, the client's one-shot update of etcd at `op`
-is the share's (`kvPfxP_au1H`). At its firing the store catches up (`kInvDV_catchup`, to `σc`), learns
-`kvSeen` at the real state `σ` (`kvSeen_sameL`), hence `A σ`, and applies the condition `h` at `σ`: when `ok
-σ || hand σ` it takes its step (`invD_fire`, `kOkD_ok`), commits lintest's update with the model's output
-(`linUD_commit`) and keeps the token in the call's invariant; otherwise etcd's state does not move and the
-token comes back. -/
-theorem rwD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γk : KVNames)
-    (γs γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
+/-- **`rwD_au`'s step, at any next state `f`** (K8-21): the callback of the share's update (`kvPfxP_au1HRW`,
+or `kvPfxP_readAuHTRW` at `f := id` for the read law's hand). -/
+theorem rwD_cb (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
+    (γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
     (eD eU : GoInterface) (x : Input) (hx : InOk x) (hval : x.Val'.length ≤ 2 ^ 20)
     (hk : x.Kind' = W64 1 ∨ x.Kind' = W64 2) (γt : GName) (Φ : val → IProp GF)
-    (op : KVOp) (hop : op.isKV) (hloc : etcd_dist.PfxLocal regP (kvOpStep op))
-    (hokS : ∀ σ new, (kvOpStep op σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ ch ∈ cs, okS ch)
-    (ok hand : KVState → Bool) (A : KVState → Prop)
+    (ok hand : KVState → Bool) (A : KVState → Prop) (f : KVState → KVState)
     (h : ∀ σ, kvWf c σ → σ.rev + 2 < 2 ^ 63 → A σ →
-      (ok σ = true → kvWf c (kvOpStep op σ) ∧
-        c.abs (kvOpStep op σ) = (kStep eD eU x (c.abs σ)).1) ∧
-      (ok σ = false → kvOpStep op σ = σ ∧ (hand σ = true → (kStep eD eU x (c.abs σ)).1 = c.abs σ)))
-    (hkeys : ∀ σ, kvWf c σ → KeysIn c.pfx σ (kvOpStep op σ))
-    (hone : ∀ σ, kvWf c σ → KvOne σ (kvOpStep op σ)) :
-    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
-      rwCallD γ g0 γt x Φ ∗ □ (∀ σ, kvSeen c.γh σ -∗ ⌜A σ⌝) ⊢
-    □ (dghostVar γt (DFrac.own 1) () -∗
-      kvOpAu1RW γk op (fun σ => iprop(
-        (if ok σ || hand σ then
+      (ok σ = true → kvWf c (f σ) ∧ c.abs (f σ) = (kStep eD eU x (c.abs σ)).1) ∧
+      (ok σ = false → f σ = σ ∧ (hand σ = true → (kStep eD eU x (c.abs σ)).1 = c.abs σ)))
+    (hkeys : ∀ σ, kvWf c σ → KeysIn c.pfx σ (f σ)) (hnext : ∀ σ, kvWf c σ → KvNext σ (f σ)) :
+    rwCallD γ g0 γt x Φ ∗ □ (∀ σ, kvSeen c.γh σ -∗ ⌜A σ⌝) ⊢
+    ∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ⌝ -∗
+      monoListAuthOwn γsh 1 σ.changes -∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP σ) -∗ dghostVar γt (DFrac.own 1) () -∗ |={kvPfxCbRW}=>
+      (monoListAuthOwn γsh 1 (f σ).changes ∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP (f σ)) ∗
+        ((if ok σ || hand σ then
           contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2
-        else dghostVar γt (DFrac.own 1) ()) ∗ rdFacts c σ ∗ ⌜A σ⌝))) := by
+        else dghostVar γt (DFrac.own 1) ()) ∗ rdFacts c σ ∗ ⌜A σ⌝)) := by
   have Hcm := callN_cbRW
   have HE := drvED_cb_callRW
-  unfold kInvD drvDInvN kInvDBody kvOpAu1RW
-  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hc, #HA⟩
-  iintro !> Htok
-  iapply (kvPfxP_au1HRW γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
-    (kvOpStep op) hloc hokS)
-  isplitl []
-  · iexact Hpfx
-  isplitl []
-  · iexact Hinv
-  isplitl []
-  · iexact Hl0
-  iintro %σ %Hpre Ha HW
+  iintro ⟨#Hc, #HA⟩ %σ %Hpre Ha HW Htok
   obtain ⟨-, he, -, hroom⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
@@ -114,15 +94,15 @@ theorem rwD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γ
   have hst := h σ hwσ hr HAσ
   by_cases hb : (ok σ || hand σ) = true
   · -- the linearization point
-    have hlin : kvWf c (kvOpStep op σ) ∧
-        c.abs (kvOpStep op σ) = (kStep eD eU x (c.abs σ)).1 := by
+    have hlin : kvWf c (f σ) ∧
+        c.abs (f σ) = (kStep eD eU x (c.abs σ)).1 := by
       cases hokσ : ok σ
       · obtain ⟨hid, hhd⟩ := hst.2 hokσ
         have hh' : hand σ = true := by simpa [hokσ] using hb
         rw [hid]; exact ⟨hwσ, (hhd hh').symm⟩
       · exact hst.1 hokσ
     obtain ⟨hw', habs'⟩ := hlin
-    have hn : KvNext σ (kvOpStep op σ) := kvNext_step op σ hop (hone σ hwσ)
+    have hn : KvNext σ (f σ) := hnext σ hwσ
     have hac := abs_sameL c hs
     ihave ⟨Hs, #Hone⟩ := histOwn_one c σc $$ Hs
     imod (invD_fire γ c hs hn hok.wf hw' hroom (kStep_oneKey c eD eU x σ _ habs')) $$ [Hr Hs]
@@ -157,8 +137,8 @@ theorem rwD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γ
       · inext
         iright
         iexact Htok
-      have hpre : σ.changes <+: (kvOpStep op σ).changes := (kvNext_ext hn).2.2
-      imod (monoListAuthOwn_update (GF := GF) (kvOpStep op σ).changes hpre) $$ Ha with ⟨Ha, #Hlb⟩
+      have hpre : σ.changes <+: (f σ).changes := (kvNext_ext hn).2.2
+      imod (monoListAuthOwn_update (GF := GF) (f σ).changes hpre) $$ Ha with ⟨Ha, #Hlb⟩
       imodintro
       iframe Ha
       isplitr [HΦ]
@@ -187,7 +167,135 @@ theorem rwD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γ
   · -- a plain read: etcd's state does not move, the token comes back
     have hb' : (ok σ || hand σ) = false := by simpa using hb
     have hokσ : ok σ = false := by simp only [Bool.or_eq_false_iff] at hb'; exact hb'.1
-    have hid : kvOpStep op σ = σ := (hst.2 hokσ).1
+    have hid : f σ = σ := (hst.2 hokσ).1
+    ihave HW : kInvDW γ c g0 σ₀ σc $$ [Hh Hp Hr Hs]
+    · iunfold kInvDW
+      iexists hh, S, M, nx
+      iframe
+      ipureintro; exact ⟨hel, hrun, hok⟩
+    ihave ⟨Ha, HW⟩ := kInvDV_of_sameL γ c g0 γsh (1 : Qp) hs $$ [Ha HW]
+    · iframe
+    rw [hid]
+    imodintro
+    iframe Ha HW
+    simp only [hb', Bool.false_eq_true, ↓reduceIte]
+    iframe Htok
+    unfold rdFacts
+    iframe Hseenσ
+    ipureintro; exact ⟨⟨hwσ, hr⟩, HAσ⟩
+
+/-- **A `Delete` or `GuaranteedUpdate` whose prophecy says it answers, on the shared KV** (`rw_au`, then
+`k8sAuRW_kvAu1` at the transaction `op`): given the token `γt`, the client's one-shot update of etcd at `op`
+is the share's (`kvPfxP_au1H`). At its firing the store catches up (`kInvDV_catchup`, to `σc`), learns
+`kvSeen` at the real state `σ` (`kvSeen_sameL`), hence `A σ`, and applies the condition `h` at `σ`: when `ok
+σ || hand σ` it takes its step (`invD_fire`, `kOkD_ok`), commits lintest's update with the model's output
+(`linUD_commit`) and keeps the token in the call's invariant; otherwise etcd's state does not move and the
+token comes back. -/
+theorem rwD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γk : KVNames)
+    (γs γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
+    (eD eU : GoInterface) (x : Input) (hx : InOk x) (hval : x.Val'.length ≤ 2 ^ 20)
+    (hk : x.Kind' = W64 1 ∨ x.Kind' = W64 2) (γt : GName) (Φ : val → IProp GF)
+    (op : KVOp) (hop : op.isKV) (hloc : etcd_dist.PfxLocal regP (kvOpStep op))
+    (hokS : ∀ σ new, (kvOpStep op σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ ch ∈ cs, okS ch)
+    (ok hand : KVState → Bool) (A : KVState → Prop)
+    (h : ∀ σ, kvWf c σ → σ.rev + 2 < 2 ^ 63 → A σ →
+      (ok σ = true → kvWf c (kvOpStep op σ) ∧
+        c.abs (kvOpStep op σ) = (kStep eD eU x (c.abs σ)).1) ∧
+      (ok σ = false → kvOpStep op σ = σ ∧ (hand σ = true → (kStep eD eU x (c.abs σ)).1 = c.abs σ)))
+    (hkeys : ∀ σ, kvWf c σ → KeysIn c.pfx σ (kvOpStep op σ))
+    (hone : ∀ σ, kvWf c σ → KvOne σ (kvOpStep op σ)) :
+    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
+      rwCallD γ g0 γt x Φ ∗ □ (∀ σ, kvSeen c.γh σ -∗ ⌜A σ⌝) ⊢
+    □ (dghostVar γt (DFrac.own 1) () -∗
+      kvOpAu1RW γk op (fun σ => iprop(
+        (if ok σ || hand σ then
+          contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2
+        else dghostVar γt (DFrac.own 1) ()) ∗ rdFacts c σ ∗ ⌜A σ⌝))) := by
+  unfold kInvD drvDInvN kInvDBody kvOpAu1RW
+  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hc, #HA⟩
+  iintro !> Htok
+  iapply (kvPfxP_au1HRW γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
+    (kvOpStep op) hloc hokS)
+  isplitl []
+  · iexact Hpfx
+  isplitl []
+  · iexact Hinv
+  isplitl []
+  · iexact Hl0
+  iintro %σ %Hpre Ha HW
+  ihave Hcb := (rwD_cb γ c hc g0 γsh okS σ₀ l0 eD eU x hx hval hk γt Φ ok hand A (kvOpStep op) h hkeys
+    (fun σ hw => kvNext_step op σ hop (hone σ hw))) $$ [Hc HA]
+  · isplitl []
+    · iexact Hc
+    · imodintro
+      iexact HA
+  iapply Hcb $$ %σ %Hpre Ha HW Htok
+
+/-- **`pendD_rw`'s step, at any next state `f`** (K8-21; see `rwD_cb`). -/
+theorem pendD_cb (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
+    (γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
+    (eD eU : GoInterface) (n : Nat) (x : Input)
+    (ok hand : KVState → Bool) (A : KVState → Prop) (f : KVState → KVState)
+    (h : ∀ σ, kvWf c σ → σ.rev + 2 < 2 ^ 63 → A σ →
+      (ok σ = true → kvWf c (f σ) ∧ c.abs (f σ) = (kStep eD eU x (c.abs σ)).1) ∧
+      (ok σ = false → f σ = σ ∧ (hand σ = true → (kStep eD eU x (c.abs σ)).1 = c.abs σ)))
+    (hkeys : ∀ σ, kvWf c σ → KeysIn c.pfx σ (f σ)) (hnext : ∀ σ, kvWf c σ → KvNext σ (f σ)) :
+    □ (∀ σ, kvSeen c.γh σ -∗ ⌜A σ⌝) ⊢
+    ∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ⌝ -∗
+      monoListAuthOwn γsh 1 σ.changes -∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP σ) -∗ pendTok γ n x -∗ |={kvPfxCbRW}=>
+      (monoListAuthOwn γsh 1 (f σ).changes ∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP (f σ)) ∗
+        ((if ok σ || hand σ then iprop(True) else pendTok γ n x) ∗ rdFacts c σ ∗ ⌜A σ⌝)) := by
+  iintro #HA %σ %Hpre Ha HW Htok
+  obtain ⟨-, he, -, hroom⟩ := Hpre
+  have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
+  imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
+  · iframe
+  iunfold kInvDW at H
+  icases H with ⟨%hh, %S, %M, %nx, Hh, Hp, Hr, Hs, %Hpure⟩
+  obtain ⟨hel, hrun, hok⟩ := Hpure
+  have hwσ : kvWf c σ := (kvWf_sameL c hs).1 hok.wf
+  have hr : σ.rev + 2 < 2 ^ 63 := kvRoom_two hroom
+  ihave ⟨Hs, #Hseen⟩ := histOwn_seen c σc $$ Hs
+  ihave #Hseenσ := (show kvSeen (GF := GF) c.γh σc ⊢ kvSeen c.γh σ by
+    rw [kvSeen_sameL c.γh hs]) $$ Hseen
+  ihave %HAσ := HA $$ %σ Hseenσ
+  have hst := h σ hwσ hr HAσ
+  by_cases hb : (ok σ || hand σ) = true
+  · -- the pending write takes effect
+    have hlin : kvWf c (f σ) ∧
+        c.abs (f σ) = (kStep eD eU x (c.abs σ)).1 := by
+      cases hokσ : ok σ
+      · obtain ⟨hid, hhd⟩ := hst.2 hokσ
+        have hh' : hand σ = true := by simpa [hokσ] using hb
+        rw [hid]; exact ⟨hwσ, (hhd hh').symm⟩
+      · exact hst.1 hokσ
+    obtain ⟨hw', habs'⟩ := hlin
+    have hn : KvNext σ (f σ) := hnext σ hwσ
+    have hac := abs_sameL c hs
+    imod (invD_fire γ c hs hn hok.wf hw' hroom (kStep_oneKey c eD eU x σ _ habs')) $$ [Hr Hs]
+      with ⟨%σd, %Hd, Hr, Hs, -⟩
+    · iframe
+    obtain ⟨hsd, hnd, -⟩ := Hd
+    have hwd : kvWf c σd := (kvWf_sameL c hsd).2 hw'
+    have hacd := abs_sameL c hsd
+    have hrc : σc.rev + 2 < 2 ^ 63 := by rw [hs.kvs_rev.2]; exact hr
+    iunfold pendTok at Htok
+    ihave %Hn := ghost_map_lookup $$ Hp Htok
+    imod ghost_map_delete $$ Hp Htok with Hp
+    have Hok' := kOkD_pend hc hok eD eU n x Hn (by rw [hacd, hac]; exact habs') hwd hnd
+      (keysIn_sameL hs (fun v hv => by rw [hsd.kvs_rev.1] at hv; exact hkeys σ hwσ v hv)) hrc
+    imod (kInvDV_fire γ c g0 γsh he hn hsd hh S _ nx hrun Hok') $$ [Ha Hh Hp Hr Hs] with ⟨Ha, HW⟩
+    · iframe
+    imodintro
+    iframe Ha HW
+    simp only [hb, ↓reduceIte]
+    unfold rdFacts
+    iframe Hseenσ
+    ipureintro; exact ⟨⟨hwσ, hr⟩, HAσ⟩
+  · -- a plain read: etcd's state does not move, the token comes back
+    have hb' : (ok σ || hand σ) = false := by simpa using hb
+    have hokσ : ok σ = false := by simp only [Bool.or_eq_false_iff] at hb'; exact hb'.1
+    have hid : f σ = σ := (hst.2 hokσ).1
     ihave HW : kInvDW γ c g0 σ₀ σc $$ [Hh Hp Hr Hs]
     · iunfold kInvDW
       iexists hh, S, M, nx
@@ -237,71 +345,11 @@ theorem pendD_rw (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (
   isplitl []
   · iexact Hl0
   iintro %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom⟩ := Hpre
-  have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
-  imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
-  · iframe
-  iunfold kInvDW at H
-  icases H with ⟨%hh, %S, %M, %nx, Hh, Hp, Hr, Hs, %Hpure⟩
-  obtain ⟨hel, hrun, hok⟩ := Hpure
-  have hwσ : kvWf c σ := (kvWf_sameL c hs).1 hok.wf
-  have hr : σ.rev + 2 < 2 ^ 63 := kvRoom_two hroom
-  ihave ⟨Hs, #Hseen⟩ := histOwn_seen c σc $$ Hs
-  ihave #Hseenσ := (show kvSeen (GF := GF) c.γh σc ⊢ kvSeen c.γh σ by
-    rw [kvSeen_sameL c.γh hs]) $$ Hseen
-  ihave %HAσ := HA $$ %σ Hseenσ
-  have hst := h σ hwσ hr HAσ
-  by_cases hb : (ok σ || hand σ) = true
-  · -- the pending write takes effect
-    have hlin : kvWf c (kvOpStep op σ) ∧
-        c.abs (kvOpStep op σ) = (kStep eD eU x (c.abs σ)).1 := by
-      cases hokσ : ok σ
-      · obtain ⟨hid, hhd⟩ := hst.2 hokσ
-        have hh' : hand σ = true := by simpa [hokσ] using hb
-        rw [hid]; exact ⟨hwσ, (hhd hh').symm⟩
-      · exact hst.1 hokσ
-    obtain ⟨hw', habs'⟩ := hlin
-    have hn : KvNext σ (kvOpStep op σ) := kvNext_step op σ hop (hone σ hwσ)
-    have hac := abs_sameL c hs
-    imod (invD_fire γ c hs hn hok.wf hw' hroom (kStep_oneKey c eD eU x σ _ habs')) $$ [Hr Hs]
-      with ⟨%σd, %Hd, Hr, Hs, -⟩
-    · iframe
-    obtain ⟨hsd, hnd, -⟩ := Hd
-    have hwd : kvWf c σd := (kvWf_sameL c hsd).2 hw'
-    have hacd := abs_sameL c hsd
-    have hrc : σc.rev + 2 < 2 ^ 63 := by rw [hs.kvs_rev.2]; exact hr
-    iunfold pendTok at Htok
-    ihave %Hn := ghost_map_lookup $$ Hp Htok
-    imod ghost_map_delete $$ Hp Htok with Hp
-    have Hok' := kOkD_pend hc hok eD eU n x Hn (by rw [hacd, hac]; exact habs') hwd hnd
-      (keysIn_sameL hs (fun v hv => by rw [hsd.kvs_rev.1] at hv; exact hkeys σ hwσ v hv)) hrc
-    imod (kInvDV_fire γ c g0 γsh he hn hsd hh S _ nx hrun Hok') $$ [Ha Hh Hp Hr Hs] with ⟨Ha, HW⟩
-    · iframe
-    imodintro
-    iframe Ha HW
-    simp only [hb, ↓reduceIte]
-    unfold rdFacts
-    iframe Hseenσ
-    ipureintro; exact ⟨⟨hwσ, hr⟩, HAσ⟩
-  · -- a plain read: etcd's state does not move, the token comes back
-    have hb' : (ok σ || hand σ) = false := by simpa using hb
-    have hokσ : ok σ = false := by simp only [Bool.or_eq_false_iff] at hb'; exact hb'.1
-    have hid : kvOpStep op σ = σ := (hst.2 hokσ).1
-    ihave HW : kInvDW γ c g0 σ₀ σc $$ [Hh Hp Hr Hs]
-    · iunfold kInvDW
-      iexists hh, S, M, nx
-      iframe
-      ipureintro; exact ⟨hel, hrun, hok⟩
-    ihave ⟨Ha, HW⟩ := kInvDV_of_sameL γ c g0 γsh (1 : Qp) hs $$ [Ha HW]
-    · iframe
-    rw [hid]
-    imodintro
-    iframe Ha HW
-    simp only [hb', Bool.false_eq_true, ↓reduceIte]
-    iframe Htok
-    unfold rdFacts
-    iframe Hseenσ
-    ipureintro; exact ⟨⟨hwσ, hr⟩, HAσ⟩
+  ihave Hcb := (pendD_cb γ c hc g0 γsh okS σ₀ l0 eD eU n x ok hand A (kvOpStep op) h hkeys
+    (fun σ hw => kvNext_step op σ hop (hone σ hw))) $$ [HA]
+  · imodintro
+    iexact HA
+  iapply Hcb $$ %σ %Hpre Ha HW Htok
 
 end defs
 
