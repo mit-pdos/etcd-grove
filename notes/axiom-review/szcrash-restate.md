@@ -119,3 +119,32 @@ were reached (the rest wait on `Ghost`): `Impl.lean` compiled clean.
   426/438/451 (the missing lemmas), 674/680/694/785 (more old-clause uses: `omega` over the removed
   bounds, a projection of `crashSizes`).
 Client log `/shared/tmp/s7b-build1.log`.
+
+## Handoff (S7c, 2026-11-28, stopped at the context limit)
+
+**Done:**
+- The 29 errors of build 1 fixed (`5d1f3224c1`): `sizes_land`/`sizes_synced`/`sizes_ofDisk` moved to a
+  new module `GooseLang/Ext/Fs/CrashSizes.lean` (imports `Impl`; `Ghost` and `Tests` import it);
+  `OsFile.crashSz_land_same` takes `hf : f.crashSizes f.size` (an untrusted lemma of `Ghost`; its two
+  callers, `Truncate.lean` and `Write.lean`, pass `hszs.1`); `Tests.lean`'s old three-part size clauses
+  ported (`crash_mix`, `crash_after_sync`, new `fApp_crashSizes`, `crash_wb_tail_zero`,
+  `crash_trunc_size_exact`, `CacheCand`'s `.2.2` uses). **Build 2** (fk-lean2, every
+  `GooseLang.Ext.Fs.*` module): **passes**, Open/Falloc/TruncateBig included, no further breakage.
+- `Equiv.lean` checks (`lean Equiv.lean`, toolchain v4.34.1; no imports) (`028d22b21f`): `adm_iff`
+  (landed: the set equals the old fields' set), `admI_iff` (one change in flight: equal, truncate and
+  not), `zero_iff`, and new `admI2_tighter` (two in flight: new ⊆ old) and `admI2_strict` (strict:
+  file at 50, `ftruncate(0)` and a `pwrite` to 100 in flight, size 25 old-only). `Inv` renamed `Rel`
+  (clash with core's `Inv`).
+
+**Build 3** (fk-lean2, `028d22b21f`, the importers mentioning the changed names plus every `Proof`/`Spec`
+file mentioning `crashSizes`/`CrashFile`/`CrashPremise`): **failed, 1 error, unfixed**:
+`Proof/go_etcd_io/etcd/server/v3/storage/wal/CrashTakeSeg.lean:168:29`: `Nat.le_trans hok.lo …`, where
+`MetaOk.lo` is now `∀ s, f.crashSizes s → ti.meta.lo ≤ s`: apply it to the size in question (likely
+`hok.lo _ h` with `h` a crash-size membership). Modules downstream of it were not reached. Log
+`/shared/tmp/s7c-build3.log` (build 2: `/shared/tmp/s7c-build2.log`).
+
+**Left:** (a) fix `CrashTakeSeg.lean:168` and rebuild build 3's targets (command in the log's first
+lines; `bDur_okS` not yet reached/confirmed); (b) full build on fk-lean2, `etc/tcb-report.py --check`,
+the TopLevelRobustness vocab diff vs lean (`/shared/tmp/int-2/delta/`); (c) `gofmt -l` on the edited Go
+examples (list in S7b's handoff); (d) sections (1) and (2) final text (add `admI2_tighter`/`admI2_strict`
+to (2)); (e) the fresh review (3).
