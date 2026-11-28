@@ -23,6 +23,11 @@ def mrOf (ST : GMap Loc WatcherSt) (w : Loc) : Int :=
   | some st => sint.Z st.minRev
   | none => 0
 
+/-- Each watcher is in at most one of the cohorts `C`. -/
+def CDisj (C : List Cohort) : Prop :=
+  ∀ (i j : Nat) (ci cj : Cohort) (w : Loc), C[i]? = some ci → C[j]? = some cj →
+    (ci.2.2 !! w).isSome → (cj.2.2 !! w).isSome → i = j
+
 /-- **The cohorts `C` of the members `W`** (their states `ST`) at the compaction revision `cr`,
 each at most `bw` revisions wide (`watchBatchMaxRevs`): every member at or past `cr` is in exactly
 one cohort, with its range; a cohort's members are at or past `cr`, at or past the cohort's
@@ -32,8 +37,7 @@ structure CohortsOk (W : GMap Loc WatchRange) (ST : GMap Loc WatcherSt) (cr : w6
   sub : ∀ c ∈ C, ∀ w r, c.2.2 !! w = some r → W !! w = some r
   cover : ∀ w r st, W !! w = some r → ST !! w = some st → sint.Z cr ≤ sint.Z st.minRev →
     ∃ c ∈ C, c.2.2 !! w = some r
-  disj : ∀ (i j : Nat) (ci cj : Cohort) (w : Loc), C[i]? = some ci → C[j]? = some cj →
-    (ci.2.2 !! w).isSome → (cj.2.2 !! w).isSome → i = j
+  disj : CDisj C
   bnd : ∀ c ∈ C, ∀ w st, (c.2.2 !! w).isSome → ST !! w = some st →
     sint.Z cr ≤ sint.Z st.minRev ∧ sint.Z c.1 ≤ sint.Z st.minRev ∧
       sint.Z st.minRev ≤ sint.Z c.1 + bw

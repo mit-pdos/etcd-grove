@@ -35,11 +35,6 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 namespace mvcc
 
-/-- Each watcher is in at most one of the cohorts `C`. -/
-def CDisj (C : List Cohort) : Prop :=
-  ∀ (i j : Nat) (ci cj : Cohort) (w : Loc), C[i]? = some ci → C[j]? = some cj →
-    (ci.2.2 !! w).isSome → (cj.2.2 !! w).isSome → i = j
-
 theorem cbr_get_snoc {α : Type} (C : List α) (x y : α) (i : Nat) (h : (C ++ [x])[i]? = some y) :
     (i < C.length ∧ C[i]? = some y) ∨ (i = C.length ∧ y = x) := by
   by_cases hi : i < C.length
