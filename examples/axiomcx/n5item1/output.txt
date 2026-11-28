@@ -1,0 +1,19 @@
+    n5item1_test.go:111: CASE D1 alice delete inverted [b,a) (coversX true)                               err=<nil> deleted=0 prevs=0 hdr=6 rev 6 -> 6
+    n5item1_test.go:111: CASE D2 alice delete inverted [b,a) prevKV (write true, read true)               err=<nil> deleted=0 prevs=0 hdr=6 rev 6 -> 6
+    n5item1_test.go:111: CASE D3 alice delete empty [b,b) (true)                                          err=<nil> deleted=0 prevs=0 hdr=6 rev 6 -> 6
+    n5item1_test.go:91: CASE D4 alice delete inverted [z,y) (false)                                      err=etcdserver: permission denied rev 6 -> 6
+    n5item1_test.go:91: CASE D5 alice delete inverted [c,b) (false)                                      err=etcdserver: permission denied rev 6 -> 6
+    n5item1_test.go:91: CASE D6 alice delete empty [c,c) (false)                                         err=etcdserver: permission denied rev 6 -> 6
+    n5item1_test.go:111: CASE D7 carol delete inverted [c,b) (true)                                       err=<nil> deleted=0 prevs=0 hdr=6 rev 6 -> 6
+    n5item1_test.go:91: CASE D8 carol delete inverted [d,b) (false)                                      err=etcdserver: permission denied rev 6 -> 6
+    n5item1_test.go:91: CASE D9 carol delete inverted [b1,a) (false)                                     err=etcdserver: permission denied rev 6 -> 6
+    n5item1_test.go:91: CASE T1 alice cmp inverted [z,y) + put a1 (refused)                              err=etcdserver: permission denied rev 6 -> 6
+    n5item1_test.go:140: CASE T2 alice cmp inverted [b,a) + put a1 (granted; cmp over no key)             err=<nil> succeeded=true hdr=7 rev 6 -> 7
+    n5item1_test.go:91: CASE T3 alice put a1 + nested delete [z,y) (refused)                             err=etcdserver: permission denied rev 7 -> 7
+    n5item1_test.go:140: CASE T4 alice put a1 + nested delete [b,a) (granted)                             err=<nil> succeeded=true hdr=8 rev 7 -> 8
+    n5item1_test.go:91: CASE T5 alice put a1 + nested else-branch get [c,c) (refused)                    err=etcdserver: permission denied rev 8 -> 8
+    n5item1_test.go:91: CASE T6 carol cmp inverted [d,b) + put a1 (refused)                              err=etcdserver: permission denied rev 8 -> 8
+    n5item1_test.go:140: CASE T7 carol cmp inverted [c,b) + put a1 (granted)                              err=<nil> succeeded=true hdr=9 rev 8 -> 9
+--- PASS: TestN5Item1 (0.74s)
+PASS
+ok  	go.etcd.io/etcd/tests/v3/integration/n5item1	0.845s

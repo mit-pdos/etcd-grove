@@ -31,26 +31,36 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 /-- **`Txn_CommitOn_dist`: `(*txn).Commit()` across machines, auth on** (mirrors
-`client.client_txn_on` at the cluster, in `Txn_Commit_dist`'s statement; linearizable only:
+`client.client_txn_on` at the cluster, in the form of `txn.Commit.spec` at a `kvClientAt`; linearizable only:
 `txnSerializable = false` in the read-only case). A read-only transaction's update is `□ AU` (resent at the
 next endpoint on `Unavailable`), its success the member's check (`txnReadCheckedD`); a writing one's is
 `writeAuD` (resent after a token refresh), its success the grant of `irrTxn` (`writeCheckedD`, nested
 operations included). The error arm claims nothing. No revision lower bound for a writing transaction: the
-in-process `etcdTxnSpecMW` gives one only with auth off, and auth-on revisions follow `kvModelOn`, not
-`kvRevLb`'s `kvModel` (weakened 2026-11-27, `notes/axiom-review/onrevlb-weakening.md`).
+in-process `etcdTxnSpecMW` gives one only with auth off; the bound was dropped while `kvRevLb` read the
+auth-off model (2026-11-27, `notes/axiom-review/onrevlb-weakening.md`) and is not re-added (since N1b-2
+`kvRevLb`'s `kvModel` is `kvModelOn γk srvAuthSt0`; re-adding waits for N5).
 
 **Widened before approval** (F7 S5, 2026-11-26, the lead's approval #50 07:36Z; reviewed SOUND,
 `notes/axiom-review/f7-txn-review.md`, with Go tests in `notes/axiom-review/f7-txn-gotest/`): the write
 arm admits a leased transaction in the revocable lease mode, `txn.txnPlain … ∨ (Γ.kv.lm = .revocable ∧ txnPlainL …)`,
 as `KV_PutOn_dist`'s `leaseID = 0 ∨ Γ.kv.lm = .revocable` and the in-process `client.txnUpdAtOn` (`RunAuthLease`'s
-leased transactions; a weaker premise, callers unaffected). The auth-off `Txn_Commit_dist` is unchanged.
+leased transactions; a weaker premise, callers unaffected).
 
 **Widened to nested transactions** (F7 S11, 2026-11-26; ledger `notes/specs-only/ledger.md`, review
 `notes/axiom-review/f7-txn-nested-review.md`): no `TxnModel.plain b.model` (a read-only transaction is flat anyway,
 `txnReadonly_plain`), and the write arm takes `client.txnUpdAtOn`'s condition, `txnNestOk` added: a writing
-transaction may nest `OpTxn`s (`examples/etcd/auth`'s T4), as in the in-process `client.client_txn_on`.
+transaction may nest `OpTxn`s (`examples/lib/authwork`'s T4), as in the in-process `client.client_txn_on`.
 
 **Strengthened before approval** (F7 S5, 2026-11-26, the lead's approval #50 06:35Z; needs a fresh review: done, `f9-auth-combined-review.md`, SOUND): `authFloorD` also says every state member `mid` records from the floor's index `i` on is the history's after a committed prefix `L' ⊒ L₀` (`srvReqLogLb γR L'`), the shape `readCheckedD` has after N1 (`f7-getOn-n1.md`'s R1 argument).
+
+**Narrowed 2026-11-27** (`notes/axiom-review/txnshape-narrowing.md`; a weakening): the write arm requires every
+permission of the request to have the shape the permission cache decides, `kvShapeAll (irrTxn tw)` for the wire
+transaction, as `client.client_txn_on`'s `hsh`. With auth on, Go refuses a transaction with an empty or inverted
+range (the entry commits as a no-op), while the model granted it and `writeAuD`'s update applied its puts.
+**2026-11-28, N5 item 1: the shape premise dropped again** (a strengthening; `notes/axiom-review/n5-item1.md`): since
+N1b-1 the auth model's verdict is `auth.coversX`, Go's exact one for every range, so the model refuses what Go
+refuses and `writeAuD`'s update no longer applies a refused transaction; the in-process `client.client_txn_on`
+dropped its `hsh` then.
 
 An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TxnCommitOnDist.lean`). Reviews (`notes/axiom-review/`): first `f7-a.md` (`d946f6cbda`: UNSOUND, the member names a free binder `A`; fixed by `Γ.au`), then `f7-rerev-a.md` (`6d9d9fd662`): SOUND (condition C, the Serve tie). Widened since (S5, S11); reviewed `f7-txn-review.md`, `f7-txn-nested-review.md`, and with the set `f9-auth-combined-review.md` (SOUND). -/

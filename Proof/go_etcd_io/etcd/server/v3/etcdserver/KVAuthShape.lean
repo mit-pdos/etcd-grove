@@ -18,9 +18,11 @@ permissions compared up to order): one successor at every state
 (`relState_roleGrantPermission_unique`). Until then it was a relation, unique only at a role with
 no permission, which the proposer had to know.
 
-`authDet_of_sorted`: an admin entry is determinate at a sorted state when it is `UserAdd` with a
-password choice that cannot fail (`pwSure`, E2t/E2x), `RoleAdd`, `UserGrantRole`,
-`RoleGrantPermission`, `AuthEnable`, or any other kind (which keeps the state).
+`roleRevokePermissionR` is a function since nomode X-a4 (the role holds every stored permission).
+
+`authDet_of_sorted`: an admin entry is determinate at a sorted state when it is a `UserAdd` with a
+password choice that cannot fail (`pwSure`, E2t/E2x), or any other kind (`UserChangePassword`'s step
+a function of the state and the request since nomode D3 follow-up (a)).
 -/
 module
 
@@ -121,6 +123,13 @@ theorem rolesSorted_enabled (st : auth.AuthState) (b : Bool) (h : rolesSorted st
 theorem rolesSorted_putRole (st : auth.AuthState) (r : GoString) (ps : auth.Role)
     (h : rolesSorted st) : rolesSorted (auth.putRole st r ps) := h
 
+theorem rolesSorted_addUser (st : auth.AuthState) (name : GoString) (nob : Bool) (h : rolesSorted st) :
+    rolesSorted (auth.addUser st name nob) := by
+  intro u us' hu
+  by_cases e : name = u
+  · subst e; simp only [auth.addUser, auth.putUser, GMap.lookup_insert] at hu; cases hu; exact List.Pairwise.nil
+  · simp only [auth.addUser, auth.putUser, GMap.lookup_insert_ne _ _ e] at hu; exact h u us' hu
+
 theorem rolesSorted_putUser (st : auth.AuthState) (name : GoString) (us : auth.User)
     (hus : us.Pairwise go.GoStringLt) (h : rolesSorted st) :
     rolesSorted (auth.putUser st name us) := by
@@ -128,6 +137,23 @@ theorem rolesSorted_putUser (st : auth.AuthState) (name : GoString) (us : auth.U
   by_cases e : name = u
   · subst e; simp only [auth.putUser, GMap.lookup_insert] at hu; cases hu; exact hus
   · simp only [auth.putUser, GMap.lookup_insert_ne _ _ e] at hu; exact h u us' hu
+
+theorem rolesSorted_delUser (st : auth.AuthState) (name : GoString) (h : rolesSorted st) :
+    rolesSorted (auth.delUser st name) := by
+  intro u us hu
+  by_cases e : name = u
+  · subst e; simp [auth.delUser] at hu
+  · simp only [auth.delUser, GMap.lookup_delete_ne _ e] at hu; exact h u us hu
+
+theorem rolesSorted_delRole (st : auth.AuthState) (name : GoString) (h : rolesSorted st) :
+    rolesSorted (auth.delRole st name) := by
+  intro u us hu
+  simp only [auth.delRole, GMap.lookup_fmap] at hu
+  cases e : st.users !! u with
+  | none => rw [e] at hu; cases hu
+  | some us0 =>
+    rw [e] at hu; simp only [Option.map_some, Option.some.injEq] at hu
+    subst hu; exact (h u us0 e).filter _
 
 theorem rolesSorted_bootState : rolesSorted auth.bootState := by
   intro u us h
@@ -159,7 +185,7 @@ theorem rolesSorted_adminStateR (rq : apply.IRRModel) (st st' : auth.AuthState)
           · split at hs
             · cases hs
             · cases hs
-              exact rolesSorted_bump _ (rolesSorted_putUser st _ [] List.Pairwise.nil h)
+              exact rolesSorted_bump _ (rolesSorted_addUser st _ _ h)
       · subst hR; exact h
     · split at hR
       · obtain ⟨o, ho, rfl⟩ := hR
@@ -215,6 +241,79 @@ theorem rolesSorted_adminStateR (rq : apply.IRRModel) (st st' : auth.AuthState)
         · split at hs
           · cases hs; exact rolesSorted_enabled st true h
           · cases hs
+    · -- (nomode D3) `AuthDisable`
+      obtain ⟨o, ho, rfl⟩ := hR
+      apply rolesSorted_outState st o h
+      intro s hs
+      simp only [auth.stepOf, auth.authDisableF] at ho
+      subst ho
+      split at hs
+      · cases hs; exact rolesSorted_bump _ (rolesSorted_enabled st false h)
+      · cases hs
+    · split at hR
+      · obtain ⟨o, ho, rfl⟩ := hR
+        apply rolesSorted_outState st o h
+        intro s hs
+        simp only [auth.stepOf, auth.userDeleteF] at ho
+        subst ho
+        split at hs
+        · cases hs
+        · split at hs
+          · cases hs
+          · cases hs; exact rolesSorted_bump _ (rolesSorted_delUser st _ h)
+      · subst hR; exact h
+    · split at hR
+      · obtain ⟨o, ho, rfl⟩ := hR
+        apply rolesSorted_outState st o h
+        intro s hs
+        simp only [auth.stepOf, auth.userChangePasswordF] at ho
+        subst ho
+        split at hs
+        · cases hs
+        · split at hs
+          · cases hs; exact rolesSorted_bump _ h
+          · cases hs
+      · subst hR; exact h
+    · split at hR
+      · obtain ⟨o, ho, rfl⟩ := hR
+        apply rolesSorted_outState st o h
+        intro s hs
+        simp only [auth.stepOf, auth.userRevokeRoleF] at ho
+        subst ho
+        split at hs
+        · cases hs
+        · split at hs
+          · cases hs
+          · rename_i us hus
+            split at hs
+            · cases hs
+              exact rolesSorted_bump _ (rolesSorted_putUser st _ _ ((h _ us hus).filter _) h)
+            · cases hs
+      · subst hR; exact h
+    · split at hR
+      · obtain ⟨o, ho, rfl⟩ := hR
+        apply rolesSorted_outState st o h
+        intro s hs
+        simp only [auth.stepOf, auth.roleDeleteF] at ho
+        subst ho
+        split at hs
+        · cases hs
+        · split at hs
+          · cases hs
+          · cases hs; exact rolesSorted_bump _ (rolesSorted_delRole st _ h)
+      · subst hR; exact h
+    · split at hR
+      · obtain ⟨o, ho, rfl⟩ := hR
+        apply rolesSorted_outState st o h
+        intro s hs
+        subst hs
+        simp only [auth.roleRevokePermissionR] at ho
+        split at ho
+        · cases ho
+        · split at ho
+          · cases ho; exact rolesSorted_bump _ (rolesSorted_putRole st _ _ h)
+          · cases ho
+      · subst hR; exact h
     · subst hR; exact h
   · subst hR; exact h
 
@@ -233,10 +332,12 @@ theorem rolesSorted_kvEntryOn (c₀ : w64) (ch : apply.Chain) (s : OnState)
   split
   · split
     · split
-      · exact rolesSorted_adminNext _ _ h
+      · exact h
       · split
-        · exact h
-        · exact h
+        · exact rolesSorted_adminNext _ _ h
+        · split
+          · exact h
+          · exact h
     · exact h
   · exact h
 
@@ -310,8 +411,28 @@ theorem relState_roleGrantPermission_unique (r : GoString) (w : Option auth.Perm
   · rintro ⟨o', ho', rfl⟩; rw [(ho o').1 ho']
   · rintro rfl; exact ⟨o, (ho o).2 rfl, rfl⟩
 
+/-- `RoleRevokePermission` has exactly one successor (nomode X-a4: a function of the state). -/
+theorem relState_roleRevokePermission_unique (ro k e : GoString) (st : auth.AuthState) :
+    ∃ s, ∀ st', authRelState (auth.roleRevokePermissionR ro k e) st st' ↔ st' = s := by
+  obtain ⟨o, ho⟩ : ∃ o, ∀ o', auth.roleRevokePermissionR ro k e st o' ↔ o' = o := by
+    unfold auth.roleRevokePermissionR
+    try simp only
+    split
+    · exact ⟨_, fun _ => Iff.rfl⟩
+    · split <;> exact ⟨_, fun _ => Iff.rfl⟩
+  refine ⟨outState st o, fun st' => ⟨?_, ?_⟩⟩
+  · rintro ⟨o', ho', rfl⟩; rw [(ho o').1 ho']
+  · rintro rfl; exact ⟨o, (ho o).2 rfl, rfl⟩
+
+/-- A relation with exactly one successor, as `authDet`'s body. -/
+theorem det_of_unique {P : auth.AuthState → Prop} (h : ∃ s, ∀ st', P st' ↔ st' = s) :
+    ∃ st', P st' ∧ ∀ st'', P st'' → st'' = st' := by
+  obtain ⟨s, hs⟩ := h
+  exact ⟨s, (hs s).2 rfl, fun st'' h'' => (hs st'').1 h''⟩
+
 /-- **The proposer's side of an admin entry's determinacy** (see the header): a `UserAdd` whose
-password choice cannot fail; every other kind as it is. -/
+password choice cannot fail; every other kind as it is (nomode D3 follow-up (a), 2026-11-28:
+`UserChangePassword`'s step is a function, so it needs nothing). -/
 def adminDetReq (rq : apply.IRRModel) : Prop :=
   ∀ m, rq.authUserAdd = some m → m.pwSure
 
@@ -324,8 +445,8 @@ theorem authDet_of_sorted (rq : apply.IRRModel) (st : auth.AuthState) (h : roles
     · split
       · rename_i m hm
         have hsure := hpw m hm
-        obtain ⟨s, hs⟩ := (⟨_, relState_stepOf_iff (auth.userAddF m.name) st⟩ :
-          ∃ s, ∀ st', authRelState (auth.stepOf (auth.userAddF m.name)) st st' ↔ st' = s)
+        obtain ⟨s, hs⟩ := (⟨_, relState_stepOf_iff (auth.userAddF m.name m.noPassword) st⟩ :
+          ∃ s, ∀ st', authRelState (auth.stepOf (auth.userAddF m.name m.noPassword)) st st' ↔ st' = s)
         refine ⟨s, Or.inr ((hs s).2 rfl), fun st'' h'' => ?_⟩
         rcases h'' with ⟨hn, -⟩ | h''
         · exact absurd hsure hn
@@ -348,6 +469,23 @@ theorem authDet_of_sorted (rq : apply.IRRModel) (st : auth.AuthState) (h : roles
     · obtain ⟨s, hs⟩ := (⟨_, relState_stepOf_iff (auth.authEnableF st.enabled) st⟩ :
         ∃ s, ∀ st', authRelState (auth.stepOf (auth.authEnableF st.enabled)) st st' ↔ st' = s)
       exact ⟨s, (hs s).2 rfl, fun st'' h'' => (hs st'').1 h''⟩
+    · -- (nomode D3) `AuthDisable`
+      exact det_of_unique ⟨_, relState_stepOf_iff (auth.authDisableF st.enabled) st⟩
+    · split
+      · exact det_of_unique ⟨_, relState_stepOf_iff _ st⟩
+      · exact ⟨st, rfl, fun _ h => h⟩
+    · split
+      · exact det_of_unique ⟨_, relState_stepOf_iff _ st⟩
+      · exact ⟨st, rfl, fun _ h => h⟩
+    · split
+      · exact det_of_unique ⟨_, relState_stepOf_iff _ st⟩
+      · exact ⟨st, rfl, fun _ h => h⟩
+    · split
+      · exact det_of_unique ⟨_, relState_stepOf_iff _ st⟩
+      · exact ⟨st, rfl, fun _ h => h⟩
+    · split
+      · exact det_of_unique (relState_roleRevokePermission_unique _ _ _ st)
+      · exact ⟨st, rfl, fun _ h => h⟩
     · exact ⟨st, rfl, fun _ h => h⟩
   · exact ⟨st, rfl, fun _ h => h⟩
 

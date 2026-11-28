@@ -177,7 +177,8 @@ inductive StepCF : PState → List Msg → PState → Prop where
       s.lead ≠ W64 0 →
       StepCF s [m]
         (psendMsgs s
-          [Msg.mkV .propose id s.lead (W64 0) m.reject m.index m.logterm m.commit
+          -- (2026-11-28, #44; until then from `id`) from the proposer, `id` if unset (`send`)
+          [Msg.mkV .propose (if m.src = W64 0 then id else m.src) s.lead (W64 0) m.reject m.index m.logterm m.commit
              m.rejecthint m.entries [] m.ctx])
   | snapFastfwd (m : Msg) (s : PState) :
       m.ty = .snap →

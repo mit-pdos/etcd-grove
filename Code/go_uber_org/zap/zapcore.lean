@@ -9,6 +9,7 @@ public import Code.go_uber_org.zap.internal.pool
 public import Perennial.Code.io
 public import Perennial.Code.runtime
 public import Code.go_uber_org.zap.internal.exit
+public import Perennial.Code.bytes
 public import Perennial.Code.errors
 public import Code.go_uber_org.zap.internal.color
 public import Perennial.Golang.Defn
@@ -1157,6 +1158,126 @@ noncomputable def Level.CapitalString.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
+/-- UnmarshalText unmarshals text to a level. Like MarshalText, UnmarshalText
+    expects the text representation of a Level to drop the -Level suffix (see
+    example).
+
+    In particular, this makes it easy to configure logging levels using YAML,
+    TOML, or JSON files.
+
+    go: level.go:170:17 -/
+noncomputable def Level.UnmarshalText.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "text"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Level.ty)))) (Var "l"))
+  (Let "text" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "text"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "text"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Level.ty) go!"unmarshalText"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l"))) (Var "$a0")))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "text"))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.bytes.ToLower []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Level.ty) go!"unmarshalText"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l"))) (Var "$a0")))) (Val #false))
+  (Let "$r0" (Let "$a0" (Val #(go!"unrecognized level: %q"))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.any))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "text")))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Errorf []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType Level.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Level.ty)))) (Val UntypedNil)))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr errUnmarshalNilLevel))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
+/-- go: level.go:180:17 -/
+noncomputable def Level.unmarshalText.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "text"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Level.ty)))) (Var "l"))
+  (Let "text" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (Var "text"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$sw" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "text")))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"debug"))))
+  (Let "$r0" (Val DebugLevel)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Level.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l")) (Var "$r0")))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"")))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"info")))))
+  (Let "$r0" (Val InfoLevel)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Level.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l")) (Var "$r0")))))
+  (If (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"warning")))) (Val #true) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"warn")))))
+  (Let "$r0" (Val WarnLevel)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Level.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l")) (Var "$r0")))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"error"))))
+  (Let "$r0" (Val ErrorLevel)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Level.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l")) (Var "$r0")))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"dpanic"))))
+  (Let "$r0" (Val DPanicLevel)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Level.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l")) (Var "$r0")))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"panic"))))
+  (Let "$r0" (Val PanicLevel)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Level.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l")) (Var "$r0")))))
+  (If (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (Var "$sw") (Val #(go!"fatal"))))
+  (Let "$r0" (Val FatalLevel)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore Level.ty))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l")) (Var "$r0")))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- Set sets the level for the flag.Value interface.
+
+    go: level.go:203:17 -/
+noncomputable def Level.Set.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "l"
+  (Lam "s"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Level.ty)))) (Var "l"))
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (Var "s"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoLoad go.string))) (Var "s")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Level.ty) go!"UnmarshalText"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Level.ty)))) (Var "l"))) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
+
 /-- Enabled returns true if the given level is at or above this level.
 
     go: level.go:213:16 -/
@@ -1234,12 +1355,13 @@ noncomputable def AddSync.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad WriteSyncer.ty))) (Var "$res0")))))
 
 noncomputable instance info' : PkgInfo pkg_id.go_uber_org.zap.zapcore where
-  pkgImportedPkgs := [pkg_id.sync, pkg_id.time, pkg_id.go_uber_org.multierr, pkg_id.fmt, pkg_id.go_uber_org.zap.internal.pool, pkg_id.io, pkg_id.runtime, pkg_id.go_uber_org.zap.internal.exit, pkg_id.errors, pkg_id.go_uber_org.zap.internal.color]
+  pkgImportedPkgs := [pkg_id.sync, pkg_id.time, pkg_id.go_uber_org.multierr, pkg_id.fmt, pkg_id.go_uber_org.zap.internal.pool, pkg_id.io, pkg_id.runtime, pkg_id.go_uber_org.zap.internal.exit, pkg_id.bytes, pkg_id.errors, pkg_id.go_uber_org.zap.internal.color]
 
 noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (App (Val (package.init pkg_id.go_uber_org.zap.zapcore)) (Lam BAnon
   (App (Val exceptionDo)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1393,6 +1515,8 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val _root_.Perennial.runtime.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.go_uber_org.zap.internal.exit.initialize') (Val #()))))))
+  (App (Val doExecute)
+  (App (Val _root_.Perennial.bytes.initialize') (Val #()))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.errors.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -1998,8 +2122,11 @@ class Level.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
 (App (Val (GoInstruction (MethodResolve Level.ty go!"CapitalString"))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "$r"))))
   ptr_Enabled_unfold : MethodUnfold (go.GoType.PointerType Level.ty) go!"Enabled" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Level.ty go!"Enabled"))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "$r"))))
+  ptr_Set_unfold : MethodUnfold (go.GoType.PointerType Level.ty) go!"Set" Level.Set.impl
   ptr_String_unfold : MethodUnfold (go.GoType.PointerType Level.ty) go!"String" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve Level.ty go!"String"))) (App (Val (GoInstruction (GoLoad Level.ty))) (Var "$r"))))
+  ptr_UnmarshalText_unfold : MethodUnfold (go.GoType.PointerType Level.ty) go!"UnmarshalText" Level.UnmarshalText.impl
+  ptr_unmarshalText_unfold : MethodUnfold (go.GoType.PointerType Level.ty) go!"unmarshalText" Level.unmarshalText.impl
 
 attribute [instance] Level.TypeAssumptions.underlying
   Level.TypeAssumptions.method_set
@@ -2009,7 +2136,10 @@ attribute [instance] Level.TypeAssumptions.underlying
   Level.TypeAssumptions.String_unfold
   Level.TypeAssumptions.ptr_CapitalString_unfold
   Level.TypeAssumptions.ptr_Enabled_unfold
+  Level.TypeAssumptions.ptr_Set_unfold
   Level.TypeAssumptions.ptr_String_unfold
+  Level.TypeAssumptions.ptr_UnmarshalText_unfold
+  Level.TypeAssumptions.ptr_unmarshalText_unfold
 
 structure Entry [GooseExts] where
   mk ::
@@ -2955,6 +3085,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_runtime_Assumption : _root_.Perennial.runtime.Assumptions
   import_exit_Assumption : _root_.Perennial.go_uber_org.zap.internal.exit.Assumptions
+  import_bytes_Assumption : _root_.Perennial.bytes.Assumptions
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_color_Assumption : _root_.Perennial.go_uber_org.zap.internal.color.Assumptions
 
@@ -3024,6 +3155,7 @@ attribute [instance] Assumptions.BufferedWriteSyncer_instance
   Assumptions.import_io_Assumption
   Assumptions.import_runtime_Assumption
   Assumptions.import_exit_Assumption
+  Assumptions.import_bytes_Assumption
   Assumptions.import_errors_Assumption
   Assumptions.import_color_Assumption
 

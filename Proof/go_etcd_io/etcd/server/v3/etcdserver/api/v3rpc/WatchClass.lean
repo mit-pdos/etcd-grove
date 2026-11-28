@@ -97,33 +97,20 @@ theorem createRangeOk_inRange (c : CreateReqM) (id : w64) (r : mvcc.WatchRange) 
 /-- **A permitted request's principal may read every key its watcher covers**, at the state
 that permitted it: auth disabled there, or the principal (with a non-zero revision) a user with
 the root role, or one whose roles' permissions of type READ cover each key the watcher covers. -/
-theorem watch_permitted_covers (st : auth.AuthState) (ai : auth.AuthInfoM) (c : CreateReqM)
+theorem watch_permitted_covers [GooseExts] (st : auth.AuthState) (ai : auth.AuthInfoM) (c : CreateReqM)
     (id : w64) (r : mvcc.WatchRange)
     (hp : auth.permitted st ai (apply.watchKey c.key) c.rangeEnd .read)
-    (hs : auth.reqShape (apply.watchKey c.key) c.rangeEnd)
-    (hr : createRangeOk c id r) :
+    (hk : auth.permKeysOk st) (hr : createRangeOk c id r) :
     st.enabled = false ∨
       (ai.rev ≠ 0 ∧ ∃ u, st.users !! ai.user = some u ∧
         (auth.isRoot u ∨ ∀ x, r.covers x = true →
           ∃ p ∈ auth.userPerms st u, p.covers .read x)) := by
-  unfold auth.permitted auth.granted at hp
-  rcases hp with hp | ⟨hrev, u, hu, hroot | hcov⟩
+  unfold auth.permitted at hp
+  rcases hp with hp | hg
   · exact Or.inl hp
+  obtain ⟨hrev, u, hu, hroot | hcov⟩ := auth.granted_covers st ai _ _ _ hk hg
   · exact Or.inr ⟨hrev, u, hu, Or.inl hroot⟩
-  · right
-    refine ⟨hrev, u, hu, Or.inr ?_⟩
-    intro x hx
-    have hin := createRangeOk_inRange c id r x hr hx
-    have hc := hcov hs
-    unfold auth.covers at hc
-    by_cases h1 : c.rangeEnd = []
-    · simp only [h1, ↓reduceIte] at hc
-      unfold auth.inRange at hin
-      simp only [h1, ↓reduceIte] at hin
-      subst hin
-      exact hc
-    · simp only [h1, ↓reduceIte] at hc
-      exact hc x hin
+  · exact Or.inr ⟨hrev, u, hu, Or.inr fun x hx => hcov x (createRangeOk_inRange c id r x hr hx)⟩
 
 /-! ## The authorization of a created response, in the mode `on γa` -/
 
@@ -142,18 +129,19 @@ theorem watchAuthed_on (tag : GName) (γa : auth.AuthNames) (s : Loc) (tok : Opt
       ∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (i : Nat) (st : auth.AuthState),
         auth.authStateAt γa i st ∗ infoBoundT (srvTLSId s) (.on γa) tok info ∗
         ⌜n ≤ i ∧ auth.permitted st (auth.authInfoM info) (apply.watchKey key) rangeEnd .read ∧
-          auth.reqShape (apply.watchKey key) rangeEnd⌝ := by
+          auth.permKeysOk st⌝ := by
   iintro #Htag H
   iunfold watchAuthed at H
-  icases H with ⟨%M, %info, #Htag', #Hcl, #Hb, %Hs⟩
+  icases H with ⟨%M, %info, #Htag', #Hcl, #Hb⟩
   ihave %HM := auth.modeTag_agree tag (.on γa) M $$ Htag Htag'
   subst HM
   ihave ⟨%i, %st, #Hst, %Hp⟩ := apply.watchClassFrom_on γa n info key rangeEnd $$ Hcl
   ihave #Hb' := Hb $$ %rfl
+  ihave %Hk := auth.authStateAt_permKeysOk γa i st $$ Hst
   iexists info, i, st
   iframe #
   ipureintro
-  exact ⟨Hp.1, Hp.2, Hs⟩
+  exact ⟨Hp.1, Hp.2, Hk⟩
 
 section api
 variable [mvcc_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
@@ -184,12 +172,12 @@ theorem ctrlWatcher_authorized (r : WRun GF) (tok : Option GoString) (γa : auth
   simp only [Bool.false_eq_true, ↓reduceIte]
   iintro ⟨#Htag, H⟩
   icases H with ⟨%i, %Hrg, #Hreg, -, -, -, -, #Hau⟩
-  ihave ⟨%info, %j, %st, #Hst, #Hb, %Hn, %Hp, %Hs⟩ :=
+  ihave ⟨%info, %j, %st, #Hst, #Hb, %Hn, %Hp, %Hk⟩ :=
     watchAuthed_on r.srv.tag γa r.srv.s tok c.bound c.key c.rangeEnd $$ Htag Hau
   iexists i, info, j, st
   iframe #
   ipureintro
-  exact ⟨Hrg, Hn, watch_permitted_covers st (auth.authInfoM info) c m.watchId i.rg Hp Hs Hrg⟩
+  exact ⟨Hrg, Hn, watch_permitted_covers st (auth.authInfoM info) c m.watchId i.rg Hp Hk Hrg⟩
 
 end api
 

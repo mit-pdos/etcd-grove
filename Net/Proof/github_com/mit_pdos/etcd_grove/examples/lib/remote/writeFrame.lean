@@ -29,12 +29,12 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions]
 variable [π : NetProtoGS]
 
-/-- A body of at most `maxLen` bytes has its length below `2 ^ 20`. -/
+/-- A body of at most `maxLen` bytes has its length below `2 ^ 26`. -/
 theorem len_le_maxLen (body : GoSlice) (bd : List w8) (Hmax : bd.length ≤ maxLen)
-    (Hlen : bd.length = sint.nat body.len ∧ 0 ≤ sint.Z body.len) : sint.Z body.len ≤ 2 ^ 20 := by
+    (Hlen : bd.length = sint.nat body.len ∧ 0 ≤ sint.Z body.len) : sint.Z body.len ≤ 2 ^ 26 := by
   have e : sint.nat body.len = (sint.Z body.len).toNat := rfl
   have h1 := Hlen.1
-  have h2 : bd.length ≤ 2 ^ 20 := Hmax
+  have h2 : bd.length ≤ 2 ^ 26 := Hmax
   omega
 
 theorem writeFrame.wp_proof (wp_putU64 : putU64.spec (GF := GF) (hG := hG))
