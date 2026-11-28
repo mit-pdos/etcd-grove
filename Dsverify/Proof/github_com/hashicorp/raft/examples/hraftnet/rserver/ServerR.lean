@@ -611,6 +611,67 @@ theorem ServerR.wp_proof
       iexists g, gs, dp, sp
       iframe d snaps Hd Hsn Hpp Hlc1 Hlc2 Hcp Ht1
       ileft; iexact Hph
+  iintro %v ⟨%hv, %g, %gs, %dp, %sp, #d, #snaps, #Hd, #Hsn, #Hpp, Hm1, Hm2, Hcp, Ht1, Hph⟩
+  subst hv
+  wp_auto
+  -- the FSM
+  ihave #Hpp' := Hpp
+  iunfold srvPkgP at Hpp'
+  icases Hpp' with ⟨#HI, #Hisrv, #Hfr, #Hls⟩
+  ihave #Hdb := durBound_ofR (K.γs n) (sidOf (W64 (j : Int))) $$ []
+  · iframe #
+  ihave #Hsvinit : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.service $$ []
+  · iPkgInit
+  wp_apply (wp_NewStore (K.γs n) (K.fcs n) (sidOf (W64 (j : Int)))) as %fsm ⟨%alb, #HisSt, Hfo⟩
+  · iframe #
+  ihave #HFSM := store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
+    wp_SStoreConfiguration (K.γs n) (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
+  · iframe #
+  -- raft armed at the generation's names (`marked`/`rst` → `armed`)
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  ihave HX : iprop(|NC={⊤}=> ∃ X : SrvDur, ⌜RecOk X⌝ ∗ rgPh rg (.armed n g gs alb) ∗ armedP rg ∗
+      srvDurInvRaw (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) ∗ armPost (rcOf K n g gs alb rg.dn) X)
+    $$ [Hph Hm1 Hm2 Hdn]
+  · icases Hph with (Hph | Hph)
+    · iintro Hnc
+      imod (rg_arm_fresh K j rg n g gs alb) $$ Hinv Hph Hm1 Hm2 Hdn Hnc with ⟨Hnc, %sst, %-, Hph, #Ha, #Hdi, Hap⟩
+      imodintro
+      iframe Hnc
+      iexists freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst
+      iframe Hph Ha Hdi Hap
+      ipureintro; exact RecOk_fresh _ _ _ _
+    · iapply (rg_arm_rst K j rg n g gs alb) $$ Hinv Hph Hm1 Hm2 Hdn
+  imod HX $$ Hnc with ⟨Hnc, %X, %HRec, Hph, #Ha, #Hdi, Hap⟩
+  imodintro; iframe Hnc
+  -- the stores' contracts over raft's window families
+  ihave #HLS0 := disk_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
+    wp_DeleteRange wp_StageCommitIndex wp_GetCommitIndex g dp _ _ _ $$ Hd
+  ihave #HLS := rg_isLogStore K j n rg (rcOf K n g gs alb rg.dn) rfl _ _ $$ [HLS0 Ha]
+  · iframe #
+  ihave #HST0 := disk_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set g dp _ _ _ $$ Hd
+  ihave #HST := rg_isStableStore K j n rg (rcOf K n g gs alb rg.dn) rfl _ _ $$ [HST0 Ha]
+  · iframe #
+  ihave #HSS0 := snaps_isSnapStore wp_Create wp_List wp_SOpen wp_KWrite wp_KClose wp_KCancel wp_KID gs sp
+    (rgQc K j n rg) (token rg.γFs) _ (rgQc_hQc K j n rg) $$ [Hsn Heof]
+  · iframe #
+  ihave #HSS := rg_isSnapStore K j n rg (rcOf K n g gs alb rg.dn) rfl rfl _ _ _ $$ [HSS0 Ha]
+  · iframe #
+  ihave #HLF := disk_isLogStoreFirst wp_FirstIndex g dp _ _ _ $$ Hd
+  icases Transport_isTransport wp_TConsumer wp_TLocalAddr wp_TEncodePeer wp_TDecodePeer
+    wp_TSetHeartbeatHandler wp_TAppendEntriesPipeline wp_TAppendEntries wp_TRequestVote
+    wp_TRequestPreVote wp_TInstallSnapshot wp_TTimeoutNow tr (K.γs n) (snapP (K.γs n) (K.fcs n))
+    (sidOf (W64 (j : Int))) K.W hraftCodec $$ [Htinit Htr] with ⟨%rpcCh, #HT⟩
+  · iframe #
+  unfold armPost
+  icases Hap with ⟨Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
+  have hNR := wp_NewRaft hTB cp c' _ ⟨_, #dp⟩ ⟨_, #dp⟩ ⟨_, #sp⟩ _ rpcCh (K.γs n) (sidOf (W64 (j : Int)))
+      (rcOf K n g gs alb rg.dn) _ X t
+  simp only [rcOf] at hNR ⊢
+  wp_apply hNR
+    $$ [$Hcp $HFSM $HLS $HST $HSS $Heof $HT $HI $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+      $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
+  · sorry
   sorry
 
 end proof

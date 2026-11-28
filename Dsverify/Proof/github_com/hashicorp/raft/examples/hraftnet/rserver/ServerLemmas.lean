@@ -763,14 +763,6 @@ theorem rg_opensnaps_au (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) 
     iapply HK $$ %gs %s [] Hsn
     iright; iexact Hcr
 
-/-- **SCAFFOLD** (`sorry`, until helper "lo"'s `core/LogOkLemmas` lands: the RecOk prefix clause from the dead
-state, r6x/REQUESTS.md R1): `rst_vacant`'s premise `hcont` on the dead state. -/
-theorem rst_hcont_scaffold (γ : GNames) (i : SID) (rc : RCtx GF) (X : SrvDur)
-    (svs : List github_com.hashicorp.raft.Server) :
-    deadCoreH γ i rc X svs ⊢ ⌜X.dp = none → ∀ k e, X.A.m.lookup k = some e → k ≤ latIdx X.lat →
-      ∃ e', X.A.m.lookup (latIdx X.lat) = some e'⌝ ∗ deadCoreH γ i rc X svs := by
-  sorry
-
 /-- **The restart's arm step** (`rst` → `armed`): the dead state and the stores' views make the vacant server
 (`rst_vacant`), armed at the generation's names (`raft_arm_at`); raft's crash invariant and token go to `rgInv`,
 the boot phase to `2` (`armedP`). -/
@@ -794,7 +786,7 @@ theorem rg_arm_rst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) 
     icases Hcr with ⟨Hcr, -⟩
     iexfalso
     iapply notCrashed_crashed $$ Hnc Hcr
-  ihave ⟨%Hct, Hdc⟩ := rst_hcont_scaffold (K.γs n) (sidJ j) rc X svs $$ Hdc
+  ihave ⟨%Hct, Hdc⟩ := deadCoreH_hcont (K.γs n) (sidJ j) rc X svs $$ Hdc
   ihave #HI : iprop(Inv (K.γs n)) $$ [Hpp]
   · unfold srvPkgP; icases Hpp with ⟨#HI, -⟩; iexact HI
   obtain ⟨hsnapP, hrest⟩ := Hp
