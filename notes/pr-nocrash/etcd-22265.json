@@ -4,7 +4,7 @@
   "branch": "pr-nocrash/etcd-22265",
   "fork_branch": "pr-22265-nocrash-goose-lean",
   "start_utc": "2026-11-28T02:08:43Z",
-  "end_utc": "2026-11-28T02:17:30Z",
+  "end_utc": "2026-11-28T02:16:30Z",
   "vm_builds": 1,
   "vm_build_seconds": 133,
   "lean_files_changed": 0,
