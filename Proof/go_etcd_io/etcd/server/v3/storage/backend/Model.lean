@@ -130,8 +130,9 @@ structure RBuf where
 /-- A read buffer's buckets are canonical. -/
 def RBuf.Wf (R : RBuf) : Prop := ∀ id es, R.bks.lookup id = some es → entsSorted es
 
-/-- `txReadBuffer.reset` (`txBuffer.reset` of its buckets; the version unchanged). -/
-def RBuf.reset (R : RBuf) : RBuf := { R with bks := bksReset R.bks }
+/-- `txReadBuffer.reset` (`txBuffer.reset` of its buckets, and the version incremented: etcd-io/etcd#22884,
+"backend: invalidate cached read buffers on reset"; until then the version unchanged). -/
+def RBuf.reset (R : RBuf) : RBuf := { bks := bksReset R.bks, ver := R.ver + W64 1 }
 
 /-- A map built from a function on the keys of another (`fmap` with the key). -/
 def gmapImap {V V' : Type} (f : w64 → V → V') (m : GMap w64 V) : GMap w64 V' :=

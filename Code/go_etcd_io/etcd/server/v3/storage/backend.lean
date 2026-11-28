@@ -3106,9 +3106,22 @@ noncomputable def txReadBuffer.ForEach.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType bucketBuffer.ty)))) (Pair (Var "b") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
+/-- go: tx_buffer.go:138:26 -/
+noncomputable def txReadBuffer.reset.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "txr"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "txr" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType txReadBuffer.ty)))) (Var "txr"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef txReadBuffer.ty go!"bufVersion"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txReadBuffer.ty)))) (Var "txr"))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef txReadBuffer.ty go!"bufVersion"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txReadBuffer.ty)))) (Var "txr")))) (Val #(W64 1)))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType txBuffer.ty) go!"reset"))) (App (Val (GoInstruction (StructFieldRef txReadBuffer.ty go!"txBuffer"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType txReadBuffer.ty)))) (Var "txr")))) (Val #()))))))
+  (Val #()))))
+
 /-- unsafeCopy returns a copy of txReadBuffer, caller should acquire backend.readTx.RLock()
 
-    go: tx_buffer.go:139:26 -/
+    go: tx_buffer.go:144:26 -/
 noncomputable def txReadBuffer.unsafeCopy.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "txr"
   (Lam BAnon
@@ -3148,7 +3161,7 @@ noncomputable def txReadBuffer.unsafeCopy.impl [GooseExts] [GoGlobalContext] : v
   (App (Val (GoInstruction (GoStore txReadBuffer.ty))) (Pair (Var "txrCopy") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad txReadBuffer.ty))) (Var "$res0"))))))
 
-/-- go: tx_buffer.go:164:6 -/
+/-- go: tx_buffer.go:169:6 -/
 noncomputable def newBucketBuffer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType bucketBuffer.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType bucketBuffer.ty)))) (Val #())))
@@ -3163,7 +3176,7 @@ noncomputable def newBucketBuffer.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType bucketBuffer.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType bucketBuffer.ty)))) (Var "$res0")))))
 
-/-- go: tx_buffer.go:168:25 -/
+/-- go: tx_buffer.go:173:25 -/
 noncomputable def bucketBuffer.Range.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bb"
   (Lam "key"
@@ -3310,7 +3323,7 @@ noncomputable def bucketBuffer.Range.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [go.int] false [go.bool]))))) (Pair (Var "f") (Var "$r0"))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "$res0")) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "$res1"))))))))))))
 
-/-- go: tx_buffer.go:194:25 -/
+/-- go: tx_buffer.go:199:25 -/
 noncomputable def bucketBuffer.ForEach.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bb"
   (Lam "visitor"
@@ -3353,7 +3366,7 @@ noncomputable def bucketBuffer.ForEach.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: tx_buffer.go:203:25 -/
+/-- go: tx_buffer.go:208:25 -/
 noncomputable def bucketBuffer.add.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bb"
   (Lam "k"
@@ -3397,7 +3410,7 @@ noncomputable def bucketBuffer.add.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- merge merges data from bbsrc into bb.
 
-    go: tx_buffer.go:214:25 -/
+    go: tx_buffer.go:219:25 -/
 noncomputable def bucketBuffer.merge.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bb"
   (Lam "bbsrc"
@@ -3439,7 +3452,7 @@ noncomputable def bucketBuffer.merge.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- dedupe removes duplicates, using only newest update
 
-    go: tx_buffer.go:228:25 -/
+    go: tx_buffer.go:233:25 -/
 noncomputable def bucketBuffer.dedupe.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bb"
   (Lam BAnon
@@ -3487,7 +3500,7 @@ noncomputable def bucketBuffer.dedupe.impl [GooseExts] [GoGlobalContext] : val :
   (Val #()))))))
   (Val #()))))
 
-/-- go: tx_buffer.go:243:25 -/
+/-- go: tx_buffer.go:248:25 -/
 noncomputable def bucketBuffer.Len.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bb"
   (Lam BAnon
@@ -3502,7 +3515,7 @@ noncomputable def bucketBuffer.Len.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: tx_buffer.go:244:25 -/
+/-- go: tx_buffer.go:249:25 -/
 noncomputable def bucketBuffer.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bb"
   (Lam "i"
@@ -3522,7 +3535,7 @@ noncomputable def bucketBuffer.Less.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: tx_buffer.go:247:25 -/
+/-- go: tx_buffer.go:252:25 -/
 noncomputable def bucketBuffer.Swap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bb"
   (Lam "i"
@@ -3542,7 +3555,7 @@ noncomputable def bucketBuffer.Swap.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore kv.ty))) (Pair (Var "$l0") (Var "$r0")))))))))))))
   (Val #())))))
 
-/-- go: tx_buffer.go:249:25 -/
+/-- go: tx_buffer.go:254:25 -/
 noncomputable def bucketBuffer.CopyUsed.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "bb"
   (Lam BAnon
@@ -4957,8 +4970,7 @@ class txReadBuffer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType txReadBuffer.ty) [(go!"ForEach", (some (go.signature.Signature [Bucket.ty, (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte)] false [go.error]))] false [go.error]))), (go!"Range", (some (go.signature.Signature [Bucket.ty, (go.GoType.SliceType go.byte), (go.GoType.SliceType go.byte), go.int64] false [(go.GoType.SliceType (go.GoType.SliceType go.byte)), (go.GoType.SliceType (go.GoType.SliceType go.byte))]))), (go!"go.etcd.io/etcd/server/v3/storage/backend.reset", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/etcd/server/v3/storage/backend.unsafeCopy", (some (go.signature.Signature [] false [txReadBuffer.ty])))]
   ptr_ForEach_unfold : MethodUnfold (go.GoType.PointerType txReadBuffer.ty) go!"ForEach" txReadBuffer.ForEach.impl
   ptr_Range_unfold : MethodUnfold (go.GoType.PointerType txReadBuffer.ty) go!"Range" txReadBuffer.Range.impl
-  ptr_reset_unfold : MethodUnfold (go.GoType.PointerType txReadBuffer.ty) go!"reset" (LamV "$r"
-(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType txBuffer.ty) go!"reset"))) (App (Val (GoInstruction (StructFieldRef txReadBuffer.ty go!"txBuffer"))) (Var "$r"))))
+  ptr_reset_unfold : MethodUnfold (go.GoType.PointerType txReadBuffer.ty) go!"reset" txReadBuffer.reset.impl
   ptr_unsafeCopy_unfold : MethodUnfold (go.GoType.PointerType txReadBuffer.ty) go!"unsafeCopy" txReadBuffer.unsafeCopy.impl
 
 attribute [instance] txReadBuffer.TypeAssumptions.type_repr

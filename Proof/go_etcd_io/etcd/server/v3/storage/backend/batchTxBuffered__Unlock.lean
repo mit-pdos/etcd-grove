@@ -282,7 +282,7 @@ private theorem unlock_coreC
       wp_apply (hWB (wbOf t) st.W (rbufOf (backend.baseOf rt)) st.R Hwf.1 Hwf.2.1 (fun i => hbb i)) $$ [$HW $HRB]
         as ⟨HW, HRB⟩
       have hver : uint.Z st.R.ver + 1 < 2 ^ 64 := by
-        have := Hbg.1
+        have := Hbg.1.1
         have : 0 ≤ uint.Z st.R.ver := by word
         omega
       have hbg' := bgOk_writeback Hbg Hle
@@ -365,7 +365,7 @@ private theorem unlock_coreC
       wp_apply (hWB (wbOf t) st.W (rbufOf (backend.baseOf rt)) st.R Hwf.1 Hwf.2.1 (fun i => hbb i)) $$ [$HW $HRB]
         as ⟨HW, HRB⟩
       have hver : uint.Z st.R.ver + 1 < 2 ^ 64 := by
-        have := Hbg.1
+        have := Hbg.1.1
         have : 0 ≤ uint.Z st.R.ver := by word
         omega
       have hbg' := bgOk_writeback Hbg Hle

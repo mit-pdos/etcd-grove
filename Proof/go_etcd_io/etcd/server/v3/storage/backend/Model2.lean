@@ -393,6 +393,13 @@ def trkOk (P : BParams) (st : BSess) (tk : TkMap) : Prop :=
   (st.pend = W64 0 → ∀ n, P.RB n = true → wEmpty P st.W n ∧ tk n = .idle) ∧
   (st.ndel = W64 0 → ∀ n, P.RB n = true → tk n = .idle ∨ tk n = .put)
 
+/-- The unpaid commits a write-back still allows (etcd-io/etcd#22884: each increments the read
+buffer's version), with `c` commits since the last write-back, `w` write-backs so far and `u` the
+write-back after which the `run` goroutine's last unpaid commit came: `Unlock`'s own commit right
+after its write-back (none since, `c = 0`, once one happened, `0 < w`), and the `run` goroutine's
+(`u < w`). In truncated subtraction, for `omega`. -/
+def wbSlack (c u w : Nat) : Nat := ((1 - c) - (1 - w)) + (1 - (1 - (w - u)))
+
 /-- The buffers' sizes, bounded through the batch lock's ghost counters (`st.cnt`, and `n` the
 write-back tokens out, `w` the write-backs so far, `u` the write-back after which the `run`
 goroutine's last unpaid commit came: at most one unpaid commit after each write-back; after a
@@ -402,9 +409,14 @@ does not write the write buffer back: the hook's puts stay in it (at most `hookM
 (`pend - p0`). `free`: the lock is free (every session's puts written back: `p0 = pend`; a
 pending operation means a write-back since `run`'s last unpaid commit). (D22 receiver epochs,
 S8a, 2026-10-24) The write-backs are at most the read buffer's version (each increments both), so
-a write-back since the backend was made means a write-back token spent (`hook_fresh_false`). -/
+a write-back since the backend was made means a write-back token spent (`hook_fresh_false`).
+(etcd-io/etcd#22884) Every commit's reset increments the version too, so the version's budget counts
+a token out three times (its write-back, and the two unpaid commits that may follow it, `wbSlack`), a
+paid commit once more (`k`), and the unpaid commits the write-backs so far still allow (`wbSlack`);
+the tokens out and the paid commits stay below `2 ^ 62` (until then `ver + n + k < 2 ^ 62`). -/
 def bgOk (P : BParams) (st : BSess) (free : Bool) (n w u : Nat) : Prop :=
-  uint.Z st.R.ver + n + st.cnt.k < 2 ^ 62 ∧ u ≤ w ∧
+  (uint.Z st.R.ver + 3 * n + st.cnt.k + wbSlack st.cnt.c u w ≤ 3 * (2 ^ 62 - 1) ∧
+    n + st.cnt.k < 2 ^ 62) ∧ u ≤ w ∧
   st.cnt.c ≤ st.cnt.k + 1 + (if u = w then 1 else 0) ∧
   st.cnt.p0 ≤ sint.nat st.pend ∧
   ((st.cnt.e = 0 ∨ st.cnt.c = 0) ∧ (st.cnt.c = 0 ∨ ∀ i, bkOf st.R.bks i = [])) ∧

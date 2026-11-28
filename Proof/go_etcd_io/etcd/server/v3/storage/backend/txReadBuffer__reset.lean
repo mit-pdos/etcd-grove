@@ -32,6 +32,8 @@ theorem backend.txReadBuffer.reset.wp_proof
   wp_start as Hrb
   unfold ownRB
   icases Hrb with ⟨%m, Htb, Hver, Hbks⟩
+  -- (etcd-io/etcd#22884) `txr.bufVersion++`, then `txr.txBuffer.reset()`
+  wp_auto
   wp_apply hreset $$ [$Htb $Hbks] as ⟨Htb, Hbks⟩
   iapply HΦ
   iexists m

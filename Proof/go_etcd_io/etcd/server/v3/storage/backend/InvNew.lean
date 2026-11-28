@@ -99,7 +99,7 @@ theorem hook_fresh_false (γ : BNames) (P : BParams) (b : Loc) (st : BSess) (sto
   iintro ⟨Hl, Hpay, Htoks, Hop⟩
   icases Hl with ⟨%t, %db, -, -, -, ⟨-, %n, %w, %u0, -, Ha, Hmo, -, -, -, -, -, %Hbg⟩, -⟩
   icombine Ha Htoks gives %Hle
-  have h1 := Hbg.1
+  obtain ⟨h1, h1'⟩ := Hbg.1
   have hwv := Hbg.2.2.2.2.2.2.2.2.2
   have hv0 : 0 ≤ uint.Z st.R.ver := by word
   have hwi : wbInit = 2 ^ 62 - 1 := rfl

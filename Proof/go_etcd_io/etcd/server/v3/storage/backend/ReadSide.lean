@@ -11,7 +11,8 @@ the written-back buffer `writebackR W R` (a new version, the history's state `(v
 the clients' whole share of the view and the batch lock's quarter, and gives back `rtRes`. With
 `win` (the commit follows: a delete is pending), the window opens: the clients' share is
 deposited in `cacheInv` and the new state is poisoned (never cached), since the commit changes
-the readers' view under an unchanged version.
+the readers' view (until etcd-io/etcd#22884, under an unchanged version; since, the commit's reset
+moves to a new version anyway).
 
 **The commit** (`unsafeCommit`): `rtRes_cm_open` gives the shared transaction's fields and the
 read buffer (for `readTx.reset`), ends the interval (deposits `wgOpen 1` in its `WaitGroup`'s
@@ -19,7 +20,8 @@ protocol) and hands the rollback goroutine `rollbackRes` (with which `wp_rollbac
 for the readers and gets the whole bbolt read transaction back, for `Rollback`), keeping the rest
 (`rtCm`); `rtRes_cm_close` takes the reset fields and buffer and the new bbolt read
 transaction (or, at `CommitAndStop`, `bStopped`), allocates the new interval's invariants, and
-records the state `(ver, i + 1)` (the version unchanged) with the new committed data. In an
+records the state `(ver + 1, 0)` (the reset increments the version, etcd-io/etcd#22884; until then
+`(ver, i + 1)`, the version unchanged) with the new committed data. In an
 `Unlock`'s window it gives back the clients' share, the view moved to a logical view `L'` the new
 physical view is thin of; out of one the logical view is kept, the new physical view thin of the old
 (question 2, 2026-10-29; until then the readers' view unchanged out of a window).
@@ -575,13 +577,15 @@ theorem new_intv (γ : BNames) (P : BParams) (cm : GoMap) (D : Data) (tx wg : Lo
 
 /-- The commit ends: the reset fields and read buffer back, the new bbolt read transaction
 `tx` over the new committed data `C'` (a new interval: its `WaitGroup`, buckets map and
-invariants), or, at a stop, none and `bStopped`; the state `(ver, i + 1)` recorded, the view
+invariants), or, at a stop, none and `bStopped`; the state `(ver + 1, 0)` recorded (the reset's new
+version, etcd-io/etcd#22884; until then `(ver, i + 1)`), the view
 updated (the batch lock's quarter; in a window, the clients' whole share, back from
 `cacheInv`). Out of a window, the logical view `Lb` is kept, the new physical view thin of the old
 (so of it); in a window, the view moves to `L'`, the new physical view thin of it (question 2,
 2026-10-29, R11-1). -/
 theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R : RBuf)
-    (win stop : Bool) (tx : Loc) (cm : GoMap) (wg : Loc) (Lb L' : VData) (Rr : IProp GF) :
+    (win stop : Bool) (tx : Loc) (cm : GoMap) (wg : Loc) (Lb L' : VData) (Rr : IProp GF)
+    (hver : uint.Z R.ver + 1 < 2 ^ 64) :
     cacheInv (GF := GF) γ ∗ rtCm γ P C R win ∗ ghostVar γ.rvs (1 : Qp).half ((C, R), win) ∗
       viewQ γ (1 : Qp).half.half (vData P (C, R)) Lb ∗
       rtxOf (baseOf rt) ↦ tx ∗ rbktOf (baseOf rt) ↦ cm ∗ cm ↦$ (∅ : GMap w64 Loc) ∗
@@ -610,14 +614,14 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
   subst hL
   obtain ⟨Hw, hRwf, hids, hHl, hHall, hwin0⟩ := Hf
   -- the new interval
-  imod new_intv γ P cm C' tx wg (rd.idx + 1) stop rd.cln $$ [Hn Hcm0 Hwg0] with ⟨%rd', %Hrd', Hiv⟩
+  imod new_intv γ P cm C' tx wg 0 stop rd.cln $$ [Hn Hcm0 Hwg0] with ⟨%rd', %Hrd', Hiv⟩
   · iframe; iframe #
   obtain ⟨hr1, hr2, hr3, hr4, hr5⟩ := Hrd'
   -- `γ.rvs`, the layout, the history
   imod ghostVar_update_halves ((C', R.reset), false) γ.rvs _ _ $$ Hrvs Hb with ⟨Hrvs, Hb⟩
   imod ghostVar_update rd' γ.rd rd $$ Hrd with Hrd
-  have hfresh := fresh_next_idx H R.ver rd.idx (fun k x h => hHall k x h)
-  imod ghost_map_insert_persist (R.ver, rd.idx + 1) (C', R.reset) hfresh $$ Hhist
+  have hfresh := fresh_next_ver H R.ver rd.idx (fun k x h => hHall k x h) hver
+  imod ghost_map_insert_persist (R.ver + W64 1, 0) (C', R.reset) hfresh $$ Hhist
     with ⟨Hhist, #Hnew⟩
   -- the cache's marks
   unfold cacheInv
@@ -626,42 +630,40 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
   have Hk := Hck.2
   simp only [Prod.mk.injEq] at Hk
   obtain ⟨rfl, rfl⟩ := Hk
-  imod ghostVar_update_halves ((R.ver, rd.idx + 1), false) γ.cur _ _ $$ Hcur Hcurinv
+  imod ghostVar_update_halves ((R.ver + W64 1, 0), false) γ.cur _ _ $$ Hcur Hcurinv
     with ⟨Hcur, Hcurinv⟩
-  have hcfresh := fresh_next_idx Cs R.ver rd.idx (fun k b h => Hcs.1 k b h)
-  have h1 : ∀ k' b, Cs.lookup k' = some b → keyLe k' (R.ver, rd.idx + 1) :=
-    fun k' b h => keyLe_next_idx (Hcs.1 k' b h)
-  have h2 : Cs.lookup (R.ver, rd.idx + 1) ≠ some false := by rw [hcfresh]; simp
+  have hcfresh := fresh_next_ver Cs R.ver rd.idx (fun k b h => Hcs.1 k b h) hver
+  have h1 : ∀ k' b, Cs.lookup k' = some b → keyLe k' (R.ver + W64 1, 0) :=
+    fun k' b h => keyLe_next_ver (Hcs.1 k' b h) hver
+  have h2 : Cs.lookup (R.ver + W64 1, 0) ≠ some false := by rw [hcfresh]; simp
   have hR'wf : R.reset.Wf := RBuf.reset_wf hRwf
   have hR'ids : idsOk P R.reset.bks := idsOk_reset hids
-  have hH' : ∀ k rv', (H.insert (R.ver, rd.idx + 1) (C', R.reset)).lookup k = some rv' →
-      keyLe k (R.ver, rd.idx + 1) := by
+  have hH' : ∀ k rv', (H.insert (R.ver + W64 1, 0) (C', R.reset)).lookup k = some rv' →
+      keyLe k (R.ver + W64 1, 0) := by
     intro k rv' hk
-    by_cases hkk : (R.ver, rd.idx + 1) = k
+    by_cases hkk : (R.ver + W64 1, 0) = k
     · subst hkk; exact keyLe_refl _
-    · rw [GMap.lookup_insert_ne _ _ hkk] at hk; exact keyLe_next_idx (hHall k rv' hk)
+    · rw [GMap.lookup_insert_ne _ _ hkk] at hk; exact keyLe_next_ver (hHall k rv' hk) hver
   icases ownRB_rbAt _ _ $$ Hrb with ⟨%m, %Pb, Hrb, %Hok⟩
   cases win
   · -- not in a window: the logical view kept, the new physical view thin of the old (so of it);
-    -- the marks at this version still read right
+    -- the new version's only state is the new one
     simp only [Bool.false_eq_true, ↓reduceIte]
     ihave #HthN : thinV (GF := GF) γ (vData P (C', R.reset)) Lb $$ []
     · iapply thinV_trans γ (vData P (C', R.reset)) (vData P (C, R)) Lb $$ [$Hpre $Hth]
-    ihave #Hcv' : cacheValid γ P (C', R.reset) (rd.idx + 1) Lb $$ []
+    ihave #Hcv' : cacheValid γ P (C', R.reset) 0 Lb $$ []
     · unfold cacheValid
-      rw [show (C', R.reset).2.ver = R.ver from rfl]
-      iintro !> %i %rv' %hi #Hh #Hc
-      by_cases hii : i = rd.idx + 1
-      · subst hii
-        unfold histAt
-        ihave %Hag := ghostMapElem_agree (R.ver, rd.idx + 1) γ.hist _ _ _ _ $$ Hnew Hh
-        subst Hag
-        iexact HthN
-      · ihave #Hold := Hcv $$ %i %rv' %(by omega) Hh Hc
-        iapply thinV_rebase γ P C C' rv'.2 R Lb $$ [$Hold $HthN]
+      rw [show (C', R.reset).2.ver = R.ver + W64 1 from rfl]
+      iintro !> %i %rv' %hi #Hh _
+      have : i = 0 := by omega
+      subst this
+      unfold histAt
+      ihave %Hag := ghostMapElem_agree (R.ver + W64 1, 0) γ.hist _ _ _ _ $$ Hnew Hh
+      subst Hag
+      iexact HthN
     imod Hclose $$ [Hca Hcurinv Hcvw] with -
     · inext
-      iexists Cs, (R.ver, rd.idx + 1), false
+      iexists Cs, (R.ver + W64 1, 0), false
       iframe; iframe #
       isplitr
       · ipureintro; first | exact ⟨h1, fun _ => h2⟩ | exact ⟨⟨h1, fun _ => h2⟩, trivial⟩
@@ -671,8 +673,8 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
     · iunfold viewQ; iframe Hvq; iexact HthN
     iframe Hb HvqQ HRr
     unfold rtRes rtResAt rtRest rtCore clnPart
-    iexists rd', (C', R.reset), H.insert (R.ver, rd.idx + 1) (C', R.reset), Lb, m, Pb, cm
-    rw [hr1, hr2, hr3, hr4, hr5, show R.reset.ver = R.ver from rfl]
+    iexists rd', (C', R.reset), H.insert (R.ver + W64 1, 0) (C', R.reset), Lb, m, Pb, cm
+    rw [hr1, hr2, hr3, hr4, hr5, show R.reset.ver = R.ver + W64 1 from rfl]
     unfold viewQ
     simp only [Bool.false_eq_true, ↓reduceIte]
     iframe; iframe #
@@ -689,24 +691,17 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
     · cases Hbad
     unfold bView bViewC
     icases Hbv with ⟨%c, Hvc, Hcw, Hcl⟩
-    ihave #Hpo' : poisonAt γ R.ver rd.idx $$ [Hpo]
-    · simp only [↓reduceIte]; iexact Hpo
     simp only [↓reduceIte]
-    ihave #Hcv' : cacheValid γ P (C', R.reset) (rd.idx + 1) L' $$ []
+    ihave #Hcv' : cacheValid γ P (C', R.reset) 0 L' $$ []
     · unfold cacheValid
-      rw [show (C', R.reset).2.ver = R.ver from rfl]
-      iintro !> %i %rv' %hi #Hh #Hc
-      by_cases hii : i = rd.idx + 1
-      · subst hii
-        unfold histAt
-        ihave %Hag := ghostMapElem_agree (R.ver, rd.idx + 1) γ.hist _ _ _ _ $$ Hnew Hh
-        subst Hag
-        iexact Hpre
-      · have hi0 : i = rd.idx := by have := hwin0 rfl; omega
-        subst hi0
-        unfold poisonAt cachedAt
-        ihave %Hbad := ghostMapElem_agree (R.ver, rd.idx) γ.cached _ _ _ _ $$ Hpo' Hc
-        cases Hbad
+      rw [show (C', R.reset).2.ver = R.ver + W64 1 from rfl]
+      iintro !> %i %rv' %hi #Hh _
+      have : i = 0 := by omega
+      subst this
+      unfold histAt
+      ihave %Hag := ghostMapElem_agree (R.ver + W64 1, 0) γ.hist _ _ _ _ $$ Hnew Hh
+      subst Hag
+      iexact Hpre
     imod view_upd3 γ _ _ _ L' $$ [Hvr Hvq Hvc] with ⟨Hvr, Hvq, Hvc⟩
     · iframe
     ihave Hvr : viewQ γ (1 : Qp).half.half (vData P (C', R.reset)) L' $$ [Hvr]
@@ -715,7 +710,7 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
     · iunfold viewQ; iframe Hvq; iexact Hpre
     imod Hclose $$ [Hca Hcurinv Hcvw] with -
     · inext
-      iexists Cs, (R.ver, rd.idx + 1), false
+      iexists Cs, (R.ver + W64 1, 0), false
       iframe; iframe #
       isplitr
       · ipureintro; first | exact ⟨h1, fun _ => h2⟩ | exact ⟨⟨h1, fun _ => h2⟩, trivial⟩
@@ -724,9 +719,9 @@ theorem rtRes_cm_close (γ : BNames) (P : BParams) (rt : Loc) (C C' : Data) (R :
     iframe Hb Hvq HRr
     isplitr [Hvc Hcw Hcl]
     · unfold rtRes rtResAt rtRest rtCore clnPart
-      iexists rd', (C', R.reset), H.insert (R.ver, rd.idx + 1) (C', R.reset), L', m,
+      iexists rd', (C', R.reset), H.insert (R.ver + W64 1, 0) (C', R.reset), L', m,
         Pb, cm
-      rw [hr1, hr2, hr3, hr4, hr5, show R.reset.ver = R.ver from rfl]
+      rw [hr1, hr2, hr3, hr4, hr5, show R.reset.ver = R.ver + W64 1 from rfl]
       simp only [Bool.false_eq_true, ↓reduceIte]
       iframe; iframe #
       isplitr

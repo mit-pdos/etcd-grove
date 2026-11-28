@@ -319,7 +319,8 @@ theorem commit_bgOk {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {n w 
     (hW : ∀ n i, P.BT.lookup n = some i → P.HB n = false → bkOf st.W.bks i = [])
     (hp0 : st.cnt.p0 = sint.nat st.pend) (hs : hookStep P st st') (hst : sessWf P st)
     (hb' : bgOk P st' false n w u) (n' w' u' : Nat)
-    (hbud : uint.Z st.R.ver + n' + k' < 2 ^ 62) (huw : u' ≤ w')
+    (hbud : uint.Z st.R.ver + 1 + 3 * n' + k' + wbSlack (st.cnt.c + 1) u' w' ≤ 3 * (2 ^ 62 - 1) ∧
+      n' + k' < 2 ^ 62) (huw : u' ≤ w')
     (hc : st.cnt.c + 1 ≤ k' + 1 + (if u' = w' then 1 else 0)) (hwv : (w' : Int) ≤ uint.Z st.R.ver)
     (ht : trkOk P (commitSt st' C' tx' ⟨k', st.cnt.c + 1, 0, 0, false⟩) tkIdle) :
     bgOk P (commitSt st' C' tx' ⟨k', st.cnt.c + 1, 0, 0, false⟩) true n' w' u' := by
@@ -328,8 +329,13 @@ theorem commit_bgOk {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {n w 
   have hp := hst.2.2.2.2.1
   refine ⟨?_, huw, hc, by simp [commitSt],
     ⟨Or.inl rfl, Or.inr (fun i => bkOf_bksResetC _ i)⟩, Nat.zero_le _, ?_, ?_, ?_, ?_⟩
-  · show uint.Z (bksReset st'.R.bks, st'.R.ver).2 + n' + k' < 2 ^ 62
-    rw [hsR]; exact hbud
+  · show uint.Z (st'.R.ver + W64 1) + 3 * (n' : Int) + (k' : Int) +
+        ((wbSlack (st.cnt.c + 1) u' w' : Nat) : Int) ≤ 3 * (2 ^ 62 - 1) ∧ n' + k' < 2 ^ 62
+    rw [hsR]
+    obtain ⟨hb1, hb2⟩ := hbud
+    have : uint.Z (st.R.ver + W64 1) = uint.Z st.R.ver + 1 := by word
+    rw [this]
+    exact ⟨by omega, hb2⟩
   · intro i
     refine ⟨?_, by show (bkOf (bksReset st'.R.bks) i).length ≤ _; rw [bkOf_bksResetC]; simp⟩
     obtain ⟨a1, -⟩ := h7 i
@@ -348,8 +354,11 @@ theorem commit_bgOk {P : BParams} {st st' : BSess} {C' : Data} {tx' : Loc} {n w 
   · intro _
     exact ⟨rfl, fun h => absurd rfl h⟩
   · refine ⟨?_, ht, fun _ _ _ => rfl⟩
-    show (w' : Int) ≤ uint.Z (bksReset st'.R.bks, st'.R.ver).2
-    rw [hsR]; exact hwv
+    show (w' : Int) ≤ uint.Z (st'.R.ver + W64 1)
+    rw [hsR]
+    obtain ⟨hb1, -⟩ := hbud
+    have : uint.Z (st.R.ver + W64 1) = uint.Z st.R.ver + 1 := by word
+    rw [this]; omega
 
 end backend
 end EtcdGrove

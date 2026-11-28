@@ -165,6 +165,11 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   simp only [Bool.false_eq_true, ↓reduceIte]
   icases Hl with ⟨%t1, %db, #Ht1, Hown, Hph, ⟨Hv, %n, %w, %u0, Hrvs, Ha, Hmo, Hus, Hopn, Hhkd, Hfkh,
     #Hbr, %Hbg⟩, %Hwf'⟩
+  -- (etcd-io/etcd#22884) the reset increments the version: the budget keeps it from wrapping
+  have hver : uint.Z st'.R.ver + 1 < 2 ^ 64 := by
+    have := Hbg.1.1
+    have : 0 ≤ uint.Z st'.R.ver := by word
+    omega
   unfold batchViewQ
   icases Hv with ⟨%Lb, Hv, %Hdlb⟩
   have Hdlc : dlsS P st' ∧ dlsOk P st' (if win then L' else Lb) := by
@@ -296,7 +301,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
         (fun _ _ => Or.inl rfl) (fun _ _ _ => rfl) HcwS' (fun _ _ _ => rfl) (fun n hn hRB => HokC _ (Or.inr ⟨HA.1, rfl⟩) n hn hRB)
         $$ [$Hhkd $HRr $Hacc]
       imod (rtRes_cm_close γ P rt st'.C st'.C st'.R win false txr cm' wg' Lb L'
-        iprop(trkSide γ P (commitSt st' st'.C st'.tx ⟨0, 0, 0, 0, false⟩) ∗ Rr)) $$
+        iprop(trkSide γ P (commitSt st' st'.C st'.tx ⟨0, 0, 0, 0, false⟩) ∗ Rr) hver) $$
         [$Hci $HrtCm $Hrvs $Hv $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre $Hupd Hrd]
         with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, Hbv⟩
       · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -344,7 +349,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
         (fun _ _ => Or.inl rfl) (fun _ _ _ => rfl) HcwS' (fun _ _ _ => rfl) (fun n hn hRB => HokC _ (Or.inl rfl) n hn hRB)
         $$ [$Hhkd $HRr $Hacc]
       imod (rtRes_cm_close γ P rt st'.C st'.S st'.R win false txr cm' wg' Lb L'
-        iprop(trkSide γ P (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) ∗ Rr)) $$
+        iprop(trkSide γ P (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) ∗ Rr) hver) $$
         [$Hci $HrtCm $Hrvs $Hv $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre $Hupd Hrd]
         with ⟨Hrr, Hrvs, ⟨Hhkd, HRr⟩, Hv, Hbv⟩
       · simp only [Bool.false_eq_true, ↓reduceIte]
@@ -404,7 +409,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
       (fun _ _ => Or.inl rfl) (fun _ _ _ => rfl) HcwS' (fun _ _ _ => rfl) (fun n hn hRB => HokC _ (Or.inl rfl) n hn hRB)
       $$ [$Hhkd $HRr $Hacc]
     imod (rtRes_cm_close γ P rt st'.C st'.S st'.R win true Loc.null cm' wg' Lb L'
-      iprop(trkSide γ P (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) ∗ Rr)) $$
+      iprop(trkSide γ P (commitSt st' st'.S tx' ⟨0, 0, 0, 0, false⟩) ∗ Rr) hver) $$
       [$Hci $HrtCm $Hrvs $Hv $Hrtx $Hcm $Hcmm $Hwg $Hwgz $HRB $Hpre $Hupd] with ⟨Hrr, -, ⟨Hhkd, HRr⟩, Hvq, -⟩
     · simp only [↓reduceIte]
       iframe Hbs Hfkr
