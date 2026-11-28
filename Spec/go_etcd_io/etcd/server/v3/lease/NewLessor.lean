@@ -5,7 +5,9 @@ unit, stage N0 (2026-10-16, D13: `notes/decisions.md`), for `NewServer`; an axio
 boundary from unit N4 (2026-10-17, D14d/D14f/D14g) to prove-ps2-newlessor5 (2026-11-21), why it is true
 of the Go code below; now proved over the real code (`Proof/.../lease/NewLessor.lean` over `newLessor`),
 the expiry loop's payload `¬ leasesNoExpiry` resting on `Lease.expired`'s axiom
-(`notes/axiom-review/lease-expired-payload.md`).
+(`notes/axiom-review/lease-expired-payload.md`). (etcd#22861, 2026-11-27) `NewLessor` returns an error,
+`nil` here (the records decode), and holds `newLessor`'s body, which recovers the leases with
+`Recover(b, nil)` (`lessor.Recover.specFresh`) in place of `initAndRecover`.
 
 (mvccfull's Freeze, 2026-11-10) Over a `Lease` bucket holding records (a restart: a member's backend
 reopened on its file), for etcd's server restart (`notes/restart-plan.md`, R2d'b) and the tester
@@ -285,7 +287,7 @@ abbrev lease.NewLessor.spec : Prop :=
       (Val #(interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)))
       (Val #cl)) (Val #cfg))
-  {{ (l : GoInterface), RET #l; backend.bOpen d.γB qo ∗
+  {{ (l : GoInterface), RET (PairV #l #(GoInterface.nil)); backend.bOpen d.γB qo ∗
       backend.rbOwnIn d.γB S (r.insert go!"lease" ((r.lookup go!"lease").getD ∅)) ∗
       ∃ (lp : Loc) (γl : GName),
       ⌜l = lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.lessorModeIs γl mono ∗
@@ -325,7 +327,7 @@ abbrev lease.NewLessor.specAt : Prop :=
       (Val #(interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)))
       (Val #cl)) (Val #cfg))
-  {{ (l : GoInterface), RET #l; backend.bOpen d.γB qo ∗
+  {{ (l : GoInterface), RET (PairV #l #(GoInterface.nil)); backend.bOpen d.γB qo ∗
       backend.rbOwnIn d.γB S (r.insert go!"lease" ((r.lookup go!"lease").getD ∅)) ∗
       ∃ lp : Loc,
       ⌜l = lease.lessorIface lp⌝ ∗ lease.lessorInv lp γl ∗ lease.lessorModeIs γl mono ∗

@@ -17,6 +17,18 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `sync.init_RWMutex` from a protocol-level lock (2026-11-27, pr-nocrash/etcd-22861)
+
+What is missing: a guard-level `sync.ownRWMutex rw P` can only be made from the zero `RWMutex`'s
+points-to (`sync.init_RWMutex`), so a mutex that was locked and unlocked before its invariant holds
+(through the protocol-level `rwmutex.RWMutex.Lock`/`Unlock` specs, after `rwmutex.init_RWMutex`)
+cannot become a guard-level one. Who needs it: `lease.NewLessor` after etcd#22861, which calls
+`l.Recover(b, nil)` (taking and releasing `le.mu`) before the lessor's lock invariant `lessorMu`
+holds. Workaround here: `lease.init_RWMutex_of` (`Proof/go_etcd_io/etcd/server/v3/lease/NewLessorAlloc.lean`),
+a copy of `sync.init_RWMutex`'s second half from `isRWMutex rw γ (nroot.@"rw") ∗ ownRWMutex γ (RLocked 0)
+∗ tokens`. Proposed change: split `sync.init_RWMutex` into `rwmutex.init_RWMutex` and that lemma in
+Perennial. Status: not proposed yet.
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`

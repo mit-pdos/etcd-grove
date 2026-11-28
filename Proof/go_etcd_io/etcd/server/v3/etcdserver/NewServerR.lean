@@ -397,73 +397,6 @@ theorem NewServer.wp_proofRG
   imod start_bag (V := GoInterface) (fun _ => iprop(False)) _ errc γec (by trivial) $$ Herrc Herro
     with #Herrb
   (try wp_auto)
-  -- `b.raft.newRaftNode(b.ss, b.storage.wal.w, b.cluster.cl)`: raft's node started
-  -- `b.raft.newRaftNode(b.ss, b.storage.wal.w, b.cluster.cl)`: raft's node restarted
-  -- (`NodeStartSpecR`, `raftNode_of_RestartNode`)
-  have hNS := raftNode_of_RestartNode (GF := GF) h8 h86d h85 h86e h86f h86g h86h h9 h10 h11 h10d h12
-    h87 h88 h89 h78 h86
-  obtain ⟨Hrcfg, Hrhb, Hrlg, Hrid, Hrps, Hrnodup, Hr0, Hrmem, Hrvs, Hrbok⟩ := Hraft
-  ihave #Hrzl : zapLoggerOk bv.lg' $$ []
-  · rw [Hrlg]; iexact Hzlg
-  have Hdirps : (∀ f, dir f ≠ [] ↔ f ∈ ps) ∧ ps.length ≤ 2 ^ 20 :=
-    ⟨fun f => by rw [← Hrvs]; exact rafthttp.bootCfg_mem Hdirs f,
-      by rw [← Hrvs]; exact rafthttp.bootCfg_len Hdirs⟩
-  have Hrpslen : (ps.length : Int) < 2 ^ 62 := by have := Hdirps.2; omega
-  imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
-  -- the backend's conf state the voters' (the image's, D4): the membership at `|A|` is the voters'
-  icases Hrest with ⟨%cs, %Hcs, Hrest⟩
-  ihave #Hsrl0 : srvRaftLogInv ⟨γ, [], W64 0⟩ $$ []
-  · rw [← HρRaft]; iexact Hsrl
-  ihave #HAc : isCommittedLogLb γ.cl (srvLE ⟨γ, [], W64 0⟩ A) $$ []
-  · ihave #HA0' := HA0
-    iunfold srvRLogLb at HA0'
-    icases HA0' with ⟨#H, -⟩
-    iexact H
-  ihave #HconfA : confAt γ.cl A.length mb $$ []
-  · rw [← HiA]; iexact Hconf
-  imod srv_confAt_eq_simple ⟨γ, [], W64 0⟩ (srvLE ⟨γ, [], W64 0⟩ A) A.length mb (by simp [srvLE]) ⊤
-    (by simp) (by simp) $$ [$Hsrl0 $HAc $HconfA] with %Hmb
-  have Hcfg0 : W64 0 ∉ γ.cfg := fun h0 => Hr0 (by
-    unfold SrvRaft.cfg at h0; rw [Hrvs] at h0; exact (GMap.elem_of_list_to_set _ _).1 h0)
-  have Hcfgsz : GMap.size γ.cfg < 2 ^ 62 := by
-    unfold SrvRaft.cfg; rw [Hrvs, GMap.size_list_to_set ps Hrnodup]; omega
-  have Hcfg20 : GMap.size γ.cfg ≤ 2 ^ 20 := by
-    unfold SrvRaft.cfg; rw [Hrvs, GMap.size_list_to_set ps Hrnodup]; exact Hdirps.2
-  have Hcsv : confStateIs cs (Membership.simple γ.cfg) := by rw [← Hmb]; exact Hcsm cs Hcs
-  ihave #Hclu : isCluster γ.cl srvClusterN $$ []
-  · iunfold srvRaftLogInv at Hsrl0
-    icases Hsrl0 with ⟨-, Hco, -⟩
-    iunfold srvClusterOk at Hco
-    icases Hco with ⟨#H, -⟩
-    iexact H
-  ihave #Hrf : readyFits γ.cl srvClusterN $$ []
-  · iunfold srvRaftLogInv at Hsrl0
-    icases Hsrl0 with ⟨-, Hco, -⟩
-    iunfold srvClusterOk at Hco
-    icases Hco with ⟨-, -, -, #H, -⟩
-    iexact H
-  ihave Hvac : (∃ x, nodeVacantA γ.cl cv.ID' x) $$ [Hvac]
-  · rw [Hrid]; iexact Hvac
-  ihave HrS : raftState γ.cl cv.ID' S $$ [HrS]
-  · rw [Hrid]; iexact HrS
-  ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
-  · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
-  wp_apply (hNS γ (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
-      (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs νw pv [] ρ.ids.issued
-      σ cs S mb A)
-    $$ [Hbv Hc Hrest Hpeers Hvac HrS Hwview Hwok]
-    as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
-      Hmsmeta, Hmsnone, Hrsc⟩
-  · ihave #Hdurν : rnDurInv γ.cl νw νw.h $$ []
-    · rw [Hνh]; iexact Hdur
-    iframe Hbv Hc Hrest Hpeers Hvac HrS Hwview Hwok Hdurν
-    iframe #
-    ipureintro
-    exact ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hνh, Hhw], by omega, Hcfg0,
-      Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
-      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm⟩, Hγsz⟩
-  clear Hrcfg
-  (try wp_auto)
   -- the configuration, field by field from here on
   iStructNamed cfg
   -- (prove-ps2-misc, 2026-11-21) the field and the URLs, read-only (`bootCfgRO`)
@@ -704,6 +637,73 @@ theorem NewServer.wp_proofRG
   -- (restart) the lessor's history starts at the recovered snapshot (`HlAt0`, `NewLessor`'s), not
   -- `lessorAt_empty`'s
   ihave ⟨Hlt1, HltS⟩ := (ghostVar_split_half (GF := GF) γlt 1 (appliedTable ρ.rd A).ids).1 $$ Hlt
+  (try wp_auto)
+  -- (etcd#22861, 2026-11-27: after the lessor, which may fail before raft owns the WAL)
+  -- `srv.r = *b.raft.newRaftNode(b.ss, b.storage.wal.w, b.cluster.cl)`: raft's node restarted
+  -- (`NodeStartSpecR`, `raftNode_of_RestartNode`)
+  have hNS := raftNode_of_RestartNode (GF := GF) h8 h86d h85 h86e h86f h86g h86h h9 h10 h11 h10d h12
+    h87 h88 h89 h78 h86
+  obtain ⟨Hrcfg, Hrhb, Hrlg, Hrid, Hrps, Hrnodup, Hr0, Hrmem, Hrvs, Hrbok⟩ := Hraft
+  ihave #Hrzl : zapLoggerOk bv.lg' $$ []
+  · rw [Hrlg]; iexact Hzlg
+  have Hdirps : (∀ f, dir f ≠ [] ↔ f ∈ ps) ∧ ps.length ≤ 2 ^ 20 :=
+    ⟨fun f => by rw [← Hrvs]; exact rafthttp.bootCfg_mem Hdirs f,
+      by rw [← Hrvs]; exact rafthttp.bootCfg_len Hdirs⟩
+  have Hrpslen : (ps.length : Int) < 2 ^ 62 := by have := Hdirps.2; omega
+  imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
+  -- the backend's conf state the voters' (the image's, D4): the membership at `|A|` is the voters'
+  icases Hrest with ⟨%cs, %Hcs, Hrest⟩
+  ihave #Hsrl0 : srvRaftLogInv ⟨γ, [], W64 0⟩ $$ []
+  · rw [← HρRaft]; iexact Hsrl
+  ihave #HAc : isCommittedLogLb γ.cl (srvLE ⟨γ, [], W64 0⟩ A) $$ []
+  · ihave #HA0' := HA0
+    iunfold srvRLogLb at HA0'
+    icases HA0' with ⟨#H, -⟩
+    iexact H
+  ihave #HconfA : confAt γ.cl A.length mb $$ []
+  · rw [← HiA]; iexact Hconf
+  imod srv_confAt_eq_simple ⟨γ, [], W64 0⟩ (srvLE ⟨γ, [], W64 0⟩ A) A.length mb (by simp [srvLE]) ⊤
+    (by simp) (by simp) $$ [$Hsrl0 $HAc $HconfA] with %Hmb
+  have Hcfg0 : W64 0 ∉ γ.cfg := fun h0 => Hr0 (by
+    unfold SrvRaft.cfg at h0; rw [Hrvs] at h0; exact (GMap.elem_of_list_to_set _ _).1 h0)
+  have Hcfgsz : GMap.size γ.cfg < 2 ^ 62 := by
+    unfold SrvRaft.cfg; rw [Hrvs, GMap.size_list_to_set ps Hrnodup]; omega
+  have Hcfg20 : GMap.size γ.cfg ≤ 2 ^ 20 := by
+    unfold SrvRaft.cfg; rw [Hrvs, GMap.size_list_to_set ps Hrnodup]; exact Hdirps.2
+  have Hcsv : confStateIs cs (Membership.simple γ.cfg) := by rw [← Hmb]; exact Hcsm cs Hcs
+  ihave #Hclu : isCluster γ.cl srvClusterN $$ []
+  · iunfold srvRaftLogInv at Hsrl0
+    icases Hsrl0 with ⟨-, Hco, -⟩
+    iunfold srvClusterOk at Hco
+    icases Hco with ⟨#H, -⟩
+    iexact H
+  ihave #Hrf : readyFits γ.cl srvClusterN $$ []
+  · iunfold srvRaftLogInv at Hsrl0
+    icases Hsrl0 with ⟨-, Hco, -⟩
+    iunfold srvClusterOk at Hco
+    icases Hco with ⟨-, -, -, #H, -⟩
+    iexact H
+  ihave Hvac : (∃ x, nodeVacantA γ.cl cv.ID' x) $$ [Hvac]
+  · rw [Hrid]; iexact Hvac
+  ihave HrS : raftState γ.cl cv.ID' S $$ [HrS]
+  · rw [Hrid]; iexact HrS
+  ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
+  · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
+  wp_apply (hNS γ (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
+      (srvTrStopK γk)) bs.raft' bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs νw pv [] ρ.ids.issued
+      σ cs S mb A)
+    $$ [Hbv Hc Hrest Hpeers Hvac HrS Hwview Hwok]
+    as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv,
+      Hmsmeta, Hmsnone, Hrsc⟩
+  · ihave #Hdurν : rnDurInv γ.cl νw νw.h $$ []
+    · rw [Hνh]; iexact Hdur
+    iframe Hbv Hc Hrest Hpeers Hvac HrS Hwview Hwok Hdurν
+    iframe #
+    ipureintro
+    exact ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, by rw [Hνh, Hhw], by omega, Hcfg0,
+      Hcfgsz, Hba, Hac, Hblc, Hsw.1, walReadFacts_F3 σ Hwrf, Hcsv,
+      restart_cs_bound cs γ.cfg Hcsv Hcfgsz, Hnsm⟩, Hγsz⟩
+  clear Hrcfg
   (try wp_auto)
   -- `auth.NewTokenProvider`
   ihave #Hapkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []

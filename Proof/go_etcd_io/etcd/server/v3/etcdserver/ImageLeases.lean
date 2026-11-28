@@ -30,7 +30,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.RestLeased
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyCmpArm
-public import Spec.go_etcd_io.etcd.server.v3.storage.schema.MustUnsafeGetAllLeases
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.UnsafeGetAllLeases
 
 @[expose] public section
 

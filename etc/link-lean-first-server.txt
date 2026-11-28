@@ -762,10 +762,10 @@ math_Ceil:
 # (prove-ps2-newlessor5, 2026-11-21) `NewLessor` proved over the real code: `newLessor` (the lessor's
 # ghost state, `le.mu`, the backend's contract `lessorApplyOk_real`) and its expiry loop; the loop's
 # expiry payload is `Lease.expired`'s trust boundary (an axiom, `Lease__expired.lean`).
-lease_NewLessor: lease_newLessor
-lease_NewLessor+At: lease_newLessor+At
-lease_newLessor: lease_newLeaseExpiredNotifier lease_lessor__initAndRecover lease_lessor__runLoop backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
-lease_newLessor+At: lease_newLeaseExpiredNotifier lease_lessor__initAndRecover lease_lessor__runLoop backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+# (etcd#22861, 2026-11-27) `newLessor` folded into `NewLessor`; its leases recovered by `Recover`
+# on the fresh lessor (`Recover+Fresh`, `wp_proofFresh`) in place of `initAndRecover`.
+lease_NewLessor: lease_newLeaseExpiredNotifier lease_lessor__Recover+Fresh lease_lessor__runLoop backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+lease_NewLessor+At: lease_newLeaseExpiredNotifier lease_lessor__Recover+Fresh lease_lessor__runLoop backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 lease_lessor__runLoop: =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop lease_lessor__revokeExpiredLeases lease_lessor__checkpointScheduledLeases
 lease_lessor__revokeExpiredLeases: lease_lessor__isPrimary lease_lessor__findExpiredLeases
 lease_lessor__findExpiredLeases: lease_lessor__expireExists lease_Lease__expired
@@ -826,14 +826,15 @@ v3compactor_Revision__Resume:
 v3alarm_NewAlarmStore:
 # (D22 receiver epochs, S8c, 2026-10-24) the cluster's `SetBackend` (an axiom until 2026-11-22, below).
 # (The lease-expiry plan's S1, 2026-11-04) `applySnapshot`'s lessor
-# `Recover`, an axiom until then, proved from its body over `initAndRecover`; the trust boundary:
-# schema's `MustUnsafeGetAllLeases` (`UnsafeForEach` over the batch transaction and
+# `Recover`, an axiom until then, proved from its body (over `initAndRecover` until etcd#22861); the trust boundary:
+# schema's `UnsafeGetAllLeases` (`MustUnsafeGetAllLeases` until etcd#22861; `UnsafeForEach` over the batch transaction and
 # `proto.Unmarshal`, a contract over the locked transaction's state); `UnsafeCreateLeaseBucket`
 # proved from its body (premise-style, over the caller's `UnsafeCreateBucket`).
-schema_MustUnsafeGetAllLeases:
+schema_UnsafeGetAllLeases:
 schema_UnsafeCreateLeaseBucket:
-lease_lessor__initAndRecover: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket schema_UnsafeCreateLeaseBucket schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_MustUnsafeGetAllLeases batchTxBuffered__Unlock lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Init_ lease_LeaseExpiredNotifier__Init backend__ForceCommit
-lease_lessor__Recover: lease_lessor__initAndRecover
+# (etcd#22861, 2026-11-27) `initAndRecover` folded into `Recover`: its callees are `Recover`'s.
+lease_lessor__Recover: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket schema_UnsafeCreateLeaseBucket schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_UnsafeGetAllLeases batchTxBuffered__Unlock lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Init_ lease_LeaseExpiredNotifier__Init backend__ForceCommit
+lease_lessor__Recover+Fresh: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket schema_UnsafeCreateLeaseBucket schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_UnsafeGetAllLeases batchTxBuffered__Unlock lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Init_ lease_LeaseExpiredNotifier__Init backend__ForceCommit
 # (R2b-3c part 2a) the lessor's `Stop`, an axiom true of the Go code (its spec's docstring).
 lease_lessor__Stop:
 # (prove-ps2-members, 2026-11-22) the cluster's `SetBackend`, proved from its body (an axiom until then)

@@ -299,8 +299,8 @@ noncomputable def UnsafeConfStateFromBackend [GooseExts] [GoGlobalContext] : GoS
 noncomputable def UnsafeCreateLeaseBucket [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/schema.UnsafeCreateLeaseBucket"
 
-noncomputable def MustUnsafeGetAllLeases [GooseExts] [GoGlobalContext] : GoString :=
-  go!"go.etcd.io/etcd/server/v3/storage/schema.MustUnsafeGetAllLeases"
+noncomputable def UnsafeGetAllLeases [GooseExts] [GoGlobalContext] : GoString :=
+  go!"go.etcd.io/etcd/server/v3/storage/schema.UnsafeGetAllLeases"
 
 noncomputable def MustUnsafePutLease [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/schema.MustUnsafePutLease"
@@ -313,9 +313,6 @@ noncomputable def MustUnsafeGetLease [GooseExts] [GoGlobalContext] : GoString :=
 
 noncomputable def leaseIDToBytes [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/schema.leaseIDToBytes"
-
-noncomputable def bytesToLeaseID [GooseExts] [GoGlobalContext] : GoString :=
-  go!"go.etcd.io/etcd/server/v3/storage/schema.bytesToLeaseID"
 
 noncomputable def NewMembershipBackend [GooseExts] [GoGlobalContext] : GoString :=
   go!"go.etcd.io/etcd/server/v3/storage/schema.NewMembershipBackend"
@@ -1990,7 +1987,7 @@ noncomputable def UnsafeCreateLeaseBucket.impl [GooseExts] [GoGlobalContext] : v
   (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeWriter.ty go!"UnsafeCreateBucket"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeWriter.ty))) (Var "tx"))) (Var "$a0"))))))
   (Val #())))
 
-/-- go: lease.go:58:6 -/
+/-- go: lease.go:61:6 -/
 noncomputable def UnsafeDeleteLease.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tx"
   (Lam "lpb"
@@ -2004,7 +2001,7 @@ noncomputable def UnsafeDeleteLease.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (MethodResolve _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeWriter.ty go!"UnsafeDelete"))) (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.etcd.server.v3.storage.backend.UnsafeWriter.ty))) (Var "tx"))) (Var "$a0")) (Var "$a1"))))))))
   (Val #()))))
 
-/-- go: lease.go:75:6 -/
+/-- go: lease.go:78:6 -/
 noncomputable def leaseIDToBytes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))

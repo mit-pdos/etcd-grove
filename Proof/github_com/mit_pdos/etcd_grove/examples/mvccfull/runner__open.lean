@@ -104,7 +104,7 @@ theorem runner.open.wp_proof
       (sint.Z cfg.Ops').toNat hk
     $$ [Hreg Himg Hbfn Hbpn Hnew] with ⟨Hsf, Hbkn, Hplh, Hrbn, Hwb1, Hwb2⟩
   · iframe #; iframe
-  -- `m.le = lease.NewLessor(x.lg, m.be, noCluster{}, lease.LessorConfig{MinLeaseTTL: 1})`
+  -- `le, err := lease.NewLessor(x.lg, m.be, noCluster{}, lease.LessorConfig{MinLeaseTTL: 1})`, `m.le = le`
   ihave #Hcl : lease.clusterOk (GF := GF) (interface.mkOk noCluster.ty #(noCluster.mk)) $$ []
   · iunfold lease.clusterOk
     iexists _
@@ -139,6 +139,10 @@ theorem runner.open.wp_proof
       iempintro
     ipureintro; exact ThreadBoundLe.le_of (2 ^ 28) (by decide)
   subst Hl
+  (try wp_auto)
+  -- (etcd#22861) `check(err == nil, …)`: `NewLessor` returns `nil` (the records decode)
+  wp_apply wp_check
+  · ipureintro; simp
   (try wp_auto)
   -- the model's facts at `n`
   iunfold runnerKeys at Hkeys

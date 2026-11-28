@@ -495,7 +495,9 @@ func (x *runner) openBackend(path string) backend.Backend {
 // against the model.
 func (x *runner) open(m *member) {
 	m.be = x.openBackend(m.path)
-	m.le = lease.NewLessor(x.lg, m.be, noCluster{}, lease.LessorConfig{MinLeaseTTL: 1})
+	le, err := lease.NewLessor(x.lg, m.be, noCluster{}, lease.LessorConfig{MinLeaseTTL: 1})
+	check(err == nil, "a lessor cannot recover its leases")
+	m.le = le
 	scfg := mvcc.StoreConfig{CompactionSleepInterval: x.cfg.CompactionSleep}
 	if x.cfg.CompactionBatchLimit > 0 {
 		scfg.CompactionBatchLimit = x.cfg.CompactionBatchLimit

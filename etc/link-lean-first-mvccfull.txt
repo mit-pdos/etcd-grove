@@ -15,8 +15,9 @@ lease_newLeaseExpiredNotifier:
 # (prove-ps2-newlessor5, 2026-11-21) `NewLessor` proved over the real code: `newLessor` (the lessor's
 # ghost state, `le.mu`, the backend's contract `lessorApplyOk_real`) and its expiry loop; the loop's
 # expiry payload is `Lease.expired`'s trust boundary (an axiom, `Lease__expired.lean`).
-lease_NewLessor: lease_newLessor
-lease_newLessor: lease_newLeaseExpiredNotifier lease_lessor__initAndRecover lease_lessor__runLoop backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
+# (etcd#22861, 2026-11-27) `newLessor` folded into `NewLessor`; its leases recovered by `Recover`
+# on the fresh lessor (`Recover+Fresh`, `wp_proofFresh`) in place of `initAndRecover`.
+lease_NewLessor: lease_newLeaseExpiredNotifier lease_lessor__Recover+Fresh lease_lessor__runLoop backend__BatchTx batchTxBuffered__LockInsideApply batchTxBuffered__UnsafePut batchTxBuffered__Unlock schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket
 lease_lessor__runLoop: =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop lease_lessor__revokeExpiredLeases lease_lessor__checkpointScheduledLeases
 lease_lessor__revokeExpiredLeases: lease_lessor__isPrimary lease_lessor__findExpiredLeases
 lease_lessor__findExpiredLeases: lease_lessor__expireExists lease_Lease__expired
@@ -62,7 +63,7 @@ schema_MustUnsafePutLease:
 binary_bigEndian__PutUint64:
 schema_leaseIDToBytes: binary_bigEndian__PutUint64
 schema_UnsafeDeleteLease: schema_leaseIDToBytes
-schema_MustUnsafeGetAllLeases:
+schema_UnsafeGetAllLeases:
 schema_UnsafeCreateLeaseBucket:
 schema_bucket__ID:
 schema_bucket__Name:
@@ -99,8 +100,9 @@ lease_leasesByExpiry__Len:
 lease_leasesByExpiry__Less: lease_Lease__Remaining
 lease_leasesByExpiry__Swap:
 lease_lessor__Leases: lease_lessor__unsafeLeases =EtcdGrove.sort.«Sort».wp_anyLess lease_leasesByExpiry__Len lease_leasesByExpiry__Less lease_leasesByExpiry__Swap
-lease_lessor__initAndRecover: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket schema_UnsafeCreateLeaseBucket schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_MustUnsafeGetAllLeases batchTxBuffered__Unlock lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Init_ lease_LeaseExpiredNotifier__Init backend__ForceCommit
-lease_lessor__Recover: lease_lessor__initAndRecover
+# (etcd#22861, 2026-11-27) `initAndRecover` folded into `Recover`: its callees are `Recover`'s.
+lease_lessor__Recover: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket schema_UnsafeCreateLeaseBucket schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_UnsafeGetAllLeases batchTxBuffered__Unlock lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Init_ lease_LeaseExpiredNotifier__Init backend__ForceCommit
+lease_lessor__Recover+Fresh: backend__BatchTx batchTxBuffered__LockOutsideApply batchTxBuffered__UnsafeCreateBucket schema_UnsafeCreateLeaseBucket schema_bucket__ID schema_bucket__Name schema_bucket__IsSafeRangeBucket schema_UnsafeGetAllLeases batchTxBuffered__Unlock lease_LeaseQueue__Len lease_LeaseQueue__Less lease_LeaseQueue__Swap lease_LeaseQueue__Push heap_Init_ lease_LeaseExpiredNotifier__Init backend__ForceCommit
 #
 # the tester's functions (`examples/mvccfull/{mvccfull,config}.go`; F2's hash checks not yet: `hashing`
 # is, `Run`'s test that skips them)

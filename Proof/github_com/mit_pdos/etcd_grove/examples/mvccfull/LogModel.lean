@@ -13,7 +13,7 @@ for the state it applies to (`opValid`). The model's facts along a valid log are
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.Members
-public import Spec.go_etcd_io.etcd.server.v3.storage.schema.MustUnsafeGetAllLeases
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.UnsafeGetAllLeases
 
 @[expose] public section
 

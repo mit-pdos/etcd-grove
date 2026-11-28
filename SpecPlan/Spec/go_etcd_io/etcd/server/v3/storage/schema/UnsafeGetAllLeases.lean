@@ -1,7 +1,10 @@
 /-
-## `schema.MustUnsafeGetAllLeases(tx)`: assumed (names only)
+## `schema.UnsafeGetAllLeases(tx)`: assumed (names only)
 
-**Users.** `lessor.initAndRecover` (`lease/lessor.go:813`, after `UnsafeCreateLeaseBucket`, the batch
+(etcd#22861, 2026-11-27: `MustUnsafeGetAllLeases` until then, which panicked where this returns an
+error; at records that decode the error is `nil`.)
+
+**Users.** `lessor.Recover` (`lease/lessor.go:797`; `initAndRecover`'s until etcd#22861, after `UnsafeCreateLeaseBucket`, the batch
 lock held). Snippet: `examples/specreq/schema/schema.go` (`ReqLeaseRecover`).
 
 **Assumed** (`lease.go:31-46`): `tx.UnsafeForEach(Lease, f)` (`txRd`: every entry once, in some order),
@@ -40,12 +43,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 /-- **The lease records**, one fresh `*leasepb.Lease` each, each once (in some order). -/
-def MustUnsafeGetAllLeases.spec : Prop :=
+def UnsafeGetAllLeases.spec : Prop :=
   ∀ (tx : GoInterface) (S : Scope) (R : View → IProp GF) (V : View) (m : BData)
     (L : w64 → Option LeaseRec),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗ txRd tx S R ∗ R V ∗ ⌜S.whole .lease ∧ V .lease = some m ∧ leaseBktIs m L⌝ }}
-    (App (Val (@! go_etcd_io.etcd.server.v3.storage.schema.MustUnsafeGetAllLeases)) (Val #tx))
-  {{ (sl : GoSlice), RET #sl; R V ∗ ∃ (l : List LeaseRec) (ps : List Loc),
+    (App (Val (@! go_etcd_io.etcd.server.v3.storage.schema.UnsafeGetAllLeases)) (Val #tx))
+  {{ (sl : GoSlice), RET (PairV #sl #(GoInterface.nil)); R V ∗ ∃ (l : List LeaseRec) (ps : List Loc),
       ⌜(l.map (·.1)).Nodup ∧ ∀ r, r ∈ l ↔ L r.1 = some r⌝ ∗
       sl ↦* ps ∗ [∗list] p; r ∈ ps; l, leaseAt p r }}
 

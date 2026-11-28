@@ -77,14 +77,12 @@ public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__checkpointScheduledL
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__expireExists
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__findDueScheduledCheckpoints
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__findExpiredLeases
-public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__initAndRecover
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__isPrimary
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__revokeExpiredLeases
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__runLoop
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__scheduleCheckpointIfNeeded
 public import Proof.go_etcd_io.etcd.server.v3.lease.lessor__unsafeLeases
 public import Proof.go_etcd_io.etcd.server.v3.lease.newLeaseExpiredNotifier
-public import Proof.go_etcd_io.etcd.server.v3.lease.newLessor
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.memberPath
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.noCluster__Version
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.normalize
@@ -124,10 +122,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__vie
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__write
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__writeRange
 public import Proof.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__writeSub
-public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MustUnsafeGetAllLeases
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.MustUnsafePutLease
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeCreateLeaseBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeDeleteLease
+public import Proof.go_etcd_io.etcd.server.v3.storage.schema.UnsafeGetAllLeases
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.bucket__ID
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.bucket__IsSafeRangeBucket
 public import Proof.go_etcd_io.etcd.server.v3.storage.schema.bucket__Name
@@ -233,9 +231,9 @@ theorem schema.bucket.wp_IsSafeRangeBucket :
     EtcdGrove.schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG) :=
   EtcdGrove.schema.bucket.IsSafeRangeBucket.wp_proof
 
-theorem schema.wp_MustUnsafeGetAllLeases :
-    EtcdGrove.schema.MustUnsafeGetAllLeases.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.schema.MustUnsafeGetAllLeases.wp_proof
+theorem schema.wp_UnsafeGetAllLeases :
+    EtcdGrove.schema.UnsafeGetAllLeases.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.schema.UnsafeGetAllLeases.wp_proof
 
 theorem lease.LeaseQueue.wp_Len :
     EtcdGrove.lease.LeaseQueue.Len.spec (GF := GF) (hG := hG) :=
@@ -538,9 +536,9 @@ theorem lease.LeaseExpiredNotifier.wp_Init :
     EtcdGrove.lease.LeaseExpiredNotifier.Init.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.LeaseExpiredNotifier.Init.wp_proof lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Init_
 
-theorem lease.lessor.wp_initAndRecover :
-    EtcdGrove.lease.lessor.initAndRecover.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.lessor.initAndRecover.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket schema.wp_UnsafeCreateLeaseBucket schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_MustUnsafeGetAllLeases backend.batchTxBuffered.wp_Unlock lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Init_ lease.LeaseExpiredNotifier.wp_Init backend.backend.wp_ForceCommit
+theorem lease.lessor.wp_RecoverFresh :
+    EtcdGrove.lease.lessor.Recover.specFresh (GF := GF) (hG := hG) :=
+  EtcdGrove.lease.lessor.Recover.wp_proofFresh backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket schema.wp_UnsafeCreateLeaseBucket schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_UnsafeGetAllLeases backend.batchTxBuffered.wp_Unlock lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Init_ lease.LeaseExpiredNotifier.wp_Init backend.backend.wp_ForceCommit
 
 theorem heap.wp_Pop :
     EtcdGrove.heap.Pop.spec (GF := GF) (hG := hG) :=
@@ -566,13 +564,9 @@ theorem lease.lessor.wp_runLoop :
     EtcdGrove.lease.lessor.runLoop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lease.lessor.runLoop.wp_proof _root_.Perennial.time.wp_NewTicker _root_.Perennial.time.Ticker.wp_Stop lease.lessor.wp_revokeExpiredLeases lease.lessor.wp_checkpointScheduledLeases
 
-theorem lease.wp_newLessor :
-    EtcdGrove.lease.newLessor.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.newLessor.wp_proof lease.wp_newLeaseExpiredNotifier lease.lessor.wp_initAndRecover lease.lessor.wp_runLoop backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
-
 theorem lease.wp_NewLessor :
     EtcdGrove.lease.NewLessor.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.NewLessor.wp_proof lease.wp_newLessor
+  EtcdGrove.lease.NewLessor.wp_proof lease.wp_newLeaseExpiredNotifier lease.lessor.wp_RecoverFresh lease.lessor.wp_runLoop backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockInsideApply backend.batchTxBuffered.wp_UnsafePut backend.batchTxBuffered.wp_Unlock schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket
 
 theorem runner.wp_checkLeases :
     EtcdGrove.mvccfull.runner.checkLeases.spec (GF := GF) (hG := hG) :=
@@ -728,7 +722,7 @@ theorem runner.wp_shut [go_etcd_io.etcd.cache.v3.Assumptions] :
 
 theorem lease.lessor.wp_Recover :
     EtcdGrove.lease.lessor.Recover.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lease.lessor.Recover.wp_proof lease.lessor.wp_initAndRecover
+  EtcdGrove.lease.lessor.Recover.wp_proof backend.backend.wp_BatchTx backend.batchTxBuffered.wp_LockOutsideApply backend.batchTxBuffered.wp_UnsafeCreateBucket schema.wp_UnsafeCreateLeaseBucket schema.bucket.wp_ID schema.bucket.wp_Name schema.bucket.wp_IsSafeRangeBucket schema.wp_UnsafeGetAllLeases backend.batchTxBuffered.wp_Unlock lease.LeaseQueue.wp_Len lease.LeaseQueue.wp_Less lease.LeaseQueue.wp_Swap lease.LeaseQueue.wp_Push heap.wp_Init_ lease.LeaseExpiredNotifier.wp_Init backend.backend.wp_ForceCommit
 
 theorem runner.wp_restore [go_etcd_io.etcd.cache.v3.Assumptions] :
     EtcdGrove.mvccfull.runner.restore.spec (GF := GF) (hG := hG) :=

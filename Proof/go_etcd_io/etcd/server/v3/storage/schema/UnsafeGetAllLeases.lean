@@ -1,12 +1,13 @@
 /-
-The trust boundary: `schema.MustUnsafeGetAllLeases` (names-only: it decodes each record with
+The trust boundary: `schema.UnsafeGetAllLeases` (names-only: it decodes each record with
 `google.golang.org/protobuf/proto`'s `Unmarshal`, which no proof here models, iterating bbolt's
 writer through `tx.UnsafeForEach`, which no spec here covers; the lease-expiry plan's step 3,
-2026-11-04: its spec's docstring says why it is true of Go).
+2026-11-04: its spec's docstring says why it is true of Go; `MustUnsafeGetAllLeases` until
+etcd#22861, which made the panic an error result).
 -/
 module
 
-public import Spec.go_etcd_io.etcd.server.v3.storage.schema.MustUnsafeGetAllLeases
+public import Spec.go_etcd_io.etcd.server.v3.storage.schema.UnsafeGetAllLeases
 
 @[expose] public section
 
@@ -25,8 +26,8 @@ variable [sem : go.Semantics]
 variable [backend_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
-axiom schema.MustUnsafeGetAllLeases.wp_proof :
-  schema.MustUnsafeGetAllLeases.spec (GF := GF) (hG := hG)
+axiom schema.UnsafeGetAllLeases.wp_proof :
+  schema.UnsafeGetAllLeases.spec (GF := GF) (hG := hG)
 
 end proof
 

@@ -1,9 +1,9 @@
 /-
 **`newLessor`'s ghost step** (prove-ps2-newlessor5, 2026-11-21): from the fresh lessor's fields (the
-struct literal's, the leases `initAndRecover` made), every ghost name the lessor's predicates mention,
-`le.mu` made (`init_RWMutex`, at `lessorMu_fractional`), the channels' idioms (`expiredC` a bag of
+struct literal's, the leases `Recover` made; etcd#22861), every ghost name the lessor's predicates mention,
+`le.mu` made (`init_RWMutex_of` over the protocol state `Recover` made, at `lessorMu_fractional`), the channels' idioms (`expiredC` a bag of
 `lessorExpiredC`'s payloads, `stopC` a close-once channel, `doneC` a broadcast channel). What
-`newLessor`'s proof calls once, between `initAndRecover` and `go le.runLoop()`. Lean-first.
+`newLessor`'s proof calls once, between `Recover` and `go le.runLoop()`. Lean-first.
 
 `newLessor_alloc_at` (F2's P-L1, 2026-11-26; `notes/specs-only/ledger.md`, "2026-11-26:
 `lessorAbsentStays_dist.law`") makes the lessor at a name `γl` the caller chose, from half of `γl`'s ghost
@@ -54,18 +54,65 @@ theorem granted_of_guard (γl : GName) (GA : w64 → IProp GF) :
     iunfold leaseGranted
     iexists GA; iframe Hg Hx
 
+/-- **The guard-level lock from a protocol-level one** (`sync.init_RWMutex`'s second half): a mutex
+whose protocol state was allocated (`rwmutex.init_RWMutex` at `nroot.@"rw"`), at `RLocked 0` with every
+reader token, becomes `actualMaxReaders` guard-level owners at `P`, given `▷ P 1`. (etcd#22861,
+2026-11-27: `NewLessor` locks `le.mu` in `Recover` before the lessor's lock invariant holds, so the lock
+is made at the protocol level first; a fact about Perennial's definitions, proposed there:
+`notes/perennial-changes.md`.) -/
+theorem init_RWMutex_of (P : Qp → IProp GF) {E : CoPset} (rw : Loc) [HPfrac : Fractional P]
+    (γ : sync.rwmutex.RWMutexNames) :
+    ⊢ ▷ P 1 -∗ sync.rwmutex.isRWMutex rw γ (nroot.@"rw") -∗ sync.rwmutex.ownRWMutex γ (.RLocked 0) -∗
+      ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
+        sync.rwmutex.ownRLockToken γ) ={E}=∗
+      [∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), sync.ownRWMutex rw P := by
+  iintro HP #His Hstate Hrtoks
+  imod ownTokAuth_alloc (GF := GF) with ⟨%γmax, Hauth⟩
+  imod ownTokAuth_add (Int.toNat sync.rwmutex.actualMaxReaders) γmax 0 $$ Hauth with ⟨Hauth, Htoks⟩
+  simp only [Nat.zero_add]
+  imod (update_into_persistently (P := ownTokAuthDfrac (GF := GF) γmax (DFrac.own 1) _)) $$ Hauth
+    with #Hauth
+  imod ownTokAuth_alloc (GF := GF) with ⟨%γrlocked, Hrauth⟩
+  imod ghostVar_alloc () with ⟨%γlocked, Hl⟩
+  imod ownToks_0 (GF := GF) γmax with H0
+  imod inv_alloc (nroot.@"inv") E
+    iprop(∃ st, sync.rwmutex.ownRWMutex γ st ∗ sync.rwmutex_guard.invSt P γrlocked γmax γlocked st)
+    $$ [Hstate Hrauth Hl H0 HP] with #Hinv
+  · inext
+    iexists (rwmutex.RLocked 0)
+    iframe Hstate
+    simp only [sync.rwmutex_guard.invSt]
+    rw [sync.invFrac_0]
+    iframe
+  imodintro
+  ihave #HPf : (□ (∀ q1 q2, P (q1 + q2) ∗-∗ P q1 ∗ P q2) : IProp GF) $$ []
+  · imodintro
+    iintro %q1 %q2
+    isplit
+    · iintro H; iapply (HPfrac.fractional q1 q2).1 $$ H
+    · iintro H; iapply (HPfrac.fractional q1 q2).2 $$ H
+  ihave #Hmk : (□ (sync.rwmutex.ownRLockToken γ -∗ ownToks γmax 1 -∗ sync.ownRWMutex rw P) : IProp GF) $$ []
+  · imodintro
+    iintro Hrtok Htok
+    simp only [sync.ownRWMutex_unseal, sync.ownRWMutexDef]
+    iexists γ, γmax, γrlocked, γlocked
+    iframe Hrtok Htok
+    iframe #
+  iapply sync.replicate_helper $$ [$Hmk $Htoks $Hrtoks]
+
 /-- **The lessor at `lp`, its ghost state allocated at the caller's name `γl`** (see the file header):
-the lessor's fields after `initAndRecover` (the recovered leases `recs.zip ls`, the minimum TTL `mt`),
+the lessor's fields after `Recover` (the recovered leases `recs.zip ls`, the minimum TTL `mt`),
 the channels, the grant guard of the records' ids, half of `γl`'s authority at `∅` and its slot; the
 lessor's predicates at `γl`, its lock's `actualMaxReaders` reader slots, the expiry loop's token and
 `doneC`'s close right. -/
-theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64)) (b : GoInterface)
+theorem newLessor_alloc_at (γl : GName) (γm : sync.rwmutex.RWMutexNames) (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64)) (b : GoInterface)
     (mt : w64) (ec sc dc : GoChan) (γec γsc γdc : ChanNames) (GA : w64 → IProp GF) (mono : Bool)
     (recs : List (w64 × w64 × w64)) (ls : List Loc) (reqOf : w64 → w64) (Lr : List w64)
     (hlp : lp ≠ null) (hlen : ls.length = recs.length) (hnd : (recs.map (·.1)).Nodup)
     (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1))) :
     (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool LessorGV) ∗ lessorSlot γl) ∗
-    lF go!"mu" lp ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗
+    (sync.rwmutex.isRWMutex (lF go!"mu" lp) γm (nroot.@"rw") ∗ sync.rwmutex.ownRWMutex γm (.RLocked 0) ∗
+      [∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), sync.rwmutex.ownRLockToken γm) ∗
       lF go!"demotec" lp ↦ (chan.nil : GoChan) ∗
       lF go!"leaseMap" lp ↦ lm ∗ lm ↦$ recMap (recs.zip ls) ∗
       lF go!"itemMap" lp ↦ im ∗ im ↦$ (∅ : GMap LeaseItem w64) ∗
@@ -85,7 +132,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
       lessorStopRecv lp ∗ □ ([∗list] x ∈ recs, leaseReqIs γl x.1 (reqOf x.1)) ∗
       lessorAt γl 0 (recMap (recs.zip ls), ∅, recTTLs mt recs) ∗ notifRTok γl ∗
       ownBroadcastChan dc γdc iprop(True) .Pending := by
-  iintro ⟨⟨Hhalf, #Hslot⟩, Hmu, Hdem, Hlm, HM, Him, HI, Hrd, Hcp, Hb, Hnf, Hnot, Hh, Hhq, #Hecf, #Hec, Heco,
+  iintro ⟨⟨Hhalf, #Hslot⟩, ⟨#Hmu, Hmust, Hmutoks⟩, Hdem, Hlm, HM, Him, HI, Hrd, Hcp, Hb, Hnf, Hnot, Hh, Hhq, #Hecf, #Hec, Heco,
     #Hscf, #Hsc, Hsco, #Hdcf, #Hdc, Hdco, Hrl, #Hr, #HGA⟩
   -- the recovered leases, as `xs`
   have hfst : (recs.zip ls).map Prod.fst = recs := List.map_fst_zip (by omega)
@@ -262,7 +309,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     iframe HpinR Hhm
     ipureintro; exact ⟨_, hlast⟩
   -- `le.mu`
-  imod (sync.init_RWMutex (lessorMu (GF := GF) lp γl) (E := ⊤) (lF go!"mu" lp)) $$ [Hmures] Hmu
+  imod (init_RWMutex_of (lessorMu (GF := GF) lp γl) (E := ⊤) (lF go!"mu" lp) γm) $$ [Hmures] Hmu Hmust Hmutoks
     with HmuRs
   · inext; iexact Hmures
   have hmax : sync.rwmutex.actualMaxReaders.toNat =
@@ -342,15 +389,16 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   iunfold notifRTok; iexists γr; iframe HpinR Hy
 
 /-- **The fresh lessor at `lp`, its ghost state allocated** (see the file header): the lessor's
-fields after `initAndRecover` (the recovered leases `recs.zip ls`, the minimum TTL `mt`), the
+fields after `Recover` (the recovered leases `recs.zip ls`, the minimum TTL `mt`), the
 channels, the grant guard of the records' ids; the lessor's predicates at a fresh `γl`, its lock's
 `actualMaxReaders` reader slots, the expiry loop's token and `doneC`'s close right. -/
-theorem newLessor_alloc (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64)) (b : GoInterface)
+theorem newLessor_alloc (γm : sync.rwmutex.RWMutexNames) (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64)) (b : GoInterface)
     (mt : w64) (ec sc dc : GoChan) (γec γsc γdc : ChanNames) (GA : w64 → IProp GF) (mono : Bool)
     (recs : List (w64 × w64 × w64)) (ls : List Loc) (reqOf : w64 → w64) (Lr : List w64)
     (hlp : lp ≠ null) (hlen : ls.length = recs.length) (hnd : (recs.map (·.1)).Nodup)
     (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1))) :
-    lF go!"mu" lp ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗
+    (sync.rwmutex.isRWMutex (lF go!"mu" lp) γm (nroot.@"rw") ∗ sync.rwmutex.ownRWMutex γm (.RLocked 0) ∗
+      [∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (), sync.rwmutex.ownRLockToken γm) ∗
       lF go!"demotec" lp ↦ (chan.nil : GoChan) ∗
       lF go!"leaseMap" lp ↦ lm ∗ lm ↦$ recMap (recs.zip ls) ∗
       lF go!"itemMap" lp ↦ im ∗ im ↦$ (∅ : GMap LeaseItem w64) ∗
@@ -372,7 +420,7 @@ theorem newLessor_alloc (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64
       ownBroadcastChan dc γdc iprop(True) .Pending := by
   iintro H
   imod (lessorSlot_alloc (GF := GF) ⊤ []) with ⟨%γl, -, Ha1, #Hslot⟩
-  imod (newLessor_alloc_at γl lp lm im np h hx b mt ec sc dc γec γsc γdc GA mono recs ls reqOf Lr
+  imod (newLessor_alloc_at γl γm lp lm im np h hx b mt ec sc dc γec γsc γdc GA mono recs ls reqOf Lr
     hlp hlen hnd hrq hLr) $$ [Ha1 H] with Hpost
   · isplitl [Ha1]
     · iframe Ha1 Hslot

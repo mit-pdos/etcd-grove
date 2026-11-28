@@ -493,51 +493,6 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   imod start_bag (V := GoInterface) (fun _ => iprop(False)) _ errc γec (by trivial) $$ Herrc Herro
     with #Herrb
   (try wp_auto)
-  -- `b.raft.newRaftNode(b.ss, b.storage.wal.w, b.cluster.cl)`: raft's node started
-  -- (`NodeStartSpec`, `raftNode_of_StartNode`)
-  have hNS := hNodeStart h8 h86d h85 h86e h86f h86g h86h h9 h10 h11 h10d h12 h87 h88
-    h89 h78 h86
-  obtain ⟨Hrcfg, Hrhb, Hrlg, Hrid, Hrnodup, Hr0, Hrmem, Hrvs, Hrbok⟩ := Hraft
-  -- (premise-fixes-6) the wrapper's logger the configuration's (`bootOk`'s `Hraft`), a zap logger
-  ihave #Hrzl : zapLoggerOk bv.lg' $$ []
-  · rw [Hrlg]; iexact Hzlg
-  -- (2026-11-03, the whole-`bootOk` review, K) from the directory's bound (`Hdirps`); until then a
-  -- conjunct of `bootOk`'s `Hraft`
-  -- (2026-11-03, the final whole-`bootOk` review's M2) the directory's facts, from the
-  -- transport's slot `rafthttp.bootCfg` (until then `bootOk`'s `Hdirps`)
-  have Hdirps : (∀ f, dir f ≠ [] ↔ f ∈ ps) ∧ ps.length ≤ 2 ^ 20 :=
-    ⟨fun f => by rw [← Hrvs]; exact rafthttp.bootCfg_mem Hdirs f,
-      by rw [← Hrvs]; exact rafthttp.bootCfg_len Hdirs⟩
-  have Hrpslen : (ps.length : Int) < 2 ^ 62 := by have := Hdirps.2; omega
-  -- (rafthttp stage 6d) the raft loop's key to the transport's `Send` (`srvTrKey`), its name
-  -- allocated now: the raft node's environment is built before the transport
-  imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
-  ihave Hnboot' : iprop(nodeBoot γ.cl srvClusterN ps ctxs cv.ID' ∗
-      raftState γ.cl cv.ID' RaftState.init ∗ nodeVacant γ.cl cv.ID') $$ [Hnboot]
-  · rw [← Hrvs, Hrid]; iexact Hnboot
-  -- (2026-11-09, Q8 stage 0) the cluster untraced (`srvClusterOk`'s)
-  ihave %HtrC : ⌜Cluster.trace γ.cl = none⌝ $$ []
-  · ihave #Hsrl' := Hsrl
-    iunfold srvRaftLogInv at Hsrl'
-    icases Hsrl' with ⟨-, #Hcl0, -⟩
-    iunfold srvClusterOk at Hcl0
-    icases Hcl0 with ⟨-, -, -, -, -, -, -, -, -, -, %H⟩
-    ipureintro; simpa [HρRaft] using H.1
-  wp_apply (hNS γ (srvErM on ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk)) bs.raft'
-    bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs νw pv ps ctxs ρ.ids.issued)
-    $$ [Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwview Hwok]
-    as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc⟩
-  · ihave #Hdurν : rnDurInv γ.cl νw νw.h $$ []
-    · rw [Hνh]; iexact Hdur
-    iframe Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwview Hwok Hdurν
-    iframe #
-    -- the pure premises: `bootOk`'s `Hraft` (`rnStartCfg`, its peers' facts), the heartbeat
-    -- (`raftNode.bootCfg`), the directory's bound, the WAL read and the receipt bound
-    ipureintro
-    exact ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, Hrnodup, Hr0,
-      Hrpslen, Hrvs, by rw [Hνh, Hhw], by omega, HtrC⟩, Hγsz⟩
-  clear Hrcfg
-  (try wp_auto)
   -- the configuration, field by field from here on
   iStructNamed cfg
   -- (prove-ps2-misc, 2026-11-21) the field and the URLs, read-only (`bootCfgRO`)
@@ -782,6 +737,52 @@ theorem NewServer.wp_proofGAtA (on cmp : Bool)
   imod (lease.lessorAt_empty γl ⊤ (fun _ _ => CoPset.mem_full)) $$ [$Hlrdinv $HlEv]
     with ⟨#Hl0, HlEv⟩
   ihave ⟨Hlt1, HltS⟩ := (ghostVar_split_half (GF := GF) γlt 1 ([] : List w64)).1 $$ Hlt
+  (try wp_auto)
+  -- (etcd#22861, 2026-11-27: after the lessor, which may fail before raft owns the WAL)
+  -- `srv.r = *b.raft.newRaftNode(b.ss, b.storage.wal.w, b.cluster.cl)`: raft's node started
+  -- (`NodeStartSpec`, `raftNode_of_StartNode`)
+  have hNS := hNodeStart h8 h86d h85 h86e h86f h86g h86h h9 h10 h11 h10d h12 h87 h88
+    h89 h78 h86
+  obtain ⟨Hrcfg, Hrhb, Hrlg, Hrid, Hrnodup, Hr0, Hrmem, Hrvs, Hrbok⟩ := Hraft
+  -- (premise-fixes-6) the wrapper's logger the configuration's (`bootOk`'s `Hraft`), a zap logger
+  ihave #Hrzl : zapLoggerOk bv.lg' $$ []
+  · rw [Hrlg]; iexact Hzlg
+  -- (2026-11-03, the whole-`bootOk` review, K) from the directory's bound (`Hdirps`); until then a
+  -- conjunct of `bootOk`'s `Hraft`
+  -- (2026-11-03, the final whole-`bootOk` review's M2) the directory's facts, from the
+  -- transport's slot `rafthttp.bootCfg` (until then `bootOk`'s `Hdirps`)
+  have Hdirps : (∀ f, dir f ≠ [] ↔ f ∈ ps) ∧ ps.length ≤ 2 ^ 20 :=
+    ⟨fun f => by rw [← Hrvs]; exact rafthttp.bootCfg_mem Hdirs f,
+      by rw [← Hrvs]; exact rafthttp.bootCfg_len Hdirs⟩
+  have Hrpslen : (ps.length : Int) < 2 ^ 62 := by have := Hdirps.2; omega
+  -- (rafthttp stage 6d) the raft loop's key to the transport's `Send` (`srvTrKey`), its name
+  -- allocated now: the raft node's environment is built before the transport
+  imod (srvSendKey_alloc (GF := GF)) with ⟨%γk, Hk⟩
+  ihave Hnboot' : iprop(nodeBoot γ.cl srvClusterN ps ctxs cv.ID' ∗
+      raftState γ.cl cv.ID' RaftState.init ∗ nodeVacant γ.cl cv.ID') $$ [Hnboot]
+  · rw [← Hrvs, Hrid]; iexact Hnboot
+  -- (2026-11-09, Q8 stage 0) the cluster untraced (`srvClusterOk`'s)
+  ihave %HtrC : ⌜Cluster.trace γ.cl = none⌝ $$ []
+  · ihave #Hsrl' := Hsrl
+    iunfold srvRaftLogInv at Hsrl'
+    icases Hsrl' with ⟨-, #Hcl0, -⟩
+    iunfold srvClusterOk at Hcl0
+    icases Hcl0 with ⟨-, -, -, -, -, -, -, -, -, -, %H⟩
+    ipureintro; simpa [HρRaft] using H.1
+  wp_apply (hNS γ (srvErM on ρ E₀ (W64 0) (W64 0) (bootKVOf on) id (srvTrKey γn γk) (srvTrStopK γk)) bs.raft'
+    bs.ss' bw.w' bc.cl' (config.snapDirOf cfg.DataDir') (DFrac.own 1) bv cv lok γs νw pv ps ctxs ρ.ids.issued)
+    $$ [Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwview Hwok]
+    as %r ⟨%γrn, %rvr, %Hrnames, #Hsws, Hrd1, Hrd2, Hr, Hrtm, #HstepI, #Hsfresh, Hloop, Happly, Hrunh, Hinst, Hbv, -, #Hminv, Hmsmeta, Hrsc⟩
+  · ihave #Hdurν : rnDurInv γ.cl νw νw.h $$ []
+    · rw [Hνh]; iexact Hdur
+    iframe Hbv Hc Hfresh Hmsmeta Hend Hpeers Hnboot' Hwview Hwok Hdurν
+    iframe #
+    -- the pure premises: `bootOk`'s `Hraft` (`rnStartCfg`, its peers' facts), the heartbeat
+    -- (`raftNode.bootCfg`), the directory's bound, the WAL read and the receipt bound
+    ipureintro
+    exact ⟨⟨Hrcfg, by rw [Hrhb]; exact raftNode.bootCfg_heartbeat cfg Hrnc, Hrnodup, Hr0,
+      Hrpslen, Hrvs, by rw [Hνh, Hhw], by omega, HtrC⟩, Hγsz⟩
+  clear Hrcfg
   (try wp_auto)
   -- `auth.NewTokenProvider`
   ihave #Hapkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth $$ []

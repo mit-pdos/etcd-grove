@@ -44,6 +44,7 @@ theorem EtcdServer.applySnapshot.wp_proofEmpty
   wp_start as #Hsn
   ihave #Hrpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
   · iPkgInit
+  (try wp_auto)
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   wp_apply (wp_IsEmptySnap_nil hIES) $$ [$Hrpkg]

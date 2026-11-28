@@ -86,6 +86,9 @@ abbrev cfgTickMsAddr (c : Loc) : Loc :=
   structFieldRef go_etcd_io.etcd.server.v3.config.ServerConfig go!"TickMs" c
 
 abbrev epReplayConfAddr (ep : Loc) : Loc := structFieldRef etcdProgress go!"replayConf" ep
+/-- (etcd#22861, 2026-11-27) `ep.applyFailed`: set once a snapshot's recovery failed, after which
+`applyAll` discards the batches it is handed. -/
+abbrev epApplyFailedAddr (ep : Loc) : Loc := structFieldRef etcdProgress go!"applyFailed" ep
 abbrev epConfStateAddr (ep : Loc) : Loc := structFieldRef etcdProgress go!"confState" ep
 abbrev epAppliedTAddr (ep : Loc) : Loc := structFieldRef etcdProgress go!"appliedt" ep
 abbrev epAppliedIAddr (ep : Loc) : Loc := structFieldRef etcdProgress go!"appliedi" ep
