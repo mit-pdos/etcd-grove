@@ -211,7 +211,8 @@ theorem Seeded.SharedModel.wp_proof (wp_histOf : histOf.spec (GF := GF) (hG := h
     (try unfold stepPost)
     simp only [sharedS]
     iintro %k %v %S %i %o
-    iintro !> %Φ' ⟨%Hk, #Hrep, #Hio⟩ HΦ'
+    iintro !> %Φ' ⟨%Hk1, #Hrep, #Hio⟩ HΦ'
+    have Hk : k < 2 ^ 60 := by omega
     ihave #Hrep0 := Hrep
     iunfold sharedRep at Hrep
     icases Hio with ⟨%x, %y, %Hxy⟩
