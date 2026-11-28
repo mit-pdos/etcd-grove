@@ -50,7 +50,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     EtcdServer.LeaseRevoke.spec (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd tok r id Q n
   have hRR := hRR0 s E ρ
-  wp_start as ⟨%hlm, #Hsrv, #Hau, #Hn, Hlt, #HlgO, HLg, Hrd, #Hcred, #Hctx, #Hlib, #Hrid0, #HtokC, #Hspc, #Hst, #Hreq, Hperm⟩
+  wp_start as ⟨%hlm, #Hsrv, #Hau, #Hn, Hlt, #HlgO, HLg, Hrd, #Hcred, #Hctx, #Hlib, Htok0, #HtokC, #Hspc, #Hst, #Hreq, Hperm⟩
   iunfold leaseRevokeReqRO at Hreq
   icases Hreq with ⟨%hr, #HID⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
@@ -84,7 +84,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
   -- (etcd#21401) the request id `raftRequest`'s context carries: `0`, through otel's `Start`
-  ihave #Hrid1 := context.reqIdIs_from ctx ctx1 (W64 0) $$ Hridw1 Hrid0
+  ihave Htok1 := reqIdTok_from ρ ctx ctx1 $$ [$Hridw1 $Htok0]
   ihave #Hspc1 := Hspw $$ Hspc
   -- (sweep repairs 1, B2) the request context's start time, kept by `Start`
   ihave #Hstc1 := Hst1 $$ Hst
@@ -179,8 +179,8 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     rw [hon] at hRR
     ihave #HtokR : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
     · iintro !> %h; cases h
-    imod Hcred with Hc
-    ihave Hc := reqIdTok_zero ρ ctx1 $$ [$Hrid1 $Hc]
+
+    ihave Hc := Htok1
     wp_apply hRR ctx1 _ tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hlt HLg Hrd Hc Header] as %resp %err ⟨Hlt, HLg, Hrd, Hres⟩
@@ -266,8 +266,8 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     · iintro !> -; iapply HtokA; ipureintro; first | rfl | exact hon
     -- (auth-lease S3b) the client's update, fired at the commit when granted
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
-    imod Hcred with Hc
-    ihave Hc := reqIdTok_zero ρ ctx1 $$ [$Hrid1 $Hc]
+
+    ihave Hc := Htok1
     wp_apply hRR ctx1 _ tok «$a1_ptr» rq (revokeQhOn ρ.kv id γc Q) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
         $$ [Hlt HLg Hrd Hc Header Hperm] as %resp %err ⟨Hlt, HLg, Hrd, Hres⟩

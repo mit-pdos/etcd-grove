@@ -183,12 +183,13 @@ theorem put.wp_proof
   · iunfold idCred; ipureintro; exact hrb
   ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; cases h
+  ihave Hrt := reqIdTok_zero ρ ctx $$ [$HridZ $Hcr]
   wp_apply (wp_Put s E ρ ctx cd none «$a1_ptr» (r1PutOp i)
-      (fun _ => monoNatAuthOwn γc (1 : Qp).half (i + 1)) []) $$ [Hlt HLg HRD Hau]
+      (fun _ => monoNatAuthOwn γc (1 : Qp).half (i + 1)) []) $$ [Hlt HLg HRD Hau Hrt]
     as %resp %err ⟨Hlt, HLg, HRD, Hout⟩
   · rw [hE]
     simp only [isServerReqM_false, putPermitM]
-    iframe Hlt HLg HRD
+    iframe Hlt HLg HRD Hrt
     iframe #
     iunfold putPermit
     isplitr; · ipureintro; rfl

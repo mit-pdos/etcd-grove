@@ -225,7 +225,7 @@ theorem EtcdServer.Compact.wp_proof
   have hPIRRO := EtcdServer.processInternalRaftRequestOnce.spec_off hPIRRO0
   intro s E ρ ctx cd p r Hr1
   haveI := Hp.1
-  wp_start as ⟨#Hsrv, %Hcmp, #Hsrd, Hlt, Hlr, Hrd, Hmr, #Hcred, #Hctx, #Hlib, #Hrid0, #Hspc, #Htrc, #Hlb, Hreq⟩
+  wp_start as ⟨#Hsrv, %Hcmp, #Hsrd, Hlt, Hlr, Hrd, Hmr, #Hctx, #Hlib, Htok0, #Hspc, #Htrc, #Hlb, Hreq⟩
   ihave ⟨%logS, #Hc0, %HlogS⟩ := isServerRead_log0 s E ρ.rd $$ Hsrd
   -- the store invariant (the readers' view's KV invariants), for `s.kv.Rev()`
   ihave #Hkvi := isServerRead_kvInvs s E ρ.rd $$ Hsrd
@@ -377,11 +377,10 @@ theorem EtcdServer.Compact.wp_proof
   ihave #HcF0 : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HcF00
   -- (etcd#21401) the context carries no request id, through otel's `Start` and `EnsureTrace`
-  ihave #Hrid1 := context.reqIdIs_from ctx ctx1 (W64 0) $$ Hridw1 Hrid0
-  ihave #Hrid2 := context.reqIdIs_from ctx1 ctx2 (W64 0) $$ Hridw2 Hrid1
+  ihave Htk1 := reqIdTok_from ρ ctx ctx1 $$ [$Hridw1 $Htok0]
   ihave #HlgO := (show isServerRead (GF := GF) s E ρ.rd ⊢ srvLoggerOk s from by
     rw [← isServerReadM_false]; exact srvLoggerOk_of_readM false s E ρ.rd) $$ Hsrd
-  ihave Htk := reqIdTok_zero ρ ctx2 $$ [$Hrid2 $Hcred]
+  ihave Htk := reqIdTok_from ρ ctx1 ctx2 $$ [$Hridw2 $Htk1]
   wp_apply hPIRRO s E ρ ctx2 _ «$a1_ptr» (irrCompaction rv.Revision') (fun _ => iprop(True)) []
       rfl (irrDepthOk_of_compactPropOk hcp)
       (by simp [apply.dispatchKind, irrCompaction, apply.irrEmpty]) $$ [Hlt Hlr Hrd Htk Header] as %res %err ⟨Hlt, Hlr, Hrd, Hres⟩

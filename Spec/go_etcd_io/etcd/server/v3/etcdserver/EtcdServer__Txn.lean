@@ -85,8 +85,8 @@ abbrev EtcdServer.Txn.spec : Prop :=
     (F : mvcc.Log) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗
-      srvLeadTimeReader s ∗ idCred ρ.ids 1 ∗
-      srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ context.reqIdIs ctx (W64 0) ∗
+      srvLeadTimeReader s ∗
+      srvRdCall s E γr c ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ reqIdTok ρ ctx ∗
       □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ traceutil.ctxTraceIs ctx ot ∗
       traceutil.ownTraceOpt ot te ∗ txn.txnRequestIs r t ∗
       ⌜txn.txnReadonly t = true → txn.txnGetsOk t ∧ E.authMode ≠ .any⌝ ∗
@@ -99,7 +99,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       srvLeadTimeReader s ∗ srvRdCall s E γr c ∗
       if txn.txnReadonly t then
-        iprop(idCred ρ.ids 1 ∗
+        iprop(reqIdTok ρ ctx ∗
           ((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗
               (∃ (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (m : Nat), ⌜n ≤ m⌝ ∗
                 txnClassFrom E.authMode m info t ∗ infoBoundM E.authOn s E tok info ∗

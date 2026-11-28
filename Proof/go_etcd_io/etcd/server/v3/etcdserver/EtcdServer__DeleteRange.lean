@@ -49,7 +49,7 @@ theorem EtcdServer.DeleteRange.wp_proof
   :
     EtcdServer.DeleteRange.spec (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, #HlgO, HLg, Hard, Hcred, #Hctx, #Hlib, #Hrid0, #HtokC, #Hspc, #Hst, #Hdel, Hnp, #HF⟩
+  wp_start as ⟨#Hsrv, Hrd, #HlgO, HLg, Hard, #Hctx, #Hlib, Htok0, #HtokC, #Hspc, #Hst, #Hdel, Hnp, #HF⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []
@@ -93,8 +93,7 @@ theorem EtcdServer.DeleteRange.wp_proof
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
   -- (etcd#21401) the request id `raftRequest`'s context carries: `0`, through otel's `Start`
-  ihave #Hrid1 := context.reqIdIs_from ctx ctx1 (W64 0) $$ Hridw1 Hrid0
-  ihave Hcred := reqIdTok_zero ρ ctx1 $$ [$Hrid1 $Hcred]
+  ihave Hcred := reqIdTok_from ρ ctx ctx1 $$ [$Hridw1 $Htok0]
   ihave #Hspc1 := Hspw $$ Hspc
   -- (sweep repairs 1, B2) the request context's start time, kept by `Start`
   ihave #Hstc1 := Hst1 $$ Hst

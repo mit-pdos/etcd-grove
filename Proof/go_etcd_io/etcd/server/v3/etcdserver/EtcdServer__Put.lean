@@ -48,7 +48,7 @@ theorem EtcdServer.Put.wp_proof
     (hWV : context.WithValue.spec (GF := GF) (hG := hG)) :
     EtcdServer.Put.spec (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, #HlgO, HLg, Hard, Hcred, #Hctx, #Hlib, #Hrid0, #HtokC, #Hspc, #Hput, Hperm, #HF⟩
+  wp_start as ⟨#Hsrv, Hrd, #HlgO, HLg, Hard, #Hctx, #Hlib, Htok0, #HtokC, #Hspc, #Hput, Hperm, #HF⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []
@@ -122,17 +122,16 @@ theorem EtcdServer.Put.wp_proof
     iapply (context.libCtxOk_of_valueWand (GF := GF) ctx1 c2'
       ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _
       (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty])) $$ Hdel2 Hmd2 Hlib1
-  -- (etcd#21401) the request id the context `raftRequest` sees: `0`, through otel's `Start` and
-  -- `WithValue` at `StartTimeKey`; the token from the id credit
-  ihave #Hrid2 : context.reqIdIs (GF := GF) ctx2 (W64 0) $$ []
+  -- (etcd#21401) the request id's token, through otel's `Start` and `WithValue` at `StartTimeKey`
+  -- (follow-up 3: any id, the interceptor's)
+  ihave Hcred : reqIdTok (GF := GF) ρ ctx2 $$ [Htok0]
   · rw [show ctx2 = c2' from GoInterface.ok.inj Hc2e']
-    ihave #Hrid1 := context.reqIdIs_from ctx ctx1 (W64 0) $$ Hridw1 Hrid0
+    ihave Htok1 := reqIdTok_from ρ ctx ctx1 $$ [$Hridw1 $Htok0]
     ihave #Hf2 := context.reqIdFrom_of_valueWand ctx1 c2'
       ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _
       (by simp [go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey.ty,
         go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty]) $$ Hdel2
-    iapply context.reqIdIs_from ctx1 c2' (W64 0) $$ Hf2 Hrid1
-  ihave Hcred := reqIdTok_zero ρ ctx2 $$ [$Hrid2 $Hcred]
+    iapply reqIdTok_from ρ ctx1 c2' $$ [$Hf2 $Htok1]
   -- (E3zb) the context `raftRequest` sees carries the request's metadata
   ihave #Htok2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · rw [show ctx2 = c2' from GoInterface.ok.inj Hc2e']

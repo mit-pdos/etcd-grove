@@ -81,8 +81,8 @@ abbrev EtcdServer.Compact.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReq s E ρ ∗ ⌜E.cmp = true⌝ ∗ isServerRead s E ρ.rd ∗ srvLeadTimeReader s ∗
       srvLgReader s ∗ E.RD ∗
-      mvcc.api.mvccReaders E.γ 1 ∗ idCred ρ.ids 1 ∗
-      context.isContext ctx cd ∗ context.libCtxOk ctx ∗ context.reqIdIs ctx (W64 0) ∗ trace.spanCtxOk ctx ∗
+      mvcc.api.mvccReaders E.γ 1 ∗
+      context.isContext ctx cd ∗ context.libCtxOk ctx ∗ reqIdTok ρ ctx ∗ trace.spanCtxOk ctx ∗
       traceutil.ctxTraceIs ctx none ∗ kvRevLbZ ρ.rd.kv (r + ρ.rd.kv.cret) ∗
       compactReqIs p r }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"Compact"))

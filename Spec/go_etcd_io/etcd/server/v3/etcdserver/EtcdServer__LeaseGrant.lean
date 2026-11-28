@@ -78,7 +78,7 @@ abbrev EtcdServer.LeaseGrant.spec : Prop :=
       ⌜srvGrantsLeases E ρ ∧ (ρ.rd.kv.lm = .revocable → id0 = W64 0)⌝ ∗
       isServerReqM E.authOn s E ρ ∗ srvAuthAt s E ∗ auth.authPubLbM E.authMode n ∗
       srvLeadTimeReader s ∗ srvLoggerOk s ∗ srvLgReader s ∗ E.RD ∗ □ (|==> idCred ρ.ids 1) ∗
-      context.isContext ctx cd ∗ context.libCtxOk ctx ∗ context.reqIdIs ctx (W64 0) ∗
+      context.isContext ctx cd ∗ context.libCtxOk ctx ∗ reqIdTok ρ ctx ∗
       □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
       leaseGrantReqOwn r ttl id0 ∗
       leaseGrantPermitM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) ttl Q }}
