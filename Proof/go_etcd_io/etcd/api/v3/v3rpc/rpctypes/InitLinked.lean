@@ -844,6 +844,14 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   try wp_auto
   wp_apply ((EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (GoInterface.ok eErrGRPCAuthOldRevision) _) $$ [$Hd2 $OErrGRPCAuthOldRevision $DRErrGRPCAuthOldRevision]
   try wp_auto
+  wp_apply ((EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (GoInterface.ok eErrGRPCPermissionNotGiven) _) $$ [$Hd2 $OErrGRPCPermissionNotGiven $DRErrGRPCPermissionNotGiven]
+  try wp_auto
+  wp_apply ((EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (GoInterface.ok eErrGRPCInvalidClientAPIVersion) _) $$ [$Hd2 $OErrGRPCInvalidClientAPIVersion $DRErrGRPCInvalidClientAPIVersion]
+  try wp_auto
+  wp_apply ((EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (GoInterface.ok eErrGRPCWatchCanceled) _) $$ [$Hd2 $OErrGRPCWatchCanceled $DRErrGRPCWatchCanceled]
+  try wp_auto
+  wp_apply ((EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (GoInterface.ok eErrGRPCTimeoutWaitAppliedIndex) _) $$ [$Hd2 $OErrGRPCTimeoutWaitAppliedIndex $DRErrGRPCTimeoutWaitAppliedIndex]
+  try wp_auto
   wp_apply ((EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (GoInterface.ok eErrGRPCNoLeader) _) $$ [$Hd2 $OErrGRPCNoLeader $DRErrGRPCNoLeader]
   try wp_auto
   wp_apply ((EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (GoInterface.ok eErrGRPCNotLeader) _) $$ [$Hd2 $OErrGRPCNotLeader $DRErrGRPCNotLeader]
@@ -960,6 +968,14 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   wp_apply (EtcdGrove.rpctypes_wp_errMapInsert mesm _ eErrGRPCInvalidAuthMgmt _) $$ [$Hesm $OErrGRPCInvalidAuthMgmt $DRErrGRPCInvalidAuthMgmt] as Hesm
   try wp_auto
   wp_apply (EtcdGrove.rpctypes_wp_errMapInsert mesm _ eErrGRPCAuthOldRevision _) $$ [$Hesm $OErrGRPCAuthOldRevision $DRErrGRPCAuthOldRevision] as Hesm
+  try wp_auto
+  wp_apply (EtcdGrove.rpctypes_wp_errMapInsert mesm _ eErrGRPCPermissionNotGiven _) $$ [$Hesm $OErrGRPCPermissionNotGiven $DRErrGRPCPermissionNotGiven] as Hesm
+  try wp_auto
+  wp_apply (EtcdGrove.rpctypes_wp_errMapInsert mesm _ eErrGRPCInvalidClientAPIVersion _) $$ [$Hesm $OErrGRPCInvalidClientAPIVersion $DRErrGRPCInvalidClientAPIVersion] as Hesm
+  try wp_auto
+  wp_apply (EtcdGrove.rpctypes_wp_errMapInsert mesm _ eErrGRPCWatchCanceled _) $$ [$Hesm $OErrGRPCWatchCanceled $DRErrGRPCWatchCanceled] as Hesm
+  try wp_auto
+  wp_apply (EtcdGrove.rpctypes_wp_errMapInsert mesm _ eErrGRPCTimeoutWaitAppliedIndex _) $$ [$Hesm $OErrGRPCTimeoutWaitAppliedIndex $DRErrGRPCTimeoutWaitAppliedIndex] as Hesm
   try wp_auto
   wp_apply (EtcdGrove.rpctypes_wp_errMapInsert mesm _ eErrGRPCNoLeader _) $$ [$Hesm $OErrGRPCNoLeader $DRErrGRPCNoLeader] as Hesm
   try wp_auto
@@ -1350,8 +1366,10 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   try wp_auto
   -- translated initializer of ErrTimeoutWaitAppliedIndex))
   try wp_auto
-  wp_apply (EtcdGrove.rpctypes.Error.wp_initAny (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCTimeoutWaitAppliedIndex)
-      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTimeoutWaitAppliedIndex] as %rErrTimeoutWaitAppliedIndex -
+  wp_apply (EtcdGrove.rpctypes.Error.wp_initErr (EtcdGrove.rpctypes.ErrorDesc.wp_init (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof)) (EtcdGrove.status.FromError.wp_proof EtcdGrove.rpctypes.EtcdError.Error.wp_proof) EtcdGrove.rpctypes.EtcdError.Error.wp_proof HtyRpc eErrGRPCTimeoutWaitAppliedIndex _)
+      $$ [$Hd2 $HerrStringToError $Hesm $MS $MD $OErrGRPCTimeoutWaitAppliedIndex $DRErrGRPCTimeoutWaitAppliedIndex] as %xErrTimeoutWaitAppliedIndex ⟨%XErrTimeoutWaitAppliedIndex, #SErrTimeoutWaitAppliedIndex⟩
+  · ipureintro
+    repeat (first | exact EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inl rfl) | refine EtcdGrove.rpctypes_lookup_insert_isSome _ _ _ _ (Or.inr ?_))
   try wp_auto
   -- translated initializer of ErrUnhealthy))
   try wp_auto
@@ -1506,6 +1524,14 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   -- translated initializer of ErrGRPCNotLeader))
   -- translated initializer of ErrGRPCNoLeader))
   -- translated initializer of ErrGRPCNoLeader))
+  -- translated initializer of ErrGRPCTimeoutWaitAppliedIndex))
+  -- translated initializer of ErrGRPCTimeoutWaitAppliedIndex))
+  -- translated initializer of ErrGRPCWatchCanceled))
+  -- translated initializer of ErrGRPCWatchCanceled))
+  -- translated initializer of ErrGRPCInvalidClientAPIVersion))
+  -- translated initializer of ErrGRPCInvalidClientAPIVersion))
+  -- translated initializer of ErrGRPCPermissionNotGiven))
+  -- translated initializer of ErrGRPCPermissionNotGiven))
   -- translated initializer of ErrGRPCAuthOldRevision))
   -- translated initializer of ErrGRPCAuthOldRevision))
   -- translated initializer of ErrGRPCInvalidAuthMgmt))

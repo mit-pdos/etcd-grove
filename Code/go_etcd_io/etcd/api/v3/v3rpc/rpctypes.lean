@@ -425,7 +425,7 @@ noncomputable def ErrorDesc [GooseExts] [GoGlobalContext] : GoString :=
 /-- Code returns grpc/codes.Code.
     TODO: define clientv3/codes.Code.
 
-    go: error.go:248:20 -/
+    go: error.go:254:20 -/
 noncomputable def EtcdError.Code.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam BAnon
@@ -440,7 +440,7 @@ noncomputable def EtcdError.Code.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.google_golang_org.grpc.codes.Code.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.google_golang_org.grpc.codes.Code.ty))) (Var "$res0"))))))
 
-/-- go: error.go:252:20 -/
+/-- go: error.go:258:20 -/
 noncomputable def EtcdError.Error.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "e"
   (Lam BAnon
@@ -455,7 +455,7 @@ noncomputable def EtcdError.Error.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: error.go:256:6 -/
+/-- go: error.go:262:6 -/
 noncomputable def Error.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.error))) (App (Val (GoInstruction (GoZeroVal go.error))) (Val #())))
@@ -527,7 +527,7 @@ noncomputable def Error.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))
 
-/-- go: error.go:274:6 -/
+/-- go: error.go:280:6 -/
 noncomputable def ErrorDesc.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -1076,58 +1076,70 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$k78" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCAuthOldRevision))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
   (Let "$v79" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCAuthOldRevision))) (Val #())))
-  (Let "$k80" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNoLeader))) (Val #())))
+  (Let "$k80" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCPermissionNotGiven))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v81" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNoLeader))) (Val #())))
-  (Let "$k82" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotLeader))) (Val #())))
+  (Let "$v81" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCPermissionNotGiven))) (Val #())))
+  (Let "$k82" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCInvalidClientAPIVersion))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v83" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotLeader))) (Val #())))
-  (Let "$k84" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCLeaderChanged))) (Val #())))
+  (Let "$v83" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCInvalidClientAPIVersion))) (Val #())))
+  (Let "$k84" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCWatchCanceled))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v85" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCLeaderChanged))) (Val #())))
-  (Let "$k86" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotCapable))) (Val #())))
+  (Let "$v85" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCWatchCanceled))) (Val #())))
+  (Let "$k86" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeoutWaitAppliedIndex))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v87" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotCapable))) (Val #())))
-  (Let "$k88" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCStopped))) (Val #())))
+  (Let "$v87" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeoutWaitAppliedIndex))) (Val #())))
+  (Let "$k88" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNoLeader))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v89" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCStopped))) (Val #())))
-  (Let "$k90" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeout))) (Val #())))
+  (Let "$v89" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNoLeader))) (Val #())))
+  (Let "$k90" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotLeader))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v91" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeout))) (Val #())))
-  (Let "$k92" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeoutDueToLeaderFail))) (Val #())))
+  (Let "$v91" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotLeader))) (Val #())))
+  (Let "$k92" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCLeaderChanged))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v93" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeoutDueToLeaderFail))) (Val #())))
-  (Let "$k94" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeoutDueToConnectionLost))) (Val #())))
+  (Let "$v93" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCLeaderChanged))) (Val #())))
+  (Let "$k94" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotCapable))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v95" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeoutDueToConnectionLost))) (Val #())))
-  (Let "$k96" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCUnhealthy))) (Val #())))
+  (Let "$v95" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotCapable))) (Val #())))
+  (Let "$k96" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCStopped))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v97" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCUnhealthy))) (Val #())))
-  (Let "$k98" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCCorrupt))) (Val #())))
+  (Let "$v97" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCStopped))) (Val #())))
+  (Let "$k98" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeout))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v99" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCCorrupt))) (Val #())))
-  (Let "$k100" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotSupportedForLearner))) (Val #())))
+  (Let "$v99" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeout))) (Val #())))
+  (Let "$k100" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeoutDueToLeaderFail))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v101" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotSupportedForLearner))) (Val #())))
-  (Let "$k102" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCBadLeaderTransferee))) (Val #())))
+  (Let "$v101" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeoutDueToLeaderFail))) (Val #())))
+  (Let "$k102" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeoutDueToConnectionLost))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v103" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCBadLeaderTransferee))) (Val #())))
-  (Let "$k104" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCClusterVersionUnavailable))) (Val #())))
+  (Let "$v103" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCTimeoutDueToConnectionLost))) (Val #())))
+  (Let "$k104" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCUnhealthy))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v105" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCClusterVersionUnavailable))) (Val #())))
-  (Let "$k106" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCWrongDowngradeVersionFormat))) (Val #())))
+  (Let "$v105" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCUnhealthy))) (Val #())))
+  (Let "$k106" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCCorrupt))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v107" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCWrongDowngradeVersionFormat))) (Val #())))
-  (Let "$k108" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCInvalidDowngradeTargetVersion))) (Val #())))
+  (Let "$v107" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCCorrupt))) (Val #())))
+  (Let "$k108" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotSupportedForLearner))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v109" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCInvalidDowngradeTargetVersion))) (Val #())))
-  (Let "$k110" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCDowngradeInProcess))) (Val #())))
+  (Let "$v109" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNotSupportedForLearner))) (Val #())))
+  (Let "$k110" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCBadLeaderTransferee))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v111" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCDowngradeInProcess))) (Val #())))
-  (Let "$k112" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNoInflightDowngrade))) (Val #())))
+  (Let "$v111" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCBadLeaderTransferee))) (Val #())))
+  (Let "$k112" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCClusterVersionUnavailable))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
-  (Let "$v113" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNoInflightDowngrade))) (Val #())))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType go.string go.error)))) (LiteralValue [(KeyedElement (some (KeyExpression go.string (Var "$k0"))) (ElementExpression go.error (Var "$v1"))), (KeyedElement (some (KeyExpression go.string (Var "$k2"))) (ElementExpression go.error (Var "$v3"))), (KeyedElement (some (KeyExpression go.string (Var "$k4"))) (ElementExpression go.error (Var "$v5"))), (KeyedElement (some (KeyExpression go.string (Var "$k6"))) (ElementExpression go.error (Var "$v7"))), (KeyedElement (some (KeyExpression go.string (Var "$k8"))) (ElementExpression go.error (Var "$v9"))), (KeyedElement (some (KeyExpression go.string (Var "$k10"))) (ElementExpression go.error (Var "$v11"))), (KeyedElement (some (KeyExpression go.string (Var "$k12"))) (ElementExpression go.error (Var "$v13"))), (KeyedElement (some (KeyExpression go.string (Var "$k14"))) (ElementExpression go.error (Var "$v15"))), (KeyedElement (some (KeyExpression go.string (Var "$k16"))) (ElementExpression go.error (Var "$v17"))), (KeyedElement (some (KeyExpression go.string (Var "$k18"))) (ElementExpression go.error (Var "$v19"))), (KeyedElement (some (KeyExpression go.string (Var "$k20"))) (ElementExpression go.error (Var "$v21"))), (KeyedElement (some (KeyExpression go.string (Var "$k22"))) (ElementExpression go.error (Var "$v23"))), (KeyedElement (some (KeyExpression go.string (Var "$k24"))) (ElementExpression go.error (Var "$v25"))), (KeyedElement (some (KeyExpression go.string (Var "$k26"))) (ElementExpression go.error (Var "$v27"))), (KeyedElement (some (KeyExpression go.string (Var "$k28"))) (ElementExpression go.error (Var "$v29"))), (KeyedElement (some (KeyExpression go.string (Var "$k30"))) (ElementExpression go.error (Var "$v31"))), (KeyedElement (some (KeyExpression go.string (Var "$k32"))) (ElementExpression go.error (Var "$v33"))), (KeyedElement (some (KeyExpression go.string (Var "$k34"))) (ElementExpression go.error (Var "$v35"))), (KeyedElement (some (KeyExpression go.string (Var "$k36"))) (ElementExpression go.error (Var "$v37"))), (KeyedElement (some (KeyExpression go.string (Var "$k38"))) (ElementExpression go.error (Var "$v39"))), (KeyedElement (some (KeyExpression go.string (Var "$k40"))) (ElementExpression go.error (Var "$v41"))), (KeyedElement (some (KeyExpression go.string (Var "$k42"))) (ElementExpression go.error (Var "$v43"))), (KeyedElement (some (KeyExpression go.string (Var "$k44"))) (ElementExpression go.error (Var "$v45"))), (KeyedElement (some (KeyExpression go.string (Var "$k46"))) (ElementExpression go.error (Var "$v47"))), (KeyedElement (some (KeyExpression go.string (Var "$k48"))) (ElementExpression go.error (Var "$v49"))), (KeyedElement (some (KeyExpression go.string (Var "$k50"))) (ElementExpression go.error (Var "$v51"))), (KeyedElement (some (KeyExpression go.string (Var "$k52"))) (ElementExpression go.error (Var "$v53"))), (KeyedElement (some (KeyExpression go.string (Var "$k54"))) (ElementExpression go.error (Var "$v55"))), (KeyedElement (some (KeyExpression go.string (Var "$k56"))) (ElementExpression go.error (Var "$v57"))), (KeyedElement (some (KeyExpression go.string (Var "$k58"))) (ElementExpression go.error (Var "$v59"))), (KeyedElement (some (KeyExpression go.string (Var "$k60"))) (ElementExpression go.error (Var "$v61"))), (KeyedElement (some (KeyExpression go.string (Var "$k62"))) (ElementExpression go.error (Var "$v63"))), (KeyedElement (some (KeyExpression go.string (Var "$k64"))) (ElementExpression go.error (Var "$v65"))), (KeyedElement (some (KeyExpression go.string (Var "$k66"))) (ElementExpression go.error (Var "$v67"))), (KeyedElement (some (KeyExpression go.string (Var "$k68"))) (ElementExpression go.error (Var "$v69"))), (KeyedElement (some (KeyExpression go.string (Var "$k70"))) (ElementExpression go.error (Var "$v71"))), (KeyedElement (some (KeyExpression go.string (Var "$k72"))) (ElementExpression go.error (Var "$v73"))), (KeyedElement (some (KeyExpression go.string (Var "$k74"))) (ElementExpression go.error (Var "$v75"))), (KeyedElement (some (KeyExpression go.string (Var "$k76"))) (ElementExpression go.error (Var "$v77"))), (KeyedElement (some (KeyExpression go.string (Var "$k78"))) (ElementExpression go.error (Var "$v79"))), (KeyedElement (some (KeyExpression go.string (Var "$k80"))) (ElementExpression go.error (Var "$v81"))), (KeyedElement (some (KeyExpression go.string (Var "$k82"))) (ElementExpression go.error (Var "$v83"))), (KeyedElement (some (KeyExpression go.string (Var "$k84"))) (ElementExpression go.error (Var "$v85"))), (KeyedElement (some (KeyExpression go.string (Var "$k86"))) (ElementExpression go.error (Var "$v87"))), (KeyedElement (some (KeyExpression go.string (Var "$k88"))) (ElementExpression go.error (Var "$v89"))), (KeyedElement (some (KeyExpression go.string (Var "$k90"))) (ElementExpression go.error (Var "$v91"))), (KeyedElement (some (KeyExpression go.string (Var "$k92"))) (ElementExpression go.error (Var "$v93"))), (KeyedElement (some (KeyExpression go.string (Var "$k94"))) (ElementExpression go.error (Var "$v95"))), (KeyedElement (some (KeyExpression go.string (Var "$k96"))) (ElementExpression go.error (Var "$v97"))), (KeyedElement (some (KeyExpression go.string (Var "$k98"))) (ElementExpression go.error (Var "$v99"))), (KeyedElement (some (KeyExpression go.string (Var "$k100"))) (ElementExpression go.error (Var "$v101"))), (KeyedElement (some (KeyExpression go.string (Var "$k102"))) (ElementExpression go.error (Var "$v103"))), (KeyedElement (some (KeyExpression go.string (Var "$k104"))) (ElementExpression go.error (Var "$v105"))), (KeyedElement (some (KeyExpression go.string (Var "$k106"))) (ElementExpression go.error (Var "$v107"))), (KeyedElement (some (KeyExpression go.string (Var "$k108"))) (ElementExpression go.error (Var "$v109"))), (KeyedElement (some (KeyExpression go.string (Var "$k110"))) (ElementExpression go.error (Var "$v111"))), (KeyedElement (some (KeyExpression go.string (Var "$k112"))) (ElementExpression go.error (Var "$v113")))]))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+  (Let "$v113" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCClusterVersionUnavailable))) (Val #())))
+  (Let "$k114" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCWrongDowngradeVersionFormat))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
+  (Let "$v115" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCWrongDowngradeVersionFormat))) (Val #())))
+  (Let "$k116" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCInvalidDowngradeTargetVersion))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
+  (Let "$v117" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCInvalidDowngradeTargetVersion))) (Val #())))
+  (Let "$k118" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCDowngradeInProcess))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
+  (Let "$v119" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCDowngradeInProcess))) (Val #())))
+  (Let "$k120" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNoInflightDowngrade))) (Val #())))
+  (App (App (Val (GoInstruction (FuncResolve ErrorDesc []))) (Val #())) (Var "$a0")))
+  (Let "$v121" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCNoInflightDowngrade))) (Val #())))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.MapType go.string go.error)))) (LiteralValue [(KeyedElement (some (KeyExpression go.string (Var "$k0"))) (ElementExpression go.error (Var "$v1"))), (KeyedElement (some (KeyExpression go.string (Var "$k2"))) (ElementExpression go.error (Var "$v3"))), (KeyedElement (some (KeyExpression go.string (Var "$k4"))) (ElementExpression go.error (Var "$v5"))), (KeyedElement (some (KeyExpression go.string (Var "$k6"))) (ElementExpression go.error (Var "$v7"))), (KeyedElement (some (KeyExpression go.string (Var "$k8"))) (ElementExpression go.error (Var "$v9"))), (KeyedElement (some (KeyExpression go.string (Var "$k10"))) (ElementExpression go.error (Var "$v11"))), (KeyedElement (some (KeyExpression go.string (Var "$k12"))) (ElementExpression go.error (Var "$v13"))), (KeyedElement (some (KeyExpression go.string (Var "$k14"))) (ElementExpression go.error (Var "$v15"))), (KeyedElement (some (KeyExpression go.string (Var "$k16"))) (ElementExpression go.error (Var "$v17"))), (KeyedElement (some (KeyExpression go.string (Var "$k18"))) (ElementExpression go.error (Var "$v19"))), (KeyedElement (some (KeyExpression go.string (Var "$k20"))) (ElementExpression go.error (Var "$v21"))), (KeyedElement (some (KeyExpression go.string (Var "$k22"))) (ElementExpression go.error (Var "$v23"))), (KeyedElement (some (KeyExpression go.string (Var "$k24"))) (ElementExpression go.error (Var "$v25"))), (KeyedElement (some (KeyExpression go.string (Var "$k26"))) (ElementExpression go.error (Var "$v27"))), (KeyedElement (some (KeyExpression go.string (Var "$k28"))) (ElementExpression go.error (Var "$v29"))), (KeyedElement (some (KeyExpression go.string (Var "$k30"))) (ElementExpression go.error (Var "$v31"))), (KeyedElement (some (KeyExpression go.string (Var "$k32"))) (ElementExpression go.error (Var "$v33"))), (KeyedElement (some (KeyExpression go.string (Var "$k34"))) (ElementExpression go.error (Var "$v35"))), (KeyedElement (some (KeyExpression go.string (Var "$k36"))) (ElementExpression go.error (Var "$v37"))), (KeyedElement (some (KeyExpression go.string (Var "$k38"))) (ElementExpression go.error (Var "$v39"))), (KeyedElement (some (KeyExpression go.string (Var "$k40"))) (ElementExpression go.error (Var "$v41"))), (KeyedElement (some (KeyExpression go.string (Var "$k42"))) (ElementExpression go.error (Var "$v43"))), (KeyedElement (some (KeyExpression go.string (Var "$k44"))) (ElementExpression go.error (Var "$v45"))), (KeyedElement (some (KeyExpression go.string (Var "$k46"))) (ElementExpression go.error (Var "$v47"))), (KeyedElement (some (KeyExpression go.string (Var "$k48"))) (ElementExpression go.error (Var "$v49"))), (KeyedElement (some (KeyExpression go.string (Var "$k50"))) (ElementExpression go.error (Var "$v51"))), (KeyedElement (some (KeyExpression go.string (Var "$k52"))) (ElementExpression go.error (Var "$v53"))), (KeyedElement (some (KeyExpression go.string (Var "$k54"))) (ElementExpression go.error (Var "$v55"))), (KeyedElement (some (KeyExpression go.string (Var "$k56"))) (ElementExpression go.error (Var "$v57"))), (KeyedElement (some (KeyExpression go.string (Var "$k58"))) (ElementExpression go.error (Var "$v59"))), (KeyedElement (some (KeyExpression go.string (Var "$k60"))) (ElementExpression go.error (Var "$v61"))), (KeyedElement (some (KeyExpression go.string (Var "$k62"))) (ElementExpression go.error (Var "$v63"))), (KeyedElement (some (KeyExpression go.string (Var "$k64"))) (ElementExpression go.error (Var "$v65"))), (KeyedElement (some (KeyExpression go.string (Var "$k66"))) (ElementExpression go.error (Var "$v67"))), (KeyedElement (some (KeyExpression go.string (Var "$k68"))) (ElementExpression go.error (Var "$v69"))), (KeyedElement (some (KeyExpression go.string (Var "$k70"))) (ElementExpression go.error (Var "$v71"))), (KeyedElement (some (KeyExpression go.string (Var "$k72"))) (ElementExpression go.error (Var "$v73"))), (KeyedElement (some (KeyExpression go.string (Var "$k74"))) (ElementExpression go.error (Var "$v75"))), (KeyedElement (some (KeyExpression go.string (Var "$k76"))) (ElementExpression go.error (Var "$v77"))), (KeyedElement (some (KeyExpression go.string (Var "$k78"))) (ElementExpression go.error (Var "$v79"))), (KeyedElement (some (KeyExpression go.string (Var "$k80"))) (ElementExpression go.error (Var "$v81"))), (KeyedElement (some (KeyExpression go.string (Var "$k82"))) (ElementExpression go.error (Var "$v83"))), (KeyedElement (some (KeyExpression go.string (Var "$k84"))) (ElementExpression go.error (Var "$v85"))), (KeyedElement (some (KeyExpression go.string (Var "$k86"))) (ElementExpression go.error (Var "$v87"))), (KeyedElement (some (KeyExpression go.string (Var "$k88"))) (ElementExpression go.error (Var "$v89"))), (KeyedElement (some (KeyExpression go.string (Var "$k90"))) (ElementExpression go.error (Var "$v91"))), (KeyedElement (some (KeyExpression go.string (Var "$k92"))) (ElementExpression go.error (Var "$v93"))), (KeyedElement (some (KeyExpression go.string (Var "$k94"))) (ElementExpression go.error (Var "$v95"))), (KeyedElement (some (KeyExpression go.string (Var "$k96"))) (ElementExpression go.error (Var "$v97"))), (KeyedElement (some (KeyExpression go.string (Var "$k98"))) (ElementExpression go.error (Var "$v99"))), (KeyedElement (some (KeyExpression go.string (Var "$k100"))) (ElementExpression go.error (Var "$v101"))), (KeyedElement (some (KeyExpression go.string (Var "$k102"))) (ElementExpression go.error (Var "$v103"))), (KeyedElement (some (KeyExpression go.string (Var "$k104"))) (ElementExpression go.error (Var "$v105"))), (KeyedElement (some (KeyExpression go.string (Var "$k106"))) (ElementExpression go.error (Var "$v107"))), (KeyedElement (some (KeyExpression go.string (Var "$k108"))) (ElementExpression go.error (Var "$v109"))), (KeyedElement (some (KeyExpression go.string (Var "$k110"))) (ElementExpression go.error (Var "$v111"))), (KeyedElement (some (KeyExpression go.string (Var "$k112"))) (ElementExpression go.error (Var "$v113"))), (KeyedElement (some (KeyExpression go.string (Var "$k114"))) (ElementExpression go.error (Var "$v115"))), (KeyedElement (some (KeyExpression go.string (Var "$k116"))) (ElementExpression go.error (Var "$v117"))), (KeyedElement (some (KeyExpression go.string (Var "$k118"))) (ElementExpression go.error (Var "$v119"))), (KeyedElement (some (KeyExpression go.string (Var "$k120"))) (ElementExpression go.error (Var "$v121")))]))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (App (Val (GoInstruction (GlobalVarAddr ErrGRPCEmptyKey))) (Val #())))
   (App (App (Val (GoInstruction (FuncResolve Error []))) (Val #())) (Var "$a0")))
