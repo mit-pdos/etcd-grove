@@ -1,5 +1,5 @@
 /-
-Ported from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicorp/raft/Raft__processLogs.lean (241f27e).
+(hraft_robust R4a: over the crash views.) Ported from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicorp/raft/Raft__processLogs.lean (241f27e).
 -/
 /-
 The proof of `raft.(*Raft).processLogs`.
@@ -11,6 +11,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.Raft__prepareLog
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getLastApplied
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__setLastApplied
 public import Dsverify.Proof.github_com.hashicorp.raft.InstallBase
+public import Dsverify.Proof.github_com.hashicorp.raft.DurHelpers
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__config
 public import Dsverify.Spec.github_com.hashicorp.raft.deferError__respond
 public import Dsverify.Proof.github_com.hashicorp.raft.DeferRespond
@@ -46,10 +47,10 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
     (wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.processLogs.spec (GF := GF) (hG := hG) :=
   fun r γ rc i idx fm M s a cm tid => by
-  wp_start as ⟨#Hr, Hsrv, %Hidx, Hprod, Hap, Hcomp, %Hca, Htok, Hlp, Hfm, HM⟩
-  ihave #Hcells := isRaft_cells r γ rc i $$ Hr
-  unfold raftCells
-  icases Hcells with ⟨#HtermC, #HcidxC, #HlogC, #HstateC, #HappC, -, -, -⟩
+  wp_start as ⟨#Hr, Hsrv, %Hidx, Hprod, Hap, Hcomp, %Hca, Htok, Hfm, HM⟩
+  ihave #Hcells := isRaftCore_cells r γ rc i $$ Hr
+  unfold raftCellsCore
+  icases Hcells with ⟨#HtermC, #HcidxC, #Hdurv, #HstateC, #HappC, -, -⟩
   wp_auto
   wp_apply wp_getLastApplied $$ [$HappC $Hap] as %la ⟨%Hla, Hap⟩
   wp_if_destruct
@@ -64,9 +65,9 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
     · iright; iexact Hfm
   ipersist r
   wp_apply wp_config $$ [$Hr] as %c %Hc
-  ihave #Hchans := isRaft_fsmCh r γ rc i $$ Hr
+  ihave #Hchans := isRaftCore_fsmCh r γ rc i $$ Hr
   icases Hchans with ⟨%fch, #Hfch, #Hspsc⟩
-  ihave #Hsd := isRaft_shutdownCh r γ rc i $$ Hr
+  ihave #Hsd := isRaftCore_shutdownCh r γ rc i $$ Hr
   unfold deadField deadChan
   icases Hsd with ⟨%sch, #Hsch, %γs, #Hsbag⟩
   ihave ⟨%abf, applyBatch, #HAB⟩ : (∃ fv : GoFunc, applyBatch_ptr ↦ fv ∗
@@ -112,23 +113,29 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
       iexfalso; iexact HF
     · iapply BigAndL.bigAndL_nil.2
       itrivial
-  ihave #Himm := isRaft_imm r γ rc i $$ Hr
+  ihave #Himm := isRaftCore_imm r γ rc i $$ Hr
   unfold raftImm
   icases Himm with ⟨#Hpv, -⟩
-  ihave #Hproto := isRaft_proto r γ rc i $$ Hr
+  ihave #Hproto := isRaftCore_proto r γ rc i $$ Hr
   icases Hproto with ⟨#Hinv, #Hvoter⟩
-  imod srvOwn_facts γ ⊤ (by solve_ndisj) i s $$ [$Hinv $Hsrv] with ⟨Hsrv, -, %Hfacts⟩
-  imod srvOwn_durLb γ ⊤ (by solve_ndisj) i s $$ [$Hinv $Hsrv] with ⟨Hsrv, #Hdur⟩
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  ihave H1 := srvOwn_facts_R γ rc i gd_top s $$ [$Hinv $Hdurv $Hsrv]
+  imod H1 $$ Hnc with ⟨Hnc, Hsrv, -, %Hfacts⟩
+  ihave H2 := srvOwn_durLb_R γ rc i gd_top s $$ [$Hinv $Hdurv $Hsrv]
+  imod H2 $$ Hnc with ⟨Hnc, Hsrv, #Hdur⟩
+  iframe Hnc
+  imodintro
   icases fsmProd_open γ rc a $$ Hprod with ⟨%e0, Hps, %He0, Htail⟩
   obtain ⟨-, Hdl, -, -, -, -, Hlen, -, Hkinds⟩ := Hfacts
   have Hmae := Hc
-  obtain ⟨-, -, -, -, -, -, -, -, -, Hmae1, Hmae2, -⟩ := Hmae
+  obtain ⟨-, -, -, -, -, -, -, -, Hmae1, Hmae2, -⟩ := Hmae
   wp_apply (wp_slice_make3 (V := Loc) (W64 0) c.MaxAppendEntries' (by word)) as %sl0 ⟨Hsl0, Hcap0, %Hsl0c⟩
   have Hla1 : uint.nat (la + W64 1) = a + 1 := by
     have : uint.nat la < uint.nat idx := by word
     subst Hla; word
   ihave HI : (∃ (x : w64) (e lk : Nat) (its : List BatchItem) (sl : GoSlice) (Mr : GMap w64 Loc),
-      "idx" ∷ idx_ptr ↦ x ∗ "batch" ∷ batch_ptr ↦ sl ∗ "Hlp" ∷ ghostVar rc.names.logPend (1 : Qp).half ([] : RLog) ∗ "Hcomp" ∷ monoNatAuthOwn rc.names.comp 1 cm ∗
+      "idx" ∷ idx_ptr ↦ x ∗ "batch" ∷ batch_ptr ↦ sl ∗ "Hcomp" ∷ monoNatAuthOwn rc.dur.comp (1 : Qp).half cm ∗
       "Hsl" ∷ sl ↦* its.map BatchItem.tp ∗ "Hcap" ∷ ownSliceCap Loc sl (DFrac.own 1) ∗
       "Hps" ∷ prodS rc e ∗ "Hits" ∷ ([∗list] it ∈ its, itemRes γ rc i it) ∗
       "Hcov" ∷ cover γ e lk (its.map BatchItem.k) ∗ "Htail" ∷ noCmdBetween γ lk (uint.nat x) ∗
@@ -137,7 +144,7 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
       "%Hx" ∷ ⌜a < uint.nat x ∧ uint.nat x ≤ uint.nat idx + 1 ∧ e ≤ lk ∧ lk < uint.nat x ∧
         its.length < uint.nat c.MaxAppendEntries' ∧ batchOk e lk its ∧
         (∀ k f, M !! k = some f → uint.nat x ≤ uint.nat k → Mr !! k = some f)⌝ : IProp GF)
-      $$ [idx batch Hsl0 Hcap0 Hps Htail HM Hlp Hcomp]
+      $$ [idx batch Hsl0 Hcap0 Hps Htail HM Hcomp]
   · iexists la + W64 1, e0, e0, [], sl0, M
     rw [Hla1]
     iframe
@@ -157,15 +164,19 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
   · -- an iteration: index `x`
     have Hxi : uint.nat x ≤ uint.nat idx := by word
     obtain ⟨ev, Hev⟩ := ent_isSome s.log (uint.nat x) (by omega) (by omega)
-    imod applied_C γ ⊤ (by solve_ndisj) i s (uint.nat x) ev ⟨by omega, by omega⟩ Hev
-      $$ [$Hinv $Hsrv] with ⟨Hsrv, #HC⟩
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    ihave H3 := applied_C_R γ rc i gd_top s (uint.nat x) ev ⟨by omega, by omega⟩ Hev $$ [$Hinv $Hdurv $Hsrv]
+    imod H3 $$ Hnc with ⟨Hnc, Hsrv, #HC⟩
+    iframe Hnc
+    imodintro
     ihave #Hdx := durLb_mono γ i s.dur.1 (uint.nat x) (by omega) $$ Hdur
     have Hkx := Hkinds _ _ Hev
     wp_apply wp_lookup_futs fm M x $$ [$Hfm] as Hfm
     wp_join iprop(∃ (tp : Loc) (Mr' : GMap w64 Loc),
         "preparedLog" ∷ preparedLog_ptr ↦ tp ∗ "future" ∷ future_ptr ↦ (M !! x).getD null ∗
-        "Hsrv" ∷ srvOwn γ i s ∗ "Htok" ∷ rtok tid ∗ "idx" ∷ idx_ptr ↦ x ∗
-        "Hlp" ∷ ghostVar rc.names.logPend (1 : Qp).half ([] : RLog) ∗ "Hcomp" ∷ monoNatAuthOwn rc.names.comp 1 cm ∗
+        "Hsrv" ∷ srvV rc s ∗ "Htok" ∷ rtok tid ∗ "idx" ∷ idx_ptr ↦ x ∗
+        "Hcomp" ∷ monoNatAuthOwn rc.dur.comp (1 : Qp).half cm ∗
         "HM" ∷ ([∗map] k ↦ f ∈ Mr',
           ∃ e : Entry, futResp γ rc i f (uint.nat k) e ∗ ⌜ent s.log (uint.nat k) = some e⌝) ∗
         "%HMr'" ∷ ⌜∀ k f, M !! k = some f → uint.nat x + 1 ≤ uint.nat k → Mr' !! k = some f⌝ ∗
@@ -175,8 +186,8 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
            (∃ lp fp : Loc, ⌜ev.kind = kCommand ∨ ev.kind = kConfig ∨ ev.kind = kBarrier⌝ ∗ tp ↦ commitTuple.mk lp fp ∗
               logPtr lp (uint.nat x) ev ∗
               (⌜fp = null⌝ ∨ (⌜lp = (fp.[logFuture, go!"log"])⌝ ∗ futResp γ rc i fp (uint.nat x) ev)))))
-      with [preparedLog future Hsrv Htok idx HM Hlp Hcomp]
-      as ⟨%tp, %Mr', preparedLog, future, Hsrv, Htok, idx, Hlp, Hcomp, HM, %HMr', Hcase⟩
+      with [preparedLog future Hsrv Htok idx HM Hcomp]
+      as ⟨%tp, %Mr', preparedLog, future, Hsrv, Htok, idx, Hcomp, HM, %HMr', Hcase⟩
     · -- the entry comes from the leader's future
       obtain ⟨f, hf⟩ := Option.isSome_iff_exists.mp Hif
       have hfr : Mr !! x = some f := HMr x f hf (Nat.le_refl _)
@@ -238,16 +249,15 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
         · rfl
         · rw [h] at Hif; simp at Hif
       simp only [hMx, Option.getD_none, Option.isSome_none]
-      ihave #Hls := isRaft_logStore r γ rc i $$ Hr
+      ihave #Hls := isRaftCore_logStore r γ rc i $$ Hr
       icases Hls with ⟨%lsx, #Hlsp, #Hls, -⟩
       iunfold isLogStore at Hls
       icases Hls with ⟨-, -, #HGet, -⟩
       wp_auto
       wp_bind
       iapply HGet $$ «$r0» Htok
-      iapply (snapProof.logCell_getLog γ rc i s cm (uint.nat x) (by omega) _)
-      iframe Hinv HlogC Hsrv Hlp Hcomp
-      iintro %LA %Hm Hsrv Hlp Hcomp %err Hpost Htok
+      iapply (logRead_main_k γ rc i s (1 : Qp).half cm (uint.nat x) (by omega) _) $$ Hdurv Hsrv Hcomp
+      iintro %LA %Hm Hsrv Hcomp %err Hpost Htok
       have hxl := (proto.ent_le_length Hev).2
       have hLA : LA.m.lookup (uint.nat x) = some ev := by rw [Hm.2 hxl]; exact Hev
       unfold getLogPost
@@ -421,6 +431,7 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
       ipureintro; omega
     wp_bind
     iapply (wp_setLastApplied r rc idx) $$ [$Hpkg $HappC]
+    iapply ncfupd_of_fupd
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext

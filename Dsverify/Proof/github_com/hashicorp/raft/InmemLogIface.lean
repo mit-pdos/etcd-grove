@@ -40,9 +40,9 @@ theorem inmem_isLogStore
     (wp_StoreLogs : github_com.hashicorp.raft.InmemStore.StoreLogs.spec (GF := GF) (hG := hG))
     (wp_StoreLog : github_com.hashicorp.raft.InmemStore.StoreLog.spec (GF := GF) (hG := hG))
     (wp_DeleteRange : github_com.hashicorp.raft.InmemStore.DeleteRange.spec (GF := GF) (hG := hG))
-    (γs : InmemNames) (i : Loc) :
+    (γs : InmemNames) (i : Loc) (Wl : LogOp → IProp GF) :
     isInmemStore (GF := GF) γs i ⊢
-      isLogStore (interface.mk (go.GoType.PointerType InmemStore.ty) #i) (inmemLogs γs) := by
+      isLogStore (interface.mk (go.GoType.PointerType InmemStore.ty) #i) (inmemLogs γs) Wl := by
   iintro #His
   ihave #Hinit : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ [His]
   · unfold isInmemStore; iNamed His; iexact Hinit
@@ -63,19 +63,28 @@ theorem inmem_isLogStore
     iapply (wp_GetLog γs i idx ptr lv0 tid) $$ [Hptr Htok] HAU
     iframe; iframe #
   isplitr
-  · imodintro
-    iintro %sl %dq %ptrs %first %es %Φ %Hlen Hsl Hptrs HAU
-    iapply (wp_StoreLogs γs i sl dq ptrs first es) $$ [Hsl Hptrs] HAU
-    iframe; iframe #; ipureintro; exact ⟨Hlen.1, by omega⟩
+  · -- no window: `W` goes to the atomic update at once
+    imodintro
+    iintro %sl %dq %ptrs %first %es %Φ %Hlen Hsl Hptrs HW HAU
+    iapply (wp_StoreLogs γs i sl dq ptrs first es) $$ [Hsl Hptrs] [HW HAU]
+    · iframe; iframe #; ipureintro; exact ⟨Hlen.2.1, by omega⟩
+    · iapply HAU $$ HW
   isplitr
   · imodintro
-    iintro %p %first %e %Φ %Hf #Hp HAU
-    iapply (wp_StoreLog γs i p first e) $$ [] HAU
-    iframe #; ipureintro; exact Hf
+    iintro %p %first %e %Φ %Hf #Hp HW HAU
+    iapply (wp_StoreLog γs i p first e) $$ [] [HW HAU]
+    · iframe #; ipureintro; exact Hf.2
+    · iapply HAU $$ HW
+  isplitr
   · imodintro
-    iintro %mn %mx %Φ %Hmx HAU
-    iapply (wp_DeleteRange γs i mn mx) $$ [] HAU
-    iframe #; ipureintro; exact Hmx
+    iintro %main %mn %mx %Φ %Hmx HW HAU
+    iapply (wp_DeleteRange γs i mn mx) $$ [] [HW HAU]
+    · iframe #; ipureintro; exact Hmx
+    · iapply HAU $$ HW
+  · -- `*InmemStore` is not a `CommitTrackingLogStore`
+    ileft
+    ipureintro
+    go_type_set
 
 end iface
 

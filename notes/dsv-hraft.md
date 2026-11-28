@@ -582,6 +582,9 @@ on the fork; `39e0c82`'s is upstream's hashicorp/raft#733, reproduced there).
 | `0c7aa12` | with a quorum of one, `VerifyLeader` answers once the FSM has applied every committed entry | `ea6e596`'s wait on the one-voter path | `issues/hraft-verifyleader-single-voter-fsm-lag` |
 | `cc3148d` | `installSnapshot`, keeping the log, takes the latest configuration from the entries after the snapshot | state-machine safety | `issues/hraft-installsnapshot-drops-newer-configuration` |
 | `02f88d5` | `runCandidate` counts the election's votes against the latest configuration's quorum, after the pre-vote | election safety | `issues/hraft-candidate-stale-quorum` |
+| R0 (branch `hraft-r0-fixes`) | `NewRaft` scans every entry after the snapshot for configurations, the latest committed if the restored commit index reaches it | upstream hashicorp/raft#728 (PR #731); dsverify-lab reference `0001` | `issues/hraft-restore-committed-logs-config` |
+| R0 (branch `hraft-r0-fixes`) | `NewRaft` finishes the log discard of an `InstallSnapshot` a crash interrupted | a crash after `sink.Close`, before the discard (our #721 fix's window); dsverify-lab reference `0002` | `issues/hraft-installsnapshot-crash-keeps-log` |
+| R0 (branch `hraft-r0-fixes`) | `persistVote` writes `LastVoteCand` before `LastVoteTerm` | upstream hashicorp/raft#746 (PR #747, the same order) | `issues/hraft-persistvote-torn-vote` |
 
 In-tree after S1 (branch `hraft-fmtsites/2026-11-27`, P4; coordinator-E #48 7227641440, Upamanyu's
 standing decision of 2026-11-24): two `fmt.Errorf` call sites rewritten to format explicitly, since
@@ -978,3 +981,76 @@ kit's `Link` are the next batches.
   token); the packages' facts the callees take (`hraftnet`, `sync`, `log`, net/rpc's mutex and server variables,
   `rpcInit_access`) from the command's.
 - Counts (`etc/theorem-loc.py hraft_nocrash_robust`): see `notes/STATUS.md`'s entry.
+
+## hraft_robust: R0 (branch `hraft-r0/2026-11-28`; approved by zeldovich, 2026-11-28, #48)
+
+The plan: `/shared/tmp/ps2/hraft/PLAN-ROBUST.md`, decisions (a)-(g) asked on #48 (7237258330). R0 is the Go
+and the statement, with no proof; nothing of it lands before coordinator-E approves the packet on #48.
+
+**Bug tests** (`issues/hraft-harness/run.sh`, against v1.8.0 `0f543c0`, `main` `dd4346d` and the fork): each
+fails at both upstream revisions and passes on the fork with its fix.
+
+| issue | test | upstream | fix (branch `hraft-r0-fixes/2026-11-28`) |
+|---|---|---|---|
+| `issues/hraft-restore-committed-logs-config` | the lab's `repro-restorecommitted` | #728 (PR #731) | the lab's reference `0001`: `NewRaft` scans every entry after the snapshot, the latest configuration committed if the restored commit index reaches it |
+| `issues/hraft-installsnapshot-crash-keeps-log` | the lab's `repro-installcrash` | #721 (fails there without a crash) | the lab's reference `0002`: `NewRaft` finishes the discard when the log holds entries at or below the snapshot but not its last entry |
+| `issues/hraft-persistvote-torn-vote` | new: B's stable store imaged before each write of its vote, B restarted from each; and the second vote write failing (R1's §5.2) | **confirmed**; #746 (Antithesis, open), PR #747 | `LastVoteCand` written before `LastVoteTerm` (PR #747's order, coordinator-E 7237272902/7237516368: the order the proof needs) |
+
+The fixes change raft's `NewRaft` and `persistVote`, so `hraft_nocrash_robust`'s proofs of them must be redone
+with them: they are on their own branch, off this one, to land with R4/R5's re-proofs (or as a stage of
+their own), not with R0.
+
+**The kit (Go).** `hraftnet` is unchanged (so is `hraft_nocrash_robust`'s program, but for the fixes above).
+New:
+- `examples/hraftnet/disk`: `Disk` (raft's `LogStore`, `StableStore`, `CommitTrackingLogStore`: the log a
+  partial map kept by index, `LastIndex` the highest index held, the stable keys as association lists, a staged
+  commit index written with the next `StoreLogs`), every change rewriting `dir/raft` whole with
+  `durable.Write`; `Snaps` (`snapstore`'s single retention), `Close` writing `dir/snap` (metadata, bytes and the
+  next ID); `Fresh`/`FreshSnaps` (empty, written), `Open`/`OpenSnaps` (decoded, an error on a missing or
+  undecodable file); a hand-written codec (`codec.go`). `AppendedAt` is not kept. `disk_test.go`: reopen
+  round trips.
+- `examples/hraftnet/rserver`: `ServerR(id, dir)`, Server's program over `disk`, `RestoreCommittedLogs` drawn
+  per start; the first start (no marker `dir/n0`) waits for n0, starts from `Fresh` stores, bootstraps if
+  `id <= n0`, writes the marker last and only then acknowledges n0 (`awaitConfDurable`); a restart opens the
+  stores and acknowledges resends of the marker's n0. Server's unexported helpers are copied into
+  `helpers.go` (unchanged), since `rserver` is a package of its own to keep `hraftnet` as it is.
+- `cmd/rserver1..6` (hand-written, not kitgen's: kitgen's roles are the no-crash `system`).
+- The translation: `examples/lib/durable` with its bodies into `Dsverify/` (project `durable`'s third part,
+  KvRaft's configuration), `disk`, `rserver`, `cmd/rserver*` in project `dsv-hraft` (`etc/dsv/hraft.py`; its
+  lean roots map `durable` to `Dsverify` and `os`, `path/filepath` to the main tree's). No goose `.toml`, no
+  `[[skip]]` or names-only entry, no `TrustedCode`. `gen-init` has no configuration for the new packages yet
+  (R3/R6).
+- Tests: `examples/dsverify/hraftrobust`'s `TestRobustCrash` (the robust harness: the servers restartable, each
+  in a group of its own, killed with `SyncFS` or power loss; `covmachine rserver<id> DIR` prints what `DIR`
+  holds before each start).
+
+**The statement.** `hraft_robust.spec` in the same `TopLevelRobustness.lean` (its header: what it says, the one
+premise, the extensions, the trust), over `TopLevelCrashDefs.lean` (hand-written: `bootFs`, `crashServers`,
+`stableMachines`, `fsOf`, `hraftDataDir`; kitgen's `TopLevelDefs.lean` unchanged): `Robust (crashServers σ)
+(stableMachines σ) g hraftThreadBound hraftStepBound` over `kvraftExts`, premise: `/var/lib/hraft` an empty
+root on each server's machine. Witness: `hraft_robust.premisesSat` (`TopLevelWitness.lean`). Built on the VM.
+
+## hraft_robust: the kit's and the fork's Go changes (approved by zeldovich, 2026-11-28)
+
+Every Go change `hraft_robust` rests on, beyond upstream v1.8.0 and the no-crash kit (`## Deviations from
+upstream v1.8.0`, the S-stage kit changes above):
+- **Fork fix 1** (#728): `NewRaft`'s configuration scan from `snapshotIndex+1`, the latest configuration committed
+  when the restored commit index reaches it (`issues/hraft-restore-committed-logs-config`).
+- **Fork fix 2** (our #721 fix): `NewRaft` finishes an interrupted install's discard
+  (`issues/hraft-installsnapshot-crash-keeps-log`).
+- **Fork fix 3** (#746, PR #747's order): `persistVote` writes `LastVoteCand` before `LastVoteTerm`
+  (`issues/hraft-persistvote-torn-vote`).
+- **Fork fix 4** (found by the proof, R4a): `NewRaft` raises `lastLog` to the restored snapshot's last entry when the
+  log store ends below it, as `installSnapshot` does (`issues/hraft-restart-empty-log-config-rollback`).
+- **The crash kit** (R0, above): `disk`, `rserver.ServerR` (marker `dir/n0` written last, ack after persisting n0,
+  `Fresh` stores on a first start, `RestoreCommittedLogs` drawn per start, restart over `Open`), `cmd/rserver1..6`.
+- **R6's reorder** (pending its landing): `ServerR` creates the transport, the rpc server and registers the receiver
+  after `readN0`/the n0 wait (both paths), not before: the proof names the drawn protocol at `rpctransport.New`
+  (no behavior change: nothing is served before `Accept`).
+
+## hraft_robust: L2 (landed 2026-11-28)
+Raft re-proved over the crash state (R2-R5), the disk (R3), `RestoreCommittedLogs` either way (rcl), the snapshot
+Close's crash law (sw), the kit's Link with the disk and the bodied `durable` copy, `rserver`'s helpers and the
+`cmd/rserver*` boots (kitgo), the thread-bounded crash bridge `Net.robust_of_netFsBootT` and `hraft_robust_of`
+(r7). Left: R6 (`rserver.ServerR`, its per-generation crash cell, `rsrvPc_first`/`rsrvPc_crashBoot`), then
+`hraft_robust` itself. State: `/shared/tmp/ps2/hraft/robust/HANDOFF.md`.

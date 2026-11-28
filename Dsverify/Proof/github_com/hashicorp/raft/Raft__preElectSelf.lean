@@ -13,6 +13,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getLastEntry
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__goFunc
 public import Perennial.Spec.strings.Contains
 public import Dsverify.Proof.github_com.hashicorp.raft.handlers.Elect
+public import Dsverify.Proof.github_com.hashicorp.raft.DurHelpers
 
 @[expose] public section
 
@@ -60,9 +61,10 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
     %htyp, -⟩
   ihave ⟨#HI, #Hvi⟩ := isRaft_proto r γ rc sid $$ Hr
   ihave #Htc := isRaft_termCell r γ rc sid $$ Hr
+  ihave #Hdur := isRaft_durInv r γ rc sid $$ Hr
   unfold mainOwnAt
-  icases Hmain with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hsrv, Hdur, HS, %Hvm, Hll, Hst, Hldr,
-    Hpend, Hvreg, Hap, %Hale, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccfg, %Hcc, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
+  icases Hmain with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hsrv, Hpw, HS, %Hvm, Hll, Hst, Hldr,
+    -, Hvreg, Hap, %Hale, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccfg, %Hcc, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
   icases cfgAtIs_srvs γ s.log _ cfg $$ Hcfg with ⟨%ss, #Hss, %Hok⟩
   ihave %Hsllen := ownSlice_len $$ Hss
   have Hssl : ss.length < 2 ^ 32 := Hok.2.1
@@ -75,9 +77,13 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   wp_apply (chan.wp_make2 (V := Loc) cfg.Servers'.len) with %ch %γch ⟨#Hch, %Hγcap, Hoch⟩
   · ipureintro; constructor <;> word
   imod start_bag (pvP γ (s.term + 1)) _ ch γch (chan_start_ok _) $$ Hch Hoch with #Hbag
-  imod srvOwn_facts γ ⊤ (by solve_ndisj) sid s $$ [HI Hsrv] with ⟨Hsrv, -, %Hsf⟩
-  · iframe; iexact HI
-  wp_apply (wp_getCurrentTerm.1 r γ sid s) $$ [$HI $Htc $Hsrv] with Hsrv
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  ihave H2 := srvOwn_facts_R γ rc sid gd_top s $$ [$HI $Hdur $Hsrv]
+  imod H2 $$ Hnc with ⟨Hnc, Hsrv, -, %Hsf⟩
+  iframe Hnc
+  imodintro
+  wp_apply (wp_getCurrentTerm.1 r γ rc sid s) $$ [$HI $Htc $Hdur $Hsrv] with Hsrv
   wp_apply (wp_getLastEntry r γ rc sid s a) $$ [$Hr $Hll $Hsrv $Hap] with %lli %lt ⟨%Hlilt, Hll, Hsrv, Hap⟩
   · ipureintro; exact Hale.1
   wp_apply (wp_getRPCHeader r γ rc sid) $$ [$Hr] with %hdr #Hhdr
@@ -209,6 +215,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   iapply HΦ
   iexists γch
   iframe
+  iframe #
   iframe #
   ipureintro; exact ⟨Hvm, Hale, Hcmp, Hcc, Hcap⟩
 

@@ -37,13 +37,16 @@ theorem github_com.hashicorp.raft.Raft.setupLeaderState.wp_proof
   wp_start as ⟨#Hr, Hm, #Hlen0, Hcc2, Hany⟩
   ihave ⟨#HInv, #Hvoter⟩ := isRaft_proto r γ rc i $$ Hr
   ihave %Hcv := isRaft_cv r γ rc i $$ Hr
-  ihave ⟨%a, Hsrv, HlastLog, Happ, %Ha, HlogPend, #Hldr, Hrest, Hconf⟩ := mainOwnAt_lopen r γ rc i s $$ Hm
+  ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  ihave ⟨%a, Hsrv, Hpw, HlastLog, Happ, %Ha, #Hldr, Hrest, Hconf⟩ := mainOwnAt_lopen r γ rc i s $$ Hm
   iunfold confOwn at Hconf
   icases Hconf with ⟨%cfg, %ccfg, %cidx, %li, Hconfs, #Hcfg, #Hccfg, %Hli, #Hcmt, Hccm, %n0, #Hn0, Hcix, #Hcl⟩
   imod ccfgOwn_entry γ ⊤ (by solve_ndisj) i s.term (lastCfgIdx s.log) $$ [Hcc2] with ⟨Hcc2, %e0, #He0, %He0k⟩
   · iframe; iframe #
-  imod llogIdx_leader γ ⊤ (by solve_ndisj) i s (lastCfgIdx s.log) e0 $$ [Hsrv] with ⟨Hsrv, %Hent0⟩
+  iapply wp_ncmod _ _ rfl (srvV_llogIdx_leader γ rc i s (lastCfgIdx s.log) e0)
+  isplitl [Hsrv]
   · iframe; iframe #
+  iintro ⟨Hsrv, %Hent0⟩
   have hli1 : 1 ≤ uint.nat li := by rw [Hli.1]; exact (proto.ent_le_length Hent0).1
   ihave Hcfg' := Hcfg
   iunfold cfgAtIs at Hcfg'
@@ -55,8 +58,10 @@ theorem github_com.hashicorp.raft.Raft.setupLeaderState.wp_proof
   ihave #Hchans := isRaft_chans r γ rc i $$ Hr
   unfold raftChans
   icases Hchans with ⟨-, ⟨%vch, #Hvch, -⟩, -⟩
-  imod gprot.srvOwn_facts γ ⊤ (by solve_ndisj) i s $$ [Hsrv] with ⟨Hsrv, -, %Hfacts⟩
+  iapply wp_ncmod _ _ rfl (srvV_facts γ rc i s)
+  isplitl [Hsrv]
   · iframe; iframe #
+  iintro ⟨Hsrv, -, %Hfacts⟩
   obtain ⟨-, -, -, -, -, -, Hloglt, -, -⟩ := Hfacts
   unfold leaderStateAny
   icases Hany with ⟨%cc0, %cm0, %infl0, %rs0, %nt0, %sd0, HNMa, Hcc, Hcm, Hinfl, Hrs, Hnt, Hsd⟩
@@ -82,9 +87,9 @@ theorem github_com.hashicorp.raft.Raft.setupLeaderState.wp_proof
   imod (start_bag (fun _ => iprop(True)) _ sd γsd trivial) $$ Hsdch Hsdown with #Hsdb
   wp_auto
   iapply HΦ
-  isplitl [Hsrv HlastLog Happ HlogPend Hrest Hconfs Hccm Hcix]
+  isplitl [Hsrv Hpw HlastLog Happ Hrest Hconfs Hccm Hcix]
   · iapply mainOwnAt_lclose r γ rc i s a
-    iframe Hsrv HlastLog Happ HlogPend Hrest
+    iframe Hsrv Hpw HlastLog Happ Hrest
     iframe #
     isplitr; · ipureintro; exact Ha
     iapply confOwn_intro r γ i s a cfg ccfg cidx li n0 Hli

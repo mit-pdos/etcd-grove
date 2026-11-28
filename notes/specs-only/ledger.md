@@ -70,6 +70,40 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-11-28: the auth-on KV model's verdict (`kvGranted`, `leaseOk`) is the coverage, exact only on `reqShape`; the log and every auth-on spec ask the shape (nomode N1b-1)
+
+- **Spec.** The model (`Proof/.../etcdserver/KVAuthModelDefs.lean`: `kvGranted`, `leaseOk`, `kvDet`;
+  `KVAuthModel.lean`: `plainEntryOn`, `entryDetOn`, so `kvInvOn`'s `plainLogOn`/`detLogOn`); the apply thread's
+  latest-state specs (`apply/AuthLatest.lean`: `granted1`, `shapedL`, `leaseShapedL`; `apply.*.specL` of `Range`,
+  `DeleteRange`, `Put`, `Txn`, `LeaseRevoke`, `checkLeasePuts*`, `checkPutAuth`, `checkTxnPermission`,
+  `CheckTxnAuth`, `dispatch.kvSpecL`, `uberApplier.Apply.kvSpecL`, `Apply.kvSpecL`, `applierKVL`, `uberKVC`:
+  `kvShapedL`, `shapedMay`); the proposers' permits (`ReqOn.lean`: `reqPropOkOn`, `putPermitOn`'s non-empty key,
+  `deletePermitOn`, `txnPermitOn`, `txnPermitM`); the server's request rows (`ServerKVOn.lean`: `kvReqShape` in
+  `kvDepPreOn`/`kvDepPreM`/`kvDepPreML`); the client's gRPC specs with auth on (`KVServiceOn.lean`:
+  `etcdDeleteSpecOnW`, `etcdTxnSpecOnW`, `etcdDeleteSpecMW`, `etcdTxnSpecMW`; `client_delete_on`'s `key ≠ []`,
+  `client_txn_on`'s `hsh`, `etcdDeleteSpecV_M`'s `hsh`); the watch registration (`InvWatchStream.lean`:
+  `watchAuthed`'s `reqShape`).
+- **Defect.** The model's verdict was the coverage `auth.covers`, which is Go's verdict (`auth.coversX`, X-a3)
+  only on `auth.reqShape` (non-empty key; point, open-ended or proper range) in a state with valid ranges. So the
+  mode-`on` log had to keep every check of that shape (`plainEntryOn`'s `kvShapeAll`, `detLogOn`'s `kvDet`), and
+  every proposer and client spec with auth on asked it of the request: a proof-only premise on requests Go
+  accepts (an empty or inverted range, an empty key), against D2 (Upamanyu, 2026-11-27: no shape premise; the
+  model correct for every request Go accepts).
+- **Evidence.** X-a3 (`notes/nomode-x.md`): `coversX` is a function of the auth state for every request; the
+  bridges `coversX_iff_covers`, `coversX_emptyKey`, `coversX_point_of_not_lt`.
+- **Proposed change.** `kvGranted` and `leaseOk` over `auth.coversX … = true` (Go's verdict, every request);
+  `granted1` likewise; `permVerdictL_granted` without its `reqShape` premise (`permVerdictL_iff`'s exactness);
+  `kvDet` deleted and `entryDetOn` only the admin determinacy; `plainEntryOn` without `kvShapeAll`; `shapedL`,
+  `leaseShapedL`, `shapedMay`, `kvShapedL` and every premise of them deleted; the permits, rows, gRPC specs and
+  client results above without the shape (`kvShapeAll`, `reqShape`, and `putPermitOn`'s/`client_delete_on`'s
+  non-empty key, which only the shape needed); `watchAuthed` without `reqShape` (`watch_permitted_covers` through
+  the new `granted_covers`: Go's verdict covers every key of the range, for every request). Exceptions:
+  `reqShape`/`kvShapeAll` stay as definitions for the etcd_safe lead's `KV_DeleteOn_dist`/`Txn_CommitOn_dist`
+  axioms (their premises, removed at N5) and the authwork example's dist path that discharges them. Strengthening
+  everywhere but `apply_kv_entry_pre_on` (`etcdserver/Results.lean`), whose conclusion loses `kvShapeAll rq`: the
+  log no longer carries it. No axiom, no top-level premise added. Before/after: `notes/nomode-n1b.md`.
+- **Decision.** Decided by Upamanyu (D2, 2026-11-27); staged by the coordinator as N1b-1 (2026-11-28).
+
 ## 2026-11-27: `kvEntryOn` (the auth-aware KV model) -- an admin field beside a KV field drops the KV op (D1)
 
 - **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/KVAuthModelDefs.lean`, `kvEntryOn` (and its
@@ -9691,3 +9725,126 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   name a bbolt key), which `authSmall.names`/the new `authSmall.roleNames` give. `notes/nomode-n1.md`, "D3,
   narrowed".
 - **Decision.** The lead (dsverify-net), relaying the review; strengthening, no new trust.
+## 2026-11-28: hashicorp/raft's store contracts and term/vote specs made crash-aware (hraft_robust L0)
+
+- **Spec.** `isLogStore`, `isStableStore`, `isSnapStore` (`Dsverify/Proof/github_com/hashicorp/raft/iface/Stores.lean`;
+  `LogAbs` gains `staged`/`ci`); `raftState.{get,set}CurrentTerm`, `raftState.{get,set}CommitIndex`,
+  `Raft.CurrentTerm`, `Raft.setCurrentTerm`, `Raft.persistVote`; `core/Defs`' `mainOwnAt`/`mainOwnAtSt`,
+  `termCell`/`cidxCell`, `voteMatches`, `obsArg`, `filterOk`/`obsOk`/`observersP`; `logCell`/`snapCell` removed.
+- **Defect.** With crashes (`hraft_robust`, #48) the specs pin no durable commit point: the stable store is
+  owned, not atomic; the leader's appends enter the protocol before `StoreLogs`; `grantVote` fires after both
+  vote writes, whose order (upstream: term first) lets a torn vote be granted again without the log check
+  (`issues/hraft-persistvote-torn-vote.md`); the per-server protocol halves live in per-generation cells.
+- **Evidence.** `/shared/tmp/ps2/hraft/robust/R1-DESIGN.md` §§1–5 (agreed by coordinator-E, #48 7237516368);
+  the R0 fork fix `aaca6ccd8d` (candidate written first).
+- **Change.** Every store atomic update is a crash-token update (`|NC={⊤,∅}=>`); writes lend a client window
+  resource `W` until their commit point; the stable store is TaDa; commit tracking (`StageCommitIndex`,
+  `GetCommitIndex`) is specified when the dynamic type implements it. gprot's per-server halves and the stores'
+  authorities move into one crash invariant per server and generation, `srvDurInv` (`durBody`); the main
+  goroutine holds views (`srvV`/`srvVP`, `stV`), the atomics `termV`/`cidxV`. `voteMatches` admits
+  `vterm < term` (a torn vote's candidate). `setCurrentTerm` takes the term step `tp` (adopt or elect) and
+  returns its results; `persistVote` takes `candIs` and the vote's premises and returns `voteIs` (it fires
+  `grantVote`). `obsArg`'s leader case lends only `leaderIs` (no observer filter in scope uses the state).
+  Statements only: the proofs are re-done by stages R2–R5 (integration branch `hraft-robust-int/2026-11-28`).
+- **Decision.** coordinator-E (#48, R1 points 1–8); ported specs, internal to raft and its kit; no new trust.
+## 2026-11-28: the cache's "prefix not all `0xff`" premise dropped (nomode N1b-3)
+
+- **Spec.** `cache_end_to_end_client`, `cache_end_to_end_new` (`cache/v3/Results.lean`);
+  `client.isEtcdClient_of_km`, `isEtcdWatcher_of_km`, `etcdWatchElem_of_km`, `watchRespOk_of_km`,
+  `pfxRange`/`pfxRange_covers`; `isEtcdClient_of_dist`, `isEtcdWatcher_of_kmW`.
+- **Defect.** A premise `prefixRangeEnd pfx ≠ [W8 0]` (prefix not all `0xff`) that only simplified the
+  proof: the proof-internal range `pfxRange` registered the from-key end `[0]` as a literal key.
+- **Evidence.** `client/v3/op.go` `getPrefix` (all-`0xff` → `"\x00"`); `v3rpc/watch.go` `recvLoop`
+  (`"\x00"` → `[]byte{}`); `concurrency.inRange_prefix` (no such premise).
+- **Change.** `pfxRange` registers `[]` for the from-key end, as `createRangeOk` does; the premise is
+  dropped everywhere. `notes/nomode-n1b.md`, "N1b-3".
+- **Decision.** The lead (dsverify-net); strengthening, pre-approved, no new trust.
+
+## 2026-11-28: `UserChangePassword` exact: the password choice's outcome, the user's `NoPassword` (nomode D3 follow-up (a))
+
+- **Spec.** `bcrypt.GenerateFromPassword.spec` (the trust-boundary axiom's); `encoding.base64.stdDecInit`
+  (`Base.lean`) and `base64.Encoding.{decodeQuantum,Decode,DecodeString}.spec`;
+  `auth.authStore.selectPassword.spec`; `auth.authStore.UserChangePassword.{spec,specT,specTB}` (was
+  `specTSureB`), `UserAdd.{spec,specSure,specT,specTSure,specTSureB}`; the model (`auth.AuthState.noPwUsers`,
+  `userAddF`, `userChangePasswordF`, `putUserRec`), `auth.userOut(X)`, `schema.authBucketsAre`/`usersAt`,
+  the batch-transaction put contract (`authBatchTxLk`); `apply.adminKindOk`, `adminStateR`, `adminStepO`,
+  `adminDetReq`; the apply layer's `isAuthSteps(X)`/`stepSpec(X)`/`fuelSpec(X)` and `AdminReq`.
+- **Defect.** `UserChangePassword`'s outcome was not a function of the state and the request: the store spec
+  allowed `ErrNoPasswordUser` on any request, so `adminKindOk` needed the proof-simplifying premise
+  `ChangePasswordModel.pwSure` (`notes/nomode-n1.md`, "D3, narrowed"). The gaps: `selectPassword`'s spec gave
+  only "an empty password with a base64 hash succeeds" (bcrypt's axiom allowed an error on any input,
+  `stdDecInit` gave only "an encoding decodes"), and the model did not keep the user's `NoPassword` option,
+  which decides whether `UserChangePassword` selects a password at all (store.go:516).
+- **Evidence.** `notes/axiom-review/pw-gotest/` (bcrypt v0.57.0's exact error, base64's exact acceptance on
+  1.36M texts, the real store's outcomes against the model).
+- **Change.** bcrypt errs iff the password is over 72 bytes or `cost > 31` (narrowed axiom); `stdDecInit`
+  and the decoder specs: no error iff the text without newlines is padded base64 (`stdDecOk`, proved);
+  `selectPassword`: `err = nil ↔ selectPwOk pw hpw` at a cost ≤ 31 (`authInv` keeps the bound,
+  `NewAuthStore` clamps); the model keeps `noPwUsers` (set by `UserAdd`, kept by every rewrite), the store's
+  reads and the bucket relation give a record's `NoPassword` as the state's; `userChangePasswordF name ok`
+  refuses with `ErrNoPasswordUser` iff the user has a password and `ok` fails, the specs take the request's
+  passwords and have no extra error; `adminKindOk`'s `UserChangePassword` clause is `True`. `UserAdd` keeps
+  its `pwSure` (a workload fact `EtcdServer.UserAdd` discharges) and only gains `nob` in its step.
+- **Decision.** The lead (dsverify-net), follow-up (a) decided by the coordinator for Upamanyu
+  (2026-11-28); the bcrypt narrowing is trusted text, for an independent axiom review before landing.
+## 2026-11-28: hashicorp/raft's specs re-stated over the crash state (hraft_robust R2–R5, L2)
+
+- **Spec.** Beyond the L0 entry above: the store contracts (R3: atomic updates at `⊤ ∖ ↑storeN`; per-store window
+  families `Wl : LogOp → IProp`, `Ws : StableOp → IProp`, the snapshot store's `Qc` and a per-sink `Qx`; deletes tagged
+  `LogOp.del (main : Bool)`; `isLogStoreFirst` for an exact `FirstIndex`; `StoreLogs` takes `1 ≤ first`; `isNotFoundErr`
+  is the error's field); `tryStageCommitIndex`, `setCurrentTerm`, `persistVote` (stVS, pw), `getLastLog`, `setLastLog`
+  (R4a); `compactLogs` (`latLb`, `durLb`), iface/FSM `Persist` (the commit's result), `setLastApplied` (`|NC=`), `fsmCons`
+  (R4b); `NewRaft` (from `raft_arm`'s armed, recovered state, `RecOk`, `⌜X.lat = none⌝ ∨ isLogStoreFirst`),
+  `restoreSnapshot` (concrete, boot state), `BootstrapCluster`/`HasExistingState` (their windows) (R5, R5b).
+- **Defect.** Each change was forced by a proof over the crash state; several earlier statements were false (listed
+  with evidence in `/shared/tmp/ps2/hraft-robust/r{3,4a,4b,5}/REQUESTS.md`, `r5/NEWRAFT.md`, `r5b/LEDGER.md`): an atomic
+  `FirstIndex` false of InmemStore; `lastLog` after an install-then-restart (fixed by fork fix 4); a window that could not
+  identify its own step; `voteMatches_term` without the term bound; `fsmCons` at a restored position.
+- **Evidence.** The proofs on `hraft-robust-int/2026-11-28`; the helpers' request files above.
+- **Change.** As listed; every caller re-proved; `hraft_nocrash_robust` unchanged and proved (`#print axioms`: Lean's
+  three plus Net's two interim initializer axioms).
+- **Decision.** The lead (design changes inside raft and its kit), coordinator-E for fork fix 4 (#48 7238885945).
+
+## 2026-11-28: hashicorp/raft's `RestoreCommittedLogs` on (hraft_robust rcl)
+- **Spec.** `cfgOk`, `raftImm` (`Dsverify/Proof/github_com/hashicorp/raft/core/Defs.lean`); `NewRaft.spec`;
+  `Raft.restoreFromCommittedLogs.spec`; `Raft.processLogs.spec`, `Raft.config.spec` (now over `isRaftCore`, new in
+  core/Defs with laws in core/Laws); `hraftnet.raftConfig.spec`.
+- **Defect.** `cfgOk` required `RestoreCommittedLogs = false`, but the robust kit (`rserver`) draws it at random, so
+  `hraft_robust` needs NewRaft for both values. With it on, `restoreFromCommittedLogs` returns `ErrIncompatibleLogStore`
+  unless the log store is a `CommitTrackingLogStore`. It also runs `processLogs` (spec: `isRaft`) while NewRaft still pins
+  `lastLock`'s fields, and `isRaft` excludes that pin.
+- **Evidence.** api.go:613-631, 722-753 (fork with fixes 1-4); raft.go:1349 (`tryStageCommitIndex` reads the field at run
+  time).
+- **Change.** `cfgOk` loses the clause. `raftImm`'s field becomes `∃ rcl, ↦□ rcl`. `NewRaft.spec` gains
+  `⌜c.RestoreCommittedLogs' = false ∨ go.typeSetContains logsI.ty CommitTrackingLogStore.ty = true⌝`.
+  `restoreFromCommittedLogs.spec`: over `isRaftCore`, `srvV s`, `fsmProd a`, applied ½ a, comp ½ c (c ≤ a, s.cidx ≤ a). Its post
+  is `∃ k, (rcl off ∧ k = s.cidx) ∨ (rcl on ∧ k ≤ s.dur.1)`, `srvV {s with cidx := k}`, `fsmProd`/applied at `max a k`.
+  `isRaft ⊣⊢ isRaftCore ∗ dghostVar llb discard none` (`isRaft_iff_core`; a `Frame` instance, so no call site changed).
+  `processLogs.spec` and `config.spec` take `isRaftCore`. `hraftnet.raftConfig.spec`'s post adds `RestoreCommittedLogs = false`
+  (that kit's `InmemStore` is not commit-tracking). `tryStageCommitIndex.spec` is unchanged, proved for both values.
+- **Decision.** The lead (Q1, 2026-11-28: isRaftCore rather than a Go reorder). Applied on hraft-robust-rcl/2026-11-28
+  (74509edca4, c4c5f5cdfa, 98a51a0041).
+
+## 2026-11-28: raft's snapshot close obligation carries the crash's link; snapstore.New for every Qc (hraft_robust, sw)
+
+- **Spec.** `snapWin` (core/Defs, the snapshot store's `Qc`); `examples/snapstore` `New.spec`.
+- **Defect.** A crash in a snapshot `Close`'s window (rename done, directory sync not) may keep the new file:
+  the durable store's crash lemma (`snapsCrash`) gives back `snapWin m b` and an image at `newerSnap X.lat m b`,
+  but `snapWin` (the latest's facts and `durLb x ∨ snapFollow x st`, persistent only) did not determine the
+  crash state at that latest: an install's Close needs the main goroutine's view (no term step, no discard),
+  its pending-install record, its `lastApplied` half and the compaction frontier to record the discard and
+  keep `latestDur`; the snapshot goroutine's needs `applLb x` to exclude a pending install (r6x R3). And
+  `snapstore.New` fixed `Qc` at creation, before `raft_arm` allocates the crash-state names `snapWin` now names.
+- **Evidence.** `core/SnapFire.lean`: `dead_snapfire` proved from the new `snapWin`; the commits
+  (`takeSnapshot`, `installSnapshot` through `snapInst_commit` = `install_commit` unchanged) re-proved.
+  (a) of r6x R3 is true: both snapshots are committed (`CIdx`), committed terms grow with the index
+  (`CIdx_term_mono`), so `newerSnap` never lowers the latest's index (`newerSnap_cases`).
+- **Change.** `snapWin m b := ⌜|b|<2^63⌝ -∗ latestOk (some (m,b)) ∗ (snapOwnW m ∨ snapInstW m)`:
+  `snapOwnW` = `durLb x ∗ applLb x ∗ compLb x` (persistent, from `Persist`); `snapInstW` = `∃ s a c dp`,
+  `srvVPq s none none`, `applied ½ a`, `comp ¼ c`, `pend ½ none`, `pw ½ none`, `snapFollow x st`,
+  `dpRes s dp`, `⌜a < x ∧ c ≤ a ∧ install_prep's case for dp⌝` (the install keeps the other quarters in its
+  `Qx`; the branches exclude each other by `compLb x` against `comp` at `c < x`). `snapstore.New`'s post:
+  `∃ own, (∀ Qc, isSnapStore … own eof Qc) ∗ own none` (stronger: the in-memory store holds no `Qc`).
+  Callers: `takeSnapshot`, `installSnapshot`, hraftnet `Server` (Qc chosen after the arm; BootstrapCluster at
+  `True`). `hraft_nocrash_robust` unchanged.
+- **Decision.** The hraft_robust lead (raft-internal design, statements outside the top-level unchanged).

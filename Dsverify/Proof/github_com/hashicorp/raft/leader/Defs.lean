@@ -160,12 +160,14 @@ theorem ml_mainOwnAt_state' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s 
       (∀ st', ghostVar rc.names.state (1 : Qp).half st' -∗ ⌜st' ≠ stLeader⌝ -∗
         mainOwnAt r γ rc i s st') := by
   unfold mainOwnAt
-  iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, -, H7⟩
+  iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, %H4, H5, Hst, -, H7⟩
   iframe Hst
   iintro %st' Hst %Hne
   iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
-  iframe
-  ileft; ipureintro; exact Hne
+  iframe H1 H2 H3 H5 Hst
+  isplitr; · ipureintro; exact H4
+  isplitr; · ileft; ipureintro; exact Hne
+  iexact H7
 
 set_option synthInstance.maxSize 10000 in
 set_option synthInstance.maxHeartbeats 2000000 in

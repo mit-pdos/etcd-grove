@@ -15,7 +15,9 @@ values and the protocol model's entries.
   the end and truncations of a suffix, as raft does them. A write takes, for the duration of the
   call, a fraction of the server's durable-prefix view (`gprot.durView`) showing that it writes
   past the durable prefix: hr3's `checkedStore` checks exactly this before writing (log safety).
-* The stable store is owned by one goroutine (raft's main goroutine): plain specs.
+* (hraft_robust L0) The stable store is TaDa too, and every atomic update is a crash-token update
+  (`|NC=`); writes lend the client's window resource `W` to the store until their commit point (see
+  `isLogStore`). (Was: owned by one goroutine, plain specs.)
 * The snapshot store has no snapshots: `List` returns none (snapshots are out of scope).
 * Reads take a `sync.RWMutex` read lock, so they take the calling thread's quarter token `rtok tid` (a reader
   token is borrowed from a quarter thread pool for the critical section: `Threads/QPool.lean`, D15)
@@ -49,6 +51,28 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
+/-! ## The stores' namespace and writes (hraft_robust R3, REQUESTS.md Q1/Q2) -/
+
+/-- (hraft_robust, R3 Q1) **The stores' namespace**: the contracts' atomic updates run at `⊤ ∖ ↑storeN`, so
+that a durable store may keep its crash invariant (under `storeN`) open while it commits the client's update
+(the disk: after `durable.Write` returns, taking the window resource out of its invariant in the same step).
+A client's invariants avoid it (raft's are under `nroot.@"raft"`). -/
+def storeN : Namespace := nroot .@ "hraftstore"
+
+/-- (hraft_robust, R3 Q2) **A write of the log store**: `StoreLogs`/`StoreLog` of `es` at `first..`, and
+`DeleteRange(mn, mx)`. The index of the client's window family (`isLogStore`'s `Wl`). -/
+inductive LogOp where
+  | store (first : Nat) (es : RLog)
+  /-- `main`: a tag the caller chooses (raft: its main goroutine's deletes or the snapshot goroutine's
+  compaction), so that its window families tell the two apart. -/
+  | del (main : Bool) (mn mx : Nat)
+
+/-- (hraft_robust, R3 Q2) **A write of the stable store**: `SetUint64(key, v)`, `Set(key, vb)`. The index of
+the client's window family (`isStableStore`'s `Ws`). -/
+inductive StableOp where
+  | setU (key : List w8) (v : w64)
+  | set (key vb : List w8)
+
 /-! ## Log values -/
 
 /-- The Go `Log` value `lv` is the protocol entry `e` at Raft index `k`: index, term and type
@@ -77,6 +101,12 @@ deletion it is some value, which raft uses only for `shouldSnapshot`'s threshold
 structure LogAbs where
   m : GMap Nat Entry
   hi : w64
+  /-- (hraft_robust L0) the commit index staged for the next `StoreLogs` (`StageCommitIndex`; a
+  store that is not a `CommitTrackingLogStore` never changes it). Volatile: a crash resets it. -/
+  staged : w64
+  /-- (hraft_robust L0) the commit index written with the last `StoreLogs` (`GetCommitIndex`
+  returns it, capped at `hi`). Durable. -/
+  ci : w64
 
 /-- `m` with the entries `es` inserted at `first, first+1, …`. -/
 def LogAbs.ins (m : GMap Nat Entry) (first : Nat) : RLog → GMap Nat Entry
@@ -88,24 +118,33 @@ def LogAbs.del (m : GMap Nat Entry) (mn mx : Nat) : GMap Nat Entry :=
   GMap.filter (fun k _ => decide (¬ (mn ≤ k ∧ k ≤ mx))) m
 
 /-- The empty store (`NewInmemStore`). -/
-def LogAbs.empty : LogAbs := ⟨∅, W64 0⟩
+def LogAbs.empty : LogAbs := ⟨∅, W64 0, W64 0, W64 0⟩
 
 /-- The store after `StoreLogs` of `es` at `first..` (`hi`: the larger of the old one and the last
 index written). -/
 def LogAbs.store (A : LogAbs) (first : Nat) (es : RLog) : LogAbs :=
   ⟨LogAbs.ins A.m first es,
     if es = [] then A.hi else
-      (if uint.nat A.hi < first + es.length - 1 then W64 (first + es.length - 1) else A.hi)⟩
+      (if uint.nat A.hi < first + es.length - 1 then W64 (first + es.length - 1) else A.hi),
+    A.staged, A.staged⟩
+
+/-- (hraft_robust L0) The store after `DeleteRange(mn, mx)`, with the new `LastIndex` value `hi'`
+(some value: the contract lets the store choose it). -/
+def LogAbs.delete (A : LogAbs) (mn mx : Nat) (hi' : w64) : LogAbs :=
+  { A with m := LogAbs.del A.m mn mx, hi := hi' }
+
+/-- (hraft_robust L0) What `GetCommitIndex` returns: the written commit index, at most `hi`. -/
+def LogAbs.readCi (A : LogAbs) : w64 := if uint.nat A.hi < uint.nat A.ci then A.hi else A.ci
 
 instance logAbs_countable : Pos.Countable LogAbs :=
-  Pos.Countable.ofInjective (fun A => Pos.Countable.encode (A.m, A.hi))
+  Pos.Countable.ofInjective (fun A => Pos.Countable.encode (A.m, A.hi, A.staged, A.ci))
     (by
       intro a b h
       have h := Pos.encode_inj h
       cases a; cases b
       simp only [Prod.mk.injEq] at h
-      obtain ⟨h1, h2⟩ := h
-      subst h1; subst h2; rfl)
+      obtain ⟨h1, h2, h3, h4⟩ := h
+      subst h1; subst h2; subst h3; subst h4; rfl)
 
 /-- What `GetLog(idx, ptr)` leaves, for store contents `m`: the entry copied into `*ptr` and a nil
 error, or (no entry at `idx`) a non-nil error, the value of a raft error variable (both stores return
@@ -120,14 +159,25 @@ through `own` (exclusive, one owner; stage 3: a partial map with the last index 
 Every operation is logically atomic (the caller's atomic update is committed at the store's
 linearization point) and returns a nil error; reads take the calling thread's quarter token.
 (Stage 3: the writes no longer take `durView`/`llogIdx`: they were for hr3's `checkedStore`, which
-`Main` no longer uses; the client's invariant, `core.logCell`, keeps what it needs.) -/
-def isLogStore (x : GoInterfaceOk) (own : LogAbs → IProp GF) : IProp GF :=
+`Main` no longer uses.)
+
+(hraft_robust L0, R1 §2.1) **Crash-aware form.** Every atomic update is a crash-token update
+(`|NC={⊤ \ ↑storeN,∅}=>`, R3 Q1: the stores' namespace left out): the client may open invariants shared
+with later generations (`srvDurInv`). A write `op` also takes the client's **window resource** `Wl op`
+(R3 Q2: a family fixed with the store, indexed by the write, so that a crash lemma can give back a
+resource the client recognizes), which it hands to the atomic update at its commit point (the disk:
+once `durable.Write` returns); from its file's rename until then the store holds it, and its crash
+lemma gives it back if the new contents survived (so the client can fire, at the crash, the step it
+would have fired at the commit). A store without a window (`InmemStore`) passes it on at once. The written commit index (`CommitTrackingLogStore`,
+`StageCommitIndex`/`GetCommitIndex`) is in `LogAbs` (`staged`, `ci`); when `x`'s dynamic type is a
+`CommitTrackingLogStore`, its two methods are specified too. -/
+def isLogStore (x : GoInterfaceOk) (own : LogAbs → IProp GF) (Wl : LogOp → IProp GF) : IProp GF :=
   iprop(
     -- `LastIndex()`: `hi`, atomically
     □ (∀ (tid : Nat) (Φ : val → IProp GF),
         rtok tid -∗
-        (|={⊤,∅}=> ▷ ∃ A, own A ∗
-          (own A ={∅,⊤}=∗ (rtok tid -∗ Φ (PairV #A.hi #interface.nil)))) -∗
+        (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗
+          (own A ={∅,⊤ \ ↑storeN}=∗ (rtok tid -∗ Φ (PairV #A.hi #interface.nil)))) -∗
         WP (App (Val #(methods x.ty go!"LastIndex" x.v)) (Val #())) {{ Φ }}) ∗
     -- `FirstIndex()`: some index, no error (raft uses it only as the start of a compaction)
     □ (∀ (tid : Nat) (Φ : val → IProp GF),
@@ -136,36 +186,70 @@ def isLogStore (x : GoInterfaceOk) (own : LogAbs → IProp GF) : IProp GF :=
     -- `GetLog(idx, ptr)`: a copy of the entry at `idx`, or `ErrLogNotFound`, atomically
     □ (∀ (idx : w64) (ptr : Loc) (lv0 : Log) (tid : Nat) (Φ : val → IProp GF),
         ptr ↦ lv0 -∗ rtok tid -∗
-        (|={⊤,∅}=> ▷ ∃ A, own A ∗
-          (own A ={∅,⊤}=∗ ∀ err : GoInterface, getLogPost ptr (uint.nat idx) A.m err -∗
+        (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗
+          (own A ={∅,⊤ \ ↑storeN}=∗ ∀ err : GoInterface, getLogPost ptr (uint.nat idx) A.m err -∗
             rtok tid -∗ Φ #err)) -∗
         WP (App (App (Val #(methods x.ty go!"GetLog" x.v)) (Val #idx)) (Val #ptr)) {{ Φ }}) ∗
-    -- `StoreLogs(sl)`: insert the entries `es` (pointed to by `ptrs`, at indexes `first..`)
+    -- `StoreLogs(sl)`: insert the entries `es` (pointed to by `ptrs`, at indexes `first..`), and
+    -- write the staged commit index; committed (durable) at the atomic update, `W` lent till then
     □ (∀ (sl : GoSlice) (dq : DFrac) (ptrs : List Loc) (first : Nat) (es : RLog)
           (Φ : val → IProp GF),
-        ⌜ptrs.length = es.length ∧ first + es.length < 2 ^ 64⌝ -∗
+        ⌜1 ≤ first ∧ ptrs.length = es.length ∧ first + es.length < 2 ^ 64⌝ -∗
         sl ↦*{dq} ptrs -∗
         ([∗list] k ↦ p ∈ ptrs, ∃ e, ⌜es[k]? = some e⌝ ∗ logPtr p (first + k) e) -∗
-        (|={⊤,∅}=> ▷ ∃ A, own A ∗
-          (own (A.store first es) ={∅,⊤}=∗ (sl ↦*{dq} ptrs -∗ Φ #interface.nil))) -∗
+        Wl (.store first es) -∗
+        (Wl (.store first es) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗
+          (own (A.store first es) ={∅,⊤ \ ↑storeN}=∗ (sl ↦*{dq} ptrs -∗ Φ #interface.nil))) -∗
         WP (App (Val #(methods x.ty go!"StoreLogs" x.v)) (Val #sl)) {{ Φ }}) ∗
     -- `StoreLog(l)`: the same for one entry
     □ (∀ (p : Loc) (first : Nat) (e : Entry) (Φ : val → IProp GF),
-        ⌜first < 2 ^ 64⌝ -∗ logPtr p first e -∗
-        (|={⊤,∅}=> ▷ ∃ A, own A ∗
-          (own (A.store first [e]) ={∅,⊤}=∗ Φ #interface.nil)) -∗
+        ⌜1 ≤ first ∧ first < 2 ^ 64⌝ -∗ logPtr p first e -∗ Wl (.store first [e]) -∗
+        (Wl (.store first [e]) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗
+          (own (A.store first [e]) ={∅,⊤ \ ↑storeN}=∗ Φ #interface.nil)) -∗
         WP (App (Val #(methods x.ty go!"StoreLog" x.v)) (Val #p)) {{ Φ }}) ∗
     -- `DeleteRange(mn, mx)`: delete the entries at `mn..mx` (none if `mx < mn`); `LastIndex` is some
     -- value afterwards. (`mx < 2^64 - 1`: InmemStore's loop `j <= max` would not end.)
-    □ (∀ (mn mx : w64) (Φ : val → IProp GF),
-        ⌜uint.nat mx < 2 ^ 64 - 1⌝ -∗
-        (|={⊤,∅}=> ▷ ∃ A, own A ∗
-          (∀ hi' : w64, own ⟨LogAbs.del A.m (uint.nat mn) (uint.nat mx), hi'⟩
-            ={∅,⊤}=∗ Φ #interface.nil)) -∗
-        WP (App (App (Val #(methods x.ty go!"DeleteRange" x.v)) (Val #mn)) (Val #mx)) {{ Φ }}))
+    □ (∀ (main : Bool) (mn mx : w64) (Φ : val → IProp GF),
+        ⌜uint.nat mx < 2 ^ 64 - 1⌝ -∗ Wl (.del main (uint.nat mn) (uint.nat mx)) -∗
+        (Wl (.del main (uint.nat mn) (uint.nat mx)) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗
+          (∀ hi' : w64, own (A.delete (uint.nat mn) (uint.nat mx) hi')
+            ={∅,⊤ \ ↑storeN}=∗ Φ #interface.nil)) -∗
+        WP (App (App (Val #(methods x.ty go!"DeleteRange" x.v)) (Val #mn)) (Val #mx)) {{ Φ }}) ∗
+    -- (hraft_robust L0) commit tracking: either the dynamic type is not a `CommitTrackingLogStore`,
+    -- or `StageCommitIndex(idx)` sets `staged` (volatile, no window) and `GetCommitIndex()` returns
+    -- the written index capped at `hi` (`readCi`), both atomically
+    (⌜go.typeSetContains x.ty CommitTrackingLogStore.ty = false⌝ ∨
+      ⌜go.typeSetContains x.ty CommitTrackingLogStore.ty = true⌝ ∗
+      □ (∀ (idx : w64) (Φ : val → IProp GF),
+          (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗ (own { A with staged := idx } ={∅,⊤ \ ↑storeN}=∗ Φ #interface.nil)) -∗
+          WP (App (Val #(methods x.ty go!"StageCommitIndex" x.v)) (Val #idx)) {{ Φ }}) ∗
+      □ (∀ (tid : Nat) (Φ : val → IProp GF),
+          rtok tid -∗
+          (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗
+            (own A ={∅,⊤ \ ↑storeN}=∗ (rtok tid -∗ Φ (PairV #A.readCi #interface.nil)))) -∗
+          WP (App (Val #(methods x.ty go!"GetCommitIndex" x.v)) (Val #())) {{ Φ }})))
 
-instance isLogStore_persistent x own : Persistent (isLogStore (GF := GF) x own) := by
+instance isLogStore_persistent x own Wl : Persistent (isLogStore (GF := GF) x own Wl) := by
   unfold isLogStore; infer_instance
+
+/-- (hraft_robust, R5 Q2) **An exact `FirstIndex`**, which only some log stores have (the disk: its smallest
+key; not `InmemStore`, whose `lowIndex` can exceed a key stored below it, or stay at a deleted index):
+`FirstIndex()` atomically: `0` for an empty store, otherwise its smallest key (fix 2 of `NewRaft` compares it
+with the snapshot's index). With `isLogStore`'s `1 ≤ first`, a store whose answer is its
+smallest key has it. -/
+def isLogStoreFirst (x : GoInterfaceOk) (own : LogAbs → IProp GF) : IProp GF :=
+  iprop(
+    □ (∀ (tid : Nat) (Φ : val → IProp GF),
+        rtok tid -∗
+        (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗
+          (own A ={∅,⊤ \ ↑storeN}=∗ ∀ r : w64,
+            ⌜(uint.nat r = 0 ∧ A.m = ∅) ∨
+              ((A.m.lookup (uint.nat r)).isSome ∧ ∀ k e, A.m.lookup k = some e → uint.nat r ≤ k)⌝ -∗
+            rtok tid -∗ Φ (PairV #r #interface.nil))) -∗
+        WP (App (Val #(methods x.ty go!"FirstIndex" x.v)) (Val #())) {{ Φ }}))
+
+instance isLogStoreFirst_persistent x own : Persistent (isLogStoreFirst (GF := GF) x own) := by
+  unfold isLogStoreFirst; infer_instance
 
 /-! ## The stable store -/
 
@@ -174,40 +258,63 @@ structure StableAbs where
   ints : GMap (List w8) w64
   bytes : GMap (List w8) (List w8)
 
+/-- (hraft_robust L0: moved from `InmemStoreBase`, raft's crash state keeps a ghost view of it) -/
+instance stableAbs_countable : Pos.Countable StableAbs :=
+  Pos.Countable.ofInjective
+    (fun s => Pos.Countable.encode (s.ints, s.bytes))
+    (by
+      intro a b h
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2⟩ := h
+      subst h1; subst h2; rfl)
+
 /-- The error `errors.New("not found")` (what `Get` of a missing key returns; raft compares its
-`Error()` with `"not found"`). -/
+`Error()` with `"not found"`). (hraft_robust R3) Its message field only, read-only: what `Error()` reads,
+and what a package variable's `errors.newVar` gives (the disk returns its `ErrNotFound`). -/
 def isNotFoundErr (err : GoInterface) : IProp GF :=
   iprop(∃ p : Loc, ⌜err = interface.mkOk (go.GoType.PointerType errors.errorString.ty) #p⌝ ∗
-    p ↦□ (errors.errorString.mk go!"not found"))
+    p.[errors.errorString, go!"s"] ↦□ go!"not found")
 
-/-- **The stable store contract** of `x`, owned by one goroutine through `own`. Keys and values
-are read-only byte slices; reads take the thread's token. (Revised: `Get` returns any stored value,
-an empty non-nil slice included.) -/
-def isStableStore (x : GoInterfaceOk) (own : StableAbs → IProp GF) : IProp GF :=
+/-- **The stable store contract** of `x`, whose abstract contents the client owns through `own`.
+Keys and values are read-only byte slices; reads take the thread's token. (Revised: `Get` returns any
+stored value, an empty non-nil slice included.)
+
+(hraft_robust L0, R1 §2.1) **TaDa, crash-aware**, as the log store's (`isLogStore`): every operation
+is logically atomic, its atomic update a crash-token update; a write is committed (durable) at its
+atomic update and lends the client's window resource `Ws op` (R3 Q2) to the store until then. (Was: owned by one
+goroutine, plain specs, which pin no commit point for a crash.) -/
+def isStableStore (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws : StableOp → IProp GF) :
+    IProp GF :=
   iprop(
-    □ (∀ (st : StableAbs) (key : GoSlice) (kb : List w8) (tid : Nat) (Φ : val → IProp GF),
-        own st -∗ key ↦*□ kb -∗ rtok tid -∗
-        (own st -∗ rtok tid -∗ Φ (PairV #((st.ints.lookup kb).getD (W64 0)) #interface.nil)) -∗
+    □ (∀ (key : GoSlice) (kb : List w8) (tid : Nat) (Φ : val → IProp GF),
+        key ↦*□ kb -∗ rtok tid -∗
+        (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
+          (own st ={∅,⊤ \ ↑storeN}=∗ rtok tid -∗ Φ (PairV #((st.ints.lookup kb).getD (W64 0)) #interface.nil))) -∗
         WP (App (Val #(methods x.ty go!"GetUint64" x.v)) (Val #key)) {{ Φ }}) ∗
-    □ (∀ (st : StableAbs) (key : GoSlice) (kb : List w8) (v : w64) (Φ : val → IProp GF),
-        own st -∗ key ↦*□ kb -∗
-        (own { st with ints := st.ints.insert kb v } -∗ Φ #interface.nil) -∗
+    □ (∀ (key : GoSlice) (kb : List w8) (v : w64) (Φ : val → IProp GF),
+        key ↦*□ kb -∗ Ws (.setU kb v) -∗
+        (Ws (.setU kb v) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
+          (own { st with ints := st.ints.insert kb v } ={∅,⊤ \ ↑storeN}=∗ Φ #interface.nil)) -∗
         WP (App (App (Val #(methods x.ty go!"SetUint64" x.v)) (Val #key)) (Val #v)) {{ Φ }}) ∗
-    □ (∀ (st : StableAbs) (key : GoSlice) (kb : List w8) (tid : Nat) (Φ : val → IProp GF),
-        own st -∗ key ↦*□ kb -∗ rtok tid -∗
-        (own st -∗ rtok tid -∗
-          ((∀ vb, ⌜st.bytes.lookup kb = some vb⌝ -∗
-              ∀ s : GoSlice, s ↦*□ vb -∗ Φ (PairV #s #interface.nil)) ∧
-           (⌜∀ vb, st.bytes.lookup kb = some vb → vb = []⌝ -∗
-              ∀ err : GoInterface, isNotFoundErr err -∗
-                Φ (PairV #(Perennial.zero_val GoSlice) #err)))) -∗
+    □ (∀ (key : GoSlice) (kb : List w8) (tid : Nat) (Φ : val → IProp GF),
+        key ↦*□ kb -∗ rtok tid -∗
+        (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
+          (own st ={∅,⊤ \ ↑storeN}=∗ rtok tid -∗
+            ((∀ vb, ⌜st.bytes.lookup kb = some vb⌝ -∗
+                ∀ s : GoSlice, s ↦*□ vb -∗ Φ (PairV #s #interface.nil)) ∧
+             (⌜∀ vb, st.bytes.lookup kb = some vb → vb = []⌝ -∗
+                ∀ err : GoInterface, isNotFoundErr err -∗
+                  Φ (PairV #(Perennial.zero_val GoSlice) #err))))) -∗
         WP (App (Val #(methods x.ty go!"Get" x.v)) (Val #key)) {{ Φ }}) ∗
-    □ (∀ (st : StableAbs) (key vs : GoSlice) (kb vb : List w8) (Φ : val → IProp GF),
-        own st -∗ key ↦*□ kb -∗ vs ↦*□ vb -∗
-        (own { st with bytes := st.bytes.insert kb vb } -∗ Φ #interface.nil) -∗
+    □ (∀ (key vs : GoSlice) (kb vb : List w8) (Φ : val → IProp GF),
+        key ↦*□ kb -∗ vs ↦*□ vb -∗ Ws (.set kb vb) -∗
+        (Ws (.set kb vb) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
+          (own { st with bytes := st.bytes.insert kb vb } ={∅,⊤ \ ↑storeN}=∗ Φ #interface.nil)) -∗
         WP (App (App (Val #(methods x.ty go!"Set" x.v)) (Val #key)) (Val #vs)) {{ Φ }}))
 
-instance isStableStore_persistent x own : Persistent (isStableStore (GF := GF) x own) := by
+instance isStableStore_persistent x own Ws : Persistent (isStableStore (GF := GF) x own Ws) := by
   unfold isStableStore; infer_instance
 
 /-! ## Byte streams (stage 3) -/
@@ -261,6 +368,27 @@ instance isSnapshotStore_persistent x : Persistent (isSnapshotStore (GF := GF) x
 `List`/`Open` return it, and bytes). -/
 abbrev SnapLatest : Type := Option (SnapshotMeta × List w8)
 
+/-- (hraft_robust: moved from `examples/snapstore/Base`; raft pins its latest snapshot at boot) -/
+instance snapshotMeta_countable : Pos.Countable SnapshotMeta :=
+  Pos.Countable.ofInjective
+    (fun m => Pos.Countable.encode (m.Version', m.ID', m.Index', m.Term', m.Peers',
+      m.Configuration'.Servers', m.ConfigurationIndex', m.Size'))
+    (by
+      intro a b h
+      have h := Pos.encode_inj h
+      obtain ⟨a1, a2, a3, a4, a5, ⟨a6⟩, a7, a8⟩ := a
+      obtain ⟨b1, b2, b3, b4, b5, ⟨b6⟩, b7, b8⟩ := b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩ := h
+      subst h1 h2 h3 h4 h5 h6 h7 h8; rfl)
+
+/-- (hraft_robust R3) **The same snapshot metadata, up to its configuration's servers slice**: every field
+equal but `Configuration'` (whose `Servers'` a durable store's restart decodes into a fresh slice holding the
+same servers). -/
+def metaEquiv (m m' : SnapshotMeta) : Prop :=
+  m'.Version' = m.Version' ∧ m'.ID' = m.ID' ∧ m'.Index' = m.Index' ∧ m'.Term' = m.Term' ∧
+    m'.Peers' = m.Peers' ∧ m'.ConfigurationIndex' = m.ConfigurationIndex' ∧ m'.Size' = m.Size'
+
 /-- (stage 3) **The order of snapshots** (upstream `FileSnapshotStore`'s: by term, then index): a
 snapshot `(m, b)` closed into a store whose latest is `old` becomes the latest unless `old` is newer
 (a strictly larger term, or the same term and a larger index). -/
@@ -276,7 +404,8 @@ def newerSnap (old : SnapLatest) (m : SnapshotMeta) (b : List w8) : SnapLatest :
 `Create`): its owner's state `own (some bs)` (open, `bs` written so far) or `own none` (closed or
 cancelled). `Write(p)` appends all of `p` and returns `(len p, nil)` while open; `Close()` of an open
 sink, given the close obligation `Q bs` for the bytes written, runs the commit fixed for this sink at
-`Create` (review T1-5: for this sink's id) and returns nil with the commit's result `R bs`, and is a
+`Create` (review T1-5: for this sink's id; hraft_robust L0: a crash-token update, `Q bs` being the
+window resource a durable store holds from its file's rename to its sync) and returns nil with the commit's result `R bs`, and is a
 no-op returning nil once closed; `Cancel()` drops the sink and returns nil; `ID()` returns `id`. Its
 dynamic type is not an `io.ReaderFrom` (so `io.Copy` into it writes with `Write`: the install's copy
 of the snapshot stream). -/
@@ -326,28 +455,37 @@ def openPost (old : SnapLatest) (id : GoString) (eof : GoInterface) (v : val) : 
 snapshot, `SnapLatest`) the client owns through `own` (TaDa: the client keeps its own invariant
 about it). Every call returns a nil error except `Open` of a snapshot that is no longer the latest.
 * `Create(version, index, term, cfg, cfgIdx, trans)`: a fresh sink `k` with its id `id`; the caller
-  then fixes, for this id, its close obligation `Q`, the commit (an atomic update that makes the
+  then fixes, for this id, the commit (an atomic update that makes the
   latest `newerSnap old (sinkMeta … id bs) bs`) and the commit's result `R` (review T1-5: the id the
   commit uses is the sink's `ID()`; `Close` returns `R`; (SNAP-2) the commit receives the bound of the
   bytes, `|bs| < 2^63`, which the store has from its Go slice), and gets the sink, open and empty;
+  (hraft_robust R3 Q2) its close obligation is the store's window family at the sink's metadata,
+  `Qc (sinkMeta … id bs) bs` (fixed with the store, so that its crash lemma gives back a resource the
+  client recognizes), with a per-sink obligation `Qx bs` the caller fixes at `Create` (its per-generation
+  resources the commit updates; a durable store holds it until the commit and may drop it at a crash; on
+  `Cancel` the caller keeps it, `Close` being never called);
 * `List()`: the latest's metadata (a slice of 0 or 1 pointers), atomically;
 * `Open(id)`: atomically, the latest's metadata and a reader over a copy of its bytes if its id is
   `id` (`readCloserOk`, with `io.EOF`'s value `eof`), otherwise an error (`openPost`). -/
-def isSnapStore (x : GoInterfaceOk) (own : SnapLatest → IProp GF) (eof : GoInterface) : IProp GF :=
+def isSnapStore (x : GoInterfaceOk) (own : SnapLatest → IProp GF) (eof : GoInterface)
+    (Qc : SnapshotMeta → List w8 → IProp GF) : IProp GF :=
   iprop(
     □ (∀ (ver idx term cfgIdx : w64) (cfg : Configuration) (trans : GoInterface) (Φ : val → IProp GF),
         (∀ (k : GoInterfaceOk) (id : GoString),
-          (∀ (Q R : List w8 → IProp GF),
-            (∀ (bs : List w8), ⌜bs.length < 2 ^ 63⌝ -∗ Q bs -∗ |={⊤,∅}=> ▷ ∃ old, own old ∗
-              (own (newerSnap old (sinkMeta ver idx term cfgIdx cfg id bs) bs) ={∅,⊤}=∗ R bs)) -∗
-            |==> ∃ own' : Option (List w8) → IProp GF, isSink k id own' Q R ∗ own' (some [])) -∗
+          (∀ (Qx R : List w8 → IProp GF),
+            (∀ (bs : List w8), ⌜bs.length < 2 ^ 63⌝ -∗ Qc (sinkMeta ver idx term cfgIdx cfg id bs) bs -∗
+              Qx bs -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ old, own old ∗
+              (own (newerSnap old (sinkMeta ver idx term cfgIdx cfg id bs) bs) ={∅,⊤ \ ↑storeN}=∗ R bs)) -∗
+            |==> ∃ own' : Option (List w8) → IProp GF,
+              isSink k id own' (fun bs => iprop(Qc (sinkMeta ver idx term cfgIdx cfg id bs) bs ∗ Qx bs)) R ∗
+              own' (some [])) -∗
           Φ (PairV #(GoInterface.ok k) #interface.nil)) -∗
         WP (App (App (App (App (App (App (Val #(methods x.ty go!"Create" x.v)) (Val #ver))
           (Val #idx)) (Val #term)) (Val #cfg)) (Val #cfgIdx)) (Val #trans)) {{ Φ }}) ∗
     □ (∀ (tid : Nat) (Φ : val → IProp GF),
         rtok tid -∗
-        (|={⊤,∅}=> ▷ ∃ old, own old ∗
-          (own old ={∅,⊤}=∗ ∀ (sl : GoSlice) (ps : List Loc),
+        (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ old, own old ∗
+          (own old ={∅,⊤ \ ↑storeN}=∗ ∀ (sl : GoSlice) (ps : List Loc),
             sl ↦* ps -∗
             (match old with
               | none => ⌜ps = []⌝
@@ -356,11 +494,11 @@ def isSnapStore (x : GoInterfaceOk) (own : SnapLatest → IProp GF) (eof : GoInt
         WP (App (Val #(methods x.ty go!"List" x.v)) (Val #())) {{ Φ }}) ∗
     □ (∀ (id : GoString) (tid : Nat) (Φ : val → IProp GF),
         rtok tid -∗
-        (|={⊤,∅}=> ▷ ∃ old, own old ∗
-          (own old ={∅,⊤}=∗ ∀ v : val, openPost old id eof v -∗ rtok tid -∗ Φ v)) -∗
+        (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ old, own old ∗
+          (own old ={∅,⊤ \ ↑storeN}=∗ ∀ v : val, openPost old id eof v -∗ rtok tid -∗ Φ v)) -∗
         WP (App (Val #(methods x.ty go!"Open" x.v)) (Val #id)) {{ Φ }}))
 
-instance isSnapStore_persistent x own eof : Persistent (isSnapStore (GF := GF) x own eof) := by
+instance isSnapStore_persistent x own eof Qc : Persistent (isSnapStore (GF := GF) x own eof Qc) := by
   unfold isSnapStore; infer_instance
 
 end contracts
