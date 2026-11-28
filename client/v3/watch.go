@@ -628,8 +628,10 @@ func (w *watchGRPCStream) run() {
 					// signal to stream goroutine to update closingc
 					close(ws.recvc)
 					closing[ws] = struct{}{}
-					// nothing may be sent on the closed recvc: drop the
-					// substream so that broadcastResponse skips it
+					// Remove immediately so broadcastResponse cannot send on
+					// the closed recvc before donec is closed (#21969).
+					// (nothing may be sent on the closed recvc: drop the
+					// substream so that broadcastResponse skips it)
 					delete(w.substreams, pbresp.WatchId)
 					// the server has forgotten the id: after a reconnect it may
 					// name another watch, which closeSubstream must not delete
