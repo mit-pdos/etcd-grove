@@ -861,3 +861,44 @@ Then link it once `callD`/`runWatchD` have proofs (until then it stays out of `e
 
 **Build of record**: fk-lean1 `lake build …k8s.dist.CallD …etcd3.{callD,runWatchD,Serve}` at `d2d757dd5d`: exit 0
 (5299 jobs). `etc/tier-check.py --check`: ok. Changes no top-level statement, axiom, trusted text or `sorry`.
+
+## Handoff K8-18b (2026-11-28)
+
+Branch `k8s-dist-k8-calld/2026-11-28` (off `b6b4bbda2b`; touches no `Serve` file). `callD.spec` is **not proved
+yet**: the store's Create is generalized; Delete/GuaranteedUpdate are not, and two findings block the rest.
+
+**Done (Create):**
+- `store.CreateG.spec` (`Spec/k8s_io/apiserver/pkg/storage/etcd3/store__CreateG.lean`): `store.Create.spec` over an
+  abstract update `U γv` at each member, with its law as a premise (for every encoding `v` of the object, `U γv ⊢
+  kvOpAu1 γv (.txn (optPutTxn (pathPrefix ++ k) v 0 false)) (Φ σ ∗ ⌜kvWf c σ ∧ room⌝ ∗ kvSeen c.γh σ)`). Its proof
+  `store__CreateG.lean` is the old Create proof with the law in place of `k8sAu1_kvAu1`; `store.Create.wp_proof`
+  (`store__Create.lean`) is now `CreateG` at `U := k8sAu1`, the law by `k8sAu1_kvAu1`. In-process spec unchanged;
+  `Link.lean` regenerated (`etc/link-lean-first-k8s-etcd3.txt`: `store__CreateG`, `store__Create: store__CreateG`).
+- Dist side: `k8sAu1D`'s update now also tells the store its facts (`kvWf`, room, `kvSeen` at the state fired at, as
+  `k8sAu1_kvAu1`'s output), so `createD_au`/`pendD_au1` (`StoreFire.lean`) commit them too (`kvSeen` at `σ` from the
+  caught-up `σc`, `kvs`/`rev` equal); `k8sAu1D_optPut` (`CallD.lean`) is `CreateG`'s law for `k8sAu1D`.
+
+**Finding 1: `callD.spec` (and `Serve.spec`) need a premise on `okS`.** `OpOkD` asks that the share admit every
+change of the store's transaction (`okS ch`); with `okS` arbitrary, no `k8sAu1D`/`k8sAuRWD` can be fired, so
+`callD.spec` is unprovable as stated. The deployment's `/registry/` share has `okS = etcd_dist.pfxOk regP = fun _ =>
+True`. Proposed: `(∀ ch, okS ch)` on both specs (`k8sAu1D_optPut` takes it) — K8-18a's `Serve.spec` gets the same
+premise; coordinate before editing `callD.spec` (K8-18a writes against it).
+
+**Finding 2: `k8sAuRWD` cannot serve the store's first read.** The store consumes `k8sAuRW` twice: (a)
+`k8sAusRW_kvAu1` for the conditional transaction (`deleteOnce`, `updateOnce`) — `k8sAuRWD` covers this; (b)
+`rwInv_readAu`/`rwInv_maker` (`FirstRead.lean`, used by `conditionalDelete` and `GuaranteedUpdate` for `Get`), which
+opens the store's own invariant `rwInv` (namespace `k8sN`) and fires the caller's AU inside it at `rwMask` (= client
+mask minus `k8sN`), as the linearization point (handing `W`) and, once `W` is gone, as **plain reads**.
+`k8sAuRWD`'s updates are at the full client mask (`(⊤ \ srvRaftN) \ kvN ⊇ k8sN`) and need `W` to fire at all. Plan:
+1. Mask-generalize `etcd_dist.kvPfxP_au1H`/`kvPfxP_readAuH` (new variants beside them: AU at a mask `E ⊇
+   kvClientN`, callback at `E \ kvClientN`); `kvClientN`, `drvN`'s `callN` and `drvED` are disjoint from `k8sN`.
+2. Restate `k8sAuRWD` at `rwMask` and add a plain-read clause (`□ AU@rwMask` read with `rdFacts c σ`: as
+   `plainLD_read_au` plus `histOwn_seen`/`kvSeen` at `σ`); `rwD_k8sAuRWD`/`pendD_k8sAuRWD` re-proved over step 1.
+3. Generic RW specs as `CreateG`: `conditionalDeleteG`, `deleteOnceG`, `DeleteG`, `updateOnceG`, `GuaranteedUpdateG`
+   over a persistent `U` with two laws (conditional transaction, `k8sAuRW_kvAu1`'s statement at `rwMask`; plain
+   read at `rwMask`), and `rwInv_readAu`/`rwInv_maker` over the laws (case "token there": the conditional law at a
+   no-op transaction with `hand' σ := rdPair key σ = (R, m) ∧ hand σ`; the other cases: the plain read). In-process
+   instances from `k8sAuRW` (`b = false` is the plain read); each in-process proof becomes its `G` at `k8sAuRW`.
+4. `callD.wp_proof`: `call`'s proof (1071 lines) with the `G` specs and the dist laws (`k8sAu1D_optPut`, ...).
+
+**Build**: see the commit message of this handoff. Changes no top-level statement, axiom, trusted text or `sorry`.
