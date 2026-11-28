@@ -89,15 +89,20 @@ theorem newClient.wp_proof
   -- registered by grpc's `roundrobin`'s `init`
   rw [Hbn]
   wp_auto
+  simp only [go_etcd_io.etcd.client.v3.DefaultBalancerName]
+  wp_auto
   ihave #Hbal : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.balancer $$ []
   · iPkgInit
   ihave #Hrr : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.grpc.balancer.roundrobin $$ []
   · iPkgInit
   wp_apply wp_Get $$ [$Hbal $Hrr] as %bb %Hbb
-  rw [decide_eq_false (show ¬ (bb = GoInterface.nil) from Hbb)]
+  obtain ⟨bi, rfl⟩ : ∃ bi, bb = GoInterface.ok bi := by
+    cases bb with
+    | nil => exact absurd rfl Hbb
+    | ok bi => exact ⟨bi, rfl⟩
   wp_auto
   rw [Hctx]
-  wp_auto
+  (try wp_auto)
   wp_apply wp_TODO
   wp_apply wp_WithCancelTodo as %ctx' %γ' %cancel ⟨#Hcancel, #Hctx', #HctxV'⟩
   ihave #HctxC' := metadata.outgoingCtxOkC_todoFrom ctx' $$ HctxV'
@@ -201,8 +206,7 @@ theorem newClient.wp_proof
     word)]
   wp_auto
   ihave %Hel := ownSlice_len _ _ _ $$ Heps
-  rw [Hbn]
-  wp_auto
+  (try wp_auto)
   wp_apply wp_resolverNew _ eps $$ [$Heps] as %r ⟨%Hrnn, Hro, Hcloser⟩
   rw [decide_eq_false (show ¬ (sint.Z cfg.Endpoints'.len < sint.Z (W64 1)) by
     have : sint.Z (W64 1) = 1 := by decide
