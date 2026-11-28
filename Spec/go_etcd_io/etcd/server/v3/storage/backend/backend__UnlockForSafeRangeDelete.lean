@@ -23,6 +23,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
+/-- (G1, 2026-11-28: generic in the backend's mode `md`; `spec` is its plain text.) `b.UnlockForSafeRangeDelete()`: `safeRangeDeleteMu` read-unlocked. -/
+abbrev backend.backend.UnlockForSafeRangeDelete.specM (md : BMode hlc GF) : Prop :=
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b md ∗ sync.ownRWMutexRLocked (bF go!"safeRangeDeleteMu" b) (fun _ => iprop(True)) }}
+    (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"UnlockForSafeRangeDelete")) (Val #()))
+  {{ RET #(); sync.ownRWMutex (bF go!"safeRangeDeleteMu" b) (fun _ => iprop(True)) }}
+
 /-- `b.UnlockForSafeRangeDelete()`: `safeRangeDeleteMu` read-unlocked. -/
 abbrev backend.backend.UnlockForSafeRangeDelete.spec : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc),

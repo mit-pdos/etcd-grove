@@ -91,7 +91,7 @@ private theorem bbolt.kvGlue_Bucket__Delete_kv (h : ∀ [ExtSemantics Fs.fsExt] 
     · ipureintro; exact ⟨trivial, hm⟩
     iapply HΦ; iframe
 
-theorem backend.batchTx.UnsafeDelete.wp_proof
+theorem backend.batchTx.UnsafeDelete.wp_proofM (md : BMode hlc GF)
     (hBucket : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
     (hStringer : zap.Stringer.spec (GF := GF) (hG := hG))
@@ -100,7 +100,7 @@ theorem backend.batchTx.UnsafeDelete.wp_proof
     (hDelete : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
 , bbolt.Bucket.Delete.spec (GF := GF) (hG := hG))
     (hError : zap.Error.spec (GF := GF) (hG := hG)) :
-    backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG) := by
+    backend.batchTx.UnsafeDelete.specM (GF := GF) (hG := hG) md := by
   replace hBucket := bbolt.kvGlue_Tx__Bucket_kvw hBucket
   replace hDelete := bbolt.kvGlue_Bucket__Delete_kv hDelete
   intro γ P W Pk b t st bk bi key kb dk own
@@ -143,6 +143,20 @@ theorem backend.batchTx.UnsafeDelete.wp_proof
   iframe
   iexists G
   iframe
+
+/-- The plain instance (G1). -/
+theorem backend.batchTx.UnsafeDelete.wp_proof
+    (hBucket : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.Tx.Bucket.spec (GF := GF) (hG := hG))
+    (hStringer : zap.Stringer.spec (GF := GF) (hG := hG))
+    (hStack : zap.Stack.spec (GF := GF) (hG := hG))
+    (hFatal : zap.Logger.Fatal.spec (GF := GF) (hG := hG))
+    (hDelete : ∀ [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]
+, bbolt.Bucket.Delete.spec (GF := GF) (hG := hG))
+    (hError : zap.Error.spec (GF := GF) (hG := hG)) :
+    backend.batchTx.UnsafeDelete.spec (GF := GF) (hG := hG) := by
+  have h := backend.batchTx.UnsafeDelete.wp_proofM (GF := GF) (hG := hG) .plain hBucket hStringer hStack hFatal hDelete hError
+  simpa only [backend.batchTx.UnsafeDelete.specM, backend.batchTx.UnsafeDelete.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

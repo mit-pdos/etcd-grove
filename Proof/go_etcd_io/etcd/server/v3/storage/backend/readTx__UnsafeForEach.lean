@@ -26,9 +26,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-theorem backend.readTx.UnsafeForEach.wp_proof
+theorem backend.readTx.UnsafeForEach.wp_proofM (md : BMode hlc GF)
     (hbase : backend.baseReadTx.UnsafeForEach.spec (GF := GF) (hG := hG)) :
-    backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG) := by
+    backend.readTx.UnsafeForEach.specM (GF := GF) (hG := hG) md := by
   intro γ P W Pk b rt rtx rv p bk bi fn I E
   wp_start as ⟨#Hb, #Hrt, Hh, #Hbk, HI, #Hvis⟩
   unfold rtHeldF
@@ -83,6 +83,13 @@ theorem backend.readTx.UnsafeForEach.wp_proof
   iframe; iframe #
   ipureintro; exact ⟨⟨Hok', Hfacts⟩, trivial, Hnn⟩
 
+
+/-- The plain instance (G1). -/
+theorem backend.readTx.UnsafeForEach.wp_proof
+    (hbase : backend.baseReadTx.UnsafeForEach.spec (GF := GF) (hG := hG)) :
+    backend.readTx.UnsafeForEach.spec (GF := GF) (hG := hG) := by
+  have h := backend.readTx.UnsafeForEach.wp_proofM (GF := GF) (hG := hG) .plain hbase
+  simpa only [backend.readTx.UnsafeForEach.specM, backend.readTx.UnsafeForEach.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 

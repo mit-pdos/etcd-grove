@@ -24,7 +24,7 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-theorem backend.backend.ReadTx.wp_proof : backend.backend.ReadTx.spec (GF := GF) (hG := hG) := by
+theorem backend.backend.ReadTx.wp_proofM (md : BMode hlc GF) : backend.backend.ReadTx.specM (GF := GF) (hG := hG) md := by
   intro γ P W Pk b
   wp_start as #Hb
   unfold isBackend isBackendX
@@ -33,6 +33,11 @@ theorem backend.backend.ReadTx.wp_proof : backend.backend.ReadTx.spec (GF := GF)
   iapply HΦ
   iframe #
 
+
+/-- The plain instance (G1). -/
+theorem backend.backend.ReadTx.wp_proof : backend.backend.ReadTx.spec (GF := GF) (hG := hG) := by
+  have h := backend.backend.ReadTx.wp_proofM (GF := GF) (hG := hG) .plain
+  simpa only [backend.backend.ReadTx.specM, backend.backend.ReadTx.spec, stopOutM, bDBOutM, bDBOut, bDBOutGM, bDBOutGX, bDBOutG] using h
 
 end proof
 
