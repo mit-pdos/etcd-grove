@@ -3993,3 +3993,19 @@ hundreds of specs there. Two cheaper routes, to decide before going up:
   anywhere names the mode; only the proofs that open the commit invariant case on it (done above), and the stop's
   posts become `bDBOutGM` under the tag. The backend layer's `specM` would then collapse back to one spec each.
 (β) is the smaller end state (no second view at all, the clean-end-state rule); (α) keeps today's work as is.
+
+**Decided (β)** (kaashoek, #50 2026-11-28 19:32Z, on 7244589632; T7's `memberBackend.law` takes the payload from the
+run's keep `KeepB`, i.e. the opener's `cmtInvK`, never from `isBackend`). **Plan for the rework** (next session):
+1. **The tag:** a persistent ghost `bModeTag γ (t : Option Fs.Ino)` (`none` plain, `some i0` crash). Candidate name: extend the
+   registry's discarded `cmtNames γ gm gc` (`γ.txb`) to a triple with the tag's name, so `BNames` is unchanged.
+2. **`isBackend γ P W Pk b := isBackendX … (∃ md, cmtInvM md ∗ bModeTag γ (tagOf md))`**: no mode argument; drop
+   every `specM`/`wp_proofM` (each spec back to one text, its proof the generic one, which already cases on the
+   mode inside the glue lemmas: `kvGlue_Tx__Commit_kvM`, `cmt_arm_noopM`, `snapGlue_DBBeginM`, `reg_registerM`).
+3. **The stop's posts:** `stopOut γ S := ∃ t, bModeTag γ t ∗ (if t = none then dbHalf γ.db S else True)` in place of
+   `dbHalf`/`stopOutM` (`batchTx.commit`'s stop arm, `bDBOutG`, `bDoneEsc`, `CommitAndStop`, `run`).
+4. **Checks before the rework (kaashoek's conditions):** every graceful opener (the no-crash server, mvccfull,
+   tests) keeps its `bModeTag γ none` from the open, so that a graceful `Close` takes `dbHalf` back; `HardStop.specG`'s
+   escrow; `Close` cases on the tag (plain: today's proof; crash: W5).
+5. **Trust listing at landing:** the axioms whose posts state `isBackend` (`storage.OpenBackend`, `newPostK`'s users,
+   `NewServer_dist`, ...) keep their text but its definition changes (an existential inside): list them for coordinator-E
+   as changed vocabulary.
