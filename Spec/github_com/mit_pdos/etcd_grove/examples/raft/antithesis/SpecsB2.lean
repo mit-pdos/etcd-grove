@@ -313,6 +313,76 @@ abbrev node.alone.specB2 : Prop :=
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"alone")) (Val #()))
   {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok }}
 
+/-- **The `read` reports of the read states `rss` under B2, kill-aware** (`readsAfter`'s): at the kill
+fields `dead fuse` before the next `emit`, each report's update asked for only when that `emit` records
+(`emitStep`), its continuation the rest; where an `emit` does not record, the caller's state `Q rss`
+with `rss` the read states left unreported (`Q []`: all reported). -/
+def readsAfterB2 (γr : GName) (nm : AntCheck.Str) (Q : List ReadStateM → IProp GF) :
+    Bool → w64 → List ReadStateM → IProp GF
+  | _, _, [] => Q []
+  | d, f, r :: rs =>
+    if (emitStep d f).1 then
+      iprop(⧗ 2 -∗ reports γr [atNode nm (readEvM r)]
+        (readsAfterB2 γr nm Q (emitStep d f).2.1 (emitStep d f).2.2 rs))
+    else Q (r :: rs)
+
+/-- **`(*node).reads(rd)` under B2**: per read state, `reportCause` (the handled message's `recv`, the
+first time) and `emit(read)`, each of which may kill (`causeStep`, `emitStep`): the updates asked for
+only where they record (`readsAfterB2`), the caller's state given back at the first that does not
+(`Q (rss.drop k)`, `k` the read states reported), all of them while alive. -/
+abbrev node.reads.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (rd : go_etcd_io.raft.v3.Ready)
+    (rss : List ReadStateM) (cl : Loc) (o : Option AntCheck.Event) (Q : List ReadStateM → IProp GF)
+    (dead : Bool) (fuse : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ killOwn n dead fuse ∗ readStatesPts rd.ReadStates' rss ∗
+      n.[H.node, go!"cause"] ↦ cl ∗ pendingCause cl o ∗
+      (if rss = [] then Q [] else
+        if (causeStep o dead fuse).1 then
+          reports γ.strm (o.toList.map (atNode (AntSim.nameOf (AntSim.nodeId j))))
+            (readsAfterB2 γ.strm (AntSim.nameOf (AntSim.nodeId j)) Q (causeStep o dead fuse).2.1
+              (causeStep o dead fuse).2.2 rss)
+        else Q rss) }}
+    (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"reads")) (Val #rd))
+  {{ (dead' : Bool) (fuse' : w64) (k : Nat), RET #(); killOwn n dead' fuse' ∗
+      readStatesPts rd.ReadStates' rss ∗
+      (if rss = [] then n.[H.node, go!"cause"] ↦ cl ∗ pendingCause cl o else n.[H.node, go!"cause"] ↦ null) ∗
+      Q (rss.drop k) ∗
+      ⌜(dead' = false → k = rss.length) ∧ (dead = true → dead' = true) ∧
+        (uint.Z fuse = 0 → dead' = dead ∧ fuse' = fuse)⌝ }}
+
+/-- **`(*node).applyCommitted(by, ents)` under B2**: nothing for no entries; otherwise `reportCause` and
+`emit(apply)`, each of which may kill (`causeStep`, then `emitStep`), the updates asked for only where
+they record; the caller's state given back: `Q₀` (nothing recorded), `Q₁` (the cause only), `Q₂` (both);
+`n.applied` set and the cause cell cleared either way. -/
+abbrev node.applyCommitted.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (by_ : GoString) (sl : GoSlice) (dq : DFrac)
+    (els : List Loc) (es : List EntryM) (a : w64) (cl : Loc) (o : Option AntCheck.Event)
+    (Q₀ Q₁ Q₂ : IProp GF) (dead : Bool) (fuse : w64), AllNormal es →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ killOwn n dead fuse ∗ sl ↦*{dq} els ∗
+      ([∗list] p;e ∈ els;es, entRO p e) ∗
+      n.[H.node, go!"applied"] ↦ a ∗ n.[H.node, go!"cause"] ↦ cl ∗ pendingCause cl o ∗
+      (if es = [] then Q₀ else
+        if (causeStep o dead fuse).1 then
+          reports γ.strm (o.toList.map (atNode (AntSim.nameOf (AntSim.nodeId j))))
+            (if (emitStep (causeStep o dead fuse).2.1 (causeStep o dead fuse).2.2).1 then
+              iprop(⧗ (es.length + 2) -∗
+                reports γ.strm [atNode (AntSim.nameOf (AntSim.nodeId j)) (applyEvM by_ es)] Q₂)
+            else Q₁)
+        else Q₀) }}
+    (App (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"applyCommitted")) (Val #by_)) (Val #sl))
+  {{ RET #(); sl ↦*{dq} els ∗ ([∗list] p;e ∈ els;es, entRO p e) ∗
+      (if es = [] then killOwn n dead fuse ∗ n.[H.node, go!"applied"] ↦ a ∗ n.[H.node, go!"cause"] ↦ cl ∗
+          pendingCause cl o ∗ Q₀
+       else
+        killOwn n (emitStep (causeStep o dead fuse).2.1 (causeStep o dead fuse).2.2).2.1
+            (emitStep (causeStep o dead fuse).2.1 (causeStep o dead fuse).2.2).2.2 ∗
+          n.[H.node, go!"applied"] ↦ (es.getLast?.map (·.Index')).getD a ∗ n.[H.node, go!"cause"] ↦ null ∗
+          (if (causeStep o dead fuse).1 then
+            (if (emitStep (causeStep o dead fuse).2.1 (causeStep o dead fuse).2.2).1 then Q₂ else Q₁)
+          else Q₀)) }}
+
 end spec
 
 end AntHarness
