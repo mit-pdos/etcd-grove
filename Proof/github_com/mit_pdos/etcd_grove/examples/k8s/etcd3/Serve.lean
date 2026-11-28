@@ -1,0 +1,442 @@
+/- Lean-first (no Rocq counterpart).
+
+`Serve(s, in)` on an API server of the dist deployment (k8s-dist K8-18a): `Apply`'s proof
+(`etcd3/Apply.lean`) without the cache and over the shared cluster (`Serve.spec`'s header). Its
+callees are taken as specs: `callD.spec` (the store's calls with the dist update families,
+`k8s_dist.callPreD`) and `runWatchD.spec` (a watcher's input, K8-6).
+
+- The continuation `Φt v := ∀ y, ⌜v = #(boxOut y)⌝ -∗ threadTok -∗ Φ #y`: `Serve` returns the unboxed
+  output, lintest's update (`linUD`) sees it boxed (`go.intoVal_inj` gives `o' = boxOut y`).
+- The members of the store's client are the one cluster's KV (`pfxHs_of_eq`), so each arm's update
+  family comes from the shared KV's share and invariant, as `Apply`'s from `kInv`:
+  - Create: `createD_k8sAu1D`; `EOther`: `writeD_err_commit`, then `pendD_k8sAu1D`;
+  - Delete/GuaranteedUpdate: `rwCallD`, `rwD_k8sAuRWD`; `EOther`: `pendD_k8sAuRWD`;
+  - Get: `getCallD`, `getD_maker`, after the call `getCallD_take` (below); `EOther`:
+    `readD_err_commit`, `plainLD_maker`;
+  - List: `listCallD`, `listD_maker`/`listD_makerP`, then `listD_commit_proph`; `EOther`:
+    `readD_err_commit`, `plainLD_maker`/`plainLD_makerP`;
+  - Watch: `runWatchD.spec` with `linUD`.
+-/
+module
+
+public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Serve
+public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.callD
+public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.runWatchD
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Proph
+public import Perennial.Proof.github_com.goose_lang.primitive.Link
+public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+set_option linter.unusedSectionVars false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+set_option maxRecDepth 16384
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace k8s_etcd3
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode k8s
+open github_com.anishathalye.porcupine go_etcd_io.etcd.server.v3.etcdserver
+open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output Obj item mstore mcfg state)
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [reg : EtcdGrove.k8s.CompactorRegistry]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
+
+/-- An output of the plain value `z` is `z` with some `Raw` (`Apply.lean`'s). -/
+private theorem setRaw_of_plain' {y z : Output} (h : plainOut y = z) : ∃ r, y = { z with Raw' := r } :=
+  ⟨y.Raw', by rw [← h]⟩
+
+/-- The continuation at an output is the continuation at any output of its plain value (`Apply.lean`'s). -/
+private theorem contAt_plain' (g0 : HSt) (x : Input) (y z : Output) (Φ : val → IProp GF)
+    (h : plainOut y = plainOut z) : contAt g0 x z Φ ⊢ contAt g0 x y Φ := by
+  iintro HΦ %y' %hy' Hio
+  ihave H := HΦ $$ %y' %(hy'.trans h) Hio
+  iexact H
+
+/-- `ansOk` reads the plain fields only. -/
+private theorem ansOk_plain' (c : StoreCfg GF DObj) (y : Output) : ansOk c y = ansOk c (plainOut y) := rfl
+
+include hG sem package_sem in
+/-- The boxed input determines the input. -/
+private theorem boxIn_inj' {x x' : Input} (h : boxIn x = boxIn x') : x = x' :=
+  Input_intoVal_inj (sem := sem) (package_sem := package_sem)
+    (GoInterfaceOk.mk.inj (GoInterface.ok.inj h)).2
+
+/-- **`Serve` takes a `Get`'s continuation** after the reply (`getCall_take` over `getCallD`): the
+commit bit holds `σ`, so the call invariant is on its committed side, its continuation still there
+(`Serve` holds the token). -/
+theorem getCallD_take (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (eD eU : GoInterface)
+    (γc γt γp : GName) (x : Input) (Φ : val → IProp GF) (σ : KVState) :
+    k8s_dist.getCallD γ c g0 eD eU γc γt γp x Φ ∗ dghostVar γc DFrac.discard (some σ) ∗
+      dghostVar γt (DFrac.own 1) () ∗ £ 1 ⊢
+      |={⊤}=> (contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2) := by
+  iintro ⟨#Hc, #Hv, Htok, Hlc⟩
+  unfold k8s_dist.getCallD
+  iinv Hc with Hci Hclosec
+  icases Hci with (⟨-, -, >Hγc⟩ | ⟨%σ', %R', >#Hv', >#Hp', >%Hrev', >#HL, Hrest⟩)
+  · ihave %Hbad := dghostVar_valid_2 γc _ _ _ _ $$ Hv Hγc
+    exfalso
+    cases Hbad.2
+  · ihave %Hvv := dghostVar_agree γc _ _ _ _ $$ Hv Hv'
+    simp only [Option.some.injEq] at Hvv
+    subst Hvv
+    imod lc_fupd_elim_later $$ Hlc Hrest with Hrest
+    icases Hrest with (HΦ | Htok')
+    · imod Hclosec $$ [Htok] with -
+      · inext
+        iright
+        iexists σ, R'
+        iframe Hv Hp' HL
+        isplitr
+        · ipureintro; exact Hrev'
+        iright
+        iexact Htok
+      imodintro
+      iexact HΦ
+    · iexfalso
+      iapply tok_excl γt
+      iframe Htok Htok'
+
+set_option hygiene false in
+/-- `Serve`'s three `ResolveU64`s, the first with the output's error kind (`Hxs`). -/
+local macro "resolve3" : tactic => `(tactic| (
+  (try wp_auto)
+  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p_ptr _ p xs _) $$ [p Hp] as %xs1 ⟨%Hxs, p, Hp⟩
+  · iframe
+  (try wp_auto)
+  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p_ptr _ p xs1 _) $$ [p Hp] as %xs2 ⟨-, p, Hp⟩
+  · iframe
+  (try wp_auto)
+  wp_apply (linkv.wp_ptr_ResolveU64_typed github_com.goose_lang.primitive.ProphId.wp_ResolveU64
+    p_ptr _ p xs2 _) $$ [p Hp] as %xs3 ⟨-, p, Hp⟩
+  · iframe
+  (try wp_auto)))
+
+theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
+    (wp_runWatchD : runWatchD.spec (GF := GF) (hG := hG)) :
+    Serve.spec (GF := GF) (hG := hG) := by
+  intro _ _ γ sp c g0 γk γs γsh okS σ₀ l0 hc hpfx hrp hdi hvi hAs hse htb hnr hmem hg
+  iintro #Hpkg #Hpe #Hst #Hpfx #Hinv #Hl0 #Hrs #Hsw #Hwl
+  have hcd : CfgD c := ⟨by rw [hc]; rfl, by simp only [StoreCfg.pfx, hpfx, hrp]; rfl⟩
+  ihave #Hpfxs := k8s_dist.pfxHs_of_eq γk c.K.kvs γs γsh okS σ₀ hmem $$ Hpfx
+  ihave #Hi : (github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.drvInit : IProp GF) $$ []
+  · iapply isPkgInit_access $$ Hpkg
+  ihave ⟨%lD, %lU, #HD, #HU, -, -⟩ := drvInit_sents $$ Hi
+  iintro %x
+  imodintro
+  iintro %Φ ⟨Hin, Htt⟩ HAU
+  iunfold kInOk at Hin
+  icases Hin with ⟨%x', %Hin, #Hca⟩
+  obtain ⟨hxx, HgenA, hfl⟩ := Hin
+  obtain rfl := boxIn_inj' (GF := GF) (hG := hG) hxx
+  -- the continuation, with the goroutine's token curried and the output unboxed
+  obtain ⟨Φt, hΦt⟩ : ∃ Φt : val → IProp GF,
+      Φt = fun v => iprop(∀ y : Output, ⌜v = #(boxOut y)⌝ -∗ threadTok -∗ Φ #y) := ⟨_, rfl⟩
+  wp_func_call
+  wp_call
+  wp_auto_lc 2
+  ihave HU : k8s_dist.linUD γ g0 (boxIn x) Φt $$ [HAU]
+  · subst hΦt
+    iunfold k8s_dist.linUD
+    imod HAU with ⟨%S, HS, Hcl⟩
+    imodintro
+    iexists S
+    iframe HS
+    iintro %S' %o Hst
+    imod Hcl $$ [Hst] with Hk
+    · iexact Hst
+    imodintro
+    iintro %o' %heq Hio %y %hv Htt
+    obtain rfl : o' = boxOut y := go.intoVal_inj hv
+    iapply Hk
+    iframe
+    try (ipureintro; exact heq)
+  wp_if_destruct
+  · -- a watcher's watch: `runWatch` on the shared KV (`runWatchD.spec`)
+    wp_apply (wp_runWatchD γ sp c g0 γk γs γsh okS σ₀ l0 x Φt hc hpfx hrp hdi hvi htb hnr hmem hg
+      Hif HgenA hfl) $$ [Htt HU] as %y %o %ok ⟨HΦ, Htt⟩
+    · iframe #
+      iframe
+    subst hΦt
+    iapply HΦ $$ %y %rfl
+    iexact Htt
+  -- a unary client's operation
+  have hk5 : ¬ x.Kind' = W64 5 := Hif
+  have Hgen : GenIn x := HgenA.resolve_right (fun h => hk5 h.1)
+  have hfin : ∀ y : Output, contAt g0 x y Φt ∗ threadTok ∗
+      (⌜plainOut y = otherL⌝ ∨ k8s_correctness.rawOk x y) ⊢ Φ #y := by
+    intro y
+    subst hΦt
+    iintro ⟨HΦc, Htt, Hr⟩
+    ihave HΦc := HΦc $$ %y %rfl [Hr]
+    · simp only [k8setcd3S]
+      ihave Hw : (⌜x.Kind' ≠ W64 5⌝ ∨ k8s_correctness.wrawOk g0.st.rv x y : IProp GF) $$ []
+      · ileft; ipureintro; exact hk5
+      ihave Hr : (⌜x.Kind' = W64 5 ∨ plainOut y = otherL⌝ ∨ k8s_correctness.rawOk x y : IProp GF) $$ [Hr]
+      · icases Hr with (%h | #h)
+        · ileft; ipureintro; exact Or.inr h
+        · iright; iexact h
+      iexists x, y
+      iframe Hr Hw
+      ipureintro
+      exact ⟨rfl, rfl, fun h => absurd h hk5, HgenA, hfl⟩
+    iapply HΦc $$ %y %rfl
+    iexact Htt
+  obtain ⟨hx, hkey, hpp⟩ := genIn_ok x Hgen
+  have hkey' : prepareKeyM c.resourcePrefix (storeKeyL x.Key') false = some (storeKeyL x.Key') := by
+    rw [hrp]; exact hkey
+  have hpp' : c.pathPrefix ++ storeKeyL x.Key' = mkeyL x.Key' := by rw [hpfx]; exact hpp
+  wp_apply (linkv.wp_NewProph_typed (τ := w64) github_com.goose_lang.primitive.wp_NewProph)
+    as %p %xs Hp
+  (try wp_auto)
+  have hQp : ∀ (R m : w64) (σ : KVState),
+      (fun (_ _ : w64) => k8s_dist.plainLD (GF := GF) c γ) R m σ ⊢ (⌜kvWf c σ⌝ : IProp GF) :=
+    fun _ _ σ => (k8s_dist.plainLD_pure c γ σ).trans (by iintro %h; ipureintro; exact h.1)
+  have hQL0 : ∀ (R : w64) (σ : KVState), (fun (_ : w64) => k8s_dist.plainLD (GF := GF) c γ) R σ ⊢
+      ⌜kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP regP σ ∧ valsOkP σ⌝ := fun _ σ =>
+    (k8s_dist.plainLD_pure c γ σ).trans (by
+      iintro %h; ipureintro; exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.2⟩)
+  have hQLP0 : ∀ (R : w64) (σ σ' : KVState), (fun (_ : w64) => k8s_dist.plainLD (GF := GF) c γ) R σ ∗
+      listP σ σ' ⊢ ⌜kvSameHist σ σ' ∧ σ.rev ≤ σ'.rev⌝ := fun _ σ σ' => k8s_dist.plainLDP_pure c γ σ σ'
+  by_cases Hok : xs.head? = some (W64 4)
+  · -- the prophecy says `EOther`: commit now
+    rcases Hgen.2.1 with h0 | h1 | h2 | h3 | h4
+    · -- a `Create`: committed now, pending; the store's firing is its late effect
+      have hw : isWriteL x = true := by simp only [isWriteL, h0]; decide
+      have h4k : ¬ x.Kind' = W64 4 := by rw [h0]; decide
+      iapply fupd_wp
+      imod (k8s_dist.writeD_err_commit γ c g0 γs γsh σ₀ x hx Hgen.2.2.1 hw Φt) $$ [HU]
+        with ⟨%n, HΦc, Htok⟩
+      · iframe Hinv HU
+      imodintro
+      have hau := client.bigAndL_of_sep c.K.kvs
+        (iprop(pendTok γ n x ∗ k8s_dist.kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0))
+        (fun sv : KVNames => etcd_dist.kvPfxHP sv regP γs okS γsh σ₀)
+        (fun sv : KVNames => k8s_dist.k8sAu1D sv c okS (createStep x) (fun _ => iprop(True)))
+        (fun sv _ => by
+          iintro ⟨⟨Ht, #Hi, #Hl⟩, #Hp⟩
+          iapply k8s_dist.pendD_k8sAu1D γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) n x h0
+          iframe Ht Hi Hl Hp)
+      ihave Hau := hau $$ [Htok]
+      · iframe Htok Hinv Hl0 Hpfxs
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True) (fun _ => iprop(True))
+          (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
+          hc hrp hdi hvi hAs hse htb hnr hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
+        $$ [Htt Hau] as %y ⟨Htt, Hy⟩
+      · iframe Htt
+        iframe #
+        isimp only [if_neg h4k]
+        iunfold k8s_dist.callPreD
+        isimp only [if_pos h0]
+        iexact Hau
+      icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
+            contAt g0 x ⟨W64 4, [], 0, [], [], [], [], [], [], [], 0, [], 0, [], false, 0, [], false, r⟩ Φt :=
+          contAt_plain' g0 x _ otherL Φt rfl
+        ihave HΦc := hconv $$ HΦc
+        iapply (hfin _)
+        iframe HΦc Htt
+        ileft; ipureintro; rfl
+      · rw [callOut, if_neg h4k] at Hy
+        obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        rw [Hxs] at Hok
+        simp only [List.head?_cons, Option.some.injEq] at Hok
+        exact absurd Hok (kStep_err _ _ _ _ (Or.inl h0))
+    · -- a `Delete`: committed now, pending; the store's firing is its late effect
+      have hw : isWriteL x = true := by simp only [isWriteL, h1]; decide
+      have h4k : ¬ x.Kind' = W64 4 := by rw [h1]; decide
+      iapply fupd_wp
+      imod (k8s_dist.writeD_err_commit γ c g0 γs γsh σ₀ x hx Hgen.2.2.1 hw Φt) $$ [HU]
+        with ⟨%n, HΦc, Htok⟩
+      · iframe Hinv HU
+      imodintro
+      have hstep : ∀ ks, delStep (mkeyL x.Key') (preD x) (rejD (sentV lD) x.HasReject' x.Reject') ks =
+          (kStep (sentV lD) (sentV lU) x ks).1 := by
+        intro ks; rw [kStep, if_neg (show ¬ x.Kind' = W64 0 by rw [h1]; decide), if_pos h1]; rfl
+      ihave Haus := (BigSepL.bigSepL_impl (l := c.K.kvs)
+          (Φ := fun _ (sv : KVNames) => etcd_dist.kvPfxHP (GF := GF) sv regP γs okS γsh σ₀)
+          (Ψ := fun _ (sv : KVNames) => k8s_dist.k8sAuRWD sv c okS
+            (delStep (mkeyL x.Key') (preD x) (rejD (sentV lD) x.HasReject' x.Reject'))
+            (pendTok γ n x) (fun _ => iprop(True)))) $$ Hpfxs
+      ihave Haus := Haus $$ []
+      · imodintro
+        iintro %k %sv %_ #Hp
+        iapply k8s_dist.pendD_k8sAuRWD γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) n x _ hstep
+        iframe Hp Hinv Hl0
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x (pendTok γ n x) (fun _ => iprop(True))
+          (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
+          hc hrp hdi hvi hAs hse htb hnr hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
+        $$ [Htt Htok Haus] as %y ⟨Htt, Hy⟩
+      · iframe Htt
+        iframe #
+        isimp only [if_neg h4k]
+        iunfold k8s_dist.callPreD
+        isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h1]; decide), if_pos h1]
+        iframe Htok Haus
+      icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
+            contAt g0 x ⟨W64 4, [], 0, [], [], [], [], [], [], [], 0, [], 0, [], false, 0, [], false, r⟩ Φt :=
+          contAt_plain' g0 x _ otherL Φt rfl
+        ihave HΦc := hconv $$ HΦc
+        iapply (hfin _)
+        iframe HΦc Htt
+        ileft; ipureintro; rfl
+      · rw [callOut, if_neg h4k] at Hy
+        obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        rw [Hxs] at Hok
+        simp only [List.head?_cons, Option.some.injEq] at Hok
+        exact absurd Hok (kStep_err _ _ _ _ (Or.inr (Or.inl h1)))
+    · -- a `GuaranteedUpdate`: committed now, pending; the store's firing is its late effect
+      have hw : isWriteL x = true := by simp only [isWriteL, h2]; decide
+      have h4k : ¬ x.Kind' = W64 4 := by rw [h2]; decide
+      iapply fupd_wp
+      imod (k8s_dist.writeD_err_commit γ c g0 γs γsh σ₀ x hx Hgen.2.2.1 hw Φt) $$ [HU]
+        with ⟨%n, HΦc, Htok⟩
+      · iframe Hinv HU
+      imodintro
+      have hstep : ∀ ks, updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD (sentV lU) x) ks =
+          (kStep (sentV lD) (sentV lU) x ks).1 := by
+        intro ks; rw [kStep, if_neg (show ¬ x.Kind' = W64 0 by rw [h2]; decide),
+          if_neg (show ¬ x.Kind' = W64 1 by rw [h2]; decide), if_pos h2]; rfl
+      ihave Haus := (BigSepL.bigSepL_impl (l := c.K.kvs)
+          (Φ := fun _ (sv : KVNames) => etcd_dist.kvPfxHP (GF := GF) sv regP γs okS γsh σ₀)
+          (Ψ := fun _ (sv : KVNames) => k8s_dist.k8sAuRWD sv c okS
+            (updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD (sentV lU) x))
+            (pendTok γ n x) (fun _ => iprop(True)))) $$ Hpfxs
+      ihave Haus := Haus $$ []
+      · imodintro
+        iintro %k %sv %_ #Hp
+        iapply k8s_dist.pendD_k8sAuRWD γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) n x _ hstep
+        iframe Hp Hinv Hl0
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x (pendTok γ n x) (fun _ => iprop(True))
+          (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
+          hc hrp hdi hvi hAs hse htb hnr hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
+        $$ [Htt Htok Haus] as %y ⟨Htt, Hy⟩
+      · iframe Htt
+        iframe #
+        isimp only [if_neg h4k]
+        iunfold k8s_dist.callPreD
+        isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h2]; decide),
+          if_neg (show ¬ x.Kind' = W64 1 by rw [h2]; decide), if_pos h2]
+        iframe Htok Haus
+      icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
+            contAt g0 x ⟨W64 4, [], 0, [], [], [], [], [], [], [], 0, [], 0, [], false, 0, [], false, r⟩ Φt :=
+          contAt_plain' g0 x _ otherL Φt rfl
+        ihave HΦc := hconv $$ HΦc
+        iapply (hfin _)
+        iframe HΦc Htt
+        ileft; ipureintro; rfl
+      · rw [callOut, if_neg h4k] at Hy
+        obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        rw [Hxs] at Hok
+        simp only [List.head?_cons, Option.some.injEq] at Hok
+        exact absurd Hok (kStep_err _ _ _ _ (Or.inr (Or.inr (Or.inl h2))))
+    · -- a `Get`: committed now, failed
+      have hk : ¬(x.Kind' = W64 0 ∨ x.Kind' = W64 1 ∨ x.Kind' = W64 2) := by
+        rw [h3]; decide
+      have hk0 : ¬ x.Kind' = W64 0 := fun h => hk (Or.inl h)
+      have hk1 : ¬ x.Kind' = W64 1 := fun h => hk (Or.inr (Or.inl h))
+      have hk2 : ¬ x.Kind' = W64 2 := fun h => hk (Or.inr (Or.inr h))
+      have h4k : ¬ x.Kind' = W64 4 := by rw [h3]; decide
+      have hw : isWriteL x = false := by simp only [isWriteL, h3]; decide
+      iapply fupd_wp
+      imod (k8s_dist.readD_err_commit γ c g0 γs γsh σ₀ x hw hk5 Φt) $$ [HU] with HΦc
+      · iframe Hinv HU
+      imodintro
+      ihave Hmk := k8s_dist.plainLD_maker γ c hcd g0 c.K.kvs γs γsh okS σ₀ l0 $$ []
+      · iframe Hpfxs Hinv Hl0
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True) (fun _ => iprop(True))
+          (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
+          hc hrp hdi hvi hAs hse htb hnr hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
+        $$ [Htt Hmk] as %y ⟨Htt, Hy⟩
+      · iframe Htt
+        iframe #
+        isimp only [if_neg h4k]
+        iunfold k8s_dist.callPreD
+        isimp only [if_neg hk0, if_neg hk1, if_neg hk2]
+        iintro %R %m
+        ispecialize Hmk $$ %R
+        iexact Hmk
+      icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
+            contAt g0 x ⟨W64 4, [], 0, [], [], [], [], [], [], [], 0, [], 0, [], false, 0, [], false, r⟩ Φt :=
+          contAt_plain' g0 x _ otherL Φt rfl
+        ihave HΦc := hconv $$ HΦc
+        iapply (hfin _)
+        iframe HΦc Htt
+        ileft; ipureintro; rfl
+      · rw [callOut, if_neg h4k] at Hy
+        obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        rw [Hxs] at Hok
+        simp only [List.head?_cons, Option.some.injEq] at Hok
+        -- a `Get` never answers `EOther` (above the state's revision it answers `ETooLarge`)
+        exact absurd Hok (kStep_get_ne4 _ _ x _ h3)
+    · -- a list: committed now, failed
+      have hw : isWriteL x = false := by simp only [isWriteL, h4]; decide
+      iapply fupd_wp
+      imod (k8s_dist.readD_err_commit γ c g0 γs γsh σ₀ x hw hk5 Φt) $$ [HU] with HΦc
+      · iframe Hinv HU
+      imodintro
+      ihave HmkQ := k8s_dist.plainLD_maker γ c hcd g0 c.K.kvs γs γsh okS σ₀ l0 $$ []
+      · iframe Hpfxs Hinv Hl0
+      ihave #HmkP := k8s_dist.plainLD_makerP γ c hcd g0 c.K.kvs γs γsh okS σ₀ l0 $$ []
+      · iframe Hpfxs Hinv Hl0
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True) (fun _ => iprop(True))
+          (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
+          hc hrp hdi hvi hAs hse htb hnr hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
+        $$ [Htt HmkQ] as %y ⟨Htt, Hy⟩
+      · iframe Htt
+        iframe #
+        isimp only [if_pos h4]
+        iunfold listPre
+        iframe HmkQ HmkP
+      icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
+            contAt g0 x ⟨W64 4, [], 0, [], [], [], [], [], [], [], 0, [], 0, [], false, 0, [], false, r⟩ Φt :=
+          contAt_plain' g0 x _ otherL Φt rfl
+        ihave HΦc := hconv $$ HΦc
+        iapply (hfin _)
+        iframe HΦc Htt
+        ileft; ipureintro; rfl
+      · rw [callOut, if_pos h4] at Hy
+        obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+        resolve3
+        rw [Hxs] at Hok
+        simp only [List.head?_cons, Option.some.injEq] at Hok
+        -- a list never answers `EOther`
+        have h := lOut_ans x σ hx h4
+        simp [ansOf, Hok] at h
+  · sorry
+
+end proof
+
+end k8s_etcd3
+end EtcdGrove
+end Perennial
