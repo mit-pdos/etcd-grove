@@ -906,7 +906,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     icases Hrep with ⟨%sl, %es, %E, %Hr, #Hsl, #HE⟩
     obtain ⟨rfl, rfl, hall, hg, hE, hne, hl, ha⟩ := Hr
     wp_auto
-    wp_apply wp_step sl es E x y k (by omega) ha Hk $$ [$Hsl $HE] as %ok %t ⟨%Hok, %es', #Ht, #HE'⟩
+    wp_apply wp_step sl es E x y k (by omega) ha (by omega) $$ [$Hsl $HE] as %ok %t ⟨%Hok, %es', #Ht, #HE'⟩
     have hpm := pM_step qB qDecQ (pre (mSet (lk E))) _ ⟨kin x, hx⟩ _ (qDecQ_box x y hx hy)
     have hout := pSeq_out_step (d := qOut0) qB_outInv hg ⟨kin x, hx⟩ (kansQ y hy)
     rw [ansVal_kansQ] at hout

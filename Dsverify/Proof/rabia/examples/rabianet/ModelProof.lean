@@ -1086,7 +1086,7 @@ theorem Model.wp_proof : Model.spec (GF := GF) (hG := hG) := by
     have H := stepG_pSeq es hwf hne x a
     rw [ansV_ansOut] at hpm ⊢
     wp_auto
-    wp_apply wp_step esl evs es k Hk hEB x a $$ [$Hsl $Hs]
+    wp_apply wp_step esl evs es k (by omega) hEB x a $$ [$Hsl $Hs]
       as %ok %s' ⟨%sl', %evs', %Hst, #Hsl', #Hs'⟩
     obtain ⟨rfl, rfl⟩ := Hst
     iapply HΦ'
