@@ -164,7 +164,7 @@ local macro "txn_defer" : tactic => `(tactic| (
   (try wp_auto)
   wp_apply Hobs
   (try wp_auto)
-  wp_apply hEnd trc vE $$ [HtE] as -
+  wp_apply hEnd trc vE _ $$ [HtE] as -
   · iframe HtE; ipureintro; exact HsE
   (try wp_auto)))
 
@@ -174,7 +174,7 @@ local macro "txn_end" h:ident : tactic => `(tactic| (
   first
   | ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTraceOpt_split_end trc false $$ $h:ident
   | ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTrace_split_end trc false $$ $h:ident
-  wp_apply hEnd trc vE $$ [HtE] as -
+  wp_apply hEnd trc vE _ $$ [HtE] as -
   · iframe HtE; ipureintro; exact HsE))
 
 set_option hygiene false in

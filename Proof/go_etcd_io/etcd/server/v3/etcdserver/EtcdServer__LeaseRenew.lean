@@ -13,6 +13,8 @@ reached, and logs and returns `ErrCanceled`.
 -/
 module
 
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__End
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__LeaseRenew
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__checkLeaseRenew
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ensureLeadership
@@ -96,6 +98,12 @@ private theorem noLeader_statusErrOk :
   iexact Hs
 
 set_option hygiene false in
+/-- (etcd-io/etcd#22774) The deferred `trace.End()`, on the trace's struct (read-only, `HtE`). -/
+local macro "renew_end" : tactic => `(tactic| (
+  wp_apply hEnd trc vE _ $$ [] as -
+  · iframe HtE; ipureintro; exact HsE))
+
+set_option hygiene false in
 /-- A return of an error (`err ≠ nil`, `Herr : applyErrIs err`): the span's `End`, then the
 postcondition. -/
 local macro "renew_err" Herr:ident : tactic => `(tactic| (
@@ -103,7 +111,7 @@ local macro "renew_err" Herr:ident : tactic => `(tactic| (
   (try wp_for_post)
   (try wp_apply Hcancel)
   (try wp_auto)
-  wp_apply HEnd
+  renew_end
   (try wp_auto)
   iapply HΦ
   iframe HRD Htok Hetok Hlgr Hrrd
@@ -327,7 +335,7 @@ local macro "renew_forward" : tactic => `(tactic| (
       wp_for_post
       wp_apply Hcancel
       (try wp_auto)
-      wp_apply HEnd
+      renew_end
       (try wp_auto)
       iapply HΦ
       iframe HRD Htok Hetok Hlgr Hrrd
@@ -474,9 +482,8 @@ theorem EtcdServer.LeaseRenew.wp_proof
     (hIsL : EtcdServer.isLeader.spec (GF := GF) (hG := hG))
     (hFE : EtcdServer.FeatureEnabled.spec (GF := GF) (hG := hG))
     (hReqT : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
-    (hStart : traceutil.Tracer.Start.spec (GF := GF) (hG := hG))
-    (hWithAttr : trace.WithAttributes.spec (GF := GF) (hG := hG))
-    (hInt64 : «attribute».Int64.spec (GF := GF) (hG := hG))
+    (hETW : traceutil.EnsureTrace.specWeak (GF := GF) (hG := hG))
+    (hEnd : traceutil.Trace.End.spec (GF := GF) (hG := hG))
     (hIs : errors.Is.spec (GF := GF) (hG := hG))
     (hIsC : errors.IsCtxErr.spec (GF := GF) (hG := hG))
     (hIsS : errors.IsStatusErr.spec (GF := GF) (hG := hG))
@@ -485,7 +492,7 @@ theorem EtcdServer.LeaseRenew.wp_proof
     (hWarn : zap.Logger.Warn.spec (GF := GF) (hG := hG)) :
     EtcdServer.LeaseRenew.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr γl ctx cd tok id n m
-  wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, Hetok, #Hlib, #HtokC, #Hnet, #Hcause, HRD, #Hpool,
+  wp_start as ⟨#Hq, #Hr, #Hau, #Hlb, #Hlr, #Hpub, #Hmlb, #Hctx, Hetok, #Hlib, #Hct, #HtokC, #Hnet, #Hcause, HRD, #Hpool,
     Htok, Hlgr, Hrrd, %Hbound, #Hprt⟩
   -- `errors.IsCtxErr` takes `context`'s initialization (errors-is-axioms, 2026-11-22)
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
@@ -502,41 +509,44 @@ theorem EtcdServer.LeaseRenew.wp_proof
   ihave Hinit : (srvInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, ⟨-, -, -, ⟨%tr, #Htr⟩, #HsEV⟩, -⟩
-  ihave #Pattr : isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.«attribute» $$ []
-  · iPkgInit
-  ihave #Potr : isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.trace $$ []
-  · iPkgInit
+  -- (etcd-io/etcd#22774) `ctx, trace := traceutil.EnsureTrace(ctx, s.Logger(), "lease_renew", id)`,
+  -- then `defer trace.End()` (no `Tracer.Start` here any more); the trace is not written after, so
+  -- its struct is kept read-only for the deferred `End`
   (try wp_auto)
-  wp_apply hInt64 as %kv1 -
-  (try wp_auto)
-  wp_apply wp_slice_literal
-  isplitr
-  · ipureintro; rfl
-  iintro %asl ⟨-, -⟩
-  (try wp_auto)
-  wp_apply hWithAttr as %opt -
+  wp_apply hLg s w.lg $$ [Hlgr] as ⟨-, Hlgr⟩
+  · iframe #; iframe Hlgr
   (try wp_auto)
   wp_apply wp_slice_literal
   isplitr
   · ipureintro; rfl
-  iintro %osl ⟨-, -⟩
+  iintro %fsl ⟨Hfl, Hflc⟩
   (try wp_auto)
-  ihave #Hlib' := Hlib
-  iunfold context.libCtxOk at Hlib'
-  icases Hlib' with ⟨-, -, -, #Hspv⟩
-  wp_apply (hStart tr ctx cd _ _) $$ [] as %ctx1 %sp
-    ⟨-, #Hwkw, -, #Hmd1, #Hsp, -, -, #Hlibw, #Hnetw, #Hcausew⟩
-  · iframe #
-  ihave #Hctx1 := Hwkw $$ Hctx
+  wp_apply hETW ctx cd none false w.lg _ _ $$ [Hfl Hflc]
+    as %ctx1 %trc ⟨⟨%Htrcnn, -⟩, Hown0, #Hct1, #Hmd1, #Hctx1, #Hlibw, #Hnetw, #Hcausew⟩
+  · isplitr
+    · iexact Hctx
+    isplitr
+    · iexact Hct
+    isplitr
+    · unfold traceutil.ownTraceOpt; itrivial
+    isplitl [Hfl Hflc]
+    · iunfold traceutil.ownFields
+      iexists _
+      iframe Hfl Hflc
+      ipureintro
+      exact traceutil.fieldsWf_cons_int _ _ _ (.int64 _) _ traceutil.fieldsWf_nil
+    isplitl []
+    · iapply zapLoggerOk_orNil; iexact Hlgn
+    iright
+    iapply trace.spanValOk_of_libCtxOk $$ Hlib
   ihave #Hlib1 := Hlibw $$ Hlib
   ihave #Hnet1 := Hnetw $$ Hnet
   ihave #Hcause1 := Hcausew $$ Hcause
   ihave #HtokE := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
   ihave #HtokA : □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
   · iintro !> %h; iapply HtokE; ipureintro; exact h
-  iunfold trace.isSpan at Hsp
-  icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
-  subst Hsi
+  ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTrace_split_end trc false $$ Hown0
+  ipersist HtE
   ihave ⟨⟨%rv, #Hrf⟩, -⟩ := (isServerReqM_split _ _ _ _).1 $$ Hq
   ihave #Hrf' := Hrf
   iunfold srvReqFieldsAtM at Hrf'
@@ -631,7 +641,7 @@ theorem EtcdServer.LeaseRenew.wp_proof
       renew_forward
     · subst Hv
       (try wp_auto)
-      wp_apply HEnd
+      renew_end
       (try wp_auto)
       iapply HΦ
       iframe HRD Htok Hetok Hlgr Hrrd

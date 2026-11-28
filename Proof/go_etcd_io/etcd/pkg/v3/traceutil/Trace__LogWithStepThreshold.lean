@@ -41,7 +41,7 @@ theorem traceutil.Trace.LogWithStepThreshold.wp_proof
   wp_auto
   -- (etcd-io/etcd#22774) `t.End()`
   ihave ⟨%v0, Ht0, %Hsp0, Hback⟩ := traceutil.ownTrace_split_end t e $$ Ht
-  wp_apply hEnd t v0 $$ [Ht0] as Ht0
+  wp_apply hEnd t v0 _ $$ [Ht0] as Ht0
   · iframe Ht0; ipureintro; exact Hsp0
   ihave Ht := Hback $$ Ht0
   (try wp_auto)

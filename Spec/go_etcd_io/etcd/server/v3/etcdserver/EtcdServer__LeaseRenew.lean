@@ -5,6 +5,7 @@ Rocq counterpart); the lease-renew plan (`notes/lease-renew-plan.md`, 2026-11-01
 -/
 module
 
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.LeaseRead
 public import Code.net.http
 public import Proof.context.LibKeys
@@ -61,6 +62,10 @@ context errors or etcd's no-leader error (`v3rpc.ctxCauseOk`, carried to the chi
 takes). The child's `Err()` may then be `ErrGRPCNoLeader` (or, read twice, `nil` the second time in
 the model), so the switch's default arm is reachable: it logs "Unexpected lease renew context error"
 and returns `ErrCanceled`. -/
+-- (pr-nocrash/etcd-22774, 2026-11-27) Since etcd-io/etcd#22774 `LeaseRenew` traces its request
+-- (`EnsureTrace(ctx, s.Logger(), "lease_renew", id)`, `defer trace.End()`): the context carries no
+-- trace (`traceutil.ctxTraceIs ctx none`); the trace's child span over the weak context
+-- (`traceutil.EnsureTrace.specWeak`).
 abbrev EtcdServer.LeaseRenew.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (γl : GName)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
@@ -69,6 +74,7 @@ abbrev EtcdServer.LeaseRenew.spec : Prop :=
       isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗
       srvAuthAt s E ∗ srvAuthLeaseLb s E ∗ srvLessorRd s γl ∗ auth.authPubLbM E.authMode n ∗
       lease.lessorLb γl m ∗ srvCtxWeak ctx cd ∗ levelTok v3rpc.ctxErrLvl ∗ context.libCtxOk ctx ∗
+      traceutil.ctxTraceIs ctx none ∗
       □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
       http.netCtxOkC ctx ∗ v3rpc.ctxCauseOk ctx ∗ E.RD ∗ lease.lessorRdPool γl ∗ levelTok lease.lessorLvl ∗
       srvLgReader s ∗ srvReadReader s γr ∗ ⌜threadBound GF ≤ 2 ^ 30 - 1⌝ ∗

@@ -26,7 +26,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.pkg.v3.traceutil.Assumptions]
 
 theorem traceutil.Trace.End.wp_proof : traceutil.Trace.End.spec (GF := GF) (hG := hG) := by
-  intro t v
+  intro t v dq
   wp_start as ⟨Ht, %Hspk⟩
   wp_auto
   cases hie : v.isEmpty'
