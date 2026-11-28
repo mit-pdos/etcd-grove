@@ -1141,3 +1141,32 @@ dist ones over `kInvD` (new defs module `Proof/.../k8s/dist/StoreWatch.lean`):
 - **Commit** (`watchD_commit`): at the invariant's `σl` (no catch-up needed: `σ.changes <+: σl.changes` from the lower
   bound), `kOkD_obs`. The seed bound (`kInvD_lb_seed`): the model's histories only grow (`SReach`/`PStep`), so `σl.rev ≥
   g0.st.rv`.
+
+## Handoff K8-22 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. **`runWatchD.wp_proof` proved; `runWatchD` and `Serve` linked** (`k8setcd3`'s
+`wp_runWatchD`, `wp_Serve`). The plan above ("K8-22 plan") held; nothing the shared KV does not give was needed.
+
+**Done:**
+- `Proof/.../k8s/dist/StoreWatch.lean` (new, defs): `mem_applyChanges_put`, `writesDec_ofP` (`kvWritesDec` from
+  `kvWfHist` and `OneChangeP`), `khistW_ofD`, `sameHist_of_khistD`, `khistID_sameL`; `kSpec_hist_le`, `sReach_hist_le`,
+  `runF_hist_ge` (the model's histories only grow); `watchQD` (+ `_pure`, `_same`), `revOwnD_lb`, `watchD_read_au` (the
+  firing catches `kInvD` up, as `getD_read_au`'s non-commit arm), `readAus_of_eq`, `watchD_readAus`, `watchD_commit`
+  (`kOkD_obs` at the invariant's state), `kInvD_lb_seed`.
+- `Proof/.../k8s/etcd3/runWatchD.lean`: `runWatchD.wp_proof (wp_runWatch : runWatch.spec)`, `Apply.wp_proof`'s watch arm
+  with those lemmas; `runWatch.spec` itself unchanged (its read predicate is generic).
+- `etc/link-lean-first-k8setcd3.txt`: `etcd3_runWatchD: runWatch`, `etcd3_Serve: etcd3_callD etcd3_runWatchD`; `Link.lean`
+  regenerated.
+
+**What K8-6's row named and is still open**: `runWatchD.spec` (as `Serve.spec`) takes `storeWatchOk sp c driverW γk`, the
+store's watcher at the share's KV names, as a premise; the proof only fires the share's read updates (`kvReadAu γk`). That
+`storeWatchOk` holds of the shared cluster (a dist `clientWatchOk` over `Watch_dist`: the watch's events filtered by the
+`/registry/objs/` range, bookmarks at foreign revisions, a compacted stream as an Error event) is owed by whoever produces
+it (`NewStoreOnly`'s post on the shared cluster, K8-7), not by `Serve`.
+
+**Next:** K8-7 (`Serve` on an API server / `NewStoreOnly` on the shared cluster, with the `storeWatchOk` above), K8-8.
+Cleanups still pending: old `rwInv_readAu`/`rwInv_maker`/`k8sAusRW_kvAu1` (in-process, unused since K8-20); `callD`'s
+private helpers duplicated from `call.lean`. `notes/STATUS.md` not updated on this branch (the landing does it).
+
+**Build of record**: fk-lean1 `lake build …k8s.etcd3.Link …k8s.etcd3.Results …k8s.all.TopLevelRobustness` at `f35ce6ab85`:
+exit 0 (12738 jobs). `etc/tier-check.py --check`: ok. No top-level statement, axiom, trusted text or `sorry` changed.
