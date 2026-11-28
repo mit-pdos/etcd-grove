@@ -616,3 +616,11 @@ check before Lean):
    records `RdOk` allows.
 
 None of this is in Lean. Effort as R3-7 estimated (1–2 sessions for the laws, 1 for the risk item).
+
+**`StorageHolds` checked (R3-9, for item 2 above).** It is base-loose (`NodeApiVocab.lean:144`): the records'
+base may be above raft's (`S.base.index' ≤ σ.base.index'`, with `σ.snap.isSome` when they differ), provided
+raft's log has the record's term at the base (`plogTermAt S.base S.ents σ.base.index'`) and the entries are
+raft's from there. So `ViewOk` need not be loosened: the revived base needs the term agreement, from the
+record's `snapshotValid` and raft's committed log. But a read *before* the `Save` can break
+`σ.b ≤ σ.commit` (base 10, commit 7 in the example), so `RdOk` must be stated of the records after the
+`Save` that makes the read real (`walSave τ hs es`, commit `≥` the base), not of `τ` itself.
