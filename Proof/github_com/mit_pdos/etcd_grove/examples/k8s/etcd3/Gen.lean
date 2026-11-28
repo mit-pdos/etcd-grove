@@ -42,6 +42,7 @@ theorem Gen.wp_proof (wp_get : cache.get.spec (GF := GF) (hG := hG))
   icases Hfl with ⟨#Hfl, %hf⟩
   ihave #Hc2 := Hc
   iunfold isCache at Hc2
+  iunfold isCacheB at Hc2
   icases Hc2 with ⟨-, ⟨%w, %u, %t, #Hw, #Hu, #Ht⟩, #Hd⟩
   wp_auto
   repeat' wp_if_destruct
@@ -67,7 +68,7 @@ theorem Gen.wp_proof (wp_get : cache.get.spec (GF := GF) (hG := hG))
          isplitr
          · ipureintro; exact ⟨Or.inr ⟨rfl, rfl, fun _ => rfl, fun h => by simp at h⟩, floorOk_nil _ _ rfl, rfl⟩
          unfold cachedIn; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
-       · wp_apply wp_getW c tbl id $$ [Hc] as %o %ok -
+       · wp_apply wp_getW c tbl (2 ^ 64) id $$ [Hc] as %o %ok -
          · iframe Hc
          (try wp_auto)
          wp_apply wp_genWatch id o ok f hf as %x %Hx
@@ -79,7 +80,7 @@ theorem Gen.wp_proof (wp_get : cache.get.spec (GF := GF) (hG := hG))
          simp only [Hx.1.2.1, Bool.false_eq_true, ↓reduceIte]
          itrivial)
     | -- a unary client: `genFrom` of its cached object
-      (wp_apply wp_get c tbl id $$ [Hc] as %o %ok #Ho
+      (wp_apply wp_get c tbl (2 ^ 64) id $$ [Hc] as %o %ok #Ho
        · iframe Hc
        (try wp_auto)
        wp_apply github_com.goose_lang.primitive.wp_RandomUint64 as %n _
@@ -94,6 +95,7 @@ theorem Gen.wp_proof (wp_get : cache.get.spec (GF := GF) (hG := hG))
        · obtain ⟨hok, hc⟩ := Hx.2.1 hu
          simp only [hu, ↓reduceIte]
          isimp only [hok, ↓reduceIte] at Ho
+         icases Ho with ⟨Ho, -⟩
          rw [hc]; iexact Ho
        · simp only [hu, Bool.false_eq_true, ↓reduceIte]
          itrivial)

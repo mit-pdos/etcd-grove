@@ -74,7 +74,7 @@ theorem Check.wp_proof
   · iunfold storeOwn at Hs0; icases Hs0 with ⟨-, %h⟩; ipureintro; exact h
   wp_auto
   have hf62 : uint.Z s0.rv' < 2 ^ 62 := by rw [Hs0rv]; have := Hrv0; have := Hg0; word
-  wp_apply wp_newCache c clients (clients * ops) s0.rv' hf62 as %tbl ⟨#Htbl, #Hfl⟩
+  wp_apply wp_newCache c (2 ^ 64) clients (clients * ops) s0.rv' hf62 as %tbl ⟨#Htbl, #Hfl⟩
   (try wp_auto)
   ipersist s
   ipersist tbl

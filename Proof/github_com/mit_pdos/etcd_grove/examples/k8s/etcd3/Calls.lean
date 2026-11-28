@@ -621,6 +621,25 @@ def RevsFrom (f : w64) (c : Obj) (hasC : Bool) (x : Input) : Prop :=
   (∀ q, parseRVD x.MinRV' = some q → uint.nat q ≤ max (uint.nat f) (cRV c hasC) + 200) ∧
   (x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC)
 
+/-- Every revision the answer `y` to `x` names is below `B` (the output half of `RevsBelow`'s `OpAnchors`, and
+`y.RV'`; K8-41: moved here from `k8s.dist.RunStoreDefs` for `Record`, and every watch event's object but an
+error's, so that it covers what `Record` caches, `lastObj`'s: neither an error nor a bad event). -/
+def OutRevsBelow (B : Nat) (x : Input) (y : Output) : Prop :=
+  uint.nat y.RV' < B ∧
+  (x.Kind' = W64 5 → y.WFailed' = false → ∀ evs, decWEventsL y.WEvents' = some evs → ∀ e ∈ evs,
+    e.t ≠ 4 → uint.nat e.o.ResourceVersion' < B) ∧
+  (x.Kind' ≠ W64 5 →
+    uint.nat y.ErrRV' < B ∧ uint.nat y.ListRV' < B ∧
+    (x.Kind' = W64 4 → y.Err' = W64 0 → ∀ os : List Obj, y.Items' = encItemsL os → ∀ o ∈ os,
+      uint.nat o.ResourceVersion' < B) ∧
+    (∀ o : Obj, y.ErrMsg' = preMsgL x o → (x.HasPreUID' && !decide (x.PreUID' = o.UID')) = false →
+      uint.nat o.ResourceVersion' < B))
+
+/-- Every revision the input `x` names is below `B` (the input half of `RevsBelow`'s `OpAnchors`). -/
+def InRevsBelow (B : Nat) (x : Input) (y : Output) : Prop :=
+  ((x.Kind' = W64 5 ∨ y.Err' ≠ W64 6) → ∀ r, parseRVD x.MinRV' = some r → uint.nat r < B) ∧
+  (∀ r, x.HasPreRV' = true → parseRVD x.PreRV' = some r → uint.nat r < B)
+
 /-- The empty resource version parses to `0`, below any bound. -/
 theorem parseRVD_nil_le {q : w64} (B : Nat) (h : parseRVD [] = some q) : uint.nat q ≤ B := by
   simp [parseRVD] at h; subst h; simp

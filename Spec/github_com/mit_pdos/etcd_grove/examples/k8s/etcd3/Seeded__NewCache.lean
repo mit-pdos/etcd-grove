@@ -28,10 +28,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 
 /-- See the file header. -/
 abbrev Seeded.NewCache.spec : Prop :=
-  ∀ (c : StoreCfg GF DObj) (s : Seeded) (clients ops : w64), uint.Z s.st0'.rv' < 2 ^ 62 →
+  ∀ (c : StoreCfg GF DObj) (B : Nat) (s : Seeded) (clients ops : w64), uint.Z s.st0'.rv' < 2 ^ 62 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 }}
     (App (App (Val #(methods Seeded.ty go!"NewCache" #s)) (Val #clients)) (Val #ops))
-  {{ (tbl : Loc), RET #tbl; isCache c tbl ∗ cacheFloor tbl s.st0'.rv' }}
+  {{ (tbl : Loc), RET #tbl; isCacheB c tbl B ∗ cacheFloor tbl s.st0'.rv' }}
 
 end spec
 

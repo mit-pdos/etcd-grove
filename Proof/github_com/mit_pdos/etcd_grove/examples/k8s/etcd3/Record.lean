@@ -42,7 +42,7 @@ set_option hygiene false in
 local macro "done_add" : tactic => `(tactic| (
   (try wp_auto)
   ihave #Htbl2 := Htbl
-  iunfold isCache at Htbl2
+  iunfold isCacheB at Htbl2
   icases Htbl2 with ⟨-, -, #Hd⟩
   wp_apply_core sync.atomic.Int64.wp_Add _ (W64 1) $$ [] [-]
   · iPkgInit
@@ -60,13 +60,22 @@ local macro "done_add" : tactic => `(tactic| (
   imodintro
   (try wp_auto)))
 
+/-- `lastObj`'s object is one of an event that is not an error (K8-41, I1: `Record` caches it). -/
+theorem lastObjL_mem {evs : List WEv} {o : Obj} (h : lastObjL evs = some o) : ∃ e ∈ evs, e.t ≠ 4 ∧ e.o = o := by
+  unfold lastObjL at h
+  rcases Option.map_eq_some_iff.1 h with ⟨e, he, rfl⟩
+  have hm := List.mem_of_find?_eq_some he
+  have hp := List.find?_some he
+  simp only [decide_eq_true_eq] at hp
+  exact ⟨e, List.mem_reverse.1 hm, hp.1, rfl⟩
+
 theorem Record.wp_proof (wp_decodeWEvents : decodeWEvents.spec (GF := GF) (hG := hG))
     (wp_lastObj : lastObj.spec (GF := GF) (hG := hG))
     (wp_putW : cache.putW.spec (GF := GF) (hG := hG))
     (wp_objOf : objOf.spec (GF := GF) (hG := hG))
     (wp_put : cache.put.spec (GF := GF) (hG := hG)) :
     Record.spec (GF := GF) (hG := hG) := by
-  intro c tbl x y
+  intro c tbl B x y ho
   wp_start as ⟨#Htbl, Hobj⟩
   wp_auto
   wp_if_destruct
@@ -92,7 +101,10 @@ theorem Record.wp_proof (wp_decodeWEvents : decodeWEvents.spec (GF := GF) (hG :=
     · (try wp_auto)
       iapply HΦ; itrivial
     · (try wp_auto)
-      wp_apply (wp_putW c tbl x.Client' o)
+      have hrv : uint.nat o.ResourceVersion' < B := by
+        obtain ⟨e, he, ht, rfl⟩ := lastObjL_mem (o := o) (by simpa using Hl)
+        exact ho.2.1 Hif hW evs hd e he ht
+      wp_apply (wp_putW c tbl B x.Client' o hrv)
       · iexact Htbl
       (try wp_auto)
       iapply HΦ; itrivial
@@ -109,7 +121,7 @@ theorem Record.wp_proof (wp_decodeWEvents : decodeWEvents.spec (GF := GF) (hG :=
         ispecialize Hobj $$ %(⟨Hif, hE, hN⟩ : x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ [])
         wp_apply (wp_objOf y) $$ []
         (try wp_auto)
-        wp_apply (wp_put c tbl x.Client' (objOfL y)) $$ [Hobj]
+        wp_apply (wp_put c tbl B x.Client' (objOfL y) (by simp only [objOfL]; exact ho.1)) $$ [Hobj]
         · iframe #; iexact Hobj
         (try wp_auto)
         done_add

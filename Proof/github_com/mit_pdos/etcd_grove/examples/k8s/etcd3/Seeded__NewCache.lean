@@ -30,10 +30,10 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 
 theorem Seeded.NewCache.wp_proof (wp_newWCache : newWCache.spec (GF := GF) (hG := hG)) :
     Seeded.NewCache.spec (GF := GF) (hG := hG) := by
-  intro c s clients ops hf
+  intro c B s clients ops hf
   wp_start
   wp_auto
-  wp_apply wp_newWCache c _ _ s.st0'.rv' hf as %tbl Htbl
+  wp_apply wp_newWCache c B _ _ s.st0'.rv' hf as %tbl Htbl
   iapply HΦ
   iframe
 

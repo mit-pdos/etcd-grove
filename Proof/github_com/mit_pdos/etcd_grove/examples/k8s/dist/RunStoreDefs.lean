@@ -23,6 +23,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SharedPend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Cache
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Calls
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Inv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ExportL
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.SeedSharedDefs
@@ -50,24 +51,6 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 /-- **K10's revision law** (see the file header): the store's revision stays below `2^61` during the run. -/
 abbrev storeRevBound : Nat := 2 ^ 61
 
-/-- Every revision the answer `y` to `x` names is below `B` (the output half of `RevsBelow`'s `OpAnchors`, and
-`y.RV'`). -/
-def OutRevsBelow (B : Nat) (x : Input) (y : Output) : Prop :=
-  uint.nat y.RV' < B ∧
-  (x.Kind' = W64 5 → y.WFailed' = false → ∀ evs, decWEventsL y.WEvents' = some evs → ∀ e ∈ evs,
-    e.t < 4 → uint.nat e.o.ResourceVersion' < B) ∧
-  (x.Kind' ≠ W64 5 →
-    uint.nat y.ErrRV' < B ∧ uint.nat y.ListRV' < B ∧
-    (x.Kind' = W64 4 → y.Err' = W64 0 → ∀ os : List Obj, y.Items' = encItemsL os → ∀ o ∈ os,
-      uint.nat o.ResourceVersion' < B) ∧
-    (∀ o : Obj, y.ErrMsg' = preMsgL x o → (x.HasPreUID' && !decide (x.PreUID' = o.UID')) = false →
-      uint.nat o.ResourceVersion' < B))
-
-/-- Every revision the input `x` names is below `B` (the input half of `RevsBelow`'s `OpAnchors`). -/
-def InRevsBelow (B : Nat) (x : Input) (y : Output) : Prop :=
-  ((x.Kind' = W64 5 ∨ y.Err' ≠ W64 6) → ∀ r, parseRVD x.MinRV' = some r → uint.nat r < B) ∧
-  (∀ r, x.HasPreRV' = true → parseRVD x.PreRV' = some r → uint.nat r < B)
-
 /-- **`RevsBelow` from the two halves.** -/
 theorem revsBelow_of (x : Input) (y : Output) (ho : OutRevsBelow storeRevBound x y)
     (hi : InRevsBelow (2 ^ 62) x y) : RevsBelow x y := by
@@ -77,7 +60,7 @@ theorem revsBelow_of (x : Input) (y : Output) (ho : OutRevsBelow storeRevBound x
   refine ⟨⟨?_, ?_, ?_, ?_⟩, by omega⟩ <;> simp only [List.mem_range]
   · exact hmin
   · exact hpre
-  · intro h5 hf evs hd e he ht; have := hw h5 hf evs hd e he ht; omega
+  · intro h5 hf evs hd e he ht; have := hw h5 hf evs hd e he (by omega); omega
   · intro h5
     obtain ⟨h1, h2, h3, h4⟩ := hnw h5
     refine ⟨by omega, by omega, fun _ => by omega, fun h4' h0 os hos o ho => ?_, fun o hm hu => ?_⟩

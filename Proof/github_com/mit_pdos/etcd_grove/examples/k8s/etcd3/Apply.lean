@@ -96,6 +96,7 @@ local macro "done_add" : tactic => `(tactic| (
   (try wp_auto)
   ihave #Htbl2 := Htbl
   iunfold isCache at Htbl2
+  iunfold isCacheB at Htbl2
   icases Htbl2 with ⟨-, -, #Hd⟩
   wp_apply_core sync.atomic.Int64.wp_Add _ (W64 1) $$ [] [-]
   · iPkgInit
@@ -133,7 +134,7 @@ local macro "cache_tail" : tactic => `(tactic| (
       isimp only [if_pos (show y.Err' = W64 0 ∧ y.Name' ≠ [] from ⟨hE, hN⟩), cachedOf] at Hans
       wp_apply (wp_objOf y) $$ []
       (try wp_auto)
-      wp_apply (wp_put c tbl x.Client' (objOfL y)) $$ []
+      wp_apply (wp_put c tbl (2 ^ 64) x.Client' (objOfL y) (rv_lt64 _)) $$ []
       · iframe #
       (try wp_auto)
       done_add
@@ -367,7 +368,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         imodintro
         (try wp_auto)
         all_goals (try (wp_if_destruct))
-        all_goals (try (wp_apply (wp_putW c tbl x.Client' o)))
+        all_goals (try (wp_apply (wp_putW c tbl (2 ^ 64) x.Client' o (rv_lt64 _))))
         all_goals (try (iexact Htbl))
         all_goals (try wp_auto)
         all_goals
@@ -429,7 +430,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         imodintro
         (try wp_auto)
         all_goals (try (wp_if_destruct))
-        all_goals (try (wp_apply (wp_putW c tbl x.Client' o)))
+        all_goals (try (wp_apply (wp_putW c tbl (2 ^ 64) x.Client' o (rv_lt64 _))))
         all_goals (try (iexact Htbl))
         all_goals (try wp_auto)
         all_goals

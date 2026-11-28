@@ -32,8 +32,8 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 
 /-- See the file header. -/
 abbrev Record.spec : Prop :=
-  ∀ (c : StoreCfg GF DObj) (tbl : Loc) (x : Input) (y : Output),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗ isCache c tbl ∗
+  ∀ (c : StoreCfg GF DObj) (tbl : Loc) (B : Nat) (x : Input) (y : Output), OutRevsBelow B x y →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗ isCacheB c tbl B ∗
       (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) }}
     (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Record)) (Val #tbl)) (Val #x))
       (Val #y))
