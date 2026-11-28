@@ -137,40 +137,6 @@ instance context.keepAliveOk_persistent (ctx : GoInterfaceOk) :
     Persistent (context.keepAliveOk (GF := GF) ctx) := by
   unfold context.keepAliveOk; infer_instance
 
-/-- The key `requestid.requestIDKey{}` as `ctx.Value` takes it (the empty struct, as `any`). -/
-abbrev requestIdKeyAny : GoInterface :=
-  interface.mkOk go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey.ty
-    #(zero_val go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey)
-
-/-- What `requestid.FromContext` accepts of `Value(requestIDKey{})`: `nil` or a `uint64`. -/
-def reqIdRes (v : GoInterface) : Prop :=
-  v = GoInterface.nil ∨ ∃ x : w64, v = interface.mkOk go.uint64 #x
-
-/-- The id `FromContext` reads from the value `v` (`0` for `nil`). -/
-def reqIdOf (v : GoInterface) (x : w64) : Prop :=
-  (v = GoInterface.nil ∧ x = W64 0) ∨ v = interface.mkOk go.uint64 #x
-
-/-- **`ctx`'s request id is `nil` or a `uint64`** (persistent; see the file header). -/
-def context.reqIdOk (ctx : GoInterfaceOk) : IProp GF :=
-  context.valueAt ctx requestIdKeyAny reqIdRes
-
-/-- **`ctx`'s request id, as `FromContext` reads it, is `x`** (persistent). -/
-def context.reqIdIs (ctx : GoInterfaceOk) (x : w64) : IProp GF :=
-  context.valueAt ctx requestIdKeyAny (fun v => reqIdOf v x)
-
-instance context.reqIdOk_persistent (ctx : GoInterfaceOk) :
-    Persistent (context.reqIdOk (GF := GF) ctx) := by
-  unfold context.reqIdOk; infer_instance
-
-instance context.reqIdIs_persistent (ctx : GoInterfaceOk) (x : w64) :
-    Persistent (context.reqIdIs (GF := GF) ctx x) := by
-  unfold context.reqIdIs; infer_instance
-
-theorem reqIdOf_res (v : GoInterface) (x : w64) (h : reqIdOf v x) : reqIdRes v := by
-  rcases h with ⟨h, -⟩ | h
-  · exact Or.inl h
-  · exact Or.inr ⟨x, h⟩
-
 /-- A context whose request id is `x` has one. -/
 theorem context.reqIdOk_of_is (ctx : GoInterfaceOk) (x : w64) :
     context.reqIdIs (GF := GF) ctx x ⊢ context.reqIdOk ctx := by

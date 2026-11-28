@@ -52,6 +52,9 @@ span is not recording and has a valid span context) `ctx` itself with `ctx`'s sp
 (Sweep repairs 1, B2, 2026-11-08) Its start time (`context.startTimeOk`): otel's key is not
 `traceutil.StartTimeKey`, so either context `Start` returns answers `Value(StartTimeKey{})` as `ctx`
 does (checked against the noop and the SDK tracer, `examples/sweeprepairs/tracer`).
+(etcd#21401, pr-nocrash follow-up; a strengthening, listed as a new axiom) Likewise its request id
+(`context.reqIdOk`): otel's keys are not `requestid.requestIDKey`, so `Value(requestIDKey{})` of
+either context `Start` returns is `ctx`'s, by the same `valueCtx` walk as the start time's.
 (Premise fixes 8, 2026-11-11, decided by etcd-grove-81) Its library values (`context.libCtxOk`): at
 grpc's keys (`mdIncomingKey{}`, `mdOutgoingKey{}`, `peerKey{}`, not otel's key's type) it answers as
 `ctx` does, and at otel's `currentSpanKey` either `ctx`'s value or the span the tracer made, one of
@@ -114,7 +117,8 @@ abbrev traceutil.Tracer.Start.spec : Prop :=
       □ (context.startTimeOk ctx -∗ context.startTimeOk ctx') ∗
       □ (context.libCtxOk ctx -∗ context.libCtxOk ctx') ∗
       □ (http.netCtxOkC ctx -∗ http.netCtxOkC ctx') ∗
-      □ (v3rpc.ctxCauseOk ctx -∗ v3rpc.ctxCauseOk ctx') }}
+      □ (v3rpc.ctxCauseOk ctx -∗ v3rpc.ctxCauseOk ctx') ∗
+      □ (context.reqIdOk ctx -∗ context.reqIdOk ctx') }}
 
 end spec
 

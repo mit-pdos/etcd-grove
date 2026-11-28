@@ -761,7 +761,7 @@ theorem EtcdServer.Range.wp_proof
     (hSize : proto.Size.spec (GF := GF) (hG := hG)) :
     EtcdServer.Range.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr c ctx cd tok r o ot te Q F n hany
-  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #Hctx, #Hlib, #HtokC, #Hct, Hto, #Hr, %Hvst, #Hdep, #HF⟩
+  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #Hctx, #Hlib, #Hrid, #HtokC, #Hct, Hto, #Hr, %Hvst, #Hdep, #HF⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave #Hrd' := Hrd
@@ -859,9 +859,10 @@ theorem EtcdServer.Range.wp_proof
   · ipureintro; rfl
   iintro %osl ⟨-, -⟩
   (try wp_auto)
-  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, -, -, #Hlibw, -⟩
+  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, -, -, #Hlibw, -, -, #Hridw1⟩
   · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
+  ihave #Hrid1 := Hridw1 $$ Hrid
   iunfold trace.isSpan at Hsp
   icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
   subst Hsi
@@ -881,7 +882,7 @@ theorem EtcdServer.Range.wp_proof
   iintro %fsl ⟨Hfl, Hflc⟩
   (try wp_auto)
   wp_apply hET ctx1 _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
-    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2, -, -, #Hlibw2⟩
+    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2, -, -, #Hlibw2, #Hridw2⟩
   · iframe #
     isplitr
     · iapply Hctr1 $$ Hct
@@ -893,6 +894,7 @@ theorem EtcdServer.Range.wp_proof
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
   ihave #Hlib2 := Hlibw2 $$ Hlib1
+  ihave #Hrid2 := Hridw2 $$ Hrid1
   ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
     iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
@@ -927,14 +929,14 @@ theorem EtcdServer.Range.wp_proof
           srvApi.kvLogLb E.γs logR ∗
           (if o.base.serializable then iprop(True) else readLogOk γr c logR) ∗
           (if o.base.serializable then iprop(True) else ∃ g' : GName, readWitAt γr Q g' logR) ∗
-          err_ptr ↦ GoInterface.nil ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
+          err_ptr ↦ GoInterface.nil ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗ srvLgReader s ∗
           traceutil.ownTrace trc false ∗ «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil) ∨
         (∃ rei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗
-          err_ptr ↦ GoInterface.ok rei ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
+          err_ptr ↦ GoInterface.ok rei ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗ srvLgReader s ∗
           traceutil.ownTrace trc false ∗ applyErrIs (GoInterface.ok rei) ∗
           readErrIs (GoInterface.ok rei) ∗
           «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface))))
-      at next with [err Hrr Hown0 trace «$res0» «$res1»]
+      at next with [err Hrr Hlr Hown0 trace «$res0» «$res1»]
     · cases ser
       · -- linearizable: the read index first
         (try wp_auto)
@@ -943,8 +945,8 @@ theorem EtcdServer.Range.wp_proof
         icombine Hread Hrd0 gives %Hrdeq
         subst Hrdeq
         imod saved_pred_alloc Q DFrac.discard trivial with ⟨%g, #Hg⟩
-        wp_apply HisRead' $$ %ctx2 %_ %c %g %Q [Hrr] as %rerr ⟨Hrr, #HrE, #HrdE, Hri⟩
-        · iframe #; iframe Hrr
+        wp_apply HisRead' $$ %ctx2 %_ %c %g %Q [Hrr Hlr] as %rerr ⟨Hrr, Hlr, #HrE, #HrdE, Hri⟩
+        · iframe #; iframe Hrr Hlr
         ihave Hrr : srvReadReader s γr $$ [Hrr]
         · iunfold srvReadReader; iexists _; iframe Hread Hrr
         (try wp_auto)
@@ -958,7 +960,7 @@ theorem EtcdServer.Range.wp_proof
           iexists rei
           isplitr
           · ipureintro; rfl
-          iframe err trace Hrr Hown0 HrE HrdE «$res0» «$res1»
+          iframe err trace Hrr Hlr Hown0 HrE HrdE «$res0» «$res1»
         | nil =>
           ihave #Hri' := Hri $$ %rfl
           icases Hri' with ⟨-, #Hsv⟩
@@ -971,7 +973,7 @@ theorem EtcdServer.Range.wp_proof
           iexists logR
           isplitr
           · ipureintro; exact ⟨Nat.le_trans Hl0 HpR.length_le, HL0.2.trans HpR⟩
-          iframe HcR err trace Hrr Hown0 «$res0» «$res1»
+          iframe HcR err trace Hrr Hlr Hown0 «$res0» «$res1»
           isplitr
           · rw [Hser]; simp only [Bool.false_eq_true, ↓reduceIte]; iexact HrlR
           rw [Hser]; simp only [Bool.false_eq_true, ↓reduceIte]; iexists g; iexact HwR
@@ -982,12 +984,12 @@ theorem EtcdServer.Range.wp_proof
         iexists log₀
         isplitr
         · ipureintro; exact ⟨Hl0, HL0.2⟩
-        iframe Hc0 err trace Hrr Hown0 «$res0» «$res1»
+        iframe Hc0 err trace Hrr Hlr Hown0 «$res0» «$res1»
         isplitr
         · rw [Hser]; simp only [↓reduceIte]; itrivial
         rw [Hser]; simp only [↓reduceIte]; itrivial
-    iintro (⟨%Hv, %logR, %HlF, #HcR, #HriO, #HwO, err, trace, Hrr, Hown0, «$res0», «$res1»⟩ |
-      ⟨%rei, %Hv, err, trace, Hrr, Hown0, #HrE, #HrdE, «$res0», «$res1»⟩)
+    iintro (⟨%Hv, %logR, %HlF, #HcR, #HriO, #HwO, err, trace, Hrr, Hlr, Hown0, «$res0», «$res1»⟩ |
+      ⟨%rei, %Hv, err, trace, Hrr, Hlr, Hown0, #HrE, #HrdE, «$res0», «$res1»⟩)
     · subst Hv
       obtain ⟨HlR, HFR⟩ := HlF
       wp_auto
@@ -1050,17 +1052,17 @@ theorem EtcdServer.Range.wp_proof
           srvApi.kvLogLb E.γs logR ∗
           (if o.base.serializable then iprop(True) else readLogOk γr c logR) ∗
           (if o.base.serializable then iprop(True) else ∃ g' : GName, readWitAt γr Q g' logR) ∗
-          err_ptr ↦ GoInterface.nil ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
+          err_ptr ↦ GoInterface.nil ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗ srvLgReader s ∗
           traceutil.ownTrace trc false ∗
           (∃ nA : Nat, ⌜n ≤ nA⌝ ∗ auth.authPubLbM (.on γa) nA ∗
             (if o.base.serializable then iprop(True) else authFloorAt (.on γa) γr c nA)) ∗
           «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil) ∨
         (∃ rei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗
-          err_ptr ↦ GoInterface.ok rei ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
+          err_ptr ↦ GoInterface.ok rei ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗ srvLgReader s ∗
           traceutil.ownTrace trc false ∗ applyErrIs (GoInterface.ok rei) ∗
           readErrIs (GoInterface.ok rei) ∗
           «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface))))
-      at next with [err Hrr Hown0 trace «$res0» «$res1»]
+      at next with [err Hrr Hlr Hown0 trace «$res0» «$res1»]
     · cases ser
       · -- linearizable: the read index first
         (try wp_auto)
@@ -1069,8 +1071,8 @@ theorem EtcdServer.Range.wp_proof
         icombine Hread Hrd0 gives %Hrdeq
         subst Hrdeq
         imod saved_pred_alloc Q DFrac.discard trivial with ⟨%g, #Hg⟩
-        wp_apply HisRead' $$ %ctx2 %_ %c %g %Q [Hrr] as %rerr ⟨Hrr, #HrE, #HrdE, Hri⟩
-        · iframe #; iframe Hrr
+        wp_apply HisRead' $$ %ctx2 %_ %c %g %Q [Hrr Hlr] as %rerr ⟨Hrr, Hlr, #HrE, #HrdE, Hri⟩
+        · iframe #; iframe Hrr Hlr
         ihave Hrr : srvReadReader s γr $$ [Hrr]
         · iunfold srvReadReader; iexists _; iframe Hread Hrr
         (try wp_auto)
@@ -1084,7 +1086,7 @@ theorem EtcdServer.Range.wp_proof
           iexists rei
           isplitr
           · ipureintro; rfl
-          iframe err trace Hrr Hown0 HrE HrdE «$res0» «$res1»
+          iframe err trace Hrr Hlr Hown0 HrE HrdE «$res0» «$res1»
         | nil =>
           ihave #Hri' := Hri $$ %rfl
           icases Hri' with ⟨-, #Hsv⟩
@@ -1099,7 +1101,7 @@ theorem EtcdServer.Range.wp_proof
           iexists logR
           isplitr
           · ipureintro; exact ⟨Nat.le_trans Hl0 HpR.length_le, HL0.2.trans HpR⟩
-          iframe HcR err trace Hrr Hown0 «$res0» «$res1»
+          iframe HcR err trace Hrr Hlr Hown0 «$res0» «$res1»
           isplitr
           · rw [Hser]; simp only [Bool.false_eq_true, ↓reduceIte]; iexact HrlR
           isplitr
@@ -1116,7 +1118,7 @@ theorem EtcdServer.Range.wp_proof
         iexists log₀
         isplitr
         · ipureintro; exact ⟨Hl0, HL0.2⟩
-        iframe Hc0 err trace Hrr Hown0 «$res0» «$res1»
+        iframe Hc0 err trace Hrr Hlr Hown0 «$res0» «$res1»
         isplitr
         · rw [Hser]; simp only [↓reduceIte]; itrivial
         isplitr
@@ -1126,8 +1128,8 @@ theorem EtcdServer.Range.wp_proof
         isplitr
         · ipureintro; exact Nat.le_refl _
         rw [Hser]; simp only [↓reduceIte]; itrivial
-    iintro (⟨%Hv, %logR, %HlF, #HcR, #HriO, #HwO, err, trace, Hrr, Hown0, ⟨%nA, %HnA, #HnAlb, #Hfl⟩,
-      «$res0», «$res1»⟩ | ⟨%rei, %Hv, err, trace, Hrr, Hown0, #HrE, #HrdE, «$res0», «$res1»⟩)
+    iintro (⟨%Hv, %logR, %HlF, #HcR, #HriO, #HwO, err, trace, Hrr, Hlr, Hown0, ⟨%nA, %HnA, #HnAlb, #Hfl⟩,
+      «$res0», «$res1»⟩ | ⟨%rei, %Hv, err, trace, Hrr, Hlr, Hown0, #HrE, #HrdE, «$res0», «$res1»⟩)
     · subst Hv
       obtain ⟨HlR, HFR⟩ := HlF
       -- (E3s, E3u) the store's range check at the bound `nA ≥ n`

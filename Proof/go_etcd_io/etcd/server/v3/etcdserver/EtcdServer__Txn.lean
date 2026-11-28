@@ -731,7 +731,7 @@ theorem EtcdServer.Txn.wp_proof
     (hLb : apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG)) :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr c ctx cd tok r t Q Qr ot te F n
-  wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HtokC, #Hspc, #Hct, Hto, #Hrt, %Hro2, %Hdpt, #HF, Hnp⟩
+  wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #Hrid, #HtokC, #Hspc, #Hct, Hto, #Hrt, %Hro2, %Hdpt, #HF, Hnp⟩
   have Hgets : txn.txnReadonly t = true → txn.txnGetsOk t := fun h => (Hro2 h).1
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -848,10 +848,11 @@ theorem EtcdServer.Txn.wp_proof
   · ipureintro; rfl
   iintro %osl ⟨-, -⟩
   (try wp_auto)
-  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, -, #Hlibw, -⟩
+  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, -, #Hlibw, -, -, #Hridw1⟩
   · iframe Htr Hlib; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
+  ihave #Hrid1 := Hridw1 $$ Hrid
   ihave #Hspc1 := Hspw $$ Hspc
   iunfold trace.isSpan at Hsp
   icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
@@ -866,7 +867,7 @@ theorem EtcdServer.Txn.wp_proof
   iintro %fsl' ⟨Hfl, Hflc⟩
   (try wp_auto)
   wp_apply hET ctx1 _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
-    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #HmdE, %vs2, #Hctx2, Hctx2w, #Hspw2, #Hlibw2⟩
+    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #HmdE, %vs2, #Hctx2, Hctx2w, #Hspw2, #Hlibw2, #Hridw2⟩
   · iframe Hctx1t
     isplitr
     · iapply Hctr1 $$ Hct
@@ -879,6 +880,7 @@ theorem EtcdServer.Txn.wp_proof
   ihave #Hctx2i := Hctx2w $$ Hctx1
   ihave #Hspc2 := Hspw2 $$ Hspc1
   ihave #Hlib2 := Hlibw2 $$ Hlib1
+  ihave #Hrid2 := Hridw2 $$ Hrid1
   ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
     iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$HmdE $Htok1]
@@ -1321,7 +1323,7 @@ theorem EtcdServer.Txn.wp_proof
       · iframe Hrt
       -- `if !IsTxnSerializable(r)`, joined (`wp_join`): the read index (or its error's return), or
       -- nothing; the rest, from the deferred closure on (`txn_tail`), is verified once
-      wp_join (Q := fun v => iprop(trace_ptr ↦ trc ∗ srvReadReader s γr ∗
+      wp_join (Q := fun v => iprop(trace_ptr ↦ trc ∗ srvReadReader s γr ∗ srvLgReader s ∗
           traceutil.ownTrace trc false ∗
           ((⌜v = executeVal⌝ ∗ «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil ∗
               ∃ logR : mvcc.Log, ⌜2 ≤ logR.length ∧ F <+: logR⌝ ∗
@@ -1332,7 +1334,7 @@ theorem EtcdServer.Txn.wp_proof
            (∃ rei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗
               applyErrIs (GoInterface.ok rei) ∗ readErrIs (GoInterface.ok rei) ∗ «$res0_ptr» ↦ Loc.null ∗
               «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface)))))
-        at (if: _ then _ else _) with [trace Hrr Hown0 Hnp «$res0» «$res1»]
+        at (if: _ then _ else _) with [trace Hrr Hlr Hown0 Hnp «$res0» «$res1»]
       · cases hs : txn.txnSerializable t
         · (try wp_auto)
           iunfold srvReadReader at Hrr
@@ -1342,9 +1344,9 @@ theorem EtcdServer.Txn.wp_proof
           imod saved_pred_alloc Qr DFrac.discard trivial with ⟨%g, #Hg⟩
           ihave #Hdep : kvDep (GF := GF) γr.kv Qr $$ [Hnp]
           · iexact Hnp
-          wp_apply HisRead' $$ %ctx2 %_ %c %g %Qr [Hrr]
-            as %rerr ⟨Hrr, #HrE, #HrdE, Hri⟩
-          · iframe Hdep Hg Hctx2 Hcal; iframe Hrr
+          wp_apply HisRead' $$ %ctx2 %_ %c %g %Qr [Hrr Hlr]
+            as %rerr ⟨Hrr, Hlr, #HrE, #HrdE, Hri⟩
+          · iframe Hdep Hg Hctx2 Hcal Hrid2; iframe Hrr Hlr
           ihave Hrr : srvReadReader s γr $$ [Hrr]
           · iunfold srvReadReader; iexists _; iframe Hread Hrr
           (try wp_auto)
@@ -1354,7 +1356,7 @@ theorem EtcdServer.Txn.wp_proof
           cases rerr with
           | ok rei =>
             wp_auto
-            iframe trace Hrr Hown0
+            iframe trace Hrr Hlr Hown0
             iright
             iexists rei
             iframe HrE HrdE «$res0» «$res1»
@@ -1365,7 +1367,7 @@ theorem EtcdServer.Txn.wp_proof
             imod readServed_logR s E γr c g Qr log₀ $$ Hainv Hsv Hg Hc0
               with ⟨%logR, #HcR, %HpR, #HrlR, #HwR⟩
             wp_auto
-            iframe trace Hrr Hown0
+            iframe trace Hrr Hlr Hown0
             ileft
             iframe «$res0» «$res1»
             isplitr
@@ -1380,7 +1382,7 @@ theorem EtcdServer.Txn.wp_proof
             · imodintro; iexact HrlR
             imodintro; iexists g; iexact HwR
         · (try wp_auto)
-          iframe trace Hrr Hown0
+          iframe trace Hrr Hlr Hown0
           ileft
           iframe «$res0» «$res1»
           isplitr
@@ -1392,7 +1394,7 @@ theorem EtcdServer.Txn.wp_proof
           isplitr
           · iexact Hc0
           isplitr <;> imodintro <;> itrivial
-      iintro ⟨trace, Hrr, Hown0, (⟨%Hv, «$res0», «$res1», %logR, ⟨%HlR, %HFR⟩, #HcR, #HriO, #HwO⟩ | ⟨%rei, %Hv, #HrE, #HrdE, «$res0», «$res1»⟩)⟩
+      iintro ⟨trace, Hrr, Hlr, Hown0, (⟨%Hv, «$res0», «$res1», %logR, ⟨%HlR, %HFR⟩, #HcR, #HriO, #HwO⟩ | ⟨%rei, %Hv, #HrE, #HrdE, «$res0», «$res1»⟩)⟩
       · subst Hv
         wp_auto
         txn_tail
@@ -1447,7 +1449,7 @@ theorem EtcdServer.Txn.wp_proof
       · iframe Hrt
       -- `if !IsTxnSerializable(r)`, joined (`wp_join`): the read index (or its error's return), or
       -- nothing; the rest, from the deferred closure on (`txn_tail`), is verified once
-      wp_join (Q := fun v => iprop(trace_ptr ↦ trc ∗ srvReadReader s γr ∗
+      wp_join (Q := fun v => iprop(trace_ptr ↦ trc ∗ srvReadReader s γr ∗ srvLgReader s ∗
           traceutil.ownTrace trc false ∗
           ((⌜v = executeVal⌝ ∗ «$res0_ptr» ↦ Loc.null ∗ «$res1_ptr» ↦ GoInterface.nil ∗
               ∃ logR : mvcc.Log, ⌜2 ≤ logR.length ∧ F <+: logR⌝ ∗
@@ -1460,7 +1462,7 @@ theorem EtcdServer.Txn.wp_proof
            (∃ rei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗
               applyErrIs (GoInterface.ok rei) ∗ readErrIs (GoInterface.ok rei) ∗ «$res0_ptr» ↦ Loc.null ∗
               «$res1_ptr» ↦ (GoInterface.ok rei : GoInterface)))))
-        at (if: _ then _ else _) with [trace Hrr Hown0 Hnp «$res0» «$res1»]
+        at (if: _ then _ else _) with [trace Hrr Hlr Hown0 Hnp «$res0» «$res1»]
       · cases hs : txn.txnSerializable t
         · (try wp_auto)
           iunfold srvReadReader at Hrr
@@ -1470,9 +1472,9 @@ theorem EtcdServer.Txn.wp_proof
           imod saved_pred_alloc Qr DFrac.discard trivial with ⟨%g, #Hg⟩
           ihave #Hdep : kvDep (GF := GF) γr.kv Qr (kvStM true γr.kv) $$ [Hnp]
           · iexact Hnp
-          wp_apply HisRead' $$ %ctx2 %_ %c %g %Qr [Hrr]
-            as %rerr ⟨Hrr, #HrE, #HrdE, Hri⟩
-          · iframe Hdep Hg Hctx2 Hcal; iframe Hrr
+          wp_apply HisRead' $$ %ctx2 %_ %c %g %Qr [Hrr Hlr]
+            as %rerr ⟨Hrr, Hlr, #HrE, #HrdE, Hri⟩
+          · iframe Hdep Hg Hctx2 Hcal Hrid2; iframe Hrr Hlr
           ihave Hrr : srvReadReader s γr $$ [Hrr]
           · iunfold srvReadReader; iexists _; iframe Hread Hrr
           (try wp_auto)
@@ -1482,7 +1484,7 @@ theorem EtcdServer.Txn.wp_proof
           cases rerr with
           | ok rei =>
             wp_auto
-            iframe trace Hrr Hown0
+            iframe trace Hrr Hlr Hown0
             iright
             iexists rei
             iframe HrE HrdE «$res0» «$res1»
@@ -1495,7 +1497,7 @@ theorem EtcdServer.Txn.wp_proof
             -- (E3u) the checks' floor: the auth state at the applied log through the read index
             ihave ⟨%nA, %HnA, #HnAlb, #Hfl⟩ := authFloor_of_pubFrom E γr γa c n hM $$ Hpub' HpF
             wp_auto
-            iframe trace Hrr Hown0
+            iframe trace Hrr Hlr Hown0
             ileft
             iframe «$res0» «$res1»
             isplitr
@@ -1515,7 +1517,7 @@ theorem EtcdServer.Txn.wp_proof
             iframe HnAlb Hfl
             ipureintro; exact HnA
         · (try wp_auto)
-          iframe trace Hrr Hown0
+          iframe trace Hrr Hlr Hown0
           ileft
           iframe «$res0» «$res1»
           isplitr
@@ -1534,7 +1536,7 @@ theorem EtcdServer.Txn.wp_proof
           iexists n
           iframe Hpub'
           ipureintro; exact Nat.le_refl _
-      iintro ⟨trace, Hrr, Hown0, (⟨%Hv, «$res0», «$res1», %logR, ⟨%HlR, %HFR⟩, #HcR, #HriO, #HwO,
+      iintro ⟨trace, Hrr, Hlr, Hown0, (⟨%Hv, «$res0», «$res1», %logR, ⟨%HlR, %HFR⟩, #HcR, #HriO, #HwO,
         ⟨%nA, %HnA, #HnAlb, #Hfl⟩⟩ | ⟨%rei, %Hv, #HrE, #HrdE, «$res0», «$res1»⟩)⟩
       · subst Hv
         -- (E3s, E3u) the store's range check at the bound `nA ≥ n`

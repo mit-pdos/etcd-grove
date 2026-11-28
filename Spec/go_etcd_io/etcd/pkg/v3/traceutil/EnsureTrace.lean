@@ -57,7 +57,8 @@ abbrev traceutil.EnsureTrace.spec : Prop :=
         mvcc.txnCtx ctx' { cd with Values := vs } ∗
         (context.isContext ctx cd -∗ context.isContext ctx' { cd with Values := vs }) ∗
         □ (trace.spanCtxOk ctx -∗ trace.spanCtxOk ctx') ∗
-        □ (context.libCtxOk ctx -∗ context.libCtxOk ctx') }}
+        □ (context.libCtxOk ctx -∗ context.libCtxOk ctx') ∗
+        □ (context.reqIdOk ctx -∗ context.reqIdOk ctx') }}
 
 end spec
 

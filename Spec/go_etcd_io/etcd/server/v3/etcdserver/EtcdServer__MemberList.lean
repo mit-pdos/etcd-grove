@@ -51,16 +51,16 @@ abbrev EtcdServer.MemberList.spec : Prop :=
     (g : GName) (Q : List EntryModel → IProp GF) (n : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ □ auth.authPubLbM E.authMode n ∗
-      mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
+      mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗ context.reqIdOk ctx ∗
       □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗
       structFieldRef etcdserverpb.MemberListRequest go!"Linearizable" r ↦{dq} lin ∗
-      srvReadReader s γr ∗ committedAtLeast γr c ∗ savedPredOwn g DFrac.discard Q ∗
+      srvReadReader s γr ∗ srvLgReader s ∗ committedAtLeast γr c ∗ savedPredOwn g DFrac.discard Q ∗
       kvDep γr.kv Q (kvStM E.authOn γr.kv) }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"MemberList"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); E.RD ∗
       structFieldRef etcdserverpb.MemberListRequest go!"Linearizable" r ↦{dq} lin ∗
-      srvReadReader s γr ∗ applyErrIs err ∗
+      srvReadReader s γr ∗ srvLgReader s ∗ applyErrIs err ∗
       (∀ _ : err ≠ GoInterface.nil, authErrVarIs err -∗ authedWhy E.authMode n tok err) ∗
       (∀ _ : err = GoInterface.nil, (∃ ms : List Loc, membership.membersAt sl ms) ∗
         (∃ ai : Option go_etcd_io.etcd.server.v3.auth.AuthInfo, authedRes E.authMode ai) ∗

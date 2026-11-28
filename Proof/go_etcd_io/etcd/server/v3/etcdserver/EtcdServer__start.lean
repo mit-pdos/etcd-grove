@@ -267,8 +267,11 @@ theorem EtcdServer.start.wp_proof
   icases Hnot with ⟨%x0, Hnot⟩
   ihave #Hprd : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.read $$ []
   · iPkgInit
-  wp_apply hNR _ _ γr x0 (kvStM C.isOn γr.kv) $$ [Hnot] as %rd ⟨#Hisrd, #Hrlp, Hrslots⟩
-  · iframe Hdok Hcci; iframe Hnot
+  -- (etcd#21401) the read notifier's waiters log through `s.Logger()`, with a caller's slot
+  ihave #Hrlg := readSrvLogger_of_server hLg s fv.lg $$ [] 
+  · iframe #
+  wp_apply hNR _ _ γr x0 (kvStM C.isOn γr.kv) (srvLgReader s) $$ [Hnot] as %rd ⟨#Hisrd, #Hrlp, Hrslots⟩
+  · iframe Hdok Hcci Hrlg; iframe Hnot
   icases Hread with ⟨%rd0, Hread⟩
   wp_auto
   ipersist Hread

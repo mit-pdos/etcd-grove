@@ -39,6 +39,7 @@ public import Perennial.Proof.context
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import GeneratedProof.google_golang_org.grpc.metadata
 public import GeneratedProof.google_golang_org.grpc.peer
+public import Code.go_etcd_io.etcd.server.v3.etcdserver.requestid
 
 @[expose] public section
 
@@ -263,6 +264,44 @@ instance trace.spanValOk_persistent (ctx : GoInterfaceOk) :
 instance trace.spanValOkNil_persistent (ctx : GoInterface) :
     Persistent (trace.spanValOkNil (GF := GF) ctx) := by
   unfold trace.spanValOkNil; infer_instance
+/-! (etcd#21401, pr-nocrash follow-up) **The request id's key**: `requestid.FromContext`'s
+`val.(uint64)` needs `nil` or a `uint64` there (`context.reqIdOk`); its producers are in
+`Proof/context/ReqKeys.lean`. -/
+
+/-- The key `requestid.requestIDKey{}` as `ctx.Value` takes it (the empty struct, as `any`). -/
+abbrev requestIdKeyAny : GoInterface :=
+  interface.mkOk go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey.ty
+    #(zero_val go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey)
+
+/-- What `requestid.FromContext` accepts of `Value(requestIDKey{})`: `nil` or a `uint64`. -/
+def reqIdRes (v : GoInterface) : Prop :=
+  v = GoInterface.nil ∨ ∃ x : w64, v = interface.mkOk go.uint64 #x
+
+/-- The id `FromContext` reads from the value `v` (`0` for `nil`). -/
+def reqIdOf (v : GoInterface) (x : w64) : Prop :=
+  (v = GoInterface.nil ∧ x = W64 0) ∨ v = interface.mkOk go.uint64 #x
+
+/-- **`ctx`'s request id is `nil` or a `uint64`** (persistent; see the file header). -/
+def context.reqIdOk (ctx : GoInterfaceOk) : IProp GF :=
+  context.valueAt ctx requestIdKeyAny reqIdRes
+
+/-- **`ctx`'s request id, as `FromContext` reads it, is `x`** (persistent). -/
+def context.reqIdIs (ctx : GoInterfaceOk) (x : w64) : IProp GF :=
+  context.valueAt ctx requestIdKeyAny (fun v => reqIdOf v x)
+
+instance context.reqIdOk_persistent (ctx : GoInterfaceOk) :
+    Persistent (context.reqIdOk (GF := GF) ctx) := by
+  unfold context.reqIdOk; infer_instance
+
+instance context.reqIdIs_persistent (ctx : GoInterfaceOk) (x : w64) :
+    Persistent (context.reqIdIs (GF := GF) ctx x) := by
+  unfold context.reqIdIs; infer_instance
+
+theorem reqIdOf_res (v : GoInterface) (x : w64) (h : reqIdOf v x) : reqIdRes v := by
+  rcases h with ⟨h, -⟩ | h
+  · exact Or.inl h
+  · exact Or.inr ⟨x, h⟩
+
 /-- The four keys, for the laws' side conditions. -/
 abbrev context.libKeys : List GoInterface :=
   [metadata.mdIncomingKeyAny, metadata.mdOutgoingKeyAny, peer.peerKeyAny, trace.spanKeyVal]

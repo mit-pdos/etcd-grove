@@ -30,11 +30,12 @@ abbrev EtcdServer.LinearizableReadNotify.spec : Prop :=
   ∀ (s r : Loc) (γr : ReadNames) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (c : w64) (g : GName) (Q : List EntryModel → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-      srvReadAddr s ↦□ r ∗ isReadNotify r γr ∗ mvcc.txnCtx ctx cd ∗ committedAtLeast γr c ∗
-      readReader r γr ∗ savedPredOwn g DFrac.discard Q ∗ kvDep γr.kv Q }}
+      srvReadAddr s ↦□ r ∗ isReadNotify r γr (srvLgReader s) ∗ mvcc.txnCtx ctx cd ∗
+      context.reqIdOk ctx ∗ committedAtLeast γr c ∗
+      readReader r γr ∗ srvLgReader s ∗ savedPredOwn g DFrac.discard Q ∗ kvDep γr.kv Q }}
     (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"LinearizableReadNotify"))
       (Val #(GoInterface.ok ctx)))
-  {{ (err : GoInterface), RET #err; readReader r γr ∗ applyErrIs err ∗ readErrIs err ∗
+  {{ (err : GoInterface), RET #err; readReader r γr ∗ srvLgReader s ∗ applyErrIs err ∗ readErrIs err ∗
       (⌜err = GoInterface.nil⌝ -∗ readIndexOk γr c ∗ readServed γr c g) }}
 
 end spec

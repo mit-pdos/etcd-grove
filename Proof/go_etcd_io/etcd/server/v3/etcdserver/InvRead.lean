@@ -102,7 +102,7 @@ structure ReadFields where
 /-- **The server `s` as a reader sees it** at the fields' values `v` (persistent; see the file
 header). -/
 def srvReadFieldsAt (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v : ReadFields) : IProp GF :=
-  iprop(srvReadAddr s ↦□ v.read ∗ isReadNotify v.read γr ∗
+  iprop(srvReadAddr s ↦□ v.read ∗ isReadNotify v.read γr (srvLgReader s) ∗
     srvKVAddr s ↦□ v.kv ∗ □ mvcc.api.isMvcc v.kv E.γ ∗ ⌜v.kv = E.kv⌝ ∗
     srvLessorAddr s ↦□ v.lessor ∗ apply.isApplyLessor v.lessor E.γ E.Pk E.f E.BkTie E.RO E.RW ∗
     srvAuthStoreAddr s ↦□ v.auth ∗ apply.isAuthStore v.auth E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗

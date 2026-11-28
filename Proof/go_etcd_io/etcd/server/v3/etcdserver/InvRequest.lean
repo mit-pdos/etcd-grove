@@ -3187,19 +3187,20 @@ applied index has reached the committed index the caller knew of (`readIndexOk`)
 the gRPC layer can take (`applyErrIs`: the read loop's `ErrStopped`, `ErrLeaderChanged`, ...,
 `errors.New` errors, or the context's `Canceled`/`DeadlineExceeded`; 2026-10-12, unit 3b, as
 `raftPropose`), and which (`readErrIs`; k8s etcd3 7c-2 part 2, S3b, 2026-11-06). The deposit at the state function `F` (E3r; by default the mode `off`'s). -/
-def isReadNotify (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState := kvStOff γr.kv) :
-    IProp GF :=
+def isReadNotify (r : Loc) (γr : ReadNames) (LN : IProp GF)
+    (F : List EntryModel → KVState := kvStOff γr.kv) : IProp GF :=
   iprop(□ (∀ (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (c : w64) (g : GName)
       (Q : List EntryModel → IProp GF),
-    {{ mvcc.txnCtx ctx cd ∗ committedAtLeast γr c ∗ readReader r γr ∗
+    {{ mvcc.txnCtx ctx cd ∗ context.reqIdOk ctx ∗ committedAtLeast γr c ∗ readReader r γr ∗ LN ∗
         savedPredOwn g DFrac.discard Q ∗ kvDep γr.kv Q F }}
       (App (Val (r @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.read.Read.ty @!!
         go!"LinearizableReadNotify")) (Val #(GoInterface.ok ctx)))
-    {{ (err : GoInterface), RET #err; readReader r γr ∗ applyErrIs err ∗ readErrIs err ∗
+    {{ (err : GoInterface), RET #err; readReader r γr ∗ LN ∗ applyErrIs err ∗ readErrIs err ∗
         (⌜err = GoInterface.nil⌝ -∗ readIndexOk γr c ∗ readServed γr c g) }}))
 
-instance isReadNotify_persistent (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState) :
-    Persistent (isReadNotify (GF := GF) r γr F) := by
+instance isReadNotify_persistent (r : Loc) (γr : ReadNames) (LN : IProp GF)
+    (F : List EntryModel → KVState) :
+    Persistent (isReadNotify (GF := GF) r γr LN F) := by
   unfold isReadNotify; infer_instance
 
 /-- The `*auth.AuthInfo` `a` (not nil): its `Username` and `Revision`, read-only. -/

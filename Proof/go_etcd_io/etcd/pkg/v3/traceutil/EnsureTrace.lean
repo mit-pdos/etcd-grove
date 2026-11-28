@@ -68,10 +68,23 @@ local macro "et_new" : tactic => `(tactic| (
     iapply (trace.spanCtxOk_valueCtx (GF := GF) ctx ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
         #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ c' _ hk)
     iframe Hdel Hsp
-  iintro !> #Hlib
-  iapply (context.libCtxOk_of_valueWand (GF := GF) ctx c' ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
-      #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ _
-      (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty])) $$ Hdel Hmd Hlib))
+  isplitr
+  · iintro !> #Hlib
+    iapply (context.libCtxOk_of_valueWand (GF := GF) ctx c' ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
+        #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ _
+        (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty])) $$ Hdel Hmd Hlib
+  -- (etcd#21401) the request id: `TraceKey` is not `requestIDKey`'s type
+  iintro !> #Hrid
+  iunfold context.reqIdOk at Hrid
+  iunfold context.reqIdOk
+  iapply (context.valueAt_of_valueWand (GF := GF) ctx c' ⟨go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty,
+      #(zero_val go_etcd_io.etcd.pkg.v3.traceutil.TraceKey)⟩ _ requestIdKeyAny _
+      (by
+        intro k' h
+        simp only [requestIdKeyAny, interface.mkOk, GoInterface.ok.injEq] at h
+        subst h
+        simp [go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey.ty,
+          go_etcd_io.etcd.pkg.v3.traceutil.TraceKey.ty])) $$ Hdel Hrid))
 
 theorem traceutil.EnsureTrace.wp_proof
     (hGet : traceutil.Get.spec (GF := GF) (hG := hG))
@@ -116,7 +129,9 @@ theorem traceutil.EnsureTrace.wp_proof
       · iintro Hi; iexact Hi
       isplitr
       · iintro !> #Hsp; iexact Hsp
-      iintro !> #Hlib; iexact Hlib
+      isplitr
+      · iintro !> #Hlib; iexact Hlib
+      iintro !> #Hrid; iexact Hrid
     · et_new
   | none =>
     (try wp_auto)

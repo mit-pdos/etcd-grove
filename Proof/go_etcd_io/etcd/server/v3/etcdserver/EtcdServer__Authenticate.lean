@@ -51,7 +51,7 @@ theorem EtcdServer.Authenticate.wp_proof
     (hIs : errors.Is.spec (GF := GF) (hG := hG)) :
     EtcdServer.Authenticate.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr γa ctx cd ast r name pw F hγa
-  wp_start as ⟨#Hsrv, #Hrdv, #Hast, #Hauthn, #HNR, #HF, #Hctx, #Hlib, #Hspc, #Hst, %Hrn, #HN, Hpw, Hlt, Hlg, Hrr, Hrd⟩
+  wp_start as ⟨#Hsrv, #Hrdv, #Hast, #Hauthn, #HNR, #HF, #Hctx, #Hlib, #Hrid, #Hspc, #Hst, %Hrn, #HN, Hpw, Hlt, Hlg, Hrr, Hrd⟩
   ihave #Hrd' := Hrdv
   iunfold isServerReadM at Hrd'
   icases Hrd' with ⟨%w, #Hw⟩
@@ -78,9 +78,9 @@ theorem EtcdServer.Authenticate.wp_proof
   (try wp_auto)
   ihave #Hdep : kvDep (GF := GF) γr.kv (fun (_ : List EntryModel) => iprop(True)) (kvStM true γr.kv) $$ []
   · iunfold kvDep; iright; ipureintro; rfl
-  wp_apply HisRead' $$ %ctx %cd %(W64 0) %g %(fun (_ : List EntryModel) => iprop(True)) [Hrr]
-    as %rerr ⟨Hrr, #HrE, -⟩
-  · iframe Hdep Hg Hc0; iframe Hrr; iunfold mvcc.txnCtx; iright; iexact Hctx
+  wp_apply HisRead' $$ %ctx %cd %(W64 0) %g %(fun (_ : List EntryModel) => iprop(True)) [Hrr Hlg]
+    as %rerr ⟨Hrr, Hlg, #HrE, -⟩
+  · iframe Hdep Hg Hc0 Hrid; iframe Hrr Hlg; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave Hrr : srvReadReader s γr $$ [Hrr]
   · iunfold srvReadReader; iexists _; iframe Hread Hrr
   (try wp_auto)

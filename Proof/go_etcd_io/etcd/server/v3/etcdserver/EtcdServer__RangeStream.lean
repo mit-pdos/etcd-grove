@@ -159,7 +159,7 @@ theorem EtcdServer.RangeStream.wp_proof
     (hRS : EtcdServer.rangeStream.spec (GF := GF) (hG := hG)) :
     EtcdServer.RangeStream.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr c ctx cd tok r o rs Ψ Ξ ot te n hany
-  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #HrsC, #Hctx, #Hlib, #HtokC, #Hct, Hto, Hr, %Hvst,
+  wp_start as ⟨#Hsrv, #Hrd, #HaLb, #Hpub, Hcall, #HrsC, #Hctx, #Hlib, #Hrid, #HtokC, #Hct, Hto, Hr, %Hvst,
     #Hsend, #HΨ⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -233,9 +233,10 @@ theorem EtcdServer.RangeStream.wp_proof
   · ipureintro; rfl
   iintro %osl ⟨-, -⟩
   (try wp_auto)
-  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, -, -, #Hlibw, -⟩
+  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, -, -, #Hlibw, -, -, #Hridw1⟩
   · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
+  ihave #Hrid1 := Hridw1 $$ Hrid
   iunfold trace.isSpan at Hsp
   icases Hsp with ⟨%si', %Hsi', #HEnd, -, -⟩
   subst Hsi'
@@ -256,7 +257,7 @@ theorem EtcdServer.RangeStream.wp_proof
   iintro %fsl ⟨Hfl, Hflc⟩
   (try wp_auto)
   wp_apply hET ctx1 _ ot te w.lg _ _ $$ [Hto Hfl Hflc]
-    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2, -, -, #Hlibw2⟩
+    as %ctx2 %trc ⟨⟨%Htrc, -⟩, Hown0, #Hct2, #Hmd2, %vs2, #Hctx2, -, -, #Hlibw2, #Hridw2⟩
   · iframe #
     isplitr
     · iapply Hctr1 $$ Hct
@@ -268,6 +269,7 @@ theorem EtcdServer.RangeStream.wp_proof
     exact traceutil.fieldsWf_cons_string _ _ _
       (traceutil.fieldsWf_cons_string _ _ _ traceutil.fieldsWf_nil)
   ihave #Hlib2 := Hlibw2 $$ Hlib1
+  ihave #Hrid2 := Hridw2 $$ Hrid1
   ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
     iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$Hmd2 $Htok1]
@@ -282,12 +284,12 @@ theorem EtcdServer.RangeStream.wp_proof
   -- `if !r.Serializable { err := s.read.LinearizableReadNotify(ctx); trace.Step(..); if err != nil
   -- { return err } }`
   wp_join (Q := fun v => iprop(
-      (⌜v = executeVal⌝ ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗ traceutil.ownTrace trc false ∗
+      (⌜v = executeVal⌝ ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗ srvLgReader s ∗ traceutil.ownTrace trc false ∗
         «$res0_ptr» ↦ GoInterface.nil) ∨
       (∃ rei : GoInterfaceOk, ⌜v = returnVal #()⌝ ∗ trace_ptr ↦ trc ∗ srvReadReader s γr ∗
-        traceutil.ownTrace trc false ∗ applyErrIs (GoInterface.ok rei) ∗
+        srvLgReader s ∗ traceutil.ownTrace trc false ∗ applyErrIs (GoInterface.ok rei) ∗
         readErrIs (GoInterface.ok rei) ∗ «$res0_ptr» ↦ (GoInterface.ok rei : GoInterface))))
-    at next with [Hrr Hown0 trace «$res0»]
+    at next with [Hrr Hlr Hown0 trace «$res0»]
   · cases ser
     · -- linearizable: the read index first
       (try wp_auto)
@@ -297,9 +299,9 @@ theorem EtcdServer.RangeStream.wp_proof
       subst Hrdeq
       imod saved_pred_alloc (fun _ : List EntryModel => iprop(True : IProp GF)) DFrac.discard trivial
         with ⟨%g, #Hg⟩
-      wp_apply HisRead' $$ %ctx2 %_ %c %g %(fun _ : List EntryModel => iprop(True : IProp GF)) [Hrr]
-        as %rerr ⟨Hrr, #HrE, #HrdE, -⟩
-      · iframe #; iframe Hrr
+      wp_apply HisRead' $$ %ctx2 %_ %c %g %(fun _ : List EntryModel => iprop(True : IProp GF)) [Hrr Hlr]
+        as %rerr ⟨Hrr, Hlr, #HrE, #HrdE, -⟩
+      · iframe #; iframe Hrr Hlr
         iunfold kvDep; iright; ipureintro; rfl
       ihave Hrr : srvReadReader s γr $$ [Hrr]
       · iunfold srvReadReader; iexists _; iframe Hread Hrr
@@ -314,20 +316,20 @@ theorem EtcdServer.RangeStream.wp_proof
         iexists rei
         isplitr
         · ipureintro; rfl
-        iframe trace Hrr Hown0 HrE HrdE «$res0»
+        iframe trace Hrr Hlr Hown0 HrE HrdE «$res0»
       | nil =>
         wp_auto
         ileft
         isplitr
         · ipureintro; rfl
-        iframe trace Hrr Hown0 «$res0»
+        iframe trace Hrr Hlr Hown0 «$res0»
     · (try wp_auto)
       ileft
       isplitr
       · ipureintro; rfl
-      iframe trace Hrr Hown0 «$res0»
-  iintro (⟨%Hv, trace, Hrr, Hown0, «$res0»⟩ |
-    ⟨%rei, %Hv, trace, Hrr, Hown0, #HrE, #HrdE, «$res0»⟩)
+      iframe trace Hrr Hlr Hown0 «$res0»
+  iintro (⟨%Hv, trace, Hrr, Hlr, Hown0, «$res0»⟩ |
+    ⟨%rei, %Hv, trace, Hrr, Hlr, Hown0, #HrE, #HrdE, «$res0»⟩)
   rotate_left
   · -- the read index's error: return it
     subst Hv

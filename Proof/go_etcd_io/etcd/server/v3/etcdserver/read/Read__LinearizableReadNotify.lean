@@ -7,6 +7,9 @@ module
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.read.Read__LinearizableReadNotify
 public import Spec.context.ErrDone
 
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.requestid.FromContext
+public import Spec.go_uber_org.zap.Uint64
+public import Spec.go_uber_org.zap.Logger__Debug
 @[expose] public section
 
 set_option linter.unusedSectionVars false
@@ -27,6 +30,28 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.read.Assumptions]
 
 set_option hygiene false in
+/-- (etcd#21401) After the notifier's close: the context's request id, the debug log through the
+server's logger (the caller's `LN`), then `return nc.err`. -/
+local macro "lrn_log" : tactic => `(tactic| (
+  (try wp_auto)
+  wp_apply hFromCtx ctx reqIdRes (fun _ h => h) $$ [] as %x -
+  · iframe #
+  (try wp_auto)
+  wp_apply hZU as %f1 -
+  (try wp_auto)
+  wp_apply hZU as %f2 -
+  wp_apply wp_slice_literal
+  isplitr
+  · ipureintro; rfl
+  iintro %fs ⟨-, -⟩
+  (try wp_auto)
+  wp_apply HLgr $$ [HLN] as %lg ⟨#Hlgz, HLN⟩
+  · iexact HLN
+  wp_apply hD lg _ _ $$ []
+  · iframe #
+  (try wp_auto)))
+
+set_option hygiene false in
 /-- The notifier's case of the final `select`: its close tells `notified`. -/
 local macro "notify_nc_clause" : tactic => `(tactic| (
   simp only [chan.blockingClausePre]
@@ -38,14 +63,14 @@ local macro "notify_nc_clause" : tactic => `(tactic| (
   iapply broadcast_chan_receive _ _ _ _ _ $$ Hbc
   iintro ⟨#HQ, -⟩
   iunfold notified at HQ
-  icases HQ with ⟨%err, #He, #HerrE, #HrE, #Hor⟩
+  icases HQ with ⟨%err, #He, #HerrE, #HrE, #Hor, %rid, #Hrid⟩
   icases Hor with (%Hne | #Hfz)
-  · wp_auto
-    iapply HΦ; iunfold readReader; iframe Hrr HerrE HrE; iintro %h; exact absurd h Hne
+  · lrn_log
+    iapply HΦ; iunfold readReader; iframe Hrr HLN HerrE HrE; iintro %h; exact absurd h Hne
   · imod read_frozenOk_readIndexOk γn γr c $$ Hfz Hlb with #Hok
     imod read_frozenOk_served γn γr c k g $$ Hfz Hlb Hidx with #Hsv
-    wp_auto
-    iapply HΦ; iunfold readReader; iframe Hrr HerrE HrE; iintro -; iframe Hok Hsv))
+    lrn_log
+    iapply HΦ; iunfold readReader; iframe Hrr HLN HerrE HrE; iintro -; iframe Hok Hsv))
 
 set_option hygiene false in
 /-- The server's `Done()` case of the final `select`: `ErrStopped`. -/
@@ -60,18 +85,26 @@ local macro "notify_done_clause" : tactic => `(tactic| (
   iintro ⟨-, -⟩
   ihave ⟨%eS, #HeS, #HaS⟩ := errVarLeaf_get _ $$ HStop
   wp_auto
-  iapply HΦ; iunfold readReader; iframe Hrr HaS
+  iapply HΦ; iunfold readReader; iframe Hrr HLN HaS
   isplitr
   · iunfold readErrIs; iright; iright; ileft; iexact HeS
   iintro %h; cases h))
 
 theorem read.Read.LinearizableReadNotify.wp_proof
-    (hED : context.ErrDone.spec (GF := GF) (hG := hG)) :
+    (hED : context.ErrDone.spec (GF := GF) (hG := hG))
+    (hFromCtx : requestid.FromContext.spec (GF := GF) (hG := hG))
+    (hZU : zap.Uint64.spec (GF := GF) (hG := hG))
+    (hD : zap.Logger.Debug.spec (GF := GF) (hG := hG)) :
     read.Read.LinearizableReadNotify.spec (GF := GF) (hG := hG) := by
-  intro r γr ctx cd c g Q F
-  wp_start as ⟨#Hpre, #Hctx, #Hc, Hrr, #HsQ, #HdQ⟩
+  intro r γr LN ctx cd c g Q F
+  wp_start as ⟨#Hpre, #Hctx, #HridOk, #Hc, Hrr, HLN, #HsQ, #HdQ⟩
+  iunfold context.reqIdOk at HridOk
   iunfold isReadPre at Hpre
-  icases Hpre with ⟨%srv, %wc, %γw, #Hsf, #Hdone, #Hwcf, #Hbag, #Hinv⟩
+  icases Hpre with ⟨%srv, %wc, %γw, #Hsf, #Hdone, #HlgS, #Hwcf, #Hbag, #Hinv⟩
+  ihave #Preq : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.requestid $$ []
+  · iPkgInit
+  ihave #Pzap : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
+  · iPkgInit
   iunfold readReader at Hrr
   ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -113,6 +146,10 @@ theorem read.Read.LinearizableReadNotify.wp_proof
   iunfold srvDoneOk at Hdone
   icases Hdone with ⟨%si, %Hsi, #HD⟩
   subst Hsi
+  iunfold readSrvLogger at HlgS
+  icases HlgS with ⟨%si', %Hsi', #HLgr⟩
+  simp only [GoInterface.ok.injEq] at Hsi'
+  subst Hsi'
   iunfold srvChanOk at HD
   ihave Hinit : (go_etcd_io.etcd.server.v3.etcdserver.read.readInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
@@ -177,7 +214,7 @@ theorem read.Read.LinearizableReadNotify.wp_proof
           · iapply Ha; iexists ce; iframe Hcv; ipureintro; rfl
           ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
           · iPkgInit
-          iapply HΦ; iunfold readReader; iframe Hrr Ha'
+          iapply HΦ; iunfold readReader; iframe Hrr HLN Ha'
           isplitr
           · iunfold readErrIs; iright; ileft
             iapply context.isCtxErr_of_Canceled $$ Pctx Hcv
@@ -193,7 +230,7 @@ theorem read.Read.LinearizableReadNotify.wp_proof
           ihave #Ha := applyErrIs_valLeaf _ hl hIs hty hkey hG hF HdeD $$ HDm
           ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
           · iPkgInit
-          iapply HΦ; iunfold readReader; iframe Hrr Ha
+          iapply HΦ; iunfold readReader; iframe Hrr HLN Ha
           isplitr
           · iunfold readErrIs; iright; ileft
             iapply context.isCtxErr_of_DeadlineExceeded $$ Pctx HeD

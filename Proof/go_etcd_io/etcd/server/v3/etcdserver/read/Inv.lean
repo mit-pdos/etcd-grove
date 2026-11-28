@@ -240,6 +240,17 @@ def srvStopOk (si : GoInterfaceOk) (m : GoString) : IProp GF :=
 def srvDoneOk (srv : GoInterface) : IProp GF :=
   iprop(∃ si : GoInterfaceOk, ⌜srv = GoInterface.ok si⌝ ∗ srvChanOk si go!"Done")
 
+/-- **The server's `Logger()` with the caller's resource `LN`** (persistent; etcd#21401: the read
+notifier's waiters log through it, `LinearizableReadNotify`). -/
+def readSrvLogger (srv : GoInterface) (LN : IProp GF) : IProp GF :=
+  iprop(∃ si : GoInterfaceOk, ⌜srv = GoInterface.ok si⌝ ∗
+    □ ({{ LN }} (App (Val #(methods si.ty go!"Logger" si.v)) (Val #()))
+      {{ (l : Loc), RET #l; zapLoggerOk l ∗ LN }}))
+
+instance readSrvLogger_persistent (srv : GoInterface) (LN : IProp GF) :
+    Persistent (readSrvLogger (GF := GF) srv LN) := by
+  unfold readSrvLogger; infer_instance
+
 /-- **The `server` interface value `srv`** (persistent; unit 4b discharges it for `*EtcdServer`):
 * `Done()`, `Stopping()`, `LeaderChanged()`, `FirstCommitInTermNotify()`: channels closed, never
   sent on, with no content (`bcastChan`; `Stopping()`'s buffered, `stopChan`: 2026-10-13, unit 4c);
@@ -411,10 +422,10 @@ theorem readCtxMinted_of_mint (γr : ReadNames) (γi : IdNames) :
 
 /-- **What `LinearizableReadNotify` needs of `r`** (persistent): the server's `Done()`, the
 wake-up channel (a bag of `struct{}`), the read invariant. -/
-def isReadPre (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState := kvStOff γr.kv) :
-    IProp GF :=
+def isReadPre (r : Loc) (γr : ReadNames) (LN : IProp GF)
+    (F : List EntryModel → KVState := kvStOff γr.kv) : IProp GF :=
   iprop(∃ (srv : GoInterface) (wc : Loc) (γw : ChanNames),
-    readServerAddr r ↦□ srv ∗ srvDoneOk srv ∗
+    readServerAddr r ↦□ srv ∗ srvDoneOk srv ∗ readSrvLogger srv LN ∗
     readWaitCAddr r ↦□ wc ∗ isChanBag γw wc (V := Unit) (fun _ => iprop(True)) ∗
     readInv γr F)
 
@@ -434,8 +445,9 @@ def isReadLoopPre (r : Loc) (γr : ReadNames)
     readInv γr F ∗ sync.isRWMutexGuard (readMuAddr r) (readMuP r γr) ∗ context.isClosedchanInit ∗
     readCompose γr F ∗ readCtxMinted γr)
 
-instance isReadPre_persistent (r : Loc) (γr : ReadNames) (F : List EntryModel → KVState) :
-    Persistent (isReadPre (GF := GF) r γr F) := by
+instance isReadPre_persistent (r : Loc) (γr : ReadNames) (LN : IProp GF)
+    (F : List EntryModel → KVState) :
+    Persistent (isReadPre (GF := GF) r γr LN F) := by
   unfold isReadPre; infer_instance
 instance isReadLoopPre_persistent (r : Loc) (γr : ReadNames)
     (RQ : w64 → w64 → (List EntryModel → IProp GF) → IProp GF)

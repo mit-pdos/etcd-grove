@@ -31,8 +31,8 @@ theorem read.NewRead.wp_proof
     (hNN : read.newNotifier.spec (GF := GF) (hG := hG))
     (hNotify : read.Read.LinearizableReadNotify.spec (GF := GF) (hG := hG)) :
     read.NewRead.spec (GF := GF) (hG := hG) := by
-  intro srv rf γr x F
-  wp_start as ⟨#Hd, #Hcci, Hgx⟩
+  intro srv rf γr x F LN
+  wp_start as ⟨#Hd, #Hlgs, #Hcci, Hgx⟩
   iapply wp_fupd
   wp_auto
   wp_apply chan.wp_make2 (V := Unit) (W64 1) as %wc %γw ⟨#Hwc, -, Hwo⟩
@@ -64,17 +64,17 @@ theorem read.NewRead.wp_proof
   icases sync.ownRWMutex_slots_guard _ _ $$ Hslots with ⟨Hslots, #Hguard⟩
   ihave #Hrd : readInv (GF := GF) γr F $$ []
   · iunfold readInv; iexact Hinv
-  ihave #Hpre : isReadPre (GF := GF) r γr F $$ []
+  ihave #Hpre : isReadPre (GF := GF) r γr LN F $$ []
   · iunfold isReadPre
     iexists srv, wc, γw
-    iframe server waitC Hbag Hrd Hd
+    iframe server waitC Hbag Hrd Hd Hlgs
   imodintro
   iapply HΦ
   isplitr
   · iunfold isReadNotify
-    iintro !> %ctx %cd %c %g %Q %Φ' !> ⟨#Hctx, #Hc, Hrr, #HsQ, #HdQ⟩ HΦ'
-    iapply hNotify r γr ctx cd c g Q F $$ [Hrr] HΦ'
-    iframe #; iframe Hrr
+    iintro !> %ctx %cd %c %g %Q %Φ' !> ⟨#Hctx, #Hrid, #Hc, Hrr, HLN, #HsQ, #HdQ⟩ HΦ'
+    iapply hNotify r γr LN ctx cd c g Q F $$ [Hrr HLN] HΦ'
+    iframe #; iframe Hrr HLN
   isplitr
   · iintro !> %RQ %LR %NR #Hsrv #Hraft #Hcomp #Hmint
     iunfold isReadLoopPre

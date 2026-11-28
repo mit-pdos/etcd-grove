@@ -19,6 +19,7 @@ public import Spec.go_uber_org.zap.Error
 public import Spec.go_uber_org.zap.Uint64
 public import Spec.go_uber_org.zap.Logger__Debug
 public import Spec.go_uber_org.zap.Logger__Warn
+public import Proof.context.ReqKeys
 
 @[expose] public section
 
@@ -73,7 +74,7 @@ theorem EtcdServer.ensureLeadership.wp_proof
   · iPkgInit
   ihave #Hlck' := Hlck
   iunfold srvLeadCheckOk at Hlck'
-  icases Hlck' with ⟨⟨%mu, #Hmu, #Htp⟩, -, ⟨%ctx, %cd, #Hctxf, #Hctxi, -⟩⟩
+  icases Hlck' with ⟨⟨%mu, #Hmu, #Htp⟩, -, ⟨%ctx, %cd, #Hctxf, #Hctxi, #Hctxbg⟩⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   wp_apply hLg s w.lg $$ [Hlgr] as ⟨#Hl0, Hlgr⟩
@@ -122,7 +123,7 @@ theorem EtcdServer.ensureLeadership.wp_proof
     wp_apply hReqT (structFieldRef EtcdServer go!"Cfg" s) rv.electionTicks rv.tickMs as %tmo -
     · iframe #
     (try wp_auto)
-    wp_apply context.wp_WithTimeout ctx cd tmo $$ [] as %cctx %γc %cancel %dl ⟨#Hcancel, #Hcctx, -⟩
+    wp_apply context.wp_WithTimeout ctx cd tmo $$ [] as %cctx %γc %cancel %dl ⟨#Hcancel, #Hcctx, #Hcvf⟩
     · iframe #
     (try wp_auto)
     -- `s.read.LinearizableReadNotify(ctx)`, with the read loop's slot, at the committed index `0`
@@ -142,9 +143,18 @@ theorem EtcdServer.ensureLeadership.wp_proof
     ihave #Hdep : kvDep (GF := GF) γr.kv (fun (_ : List EntryModel) => iprop(True))
         (kvStM E.authOn γr.kv) $$ []
     · iunfold kvDep; iright; ipureintro; rfl
-    wp_apply HisRead' $$ %cctx %_ %(W64 0) %g %(fun (_ : List EntryModel) => iprop(True)) [Hrrd]
-      as %rerr ⟨Hrrd, -, -, -⟩
-    · iframe Hdep Hg Hc0; iframe Hrrd; iunfold mvcc.txnCtx; iright; iexact Hcctx
+    -- (etcd#21401) the child of `s.ctx` (a child of `Background()`) has no request id
+    ihave #Hrid : context.reqIdOk (GF := GF) cctx $$ []
+    · iapply context.reqIdOk_of_is cctx (W64 0)
+      iapply reqIdIs_of_ctxValue cctx (· = GoInterface.nil) (W64 0) (fun v h => Or.inl ⟨h, rfl⟩)
+      iframe #
+      iunfold _root_.Perennial.context.ctxValueFrom at Hcvf Hctxbg
+      iapply Hcvf $$ %requestIdKeyAny %_ %requestIdKeyAny_notIntPtr
+      iapply Hctxbg $$ %requestIdKeyAny %_ %requestIdKeyAny_notIntPtr
+      iapply _root_.Perennial.context.ctxValue_background
+    wp_apply HisRead' $$ %cctx %_ %(W64 0) %g %(fun (_ : List EntryModel) => iprop(True)) [Hrrd Hlgr]
+      as %rerr ⟨Hrrd, Hlgr, -, -, -⟩
+    · iframe Hdep Hg Hc0 Hrid; iframe Hrrd Hlgr; iunfold mvcc.txnCtx; iright; iexact Hcctx
     ihave Hrrd : srvReadReader s γr $$ [Hrrd]
     · iunfold srvReadReader; iexists _; iframe Hread Hrrd
     (try wp_auto)

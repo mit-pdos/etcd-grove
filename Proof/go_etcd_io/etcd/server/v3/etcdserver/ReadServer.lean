@@ -44,6 +44,23 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
+/-- **`*EtcdServer`'s `Logger()` with a caller's `lgMu` reader slot** (`readSrvLogger`; etcd#21401: what
+`NewRead` gives the read notifier's waiters, which log through it). -/
+theorem readSrvLogger_of_server (hLg : EtcdServer.Logger.spec (GF := GF) (hG := hG)) (s lg : Loc) :
+    isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗ srvLgAddr s ↦□ lg ∗
+        zapLoggerOk lg ⊢
+      readSrvLogger (interface.mkOk (go.GoType.PointerType EtcdServer.ty) #s) (srvLgReader s) := by
+  iintro ⟨#Hpkg, #Hlgf, #Hlgn⟩
+  iunfold readSrvLogger
+  iexists ⟨go.GoType.PointerType EtcdServer.ty, #s⟩
+  isplitr
+  · ipureintro; rfl
+  iintro !> %Φ !> Hlg HΦ
+  wp_apply hLg s lg $$ [Hlg] as ⟨#Hnn, Hlg⟩
+  · iframe #; iframe Hlg
+  iapply HΦ
+  iframe Hlg Hnn
+
 /-- **`*EtcdServer` meets the read loop's `server` contract, in either auth mode** (see the file
 header; the auth plan's E3r: the views and `AppliedIndex` in the mode). -/
 theorem isReadServer_of_serverM (on : Bool)

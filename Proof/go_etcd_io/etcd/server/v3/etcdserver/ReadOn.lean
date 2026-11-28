@@ -69,7 +69,7 @@ theorem kvStM_true (γk : KVNames) : kvStM true γk = kvStOn γk srvAuthSt0 := r
 notifier at the mode's state function, `srvAppliedInvM` and `srvKVInvsM`). -/
 def srvReadFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v : ReadFields) :
     IProp GF :=
-  iprop(srvReadAddr s ↦□ v.read ∗ isReadNotify v.read γr (kvStM on γr.kv) ∗
+  iprop(srvReadAddr s ↦□ v.read ∗ isReadNotify v.read γr (srvLgReader s) (kvStM on γr.kv) ∗
     srvKVAddr s ↦□ v.kv ∗ □ mvcc.api.isMvcc v.kv E.γ ∗ ⌜v.kv = E.kv⌝ ∗
     srvLessorAddr s ↦□ v.lessor ∗ apply.isApplyLessor v.lessor E.γ E.Pk E.f E.BkTie E.RO E.RW ∗
     srvAuthStoreAddr s ↦□ v.auth ∗ apply.isAuthStore v.auth E.Pk E.f E.BkTie E.RD E.authMode E.RW ∗

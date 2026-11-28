@@ -298,7 +298,7 @@ theorem EtcdServer.Compact.wp_proof
   (try wp_auto)
   -- the trace: a new one (the context carries none)
   wp_apply hEnsure ctx1 _ none false v.lg _ slice.nil $$ []
-    as %ctx2 %trc ⟨⟨%Htrcnn, -⟩, Hown0, #Hct2, -, %vs2, #Hctx2t, Hctx2w, #Hspw2, #Hlibw2⟩
+    as %ctx2 %trc ⟨⟨%Htrcnn, -⟩, Hown0, #Hct2, -, %vs2, #Hctx2t, Hctx2w, #Hspw2, #Hlibw2, #Hridw2⟩
   · iframe Hctx1t
     isplitr
     · iexact Htrc1

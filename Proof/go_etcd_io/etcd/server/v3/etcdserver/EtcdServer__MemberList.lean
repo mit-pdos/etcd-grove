@@ -31,7 +31,7 @@ theorem EtcdServer.MemberList.wp_proof
     (hMem : membership.RaftCluster.Members.spec (GF := GF) (hG := hG)) :
     EtcdServer.MemberList.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr ctx cd tok r lin dq c g Q n
-  wp_start as ⟨#Hq, #Hr, #Hlb, #Hctx, #Hlib, #HtokC, HRD, Hlin, Hrr, #Hc, #HsQ, #HdQ⟩
+  wp_start as ⟨#Hq, #Hr, #Hlb, #Hctx, #Hlib, #Hrid, #HtokC, HRD, Hlin, Hrr, HLg, #Hc, #HsQ, #HdQ⟩
   ihave #Hau : srvAuthAt s E $$ []
   · iapply (srvAuthAt_of_viewsM E.authOn s E ρ γr); iframe #
   ihave #Hr' := Hr
@@ -62,7 +62,7 @@ theorem EtcdServer.MemberList.wp_proof
     rcases err with ei | _
     · (try wp_auto)
       iapply HΦ
-      iframe HRD Hlin Herr
+      iframe HRD Hlin Herr HLg
       isplitl [Hrr]
       · iunfold srvReadReader; iexists vr.read; iframe #; iframe Hrr
       isplitr
@@ -76,7 +76,7 @@ theorem EtcdServer.MemberList.wp_proof
       · iframe #
       (try wp_auto)
       iapply HΦ
-      iframe HRD Hlin Herr
+      iframe HRD Hlin Herr HLg
       isplitl [Hrr]
       · iunfold srvReadReader; iexists vr.read; iframe #; iframe Hrr
       isplitr
@@ -90,14 +90,14 @@ theorem EtcdServer.MemberList.wp_proof
   · (try wp_auto)
     iunfold isReadNotify at HRN
     ispecialize HRN $$ %ctx %cd %c %g %Q
-    wp_apply HRN $$ [$Hrr] as %err Herr
+    wp_apply HRN $$ [$Hrr $HLg] as %err Herr
     · iframe #
-    icases Herr with ⟨Hrr, #Herr, #HrdE, Hri⟩
+    icases Herr with ⟨Hrr, HLg, #Herr, #HrdE, Hri⟩
     (try wp_auto)
     rcases err with ei | _
     · (try wp_auto)
       iapply HΦ
-      iframe HRD Hlin Herr
+      iframe HRD Hlin Herr HLg
       isplitl [Hrr]
       · iunfold srvReadReader; iexists vr.read; iframe #; iframe Hrr
       isplitr
@@ -121,7 +121,7 @@ theorem EtcdServer.MemberList.wp_proof
       rcases err2 with ei | _
       · (try wp_auto)
         iapply HΦ
-        iframe HRD Hlin Herr2
+        iframe HRD Hlin Herr2 HLg
         isplitl [Hrr]
         · iunfold srvReadReader; iexists vr.read; iframe #; iframe Hrr
         isplitr
@@ -135,7 +135,7 @@ theorem EtcdServer.MemberList.wp_proof
         · iframe #
         (try wp_auto)
         iapply HΦ
-        iframe HRD Hlin Herr2
+        iframe HRD Hlin Herr2 HLg
         isplitl [Hrr]
         · iunfold srvReadReader; iexists vr.read; iframe #; iframe Hrr
         isplitr
