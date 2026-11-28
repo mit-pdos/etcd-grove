@@ -1,0 +1,12 @@
+{
+  "pr": 22966,
+  "outcome": "no-proof-change",
+  "first": {"start_utc": "2026-11-28T04:54:36Z", "end_utc": "2026-11-28T04:56:40Z", "vm_builds": 1, "vm_build_seconds": 0,
+            "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "go_conflicts": 0,
+            "note": "VM run started, killed before finishing; translation diff (Code/ only) left uncommitted"},
+  "followup": {"start_utc": "2026-11-28T07:32:01Z", "end_utc": "2026-11-28T07:42:58Z", "vm_builds": 2, "vm_build_seconds": 622,
+               "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0,
+               "note": "committed the first attempt's retranslation; check of record: lake build green, etcd-dist tcb --check passes, statement unchanged; second VM run is the cleanup"},
+  "total_from_c123838fbc": {"lean_lines_added": 0, "lean_lines_removed": 0, "code_lines_added": 2, "code_lines_removed": 2},
+  "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "functions_reproved": [], "spec_changes": []
+}
