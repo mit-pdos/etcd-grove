@@ -4937,3 +4937,24 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
 - **Proposed change.** The atomic specs' atomic updates become `ncfupd`s, as the channel specs' already are
   (`ChanAuBase`): a plain update is one (`ncfupd_of_fupd`), so existing clients are unaffected.
 - **Status.** Not yet proposed.
+
+## Slice literals of expressions (2026-11-28, hraft deployment value, helper A)
+
+- **Limitation.** Perennial's `pure_wp_array_lit` and `wp_slice_literal`/`wp_slice_literal_nonnull` step a
+  slice literal only when its elements are values, or a list of values fixed before it runs. A literal
+  whose elements are expressions (struct literals, inner slice literals: a deployment's
+  `[]Member{{RPC: …, Conf: …}, …}`) needs its elements chosen as it evaluates.
+- **Who needs it.** The deployment literals of the examples' top-level theorems: etcd/dist's
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/DeploymentLit.lean`) and the hraft kit's
+  (`Dsverify/Proof/github_com/hashicorp/raft/examples/hraftnet/DeploymentLit.lean`).
+- **Workaround.** `Proof/SliceLit.lean` (imports only Perennial; moved unchanged out of etcd/dist's
+  `DeploymentLit.lean`): `arrayLitKEe`, `arrayLiteralSize_unkeyed`, `wp_arrayLit_exprs_set_val`,
+  `wp_arrayLit_exprs_set`, `wp_arrayLit_exprs_fold`, `wp_slice_literal_ex`, `wp_sliceLit_exprs`, and the
+  helpers `bigSepL2_ownSlice_persist`, `bigSepL2_eq_map`. No axiom. Similar local copies:
+  `Dsverify/Proof/raxos/Proxy/SliceLit.lean`, `Proof/.../mvccfull/SliceLiteralEx.lean` and raft's
+  `LemmasEnts.lean` each prove a `wp_slice_literal_ex` (the first in namespace `Perennial`, the same name
+  as `Proof/SliceLit.lean`'s: no module imports both today).
+- **Proposed change.** These lemmas in Perennial's `Golang/Theory/ArrayLit.lean`/`Slice.lean` (one
+  `wp_slice_literal_ex`, the copies here retired onto it), `bigSepL2_eq_map`/`bigSepL2_ownSlice_persist` with
+  the big-op and slice lemmas. Facts about GooseLang only; no model change.
+- **Status.** Not yet proposed.
