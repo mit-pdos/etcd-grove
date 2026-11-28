@@ -40,7 +40,7 @@ abbrev NewStoreOnly.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗
       (kc ↦□ (go_etcd_io.etcd.client.v3.kubernetes.Client.mk cl
         (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
-          #kc)) ∗
+          #kc))) ∗
       k8sClient K cl ∗
       (∃ cx : GoInterface, structFieldRef go_etcd_io.etcd.client.v3.Client go!"ctx" cl ↦□ cx) }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.NewStoreOnly)) (Val #kc))
