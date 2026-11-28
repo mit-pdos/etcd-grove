@@ -29,7 +29,6 @@ namespace net.http
 
 section init
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]
 
 /-- **Trust-boundary axiom, interim**: `net/http`'s initializer establishes its package fact

@@ -79,7 +79,6 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt go_etcd_io.bbolt.internal.comm
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
@@ -123,7 +122,6 @@ open _root_.Perennial.fmt
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable [ExtSemantics fsExt] [FsSemOk] [hos : HasExt fsExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]

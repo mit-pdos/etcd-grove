@@ -38,7 +38,6 @@ open Iris Iris.BI Net EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remo
 
 section linked
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [NaInvG GF]
 variable [π : NetProtoGS] [ρ : RemoteGS]

@@ -37,7 +37,6 @@ namespace examples.epaxosnet
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics] [π : NetProtoGS]
 variable [examples.epaxosnet.Assumptions]
 

@@ -60,7 +60,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 section errVarLeafOfNew
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [_root_.Perennial.errors.Assumptions]

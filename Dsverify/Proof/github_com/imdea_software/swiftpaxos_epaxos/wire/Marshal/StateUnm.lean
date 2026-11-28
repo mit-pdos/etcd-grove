@@ -20,7 +20,6 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [state.Assumptions] [bufio.Assumptions] [io.Assumptions]
 variable [EpBufioDeps GF]

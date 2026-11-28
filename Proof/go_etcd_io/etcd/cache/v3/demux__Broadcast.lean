@@ -321,7 +321,6 @@ theorem demuxBC_chainEnd (c : DemuxCore) : chainEnd c.base c.stream = c.lastRev 
 
 section iris
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -421,7 +420,6 @@ end iris
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]

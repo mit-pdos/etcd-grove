@@ -61,7 +61,6 @@ open Iris Iris.BI go_etcd_io.etcd.pkg.v3.adt
 
 section links
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]

@@ -26,17 +26,17 @@ namespace EtcdGrove
 
 
 open Iris Iris.BI
-attribute [local instance] etcdFsExts etcdFsExtsSemantics etcdFsExtsInterp etcdFsExts_hasIdIssue etcdFsExts_hasReflect
+attribute [local instance] etcdFsExts etcdFsExtsSemantics etcdFsExtsInterp etcdFsExts_hasIdIssue
 
 open Robustness Fs
 
 theorem mvccfull_robust.premisesSat : premise_sat% mvccfull_robust.spec without [HEnv] := by
   intros
   have hr : RootForm (slashB :: go!"w") := rootForm_one _ (by decide)
-  exact ⟨slashB :: go!"w", freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), ())),
-    ⟨((), (), ((), ())), ∅⟩, fsInit_fsOneRoot _ hr, 0, List.mem_singleton.2 rfl,
-    (robustStart_one (σ := freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), ())))
-      (g := ⟨((), (), ((), ())), ∅⟩) (fresh_freshState _) (by exts_init)
+  exact ⟨slashB :: go!"w", freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ()),
+    ⟨((), (), ()), ∅⟩, fsInit_fsOneRoot _ hr, 0, List.mem_singleton.2 rfl,
+    (robustStart_one (σ := freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ()))
+      (g := ⟨((), (), ()), ∅⟩) (fresh_freshState _) (by exts_init)
       (by exts_init)).1⟩
 
 end EtcdGrove

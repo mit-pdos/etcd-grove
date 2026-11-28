@@ -56,7 +56,6 @@ theorem confProto_of_shared [GooseExts] [GooseSemantics] [GooseInterp] [HasExt n
 
 section await
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : raxos.examples.quepaxanet.Assumptions]

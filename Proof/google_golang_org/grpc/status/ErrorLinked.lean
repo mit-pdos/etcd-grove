@@ -20,7 +20,6 @@ namespace EtcdGrove
 
 section linked
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : Iris.HasLC} {GF : Iris.BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]

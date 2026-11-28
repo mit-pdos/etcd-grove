@@ -34,7 +34,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 section opaqueInits
 namespace go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.v3lockpb
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]

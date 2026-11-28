@@ -61,7 +61,6 @@ theorem prop_ids (c : w64) (hc : uint.nat c < 4) :
 
 section proofs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [π : NetProtoGS]
@@ -100,7 +99,6 @@ theorem wp_netBoxId (c : w64) :
 
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] 
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 /-- What a message to client `c`'s box means. -/
@@ -361,7 +359,6 @@ theorem agentMap_in : MapIn agentMap := by
 
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] 
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [G : GooseGlobalGS HasLC.hasLC GF]
 
 theorem allProtos_map (Γ : Names) (m : GMap w64 GoString) (hm : MapIn m) :

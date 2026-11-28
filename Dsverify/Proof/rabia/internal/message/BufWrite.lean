@@ -23,7 +23,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode model
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem : rabia.internal.message.Assumptions]

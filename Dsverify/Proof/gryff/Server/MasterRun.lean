@@ -36,7 +36,6 @@ abbrev rpcAddrOf (k : Nat) : GoString := replicaRpcAddr k
 
 section pure
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 
 /-- `Run`'s `Sprintf("%s:%d", addrList[i], portList[i]+1000)` of replica node `k`. -/
@@ -83,7 +82,6 @@ end pure
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [π : NetProtoGS] [sem : go.Semantics]
 variable [mA : gryff.src.masterlib.Assumptions]
 variable [net.rpc.Assumptions]

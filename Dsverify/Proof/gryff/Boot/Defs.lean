@@ -102,7 +102,6 @@ theorem gEx_cons_ne {PROP : Type _} [BI PROP] (q : GoString) (S : List GoString)
 
 section gen
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [GoSemanticsFunctions] [go.PreSemantics]
@@ -198,7 +197,6 @@ end gen
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 
@@ -235,7 +233,6 @@ end defs
 section rpcboot
 open Net
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
-variable [HasExt reflectExt]
 variable [GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [net.rpc.Assumptions] [net.http.Assumptions] [π : NetProtoGS]

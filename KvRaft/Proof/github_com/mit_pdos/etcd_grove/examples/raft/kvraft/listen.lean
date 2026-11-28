@@ -21,7 +21,6 @@ open Iris Iris.BI Iris.ProofMode Net
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [NetProtoGS]
 variable [sem : go.Semantics]

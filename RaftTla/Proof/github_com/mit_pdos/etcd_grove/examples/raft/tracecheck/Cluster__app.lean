@@ -65,7 +65,6 @@ theorem tc_toNat_sint' (k : w64) (_h : 0 ≤ sint.Z k) : (sint.Z k).toNat = sint
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [MemStorReg GF]
 variable [sem : go.Semantics]

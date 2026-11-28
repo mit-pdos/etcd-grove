@@ -116,7 +116,6 @@ theorem filepath.length_intercalate_sublist_lt {xs es : List (List w8)} (h : xs.
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]

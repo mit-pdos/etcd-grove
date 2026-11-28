@@ -27,7 +27,6 @@ theorem w64_of_w8_toNat (c : w8) : (W64 (uint.Z c)).toNat = c.toNat := by
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [epaxos.Assumptions] [bufio.Assumptions] [io.Assumptions]
 

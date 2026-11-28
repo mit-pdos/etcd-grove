@@ -35,7 +35,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 section opaqueInits
 namespace k8s_io.api.apps.v1
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]

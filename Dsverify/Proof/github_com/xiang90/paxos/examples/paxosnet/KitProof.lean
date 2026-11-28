@@ -32,7 +32,6 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem' : github_com.xiang90.paxos.examples.paxosnet.Assumptions]

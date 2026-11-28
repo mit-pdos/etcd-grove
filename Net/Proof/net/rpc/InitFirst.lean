@@ -40,7 +40,6 @@ namespace net.rpc
 
 section init
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem' : net.rpc.Assumptions] [π : NetProtoGS]
 

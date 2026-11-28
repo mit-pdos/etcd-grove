@@ -88,7 +88,6 @@ theorem fmt.fmtDirectives_pre_w (pre : GoString) (h : (W8 37 : w8) ∉ pre) :
 section sprintf
 open Iris Iris.BI Iris.ProofMode
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]

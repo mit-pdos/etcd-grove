@@ -38,7 +38,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.orch
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.orch.Assumptions]
 
@@ -81,7 +80,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client0
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.client0.Assumptions]
 
@@ -124,7 +122,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client1
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.client1.Assumptions]
 
@@ -167,7 +164,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client2
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.client2.Assumptions]
 
@@ -210,7 +206,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client3
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.client3.Assumptions]
 
@@ -253,7 +248,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client4
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.client4.Assumptions]
 
@@ -296,7 +290,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.client5
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.client5.Assumptions]
 
@@ -339,7 +332,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server1
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.server1.Assumptions]
 
@@ -382,7 +374,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server2
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.server2.Assumptions]
 
@@ -425,7 +416,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server3
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.server3.Assumptions]
 
@@ -468,7 +458,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server4
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.server4.Assumptions]
 
@@ -511,7 +500,6 @@ namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server5
 
 section boot
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
 variable [package_sem : cmd.server5.Assumptions]
 

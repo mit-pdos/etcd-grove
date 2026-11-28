@@ -29,7 +29,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
 
 section link
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [go.BasicIntoValInj]
 variable [net.rpc.Assumptions] [π : NetProtoGS]

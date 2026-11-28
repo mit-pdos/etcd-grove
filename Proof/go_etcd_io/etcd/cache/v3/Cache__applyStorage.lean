@@ -174,7 +174,6 @@ theorem applyResp_stale_same (cap : Nat) (st : StoreState) (r : RespModel) (Y : 
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [EM : EtcdModel GF]

@@ -61,7 +61,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 /-! ## The ghost-state bundle -/
 
-attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt trivialExts_hasReflect
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasExt
 
 /-- The universal camera at slot 0. -/
 @[instance_reducible] def tcGF_allG : AllG tcGF := ⟨⟨0, rfl⟩⟩
@@ -104,7 +104,7 @@ theorem tracecheck_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine init_adequate_below (GF := tcGF) github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.initialize'
     ((@! github_com.mit_pdos.etcd_grove.examples.raft.tracecheck.Main) #())
-    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial⟩ Hlctx Hinit
+    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial⟩ ⟨trivial, trivial⟩ Hlctx Hinit
     Hthreads (2 ^ 31) n κs t2 σ2 Hsteps fun hG HN HT => ?_
   letI : HeapGS .hasLC tcGF := heapWith hG lctx
   haveI : ThreadBoundLe tcGF (2 ^ 31) := ⟨Nat.le_of_eq HT⟩

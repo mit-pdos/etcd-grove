@@ -34,7 +34,6 @@ namespace github_com.gogo.protobuf.proto
 
 section init
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]
 
 /-- **Trust-boundary axiom** (the file header): `github.com/gogo/protobuf/proto`'s initialization. -/

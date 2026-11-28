@@ -95,7 +95,6 @@ theorem hs_client_bytes (c : Nat) (hc : c < 6) (x0 x1 : w8) :
 
 section ghost
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS HasLC.hasLC GF]
 variable [π : NetProtoGS] [qv : hyp.QpVocab GF]
 
@@ -191,7 +190,6 @@ end ghost
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem' : raxos.examples.quepaxanet.Assumptions]
 variable [π : NetProtoGS] [qv : hyp.QpVocab GF]
@@ -264,7 +262,6 @@ end defs
 
 section ops
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [package_sem' : raxos.examples.quepaxanet.Assumptions]
 variable [π : NetProtoGS] [qv : hyp.QpVocab GF]

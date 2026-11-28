@@ -45,7 +45,6 @@ theorem zigzag_unzigzag (u : w64) :
 
 section heap
 variable [GooseExts] [GooseSemantics] [GooseInterp] [GoGlobalContext]
-variable [HasExt reflectExt]
 variable {GF : BundledGFunctors} [hG : HeapGS .hasLC GF] [go.Semantics]
 variable [epaxos.Assumptions] [bufio.Assumptions] [io.Assumptions]
 variable [EpBufioDeps GF]

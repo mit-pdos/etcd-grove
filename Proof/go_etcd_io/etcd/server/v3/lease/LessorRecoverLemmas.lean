@@ -82,7 +82,6 @@ theorem recMap_size (xs : List ((w64 × w64 × w64) × Loc)) : GMap.size (recMap
 
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp]
-variable [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
