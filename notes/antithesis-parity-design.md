@@ -8,6 +8,11 @@ abbreviated `ant/`). Code citations are to the fork at `RAFT_REV = d2c16c5` (`et
 Statements only, no proofs. Where a name below is new it is marked **new**; everything else exists
 today with the cited text.
 
+**Status (2026-11-28).** This was the B0 design (statements only). B1 and B2 are now proved: B2's
+`raft_antithesis_robust_durable` (restarts and parallel writes) has no hypothesis (`notes/STATUS.md`,
+"Antithesis parity B2"); the B2 rows below whose feature is batching, async storage or split writes
+are staged to B2.5 (`notes/antithesis-b25-plan.md`), and B3's are not started.
+
 Three rules fix the design:
 
 * **R1. Exactness, not determinism.** An end relation must be true of raft and strong enough for the
