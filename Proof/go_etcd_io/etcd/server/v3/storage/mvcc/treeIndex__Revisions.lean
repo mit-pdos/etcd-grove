@@ -83,17 +83,17 @@ theorem mvcc.treeIndex.Revisions.wp_proof
   subst hr
   wp_if_destruct
   · -- `end == nil`: the one key, `ti.unsafeGet(key, atRev)`
-    wp_apply (hUnsafe ti t lg L sync.rfrac key k (W64 r) e0) $$ [$HtreeL] as %_ ⟨HtreeL, -⟩
+    wp_apply (hUnsafe ti t lg L sync.rfrac key k (W64 r) e0) $$ [$HtreeL] as %_ %_ ⟨HtreeL, -⟩
     · iframe #
       ipureintro
       exact hne
     have hstab := mvcc.reader_answerC log ilog pend L cmax Hcmp Hcnt' ⟨HwfL, HlenL, HpendL, HcsL⟩
       Hwf0 Hcs0 HLL.1 k r hrlt Hlen0 (by omega)
-    have hval : mvcc.kiGetVal ((mvcc.idxGet (mvcc.idxOfEntries L) k).getD mvcc.kiEmpty) (W64 r)
-        (GoInterface.ok e0) = mvcc.kiGetVal (mvcc.kiOfKey (mvcc.evsOf log) k) (W64 r) (GoInterface.ok e0) := by
-      unfold mvcc.kiGetVal; rw [hstab]
+    have hval : mvcc.kiGetValL ((mvcc.idxGet (mvcc.idxOfEntries L) k).getD mvcc.kiEmpty) (W64 r)
+        (GoInterface.ok e0) = mvcc.kiGetValL (mvcc.kiOfKey (mvcc.evsOf log) k) (W64 r) (GoInterface.ok e0) := by
+      unfold mvcc.kiGetValL; rw [hstab]
     rw [hval, mvcc.rangeTaken_true, mvcc.rangeTotal_true, mvcc.rangeAnswers_nil]
-    unfold mvcc.kiGetVal
+    unfold mvcc.kiGetValL
     cases hg : mvcc.kiGet (mvcc.kiOfKey (mvcc.evsOf log) k) (W64 r) with
     | none =>
       simp only [Option.map_none, Option.toList_none, List.map_nil, List.length_nil]
@@ -240,8 +240,8 @@ theorem mvcc.treeIndex.Revisions.wp_proof
           · iexact Hlgnn
           simp only [hne z hzL, Bool.false_eq_true, ↓reduceIte]
           icases Hres with ⟨%Hres, Hki⟩
-          obtain ⟨_, rfl⟩ := Hres
-          unfold mvcc.kiGetVal
+          obtain ⟨_, _, rfl⟩ := Hres
+          unfold mvcc.kiGetValL
           cases hg : mvcc.kiGet z.2.2 (W64 r) with
           | none =>
             wp_auto

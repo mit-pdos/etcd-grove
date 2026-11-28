@@ -114,11 +114,12 @@ theorem tresOf_eq (op : TOp) (mop : linkv.MOp GoString GoString) (hop : decTOp o
     match res, m, h with
     | .range sel n, .range _ kvs more count, h =>
       simp only [client.opRespRel, Bool.false_eq_true, ↓reduceIte] at h
-      obtain ⟨-, kvs', hk, rfl⟩ := h
-      rw [rangeKvsOk_getOp _ _ _ hk]
+      obtain ⟨-, kvs', hk, hm⟩ := h
       have hl : txn.leaseZ (txn.fastKeysOnly (linkv.getOp op.Key')) = id := by
         funext v; simp [txn.leaseZ, txn.fastKeysOnly, txn.rangeOpOf, op_simps]
-      rw [hl, List.map_id]
+      rw [hl, List.map_id, List.map_id] at hm
+      subst hm
+      rw [rangeKvsOk_getOp _ _ _ hk]
       simp only [tresOf, if_pos h0, linkv.resOf]
       cases sel <;> rfl
   · rw [if_neg h0] at hop

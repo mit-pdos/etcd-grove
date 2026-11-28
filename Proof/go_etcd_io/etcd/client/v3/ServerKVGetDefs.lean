@@ -153,8 +153,8 @@ theorem wire_answer (o : OpFull) (hx : o.getExact) (st kvs : List EtcdKv) (more 
     (wire_sort o hx).2.2 h (wire_not_cutEarly o hx)
   rw [wire_fastKeysOnly o hx] at hk
   have hk' : kvs = kvs' := by
-    rw [hk]; conv => rhs; rw [← List.map_id kvs']
-    congr 1
+    have hid : txn.leaseZ false = id := by funext v; rfl
+    rw [hid, List.map_id, List.map_id] at hk; exact hk
   subst hk'
   rw [wire_rangeSel] at hok hm
   refine ⟨wire_rangeKvsOk o hx _ _ hok, ?_⟩
@@ -162,7 +162,7 @@ theorem wire_answer (o : OpFull) (hx : o.getExact) (st kvs : List EtcdKv) (more 
   · rw [ec, el, hco] at hm
     rw [hm rfl hx.2.2.1]
     simp
-  · obtain ⟨l, ⟨hperm, -⟩, hmore, -⟩ := h
+  · obtain ⟨l, ⟨hperm, -⟩, hmore, -⟩ := txn.srvRangeOk_notFast (wire_fastKeysOnly o hx) h
     have hpre : txn.srvPre (rangeWireOf o) st = [] := by
       unfold txn.srvPre; rw [ec, hco]; rfl
     rw [hpre] at hperm

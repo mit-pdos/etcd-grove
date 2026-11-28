@@ -104,9 +104,18 @@ read). -/
 theorem srvRangeOk_keys (o : OpFull) (st kvs : List EtcdKv) (more : Bool)
     (h : txn.srvRangeOk o st kvs more) :
     ∀ kv ∈ kvs, inRange o.key o.base.rangeEnd kv.key = true := by
-  obtain ⟨l, ⟨hperm, -⟩, -, rfl⟩ := h
   intro kv hkv
-  obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hkv
+  -- the leases of a fast keys-only read aside (etcd#22245): `srvRangeOk0` of the leases zeroed
+  have h0 := txn.srvRangeOk_map o st kvs more h
+  have hkv0 : txn.leaseZ (txn.fastKeysOnly o) kv ∈ kvs.map (txn.leaseZ (txn.fastKeysOnly o)) :=
+    List.mem_map_of_mem hkv
+  have hkey : (txn.leaseZ (txn.fastKeysOnly o) kv).key = kv.key := by
+    unfold txn.leaseZ; split <;> rfl
+  rw [← hkey]
+  generalize kvs.map (txn.leaseZ (txn.fastKeysOnly o)) = kvs0 at h0 hkv0
+  generalize txn.leaseZ (txn.fastKeysOnly o) kv = kv0 at hkv0 ⊢
+  obtain ⟨l, ⟨hperm, -⟩, -, rfl⟩ := h0
+  obtain ⟨v, hv, rfl⟩ := List.mem_map.1 hkv0
   have hvl : v ∈ l := by
     unfold txn.srvTrunc at hv
     split at hv
@@ -577,14 +586,19 @@ theorem t1_reads (k v : GoString) (r : w64) (s : List EtcdKv) (skip : Bool) (m :
     unfold opRespRel at h
     split at h
     · intro kv hkv; simp_all
-    obtain ⟨-, kvs', hk, rfl⟩ := h
+    obtain ⟨-, kvs', hk, hm⟩ := h
     intro kv hkv
-    obtain ⟨w, hw, rfl⟩ := List.mem_map.1 hkv
+    have hkey : ∀ x : EtcdKv,
+        (txn.leaseZ (txn.fastKeysOnly (rangeWireOf (opGetModel lo [withRangeM hi]))) x).key = x.key := by
+      intro x; unfold txn.leaseZ; split <;> rfl
+    have hkv' := List.mem_map_of_mem
+      (f := txn.leaseZ (txn.fastKeysOnly (rangeWireOf (opGetModel lo [withRangeM hi])))) hkv
+    rw [hm] at hkv'
+    obtain ⟨w, hw, hwe⟩ := List.mem_map.1 hkv'
     obtain ⟨u, hu, hue⟩ := rangeKvsOk_keys _ _ _ hk w hw
     have hin := (List.mem_filter.1 (List.mem_filter.1 hu).1).2
     rw [get_ab_ok.2.2.1, get_ab_ok.2.2.2] at hin
-    have : (txn.leaseZ (txn.fastKeysOnly (rangeWireOf (opGetModel lo [withRangeM hi]))) w).key =
-        w.key := by unfold txn.leaseZ; split <;> rfl
+    have : kv.key = w.key := by rw [← hkey kv, ← hwe, hkey w]
     rw [this, ← hue]; exact hin
   | _ => trivial
 

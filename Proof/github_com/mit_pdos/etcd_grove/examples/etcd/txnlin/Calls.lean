@@ -83,7 +83,8 @@ variable [GooseExts]
 theorem srvRangeOk_list (s kvs : List EtcdKv) (more : Bool)
     (h : txn.srvRangeOk (linkv.listOp listFrom listTo) s kvs more) :
     kvs = s.filter (fun v => inRange listFrom listTo v.key) ∧ more = false := by
-  obtain ⟨L, hsort, hmore, hkvs⟩ := h
+  obtain ⟨L, hsort, hmore, hkvs⟩ := txn.srvRangeOk_notFast
+    (by first | rfl | decide | simp [txn.fastKeysOnly]) h
   have hpre : txn.srvPre (linkv.listOp listFrom listTo) s =
       s.filter (fun v => inRange listFrom listTo v.key) := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]

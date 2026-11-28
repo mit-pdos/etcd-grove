@@ -114,7 +114,8 @@ theorem srvRangeOk_page (pfx start : GoString) (rev lim : w64) (s : KVStore)
     unfold pageKvsL; rw [hsc]
   rw [hpg]
   refine ⟨?_, ?_⟩
-  · obtain ⟨L, hsort, -, hkvs⟩ := h
+  · obtain ⟨L, hsort, -, hkvs⟩ := txn.srvRangeOk_notFast
+      (by first | rfl | decide | simp [txn.fastKeysOnly]) h
     have hord : (pageOp pfx start rev lim).effSortOrder = W64 0 := by
       simp [OpFull.effSortOrder]
     have hL : L = txn.srvPre (pageOp pfx start rev lim) s.kvs := by

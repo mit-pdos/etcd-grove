@@ -39,13 +39,21 @@ theorem revVal_eta (r : Revision) : revVal ⟨r.Main', r.Sub'⟩ = r := by cases
 @[simp] theorem revOf_main (r : Revision) : (revOf r).main = r.Main' := rfl
 @[simp] theorem revOf_sub (r : Revision) : (revOf r).sub = r.Sub' := rfl
 
-/-- What `keyIndex.get` returns (`modified, created, ver, err`), with `e` the value of
+/-- What `treeIndex.Get` returns (`modified, created, ver, err`), with `e` the value of
 `ErrRevisionNotFound` and `cs` the sub-revision of the generation's `created` field, which the
 model leaves out (`Gen`). -/
 def kiGetVal (ki : KeyIndex) (atRev : w64) (e : GoInterface) (cs : w64) : val :=
   match kiGet ki atRev with
   | some (m, c, v) => PairV (PairV (PairV #(revVal m) #(revVal ⟨c, cs⟩)) #v) #(GoInterface.nil)
   | none => PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #e
+
+/-- What `keyIndex.get` returns (`modified, created, ver, leaseID, err`): `kiGetVal`'s, with the
+lease `l` stored with the revision found (etcd#22245), which the model leaves out (`ownGen`: no
+proof here needs it); `lease.NoLease` when there is none. -/
+def kiGetValL (ki : KeyIndex) (atRev : w64) (e : GoInterface) (cs l : w64) : val :=
+  match kiGet ki atRev with
+  | some (m, c, v) => PairV (PairV (PairV (PairV #(revVal m) #(revVal ⟨c, cs⟩)) #v) #l) #(GoInterface.nil)
+  | none => PairV (PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(W64 0)) #e
 
 end defs
 
@@ -99,11 +107,51 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- The Go `generation` value `gv` holds the model generation `gm`: its `ver` and `created`'s
-main revision (`Gen`: its sub-revision is the field's own), and its revisions in the slice `revs` (at fraction `dq`, with the slice's capacity at the same
-fraction: `put` appends to it). -/
+main revision (`Gen`: its sub-revision is the field's own), and its revisions in the slice `revs`
+(at fraction `dq`, with the slice's capacity at the same fraction: `put` appends to it), each
+with a lease (etcd#22245's `revisionLease`) the model leaves out: no proof here reads it. -/
 def ownGen (gv : generation) (gm : Gen) (dq : DFrac) : IProp GF :=
   iprop(⌜gv.ver' = gm.ver ∧ gv.created'.Main' = gm.created⌝ ∗
-    gv.revs' ↦*{dq} gm.revs.map revVal ∗ ownSliceCap Revision gv.revs' dq)
+    ∃ rls : List revisionLease, ⌜rls.map revisionLease.revision' = gm.revs.map revVal⌝ ∗
+      gv.revs' ↦*{dq} rls ∗ ownSliceCap revisionLease gv.revs' dq)
+
+/-- `ownGen` from its parts. -/
+theorem ownGen_intro (gv : generation) (gm : Gen) (dq : DFrac) (rls : List revisionLease)
+    (h1 : gv.ver' = gm.ver ∧ gv.created'.Main' = gm.created)
+    (h2 : rls.map revisionLease.revision' = gm.revs.map revVal) :
+    gv.revs' ↦*{dq} rls ∗ ownSliceCap revisionLease gv.revs' dq ⊢ ownGen (GF := GF) gv gm dq := by
+  iintro ⟨Hr, Hc⟩
+  unfold ownGen
+  isplitl []
+  · ipureintro; exact h1
+  iexists rls
+  iframe Hr Hc
+  ipureintro; exact h2
+
+/-- The revisions of a generation's slice, with their leases. -/
+theorem rls_lookup {rls : List revisionLease} {revs : List Rev}
+    (h : rls.map revisionLease.revision' = revs.map revVal) {i : Nat} {r : Rev}
+    (hr : revs[i]? = some r) : ∃ rl : revisionLease, rls[i]? = some rl ∧ rl.revision' = revVal r := by
+  have := congrArg (fun l => l[i]?) h
+  simp only [List.getElem?_map, hr, Option.map_some] at this
+  cases hx : rls[i]? with
+  | none => rw [hx] at this; simp at this
+  | some rl => rw [hx] at this; simp only [Option.map_some, Option.some.injEq] at this; exact ⟨rl, rfl, this⟩
+
+/-- A lookup in the generation's revisions (as `Revision` values) is one in its slice's
+elements. -/
+theorem rls_lookup_map {rls : List revisionLease} {revs : List Rev}
+    (h : rls.map revisionLease.revision' = revs.map revVal) {i : Nat} {v : Revision}
+    (hv : (revs.map revVal)[i]? = some v) :
+    ∃ rl : revisionLease, rls[i]? = some rl ∧ rl.revision' = v := by
+  rw [← h, List.getElem?_map] at hv
+  cases hx : rls[i]? with
+  | none => rw [hx] at hv; simp at hv
+  | some rl => rw [hx] at hv; simp only [Option.map_some, Option.some.injEq] at hv; exact ⟨rl, rfl, hv⟩
+
+theorem rls_length {rls : List revisionLease} {revs : List Rev}
+    (h : rls.map revisionLease.revision' = revs.map revVal) : rls.length = revs.length := by
+  simpa using congrArg List.length h
 
 /-- A `generation` points-to as its fields (loads through a fractional struct points-to need
 the field's own points-to). -/
@@ -272,6 +320,79 @@ theorem ownGens_acc_z (gs : GoSlice) (gens : List Gen) (dq : DFrac) (i : Int) (g
   have e : i = ((i.toNat : Nat) : Int) := by omega
   rw [e]
   exact ownGens_acc gs gens dq i.toNat gm h
+
+/-- The `i`-th element of a slice, borrowed and given back unchanged (a field of it is read). -/
+theorem slice_elem_borrow {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V]
+    (s : GoSlice) (dq : DFrac) (vs : List V) (i : Int) (v : V)
+    (hpos : 0 ≤ i) (hlk : vs[i.toNat]? = some v) :
+    (s ↦*{dq} vs : IProp GF) ⊢
+      typedPointsto (sliceIndexRef V i s) v dq ∗
+      (typedPointsto (sliceIndexRef V i s) v dq -∗ s ↦*{dq} vs) := by
+  iintro Hs
+  icases ownSlice_elem_acc i v s dq vs hpos hlk $$ Hs with ⟨Hv, Hback⟩
+  iframe Hv
+  iintro Hv
+  ihave Hs := Hback $$ %v Hv
+  rw [list_set_lookup_self vs i.toNat v hlk]
+  iexact Hs
+
+/-- A `revisionLease` points-to as its fields. -/
+theorem rl_split (l : Loc) (rl : revisionLease) (dq : DFrac) :
+    (l ↦{dq} rl : IProp GF) ⊢
+      l.[revisionLease, go!"revision"] ↦{dq} rl.revision' ∗
+        l.[revisionLease, go!"leaseID"] ↦{dq} rl.leaseID' ∗ ⌜l ≠ null⌝ := by
+  iintro H
+  ihave %Hn := typedPointsto_not_null _ _ _ $$ H
+  icases typedPointsto_split _ _ _ $$ H with H
+  simp only [TypedPointsto.typedPointstoDef]
+  iNamed H
+  iframe revision leaseID
+  ipureintro; exact Hn
+
+/-- The fields of a `revisionLease` as its points-to. -/
+theorem rl_combine (l : Loc) (rl : revisionLease) (dq : DFrac) (h : l ≠ null) :
+    l.[revisionLease, go!"revision"] ↦{dq} rl.revision' ∗
+      l.[revisionLease, go!"leaseID"] ↦{dq} rl.leaseID' ⊢ (l ↦{dq} rl : IProp GF) := by
+  iintro ⟨Hr, Hl⟩
+  iapply typedPointsto_combine _ _ _ h
+  simp only [TypedPointsto.typedPointstoDef]
+  iframe Hr Hl
+
+/-- The fields of the `i`-th `revisionLease` of a slice, borrowed and given back unchanged (they
+are read): its revision and its lease. -/
+theorem rls_fields_borrow (s : GoSlice) (dq : DFrac) (rls : List revisionLease) (i : Int)
+    (rl : revisionLease) (hpos : 0 ≤ i) (hlk : rls[i.toNat]? = some rl) :
+    (s ↦*{dq} rls : IProp GF) ⊢
+      (sliceIndexRef revisionLease i s).[revisionLease, go!"revision"] ↦{dq} rl.revision' ∗
+      (sliceIndexRef revisionLease i s).[revisionLease, go!"leaseID"] ↦{dq} rl.leaseID' ∗
+      ((sliceIndexRef revisionLease i s).[revisionLease, go!"revision"] ↦{dq} rl.revision' -∗
+        (sliceIndexRef revisionLease i s).[revisionLease, go!"leaseID"] ↦{dq} rl.leaseID' -∗
+        s ↦*{dq} rls) := by
+  iintro Hs
+  icases slice_elem_borrow s dq rls i rl hpos hlk $$ Hs with ⟨Hel, Hback⟩
+  icases rl_split _ _ _ $$ Hel with ⟨Hr, Hl, %Hnn⟩
+  iframe Hr Hl
+  iintro Hr Hl
+  iapply Hback
+  iapply rl_combine _ _ _ Hnn
+  iframe Hr Hl
+
+/-- The main revision of the `i`-th `revisionLease` of a slice, borrowed and given back. -/
+theorem rls_main_borrow (s : GoSlice) (dq : DFrac) (rls : List revisionLease) (i : Int)
+    (rl : revisionLease) (hpos : 0 ≤ i) (hlk : rls[i.toNat]? = some rl) :
+    (s ↦*{dq} rls : IProp GF) ⊢
+      (sliceIndexRef revisionLease i s).[revisionLease, go!"revision"].[Revision, go!"Main"] ↦{dq}
+        rl.revision'.Main' ∗
+      ((sliceIndexRef revisionLease i s).[revisionLease, go!"revision"].[Revision, go!"Main"] ↦{dq}
+        rl.revision'.Main' -∗ s ↦*{dq} rls) := by
+  iintro Hs
+  icases rls_fields_borrow s dq rls i rl hpos hlk $$ Hs with ⟨Hr, Hl, Hback⟩
+  icases rev_split _ _ _ $$ Hr with ⟨Hm, Hsb, %Hnn⟩
+  iframe Hm
+  iintro Hm
+  iapply Hback $$ [Hm Hsb] Hl
+  iapply rev_combine _ _ _ Hnn
+  iframe Hm Hsb
 
 /-- The last revision of a generation, as the slice holds it. -/
 theorem revs_last (revs : List Rev) (len : w64) (hne : revs ≠ [])

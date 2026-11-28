@@ -55,7 +55,7 @@ theorem mvcc.treeIndex.Get.wp_proof
   obtain ⟨HwfL, HlenL, HpendL, HcsL⟩ := HwfL
   (try wp_auto)
   -- `ti.unsafeGet(key, atRev)`
-  wp_apply (hUnsafe ti t lg L sync.rfrac key k atRev e) $$ [$HtreeL] as %cs ⟨HtreeL, -⟩
+  wp_apply (hUnsafe ti t lg L sync.rfrac key k atRev e) $$ [$HtreeL] as %cs %l ⟨HtreeL, -⟩
   · iframe #
     ipureintro
     exact entries_not_emptyC L _ cmax HLL.1
@@ -73,9 +73,10 @@ theorem mvcc.treeIndex.Get.wp_proof
   have hval : mvcc.kiGetVal ((mvcc.idxGet (mvcc.idxOfEntries L) k).getD mvcc.kiEmpty) atRev
       (GoInterface.ok e) cs = mvcc.kiGetVal (mvcc.kiOfKey (mvcc.evsOf log) k) atRev (GoInterface.ok e) cs := by
     unfold mvcc.kiGetVal; rw [hr, hstab]
-  rw [hval]
-  obtain ⟨m, c, v, i, hp⟩ := kiGetVal_pairs (mvcc.kiOfKey (mvcc.evsOf log) k) atRev (GoInterface.ok e) cs
-  rw [hp]
+  obtain ⟨m, c, v, l', i, hp, hpL⟩ := kiGetValL_split
+    ((mvcc.idxGet (mvcc.idxOfEntries L) k).getD mvcc.kiEmpty) atRev (GoInterface.ok e) cs l
+  rw [hval] at hp
+  rw [hpL]
   wp_auto
   -- the deferred `ti.RUnlock()`
   rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RUnlock")]

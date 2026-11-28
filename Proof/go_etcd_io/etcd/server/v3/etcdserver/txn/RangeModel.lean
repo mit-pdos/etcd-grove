@@ -128,9 +128,23 @@ def srvTrunc (o : OpFull) (l : List EtcdKv) : List EtcdKv :=
 def respKv (o : OpFull) (v : EtcdKv) : EtcdKv :=
   if o.keysOnly then { v with value := [] } else v
 
-/-- **The response's key-values and `More`** for the state `s`. -/
-def srvRangeOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv) (more : Bool) : Prop :=
+/-- **The response's key-values and `More`** for the state `s`, as the server computed them
+until etcd#22245 (a fast keys-only read's leases zeroed, `kvRead`): `srvRangeOk` up to those
+leases (`srvRangeOk_map`), and `srvRangeOk` itself for any other read (`srvRangeOk_notFast`). -/
+def srvRangeOk0 (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv) (more : Bool) : Prop :=
   ∃ l, srvSorted o (srvPre o s) l ∧ more = srvMore o l ∧ kvs = (srvTrunc o l).map (respKv o)
+
+/-- The lease zeroed by a fast keys-only read (`fast`): what such a read returned until
+etcd#22245; since then, the leases its key-values are compared up to. -/
+def leaseZ (fast : Bool) (v : EtcdKv) : EtcdKv := if fast then { v with lease := W64 0 } else v
+
+/-- **The response's key-values and `More`** for the state `s`. Since etcd#22245 a fast keys-only
+read's key-values carry the leases the index keeps with their revisions, which the model leaves
+out (mvcc's `kvPtrIs false`, `ownGen`): the server's selection `pre` is `srvPre`'s up to those
+leases (`leaseZ`), then sorted, cut and assembled (`srvRangeOk0` for the leases zeroed). -/
+def srvRangeOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv) (more : Bool) : Prop :=
+  ∃ pre l, pre.map (leaseZ (fastKeysOnly o)) = srvPre o s ∧ srvSorted o pre l ∧
+    more = srvMore o l ∧ kvs = (srvTrunc o l).map (respKv o)
 
 /-- **The response's count**: the number of keys in the range if count-only (or all counted:
 `withTotal`), else at most the limit mvcc read with (`totalOf`). -/
@@ -148,8 +162,6 @@ positive, no revision filter). -/
 def cutEarly (o : OpFull) : Prop :=
   (o.effSortOrder = W64 1 ∨ o.effSortOrder = W64 2) ∧ 0 < sint.Z (rangeLimitOf o)
 
-/-- A fast keys-only read zeroes the lease. -/
-def leaseZ (fast : Bool) (v : EtcdKv) : EtcdKv := if fast then { v with lease := W64 0 } else v
 
 /-- The request's sort target is one of the protobuf's (`KEY` .. `VALUE`): `sortRangeResults`
 panics (`lg.Panic("unexpected sort target")`) on any other when it sorts. The gRPC layer
@@ -608,9 +620,9 @@ theorem respKv_map_kvRead (o : OpFull) (L : List EtcdKv) :
 /-- **The server's range is the client's** (`rangeKvsOk` of `rangeSel`), up to the lease of a
 fast keys-only read (`leaseZ`), unless the sort is cut early (`cutEarly`); and `More` is the
 client's (`getRespMore`'s) below the largest limit. -/
-theorem srvRangeOk_rangeKvsOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv) (more : Bool)
+theorem srvRangeOk0_rangeKvsOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv) (more : Bool)
     (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0))
-    (h : srvRangeOk o s kvs more) (hcut : ¬ cutEarly o) :
+    (h : srvRangeOk0 o s kvs more) (hcut : ¬ cutEarly o) :
     ∃ kvs', rangeKvsOk o (rangeSel s o) kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o)) ∧
       (o.base.countOnly = false → sint.Z o.base.limit < 2 ^ 63 - 1 →
         more = decide (0 < sint.Z o.base.limit ∧
@@ -721,6 +733,63 @@ theorem srvRangeOk_rangeKvsOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv)
       · intro _ _
         rw [hmore]; unfold srvMore
         simp
+
+/-! ## Up to the leases of a fast keys-only read (etcd#22245) -/
+
+theorem leaseZ_kvLeBy (f : Bool) (t : w64) (a b : EtcdKv) :
+    kvLeBy t (leaseZ f a) (leaseZ f b) ↔ kvLeBy t a b := by
+  unfold leaseZ; cases f <;> exact Iff.rfl
+
+theorem leaseZ_respKv (o : OpFull) (f : Bool) (v : EtcdKv) :
+    leaseZ f (respKv o v) = respKv o (leaseZ f v) := by
+  unfold leaseZ respKv; cases f <;> by_cases h : o.keysOnly <;> simp [h]
+
+theorem leaseZ_kvFilterOk (o : OpFull) (f : Bool) (v : EtcdKv) :
+    kvFilterOk o (leaseZ f v) = kvFilterOk o v := by
+  unfold leaseZ; cases f <;> rfl
+
+theorem leaseZ_kvSortOk (f : Bool) (v : EtcdKv) (h : mvcc.api.kvSortOk (leaseZ f v)) :
+    mvcc.api.kvSortOk v := by
+  unfold leaseZ at h; cases f <;> exact h
+
+theorem leaseZ_kvRead (f : Bool) (v : EtcdKv) : leaseZ f (kvRead f v) = kvRead f v := by
+  unfold leaseZ kvRead; cases f <;> rfl
+
+/-- `srvRangeOk`'s key-values, their leases zeroed, are `srvRangeOk0`'s. -/
+theorem srvRangeOk_map (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv) (more : Bool)
+    (h : srvRangeOk o s kvs more) :
+    srvRangeOk0 o s (kvs.map (leaseZ (fastKeysOnly o))) more := by
+  obtain ⟨pre, l, hpre, ⟨hperm, hasc, hdesc, hnone⟩, hmore, hkvs⟩ := h
+  refine ⟨l.map (leaseZ (fastKeysOnly o)), ⟨?_, ?_, ?_, ?_⟩, ?_, ?_⟩
+  · rw [← hpre]; exact hperm.map _
+  · intro h1; rw [List.pairwise_map]
+    exact (hasc h1).imp (fun h => (leaseZ_kvLeBy _ _ _ _).2 h)
+  · intro h2; rw [List.pairwise_map]
+    exact (hdesc h2).imp (fun h => (leaseZ_kvLeBy _ _ _ _).2 h)
+  · intro h1 h2; rw [hnone h1 h2, hpre]
+  · rw [hmore]; unfold srvMore; simp
+  · rw [hkvs, srvTrunc_map, List.map_map, List.map_map]
+    congr 1; funext v; simp only [Function.comp, leaseZ_respKv]
+
+/-- **The server's range is the client's** (`srvRangeOk0_rangeKvsOk`), up to the leases of a
+fast keys-only read. -/
+theorem srvRangeOk_rangeKvsOk (o : OpFull) (s : List EtcdKv) (kvs : List EtcdKv) (more : Bool)
+    (hset : o.base.sortSet = decide (o.sortOrder ≠ W64 0 ∨ o.sortTarget ≠ W64 0))
+    (h : srvRangeOk o s kvs more) (hcut : ¬ cutEarly o) :
+    ∃ kvs', rangeKvsOk o (rangeSel s o) kvs' ∧
+      kvs.map (leaseZ (fastKeysOnly o)) = kvs'.map (leaseZ (fastKeysOnly o)) ∧
+      (o.base.countOnly = false → sint.Z o.base.limit < 2 ^ 63 - 1 →
+        more = decide (0 < sint.Z o.base.limit ∧
+          sint.Z o.base.limit < ((rangeSel s o).length : Int))) :=
+  srvRangeOk0_rangeKvsOk o s _ more hset (srvRangeOk_map o s kvs more h) hcut
+
+/-- A read that is not a fast keys-only one: `srvRangeOk` is `srvRangeOk0`. -/
+theorem srvRangeOk_notFast {o : OpFull} {s : List EtcdKv} {kvs : List EtcdKv} {more : Bool}
+    (hf : fastKeysOnly o = false) (h : srvRangeOk o s kvs more) : srvRangeOk0 o s kvs more := by
+  have := srvRangeOk_map o s kvs more h
+  have hid : leaseZ (fastKeysOnly o) = id := by funext v; rw [hf]; rfl
+  rw [hid, List.map_id] at this
+  exact this
 
 end txn
 end EtcdGrove

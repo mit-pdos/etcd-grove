@@ -32,8 +32,8 @@ def mvcc.ownKeys (keys : GoSlice) (ks : List GoString) : IProp GF :=
 index (`idxKnows`: a committed log's certificate, or the writer's handle; its log `kn.log`) and
 `atRev` below its length: the keys of `[key, end)` (the one `key` if
 `end == nil`) with a revision at `atRev` in `log`, in key order, with their modified and
-created revisions (their main revisions: the model leaves the sub-revisions out, `Gen`) and
-versions, at most `limit` of them if positive (`rangeTaken`), and the
+created revisions (their main revisions: the model leaves the sub-revisions out, `Gen`),
+versions and leases (one per key, which the model leaves out: etcd#22245), at most `limit` of them if positive (`rangeTaken`), and the
 count (`rangeTotal`: all of them if `withTotalCount`, else at most `limit`). The reader holds a part of the compaction revision `c`'s authority (`crevUB`, given back),
 at or below `atRev`: every key's compaction level is at most `c` (`idxLockInv`). -/
 abbrev mvcc.treeIndex.Range.spec : Prop :=
@@ -46,11 +46,13 @@ abbrev mvcc.treeIndex.Range.spec : Prop :=
       globalAddr ErrRevisionNotFound ↦□ GoInterface.ok e0 }}
     (App (App (App (App (App (Val (ti @!! go.GoType.PointerType treeIndex.ty @!! go!"Range"))
       (Val #key)) (Val #endk)) (Val #atRev)) (Val #limit)) (Val #withTotal))
-  {{ (keys modifies creates vers : GoSlice) (total : w64) (cl : List Revision),
-      RET (PairV (PairV (PairV (PairV #keys #modifies) #creates) #vers) #total);
+  {{ (keys leases modifies creates vers : GoSlice) (total : w64) (cl : List Revision)
+      (ll : List w64),
+      RET (PairV (PairV (PairV (PairV (PairV #keys #leases) #modifies) #creates) #vers) #total);
       mvcc.idxReader ti γ ∗ mvcc.idxKnows γ kn ∗ mvcc.crevUB γ q c ∗
       mvcc.ownKeys keys ((mvcc.rangeTaken kn.log (decide (endk = slice.nil)) k e atRev limit).map
         Prod.fst) ∗
+      leases ↦* ll ∗ ownSliceCap w64 leases (DFrac.own 1) ∗
       modifies ↦* ((mvcc.rangeTaken kn.log (decide (endk = slice.nil)) k e atRev limit).map
         fun x => mvcc.revVal x.2.1) ∗
       ownSliceCap Revision modifies (DFrac.own 1) ∗
@@ -61,7 +63,8 @@ abbrev mvcc.treeIndex.Range.spec : Prop :=
       ownSliceCap w64 vers (DFrac.own 1) ∗
       ⌜total = W64 (mvcc.rangeTotal kn.log (decide (endk = slice.nil)) k e atRev limit withTotal) ∧
         cl.map Revision.Main' =
-          (mvcc.rangeTaken kn.log (decide (endk = slice.nil)) k e atRev limit).map fun x => x.2.2.1⌝ }}
+          (mvcc.rangeTaken kn.log (decide (endk = slice.nil)) k e atRev limit).map (fun x => x.2.2.1) ∧
+        ll.length = (mvcc.rangeTaken kn.log (decide (endk = slice.nil)) k e atRev limit).length⌝ }}
 
 end spec
 

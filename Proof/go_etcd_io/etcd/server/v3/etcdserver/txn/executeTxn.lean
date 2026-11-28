@@ -161,7 +161,7 @@ theorem txn.rangeResult_txn_or_err_et (resp : Loc) (err : GoInterface) (log : mv
           rangeResponseIs resp rev kvs more
             (W64 ((rangeIn (mvcc.stateAt log (sint.nat rev)) o).length : Int)) ∗
           ⌜∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat rev)) o) kvs' ∧
-            kvs = kvs'.map (leaseZ (fastKeysOnly o))⌝) ∨ mvcc.ctxErrorf err := by
+            kvs.map (leaseZ (fastKeysOnly o)) = kvs'.map (leaseZ (fastKeysOnly o))⌝) ∨ mvcc.ctxErrorf err := by
   iintro #H
   ihave #H2 := H
   iunfold rangeResult at H2
@@ -344,7 +344,7 @@ theorem txn.executeTxn.wp_proof
           ∃ rev : w64, if skip then rangeResponseIs rr0 rev [] false (W64 0)
             else ∃ (kvs : List EtcdKv) (more : Bool),
               rangeResponseIs rr0 rev kvs more (W64 ((rangeIn stn o).length : Int)) ∗
-              ⌜∃ kvs', rangeKvsOk o (rangeSel stn o) kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o))⌝) ∨
+              ⌜∃ kvs', rangeKvsOk o (rangeSel stn o) kvs' ∧ kvs.map (leaseZ (fastKeysOnly o)) = kvs'.map (leaseZ (fastKeysOnly o))⌝) ∨
           (∃ e' : GoInterface, ⌜v = returnVal #()⌝ ∗ ⌜nd = false⌝ ∗
             txns_ptr ↦ (W64 0 : w64) ∗ err_ptr ↦ e' ∗
             mvcc.ctxErrorf e' ∗ mvcc.api.mvccTxn (interface.mkOk tyX vX) γ trace kt ∗ traceutil.ownTrace trace te)))

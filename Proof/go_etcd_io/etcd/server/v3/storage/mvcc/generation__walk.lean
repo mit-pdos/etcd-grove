@@ -27,9 +27,9 @@ theorem mvcc.generation.walk.wp_proof : mvcc.generation.walk.spec (GF := GF) (hG
   intro g gv gm dq f p R Q
   wp_start as ⟨Hgv, Hgm, #Hf, HR⟩
   iunfold mvcc.ownGen at Hgm
-  icases Hgm with ⟨%Hfields, Hrevs, Hcap⟩
+  icases Hgm with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hrevs
-  rw [List.length_map] at Hlen
+  rw [mvcc.rls_length Hrls] at Hlen
   icases mvcc.gen_split _ _ _ $$ Hgv with ⟨Hver, Hcreated, Hrevsf, %Hg⟩
   wp_auto
   -- `slice.forRange` has its own counter (`i_ptr`); the Go `i` (`igo`) is assigned `$key`
@@ -56,9 +56,8 @@ theorem mvcc.generation.walk.wp_proof : mvcc.generation.walk.spec (GF := GF) (hG
     simp only [Hbnd, and_self, ↓reduceIte]
     -- the range value (unused): the element at `n`
     obtain ⟨e, He⟩ : ∃ e, gm.revs[sint.nat n]? = some e := ⟨_, List.getElem?_eq_getElem Hlt⟩
-    have He' : (List.map mvcc.revVal gm.revs)[(sint.Z n).toNat]? = some (mvcc.revVal e) := by
-      rw [List.getElem?_map]; show (gm.revs[sint.nat n]?).map _ = _; rw [He]; rfl
-    wp_apply wp_load_slice_index gv.revs' (sint.Z n) _ dq (mvcc.revVal e) Hn.1 $$ [Hrevs] as Hrevs
+    obtain ⟨rle, He', -⟩ := mvcc.rls_lookup Hrls He
+    wp_apply wp_load_slice_index gv.revs' (sint.Z n) _ dq rle Hn.1 $$ [Hrevs] as Hrevs
     · iframe; ipureintro; exact He'
     -- `g.revs[l-i-1]`: the element at `len - n - 1`
     have Hj : sint.Z (gv.revs'.len - n - W64 1) = (gm.revs.length - sint.nat n - 1 : Nat) := by word
@@ -68,13 +67,13 @@ theorem mvcc.generation.walk.wp_proof : mvcc.generation.walk.spec (GF := GF) (hG
     have Hjlt : gm.revs.length - sint.nat n - 1 < gm.revs.length := by omega
     obtain ⟨e1, He1⟩ : ∃ e1, gm.revs[gm.revs.length - sint.nat n - 1]? = some e1 :=
       ⟨_, List.getElem?_eq_getElem Hjlt⟩
-    have He1' : (List.map mvcc.revVal gm.revs)[(sint.Z (gv.revs'.len - n - W64 1)).toNat]? =
-        some (mvcc.revVal e1) := by
-      rw [Hj, List.getElem?_map]; show (gm.revs[gm.revs.length - sint.nat n - 1]?).map _ = _
-      rw [He1]; rfl
-    wp_apply wp_load_slice_index gv.revs' (sint.Z (gv.revs'.len - n - W64 1)) _ dq
-      (mvcc.revVal e1) Hbnd2.1 $$ [Hrevs] as Hrevs
-    · iframe; ipureintro; exact He1'
+    obtain ⟨rl1, He1', Hrl1⟩ := mvcc.rls_lookup Hrls He1
+    have He1'' : rls[(sint.Z (gv.revs'.len - n - W64 1)).toNat]? = some rl1 := by
+      rw [Hj]; exact He1'
+    icases mvcc.rls_fields_borrow gv.revs' dq rls _ rl1 Hbnd2.1 He1'' $$ Hrevs with ⟨Hr1, Hl1, Hrevs⟩
+    wp_auto
+    ihave Hrevs := Hrevs $$ Hr1 Hl1
+    rw [Hrl1]
     iunfold mvcc.walkFnSpecR at Hf
     ihave #Hfr := Hf $$ %(mvcc.revVal e1)
     wp_apply Hfr $$ [$HR] as HR
@@ -101,8 +100,8 @@ theorem mvcc.generation.walk.wp_proof : mvcc.generation.walk.spec (GF := GF) (hG
       · iapply mvcc.gen_combine _ _ _ Hg; iframe Hver Hcreated Hrevsf
       iframe HR
       iunfold mvcc.ownGen
-      iframe Hrevs Hcap
-      ipureintro; exact Hfields
+      isplitl []; · ipureintro; exact Hfields
+      iexists rls; iframe Hrevs Hcap; ipureintro; exact Hrls
     · -- `f` returned true: on to the next
       simp only [mvcc.revOf_revVal, hp, ↓reduceIte]
       wp_auto
@@ -132,8 +131,8 @@ theorem mvcc.generation.walk.wp_proof : mvcc.generation.walk.spec (GF := GF) (hG
     · iapply mvcc.gen_combine _ _ _ Hg; iframe Hver Hcreated Hrevsf
     iframe HR
     iunfold mvcc.ownGen
-    iframe Hrevs Hcap
-    ipureintro; exact Hfields
+    isplitl []; · ipureintro; exact Hfields
+    iexists rls; iframe Hrevs Hcap; ipureintro; exact Hrls
 
 end proof
 

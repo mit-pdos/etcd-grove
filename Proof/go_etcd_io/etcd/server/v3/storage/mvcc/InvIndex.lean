@@ -185,18 +185,22 @@ theorem map_revVal_inj : ∀ (l1 l2 : List Rev), l1.map revVal = l2.map revVal �
 theorem ownGen_split (gv : generation) (gm : Gen) (dq1 dq2 : DFrac) :
     ownGen (GF := GF) gv gm (dq1 • dq2) ⊢ ownGen gv gm dq1 ∗ ownGen gv gm dq2 := by
   unfold ownGen
-  iintro ⟨%Hp, Hr, Hc⟩
+  iintro ⟨%Hp, %rls, %Hm, Hr, Hc⟩
   icases btree.slice_split dq1 dq2 _ _ $$ Hr with ⟨Hr1, Hr2⟩
-  icases btree.cap_split Revision dq1 dq2 _ $$ Hc with ⟨Hc1, Hc2⟩
+  icases btree.cap_split revisionLease dq1 dq2 _ $$ Hc with ⟨Hc1, Hc2⟩
   isplitl [Hr1 Hc1]
-  · iframe; ipureintro; exact Hp
-  · iframe; ipureintro; exact Hp
+  · isplitl []; · ipureintro; exact Hp
+    iexists rls; iframe; ipureintro; exact Hm
+  · isplitl []; · ipureintro; exact Hp
+    iexists rls; iframe; ipureintro; exact Hm
 
 theorem ownGen_combine (gv : generation) (gm1 gm2 : Gen) (dq1 dq2 : DFrac) :
     ⊢ ownGen (GF := GF) gv gm1 dq1 -∗ ownGen gv gm2 dq2 -∗ ⌜gm1 = gm2⌝ ∗ ownGen gv gm1 (dq1 • dq2) := by
   unfold ownGen
-  iintro ⟨%Hp1, Hr1, Hc1⟩ ⟨%Hp2, Hr2, Hc2⟩
-  ihave %Hrevs := ownSlice_agree _ _ _ _ _ $$ Hr1 Hr2
+  iintro ⟨%Hp1, %rls1, %Hm1, Hr1, Hc1⟩ ⟨%Hp2, %rls2, %Hm2, Hr2, Hc2⟩
+  ihave %Hrls := ownSlice_agree _ _ _ _ _ $$ Hr1 Hr2
+  subst Hrls
+  have Hrevs : gm1.revs.map revVal = gm2.revs.map revVal := Hm1.symm.trans Hm2
   have hgm : gm1 = gm2 := by
     cases gm1; cases gm2
     simp only at Hp1 Hp2 Hrevs
@@ -210,9 +214,12 @@ theorem ownGen_combine (gv : generation) (gm1 gm2 : Gen) (dq1 dq2 : DFrac) :
   · ipureintro; rfl
   isplitl []
   · ipureintro; exact Hp1
+  iexists rls1
+  isplitl []
+  · ipureintro; exact Hm1
   isplitl [Hr1 Hr2]
   · iapply btree.slice_combine dq1 dq2 _ _; iframe
-  iapply btree.cap_combine Revision dq1 dq2 _; iframe
+  iapply btree.cap_combine revisionLease dq1 dq2 _; iframe
 
 theorem ownGensL_split (dq1 dq2 : DFrac) : ∀ (gvs : List generation) (gens : List Gen),
     ownGensL (GF := GF) (dq1 • dq2) gvs gens ⊢ ownGensL dq1 gvs gens ∗ ownGensL dq2 gvs gens

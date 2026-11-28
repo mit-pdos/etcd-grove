@@ -35,6 +35,16 @@ theorem kiGetVal_pairs (ki : mvcc.KeyIndex) (atRev : w64) (e : GoInterface) (cs 
   | none => exact ⟨_, _, _, _, rfl⟩
   | some r => obtain ⟨m, c, v⟩ := r; exact ⟨_, _, _, _, rfl⟩
 
+/-- `keyIndex.get`'s answer (`kiGetValL`) is `treeIndex.Get`'s (`kiGetVal`) with a lease. -/
+theorem kiGetValL_split (ki : mvcc.KeyIndex) (atRev : w64) (e : GoInterface) (cs l : w64) :
+    ∃ (m c : Revision) (v l' : w64) (i : GoInterface),
+      mvcc.kiGetVal ki atRev e cs = PairV (PairV (PairV #m #c) #v) #i ∧
+      mvcc.kiGetValL ki atRev e cs l = PairV (PairV (PairV (PairV #m #c) #v) #l') #i := by
+  unfold mvcc.kiGetVal mvcc.kiGetValL
+  cases mvcc.kiGet ki atRev with
+  | none => exact ⟨_, _, _, _, _, rfl, rfl⟩
+  | some r => obtain ⟨m, c, v⟩ := r; exact ⟨_, _, _, _, _, rfl, rfl⟩
+
 /-- Every key index of the tree (cut at a full revision, `IdxCRepN`) has a revision. -/
 theorem entries_not_emptyC (L : List mvcc.IdxEntry) (evs : List mvcc.Ev) (cmax : Int)
     (h : mvcc.IdxCRepN cmax evs (mvcc.idxOfEntries L)) : ∀ z ∈ L, mvcc.kiIsEmpty z.2.2 = false := by

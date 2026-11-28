@@ -59,7 +59,8 @@ the committed log `log` at revision `rev` whose compaction revision is `crev`, w
   `mvcc.rangeKeysErr`, k8s etcd3 7c-2 part 2, G2-a; an `*errors.errorString` in Perennial's model; 2026-10-12,
   the request path's unit 3b);
 * else (the revision read not below `crev`) a response at header revision `rev`, its key-values and `More` the server's selection
-  of the state at the revision read (`rangeRev rev o.base.rev`: `srvRangeOk`), its count
+  of the state at the revision read (`rangeRev rev o.base.rev`: `srvRangeOk`, up to the leases of a
+  fast keys-only read), its count
   `srvCount`;
 * (M2, `notes/m2-plan.md`, S1) a revision read below `crev`: no response, mvcc's `ErrCompacted`
   (`rangeOutcomeC`). -/
@@ -125,13 +126,17 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 
-/-- A fast keys-only read's key-value is an owned one without value and lease. -/
+/-- A fast keys-only read's key-value is an owned one without value, with some lease (the one
+the index keeps with the revision, etcd#22245): `kvRead true v` up to its lease. -/
 theorem kvPtrIs_false (p : Loc) (v : EtcdKv) :
-    mvcc.kvPtrIs (GF := GF) false p v ⊢ |==> kvAt p (kvRead true v) := by
-  simp only [kvAt, mvcc.kvPtrIs, kvRead, ↓reduceIte, Bool.false_eq_true]
-  iintro ⟨%ks, %st, %uf, %sc, #Hk, Hp⟩
+    mvcc.kvPtrIs (GF := GF) false p v ⊢ |==> ∃ w, ⌜leaseZ true w = kvRead true v⌝ ∗ kvAt p w := by
+  simp only [kvAt, mvcc.kvPtrIs, ↓reduceIte, Bool.false_eq_true]
+  iintro ⟨%ks, %st, %uf, %sc, #Hk, %l, Hp⟩
   ihave #Hnil := ownSlice_nil (V := w8) (GF := GF) DFrac.discard
   imodintro
+  iexists { v with value := [], lease := l }
+  isplitr
+  · ipureintro; rfl
   iexists ks, st, uf, sc
   isplitr
   · iexact Hk

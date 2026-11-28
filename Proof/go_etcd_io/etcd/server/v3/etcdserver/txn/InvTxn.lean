@@ -85,7 +85,7 @@ def responseOpIs (skip : Bool) (p : Loc) : TxnOp → TxnOpResult → IProp GF
             if skip then rangeResponseIs r rev [] false (W64 0)
             else ∃ (kvs : List EtcdKv) (more : Bool),
               rangeResponseIs r rev kvs more (W64 (n : Int)) ∗
-              ⌜∃ kvs', rangeKvsOk o sel kvs' ∧ kvs = kvs'.map (leaseZ (fastKeysOnly o))⌝)
+              ⌜∃ kvs', rangeKvsOk o sel kvs' ∧ kvs.map (leaseZ (fastKeysOnly o)) = kvs'.map (leaseZ (fastKeysOnly o))⌝)
       | .put _ _ _, .put | .putKeep _ _, .put | .putIgnVal _ _, .put => iprop(
           ⌜u = interface.mkOk (go.GoType.PointerType etcdserverpb.ResponseOp_ResponsePut.ty)
             #w⌝ ∗

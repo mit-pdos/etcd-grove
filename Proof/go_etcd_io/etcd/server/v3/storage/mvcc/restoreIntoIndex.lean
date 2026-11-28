@@ -573,7 +573,7 @@ theorem mvcc.restoreIntoIndex.wp_proof
           rw [show ({ Main' := e.kv.createRev, Sub' := 0 } : Revision) =
             mvcc.revVal ⟨e.kv.createRev, W64 0⟩ from rfl]
           wp_apply (hKIrestore p slice.nil mvcc.KeyIndex.fresh lg ⟨e.kv.createRev, W64 0⟩ e.rev
-            e.kv.version) $$ [$Hki] as %r Hr
+            e.kv.version _) $$ [$Hki] as %r Hr
           · iexact Hlgz
           try simp only [show mvcc.KeyIndex.fresh.gens = [] from rfl, ↓reduceIte]
           icases Hr with ⟨%Hr, %gs', Hki⟩
@@ -626,7 +626,7 @@ theorem mvcc.restoreIntoIndex.wp_proof
         · -- `ki.restoreTombstone(lg, rev.Main, rev.Sub)`
           try simp only [↓reduceIte]
           (try wp_auto)
-          wp_apply (hKIrestoreT p slice.nil mvcc.KeyIndex.fresh lg e.rev.main e.rev.sub) $$ [$Hki]
+          wp_apply (hKIrestoreT p slice.nil mvcc.KeyIndex.fresh lg e.rev.main e.rev.sub _) $$ [$Hki]
             as %r Hr
           · iexact Hlgz
           try simp only [show mvcc.KeyIndex.fresh.gens = [] from rfl, ↓reduceIte]
@@ -707,7 +707,7 @@ theorem mvcc.restoreIntoIndex.wp_proof
         · -- `ki.put(lg, rev.Main, rev.Sub)`
           simp only [Bool.false_eq_true, ↓reduceIte]
           (try wp_auto)
-          wp_apply (hKIput p gs kiM lg e.rev.main e.rev.sub) $$ [$Hki] as %r Hr
+          wp_apply (hKIput p gs kiM lg e.rev.main e.rev.sub _) $$ [$Hki] as %r Hr
           · iexact Hlgz
           simp only [show mvcc.Rev.lt kiM.modified ⟨e.rev.main, e.rev.sub⟩ from Hlt, ↓reduceIte]
           icases Hr with ⟨%Hr, %gs', Hki⟩

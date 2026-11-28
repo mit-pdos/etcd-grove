@@ -267,7 +267,8 @@ abbrev rangeOpPlain (k e : GoString) : OpFull :=
 theorem srvRangeOk_plain (k e : GoString) (s kvs : List EtcdKv) (more : Bool)
     (h : txn.srvRangeOk (rangeOpPlain k e) s kvs more) :
     kvs = s.filter (fun v => inRange k e v.key) ∧ more = false := by
-  obtain ⟨L, hsort, hmore, hkvs⟩ := h
+  obtain ⟨L, hsort, hmore, hkvs⟩ := txn.srvRangeOk_notFast
+    (by first | rfl | decide | simp [txn.fastKeysOnly]) h
   have hpre : txn.srvPre (rangeOpPlain k e) s = s.filter (fun v => inRange k e v.key) := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
     unfold txn.srvPre

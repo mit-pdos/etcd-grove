@@ -281,7 +281,7 @@ theorem rangeResult_txn (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev :
         rangeResponseIs resp rev kvs more
           (W64 ((rangeIn (mvcc.stateAt log (sint.nat rev)) o).length : Int)) ∗
         ⌜∃ kvs', rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat rev)) o) kvs' ∧
-          kvs = kvs'.map (leaseZ (fastKeysOnly o))⌝ := by
+          kvs.map (leaseZ (fastKeysOnly o)) = kvs'.map (leaseZ (fastKeysOnly o))⌝ := by
   have h00 : sint.Z (W64 0 : w64) = 0 := by decide
   have hRR : mvcc.rangeRev rev o.base.rev = rev := by
     unfold mvcc.rangeRev; rw [hrev0, h00]; simp

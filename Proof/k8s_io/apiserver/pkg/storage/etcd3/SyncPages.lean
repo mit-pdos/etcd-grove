@@ -58,7 +58,8 @@ theorem srvRangeOk_page_more (pfx start : GoString) (rev lim : w64) (s : KVStore
     apply List.filter_congr
     intro v _
     exact inRange_page pfx start v.key hst
-  obtain ⟨L, hsort, hmore, -⟩ := h
+  obtain ⟨L, hsort, hmore, -⟩ := txn.srvRangeOk_notFast
+    (by first | rfl | decide | simp [txn.fastKeysOnly]) h
   have hord : (pageOp pfx start rev lim).effSortOrder = W64 0 := by
     simp [OpFull.effSortOrder]
   have hL : L = txn.srvPre (pageOp pfx start rev lim) s.kvs := by
@@ -101,7 +102,8 @@ theorem srvRangeOk_key0 (key : GoString) (s kvs : List EtcdKv) (more : Bool)
   have ho' : o = (txn.rangeOpOf key [] (W64 0) (W64 0) (W32 0) (W32 0) false false false (W64 0) (W64 0) (W64 0) (W64 0)) := by
     rw [← ho]; rfl
   subst ho'
-  obtain ⟨L, hsort, hmore, hkvs⟩ := h
+  obtain ⟨L, hsort, hmore, hkvs⟩ := txn.srvRangeOk_notFast
+    (by first | rfl | decide | simp [txn.fastKeysOnly]) h
   have hpre : txn.srvPre (txn.rangeOpOf key [] (W64 0) (W64 0) (W32 0) (W32 0) false false false (W64 0) (W64 0) (W64 0) (W64 0)) s =
       s.filter (fun v => decide (v.key = key)) := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]

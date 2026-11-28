@@ -207,6 +207,7 @@ theorem kvPtrIs_not_null (full : Bool) (p : Loc) (kv : EtcdKv) :
   iintro ⟨%ks, %st, %uf, %sc, -, H⟩
   cases full
   · simp only [Bool.false_eq_true, ↓reduceIte]
+    icases H with ⟨%l, H⟩
     iapply typedPointsto_not_null $$ H
   · simp only [↓reduceIte]
     icases H with ⟨%vs, -, H⟩

@@ -169,7 +169,8 @@ abbrev r1RangeOp : OpFull :=
 /-- **The `Range`'s answer is the state's key-values in `["k", "l")`**, in key order. -/
 theorem srvRangeOk_r1 (s kvs : List EtcdKv) (more : Bool)
     (h : txn.srvRangeOk r1RangeOp s kvs more) : kvs = s.filter inR1 := by
-  obtain ⟨L, hsort, hmore, hkvs⟩ := h
+  obtain ⟨L, hsort, hmore, hkvs⟩ := txn.srvRangeOk_notFast
+    (by first | rfl | decide | simp [txn.fastKeysOnly]) h
   have hpre : txn.srvPre r1RangeOp s = s.filter inR1 := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
     unfold txn.srvPre

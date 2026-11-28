@@ -36,13 +36,13 @@ theorem mvcc.generation.isEmpty.wp_proof : mvcc.generation.isEmpty.spec (GF := G
     wp_if_destruct
     · exact absurd rfl Hg
     · iunfold mvcc.ownGen at Hgm
-      icases Hgm with ⟨%Hfields, Hrevs, Hcap⟩
+      icases Hgm with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
       ihave %Hlen := ownSlice_len _ _ _ $$ Hrevs
       icases mvcc.gen_split _ _ _ $$ Hgv with ⟨Hver, Hcreated, Hrevsf, -⟩
       wp_auto
       have hdec : decide (gv.revs'.len = W64 0) = decide (gm.revs = []) := by
         apply decide_eq_decide.2
-        rw [List.length_map] at Hlen
+        rw [mvcc.rls_length Hrls] at Hlen
         constructor
         · intro h
           rw [h] at Hlen
@@ -56,8 +56,8 @@ theorem mvcc.generation.isEmpty.wp_proof : mvcc.generation.isEmpty.spec (GF := G
       isplitl [Hver Hcreated Hrevsf]
       · iapply mvcc.gen_combine _ _ _ Hg; iframe Hver Hcreated Hrevsf
       iunfold mvcc.ownGen
-      iframe Hrevs Hcap
-      ipureintro; exact Hfields
+      isplitl []; · ipureintro; exact Hfields
+      iexists rls; iframe Hrevs Hcap; ipureintro; exact Hrls
 
 end proof
 

@@ -158,7 +158,8 @@ theorem txn.executeRange.wp_proof
       exact this
     generalize hst : mvcc.stateAt log (sint.nat (mvcc.rangeRev rev rev0)) = st
     ihave Hrr : (|==> ∃ (cnt : w64) (vs0 : List EtcdKv), txn.rangeResultIs rr rev cnt vs0 ∗
-        ⌜vs0.filter (kvFilterOk o) = srvPre o st ∧ cnt = srvCount o st withTotal⌝) $$ [Hres]
+        ⌜(vs0.filter (kvFilterOk o)).map (leaseZ (fastKeysOnly o)) = srvPre o st ∧
+          cnt = srvCount o st withTotal⌝) $$ [Hres]
     · cases hcoB : co <;> rw [hcoB] at hco
       · simp only [Bool.false_eq_true, ↓reduceIte]
         icases Hres with ⟨%kvs, Hrr, Hkvs⟩
@@ -169,24 +170,30 @@ theorem txn.executeRange.wp_proof
         rw [hst, hsel st] at hF
         have hFlen := forall2_length hF
         imod rangeKvs_kvsAt (GF := GF) (!(ko && !decide (target = W32 4))) st ps _ _
-          (hF.imp (fun h => h.1)) Hplen $$ Hbig with Hkv
-        simp only [Bool.not_not, ← hfast]
+          (hF.imp (fun h => h.1)) Hplen $$ Hbig with ⟨%ws, %Hws, Hkv⟩
+        simp only [Bool.not_not, ← hfast] at Hws ⊢
+        have Hwsl : ws.length = (mvcc.takeLimit (mvcc.limitOf (rangeLimitOf o)) (rangeIn st o)).length := by
+          have := congrArg List.length Hws; simpa using this
         imodintro
-        iexists _, ((mvcc.takeLimit (mvcc.limitOf (rangeLimitOf o)) (rangeIn st o)).map (kvRead (fastKeysOnly o)))
+        iexists _, ws
         isplitl
         · iunfold txn.rangeResultIs
-          iexists kvs, ps.zip ((mvcc.takeLimit (mvcc.limitOf (rangeLimitOf o)) (rangeIn st o)).map
-            (kvRead (fastKeysOnly o)))
+          iexists kvs, ps.zip ws
           iframe Hrr
           isplitr
           · ipureintro
-            exact zip_map_snd _ _ (by simp; omega)
+            exact zip_map_snd _ _ (by omega)
           iunfold txn.kvsOwnAt
-          rw [zip_map_fst _ _ (by simp; omega)]
+          rw [zip_map_fst _ _ (by omega)]
           iframe
         · ipureintro
           refine ⟨?_, ?_⟩
-          · unfold srvPre; simp [hco]
+          · unfold srvPre; simp only [hco, Bool.false_eq_true, ↓reduceIte]
+            rw [← Hws, List.filter_map]
+            congr 1
+            apply List.filter_congr
+            intro v _
+            simp [Function.comp, leaseZ_kvFilterOk]
           · unfold srvCount
             rw [hco]
             simp only [Bool.false_eq_true, ↓reduceIte]
@@ -215,7 +222,6 @@ theorem txn.executeRange.wp_proof
     imod Hrr with ⟨%cnt, %vs0, Hrr, %Hvs0⟩
     obtain ⟨hpre, hcnt⟩ := Hvs0
     wp_apply (hFilter rr r o rev cnt vs0) $$ [$Hrr $Hr] as Hrr
-    rw [hpre]
     have hsmall : txn.sortSmall o st := by
       apply txn.srvPre_stateOk
       rw [← hst]
@@ -229,8 +235,15 @@ theorem txn.executeRange.wp_proof
       apply HstOk
       · rw [hn]; exact hcl
       · omega
-    wp_apply (hSort rr r lg o rev cnt (srvPre o st)) $$ [$Hrr $Hr] as ⟨%vs', Hrr, %Hsorted⟩
-    · ipureintro; exact ⟨Hpre.2, hsmall⟩
+    have hsmall' : (o.effSortOrder = W64 1 ∨ o.effSortOrder = W64 2) →
+        (vs0.filter (kvFilterOk o)).length ≤ 2 ^ 62 ∧
+          ∀ v ∈ vs0.filter (kvFilterOk o), mvcc.api.kvSortOk v := by
+      intro he
+      obtain ⟨h1, h2⟩ := hsmall he
+      rw [← hpre] at h1 h2
+      refine ⟨by simpa using h1, fun v hv => leaseZ_kvSortOk _ v (h2 _ (List.mem_map_of_mem hv))⟩
+    wp_apply (hSort rr r lg o rev cnt (vs0.filter (kvFilterOk o))) $$ [$Hrr $Hr] as ⟨%vs', Hrr, %Hsorted⟩
+    · ipureintro; exact ⟨Hpre.2, hsmall'⟩
     wp_apply (hStep t te _ slice.nil) $$ [Htrc] as Htrc
     · iframe #; iframe Htrc; iapply traceutil.ownFields_nil
     wp_apply (hAsm rr r o rev cnt vs') $$ [$Hrr $Hr] as %resp ⟨#Hresp, Hhdr⟩
@@ -247,7 +260,7 @@ theorem txn.executeRange.wp_proof
       rw [hrevo, hst, ← hcnt]
       iframe Hresp
       ipureintro
-      exact ⟨vs', Hsorted, rfl, rfl⟩
+      exact ⟨_, vs', hpre, Hsorted, rfl, rfl⟩
     isplitl [Hhdr]
     · iunfold txn.rangeHdr
       iintro -

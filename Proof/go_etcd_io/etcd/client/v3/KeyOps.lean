@@ -40,7 +40,8 @@ answer is the state's key-values of that key, no `More`. -/
 theorem srvRangeOk_getKey (key : GoString) (s kvs : List EtcdKv) (more : Bool)
     (h : txn.srvRangeOk (getKeyOp key) s kvs more) :
     kvs = s.filter (fun v => decide (v.key = key)) ∧ more = false := by
-  obtain ⟨L, hsort, hmore, hkvs⟩ := h
+  obtain ⟨L, hsort, hmore, hkvs⟩ := txn.srvRangeOk_notFast
+    (by first | rfl | decide | simp [txn.fastKeysOnly]) h
   have hpre : txn.srvPre (getKeyOp key) s = s.filter (fun v => decide (v.key = key)) := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
     unfold txn.srvPre

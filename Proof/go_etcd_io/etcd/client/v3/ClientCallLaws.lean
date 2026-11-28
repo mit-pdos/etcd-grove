@@ -270,7 +270,8 @@ theorem srvRangeOk_getKeyRev (key : GoString) (rev : w64) (s kvs : List EtcdKv) 
   have ho' : o = { getKeyOp key with base := { (getKeyOp key).base with rev := rev } } := by
     rw [← ho]; rfl
   subst ho'
-  obtain ⟨L, hsort, hmore, hkvs⟩ := h
+  obtain ⟨L, hsort, hmore, hkvs⟩ := txn.srvRangeOk_notFast
+    (by first | rfl | decide | simp [txn.fastKeysOnly]) h
   have hpre : txn.srvPre { getKeyOp key with base := { (getKeyOp key).base with rev := rev } } s =
       s.filter (fun v => decide (v.key = key)) := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]

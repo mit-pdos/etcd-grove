@@ -70,11 +70,18 @@ theorem rangeKvs_kvsAt (full : Bool) (st : List EtcdKv) :
     List.Forall₂ (fun a v => findKey a.1 st = some v) answers sel → ps.length = answers.length →
     ([∗list] pa ∈ ps.zip answers, ∃ kv : EtcdKv, ⌜findKey pa.2.1 st = some kv⌝ ∗
         mvcc.kvPtrIs (GF := GF) full pa.1 kv) ⊢
-      |==> kvsAt (ps.zip (sel.map (kvRead (!full))))
-  | [], _, _, _, _ => by
+      |==> ∃ ws : List EtcdKv, ⌜ws.map (leaseZ (!full)) = sel.map (kvRead (!full))⌝ ∗
+        kvsAt (ps.zip ws)
+  | [], answers, sel, h, hlen => by
+    have ha : answers = [] := List.eq_nil_of_length_eq_zero (by simpa using hlen.symm)
+    subst ha
+    cases h
     iintro -
     imodintro
-    simp only [List.zip_nil_left]
+    iexists []
+    simp only [List.zip_nil_left, List.map_nil]
+    isplitl []
+    · ipureintro; first | rfl | trivial
     iapply kvsAt_nil
   | _ :: _, [], _, _, hlen => by simp at hlen
   | p :: ps, a :: answers, sel, h, hlen => by
@@ -86,14 +93,27 @@ theorem rangeKvs_kvsAt (full : Bool) (st : List EtcdKv) :
       iintro ⟨⟨%kv, %hkv, Hp⟩, Hrest⟩
       have hkv' : kv = v := by rw [hv] at hkv; exact (Option.some.inj hkv).symm
       subst hkv'
-      imod rangeKvs_kvsAt full st ps answers sel' hrest (by simpa using hlen) $$ Hrest with Hrest
-      iapply (kvsAt_cons (GF := GF) (p, kvRead (!full) kv) _).2
-      iframe Hrest
+      imod rangeKvs_kvsAt full st ps answers sel' hrest (by simpa using hlen) $$ Hrest
+        with ⟨%ws, %Hws, Hrest⟩
       cases full with
-      | true => simp only [Bool.not_true, kvRead, Bool.false_eq_true, ↓reduceIte]; imodintro; iexact Hp
+      | true =>
+        imodintro
+        iexists kv :: ws
+        simp only [Bool.not_true, List.map_cons, List.zip_cons_cons] at Hws ⊢
+        isplitl []
+        · ipureintro; rw [Hws]; first | rfl | simp [leaseZ, kvRead]
+        iapply (kvsAt_cons (GF := GF) (p, kv) _).2
+        iframe Hrest
+        iexact Hp
       | false =>
-        simp only [Bool.not_false]
-        iapply kvPtrIs_false
+        imod kvPtrIs_false p kv $$ Hp with ⟨%w, %Hw, Hp⟩
+        imodintro
+        iexists w :: ws
+        simp only [Bool.not_false, List.map_cons, List.zip_cons_cons] at Hws ⊢
+        isplitl []
+        · ipureintro; rw [Hws, Hw]
+        iapply (kvsAt_cons (GF := GF) (p, w) _).2
+        iframe Hrest
         iexact Hp
 
 theorem zip_map_fst {α β : Type} :
@@ -142,7 +162,7 @@ def rangeResultClient (resp : Loc) (err : GoInterface) (log : mvcc.Log) (rev : w
       rangeResponseIs resp rev kvs more
         (srvCount o (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev o.base.rev))) withTotal) ∗
       ⌜rangeKvsOk o (rangeSel (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev o.base.rev))) o) kvs' ∧
-        kvs = kvs'.map (leaseZ (fastKeysOnly o)) ∧
+        kvs.map (leaseZ (fastKeysOnly o)) = kvs'.map (leaseZ (fastKeysOnly o)) ∧
         (o.base.countOnly = false → sint.Z o.base.limit < 2 ^ 63 - 1 →
           more = decide (0 < sint.Z o.base.limit ∧ sint.Z o.base.limit <
             ((rangeSel (mvcc.stateAt log (sint.nat (mvcc.rangeRev rev o.base.rev))) o).length : Int)))⌝) ∨

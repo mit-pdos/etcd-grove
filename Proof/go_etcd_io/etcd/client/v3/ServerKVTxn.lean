@@ -381,8 +381,8 @@ theorem txnOpRespAt_of (skip : Bool) (p : Loc) (op : TxnOp) (res : TxnOpResult) 
         obtain ⟨hc, kvs', hok, hk⟩ := hrel
         rw [wire_fastKeysOnly o hx] at hk
         have hk' : kvs = kvs' := by
-          rw [hk]; conv => rhs; rw [← List.map_id kvs']
-          congr 1
+          have hid : txn.leaseZ false = id := by funext v; rfl
+          rw [hid, List.map_id, List.map_id] at hk; exact hk
         subst hk'
         have hok' := wire_rangeKvsOk o hx _ _ hok
         iintro #H

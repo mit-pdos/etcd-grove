@@ -82,7 +82,8 @@ reads two and returns one, `More` if there were two). -/
 theorem srvRangeOk_getKey1 (key : GoString) (rev : w64) (s kvs : List EtcdKv) (more : Bool)
     (h : txn.srvRangeOk (getKey1Op key rev) s kvs more) :
     kvs = (findKey key s).toList := by
-  obtain ⟨L, hsort, -, hkvs⟩ := h
+  obtain ⟨L, hsort, -, hkvs⟩ := txn.srvRangeOk_notFast
+    (by first | rfl | decide | simp [txn.fastKeysOnly]) h
   have hpre : txn.srvPre (getKey1Op key rev) s = (s.filter (fun v => decide (v.key = key))).take 2 := by
     have hr : txn.kvRead false = id := by funext v; simp [txn.kvRead]
     unfold txn.srvPre
@@ -157,7 +158,8 @@ theorem failure_resps (s : List EtcdKv) (r : w64) (cs : List (linkv.MCmp GoStrin
         apply List.filter_congr
         intro v _
         simp [kvFilterOk, inRange]
-      rw [hkv, hlz, List.map_id, hl, ← hsel, ← h0 hord]
+      rw [hlz, List.map_id, List.map_id] at hkv
+      rw [hkv, hl, ← hsel, ← h0 hord]
       simp
     | _ => simp [client.opRespRel] at h1
   | [], hrel => simp [client.opRespsRel] at hrel

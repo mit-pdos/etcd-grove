@@ -29,11 +29,11 @@ possibly reallocating the generations slice; on one with generations `lg.Panic` 
 message, the key index unchanged (the check precedes every write). -/
 abbrev mvcc.keyIndex.restore.spec : Prop :=
   ∀ (p : Loc) (gs : GoSlice) (ki : mvcc.KeyIndex) (lg : Loc) (created modified : mvcc.Rev)
-    (ver : w64),
+    (ver l : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
       zapLoggerOk lg ∗ mvcc.ownKi p gs ki (DFrac.own 1) }}
-    (App (App (App (App (Val (p @!! go.GoType.PointerType keyIndex.ty @!! go!"restore")) (Val #lg))
-      (Val #(mvcc.revVal created))) (Val #(mvcc.revVal modified))) (Val #ver))
+    (App (App (App (App (App (Val (p @!! go.GoType.PointerType keyIndex.ty @!! go!"restore")) (Val #lg))
+      (Val #(mvcc.revVal created))) (Val #(mvcc.revVal modified))) (Val #ver)) (Val #l))
   {{ (r : val), RET r;
       if ki.gens = [] then
         ⌜r = #()⌝ ∗ ∃ gs' : GoSlice,

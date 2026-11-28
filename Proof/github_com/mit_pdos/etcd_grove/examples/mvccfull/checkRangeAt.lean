@@ -506,6 +506,7 @@ theorem checkRangeAt.wp_proof (wp_check : check.spec (GF := GF) (hG := hG))
             iframe
             ipureintro; constructor <;> word
           · simp only [hfo, Bool.not_true, Bool.false_eq_true, ↓reduceIte] at *
+            icases Hkv with ⟨%l0, Hkv⟩
             ihave Hnil : (slice.nil ↦*□ ([] : List w8) : IProp GF) $$ []
             · iapply ownSlice_nil
             wp_apply (wp_checkKV _ _ (DFrac.own 1) DFrac.discard DFrac.discard _ []

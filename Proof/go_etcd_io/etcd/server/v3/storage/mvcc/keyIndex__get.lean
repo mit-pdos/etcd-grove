@@ -75,9 +75,10 @@ theorem mvcc.keyIndex.get.wp_proof
     -- no generation: the key is absent
     simp only [mvcc.genPtr]
     wp_apply (hGE.1 null rfl)
-    have hV : ∀ cs, mvcc.kiGetVal ki atRev (GoInterface.ok e) cs =
-      PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(GoInterface.ok e) :=
-      fun cs => by simp [mvcc.kiGetVal, mvcc.kiGet, hfg]
+    have hV : ∀ cs l, mvcc.kiGetValL ki atRev (GoInterface.ok e) cs l =
+      PairV (PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(W64 0)) #(GoInterface.ok e) :=
+      fun cs l => by simp [mvcc.kiGetValL, mvcc.kiGet, hfg]
+    try simp only [go_etcd_io.etcd.server.v3.lease.NoLease]
     simp only [hV, exists_const]
     wp_end
   | some gi =>
@@ -95,9 +96,10 @@ theorem mvcc.keyIndex.get.wp_proof
     · -- an empty generation: the key is absent
       ispecialize Hback $$ %gv %gm Hel Hg
       rw [mvcc.set_same Hgm]
-      have hV : ∀ cs, mvcc.kiGetVal ki atRev (GoInterface.ok e) cs =
-        PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(GoInterface.ok e) :=
-        fun cs => by simp only [mvcc.kiGetVal, mvcc.kiGet, hfg, Hgd, Hif, ↓reduceIte]
+      have hV : ∀ cs l, mvcc.kiGetValL ki atRev (GoInterface.ok e) cs l =
+        PairV (PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(W64 0)) #(GoInterface.ok e) :=
+        fun cs l => by simp only [mvcc.kiGetValL, mvcc.kiGet, hfg, Hgd, Hif, ↓reduceIte]
+      try simp only [go_etcd_io.etcd.server.v3.lease.NoLease]
       simp only [hV, exists_const]
       iapply HΦ
       iunfold mvcc.ownKi
@@ -127,20 +129,21 @@ theorem mvcc.keyIndex.get.wp_proof
       rw [← hn] at Hrange
       rw [← hn]
       iunfold mvcc.ownGen at Hg
-      icases Hg with ⟨%Hfields, Hrevs, Hcap⟩
+      icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
       ihave %Hrlen := ownSlice_len _ _ _ $$ Hrevs
-      rw [List.length_map] at Hrlen
+      rw [mvcc.rls_length Hrls] at Hrlen
       wp_if_destruct
       · -- every revision is above `atRev`: the key is absent
         have Hw : mvcc.genWalk gm.revs (mvcc.pAbove atRev) = -1 := by
           rw [← hn]; have := Hif; word
         ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-        · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact Hfields
+        · iapply mvcc.ownGen_intro _ _ _ rls Hfields Hrls; iframe Hrevs Hcap
         ispecialize Hback $$ %gv %gm Hel Hg
         rw [mvcc.set_same Hgm]
-        have hV : ∀ cs, mvcc.kiGetVal ki atRev (GoInterface.ok e) cs =
-          PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(GoInterface.ok e) :=
-          fun cs => by simp only [mvcc.kiGetVal, mvcc.kiGet, hfg, Hgd, hne, Hw, ↓reduceIte]
+        have hV : ∀ cs l, mvcc.kiGetValL ki atRev (GoInterface.ok e) cs l =
+          PairV (PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(W64 0)) #(GoInterface.ok e) :=
+          fun cs l => by simp only [mvcc.kiGetValL, mvcc.kiGet, hfg, Hgd, hne, Hw, ↓reduceIte]
+        try simp only [go_etcd_io.etcd.server.v3.lease.NoLease]
         simp only [hV, exists_const]
         iapply HΦ
         iunfold mvcc.ownKi
@@ -155,33 +158,38 @@ theorem mvcc.keyIndex.get.wp_proof
         icases mvcc.gen_split _ _ _ $$ Hel with ⟨Hver, Hcreated, Hrevsf, -⟩
         wp_auto
         simp only [Hbn, _root_.and_self, ↓reduceIte]
-        have Hel' : (List.map mvcc.revVal gm.revs)[(sint.Z (W64 n)).toNat]? =
-            some (mvcc.revVal (gm.revs.getD n.toNat mvcc.Rev.zero)) := by
+        obtain ⟨rln, Hlkn, Hrln⟩ : ∃ rl : revisionLease, rls[(sint.Z (W64 n)).toNat]? = some rl ∧
+            rl.revision' = mvcc.revVal (gm.revs.getD n.toNat mvcc.Rev.zero) := by
+          apply mvcc.rls_lookup_map Hrls
           rw [List.getElem?_map, show (sint.Z (W64 n)).toNat = n.toNat by word,
             List.getD_eq_getElem?_getD]
           obtain ⟨r, hr⟩ : ∃ r, gm.revs[n.toNat]? = some r := ⟨_, List.getElem?_eq_getElem Hnlt⟩
           rw [hr]; rfl
-        wp_apply wp_load_slice_index gv.revs' (sint.Z (W64 n)) _ dq _ Hbn.1 $$ [Hrevs] as Hrevs
-        · iframe; ipureintro; exact Hel'
+        icases mvcc.rls_fields_borrow gv.revs' dq rls _ rln Hbn.1 Hlkn $$ Hrevs with ⟨Hrr, Hrl, Hrevs⟩
+        wp_auto
+        (try simp only [Hbn, _root_.and_self, ↓reduceIte])
+        (try wp_auto)
+        ihave Hrevs := Hrevs $$ Hrr Hrl
+        rw [Hrln]
         ihave Hel := mvcc.gen_combine (sliceIndexRef generation (gi : Int) gs) gv dq Hnn
           $$ [Hver Hcreated Hrevsf]
         · iframe Hver Hcreated Hrevsf
         ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-        · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact Hfields
+        · iapply mvcc.ownGen_intro _ _ _ rls Hfields Hrls; iframe Hrevs Hcap
         ispecialize Hback $$ %gv %gm Hel Hg
         rw [mvcc.set_same Hgm]
         have hne1 : n ≠ -1 := fun h => Hif (by rw [h])
-        have hV : mvcc.kiGetVal ki atRev (GoInterface.ok e) gv.created'.Sub' =
-          PairV (PairV (PairV #(mvcc.revVal (gm.revs.getD n.toNat mvcc.Rev.zero)) #gv.created')
-            #(gv.ver' - (gv.revs'.len - W64 n - W64 1))) #(GoInterface.nil) := by
-          simp only [mvcc.kiGetVal, mvcc.kiGet, hfg, Hgd, hne, ↓reduceIte, ← hn, hne1]
+        have hV : mvcc.kiGetValL ki atRev (GoInterface.ok e) gv.created'.Sub' rln.leaseID' =
+          PairV (PairV (PairV (PairV #(mvcc.revVal (gm.revs.getD n.toNat mvcc.Rev.zero)) #gv.created')
+            #(gv.ver' - (gv.revs'.len - W64 n - W64 1))) #rln.leaseID') #(GoInterface.nil) := by
+          simp only [mvcc.kiGetValL, mvcc.kiGet, hfg, Hgd, hne, ↓reduceIte, ← hn, hne1]
           rw [← Hfields.2, mvcc.revVal_eta,
             show gm.ver - W64 ((gm.revs.length : Int) - (n.toNat : Int) - 1) =
               gv.ver' - (gv.revs'.len - W64 n - W64 1) by rw [Hfields.1]; word]
         iapply HΦ
         iunfold mvcc.ownKi
         iframe Hmod Hgs Hback
-        ipureintro; exact ⟨_, hV.symm⟩
+        ipureintro; exact ⟨_, _, hV.symm⟩
 
 end proof
 
