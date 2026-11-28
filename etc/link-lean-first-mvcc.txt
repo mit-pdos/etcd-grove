@@ -209,7 +209,12 @@ watchableStore__progressAll: watchableStore__progressIfSync
 time_Time__Unix:
 kvsToEvents: proto_Unmarshal isTombstone BytesToRev watcherGroup__contains
 rangeEvents: NewRevBytes RevToBytes kvsToEvents
-watchableStore__syncWatchers: watcherGroup__size watcherGroup__choose rangeEvents newWatcherBatch watcher__send watcherGroup__add watcherGroup__delete watchableStore__addVictim
+# (etcd-io/etcd#22304, 2026-11-28) the scan bounded per cohort of watchers: the watchers sorted by
+# `minRev` (`sort.Slice`, a trust-boundary axiom), cut into cohorts, each synced on its own
+sort_Slice:
+cohortsByRevision: newWatcherGroup watcherGroup__add sort_Slice
+watchableStore__syncWatcherCohort: rangeEvents newWatcherBatch watcher__send watcherGroup__add watcherGroup__delete watchableStore__addVictim
+watchableStore__syncWatchers: watcherGroup__size watcherGroup__choose cohortsByRevision watchableStore__syncWatcherCohort
 watchableStore__moveVictims: watcher__send watcherGroup__add
 resyncDelay:
 watchableStore__syncWatchersLoop: =_root_.Perennial.time.wp_NewTicker =_root_.Perennial.time.Ticker.wp_Stop watcherGroup__size watchableStore__syncWatchers resyncDelay =_root_.Perennial.time.Ticker.wp_Reset
