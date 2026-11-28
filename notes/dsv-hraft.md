@@ -1106,3 +1106,41 @@ pure (`goStep`, `goMatch`, `split8P`), and the Go state's invariant `GoInv`; `Mo
 and the simulation; `ModelDefs.lean`/`KitProof.lean`: the Go model computes `goStep`; `service/`: the list FSM;
 `KitQ.lean`: the list at the frontier, and the bound `|regOf es| ≤ 2 ^ 62` from counting the committed puts'
 distinct ids (for any client count up to 8).
+
+## The deployment value (#47; branch `hraft-deploy/2026-11-28`; statements sent to Upamanyu for review)
+
+etcd/dist's pattern (coordinator-E's proposal, 7243317874): the kit's machines receive the deployment
+as a Go value and check it first, so the top-level statements quantify over every deployment and take
+no premise on it.
+
+- **Go** (`examples/hraftnet/deployment.go`): `Deployment{Servers []Member{RPC, Conf}; Clients []string}`,
+  `Addrs()`, `WellFormed(d)` (1..`MaxServers` = 255 servers: `configure`'s one-byte size and rserver's
+  one-byte marker; 1..`MaxClients` = 8 clients: an element names its client in its top byte and the
+  list's length bound holds for at most 8; every address `AddrOk`, distinct), `AddrOk`/`decimal`
+  (etcd/dist's, copied), `KitDeployment()` (the old six servers and five clients). Entry points
+  `Server(d, i)`, `Client(d, c)`, `Orch(d)`, `rserver.ServerR(d, i, dir)`: each returns at once if `d`
+  is not well formed (or the index is no machine's), else runs the old body over `d` (`server`,
+  `client`, `serverR`; raft server ID `i + 1`). The constants `NS`/`NC` and the address functions are
+  gone, and so are the per-machine commands `cmd/*` (and their Lean packages). `chooseN0(n)` now draws
+  the first configuration's size from 1..n (was 3 or 5), so no lower bound on the servers is needed.
+  Tests: `TestWellFormed` (random deployments of every size, edge sizes, malformed ones),
+  `TestBadDeployment` (every program returns), `TestDeployment` over random deployments (1-7 servers,
+  1-8 clients).
+- **The statements** (`Spec/.../hraftnet/TopLevelRobustness.lean`): `∀ d σ g`, the machines
+  `hraft_dist.machines d σ` (orchestrator `σ 0`, client `c` at `σ (1 + c)`, server `i` at
+  `σ (1 + nc + i)`; `TopLevelDefs.lean`, hand-written, no longer kitgen's), each `pkg.initialize' #() ;;
+  entry(deploymentLit d, i)`; one `Assumptions` per package (`hraftnet`, and `rserver` for the crash
+  theorem). `hraft_nocrash_robust` lost its `DistDeploy` premise (the addresses are the programs'
+  check; the network's start is `Robust`'s own). The corollaries `hraft_nocrash_robust_kit` and
+  `hraft_robust_kit` restate the statements at `kitDeployment`, the twelve machines spelled out at the
+  old indices.
+- **The proof**: `DeployDefs.lean` (`D.srvA`, `D.cfgA`, `D.addrs`, `D.WF`, `deployRepr`); `HK` carries the
+  deployment and its well-formedness (`K.D`, `K.hD`), and every kit definition that named the constants
+  is over `K.D` (`kitSS`, `γsOk`, `drawInv`, `drawPre` over every size `1..ns`, `N0Ok ns`, `confProtos γc D`,
+  `peersUpTo sa n`, `sidsUpTo ns`; `sidOf` injective below `2 ^ 63`, from `strconv`'s round trip); the
+  start allocates one raft protocol per size `1..ns` (`alloc_family`). `WellFormed`'s spec returns
+  `decide D.WF`; the literal `deploymentLit d` evaluates to a value holding `d` (`wp_deploymentLit`, over
+  the generic slice-literal lemmas moved out of etcd/dist into `Proof/SliceLit.lean`). Each machine's
+  program from its share (`ProgsLinked.lean`; rserver's `rsrvPc_crashBoot`); a malformed deployment by
+  the same bridges at no address, every machine returning after its check (`wp_*Prog_bad`,
+  `rserverBad_crashBoot`).
