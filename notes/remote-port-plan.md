@@ -148,7 +148,7 @@ attempt is its own connection and its own slot, and a reply is read on the conne
 its request, so a read's retry cannot be confused with a stale reply. `Serve` keeps no state
 between connections. This also removes the per-sender deduplication R4's server needed (§6, Q2).
 
-**Too long.** An encoding longer than `MaxLen` (2^20, as kvraft's `maxFrame`) is never sent: node 0
+**Too long.** An encoding longer than `MaxLen` (2^26 since 2026-11-28, for the hraft kit's reads of the whole list; 2^20, as kvraft's `maxFrame`, before) is never sent: node 0
 waits forever (`for {}`). No premise (Q4).
 
 **etcd-dist's seam** (branch `etcd-dist` at `59304d8044`, §2 "Stage D1"; not edited). The kv
