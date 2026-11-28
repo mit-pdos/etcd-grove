@@ -1,0 +1,8 @@
+{
+  "pr": 21874,
+  "outcome": "proved",
+  "first": {"outcome": "stuck", "start_utc": "2026-11-27T18:42:42Z", "end_utc": "2026-11-27T18:50:00Z", "vm_builds": 5, "vm_build_seconds": 176, "lean_files_changed": 1, "lean_lines_added": 47, "lean_lines_removed": 0, "functions_reproved": ["rafthttp.msgAppV2Decoder.decode"], "go_conflicts": 0},
+  "followup": {"outcome": "proved", "start_utc": "2026-11-28T07:32:00Z", "end_utc": "2026-11-28T07:42:40Z", "vm_builds": 1, "vm_build_seconds": 604, "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0},
+  "total": {"lean_files_changed": 1, "lean_lines_added": 47, "lean_lines_removed": 0},
+  "new_axioms": [], "axioms_rereviewed": [], "spec_changes": [], "theorem_axioms_unchanged": true
+}
