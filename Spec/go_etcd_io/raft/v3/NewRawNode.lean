@@ -138,6 +138,8 @@ abbrev NewRawNode.spec : Prop :=
       trCapStart γ.reTrace γ cv.ID' cv.TraceLogger' (bootCfg vs) (bootPhase vs cv.ID') bootNone }}
     (App (Val #(functions NewRawNode [])) (Val #c))
   {{ (rn : Loc) (err : GoInterface), RET (PairV #rn #err);
+      -- (pr-nocrash etcd#22223) the configuration back
+      cfgBack c cv ∗
       R' ∗ trNoCut γ.reTrace (interface.ok si) ∗
       ∃ (s : NState) (r : Loc),
         rawNodeAt rn r cv.ID' si cs' cv.StepDownOnRemoval' cv.PreVote' hs σ cv.Applied' s ∗

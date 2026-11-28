@@ -91,7 +91,9 @@ abbrev StartNode.spec : Prop :=
         nodeStartedFresh n γ N vs ctxs cv.ID' ∗
         isNode n γ N cv.ID' ∗ nodeDriver n γ N (NodeDriverState.init (interface.ok si) K) ∗
         nodeConfig n γ N ⟨0, Membership.simple (GMap.listToSet vs)⟩ ∗
-        nodeRunning n γ N 1 ∗ nodeTagPin γ n SV ∗ nodeArm n γ x ∗ Q ∗ F K ∗ peers ↦*{dq} pv }}
+        nodeRunning n γ N 1 ∗ nodeTagPin γ n SV ∗ nodeArm n γ x ∗ Q ∗ F K ∗ peers ↦*{dq} pv ∗
+        -- (pr-nocrash etcd#22223) the configuration back (etcd reads its `ID` and `AsyncStorageWrites`)
+        cfgBack c cv }}
 
 end spec
 

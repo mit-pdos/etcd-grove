@@ -68,9 +68,9 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       b.[bootstrappedRaft, go!"config"] ↦{dq} bv.config' ∗ b.[bootstrappedRaft, go!"storage"] ↦{dq} bv.storage' ∗
       b.[bootstrappedRaft, go!"peers"] ↦{dq} bv.peers' ∗ bv.peers' ↦*{dq} pv ∗
       isNode nn γr.cl srvClusterN cv.ID' ∗ nodeRunning nn γr.cl srvClusterN 1 ∗ nodeTagPin γr.cl nn SV ∗
-      rnBootPost γr nn K bv cv ps ctxs bt ∗ Q K)
+      rnBootPost γr nn K bv cv ps ctxs bt ∗ Q K ∗ cfgBack bv.config' cv)
     at next with [n terms b configB peersB storageB Hc Hpeers Hboot] as ⟨%nn, %K, %view, terms, #Hseed, n, b, configB, storageB, peersB, Hpeers,
-      #Hnode, Hrun, #Hpin, Hbpost, HQ⟩
+      #Hnode, Hrun, #Hpin, Hbpost, HQ, Hcfgb⟩
   · cases bt with
     | fresh =>
       iunfold rnBootPre at Hboot
@@ -118,7 +118,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           bv.peers' dq pv SV hValid Hcfg.valid Hcfg.logger Hcfg.storage Hcfg.inflight Hcfg.noForwarding
           Hcfg.readOnly Hcfg.ccValidation Hcfg.sizes Hcfg.noAsync (fun _ => Hcfg.maxMsg) Hcfg.applied
           rfl rfl rfl rfl rfl Hcfg.peers Hcfg.traceLogger HtrC x) $$ [Hc Hbs Hboot Hvac Hau Hpeers]
-        as %nd ⟨%n', %K, %Hnd, #Hfresh, #Hnode, Hdrv, Hncfg, Hrun, #Hpin, -, Hrst, HQ, Hpeers⟩
+        as %nd ⟨%n', %K, %Hnd, #Hfresh, #Hnode, Hdrv, Hncfg, Hrun, #Hpin, -, Hrst, HQ, Hpeers, Hcfgb⟩
       · iframe #; iframe Hc Hpeers Hboot Hvac Hau
         iExactEq Hbs; rfl
       subst Hnd
@@ -128,7 +128,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       iexists n', K, slice.nil
       ihave #Hseed := ownSlice_nil (GF := GF) (V := replayTermRun) DFrac.discard
       simp only [RNBoot.seedRuns]
-      iframe terms Hseed n b configB storageB peersB Hpeers Hnode Hrun Hpin HQ
+      iframe terms Hseed n b configB storageB peersB Hpeers Hnode Hrun Hpin HQ Hcfgb
       simp only [rnBootPost]
       iframe Hfresh Hrst Hncfg
       iExactEq Hdrv; rfl
@@ -188,7 +188,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           (Or.inl (by rw [Hcfg.applied]; rfl)) (by rw [Hcfg.applied]; simpa using Hba) Hac Hboot Hcs Hnsm
           Hcfg.traceLogger HtrC x)
         $$ [Hc Hbs Hvac Hau]
-        as %nd ⟨%n', %S', %l, %K, %Hnd, #Hnode, #Hl, %Hll, %-, Hdrv, Hncfg, Hrun, #Hpin, -, Hrst, HQ⟩
+        as %nd ⟨%n', %S', %l, %K, %Hnd, #Hnode, #Hl, %Hll, %-, Hdrv, Hncfg, Hrun, #Hpin, -, Hrst, HQ, Hcfgb⟩
       · iframe #; iframe Hc Hvac Hau
         rw [Hcfg.applied]
         iExactEq Hbs; rfl
@@ -198,7 +198,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       · itrivial
       iexists n', K, out
       simp only [RNBoot.seedRuns]
-      iframe terms Hseed n b configB storageB peersB Hpeers Hnode Hrun Hpin HQ
+      iframe terms Hseed n b configB storageB peersB Hpeers Hnode Hrun Hpin HQ Hcfgb
       simp only [rnBootPost]
       iexists l
       iframe Hl Hncfg
@@ -223,6 +223,12 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   wp_func_lits
   (try wp_auto)
   ipersist cl
+  -- (pr-nocrash etcd#22223) the configuration back from raft: `b.config.ID`, `b.config.AsyncStorageWrites`
+  iunfold cfgBack at Hcfgb
+  icases Hcfgb with ⟨%cv', Hcfgp, %Hcv'⟩
+  iStructNamedSuffix Hcfgp "K"
+  (try wp_auto)
+  rw [Hcv'.1, Hcv'.2]
   -- `serverstorage.NewStorage(b.lg, wal, ss)`
   ihave #Hns := hNewStorage $$ Hpkgs
   iunfold rnNewStorageOk at Hns
@@ -232,8 +238,8 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
   (try wp_auto)
   -- `newRaftNode(cfg)`
   wp_apply (wp_newRaftNode E γr cv.ID' nn pre bv.storage' γs K ν ss
-    (raftNodeConfig.mk view bv.lg' _ (interface.mkOk (go.GoType.PointerType node.ty) #nn.loc) bv.storage' st
-      bv.heartbeat' GoInterface.nil) bt.a0 bt.t0 bt.P bt.commit0 bt.snap0) $$ []
+    (raftNodeConfig.mk view bv.lg' _ (interface.mkOk (go.GoType.PointerType node.ty) #nn.loc) cv.ID'
+      cv.AsyncStorageWrites' bv.storage' st bv.heartbeat' GoInterface.nil) bt.a0 bt.t0 bt.P bt.commit0 bt.snap0) $$ []
     as %r ⟨%γw, %Hγw, Hbuilt⟩
   · iframe #
     ipureintro; exact ⟨Hhb, bt.P_prefix⟩

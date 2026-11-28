@@ -80,6 +80,8 @@ theorem NewRawNode.wp_proof
   icases ownRaftLog_ready_wf _ _ $$ Hlog with ⟨%Hrw, Hlog⟩
   ihave Hphys := Hback $$ Hlog
   iapply HΦ $$ %«$r0_ptr» %interface.nil
+  isplitl [Hc]
+  · iunfold cfgBack; iexists cv'; iframe Hc; ipureintro; exact ⟨HAW.2, HAW.1⟩
   iframe HR Hnc
   iexists s, r
   isplitl [«$r0» Hphys]
@@ -90,7 +92,7 @@ theorem NewRawNode.wp_proof
     isplitr
     · ipureintro; rfl
     isplitr
-    · ipureintro; simp only; rw [HAW, Hasync]
+    · ipureintro; simp only; rw [HAW.1, Hasync]
     isplitr
     · simp only; iapply ownSlice_nil
     isplitr

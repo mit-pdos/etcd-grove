@@ -1142,7 +1142,7 @@ theorem newRaft.wp_proof
     iapply HΦ $$ %«$r0_ptr» %s3 %cv'
     iframe HR Hphys Hc
     isplitr
-    · ipureintro; exact HpAW
+    · ipureintro; exact ⟨HpAW, HpID⟩
     -- (step 5) untraced: the storage's no-compaction handed on, the capability `emp`
     ihave Hemp : trCapB (GF := GF) none γ «$r0_ptr» cv.ID' (bootCfg vs) false (bootPhase vs cv.ID')
         (bootAt vs cv.ID' 2) $$ []
@@ -1669,7 +1669,7 @@ theorem newRaft.wp_proof
     · iExactEq Hphys; rfl
     iframe HR Hphys Hc
     isplitr
-    · ipureintro; exact HpAW
+    · ipureintro; exact ⟨HpAW, HpID⟩
     -- (step 5) the storage's no-compaction handed on, the capability after position 2
     iframe Hnc Hcap
     -- `becomeFollower(r.Term, None)` keeps the term, so `reset` keeps the

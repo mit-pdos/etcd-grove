@@ -610,7 +610,7 @@ private theorem wp_RestartNode_impl
     (by show LogIndicesOk σ.base σ.ents; rw [Hse]; exact Hwf) rfl Hf.1 (by rw [Hca]; exact Hf.2) (Int.le_refl _) (Nat.le_refl _)
     rfl Hlast HAR (.inr ⟨HbcZ, HcL⟩) Happ' Hrestore Hcsl HcsOk (fun h => absurd HtrG h)
     $$ [Hc HRb HA]
-    as %rn %err ⟨⟨%K, #HKn, HFK⟩, -, %s, %r, Hrn, %Herr, %Hsn2, -⟩
+    as %rn %err ⟨Hcfgb, ⟨%K, #HKn, HFK⟩, -, %s, %r, Hrn, %Herr, %Hsn2, -⟩
   · -- (2026-11-12, trace-check step 5) untraced: the capability's start is the nil logger
     ihave Htc : trCapStart (GF := GF) γ.raft.reTrace γ.raft cv.ID' cv.TraceLogger' (bootCfg [])
         (bootPhase [] cv.ID') bootNone $$ []
@@ -1111,7 +1111,7 @@ private theorem wp_RestartNode_impl
   iexists (show EtcdGrove.NodeH from (⟨n_ptr, γn⟩ : ApiImpl.NodeH)), S, strip ((fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied'))), K
   isplitr
   · ipureintro; rfl
-  iframe HQ HFK Htag Harm
+  iframe HQ HFK Htag Harm Hcfgb
   isplitr
   · iunfold EtcdGrove.isNode
     unfold isNode

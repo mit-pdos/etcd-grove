@@ -51,7 +51,7 @@ theorem StartNode.tracedSpec_of_gated (h : StartNode.gatedSpec (GF := GF)) :
     (fun _ => by iintro H; iexact H) h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14
     h15 h16 h17 x $$ Hpre
   inext
-  iintro %nd ⟨%n, %K, %Hnd, Hfresh, Hnode, Hdrv, Hcfg, Hrun, -, Harm, HQ, HF, Hp, Hdone⟩
+  iintro %nd ⟨%n, %K, %Hnd, Hfresh, Hnode, Hdrv, Hcfg, Hrun, -, Harm, HQ, HF, Hp, Hdone, -⟩
   iapply HΦ
   iexists n, K
   iframe

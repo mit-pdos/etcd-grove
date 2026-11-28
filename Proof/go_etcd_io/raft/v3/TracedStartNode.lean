@@ -458,7 +458,7 @@ private theorem wp_StartNode_impl
     γ.raft.reBoot H1 H2 H3 H4 H5 H6 H7 H8 H9 Hmx rfl Happ rfl rfl rfl rfl rfl rfl ⟨rfl, rfl, rfl⟩ Hv Hvo
     Hl Hln Hal rfl rfl Hvs Hne Hnd Hnz (by omega) Hid Hcfg rfl Hbl
     (fun h => ⟨(Htrp h).1.1, (Htrp h).1.2, (Htrp h).2.1⟩) $$ [Hc HRb HA Hpeers Hg Hcs Hhistory]
-    as %np ⟨⟨%K, #HKn, HF⟩, %nv, %rn, Hnp, %Hnvrn, Hchans, Hrn, Hpeers, #HbD⟩
+    as %np ⟨⟨%K, #HKn, HF⟩, %nv, %rn, Hnp, %Hnvrn, Hchans, Hrn, Hpeers, #HbD, Hcfgb⟩
   · iframe Hc Hlg Hpeers Hctx Hmarsh Hcb Hlink Hcs Hhistory
     isplitl [HRb HA]
     · iframe HRb HA
@@ -707,7 +707,7 @@ private theorem wp_StartNode_impl
   -- (step 5, A8.3) the completion witness, `setupNode`'s
   ihave HsD : startDoneB (GF := GF) γ cv.ID' $$ []
   · unfold startDoneB Cluster.trace; iExactEq HbD; rfl
-  iframe HQ HF Hpeers HsD Htag Harm
+  iframe HQ HF Hpeers HsD Htag Harm Hcfgb
   ihave #HisN : EtcdGrove.isNode (GF := GF) (show EtcdGrove.NodeH from (⟨np, γn⟩ : ApiImpl.NodeH)) γ N cv.ID' $$ []
   · iunfold EtcdGrove.isNode
     unfold isNode
@@ -814,10 +814,10 @@ theorem StartNode.spec_of_gatedSpec (h : StartNode.gatedSpec (GF := GF) (hG := h
     iapply (startTrace_untraced γ N vs cv HtrC).2
     ipureintro; exact Htlk
   inext
-  iintro %nd ⟨%n, %K, %Hnd, H1, H2, H3, H4, H5, Htag, Harm, HQ, HF, Hp, -⟩
+  iintro %nd ⟨%n, %K, %Hnd, H1, H2, H3, H4, H5, Htag, Harm, HQ, HF, Hp, -, Hcfgb⟩
   iapply HΦ
   iexists n, K
-  iframe H1 H2 H3 H4 H5 Htag Harm HQ HF Hp
+  iframe H1 H2 H3 H4 H5 Htag Harm HQ HF Hp Hcfgb
   ipureintro; exact Hnd
 
 end proof
