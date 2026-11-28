@@ -9470,3 +9470,13 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   with `InMask msk R net xnet`, a `FreshView` node booting (the harness's fresh boot under B2; `antSim_bootR_in` needs
   restarts). Text as the lead gave it, premises unchanged. Proved (`Sim/BootD.lean`, std axioms).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (added to Sim round 28).
+## 2026-11-28: B2 harness round 29, `nodeOwnB2HD`'s `down` arm += `nodeFieldsB2` (antithesis parity B2, #33)
+
+- **Spec.** `nodeOwnB2HD` (`HarnessDur.lean`), its `.down` arm.
+- **Defect.** `node.start` writes the bookkeeping fields (`items`, `mhs`, `rhs`, `writes`, `inflight`, `applies`,
+  `applying`, `restoring`, `wip`, `aip`, `confs`, `confBase`; `node.go` 305-311); the started arms own them (`nodeMemB2`),
+  the `down` arm owned none, so `node.start.specB2` was unprovable (B1's `nodeOwn` had `nodeMemB1` at every phase).
+- **Evidence.** Harness round 29, `node.start.wp_proofB2`: no points-to for `n.items` at the `down` phase.
+- **Change.** `nodeFieldsB2 n` (the twelve fields at any values) at the head of the `.down` arm. The death path of
+  `Cluster.run` gets them from `nodeMemB2`, `RunCluster` from the node's allocation.
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28. No axiom, no top-level premise.

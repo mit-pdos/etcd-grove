@@ -66,7 +66,7 @@ theorem view_killB2 (h_vu : view_update.law (GF := GF)) (c : Loc) (γ : AntNames
       iexists evs, S, AntSim.setV V j { V j with alive := false }, net, xnet, G0
       iframe Hstr Hviews Hnet Hxnet HF0
       ipureintro
-      refine ⟨⟨hP, hA', hB, hCB, hC⟩, hL, hG0, ?_⟩
+      refine ⟨⟨hP, hA', hB, hCB, hC⟩, hL, AntSim.globalOkV_congr hG0 (AntSim.diskVote_setV rfl rfl), ?_⟩
       intro i
       unfold AntSim.setV
       split

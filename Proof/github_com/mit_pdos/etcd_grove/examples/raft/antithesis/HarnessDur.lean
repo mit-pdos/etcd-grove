@@ -414,6 +414,16 @@ def restartRaft (γ : AntNamesB2) (j : Fin γ.R.N) (dk : AntSim.DurW) : IProp GF
       γ.raft.raftNames.maxData = none ∧ γ.raft.raftNames.reBoot = AntSim.bootLog γ.R ∧
       (↑(raftN γ.raft.raftNames) : CoPset) ⊆ ⊤ \ ↑antN⌝)
 
+/-- (#33 parity B2, harness round 29, lead-approved) **The bookkeeping fields of a node not running**
+(`nodeOwnB2HD`'s `down` arm), at any values: `start` sets them (`node.go`'s `start`, 308-311), as
+`nodeMemB2` keeps them for a started node. -/
+def nodeFieldsB2 (n : Loc) : IProp GF :=
+  iprop(∃ (items : w64) (mhs rhs wip aip : Loc) (wsl asl csl : GoSlice) (infl appl : Bool) (rest cb : w64),
+    n.[H.node, go!"items"] ↦ items ∗ n.[H.node, go!"mhs"] ↦ mhs ∗ n.[H.node, go!"rhs"] ↦ rhs ∗
+    n.[H.node, go!"writes"] ↦ wsl ∗ n.[H.node, go!"inflight"] ↦ infl ∗ n.[H.node, go!"wip"] ↦ wip ∗
+    n.[H.node, go!"applies"] ↦ asl ∗ n.[H.node, go!"applying"] ↦ appl ∗ n.[H.node, go!"aip"] ↦ aip ∗
+    n.[H.node, go!"restoring"] ↦ rest ∗ n.[H.node, go!"confs"] ↦ csl ∗ n.[H.node, go!"confBase"] ↦ cb)
+
 /-- **The `RawNode`'s record against the view under B2** (`RsView`'s): what it handed out is the
 view's delivered and unreported committed entries, nothing stepped, not following a snapshot, the role
 the last `Ready` reported the view's; with synchronous storage (no queue) its last hard state and
@@ -427,7 +437,7 @@ def RsViewB2 (md : H.Mode) (rs : RNState) (v : AntSim.NodeView) : Prop :=
 /-- **Node `j`'s goroutine's state under B2** at `n`, its view `v`, the phase `ph` (`nodeOwn`'s, see
 the file header): always its fields, its kill fields (never set without restarts), the view fragment,
 its entries normal, its disk at `dk` related to the view (`DiskRel`); then by phase:
-- `down`: a fresh node (B1's: `FreshView`, the empty disk, `nodeDownRaft`), or a killed one (not
+- `down`: its bookkeeping fields (`nodeFieldsB2`) and a fresh node (B1's: `FreshView`, the empty disk, `nodeDownRaft`), or a killed one (not
   running, `restartRaft` at the disk);
 - otherwise the started node: its storage, its `RawNode` (its raft ghost state, B1's `nodeRaft` but
   for the durable ghost, which is at the disk, `D`, and the generation view the queue's enter promises
@@ -448,7 +458,7 @@ def nodeOwnB2HD (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntS
     viewFrag γ.toAntNames j v ∗ diskOwn d dk ∗
     ⌜ViewNormal v ∧ DiskRel v dk ∧ (γ.mode.Restarts' = false → dead = false ∧ fuse = W64 0)⌝ ∗
     match ph with
-    | .down => iprop(
+    | .down => iprop(nodeFieldsB2 n ∗
         (⌜AntSim.FreshView γ.R v ∧ v.byE = go!"boot" ∧ dk = emptyDisk⌝ ∗ nodeDownRaft γ.toAntNames j) ∨
         (⌜v.alive = false⌝ ∗ restartRaft γ j dk))
     | _ => iprop(∃ (si : Loc) (rs : RNState) (qs : List Msg) (ip : Nat) (r : RState) (x : CrashNames)
