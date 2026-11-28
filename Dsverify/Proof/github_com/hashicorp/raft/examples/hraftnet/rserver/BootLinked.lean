@@ -11,6 +11,8 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.StableB
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.First
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.Boot
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.Crash
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.RBootCmdsLinked
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.RMains
 
 @[expose] public section
 
@@ -63,21 +65,14 @@ abbrev atCtx (L : GooseLocalGS GF) : GooseLocalGS GF := { L with goose_go_local_
 /-- **Every generation of server `j`, from its boot's pieces** (see the file header): the command's first-run boot
 `Hboot`, its `main` from the generation's resources `Hmain` (RMains over `ServerR`), the crash wand (`rg_crash`). -/
 theorem rsrvPc_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
-    (K : HK GF) (j : Nat) (init : val) (main pkg : GoString) (getIs : GoString → IProp GF)
-    [hpi : IsPkgInit (IProp GF) pkg]
-    (Hboot : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
-        (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
-      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
-      {{ ownGoState (hG := Lgs) ∅ }} (App (Val init) (Val #()))
-        {{ RET #(); ownInitializing getIs ∗ isPkgInit (PROP := IProp GF) pkg ∗ net.rpc.codecUnset }})
-    (Hmain : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
+    (K : HK GF) (j : Nat) (e : Expr)
+    (Hwp : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
         (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (rg : RG),
       letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
       ThreadBoundLe GF (2 ^ 28) → receiptBound GF ≤ 2 ^ 64 ∧ threadBound GF ≤ 2 ^ 31 →
-      {{ isPkgInit (PROP := IProp GF) pkg ∗ (srvShareP K j ∗ threadTok ∗ rgInv K j rg ∗ rgMain rg) ∗
-          net.rpc.codecUnset }} (App (Val (@! main)) (Val #())) {{ RET #(); True }})
-    :
-    CrashBootWpT hraftThreadBound (bootFs init main) (rsrvPc K j) := by
+      ⊢ srvShareP K j ∗ threadTok ∗ rgInv K j rg ∗ rgMain rg -∗ ownGoState ∅ -∗
+        WP e @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) :
+    CrashBootWpT hraftThreadBound e (rsrvPc K j) := by
   intro L hL hT
   obtain ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩ := L
   dsimp only at hL
@@ -93,9 +88,7 @@ theorem rsrvPc_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB
   imod rg_boot K j $$ Hgen with ⟨%rg, #Hsh, #Hinv, Hmain, Hkeep⟩
   imodintro
   isplitl [Hgs Hmain Htok]
-  · iapply (wp_bootFs init main pkg getIs net.rpc.codecUnset (Hboot Lexts Lheap Lgs Lthr Lcr)
-      iprop(srvShareP K j ∗ threadTok ∗ rgInv K j rg ∗ rgMain rg) (Hmain Lexts Lheap Lgs Lthr Lcr rg htb hb))
-      $$ [Htok Hmain] Hgs
+  · iapply (Hwp Lexts Lheap Lgs Lthr Lcr rg htb hb) $$ [Htok Hmain] Hgs
     iframe Hsh Hinv Hmain Htok
   · iintro %L' %V' #Hcr Hos' Hrest Hgs' Hlc
     imod rg_crash K j rg L' V' $$ [Hkeep Hsh Hlc Hcr Hrest Hos'] with Hg'
@@ -111,6 +104,174 @@ theorem rsrvPc_crashBoot_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB
     iframe Hgs' Hg'
 
 end first
+
+section crashBoot1
+variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
+variable [lctx : GoLocalContext] [sem : go.Semantics]
+variable [cmd_sem : cmd.rserver1.Assumptions]
+
+set_option maxHeartbeats 4000000 in
+/-- **Every generation of server 1** (`cmd/rserver1`), given `ServerR`'s spec at every heap of the statement's Go
+context (the kit's Link). -/
+theorem rsrvPc_crashBoot1_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+    (K : HK GF)
+    (HS : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
+        (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      ServerR.spec (GF := GF)) :
+    CrashBootWpT hraftThreadBound (bootFs cmd.rserver1.initialize' cmd.rserver1.main) (rsrvPc K 1) := by
+  refine rsrvPc_crashBoot_of K 1 _ ?_
+  intro Lexts Lheap Lgs Lthr Lcr rg htb hb
+  letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+  iintro HP Hgs
+  iapply (wp_bootFs cmd.rserver1.initialize' cmd.rserver1.main
+    pkg_id.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver1 _ net.rpc.codecUnset cmd.rserver1.wp_boot
+    iprop(srvShareP K 1 ∗ threadTok ∗ rserver.rgInv K 1 rg ∗ rgMain rg) ?_) $$ HP Hgs
+  iintro %Φ ⟨Hp, ⟨Hs, Ht, Hi, Hm⟩, Hc⟩ HΦ
+  iapply (cmd.rserver1.wp_main (HS Lexts Lheap Lgs Lthr Lcr) K rg hb) $$ [Hp Hs Hc Ht Hi Hm] HΦ
+  iframe
+
+end crashBoot1
+
+section crashBoot2
+variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
+variable [lctx : GoLocalContext] [sem : go.Semantics]
+variable [cmd_sem : cmd.rserver2.Assumptions]
+
+set_option maxHeartbeats 4000000 in
+/-- **Every generation of server 2** (`cmd/rserver2`), given `ServerR`'s spec at every heap of the statement's Go
+context (the kit's Link). -/
+theorem rsrvPc_crashBoot2_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+    (K : HK GF)
+    (HS : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
+        (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      ServerR.spec (GF := GF)) :
+    CrashBootWpT hraftThreadBound (bootFs cmd.rserver2.initialize' cmd.rserver2.main) (rsrvPc K 2) := by
+  refine rsrvPc_crashBoot_of K 2 _ ?_
+  intro Lexts Lheap Lgs Lthr Lcr rg htb hb
+  letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+  iintro HP Hgs
+  iapply (wp_bootFs cmd.rserver2.initialize' cmd.rserver2.main
+    pkg_id.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver2 _ net.rpc.codecUnset cmd.rserver2.wp_boot
+    iprop(srvShareP K 2 ∗ threadTok ∗ rserver.rgInv K 2 rg ∗ rgMain rg) ?_) $$ HP Hgs
+  iintro %Φ ⟨Hp, ⟨Hs, Ht, Hi, Hm⟩, Hc⟩ HΦ
+  iapply (cmd.rserver2.wp_main (HS Lexts Lheap Lgs Lthr Lcr) K rg hb) $$ [Hp Hs Hc Ht Hi Hm] HΦ
+  iframe
+
+end crashBoot2
+
+section crashBoot3
+variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
+variable [lctx : GoLocalContext] [sem : go.Semantics]
+variable [cmd_sem : cmd.rserver3.Assumptions]
+
+set_option maxHeartbeats 4000000 in
+/-- **Every generation of server 3** (`cmd/rserver3`), given `ServerR`'s spec at every heap of the statement's Go
+context (the kit's Link). -/
+theorem rsrvPc_crashBoot3_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+    (K : HK GF)
+    (HS : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
+        (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      ServerR.spec (GF := GF)) :
+    CrashBootWpT hraftThreadBound (bootFs cmd.rserver3.initialize' cmd.rserver3.main) (rsrvPc K 3) := by
+  refine rsrvPc_crashBoot_of K 3 _ ?_
+  intro Lexts Lheap Lgs Lthr Lcr rg htb hb
+  letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+  iintro HP Hgs
+  iapply (wp_bootFs cmd.rserver3.initialize' cmd.rserver3.main
+    pkg_id.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver3 _ net.rpc.codecUnset cmd.rserver3.wp_boot
+    iprop(srvShareP K 3 ∗ threadTok ∗ rserver.rgInv K 3 rg ∗ rgMain rg) ?_) $$ HP Hgs
+  iintro %Φ ⟨Hp, ⟨Hs, Ht, Hi, Hm⟩, Hc⟩ HΦ
+  iapply (cmd.rserver3.wp_main (HS Lexts Lheap Lgs Lthr Lcr) K rg hb) $$ [Hp Hs Hc Ht Hi Hm] HΦ
+  iframe
+
+end crashBoot3
+
+section crashBoot4
+variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
+variable [lctx : GoLocalContext] [sem : go.Semantics]
+variable [cmd_sem : cmd.rserver4.Assumptions]
+
+set_option maxHeartbeats 4000000 in
+/-- **Every generation of server 4** (`cmd/rserver4`), given `ServerR`'s spec at every heap of the statement's Go
+context (the kit's Link). -/
+theorem rsrvPc_crashBoot4_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+    (K : HK GF)
+    (HS : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
+        (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      ServerR.spec (GF := GF)) :
+    CrashBootWpT hraftThreadBound (bootFs cmd.rserver4.initialize' cmd.rserver4.main) (rsrvPc K 4) := by
+  refine rsrvPc_crashBoot_of K 4 _ ?_
+  intro Lexts Lheap Lgs Lthr Lcr rg htb hb
+  letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+  iintro HP Hgs
+  iapply (wp_bootFs cmd.rserver4.initialize' cmd.rserver4.main
+    pkg_id.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver4 _ net.rpc.codecUnset cmd.rserver4.wp_boot
+    iprop(srvShareP K 4 ∗ threadTok ∗ rserver.rgInv K 4 rg ∗ rgMain rg) ?_) $$ HP Hgs
+  iintro %Φ ⟨Hp, ⟨Hs, Ht, Hi, Hm⟩, Hc⟩ HΦ
+  iapply (cmd.rserver4.wp_main (HS Lexts Lheap Lgs Lthr Lcr) K rg hb) $$ [Hp Hs Hc Ht Hi Hm] HΦ
+  iframe
+
+end crashBoot4
+
+section crashBoot5
+variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
+variable [lctx : GoLocalContext] [sem : go.Semantics]
+variable [cmd_sem : cmd.rserver5.Assumptions]
+
+set_option maxHeartbeats 4000000 in
+/-- **Every generation of server 5** (`cmd/rserver5`), given `ServerR`'s spec at every heap of the statement's Go
+context (the kit's Link). -/
+theorem rsrvPc_crashBoot5_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+    (K : HK GF)
+    (HS : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
+        (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      ServerR.spec (GF := GF)) :
+    CrashBootWpT hraftThreadBound (bootFs cmd.rserver5.initialize' cmd.rserver5.main) (rsrvPc K 5) := by
+  refine rsrvPc_crashBoot_of K 5 _ ?_
+  intro Lexts Lheap Lgs Lthr Lcr rg htb hb
+  letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+  iintro HP Hgs
+  iapply (wp_bootFs cmd.rserver5.initialize' cmd.rserver5.main
+    pkg_id.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver5 _ net.rpc.codecUnset cmd.rserver5.wp_boot
+    iprop(srvShareP K 5 ∗ threadTok ∗ rserver.rgInv K 5 rg ∗ rgMain rg) ?_) $$ HP Hgs
+  iintro %Φ ⟨Hp, ⟨Hs, Ht, Hi, Hm⟩, Hc⟩ HΦ
+  iapply (cmd.rserver5.wp_main (HS Lexts Lheap Lgs Lthr Lcr) K rg hb) $$ [Hp Hs Hc Ht Hi Hm] HΦ
+  iframe
+
+end crashBoot5
+
+section crashBoot6
+variable [GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
+variable [lctx : GoLocalContext] [sem : go.Semantics]
+variable [cmd_sem : cmd.rserver6.Assumptions]
+
+set_option maxHeartbeats 4000000 in
+/-- **Every generation of server 6** (`cmd/rserver6`), given `ServerR`'s spec at every heap of the statement's Go
+context (the kit's Link). -/
+theorem rsrvPc_crashBoot6_of [G : GooseGlobalGS .hasLC GF] [π : NetProtoGS] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+    (K : HK GF)
+    (HS : ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
+        (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
+      letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+      ServerR.spec (GF := GF)) :
+    CrashBootWpT hraftThreadBound (bootFs cmd.rserver6.initialize' cmd.rserver6.main) (rsrvPc K 6) := by
+  refine rsrvPc_crashBoot_of K 6 _ ?_
+  intro Lexts Lheap Lgs Lthr Lcr rg htb hb
+  letI : HeapGS .hasLC GF := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩
+  iintro HP Hgs
+  iapply (wp_bootFs cmd.rserver6.initialize' cmd.rserver6.main
+    pkg_id.github_com.hashicorp.raft.examples.hraftnet.cmd.rserver6 _ net.rpc.codecUnset cmd.rserver6.wp_boot
+    iprop(srvShareP K 6 ∗ threadTok ∗ rserver.rgInv K 6 rg ∗ rgMain rg) ?_) $$ HP Hgs
+  iintro %Φ ⟨Hp, ⟨Hs, Ht, Hi, Hm⟩, Hc⟩ HΦ
+  iapply (cmd.rserver6.wp_main (HS Lexts Lheap Lgs Lthr Lcr) K rg hb) $$ [Hp Hs Hc Ht Hi Hm] HΦ
+  iframe
+
+end crashBoot6
 
 end github_com.hashicorp.raft.examples.hraftnet.rserver
 
