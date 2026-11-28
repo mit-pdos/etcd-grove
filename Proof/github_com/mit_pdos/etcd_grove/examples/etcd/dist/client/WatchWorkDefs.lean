@@ -32,8 +32,8 @@ cluster's KV `Γ.kv` instead of the members' server facts:
   keeps the slice: the lock gets the token in its place).
 * `checkOkK_of`: `Check`'s premise from what `Collect` returns and the Puts' facts
   (`partition/MainWatch.lean`'s, copied: that file is a proof module).
-* `watchShare WS addrs ns`: the orchestrator's share (global, at `GooseGlobalGS`): a view `Γ`, every
-  endpoint serving a member of it, the cluster's client half at a state with no change after the
+* `watchShare WS addrs ns`: the orchestrator's share (global, at `GooseGlobalGS`): a view `Γ` with auth off,
+  every endpoint serving a member of it, the cluster's client half at a state with no change after the
   boot's, and the writer machines' share `WS Γ ns` (the remote writer service at their addresses:
   `remoteWriters.specWith`'s, plan §24).
 -/
@@ -41,7 +41,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.dist.WatchDist
 public import Proof.go_etcd_io.etcd.client.v3.KMWatchDefs
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.partition.WatchKV
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WatchWkKV
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WritesKM
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.WritesF
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.CollectPlan
@@ -141,8 +141,7 @@ theorem kvWatcherW_of_dist (wp_Watch : Watch_dist.spec (GF := GF) (hG := hG)) [�
 
 /-- **A watcher of the adapter's KV meets the cache's watcher contract** at the adapter's model
 (`client.isEtcdWatcher_of_km` over `kvWatcherW`; see the file header). -/
-theorem isEtcdWatcher_of_kmW (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx ≠ [])
-    (hff : prefixRangeEnd pfx ≠ [W8 0]) :
+theorem isEtcdWatcher_of_kmW (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx ≠ []) :
     kvWatcherW (GF := GF) w γ.kv ∗ kmInv γ ⊢
     isEtcdWatcher (EM := etcdModelOfKV γ) (watcherIfaceOf w) pfx := by
   iintro ⟨#Hw, #Hinv⟩
@@ -185,7 +184,7 @@ theorem isEtcdWatcher_of_kmW (w : Loc) (γ : KMNames) (pfx : GoString) (hp : pfx
     iintro !> %i %v H
     ihave H := watchStateElemP_elem _ γw (opWatchModel key gs) (kmSeenQ γ l0) _ i v $$ H
     imodintro
-    iapply etcdWatchElem_of_km γ l0 pfx hp hff (opWatchModel key gs) rev hkey hend hr _ γw _ i v
+    iapply etcdWatchElem_of_km γ l0 pfx hp (opWatchModel key gs) rev hkey hend hr _ γw _ i v
       $$ [Hreach H]
     iframe Hreach H
   unfold etcdWatchConsumer
@@ -279,11 +278,12 @@ variable [GoLocalContext] [go.Semantics] [go_etcd_io.etcd.client.v3.Assumptions]
 variable {GF : BundledGFunctors} [Gg : GooseGlobalGS .hasLC GF] [π : NetProtoGS]
 
 /-- **The watch workload's orchestrator share** at the endpoints `addrs` and the writer machines
-`ns` (see the file header): a view `Γ` of the cluster, every endpoint serving a member of it, the
+`ns` (see the file header): a view `Γ` of the cluster with auth off (stage B′: the client's KV calls need
+etcd's KV entries, which the table has for an auth-off view), every endpoint serving a member of it, the
 cluster's client half at a state with no change after the boot's, and the writer machines' share
 `WS Γ ns`. -/
 def watchShare (WS : DistView → List GoString → IProp GF) (addrs ns : List GoString) : IProp GF :=
-  iprop(∃ (Γ : DistView) (σ₀ : KVState), ⌜σ₀.changes = [[]]⌝ ∗ membersAt addrs Γ ∗
+  iprop(∃ (Γ : DistView) (σ₀ : KVState), ⌜σ₀.changes = [[]]⌝ ∗ ⌜Γ.auth = false⌝ ∗ membersAt addrs Γ ∗
     etcdKV Γ.kv σ₀ ∗ WS Γ ns)
 
 end shares

@@ -25,7 +25,9 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.foreig
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.absent
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.refused
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.newUserClient
-public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.Refusals
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AuthLeaseRefusalFacts
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.LeaseAttempts
+public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.authlease.barrier
 public import Spec.go_etcd_io.etcd.client.v3.WithLease
 public import Spec.context.WithTimeoutBackgroundMd
 public import Spec.go_etcd_io.etcd.client.v3.OpPut
@@ -52,14 +54,13 @@ section pure
 variable [GooseExts]
 
 /-- **u's leased transaction's shape** (`client_txn_on`'s and `txnUpdAtOn`'s side conditions):
-`Txn().Then(OpPut(k, "v", WithLease(L)))` writes, fits a gRPC message, each permission of the shape the
-cache decides, a leased (not plain) transaction, no zero range end, the nested shape. -/
-theorem leaseTxn_ok (k : GoString) (L : w64) (hk : k ≠ []) (hkl : k.length ≤ 2 ^ 20) :
+`Txn().Then(OpPut(k, "v", WithLease(L)))` writes, fits a gRPC message, a leased (not plain)
+transaction, no zero range end, the nested shape. -/
+theorem leaseTxn_ok (k : GoString) (L : w64) (hkl : k.length ≤ 2 ^ 20) :
     txn.txnReadonly (txnWireOf (leaseTxn k L)) = false ∧ txnSizeOk (txnWireOf (leaseTxn k L)) ∧
-    (∀ tw : txn.TxnModelW, tw.toModel = txnWireOf (leaseTxn k L) → kvShapeAll (irrTxn tw)) ∧
     txnPlainL (txnWireOf (leaseTxn k L)) ∧ txnNoZeroEnd (txnWireOf (leaseTxn k L)) ∧
     client.txnNestOk (txnWireOf (leaseTxn k L)) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · simp [leaseTxn, txnWireOf, opWire, txn.txnReadonly, txn.opIsGet]
   · refine txnSizeOk_of_bounds (N := 2 ^ 20) (M := 3) ⟨?_, ?_, ?_⟩ ?_ (by decide)
     · intro c hc; simp [leaseTxn, txnWireOf] at hc
@@ -69,13 +70,6 @@ theorem leaseTxn_ok (k : GoString) (L : w64) (hk : k ≠ []) (hkl : k.length ≤
       simp only [TxnOp.bytesLe]; exact ⟨hkl, by decide⟩
     · intro o ho; simp [leaseTxn, txnWireOf] at ho
     · simp [TxnModel.nodes, leaseTxn, txnWireOf, opWire, TxnOp.nodes]
-  · intro tw htw
-    refine etcd_auth.kvShapeAll_irrTxn tw (by rw [htw]; simp [leaseTxn, txnWireOf]) ?_
-    rw [htw]
-    intro op hop
-    simp [leaseTxn, txnWireOf, opWire] at hop
-    subst hop
-    exact hk
   · simp [txnPlainL, txn.txnLeased, leaseTxn, txnWireOf, opWire, txn.opsLeased, txn.opLeased]
   · refine ⟨by simp [leaseTxn, txnWireOf], ?_, by simp [leaseTxn, txnWireOf, txnOpsNoZeroEnd]⟩
     simp [leaseTxn, txnWireOf, opWire, txnOpsNoZeroEnd, txnOpNoZeroEnd]
@@ -109,7 +103,7 @@ instance srvdWL_persistent (s : Loc) (x : GMember × MemberG GF) (w : Wit GF) :
 /-- **A member served with its Lease service** (`Run`'s `Serve` step, for a member in the revocable
 lease mode): authN's `serve_member`, then `etcdstart.lease_served_on` from its `leaseReady`; on
 success, `serve_member`'s served facts and the member's Lease service with auth on. -/
-theorem serve_member_lease [HasExt idIssueExt] [go_etcd_io.etcd.cache.v3.Assumptions]
+theorem serve_member_lease [HasExt idIssueExt]
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_BcryptCost : auth.authStore.BcryptCost.spec (GF := GF) (hG := hG))
     (hP : mvcc.api.persistent.law (GF := GF))
@@ -341,7 +335,7 @@ theorem run.wp_proof
     (hR : mvcc.api.mvccState_reachable.law (GF := GF))
     (hlaw : lessor_keys_of_read_stmt (GF := GF)) :
     run.spec (GF := GF) (hG := hG) := by
-  intro CS ES FS RS srvsl msl lg ss xs x0 γn σ0 hx0 hxl Hpe Htb HLv Hrb48 Hbuq Hrf Hms hAs hc0
+  intro ES FS RS srvsl msl lg ss xs x0 γn σ0 hx0 hxl Hpe Htb HLv Hrb48 Hbuq Hrf Hms hAs hc0
     hlog hlm hLp hns hsc hx
   have Htb31 : threadBound GF ≤ 2 ^ 31 := by omega
   have hk1 : 1 ≤ xs.length := by
@@ -851,7 +845,7 @@ theorem run.wp_proof
   ihave #Hc₂ : committedAtLeast xu.2.ρ.rd (W64 0) $$ []
   · iapply (committedAtLeast_of_rlog xu.2.ρ.rd (W64 0) Lc (by word))
     iexact HLc₂
-  obtain ⟨hro, htsz, htsh, htpl, htnz, htnest⟩ := leaseTxn_ok tK lu (by decide) (by decide)
+  obtain ⟨hro, htsz, htpl, htnz, htnest⟩ := leaseTxn_ok tK lu (by decide)
   ihave #HTx₂ : isGrpcRpcMd xu.1.Client' go!"/etcdserverpb.KV/Txn"
       (client.etcdTxnSpecOn (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } xu.2.ρ.rd wu.cid wu.mid) $$ []
   · iunfold akKVOn at HKV₂
@@ -900,7 +894,7 @@ theorem run.wp_proof
   (try wp_auto)
   wp_apply (client.client_txn_on tp uapi uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } xu.2.ρ.rd
       wu.cid wu.mid (W64 0) i₂ tctx none tcd ⟨leaseTxn tK lu, false, true, false⟩ (psAtLeast γc 3) F₂
-      (fun h => by simp [hro] at h) htsz (fun _ => htsh)) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
+      (fun h => by simp [hro] at h) htsz) $$ [$Hlt Hobj] as %tresp %terr ⟨Hlt, Ht⟩
   · iframe Hobj; iframe #
     ileft
     imodintro
@@ -1087,7 +1081,7 @@ theorem run.wp_proof
       (opChecksLease_txn su wu.E _ xK lz) hcellZ
       (Or.inr (Or.inr (Or.inr ⟨rfl, not_inRangeK_zK⟩))) $$ [Hinvu HlbZ Hps1 Hfix₂ Htls₂]
   · iframe #
-  obtain ⟨hro', htsz', htsh', htpl', htnz', htnest'⟩ := leaseTxn_ok xK lz (by decide) (by decide)
+  obtain ⟨hro', htsz', htpl', htnz', htnest'⟩ := leaseTxn_ok xK lz (by decide)
   wp_apply context.wp_Background
   (try wp_auto)
   wp_apply (client.wp_WithTimeout_bgMd wp_WithTimeout wp_ErrAny hAs _)
@@ -1132,7 +1126,7 @@ theorem run.wp_proof
   (try wp_auto)
   wp_apply (client.client_txn_on tp3 uapi uconn xu.1.Client' (srvTLSId su) wu.E { xu.2.ρ with wait := wu.γw } xu.2.ρ.rd
       wu.cid wu.mid (W64 0) i₂ xctx none xcd ⟨leaseTxn xK lz, false, true, false⟩ (fun _ => iprop(False)) F₂
-      (fun h => by simp [hro'] at h) htsz' (fun _ => htsh')) $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
+      (fun h => by simp [hro'] at h) htsz') $$ [$Hlt Hobj3] as %xresp %xerr ⟨Hlt, Hx⟩
   · iframe Hobj3; iframe #
     ileft
     imodintro

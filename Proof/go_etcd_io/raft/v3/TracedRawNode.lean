@@ -488,7 +488,7 @@ theorem wp_rn_raft_Step_prop_traced (wp_raft_Step : raft.Step.spec (GF := GF) (h
     (by prop_ne) (by prop_ne)
     (by prop_ne) (by prop_ne)
     (by prop_ne)
-    (fun _ => ⟨Hterm, .inr Hfr⟩) (by prop_ne) (by prop_ne) (by prop_ne) (by prop_ne)
+    (fun _ => Hterm) (by prop_ne) (by prop_ne) (by prop_ne) (by prop_ne)
     (RestMsgOk.of_ne ⟨by prop_ne, by prop_ne, by prop_ne, by prop_ne, by prop_ne⟩) Hwf
     (GMode.Pre.of_facts Hpf (by prop_ne) (by prop_ne)) (fun h => absurd h (by prop_ne))
     (fun h => absurd h (by prop_ne)) (fun h => absurd h (by prop_ne)) (fun h => absurd h (by prop_ne))

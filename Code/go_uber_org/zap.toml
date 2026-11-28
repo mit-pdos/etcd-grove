@@ -29,7 +29,9 @@ translate = ["!*", "DebugLevel", "InfoLevel", "WarnLevel", "ErrorLevel",
   "Logger.check", "terminalHookOverride",
   # (zap-z2, 2026-11-23) `Panic` and `Fatal` (until then trust-boundary axioms): `check` at `PanicLevel`/
   # `FatalLevel` returns an entry whose `after` hook panics or exits (zapcore's `CheckWriteAction`)
-  "Logger.Panic", "Logger.Fatal", "PanicLevel", "FatalLevel"]
+  "Logger.Panic", "Logger.Fatal", "PanicLevel", "FatalLevel",
+  # (prove-logutil, 2026-11-28) what logutil's `DefaultZapLoggerConfig` initializer calls
+  "NewAtomicLevelAt", "NewAtomicLevel", "AtomicLevel.SetLevel"]
 # zapcore so that the generic `anyFieldC[T]` (a function type returning `zapcore.Field`) is
 # translated: Goose emits an axiomatized generic type as `∀ (T : go.type), go.type`, which
 # does not elaborate (the Lean name is go.GoType).

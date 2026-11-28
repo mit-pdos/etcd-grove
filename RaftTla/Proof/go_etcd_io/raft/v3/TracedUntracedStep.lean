@@ -388,7 +388,7 @@ theorem stepFollower.untraced (h : stepFollower.spec (GF := GF) (hG := hG)) :
   iintro %Φ ⟨#Hpkg, Hphys, Hm, #Hcert⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   iapply h c scfg r id s ml m ents sn rs sv cl (fun _ => iprop(emp)) (fun _ => iprop(emp))
-    Hty Hri Hstz Hprop Happ Hhb Hrest
+    Hty Hri Hstz (fun x => (Hprop x).2) Happ Hhb Hrest
     (fun hs => let ⟨a, b, c', d, e, f, g⟩ := Hsnap hs; ⟨a, b, c', d, e, f, g, htr⟩) Hnors
     (PermInv.const _) (IdxFree.const _ _) (fun _ => htr) Hxs $$ [Hphys Hm]
   · dsimp only

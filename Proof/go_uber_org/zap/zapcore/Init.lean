@@ -16,6 +16,7 @@ around its name (`color.Add`, `fmt.Sprintf`; `Level.String`/`CapitalString` of t
 module
 
 public import Proof.go_uber_org.zap.PkgInit
+public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.io.Link

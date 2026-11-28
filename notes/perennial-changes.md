@@ -107,6 +107,18 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   `runtime/debug.SetMaxStack`'s default on 64-bit, over the 8-byte minimum frame), still any `n` below it;
   Go evidence beside `goose/model/runtime/callers_test.go` (a deep recursion's `Callers` with a buffer
   larger than its depth). A trusted-model change: for upamanyus's review.
+### `io.Discard`'s value and `discard.ReadFrom` (2026-11-27, hraft-iocopy)
+
+- **Limitation.** Perennial's `io.isInit` said only that `Discard` holds some fixed `Writer`, and nothing of
+  `blackHolePool`; `discard.ReadFrom` was a name only. So `io.Copy(io.Discard, r)` (copyBuffer's `ReaderFrom`
+  branch) was stuck.
+- **Who needs it.** `io.Copy_Discard.spec` (`Spec/io/Copy.lean`), a callee of hashicorp/raft's
+  `Raft__installSnapshot` (drains the snapshot stream).
+- **Change.** Perennial `148615524` (landed, no review needed: proofs and a translation): `io.toml` translates
+  `discard.ReadFrom` with its body; `io.isInit` gains `"#HDiscardV"` (`Discard` holds `discard{}`) and
+  `"#HblackHolePool"` (`sync.isPool` of 8192-byte buffers, `New` not nil), proved from the translated initializer.
+  Existing users are unaffected (new conjuncts before `"_"`). Needs the pin bump (#9).
+
 ### `io.WriteString` names only (2026-11-24, phase 7 S5)
 
 - **Limitation.** Perennial's `io` translates `WriteString` as a name only (`Perennial/Code/io.toml`), so a
@@ -4878,3 +4890,50 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   #(discard.mk)`; raft's initializer, which loads it, is unaffected), and specs of `discard.Write`,
   `WriteString` and `ReadFrom` (`Write` returns `(len p, nil)` and reads nothing of `p`).
 - **Status.** Open.
+
+## `strconv.Atoi`'s spec does not give the number (2026-11-27, hraft S5, #48)
+
+- **Limitation.** Perennial's `strconv.Atoi.spec` (and `internal.strconv.Atoi.spec`) give only the error
+  (nil, `ErrSyntax` or `ErrRange`), not the number parsed. A parser of what `strconv.Itoa` wrote cannot show
+  it gets the number back: the hraft kit's FSM (`examples/dsverify/hraft/examples/hraftnet/service`,
+  `Store.Restore`) panics unless `Atoi` of its snapshot's index succeeds with a non-negative number.
+- **Workaround.** `Spec/strconv/Atoi_dec.lean` (`strconv.Atoi_dec.spec`: `Atoi(fmtInt n 10)` of `n ≥ 0`
+  returns `(n, nil)`), a hypothesis of `service.Store.Restore.wp_proof`, unproved: no axiom.
+- **Proposed change.** A functional spec of `internal.strconv.Atoi`: its result is `parseInt s 10 64`'s
+  (the slow path is `ParseInt`'s, already functional; the fast path, 1 to 18 bytes, a digit loop), so that
+  `Atoi(Itoa(n)) = (n, nil)` follows from `parseInt_fmtInt10`. Mechanical (a proof over the translated body).
+- **Status.** Landed in Perennial `e2eda8223` (2026-11-28; pin bump requested on #9): `internal.strconv.Atoi.spec`
+  and `strconv.Atoi.spec` give `parseInt s 10 0`'s result (stronger posts; the errors unchanged), proved over the
+  translated body (`Perennial/Proof/internal/strconv/AtoiBasics.lean`: the fast loop's invariant); corollary
+  `internal.strconv.parseInt_fmtInt10_0`. Here `Atoi_dec` is proved from it (`Proof/strconv/Atoi_dec.lean`), once
+  the pin includes it.
+
+## A struct of comparable fields is not a safe map key without a hand proof (2026-11-28, K9-10)
+
+- **Limitation.** `SafeMapKey key_type k` (`Perennial/Golang/Theory/Map.lean`) has one generic
+  instance, `safeMapKey_of_go_eq`, which needs `⟦GoOp GoEquals key_type, (#k, #k')⟧ ⤳ #(decide (k = k'))`
+  as one step. A struct's `==` is `go_eq_struct` (`Defn/PostLang.lean`), a chain of `if`s over its
+  fields, so no struct key gets the instance: each proof here steps the fields by hand
+  (`ikey_safeMapKey`, `ckey_safeMapKey` in `etcd3/SharedDefs.lean`, 3 and 4 fields). K9's `stepIdx` keys
+  its memo by `wkey`, whose `Input` has 33 fields, one an `Obj` of 8.
+- **Workaround.** `split_field_eq` (`Proof/.../k8s/etcd3/WMemo.lean`): a tactic that splits on the
+  first field comparison `decide (a = b)` left in the goal and rewrites it; `wkey_safeMapKey` is
+  `wp_pures; repeat' (split_field_eq <;> try wp_pures)`, closed by the structures' `ext` lemmas.
+  No axiom, no trusted text.
+- **Proposed change.** A generic instance in `Theory/Map.lean`: for a struct type whose Lean record
+  has a `TypeRepr`, every field strictly comparable (`IsStrictlyComparable`, or recursively a struct
+  of such fields), `GoEquals` on it is a `PureWp` to `#(decide (k = k'))` (induction over
+  `fds_unsealed` with the field getters), so that `safeMapKey_of_go_eq` (or a `PureWp` variant of it)
+  applies to every such key, generated structs included. Independent of this proof; to be designed and
+  reviewed in Perennial.
+## 2026-11-28: `sync/atomic`'s Load/Store atomic updates as crash-token updates (hraft_robust, #48)
+
+- **Limitation.** `sync.atomic`'s `LoadUint64`/`StoreUint64` specs take a plain atomic update (`|={⊤,∅}=>`), so a
+  client cannot open an invariant shared with later generations (`inv N (P ∨ crashed ∗ Q)`, `inv_nc_acc`) at the
+  atomic's linearization point. hraft's `termCell`/`cidxCell` openings must also open `srvDurInv` there.
+- **Workaround.** `Dsverify/Proof/github_com/hashicorp/raft/DurHelpers.lean` (stage R4a, branch
+  `hraft-robust-r4a/2026-11-28`): `sync.atomic.wp_LoadUint64_nc`/`wp_StoreUint64_nc`, proved over the TrustedCode
+  impls with `wp_atomic_nc` (no axiom).
+- **Proposed change.** The atomic specs' atomic updates become `ncfupd`s, as the channel specs' already are
+  (`ChanAuBase`): a plain update is one (`ncfupd_of_fupd`), so existing clients are unaffected.
+- **Status.** Not yet proposed.
