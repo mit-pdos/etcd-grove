@@ -2285,25 +2285,35 @@ passes. No axiom, top-level statement, trusted text or Go changed (rule #8).
 - **Vocab diff: empty.** `etc/theorem-tcb.py` of `k8s_robust_single_process` and `k8s_authz_robust` at `b736110e62`
   (`/shared/tmp/k8-48/tcb-after/`, 220 files) against `/shared/tmp/k8-27/tcb-after/`: `diff -r` empty.
 
-## K8 complete (K8-49, 2026-11-28; partial: premise table from the handoffs, not re-derived)
+## K8 complete (K8-49, 2026-11-28; premise table re-derived by K8-50 from `RunStore.spec` and `RunStoreDefs.lean`)
 
 - **Proved and linked**: `RunStore.wp_proof` (no `sorry`, K8-48) and `wp_RunStore` in `k8s/dist/RunStoreLinked.lean`
-  over every callee's linked proof, now with **no hypothesis**: `AwaitAccept.wp_proof`
+  over every callee's linked proof, with **no hypothesis**: `AwaitAccept.wp_proof`
   (`Proof/.../etcd/dist/client/AwaitAccept.lean`, K8-49) linked there as `wp_AwaitAccept` over `net.DialTimeout`,
-  `net.Conn.Close`, `time.Sleep`. `wp_RunStore` now takes the instance `etcd.dist.client.Assumptions` (the proof
-  unfolds `AwaitAccept`; the spec mentions no instance). Build of record `3156b7ae15` (fk-lean1, exit 0).
-- **Premise table** (`RunStore.spec`'s premises; discharger):
+  `net.Conn.Close`, `time.Sleep`. `wp_RunStore` takes the instance `etcd.dist.client.Assumptions` (K8-50: it adds
+  nothing to the statement, see "Handoff K8-50"). Build of record: K8-50's (after the merge of `lean`).
+- **Premise table** (every premise of `RunStore.spec`, in its order; the discharger is the stage that owes it):
   | premise | discharger |
   |---|---|
-  | store revision bound | **K10** (the store servers' deployment) |
-  | `OutRevsBelow` (incl. decoded items and the error message) | **K10** |
-  | watch ≤ 200 events, via `Serve`/`consume` | **K10** |
-  | `addrProto` of the API server addresses (`AwaitAccept`'s and `RunStore`'s premise) | **K10** (`svcAddr S a = addrProto a (reqP S a) (repP S)`) |
-  | seed revision bound | **K10** |
-  | `WellFormed` ops `< 2^48` | **K12** (the workload generator / top-level statement) |
-  | `kvGetFuture.law` (`rangeErrSound`) | open: lean's `etcdRangeSpecV` future arm (GAP-1, `ed57edc694`), not yet checked (merge not done) |
-- **Statement packet change lines**: `WellFormed` gains the bound ops `< 2^48`; the 200-event watch cap is the
-  test's own (the driver's), not etcd's.
+  | `[NetProtoGS]`, `[k8s.dist.Assumptions]` (instances; the latter gives `etcd.dist.client.Assumptions`) | **K12** (the start; the statement's instance binder) |
+  | `errors.AsTarget rpctypes.EtcdError.ty` (a fact about the Go type) | **K12** (as `k8s_all`'s statement-free lemma) |
+  | `Nonempty (WEnv GF)`, `Γ.auth = false`, `membersAt epsL Γ`, `plainEndpoints epsL`, `eps ↦*□ epsL` | **K12** (etcd's start, as `etcd_robust`'s) |
+  | `threadBound GF ≤ 2^30`, `receiptBound GF ≤ 2^63`, `lintestN ⊆ ⊤ \ E` | **K12** (the adequacy's constants) |
+  | `0 ≤` each of `w.Clients'/Watchers'/Ops'/WOps'`; `Clients' + Watchers' < 2^31`; `Clients' * Ops' + Watchers' * WOps' < 2^48` | **K12** (`WellFormed`, the workload generator; the `2^48` bound is new) |
+  | `Clients' + Watchers' ≤ addrsL.length`, `addrs ↦*□ addrsL` | **K12** (the deployment's API-server list) |
+  | `isPkgInit k8s.dist`, `context.isClosedchanInit`, `levelTok 0` | **K12** (the machine's start) |
+  | `[∗list] a ∈ addrsL, ∃ P Q, addrProto a P Q` (`AwaitAccept`'s and `RunStore`'s) | **K10** (`svcAddr S a = addrProto a (reqP S a) (repP S)`) |
+  | the two seed AUs on `etcdKV Γ.kv` (`seedOp kA`, `seedOp kB`), each with `kvRoom` | **K12** (the KV share of the start, `KVPfxDist`) |
+  | the seed continuation: `r2 < storeRevBound` (`2^61`) | **K10** (the store servers' revision bound) |
+  | its `libState` at `(pMF (seedSharedL r1 r2) decOp).init` | **K10/K12** (the linearization ghost state allocated at the start) |
+  | its `StoreCodec` triple giving `storeDoOk c g0 libState E addrsL cd`, i.e. for each `remote.Do` at an API server: the linearization step into `libState`; `ioOk (k8setcd3S g0)`; `OutRevsBelow storeRevBound` (incl. decoded items and the error message); the watch `≤ 200` events (the driver's cap, via `Serve`/`consume`); `Compacted → pastReadPubL ∨ pinnedReadL`; `cachedObjOk` of a named success; `threadTok` returned | **K10** (the `remote.Do` instance for the store, from `Serve`'s spec; its `Compacted` arm is GAP-1's compacted half, its `Get`/`List` through `kvGetFuture.law`, below) |
+  | `storeObsOk obs` (`Ready` runs; `History` nil or keeps the slice) | **K12** (the driver's `Main` passes the observer) |
+  | `kvGetFuture.law` (`rangeErrSound`; not `RunStore.spec`'s, the dist `K`'s, `EtcdClientDist.lean`) | open, inside K10: "Handoff K8-50", task 4 |
+- **Not premises** (callers' obligations inside `storeDoOk`, not owed by a discharger): `GenInA x ∧ FloorOk`,
+  `cachedIn c x`, `threadTok` (the client's, given back).
+- **Statement packet change lines**: `WellFormed` gains the bound `Clients·Ops + Watchers·WOps < 2^48`; the 200-event
+  watch cap is the test's own (the driver's), not etcd's. No new instance binder (`etcd.dist.client.Assumptions`
+  comes from the program's package's `Assumptions`).
 
 ## Handoff K8-49 (2026-11-28)
 
@@ -2323,3 +2333,45 @@ Branch `k8s-dist-k8/2026-11-28` @ this handoff; build of record `3156b7ae15` (fk
   `k8s_robust_single_process` and `k8s_authz_robust` against `/shared/tmp/k8-27/tcb-after/` (name lean-only diffs as
   base), then whether `kvGetFuture.law` follows from `etcdRangeSpecV`'s future arm. Task 3's "K8 complete" section
   above is partial: re-derive the premise table from `RunStore.spec`.
+
+## Handoff K8-50 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28` @ this handoff; merged `lean` @ `8c699df439` (`fcaa7a3fab`, clean). Build of
+record BUILDREC. `etc/tier-check.py --check`: ok (207 known). No axiom, top-level statement, trusted text, spec
+or Go changed (rule #8); notes only.
+
+- **fk-lean1**: the merge moved the Perennial pin to `4b18a8f4b`, which fk-lean1 did not have: pushed it to
+  `~/eg/perennial.git` (branch `pin-4b18a8f4b`), built `~/eg/perennial-4b18a8f4b` (`~/eg/pbuild-4b18a8f4b.sh`,
+  `.lake` seeded from `perennial-e2eda8223`, EXIT 0). Targets need full module names
+  (`Proof.github_com.mit_pdos.etcd_grove.examples.k8s.all.TopLevelRobustness`, ...).
+- **Vocab diff** (`etc/theorem-tcb.py` at `fcaa7a3fab`, `/shared/tmp/k8-50/tcb-after/`, against
+  `/shared/tmp/k8-27/tcb-after/`): `k8s_authz_robust` empty; `k8s_robust_single_process` differs only in the line
+  numbers of three `ApiVocab.lean` premises (211→216, 867→872, 1080→1085; text identical). **All from `lean`**
+  (`86e060e769`, raft.Step admits a forwarded MsgProp, shifted the file); none from this branch.
+- **`etcd.dist.client.Assumptions`** (task 2): the Goose-generated class of the package: `Result.TypeAssumptions`
+  (the struct's representation and field get/set steps) and one `FuncUnfold X [] X.impl` per function (60). All
+  definitional facts of the translation (the name's body is the translated body), none about Go's or the world's
+  behaviour. Bound by the landed `etcd_robust.spec`, `etcd_robust_nocrash.spec` (`etcd/dist/TopLevelRobustness`)
+  and kvremote's. **Adds nothing to the k8s statement**: `k8s.dist.Assumptions` (the program's package, already
+  bound by `RunStore.spec`'s `∀ [...]`, and by the k8s dist statement as every program's package class) has
+  `import_client_Assumption` as an instance field; the k8s statement binds it as `etcd_robust` does. Avoidable
+  in `wp_RunStore` by an internal spec change (`AwaitAccept.spec` as `∀ [client.Assumptions], ...`, instantiated
+  from `k8s.dist.Assumptions` inside `RunStore.wp_proof`), not done: no gain. Not a `distEtcd` field (it is not a
+  contract of the client; `AwaitAccept` uses only `AwaitAccept_unfold`).
+- **Premise table** (task 3): re-derived ("K8 complete" above). K8-49's had five rows; missing were the instance,
+  `AsTarget`, the view/members/endpoints, the bounds on `threadBound`/`receiptBound`/`E`, the nonneg and `< 2^31`
+  workload bounds, `addrsL.length`, init/levelTok, the seed AUs, `libState`, `storeDoOk`'s other clauses
+  (`ioOk`, `Compacted`, `cachedObjOk`) and `storeObsOk`. `kvGetFuture.law` is not a `RunStore.spec` premise (the
+  dist `K`'s, `EtcdClientDist.lean`); kept, marked so.
+- **`kvGetFuture.law`** (task 4): **No**, not from `etcdRangeSpecV`'s future arm alone, and not short.
+  (1) `kv.Do.spec`'s range arm (`rangeCallOut`) and so `kv.Get.spec` drop the server's error description: their
+  error arm is `kvErr` only; `retryKVClient.Range.spec` carries it (`ifcErrOut … Ψe err`), and `kv.Do`'s proof
+  discards it. (2) `ifcErrOut` gives `Ψe d` only under `∀ a ∈ addr, noRefusalAt a` (and `d ∈ handlerDescs`); the dist
+  `isKv` (`isKv_of_kvClientAt`, `KVClientDist.lean:178`) gives `kvWriteNR` by the per-method NR registrations of
+  Put/DeleteRange/Txn, not `noRefusalAt`, and none for Range. **Plan**: (a) `kvViewAt_range`: Range's NR
+  registration at the view (as `kvViewAt_put`; from `Serve_dist`'s registration); (b) an `ifcErrOut` route under
+  the method's NR registration in place of `noRefusalAt` (check `grpcInvokerOk`/`attemptPre` reads NR; a grpc-side
+  lemma, not an axiom); (c) `kv.Do` range branch re-proved with `Ψe := fun d => ⌜d = futureRevDesc⌝ → ∃ σ, □ Q σ ∗
+  ⌜σ.rev < rev⌝` (the arm's content), through `toErr` keeping `descIs`, giving `rangeErrSound`; (d) `kv.GetO`'s
+  proof over it, with `isKv` strengthened by (a) (or a dist handle), giving the law. About 2-3 sessions; (b) is
+  the risk.
