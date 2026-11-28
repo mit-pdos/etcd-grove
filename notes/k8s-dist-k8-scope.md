@@ -1170,3 +1170,55 @@ private helpers duplicated from `call.lean`. `notes/STATUS.md` not updated on th
 
 **Build of record**: fk-lean1 `lake build …k8s.etcd3.Link …k8s.etcd3.Results …k8s.all.TopLevelRobustness` at `f35ce6ab85`:
 exit 0 (12738 jobs). `etc/tier-check.py --check`: ok. No top-level statement, axiom, trusted text or `sorry` changed.
+
+## K8-23 plan: the dist `K` of `newKubeClient`, `NewStoreOnly` on it, the dist `storeWatchOk` (written before any proof)
+
+**What the client is across machines.** `newKubeClient(eps)` is `kubernetes.New` over `clientv3.New`: the client
+code is verified, only the servers are across machines. Since stage B′ (`isKv_of_kvClientAt`, `KVClientDist.lean`)
+an auth-off view's client is `client.isKv api Γ.kv false` (each endpoint registering etcd's KV methods at the
+view specs `etcdRangeSpecV`/`etcdPutSpecV`/..., `etcdSvcRest` of `S2Interim.lean`, writes never refusing); its
+watch is `watchClientAt cl w eps V Γ` with the interim `Watch_dist`. So the dist `K` would be:
+- `kvs := [Γ.kv]`, `eps := eps`, `live := True` (D1: `Serve.spec` takes `c.K.live`, so `False` would make it
+  vacuous), `handle cl := kvClientAt cl api eps V Γ ∗ ⌜Γ.auth = false⌝` (+ the `ctx` field), `kvAt api :=
+  client.isKv api Γ.kv false`, `txnAt tp ci cd b := txnObjAt tp eps ci cd b ∗ txnKvIs tp api` (as
+  `client_Txn_dist.law`);
+- its `Laws`: `get`/`list`/`optimisticPut`/`optimisticDelete` from `kubernetes.Client.{Get,List,Optimistic*}`
+  re-proved over `isKv` (today's specs are over the in-process members' `kvRegsAt`; no axiom, four function proofs
+  of ~300 lines over `kv.Get.spec`/`kv.Do.spec`/`txn.Commit.spec`, which are already over `isKv`); `kvGet`,
+  `kvTxn`, `txnIf/Then/Else`, `casCommit`, `endpoints`, `ctxFields`, `kvField` from the client's own specs over
+  `isKv` (no axiom). The writes' error arm (GAP-2) is **not** a gap any more: `txn.Commit.spec`/`kv.Do.spec`
+  over `isKv` give `kvErr` (B′ made the `_dist` Txn axiom unnecessary here).
+
+**GAP-1 (future-revision half), blocking `get`/`list` with `live := True`.** Both laws owe, in the error arm,
+`key ≠ [] ∧ K.live → rangeErrSound o Q err`: if the error's description is `futureRevDesc`, a linearized read
+`□ Q R σ` with `σ.rev < o`. Over the view nothing gives it: `etcdRangeSpecV γk`'s error outcome is
+`□ ∀ d, Ψe d` (the caller must accept every description), so `kv.Get.spec` over `isKv` has only `kvErr err`.
+In process it is proved (`etcdRangeSpecE`/`etcdRangeSpecEW`, `KVService.lean:578`, from `rangeErrReply`).
+**Missing**: the view-level Range registration with `etcdRangeSpecE`'s error outcome, i.e. `etcdSvcRest`'s Range
+entry at an `etcdRangeSpecVE γk` whose `Ψe` is owed only at the future-revision description with a fired read
+update at a state below the asked revision (and, for K8-5's dist half, at the compacted description), and
+`kv.Get.spec`'s `isKv` form carrying it (the plan's `KV_GetE_dist`, §2.2 of `k8s-dist-lean-plan.md`).
+**Go behaviour backing it**: etcd's `mvcc` `rangeKeys` (`server/storage/mvcc/kvstore_txn.go`) returns
+`ErrFutureRev` only when `rev > curRev`, after the linearizable read path (ReadIndex) on the member answering;
+`v3rpc` maps it to `rpctypes.ErrGRPCFutureRev` ("etcdserver: mvcc: required revision is a future revision"),
+the description `futureRevDesc`. This is the same code the in-process `etcdRangeSpecE` is proved over; across
+machines only which member answers changes. A strengthening of the landed interim axiom `etcdSvcRest`: rule #8
+(Upamanyu's OK, an `axiom`-skill review); not added here.
+**`NewStoreOnly` on the dist `K`**: `NewStoreOnly.spec` is generic in `K` (proved, linked); instantiating it only
+needs `k8sClient K cl`, i.e. `K.Laws`, so it waits on GAP-1 (and on the four re-proofs above).
+
+**The dist `storeWatchOk`: no axiom gap, a library refactor.** `NewStoreOnly`'s post gives `storeWatchOk` from
+`clientWatchOk cl γk`, which is the in-process `client.isClientWatcher V w ∗ ⌜V.kst = γk.st⌝`; that holds only
+with the in-process servers' facts (`watchSrvFacts V`), so the dist client cannot meet it. `Watch_dist` gives
+exactly the triple the library uses (`kvWatcherW w Γ.kv`, `WatchWorkDefs.lean:104`, via `kvWatcherW_of_dist`;
+the auth row it drops is not used by the store, auth off; no `RequestProgress` in the store's watch). The fix
+is the KV `K`'s pattern for the watch: `clientWatchOk cl γk := ∃ w, Watcher ↦□ watcherIfaceOf w ∗ kvWatcherW w γk
+∗ ctxErrClientAllW` (move `kvWatcherW` to a k8s defs module), with two instances, in-process (from
+`watcher.Watch.spec` at `isClientWatcher`, a hypothesis the linking modules pass) and dist (`kvWatcherW_of_dist`;
+`ctxErrClientAllW` from `ctxErrClientAllW_of`). Sites to rework: `WatchCons.lean:497` and
+`watchEventsLemmas.lean:42` (only `ctxErrClientAllW`), `watchChan__startWatching.lean:680` and
+`compactor__runWatchLoop.lean:147` (apply the contract instead of `wp_Watch`; their specs drop the
+`watcher.Watch.spec` callee, `Link` regenerated), `compactor/Main.lean:343` and `WatchEnvN.lean:209` (produce it
+from the in-process instance). The whole k8s cone rebuilds (`etc/importers.py --count CompactorDefs.lean`
+first). Whether the in-process `watcher.Watch.spec`'s post matches `kvWatcherW`'s (the auth row) must be checked
+first (`--goal` at the two apply sites).
