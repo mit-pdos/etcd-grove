@@ -7,11 +7,11 @@ Lean-first (no Rocq counterpart). #33 parity B2: **the B2 link dry run** (a link
   `Cluster.handle`'s, the input callees', `node.input`'s, `node.drain`'s with `drainSyncB2`,
   `drainSendB2`, `drainAdvanceB2`, `node.parallel` (`parReqB2`, `parWriteB2`), the reporting specs'),
   the Sim's theorems, raft's laws and API results and `Link.lean`'s B1 results whose specs B2 keeps;
-  its one hypothesis is `node.start.specB2` (not proved yet).
+  `node.start`'s; no hypothesis.
 - `raft_antithesis_robust_durable_of`: the B2 top-level statement (the DRAFT
   `raft_antithesis_robust_durable.spec`, `Spec/.../TopLevelRobustness.lean`) from `Link.lean`'s
   `wp_MainB2` and the adequacy, its one hypothesis `RunCluster.specB2` (not proved yet: its proof
-  will take `Cluster.run.specB2`, which `Cluster.run_dryB2` gives from `node.start.specB2`).
+  will take `Cluster.run.specB2`, which `Cluster.run_dryB2` proves).
 -/
 module
 
@@ -49,12 +49,14 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
-variable [StorageModel GF] [AntHarness.AntStor GF]
+variable [AntHarness.AntStor GF]
+-- the run's storage model, as B1's `wp_run`/`wp_start` (and `node.start.wp_proofB2`'s, and what
+-- `RunCluster`'s proof takes `Cluster.run`'s spec at)
+attribute [local instance] AntHarness.antStorageModelNC
 
-/-- **`Cluster.run.specB2` from the B2 proofs there are**: the one hypothesis left is
-`node.start.specB2`. -/
-theorem AntHarness.Cluster.run_dryB2
-    (h_start : AntHarness.node.start.specB2 (GF := GF) (hG := hG)) :
+/-- **`Cluster.run.specB2` from the B2 proofs**, with no hypothesis (at the run's storage model
+`antStorageModelNC`, as `RunCluster`'s proof takes it). -/
+theorem AntHarness.Cluster.run_dryB2 :
     AntHarness.Cluster.run.specB2 (GF := GF) (hG := hG) := by
   intro _
   have wp_emit := AntHarness.node.emit.wp_proofB2 (GF := GF) (hG := hG) AntHarness.Recorder.wp_record
@@ -128,6 +130,21 @@ theorem AntHarness.Cluster.run_dryB2
     rnBudget_persistent AntHarness.view_update
   have wp_handle := AntHarness.Cluster.handle.wp_proofB2 (GF := GF) (hG := hG) wp_step wp_propose
     wp_readIndex wp_transferLeader wp_campaign wp_unreachable AntHarness.wp_coin AntHarness.wp_below
+  have wp_storeConf := AntHarness.node.storeConf.wp_proofB2 (GF := GF) (hG := hG) MemoryStorage.wp_Snapshot
+    raftpb.Snapshot.wp_GetMetadata raftpb.SnapshotMetadata.wp_GetIndex
+  have wp_alone := AntHarness.node.alone.wp_proofB2 (GF := GF) (hG := hG)
+  have h_start := AntHarness.node.start.wp_proofB2 (GF := GF) (hG := hG) AntHarness.disk.wp_save
+    AntHarness.wp_u64p AntHarness.wp_bootData wp_IsEmptyHardState AntHarness.wp_memoryOf
+    AntHarness.wp_copyHardState _root_.Perennial.sync.atomic.wp_StoreUint64 AntHarness.node.wp_storeBase
+    wp_storeConf MemoryStorage.wp_LastIndex MemoryStorage.wp_Term raftpb.HardState.wp_GetTerm
+    raftpb.HardState.wp_GetVote raftpb.HardState.wp_GetCommit AntHarness.wp_Name AntHarness.wp_idNames
+    raftpb.ConfState.wp_GetVoters raftpb.ConfState.wp_GetVotersOutgoing wp_emit
+    AntHarness.bootStorage.wp_InitialState AntHarness.bootStorage.wp_Snapshot
+    AntHarness.bootStorage.wp_LastIndex AntHarness.bootStorage.wp_FirstIndex AntHarness.bootStorage.wp_Term
+    AntHarness.bootStorage.wp_Entries (NewRawNode.wp_proofRestartAtApi wp_NewRawNode)
+    AntHarness.nodeLogger.wp_Infof AntHarness.quietLogger.wp_Debugf AntHarness.quietLogger.wp_Warningf
+    AntHarness.quietLogger.wp_Errorf wp_drain wp_alone AntHarness.view_update raftState_open_rn
+    raftState_durLog_holds rnTermLB_rb rnBudget_persistent rnTermLB_persistent
   exact AntHarness.Cluster.run.wp_proofB2 _root_.Perennial.time.wp_NewTicker
     _root_.Perennial.time.Ticker.wp_Stop _root_.Perennial.sync.WaitGroup.wp_Done
     _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock h_start wp_tick wp_handle

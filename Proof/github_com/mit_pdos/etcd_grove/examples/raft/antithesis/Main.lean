@@ -76,7 +76,6 @@ theorem Main.wp_proofB2
     (wp_Run : AntCheck.Run.spec (GF := GF) (hG := hG)) :
     Main.specB2 (GF := GF) (hG := hG) := by
   intro _ Hrb
-  haveI : ThreadBoundLe GF (2 ^ 31) := ThreadBoundLe.weaken (2 ^ 31 - 9) (by omega)
   wp_start as Htok
   ihave #Hck : isPkgInit (PROP := IProp GF)
       pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check $$ []
