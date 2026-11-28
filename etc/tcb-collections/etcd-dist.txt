@@ -30,6 +30,8 @@ axiom Perennial.runtime.initFuncsOk
 axiom Perennial.runtime.opaqueInitsOk
 axiom WithRequireLeader.wp_proof
 axiom apply.memberEnc_id_learner
+axiom balancer.Get.wp_proof
+axiom balancer.Register.wp_proof
 axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proof_dist
 axiom context.WithValue.wp_proof
@@ -145,6 +147,7 @@ axiom schema.membershipBackend.MustReadMembersFromBackend.wp_proof
 axiom schema.membershipBackend.MustSaveMemberToBackend.wp_proof
 axiom semver.NewVersion.wp_proof
 axiom semver.semverValid_simple
+axiom slices.Equal.wp_proof
 axiom snap.NewMessage.wp_proof
 axiom snap.Snapshotter.DBFilePath.wp_proof
 axiom sort.SliceIsSorted.wp_proof
