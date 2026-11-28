@@ -80,7 +80,7 @@ theorem wp_ClientStep :
     EtcdGrove.cluster3.ClientStep.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cluster3.ClientStep.wp_proof bridge.bridge.wp_Blackhole bridge.bridge.wp_Unblackhole bridge.bridge.wp_DropConnections
 
-theorem wp_NewClient :
+theorem wp_NewClient [HasExt reflectExt] :
     EtcdGrove.cluster3.NewClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cluster3.NewClient.wp_proof etcdstart.wp_NewClients
 
