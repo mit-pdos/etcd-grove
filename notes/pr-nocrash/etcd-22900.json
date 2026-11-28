@@ -1,0 +1,34 @@
+{
+  "pr": 22900,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-22900",
+  "fork_branch": "pr-22900-nocrash-goose-lean",
+  "start_utc": "2026-11-28T01:27:05Z",
+  "end_utc": "2026-11-28T02:12:00Z",
+  "vm_builds": 6,
+  "vm_build_seconds": 2086,
+  "lean_files_changed": 14,
+  "lean_lines_added": 148,
+  "lean_lines_removed": 87,
+  "generated_lines_added": 26,
+  "generated_lines_removed": 14,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [
+    "storage.OpenBackend.wp_proof: still true (its post is backend.New's proved post; New unchanged by the PR and re-proved)",
+    "schema.MustUnsafeSaveConfStateToBackend / schema.membershipBackend.*: unaffected (no reset or commit in them)"
+  ],
+  "functions_reproved": [
+    "backend.txReadBuffer.reset",
+    "backend.batchTxBuffered.unsafeCommit (rtRes_cm_close, commit_ghost, commit_bgOk)",
+    "backend.batchTxBuffered.Unlock (bgOk_writeback)",
+    "backend.New (st0_bgOk)",
+    "hook_fresh_false"
+  ],
+  "spec_changes": [
+    "RBuf.reset increments the version (txReadBuffer.reset's spec text unchanged, its meaning follows the code)",
+    "bgOk's version budget: w + n + k < 2^62 and ver + 3n + verSlk c w u <= 3*2^62 (was ver + n + k < 2^62)",
+    "rtRes_cm_close records (ver+1, 0) and takes hver"
+  ]
+}
