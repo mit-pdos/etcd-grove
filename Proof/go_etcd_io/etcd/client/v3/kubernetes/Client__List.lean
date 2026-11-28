@@ -12,6 +12,7 @@ answer is a page (`rangeReply_state_at`, `srvRangeOk_page`); the reply's `Kvs` s
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.ListPage
+public import Proof.go_etcd_io.etcd.client.v3.kubernetes.KvDefs
 public import Spec.go_etcd_io.etcd.client.v3.kubernetes.Client__List
 public import Spec.go_etcd_io.etcd.client.v3.WithRev
 public import Spec.go_etcd_io.etcd.client.v3.WithLimit
@@ -38,29 +39,12 @@ namespace kubernetes
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open go_etcd_io.etcd.server.v3.etcdserver etcd_txnlin EtcdGrove.k8s
 
-/-- `List`'s range passes the server's checks when its start key is not empty. -/
-theorem rangeCheck_page (pfx start : GoString) (rev lim : w64) (hk : start ≠ []) :
-    v3rpc.rangeCheck (pageOp pfx start rev lim) = none := by
-  unfold v3rpc.rangeCheck
-  simp [txn.rangeOpOf, hk, v3rpc.sortOrderKnown, v3rpc.sortTargetKnown]
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.kubernetes.Assumptions]
-
-theorem sepL2_of_kvsIs (ps : List Loc) (kvs : List EtcdKv) :
-    txn.kvsIs (GF := GF) ps kvs ⊢ [∗list] q;kv ∈ ps;kvs, txn.kvIs q kv := by
-  unfold txn.kvsIs
-  iintro ⟨%Hl, #H⟩
-  iapply BigSepL2.bigSepL2_intro
-  isplit
-  · ipureintro; exact Hl
-  imodintro
-  iintro %k %p %v %Hp %Hv
-  iapply H $$ %k %p %v %Hp %Hv
 
 theorem Client.List.wp_proof (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
     (wp_WithLimit : WithLimit.spec (GF := GF) (hG := hG))

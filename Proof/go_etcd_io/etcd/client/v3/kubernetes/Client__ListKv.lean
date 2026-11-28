@@ -9,7 +9,6 @@ module
 
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.ListPage
 public import Spec.go_etcd_io.etcd.client.v3.kubernetes.Client__ListKv
-public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__List
 public import Spec.go_etcd_io.etcd.client.v3.WithRev
 public import Spec.go_etcd_io.etcd.client.v3.WithLimit
 public import Spec.go_etcd_io.etcd.client.v3.WithRange

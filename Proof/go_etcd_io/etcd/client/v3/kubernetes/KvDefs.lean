@@ -23,7 +23,7 @@ It is no axiom: nothing here assumes it.
 -/
 module
 
-public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Defs
+public import Proof.go_etcd_io.etcd.client.v3.kubernetes.ListPage
 public import Spec.go_etcd_io.etcd.client.v3.kv__Get
 
 @[expose] public section
@@ -34,7 +34,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace kubernetes
 
-open Iris Iris.BI go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver EtcdGrove.k8s
 
 /-- A well-formed small log's state has short values. -/
 theorem kvLogOk_vals [GooseExts] {σ : KVState} (h : kvLogOk σ) :
@@ -51,6 +51,12 @@ theorem readRev_le_of [GooseExts] {σ : KVState} {rev : w64} (h : sint.Z rev ≤
   · exact Nat.le_refl _
   · unfold sint.nat; word
 
+/-- `List`'s range passes the server's checks when its start key is not empty. -/
+theorem rangeCheck_page [GooseExts] (pfx start : GoString) (rev lim : w64) (hk : start ≠ []) :
+    v3rpc.rangeCheck (pageOp pfx start rev lim) = none := by
+  unfold v3rpc.rangeCheck
+  simp [txn.rangeOpOf, hk, v3rpc.sortOrderKnown, v3rpc.sortTargetKnown]
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -64,6 +70,18 @@ def kvClientIs (cl : Loc) (γ : KVNames) : IProp GF :=
   iprop(∃ api : Loc, EtcdGrove.clientF cl go!"KV" ↦□
       interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api ∗
     client.isKv api γ false)
+
+/-- (moved from `Client__List.lean`, for the import tiers) -/
+theorem sepL2_of_kvsIs (ps : List Loc) (kvs : List EtcdKv) :
+    txn.kvsIs (GF := GF) ps kvs ⊢ [∗list] q;kv ∈ ps;kvs, txn.kvIs q kv := by
+  unfold txn.kvsIs
+  iintro ⟨%Hl, #H⟩
+  iapply BigSepL2.bigSepL2_intro
+  isplit
+  · ipureintro; exact Hl
+  imodintro
+  iintro %k %p %v %Hp %Hv
+  iapply H $$ %k %p %v %Hp %Hv
 
 instance kvClientIs_persistent (cl : Loc) (γ : KVNames) : Persistent (kvClientIs (GF := GF) cl γ) := by
   unfold kvClientIs; infer_instance
