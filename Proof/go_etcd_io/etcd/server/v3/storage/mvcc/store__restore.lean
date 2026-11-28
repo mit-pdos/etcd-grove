@@ -33,6 +33,28 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.storage.mvcc
 
+/-- **The rebuilt index's leases are the log's** (etcd-io/etcd#22550): a bucket entry of the log
+is an event's revision, with the event's kind and the lease of the key-value it wrote. -/
+theorem mvcc.entsLeaseOk_log [GooseExts] [GoGlobalContext] (L : mvcc.Log) (ents : List mvcc.KvEnt)
+    (hsub : ents.Sublist (mvcc.logEnts L 0 L.length)) (r : Revision) (l : w64) :
+    mvcc.entsLeaseOk ents r l → mvcc.idxLeaseOk (mvcc.evsOf (L ++ [[]])) r l := by
+  rintro ⟨e, he, hrev, hl⟩
+  obtain ⟨j, -, hj, hej⟩ := (mvcc.mem_logEnts L 0 L.length e).1 (hsub.subset he)
+  obtain ⟨i, c, kv, hc, hkv, rfl⟩ := (mvcc.mem_entsOfRev j _ _ e).1 hej
+  have hgd : L[j]? = some (L.getD j []) := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj]; rfl
+  refine ⟨{ rev := ⟨W64 j, W64 i⟩, change := c }, ?_, hrev, fun hd => ?_⟩
+  · rw [mvcc.evsOf_append]
+    apply List.mem_append_left
+    unfold mvcc.evsOf
+    rw [List.mem_flatten]
+    refine ⟨mvcc.evsOfRev j (L.getD j []), List.mem_map.2 ⟨(L.getD j [], j),
+      List.mem_zipIdx_iff_getElem?.2 hgd, rfl⟩, ?_⟩
+    unfold mvcc.evsOfRev
+    exact List.mem_map.2 ⟨(c, i), List.mem_zipIdx_iff_getElem?.2 hc, rfl⟩
+  · rw [← hl hd]
+    exact (mvcc.changeKv_lease _ _ (mvcc.stateAt_sorted L _) _ i c kv hc hkv).symm
+
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -447,7 +469,8 @@ theorem mvcc.store.restore.wp_proof
       rw [HL, mvcc.evsOf_append]
       simp only [mvcc.evsOfRev, List.zipIdx_nil, List.map_nil, List.append_nil]
       exact mvcc.idxRestore_cut _ _ _ hwfL hb hcrev0 hcrevL hcut
-    imod (mvcc.idx_publishAt (GF := GF) ti γ.idx Lx ([[], []] ++ R) r.crev Hrep hcrev0) $$ Hix Hig Hiw
+    imod (mvcc.idx_publishAt (GF := GF) _ ti γ.idx Lx ([[], []] ++ R) r.crev Hrep hcrev0
+      (mvcc.entsLeaseOk_log _ ents hcut.1)) $$ Hix Hig Hiw
       with ⟨#Hti, Hrd⟩
     (try wp_auto)
     -- `currentRev` raised to the finished record, then to the scheduled one (`restoreCur_cut`)
@@ -855,7 +878,10 @@ theorem mvcc.store.restore.wp_proof
   subst HL0
   have Hrep : mvcc.IdxCRepN (-1) (mvcc.evsOf (([[], []] ++ []) ++ [[]])) (mvcc.idxOfEntries []) :=
     mvcc.IdxCRepN_of (mvcc.IdxCRep.nil (by decide))
-  imod (mvcc.idx_publishAt (GF := GF) ti γ.idx [] ([[], []] ++ []) (-1) Hrep (by decide)) $$ Hix Hig Hiw
+  imod (mvcc.idx_publishAt (GF := GF) _ ti γ.idx [] ([[], []] ++ []) (-1) Hrep (by decide)
+    (fun _ _ h => by
+      obtain ⟨e, he, -⟩ := h
+      cases he)) $$ Hix Hig Hiw
     with ⟨#Hti, Hrd⟩
   (try wp_auto)
   iunfold mvcc.revUnlockW at HUl

@@ -11,8 +11,8 @@ relates it to the client model's `rangeSel`/`rangeKvsOk` (`InvEtcd.lean`).
   when it is positive and below `MaxInt64`, the ordering is the default (`isDefaultOrd` of the
   request's raw target and order) and there is no revision filter; else no limit (`0`).
 * **What mvcc reads** (`kvRead`): with `FastKeysOnly` (`fastKeysOnly`: keys-only and not sorted
-  by value) a key-value without its value *and its lease* (mvcc's `kvPtrIs false`): the
-  server's keys-only responses carry lease `0` unless sorted by value.
+  by value) a key-value without its value (mvcc's `kvPtrIs false`); until etcd-io/etcd#22550 also
+  without its lease (the server's keys-only responses carried lease `0` unless sorted by value).
 * **The key-values sorted** (`srvPre`): the state's in the range, at most `rangeLimitOf o` of
   them, as read, those passing the revision filters (`kvFilterOk`); none if count-only.
 * **Sorted** (`srvSorted`): a permutation sorted by the target, ascending or descending
@@ -21,8 +21,9 @@ relates it to the client model's `rangeSel`/`rangeKvsOk` (`InvEtcd.lean`).
 * **Limited and assembled** (`srvTrunc`, `srvMore`, `respKv`): the first `limit`, `More` when
   more remained, values dropped if keys-only.
 
-**Where the server and the client model differ** (`srvRangeOk_rangeKvsOk`): (1) a fast keys-only
-response's key-values have lease `0` (`leaseZ`); (2) a sort by a target other than the key with
+**Where the server and the client model differ** (`srvRangeOk_rangeKvsOk`): (1) until
+etcd-io/etcd#22550, a fast keys-only response's key-values had lease `0` (`leaseZ`, now the
+identity); (2) a sort by a target other than the key with
 no order (`SortOrder = NONE`: the server sorts ascending) and a positive limit (no revision
 filter) sorts only the first `limit + 1` keys of the range, since `rangeLimit` tests the
 request's raw order (`IsDefaultOrdering(target, NONE)` is true) while `sortRangeResults` tests
@@ -96,9 +97,10 @@ def rangeLimitOf (o : OpFull) : w64 :=
 /-- mvcc reads keys and revisions only (`FastKeysOnly`): keys-only, not sorted by value. -/
 def fastKeysOnly (o : OpFull) : Bool := o.keysOnly && decide (o.sortTarget ≠ W64 4)
 
-/-- A key-value as mvcc's read gives it: without value and lease for a fast keys-only read. -/
+/-- A key-value as mvcc's read gives it: without value for a fast keys-only read (with its lease
+since etcd-io/etcd#22550, which records each revision's lease in the key index). -/
 def kvRead (fast : Bool) (v : EtcdKv) : EtcdKv :=
-  if fast then { v with value := [], lease := W64 0 } else v
+  if fast then { v with value := [] } else v
 
 /-- **The key-values `executeRange` sorts**: the state's in the range, at most `rangeLimitOf o`
 of them, as mvcc reads them, those passing the revision filters; none if count-only. -/
@@ -148,8 +150,10 @@ positive, no revision filter). -/
 def cutEarly (o : OpFull) : Prop :=
   (o.effSortOrder = W64 1 ∨ o.effSortOrder = W64 2) ∧ 0 < sint.Z (rangeLimitOf o)
 
-/-- A fast keys-only read zeroes the lease. -/
-def leaseZ (fast : Bool) (v : EtcdKv) : EtcdKv := if fast then { v with lease := W64 0 } else v
+/-- What a fast keys-only read does to the lease: until etcd-io/etcd#22550 it zeroed it
+(`issues/etcd-range-keys-only-lease.md`); since, nothing (the identity, kept so that the statements
+written up to it stand). -/
+def leaseZ (_fast : Bool) (v : EtcdKv) : EtcdKv := v
 
 /-- The request's sort target is one of the protobuf's (`KEY` .. `VALUE`): `sortRangeResults`
 panics (`lg.Panic("unexpected sort target")`) on any other when it sorts. The gRPC layer

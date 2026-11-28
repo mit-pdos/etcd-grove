@@ -34,7 +34,8 @@ index (`idxKnows`: a committed log's certificate, or the writer's handle; its lo
 `end == nil`) with a revision at `atRev` in `log`, in key order, with their modified and
 created revisions (their main revisions: the model leaves the sub-revisions out, `Gen`) and
 versions, at most `limit` of them if positive (`rangeTaken`), each with a lease (since
-etcd-io/etcd#22550; the model leaves leases out: some lease), and the
+etcd-io/etcd#22550: the lease of an event of a log `L'` holding the reader's events, at the
+answer's revision, `idxLeaseOk`), and the
 count (`rangeTotal`: all of them if `withTotalCount`, else at most `limit`). The reader holds a part of the compaction revision `c`'s authority (`crevUB`, given back),
 at or below `atRev`: every key's compaction level is at most `c` (`idxLockInv`). -/
 abbrev mvcc.treeIndex.Range.spec : Prop :=
@@ -54,7 +55,10 @@ abbrev mvcc.treeIndex.Range.spec : Prop :=
       mvcc.ownKeys keys ((mvcc.rangeTaken kn.log (decide (endk = slice.nil)) k e atRev limit).map
         Prod.fst) ∗
       leases ↦* ls ∗ ownSliceCap w64 leases (DFrac.own 1) ∗
-      ⌜ls.length = (mvcc.rangeTaken kn.log (decide (endk = slice.nil)) k e atRev limit).length⌝ ∗
+      ⌜ls.length = (mvcc.rangeTaken kn.log (decide (endk = slice.nil)) k e atRev limit).length ∧
+        ∃ L' : mvcc.Log, mvcc.LogB L' ∧ (∀ ev ∈ mvcc.evsOf kn.log, ev ∈ mvcc.evsOf L') ∧
+          ∀ (j : Nat) x l, (mvcc.rangeTaken kn.log (decide (endk = slice.nil)) k e atRev limit)[j]? = some x →
+            ls[j]? = some l → mvcc.idxLeaseOk (mvcc.evsOf L') (mvcc.revVal x.2.1) l⌝ ∗
       modifies ↦* ((mvcc.rangeTaken kn.log (decide (endk = slice.nil)) k e atRev limit).map
         fun x => mvcc.revVal x.2.1) ∗
       ownSliceCap Revision modifies (DFrac.own 1) ∗

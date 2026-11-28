@@ -27,7 +27,7 @@ variable [go_etcd_io.etcd.cache.v3.Assumptions]
 theorem mvcc.treeIndex.KeyIndex.wp_proof
     (hKI : mvcc.treeIndex.keyIndex.spec (GF := GF) (hG := hG)) :
     mvcc.treeIndex.KeyIndex.spec (GF := GF) (hG := hG) := by
-  intro ti L keyi k
+  intro LP ti L keyi k
   wp_start as ⟨Hix, #Hkey⟩
   iunfold mvcc.ownIdxPriv at Hix
   icases Hix with ⟨%t, %lg, #Htree, #Hlg, #Hlgnn, Hmu, Htr⟩
@@ -48,7 +48,7 @@ theorem mvcc.treeIndex.KeyIndex.wp_proof
     isplitl []
     · ipureintro; rfl
     iexact Hkey
-  wp_apply (hKI ti t L 1 keyi k) $$ [$Htr] as %p ⟨Htr, %Hp⟩
+  wp_apply (hKI LP ti t L 1 keyi k) $$ [$Htr] as %p ⟨Htr, %Hp⟩
   · iframe #
   -- the deferred `ti.RUnlock()`
   rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RUnlock")]

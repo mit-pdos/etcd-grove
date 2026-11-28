@@ -24,10 +24,10 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 theorem mvcc.generation.walk.wp_proof : mvcc.generation.walk.spec (GF := GF) (hG := hG) := by
-  intro g gv gm dq f p R Q
+  intro LP g gv gm dq f p R Q
   wp_start as ⟨Hgv, Hgm, #Hf, HR⟩
   iunfold mvcc.ownGen at Hgm
-  icases Hgm with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
+  icases Hgm with ⟨%Hfields, %rls, %Hrls, %HrlP, Hrevs, Hcap⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hrevs
   rw [mvcc.rls_length Hrls] at Hlen
   icases mvcc.gen_split _ _ _ $$ Hgv with ⟨Hver, Hcreated, Hrevsf, %Hg⟩
@@ -110,7 +110,7 @@ theorem mvcc.generation.walk.wp_proof : mvcc.generation.walk.spec (GF := GF) (hG
       iframe HR
       iunfold mvcc.ownGen
       iframe Hrevs Hcap
-      ipureintro; exact ⟨Hfields, Hrls⟩
+      ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
     · -- `f` returned true: on to the next
       simp only [mvcc.revOf_revVal, hp, ↓reduceIte]
       wp_auto
@@ -141,7 +141,7 @@ theorem mvcc.generation.walk.wp_proof : mvcc.generation.walk.spec (GF := GF) (hG
     iframe HR
     iunfold mvcc.ownGen
     iframe Hrevs Hcap
-    ipureintro; exact ⟨Hfields, Hrls⟩
+    ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
 
 end proof
 

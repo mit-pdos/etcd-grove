@@ -33,25 +33,25 @@ index unchanged. Else `nil`, with the revision appended and a new empty generati
 panic (an index out of range, which Perennial models as stuck), unreachable in the verified
 code (a key index in the tree always has a generation). -/
 abbrev mvcc.keyIndex.tombstone.spec : Prop :=
-  ∀ (p : Loc) (gs : GoSlice) (ki : mvcc.KeyIndex) (k : GoString) (lg : Loc) (main sub : w64)
+  ∀ (LP : Revision → w64 → Prop) (p : Loc) (gs : GoSlice) (ki : mvcc.KeyIndex) (k : GoString) (lg : Loc) (main sub : w64)
     (e : GoInterfaceOk),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      zapLoggerOk lg ∗ ⌜ki.gens ≠ []⌝ ∗ mvcc.kiKey p k ∗ mvcc.ownKi p gs ki (DFrac.own 1) ∗
-      globalAddr ErrRevisionNotFound ↦□ GoInterface.ok e }}
+      zapLoggerOk lg ∗ ⌜ki.gens ≠ []⌝ ∗ mvcc.kiKey p k ∗ mvcc.ownKi LP p gs ki (DFrac.own 1) ∗
+      globalAddr ErrRevisionNotFound ↦□ GoInterface.ok e ∗ ⌜LP { Main' := main, Sub' := sub } (W64 0)⌝ }}
     (App (App (App (Val (p @!! go.GoType.PointerType keyIndex.ty @!! go!"tombstone")) (Val #lg))
       (Val #main)) (Val #sub))
   {{ (r : val), RET r;
       if mvcc.kiIsEmpty ki then
         ⌜r = PanicV #(interface.mkOk go.string #(go!"'tombstone' got an unexpected empty keyIndex"))⌝ ∗
-          mvcc.ownKi p gs ki (DFrac.own 1)
+          mvcc.ownKi LP p gs ki (DFrac.own 1)
       else if mvcc.kiLastEmpty ki then
-        ⌜r = #(GoInterface.ok e)⌝ ∗ mvcc.ownKi p gs ki (DFrac.own 1)
+        ⌜r = #(GoInterface.ok e)⌝ ∗ mvcc.ownKi LP p gs ki (DFrac.own 1)
       else if mvcc.Rev.lt ki.modified ⟨main, sub⟩ then
         ⌜r = #GoInterface.nil⌝ ∗
-          ∃ gs' : GoSlice, mvcc.ownKi p gs' (mvcc.kiTombstone ki ⟨main, sub⟩) (DFrac.own 1)
+          ∃ gs' : GoSlice, mvcc.ownKi LP p gs' (mvcc.kiTombstone ki ⟨main, sub⟩) (DFrac.own 1)
       else
         ⌜r = PanicV #(interface.mkOk go.string #(go!"'put' with an unexpected smaller revision"))⌝ ∗
-          mvcc.ownKi p gs ki (DFrac.own 1) }}
+          mvcc.ownKi LP p gs ki (DFrac.own 1) }}
 
 end spec
 

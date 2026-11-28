@@ -36,7 +36,7 @@ abbrev mvcc.restoreIntoIndex.spec : Prop :=
   ∀ (lg ti : Loc) (ents : List mvcc.KvEnt) (Rd : GoSlice → GoString → IProp GF) (Tok : IProp GF)
     (e0 : GoInterfaceOk),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗ zapLoggerOk lg ∗
-      mvcc.ownIdxPriv ti [] ∗ mvcc.rdCap Rd Tok ∗ Tok ∗ ⌜mvcc.RestoreEntsOk ents⌝ ∗
+      mvcc.ownIdxPriv mvcc.noLease ti [] ∗ mvcc.rdCap Rd Tok ∗ Tok ∗ ⌜mvcc.RestoreEntsOk ents⌝ ∗
       globalAddr ErrRevisionNotFound ↦□ GoInterface.ok e0 }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.restoreIntoIndex)) (Val #lg))
       (Val #(interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti)))

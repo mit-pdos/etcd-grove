@@ -37,10 +37,10 @@ theorem mvcc.keyIndex.get.wp_proof
     (hGE : mvcc.generation.isEmpty.spec (GF := GF) (hG := hG))
     (hW : mvcc.generation.walk.spec (GF := GF) (hG := hG)) :
     mvcc.keyIndex.get.spec (GF := GF) (hG := hG) := by
-  intro p gs ki k dq lg atRev e
+  intro LP p gs ki k dq lg atRev e
   wp_start as ⟨#Hlg, #Hkey, Hki, #Herr⟩
   wp_auto
-  wp_apply (hIE p gs ki dq) $$ [Hki] as Hki
+  wp_apply (hIE LP p gs ki dq) $$ [Hki] as Hki
   · iframe Hki
   cases Hne : mvcc.kiIsEmpty ki
   rotate_left
@@ -68,7 +68,7 @@ theorem mvcc.keyIndex.get.wp_proof
     iexact Hki
   simp only [Bool.false_eq_true, ↓reduceIte]
   wp_auto
-  wp_apply (hFG p gs ki dq atRev) $$ [Hki] as Hki
+  wp_apply (hFG LP p gs ki dq atRev) $$ [Hki] as Hki
   · iframe Hki
   cases hfg : mvcc.kiFindGen ki atRev with
   | none =>
@@ -79,7 +79,8 @@ theorem mvcc.keyIndex.get.wp_proof
       PairV (PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(W64 0))
         #(GoInterface.ok e) :=
       fun cs ld => by simp [mvcc.kiGetValL, mvcc.kiGet, hfg]
-    simp only [hV, exists_const]
+    have hG0 : mvcc.kiGet ki atRev = none := by simp [mvcc.kiGet, hfg]
+    simp only [hV, hG0, reduceCtorEq, false_implies, implies_true, and_true, exists_const]
     wp_end
   | some gi =>
     simp only [mvcc.genPtr]
@@ -90,7 +91,7 @@ theorem mvcc.keyIndex.get.wp_proof
     icases Hki with ⟨Hmod, Hgs, Hgens⟩
     icases mvcc.ownGens_acc gs ki.gens dq gi gm Hgm $$ Hgens with ⟨%gv, Hel, Hg, Hback⟩
     ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hel
-    wp_apply (hGE.2 _ gv gm dq) $$ [Hel Hg] as ⟨Hel, Hg⟩
+    wp_apply (hGE.2 LP _ gv gm dq) $$ [Hel Hg] as ⟨Hel, Hg⟩
     · iframe; ipureintro; exact Hnn
     wp_if_destruct
     · -- an empty generation: the key is absent
@@ -100,7 +101,8 @@ theorem mvcc.keyIndex.get.wp_proof
         PairV (PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(W64 0))
           #(GoInterface.ok e) :=
         fun cs ld => by simp only [mvcc.kiGetValL, mvcc.kiGet, hfg, Hgd, Hif, ↓reduceIte]
-      simp only [hV, exists_const]
+      have hG0 : mvcc.kiGet ki atRev = none := by simp only [mvcc.kiGet, hfg, Hgd, Hif, ↓reduceIte]
+      simp only [hV, hG0, reduceCtorEq, false_implies, implies_true, and_true, exists_const]
       iapply HΦ
       iunfold mvcc.ownKi
       iframe Hmod Hgs Hback
@@ -108,7 +110,7 @@ theorem mvcc.keyIndex.get.wp_proof
     · -- walk the generation for the last revision at or before `atRev`
       ipersist atRev
       have hne : gm.revs ≠ [] := Hif
-      wp_apply (hW (sliceIndexRef generation (gi : Int) gs) gv gm dq _
+      wp_apply (hW LP (sliceIndexRef generation (gi : Int) gs) gv gm dq _
         (mvcc.pAbove atRev) iprop(True) (fun _ => iprop(True))) $$ [Hel Hg] as ⟨Hel, Hg, -⟩
       · iframe Hel Hg
         isplitl []
@@ -129,22 +131,23 @@ theorem mvcc.keyIndex.get.wp_proof
       rw [← hn] at Hrange
       rw [← hn]
       iunfold mvcc.ownGen at Hg
-      icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
+      icases Hg with ⟨%Hfields, %rls, %Hrls, %HrlP, Hrevs, Hcap⟩
       ihave %Hrlen := ownSlice_len _ _ _ $$ Hrevs
       rw [mvcc.rls_length Hrls] at Hrlen
       wp_if_destruct
       · -- every revision is above `atRev`: the key is absent
         have Hw : mvcc.genWalk gm.revs (mvcc.pAbove atRev) = -1 := by
           rw [← hn]; have := Hif; word
-        ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-        · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
+        ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hcap]
+        · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
         ispecialize Hback $$ %gv %gm Hel Hg
         rw [mvcc.set_same Hgm]
         have hV : ∀ cs ld, mvcc.kiGetValL ki atRev (GoInterface.ok e) cs ld =
           PairV (PairV (PairV (PairV #(zero_val Revision) #(zero_val Revision)) #(W64 0)) #(W64 0))
             #(GoInterface.ok e) :=
           fun cs ld => by simp only [mvcc.kiGetValL, mvcc.kiGet, hfg, Hgd, hne, Hw, ↓reduceIte]
-        simp only [hV, exists_const]
+        have hG0 : mvcc.kiGet ki atRev = none := by simp only [mvcc.kiGet, hfg, Hgd, hne, Hw, ↓reduceIte]
+        simp only [hV, hG0, reduceCtorEq, false_implies, implies_true, and_true, exists_const]
         iapply HΦ
         iunfold mvcc.ownKi
         iframe Hmod Hgs Hback
@@ -179,8 +182,8 @@ theorem mvcc.keyIndex.get.wp_proof
         ihave Hel := mvcc.gen_combine (sliceIndexRef generation (gi : Int) gs) gv dq Hnn
           $$ [Hver Hcreated Hrevsf]
         · iframe Hver Hcreated Hrevsf
-        ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-        · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
+        ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hcap]
+        · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
         ispecialize Hback $$ %gv %gm Hel Hg
         rw [mvcc.set_same Hgm]
         have hne1 : n ≠ -1 := fun h => Hif (by rw [h])
@@ -194,7 +197,12 @@ theorem mvcc.keyIndex.get.wp_proof
         iapply HΦ
         iunfold mvcc.ownKi
         iframe Hmod Hgs Hback
-        ipureintro; exact ⟨_, _, hV.symm⟩
+        ipureintro
+        refine ⟨_, _, hV.symm, fun x hx => ?_⟩
+        have hP := HrlP rl (List.mem_of_getElem? Hrl)
+        rw [Hrlv] at hP
+        simp only [mvcc.kiGet, hfg, Hgd, hne, ↓reduceIte, ← hn, hne1, Option.some.injEq] at hx
+        rw [← hx]; exact hP
 
 end proof
 

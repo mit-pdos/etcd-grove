@@ -28,12 +28,12 @@ theorem mvcc.treeIndex.unsafeGet.wp_proof
     (hKeyIndex : mvcc.treeIndex.keyIndex.spec (GF := GF) (hG := hG))
     (hGet : mvcc.keyIndex.get.spec (GF := GF) (hG := hG)) :
     mvcc.treeIndex.unsafeGet.spec (GF := GF) (hG := hG) := by
-  intro ti t lg L q key k atRev e
+  intro LP ti t lg L q key k atRev e
   wp_start as ⟨#Htree, #Hlg, #Hlgnn, Htr, %Hne, #Hkey, #Herr⟩
   wp_auto
   iStructNamedPrefix «$r0» "K"
   ipersist Kkey
-  wp_apply (hKeyIndex ti t L q «$r0_ptr» k) $$ [$Htr] as %p ⟨Htr, %Hp⟩
+  wp_apply (hKeyIndex LP ti t L q «$r0_ptr» k) $$ [$Htr] as %p ⟨Htr, %Hp⟩
   · iframe Htree
     iunfold mvcc.kiItemIs
     isplitl []
@@ -57,6 +57,8 @@ theorem mvcc.treeIndex.unsafeGet.wp_proof
       rw [Hidx]; rfl
     rw [← h]
     iapply HΦ
+    isplitl []
+    · ipureintro; intro x hx; rw [Hidx] at hx; simp [mvcc.kiGet, mvcc.kiEmpty, mvcc.kiFindGen, mvcc.kiFindGenAux, mvcc.Gen.empty] at hx
     iframe #
     iunfold mvcc.ownTree
     iframe Ht Hkis
@@ -67,22 +69,22 @@ theorem mvcc.treeIndex.unsafeGet.wp_proof
     subst Hp
     obtain ⟨i, hi, hk⟩ := mvcc.find?_entry_getElem? L k z hf
     -- the key index's key (`ki.get` reads it to log a panic)
-    ihave Htr : iprop(mvcc.ownTree t L q) $$ [Ht Hkis]
+    ihave Htr : iprop(mvcc.ownTree LP t L q) $$ [Ht Hkis]
     · iunfold mvcc.ownTree; iframe Ht Hkis; ipureintro; exact Hsorted
     icases mvcc.ownTree_entry t L q z (List.mem_of_getElem? hi) $$ Htr with ⟨Htr, -, #HzKey⟩
     iunfold mvcc.ownTree at Htr
     icases Htr with ⟨-, Ht, Hkis⟩
-    icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) z q) hi |>.1 $$ Hkis
+    icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) LP z q) hi |>.1 $$ Hkis
       with ⟨Hz, Hback⟩
     iunfold mvcc.ownEntry at Hz
     icases Hz with ⟨%Hn, %gs, Hki⟩
     wp_if_destruct
     · exact absurd Hif Hn
-    wp_apply (hGet z.1 gs z.2.2 z.2.1 (DFrac.own q) lg atRev e) $$ [$HzKey $Hki $Herr] as %r Hr
+    wp_apply (hGet LP z.1 gs z.2.2 z.2.1 (DFrac.own q) lg atRev e) $$ [$HzKey $Hki $Herr] as %r Hr
     · iexact Hlgnn
     simp only [Hne z (List.mem_of_getElem? hi), Bool.false_eq_true, ↓reduceIte]
     icases Hr with ⟨%Hr, Hki⟩
-    obtain ⟨cs, ld, rfl⟩ := Hr
+    obtain ⟨cs, ld, rfl, Hld⟩ := Hr
     cases hg : mvcc.kiGet z.2.2 atRev with
     | none =>
       rw [show mvcc.kiGetValL z.2.2 atRev (GoInterface.ok e) cs ld =
@@ -97,6 +99,8 @@ theorem mvcc.treeIndex.unsafeGet.wp_proof
         rw [Hidx]; simp only [Option.getD_some, mvcc.kiGetValL, hg]
       rw [← h]
       iapply HΦ
+      isplitl []
+      · ipureintro; intro x hx; rw [Hidx] at hx; exact Hld x hx
       iframe #
       iunfold mvcc.ownTree
       isplitl []
@@ -106,8 +110,8 @@ theorem mvcc.treeIndex.unsafeGet.wp_proof
       have hset : L.set i z = L := by
         obtain ⟨h, e⟩ := List.getElem?_eq_some_iff.1 hi
         rw [← e]; exact List.set_getElem_self h
-      have hset' : ([∗list] z' ∈ L.set i z, mvcc.ownEntry (GF := GF) z' q) =
-          ([∗list] z' ∈ L, mvcc.ownEntry (GF := GF) z' q) := by rw [hset]
+      have hset' : ([∗list] z' ∈ L.set i z, mvcc.ownEntry (GF := GF) LP z' q) =
+          ([∗list] z' ∈ L, mvcc.ownEntry (GF := GF) LP z' q) := by rw [hset]
       rw [← hset']
       iapply Hback
       iunfold mvcc.ownEntry
@@ -128,6 +132,8 @@ theorem mvcc.treeIndex.unsafeGet.wp_proof
         rw [Hidx]; simp only [Option.getD_some, mvcc.kiGetValL, hg]
       rw [← h]
       iapply HΦ
+      isplitl []
+      · ipureintro; intro x hx; rw [Hidx] at hx; exact Hld x hx
       iframe #
       iunfold mvcc.ownTree
       isplitl []
@@ -137,8 +143,8 @@ theorem mvcc.treeIndex.unsafeGet.wp_proof
       have hset : L.set i z = L := by
         obtain ⟨h, e⟩ := List.getElem?_eq_some_iff.1 hi
         rw [← e]; exact List.set_getElem_self h
-      have hset' : ([∗list] z' ∈ L.set i z, mvcc.ownEntry (GF := GF) z' q) =
-          ([∗list] z' ∈ L, mvcc.ownEntry (GF := GF) z' q) := by rw [hset]
+      have hset' : ([∗list] z' ∈ L.set i z, mvcc.ownEntry (GF := GF) LP z' q) =
+          ([∗list] z' ∈ L, mvcc.ownEntry (GF := GF) LP z' q) := by rw [hset]
       rw [← hset']
       iapply Hback
       iunfold mvcc.ownEntry

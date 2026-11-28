@@ -31,8 +31,8 @@ theorem mvcc.keyIndex.put.wp_proof
     (hZI : zap.Int64.spec (GF := GF) (hG := hG))
     (hPanic : zap.Logger.Panic.spec (GF := GF) (hG := hG)) :
     mvcc.keyIndex.put.spec (GF := GF) (hG := hG) := by
-  intro p gs ki lg main sub leaseID
-  wp_start as ⟨#Hlg, Hki⟩
+  intro LP p gs ki lg main sub leaseID
+  wp_start as ⟨#Hlg, Hki, %Hlp⟩
   ihave Hinit : (mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, -, -, ⟨%gg, #Hgauge, #Hgspec, -⟩, -, -, -, -, -⟩
@@ -84,7 +84,7 @@ theorem mvcc.keyIndex.put.wp_proof
   -- a first generation if there is none
   wp_join iprop(∃ gs' : GoSlice,
       ki_ptr ↦ p ∗ p.[keyIndex, go!"generations"] ↦ gs' ∗
-      mvcc.ownGens gs' (mvcc.gensOrEmpty ki.gens) (DFrac.own 1)) with [ki Hgs Hgens]
+      mvcc.ownGens LP gs' (mvcc.gensOrEmpty ki.gens) (DFrac.own 1)) with [ki Hgs Hgens]
     as ⟨%gs', ki, Hgs, Hgens⟩
   · -- no generation yet
     have hnil : ki.gens = [] := by
@@ -117,6 +117,8 @@ theorem mvcc.keyIndex.put.wp_proof
       iexists []
       isplitr
       · ipureintro; rfl
+      isplitr
+      · ipureintro; intro rl h; simp at h
       isplitl []
       · iapply ownSlice_nil
       · iapply ownSliceCap_nil
@@ -142,7 +144,7 @@ theorem mvcc.keyIndex.put.wp_proof
   icases mvcc.ownGens_acc_z gs' _ (DFrac.own 1) (sint.Z (gs'.len - W64 1)) _ Hb.1 Hidx $$ Hgens
     with ⟨%gv, Hel, Hg, Hback⟩
   iunfold mvcc.ownGen at Hg
-  icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
+  icases Hg with ⟨%Hfields, %rls, %Hrls, %HrlP, Hrevs, Hcap⟩
   ihave %Hrlen := ownSlice_len _ _ _ $$ Hrevs
   rw [mvcc.rls_length Hrls] at Hrlen
   icases mvcc.gen_split _ _ _ $$ Hel with ⟨Hver, Hcreated, Hrevsf, %Hnn⟩
@@ -183,7 +185,11 @@ theorem mvcc.keyIndex.put.wp_proof
       exact ⟨by rw [Hfields.1], by rw [ite_eq_left hrevs] <;> rfl⟩
     iframe Hrevs
     ipureintro
-    simp only [mvcc.genPut, List.map_append, List.map_cons, List.map_nil, mvcc.revVal_mk, Hrls]
+    refine ⟨by simp only [mvcc.genPut, List.map_append, List.map_cons, List.map_nil, mvcc.revVal_mk, Hrls], ?_⟩
+    intro rl hrl
+    rcases List.mem_append.1 hrl with h | h
+    · exact HrlP rl h
+    · rw [List.mem_singleton] at h; subst h; exact Hlp
   · -- another revision of a live key
     have hrevs : ((mvcc.gensOrEmpty ki.gens).getLastD mvcc.Gen.empty).revs ≠ [] := by
       intro h; apply Hif; rw [h] at Hrlen; simp only [List.length_nil] at Hrlen; word
@@ -216,7 +222,11 @@ theorem mvcc.keyIndex.put.wp_proof
       exact ⟨by rw [Hfields.1], by rw [ite_eq_right hrevs]; exact Hfields.2⟩
     iframe Hrevs
     ipureintro
-    simp only [mvcc.genPut, List.map_append, List.map_cons, List.map_nil, mvcc.revVal_mk, Hrls]
+    refine ⟨by simp only [mvcc.genPut, List.map_append, List.map_cons, List.map_nil, mvcc.revVal_mk, Hrls], ?_⟩
+    intro rl hrl
+    rcases List.mem_append.1 hrl with h | h
+    · exact HrlP rl h
+    · rw [List.mem_singleton] at h; subst h; exact Hlp
 
 end proof
 

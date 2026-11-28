@@ -27,10 +27,10 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem mvcc.generation.isRecreatedAt.wp_proof
     (wp_isEmpty : mvcc.generation.isEmpty.spec (GF := GF) (hG := hG)) :
     mvcc.generation.isRecreatedAt.spec (GF := GF) (hG := hG) := by
-  intro g gv gm dq rev
+  intro LP g gv gm dq rev
   wp_start as ⟨%Hg, Hgv, Hgm⟩
   wp_auto
-  wp_apply wp_isEmpty.2 g gv gm dq $$ [$Hgv $Hgm] as ⟨Hgv, Hgm⟩
+  wp_apply wp_isEmpty.2 LP g gv gm dq $$ [$Hgv $Hgm] as ⟨Hgv, Hgm⟩
   · ipureintro; exact Hg
   cases hr : gm.revs with
   | nil =>
@@ -43,7 +43,7 @@ theorem mvcc.generation.isRecreatedAt.wp_proof
   | cons r rs =>
     simp only [hr, reduceCtorEq, decide_false, Bool.not_false]
     iunfold mvcc.ownGen at Hgm
-    icases Hgm with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
+    icases Hgm with ⟨%Hfields, %rls, %Hrls, %HrlP, Hrevs, Hcap⟩
     ihave %Hlen := ownSlice_len _ _ _ $$ Hrevs
     rw [mvcc.rls_length Hrls, hr] at Hlen
     icases mvcc.gen_split _ _ _ $$ Hgv with ⟨Hver, Hcreated, Hrevsf, %Hnn⟩
@@ -76,7 +76,7 @@ theorem mvcc.generation.isRecreatedAt.wp_proof
     iframe Hgv
     iunfold mvcc.ownGen
     iframe Hback Hcap
-    ipureintro; exact ⟨Hfields, Hrls⟩
+    ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
 
 end proof
 

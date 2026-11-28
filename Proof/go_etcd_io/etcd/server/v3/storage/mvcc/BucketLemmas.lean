@@ -654,6 +654,130 @@ theorem changeKv_put (ilog : Log) (pend : List Change) (k v : GoString) (l : w64
       subst hk hocr hover
       rfl
 
+/-- `rangeAnswers_kv` with the bucket's key-value at the answer's revision as a change of the log
+(`BucketHas`), for its lease. -/
+theorem rangeAnswers_kvB (log : Log) (hwf : LogWf log) (hlen : log.length < 2 ^ 63)
+    (hcs : ∀ cs ∈ log, cs.length < 2 ^ 63) (endNil : Bool) (k e : GoString) (r : Nat)
+    (hr : r < 2 ^ 63) :
+    ∀ a ∈ rangeAnswers log endNil k e (W64 r), ∃ kv : EtcdKv,
+      findKey a.1 (stateAt log r) = some kv ∧ kv.modRev = a.2.1.main ∧
+      kv.createRev = a.2.2.1 ∧ kv.version = a.2.2.2 ∧
+      BucketHas log a.2.1 kv := by
+  rintro ⟨key, m, c, v⟩ ha
+  simp only
+  -- the answer is `kiGet` of the key's index
+  have hget : (idxGet (indexOf (evsOf log)) key).bind (fun ki => kiGet ki (W64 r)) =
+      some (m, c, v) := by
+    cases endNil with
+    | true =>
+      rw [rangeAnswers_nil, Option.mem_toList] at ha
+      cases hg : kiGet (kiOfKey (evsOf log) k) (W64 r) with
+      | none => rw [hg] at ha; simp at ha
+      | some ans =>
+        rw [hg] at ha
+        simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at ha
+        obtain ⟨rfl, rfl⟩ := ha
+        rw [idxGet_indexOf_bind]
+        exact hg
+    | false =>
+      unfold rangeAnswers at ha
+      simp only [Bool.false_eq_true, ↓reduceIte] at ha
+      unfold rangeAt at ha
+      rw [List.mem_filterMap] at ha
+      obtain ⟨z, hz, hza⟩ := ha
+      rw [List.mem_filter] at hz
+      cases hg : kiGet z.2 (W64 r) with
+      | none => rw [hg] at hza; simp at hza
+      | some ans =>
+        rw [hg] at hza
+        simp only [Option.map_some, Option.some.injEq, Prod.mk.injEq] at hza
+        obtain ⟨rfl, rfl⟩ := hza
+        rw [idxGet_of_mem _ (indexOf_sorted _) z hz.1]
+        exact hg
+  have hm := kiGet_indexOf log hlen hcs hwf key r hr
+  rw [hget] at hm
+  cases hf : findKey key (stateAt log r) with
+  | none => rw [hf] at hm; simp [KvMatch] at hm
+  | some kv =>
+    rw [hf] at hm
+    obtain ⟨hmod, hcr, hver, hb⟩ := hm
+    exact ⟨kv, rfl, hmod, hcr, hver, hb⟩
+
+/-- A change's lease: a put's, `0` for a delete (`tombstone` puts `lease.NoLease`). -/
+def Change.lease : Change → w64
+  | .put _ _ l => l
+  | .del _ => W64 0
+
+/-- The key-value a change writes carries the change's lease. -/
+theorem changeKv_lease (r : w64) (b : List EtcdKv) (hb : b.Pairwise etcdKvLess) (cs : List Change)
+    (i : Nat) (c : Change) (kv : EtcdKv) (hc : cs[i]? = some c) (h : changeKv r b cs i = some kv) :
+    kv.lease = c.lease := by
+  unfold changeKv at h
+  rw [hc] at h
+  cases c with
+  | put k v l =>
+    simp only at h
+    have hi : i < cs.length := (List.getElem?_eq_some_iff.1 hc).1
+    have ht : cs.take (i + 1) = cs.take i ++ [Change.put k v l] := by
+      rw [List.take_add_one, hc]; rfl
+    rw [ht, applyChanges_append_singleton] at h
+    simp only [applyChange] at h
+    rw [findKey_putKv_self_eq (applyChanges_sorted r _ hb)] at h
+    simp only [Option.some.injEq] at h
+    subst h
+    split <;> rfl
+  | del k =>
+    simp only [Option.some.injEq] at h
+    subst h; rfl
+
+/-- **The bucket's live key-value at a revision is a put's** (its mod revision is the revision's
+main: a delete's key-value, `zeroKv`, has mod revision `0`, and revision `0` has no change). -/
+theorem BucketHas_put (log : Log) (hwf : LogWf log) (rev : Rev) (kv : EtcdKv)
+    (h : BucketHas log rev kv) (hmod : kv.modRev = rev.main) :
+    ∃ e ∈ evsOf log, e.rev = rev ∧ e.change.isDel = false ∧ e.change.lease = kv.lease := by
+  obtain ⟨cs, hcs, hkv⟩ := h
+  cases hc : cs[rev.sub.toNat]? with
+  | none => unfold changeKv at hkv; rw [hc] at hkv; simp at hkv
+  | some c =>
+    refine ⟨{ rev := ⟨W64 (rev.main.toNat : Int), W64 (rev.sub.toNat : Int)⟩, change := c }, ?_, ?_, ?_, ?_⟩
+    · unfold evsOf
+      rw [List.mem_flatten]
+      refine ⟨evsOfRev rev.main.toNat cs, List.mem_map.2 ⟨(cs, rev.main.toNat),
+        List.mem_zipIdx_iff_getElem?.2 hcs, rfl⟩, ?_⟩
+      unfold evsOfRev
+      exact List.mem_map.2 ⟨(c, rev.sub.toNat), List.mem_zipIdx_iff_getElem?.2 hc, rfl⟩
+    · simp only [W64_toNat]
+    · cases c with
+      | put k v l => rfl
+      | del k =>
+        exfalso
+        unfold changeKv at hkv; rw [hc] at hkv
+        simp only [Option.some.injEq] at hkv
+        subst hkv
+        have h0 : rev.main = W64 0 := by rw [← hmod]; rfl
+        have h0' : rev.main.toNat = 0 := by rw [h0]; rfl
+        rw [h0', hwf.1] at hcs
+        cases hcs
+        simp at hc
+    · exact (changeKv_lease _ _ (stateAt_sorted log _) cs _ c kv hc hkv).symm
+
+/-- **The bucket's key-value at a revision is an event's**, with the event's lease. -/
+theorem BucketHas_event (log : Log) (rev : Rev) (kv : EtcdKv) (h : BucketHas log rev kv) :
+    ∃ e ∈ evsOf log, e.rev = rev ∧ e.change.lease = kv.lease := by
+  obtain ⟨cs, hcs, hkv⟩ := h
+  cases hc : cs[rev.sub.toNat]? with
+  | none => unfold changeKv at hkv; rw [hc] at hkv; simp at hkv
+  | some c =>
+    refine ⟨{ rev := ⟨W64 (rev.main.toNat : Int), W64 (rev.sub.toNat : Int)⟩, change := c }, ?_, ?_, ?_⟩
+    · unfold evsOf
+      rw [List.mem_flatten]
+      refine ⟨evsOfRev rev.main.toNat cs, List.mem_map.2 ⟨(cs, rev.main.toNat),
+        List.mem_zipIdx_iff_getElem?.2 hcs, rfl⟩, ?_⟩
+      unfold evsOfRev
+      exact List.mem_map.2 ⟨(c, rev.sub.toNat), List.mem_zipIdx_iff_getElem?.2 hc, rfl⟩
+    · simp only [W64_toNat]
+    · exact (changeKv_lease _ _ (stateAt_sorted log _) cs _ c kv hc hkv).symm
+
 end mvcc
 end EtcdGrove
 end Perennial

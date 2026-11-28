@@ -29,7 +29,8 @@ variable [go_etcd_io.etcd.cache.v3.Assumptions]
 
 /-- The visitor's invariant: after the first `i` entries in range, the five slices and
 `totalCount`. -/
-def mvcc.rangeInv (keys_ptr leases_ptr modifies_ptr creates_ptr versions_ptr totalCount_ptr : Loc)
+def mvcc.rangeInv (LE : Revision → w64 → Prop)
+    (keys_ptr leases_ptr modifies_ptr creates_ptr versions_ptr totalCount_ptr : Loc)
     (vis : List mvcc.IdxEntry) (atRev limit : w64) (withTotal : Bool) (i : Nat) : IProp GF :=
   iprop(∃ (keys leases modifies creates versions : GoSlice) (total : w64) (cl : List Revision)
       (ls : List w64),
@@ -51,7 +52,9 @@ def mvcc.rangeInv (keys_ptr leases_ptr modifies_ptr creates_ptr versions_ptr tot
       cl.map Revision.Main' =
         (mvcc.takeLimit (mvcc.limitOf limit) (mvcc.entryAnswers (vis.take i) atRev)).map
           (fun x => x.2.2.1) ∧
-      ls.length = (mvcc.takeLimit (mvcc.limitOf limit) (mvcc.entryAnswers (vis.take i) atRev)).length⌝)
+      ls.length = (mvcc.takeLimit (mvcc.limitOf limit) (mvcc.entryAnswers (vis.take i) atRev)).length ∧
+      ∀ (j : Nat) x l, (mvcc.takeLimit (mvcc.limitOf limit) (mvcc.entryAnswers (vis.take i) atRev))[j]? =
+        some x → ls[j]? = some l → LE (mvcc.revVal x.2.1) l⌝)
 
 /-- `ownKeys` of one more key. -/
 theorem mvcc.ownKeys_snoc (keys' : GoSlice) (kss : List GoSlice) (ks : List GoString)
@@ -111,10 +114,15 @@ theorem mvcc.treeIndex.Range.wp_proof
       exact BitVec.ofInt_toInt.symm, (Int.toNat_of_nonneg Hrev.1).symm⟩
   have hrlt : r < log.length := by omega
   have hne := entries_not_emptyC L _ cmax HLL.1
+  -- the leases are those of the lock's events, which hold the reader's
+  have hLB : mvcc.LogB (ilog ++ [pend]) := mvcc.IdxWf.logB (⟨HwfL, HlenL, HpendL, HcsL⟩ : mvcc.IdxWf ilog pend)
+  have hcont : ∀ ev ∈ mvcc.evsOf log, ev ∈ mvcc.evsOf (ilog ++ [pend]) := by
+    obtain ⟨rest, hrest⟩ := mvcc.reader_prefix log ilog pend Hcmp Hcnt' (by omega)
+    intro ev hev; rw [hrest]; exact List.mem_append_left _ hev
   subst hr
   wp_if_destruct
   · -- `end == nil`: the one key, `ti.unsafeGet(key, atRev)`
-    wp_apply (hUnsafe ti t lg L sync.rfrac key k (W64 r) e0) $$ [$HtreeL] as %cs %ld ⟨HtreeL, -⟩
+    wp_apply (hUnsafe _ ti t lg L sync.rfrac key k (W64 r) e0) $$ [$HtreeL] as %cs %ld ⟨%Hld, HtreeL, -⟩
     · iframe #
       ipureintro
       exact hne
@@ -168,7 +176,7 @@ theorem mvcc.treeIndex.Range.wp_proof
       isplitl []
       · iapply ownSliceCap_nil
       isplitl []
-      · ipureintro; rfl
+      · ipureintro; exact ⟨rfl, ilog ++ [pend], hLB, hcont, fun j x l hx _ => by simp at hx⟩
       isplitl []
       · iapply (ownSlice_nil (DFrac.own 1))
       isplitl []
@@ -243,7 +251,11 @@ theorem mvcc.treeIndex.Range.wp_proof
         iapply BigSepL.bigSepL_singleton.2
         iexact Hkey
       isplitl []
-      · ipureintro; rfl
+      · ipureintro
+        refine ⟨rfl, ilog ++ [pend], hLB, hcont, ?_⟩
+        have hy := Hld (m, c, v) (by rw [hstab]; exact hg)
+        exact mvcc.pairFact_snoc (A := ([] : List (GoString × mvcc.Rev × w64 × w64))) (ls := ([] : List w64)) (Q := fun x l => mvcc.idxLeaseOk _ (mvcc.revVal x.2.1) l)
+          rfl (fun j x l hx _ => by simp at hx) hy
       ipureintro; exact ⟨rfl, by simp⟩
   · -- `end != nil`: `ti.unsafeVisit(key, end, f)`
     rw [mvcc.rangeTaken_false, mvcc.rangeTotal_false,
@@ -254,10 +266,10 @@ theorem mvcc.treeIndex.Range.wp_proof
     ipersist atRev
     ipersist ti
     rw [show (zero_val GoSlice) = slice.nil from rfl]
-    wp_apply (hVisit ti t L sync.rfrac key endk k e _
-      (mvcc.rangeInv keys_ptr leases_ptr modifies_ptr creates_ptr versions_ptr totalCount_ptr
+    wp_apply (hVisit _ ti t L sync.rfrac key endk k e _
+      (mvcc.rangeInv (mvcc.idxLeaseOk (mvcc.evsOf (ilog ++ [pend]))) keys_ptr leases_ptr modifies_ptr creates_ptr versions_ptr totalCount_ptr
         (mvcc.rangeEntries L k e) (W64 r) limit withTotal)
-      (mvcc.rangeInv keys_ptr leases_ptr modifies_ptr creates_ptr versions_ptr totalCount_ptr
+      (mvcc.rangeInv (mvcc.idxLeaseOk (mvcc.evsOf (ilog ++ [pend]))) keys_ptr leases_ptr modifies_ptr creates_ptr versions_ptr totalCount_ptr
         (mvcc.rangeEntries L k e) (W64 r) limit withTotal (mvcc.rangeEntries L k e).length))
       $$ [$HtreeL keys leases modifies creates versions totalCount] as ⟨HtreeL, Hdone⟩
     · iframe #
@@ -296,7 +308,7 @@ theorem mvcc.treeIndex.Range.wp_proof
         · iapply (ownSlice_nil (DFrac.own 1))
         isplitl []
         · iapply ownSliceCap_nil
-        ipureintro; exact ⟨rfl, by simp, trivial⟩
+        ipureintro; exact ⟨rfl, by simp, trivial, fun j x l hx _ => by simp at hx⟩
       · -- the visitor
         iunfold mvcc.visitSpec
         iintro %i %z %Hz
@@ -304,7 +316,7 @@ theorem mvcc.treeIndex.Range.wp_proof
         iunfold mvcc.rangeInv at HP
         icases HP with ⟨%keys, %leases, %modifies, %creates, %versions, %total, %cl, %ls, Hkeys, Hlea,
           Hmod, Hcre, Hver, Htot, Hks, Hlsl, Hlcap, Hmsl, Hmcap, Hcsl, Hccap, Hvsl, Hvcap, %Htc⟩
-        obtain ⟨Htot, Hcl, Hls⟩ := Htc
+        obtain ⟨Htot, Hcl, Hls, HlsP⟩ := Htc
         iunfold mvcc.ownKeys at Hks
         icases Hks with ⟨%kss, Hksl, Hkcap, %Hkslen, #Hzip⟩
         ihave %Hslen := ownSlice_len _ _ _ $$ Hksl
@@ -354,7 +366,7 @@ theorem mvcc.treeIndex.Range.wp_proof
             isplitl []
             · ipureintro; exact Hkslen
             iexact Hzip
-          ipureintro; exact ⟨Htot, Hcl, Hls⟩
+          ipureintro; exact ⟨Htot, Hcl, Hls, HlsP⟩
         | false =>
           -- `ki.get(ti.lg, atRev)`
           have hcont : withTotal = true ∨ mvcc.reached (mvcc.limitOf limit)
@@ -363,12 +375,12 @@ theorem mvcc.treeIndex.Range.wp_proof
             · exact Or.inr h
             · exact Or.inl (by simpa using h)
           wp_auto
-          wp_apply (hget z.1 gs z.2.2 z.2.1 (DFrac.own sync.rfrac) lg (W64 r) e0) $$ [$HzKey $Hki $Herr]
+          wp_apply (hget _ z.1 gs z.2.2 z.2.1 (DFrac.own sync.rfrac) lg (W64 r) e0) $$ [$HzKey $Hki $Herr]
             as %res Hres
           · iexact Hlgnn
           simp only [hne z hzL, Bool.false_eq_true, ↓reduceIte]
           icases Hres with ⟨%Hres, Hki⟩
-          obtain ⟨cs, ld, rfl⟩ := Hres
+          obtain ⟨cs, ld, rfl, Hldg⟩ := Hres
           unfold mvcc.kiGetValL
           cases hg : mvcc.kiGet z.2.2 (W64 r) with
           | none =>
@@ -392,7 +404,7 @@ theorem mvcc.treeIndex.Range.wp_proof
               isplitl []
               · ipureintro; exact Hkslen
               iexact Hzip
-            ipureintro; exact ⟨Htot, Hcl, Hls⟩
+            ipureintro; exact ⟨Htot, Hcl, Hls, HlsP⟩
           | some rr =>
             obtain ⟨m, c, v⟩ := rr
             wp_auto
@@ -456,7 +468,9 @@ theorem mvcc.treeIndex.Range.wp_proof
               isplitl [Hksl Hkcap]
               · iapply (mvcc.ownKeys_snoc keys' kss _ Hkslen zks z.2.1) $$ Hzip Hksl Hkcap Hzks
               ipureintro
-              refine ⟨by subst Htot; word, ?_, by simp [Hls]⟩
+              refine ⟨by subst Htot; word, ?_, by simp [Hls],
+                mvcc.pairFact_snoc (Q := fun x l => mvcc.idxLeaseOk _ (mvcc.revVal x.2.1) l) Hls HlsP
+                  (Hldg _ hg)⟩
               rw [List.map_append, Hcl]; rfl
             | true =>
               -- the limit reached (counting): only `totalCount++`
@@ -487,15 +501,15 @@ theorem mvcc.treeIndex.Range.wp_proof
                 · ipureintro; exact Hkslen
                 iexact Hzip
               ipureintro
-              exact ⟨by subst Htot; word, Hcl, Hls⟩
+              exact ⟨by subst Htot; word, Hcl, Hls, HlsP⟩
     -- after the visit: the answers of all the entries in range
-    ihave HQ : mvcc.rangeInv (GF := GF) keys_ptr leases_ptr modifies_ptr creates_ptr versions_ptr totalCount_ptr
+    ihave HQ : mvcc.rangeInv (GF := GF) (mvcc.idxLeaseOk (mvcc.evsOf (ilog ++ [pend]))) keys_ptr leases_ptr modifies_ptr creates_ptr versions_ptr totalCount_ptr
         (mvcc.rangeEntries L k e) (W64 r) limit withTotal (mvcc.rangeEntries L k e).length $$ [Hdone]
     · icases Hdone with (H | H) <;> iexact H
     iunfold mvcc.rangeInv at HQ
     icases HQ with ⟨%keys, %leases, %modifies, %creates, %versions, %total, %cl, %ls, Hkeys, Hlea,
       Hmod, Hcre, Hver, Htot, Hks, Hlsl, Hlcap, Hmsl, Hmcap, Hcsl, Hccap, Hvsl, Hvcap, %Htc⟩
-    obtain ⟨Htot, Hcl, Hls⟩ := Htc
+    obtain ⟨Htot, Hcl, Hls, HlsP⟩ := Htc
     wp_auto
     -- the deferred `ti.RUnlock()`
     rw [method_unfold (t := go.GoType.PointerType treeIndex.ty) (m := go!"RUnlock")]
@@ -520,9 +534,9 @@ theorem mvcc.treeIndex.Range.wp_proof
       iexists t
       iframe Hrd
       iexact Htree
-    rw [List.take_length] at Htot Hcl Hls
+    rw [List.take_length] at Htot Hcl Hls HlsP
     isplitl []
-    · ipureintro; exact Hls
+    · ipureintro; exact ⟨Hls, ilog ++ [pend], hLB, hcont, HlsP⟩
     ipureintro
     exact ⟨Htot, Hcl⟩
 

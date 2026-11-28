@@ -29,7 +29,7 @@ theorem mvcc.treeIndex.Insert.wp_proof
     mvcc.treeIndex.Insert.spec (GF := GF) (hG := hG) := by
   have wp_ROI : btree.BTree.ReplaceOrInsert.modelSpec (GF := GF) (hG := hG) :=
     btree.BTree.ReplaceOrInsert.modelSpec_of wp_ROI
-  intro ti L ki k gs m
+  intro LP ti L ki k gs m
   wp_start as ⟨Hix, %Hn, #Hkey, Hki, %Hnew⟩
   iunfold mvcc.ownIdxPriv at Hix
   icases Hix with ⟨%t, %lg, #Htree, #Hlg, #Hlgnn, Hmu, Htr⟩
@@ -86,7 +86,7 @@ theorem mvcc.treeIndex.Insert.wp_proof
     · by_cases h2 : go.GoStringLt k w.2.1
       · exact Or.inr h2
       · exact absurd (go.goStringLt_eq_of_not_lt h1 h2) hne
-  iapply (BigSepL.bigSepL_perm (Φ := fun z => mvcc.ownEntry (GF := GF) z 1) hperm).2
+  iapply (BigSepL.bigSepL_perm (Φ := fun z => mvcc.ownEntry (GF := GF) LP z 1) hperm).2
   iapply BigSepL.bigSepL_cons.2
   iframe Hkis
   iunfold mvcc.ownEntry

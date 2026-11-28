@@ -28,20 +28,20 @@ its one generation becomes `{created, ver, [modified]}` and `modified` its last 
 possibly reallocating the generations slice; on one with generations `lg.Panic` panics with its
 message, the key index unchanged (the check precedes every write). -/
 abbrev mvcc.keyIndex.restore.spec : Prop :=
-  ∀ (p : Loc) (gs : GoSlice) (ki : mvcc.KeyIndex) (lg : Loc) (created modified : mvcc.Rev)
+  ∀ (LP : Revision → w64 → Prop) (p : Loc) (gs : GoSlice) (ki : mvcc.KeyIndex) (lg : Loc) (created modified : mvcc.Rev)
     (ver leaseID : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      zapLoggerOk lg ∗ mvcc.ownKi p gs ki (DFrac.own 1) }}
+      zapLoggerOk lg ∗ mvcc.ownKi LP p gs ki (DFrac.own 1) ∗ ⌜LP (mvcc.revVal modified) leaseID⌝ }}
     (App (App (App (App (App (Val (p @!! go.GoType.PointerType keyIndex.ty @!! go!"restore"))
       (Val #lg)) (Val #(mvcc.revVal created))) (Val #(mvcc.revVal modified))) (Val #ver))
       (Val #leaseID))
   {{ (r : val), RET r;
       if ki.gens = [] then
         ⌜r = #()⌝ ∗ ∃ gs' : GoSlice,
-          mvcc.ownKi p gs' (mvcc.kiRestore created.main modified ver) (DFrac.own 1)
+          mvcc.ownKi LP p gs' (mvcc.kiRestore created.main modified ver) (DFrac.own 1)
       else
         ⌜r = PanicV #(interface.mkOk go.string #(go!"'restore' got an unexpected non-empty generations"))⌝ ∗
-          mvcc.ownKi p gs ki (DFrac.own 1) }}
+          mvcc.ownKi LP p gs ki (DFrac.own 1) }}
 
 end spec
 

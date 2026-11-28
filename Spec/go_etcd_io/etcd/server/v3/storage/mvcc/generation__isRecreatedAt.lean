@@ -26,11 +26,11 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 /-- `g.isRecreatedAt(rev)`: whether `g` has a revision and its first one's main is `rev`
 (`genRecreatedAt`; a read, at any fraction). -/
 abbrev mvcc.generation.isRecreatedAt.spec : Prop :=
-  ∀ (g : Loc) (gv : generation) (gm : mvcc.Gen) (dq : DFrac) (rev : w64),
+  ∀ (LP : Revision → w64 → Prop) (g : Loc) (gv : generation) (gm : mvcc.Gen) (dq : DFrac) (rev : w64),
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-        ⌜g ≠ null⌝ ∗ g ↦{dq} gv ∗ mvcc.ownGen gv gm dq }}
+        ⌜g ≠ null⌝ ∗ g ↦{dq} gv ∗ mvcc.ownGen LP gv gm dq }}
       (App (Val (g @!! go.GoType.PointerType generation.ty @!! go!"isRecreatedAt")) (Val #rev))
-    {{ RET #(mvcc.genRecreatedAt rev gm); g ↦{dq} gv ∗ mvcc.ownGen gv gm dq }}
+    {{ RET #(mvcc.genRecreatedAt rev gm); g ↦{dq} gv ∗ mvcc.ownGen LP gv gm dq }}
 
 end spec
 

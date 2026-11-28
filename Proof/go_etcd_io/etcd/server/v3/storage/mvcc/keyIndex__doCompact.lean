@@ -35,7 +35,7 @@ local macro "dc_walk" : tactic => `(tactic| (
       ⟨_, List.getElem?_eq_getElem (by omega)⟩
     icases mvcc.ownGens_acc_z gs ki.gens dq (sint.Z gi) gm Hgi.1 Hgm $$ Hgens
       with ⟨%gv, Hel, Hg, Hback⟩
-    wp_apply (h0 (sliceIndexRef generation (sint.Z gi) gs) gv gm dq _ (mvcc.pAbove atRev)
+    wp_apply (h0 LP (sliceIndexRef generation (sint.Z gi) gs) gv gm dq _ (mvcc.pAbove atRev)
       iprop(available_ptr ↦ m ∗ ownMap m (DFrac.own 1) A ∗ atRev_ptr ↦ atRev)
       (fun r => iprop(available_ptr ↦ m ∗ ownMap m (DFrac.own 1) (GMap.insert (mvcc.revVal r) () A) ∗
         atRev_ptr ↦ atRev))) $$ [Hel Hg Hm available atRev] as ⟨Hel, Hg, Hpost⟩
@@ -84,7 +84,7 @@ theorem mvcc.keyIndex.doCompact.wp_proof
     (h0 : mvcc.generation.walk.spec (GF := GF) (hG := hG))
     (hRe : mvcc.generation.isRecreatedAt.spec (GF := GF) (hG := hG)) :
     mvcc.keyIndex.doCompact.spec (GF := GF) (hG := hG) := by
-  intro p gs ki dq atRev m A Hok
+  intro LP p gs ki dq atRev m A Hok
   wp_start as ⟨Hki, Hm⟩
   obtain ⟨Hne, Hnonlast⟩ := Hok
   iunfold mvcc.ownKi at Hki
@@ -123,7 +123,7 @@ theorem mvcc.keyIndex.doCompact.wp_proof
     icases mvcc.ownGens_acc_z gs ki.gens dq (sint.Z gi) gm0 Hgi.1 Hgm0 $$ Hgens
       with ⟨%gv0, Hel, Hg, Hback⟩
     iunfold mvcc.ownGen at Hg
-    icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
+    icases Hg with ⟨%Hfields, %rls, %Hrls, %HrlP, Hrevs, Hcap⟩
     ihave %Hrlen := ownSlice_len _ _ _ $$ Hrevs
     rw [mvcc.rls_length Hrls] at Hrlen
     icases mvcc.gen_split _ _ _ $$ Hel with ⟨Hver, Hcreated, Hrevsf, %Hnn⟩
@@ -146,8 +146,8 @@ theorem mvcc.keyIndex.doCompact.wp_proof
     ihave Hel := mvcc.gen_combine (sliceIndexRef generation (sint.Z gi) gs) gv0 dq Hnn
       $$ [Hver Hcreated Hrevsf]
     · iframe Hver Hcreated Hrevsf
-    ihave Hg : iprop(mvcc.ownGen gv0 gm0 dq) $$ [Hlback Hcap]
-    · iunfold mvcc.ownGen; iframe Hlback Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
+    ihave Hg : iprop(mvcc.ownGen LP gv0 gm0 dq) $$ [Hlback Hcap]
+    · iunfold mvcc.ownGen; iframe Hlback Hcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
     ispecialize Hback $$ %gv0 %gm0 Hel Hg
     rw [mvcc.set_same Hgm0]
     irename Hback => Hgens
@@ -177,7 +177,7 @@ theorem mvcc.keyIndex.doCompact.wp_proof
           with ⟨%gv1, Hel1, Hg1, Hback1⟩
         ihave ⟨Hel1, %Hnn1⟩ := typedPointsto_not_null_dup _ _ _ $$ Hel1
         wp_auto
-        wp_apply hRe _ gv1 gm1 dq _ $$ [$Hel1 $Hg1] as ⟨Hel1, Hg1⟩
+        wp_apply hRe LP _ gv1 gm1 dq _ $$ [$Hel1 $Hg1] as ⟨Hel1, Hg1⟩
         · ipureintro; exact Hnn1
         ispecialize Hback1 $$ %gv1 %gm1 Hel1 Hg1
         rw [mvcc.set_same Hgm1']

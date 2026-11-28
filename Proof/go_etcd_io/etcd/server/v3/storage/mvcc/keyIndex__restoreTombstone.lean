@@ -27,19 +27,19 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 theorem mvcc.keyIndex.restoreTombstone.wp_proof
     (hRestore : mvcc.keyIndex.restore.spec (GF := GF) (hG := hG)) :
     mvcc.keyIndex.restoreTombstone.spec (GF := GF) (hG := hG) := by
-  intro p gs ki lg main sub leaseID
-  wp_start as ⟨#Hlg, Hki⟩
+  intro LP p gs ki lg main sub leaseID
+  wp_start as ⟨#Hlg, Hki, %Hlp⟩
   ihave Hinit : (mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, -, -, ⟨%gg, #Hgauge, #Hgspec, -⟩, -⟩
   iunfold gaugeSpec at Hgspec
   icases Hgspec with ⟨-, #HDec, -⟩
   wp_auto
-  have hR := hRestore p gs ki lg mvcc.Rev.zero ⟨main, sub⟩ (W64 1) leaseID
+  have hR := hRestore LP p gs ki lg mvcc.Rev.zero ⟨main, sub⟩ (W64 1) leaseID
   rw [show mvcc.revVal mvcc.Rev.zero = zero_val Revision from rfl,
     show mvcc.revVal ⟨main, sub⟩ = ({ Main' := main, Sub' := sub } : Revision) from rfl] at hR
   wp_apply hR $$ [Hki] as %r Hr
-  · iframe Hki; iexact Hlg
+  · iframe Hki; iframe Hlg; ipureintro; exact Hlp
   by_cases hnil : ki.gens = []
   rotate_left
   · -- `restore` panicked
@@ -84,7 +84,7 @@ theorem mvcc.keyIndex.restoreTombstone.wp_proof
     match gvs, Hgl with
     | [gv1], _ => exact ⟨gv1, rfl⟩
   simp only [List.cons_append, List.nil_append, mvcc.ownGensL]
-  ihave ⟨Hg1, -⟩ : iprop(mvcc.ownGen gv1
+  ihave ⟨Hg1, -⟩ : iprop(mvcc.ownGen LP gv1
       { ver := W64 1, created := W64 0, revs := [⟨main, sub⟩] } (DFrac.own 1) ∗ True) $$ [Hall]
   · iexact Hall
   iframe Hg1
@@ -97,6 +97,8 @@ theorem mvcc.keyIndex.restoreTombstone.wp_proof
     iexists []
     isplitr
     · ipureintro; rfl
+    isplitr
+    · ipureintro; intro rl h; simp at h
     isplitl []
     · iapply ownSlice_nil
     · iapply ownSliceCap_nil

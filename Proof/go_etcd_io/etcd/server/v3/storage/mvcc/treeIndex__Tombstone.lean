@@ -83,6 +83,9 @@ theorem mvcc.treeIndex.Tombstone.wp_proof
     rw [mvcc.evsOfHist_histShape, mvcc.evsOfHist_histShape] at this
     exact this
   rw [hevs] at HLL
+  ihave HtreeL := mvcc.ownTree_mono (mvcc.idxLeaseOk_step hevs (.del k)) _ _ _ $$ HtreeL
+  have hLPnew := mvcc.idxLeaseOk_new ilog pend (.del k) { Main' := rev.Main', Sub' := rev.Sub' }
+    (by rw [← Hrev])
   iunfold mvcc.ownTree at HtreeL
   icases HtreeL with ⟨%Hsorted, Ht, Hkis⟩
   wp_apply (wp_Get mvcc.kiPtrT t mvcc.kiItemIs mvcc.kiItemLess _ _ «$r0_ptr» («$r0_ptr», k))
@@ -135,7 +138,7 @@ theorem mvcc.treeIndex.Tombstone.wp_proof
     $$ HnevL with ⟨HnevL, #Hnlb'⟩
   (try wp_auto)
   -- `ki.tombstone(ti.lg, rev.Main, rev.Sub)` on the key's index, borrowed from the tree
-  icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) z 1) hi |>.1 $$ Hkis
+  icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) _ z 1) hi |>.1 $$ Hkis
     with ⟨Hz, Hback⟩
   iunfold mvcc.ownEntry at Hz
   icases Hz with ⟨%Hzn, %gs, Hki⟩
@@ -145,8 +148,8 @@ theorem mvcc.treeIndex.Tombstone.wp_proof
     rw [hrevm, hrevs, hz, mvcc.kiOfKey_eq_kiFold]
     exact mvcc.kiFold_modified_lt k _ _ _ (mvcc.Rev.lt_zero_of_pos _ _ Hilog (by omega))
       (mvcc.evsOf_rev_lt ilog pend (by omega) Hplen)
-  wp_apply (hTomb z.1 gs z.2.2 z.2.1 lg rev.Main' rev.Sub' _) $$ [$HzKey $Hki $Herr] as %err Hpost
-  · iframe Hlgnn; ipureintro; exact hne.2
+  wp_apply (hTomb _ z.1 gs z.2.2 z.2.1 lg rev.Main' rev.Sub' _) $$ [$HzKey $Hki $Herr] as %err Hpost
+  · iframe Hlgnn; ipureintro; exact ⟨hne.2, hLPnew⟩
   rw [hne.1, hlast]
   simp only [Hlt, Bool.false_eq_true, ↓reduceIte]
   icases Hpost with ⟨%Herr', %gs', Hki⟩

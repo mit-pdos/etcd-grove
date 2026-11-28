@@ -35,15 +35,15 @@ theorem mvcc.keyIndex.tombstone.wp_proof
     (hPanic : zap.Logger.Panic.spec (GF := GF) (hG := hG))
     (hPut : mvcc.keyIndex.put.spec (GF := GF) (hG := hG)) :
     mvcc.keyIndex.tombstone.spec (GF := GF) (hG := hG) := by
-  intro p gs ki k lg main sub e
-  wp_start as ⟨#Hlg, %Hne, #Hkey, Hki, #Herr⟩
+  intro LP p gs ki k lg main sub e
+  wp_start as ⟨#Hlg, %Hne, #Hkey, Hki, #Herr, %Hlp⟩
   ihave Hinit : (mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, -, -, ⟨%gg, #Hgauge, #Hgspec, -⟩, -, -, -, -, -⟩
   iunfold gaugeSpec at Hgspec
   icases Hgspec with ⟨-, #HDec, -⟩
   wp_auto
-  wp_apply (hIE p gs ki (DFrac.own 1)) $$ [Hki] as Hki
+  wp_apply (hIE LP p gs ki (DFrac.own 1)) $$ [Hki] as Hki
   · iframe Hki
   cases Hemp : mvcc.kiIsEmpty ki
   rotate_left
@@ -84,7 +84,7 @@ theorem mvcc.keyIndex.tombstone.wp_proof
   icases mvcc.ownGens_acc_z gs ki.gens (DFrac.own 1) (sint.Z (gs.len - W64 1)) _ Hb.1 Hidx $$ Hgens
     with ⟨%gv, Hel, Hg, Hback⟩
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hel
-  wp_apply (hGE.2 _ gv _ (DFrac.own 1)) $$ [Hel Hg] as ⟨Hel, Hg⟩
+  wp_apply (hGE.2 LP _ gv _ (DFrac.own 1)) $$ [Hel Hg] as ⟨Hel, Hg⟩
   · iframe; ipureintro; exact Hnn
   ispecialize Hback $$ %gv %_ Hel Hg
   rw [mvcc.set_same Hidx]
@@ -100,10 +100,10 @@ theorem mvcc.keyIndex.tombstone.wp_proof
   · -- the tombstone's revision, then a new empty generation
     have HlastF : mvcc.kiLastEmpty ki = false := by
       unfold mvcc.kiLastEmpty; exact decide_eq_false Hif
-    ihave Hki : iprop(mvcc.ownKi p gs ki (DFrac.own 1)) $$ [Hmod Hgs Hback]
+    ihave Hki : iprop(mvcc.ownKi LP p gs ki (DFrac.own 1)) $$ [Hmod Hgs Hback]
     · iunfold mvcc.ownKi; iframe Hmod Hgs Hback
-    wp_apply (hPut p gs ki lg main sub (W64 0)) $$ [Hki] as %r Hr
-    · iframe Hki; iexact Hlg
+    wp_apply (hPut LP p gs ki lg main sub (W64 0)) $$ [Hki] as %r Hr
+    · iframe Hki; iframe Hlg; ipureintro; exact Hlp
     by_cases Hlt : mvcc.Rev.lt ki.modified ⟨main, sub⟩
     rotate_left
     · -- `put` panics, the key index unchanged
@@ -151,6 +151,8 @@ theorem mvcc.keyIndex.tombstone.wp_proof
     iexists []
     isplitr
     · ipureintro; rfl
+    isplitr
+    · ipureintro; intro rl h; simp at h
     isplitl []
     · iapply ownSlice_nil
     · iapply ownSliceCap_nil

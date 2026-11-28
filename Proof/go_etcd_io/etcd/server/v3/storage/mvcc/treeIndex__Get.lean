@@ -55,7 +55,7 @@ theorem mvcc.treeIndex.Get.wp_proof
   obtain ⟨HwfL, HlenL, HpendL, HcsL⟩ := HwfL
   (try wp_auto)
   -- `ti.unsafeGet(key, atRev)`
-  wp_apply (hUnsafe ti t lg L sync.rfrac key k atRev e) $$ [$HtreeL] as %cs %ld ⟨HtreeL, -⟩
+  wp_apply (hUnsafe _ ti t lg L sync.rfrac key k atRev e) $$ [$HtreeL] as %cs %ld ⟨%Hld, HtreeL, -⟩
   · iframe #
     ipureintro
     exact entries_not_emptyC L _ cmax HLL.1

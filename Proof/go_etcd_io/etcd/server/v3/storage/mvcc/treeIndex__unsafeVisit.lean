@@ -31,7 +31,7 @@ theorem mvcc.treeIndex.unsafeVisit.wp_proof
     mvcc.treeIndex.unsafeVisit.spec (GF := GF) (hG := hG) := by
   have wp_Asc : btree.BTree.AscendGreaterOrEqual.modelSpec (GF := GF) (hG := hG) :=
     btree.BTree.AscendGreaterOrEqual.modelSpec_of wp_Asc
-  intro ti t L q key endk k e f P Q
+  intro LP ti t L q key endk k e f P Q
   wp_start as ⟨#Htree, Htr, #Hkey, #Hend, HP, #Hf⟩
   iunfold mvcc.visitSpec at Hf
   iunfold mvcc.ownTree at Htr
@@ -62,8 +62,8 @@ theorem mvcc.treeIndex.unsafeVisit.wp_proof
   wp_apply (wp_Asc mvcc.kiPtrT t mvcc.kiItemIs mvcc.kiItemLess _ (DFrac.own q) «$r0_ptr» («$r0_ptr», k) _
     (fun i => iprop(⌜i ≤ (mvcc.fromKey L k).length ∧
         ∀ j (h : j < (mvcc.fromKey L k).length), j < i → mvcc.belowEnd e (mvcc.fromKey L k)[j] = true⌝ ∗
-      P i ∗ f_ptr ↦ f ∗ [∗list] z ∈ L, mvcc.ownEntry z q))
-    iprop((Q ∨ P (mvcc.rangeEntries L k e).length) ∗ f_ptr ↦ f ∗ [∗list] z ∈ L, mvcc.ownEntry z q))
+      P i ∗ f_ptr ↦ f ∗ [∗list] z ∈ L, mvcc.ownEntry LP z q))
+    iprop((Q ∨ P (mvcc.rangeEntries L k e).length) ∗ f_ptr ↦ f ∗ [∗list] z ∈ L, mvcc.ownEntry LP z q))
     $$ [$Ht $Hitem HP f Hkis] as ⟨Ht, Hpost⟩
   · isplitr
     · ipureintro; exact mvcc.kiItemLess_swo

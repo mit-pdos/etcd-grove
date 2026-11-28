@@ -306,17 +306,31 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
             -- `leases[i]`
             ihave %Hllen := ownSlice_len _ _ _ $$ Hleases
             have hll : (taken.length : Int) = sint.Z leases.len := by
-              have h1 := Hllen.1; have h2 := Hllen.2; rw [Hlslen] at h1
+              have h1 := Hllen.1; have h2 := Hllen.2; rw [Hlslen.1] at h1
               unfold sint.nat at h1; unfold sint.Z at *; omega
             have Hbl : 0 ≤ sint.Z (W64 (i : Int)) ∧ sint.Z (W64 (i : Int)) < sint.Z leases.len := by
               rw [hi]; omega
             simp only [Hbl, _root_.and_self, ite_true]
             obtain ⟨ldi, hldi⟩ : ∃ x, ls[i]? = some x :=
-              ⟨_, List.getElem?_eq_getElem (by rw [Hlslen]; omega)⟩
+              ⟨_, List.getElem?_eq_getElem (by rw [Hlslen.1]; omega)⟩
             wp_apply wp_load_slice_index leases (sint.Z (W64 (i : Int))) ls DFrac.discard ldi
               (by omega) $$ [$Hleases] as -
             · ipureintro; rw [hiN]; exact hldi
             (try wp_auto)
+            -- the lease the index recorded is the key-value's (etcd-io/etcd#22550)
+            have hlease : ldi = kv.lease := by
+              obtain ⟨-, L', hLB', hcont', hfact⟩ := Hlslen
+              obtain ⟨ev, hev1, hev2, hev3⟩ := hfact i a ldi ha hldi
+              obtain ⟨kv', hfind', -, -, -, hbk⟩ := mvcc.rangeAnswers_kvB log
+                (mvcc.LogWf.of_wf' Hwf' HneT) Hlen Hcs _ k e _ hRnat a hmem
+              rw [hfind] at hfind'
+              cases hfind'
+              obtain ⟨e', he'1, he'2, he'd, he'3⟩ := mvcc.BucketHas_put log
+                (mvcc.LogWf.of_wf' Hwf' HneT) a.2.1 kv hbk hmod
+              have heq := mvcc.evsOf_rev_inj L' hLB' hev1 (hcont' e' he'1)
+                (by rw [hev2, he'2, mvcc.revOf_revVal])
+              subst heq
+              rw [← hev3 he'd, he'3]
             -- `modifies[i].Main`, `creates[i].Main`, `versions[i]`
             ihave %Hmlen := ownSlice_len _ _ _ $$ Hmod
             ihave %Hclen := ownSlice_len _ _ _ $$ Hcre
@@ -399,8 +413,7 @@ theorem mvcc.storeTxnCommon.rangeKeys.wp_proof
             isplitl []
             · rw [mvcc.findKey_key hfind]; iexact Hks
             simp only [Bool.false_eq_true, ↓reduceIte]
-            rw [hmod, hcr, hver]
-            iexists _
+            rw [hmod, hcr, hver, ← hlease]
             iexact Hp
           · -- all the key-values built
             have hge : ¬ sint.Z (W64 (i : Int)) < sint.Z kvs.len := by

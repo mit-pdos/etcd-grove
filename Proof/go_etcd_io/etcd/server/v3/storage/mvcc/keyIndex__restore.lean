@@ -29,8 +29,8 @@ theorem mvcc.keyIndex.restore.wp_proof
     (hZI : zap.Int'.spec (GF := GF) (hG := hG))
     (hPanic : zap.Logger.Panic.spec (GF := GF) (hG := hG)) :
     mvcc.keyIndex.restore.spec (GF := GF) (hG := hG) := by
-  intro p gs ki lg created modified ver leaseID
-  wp_start as ⟨#Hlg, Hki⟩
+  intro LP p gs ki lg created modified ver leaseID
+  wp_start as ⟨#Hlg, Hki, %Hlp⟩
   ihave Hinit : (mvccInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, -, -, ⟨%gg, #Hgauge, #Hgspec, -⟩, -⟩
@@ -79,7 +79,10 @@ theorem mvcc.keyIndex.restore.wp_proof
       isplitr
       · ipureintro; exact ⟨rfl, rfl⟩
       iframe Hrs Hrcap
-      ipureintro; rfl
+      ipureintro
+      refine ⟨rfl, ?_⟩
+      intro rl hrl
+      rw [List.mem_singleton] at hrl; subst hrl; exact Hlp
     · itrivial
   · -- some generations: `lg.Panic(...)` before any write
     have hne : ki.gens ≠ [] := by

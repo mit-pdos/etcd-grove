@@ -584,7 +584,7 @@ theorem t1_reads (k v : GoString) (r : w64) (s : List EtcdKv) (skip : Bool) (m :
     have hin := (List.mem_filter.1 (List.mem_filter.1 hu).1).2
     rw [get_ab_ok.2.2.1, get_ab_ok.2.2.2] at hin
     have : (txn.leaseZ (txn.fastKeysOnly (rangeWireOf (opGetModel lo [withRangeM hi]))) w).key =
-        w.key := by unfold txn.leaseZ; split <;> rfl
+        w.key := by unfold txn.leaseZ; rfl
     rw [this, ← hue]; exact hin
   | _ => trivial
 

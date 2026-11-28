@@ -96,6 +96,11 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
+/-- **The leases of the rebuilt index** (since etcd-io/etcd#22550): a revision's is its bucket
+entry's key-value's (a tombstone's is free, as in `idxLeaseOk`). -/
+def mvcc.entsLeaseOk (ents : List mvcc.KvEnt) (r : Revision) (l : w64) : Prop :=
+  ∃ e ∈ ents, e.rev = mvcc.revOf r ∧ (e.tomb = false → e.kv.lease = l)
+
 /-- **`rkvc`'s protocol**: its `i`-th value is the restored form of the `i`-th bucket entry. -/
 def mvcc.rkvProt (Rd : GoSlice → GoString → IProp GF) (ents : List mvcc.KvEnt) (i : Int)
     (rkv : revKeyValue) : IProp GF :=
@@ -107,7 +112,7 @@ of the goroutine: D22h, `store.restore`'s spec). -/
 def mvcc.revProt (ti : Loc) (Tok : IProp GF) (ents : List mvcc.KvEnt) (i : Int) (v : w64) :
     IProp GF :=
   iprop(⌜i = 0 ∧ v = mvcc.restoreLastRev ents⌝ ∗ Tok ∗ ⧗ ents.length ∗
-    ∃ L, mvcc.ownIdxPriv ti L ∗ ⌜mvcc.idxOfEntries L = mvcc.idxRestore ents⌝)
+    ∃ L, mvcc.ownIdxPriv (mvcc.entsLeaseOk ents) ti L ∗ ⌜mvcc.idxOfEntries L = mvcc.idxRestore ents⌝)
 
 end protos
 

@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 theorem mvcc.keyIndex.findGeneration.wp_proof :
     mvcc.keyIndex.findGeneration.spec (GF := GF) (hG := hG) := by
-  intro p gs ki dq rev
+  intro LP p gs ki dq rev
   wp_start as Hki
   iunfold mvcc.ownKi at Hki
   icases Hki with ⟨Hmod, Hgs, Hgens⟩
@@ -54,7 +54,7 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
     icases mvcc.ownGens_acc_z gs ki.gens dq (sint.Z cg) gm Hb.1 Hgm $$ Hgens
       with ⟨%gv, Hel, Hg, Hback⟩
     iunfold mvcc.ownGen at Hg
-    icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
+    icases Hg with ⟨%Hfields, %rls, %Hrls, %HrlP, Hrevs, Hcap⟩
     ihave %Hrlen := ownSlice_len _ _ _ $$ Hrevs
     rw [mvcc.rls_length Hrls] at Hrlen
     icases mvcc.gen_split _ _ _ $$ Hel with ⟨Hver, Hcreated, Hrevsf, %Hnn⟩
@@ -70,8 +70,8 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
       ihave Hel := mvcc.gen_combine (sliceIndexRef generation (sint.Z cg) gs) gv dq Hnn
         $$ [Hver Hcreated Hrevsf]
       · iframe Hver Hcreated Hrevsf
-      ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-      · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
+      ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hcap]
+      · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
       ispecialize Hback $$ %gv %gm Hel Hg
       rw [mvcc.set_same Hgm]
       wp_for_post
@@ -123,8 +123,8 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
         · -- found: the generation at `cg`
           simp only [Hb, _root_.and_self, ↓reduceIte]
           wp_auto
-          ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
+          ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hcap]
+          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
           ispecialize Hback $$ %gv %gm Hel Hg
           rw [mvcc.set_same Hgm]
           have Hfound : mvcc.kiFindGen ki rev = some (sint.Z (gs.len - W64 1)).toNat := by
@@ -139,8 +139,8 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
           iunfold mvcc.ownKi
           iframe Hmod Hgs Hback
         · -- not yet created at `rev`: the previous generation
-          ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
+          ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hcap]
+          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
           ispecialize Hback $$ %gv %gm Hel Hg
           rw [mvcc.set_same Hgm]
           wp_for_post
@@ -170,8 +170,8 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
         (try simp only [mvcc.revVal_main])
         wp_if_destruct
         · -- deleted at or before `rev`: the key is absent
-          ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
+          ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hcap]
+          · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
           ispecialize Hback $$ %gv %gm Hel Hg
           rw [mvcc.set_same Hgm]
           have Hnone : mvcc.kiFindGen ki rev = none := by
@@ -207,8 +207,8 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
           · -- found: the generation at `cg`
             simp only [Hb, _root_.and_self, ↓reduceIte]
             wp_auto
-            ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-            · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
+            ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hcap]
+            · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
             ispecialize Hback $$ %gv %gm Hel Hg
             rw [mvcc.set_same Hgm]
             have Hfound : mvcc.kiFindGen ki rev = some (sint.Z cg).toNat := by
@@ -223,8 +223,8 @@ theorem mvcc.keyIndex.findGeneration.wp_proof :
             iunfold mvcc.ownKi
             iframe Hmod Hgs Hback
           · -- not yet created at `rev`: the previous generation
-            ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hcap]
-            · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls⟩
+            ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hcap]
+            · iunfold mvcc.ownGen; iframe Hrevs Hcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
             ispecialize Hback $$ %gv %gm Hel Hg
             rw [mvcc.set_same Hgm]
             wp_for_post

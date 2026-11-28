@@ -42,11 +42,23 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
+/-- No lease allowed: the predicate of an empty index (`newTreeIndex`'s), which every predicate
+weakens (`ownTree_mono`). -/
+def noLease (_ : Revision) (_ : w64) : Prop := False
+
 /-- **A tree index no one else can reach**, holding the entries `L`: its tree and logger (as
 `isTreeIndex`), its `RWMutex` unlocked private memory, the tree and its key indexes owned. -/
-def ownIdxPriv (ti : Loc) (L : List IdxEntry) : IProp GF :=
+def ownIdxPriv (LP : Revision → w64 → Prop) (ti : Loc) (L : List IdxEntry) : IProp GF :=
   iprop(∃ (t lg : Loc), ti.[treeIndex, go!"tree"] ↦□ t ∗ ti.[treeIndex, go!"lg"] ↦□ lg ∗
-    zapLoggerOk lg ∗ idxMuAddr ti ↦ rwZero ∗ ownTree t L 1)
+    zapLoggerOk lg ∗ idxMuAddr ti ↦ rwZero ∗ ownTree LP t L 1)
+
+theorem ownIdxPriv_mono {P P2 : Revision → w64 → Prop} (h : ∀ r l, P r l → P2 r l) (ti : Loc)
+    (L : List IdxEntry) : ownIdxPriv (GF := GF) P ti L ⊢ ownIdxPriv P2 ti L := by
+  unfold ownIdxPriv
+  iintro ⟨%t, %lg, #Ht, #Hl, #Hz, Hmu, Htr⟩
+  iexists t, lg
+  iframe Ht Hl Hz Hmu
+  iapply ownTree_mono h $$ Htr
 
 /-- **The index lock's ghost part, before the lock exists** (`newTreeIndex` makes it; the rebuild
 advances it and puts it in the lock it makes): the events' count's authority at `n`, the
@@ -73,15 +85,17 @@ theorem idxReaders_of_toks (ti t : Loc) (γ : IdxNames) : ∀ (n : Nat),
 /-- **A private index made a lock-protected one** (`init_RWMutex` on its `RWMutex`, back at its
 zero value): its entries `L` are the index of the writer's log (no compaction), the lock's ghost
 part at the log's events. The index and every reader's token. -/
-theorem idx_publish (ti : Loc) (γ : IdxNames) (L : List IdxEntry) (log : Log)
-    (hrep : IdxCRep (-1) (evsOf (log ++ [[]])) (idxOfEntries L)) :
-    ⊢ ownIdxPriv (GF := GF) ti L -∗ idxLockG γ (evsOf (log ++ [[]])).length -∗
+theorem idx_publish (LP : Revision → w64 → Prop) (ti : Loc) (γ : IdxNames) (L : List IdxEntry)
+    (log : Log) (hrep : IdxCRep (-1) (evsOf (log ++ [[]])) (idxOfEntries L))
+    (hlp : ∀ r l, LP r l → idxLeaseOk (evsOf (log ++ [[]])) r l) :
+    ⊢ ownIdxPriv (GF := GF) LP ti L -∗ idxLockG γ (evsOf (log ++ [[]])).length -∗
       idxWriterLb γ log ={⊤}=∗
       isTreeIndex ti γ ∗ ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
         idxReader ti γ) := by
   iintro Hix Hg #Hw
   iunfold ownIdxPriv at Hix
   icases Hix with ⟨%t, %lg, #Htree, #Hlg, #Hlgnn, Hmu, Htr⟩
+  ihave Htr := ownTree_mono hlp _ _ _ $$ Htr
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgnn
   iunfold idxLockG at Hg
   icases Hg with ⟨Hnauth, #Hclb, ⟨%log₀, #Hllb⟩, Hcmp⟩
@@ -161,15 +175,17 @@ theorem idxCmpOwn_nil (γ : IdxNames) (q : Qp) (L : List IdxEntry) (c : Int) :
 /-- **A private index made a lock-protected one at a compaction level `c`** (`idx_publish` at `c`;
 M2's item 18): its entries `L` related to the writer's log at the full-revision level `c`
 (`IdxCRepN`: `idxRestore_cut` gives it for a bucket a compaction at `c` thinned). -/
-theorem idx_publishAt (ti : Loc) (γ : IdxNames) (L : List IdxEntry) (log : Log) (c : Int)
-    (hrep : IdxCRepN c (evsOf (log ++ [[]])) (idxOfEntries L)) (hc : -1 ≤ c) :
-    ⊢ ownIdxPriv (GF := GF) ti L -∗ idxLockGAt γ (evsOf (log ++ [[]])).length c -∗
+theorem idx_publishAt (LP : Revision → w64 → Prop) (ti : Loc) (γ : IdxNames) (L : List IdxEntry)
+    (log : Log) (c : Int) (hrep : IdxCRepN c (evsOf (log ++ [[]])) (idxOfEntries L)) (hc : -1 ≤ c)
+    (hlp : ∀ r l, LP r l → idxLeaseOk (evsOf (log ++ [[]])) r l) :
+    ⊢ ownIdxPriv (GF := GF) LP ti L -∗ idxLockGAt γ (evsOf (log ++ [[]])).length c -∗
       idxWriterLb γ log ={⊤}=∗
       isTreeIndex ti γ ∗ ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
         idxReader ti γ) := by
   iintro Hix Hg #Hw
   iunfold ownIdxPriv at Hix
   icases Hix with ⟨%t, %lg, #Htree, #Hlg, #Hlgnn, Hmu, Htr⟩
+  ihave Htr := ownTree_mono hlp _ _ _ $$ Htr
   ihave %Hlgnn := zapLoggerOk_ne_null _ $$ Hlgnn
   iunfold idxLockGAt at Hg
   icases Hg with ⟨Hnauth, #Hclb, ⟨%log₀, #Hllb, %Hl0⟩, Hcmp⟩

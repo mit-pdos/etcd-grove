@@ -91,6 +91,9 @@ theorem mvcc.treeIndex.Put.wp_proof
   ihave %Hcnt := monoNatLbOwn_valid γ.nev 1 _ _ $$ HnevL Hwlb
   have hevs := writer_events ilog ilog' pend pend' Hpre.2 Hcnt.2
   rw [hevs] at HLL
+  ihave HtreeL := mvcc.ownTree_mono (mvcc.idxLeaseOk_step hevs (.put k v l)) _ _ _ $$ HtreeL
+  have hLPnew := mvcc.idxLeaseOk_new ilog pend (.put k v l) { Main' := rev.Main', Sub' := rev.Sub' }
+    (by rw [← Hrev])
   iunfold mvcc.ownTree at HtreeL
   icases HtreeL with ⟨%Hsorted, Ht, Hkis⟩
   wp_apply (wp_Get mvcc.kiPtrT t mvcc.kiItemIs mvcc.kiItemLess _ _ «$r0_ptr» («$r0_ptr», k))
@@ -130,7 +133,8 @@ theorem mvcc.treeIndex.Put.wp_proof
     simp only [Option.map_none] at Hidx
     (try wp_auto)
     -- `keyi.put(ti.lg, rev.Main, rev.Sub)` on the fresh key index
-    ihave Hki : mvcc.ownKi (GF := GF) «$r0_ptr» slice.nil mvcc.KeyIndex.fresh (DFrac.own 1)
+    ihave Hki : mvcc.ownKi (GF := GF) (mvcc.idxLeaseOk (mvcc.evsOf (ilog ++ [pend ++ [.put k v l]])))
+        «$r0_ptr» slice.nil mvcc.KeyIndex.fresh (DFrac.own 1)
         $$ [Kmodified Kgenerations]
     · iunfold mvcc.ownKi
       iframe Kgenerations
@@ -147,9 +151,9 @@ theorem mvcc.treeIndex.Put.wp_proof
       itrivial
     have Hlt : mvcc.Rev.lt mvcc.Rev.zero ⟨rev.Main', rev.Sub'⟩ := by
       rw [hrevm, hrevs]; exact mvcc.Rev.lt_zero_of_pos _ _ Hilog (by omega)
-    wp_apply (hPut «$r0_ptr» slice.nil mvcc.KeyIndex.fresh lg rev.Main' rev.Sub' l) $$ [$Hki]
+    wp_apply (hPut _ «$r0_ptr» slice.nil mvcc.KeyIndex.fresh lg rev.Main' rev.Sub' l) $$ [$Hki]
       as %r Hr
-    · iexact Hlgnn
+    · iframe Hlgnn; ipureintro; exact hLPnew
     simp only [Hlt, ↓reduceIte]
     icases Hr with ⟨%Hr, %gs', Hki⟩
     subst Hr
@@ -224,7 +228,7 @@ theorem mvcc.treeIndex.Put.wp_proof
     have hz := (mvcc.IdxCRepN.get_facts HLL.1 Hidx).2.1
     (try wp_auto)
     -- `okeyi.put(ti.lg, rev.Main, rev.Sub)` on the key's index, borrowed from the tree
-    icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) z 1) hi |>.1 $$ Hkis
+    icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) _ z 1) hi |>.1 $$ Hkis
       with ⟨Hz, Hback⟩
     iunfold mvcc.ownEntry at Hz
     icases Hz with ⟨%Hzn, %gs, Hki⟩
@@ -234,8 +238,8 @@ theorem mvcc.treeIndex.Put.wp_proof
       rw [hrevm, hrevs, hz, mvcc.kiOfKey_eq_kiFold]
       exact mvcc.kiFold_modified_lt k _ _ _ (mvcc.Rev.lt_zero_of_pos _ _ Hilog (by omega))
         (mvcc.evsOf_rev_lt ilog pend (by omega) Hplen)
-    wp_apply (hPut z.1 gs z.2.2 lg rev.Main' rev.Sub' l) $$ [$Hki] as %r Hr
-    · iexact Hlgnn
+    wp_apply (hPut _ z.1 gs z.2.2 lg rev.Main' rev.Sub' l) $$ [$Hki] as %r Hr
+    · iframe Hlgnn; ipureintro; exact hLPnew
     simp only [Hlt, ↓reduceIte]
     icases Hr with ⟨%Hr, %gs', Hki⟩
     subst Hr

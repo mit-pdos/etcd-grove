@@ -41,7 +41,7 @@ abbrev mvcc.newTreeIndex.spec : Prop :=
       mvcc.crevLb γ (-1) ∗ monoListLbOwn γ.log log₀ }}
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.mvcc.newTreeIndex)) (Val #lg))
   {{ (ti : Loc), RET #(interface.mkOk (go.GoType.PointerType treeIndex.ty) #ti);
-      mvcc.ownIdxPriv ti [] ∗ mvcc.idxLockG γ n ∗ mvcc.idxCompactor γ (-1) }}
+      mvcc.ownIdxPriv mvcc.noLease ti [] ∗ mvcc.idxLockG γ n ∗ mvcc.idxCompactor γ (-1) }}
 
 end spec
 

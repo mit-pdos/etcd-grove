@@ -27,13 +27,13 @@ variable [go_etcd_io.etcd.cache.v3.Assumptions]
 owned key index `ki` of a key `k` the tree does not have: `ReplaceOrInsert` inserts it at its
 place (`btInsert`). -/
 abbrev mvcc.treeIndex.Insert.spec : Prop :=
-  ∀ (ti : Loc) (L : List mvcc.IdxEntry) (ki : Loc) (k : GoString) (gs : GoSlice)
+  ∀ (LP : Revision → w64 → Prop) (ti : Loc) (L : List mvcc.IdxEntry) (ki : Loc) (k : GoString) (gs : GoSlice)
     (m : mvcc.KeyIndex),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.ownIdxPriv ti L ∗ ⌜ki ≠ null⌝ ∗ mvcc.kiKey ki k ∗ mvcc.ownKi ki gs m (DFrac.own 1) ∗
+      mvcc.ownIdxPriv LP ti L ∗ ⌜ki ≠ null⌝ ∗ mvcc.kiKey ki k ∗ mvcc.ownKi LP ki gs m (DFrac.own 1) ∗
       ⌜∀ z ∈ L, z.2.1 ≠ k⌝ }}
     (App (Val (ti @!! go.GoType.PointerType treeIndex.ty @!! go!"Insert")) (Val #ki))
-  {{ RET #(); mvcc.ownIdxPriv ti (btInsert mvcc.entryLess (ki, k, m) L) }}
+  {{ RET #(); mvcc.ownIdxPriv LP ti (btInsert mvcc.entryLess (ki, k, m) L) }}
 
 end spec
 

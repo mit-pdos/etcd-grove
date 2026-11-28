@@ -106,14 +106,18 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+variable {P : Revision → w64 → Prop}
 
 /-- The Go `generation` value `gv` holds the model generation `gm`: its `ver` and `created`'s
 main revision (`Gen`: its sub-revision is the field's own), and its revisions in the slice `revs`
 (at fraction `dq`, with the slice's capacity at the same fraction: `put` appends to it), each
-with a lease (etcd-io/etcd#22550's `revisionLease`) the model leaves out. -/
-def ownGen (gv : generation) (gm : Gen) (dq : DFrac) : IProp GF :=
+with a lease (etcd-io/etcd#22550's `revisionLease`) the model leaves out: each revision and its
+lease satisfy `P` (the index's lock invariant: the lease of the key-value the revision wrote,
+`idxLeaseOk`). -/
+def ownGen (P : Revision → w64 → Prop) (gv : generation) (gm : Gen) (dq : DFrac) : IProp GF :=
   iprop(⌜gv.ver' = gm.ver ∧ gv.created'.Main' = gm.created⌝ ∗
     ∃ rls : List revisionLease, ⌜rls.map revisionLease.revision' = gm.revs.map revVal⌝ ∗
+    ⌜∀ rl ∈ rls, P rl.revision' rl.leaseID'⌝ ∗
     gv.revs' ↦*{dq} rls ∗ ownSliceCap revisionLease gv.revs' dq)
 
 /-- A `generation` points-to as its fields (loads through a fractional struct points-to need
@@ -214,14 +218,14 @@ theorem rl_combine (l : Loc) (v : Revision) (le : w64) (dq : DFrac) (h : l ≠ n
   iframe Hm Hs
 
 /-- The Go values `gvs` hold the model generations `gens`, in order. -/
-def ownGensL (dq : DFrac) : List generation → List Gen → IProp GF
+def ownGensL (P : Revision → w64 → Prop) (dq : DFrac) : List generation → List Gen → IProp GF
   | [], [] => iprop(True)
-  | gv :: gvs, gm :: gens => iprop(ownGen gv gm dq ∗ ownGensL dq gvs gens)
+  | gv :: gvs, gm :: gens => iprop(ownGen P gv gm dq ∗ ownGensL P dq gvs gens)
   | [], _ :: _ => iprop(False)
   | _ :: _, [] => iprop(False)
 
 theorem ownGensL_len (dq : DFrac) : ∀ (gvs : List generation) (gens : List Gen),
-    ownGensL (GF := GF) dq gvs gens ⊢ ⌜gvs.length = gens.length⌝
+    ownGensL (GF := GF) P dq gvs gens ⊢ ⌜gvs.length = gens.length⌝
   | [], [] => by simp [ownGensL]
   | gv :: gvs, gm :: gens => by
     simp only [ownGensL]
@@ -235,9 +239,9 @@ theorem ownGensL_len (dq : DFrac) : ∀ (gvs : List generation) (gens : List Gen
 `set`. -/
 theorem ownGensL_acc (dq : DFrac) : ∀ (gvs : List generation) (gens : List Gen) (i : Nat)
     (gv : generation) (gm : Gen), gvs[i]? = some gv → gens[i]? = some gm →
-    ownGensL (GF := GF) dq gvs gens ⊢ ownGen gv gm dq ∗
-      (∀ (gv' : generation) (gm' : Gen), ownGen gv' gm' dq -∗
-        ownGensL dq (gvs.set i gv') (gens.set i gm'))
+    ownGensL (GF := GF) P dq gvs gens ⊢ ownGen P gv gm dq ∗
+      (∀ (gv' : generation) (gm' : Gen), ownGen P gv' gm' dq -∗
+        ownGensL P dq (gvs.set i gv') (gens.set i gm'))
   | gv0 :: gvs, gm0 :: gens, 0, gv, gm, h1, h2 => by
     simp only [List.getElem?_cons_zero, Option.some.injEq] at h1 h2
     subst h1 h2
@@ -261,7 +265,7 @@ theorem ownGensL_acc (dq : DFrac) : ∀ (gvs : List generation) (gens : List Gen
 /-- A generation appended to the lists. -/
 theorem ownGensL_app (dq : DFrac) : ∀ (gvs : List generation) (gens : List Gen) (gv : generation)
     (gm : Gen),
-    ownGensL (GF := GF) dq gvs gens ∗ ownGen gv gm dq ⊢ ownGensL dq (gvs ++ [gv]) (gens ++ [gm])
+    ownGensL (GF := GF) P dq gvs gens ∗ ownGen P gv gm dq ⊢ ownGensL P dq (gvs ++ [gv]) (gens ++ [gm])
   | [], [], gv, gm => by
     simp only [List.nil_append, ownGensL]
     iintro ⟨-, H⟩
@@ -282,12 +286,12 @@ theorem ownGensL_app (dq : DFrac) : ∀ (gvs : List generation) (gens : List Gen
     exact h.elim
 
 /-- The generations slice `gs` holds the model generations `gens`, in order. -/
-def ownGens (gs : GoSlice) (gens : List Gen) (dq : DFrac) : IProp GF :=
+def ownGens (P : Revision → w64 → Prop) (gs : GoSlice) (gens : List Gen) (dq : DFrac) : IProp GF :=
   iprop(∃ gvs : List generation,
-    gs ↦*{dq} gvs ∗ ownSliceCap generation gs dq ∗ ownGensL dq gvs gens)
+    gs ↦*{dq} gvs ∗ ownSliceCap generation gs dq ∗ ownGensL P dq gvs gens)
 
 theorem ownGens_len (gs : GoSlice) (gens : List Gen) (dq : DFrac) :
-    ownGens (GF := GF) gs gens dq ⊢ ⌜gens.length = sint.nat gs.len ∧ 0 ≤ sint.Z gs.len⌝ := by
+    ownGens (GF := GF) P gs gens dq ⊢ ⌜gens.length = sint.nat gs.len ∧ 0 ≤ sint.Z gs.len⌝ := by
   unfold ownGens
   iintro ⟨%gvs, Hgvs, -, H⟩
   ihave %Hlen := ownGensL_len _ _ _ $$ H
@@ -298,10 +302,10 @@ theorem ownGens_len (gs : GoSlice) (gens : List Gen) (dq : DFrac) :
 model; given back with a new value holding a new model `gm'`, the slice holds `gens.set i gm'`. -/
 theorem ownGens_acc (gs : GoSlice) (gens : List Gen) (dq : DFrac) (i : Nat) (gm : Gen)
     (h : gens[i]? = some gm) :
-    ownGens (GF := GF) gs gens dq ⊢ ∃ gv : generation,
-      sliceIndexRef generation (i : Int) gs ↦{dq} gv ∗ ownGen gv gm dq ∗
+    ownGens (GF := GF) P gs gens dq ⊢ ∃ gv : generation,
+      sliceIndexRef generation (i : Int) gs ↦{dq} gv ∗ ownGen P gv gm dq ∗
       (∀ (gv' : generation) (gm' : Gen), sliceIndexRef generation (i : Int) gs ↦{dq} gv' -∗
-        ownGen gv' gm' dq -∗ ownGens gs (gens.set i gm') dq) := by
+        ownGen P gv' gm' dq -∗ ownGens P gs (gens.set i gm') dq) := by
   unfold ownGens
   iintro ⟨%gvs, Hgvs, Hcap, Hall⟩
   ihave %Hlen := ownGensL_len _ _ _ $$ Hall
@@ -323,10 +327,10 @@ theorem ownGens_acc (gs : GoSlice) (gens : List Gen) (dq : DFrac) (i : Nat) (gm 
 /-- `ownGens_acc` at a Go index (an `Int`). -/
 theorem ownGens_acc_z (gs : GoSlice) (gens : List Gen) (dq : DFrac) (i : Int) (gm : Gen)
     (hi : 0 ≤ i) (h : gens[i.toNat]? = some gm) :
-    ownGens (GF := GF) gs gens dq ⊢ ∃ gv : generation,
-      sliceIndexRef generation i gs ↦{dq} gv ∗ ownGen gv gm dq ∗
+    ownGens (GF := GF) P gs gens dq ⊢ ∃ gv : generation,
+      sliceIndexRef generation i gs ↦{dq} gv ∗ ownGen P gv gm dq ∗
       (∀ (gv' : generation) (gm' : Gen), sliceIndexRef generation i gs ↦{dq} gv' -∗
-        ownGen gv' gm' dq -∗ ownGens gs (gens.set i.toNat gm') dq) := by
+        ownGen P gv' gm' dq -∗ ownGens P gs (gens.set i.toNat gm') dq) := by
   have e : i = ((i.toNat : Nat) : Int) := by omega
   rw [e]
   exact ownGens_acc gs gens dq i.toNat gm h
@@ -359,12 +363,6 @@ theorem rls_get {rls : List revisionLease} {rs : List Rev} {i : Nat} {v : Revisi
   | none => rw [hr] at hi; simp at hi
   | some rl => rw [hr] at hi; simp only [Option.map_some, Option.some.injEq] at hi; exact ⟨rl, rfl, hi⟩
 
-/-- The slice's elements after a write of the same revision (and any lease) at `i`. -/
-theorem rls_set {rls : List revisionLease} {rs : List Rev} (i : Nat) (rl : revisionLease)
-    (h : rls.map revisionLease.revision' = rs.map revVal) (hi : rls[i]? = some rl) :
-    (rls.set i rl).map revisionLease.revision' = rs.map revVal := by
-  rw [set_same hi]; exact h
-
 /-- The slice's length is the model's. -/
 theorem rls_length {rls : List revisionLease} {rs : List Rev}
     (h : rls.map revisionLease.revision' = rs.map revVal) : rls.length = rs.length := by
@@ -380,9 +378,9 @@ instance kiKey_persistent (p : Loc) (k : GoString) : Persistent (kiKey (GF := GF
 
 /-- The mutable part of the `*keyIndex` `p`: `modified` and its generations slice `gs`
 (`ownGens`), holding `ki`, at fraction `dq`. -/
-def ownKi (p : Loc) (gs : GoSlice) (ki : KeyIndex) (dq : DFrac) : IProp GF :=
+def ownKi (P : Revision → w64 → Prop) (p : Loc) (gs : GoSlice) (ki : KeyIndex) (dq : DFrac) : IProp GF :=
   iprop(p.[keyIndex, go!"modified"] ↦{dq} revVal ki.modified ∗
-    p.[keyIndex, go!"generations"] ↦{dq} gs ∗ ownGens gs ki.gens dq)
+    p.[keyIndex, go!"generations"] ↦{dq} gs ∗ ownGens P gs ki.gens dq)
 
 /-- `Revision`s are compared by their fields (the `available` map's keys). -/
 instance revision_decEq : DecidableEq Revision := fun a b =>

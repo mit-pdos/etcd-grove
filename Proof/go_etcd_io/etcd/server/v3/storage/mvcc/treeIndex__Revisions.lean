@@ -83,7 +83,7 @@ theorem mvcc.treeIndex.Revisions.wp_proof
   subst hr
   wp_if_destruct
   · -- `end == nil`: the one key, `ti.unsafeGet(key, atRev)`
-    wp_apply (hUnsafe ti t lg L sync.rfrac key k (W64 r) e0) $$ [$HtreeL] as %_ %_ ⟨HtreeL, -⟩
+    wp_apply (hUnsafe _ ti t lg L sync.rfrac key k (W64 r) e0) $$ [$HtreeL] as %_ %_ ⟨-, HtreeL, -⟩
     · iframe #
       ipureintro
       exact hne
@@ -165,7 +165,7 @@ theorem mvcc.treeIndex.Revisions.wp_proof
     ipersist atRev
     ipersist ti
     rw [show (zero_val GoSlice) = slice.nil from rfl]
-    wp_apply (hVisit ti t L sync.rfrac key endk k e _
+    wp_apply (hVisit _ ti t L sync.rfrac key endk k e _
       (mvcc.revisionsInv revs_ptr totalCount_ptr (mvcc.rangeEntries L k e) (W64 r) limit withTotal)
       (mvcc.revisionsInv revs_ptr totalCount_ptr (mvcc.rangeEntries L k e) (W64 r) limit withTotal
         (mvcc.rangeEntries L k e).length)) $$ [$HtreeL revs totalCount] as ⟨HtreeL, Hdone⟩
@@ -235,12 +235,12 @@ theorem mvcc.treeIndex.Revisions.wp_proof
           ihave #HzKey := Hzi
           iunfold mvcc.kiItemIs at HzKey
           icases HzKey with ⟨-, #HzKey⟩
-          wp_apply (hget z.1 gs z.2.2 z.2.1 (DFrac.own sync.rfrac) lg (W64 r) e0) $$ [$HzKey $Hki $Herr]
+          wp_apply (hget _ z.1 gs z.2.2 z.2.1 (DFrac.own sync.rfrac) lg (W64 r) e0) $$ [$HzKey $Hki $Herr]
             as %res Hres
           · iexact Hlgnn
           simp only [hne z hzL, Bool.false_eq_true, ↓reduceIte]
           icases Hres with ⟨%Hres, Hki⟩
-          obtain ⟨_, _, rfl⟩ := Hres
+          obtain ⟨_, _, rfl, -⟩ := Hres
           unfold mvcc.kiGetValL
           cases hg : mvcc.kiGet z.2.2 (W64 r) with
           | none =>

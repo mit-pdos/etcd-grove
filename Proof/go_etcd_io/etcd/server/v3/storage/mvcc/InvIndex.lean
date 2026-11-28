@@ -4,7 +4,7 @@ The key index (`index.go`): a `treeIndex` is a btree of `*keyIndex` (the verifie
 
 **Representation.** The btree's items are the `*keyIndex` pointers, modelled with their keys
 (`kiItemIs p (p, k)`: `kiKey`, persistent) and ordered by key (`kiItemLess`); the mutable part
-of each key index (`ownKi`) is held beside the tree. `ownTree t L q` holds both at fraction `q`
+of each key index (`ownKi`) is held beside the tree. `ownTree P t L q` holds both at fraction `q`
 for the entries `L` (pointer, key, model). It is `Fractional` (through the btree's
 `ownBTree_combine`), so it can be the resource of the `RWMutex`.
 
@@ -104,12 +104,55 @@ instance HistItem.countable : Pos.Countable HistItem :=
   .ofInjective (fun x => Pos.Countable.encode x.enc)
     (fun _ _ h => HistItem.enc_inj (Pos.encode_inj h))
 
+/-- **The lease the index may hold for a revision** (since etcd-io/etcd#22550 the key index records
+each revision's lease): the lease of the event at that revision, if it is a put (a tombstone's,
+which no read returns, is free: `restore` records the bucket's). -/
+def idxLeaseOk [GooseExts] [GoGlobalContext] (evs : List Ev) (r : Revision) (l : w64) : Prop :=
+  ∃ e ∈ evs, e.rev = revOf r ∧ (e.change.isDel = false → e.change.lease = l)
+
+theorem idxLeaseOk_mono [GooseExts] [GoGlobalContext] {evs evs' : List Ev} (h : ∀ e ∈ evs, e ∈ evs') (r : Revision) (l : w64) :
+    idxLeaseOk evs r l → idxLeaseOk evs' r l := by
+  rintro ⟨e, he, h1, h2⟩; exact ⟨e, h e he, h1, h2⟩
+
+/-- A fact of the pairs of two lists, kept by appending a pair satisfying it. -/
+theorem pairFact_snoc {α β : Type} {A : List α} {ls : List β} {y : α} {ld : β} {Q : α → β → Prop}
+    (hlen : ls.length = A.length) (h : ∀ (j : Nat) x l, A[j]? = some x → ls[j]? = some l → Q x l)
+    (hy : Q y ld) : ∀ (j : Nat) x l, (A ++ [y])[j]? = some x → (ls ++ [ld])[j]? = some l → Q x l := by
+  intro j x l hx hl
+  by_cases hj : j < A.length
+  · rw [List.getElem?_append_left hj] at hx
+    rw [List.getElem?_append_left (by omega)] at hl
+    exact h j x l hx hl
+  · rw [List.getElem?_append_right (by omega)] at hx
+    rw [List.getElem?_append_right (by omega)] at hl
+    rw [hlen] at hl
+    cases hj' : j - A.length with
+    | zero => rw [hj'] at hx hl; simp at hx hl; subst hx hl; exact hy
+    | succ n => rw [hj'] at hx; simp at hx
+
+/-- The writer's step keeps every lease the lock's events allowed (`evsOf_append_change`). -/
+theorem idxLeaseOk_step [GooseExts] [GoGlobalContext] {ilog' ilog : Log} {pend' pend : List Change}
+    (hevs : evsOf (ilog' ++ [pend']) = evsOf (ilog ++ [pend])) (c : Change) (r : Revision) (l : w64) :
+    idxLeaseOk (evsOf (ilog' ++ [pend'])) r l → idxLeaseOk (evsOf (ilog ++ [pend ++ [c]])) r l := by
+  intro h
+  rw [hevs] at h
+  exact idxLeaseOk_mono (fun e he => by
+    rw [evsOf_append_change]; exact List.mem_append_left _ he) r l h
+
+/-- The writer's new change's lease, at its revision. -/
+theorem idxLeaseOk_new [GooseExts] [GoGlobalContext] (ilog : Log) (pend : List Change) (c : Change)
+    (rev : Revision) (hrev : revOf rev = ⟨W64 ilog.length, W64 pend.length⟩) :
+    idxLeaseOk (evsOf (ilog ++ [pend ++ [c]])) rev c.lease := by
+  refine ⟨evOfChange ilog.length pend.length c, ?_, hrev.symm, fun _ => rfl⟩
+  rw [evsOf_append_change]; exact List.mem_append_right _ (List.mem_singleton_self _)
+
 section reprs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+variable {P P2 : Revision → w64 → Prop}
 
 /-! ### The btree's items: `*keyIndex` pointers, by key -/
 
@@ -183,19 +226,19 @@ theorem map_revVal_inj : ∀ (l1 l2 : List Rev), l1.map revVal = l2.map revVal �
     rw [revVal_inj h.1, map_revVal_inj l1 l2 h.2]
 
 theorem ownGen_split (gv : generation) (gm : Gen) (dq1 dq2 : DFrac) :
-    ownGen (GF := GF) gv gm (dq1 • dq2) ⊢ ownGen gv gm dq1 ∗ ownGen gv gm dq2 := by
+    ownGen (GF := GF) P gv gm (dq1 • dq2) ⊢ ownGen P gv gm dq1 ∗ ownGen P gv gm dq2 := by
   unfold ownGen
-  iintro ⟨%Hp, %rls, %Hrls, Hr, Hc⟩
+  iintro ⟨%Hp, %rls, %Hrls, %HrlP, Hr, Hc⟩
   icases btree.slice_split dq1 dq2 _ _ $$ Hr with ⟨Hr1, Hr2⟩
   icases btree.cap_split revisionLease dq1 dq2 _ $$ Hc with ⟨Hc1, Hc2⟩
   isplitl [Hr1 Hc1]
-  · iframe; ipureintro; exact ⟨Hp, Hrls⟩
-  · iframe; ipureintro; exact ⟨Hp, Hrls⟩
+  · iframe; ipureintro; exact ⟨Hp, Hrls, HrlP⟩
+  · iframe; ipureintro; exact ⟨Hp, Hrls, HrlP⟩
 
 theorem ownGen_combine (gv : generation) (gm1 gm2 : Gen) (dq1 dq2 : DFrac) :
-    ⊢ ownGen (GF := GF) gv gm1 dq1 -∗ ownGen gv gm2 dq2 -∗ ⌜gm1 = gm2⌝ ∗ ownGen gv gm1 (dq1 • dq2) := by
+    ⊢ ownGen (GF := GF) P gv gm1 dq1 -∗ ownGen P2 gv gm2 dq2 -∗ ⌜gm1 = gm2⌝ ∗ ownGen P gv gm1 (dq1 • dq2) := by
   unfold ownGen
-  iintro ⟨%Hp1, %rls1, %Hrls1, Hr1, Hc1⟩ ⟨%Hp2, %rls2, %Hrls2, Hr2, Hc2⟩
+  iintro ⟨%Hp1, %rls1, %Hrls1, %HrlP1, Hr1, Hc1⟩ ⟨%Hp2, %rls2, %Hrls2, -, Hr2, Hc2⟩
   ihave %Hrevs := ownSlice_agree _ _ _ _ _ $$ Hr1 Hr2
   subst Hrevs
   have hgm : gm1 = gm2 := by
@@ -214,12 +257,14 @@ theorem ownGen_combine (gv : generation) (gm1 gm2 : Gen) (dq1 dq2 : DFrac) :
   iexists rls1
   isplitl []
   · ipureintro; exact Hrls1
+  isplitl []
+  · ipureintro; exact HrlP1
   isplitl [Hr1 Hr2]
   · iapply btree.slice_combine dq1 dq2 _ _; iframe
   iapply btree.cap_combine revisionLease dq1 dq2 _; iframe
 
 theorem ownGensL_split (dq1 dq2 : DFrac) : ∀ (gvs : List generation) (gens : List Gen),
-    ownGensL (GF := GF) (dq1 • dq2) gvs gens ⊢ ownGensL dq1 gvs gens ∗ ownGensL dq2 gvs gens
+    ownGensL (GF := GF) P (dq1 • dq2) gvs gens ⊢ ownGensL P dq1 gvs gens ∗ ownGensL P dq2 gvs gens
   | [], [] => by simp only [ownGensL]; iintro _; isplitl [] <;> itrivial
   | gv :: gvs, gm :: gens => by
     simp only [ownGensL]
@@ -231,8 +276,8 @@ theorem ownGensL_split (dq1 dq2 : DFrac) : ∀ (gvs : List generation) (gens : L
   | _ :: _, [] => by simp only [ownGensL]; iintro %h; exact h.elim
 
 theorem ownGensL_combine (dq1 dq2 : DFrac) : ∀ (gvs : List generation) (gens1 gens2 : List Gen),
-    ⊢ ownGensL (GF := GF) dq1 gvs gens1 -∗ ownGensL dq2 gvs gens2 -∗
-      ⌜gens1 = gens2⌝ ∗ ownGensL (dq1 • dq2) gvs gens1
+    ⊢ ownGensL (GF := GF) P dq1 gvs gens1 -∗ ownGensL P2 dq2 gvs gens2 -∗
+      ⌜gens1 = gens2⌝ ∗ ownGensL P (dq1 • dq2) gvs gens1
   | [], [], [] => by simp only [ownGensL]; iintro _ _; isplitl [] <;> itrivial
   | gv :: gvs, gm1 :: gens1, gm2 :: gens2 => by
     simp only [ownGensL]
@@ -249,7 +294,7 @@ theorem ownGensL_combine (dq1 dq2 : DFrac) : ∀ (gvs : List generation) (gens1 
   | _ :: _, _ :: _, [] => by simp only [ownGensL]; iintro _ %h; exact h.elim
 
 theorem ownGens_split (gs : GoSlice) (gens : List Gen) (dq1 dq2 : DFrac) :
-    ownGens (GF := GF) gs gens (dq1 • dq2) ⊢ ownGens gs gens dq1 ∗ ownGens gs gens dq2 := by
+    ownGens (GF := GF) P gs gens (dq1 • dq2) ⊢ ownGens P gs gens dq1 ∗ ownGens P gs gens dq2 := by
   unfold ownGens
   iintro ⟨%gvs, Hs, Hc, Hl⟩
   icases btree.slice_split dq1 dq2 _ _ $$ Hs with ⟨Hs1, Hs2⟩
@@ -260,8 +305,8 @@ theorem ownGens_split (gs : GoSlice) (gens : List Gen) (dq1 dq2 : DFrac) :
   · iexists gvs; iframe
 
 theorem ownGens_combine (gs : GoSlice) (gens1 gens2 : List Gen) (dq1 dq2 : DFrac) :
-    ⊢ ownGens (GF := GF) gs gens1 dq1 -∗ ownGens gs gens2 dq2 -∗
-      ⌜gens1 = gens2⌝ ∗ ownGens gs gens1 (dq1 • dq2) := by
+    ⊢ ownGens (GF := GF) P gs gens1 dq1 -∗ ownGens P2 gs gens2 dq2 -∗
+      ⌜gens1 = gens2⌝ ∗ ownGens P gs gens1 (dq1 • dq2) := by
   unfold ownGens
   iintro ⟨%gvs1, Hs1, Hc1, Hl1⟩ ⟨%gvs2, Hs2, Hc2, Hl2⟩
   ihave %Hgvs := ownSlice_agree _ _ _ _ _ $$ Hs1 Hs2
@@ -277,7 +322,7 @@ theorem ownGens_combine (gs : GoSlice) (gens1 gens2 : List Gen) (dq1 dq2 : DFrac
   iapply btree.cap_combine generation dq1 dq2 _; iframe
 
 theorem ownKi_split (p : Loc) (gs : GoSlice) (ki : KeyIndex) (dq1 dq2 : DFrac) :
-    ownKi (GF := GF) p gs ki (dq1 • dq2) ⊢ ownKi p gs ki dq1 ∗ ownKi p gs ki dq2 := by
+    ownKi (GF := GF) P p gs ki (dq1 • dq2) ⊢ ownKi P p gs ki dq1 ∗ ownKi P p gs ki dq2 := by
   unfold ownKi
   iintro ⟨Hm, Hg, Hgs⟩
   icases btree.tp_split dq1 dq2 _ _ $$ Hm with ⟨Hm1, Hm2⟩
@@ -287,8 +332,8 @@ theorem ownKi_split (p : Loc) (gs : GoSlice) (ki : KeyIndex) (dq1 dq2 : DFrac) :
 
 /-- Two fractions of a key index agree on its generations slice and its model. -/
 theorem ownKi_combine (p : Loc) (gs1 gs2 : GoSlice) (ki1 ki2 : KeyIndex) (dq1 dq2 : DFrac) :
-    ⊢ ownKi (GF := GF) p gs1 ki1 dq1 -∗ ownKi p gs2 ki2 dq2 -∗
-      ⌜gs1 = gs2 ∧ ki1 = ki2⌝ ∗ ownKi p gs1 ki1 (dq1 • dq2) := by
+    ⊢ ownKi (GF := GF) P p gs1 ki1 dq1 -∗ ownKi P2 p gs2 ki2 dq2 -∗
+      ⌜gs1 = gs2 ∧ ki1 = ki2⌝ ∗ ownKi P p gs1 ki1 (dq1 • dq2) := by
   unfold ownKi
   iintro ⟨Hm1, Hg1, Hgs1⟩ ⟨Hm2, Hg2, Hgs2⟩
   icombine Hm1 Hm2 gives %Hm
@@ -309,8 +354,8 @@ theorem ownKi_combine (p : Loc) (gs1 gs2 : GoSlice) (ki1 ki2 : KeyIndex) (dq1 dq
   iapply btree.tp_combine dq1 dq2 _ _; iframe
 
 theorem ownKi_split_own (p : Loc) (gs : GoSlice) (ki : KeyIndex) (q1 q2 : Qp) :
-    ownKi (GF := GF) p gs ki (DFrac.own (q1 + q2)) ⊢
-      ownKi p gs ki (DFrac.own q1) ∗ ownKi p gs ki (DFrac.own q2) :=
+    ownKi (GF := GF) P p gs ki (DFrac.own (q1 + q2)) ⊢
+      ownKi P p gs ki (DFrac.own q1) ∗ ownKi P p gs ki (DFrac.own q2) :=
   ownKi_split p gs ki (DFrac.own q1) (DFrac.own q2)
 
 theorem ownBTree_split_own {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T']
@@ -324,19 +369,19 @@ theorem ownBTree_split_own {T' : Type} [ZeroVal T'] [TypedPointsto (GF := GF) T'
 /-! ### The tree with its key indexes -/
 
 /-- An entry's key index: its pointer (not `nil`) and its mutable part, at fraction `q`. -/
-def ownEntry (z : IdxEntry) (q : Qp) : IProp GF :=
-  iprop(⌜z.1 ≠ null⌝ ∗ ∃ gs : GoSlice, ownKi z.1 gs z.2.2 (DFrac.own q))
+def ownEntry (P : Revision → w64 → Prop) (z : IdxEntry) (q : Qp) : IProp GF :=
+  iprop(⌜z.1 ≠ null⌝ ∗ ∃ gs : GoSlice, ownKi P z.1 gs z.2.2 (DFrac.own q))
 
 /-- The tree at `t` and its key indexes hold the entries `L` (keys strictly increasing), at
 fraction `q`. -/
-def ownTree (t : Loc) (L : List IdxEntry) (q : Qp) : IProp GF :=
+def ownTree (P : Revision → w64 → Prop) (t : Loc) (L : List IdxEntry) (q : Qp) : IProp GF :=
   iprop(⌜(itemsOfEntries L).Pairwise kiItemLess⌝ ∗
     ownBTree kiPtrT t kiItemIs kiItemLess (itemsOfEntries L) (DFrac.own q) ∗
-    [∗list] z ∈ L, ownEntry z q)
+    [∗list] z ∈ L, ownEntry P z q)
 
 theorem bigSepL_ownKi_split (L : List IdxEntry) (q1 q2 : Qp) :
-    ([∗list] z ∈ L, ownEntry (GF := GF) z (q1 + q2)) ⊢
-      ([∗list] z ∈ L, ownEntry z q1) ∗ ([∗list] z ∈ L, ownEntry z q2) := by
+    ([∗list] z ∈ L, ownEntry (GF := GF) P z (q1 + q2)) ⊢
+      ([∗list] z ∈ L, ownEntry P z q1) ∗ ([∗list] z ∈ L, ownEntry P z q2) := by
   induction L with
   | nil => iintro _; isplitl [] <;> (iapply BigSepL.bigSepL_nil_intro; iempintro)
   | cons z L ih =>
@@ -356,8 +401,8 @@ theorem bigSepL_ownKi_split (L : List IdxEntry) (q1 q2 : Qp) :
 
 theorem bigSepL_ownKi_combine (L1 : List IdxEntry) (q1 q2 : Qp) :
     ∀ (L2 : List IdxEntry), itemsOfEntries L1 = itemsOfEntries L2 →
-    ⊢ ([∗list] z ∈ L1, ownEntry (GF := GF) z q1) -∗ ([∗list] z ∈ L2, ownEntry z q2) -∗
-      ⌜L1 = L2⌝ ∗ [∗list] z ∈ L1, ownEntry z (q1 + q2) := by
+    ⊢ ([∗list] z ∈ L1, ownEntry (GF := GF) P z q1) -∗ ([∗list] z ∈ L2, ownEntry P2 z q2) -∗
+      ⌜L1 = L2⌝ ∗ [∗list] z ∈ L1, ownEntry P z (q1 + q2) := by
   induction L1 with
   | nil =>
     intro L2 h
@@ -398,8 +443,8 @@ theorem bigSepL_ownKi_combine (L1 : List IdxEntry) (q1 q2 : Qp) :
 
 /-- Inserting an entry (by key) into the entries' resources. -/
 theorem bigSepL_ownEntry_insert (z0 : IdxEntry) (q : Qp) : ∀ (L : List IdxEntry),
-    ownEntry (GF := GF) z0 q ∗ ([∗list] z ∈ L, ownEntry z q) ⊢
-      [∗list] z ∈ btInsert entryLess z0 L, ownEntry z q
+    ownEntry (GF := GF) P z0 q ∗ ([∗list] z ∈ L, ownEntry P z q) ⊢
+      [∗list] z ∈ btInsert entryLess z0 L, ownEntry P z q
   | [] => by
     iintro ⟨H0, -⟩
     simp only [btInsert]
@@ -425,7 +470,7 @@ theorem bigSepL_ownEntry_insert (z0 : IdxEntry) (q : Qp) : ∀ (L : List IdxEntr
 
 /-- Two fractions of the tree hold the same entries (the key indexes' models agree). -/
 theorem ownTree_combine (t : Loc) (L1 L2 : List IdxEntry) (q1 q2 : Qp) :
-    ⊢ ownTree (GF := GF) t L1 q1 -∗ ownTree t L2 q2 -∗ ⌜L1 = L2⌝ ∗ ownTree t L1 (q1 + q2) := by
+    ⊢ ownTree (GF := GF) P t L1 q1 -∗ ownTree P2 t L2 q2 -∗ ⌜L1 = L2⌝ ∗ ownTree P t L1 (q1 + q2) := by
   unfold ownTree
   iintro ⟨%Hs1, Ht1, Hk1⟩ ⟨-, Ht2, Hk2⟩
   ihave Hc := ownBTree_combine kiPtrT t kiItemIs kiItemLess (itemsOfEntries L1) (itemsOfEntries L2)
@@ -443,7 +488,7 @@ theorem ownTree_combine (t : Loc) (L1 L2 : List IdxEntry) (q1 q2 : Qp) :
   iexact Ht
 
 instance ownTree_fractional (t : Loc) (L : List IdxEntry) :
-    Fractional (fun q => ownTree (GF := GF) t L q) where
+    Fractional (fun q => ownTree (GF := GF) P t L q) where
   fractional q1 q2 := by
     refine ⟨?_, ?_⟩
     · unfold ownTree
@@ -454,12 +499,12 @@ instance ownTree_fractional (t : Loc) (L : List IdxEntry) :
       · iframe Ht1 Hk1; ipureintro; exact Hs
       · iframe Ht2 Hk2; ipureintro; exact Hs
     · iintro ⟨H1, H2⟩
-      icases ownTree_combine t L L q1 q2 $$ H1 H2 with ⟨-, H⟩
+      icases ownTree_combine (P2 := P) t L L q1 q2 $$ H1 H2 with ⟨-, H⟩
       iexact H
 
 /-- The tree's items are sorted by key. -/
 theorem ownTree_sorted (t : Loc) (L : List IdxEntry) (q : Qp) :
-    ownTree (GF := GF) t L q ⊢ ownTree t L q ∗ ⌜(itemsOfEntries L).Pairwise kiItemLess⌝ := by
+    ownTree (GF := GF) P t L q ⊢ ownTree P t L q ∗ ⌜(itemsOfEntries L).Pairwise kiItemLess⌝ := by
   unfold ownTree
   iintro ⟨%Hs, Ht, Hk⟩
   iframe Ht Hk
@@ -468,10 +513,10 @@ theorem ownTree_sorted (t : Loc) (L : List IdxEntry) (q : Qp) :
 /-- An entry of the tree: its pointer is not `nil`, and is a key index of the entry's key, for
 good. -/
 theorem ownTree_entry (t : Loc) (L : List IdxEntry) (q : Qp) (z : IdxEntry) (hz : z ∈ L) :
-    ownTree (GF := GF) t L q ⊢ ownTree t L q ∗ ⌜z.1 ≠ null⌝ ∗ kiKey z.1 z.2.1 := by
+    ownTree (GF := GF) P t L q ⊢ ownTree P t L q ∗ ⌜z.1 ≠ null⌝ ∗ kiKey z.1 z.2.1 := by
   unfold ownTree
   iintro ⟨%Hs, Ht, Hk⟩
-  icases BigSepL.bigSepL_mem_acc (Φ := fun z => ownEntry (GF := GF) z q) hz $$ Hk with ⟨Hz, Hback⟩
+  icases BigSepL.bigSepL_mem_acc (Φ := fun z => ownEntry (GF := GF) P z q) hz $$ Hk with ⟨Hz, Hback⟩
   iunfold ownEntry at Hz
   icases Hz with ⟨%Hn, Hz⟩
   ihave Hk := Hback $$ [Hz]
@@ -538,7 +583,7 @@ theorem idxOfEntries_eraseIdx (L : List IdxEntry) (j : Nat) :
 /-- The entry at `j` taken out of the entries' resources. -/
 theorem bigSepL_ownEntry_eraseIdx (q : Qp) : ∀ (L : List IdxEntry) (j : Nat) (z : IdxEntry),
     L[j]? = some z →
-    ([∗list] y ∈ L, ownEntry (GF := GF) y q) ⊢ ownEntry z q ∗ [∗list] y ∈ L.eraseIdx j, ownEntry y q
+    ([∗list] y ∈ L, ownEntry (GF := GF) P y q) ⊢ ownEntry P z q ∗ [∗list] y ∈ L.eraseIdx j, ownEntry P y q
   | [], _, _, h => by simp at h
   | w :: ws, 0, z, h => by
     simp only [List.getElem?_cons_zero, Option.some.injEq] at h
@@ -559,7 +604,7 @@ theorem bigSepL_ownEntry_eraseIdx (q : Qp) : ∀ (L : List IdxEntry) (j : Nat) (
 
 /-- Every entry's pointer is a key index of the entry's key, for good. -/
 theorem ownTree_keys (t : Loc) (L : List IdxEntry) (q : Qp) :
-    ownTree (GF := GF) t L q ⊢ ownTree t L q ∗ □ (∀ z, ⌜z ∈ L⌝ -∗ kiKey z.1 z.2.1) := by
+    ownTree (GF := GF) P t L q ⊢ ownTree P t L q ∗ □ (∀ z, ⌜z ∈ L⌝ -∗ kiKey z.1 z.2.1) := by
   unfold ownTree
   iintro ⟨%Hs, Ht, Hk⟩
   iunfold ownBTree at Ht
@@ -816,7 +861,7 @@ def idxLockInv (t : Loc) (γ : IdxNames) (q : Qp) : IProp GF :=
   iprop(∃ (ilog : Log) (pend : List Change) (L : List IdxEntry) (cmax : Int),
     "#Hhist" ∷ monoListLbOwn γ.hist (histShape ilog pend) ∗
     "Hnev" ∷ monoNatAuthOwn γ.nev q (evsOf (ilog ++ [pend])).length ∗
-    "Htree" ∷ ownTree t L q ∗
+    "Htree" ∷ ownTree (idxLeaseOk (evsOf (ilog ++ [pend]))) t L q ∗
     "#Hcrev" ∷ crevLb γ cmax ∗
     "#Hcl" ∷ (∃ log₀ : Log, monoListLbOwn γ.log log₀ ∗ ⌜cmax < log₀.length⌝) ∗
     "%HL" ∷ ⌜IdxCRepN cmax (evsOf (ilog ++ [pend])) (idxOfEntries L) ∧ -1 ≤ cmax⌝ ∗
@@ -868,6 +913,71 @@ instance idxLockInv_fractional (t : Loc) (γ : IdxNames) :
       · iexact Hcl1
       ipureintro; exact ⟨HL1, Hwf1⟩
 
+/-! ### Weakening the lease predicate -/
+
+theorem ownGen_mono (h : ∀ r l, P r l → P2 r l) (gv : generation) (gm : Gen) (dq : DFrac) :
+    ownGen (GF := GF) P gv gm dq ⊢ ownGen P2 gv gm dq := by
+  unfold ownGen
+  iintro ⟨%Hp, %rls, %Hrls, %HrlP, Hr, Hc⟩
+  iframe Hr Hc
+  ipureintro; exact ⟨Hp, Hrls, fun rl hrl => h _ _ (HrlP rl hrl)⟩
+
+theorem ownGensL_mono (h : ∀ r l, P r l → P2 r l) (dq : DFrac) : ∀ (gvs : List generation) (gens : List Gen),
+    ownGensL (GF := GF) P dq gvs gens ⊢ ownGensL P2 dq gvs gens
+  | [], [] => by simp only [ownGensL]; iintro _; itrivial
+  | gv :: gvs, gm :: gens => by
+    simp only [ownGensL]
+    iintro ⟨H, Hs⟩
+    isplitl [H]
+    · iapply ownGen_mono h $$ H
+    · iapply ownGensL_mono h dq gvs gens $$ Hs
+  | [], _ :: _ => by simp only [ownGensL]; iintro %h; exact h.elim
+  | _ :: _, [] => by simp only [ownGensL]; iintro %h; exact h.elim
+
+theorem ownGens_mono (h : ∀ r l, P r l → P2 r l) (gs : GoSlice) (gens : List Gen) (dq : DFrac) :
+    ownGens (GF := GF) P gs gens dq ⊢ ownGens P2 gs gens dq := by
+  unfold ownGens
+  iintro ⟨%gvs, Hs, Hc, Hl⟩
+  iexists gvs
+  iframe Hs Hc
+  iapply ownGensL_mono h $$ Hl
+
+theorem ownKi_mono (h : ∀ r l, P r l → P2 r l) (p : Loc) (gs : GoSlice) (ki : KeyIndex) (dq : DFrac) :
+    ownKi (GF := GF) P p gs ki dq ⊢ ownKi P2 p gs ki dq := by
+  unfold ownKi
+  iintro ⟨Hm, Hg, Hgs⟩
+  iframe Hm Hg
+  iapply ownGens_mono h $$ Hgs
+
+theorem ownEntry_mono (h : ∀ r l, P r l → P2 r l) (z : IdxEntry) (q : Qp) :
+    ownEntry (GF := GF) P z q ⊢ ownEntry P2 z q := by
+  unfold ownEntry
+  iintro ⟨%Hn, %gs, H⟩
+  isplitl []
+  · ipureintro; exact Hn
+  iexists gs
+  iapply ownKi_mono h $$ H
+
+theorem bigSepL_ownEntry_mono (h : ∀ r l, P r l → P2 r l) (q : Qp) : ∀ (L : List IdxEntry),
+    ([∗list] z ∈ L, ownEntry (GF := GF) P z q) ⊢ [∗list] z ∈ L, ownEntry P2 z q
+  | [] => by iintro _; iapply BigSepL.bigSepL_nil_intro; iempintro
+  | z :: L => by
+    iintro H
+    icases BigSepL.bigSepL_cons.1 $$ H with ⟨Hz, Hs⟩
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Hz]
+    · iapply ownEntry_mono h $$ Hz
+    · iapply bigSepL_ownEntry_mono h q L $$ Hs
+
+theorem ownTree_mono (h : ∀ r l, P r l → P2 r l) (t : Loc) (L : List IdxEntry) (q : Qp) :
+    ownTree (GF := GF) P t L q ⊢ ownTree P2 t L q := by
+  unfold ownTree
+  iintro ⟨%Hs, Ht, Hk⟩
+  iframe Ht
+  isplitl []
+  · ipureintro; exact Hs
+  iapply bigSepL_ownEntry_mono h $$ Hk
+
 end reprs
 
 
@@ -885,6 +995,7 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+variable {P P2 : Revision → w64 → Prop}
 
 /-- A tree index (persistent): its tree and logger (a zap logger: `Compact` logs; premise fixes 6), and the lock's guard (writers lock through
 it). -/

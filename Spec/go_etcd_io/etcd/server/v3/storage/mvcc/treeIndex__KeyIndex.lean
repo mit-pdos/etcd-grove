@@ -26,11 +26,11 @@ variable [go_etcd_io.etcd.cache.v3.Assumptions]
 `restoreIntoIndex`'s goroutine, rebuilds a private index; `notes/restore-plan.md`, R3): the pointer
 to the key index of `keyi`'s key `k` in the tree, or `nil`. -/
 abbrev mvcc.treeIndex.KeyIndex.spec : Prop :=
-  ∀ (ti : Loc) (L : List mvcc.IdxEntry) (keyi : Loc) (k : GoString),
+  ∀ (LP : Revision → w64 → Prop) (ti : Loc) (L : List mvcc.IdxEntry) (keyi : Loc) (k : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      mvcc.ownIdxPriv ti L ∗ mvcc.kiKey keyi k }}
+      mvcc.ownIdxPriv LP ti L ∗ mvcc.kiKey keyi k }}
     (App (Val (ti @!! go.GoType.PointerType treeIndex.ty @!! go!"KeyIndex")) (Val #keyi))
-  {{ (p : Loc), RET #p; mvcc.ownIdxPriv ti L ∗
+  {{ (p : Loc), RET #p; mvcc.ownIdxPriv LP ti L ∗
       ⌜p = ((L.find? fun z => decide (z.2.1 = k)).map Prod.fst).getD null⌝ }}
 
 end spec

@@ -33,10 +33,10 @@ theorem mvcc.keyIndex.keep.wp_proof
     (h1 : mvcc.keyIndex.doCompact.spec (GF := GF) (hG := hG))
     (h2 : mvcc.generation.isEmpty.spec (GF := GF) (hG := hG)) :
     mvcc.keyIndex.keep.spec (GF := GF) (hG := hG) := by
-  intro p gs ki dq atRev m A Hok
+  intro LP p gs ki dq atRev m A Hok
   wp_start as ⟨Hki, Hm⟩
   wp_auto
-  wp_apply (h0 p gs ki dq) $$ [Hki] as Hki
+  wp_apply (h0 LP p gs ki dq) $$ [Hki] as Hki
   · iframe Hki
   cases Hemp : mvcc.kiIsEmpty ki
   rotate_left
@@ -47,7 +47,7 @@ theorem mvcc.keyIndex.keep.wp_proof
     iframe
   wp_pures
   wp_auto
-  wp_apply (h1 p gs ki dq atRev m A Hok) $$ [Hki Hm] as ⟨Hki, Hm⟩
+  wp_apply (h1 LP p gs ki dq atRev m A Hok) $$ [Hki Hm] as ⟨Hki, Hm⟩
   · iframe Hki Hm
   obtain ⟨Hgne, Hnonlast⟩ := Hok
   iunfold mvcc.ownKi at Hki
@@ -86,7 +86,7 @@ theorem mvcc.keyIndex.keep.wp_proof
   icases mvcc.ownGens_acc_z gs ki.gens dq (sint.Z (W64 (gi : Int))) gm Hb.1
     (by rw [Hgiz]; exact Hgm) $$ Hgens with ⟨%gv, Hel, Hg, Hback⟩
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hel
-  wp_apply (h2.2 _ gv gm dq) $$ [Hel Hg] as ⟨Hel, Hg⟩
+  wp_apply (h2.2 LP _ gv gm dq) $$ [Hel Hg] as ⟨Hel, Hg⟩
   · iframe; ipureintro; exact Hnn
   rw [Hgiz, show ((gi : Int)).toNat = gi from rfl]
   rw [Hgiz] at Hnn
@@ -104,7 +104,7 @@ theorem mvcc.keyIndex.keep.wp_proof
   · -- a generation with revisions
     have Hne' : gm.revs ≠ [] := by simpa using Hif
     iunfold mvcc.ownGen at Hg
-    icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hrcap⟩
+    icases Hg with ⟨%Hfields, %rls, %Hrls, %HrlP, Hrevs, Hrcap⟩
     ihave %Hrl := ownSlice_len _ _ _ $$ Hrevs
     rw [mvcc.rls_length Hrls] at Hrl
     have Hlpos := List.length_pos_iff.2 Hne'
@@ -124,8 +124,8 @@ theorem mvcc.keyIndex.keep.wp_proof
         have hcond : (gm.revs ≠ [] ∧ ri = ((gm.revs.length - 1 : Nat) : Int) ∧
             gi ≠ ki.gens.length - 1) = False := eq_false (fun h => h.2.2 Hc2)
         simp only [Hri0, ↓reduceIte, mvcc.availAdd, hcond]
-        ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hrcap]
-        · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact ⟨Hfields, Hrls⟩
+        ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hrcap]
+        · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
         ispecialize Hback $$ %gv %gm Hel Hg
         rw [mvcc.set_same Hgm]
         iapply HΦ
@@ -162,8 +162,8 @@ theorem mvcc.keyIndex.keep.wp_proof
         have hcond : (gm.revs ≠ [] ∧ ri = ((gm.revs.length - 1 : Nat) : Int) ∧
             gi ≠ ki.gens.length - 1) = True := eq_true ⟨Hne', Hc1, Hc2⟩
         simp only [Hri0, ↓reduceIte, mvcc.availAdd, hcond, Hrd, reduceCtorEq]
-        ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hrcap]
-        · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact ⟨Hfields, Hrls⟩
+        ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hrcap]
+        · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
         ispecialize Hback $$ %gv %gm Hel Hg
         rw [mvcc.set_same Hgm]
         iapply HΦ
@@ -175,8 +175,8 @@ theorem mvcc.keyIndex.keep.wp_proof
         have h := Hif; intro h'; apply h; rw [h', Hrl.1]; word
       by_cases Hri0 : ri = -1
       · simp only [Hri0, ↓reduceIte, mvcc.availAdd]
-        ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hrcap]
-        · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact ⟨Hfields, Hrls⟩
+        ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hrcap]
+        · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
         ispecialize Hback $$ %gv %gm Hel Hg
         rw [mvcc.set_same Hgm]
         iapply HΦ
@@ -186,8 +186,8 @@ theorem mvcc.keyIndex.keep.wp_proof
       · have hcond : (gm.revs ≠ [] ∧ ri = ((gm.revs.length - 1 : Nat) : Int) ∧
             gi ≠ ki.gens.length - 1) = False := eq_false (fun h => Hc1 h.2.1)
         simp only [Hri0, ↓reduceIte, mvcc.availAdd, hcond]
-        ihave Hg : iprop(mvcc.ownGen gv gm dq) $$ [Hrevs Hrcap]
-        · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact ⟨Hfields, Hrls⟩
+        ihave Hg : iprop(mvcc.ownGen LP gv gm dq) $$ [Hrevs Hrcap]
+        · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
         ispecialize Hback $$ %gv %gm Hel Hg
         rw [mvcc.set_same Hgm]
         iapply HΦ

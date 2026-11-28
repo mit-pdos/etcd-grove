@@ -243,7 +243,7 @@ theorem mvcc.restoreIntoIndex.wp_proof
     imod (receipt_zero (GF := GF)) with Hr0
     ihave IH : iprop(∃ (n : Nat) (recv : List revKeyValue) (L : List mvcc.IdxEntry)
         (cache : GMap GoString Loc) (cmv : Loc) (rk : revKeyValue),
-        "Hcons" ∷ spscConsumer γ recv ∗ "Hix" ∷ mvcc.ownIdxPriv ti L ∗
+        "Hcons" ∷ spscConsumer γ recv ∗ "Hix" ∷ mvcc.ownIdxPriv (mvcc.entsLeaseOk ents) ti L ∗
         "kiCache" ∷ kiCache_ptr ↦ cmv ∗ "Hcm" ∷ cmv ↦$ cache ∗
         "currentRev" ∷ currentRev_ptr ↦ mvcc.restoreLastRev (ents.take n) ∗
         "rkv" ∷ rkv_ptr ↦ rk ∗ "Htok" ∷ Tok ∗ "Hrcpt" ∷ ⧗ n ∗
@@ -251,7 +251,8 @@ theorem mvcc.restoreIntoIndex.wp_proof
           mvcc.idxOfEntries L = mvcc.idxRestore (ents.take n) ∧
           mvcc.rstLInv L (ents.take n) ∧ mvcc.rstCacheOk L cache⌝)
         $$ [Hcons Hix kiCache Hcm currentRev rkv Htok Hr0]
-    · iexists 0, [], [], ∅, cm, zero_val revKeyValue
+    · ihave Hix := mvcc.ownIdxPriv_mono (P2 := mvcc.entsLeaseOk ents) (fun _ _ h => h.elim) ti [] $$ Hix
+      iexists 0, [], [], ∅, cm, zero_val revKeyValue
       simp only [named, List.take_zero]
       rw [show mvcc.restoreLastRev [] = W64 1 from rfl]
       iframe Hcons Hix kiCache Hcm rkv Htok currentRev Hr0
@@ -292,6 +293,8 @@ theorem mvcc.restoreIntoIndex.wp_proof
       icases Hp with ⟨%e, %He, Hrkv⟩
       obtain ⟨Hrl, Hnle, Hidx, HLinv, Hcache⟩ := Hn
       have He' : ents[n]? = some e := by rw [← Hrl]; simpa using He.1
+      have hLPe : mvcc.entsLeaseOk ents (mvcc.revVal e.rev) e.kv.lease :=
+        ⟨e, List.mem_of_getElem? He', by simp, fun _ => rfl⟩
       iunfold mvcc.rkvIs at Hrkv
       icases Hrkv with ⟨#HRdk, %Hkstr, %ks, %vs, %uf, %st, %sc, Hmsg, #Hks, #Hvs⟩
       (try wp_auto)
@@ -414,10 +417,10 @@ theorem mvcc.restoreIntoIndex.wp_proof
       iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ (p : Loc) (okb : Bool)
           (cache2 : GMap GoString Loc), ki_ptr ↦ p ∗ ok_ptr ↦ okb ∗ kiCache_ptr ↦ cmv ∗
           rkv_ptr ↦ rkv1 ∗
-          cmv ↦$ cache2 ∗ mvcc.ownIdxPriv ti L ∗ ⌜mvcc.rstCacheOk L cache2⌝ ∗
+          cmv ↦$ cache2 ∗ mvcc.ownIdxPriv (mvcc.entsLeaseOk ents) ti L ∗ ⌜mvcc.rstCacheOk L cache2⌝ ∗
           (if okb then iprop(⌜∃ ki, (p, e.kv.key, ki) ∈ L⌝)
            else iprop(⌜(∀ z ∈ L, z.2.1 ≠ e.kv.key) ∧ p ≠ null⌝ ∗ mvcc.kiKey p e.kv.key ∗
-             mvcc.ownKi p slice.nil mvcc.KeyIndex.fresh (DFrac.own 1)))))) $$ [ki ok kiCache Hcm Hix rkv]
+             mvcc.ownKi (mvcc.entsLeaseOk ents) p slice.nil mvcc.KeyIndex.fresh (DFrac.own 1)))))) $$ [ki ok kiCache Hcm Hix rkv]
       · cases hc : cache !! e.kv.key with
         | some p =>
           simp only [Option.isSome_some, _root_.decide_true, Option.getD_some]
@@ -442,7 +445,7 @@ theorem mvcc.restoreIntoIndex.wp_proof
           · iunfold mvcc.kiKey
             iexists ks
             iframe Nkey Hks
-          wp_apply (hKeyIndex ti L «$r0_ptr» e.kv.key) $$ [$Hix $Hkk] as %p' ⟨Hix, %Hp'⟩
+          wp_apply (hKeyIndex _ ti L «$r0_ptr» e.kv.key) $$ [$Hix $Hkk] as %p' ⟨Hix, %Hp'⟩
           (try wp_auto)
           cases hf : L.find? (fun z => decide (z.2.1 = e.kv.key)) with
           | some z =>
@@ -572,20 +575,20 @@ theorem mvcc.restoreIntoIndex.wp_proof
           (try wp_auto)
           rw [show ({ Main' := e.kv.createRev, Sub' := 0 } : Revision) =
             mvcc.revVal ⟨e.kv.createRev, W64 0⟩ from rfl]
-          wp_apply (hKIrestore p slice.nil mvcc.KeyIndex.fresh lg ⟨e.kv.createRev, W64 0⟩ e.rev
+          wp_apply (hKIrestore _ p slice.nil mvcc.KeyIndex.fresh lg ⟨e.kv.createRev, W64 0⟩ e.rev
             e.kv.version) $$ [$Hki] as %r Hr
-          · iexact Hlgz
+          · iframe Hlgz; ipureintro; exact hLPe
           try simp only [show mvcc.KeyIndex.fresh.gens = [] from rfl, ↓reduceIte]
           icases Hr with ⟨%Hr, %gs', Hki⟩
           subst Hr
           (try wp_auto)
           -- `idx.Insert(ki)` and `kiCache[rkv.kstr] = ki`
-          ihave Hix : mvcc.ownIdxPriv (GF := GF) ti L $$ [Hmu Htr]
+          ihave Hix : mvcc.ownIdxPriv (GF := GF) (mvcc.entsLeaseOk ents) ti L $$ [Hmu Htr]
           · iunfold mvcc.ownIdxPriv
             iexists t, lg'
             iframe Hmu Htr
             iframe #
-          wp_apply (hInsert ti L p e.kv.key gs' (mvcc.kiRestore e.kv.createRev e.rev e.kv.version)) $$ [$Hix $Hpk $Hki] as Hix
+          wp_apply (hInsert _ ti L p e.kv.key gs' (mvcc.kiRestore e.kv.createRev e.rev e.kv.version)) $$ [$Hix $Hpk $Hki] as Hix
           · ipureintro; exact ⟨Hpn, Hnew⟩
           (try wp_auto)
           try rw [Hkstr]
@@ -626,20 +629,20 @@ theorem mvcc.restoreIntoIndex.wp_proof
         · -- `ki.restoreTombstone(lg, rev.Main, rev.Sub)`
           try simp only [↓reduceIte]
           (try wp_auto)
-          wp_apply (hKIrestoreT p slice.nil mvcc.KeyIndex.fresh lg e.rev.main e.rev.sub) $$ [$Hki]
+          wp_apply (hKIrestoreT _ p slice.nil mvcc.KeyIndex.fresh lg e.rev.main e.rev.sub) $$ [$Hki]
             as %r Hr
-          · iexact Hlgz
+          · iframe Hlgz; ipureintro; exact hLPe
           try simp only [show mvcc.KeyIndex.fresh.gens = [] from rfl, ↓reduceIte]
           icases Hr with ⟨%Hr, %gs', Hki⟩
           subst Hr
           (try wp_auto)
           -- `idx.Insert(ki)` and `kiCache[rkv.kstr] = ki`
-          ihave Hix : mvcc.ownIdxPriv (GF := GF) ti L $$ [Hmu Htr]
+          ihave Hix : mvcc.ownIdxPriv (GF := GF) (mvcc.entsLeaseOk ents) ti L $$ [Hmu Htr]
           · iunfold mvcc.ownIdxPriv
             iexists t, lg'
             iframe Hmu Htr
             iframe #
-          wp_apply (hInsert ti L p e.kv.key gs' (mvcc.kiRestoreTombstone e.rev)) $$ [$Hix $Hpk $Hki] as Hix
+          wp_apply (hInsert _ ti L p e.kv.key gs' (mvcc.kiRestoreTombstone e.rev)) $$ [$Hix $Hpk $Hki] as Hix
           · ipureintro; exact ⟨Hpn, Hnew⟩
           (try wp_auto)
           try rw [Hkstr]
@@ -699,7 +702,7 @@ theorem mvcc.restoreIntoIndex.wp_proof
         icases mvcc.ownTree_entry t L 1 _ Hin $$ Htr with ⟨Htr, -, #Hpk⟩
         iunfold mvcc.ownTree at Htr
         icases Htr with ⟨-, Ht, Hkis⟩
-        icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) z 1) hi |>.1 $$ Hkis
+        icases BigSepL.bigSepL_lookup_acc (Φ := fun _ z => mvcc.ownEntry (GF := GF) (mvcc.entsLeaseOk ents) z 1) hi |>.1 $$ Hkis
           with ⟨Hz, Hback⟩
         iunfold mvcc.ownEntry at Hz
         icases Hz with ⟨-, %gs, Hki⟩
@@ -707,8 +710,8 @@ theorem mvcc.restoreIntoIndex.wp_proof
         · -- `ki.put(lg, rev.Main, rev.Sub)`
           simp only [Bool.false_eq_true, ↓reduceIte]
           (try wp_auto)
-          wp_apply (hKIput p gs kiM lg e.rev.main e.rev.sub) $$ [$Hki] as %r Hr
-          · iexact Hlgz
+          wp_apply (hKIput _ p gs kiM lg e.rev.main e.rev.sub) $$ [$Hki] as %r Hr
+          · iframe Hlgz; ipureintro; exact hLPe
           simp only [show mvcc.Rev.lt kiM.modified ⟨e.rev.main, e.rev.sub⟩ from Hlt, ↓reduceIte]
           icases Hr with ⟨%Hr, %gs', Hki⟩
           subst Hr
@@ -751,9 +754,10 @@ theorem mvcc.restoreIntoIndex.wp_proof
         · -- `err := ki.tombstone(lg, rev.Main, rev.Sub)`
           simp only [↓reduceIte]
           (try wp_auto)
-          wp_apply (hKItomb p gs kiM e.kv.key lg e.rev.main e.rev.sub e0) $$ [$Hki $Hpk $Herr]
+          wp_apply (hKItomb _ p gs kiM e.kv.key lg e.rev.main e.rev.sub e0) $$ [$Hki $Hpk $Herr]
             as %r Hr
-          · iframe Hlgz; ipureintro; exact Hgens
+          · iframe Hlgz; ipureintro
+            exact ⟨Hgens, e, List.mem_of_getElem? He', mvcc.revOf_revVal _, fun h => by rw [ht] at h; cases h⟩
           simp only [Hne, Bool.false_eq_true, ↓reduceIte]
           have hsame : L.set i (p, e.kv.key, kiM) = L := by
             rw [← (List.getElem?_eq_some_iff.1 hi).2]; exact List.set_getElem_self _
@@ -833,7 +837,7 @@ theorem mvcc.restoreIntoIndex.wp_proof
               isplitl []
               · ipureintro; exact Hsorted
               iframe Ht
-              ihave Hall : iprop([∗list] z ∈ L.set i (p, e.kv.key, kiM), mvcc.ownEntry z 1)
+              ihave Hall : iprop([∗list] z ∈ L.set i (p, e.kv.key, kiM), mvcc.ownEntry (mvcc.entsLeaseOk ents) z 1)
                   $$ [Hback Hki]
               · iapply Hback
                 iunfold mvcc.ownEntry

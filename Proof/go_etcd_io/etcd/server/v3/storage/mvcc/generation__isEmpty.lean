@@ -30,13 +30,13 @@ theorem mvcc.generation.isEmpty.wp_proof : mvcc.generation.isEmpty.spec (GF := G
     wp_start
     wp_auto
     wp_end
-  · intro g gv gm dq
+  · intro LP g gv gm dq
     wp_start as ⟨%Hg, Hgv, Hgm⟩
     wp_auto
     wp_if_destruct
     · exact absurd rfl Hg
     · iunfold mvcc.ownGen at Hgm
-      icases Hgm with ⟨%Hfields, %rls, %Hrls, Hrevs, Hcap⟩
+      icases Hgm with ⟨%Hfields, %rls, %Hrls, %HrlP, Hrevs, Hcap⟩
       ihave %Hlen := ownSlice_len _ _ _ $$ Hrevs
       rw [mvcc.rls_length Hrls] at Hlen
       icases mvcc.gen_split _ _ _ $$ Hgv with ⟨Hver, Hcreated, Hrevsf, -⟩
@@ -57,7 +57,7 @@ theorem mvcc.generation.isEmpty.wp_proof : mvcc.generation.isEmpty.spec (GF := G
       · iapply mvcc.gen_combine _ _ _ Hg; iframe Hver Hcreated Hrevsf
       iunfold mvcc.ownGen
       iframe Hrevs Hcap
-      ipureintro; exact ⟨Hfields, Hrls⟩
+      ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
 
 end proof
 

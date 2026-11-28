@@ -32,7 +32,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 
 /-- The generations after the first `i`, dropped. -/
 theorem mvcc.ownGensL_drop (dq : DFrac) : ∀ (i : Nat) (gvs : List generation) (gens : List mvcc.Gen),
-    mvcc.ownGensL (GF := GF) dq gvs gens ⊢ mvcc.ownGensL dq (gvs.drop i) (gens.drop i)
+    mvcc.ownGensL (GF := GF) LP dq gvs gens ⊢ mvcc.ownGensL LP dq (gvs.drop i) (gens.drop i)
   | 0, gvs, gens => by simp only [List.drop_zero]; exact .rfl
   | _ + 1, [], [] => by simp only [List.drop_nil]; exact .rfl
   | i + 1, _ :: gvs, _ :: gens => by
@@ -49,15 +49,15 @@ theorem mvcc.keyIndex.compact.wp_proof
     (h3 : mvcc.keyIndex.doCompact.spec (GF := GF) (hG := hG))
     (h4 : mvcc.generation.isEmpty.spec (GF := GF) (hG := hG)) :
     mvcc.keyIndex.compact.spec (GF := GF) (hG := hG) := by
-  intro p gs ki lg atRev m A Hlg Hok Hne
+  intro LP p gs ki lg atRev m A Hlg Hok Hne
   wp_start as ⟨Hki, Hm⟩
   wp_auto
-  wp_apply (h0 p gs ki (DFrac.own 1)) $$ [Hki] as Hki
+  wp_apply (h0 LP p gs ki (DFrac.own 1)) $$ [Hki] as Hki
   · iframe Hki
   rw [Hne]
   wp_pures
   wp_auto
-  wp_apply (h3 p gs ki (DFrac.own 1) atRev m A Hok) $$ [Hki Hm] as ⟨Hki, Hm⟩
+  wp_apply (h3 LP p gs ki (DFrac.own 1) atRev m A Hok) $$ [Hki Hm] as ⟨Hki, Hm⟩
   · iframe Hki Hm
   obtain ⟨Hgne, Hnonlast⟩ := Hok
   iunfold mvcc.ownKi at Hki
@@ -84,7 +84,7 @@ theorem mvcc.keyIndex.compact.wp_proof
   icases mvcc.ownGens_acc_z gs ki.gens (DFrac.own 1) (sint.Z (W64 (gi : Int))) gm Hb.1
     (by rw [Hgiz]; exact Hgm) $$ Hgens with ⟨%gv, Hel, Hg, Hback⟩
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ Hel
-  wp_apply (h4.2 _ gv gm (DFrac.own 1)) $$ [Hel Hg] as ⟨Hel, Hg⟩
+  wp_apply (h4.2 LP _ gv gm (DFrac.own 1)) $$ [Hel Hg] as ⟨Hel, Hg⟩
   · iframe; ipureintro; exact Hnn
   rw [Hgiz, show ((gi : Int)).toNat = gi from rfl]
   wp_if_destruct
@@ -98,7 +98,7 @@ theorem mvcc.keyIndex.compact.wp_proof
       have Hrr := mvcc.genWalk_range gm.revs (mvcc.pAbove atRev)
       rw [Hri'] at Hrr
       iunfold mvcc.ownGen at Hg
-      icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hrcap⟩
+      icases Hg with ⟨%Hfields, %rls, %Hrls, %HrlP, Hrevs, Hrcap⟩
       ihave %Hrwf := ownSlice_wf _ _ _ $$ Hrevs
       ihave %Hrl := ownSlice_len _ _ _ $$ Hrevs
       rw [mvcc.rls_length Hrls] at Hrl
@@ -113,7 +113,7 @@ theorem mvcc.keyIndex.compact.wp_proof
       · iunfold mvcc.ownGen
         iframe Hrevs Hrcap
         ipureintro
-        refine ⟨Hfields, ?_⟩
+        refine ⟨Hfields, ?_, fun rl h => HrlP rl (List.mem_of_mem_drop h)⟩
         rw [List.map_drop, List.map_drop, Hrls, show sint.nat (W64 ri) = ri.toNat by word]
       irename Hback => Hgens
       have Hc : (if gm.revs ≠ [] ∧ ri ≠ -1 then { gm with revs := gm.revs.drop ri.toNat } else gm) =
@@ -145,11 +145,11 @@ theorem mvcc.keyIndex.compact.wp_proof
       iframe Hgvs Hcap Hall
     · -- `revIndex == -1`: nothing to cut
       iunfold mvcc.ownGen at Hg
-      icases Hg with ⟨%Hfields, %rls, %Hrls, Hrevs, Hrcap⟩
+      icases Hg with ⟨%Hfields, %rls, %Hrls, %HrlP, Hrevs, Hrcap⟩
       ihave %Hrl := ownSlice_len _ _ _ $$ Hrevs
       rw [mvcc.rls_length Hrls] at Hrl
-      ihave Hg : iprop(mvcc.ownGen gv gm (DFrac.own 1)) $$ [Hrevs Hrcap]
-      · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact ⟨Hfields, Hrls⟩
+      ihave Hg : iprop(mvcc.ownGen LP gv gm (DFrac.own 1)) $$ [Hrevs Hrcap]
+      · iunfold mvcc.ownGen; iframe Hrevs Hrcap; ipureintro; exact ⟨Hfields, Hrls, HrlP⟩
       have Hri0 : ri = -1 := by
         have Hrr := mvcc.genWalk_range gm.revs (mvcc.pAbove atRev)
         rw [Hri'] at Hrr

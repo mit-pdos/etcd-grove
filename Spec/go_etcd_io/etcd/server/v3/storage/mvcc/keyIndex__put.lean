@@ -27,17 +27,18 @@ is appended to the last generation (`kiPut`; a first generation is made if there
 possibly reallocating the generations slice; else `lg.Panic` panics with its message, the key
 index unchanged (the check precedes every write). -/
 abbrev mvcc.keyIndex.put.spec : Prop :=
-  ∀ (p : Loc) (gs : GoSlice) (ki : mvcc.KeyIndex) (lg : Loc) (main sub leaseID : w64),
+  ∀ (LP : Revision → w64 → Prop) (p : Loc) (gs : GoSlice) (ki : mvcc.KeyIndex) (lg : Loc) (main sub leaseID : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.mvcc ∗
-      zapLoggerOk lg ∗ mvcc.ownKi p gs ki (DFrac.own 1) }}
+      zapLoggerOk lg ∗ mvcc.ownKi LP p gs ki (DFrac.own 1) ∗
+      ⌜LP { Main' := main, Sub' := sub } leaseID⌝ }}
     (App (App (App (App (Val (p @!! go.GoType.PointerType keyIndex.ty @!! go!"put")) (Val #lg))
       (Val #main)) (Val #sub)) (Val #leaseID))
   {{ (r : val), RET r;
       if mvcc.Rev.lt ki.modified ⟨main, sub⟩ then
-        ⌜r = #()⌝ ∗ ∃ gs' : GoSlice, mvcc.ownKi p gs' (mvcc.kiPut ki ⟨main, sub⟩) (DFrac.own 1)
+        ⌜r = #()⌝ ∗ ∃ gs' : GoSlice, mvcc.ownKi LP p gs' (mvcc.kiPut ki ⟨main, sub⟩) (DFrac.own 1)
       else
         ⌜r = PanicV #(interface.mkOk go.string #(go!"'put' with an unexpected smaller revision"))⌝ ∗
-          mvcc.ownKi p gs ki (DFrac.own 1) }}
+          mvcc.ownKi LP p gs ki (DFrac.own 1) }}
 
 end spec
 
