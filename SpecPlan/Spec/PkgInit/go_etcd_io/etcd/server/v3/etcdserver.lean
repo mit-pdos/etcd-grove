@@ -67,6 +67,7 @@ public import SpecPlan.Spec.PkgInit.encoding.base64
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.«attribute»
 public import SpecPlan.Spec.PkgInit.go_opentelemetry_io.otel.trace
 public import SpecPlan.Spec.PkgInit.golang_org.x.crypto.bcrypt
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.requestid
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.server.v3.etcdserver.txn
 
 @[expose] public section

@@ -32,6 +32,7 @@ public import SpecPlan.Spec.PkgInit.github_com.xiang90.probing
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.pkg.v3.httputil
 public import SpecPlan.Spec.PkgInit.github_com.Masterminds.semver.v3
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.pkg.v3.transport
+public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.api.v3.etcdserverpb
 public import SpecPlan.Spec.PkgInit.net.url
 public import SpecPlan.Spec.PkgInit.net
 

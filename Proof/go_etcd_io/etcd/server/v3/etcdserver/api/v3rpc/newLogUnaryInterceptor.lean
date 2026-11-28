@@ -5,7 +5,6 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.newLogUnaryInterceptor
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Logger
-public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats
 
 @[expose] public section
 

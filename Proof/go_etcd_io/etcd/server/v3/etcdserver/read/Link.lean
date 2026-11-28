@@ -24,6 +24,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.isStopped
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.newNotifier
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.notifier__notify
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.read.uint64ToBigEndianBytes
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.requestid.FromContext
 public import Proof.strconv.FormatUint
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.EnsureTrace
 public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Field__format
@@ -42,6 +43,7 @@ public import Proof.go_uber_org.zap.Duration
 public import Proof.go_uber_org.zap.Error
 public import Proof.go_uber_org.zap.Int
 public import Proof.go_uber_org.zap.Int32
+public import Proof.go_uber_org.zap.Logger__Debug
 public import Proof.go_uber_org.zap.Logger__Info
 public import Proof.go_uber_org.zap.Logger__Warn
 public import Proof.go_uber_org.zap.Logger__check
@@ -80,6 +82,22 @@ theorem rand.wp_Int31 :
     EtcdGrove.rand.Int31.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rand.Int31.wp_proof
 
+theorem zap.wp_Uint64 :
+    EtcdGrove.zap.Uint64.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Uint64.wp_proof
+
+theorem zap.Logger.wp_check :
+    EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.check.wp_proof
+
+theorem zapcore.CheckedEntry.wp_Write :
+    EtcdGrove.zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof zap.internal.pool.Pool.wp_Put
+
+theorem zap.Logger.wp_Debug :
+    EtcdGrove.zap.Logger.Debug.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.zap.Logger.Debug.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
+
 theorem traceutil.wp_TODO :
     EtcdGrove.traceutil.TODO.spec (GF := GF) (hG := hG) :=
   EtcdGrove.traceutil.TODO.wp_proof
@@ -100,21 +118,9 @@ theorem zap.wp_Error :
     EtcdGrove.zap.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Error.wp_proof
 
-theorem zap.Logger.wp_check :
-    EtcdGrove.zap.Logger.check.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Logger.check.wp_proof
-
-theorem zapcore.CheckedEntry.wp_Write :
-    EtcdGrove.zapcore.CheckedEntry.Write.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zapcore.CheckedEntry.Write.wp_proof zap.internal.pool.Pool.wp_Put
-
 theorem zap.Logger.wp_Warn :
     EtcdGrove.zap.Logger.Warn.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Warn.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
-
-theorem zap.wp_Uint64 :
-    EtcdGrove.zap.Uint64.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.zap.Uint64.wp_proof
 
 theorem zap.wp_Duration :
     EtcdGrove.zap.Duration.spec (GF := GF) (hG := hG) :=
@@ -211,9 +217,13 @@ theorem wp_newNotifier :
     EtcdGrove.read.newNotifier.spec (GF := GF) (hG := hG) :=
   EtcdGrove.read.newNotifier.wp_proof
 
+theorem requestid.wp_FromContext :
+    EtcdGrove.requestid.FromContext.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.requestid.FromContext.wp_proof
+
 theorem Read.wp_LinearizableReadNotify :
     EtcdGrove.read.Read.LinearizableReadNotify.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.read.Read.LinearizableReadNotify.wp_proof context.wp_ErrDone
+  EtcdGrove.read.Read.LinearizableReadNotify.wp_proof context.wp_ErrDone requestid.wp_FromContext zap.wp_Uint64 zap.Logger.wp_Debug
 
 theorem wp_NewRead :
     EtcdGrove.read.NewRead.spec (GF := GF) (hG := hG) :=
@@ -229,7 +239,7 @@ theorem wp_uint64ToBigEndianBytes :
 
 theorem Read.wp_sendReadIndex :
     EtcdGrove.read.Read.sendReadIndex.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.read.Read.sendReadIndex.wp_proof wp_uint64ToBigEndianBytes context.wp_WithTimeoutBackground errors.wp_Is zap.wp_Error zap.Logger.wp_Warn
+  EtcdGrove.read.Read.sendReadIndex.wp_proof wp_uint64ToBigEndianBytes context.wp_WithTimeoutBackground errors.wp_Is zap.wp_Error zap.Logger.wp_Warn zap.wp_Uint64 zap.wp_Duration zap.Logger.wp_Debug
 
 theorem Read.wp_requestCurrentIndex :
     EtcdGrove.read.Read.requestCurrentIndex.spec (GF := GF) (hG := hG) :=

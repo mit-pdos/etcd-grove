@@ -47,16 +47,16 @@ abbrev v3rpc.ClusterServer.MemberList.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
       v3rpc.clusterServerIs p s cl ∗ v3rpc.clusterHdrOk s cl ∗
       isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ □ auth.authPubLbM E.authMode n ∗
-      mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗
+      mvcc.txnCtx ctx cd ∗ context.libCtxOk ctx ∗ context.reqIdOk ctx ∗
       □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ E.RD ∗
       structFieldRef etcdserverpb.MemberListRequest go!"Linearizable" r ↦{dq} lin ∗
-      srvReadReader s γr ∗ committedAtLeast γr c ∗ savedPredOwn g DFrac.discard Q ∗
+      srvReadReader s γr ∗ srvLgReader s ∗ committedAtLeast γr c ∗ savedPredOwn g DFrac.discard Q ∗
       kvDep γr.kv Q (kvStM E.authOn γr.kv) }}
     (App (App (Val (p @!! go.GoType.PointerType v3rpc.ClusterServer.ty @!! go!"MemberList"))
       (Val #(GoInterface.ok ctx))) (Val #r))
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); E.RD ∗
       structFieldRef etcdserverpb.MemberListRequest go!"Linearizable" r ↦{dq} lin ∗
-      srvReadReader s γr ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
+      srvReadReader s γr ∗ srvLgReader s ∗ go_etcd_io.etcd.cache.v3.srvErrOk err ∗
       (∀ _ : err ≠ GoInterface.nil, ⌜resp = null⌝ ∗ ∃ e0 : GoInterface, ⌜e0 ≠ GoInterface.nil⌝ ∗
         v3rpc.grpcErrOut (fun _ => True) e0 err ∗
         (authErrVarIs e0 -∗ authedWhy E.authMode n tok e0)) ∗

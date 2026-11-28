@@ -170,6 +170,13 @@ theorem reqIdIs_of_grpcRunCtx (ci : GoInterfaceOk) :
   iapply HΦ
   ipureintro; left; exact ⟨rfl, rfl⟩
 
+/-- A gRPC run's context has a request id (`0`). -/
+theorem reqIdOk_of_runCtx (ci : GoInterfaceOk) :
+    grpcRunCtx (GF := GF) ci ⊢ context.reqIdOk ci := by
+  iintro #Hg
+  iapply context.reqIdOk_of_is ci (W64 0)
+  iapply reqIdIs_of_grpcRunCtx ci $$ Hg
+
 /-- A context with Perennial's `ctxValue` at the key answers as it says. -/
 theorem reqIdIs_of_ctxValue (ctx : GoInterfaceOk) (R : GoInterface → Prop) (x : w64)
     (hR : ∀ v, R v → reqIdOf v x) :
@@ -197,6 +204,15 @@ theorem reqIdIs_of_bgFrom (ctx : GoInterfaceOk) :
   iapply Hf
   · ipureintro; exact requestIdKeyAny_notIntPtr
   iexact Hb
+
+/-- A child of `Background()` has a request id (`0`). -/
+theorem reqIdOk_of_bgFrom (ctx : GoInterfaceOk) :
+    isPkgInit (PROP := IProp GF) pkg_id.context ∗
+      context.ctxValueFrom context.backgroundCtxVal ctx ⊢ context.reqIdOk ctx := by
+  iintro ⟨#Hpkg, #Hf⟩
+  iapply context.reqIdOk_of_is ctx (W64 0)
+  iapply reqIdIs_of_bgFrom ctx
+  iframe #
 
 end defs
 

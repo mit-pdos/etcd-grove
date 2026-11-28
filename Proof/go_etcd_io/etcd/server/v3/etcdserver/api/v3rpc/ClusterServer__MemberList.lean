@@ -40,15 +40,15 @@ theorem v3rpc.ClusterServer.MemberList.wp_proof
     (hTog : v3rpc.togRPCError.spec (GF := GF) (hG := hG)) :
     v3rpc.ClusterServer.MemberList.spec (GF := GF) (hG := hG) := by
   intro p s cl E ρ γr ctx cd tok r lin dq c g Q n
-  wp_start as ⟨#Hcs, #Hh, #Hq, #Hrd, #Hlb, #Hctx, #Hlib, #HtokC, HRD, Hr, Hrr, #Hc, #Hg, #Hdep⟩
+  wp_start as ⟨#Hcs, #Hh, #Hq, #Hrd, #Hlb, #Hctx, #Hlib, #Hrid, #HtokC, HRD, Hr, Hrr, HLg, #Hc, #Hg, #Hdep⟩
   ihave #Hcs' := Hcs
   iunfold v3rpc.clusterServerIs at Hcs'
   icases Hcs' with ⟨#Hcl, #Hsv⟩
   ihave #Psrv : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver $$ []
   · iPkgInit
   wp_auto
-  wp_apply (hML s E ρ γr ctx cd tok r lin dq c g Q n) $$ [$HRD $Hr $Hrr]
-    as %sl %err ⟨HRD, Hr, Hrr, #Hae, Hwhy, Hok⟩
+  wp_apply (hML s E ρ γr ctx cd tok r lin dq c g Q n) $$ [$HRD $Hr $Hrr $HLg]
+    as %sl %err ⟨HRD, Hr, Hrr, HLg, #Hae, Hwhy, Hok⟩
   · iframe #
   (try wp_auto)
   rcases err with ei | _
@@ -58,7 +58,7 @@ theorem v3rpc.ClusterServer.MemberList.wp_proof
       iapply (v3rpc.srvErrIs_applyErrIs (GoInterface.ok ei) (by intro h; cases h)) $$ Hae
     (try wp_auto)
     iapply HΦ
-    iframe HRD Hr Hrr Hse
+    iframe HRD Hr Hrr HLg Hse
     isplitl [Hwhy]
     · iintro %_
       isplitr
@@ -80,7 +80,7 @@ theorem v3rpc.ClusterServer.MemberList.wp_proof
     · iframe #
     (try wp_auto)
     iapply HΦ
-    iframe HRD Hr Hrr
+    iframe HRD Hr Hrr HLg
     isplitr
     · iapply go_etcd_io.etcd.cache.v3.srvErrOk_nil
     isplitr

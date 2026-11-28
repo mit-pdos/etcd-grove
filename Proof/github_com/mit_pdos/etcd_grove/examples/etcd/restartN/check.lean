@@ -8,6 +8,7 @@ deposit `restart1`'s read update, `r3ReadAu`), `cancel()`, and the check against
 -/
 module
 
+public import Proof.context.ReqKeys
 public import Spec.github_com.mit_pdos.etcd_grove.examples.etcd.restartN.check
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Range
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Leader
@@ -165,6 +166,8 @@ theorem check.wp_proof
   wp_apply hWT $$ [] as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hfrom⟩
   · iframe #
   ihave ⟨#Hlib, -, #Htr⟩ := bgCtx_facts ctx $$ []
+  · iframe #
+  ihave #Hridb := reqIdOk_of_bgFrom ctx $$ []
   · iframe #
   (try wp_auto)
   -- `&pb.RangeRequest{Key: []byte(RangeKey), RangeEnd: []byte(RangeEnd)}`

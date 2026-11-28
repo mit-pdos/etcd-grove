@@ -144,7 +144,6 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__Put
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__Range
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__RangeStream
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.kvServer__Txn
-public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.logUnaryRequestStats
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.membersToProtoMembers
 public import Proof.google_golang_org.grpc.metadata.FromIncomingContext
 public import Proof.google_golang_org.grpc.metadata.MD__Get
@@ -744,13 +743,9 @@ theorem wp_getServerMetrics :
     EtcdGrove.v3rpc.getServerMetrics.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3rpc.getServerMetrics.wp_proof grpc_prometheus.wp_NewServerMetrics grpc_prometheus.wp_WithServerHandlingTimeHistogram prometheus.wp_Register zap.Logger.wp_Warn zap.wp_Error
 
-theorem wp_logUnaryRequestStats :
-    EtcdGrove.v3rpc.logUnaryRequestStats.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.logUnaryRequestStats.wp_proof
-
 theorem wp_newLogUnaryInterceptor :
     EtcdGrove.v3rpc.newLogUnaryInterceptor.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.v3rpc.newLogUnaryInterceptor.wp_proof EtcdServer.wp_Logger wp_logUnaryRequestStats
+  EtcdGrove.v3rpc.newLogUnaryInterceptor.wp_proof EtcdServer.wp_Logger
 
 theorem grpc_prometheus.ServerMetrics.wp_UnaryServerInterceptor :
     EtcdGrove.grpc_prometheus.ServerMetrics.UnaryServerInterceptor.spec (GF := GF) (hG := hG) :=
