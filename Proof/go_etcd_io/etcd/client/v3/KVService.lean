@@ -1321,8 +1321,10 @@ theorem rangeErrΨ_of_ifc (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (o : O
   iframe Hd
   by_cases hm : d ∈ handlerDescs
   · iapply H
-    · ipureintro
-      refine ⟨kvMethod_range, ?_⟩
+    · ipureintro; exact kvMethod_range
+    · unfold noRefusalFor
+      ileft
+      ipureintro
       intro a ha
       obtain ⟨x, hx, rfl⟩ := List.mem_map.1 ha
       exact h x hx

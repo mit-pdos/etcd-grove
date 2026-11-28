@@ -1909,20 +1909,33 @@ theorem attemptPre_attempt {Req Rep : ProtoMsg GF} (conn : Loc) (om : GrpcMd) (v
   · ipureintro; exact ⟨v, rfl⟩
   iexact h
 
+/-- **No endpoint of `addr` answers `method` with a refusal** (persistent; D29; stage B′,
+2026-11-28): every endpoint is refusal-free (`noRefusalAt`, the in-process members' certificate) or
+serves `method` at a flagged entry (`isGrpcRpcsNR`); either way the attempt contract
+(`grpcInvokerOk`) excludes a refusal of a `kvMethod` call. -/
+def noRefusalFor (method : GoString) (addr : List GoString) : IProp GF :=
+  iprop(⌜∀ a ∈ addr, noRefusalAt a⌝ ∨ isGrpcRpcsNR addr method)
+
+instance noRefusalFor_persistent (method : GoString) (addr : List GoString) :
+    Persistent (noRefusalFor (GF := GF) method addr) := by
+  unfold noRefusalFor; infer_instance
+
 /-- **The retry interceptor's error outcome** (k8s 7e-1): the caller's `Ψe` at a returned error's
-description when it is a handler's (`handlerDescs`), for a KV method on a refusal-free connection
-(`noRefusalAt`: the token refresh, whose error is not an attempt's, follows only a refusal). The
+description when it is a handler's (`handlerDescs`), for a KV method that no endpoint refuses
+(`noRefusalFor`: refusal-free endpoints, `noRefusalAt`, or the method's entries flagged as never
+refusing, `isGrpcRpcsNR`, since K8-51; the token refresh, whose error is not an attempt's, follows
+only a refusal). The
 error is then the last attempt's (a wait's error is a context error's, never a handler's
 description: `waitRetryBackoff.spec`), with the invoker's outcome (`grpcInvokerOk`). -/
 def ifcErrOut (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
     (err : GoInterface) : IProp GF :=
   iprop(∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
-    (⌜kvMethod method ∧ ∀ a ∈ addr, noRefusalAt a⌝ -∗ ⌜d ∈ handlerDescs⌝ -∗ Ψe d))
+    (⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗ ⌜d ∈ handlerDescs⌝ -∗ Ψe d))
 
 theorem ifcErrOut_intro (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
     (err : GoInterface) (d : GoString) :
     go_etcd_io.etcd.cache.v3.descIs (GF := GF) err d ⊢
-      (⌜kvMethod method ∧ ∀ a ∈ addr, noRefusalAt a⌝ -∗ ⌜d ∈ handlerDescs⌝ -∗ Ψe d) -∗
+      (⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗ ⌜d ∈ handlerDescs⌝ -∗ Ψe d) -∗
       ifcErrOut method addr Ψe err := by
   iintro #Hd H
   unfold ifcErrOut
@@ -1935,7 +1948,7 @@ theorem ifcErrOut_notin (method : GoString) (addr : List GoString) (Ψe : GoStri
   iintro ⟨-, %d, #Hd, %hd⟩
   iexists d
   iframe Hd
-  iintro - %hm
+  iintro - - %hm
   exact absurd hm hd
 
 theorem ifcErrOut_of_attempt (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
@@ -1946,20 +1959,22 @@ theorem ifcErrOut_of_attempt (method : GoString) (addr : List GoString) (Ψe : G
   unfold ifcErrOut
   iexists d
   iframe Hd
-  iintro - %hm
+  iintro - - %hm
   iapply H
   ipureintro; exact hm
 
 theorem ifcErrOut_absurd (method : GoString) (addr : List GoString) (Ψe : GoString → IProp GF)
-    (err : GoInterface) (h : (kvMethod method ∧ ∀ a ∈ addr, noRefusalAt a) → False) :
-    go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) err ⊢ ifcErrOut method addr Ψe err := by
-  iintro #Hs
+    (err : GoInterface) :
+    go_etcd_io.etcd.cache.v3.statusErrOk (GF := GF) err ⊢
+      (⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗ ⌜False⌝) -∗ ifcErrOut method addr Ψe err := by
+  iintro #Hs H
   ihave ⟨%d, #Hd⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hs
   unfold ifcErrOut
   iexists d
   iframe Hd
-  iintro %hk
-  exact absurd hk h
+  iintro %hk #Hn
+  ihave %hf := H $$ %hk Hn
+  exact hf.elim
 
 /-- **The client's retry interceptor's contract** (persistent; unit P3a: what
 `Client.unaryClientInterceptor` returns, `Client__unaryClientInterceptor.lean`): called on a
@@ -2019,22 +2034,13 @@ inductive AttemptMode where
   | write
   deriving DecidableEq
 
-/-- **No endpoint of `addr` answers `method` with a refusal** (persistent; D29; stage B′,
-2026-11-28): every endpoint is refusal-free (`noRefusalAt`, the in-process members' certificate) or
-serves `method` at a flagged entry (`isGrpcRpcsNR`); either way the attempt contract
-(`grpcInvokerOk`) excludes a refusal of a `kvMethod` call. -/
-def noRefusalFor (method : GoString) (addr : List GoString) : IProp GF :=
-  iprop(⌜∀ a ∈ addr, noRefusalAt a⌝ ∨ isGrpcRpcsNR addr method)
-
-instance noRefusalFor_persistent (method : GoString) (addr : List GoString) :
-    Persistent (noRefusalFor (GF := GF) method addr) := by
-  unfold noRefusalFor; infer_instance
-
 /-- **No endpoint of `addr` answers a write of the `*kv` with a refusal** (persistent): `noRefusalFor`
-of `Put`, `DeleteRange` and `Txn` at once. -/
+of `Put`, `DeleteRange` and `Txn` at once; and (K8-51) of `Range`, whose error outcome
+(`ifcErrOut`) a reader of a future revision needs (`kvWriteNR_range`). -/
 def kvWriteNR (addr : List GoString) : IProp GF :=
   iprop(⌜∀ a ∈ addr, noRefusalAt a⌝ ∨ (isGrpcRpcsNR addr go!"/etcdserverpb.KV/Put" ∗
-    isGrpcRpcsNR addr go!"/etcdserverpb.KV/DeleteRange" ∗ isGrpcRpcsNR addr go!"/etcdserverpb.KV/Txn"))
+    isGrpcRpcsNR addr go!"/etcdserverpb.KV/DeleteRange" ∗ isGrpcRpcsNR addr go!"/etcdserverpb.KV/Txn" ∗
+    isGrpcRpcsNR addr go!"/etcdserverpb.KV/Range"))
 
 instance kvWriteNR_persistent (addr : List GoString) : Persistent (kvWriteNR (GF := GF) addr) := by
   unfold kvWriteNR; infer_instance
@@ -2053,13 +2059,21 @@ theorem kvWriteNR_for (addr : List GoString) (method : GoString)
       method = go!"/etcdserverpb.KV/Txn") :
     kvWriteNR (GF := GF) addr ⊢ noRefusalFor method addr := by
   unfold kvWriteNR noRefusalFor
-  iintro (%H | ⟨#Hp, #Hd, #Ht⟩)
+  iintro (%H | ⟨#Hp, #Hd, #Ht, -⟩)
   · ileft; ipureintro; exact H
   · iright
     rcases hm with rfl | rfl | rfl
     · iexact Hp
     · iexact Hd
     · iexact Ht
+
+/-- A `*kv`'s `Range` is refused by no endpoint (K8-51). -/
+theorem kvWriteNR_range (addr : List GoString) :
+    kvWriteNR (GF := GF) addr ⊢ noRefusalFor go!"/etcdserverpb.KV/Range" addr := by
+  unfold kvWriteNR noRefusalFor
+  iintro (%H | ⟨-, -, -, #Hr⟩)
+  · ileft; ipureintro; exact H
+  · iright; iexact Hr
 
 /-- The request's precondition in a mode. -/
 def modePre (md : AttemptMode) (method : GoString) (addr : List GoString) (vs : List GoInterface)

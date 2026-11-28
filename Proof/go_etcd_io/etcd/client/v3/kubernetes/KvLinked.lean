@@ -3,13 +3,15 @@ Lean-first (no Rocq counterpart).
 
 The four `kubernetes.Client` calls over a client of one KV (`Client.*.specKv`, `KvDefs.lean`; k8s-dist
 K8-24), linked: the optimistic calls closed (their callees are the package's `Link.lean`'s and the
-client's `txn.Commit.spec`), `Get` and `List` over GAP-1's hypothesis `kvGetFuture.law` (the dist
-`K`'s construction takes it, until GAP-1's packet decides how it is provided).
+client's `txn.Commit.spec`), `Get` and `List` over GAP-1's `kvGetFuture.law`, proved here
+(`kvGetFuture_law_holds`, K8-51: `kvGetFuture.law_of_specG` at the client's linked `kv.Get.specG`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Link
 public import Proof.go_etcd_io.etcd.client.v3.Link
+public import Proof.go_etcd_io.etcd.client.v3.LinkMembers
+public import Proof.go_etcd_io.etcd.client.v3.kubernetes.KvGetFuture
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__GetKv
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__ListKv
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__OptimisticPutKv
@@ -32,14 +34,18 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.kubernetes.Assumptions]
 
-theorem Client.wp_GetKv (h_get : kvGetFuture.law (GF := GF) (hG := hG)) :
-    EtcdGrove.kubernetes.Client.Get.specKv (GF := GF) (hG := hG) :=
-  EtcdGrove.kubernetes.Client.Get.wp_proofKv v3.wp_WithRev v3.wp_WithLimit h_get
+/-- GAP-1's `kvGetFuture.law`, from the client's linked `kv.Get.specG` (K8-51). -/
+theorem kvGetFuture_law_holds : kvGetFuture.law (GF := GF) (hG := hG) :=
+  kvGetFuture.law_of_specG client.v3.kv.wp_GetG
 
-theorem Client.wp_ListKv (h_get : kvGetFuture.law (GF := GF) (hG := hG)) :
+theorem Client.wp_GetKv :
+    EtcdGrove.kubernetes.Client.Get.specKv (GF := GF) (hG := hG) :=
+  EtcdGrove.kubernetes.Client.Get.wp_proofKv v3.wp_WithRev v3.wp_WithLimit kvGetFuture_law_holds
+
+theorem Client.wp_ListKv :
     EtcdGrove.kubernetes.Client.List.specKv (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.List.wp_proofKv v3.wp_WithRev v3.wp_WithLimit v3.wp_WithRange
-    v3.wp_GetPrefixRangeEnd h_get
+    v3.wp_GetPrefixRangeEnd kvGetFuture_law_holds
 
 theorem Client.wp_OptimisticDeleteKv :
     EtcdGrove.kubernetes.Client.OptimisticDelete.specKv (GF := GF) (hG := hG) :=

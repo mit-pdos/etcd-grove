@@ -358,10 +358,10 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
       · ipureintro; exact Herr
       iexact Hke
 
-/-- **The dist client's laws, as a law** over GAP-1's `kvGetFuture.law` (`distEtcd_laws` over the linked
-specs; proved by `distEtcd_laws_law_holds`, `EtcdClientDistLinked.lean`), for proofs to take as a callee. -/
+/-- **The dist client's laws, as a law** (`distEtcd_laws` over the linked specs, GAP-1's
+`kvGetFuture.law` among them since K8-51; proved by `distEtcd_laws_law_holds`, `EtcdClientDistLinked.lean`),
+for proofs to take as a callee. -/
 abbrev distEtcd_laws.law : Prop :=
-  kubernetes.kvGetFuture.law (GF := GF) (hG := hG) →
   ∀ [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] [π : NetProtoGS]
     (eps : List GoString) (V : client.WEnv GF) (Γ : etcd_dist.DistView), (distEtcd eps V Γ).Laws
 

@@ -10106,3 +10106,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `TestControlHonest`; every proof re-proved, both top-level theorems' Lean text unchanged.
 - **Decision.** The hraft append lead (zeldovich's approval for hraft; the porcupine premise is a strengthening for every
   instance and is proved by the checker).
+
+## 2026-11-28: `ifcErrOut` gated on `noRefusalFor`; `kvWriteNR` carries `Range`; `kvGetFuture.law` at `dup = false` (k8s-dist K8-51)
+
+- **Specs.** `client.ifcErrOut` (`InvKVConn.lean`, the retry interceptor's error outcome in `etcdInterceptorOk`,
+  `retryKVClient.Range.spec`, `kVClient.Range.spec`, `kv.Do.specG`, `kv.Get.specG`); `client.kvWriteNR` (in `isKv`'s
+  `kvDupNR`); the dist `etcd_dist.kvViewAt`; `kubernetes.kvGetFuture.law` (`KvDefs.lean`); `k8s.distEtcd_laws.law`.
+- **Defect.** The dist client could not get the server's error description from a `Range` (GAP-1's future arm): the
+  interceptor's error outcome was gated on refusal-free endpoints (`∀ a, noRefusalAt a`), which only in-process members
+  give; across machines the client knows only the table's no-refusal flags (`isGrpcRpcsNR`), and `isKv` had none for
+  `Range`. So `kvGetFuture.law` stayed a hypothesis of the dist client's laws.
+- **Change.** `ifcErrOut`'s gate is `⌜kvMethod method⌝ -∗ noRefusalFor method addr` (refusal-free endpoints, or the
+  method flagged never-refusing at every endpoint): weaker for its users, which supply the pure arm as before
+  (`rangeErrΨ_of_ifc`); the interceptor's proof gets it from the invoker's `isGrpcRpcsNR` clause (`grpcInvokerOk`, no
+  change). `kvWriteNR`'s flagged arm also flags `Range` (`kvWriteNR_range`); `kvViewAt` gives it (`etcdKvSvc`'s Range
+  entry is flagged `nr = true`). `kvGetFuture.law` is over `isKv … false` (its only users, the `…Kv` specs, use
+  `kvClientIs`, `false`), proved by `kvGetFuture.law_of_specG` (`KvGetFuture.lean`) and linked
+  (`kvGetFuture_law_holds`); `distEtcd_laws.law` drops it as a premise; `Client.wp_GetKv`/`wp_ListKv` take no hypothesis.
+- **Evidence.** The proofs (`Client__unaryClientInterceptor`, `KVService`, `KVClientDist`, `KvGetFuture`, `KvLinked`,
+  `EtcdClientDistLinked`); no axiom, trusted text or Serve_dist table changed; vocab diff of `k8s_robust_single_process`
+  and `k8s_authz_robust` against `/shared/tmp/k8-27/tcb-after/` (handoff K8-51).
+- **Decision.** Internal specs (rule #8 allows; the brief, coordinator etcd-grove-03).

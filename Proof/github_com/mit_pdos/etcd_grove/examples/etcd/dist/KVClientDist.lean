@@ -88,10 +88,11 @@ theorem isGrpcRpcsNR_of_each (name : GoString) (P : GoString → IProp GF)
 
 /-- **What an auth-off member's address gives a client** (persistent): an address serving etcd's table
 for a member of an auth-off view registers etcd's KV methods at the view specs (`kvRegsV`), and its
-`Put`, `DeleteRange` and `Txn` entries are flagged as never refusing (`etcdKvSvc`). -/
+`Put`, `DeleteRange`, `Txn` and (K8-51) `Range` entries are flagged as never refusing (`etcdKvSvc`). -/
 def kvViewAt (a : GoString) (γk : KVNames) : IProp GF :=
   iprop(client.kvRegsV a γk ∗ isGrpcRpcNR a go!"/etcdserverpb.KV/Put" ∗
-    isGrpcRpcNR a go!"/etcdserverpb.KV/DeleteRange" ∗ isGrpcRpcNR a go!"/etcdserverpb.KV/Txn")
+    isGrpcRpcNR a go!"/etcdserverpb.KV/DeleteRange" ∗ isGrpcRpcNR a go!"/etcdserverpb.KV/Txn" ∗
+    isGrpcRpcNR a go!"/etcdserverpb.KV/Range")
 
 instance kvViewAt_persistent (a : GoString) (γk : KVNames) : Persistent (kvViewAt (GF := GF) a γk) := by
   unfold kvViewAt; infer_instance
@@ -109,7 +110,11 @@ theorem kvViewAt_del (a : GoString) (γk : KVNames) :
 
 theorem kvViewAt_txn (a : GoString) (γk : KVNames) :
     kvViewAt (GF := GF) a γk ⊢ isGrpcRpcNR a go!"/etcdserverpb.KV/Txn" := by
-  unfold kvViewAt; iintro ⟨-, -, -, H⟩; iexact H
+  unfold kvViewAt; iintro ⟨-, -, -, H, -⟩; iexact H
+
+theorem kvViewAt_range (a : GoString) (γk : KVNames) :
+    kvViewAt (GF := GF) a γk ⊢ isGrpcRpcNR a go!"/etcdserverpb.KV/Range" := by
+  unfold kvViewAt; iintro ⟨-, -, -, -, H⟩; iexact H
 
 theorem kvRegsV_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid : w64)
     (hauth : Γ.auth = false) :
@@ -156,8 +161,11 @@ theorem kvViewAt_of_addr [π : NetProtoGS] (a : GoString) (Γ : DistView) (mid :
   isplitl []
   · iapply (isGrpcRpcNR_of_addr (σ := σ) a go!"/etcdserverpb.KV/DeleteRange" (etcdSvc (GF := GF) Γ mid) _
       (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_delete Γ.kv)) rfl) $$ Ha
+  isplitl []
   · iapply (isGrpcRpcNR_of_addr (σ := σ) a go!"/etcdserverpb.KV/Txn" (etcdSvc (GF := GF) Γ mid) _
       (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_txn Γ.kv)) rfl) $$ Ha
+  · iapply (isGrpcRpcNR_of_addr (σ := σ) a go!"/etcdserverpb.KV/Range" (etcdSvc (GF := GF) Γ mid) _
+      (etcdSvc_kv Γ mid _ _ hauth (etcdKvSvc_range Γ.kv)) rfl) $$ Ha
 
 theorem kvViewAt_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth = false) :
     ∀ eps : List GoString, membersAt (Gg := hG.goose_globalGS) eps Γ ⊢ [∗list] a ∈ eps, kvViewAt a Γ.kv
@@ -175,7 +183,7 @@ theorem kvViewAt_of_members [π : NetProtoGS] (Γ : DistView) (hauth : Γ.auth =
 
 /-- **A KV client of an auth-off view's members is a client of the cluster's KV that sends a write at
 most once** (stage B′, 2026-11-28): `kvClientAt`'s `*kv` over the endpoints, each endpoint registering
-etcd's KV methods at the view specs, every write method flagged as never refusing at every endpoint. -/
+etcd's KV methods at the view specs, every write method (and, K8-51, `Range`) flagged as never refusing at every endpoint. -/
 theorem isKv_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF)
     (Γ : DistView) (hauth : Γ.auth = false) :
     kvClientAt cl api eps V Γ ⊢ client.isKv api Γ.kv false := by
@@ -205,8 +213,11 @@ theorem isKv_of_kvClientAt [π : NetProtoGS] (cl api : Loc) (eps : List GoString
   isplitl []
   · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
       (fun a => kvViewAt_del a Γ.kv) eps) $$ Hv
+  isplitl []
   · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
       (fun a => kvViewAt_txn a Γ.kv) eps) $$ Hv
+  · iapply (isGrpcRpcsNR_of_each _ (fun a => kvViewAt (GF := GF) a Γ.kv)
+      (fun a => kvViewAt_range a Γ.kv) eps) $$ Hv
 
 end kv
 

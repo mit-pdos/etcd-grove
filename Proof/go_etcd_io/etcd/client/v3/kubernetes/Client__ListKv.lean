@@ -107,7 +107,7 @@ theorem Client.List.wp_proofKv (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
       omega
     wp_auto
     iapply wp_fupd
-    wp_apply (h_get api γ false ci cd start optsSl
+    wp_apply (h_get api γ ci cd start optsSl
         [withRangeM (prefixRangeEnd pfx), withLimitM opts.Limit', withRevM opts.Revision']
         iprop(True) Q) $$ [$Hlt]
       as %resp %err ⟨Hlt, -, Hout⟩

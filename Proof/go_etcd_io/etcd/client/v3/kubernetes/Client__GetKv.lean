@@ -80,7 +80,7 @@ theorem Client.Get.wp_proofKv (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
   icases Hcl with ⟨%api, #Hkvf, #Hkv⟩
   ihave #Hopts' := optsAt_res optsSl _ iprop(True) $$ Hopts
   wp_auto
-  wp_apply (h_get api γ false ci cd key optsSl
+  wp_apply (h_get api γ ci cd key optsSl
       [withRevM opts.Revision', withLimitM (W64 1)] iprop(True) Q) $$ [$Hlt]
     as %resp %err ⟨Hlt, -, Hout⟩
   · iframe #

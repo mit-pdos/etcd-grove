@@ -3,8 +3,8 @@ Lean-first (no Rocq counterpart).
 
 # The dist client's laws over the linked specs (K8-26)
 
-`distEtcd_laws_law_holds`: `distEtcd_laws` (`EtcdClientDist.lean`) with the client's linked specs, over
-GAP-1's `kvGetFuture.law` (a hypothesis until GAP-1's future half lands; `notes/k8s-dist-k8-scope.md`).
+`distEtcd_laws_law_holds`: `distEtcd_laws` (`EtcdClientDist.lean`) with the client's linked specs, GAP-1's
+`kvGetFuture.law` among them (`kvGetFuture_law_holds`, K8-51; `notes/k8s-dist-k8-scope.md`).
 -/
 module
 
@@ -33,9 +33,9 @@ variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
 theorem distEtcd_laws_law_holds : distEtcd_laws.law (GF := GF) (hG := hG) := by
-  intro h_get _ _ eps V Γ
-  exact distEtcd_laws (fun {_} => kubernetes.Client.wp_GetKv h_get)
-    (fun {_} => kubernetes.Client.wp_ListKv h_get)
+  intro _ _ eps V Γ
+  exact distEtcd_laws (fun {_} => kubernetes.Client.wp_GetKv)
+    (fun {_} => kubernetes.Client.wp_ListKv)
     (fun {_} => kubernetes.Client.wp_OptimisticPutKv)
     (fun {_} => kubernetes.Client.wp_OptimisticDeleteKv)
     (EtcdGrove.kv.Get.wp_proofO client.v3.wp_NewOp client.v3.kv.wp_Do client.v3.wp_ContextError)

@@ -18,8 +18,8 @@ across machines the view's Range registration (`etcdSvcRest`'s `etcdRangeSpecV`)
 (`notes/k8s-dist-k8-scope.md`, "K8-23 plan"). `kvGetFuture.law` is `kv.Get.spec` with that soundness in
 its error arm and the reply's key-value slice owned (`rangeRespMsgO`, as `kv.Do.spec` gives it and
 `K8sEtcd.Laws.list`/`kvGet` need it; `kv.Get.spec` makes it persistent), for a checked linearizable range; the `Get`/`List` proofs over `isKv` take it as a
-hypothesis, and so will the dist `K`'s construction, until GAP-1's packet decides how it is provided.
-It is no axiom: nothing here assumes it.
+hypothesis; since K8-51 it is proved (`kvGetFuture.law_of_specG`, `KvGetFuture.lean`, from the view's
+`Range` spec's future arm, `etcdRangeSpecV`), and linked (`kvGetFuture_law_holds`, `KvLinked.lean`).
 -/
 module
 
@@ -88,12 +88,14 @@ instance kvClientIs_persistent (cl : Loc) (γ : KVNames) : Persistent (kvClientI
 
 /-- **GAP-1's hypothesis** (see the file header): `kv.Get.spec` with the reply owned, whose error, for a range the server's
 check passes (`v3rpc.rangeCheck`) and that is linearizable, is sound for the future revision
-(`k8s.rangeErrSound` at the revision asked, of the read update `Q`). -/
+(`k8s.rangeErrSound` at the revision asked, of the read update `Q`). On a client that sends a write at most once
+(`isKv … false`, K8-51: its `kvWriteNR` also says no endpoint refuses `Range`, which the error outcome needs,
+`ifcErrOut`); proved by `kvGetFuture.law_of_specG` (`KvGetFuture.lean`). -/
 abbrev kvGetFuture.law : Prop :=
-  ∀ (kv : Loc) (γ : KVNames) (dup : Bool) (ctx : GoInterfaceOk)
+  ∀ (kv : Loc) (γ : KVNames) (ctx : GoInterfaceOk)
     (ctx_desc : context.ContextDesc (IProp GF)) (key : GoString) (opts_sl : GoSlice)
     (opts : List (OpFull → OpFull)) (R : IProp GF) (Q : KVState → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (client.isKv kv γ dup ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (client.isKv kv γ false ∗
       ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗ optsAtRes opts_sl opts R ∗ R ∗
       sortNamesIf (opGetModel key opts).base.sortSet ∗
       ⌜¬ opGetPanics opts ∧ (opGetModel key opts).t = W64 1⌝ ∗
