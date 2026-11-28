@@ -1893,6 +1893,10 @@ def stopOutM (γ : BNames) : BMode hlc GF → Data → IProp GF
 def bDBOutGM (γ : BNames) (P : BParams) (md : BMode hlc GF) : IProp GF :=
   bDBOutGX γ P (stopOutM γ md)
 
+/-- (G1) **What `CommitAndStop` gives up, in the mode `md`** (`bDBOut` at `plain`). -/
+def bDBOutM (γ : BNames) (P : BParams) (W Pk : IProp GF) (md : BMode hlc GF) : IProp GF :=
+  iprop(bDBOutGM γ P md ∗ W ∗ Pk)
+
 /-- `b` is a backend with parameters `P`, ghost names `γ`, the client's batch-lock resources
 `W` (the lock holder's) and `Pk` (the hooks') (persistent). (Sweep repairs 1, B4, 2026-11-07) With
 `ETCD_VERIFY` off (`EtcdVerifyOff`): what its batch transaction's lock checks

@@ -27,6 +27,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
+/-- (G1, 2026-11-28: generic in the backend's mode `md`; `spec` is its plain text.) `b.ForceCommit()`: the batch transaction committed (the readers' view unchanged). -/
+abbrev backend.backend.ForceCommit.specM (md : BMode hlc GF) : Prop :=
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (qo : Qp) (X Y : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b md ∗ bOpen γ qo ∗ wbTok γ ∗ X ∗ commitReq γ P Pk b X Y }}
+    (App (Val (b @!! go.GoType.PointerType backend.ty @!! go!"ForceCommit")) (Val #()))
+  {{ RET #(); bOpen γ qo ∗ Y }}
+
 /-- `b.ForceCommit()`: the batch transaction committed (the readers' view unchanged). -/
 abbrev backend.backend.ForceCommit.spec : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (qo : Qp) (X Y : IProp GF),
