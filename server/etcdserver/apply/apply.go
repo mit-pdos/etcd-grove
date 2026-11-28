@@ -51,3 +51,26 @@ func Apply(lg *zap.Logger, e *raftpb.Entry, uberApply UberApplier, w wait.Wait, 
 func noSideEffect(r *pb.InternalRaftRequest) bool {
 	return r.Range != nil || r.AuthUserGet != nil || r.AuthRoleGet != nil || r.AuthStatus != nil
 }
+
+func removeNeedlessRangeReqs(txn *pb.TxnRequest) {
+	// removeNeedlessRangeReqs mutates follower RangeRequests to minimize I/O
+	// while preserving revision validation. Deleting reads entirely can cause
+	// split-brain if a read targets a compacted revision (see #18667).
+	// Using a non-existent proxy key with CountOnly=true eliminates disk access.
+	neuter := func(ops []*pb.RequestOp) {
+		for i := 0; i < len(ops); i++ {
+			if rangeOp, ok := ops[i].Request.(*pb.RequestOp_RequestRange); ok {
+				// Preserve RequestRange.Revision for compaction validation.
+				// Mutate search parameters to a proxy key to avoid Boltdb disk I/O.
+				rangeOp.RequestRange.Key = []byte("\x00")
+				rangeOp.RequestRange.RangeEnd = nil
+				rangeOp.RequestRange.Limit = 1
+				rangeOp.RequestRange.KeysOnly = true
+				rangeOp.RequestRange.CountOnly = true
+			}
+		}
+	}
+
+	neuter(txn.Success)
+	neuter(txn.Failure)
+}
