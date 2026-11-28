@@ -2218,7 +2218,8 @@ text or Go changed (rule #8).
 - **Coordinator decision (etcd-grove-03), recorded** (ledger 2026-11-28 "`HistoryRevs` / `CheckShared`: `RevsLBelow`",
   premise table's `OutRevsBelow` row): `HistoryRevs.spec`'s post gains `RevsLBelow R`; `rvOfMsg(out.ErrMsg)`'s bound
   goes into `storeDoOk`'s `OutRevsBelow`.
-- **Drafted, unchecked**: `/shared/tmp/k846-wip.patch` (`git apply` on this branch): `RecBelow` in `HistRevsDefs`
+- **Drafted** (`etc/lean-check.py` of `HistoryRevs.lean` with the patch: 0 errors, the `sorry`s only; the fk-lean1
+  worktree still holds the patched files, uncommitted): `/shared/tmp/k846-wip.patch` (`git apply` on this branch): `RecBelow` in `HistRevsDefs`
   (premise of `HistoryRevs.spec`, post `∧ RevsLBelow R`, `SharedModelDefs` imported by the spec); `OutRevsBelow`
   (`Calls.lean`, now importing `HistRevsDefs`) gains `rvOfMsgL y.ErrMsg' < B` and the decoded items' bound (**ask
   the coordinator** to confirm the items half, ledger); `HistoryRevs.wp_proof`: `S` becomes `uint.nat v < 2^62 ∧ v ∈
