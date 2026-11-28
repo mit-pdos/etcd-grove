@@ -414,8 +414,9 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 its `Authenticate`'s simple token (the same user, the same header, so the same request id): the
 rounds of `Authenticate`'s retry loop under the interceptor's request id. -/
 def authnFamRq (rq0 rq : apply.IRRModel) : Prop :=
-  ∃ am am0 : apply.AuthenticateModel, rq.authenticate = some am ∧ rq0.authenticate = some am0 ∧
-    rq0 = { rq with authenticate := some { am with simpleToken := am0.simpleToken } }
+  (∃ am am0 : apply.AuthenticateModel, rq.authenticate = some am ∧ rq0.authenticate = some am0 ∧
+    rq0 = { rq with authenticate := some { am with simpleToken := am0.simpleToken } }) ∧
+  rq.txn = none ∧ apply.noSideEffect rq = false
 
 /-- (etcd#21401 follow-up 4) The data `d` are of the family of the data `d0`'s request. -/
 def famSib (d0 d : List w8) : Prop :=
@@ -426,6 +427,22 @@ def famSib (d0 d : List w8) : Prop :=
 def claimOk (b : Bool) (d0 d : List w8) : Prop := if b then famSib d0 d else d0 = d
 
 theorem claimOk_false (d0 d : List w8) : claimOk false d0 d = (d0 = d) := rfl
+
+/-- (etcd#21401 follow-up 4) A family's request is never waived (`apply.Apply` applies it, its
+ranges none). -/
+theorem waived_false_of_famSib (d0 d : List w8) (rq : apply.IRRModel) (x x' : apply.ApplyKV)
+    (out : apply.ApplyOut) (hs : famSib d0 d) (hdec : apply.irrDecode d = some rq)
+    (hst : apply.applyStep rq true x x' out) : out.waived = false := by
+  obtain ⟨rq0', rq', -, hd', -, htx, hns⟩ := hs
+  rw [hdec] at hd'
+  cases hd'
+  cases out with
+  | skipped => exact absurd hst.1 (by rw [hns]; decide)
+  | rejected => rfl
+  | dispatched o skip =>
+    cases skip
+    · rfl
+    · have := hst.1 rfl; rw [htx] at this; cases this
 
 /-- **A committed entry's id claimed** (persistent; D19c): a normal entry whose data decode to a
 request with an id was claimed for its data under that id by the incarnation of some key `k` (R2c:
@@ -2649,9 +2666,12 @@ the member's prefix, so no registration condition `reqWaitR ρ E id Ψ` holds at
 (the lease-grant plan's 2.6, 2026-11-03: `resultΨ` carries the grant's answer, at the lessor's
 names, which the stand-in `E₀` does not know). -/
 def reqWaitNone (ρ : ReqNames) (id : w64) : IProp GF :=
-  iprop(□ ∀ (d : List w8) (rq : apply.IRRModel) (γf : GName) (F : mvcc.Log),
+  iprop((□ ∀ (d : List w8) (rq : apply.IRRModel) (γf : GName) (F : mvcc.Log),
     idClaim ρ.ids id d γf -∗ floorAt γf F -∗
-    ⌜apply.irrDecode d = some rq ∧ idPfx id = ρ.ids.pfx⌝ -∗ False)
+    ⌜apply.irrDecode d = some rq ∧ idPfx id = ρ.ids.pfx⌝ -∗ False) ∗
+    -- (etcd#21401 follow-up 4) nor a family's claim of the incarnation
+    (□ ∀ (d0 : List w8) (γf : GName),
+      id ↪[ρ.ids.issued]□ (some (d0, γf, ρ.ids.key, true) : Option IdClaimV) -∗ False))
 
 instance reqWaitNone_persistent (ρ : ReqNames) (id : w64) :
     Persistent (reqWaitNone (GF := GF) ρ id) := by
@@ -2661,24 +2681,13 @@ theorem reqWaitNone_none (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) :
     reqWaitNone (GF := GF) ρ id ⊢ □ ∀ Ψ, reqWaitR ρ E id Ψ -∗ False := by
   iintro #H
   iunfold reqWaitNone at H
+  icases H with ⟨#H, -⟩
   imodintro
   iintro %Ψ HR
   iunfold reqWaitR at HR
   icases HR with ⟨%d, %rq, %γf, %F, Hc, Hf, %Hp⟩
   iapply H $$ %d %rq %γf %F Hc Hf
   ipureintro; exact ⟨Hp.1, Hp.2.2⟩
-
-theorem reqWaitNone_of (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) :
-    (□ ∀ Ψ, reqWaitR (GF := GF) ρ E id Ψ -∗ False) ⊢ reqWaitNone ρ id := by
-  iintro #H
-  iunfold reqWaitNone
-  imodintro
-  iintro %d %rq %γf %F Hc Hf %Hp
-  iapply H $$ %(resultΨ E ρ rq F)
-  iunfold reqWaitR
-  iexists d, rq, γf, F
-  iframe Hc Hf
-  ipureintro; exact ⟨Hp.1, rfl, Hp.2⟩
 
 /-- **The server's wait** `s.w` (persistent): a `wait.Wait` (`wait.New`'s contract) with the
 server's registration condition, the ids `ρ.ids`, the registered ids' map `ρ.wait`, and some

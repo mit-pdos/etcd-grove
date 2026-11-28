@@ -448,14 +448,51 @@ theorem appliedErrM_intro (on : Bool) (E : apply.AEnv GF) (ρ : ReqNames) (rq' :
   iframe Hres Hc Hm Ht
   ipureintro; exact hs
 
-/-- **The server's registration condition, in the auth mode `on`** (`reqWaitR` with `resultΨM`). -/
-def reqWaitRM (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64)
+/-- **The registration condition of a data's claim, in the auth mode `on`** (`reqWaitR` with
+`resultΨM`). -/
+def reqWaitRMb (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64)
     (Ψ : GoInterface → IProp GF) : IProp GF :=
   iprop(∃ (d : List w8) (rq : apply.IRRModel) (γf : GName) (F : mvcc.Log), idClaim ρ.ids id d γf ∗
     floorAt γf F ∗ ⌜apply.irrDecode d = some rq ∧ Ψ = resultΨM on E ρ rq F ∧ idPfx id = ρ.ids.pfx⌝)
 
+/-- (etcd#21401 follow-up 4) **The result a family's proposer expects** (auth on): the
+`*apply.Result` of applying some request of the family of `d0` (some data `d` of it), as
+`resultΨOn`'s but for the entry it is of (a family's rounds may propose the same data twice). -/
+def resultΨFam (E : apply.AEnv GF) (ρ : ReqNames) (d0 : List w8) (x : GoInterface) : IProp GF :=
+  iprop(∃ (d : List w8) (rq : apply.IRRModel) (F : mvcc.Log) (ar : Loc) (lb : mvcc.Log)
+      (st : auth.AuthState) (lt : LeaseTable),
+    ⌜famSib d0 d ∧ apply.irrDecode d = some rq⌝ ∗
+    ⌜x = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.apply.Result.ty) #ar⌝ ∗
+    apply.resTrace ar ∗ resultIsWOn E ρ.rd rq F ar lb st lt)
+
+/-- (etcd#21401 follow-up 4) **A family's registration condition**: the id claimed by the
+incarnation for the family of `d0`, the expectation the family's result. -/
+def reqWaitFam (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) (Ψ : GoInterface → IProp GF) :
+    IProp GF :=
+  iprop(∃ (d0 : List w8) (γf : GName),
+    id ↪[ρ.ids.issued]□ (some (d0, γf, ρ.ids.key, true) : Option IdClaimV) ∗
+    ⌜Ψ = resultΨFam E ρ d0 ∧ idPfx id = ρ.ids.pfx⌝)
+
+/-- **The server's registration condition, in the auth mode `on`** (`reqWaitR` with `resultΨM`;
+etcd#21401 follow-up 4: with auth on, a family's too). -/
+def reqWaitRM (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) :
+    w64 → (GoInterface → IProp GF) → IProp GF :=
+  match on with
+  | false => reqWaitRMb false ρ E
+  | true => fun id Ψ => iprop(reqWaitRMb true ρ E id Ψ ∨ reqWaitFam ρ E id Ψ)
+
 theorem reqWaitRM_false (ρ : ReqNames) (E : apply.AEnv GF) :
     reqWaitRM (GF := GF) false ρ E = reqWaitR ρ E := rfl
+
+theorem reqWaitRM_true (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) (Ψ : GoInterface → IProp GF) :
+    reqWaitRM (GF := GF) true ρ E id Ψ = iprop(reqWaitRMb true ρ E id Ψ ∨ reqWaitFam ρ E id Ψ) := rfl
+
+theorem reqWaitRM_of_b (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64)
+    (Ψ : GoInterface → IProp GF) :
+    reqWaitRMb (GF := GF) on ρ E id Ψ ⊢ reqWaitRM on ρ E id Ψ := by
+  cases on
+  · exact .rfl
+  · rw [reqWaitRM_true]; iintro H; ileft; iexact H
 
 /-- **The server's wait, in the auth mode `on`** (`waitInv` with `reqWaitRM`). -/
 def waitInvM (on : Bool) (w : GoInterface) (ρ : ReqNames) (E : apply.AEnv GF) : IProp GF :=

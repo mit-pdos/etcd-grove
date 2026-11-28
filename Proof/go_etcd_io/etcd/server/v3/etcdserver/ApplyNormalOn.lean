@@ -611,17 +611,28 @@ theorem kvAppliedLOn_cert (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.A
 /-- **No registration in the mode `on` either** (a conf change's id: `entryWaitOk`'s refutation of
 `reqWaitR`, at `reqWaitRM on`: the same claim, at the mode-off result). -/
 theorem reqWaitRM_none (on : Bool) (ρ : ReqNames) (E : apply.AEnv GF) (id : w64) :
-    (□ ∀ Ψ, reqWaitR (GF := GF) ρ E id Ψ -∗ False) ⊢ □ ∀ Ψ, reqWaitRM on ρ E id Ψ -∗ False := by
-  iintro #H
+    reqWaitNone (GF := GF) ρ id ⊢ □ ∀ Ψ, reqWaitRM on ρ E id Ψ -∗ False := by
+  iintro #Hn
+  ihave #H := reqWaitNone_none ρ E id $$ Hn
+  iunfold reqWaitNone at Hn
+  icases Hn with ⟨-, #Hnf⟩
   imodintro
   iintro %Ψ HR
-  iunfold reqWaitRM at HR
-  icases HR with ⟨%d, %rq, %γf, %F, Hc, Hf, %Hp⟩
-  iapply H $$ %(resultΨ E ρ rq F)
-  iunfold reqWaitR
-  iexists d, rq, γf, F
-  iframe Hc Hf
-  ipureintro; exact ⟨Hp.1, rfl, Hp.2.2⟩
+  cases on
+  · rw [reqWaitRM_false]
+    iapply H $$ %Ψ HR
+  · rw [reqWaitRM_true]
+    icases HR with (HR | HR)
+    · iunfold reqWaitRMb at HR
+      icases HR with ⟨%d, %rq, %γf, %F, Hc, Hf, %Hp⟩
+      iapply H $$ %(resultΨ E ρ rq F)
+      iunfold reqWaitR
+      iexists d, rq, γf, F
+      iframe Hc Hf
+      ipureintro; exact ⟨Hp.1, rfl, Hp.2.2⟩
+    · iunfold reqWaitFam at HR
+      icases HR with ⟨%d0, %γf, #Hc, -⟩
+      iapply Hnf $$ %d0 %γf Hc
 
 /-- The member's registry, from the server's view in the mode (`isServer_waitIs`'s). -/
 theorem isServerM_waitIs (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)

@@ -1718,7 +1718,15 @@ theorem EtcdServer.apply.wp_proofOn
           iframe %Hp
           iapply reqWaitNone_none $$ Hn
         icases Hccw with ⟨#Hccf, %Hcb⟩
-        ihave #HccfM := reqWaitRM_none true ρ E (ccIdOf m.data) $$ Hccf
+        ihave #Hn' : iprop(reqWaitNone ρ (ccIdOf m.data)) $$ []
+        · have he : entryWaitOk ρ E m =
+              iprop(reqWaitNone ρ (ccIdOf m.data) ∗
+                ⌜ccPolOk ρ.raft.raft m.data⌝) := by
+            unfold entryWaitOk; rw [ite_eq_right (by rw [h1]; decide)]
+          rw [he]
+          icases Hewo with ⟨#Hn, -⟩
+          iexact Hn
+        ihave #HccfM := reqWaitRM_none true ρ E (ccIdOf m.data) $$ Hn'
         (try wp_auto)
         have hpre : (stLoaded γ st').pending = false ∧ m.index = (stLoaded γ st').p + 1 ∧
             uint.Z (stLoaded γ st').p < uint.Z m.index ∧
@@ -2120,7 +2128,15 @@ theorem EtcdServer.apply.wp_proofOn
             iframe %Hp
             iapply reqWaitNone_none $$ Hn
           icases Hccw with ⟨#Hccf, %Hcb⟩
-          ihave #HccfM := reqWaitRM_none true ρ E (ccIdOf m.data) $$ Hccf
+          ihave #Hn' : iprop(reqWaitNone ρ (ccIdOf m.data)) $$ []
+          · have he : entryWaitOk ρ E m =
+                iprop(reqWaitNone ρ (ccIdOf m.data) ∗
+                  ⌜ccPolOk ρ.raft.raft m.data⌝) := by
+              unfold entryWaitOk; rw [ite_eq_right (by rw [h1]; decide)]
+            rw [he]
+            icases Hewo with ⟨#Hn, -⟩
+            iexact Hn
+          ihave #HccfM := reqWaitRM_none true ρ E (ccIdOf m.data) $$ Hn'
           (try wp_auto)
           have hρr : ρ.raft = γr.raft := by rw [← Hrd]
           have hokc : ccApplyOkM γr.raft cm := by rw [← hρr]; exact Hcb cm Hdec

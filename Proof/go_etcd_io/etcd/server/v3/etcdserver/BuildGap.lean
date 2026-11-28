@@ -80,9 +80,14 @@ theorem batchWaitOk_of_work (ρ : ReqNames) (E : apply.AEnv GF) (L : List EntryM
     rotate_left
     · ipureintro; exact hcl m hm ht
     iunfold reqWaitNone
-    iintro !> %d %rq %γf %F #Hc0 - -
-    ihave #Hc0a := idClaimAny_of ρ.ids (W64 0) d γf $$ Hc0
-    iapply idClaim_noZero ρ.ids d γf $$ HNZ Hc0a
+    isplitl
+    · iintro !> %d %rq %γf %F #Hc0 - -
+      ihave #Hc0a := idClaimAny_of ρ.ids (W64 0) d γf $$ Hc0
+      iapply idClaim_noZero ρ.ids d γf $$ HNZ Hc0a
+    · iintro !> %d0 %γf #Hc0
+      iunfold idNoZero at HNZ
+      ihave %Hag := ghostMapElem_agree $$ HNZ Hc0
+      cases Hag
 
 /-- **The claims of a committed log** (2026-10-27): those of the server's log of requested
 entries, every entry of a committed log `A` being a filler (which claims nothing) or of the same

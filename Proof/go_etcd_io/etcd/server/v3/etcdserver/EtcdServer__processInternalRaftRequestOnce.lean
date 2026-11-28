@@ -215,7 +215,8 @@ local macro "piro_tail" : tactic => `(tactic| (
     wp_apply HReg $$ %id %true %(resultΨM on E ρ rq' F) [Hslot] as %ch Hres
     · iframe Hslot
       imodintro
-      iunfold reqWaitRM
+      iapply reqWaitRM_of_b
+      iunfold reqWaitRMb
       iexists bs, rq', γf, F
       iframe Hclaim Hfl
       ipureintro; exact ⟨Hdec, rfl, Hpfx⟩

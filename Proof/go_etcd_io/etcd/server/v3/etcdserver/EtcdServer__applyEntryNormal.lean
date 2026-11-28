@@ -1225,7 +1225,46 @@ local macro "trig_on" : tactic => `(tactic| (
   iright; iright
   iunfold waitTrig
   iintro %Ψ HR
-  iunfold reqWaitRM at HR
+  rw [reqWaitRM_true]
+  icases HR with (HR | HR)
+  rotate_left
+  · -- (etcd#21401 follow-up 4) a family's registration: the entry's claim is the family's, the
+    -- result the family's (of the entry's request, one of the family's), never waived
+    iunfold reqWaitFam at HR
+    icases HR with ⟨%d0', %γf', #Hcl', %Hp'⟩
+    obtain ⟨hΨ, -⟩ := Hp'
+    subst hΨ
+    ihave %Hag := idClaim_entry_agree ρ.ids id _ _ $$ Hcl' Hcl0
+    simp only [Prod.mk.injEq] at Hag
+    obtain ⟨hd0, -, -, hb⟩ := Hag
+    subst hd0
+    have hsib : famSib d0' m.data := by rw [← hb] at Hcok; exact Hcok
+    have hwv : out.waived = false := waived_false_of_famSib d0' m.data rq x x' out hsib hdec Hstep0.1
+    iunfold resultΨFam
+    iexists m.data, rq, F, ar, x.log, sa, (kvLeasesOn γr.kv srvAuthSt0 A)
+    isplitr
+    · ipureintro; exact ⟨hsib, hdec⟩
+    isplitr
+    · ipureintro; rfl
+    isplitl [HTr]
+    · iexact HTr
+    iunfold resultIsWOn
+    isplitr
+    · ipureintro; exact Har0
+    iexists x, x', out
+    iframe HRes Hcert HMint Hcx' Hrcx' HGA HVA
+    isplitr
+    · ipureintro; exact ⟨Hstep0.1, Hstep0.2, rfl, hwv, Htie⟩
+    isplitr [HAu]; rotate_left
+    · isplitr
+      · iexact HtA
+      iframe HAu
+      ipureintro; exact Hwfl
+    iunfold appliedWit
+    iexists m.index
+    rw [Hrd]
+    iframe Hcm HLpre Hmono
+  iunfold reqWaitRMb at HR
   icases HR with ⟨%d', %rq', %γf', %F', #Hcl', #Hfl', %Hp'⟩
   obtain ⟨hd', hΨ, -⟩ := Hp'
   subst hΨ
