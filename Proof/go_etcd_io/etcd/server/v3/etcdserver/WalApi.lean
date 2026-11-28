@@ -244,8 +244,8 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
     iapply (hRel q sn mp dq dq' md sd γd img Rm i m Q)
     iexact HR
   iintro !>
-  iintro %sized %σ %id %cid
-  iapply (hClose sized σ id cid)
+  iintro %sized %σ %id %cid %Hs
+  iapply (hClose sized σ id cid Hs)
   iexact HR
 
 /-- The storage is an interface value (spec review 2: what the laws' `si` is). -/
