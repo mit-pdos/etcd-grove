@@ -2181,3 +2181,29 @@ in `RunStore.wp_proof` (no `Link`/`Results` reaches it): the tail after `RunLin2
 
 **Build of record**: `7a333e1e21` + this note, fk-lean1, exit 0 (K8-42's 12 targets; one `sorry` warning in k8s/dist,
 `RunStore.wp_proof`'s WIP; log `/shared/tmp/k844-build1.log`). `etc/tier-check.py --check`: ok.
+
+## Handoff K8-45 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, top-level statement, trusted text or Go changed (rule #8). **WIP `sorry`**: one,
+in `RunStore.wp_proof` (no `Link`/`Results` reaches it): right after the `HistoryRevs` call.
+
+- **Coordinator decisions (etcd-grove-03), recorded**: `storeDoOk`'s `remote.Do(…, StoreAttempt)` fix (no `#`) is
+  **accepted**; nothing discharges it yet. **`GenInA`**: approved to add `GenInA x` to `distS`'s `ioOk` if
+  `k8setcd3S`'s does not supply it. **Not needed**: `k8setcd3S`'s `ioOk` carries `GenInA x`; `distS_opsIoOk_pure`
+  joins it with `distS`'s own pure part (`Input_intoVal_inj` identifies the two boxed inputs). `distS` unchanged.
+- **Done** (`RunStore.lean`): the `comp` string (atomic loads, `itoa`, `wp_join`); the observer's `History`
+  (`wp_join` over `lsl ↦* lops ∗ obs_ptr ↦ obs`); `HistoryRevs` via `distS_opsIoOk_pure`, `exists_boxed_xs` (the
+  boxed `xs`), `opsInFit_of_boxed` (`OpsIn wkKeysL`/`OpsFit`), `lin_hist_lists` and `historyRevs_premises`.
+- **Blocked: `CheckShared`** (ledger 2026-11-28 "`HistoryRevs` / `CheckShared`: `RevsLBelow`", **for coordinator
+  decision**): its premise `RevsLBelow R` (every revision of `R`, `byKey`/`fastByKey` included, below `2^62`) does
+  not follow from `HistoryRevs.spec`'s post (only `AnchorsOk` and nonzero anchors). Proposed: `HistoryRevs`' post
+  adds "every revision of `R` is one recorded for some operation" (exact `recL`, export.go:219-264; the proof's
+  `allSt` tracks the coarser `insL` already), and a per-operation bound on `recL`; the one revision no spec bounds is
+  `rvOfMsg(out.ErrMsg)` for a message not of `preMsgL` form: add it to `storeDoOk`'s `OutRevsBelow` (undischarged)
+  or to `distS`'s `ioOk`. The rest of the bound: `inOkD`'s `∀ y, InRevsBelow` (unconditional, pick `y`), `Gen`'s
+  cached-object bound, `OutRevsBelow`. Then `CheckShared` (its other premises are at hand: `Hwf`,
+  `seedSharedL_*`, `HistOk` from `Hl`, `RevsBelow` from `Hops`, `seeded`/`Hh0`/`Hhs` to persist) and
+  `storeLin_shared`; then `FailureFree`, `NoForeign`, `RealCheck` + `storeLin_real`.
+
+**Build of record**: see the commit after this note (fk-lean1, K8-42's 12 targets, `/shared/tmp/k841-targets.txt`;
+log `/shared/tmp/k845-build1.log`). `etc/tier-check.py --check`: see the report.
