@@ -9671,6 +9671,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the read); the law is proved (`readCall_law_holds`), no longer a hypothesis of `Sys.try.wp_proof`. No
   top-level statement changes; no axiom.
 - **Decision.** Untrusted specs, proved here (S6, #48).
+
+## 2026-11-28: `HistoryRevs.spec` has no size bound for `slices.Sort` (k8s-dist K9-16)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/HistoryRevs.lean`, `HistoryRevs.spec`.
+- **Defect.** `HistoryRevs` sorts `r.anchors` (all of `all`'s keys) and each `r.byKey[k]`/`r.fastByKey[k]`
+  with `slices.Sort`, whose spec (`Spec/slices/Sort.lean`, Perennial's `slices.Sort.spec`) takes
+  `xs.length ≤ 2 ^ 62`. Those lengths are the sizes of maps the function builds (`GMap.size A` for
+  `all`, the per-key maps' sizes), and nothing in the spec bounds them: Go never calls `len` on them
+  (`wp_map_len_lt`, which K9-14 planned on, needs a `len` call, and gives only `< 2 ^ 63`), and
+  Perennial's map model has no size bound of its own. The number of keys is at most the number of
+  `num`/`obj` calls: 6 per operation plus each watch's decoded events plus each list's decoded items.
+- **Evidence.** The ops loop is proved (K9-16, `HistoryRevs.wp_proof`); the tail's first `slices.Sort`
+  needs `GMap.size A ≤ 2 ^ 62`, and the context has no fact about `A`'s size.
+- **Proposed change.** Add a premise bounding that count, e.g. `histCost xs ≤ 2 ^ 62` with
+  `histCost xs := Σ_{(x, y) ∈ xs} (6 + (decWEventsL y.WEvents').getD [] |>.length +
+  (decItemRVsL y.Items').getD [] |>.length)`, and carry `GMap.size A ≤ n` (and the per-key maps' sizes
+  `≤ n`) in `allSt`, `n` the calls so far (`Hnum'`/`Hobj'` take `n` to `n + 1`). Its caller (step 5's
+  check) discharges it from the history's size (the run's step bound). Alternative: a premise
+  bounding the length of every string of the history and `xs.length`.
+- **Decision (coordinator etcd-grove-03, 2026-11-28).** Add the premise `histCost xs ≤ 2 ^ 62` (an internal
+  spec, not a top-level one); track the map sizes in `allSt`. Done (K9-17): `opCost`/`histCost` in
+  `HistRevsDefs.lean` (`opCost` counts 7, not the 6 proposed above: `MinRV`, `PreRV`, the cached object,
+  `ErrRV`, `ListRV`, `RV`, the error message; plus the decoded events and items). The sizes are bounded
+  not by a call count but by a fixed key set: `allSt S` keeps every key of `all` and of `byKey`'s maps in
+  `S = xs.flatMap insL` (each `num`/`obj` call site shows its value is in `insL x y`), so
+  `GMap.size ≤ (xs.flatMap insL).length = histCost xs` (`size_le_of_keys`, `histCost_eq`); this left the
+  ops loop's 25 `allSt_mono` weakenings untouched. Discharge at step 5: see Handoff K9-17.
 ## 2026-11-28: `kvModel`/`kvLeases` (and so `kvRevLbZ`/`kvRevLb`) -- the fold of the auth-aware model from `srvAuthSt0` (nomode N1b-2)
 
 - **Spec.** `kvModel`, `kvLeases` (`Proof/.../etcdserver/InvRequest.lean`), the vocabulary of `kvRevLbZ`/`kvRevLb`,
@@ -9852,3 +9879,91 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   unchanged (the joint step, later); the derived instances (`raft.Step.untraced`, the no-snapshot and traced
   ones, `stepFollower.untraced`) keep their narrower premise.
 - **Decision.** coordinator-E 2026-11-25, #44 (the exemption: option (a), as `MsgReadIndex` is).
+
+## 2026-11-28: the dist KV axioms' shape premises dropped (nomode N5 item 1)
+
+- **Spec.** `KV_DeleteOn_dist.spec` (`Spec/.../examples/etcd/dist/KVDeleteOnDist.lean`), `Txn_CommitOn_dist.spec`
+  (`Spec/.../examples/etcd/dist/TxnCommitOnDist.lean`); both interim trust-boundary axioms.
+- **Defect.** Premises `auth.reqShape key rangeEnd ∧ kvShapeAll (irrDeleteRange …)` (Delete) and
+  `∀ tw, … → kvShapeAll (irrTxn tw)` (Txn's write arm), added 2026-11-27 (`onpairs-deleteon.md`,
+  `txnshape-narrowing.md`) because the auth model then granted empty/inverted ranges Go refuses. Since N1b-1 the
+  model's verdict is `auth.coversX`, Go's exact one for every range, and the in-process twins
+  (`client_delete_on`, `client_txn_on`) have no shape premise: the premises only narrowed the axioms.
+- **Evidence.** `notes/axiom-review/n5-item1.md` (independent review, SOUND, no conditions; remark: inverted-range
+  verdicts rely on the fork's (key, range end) permission sort); Go test `examples/axiomcx/n5item1/` (three-member
+  auth-on cluster at fork `18ab647b0`, 16 Delete/Txn cases incl. nested, all as the model).
+- **Change.** The premises dropped (a strengthening of the two axioms); callers (`authwork.work_deleteD`,
+  `work_commitD`, `WorkDist`, `dist/client/RunAuthLease`) stop proving them; `etc/dist-axiom-diff-allow.txt`
+  lines updated. Trust base unchanged in count (364 axioms).
+- **Decision.** coordinator-E (Upamanyu's delegation), on #50; the etcd_safe owner's branch `etcd-safe-n5/2026-11-28`.
+## 2026-11-28: the compaction's FirstIndex, "every stored key ≥ lo" under an exact-FirstIndex flag (hraft_robust lo, dsc)
+
+- **Spec.** `NewRaft.spec` (hraft); `logOk` (takes `rc.fx`); `isRaft`/`raftIfaces`; `logWin`'s compaction and discard
+  disjuncts; `stWin`'s `LastVoteCand` disjunct; `srvDead` (the `lo` authority); `dead_vacant` (`hfx`); `durNamesOwn`.
+- **Defect.** The compaction's `FirstIndex` is "some index" in the generic log-store contract, so a compaction
+  `DeleteRange(mn, mx)` with `mn` above the smallest key leaves stored keys below the new `lo` (`logCell_compact`), and
+  `RecOk`'s prefix clause does not follow after a crash; a surviving discard window could not be fired (no range); a
+  surviving `LastVoteCand` write lent nothing (r6x R6, R7).
+- **Evidence.** `compactLogsWithTrailing` (snapshot.go:217-245, from takeSnapshot and installSnapshot) against `isLogStore`
+  (iface/Stores.lean); the disk's exact `FirstIndex` (`disk_isLogStoreFirst`) keeps the clause; `deadCore_recPrefix`,
+  `dead_discard_empty`, `dead_compact_lo`, `dead_voteCand(V)` proved.
+- **Change.** `RCtx.fx : Bool` (default false; the crash kit true). `NewRaft`'s premise `⌜X.lat = none⌝ ∨ isLogStoreFirst`
+  becomes `⌜X.lat = none ∧ rc.fx = false⌝ ∨ isLogStoreFirst`; `isRaft` keeps `⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗
+  isLogStoreFirst`; `logOk` gains, under `rc.fx`, "every stored key ≥ lo"; `DurNames.lo` with `loLb`; the compaction's
+  window carries `⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn`, the discard's its range; `stWin`'s `LastVoteCand` disjunct lends
+  `srvVq rc s` with `s.vterm < s.term`; the `.fstore` window op is `k = j` only. The nocrash kit runs at `fx = false`, unchanged.
+- **Decision.** The hraft_robust lead 2 (options 1+2 of lo's analysis; no Go change).
+- **dsc's part.** `logWin`'s main-write disjunct carries `discLo rc s p op` (a discard `mn..mx`: `⌜rc.fx = false⌝ ∨
+  ⌜|s.log| ≤ mx⌝ ∗ (⌜mn ≤ 1⌝ ∨ loLb rc mn)`); `srvDead` gains the `lo` authority; `dead_snapfire`'s install case returns
+  `deadCore X'` with the `pw`, `st`, `sv` halves and the `lo` authority; `bootDiscard_win` takes `discLo`.
+
+## 2026-11-28: the kit disk's constructors over a caller-booted store; the sink's servers under the length bound (hraft_robust R6)
+
+- **Spec.** `disk.Open`, `disk.Fresh`, `disk.FreshSnaps`, `disk.OpenSnaps`; `Sink.Close`'s `hQc`, `snaps_sink_isSink`,
+  `snaps_isSnapStore`; new `disk_boot_img`, `diskCrash_nv`, `snapsCrash_nv` (`Dsverify/{Spec,Proof}/.../hraftnet/disk/`).
+- **Defect.** Each constructor allocated its store's invariant inside the call, so a crash during the call left the
+  restartable server's crash wand without the store's names (no `diskCrash`/`durInv_crash` for `dir/raft`, `dir/snap`);
+  and raft's `snapWin` gives the snapshot's servers slice only under `|b| < 2^63`, which `hQc` did not assume.
+- **Evidence.** `rserver`'s per-generation invariant `rgInv` and its crash wand `rg_crash` (r6), proved over the new specs.
+- **Change.** The caller boots the store first (`disk_boot*`/`snap_boot*`), records its generation in its own invariant and
+  passes `diskInv g` with the record half; `Open`/`Fresh`/`FreshSnaps` return `isDisk`/`isSnaps`; `OpenSnaps` takes two
+  chained atomic updates on the caller's `durSt` (a read, then the boot, its private post the decoded generation) and needs a
+  decodable file; `hQc` gains `b.length < 2^63 →`. `ServerR` is the only caller.
+- **Decision.** The hraft_robust lead 2 (r6 Q2, Q3).
+
+## 2026-11-28: rserver.ServerR, cmd/rserver1..6 (new specs, hraft_robust R6)
+
+- **Spec.** `rserver.ServerR.spec`, `rserver.readN0.spec`, `rserver.awaitConfDurable.spec`; the commands' `wp_main`.
+- **What they say.**
+  - `ServerR` runs one generation from the server's persistent share, the generation's invariant `rgInv` (at phase
+    `pre`) and the main goroutine's resources (`rgMain`).
+  - `readN0` is a read atomic update on the marker's `durSt`, giving `n0Res (n0Of s.cur)`.
+  - `awaitConfDurable` takes either `known ≠ 0` (a restart, needing only the address protocol), or `known = 0` with a
+    future channel `Fulfill γf (confOk γc)` and the broadcast channel `persisted` (`.Unknown`).
+- **Go change** (approved by coordinator-E, Q1). ServerR reads the marker and waits for n0 before creating the
+  transport and registering its receiver (GOCHANGES.md). The transport's spec takes the drawn protocol.
+- **Decision.** r6.
+
+## 2026-11-28: hraft's porcupine model over a list of appends (#48, Upamanyu's requirement; approved by zeldovich)
+
+- **Spec.** The kit's store and model (`Kit.lean`: `HInOk`, `HOut`, `outBound`, `regB`, `encOutB`; `ModelStep.lean`,
+  `ModelSet.lean`: `goStep`, `GoInv`, `Sim`; `ModelDefs.lean`: `regRep`, `regS`, `wp_step`, `Gen.spec` → `newGen.spec`);
+  the FSM (`service/FsmDefs.lean`: `Reg`, `applyEnt`, `regOf`, `resOf`, `encodeReg`, `storeInv`, `snapVal`;
+  `service/Store.read.spec`, `service/encodeState.spec`, `ApiDefs.rdClaim`); the frontier (`KitQ.lean`: `KG.nc`, `idTok`,
+  `idInv`, `kitPre`, `kit_start`, `putsElem`, `regShort`, `firedOut_respAt`, `kit_claim`; `KitRead.lean`: `readOut_eq`,
+  `kit_rdClaim`); porcupine's `stepSpec`/`stepCtxSpec` (`Proof/github_com/anishathalye/porcupine/Defs.lean`).
+- **Defect.** A register cannot show a committed command applied twice (two identical puts leave one put's state), so
+  the check missed the class of bug a restart's replay after a snapshot restore produces.
+- **Change.** The kit's Go (notes/dsv-hraft.md, "Appends", the six changes) and its specs: the store is the list's bytes,
+  a put appends its 8-byte element, a read answers `(true, list)`; outputs at most `outBound = 2^63 - 16` bytes; the Go
+  model's state `(L, P)` (pending appends with their `At`) is exactly the model's set (`Sim`, an equivalence).
+  `newGen.spec` takes `0 < nc < 2^32` (`make` of the counters). Porcupine's `Step` premise is `k + 1 < 2^60` (was
+  `k < 2^60`): A1 found `sim_step` false otherwise (after `2^59 + 1` known appends the longest configuration exceeds any
+  encodable bound, so the model accepts a read answered not-found, which Go's step refuses); the checker steps the state
+  at its stack's depth, below the history's length, so it proves the stronger premise (`checkSingle`'s `hfsl`); gryff,
+  rabia and quepaxa's `Model` proofs pass `(by omega)`. The list's length at the frontier (R1) is bounded by counting the
+  committed puts' distinct ids, for any client count `m ≤ 8` (`regOf_bound`).
+- **Evidence.** A1's counterexample (`/shared/tmp/ps2/hraft/append/a1/REQUESTS.md`); `TestModelAppend`, `TestControlDup`,
+  `TestControlHonest`; every proof re-proved, both top-level theorems' Lean text unchanged.
+- **Decision.** The hraft append lead (zeldovich's approval for hraft; the porcupine premise is a strengthening for every
+  instance and is proved by the checker).

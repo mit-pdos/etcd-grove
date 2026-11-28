@@ -90,12 +90,12 @@ structure KitG (G : GoString → IProp GF) : Prop where
   e_internal_poll : G pkg_id.internal.poll = isPkgInit (PROP := IProp GF) pkg_id.internal.poll
   e_os : G pkg_id.os = isPkgInit (PROP := IProp GF) pkg_id.os
   e_net : G pkg_id.net = isPkgInit (PROP := IProp GF) pkg_id.net
-  e_unicode_utf8 : G pkg_id.unicode.utf8 = isPkgInit (PROP := IProp GF) pkg_id.unicode.utf8
-  e_strconv : G pkg_id.strconv = isPkgInit (PROP := IProp GF) pkg_id.strconv
   e_cmp : G pkg_id.cmp = isPkgInit (PROP := IProp GF) pkg_id.cmp
   e_iter : G pkg_id.iter = isPkgInit (PROP := IProp GF) pkg_id.iter
   e_slices : G pkg_id.slices = isPkgInit (PROP := IProp GF) pkg_id.slices
   e_sort : G pkg_id.sort = isPkgInit (PROP := IProp GF) pkg_id.sort
+  e_unicode_utf8 : G pkg_id.unicode.utf8 = isPkgInit (PROP := IProp GF) pkg_id.unicode.utf8
+  e_strconv : G pkg_id.strconv = isPkgInit (PROP := IProp GF) pkg_id.strconv
   e_internal_abi : G pkg_id.internal.abi = isPkgInit (PROP := IProp GF) pkg_id.internal.abi
   e_reflect : G pkg_id.reflect = isPkgInit (PROP := IProp GF) pkg_id.reflect
   e_fmt : G pkg_id.fmt = isPkgInit (PROP := IProp GF) pkg_id.fmt
@@ -224,14 +224,6 @@ theorem wf_net {G : GoString → IProp GF} (h : KitG G) :
     GetIsPkgInitProp pkg_id.net G :=
   And.intro h.e_net ⟨wf_context h, wf_errors h, wf_os h, wf_internal_poll h, wf_syscall h, wf_time h, wf_io h, True.intro⟩
 
-theorem wf_unicode_utf8 {G : GoString → IProp GF} (h : KitG G) :
-    GetIsPkgInitProp pkg_id.unicode.utf8 G :=
-  And.intro h.e_unicode_utf8 True.intro
-
-theorem wf_strconv {G : GoString → IProp GF} (h : KitG G) :
-    GetIsPkgInitProp pkg_id.strconv G :=
-  And.intro h.e_strconv ⟨wf_errors h, wf_internal_strconv h, wf_internal_stringslite h, wf_unicode_utf8 h, True.intro⟩
-
 theorem wf_cmp {G : GoString → IProp GF} (h : KitG G) :
     GetIsPkgInitProp pkg_id.cmp G :=
   And.intro h.e_cmp True.intro
@@ -247,6 +239,14 @@ theorem wf_slices {G : GoString → IProp GF} (h : KitG G) :
 theorem wf_sort {G : GoString → IProp GF} (h : KitG G) :
     GetIsPkgInitProp pkg_id.sort G :=
   And.intro h.e_sort ⟨wf_math_bits h, wf_slices h, True.intro⟩
+
+theorem wf_unicode_utf8 {G : GoString → IProp GF} (h : KitG G) :
+    GetIsPkgInitProp pkg_id.unicode.utf8 G :=
+  And.intro h.e_unicode_utf8 True.intro
+
+theorem wf_strconv {G : GoString → IProp GF} (h : KitG G) :
+    GetIsPkgInitProp pkg_id.strconv G :=
+  And.intro h.e_strconv ⟨wf_errors h, wf_internal_strconv h, wf_internal_stringslite h, wf_unicode_utf8 h, True.intro⟩
 
 theorem wf_internal_abi {G : GoString → IProp GF} (h : KitG G) :
     GetIsPkgInitProp pkg_id.internal.abi G :=
@@ -370,7 +370,7 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
 
 theorem wf_github_com_hashicorp_raft_examples_hraftnet {G : GoString → IProp GF} (h : KitG G) :
     GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet G :=
-  And.intro h.e_github_com_hashicorp_raft_examples_hraftnet ⟨wf_io h, wf_net h, wf_strconv h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_hashicorp_raft_examples_hraftnet_rpctransport h, wf_github_com_hashicorp_raft_examples_hraftnet_service h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_errors h, wf_github_com_hashicorp_raft h, wf_net_rpc h, wf_github_com_hashicorp_raft_examples_snapstore h, True.intro⟩
+  And.intro h.e_github_com_hashicorp_raft_examples_hraftnet ⟨wf_io h, wf_net h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_hashicorp_raft_examples_hraftnet_rpctransport h, wf_github_com_hashicorp_raft_examples_hraftnet_service h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_errors h, wf_github_com_hashicorp_raft h, wf_net_rpc h, wf_strconv h, wf_github_com_hashicorp_raft_examples_snapstore h, True.intro⟩
 
 theorem wfO_errors {G : GoString → IProp GF} (h : KitG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.errors (gOff S G) :=
@@ -492,16 +492,6 @@ theorem wfO_net {G : GoString → IProp GF} (h : KitG G) (S : List GoString)
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.net ∉ ownedPkgs) (hS _ hm))).trans
     h.e_net) ⟨wfO_context h S hS, wfO_errors h S hS, wfO_os h S hS, wfO_internal_poll h S hS, wfO_syscall h S hS, wfO_time h S hS, wfO_io h S hS, True.intro⟩
 
-theorem wfO_unicode_utf8 {G : GoString → IProp GF} (h : KitG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.unicode.utf8 (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.unicode.utf8 ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_unicode_utf8) True.intro
-
-theorem wfO_strconv {G : GoString → IProp GF} (h : KitG G) (S : List GoString)
-    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.strconv (gOff S G) :=
-  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.strconv ∉ ownedPkgs) (hS _ hm))).trans
-    h.e_strconv) ⟨wfO_errors h S hS, wfO_internal_strconv h S hS, wfO_internal_stringslite h S hS, wfO_unicode_utf8 h S hS, True.intro⟩
-
 theorem wfO_cmp {G : GoString → IProp GF} (h : KitG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.cmp (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.cmp ∉ ownedPkgs) (hS _ hm))).trans
@@ -521,6 +511,16 @@ theorem wfO_sort {G : GoString → IProp GF} (h : KitG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.sort (gOff S G) :=
   And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.sort ∉ ownedPkgs) (hS _ hm))).trans
     h.e_sort) ⟨wfO_math_bits h S hS, wfO_slices h S hS, True.intro⟩
+
+theorem wfO_unicode_utf8 {G : GoString → IProp GF} (h : KitG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.unicode.utf8 (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.unicode.utf8 ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_unicode_utf8) True.intro
+
+theorem wfO_strconv {G : GoString → IProp GF} (h : KitG G) (S : List GoString)
+    (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.strconv (gOff S G) :=
+  And.intro ((gOff_ne S G _ (fun hm => (by decide : pkg_id.strconv ∉ ownedPkgs) (hS _ hm))).trans
+    h.e_strconv) ⟨wfO_errors h S hS, wfO_internal_strconv h S hS, wfO_internal_stringslite h S hS, wfO_unicode_utf8 h S hS, True.intro⟩
 
 theorem wfO_internal_abi {G : GoString → IProp GF} (h : KitG G) (S : List GoString)
     (hS : ∀ q ∈ S, q ∈ ownedPkgs) : GetIsPkgInitProp pkg_id.internal.abi (gOff S G) :=

@@ -1,6 +1,6 @@
 // Package hraftnet is the hraft kit (notes/dsv-hraft.md), an instance of examples/lib/remote:
 // hashicorp/raft's servers over net/rpc (the transport of package rpctransport), each with a
-// one-register state machine and an API service, five clients each on a machine of its own, and
+// state machine that keeps a list of appended elements and an API service, five clients each on a machine of its own, and
 // an orchestrator that changes the cluster's membership and checks the clients' history with
 // porcupine. 1+NC+NS machines, each a command of cmd/:
 //
@@ -9,17 +9,17 @@
 //     random server (or the leader a random server names) for a random membership change of a
 //     random server (AddVoter, AddNonvoter, DemoteVoter, RemoveServer), a leadership transfer or a
 //     snapshot; then remote.Check of NC
-//     clients' operations against the register with pending writes (Model);
+//     clients' operations against the list of appends with pending appends (Model);
 //   - client machine c (Client): remote.ServeClient whose operation is a write through the log
 //     (Apply), or a read in one of three ways: through the log, after a Barrier, or with
 //     VerifyLeader after a barrier of the server's term (op), each tried at the servers in turn
 //     until one takes it;
 //   - server machine id, 1 <= id <= NS (Server, server.go): raft over this kit's net/rpc
 //     transport (package rpctransport), bootstrapped with servers 1..n0 as voters if id <= n0 (the
-//     others start empty, non-members until a leader adds them), with the register as its state
+//     others start empty, non-members until a leader adds them), with the list as its state
 //     machine and its API (package service).
 //
-// A write whose outcome is unknown (appended but its future failed, or no answer) is answered
+// A write (an append of a fresh element) whose outcome is unknown (appended but its future failed, or no answer) is answered
 // Out{Unknown: true}: it may have taken effect, may take effect later, or never. A read that no
 // server answers is unknown too, and constrains nothing. Faults (lost, late, cut connections)
 // come from the network; nothing here makes any.
@@ -28,7 +28,7 @@ package hraftnet
 import (
 	"io"
 	"net"
-	"strconv"
+	"sync/atomic"
 	"time"
 
 	"github.com/anishathalye/porcupine"
@@ -108,10 +108,10 @@ func awaitConf(addr string, ch chan uint64) {
 	}
 }
 
-// --- the model: one register with pending writes
+// --- the model: a list of appends, with pending appends
 
-// In is an operation's input: a write of V (Put), or a read in one of the ways (Way: WayLog,
-// WayBarrier, WayVerify).
+// In is an operation's input: an append of the element V (Put; an 8-byte id, newGen's), or a read
+// of the whole list in one of the ways (Way: WayLog, WayBarrier, WayVerify).
 type In struct {
 	Put bool
 	Way uint64
@@ -121,33 +121,52 @@ type In struct {
 // WayLog is a read through the log (a get command).
 const WayLog uint64 = 0
 
-// Out is an operation's output: unknown, or a write's success, or a read's answer (Found, and
-// the value V if found).
+// ElemLen is an element's length: an append's element is 8 bytes (opID's layout).
+const ElemLen = 8
+
+// Out is an operation's output: unknown, or an append's success, or a read's answer (Found, and
+// the list V: its elements concatenated, in the order they were applied).
 type Out struct {
 	Unknown bool
 	Found   bool
 	V       string
 }
 
-// State is the model's state: the register (Present, V) and the writes pending.
-type State struct {
-	Present bool
-	V       string
-	Pend    []string
+// pend is an append whose outcome is unknown: its element, and the length of the list of the
+// appends known to precede it when it became pending (it took effect after those, if at all).
+type pend struct {
+	V  string
+	At int
 }
 
-// pushPend is p with v appended (a fresh slice).
-func pushPend(p []string, v string) []string {
-	q := make([]string, len(p)+1)
-	copy(q, p)
-	q[len(p)] = v
+// State is the model's state: the list (the elements of the appends that took effect, in order),
+// and the appends pending.
+type State struct {
+	Log  []string
+	Pend []pend
+}
+
+// pushLog is l with v appended (a fresh slice).
+func pushLog(l []string, v string) []string {
+	q := make([]string, len(l)+1)
+	copy(q, l)
+	q[len(l)] = v
 	return q
 }
 
-// findPend is the index of a write of v pending in p, and whether there is one.
-func findPend(p []string, v string) (int, bool) {
+// pushPend is p with x appended (a fresh slice).
+func pushPend(p []pend, x pend) []pend {
+	q := make([]pend, len(p)+1)
+	copy(q, p)
+	q[len(p)] = x
+	return q
+}
+
+// findPend is the index of an append of v pending in p that may take effect after the list's
+// first k elements (its At is at most k), and whether there is one.
+func findPend(p []pend, v string, k int) (int, bool) {
 	for i := 0; i < len(p); i++ {
-		if p[i] == v {
+		if p[i].V == v && p[i].At <= k {
 			return i, true
 		}
 	}
@@ -155,8 +174,8 @@ func findPend(p []string, v string) (int, bool) {
 }
 
 // erasePend is p without its element i (a fresh slice).
-func erasePend(p []string, i int) []string {
-	q := make([]string, 0, len(p))
+func erasePend(p []pend, i int) []pend {
+	q := make([]pend, 0, len(p))
 	for j := 0; j < len(p); j++ {
 		if j != i {
 			q = append(q, p[j])
@@ -165,13 +184,56 @@ func erasePend(p []string, i int) []string {
 	return q
 }
 
-// step is the model's step from s on input in with output o: an unknown write becomes pending,
-// an unknown read changes nothing; a write sets the register; a read answers the register's
-// value, or the value of a pending write, which takes effect then.
+// split8 is v cut into its 8-byte elements, if its length is a multiple of 8.
+func split8(v string) ([]string, bool) {
+	if len(v)%ElemLen != 0 {
+		return nil, false
+	}
+	var r []string
+	for k := 0; k < len(v); k += ElemLen {
+		r = append(r, v[k:k+ElemLen])
+	}
+	return r, true
+}
+
+// match says whether the list r a read answered is s.Log with some of the pending appends
+// inserted, each at most once and each after the first At elements of s.Log; and the state after
+// the read: the list r, the appends still pending (each now after all of r). It matches r's
+// elements in order, each with the next element of s.Log if equal, else with a pending append of
+// that element that may come there (greedy: taking the next element of s.Log first is never
+// worse, and a pending append that may come at one place may come at any later one).
+func match(s State, r []string) (bool, State) {
+	k := 0
+	p := s.Pend
+	for j := 0; j < len(r); j++ {
+		if k < len(s.Log) && r[j] == s.Log[k] {
+			k++
+		} else {
+			i, ok := findPend(p, r[j], k)
+			if !ok {
+				return false, s
+			}
+			p = erasePend(p, i)
+		}
+	}
+	if k != len(s.Log) {
+		return false, s
+	}
+	q := make([]pend, len(p))
+	for i := 0; i < len(p); i++ {
+		q[i] = pend{V: p[i].V, At: len(r)}
+	}
+	return true, State{Log: r, Pend: q}
+}
+
+// step is the model's step from s on input in with output o: an unknown append becomes pending
+// (after the list as it is), an unknown read changes nothing; an append adds its element at the
+// list's end; a read answers the list, with any of the pending appends that took effect by then
+// in it, each once, in some order consistent with when it was made (match).
 func step(s State, in In, o Out) (bool, State) {
 	if o.Unknown {
 		if in.Put {
-			return true, State{Present: s.Present, V: s.V, Pend: pushPend(s.Pend, in.V)}
+			return true, State{Log: s.Log, Pend: pushPend(s.Pend, pend{V: in.V, At: len(s.Log)})}
 		}
 		return true, s
 	}
@@ -179,27 +241,40 @@ func step(s State, in In, o Out) (bool, State) {
 		if o.Found || o.V != "" {
 			return false, s
 		}
-		return true, State{Present: true, V: in.V, Pend: s.Pend}
+		return true, State{Log: pushLog(s.Log, in.V), Pend: s.Pend}
 	}
-	if !o.Found {
-		if o.V != "" {
-			return false, s
-		}
-		return !s.Present, s
+	r, ok := split8(o.V)
+	if !o.Found || !ok {
+		return false, s
 	}
-	if s.Present && s.V == o.V {
-		return true, s
-	}
-	if i, ok := findPend(s.Pend, o.V); ok {
-		return true, State{Present: true, V: o.V, Pend: erasePend(s.Pend, i)}
-	}
-	return false, s
+	return match(s, r)
 }
 
-// Model is the register with pending writes, as a porcupine model. Its Equal is always false
-// (porcupine then never merges two states it reached; only slower): a state does not determine the
-// executions it stands for (a pending write may have taken effect before a later write overwrote
-// it, or not), so equal states need not be the same model state.
+// equal says whether a and b are the same state: the same list and the same pending appends (each
+// element and At), in the same order.
+func equal(a, b State) bool {
+	if len(a.Log) != len(b.Log) || len(a.Pend) != len(b.Pend) {
+		return false
+	}
+	for i := 0; i < len(a.Log); i++ {
+		if a.Log[i] != b.Log[i] {
+			return false
+		}
+	}
+	for i := 0; i < len(a.Pend); i++ {
+		if a.Pend[i].V != b.Pend[i].V || a.Pend[i].At != b.Pend[i].At {
+			return false
+		}
+	}
+	return true
+}
+
+// Model is the list of appends with pending appends, as a porcupine model: every append takes
+// effect at most once, at the list's end, between its call and its return (one of unknown outcome:
+// at any time after its call, or never), and a read returns the whole list. Its Equal is exact: a
+// state determines the executions it stands for (the list, and the appends still pending with
+// where they may go; a pending append's input is its element's), so two equal states are the same
+// model state, and porcupine merges them.
 func Model() porcupine.Model {
 	return porcupine.Model{
 		Init: func() any { return State{} },
@@ -207,7 +282,7 @@ func Model() porcupine.Model {
 			ok, s := step(state.(State), input.(In), output.(Out))
 			return ok, s
 		},
-		Equal: func(a, b any) bool { return false },
+		Equal: func(a, b any) bool { return equal(a.(State), b.(State)) },
 	}
 }
 
@@ -226,6 +301,30 @@ func decStr(b []byte) (string, []byte, bool) {
 	return string(b[1 : 1+n]), b[1+n:], true
 }
 
+// encLStr appends s to b, its length (8 bytes, little-endian) first.
+func encLStr(b []byte, s string) []byte {
+	n := uint64(len(s))
+	for i := uint64(0); i < 8; i++ {
+		b = append(b, byte(n>>(8*i)))
+	}
+	return append(b, []byte(s)...)
+}
+
+// decLStr is the string encLStr put at b's start and the rest of b, if b starts with one.
+func decLStr(b []byte) (string, []byte, bool) {
+	if len(b) < 8 {
+		return "", nil, false
+	}
+	n := uint64(0)
+	for i := uint64(0); i < 8; i++ {
+		n = n | uint64(b[i])<<(8*i)
+	}
+	if uint64(len(b))-8 < n {
+		return "", nil, false
+	}
+	return string(b[8 : 8+n]), b[8+n:], true
+}
+
 // flag is 1 for true, 0 for false.
 func flag(x bool) byte {
 	if x {
@@ -235,8 +334,9 @@ func flag(x bool) byte {
 }
 
 // Codec is the model's inputs and outputs on the wire between the orchestrator and the client
-// machines: an input is the put flag, the way, then V; an output the unknown and found flags,
-// then V.
+// machines: an input is the put flag, the way, then V (its length in a byte); an output the unknown
+// and found flags, then V (its length in 8 bytes: a read's list may be long). An append's input is
+// decoded only with an 8-byte element and way 0 (newGen makes no other).
 func Codec() remote.Codec {
 	return remote.Codec{
 		EncIn: func(in any) []byte {
@@ -251,17 +351,20 @@ func Codec() remote.Codec {
 			if !ok || len(r) != 0 {
 				return nil, false
 			}
+			if b[0] == 1 && (len(v) != ElemLen || b[1] != 0) {
+				return nil, false
+			}
 			return In{Put: b[0] == 1, Way: uint64(b[1]), V: v}, true
 		},
 		EncOut: func(out any) []byte {
 			o := out.(Out)
-			return encStr([]byte{flag(o.Unknown), flag(o.Found)}, o.V)
+			return encLStr([]byte{flag(o.Unknown), flag(o.Found)}, o.V)
 		},
 		DecOut: func(b []byte) (any, bool) {
 			if len(b) < 2 || b[0] > 1 || b[1] > 1 {
 				return nil, false
 			}
-			v, r, ok := decStr(b[2:])
+			v, r, ok := decLStr(b[2:])
 			if !ok || len(r) != 0 {
 				return nil, false
 			}
@@ -273,14 +376,24 @@ func Codec() remote.Codec {
 	}
 }
 
-// Gen is a client's next input, at random: a write (one in two) of a value "v<c>.<n>" (n random),
-// or a read in a random way.
-func Gen(c int) any {
-	n := primitive.RandomUint64()
-	if n%2 == 0 {
-		return In{Put: true, Way: 0, V: "v" + strconv.Itoa(c) + "." + strconv.Itoa(int((n/2)%1000000))}
+// newGen is a generator of nc clients' inputs (nc > 0): client c's next input, at random, is an
+// append (one in two) of a fresh element, opID(c, k) for client c's k-th append (k counted from 1,
+// by an atomic counter of the client's: the elements of distinct appends differ, so an element
+// that occurs twice in a list was applied twice), or a read in a random way. (A client index past
+// nc, which remote.Check never passes, shares the counter of c mod nc.)
+func newGen(nc uint64) func(int) any {
+	ctr := make([]*atomic.Uint64, nc)
+	for i := uint64(0); i < nc; i++ {
+		ctr[i] = new(atomic.Uint64)
 	}
-	return In{Put: false, Way: (n / 2) % 3, V: ""}
+	return func(c int) any {
+		n := primitive.RandomUint64()
+		if n%2 == 0 {
+			k := ctr[uint64(c)%nc].Add(1)
+			return In{Put: true, Way: 0, V: string(opID(uint64(c), k))}
+		}
+		return In{Put: false, Way: (n / 2) % 3, V: ""}
+	}
 }
 
 // attempt is AttemptMs as a duration.
@@ -309,7 +422,7 @@ func chooseOps() uint64 {
 // remoteCheck checks NC clients' operations, ops each: remote.Check panics if porcupine rejects
 // the history (it runs to completion, with no timeout).
 func remoteCheck(ops uint64) {
-	remote.Check(Model(), ClientAddrs(), Codec(), Gen, int(ops), attempt())
+	remote.Check(Model(), ClientAddrs(), Codec(), newGen(NC), int(ops), attempt())
 }
 
 // The admin's requests (API methods), by kind.

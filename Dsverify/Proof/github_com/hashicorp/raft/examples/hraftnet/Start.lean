@@ -205,8 +205,11 @@ theorem hraft_start :
   icases BigSepL.bigSepL_append.1 $$ Hs with ⟨Hsv, Hscf⟩
   imod mapCtx_alloc (Gg := hG.goose_globalGS) (I := HIn) ⊤ clientAddrs orchBud (by decide)
     with ⟨%ρ, %Hρ, #Hmap, Hunits⟩
-  imod kit_start (GF := GF) seqs0 with ⟨%g, Hkp, Hst, #Hid, Hseqs⟩
-  have hv : ghostVar (GF := GF) (A := service.Reg) g.st (1 : Qp).half none ⊢
+  imod kit_start (GF := GF) 5 seqs0 (by decide)
+    (seqBound_insert (by decide) <| seqBound_insert (by decide) <| seqBound_insert (by decide) <|
+      seqBound_insert (by decide) <| seqBound_insert (by decide) (seqBound_empty 5))
+    with ⟨%g, -, Hkp, Hst, #Hid, Hseqs⟩
+  have hv : ghostVar (GF := GF) (A := service.Reg) g.st (1 : Qp).half [] ⊢
       (regR (GF := GF) (Gg := hG.goose_globalGS) g.st).sysState
         (regR (GF := GF) (Gg := hG.goose_globalGS) g.st).B.init := .rfl
   ihave Hst := hv $$ Hst

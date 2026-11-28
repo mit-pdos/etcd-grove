@@ -1,6 +1,6 @@
 /-
 `hraftnet.remoteCheck`'s proof (vr's `Orch.wp_proof`'s check): remote's `Check(Model(), ClientAddrs(),
-Codec(), Gen, ops, attempt())` against the register's porcupine model `regS` of the far side's store
+Codec(), newGen(NC), ops, attempt())` against the list's porcupine model `regS` of the far side's store
 `regR g` (`regS_pendDec`, `regR_encOut_inj`), with the masks `pendN_kit`, `lintestN_kit` and the call
 budgets `orchBud`.
 -/
@@ -44,7 +44,7 @@ theorem remoteCheck.wp_proof
     (wp_Model : Model.spec (GF := GF) (hG := hG))
     (wp_ClientAddrs : ClientAddrs.spec (GF := GF))
     (wp_Codec : Codec.spec (GF := GF) (hG := hG))
-    (wp_Gen : Gen.spec (GF := GF) (hG := hG))
+    (wp_newGen : newGen.spec (GF := GF) (hG := hG))
     (wp_attempt : attempt.spec (GF := GF)) :
     remoteCheck.spec (GF := GF) := by
   intro g γp ops hops1 hops2 hrb
@@ -63,6 +63,7 @@ theorem remoteCheck.wp_proof
   imod ownSlice_persist _ _ _ $$ Haddrs with #Haddrs
   imodintro
   wp_apply (wp_Codec g) as %cd #Hcd
+  wp_apply (wp_newGen (W64 5) (by decide) (by decide)) as %gf #Hgf
   wp_apply wp_attempt as %d -
   ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
   have hlen' : sint.Z addrs.len = 5 := by
@@ -76,10 +77,8 @@ theorem remoteCheck.wp_proof
     $$ [Hlib Hbud]
   · iframe #
     iframe Hlib Hbud
-    iapply (show isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ⊢
-        EtcdGrove.lintest.genSpec (GF := GF) (functions github_com.hashicorp.raft.examples.hraftnet.Gen [])
-          (fun x => iprop(∃ i, ⌜x = (regR (GF := GF) (Gg := hG.goose_globalGS) g).iv i⌝)) from wp_Gen)
-    iexact Hpkg
+    unfold regR
+    iexact Hgf
   iapply HΦ
   itrivial
 

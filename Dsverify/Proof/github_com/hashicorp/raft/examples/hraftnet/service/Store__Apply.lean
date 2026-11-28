@@ -1,6 +1,6 @@
 /-
 The proof of `service.Store.Apply` (adapted from dsverify-lab's hr3 `store__Apply.lean`, 241f27e):
-the register moves past the command, the frontier with it if it was at the FSM's prefix
+the list moves past the command, the frontier with it if it was at the FSM's prefix
 (`frontier_apply`).
 -/
 module
@@ -43,7 +43,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Apply.wp_proof
   wp_apply (lc := 1) wp_with_defer as %defer Hdefer
   wp_apply wp_Mutex_Lock $$ [$Hlock] as ⟨Hlocked, Hinv⟩
   unfold storeInv fsmOwn
-  icases Hinv with ⟨%es, #Hpre, #Hflb, Halb2, Hpres, Hval, Hidx, %Hes⟩
+  icases Hinv with ⟨%es, #Hpre, #Hflb, Halb2, Hlog, Hidx, %Hes⟩
   unfold durBound
   imod Hdb $$ %k Hdur with %Hk62
   ihave %Hag := monoNatAuthOwn_agree _ _ _ _ _ $$ Hown Halb2
@@ -100,15 +100,14 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Apply.wp_proof
         rw [← Hdlen.1, List.take_length]
         rfl
       have hput : isPut e.data := ⟨hlen9, by rw [hbr]; rfl⟩
-      have hreg : regOf (es ++ ns ++ [e]) = some (putVal e.data) := by
+      have hreg : regOf (es ++ ns ++ [e]) = regOf es ++ putVal e.data := by
         rw [regOf_step es ns e Hns.2]; simp [applyEnt, Hk.2, hput]
+      have hsub' : subslice 9 (sint.nat lv.Data'.len) e.data = putVal e.data := hsub
       have hresp : respAt (es ++ ns ++ [e]) = result.mk false [] := by
         rw [respAt_step es ns e Hns.2]; simp [respOf, hput]
-      wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hpres Hval Hidx]
+      wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hlog Hidx]
       · inext; iexists es ++ ns ++ [e]; rw [hreg, Hlen', ← hk1]
-        rw [hIw]
-        simp only [Option.isSome_some, Option.getD_some]
-        rw [← hsub]
+        rw [hIw, ← hsub']
         iframe; iframe #; ipureintro; exact ⟨hI62, hlastc⟩
       try wp_auto
       iapply HΦ
@@ -122,9 +121,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Apply.wp_proof
         intro h; apply Hif; have := h.2; rw [hbr] at this; simpa using this
       have hreg : regOf (es ++ ns ++ [e]) = regOf es := by
         rw [regOf_step es ns e Hns.2]; simp [applyEnt, hnp]
-      have hresp : respAt (es ++ ns ++ [e]) = result.mk (regOf es).isSome ((regOf es).getD []) := by
+      have hresp : respAt (es ++ ns ++ [e]) = result.mk true (regOf es) := by
         rw [respAt_step es ns e Hns.2]; simp [respOf, hnp, resOf]
-      wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hpres Hval Hidx]
+      wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hlog Hidx]
       · inext; iexists es ++ ns ++ [e]; rw [hreg, Hlen', ← hk1]
         rw [hIw]
         iframe; iframe #; ipureintro; exact ⟨hI62, hlastc⟩
@@ -140,9 +139,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Apply.wp_proof
       intro h; apply Hif; have := h.1; have := Hdlen.1; word
     have hreg : regOf (es ++ ns ++ [e]) = regOf es := by
       rw [regOf_step es ns e Hns.2]; simp [applyEnt, hnp]
-    have hresp : respAt (es ++ ns ++ [e]) = result.mk (regOf es).isSome ((regOf es).getD []) := by
+    have hresp : respAt (es ++ ns ++ [e]) = result.mk true (regOf es) := by
       rw [respAt_step es ns e Hns.2]; simp [respOf, hnp, resOf]
-    wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hpres Hval Hidx]
+    wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hlog Hidx]
     · inext; iexists es ++ ns ++ [e]; rw [hreg, Hlen', ← hk1]
       rw [hIw]
       iframe; iframe #; ipureintro; exact ⟨hI62, hlastc⟩

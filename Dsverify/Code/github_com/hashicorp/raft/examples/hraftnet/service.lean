@@ -122,9 +122,9 @@ noncomputable def New [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def waitFuture [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/hashicorp/raft/examples/hraftnet/service.waitFuture"
 
-/-- NewStore is an empty register.
+/-- NewStore is an empty list.
 
-    go: service.go:44:6 -/
+    go: service.go:43:6 -/
 noncomputable def NewStore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Store.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType Store.ty)))) (Val #())))
@@ -137,35 +137,23 @@ noncomputable def NewStore.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Store.ty)))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "$res0")))))
 
-/-- encodeState is the store's state as a string: "0" with no value, else "1" and the value.
+/-- encodeState is the store's state as a string: "L" and the list.
 
-    go: service.go:49:6 -/
+    go: service.go:48:6 -/
 noncomputable def encodeState.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "present"
-  (Lam "value"
+  (LamV "log"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "value" (App (Val (GoInstruction (GoAlloc go.string))) (Var "value"))
-  (Let "present" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "present"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"1")) (App (Val (GoInstruction (GoLoad go.string))) (Var "value"))))
+  (Let "log" (App (Val (GoInstruction (GoAlloc go.string))) (Var "log"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"L")) (App (Val (GoInstruction (GoLoad go.string))) (Var "log"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "present")))
-  (Let "$r0" (Val #(go!"0"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #())))))))
-  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0")))))
 
-/-- go: service.go:56:17 -/
+/-- go: service.go:52:17 -/
 noncomputable def Store.Apply.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "l"
@@ -179,8 +167,8 @@ noncomputable def Store.Apply.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.Log.ty go!"Index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Log.ty)))) (Var "l"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert result.ty (go.GoType.InterfaceType [])))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Store.ty go!"present"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))))
-  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Store.ty go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))))
+  (Let "$r0" (App (Val (GoInstruction (Convert result.ty (go.GoType.InterfaceType [])))) (Let "$v0" (Val #true)
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Store.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))))
   (App (Val (GoInstruction (CompositeLiteral result.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"found")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"value")) (ElementExpression go.string (Var "$v1")))])))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -189,10 +177,8 @@ noncomputable def Store.Apply.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0"))))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (App (Val (GoInstruction (GoOp GoGe go.uint64))) (Pair (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.Log.ty go!"Data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Log.ty)))) (Var "l"))))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0")))) (Val CmdHdr))) (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (GoLoad go.byte))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType go.byte)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.Log.ty go!"Data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Log.ty)))) (Var "l")))) (Val #(W64 0))))) (Val CmdPut))) (Val #false)))
-  (Let "$r0" (Val #true)
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.Log.ty go!"Data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Log.ty)))) (Var "l"))))
-  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val CmdHdr)) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s"))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Store.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s")))) (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.hashicorp.raft.Log.ty go!"Data"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Log.ty)))) (Var "l"))))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType go.byte)))) (Pair (Pair (Var "$s") (Val CmdHdr)) (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$s"))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert result.ty (go.GoType.InterfaceType [])))) (App (Val (GoInstruction (CompositeLiteral result.ty))) (LiteralValue [])))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -201,9 +187,7 @@ noncomputable def Store.Apply.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.InterfaceType [])))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Store.ty go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))) (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef Store.ty go!"present"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))) (Var "$r0"))))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Store.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))) (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -219,9 +203,9 @@ noncomputable def Store.Apply.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "$res0"))))))
 
 /-- StoreConfiguration makes the store a raft.ConfigurationStore: raft hands it every committed
-    configuration entry, in index order with the commands. The register ignores them.
+    configuration entry, in index order with the commands. The list ignores them.
 
-    go: service.go:70:17 -/
+    go: service.go:65:17 -/
 noncomputable def Store.StoreConfiguration.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "index"
@@ -234,9 +218,9 @@ noncomputable def Store.StoreConfiguration.impl [GooseExts] [GoGlobalContext] : 
   (Val #()))))))
   (Val #())))))
 
-/-- read is the register's value now (a read of the FSM's state outside the log).
+/-- read is the list now (a read of the FSM's state outside the log).
 
-    go: service.go:73:17 -/
+    go: service.go:68:17 -/
 noncomputable def Store.read.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -246,8 +230,8 @@ noncomputable def Store.read.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Store.ty)))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$v0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Store.ty go!"present"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))))
-  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Store.ty go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))))
+  (Let "$r0" (Let "$v0" (Val #true)
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Store.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))))
   (App (Val (GoInstruction (CompositeLiteral result.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"found")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"value")) (ElementExpression go.string (Var "$v1")))]))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -266,7 +250,7 @@ noncomputable def Store.read.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Persist writes the index of the last command applied, "|", and the encoded state.
 
-    go: service.go:87:21 -/
+    go: service.go:81:21 -/
 noncomputable def snapshot.Persist.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sn"
   (Lam "sink"
@@ -275,9 +259,8 @@ noncomputable def snapshot.Persist.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "sn" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType snapshot.ty)))) (Var "sn"))
   (Let "sink" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.SnapshotSink.ty))) (Var "sink"))
   (Let "$r0" (App (Val (GoInstruction (Convert go.string (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Let "$a0" (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef snapshot.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshot.ty)))) (Var "sn")))))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strconv.Itoa []))) (Val #())) (Var "$a0"))) (Val #(go!"|")))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef snapshot.ty go!"present"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshot.ty)))) (Var "sn"))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef snapshot.ty go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshot.ty)))) (Var "sn"))))
-  (App (App (App (Val (GoInstruction (FuncResolve encodeState []))) (Val #())) (Var "$a0")) (Var "$a1")))))))
+  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.strconv.Itoa []))) (Val #())) (Var "$a0"))) (Val #(go!"|")))) (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef snapshot.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType snapshot.ty)))) (Var "sn"))))
+  (App (App (Val (GoInstruction (FuncResolve encodeState []))) (Val #())) (Var "$a0"))))))
   (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -317,7 +300,7 @@ noncomputable def snapshot.Persist.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: service.go:96:21 -/
+/-- go: service.go:90:21 -/
 noncomputable def snapshot.Release.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "sn"
   (Lam BAnon
@@ -327,7 +310,7 @@ noncomputable def snapshot.Release.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (Val #()))))
 
-/-- go: service.go:98:17 -/
+/-- go: service.go:92:17 -/
 noncomputable def Store.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -339,9 +322,8 @@ noncomputable def Store.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert (go.GoType.PointerType snapshot.ty) _root_.Perennial.github_com.hashicorp.raft.FSMSnapshot.ty))) (App (Val (GoInstruction (GoAlloc snapshot.ty))) (Let "$v0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef Store.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))))
-  (Let "$v1" (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Store.ty go!"present"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))))
-  (Let "$v2" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Store.ty go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))))
-  (App (Val (GoInstruction (CompositeLiteral snapshot.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"index")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"present")) (ElementExpression go.bool (Var "$v1"))), (KeyedElement (some (KeyField go!"value")) (ElementExpression go.string (Var "$v2")))])))))))
+  (Let "$v1" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Store.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))))
+  (App (Val (GoInstruction (CompositeLiteral snapshot.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"index")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"log")) (ElementExpression go.string (Var "$v1")))]))))))
   (Let "$r1" (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -364,7 +346,7 @@ noncomputable def Store.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Restore makes the store's state the snapshot's. Raft hands it only snapshots Persist wrote: it
     panics on any other.
 
-    go: service.go:106:17 -/
+    go: service.go:100:17 -/
 noncomputable def Store.Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "r"
@@ -410,8 +392,6 @@ noncomputable def Store.Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (Convert go.int go.uint64))) (App (Val (GoInstruction (GoLoad go.int))) (Var "index")))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.byte))) (Pair (App (Val (GoInstruction (Index go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "st")) (Val #(W64 0)))) (Val #(W8 49))))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$s" (App (Val (GoInstruction (GoLoad go.string))) (Var "st"))
   (App (Val (GoInstruction (Slice go.string))) (Pair (Pair (Var "$s") (Val #(W64 1))) (App (App (Val (GoInstruction (FuncResolve go.len [go.string]))) (Val #())) (Var "$s")))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -422,9 +402,7 @@ noncomputable def Store.Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Store.ty go!"value"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))) (Var "$r0"))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef Store.ty go!"present"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))) (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Store.ty go!"log"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))) (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef Store.ty go!"index"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Store.ty)))) (Var "s"))) (Var "$r0"))))))))
   (App (Val doExecute)
@@ -483,7 +461,7 @@ noncomputable def Store.Restore.impl [GooseExts] [GoGlobalContext] : val :=
 /-- New is the API of raft r over the state machine fsm: raft's calls that take a timeout get
     enqueue, and a request waits for a raft future at most wait.
 
-    go: service.go:196:6 -/
+    go: service.go:189:6 -/
 noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "fsm"
@@ -509,7 +487,7 @@ noncomputable def New.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- waitFuture is f's error, and false if it does not come within d.
 
-    go: service.go:201:6 -/
+    go: service.go:194:6 -/
 noncomputable def waitFuture.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "d"
@@ -568,7 +546,7 @@ noncomputable def waitFuture.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Apply appends a command to the log and waits for its outcome.
 
-    go: service.go:215:15 -/
+    go: service.go:208:15 -/
 noncomputable def API.Apply.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "args"
@@ -674,7 +652,7 @@ noncomputable def API.Apply.impl [GooseExts] [GoGlobalContext] : val :=
     the read began, that a quorum still follows this server in that term; a term change in between
     makes the read fail. A read that fails has no effect.
 
-    go: service.go:243:15 -/
+    go: service.go:236:15 -/
 noncomputable def API.Read.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "args"
@@ -842,7 +820,7 @@ noncomputable def API.Read.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- done says whether f succeeded in time.
 
-    go: service.go:280:15 -/
+    go: service.go:273:15 -/
 noncomputable def API.done.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "f"
@@ -873,7 +851,7 @@ noncomputable def API.done.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0")))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: service.go:285:15 -/
+/-- go: service.go:278:15 -/
 noncomputable def API.AddVoter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "args"
@@ -900,7 +878,7 @@ noncomputable def API.AddVoter.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef AdminReply.ty go!"Ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AdminReply.ty)))) (Var "reply"))) (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: service.go:290:15 -/
+/-- go: service.go:283:15 -/
 noncomputable def API.AddNonvoter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "args"
@@ -927,7 +905,7 @@ noncomputable def API.AddNonvoter.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef AdminReply.ty go!"Ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AdminReply.ty)))) (Var "reply"))) (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: service.go:295:15 -/
+/-- go: service.go:288:15 -/
 noncomputable def API.DemoteVoter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "args"
@@ -953,7 +931,7 @@ noncomputable def API.DemoteVoter.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef AdminReply.ty go!"Ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType AdminReply.ty)))) (Var "reply"))) (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))
 
-/-- go: service.go:300:15 -/
+/-- go: service.go:293:15 -/
 noncomputable def API.RemoveServer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "args"
@@ -982,7 +960,7 @@ noncomputable def API.RemoveServer.impl [GooseExts] [GoGlobalContext] : val :=
 /-- LeadershipTransfer asks this server to hand its leadership to the server args names (an empty
     ID: to the server raft picks).
 
-    go: service.go:307:15 -/
+    go: service.go:300:15 -/
 noncomputable def API.LeadershipTransfer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "args"
@@ -1017,7 +995,7 @@ noncomputable def API.LeadershipTransfer.impl [GooseExts] [GoGlobalContext] : va
     gives its read lock a thread in the proof, since net/rpc's method goroutine lends none; as
     rpctransport's deliver).
 
-    go: service.go:331:15 -/
+    go: service.go:324:15 -/
 noncomputable def API.Status.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "args"
@@ -1120,7 +1098,7 @@ noncomputable def API.Status.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Snapshot asks this server to take a snapshot now (it compacts its log).
 
-    go: service.go:353:15 -/
+    go: service.go:346:15 -/
 noncomputable def API.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "args"
@@ -1213,17 +1191,15 @@ structure Store [GooseExts] where
   mk ::
   mu' : _root_.Perennial.sync.Mutex
   index' : w64
-  present' : Bool
-  value' : GoString
+  log' : GoString
 
 noncomputable instance Store.zero_val [GooseExts] : ZeroVal Store :=
-  ⟨Store.mk zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨Store.mk zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Store.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
 (go.field_decl.FieldDecl go!"index" go.uint64),
-(go.field_decl.FieldDecl go!"present" go.bool),
-(go.field_decl.FieldDecl go!"value" go.string)]
+(go.field_decl.FieldDecl go!"log" go.string)]
 
 @[irreducible] noncomputable def Store.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Store.fieldsUnsealed
@@ -1242,10 +1218,8 @@ class Store.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   set_mu : ∀ (x : Store) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet Store.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : Store)))
   get_index : ∀ (x : Store), go.IsGoStepPureDetTagged under (StructFieldGet Store.underlying go!"index") #x (Val #(x.index'))
   set_index : ∀ (x : Store) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Store.underlying go!"index") (PairV #x #y) (Val #(({ x with index' := y } : Store)))
-  get_present : ∀ (x : Store), go.IsGoStepPureDetTagged under (StructFieldGet Store.underlying go!"present") #x (Val #(x.present'))
-  set_present : ∀ (x : Store) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet Store.underlying go!"present") (PairV #x #y) (Val #(({ x with present' := y } : Store)))
-  get_value : ∀ (x : Store), go.IsGoStepPureDetTagged under (StructFieldGet Store.underlying go!"value") #x (Val #(x.value'))
-  set_value : ∀ (x : Store) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Store.underlying go!"value") (PairV #x #y) (Val #(({ x with value' := y } : Store)))
+  get_log : ∀ (x : Store), go.IsGoStepPureDetTagged under (StructFieldGet Store.underlying go!"log") #x (Val #(x.log'))
+  set_log : ∀ (x : Store) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet Store.underlying go!"log") (PairV #x #y) (Val #(({ x with log' := y } : Store)))
   method_set : go.MethodSetIs Store.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Store.ty) [(go!"Apply", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Log.ty)] false [(go.GoType.InterfaceType [])]))), (go!"Restore", (some (go.signature.Signature [_root_.Perennial.io.ReadCloser.ty] false [go.error]))), (go!"Snapshot", (some (go.signature.Signature [] false [_root_.Perennial.github_com.hashicorp.raft.FSMSnapshot.ty, go.error]))), (go!"StoreConfiguration", (some (go.signature.Signature [go.uint64, _root_.Perennial.github_com.hashicorp.raft.Configuration.ty] false []))), (go!"github.com/hashicorp/raft/examples/hraftnet/service.read", (some (go.signature.Signature [] false [result.ty])))]
   ptr_Apply_unfold : MethodUnfold (go.GoType.PointerType Store.ty) go!"Apply" Store.Apply.impl
@@ -1260,10 +1234,8 @@ attribute [instance] Store.TypeAssumptions.type_repr
   Store.TypeAssumptions.set_mu
   Store.TypeAssumptions.get_index
   Store.TypeAssumptions.set_index
-  Store.TypeAssumptions.get_present
-  Store.TypeAssumptions.set_present
-  Store.TypeAssumptions.get_value
-  Store.TypeAssumptions.set_value
+  Store.TypeAssumptions.get_log
+  Store.TypeAssumptions.set_log
   Store.TypeAssumptions.method_set
   Store.TypeAssumptions.ptr_method_set
   Store.TypeAssumptions.ptr_Apply_unfold
@@ -1275,16 +1247,14 @@ attribute [instance] Store.TypeAssumptions.type_repr
 structure snapshot [GooseExts] where
   mk ::
   index' : w64
-  present' : Bool
-  value' : GoString
+  log' : GoString
 
 noncomputable instance snapshot.zero_val [GooseExts] : ZeroVal snapshot :=
-  ⟨snapshot.mk zeroValDef zeroValDef zeroValDef⟩
+  ⟨snapshot.mk zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def snapshot.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"index" go.uint64),
-(go.field_decl.FieldDecl go!"present" go.bool),
-(go.field_decl.FieldDecl go!"value" go.string)]
+(go.field_decl.FieldDecl go!"log" go.string)]
 
 @[irreducible] noncomputable def snapshot.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   snapshot.fieldsUnsealed
@@ -1301,10 +1271,8 @@ class snapshot.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [G
   underlying : go.UnderlyingDirectedEq snapshot.ty snapshot.underlying
   get_index : ∀ (x : snapshot), go.IsGoStepPureDetTagged under (StructFieldGet snapshot.underlying go!"index") #x (Val #(x.index'))
   set_index : ∀ (x : snapshot) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet snapshot.underlying go!"index") (PairV #x #y) (Val #(({ x with index' := y } : snapshot)))
-  get_present : ∀ (x : snapshot), go.IsGoStepPureDetTagged under (StructFieldGet snapshot.underlying go!"present") #x (Val #(x.present'))
-  set_present : ∀ (x : snapshot) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet snapshot.underlying go!"present") (PairV #x #y) (Val #(({ x with present' := y } : snapshot)))
-  get_value : ∀ (x : snapshot), go.IsGoStepPureDetTagged under (StructFieldGet snapshot.underlying go!"value") #x (Val #(x.value'))
-  set_value : ∀ (x : snapshot) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet snapshot.underlying go!"value") (PairV #x #y) (Val #(({ x with value' := y } : snapshot)))
+  get_log : ∀ (x : snapshot), go.IsGoStepPureDetTagged under (StructFieldGet snapshot.underlying go!"log") #x (Val #(x.log'))
+  set_log : ∀ (x : snapshot) (y : GoString), go.IsGoStepPureDetTagged under (StructFieldSet snapshot.underlying go!"log") (PairV #x #y) (Val #(({ x with log' := y } : snapshot)))
   method_set : go.MethodSetIs snapshot.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType snapshot.ty) [(go!"Persist", (some (go.signature.Signature [_root_.Perennial.github_com.hashicorp.raft.SnapshotSink.ty] false [go.error]))), (go!"Release", (some (go.signature.Signature [] false [])))]
   ptr_Persist_unfold : MethodUnfold (go.GoType.PointerType snapshot.ty) go!"Persist" snapshot.Persist.impl
@@ -1314,10 +1282,8 @@ attribute [instance] snapshot.TypeAssumptions.type_repr
   snapshot.TypeAssumptions.underlying
   snapshot.TypeAssumptions.get_index
   snapshot.TypeAssumptions.set_index
-  snapshot.TypeAssumptions.get_present
-  snapshot.TypeAssumptions.set_present
-  snapshot.TypeAssumptions.get_value
-  snapshot.TypeAssumptions.set_value
+  snapshot.TypeAssumptions.get_log
+  snapshot.TypeAssumptions.set_log
   snapshot.TypeAssumptions.method_set
   snapshot.TypeAssumptions.ptr_method_set
   snapshot.TypeAssumptions.ptr_Persist_unfold
