@@ -238,7 +238,7 @@ noncomputable def NewUnixListener [GooseExts] [GoGlobalContext] : GoString :=
 /-- IsClosedConnError returns true if the error is from closing listener, cmux.
     copied from golang.org/x/net/http2/http2.go
 
-    go: listener.go:617:6 -/
+    go: listener.go:621:6 -/
 noncomputable def IsClosedConnError.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "err"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
