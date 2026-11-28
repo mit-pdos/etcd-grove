@@ -1,0 +1,41 @@
+{
+  "pr": 22927,
+  "title": "server: check the storage quota against the current backend",
+  "head": "2f944ad70270b9f301578461d91ab423f3a74757",
+  "merge_base": "6db057ed2d65aadea71d7ae912b4560c33af254d",
+  "base_commit": "c123838fbc",
+  "branch": "pr-nocrash/etcd-22927",
+  "fork_branch": "pr-22927-nocrash-goose-lean",
+  "outcome": "axiom-invalidated",
+  "theorem_axioms_unchanged": true,
+  "axioms_rereviewed": ["storage.NewBackendQuota.wp_proof: false of the PR's code as stated (be an interface value, the PR's Available calls b.be()); restated under the same name over a getter GoFunc with apply.quotaBackendFn R, post apply.isQuotaR R"],
+  "new_axioms": [],
+  "functions_reproved": ["apply.newQuotaApplierV3", "v3rpc.newBackendQuota", "v3rpc.quotaAlarmer.check"],
+  "first": {
+    "start_utc": "2026-11-27T20:51:23Z",
+    "end_utc": "2026-11-27T21:14:13Z",
+    "vm_builds": 5,
+    "vm_build_seconds": 324,
+    "vm_build_seconds_note": "the fifth run (final check) was killed with the session; its time is not counted",
+    "lean_files_changed": 8,
+    "lean_lines_added": 106,
+    "lean_lines_removed": 29,
+    "go_conflicts": 0
+  },
+  "followup": {
+    "start_utc": "2026-11-28T07:32:01Z",
+    "end_utc": "2026-11-28T07:43:16Z",
+    "vm_builds": 3,
+    "vm_build_seconds": 579,
+    "vm_runs": ["status probe (logs of the killed run gone)", "final check of record: full lake build + tcb-report --collection etcd-dist --check + statement diff, 579 s", "cleanup of .lake/build"],
+    "lean_files_changed": 0,
+    "lean_lines_added": 0,
+    "lean_lines_removed": 0,
+    "result": "full lake build green (29729 jobs, 0 errors); tcb-report --collection etc/tcb-collections/etcd-dist.txt --check passes (142 axioms, 0 sorries, 56 opaques); the statement's Spec directory and TopLevelDefs.lean identical to c123838fbc"
+  },
+  "total_from_c123838fbc": {
+    "lean_files_changed": 8,
+    "lean_lines_added": 106,
+    "lean_lines_removed": 29
+  }
+}
