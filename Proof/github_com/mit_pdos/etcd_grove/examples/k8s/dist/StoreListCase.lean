@@ -54,23 +54,6 @@ theorem listCommitOk_sameL (x : Input) (tl : Bool) (R : w64) {σc σ : KVState} 
   rw [lOut_sameL x hs, (at_congr hs.1 hs.2.1 hs.2.2).1]
   exact id
 
-/-- **Where a list commits, from the prophecy** (`Apply`'s and `Serve`'s list arm): the prophecy's first
-resolution is the output's error kind, so `tl` (the prophecy says `ETooLarge`) is `y.Err' = 6`; `call`'s list
-post (the first page's answer at `σ`, and `ETooLarge` or the revision `R` the update was made for) then gives
-`listCommitOk`. -/
-theorem listCommitOk_of_proph (x : Input) (σ : KVState) (y : Output) (R : w64) (hx : InOk x)
-    (h4 : x.Kind' = W64 4) (hy : plainOut y = lOut x σ) (hR : plainOut y = tooLargeL ∨ R = W64 (σ.rev : Int))
-    (hrev : σ.rev = uint.nat (W64 (σ.rev : Int))) :
-    listCommitOk x (decide (y.Err' = W64 6)) R σ := by
-  unfold listCommitOk
-  by_cases h6 : y.Err' = W64 6
-  · simp only [h6, _root_.decide_true, ↓reduceIte]
-    exact lOut_tooLarge x σ hx h4 (by rw [← hy]; exact h6)
-  · simp only [h6, decide_false, Bool.false_eq_true, ↓reduceIte]
-    rcases hR with h | h
-    · exact absurd (by rw [show y.Err' = (plainOut y).Err' from rfl, h]; rfl) h6
-    · rw [h]; exact hrev
-
 end pure
 
 section defs
@@ -317,6 +300,23 @@ theorem listD_commit (c : StoreCfg GF DObj) (γ : KNames) (g0 : HSt) (γc γt γ
   isplitr
   · iexact Hc
   iexact Hv
+
+/-- **Where a list commits, from the prophecy** (`Apply`'s and `Serve`'s list arm): the prophecy's first
+resolution is the output's error kind, so `tl` (the prophecy says `ETooLarge`) is `y.Err' = 6`; `call`'s list
+post (the first page's answer at `σ`, and `ETooLarge` or the revision `R` the update was made for) then gives
+`listCommitOk`. -/
+theorem listCommitOk_of_proph (x : Input) (σ : KVState) (y : Output) (R : w64) (hx : InOk x)
+    (h4 : x.Kind' = W64 4) (hy : plainOut y = lOut x σ) (hR : plainOut y = tooLargeL ∨ R = W64 (σ.rev : Int))
+    (hrev : σ.rev = uint.nat (W64 (σ.rev : Int))) :
+    listCommitOk x (decide (y.Err' = W64 6)) R σ := by
+  unfold listCommitOk
+  by_cases h6 : y.Err' = W64 6
+  · simp only [h6, _root_.decide_true, ↓reduceIte]
+    exact lOut_tooLarge x σ hx h4 (by rw [← hy]; exact h6)
+  · simp only [h6, decide_false, Bool.false_eq_true, ↓reduceIte]
+    rcases hR with h | h
+    · exact absurd (by rw [show y.Err' = (plainOut y).Err' from rfl, h]; rfl) h6
+    · rw [h]; exact hrev
 
 /-- `listD_commit` with `listCommitOk` from the prophecy (`listCommitOk_of_proph`): `Serve`'s list arm after
 `call` and its three resolutions, whose first is the output's error kind (`tl`). -/
