@@ -1,0 +1,20 @@
+{
+  "pr": 22191,
+  "outcome": "no-proof-change",
+  "branch": "pr-nocrash/etcd-22191",
+  "fork_branch": "pr-22191-nocrash-goose-lean",
+  "start_utc": "2026-11-28T02:12:56Z",
+  "end_utc": "2026-11-28T02:36:14Z",
+  "vm_builds": 2,
+  "vm_build_seconds": 1267,
+  "lean_lines_added": 0,
+  "lean_lines_removed": 0,
+  "lean_files_changed": 0,
+  "go_conflicts": 1,
+  "functions_reproved": [],
+  "spec_changes": [],
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "theorem_axioms_unchanged": true,
+  "summary": "The PR deletes a canceled watch substream from w.substreams right after close(ws.recvc) in watchGRPCStream.run. The Goose fork already had this fix (107edf7e4, watch-progress-closed-substream, which also resets ws.id), so the one conflict was resolved by keeping the fork's code plus the PR's comment. Retranslation changed only docstring line numbers in Code/go_etcd_io/etcd/client/v3/chunk0.lean (17+/17-). The full lake build succeeded with no Lean change, tcb-report --check on etcd-dist passed (142 axioms, 0 sorries), and the statement is unchanged."
+}
