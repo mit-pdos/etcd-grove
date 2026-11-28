@@ -1,0 +1,45 @@
+{
+  "pr": 22751,
+  "title": "rafthttp: return error on malformed msgappv2 protobuf",
+  "head": "fef357e2391f15ead6858ac5eef9b267a017c54d",
+  "merge_base": "d622ec57cf46c119f1a550343c34b26327cead0f",
+  "base_commit": "c123838fbc",
+  "branch": "pr-nocrash/etcd-22751",
+  "fork_branch": "pr-22751-nocrash-goose-lean",
+  "outcome": "proved",
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "spec_changes": [],
+  "functions_reproved": ["rafthttp.msgAppV2Decoder.decode"],
+  "first": {
+    "outcome": "stuck",
+    "start_utc": "2026-11-27T17:16:52Z",
+    "end_utc": "2026-11-27T17:39:00Z",
+    "vm_builds": 7,
+    "vm_build_seconds": 310,
+    "lean_files_changed": 2,
+    "lean_lines_added": 58,
+    "lean_lines_removed": 23,
+    "go_conflicts": 0,
+    "note": "cut off while the final full build / tcb check was running"
+  },
+  "followup": {
+    "start_utc": "2026-11-28T07:32:00Z",
+    "end_utc": "2026-11-28T07:42:37Z",
+    "started_at": "a4fa097420",
+    "vm_builds": 1,
+    "vm_build_seconds": 599,
+    "lean_files_changed": 0,
+    "lean_lines_added": 0,
+    "lean_lines_removed": 0,
+    "work": "re-ran the check of record: lake build (exit 0, 73s, 29729 jobs), tcb-report --collection etcd-dist --check (exit 0, 490s: 142 axioms, 0 sorries, 56 opaques), Spec/TopLevelDefs diff vs c123838fbc empty"
+  },
+  "total_from_c123838fbc": {
+    "lean_files_changed": 2,
+    "lean_lines_added": 58,
+    "lean_lines_removed": 23,
+    "generated_translation_lines_added": 38,
+    "generated_translation_lines_removed": 6
+  }
+}
