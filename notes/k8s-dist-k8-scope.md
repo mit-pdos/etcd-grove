@@ -1733,7 +1733,7 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no top-level statement or trusted tex
 
 | Premise | Discharged by |
 |---|---|
-| `storeDoOk`'s `OutRevsBelow storeRevBound x so.Out'` (contract post) | the API server side: `Serve.spec`'s proof (answers from the store) + K10's revision law (store revision `< storeRevBound`) — decision 1 |
+| `storeDoOk`'s `OutRevsBelow storeRevBound x so.Out'` (contract post; its watch half bounds every decoded event but an error's, `e.t ≠ 4`: accepted, coordinator K8-42) | K10: a server's events have types 0–3 (the store's objects) and 5 (the zero object), all from the store at revisions `< storeRevBound`; with `Serve.spec`'s proof (answers from the store) and K10's revision law (store revision `< storeRevBound`) — decision 1 |
 | `uint.nat r2 < storeRevBound` | K10's revision law (K8-34) |
 | `Clients·Ops + Watchers·WOps < 2^48` (K8-38: was `2^60`; B2 (b)) | `MainDeployment` from `WellFormed` (K12, K8-34) |
 | **`receiptBound GF ≤ 2^63`** (new, K8-35: `CounterClock.spec` takes it, as the driver's `Check.spec`) | adequacy (as `threadBound`) |
@@ -2083,3 +2083,37 @@ unchanged: `RunStore.wp_proof` (no `Link`/`Results` reaches it).
 `/shared/tmp/k841-build{1,2,3}.log`). `etc/tier-check.py --check`: ok.
 - **Next**: item 3's (a)-(c); `AwaitAccept`; `RunStore` (I1/I2's `Gen`/`Record` posts give `RevsBelow` per op through
   `revsBelow_of`; `lin_list_items`/`lin_list_fit` for `HistoryRevs`).
+
+## Handoff K8-42 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, top-level statement, trusted text or Go changed (rule #8). **One WIP `sorry`**,
+unchanged: `RunStore.wp_proof` (no `Link`/`Results` reaches it).
+
+- **Coordinator decision (etcd-grove-03), recorded**: `OutRevsBelow`'s watch half bounds every event but an error's
+  (`e.t ≠ 4`), accepted. The K10 discharger row (table after "Handoff K8-34"-era decisions, `storeDoOk`'s
+  `OutRevsBelow` row) now reads: a server's events have types 0–3 (the store's objects) and 5 (the zero object), all
+  from the store at revisions `< storeRevBound`.
+- **Item 3 done** (`274738a67d`, pure, no premise or law): `decItemRVsL_encItemsL_isSome` (`HistRevsDefs.lean`: items
+  whose fields fit decode); in `ListBound.lean`: `mlistL_itemsFit`/`lin_list_itemsFit` (one `os`, both
+  `os.length ≤ K.length` and `ObjFit`: the two invariants run together), `encItemL_length_fit`,
+  `encItemsL_length_fit` (`≤ os.length * (24 + 5*255 + 2^20)`), `lin_list_decodes` (`K.length ≤ 6` → decodes, `< 2^64`).
+- **Item 4, pure half done** (`79f5b3be22`, `ListBound.lean`): **K is `wkKeysL` (four keys; the seeds' `kA`, `kB`
+  are among them)**, under the `≤ 6` budget. `seedSharedL_in`/`seedSharedL_fit` (any `r1 r2`), `writeIn_of_genInA`/
+  `writeFit_of_genInA` (so `OpsIn wkKeysL`/`OpsFit` from per-op `GenInA`), `lin_hist_lists` (over `histOf lops`,
+  `HistoryRevs.spec`'s `Forall₂`: the list half of `HistOpOk` and `≤ K.length` decoded items; needs the `etcd3`
+  `Assumptions`/`sem` for `decOp_box`), `histCost_le`, **`historyRevs_premises`**: `xs.length < 2^48`, `PreRV' ≤ 8`,
+  `≤ 200` decoded events per unfailed watch, and `lin_hist_lists`' facts give `∀ p, HistOpOk` and `histCost ≤ 2^62`
+  (per-op cost `≤ 213`).
+- **Open (for `RunStore`'s `HistoryRevs` step)**: (i) RunLin2's post gives only `opsIoOk S lops`: the `S` of
+  `RunStore` must carry per op `GenInA x`, `x.PreRV'.length ≤ 8` (from `Gen`'s post via `inOk`), and (ii) **a decoded-event
+  bound `≤ 200`** per unfailed watch answer, which nothing gives yet: `consume` returns `≤ 200` events, but the dist
+  answer comes over the codec from `storeDoOk`. Proposal: add `⌜x.Kind' = W64 5 → so.Out'.WFailed' = false →
+  ((decWEventsL so.Out'.WEvents').getD []).length ≤ 200⌝` to `storeDoOk`'s post (internal contract, K10: the server's
+  answer is `consume`'s, encoded). **Coordinator's call** before Lean. (iii) `xs.length < 2^48` from RunLin2's count
+  (`lops.length = Clients·Ops + Watchers·WOps < 2^48`).
+- **RunStore's proof**: still at `AcceptAll` (no new steps; context budget). Next there: `CounterClock`, then
+  `RunLin2.specChk` (the `apply` closure's `applySpec` over `storeDoOk`, `gen` with `genSpecB`), then `HistoryRevs`
+  with `historyRevs_premises` + `lin_hist_lists (K := wkKeysL)` + `seedSharedL_in/_fit`.
+
+**Build of record**: `79f5b3be22`, fk-lean1, exit 0 (K8-41's 12 targets; logs `/shared/tmp/k842-build{1,2}.log`). `etc/tier-check.py
+--check`: ok.
