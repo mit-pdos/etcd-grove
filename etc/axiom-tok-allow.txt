@@ -469,3 +469,14 @@ trunc Perennial.gopkg_in.yaml_v2.wp_initialize'
 
 # dsv-fix4 (mit-pdos/etcd-grove#49 fix 4): swiftpaxos's gob axioms
 entry Perennial.encoding.gob.Decoder.Decode.wp_proof 3:E:produced1/consumed0  E is the reader's error predicate, `∃`-bound inside the consumed (persistent) `bufio.readsOk rd I`; it occurs produced only in the post of the reader's own `Read` contract (`io.readerOk ri Pre I E`), which `Decode` calls; the axiom's post holds no `E` (review notes/axiom-review/dsv-fix4/encoding-gob.md)
+
+# --- etcd#21401 pr-nocrash (the third attempt's trust-boundary axioms; classified by the fourth) ---
+# `proto.SizeReply`: the reply's resource is in the pre and the post in the same branch (`l = null`
+# or `∃ m, T.send l m`); the walk takes the max over the post's branches and the min over the pre's,
+# uncorrelated: `T.send` is produced only when the pre's branch gave it (the axiom hands it back).
+entry Perennial.EtcdGrove.proto.SizeReply.wp_proof 3:T.toProtoMsg.send:produced1/consumed0  the reply's resource handed back in the branch the pre had it in (`l = null ∨ ∃ m, T.send l m` in both): an uncorrelated-branches artefact, as StreamServerInterceptor's `Up`; nothing minted
+# `context.WithValueReqId` truncates as `context.WithValue` does (`stuck: isContextDone`, the parent's
+# description); the restated grpc-prometheus unary interceptor as its stream twin does (`stuck
+# projection: cd'.4`, the handler's context's description in the interceptor contract).
+trunc Perennial.EtcdGrove.context.WithValueReqId.wp_proof
+trunc Perennial.EtcdGrove.grpc_prometheus.ServerMetrics.UnaryServerInterceptor.wp_proof
