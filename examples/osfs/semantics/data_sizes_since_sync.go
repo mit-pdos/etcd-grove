@@ -6,21 +6,22 @@ import (
 	"os"
 )
 
-// Crash sizes: any size between the smallest and largest since the last sync
-// (model decision).
+// Crash sizes: any size a pwrite passed through since the last sync (model
+// decision).
 //
-// Decision: a file records the smallest and largest sizes it had since its
-// last successful sync (sizeLo, sizeHi); a crash gives it any size in that
-// range, or between it and the target of a change in flight. The size is
-// chosen independently of the bytes (data_durable_zeros.go: no ordering of
-// sizes against data). Within the range, a size an ftruncate set is exact:
-// the crash leaves it or a size another change gave, not one strictly between
-// an ftruncate's old size and its target (data_truncate_size_exact.go,
-// OsFile.szCrash, 2026-11-25). Below, 250 stays allowed: the WriteAt moved
-// the size through it.
+// Decision: a file records the sizes a crash may leave it at since its last
+// successful sync (OsFile.crashSizes; until 2026-11-28 the smallest and
+// largest, sizeLo and sizeHi, with szCrash): the size at the sync, and for each
+// change landed since, every size between its old and new one for a pwrite or
+// fallocate, exactly its target for an ftruncate (data_truncate_size_exact.go);
+// a crash gives the file one of them, or, with a change in flight, its target
+// for an ftruncate and any size between a crash size and its target for a
+// pwrite or fallocate. The size is chosen independently of the bytes
+// (data_durable_zeros.go: no ordering of sizes against data). Below, 250 is
+// allowed: the WriteAt moved the size through it.
 //
-// Lean: Impl.lean: OsFile.sizeLo, OsFile.sizeHi, OsFile.land (widens),
-// OsFile.synced (collapses), CrashFile (the `sz` bounds), OsChange.target.
+// Lean: Impl.lean: OsFile.crashSizes, OsFile.land (adds), OsFile.synced
+// (collapses), CrashFile (the size clause), OsChange.target.
 //
 // Allowed: after the crash below, any size in [100, 300], e.g. 250, which the
 // file never had.
@@ -35,9 +36,9 @@ import (
 func SizesSinceSync(dir string) {
 	f, _ := os.Create(dir + "/f")
 	f.WriteAt(fill(100, 'a'), 0)
-	f.Sync()                       // size 100: sizeLo = sizeHi = 100
-	f.WriteAt(fill(200, 'b'), 100) // 300
-	f.Truncate(150)                // 150; range [100, 300]
+	f.Sync()                       // size 100: crash sizes {100}
+	f.WriteAt(fill(200, 'b'), 100) // 300: crash sizes [100, 300]
+	f.Truncate(150)                // 150: adds 150, already in
 	// crash here
 	// allowed:  any size in [100, 300]
 	// excluded: 99, 301

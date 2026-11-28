@@ -1,0 +1,108 @@
+# `OsFile.crashSizes`: the restatement of `sizeLo`/`sizeHi` + `szCrash` (2026-11-28)
+
+Request: Upamanyu via coordinator-E (`/shared/tmp/coord-03/szcrash-ask.md`): replace `sizeLo`,
+`sizeHi` and `szCrash` by one field, the set of sizes a crash may leave the file at. Branch
+`fs-szcrash-evidence/2026-11-28` (based on `feaf2f0790`). Rides with `row3-integ`.
+
+**Status: WIP, not built clean yet. See the handoff at the end.**
+
+## (1) The trusted text, before and after
+
+The exact diff is `git diff feaf2f0790 -- GooseLang/Ext/Fs/Impl.lean` on this branch (113 lines),
+over `OsFile` (field and docstring), `ofDisk`, `land`, `synced`, `CrashFile` and the header
+paragraphs (the crash rule and writeback's zeroing). In short:
+
+- `OsFile`: `sizeLo : Nat`, `sizeHi : Nat`, `szCrash : Nat → Prop := fun _ => True` become
+  `crashSizes : Nat → Prop` (a set as its predicate: there is no Mathlib, so no `Set`). The docstring
+  keeps the configuration-C pinning and the 700-crash evidence citation.
+- `ofDisk img sz`: `crashSizes := fun s => s = sz` (`{sz}`).
+- `synced`: `crashSizes := fun s => s = f.size` (`{f.size}`).
+- `land c e sz`: `crashSizes := fun s => f.crashSizes s ∨ (if c.kind.isTrunc then s = sz else
+  min f.size sz ≤ s ∧ s ≤ max f.size sz)` (the old `szCrash` rule, unchanged).
+- `CrashFile`'s size clause, before:
+  ```lean
+  (f.sizeLo ≤ sz ∨ ∃ t c, inflight t = c ∧ c.ino = i ∧ c.target ≤ sz) ∧
+  (sz ≤ f.sizeHi ∨ ∃ t c, inflight t = c ∧ c.ino = i ∧ sz ≤ c.target) ∧
+  (sz = f.size ∨ sz = f.sizeLo ∨ f.szCrash sz ∨
+     ∃ t c, inflight t = c ∧ c.ino = i ∧ (c.kind.isTrunc → sz = c.target))
+  ```
+  after:
+  ```lean
+  f.crashSizes sz ∨
+    ∃ t c, inflight t = c ∧ c.ino = i ∧
+      (if c.kind.isTrunc then sz = c.target
+       else ∃ s, f.crashSizes s ∧ min s c.target ≤ sz ∧ sz ≤ max s c.target)
+  ```
+  `sz ≤ maxBytes` kept.
+- Zeroing clause: `f.sizeLo ≤ b ∧ img b = 0` becomes `(∃ s, f.crashSizes s ∧ s ≤ b) ∧ img b = 0`.
+- Ghost (untrusted): `OsWf.sizes` is `f.crashSizes f.size ∧ ∀ s, f.crashSizes s → s ≤ maxBytes`;
+  `MetaOk.lo`/`hi` are `∀ s, f.crashSizes s → m.lo ≤ s` / `→ s ≤ m.hi` (two fields, the request's
+  conjunction split, to keep the field names); `OsFile.CrashSz f s := f.crashSizes s`.
+
+## (2) Equivalence
+
+Checked in a standalone Lean model, `szcrash-restate/Equiv.lean` (no imports; **not yet run**:
+check it with `lean Equiv.lean` in the toolchain). It drives the old record (`size`, `sizeLo`,
+`sizeHi`, `szCrash`) and the new one (`size`, `crashSizes`) by the same `ofDisk`/`synced`/`land`
+and proves, on every pair reached from a boot:
+
+- **Landed changes, none in flight** (`adm_iff`): the old clause admits exactly `crashSizes`. The
+  invariant: `sizeLo`, `sizeHi`, `size` are all in `szCrash`, and `szCrash ⊆ [sizeLo, sizeHi]`; so
+  the old range bounds and the old `sz = size ∨ sz = sizeLo` disjuncts add nothing to `szCrash`, and
+  `szCrash` is `crashSizes` by construction (same rules).
+- **Zeroing** (`zero_iff`): `sizeLo ≤ b ↔ ∃ s ∈ crashSizes, s ≤ b`, since `sizeLo` is the least
+  crash size.
+- **One change in flight** (`admI_iff`): equal, for both kinds. For a `pwrite`/`fallocate` with
+  target `tg`, the old clause admits `[min(sizeLo, tg), max(sizeHi, tg)]`; the new admits the union
+  over crash sizes `s` of `[min(s,tg), max(s,tg)]`, intervals all containing `tg`, so an interval,
+  from `min(sizeLo, tg)` to `max(sizeHi, tg)`: the same. A crash-size set with holes (after a
+  truncate) does not leave holes in it. For an `ftruncate`: a crash size or exactly `tg`, both.
+- **Where the in-flight form differs: only with two changes in flight on one file**, which the
+  semantics never reaches (a change's first step is stuck while another is in flight on the file;
+  the ghost's `OsWf.infl_one`). There the old clause could take its lower bound from one change, its
+  upper from another and its third disjunct from a third: e.g. sizes all 50, a truncate to 0 and a
+  `pwrite` to 100 in flight: old admits all of `[0, 100]`, new admits `0` and `[50, 100]`. So the new
+  form is **tighter there and nowhere looser**.
+- **The truncate rule** is not new in this restatement (it came with `szCrash`, `37a88a324f`); against
+  the rule before it (any size in `[sizeLo, sizeHi]`), a landed or in-flight `ftruncate` no longer
+  admits the sizes strictly between its old size and its target. Example and evidence:
+  `examples/osfs/semantics/data_truncate_size_exact.go` (measured, configuration C; 700 crashes,
+  `notes/axiom-review/fs-szcrash-evidence.md`).
+
+Statement-vocabulary changes outside the extension (to report in the vocab diff):
+- `Spec/go_etcd_io/bbolt/CrashPremise.lean`, `BoltCrashWhole`'s premise
+  `f.sizeLo = f.size → f.sizeHi = f.size →` becomes `(∀ s, f.crashSizes s → s = f.size) →`:
+  equivalent on reachable states (both say no size other than the current one since the sync).
+- `Tests.durFile` (the witness of `boltCrashWhole_exists`, `p1_crash_exists`) takes the file's size
+  instead of `sizeLo` (both crash sizes; a theorem's witness, not a statement).
+- `P1Sat.p1_untouched`: `4096*j+80 ≤ f.sizeLo` becomes `∀ s, f.crashSizes s → 4096*j+80 ≤ s`.
+
+## (3) Fresh review
+
+_Placeholder: a short re-review of the restated text by a fresh reviewer (the 700-crash evidence and
+the joint review's kernel reading carry over)._
+
+## Handoff (S7b, 2026-11-28, stopped at the context limit)
+
+**Ported (edited, not yet compiled):** `Impl.lean` (all of the above), `Ghost.lean` (`OsWf.sizes`,
+`CrashSz`, `crashSz_*`, new `OsFile.sizes_land`/`sizes_synced`/`sizes_ofDisk`, `MetaOk.lo/hi`,
+`metaOk_ofDisk`, `osInit_wf_coh`), `Bridge.lean` (`crash_byte`, `crash_keeps`, `crash_size` restated),
+`Write.lean` (`metaOk_announce`'s `hsz`/`hsc`, the landing's lo/hi goals, `hfin`), `Facts.lean`
+(`osWf_setFile*`), `CrashFiles.lean` (`crashSeen_crashed`, `crashSeen_xs`, statement kept),
+`Truncate.lean`, `Falloc.lean`, `Specs.lean`, `Tests.lean` (`crashFile_of`, `wr_facts`, `fXY_facts`,
+`CacheCand`, `sectorWhole_*`, `durFile`); outside: `Proof/os/FsyncMask.lean`, bbolt
+`Crash/View.lean` (`crashCands_cand`), `Crash/Dur.lean` (doc), `osfs/bboltfs/CrashOk.lean`
+(`kc_cand`), `P1Sat.lean`, `Spec/.../CrashPremise.lean`, `Spec/os/WriteLong.lean` (doc). Go
+examples updated: `data_sizes_since_sync.go`, `data_truncate_size_exact.go`,
+`data_writeback_tail_zeros.go`, `data_resize_chunks.go`, `data_truncate_grow_whole_pages.go`,
+`data_maxbytes.go`, `truncgrow/main.go`, `doc.go` (comments only; not gofmt-checked: no `go` here).
+
+**Left:** (a) the build result below, and fix what fails (other `MetaOk`/`OsWf.sizes` constructions
+in the Fs extension proved by `omega` over `sizeLo`/`sizeHi` may surface: Open/Falloc/TruncateBig);
+(b) run `Equiv.lean`; (c) full build, `etc/tcb-report.py --check` (axiom count should be unchanged),
+the TopLevelRobustness vocab diff vs lean (`/shared/tmp/int-2/delta/`); `bDur_okS` should go through
+unchanged; (d) the fresh review (3).
+
+**Build state:** first build (all `GooseLang.Ext.Fs.*` modules, commit `c634704fcd`) running on
+fk-lean2, host worktree `/home/ubuntu/eg/wt/fs-szcrash-evidence/2026-11-28` (client log
+`/shared/tmp/s7b-build1.log`). Result: see below.

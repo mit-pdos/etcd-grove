@@ -13,7 +13,7 @@
 //	                       delayed allocation), ftruncate 20007 (down), pwrite 100
 //	                       bytes at 100 (in place), ftruncate 40961 (up), ftruncate
 //	                       40961 (same size), append 5000 bytes, ftruncate 18000
-//	                       (down), ftruncate 16384 (down). The sizes the model allows at a crash (szCrash):
+//	                       (down), ftruncate 16384 (down). The sizes the model allows at a crash (crashSizes):
 //	                       16384, [16384, 22384], 20007, 40961, [40961, 45961],
 //	                       18000; before 37a88a324f any size in [16384, 45961]
 //	truncgrow bolt FILE    bbolt itself (NoSync = NoGrowSync = false, etcd's

@@ -13,13 +13,17 @@ import (
 // size a change since gave it, where an ftruncate (and open's O_TRUNC) gives
 // exactly its target and a pwrite or a fallocate any size from the old size
 // to its new one (they move the on-disk size in steps); with a change in
-// flight, an ftruncate's target, or for a pwrite or fallocate any size in the
-// range data_sizes_since_sync.go allows. The range rule
-// (data_sizes_since_sync.go) still bounds the size; this one removes the sizes
-// strictly between an ftruncate's old size and its target.
+// flight, an ftruncate's target exactly, or for a pwrite or fallocate any size
+// between a crash size and its target. Compared with the range rule it
+// replaced (any size between the smallest and largest since the sync,
+// data_sizes_since_sync.go before 2026-11-25), it removes the sizes strictly
+// between an ftruncate's old size and its target, landed or in flight.
+// (Restated 2026-11-28 as one field, OsFile.crashSizes, in place of
+// sizeLo/sizeHi and szCrash: notes/axiom-review/szcrash-restate.md.)
 //
-// Lean: Impl.lean: OsFile.szCrash (ofDisk, land, synced), OsChangeKind.isTrunc,
-// CrashFile (the third size clause); Tests.lean: crash_trunc_size_exact.
+// Lean: Impl.lean: OsFile.crashSizes (ofDisk, land, synced),
+// OsChangeKind.isTrunc, CrashFile (the size clause); Tests.lean:
+// crash_trunc_size_exact.
 //
 // Allowed: after the crash below, size 16384 (the synced size) or 20007 or
 // 32768 (the targets of the two truncates).

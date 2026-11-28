@@ -8,7 +8,7 @@ import (
 
 // A file grown by ftruncate to whole pages comes back at whole pages (the
 // client side of data_truncate_size_exact.go; 2026-11-28, evidence for the
-// user's review of OsFile.szCrash, notes/axiom-review/fs-szcrash-evidence.md).
+// user's review of OsFile.szCrash, now OsFile.crashSizes, notes/axiom-review/fs-szcrash-evidence.md).
 //
 // Decision: none of its own; it is the smallest program whose panic freedom
 // needs data_truncate_size_exact.go's rule. Before 37a88a324f a crash left the
@@ -16,7 +16,7 @@ import (
 // (data_sizes_since_sync.go), so the panic below was reachable in the model
 // (size 20007, say); since, only the synced size or a truncate's target.
 //
-// Lean: Impl.lean: OsFile.szCrash, CrashFile (third size clause); its client
+// Lean: Impl.lean: OsFile.crashSizes, CrashFile (the size clause); its client
 // proof: Proof/go_etcd_io/bbolt/Crash/Ok.lean, bDur_okS (bbolt's idle crash
 // images are bGood, whose size is a multiple of 4096: through
 // crashSeen_crashSize, GooseLang/Ext/Fs/CrashFiles.lean, and IdleOk's XsAl);
@@ -42,6 +42,6 @@ func TruncateGrowWholePages(dir string) {
 	// crash here; restart:
 	fi, _ := os.Stat(dir + "/db")
 	if fi.Size()%4096 != 0 {
-		panic("torn grow") // excluded since szCrash; reachable in the model before
+		panic("torn grow") // excluded since szCrash (now crashSizes); reachable in the model before
 	}
 }

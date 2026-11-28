@@ -23,7 +23,7 @@ import (
 // Lean: Impl.lean: `maxBytes`; PWriteFinish (`k = 0 ∨ off + k ≤ maxBytes`),
 // FtruncateFinish and FallocFinish (the resize lands only if
 // `c.target ≤ maxBytes`), CrashFile (`sz ≤ maxBytes`), FsInit (`sz ≤
-// maxBytes`); the invariant OsWf.sizes (`f.sizeHi ≤ maxBytes`, Ghost.lean);
+// maxBytes`); the invariant OsWf.sizes (every crash size `≤ maxBytes`, Ghost.lean);
 // what clients see: Write.lean `PwCut` (its second clause: a write's landed
 // prefix ends at or below maxBytes) and World.lean `wp_osMeta_size` (any
 // `osMeta`'s size, before any step).
