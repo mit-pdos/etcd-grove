@@ -1,5 +1,5 @@
 /-
-(hraft_robust R6) **The restartable server machine's generations** (`rserver.ServerR`, `cmd/rserver1..6`): what a
+(hraft_robust R6) **The restartable server machine's generations** (`rserver.serverR`, every server's machine): what a
 generation of server `j` starts from (`rsrvPc K j L`, the crash-surviving state between generations) and, while it
 runs, its per-generation invariant (`rgInv`), which the generation's main goroutine moves through its phases and the
 crash wand (`CrashBootWpT`'s) opens.
@@ -75,21 +75,22 @@ def fSnap (J : Fs.Ino) : DurFs.DFile := ⟨rDir, J, go!"snap"⟩
 /-- `dir/n0`, the marker of a completed first start (`n0File`). -/
 def fN0 (J : Fs.Ino) : DurFs.DFile := ⟨rDir, J, go!"n0"⟩
 
-/-- The marker's size, if the contents are a valid marker (`readN0`: one byte, `1..NS`). -/
-def n0Of : Option GoString → Option Nat
-  | some [b] => if 1 ≤ uint.nat b ∧ uint.nat b ≤ 6 then some (uint.nat b) else none
+/-- The marker's size, if the contents are a valid marker for `ns` servers (`readN0(dir, ns)`: one byte,
+`1..ns`). -/
+def n0Of (ns : Nat) : Option GoString → Option Nat
+  | some [b] => if 1 ≤ uint.nat b ∧ uint.nat b ≤ ns then some (uint.nat b) else none
   | _ => none
 
 /-- No valid marker in the marker's durable state, nor in what a crash may keep of it. -/
-def unmarked (s : DurFs.DurSt) : Prop :=
-  n0Of s.cur = none ∧ ∀ v, s.alt = some v → n0Of v = none
+def unmarked (ns : Nat) (s : DurFs.DurSt) : Prop :=
+  n0Of ns s.cur = none ∧ ∀ v, s.alt = some v → n0Of ns v = none
 
 /-- The marker of size `n` is durable. -/
-def markedAt (s : DurFs.DurSt) (n : Nat) : Prop := n0Of s.cur = some n ∧ s.alt = none
+def markedAt (ns : Nat) (s : DurFs.DurSt) (n : Nat) : Prop := n0Of ns s.cur = some n ∧ s.alt = none
 
 /-- The marker's rename of size `n` is done (synced or not: a crash keeps it, or the unmarked contents before). -/
-def marking (s : DurFs.DurSt) (n : Nat) : Prop :=
-  n0Of s.cur = some n ∧ ∀ v, s.alt = some v → n0Of v = none
+def marking (ns : Nat) (s : DurFs.DurSt) (n : Nat) : Prop :=
+  n0Of ns s.cur = some n ∧ ∀ v, s.alt = some v → n0Of ns v = none
 
 /-! ## The phases -/
 
@@ -181,8 +182,8 @@ abbrev sidJ (j : Nat) : SID := sidOf (W64 (j : Int))
 
 /-- **Server `j`'s share, but its token** (persistent; every generation's). -/
 def srvShareP (K : HK GF) (j : Nat) : IProp GF :=
-  iprop(confProtos K.γc ∗ ([∗list] a ∈ serverAddrs, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
-    net.rpc.rpcLisP (Gg := hG.goose_globalGS) K.W (serverAddrs.getD (j - 1) go!"") [] [] ∗
+  iprop(confProtos K.γc K.D ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
+    net.rpc.rpcLisP (Gg := hG.goose_globalGS) K.W (K.D.srvA.getD (j - 1) go!"") [] [] ∗
     ⌜kitSS K ∧ γsOk K⌝ ∗ drawInv K)
 
 instance srvShareP_persistent K j : Persistent (srvShareP (GF := GF) K j) := by
@@ -197,7 +198,7 @@ instance srvPkgP_persistent K n j : Persistent (srvPkgP (GF := GF) K n j) := by
 
 /-- **Unmarked**: the share's token, or the claimed package of the drawn protocol (at its genesis state). -/
 def rsrvU (K : HK GF) (j : Nat) : IProp GF :=
-  iprop(shareTok K j ∨ ∃ n : Nat, ⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkg K n j)
+  iprop(shareTok K j ∨ ∃ n : Nat, ⌜N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvPkg K n j)
 
 /-- **The files' images hold the dead crash state `X`** (pure): `dir/raft` decodes to `X`'s stores (`staged` is
 volatile), `dir/snap` holds its latest snapshot (with its servers `svs`). (R6: the restart's further facts on `X`,
@@ -208,14 +209,14 @@ def rstOk (vr vs : Option GoString) (X : SrvDur) (svs : List github_com.hashicor
 
 /-- **Marked `n`**: the drawn size, the package's persistent part, the dead crash state at the files' images. -/
 def rsrvM (K : HK GF) (j n : Nat) (vr vs : Option GoString) : IProp GF :=
-  iprop(⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
+  iprop(⌜N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
     ∃ (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server),
       deadCoreH (K.γs n) (sidJ j) rc X svs ∗
       ⌜rc.snapP = snapP (K.γs n) (K.fcs n) ∧ rstOk vr vs X svs⌝)
 
 /-- **The durable phase between generations** (see the file header), at the files' contents. -/
 def rsrvDur (K : HK GF) (j : Nat) (vr vs vn : Option GoString) : IProp GF :=
-  iprop((⌜n0Of vn = none⌝ ∗ rsrvU K j) ∨ (∃ n : Nat, ⌜n0Of vn = some n⌝ ∗ rsrvM K j n vr vs))
+  iprop((⌜n0Of K.D.ns vn = none⌝ ∗ rsrvU K j) ∨ (∃ n : Nat, ⌜n0Of K.D.ns vn = some n⌝ ∗ rsrvM K j n vr vs))
 
 /-- **A durable file's generation resources** at the first tree `V`: the claim on its two names and what the
 generation found there. -/
@@ -289,38 +290,38 @@ carry no `notCrashed`, take them in either case, and the crash wand's `durInv_cr
 phase's live resources, or its crashed side (`rgCr`). -/
 def phRes (K : HK GF) (j : Nat) (rg : RG) (sn : DurFs.DurSt) : RPh → IProp GF
   | .pre => iprop(∃ sr ss : DurFs.DurSt, DurFs.durSt rg.dr sr ∗ DurFs.durSt rg.ds ss ∗ ⌜sr.alt = none ∧ ss.alt = none⌝ ∗
-      (((⌜unmarked sn⌝ ∗ rsrvU K j) ∨ (∃ n : Nat, ⌜markedAt sn n⌝ ∗ rsrvM K j n sr.cur ss.cur)) ∨ rgCr rg))
+      (((⌜unmarked K.D.ns sn⌝ ∗ rsrvU K j) ∨ (∃ n : Nat, ⌜markedAt K.D.ns sn n⌝ ∗ rsrvM K j n sr.cur ss.cur)) ∨ rgCr rg))
   | .unm => iprop(∃ sr ss : DurFs.DurSt, DurFs.durSt rg.dr sr ∗ DurFs.durSt rg.ds ss ∗ ⌜sr.alt = none ∧ ss.alt = none⌝ ∗
-      ((⌜unmarked sn⌝ ∗ rsrvU K j) ∨ rgCr rg))
-  | .fresh n g gs => iprop((⌜unmarked sn ∧ N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkg K n j ∗
+      ((⌜unmarked K.D.ns sn⌝ ∗ rsrvU K j) ∨ rgCr rg))
+  | .fresh n g gs => iprop((⌜unmarked K.D.ns sn ∧ N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvPkg K n j ∗
       rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2) ∨ rgCr rg)
-  | .mark n g gs => iprop((⌜marking sn n ∧ N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkg K n j ∗
+  | .mark n g gs => iprop((⌜marking K.D.ns sn n ∧ N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvPkg K n j ∗
       rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2 ∗
       (∃ sst : StableAbs, ⌜bootSst K n j sst⌝ ∗
         diskOwnL g (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst).A ∗ diskOwnS g sst) ∗ snapsOwn gs none ∗
       dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs) ∨ rgCr rg)
-  | .marked n g gs => iprop((⌜markedAt sn n ∧ N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkg K n j ∗
+  | .marked n g gs => iprop((⌜markedAt K.D.ns sn n ∧ N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvPkg K n j ∗
       rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2 ∗
       (∃ sst : StableAbs, ⌜bootSst K n j sst⌝ ∗
         diskOwnL g (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst).A ∗ diskOwnS g sst) ∗ snapsOwn gs none ∗
       dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs) ∨ rgCr rg)
   | .rstd n g v => iprop(DurFs.durSt rg.ds ⟨v, none⟩ ∗
-      ((⌜markedAt sn n⌝ ∗ rgDisk K j n rg g ∗ £ 1 ∗ ⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
+      ((⌜markedAt K.D.ns sn n⌝ ∗ rgDisk K j n rg g ∗ £ 1 ∗ ⌜N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
       (∃ (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) (A : LogAbs)
           (S : StableAbs),
         deadCoreH (K.γs n) (sidJ j) rc X svs ∗ diskOwnL g A ∗ diskOwnS g S ∗
         ⌜snapHolds v X.lat svs ∧ rc.snapP = snapP (K.γs n) (K.fcs n) ∧ A.m = X.A.m ∧
           A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧ (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0))⌝) ∗
       dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs) ∨ rgCr rg))
-  | .rst n g gs => iprop((⌜markedAt sn n⌝ ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2 ∗
-      ⌜N0Ok n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
+  | .rst n g gs => iprop((⌜markedAt K.D.ns sn n⌝ ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 2 ∗
+      ⌜N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvPkgP K n j ∗
       (∃ (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.Server) (A : LogAbs) (S : StableAbs) (lat' : SnapLatest),
         deadCoreH (K.γs n) (sidJ j) rc X svs ∗ diskOwnL g A ∗ diskOwnS g S ∗ snapsOwn gs lat' ∗
         latEquiv X.lat lat' svs ∗
         ⌜rc.snapP = snapP (K.γs n) (K.fcs n) ∧ A.m = X.A.m ∧ A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧
           (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0))⌝) ∗
       dghostVar rg.γb (DFrac.own 1) (1 : Nat) ∗ token rg.γF ∗ token rg.γFs) ∨ rgCr rg)
-  | .armed n g gs alb => iprop((⌜markedAt sn n ∧ N0Ok n⌝ ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 3 ∗
+  | .armed n g gs alb => iprop((⌜markedAt K.D.ns sn n ∧ N0Ok K.D.ns n⌝ ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗ £ 3 ∗
       chosen K.γc n ∗ srvPkgP K n j ∗
       srvDurInvRaw (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) ∗ srvCrashTok (rcOf K n g gs alb rg.dn) ∗
       armedP rg ∗ token rg.γF ∗ token rg.γFs) ∨ rgCr rg)
