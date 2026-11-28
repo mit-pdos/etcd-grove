@@ -72,8 +72,8 @@ def RWOkD (c : StoreCfg GF DObj) (step : KSt DObj → KSt DObj) (op : KVOp) (ok 
 
 /-- **A write's update that may decline, on the shared KV** (`k8sAuRW`, after `k8sAuRW_kvAu1`): for the
 store's transaction `op`, its success `ok`, its read-like answer `hand` and what its history tells `A`, the
-client's one-shot update of etcd at `op`, given the token `W`, and a plain read of etcd that tells the store
-its facts (`rdFacts`), both at `rwMask` (K8-19: the store fires them inside its own invariant, `rwInv` at
+client's one-shot update of etcd at `op`, given the token `W`, and the read law `rwHandAu` (K8-21: a read
+that tells the store its facts, `rdFacts`, and may take `W` at its commit), both at `rwMask` (K8-19: the store fires them inside its own invariant, `rwInv` at
 `k8sN`, as `k8sAuRW` at `b = true` and `b = false`); persistent. -/
 def k8sAuRWD (γk : KVNames) (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop) (step : KSt DObj → KSt DObj)
     (W : IProp GF) (Φ : KVState → IProp GF) : IProp GF :=
