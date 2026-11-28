@@ -4500,6 +4500,7 @@ noncomputable def lessor.closeRequireLeader.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.MapType LeaseID.ty (go.GoType.PointerType keepAlive.ty))))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"keepAlives"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "l"))))
   (Let "ka" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType keepAlive.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType keepAlive.ty)))) (Val #())))
+  (Let "leaseID" (App (Val (GoInstruction (GoAlloc LeaseID.ty))) (App (Val (GoInstruction (GoZeroVal LeaseID.ty))) (Val #())))
   (App (App (Val (map.forRange LeaseID.ty (go.GoType.PointerType keepAlive.ty))) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
@@ -4507,6 +4508,7 @@ noncomputable def lessor.closeRequireLeader.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(W64 0))
   (Let "reqIdxs" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4562,6 +4564,16 @@ noncomputable def lessor.closeRequireLeader.impl [GooseExts] [GoGlobalContext] :
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.context.Context.ty)))) (Pair (Var "newCtxs") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType LeaseKeepAliveResponse.ty)))))) (Pair (Var "newChs") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "reqIdxs")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType LeaseKeepAliveResponse.ty)))))) (App (Val (GoInstruction (StructFieldRef keepAlive.ty go!"chs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType keepAlive.ty)))) (Var "ka"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.ChannelType go.ChanDir.sendonly (go.GoType.PointerType LeaseKeepAliveResponse.ty)))]))) (Val #())) (Var "$a0"))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doContinue) (Val #()))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.MapType LeaseID.ty (go.GoType.PointerType keepAlive.ty))))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"keepAlives"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "l"))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad LeaseID.ty))) (Var "leaseID"))
+  (App (App (App (Val (GoInstruction (FuncResolve go.delete [(go.GoType.MapType LeaseID.ty (go.GoType.PointerType keepAlive.ty))]))) (Val #())) (Var "$a0")) (Var "$a1"))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "reqIdxs")) (Val #(W64 0)))))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
@@ -4621,9 +4633,9 @@ noncomputable def lessor.closeRequireLeader.impl [GooseExts] [GoGlobalContext] :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "reqIdxs") (Var "$r0")))))))))
   (App (Val doExecute)
-  (Var "$key")))))
+  (App (Val (GoInstruction (GoStore LeaseID.ty))) (Pair (Var "leaseID") (Var "$key")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType keepAlive.ty)))) (Pair (Var "ka") (Var "$value"))))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType keepAlive.ty)))) (Pair (Var "ka") (Var "$value")))))))))))))
   (App (Val doExecute)
   (Let "$f" (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "l"))))
   (App (Val (GoInstruction (GoStore deferType))) (Pair (Var "$defer") (Let "$oldf" (App (Val (GoInstruction (GoLoad deferType))) (Var "$defer"))
@@ -4634,7 +4646,7 @@ noncomputable def lessor.closeRequireLeader.impl [GooseExts] [GoGlobalContext] :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef lessor.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType lessor.ty)))) (Var "l")))) (Val #())))))))
   (Val #()))))
 
-/-- go: lease.go:456:18 -/
+/-- go: lease.go:461:18 -/
 noncomputable def lessor.recvKeepAliveLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam BAnon
@@ -4784,7 +4796,7 @@ noncomputable def lessor.recvKeepAliveLoop.impl [GooseExts] [GoGlobalContext] : 
 
 /-- resetRecv opens a new lease stream and starts sending keep alive requests.
 
-    go: lease.go:504:18 -/
+    go: lease.go:509:18 -/
 noncomputable def lessor.resetRecv.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam BAnon
@@ -4887,7 +4899,7 @@ noncomputable def lessor.resetRecv.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- recvKeepAlive updates a lease based on its LeaseKeepAliveResponse
 
-    go: lease.go:526:18 -/
+    go: lease.go:531:18 -/
 noncomputable def lessor.recvKeepAlive.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam "resp"
@@ -4995,7 +5007,7 @@ noncomputable def lessor.recvKeepAlive.impl [GooseExts] [GoGlobalContext] : val 
 /-- deadlineLoop reaps any keep alive channels that have not received a response
     within the lease TTL
 
-    go: lease.go:569:18 -/
+    go: lease.go:574:18 -/
 noncomputable def lessor.deadlineLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam BAnon
@@ -5070,7 +5082,7 @@ noncomputable def lessor.deadlineLoop.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- sendKeepAliveLoop sends keep alive requests for the lifetime of the given stream.
 
-    go: lease.go:593:18 -/
+    go: lease.go:598:18 -/
 noncomputable def lessor.sendKeepAliveLoop.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam "stream"
@@ -5171,7 +5183,7 @@ noncomputable def lessor.sendKeepAliveLoop.impl [GooseExts] [GoGlobalContext] : 
   (Val #()))))))
   (Val #()))))
 
-/-- go: lease.go:628:22 -/
+/-- go: lease.go:633:22 -/
 noncomputable def keepAlive.close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ka"
   (Lam BAnon
