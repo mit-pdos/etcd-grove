@@ -41,7 +41,7 @@ theorem lease.lessor.Checkpoint.wp_proof
   · iPkgInit
   ihave #Hinv' := Hinv
   iunfold lessorInv at Hinv'
-  icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
+  icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrdi, -⟩
   ihave #Hbe' := Hbe
   iunfold lessorBackend at Hbe'
   icases Hbe' with ⟨%b, #Hbk, #Hlens⟩

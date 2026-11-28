@@ -36,7 +36,7 @@ theorem lease.lessor.Recover.wp_proof
   · iPkgInit
   ihave #Hinv' := Hinv
   iunfold lessorInv at Hinv'
-  icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrd⟩
+  icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrd, -⟩
   ihave #Hcfg' := Hcfg
   iunfold lessorCfg at Hcfg'
   icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, -, -, -, -, -, -, -⟩

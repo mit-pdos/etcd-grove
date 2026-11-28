@@ -66,6 +66,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1))) :
     (ghostMapAuth γl (1 : Qp).half (∅ : GMap Bool LessorGV) ∗ lessorSlot γl) ∗
     lF go!"mu" lp ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗
+      lF go!"checkpointMu" lp ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
       lF go!"demotec" lp ↦ (chan.nil : GoChan) ∗
       lF go!"leaseMap" lp ↦ lm ∗ lm ↦$ recMap (recs.zip ls) ∗
       lF go!"itemMap" lp ↦ im ∗ im ↦$ (∅ : GMap LeaseItem w64) ∗
@@ -85,7 +86,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
       lessorStopRecv lp ∗ □ ([∗list] x ∈ recs, leaseReqIs γl x.1 (reqOf x.1)) ∗
       lessorAt γl 0 (recMap (recs.zip ls), ∅, recTTLs mt recs) ∗ notifRTok γl ∗
       ownBroadcastChan dc γdc iprop(True) .Pending := by
-  iintro ⟨⟨Hhalf, #Hslot⟩, Hmu, Hdem, Hlm, HM, Him, HI, Hrd, Hcp, Hb, Hnf, Hnot, Hh, Hhq, #Hecf, #Hec, Heco,
+  iintro ⟨⟨Hhalf, #Hslot⟩, Hmu, Hcpmu, Hdem, Hlm, HM, Him, HI, Hrd, Hcp, Hb, Hnf, Hnot, Hh, Hhq, #Hecf, #Hec, Heco,
     #Hscf, #Hsc, Hsco, #Hdcf, #Hdc, Hdco, Hrl, #Hr, #HGA⟩
   -- the recovered leases, as `xs`
   have hfst : (recs.zip ls).map Prod.fst = recs := List.map_fst_zip (by omega)
@@ -277,6 +278,9 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
     iframe HmuG
     iapply (BigSepL.bigSepL_cons (PROP := IProp GF)).2
     iframe HmuR HmuRest
+  -- `le.checkpointMu` (etcd-io/etcd#22896): a zero mutex, guarding nothing the model tracks
+  imod (sync.init_Mutex (GF := GF) iprop(True) ⊤ (lF go!"checkpointMu" lp)) $$ Hcpmu [] with #Hcpm
+  · inext; itrivial
   -- `expiredC`, `doneC`
   imod (start_bag (fun ls => iprop(⌜¬ leasesNoExpiry⌝ ∗ expiredLeases GA ls)) (.Buffered []) ec γec trivial)
     $$ Hec Heco with #HecB
@@ -287,7 +291,7 @@ theorem newLessor_alloc_at (γl : GName) (lp lm im np : Loc) (h : GoSlice) (hx :
   imodintro
   iframe Hpend Hguard Hb2
   isplitr
-  · iunfold lessorInv; iframe HpinL HmuG Hrdinv; ipureintro; exact hlp
+  · iunfold lessorInv; iframe HpinL HmuG Hrdinv Hcpm; ipureintro; exact hlp
   isplitr
   · iunfold lessorModeIs; iexists γr; iframe HpinR; ipureintro; exact Hmono
   isplitr
@@ -351,6 +355,7 @@ theorem newLessor_alloc (lp lm im np : Loc) (h : GoSlice) (hx : List (Loc × w64
     (hlp : lp ≠ null) (hlen : ls.length = recs.length) (hnd : (recs.map (·.1)).Nodup)
     (hrq : ∀ x ∈ recs, sint.Z (reqOf x.1) ≤ sint.Z x.2.1) (hLr : Lr.Perm (recs.map (·.1))) :
     lF go!"mu" lp ↦ (zero_val _root_.Perennial.sync.RWMutex) ∗
+      lF go!"checkpointMu" lp ↦ (zero_val _root_.Perennial.sync.Mutex) ∗
       lF go!"demotec" lp ↦ (chan.nil : GoChan) ∗
       lF go!"leaseMap" lp ↦ lm ∗ lm ↦$ recMap (recs.zip ls) ∗
       lF go!"itemMap" lp ↦ im ∗ im ↦$ (∅ : GMap LeaseItem w64) ∗

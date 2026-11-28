@@ -103,7 +103,7 @@ theorem lease.newLessor.wp_proofAt
   imod (newLessor_alloc_at γl lp lm im np h' hx'
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be)
       cfg.MinLeaseTTL' ec sc dc γec γsc γdc GA mono recs ls reqOf Lr Hnn Hlen hnd hrq hLr)
-    $$ [$Hhalf $Hslot $mu $demotec $Hlm $HM $itemMap $HI $rd $cp $Hb $Hnp $Hnot $Hh $Hhq $expiredC $Hec $Heco $stopC
+    $$ [$Hhalf $Hslot $mu $checkpointMu $demotec $Hlm $HM $itemMap $HI $rd $cp $Hb $Hnp $Hnot $Hh $Hhq $expiredC $Hec $Heco $stopC
       $Hsc $Hsco $doneC $Hdc $Hdco $Hrl $Hr $HGA]
     with ⟨#Hinv, #Hmode, #Hexp, #Hguard, Hrds, Hown, Hwt, Hever, Hrvk, Hrdo, Hbh, Hstop, #Hstr,
       #Hreq, #Hat, Hntok, Hdone⟩
@@ -118,7 +118,7 @@ theorem lease.newLessor.wp_proofAt
     ipureintro; exact Hrr
   ihave #Hinv' := Hinv
   iunfold lessorInv at Hinv'
-  icases Hinv' with ⟨-, #Hpin, -, -⟩
+  icases Hinv' with ⟨-, #Hpin, -, -, -⟩
   -- the reader slots: one for the loop, the rest the caller's
   have hmax : sync.rwmutex.actualMaxReaders.toNat =
       (sync.rwmutex.actualMaxReaders.toNat - 1) + 1 := by

@@ -46,7 +46,7 @@ theorem isLessor_of_lessorInv
   iintro ⟨#Hpkg, #Hinv⟩
   ihave #Hinv' := Hinv
   iunfold lessorInv at Hinv'
-  icases Hinv' with ⟨%Hlp, #Hpin, -, -⟩
+  icases Hinv' with ⟨%Hlp, #Hpin, -, -, -⟩
   iunfold mvcc.isLessor
   iexists lp
   isplitr
@@ -90,7 +90,7 @@ theorem isTxnLessor_of_lessorInv
   · ipureintro; rfl
   ihave #Hinv' := Hinv
   iunfold lessorInv at Hinv'
-  icases Hinv' with ⟨%Hlp, #Hpin, -, #Hrdi⟩
+  icases Hinv' with ⟨%Hlp, #Hpin, -, #Hrdi, -⟩
   isplitl []; rotate_left
   · iunfold winWitOk
     iintro !> %L %I %w Hown

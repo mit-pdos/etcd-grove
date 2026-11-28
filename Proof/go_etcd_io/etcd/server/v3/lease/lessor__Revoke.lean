@@ -62,7 +62,7 @@ theorem lease.lessor.Revoke.wp_proof
   icases Hnf' with ⟨%enf, #Henf, -⟩
   ihave #Hinv' := Hinv
   iunfold lessorInv at Hinv'
-  icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
+  icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrdi, -⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)

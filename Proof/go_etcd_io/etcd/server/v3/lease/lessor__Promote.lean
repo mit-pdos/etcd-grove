@@ -76,7 +76,7 @@ theorem lease.lessor.Promote.wp_proof
   · iPkgInit
   ihave #Hinv' := Hinv
   iunfold lessorInv at Hinv'
-  icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
+  icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrdi, -⟩
   wp_apply wp_with_defer as %defer defer
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HR⟩

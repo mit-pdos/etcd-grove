@@ -61,7 +61,7 @@ theorem lease.lessor.Grant.wp_proof
   icases Htl' with ⟨%etl, #Hetl, -⟩
   ihave #Hinv' := Hinv
   iunfold lessorInv at Hinv'
-  icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrd⟩
+  icases Hinv' with ⟨%Hlp, #Hpin, #Hmu, #Hrd, -⟩
   ihave #Hcfg' := Hcfg
   iunfold lessorCfg at Hcfg'
   icases Hcfg' with ⟨%mt, %cpp, %cl, %ci, %lg, %rr, #Hmt, #Hcpp, #Hcl, #Hclok, #Hci, #Hlg, -⟩

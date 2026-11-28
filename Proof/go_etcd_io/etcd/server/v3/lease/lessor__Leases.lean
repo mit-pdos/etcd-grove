@@ -42,7 +42,7 @@ theorem lease.lessor.Leases.wp_proof
   intro lp γl m
   wp_start as ⟨#Hinv, #Hpool, #Hlb, Htt, %Hb, %Hrb⟩
   iunfold lessorInv at Hinv
-  icases Hinv with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
+  icases Hinv with ⟨%Hlp, #Hpin, #Hmu, #Hrdi, -⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   -- a reader slot borrowed from the pool with the token, for the read lock (the lease-src plan)

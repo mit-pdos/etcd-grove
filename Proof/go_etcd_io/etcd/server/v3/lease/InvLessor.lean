@@ -1351,10 +1351,14 @@ def lessorMu (lp : Loc) (γl : GName) (q : Qp) : IProp GF :=
     (∃ (γr : LessorRdNames) (hs : List LSnap), lessorPinR γl γr ∗
       monoListAuthOwn γr.1 q.half.half hs ∗ ⌜∃ T, hs.getLast? = some (M, I, T)⌝))
 
-/-- **The lessor** at `lp` with ghost map `γl` (persistent): pinned, its lock's guard. -/
+/-- **The lessor** at `lp` with ghost map `γl` (persistent): pinned, its lock's guard, and
+(etcd-io/etcd#22896, 2026-11-28) `le.checkpointMu`, the mutex that serializes `Renew`'s clear of a
+saved remaining TTL with the scheduled checkpoints (`checkpointScheduledLeases`), guarding nothing
+the model tracks: with no checkpointer installed (`lessorExtra`'s `le.cp` at `nil`) neither path
+calls one, so the lock only orders them. -/
 def lessorInv (lp : Loc) (γl : GName) : IProp GF :=
   iprop(⌜lp ≠ null⌝ ∗ lessorPin γl lp ∗ sync.isRWMutexGuard (lF go!"mu" lp) (lessorMu lp γl) ∗
-    lessorRdInv γl)
+    lessorRdInv γl ∗ sync.isMutex (lF go!"checkpointMu" lp) iprop(True))
 
 instance lessorInv_persistent (lp : Loc) (γl : GName) :
     Persistent (lessorInv (GF := GF) lp γl) := by

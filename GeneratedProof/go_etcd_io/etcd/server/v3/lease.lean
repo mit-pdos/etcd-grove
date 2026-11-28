@@ -373,6 +373,7 @@ noncomputable instance lessor_typed_pointsto :
     TypedPointsto (GF := GF) go_etcd_io.etcd.server.v3.lease.lessor where
   typedPointstoDef l v dq := iprop(
     "mu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.lessor go!"mu" l) v.mu' dq ∗
+    "checkpointMu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.lessor go!"checkpointMu" l) v.checkpointMu' dq ∗
     "demotec" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.lessor go!"demotec" l) v.demotec' dq ∗
     "leaseMap" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.lessor go!"leaseMap" l) v.leaseMap' dq ∗
     "leaseExpiredNotifier" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.lessor go!"leaseExpiredNotifier" l) v.leaseExpiredNotifier' dq ∗
@@ -413,6 +414,22 @@ noncomputable instance lessor_access_store_mu (l : Loc) (v : go_etcd_io.etcd.ser
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.lessor go!"mu" l) v.mu' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.lessor go!"mu" l) mu' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with mu' := mu' } : go_etcd_io.etcd.server.v3.lease.lessor) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance lessor_access_load_checkpointMu (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.lessor) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.lessor go!"checkpointMu" l) v.checkpointMu' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.lessor go!"checkpointMu" l) v.checkpointMu' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance lessor_access_store_checkpointMu (l : Loc) (v : go_etcd_io.etcd.server.v3.lease.lessor) (checkpointMu' : _root_.Perennial.sync.Mutex) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.lessor go!"checkpointMu" l) v.checkpointMu' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.lease.lessor go!"checkpointMu" l) checkpointMu' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with checkpointMu' := checkpointMu' } : go_etcd_io.etcd.server.v3.lease.lessor) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

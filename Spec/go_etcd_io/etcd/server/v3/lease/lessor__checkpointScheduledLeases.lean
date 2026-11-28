@@ -23,7 +23,8 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.lease.Assumptions]
 
 /-- `le.checkpointScheduledLeases()` (the expiry loop's): under the write lock, no checkpoint is due
-(no checkpointer is installed), so it returns at its first pass. -/
+(no checkpointer is installed), so it returns at its first pass; (etcd-io/etcd#22896) each pass holds
+`le.checkpointMu` (`lessorInv`'s mutex) around it. -/
 abbrev lease.lessor.checkpointScheduledLeases.spec : Prop :=
   ∀ (lp : Loc) (γl : GName),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.lease ∗ lessorInv lp γl }}

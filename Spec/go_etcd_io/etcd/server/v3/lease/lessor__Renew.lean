@@ -52,6 +52,11 @@ writer is `SetCheckpointer` (`lessor.go:274-279`), which `NewServer` calls only 
 `LeaseCheckpoint` feature on (`etcdserver/server.go:393-405`), and the model has no contract for it
 (`NewServer.spec` takes the feature off, `featureIs … go!"LeaseCheckpoint" false`, which
 `features.NewDefaultServerFeatureGate` gives: its default, `server/features/etcd_features.go:104`).
+(etcd-io/etcd#22896, 2026-11-28) After the first read and the wait, `Renew` takes `le.checkpointMu`
+(`lessorInv`'s mutex, which serializes it with the scheduled checkpoints) and reads the primary state,
+`demotec`, the lease and `le.cp` again under a second read lock (a second reader slot borrowed with the
+token), waits again if the lease is expired (after unlocking `checkpointMu`), and otherwise holds
+`checkpointMu` to its return (a deferred unlock).
 So `clearRemainingTTL` is `false` and `Renew` never calls a checkpointer (`lessor.go:436-440`): on
 its path the lessor's reader slot and the level-0 token are all the locks it takes need.
 

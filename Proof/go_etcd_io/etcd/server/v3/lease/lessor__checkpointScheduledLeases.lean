@@ -30,7 +30,7 @@ theorem lease.lessor.checkpointScheduledLeases.wp_proof
   intro lp γl
   wp_start as #Hinv
   iunfold lessorInv at Hinv
-  icases Hinv with ⟨%Hlp, #Hpin, #Hmu, #Hrdi⟩
+  icases Hinv with ⟨%Hlp, #Hpin, #Hmu, #Hrdi, #Hcpm⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave Hli : (leaseInit : IProp GF) $$ []
@@ -38,6 +38,8 @@ theorem lease.lessor.checkpointScheduledLeases.wp_proof
   icases Hli with ⟨-, -, -, ⟨-, -, #Hcr, #Hmx, -⟩, -⟩
   wp_auto
   wp_for
+  (try wp_auto)
+  wp_apply sync.Mutex.wp_Lock $$ [$Hcpm] as ⟨Hcl, -⟩
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Lock_guard $$ [$Hmu] as ⟨Hlk, HR⟩
   iunfold lessorMu at HR
@@ -64,6 +66,9 @@ theorem lease.lessor.checkpointScheduledLeases.wp_proof
       iexists _, np, h, hx, bl
       iframe; iframe #
     (try wp_auto)
+    wp_apply sync.Mutex.wp_Unlock $$ [$Hcpm $Hcl]
+    · inext; itrivial
+    (try wp_auto)
     wp_for_post
     (try wp_auto)
     iapply HΦ
@@ -85,6 +90,9 @@ theorem lease.lessor.checkpointScheduledLeases.wp_proof
       iunfold lessorExtra
       iexists _, np, h, hx, bl
       iframe; iframe #
+    (try wp_auto)
+    wp_apply sync.Mutex.wp_Unlock $$ [$Hcpm $Hcl]
+    · inext; itrivial
     (try wp_auto)
     wp_for_post
     (try wp_auto)
