@@ -133,6 +133,98 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     iexists (ν' + 1)
     iexact Hs
 
+open Classical in
+/-- **A stopping commit point in crash mode** (G1): as `cmtK_commitAU`, paid with the rest of the open flag
+(`stopPay`): the backend stops there (`opn_stop_cmt`) and the record, stepped to `S`, stays in the invariant beside
+`bStopped` (for `Close`, which reaches it there: bbolt's W5), where the plain stop takes the invariant's half out.
+The batch lock's half at `S` is given back. -/
+theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
+    (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
+    (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB) (D S : Data)
+    (hE : (↑cmtN : CoPset) ⊆ ⊤ \ ↑γ.db.ns) :
+    cmtInvK γ P W Pk i0 KB ∗ bbolt.boltState γ.db (1 : Qp).half D ∗
+        dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ stopPay γ ⊢
+      AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
+        <{ ⌜D' = D⌝ ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
+           COMM bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ }> := by
+  iintro ⟨#Hinv, Hs, Hopn, Hsp⟩
+  iauintro
+  unfold atomic_acc
+  iunfold cmtInvK at Hinv
+  iinv Hinv with Hb Hclose <;> try exact hE
+  iunfold cmtBodyK at Hb
+  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs⟩ | ⟨>#Hst, -⟩)
+  rotate_left
+  · unfold bStopped
+    icombine Hopn Hst gives %Hcb
+    exact absurd Hcb.2 (by decide)
+  haveI := hKBt Dl Dc
+  icases HK with >HK
+  ihave Hk := later_mono (dbCrashKeep_take γ.db i0 Dl Dc) $$ Hk
+  icases Hk with ⟨%ν, Hh, Hhole⟩
+  isimp only [backend.dbHalfV, onFs_some hfs] at Hh
+  icases Hh with >Hh
+  icases (bbolt.boltState_eq_V γ.db (1 : Qp).half D).1 $$ Hs with ⟨%ν', Hs⟩
+  ihave %HD := bbolt.boltStateV_agree γ.db _ _ D Dc ν' ν $$ [Hs Hh]
+  · iframe Hs Hh
+  obtain ⟨rfl, rfl⟩ := HD
+  have hfr : ∀ (X : Data) (μ : Nat), bbolt.boltStateV (GF := GF) γ.db 1 X μ ⊣⊢
+      bbolt.boltStateV γ.db (1 : Qp).half X μ ∗ bbolt.boltStateV γ.db (1 : Qp).half X μ := by
+    intro X μ
+    conv => lhs; rw [← Qp.half_add_half 1]
+    exact (bbolt.boltStateV_fractional γ.db X μ).fractional _ _
+  ihave Hw := (hfr D ν').2 $$ [Hs Hh]
+  · iframe Hs Hh
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hcl
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists D, ν'
+  iframe Hw
+  isplit
+  · -- abort: as `cmtK_commitAU`'s
+    iintro Hw
+    imod Hcl with -
+    icases (hfr D ν').1 $$ Hw with ⟨Hs, Hh⟩
+    imod Hclose $$ [Hh Hhole HK Hregs] with -
+    · inext
+      iunfold cmtBodyK
+      ileft
+      iexists D, Dl
+      iframe HK Hregs
+      iframe #
+      iapply dbCrashKeep_putSame γ.db i0 Dl D ν'
+      iframe Hhole
+      isimp only [backend.dbHalfV, onFs_some hfs]
+      iexact Hh
+    imodintro
+    iframe Hopn Hsp
+    iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half D).2
+    iexists ν'
+    iexact Hs
+  · -- the stop: the backend stopped, the record stepped to `S` kept beside it
+    iintro ⟨-, Hw⟩
+    imod Hcl with -
+    imod opn_stop_cmt γ $$ [$Hopn $Hsp] with #Hbs
+    icases (hfr S (ν' + 1)).1 $$ Hw with ⟨Hs, Hh⟩
+    imod (hKB Dl D S) $$ HK with HK
+    imod Hclose $$ [Hh Hhole HK] with -
+    · inext
+      iunfold cmtBodyK
+      iright
+      iframe Hbs
+      iexists (if S = D then Dl else D), S
+      iframe HK
+      iapply dbCrashKeep_putStep γ.db i0 Dl D S ν'
+      iframe Hhole
+      isimp only [backend.dbHalfV, onFs_some hfs]
+      iexact Hh
+    imodintro
+    iframe Hbs
+    iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half S).2
+    iexists (ν' + 1)
+    iexact Hs
+
 end proof
 
 end backend
