@@ -6,12 +6,10 @@ Lean-first (no Rocq counterpart).
 `wp_RunStore`: `RunStore.wp_proof` over its callees' linked proofs: the k8s etcd3 driver's (`k8s/etcd3/Link.lean`:
 `SetFeatures`'s callees, `NewCache`, `Gen`, `Record`, `PastRead`, `PinnedRead`, `AcceptAll`, `HistoryRevs`,
 `FailureFree`, `NoForeign`, `RealCheck`, `CheckShared`), `SeedShared` (`SeedSharedLinked.lean`), etcdstart's
-`NewClients`, the client's `Close`, lintest's `CounterClock` and `RunLin2` (checked), and this package's `ended`
+`NewClients`, the client's `Close`, `etcd/dist/client`'s `AwaitAccept` (over `net.DialTimeout`, `Conn.Close`,
+`time.Sleep`; K8-49), lintest's `CounterClock` and `RunLin2` (checked), and this package's `ended`
 and `itoa`. Here, not in a generated `Link.lean`: `RunStore`'s spec is over the net extension (as
 `SeedSharedLinked.lean`).
-
-**Not linked: `AwaitAccept`** (`etcd/dist/client`, a liveness wait over `net.DialTimeout`): it has a spec and no
-proof yet, so `wp_RunStore` takes its spec as a hypothesis.
 -/
 module
 
@@ -25,6 +23,10 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Link
 public import Proof.go_etcd_io.etcd.client.v3.Link
 public import Proof.strconv.Itoa
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.AwaitAccept
+public import Net.Proof.net.DialTimeout
+public import Net.Proof.net.Conn__Close
+public import Perennial.Proof.time.Link
 
 @[expose] public section
 
@@ -50,8 +52,12 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [cache_sem : go_etcd_io.etcd.cache.v3.Assumptions]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
+variable [dist_client_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Assumptions]
 
-theorem wp_RunStore (wp_AwaitAccept : etcd_dist_client.AwaitAccept.spec (GF := GF) (hG := hG)) :
+theorem wp_AwaitAccept : etcd_dist_client.AwaitAccept.spec (GF := GF) (hG := hG) :=
+  etcd_dist_client.AwaitAccept.wp_proof net.DialTimeout.wp_proof net.Conn.Close.wp_proof time.Sleep.wp_proof
+
+theorem wp_RunStore :
     RunStore.spec (GF := GF) (hG := hG) :=
   RunStore.wp_proof (k8s_etcd3.SetFeatures.wp_proof k8s_etcd3.wp_noStreaming k8s_etcd3.wp_watchList)
     k8s_etcd3.zap.wp_NewNop etcdstart.wp_NewClients client.v3.Client.wp_Close k8s_etcd3.wp_SeedShared wp_AwaitAccept
