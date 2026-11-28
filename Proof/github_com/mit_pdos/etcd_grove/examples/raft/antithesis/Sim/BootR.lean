@@ -572,7 +572,7 @@ theorem rv_binding (hx : RevCtx R S n u) (hb : BindingOkM R dec S) (hub : UndoBi
 
 /-- **The restart facts at the reverted state**: the other undo records' facts, `EffTerm` kept. -/
 theorem rv_undoB (hx : RevCtx R S n u) (hub : UndoBindOk R.N S) : UndoBindOk R.N (S₄) := by
-  obtain ⟨u1, u2, u3, ⟨r1, r2, r3⟩⟩ := hub
+  obtain ⟨u1, u2, u3, ⟨r1, r2, r3, r4⟩⟩ := hub
   have heq := rv_eff (a := a) (C := C) (K := K) hx
   have hsub : ∀ f ∈ (S₄).msgs, f ∈ S.msgs := fun f hf => (lset_minus_mem.mp hf).1
   have hvsub : ∀ r ∈ (S₄).votes, r ∈ S.votes := fun r hr => (lset_minus_mem.mp hr).1
@@ -583,7 +583,7 @@ theorem rv_undoB (hx : RevCtx R S n u) (hub : UndoBindOk R.N S) : UndoBindOk R.N
       · rw [rv_undo_o hj] at h; exact ⟨hj, h⟩
   refine ⟨fun T hT => (u1 T hT).imp id (fun h i => by rw [heq]; exact h i), fun j => ?_,
     fun j u' hj hm => ?_, fun j u' hj hm => ?_, fun r hr i hci hne => by rw [heq]; exact r2 r (hvsub r hr) i hci hne,
-    fun f hf ht i hd hne => by rw [heq]; exact r3 f (hsub f hf) ht i hd hne⟩
+    fun f hf ht i hd hne => by rw [heq]; exact r3 f (hsub f hf) ht i hd hne, fun j r hr hv => ?_⟩
   · by_cases hk : j = n
     · rw [hk, rv_cf_n hx]
       exact hx.rv.2.2.2.1.imp id (Or.imp id (fun h i => by rw [heq]; exact h i))
@@ -597,9 +597,17 @@ theorem rv_undoB (hx : RevCtx R S n u) (hub : UndoBindOk R.N S) : UndoBindOk R.N
     have hrev : revLog (S₄) j.val u' = revLog S j.val u' := by unfold revLog; rw [rv_log_o hk]
     refine ⟨by rw [rv_ct_o hk]; exact a0, a1, fun l hl => by rw [hrev]; exact a2 l hl,
       a3.imp id (Or.imp id (fun h i => by rw [heq]; exact h i)), a4, fun hv => ?_, a6, a7,
-      by rw [rv_log_o hk]; exact a8⟩
+      by rw [rv_log_o hk]; exact a8.1, fun r hr hru hv => a8.2 r (hvsub r hr) hru hv⟩
     obtain ⟨h1, h2⟩ := a5 hv
     exact ⟨lset_minus_mem.mpr ⟨h1, rv_vote hx hk rfl⟩, h2⟩
+  · -- VotesCur: the reverted node's votes left are within its undo record's (`UndoRevOk`'s last)
+    obtain ⟨hrS, hru⟩ := lset_minus_mem.mp hr
+    by_cases hk : j = n
+    · subst hk
+      rw [rv_ct_n hx, rv_vote_n hx]
+      exact hx.rv.2.2.2.2.2.2.2.2.2 r hrS hru hv
+    · rw [rv_ct_o hk, rv_vote_o hk]
+      exact r4 j r hrS hv
 
 /-- **C4 at the reverted state.** -/
 theorem rv_net (hx : RevCtx R S n u) (hnet : NetOkD R S net) (ha : R.md.async = false) :
@@ -785,7 +793,10 @@ theorem antSim_bootR_in_len :
       (evBootR (nodeId n) d.term d.vote d.commit (lastIT d.log).1 (lastIT d.log).2 a
         (confView R.N cs))
       (setV V n ((V n).boot r0 d a cs)) net xnet := by
-  intro msk hmsk R dec S V net xnet evs G n d a cs r0 hin ⟨hp, hs, hl, hgo⟩ _ _ hd hRR hLT hal hdG _
+  intro msk hmsk R dec S V net xnet evs G n d a cs r0 hin hpre _ _ hd hRR hLT hal hdG _
+  have hp := hpre.1
+  have hs := hpre.2.1
+  obtain ⟨hl, hgo⟩ := globalOkV_plus hs hpre.2.2.1 hpre.2.2.2
   obtain ⟨ha, hbat⟩ := hin.b2sync hmsk
   obtain ⟨-, hcc, -⟩ := hin.b2 hmsk
   obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gcD hbat hs hl hgo
@@ -843,7 +854,7 @@ theorem antSim_bootR_in_len :
     have hboot := boot_cur S1 n.val _ (a : Int) R.cfg.initConf 0 hrc rfl hck
       (by rw [hinit, hlog]; exact confOf_logOf _ a hal _) (by rw [hlog]; exact lastConf_logOf _ a hal) hsc
     have hstep := step_bootR n hc _ _ _ _ _ a _ hboot
-    have hgo2 : GlobalOk R (bootSt S1 n.val a R.cfg.initConf 0) net G := hgo1
+    have hgo2 : GlobalOk R (bootSt S1 n.val a R.cfg.initConf 0) net (plusG V G) := hgo1
     have hn6 : n.val < S1.role.length := by rw [hsh.2.2.2.2.2.2.1]; exact n.isLt
     have hrel : AntSimD R dec (bootSt S1 n.val a R.cfg.initConf 0) (setV V n ((V n).boot r0 d a cs)) net xnet := by
       refine ⟨bt_shape hsh, ⟨bt_binding hsh hb, bt_undo hsh hs1.2.1.2⟩, bt_net hsh hs1.2.2.1,
@@ -860,7 +871,15 @@ theorem antSim_bootR_in_len :
           (get!_set_self _ (by rw [hsh.2.2.2.2.2.2.2.2.2.2.2.2.2.2]; exact k.isLt)) ⟨h3, h4⟩ (hb.2.2.2.1 k)
       · rw [show setV V n ((V n).boot r0 d a cs) k = V k by simp [setV, hk]]
         exact bt_node_other hs1 hbat hk
-    exact ⟨_, Prefix.snoc hp hgc hstep (violated_nil hb.1 hl hgo2), hrel, hgo2⟩
+    refine ⟨_, Prefix.snoc hp hgc hstep (violated_nil hb.1 hl hgo2), hrel, globalOkV_of_plusW hgo2 fun j _ => ?_⟩
+    -- the disk votes are kept: the restarted node's disk is its current one
+    refine diskVoteOf_iff.mpr ⟨j, ?_⟩
+    by_cases hj : j = n
+    · subst hj
+      unfold diskVote setV NodeView.boot
+      simp only [↓reduceIte]
+      rw [p1, p2, hD.1, hD.2.1]
+    · unfold diskVote setV; simp only [hj, ↓reduceIte]
   · -- the revert
     rw [decide_eq_false hP] at hrc
     have hdu : (V n).undo = some d ∧ (V n).made = false := by
@@ -905,7 +924,7 @@ theorem antSim_bootR_in_len :
     have hstep := step_bootR n hc _ _ _ _ _ a _ hboot
     have hb := hs1.2.1.1
     have hbo := rv_binding (a := (a : Int)) (C := R.cfg.initConf) (K := 0) hx hb hs1.2.1.2
-    have hgo2 : GlobalOk R (bootSt (revS S1 n.val u) n.val a R.cfg.initConf 0) net G := by
+    have hgo2 : GlobalOk R (bootSt (revS S1 n.val u) n.val a R.cfg.initConf 0) net (plusG V G) := by
       obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8⟩ := hgo1
       refine ⟨g1, fun r hr => g2 r (lset_minus_mem.mp hr).1, fun k => ?_, g4, g5, g6, g7, g8⟩
       by_cases hk : k = n
@@ -937,7 +956,22 @@ theorem antSim_bootR_in_len :
           hc3 hc4
       · rw [show setV V n ((V n).boot r0 d a cs) k = V k by simp [setV, hk]]
         exact rv_node_other hx hs1 hbat hk
-    exact ⟨_, Prefix.snoc hp hgc hstep (violated_nil hbo.1 hl hgo2), hrel, hgo2⟩
+    refine ⟨_, Prefix.snoc hp hgc hstep (violated_nil hbo.1 hl hgo2), hrel, globalOkV_of_plusW hgo2 fun j hjv => ?_⟩
+    -- the disk votes kept: the reverted node's recorded disk vote is at its undo term, its undo vote
+    refine diskVoteOf_iff.mpr ⟨j, ?_⟩
+    by_cases hj : j = n
+    · subst hj
+      obtain ⟨hjS, hju⟩ := lset_minus_mem.mp hjv
+      obtain ⟨c1, c2⟩ := hx.rv.2.2.2.2.2.2.2.2.2 _ hjS hju rfl
+      have hct : (diskVote V j).term = S1.currentTerm[j.val]! := hD.1.symm
+      have hte : (diskVote V j).term = u.term := Int.le_antisymm c1 (by rw [hct]; exact hx.rv.1)
+      obtain ⟨-, c4⟩ := c2 hte
+      unfold diskVote setV NodeView.boot
+      simp only [↓reduceIte]
+      unfold diskVote at hte c4
+      simp only at hte c4
+      rw [hte, ut, c4, uv]
+    · unfold diskVote setV; simp only [hj, ↓reduceIte]
 
 /-- **`antSim_bootR_in`** (`antSim_bootR_in_len`). -/
 theorem antSim_bootR_in : antSim_bootR_in.stmt := antSim_bootR_in_len

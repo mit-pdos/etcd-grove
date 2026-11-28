@@ -19,6 +19,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.B1Carry
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.Reads
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.PlusG
 
 @[expose] public section
 
@@ -169,12 +170,13 @@ theorem effTerm_eq_undo {j : Nat} {u : Pre} (hu : S.undo[j]! = some u) (hle : u.
 
 /-- `GC` keeps the F4 restart facts (`GC` leaves the terms and undo records alone). -/
 theorem gc_undoRevD (ho : S.oldVotes = .ok o) (h : UndoRevD R.N S) : UndoRevD R.N (gcRes S g o) := by
-  obtain ⟨h1, h2, h3⟩ := h
+  obtain ⟨h1, h2, h3, h4⟩ := h
   refine ⟨fun j u hu hm => ?_, fun r hr i hci hne => h2 r (gcRes_votes_sub hr) i hci hne,
-    fun f hf ht i hd hne => h3 f (gcRes_msgs_sub hf) ht i hd hne⟩
-  obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := h1 j u hu hm
+    fun f hf ht i hd hne => h3 f (gcRes_msgs_sub hf) ht i hd hne,
+    fun j r hr hv => h4 j r (gcRes_votes_sub hr) hv⟩
+  obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7, a8, a9⟩ := h1 j u hu hm
   refine ⟨a0, a1, fun l hl => a2 l (gcRes_get_ok hl), ?_, fun l hl hs => a4 l (gcRes_leaders_sub hl) hs,
-    fun hv => ?_, a6, a7⟩
+    fun hv => ?_, a6, a7, a8, fun r hr hru hv => a9 r (gcRes_votes_sub hr) hru hv⟩
   · rcases a3 with h | h | h
     · exact .inl h
     · cases hov : S.over u.confirmed.term
@@ -322,7 +324,9 @@ theorem antSim_recvD_in (msk : SimMask) (hmsk : msk ≤ mskB2) :
       InMask msk R net xnet → R.drv.batch = false →
       SimPreD R dec S V net xnet evs G → m ∈ net → m.dst = nodeId n → (V n).cause = some m →
       SimStepD R dec evs G (evRecv (nodeId n) m) (setV V n { V n with told := true }) net xnet := by
-  intro R dec S V net xnet evs G n m hin hbat ⟨hp, hs, hl, hgo⟩ hm hdst hcause
+  intro R dec S V net xnet evs G n m hin hbat hpre hm hdst hcause
+  refine simStepD_adapt hpre (diskVote_setV rfl rfl) fun hpreG => ?_
+  obtain ⟨hp, hs, hl, hgo⟩ := hpreG
   have hsn := (hin.b2 hmsk).1
   obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gcD hbat hs hl hgo
   obtain ⟨hsh, hb, hn, hxn, hno⟩ := hs1
@@ -355,7 +359,7 @@ theorem antSim_recvD_in (msk : SimMask) (hmsk : msk ≤ mskB2) :
       rw [show (recvS S1 j.val (msgOf m (nodeId j))).pending[k.val]! = S1.pending[k.val]! from
         get!_set_ne _ _ hne]
       exact d15 ht
-  have hgo2 : GlobalOk R (recvS S1 j.val (msgOf m (nodeId j))) net G := hgo1
+  have hgo2 : GlobalOk R (recvS S1 j.val (msgOf m (nodeId j))) net _ := hgo1
   exact ⟨_, Prefix.snoc hp hgc hstep (violated_nil hb.1.1 hl hgo2), hrel, hgo2⟩
 
 /-! ## `readreq`, `read` -/
@@ -369,13 +373,17 @@ theorem antSim_readreqD_in (msk : SimMask) (_hmsk : msk ≤ mskB2) :
       SimPreD R dec S V net xnet evs G → (V n).Idle →
       SimStepD R dec evs G (evReadReq (nodeId n) ctx)
         (setV V n { V n with reads := readsAsk (V n).reads (ctx, G.committed.length) }) net xnet := by
-  intro R dec S V net xnet evs G n ctx _ hbat ⟨hp, hs, hl, hgo⟩ _
+  intro R dec S V net xnet evs G n ctx _ hbat hpre _
+  refine simStepD_adapt hpre (diskVote_setV rfl rfl) fun hpreG => ?_
+  obtain ⟨hp, hs, hl, hgo⟩ := hpreG
   obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gcD hbat hs hl hgo
   obtain ⟨hsh, hb, hn, hxn, hno⟩ := hs1
   have hc : S1.cfg = R.cfg := hsh.1
   have hstep := readreq_eq n ctx hc
   have hch : (S1.chain.length : Int) ≤ (G.committed.length : Int) := by
     obtain ⟨c, hcl, he⟩ := hgo1.2.2.2.2.1
+    change c ≤ G.committed.length at hcl
+    change S1.chain = logOf (G.committed.take c) at he
     rw [he]
     have : (logOf (G.committed.take c)).length = (G.committed.take c).length := List.length_map _
     rw [this, List.length_take]; omega
@@ -399,7 +407,7 @@ theorem antSim_readreqD_in (msk : SimMask) (_hmsk : msk ≤ mskB2) :
       unfold ReadsIs
       rw [show (askS S1 n.val ctx).reads[k.val]! = S1.reads[k.val]! from get!_set_ne _ _ hne]
       exact d6
-  have hgo2 : GlobalOk R (askS S1 n.val ctx) net G := hgo1
+  have hgo2 : GlobalOk R (askS S1 n.val ctx) net _ := hgo1
   exact ⟨_, Prefix.snoc hp hgc hstep (violated_nil hb.1.1 hl hgo2), hrel, hgo2⟩
 
 /-- **`read`** over `AntSimD` (B 663-667), for the runs a mask below `mskB2` admits without batching. -/
@@ -414,7 +422,9 @@ theorem antSim_readD_in (msk : SimMask) (_hmsk : msk ≤ mskB2) :
         (setV V n { V n with rpend := rest,
                              reads := (V n).reads.filter (fun p => decide (p.1 ≠ rs.RequestCtx')) })
         net xnet := by
-  intro R dec S V net xnet evs G n rs rest _ hbat ⟨hp, hs, hl, hgo⟩ _ _ hfl
+  intro R dec S V net xnet evs G n rs rest _ hbat hpre _ _ hfl
+  refine simStepD_adapt hpre (diskVote_setV rfl rfl) fun hpreG => ?_
+  obtain ⟨hp, hs, hl, hgo⟩ := hpreG
   obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gcD hbat hs hl hgo
   obtain ⟨hsh, hb, hn, hxn, hno⟩ := hs1
   have hc : S1.cfg = R.cfg := hsh.1
@@ -460,7 +470,7 @@ theorem antSim_readD_in (msk : SimMask) (_hmsk : msk ≤ mskB2) :
       unfold ReadsIs
       rw [show (givenS S1 n.val rs.RequestCtx').reads[k.val]! = S1.reads[k.val]! from get!_set_ne _ _ hne]
       exact d6
-  have hgo2 : GlobalOk R (givenS S1 n.val rs.RequestCtx') net G := hgo1
+  have hgo2 : GlobalOk R (givenS S1 n.val rs.RequestCtx') net _ := hgo1
   exact ⟨_, Prefix.snoc hp hgc hstep (violated_nil hb.1.1 hl hgo2), hrel, hgo2⟩
 
 /-! ## `kill`, the end of a batch -/

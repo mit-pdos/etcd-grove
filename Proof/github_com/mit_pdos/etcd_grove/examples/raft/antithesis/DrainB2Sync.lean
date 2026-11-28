@@ -101,7 +101,7 @@ abbrev antSim_noReadyD_in.law : Prop :=
     (net : List Msg) (xnet : List XMsg) (G : AntSim.RaftFacts) (n : Fin R.N) (r₁ : RState)
     (Adm : List EntryM → CCState → Prop),
     AntSim.InMask msk R net xnet → AntSim.AntSimD R dec S V net xnet → AntSim.RaftLaws G →
-    AntSim.GlobalOk R S net G → R.md.async = false → R.drv.batch = false →
+    AntSim.GlobalOkV R S V net G → R.md.async = false → R.drv.batch = false →
     (V n).mems = [] → (V n).parts = [] →
     AntSim.ReachIn msk R dec Adm net xnet n (V n) r₁ → r₁.p.outbox = [] → r₁.p.rd.states = [] →
     r₁.p.term = (V n).ps.term → r₁.p.vote = (V n).ps.vote → r₁.p.commit = (V n).ps.commit →
@@ -117,7 +117,7 @@ abbrev antSim_silentD_in.law : Prop :=
     (net : List Msg) (xnet : List XMsg) (G : AntSim.RaftFacts) (n : Fin R.N) (r₁ : RState)
     (rd : AntSim.ReadyD) (Adm : List EntryM → CCState → Prop),
     AntSim.InMask msk R net xnet → AntSim.AntSimD R dec S V net xnet → AntSim.RaftLaws G →
-    AntSim.GlobalOk R S net G → R.md.async = false → R.drv.batch = false →
+    AntSim.GlobalOkV R S V net G → R.md.async = false → R.drv.batch = false →
     (V n).mems = [] → (V n).parts = [] →
     AntSim.ReachIn msk R dec Adm net xnet n (V n) r₁ → AntSim.ReadyOutP R n (V n) r₁ rd →
     ¬ (R.drv.parallel = true ∧ rd.role = .leader) → rd.snap = none → ¬ AntSim.Reported (V n) rd →

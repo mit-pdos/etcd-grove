@@ -304,7 +304,7 @@ theorem antSim_quietP_in (msk : SimMask) (hmsk : msk ≤ mskB2) :
       (net : List Msg) (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (r₁ : RState)
       (rd : ReadyD) (Adm : List EntryM → CCState → Prop),
       InMask msk R net xnet → AntSimD R dec S V net xnet → RaftLaws G →
-      GlobalOk R S net G →
+      GlobalOkV R S V net G →
       R.md.async = false → R.drv.batch = false → R.drv.parallel = true →
       (V n).mems = [] → (V n).parts = [] →
       ReachIn msk R dec Adm net xnet n (V n) r₁ → ReadyOutP R n (V n) r₁ rd →

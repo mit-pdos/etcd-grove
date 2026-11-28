@@ -296,7 +296,7 @@ structure ReadyOk (R : RunCfg) (dec : CCDec) (S : State) (V : Fin R.N → NodeVi
       f.term = t1 ∧ ((cf.term = f.term ∧ f.index ≤ cf.index) ∨ f.index ≤ c))
   vsub : ∀ y ∈ S.votes, y ∈ Vs
   vnew : ∀ y ∈ Vs, y ∉ S.votes →
-    y = { voter := nameOf (nodeId n), term := t1, cand := nameOf w.ps.vote } ∧
+    y = { voter := nameOf (nodeId n), term := t1, cand := nameOf w.ps.vote } ∧ w.ps.vote ≠ W64 0 ∧
       (nodeId n, w.ps.term, w.ps.vote) ∈ G.votes
   vin : vo ≠ none → { voter := nameOf (nodeId n), term := t1, cand := nameOf w.ps.vote } ∈ Vs
   lsub : ∀ l ∈ S.leaders, l ∈ ld
@@ -795,7 +795,7 @@ theorem rr_global (hs : AntSim R dec S V net xnet) (hgo : GlobalOk R S net G)
   · change y ∈ Vs at hy
     by_cases hm : y ∈ S.votes
     · exact g2 y hm
-    · obtain ⟨rfl, hg⟩ := hok.vnew y hy hm
+    · obtain ⟨rfl, -, hg⟩ := hok.vnew y hy hm
       exact ⟨nodeId n, w.ps.term, w.ps.vote, hg, rfl, hok.hterm, rfl⟩
   · by_cases hk : k = n
     · rw [hk, rr_log_n sh4]; exact ⟨w.ps.log, hok.logG, hok.hlog⟩

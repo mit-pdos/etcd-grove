@@ -121,10 +121,12 @@ theorem antSim_wroteP_in (msk : SimMask) (_hmsk : msk ≤ mskB2) :
       InMask msk R net xnet → R.drv.batch = false → SimPreD R dec S V net xnet evs G →
       SimStepD R dec evs G (evWrote (nodeId n)) (setV V n { V n with undo := none, made := true })
         net xnet := by
-  intro R dec S V net xnet evs G n _ hbat ⟨hp, hs, hl, hgo⟩
+  intro R dec S V net xnet evs G n _ hbat hpre
+  refine simStepD_adapt hpre (diskVote_setV rfl rfl) fun hpreG => ?_
+  obtain ⟨hp, hs, hl, hgo⟩ := hpreG
   obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gcD hbat hs hl hgo
   have hc : S1.cfg = R.cfg := hs1.1.1
-  have hgo2 : GlobalOk R (sendS S1 n.val S1.msgs S1.confirmed) net G := hgo1
+  have hgo2 : GlobalOk R (sendS S1 n.val S1.msgs S1.confirmed) net _ := hgo1
   exact ⟨_, Prefix.snoc hp hgc (wrote_eq n hc) (violated_nil hs1.2.1.1.1 hl hgo2), wrote_relD n hbat hs1, hgo2⟩
 
 end wroteP

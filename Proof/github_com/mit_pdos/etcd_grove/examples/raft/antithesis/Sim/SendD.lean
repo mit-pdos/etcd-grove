@@ -332,10 +332,10 @@ theorem AckInX.sendS {N : Nat} {S : State} {n k j : Fin N} {M : List Fact} {C : 
 /-- The F4 restart facts after clearing node `n`'s undo record (the facts and votes kept). -/
 theorem UndoRevD.clear {R : RunCfg} {S : State} {n : Fin R.N} {C : List Confirmed}
     (hn : n.val < S.undo.length) (h : UndoRevD R.N S) : UndoRevD R.N (sendS S n.val S.msgs C) := by
-  obtain ⟨hr1, hr2, hr3⟩ := h
+  obtain ⟨hr1, hr2, hr3, hr4⟩ := h
   have hge := effTerm_sendS_ge (M := S.msgs) (C := C) hn
   refine ⟨fun j u hu hm => ?_, fun r hr i hci hne => Int.le_trans (hr2 r hr i hci hne) (hge i.val),
-    fun f hf ht i hd hne => Int.le_trans (hr3 f hf ht i hd hne) (hge i.val)⟩
+    fun f hf ht i hd hne => Int.le_trans (hr3 f hf ht i hd hne) (hge i.val), hr4⟩
   obtain ⟨-, hu'⟩ := sendS_undo_some hn hu
   obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := hr1 j u hu' hm
   exact ⟨a0, a1, a2, a3.imp id (Or.imp id (fun h i => Int.lt_of_lt_of_le (h i) (hge i.val))), a4, a5, a6, a7⟩
@@ -481,11 +481,11 @@ the facts it adds are its own. -/
 theorem SendOkD.undoBindOk {R : RunCfg} {S : State} {n : Fin R.N} {q : Msg} {M : List Fact}
     {C : List Confirmed} (hn : n.val < S.undo.length) (hu : UndoBindOk R.N S) (hok : SendOkD R S n q M C) :
     UndoBindOk R.N (sendS S n.val M C) := by
-  obtain ⟨hu1, hu2, hu3, ⟨hr1, hr2, hr3⟩⟩ := hu
+  obtain ⟨hu1, hu2, hu3, ⟨hr1, hr2, hr3, hr4⟩⟩ := hu
   have hge := effTerm_sendS_ge (M := M) (C := C) hn
   refine ⟨fun T hT => (hu1 T hT).imp id (fun h i => Int.lt_of_lt_of_le (h i) (effTerm_sendS_ge hn i.val)),
     fun j => ?_, fun j u hu hm => ?_, fun j u hu hm => ?_,
-    fun r hr i hci hne => Int.le_trans (hr2 r hr i hci hne) (hge i.val), fun f hf ht i hd hne => ?_⟩
+    fun r hr i hci hne => Int.le_trans (hr2 r hr i hci hne) (hge i.val), fun f hf ht i hd hne => ?_, hr4⟩
   · have mono : ∀ (x : Confirmed), (x.index = 0 ∨ S.ledLog.has x.term = true ∨
         ∀ i : Fin R.N, x.term < S.effTerm i.val) →
         (x.index = 0 ∨ S.ledLog.has x.term = true ∨
@@ -812,7 +812,22 @@ theorem antSim_sendD_in (msk : SimMask) (hmsk : msk ≤ mskB2) :
       ((V n).mems = [] ∨ isReqM q = true) →
       SimStepD R dec evs G (evSend (nodeId n) (V n).byE q)
         (setV V n { V n with pend := rest, undo := none, made := true }) (net ++ [q]) xnet := by
-  intro R dec S V net xnet evs G n q rest hin ⟨hp, hs, hl, hgo⟩ ha hbat hpend htold hmf hnum hparts hmr
+  intro R dec S V net xnet evs G n q rest hin hpre ha hbat hpend htold hmf hnum hparts hmr
+  replace hmf : MsgFacts (plusG V G) q := msgFacts_plus hmf fun ⟨hty, hrj⟩ => by
+    have hv := hpre.2.1.2.2.2.2 n
+    have hqp : q ∈ (V n).pend := by rw [hpend]; exact List.mem_cons_self ..
+    have hpo := hv.2.2.2.2.2.2.2.2.2.2.1 hbat q hqp
+    obtain ⟨-, -, hpo⟩ := hpo
+    rw [hty] at hpo
+    obtain ⟨h1, h2, h3⟩ := hpo
+    have hm0 : (V n).mems = [] := hmr.resolve_right (by unfold isReqM; rw [hty]; decide)
+    have hdf : (V n).dur = durOf (V n).r := by
+      have := hv.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1 hparts
+      rw [hm0] at this; exact this
+    rw [h1]
+    exact clashes_disk (by rw [h2, hdf]; rfl) (by rw [← h3 hrj, hdf]; rfl)
+  refine simStepD_adapt hpre (diskVote_setV rfl rfl) fun hpreG => ?_
+  obtain ⟨hp, hs, hl, hgo⟩ := hpreG
   obtain ⟨hsn, -, -⟩ := hin.b2 hmsk
   obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gcD hbat hs hl hgo
   have hqp : q ∈ (V n).pend := by rw [hpend]; exact List.mem_cons_self ..

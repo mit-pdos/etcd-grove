@@ -29,7 +29,9 @@ variable [GooseExts]
 set_option maxHeartbeats 1000000 in
 /-- **`apply`, sync B2** (`antSim_applyD_in.stmt`). -/
 theorem antSim_applyD_in : antSim_applyD_in.stmt := by
-  intro msk _ R dec S V net xnet evs G n ⟨hp, hs, hl, hgo⟩ ha hbat hm hpar0 hce
+  intro msk _ R dec S V net xnet evs G n hpre ha hbat hm hpar0 hce
+  refine simStepD_adapt hpre (diskVote_setV rfl rfl) fun hpreG => ?_
+  obtain ⟨hp, hs, hl, hgo⟩ := hpreG
   obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gcD hbat hs hl hgo
   have hc : S1.cfg = R.cfg := hs1.1.1
   have hb := hs1.2.1.1
@@ -57,7 +59,7 @@ theorem antSim_applyD_in : antSim_applyD_in.stmt := by
   have hW := wrote_relD n hbat hs1
   obtain ⟨⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, sh11, sh12, sh13, sh14⟩, hbW, hnW, hxW,
     hnoW⟩ := hW
-  have hgo2 : GlobalOk R (applyS S1 n.val L) net G := hgo1
+  have hgo2 : GlobalOk R (applyS S1 n.val L) net _ := hgo1
   have hn7 : n.val < S1.lastApplied.length := by rw [hs1.1.2.2.2.2.2.2.2.1]; exact n.isLt
   have hrel : AntSimD R dec (applyS S1 n.val L)
       (setV V n { V n with delivered := (V n).delivered ++ (V n).ce, ce := [], undo := none,

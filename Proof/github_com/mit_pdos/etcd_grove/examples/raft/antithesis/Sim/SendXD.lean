@@ -87,7 +87,8 @@ theorem antSim_sendXD_in :
       SimStepD R dec evs G (evSendX (nodeId n) (V n).byE x)
         (setV V n { V n with xpend := rest, undo := none, made := true }) net (xnet ++ [x]) := by
   intro msk _ R dec S V net xnet evs G n x rest _ hpre _ hbat hxp _ hparts hm
-  obtain ⟨hp, hs, hl, hgo⟩ := hpre
+  refine simStepD_adapt hpre (diskVote_setV rfl rfl) fun hpreG => ?_
+  obtain ⟨hp, hs, hl, hgo⟩ := hpreG
   obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gcD hbat hs hl hgo
   obtain ⟨hsh, ⟨hb, hub⟩, hnet, hxn, hno⟩ := hs1
   have hc : S1.cfg = R.cfg := hsh.1
@@ -106,7 +107,7 @@ theorem antSim_sendXD_in :
   have hct : S1.currentTerm[n.val]! = uint.Z (V n).ps.term := by rw [hv.1.1, hd]; rfl
   obtain ⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, sh11, sh12, sh13, sh14⟩ := hsh
   have hn : n.val < S1.undo.length := by rw [sh11]; exact n.isLt
-  have hgo2 : GlobalOk R (sendS S1 n.val S1.msgs S1.confirmed) net G := hgo1
+  have hgo2 : GlobalOk R (sendS S1 n.val S1.msgs S1.confirmed) net _ := hgo1
   have hrel : AntSimD R dec (sendS S1 n.val S1.msgs S1.confirmed)
       (setV V n { V n with xpend := rest, undo := none, made := true }) net (xnet ++ [x]) := by
     refine ⟨⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, by simpa [sendS] using sh11,
