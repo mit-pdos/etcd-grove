@@ -225,10 +225,10 @@ public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__newWatcherStreamB
 public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__nextResume
 public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__openWatchClient
 public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__recordBufWait
+public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__recvLoop
 public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__run
 public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__sendCloseSubstream
 public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__serveSubstream
-public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__serveWatchClient
 public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__startBufWait
 public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__unicastResponse
 public import Proof.go_etcd_io.etcd.client.v3.watchGRPCStream__waitCancelSubstreams
@@ -1220,9 +1220,9 @@ theorem v3.watchGRPCStream.wp_openWatchClient [go_etcd_io.etcd.server.v3.etcdser
     EtcdGrove.watchGRPCStream.openWatchClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.watchGRPCStream.openWatchClient.wp_proof watchClient.wp_Watch v3.wp_isHaltErr rpctypes.wp_Error v3.watchGRPCStream.wp_backoffIfUnavailable
 
-theorem v3.watchGRPCStream.wp_serveWatchClient [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
-    EtcdGrove.watchGRPCStream.serveWatchClient.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.watchGRPCStream.serveWatchClient.wp_proof
+theorem v3.watchGRPCStream.wp_recvLoop [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+    EtcdGrove.watchGRPCStream.recvLoop.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.watchGRPCStream.recvLoop.wp_proof zap.Logger.wp_Debug zap.wp_Error
 
 theorem v3.watchGRPCStream.wp_startBufWait [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watchGRPCStream.startBufWait.spec (GF := GF) (hG := hG) :=
@@ -1242,7 +1242,7 @@ theorem v3.watchGRPCStream.wp_serveSubstream [go_etcd_io.etcd.server.v3.etcdserv
 
 theorem v3.watchGRPCStream.wp_newWatchClient [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watchGRPCStream.newWatchClient.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.watchGRPCStream.newWatchClient.wp_proof v3.watchGRPCStream.wp_joinSubstreams v3.watchGRPCStream.wp_waitCancelSubstreams v3.watchGRPCStream.wp_openWatchClient v3.watchGRPCStream.wp_serveWatchClient rpctypes.wp_Error v3.watchGRPCStream.wp_serveSubstream
+  EtcdGrove.watchGRPCStream.newWatchClient.wp_proof v3.watchGRPCStream.wp_joinSubstreams v3.watchGRPCStream.wp_waitCancelSubstreams v3.watchGRPCStream.wp_openWatchClient v3.watchGRPCStream.wp_recvLoop rpctypes.wp_Error v3.watchGRPCStream.wp_serveSubstream
 
 theorem v3.watchGRPCStream.wp_newWatcherStreamBufLogger [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.watchGRPCStream.newWatcherStreamBufLogger.spec (GF := GF) (hG := hG) :=

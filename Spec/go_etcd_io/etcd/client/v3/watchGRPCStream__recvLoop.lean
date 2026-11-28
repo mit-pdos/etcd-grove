@@ -1,5 +1,5 @@
 /-
-`(*clientv3.watchGRPCStream).serveWatchClient(wc)` (`client/v3/watch.go`; (the watch slice's unit W-C). Lean-first (no Rocq counterpart).
+`(*clientv3.watchGRPCStream).recvLoop(wc)` (`client/v3/watch.go`; (the watch slice's unit W-C). Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -26,7 +26,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
-/-- `w.serveWatchClient(wc)` on the client end of a gRPC watch stream with its receiver's token:
+/-- `w.recvLoop(wc)` on the client end of a gRPC watch stream with its receiver's token:
 forwards every response it receives, in order, on `respc` (the producer's side, D25: for the
 epoch `e` of `run` whose stream it serves, from the epoch's first position `b`; the `k`th element
 is the stream's `(k - b)`th response, `respcE`, the epoch's count bumped past it), until the
@@ -35,7 +35,7 @@ receive fails (its error to `errc`, with the producer's side back, `errP`) or th
 2026-10-30). Since phase 7's switch (SW1, 2026-11-24, R2): at the member and the metadata each
 response tells (`streamDispIs`, `watchMdW`), which the response's element of `respc` carries; until
 then fixed when the stream was opened and recorded by the epoch. -/
-abbrev watchGRPCStream.serveWatchClient.spec : Prop :=
+abbrev watchGRPCStream.recvLoop.spec : Prop :=
   ∀ (V : WEnv GF) (G : WgsPrm GF) (callSl : GoSlice) (wc : GoInterface) (γs : StreamNames)
     (Dn : GoString → GrpcMd → Nat → v3rpc.WatchRespM → IProp GF)
     (cd' : context.ContextDesc (IProp GF)) (e : Nat) (γc : GName) (sent : List Loc),
@@ -46,7 +46,7 @@ abbrev watchGRPCStream.serveWatchClient.spec : Prop :=
       cliRecvTok (Rep := v3rpc.pbWatchResponse) γs [] ∗
       monoListIdxOwn G.γep e ((γs, sent.length, γc) : EpInfo) ∗ sspscProducer G.γr sent ∗
       monoNatAuthOwn γc 1 sent.length) }}
-    (App (Val (G.wgs @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watchGRPCStream.ty @!! go!"serveWatchClient")) (Val #wc))
+    (App (Val (G.wgs @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.watchGRPCStream.ty @!! go!"recvLoop")) (Val #wc))
   {{ RET #(); levelTok 0 ∗ (True) }}
 
 end spec
