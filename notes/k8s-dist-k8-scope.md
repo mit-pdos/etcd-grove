@@ -861,3 +861,33 @@ Then link it once `callD`/`runWatchD` have proofs (until then it stays out of `e
 
 **Build of record**: fk-lean1 `lake build …k8s.dist.CallD …etcd3.{callD,runWatchD,Serve}` at `d2d757dd5d`: exit 0
 (5299 jobs). `etc/tier-check.py --check`: ok. Changes no top-level statement, axiom, trusted text or `sorry`.
+
+## Handoff K8-18a (2026-11-28)
+
+**`Serve.wp_proof` proved, every arm** (`Proof/.../k8s/etcd3/Serve.lean`, `23994556cc`; no `sorry`, no axiom):
+`theorem Serve.wp_proof (wp_callD : callD.spec) (wp_runWatchD : runWatchD.spec) : Serve.spec`, by K8-17's recipe:
+- `Φt v := ∀ y, ⌜v = #(boxOut y)⌝ -∗ threadTok -∗ Φ #y`; `linUD` from the AU (`go.intoVal_inj` for `o' = boxOut y`);
+  `kInOk`'s input is `x` by `Input_intoVal_inj` (`boxIn_inj'`). Members: `pfxHs_of_eq` once.
+- Watch: `wp_runWatchD … Φt` with `linUD`.
+- `EOther`: Create `writeD_err_commit` + `pendD_k8sAu1D` (`client.bigAndL_of_sep`); Delete/GU `pendD_k8sAuRWD`
+  (`BigSepL.bigSepL_impl` over `kvPfxHP`); Get/List `readD_err_commit`, `plainLD_maker`/`plainLD_makerP`. Every
+  non-Get/List arm takes `Q := fun _ _ => plainLD c γ`, `QL := fun _ => plainLD c γ`, `PL := listP`.
+- Answer: Create `createD_k8sAu1D`; Delete/GU `rwCallD` + `rwD_k8sAuRWD`; Get `getCallD` + `getD_maker`, then
+  `readQD`'s bit gives `σc` with `SameL σc σ`, **`getCallD_take`** (new, in `Serve.lean`, `getCall_take` over
+  `getCallD`) at `σc`, `abs_sameL` for the answer; List `listCallD` + `listD_maker[P]`, `listQD_callPure`/
+  `listQDP_pure`, the rev bound from `listQD`'s `σc` (`SameL.kvs_rev`), `tl = decide (y.Err' = 6)` from `Hxs`, then
+  `listD_commit_proph`. The ghost update of Get/List goes between the first `ResolveU64` (`resolve1`) and the
+  other two (`resolve2`): after `resolve3` the goal is already `Φ #y`.
+- `Apply.lean`'s private helpers (`setRaw_of_plain`, `contAt_plain`) are copied (primed): a proof cannot import
+  another proof.
+
+**Not linked**: `callD.spec` (K8-18b, branch `k8s-dist-k8-calld/2026-11-28`) and `runWatchD.spec` (K8-6) have no
+proofs, so `etcd3_Serve` stays out of `etc/link-lean-first-k8setcd3.txt`. Once both are proved: an entry for
+`Serve` with those two callees (check how `etc/gen-link.py` names a spec that is a variant of `call`/`runWatch`,
+`callD`/`runWatchD`: a `=` law callee or a new name in the list), then `etc/gen-link.py` and a build of `Link`.
+
+**Then**: link (above); the dist `K` of `newKubeClient` (not started).
+
+**Build of record**: fk-lean1 `lake build …etcd3.Serve` at `23994556cc`: exit 0 (5301 jobs; deprecation warnings only). `etc/lean-check.py -a` (no
+`--fast`): 0 errors. `etc/tier-check.py --check`: ok (`Serve` is a proof module, cone 0). Changes no top-level
+statement, axiom, trusted text or `sorry` (the WIP commit `0314ac947a` had one; `23994556cc` removes it).
