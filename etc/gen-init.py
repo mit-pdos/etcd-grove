@@ -3516,7 +3516,7 @@ the counter `learnerPromoteSucceed` and the counter vector `learnerPromoteFailed
             ['ipersist HleaseExpired', 'ipersist HlearnerPromoteSucceed', 'ipersist HlearnerPromoteFailed',
              'ipersist HfdUsed', 'ipersist HfdLimit'] +
             # (claim #34, 2026-11-23) `bootstrap`'s request-size warning reads the string
-            ['ipersist HrecommendedMaxRequestBytesString'] +
+            ['ipersist HrecommendedMaxRequestBytesString'] + ['ipersist HerrMemberPromoteOutcomeUnknown'] +
             ['imod sync.init_Mutex (iprop(∃ f : GoFunc, globalAddr raftStatus ↦ f)) ⊤ (globalAddr raftStatusMu) $$ HraftStatusMu [HraftStatus] with #HRSM',
              '· inext', '  iexists _', '  iframe HraftStatus'] +
             sum([errLeafFrom('go_etcd_io.etcd.server.v3.etcdserver.errors', x, m,
@@ -3544,7 +3544,8 @@ the counter `learnerPromoteSucceed` and the counter vector `learnerPromoteFailed
              '· iapply isPkgInit_access $$ Hsch',
              'icases Hsi with ⟨-, -, -, -, #HAB, -, -⟩'] +
             FIN_PRE[:6] +
-            ['imodintro', 'unfold srvInit srvRaftInit srvReqInit srvApplyLoopInit srvErrVars', 'iframe #',
+            ['imodintro', 'unfold srvInit srvRaftInit srvReqInit srvApplyLoopInit srvErrVars',
+             'simp only [EtcdGrove.errorsNewVar]', 'iframe #',
              'ipureintro', 'first | exact fun x => EtcdGrove.errorString_errLeaf x | exact fun x => EtcdGrove.errorString_leaf x']),
 )
 for _x, _k, _l in _SRV_VECS:
@@ -3583,6 +3584,11 @@ and `recommendedMaxRequestBytesString` (`humanize.Bytes`, over its spec) are tra
 (prove-etcdserver, 2026-11-20) and `monitorVersionInterval` (`rafthttp.ConnWriteTimeout - time.Second`,
 from rafthttp's fact) and `_` (`var _ serverversion.Server = ...`, a conversion): no untranslated
 initializer is left."""
+# (pr-nocrash etcd#22869, 2026-11-28) `errMemberPromoteOutcomeUnknown = errorspkg.New(...)` (`server.go`),
+# `PromoteMember`'s ambiguous-outcome error, translated: its `errorsNewVar` in `srvApplyLoopInit`
+newvars_cfg(_SV, ['errMemberPromoteOutcomeUnknown'])
+_SV['doc'] += """ (pr-nocrash etcd#22869, 2026-11-28) And `errMemberPromoteOutcomeUnknown`
+(`errors.New`), `PromoteMember`'s ambiguous-outcome error."""
 
 _V_ERRS = ['ErrGRPCEmptyKey', 'ErrGRPCInvalidSortOption', 'ErrGRPCValueProvided', 'ErrGRPCLeaseProvided',
            'ErrGRPCTooManyOps', 'ErrGRPCDuplicateKey', 'ErrGRPCKeyNotFound', 'ErrGRPCNoSpace',

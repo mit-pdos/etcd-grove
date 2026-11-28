@@ -25,7 +25,8 @@ the counter `learnerPromoteSucceed` and the counter vector `learnerPromoteFailed
 and `recommendedMaxRequestBytesString` (`humanize.Bytes`, over its spec) are translated too;
 (prove-etcdserver, 2026-11-20) and `monitorVersionInterval` (`rafthttp.ConnWriteTimeout - time.Second`,
 from rafthttp's fact) and `_` (`var _ serverversion.Server = ...`, a conversion): no untranslated
-initializer is left.
+initializer is left. (pr-nocrash etcd#22869, 2026-11-28) And `errMemberPromoteOutcomeUnknown`
+(`errors.New`), `PromoteMember`'s ambiguous-outcome error.
 -/
 module
 
@@ -94,6 +95,7 @@ public import Proof.golang_org.x.crypto.bcrypt.Init
 public import Proof.net.http.Init
 public import Proof.os.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.MetricLaws
+public import Perennial.Proof.errors.NewVar
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry
 public import Proof.runtime.PkgInitRes
 

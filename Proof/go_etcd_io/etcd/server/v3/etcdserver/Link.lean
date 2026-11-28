@@ -2487,7 +2487,7 @@ theorem EtcdServer.wp_promoteMember :
 
 theorem EtcdServer.wp_PromoteMember :
     EtcdServer.PromoteMember.spec (GF := GF) (hG := hG) :=
-  EtcdServer.PromoteMember.wp_proof EtcdServer.wp_promoteMember EtcdServer.wp_waitLeader config.ServerConfig.wp_ReqTimeout prometheus.CounterVec.wp_WithLabelValues errors.wp_Is errors.wp_IsCtxErr errors.wp_IsStatusErr
+  EtcdServer.PromoteMember.wp_proof EtcdServer.wp_promoteMember EtcdServer.wp_waitLeader config.ServerConfig.wp_ReqTimeout prometheus.CounterVec.wp_WithLabelValues errors.wp_Is
 
 theorem EtcdServer.wp_Put :
     EtcdServer.Put.spec (GF := GF) (hG := hG) :=

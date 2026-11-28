@@ -109,14 +109,16 @@ def memCfgAns (Qin : GoSlice → GoInterface → IProp GF) (sl : GoSlice) (err :
 /-- **`promoteMemberHTTP(ctx, url, id, rt)`** (names only: the forwarding of a promotion to the
 leader's peer URL `url`, over the server's peer round tripper `rt`), any context, any URL, any
 number of times: answering the caller's `Qfw` and an error `errors.Is` and `togRPCError` can take
-(`applyErrIs`). The leader re-checks the forwarded request's admin permission with its token (the
-peer handler, `etcdhttp/peer.go`, is not translated): that check is the caller's `Qfw`. -/
+(`applyErrIs`), and (etcd#22869) some boolean, whether a failed attempt may have been applied. The
+leader re-checks the forwarded request's admin permission with its token (the peer handler,
+`etcdhttp/peer.go`, is not translated): that check is the caller's `Qfw`. -/
 def promoteHTTPOk (id : w64) (Qfw : GoSlice → GoInterface → IProp GF) : IProp GF :=
   iprop(□ ∀ (cctx : GoInterfaceOk) (url : GoString) (rt : GoInterface),
     {{ True }}
       (App (App (App (App (Val (@! promoteMemberHTTP)) (Val #(GoInterface.ok cctx))) (Val #url))
         (Val #id)) (Val #rt))
-    {{ (sl : GoSlice) (err : GoInterface), RET (PairV #sl #err); Qfw sl err ∗ applyErrIs err }})
+    {{ (sl : GoSlice) (may : Bool) (err : GoInterface), RET (PairV (PairV #sl #may) #err);
+      Qfw sl err ∗ applyErrIs err }})
 
 instance promoteHTTPOk_persistent (id : w64) (Qfw : GoSlice → GoInterface → IProp GF) :
     Persistent (promoteHTTPOk id Qfw) := by

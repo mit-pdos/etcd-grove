@@ -430,7 +430,8 @@ abbrev srvRaftInit : IProp GF :=
 `leaseExpired` a fixed counter (`revokeExpiredLeases`' `Inc`; its initializer translated); (auth-mediation
 M2, 2026-11-20) `learnerPromoteSucceed` a fixed counter and `learnerPromoteFailed` a counter vector with
 its label name (`PromoteMember`'s); (prove-ps2-srvgoroutines, 2026-11-24) `fdUsed` and `fdLimit` fixed
-gauges (`monitorFileDescriptor`'s `Set`); (claim #34, 2026-11-23) and `recommendedMaxRequestBytesString`'s
+gauges (`monitorFileDescriptor`'s `Set`); (pr-nocrash etcd#22869, 2026-11-28) `errMemberPromoteOutcomeUnknown`
+an `errors.New` error (`PromoteMember`'s ambiguous outcome); (claim #34, 2026-11-23) and `recommendedMaxRequestBytesString`'s
 value (`bootstrap`'s, placed last here so that the destructuring patterns of the other conjuncts
 keep their shape). -/
 abbrev srvApplyLoopInit : IProp GF :=
@@ -451,6 +452,9 @@ abbrev srvApplyLoopInit : IProp GF :=
     -- (prove-ps2-srvgoroutines, 2026-11-24) `monitorFileDescriptor`'s gauges (`Set`)
     (∃ g : GoInterfaceOk, globalAddr fdUsed ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗
     (∃ g : GoInterfaceOk, globalAddr fdLimit ↦□ GoInterface.ok g ∗ gaugeSetSpec g) ∗
+    -- (pr-nocrash etcd#22869, 2026-11-28) `PromoteMember`'s ambiguous-outcome error (`errors.New`)
+    EtcdGrove.errorsNewVar errMemberPromoteOutcomeUnknown
+      go!"etcdserver: member promotion outcome is unknown" ∗
     -- (claim #34, 2026-11-23) `recommendedMaxRequestBytesString` (`humanize.Bytes` of 10 MiB, written
     -- once by the initializer), which `bootstrap`'s request-size warning reads (`bootstrap.go:59`)
     (∃ s : GoString, globalAddr recommendedMaxRequestBytesString ↦□ s))

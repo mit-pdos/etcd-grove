@@ -38,7 +38,10 @@ say so) and that error; on `ErrNotLeader`, the forwarding to the leader under a 
 `ctx`: `waitLeader`, then `promoteMemberHTTP` to each of the leader's peer URLs, a names-only callee
 taken as a contract (`promoteHTTPOk`: the leader re-checks the forwarded request, the caller's `Qfw`),
 until a success, an error the leader refused the promotion with (`ErrLearnerNotReady`,
-`ErrIDNotFound`, `ErrMemberNotLearner`), or the child is done (`ErrTimeout`, `ErrCanceled`). The
+`ErrIDNotFound`, `ErrMemberNotLearner`), or the child is done (`ErrTimeout`, `ErrCanceled`); since
+etcd#22869, `errMemberPromoteOutcomeUnknown` in place of a refusal or of `ErrTimeout` once an attempt
+may have been applied (the contract's boolean), and `ErrCanceled` when `waitLeader` finds no leader
+in a cancelled child. The
 outcome: `configure`'s answer `memCfgAns Qin`; or an error with `Pin` kept (the guard's refusal,
 `adminWhy` relative to the caller's lower bound `n` of the auth store's published index, `Pm` kept;
 or, after a passing guard, the strict check's answer `memChkAns Qm`); or the leader's success, its
