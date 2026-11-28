@@ -51,9 +51,9 @@ the old text: `ghostOf_first`, `srvRestR_first`, `kvBatchR_first` (at `ai0 = 0`)
 abbrev EtcdServer.applyAll.specBatch : Prop :=
   ∀ (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (C : AuthC) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (b : GoInterface) (ep ap : Loc) (es : GoSlice)
-    (ents : List Loc) (ms : List EntryModel) (f0 : w64) (rac nc : GoChan) (st : ApplyState)
+    (ents : List Loc) (ms : List EntryModel) (f0 : w64) (rac : GoChan) (st : ApplyState)
     (ai at0 a t : w64) (cs : Loc) (x : apply.ApplyKV) (sa : auth.AuthState) (A : List EntryModel)
-    (mst : Loc) (γs : MemStorNames) (γp : WTNames) (dv : Option NodeH) (γnc : NotifyNames)
+    (mst : Loc) (γs : MemStorNames) (γp : WTNames) (dv : Option NodeH)
     (w : Nat) (nk : GName) (q : Qp) (γn : RNNames GF) (rt : w64) (n : Nat) (rp : RestartPt) (g : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       -- the component the environment's, and the batch's premises (`specBatchOff`'s, the shapes in

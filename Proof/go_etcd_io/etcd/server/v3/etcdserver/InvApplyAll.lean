@@ -106,6 +106,48 @@ theorem epMergeAt_own (ep : Loc) (γ : RNNames GF) (rt : w64) (n : Nat) :
   iexists rt, terms
   iframe Hrt Htm
 
+/-- (pr-nocrash etcd#22223) **A batch's channels at its fields**, from the payload's (`taChansN`) and the
+fields of the struct `ta` holds read-only. -/
+theorem taChansAt_of (ta : Loc) (v : toApply) (R : IProp GF) :
+    taWaitForStorageAddr ta ↦□ v.waitForStorageBeforeApply' -∗
+    taRaftStorageReadyCAddr ta ↦□ v.raftStorageReadyC' -∗
+    taOnApplyCompletedAddr ta ↦□ v.onApplyCompleted' -∗ taApplyCompletedCAddr ta ↦□ v.applyCompletedC' -∗
+    taChansN v R -∗ taChansAtN ta R := by
+  iintro #Hw #Hr #Ho #Ha Hc
+  iunfold taChansN at Hc
+  icases Hc with ⟨%Hwf, ⟨%γc, #Hb⟩, Hd⟩
+  iunfold taChansAtN
+  isplitr
+  · rw [← Hwf]; iexact Hw
+  isplitr
+  · iexists v.raftStorageReadyC', γc; iframe Hr Hb
+  iunfold taDoneAt
+  iexists v.onApplyCompleted', v.applyCompletedC'
+  iframe Ho Ha Hd
+
+/-- (pr-nocrash etcd#22223) **At the term `0` a replay view tells nothing** (any slice): a sent `MsgSnap`
+has a term (`sentMsg_shape`), so none is at `0`. -/
+theorem rnReplayJob_zero (γ : RNNames GF) (terms : GoSlice) (n : Nat) :
+    ⊢ rnReplayJob (GF := GF) γ terms (W64 0) n := by
+  letI := srvStor (GF := GF) γ.node
+  iunfold rnReplayJob
+  imodintro
+  iintro %sm %ci %hc #Hs
+  obtain ⟨ht, hz, -, -⟩ := hc
+  ihave %shape := sentMsg_shape γ.node.cl srvClusterN γ.id sm $$ Hs
+  exact False.elim (shape.1.2.2.2.1 (by rw [ht]; exact msgSnap_not_termless) hz)
+
+/-- (pr-nocrash etcd#22223) **`ep`'s merge fields at `run`'s start** (`raftTerm` `0`, `replayTerms` nil). -/
+theorem epMergeAt_zero (ep : Loc) (γ : RNNames GF) (terms : GoSlice) (n : Nat) :
+    epRaftTermAddr ep ↦ W64 0 ∗ epReplayTermsAddr ep ↦ terms ⊢ epMergeAt (GF := GF) ep γ (W64 0) n := by
+  iintro ⟨Hrt, Htm⟩
+  iunfold epMergeAt
+  iexists terms
+  iframe Hrt Htm
+  isplitr
+  · iunfold rnRtOk; ileft; ipureintro; rfl
+  iapply rnReplayJob_zero
+
 /-- (pr-nocrash etcd#22223) **A replay view above the restart point tells nothing** (any slice). -/
 theorem rnReplayJob_above (γ : RNNames GF) (terms : GoSlice) (rt : w64) (n : Nat)
     (h : γ.a0 = [] ∨ γ.a0.length < n) : ⊢ rnReplayJob (GF := GF) γ terms rt n := by

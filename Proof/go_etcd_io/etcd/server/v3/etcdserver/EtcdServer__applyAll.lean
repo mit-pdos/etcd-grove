@@ -87,7 +87,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
     EtcdServer.applyAll.specBatch (GF := GF) (hG := hG) := by
   have hCMpast := EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM
   have hAE := hAE.1
-  intro s γ ci TM C E ρ γr b ep ap es ents ms f0 rac nc st ai at0 a t cs x sa A mst γs γp dv γnc w nk
+  intro s γ ci TM C E ρ γr b ep ap es ents ms f0 rac st ai at0 a t cs x sa A mst γs γp dv w nk
     q γn rt n rp g
   simp only [srvRunH_applyAll_specBatch]
   wp_start as ⟨%hP, #HsrvC, #Hsa, #Hbw, #Hes, #Hrac, #Hracc, #Hsn, Hch, #Hesl, #Hentsat, Hai, Hat, Hcs, #Hcv,

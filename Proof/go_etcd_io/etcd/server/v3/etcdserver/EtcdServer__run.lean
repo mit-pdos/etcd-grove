@@ -17,6 +17,22 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__run
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applyAll
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applySnapshot
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__applyEntries
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__Backend
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__snapshotIfNeededAndCompactRaftLog
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SDSnapLemmas
+public import Spec.go_etcd_io.etcd.server.v3.storage.backend.VerifyBackendConsistency
+public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetTerm
+public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetSnapshot
+public import Spec.go_etcd_io.raft.v3.raftpb.Snapshot__GetMetadata
+public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetTo
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__ReportSnapshot
+public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__ConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapSendBranch
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ApplyAllSnapLemmas
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.MergedImageOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SnapRecvOn
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Proof.go_etcd_io.etcd.pkg.v3.schedule.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvServer
@@ -146,6 +162,8 @@ def applyResR (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List EntryMode
     acTok K (ciEff B.γ st.k) ∗
     -- (restart S6, CP2 route (C), 2026-11-13) at the ghost index `g` (until then Go's `ai`)
     srvSnapOwn C.s C.ci B.E C.γr B.γ g ∗ monoNatAuthOwn C.γr.cursor 1 A.length ∗ epReplayCfg C.ep C.γr.raft rp.A₀.length A.length ∗
+    -- (pr-nocrash etcd#22223) `ep`'s merge fields, the last batch's (`run`'s merged-snapshot job reads them)
+    (∃ rt : w64, epMergeAt C.ep C.rn rt A.length) ∗
     ⌜loopOk B.γ st ai ∧ uint.Z ai = uint.Z C.ai₀ + A.length ∧ ciJ (ciEff B.γ st.k) C.c₀ g ∧
       uint.Z g ≤ uint.Z (ciEff B.γ st.k) ∧
       lastTermIs A at' ∧
@@ -171,8 +189,8 @@ the ghost log; (restart3 A1) no window row. -/
 theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
     (C : ApplyCtx GF) (rp : RestartPt) (A ce : List EntryModel)
     (K : AuthC) (hM : C.E.authMode = K.mode) (hRB : receiptBound GF ≤ 2 ^ 48)
-    (apL : Loc) (es : GoSlice) (ceL : List Loc) (rac nc : GoChan) (γs : schedule.SchedNames)
-    (dv : Option NodeH) (γnc : NotifyNames)
+    (apL : Loc) (es : GoSlice) (ceL : List Loc) (rac : GoChan) (γs : schedule.SchedNames)
+    (dv : Option NodeH)
     (hidx : srvIdxOk C.ai₀ (A ++ ce)) (hok : logShapeM K.isOn C.ρ.kv.lm (A ++ ce))
     (hpk : logPutsOk (A ++ ce))
     (hw : C.γw = C.ρ.wait)
@@ -203,14 +221,14 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
               (uint.nat C.ai₀ + (A ++ ce).length + 1) ∗
             srvFrozenTerms C.γs (uint.nat C.ai₀ + 1) (A ++ ce) ∗
             rnWalHanded γn (uint.nat C.ai₀ + (A ++ ce).length))) ∗
-        taSnapshotAddr apL ↦□ (null : Loc) ∗ taNotifycAddr apL ↦□ nc ∗
-        isNotify γnc nc (dvView C.ρ.raft dv (ghostOf rp (A ++ ce))) ∗ notifyRcv γnc ∗
+        taSnapshotAddr apL ↦□ (null : Loc) ∗
+        taChansAtN apL (dvView C.ρ.raft dv (ghostOf rp (A ++ ce))) ∗
         dvView C.ρ.raft dv (ghostOf rp A) ∗ dvRes C.s C.ρ.raft dv (A ++ ce) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) C.ρ.raft.raft; nodeRunning n C.ρ.raft.raft.cl srvClusterN (1 : Qp).half)) ∗
         es ↦*□ ceL ∗ entriesAt ceL ce ∗ batchCommittedIdx C.γr ce ∗ schedule.schedRunning γs ∗
         applyResR K C rp A ∗ srvWTPool C.E C.wt ∗ srvRLogLb C.ρ.raft (A ++ ce) ∗
         srvSnapDisk C.s C.γr ∗
         (letI : MemStorReg GF := ⟨C.γr.raft.raft.reg⟩; srvAttachedMem C.ms C.γs C.γr.raft.raft.cl nk C.γr.cursor γn.nl γn.snap0) ∗
-        taRaftTermAddr apL ↦□ rt ∗ taReplayBatch apL γn rt (rnLogOf γn (A ++ ce)).length ∗ rnRtOk γn rt (rnLogOf γn (A ++ ce)).length ∗ srvMergeAttachment C.s C.γr γn }}
+        taRaftTermAddr apL ↦□ rt ∗ taReplayBatch apL γn rt (rnLogOf γn (A ++ ce)).length ∗ rnRtOk γn rt (rnLogOf γn (A ++ ce)).length }}
       (App (App (Val (C.s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyAll")) (Val #C.ep))
         (Val #apL))
     {{ RET #(); schedule.schedRunning γs ∗ applyResR K C rp (A ++ ce) ∗ (match dv with | none => iprop(True) | some n => (letI := srvStor (GF := GF) C.ρ.raft.raft; nodeRunning n C.ρ.raft.raft.cl srvClusterN (1 : Qp).half)) }} := by
@@ -218,11 +236,11 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
       srvRunH (GF := GF) C.ρ.raft dv := fun dv => by cases dv <;> rfl
   simp only [EtcdServer.applyAll.specBatch] at hAA
   rw [hR]
-  iintro %Φ ⟨#Hpkg, #Hsa, #Hbw, #Hes, #Hrac, #Hracc, #Hsn, #Hnc, #Hncb, Hnrc, Hdv, #Hdvr, Hrh, #Hesl,
-    #Hents, #Hbc, Hrun, HR, #HWc, #Hlbr, #Hsd, #Hmsinv, #Hrtf, #HreplayField, #Hrtok, #Hmerge⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hsa, #Hbw, #Hes, #Hrac, #Hracc, #Hsn, Hch, Hdv, #Hdvr, Hrh, #Hesl,
+    #Hents, #Hbc, Hrun, HR, #HWc, #Hlbr, #Hsd, #Hmsinv, #Hrtf, #HreplayField, #Hrtok⟩ HΦ
   iunfold applyResR at HR
   icases HR with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %HB, #Hsrv, Hai, Hat, Hcs, #Hcv, Hss, Hst, Hbe, Happ, Hlr, Hbr,
-    Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, %Hnsw⟩, HtokR, Hso, Hcursor, HbootField, %Hpure⟩
+    Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, %Hnsw⟩, HtokR, Hso, Hcursor, HbootField, ⟨%rt0, Hepm⟩, %Hpure⟩
   ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   rw [hw]
@@ -315,9 +333,9 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
   have hlenCursor : (rnLogOf γn (A ++ ce)).length = (A ++ ce).length := by simp [rnLogOf, hprefix]
   imod mono_nat_own_update (rnLogOf γn (A ++ ce)).length (by rw [hlenCursor, List.length_append]; omega)
     $$ Hcursor with ⟨Hcursor, -⟩
-  iapply (hAA C.s B.γ C.ci B.TM K B.E C.ρ C.γr B.b C.ep apL es ceL ce (ai + 1) rac nc st ai at' a t cs x sa A
-      C.ms C.γs C.wt dv γnc w nk (1 : Qp).half γn rt (rnLogOf γn (A ++ ce)).length rp g)
-    $$ [Hai Hat Hcs Hcv Hss Hst Hbe Happ Hlr Hwr Htok Hrdk Hbr HKV Hao Hka HRS Hnrc Hdv HAR HtokR Hrh Hwal Hso Hcursor HbootField]
+  iapply (hAA C.s B.γ C.ci B.TM K B.E C.ρ C.γr B.b C.ep apL es ceL ce (ai + 1) rac st ai at' a t cs x sa A
+      C.ms C.γs C.wt dv w nk (1 : Qp).half γn rt (rnLogOf γn (A ++ ce)).length rp g)
+    $$ [Hai Hat Hcs Hcv Hss Hst Hbe Happ Hlr Hwr Htok Hrdk Hbr HKV Hao Hka HRS Hch Hdv HAR HtokR Hrh Hwal Hso Hcursor HbootField Hepm]
   · isplitr
     · iexact Hpkg
     isplitr
@@ -327,8 +345,10 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
         by have := uint_nat_eq C.ai₀; omega, Hlt, hdisk, Hci, hcia, by rw [Hkc.2]; exact Hg0, hγn, hpre,
         by rw [hun]; simp [rnLogOf, hprefix], by simp [rnLogOf, hprefix]; omega, hbootLog, Hnsw⟩
     rw [hun]
-    iframe Hsd Hmsinv HKVf Hwal Hrtf HreplayField Hrtok Hmerge
-    iframe HWc' Hracc' Hcv Hkb Hbw' HWA Hlog Hsrv Hbc Hents Hesl Hncb Hnc Hsn Hrac Hes Hsa
+    iframe Hsd Hmsinv HKVf Hwal Hrtf HreplayField Hrtok
+    ihave Hepm := epMergeAt_own C.ep C.rn rt0 A.length $$ Hepm
+    iframe Hepm
+    iframe HWc' Hracc' Hcv Hkb Hbw' HWA Hlog Hsrv Hbc Hents Hesl Hsn Hrac Hes Hsa
     iframe
     iunfold srvGoRes
     iframe
@@ -336,7 +356,7 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
     · iexact Hdvr
     iExactEq Hrh; cases dv <;> rfl
   inext
-  iintro ⟨%γ', %TM', %E', %b', %st', %ai', %at'', %a', %t', %cs', %g', %HB', Hcursor, HbootField, Hrh, #Hsrv', HAR, Hai, Hat, Hcs, #Hcv', Hss, Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hrdk, Hbr, Hao,
+  iintro ⟨%γ', %TM', %E', %b', %st', %ai', %at'', %a', %t', %cs', %g', %HB', Hcursor, Hepm, HbootField, Hrh, #Hsrv', HAR, Hai, Hat, Hcs, #Hcv', Hss, Hst, HtokR, Hbe, Happ, Hlr, Hgr, Hrdk, Hbr, Hao,
       #Hlb, #HWA', ⟨%x', %sa', HKV, %Hx', #Hlog', Hka, HRS⟩, #HKVf', Hwal, Hso, %Hpost⟩
   ihave HcursorPost : monoNatAuthOwn C.γr.cursor 1 (A ++ ce).length $$ [Hcursor]
   · rw [← hlenCursor]; iexact Hcursor
@@ -376,7 +396,9 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
   ihave HbootOut : epReplayCfg C.ep C.γr.raft rp.A₀.length (A ++ ce).length $$ [HbootField]
   · iapply (show epReplayCfg (GF := GF) C.ep C.γr.raft rp.A₀.length (A ++ unapplied ai ce).length ⊢
         epReplayCfg C.ep C.γr.raft rp.A₀.length (A ++ ce).length from by rw [hun]) $$ HbootField
-  iframe HcursorPost HbootOut Hsrv'
+  ihave Hepm : (∃ rt' : w64, epMergeAt C.ep C.rn rt' (A ++ ce).length : IProp GF) $$ [Hepm]
+  · iexists rt; rw [hrn, ← hlenCursor]; iexact Hepm
+  iframe HcursorPost HbootOut Hsrv' Hepm
   ihave #Hcv'' : epCsAt C.ρ.raft (ghostOf rp (A ++ ce)) cs' $$ []
   · rw [show A ++ ce = A ++ unapplied ai ce by rw [hun]]; iexact Hcv'
   iframe Hcv'' HKVf' HlbA0
@@ -525,7 +547,7 @@ on, over `applyAll.specSnap`): over `applyResR` and `applyAll.specSnapM`, inside
 ghost log (`hwin`). After, Go is past the window (`applyResR … A'`). -/
 theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG))
     (C : ApplyCtx GF) (rp : RestartPt) (A A' : List EntryModel) (apL : Loc) (es : GoSlice) (sn : Loc)
-    (sv : SnapshotM) (rac nc : GoChan) (γs : schedule.SchedNames) (γnc : NotifyNames)
+    (sv : SnapshotM) (rac nc : GoChan) (γs : schedule.SchedNames) (γnc : ChanNames)
     (γn : RNNames GF) (rt : w64) (K : AuthC) (hM : C.E.authMode = K.mode)
     (ha00 : uint.nat C.ai₀ = 0) (hc0 : uint.Z C.c₀ ≤ uint.Z C.ai₀) (hpre : γn.pre = [])
     (hγn : γn.node = C.γr.raft.raft) (hρ : C.ρ.raft = C.γr.raft)
@@ -536,7 +558,9 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
     (h61 : uint.Z sv.Metadata'.Index' < 2 ^ 61)
     (hboot : (γn.node.boot.length : Int) ≤ uint.Z sv.Metadata'.Index') (hrn : C.rn = γn)
     -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`readySnap_mode`)
-    (hns : ¬ clusterNoSnap γn.node.cl) (hbase : γn.snap0 ≤ rp.b) :
+    (hns : ¬ clusterNoSnap γn.node.cl) (hbase : γn.snap0 ≤ rp.b)
+    -- (pr-nocrash etcd#22223) above the restart point (`rnApSnap`'s A8 bound)
+    (hwa : γn.a0 = [] ∨ γn.a0.length < (γn.pre ++ A').length) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerApplyAll C.s C.γr ∗ srvMemberIDAddr C.s ↦□ γn.id ∗ srvMetaSnap C.γ ∗
         taEntriesAddr apL ↦□ es ∗ es ↦*□ ([] : List Loc) ∗
@@ -544,27 +568,27 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
         (letI := srvStor (GF := GF) γn.node; iprop(
           snapshotCert γn.node.cl srvClusterN (snapTrip sv sv.Metadata'.ConfState'.lists) ∗
           nodeSnapLocal γn.node.cl γn.id sv.Metadata'.Index')) ∗
-        taNotifycAddr apL ↦□ nc ∗
-        isNotify2 γnc nc iprop(∃ j m, walSnapRec γn.wal.h j m ∗ ⌜m.Index' = sv.Metadata'.Index'⌝) iprop(True) ∗
-        notifyRcvN γnc 0 ∗
+        taSnapshotPersistedCAddr apL ↦□ nc ∗
+        ownBroadcastChan nc γnc iprop(∃ j m, walSnapRec γn.wal.h j m ∗ ⌜m.Index' = sv.Metadata'.Index'⌝) .Unknown ∗
+        taChansAtN apL iprop(True) ∗
         taRaftAdvancedCAddr apL ↦□ rac ∗
         rnAdvChan rac (letI := srvStor (GF := GF) γn.node
           iprop(nodeAppliedLb γn.node.cl γn.key (γn.pre ++ A').length ∗
             nodeCommitLb γn.node.cl γn.key (γn.pre ++ A').length ∗
             srvFrozenAt γn.γs (γn.pre ++ A').length ∗ srvFrozenBelow γn.γs (γn.pre ++ A').length ∗
             rnWalHanded γn (γn.pre ++ A').length)) ∗
-        taRaftTermAddr apL ↦□ rt ∗ taReplayField apL ∗ rnRtOk γn rt (rnLogOf γn A').length ∗ srvMergeAttachment C.s C.γr γn ∗
+        taRaftTermAddr apL ↦□ rt ∗ taReplayField apL ∗ rnRtOk γn rt (rnLogOf γn A').length ∗
         schedule.schedRunning γs ∗ applyResR K C rp A ∗ srvWTPool C.E C.wt ∗ srvRLogLb C.ρ.raft A' ∗
         srvRLogLb C.ρ.raft A }}
       (App (App (Val (C.s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyAll")) (Val #C.ep))
         (Val #apL))
     {{ RET #(); schedule.schedRunning γs ∗ applyResR K C rp A' }} := by
   iintro %Φ ⟨#Hpkg, #Hsa, #Hmid, #Hmeta, #Hes, #Hesl, #Hsnf, Hsnv, #Hcl, #Hncf, #Hnc2, Hnr0,
-    #Hracf, #Hracc, #Hrtf, #HreplayField, #Hrtok, #Hmerge, Hrun, HR, #HWc, #Hlbr, #HlbA⟩ HΦ
+    #Hracf, #Hracc, #Hrtf, #HreplayField, #Hrtok, Hrun, HR, #HWc, #Hlbr, #HlbA⟩ HΦ
   iunfold applyResR at HR
   icases HR with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %HB, #Hsrv, Hai, Hat, Hcs, #Hcv, Hss,
     Hst, Hbe, Happ, Hlr, Hbr, Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0, #HKVf, Hwal, ⟨%w, #HWA, -⟩,
-    HtokR, Hso, Hcursor, HbootField, %Hpure⟩
+    HtokR, Hso, Hcursor, HbootField, ⟨%rt0, Hepm⟩, %Hpure⟩
   ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   obtain ⟨Hloop, Hai0, HJ, Hci, Hlt, Hg0, Hb, Hty, HA0b⟩ := Hpure
@@ -645,19 +669,23 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   have hS := hAA C.s B.γ C.ci B.TM B.E C.ρ C.γr B.b C.ep apL es sn sv rac nc st ai at' a t cs x
     (ghostOf rp A) C.ms C.γs C.wt γnc w γn.id γn.key (1 : Qp).half γn rt (rnLogOf γn A').length sa
     g r0 hany hag hgi h61 (by rw [← hγn]; exact hboot) hAL hcia hids hraft (by rw [Hkc.1, hc00])
-    (by rw [hon]; exact hch) Hlog0 hγn hn (by rw [← hn]; have := ghostOf_length rp A; omega) (by rw [← hγn]; exact hns)
+    (by rw [hon]; exact hch) Hlog0 hγn hn (by rw [← hn]; have := ghostOf_length rp A; omega)
+    (by rw [← hn]; rcases hwa with h | h
+        · exact Or.inl h
+        · right; rw [← hlen]; exact h) (by rw [← hγn]; exact hns)
   rw [hon] at hS
   have hlenCursor : (rnLogOf γn A').length = A'.length := by simp [rnLogOf, hpre]
   imod mono_nat_own_update (rnLogOf γn A').length (by rw [hlenCursor]; omega)
     $$ Hcursor with ⟨Hcursor, -⟩
   iapply hS
-    $$ [Hai Hat Hcs Hss Hst Hbe Happ Hlr Hwr Htok Hrdk Hbr HKV Hao Hka HRS HAR Hwal Hso Hsnv Hnr0 Hcursor HbootRaw]
+    $$ [Hai Hat Hcs Hss Hst Hbe Happ Hlr Hwr Htok Hrdk Hbr HKV Hao Hka HRS HAR Hwal Hso Hsnv Hnr0 Hcursor HbootRaw Hepm]
   · iframe #
+    ihave Hepm := epMergeAt_own C.ep C.rn rt0 A.length $$ Hepm
     iframe
     iunfold srvGoRes
     iframe
   inext
-  iintro ⟨%γ', %TM', %E', %b', %st', %A'', %cs', %HB', Hcursor, HbootRaw, #Hsrv'', HAR, #Hlb'', Hai, Hat, Hcs,
+  iintro ⟨%γ', %TM', %E', %b', %st', %A'', %cs', %HB', Hcursor, Hepm, HbootRaw, #Hsrv'', HAR, #Hlb'', Hai, Hat, Hcs,
     #Hcv', Hss, Hst, Hbe, Happ, Hlr, Hgr, Hrdk, Hbr, Hao, #Hal, #HWA', ⟨%x', HKV, #Hlog', Hka, HRS⟩,
     #HKVf', Hwal, Hso, %Hpost⟩
   ihave HcursorPost : monoNatAuthOwn C.γr.cursor 1 A'.length $$ [Hcursor]
@@ -719,7 +747,9 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   · iunfold epReplayCfg
     iexists (null : Loc); iframe HbootRaw
     ileft; ipureintro; exact hpast
-  iframe HcursorPost HbootField Hsrv3 Hcv'' HKVf' Hlog' HlbA0
+  ihave Hepm : (∃ rt' : w64, epMergeAt C.ep C.rn rt' A''.length : IProp GF) $$ [Hepm]
+  · iexists rt; rw [hrn, ← hlenCursor]; iexact Hepm
+  iframe HcursorPost HbootField Hsrv3 Hcv'' HKVf' Hlog' HlbA0 Hepm
   iframe
   isplitr
   · iexists w; iframe HWA'
@@ -781,13 +811,15 @@ theorem applyResR_start (K : AuthC) (C : ApplyCtx GF) (TM : MetaCI → IProp GF)
       epAppliedIAddr C.ep ↦ ai ∗ epAppliedTAddr C.ep ↦ at' ∗
       epConfStateAddr C.ep ↦ cs ∗ epCsOk cs ∗ epCsAt C.ρ.raft A₀ cs ∗ epReplayConfAddr C.ep ↦ cs ∗
       epDiskSnapAddr C.ep ↦ ai ∗ epMemSnapAddr C.ep ↦ ai ∗
+      -- (pr-nocrash etcd#22223) `ep`'s merge fields, zero
+      (∃ terms : GoSlice, epRaftTermAddr C.ep ↦ W64 0 ∗ epReplayTermsAddr C.ep ↦ terms) ∗
       rnRaftStorageAddr (srvRAddr C.s) ↦□ C.ms ∗ memSnapLb C.γs 0 ∗
       (∃ kv : GoInterface, srvKVAddr C.s ↦□ kv ∗ □ mvcc.api.isMvcc kv C.E.γ ∗ ⌜kv = C.E.kv⌝) ∗
       rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half ∗
       (∃ w : Nat, srvWTTaken C.wt.cnt w ∗ ⌜clusterNoSnap C.γr.raft.raft.cl → uint.nat ai ≤ w⌝) ∗
       monoNatAuthOwn C.γr.cursor 1 P.length ∗ srvRestartAtR K C.s C.γ C.ci C.b C.E C.γr C.ai₀ C.c₀ C.x₀ C.γw A₀ ai ⊢
     applyResR K C ⟨P.length, A₀⟩ P := by
-  iintro ⟨#Hsrv, Hai, Hat, Hcsa, #Hcsok, #Hcsat, HbootRaw, Hdsi, Hmsi, #Hms, #Hslb, Hkvf, Hwt, Hwtt, Hcursor, Hrs⟩
+  iintro ⟨#Hsrv, Hai, Hat, Hcsa, #Hcsok, #Hcsat, HbootRaw, Hdsi, Hmsi, ⟨%terms0, Hrt0, Htm0⟩, #Hms, #Hslb, Hkvf, Hwt, Hwtt, Hcursor, Hrs⟩
   iunfold srvRestartAtR at Hrs
   icases Hrs with ⟨%st₀, %a, %t, %f, %g₀, %sa₀, Hth, %Hok, Hbe, Hca, Hlg, Hbm, Hwg, Hrdk, Hkv, Hao, Hal, Hkr,
     Hrest, Hap, Hfs, Htok, Hso⟩
@@ -820,6 +852,8 @@ theorem applyResR_start (K : AuthC) (C : ApplyCtx GF) (TM : MetaCI → IProp GF)
     · ileft; ipureintro; simp [hzero]
     · iright; rw [← hρ]; iexact Hcfg
   iframe Hcursor HbootField Hwtt Htok Hso
+  isplitl [Hrt0 Htm0]
+  · iexists W64 0; iapply epMergeAt_zero C.ep C.rn terms0 P.length $$ [Hrt0 Htm0]; iframe Hrt0 Htm0
   ipureintro
   have hl := hP.length_le
   refine ⟨Hloop, hai, Or.inr ⟨?_, ?_⟩, ?_, hlt, Hg, Nat.le_refl _, hty, ?_, hbnd⟩
@@ -848,7 +882,7 @@ theorem stop_split (K : AuthC) (C : ApplyCtx GF) (rp : RestartPt) (A : List Entr
       rnWalTokA C.rn (srvRAddr C.s) (1 : Qp).half ∗ srvTrStop C.s ∗ applyResStopR K C rp A := by
   unfold applyResR applyResStopR
   iintro ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %hB, H1, H2, H3, H4, H5, H6, H7, H8, H9,
-    H10, H11, H12, Hrdk, H13, H14, H15, H16, H17, Hap, Hlb, H18, Hwt, ⟨%w, H19, -⟩, H20, H21, -, -, %hp⟩
+    H10, H11, H12, Hrdk, H13, H14, H15, H16, H17, Hap, Hlb, H18, Hwt, ⟨%w, H19, -⟩, H20, H21, -, -, -, %hp⟩
   ihave H19 : iprop(∃ w : Nat, srvWTTaken C.wt.cnt w) $$ [H19]
   · iexists w; iexact H19
   iframe Hwt
@@ -899,7 +933,7 @@ local macro "ul_tail" : tactic => `(tactic| (
     ul_stats))
 
 set_option maxHeartbeats 0 in
-set_option maxRecDepth 8192 in
+set_option maxRecDepth 100000 in
 /-- **`run`** at a first start or a restart (R2d'a A10 item 4; swap batch 5, 2026-11-07; restart S4, at Go's start log `P`:
 `RunRestart.lean`'s `run.wp_proofR`, in place of the first-start proof): the loop's resources in
 restart form (`applyResR` at the restart point `⟨P.length, A₀⟩`, from `applyResR_start`), the batch jobs over
@@ -926,8 +960,29 @@ theorem EtcdServer.run.wp_proofG
     (hRS : raftNode.start.spec (GF := GF) (hG := hG))
     (hRA : raftNode.apply.spec (GF := GF) (hG := hG))
     (hNJ : schedule.NewJob.spec (GF := GF) (hG := hG))
-    (hSch : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG)) :
+    (hSch : schedule.Scheduler.Schedule.spec (GF := GF) (hG := hG))
+    -- (pr-nocrash etcd#22223) the merged-snapshot job (until the PR `applyAll`'s): the message's
+    -- getters, the merge, the send, the failure's report, and what the snapshot window takes
+    (hMGT : raftpb.Message.GetTerm.spec (GF := GF) (hG := hG))
+    (hCM : EtcdServer.createMergedSnapshotMessage.spec (GF := GF) (hG := hG))
+    (hSMS : EtcdServer.sendMergedSnap.spec (GF := GF) (hG := hG))
+    (hGTo : raftpb.Message.GetTo.spec (GF := GF) (hG := hG))
+    (hRSn : EtcdServer.ReportSnapshot.spec (GF := GF) (hG := hG))
+    [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
+    (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
+    (hPers : mvcc.api.persistent.law (GF := GF) (hG := hG))
+    (hReach : mvcc.api.mvccState_reachable.law (GF := GF) (hG := hG))
+    (hImg : mvcc.api.mvccImage_snapshot.law (GF := GF) (hG := hG))
+    (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG))
+    (hOn : storage.BackendHooks.OnPreCommitUnsafe.spec (GF := GF) (hG := hG))
+    (hSave : consistentIndex.UnsafeSave.spec (GF := GF) (hG := hG))
+    (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))
+    (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) (hG := hG))
+    (hID : schema.bucket.ID.spec (GF := GF) (hG := hG))
+    (hName : schema.bucket.Name.spec (GF := GF) (hG := hG))
+    (hSafe : schema.bucket.IsSafeRangeBucket.spec (GF := GF) (hG := hG)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) := by
+  have hCMpast := EtcdServer.createMergedSnapshotMessage.caughtUp_of_spec hCM
   intro s γ ci TM C E ρ γr Er γn γg γcx γd v b ai₀ at₀ c₀ x₀ dd c
   wp_start as ⟨%hP, Hpre, Htok⟩
   obtain ⟨hM, hRB⟩ := hP
@@ -1203,6 +1258,8 @@ theorem EtcdServer.run.wp_proofG
   irename memorySnapshotIndexE => memorySnapshotIndex
   irename appliedtE => appliedt
   irename appliediE => appliedi
+  irename raftTermE => raftTerm
+  irename replayTermsE => replayTerms
   -- (R2d'a A10 item 4) the apply thread's resources at the restart's start (`applyResR_start`,
   -- Go's handed log `P` (S4; until then `[]`), the ghost log `A₀`)
   ihave ⟨Hstart, %Hkc0, #HlbA0⟩ : iprop(srvRestartAtR C s γ ci b E γr ai₀ c₀ x₀ ρ.wait A₀ (W64 P.length) ∗
@@ -1233,10 +1290,16 @@ theorem EtcdServer.run.wp_proofG
   have hρr0 : ρ.raft = γr.raft := by rw [← Hrd]
   imod mono_nat_own_update P.length (Nat.zero_le _) $$ Hcursor with ⟨Hcursor, -⟩
   ihave HR0 : iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ P) $$
-      [appliedi appliedt confState replayConf diskSnapshotIndex memorySnapshotIndex Hstart Hwth Hcursor]
-  · iapply (applyResR_start C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ TM P A₀ (W64 P.length) at₀ cs HPA
+      [appliedi appliedt confState replayConf diskSnapshotIndex memorySnapshotIndex raftTerm replayTerms Hstart Hwth Hcursor]
+  · ihave Hmf : (∃ terms : GoSlice, epRaftTermAddr ep_ptr ↦ W64 0 ∗ epReplayTermsAddr ep_ptr ↦ terms : IProp GF)
+      $$ [raftTerm replayTerms]
+    · iexists _
+      isplitl [raftTerm]
+      · iExactEq raftTerm; rfl
+      iexact replayTerms
+    iapply (applyResR_start C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ TM P A₀ (W64 P.length) at₀ cs HPA
       (goIdx_P ai₀ P A₀ HPA Hc0a.2.2 Hbnd0) HPt Hc0a.1 Hty0 Hbnd0 hρr0)
-    iframe Hcursor Hsrv appliedi appliedt confState replayConf Hcsok diskSnapshotIndex memorySnapshotIndex Hkvf Hwth Hstart
+    iframe Hcursor Hsrv appliedi appliedt confState replayConf Hcsok diskSnapshotIndex memorySnapshotIndex Hkvf Hwth Hstart Hmf
     isplitr
     · rw [hρr0]; iexact HcsA0
     isplitr
@@ -1314,7 +1377,8 @@ theorem EtcdServer.run.wp_proofG
       icases Hsnp with ⟨%A', %sv, Happly, %Hlen, #Hes, #Hsn, #Hcert, #Hloc, #HC, Hnc, #Hrac, #Hcl,
         #Hrtok⟩
       obtain ⟨hlt, hlenA, h61, hboot, hwa, hnsS⟩ := Hlen
-      icases Hnc with ⟨%γnc, #Hncb, Hnrc⟩
+      iunfold taChansS at Hnc
+      icases Hnc with ⟨⟨%γnc, #Hncb⟩, Hnrc⟩
       have hρ : ρ.raft = Er.γr.raft := by rw [HEγr, ← Hrd]
       have hρC : ρ.raft = γr.raft := by rw [hρ, HEγr]
       have hnd0 : ρ.raft.raft = γn.node := by rw [hρ, Hnm.1]
@@ -1343,12 +1407,16 @@ theorem EtcdServer.run.wp_proofG
       iStructNamedSuffix Hapf "A"
       ihave #HreplayField : taReplayField (GF := GF) ap_ptr $$ []
       · iunfold taReplayField; iexists apv.replayTerms'; iexact replayTermsA
+      -- (pr-nocrash etcd#22223) the batch's channels at its fields
+      ihave Hnrc : taChansAtN (GF := GF) ap_ptr iprop(True) $$ [Hnrc]
+      · iapply taChansAt_of ap_ptr apv $$ waitForStorageBeforeApplyA raftStorageReadyCA onApplyCompletedA
+          applyCompletedCA Hnrc
       ihave #HC'' := HC'
       iunfold srvCM at HC''
       icases HC'' with ⟨-, -, #Hlbr⟩
       imod (schedule.savedProp_alloc iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ A' ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)))
         with ⟨%post, #Hpost⟩
-      wp_apply hNJ γs _ _ iprop(R ∗ notifyRcvN γnc 0) Q
+      wp_apply hNJ γs _ _ iprop(R ∗ taChansAtN ap_ptr iprop(True)) Q
           iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ A' ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)) $$ [] as %j #Hj
       · iframe #
         iunfold schedule.jobFnSpec
@@ -1359,8 +1427,8 @@ theorem EtcdServer.run.wp_proofG
         wp_bind (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applyAll"))
           (Val #ep_ptr)) (Val #ap_ptr))
         iapply (run_job_snapC hAS ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ A A' ap_ptr apv.entries' apv.snapshot' sv
-          apv.raftAdvancedC' apv.notifyc' γs γnc γn apv.raftTerm' C hM ha0 Hc0a.1 hp0 hgn hρC
-          (by rw [← hρC, hρ]; exact Hnm.2.1) rfl rfl hwin hlenA h61 hboot rfl hnsS HbootAtStart) $$ [Hrun Hres Hnrc]
+          apv.raftAdvancedC' apv.snapshotPersistedC' γs γnc γn apv.raftTerm' C hM ha0 Hc0a.1 hp0 hgn hρC
+          (by rw [← hρC, hρ]; exact Hnm.2.1) rfl rfl hwin hlenA h61 hboot rfl hnsS HbootAtStart hwa) $$ [Hrun Hres Hnrc]
         · iframe #
           iframe Hrun Hres Hnrc
         inext
@@ -1368,7 +1436,7 @@ theorem EtcdServer.run.wp_proofG
         wp_auto
         iapply HΦj
         iframe
-      wp_apply hSch sci γs j iprop(R ∗ notifyRcvN γnc 0) Q
+      wp_apply hSch sci γs j iprop(R ∗ taChansAtN ap_ptr iprop(True)) Q
           iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ A' ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)) (some (Ps, pl, post))
         $$ [HR Hnrc Hq] as Hq
       · iframe #
@@ -1389,17 +1457,16 @@ theorem EtcdServer.run.wp_proofG
       iintro !> ⟨H, -⟩
       iexact H
     -- (D43 M3) `notifyc` and the driver's view, at the apply side (`rnDv`)
-    icases Hnc with ⟨%γnc, #Hncb0, Hnrc⟩
     have hρ : ρ.raft = Er.γr.raft := by rw [HEγr, ← Hrd]
     have hpre : γn.pre = ρ.raft.pre := by rw [hρ]; exact Hnm.2.1.symm
     have hnd0 : ρ.raft.raft = γn.node := by rw [hρ, Hnm.1]
     -- (R2d'a A10 item 4) over the ghost log (`rnApR_dv`/`rnApGive_dv`, no `γn.a0 = []`)
     have hp0' : γn.pre = [] := Hc0a.2.1
     have hrp : ρ.raft.pre = [] := by rw [← hpre]; exact hp0'
-    ihave #Hncb : isNotify γnc apv.notifyc' (dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ (A ++ ce))) $$ []
+    ihave Hnrc : taChansN apv (dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ (A ++ ce))) $$ [Hnc]
     · have h := rnApR_dv (GF := GF) γn ρ.raft P.length hrp hnd0 A ce
       simp only [hp0', Ha0, List.nil_append] at h
-      rw [← h]; iexact Hncb0
+      rw [← h]; iexact Hnc
     ihave #Hdyn := srvRaftNodeCC_of_isRaftNode Er γn s $$ Hrn
     have hGv := rnApGive_dv (GF := GF) s γn ρ.raft P.length hrp hnd0 A ce
     simp only [hp0', Ha0, List.nil_append] at hGv
@@ -1435,6 +1502,10 @@ theorem EtcdServer.run.wp_proofG
     iStructNamedSuffix Hapf "A"
     ihave #HreplayField : taReplayBatch ap_ptr γn apv.raftTerm' (rnLogOf γn (A ++ ce)).length $$ []
     · iunfold taReplayBatch; iexists apv.replayTerms'; iframe replayTermsA Hjob
+    -- (pr-nocrash etcd#22223) the batch's channels at its fields
+    ihave Hnrc : taChansAtN (GF := GF) ap_ptr (dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ (A ++ ce))) $$ [Hnrc]
+    · iapply taChansAt_of ap_ptr apv $$ waitForStorageBeforeApplyA raftStorageReadyCA onApplyCompletedA
+        applyCompletedCA Hnrc
     ihave #HC'' := HC'
     iunfold srvCM at HC''
     icases HC'' with ⟨%Hcp, #Hbw, #Hlbr⟩
@@ -1444,7 +1515,7 @@ theorem EtcdServer.run.wp_proofG
       iapply batchCommittedIdx_of_last Er.γr ai₀ A ce hidx $$ Hcl
     imod (schedule.savedProp_alloc iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ (A ++ ce) ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)))
       with ⟨%post, #Hpost⟩
-    wp_apply hNJ γs _ _ iprop(R ∗ notifyRcv γnc ∗ dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ A)) Q
+    wp_apply hNJ γs _ _ iprop(R ∗ taChansAtN ap_ptr (dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ (A ++ ce))) ∗ dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ A)) Q
         iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ (A ++ ce) ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)) $$ [] as %j #Hj
     · iframe #
       iunfold schedule.jobFnSpec
@@ -1471,7 +1542,7 @@ theorem EtcdServer.run.wp_proofG
       have hgn : γr.raft.raft = γn.node := by rw [← HEγr, ← hρ]; exact hnd0
       have hJ := run_job_body hAB ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩
         ⟨P.length, A₀⟩ A ce C hM hRB ap_ptr
-        apv.entries' ceL apv.raftAdvancedC' apv.notifyc' γs (rnDv γn ce) γnc hidx hok hpk rfl hdvn hdvs
+        apv.entries' ceL apv.raftAdvancedC' γs (rnDv γn ce) hidx hok hpk rfl hdvn hdvs
         γn.key ha0 Hdisk γn apv.raftTerm' hgn.symm Hc0a.1
         (by have h := hpre.symm.trans hp0; rw [← HEγr, ← hρ]; exact h) rfl hp0 HbootAtStart Ha0
       ihave #Hmsinv' : (letI : MemStorReg GF := ⟨γr.raft.raft.reg⟩;
@@ -1489,7 +1560,7 @@ theorem EtcdServer.run.wp_proofG
       iapply HΦj
       iframe
     -- `sched.Schedule(f)`, tracked: `Q` the job's `Prev`, its `Post` saved as `post`
-    wp_apply hSch sci γs j iprop(R ∗ notifyRcv γnc ∗ dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ A)) Q
+    wp_apply hSch sci γs j iprop(R ∗ taChansAtN ap_ptr (dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ (A ++ ce))) ∗ dvView ρ.raft (rnDv γn ce) (ghostOf ⟨P.length, A₀⟩ A)) Q
         iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ (A ++ ce) ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)) (some (Ps, pl, post))
       $$ [HR Hnrc Hdv Hq] as Hq
     · iframe #
@@ -1504,6 +1575,468 @@ theorem EtcdServer.run.wp_proofG
     iframe
     iexists (A ++ ce), Ps ++ [pl], post,
       iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ (A ++ ce) ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)), iprop(True)
+    simp only [List.append_assoc, List.cons_append, List.nil_append]
+    iframe
+    iframe #
+    iunfold named
+    iintro !> ⟨H, -⟩
+    iexact H
+  -- (pr-nocrash etcd#22223) `m := <-s.r.msgSnapC`: a `MsgSnap` raft handed out, merged with the
+  -- backend's image and sent by a job of the scheduler when it is of the last applied batch's term
+  -- (until the PR, `applyAll`'s non-blocking `select` at its end, at its batch's term), reported
+  -- failed otherwise; the job reads `ep`'s merge fields (`applyResR`'s `epMergeAt`)
+  iapply BigAndL.bigAndL_cons.2
+  isplit
+  · ihave #Hmerge' := Hmerge
+    iunfold srvMergeAttachment at Hmerge'
+    icases Hmerge' with ⟨%msc', %pin, #Hmscf', #Hmscb', #Hlocpin, #Htagpin⟩
+    iunfold isRNMsgSnapC at Hmscb'
+    icases Hmscb' with ⟨%γmc, #Hmscb'⟩
+    icombine Hmsc Hmscf' gives %Hmeq
+    subst Hmeq
+    simp only [chan.blockingClausePre]
+    iexists Loc, inferInstance, inferInstance, inferInstance, inferInstance, msc, γmc
+    isplitr
+    · ipureintro; rfl
+    isplitr
+    · iapply is_bag_is_chan $$ Hmscb'
+    iapply bag_recv_au γmc msc _ _ $$ [$Hlc1 $Hlc2] Hmscb'
+    inext
+    iintro %m HP
+    iunfold rnSnapMsg at HP
+    icases HP with ⟨%sm, Hm, %Hty, #Hsm, -, #Huf, #Hsrc⟩
+    (try wp_auto)
+    wp_func_lits
+    (try wp_auto)
+    ipersist snapshotMessage
+    imod (schedule.savedProp_alloc iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ A ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)))
+      with ⟨%post, #Hpost⟩
+    wp_apply hNJ γs _ _ iprop(R ∗ msgOwn m (DFrac.own 1) sm) Q
+        iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ A ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)) $$ [] as %j #Hj
+    · iframe #
+      iunfold schedule.jobFnSpec
+      iintro !> %ctx %cd !> %Φj ⟨Hrun, ⟨HR', Hm⟩, HQ, -, -⟩ HΦj
+      ihave ⟨Hres, Hhalf⟩ := HQR $$ [HQ HR']
+      · iframe
+      iunfold applyResR at Hres
+      icases Hres with ⟨%B, %st, %ai, %at', %a, %t, %cs, %x, %sa, %g, %HB, #HsrvC, Hai, Hat, Hcs, #Hcv, Hss,
+        Hst, Hbe, Happ, Hlr, Hbr, Hwr, Hrdk, HKV, Hao, #Hlog, Hkr, HRS, HAR, #HlbA0', #HKVf, Hwal, ⟨%w, #HWA, %Hnsw⟩,
+        HtokR, Hso, Hcursor, HbootField, ⟨%rt, Hepm⟩, %Hpure⟩
+      obtain ⟨Hloop, Hai0, HJ, Hci, Hlt, Hg0, Hb, HtyA, HA0b⟩ := Hpure
+      iunfold schedule.schedRunning at Hrun
+      icases Hrun with ⟨Hrt0, Htok⟩
+      ihave Hgr : srvGoRes s $$ [Hwr Htok]
+      · iunfold srvGoRes; iframe Hwr Htok
+      try dsimp only at Hloop Hai0 HJ Hci Hg0 Hb HA0b
+      have hMB : B.E.authMode = C.mode := (beSucc_authMode HB).trans hM
+      have hon : B.E.authOn = C.isOn := by simp only [apply.AEnv.authOn, hMB, AuthC.mode_isOn]
+      have hρC : ρ.raft = γr.raft := by rw [← Hrd]
+      have hgnC : γn.node = γr.raft.raft := by rw [← Hnm.1, HEγr]
+      have hpre0 : γr.raft.pre = [] := by rw [← HEγr, Hnm.2.1]; exact Hc0a.2.1
+      have hai00 : uint.Z ai₀ = 0 := by rw [Hc0a.2.2]; rfl
+      ihave #Hsrv := (isServerM_C C s B.γ ci B.TM B.E ρ γr).2 $$ HsrvC
+      ihave Hkr : iprop(kvAppliedM C.isOn γr.raft γr.kv srvAuthSt0 (ghostOf ⟨P.length, A₀⟩ A) x sa ∗
+          ⌜γr.kv.c0 = c₀ ∧ γr.raft.ai0 = ai₀⌝) $$ [Hkr]
+      · rw [← kvRunM_split]; iexact Hkr
+      icases Hkr with ⟨Hka, %Hkc⟩
+      icases srvApRes_cfg_size s γr (ghostOf ⟨P.length, A₀⟩ A) $$ HAR with ⟨HAR, %hsz20⟩
+      have hsz : GMap.size γr.raft.raft.cfg < 2 ^ 61 := by omega
+      ihave #Hsrv' := Hsrv
+      iunfold isServerM at Hsrv'
+      icases Hsrv' with ⟨%Hρrd, #Hsci, ⟨%sv, #Hfl⟩, -, -, #HrnS, -⟩
+      iunfold srvFieldsAtM at Hfl
+      icases Hfl with ⟨#Hlgf, #Hlgnn, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmid', -⟩
+      ihave #Hsa' := Hsa
+      iunfold isServerApplyAll at Hsa'
+      icases Hsa' with ⟨%wt, %msc, %sc, #Hwtf, #Hwt, #Hmscf, ⟨%γb, %Hγb, #Hmidm, -, #Hrnf, #Hrnsi⟩, #Hsc,
+        ⟨%stg, #Hstgf, #Hstgc⟩, -, #Hinf, -, ⟨%tr, %γN, %lid, %SN, %TSN, #Htrf, #Htr, %HγN⟩, %Hkv0⟩
+      ihave #HrnS' := HrnS
+      iunfold srvRaftNode at HrnS'
+      icases HrnS' with ⟨%rn0, -, HrpS⟩
+      iunfold raftPropose at HrpS
+      icases HrpS with ⟨%rni0, -, #Hrli, -⟩
+      ihave #Hrli' : srvRaftLogInv γr.raft $$ []
+      · rw [← hρC]; iexact Hrli
+      ihave #HlbB : srvRLogLb γr.raft A $$ []
+      · rw [← hρC]; iexact HlbA
+      ihave #HlbDisk : srvRLogLb γr.raft A₀ $$ []
+      · rw [← hρC]; iexact HlbA0'
+      ihave %hcmp := srvRLogLb_prefix γr.raft A A₀ $$ [HlbB HlbDisk]
+      · iframe HlbB HlbDisk
+      -- the applied index below `2^61` (raft's committed log fits)
+      ihave %h61 : ⌜uint.Z ai < 2 ^ 61⌝ $$ []
+      · ihave #Hinv := Hrli'
+        iunfold srvRaftLogInv at Hinv
+        icases Hinv with ⟨-, #Hcl, -⟩
+        iunfold srvClusterOk at Hcl
+        icases Hcl with ⟨-, -, -, #Hfits, -⟩
+        ihave #HlbB' := HlbB
+        iunfold srvRLogLb at HlbB'
+        icases HlbB' with ⟨#HlogA, -⟩
+        ihave %h := (letI := srvStor (GF := GF) γr.raft.raft
+          isCommittedLogLb_small γr.raft.raft.cl srvClusterN _) $$ [Hfits HlogA]
+        · iframe Hfits HlogA
+        ipureintro
+        simp [srvLE, hpre0] at h
+        omega
+      ihave %hsmallDisk : ⌜A₀.length < 2 ^ 61⌝ $$ []
+      · ihave #Hinv := Hrli'
+        iunfold srvRaftLogInv at Hinv
+        icases Hinv with ⟨-, #Hcl, -⟩
+        iunfold srvClusterOk at Hcl
+        icases Hcl with ⟨-, -, -, #Hfits, -⟩
+        ihave #HlbD' := HlbDisk
+        iunfold srvRLogLb at HlbD'
+        icases HlbD' with ⟨#HlogD, -⟩
+        ihave %h := (letI := srvStor (GF := GF) γr.raft.raft
+          isCommittedLogLb_small γr.raft.raft.cl srvClusterN _) $$ [Hfits HlogD]
+        · iframe Hfits HlogD
+        ipureintro
+        simpa [srvLE, hpre0] using h
+      ihave #Hecs : iprop(⌜uint.Z ai = 0⌝ ∨ epCsCfg γr cs) $$ []
+      · by_cases hL : A = []
+        · ileft; ipureintro
+          subst hL
+          simp only [List.length_nil] at Hai0; omega
+        · iright; iunfold epCsCfg; rw [← hρC]
+          iapply epCsAt_ne _ _ _ (by unfold ghostOf; exact List.append_ne_nil_of_left_ne_nil hL _) $$ Hcv
+      iunfold epReplayCfg at HbootField
+      icases HbootField with ⟨%boot, HbootField, #HbootCfg⟩
+      iunfold epConfState at Hcs
+      icases Hcs with ⟨Hcs, #Hcsok⟩
+      iunfold epMergeAt at Hepm
+      icases Hepm with ⟨%terms, Hrtf, Htmf, #Hrt, #Hjob⟩
+      ihave #HW : srvWTPool B.E γp $$ []
+      · rw [srvWTPool_beSucc HB]; iexact HWB
+      -- the message: a `MsgSnap` of a snapshot of positive index, with its index's bound
+      letI := srvStor (GF := GF) γn.node
+      ihave %Hsh := sentMsg_shape γn.node.cl srvClusterN γn.id sm $$ Hsm
+      obtain ⟨sn, hsn, -⟩ := Hsh.2 Hty
+      have hbase' : γn.snap0 ≤ A.length := Nat.le_trans HbootAtStart Hb
+      ihave #Hrt' : rnRtOk γn rt A.length $$ []
+      · iexact Hrt
+      ihave Hidx := srv_merge_index γn γr pin ⟨m, sm⟩ sn rt A.length Hty hsn hbase' $$ Hsrc Hrt' Hsm Hlocpin Htagpin
+      rw [hgnC]
+      letI := srvStor (GF := GF) γr.raft.raft
+      ihave %Hsnp := srv_sentSnap_pos γr γn.id sm sn Hty hsn $$ [Hrli' Hsm]
+      · iframe Hrli' Hsm
+      -- a Go step's time receipt (`GetTerm`'s method value), for the merge window's write tokens
+      repeat (
+        fail_if_success wp_bind (App (Val (GoInstruction (MethodResolve _ _))) (Val _))
+        first | wp_pure | wp_load | wp_store | wp_alloc_auto)
+      wp_bind (App (Val (GoInstruction (MethodResolve _ _))) (Val _))
+      iapply wp_go_step_receipt'
+      case hv => first | rfl | simp [val.isPanic]
+      inext
+      iintro Hr1 Hl1
+      iapply wp_value'
+      -- the job's end: the loop's resources back, at a state `stF` of the same consistent index
+      ihave Hfin : iprop(∀ stF : ApplyState, ⌜loopOk B.γ stF ai ∧ ciEff B.γ stF.k = ciEff B.γ st.k⌝ -∗
+          epAppliedIAddr ep_ptr ↦ ai -∗ epAppliedTAddr ep_ptr ↦ at' -∗ epConfStateAddr ep_ptr ↦ cs -∗
+          applyThread B.γ stF -∗ applyBackend B.γ ci B.b -∗ ciApplying ci a t -∗ srvLgReader s -∗
+          srvGoRes s -∗ mvcc.api.mvccReaders B.E.γ 1 -∗ srvApplyKVC C s B.E ρ.wait x sa -∗
+          kvAppliedM C.isOn γr.raft γr.kv srvAuthSt0 (ghostOf ⟨P.length, A₀⟩ A) x sa -∗
+          srvRestRM C.isOn B.E γr ⟨P.length, A₀⟩ A -∗ epReplayConfAddr ep_ptr ↦ boot -∗
+          epRaftTermAddr ep_ptr ↦ rt -∗ epReplayTermsAddr ep_ptr ↦ terms -∗
+          monoNatAuthOwn γr.cursor 1 A.length -∗ Φj #())
+        $$ [HΦj Hss Hbr HAR Hwal HtokR Hso Hao Hhalf Hrt0]
+      · iintro %stF %HF Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS HbootField Hrtf Htmf Hcursor
+        ihave HtokR : acTok C (ciEff B.γ stF.k) $$ [HtokR]
+        · rw [HF.2]; iexact HtokR
+        iunfold srvGoRes at Hgr
+        icases Hgr with ⟨Hwr, Htok⟩
+        iapply HΦj
+        iunfold schedule.schedRunning
+        iframe Hrt0 Htok Hhalf
+        iunfold applyResR
+        iexists B, stF, ai, at', a, t, cs, x, sa, g
+        isplitr
+        · ipureintro; exact HB
+        ihave Hcs : epConfState ep_ptr cs $$ [Hcs]
+        · iunfold epConfState; iframe Hcs Hcsok
+        ihave HbootField : epReplayCfg ep_ptr γr.raft A₀.length A.length $$ [HbootField]
+        · iunfold epReplayCfg; iexists boot; iframe HbootField HbootCfg
+        ihave Hkr : kvRunM C.isOn γr ai₀ c₀ (ghostOf ⟨P.length, A₀⟩ A) x sa $$ [Hka]
+        · rw [kvRunM_split]; iframe Hka; ipureintro; exact Hkc
+        iframe HsrvC Hai Hat Hcs Hcv Hss Hst Hbe Happ Hlr Hbr Hwr Hrdk HKV Hao Hlog Hkr HRS HAR HKVf Hwal
+          HtokR Hso Hcursor HbootField HlbA0'
+        isplitr
+        · iexists w; iframe HWA; ipureintro; exact Hnsw
+        isplitl [Hrtf Htmf]
+        · iexists rt; iunfold epMergeAt; iexists terms; iframe Hrtf Htmf Hrt Hjob
+        ipureintro
+        exact ⟨HF.1, Hai0, by rw [HF.2]; exact HJ, by rw [HF.2]; exact Hci, Hlt, Hg0, Hb, HtyA,
+          by rw [HF.2]; exact HA0b.1, HA0b.2⟩
+      (try wp_auto)
+      wp_apply (hMGT.1 m (DFrac.own 1) DFrac.discard false sm) $$ [Hm] as Hm
+      · iframe #; iframe Hm
+      (try wp_auto)
+      wp_if_destruct
+      · -- of the last applied batch's term: merged and sent
+        ihave ⟨Hcursor, %hidxRaft⟩ := Hidx $$ %(by trivial) Hcursor
+        have hsentLe : uint.Z sn.Metadata'.Index' ≤ uint.Z ai := by
+          have := uint_nat_eq sn.Metadata'.Index'
+          have := uint_nat_eq ai
+          omega
+        (try wp_auto)
+        have hglA := ghostOf_length ⟨P.length, A₀⟩ A
+        by_cases hnl : uint.Z (ciEff B.γ st.k) ≤ uint.Z ai
+        · -- past the window
+          have hW : A₀.length ≤ A.length := by have := HA0b.1; omega
+          have hgai : g = ai := by
+            have hg := Hg0
+            rw [ghostOf_past ⟨P.length, A₀⟩ _ hW] at hg
+            have : uint.Z g = uint.Z ai := by omega
+            word
+          ihave #Hlog' : appliedLogAt γr ai x.log $$ []
+          · rw [← hgai]; iexact Hlog
+          rw [ghostOf_past ⟨P.length, A₀⟩ _ hW, srvRestRM_past C.isOn B.E γr ⟨P.length, A₀⟩ _ hW]
+          have hciE : ciEff B.γ st.k = ai := by
+            have : uint.Z (ciEff B.γ st.k) = uint.Z ai := by rw [hgai] at Hci; omega
+            word
+          have hlenZ : uint.Z ai = (A.length : Int) := by omega
+          have hpos : 0 < uint.Z ai := Int.lt_of_lt_of_le Hsnp hsentLe
+          (try wp_auto)
+          imod srvApplyKVC_crev C s B.γ ci B.TM B.E ρ γr ρ.wait x sa $$ Hsrv HKV with ⟨HKV, %Hcr⟩
+          icases srvApplyKVC_coreA C s B.E ρ.wait x sa $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
+          icases kvAppliedM_rev C.isOn γr A x sa $$ Hka with ⟨Hka, %hrevC⟩
+          ihave HL := acRes_lend C s B.E ua sa hMB hrevC $$ HAr
+          icases HKVf with ⟨%kv, #Hkvf, #Hkvi, %Hkve⟩
+          ihave HthT : apply.applyTok (GF := GF) B.E $$ [Hrdk]
+          · iunfold apply.applyTok; iexact Hrdk
+          ihave HRS : srvRestM B.E.authOn B.E γr A $$ [HRS]
+          · rw [hon]; iexact HRS
+          imod mergedCreate_window hsh hPers hReach hImg hSnap hOn hSave hPut hUR hID hName hSafe C.isOn
+              s B.γ ci B.TM B.E ρ γr B.b st ai a t A x ρ.wait γp ua kv Hloop
+              (acBkts C) (acImg C sa) (acRes C s B.E ua sa) (acBkts_rest C)
+            $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
+            with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc', HRC, Hbeo, Hbs, HRCS, Hback⟩
+          · iframe Hpkg Hsrv Hkvf Hkvi HW Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL
+          iunfold srvGoRes at Hgr
+          icases Hgr with ⟨HgrW, HgT⟩
+          ihave #Hcv0 : epCsCfg γr cs $$ []
+          · icases Hecs with (%H0 | #H)
+            · exfalso; omega
+            · iexact H
+          iunfold epCsCfg at Hcv0
+          wp_apply (hCMpast s m sm at' ai (ciEff B.γ st.k) terms boot cs sv.lg kv be dq RC RC' RS RS' Qd γr.raft hnl hsz20
+            (by have h := Hsh.1.2.2.2.2.2.2.1 (Or.inr (Or.inr Hty)); exact ⟨h.1, h.2, Hsh.1.2.2.2.2.2.2.2⟩))
+            $$ [Hlr Hkc' HRC Hbeo Hbs HRCS Hm HgT]
+            as %mg ⟨Hlr, HRS', Hbeo, HgT, %rc, %D, %c, #Hmg, #Hml, #HszC, #Hcso, %Hcml, Hrs, HQd⟩
+          · iframe #; iframe Hlr Hkc' HRC Hbeo Hbs HRCS Hm HgT
+          ihave Hgr : srvGoRes s $$ [HgrW HgT]
+          · iunfold srvGoRes; iframe HgrW HgT
+          imod Hback $$ %D HRS' HQd Hbeo with ⟨%st3, HthT, Hst, Hbe, Happ, HKVc, HRS, #Hmimg, HAr, %Hst3⟩
+          simp only [hciE]
+          ihave HRS : srvRestM C.isOn B.E γr A $$ [HRS]
+          · rw [← hon]; iexact HRS
+          ihave HKV := HKVk $$ HKVc HAr
+          iunfold apply.applyTok at HthT
+          irename HthT => Hrdk
+          iunfold rnRtOk at Hrt
+          try rw [hgnC]
+          icases Hrt with (%Hrt0 | ⟨%ct, #Hct, %Hnct, %HbootCt, #Hbatch⟩)
+          · exfalso
+            exact (Hsh.1.2.2.2.1 (by rw [Hty]; simp [MsgSnap, MsgProp, MsgReadIndex,
+              MsgTransferLeader])) Hrt0
+          ihave #Hecs' : epCsCfg γr cs $$ []
+          · icases Hecs with (%H0 | #H)
+            · exfalso; omega
+            · iexact H
+          iunfold epCsCfg at Hecs'
+          iunfold epCsVoters at Hecs'
+          icases Hecs' with ⟨%c0, #Hc0, %Hcs0⟩
+          ihave %Hcc := csOpt_agree cs c c0 $$ [Hcso Hc0]
+          · iframe Hcso Hc0
+          subst Hcc
+          imod srv_merged_sent γr A ai at' c γn.id ct sm sn hpos h61 hsz hlenZ
+              Hlt Hcs0 Hty hsn hsentLe (by omega)
+            $$ [Hrli' HlbB Hsm Hct] with #Hsm'
+          · iframe Hrli' HlbB Hsm Hct
+          ihave Hmi : |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv srvAuthSt0 A x sa ∗
+              □ (srvNet (GF := GF) γr.raft.raft).img ai D $$ [Hka]
+          · iapply (merged_imageC C s B.γ ci B.TM B.E ρ γr ai A x sa D hMB hlenZ
+              Hkv0 Hcr)
+            iframe Hsrv Hka Hmimg
+            ipureintro; exact Hst3.1
+          imod Hmi with ⟨Hka, #Himg⟩
+          imod srvMerged_bundle γr.raft.raft m rc sm γn.id c ai at' D Hty
+            $$ [Hml HszC Hsm' Hrs Himg] with Hbun
+          · iframe Hml HszC Hsm' Hrs Himg
+          (try wp_auto)
+          wp_apply (hSMS s mg m rc sv.lg sv.memberID stg tr γN SN TSN lid) $$ [Hgr Hlr Hbun]
+            as ⟨Hgr, Hlr⟩
+          · iframe #; iframe Hgr Hlr; rw [HγN]; iframe Hbun
+          (try wp_auto)
+          have hF3 : loopOk B.γ st3 ai ∧ ciEff B.γ st3.k = ai :=
+            ⟨Hst3.2.1, by rw [Hst3.2.2]; exact hciE⟩
+          iapply Hfin $$ %st3 %hF3 Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS HbootField Hrtf Htmf Hcursor
+        · -- inside the window: the image at the backend's durable index
+          have hahead : uint.Z ai < uint.Z (ciEff B.γ st.k) := by omega
+          have hpos : 0 < uint.Z ai := Int.lt_of_lt_of_le Hsnp hsentLe
+          have hw : A.length < A₀.length := by
+            rcases Nat.lt_or_ge A.length A₀.length with hlt | hW
+            · exact hlt
+            exfalso
+            have hg := Hg0
+            rw [ghostOf_past ⟨P.length, A₀⟩ _ hW] at hg
+            rcases HJ with h | ⟨-, h⟩
+            · rw [h] at hahead; have := Hc0a.1; omega
+            · omega
+          have hpfx : A <+: A₀ := by
+            rcases hcmp with h | h
+            · exact h
+            · have := h.length_le; omega
+          have hghost : ghostOf ⟨P.length, A₀⟩ A = A₀ := ghostOf_in ⟨P.length, A₀⟩ _ hpfx
+          have hciLen : uint.Z (ciEff B.γ st.k) = A₀.length := by
+            have hg := Hg0
+            rw [hghost] at hg
+            try simp only at hg
+            have h1 := HA0b.1
+            have h0 := hai00
+            rcases HJ with h | ⟨-, h⟩
+            · rw [h] at h1 ⊢; have := Hc0a.1; omega
+            · omega
+          iunfold rnRtOk at Hrt
+          try rw [hgnC]
+          icases Hrt with (%hzero | ⟨%ct, #Hct, -, %hbootCt, -⟩)
+          · exfalso
+            exact (Hsh.1.2.2.2.1 (by rw [Hty]; simp [MsgSnap, MsgProp, MsgReadIndex,
+              MsgTransferLeader])) hzero
+          have hdurableCommit : uint.Z (ciEff B.γ st.k) ≤ uint.Z ct := by
+            rw [Ha0] at hbootCt
+            omega
+          rw [hghost, srvRestRM_in C.isOn B.E γr ⟨P.length, A₀⟩ _ hw]
+          imod srvApplyKVC_crev C s B.γ ci B.TM B.E ρ γr ρ.wait x sa $$ Hsrv HKV with ⟨HKV, %Hcr⟩
+          icases srvApplyKVC_coreA C s B.E ρ.wait x sa $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
+          icases kvAppliedM_rev C.isOn γr A₀ x sa $$ Hka with ⟨Hka, %hrevC⟩
+          ihave HL := acRes_lend C s B.E ua sa hMB hrevC $$ HAr
+          icases HKVf with ⟨%kv, #Hkvf, #Hkvi, %Hkve⟩
+          ihave HthT : apply.applyTok (GF := GF) B.E $$ [Hrdk]
+          · iunfold apply.applyTok; iexact Hrdk
+          ihave HRS : srvRestRpM B.E.authOn B.E γr A₀ (restReplay γr ⟨P.length, A₀⟩ A) $$ [HRS]
+          · rw [hon]; iexact HRS
+          imod mergedCreate_window_replay hsh hPers hReach hImg hSnap hOn hSave hPut hUR hID hName hSafe
+              C.isOn s B.γ ci B.TM B.E ρ γr B.b st ai a t A₀ x ρ.wait γp ua kv _
+              (restReplay_bk γr ⟨P.length, A₀⟩ _) Hloop (acBkts C) (acImg C sa) (acRes C s B.E ua sa) (acBkts_rest C)
+            $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
+            with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc', HRC, Hbeo, Hbs, HRCS, Hback⟩
+          · iframe Hpkg Hsrv Hkvf Hkvi HW Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL
+          iunfold srvGoRes at Hgr
+          icases Hgr with ⟨HgrW, HgT⟩
+          ihave #Hcv0 : epCsCfg γr cs $$ []
+          · icases Hecs with (%hzero | #H)
+            · exfalso; omega
+            · iexact H
+          iunfold epCsCfg at Hcv0
+          let durableTerm := (A₀.getLast?.map EntryModel.term).getD (W64 0)
+          have hlast : lastTermIs A₀ durableTerm := by
+            cases h : A₀.getLast? with
+            | none => exact Or.inl (List.getLast?_eq_none_iff.mp h)
+            | some e => exact Or.inr (by simp [durableTerm, h])
+          ihave #Hboot : epCsVoters γr.raft boot $$ []
+          · icases HbootCfg with (%h | #H)
+            · exfalso; omega
+            · iexact H
+          ihave %hboot : ⌜boot ≠ null⌝ $$ []
+          · iunfold epCsVoters at Hboot
+            icases Hboot with ⟨%c, #Hpts, -⟩
+            iunfold csPts at Hpts
+            iNamed Hpts
+            ipureintro; exact Hnn
+          iunfold rnReplayJob at Hjob
+          ihave Hhist := Hjob $$ %sm %(ciEff B.γ st.k) %(by rw [Ha0]; exact ⟨Hty, rfl, by omega, hciLen⟩)
+          try rw [hgnC]
+          rw [Ha0]
+          icases Hhist $$ Hsm with ⟨%runs, %run, #Hruns, %hr⟩
+          have hsend := hCM s m sm at' ai (ciEff B.γ st.k) durableTerm terms boot cs sv.lg kv be dq
+            RC RC' RS RS' Qd γr.raft hsz20
+            (by have h := Hsh.1.2.2.2.2.2.2.1 (Or.inr (Or.inr Hty)); exact ⟨h.1, h.2, Hsh.1.2.2.2.2.2.2.2⟩)
+          simp only [hahead, ↓reduceIte] at hsend
+          (try wp_auto)
+          wp_apply hsend $$ [Hlr Hkc' HRC Hbeo Hbs HRCS Hm HgT]
+            as %mg ⟨Hlr, HRS', Hbeo, HgT, %rc, %D, %c, #Hmg, #Hml, #HszC, -, %hconf, %hsize, Hrs, HQd⟩
+          rotate_left
+          · ihave Hgr : srvGoRes s $$ [HgrW HgT]
+            · iunfold srvGoRes; iframe HgrW HgT
+            imod Hback $$ %D HRS' HQd Hbeo with ⟨%st3, HthT, Hst, Hbe, Happ, HKVc, HRS, #Hmimg, HAr, %Hst3⟩
+            ihave HRS : srvRestRpM C.isOn B.E γr A₀ (restReplay γr ⟨P.length, A₀⟩ A) $$ [HRS]
+            · rw [← hon]; iexact HRS
+            ihave HKV := HKVk $$ HKVc HAr
+            iunfold apply.applyTok at HthT
+            irename HthT => Hrdk
+            imod srv_merged_sent γr A₀ (ciEff B.γ st.k) durableTerm c γn.id ct sm sn (by omega)
+                (by omega) hsz hciLen hlast hconf Hty hsn (by omega) hdurableCommit
+                $$ [Hrli' HlbDisk Hsm Hct] with #Hsent
+            · iframe Hrli' HlbDisk Hsm Hct
+            ihave Hmi : |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv srvAuthSt0 A₀ x sa ∗
+                □ (srvNet (GF := GF) γr.raft.raft).img (ciEff B.γ st.k) D $$ [Hka]
+            · iapply merged_imageC C s B.γ ci B.TM B.E ρ γr (ciEff B.γ st.k) A₀ x sa D hMB hciLen Hkv0 Hcr
+              iframe Hsrv Hka Hmimg
+              ipureintro; exact Hst3.1
+            imod Hmi with ⟨Hka, #Himg⟩
+            imod srvMerged_bundle γr.raft.raft m rc sm γn.id c (ciEff B.γ st.k) durableTerm D Hty
+              $$ [Hml HszC Hsent Hrs Himg] with Hbun
+            · iframe Hml HszC Hsent Hrs Himg
+            (try wp_auto)
+            wp_apply (hSMS s mg m rc sv.lg sv.memberID stg tr γN SN TSN lid) $$ [Hgr Hlr Hbun] as ⟨Hgr, Hlr⟩
+            · iframe #; iframe Hgr Hlr; rw [HγN]; iframe Hbun
+            (try wp_auto)
+            have hF3 : loopOk B.γ st3 ai ∧ ciEff B.γ st3.k = ciEff B.γ st.k :=
+              ⟨Hst3.2.1, Hst3.2.2⟩
+            iapply Hfin $$ %st3 %hF3 Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS HbootField Hrtf Htmf Hcursor
+          · iframe #; iframe Hlr Hkc' HRC Hbeo HRCS Hm HgT
+            iunfold srvBeSnapOk at Hbs
+            iunfold srvBeSnapOk
+            icases Hbs with ⟨%bi, %hb, #Hsnap⟩
+            iexists bi
+            isplitr; · ipureintro; exact hb
+            iintro !> %Ψ Hpre HΨ
+            wp_apply Hsnap $$ [Hpre] as %sp %D ⟨Hopen, Hrs, HQ, %hm⟩
+            · iexact Hpre
+            iapply HΨ $$ %sp %D
+            dsimp only
+            iframe Hopen Hrs HQ
+            obtain ⟨stored, hmeta⟩ := hm
+            iexists stored
+            isplitr; · ipureintro; exact hmeta
+            iintro _
+            iunfold replayImageMetadata
+            iexists true
+            simp only [hboot, ↓reduceIte]
+            isplitr
+            · iexists runs; iframe Hruns; ipureintro; exact hr.1
+            iframe Hboot
+            iunfold replaySnapshotTerm
+            simp only [↓reduceIte]
+            iexists runs, run
+            iframe Hruns
+            ipureintro; exact hr.2
+      · -- of another term: reported failed
+        (try wp_auto)
+        wp_apply (hGTo.1 m (DFrac.own 1) DFrac.discard false sm) $$ [Hm] as Hm
+        · iframe #; iframe Hm
+        (try wp_auto)
+        wp_apply (hRSn γb s sm.msg.To' (W64 2)) $$ []
+        · iframe #
+        (try wp_auto)
+        iapply Hfin $$ %st %(⟨Hloop, rfl⟩) Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS HbootField Hrtf Htmf Hcursor
+    -- `sched.Schedule(f)`, tracked
+    wp_apply hSch sci γs j iprop(R ∗ msgOwn m (DFrac.own 1) sm) Q
+        iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ A ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)) (some (Ps, pl, post))
+      $$ [HR Hm Hq] as Hq
+    · iframe #
+      iframe
+      simp only [schedule.schedPre]
+      iframe #
+      iunfold named at Hq
+      iexact Hq
+    simp only [schedule.schedPost]
+    (try wp_auto)
+    wp_for_post
+    iframe
+    iexists A, Ps ++ [pl], post,
+      iprop(applyResR C ⟨s, ep_ptr, γ, ci, b, E, γr, ai₀, c₀, x₀, ρ.wait, γn.ms, γn.γs, γp, ρ, γn⟩ ⟨P.length, A₀⟩ A ∗ (letI := srvStor (GF := GF) γn.node; nodeRunning γn.nl γn.node.cl srvClusterN (1 : Qp).half)), iprop(True)
     simp only [List.append_assoc, List.cons_append, List.nil_append]
     iframe
     iframe #
@@ -1734,12 +2267,22 @@ theorem EtcdServer.run.wp_proof
     (hCR : mvcc.api.mvccClosed_rest.law (GF := GF))
     (hStop : mvcc.api.mvccImage_stop.law (GF := GF))
     (Hp : mvcc.api.persistent.law (GF := GF))
-    (Hr : mvcc.api.mvccState_reachable.law (GF := GF)) :
+    (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
+    -- (pr-nocrash etcd#22223) the merged-snapshot job's (until the PR `applyAll`'s)
+    (hMGT : raftpb.Message.GetTerm.spec (GF := GF) (hG := hG))
+    (hCM : EtcdServer.createMergedSnapshotMessage.spec (GF := GF) (hG := hG))
+    (hSMS : EtcdServer.sendMergedSnap.spec (GF := GF) (hG := hG))
+    (hGTo : raftpb.Message.GetTo.spec (GF := GF) (hG := hG))
+    (hRSn : EtcdServer.ReportSnapshot.spec (GF := GF) (hG := hG))
+    (hsh : mvcc.api.shapes.law (GF := GF) (hG := hG))
+    (hImg : mvcc.api.mvccImage_snapshot.law (GF := GF) (hG := hG))
+    (hSnap : backend.backend.Snapshot.spec (GF := GF) (hG := hG)) :
     EtcdServer.run.spec (GF := GF) (hG := hG) :=
   EtcdServer.run.wp_proofG hSStop hRStop
     (stop_cleanup_image hCl hOn hSave hPut hUR hID hName hSafe hRdS hCR hStop Hp Hr) hAA.1 hAA.2
     hLg hGI hGT hFifo
-    hGL hSL hIL hN hBL hGCI hSCI hRS hRA hNJ hSch
+    hGL hSL hIL hN hBL hGCI hSCI hRS hRA hNJ hSch hMGT hCM hSMS hGTo hRSn hsh Hp Hr hImg hSnap hOn hSave
+    hPut hUR hID hName hSafe
 
 end proof
 
