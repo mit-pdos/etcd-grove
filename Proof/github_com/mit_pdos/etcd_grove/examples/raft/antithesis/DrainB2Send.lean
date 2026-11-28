@@ -15,6 +15,8 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2Cause
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainSteps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.SendD
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.WriteP3
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.WroteP
 
 @[expose] public section
 
@@ -186,9 +188,9 @@ theorem memHstepD (h_mem : AntSim.antSim_memP_in.stmt) {R : AntSim.RunCfg} {dec 
   exact h_mem msk hmsk R dec S V net xnet evs G j r₁ rd w Adm (hinm S V net xnet hpre.2.1) hpre'
     hasync hbat hpar (hreach.mono hn hx) hout hlead hsnap hrep hw htold hrf hterm hmems hparts
 
-/-- **`-parallel`'s `write` report's B2 step** (`antSim_write_in.stmt`): the oldest queued `mem`'s
-write announced, its undo the disk before it; raft's facts unchanged. -/
-theorem writeHstepD (h_write : AntSim.antSim_write_in.stmt) {R : AntSim.RunCfg} {dec : CCDec}
+/-- **`-parallel`'s `write` report's B2 step** (the Sim's `antSim_writeP_in`, sync and unbatched):
+the oldest queued `mem`'s write announced, its undo the disk before it; raft's facts unchanged. -/
+theorem writeHstepD {R : AntSim.RunCfg} {dec : CCDec}
     (msk : AntSim.SimMask) (hmsk : msk ≤ AntSim.mskB2) (j : Fin R.N) (v : AntSim.NodeView)
     (m : AntSim.MemRec) (rest : List AntSim.MemRec)
     (hinm : ∀ S V net xnet, AntSim.AntSimD R dec S V net xnet → AntSim.InMask msk R net xnet)
@@ -206,14 +208,13 @@ theorem writeHstepD (h_write : AntSim.antSim_write_in.stmt) {R : AntSim.RunCfg} 
   subst hG hVj
   refine ⟨?_, hpre.2.2.1, setV_logs hlogs (fun _ h => h) (hlogs j)⟩
   simp only [List.append_nil]
-  exact h_write msk (mskB25_of_le hmsk) R dec S V net xnet evs G j m rest (hinm S V net xnet hpre.2.1)
-    hpre hbat (.inr hpar) hmems (fun h => by rw [hasync] at h; cases h)
+  exact AntSim.antSim_writeP_in msk hmsk R dec S V net xnet evs G j m rest hpre hbat hasync hpar hmems
 
-/-- **`wrote`'s B2 step** (`antSim_wrote_in.stmt`, `-parallel`): the announced write made. -/
-theorem wroteHstepD (h_wrote : AntSim.antSim_wrote_in.stmt) {R : AntSim.RunCfg} {dec : CCDec}
+/-- **`wrote`'s B2 step** (the Sim's `antSim_wroteP_in`, unbatched): the announced write made. -/
+theorem wroteHstepD {R : AntSim.RunCfg} {dec : CCDec}
     (msk : AntSim.SimMask) (hmsk : msk ≤ AntSim.mskB2) (j : Fin R.N) (v : AntSim.NodeView)
     (hinm : ∀ S V net xnet, AntSim.AntSimD R dec S V net xnet → AntSim.InMask msk R net xnet)
-    (hpar : R.drv.parallel = true) (hundo : v.undo ≠ none) (net₀ : List Msg) (xnet₀ : List XMsg) :
+    (hbat : R.drv.batch = false) (net₀ : List Msg) (xnet₀ : List XMsg) :
     ∀ (evs : List AntCheck.Event) (S : AntCheck.State) (V : Fin R.N → AntSim.NodeView)
       (net : List Msg) (xnet : List XMsg) (G0 G : AntSim.RaftFacts),
       AntSim.SimPreD R dec S V net xnet evs G0 → (∀ i : Fin R.N, (V i).r.full ∈ G0.logs) →
@@ -226,8 +227,7 @@ theorem wroteHstepD (h_wrote : AntSim.antSim_wrote_in.stmt) {R : AntSim.RunCfg} 
   subst hG hVj
   refine ⟨?_, hpre.2.2.1, setV_logs hlogs (fun _ h => h) (hlogs j)⟩
   simp only [List.append_nil]
-  exact h_wrote msk hmsk R dec S V net xnet evs G j (hinm S V net xnet hpre.2.1) hpre
-    (.inr (.inl hpar)) hundo
+  exact AntSim.antSim_wroteP_in msk hmsk R dec S V net xnet evs G j (hinm S V net xnet hpre.2.1) hbat hpre
 
 end pure
 
