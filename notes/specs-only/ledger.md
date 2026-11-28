@@ -70,6 +70,37 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-11-28: a comparison's unused operand and a request permission's unknown fields left free by the heap predicates (nomode N1b-4, axiom review)
+
+- **Spec.** `compareUnionAt` (`Proof/go_etcd_io/etcd/client/v3/InvCmp.lean`, in `compareAt`/`cmpAt` and the
+  server's `txn.compareIs`, so in `txnRequestIs`, `internalRaftRequestIs`, `txnReqAt`, `txnObjAt`); `auth.ownPermW`
+  (`Proof/go_etcd_io/etcd/server/v3/auth/Buckets.lean`, in `roleGrantPermissionReqIs`, so in
+  `internalRaftRequestIs`); through them `proto.MarshalIRR.spec` and `pbutil.MustUnmarshalMessage.spec`.
+- **Defect.** `compareUnionAt` fixed only the operand the target reads (`val` for VALUE, `num` otherwise), so one
+  heap held two models differing in the other; `MarshalIRR`'s exact decoding (`irrDecode bs = some rq`) then gave
+  `False` (two Marshals of one heap are equal bytes). Pre-existing on `lean` (no range end involved). `ownPermW` let
+  a permission's `unknownFields` hold any bytes, which `Marshal` copies verbatim: a record of field 2 re-decodes as
+  the key, invalid bytes fail the decode the axiom promises (condition C1).
+- **Evidence.** `notes/axiom-review/n1b4-marshalirr.md` and `n1b4-marshalirr-gotest/` (Go: equal bytes for two
+  models; `SetUnknown` attacks).
+- **Proposed change.** `compareUnionAt` pins the unused operand (`.value`: `⌜m.num = W64 0⌝ ∗ …`; numeric targets:
+  `⌜m.val = []⌝ ∗ …`; `CmpModel.wireNorm`); `ownPermW` gains `⌜ufWire permSchema ub⌝` (valid wire format, no record
+  the schema consumes: what protobuf-go's decoder leaves; a nil premise instead would make `MustUnmarshalMessage`'s
+  post claim no unknown fields, false of Go). Producers prove both: the client builders (`cmpKeyM`, `compareM`
+  zero the unused operand), the gRPC stores (from the sender's `send`, `comparesAt_wireNorm`; `ufWire_nil`),
+  `ownPermS_W`. Fifteen Results/linked statements get a stronger premise, a **representation pin, no semantic
+  change** (a heap meeting the old premise at a model meets the new one at that model with its unused operands
+  zeroed, which no evaluation reads): `client_txn_end_to_end`, `client_txn_any` (`client/v3/Results.lean`),
+  `client_txn_on` (`client/v3/ResultsOn.lean`), `reqOp_of_requestOp`, `txnReq_of_requestIs`
+  (`client/v3/Results.lean`), `txn_applied`, `txn_readonly` (`etcdserver/Results.lean`), `txn.txn_runTxn`,
+  `txn.txn_serializable_iff`, `txn.compareToPath_txnPath` (`etcdserver/txn/Results.lean`), `v3rpc.txn_end_to_end`,
+  `v3rpc.txn_end_to_endM` (`api/v3rpc/Results.lean`), `work_commit`, `then_commit_nested_refused`
+  (`examples/lib/authwork/WorkCallsLinked.lean`), `txn_Commit_st` (`examples/lib/txnwork/CallsLinked.lean`). No
+  `TopLevelRobustness` statement reaches either predicate; no Results text changes. Before/after:
+  `notes/nomode-n1b.md`, "N1b-4", "The axiom review's fix".
+- **Decision.** Option 1 (the pin) and C1 as `ufWire` approved by coordinator-E (2026-11-28, #24; delegated by
+  Upamanyu for the fifteen statements); a fresh axiom re-review follows.
+
 ## 2026-11-28: a one-byte `"\x00"` range end excluded from every KV spec (`noZeroEnds`, `irrNoZeroEnd`, `txnNoZeroEnd`) (nomode N1b-4)
 
 - **Spec.** `Spec/google_golang_org/protobuf/proto/MarshalIRR.lean` (`proto.MarshalIRR.spec`'s post: the decoded

@@ -292,6 +292,57 @@ weaker theorem. They use only its kind (`hw.2.2.1`); restored, `irrWireOf` being
 The one narrowed linked conclusion left: `apply_kv_entry_pre_on` no longer concludes `noZeroEnds rq` (deleted with
 the log's conjunct, as N1b-1 dropped its `kvShapeAll rq`).
 
+**The axiom review's fix** (2026-11-28; `notes/axiom-review/n1b4-marshalirr.md`: `proto.MarshalIRR.spec` unsound,
+pre-existing). Trusted-visible definitions, before / after:
+
+`compareUnionAt u m` (`client/v3/InvCmp.lean`). Before:
+```lean
+  | .value => iprop(⌜u = interface.nil ∧ m.val = []⌝ ∨ ∃ (w : Loc) (vsl : GoSlice), ⌜u = … Compare_Value …⌝ ∗
+      structFieldRef etcdserverpb.Compare_Value go!"Value" w ↦□ vsl ∗ vsl ↦*□ m.val)
+  | .version => iprop(⌜u = interface.nil ∧ m.num = W64 0⌝ ∨ ∃ w : Loc, ⌜u = … Compare_Version …⌝ ∗
+      structFieldRef etcdserverpb.Compare_Version go!"Version" w ↦□ m.num)
+  -- .create, .mod, .lease: as .version (CreateRevision, ModRevision, Lease)
+```
+After:
+```lean
+  | .value => iprop(⌜m.num = W64 0⌝ ∗ (⌜u = interface.nil ∧ m.val = []⌝ ∨ ∃ (w : Loc) (vsl : GoSlice), …))
+  | .version => iprop(⌜m.val = []⌝ ∗ (⌜u = interface.nil ∧ m.num = W64 0⌝ ∨ ∃ w : Loc, …))
+  -- .create, .mod, .lease: as .version
+```
+`auth.ownPermW p w` (`server/v3/auth/Buckets.lean`): its last conjunct, after `k ↦*□ w.key ∗ re ↦*□ w.rangeEnd`,
+gains `∗ ⌜ufWire permSchema ub⌝` (`permSchema := [(1, [0]), (2, [2]), (3, [2])]`, new). Why `ufWire` and not
+`unknownFields = nil`: `ownPermW` is also `MustUnmarshalMessage`'s post (through `internalRaftRequestIs`), and a
+decoded permission keeps unknown records a newer client sent (measured by the reviewer), so a nil post would be
+false of Go; `ufWire` is what the decoder leaves, and excludes both of C1's attacks (a record of a declared field,
+invalid bytes).
+
+Trusted statements reached, with direction:
+- `proto.MarshalIRR.spec`: its pre `internalRaftRequestIs p rq` holds less of the heap (claims less); the
+  decoded `rq` is now a function of the heap.
+- `pbutil.MustUnmarshalMessage.spec` (the `InternalRaftRequest` case): its post `internalRaftRequestIs p rq`
+  **claims more**: each decoded comparison's unused operand zero, each decoded permission's unknown fields valid
+  wire format. For the re-reviewer: protobuf-go decodes only the oneof member present (the model's other operand
+  is the zero the predicate now asks), and leaves as unknown only records the schema does not consume.
+- The gRPC registrations `pbTxnRequestT_reg`, `pbAuthRoleGrantPermissionRequestT_reg` (axioms naming the request
+  models): their `recv` claims more, `send` asks more; each model's `ReqSat` is proved (the store gets the pin from
+  the sender's `send`, `comparesAt_wireNorm`, and stores no unknown fields, `ufWire_nil`).
+- No `*On_dist` axiom, `TrustedCode` model or `TopLevelRobustness` statement names either predicate.
+
+**Premises strengthened (representation pin, no semantic change; approved by coordinator-E 2026-11-28, #24).**
+`client_txn_end_to_end`, `client_txn_any`, `client_txn_on`, `reqOp_of_requestOp`, `txnReq_of_requestIs`,
+`txn_applied`, `txn_readonly`, `txn.txn_runTxn`, `txn.txn_serializable_iff`, `txn.compareToPath_txnPath`,
+`v3rpc.txn_end_to_end`, `v3rpc.txn_end_to_endM`, `work_commit`, `then_commit_nested_refused`, `txn_Commit_st`: their
+pre names a heap request predicate (`txnObjAt`, `txnRequestIs`, `txnReqIs`, `requestOpIs`) that now pins the
+unused operand. Found by the exported results' definitions in `.lake/tcb.json` (148 of 1301 reach
+`compareUnionAt` or `ownPermW`; these 15 name a request predicate in their statement, the rest only through
+definitions such as the gRPC models in `kvRegsV`). Their text is unchanged.
+
+**Other free fields** checked for the same two-models problem: the `RequestOp` union, the range/put/delete models
+(`rangeOpOf`, `putOpOf`, `deleteOpOf`), a comparison's key, range end, target and result codes: each a function of
+the heap (the reviewer's census also covers the header, the admin models and `PermW`). None pinned besides the two.
+
+**Condition C1 closed** (above); no other condition left from the review.
+
 **Verified** (2026-11-28, merged with `lean` `de8cdefa7f`): full `lake build` on the VM green (31112 jobs);
 `etc/gates.sh` all passed; `etc/tcb-report.py --check` matches `etc/tcb-baseline.txt` (364 axioms, 0 `sorry`, 90
 opaques), 70 collections match; the Go witness passes (`go test`, `notes/axiom-review/n1b4-gotest/`).
