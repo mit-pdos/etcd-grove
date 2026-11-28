@@ -104,6 +104,18 @@ instance isServerReadM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr
 theorem isServerReadM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     isServerReadM (GF := GF) false s E γr = isServerRead s E γr := rfl
 
+/-- (etcd#21401) The server's logger, from its read view. -/
+theorem srvLoggerOk_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerReadM (GF := GF) on s E γr ⊢ srvLoggerOk s := by
+  iintro #H
+  iunfold isServerReadM at H
+  icases H with ⟨%w, #Hw⟩
+  iunfold srvReadFieldsAtM at Hw
+  icases Hw with ⟨-, -, -, -, -, -, -, -, -, #Hlgf, #Hlgn, -⟩
+  iunfold srvLoggerOk
+  iexists w.lg
+  iframe #
+
 /-- **The store's range check at a reader's lower bound, as the server keeps it** (the auth plan's
 E3s, 2026-10-27; persistent): the server's `authStore` field and `authStoreLbM` of it (with auth on,
 for any lower bound of the published index: `IsRangePermitted`'s verdict no older than it, the lease

@@ -54,7 +54,7 @@ abbrev EtcdServer.Authenticate.spec : Prop :=
       isServerReqM true s E ρ ∗ isServerReadM true s E γr ∗
       structFieldRef EtcdServer go!"authStore" s ↦□ GoInterface.ok ast ∗
       authnStoreOk (GoInterface.ok ast) E.RD ∗
-      □ (|==> idCred ρ.ids 1) ∗ srvApi.kvLogLb E.γs F ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ context.reqIdOk ctx ∗
+      □ (|==> idCred ρ.ids 1) ∗ srvApi.kvLogLb E.γs F ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ context.reqIdIs ctx (W64 0) ∗
       trace.spanCtxOk ctx ∗
       context.startTimeOk ctx ∗
       ⌜r ≠ null⌝ ∗ structFieldRef etcdserverpb.AuthenticateRequest go!"Name" r ↦□ name ∗

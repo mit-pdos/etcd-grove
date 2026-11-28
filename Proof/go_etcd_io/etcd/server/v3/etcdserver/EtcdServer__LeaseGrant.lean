@@ -52,7 +52,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
     EtcdServer.LeaseGrant.spec (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd tok r ttl id0 Q n
   have hRR := hRR0 s E ρ
-  wp_start as ⟨%hg, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, Hreq, Hperm⟩
+  wp_start as ⟨%hg, #Hsrv, #Hau, #Hn, Hlt, #HlgO, HLg, Hrd, #Hcred, #Hctx, #Hlib, #Hrid0, #HtokC, #Hspc, #Hst, Hreq, Hperm⟩
   obtain ⟨hlg, hrev⟩ := hg
   iunfold leaseGrantReqOwn at Hreq
   icases Hreq with ⟨%hr, #HTTL, HID⟩
@@ -118,11 +118,13 @@ theorem EtcdServer.LeaseGrant.wp_proof
   · ipureintro; rfl
   iintro %osl ⟨-, -⟩
   (try wp_auto)
-  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, #Hst1, #Hlibw, -⟩
+  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, #Hst1, #Hlibw, -, -, #Hridw1⟩
   · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hstc1 := Hst1 $$ Hst
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
+  -- (etcd#21401) the request id `raftRequest`'s context carries: `0`, through otel's `Start`
+  ihave #Hrid1 := context.reqIdIs_from ctx ctx1 (W64 0) $$ Hridw1 Hrid0
   ihave #Hspc1 := Hspw $$ Hspc
   -- (sweep repairs 1, B2) the request context's start time, kept by `Start`
   ihave #Hstc1 := Hst1 $$ Hst
@@ -144,7 +146,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
     wp_apply HEnd
     (try wp_auto)
     iapply HΦ
-    iframe Hlt Hrd
+    iframe Hlt HLg Hrd
     iright
     iunfold authedOutB at Hae
     icases Hae with ⟨#HaE, -⟩
@@ -231,10 +233,11 @@ theorem EtcdServer.LeaseGrant.wp_proof
     ihave #HtokR : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
     · iintro !> %h; cases h
     imod Hcred with Hc
+    ihave Hc := reqIdTok_zero ρ ctx1 $$ [$Hrid1 $Hc]
     wp_apply hRR ctx1 _ tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hlt Hrd Hc Header Hgo] as %resp %err ⟨Hlt, Hrd, Hres⟩
-    · iframe # Hlt Hrd Hc
+        $$ [Hlt HLg Hrd Hc Header Hgo] as %resp %err ⟨Hlt, HLg, Hrd, Hres⟩
+    · iframe # Hlt HLg Hrd Hc
       isplitl [Hgo]
       · iunfold reqPropOkM
         try dsimp only
@@ -277,7 +280,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       wp_apply HEnd
       (try wp_auto)
       iapply HΦ
-      iframe Hlt Hrd
+      iframe Hlt HLg Hrd
       ileft
       isplitr
       · ipureintro
@@ -311,7 +314,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
         wp_apply HEnd
         (try wp_auto)
         iapply HΦ
-        iframe Hlt Hrd
+        iframe Hlt HLg Hrd
         iright
         iframe HaE
         ipureintro; exact ⟨rfl, Hne⟩
@@ -325,10 +328,11 @@ theorem EtcdServer.LeaseGrant.wp_proof
     iunfold leaseGrantPermitM at Hperm
     ispecialize Hperm $$ %i
     imod Hcred with Hc
+    ihave Hc := reqIdTok_zero ρ ctx1 $$ [$Hrid1 $Hc]
     wp_apply hRR ctx1 _ tok «$a1_ptr» rq (grantQhOn ρ.kv i ttl γc Q) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hlt Hrd Hc Header Hgo Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
-    · iframe # Hlt Hrd Hc
+        $$ [Hlt HLg Hrd Hc Header Hgo Hperm] as %resp %err ⟨Hlt, HLg, Hrd, Hres⟩
+    · iframe # Hlt HLg Hrd Hc
       isplitl [Hgo Hperm]
       · iapply leaseGrantPermit_reqPropOk ρ.raft ρ.kv _ _ i ttl Q γc
           (fun _ => BIBase.Entails.rfl) Hgp
@@ -369,7 +373,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       wp_apply HEnd
       (try wp_auto)
       iapply HΦ
-      iframe Hlt Hrd
+      iframe Hlt HLg Hrd
       ileft
       isplitr
       · ipureintro
@@ -406,7 +410,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
         wp_apply HEnd
         (try wp_auto)
         iapply HΦ
-        iframe Hlt Hrd
+        iframe Hlt HLg Hrd
         iright
         iframe HaE
         ipureintro; exact ⟨rfl, Hne⟩

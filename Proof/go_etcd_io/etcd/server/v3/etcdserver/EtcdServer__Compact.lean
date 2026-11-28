@@ -225,7 +225,7 @@ theorem EtcdServer.Compact.wp_proof
   have hPIRRO := EtcdServer.processInternalRaftRequestOnce.spec_off hPIRRO0
   intro s E ρ ctx cd p r Hr1
   haveI := Hp.1
-  wp_start as ⟨#Hsrv, %Hcmp, #Hsrd, Hlt, Hlr, Hrd, Hmr, #Hcred, #Hctx, #Hlib, #Hspc, #Htrc, #Hlb, Hreq⟩
+  wp_start as ⟨#Hsrv, %Hcmp, #Hsrd, Hlt, Hlr, Hrd, Hmr, #Hcred, #Hctx, #Hlib, #Hrid0, #Hspc, #Htrc, #Hlb, Hreq⟩
   ihave ⟨%logS, #Hc0, %HlogS⟩ := isServerRead_log0 s E ρ.rd $$ Hsrd
   -- the store invariant (the readers' view's KV invariants), for `s.kv.Rev()`
   ihave #Hkvi := isServerRead_kvInvs s E ρ.rd $$ Hsrd
@@ -275,7 +275,7 @@ theorem EtcdServer.Compact.wp_proof
   iintro %osl ⟨-, -⟩
   (try wp_auto)
   -- the span, over the caller's context (which carries no trace: `Htrc`, kept by `Start`)
-  wp_apply (traceutil.Tracer.Start.spec_txn hStart) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, -, #Hsp, #Hspw, -, #Hlibw, -⟩
+  wp_apply (traceutil.Tracer.Start.spec_txn hStart) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, -, #Hsp, #Hspw, -, #Hlibw, -, -, #Hridw1⟩
   · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
@@ -376,10 +376,16 @@ theorem EtcdServer.Compact.wp_proof
   imod monoListLbOwn_nil (GF := GF) E.γs.slog with #HcF00
   ihave #HcF0 : srvApi.kvLogLb E.γs [] $$ []
   · iunfold srvApi.kvLogLb; iexact HcF00
+  -- (etcd#21401) the context carries no request id, through otel's `Start` and `EnsureTrace`
+  ihave #Hrid1 := context.reqIdIs_from ctx ctx1 (W64 0) $$ Hridw1 Hrid0
+  ihave #Hrid2 := context.reqIdIs_from ctx1 ctx2 (W64 0) $$ Hridw2 Hrid1
+  ihave #HlgO := (show isServerRead (GF := GF) s E ρ.rd ⊢ srvLoggerOk s from by
+    rw [← isServerReadM_false]; exact srvLoggerOk_of_readM false s E ρ.rd) $$ Hsrd
+  ihave Htk := reqIdTok_zero ρ ctx2 $$ [$Hrid2 $Hcred]
   wp_apply hPIRRO s E ρ ctx2 _ «$a1_ptr» (irrCompaction rv.Revision') (fun _ => iprop(True)) []
       rfl (irrDepthOk_of_compactPropOk hcp)
-      (by simp [apply.dispatchKind, irrCompaction, apply.irrEmpty]) $$ [Hlt Hrd Header] as %res %err ⟨Hlt, Hrd, Hres⟩
-  · iframe # Hlt Hrd
+      (by simp [apply.dispatchKind, irrCompaction, apply.irrEmpty]) $$ [Hlt Hlr Hrd Htk Header] as %res %err ⟨Hlt, Hlr, Hrd, Hres⟩
+  · iframe # Hlt Hlr Hrd Htk
     isplitr
     · iunfold reqPropOk
       iright; ileft

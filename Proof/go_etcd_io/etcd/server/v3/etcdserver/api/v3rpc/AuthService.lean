@@ -47,7 +47,7 @@ variable [sem : go.Semantics]
 
 /-- **What a run of an Auth admin method holds** (see the file header). -/
 def authSlot (s : Loc) (E : apply.AEnv GF) : IProp GF :=
-  iprop(srvLeadTimeReader s ∗ E.RD)
+  iprop(srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD)
 
 end defs
 
@@ -300,19 +300,19 @@ theorem adminOutOn_reply (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Op
         (⌜err = GoInterface.nil⌝ -∗ adminReplied (srvTLSId s) E ρ tok rq Q) := by
   iintro H
   iunfold adminOutOn at H
-  icases H with ⟨Hlt, Hrd, H⟩
+  icases H with ⟨Hlt, HLg, Hrd, H⟩
   unfold authSlot
   icases H with (⟨%He, %hm, %rq', %L, %Hw, #HL, Hap, #Hpub, #Hq, #Hhb⟩ | ⟨%He, -⟩)
   · iunfold appliedOkM at Hap
     icases Hap with ⟨%x, %x', %o, %skip, %Hp, -⟩
-    iframe Hlt Hrd
+    iframe Hlt HLg Hrd
     iintro -
     unfold adminReplied
     iexists hm, rq', L
     ihave #Hhb' := hdrBoundM_tok s E _ hm $$ Hhb
     iframe #
     ipureintro; exact ⟨Hw, Hp.2.2.2.2⟩
-  · iframe Hlt Hrd
+  · iframe Hlt HLg Hrd
     iintro %He'
     exact absurd He' He
 
@@ -343,7 +343,7 @@ theorem adminOutOn_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Optio
     adminOutOn s E ρ tok rq F Qh T l GoInterface.nil ⊢ ⌜l ≠ null⌝ := by
   iintro H
   iunfold adminOutOn at H
-  icases H with ⟨-, -, H⟩
+  icases H with ⟨-, -, -, H⟩
   icases H with (⟨-, %hm, %rq', %L, %Hw, -, Hap, -⟩ | ⟨%He, -⟩)
   · iunfold appliedOkM at Hap
     icases Hap with ⟨%x, %x', %o, %skip, -, Hans, -⟩

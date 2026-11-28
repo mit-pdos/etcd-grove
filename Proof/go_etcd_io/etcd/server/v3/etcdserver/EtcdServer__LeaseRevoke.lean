@@ -50,7 +50,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     EtcdServer.LeaseRevoke.spec (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd tok r id Q n
   have hRR := hRR0 s E ρ
-  wp_start as ⟨%hlm, #Hsrv, #Hau, #Hn, Hlt, Hrd, #Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hreq, Hperm⟩
+  wp_start as ⟨%hlm, #Hsrv, #Hau, #Hn, Hlt, #HlgO, HLg, Hrd, #Hcred, #Hctx, #Hlib, #Hrid0, #HtokC, #Hspc, #Hst, #Hreq, Hperm⟩
   iunfold leaseRevokeReqRO at Hreq
   icases Hreq with ⟨%hr, #HID⟩
   ihave #Ppb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb $$ []
@@ -78,11 +78,13 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   · ipureintro; rfl
   iintro %osl ⟨-, -⟩
   (try wp_auto)
-  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, #Hst1, #Hlibw, -⟩
+  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, #Hst1, #Hlibw, -, -, #Hridw1⟩
   · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hstc1 := Hst1 $$ Hst
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
+  -- (etcd#21401) the request id `raftRequest`'s context carries: `0`, through otel's `Start`
+  ihave #Hrid1 := context.reqIdIs_from ctx ctx1 (W64 0) $$ Hridw1 Hrid0
   ihave #Hspc1 := Hspw $$ Hspc
   -- (sweep repairs 1, B2) the request context's start time, kept by `Start`
   ihave #Hstc1 := Hst1 $$ Hst
@@ -104,7 +106,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     wp_apply HEnd
     (try wp_auto)
     iapply HΦ
-    iframe Hlt Hrd
+    iframe Hlt HLg Hrd
     iright
     iunfold authedOutB at Hae
     icases Hae with ⟨#HaE, -⟩
@@ -178,10 +180,11 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     ihave #HtokR : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
     · iintro !> %h; cases h
     imod Hcred with Hc
+    ihave Hc := reqIdTok_zero ρ ctx1 $$ [$Hrid1 $Hc]
     wp_apply hRR ctx1 _ tok «$a1_ptr» rq (fun _ _ => iprop(True)) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hlt Hrd Hc Header] as %resp %err ⟨Hlt, Hrd, Hres⟩
-    · iframe # Hlt Hrd Hc
+        $$ [Hlt HLg Hrd Hc Header] as %resp %err ⟨Hlt, HLg, Hrd, Hres⟩
+    · iframe # Hlt HLg Hrd Hc
       isplitr
       · iunfold reqPropOkM
         try dsimp only
@@ -224,7 +227,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       wp_apply HEnd
       (try wp_auto)
       iapply HΦ
-      iframe Hlt Hrd
+      iframe Hlt HLg Hrd
       ileft
       isplitr
       · ipureintro
@@ -252,7 +255,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
         wp_apply HEnd
         (try wp_auto)
         iapply HΦ
-        iframe Hlt Hrd
+        iframe Hlt HLg Hrd
         iright
         iframe HaE
         ipureintro; exact ⟨rfl, Hne⟩
@@ -264,10 +267,11 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     -- (auth-lease S3b) the client's update, fired at the commit when granted
     imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
     imod Hcred with Hc
+    ihave Hc := reqIdTok_zero ρ ctx1 $$ [$Hrid1 $Hc]
     wp_apply hRR ctx1 _ tok «$a1_ptr» rq (revokeQhOn ρ.kv id γc Q) [] rfl
         (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hlt Hrd Hc Header Hperm] as %resp %err ⟨Hlt, Hrd, Hres⟩
-    · iframe # Hlt Hrd Hc
+        $$ [Hlt HLg Hrd Hc Header Hperm] as %resp %err ⟨Hlt, HLg, Hrd, Hres⟩
+    · iframe # Hlt HLg Hrd Hc
       isplitl [Hperm]
       · iapply leaseRevokePermit_reqPropOk ρ.raft ρ.kv _ _ id Q γc
           (fun _ => BIBase.Entails.rfl) ⟨hlm, Hrk⟩ $$ Hperm
@@ -325,7 +329,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
       wp_apply HEnd
       (try wp_auto)
       iapply HΦ
-      iframe Hlt Hrd
+      iframe Hlt HLg Hrd
       ileft
       isplitr
       · ipureintro
@@ -358,7 +362,7 @@ theorem EtcdServer.LeaseRevoke.wp_proof
         wp_apply HEnd
         (try wp_auto)
         iapply HΦ
-        iframe Hlt Hrd
+        iframe Hlt HLg Hrd
         iright
         iframe HaE
         ipureintro; exact ⟨rfl, Hne⟩

@@ -134,6 +134,7 @@ theorem EtcdServer.publishV3.wp_proof
     EtcdServer.publishV3.spec (GF := GF) (hG := hG) := by
   intro on s d E ρ γr
   wp_start as ⟨%Hon, Hperm, Hrc, #HrP, G1, #Hrd, #HNR⟩
+  ihave #HlgO := srvLoggerOk_of_readM _ s E γr $$ Hrd
   subst Hon
   iunfold srvMonitorPermitM at Hperm
   icases Hperm with ⟨#Hreq, #HlgOk, ⟨%lid, #Hmid, #Hprop⟩⟩
@@ -266,8 +267,9 @@ theorem EtcdServer.publishV3.wp_proof
     itrivial
   -- `default`: a round. `ctx, cancel := context.WithTimeout(s.ctx, timeout)`, a child of `Background()`
   (try wp_auto)
-  wp_apply context.wp_WithTimeout ctx cd d $$ [] as %cctx %γc %cancel %dl ⟨#Hcancel, #Hcctx, #Hcf⟩
+  wp_apply (lc := 1) context.wp_WithTimeout ctx cd d $$ [] as %cctx %γc %cancel %dl ⟨#Hcancel, #Hcctx, #Hcf⟩
   · iframe #
+  irename Hlc1 => HlcR
   ihave #Hcbg' := ctxValueFrom_trans' _ _ _ $$ [Hcbg Hcf]
   · iframe Hcbg Hcf
   ihave #Hlib := context.libCtxOk_bgFrom cctx $$ [Hctxp Hcbg']
@@ -279,6 +281,9 @@ theorem EtcdServer.publishV3.wp_proof
   ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk cctx $$ Hlib
   ihave #HtokR : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok cctx) tok) $$ []
   · iintro !> -; iexact Htk
+  -- (etcd#21401) the round's context carries no request id (a child of `Background()`)
+  ihave #Hrid := reqIdIs_of_bgFrom cctx $$ [Hctxp Hcbg']
+  · iframe Hctxp Hcbg'
   (try wp_auto)
   -- `&pb.InternalRaftRequest{ClusterMemberAttrSet: req}`, every field but `Header` read-only
   ihave ⟨Hirr, %Hirrn⟩ := typedPointsto_not_null_dup _ _ _ $$ «$a1»
@@ -325,13 +330,21 @@ theorem EtcdServer.publishV3.wp_proof
     repeat (isplitr; · iexists _; iframe #; try (ipureintro; simp))
     iexists _; iframe #; try (ipureintro; simp)
   imod HNR with Hid
+  ihave Hid := reqIdTok_zero ρ cctx $$ [$Hrid $Hid]
+  -- (etcd#21401) `processInternalRaftRequestOnce`'s `s.Logger()`, with a slot of `lgMu`'s pool
+  imod raftPool_borrowL (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [HlcR G1] with ⟨Hlr2, Hloan2⟩
+  · iframe HlcR G1; iexact HrP
   -- `s.raftRequest(ctx, …)`, with the monitors' permission for the request
   wp_apply hRR s E ρ cctx { cd with Deadline := some dl, PDone := iprop(True), Done_gn := γc } tok «$a1_ptr» (irrMemberAttrSet ⟨lid, name, urls⟩) (fun _ _ => iprop(True))
-      log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HRD Hid Header]
-    as %resp %err ⟨Hlt, HRD, -⟩
+      log₀ rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hlr2 HRD Hid Header]
+    as %resp %err ⟨Hlt, Hlr2, HRD, -⟩
   · iframe; iframe #
     iapply Hprop
     ipureintro; exact monitorReq_irrMemberAttrSet lid name urls
+  iapply fupd_wp
+  imod raftLoanL_giveBack (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hloan2 Hlr2] with G1
+  · iframe
+  imodintro
   (try wp_auto)
   wp_apply Hcancel
   (try wp_auto)

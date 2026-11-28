@@ -731,7 +731,7 @@ theorem EtcdServer.Txn.wp_proof
     (hLb : apply.CheckTxnAuth.specLbW (GF := GF) (hG := hG)) :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr c ctx cd tok r t Q Qr ot te F n
-  wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #Hrid, #HtokC, #Hspc, #Hct, Hto, #Hrt, %Hro2, %Hdpt, #HF, Hnp⟩
+  wp_start as ⟨#Hsrv, #Hrd, Hlt, Hcred, Hcall, #Hctx, #Hlib, #HridZ, #HtokC, #Hspc, #Hct, Hto, #Hrt, %Hro2, %Hdpt, #HF, Hnp⟩
   have Hgets : txn.txnReadonly t = true → txn.txnGetsOk t := fun h => (Hro2 h).1
   wp_auto
   wp_apply wp_with_defer as %defer defer
@@ -852,7 +852,9 @@ theorem EtcdServer.Txn.wp_proof
   · iframe Htr Hlib; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
+  ihave #Hrid := context.reqIdOk_of_is ctx (W64 0) $$ HridZ
   ihave #Hrid1 := context.reqIdOk_from ctx ctx1 $$ Hridw1 Hrid
+  ihave #HridZ1 := context.reqIdIs_from ctx ctx1 (W64 0) $$ Hridw1 HridZ
   ihave #Hspc1 := Hspw $$ Hspc
   iunfold trace.isSpan at Hsp
   icases Hsp with ⟨%si, %Hsi, #HEnd, -, -⟩
@@ -881,6 +883,8 @@ theorem EtcdServer.Txn.wp_proof
   ihave #Hspc2 := Hspw2 $$ Hspc1
   ihave #Hlib2 := Hlibw2 $$ Hlib1
   ihave #Hrid2 := context.reqIdOk_from ctx1 ctx2 $$ Hridw2 Hrid1
+  ihave #HridZ2 := context.reqIdIs_from ctx1 ctx2 (W64 0) $$ Hridw2 HridZ1
+  ihave #HlgO := srvLoggerOk_of_readM _ s E γr $$ Hrd
   ihave #HtokC2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · ihave #Htok1 := auth.ctxToken_transfer_gate E.authOn ctx ctx1 tok $$ [$Hmd1 $HtokC]
     iapply auth.ctxToken_transfer_gate E.authOn ctx1 ctx2 tok $$ [$HmdE $Htok1]
@@ -978,10 +982,19 @@ theorem EtcdServer.Txn.wp_proof
       ihave Hnp := txnPermit_of_false _ _ _ _ _ $$ Hnp
       iunfold txnPermit at Hnp
       icases Hnp with ⟨%Htp, Hnp⟩
+      -- (etcd#21401) `raftRequest`'s context carries no request id: `WithValue` at `StartTimeKey`
+      ihave #HridZ3 : context.reqIdIs (GF := GF) ctx3 (W64 0) $$ []
+      · rw [show ctx3 = c3' from GoInterface.ok.inj Hc3e']
+        ihave #Hf3 := context.reqIdFrom_of_valueWand ctx2 c3'
+          ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _
+          (by simp [go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey.ty,
+            go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty]) $$ Hdel3
+        iapply context.reqIdIs_from ctx2 c3' (W64 0) $$ Hf3 HridZ2
+      ihave Hcred := reqIdTok_zero ρ ctx3 $$ [$HridZ3 $Hcred]
       wp_apply hRR s E ρ ctx3 _ «$a1_ptr» (irrTxn tw) (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L)))
           F rfl (apply.irrDepthOk_irrTxn (Hdpt hro)) (by simp [apply.dispatchKind, irrTxn, apply.irrEmpty])
-          $$ [Hlt Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hard, Hres⟩
-      · iframe # Hlt Hard Hcred
+          $$ [Hlt Hlr Hard Hcred Header Hnp] as %resp %err ⟨Hlt, Hlr, Hard, Hres⟩
+      · iframe # Hlt Hlr Hard Hcred
         isplitl [Hnp]
         · iapply txnPermit_reqPropOk ρ.kv tw Q γc
           iunfold txnPermit
@@ -1180,10 +1193,19 @@ theorem EtcdServer.Txn.wp_proof
       (try wp_auto)
       -- (2026-10-20, linkv-txn stage A) the token of the transaction's result
       imod kvResTok_alloc (GF := GF) with ⟨%γc, Htok⟩
+      -- (etcd#21401) `raftRequest`'s context carries no request id: `WithValue` at `StartTimeKey`
+      ihave #HridZ3 : context.reqIdIs (GF := GF) ctx3 (W64 0) $$ []
+      · rw [show ctx3 = c3' from GoInterface.ok.inj Hc3e']
+        ihave #Hf3 := context.reqIdFrom_of_valueWand ctx2 c3'
+          ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _
+          (by simp [go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey.ty,
+            go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty]) $$ Hdel3
+        iapply context.reqIdIs_from ctx2 c3' (W64 0) $$ Hf3 HridZ2
+      ihave Hcred := reqIdTok_zero ρ ctx3 $$ [$HridZ3 $Hcred]
       wp_apply hRR ctx3 _ tok «$a1_ptr» (irrTxn tw) (txnQhOn ρ.kv tw γc Q)
           F rfl (apply.irrDepthOk_irrTxn (Hdpt hro))
-          $$ [Hlt Hard Hcred Header Hau] as %resp %err ⟨Hlt, Hard, Hres⟩
-      · iframe # Hlt Hard Hcred
+          $$ [Hlt Hlr Hard Hcred Header Hau] as %resp %err ⟨Hlt, Hlr, Hard, Hres⟩
+      · iframe # Hlt Hlr Hard Hcred
         isplitr
         · iintro !> -; iapply HtokR; first | itrivial | (ipureintro; trivial)
         isplitl [Hau]

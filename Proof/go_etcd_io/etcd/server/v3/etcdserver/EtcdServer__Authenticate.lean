@@ -51,7 +51,9 @@ theorem EtcdServer.Authenticate.wp_proof
     (hIs : errors.Is.spec (GF := GF) (hG := hG)) :
     EtcdServer.Authenticate.spec (GF := GF) (hG := hG) := by
   intro s E ρ γr γa ctx cd ast r name pw F hγa
-  wp_start as ⟨#Hsrv, #Hrdv, #Hast, #Hauthn, #HNR, #HF, #Hctx, #Hlib, #Hrid, #Hspc, #Hst, %Hrn, #HN, Hpw, Hlt, Hlg, Hrr, Hrd⟩
+  wp_start as ⟨#Hsrv, #Hrdv, #Hast, #Hauthn, #HNR, #HF, #Hctx, #Hlib, #HridZ, #Hspc, #Hst, %Hrn, #HN, Hpw, Hlt, Hlg, Hrr, Hrd⟩
+  ihave #Hrid := context.reqIdOk_of_is ctx (W64 0) $$ HridZ
+  ihave #HlgO := srvLoggerOk_of_readM true s E γr $$ Hrdv
   ihave #Hrd' := Hrdv
   iunfold isServerReadM at Hrd'
   icases Hrd' with ⟨%w, #Hw⟩
@@ -219,9 +221,11 @@ theorem EtcdServer.Authenticate.wp_proof
         iexists _; iframe #; try (ipureintro; simp)
       ihave Hid := HNR
       imod Hid
-      wp_apply authnRaft_on hRR s E ρ γa hγa ctx cd «$a1_ptr» name pre Hpre F $$ [Hlt Hrd Hid Header]
-        as %resp %rerr ⟨Hlt, Hrd, #HrE, Hout⟩
-      · iframe #; iframe Hlt Hrd Hid
+      -- (etcd#21401) the context carries no request id: the token from the id credit (each round)
+      ihave Hid := reqIdTok_zero ρ ctx $$ [$HridZ $Hid]
+      wp_apply authnRaft_on hRR s E ρ γa hγa ctx cd «$a1_ptr» name pre Hpre F $$ [Hlt Hlg Hrd Hid Header]
+        as %resp %rerr ⟨Hlt, Hlg, Hrd, #HrE, Hout⟩
+      · iframe #; iframe Hlt Hlg Hrd Hid
         iexists _; iexact Header
       (try wp_auto)
       icases Hout with (⟨%He, %rp, %v, %Hresp, Hrp, %Hvu, #Ht⟩ | ⟨%Hre, %Hne⟩)

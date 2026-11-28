@@ -314,6 +314,15 @@ theorem srvRdCall_rd (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
   iintro Hrd
   iframe
 
+/-- (etcd#21401) A read call's logger slot and the auth store's reader, lent out. -/
+theorem srvRdCall_rdlg (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
+    srvRdCall s E γr c ⊢ srvLgReader s ∗ E.RD ∗ (srvLgReader s -∗ E.RD -∗ srvRdCall s E γr c) := by
+  unfold srvRdCall
+  iintro ⟨Hmr, Hlr, Hc, Hrr, Hrd⟩
+  iframe Hlr Hrd
+  iintro Hlr Hrd
+  iframe
+
 /-- `readLogOk` holds of every extension of the log. -/
 theorem readLogOk_if_mono (b : Bool) (γr : ReadNames) (c : w64) (log log' : mvcc.Log)
     (h : log <+: log') :

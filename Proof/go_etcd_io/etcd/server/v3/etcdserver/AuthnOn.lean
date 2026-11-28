@@ -108,20 +108,20 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (p : Loc) (name pre : GoString)
     (hpre : auth.tokPrefixOk pre) (F : mvcc.Log) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReqM true s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
-        context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗
+        isServerReqM true s E ρ ∗ srvLeadTimeReader s ∗ srvLoggerOk s ∗ srvLgReader s ∗ E.RD ∗
+        reqIdTok ρ ctx ∗ context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗
         context.startTimeOk ctx ∗ irrNoHdrIs p (irrAuthenticate ⟨name, [], pre⟩) ∗
         (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
         srvApi.kvLogLb E.γs F }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"raftRequest"))
         (Val #(GoInterface.ok ctx))) (Val #p))
-    {{ (resp err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
+    {{ (resp err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ srvLgReader s ∗ E.RD ∗
         applyErrIs err ∗
         ((⌜err = GoInterface.nil⌝ ∗ ∃ (rp : Loc) (v : etcdserverpb.AuthenticateResponse),
             ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AuthenticateResponse.ty) #rp⌝ ∗
             rp ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' name) ∨
          ⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝) }} := by
-  iintro %Φ ⟨#Hpkg, #Hsrv, Hlt, Hrd, Hid, #Hctx, #Hlib, #Hspc, #Hst, #Hirr, Hhdr, #HF⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hsrv, Hlt, #HlgO, HLg, Hrd, Hid, #Hctx, #Hlib, #Hspc, #Hst, #Hirr, Hhdr, #HF⟩ HΦ
   -- (perheap C1a) some token of the context (`libCtxOk`'s incoming part): `Authenticate` reads none
   -- (`processInternalRaftRequestOnce` skips `AuthInfoFromCtx`), its header's user empty
   ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk ctx $$ Hlib
@@ -131,8 +131,8 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   rw [show E.authOn = true by rw [apply.AEnv.authOn_eq, hγa]; rfl] at hRR
   ihave #Hperm := reqPropOkM_true_authn (GF := GF) ρ.raft ρ.kv
     (hdrBoundM true s E tok) name pre hpre
-  wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ F rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hrd Hid Hhdr]
-    as %resp %err ⟨Hlt, Hrd, Hres⟩
+  wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ F rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt HLg Hrd Hid Hhdr]
+    as %resp %err ⟨Hlt, HLg, Hrd, Hres⟩
   · iframe; iframe #
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, -⟩)
   · subst Herr
@@ -146,7 +146,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
       simp only [apply.withHeader, irrAuthenticate, apply.irrEmpty, Option.some.injEq] at Ham
       rw [← Ham]
     iapply HΦ
-    iframe Hlt Hrd
+    iframe Hlt HLg Hrd
     isplitr
     · iapply applyErrIs_nil
     ileft
@@ -159,7 +159,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     iframe Hrp Ht
     ipureintro; exact Hvu
   · iapply HΦ
-    iframe Hlt Hrd HaE
+    iframe Hlt HLg Hrd HaE
     iright
     ipureintro; exact Hre
 

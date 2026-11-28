@@ -228,6 +228,29 @@ theorem reqIdIs_of_bgFrom (ctx : GoInterfaceOk) :
   · ipureintro; exact requestIdKeyAny_notIntPtr
   iexact Hb
 
+/-- **A `WithValue` child at another key type answers the request id's key as its parent**
+(`WithValue`'s `Value` wand). -/
+theorem context.reqIdFrom_of_valueWand (parent c' key : GoInterfaceOk) (v : GoInterface)
+    (hk : go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey.ty ≠ key.ty) :
+    (□ (∀ (k : GoInterface) (R : GoInterface → Prop),
+          ⌜k = GoInterface.ok key ∨ ∀ k' : GoInterfaceOk, k = GoInterface.ok k' → k'.ty ≠ key.ty⌝ -∗
+          ⌜k = GoInterface.ok key → R v⌝ -∗
+          (⌜k ≠ GoInterface.ok key⌝ -∗
+            {{ True }} (App (Val #(methods parent.ty go!"Value" parent.v)) (Val #k))
+            {{ (w : GoInterface), RET #w; ⌜R w⌝ }}) -∗
+          {{ True }} (App (Val #(methods c'.ty go!"Value" c'.v)) (Val #k))
+          {{ (w : GoInterface), RET #w; ⌜R w⌝ }})) ⊢
+      context.reqIdFrom (GF := GF) parent c' := by
+  iintro #Hw
+  iunfold context.reqIdFrom
+  iintro !> %R #Hp
+  iapply (context.valueAt_of_valueWand parent c' key v requestIdKeyAny R
+    (by
+      intro k' h
+      simp only [requestIdKeyAny, interface.mkOk, GoInterface.ok.injEq] at h
+      subst h
+      exact hk)) $$ Hw Hp
+
 /-- A child of `Background()` has a request id (`0`). -/
 theorem reqIdOk_of_bgFrom (ctx : GoInterfaceOk) :
     isPkgInit (PROP := IProp GF) pkg_id.context ∗

@@ -48,7 +48,7 @@ theorem EtcdServer.Put.wp_proof
     (hWV : context.WithValue.spec (GF := GF) (hG := hG)) :
     EtcdServer.Put.spec (GF := GF) (hG := hG) := by
   intro s E ρ ctx cd tok r op Q F
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hput, Hperm, #HF⟩
+  wp_start as ⟨#Hsrv, Hrd, #HlgO, HLg, Hard, Hcred, #Hctx, #Hlib, #Hrid0, #HtokC, #Hspc, #Hput, Hperm, #HF⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave Hinit : (srvInit : IProp GF) $$ []
@@ -78,7 +78,7 @@ theorem EtcdServer.Put.wp_proof
   · ipureintro; rfl
   iintro %osl ⟨-, -⟩
   (try wp_auto)
-  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, -, #Hlibw, -⟩
+  wp_apply (traceutil.Tracer.Start.spec_txn hTS) tr ctx cd _ _ $$ [] as %ctx1 %sp ⟨⟨%vs1, #Hctx1t, Hctx1w⟩, #Hctr1, #Hmd1, #Hsp, #Hspw, -, #Hlibw, -, -, #Hridw1⟩
   · iframe #; iunfold mvcc.txnCtx; iright; iexact Hctx
   ihave #Hctx1 := Hctx1w $$ Hctx
   ihave #Hlib1 := Hlibw $$ Hlib
@@ -122,6 +122,17 @@ theorem EtcdServer.Put.wp_proof
     iapply (context.libCtxOk_of_valueWand (GF := GF) ctx1 c2'
       ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _
       (by context_libKeys_ne [go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty])) $$ Hdel2 Hmd2 Hlib1
+  -- (etcd#21401) the request id the context `raftRequest` sees: `0`, through otel's `Start` and
+  -- `WithValue` at `StartTimeKey`; the token from the id credit
+  ihave #Hrid2 : context.reqIdIs (GF := GF) ctx2 (W64 0) $$ []
+  · rw [show ctx2 = c2' from GoInterface.ok.inj Hc2e']
+    ihave #Hrid1 := context.reqIdIs_from ctx ctx1 (W64 0) $$ Hridw1 Hrid0
+    ihave #Hf2 := context.reqIdFrom_of_valueWand ctx1 c2'
+      ⟨go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty, _⟩ _
+      (by simp [go_etcd_io.etcd.server.v3.etcdserver.requestid.requestIDKey.ty,
+        go_etcd_io.etcd.pkg.v3.traceutil.StartTimeKey.ty]) $$ Hdel2
+    iapply context.reqIdIs_from ctx1 c2' (W64 0) $$ Hf2 Hrid1
+  ihave Hcred := reqIdTok_zero ρ ctx2 $$ [$Hrid2 $Hcred]
   -- (E3zb) the context `raftRequest` sees carries the request's metadata
   ihave #Htok2 : □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx2) tok) $$ []
   · rw [show ctx2 = c2' from GoInterface.ok.inj Hc2e']
@@ -184,8 +195,8 @@ theorem EtcdServer.Put.wp_proof
     wp_apply hRR s E ρ ctx2 _ «$a1_ptr» (irrPut op)
         (fun L => kvRes γc Q (kvStateOf (kvModel ρ.kv L))) F rfl (apply.irrDepthOk_of_txnW_none rfl)
         (by simp [apply.dispatchKind, irrPut, apply.irrEmpty])
-        $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
-    · iframe # Hrd Hard Hcred
+        $$ [Hrd HLg Hard Hcred Header Hperm] as %resp %err ⟨Hrd, HLg, Hard, Hres⟩
+    · iframe # Hrd HLg Hard Hcred
       isplitr
       · rw [← isServerReqM_false]; iexact Hsrv
       isplitl [Hperm]
@@ -224,7 +235,7 @@ theorem EtcdServer.Put.wp_proof
       wp_apply HEnd
       (try wp_auto)
       iapply HΦ
-      iframe Hrd Hard
+      iframe Hrd HLg Hard
       ileft
       isplitr
       · ipureintro; rfl
@@ -248,7 +259,7 @@ theorem EtcdServer.Put.wp_proof
         wp_apply HEnd
         (try wp_auto)
         iapply HΦ
-        iframe Hrd Hard
+        iframe Hrd HLg Hard
         iright
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩
@@ -272,8 +283,8 @@ theorem EtcdServer.Put.wp_proof
     rw [hon] at hRR
     wp_apply hRR ctx2 _ tok «$a1_ptr» (irrPut op)
         (putQhOn ρ.kv op γc Q) F rfl (apply.irrDepthOk_of_txnW_none rfl)
-        $$ [Hrd Hard Hcred Header Hperm] as %resp %err ⟨Hrd, Hard, Hres⟩
-    · iframe # Hrd Hard Hcred
+        $$ [Hrd HLg Hard Hcred Header Hperm] as %resp %err ⟨Hrd, HLg, Hard, Hres⟩
+    · iframe # Hrd HLg Hard Hcred
       isplitl [Hperm]
       · iapply putPermitOn_reqPropOk ρ.raft ρ.kv _ _ op Q γc
           (fun _ => BIBase.Entails.rfl) $$ Hperm
@@ -312,7 +323,7 @@ theorem EtcdServer.Put.wp_proof
       wp_apply HEnd
       (try wp_auto)
       iapply HΦ
-      iframe Hrd Hard
+      iframe Hrd HLg Hard
       ileft
       isplitr
       · ipureintro; rfl
@@ -342,7 +353,7 @@ theorem EtcdServer.Put.wp_proof
         wp_apply HEnd
         (try wp_auto)
         iapply HΦ
-        iframe Hrd Hard
+        iframe Hrd HLg Hard
         iright
         isplitr
         · ipureintro; exact ⟨rfl, Hne⟩

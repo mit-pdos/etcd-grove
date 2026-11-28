@@ -578,24 +578,24 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (d : KVDep GF) (n : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReqM E.authOn s E ρ ⊢
+        isServerReqM E.authOn s E ρ ∗ srvLoggerOk s ⊢
       kvPutOk s (srvKVAnsM E.authOn s E ρ γr c F d n tok) := by
-  iintro ⟨#Hpkg, #Hsrv⟩
+  iintro ⟨#Hpkg, #Hsrv, #HlgO⟩
   iunfold kvPutOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML E.authOn ρ.kv.lm d (.put o) := Hok.2.2
   simp only [srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK⟩
   iunfold srvCall at Hcall
-  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, -, -, -, Hcred, Hrd⟩
+  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, -, #Hrid, -, Hcred, Hrd⟩
   subst Hci
-  ihave ⟨Hard, Hrc⟩ := srvRdCall_rd s E γr c $$ Hrc
-  wp_apply hPut s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
-  · iframe #; iframe Hrd Hard Hcred
+  ihave ⟨HLg, Hard, Hrc⟩ := srvRdCall_rdlg s E γr c $$ Hrc
+  wp_apply hPut s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd HLg Hard Hcred Hdep] as %resp %err ⟨Hrd, HLg, Hard, Hres⟩
+  · iframe #; iframe Hrd HLg Hard Hcred
     -- the gate is `Put.spec`'s, found by unification (off, the permit ignores it)
     iapply putPermitM_of_dep E.authOn s E ρ γr tok d o _ ?hGb Hok.1 hd $$ Hdep
     case hGb => intro h hm; exact hdrBoundM_tok s E _ hm
-  ihave Hrc := Hrc $$ Hard
+  ihave Hrc := Hrc $$ HLg Hard
   iapply HΦ
   iunfold kvAnswer
   icases Hres with (⟨%Herr, %hm, %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hcert, HMint, #Hwit, Hcok,
@@ -663,9 +663,9 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (d : KVDep GF) (n : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReqM E.authOn s E ρ ⊢
+        isServerReqM E.authOn s E ρ ∗ srvLoggerOk s ⊢
       kvDeleteOk s (srvKVAnsM E.authOn s E ρ γr c F d n tok) := by
-  iintro ⟨#Hpkg, #Hsrv⟩
+  iintro ⟨#Hpkg, #Hsrv, #HlgO⟩
   iunfold kvDeleteOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML E.authOn ρ.kv.lm d (.deleteRange o) := Hok.2.2
@@ -681,13 +681,13 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hst, #Hrid, -, Hcred, Hrd⟩
   subst Hci
-  ihave ⟨Hard, Hrc⟩ := srvRdCall_rd s E γr c $$ Hrc
-  wp_apply hDel s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
-  · iframe #; iframe Hrd Hard Hcred
+  ihave ⟨HLg, Hard, Hrc⟩ := srvRdCall_rdlg s E γr c $$ Hrc
+  wp_apply hDel s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd HLg Hard Hcred Hdep] as %resp %err ⟨Hrd, HLg, Hard, Hres⟩
+  · iframe #; iframe Hrd HLg Hard Hcred
     -- the gate is `DeleteRange.spec`'s, as in the put
     iapply deletePermitM_of_dep E.authOn s E ρ γr tok d o _ ?hGb hd $$ Hdep
     case hGb => intro h hm; exact hdrBoundM_tok s E _ hm
-  ihave Hrc := Hrc $$ Hard
+  ihave Hrc := Hrc $$ HLg Hard
   iapply HΦ
   iunfold kvAnswer
   icases Hres with (⟨%Herr, %hm, %rq', %op', %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hcert, HMint, #Hwit,
@@ -1259,8 +1259,9 @@ theorem kvRangeOk_of_serverM (hRange : EtcdServer.Range.spec (GF := GF) (hG := h
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, #Hn, #HtokK⟩
   ihave #Hdep' := kvDep_of_depM E.authOn s E ρ γr tok d $$ Hdep
   iunfold srvCall at Hcall
-  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hstc, #Hrid, #Hct, Hcred, Hlt⟩
+  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hstc, #HridZ, #Hct, Hcred, Hlt⟩
   subst Hci
+  ihave #Hrid := context.reqIdOk_of_is ci (W64 0) $$ HridZ
   iapply wp_fupd
   wp_apply hRange s E ρ γr c ci cd tok r o none false (rangeDepQM E.authOn γr.kv d) F n Hany $$ [Hrc]
     as %resp %err ⟨Hrc, Hres⟩
@@ -1637,6 +1638,7 @@ theorem raftKV_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
         isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ∗ srvAuthLb s E ⊢
       raftKV s (srvKVAnsM E.authOn s E ρ γr c F d n tok) := by
   iintro ⟨#Hpkg, %Hany, #Hsrv, #Hsrd, #Hlb⟩
+  ihave #HlgO := srvLoggerOk_of_readM _ s E γr $$ Hsrd
   iunfold raftKV
   isplitr
   · iapply kvRangeOk_of_serverM hRange s E ρ γr c F d n tok; iframe #; ipureintro; exact Hany
