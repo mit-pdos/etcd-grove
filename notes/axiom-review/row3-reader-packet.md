@@ -624,3 +624,81 @@ raft's from there. So `ViewOk` need not be loosened: the revived base needs the 
 record's `snapshotValid` and raft's committed log. But a read *before* the `Save` can break
 `σ.b ≤ σ.commit` (base 10, commit 7 in the example), so `RdOk` must be stated of the records after the
 `Save` that makes the read real (`walSave τ hs es`, commit `≥` the base), not of `τ` itself.
+
+## Item 3 step 3 design (R3-10, 2026-11-28): stopped before Lean, a reachable read failure
+
+### The definitions R3-9's plan leads to
+
+What a `Save` needs is fixed by its producer: `WalSaveStep v v' hs es` (`InvWal.lean:576`) gives, for **every**
+`σ` with `ViewOk v σ`, `WalSaveOk (recsOf v σ) es`, `WalSaveCommitLe` and `ViewOk v' (walSave (recsOf v σ) hs es)`.
+A revived read `τ` (base `m`, a dangling record) is not `ViewOk v`: before the commit-raising `Save`, raft's durable
+log `v.S` need not have `m`'s term at `m.Index` (a restarted member has the log it had before it received `m`,
+and a log divergent at `m` is exactly why raft took the snapshot). So `RdOk` has to be stated against raft's
+durable state, conditionally:
+
+```lean
+-- the dangling records at or below c, where raft's durable log has their term
+def MatchDangling (S : RaftState) (Hs : WalHist) (c : Nat) : Prop :=
+  ∀ m al, WalOpG.snap m al ∈ Hs → uint.nat (walLastHS Hs).Commit' < uint.nat m.Index' → uint.nat m.Index' ≤ c →
+    plogTermAt S.base S.ents m.Index' = some m.Term'
+-- a read τ at c, as the next Save needs it (StorageHolds v.S τ without τ.b ≤ τ.commit, its hard state σ's)
+def RdOk (S : RaftState) (σ τ : StorContents) : Prop := τ.hs = σ.hs ∧ σ.b ≤ τ.b ∧ StorageHoldsNoCommit S τ
+def HistReadsK (v : WalView) (σ : StorContents) (Hs : WalHist) : Prop :=
+  ∀ c, uint.nat (walLastHS Hs).Commit' ≤ c →
+    ∃ τ, walReadAt Hs c = some τ ∧ walCommitLeAt Hs c ∧ (MatchDangling v.S Hs c → RdOk v.S σ (recsAt' v τ c))
+```
+
+and `WalSaveStep` restated over `RdOk`-reads at the `Save`'s commit, with raft's facts giving `MatchDangling v'.S`
+at that commit (the record's `snapshotValid` and raft's committed log up to `hs.Commit`). Checked by hand against
+R3-9's histories: `[save(C5,1..5), snap 3, snap 10]` (restart; `v.S` = base 3, `[4 5]`, does not match 10: no claim
+at `c ≥ 10`, `τ = σ` below; at the `Save(C12, 6..12)` `v'.S` matches 10, read `base 10, []`, `walSave` gives
+`base 10, [11 12]` = `v'.S.entsFrom 10`) and `[…, save(C7, 6..12)]` (`τ_12` = `base 10, [11 12]`, `RdOk` holds once
+`v.S` matches 10). Both fine.
+
+### Why it stops: the unconditional part (`∃ τ, walReadAt Hs c = some τ`) is false of a reachable history
+
+`HistReadsK` must still say every read above the last commit **succeeds** (`HistOkK`'s crash reads and the next
+`Save` need it, and a failed fold never recovers: the fold is sequential). It does not, on this run (terms `t1 < t2`):
+
+1. Follower F, leader L_old (term t1): `Save(hs{t1, C5}, 1..12)`.
+2. A majority elects L_new (t2), which commits `10@t2` (F's `10@t1` is divergent) and sends F `MsgSnap(10)`.
+   F's `raftNode` writes `SaveSnap(10)` (`.snap`, then the WAL record, synced) and is killed before
+   `Save(hs{t2, C10})`. `Hs = [save(C5, 1..12), snap 10]`.
+3. F restarts at commit 5 (record 10 dangling): log `1..12@t1`, **term t1** (t2 was never durable).
+4. L_old, partitioned from the majority but not from F, is still leader of t1; F accepts its `MsgApp(prev 12)`
+   and saves `Save(hs{t1, C5}, 13..14)` (L_old cannot commit past 5).
+5. L_new reaches F: conflict at or below 10, `Save(hs{t2, C≥10}, j..15)`, `j ≤ 10`.
+6. F restarts. The last commit is `≥ 10`, so record 10 is valid and is the start. The fork's `ReadAll`
+   (`server/storage/wal/wal.go:551-561, 636-640` at the fork pin, `.lake/go-src/etcd` `df6af0c36a`): entries
+   `1..10` truncate to `[]` (at or below the start), `11 12` → `[11 12]`; record 10, above the commit (5) saved
+   before it, clears to `[]`; entry 13: offset `2 > 0` → **`ErrSliceOutOfRange`** (`match` is set, so no fallback).
+   `bootstrap` fails (`lg.Fatal`). The model agrees: `walReadAt Hs c` (`c ≥ 10`) is `none` from step 4 on
+   (`walSaveSnap` empties the entries, `readEnt` past the end is `none`), so `walRead` of step 5's history is `none`.
+
+Upstream `ReadAll` (no truncation at or below the start, no clear at the start record) reads this history correctly
+(`[11'..15']`). The failure comes from the fork's own WAL change that clears the entries at the start snapshot's
+record above the commit (the fork's comment at `wal.go:550-554`); it is not an etcd bug, so it goes here, not in `issues/`.
+
+Consequence: no invariant can give `HistOkK` (every crash prefix readable) after step 5, so `rnDurK_save.law` is
+unprovable for that `Save`, whatever `RdOk` is. Closing `hrd` needs one of (coordinator's decision, none started):
+
+- **(a) Fork fix** (Go code, then the trusted model `walSaveSnap`/`readEnt` to match, re-checked against Go): e.g.
+  `ReadAll` drops an entry past the end instead of failing when the entries were cleared at the start record (those
+  entries belong to a log without the snapshot; a commit `≥` the start means a later `Save` overwrote from `≤` the
+  start, which truncates). Needs its Go example (step 1–6 as a test, beside `examples/axiomcx/row3reader/`).
+- **(b) Accept the restart failure**: the stop/crash images and `HistOkK` allow an unreadable WAL (`walRead = none`,
+  the restart exits). Changes trusted text (`srvDiskImageAt`/`srvCrashImageAt` and `bootstrap`'s contract).
+- **(c)** keep the dangling record from surviving: `raftNode` order or a WAL-side rule (Go change).
+
+Separately, under (a) or (c) the conditional `RdOk` above is the plan; it needs `WalSaveStep`'s producer re-proved
+over `RdOk` reads (the raft side: `MatchDangling v'.S` at the `Save`'s commit from `snapshotValid` and the
+committed log), which R3-9's "risk item" estimated at one session.
+
+## R3-10 (2026-11-28): handoff
+
+- Branch `row3-item3-wip/2026-11-28` (off `row3-integ/2026-11-28` @ `422b6c83c1`), worktree
+  `/shared/etcd-grove-row3-item3`: this section only, notes. No Lean changed, nothing built (the 48 leaves stand as
+  R3-9 built them at `e75fffdb06`); `row3-integ` untouched.
+- Stopped by the brief's rule: the step-3 design needs a change beyond the approved `walDanglingValid` conjunct
+  (a Go/fork change and its model, or trusted image text), see "Why it stops". `wal.restartOk_startRK`'s `hrd`
+  `sorry` stays.
