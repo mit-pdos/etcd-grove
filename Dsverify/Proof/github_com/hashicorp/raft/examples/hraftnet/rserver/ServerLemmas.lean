@@ -44,6 +44,110 @@ theorem rgN_sub_durAu : (↑rgN : CoPset) ⊆ DurFs.durAuMask := by
   rw [Std.LawfulSet.mem_diff, Std.LawfulSet.mem_diff, Std.LawfulSet.mem_diff]
   exact ⟨⟨⟨CoPset.mem_full, h1.2⟩, h2.2⟩, h3.2⟩
 
+/-! ## `dir/snap`'s encoding is injective on well-formed images (`rg_opensnaps_au`: the image a restart's
+`rstd` phase recorded is the one `OpenSnaps` decodes) -/
+
+theorem encU64_inj {x y : w64} (h : encU64 x = encU64 y) : x = y := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro j hj
+  have h1 := congrArg (fun l => l[j / 8]?) h
+  simp only [encU64_getElem? _ _ (by omega : j / 8 < 8), Option.some.injEq, W8_uint_Z] at h1
+  have h2 := congrArg (fun b => BitVec.getLsbD b (j % 8)) h1
+  have h3 : (W64 (8 * ((j / 8 : Nat) : Int))).toNat = 8 * (j / 8) := by simp [W64]; omega
+  simp only [BitVec.ushiftRight_eq', h3, BitVec.getLsbD_setWidth, BitVec.getLsbD_ushiftRight] at h2
+  have h4 : 8 * (j / 8) + j % 8 = j := by omega
+  simpa [show j % 8 < 8 by omega, h4] using h2
+
+theorem encU64_app {x y : w64} {r r' : List w8} (h : encU64 x ++ r = encU64 y ++ r') : x = y ∧ r = r' := by
+  obtain ⟨h1, h2⟩ := List.append_inj h (by rw [encU64_length, encU64_length])
+  exact ⟨encU64_inj h1, h2⟩
+
+theorem encBytes_app {s t r r' : List w8} (hs : s.length < 2 ^ 63) (ht : t.length < 2 ^ 63)
+    (h : encBytes s ++ r = encBytes t ++ r') : s = t ∧ r = r' := by
+  unfold encBytes at h
+  simp only [List.append_assoc] at h
+  obtain ⟨h1, h2⟩ := encU64_app h
+  have hl : s.length = t.length := by
+    have := congrArg (fun w : w64 => uint.Z w) h1
+    have e1 : uint.Z (W64 (s.length : Int)) = s.length := by word
+    have e2 : uint.Z (W64 (t.length : Int)) = t.length := by word
+    omega
+  exact List.append_inj h2 hl
+
+def sOk (s : SServer) : Prop := s.id.length < 2 ^ 63 ∧ s.addr.length < 2 ^ 63
+
+theorem encServer_app {s t : SServer} {r r' : List w8} (hs : sOk s) (ht : sOk t)
+    (h : encServer s ++ r = encServer t ++ r') : s = t ∧ r = r' := by
+  unfold encServer at h
+  simp only [List.append_assoc] at h
+  obtain ⟨e1, h⟩ := encU64_app h
+  obtain ⟨e2, h⟩ := encBytes_app hs.1 ht.1 h
+  obtain ⟨e3, h⟩ := encBytes_app hs.2 ht.2 h
+  refine ⟨?_, h⟩
+  cases s; cases t; simp only at e1 e2 e3; rw [e1, e2, e3]
+
+theorem encSrvs_app : ∀ (ss ts : List SServer) {r r' : List w8}, (∀ s ∈ ss, sOk s) → (∀ s ∈ ts, sOk s) →
+    ss.length = ts.length → ss.flatMap encServer ++ r = ts.flatMap encServer ++ r' → ss = ts ∧ r = r'
+  | [], [], _, _, _, _, _, h => ⟨rfl, by simpa using h⟩
+  | [], _ :: _, _, _, _, _, hl, _ => by simp at hl
+  | _ :: _, [], _, _, _, _, hl, _ => by simp at hl
+  | s :: ss, t :: ts, r, r', hs, ht, hl, h => by
+    simp only [List.flatMap_cons, List.append_assoc] at h
+    obtain ⟨e1, h⟩ := encServer_app (hs s (by simp)) (ht t (by simp)) h
+    obtain ⟨e2, h⟩ := encSrvs_app ss ts (fun x hx => hs x (by simp [hx])) (fun x hx => ht x (by simp [hx]))
+      (by simpa using hl) h
+    exact ⟨by rw [e1, e2], h⟩
+
+theorem encCfg_app {ss ts : List SServer} {r r' : List w8} (hs : ss.length < 2 ^ 63 ∧ ∀ s ∈ ss, sOk s)
+    (ht : ts.length < 2 ^ 63 ∧ ∀ s ∈ ts, sOk s) (h : encCfg ss ++ r = encCfg ts ++ r') : ss = ts ∧ r = r' := by
+  unfold encCfg at h
+  simp only [List.append_assoc] at h
+  obtain ⟨h1, h⟩ := encU64_app h
+  have hl : ss.length = ts.length := by
+    have := congrArg (fun w : w64 => uint.Z w) h1
+    have e1 : uint.Z (W64 (ss.length : Int)) = ss.length := by word
+    have e2 : uint.Z (W64 (ts.length : Int)) = ts.length := by word
+    omega
+  exact encSrvs_app ss ts hs.2 ht.2 hl h
+
+/-- **`encSnap` is injective on well-formed images.** -/
+theorem encSnap_inj {S S' : SnapImg} (hS : S.Ok) (hS' : S'.Ok) (h : encSnap S = encSnap S') : S = S' := by
+  obtain ⟨nid, lt⟩ := S
+  obtain ⟨nid', lt'⟩ := S'
+  unfold encSnap at h
+  simp only at h
+  obtain ⟨e0, h⟩ := encU64_app h
+  subst e0
+  unfold SnapImg.Ok at hS hS'
+  simp only at hS hS'
+  rcases lt with _ | ⟨m, b⟩ <;> rcases lt' with _ | ⟨m', b'⟩
+  · rfl
+  · simp only [List.append_assoc] at h
+    have := (encU64_app (r := []) (by simpa using h)).1
+    exact absurd this (by decide)
+  · simp only [List.append_assoc] at h
+    have := (encU64_app (r' := []) (by simpa using h)).1
+    exact absurd this (by decide)
+  · obtain ⟨hid, hsl, hb, hsv⟩ := hS
+    obtain ⟨hid', hsl', hb', hsv'⟩ := hS'
+    simp only at h
+    simp only [List.append_assoc] at h
+    obtain ⟨-, hn⟩ := encU64_app h
+    obtain ⟨-, h0⟩ := encU64_app hn
+    obtain ⟨e1, h1⟩ := encU64_app h0
+    obtain ⟨e2, h2⟩ := encBytes_app hid hid' h1
+    obtain ⟨e3, h3⟩ := encU64_app h2
+    obtain ⟨e4, h4⟩ := encU64_app h3
+    obtain ⟨e5, h5⟩ := encCfg_app ⟨hsl, hsv⟩ ⟨hsl', hsv'⟩ h4
+    obtain ⟨e6, h6⟩ := encU64_app h5
+    obtain ⟨e7, -⟩ := encBytes_app (r := []) (r' := []) hb hb' (by simpa using h6)
+    obtain ⟨v, i, idx, t, svs, ci⟩ := m
+    obtain ⟨v', i', idx', t', svs', ci'⟩ := m'
+    simp only at e1 e2 e3 e4 e5 e6
+    subst e1 e2 e3 e4 e5 e6 e7
+    rfl
+
+
 section lemmas
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [ExtSemantics Fs.fsExt] [Fs.FsSemOk]
   [HasExt Fs.fsExt]
@@ -487,6 +591,150 @@ theorem rg_arm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs
   simp only [rcOf]
   iframe Hap1 Hap2 Hcomp Hpend Hpw Hboot
   ipureintro; exact Hsst
+
+/-- Two images' latests matching one decoded latest are the same up to the servers slice. -/
+theorem latEquiv_of_match (lat lat' : SnapLatest) (L : SLat)
+    (svs svs' : List github_com.hashicorp.raft.Server)
+    (h1 : latMatch lat L svs) (h2 : latMatch lat' L svs') :
+    latSrvs (GF := GF) lat' svs' ⊢ latEquiv lat lat' svs := by
+  rcases lat with _ | ⟨m, b⟩ <;> rcases lat' with _ | ⟨m', b'⟩ <;> rcases L with _ | ⟨sm, bl⟩ <;>
+    simp only [latMatch] at h1 h2
+  · iintro -; dsimp only [latEquiv]; itrivial
+  · obtain ⟨hb1, hm1, hs1⟩ := h1
+    obtain ⟨hb2, hm2, hs2⟩ := h2
+    have hsv : svs' = svs := map_srvOf_inj _ _ (by rw [← hs1, ← hs2])
+    subst hsv hb1
+    dsimp only [latSrvs, latEquiv]
+    iintro #H
+    iframe H
+    ipureintro
+    unfold metaPure at hm1 hm2
+    unfold metaEquiv
+    simp_all
+
+/-- **`OpenSnaps`' two atomic updates** on the generation's invariant (`rstd n g v` → `rst n g gs`): the read
+commits nothing; the boot hands `dir/snap`'s `durSt` to the snapshot store and moves the phase to `rst`, the dead
+state's latest re-read through the store's new view (`latEquiv`, the image being the one `rstd` recorded:
+`encSnap_inj`). On the crashed side the phase moves with its `rgCr` and the continuation gets `crashed`. -/
+theorem rg_opensnaps_au (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (v : Option GoString)
+    (hv : ∃ S : SnapImg, S.Ok ∧ v = some (encSnap S)) (Φ : val → IProp GF) :
+    ⊢ rgInv K j rg -∗ rgPh rg (.rstd n g v) -∗ £ 2 -∗
+      (∀ (gs : SnapGen) (s : Loc),
+        ((rgPh rg (.rst n g gs) ∗ ⌜gs.γd = rg.ds ∧ gs.f = fSnap rg.J ∧ gs.R = rg.R⌝) ∨ rgCrashed) -∗
+        isSnaps gs s (rgQc K j n rg) (token rg.γFs) -∗ Φ (PairV #s #interface.nil)) -∗
+      AU <{ ∃∃ s : DurFs.DurSt, DurFs.durSt (GF := GF) rg.ds s ∗
+          ⌜s = ⟨v, none⟩ ∧ ∃ S : SnapImg, S.Ok ∧ v = some (encSnap S)⌝ }> @ DurFs.durAuMask, ∅
+        <{ DurFs.durSt (GF := GF) rg.ds s, COMM
+          AU <{ ∃∃ s : DurFs.DurSt, DurFs.durSt (GF := GF) rg.ds s ∗ ⌜s = ⟨v, none⟩⌝ }> @ ⊤, ∅
+            <{ ∀∀ (gs : SnapGen) (lat' : SnapLatest), ⌜gs.γd = rg.ds ∧ gs.f = fSnap rg.J ∧ gs.R = rg.R⌝ ∗
+                snapsInv gs (rgQc K j n rg) (token rg.γFs) ∗ token gs.γk ∗ snapsOwn gs lat' ∗
+                ∃ (S : SnapImg) (svs' : List github_com.hashicorp.raft.Server),
+                  ⌜S.Ok ∧ v = some (encSnap S) ∧ latMatch lat' S.latest svs'⌝ ∗ latSrvs lat' svs',
+              COMM (∀ s : Loc, isSnaps gs s (rgQc K j n rg) (token rg.γFs) -∗ Φ (PairV #s #interface.nil)) }> }> := by
+  iintro #Hinv Hph ⟨Hlc1, Hlc2⟩ HK
+  iauintro
+  unfold atomic_acc
+  iunfold rgInv at Hinv
+  imod inv_acc (E := DurFs.durAuMask) rgN_sub_durAu $$ Hinv with ⟨Hi, Hclose⟩
+  imod later_exists_except0 $$ Hi with ⟨%sn, Hi⟩
+  imod later_exists_except0 $$ Hi with ⟨%ph, Hi⟩
+  icases Hi with ⟨Hdn, Hph0, Hres⟩
+  imod Hph0
+  unfold rgPh
+  ihave %Hag := ghostVar_agree _ _ _ _ _ $$ Hph Hph0
+  subst Hag
+  dsimp only [phRes]
+  icases Hres with ⟨Hds, Hres⟩
+  imod Hds
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ DurFs.durAuMask \ ↑rgN from Std.LawfulSet.empty_subset)
+  iintro Hclose2
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists ⟨v, none⟩
+  iframe Hds
+  isplitr; · ipureintro; exact ⟨rfl, hv⟩
+  isplit
+  · -- abort
+    iintro ⟨Hds, -⟩
+    imod Hclose2 with -
+    imod Hclose $$ [Hdn Hph0 Hds Hres] with -
+    · inext; iexists sn, RPh.rstd n g v; iframe Hdn Hph0; dsimp only [phRes]; iframe
+    imodintro
+    iframe
+  -- the read: nothing changes
+  iintro Hds
+  imod Hclose2 with -
+  imod Hclose $$ [Hdn Hph0 Hds Hres] with -
+  · inext; iexists sn, RPh.rstd n g v; iframe Hdn Hph0; dsimp only [phRes]; iframe
+  imodintro
+  -- the boot
+  iauintro
+  unfold atomic_acc
+  imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hi, Hclose⟩
+  imod later_exists_except0 $$ Hi with ⟨%sn, Hi⟩
+  imod later_exists_except0 $$ Hi with ⟨%ph, Hi⟩
+  icases Hi with ⟨Hdn, Hph0, Hres⟩
+  imod Hph0
+  ihave %Hag := ghostVar_agree _ _ _ _ _ $$ Hph Hph0
+  subst Hag
+  dsimp only [phRes]
+  icases Hres with ⟨Hds, Hres⟩
+  imod Hds
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑rgN from Std.LawfulSet.empty_subset)
+  iintro Hclose2
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists ⟨v, none⟩
+  iframe Hds
+  isplitr; · ipureintro; rfl
+  isplit
+  · -- abort
+    iintro ⟨Hds, -⟩
+    imod Hclose2 with -
+    imod Hclose $$ [Hdn Hph0 Hds Hres] with -
+    · inext; iexists sn, RPh.rstd n g v; iframe Hdn Hph0; dsimp only [phRes]; iframe
+    imodintro
+    iframe
+  iintro %gs %lat' ⟨%Hgs, #Hsi, Htks, Hso, %S, %svs', %HS, #Hls'⟩
+  imod Hclose2 with -
+  imod lc_fupd_elim_later $$ Hlc1 Hres with Hres
+  icases Hres with (⟨%Hm, Hd, Hlc, %HN0, #Hc, #Hpp, ⟨%rc, %X, %svs, %A, %S0, Hdc, Hl, Hs, %Hp⟩, Hb, HF, HFs⟩ | Hcr)
+  · obtain ⟨⟨S1, hS1, hv1, hm1⟩, hrest⟩ := Hp
+    obtain ⟨hS, hvS, hmS⟩ := HS
+    have hSS : S1 = S := encSnap_inj hS1 hS (by rw [hv1] at hvS; exact Option.some.inj hvS)
+    subst hSS
+    ihave #He := latEquiv_of_match X.lat lat' S1.latest svs svs' hm1 hmS $$ Hls'
+    imod ghostVar_update_halves (RPh.rst n g gs) rg.γph _ _ $$ Hph Hph0 with ⟨Hph, Hph0⟩
+    imod Hclose $$ [Hdn Hph0 Hd Hlc Hlc2 Hdc Hl Hs Hso Hb HF HFs Htks] with -
+    · inext; iexists sn, RPh.rst n g gs
+      iframe Hdn Hph0
+      dsimp only [phRes]
+      ileft
+      iframe Hd Hc Hpp Hb HF HFs
+      isplitr; · ipureintro; exact Hm
+      isplitl [Htks]
+      · unfold rgSnaps; iframe Hsi Htks; ipureintro; exact Hgs
+      isplitl [Hlc Hlc2]
+      · icombine Hlc Hlc2 as Hlc; iexact Hlc
+      isplitr; · ipureintro; exact HN0
+      iexists rc, X, svs, A, S0, lat'
+      iframe Hdc Hl Hs Hso He
+      ipureintro; exact hrest
+    imodintro
+    iintro %s Hsn
+    iapply HK $$ %gs %s [Hph] Hsn
+    ileft; iframe Hph; ipureintro; exact Hgs
+  · -- crashed: the phase moves with its crashed side
+    iunfold rgCr at Hcr
+    icases Hcr with ⟨#Hcr, Htk⟩
+    imod ghostVar_update_halves (RPh.rst n g gs) rg.γph _ _ $$ Hph Hph0 with ⟨Hph, Hph0⟩
+    imod Hclose $$ [Hdn Hph0 Htk] with -
+    · inext; iexists sn, RPh.rst n g gs
+      iframe Hdn Hph0
+      dsimp only [phRes]
+      iright; unfold rgCr; iframe Htk; iexact Hcr
+    imodintro
+    iintro %s Hsn
+    iapply HK $$ %gs %s [] Hsn
+    iright; iexact Hcr
 
 end lemmas
 
