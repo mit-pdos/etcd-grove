@@ -559,3 +559,60 @@ read keys outside the watched prefix before the change. Coordinator's call (a pr
 shared KV), `Apply`'s list case on `listQD`, and the rest of K8's port list.
 
 **Build of record**: `lake build …k8s.dist.StoreRW …k8s.dist.StoreList …k8s.dist.PfxTxn` (every importer of `StoreInv`/`KVPfxHist`) at `c70184a225` on fk-lean1 (`wt/k8s-dist-k8/2026-11-28`): 5263 jobs, OK.
+
+## Handoff K8-12 (2026-11-28)
+
+**Coordinator decision** (etcd-grove-03): approved. `GetList`, `pagedChunks`, the driver's `call`, and the watch specs
+too if their proofs allow, take the prefix premises (`kvKeysShortP`/`valsOkP`) instead of the whole-state
+`kvKeysShort`/`valsOk`. These are internal specs, the change only strengthens them, and every top-level statement
+must stay **unchanged**. Check this with K9-L's vocabulary diff (`etc/theorem-tcb.py` before and after).
+
+**Done** (commit `2aa7e11e31`, marked WIP; **does not build yet**, see below):
+- New defs modules, so the 533 importers of `ListDefs` do not rebuild:
+  - `Proof/k8s_io/apiserver/pkg/storage/etcd3/ListDefsP.lean` (namespace `k8s`) holds `kvKeysShortP` and
+    `kvKeysShortP_mono`, moved from dist `StoreList` with their text unchanged. New lemmas: `kvKeysShort_P` (the
+    whole state's bound gives every prefix's), `kInScope_prefix`, `filter_le_pfx`.
+  - `Proof/.../k8s/etcd3/InvP.lean` (namespace `k8s_etcd3`) holds `regP` and `valsOkP`, moved from dist
+    `StoreInv` unchanged. New lemma: `valsOk_P`.
+- Spec premises changed:
+  - `store.GetList`: `kvKeysShortP (c.pathPrefix ++ k)`.
+  - `store.pagedChunks`: `kvKeysShortP kp`.
+  - Driver `call`: `kvKeysShortP regP σ ∧ valsOkP σ`.
+  - Watch specs:
+    - `watchChan.{syncPaginated,sync,startWatching,run}`: `kvKeysShortP kp` (the watch's key).
+    - `watcher.Watch`, `store.Watch`, and the driver's `watchEvents`/`runWatch`: `kvKeysShortP c.pfx` (the store's
+      prefix). `watcher.Watch` derives the `kp` version by `kvKeysShortP_mono Hpfx`. `runWatch` takes `c.pfx`
+      because its `k` means nothing when `Skip` is set.
+- The watch proofs need the premise only for keys inside the watched prefix.
+  - `syncPaginated`: its invariant's key-length conjunct is now `kp <+: v.key → …`. The page's last key gets
+    `hpref` before it is used.
+  - No use falls outside the prefix.
+- Proofs re-done to match:
+  - `GetList`: the scope count goes through `filter_le_pfx`.
+  - `pagedChunks`: `pageKvsL_snd_le` is now stated against the prefix filter; new `pageKvsL_mem_pfx`.
+  - `call`: new `hreg : regP <+: c.pathPrefix ++ k` (from `prepareKeyM_prefix`). `kListL_vals` takes
+    `regP <+: kp`.
+  - `run` (`HQ4`), `watcher.Watch` (`HQokP`).
+  - `Apply`'s in-process callers convert through `kvKeysShort_P`/`valsOk_P`.
+
+**Build** (fk-lean1, cone targets: the `k8s/all`, `k8s/compactor`, `k8s/etcd3` and k8s-store `Results`; dist
+`StoreList`, `StoreRW`, `PfxTxn`): **exit 1 after 12 s**, both errors in `ListDefsP.lean`, so nothing after it was
+checked. Left unfixed, as the coordinator asked.
+- `:63` `kInScope_prefix`, the `recur = false` case: an unsolved goal `kp <+: kp` remains after `rw [h]`. Fix: end
+  that case with `List.prefix_refl _`.
+- `:71` `filter_le_pfx`: unknown constant `List.monotone_filter_right`. Fix: prove it by induction on `l`
+  (`List.filter_cons`, a case split on `g a`, which implies the prefix condition).
+
+**Vocabulary diff**: half done.
+- The "before" side ran on the base: `/shared/tmp/k8-12/tcb-before/{k8s_robust_single_process,k8s_authz_robust}`.
+- The "after" side has not been run, so the diff has not been compared yet. Run it once the branch builds (method:
+  `/shared/tmp/k9-l/delta/cmp.py`).
+- `regP`, `valsOkP` and `kvKeysShortP` change namespace (`k8s_dist.*` → `k8s_etcd3.*`/`k8s.*`). No top-level
+  statement or trusted file mentions them (checked by grep).
+
+**Next**:
+1. Fix the two `ListDefsP` errors and rerun the same cone build. Then fix whatever the build reaches in the spec and
+   proof files.
+2. Run the "after" side of the vocabulary diff.
+3. Then the dist makers, and `Apply`'s list case on `listQD`: `listQD_pure` gives `kvKeysShortP regP` and
+   `valsOkP`, which is what `call.spec` now asks.
