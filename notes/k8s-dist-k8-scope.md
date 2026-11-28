@@ -2291,7 +2291,7 @@ passes. No axiom, top-level statement, trusted text or Go changed (rule #8).
   over every callee's linked proof, with **no hypothesis**: `AwaitAccept.wp_proof`
   (`Proof/.../etcd/dist/client/AwaitAccept.lean`, K8-49) linked there as `wp_AwaitAccept` over `net.DialTimeout`,
   `net.Conn.Close`, `time.Sleep`. `wp_RunStore` takes the instance `etcd.dist.client.Assumptions` (K8-50: it adds
-  nothing to the statement, see "Handoff K8-50"). Build of record: K8-50's (after the merge of `lean`).
+  nothing to the statement, see "Handoff K8-50"). Build of record `fcaa7a3fab` (K8-50, after the merge of `lean`).
 - **Premise table** (every premise of `RunStore.spec`, in its order; the discharger is the stage that owes it):
   | premise | discharger |
   |---|---|
@@ -2337,7 +2337,7 @@ Branch `k8s-dist-k8/2026-11-28` @ this handoff; build of record `3156b7ae15` (fk
 ## Handoff K8-50 (2026-11-28)
 
 Branch `k8s-dist-k8/2026-11-28` @ this handoff; merged `lean` @ `8c699df439` (`fcaa7a3fab`, clean). Build of
-record BUILDREC. `etc/tier-check.py --check`: ok (207 known). No axiom, top-level statement, trusted text, spec
+record `fcaa7a3fab` (fk-lean1, the four targets with full module names: exit 0, 12792 jobs, 2507s). `etc/tier-check.py --check`: ok (207 known). No axiom, top-level statement, trusted text, spec
 or Go changed (rule #8); notes only.
 
 - **fk-lean1**: the merge moved the Perennial pin to `4b18a8f4b`, which fk-lean1 did not have: pushed it to
