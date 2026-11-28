@@ -3968,3 +3968,28 @@ whose branch is not on this line yet); the crash-mode open (`dbCrashKeep_new`; D
 transaction and inode without changing `OpenBackend`'s axiom post); the specs above the backend that name
 `isBackend` (schema, lease, etcdserver). **Retire the default** once every user is in crash mode (coordinator-E):
 the opens then choose the mode.
+
+**G1 state at 2026-11-28 ~19:35Z** (`etcd-safe-g1/2026-11-28` @ `74be5093f9`; full build 31211 jobs, `tcb-report
+--check` 364/0/90 unchanged). Generic in the mode, with crash-mode proofs: the commit chain (`batchTx.commit`,
+`batchTxBuffered.unsafeCommit`/`commit`/`Unlock`/`Commit`(+`specCnt`)/`CommitAndStop`, `backend.ForceCommit`),
+the lock and unsafe-operation specs and wrappers, the readers, `backend.Snapshot` (crash read through a quarter of
+the record's half: `snapGlue_DBBeginK`; `reg_registerK`), the stop escrow (`bDoneEscX`/`M`, `isStopChansAtM`/`M`)
+and `backend.run`. 50 backend specs carry a `specM`.
+
+**Blocked:**
+- `backend.Close`'s crash case: bbolt's W5 (`DB.Close.specC`, `bbolt-crash-w5/2026-11-26` @ `192e4d1b1c`) moves the
+  bbolt fork pin; not on this line (asked kaashoek, #50 7244325543).
+- The crash-mode open: `dbCrashKeep_new` needs `dbOpts γ` = `boltSyncs γ`, which no proved spec gives (bbolt's
+  `Open.spec` post lacks it; `dbFixed` keeps `∃ x, db.NoSync ↦□ x`). Proposal (#50 7244576244): bbolt's `Open` post
+  gains `⌜o.NoSync' = false ∧ o.NoGrowSync' = false⌝ -∗ boltSyncs γ`; then a crash-mode `New` allocates `cmtInvK`;
+  then `OpenBackend`'s axiom post gets its crash variant (packet + review), its `dbOpts` conjunct becoming `New`'s.
+
+**Open design question, above the backend.** `mvcc.mvccBackend` embeds `backend.isBackend d.γB d.P (lateW d.gx) Pk
+d.be` (plain), and the mvcc and apply layers state `mvccBackend`. The binder pattern (`specM md`) would reach
+hundreds of specs there. Two cheaper routes, to decide before going up:
+- (α) the mode as a field of mvcc's storage record `KBReal` (`d.md`), `mvccBackend`'s `isBackend … d.be d.md`: no
+  mvcc spec changes; `KBReal`'s uses that compare records need checking (an `IProp`-valued field).
+- (β) `isBackend` holds `∃ md, cmtInvM md` plus a persistent ghost tag of the mode (`Option Ino`, data), so no spec
+  anywhere names the mode; only the proofs that open the commit invariant case on it (done above), and the stop's
+  posts become `bDBOutGM` under the tag. The backend layer's `specM` would then collapse back to one spec each.
+(β) is the smaller end state (no second view at all, the clean-end-state rule); (α) keeps today's work as is.
