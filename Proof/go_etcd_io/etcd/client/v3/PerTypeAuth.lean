@@ -250,7 +250,9 @@ theorem treeWp_permW (w : auth.PermW) (Hk : w.key.length < 2 ^ 63 - 1) (Φ : val
   · iframe Hp Hks Hrs
     isplitr
     · ipureintro; exact ⟨Hnn, Hk⟩
-    iapply ownSlice_nil
+    isplitl
+    · iapply ownSlice_nil
+    ipureintro; exact ufWire_nil _
   imodintro
   iapply H
   iexact Hpw

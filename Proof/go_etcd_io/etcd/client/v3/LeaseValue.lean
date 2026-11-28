@@ -47,6 +47,8 @@ theorem LeaseValue.wp_proof : LeaseValue.spec (GF := GF) (hG := hG) := by
   iframe #
   isplitl []
   · iapply ownSlice_nil
+  isplitr
+  · ipureintro; rfl
   ileft; ipureintro; simp
 
 end proof

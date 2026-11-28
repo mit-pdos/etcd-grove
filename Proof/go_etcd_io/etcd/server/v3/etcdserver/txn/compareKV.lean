@@ -84,7 +84,7 @@ theorem txn.compareKV.wp_proof
     all_goals
       simp only [CmpTarget.code, CmpOp.code, compareUnionAt] at *
       wp_auto
-      icases Hun with (⟨%Hu0, %Hn0⟩ | ⟨%w, %vsl, %Hu0, #Hw, #Hvs⟩)
+      icases Hun with ⟨-, (⟨%Hu0, %Hn0⟩ | ⟨%w, %vsl, %Hu0, #Hw, #Hvs⟩)⟩
       · subst Hu0 Hn0
         wp_auto
         wp_apply (bytes.wp_Compare valSl slice.nil DFrac.discard DFrac.discard v.value [])
@@ -109,7 +109,7 @@ theorem txn.compareKV.wp_proof
     all_goals
       simp only [CmpTarget.code, CmpOp.code, compareUnionAt] at *
       wp_auto
-      icases Hun with (⟨%Hu0, %Hn0⟩ | ⟨%w, %Hu0, #Hw⟩)
+      icases Hun with ⟨-, (⟨%Hu0, %Hn0⟩ | ⟨%w, %Hu0, #Hw⟩)⟩
       · subst Hu0 Hn0
         wp_auto
         wp_apply hCmp
