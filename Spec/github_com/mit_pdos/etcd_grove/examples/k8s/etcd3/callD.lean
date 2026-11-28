@@ -5,7 +5,9 @@
 transaction, for every transaction the share `okS` takes) in place of the in-process ones (`k8sAu1`, `k8sAuRW`,
 whose atomic precondition hands the store `kvWf`/`kvSeen` at etcd's state, which only the store's catch-up
 gives on the shared KV). A `Get`'s and a list's updates are `call.spec`'s. Its proof needs the store's write specs
-over the families (K8-7's next step); `Serve`'s dist proof takes it as its callee.
+over the families (K8-7's next step); `Serve`'s dist proof takes it as its callee. The share admits every
+change (`∀ ch, okS ch`, K8-19): `OpOkD` asks it of each transaction the store fires, and the deployment's
+`/registry/` share has `okS = etcd_dist.pfxOk regP`, which holds of every change.
 -/
 module
 
@@ -44,7 +46,7 @@ abbrev callD.spec : Prop :=
     (QL : w64 → KVState → IProp GF) (PL : KVState → KVState → IProp GF) (okS : mvcc.Change → Prop),
   c.S = driverSpec → c.resourcePrefix = go!"/objs" → c.di = decoderI → c.vi = versionerI →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty → storageErrTyOk →
-  threadBound GF ≤ 2 ^ 30 - 1 → c.K.live →
+  threadBound GF ≤ 2 ^ 30 - 1 → c.K.live → (∀ ch, okS ch) →
   prepareKeyM c.resourcePrefix (storeKeyL x.Key') false = some (storeKeyL x.Key') →
   c.pathPrefix ++ storeKeyL x.Key' = mkeyL x.Key' →
   InOk x → x.Val'.length ≤ 2 ^ 20 → CachedNoRV x →

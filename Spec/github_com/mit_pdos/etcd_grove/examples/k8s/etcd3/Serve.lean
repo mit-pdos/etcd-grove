@@ -16,7 +16,8 @@ allocated after the linearization point, as `Apply`'s); the caller boxes it (`an
 Premises (`Apply.spec`'s, the in-process invariant `kInv` replaced by the shared KV's): the store `s`
 (`isStore sp c`) holds the driver's objects under the driver's prefixes, decoder and versioner; every member
 of its client is the one cluster's KV `γk` (`StoreListCase.lean`'s header: the client's endpoints are the
-cluster's, rotated), whose `/registry/` share (`kvPfxHP γk regP γs okS γsh σ₀`, persistent) and lower bound of
+cluster's, rotated), whose `/registry/` share (`kvPfxHP γk regP γs okS γsh σ₀`, persistent; it admits every change, `∀ ch, okS ch`, as the
+deployment's `etcd_dist.pfxOk regP` does) and lower bound of
 its changes (`monoListLbOwn γsh l0`) it holds; the store's invariant on the shared KV (`kInvD`, StoreInv.lean);
 the thread bound, the goroutine's `threadTok`, the feature gates (`rangeStreamOff`, `watchListOn`) and the
 store's watcher at `γk` (`storeWatchOk`, `NewStoreOnly`'s post); the seeded revision within the seeded
@@ -59,7 +60,7 @@ abbrev Serve.spec : Prop :=
   c.S = driverSpec → c.pathPrefix = go!"/registry" → c.resourcePrefix = go!"/objs" →
   c.di = decoderI → c.vi = versionerI →
   errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty → storageErrTyOk →
-  threadBound GF ≤ 2 ^ 30 - 1 → c.K.live → (∀ sv ∈ c.K.kvs, sv = γk) →
+  threadBound GF ≤ 2 ^ 30 - 1 → c.K.live → (∀ ch, okS ch) → (∀ sv ∈ c.K.kvs, sv = γk) →
   uint.nat g0.st.rv ≤ g0.hist.length →
   ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 -∗
     isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 -∗
