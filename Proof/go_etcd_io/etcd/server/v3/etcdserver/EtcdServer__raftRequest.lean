@@ -7,7 +7,8 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ModeSpecs
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__raftRequest
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__processInternalRaftRequestOnce
-public import Spec.go_opentelemetry_io.otel.trace.SpanFromContext
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Get
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__RecordError
 public import Spec.context.ValueStartTime
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__GetStartTime
 public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__SetStartTime
@@ -38,7 +39,7 @@ set_option hygiene false in
 /-- The success return: the apply's answer, dispatched, no error. -/
 local macro "rr_ok" : tactic => `(tactic| (
   iapply HΦ
-  iframe Hrd Hard
+  iframe Hrd Hard Hown
   ileft
   isplitr
   · ipureintro; rfl
@@ -68,22 +69,24 @@ set_option maxRecDepth 20000 in
 set_option maxHeartbeats 4000000 in
 theorem EtcdServer.raftRequest.wp_proof
     (hP : EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG))
-    (hSp : trace.SpanFromContext.spec (GF := GF) (hG := hG))
+    (hGet : traceutil.Get.spec (GF := GF) (hG := hG))
+    (hRE : traceutil.Trace.RecordError.spec (GF := GF) (hG := hG))
     (hV : context.ValueStartTime.spec (GF := GF) (hG := hG))
     (hGS : traceutil.Trace.GetStartTime.spec (GF := GF) (hG := hG))
     (hSS : traceutil.Trace.SetStartTime.spec (GF := GF) (hG := hG))
     (hIS : traceutil.Trace.InsertStep.spec (GF := GF) (hG := hG))
     (hLL : traceutil.Trace.LogIfLong.spec (GF := GF) (hG := hG)) :
     EtcdServer.raftRequest.spec (GF := GF) (hG := hG) := by
-  intro s E ρ ctx cd tok p rq Qh F Hid0 Hdpt
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hst, #Hirr, Hok, Hhdr, #HF⟩
+  intro s E ρ ctx cd tok p rq Qh F ot te Hid0 Hdpt
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hst, #Hctr, Hown, #Hirr, Hok, Hhdr, #HF⟩
   ihave #Ptrace : isPkgInit (PROP := IProp GF) pkg_id.go_opentelemetry_io.otel.trace $$ []
   · iPkgInit
   ihave #Ptu : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.traceutil $$ []
   · iPkgInit
   wp_auto
-  wp_apply hP s E ρ ctx cd tok p rq Qh F Hid0 Hdpt $$ [Hrd Hard Hcred Hhdr Hok] as %res %err ⟨Hrd, Hard, Hres⟩
-  · iframe # Hrd Hard Hcred Hhdr Hok
+  wp_apply hP s E ρ ctx cd tok p rq Qh F ot te Hid0 Hdpt $$ [Hrd Hard Hcred Hhdr Hok Hown]
+    as %res %err ⟨Hrd, Hard, Hown, Hres⟩
+  · iframe # Hrd Hard Hcred Hhdr Hok Hown
   (try wp_auto)
   icases Hres with (⟨%Herr, %hm, %rq', %Hwire, HTr, %L, #HL, Hri, #HpAf, HQL, #Hhb⟩ | ⟨%Hres, #HaE, Hdep⟩)
   · subst Herr
@@ -107,7 +110,7 @@ theorem EtcdServer.raftRequest.wp_proof
       · rw [hve] at HvE
         (try wp_auto)
         iapply HΦ
-        iframe Hrd Hard
+        iframe Hrd Hard Hown
         iright
         isplitr
         · ipureintro; exact ⟨rfl, by simp⟩
@@ -131,7 +134,7 @@ theorem EtcdServer.raftRequest.wp_proof
       rcases hve : v.Err' with ei | _
       · (try wp_auto)
         iapply HΦ
-        iframe Hrd Hard
+        iframe Hrd Hard Hown
         iright
         isplitr
         · ipureintro; exact ⟨rfl, by simp⟩
@@ -195,16 +198,34 @@ theorem EtcdServer.raftRequest.wp_proof
   · obtain ⟨rfl, Hne⟩ := Hres
     rcases err with ei | _
     · (try wp_auto)
-      wp_apply hSp ctx cd $$ [] as %sp #Hsp
+      -- (etcd-io/etcd#22774) `traceutil.Get(ctx).RecordError(err)`
+      wp_apply hGet ctx ot $$ [] as %t ⟨%Htn, Ht0⟩
       · iframe #
-      iunfold trace.isSpan at Hsp
-      icases Hsp with ⟨%si, %Hsi, -, -, #HRec⟩
-      subst Hsi
+        iright
+        iapply trace.spanValOk_of_libCtxOk $$ Hlib
+      ihave ⟨%e', HT, HTback⟩ : iprop(∃ e' : Bool, traceutil.ownTrace t e' ∗
+          (traceutil.ownTrace t e' -∗ traceutil.ownTraceOpt ot te)) $$ [Ht0 Hown]
+      · cases ot with
+        | some t' =>
+          icases Ht0 with %Ht0
+          subst Ht0
+          iexists te
+          simp only [traceutil.ownTraceOpt]
+          iframe Hown
+          iintro H; iexact H
+        | none =>
+          iexists true
+          iframe Ht0
+          iintro -
+          simp only [traceutil.ownTraceOpt]
+          itrivial
       (try wp_auto)
-      wp_apply HRec
+      wp_apply hRE t e' _ $$ [HT] as HT
+      · iexact HT
+      ihave Hown := HTback $$ HT
       (try wp_auto)
       iapply HΦ
-      iframe Hrd Hard
+      iframe Hrd Hard Hown
       iright
       isplitr
       · ipureintro; exact ⟨rfl, Hne⟩

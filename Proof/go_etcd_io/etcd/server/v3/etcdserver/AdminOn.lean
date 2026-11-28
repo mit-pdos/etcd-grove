@@ -134,7 +134,9 @@ bound for the token `tok`) for the request proposed (`authRaftOk_on`'s `hh`; `Us
 model of its request). (Sweep repairs 1, B2) The context's start time is a time
 (`context.startTimeOk`), and (premise-fixes-8) its library values are well formed
 (`context.libCtxOk`). (perheap C1a, 2026-11-18) The context carries the token `tok`
-(`auth.ctxToken`, gated by the mode). -/
+(`auth.ctxToken`, gated by the mode). (pr-nocrash/etcd-22774) The context carries no trace
+(`traceutil.ctxTraceIs ctx none`: `raftRequest` reads and steps the context's trace since
+etcd-io/etcd#22774). -/
 def adminPreOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (tok : Option GoString)
     (cd : context.ContextDesc (IProp GF)) (F : mvcc.Log) (Hh : IProp GF) : IProp GF :=
@@ -142,7 +144,7 @@ def adminPreOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceO
     isServerReqM true s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
     context.isContext ctx cd ∗ context.libCtxOk ctx ∗
     □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗
-    trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗
+    trace.spanCtxOk ctx ∗ context.startTimeOk ctx ∗ traceutil.ctxTraceIs ctx none ∗
     srvApi.kvLogLb E.γs F ∗ □ Hh)
 
 /-- **An admin request's client update of the auth history, at the server's header bound for the
@@ -288,7 +290,7 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   iunfold authRaftOk
   iintro %p !> %Φ ⟨HP, Hirr, Hh⟩ HΦ
   iunfold adminPreOn at HP
-  icases HP with ⟨#Hpkg, #Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #HF, #Hhh⟩
+  icases HP with ⟨#Hpkg, #Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #HtokC, #Hspc, #Hst, #Hctr, #HF, #Hhh⟩
   ihave %hon := isServerReqM_authOn true s E ρ $$ Hsrv
   ihave #HtokR : □ (⌜true = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) $$ []
   · iintro !> -; iapply HtokC; ipureintro; first | rfl | exact hon
@@ -301,9 +303,11 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     ihave Hau := hh $$ Hhh
     iunfold adminHistAu at Hau
     iexact Hau
-  wp_apply hRR ctx cd tok p rq (adminQh ρ.kv rq Qa) F hid (irrDepthOk_of_adminRespTy hT) $$ [Hrd Hard Hcred Hirr Hh Hperm]
-      as %resp %err ⟨Hrd, Hard, Hres⟩
+  wp_apply hRR ctx cd tok p rq (adminQh ρ.kv rq Qa) F none false hid (irrDepthOk_of_adminRespTy hT)
+      $$ [Hrd Hard Hcred Hirr Hh Hperm] as %resp %err ⟨Hrd, Hard, -, Hres⟩
   · iframe # Hrd Hard Hcred Hirr Hperm Hh
+    (try simp only [traceutil.ownTraceOpt])
+    (try itrivial)
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, #HL, Hok, #HpAf, #HQh, #Hhb⟩ | ⟨⟨%Hre, %Hne⟩, #HaE, Hfail⟩)
   · subst Herr
     iunfold appliedOkM at Hok

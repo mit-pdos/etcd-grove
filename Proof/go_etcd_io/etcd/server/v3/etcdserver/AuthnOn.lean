@@ -110,7 +110,8 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
         isServerReqM true s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
         context.isContext ctx cd ∗ context.libCtxOk ctx ∗ trace.spanCtxOk ctx ∗
-        context.startTimeOk ctx ∗ irrNoHdrIs p (irrAuthenticate ⟨name, [], pre⟩) ∗
+        context.startTimeOk ctx ∗ traceutil.ctxTraceIs ctx none ∗
+        irrNoHdrIs p (irrAuthenticate ⟨name, [], pre⟩) ∗
         (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
         srvApi.kvLogLb E.γs F }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"raftRequest"))
@@ -121,7 +122,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
             ⌜resp = interface.mkOk (go.GoType.PointerType etcdserverpb.AuthenticateResponse.ty) #rp⌝ ∗
             rp ↦ v ∗ ⌜v.unknownFields' = slice.nil⌝ ∗ auth.tokIssued γa v.Token' name) ∨
          ⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝) }} := by
-  iintro %Φ ⟨#Hpkg, #Hsrv, Hlt, Hrd, Hid, #Hctx, #Hlib, #Hspc, #Hst, #Hirr, Hhdr, #HF⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hsrv, Hlt, Hrd, Hid, #Hctx, #Hlib, #Hspc, #Hst, #Hctr, #Hirr, Hhdr, #HF⟩ HΦ
   -- (perheap C1a) some token of the context (`libCtxOk`'s incoming part): `Authenticate` reads none
   -- (`processInternalRaftRequestOnce` skips `AuthInfoFromCtx`), its header's user empty
   ihave ⟨%tok, #Htk⟩ := auth.ctxToken_of_libCtxOk ctx $$ Hlib
@@ -131,9 +132,12 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   rw [show E.authOn = true by rw [apply.AEnv.authOn_eq, hγa]; rfl] at hRR
   ihave #Hperm := reqPropOkM_true_authn (GF := GF) ρ.raft ρ.kv
     (hdrBoundM true s E tok) name pre hpre
-  wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ F rfl (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hrd Hid Hhdr]
-    as %resp %err ⟨Hlt, Hrd, Hres⟩
+  wp_apply hRR ctx cd tok p (irrAuthenticate ⟨name, [], pre⟩) _ F none false rfl
+      (apply.irrDepthOk_of_txnW_none rfl) $$ [Hlt Hrd Hid Hhdr]
+    as %resp %err ⟨Hlt, Hrd, -, Hres⟩
   · iframe; iframe #
+    (try simp only [traceutil.ownTraceOpt])
+    (try itrivial)
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, -⟩)
   · subst Herr
     have hrq := irrWireOf_eq _ rq' hm Hwire (irrNoZeroEnd_admin _ rfl rfl rfl)

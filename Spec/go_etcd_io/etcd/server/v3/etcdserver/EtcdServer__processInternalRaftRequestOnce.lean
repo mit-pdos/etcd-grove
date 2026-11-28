@@ -5,6 +5,7 @@ and wait for the apply thread's result. Lean-first (no Rocq counterpart); see `I
 -/
 module
 
+public import Proof.go_etcd_io.etcd.pkg.v3.traceutil.Defs
 public import Proof.go_opentelemetry_io.otel.trace.Defs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvProposer
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReqOn
@@ -62,11 +63,15 @@ names); (E3t, 2026-10-27) with auth on, the auth state after the entry published
 store's `AuthInfoFromCtx` reads the context's token, `srvAuthBound` in `isServerReqM true`). At
 `on = false` it is `spec` (`EtcdServer.processInternalRaftRequestOnce.wp_proof` is
 derived from it, a constant `Qh`). -/
+-- (pr-nocrash/etcd-22774, 2026-11-27) Since etcd-io/etcd#22774 it steps the context's trace
+-- (`traceutil.Get(ctx).Step(...)`, before the proposal and on its result): the context's trace `ot`
+-- (`traceutil.ctxTraceIs`), owned by the caller, lent and given back (`traceutil.ownTraceOpt`).
 abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=
   ∀ (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (ctx : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF))
     (tok : Option GoString) (p : Loc) (rq : apply.IRRModel)
-    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (F : mvcc.Log),
+    (Qh : apply.HeaderModel → List EntryModel → IProp GF) (F : mvcc.Log)
+    (ot : Option Loc) (te : Bool),
   rq.id = W64 0 →
   -- (2026-10-31) the request within protobuf's recursion limit (`proto.MarshalIRR`'s premise: a
   -- deeper one would be proposed and panic every member's apply,
@@ -75,12 +80,13 @@ abbrev EtcdServer.processInternalRaftRequestOnce.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       isServerReqM E.authOn s E ρ ∗ srvLeadTimeReader s ∗ E.RD ∗ idCred ρ.ids 1 ∗
       context.isContext ctx cd ∗ context.libCtxOk ctx ∗
-      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗ irrNoHdrIs p rq ∗ reqPropOkM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
+      □ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ctx) tok) ∗ trace.spanCtxOk ctx ∗
+      traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ irrNoHdrIs p rq ∗ reqPropOkM E.authOn ρ.raft ρ.kv (hdrBoundM true s E tok) rq Qh ∗
       (∃ h0 : Loc, structFieldRef etcdserverpb.InternalRaftRequest go!"Header" p ↦ h0) ∗
       srvApi.kvLogLb E.γs F }}
     (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"processInternalRaftRequestOnce"))
       (Val #(GoInterface.ok ctx))) (Val #p))
-  {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ E.RD ∗
+  {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ E.RD ∗ traceutil.ownTraceOpt ot te ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
           ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ apply.resTrace res ∗
           ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ resPostM E.authOn E ρ rq' F res L ∗

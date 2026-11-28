@@ -15,7 +15,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__AuthInfoFrom
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.getRequestType
 public import Spec.google_golang_org.protobuf.proto.MarshalIRR
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__ReqTimeout
-public import Spec.go_opentelemetry_io.otel.trace.SpanFromContext
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Get
+public import Spec.go_etcd_io.etcd.pkg.v3.traceutil.Trace__Step
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__parseProposeCtxErr
 public import Spec.context.ErrDone
 public import Spec.strconv.FormatBool
@@ -85,7 +86,7 @@ set_option hygiene false in
 /-- A return before the proposal: no result, the error (not nil), nothing deposited. -/
 local macro "exit_nodep" : tactic => `(tactic| (
   iapply HΦ
-  iframe Hrd Hard
+  iframe Hrd Hard Hown
   iright
   isplitr
   · ipureintro; exact ⟨rfl, by simp⟩
@@ -99,8 +100,9 @@ local macro "exit_nodep" : tactic => `(tactic| (
 set_option hygiene false in
 /-- A return after the proposal: no result, the error (not nil), the proposal deposited. -/
 local macro "exit_dep" : tactic => `(tactic| (
+  ihave Hown := HTback $$ HT
   iapply HΦ
-  iframe Hrd Hard
+  iframe Hrd Hard Hown
   iright
   isplitr
   · ipureintro; exact ⟨rfl, by first | assumption | simp⟩
@@ -116,10 +118,11 @@ local macro "exit_dep" : tactic => `(tactic| (
 set_option hygiene false in
 /-- `exit_dep` at the joined `select` (its postcondition, before the deferred calls). -/
 local macro "exit_dep_q" : tactic => `(tactic| (
+  ihave Hown := HTback $$ HT
   iexists _, _
   isplitr
   · ipureintro; rfl
-  iframe «$res0» «$res1» start Hrd Hard
+  iframe «$res0» «$res1» start Hrd Hard Hown
   iright
   isplitr
   · ipureintro; exact ⟨rfl, by first | assumption | simp⟩
@@ -203,14 +206,30 @@ local macro "piro_tail" : tactic => `(tactic| (
     wp_apply context.wp_WithTimeout ctx cd tmo $$ [] as %cctx %γc %cancel %dl ⟨#Hcancel, #Hcctx, -⟩
     · iframe #
     (try wp_auto)
-    wp_apply hSp ctx cd $$ [] as %sp #Hsp
+    -- (etcd-io/etcd#22774) `trace := traceutil.Get(ctx); trace.Step("Send raft proposal")`
+    wp_apply hGet ctx ot $$ [] as %t ⟨%Htn, Ht0⟩
     · iframe #
+      iright
+      iapply trace.spanValOk_of_libCtxOk $$ Hlib
+    ihave ⟨%e', HT, HTback⟩ : iprop(∃ e' : Bool, traceutil.ownTrace t e' ∗
+        (traceutil.ownTrace t e' -∗ traceutil.ownTraceOpt ot te)) $$ [Ht0 Hown]
+    · cases ot with
+      | some t' =>
+        icases Ht0 with %Ht0
+        subst Ht0
+        iexists te
+        simp only [traceutil.ownTraceOpt]
+        iframe Hown
+        iintro H; iexact H
+      | none =>
+        iexists true
+        iframe Ht0
+        iintro -
+        simp only [traceutil.ownTraceOpt]
+        itrivial
     (try wp_auto)
-    iunfold trace.isSpan at Hsp
-    icases Hsp with ⟨%si, %Hsi, #HEnd, #HAddEv, #HRecErr⟩
-    subst Hsi
-    (try wp_auto)
-    wp_apply HAddEv
+    wp_apply hStep t e' _ slice.nil $$ [HT] as HT
+    · iframe #; iframe HT; iapply traceutil.ownFields_nil
     (try wp_auto)
     imod ownSlice_persist dsl _ _ $$ Hbs with #Hbs
     iunfold srvRaftNode at Hrn
@@ -282,7 +301,7 @@ local macro "piro_tail" : tactic => `(tactic| (
       -- `proposalsPending.Dec()`, `cancel()` and metrics after them are verified once
       wp_join (Q := fun v => iprop(∃ (res : Loc) (e : GoInterface),
           ⌜v = returnVal #()⌝ ∗ «$res0_ptr» ↦ res ∗ «$res1_ptr» ↦ e ∗
-          start_ptr ↦ start ∗ srvLeadTimeReader s ∗ E.RD ∗
+          start_ptr ↦ start ∗ srvLeadTimeReader s ∗ E.RD ∗ traceutil.ownTraceOpt ot te ∗
           ((⌜e = GoInterface.nil⌝ ∗ ∃ hm rq',
               ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ apply.resTrace res ∗
               ∃ L, srvRLogLb ρ.raft L ∗ resPostM on E ρ rq' F res L ∗ pubAfterM on E ρ rq' L ∗
@@ -349,12 +368,14 @@ local macro "piro_tail" : tactic => `(tactic| (
               iapply (lc_split (n := 1) (m := 1)).2; iframe
             ihave #HLt : iprop(srvRLogLb ρ.raft (Lw.take mw)) $$ []
             · iapply srvRLogLb_mono ρ.raft _ _ (List.take_prefix _ _) $$ HLw
-            wp_apply HAddEv
+            wp_apply hStep t e' _ slice.nil $$ [HT] as HT
+            · iframe #; iframe HT; iapply traceutil.ownFields_nil
             (try wp_auto)
+            ihave Hown := HTback $$ HT
             iexists _, _
             isplitr
             · ipureintro; rfl
-            iframe «$res0» «$res1» start Hrd Hard
+            iframe «$res0» «$res1» start Hrd Hard Hown
             ileft
             isplitr
             · ipureintro; rfl
@@ -406,12 +427,14 @@ local macro "piro_tail" : tactic => `(tactic| (
               iapply (lc_split (n := 1) (m := 1)).2; iframe
             ihave #HLt : iprop(srvRLogLb ρ.raft (Lw.take mw)) $$ []
             · iapply srvRLogLb_mono ρ.raft _ _ (List.take_prefix _ _) $$ HLw
-            wp_apply HAddEv
+            wp_apply hStep t e' _ slice.nil $$ [HT] as HT
+            · iframe #; iframe HT; iapply traceutil.ownFields_nil
             (try wp_auto)
+            ihave Hown := HTback $$ HT
             iexists _, _
             isplitr
             · ipureintro; rfl
-            iframe «$res0» «$res1» start Hrd Hard
+            iframe «$res0» «$res1» start Hrd Hard Hown
             ileft
             isplitr
             · ipureintro; rfl
@@ -493,7 +516,7 @@ local macro "piro_tail" : tactic => `(tactic| (
           exit_dep_q
         iapply BigAndL.bigAndL_nil.2
         itrivial
-      iintro ⟨%res, %e, %Hv, «$res0», «$res1», start, Hrd, Hard, Hpost⟩
+      iintro ⟨%res, %e, %Hv, «$res0», «$res1», start, Hrd, Hard, Hown, Hpost⟩
       subst Hv
       (try wp_auto)
       wp_apply HGDec
@@ -501,7 +524,7 @@ local macro "piro_tail" : tactic => `(tactic| (
       wp_apply Hcancel
       run_metrics
       iapply HΦ
-      iframe Hrd Hard Hpost
+      iframe Hrd Hard Hown Hpost
   · rcases merr with mei | _
     · run_metrics
       exit_nodep
@@ -519,18 +542,19 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
     (hRT : getRequestType.spec (GF := GF) (hG := hG))
     (hM : proto.MarshalIRR.spec (GF := GF) (hG := hG))
     (hTO : config.ServerConfig.ReqTimeout.spec (GF := GF) (hG := hG))
-    (hSp : trace.SpanFromContext.spec (GF := GF) (hG := hG))
+    (hGet : traceutil.Get.spec (GF := GF) (hG := hG))
+    (hStep : traceutil.Trace.Step.spec (GF := GF) (hG := hG))
     (hPE : EtcdServer.parseProposeCtxErr.spec (GF := GF) (hG := hG))
     (hED : context.ErrDone.spec (GF := GF) (hG := hG))
     (hFB : strconv.FormatBool.spec (GF := GF) (hG := hG))
     (hSec : time.Duration.Seconds.spec (GF := GF) (hG := hG))
     (hWL : prometheus.HistogramVec.WithLabelValues.spec (GF := GF) (hG := hG)) :
     EtcdServer.processInternalRaftRequestOnce.spec (GF := GF) (hG := hG) := by
-  intro s E ρ ctx cd tok p rq Qh F Hid0 Hdpt
+  intro s E ρ ctx cd tok p rq Qh F ot te Hid0 Hdpt
   -- the proof is over the mode as a variable `on` (it cases on it at the handoff's receipt)
   have hPE := hPE s E ρ
   generalize E.authOn = on at hPE ⊢
-  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hirr, Hok, ⟨%h0, Hhdr⟩, #HF⟩
+  wp_start as ⟨#Hsrv, Hrd, Hard, Hcred, #Hctx, #Hlib, #Htok, #Hspc, #Hctr, Hown, #Hirr, Hok, ⟨%h0, Hhdr⟩, #HF⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
   ihave ⟨⟨%v, #Hv⟩, #HsrvB⟩ := (isServerReqM_split _ _ _ _).1 $$ Hsrv
@@ -663,7 +687,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
     · subst Hv
       (try wp_auto)
       iapply HΦ
-      iframe Hrd Hard
+      iframe Hrd Hard Hown
       iright
       isplitr
       · ipureintro; exact ⟨rfl, by simp⟩
@@ -675,7 +699,7 @@ theorem EtcdServer.processInternalRaftRequestOnce.wp_proof
       itrivial
   · (try wp_auto)
     iapply HΦ
-    iframe Hrd Hard
+    iframe Hrd Hard Hown
     iright
     isplitr
     · ipureintro; exact ⟨rfl, by simp⟩
