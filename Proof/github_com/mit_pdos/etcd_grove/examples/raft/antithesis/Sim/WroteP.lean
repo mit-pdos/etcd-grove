@@ -35,11 +35,11 @@ theorem wrote_eq {R : RunCfg} {S : State} (n : Fin R.N) (hc : S.cfg = R.cfg) :
 /-- The restart facts after `wrote`: the node's undo record goes. -/
 theorem undoBindOk_wrote {R : RunCfg} {S : State} {n : Fin R.N} (hn : n.val < S.undo.length)
     (hu : UndoBindOk R.N S) : UndoBindOk R.N (sendS S n.val S.msgs S.confirmed) := by
-  obtain ⟨hu1, hu2, hu3⟩ := hu
+  obtain ⟨hu1, hu2, hu3, hu4⟩ := hu
   have hge := effTerm_sendS_ge (M := S.msgs) (C := S.confirmed) hn
   refine ⟨fun T hT => (hu1 T hT).imp id (fun h i => Int.lt_of_lt_of_le (h i) (hge i.val)),
     fun j => (hu2 j).imp id (fun h => h.imp id (fun h i => Int.lt_of_lt_of_le (h i) (hge i.val))),
-    fun j u hu hm => ?_⟩
+    fun j u hu hm => ?_, hu4.clear hn⟩
   obtain ⟨-, hu'⟩ := sendS_undo_some hn hu
   exact hu3 j u hu' hm
 
@@ -49,7 +49,7 @@ theorem netOkD_wrote {R : RunCfg} {S : State} {net : List Msg} {n : Fin R.N} (hn
   have hge := effTerm_sendS_ge (M := S.msgs) (C := S.confirmed) hn
   have hsub : ∀ f ∈ S.msgs, f ∈ S.msgs := fun _ h => h
   refine ⟨fun m hm => ?_, fun m hm hty j hdst => ?_, hnet.2.2.1, hnet.2.2.2.1, hnet.2.2.2.2.1,
-    hnet.2.2.2.2.2.1, hnet.2.2.2.2.2.2⟩
+    hnet.2.2.2.2.2.1, hnet.2.2.2.2.2.2.1, hnet.2.2.2.2.2.2.2.clear hn⟩
   · obtain ⟨hty, ⟨i, hsrc, h2, h3⟩, j, hdst, hj⟩ := hnet.1 m hm
     refine ⟨hty, ⟨i, hsrc, h2.imp id (fun ⟨k, hk⟩ => ⟨k, Int.le_trans hk (hge k.val)⟩), h3⟩, j, hdst,
       fun hle => ?_⟩

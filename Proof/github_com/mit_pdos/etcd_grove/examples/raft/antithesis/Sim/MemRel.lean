@@ -78,6 +78,10 @@ structure MemOk (R : RunCfg) (dec : CCDec) (S : State) (V : Fin R.N → NodeView
     tlOld r.termLen (S.currentTerm[n.val]!) ≤ c
   cge : ∀ c0, S.memCommit n.val = .ok c0 → c0 ≤ c
   wasNF : S.role[n.val]! ≠ follower
+  /-- the node's unmade write is at its term (a leader's record at its term is kept by a revert:
+  `UndoRevOk`; #33 parity B2, Sim round 27) -/
+  lundo : R.drv.parallel = true → ∀ u, S.undo[n.val]! = some u → u.made = false →
+    S.currentTerm[n.val]! ≤ u.term
 
 section main
 variable {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → NodeView} {net : List Msg}
@@ -126,7 +130,7 @@ theorem mq_take {k : Int} (hok : MemOk R dec S V G n r c) (hk : k ≤ S.chain.le
 
 /-- **C3 at the new state.** -/
 theorem mq_binding (hs : AntSimD R dec S V net xnet) (hok : MemOk R dec S V G n r c)
-    (hit : it.ev.commit = some c) :
+    (hit : it.ev.commit = some c) (hpar : R.drv.parallel = true) :
     BindingOkD R dec (memQ S r n.val it i) := by
   obtain ⟨⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, sh11, sh12, sh13, sh14⟩,
     ⟨hb, hu⟩, -, -, -⟩ := hs
@@ -223,8 +227,9 @@ theorem mq_binding (hs : AntSimD R dec S V net xnet) (hok : MemOk R dec S V G n 
           show termAt (S.log[k.val]!) c0 = S.currentTerm[k.val]! → c0 ≤ tlOld r.termLen (S.currentTerm[k.val]!)
           rw [heq]; exact h1, by show tlOld r.termLen (S.currentTerm[k.val]!) ≤ c0; rw [heq]; exact h2⟩
   · -- UndoBindOk
-    obtain ⟨u1, u2, u3⟩ := hu
-    refine ⟨fun T hT => ?_, fun j => (u2 j).imp id (Or.imp (mq_has hok) id), fun j u hj hm => ?_⟩
+    obtain ⟨u1, u2, u3, ⟨r1, r2, r3⟩⟩ := hu
+    refine ⟨fun T hT => ?_, fun j => (u2 j).imp id (Or.imp (mq_has hok) id), fun j u hj hm => ?_,
+      fun j u hj hm => ?_, r2, r3⟩
     · change 0 < tlOld r.termLen T at hT
       by_cases hlt : tlOld S.termLen T < tlOld r.termLen T
       · obtain ⟨rfl, -⟩ := hok.tlNew T hlt
@@ -237,6 +242,38 @@ theorem mq_binding (hs : AntSimD R dec S V net xnet) (hok : MemOk R dec S V G n 
       refine ⟨v1, v2, v3, v4, show u.commit ≤ (r.chain.length : Int) by omega, ?_, v7, v8⟩
       show r.chain.take _ = _
       rw [mq_take hok v5, v6]; rfl
+    · obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := r1 j u hj hm
+      refine ⟨a0, ?_, ?_, a3.imp id (Or.imp (mq_has hok) id), ?_, a5, a6, a7⟩
+      · rcases a1 with h | ⟨q, hq, h1, h2⟩
+        · exact .inl h
+        · obtain ⟨q', hq', e1, e2⟩ := hok.tlDom q hq
+          exact .inr ⟨q', hq', by omega, by omega⟩
+      · intro l hlg
+        change r.ledLog.get u.confirmed.term = .ok l at hlg
+        show u.confirmed.index ≤ (revLog S j.val u).length ∧ u.confirmed.index ≤ l.length ∧
+          (revLog S j.val u).take u.confirmed.index.toNat = l.take u.confirmed.index.toNat
+        rcases hok.hll with heq | ⟨L, heq, hpre, -⟩
+        · rw [heq] at hlg; exact a2 l hlg
+        · by_cases hT : u.confirmed.term = S.currentTerm[n.val]!
+          · rw [heq, hT, rr_get_with_self] at hlg
+            obtain rfl := Except.ok.inj hlg
+            rcases a3 with h0 | hhas | hall
+            · rw [h0]; simp
+            · obtain ⟨l0, hl0⟩ := rr_get_of_has hhas
+              have hp0 := hpre l0 (hT ▸ hl0)
+              obtain ⟨o1, o2, o3⟩ := a2 l0 hl0
+              have hlen := hp0.length_le
+              exact ⟨o1, by omega, by rw [o3, rr_take_prefix hp0 (by omega)]⟩
+            · have := hall n; have := effTerm_le S n.val; omega
+          · rw [heq, rr_get_with_ne _ _ hT] at hlg; exact a2 l hlg
+      · intro l hl hsv
+        change l ∈ r.leaders at hl
+        by_cases hlm : l ∈ S.leaders
+        · exact a4 l hlm hsv
+        · obtain ⟨rfl, -⟩ := hok.lnew l hl hlm
+          have hjn : n = j := name_inj hsv
+          subst hjn
+          exact hok.lundo hpar u hj hm
 
 theorem mq_sendable_bind (hok : MemOk R dec S V G n r c) {x : EvalM AppendFact}
     (h : (x >>= S.sendable) = .ok true) : (x >>= (memQ S r n.val it i).sendable) = .ok true := by
@@ -248,8 +285,8 @@ theorem mq_sendable_bind (hok : MemOk R dec S V G n r c) {x : EvalM AppendFact}
 announced one (`LeadCommitMsgOkD`). -/
 theorem mq_net (hs : AntSimD R dec S V net xnet) (hok : MemOk R dec S V G n r c)
     (hit : it.ev.commit = some c) : NetOkD R (memQ S r n.val it i) net := by
-  obtain ⟨hsh, -, ⟨n1, n2, n3, n4, n5, n6, n7⟩, -, -⟩ := hs
-  refine ⟨fun m hm => ?_, n2, n3, fun m hm hty k hsrc hrole hct => ?_, n5, n6, n7⟩
+  obtain ⟨hsh, -, ⟨n1, n2, n3, n4, n5, n6, n7, n8⟩, -, -⟩ := hs
+  refine ⟨fun m hm => ?_, n2, n3, fun m hm hty k hsrc hrole hct => ?_, n5, n6, n7, n8⟩
   · obtain ⟨a1, a2, j, hj, a3⟩ := n1 m hm
     exact ⟨a1, a2, j, hj, fun he => ⟨fun ht => mq_sendable_bind hok ((a3 he).1 ht), (a3 he).2.1,
       (a3 he).2.2.1, (a3 he).2.2.2⟩⟩
@@ -321,9 +358,9 @@ theorem mq_shape (hs : Shape R S) (hok : MemOk R dec S V G n r c) : Shape R (mem
 binding's state after it, given the node's own part there. -/
 theorem mem_relD (hs : AntSimD R dec S V net xnet) (hgo : GlobalOk R S net G)
     (hok : MemOk R dec S V G n r c) (hit : it.ev.commit = some c) (ha : R.md.async = false)
-    {w : NodeView} (hw : NodeOkD R dec (memQ S r n.val it i) net n w) :
+    (hpar : R.drv.parallel = true) {w : NodeView} (hw : NodeOkD R dec (memQ S r n.val it i) net n w) :
     AntSimD R dec (memQ S r n.val it i) (setV V n w) net xnet ∧ GlobalOk R (memQ S r n.val it i) net G := by
-  refine ⟨⟨mq_shape hs.1 hok, mq_binding hs hok hit, mq_net hs hok hit, hs.2.2.2.1, fun k => ?_⟩,
+  refine ⟨⟨mq_shape hs.1 hok, mq_binding hs hok hit hpar, mq_net hs hok hit, hs.2.2.2.1, fun k => ?_⟩,
     mq_global hgo hok⟩
   by_cases hk : k = n
   · subst hk; rw [show setV V k w k = w by simp [setV]]; exact hw

@@ -280,6 +280,15 @@ structure ReadyOk (R : RunCfg) (dec : CCDec) (S : State) (V : Fin R.N → NodeVi
   pre : PreOk S n.val L1 p
   pconf : p.confirmed = S.confirmed[n.val]!
   pmsgs : ∀ a, a ∈ p.msgs ↔ a ∈ M ∧ a ∉ S.msgs
+  /-- the announced write's votes are the new ones (`OnDisk`'s `pre`; #33 parity B2, Sim round 27) -/
+  pvotes : ∀ y, y ∈ p.votes ↔ y ∈ Vs ∧ y ∉ S.votes
+  /-- a new vote request is the node's, above its old term (`elect`, B 312, 409) -/
+  mvote : ∀ f ∈ M, f ∉ S.msgs → f.type = go!"vote" → f.src = nameOf (nodeId n) ∧ S.currentTerm[n.val]! < f.term
+  /-- a new leader record is at the node's old term (`OnDisk`, B 300; a win keeps the term) -/
+  lterm : ∀ l ∈ ld, l ∉ S.leaders → t1 = S.currentTerm[n.val]!
+  /-- a new vote for another node answers its vote request (`OnDisk`'s `voted`, B 318-326) -/
+  vcause : ∀ y ∈ Vs, y ∉ S.votes → y.voter ≠ y.cand →
+    ∃ m ∈ net, m.ty = .vote ∧ nameOf m.src = y.cand ∧ uint.Z m.term = y.term
   -- facts, votes, leaders
   msub : ∀ f ∈ S.msgs, f ∈ M
   mnew : ∀ f ∈ M, f ∉ S.msgs → (f.type = go!"vote" ∧ S.bootTerm < f.term) ∨

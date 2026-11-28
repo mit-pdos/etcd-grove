@@ -166,14 +166,33 @@ theorem rd_ct_ge (hsh : Shape R S) (hok : ReadyOk R dec S V net G n w t1 vo L1 c
   · rw [hk, rr_ct_n hsh.2.1]; exact hok.tge
   · rw [rr_ct_o hk]; exact Int.le_refl _
 
+/-- **A message in the network is within its sender's `EffTerm`** (sync, unbatched; not a pre-vote one):
+within its term (`NetOkD`'s sync clause) and its unmade write's undo term (`NetUndoOk`). -/
+theorem net_le_effTerm {S : State} {V : Fin R.N → NodeView} {net : List Msg}
+    (hs : AntSimD R dec S V net xnet) (ha : R.md.async = false) (hbat : R.drv.batch = false)
+    {m : Msg} (hm : m ∈ net) (hpk : ¬ PreTermKeep m) {i : Fin R.N} (hi : m.src = nodeId i) :
+    uint.Z m.term ≤ S.effTerm i.val := by
+  obtain ⟨-, ⟨i', hi', -, h3⟩, -⟩ := hs.2.2.1.1 m hm
+  have e : i' = i := nodeId_inj (hi'.symm.trans hi)
+  subst e
+  have hct := (h3 ha).resolve_left hpk
+  rcases hu : S.undo[i'.val]! with _ | u
+  · simp only [State.effTerm, hu]; exact hct
+  · obtain ⟨-, -, -, hU, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, hum, -⟩ := hs.2.2.2.2 i'
+    obtain ⟨hmv, d, hd, -⟩ := hU.2 u hu
+    have hmade : u.made = false := by rw [hmv]; exact hum ha hbat (by rw [hd]; simp)
+    have hN := (hs.2.2.1.2.2.2.2.2.2.2 m hm i' u hi hu hmade).resolve_left hpk
+    simp only [State.effTerm, hu, imin]; split <;> omega
+
 /-- **C3 at the new state, B2.** -/
 theorem rd_binding (hs : AntSimD R dec S V net xnet)
     (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r)
-    (hd : ReadyOkD S n M p tl) : BindingOkD R dec (S₂) := by
+    (hd : ReadyOkD S n M p tl) (ha : R.md.async = false) (hbat : R.drv.batch = false) :
+    BindingOkD R dec (S₂) := by
   have hsh := hs.1
   obtain ⟨-, sh1, -, -, sh4, sh5, -, -, -, -, sh10, -⟩ := hs.1
   obtain ⟨⟨hb1, hb2, hb3, hb4, hb5, hb6, hb7, hb8, hb9, hb10, hb11, hb12, hb13, hb14, hb15, hb16,
-    hb17, hb18⟩, u1, u2, u3⟩ := hs.2.1
+    hb17, hb18⟩, u1, u2, u3, ⟨r1, r2, r3⟩⟩ := hs.2.1
   have hv := rd_vote hsh hb11 hb13 hok
   have hge := rd_ct_ge hsh hok
   have hllm := rr_ll hok
@@ -185,7 +204,8 @@ theorem rd_binding (hs : AntSimD R dec S V net xnet)
     fun q hq => ?_, fun k l hl hsv => ?_, fun f hf hty => ?_, fun y hy => ?_, fun k hne => ?_,
     fun k a ha hty hsrc => ?_, fun k => ?_, fun j => ?_, ⟨fun T hT => ?_, fun k hk => ?_⟩, hok.lconf,
     hok.tlSort, ⟨fun k => Int.le_trans (hb18.1 k) (hge k), fun f hf hty => ?_⟩⟩,
-    fun T hT => ?_, fun j => ?_, fun j u hj hm => ?_⟩
+    fun T hT => ?_, fun j => ?_, fun j u hj hm => ?_, fun j u hj hm => ?_, fun y hy i hci hne => ?_,
+    fun f hf hty i hd' hne => ?_⟩
   · -- commits within chain
     by_cases hk : k = n
     · rw [hk, rr_cm_n sh5, rr_log_n sh4]; exact hok.chainC
@@ -396,6 +416,102 @@ theorem rd_binding (hs : AntSimD R dec S V net xnet)
       · by_cases hn : a ∈ S.msgs
         · exact v8 a hn hp ht hsrc
         · exact (hsrcj a ha hn ht hsrc).elim
+  · -- UndoRevD, the undo records
+    have hmono : ∀ C : Confirmed, (C.index = 0 ∨ S.ledLog.has C.term = true ∨
+        ∀ i : Fin R.N, C.term < S.effTerm i.val) →
+        (C.index = 0 ∨ ll.has C.term = true ∨ ∀ i : Fin R.N, C.term < (S₂).effTerm i.val) :=
+      fun C h => h.imp id (Or.imp (hllm.2 _) (fun h i => Int.lt_of_lt_of_le (h i) (heff i)))
+    by_cases hk : j = n
+    · rw [hk, rd_undo_n hsh] at hj
+      cases Option.some.inj hj
+      rw [hk]
+      obtain ⟨-, pt, pvt, pvf, pc, plog⟩ := hok.pre
+      have hrev : revLog (S₂) n.val p = S.log[n.val]! := by unfold revLog; rw [rr_log_n sh4]; exact plog
+      have hvo : (S₂).voteOf p.voteTerm p.voteFor p.term = S.vote n.val := by rw [pvt, pvf, pt]; rfl
+      refine ⟨by rw [rr_ct_n sh1, pt]; exact hok.tge, ?_, fun l hlg => ?_, by rw [hd.pconf]; exact hmono _ (u2 n),
+        fun l hl hsv => ?_, fun hv0 => ?_, fun y hy => ?_, fun f hf => ?_⟩
+      · rcases hb4 n with h | ⟨q, hq, h1, h2⟩
+        · exact .inl (by rw [pc]; exact h)
+        · obtain ⟨q', hq', e1, e2⟩ := hok.tlDom q hq
+          exact .inr ⟨q', hq', by rw [pt]; omega, by rw [pc]; omega⟩
+      · change ll.get p.confirmed.term = .ok l at hlg
+        rw [hrev, hd.pconf]; rw [hd.pconf] at hlg
+        rcases hok.hll with heq | ⟨heq, -, ht1, hpre, -⟩
+        · rw [heq] at hlg; exact hb5 n l hlg
+        · by_cases hT : (S.confirmed[n.val]!).term = t1
+          · rw [heq, hT, rr_get_with_self] at hlg
+            obtain rfl := Except.ok.inj hlg
+            rcases (hb14 n).1 with h0 | hhas | hall
+            · rw [h0]; simp
+            · obtain ⟨l0, hl0⟩ := rr_get_of_has hhas
+              have hp0 := hpre l0 (hT ▸ hl0)
+              obtain ⟨o1, o2, o3⟩ := hb5 n l0 hl0
+              have hlen := hp0.length_le
+              exact ⟨o1, by omega, by rw [o3, rr_take_prefix hp0 (by omega)]⟩
+            · have := hall n; have := hok.tge; omega
+          · rw [heq, rr_get_with_ne _ _ hT] at hlg; exact hb5 n l hlg
+      · change l ∈ ld at hl
+        rw [pt]
+        by_cases hlm : l ∈ S.leaders
+        · rcases hb8 n l hlm hsv with h | ⟨h, -⟩ <;> omega
+        · have := hok.lterm l hl hlm
+          obtain ⟨rfl, -⟩ := hok.lnew l hl hlm
+          show t1 ≤ _; omega
+      · rw [hvo] at hv0 ⊢
+        refine ⟨by rw [pt]; exact hok.vsub _ (hb11 n hv0), fun hy => ((hok.pvotes _).mp hy).2 ?_⟩
+        rw [pt]; exact hb11 n hv0
+      · obtain ⟨h1, h2⟩ := (hok.pvotes y).mp hy
+        rw [(hok.vnew y h1 h2).1]
+      · obtain ⟨h1, h2⟩ := (hd.pmsgs f).mp hf
+        rcases hok.mnew f h1 h2 with ⟨hvt, -⟩ | ⟨hat, hs', -⟩
+        · obtain ⟨a, b⟩ := hok.mvote f h1 h2 hvt
+          exact ⟨a, .inr ⟨hvt, by rw [pt]; exact b⟩⟩
+        · exact ⟨hs', .inl hat⟩
+    · rw [rd_undo_o hk] at hj
+      obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := r1 j u hj hm
+      have hrev : revLog (S₂) j.val u = revLog S j.val u := by unfold revLog; rw [rr_log_o hk]
+      refine ⟨by rw [rr_ct_o hk]; exact a0, ?_, fun l hlg => ?_, hmono _ a3, fun l hl hsv => ?_,
+        fun hv0 => ⟨hok.vsub _ (a5 hv0).1, (a5 hv0).2⟩, a6, a7⟩
+      · rcases a1 with h | ⟨q, hq, h1, h2⟩
+        · exact .inl h
+        · obtain ⟨q', hq', e1, e2⟩ := hok.tlDom q hq
+          exact .inr ⟨q', hq', by omega, by omega⟩
+      · change ll.get u.confirmed.term = .ok l at hlg
+        rw [hrev]
+        rcases hok.hll with heq | ⟨heq, -, ht1, hpre, -⟩
+        · rw [heq] at hlg; exact a2 l hlg
+        · by_cases hT : u.confirmed.term = t1
+          · rw [heq, hT, rr_get_with_self] at hlg
+            obtain rfl := Except.ok.inj hlg
+            rcases a3 with h0 | hhas | hall
+            · rw [h0]; simp
+            · obtain ⟨l0, hl0⟩ := rr_get_of_has hhas
+              have hp0 := hpre l0 (hT ▸ hl0)
+              obtain ⟨o1, o2, o3⟩ := a2 l0 hl0
+              have hlen := hp0.length_le
+              exact ⟨o1, by omega, by rw [o3, rr_take_prefix hp0 (by omega)]⟩
+            · have := hall n; have := effTerm_le S n.val; have := hok.tge; omega
+          · rw [heq, rr_get_with_ne _ _ hT] at hlg; exact a2 l hlg
+      · change l ∈ ld at hl
+        by_cases hlm : l ∈ S.leaders
+        · exact a4 l hlm hsv
+        · obtain ⟨rfl, -⟩ := hok.lnew l hl hlm
+          exact absurd (name_inj hsv) (fun e => hk e.symm)
+  · -- UndoRevD, the votes for other nodes
+    change y ∈ Vs at hy
+    by_cases hyo : y ∈ S.votes
+    · exact Int.le_trans (r2 y hyo i hci hne) (heff i)
+    · obtain ⟨m, hm, hty, hms, hmt⟩ := hok.vcause y hy hyo hne
+      have hsi : m.src = nodeId i := nameOf_inj (hms.trans hci)
+      have := net_le_effTerm hs ha hbat hm (by rintro (h | ⟨h, -⟩) <;> rw [hty] at h <;> cases h) hsi
+      rw [← hmt]; exact Int.le_trans this (heff i)
+  · -- UndoRevD, the grants: no new grant
+    change f ∈ M at hf
+    by_cases hm : f ∈ S.msgs
+    · exact Int.le_trans (r3 f hm hty i hd' hne) (heff i)
+    · rcases hok.mnew f hf hm with ⟨hvt, -⟩ | ⟨hat, -⟩
+      · rw [hvt] at hty; exact absurd hty (by decide)
+      · rw [hat] at hty; exact absurd hty (by decide)
 
 /-- **C4 at the new state, B2.** -/
 theorem rd_net (hs : AntSimD R dec S V net xnet)
@@ -407,11 +523,12 @@ theorem rd_net (hs : AntSimD R dec S V net xnet)
   have heff := rd_eff hsh hok
   obtain ⟨-, sh1, -, -, -, sh5, -, -, -, -, sh10, -⟩ := hs.1
   have hb14 := hs.2.1.1.2.2.2.2.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨n1, n2, n3, n4, n5, n6, n7⟩ := hs.2.2.1
+  obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8⟩ := hs.2.2.1
   obtain ⟨-, pt, -, -, pc, -⟩ := hok.pre
   have hsend : ∀ f, S.sendable f = .ok true → (S₂).sendable f = .ok true := fun f h =>
     rr_sendableIn_mono hok.lsub hllm.1 hok.hchain hok.tlDom h
-  refine ⟨fun m hm => ?_, fun m hm hty j hj => ?_, n3, fun m hm hty i hsrc hro hct => ?_, n5, n6, n7⟩
+  refine ⟨fun m hm => ?_, fun m hm hty j hj => ?_, n3, fun m hm hty i hsrc hro hct => ?_, n5, n6, n7,
+    fun m hm i u hsrc hu hmu => ?_⟩
   · obtain ⟨a1, ⟨i, e1, e2, e3⟩, j, hj, a3⟩ := n1 m hm
     refine ⟨a1, ⟨i, e1, e2.imp id (fun ⟨k, hk⟩ => ⟨k, Int.le_trans hk (heff k)⟩),
       fun h => (e3 h).imp id (fun h' => Int.le_trans h' (hge i))⟩, j, hj, fun he => ?_⟩
@@ -459,6 +576,14 @@ theorem rd_net (hs : AntSimD R dec S V net xnet)
     · rw [rr_ct_o hin] at hct; rw [rd_memCommit_o hin]
       rw [hok.rother i hin] at hro
       exact n4 m hm hty i hsrc hro hct
+  · by_cases hk : i = n
+    · rw [hk, rd_undo_n hs.1] at hu
+      cases Option.some.inj hu
+      obtain ⟨-, ⟨i', hi', -, h3⟩, -⟩ := n1 m hm
+      have e : i' = n := nodeId_inj (hi'.symm.trans (hk ▸ hsrc))
+      subst e
+      rw [pt]; exact h3 ha
+    · rw [rd_undo_o hk] at hu; exact n8 m hm i u hsrc hu hmu
 
 /-- **Another node's part at the new state, B2.** -/
 theorem rd_node_other (hs : AntSimD R dec S V net xnet) (hgo : GlobalOk R S net G) (hl : RaftLaws G)
@@ -586,7 +711,7 @@ theorem ready_relD {R : RunCfg} {dec : CCDec} {xnet : List XMsg} {S : State} {V 
       GlobalOk R (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) net G ∧
       violated (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) = [] := by
   have hg := rd_global hs.1 hgo hok
-  refine ⟨⟨rd_shape hs.1 hok, rd_binding hs hok hd, rd_net hs hok hd ha, fun x hx => ?_, fun k => ?_⟩, hg,
+  refine ⟨⟨rd_shape hs.1 hok, rd_binding hs hok hd ha hbat, rd_net hs hok hd ha, fun x hx => ?_, fun k => ?_⟩, hg,
     violated_nil hok.hviol hl hg⟩
   · obtain ⟨i, h2⟩ := hs.2.2.2.1 x hx
     exact ⟨i, Int.le_trans h2 (rd_eff hs.1 hok i)⟩

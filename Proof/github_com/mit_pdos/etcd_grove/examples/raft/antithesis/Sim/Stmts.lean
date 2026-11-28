@@ -319,11 +319,13 @@ def RestartR (dec : CCDec) (R : RunCfg) (d : DurW) (a : Nat) (cs : CCState) (r0 
 
 /-- The view of a restarted node at its `boot` (the binding's `Boot` clears `pending`, `queue`,
 `reads` and `undo`, and sets `role := follower`, B 162-166); its drain is `boot`'s (`drain("boot")`
-hands the committed entries out again). -/
+hands the committed entries out again); nothing of the stopped process's drain is left (a restarted
+node is a fresh process: `node.start` resets the fields; #33 parity B2, Sim round 27, lead-approved). -/
 def NodeView.boot (v : NodeView) (r0 : RState) (d : DurW) (a : Nat) (cs : CCState) : NodeView :=
   { r := r0, delivered := d.log.take a, dur := d, undo := none, made := true, mems := [],
     conf := cs, confAt := lastConfIdx d.log a, pre := false, reads := [], alive := true,
-    byE := go!"boot" }
+    qs := [], pend := [], xpend := [], ce := [], rpend := [], byE := go!"boot", cause := none,
+    xcause := none, told := false, jobs := [], ajobs := [], parts := [] }
 
 /-- The last index and term of a full log (the `boot` report's `lastIndex`, `lastTerm`). -/
 def lastIT (l : List EntryM) : Int × Int :=

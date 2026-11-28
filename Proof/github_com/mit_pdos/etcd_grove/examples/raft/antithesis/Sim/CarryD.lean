@@ -156,10 +156,42 @@ theorem gcRes_ackX_keep {t k : Int} (n j : Fin R.N) (h : AckInX S n j t k)
     (Int.le_trans (effTerm_le S n.val) hle)
   exact ⟨b, hb, b1, b2, b3, b4, b5, b6⟩
 
-/-- `GC` keeps the restart facts. -/
-theorem gc_undoBindOk (h : UndoBindOk R.N S) : UndoBindOk R.N (gcRes S g o) := by
+omit hc hg in
+/-- An undo record bounds its node's `EffTerm`. -/
+theorem effTerm_le_undo {j : Nat} {u : Pre} (hu : S.undo[j]! = some u) : S.effTerm j ≤ u.term := by
+  simp only [State.effTerm, hu, imin]; split <;> omega
+
+omit hc hg in
+/-- An undo record is at most its node's `EffTerm` when it is at most its term. -/
+theorem effTerm_eq_undo {j : Nat} {u : Pre} (hu : S.undo[j]! = some u) (hle : u.term ≤ S.currentTerm[j]!) :
+    S.effTerm j = u.term := by
+  simp only [State.effTerm, hu, imin]; split <;> omega
+
+/-- `GC` keeps the F4 restart facts (`GC` leaves the terms and undo records alone). -/
+theorem gc_undoRevD (ho : S.oldVotes = .ok o) (h : UndoRevD R.N S) : UndoRevD R.N (gcRes S g o) := by
   obtain ⟨h1, h2, h3⟩ := h
-  refine ⟨fun T hT => ?_, fun j => ?_, fun j u hu hm => ?_⟩
+  refine ⟨fun j u hu hm => ?_, fun r hr i hci hne => h2 r (gcRes_votes_sub hr) i hci hne,
+    fun f hf ht i hd hne => h3 f (gcRes_msgs_sub hf) ht i hd hne⟩
+  obtain ⟨a0, a1, a2, a3, a4, a5, a6, a7⟩ := h1 j u hu hm
+  refine ⟨a0, a1, fun l hl => a2 l (gcRes_get_ok hl), ?_, fun l hl hs => a4 l (gcRes_leaders_sub hl) hs,
+    fun hv => ?_, a6, a7⟩
+  · rcases a3 with h | h | h
+    · exact .inl h
+    · cases hov : S.over u.confirmed.term
+      · exact .inr (.inl ((gcRes_has (g := g) (o := o) hov).trans h))
+      · exact .inr (.inr fun i => over_true_lt hc hov i)
+    · exact .inr (.inr h)
+  · obtain ⟨b1, b2⟩ := a5 hv
+    refine ⟨lset_minus_mem.mpr ⟨b1, fun hv' => ?_⟩, b2⟩
+    have := oldVotes_mem hc ho hv' j rfl
+    have := effTerm_le_undo (S := S) hu
+    simp only at *
+    omega
+
+/-- `GC` keeps the restart facts. -/
+theorem gc_undoBindOk (ho : S.oldVotes = .ok o) (h : UndoBindOk R.N S) : UndoBindOk R.N (gcRes S g o) := by
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  refine ⟨fun T hT => ?_, fun j => ?_, fun j u hu hm => ?_, gc_undoRevD hc hg ho h4⟩
   · rcases h1 T hT with ⟨l, hl, hlt⟩ | h
     · cases hov : S.over l.term
       · exact .inl ⟨l, gcRes_leaders_keep hl hov, hlt⟩
@@ -245,7 +277,7 @@ theorem gc_relD {dec : CCDec} {S : State} {V : Fin R.N → NodeView} {net : List
     (ho : S.oldVotes = .ok o) : AntSimD R dec (gcRes S g o) V net xnet ∧ GlobalOk R (gcRes S g o) net G := by
   obtain ⟨hsh, ⟨hb, hu⟩, hn, hxn, hno⟩ := hs
   have hc : S.cfg = R.cfg := hsh.1
-  refine ⟨⟨hsh, ⟨gc_bindingOkM hc hb hg ho, gc_undoBindOk hc hg hu⟩, gc_netOkD hc hg hn, hxn,
+  refine ⟨⟨hsh, ⟨gc_bindingOkM hc hb hg ho, gc_undoBindOk hc hg ho hu⟩, gc_netOkD hc hg hn, hxn,
     fun n => gc_nodeOkD hc hg ho hbat n (hno n)⟩, ?_⟩
   obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8, g9⟩ := hgo
   exact ⟨fun l hl => g1 l (gcRes_leaders_sub hl), fun v hv => g2 v (gcRes_votes_sub hv), g3,

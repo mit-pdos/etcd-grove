@@ -9321,3 +9321,33 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `msk ≤ mskB2` only get weaker; `RunCluster.specB2`'s scope (`InScope b2Scope`) narrows to unbatched modes.
 - **Decision.** Coordinator-E, 2026-11-28 (B2 lands `_durable` with Batch, Async and Split staged to B2.5), relayed by
   the Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28. No axiom, no top-level premise.
+
+## 2026-11-28: B2 Sim round 27, F4: the restart facts (`UndoRevD`, `NetUndoOk`), `NodeView.boot`, `antSim_bootR_in.stmt` (antithesis parity B2, #33)
+
+- **Spec.** `UndoBindOk` and `NetOkD` (`Sim/StmtsB2.lean`, both in `AntSimD`); `NodeView.boot` (`Sim/Stmts.lean`);
+  `antSim_bootR_in.stmt`.
+- **Defect.** (F4, Sim r26) `AntSimD` does not give the binding's state after `Boot`'s revert to an unmade write's undo record
+  (B 170-181): the revert lowers `currentTerm[n]` to the undo term and removes the write's facts and votes, so `NetOkD`'s sync
+  clause, `BindingOkM`'s per-node clauses (commit recorded, confirmation a prefix, leader records, the vote recorded) and the
+  facts other nodes rely on are not implied. (Sim r27) `antSim_bootR_in.stmt` is false as written: `NodeView.boot` kept the
+  stopped process's drain fields, so a node killed mid-drain (`pend = [hb]` of a leader) boots a follower with a pending
+  heartbeat (`PendOk .heartbeat` false), and `told = true` contradicts `Boot` clearing `pending[n]`; and the boot view's
+  `NodeFactsD` needs the restarted log's terms within its term (`LogTermsLe`), which nothing gives for the undo branch.
+- **Evidence.** The binding's `Boot` (B 162-194, `Tla/Binding.lean` `State.boot`); `node.start` resets a node's fields.
+  Several unmade undo records can coexist (parallel nodes), so the facts are stated over `EffTerm` and compose.
+- **Change.** `UndoBindOk += UndoRevD N S`: per unmade undo record `u` of `j` (`UndoRevOk`): `u.term ≤ currentTerm[j]`; its
+  commit recorded in `termLen` at a term `≤ u.term`; `u.confirmed` a prefix of its term's leader log over the reverted log
+  (`revLog`) and either empty, at a term `ledLog` has, or below every `EffTerm`; `j`'s leader records `≤ u.term`; `u`'s vote
+  recorded in `votes \ u.votes`; `u.votes` are `j`'s; `u.msgs` are `j`'s acks or `j`'s vote requests above `u.term`; and,
+  globally, a vote for another node `i`, or a grant to `i`, at a term `≤ EffTerm(i)`. `NetOkD += NetUndoOk`: a message from a
+  node with an unmade undo record `u` is `PreTermKeep` or of a term `≤ u.term` (the approved source clause). The lead's
+  literal conjunct `BindingOkM (revertS S j u)` is replaced by these per-record facts, from which it is a lemma (lead's
+  preference, 2026-11-28). `NodeView.boot` also clears `qs`, `pend`, `xpend`, `ce`, `rpend`, `cause`, `xcause`, `told`,
+  `jobs`, `ajobs`, `parts`. `antSim_bootR_in.stmt += LogTermsLe r0.p` (the harness's `rawNode_logTerms` at the restart).
+  Re-established in every B2 step over `AntSimD` (kill, GC, recv/readreq/read, memP, writeP, wroteP, applyD, quietP,
+  noReady/silent, sendD, sendXD, readyS, batchEnd); the internal step records gained fields (`SendOk.grantV`,
+  `ReadyOk.pvotes/mvote/lterm/vcause`, `WriteOk.pvotes`, `MemOk.lundo`; the `OnDisk` evaluations return `pre.votes`). A
+  `-parallel` win's leader record needs the winner's undo term at its term: from its quorum's other voter's grant (`3 ≤ K`,
+  `hKpar`) and the grants' `EffTerm` bound (`win_effTerm`).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (F4 approved; `NodeView.boot` reset and the
+  `LogTermsLe r0.p` premise approved; the lemma form preferred). No axiom, no top-level premise.
