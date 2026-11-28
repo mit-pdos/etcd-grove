@@ -545,6 +545,7 @@ and token go to `rgInv`, the boot phase to `2` (`armedP`). -/
 theorem rg_arm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) :
     ⊢ rgInv K j rg -∗ rgPh rg (.marked n g gs) -∗ £ 1 -∗ £ 1 -∗ durNamesOwn rg.dn -∗
       |NC={⊤}=> ∃ sst : StableAbs, ⌜bootSst K n j sst⌝ ∗ rgPh rg (.armed n g gs alb) ∗ armedP rg ∗
+        srvDurInvRaw (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) ∗
         armPost (rcOf K n g gs alb rg.dn) (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst) := by
   iintro #Hinv Hph Hlc1 Hlc2 Hdn Hnc
   iunfold rgInv at Hinv
@@ -566,7 +567,7 @@ theorem rg_arm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs
   ihave ⟨#Hsrv, Hvac⟩ := fresh_vacant (K.γs n) (sidJ j) (rcOf K n g gs alb rg.dn) sst Hsst $$ [Hbun Hl Hs Hso]
   · simp only [rcOf]; iframe Hbun Hl Hs Hso
   imod (raft_arm_at (K.γs n) (sidJ j) (E := ⊤ \ ↑rgN) (rcOf K n g gs alb rg.dn) rg.dn _) $$ [Hvac Hdn]
-    with ⟨Hdi, Htok, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
+    with ⟨#Hdi, Htok, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
   · iframe Hvac Hdn
   rw [show ({ rcOf K n g gs alb rg.dn with dur := rg.dn } : RCtx GF) = rcOf K n g gs alb rg.dn from rfl]
   imod (dghostVar_update (2 : Nat) rg.γb (1 : Nat)) $$ Hb with Hb
@@ -587,7 +588,7 @@ theorem rg_arm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs
   iframe Hnc
   iexists sst
   unfold armedP armPost
-  iframe Hph Ha Hsvp Hstvs Htv Hcv
+  iframe Hph Ha Hdi Hsvp Hstvs Htv Hcv
   simp only [rcOf]
   iframe Hap1 Hap2 Hcomp Hpend Hpw Hboot
   ipureintro; exact Hsst
@@ -735,6 +736,71 @@ theorem rg_opensnaps_au (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) 
     iintro %s Hsn
     iapply HK $$ %gs %s [] Hsn
     iright; iexact Hcr
+
+/-- **SCAFFOLD** (`sorry`, until helper "lo"'s `core/LogOkLemmas` lands: the RecOk prefix clause from the dead
+state, r6x/REQUESTS.md R1): `rst_vacant`'s premise `hcont` on the dead state. -/
+theorem rst_hcont_scaffold (γ : GNames) (i : SID) (rc : RCtx GF) (X : SrvDur)
+    (svs : List github_com.hashicorp.raft.Server) :
+    deadCoreH γ i rc X svs ⊢ ⌜X.dp = none → ∀ k e, X.A.m.lookup k = some e → k ≤ latIdx X.lat →
+      ∃ e', X.A.m.lookup (latIdx X.lat) = some e'⌝ ∗ deadCoreH γ i rc X svs := by
+  sorry
+
+/-- **The restart's arm step** (`rst` → `armed`): the dead state and the stores' views make the vacant server
+(`rst_vacant`), armed at the generation's names (`raft_arm_at`); raft's crash invariant and token go to `rgInv`,
+the boot phase to `2` (`armedP`). -/
+theorem rg_arm_rst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen)
+    (gs : SnapGen) (alb : GName) :
+    ⊢ rgInv K j rg -∗ rgPh rg (.rst n g gs) -∗ £ 1 -∗ £ 1 -∗ durNamesOwn rg.dn -∗
+      |NC={⊤}=> ∃ X : SrvDur, ⌜RecOk X⌝ ∗ rgPh rg (.armed n g gs alb) ∗ armedP rg ∗
+        srvDurInvRaw (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) ∗ armPost (rcOf K n g gs alb rg.dn) X := by
+  iintro #Hinv Hph Hlc1 Hlc2 Hdn Hnc
+  iunfold rgInv at Hinv
+  imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hinv with ⟨Hi, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc1 Hi with ⟨%sn, %ph, Hdn0, Hph0, Hres⟩
+  unfold rgPh
+  ihave %Hag := ghostVar_agree _ _ _ _ _ $$ Hph Hph0
+  subst Hag
+  dsimp only [phRes]
+  icases Hres with (⟨%Hm, Hd, Hsn, Hlc, %HN0, #Hc, #Hpp, ⟨%rc, %X, %svs, %A, %S, %lat', Hdc, Hl, Hs, Hso, #He,
+    %Hp⟩, Hb, HF, HFs⟩ | Hcr)
+  rotate_left
+  · iunfold rgCr at Hcr
+    icases Hcr with ⟨Hcr, -⟩
+    iexfalso
+    iapply notCrashed_crashed $$ Hnc Hcr
+  ihave ⟨%Hct, Hdc⟩ := rst_hcont_scaffold (K.γs n) (sidJ j) rc X svs $$ Hdc
+  ihave #HI : iprop(Inv (K.γs n)) $$ [Hpp]
+  · unfold srvPkgP; icases Hpp with ⟨#HI, -⟩; iexact HI
+  obtain ⟨hsnapP, hrest⟩ := Hp
+  imod (rst_vacant (K.γs n) (sidJ j) rgN_gprotN rc (rcOf K n g gs alb rg.dn) X A S lat' svs
+      ⟨hsnapP.symm, hrest⟩ Hct) $$ [HI Hdc Hl Hs Hso He] with ⟨%X', Hvac, %Hrec⟩
+  · simp only [rcOf]; iframe HI Hdc Hl Hs Hso He
+  imod (raft_arm_at (K.γs n) (sidJ j) (E := ⊤ \ ↑rgN) (rcOf K n g gs alb rg.dn) rg.dn _) $$ [Hvac Hdn]
+    with ⟨#Hdi, Htok, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
+  · iframe Hvac Hdn
+  rw [show ({ rcOf K n g gs alb rg.dn with dur := rg.dn } : RCtx GF) = rcOf K n g gs alb rg.dn from rfl]
+  imod (dghostVar_update (2 : Nat) rg.γb (1 : Nat)) $$ Hb with Hb
+  imod (dghostVar_persist rg.γb 1 (2 : Nat)) $$ Hb with #Ha
+  imod ghostVar_update_halves (RPh.armed n g gs alb) rg.γph _ _ $$ Hph Hph0 with ⟨Hph, Hph0⟩
+  imod Hclose $$ [Hdn0 Hph0 Hd Hsn Hlc Hlc2 Hdi Htok HF HFs] with -
+  · inext; iexists sn, RPh.armed n g gs alb
+    iframe Hdn0 Hph0
+    dsimp only
+    ileft
+    iframe Hd Hsn Hc Hpp HF HFs
+    isplitr; · ipureintro; exact ⟨Hm, HN0⟩
+    isplitl [Hlc Hlc2]
+    · icombine Hlc Hlc2 as Hlc; iexact Hlc
+    iframe Hdi Htok
+    unfold armedP; iexact Ha
+  imodintro
+  iframe Hnc
+  iexists X'
+  unfold armedP armPost
+  iframe Hph Ha Hdi Hsvp Hstvs Htv Hcv
+  simp only [rcOf]
+  iframe Hap1 Hap2 Hcomp Hpend Hpw Hboot
+  ipureintro; exact Hrec
 
 end lemmas
 
