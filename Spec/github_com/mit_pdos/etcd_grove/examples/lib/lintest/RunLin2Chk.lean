@@ -5,6 +5,8 @@ porcupine model `m` is not the model its clients are linearized against: the che
 (`isModel Sc m`) apart from the ghost `S` (`applySpec S`, `libState`), with every history linearizable for `S.M`
 linearizable for `Sc.M`, and every `S.ioOk` fact an `Sc.ioOk` fact (the k8s dist store checks with `AcceptAll`,
 whose model allows everything). The premises on the counts are `RunLin2.spec`'s.
+Its generator is `genSpecB`, called only with `0 ≤ id < clients + clients2` (K8-36: the k8s dist store's
+`gen` picks the client it indexes `addrs` with from `id`).
 
 **If the library is linearizable, porcupine never reports `Illegal`**, and with no timeout it reports `Ok`; on
 `Ok` the second result holds all `clients * ops + clients2 * ops2` operations of the trace (in porcupine's order
@@ -45,7 +47,8 @@ abbrev RunLin2.specChk : Prop :=
   sint.Z clients * sint.Z ops + sint.Z clients2 * sint.Z ops2 < 2 ^ 60 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.lintest ∗
       context.isClosedchanInit ∗
-      isModel Sc m ∗ applySpec S inOk libState Eapp apply ∗ genSpec gen inOk ∗
+      isModel Sc m ∗ applySpec S inOk libState Eapp apply ∗
+      genSpecB gen inOk (sint.Z clients + sint.Z clients2) ∗
       clockSpec clockVal Eclk clock ∗ libState S.M.init ∗ clockVal t0 }}
     (App (App (App (App (App (App (App (App (App
       (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2))

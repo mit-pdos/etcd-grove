@@ -129,8 +129,9 @@ theorem RunLin2.wp_proof
     wp_apply wp_fork_tok_body $$ [Hdone Hcell Htok]
     · iintro Htt
       wp_auto
+      ihave #HgenB := genSpec_genSpecB gen inOk ((sint.nat (clients + clients2) : Nat) : Int) $$ Hgen
       wp_apply wp_runClient σ S inOk libState clockVal Eapp Eclk (sint.nat (clients + clients2)) γ apply gen
-        clock k (if sint.Z k < sint.Z clients then ops else ops2) t0 HEapp HEclk Hk.1 $$ [Htok Htt] as %sl ⟨%hc, %Lc, %lr', Hsl, Htok, %Hok, #Hio, Htt⟩
+        clock k (if sint.Z k < sint.Z clients then ops else ops2) t0 HEapp HEclk Hk.1 (by word) $$ [Htok Htt] as %sl ⟨%hc, %Lc, %lr', Hsl, Htok, %Hok, #Hio, Htt⟩
       · iframe #
         iframe
       have Hb : 0 ≤ sint.Z k ∧ sint.Z k < sint.Z hsl.len := by
