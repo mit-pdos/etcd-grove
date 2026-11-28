@@ -27,8 +27,10 @@ public import Proof.runtime.PkgInit
 public import Perennial.Code.bytes
 public import Perennial.Code.cmp
 public import Perennial.Code.context
+public import Perennial.Code.crypto.fips140
 public import Perennial.Code.crypto.rand
 public import Perennial.Code.crypto.sha1
+public import Perennial.Code.crypto.sha256
 public import Perennial.Code.encoding.binary
 public import Perennial.Code.errors
 public import Perennial.Code.fmt
@@ -82,10 +84,14 @@ theorem ExternalInit.cmp [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.cmp _root_.Perennial.cmp.initialize' := ⟨⟩
 theorem ExternalInit.context [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.context _root_.Perennial.context.initialize' := ⟨⟩
+theorem ExternalInit.crypto_fips140 [GooseExts] [GoGlobalContext] :
+    ExternalInit pkg_id.crypto.fips140 _root_.Perennial.crypto.fips140.initialize' := ⟨⟩
 theorem ExternalInit.crypto_rand [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.crypto.rand _root_.Perennial.crypto.rand.initialize' := ⟨⟩
 theorem ExternalInit.crypto_sha1 [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.crypto.sha1 _root_.Perennial.crypto.sha1.initialize' := ⟨⟩
+theorem ExternalInit.crypto_sha256 [GooseExts] [GoGlobalContext] :
+    ExternalInit pkg_id.crypto.sha256 _root_.Perennial.crypto.sha256.initialize' := ⟨⟩
 theorem ExternalInit.encoding_binary [GooseExts] [GoGlobalContext] :
     ExternalInit pkg_id.encoding.binary _root_.Perennial.encoding.binary.initialize' := ⟨⟩
 theorem ExternalInit.errors [GooseExts] [GoGlobalContext] :

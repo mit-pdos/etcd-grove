@@ -33,6 +33,7 @@ axiom apply.memberEnc_id_learner
 axiom binary.WriteUint8.wp_proof
 axiom bootstrap.wp_proof_dist
 axiom context.WithValue.wp_proof
+axiom crypto.fips140.Enabled.wp_proof
 axiom endpoint.RequiresCredentials.wp_proof
 axiom etcdResolver_grpc
 axiom etcd_dist.KV_Compact_dist.wp_proof

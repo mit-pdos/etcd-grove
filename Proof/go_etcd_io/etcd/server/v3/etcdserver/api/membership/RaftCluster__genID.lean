@@ -14,6 +14,8 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClust
 public import Spec.encoding.binary.bigEndian__PutUint64
 public import Spec.encoding.binary.bigEndian__Uint64
 public import Perennial.Spec.crypto.sha1.Sum
+public import Spec.crypto.fips140.Enabled
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.HashBytes
 
 @[expose] public section
 
@@ -80,30 +82,12 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
-/-- `a[0:8]` of a 20-byte array (the array's other bytes dropped). -/
-theorem membership.array20_prefix8 (p : Loc) (bs : List w8) :
-    (p ↦ (array.mk 20 bs : GoArray w8 20) : IProp GF) ⊢
-      slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) p) (W64 8 - W64 0) (W64 20 - W64 0) ↦*
-        bs.take 8 := by
-  iintro Ha
-  icases (array_split (W64 8) p (DFrac.own 1) 20 (array.mk 20 bs) ⟨by decide, by decide⟩).1 $$ Ha
-    with ⟨H1, -⟩
-  have h0 : sint.Z (W64 0) = 0 := rfl
-  have e1 : (W64 8 - W64 0 : w64) = W64 8 := by decide
-  have e2 : (W64 20 - W64 0 : w64) = W64 20 := by decide
-  have e3 : sint.nat (W64 8) = 8 := by decide
-  rw [h0, go.arrayIndexRef_0, e1, e2, e3]
-  rw [ownSlice_unseal]; unfold ownSliceDef
-  iright
-  simp only
-  iframe H1
-  ipureintro; decide
-
 theorem membership.RaftCluster.genID.wp_proof
     (hMemberIDs : membership.RaftCluster.MemberIDs.spec (GF := GF) (hG := hG))
     (hPut : binary.bigEndian.PutUint64.spec (GF := GF) (hG := hG))
     (hUint : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
-    (hSum : crypto.sha1.Sum.spec (GF := GF) (hG := hG)) :
+    (hSum : crypto.sha1.Sum.spec (GF := GF) (hG := hG))
+    (hEn : crypto.fips140.Enabled.spec (GF := GF) (hG := hG)) :
     membership.RaftCluster.genID.spec (GF := GF) (hG := hG) := by
   intro c q ms mem cid0 hfips hids hsz
   wp_start as ⟨Hmu, Hmem, Hcid⟩
@@ -180,16 +164,26 @@ theorem membership.RaftCluster.genID.wp_proof
   iintro ⟨b, Hb, -, -⟩ Hids
   rw [membership.genBytes_all]
   (try wp_auto)
+  ihave #Hfp : isPkgInit (PROP := IProp GF) pkg_id.crypto.fips140 $$ []
+  · iPkgInit
+  wp_apply (hEn hfips)
+  (try wp_auto)
   wp_apply (hSum bsl (DFrac.own 1) (ids.flatMap u64Be) hfips) $$ [$Hb] as Hb
   (try wp_auto)
-  have hcond : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 8) ∧ sint.Z (W64 8) ≤ (20 : Int) := by
-    decide
-  try simp only [hcond, _root_.and_self, ↓reduceIte]
+  -- `copy(hash[:], h[:8])`: the digest's first eight bytes, then the zeros
+  have hz : (zero_val (GoArray w8 20)).arr = List.replicate 20 (zero_val w8) := rfl
+  ihave Hdst := membership.array_slice0 hash_ptr 20 _ (by decide) $$ hash
+  ihave Hsrc := membership.array20_prefix8 h_ptr _ $$ h
+  rw [hz]
+  wp_apply (wp_slice_copy _ _ _ _ (DFrac.own 1)) $$ [Hdst Hsrc] as %n ⟨-, Hdst, -⟩
+  · iframe
+  ihave hash := membership.slice0_array hash_ptr 20 _ ⟨by decide, by decide⟩ $$ Hdst
   (try wp_auto)
-  ihave %Hhl := array_len _ _ _ _ $$ hash
-  ihave Hh := membership.array20_prefix8 hash_ptr (crypto.sha1.sha1 (ids.flatMap u64Be)) $$ hash
+  -- `binary.BigEndian.Uint64(hash[:8])`
+  ihave Hh := membership.array20_prefix8 hash_ptr _ $$ hash
+  rw [membership.copy8_take _ (by rw [membership.sha1_length]; omega)]
   have hl8 : ((crypto.sha1.sha1 (ids.flatMap u64Be)).take 8).length = 8 := by
-    rw [List.length_take]; omega
+    rw [List.length_take, membership.sha1_length]; omega
   wp_apply (hUint _ ((crypto.sha1.sha1 (ids.flatMap u64Be)).take 8) [] (DFrac.own 1) hl8)
     $$ [Hh] as Hh
   · rw [List.append_nil]; iexact Hh

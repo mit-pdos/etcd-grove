@@ -92,6 +92,7 @@ axiom conversion.EnforcePtr.wp_proof
 axiom corev1.Node.DeepCopyObject.wp_proof
 axiom corev1.Pod.DeepCopyObject.wp_proof
 axiom corev1.Resource.wp_proof
+axiom crypto.fips140.Enabled.wp_proof
 axiom dataDirAbsent
 axiom dataDirFresh
 axiom dataDirsApart

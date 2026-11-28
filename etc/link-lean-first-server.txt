@@ -5,6 +5,9 @@
 # verify.Verify calls (proved, etcdstorage 2026-11-20).
 binary_bigEndian__Uint64:
 binary_bigEndian__PutUint64:
+# (etcd#21804) `crypto/fips140.Enabled` (names-only in Perennial), the hash choice of
+# membership's computeMemberID and genID
+fips140_Enabled:
 os_Getenv:
 strings_ToLower:
 verify_IsVerificationEnabled: os_Getenv strings_ToLower
@@ -929,11 +932,11 @@ membership_WithMaxLearners:
 membership_ClusterOptions__applyOpts:
 membership_newClusterOpts: membership_ClusterOptions__applyOpts
 membership_NewCluster: membership_newClusterOpts
-membership_computeMemberID: types_URLs__StringSlice+P =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join =_root_.Perennial.crypto.sha1.wp_Sum binary_bigEndian__Uint64
+membership_computeMemberID: types_URLs__StringSlice+P =_root_.Perennial.sort.wp_Strings =_root_.Perennial.strings.wp_Join =_root_.Perennial.crypto.sha1.wp_Sum binary_bigEndian__Uint64 fips140_Enabled
 membership_newMember: types_URLs__StringSlice+P
 membership_NewMember: membership_computeMemberID membership_newMember
 membership_RaftCluster__MemberIDs: sort_Sort types_IDSlice__Len types_IDSlice__Less types_IDSlice__Swap
-membership_RaftCluster__genID: membership_RaftCluster__MemberIDs binary_bigEndian__PutUint64 binary_bigEndian__Uint64 =_root_.Perennial.crypto.sha1.wp_Sum
+membership_RaftCluster__genID: membership_RaftCluster__MemberIDs binary_bigEndian__PutUint64 binary_bigEndian__Uint64 =_root_.Perennial.crypto.sha1.wp_Sum fips140_Enabled
 membership_NewClusterFromURLsMap: membership_NewCluster membership_NewMember membership_RaftCluster__genID
 membership_RaftCluster__MemberByName: Member__Clone
 etcdserver_isMemberBootstrapped: ?

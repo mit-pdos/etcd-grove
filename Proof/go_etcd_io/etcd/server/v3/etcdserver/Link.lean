@@ -311,6 +311,7 @@ public import Proof.internal.filepathlite.lazybuf__index
 public import Proof.internal.filepathlite.lazybuf__string
 public import Proof.internal.filepathlite.postClean
 public import Proof.internal.filepathlite.volumeNameLen
+public import Proof.crypto.fips140.Enabled
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstCompareKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpKey
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.firstOpLease
@@ -1898,6 +1899,10 @@ theorem membership.wp_NewCluster :
     membership.NewCluster.spec (GF := GF) (hG := hG) :=
   membership.NewCluster.wp_proof membership.wp_newClusterOpts
 
+theorem crypto.fips140.wp_Enabled :
+    crypto.fips140.Enabled.spec (GF := GF) (hG := hG) :=
+  crypto.fips140.Enabled.wp_proof
+
 theorem types.IDSlice.wp_Len :
     types.IDSlice.Len.spec (GF := GF) (hG := hG) :=
   types.IDSlice.Len.wp_proof
@@ -1916,7 +1921,7 @@ theorem membership.RaftCluster.wp_MemberIDs :
 
 theorem membership.RaftCluster.wp_genID :
     membership.RaftCluster.genID.spec (GF := GF) (hG := hG) :=
-  membership.RaftCluster.genID.wp_proof membership.RaftCluster.wp_MemberIDs binary.bigEndian.wp_PutUint64 binary.bigEndian.wp_Uint64 _root_.Perennial.crypto.sha1.wp_Sum
+  membership.RaftCluster.genID.wp_proof membership.RaftCluster.wp_MemberIDs binary.bigEndian.wp_PutUint64 binary.bigEndian.wp_Uint64 _root_.Perennial.crypto.sha1.wp_Sum crypto.fips140.wp_Enabled
 
 theorem membership.RaftCluster.wp_MemberByName :
     membership.RaftCluster.MemberByName.spec (GF := GF) (hG := hG) :=
@@ -3783,7 +3788,7 @@ theorem types.URLs.wp_StringSliceP :
 
 theorem membership.wp_computeMemberID :
     membership.computeMemberID.spec (GF := GF) (hG := hG) :=
-  membership.computeMemberID.wp_proof types.URLs.wp_StringSliceP _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join _root_.Perennial.crypto.sha1.wp_Sum binary.bigEndian.wp_Uint64
+  membership.computeMemberID.wp_proof types.URLs.wp_StringSliceP _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join _root_.Perennial.crypto.sha1.wp_Sum binary.bigEndian.wp_Uint64 crypto.fips140.wp_Enabled
 
 theorem membership.wp_newMember :
     membership.newMember.spec (GF := GF) (hG := hG) :=

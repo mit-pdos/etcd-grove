@@ -59,7 +59,9 @@ imports = ["!*", "models.lab/jsoncodec", "errors", "path", "sort", "sync", "go.u
   # (metric-vecs, 2026-11-19) `ClusterVersionMetrics`' translated initializer
   "github.com/prometheus/client_golang/prometheus",
   # (etcd-dist D2; claim #34 stage 2) the ids' hashes and the error messages
-  "crypto/sha1", "encoding/binary", "fmt", "strings", "time", "go.etcd.io/raft/v3"]
+  "crypto/sha1", "encoding/binary",
+  # (etcd#21804) the hash selected by `crypto/fips140.Enabled()` (SHA-256 in FIPS mode)
+  "crypto/fips140", "crypto/sha256", "fmt", "strings", "time", "go.etcd.io/raft/v3"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

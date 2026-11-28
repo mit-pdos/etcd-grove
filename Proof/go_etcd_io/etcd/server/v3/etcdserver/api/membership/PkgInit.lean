@@ -20,6 +20,9 @@ public import Perennial.Proof.encoding.binary.Base
 public import Perennial.Proof.fmt.Base
 public import Perennial.Proof.strings.Base
 public import Perennial.Proof.time.Base
+-- (etcd#21804) `computeMemberID`'s and `genID`'s hash choice (`crypto/fips140.Enabled`, `crypto/sha256`)
+public import Perennial.Proof.crypto.fips140.Base
+public import Perennial.Proof.crypto.sha256.Base
 
 @[expose] public section
 

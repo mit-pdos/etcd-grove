@@ -13,6 +13,8 @@ public import Spec.encoding.binary.bigEndian__Uint64
 public import Perennial.Spec.sort.Strings
 public import Perennial.Spec.strings.Join
 public import Perennial.Spec.crypto.sha1.Sum
+public import Spec.crypto.fips140.Enabled
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.HashBytes
 
 @[expose] public section
 
@@ -24,11 +26,6 @@ namespace Perennial
 namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProofMode
-
-/-- SHA-1's digest has 20 bytes. -/
-theorem membership.sha1_length (m : List w8) : (crypto.sha1.sha1 m).length = 20 := by
-  unfold crypto.sha1.sha1
-  simp [crypto.sha1.bytes32]
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -42,7 +39,8 @@ theorem membership.computeMemberID.wp_proof
     (hSort : sort.Strings.spec (GF := GF) (hG := hG))
     (hJoin : strings.Join.spec (GF := GF) (hG := hG))
     (hSum : crypto.sha1.Sum.spec (GF := GF) (hG := hG))
-    (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG)) :
+    (hU64 : binary.bigEndian.Uint64.spec (GF := GF) (hG := hG))
+    (hEn : crypto.fips140.Enabled.spec (GF := GF) (hG := hG)) :
     membership.computeMemberID.spec (GF := GF) (hG := hG) := by
   intro sl us token Hfips Hplain Hlen Hbytes
   wp_start as #Hus
@@ -81,28 +79,30 @@ theorem membership.computeMemberID.wp_proof
   wp_apply (wp_slice_append (V := w8)) $$ [Hbs Hbcap Hts] as %bs2 ⟨Hbs2, -, -⟩
   · iframe
   (try wp_auto)
+  -- `fips140.Enabled()`: `false`
+  ihave #Hfp : isPkgInit (PROP := IProp GF) pkg_id.crypto.fips140 $$ []
+  · iPkgInit
+  wp_apply (hEn Hfips)
+  (try wp_auto)
   -- `sha1.Sum(b)`
   wp_apply (hSum bs2 (DFrac.own 1) _ Hfips) $$ [Hbs2] as Hbs2
   · iframe #; iframe Hbs2
   (try wp_auto)
+  -- `copy(hash[:], h[:8])`: the digest's first eight bytes, then the zeros
+  have hz : (zero_val (GoArray w8 20)).arr = List.replicate 20 (zero_val w8) := rfl
+  ihave Hdst := membership.array_slice0 hash_ptr 20 _ (by decide) $$ hash
+  ihave Hsrc := membership.array20_prefix8 h_ptr _ $$ h
+  rw [hz]
+  wp_apply (wp_slice_copy _ _ _ _ (DFrac.own 1)) $$ [Hdst Hsrc] as %n ⟨-, Hdst, -⟩
+  · iframe
+  ihave hash := membership.slice0_array hash_ptr 20 _ ⟨by decide, by decide⟩ $$ Hdst
+  (try wp_auto)
   -- `binary.BigEndian.Uint64(hash[:8])`
-  ihave Hsl := slice_array (GF := GF) hash_ptr _ _ (by simp [membership.sha1_length]) $$ hash
-  icases (ownSlice_slice (V := w8) (W64 0) (W64 8) _ _ _
-    ⟨by decide, by decide, by simp; decide⟩).1 $$ Hsl with ⟨-, Hmid, -⟩
-  have hsub : subslice (sint.nat (W64 0)) (sint.nat (W64 8))
-      (crypto.sha1.sha1 (([] : GoString).intercalate xs' ++ token)) =
-      (crypto.sha1.sha1 (([] : GoString).intercalate xs' ++ token)).take 8 ++ [] := by
-    simp only [subslice, List.append_nil]
-    rfl
-  -- `hash[:8]` of the array, as the program computes it
-  have hsl : slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) hash_ptr) (W64 8 - W64 0) (W64 20 - W64 0) =
-      slice.slice (slice.mk hash_ptr (W64 20) (W64 20)) w8 (W64 0) (W64 8) := rfl
-  ihave Hmid' : (slice.mk (arrayIndexRef w8 (sint.Z (W64 0)) hash_ptr) (W64 8 - W64 0) (W64 20 - W64 0) ↦*
-      ((crypto.sha1.sha1 (([] : GoString).intercalate xs' ++ token)).take 8 ++ []) : IProp GF) $$ [Hmid]
-  · rw [hsl, ← hsub]; iexact Hmid
+  ihave Hmid := membership.array20_prefix8 hash_ptr _ $$ hash
+  rw [membership.copy8_take _ (by rw [membership.sha1_length]; omega)]
   wp_apply (hU64 _ ((crypto.sha1.sha1 (([] : GoString).intercalate xs' ++ token)).take 8) []
-    (DFrac.own 1) (by simp [membership.sha1_length])) $$ [Hmid'] as Hmid
-  · iframe #; iexact Hmid'
+    (DFrac.own 1) (by simp [membership.sha1_length])) $$ [Hmid] as Hmid
+  · iframe #; rw [List.append_nil]; iexact Hmid
   (try wp_auto)
   have hid : beToU64 ((crypto.sha1.sha1 (([] : GoString).intercalate xs' ++ token)).take 8) =
       membership.memberIDOf (us.map membership.urlStrOf) token := by

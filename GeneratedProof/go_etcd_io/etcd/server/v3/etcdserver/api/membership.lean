@@ -2,7 +2,9 @@
 module
 
 public import Perennial.Proof.ProofPrelude
+public import Perennial.GeneratedProof.crypto.fips140
 public import Perennial.GeneratedProof.crypto.sha1
+public import Perennial.GeneratedProof.crypto.sha256
 public import Perennial.GeneratedProof.encoding.binary
 public import GeneratedProof.encoding.json
 public import Perennial.GeneratedProof.errors

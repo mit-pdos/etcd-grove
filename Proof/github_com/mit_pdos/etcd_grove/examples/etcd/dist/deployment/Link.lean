@@ -29,6 +29,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.needsNoExpiry
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.needsSoleWriter
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.writesKeys
+public import Proof.crypto.fips140.Enabled
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.NewMemberOne
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.computeMemberIDOne
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.newMemberOne
@@ -61,6 +62,10 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.membership.Assumptions] [_roo
 theorem binary.bigEndian.wp_Uint64 :
     EtcdGrove.binary.bigEndian.Uint64.spec (GF := GF) (hG := hG) :=
   EtcdGrove.binary.bigEndian.Uint64.wp_proof
+
+theorem crypto.fips140.wp_Enabled :
+    EtcdGrove.crypto.fips140.Enabled.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.crypto.fips140.Enabled.wp_proof
 
 theorem wp_grantsLeases :
     EtcdGrove.etcd_dist.grantsLeases.spec (GF := GF) (hG := hG) :=
@@ -148,7 +153,7 @@ theorem types.URLs.wp_StringSlicePlain :
 
 theorem membership.wp_computeMemberIDOne :
     EtcdGrove.membership.computeMemberID.specOne (GF := GF) (hG := hG) :=
-  EtcdGrove.membership.computeMemberID.wp_proofOne types.URLs.wp_StringSlicePlain _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join _root_.Perennial.crypto.sha1.wp_Sum binary.bigEndian.wp_Uint64
+  EtcdGrove.membership.computeMemberID.wp_proofOne types.URLs.wp_StringSlicePlain _root_.Perennial.sort.wp_Strings _root_.Perennial.strings.wp_Join _root_.Perennial.crypto.sha1.wp_Sum binary.bigEndian.wp_Uint64 crypto.fips140.wp_Enabled
 
 theorem types.URLs.wp_StringSlice :
     EtcdGrove.types.URLs.StringSlice.spec (GF := GF) (hG := hG) :=
