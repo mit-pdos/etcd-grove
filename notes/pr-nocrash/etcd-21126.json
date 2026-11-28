@@ -1,0 +1,21 @@
+{
+  "pr": 21126,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21126",
+  "fork_branch": "pr-21126-nocrash-goose-lean",
+  "start_utc": "2026-11-28T02:51:18Z",
+  "end_utc": "2026-11-28T03:34:00Z",
+  "vm_builds": 9,
+  "vm_build_seconds": 2198,
+  "lean_files_changed": 2,
+  "lean_lines_added": 66,
+  "lean_lines_removed": 32,
+  "generated_lines_added": 20,
+  "generated_lines_removed": 8,
+  "go_conflicts": 0,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "functions_reproved": ["lessor.closeRequireLeader"],
+  "spec_changes": ["lessor.closeRequireLeader.spec: docstring only (mentions the deletion); statement unchanged"]
+}
