@@ -128,7 +128,7 @@ theorem ifaceNoPanic_loc (T : go.GoType) (p : Loc) : ifaceNoPanic (interface.mkO
   intro ti h
   simp only [interface.mkOk, GoInterface.ok.injEq] at h
   subst h
-  rfl
+  exact isPanic_intoVal _
 
 end nopanic
 

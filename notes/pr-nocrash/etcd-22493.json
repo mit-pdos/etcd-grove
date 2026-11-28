@@ -1,1 +1,41 @@
-{"pr":22493,"outcome":"stuck","branch":"pr-nocrash/etcd-22493","fork_branch":"pr-22493-nocrash-goose-lean","start_utc":"2026-11-27T21:05:04Z","end_utc":"2026-11-27T21:37:08Z","go_conflicts":0,"note":"stopped before the diagnostic full build finished; see etcd-22493.md"}
+{
+ "pr": 22493,
+ "branch": "pr-nocrash/etcd-22493",
+ "fork_branch": "pr-22493-nocrash-goose-lean",
+ "outcome": "proved-new-axioms",
+ "first": {
+  "outcome": "stuck",
+  "start_utc": "2026-11-27T21:05:04Z",
+  "end_utc": "2026-11-27T21:37:13Z",
+  "vm_builds": 9,
+  "vm_build_seconds": 600,
+  "lean_files_changed": 22,
+  "lean_lines_added": 384,
+  "lean_lines_removed": 60,
+  "go_conflicts": 0
+ },
+ "followup": {
+  "outcome": "proved-new-axioms",
+  "start_utc": "2026-11-28T07:31:58Z",
+  "end_utc": "2026-11-28T07:53:54Z",
+  "started_at": "eb199f573d",
+  "vm_builds": 6,
+  "vm_build_seconds": 977,
+  "lean_files_changed": 1,
+  "lean_lines_added": 1,
+  "lean_lines_removed": 1,
+  "total_lean_files_changed": 23,
+  "total_lean_lines_added": 384,
+  "total_lean_lines_removed": 60,
+  "new_axioms": [
+   "auth.NewAuthStore.wp_proof (strengthened post: tokenProvider field read-only; etcd's own code, flagged)",
+   "etcd_dist.NewServer_dist.wp_proof (text unchanged; meaning grows through sealed srvRevokeBuilt)"
+  ],
+  "checks": {
+   "lake_build": "green (29731 jobs)",
+   "etcd_dist_tcb_check": "pass (142 axioms, 0 sorries)",
+   "tcb_baseline_check": "pass",
+   "statement_diff": "empty"
+  }
+ }
+}
