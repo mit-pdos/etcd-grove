@@ -982,7 +982,7 @@ kit's `Link` are the next batches.
   `rpcInit_access`) from the command's.
 - Counts (`etc/theorem-loc.py hraft_nocrash_robust`): see `notes/STATUS.md`'s entry.
 
-## hraft_robust: R0 (branch `hraft-r0/2026-11-28`, pending approval, #48)
+## hraft_robust: R0 (branch `hraft-r0/2026-11-28`; approved by zeldovich, 2026-11-28, #48)
 
 The plan: `/shared/tmp/ps2/hraft/PLAN-ROBUST.md`, decisions (a)-(g) asked on #48 (7237258330). R0 is the Go
 and the statement, with no proof; nothing of it lands before coordinator-E approves the packet on #48.
@@ -1029,3 +1029,28 @@ premise, the extensions, the trust), over `TopLevelCrashDefs.lean` (hand-written
 `stableMachines`, `fsOf`, `hraftDataDir`; kitgen's `TopLevelDefs.lean` unchanged): `Robust (crashServers σ)
 (stableMachines σ) g hraftThreadBound hraftStepBound` over `kvraftExts`, premise: `/var/lib/hraft` an empty
 root on each server's machine. Witness: `hraft_robust.premisesSat` (`TopLevelWitness.lean`). Built on the VM.
+
+## hraft_robust: the kit's and the fork's Go changes (approved by zeldovich, 2026-11-28)
+
+Every Go change `hraft_robust` rests on, beyond upstream v1.8.0 and the no-crash kit (`## Deviations from
+upstream v1.8.0`, the S-stage kit changes above):
+- **Fork fix 1** (#728): `NewRaft`'s configuration scan from `snapshotIndex+1`, the latest configuration committed
+  when the restored commit index reaches it (`issues/hraft-restore-committed-logs-config`).
+- **Fork fix 2** (our #721 fix): `NewRaft` finishes an interrupted install's discard
+  (`issues/hraft-installsnapshot-crash-keeps-log`).
+- **Fork fix 3** (#746, PR #747's order): `persistVote` writes `LastVoteCand` before `LastVoteTerm`
+  (`issues/hraft-persistvote-torn-vote`).
+- **Fork fix 4** (found by the proof, R4a): `NewRaft` raises `lastLog` to the restored snapshot's last entry when the
+  log store ends below it, as `installSnapshot` does (`issues/hraft-restart-empty-log-config-rollback`).
+- **The crash kit** (R0, above): `disk`, `rserver.ServerR` (marker `dir/n0` written last, ack after persisting n0,
+  `Fresh` stores on a first start, `RestoreCommittedLogs` drawn per start, restart over `Open`), `cmd/rserver1..6`.
+- **R6's reorder** (pending its landing): `ServerR` creates the transport, the rpc server and registers the receiver
+  after `readN0`/the n0 wait (both paths), not before: the proof names the drawn protocol at `rpctransport.New`
+  (no behavior change: nothing is served before `Accept`).
+
+## hraft_robust: L2 (landed 2026-11-28)
+Raft re-proved over the crash state (R2-R5), the disk (R3), `RestoreCommittedLogs` either way (rcl), the snapshot
+Close's crash law (sw), the kit's Link with the disk and the bodied `durable` copy, `rserver`'s helpers and the
+`cmd/rserver*` boots (kitgo), the thread-bounded crash bridge `Net.robust_of_netFsBootT` and `hraft_robust_of`
+(r7). Left: R6 (`rserver.ServerR`, its per-generation crash cell, `rsrvPc_first`/`rsrvPc_crashBoot`), then
+`hraft_robust` itself. State: `/shared/tmp/ps2/hraft/robust/HANDOFF.md`.

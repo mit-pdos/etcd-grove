@@ -9777,3 +9777,47 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Change.** As listed; every caller re-proved; `hraft_nocrash_robust` unchanged and proved (`#print axioms`: Lean's
   three plus Net's two interim initializer axioms).
 - **Decision.** The lead (design changes inside raft and its kit), coordinator-E for fork fix 4 (#48 7238885945).
+
+## 2026-11-28: hashicorp/raft's `RestoreCommittedLogs` on (hraft_robust rcl)
+- **Spec.** `cfgOk`, `raftImm` (`Dsverify/Proof/github_com/hashicorp/raft/core/Defs.lean`); `NewRaft.spec`;
+  `Raft.restoreFromCommittedLogs.spec`; `Raft.processLogs.spec`, `Raft.config.spec` (now over `isRaftCore`, new in
+  core/Defs with laws in core/Laws); `hraftnet.raftConfig.spec`.
+- **Defect.** `cfgOk` required `RestoreCommittedLogs = false`, but the robust kit (`rserver`) draws it at random, so
+  `hraft_robust` needs NewRaft for both values. With it on, `restoreFromCommittedLogs` returns `ErrIncompatibleLogStore`
+  unless the log store is a `CommitTrackingLogStore`. It also runs `processLogs` (spec: `isRaft`) while NewRaft still pins
+  `lastLock`'s fields, and `isRaft` excludes that pin.
+- **Evidence.** api.go:613-631, 722-753 (fork with fixes 1-4); raft.go:1349 (`tryStageCommitIndex` reads the field at run
+  time).
+- **Change.** `cfgOk` loses the clause. `raftImm`'s field becomes `∃ rcl, ↦□ rcl`. `NewRaft.spec` gains
+  `⌜c.RestoreCommittedLogs' = false ∨ go.typeSetContains logsI.ty CommitTrackingLogStore.ty = true⌝`.
+  `restoreFromCommittedLogs.spec`: over `isRaftCore`, `srvV s`, `fsmProd a`, applied ½ a, comp ½ c (c ≤ a, s.cidx ≤ a). Its post
+  is `∃ k, (rcl off ∧ k = s.cidx) ∨ (rcl on ∧ k ≤ s.dur.1)`, `srvV {s with cidx := k}`, `fsmProd`/applied at `max a k`.
+  `isRaft ⊣⊢ isRaftCore ∗ dghostVar llb discard none` (`isRaft_iff_core`; a `Frame` instance, so no call site changed).
+  `processLogs.spec` and `config.spec` take `isRaftCore`. `hraftnet.raftConfig.spec`'s post adds `RestoreCommittedLogs = false`
+  (that kit's `InmemStore` is not commit-tracking). `tryStageCommitIndex.spec` is unchanged, proved for both values.
+- **Decision.** The lead (Q1, 2026-11-28: isRaftCore rather than a Go reorder). Applied on hraft-robust-rcl/2026-11-28
+  (74509edca4, c4c5f5cdfa, 98a51a0041).
+
+## 2026-11-28: raft's snapshot close obligation carries the crash's link; snapstore.New for every Qc (hraft_robust, sw)
+
+- **Spec.** `snapWin` (core/Defs, the snapshot store's `Qc`); `examples/snapstore` `New.spec`.
+- **Defect.** A crash in a snapshot `Close`'s window (rename done, directory sync not) may keep the new file:
+  the durable store's crash lemma (`snapsCrash`) gives back `snapWin m b` and an image at `newerSnap X.lat m b`,
+  but `snapWin` (the latest's facts and `durLb x ∨ snapFollow x st`, persistent only) did not determine the
+  crash state at that latest: an install's Close needs the main goroutine's view (no term step, no discard),
+  its pending-install record, its `lastApplied` half and the compaction frontier to record the discard and
+  keep `latestDur`; the snapshot goroutine's needs `applLb x` to exclude a pending install (r6x R3). And
+  `snapstore.New` fixed `Qc` at creation, before `raft_arm` allocates the crash-state names `snapWin` now names.
+- **Evidence.** `core/SnapFire.lean`: `dead_snapfire` proved from the new `snapWin`; the commits
+  (`takeSnapshot`, `installSnapshot` through `snapInst_commit` = `install_commit` unchanged) re-proved.
+  (a) of r6x R3 is true: both snapshots are committed (`CIdx`), committed terms grow with the index
+  (`CIdx_term_mono`), so `newerSnap` never lowers the latest's index (`newerSnap_cases`).
+- **Change.** `snapWin m b := ⌜|b|<2^63⌝ -∗ latestOk (some (m,b)) ∗ (snapOwnW m ∨ snapInstW m)`:
+  `snapOwnW` = `durLb x ∗ applLb x ∗ compLb x` (persistent, from `Persist`); `snapInstW` = `∃ s a c dp`,
+  `srvVPq s none none`, `applied ½ a`, `comp ¼ c`, `pend ½ none`, `pw ½ none`, `snapFollow x st`,
+  `dpRes s dp`, `⌜a < x ∧ c ≤ a ∧ install_prep's case for dp⌝` (the install keeps the other quarters in its
+  `Qx`; the branches exclude each other by `compLb x` against `comp` at `c < x`). `snapstore.New`'s post:
+  `∃ own, (∀ Qc, isSnapStore … own eof Qc) ∗ own none` (stronger: the in-memory store holds no `Qc`).
+  Callers: `takeSnapshot`, `installSnapshot`, hraftnet `Server` (Qc chosen after the arm; BootstrapCluster at
+  `True`). `hraft_nocrash_robust` unchanged.
+- **Decision.** The hraft_robust lead (raft-internal design, statements outside the top-level unchanged).
