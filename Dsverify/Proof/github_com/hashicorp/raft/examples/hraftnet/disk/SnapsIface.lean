@@ -187,25 +187,8 @@ variable [raft_sem : github_com.hashicorp.raft.Assumptions]
 Go slice's length: `snaps_isSnapStore`'s `hQc` at `snapWin γ rc i`. -/
 theorem snapWin_hQc (γ : gprot.GNames) (rc : RCtx GF) (i : SID) (m : SnapshotMeta) (b : List w8)
     (hb : b.length < 2 ^ 63) :
-    snapWin γ rc i m b ⊢ (∃ svs : List Server, m.Configuration'.Servers' ↦*□ svs) ∗ snapWin γ rc i m b := by
-  iintro Hw
-  iunfold snapWin at Hw
-  ihave H := Hw $$ %hb
-  simp only [latestOk]
-  icases H with ⟨⟨HC, HP, ⟨%ss, #Hcv, Hsc⟩, %Hp⟩, Hd⟩
-  iunfold cfgVal at Hcv
-  icases Hcv with ⟨#Hs, %Hok⟩
-  isplitr
-  · iexists ss; iexact Hs
-  · unfold snapWin
-    iintro %_
-    isplitl [HC HP Hsc]
-    · simp only [latestOk]
-      iframe HC HP
-      isplitl [Hsc]
-      · iexists ss; iframe Hsc; unfold cfgVal; iframe #; ipureintro; exact Hok
-      · ipureintro; exact Hp
-    · iexact Hd
+    snapWin γ rc i m b ⊢ (∃ svs : List Server, m.Configuration'.Servers' ↦*□ svs) ∗ snapWin γ rc i m b :=
+  snapWin_servers γ rc i m b hb
 
 end raftWin
 

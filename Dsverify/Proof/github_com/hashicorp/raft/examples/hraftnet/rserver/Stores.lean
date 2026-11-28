@@ -168,10 +168,10 @@ theorem stWin_dur (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.dur = rc'.d
     stWin γ rc i = stWin γ rc' i := by
   cases rc; cases rc'; simp only at h; subst h; rfl
 
-/-- Raft's snapshot close obligation depends on its context only through `snapP`. -/
-theorem snapWin_snapP (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.snapP = rc'.snapP) :
-    snapWin γ rc i = snapWin γ rc' i := by
-  cases rc; cases rc'; simp only at h; subst h; rfl
+/-- Raft's snapshot close obligation depends on its context only through `snapP` and `dur` (sw's `snapWin`). -/
+theorem snapWin_snapP (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.snapP = rc'.snapP)
+    (h' : rc.dur = rc'.dur) : snapWin γ rc i = snapWin γ rc' i := by
+  cases rc; cases rc'; simp only at h h'; subst h h'; rfl
 
 /-- **The disk's log contract over raft's family**, once armed, at any raft context with the generation's `dur`. -/
 theorem rg_isLogStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc : rc.dur = rg.dn)
@@ -207,14 +207,14 @@ theorem rg_isStableStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc :
 
 /-- **The snapshot store's contract over raft's close obligation**, once armed. -/
 theorem rg_isSnapStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF)
-    (hrc : rc.snapP = snapP (K.γs n) (K.fcs n)) (x : GoInterfaceOk) (own : SnapLatest → IProp GF)
-    (eof : GoInterface) :
+    (hrc : rc.snapP = snapP (K.γs n) (K.fcs n)) (hdur : rc.dur = rg.dn) (x : GoInterfaceOk)
+    (own : SnapLatest → IProp GF) (eof : GoInterface) :
     isSnapStore x own eof (rgQc K j n rg) ∗ armedP rg ⊢
       isSnapStore x own eof (snapWin (K.γs n) rc (sidJ j)) := by
   iintro ⟨#H, #Ha⟩
   iapply isSnapStore_conv $$ [H]
   iframe H
-  rw [snapWin_snapP (K.γs n) rc (rcW K n rg.dn) (sidJ j) hrc]
+  rw [snapWin_snapP (K.γs n) rc (rcW K n rg.dn) (sidJ j) hrc hdur]
   iintro !> %m %b
   unfold rgQc
   isplitr
