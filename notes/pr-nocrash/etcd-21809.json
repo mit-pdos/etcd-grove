@@ -1,0 +1,5 @@
+{"pr": 21809, "outcome": "no-proof-change", "branch": "pr-nocrash/etcd-21809", "fork_branch": "pr-21809-nocrash-goose-lean",
+ "start_utc": "2026-11-28T02:47:43Z", "end_utc": "2026-11-28T03:01:58Z", "vm_builds": 1, "vm_build_seconds": 763,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "go_conflicts": 0,
+ "theorem_axioms_unchanged": true, "new_axioms": [], "axioms_rereviewed": [], "spec_changes": [], "functions_reproved": [],
+ "summary": "NewCtxClient (one line: callOpts: defaultCallOpts) is translated names-only and not reached by the proof; retranslation changed no file; full build and etcd-dist TCB check green."}
