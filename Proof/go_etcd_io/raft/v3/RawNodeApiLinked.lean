@@ -34,6 +34,9 @@ public import Proof.go_etcd_io.raft.v3.RawNode__ReportUnreachableAbs
 public import Proof.go_etcd_io.raft.v3.RawNode__ReadIndexAbs
 public import Proof.go_etcd_io.raft.v3.RawNode__TransferLeaderAbs
 import all Proof.go_etcd_io.raft.v3.InvRawnode
+import all Proof.go_etcd_io.raft.v3.InvNode
+import all Proof.go_etcd_io.raft.v3.RawNodeStartSpec
+import Proof.go_etcd_io.raft.v3.InvApi
 
 @[expose] public section
 
@@ -211,20 +214,20 @@ theorem rawNode_vote : rawNode_vote.law (GF := GF) := by
   unfold slotInv
   iinv Hslot with Hb Hclose
   unfold slotBody
-  icases Hb with ⟨%γs', %E', %g, %Mq, >%Hγs', >Hsh', >#Hfr, Hai, >Hv', >Hg, >Hq, >%Hdom, >%Hcur,
-    >%Hb⟩
+  icases Hb with ⟨%γs', %E', %g, %hd, %Q, %Mq, >%Hγs', >Hsh', >#Hfr, Hai, Hav, >Hv', >Hg, >Hq,
+    >%Hok⟩
   icases durShares_agree γ id _ _ E E' $$ Hsh Hsh' with ⟨Hsh, Hsh', %HEE⟩
   subst HEE
   ihave #Hvt : isVote (GF := GF) γ id S.term S.vote $$ []
   · iunfold durFrags at Hfr
     icases Hfr with ⟨#Hvs, -⟩
     iapply BigSepM.bigSepM_lookup (Φ := fun t c => isVote (GF := GF) γ id t c) Hlk $$ Hvs
-  imod Hclose $$ [Hsh' Hai Hv' Hg Hq] with -
+  imod Hclose $$ [Hsh' Hai Hav Hv' Hg Hq] with -
   · inext
-    iexists γs', E, g, Mq
+    iexists γs', E, g, hd, Q, Mq
     isplitr; · ipureintro; exact Hγs'
-    iframe Hsh' Hfr Hai Hv' Hg Hq
-    ipureintro; exact ⟨Hdom, Hcur, Hb⟩
+    iframe Hsh' Hfr Hai Hav Hv' Hg Hq
+    ipureintro; exact Hok
   imodintro
   isplitr
   · iintro !> -; iexact Hvt
@@ -602,7 +605,7 @@ theorem RawNode.ReportUnreachable.wp_apiProof
     (RawNode.ReportUnreachable.wp_absProof wp_raft_Step wp_MessageType_Enum)
 
 /-- **`NewRawNode` restarting into `rawNode` at a mode without snapshots or configuration
-changes**: `NewRawNode.restartAtSpec (some md)` (`NewRawNode_restartAt_impl`), the ghost prefix
+changes**, either storage-write mode: `NewRawNode.restartAtSpec (some md)` (`NewRawNode_restartAt_impl`), the ghost prefix
 empty at the boundary `base0` (`RestartScopeOk`'s snapshots conjunct). -/
 theorem NewRawNode.wp_proofRestartAtApi
     (wp_NewRawNode : NewRawNode.spec (GF := GF) (hG := hG)) :
@@ -612,8 +615,8 @@ theorem NewRawNode.wp_proofRestartAtApi
     Ha1 Ha2 Hboot Hcs Hnsm Htlk HtrC HSh Hsc x
   wp_start_folded as ⟨Hc, Hlg, Hcl, Hvac, Hfits, HrS, Hconf, Hrs, #Hcap⟩
   wp_apply (ApiImpl.RawNodeStart.NewRawNode_restartAt_impl (some md) wp_NewRawNode γ N c cv lok si
-      σ csm a m S F SV hSV H1 H2 H3 H4 H5 H6 H7 H8 H9 Hmx Happ Ha1 Ha2 Hboot Hcs Hnsm Htlk HtrC HSh
-      (fun md' h => by cases h; exact Hsc) x)
+      σ csm a m S F SV hSV H1 H2 H3 H4 H5 H6 H7 H8 Hmx Happ Ha1 Ha2 Hboot Hcs Hnsm Htlk HtrC HSh
+      (fun md' h => by cases h; exact Hsc) H9 x)
     $$ [Hc Hlg Hcl Hvac Hfits HrS Hconf Hrs]
     as %rn %err ⟨%Herr, %l, %sn, %g, %K, %fp, Hrn, %Hfp, #Hcm, %Hl, Hgen, Hfree, HrS, HF⟩
   · iframe Hc Hlg Hcl Hvac Hfits HrS Hconf Hrs
@@ -625,6 +628,36 @@ theorem NewRawNode.wp_proofRestartAtApi
   unfold rawNode
   iframe Hrn Hcm Hgen Hfree HrS HF
   ipureintro; exact Hl
+
+/-- (antithesis parity B2) **`StorageHolds_durContents.law`**: a durable state's own contents hold
+it, conjunct by conjunct (the base's term at the base, `entsFrom` at its own base the whole log). -/
+theorem StorageHolds_durContents_holds : StorageHolds_durContents.law := by
+  intro S hb hw
+  refine ⟨Int.le_refl _, plogTermAt_base _ _, ?_, rfl, rfl, hb, hw, Nat.le_refl _, ?_, ?_⟩
+  · show S.ents = S.ents.drop _
+    simp [durContents]
+  · intro sv h
+    simp [durContents] at h
+  · intro h
+    exact absurd rfl h
+
+/-- (antithesis parity B2) **`rawNode_vacate.law`**: `raft_stop` on the node's volatile ghost half
+(`ownStepGhost`'s `ownRaftGhost`), the rest of the node dropped; the vacancy armed at `x` is
+`nodeVacantA`'s body. -/
+theorem rawNode_vacate_holds : rawNode_vacate.law (GF := GF) := by
+  intro md γ rn id rs r qs ip x g E HE
+  unfold Cluster.raftNames at HE ⊢
+  iintro Hnc Hrn Hgv
+  iunfold rawNode at Hrn
+  iNamed Hrn
+  iunfold ownStepGhost at Hghost
+  icases Hghost with ⟨Hg, -⟩
+  imod raft_stop E _ id (toPState s) x g HE $$ Hnc Hgv Hg with ⟨Hnc, Harm⟩
+  imodintro
+  iframe Hnc
+  iunfold EtcdGrove.nodeVacantA
+  iunfold ApiImpl.nodeVacantAU
+  iexact Harm
 
 end specs
 

@@ -434,6 +434,7 @@ theorem node.start.wp_proof
   have HmdR : γ.R.md = scopeMd γ.scope γ.mode := Hrun.2.2.2.2.1
   have Hsn : γ.R.md.snapshots = false := by rw [HmdR]; exact Hb1.2.2.2.2.2.2.1
   have Hcc : γ.R.md.confChanges = false := by rw [HmdR]; exact Hb1.2.2.2.2.2.2.2.1
+  have Hasy : γ.R.md.async = false := by rw [HmdR]; exact Hb1.2.1
   have Hmi := inScope_inflight Hscope
   have HN9 : γ.R.N ≤ 9 := γ.R.hK.2.2
   have Hsh := start_storageHolds γ.R v.dur Hdur
@@ -460,7 +461,7 @@ theorem node.start.wp_proof
       (fun K => iprop(memStorMeta ms γs (HardStateM.mk v.dur.term v.dur.vote v.dur.commit) ∗
         memStorInvP ms γs (antJ γ.raft K))) (snapshotValid γ.raft)
       (fun _ => .rfl) Hcv rfl rfl (inflight_lt Hmi) rfl rfl rfl
-      (Or.inl (by show W64 1048576 ≠ W64 0; decide)) Hb1.2.1 (fun h => absurd Hmd h) (Or.inl rfl)
+      (Or.inl (by show W64 1048576 ≠ W64 0; decide)) (Hb1.2.1.trans Hasy.symm) (fun h => absurd Hmd h) (Or.inl rfl)
       Hb0 (Nat.zero_le _) Hbl' Hcsi Hns TraceLoggerOk_nil Htr Hsh Hrso x
   wp_apply HNR
     $$ [«$a0» Hrst Hvac Hrs Hconf Hcl Hrfit] as %rn' %err ⟨%Herr, %l, %sn, %g, %K, Hrn, Hcmt, %Hl, Hgv,

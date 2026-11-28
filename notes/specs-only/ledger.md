@@ -9204,3 +9204,72 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   retryApplyOk`). No top-level statement changes.
 - **Decision.** (1) option (a) and (2) decided by the user (through the coordinator, 2026-11-26); (2) with an
   independent axiom review before landing (`notes/axiom-review/s3-interceptor.md`).
+
+## 2026-11-27: B2 raft statements, round 2 (antithesis parity B2, #33)
+
+- **Spec.** `stepTypes`, `RawNode.Ready.asyncForm`, `ownRawNodeAt` (`RawNodeAt.lean`), `ownRawNodeAt_ownRawNode.law`,
+  `NewRawNode.restartAtSpec`/`restartAtApiSpec` (`Proof/go_etcd_io/raft/v3/`), the Sim's `RestartR` (`Sim/Stmts.lean`).
+- **Defect.** (i) `stepTypes md` put `MsgStorageAppendResp`/`MsgStorageApplyResp` under `RawNode.Step.form`, whose post
+  keeps `capplied` and gives no effect for a type without `mtypeOf` (vacuous `%Hend`). (ii) `ownRawNodeAt`'s `%Hasync`
+  was `asyncStorageWrites = false` at every scope, so a spec over `rawNode γ md` at `md.async = true` had an
+  unsatisfiable node. (iii) the Sim's `RestartR` did not give the restarted node's empty read queue (design §7 Q8).
+  (iv) E1: `asyncForm` gave a non-leader's early messages `isRaftMsg` only through the write's enter.
+- **Evidence.** (i) `RawNodeAbsSpecs.lean` (`Step.form`'s `%Hend`); (ii) `RawNodeAt.lean`; (iii) `restartR_rd` (rfl);
+  (iv) `isMessage` (`Protocol/GhostState.lean`): only a vote request (`isCamp`), a granted vote (`isVote`) and an
+  accepting acknowledgement (`isAcked`) rest on promises the write enters; every outbox site that queues a message
+  behind the fragments (`Protocol/Refinement.lean`) is of those three types.
+- **Change.** (i) the storage acknowledgements out of `stepTypes` (they are `RawNode.StoreAck.form`'s). (ii) `%Hasync`
+  is `asyncStorageWrites = scAsync sc` (`md.async` in the scope, `false` outside); `ownRawNodeAt_ownRawNode.law`,
+  `restartAtSpec sc` take `scAsync sc = false`, `restartAtApiSpec` `md.async = false` (the async restart is
+  `restartAtApiSpecAsync`). (iii) `RestartR` gives `r0.p.rd.pend = []`. (iv) `asyncForm`'s post gains
+  `"#Hearly" ∷ [∗list] q ∈ ms, ⌜q.st.msg.Type' ≠ MsgVote⌝ -∗ isRaftMsg γ id q.st`; the ghost's `outMsgOk` lets only a
+  `PendTy` message (vote, granted vote, accepting acknowledgement) wait for the fragments (`ownRaftGhost_early_outbox`).
+- **Decision.** (i)-(iii) lead-approved; (iv) option (b), the coordinator's decision (2026-11-27).
+- **Addendum (the harness's asks, lead 2026-11-27).** `asyncForm`'s `%Hout` gains `∀ q ∈ ms, q.st.msg.Type' =
+  MsgVote → la.isSome` (a campaign changes the term and vote, so its `Ready` has a non-empty hard state differing
+  from `prevHardSt`: `needStorageAppendMsg`); new `RawNode.BasicStatus.form`/`.apiSpec` (the hard state handed
+  out the node's term, vote and commit; the role `roleProto`'s). Statements, not yet proved.
+
+## 2026-11-27: B2 raft round 3, (B) the async restart (antithesis parity B2, #33)
+
+- **Spec.** `NewRawNode.spec` (`Spec/go_etcd_io/raft/v3/NewRawNode.lean`), `rawNodeAt` (`InvBoot.lean`),
+  `NewRawNode.restartAtSpec`, `NewRawNode.restartAtApiSpec`, `NewRawNode.restartAtApiSpecAsync`.
+- **Defect.** `NewRawNode.spec` took `cv.AsyncStorageWrites' = false` and its post's `rawNodeAt` fixed the node's
+  `asyncStorageWrites` at `false`, so no restart spec covered an async node (`restartAtApiSpecAsync` unprovable);
+  `restartAtApiSpec` took `md.async = false`.
+- **Evidence.** `NewRawNode` copies `Config.AsyncStorageWrites` into `rn.asyncStorageWrites` and reads it nowhere
+  else (`rawnode.go:51`); the proof's `%Hasync` is that copy (`NewRawNode.lean`).
+- **Change.** `rawNodeAt … s (async : Bool := false)` (`%Hasync` `= async`); `NewRawNode.spec` without the
+  premise, its post's `rawNodeAt … cv.AsyncStorageWrites'` (a strengthening); `restartAtSpec sc` takes
+  `cv.AsyncStorageWrites' = scAsync sc` in place of `cv.AsyncStorageWrites' = false` and `scAsync sc = false`;
+  `restartAtApiSpec` takes `cv.AsyncStorageWrites' = md.async`, without `md.async = false` (a strengthening:
+  the old premises imply it); `restartAtApiSpecAsync` deleted (now `restartAtApiSpec`). `ownRawNode` unchanged:
+  the restart builds `ownRawNodeAt` from `rawNodeAt` directly, and `ownRawNode` stays node.go's synchronous node.
+- **Decision.** Lead-approved (B) (b2raft3, 2026-11-27).
+
+## 2026-11-27: B2 raft round 4, (C) the slot queue and `asyncForm` restated (antithesis parity B2, #33)
+
+- **Spec.** `RawNode.Ready.asyncForm` (`RawNodeAbsSpecs.lean`); the slot ghost (`Protocol/GhostState.lean`:
+  `slotBody`, `slotFree`, `pendBatch` bodies; new `slotTail`, `slotHeadW`, `pendBatchAt`, `SlotEnt`, `virtL`,
+  `QChain`, `SlotOk`); internal lemma statements `raft_enter_core`, `slot_bump` (`Protocol/Enter.lean`).
+- **Defect.** `slotBody` held one batch per generation: the cut needed `slotFree g`, which only *enter* gave back,
+  so an async client could not ask for the next `Ready` before the previous write was entered (their rawnode
+  driver does: `AsyncStorageWrites`). `asyncForm` took `rs.steps = []` and `rs.unpersisted = []` for the same reason.
+- **Evidence.** raft's async `acceptReady` hands out a `Ready` whatever is in flight (`rawnode.go` `acceptReady`,
+  no `stepsOnAdvance` check in async mode); the storage thread writes the appends in order.
+- **Change.** The slot keys `(generation, sequence number)`: entered below a head, the queue `Q` (a chain from the
+  entered maps), the next cut's place (`SlotOk`); `slotFree g = ∃ n, slotTail g n ∗ slotHeadW g n`, `pendBatch g =
+  ∃ n, pendBatchAt g n ∗ slotHeadW g n ∗ slotTail g (n+1)` (same meaning for a synchronous client).
+  `nodeVacantA`, `raftState`, `ownDurGhost`, `durPers`, `raftIdSlot`, `raftArmed` and the statements of
+  `raft_enter`, `raft_crash_enter`, `ownRaftGhost_cut`, `raft_stop`, `raft_crash`, `raft_arm`, `raft_restart`,
+  `raft_start_boot` unchanged (text). New queue forms `ownRaftGhost_cutQ`, `raft_enterQ`, `raft_crash_enterQ`.
+  `asyncForm`: pre `slotTail γ id g n` (not `slotFree`), premises `rs.steps = []`, `rs.unpersisted = []` dropped;
+  post `steps` unchanged (async `acceptReady` queues nothing for `Advance`), `unpersisted := rs.unpersisted ++ es`;
+  only with an append message (`la.isSome`, the lead's decision; `needStorageAppendMsg`, `rawnode.go:200`: entries,
+  a non-empty hard state, a snapshot or `msgsAfterAppend`) a batch is cut: `slotTail γ id g (n+1)` at once,
+  `dur := readyDurable …`, `Henter` on `slotHeadW g n` giving `slotHeadW g (n+1)`, conjoined (`∧`) with its crash
+  form (`raft_crash_enterQ`: `crashed`, the arm's token kept); without one `slotTail γ id g n` back, `dur`
+  unchanged, `W = rs.bw` and every message's `isRaftMsg` at once; the responses `rsp ++ ack ++ apr` owned
+  by `readyRespOwn` (a self-addressed one whole, `msgPtsCC … (DFrac.own 1) DFrac.discard … ∗ ⌜c.model = st ∧
+  c.csUfNil⌝`, as `RawNode.Step`/`StoreAck` take it; to a peer frozen as before).
+- **Decision.** Lead-approved design (b2raft3/slot-design.md); asyncForm's response form the lead's ask (D).
