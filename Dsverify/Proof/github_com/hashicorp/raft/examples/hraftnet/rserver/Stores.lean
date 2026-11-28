@@ -158,10 +158,10 @@ theorem bootLend_armedP (rg : RG) : bootLend (GF := GF) rg ∗ armedP rg ⊢ Fal
   ihave %H := dghostVar_agree _ _ _ _ _ $$ Hb Ha
   exact absurd H (by decide)
 
-/-- Raft's log window depends on its context only through `dur`. -/
-theorem logWin_dur (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.dur = rc'.dur) :
+/-- Raft's log window depends on its context only through `dur` and `fx`. -/
+theorem logWin_dur (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.dur = rc'.dur) (hfx : rc.fx = rc'.fx) :
     logWin γ rc i = logWin γ rc' i := by
-  cases rc; cases rc'; simp only at h; subst h; rfl
+  cases rc; cases rc'; simp only at h hfx; subst h hfx; rfl
 
 /-- Raft's stable window depends on its context only through `dur`. -/
 theorem stWin_dur (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.dur = rc'.dur) :
@@ -173,14 +173,15 @@ theorem snapWin_snapP (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.snapP =
     (h' : rc.dur = rc'.dur) : snapWin γ rc i = snapWin γ rc' i := by
   cases rc; cases rc'; simp only at h h'; subst h h'; rfl
 
-/-- **The disk's log contract over raft's family**, once armed, at any raft context with the generation's `dur`. -/
-theorem rg_isLogStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc : rc.dur = rg.dn)
+/-- **The disk's log contract over raft's family**, once armed, at any raft context with the generation's `dur`
+and the exact `FirstIndex` (`fx`). -/
+theorem rg_isLogStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc : rc.dur = rg.dn) (hfx : rc.fx = true)
     (x : GoInterfaceOk) (own : LogAbs → IProp GF) :
     isLogStore x own (rgWl K j n rg) ∗ armedP rg ⊢ isLogStore x own (logWin (K.γs n) rc (sidJ j)) := by
   iintro ⟨#H, #Ha⟩
   iapply isLogStore_conv $$ [H]
   iframe H
-  rw [logWin_dur (K.γs n) rc (rcW K n rg.dn) (sidJ j) hrc]
+  rw [logWin_dur (K.γs n) rc (rcW K n rg.dn) (sidJ j) hrc hfx]
   iintro !> %op
   unfold rgWl
   isplitr
