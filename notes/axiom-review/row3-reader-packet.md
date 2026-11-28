@@ -669,7 +669,7 @@ at `c ≥ 10`, `τ = σ` below; at the `Save(C12, 6..12)` `v'.S` matches 10, rea
    and saves `Save(hs{t1, C5}, 13..14)` (L_old cannot commit past 5).
 5. L_new reaches F: conflict at or below 10, `Save(hs{t2, C≥10}, j..15)`, `j ≤ 10`.
 6. F restarts. The last commit is `≥ 10`, so record 10 is valid and is the start. The fork's `ReadAll`
-   (`server/storage/wal/wal.go:551-561, 636-640` at the fork pin, `.lake/go-src/etcd` `df6af0c36a`): entries
+   (`server/storage/wal/wal.go:559-560, 637-639` at the fork pin, `.lake/go-src/etcd` `df6af0c36a`): entries
    `1..10` truncate to `[]` (at or below the start), `11 12` → `[11 12]`; record 10, above the commit (5) saved
    before it, clears to `[]`; entry 13: offset `2 > 0` → **`ErrSliceOutOfRange`** (`match` is set, so no fallback).
    `bootstrap` fails (`lg.Fatal`). The model agrees: `walReadAt Hs c` (`c ≥ 10`) is `none` from step 4 on
