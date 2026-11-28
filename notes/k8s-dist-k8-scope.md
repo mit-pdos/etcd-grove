@@ -1388,3 +1388,55 @@ Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or
 
 **Build of record**: `bcf24abee0`, fk-lean1, exit 0 (cone of K8-25's six leaves plus `EtcdClientDistLinked`, 12758 jobs; log
 `/shared/tmp/k8-26/build1.log`). `etc/tier-check.py --check`: ok.
+
+## Scope step K8-8 plan: the check's argument (`RunStore`'s check half; written by K8-27 before any proof)
+
+**Target.** `RunStore` (`examples/k8s/dist/store.go`) panics in two places after `RunLin2`: `CheckShared`'s
+`Illegal`, and `seeded.RealCheck`'s `Illegal` when the run had no compacted error, `FailureFree`, every raw answer
+crossed (`!rawLost`) and `seeded.NoForeign`. Both must be excluded from `RunLin2`'s post.
+
+**Specs available**: `RunLin2.spec` (post: `r = Ok -∗ ∃ lops, opsIoOk S lops ∗ ⌜IsLinearization S.M (histOf lops)
+(List.range lops.length) ∧ HistOk lops⌝`), `HistoryRevs.spec`, `Seeded__NoForeign.spec`, `CheckShared.spec`
+(`Illegal → ¬ Linearizable (sharedM g0 R 2) (histOf ops)`), `Seeded__SharedModel`, `realCheck.spec` (lowercase,
+internal). **Missing specs** (export.go wrappers, each a few lines of Go): `Seeded.RealCheck` (over `realCheck`),
+`FailureFree` (over `failureFree`), `AcceptAll`, `SeedShared`, `Seeded.NewCache`, `Record`; and `RunStore` itself.
+
+**Pure pieces, in order** (each a defs-module lemma, `k8s/dist/StoreCheck.lean`, new):
+1. `storeLin_shared`: `IsLinearization (pMF g0 decOp) (histOf lops) (List.range n)` (RunLin2's post at the store's
+   `ModelSpec`, ghost `pMF`) ⇒ the ordered ops decode (`opsIoOk` ⇒ `boxIn`/`boxOut`, `decOp`) ⇒ `pMF_run` ⇒
+   `SRun g0 ⟨g0,[]⟩ xs c'` ⇒ `searchRun_accepts` (needs `AnchorsOk (0 :: R.anchors) xs` from `HistoryRevs`' post,
+   and `hseed`, `HWf g0` from `SeededAt`) ⇒ `Theory.run (sharedM g0 R 2) … = some S` in the same order ⇒ same-order
+   transfer of `IsLinearization` (real-time order is the order's, not the model's: a lemma
+   `isLinearization_of_run` beside `lintest/RunLemmas.lean`'s `isLinearization_order`, or reuse
+   `isLinearization_map` of `RealModel.lean` if its premises fit) ⇒ `Linearizable (sharedM g0 R 2) (histOf lops)`.
+   So `CheckShared`'s `Illegal` is excluded.
+2. `storeLin_real`: with `FailureFreeL xs` and `NoForeignOk g0.st.rv xs m` (from the two wrappers' posts):
+   `noForeign_erase` ⇒ `PRun g0 …` ⇒ `IsLinearization (linkv.pM (kSpec g0) decOp) (histOf lops) (List.range n)`
+   (the converse of `pMF_run` for `pM`: check `RealGlue`/`SharedPend` for one; else prove it there) ⇒
+   `realCheck_pure` (`GOks` from the decoded ops, `RunOk g0` = `runOk_seedShared` of K8-1, `hn` from the seeds'
+   revision bound and `lops.length < 2^60`) ⇒ `realCheck.spec`'s premises ⇒ not `Illegal`.
+3. Iris: the export.go wrapper specs (above) and `RunStore.spec`/proof; `SeedShared`'s `cli.Put` half
+   (`wp_cliPut`, `KVCallsDist.lean`, at the `/registry/` share). The `apply` closure's `applySpec` is K8-7/K10's
+   (`Serve` over `remote.Do`), out of this step: take it as a hypothesis of `RunStore`'s proof.
+
+**Gaps known now**: none needing an axiom. Open to check first: whether `RunLin2`'s `S.M` for the store is literally
+`pMF g0 decOp` (the store's `ModelSpec` with the foreign silent step) or needs a bridge; whether `rawLost`/compacted
+counters need an invariant (they only gate `RealCheck`, so `storeLin_real` can take their truth as a premise only
+in the branch reached).
+
+## Handoff K8-27 (2026-11-28)
+
+Branch `k8s-dist-k8/2026-11-28`. No axiom, no `sorry`, no top-level statement or trusted text changed.
+- **Vocabulary check of K8-26's `Laws.casCommit` (`0 <` → `0 ≤`): unchanged.** `etc/theorem-tcb.py` for
+  `k8s_robust_single_process` and `k8s_authz_robust` at `a5905a1870` (`/shared/tmp/k8-27/tcb-after/`); `diff -r`
+  against `/shared/tmp/k8-25/tcb-after/` is empty, and `casCommit` appears in neither TCB.
+- **The dist watcher handle** (`Proof/.../k8s/dist/WatchClientDistK.lean`, new, defs): `kvWatcherK_of_W`
+  (`kvWatcherW w γk ⊢ kvWatcherK w γk`, at `γ' := γk`, `R := True`); `clientWatchOk_of_dist` (`watchClientAt cl w
+  eps V Γ` + the three package inits ⊢ `clientWatchOk cl Γ.kv`, from `kvWatcherW_of_dist` and `ctxErrClientAllW_of`;
+  hypotheses `Watch_dist.spec`, `context.ErrAny.spec`, `errors.AsTarget …EtcdError.ty`); `storeWatchOk_dist`
+  (`NewStoreOnly`'s post `□ ∀ γk, clientWatchOk c.cl γk -∗ storeWatchOk sp c W γk` at the shared cluster's KV
+  `Γ.kv`). No client fact was missing.
+- **Scope step K8-8: plan written** ("Scope step K8-8 plan" above); no Lean yet. First: `storeLin_shared` (pure).
+
+**Build of record**: `2827f067e8`, fk-lean1, exit 0 (`WatchClientDistK`, `EtcdClientDistLinked` and K8-25's six
+leaves, 12767 jobs; log `/shared/tmp/k8-27/build1.log`). `etc/tier-check.py --check`: ok.
