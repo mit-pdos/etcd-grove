@@ -1017,6 +1017,11 @@ func (s *EtcdServer) applyAll(ep *etcdProgress, apply *toApply) {
 		<-apply.raftStorageReadyC
 	}
 	apply.notifyApplyCompleted()
+	// The merged snapshot sent from run() must belong to the term of the
+	// latest applied batch: record it with the batch's applied state, before
+	// the stop below can return.
+	ep.raftTerm = apply.raftTerm
+	ep.replayTerms = apply.replayTerms
 
 	// wait for raft to advance past this batch before snapshotting or compacting:
 	// raft's applied index moves only at Advance, and the raft log must not be
@@ -1029,10 +1034,6 @@ func (s *EtcdServer) applyAll(ep *etcdProgress, apply *toApply) {
 	}
 
 	s.snapshotIfNeededAndCompactRaftLog(ep)
-	// The merged snapshot sent from run() must belong to the term of the
-	// latest applied batch.
-	ep.raftTerm = apply.raftTerm
-	ep.replayTerms = apply.replayTerms
 }
 
 func (s *EtcdServer) applySnapshot(ep *etcdProgress, toApply *toApply) {
