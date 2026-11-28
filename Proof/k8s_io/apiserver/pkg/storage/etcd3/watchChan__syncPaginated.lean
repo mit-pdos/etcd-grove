@@ -660,7 +660,7 @@ theorem watchChan.syncPaginated.wp_proof
   rw [hjl, hlen10] at hkvl
   have hkvlm : kvl ∈ mm.kvs := List.mem_of_getElem? hkvl
   have hσpos : 0 < σ0.rev := by
-    have := (hwh0 kvl (hmemF kvl hkvlm)).1; omega
+    obtain ⟨h1, h2, -⟩ := hwh0 kvl (hmemF kvl hkvlm); omega
   have hfit0' := hfit0.lt
   have hσne : W64 (σ0.rev : Int) ≠ W64 0 := by intro h; apply Nat.ne_of_gt hσpos; word
   (try wp_auto)
