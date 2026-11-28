@@ -192,6 +192,7 @@ theorem backend.backend.Snapshot.wp_proof
   icases isBackend_cmtInv γ P W Pk b $$ Hb with ⟨#Hcmt, %path, %hns⟩
   ihave #Hb' := Hb
   iunfold isBackend at Hb'
+  iunfold isBackendX at Hb'
   icases Hb' with ⟨%t, %rt, %tm, %db, %lg, %h, #Ht, -, -, #Hlg, #Hlgn, -, -, -, -, -, -, -, -, -,
     -, #Hmug, #Hisdb, -, ⟨%path', #HdbAt, -⟩, -, -⟩
   -- the package's facts the goroutine reads

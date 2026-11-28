@@ -71,6 +71,7 @@ theorem isBackend_of_hooks (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Lo
     #Hrm, #Htmg, #Hcm, #Hci, #Hmi, #Hmu, #Hdb, %HP, #Hdbf, #Hv, #Hcmt⟩
   ihave #Hs := Hhs $$ IH %t Ht
   iunfold isBackend
+  iunfold isBackendX
   iintro !>
   iexists t, rt, tm, db, lg, h
   iframe #

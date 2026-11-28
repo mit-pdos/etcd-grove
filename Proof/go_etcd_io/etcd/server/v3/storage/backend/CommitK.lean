@@ -32,12 +32,6 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
 open Classical in
-/-- **The client payload's step at a commit point** (G1; T10's `kbStep.law` without the batch lock's view):
-the fallback becomes the old committed data unless the commit kept it, the committed data the new one. -/
-abbrev kbStepK (KB : Data → Data → IProp GF) : Prop :=
-  ∀ (Dl Dn S : Data), KB Dl Dn ⊢ |==> KB (if S = Dn then Dl else Dn) S
-
-open Classical in
 /-- **An ordinary commit point in crash mode** (G1): with the crash-mode commit invariant, the batch lock's half of
 `boltState` at `D`, its quarter of the open flag (which rules out the stopped case), the readers' lower bound at
 the new data `S` and the arming frame, bbolt's versioned commit update: on commit the batch lock's half is at `S`,
