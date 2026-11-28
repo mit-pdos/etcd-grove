@@ -77,7 +77,7 @@ theorem nodeOwnB2_drained_reset (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n 
   iexists dead, d, rn, ms, hsl, null, csl, role, applied, fuse, dk
   iframe Hd Hrn Hms Hrole Hhs Hcause Happ Hconf Hk Hv Hdisk
   isplitr
-  · ipureintro; exact Hpure
+  · ipureintro; exact ⟨Hpure.1, Or.inr (Hpure.2.1.resolve_left (by simp)), Hpure.2.2⟩
   iexists si, rs, qs, ip, r, x, g, D, hn
   iframe Hstor Hraw Hgv Hdg Htlb Hbud Hmem Hhsro
   isplitr

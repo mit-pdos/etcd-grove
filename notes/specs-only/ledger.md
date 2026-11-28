@@ -9764,6 +9764,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   the top-level statement's thread bound follows it).
 - **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (harness round 31's redesign).
 
+## 2026-11-28: B2 harness round 33, a fresh node's disk not related to its view (antithesis parity B2, #33)
+
+- **Spec.** `nodeOwnB2HD` (`HarnessDur.lean`).
+- **Defect.** Its shared conjunct `DiskRel v dk` is false for a fresh node of a bootstrapped run, which
+  `RunCluster` must give `Cluster.run`: the fresh view is `viewInit R` (`FreshView`: `v.dur = durOf (rInit R)`, term
+  `1` and the boot log), its disk `emptyDisk` (the down arm's fresh case), and `v.undo = none`, so neither
+  `dk = v.dur` nor the undo case holds.
+- **Change.** The shared conjunct `⌜ViewNormal v ∧ (ph = .down ∨ DiskRel v dk) ∧ (γ.mode.Restarts' = false →
+  dead = false ∧ fuse = W64 0)⌝`; the down arm's killed case `⌜v.alive = false ∧ γ.mode.Restarts' = true ∧
+  DiskRel v dk⌝ ∗ restartRaft γ j dk` (what `node.start`'s restart reads). Every other phase keeps `DiskRel` as before.
+  Proofs adapted (the unfold sites in `DrainB2Exit`, `DrainB2Loop`, `IdleOpenB2`, `ReadB2`, `StepB2`, `RunDeathB2`,
+  `node__start`). Untrusted (no top-level text).
+- **Decision.** The Antithesis lead (zeldovich-proving-3, track b2), 2026-11-28 (harness round 32's proposal).
+
 ## 2026-11-28: B2 raft round 6, `raftState_durLog.law` (antithesis parity B2, #33)
 
 - **Spec.** New raft API law `raftState_durLog.law` (`Proof/go_etcd_io/raft/v3/RawNodeStartApi.lean`), proved by

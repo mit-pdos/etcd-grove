@@ -789,11 +789,11 @@ theorem node.start.wp_proofB2
           · exfalso; simp at Hif
         · exfalso; simp [Hl0] at Hif
     · -- killed: no boot write
-      obtain ⟨Hal, Hre⟩ := Hkl
+      obtain ⟨Hal, Hre, HdkR⟩ := Hkl
       iunfold restartRaft at Hrr
       icases Hrr with ⟨%x, %D, Hvac, Hrs, %Hsh, -, -, -⟩
       obtain ⟨S, V, net, xnet, HA, HVj⟩ := Hpk
-      obtain ⟨Hli, Hen, Hbl0, Hcm⟩ := diskFacts_of_sim HA HVj Hpure.2.1 Hcc
+      obtain ⟨Hli, Hen, Hbl0, Hcm⟩ := diskFacts_of_sim HA HVj HdkR Hcc
       imod raftState_diskNums h_dl h_rso h_rb h_bp h_tlp γ.raft (AntSim.nodeId j) _ _ Hsh Hbl1 Hfits $$ Hrs
         with ⟨%Hnums, #Hrecs, Hrs⟩
       ihave #Hfx := factsExt_addLog γ dk.log Hli $$ Hrecs
@@ -801,7 +801,7 @@ theorem node.start.wp_proofB2
       have Hplan : StartPlan γ.R γ.dec j v D dk (v.boot (startR γ.R D dk) dk 0 γ.R.c0)
           (addLogQ γ.R dk.log) :=
         ⟨Hsh, Hnums.1, Hnums.2.1, Hnums.2.2.1, Hnums.2.2.2, Hcm, Hbl0, startView_boot γ.R D dk v Hen,
-          bootR_hstep γ.R γ.dec j v D dk Hrst Hal Hpure.2.1 Hsh Hnums.2.1 hinm⟩
+          bootR_hstep γ.R γ.dec j v D dk Hrst Hal HdkR Hsh Hnums.2.1 hinm⟩
       cases hb : γ.mode.Boot'
       · try wp_auto
         iframe d
@@ -1131,7 +1131,7 @@ theorem node.start.wp_proofB2
     isplitr
     · ipureintro
       exact ⟨startView_normal ⟨Hvr, Hvd, Hvdel, Hidle, Hby, Hvc, Hvxc, Hvt, Hvrd, Hvconf, Hvpre, Hval, Hvp,
-        Hvm, Hvn⟩ Hsh, Or.inl Hvd.symm, fun _ => ⟨rfl, rfl⟩⟩
+        Hvm, Hvn⟩ Hsh, Or.inr (Or.inl Hvd.symm), fun _ => ⟨rfl, rfl⟩⟩
     iexists «$v3_ptr», _, [], _, _, x, g, D, (HardStateM.mk dk'.term dk'.vote dk'.commit)
     iframe Hrn
     iframe Hgv

@@ -252,7 +252,7 @@ theorem nodeOwnB2_read_open (hbp : rnBudget_persistent.law (GF := GF)) (c : Loc)
   iexists dead', d, rn, ms, hsl, cl', csl, role, applied, fuse', dk
   iframe Hd Hrn Hms Hrole Hhs Hcause Happ Hconf Hk Hv Hdisk
   isplitr
-  · ipureintro; exact ⟨hN', Hpure.2.1, Hkr⟩
+  · ipureintro; exact ⟨hN', Or.inr (Hpure.2.1.resolve_left (by simp)), Hkr⟩
   iexists si, rs', [], ip', r₁, x, g, D, hn
   iframe Hstor Hraw Hgv Hdg Htc Hbud Hhsro
   isplitr

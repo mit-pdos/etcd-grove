@@ -451,9 +451,10 @@ def RsViewB2 (md : H.Mode) (rs : RNState) (v : AntSim.NodeView) : Prop :=
 
 /-- **Node `j`'s goroutine's state under B2** at `n`, its view `v`, the phase `ph` (`nodeOwn`'s, see
 the file header): always its fields, its kill fields (never set without restarts), the view fragment,
-its entries normal, its disk at `dk` related to the view (`DiskRel`); then by phase:
+its entries normal, its disk at `dk` related to the view (`DiskRel`) unless down (a fresh node's
+view is the boot view while its disk is empty; #33 parity B2, harness round 33, lead-approved); then by phase:
 - `down`: its bookkeeping fields (`nodeFieldsB2`) and a fresh node (B1's: `FreshView`, the empty disk, `nodeDownRaft`), or a killed one (not
-  running, `restartRaft` at the disk);
+  running, `restartRaft` at the disk, related to the view);
 - otherwise the started node: its storage, its `RawNode` (its raft ghost state, B1's `nodeRaft` but
   for the durable ghost, which is at the disk, `D`, and the generation view the queue's enter promises
   name), its bookkeeping (`nodeMemB2`), the cause cell; and either **dead** (`n.dead`: the view frozen,
@@ -472,12 +473,12 @@ def nodeOwnB2HD (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntS
     n.[H.node, go!"hs"] ↦ hsl ∗ n.[H.node, go!"cause"] ↦ cl ∗ n.[H.node, go!"applied"] ↦ applied ∗
     n.[H.node, go!"conf"] ↦ csl ∗ killOwn n dead fuse ∗
     viewFrag γ.toAntNames j v ∗ diskOwn d dk ∗
-    ⌜ViewNormal v ∧ DiskRel v dk ∧ (γ.mode.Restarts' = false → dead = false ∧ fuse = W64 0)⌝ ∗
+    ⌜ViewNormal v ∧ (ph = .down ∨ DiskRel v dk) ∧ (γ.mode.Restarts' = false → dead = false ∧ fuse = W64 0)⌝ ∗
     match ph with
     | .down => iprop(nodeFieldsB2 n ∗
         ((⌜AntSim.FreshView γ.R v ∧ v.byE = go!"boot" ∧ dk = emptyDisk ∧ v.parts = []⌝ ∗
             nodeDownRaft γ.toAntNames j) ∨
-         (⌜v.alive = false ∧ γ.mode.Restarts' = true⌝ ∗ restartRaft γ j dk)))
+         (⌜v.alive = false ∧ γ.mode.Restarts' = true ∧ DiskRel v dk⌝ ∗ restartRaft γ j dk)))
     | _ => iprop(∃ (si : Loc) (rs : RNState) (qs : List Msg) (ip : Nat) (r : RState) (x : CrashNames)
           (g : Nat) (D : RaftState) (hn : HardStateM),
         nodeStor si ms ((List.range γ.R.K).map fun (i : Nat) => W64 ((i : Int) + 1)) hn ∗

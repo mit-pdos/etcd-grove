@@ -106,7 +106,7 @@ theorem nodeOwnB2_idle_open (hbp : rnBudget_persistent.law (GF := GF)) (c : Loc)
   iexists false, d, rn, ms, hsl, cl', csl, role, applied, fuse, dk
   iframe Hd Hrn Hms Hrole Hhs Hcause Happ Hconf Hk Hv Hdisk
   isplitr
-  · ipureintro; exact ⟨hN', Hpure.2.1, Hpure.2.2⟩
+  · ipureintro; exact ⟨hN', Or.inr (Hpure.2.1.resolve_left (by simp)), Hpure.2.2⟩
   iexists si, rs', [], ip', r₁, x, g, D, hn
   rw [show readsOwn (GF := GF) γ.toAntNames (v.noteInput inp) = readsOwn γ.toAntNames v from rfl]
   iframe Hstor Hraw Hgv Hdg Htc Hbud Hmem Hhsro

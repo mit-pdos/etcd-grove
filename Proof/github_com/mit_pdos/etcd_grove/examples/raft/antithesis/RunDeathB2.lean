@@ -92,7 +92,7 @@ theorem nodeOwnB2_drained_idle (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n :
   iexists dead, d, rn, ms, hsl, cl, csl, role, applied, fuse, dk
   iframe Hd Hrn Hms Hrole Hhs Hcause Happ Hconf Hk Hv Hdisk
   isplitr
-  · ipureintro; exact Hpure
+  · ipureintro; exact ⟨Hpure.1, Or.inr (Hpure.2.1.resolve_left (by simp)), Hpure.2.2⟩
   iexists si, rs, qs, ip, r, x, g, D, hn
   iframe Hstor Hraw Hgv Hdg Htlb Hbud Hmem Hhsro
   isplitr
@@ -185,7 +185,7 @@ theorem nodeOwnB2_vacate (h_vu : view_update.law (GF := GF))
   iframe Hd Hrn Hms Hrole Hhs Hcause Happ Hconf Hk Hv Hdisk
   isplitr
   · ipureintro
-    exact ⟨Hpure.1, Hpure.2.1, fun h => absurd (hre ▸ h) (by simp)⟩
+    exact ⟨Hpure.1, Or.inl rfl, fun h => absurd (hre ▸ h) (by simp)⟩
   dsimp only
   isplitl [Hit Hmhs Hrhs Hwr Hinf Hwip Happs Happl Haip Hres Hcfs Hcb]
   · iunfold nodeFieldsB2
@@ -193,7 +193,7 @@ theorem nodeOwnB2_vacate (h_vu : view_update.law (GF := GF))
     iframe Hit Hmhs Hrhs Hwr Hinf Hwip Happs Happl Haip Hres Hcfs Hcb
   iright
   isplitr
-  · ipureintro; exact ⟨rfl, hre⟩
+  · ipureintro; exact ⟨rfl, hre, Hpure.2.1.resolve_left (by simp)⟩
   iunfold restartRaft
   iunfold raftStaticB2 at Hst
   icases Hst with ⟨#Hconf0, ⟨%Nr, #Hcl, #Hfit⟩, %Hsp⟩
