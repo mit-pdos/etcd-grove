@@ -310,3 +310,37 @@ the two sealed images (internal, no trusted text) and prove it at `StopShutdown`
   2. The tcb baselines need the coordinator's approval of that `sorry`.
   3. The post for coordinator-E is `/shared/tmp/r3-4/post.md`, not posted.
   4. Remove `/shared/tmp/r3-5/base-wt` (`git worktree remove`) when the lists are accepted.
+
+## R3-6 (2026-11-28): stopped; items 2–3 need trusted-text changes
+
+No Lean changed and no build was run: the head's Lean is R3-5's `83ac40e4fd`, built green, with tcb showing one
+difference, `sorry wal.restartOk_startRK`. The `sorry` stays. Both items it covers need text the
+trust base reads, so this needs the coordinator's decision (the brief's stop rule).
+
+- **Item 2 (`walIdxLe (2^61-1) Hs`) cannot be derived from what the restart holds.** `wal.restartOk`'s
+  post (row 3's text) gives `walRead Hs = some σ`, every record synced, and `walCommitLeFrom walFresh Hs` (F1), with
+  no index bound. `walFilesC` (`WalRecsCrash.lean:79`) and `walFiles` (`WalRecs.lean:243`) carry none either.
+  The overwritten and dangling records of `Hs` are known only through these files predicates. **Needed:** an
+  F1-like conjunct `walIdxLe (2 ^ 61 - 1) Hs` in `walFilesC`'s pure row. It is trusted text: `srvFilesCH`, so
+  `bootstrap.wp_proofRestart`'s pre and `srvDiskImageAt`. The pre gets stronger and the axiom weaker; the vocabulary
+  is the same as F1's. The discharges are internal:
+  - crash: `walFilesC_crash` takes it as a premise, from the invariant's `HistReadOk` (its first conjunct) with
+    `walIdxLe_take` at the prefix `j`. Callers in `SrvCrash.lean`, `WalRecsH.lean`.
+  - stop: `walFiles_walFilesC` takes it. The stop gets it either from `walFiles` (another conjunct, also trusted
+    text, since `walFiles` is lean's) or from `rnWalClosedW` (internal, `InvRaftNode.lean:2404`), with the history
+    named, from the durability invariant at `Close`.
+  - `wal.restartOk_startRK` then reads it before the call (`NewServerR.lean:380`: extract the pure fact from
+    `srvFilesCH` before `bootstrap` consumes it, and pass it in). Estimate: one session, ~100 lines.
+- **Item 3 (`HistReads σ Hs`) is false** with a dangling snapshot record (packet, "What downstream needs").
+  The fix is the invariant's generalization (`recsAt`/`HistReadsK`/`CertBaseK` over every dangling record;
+  2-4 sessions, as estimated there). Its part (a), the dangling records' certificates (`walOpCert`:
+  `snapshotValid`, the `.snap.db` durable in `sd`) carried across the restart, is also trusted text: the image
+  (`srvDiskImageAt`/`srvFilesC`, or `bootstrapCrashContract`) must carry them, since only the old generation's
+  invariant holds them. Part (b), `ImgOk` of a read revived from a dangling snapshot, is the risk.
+  - Alternative to decide first: a weaker handover. Keep `HistReads` only up to the first dangling record's
+    index, and make the invariant's next `Save` past it impossible to observe. This is not checked; it needs
+    the same certificates.
+- **Asks for the coordinator:** (1) approve item 2's `walFilesC` conjunct, and say whether `walFiles` also gets
+  it or the stop takes it from `rnWalClosedW`; (2) approve the tcb baselines with the one `sorry` meanwhile, or
+  hold; (3) staff item 3, with (a)'s image change.
+- `/shared/tmp/r3-5/base-wt` is kept: the vocabulary lists in `/shared/tmp/r3-4/post.md` change if (1) lands.
