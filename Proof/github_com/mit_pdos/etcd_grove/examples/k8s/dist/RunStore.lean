@@ -207,20 +207,23 @@ def distS (g0 : HSt) : github_com.anishathalye.porcupine.ModelSpec GF (linkv.PSe
   M := pMF g0 decOp
   rep := (k8setcd3S (GF := GF) g0).rep
   ioOk i o := iprop((k8setcd3S (GF := GF) g0).ioOk i o ∗ ⌜∃ x y, i = boxIn x ∧ o = boxOut y ∧ RevsBelow x y ∧
-    x.PreRV'.length ≤ 8 ∧ (x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200)⌝)
+    x.PreRV'.length ≤ 8 ∧ (x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200) ∧
+    RecBelow (2 ^ 62) x y⌝)
   ioOk_pers _ _ := by infer_instance
 
 /-- What `gen` gives `apply` (K8-43): an input `Gen` made for a client `< n`, with `storeDoOk`'s premises and
 `Gen`'s revision facts. -/
 def inOkD (c : StoreCfg GF DObj) (g0 : HSt) (n : Nat) (i : GoInterface) : IProp GF :=
   iprop(∃ x : Input, ⌜i = boxIn x ∧ GenInA x ∧ FloorOk g0.st.rv x ∧ 0 ≤ sint.Z x.Client' ∧ sint.nat x.Client' < n ∧
-    (∀ y, InRevsBelow (2 ^ 62) x y) ∧ x.PreRV'.length ≤ 8⌝ ∗ cachedIn c x)
+    (∀ y, InRevsBelow (2 ^ 62) x y) ∧ x.PreRV'.length ≤ 8 ∧
+    (x.UseCached' = true → uint.nat x.Cached'.ResourceVersion' < 2 ^ 62)⌝ ∗ cachedIn c x)
 
 /-- (K8-45) What `distS`'s `ioOk` gives of an operation, besides its boxing: `RevsBelow`, `Gen`'s short `PreRV`,
 at most 200 events in an unfailed watch's answer, and (from `k8setcd3S`'s `ioOk`) `GenInA`. -/
 def DistOpOk (x : Input) (y : Output) : Prop :=
   RevsBelow x y ∧ x.PreRV'.length ≤ 8 ∧
-    (x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200) ∧ GenInA x
+    (x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200) ∧ GenInA x ∧
+    RecBelow (2 ^ 62) x y
 
 theorem distS_opsIoOk_pure (g0 : HSt) (lops : List github_com.anishathalye.porcupine.Operation) :
     github_com.anishathalye.porcupine.opsIoOk (distS (GF := GF) g0) lops ⊢
@@ -233,12 +236,12 @@ theorem distS_opsIoOk_pure (g0 : HSt) (lops : List github_com.anishathalye.porcu
     dsimp only [distS, k8setcd3S]
     iintro ⟨⟨%x, %y, %h1, -, -⟩, %h2⟩
     ipureintro
-    obtain ⟨x', y', hi, ho, hr, hp, hw⟩ := h2
+    obtain ⟨x', y', hi, ho, hr, hp, hw, hrc⟩ := h2
     obtain ⟨hi1, -, -, hga, -⟩ := h1
     have hx : x = x' := Input_intoVal_inj (sem := sem) (package_sem := package_sem)
       (GoInterfaceOk.mk.inj (GoInterface.ok.inj (hi1.symm.trans hi))).2
     subst hx
-    exact ⟨x, y', hi, ho, hr, hp, hw, hga⟩
+    exact ⟨x, y', hi, ho, hr, hp, hw, hga, hrc⟩
   · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp ho
     exact h k _ (List.getElem?_eq_getElem hk)
 
@@ -420,7 +423,7 @@ theorem RunStore.wp_proof
       iintro %Φ' ⟨Hin, Htt⟩ HAU
       iunfold inOkD at Hin
       icases Hin with ⟨%x, %Hx, #Hxc⟩
-      obtain ⟨rfl, hga, hfl, hc0, hcn, hin, hpre⟩ := Hx
+      obtain ⟨rfl, hga, hfl, hc0, hcn, hin, hpre, hcb⟩ := Hx
       obtain ⟨a, ha⟩ : ∃ a, addrsL[sint.nat x.Client']? = some a := ⟨_, List.getElem?_eq_getElem hcn⟩
       ihave %Hal := ownSlice_len _ _ _ $$ Haddrs
       have hcn' : (sint.nat x.Client' : Int) = sint.Z x.Client' := Int.toNat_of_nonneg hc0
@@ -469,7 +472,8 @@ theorem RunStore.wp_proof
           dsimp only [distS]
           iframe Hio3
           ipureintro
-          exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
+          exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
+            recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
         · wp_auto
           iapply HQ
           iframe Htt
@@ -478,7 +482,8 @@ theorem RunStore.wp_proof
           dsimp only [distS]
           iframe Hio3
           ipureintro
-          exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
+          exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
+            recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
       · obtain hpp := Hcmp hcp
         wp_auto
         wp_apply wp_PastRead x
@@ -506,7 +511,8 @@ theorem RunStore.wp_proof
             dsimp only [distS]
             iframe Hio3
             ipureintro
-            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
+            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
+            recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
           · wp_auto
             iapply HQ
             iframe Htt
@@ -515,7 +521,8 @@ theorem RunStore.wp_proof
             dsimp only [distS]
             iframe Hio3
             ipureintro
-            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
+            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
+            recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
         · wp_auto
           wp_apply wp_Int64_Add_inv (k8sdistAtomN.@"past") past_ptr (W64 1) as %_ -
           · iframe #
@@ -535,7 +542,8 @@ theorem RunStore.wp_proof
             dsimp only [distS]
             iframe Hio3
             ipureintro
-            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
+            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
+            recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
           · wp_auto
             iapply HQ
             iframe Htt
@@ -544,7 +552,8 @@ theorem RunStore.wp_proof
             dsimp only [distS]
             iframe Hio3
             ipureintro
-            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200⟩
+            exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
+            recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
     isplitr
     · iunfold lintest.genSpecB
       iintro %id
@@ -560,9 +569,9 @@ theorem RunStore.wp_proof
       iframe Hxc
       ipureintro
       obtain ⟨hga, hfl, hcl⟩ := Hx
-      obtain ⟨hrb', hpre⟩ := Hxr
+      obtain ⟨hrb', hpre, hcb⟩ := Hxr
       have hfn : uint.nat sd.st0'.rv' < 2 ^ 61 := by rw [Hs0rv, Hg0rv]; exact Hrb
-      refine ⟨rfl, hga, ?_, ?_, ?_, ?_, hpre⟩
+      refine ⟨rfl, hga, ?_, ?_, ?_, ?_, hpre, fun hu => Nat.lt_trans (hcb hu) (by decide)⟩
       · rw [← Hs0rv]; exact hfl
       · rw [hcl]; exact hid.1
       · rw [hcl]; obtain ⟨h1, h2⟩ := hid; have : (sint.nat id : Int) = sint.Z id := Int.toNat_of_nonneg h1
@@ -576,7 +585,7 @@ theorem RunStore.wp_proof
   ihave %Hops := distS_opsIoOk_pure (GF := GF) (sem := sem) (package_sem := package_sem) (seedSharedL r1 r2) lops $$ Hio
   obtain ⟨xs, Hfa, Hxs⟩ := exists_boxed_xs lops _ Hops
   obtain ⟨Hin, Hfit⟩ := opsInFit_of_boxed (hG := hG) (sem := sem) (package_sem := package_sem) lops (fun o ho => by
-    obtain ⟨x, y, h1, h2, h⟩ := Hops o ho; exact ⟨x, y, h1, h2, h.2.2.2⟩)
+    obtain ⟨x, y, h1, h2, h⟩ := Hops o ho; exact ⟨x, y, h1, h2, h.2.2.2.1⟩)
   have HK : wkKeysL.length ≤ 6 := by decide
   have Hls := lin_hist_lists (hG := hG) (sem := sem) (package_sem := package_sem) HK (seedSharedL_in r1 r2)
     (seedSharedL_fit r1 r2) Hin Hfit Hl.2.2.1 Hfa
@@ -621,7 +630,7 @@ theorem RunStore.wp_proof
       (try iframe)
   ipersist Hlops
   (try wp_auto)
-  wp_apply (wp_HistoryRevs lsl lops xs DFrac.discard Hfa Hhok Hcost) as %rv ⟨-, %R, Hrevs, %HR⟩
+  wp_apply (wp_HistoryRevs lsl lops xs DFrac.discard Hfa Hhok Hcost (fun p hp => (Hxs p hp).2.2.2.2)) as %rv ⟨-, %R, Hrevs, %HR⟩
   · iframe #
   (try wp_auto)
   -- WIP (K8-45): `CheckShared` needs `RevsLBelow R`, which `HistoryRevs.spec`'s post does not give (ledger

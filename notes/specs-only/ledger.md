@@ -9854,3 +9854,18 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   and `decItemRVsL` is not injective, so it does not give them) — the latter is the same kind of change and the
   same discharger (the store's answer is `encItemsL` of its objects, `decItemRVsL_encItemsL`), **for coordinator
   confirmation**.
+- **Decision (K8-47, coordinator etcd-grove-03, 2026-11-28).** **Confirmed:** `OutRevsBelow` bounds a list's items as
+  `decItemRVsL` decodes them; discharger `Serve` + K10's store bound, as for the error message. **`HistoryRevs.spec`'s
+  new premise `RecBelow` is accepted** (an internal spec; `RunStore` supplies it from `storeDoOk`'s outputs and `Gen`'s
+  inputs). Done in K8-47: `RunStore` gets `RecBelow` from `recBelow_of` (`RunStoreDefs`: `OutRevsBelow` + `InRevsBelow`
+  + the cached-object bound), carried by `inOkD` and `distS`'s `ioOk`/`DistOpOk`.
+
+## 2026-11-28: `k8s_etcd3.Gen.spec`: the cached object's bound (k8s-dist K8-47)
+
+- **Spec.** `k8s_etcd3.Gen.spec` (post).
+- **Defect.** `RecBelow` (above) needs, for an input that uses its cached object, `x.Cached'.ResourceVersion' < 2^62`;
+  `Gen.spec`'s post gives `InRevsBelow` (which bounds the input's `MinRV`/`PreRV` from the cached object's bound) but not
+  the bound itself, so `RunStore` cannot state it.
+- **Evidence.** `RunStore.wp_proof`'s `inOkD` (K8-47); `Gen.wp_proof` has the bound (`Hok`, from `get`'s cache bound `B`).
+- **Change.** Post adds `x.UseCached' = true → uint.nat x.Cached'.ResourceVersion' < B` (a strengthening of an internal
+  spec, proved in place; its other caller, `Check`, discards the conjunct). Per the decision above ("`Gen`'s inputs").

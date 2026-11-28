@@ -215,6 +215,23 @@ def opCost (x : Input) (y : Output) : Nat :=
 /-- `opCost` summed over a history: a bound on the sizes of the maps `HistoryRevs` builds. -/
 def histCost (xs : List (Input × Output)) : Nat := (xs.map fun p => opCost p.1 p.2).sum
 
+/-- **Every revision `HistoryRevs` records for one operation is below `B`** (export.go:219-264, the
+conditions under which it records each): the `MinRV` (G15), a precondition's `PreRV`, a used cached
+object's, a watch's decoded events but errors (`e.t ≠ 4`: bookmarks and types below `WError`), and, not
+for a watch, `ErrRV`, `ListRV`, the error message's (`rvOfMsg`), a success's `RV` and a successful list's
+decoded items. `RunStore` gives it from `inOkD`'s `InRevsBelow`, `Gen`'s cached-object bound and
+`storeDoOk`'s `OutRevsBelow` (ledger 2026-11-28, "`HistoryRevs` / `CheckShared`: `RevsLBelow`"). -/
+def RecBelow (B : Nat) (x : Input) (y : Output) : Prop :=
+  ((x.Kind' = W64 5 ∨ y.Err' ≠ W64 6) → ∀ r, parseRVD x.MinRV' = some r → uint.nat r < B) ∧
+  (∀ r, x.HasPreRV' = true → parseRVD x.PreRV' = some r → uint.nat r < B) ∧
+  (x.UseCached' = true → uint.nat x.Cached'.ResourceVersion' < B) ∧
+  (x.Kind' = W64 5 → y.WFailed' = false → ∀ evs, decWEventsL y.WEvents' = some evs → ∀ e ∈ evs,
+    e.t ≠ 4 → uint.nat e.o.ResourceVersion' < B) ∧
+  (x.Kind' ≠ W64 5 → uint.nat y.ErrRV' < B ∧ uint.nat y.ListRV' < B ∧
+    uint.nat (rvOfMsgL y.ErrMsg') < B ∧ (y.Err' = W64 0 → uint.nat y.RV' < B) ∧
+    (x.Kind' = W64 4 → y.Err' = W64 0 → ∀ os, decItemRVsL y.Items' = some os → ∀ o ∈ os,
+      uint.nat o.ResourceVersion' < B))
+
 end pure
 
 end k8s_etcd3

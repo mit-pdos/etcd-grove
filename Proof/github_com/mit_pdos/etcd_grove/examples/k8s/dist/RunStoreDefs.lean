@@ -63,10 +63,25 @@ theorem revsBelow_of (x : Input) (y : Output) (ho : OutRevsBelow storeRevBound x
   · exact hpre
   · intro h5 hf evs hd e he ht; have := hw h5 hf evs hd e he (by omega); omega
   · intro h5
-    obtain ⟨h1, h2, h3, h4⟩ := hnw h5
+    obtain ⟨h1, h2, h3, h4, -, -⟩ := hnw h5
     refine ⟨by omega, by omega, fun _ => by omega, fun h4' h0 os hos o ho => ?_, fun o hm hu => ?_⟩
     · have := h3 h4' h0 os hos o ho; omega
     · have := h4 o hm hu; omega
+
+/-- **`HistoryRevs`'s `RecBelow` of an operation** (ledger 2026-11-28, "`HistoryRevs` / `CheckShared`:
+`RevsLBelow`"): from `storeDoOk`'s `OutRevsBelow`, `Gen`'s `InRevsBelow` and `Gen`'s cached-object bound. -/
+theorem recBelow_of (x : Input) (y : Output) (ho : OutRevsBelow storeRevBound x y)
+    (hi : InRevsBelow (2 ^ 62) x y) (hc : x.UseCached' = true → uint.nat x.Cached'.ResourceVersion' < 2 ^ 62) :
+    RecBelow (2 ^ 62) x y := by
+  obtain ⟨hrv, hw, hnw⟩ := ho
+  obtain ⟨hmin, hpre⟩ := hi
+  have hB : storeRevBound < 2 ^ 62 := by decide
+  refine ⟨hmin, hpre, hc, ?_, ?_⟩
+  · intro h5 hf evs hd e he ht; have := hw h5 hf evs hd e he ht; omega
+  · intro h5
+    obtain ⟨h1, h2, -, -, h6, h7⟩ := hnw h5
+    refine ⟨by omega, by omega, by omega, fun _ => by omega, fun h4' h0 os hos o ho => ?_⟩
+    have := h7 h4' h0 os hos o ho; omega
 
 /-- **The API servers' contract at the seeded store `g0`** (see the file header). -/
 def storeDoOk (c : StoreCfg GF DObj) (g0 : HSt) (libState : linkv.PSet HSt Input → IProp GF) (E : CoPset)

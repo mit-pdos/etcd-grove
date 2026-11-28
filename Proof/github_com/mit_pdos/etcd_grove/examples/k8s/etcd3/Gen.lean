@@ -68,7 +68,7 @@ theorem Gen.wp_proof (wp_get : cache.get.spec (GF := GF) (hG := hG))
          · ipureintro; exact ⟨Or.inr ⟨rfl, rfl, fun _ => rfl, fun h => by simp at h⟩, floorOk_nil _ _ rfl, rfl⟩
          isplitr
          · ipureintro
-           refine ⟨fun y => ⟨fun _ r hr => ?_, fun r hh => by simp at hh⟩, by simp⟩
+           refine ⟨fun y => ⟨fun _ r hr => ?_, fun r hh => by simp at hh⟩, by simp, fun hu => by simp at hu⟩
            simp [parseRVD] at hr; subst hr; simp
          unfold cachedIn; simp only [Bool.false_eq_true, ↓reduceIte]; itrivial
        · wp_apply wp_getW c tbl B id $$ [Hc] as %o %ok %Hok
@@ -81,7 +81,8 @@ theorem Gen.wp_proof (wp_get : cache.get.spec (GF := GF) (hG := hG))
          · ipureintro; exact ⟨Or.inr Hx.1, Hx.2.1, Hx.2.2.1⟩
          isplitr
          · ipureintro
-           exact ⟨inRevsBelow_of_revsFrom f o ok B x Hok Hx.2.2.2, Hx.2.2.2.2.2⟩
+           exact ⟨inRevsBelow_of_revsFrom f o ok B x Hok Hx.2.2.2, Hx.2.2.2.2.2,
+             fun hu => by simp [Hx.1.2.1] at hu⟩
          unfold cachedIn
          simp only [Hx.1.2.1, Bool.false_eq_true, ↓reduceIte]
          itrivial)
@@ -104,7 +105,8 @@ theorem Gen.wp_proof (wp_get : cache.get.spec (GF := GF) (hG := hG))
        · ipureintro; exact ⟨Or.inl Hx.1, Hx.2.2.1, Hx.2.2.2.1⟩
        isplitr
        · ipureintro
-         exact ⟨inRevsBelow_of_revsFrom f o ok B x Hok Hx.2.2.2.2, Hx.2.2.2.2.2.2⟩
+         exact ⟨inRevsBelow_of_revsFrom f o ok B x Hok Hx.2.2.2.2, Hx.2.2.2.2.2.2,
+           fun hu => by obtain ⟨hok, hc⟩ := Hx.2.1 hu; rw [hc]; exact Hok hok⟩
        unfold cachedIn
        by_cases hu : x.UseCached' = true
        · obtain ⟨hok, hc⟩ := Hx.2.1 hu

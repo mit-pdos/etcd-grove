@@ -18,6 +18,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.InvSteps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Cache
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.KWatchStream
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HistRevsDefs
 
 @[expose] public section
 
@@ -625,7 +626,9 @@ def RevsFrom (f : w64) (c : Obj) (hasC : Bool) (x : Input) : Prop :=
 
 /-- Every revision the answer `y` to `x` names is below `B` (the output half of `RevsBelow`'s `OpAnchors`, and
 `y.RV'`; K8-41: moved here from `k8s.dist.RunStoreDefs` for `Record`, and every watch event's object but an
-error's, so that it covers what `Record` caches, `lastObj`'s: neither an error nor a bad event). -/
+error's, so that it covers what `Record` caches, `lastObj`'s: neither an error nor a bad event; K8-46, ledger
+2026-11-28 "`HistoryRevs` / `CheckShared`: `RevsLBelow`": the revision any error message names, `rvOfMsg`'s,
+and a successful list's items as `HistoryRevs` decodes them, the revisions it records). -/
 def OutRevsBelow (B : Nat) (x : Input) (y : Output) : Prop :=
   uint.nat y.RV' < B ∧
   (x.Kind' = W64 5 → y.WFailed' = false → ∀ evs, decWEventsL y.WEvents' = some evs → ∀ e ∈ evs,
@@ -635,6 +638,9 @@ def OutRevsBelow (B : Nat) (x : Input) (y : Output) : Prop :=
     (x.Kind' = W64 4 → y.Err' = W64 0 → ∀ os : List Obj, y.Items' = encItemsL os → ∀ o ∈ os,
       uint.nat o.ResourceVersion' < B) ∧
     (∀ o : Obj, y.ErrMsg' = preMsgL x o → (x.HasPreUID' && !decide (x.PreUID' = o.UID')) = false →
+      uint.nat o.ResourceVersion' < B) ∧
+    uint.nat (rvOfMsgL y.ErrMsg') < B ∧
+    (x.Kind' = W64 4 → y.Err' = W64 0 → ∀ os, decItemRVsL y.Items' = some os → ∀ o ∈ os,
       uint.nat o.ResourceVersion' < B))
 
 /-- Every revision the input `x` names is below `B` (the input half of `RevsBelow`'s `OpAnchors`). -/

@@ -41,7 +41,8 @@ abbrev Gen.spec : Prop :=
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Gen)) (Val #tbl))
       (Val #id))
   {{ (x : Input), RET #x; ⌜GenInA x ∧ FloorOk f x ∧ x.Client' = id⌝ ∗
-      ⌜(∀ y, InRevsBelow (max (uint.nat f) B + 201) x y) ∧ x.PreRV'.length ≤ 8⌝ ∗ cachedIn c x }}
+      ⌜(∀ y, InRevsBelow (max (uint.nat f) B + 201) x y) ∧ x.PreRV'.length ≤ 8 ∧
+        (x.UseCached' = true → uint.nat x.Cached'.ResourceVersion' < B)⌝ ∗ cachedIn c x }}
 
 end spec
 
