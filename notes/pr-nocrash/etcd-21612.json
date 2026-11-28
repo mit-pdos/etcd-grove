@@ -1,0 +1,20 @@
+{
+  "pr": 21612,
+  "outcome": "proved",
+  "branch": "pr-nocrash/etcd-21612",
+  "fork_branch": "pr-21612-nocrash-goose-lean",
+  "start_utc": "2026-11-28T02:50:10Z",
+  "end_utc": "2026-11-28T03:33:40Z",
+  "vm_builds": 1,
+  "vm_build_seconds": 2243,
+  "go_conflicts": 1,
+  "lean_files_changed": 2,
+  "lean_lines_added": 3,
+  "lean_lines_removed": 3,
+  "theorem_axioms_unchanged": true,
+  "new_axioms": [],
+  "axioms_rereviewed": [],
+  "functions_reproved": [],
+  "spec_changes": [],
+  "summary": "PR adds an unused field Key bool to mvcc.RangeOptions (1 line). The fork's base already has CountOnly/FastKeysOnly/WithTotalCount, which caused 1 conflict, resolved by adding Key after them. After retranslation, only 3 literal RangeOptions values in the mvccfull example's proofs (outside the etcd-dist cone) needed the extra field. The full build is green, the TCB check passed (142 axioms, 0 sorries) and the statement is unchanged."
+}

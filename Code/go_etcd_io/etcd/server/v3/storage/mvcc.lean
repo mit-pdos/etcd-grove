@@ -2644,7 +2644,7 @@ noncomputable def generation.walk.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "l") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0"))))))
 
-/-- go: kv.go:97:26 -/
+/-- go: kv.go:98:26 -/
 noncomputable def txnReadWrite.DeleteRange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "trw"
   (Lam "key"
@@ -2662,7 +2662,7 @@ noncomputable def txnReadWrite.DeleteRange.impl [GooseExts] [GoGlobalContext] : 
   (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res1")))))))))))
 
-/-- go: kv.go:98:26 -/
+/-- go: kv.go:99:26 -/
 noncomputable def txnReadWrite.Put.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "trw"
   (Lam "key"
@@ -2680,7 +2680,7 @@ noncomputable def txnReadWrite.Put.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0")))))))))
   (App (Val (GoInstruction (GoLoad go.int64))) (Var "$res0")))))))))
 
-/-- go: kv.go:101:26 -/
+/-- go: kv.go:102:26 -/
 noncomputable def txnReadWrite.Changes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "trw"
   (Lam BAnon
@@ -2695,7 +2695,7 @@ noncomputable def txnReadWrite.Changes.impl [GooseExts] [GoGlobalContext] : val 
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.api.v3.mvccpb.KeyValue.ty))))) (Var "$res0"))))))
 
-/-- go: kv.go:103:6 -/
+/-- go: kv.go:104:6 -/
 noncomputable def NewReadOnlyTxnWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "txn"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc TxnWrite.ty))) (App (Val (GoInstruction (GoZeroVal TxnWrite.ty))) (Val #())))
@@ -10714,16 +10714,18 @@ structure RangeOptions [GooseExts] where
   CountOnly' : Bool
   FastKeysOnly' : Bool
   WithTotalCount' : Bool
+  Key' : Bool
 
 noncomputable instance RangeOptions.zero_val [GooseExts] : ZeroVal RangeOptions :=
-  ⟨RangeOptions.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨RangeOptions.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def RangeOptions.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"Limit" go.int64),
 (go.field_decl.FieldDecl go!"Rev" go.int64),
 (go.field_decl.FieldDecl go!"CountOnly" go.bool),
 (go.field_decl.FieldDecl go!"FastKeysOnly" go.bool),
-(go.field_decl.FieldDecl go!"WithTotalCount" go.bool)]
+(go.field_decl.FieldDecl go!"WithTotalCount" go.bool),
+(go.field_decl.FieldDecl go!"Key" go.bool)]
 
 @[irreducible] noncomputable def RangeOptions.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   RangeOptions.fieldsUnsealed
@@ -10748,6 +10750,8 @@ class RangeOptions.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext
   set_FastKeysOnly : ∀ (x : RangeOptions) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet RangeOptions.underlying go!"FastKeysOnly") (PairV #x #y) (Val #(({ x with FastKeysOnly' := y } : RangeOptions)))
   get_WithTotalCount : ∀ (x : RangeOptions), go.IsGoStepPureDetTagged under (StructFieldGet RangeOptions.underlying go!"WithTotalCount") #x (Val #(x.WithTotalCount'))
   set_WithTotalCount : ∀ (x : RangeOptions) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet RangeOptions.underlying go!"WithTotalCount") (PairV #x #y) (Val #(({ x with WithTotalCount' := y } : RangeOptions)))
+  get_Key : ∀ (x : RangeOptions), go.IsGoStepPureDetTagged under (StructFieldGet RangeOptions.underlying go!"Key") #x (Val #(x.Key'))
+  set_Key : ∀ (x : RangeOptions) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet RangeOptions.underlying go!"Key") (PairV #x #y) (Val #(({ x with Key' := y } : RangeOptions)))
   method_set : go.MethodSetIs RangeOptions.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType RangeOptions.ty) []
 
@@ -10763,6 +10767,8 @@ attribute [instance] RangeOptions.TypeAssumptions.type_repr
   RangeOptions.TypeAssumptions.set_FastKeysOnly
   RangeOptions.TypeAssumptions.get_WithTotalCount
   RangeOptions.TypeAssumptions.set_WithTotalCount
+  RangeOptions.TypeAssumptions.get_Key
+  RangeOptions.TypeAssumptions.set_Key
   RangeOptions.TypeAssumptions.method_set
   RangeOptions.TypeAssumptions.ptr_method_set
 

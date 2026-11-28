@@ -222,7 +222,7 @@ theorem runner.checkAll.wp_proof
         (sint.Z (W64 (cmpAfter ks ops v.ops)))
         (decide (slice.mk esl (W64 (go.arrayLiteralSize [])) (W64 (go.arrayLiteralSize [])) = slice.nil))
         [W8 0] []
-        { Limit' := 0, Rev' := rr, CountOnly' := false, FastKeysOnly' := false, WithTotalCount' := false }
+        { Limit' := 0, Rev' := rr, CountOnly' := false, FastKeysOnly' := false, WithTotalCount' := false, Key' := false }
         $$ [Hout]
     · rw [hcZ]; iexact Hout
     wp_apply (wp_checkRangeAt keys ks DFrac.discard s DFrac.discard ms (Hs'.map Prod.fst)
@@ -273,7 +273,7 @@ theorem runner.checkAll.wp_proof
           (sint.Z (W64 (cmpAfter ks ops v.ops)))
           (decide (slice.mk esl (W64 (go.arrayLiteralSize [])) (W64 (go.arrayLiteralSize [])) = slice.nil))
           [W8 0] []
-          { Limit' := 0, Rev' := W64 (cmpAfter ks ops v.ops) - W64 1, CountOnly' := false, FastKeysOnly' := false, WithTotalCount' := false }
+          { Limit' := 0, Rev' := W64 (cmpAfter ks ops v.ops) - W64 1, CountOnly' := false, FastKeysOnly' := false, WithTotalCount' := false, Key' := false }
           $$ [Hout]
       · rw [hcZ]; iexact Hout
       wp_apply (wp_checkRangeAt keys ks DFrac.discard s DFrac.discard ms (Hs'.map Prod.fst)

@@ -810,7 +810,7 @@ theorem stream.receive.wp_proof
             (try wp_auto)
             wp_apply (wp_runner_checkStoreRange T.ep.x T.ep.ks T.ep.h T.ep.γh T.ep.i T.ep.mp T.ep.m T.ep.ι
                 (interface.mkOk tyK vK) q lo clo
-                (rangeReq.mk kks slice.nil (go_etcd_io.etcd.server.v3.storage.mvcc.RangeOptions.mk 0 (evk.kv.modRev - W64 1) false false false))
+                (rangeReq.mk kks slice.nil (go_etcd_io.etcd.server.v3.storage.mvcc.RangeOptions.mk 0 (evk.kv.modRev - W64 1) false false false false))
                 evk.kv.key [] DFrac.discard DFrac.discard rr err σr hlo' hclo')
               $$ [$Hkeys $HrH $Hhr $Hlive $Hks $Hnil $HQ Hout] as ⟨Hhr, Hlive, -, -⟩
             · isimp only [decide_true]
