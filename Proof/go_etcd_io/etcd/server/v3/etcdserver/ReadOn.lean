@@ -116,6 +116,12 @@ theorem srvLoggerOk_of_readM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : Re
   iexists w.lg
   iframe #
 
+/-- (etcd#21401) The server's logger, from its read view (auth off). -/
+theorem srvLoggerOk_of_read (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
+    isServerRead (GF := GF) s E γr ⊢ srvLoggerOk s := by
+  rw [← isServerReadM_false]; exact srvLoggerOk_of_readM false s E γr
+
+
 /-- **The store's range check at a reader's lower bound, as the server keeps it** (the auth plan's
 E3s, 2026-10-27; persistent): the server's `authStore` field and `authStoreLbM` of it (with auth on,
 for any lower bound of the published index: `IsRangePermitted`'s verdict no older than it, the lease

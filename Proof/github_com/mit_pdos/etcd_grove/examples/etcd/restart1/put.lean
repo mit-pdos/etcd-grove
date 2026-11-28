@@ -177,6 +177,8 @@ theorem put.wp_proof
   imod (show ⊢ |==> srvApi.kvLogLb (GF := GF) E.γs [] by
     unfold srvApi.kvLogLb; exact monoListLbOwn_nil _) with #HF0
   -- `s.Put(ctx, &pb.PutRequest{Key: key(i), Value: value(i)})`
+  ihave #Hcr : idCred (GF := GF) ρ.ids 1 $$ []
+  · iunfold idCred; ipureintro; exact hrb
   ihave #HtokN : □ (⌜false = true⌝ → auth.ctxToken (GoInterface.ok ctx) none) $$ []
   · iintro !> %h; cases h
   wp_apply (wp_Put s E ρ ctx cd none «$a1_ptr» (r1PutOp i)
@@ -187,7 +189,7 @@ theorem put.wp_proof
     iframe Hlt HLg HRD
     iframe #
     isplitr
-    · iunfold idCred; ipureintro; exact hrb
+    · first | iexact HridZ | iapply HridZ
     iunfold putPermit
     isplitr; · ipureintro; rfl
     iexact Hau

@@ -217,14 +217,14 @@ theorem EtcdServer.revokeExpiredLeases.wp_proof
           wp_auto_lc 2
           imod srvRevokeCtx_innerBorrow s E ρ γr γg ⊤ (fun _ _ => CoPset.mem_full)
             $$ [Hlc1 Hrvk I2] with ⟨⟨Ilt, IRD⟩, IloanI⟩
+          · iframe Hlc1 I2; iexact Hrvk
           -- (etcd#21401) `processInternalRaftRequestOnce`'s `s.Logger()`: a slot of `lgMu`'s pool
           imod raftPool_borrowL (srvLgReader s) ⊤ (fun _ _ => CoPset.mem_full) $$ [Hlc2 I1]
             with ⟨ILg, IloanL⟩
           · iframe Hlc2 I1; iexact HrP
-          · iframe Hlc1 I2; iexact Hrvk
           -- (`wp_apply hWR stl E.RD …` aborts without an error: the call by hand)
           wp_bind (App (Val _) (Val #(GoInterface.ok ctx)))
-          iapply hWR stl E.RD (GoInterface.ok ctx) $$ [IRD] [Irun HΨ I1 It3 Ilt IloanI]
+          iapply hWR stl E.RD (GoInterface.ok ctx) $$ [IRD] [Irun HΨ IloanL ILg It3 Ilt IloanI]
           · iframe #; iframe IRD
           inext
           iintro IRD
