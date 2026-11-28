@@ -19,6 +19,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.Outbox
 public import Perennial.Golang.Theory.String
 public import Proof.ReceiptTactics
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.ReadB2
 
 @[expose] public section
 
@@ -319,6 +321,186 @@ theorem node.readIndex.wp_proof
   try wp_auto
   iapply HΦ
   iframe Hown Had Htok
+  ipureintro; exact Hby
+
+
+/-- `readsOwn` reads only the view's reads. -/
+theorem readsOwn_reads_e (γ : AntNames) (w : AntSim.NodeView) :
+    readsOwn (GF := GF) γ w ⊢ readsOwn γ { w with reads := w.reads } := by
+  unfold readsOwn
+  exact .rfl
+
+theorem node.readIndex.wp_proofB2
+    (wp_ReadIndex : RawNode.ReadIndex.apiSpec (GF := GF) (hG := hG))
+    (wp_input : node.input.specB2 (GF := GF) (hG := hG))
+    (wp_emit : node.emit.specB2 (GF := GF) (hG := hG))
+    (h_bp : rnBudget_persistent.law (GF := GF) (hG := hG))
+    (h_vu : view_update.law (GF := GF) (hG := hG)) :
+    node.readIndex.specB2 (GF := GF) (hG := hG) := by
+  intro _ c γ n j v q ctx
+  wp_start as ⟨#Hc, #Hn, Hown, Hex, Htok, %Hdr, Hrok, %Hreads⟩
+  ihave #Hrpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
+  · iPkgInit
+  ihave #Hc' := Hc
+  iunfold antClusterB2 at Hc'
+  icases Hc' with ⟨%cfg, %r0, %ns, %stop, -, -, %Hmode, -, -, -, -, -, -, -, -, -, -, -, #Hrdm, -, %Hγ, -⟩
+  have hTr : γ.raft.raftNames.reTrace = none := Hγ.2.2.2.2.2.1
+  have has : γ.mode.Async' = false := async_off_b2 Hmode.1 Hdr
+  have hbt : γ.mode.Batch' = false := Hdr.2.2.2.2.2.2
+  obtain ⟨hs, hcc, hfw, hasR⟩ := rMd_flags_b2s Hmode.2 Hdr has
+  have hrd : γ.R.md.reads = true := by
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hR, -⟩ := Hmode.1
+    rw [Hmode.2.2.2.2.2.1]; exact hR Hreads
+  iunfold readOk at Hrok
+  icases Hrok with ⟨-, Hfr, #Hau, Hrk⟩
+  icases nodeOwnB2_read_open h_bp c γ j n v has hbt $$ Hown with
+    ⟨%rn, %rs, %fuse, Hk, Hrnf, Hraw, Htc, #Hb, Hcause, Hv, #Hrq, %Hpr, Hclose⟩
+  obtain ⟨hrv0, hI, hP, hN0, hk, hm, hparts, hf0⟩ := Hpr
+  iunfold nodeExitB2 at Hex
+  icases Hex with ⟨Hl, Had⟩
+  imod raftFacts_peekB2 c γ q $$ [Hc Hl] with ⟨⟨%G1, #HF1⟩, Hl⟩
+  · iframe Hc Hl
+  -- the `readreq` report
+  wp_take_receipt as Hr1
+  ihave Hw : ⧗ (AntSim.evReadReq (AntSim.nodeId j) ctx).weight $$ [Hr1 Hrk]
+  · rw [evReadReq_weight]
+    iapply (receipt_add (GF := GF) 1 1).2
+    iframe Hr1 Hrk
+  ihave Hev : eventOwn «$a0_ptr» (readReqEvM ctx) $$ [«$a0»]
+  · iunfold eventOwn
+    iexists _
+    iframe «$a0»
+    simp only [readReqEvM, AntCheck.fieldRO]
+    isplitr
+    · ipureintro
+      simp only [AntCheck.fieldRel, AntCheck.fieldIs, AntCheck.fieldZ, AntCheck.hasBit, AntCheck.fB,
+        AntCheck.fA, AntCheck.fBy, AntCheck.fRole, AntCheck.fTerm, AntCheck.fVote, AntCheck.fCommit,
+        AntCheck.fFirst, AntCheck.fLastIndex, AntCheck.fLastTerm, AntCheck.fApplied, AntCheck.fSnap,
+        AntCheck.fW, AntCheck.fMore, AntCheck.fIndex, AntCheck.fCtx]
+      decide
+    simp only [AntCheck.hasBit, AntCheck.fEntries, AntCheck.fVoters, AntCheck.fOutgoing, AntCheck.fMsg,
+      AntCheck.fCause]
+    itrivial
+  imod (monoListLbOwn_nil (GF := GF) (A := Msg) γ.sent) with #Hlb0
+  imod (monoListLbOwn_nil (GF := GF) (A := XMsg) γ.xsent) with #Hxlb0
+  ihave #Hlb : sentLb γ.toAntNames [] $$ []
+  · iunfold sentLb; iexact Hlb0
+  ihave #Hxlb : xsentLb γ.toAntNames [] $$ []
+  · iunfold xsentLb; iexact Hxlb0
+  ihave #Hfx := factsExt_none (GF := GF) γ.toAntNames
+  ihave Hrep : (if (emitStep false fuse).1 then
+        reports γ.strm [atNode (AntSim.nameOf (AntSim.nodeId j)) (readReqEvM ctx)]
+          (iprop(∃ G : AntSim.RaftFacts, raftFactsOwn γ.raft.raftNames G ∗
+            viewFrag γ.toAntNames j { v with reads := AntSim.readsAsk v.reads (ctx, G.committed.length) } ∗
+            runLive γ q))
+      else emp) ∗
+      (if (emitStep false fuse).1 then emp else viewFrag γ.toAntNames j v ∗ runLive γ q) $$ [Hw Hv Hl]
+  · cases hb : (emitStep false fuse).1
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      iclear Hw
+      isplitl []
+      · iempintro
+      iframe Hv Hl
+    · simp only [↓reduceIte]
+      isplitl
+      · rw [atNode_readReqEvM]
+        iapply report_updGB2 h_vu c γ j q v
+          (fun G => { v with reads := AntSim.readsAsk v.reads (ctx, G.committed.length) })
+          (AntSim.evReadReq (AntSim.nodeId j) ctx) [] [] [] [] (fun G0 G => G = G0) _
+          (evReadReq_nums _ _) (evReadReq_chg _ _) (readreq_hstepD γ j v ctx Hmode.2 Hdr has hI)
+        iframe Hc Hlb Hxlb Hfx Hw Hv Hl
+        iintro %G #HF Hv Hl -
+        iexists G
+        iframe HF Hv Hl
+      · iempintro
+  icases Hrep with ⟨Hrep1, Hrep2⟩
+  wp_apply wp_emit c γ n j «$a0_ptr» (readReqEvM ctx) _ false fuse
+    $$ [$Hpkg $Hc $Hn $Hk $Hev $Hrep1] as %b ⟨Hk, %Hb, HQ⟩
+  ihave Hpost : ∃ (rd : List (AntCheck.Str × Nat)) (G : AntSim.RaftFacts),
+      raftFactsOwn γ.raft.raftNames G ∗ viewFrag γ.toAntNames j { v with reads := rd } ∗ runLive γ q ∗
+      (∀ Lc : List EntryM, ⌜G.committed.length ≤ Lc.length⌝ -∗ readReq γ.raft.raftNames ctx Lc -∗
+        readsOwn γ.toAntNames { v with reads := rd }) $$ [HQ Hrep2]
+  · subst Hb
+    cases hb : (emitStep false fuse).1
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      icases Hrep2 with ⟨Hv, Hl⟩
+      iexists v.reads, G1
+      rw [show ({ v with reads := v.reads } : AntSim.NodeView) = v from rfl]
+      iframe HF1 Hv Hl
+      iintro %Lc %_ -
+      iexact Hrq
+    · simp only [↓reduceIte]
+      icases HQ with ⟨%G, #HF, Hv, Hl⟩
+      iexists AntSim.readsAsk v.reads (ctx, G.committed.length), G
+      iframe HF Hv Hl
+      iintro %Lc %hLc #Hrr
+      iapply readsOwn_ask (GF := GF) γ.toAntNames v (ctx, G.committed.length) Lc hLc
+      iframe Hrq Hrr
+  icases Hpost with ⟨%rd, %G, #HF, Hv, Hl, Hreads⟩
+  have hkr : γ.mode.Restarts' = false →
+      (emitStep false fuse).2.1 = false ∧ (emitStep false fuse).2.2 = W64 0 := by
+    intro h
+    rw [hf0 h]
+    simp [emitStep]
+  iunfold raftFactsOwn at HF
+  icases HF with ⟨-, -, -, -, #HL0, -⟩
+  -- `ReadIndex`
+  have hI1 : ({ v with reads := rd } : AntSim.NodeView).Idle := hI
+  have hrv : RsView rs { v with reads := rd } := hrv0
+  have hN : ViewNormal { v with reads := rd } := hN0
+  try wp_auto
+  wp_apply +noauto wp_string_to_bytes as %ds ⟨Hds, -⟩
+  imod ownSlice_persist $$ Hds with #Hds
+  wp_take_receipt as Hr2
+  iunfold rdMinter at Hrdm
+  imod Hrdm $$ Hr2 with Hcred
+  wp_apply wp_ReadIndex γ.R.md hs hcc hfw hasR γ.raft.raftNames rn (AntSim.nodeId j) rs v.r []
+      v.r.p.log.length ds ctx (fun _ => iprop(True)) G.committed (fun md h => by rw [h]; exact hrd)
+      hTr $$ [$Hrpkg $Hraw $Hds $Hfr $Hau $HL0 $Hcred] as %r' ⟨Hraw, #Hrqr, %Hend⟩
+  · ipureintro; intro b hb; rw [Hγ.2.2.2.2.2.2] at hb; cases hb
+  have hRE := Hend γ.R.md rfl (AdmFold γ.dec γ.R.c0)
+  rw [hk] at hRE
+  have hlog : r'.p.log = v.r.p.log := by
+    have h := AntSim.readIdxEnd_keep (AntSim.recvEnd_readMsg hRE.1)
+    rw [h]
+  icases Hrqr with ⟨%Lc, %hLc, #Hrr, -⟩
+  ihave #Hrq1 := Hreads $$ %Lc %hLc.length_le Hrr
+  -- the view notes the input
+  ihave #Hsw : □ (∀ m, ⌜AntSim.Input.readIndex ctx = .recv m⌝ -∗ sentW (GF := GF) γ.toAntNames m) $$ []
+  · imodintro; iintro %m %h; cases h
+  ihave #Hsx : □ (∀ x, ⌜AntSim.Input.readIndex ctx = .recvX x⌝ -∗ xsentW (GF := GF) γ.toAntNames x) $$ []
+  · imodintro; iintro %x %h; cases h
+  imod view_inputB2 h_vu c γ j q { v with reads := rd } (.readIndex ctx)
+      (show AntSim.mskB2.md.reads = true from rfl) hI1 hm hparts (fun m h => by cases h) (fun x h => by cases h)
+      $$ [Hv Hl] with ⟨%net₀, %xnet₀, Hv, Hl, #Hlb', #Hxlb', -⟩
+  · iframe Hc Hsw Hsx Hv Hl
+  ihave Hco := causeOwn_noRecv (GF := GF) γ.toAntNames j { v with reads := rd } (.readIndex ctx)
+    (by simp only [AntSim.Input.byE]; decide)
+  have hR : AntSim.ReachIn AntSim.mskB2 γ.R γ.dec (AdmFold γ.dec γ.R.c0) net₀ xnet₀ j
+      (({ v with reads := rd } : AntSim.NodeView).noteInput (.readIndex ctx)) r' :=
+    AntSim.ReachIn.input _ (.readIndex ctx) r' (show AntSim.mskB2.md.reads = true from rfl) hI1 rfl rfl rfl
+      (fun m h => by cases h) (fun x h => by cases h) ⟨hrd, hRE⟩
+  have hip' : v.r.p.log.length = lcpLen v.r.p.log r'.p.log := by
+    rw [hlog, lcpLen_self]
+  ihave Hown := Hclose $$ %rd %_ %_ %rs %r' %v.r.p.log.length %(.readIndex ctx)
+    %net₀ %xnet₀ %([] : List XMsg) %null Hk %hkr Hrnf Hraw
+    %(⟨rfl, rfl, rfl, Int.le_refl _, rsView_noteInput (.readIndex ctx) hrv rfl rfl rfl rfl rfl rfl, hR, hip',
+      .inl (.inr (.inr (.inr (.inr (.inl rfl))))), viewNormal_noteInput hN (fun _ h => by cases h)⟩)
+    Htc Hcause Hv Hlb' Hxlb' Hco Hrq1
+  ihave Hex : nodeExitB2 (GF := GF) c γ q $$ [Hl Had]
+  · iunfold nodeExitB2; iframe Hl Had
+  ihave #Hes : entsRO (GF := GF) slice.nil [] $$ []
+  · iapply entsPts_nil
+  try wp_auto
+  have hin := wp_input c γ n j (({ v with reads := rd } : AntSim.NodeView).noteInput (.readIndex ctx))
+    net₀ xnet₀ r' [] q slice.nil []
+  rw [show (({ v with reads := rd } : AntSim.NodeView).noteInput (.readIndex ctx)).byE = go!"read"
+    from rfl] at hin
+  wp_apply hin $$ [$Hpkg $Hc $Hn $Hown $Hes $Hex $Htok] as %v' ⟨Hown, Hex, Htok, %Hby⟩
+  · ipureintro; exact Hdr
+  try wp_auto
+  iapply HΦ
+  iframe Hown Hex Htok
   ipureintro; exact Hby
 
 end proof
