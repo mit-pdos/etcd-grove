@@ -644,11 +644,11 @@ commits nothing; the boot hands `dir/snap`'s `durSt` to the snapshot store and m
 state's latest re-read through the store's new view (`latEquiv`, the image being the one `rstd` recorded:
 `encSnap_inj`). On the crashed side the phase moves with its `rgCr` and the continuation gets `crashed`. -/
 theorem rg_opensnaps_au (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (v : Option GoString)
-    (hv : ∃ S : SnapImg, S.Ok ∧ v = some (encSnap S)) (Φ : val → IProp GF) :
+    (hv : ∃ S : SnapImg, S.Ok ∧ v = some (encSnap S)) (Ψ : SnapGen → Loc → IProp GF) :
     ⊢ rgInv K j rg -∗ rgPh rg (.rstd n g v) -∗ £ 2 -∗
       (∀ (gs : SnapGen) (s : Loc),
         ((rgPh rg (.rst n g gs) ∗ ⌜gs.γd = rg.ds ∧ gs.f = fSnap rg.J ∧ gs.R = rg.R⌝) ∨ rgCrashed) -∗
-        isSnaps gs s (rgQc K j n rg) (token rg.γFs) -∗ Φ (PairV #s #interface.nil)) -∗
+        isSnaps gs s (rgQc K j n rg) (token rg.γFs) -∗ Ψ gs s) -∗
       AU <{ ∃∃ s : DurFs.DurSt, DurFs.durSt (GF := GF) rg.ds s ∗
           ⌜s = ⟨v, none⟩ ∧ ∃ S : SnapImg, S.Ok ∧ v = some (encSnap S)⌝ }> @ DurFs.durAuMask, ∅
         <{ DurFs.durSt (GF := GF) rg.ds s, COMM
@@ -657,7 +657,7 @@ theorem rg_opensnaps_au (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) 
                 snapsInv gs (rgQc K j n rg) (token rg.γFs) ∗ token gs.γk ∗ snapsOwn gs lat' ∗
                 ∃ (S : SnapImg) (svs' : List github_com.hashicorp.raft.Server),
                   ⌜S.Ok ∧ v = some (encSnap S) ∧ latMatch lat' S.latest svs'⌝ ∗ latSrvs lat' svs',
-              COMM (∀ s : Loc, isSnaps gs s (rgQc K j n rg) (token rg.γFs) -∗ Φ (PairV #s #interface.nil)) }> }> := by
+              COMM (∀ s : Loc, isSnaps gs s (rgQc K j n rg) (token rg.γFs) -∗ Ψ gs s) }> }> := by
   iintro #Hinv Hph ⟨Hlc1, Hlc2⟩ HK
   iauintro
   unfold atomic_acc
