@@ -88,7 +88,7 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
           ⌜m.succeeded = casWins ev rev σ ∧
             client.opRespsRel false ((casTxn ev rev).branch m.succeeded)
               (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (casTxn ev rev)).2.2 m.resps ∧
-            0 < sint.Z m.hdr.revision⌝ ∗ kvRevLb γk m.hdr.revision) ∨
+            0 ≤ sint.Z m.hdr.revision⌝ ∗ kvRevLb γk m.hdr.revision) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ kvErr err)) }} := by
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hregs, #Hst, Hone, Hau⟩ HΦ
   have hw : txnWireOf b.model = casTxn ev rev := by rw [hb, txnWireOf_clientTxn]

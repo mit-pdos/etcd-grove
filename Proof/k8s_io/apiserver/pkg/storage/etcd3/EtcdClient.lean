@@ -244,7 +244,8 @@ structure K8sEtcd.Laws (K : K8sEtcd GF) : Prop where
         K.txnAt tp ci cd { b with model := { b.model with elseOps := b.model.elseOps ++ ops }, celse := true } }}
   /-- C3: the compactor's round's `Commit()` (`casClientTxn ev rev`), with its update `Q` at each of
   `K.kvs` (each the KV `γk`), fired at most once: the reply's verdict and responses the server's run
-  at the state `σ` the update fired at, its revision `σ`'s after it, positive and reached; or a client
+  at the state `σ` the update fired at, its revision `σ`'s after it, not negative (K8-26: across
+  machines nothing bounds `σ.rev` below, so a failed round at revision 0 is not excluded) and reached; or a client
   error (`kvErr`). -/
   casCommit : ∀ (tp : Loc) (γk : KVNames),
     (∀ γ ∈ K.kvs, kvSame γ γk) →
@@ -259,7 +260,7 @@ structure K8sEtcd.Laws (K : K8sEtcd GF) : Prop where
           ⌜m.succeeded = casWins ev rev σ ∧
             client.opRespsRel false ((casTxn ev rev).branch m.succeeded)
               (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (casTxn ev rev)).2.2 m.resps ∧
-            0 < sint.Z m.hdr.revision⌝ ∗ kvRevLb γk m.hdr.revision) ∨
+            0 ≤ sint.Z m.hdr.revision⌝ ∗ kvRevLb γk m.hdr.revision) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ kvErr err)) }}
 
 /-- **`Client.Get` at the latest revision** through the client's laws, as the store's unary paths
