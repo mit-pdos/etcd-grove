@@ -1,0 +1,5 @@
+{"pr": 22478, "outcome": "not-applicable", "branch": "pr-nocrash/etcd-22478", "fork_branch": "pr-22478-nocrash-goose-lean",
+ "start_utc": "2026-11-28T01:38:14Z", "end_utc": "2026-11-28T01:39:52Z", "vm_builds": 0, "vm_build_seconds": 0,
+ "lean_files_changed": 0, "lean_lines_added": 0, "lean_lines_removed": 0, "go_conflicts": 0,
+ "theorem_axioms_unchanged": true, "functions_reproved": [], "axioms_rereviewed": [], "new_axioms": [], "spec_changes": [],
+ "summary": "The PR does not compile (bootstrap.go reads the unexported field lg of storage.BackendHooks), upstream at its head and on the fork; goose cannot translate it, so there is nothing to re-prove. The changed function (*bootstrappedBackend).Close is in the proof (spec and proof under etcdserver/)."}
