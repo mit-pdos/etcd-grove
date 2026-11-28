@@ -118,7 +118,7 @@ theorem range_rangeSel (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
         mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗ rangeRequestIs r o ∗
         mvcc.txnCtx ctx cd ∗
-        traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗
+        traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ (⌜ot.isSome ∧ te = false⌝ ∨ trace.spanValOk ctx) ∗
         (if nd then mvcc.neverDone cd else iprop(True)) ∗ zapLoggerOrNil lg ∗ ⌜validSortTarget o⌝ ∗
         readAU γ Q }}
       (App (App (App (App (App (Val (@! txn.Range)) (Val #(GoInterface.ok ctx))) (Val #lg))
@@ -127,7 +127,7 @@ theorem range_rangeSel (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF
         mvcc.api.mvccReaders γ 1 ∗ ⌜trace ≠ null⌝ ∗
         (∃ te' : Bool, traceutil.ownTrace trace te') ∗ ∃ σ : MvccState, Q σ ∗ ⌜Reach σ⌝ ∗
           rangeResultClient resp err σ.log (W64 (σ.rev : Int)) σ.crev o withTotal }} := by
-  wp_start_folded as ⟨#Hkv, Hrd, #Hr, #Hctx, #Hct, Hto, Hnd, #Hlg, %Hvs, Hau⟩
+  wp_start_folded as ⟨#Hkv, Hrd, #Hr, #Hctx, #Hct, Hto, #Hsv, Hnd, #Hlg, %Hvs, Hau⟩
   ihave %Hset := rangeRequestIs_sortSet r o $$ Hr
   iapply (wp_Range ctx cd nd lg kv γ r o withTotal ot te Q) $$ [Hrd Hto Hnd Hau]
   · iframe # ∗
@@ -215,7 +215,7 @@ theorem txn_runTxn (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.txn ∗
         mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccReaders γ 1 ∗ kvBackend γ q B P f ∗
         isTxnLessor le (mvccLeases γ) ∗ txnRequestIs rt t ∗ mvcc.txnCtx ctx cd ∗
-        traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ mvcc.neverDone cd ∗
+        traceutil.ctxTraceIs ctx ot ∗ traceutil.ownTraceOpt ot te ∗ (⌜ot.isSome ∧ te = false⌝ ∨ trace.spanValOk ctx) ∗ mvcc.neverDone cd ∗
         zapLoggerOrNil lg ∗ leasesKnown L (mvcc.stateAfter log) ∗
         lease.lessorUser (mvccLeases γ) L (mvcc.leaseItemsOf (mvcc.stateAfter log)) ∗
         ⌜TxnPreA log t ∧ t.putsLe etcdKeyMax⌝ ∗
@@ -244,13 +244,13 @@ theorem txn_runTxn (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (
             (mvcc.leaseItemsOf (runTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.1) ∗
           (if txnReadonly t then iprop(Pre ∗ Qr σr)
            else iprop(Post ∗ ∃ σw : MvccState, ⌜σw.log = log⌝ ∗ Qw σw)))) }} := by
-  wp_start_folded as ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, H16⟩
+  wp_start_folded as ⟨H1, H2, H3, H4, H5, H6, H7, H8, H8b, H9, H10, H11, H12, H13, H14, H15, H16⟩
   ihave H16 := wand_weaken_told (txnReadonly t) _
     (PathsLeaseOk (mvcc.stateAfter log) L (t.branch (txnOk (mvcc.stateAfter log) t)))
     (fun σ => iprop(Qr σ -∗ txnBeginAU γ log t Qw)) $$ H16
   iapply (wp_Txn.1 ctx cd lg rt shared kv le skip γ log t q B P Pre Q Post f L ot te Qr Qw none)
-    $$ [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16]
-  · iframe Hpkg H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 H15 H16
+    $$ [H1 H2 H3 H4 H5 H6 H7 H8 H8b H9 H10 H11 H12 H13 H14 H15 H16]
+  · iframe Hpkg H1 H2 H3 H4 H5 H6 H7 H8 H8b H9 H10 H11 H12 H13 H14 H15 H16
   inext
   iintro %resp %trace %err ⟨Hrd, Hkb, %σr, %Hσr, Hout⟩
   iapply HΦ

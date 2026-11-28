@@ -44,7 +44,7 @@ set_option hygiene false in
 /-- (etcd-io/etcd#22774) The deferred `trace.End()`, from the trace's ownership `H`. -/
 local macro "del_end" h:ident : tactic => `(tactic| (
   ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTraceOpt_split_end trc false $$ $h:ident
-  wp_apply hEnd trc vE _ $$ [HtE] as -
+  wp_apply hEnd trc vE $$ [HtE] as -
   · iframe HtE; ipureintro; exact HsE))
 
 set_option maxRecDepth 20000 in

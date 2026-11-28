@@ -90,6 +90,17 @@ instance srvReadFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (
     (v : ReadFields) : Persistent (srvReadFieldsAtM on s E γr v) := by
   unfold srvReadFieldsAtM; infer_instance
 
+/-- (pr-nocrash/etcd-22774) **The server's logger field, from its read fields**: what `s.Logger()`
+reads (`srvLoggerOk`), for the request functions that log since etcd-io/etcd#22774. -/
+theorem srvLoggerOk_of_readFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
+    (v : ReadFields) : srvReadFieldsAtM (GF := GF) on s E γr v ⊢ srvLoggerOk s := by
+  iintro #H
+  iunfold srvReadFieldsAtM at H
+  icases H with ⟨-, -, -, -, -, -, -, -, -, #Hlgf, #Hlgn, -⟩
+  iunfold srvLoggerOk
+  iexists v.lg
+  iframe Hlgf Hlgn
+
 theorem srvReadFieldsAtM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (v : ReadFields) :
     srvReadFieldsAtM (GF := GF) false s E γr v = srvReadFieldsAt s E γr v := rfl
 

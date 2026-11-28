@@ -314,6 +314,16 @@ theorem srvRdCall_rd (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
   iintro Hrd
   iframe
 
+/-- (pr-nocrash/etcd-22774) A call's reader slot of `s.lgMu` and the auth store's resource, lent
+(the request functions that log since etcd-io/etcd#22774). -/
+theorem srvRdCall_rdlg (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) :
+    srvRdCall s E γr c ⊢ srvLgReader s ∗ E.RD ∗ (srvLgReader s -∗ E.RD -∗ srvRdCall s E γr c) := by
+  unfold srvRdCall
+  iintro ⟨Hmr, Hlr, Hc, Hrr, Hrd⟩
+  iframe Hlr Hrd
+  iintro Hlr Hrd
+  iframe
+
 /-- `readLogOk` holds of every extension of the log. -/
 theorem readLogOk_if_mono (b : Bool) (γr : ReadNames) (c : w64) (log log' : mvcc.Log)
     (h : log <+: log') :

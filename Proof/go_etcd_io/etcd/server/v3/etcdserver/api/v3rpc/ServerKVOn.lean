@@ -578,24 +578,29 @@ theorem kvPutOk_of_serverM (hPut : EtcdServer.Put.spec (GF := GF) (hG := hG))
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (d : KVDep GF) (n : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReqM E.authOn s E ρ ⊢
+        isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ⊢
       kvPutOk s (srvKVAnsM E.authOn s E ρ γr c F d n tok) := by
-  iintro ⟨#Hpkg, #Hsrv⟩
+  iintro ⟨#Hpkg, #Hsrv, #Hsrd⟩
   iunfold kvPutOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML E.authOn ρ.kv.lm d (.put o) := Hok.2.2
   simp only [srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK⟩
   iunfold srvCall at Hcall
-  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, -, -, Hcred, Hrd⟩
+  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, -, #Hct, Hcred, Hrd⟩
   subst Hci
-  ihave ⟨Hard, Hrc⟩ := srvRdCall_rd s E γr c $$ Hrc
-  wp_apply hPut s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
-  · iframe #; iframe Hrd Hard Hcred
+  ihave ⟨Hlgr, Hard, Hrc⟩ := srvRdCall_rdlg s E γr c $$ Hrc
+  ihave #Hsrd' := Hsrd
+  iunfold isServerReadM at Hsrd'
+  icases Hsrd' with ⟨%vr, #Hvr⟩
+  ihave #HlgOk := srvLoggerOk_of_readFieldsAtM E.authOn s E γr vr $$ Hvr
+  wp_apply hPut s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep Hlgr]
+    as %resp %err ⟨Hrd, Hlgr, Hard, Hres⟩
+  · iframe #; iframe Hrd Hard Hcred Hlgr
     -- the gate is `Put.spec`'s, found by unification (off, the permit ignores it)
     iapply putPermitM_of_dep E.authOn s E ρ γr tok d o _ ?hGb Hok.1 hd $$ Hdep
     case hGb => intro h hm; exact hdrBoundM_tok s E _ hm
-  ihave Hrc := Hrc $$ Hard
+  ihave Hrc := Hrc $$ Hlgr Hard
   iapply HΦ
   iunfold kvAnswer
   icases Hres with (⟨%Herr, %hm, %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hcert, HMint, #Hwit, Hcok,
@@ -663,9 +668,9 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
     (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (d : KVDep GF) (n : Nat) (tok : Option GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
-        isServerReqM E.authOn s E ρ ⊢
+        isServerReqM E.authOn s E ρ ∗ isServerReadM E.authOn s E γr ⊢
       kvDeleteOk s (srvKVAnsM E.authOn s E ρ γr c F d n tok) := by
-  iintro ⟨#Hpkg, #Hsrv⟩
+  iintro ⟨#Hpkg, #Hsrv, #Hsrd⟩
   iunfold kvDeleteOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML E.authOn ρ.kv.lm d (.deleteRange o) := Hok.2.2
@@ -679,15 +684,20 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
     · intro o' h; simp only [irrDeleteRange, Option.some.injEq] at h; subst h; exact Hnz0
     · intro _ h; simp [irrDeleteRange, apply.irrEmpty] at h
   iunfold srvCall at Hcall
-  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hst, -, Hcred, Hrd⟩
+  icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hst, #Hct, Hcred, Hrd⟩
   subst Hci
-  ihave ⟨Hard, Hrc⟩ := srvRdCall_rd s E γr c $$ Hrc
-  wp_apply hDel s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep] as %resp %err ⟨Hrd, Hard, Hres⟩
-  · iframe #; iframe Hrd Hard Hcred
+  ihave ⟨Hlgr, Hard, Hrc⟩ := srvRdCall_rdlg s E γr c $$ Hrc
+  ihave #Hsrd' := Hsrd
+  iunfold isServerReadM at Hsrd'
+  icases Hsrd' with ⟨%vr, #Hvr⟩
+  ihave #HlgOk := srvLoggerOk_of_readFieldsAtM E.authOn s E γr vr $$ Hvr
+  wp_apply hDel s E ρ ci cd tok r o (opDepQ d) F $$ [Hrd Hard Hcred Hdep Hlgr]
+    as %resp %err ⟨Hrd, Hlgr, Hard, Hres⟩
+  · iframe #; iframe Hrd Hard Hcred Hlgr
     -- the gate is `DeleteRange.spec`'s, as in the put
     iapply deletePermitM_of_dep E.authOn s E ρ γr tok d o _ ?hGb hd $$ Hdep
     case hGb => intro h hm; exact hdrBoundM_tok s E _ hm
-  ihave Hrc := Hrc $$ Hard
+  ihave Hrc := Hrc $$ Hlgr Hard
   iapply HΦ
   iunfold kvAnswer
   icases Hres with (⟨%Herr, %hm, %rq', %op', %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hcert, HMint, #Hwit,

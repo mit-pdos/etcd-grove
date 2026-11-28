@@ -98,10 +98,10 @@ private theorem noLeader_statusErrOk :
   iexact Hs
 
 set_option hygiene false in
-/-- (etcd-io/etcd#22774) The deferred `trace.End()`, on the trace's struct (read-only, `HtE`). -/
+/-- (etcd-io/etcd#22774) The deferred `trace.End()`, on the trace's struct (`HtE`). -/
 local macro "renew_end" : tactic => `(tactic| (
-  wp_apply hEnd trc vE _ $$ [] as -
-  · iframe HtE; ipureintro; exact HsE))
+  wp_apply hEnd trc vE $$ [HtE] as -
+  (try (iframe HtE; ipureintro; exact HsE))))
 
 set_option hygiene false in
 /-- A return of an error (`err ≠ nil`, `Herr : applyErrIs err`): the span's `End`, then the
@@ -510,8 +510,8 @@ theorem EtcdServer.LeaseRenew.wp_proof
   · iapply isPkgInit_access $$ Hpkg
   icases Hinit with ⟨-, ⟨-, -, -, ⟨%tr, #Htr⟩, #HsEV⟩, -⟩
   -- (etcd-io/etcd#22774) `ctx, trace := traceutil.EnsureTrace(ctx, s.Logger(), "lease_renew", id)`,
-  -- then `defer trace.End()` (no `Tracer.Start` here any more); the trace is not written after, so
-  -- its struct is kept read-only for the deferred `End`
+  -- then `defer trace.End()` (no `Tracer.Start` here any more); the trace is not written after: its
+  -- struct is kept for the deferred `End`
   (try wp_auto)
   wp_apply hLg s w.lg $$ [Hlgr] as ⟨-, Hlgr⟩
   · iframe #; iframe Hlgr
@@ -546,7 +546,6 @@ theorem EtcdServer.LeaseRenew.wp_proof
   ihave #HtokA : □ (⌜E.authMode.isOn = true⌝ → auth.ctxToken (GoInterface.ok ctx1) tok) $$ []
   · iintro !> %h; iapply HtokE; ipureintro; exact h
   ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTrace_split_end trc false $$ Hown0
-  ipersist HtE
   ihave ⟨⟨%rv, #Hrf⟩, -⟩ := (isServerReqM_split _ _ _ _).1 $$ Hq
   ihave #Hrf' := Hrf
   iunfold srvReqFieldsAtM at Hrf'
@@ -574,14 +573,14 @@ theorem EtcdServer.LeaseRenew.wp_proof
   wp_join (Q := fun v => iprop(
       (⌜v = executeVal⌝ ∗ «$res0_ptr» ↦ zero_val w64 ∗ «$res1_ptr» ↦ GoInterface.nil ∗ s_ptr ↦ s ∗
         id_ptr ↦ id ∗ ctx_ptr ↦ GoInterface.ok ctx1 ∗ E.RD ∗ levelTok lease.lessorLvl ∗
-        levelTok v3rpc.ctxErrLvl ∗ srvLgReader s ∗ srvReadReader s γr) ∨
+        levelTok v3rpc.ctxErrLvl ∗ srvLgReader s ∗ srvReadReader s γr ∗ trc ↦ vE) ∨
       (⌜v = returnVal #()⌝ ∗ ∃ (ttl : w64) (err : GoInterface), «$res0_ptr» ↦ ttl ∗
         «$res1_ptr» ↦ err ∗ E.RD ∗ levelTok lease.lessorLvl ∗ levelTok v3rpc.ctxErrLvl ∗ srvLgReader s ∗
-        srvReadReader s γr ∗
+        srvReadReader s γr ∗ trc ↦ vE ∗
         ((⌜err = GoInterface.nil⌝ ∗ leaseCheckFrom (srvTLSId s) E tok n
             (fun info => leaseKeysVerdictFrom E.authMode n info γl m id .write)) ∨
          (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err)))))
-    with [«$res0» «$res1» s id ctx HRD Htok Hetok Hlgr Hrrd]
+    with [«$res0» «$res1» s id ctx HRD Htok Hetok Hlgr Hrrd HtE]
   · renew_fall
   · (try wp_auto)
     -- `if !s.ensureLeadership() { return -1, lease.ErrNotPrimary }`
@@ -634,8 +633,8 @@ theorem EtcdServer.LeaseRenew.wp_proof
       renew_wait
       renew_leader_tail
   · iintro HQ
-    icases HQ with (⟨%Hv, Hr0, Hr1, Hs, Hid, Hc, HRD, Htok, Hetok, Hlgr, Hrrd⟩ |
-      ⟨%Hv, %ttl, %err, Hr0, Hr1, HRD, Htok, Hetok, Hlgr, Hrrd, Hpost⟩)
+    icases HQ with (⟨%Hv, Hr0, Hr1, Hs, Hid, Hc, HRD, Htok, Hetok, Hlgr, Hrrd, HtE⟩ |
+      ⟨%Hv, %ttl, %err, Hr0, Hr1, HRD, Htok, Hetok, Hlgr, Hrrd, HtE, Hpost⟩)
     · subst Hv
       (try wp_auto)
       renew_forward

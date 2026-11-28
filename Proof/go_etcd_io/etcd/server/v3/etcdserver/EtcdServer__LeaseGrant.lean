@@ -47,14 +47,14 @@ set_option hygiene false in
 by `raftRequest`). -/
 local macro "lease_end" : tactic => `(tactic| (
   ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTraceOpt_split_end trc false $$ HownT
-  wp_apply hEnd trc vE _ $$ [HtE] as -
+  wp_apply hEnd trc vE $$ [HtE] as -
   · iframe HtE; ipureintro; exact HsE))
 
 set_option hygiene false in
 /-- (etcd-io/etcd#22774) The deferred `trace.End()` before the proposal (`Hown0`). -/
 local macro "lease_end0" : tactic => `(tactic| (
   ihave ⟨%vE, HtE, %HsE, -⟩ := traceutil.ownTrace_split_end trc false $$ Hown0
-  wp_apply hEnd trc vE _ $$ [HtE] as -
+  wp_apply hEnd trc vE $$ [HtE] as -
   · iframe HtE; ipureintro; exact HsE))
 
 set_option maxRecDepth 20000 in
