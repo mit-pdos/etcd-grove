@@ -267,3 +267,24 @@ compared by message).
 4. **K10 paused for T1: next is `storeDoOk`'s post via the store's wire** (DESIGN §3/§6 step 3: the raw half becomes
    `⌜so.RawOK' = false⌝ ∨ k8setcd3S.ioOk …`; `RunStore`'s `RawOK = false` arms then get `distPlain` from the new
    post instead of `distPlain_of Hio3`, nothing else).
+
+## K10-7 (2026-11-29): T1's first question, which Raw shapes fail to round-trip
+
+Test `examples/k8s/dist/rawshapes_test.go` (`go test -run TestRawShapes -v ./` in `examples/k8s/dist`, ~20s; log of
+record `/shared/tmp/k10/k10-7-rawshapes.log`): `TestRawShapesReal` drives the real store (one member, Gen's traffic
+through `k8s.Serve`, modes plain and compacting, plus a watch phase concurrent with writers, plus every sampled input
+again over a closed client) and fails if a shape that `FailureFree` lets through to Kubernetes' checker does not
+round-trip (`DeepEqual` of the decoded Raw) or has `RawOK` false; `TestRawShapesConstructed` pins the verdict of 34
+constructed shapes the traffic does not reach.
+
+Answer: **no shape that reaches the checker fails today; the guard is defensive for the checked runs.** Every real
+answer with `Err != EOther` (and every non-failed watch) round-trips: `*Obj`, `*ObjList` (empty/non-empty items,
+remaining count, continue), `*StorageError` codes 1/2/4 (inner `errors.New`), `errDeleteRejected`/`errUpdateRejected`,
+`*StatusError` TooLargeResourceVersion and ResourceExpired, watch events Added/Modified/Deleted/Bookmark of `*Obj` and
+Error of `*metav1.Status` (Expired). The only real answers with `RawOK = false` are the client's own errors
+(`*status.Error` code Canceled over a closed client; in a partition context/grpc/rpctypes errors): all `errOut` →
+`EOther`, so `FailureFree` already skips the checker before `rawLost` is read. Not carried, unreachable in the
+workload: `storage.InternalError` (value type, unexported inner; transform/decode failures), `NewCorruptObjError` with
+a non-`errors.New` inner, `storage.InvalidError`, `ErrResourceVersionSetOnCreate`, `fmt.Errorf`s, foreign objects
+(`timedWatchEvent` needs `RecordTimestamps`). `EncStoreOut` panics on a typed-nil `*StorageError` (`encErr`) and on a
+typed-nil `*StatusError`/`*metav1.Status` (`compacted`); never returned.
