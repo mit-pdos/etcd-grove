@@ -1192,3 +1192,44 @@ junk mode) is the real work; check it on paper against `TDisc.recv` (`es` foldin
 loop invariants gain `d_ptr ↦ d` and the fold `tFoldChkFrom … d`), then `MemberSim`, `RefLemmas`, the Restart files,
 `walFold`, `walSaveSnap` (check each; most may only need the `(es, d)` pair). (3) `etc/gen-link.py --durable`
 (adds `walSnapDisc` to `walFoldChk`'s/`walReadFrom`'s callees), the leaves build, `tcb-report --check`.
+
+## R3-18 (2026-11-29): the evidence kept; the reviewer's note; step 1 checked on paper, not started in Lean
+
+**Done.** `examples/axiomcx/walreadallgap/tornsave_test.go` (`TestReadAllDropsTornSaveAfterReceivedSnapshot`, at the
+fork pin `fff4e9f06`, public API, child-process crash as the other variants; PASS): R3-17's history, mode 0 the last
+`Save(empty hs, [11])` complete (correction to R3-17's note: the fork's `Save` writes the current hard state after
+its entries when `st` is empty, `wal.go:1369-1379`, so mode 0 is not torn; 11 goes by the flag), mode 1 that
+`Save`'s records half zeroed (torn; 11 goes by the pending rule); both read `{1, C3}`, `[4 5]` from snapshot 3,
+which `ValidSnapshotEntries` picks. The reviewer's note is in "Reader trusted text: before/after" (the stricter
+case is `readEnt` with the flag off on a torn `Save`'s entries; `WAL__ReadAll`'s post is "error, or exactly
+`walReadAt`'s result"; sound because the WAL layer's images are `walImgS`, where no torn `Save` is in the history;
+only the trusted `walImg` the tester quantifies over, and `ref.go`, see the torn history). Commit `ed604f2b20`.
+
+**Step 1 on paper (R3-17's design point 3, against `TDisc`); refinements for the Lean.**
+1. `gStep`'s drop case as R3-17 item 1 (`walFoldChkFrom G [.save h es] = none`, `h = ⟨0,0,0⟩`, `es ≠ []`,
+   `∀ e ∈ es, G.last + 1 < e.Index'` → `some G`).
+2. `gFold_remask_filter` needs no junk mode: after a drop step the read's `walFoldChkFrom … d` on the same `Save`
+   either fails (flag off) or returns `G` exactly with the flag kept (`readEnt` past the end keeps `st`; the zero
+   hard state is `phsNext_zero`). So its post becomes `walFoldChkFrom G (filter) d = none ∨ (= some G1 ∧
+   walCommitLeFrom …)`, and `gFold_readsBack` `walRead I = none ∨ (walReadsBack I ∧ walRead I = some σ)`.
+3. The junk mode belongs to `gFold_remask` only (a later restart's `tRestartG` keeps the record `m` that the old
+   guide filtered). Proposed: `SRel R G := R.hs = G.hs ∧ G.b ≤ R.b ∧ (G.last ≤ R.b ∨ R.ents = G.ents.drop (R.b -
+   G.b))` (the old relation is the right disjunct; when `G.last ≤ R.b` it is the case `R.ents = []`). `SRel_last`
+   becomes `max R.b G.last ≤ R.last` (equality only in the right disjunct); `SRel_commit` unchanged. Exit: a
+   disciplined `Save` from `G` has its first entry `e ≤ G.last + 1 ≤ R.b + 1`; at `e ≤ R.b` `readEnt` gives
+   `([], false)`, at `e = R.b + 1` `take 0 ++ [e]`; either way the right disjunct holds after it. The drop step from
+   the right disjunct: if `R.last = G.last` `R` drops too; if `R.b > G.last` `R` may clear or append (junk, left
+   disjunct). `own` records (`≤ commit ≤ G.last ≤ R.b`) keep the left disjunct; a `recv` record `m'' ≥ R.last`
+   clears both into the right disjunct.
+4. **Gap found (not resolved): `gSnapOk_rel` fails in the junk mode.** A `recv` record `m''` with `G.last < m''`
+   and `R.b ≤ m'' < R.last` (inside the junk, above the commit) is admissible for `G` (`G.last ≤ m''`) but not for
+   `R` (`gSnapOk m'' R` is false), so the remasked fold stops. Example: `G.last = 5`, the dropped `T` = record 10
+   and `Save(0, [11, 12])`, the later image's commit ≥ 10 keeps record 10 (`R` base 10, junk `[11, 12]`), then `B`
+   receives snapshot 11. Options for R3-19: (a) the guide's `gSnapOk` admits `commit < m` records within the log
+   when they apply as `walSaveSnap` does (check what `gSnapOk`'s third disjunct protects: `walSaveSnap` above the
+   commit clears the entries, so `R.last` drops to `m''` and the left disjunct still holds); (b) let `gFold_remask`
+   relate `R` by `walFoldChkFrom` directly instead of `gFold` (the read never needs `gSnapOk`). Decide (a)/(b) on
+   paper first; then the Lean as R3-17's "Not done" list.
+
+**Not done.** All of step 1 in Lean and step 2 (no Lean edited this session; fk-lean2's host worktree is at R3-17's
+files, unchanged).
