@@ -131,7 +131,6 @@ func RunStore(w Workload, eps []string, addrs []string, obs Observer) Result {
 	}
 	obs.Ready()
 	tbl := seeded.NewCache(w.Clients, w.Ops)
-	var rawLost atomic.Bool
 	var past, pinned atomic.Int64
 	codec := StoreCodec()
 	apply := func(input any) any {
@@ -150,9 +149,6 @@ func RunStore(w Workload, eps []string, addrs []string, obs Observer) Result {
 			}
 		}
 		k8s.Record(tbl, in, so.Out)
-		if !so.RawOK {
-			rawLost.Store(true)
-		}
 		return so.Out
 	}
 	gen := func(id int) any { return k8s.Gen(tbl, id) }
@@ -183,9 +179,6 @@ func RunStore(w Workload, eps []string, addrs []string, obs Observer) Result {
 	}
 	if !k8s.FailureFree(lops) {
 		return Result{Checked: true, Why: "model only: a call failed" + full}
-	}
-	if rawLost.Load() {
-		return Result{Checked: true, Why: "model only: a raw answer did not cross the wire" + full}
 	}
 	if !seeded.NoForeign(lops) {
 		return Result{Checked: true, Why: "model only: Kubernetes' checker skipped, foreign revisions (its model numbers the revisions itself)" + full}

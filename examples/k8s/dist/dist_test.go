@@ -2,6 +2,7 @@ package dist
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"os"
@@ -84,9 +85,9 @@ func TestMain(m *testing.M) {
 }
 
 // TestStoreCodec checks the store workload's wire on random inputs and on outputs carrying each
-// kind of Raw: every value decodes to itself, a carried Raw is flagged RawOK, one the encoding
-// does not carry is flagged lost, and etcd's "compacted" (a List's error, a watch's Error event) is
-// flagged Compacted.
+// kind of Raw: every value decodes to itself (typed-nil pointers included), an error the
+// encoding does not carry decodes to errOtherWire's, and etcd's "compacted" (a List's error, a
+// watch's Error event) is flagged Compacted.
 func TestStoreCodec(t *testing.T) {
 	str := func() string { return strconv.Itoa(rand.IntN(1000)) }
 	obj := func() k8s.Obj {
@@ -128,6 +129,12 @@ func TestStoreCodec(t *testing.T) {
 			{Type: watch.Bookmark, Object: &k8s.Obj{ResourceVersion: 9, Annotated: true}},
 			{Type: watch.Error, Object: &metav1.Status{Status: metav1.StatusFailure, Message: "m", Code: 410}}}},
 		{Events: []watch.Event{}},
+		{Object: (*k8s.Obj)(nil)},
+		{Object: (*k8s.ObjList)(nil)},
+		{Err: (*storage.StorageError)(nil)},
+		{Err: (*apierrors.StatusError)(nil)},
+		{Events: []watch.Event{{Type: watch.Error, Object: (*metav1.Status)(nil)}}},
+		{Err: storage.NewCorruptObjError("/registry/objs/a", nil)},
 		// (G5) every field of a Status, as StatusError and as an Error event's object
 		{Err: apierrors.NewInvalid(schema.GroupKind{Group: "g", Kind: "K"}, "n",
 			field.ErrorList{field.Invalid(field.NewPath("spec", "x"), "v", "bad"), field.Required(field.NewPath("y"), "")})},
@@ -145,8 +152,8 @@ func TestStoreCodec(t *testing.T) {
 		out := k8s.Output{Err: k8s.ENotFound, ErrKey: str(), ErrRV: 3, ErrMsg: str(), Name: str(), RV: 4,
 			Items: str(), ListRV: 6, Continue: str(), HasRemaining: true, Remaining: 2, WEvents: str(), Raw: r}
 		so, ok := DecOutput(EncStoreOut(out))
-		if !ok || !so.RawOK || !reflect.DeepEqual(so.Out, out) {
-			t.Errorf("raw %+v: decoded %+v, RawOK %v, ok %v", r, so.Out.Raw, so.RawOK, ok)
+		if !ok || !reflect.DeepEqual(so.Out, out) {
+			t.Errorf("raw %+v: decoded %+v, ok %v", r, so.Out.Raw, ok)
 		}
 	}
 	expired := apierrors.NewResourceExpired("The resourceVersion for the provided list is too old.")
@@ -165,11 +172,16 @@ func TestStoreCodec(t *testing.T) {
 			t.Errorf("raw %+v: Compacted %v, want %v (ok %v)", c.r, so.Compacted, c.comp, ok)
 		}
 	}
-	for _, r := range []k8s.Raw{{Err: fmt.Errorf("other")}, {Err: apierrors.NewBadRequest("x"), Object: &metav1.List{}}} {
-		so, ok := DecOutput(EncStoreOut(k8s.Output{Raw: r}))
-		if !ok || so.RawOK {
-			t.Errorf("raw %+v: RawOK %v, ok %v; want lost", r, so.RawOK, ok)
+	for _, r := range []k8s.Raw{{Err: fmt.Errorf("other")},
+		{Err: storage.NewCorruptObjError("/registry/objs/a", fmt.Errorf("decode: %w", errors.New("bad")))},
+		{Err: storage.NewInternalError(errors.New("unable to transform"))}} {
+		so, ok := DecOutput(EncStoreOut(k8s.Output{Err: k8s.EOther, Raw: r}))
+		if !ok || so.Out.Raw.Object != nil || !reflect.DeepEqual(so.Out.Raw.Err, errOtherWire()) {
+			t.Errorf("raw %+v: decoded %+v, ok %v; want another error", r, so.Out.Raw, ok)
 		}
+	}
+	if so, ok := DecOutput(EncStoreOut(k8s.Output{Raw: k8s.Raw{Object: &metav1.List{}}})); !ok || so.Out.Raw.Object != nil {
+		t.Errorf("a foreign object: decoded %+v, ok %v; want nil", so.Out.Raw, ok)
 	}
 }
 

@@ -29,6 +29,7 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -122,8 +123,9 @@ func runNVProcess(args []string) error {
 	return nil
 }
 
-// nvStoreNode is StoreNode, each answer's RawOK and Compacted (EncStoreOut's) appended to the file
-// log as a line "<rawOK> <compacted> <unknown>".
+// nvStoreNode is StoreNode, each answer's round trip (whether its Raw decodes to one DeepEqual to
+// it, which RawOK said until K10-8) and Compacted (EncStoreOut's) appended to the file log as a
+// line "<roundtrip> <compacted> <unknown>".
 func nvStoreNode(w Workload, a int, addrs []string, eps []string, log string) {
 	kc := newKubeClient(client.Rotate(eps, a))
 	s, ok := k8s.NewStoreOnly(kc)
@@ -139,7 +141,8 @@ func nvStoreNode(w Workload, a int, addrs []string, eps []string, log string) {
 		out := k8s.Serve(s, in.(k8s.Input))
 		so, _ := DecOutput(EncStoreOut(out))
 		mu.Lock()
-		fmt.Fprintf(f, "%v %v %v\n", so.RawOK, so.Compacted, StoreCodec().IsUnknown(so))
+		// (K10-8: RawOK is gone; the first column says whether the Raw round-trips, what RawOK said)
+		fmt.Fprintf(f, "%v %v %v\n", reflect.DeepEqual(so.Out.Raw, out.Raw), so.Compacted, StoreCodec().IsUnknown(so))
 		mu.Unlock()
 		return out
 	}

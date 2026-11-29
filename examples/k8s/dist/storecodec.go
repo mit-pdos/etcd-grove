@@ -5,14 +5,19 @@ package dist
 // (what the store returned, which only the maintainers' checker reads) in an encoding of the
 // values the store returns: an *Obj or *ObjList, a *storage.StorageError, the callbacks' own
 // errors, a *apierrors.StatusError (its Status), and watch events of those objects or of a
-// *metav1.Status. The API server's machine checks that the Raw it sends decodes to a value
-// reflect.DeepEqual to the store's (RawOK): Kubernetes' checker compares responses with
-// reflect.DeepEqual, so a Raw that would not survive the wire is flagged, never sent altered, and
-// the orchestrator then skips that checker (Store's result line says so). The API server also says
+// *metav1.Status, typed-nil pointers of those types included. Kubernetes' checker compares
+// responses with reflect.DeepEqual, so every value the store answers with outside a failed call
+// decodes to one DeepEqual to it (TestRawShapes* pin this). The errors the encoding does not carry
+// (the client's own, a storage.InternalError, a corrupt object's error with its inner error, any
+// other) are sent as "another error" (rawOther), which decodes to errOtherWire: the driver's
+// output of each is EOther (errOut), a failed call, on which Kubernetes' checker never runs
+// (FailureFree). So does an object of another type (never returned). The API server also says
 // whether the store answered etcd's "compacted" (Compacted), read off the store's own answer.
+// (Until K10-8, 2026-11-29: the API server re-decoded its encoding, flagged a Raw that did not
+// survive it (RawOK), and the orchestrator then skipped Kubernetes' checker.)
 
 import (
-	"reflect"
+	"errors"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -27,19 +32,29 @@ import (
 	k8s "github.com/mit-pdos/etcd-grove/examples/k8s/etcd3"
 )
 
-// StoreOut is an API server's answer: the driver's output, whether its Raw crossed the wire
-// unchanged, and whether the store's answer was etcd's "compacted" (Compacted, which the API
-// server reads off the store's own answer, carried or not).
+// StoreOut is an API server's answer: the driver's output, and whether the store's answer was
+// etcd's "compacted" (Compacted, which the API server reads off the store's own answer).
 type StoreOut struct {
 	Out       k8s.Output
-	RawOK     bool
 	Compacted bool
 }
 
 // compacted says whether the store's answer raw is etcd's "compacted", as Kubernetes' etcd3
 // storage reports it (errors.go, interpretListError and interpretWatchError: ResourceExpired, 410
-// Gone with reason Expired): a List's error, or a watch's Error event.
+// Gone with reason Expired): a List's error, or a watch's Error event. A typed-nil *StatusError,
+// *StorageError or *metav1.Status is not (apierrors.IsResourceExpired would dereference the
+// errors).
 func compacted(raw k8s.Raw) bool {
+	switch v := raw.Err.(type) {
+	case *apierrors.StatusError:
+		if v == nil {
+			return false
+		}
+	case *storage.StorageError:
+		if v == nil {
+			return false
+		}
+	}
 	if raw.Err != nil && apierrors.IsResourceExpired(raw.Err) {
 		return true
 	}
@@ -47,7 +62,7 @@ func compacted(raw k8s.Raw) bool {
 		if ev.Type != watch.Error {
 			continue
 		}
-		if st, ok := ev.Object.(*metav1.Status); ok && st.Reason == metav1.StatusReasonExpired {
+		if st, ok := ev.Object.(*metav1.Status); ok && st != nil && st.Reason == metav1.StatusReasonExpired {
 			return true
 		}
 	}
@@ -147,7 +162,8 @@ func DecInput(b []byte) (k8s.Input, bool) {
 	return in, d.Done()
 }
 
-// The tags of a Raw's objects and errors. rawLost: a value the encoding does not carry.
+// The tags of a Raw's objects and errors. rawNil*: a typed-nil pointer of that type. rawOther: a
+// value the encoding does not carry (decoded as nil, or as errOtherWire).
 const (
 	rawNone = iota
 	rawObj
@@ -157,8 +173,18 @@ const (
 	rawDeleteRejected
 	rawUpdateRejected
 	rawStatusErr
-	rawLost
+	rawOther
+	rawNilObj
+	rawNilList
+	rawNilStatus
+	rawNilStorageErr
+	rawNilStatusErr
 )
+
+// errOtherWire is what an error the encoding does not carry decodes to.
+func errOtherWire() error {
+	return errors.New("k8sdist: an error the store workload's wire does not carry")
+}
 
 // encOptI64 appends an *int64: whether it is not nil, then its value.
 func encOptI64(e *enc.Enc, p *int64) {
@@ -249,23 +275,22 @@ func decStatus(d *enc.Dec) metav1.Status {
 	return st
 }
 
-// encObject appends a returned object (nil, *Obj, *ObjList, *metav1.Status); false if it is
-// another.
-func encObject(e *enc.Enc, o runtime.Object) bool {
+// encObject appends a returned object (nil, *Obj, *ObjList, *metav1.Status; another as rawOther).
+func encObject(e *enc.Enc, o runtime.Object) {
 	switch v := o.(type) {
 	case nil:
 		e.Int(rawNone)
 	case *k8s.Obj:
 		if v == nil {
-			e.Int(rawLost)
-			return false
+			e.Int(rawNilObj)
+			return
 		}
 		e.Int(rawObj)
 		encObj(e, *v)
 	case *k8s.ObjList:
 		if v == nil {
-			e.Int(rawLost)
-			return false
+			e.Int(rawNilList)
+			return
 		}
 		e.Int(rawList)
 		e.Bool(v.Items == nil)
@@ -281,16 +306,14 @@ func encObject(e *enc.Enc, o runtime.Object) bool {
 		}
 	case *metav1.Status:
 		if v == nil {
-			e.Int(rawLost)
-			return false
+			e.Int(rawNilStatus)
+			return
 		}
 		e.Int(rawStatus)
 		encStatus(e, *v)
 	default:
-		e.Int(rawLost)
-		return false
+		e.Int(rawOther)
 	}
-	return true
 }
 
 func decObject(d *enc.Dec) runtime.Object {
@@ -320,51 +343,67 @@ func decObject(d *enc.Dec) runtime.Object {
 	case rawStatus:
 		st := decStatus(d)
 		return &st
-	case rawLost:
-		// not carried: RawOK is false, and the orchestrator reads no Raw
+	case rawNilObj:
+		return (*k8s.Obj)(nil)
+	case rawNilList:
+		return (*k8s.ObjList)(nil)
+	case rawNilStatus:
+		return (*metav1.Status)(nil)
+	case rawOther:
+		// not carried (never returned)
 		return nil
 	}
 	d.Ok = false
 	return nil
 }
 
-// encErr appends a returned error; false if the encoding does not carry it.
-func encErr(e *enc.Enc, err error) bool {
+// encErr appends a returned error: nil, a *StorageError (its inner error as errors.New of its
+// message: what every constructor but NewCorruptObjError sets), a *StatusError, a callback's
+// rejection; another error, or a corrupt object's error with an inner error, as rawOther (the
+// driver's EOther, errOut).
+func encErr(e *enc.Enc, err error) {
 	del, upd := k8s.Rejections()
 	switch v := err.(type) {
 	case nil:
 		e.Int(rawNone)
-		return true
+		return
 	case *storage.StorageError:
+		if v == nil {
+			e.Int(rawNilStorageErr)
+			return
+		}
+		inner := v.Unwrap()
+		if v.Code == storage.ErrCodeCorruptObj && inner != nil {
+			e.Int(rawOther)
+			return
+		}
 		e.Int(rawStorageErr)
 		e.Int(v.Code)
 		e.Str(v.Key)
 		e.I64(v.ResourceVersion)
-		inner := v.Unwrap()
 		e.Bool(inner != nil)
 		if inner != nil {
 			e.Str(inner.Error())
 		}
-		return true
+		return
 	case *apierrors.StatusError:
 		if v == nil {
-			e.Int(rawLost)
-			return false
+			e.Int(rawNilStatusErr)
+			return
 		}
 		e.Int(rawStatusErr)
 		encStatus(e, v.ErrStatus)
-		return true
+		return
 	}
 	if err == del {
 		e.Int(rawDeleteRejected)
-		return true
+		return
 	}
 	if err == upd {
 		e.Int(rawUpdateRejected)
-		return true
+		return
 	}
-	e.Int(rawLost)
-	return false
+	e.Int(rawOther)
 }
 
 func decErr(d *enc.Dec) error {
@@ -387,24 +426,27 @@ func decErr(d *enc.Dec) error {
 		return del
 	case rawUpdateRejected:
 		return upd
-	case rawLost:
-		return nil
+	case rawNilStorageErr:
+		return (*storage.StorageError)(nil)
+	case rawNilStatusErr:
+		return (*apierrors.StatusError)(nil)
+	case rawOther:
+		return errOtherWire()
 	}
 	d.Ok = false
 	return nil
 }
 
-// encRaw appends r; false if a value in it is not carried.
-func encRaw(e *enc.Enc, r k8s.Raw) bool {
-	ok := encObject(e, r.Object)
-	ok = encErr(e, r.Err) && ok
+// encRaw appends r.
+func encRaw(e *enc.Enc, r k8s.Raw) {
+	encObject(e, r.Object)
+	encErr(e, r.Err)
 	e.Bool(r.Events == nil)
 	e.Int(len(r.Events))
 	for _, ev := range r.Events {
 		e.Str(string(ev.Type))
-		ok = encObject(e, ev.Object) && ok
+		encObject(e, ev.Object)
 	}
-	return ok
 }
 
 func decRaw(d *enc.Dec) k8s.Raw {
@@ -423,8 +465,7 @@ func decRaw(d *enc.Dec) k8s.Raw {
 	return r
 }
 
-// encOutput is o's encoding, Raw last, then whether the Raw is carried (as given: EncStoreOut
-// sets it).
+// encOutput is o's encoding, Raw and Compacted last.
 func encOutput(o StoreOut) []byte {
 	e := &enc.Enc{}
 	out := o.Out
@@ -446,8 +487,7 @@ func encOutput(o StoreOut) []byte {
 	e.I64(out.Remaining)
 	e.Str(out.WEvents)
 	e.Bool(out.WFailed)
-	ok := encRaw(e, out.Raw)
-	e.Bool(o.RawOK && ok)
+	encRaw(e, out.Raw)
 	e.Bool(o.Compacted)
 	return e.B
 }
@@ -475,21 +515,14 @@ func DecOutput(b []byte) (StoreOut, bool) {
 	out.WEvents = d.Str()
 	out.WFailed = d.Bool()
 	out.Raw = decRaw(d)
-	rawOK := d.Bool()
 	comp := d.Bool()
-	return StoreOut{Out: out, RawOK: rawOK, Compacted: comp}, d.Done()
+	return StoreOut{Out: out, Compacted: comp}, d.Done()
 }
 
-// EncStoreOut is out's encoding as an API server sends it: RawOK says whether its Raw decodes to
-// one reflect.DeepEqual to out.Raw, Compacted whether out.Raw is etcd's "compacted".
+// EncStoreOut is out's encoding as an API server sends it, Compacted saying whether out.Raw is
+// etcd's "compacted".
 func EncStoreOut(out k8s.Output) []byte {
-	c := compacted(out.Raw)
-	b := encOutput(StoreOut{Out: out, RawOK: true, Compacted: c})
-	back, ok := DecOutput(b)
-	if ok && back.RawOK && reflect.DeepEqual(back.Out.Raw, out.Raw) {
-		return b
-	}
-	return encOutput(StoreOut{Out: out, RawOK: false, Compacted: c})
+	return encOutput(StoreOut{Out: out, Compacted: compacted(out.Raw)})
 }
 
 // StoreCodec is the store workload's remote.Codec: a Get, a List and a watch are reads (they

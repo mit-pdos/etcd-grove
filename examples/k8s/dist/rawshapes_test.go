@@ -1,8 +1,8 @@
 package dist
 
 // K10-7: which Raw shapes the store's wire (storecodec.go) carries, for Upamanyu's T1 question
-// (#50, 2026-11-29): does any shape the store returns fail to round-trip, or is RawOK purely
-// defensive? A shape "round-trips" when the Raw decoded from EncStoreOut's bytes is
+// (#50, 2026-11-29): does any shape the store returns fail to round-trip? (K10-8: RawOK, the API
+// server's flag for a Raw that did not, is gone; this stays as the codec's regression test.) A shape "round-trips" when the Raw decoded from EncStoreOut's bytes is
 // reflect.DeepEqual to the store's (what Kubernetes' checker compares: correctness/model.go and
 // watch.go compare responses, errors and event objects with reflect.DeepEqual).
 //
@@ -12,11 +12,12 @@ package dist
 //     calls the store once per kind over a closed client (the client's own errors). It logs every
 //     shape seen with its counts (lines "risk: shape ...") and fails if a shape that FailureFree
 //     lets through to Kubernetes' checker (a unary answer other than EOther, a watch that did not
-//     fail) does not round-trip, or has RawOK false.
+//     fail) does not round-trip.
 //   - TestRawShapesConstructed builds the shapes the traffic does not reach (every StorageError
 //     constructor, InternalError, InvalidError, the client's raw errors, StatusErrors of the
 //     watcher and of a paged List's compaction, foreign and typed-nil objects) and pins, for each,
-//     whether it round-trips and whether RawOK is set.
+//     whether it round-trips, and checks that one that does not is an error decoded as
+//     errOtherWire's (whose driver output is EOther).
 //
 // Run: go test -run 'TestRawShapes' -v ./ (from examples/k8s/dist; TestRawShapesReal takes about a
 // minute per mode).
@@ -152,26 +153,25 @@ func trunc(s string) string {
 }
 
 // roundTrip sends out through the store's wire as an API server does: whether the decoded Raw is
-// reflect.DeepEqual to out.Raw, and the RawOK it carries. A panic in EncStoreOut (in encErr or in
-// compacted) is reported as such (panicked, with neither).
-func roundTrip(out k8s.Output) (same, rawOK, panicked bool, back k8s.Raw) {
+// reflect.DeepEqual to out.Raw. A panic in EncStoreOut is reported as such (panicked).
+func roundTrip(out k8s.Output) (same, panicked bool, back k8s.Raw) {
 	defer func() {
 		if recover() != nil {
-			same, rawOK, panicked = false, false, true
+			same, panicked = false, true
 		}
 	}()
 	so, ok := DecOutput(EncStoreOut(out))
 	if !ok {
-		return false, false, false, k8s.Raw{}
+		return false, false, k8s.Raw{}
 	}
-	return reflect.DeepEqual(so.Out.Raw, out.Raw), so.RawOK, false, so.Out.Raw
+	return reflect.DeepEqual(so.Out.Raw, out.Raw), false, so.Out.Raw
 }
 
 // shapeStat is one shape's counts in a run: answers, how many FailureFree counts as failed (a
-// unary EOther, a failed watch), how many did not round-trip, how many had RawOK false.
+// unary EOther, a failed watch), how many did not round-trip.
 type shapeStat struct {
-	n, failed, notSame, notOK int
-	example                   string
+	n, failed, notSame int
+	example            string
 }
 
 type shapeTable struct {
@@ -181,7 +181,7 @@ type shapeTable struct {
 
 func (tb *shapeTable) add(in k8s.Input, out k8s.Output) {
 	failed := (in.Kind == k8s.KWatch && out.WFailed && !in.Skip) || (in.Kind != k8s.KWatch && out.Err == k8s.EOther)
-	same, ok, panicked, _ := roundTrip(out)
+	same, panicked, _ := roundTrip(out)
 	sh := kname(in.Kind) + " " + rawShape(out.Raw)
 	if panicked {
 		sh += " (EncStoreOut panicked)"
@@ -203,9 +203,6 @@ func (tb *shapeTable) add(in k8s.Input, out k8s.Output) {
 	if !same {
 		st.notSame++
 	}
-	if !ok {
-		st.notOK++
-	}
 }
 
 // report logs the table and fails on a shape that reaches Kubernetes' checker without crossing
@@ -220,9 +217,9 @@ func (tb *shapeTable) report(t *testing.T, mode string) {
 	sort.Strings(ks)
 	for _, k := range ks {
 		st := tb.m[k]
-		t.Logf("risk: shape [%s] %s: n=%d failed=%d notRoundTrip=%d rawOKfalse=%d %s", mode, k, st.n,
-			st.failed, st.notSame, st.notOK, st.example)
-		if st.n > st.failed && (st.notSame > 0 || st.notOK > 0) {
+		t.Logf("risk: shape [%s] %s: n=%d failed=%d notRoundTrip=%d %s", mode, k, st.n,
+			st.failed, st.notSame, st.example)
+		if st.n > st.failed && st.notSame > 0 {
 			t.Errorf("risk: shape [%s] %s reaches the checker but does not cross the wire unchanged", mode, k)
 		}
 	}
@@ -331,8 +328,8 @@ type constructed struct {
 	name  string
 	where string
 	raw   k8s.Raw
-	// the pinned verdict: the decoded Raw is DeepEqual to it; RawOK; EncStoreOut panics
-	same, rawOK, panics bool
+	// the pinned verdict: the decoded Raw is DeepEqual to it; EncStoreOut panics
+	same, panics bool
 }
 
 // TestRawShapesConstructed: the shapes the traffic does not reach, each with its verdict pinned.
@@ -349,53 +346,73 @@ func TestRawShapesConstructed(t *testing.T) {
 	expiredEv := apierrors.NewResourceExpired("The resourceVersion for the provided watch is too old.").Status()
 	cs := []constructed{
 		// StorageError, every constructor (errors.go)
-		{"StorageError KeyNotFound", "Get/Delete/GuaranteedUpdate", k8s.Raw{Err: storage.NewKeyNotFoundError(key, 5)}, true, true, false},
-		{"StorageError KeyExists", "Create", k8s.Raw{Err: storage.NewKeyExistsError(key, 0)}, true, true, false},
-		{"StorageError ResourceVersionConflicts", "not in etcd3/store.go", k8s.Raw{Err: storage.NewResourceVersionConflictsError(key, 3)}, true, true, false},
-		{"StorageError Unreachable", "not in etcd3/store.go", k8s.Raw{Err: storage.NewUnreachableError(key, 3)}, true, true, false},
-		{"StorageError InvalidObj (precondition)", "Preconditions.Check", k8s.Raw{Err: storage.NewInvalidObjError(key, "Precondition failed: UID in precondition: x, UID in object meta: y")}, true, true, false},
-		{"StorageError Timeout", "store.go:1033 (list, request timeout)", k8s.Raw{Err: storage.NewTimeoutError(key, "request did not complete within requested timeout")}, true, true, false},
-		{"StorageError CorruptObj, errors.New inner", "NewCorruptObjError", k8s.Raw{Err: storage.NewCorruptObjError(key, errors.New("decode failed"))}, true, true, false},
-		{"StorageError CorruptObj, wrapped inner", "NewCorruptObjError(key, decode error)", k8s.Raw{Err: storage.NewCorruptObjError(key, fmt.Errorf("decode: %w", errors.New("bad")))}, false, false, false},
-		{"StorageError with RV and inner", "(none; Code/RV/inner combination)", k8s.Raw{Err: func() error { e := storage.NewTimeoutError(key, "m"); e.ResourceVersion = 9; return e }()}, true, true, false},
-		{"typed-nil *StorageError", "never returned (encErr panics on it)", k8s.Raw{Err: nilSE}, false, false, true},
+		{"StorageError KeyNotFound", "Get/Delete/GuaranteedUpdate", k8s.Raw{Err: storage.NewKeyNotFoundError(key, 5)}, true, false},
+		{"StorageError KeyExists", "Create", k8s.Raw{Err: storage.NewKeyExistsError(key, 0)}, true, false},
+		{"StorageError ResourceVersionConflicts", "not in etcd3/store.go", k8s.Raw{Err: storage.NewResourceVersionConflictsError(key, 3)}, true, false},
+		{"StorageError Unreachable", "not in etcd3/store.go", k8s.Raw{Err: storage.NewUnreachableError(key, 3)}, true, false},
+		{"StorageError InvalidObj (precondition)", "Preconditions.Check", k8s.Raw{Err: storage.NewInvalidObjError(key, "Precondition failed: UID in precondition: x, UID in object meta: y")}, true, false},
+		{"StorageError Timeout", "store.go:1033 (list, request timeout)", k8s.Raw{Err: storage.NewTimeoutError(key, "request did not complete within requested timeout")}, true, false},
+		{"StorageError CorruptObj, errors.New inner", "NewCorruptObjError", k8s.Raw{Err: storage.NewCorruptObjError(key, errors.New("decode failed"))}, false, false},
+		{"StorageError CorruptObj, wrapped inner", "NewCorruptObjError(key, decode error)", k8s.Raw{Err: storage.NewCorruptObjError(key, fmt.Errorf("decode: %w", errors.New("bad")))}, false, false},
+		{"StorageError with RV and inner", "(none; Code/RV/inner combination)", k8s.Raw{Err: func() error { e := storage.NewTimeoutError(key, "m"); e.ResourceVersion = 9; return e }()}, true, false},
+		{"typed-nil *StorageError", "never returned (carried exactly since K10-8; encErr panicked on it)", k8s.Raw{Err: nilSE}, true, false},
 		// the other storage errors
-		{"storage.InternalError (value, unexported inner)", "store.go:320,373,592,1209 (transform/decode failure)", k8s.Raw{Err: storage.NewInternalError(errors.New("unable to transform"))}, false, false, false},
-		{"storage.InvalidError", "not in etcd3/store.go", k8s.Raw{Err: storage.NewInvalidError(field.ErrorList{field.Invalid(field.NewPath("x"), "v", "bad")})}, false, false, false},
-		{"storage.ErrResourceVersionSetOnCreate", "Create of an object with a resource version (the driver's has none)", k8s.Raw{Err: storage.ErrResourceVersionSetOnCreate}, false, false, false},
+		{"storage.InternalError (value, unexported inner)", "store.go:320,373,592,1209 (transform/decode failure)", k8s.Raw{Err: storage.NewInternalError(errors.New("unable to transform"))}, false, false},
+		{"storage.InvalidError", "not in etcd3/store.go", k8s.Raw{Err: storage.NewInvalidError(field.ErrorList{field.Invalid(field.NewPath("x"), "v", "bad")})}, false, false},
+		{"storage.ErrResourceVersionSetOnCreate", "Create of an object with a resource version (the driver's has none)", k8s.Raw{Err: storage.ErrResourceVersionSetOnCreate}, false, false},
 		// StatusErrors
-		{"StatusError TooLargeResourceVersion", "Get/GetList with a future MinRV", k8s.Raw{Err: storage.NewTooLargeResourceVersionError(10, 5, 1)}, true, true, false},
-		{"StatusError ResourceExpired", "GetList, compacted (interpretListError)", k8s.Raw{Err: apierrors.NewResourceExpired("The resourceVersion for the provided list is too old.")}, true, true, false},
-		{"StatusError ResourceExpired with Continue", "paged GetList, compacted (handleCompactedErrorForPaging)", k8s.Raw{Err: continued}, true, true, false},
-		{"StatusError StoreReadError", "interpretWatchError (corrupt object deleted)", k8s.Raw{Err: &apierrors.StatusError{ErrStatus: metav1.Status{Status: metav1.StatusFailure, Code: http.StatusInternalServerError, Reason: metav1.StatusReasonStoreReadError, Message: "m"}}}, true, true, false},
-		{"typed-nil *StatusError", "never returned (compacted() panics on it)", k8s.Raw{Err: nilStE}, false, false, true},
+		{"StatusError TooLargeResourceVersion", "Get/GetList with a future MinRV", k8s.Raw{Err: storage.NewTooLargeResourceVersionError(10, 5, 1)}, true, false},
+		{"StatusError ResourceExpired", "GetList, compacted (interpretListError)", k8s.Raw{Err: apierrors.NewResourceExpired("The resourceVersion for the provided list is too old.")}, true, false},
+		{"StatusError ResourceExpired with Continue", "paged GetList, compacted (handleCompactedErrorForPaging)", k8s.Raw{Err: continued}, true, false},
+		{"StatusError StoreReadError", "interpretWatchError (corrupt object deleted)", k8s.Raw{Err: &apierrors.StatusError{ErrStatus: metav1.Status{Status: metav1.StatusFailure, Code: http.StatusInternalServerError, Reason: metav1.StatusReasonStoreReadError, Message: "m"}}}, true, false},
+		{"typed-nil *StatusError", "never returned (carried exactly since K10-8; compacted() panicked on it)", k8s.Raw{Err: nilStE}, true, false},
 		// the client's raw errors (store.go's `return err`), and the store's own fmt/errors.New
-		{"context.Canceled", "client call cancelled", k8s.Raw{Err: context.Canceled}, false, false, false},
-		{"context.DeadlineExceeded", "client call timed out", k8s.Raw{Err: context.DeadlineExceeded}, false, false, false},
-		{"rpctypes.ErrTimeout", "etcd server timeout", k8s.Raw{Err: rpctypes.ErrTimeout}, false, false, false},
-		{"rpctypes.ErrCompacted (raw)", "a Get's range at a compacted revision", k8s.Raw{Err: rpctypes.ErrCompacted}, false, false, false},
-		{"grpc status Unavailable", "transport down", k8s.Raw{Err: status.Error(codes.Unavailable, "connection refused")}, false, false, false},
-		{"fmt.Errorf", "store.go (PrepareObjectForStorage, conversions)", k8s.Raw{Err: fmt.Errorf("PrepareObjectForStorage failed: %v", errors.New("x"))}, false, false, false},
+		{"context.Canceled", "client call cancelled", k8s.Raw{Err: context.Canceled}, false, false},
+		{"context.DeadlineExceeded", "client call timed out", k8s.Raw{Err: context.DeadlineExceeded}, false, false},
+		{"rpctypes.ErrTimeout", "etcd server timeout", k8s.Raw{Err: rpctypes.ErrTimeout}, false, false},
+		{"rpctypes.ErrCompacted (raw)", "a Get's range at a compacted revision", k8s.Raw{Err: rpctypes.ErrCompacted}, false, false},
+		{"grpc status Unavailable", "transport down", k8s.Raw{Err: status.Error(codes.Unavailable, "connection refused")}, false, false},
+		{"fmt.Errorf", "store.go (PrepareObjectForStorage, conversions)", k8s.Raw{Err: fmt.Errorf("PrepareObjectForStorage failed: %v", errors.New("x"))}, false, false},
 		// objects
-		{"typed-nil *Obj", "never returned", k8s.Raw{Object: nilObj}, false, false, false},
-		{"typed-nil *ObjList", "never returned", k8s.Raw{Object: nilList}, false, false, false},
-		{"foreign object", "never returned (the store fills the caller's *Obj/*ObjList)", k8s.Raw{Object: &metav1.List{}}, false, false, false},
+		{"typed-nil *Obj", "never returned", k8s.Raw{Object: nilObj}, true, false},
+		{"typed-nil *ObjList", "never returned", k8s.Raw{Object: nilList}, true, false},
+		{"foreign object", "never returned (the store fills the caller's *Obj/*ObjList)", k8s.Raw{Object: &metav1.List{}}, false, false},
 		// watch events
-		{"Error event, InternalError status", "transformErrorToEvent of a non-API error", k8s.Raw{Events: []watch.Event{{Type: watch.Added, Object: &o}, {Type: watch.Error, Object: &internalEv}}}, true, true, false},
-		{"Error event, ResourceExpired status", "transformErrorToEvent of ErrCompacted", k8s.Raw{Events: []watch.Event{{Type: watch.Error, Object: &expiredEv}}}, true, true, false},
-		{"Bookmark, annotated", "initial-events-end bookmark", k8s.Raw{Events: []watch.Event{{Type: watch.Bookmark, Object: &k8s.Obj{ResourceVersion: 9, Annotated: true}}}}, true, true, false},
-		{"event of a foreign object", "timedWatchEvent (only with ListOptions.RecordTimestamps, which the driver never sets)", k8s.Raw{Events: []watch.Event{{Type: watch.Added, Object: &metav1.List{}}}}, false, false, false},
-		{"event with nil object", "never sent", k8s.Raw{Events: []watch.Event{{Type: watch.Error, Object: nil}}}, true, true, false},
-		{"Error event, typed-nil *Status", "never sent (compacted() panics on it)", k8s.Raw{Events: []watch.Event{{Type: watch.Error, Object: (*metav1.Status)(nil)}}}, false, false, true},
-		{"StatusError Invalid", "apierrors.NewInvalid (not the store's)", k8s.Raw{Err: apierrors.NewInvalid(schema.GroupKind{Kind: "K"}, "n", nil)}, true, true, false},
+		{"Error event, InternalError status", "transformErrorToEvent of a non-API error", k8s.Raw{Events: []watch.Event{{Type: watch.Added, Object: &o}, {Type: watch.Error, Object: &internalEv}}}, true, false},
+		{"Error event, ResourceExpired status", "transformErrorToEvent of ErrCompacted", k8s.Raw{Events: []watch.Event{{Type: watch.Error, Object: &expiredEv}}}, true, false},
+		{"Bookmark, annotated", "initial-events-end bookmark", k8s.Raw{Events: []watch.Event{{Type: watch.Bookmark, Object: &k8s.Obj{ResourceVersion: 9, Annotated: true}}}}, true, false},
+		{"event of a foreign object", "timedWatchEvent (only with ListOptions.RecordTimestamps, which the driver never sets)", k8s.Raw{Events: []watch.Event{{Type: watch.Added, Object: &metav1.List{}}}}, false, false},
+		{"event with nil object", "never sent", k8s.Raw{Events: []watch.Event{{Type: watch.Error, Object: nil}}}, true, false},
+		{"Error event, typed-nil *Status", "never sent (carried exactly since K10-8; compacted() panicked on it)", k8s.Raw{Events: []watch.Event{{Type: watch.Error, Object: (*metav1.Status)(nil)}}}, true, false},
+		{"StatusError Invalid", "apierrors.NewInvalid (not the store's)", k8s.Raw{Err: apierrors.NewInvalid(schema.GroupKind{Kind: "K"}, "n", nil)}, true, false},
 	}
 	for _, c := range cs {
-		same, ok, panicked, back := roundTrip(k8s.Output{Raw: c.raw})
-		t.Logf("risk: constructed %-45s same=%v RawOK=%v panics=%v  [%s] decoded %s", c.name, same, ok, panicked,
+		same, panicked, back := roundTrip(k8s.Output{Raw: c.raw})
+		t.Logf("risk: constructed %-45s same=%v panics=%v  [%s] decoded %s", c.name, same, panicked,
 			c.where, rawShape(back))
-		if same != c.same || ok != c.rawOK || panicked != c.panics {
-			t.Errorf("%s: same=%v RawOK=%v panics=%v, pinned same=%v RawOK=%v panics=%v", c.name, same, ok,
-				panicked, c.same, c.rawOK, c.panics)
+		if same != c.same || panicked != c.panics {
+			t.Errorf("%s: same=%v panics=%v, pinned same=%v panics=%v", c.name, same, panicked, c.same, c.panics)
+		}
+		// one not carried is another error (decoded as errOtherWire's, the driver's EOther) or a
+		// foreign object (decoded as nil)
+		if !same && !panicked {
+			if c.raw.Err != nil && (!reflect.DeepEqual(back.Err, errOtherWire()) || !driverEOther(c.raw.Err)) {
+				t.Errorf("%s: not carried, but decoded as %v (driver's EOther: %v)", c.name, back.Err, driverEOther(c.raw.Err))
+			}
 		}
 	}
+}
+
+// driverEOther says whether the driver's output of the store's error err is EOther (etcd3's errOut:
+// a StorageError KeyNotFound, KeyExists or InvalidObj, a too-large resource version and a
+// callback's rejection are not).
+func driverEOther(err error) bool {
+	if se, ok := err.(*storage.StorageError); ok && se != nil {
+		switch se.Code {
+		case storage.ErrCodeKeyNotFound, storage.ErrCodeKeyExists, storage.ErrCodeInvalidObj:
+			return false
+		}
+	}
+	del, upd := k8s.Rejections()
+	return !storage.IsTooLargeResourceVersion(err) && err != del && err != upd
 }
