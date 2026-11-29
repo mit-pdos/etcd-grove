@@ -412,7 +412,9 @@ theorem probeA_readySplit (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) 
   iintro ⟨%ce, %es, %h, %L, %ms, %ss, -, -, -, -, ⟨-, Hmsl, Hms, -, -, -, -, Hsnap, -⟩, -, Hent, -, -,
     Hcl⟩
   iexists ce, es, h, L, ms, ss
-  iframe Hmsl Hms Hsnap Hent Hcl
+  iframe Hmsl Hms Hsnap Hcl
+  isplitl [Hent]
+  · iapply readyEnterAt_init $$ Hent
   ipureintro; rfl
 
 /-- **The messages' resources after `Advance`** (the check "`trTok` against `stepIn_intro`'s `st`"):

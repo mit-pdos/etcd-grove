@@ -1285,6 +1285,9 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
   iunfold readyGot at Hgot
   icases Hgot with ⟨%ce, %es, %h, %Lo, %ms, %ss, #Hsource, #Hce, #Hcom, ⟨%sts, #Hrs, #Hrsok⟩, Hrest, Hlead,
     Henter, #Hdlb0, #Hhsc⟩
+  -- (2026-11-29, #66) the server writes the batch in one write: *enter* at the write point
+  -- `WritePt.init`
+  ihave Henter := readyEnterAt_init γ.nl γ.node.cl srvClusterN γ.id _ _ ms $$ Henter
   ihave #HmsgSrc : □ (∀ q : QMsg, ⌜q ∈ ms⌝ -∗ rnMessageSource γ q) $$ []
   · iintro !> %q %hq
     iunfold rnMessageSource
