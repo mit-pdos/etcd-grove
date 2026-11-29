@@ -1,0 +1,1 @@
+{"src": "traces/cuts.ndjson.gz", "a": 6377, "mid": ["{\"boot\":\"1794758495991417255\",\"e\":\"rpc.return\",\"k\":6378,\"kind\":\"heartbeat\",\"node\":\"raft2\",\"peer\":\"raft1\",\"req\":{\"commit\":0,\"entries\":[],\"prevLogTerm\":0,\"term\":14},\"resp\":{\"lastLog\":325,\"success\":true,\"term\":14},\"seq\":731}"], "b": 6378, "c": 6677, "n": 6677, "op": "perturb"}

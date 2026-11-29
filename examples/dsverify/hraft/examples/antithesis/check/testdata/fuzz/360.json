@@ -1,0 +1,1 @@
+{"src": "traces/five.ndjson.gz", "a": 307, "mid": ["{\"boot\":\"1794758367322394939\",\"commit\":8,\"e\":\"fsm.apply\",\"entry\":{\"term\":2,\"type\":\"noop\",\"value\":\"0000000000000007ffffffffffffff93\"},\"index\":8,\"k\":308,\"node\":\"raft4\",\"seq\":45}"], "b": 308, "c": 607, "n": 308, "op": "perturb"}

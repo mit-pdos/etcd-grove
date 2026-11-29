@@ -1,0 +1,1 @@
+{"src": "traces/kills.ndjson.gz", "a": 4374, "mid": ["{\"boot\":\"1794544885553160006\",\"commit\":199,\"e\":\"fsm.apply\",\"entry\":{\"term\":3,\"type\":\"command\",\"value\":\"0000000000000038fffffffffffffff1\"},\"index\":44,\"k\":4375,\"node\":\"raft1\",\"seq\":44}"], "b": 4375, "c": 4674, "n": 4375, "op": "perturb"}

@@ -1,0 +1,1 @@
+{"src": "traces/happy.ndjson.gz", "a": 1735, "mid": ["{\"boot\":\"1794544154568976915\",\"e\":\"rpc.return\",\"k\":1736,\"kind\":\"heartbeat\",\"node\":\"raft1\",\"peer\":\"raft2\",\"req\":{\"commit\":0,\"entries\":[],\"prevLogTerm\":0,\"term\":2},\"resp\":{\"lastLog\":101,\"success\":true,\"term\":2},\"seq\":782}"], "b": 1736, "c": 2035, "n": 2035, "op": "perturb"}
