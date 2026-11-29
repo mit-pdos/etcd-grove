@@ -2027,3 +2027,22 @@ S.commit`, in place of the handed log. Then (a)–(d) of R3-33.
 
 State: no Lean changed, nothing built. Branch `row3-dangling-i3/2026-11-29` at the coordinator's merge `975ee7d040`
 plus this section. The `sorry` stays.
+
+### R3-34 finding: the `sorry` hides a false internal claim
+
+`rnRestartAllocK_dangling` (`InvWalCrashSteps.lean`, `:= sorry`) claims `rnDurInvK` at a history with a dangling
+record. Through the invariant's `ViewOk` (`σ.b ≤ v.l.length`) and `rnDurK_take.law`, that claim yields a graceful
+stop image (`rnStopImage`, `wal.stopImage`: `σ.b ≤ i`). In the reachable state above, the record is revived
+(base 10) and the backend index is 6, so the image is false. So the `sorry` does more than stand for a missing
+proof: it hides a false internal claim (`ViewOk` at a revived record). It is unlanded, on row 3's branch line only;
+`lean` is unaffected (`lean` has neither the dangling split nor this lemma). The real Go is fine: it restarts from
+the `.snap.db`.
+
+### R3-34 decision (coordinator-E #50 7258221404, kaashoek 7258223707)
+
+Options 1 and 2 are taken, option 3 is not. Implementation waits until the before/after texts have been posted, the
+go-ahead given, and a fresh axiom review done. Retiring `specR` for `specC` versus patching `specR`: patching is
+cheaper. `NewServer.wp_proofC` still has its `sorry` on exactly the `.snap.db` case, plus `σ.commit < i` and
+`i < bootLen`, and `bootstrapCrashContract` is an interim `.law` (`CrashInterim.lean`), not an axiom. Retiring
+therefore costs the patch's `.snap.db` restart proof, plus the other two crash cases, plus rewiring `etcdstart`'s
+restart users. Proposed: patch now, and record the retirement as a follow-up.
