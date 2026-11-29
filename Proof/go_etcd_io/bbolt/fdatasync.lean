@@ -84,6 +84,25 @@ theorem fdatasync.wp_proofC (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
   iframe Hf Hfd Hfo Hr
   ipureintro; simp [errnoErr]
 
+theorem fdatasync.wp_proofPz (hFd : os.File.Fd.spec (GF := GF) (hG := hG))
+    (hSA : syscall.Fdatasync.specCrashILAR (GF := GF) (hG := hG)) :
+    fdatasync.specPz (GF := GF) (hG := hG) := by
+  intro db f fd p c C pg m o ys dqf dq hc hns ho hys
+  wp_start as ⟨#Hos, #Hinv, Hf, Hfo, Hfd, Hm, Hys⟩
+  wp_auto
+  wp_apply hFd f fd p.path dq $$ [Hfo] as Hfo
+  · rw [← fileOwn_eq]; iexact Hfo
+  try wp_auto
+  wp_apply wp_bFdatasyncPz hSA fd dq (dbFd p.ino) p c hc C pg m o ys rfl hns ho hys
+    $$ [Hfd Hm Hys] as %e ⟨Hfd, %he, Hr⟩
+  · iframe; iframe #
+  subst he
+  ihave Hfo : fileOwn f fd p.path dq $$ [Hfo]
+  · rw [fileOwn_eq]; iexact Hfo
+  iapply HΦ
+  iframe Hf Hfd Hfo Hr
+  ipureintro; simp [errnoErr]
+
 /-- The slots `S`' ranges: each slot `s` at `4096 * s`, its bytes' values `g s`. -/
 def slotRel (g : Nat → List w8) (s : Nat) (r : Nat × List ByteG) : Prop :=
   r.1 = 4096 * s ∧ r.2.map Prod.fst = g s
