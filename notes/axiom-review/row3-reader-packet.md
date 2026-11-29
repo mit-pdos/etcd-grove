@@ -2262,3 +2262,10 @@ precondition can take `walRead` directly. This is internal, not trusted.
 **Next step:** a decision on (i)–(iii) (coordinator-E / the fork's owner). If (i): a fork change with its Go example,
 retranslation, and then `rnRestartAllocK_dangling` becomes vacuous once the restart contract excludes dangling records.
 That last part is trusted text, so it needs its own before/after.
+
+**Reproduced end to end (2026-11-29):** [`notes/fork-readall-clearing-panic.md`](../fork-readall-clearing-panic.md).
+The setup is a 5-voter scenario with the real raft and SIGKILLed child processes. Steps 1–2 are tested too: raft
+restores `10@1` over a conflicting unstable log. A `Save(hs{3,0,13}, [13@3])` revives the record, and the restart
+panics with "state.commit 13 is out of range [10, 10]". The test is `examples/axiomcx/readallclearpanic`, which passes
+by asserting the panic. Upstream v3.7.2 restarts cleanly from the same sequence. The note also has the fix options:
+(ii-a), a durable marker for a dropped record, is proposed in #50.
