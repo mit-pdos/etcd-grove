@@ -1245,7 +1245,8 @@ def restartStorage (γ : Cluster) (st : Storage) (σ : StorContents) (csm : Conf
   iprop(∃ (i : GoInterfaceOk) (R : IProp GF) (f : Nat), ⌜st = interface.ok i⌝ ∗
     -- (2026-11-01, durability stage II (k)) the freeze point: the stored entries up to `f`, committed,
     -- frozen (`storHolds`), so that the client may have made a snapshot among them before the attach
-    ⌜σ.b ≤ f ∧ f ≤ σ.commit⌝ ∗ R ∗
+    -- ((2026-11-29) up to the restart commit `σ.rcommit`: the stored commit may be below the base)
+    ⌜σ.b ≤ f ∧ f ≤ σ.rcommit⌝ ∗ R ∗
     ({{ R }} (App (Val #(methods i.ty go!"FirstIndex" i.v)) (Val #()))
        {{ RET (PairV #(W64 (σ.b + 1)) #interface.nil); R }}) ∗
     ({{ R }} (App (Val #(methods i.ty go!"LastIndex" i.v)) (Val #()))
@@ -1253,7 +1254,7 @@ def restartStorage (γ : Cluster) (st : Storage) (σ : StorContents) (csm : Conf
     ({{ R }} (App (Val #(methods i.ty go!"InitialState" i.v)) (Val #()))
        {{ (hp cs : Loc) (al : Bool), RET (PairV (PairV #hp #cs) #interface.nil);
           hsOpt hp σ.hs ∗ csPts cs DFrac.discard csm al ∗
-          ∀ K : GName, nodeAppliedLb γ K (max σ.b A) -∗ nodeCommitLb γ K σ.commit -∗
+          ∀ K : GName, nodeAppliedLb γ K (max σ.b A) -∗ nodeCommitLb γ K σ.rcommit -∗
             |={⊤}=> isStorage γ K st SV ∗ storHolds st σ f ∗ F K }}))
 
 end apiHeap
