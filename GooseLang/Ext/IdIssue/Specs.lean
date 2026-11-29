@@ -14,6 +14,7 @@ to generators.
 -/
 module
 
+public import Perennial.GooseLang.Ext.Reflect.Specs
 public import Perennial.GooseLang.Lifting
 public import Perennial.GooseLang.Countable
 public import Perennial.Ghost.GhostVar
@@ -268,20 +269,28 @@ end instanceFree
 
 section closed
 
-/-- A program whose only extension is the issue record. -/
-@[reducible] def idIssueExts : GooseExts := ⟨[idIssueExt]⟩
+/-- A program whose only extension is the issue record. Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def idIssueExts : GooseExts := ⟨[idIssueExt, reflectExt]⟩
 
 attribute [local instance] idIssueExts
 
-@[reducible] def idIssueExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, ⟨⟩)⟩
+@[reducible] def idIssueExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, reflect_semantics, ⟨⟩)⟩
 
-@[reducible] def idIssueExtsInterp : GooseInterp := ⟨(idIssue_interp, ⟨⟩)⟩
+@[reducible] def idIssueExtsInterp : GooseInterp := ⟨(idIssue_interp, reflect_interp, ⟨⟩)⟩
 
 attribute [local instance] idIssueExtsSemantics idIssueExtsInterp
 
 /-- Closing off a program proves `HasExt` by computation. Not an instance (it holds only under
 `idIssueExts`): a closed theorem makes it a local one. -/
 theorem idIssueExts_hasExt : HasExt idIssueExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+theorem idIssueExts_hasReflect : HasExt reflectExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl

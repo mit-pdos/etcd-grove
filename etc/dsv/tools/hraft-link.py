@@ -44,6 +44,7 @@ PROOF = os.path.join(ROOT, "Dsverify", "Proof", "github_com", "hashicorp")
 sys.dont_write_bytecode = True  # no etc/__pycache__
 sys.path.insert(0, os.path.join(ROOT, "etc"))
 import proof_roots  # noqa: E402  (Perennial's checkout as Lake resolves it)
+import link_exts  # noqa: E402
 PERENNIAL = proof_roots.PERENNIAL
 EXT_SPECS = [("perennial", os.path.join(PERENNIAL, "Perennial", "Spec"), PERENNIAL),
              ("main", os.path.join(ROOT, "Spec"), ROOT)]
@@ -497,7 +498,8 @@ def generate():
                 lines += ["", f"theorem {own_result(n)} : {n}.spec (GF := GF) (hG := hG) :=",
                           f"  {n}.wp_proof{args}"]
         lines += ["", "end link", "", "end EtcdGrove", "", "end Perennial", ""]
-        outputs[link_path(pkg)] = "\n".join(lines)
+        # the extensions the imported results need (`etc/link_exts.py`)
+        outputs[link_path(pkg)] = link_exts.add_ext_binders("\n".join(lines), ROOT, proof_roots.PERENNIAL)
     return outputs, skipped
 
 

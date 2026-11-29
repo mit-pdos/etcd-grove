@@ -450,7 +450,7 @@ theorem rpctypes.EtcdError.wp_Error :
     EtcdGrove.rpctypes.EtcdError.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.EtcdError.Error.wp_proof
 
-theorem status.wp_FromError :
+theorem status.wp_FromError [HasExt reflectExt] :
     EtcdGrove.status.FromError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.FromError.wp_proof rpctypes.EtcdError.wp_Error
 
@@ -658,7 +658,7 @@ theorem leasingKV.wp_readySession :
     EtcdGrove.leasing.leasingKV.readySession.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.readySession.wp_proof concurrency.Session.wp_Done
 
-theorem leasingKV.wp_acquire :
+theorem leasingKV.wp_acquire [HasExt reflectExt] :
     EtcdGrove.leasing.leasingKV.acquire.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.acquire.wp_proof leasingKV.wp_waitSession v3.wp_LeaseValue v3.wp_CreateRevision v3.wp_Compare leasingKV.wp_leaseID v3.wp_WithLease v3.wp_OpPut v3.wp_OpGet ResponseOp.wp_GetResponseRange status.wp_FromError
 
@@ -670,7 +670,7 @@ theorem leasingKV.wp_monitorLease :
     EtcdGrove.leasing.leasingKV.monitorLease.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.monitorLease.wp_proof leasingKV.wp_leaseID v3.wp_WithRev leasingKV.wp_rescind
 
-theorem leasingKV.wp_get :
+theorem leasingKV.wp_get [HasExt reflectExt] :
     EtcdGrove.leasing.leasingKV.get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.get.wp_proof v3.OpResponse.wp_Get leasingKV.wp_readySession leaseCache.wp_Get v3.Op.wp_IsSerializable v3.Op.wp_KeyBytes leaseCache.wp_MayAcquire v3.wp_OpGet leasingKV.wp_acquire ResponseOp.wp_GetResponseRange leaseCache.wp_Add leasingKV.wp_monitorLease
 
@@ -730,11 +730,11 @@ theorem txnLeasing.wp_Commit :
     EtcdGrove.leasing.txnLeasing.Commit.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.txnLeasing.Commit.wp_proof txnLeasing.wp_eval txnLeasing.wp_serverTxn
 
-theorem leasingKV.wp_Do :
+theorem leasingKV.wp_Do [HasExt reflectExt] :
     EtcdGrove.leasing.leasingKV.Do.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.Do.wp_proof v3.Op.wp_IsGet leasingKV.wp_get v3.GetResponse.wp_OpResponse v3.Op.wp_IsPut leasingKV.wp_put v3.PutResponse.wp_OpResponse v3.Op.wp_IsDelete leasingKV.wp_delete v3.DeleteResponse.wp_OpResponse v3.Op.wp_IsTxn v3.Op.wp_Txn leasingKV.wp_Txn txnLeasing.wp_If txnLeasing.wp_Then txnLeasing.wp_Else txnLeasing.wp_Commit v3.TxnResponse.wp_OpResponse
 
-theorem leasingKV.wp_Get :
+theorem leasingKV.wp_Get [HasExt reflectExt] :
     EtcdGrove.leasing.leasingKV.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.leasing.leasingKV.Get.wp_proof v3.wp_OpGet leasingKV.wp_get
 

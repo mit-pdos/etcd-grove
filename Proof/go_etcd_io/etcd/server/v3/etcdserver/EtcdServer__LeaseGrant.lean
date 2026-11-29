@@ -361,7 +361,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       iunfold grantedRes at HQq
       icases HQq with (⟨-, #HQr⟩ | %Hng)
       rotate_left
-      · exact absurd (grantedAt_grant _ _ _ _ Hk') Hng
+      · exact absurd (grantedAt_grant _ _ _ Hk') Hng
       imod kvRes_take γc (Q i) _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ
       (try wp_auto)
       wp_apply HEnd

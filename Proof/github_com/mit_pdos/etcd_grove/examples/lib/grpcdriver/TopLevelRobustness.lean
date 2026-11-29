@@ -39,14 +39,14 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Robustness EtcdG
 
 namespace github_com.mit_pdos.etcd_grove.examples.lib.grpcdriver
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
   GooseGlobalGS.gooseInvGS
 
 theorem grpcdriver_robust : grpcdriver_robust.spec := by
   intro _ lctx sem srv_sem cli_sem _ σs σc g hd
   refine robust_of_distBootIT (GF := netGF) grpcAddrs (system σs σc) g grpcThreads grpcSteps
-    (fun hg hl => ⟨extsInitgP_of_init ⟨net_init_compat, trivial⟩ hg,
-      fun m hm => extsInitP_of_init ⟨net_init_compat, trivial⟩ (hl m hm)⟩) ?_ hd.1 hd.2.1
+    (fun hg hl => ⟨extsInitgP_of_init ⟨net_init_compat, reflect_init_compat, trivial⟩ hg,
+      fun m hm => extsInitP_of_init ⟨net_init_compat, reflect_init_compat, trivial⟩ (hl m hm)⟩) ?_ hd.1 hd.2.1
   intro G hrb
   iintro Hs
   rw [show grpcAddrs = [drvAddr] from rfl]

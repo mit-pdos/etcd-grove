@@ -19,7 +19,7 @@ namespace authd
 open Iris Iris.BI Net
 
 section proof
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -46,7 +46,7 @@ applied, a permission refusal, a timeout or partition all return `err ≠ nil`).
 
 **Reviews** (`notes/axiom-review/`): `f7-a.md` (`d946f6cbda`) SOUND, `f7-rerev-a.md` (`6d9d9fd662`) SOUND. Unchanged since (`f7-changed-since-review.md`) but for one weakening:
 **Weakened** (2026-11-27, `notes/axiom-review/onrevlb-weakening.md`): no `kvRevLb` of the reply's revision (the
-in-process `etcdPutSpecMW` gives it only with auth off; auth-on revisions follow `kvModelOn`).
+in-process `etcdPutSpecMW` gives it only with auth off; auth-on revisions follow `kvModel`).
 
 Retired by #24's S2 client side (`etcdSvc` defined, `Invoke` over the net model). The statement does not
 change. -/

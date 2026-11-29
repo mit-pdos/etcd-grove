@@ -155,6 +155,7 @@ public import Proof.reflect.Value__Kind
 public import Proof.reflect.Value__Len
 public import Proof.reflect.Value__Set
 public import Proof.reflect.Value__Type
+public import Proof.reflect.rtype__String
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.refreshOnError
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError__Code
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.shouldStream
@@ -333,9 +334,13 @@ theorem status.Status.wp_Code :
     EtcdGrove.status.Status.Code.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.Status.Code.wp_proof
 
-theorem reflect.wp_TypeOf :
+theorem reflect.rtype.wp_String :
+    EtcdGrove.reflect.rtype.String.spec (GF := GF) (hG := hG) :=
+  EtcdGrove.reflect.rtype.String.wp_proof
+
+theorem reflect.wp_TypeOf [HasExt reflectExt] :
     EtcdGrove.reflect.TypeOf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.reflect.TypeOf.wp_proof
+  EtcdGrove.reflect.TypeOf.wp_proof reflect.rtype.wp_String
 
 theorem v3.WatchResponse.wp_IsProgressNotify :
     EtcdGrove.WatchResponse.IsProgressNotify.spec (GF := GF) (hG := hG) :=
@@ -381,7 +386,7 @@ theorem reflect.Value.wp_Type :
     EtcdGrove.reflect.Value.Type.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Type.wp_proof
 
-theorem reflect.Type.wp_Elem :
+theorem reflect.Type.wp_Elem [HasExt reflectExt] :
     EtcdGrove.reflect.Type.Elem.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Type.Elem.wp_proof
 
@@ -389,7 +394,7 @@ theorem reflect.wp_New :
     EtcdGrove.reflect.New.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.New.wp_proof
 
-theorem reflect.Value.wp_Interface :
+theorem reflect.Value.wp_Interface [HasExt reflectExt] :
     EtcdGrove.reflect.Value.Interface.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Interface.wp_proof
 
@@ -409,7 +414,7 @@ theorem reflect.wp_KindCompare :
     EtcdGrove.reflect.KindCompare.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.KindCompare.wp_proof
 
-theorem reflect.wp_ValueOf :
+theorem reflect.wp_ValueOf [HasExt reflectExt] :
     EtcdGrove.reflect.ValueOf.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.ValueOf.wp_proof
 
@@ -417,7 +422,7 @@ theorem reflect.Value.wp_Addr :
     EtcdGrove.reflect.Value.Addr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.Addr.wp_proof
 
-theorem reflect.Value.wp_IsNil :
+theorem reflect.Value.wp_IsNil [HasExt reflectExt] :
     EtcdGrove.reflect.Value.IsNil.spec (GF := GF) (hG := hG) :=
   EtcdGrove.reflect.Value.IsNil.wp_proof
 
@@ -453,7 +458,7 @@ theorem klog.Verbose.wp_Infof :
     EtcdGrove.klog.Verbose.Infof.spec (GF := GF) (hG := hG) :=
   EtcdGrove.klog.Verbose.Infof.wp_proof
 
-theorem wp_Compact :
+theorem wp_Compact [HasExt reflectExt] :
     EtcdGrove.k8s.Compact.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.Compact.wp_proof v3.wp_Version v3.wp_Compare v3.wp_OpPut v3.wp_OpGet strconv.wp_FormatInt strconv.wp_ParseInt ResponseOp.wp_GetResponseRange klog.wp_V klog.Verbose.wp_Infof client.client_Compact_kv_law_holds
 
@@ -497,15 +502,15 @@ theorem audit.wp_GetAuditIDTruncated :
     EtcdGrove.audit.GetAuditIDTruncated.spec (GF := GF) (hG := hG) :=
   EtcdGrove.audit.GetAuditIDTruncated.wp_proof
 
-theorem errors.wp_AsNoMatch :
+theorem errors.wp_AsNoMatch [HasExt reflectExt] :
     EtcdGrove.errors.AsNoMatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.errors.AsNoMatch.wp_proof
 
-theorem apierrors.wp_StatusCause :
+theorem apierrors.wp_StatusCause [HasExt reflectExt] :
     EtcdGrove.apierrors.StatusCause.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.StatusCause.wp_proof errors.wp_AsNoMatch
 
-theorem apierrors.wp_HasStatusCause :
+theorem apierrors.wp_HasStatusCause [HasExt reflectExt] :
     EtcdGrove.apierrors.HasStatusCause.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.HasStatusCause.wp_proof apierrors.wp_StatusCause
 
@@ -513,15 +518,15 @@ theorem strings.wp_HasSuffix :
     EtcdGrove.strings.HasSuffix.spec (GF := GF) (hG := hG) :=
   EtcdGrove.strings.HasSuffix.wp_proof
 
-theorem apierrors.wp_reasonAndCodeForError :
+theorem apierrors.wp_reasonAndCodeForError [HasExt reflectExt] :
     EtcdGrove.apierrors.reasonAndCodeForError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.reasonAndCodeForError.wp_proof errors.wp_AsNoMatch
 
-theorem apierrors.wp_IsTimeout :
+theorem apierrors.wp_IsTimeout [HasExt reflectExt] :
     EtcdGrove.apierrors.IsTimeout.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.IsTimeout.wp_proof apierrors.wp_reasonAndCodeForError
 
-theorem storage.wp_IsTooLargeResourceVersion :
+theorem storage.wp_IsTooLargeResourceVersion [HasExt reflectExt] :
     EtcdGrove.storage.IsTooLargeResourceVersion.spec (GF := GF) (hG := hG) :=
   EtcdGrove.storage.IsTooLargeResourceVersion.wp_proof apierrors.wp_IsTimeout apierrors.wp_HasStatusCause
 
@@ -557,23 +562,23 @@ theorem klog.wp_Errorf :
     EtcdGrove.klog.Errorf.spec (GF := GF) (hG := hG) :=
   EtcdGrove.klog.Errorf.wp_proof
 
-theorem compactor.wp_runCompactLoop :
+theorem compactor.wp_runCompactLoop [HasExt reflectExt] :
     EtcdGrove.k8s.compactor.runCompactLoop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.compactor.runCompactLoop.wp_proof wait.wp_ContextForChannel wait.channelContext.wp_Done wait.channelContext.wp_Err wait.channelContext.wp_Deadline wait.channelContext.wp_Value clock.RealClock.wp_After wp_Compact compactor.wp_UpdateCompactRevision klog.wp_Errorf
 
-theorem compactor.wp_getCompactRev :
+theorem compactor.wp_getCompactRev [HasExt reflectExt] :
     EtcdGrove.k8s.compactor.getCompactRev.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.compactor.getCompactRev.wp_proof strconv.wp_ParseInt fmt.wp_Errorf client.v3.kv.wp_Get
 
-theorem compactor.wp_fromWatchResponse :
+theorem compactor.wp_fromWatchResponse [HasExt reflectExt] :
     EtcdGrove.k8s.compactor.fromWatchResponse.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.compactor.fromWatchResponse.wp_proof client.v3.WatchResponse.wp_Err strconv.wp_ParseInt
 
-theorem compactor.wp_runWatchLoop :
+theorem compactor.wp_runWatchLoop [HasExt reflectExt] :
     EtcdGrove.k8s.compactor.runWatchLoop.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.compactor.runWatchLoop.wp_proof wait.wp_ContextForChannel wait.channelContext.wp_Done wait.channelContext.wp_Err wait.channelContext.wp_Deadline wait.channelContext.wp_Value _root_.Perennial.time.wp_After compactor.wp_getCompactRev compactor.wp_UpdateCompactRevision v3.wp_WithRev client.v3.watcher.wp_Watch compactor.wp_fromWatchResponse klog.wp_Errorf
 
-theorem wp_NewCompactor :
+theorem wp_NewCompactor [HasExt reflectExt] :
     EtcdGrove.k8s.NewCompactor.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.NewCompactor.wp_proof compactor.wp_runCompactLoop compactor.wp_runWatchLoop
 
@@ -693,7 +698,7 @@ theorem tracing.Span.wp_End :
     EtcdGrove.tracing.Span.End.spec (GF := GF) (hG := hG) :=
   EtcdGrove.tracing.Span.End.wp_proof
 
-theorem wp_StartCompactorPerEndpoint :
+theorem wp_StartCompactorPerEndpoint [HasExt reflectExt] :
     EtcdGrove.k8s.StartCompactorPerEndpoint.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.StartCompactorPerEndpoint.wp_proof wp_NewCompactor klog.wp_V klog.Verbose.wp_Infof
 
@@ -777,7 +782,7 @@ theorem wp_corruptObjErrAggregatorFactory :
     EtcdGrove.k8s.corruptObjErrAggregatorFactory.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.corruptObjErrAggregatorFactory.wp_proof wp_defaultListErrorAggregatorFactory
 
-theorem errors.wp_AsLeafTy :
+theorem errors.wp_AsLeafTy [HasExt reflectExt] :
     EtcdGrove.errors.AsLeafTy.spec (GF := GF) (hG := hG) :=
   EtcdGrove.errors.AsLeafTy.wp_proof errors.wp_AsNoMatch
 
@@ -821,7 +826,7 @@ theorem path.wp_Join :
     EtcdGrove.path.Join.spec (GF := GF) (hG := hG) :=
   EtcdGrove.path.Join.wp_proof path.wp_Clean
 
-theorem wp_New :
+theorem wp_New [HasExt reflectExt] :
     EtcdGrove.k8s.New.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.New.wp_proof wp_newDefaultLeaseManager wp_defaultListErrorAggregatorFactory wp_corruptObjErrAggregatorFactory wp_newStorageKeyReverseFunc metrics.wp_NewEtcdMetricsTracker path.wp_Join strings.wp_TrimSuffix v3.Client.wp_Ctx reflect.wp_TypeOf
 
@@ -881,11 +886,11 @@ theorem watchChan.wp_queueEvent :
     EtcdGrove.k8s.watchChan.queueEvent.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.watchChan.queueEvent.wp_proof blockLogger.wp_recordWait
 
-theorem watchChan.wp_syncPaginated :
+theorem watchChan.wp_syncPaginated [HasExt reflectExt] :
     EtcdGrove.k8s.watchChan.syncPaginated.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.watchChan.syncPaginated.wp_proof errors.wp_AsLeafTy rpctypes.EtcdError.wp_Code status.Status.wp_Code v3.wp_WithRev v3.wp_WithLimit v3.wp_WithRange v3.wp_GetPrefixRangeEnd metrics.wp_RecordEtcdRequest fmt.wp_ErrorfPlain wp_interpretListError wp_parseKV watchChan.wp_queueEvent
 
-theorem watchChan.wp_sync :
+theorem watchChan.wp_sync [HasExt reflectExt] :
     EtcdGrove.k8s.watchChan.sync.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.watchChan.sync.wp_proof watchChan.wp_syncPaginated
 
@@ -909,7 +914,7 @@ theorem wp_logWatchChannelErr :
     EtcdGrove.k8s.logWatchChannelErr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.logWatchChannelErr.wp_proof wp_isCancelError strings.wp_Contains klog.wp_Warningf klog.wp_Errorf
 
-theorem watchChan.wp_startWatching :
+theorem watchChan.wp_startWatching [HasExt reflectExt] :
     EtcdGrove.k8s.watchChan.startWatching.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.watchChan.startWatching.wp_proof errors.wp_AsLeafTy rpctypes.EtcdError.wp_Code status.Status.wp_Code store.wp_GetCurrentResourceVersion storage.wp_NewTooLargeResourceVersionError wait.wp_Jitter time.Duration.wp_Seconds watchChan.wp_sendError watchChan.wp_sync klog.wp_Errorf wp_progressNotifyEvent watchChan.wp_queueEvent v3.wp_WithRev v3.wp_WithPrevKV v3.wp_WithPrefix client.v3.watcher.wp_Watch store.wp_getResourceSizeEstimator client.v3.WatchResponse.wp_Err v3.WatchResponse.wp_IsProgressNotify ResponseHeader.wp_GetRevision metrics.wp_RecordEtcdBookmark metrics.wp_RecordEtcdEvent wp_parseEvent wp_logWatchChannelErr
 
@@ -925,7 +930,7 @@ theorem watchChan.wp_processEvents :
     EtcdGrove.k8s.watchChan.processEvents.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.watchChan.processEvents.wp_proof watchChan.wp_concurrentProcessEvents watchChan.wp_serialProcessEvents _root_.Perennial.sync.WaitGroup.wp_Add
 
-theorem watchChan.wp_run :
+theorem watchChan.wp_run [HasExt reflectExt] :
     EtcdGrove.k8s.watchChan.run.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.watchChan.run.wp_proof watchChan.wp_startWatching watchChan.wp_processEvents _root_.Perennial.sync.WaitGroup.wp_Add _root_.Perennial.sync.WaitGroup.wp_Done _root_.Perennial.sync.WaitGroup.wp_Wait
 
@@ -937,7 +942,7 @@ theorem watchChan.wp_ResultChan :
     EtcdGrove.k8s.watchChan.ResultChan.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.watchChan.ResultChan.wp_proof
 
-theorem watcher.wp_Watch :
+theorem watcher.wp_Watch [HasExt reflectExt] :
     EtcdGrove.k8s.watcher.Watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.watcher.Watch.wp_proof strings.wp_HasSuffix watcher.wp_getStartWatchResourceVersion store.wp_GetCurrentResourceVersion watcher.wp_createWatchChan wp_isInitialEventsEndBookmarkRequired wp_areInitialEventsRequired watchChan.wp_run flowcontrol.wp_WatchInitialized watchChan.wp_Stop watchChan.wp_ResultChan
 
@@ -945,11 +950,11 @@ theorem fields.Set.wp_Get :
     EtcdGrove.fields.Set.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.fields.Set.Get.wp_proof
 
-theorem wp_getNewItemFunc :
+theorem wp_getNewItemFunc [HasExt reflectExt] :
     EtcdGrove.k8s.getNewItemFunc.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.getNewItemFunc.wp_proof reflect.Value.wp_Type reflect.Type.wp_Elem reflect.wp_New reflect.Value.wp_Interface
 
-theorem wp_getTypeName :
+theorem wp_getTypeName [HasExt reflectExt] :
     EtcdGrove.k8s.getTypeName.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.getTypeName.wp_proof reflect.wp_TypeOf
 
@@ -981,15 +986,15 @@ theorem tracing.wp_Start :
     EtcdGrove.tracing.Start.spec (GF := GF) (hG := hG) :=
   EtcdGrove.tracing.Start.wp_proof
 
-theorem store.wp_Create :
+theorem store.wp_Create [HasExt reflectExt] :
     EtcdGrove.k8s.store.Create.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.Create.wp_proof store.wp_prepareKey wp_getTypeName wp_txnError storage.wp_NewKeyExistsError storage.wp_NewInternalError tracing.wp_Start tracing.Span.wp_AddEvent tracing.Span.wp_End «attribute».wp_String «attribute».wp_Int audit.wp_GetAuditIDTruncated metrics.wp_RecordEtcdRequest
 
-theorem store.wp_stateFromEtcdResponse :
+theorem store.wp_stateFromEtcdResponse [HasExt reflectExt] :
     EtcdGrove.k8s.store.stateFromEtcdResponse.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.stateFromEtcdResponse.wp_proof storage.wp_NewKeyNotFoundError reflect.wp_New reflect.Value.wp_Addr reflect.Value.wp_Type reflect.Value.wp_Interface
 
-theorem store.wp_getCurrentState :
+theorem store.wp_getCurrentState [HasExt reflectExt] :
     EtcdGrove.k8s.store.getCurrentState.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.getCurrentState.wp_proof store.wp_stateFromEtcdResponse metrics.wp_RecordEtcdRequest
 
@@ -997,15 +1002,15 @@ theorem store.wp_getStateFromObject :
     EtcdGrove.k8s.store.getStateFromObject.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.getStateFromObject.wp_proof
 
-theorem store.wp_deleteOnce :
+theorem store.wp_deleteOnce [HasExt reflectExt] :
     EtcdGrove.k8s.store.deleteOnce.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.deleteOnce.wp_proof store.wp_stateFromEtcdResponse wp_txnError metrics.wp_RecordEtcdRequest klog.wp_V klog.Verbose.wp_Infof
 
-theorem store.wp_conditionalDelete :
+theorem store.wp_conditionalDelete [HasExt reflectExt] :
     EtcdGrove.k8s.store.conditionalDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.conditionalDelete.wp_proof store.wp_getCurrentState store.wp_getStateFromObject storage.Preconditions.wp_Check store.wp_deleteOnce wp_refreshOnError
 
-theorem store.wp_Delete :
+theorem store.wp_Delete [HasExt reflectExt] :
     EtcdGrove.k8s.store.Delete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.Delete.wp_proof store.wp_prepareKey conversion.wp_EnforcePtr store.wp_conditionalDelete
 
@@ -1029,19 +1034,19 @@ theorem store.wp_pagedChunks :
     EtcdGrove.k8s.store.pagedChunks.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.pagedChunks.wp_proof store.wp_getList store.wp_listReadError
 
-theorem store.wp_processListItem :
+theorem store.wp_processListItem [HasExt reflectExt] :
     EtcdGrove.k8s.store.processListItem.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.processListItem.wp_proof reflect.wp_ValueOf reflect.Value.wp_Set
 
-theorem store.wp_appendChunk :
+theorem store.wp_appendChunk [HasExt reflectExt] :
     EtcdGrove.k8s.store.appendChunk.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.appendChunk.wp_proof store.wp_processListItem wp_growSlice reflect.Value.wp_Len
 
-theorem store.wp_finalizeList :
+theorem store.wp_finalizeList [HasExt reflectExt] :
     EtcdGrove.k8s.store.finalizeList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.finalizeList.wp_proof reflect.Value.wp_IsNil reflect.Value.wp_Type reflect.Value.wp_Set storage.SelectionPredicate.wp_SetShardInfoOnList
 
-theorem store.wp_GetList :
+theorem store.wp_GetList [HasExt reflectExt] :
     EtcdGrove.k8s.store.GetList.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.GetList.wp_proof reflect.wp_KindCompare store.wp_prepareKey store.wp_pagedChunks store.wp_appendChunk store.wp_finalizeList store.wp_validateMinimumResourceVersion wp_shouldStream wp_getNewItemFunc storage.wp_ValidateListOptions storage.wp_PrepareContinueToken conversion.wp_EnforcePtr reflect.Value.wp_Kind reflect.Value.wp_Len metrics.wp_RecordStorageListMetrics metrics.wp_RecordListLatency tracing.wp_Start tracing.Span.wp_End «attribute».wp_String «attribute».wp_Int audit.wp_GetAuditIDTruncated
 
@@ -1049,11 +1054,11 @@ theorem store.wp_updateState :
     EtcdGrove.k8s.store.updateState.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.updateState.wp_proof
 
-theorem store.wp_updateOnce :
+theorem store.wp_updateOnce [HasExt reflectExt] :
     EtcdGrove.k8s.store.updateOnce.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.updateOnce.wp_proof store.wp_stateFromEtcdResponse wp_txnError metrics.wp_RecordEtcdRequest storage.wp_NewInternalError tracing.Span.wp_AddEvent «attribute».wp_String «attribute».wp_Int klog.wp_V klog.Verbose.wp_Infof
 
-theorem store.wp_GuaranteedUpdate :
+theorem store.wp_GuaranteedUpdate [HasExt reflectExt] :
     EtcdGrove.k8s.store.GuaranteedUpdate.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.GuaranteedUpdate.wp_proof store.wp_prepareKey wp_getTypeName conversion.wp_EnforcePtr store.wp_getCurrentState store.wp_getStateFromObject storage.Preconditions.wp_Check store.wp_updateState store.wp_updateOnce wp_refreshOnError tracing.wp_Start tracing.Span.wp_AddEvent tracing.Span.wp_End «attribute».wp_String «attribute».wp_Int audit.wp_GetAuditIDTruncated
 
@@ -1061,7 +1066,7 @@ theorem store.wp_watchContext :
     EtcdGrove.k8s.store.watchContext.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.watchContext.wp_proof
 
-theorem store.wp_Watch :
+theorem store.wp_Watch [HasExt reflectExt] :
     EtcdGrove.k8s.store.Watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.k8s.store.Watch.wp_proof store.wp_prepareKey store.wp_watchContext client.v3.wp_WithRequireLeader watcher.wp_Watch
 

@@ -41,10 +41,10 @@ def oneVoterConfig : ClusterConfig := { exampleConfig with voters := 1 }
 theorem kvraft_robust.premisesSat : premise_sat% kvraft_robust.spec := by
   intros
   refine ⟨oneVoterConfig, go!"/var/lib/kvraft",
-    [(go!"10.0.0.1:7001", freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ())))],
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ())),
-    (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
-    ?_, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ())))
+    [(go!"10.0.0.1:7001", freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))))],
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
+    (⟨((default : Net.NetGlobal), ((), ((), ()))), ∅⟩ : GlobalState),
+    ?_, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))))
       ?_ (fresh_freshState _) (by exts_init) ?_⟩
   · intro a σ h
     simp only [List.mem_singleton, Prod.mk.injEq] at h
@@ -53,28 +53,28 @@ theorem kvraft_robust.premisesSat : premise_sat% kvraft_robust.spec := by
   · intro m hm
     simp at hm
     rcases hm with h | h <;> subst h <;> rfl
-  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftDir_rootForm, trivial⟩
+  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftDir_rootForm, trivial, trivial⟩
 
 theorem kvraft_robust_example.premisesSat : premise_sat% kvraft_robust_example.spec := by
   intros
-  refine ⟨freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ())),
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ())),
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ())),
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ())),
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ())),
-    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ())),
-    (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
-    ?_, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ())))
+  refine ⟨freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
+    freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))),
+    (⟨((default : Net.NetGlobal), ((), ((), ()))), ∅⟩ : GlobalState),
+    ?_, robustStart_same (σ := freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))))
       ?_ (fresh_freshState _) (by exts_init) ?_⟩
   · intro σ hσ
-    have h : σ = freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ())) := by
+    have h : σ = freshState ((default : Net.NetLocal), (fsOneRoot go!"/var/lib/kvraft", ((), ()))) := by
       simpa using hσ
     subst h
     exact ⟨fsOneRoot_root_mem _, fun c => fsOneRoot_lookup_joinPath _ _ (List.cons_ne_nil _ _)⟩
   · intro m hm
     simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
     rcases hm with (h | h | h | h | h) | h <;> subst h <;> rfl
-  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftDir_rootForm, trivial⟩
+  · exact ⟨rfl, fsInit_fsOneRoot _ kvraftDir_rootForm, trivial, trivial⟩
 
 end kvraft
 end EtcdGrove

@@ -168,8 +168,8 @@ theorem srvKVCoreM_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (σ : KV
     iunfold etcdKV
     iframe Hc
     ipureintro
-    refine ⟨kvModelOn γr.kv srvAuthSt0 Lf, kvLeasesOn γr.kv srvAuthSt0 Lf, Hag.symm, fun hlm => ?_⟩
-    unfold kvModelOn
+    refine ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, fun hlm => ?_⟩
+    unfold kvModel kvFold
     exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) Lf (hlm ▸ Hok'.1)
       Hok'.2.2.2.2.2.1.2).1
 
@@ -237,17 +237,17 @@ theorem srvKVCoreM_nx_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L1 L
     imod srvRLog_lb γr.raft (Em \ ↑kvN) hr Lf A2 $$ HrI HLf HA2 with ⟨HLf, %Hp2⟩
     ihave %HAi1 := srvRLogLb_idx γr.raft A1 $$ HA1
     ihave %HAi2 := srvRLogLb_idx γr.raft A2 $$ HA2
-    have hpre : ∀ (A : List EntryModel) (L : mvcc.Log), kvModelOn γr.kv srvAuthSt0 A = L →
+    have hpre : ∀ (A : List EntryModel) (L : mvcc.Log), kvModel γr.kv A = L →
         srvIdxOkW γr.raft.ai0 A →
         srvIdxOkW γr.raft.ai0 Lf ∧ (∀ m ∈ Lf, ¬ m.toLE.isFiller ∧ ¬ m.toLE.isEmptyV2) ∧
           opsOf (A.map EntryModel.toLE) <+: Lf.map EntryModel.toLE →
-        L <+: kvModelOn γr.kv srvAuthSt0 Lf ∧ L ≠ [] := by
+        L <+: kvModel γr.kv Lf ∧ L ≠ [] := by
       intro A L hA hAi hp
       refine ⟨?_, ?_⟩
       · obtain ⟨L', hL', hAL⟩ := kvRaftOfOn_of_lb γr.raft γr.kv.c0 γr.kv.ch0
           (srvAuthSt0, γr.kv.log0, []) A Lf Hok'.2.2.2.1 hAi hp.1 (fun m hm => (hp.2.1 m hm).1) hp.2.2
         rw [← hA]
-        unfold kvModelOn
+        unfold kvModel kvFold
         rw [hAL]
         exact kvRaftOfOn_prefix _ _ _ L' Lf hL'
       · intro h0
@@ -265,7 +265,7 @@ theorem srvKVCoreM_nx_st (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L1 L
     iunfold etcdKV
     iframe Hc
     ipureintro
-    exact ⟨kvModelOn γr.kv srvAuthSt0 Lf, kvLeasesOn γr.kv srvAuthSt0 Lf, Hag.symm, hq1, hn1, hq2, hn2⟩
+    exact ⟨kvModel γr.kv Lf, kvLeases γr.kv Lf, Hag.symm, hq1, hn1, hq2, hn2⟩
 
 end s5
 

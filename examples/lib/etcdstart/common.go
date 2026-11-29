@@ -109,6 +109,11 @@ func newServerMode(name string, peer types.URLs, client string, cluster types.UR
 		// --auto-compaction-retention)
 		AutoCompactionMode:      mode,
 		AutoCompactionRetention: time.Duration(retention),
+		// etcd's default token provider (embed's DefaultAuthToken "simple" and AuthTokenTTL 300),
+		// whether or not auth is ever enabled: with auth disabled it starts nothing and is never
+		// read (examples/premisefix/simpletoken)
+		AuthToken: "simple",
+		TokenTTL:  300,
 		// NewServer's premises: a logger, pre-vote off (PreVote false, its zero value), a
 		// non-negative compaction batch limit (zero), the server's feature gate (a
 		// *featuregate.featureGate)

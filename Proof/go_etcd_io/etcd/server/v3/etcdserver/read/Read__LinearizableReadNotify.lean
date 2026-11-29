@@ -190,7 +190,10 @@ theorem read.Read.LinearizableReadNotify.wp_proof
           ihave #PctxD : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
           · iPkgInit
           ihave %HdeD := deadlineExceeded_deTypedErr _ $$ PctxD HeD
-          ihave #Ha := applyErrIs_valLeaf _ hl hIs hty hkey hG hF HdeD $$ HDm
+          -- (reflect-ext) `DeadlineExceeded`'s value is `deadlineExceededError{}`: `errReflOk`
+          ihave %HvD := deadlineExceeded_value _ $$ PctxD HeD
+          ihave #Ha := applyErrIs_valLeaf _ hl hIs hty hkey hG hF HdeD
+            (by cases HvD; exact go_etcd_io.etcd.cache.v3.errReflOk_deadline _) $$ HDm
           ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
           · iPkgInit
           iapply HΦ; iunfold readReader; iframe Hrr Ha

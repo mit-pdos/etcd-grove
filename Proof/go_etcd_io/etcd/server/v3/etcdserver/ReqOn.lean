@@ -3,7 +3,7 @@
 "E3b of the auth plan"). The wait's results (`entryWit`, `resultΨ`, `reqWaitR`, `waitInv`), the
 proposer's view of the server (`srvReqFieldsAt`, `isServerReq`) and the proposal's permission
 (`reqPropOk`) name the mode-off KV model (`kvModel`, `kvInv`); E2z found that the mode-`on` server
-needs each over the mode-`on` model (`kvModelOn`, `kvInvOn`, E2q). Here are their mode-indexed
+needs each over the mode-`on` model (`kvModel`, `kvInvOn`, E2q). Here are their mode-indexed
 counterparts, each today's at `on = false` by definition (`resultΨM_false`, ...:
 the match reduces), so nothing mode-off changes:
 
@@ -502,8 +502,8 @@ def srvReqFieldsAtM (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (v
       (structFieldRef raftNode go!"raftNodeConfig" (structFieldRef EtcdServer go!"r" s)) ↦□ v.tr ∗
     srvPeersOk v.cluster v.cid v.tr ∗
     srvIndexInvsM on s E ∗
-    srvMintInv ρ ∗ kvInvM on ρ.raft ρ.kv srvAuthSt0 ∗ ⌜kvTieM on ρ.kv.cmp E⌝ ∗
-    kvCertInvM on ρ.raft ρ.kv srvAuthSt0 ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
+    srvMintInv ρ ∗ kvInvM on ρ.raft ρ.kv ∗ ⌜kvTieM on ρ.kv.cmp E⌝ ∗
+    kvCertInvM on ρ.raft ρ.kv ∗ ⌜structFieldRef EtcdServer go!"Cfg" s ≠ null ∧
       v3rpc.etcdMaxRequestBytesOk (uint.nat v.maxReq)⌝)
 
 instance srvReqFieldsAtM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
@@ -687,7 +687,7 @@ def reqPropOkM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.He
   match on with
   | false => iprop((∃ Qr : List EntryModel → IProp GF, reqPropOk γk rq Qr ∗ ⌜Qh = fun _ => Qr⌝) ∗
       ⌜attrIdOk γ.raft.cfg rq⌝)
-  | true => iprop((∀ hm : apply.HeaderModel, reqPropOkOn γ γk srvAuthSt0 Gb rq hm (Qh hm)) ∗
+  | true => iprop((∀ hm : apply.HeaderModel, reqPropOkOn γ γk Gb rq hm (Qh hm)) ∗
       ⌜attrIdOk γ.raft.cfg rq⌝)
 
 /-- `reqPropOk` gives the mode-off `reqPropOkM` at a constant result. -/
@@ -710,9 +710,9 @@ theorem reqPropOkM_true_write (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel) (op : KVOp)
     (Q : KVState → IProp GF) (γc : GName) (L₀ : List EntryModel) (hp : plainReq rq)
     (hop : reqKVOp rq = some op) (hs : rqShape .none rq) :
-    srvReqLogLb (GF := GF) γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk srvAuthSt0 Gb rq L₀) Q ⊢
+    srvReqLogLb (GF := GF) γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq L₀) Q ⊢
       reqPropOkM true γ γk Gb rq
-        (fun hm => grantedRes γk srvAuthSt0 (apply.withHeader rq hm) γc Q) := by
+        (fun hm => grantedRes γk (apply.withHeader rq hm) γc Q) := by
   iintro ⟨#HL₀, Hau⟩
   iunfold reqPropOkM
   isplitl
@@ -739,10 +739,10 @@ theorem reqPropOkM_true_writeL (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel) (op : KVOp)
     (Q : KVState → IProp GF) (γc : GName) (L₀ : List EntryModel) (hp : writePropOk γk.lm rq)
     (hop : reqKVOp rq = some op) (hs : rqShape γk.lm rq) :
-    srvReqLogLb (GF := GF) γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk srvAuthSt0 Gb rq L₀) Q ∗
+    srvReqLogLb (GF := GF) γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq L₀) Q ∗
         grantIdOwn γk rq ⊢
       reqPropOkM true γ γk Gb rq
-        (fun hm => grantedRes γk srvAuthSt0 (apply.withHeader rq hm) γc Q) := by
+        (fun hm => grantedRes γk (apply.withHeader rq hm) γc Q) := by
   iintro ⟨#HL₀, Hau, Hgo⟩
   iunfold reqPropOkM
   isplitl
@@ -796,7 +796,7 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
     (hdec : apply.irrDecode d = some rq') (hw : rq' = apply.withHeader rq hm)
     (hk : apply.irrPutsLe etcdKeyMax rq') (id : w64) (γf : GName) (hid : apply.irrId rq' = some id)
     (E : CoPset) (hE : ↑kvN ⊆ E) (hE1 : ↑kvcN ⊆ E) (hE2 : ↑srvRaftN ⊆ E) :
-    ⊢ kvInvM (GF := GF) on γ γk srvAuthSt0 -∗ kvCertInvM on γ γk srvAuthSt0 -∗ srvRaftLogInv γ -∗
+    ⊢ kvInvM (GF := GF) on γ γk -∗ kvCertInvM on γ γk -∗ srvRaftLogInv γ -∗
       idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗
       □ (⌜on = true⌝ → Gb hm) -∗
       reqPropOkM on γ γk Gb rq Qh ={E}=∗ srvPropAu1 γ d (Qh hm) ∗ srvQInv γ (Qh hm) := by
@@ -824,8 +824,8 @@ theorem kv_prop_au_M (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (d : Lis
     have Ha' := attrIdOk_wire _ rq rq' hm hw Ha
     ispecialize Hok $$ %hm
     subst hw
-    ihave ⟨Hok, Hq⟩ := reqPropOkOn_qinv γ γ γk srvAuthSt0 Gb rq hm (Qh hm) $$ Hok
-    imod kv_prop_au_on γ γk srvAuthSt0 d Gb rq hm (Qh hm) hd hdec hk id γf hid Ha' E hE
+    ihave ⟨Hok, Hq⟩ := reqPropOkOn_qinv γ γ γk Gb rq hm (Qh hm) $$ Hok
+    imod kv_prop_au_on γ γk d Gb rq hm (Qh hm) hd hdec hk id γf hid Ha' E hE
       $$ Hinv Hcl Hreg Hgb' Hok with Hau
     imodintro
     iframe Hau
@@ -962,13 +962,13 @@ lower bound `L₀` of the requested log; the auth-mode merge's step 5), the leas
 def putPermitOn (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (op : OpFull) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜op.leaseID = W64 0 ∨ γk.lm = .revocable⌝ ∗ ∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
-    kvAu1G γk (kvOpStep (.put op)) (writeGrantG γk srvAuthSt0 Gb (irrPut op) L₀) Q)
+    kvAu1G γk (kvOpStep (.put op)) (writeGrantG γk Gb (irrPut op) L₀) Q)
 
 /-- **A put's result in the mode `on`** at the header `hm` the server stamps and the committed log
 `L` before its entry: `grantedRes` of the stamped request. -/
 def putQhOn (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState → IProp GF)
     (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
-  grantedRes γk srvAuthSt0 (apply.withHeader (irrPut op) hm) γc Q L
+  grantedRes γk (apply.withHeader (irrPut op) hm) γc Q L
 
 theorem irrPut_kind (op : OpFull) : apply.dispatchKind (irrPut op) = .put := by
   simp [apply.dispatchKind, irrPut, apply.irrEmpty]
@@ -1019,8 +1019,8 @@ theorem putPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
       reqPropOkM true γ γk Gb' (irrPut op) (putQhOn γk op γc Q) := by
   unfold putPermitOn
   iintro ⟨%Hlk, %L₀, #HL₀, Hau⟩
-  ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk srvAuthSt0 Gb' (irrPut op) L₀) Q
-    (fun σ => writeGrantG_mono γk srvAuthSt0 Gb Gb' _ L₀ σ hb) $$ Hau
+  ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk Gb' (irrPut op) L₀) Q
+    (fun σ => writeGrantG_mono γk Gb Gb' _ L₀ σ hb) $$ Hau
   have Hl := Hlk
   have hk := irrPut_kind op
   have hns : apply.noSideEffect (irrPut op) = false := by simp [apply.noSideEffect, irrPut, apply.irrEmpty]
@@ -1042,7 +1042,7 @@ theorem putPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
   have hop : reqKVOp (irrPut op) = some (.put op) := by unfold reqKVOp; rw [hk]; rfl
   have hs : rqShape γk.lm (irrPut op) := rqShape_put _ _ hk
   have hq : putQhOn (GF := GF) γk op γc Q =
-      fun hm => grantedRes γk srvAuthSt0 (apply.withHeader (irrPut op) hm) γc Q := rfl
+      fun hm => grantedRes γk (apply.withHeader (irrPut op) hm) γc Q := rfl
   rw [hq]
   ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk (irrPut op) (by rw [hk]; decide)
   iapply reqPropOkM_true_writeL γ γk Gb' (irrPut op) (.put op) Q γc L₀ hp hop hs
@@ -1056,9 +1056,9 @@ theorem grantedAt_of_dispatched (γk : KVNames) (rq : apply.IRRModel) (L : List 
     (lb : mvcc.Log) (o : apply.Outcome) (skip : Bool)
     (hkv : apply.authKVKind (apply.dispatchKind rq) = true) (hne : o ≠ .rejected .auth)
     (h : modelOutM true γk rq L lb (.dispatched o skip)) :
-    grantedAt γk srvAuthSt0 rq L := by
+    grantedAt γk rq L := by
   obtain ⟨st, lt, hst, htie⟩ := h
-  have hlb : kvModelOn γk srvAuthSt0 L = lb := by unfold kvModelOn; rw [hst]
+  have hlb : kvModel γk L = lb := by unfold kvModel kvFold; rw [hst]
   have hg : kvGrantedL st (mvcc.leaseItemsOf (mvcc.stateAfter lb)) rq :=
     Classical.byContradiction fun hn => hne ((htie hkv o skip rfl).1.2 hn)
   unfold grantedAt; rw [hst, hlb]; exact hg
@@ -1070,7 +1070,7 @@ theorem grantedAt_of_applied (γk : KVNames) (rq : apply.IRRModel) (L : List Ent
     (lb log' : mvcc.Log) (skip : Bool)
     (hkv : apply.authKVKind (apply.dispatchKind rq) = true)
     (h : modelOutM true γk rq L lb (.dispatched (.applied log' false) skip)) :
-    grantedAt γk srvAuthSt0 rq L :=
+    grantedAt γk rq L :=
   grantedAt_of_dispatched γk rq L lb _ skip hkv (fun h => apply.Outcome.noConfusion h) h
 
 /-- An applied outcome without `ErrNoSpace` is the backend's, through any chain (v3rpc
@@ -1202,12 +1202,12 @@ theorem grantedRes_applied (γk : KVNames) (rq : apply.IRRModel) (γc : GName)
     (Q : KVState → IProp GF) (L : List EntryModel) (lb log' : mvcc.Log) (skip : Bool)
     (hkv : apply.authKVKind (apply.dispatchKind rq) = true)
     (h : modelOutM true γk rq L lb (.dispatched (.applied log' false) skip)) :
-    grantedRes (GF := GF) γk srvAuthSt0 rq γc Q L ⊢
-      ⌜γk.lm = .none → kvLeasesOn γk srvAuthSt0 L = []⌝ ∗
-        kvRes γc Q (kvStateOf lb (kvLeasesOn γk srvAuthSt0 L)) := by
+    grantedRes (GF := GF) γk rq γc Q L ⊢
+      ⌜γk.lm = .none → kvLeases γk L = []⌝ ∗
+        kvRes γc Q (kvStateOf lb (kvLeases γk L)) := by
   have hga := grantedAt_of_applied γk rq L lb log' skip hkv h
   obtain ⟨st, lt, hst, -⟩ := h
-  have hlb : kvModelOn γk srvAuthSt0 L = lb := by unfold kvModelOn; rw [hst]
+  have hlb : kvModel γk L = lb := by unfold kvModel kvFold; rw [hst]
   unfold grantedRes
   rw [hlb]
   iintro (⟨%Hg, H⟩ | %Hn)
@@ -1215,13 +1215,13 @@ theorem grantedRes_applied (γk : KVNames) (rq : apply.IRRModel) (γc : GName)
     ipureintro; exact Hg.2
   · exact absurd hga Hn
 
-/-- The table `modelOutM true` names is the model's (`kvLeasesOn`). -/
+/-- The table `modelOutM true` names is the model's (`kvLeases`). -/
 theorem modelOutM_true_table (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel)
     (lb : mvcc.Log) (out : apply.ApplyOut) (h : modelOutM true γk rq L lb out) :
-    authTie (srvAuthAtLog γk srvAuthSt0 L) lb (kvLeasesOn γk srvAuthSt0 L) rq out := by
+    authTie (kvAuth γk L) lb (kvLeases γk L) rq out := by
   obtain ⟨st, lt, hst, htie⟩ := h
-  have h1 : srvAuthAtLog γk srvAuthSt0 L = st := by unfold srvAuthAtLog; rw [hst]
-  have h2 : kvLeasesOn γk srvAuthSt0 L = lt := by unfold kvLeasesOn; rw [hst]
+  have h1 : kvAuth γk L = st := by unfold kvAuth kvFold; rw [hst]
+  have h2 : kvLeases γk L = lt := by unfold kvLeases kvFold; rw [hst]
   rw [h1, h2]; exact htie
 
 
@@ -1236,8 +1236,8 @@ theorem putPermitOn_mono (γ : ServerRaftNames) (γk : KVNames) (Gb Gb' : apply.
   · ipureintro; exact Hlk
   iexists L₀
   iframe HL₀
-  ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk srvAuthSt0 Gb' (irrPut op) L₀) Q
-    (fun σ => writeGrantG_mono γk srvAuthSt0 Gb Gb' _ L₀ σ hb) $$ Hau
+  ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk Gb' (irrPut op) L₀) Q
+    (fun σ => writeGrantG_mono γk Gb Gb' _ L₀ σ hb) $$ Hau
   iexact Hau
 
 /-- `grantedRes_applied` for a put. -/
@@ -1246,8 +1246,8 @@ theorem putQhOn_res (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState →
     (h : modelOutM true γk (apply.withHeader (irrPut op) hm) L lb
       (.dispatched (.applied log' false) skip)) :
     putQhOn (GF := GF) γk op γc Q hm L ⊢
-      ⌜γk.lm = .none → kvLeasesOn γk srvAuthSt0 L = []⌝ ∗
-        kvRes γc Q (kvStateOf lb (kvLeasesOn γk srvAuthSt0 L)) :=
+      ⌜γk.lm = .none → kvLeases γk L = []⌝ ∗
+        kvRes γc Q (kvStateOf lb (kvLeases γk L)) :=
   grantedRes_applied γk _ γc Q L lb log' skip
     (by rw [dispatchKind_withHeader, irrPut_kind]; rfl) h
 
@@ -1256,7 +1256,7 @@ range end of the shape `auth.reqShape`; N1b-4: no longer its range end not `"\x0
 def deletePermitOn (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (op : OpFull) (Q : KVState → IProp GF) : IProp GF :=
   iprop(∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
-      kvAu1G γk (kvOpStep (.deleteRange op)) (writeGrantG γk srvAuthSt0 Gb (irrDeleteRange op) L₀) Q)
+      kvAu1G γk (kvOpStep (.deleteRange op)) (writeGrantG γk Gb (irrDeleteRange op) L₀) Q)
 
 /-- **What a put of `op` needs, in the auth mode `on`** (the auth-mode merge's step 5): off,
 `putPermit`; on, `putPermitOn` (its key not empty, its update told its grant under the caller's
@@ -1277,7 +1277,7 @@ def deletePermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames)
 /-- **A delete's result in the mode `on`** (`putQhOn`'s). -/
 def deleteQhOn (γk : KVNames) (op : OpFull) (γc : GName) (Q : KVState → IProp GF)
     (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
-  grantedRes γk srvAuthSt0 (apply.withHeader (irrDeleteRange op) hm) γc Q L
+  grantedRes γk (apply.withHeader (irrDeleteRange op) hm) γc Q L
 
 theorem irrDeleteRange_kind (op : OpFull) :
     apply.dispatchKind (irrDeleteRange op) = .deleteRange := by
@@ -1292,8 +1292,8 @@ theorem deletePermitOn_mono (γ : ServerRaftNames) (γk : KVNames)
   iintro ⟨%L₀, #HL₀, Hau⟩
   iexists L₀
   iframe HL₀
-  ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk srvAuthSt0 Gb' (irrDeleteRange op) L₀) Q
-    (fun σ => writeGrantG_mono γk srvAuthSt0 Gb Gb' _ L₀ σ hb) $$ Hau
+  ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk Gb' (irrDeleteRange op) L₀) Q
+    (fun σ => writeGrantG_mono γk Gb Gb' _ L₀ σ hb) $$ Hau
   iexact Hau
 
 /-- **A delete's permission in the mode `on` is its proposal's** (`deletePermit_reqPropOk`'s). -/
@@ -1304,8 +1304,8 @@ theorem deletePermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
       reqPropOkM true γ γk Gb' (irrDeleteRange op) (deleteQhOn γk op γc Q) := by
   unfold deletePermitOn
   iintro ⟨%L₀, #HL₀, Hau⟩
-  ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk srvAuthSt0 Gb' (irrDeleteRange op) L₀) Q
-    (fun σ => writeGrantG_mono γk srvAuthSt0 Gb Gb' _ L₀ σ hb) $$ Hau
+  ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk Gb' (irrDeleteRange op) L₀) Q
+    (fun σ => writeGrantG_mono γk Gb Gb' _ L₀ σ hb) $$ Hau
   have hk := irrDeleteRange_kind op
   have hpl : plainCover (irrDeleteRange op) := by
     unfold plainCover
@@ -1317,7 +1317,7 @@ theorem deletePermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
     unfold reqKVOp; rw [hk]; rfl
   have hs : rqShape .none (irrDeleteRange op) := rqShape_of_plain _ hpl (by rw [hk]; decide)
   have hq : deleteQhOn (GF := GF) γk op γc Q =
-      fun hm => grantedRes γk srvAuthSt0 (apply.withHeader (irrDeleteRange op) hm) γc Q := rfl
+      fun hm => grantedRes γk (apply.withHeader (irrDeleteRange op) hm) γc Q := rfl
   rw [hq]
   iapply reqPropOkM_true_write γ γk Gb' (irrDeleteRange op) (.deleteRange op) Q γc L₀ hp hop hs
     $$ [$HL₀ $Hau]
@@ -1331,13 +1331,13 @@ def txnPermitOn (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel �
   iprop(⌜(txn.txnPlain t ∨ (γk.lm = .revocable ∧ txnPlainL t)) ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗
     ∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.txn t)) (fun σ => iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
-        writeGrantG γk srvAuthSt0 Gb (irrTxn tw) L₀ σ)) Q)
+        writeGrantG γk Gb (irrTxn tw) L₀ σ)) Q)
 
 /-- **A writing transaction's result in the mode `on`** (`putQhOn`'s), of the wire transaction
 `tw` (E3e). -/
 def txnQhOn (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVState → IProp GF)
     (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
-  grantedRes γk srvAuthSt0 (apply.withHeader (irrTxn tw) hm) γc Q L
+  grantedRes γk (apply.withHeader (irrTxn tw) hm) γc Q L
 
 theorem irrTxn_kind (tw : txn.TxnModelW) : apply.dispatchKind (irrTxn tw) = .txn := by
   simp [apply.dispatchKind, irrTxn, apply.irrEmpty]
@@ -1352,12 +1352,12 @@ theorem txnPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
   unfold txnPermitOn
   iintro ⟨%Ht, %L₀, #HL₀, Hau⟩
   -- the grant of this wire transaction is one of `t`'s
-  ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk srvAuthSt0 Gb' (irrTxn tw) L₀) Q
+  ihave Hau := kvAu1G_mono γk _ _ (writeGrantG γk Gb' (irrTxn tw) L₀) Q
     (fun σ => by
       iintro Hg; iexists tw
       isplitr
       · ipureintro; rfl
-      iapply writeGrantG_mono γk srvAuthSt0 Gb Gb' _ L₀ σ hb $$ Hg) $$ Hau
+      iapply writeGrantG_mono γk Gb Gb' _ L₀ σ hb $$ Hg) $$ Hau
   have hk := irrTxn_kind tw
   have hns : apply.noSideEffect (irrTxn tw) = false := by simp [apply.noSideEffect, irrTxn, apply.irrEmpty]
   have hna : apply.needAdminPermission (irrTxn tw) = false := by
@@ -1378,7 +1378,7 @@ theorem txnPermitOn_reqPropOk (γ : ServerRaftNames) (γk : KVNames)
     simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.1) (fun t' h => by
     simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.2)
   have hq : txnQhOn (GF := GF) γk tw γc Q =
-      fun hm => grantedRes γk srvAuthSt0 (apply.withHeader (irrTxn tw) hm) γc Q := rfl
+      fun hm => grantedRes γk (apply.withHeader (irrTxn tw) hm) γc Q := rfl
   rw [hq]
   ihave Hgo := grantIdOwn_nonGrant (GF := GF) γk (irrTxn tw) (by rw [hk]; decide)
   iapply reqPropOkM_true_writeL γ γk Gb' (irrTxn tw) (.txn tw.toModel) Q γc L₀ hp hop hs
@@ -1397,13 +1397,13 @@ theorem txnPermitOn_mono (γ : ServerRaftNames) (γk : KVNames)
   iexists L₀
   iframe HL₀
   ihave Hau := kvAu1G_mono γk _ _ (fun σ => iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
-      writeGrantG γk srvAuthSt0 Gb' (irrTxn tw) L₀ σ)) Q
+      writeGrantG γk Gb' (irrTxn tw) L₀ σ)) Q
     (fun σ => by
       iintro ⟨%tw, %htw, Hg⟩
       iexists tw
       isplitr
       · ipureintro; exact htw
-      iapply writeGrantG_mono γk srvAuthSt0 Gb Gb' _ L₀ σ hb $$ Hg) $$ Hau
+      iapply writeGrantG_mono γk Gb Gb' _ L₀ σ hb $$ Hg) $$ Hau
   iexact Hau
 
 /-- **What a writing transaction `t` needs, in the auth mode `on`**: `txnPermit`'s (plain, its shape; auth-lease S3b: with auth on at the revocable lease mode, plain but for its puts'
@@ -1416,7 +1416,7 @@ def txnPermitM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.He
       txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗
     ∃ L₀ : List EntryModel, srvReqLogLb γ L₀ ∗
       kvAu1G γk (kvOpStep (.txn t)) (fun σ => iprop(⌜on = true⌝ → ∃ tw : txn.TxnModelW,
-        ⌜tw.toModel = t⌝ ∗ writeGrantG γk srvAuthSt0 Gb (irrTxn tw) L₀ σ)) Q)
+        ⌜tw.toModel = t⌝ ∗ writeGrantG γk Gb (irrTxn tw) L₀ σ)) Q)
 
 /-- Off, `txnPermit` gives `txnPermitM` (the grant's gate is vacuous). -/
 theorem txnPermitM_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
@@ -1445,7 +1445,7 @@ theorem txnPermit_of_false (γ : ServerRaftNames) (γk : KVNames) (Gb : apply.He
     · exact h
     · cases h
   have hG : kvAu1G (GF := GF) γk (kvOpStep (.txn t)) (fun σ => iprop(⌜false = true⌝ →
-      ∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantG γk srvAuthSt0 Gb (irrTxn tw) L₀ σ)) Q ⊢
+      ∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗ writeGrantG γk Gb (irrTxn tw) L₀ σ)) Q ⊢
       kvAu1 γk (kvOpStep (.txn t)) Q := by
     unfold kvAu1G kvAu1
     exact aupd_post_mono (fun _ _ => sep_mono_right (sep_emp.2.trans (sep_mono_right (by
@@ -1485,8 +1485,8 @@ theorem txnQhOn_res (γk : KVNames) (tw : txn.TxnModelW) (γc : GName) (Q : KVSt
     (h : modelOutM true γk (apply.withHeader (irrTxn tw) hm) L lb
       (.dispatched (.applied log' false) skip)) :
     txnQhOn (GF := GF) γk tw γc Q hm L ⊢
-      ⌜γk.lm = .none → kvLeasesOn γk srvAuthSt0 L = []⌝ ∗
-        kvRes γc Q (kvStateOf lb (kvLeasesOn γk srvAuthSt0 L)) :=
+      ⌜γk.lm = .none → kvLeases γk L = []⌝ ∗
+        kvRes γc Q (kvStateOf lb (kvLeases γk L)) :=
   grantedRes_applied γk _ γc Q L lb log' skip
     (by rw [dispatchKind_withHeader, irrTxn_kind]; rfl) h
 

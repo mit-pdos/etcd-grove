@@ -55,18 +55,18 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.authlease.Assumptions]
 
 /-- **authlease's `newUserClient`** (authN's copy), over `clientv3.New`. -/
-theorem etcd_authlease.wp_newUserClient :
+theorem etcd_authlease.wp_newUserClient [HasExt reflectExt] :
     etcd_authlease.newUserClient.spec (GF := GF) (hG := hG) :=
   etcd_authlease.newUserClient.wp_proof client.v3.clientv3.wp_New
 
 /-- **authlease's `barrier`**: root's linearizable read at a member. -/
-theorem etcd_authlease.wp_barrier :
+theorem etcd_authlease.wp_barrier [HasExt reflectExt] :
     etcd_authlease.barrier.spec (GF := GF) (hG := hG) :=
   etcd_authlease.barrier.wp_proof etcd_authlease.wp_newUserClient context.wp_ErrAny
     etcd_auth.context.wp_WithTimeoutBackground
 
 /-- **authlease's `barriers`**: the barrier at every member. -/
-theorem etcd_authlease.wp_barriers :
+theorem etcd_authlease.wp_barriers [HasExt reflectExt] :
     etcd_authlease.barriers.spec (GF := GF) (hG := hG) :=
   etcd_authlease.barriers.wp_proof etcd_authlease.wp_barrier
 
@@ -77,25 +77,25 @@ theorem etcd_authlease.wp_reqCtx :
     etcd_auth.metadata.wp_AppendToOutgoingContext
 
 /-- **authlease's `grantPut`**: a grant and a put attached to it. -/
-theorem etcd_authlease.wp_grantPut :
+theorem etcd_authlease.wp_grantPut [HasExt reflectExt] :
     etcd_authlease.grantPut.spec (GF := GF) (hG := hG) :=
   etcd_authlease.grantPut.wp_proof context.wp_ErrAny etcd_auth.context.wp_WithTimeoutBackgroundMd
     WithLease.wp_proof
 
 /-- **authlease's `noAuth`**: every lease method refused for a client with no or an invalid token. -/
-theorem etcd_authlease.wp_noAuth :
+theorem etcd_authlease.wp_noAuth [HasExt reflectExt] :
     etcd_authlease.noAuth.spec (GF := GF) (hG := hG) :=
   etcd_authlease.noAuth.wp_proof etcd_authlease.wp_reqCtx etcd_authlease.refused.wp_proof
     client.v3.lessor.wp_Grant client.v3.lessor.wp_Revoke client.v3.lessor.wp_TimeToLive
     client.v3.lessor.wp_Leases WithAttachedKeys.wp_proof
 
 /-- **authlease's `absent`**: root finds a key absent. -/
-theorem etcd_authlease.wp_absent :
+theorem etcd_authlease.wp_absent [HasExt reflectExt] :
     etcd_authlease.absent.spec (GF := GF) (hG := hG) :=
   etcd_authlease.absent.wp_proof context.wp_ErrAny etcd_auth.context.wp_WithTimeoutBackground
 
 /-- **authlease's `foreign`**: the lease methods on another principal's lease refused. -/
-theorem etcd_authlease.wp_foreign :
+theorem etcd_authlease.wp_foreign [HasExt reflectExt] :
     etcd_authlease.foreign.spec (GF := GF) (hG := hG) :=
   etcd_authlease.foreign.wp_proof etcd_authlease.wp_reqCtx etcd_authlease.refused.wp_proof
     client.v3.lessor.wp_Revoke client.v3.lessor.wp_TimeToLive client.v3.lessor.wp_Leases
@@ -103,7 +103,7 @@ theorem etcd_authlease.wp_foreign :
 
 /-- **authlease's `run`** (`run.lean`), over authkv's linked `SetUp` (`auth/Link.lean`) and the per-member
 lessor law. -/
-theorem etcd_authlease.wp_run :
+theorem etcd_authlease.wp_run [HasExt reflectExt] :
     etcd_authlease.run.spec (GF := GF) (hG := hG) :=
   etcd_authlease.run.wp_proof etcdstart.wp_Serve etcdstart.wp_NewClient auth.authStore.wp_BcryptCost
     context.wp_ErrAny etcd_auth.wp_SetUp etcd_authlease.wp_newUserClient etcd_authlease.wp_barriers
@@ -114,7 +114,7 @@ theorem etcd_authlease.wp_run :
 
 /-- **authlease's `Main(k)` does not panic** (see the file header;
 `Spec/github_com/mit_pdos/etcd_grove/examples/etcd/authlease/Main.lean`). -/
-theorem etcd_authlease.wp_Main :
+theorem etcd_authlease.wp_Main [HasExt reflectExt] :
     etcd_authlease.Main.spec (GF := GF) (hG := hG) :=
   etcd_authlease.Main.wp_proof zap.NewNop.wp_proof etcdstart.wp_Members
     (etcdstart.StartMembersAuth.wp_proof (etcdstart.StartMemberAuth.wp_proof

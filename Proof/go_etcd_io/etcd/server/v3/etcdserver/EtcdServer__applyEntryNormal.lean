@@ -270,10 +270,10 @@ theorem kvAppliedL_nx' (γ : ServerRaftNames) (γk : KVNames) (B : List EntryMod
   · iunfold kvNxOff; iexists B; iframe HB; ipureintro; exact ⟨Hl.symm, Hl ▸ hk⟩
 
 /-- `kvAppliedLOn`'s raft witness in the mode `on` (`kvNxOn`), the state kept. -/
-theorem kvAppliedLOn_nx (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem kvAppliedLOn_nx (γ : ServerRaftNames) (γk : KVNames)
     (B : List EntryModel) (s : OnState)
-    (hk : mvcc.LogPutsLe etcdKeyMax (kvModelOn γk st₀ B)) :
-    kvAppliedLOn (GF := GF) γ γk st₀ B s ⊢ kvAppliedLOn γ γk st₀ B s ∗ kvNxOn γ γk st₀ s.2.1 := by
+    (hk : mvcc.LogPutsLe etcdKeyMax (kvModel γk B)) :
+    kvAppliedLOn (GF := GF) γ γk B s ⊢ kvAppliedLOn γ γk B s ∗ kvNxOn γ γk s.2.1 := by
   iintro H
   iunfold kvAppliedLOn at H
   icases H with ⟨#HB, Hhi, #Hc, %Hl⟩
@@ -1197,7 +1197,7 @@ local macro "tail_off" : tactic => `(tactic| (
     obtain ⟨_, hr, h⟩ := Hwf'; exact ⟨(mvcc.api.reach_logWf _ hr).1, h⟩
   imod revAuth_step E x.log x'.log (applyStep_grow Hstep) Hlen ⊤ $$ HRA with ⟨HRA, -⟩
   (try wp_auto)
-  ihave Hka : kvAppliedLOn γr.raft γr.kv srvAuthSt0 (A ++ [m]) (sa, x'.log, kvLeasesOn γr.kv srvAuthSt0 A) $$ [Hka]
+  ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ [m]) (sa, x'.log, kvLeases γr.kv A) $$ [Hka]
   · irevert Hka; rw [kvEntryOn_below _ _ _ m hv, hkeep.1]; iintro Hka; iexact Hka
   ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x' sa _ m.index hiA (hkeep.2.trans Hxch) $$ Hka
   imod applied_predepositM true s E γr v m.index x.log x'.log Hvi
@@ -1240,7 +1240,7 @@ local macro "trig_on" : tactic => `(tactic| (
   cases hd'
   rw [resultΨM_true]
   iunfold resultΨOn
-  iexists ar, x.log, sa, (kvLeasesOn γr.kv srvAuthSt0 A)
+  iexists ar, x.log, sa, (kvLeases γr.kv A)
   isplitr
   · ipureintro; rfl
   isplitl [HTr]
@@ -1288,9 +1288,9 @@ local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
   have Hwfl : mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63 := by
     obtain ⟨_, hr, h⟩ := Hwf'; exact ⟨(mvcc.api.reach_logWf _ hr).1, h⟩
   imod revAuth_step E x.log x'.log (applyStep_grow Hstep0.1) Hlen ⊤ $$ HRA with ⟨HRA, HMint⟩
-  ihave Hka : kvAppliedLOn γr.raft γr.kv srvAuthSt0 (A ++ [m]) ($sa', x'.log, $lt') $$ [Hka]
+  ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ [m]) ($sa', x'.log, $lt') $$ [Hka]
   · rw [hmod]; iexact Hka
-  ihave ⟨Hka, -, %Hafter⟩ := kvAppliedLOn_cert _ _ _ _ _ $$ Hka
+  ihave ⟨Hka, -, %Hafter⟩ := kvAppliedLOn_cert _ _ _ _ $$ Hka
   ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x' $sa' _ m.index hiA (hc'.trans Hxch) $$ Hka
   -- (E3t) the auth state after the entry published, for the waiter
   imod srvAuthApplyResB_publish s ua E γa $sa' hM $$ Hb HAR with ⟨HAR, #HpA⟩
@@ -1300,7 +1300,7 @@ local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
   ihave HKV : iprop(∃ (x'' : apply.ApplyKV) (out' : apply.ApplyOut) (sa'' : auth.AuthState),
       srvApplyKVOn s E ρ.wait x'' sa'' ∗ ⌜entryStep m true x x'' out'⌝ ∗
       entryDelivered ρ.wait m ot out' ∗ srvAppliedPre γr v m.index x''.log ∗
-      kvAppliedOn γr.raft γr.kv srvAuthSt0 (A ++ [m]) x'' sa'' (kvLeasesOn γr.kv srvAuthSt0 (A ++ [m])) ∗ srvRestM true E γr (A ++ [m]))
+      kvAppliedOn γr.raft γr.kv (A ++ [m]) x'' sa'' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM true E γr (A ++ [m]))
       $$ [HKV Hua Hbo HRD HRA HAR Hrdat Hpre Hka HRS]
   · iexists x', out, $sa'
     iframe Hpre Hka HRS
@@ -1342,7 +1342,7 @@ local macro "tail_on" sa':term:max lt':term:max : tactic => `(tactic| (
   -- auth state and the log the entry met
   ihave #Hcl0a : idClaimAny ρ.ids id m.data γf $$ []
   · iunfold idClaimAny; iexists k0; iexact Hcl0
-  ihave #HeW : iprop(entryWitOn E.authMode ρ rq x.log sa (kvLeasesOn γr.kv srvAuthSt0 A)) $$ []
+  ihave #HeW : iprop(entryWitOn E.authMode ρ rq x.log sa (kvLeases γr.kv A)) $$ []
   · iunfold entryWitOn
     iexists A ++ [m], A.length, m, id, γf
     simp only [ReqNames.raft, ReqNames.kv, Hrd]
@@ -1571,7 +1571,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
     iunfold srvAtomicsM at Hat'
     icases Hat' with ⟨-, -, #Hkvi⟩
     ihave #Huon := srvKVInvsM_uberOn _ _ _ $$ Hkvi
-    ihave #Hkvi : srvKVInvsOn E γr srvAuthSt0 $$ []
+    ihave #Hkvi : srvKVInvsOn E γr $$ []
     · iapply srvKVInvsM_true; iexact Hkvi
     ihave #Hkvi' := Hkvi
     iunfold srvKVInvsOn at Hkvi'
@@ -1579,12 +1579,12 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
     have HwOk := Hktie.1
     have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
     -- the committed entry's shape (the KV invariant's, `kv_log_plain_on`)
-    imod kv_log_plain_on γr.raft γr.kv srvAuthSt0 A₀ $$ HkI HrI HA0 with %Hpc0
+    imod kv_log_plain_on γr.raft γr.kv A₀ $$ HkI HrI HA0 with %Hpc0
     -- (auth-lease S3a rev 7) the entry at the environment's lease mode (`srvKVInvsOn`'s `lm = E.lm`)
     have Hpe : plainEntryOn E.lm m := by
       obtain ⟨-, hlmE, -⟩ := Hrows; rw [← hlmE]; exact Hpc0.1 m HmA
     have Hch : x.chain = apply.alarmChain true false false := Hxch.trans Hpc0.2.2
-    imod srvApplyKVOn_writer hPers hReach s E γr srvAuthSt0 ρ.wait x sa $$ Hkvi HKV with
+    imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x sa $$ Hkvi HKV with
       ⟨HKV, #Hcx, -, -, %Hwf⟩
     icases srvApplyKVOn_authOn s E ρ.wait x sa $$ HKV with ⟨HKV, %HaOn⟩
     iunfold srvFieldsAtM at Hfv
@@ -1784,25 +1784,25 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
   icases Hat' with ⟨#Hainv, -, #Hkvi⟩
   ihave #Hmono := appliedMono_of_invM true s E γr $$ Hainv
   ihave #Huon := srvKVInvsM_uberOn _ _ _ $$ Hkvi
-  ihave #Hkvi : srvKVInvsOn E γr srvAuthSt0 $$ []
+  ihave #Hkvi : srvKVInvsOn E γr $$ []
   · iapply srvKVInvsM_true; iexact Hkvi
   ihave #Hkvi' := Hkvi
   iunfold srvKVInvsOn at Hkvi'
   icases Hkvi' with ⟨-, -, -, #Htie0, #HsI, %Hktie, %HNx, -, #HwTie⟩
   have HwOk := Hktie.1
   have ⟨hNxP, hNxT, hCpP, hCpT⟩ := HwOk
-  imod srvApplyKVOn_writer hPers hReach s E γr srvAuthSt0 ρ.wait x sa $$ Hkvi HKV with
+  imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x sa $$ Hkvi HKV with
     ⟨HKV, #Hcx, -, -, %Hwf⟩
   obtain ⟨_, -, Hlx⟩ := Hwf
   icases srvApplyKVOn_authOn s E ρ.wait x sa $$ HKV with ⟨HKV, %HaOn⟩
-  -- the mode-`on` model before the entry: `(sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A)`, the start's chain
+  -- the mode-`on` model before the entry: `(sa, x.log, kvLeases γr.kv A)`, the start's chain
   iunfold kvAppliedOn at Hka
   icases Hka with ⟨Hka, %Hxch0⟩
-  icases kvAppliedLOn_cert _ _ _ _ _ $$ Hka with ⟨Hka, -, %Hxl⟩
-  ihave Hka : kvAppliedOn γr.raft γr.kv srvAuthSt0 A x sa (kvLeasesOn γr.kv srvAuthSt0 A) $$ [Hka]
+  icases kvAppliedLOn_cert _ _ _ _ $$ Hka with ⟨Hka, -, %Hxl⟩
+  ihave Hka : kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) $$ [Hka]
   · iunfold kvAppliedOn; iframe Hka; ipureintro; exact Hxch0
   -- the model's step (E2 of the auth plan): the entry admitted and determinate, its state after
-  imod kv_applied_step_on E γr srvAuthSt0 A m x sa _ (kvEntryOn_len _ _ sa x _ m Hok Hlx)
+  imod kv_applied_step_on E γr A m x sa _ (kvEntryOn_len _ _ sa x _ m Hok Hlx)
     $$ Hkvi Hka HAm with ⟨%Hpe, Hka⟩
   obtain ⟨Hpe, Hdet, Hxch, Hch⟩ := Hpe
   ihave #Hkvi' := Hkvi
@@ -1812,8 +1812,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
   have hlmE : γr.kv.lm = E.lm := Hrows'.2.1
   have hpreE : γr.raft.pre = [] := Hrows'.2.2
   have Hpe : plainEntryOn E.lm m := by rw [← hlmE]; exact Hpe
-  imod (kvInvOn_keysA γr srvAuthSt0 (A ++ [m])) $$ HkI' HrI' HAm with %HkeysA
-  icases kvAppliedLOn_nx _ _ _ _ _ HkeysA $$ Hka with ⟨Hka, #Hkc⟩
+  imod (kvInvOn_keysA γr (A ++ [m])) $$ HkI' HrI' HAm with %HkeysA
+  icases kvAppliedLOn_nx _ _ _ _ HkeysA $$ Hka with ⟨Hka, #Hkc⟩
   have hiA : uint.Z m.index = uint.Z γr.raft.ai0 + A.length + 1 := by omega
   iunfold srvFieldsAtM at Hfv
   icases Hfv with ⟨#Hlg, #Hlgnn, #Hw, #Hwok, %HE, %HEo, #Hhook, #Hlv, #Hlok, #Hfc, #Has, #Hcl,
@@ -1855,8 +1855,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       icases HtokA with ⟨Htok, -⟩
       have hnil : m.data = [] := by
         apply List.eq_nil_of_length_eq_zero; rw [Hdlen.1, Hif]; rfl
-      ihave Hka : kvAppliedLOn γr.raft γr.kv srvAuthSt0 (A ++ [m]) (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) $$ [Hka]
-      · irevert Hka; rw [kvEntryOn_nodata γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m hnil]; iintro Hka
+      ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ [m]) (sa, x.log, kvLeases γr.kv A) $$ [Hka]
+      · irevert Hka; rw [kvEntryOn_nodata γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m hnil]; iintro Hka
         iexact Hka
       ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr A m x sa _ m.index hiA Hxch $$ Hka
       imod applied_predepositM true s E γr v m.index x.log x.log Hvi (List.prefix_refl _)
@@ -1864,7 +1864,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       ihave HKV : iprop(∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
           srvApplyKVOn s E ρ.wait x' sa' ∗ ⌜entryStep m true x x' out⌝ ∗
           entryDelivered ρ.wait m ot out ∗ srvAppliedPre γr v m.index x'.log ∗
-          kvAppliedOn γr.raft γr.kv srvAuthSt0 (A ++ [m]) x' sa' (kvLeasesOn γr.kv srvAuthSt0 (A ++ [m])) ∗ srvRestM true E γr (A ++ [m]))
+          kvAppliedOn γr.raft γr.kv (A ++ [m]) x' sa' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM true E γr (A ++ [m]))
           $$ [HKV Hpre Hka HRS]
       · iexists x, apply.ApplyOut.skipped, sa
         iframe HKV Hpre Hka
@@ -1917,13 +1917,13 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
       subst Hweq
       -- (auth-lease S4 item 7b) the entry's window, its target the items of the model log after the entry
       imod (srvApplyKVW_push hPers hReach E _ HEo.2.2.1.2 HwOk ua x _
-          (kvEntryOn_extends γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m)) $$ [HKV]
+          (kvEntryOn_extends γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m)) $$ [HKV]
         with ⟨%wn, %Hwn, HKV⟩
       · iframe HsI HwTie HKV
         iintro %_ !>
         rw [HNx]; iexact Hkc
       have Hwn2 : E.lg = true → ∀ s0 T0, wn = some (s0, T0) → T0 = srvApi.itemsOfLog
-          (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m).2.1 :=
+          (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1 :=
         fun hlg s0 T0 h => by obtain ⟨s1, hs1⟩ := Hwn.2 hlg; rw [hs1] at h; cases h; rfl
       obtain ⟨HEP, HEf, HEnn⟩ := HE
       -- the floor its proposer recorded with the entry's claim (and the committed log it is in)
@@ -2011,13 +2011,13 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
               m.index = st.p + 1 ∧ uint.Z st.p < uint.Z m.index ∧
               uint.Z (ciEff γ st.k) < uint.Z m.index⌝) else iprop(True)) $$ []
         · simp only [↓reduceIte]; iexact HSp
-        have hkeepM : kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m =
-            (sa, x.log, kvTable γr.kv.c0 x.chain (kvLeasesOn γr.kv srvAuthSt0 A) m) :=
+        have hkeepM : kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m =
+            (sa, x.log, kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m) :=
           kvEntryOn_grant _ _ _ m rq hdec hg
         ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
         · simp only [apply.certPreV, ↓reduceIte]
-          iapply kv_certPre_grantOn E γr.raft γr.kv srvAuthSt0 HNx x.chain rq x.log hg.1
-          have hl0 : (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m).2.1 = x.log := by
+          iapply kv_certPre_grantOn E γr.raft γr.kv HNx x.chain rq x.log hg.1
+          have hl0 : (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1 = x.log := by
             rw [hkeepM]
           irevert Hkc; rw [hl0]; iintro #Hkc; iexact Hkc
         (try wp_auto)
@@ -2026,7 +2026,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           hdata hdec
         ihave Hrv : apply.revokeOwn E rq $$ []
         · rw [apply.revokeOwn_nonRevoke E rq (by rw [hg.1]; decide)]; itrivial
-        imod kv_entry_grantFresh_on γr.raft γr.kv srvAuthSt0 A m $$ HkI' HrI' HAm with %Hgf
+        imod kv_entry_grantFresh_on γr.raft γr.kv A m $$ HkI' HrI' HAm with %Hgf
         ihave ⟨%U, HEv, #HGf, %HUok⟩ := srvEver_applyPre E γr.kv A m rq Htyp hdata hdec hpG hlmE Hgf
           $$ [$HGI $HEv]
         ihave #Hgpq := srvGrantIf_permPG E rq hpG $$ HGI
@@ -2065,10 +2065,10 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
         have hkeep := applyStep_grant rq hg true x x' out Hstep0.1
         have hc' := hkeep.1
-        have hmod : (sa, x'.log, kvTable γr.kv.c0 x.chain (kvLeasesOn γr.kv srvAuthSt0 A) m) =
-            kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m := by
+        have hmod : (sa, x'.log, kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m) =
+            kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m := by
           rw [hkeepM, hkeep.2]
-        have Htie : authTie sa x.log (kvLeasesOn γr.kv srvAuthSt0 A) rq out :=
+        have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
           authTie_nonAuthKV sa x.log _ rq out (by rw [hg.1]; rfl)
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
@@ -2101,7 +2101,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         · iapply (authnArM_of_ne true E ar rq out (by rw [hg.1]; decide))
         ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
         ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
-        tail_on sa (kvTable γr.kv.c0 x.chain (kvLeasesOn γr.kv srvAuthSt0 A) m)
+        tail_on sa (kvTable γr.kv.c0 x.chain (kvLeases γr.kv A) m)
       · -- (auth-lease S3a §6) a revocation: the latest-state triple (`kvSpecL`: the auth layer checks a
         -- revocation, `authKVKind`), the verdict at the row's history; refused, the model's table kept,
         -- applied, the lease dropped (`revokeOn_after`)
@@ -2146,14 +2146,14 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave HL : auth.latestResC stl (.on γa) T hs $$ [HL HT]
         · iunfold auth.latestResC; iframe HL; simp only [auth.authWHeldM]; iexact HT
         -- the model's state at the entry: its keys' leases live, no id `0`
-        imod (kvInvOn_log0 γr.raft γr.kv srvAuthSt0) $$ HkI' with %Hln0
-        have hSm : (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) =
+        imod (kvInvOn_log0 γr.raft γr.kv) $$ HkI' with %Hln0
+        have hSm : (sa, x.log, kvLeases γr.kv A) =
             kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A := Hxl
-        have hlive : liveSt (kvLeasesOn γr.kv srvAuthSt0 A).ids (mvcc.stateAfter x.log) := by
+        have hlive : liveSt (kvLeases γr.kv A).ids (mvcc.stateAfter x.log) := by
           have h := liveSt_kvRaftOfOn γr.kv.c0 γr.kv.ch0 A (srvAuthSt0, γr.kv.log0, [])
             (fun kv hkv => Or.inl (mvcc.stateAfter_leaseZero γr.kv.log0 Hln0 kv hkv))
           rw [← hSm] at h; exact h
-        have h0 : W64 0 ∉ (kvLeasesOn γr.kv srvAuthSt0 A).ids := by
+        have h0 : W64 0 ∉ (kvLeases γr.kv A).ids := by
           have h := kvRaftOfOn_ne0 γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A
             (by simp [LeaseTable.ids])
           rw [← hSm] at h; exact h
@@ -2162,8 +2162,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
               rq x.log (srvIds E (appliedTableM true γr A).ids)) $$ []
         · iapply certPreVW_kvOutLT_other E true x.chain rq x.log _ _ _ _ _
           rw [hM, Hch]
-          iapply kv_certPreVW_revoke_on E γr.raft γr.kv srvAuthSt0 HNx γr.kv.c0
-            (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m rq Htyp hdata hdec hv hr γa hs Hhl hlive h0 Hdet
+          iapply kv_certPreVW_revoke_on E γr.raft γr.kv HNx γr.kv.c0
+            (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hv hr γa hs Hhl hlive h0 Hdet
           rw [← Hch]; iexact Hkc
         ihave HKV := applyKV_kvOwnPre true E wn ua x
             iprop(applyThread γ st ∗ ciApplying ci m.index m.term ∗ applyBackend γ ci b ∗
@@ -2203,7 +2203,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           refine ⟨⟨fun hlg ⟨oc, hX, hne⟩ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc' hb _ => by
               have h1 : apply.kvOutL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log oc' := by
                 have := kvOutL_of_pass _ hs _ _ rq x.log oc oc' hX hne hb; rwa [hM] at this
-              have ho := outcomeOn_of_kvOutL_revoke γr.kv.c0 (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m rq Htyp hdata
+              have ho := outcomeOn_of_kvOutL_revoke γr.kv.c0 (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata
                 hdec hv hna hk γa hs Hhl hlive h0 oc' h1
               rw [Hch]; exact congrArg (fun s : OnState => s.2.1) (outcomeOn_eq γr.kv.c0 _ _ _ m Hdet ho)), Hwn.1⟩,
             by rw [Hch, hAuthOn]; rfl, by rw [hk]; rfl⟩
@@ -2212,9 +2212,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
             (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log o := by
           intro o b h; have := HXo o b h rfl; rwa [hM] at this
         obtain ⟨hc', o, bo, lt'', hout, hmod, hob⟩ := revokeOn_after γr.kv.c0 sa
-          (kvLeasesOn γr.kv srvAuthSt0 A) x x' m rq out Htyp hdata hdec hv hr γa hs Hhl
+          (kvLeases γr.kv A) x x' m rq out Htyp hdata hdec hv hr γa hs Hhl
           hlive h0 Hdet Hch Hstep0.1 HXo'
-        have Htie : authTie sa x.log (kvLeasesOn γr.kv srvAuthSt0 A) rq out :=
+        have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
           authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo'
             (fun o _ _ => leaseExact_revoke rq hk _ x.log o)
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
@@ -2230,7 +2230,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave Hrdat := Hrdb $$ Hrv
         -- the auth-on table before and after: the model's (an empty raft prefix, `srvKVInvsOn`)
         have hpre0 : γr.raft.pre = [] := hpreE
-        have hTA : appliedTableM true γr A = kvLeasesOn γr.kv srvAuthSt0 A := by
+        have hTA : appliedTableM true γr A = kvLeases γr.kv A := by
           rw [appliedTableM_true, hpre0, List.nil_append]
         have hTA' : appliedTableM true γr (A ++ [m]) = lt'' := by
           rw [appliedTableM_true_snoc, hpre0, List.nil_append, ← hSm, ← Hxch, ← hmod]
@@ -2311,14 +2311,14 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
             rw [hlmE]; exact apply.AEnv.lm_of_lg_false hg
           -- the model's table is the server's live set when leases are granted (an empty raft prefix)
           have hTids : E.lg = true →
-              (kvLeasesOn γr.kv srvAuthSt0 A).ids = srvIds E (appliedTableM true γr A).ids := fun hg => by
+              (kvLeases γr.kv A).ids = srvIds E (appliedTableM true γr A).ids := fun hg => by
             rw [srvIds_lg E _ hg, appliedTableM_true, hpreE, List.nil_append]
           ihave #HcpW : apply.certPreVW true E x.chain rq x.log
               (apply.kvOutLT E.authMode E.lg hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend)
                 rq x.log (srvIds E (appliedTableM true γr A).ids)) $$ []
           · iapply certPreVW_kvOutLT_tie E true x.chain rq x.log _ _ _ _ _ _ hTids
             rw [hM, Hch]
-            iapply kv_certPreVW_on E γr.raft γr.kv srvAuthSt0 HNx γr.kv.c0 (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m rq Htyp hdata hdec hv hna hkv
+            iapply kv_certPreVW_on E γr.raft γr.kv HNx γr.kv.c0 (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hv hna hkv
               hpK hlmK γa hs Hhl Hdet
             rw [← Hch]; iexact Hkc
           ihave HKV := applyKV_kvOwnPre true E wn ua x
@@ -2359,7 +2359,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
             refine ⟨⟨fun hlg ⟨oc, hX, hne⟩ => winTgt_of_log wn rq x.log _ _ (Hwn2 hlg) (fun oc' hb he => by
               have h1 : apply.kvOutL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log oc' := by
                 have := kvOutL_of_pass _ hs _ _ rq x.log oc oc' hX hne hb; rwa [hM] at this
-              have ho := outcomeOn_of_kvOutLL γr.kv.lm γr.kv.c0 (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m rq Htyp
+              have ho := outcomeOn_of_kvOutLL γr.kv.lm γr.kv.c0 (sa, x.log, kvLeases γr.kv A) m rq Htyp
                 hdata hdec hv hna hkv hpK γa hs Hhl oc' h1 (Or.inr (by rw [hTids hlg]; exact he))
               rw [Hch]; exact congrArg (fun s : OnState => s.2.1) (outcomeOn_eq γr.kv.c0 _ _ _ m Hdet ho)), Hwn.1⟩,
               by rw [Hch, hAuthOn]; rfl, apply.authKVKind_of_isKVKind _ hkv⟩
@@ -2375,7 +2375,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           -- (S3a2) the outcome lease-exact at the model's table unless plain (`E.lg = false`: lease mode `none`)
           have HXL : ∀ o b, out = .dispatched o b → apply.kvOutL (.on γa) hs
               (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq x.log o ∧
-                (plainCover rq ∨ apply.leaseExactL (kvLeasesOn γr.kv srvAuthSt0 A).ids rq x.log o) := by
+                (plainCover rq ∨ apply.leaseExactL (kvLeases γr.kv A).ids rq x.log o) := by
             intro o b h
             refine ⟨HXo' o b h, ?_⟩
             cases hg : E.lg
@@ -2385,7 +2385,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
             · right; rw [hTids hg]; exact HXe o b h rfl hg
           obtain ⟨hc', hmod⟩ := kvOn_after_kv γr.kv.lm γr.kv.c0 sa _ x x' m rq out Htyp hdata hdec hv hna hkv hpK
             γa hs Hhl Hdet Hch Hstep0.1 HXL
-          have Htie : authTie sa x.log (kvLeasesOn γr.kv srvAuthSt0 A) rq out :=
+          have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
             authTie_of_kvOutL γa hs sa Hhl rq x.log _ out HXo' (fun o b h => (HXL o b h).2)
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
@@ -2406,7 +2406,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           · iapply (authnArM_of_ne true E ar rq out (by intro h; rw [h] at hpk; simp [putgetKind] at hpk))
           ihave HGA0 := grantArM_not_grantW E ar rq out hnl.1
           ihave HVA0 := revokeArM_not_revokeW E ar rq out hnl.2
-          tail_on sa (kvLeasesOn γr.kv srvAuthSt0 A)
+          tail_on sa (kvLeases γr.kv A)
         · -- a cluster request: `apply.Apply`, the log kept
           have hkv' : apply.isKVKind (apply.dispatchKind rq) = false := by simpa using hkv
           have hp : plainCover rq := by
@@ -2414,11 +2414,11 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
             · exact h.1
             · exfalso; rcases h with h | h <;> rw [h] at hkv' <;> simp [apply.isKVKind] at hkv'
           obtain ⟨hw, hfl⟩ := putget_nonKV _ hpk hkv'
-          have hkeepM := kvEntryOn_keep γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m rq Htyp hdata hdec hna hw
+          have hkeepM := kvEntryOn_keep γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hna hw
           ihave #Hcp : apply.certPreV true E x.chain rq x.log $$ []
           · simp only [apply.certPreV, ↓reduceIte]
-            iapply kv_certPre_keep E γr.raft γr.kv srvAuthSt0 HNx x.chain rq x.log hp hw
-            have hl0 : (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m).2.1 = x.log := by rw [hkeepM]
+            iapply kv_certPre_keep E γr.raft γr.kv HNx x.chain rq x.log hp hw
+            have hl0 : (kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m).2.1 = x.log := by rw [hkeepM]
             irevert Hkc; rw [hl0]; iintro #Hkc; iexact Hkc
           (try wp_auto)
           ihave %Hat := entryWaitOk_attr ρ E m Htyp $$ Hewo
@@ -2458,9 +2458,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           ihave HKV := srvApplyKVW_of E wn ua x' Hwn.1 $$ HKV
           have hkeep := applyStep_keep rq true x x' out hp hw Hstep0.1
           have hc' := hkeep.2
-          have hmod : (sa, x'.log, kvLeasesOn γr.kv srvAuthSt0 A) = kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m := by
+          have hmod : (sa, x'.log, kvLeases γr.kv A) = kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m := by
             rw [hkeepM, hkeep.1]
-          have Htie : authTie sa x.log (kvLeasesOn γr.kv srvAuthSt0 A) rq out :=
+          have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
             authTie_nonAuthKV sa x.log _ rq out (by
               unfold apply.authKVKind; rw [hkv']
               have hk := hpk; unfold putgetKind at hk
@@ -2483,7 +2483,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           · iapply (authnArM_of_ne true E ar rq out (by intro h; rw [h] at hpk; simp [putgetKind] at hpk))
           ihave HGA0 := grantArM_of_resW E ar rq out $$ HGr
           ihave HVA0 := revokeArM_of_resW E ar rq out $$ HVr
-          tail_on sa (kvLeasesOn γr.kv srvAuthSt0 A)
+          tail_on sa (kvLeases γr.kv A)
       · -- an admin request: the auth row's admin steps (`adminEntryOn`)
         by_cases hka : apply.dispatchKind rq = .authenticate
         · -- (C1's A2) an `Authenticate`: the right to its token minted at the consistent index
@@ -2556,9 +2556,9 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
             unfold adminStateR at hR; rw [hka] at hR; split at hR <;> exact hR
           subst sa'
           have hw : ¬ writeKind (apply.dispatchKind rq) := by rw [hka]; simp [writeKind]
-          have hmod : (sa, x'.log, kvLeasesOn γr.kv srvAuthSt0 A) = kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m := by
-            rw [hl', kvEntryOn_keep γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m rq Htyp hdata hdec hna hw]
-          have Htie : authTie sa x.log (kvLeasesOn γr.kv srvAuthSt0 A) rq out :=
+          have hmod : (sa, x'.log, kvLeases γr.kv A) = kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m := by
+            rw [hl', kvEntryOn_keep γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata hdec hna hw]
+          have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
             authTie_nonAuthKV sa x.log _ rq out (adminKindOk_nonAuthKV rq hadm)
           ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
           · iapply (adminTieAr_nonAdmin ar rq sa (adminNext rq sa) out hna)
@@ -2574,7 +2574,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
           · iapply (authnArM_of_on E γa ar rq out hM) $$ HAu0
           ihave HGA0 := grantArM_not_grantW E ar rq out (adminKindOk_nonGrant rq hadm)
           ihave HVA0 := revokeArM_not_revokeW E ar rq out (adminKindOk_nonRevoke rq hadm)
-          tail_on sa (kvLeasesOn γr.kv srvAuthSt0 A)
+          tail_on sa (kvLeases γr.kv A)
         icases HtokA with ⟨Htok, -⟩
         have hna := adminKindOk_needAdmin rq hadm hka
         obtain ⟨hkv', hfl⟩ := adminKindOk_kinds rq hadm
@@ -2583,8 +2583,8 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         ihave #HUA := srvUberOn_adm_win s E wn γa ua stl bel T Pk Wb hM HPk $$ []
         · iframe Huon Hb Hasf Hwbc Hsteps
         -- (H5) the cap raised to the log with `m`, and the step's cap permission
-        have hsaA : srvAuthAtLog γr.kv (auth.bump auth.bootState) A = sa := by
-          unfold srvAuthAtLog; rw [show auth.bump auth.bootState = srvAuthSt0 from rfl, ← Hxl]
+        have hsaA : kvAuth γr.kv A = sa := by
+          unfold kvAuth kvFold; rw [← Hxl]
         have hdetA : authDet rq sa := Hdet Htyp hdata rq hdec hv hna
         iunfold auth.authOwnFu at Hfu
         icases Hfu with ⟨Hown, Hfuel⟩
@@ -2633,15 +2633,15 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         have Hstep0 : apply.applyStep rq true x x' out ∧ apply.applyFloorOk rq true F x.log out :=
           ⟨Hstep, applyFloorOk_nonFloor rq true F x.log out hfl⟩
         have hR : adminStateR rq sa sa' := by simpa using Hsa'.2
-        have hmod : (sa', x'.log, kvLeasesOn γr.kv srvAuthSt0 A) = kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m := by
+        have hmod : (sa', x'.log, kvLeases γr.kv A) = kvEntryOn γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m := by
           rw [hl']
-          exact outcomeOn_eq γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) (sa', x.log, kvLeasesOn γr.kv srvAuthSt0 A) m Hdet
-            (outcomeOn_of_adminStateR γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m rq sa' Htyp hdata hdec hv (adminDispatchKind_of_adminKindOk rq hadm hna) hR)
-        have Htie : authTie sa x.log (kvLeasesOn γr.kv srvAuthSt0 A) rq out :=
+          exact outcomeOn_eq γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) (sa', x.log, kvLeases γr.kv A) m Hdet
+            (outcomeOn_of_adminStateR γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq sa' Htyp hdata hdec hv (adminDispatchKind_of_adminKindOk rq hadm hna) hR)
+        have Htie : authTie sa x.log (kvLeases γr.kv A) rq out :=
           authTie_nonAuthKV sa x.log _ rq out (adminKindOk_nonAuthKV rq hadm)
         -- (E3x) the result's tie at the model's step
         have hsa : sa' = adminNext rq sa :=
-          (Prod.mk.inj (hmod.trans (kvEntryOn_admin γr.kv.c0 x.chain (sa, x.log, kvLeasesOn γr.kv srvAuthSt0 A) m rq Htyp hdata
+          (Prod.mk.inj (hmod.trans (kvEntryOn_admin γr.kv.c0 x.chain (sa, x.log, kvLeases γr.kv A) m rq Htyp hdata
             hdec hv (adminDispatchKind_of_adminKindOk rq hadm hna)))).1
         ihave #HtA : adminTieAr ar rq sa (adminNext rq sa) out $$ []
         · rw [← hsa]; iexact HtA0
@@ -2656,7 +2656,7 @@ theorem EtcdServer.applyEntryNormal.wp_proofOn
         · iapply (authnArM_of_ne true E ar rq out hka)
         ihave HGA0 := grantArM_not_grantW E ar rq out (adminKindOk_nonGrant rq hadm)
         ihave HVA0 := revokeArM_not_revokeW E ar rq out (adminKindOk_nonRevoke rq hadm)
-        tail_on sa' (kvLeasesOn γr.kv srvAuthSt0 A)
+        tail_on sa' (kvLeases γr.kv A)
 
 
 /-- **`applyEntryNormal.spec`**, in the environment's auth mode (step 6 of the auth-mode merge,

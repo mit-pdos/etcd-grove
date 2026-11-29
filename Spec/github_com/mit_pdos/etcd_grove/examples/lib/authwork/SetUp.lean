@@ -121,9 +121,9 @@ abbrev SetUp.spec : Prop :=
         iprop(∃ (γz : GName) (hs : List auth.AuthState) (Lset : List EntryModel) (k : Nat)
             (r : Nat),
           authHistFrozen ρ.kv γz hs ∗ srvReqLogLb ρ.raft Lset ∗
-          ⌜admStates ρ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog ρ.kv srvAuthSt0 Lset = setupSt r⌝ ∗
+          ⌜admStates ρ.kv Lset = hs ∧ kvAuth ρ.kv Lset = setupSt r⌝ ∗
           auth.authPubLb γa k ∗ auth.authStateAt γa k (setupSt r) ∗
-          ∃ Lc : List EntryModel, srvRLogLb ρ.raft Lc ∗ ⌜srvAuthAtLog ρ.kv srvAuthSt0 Lc = setupSt r⌝)
+          ∃ Lc : List EntryModel, srvRLogLb ρ.raft Lc ∗ ⌜kvAuth ρ.kv Lc = setupSt r⌝)
       else iprop(True)) }}
 
 end spec

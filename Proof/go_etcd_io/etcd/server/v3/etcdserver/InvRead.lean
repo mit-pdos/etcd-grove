@@ -393,7 +393,10 @@ theorem applyErrIs_of_isCtxErr :
     ihave #PctxD : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
     · iPkgInit
     ihave %HdeD := deadlineExceeded_deTypedErr _ $$ PctxD HeD
-    iapply applyErrIs_valLeaf _ hl hIs hty hkey hG hF HdeD $$ HDm
+    -- (reflect-ext) `DeadlineExceeded`'s value is `deadlineExceededError{}`: `errReflOk`
+    ihave %HvD := deadlineExceeded_value _ $$ PctxD HeD
+    iapply applyErrIs_valLeaf _ hl hIs hty hkey hG hF HdeD
+      (by cases HvD; exact go_etcd_io.etcd.cache.v3.errReflOk_deadline _) $$ HDm
 
 /-- **`rangeKeys`' context error (and its `%w` wrappings) is one the gRPC layer can take**
 (`applyErrIs`; errorf-wrap, 2026-11-06, in place of `applyErrIs_errorf`, which learnt from

@@ -66,6 +66,11 @@ theorem apiStatus_isInterface :
   rw [go.is_underlying (t := k8s_io.apimachinery.pkg.api.errors.APIStatus.ty)]
   rfl
 
+/-- No model changes `APIStatus` (`go.layoutModelled`: reflection on it is defined). -/
+theorem apiStatus_notLayoutModelled :
+    go.layoutModelled k8s_io.apimachinery.pkg.api.errors.APIStatus.ty = false := by
+  unfold k8s_io.apimachinery.pkg.api.errors.APIStatus.ty; decide
+
 /-- `&status`, a `*APIStatus`, is a target `errors.As` accepts. -/
 theorem apiStatus_asTarget :
     _root_.Perennial.errors.AsTarget k8s_io.apimachinery.pkg.api.errors.APIStatus.ty := by
@@ -74,11 +79,11 @@ theorem apiStatus_asTarget :
   exact ⟨_, rfl⟩
 
 /-- An error `errors.As` finds no `APIStatus` in without unwrapping it ends `As`'s walk. -/
-theorem plainLeaf_noMatch (e : GoInterface) (h : plainLeaf e) :
-    errors.asNoMatchLeaf k8s_io.apimachinery.pkg.api.errors.APIStatus.ty e := by
-  rcases h with h | ⟨ii, hii, hts, hl⟩
+theorem plainLeaf_noMatch (e : GoInterface) (h : plainLeaf (GF := GF) e) :
+    errors.asNoMatchLeaf (GF := GF) k8s_io.apimachinery.pkg.api.errors.APIStatus.ty e := by
+  rcases h with h | ⟨ii, hii, hts, hl, hmod, hrep⟩
   · exact Or.inl h
-  · refine Or.inr ⟨ii, hii, ⟨hl.2.2, hl.1, hl.2.1⟩, hts, fun h => ?_⟩
+  · refine Or.inr ⟨ii, hii, ⟨hl.2.2, hl.1, hl.2.1⟩, hts, hmod, hrep, fun h => ?_⟩
     rw [apiStatus_isInterface] at h
     cases h
 
@@ -190,7 +195,9 @@ theorem wp_As_plain (wp_AsNoMatch : errors.AsNoMatch.spec (GF := GF) (hG := hG))
         (Val #(interface.mkOk (go.PointerType k8s_io.apimachinery.pkg.api.errors.APIStatus.ty) #l)))
     {{ RET #false; l ↦ v }} := by
   iintro %Φ ⟨#Hpkg, #Hpl, Hl⟩ HΦ
-  iapply (wp_AsNoMatch err l v apiStatus_asTarget) $$ [Hl] HΦ
+  have hk := _root_.Perennial.errors.asTargetKind_interface apiStatus_isInterface
+    apiStatus_notLayoutModelled
+  iapply (wp_AsNoMatch err l v apiStatus_asTarget hk.1 hk.2.1 hk.2.2) $$ [Hl] HΦ
   iframe Hpkg Hl
   iunfold apiErrAt at Hpl
   icases Hpl with (%hleaf | ⟨%ii, %h, #HU⟩)
@@ -202,8 +209,8 @@ theorem wp_As_plain (wp_AsNoMatch : errors.AsNoMatch.spec (GF := GF) (hG := hG))
     iexists ii
     isplitr
     · ipureintro
-      obtain ⟨h1, h2, h3, h4⟩ := h
-      refine ⟨h1, h2, fun hi => ?_, h4, h3⟩
+      obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+      refine ⟨h1, h2, h5, h6, fun hi => ?_, h4, h3⟩
       rw [apiStatus_isInterface] at hi
       cases hi
     · iintro %Φ' HΦ'

@@ -63,8 +63,8 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     (h0 : γr.kv.c0 = W64 0 ∧ γr.kv.log0 = [[], []]) (hcr : x.crev = -1) :
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗ ⌜authBucketsAt sa D⌝ ∗
       isServerM true s γ ci TM E ρ γr ∗
-      kvAppliedOn γr.raft γr.kv srvAuthSt0 A x sa (kvLeasesOn γr.kv srvAuthSt0 A) ⊢
-      |={⊤}=> kvAppliedOn γr.raft γr.kv srvAuthSt0 A x sa (kvLeasesOn γr.kv srvAuthSt0 A) ∗
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
+      |={⊤}=> kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
   iintro ⟨#Hmi, %hau, #Hsrv, Hka⟩
   iunfold mergedImgM at Hmi
@@ -80,13 +80,13 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   icases Hinvs with ⟨#HkI, -, #HrI, -, -, -, %Hrows0, %Hrows1, -⟩
   have Hrows := And.intro Hrows0 Hrows1
   ihave %hraft := srvRaftLogInv_fresh γr.raft $$ HrI
-  imod (kvInvOn_ch0 γr.raft γr.kv srvAuthSt0) $$ HkI with %hch
-  imod (kvInvOn_authOn γr.raft γr.kv srvAuthSt0) $$ HkI with %hao
+  imod (kvInvOn_ch0 γr.raft γr.kv) $$ HkI with %hch
+  imod (kvInvOn_authOn γr.raft γr.kv) $$ HkI with %hao
   iunfold kvAppliedOn at Hka
   icases Hka with ⟨Hal, %Hch'⟩
   iunfold kvAppliedLOn at Hal
   icases Hal with ⟨#HA, Hhi, Hc, %Hl⟩
-  imod kv_log_plainOn γr.raft γr.kv srvAuthSt0 A $$ HkI HrI HA with %Hpl
+  imod kv_log_plainOn γr.raft γr.kv A $$ HkI HrI HA with %Hpl
   -- (auth-lease S3a, Draft rev 5 §5) the model's lease mode the environment's
   have hlm : γr.kv.lm = E.lm := (Hrw rfl).1
   imodintro
@@ -99,8 +99,8 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
     ipureintro; exact Hch'
   ihave #HA' : srvRLogLb (GF := GF) ⟨γr.raft.raft, [], W64 0⟩ A $$ []
   · rw [← hraft]; iexact HA
-  have hxl : x.log = kvModelOn γr.kv srvAuthSt0 A := by unfold kvModelOn; rw [← Hl]
-  have hsa : sa = srvAuthAtLog γr.kv srvAuthSt0 A := by unfold srvAuthAtLog; rw [← Hl]
+  have hxl : x.log = kvModel γr.kv A := by unfold kvModel kvFold; rw [← Hl]
+  have hsa : sa = kvAuth γr.kv A := by unfold kvAuth kvFold; rw [← Hl]
   iintro !>
   simp only [srvNet]
   rw [hao, srvImageM_on]
@@ -119,11 +119,11 @@ theorem merged_imageOn (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → I
   rw [hM] at hrest
   -- (auth-lease S3a §5) the window's table is the mode-`on` model's (empty in a cluster granting none)
   have hT : (if E.lg then appliedTableM (auth.AuthMode.on γa).isOn γr A else []) =
-      kvLeasesOn γr.kv srvAuthSt0 (γr.raft.pre ++ A) := by
+      kvLeases γr.kv (γr.raft.pre ++ A) := by
     cases hlg : E.lg
     · have hl0 : γr.kv.lm = .none := hlm.trans (apply.AEnv.lm_of_lg_false hlg)
       simp only [Bool.false_eq_true, ↓reduceIte]
-      rw [hpre, List.nil_append, kvLeasesOn_none _ _ A (hl0 ▸ Hpl)]
+      rw [hpre, List.nil_append, kvLeasesOn_none _ A (hl0 ▸ Hpl)]
     · simp only [↓reduceIte, auth.AuthMode.isOn, appliedTableM_true]
   rw [hT] at hrest
   obtain ⟨f, hf, hb⟩ := hrest

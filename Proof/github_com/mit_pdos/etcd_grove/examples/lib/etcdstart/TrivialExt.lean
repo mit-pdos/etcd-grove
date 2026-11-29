@@ -22,6 +22,7 @@ this one.
 -/
 module
 
+public import Perennial.GooseLang.Ext.Reflect.Specs
 public import Perennial.GooseLang.Adequacy
 public import GooseLang.Ext.IdIssue.Specs
 
@@ -67,20 +68,28 @@ plan's R2c stage 2; until then `trivialExt`). The record (`GooseLang/Ext/IdIssue
 trusted model of `idutil`'s `Generator.Next` steps through; a program that never calls it sees
 GooseLang's semantics, as with `trivialExt`. The names stay (`trivialExts`, ...), so that the
 examples' closures need not change but for the extension's ghost state (`goosePreGExts`: the
-universal camera, `IdIssueGpreS`) and its `HasExt` (`trivialExts_hasExt`). -/
-@[reducible] def trivialExts : GooseExts := ⟨[idIssueExt]⟩
+universal camera, `IdIssueGpreS`) and its `HasExt` (`trivialExts_hasExt`). Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def trivialExts : GooseExts := ⟨[idIssueExt, reflectExt]⟩
 
 attribute [local instance] trivialExts
 
-@[reducible] def trivialExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, ⟨⟩)⟩
+@[reducible] def trivialExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, reflect_semantics, ⟨⟩)⟩
 
-@[reducible] def trivialExtsInterp : GooseInterp := ⟨(idIssue_interp, ⟨⟩)⟩
+@[reducible] def trivialExtsInterp : GooseInterp := ⟨(idIssue_interp, reflect_interp, ⟨⟩)⟩
 
 attribute [local instance] trivialExtsSemantics trivialExtsInterp
 
 /-- The examples' programs have the issue record (by computation; a local instance of a closed
 theorem). -/
 theorem trivialExts_hasExt : HasExt idIssueExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+theorem trivialExts_hasReflect : HasExt reflectExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl

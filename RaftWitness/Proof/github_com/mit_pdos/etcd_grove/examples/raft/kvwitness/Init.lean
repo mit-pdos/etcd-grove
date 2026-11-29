@@ -47,7 +47,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.A
 variable [log.NewModel]
 
 /-- The store's initialization (see the file header). -/
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvwitness
       get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}

@@ -88,7 +88,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
         srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVM E.authOn s E ρ.wait x sa ∗ srvWT E ∗
         srvFS s ∗ srvAppliedOwn γr v ∗
         appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
-        kvAppliedM E.authOn γr.raft γr.kv srvAuthSt0 A x sa ∗ srvRestM E.authOn E γr A ∗
+        kvAppliedM E.authOn γr.raft γr.kv A x sa ∗ srvRestM E.authOn E γr A ∗
         ⌜srvMemCover γr.raft γr.kv.c0 A⌝ ∗
         srvRLogLb γr.raft (A ++ [m]) ∗
         ⌜uint.Z v = uint.Z γr.raft.ai0 + A.length ∧ uint.Z γr.kv.c0 < uint.Z m.index⌝ ∗
@@ -114,7 +114,7 @@ abbrev EtcdServer.applyEntryNormal.spec : Prop :=
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
           srvApplyKVM E.authOn s E ρ.wait x' sa' ∗ ⌜entryStep m true x x' out⌝ ∗
           entryDelivered ρ.wait m ot out ∗ srvAppliedPre γr v m.index x'.log ∗
-          kvAppliedM E.authOn γr.raft γr.kv srvAuthSt0 (A ++ [m]) x' sa' ∗
+          kvAppliedM E.authOn γr.raft γr.kv (A ++ [m]) x' sa' ∗
           srvRestM E.authOn E γr (A ++ [m])) ∗
         (ciApplying ci m.index m.term ∗
           ∃ eff : w64, applyThread γ ⟨m.index, m.index, eff, false⟩) ∗

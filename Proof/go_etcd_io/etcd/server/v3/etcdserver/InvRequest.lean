@@ -1785,7 +1785,7 @@ with result `Q0`, `Q` being `□ Q0` of the state of the log's model (2026-10-15
 state, T1's was a key's value); or no update at all (`Q` trivial: a read with no client update,
 the read-only `Txn`'s). The state of a log is `F`'s (the auth plan's E3r, 2026-10-27: the read side
 is generic in it), by default the auth mode `off`'s model's (`kvStOff`; with auth on, the mode-`on`
-model's, `kvStOn`). -/
+model's, `kvModelSt`). -/
 def kvDep (γk : KVNames) (Q : List EntryModel → IProp GF)
     (F : List EntryModel → KVState := kvStOff γk) : IProp GF :=
   iprop((∃ Q0 : KVState → IProp GF,

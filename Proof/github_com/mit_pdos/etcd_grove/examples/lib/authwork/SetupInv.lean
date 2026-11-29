@@ -101,19 +101,19 @@ theorem setupOpenOk_snoc (j : Nat) (rq₀ : apply.IRRModel) (hj : setupReqAt j r
 /-- **An update that fired changed the state**: the history grew, so the entry was recorded
 (`admEntry`), and a recorded step changes the state. -/
 theorem hist_changed (γk : KVNames) (L : List EntryModel) (e : EntryModel) (rq : apply.IRRModel)
-    (hs : List AuthState) (x : AuthState) (hL : admStates γk srvAuthSt0 L = hs)
-    (hL' : admStates γk srvAuthSt0 (L ++ [e]) = hs ++ [x])
+    (hs : List AuthState) (x : AuthState) (hL : admStates γk L = hs)
+    (hL' : admStates γk (L ++ [e]) = hs ++ [x])
     (hdec : apply.irrDecode e.data = some rq) :
     adminNext rq (hs.getLastD srvAuthSt0) ≠ hs.getLastD srvAuthSt0 := by
-  have hlast : hs.getLastD srvAuthSt0 = srvAuthAtLog γk srvAuthSt0 L := by
+  have hlast : hs.getLastD srvAuthSt0 = kvAuth γk L := by
     rw [← hL, admStates_getLastD]
   rw [hlast]
-  by_cases ha : admEntry γk.c0 (srvAuthAtLog γk srvAuthSt0 L) e
+  by_cases ha : admEntry γk.c0 (kvAuth γk L) e
   · obtain ⟨-, -, rq', hd', -, -, -, hne⟩ := ha
     rw [hdec] at hd'
     cases hd'
     exact hne
-  · rw [admStates_snoc_other γk srvAuthSt0 L e ha, hL] at hL'
+  · rw [admStates_snoc_other γk L e ha, hL] at hL'
     have := congrArg List.length hL'
     simp at this
 
@@ -232,8 +232,8 @@ def setupDone (γ : ServerRaftNames) (γk : KVNames) (γz : GName) (hs : List Au
     IProp GF :=
   iprop(∃ (Lset : List EntryModel) (r : Nat), srvReqLogLb γ Lset ∗
     authHistMark γz (hs ++ [setupSt r]) ∗
-    ⌜admStates γk srvAuthSt0 Lset = hs ++ [setupSt r] ∧
-      srvAuthAtLog γk srvAuthSt0 Lset = setupSt r ∧
+    ⌜admStates γk Lset = hs ++ [setupSt r] ∧
+      kvAuth γk Lset = setupSt r ∧
       setupLike (hs.getLastD srvAuthSt0) ∧ (∀ i, i < 7 → setupEff i (hs.getLastD srvAuthSt0)) ∧
       r = (hs.getLastD srvAuthSt0).revision⌝)
 
@@ -520,7 +520,7 @@ theorem setup_histAu_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn 
       iframe HLe Hm
       ipureintro
       refine ⟨hL', ?_, hlast, heff, rfl⟩
-      rw [← admStates_getLastD ρ.kv srvAuthSt0 _ srvAuthSt0, hL']
+      rw [← admStates_getLastD ρ.kv _ srvAuthSt0, hL']
       simp [List.getLastD_eq_getLast?]
     · obtain ⟨r, hs₀, rfl, -⟩ := Hok
       simp [List.getLastD_eq_getLast?, setupSt] at hen
@@ -534,14 +534,14 @@ theorem authPubAt_on (M : AuthMode) (γa : auth.AuthNames) (st : AuthState) (h :
 disabled: the state had the set-up's shape. -/
 theorem setup_reply_like (ρ : ReqNames) (γz : GName) (L : List EntryModel)
     (E : CoPset) (h1 : (↑authHistN : CoPset) ⊆ E) (h2 : (↑setupN : CoPset) ⊆ E)
-    (hd : (srvAuthAtLog ρ.kv srvAuthSt0 L).enabled = false) :
+    (hd : (kvAuth ρ.kv L).enabled = false) :
     ⊢ authHistCell (GF := GF) ρ.kv γz -∗ setupInv γz -∗
-      authHistLb ρ.kv (admStates ρ.kv srvAuthSt0 L) ={E}=∗
-      ⌜setupLike (srvAuthAtLog ρ.kv srvAuthSt0 L)⌝ := by
+      authHistLb ρ.kv (admStates ρ.kv L) ={E}=∗
+      ⌜setupLike (kvAuth ρ.kv L)⌝ := by
   iintro #Hc #Hn #Hlb
-  have hm : srvAuthAtLog ρ.kv srvAuthSt0 L ∈ admStates ρ.kv srvAuthSt0 L := by
-    rw [← admStates_getLastD ρ.kv srvAuthSt0 L srvAuthSt0]
-    exact getLastD_mem _ _ (admStates_ne_nil _ _ _)
+  have hm : kvAuth ρ.kv L ∈ admStates ρ.kv L := by
+    rw [← admStates_getLastD ρ.kv L srvAuthSt0]
+    exact getLastD_mem _ _ (admStates_ne_nil _ _)
   iapply setup_lb_like ρ.kv γz _ _ E h1 h2 hm hd $$ Hc Hn Hlb
 
 /-- **A reply to `SetUp`'s `j`-th request but `AuthEnable`**: its effect, recorded by the update
@@ -570,18 +570,18 @@ theorem setup_reply (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc) (
   have hen := adminOk_anon _ rq₀ hm Hu hok.1
   imod (setup_reply_like ρ γz L Ek h1 h2 hen) $$ Hc Hn Hlb with Hl
   icases Hl with %hl
-  have hsame : adminNext (apply.withHeader rq₀ hm) (srvAuthAtLog ρ.kv srvAuthSt0 L) =
-      srvAuthAtLog ρ.kv srvAuthSt0 L := by
+  have hsame : adminNext (apply.withHeader rq₀ hm) (kvAuth ρ.kv L) =
+      kvAuth ρ.kv L := by
     exact _root_.Classical.byContradiction fun hne => Hnadm ⟨hok.1, hne⟩
   obtain ⟨-, he⟩ := setup_notRec_eff j rq₀ hj hm _ hl hok hsame
   imodintro
   iunfold effLb
-  iexists _, srvAuthAtLog ρ.kv srvAuthSt0 L
+  iexists _, kvAuth ρ.kv L
   iframe Hlb
   ipureintro
   refine ⟨?_, he⟩
-  rw [← admStates_getLastD ρ.kv srvAuthSt0 L srvAuthSt0]
-  exact getLastD_mem _ _ (admStates_ne_nil _ _ _)
+  rw [← admStates_getLastD ρ.kv L srvAuthSt0]
+  exact getLastD_mem _ _ (admStates_ne_nil _ _)
 
 /-- **`AuthEnable`'s reply**: the history frozen at `setupSt r`, at a lower bound `Lset` of the
 requested log, and `setupSt r` published. -/
@@ -595,9 +595,9 @@ theorem setup_reply_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn :
       ={Ek}=∗
       ∃ (hs : List AuthState) (Lset : List EntryModel) (k : Nat) (r : Nat),
         authHistFrozen ρ.kv γz hs ∗ srvReqLogLb ρ.raft Lset ∗
-        ⌜admStates ρ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog ρ.kv srvAuthSt0 Lset = setupSt r⌝ ∗
+        ⌜admStates ρ.kv Lset = hs ∧ kvAuth ρ.kv Lset = setupSt r⌝ ∗
         auth.authPubLb γa k ∗ auth.authStateAt γa k (setupSt r) ∗
-        ∃ Lc : List EntryModel, srvRLogLb ρ.raft Lc ∗ ⌜srvAuthAtLog ρ.kv srvAuthSt0 Lc = setupSt r⌝ := by
+        ∃ Lc : List EntryModel, srvRLogLb ρ.raft Lc ∗ ⌜kvAuth ρ.kv Lc = setupSt r⌝ := by
   iintro #hmd #Hc #Hn #Hx #Hr
   iunfold v3rpc.adminReplied at Hr
   icases Hr with ⟨%hm, %rq', %L, %Hw, #HL, #Hpub, #Hq, #Hb⟩
@@ -620,7 +620,7 @@ theorem setup_reply_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn :
     icases Hpub with ⟨%e, #HLe, %He, #Hpa⟩
     ihave %Hidx := srvRLogLb_idx ρ.raft (L ++ [e]) $$ HLe
     have hv := srvIdxOkW_above _ _ _ Hidx hc0 e (by simp)
-    have hsnoc := srvAuthAtLog_snoc_adm ρ.kv srvAuthSt0 L e _ He.1 He.2.1 He.2.2 hv (by rfl)
+    have hsnoc := srvAuthAtLog_snoc_adm ρ.kv L e _ He.1 He.2.1 He.2.2 hv (by rfl)
     have hset := setup_enable_ok hm _ _ hl he hok
     ihave Hpa' := authPubAt_on E.authMode γa _ hmode $$ Hpa
     icases Hpa' with ⟨%k, #Hk, #Hst⟩
@@ -631,7 +631,7 @@ theorem setup_reply_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn :
     isplitr
     · ipureintro; exact ⟨hLs, hLr⟩
     have hx : (kvRaftOfOn ρ.kv.c0 ρ.kv.ch0 (srvAuthSt0, ρ.kv.log0, []) (L ++ [e])).1 = setupSt r := by
-      show srvAuthAtLog ρ.kv srvAuthSt0 (L ++ [e]) = _
+      show kvAuth ρ.kv (L ++ [e]) = _
       rw [hsnoc]; refine hset.trans ?_; rw [hr]
     isplitl []
     · rw [← hx]; iexact Hst
@@ -640,8 +640,8 @@ theorem setup_reply_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn :
     ipureintro; exact hx
   · imod (setup_reply_like ρ γz L Ek h1 h2 hen) $$ Hc Hn Hlb with Hl
     icases Hl with %hl
-    have hsame : adminNext (apply.withHeader irrAuthEnable hm) (srvAuthAtLog ρ.kv srvAuthSt0 L) =
-        srvAuthAtLog ρ.kv srvAuthSt0 L := by
+    have hsame : adminNext (apply.withHeader irrAuthEnable hm) (kvAuth ρ.kv L) =
+        kvAuth ρ.kv L := by
       exact _root_.Classical.byContradiction fun hne => Hnadm ⟨hok.1, hne⟩
     obtain ⟨h7, -⟩ := setup_notRec_eff 7 irrAuthEnable rfl hm _ hl hok hsame
     omega
@@ -829,9 +829,9 @@ theorem setup_post_enable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (conn : 
       ={Ek}=∗
       ∃ (hs : List AuthState) (Lset : List EntryModel) (k : Nat) (r : Nat),
         authHistFrozen ρ.kv γz hs ∗ srvReqLogLb ρ.raft Lset ∗
-        ⌜admStates ρ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog ρ.kv srvAuthSt0 Lset = setupSt r⌝ ∗
+        ⌜admStates ρ.kv Lset = hs ∧ kvAuth ρ.kv Lset = setupSt r⌝ ∗
         auth.authPubLb γa k ∗ auth.authStateAt γa k (setupSt r) ∗
-        ∃ Lc : List EntryModel, srvRLogLb ρ.raft Lc ∗ ⌜srvAuthAtLog ρ.kv srvAuthSt0 Lc = setupSt r⌝ := by
+        ∃ Lc : List EntryModel, srvRLogLb ρ.raft Lc ∗ ⌜kvAuth ρ.kv Lc = setupSt r⌝ := by
   iintro #Hc #Hn #Hx Hr
   iunfold setupReplied at Hr
   icases Hr with ⟨%md, #hmd, #Hr⟩

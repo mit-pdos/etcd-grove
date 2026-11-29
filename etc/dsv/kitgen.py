@@ -419,7 +419,7 @@ def proof_file(kit, kg):
              'open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Robustness\n\n')
     o.append(f'namespace {pkg}\n\n')
     o.append(lines(pr.get('opens')) + '\n')
-    o.append(INSTANCES + '  GooseGlobalGS.gooseInvGS\n\n')
+    o.append(INSTANCES.rstrip('\n') + ' netExts_hasReflect\n' + '  GooseGlobalGS.gooseInvGS\n\n')
     o.append(boot_section(pr) + '\n')
     # the theorem
     head = pr.get('head', f'/-- **The {kg.get("title", kit)} kit, closed** (see the statement\'s file). -/\n'
@@ -655,7 +655,7 @@ theorem kitG : {tp}KitG (getIsPkgInit (GF := {GF})) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `{n}`'s boot**: its initialization from the machine's empty package state, through
 `{short}`'s first one, {returns} -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{{{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}}}
       (App (Val initialize') (Val #()))
     {{{{ RET #(); ownInitializing (getIsPkgInit (GF := {GF})) ∗

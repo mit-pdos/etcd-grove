@@ -131,9 +131,9 @@ theorem Main.wp_proof
     ⟨_, List.getElem?_eq_getElem (by rw [List.length_zip, ← hglen, Nat.min_self, membersOf_length]; omega)⟩
   have hx0m : x0 ∈ (members k).zip gs := List.mem_of_getElem? hx0
   have hg0 : memberGOkOn γ γk x0.2 := hgok x0.2 (List.of_mem_zip hx0m).2
-  have hσ₀ : etcd_auth.stateHistOk (kvStateOf (kvModelOn γk srvAuthSt0
+  have hσ₀ : etcd_auth.stateHistOk (kvStateOf (kvModel γk
       (bootEntries (LogEntry.toEntries boot 0)))) :=
-    etcd_auth.stateHistOk_boot γk srvAuthSt0 ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog
+    etcd_auth.stateHistOk_boot γk ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog
   ihave Hetcd := etcdKV_member γ γk x0.2 hg0 _ $$ Hetcd
   imod (etcd_auth.akHist_alloc x0.2.ρ.rd.kv _ hσ₀) $$ Hetcd with #Hhist
   ihave Hview := authHistView_member γ γk x0.2 hg0 _ $$ Hview

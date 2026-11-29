@@ -62,7 +62,7 @@ def snapAuthImgR (M : auth.AuthMode) (γr : ReadNames) (r : GMap GoString backen
   match M with
   | .off => (r.lookup go!"auth").getD ∅ = authBoot ∧ (r.lookup go!"authUsers").getD ∅ = ∅ ∧
       (r.lookup go!"authRoles").getD ∅ = ∅
-  | .on _ => authBucketsAt (srvAuthAtLog γr.kv srvAuthSt0 A') r ∧ A'.length < 2 ^ 61
+  | .on _ => authBucketsAt (kvAuth γr.kv A') r ∧ A'.length < 2 ^ 61
   | .any => True
 
 theorem snapAuthImgR_of (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams)
@@ -166,7 +166,7 @@ def snapAuthRowM (M : auth.AuthMode) (s : Loc) (E : apply.AEnv GF) (ua : GoInter
     IProp GF :=
   match M with
   | .on γa => iprop(srvUberBase s ua E ∗
-      authApplyResB (.on γa) ast (srvAuthAtLog γr.kv srvAuthSt0 A') dn Pk f E.RD)
+      authApplyResB (.on γa) ast (kvAuth γr.kv A') dn Pk f E.RD)
   | _ => srvAuthApplyRes s E
 
 end defs
@@ -218,7 +218,7 @@ theorem wp_authRecoverM
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
         srvAtomicsM E.authOn s E γr ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
         snapAuthResM E.authMode s ast E.RD γr A' ∗ srvRLogLb γr.raft A' ∗
-        authBeOn ast d.be ∗ kvAuthM E.authOn s E ua (srvAuthAtLog γr.kv srvAuthSt0 A) ∗
+        authBeOn ast d.be ∗ kvAuthM E.authOn s E ua (kvAuth γr.kv A) ∗
         ablOn abl dn.be lg ∗ backend.isBackend dn.γB dn.P W Pk dn.be ∗
         backend.plHookRO dn.γB f ∗
         backend.bOpen dn.γB (1 : Qp).half ∗ backend.bkRPool dn.γB dn.P dn.be ∗ threadTok ∗
@@ -295,14 +295,14 @@ theorem wp_authRecoverM
     icases Hkvi with ⟨#Hkvi, -⟩
     iunfold srvKVInvsOn at Hkvi
     icases Hkvi with ⟨#HkI, -, #HrI, #Htie, -, -⟩
-    imod kv_log_plainOn γr.raft γr.kv srvAuthSt0 A' $$ HkI HrI HA' with %Hpl
+    imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HA' with %Hpl
     -- the new backend's half: the apply thread's quarter and the realization's
     icases (backend.bOpen_add (GF := GF) dn.γB (1 : Qp).half.half (1 : Qp).half.half).1 $$ [HnO]
       with ⟨HnO, HnOa⟩
     · rw [Qp.half_add_half]; iexact HnO
     iapply wp_fupd
     iapply (hRecOn (by simp [apply.AEnv.authOn, hM, auth.AuthMode.isOn]) ast abl lg d dn W Pk Pk0 f E.f r γa R E.RD E γr A A'
-      (srvAuthAtLog γr.kv srvAuthSt0 A) hM) $$ %_ [Hbe Hrow HnRA Hsl HnOa]
+      (kvAuth γr.kv A) hM) $$ %_ [Hbe Hrow HnRA Hsl HnOa]
     · iframe Hbe Hrow HnRA Hsl; iframe #
       isplitr
       · ipureintro; exact HRD

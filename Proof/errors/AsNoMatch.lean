@@ -24,24 +24,25 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 section pure
 variable [GooseExts] [go_gctx : GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
 
-/-- A dynamic type outside `T`'s type set and, for a non-interface `T`, of another underlying type is
-not assignable to `T`, and the model decides it. -/
+/-- A dynamic type outside `T`'s type set and, for a non-interface `T`, of another underlying type
+(and of another kind, or of a kind other than struct, channel and function), on which the model's
+reflection is defined (`asModelled`), for a `T` of a kind, is not assignable to `T`, and the model
+decides it. -/
 theorem errors.asNoMatch_notAssignable {T : go.GoType} {ii : GoInterfaceOk}
+    (hmod : _root_.Perennial.errors.asModelled ii.ty) (hk : ∃ k, go.kindOf (underlying T) = some k)
+    (hn : go.isUntypedNil (underlying T) = false) (hm : go.layoutModelled T = false)
     (hts : go.typeSetContains ii.ty T = false)
-    (hu : go.isInterfaceType (underlying T) = false → underlying ii.ty ≠ underlying T) :
+    (hu : go.isInterfaceType (underlying T) = false → underlying ii.ty ≠ underlying T ∧
+      (_root_.Perennial.errors.undecidedKind (underlying T) = false ∨
+        go.kindOf (underlying ii.ty) ≠ go.kindOf (underlying T))) :
     _root_.Perennial.errors.asAssignable T ii = false ∧ _root_.Perennial.errors.AsDecided T ii := by
-  refine ⟨?_, fun hI => ⟨fun heq => absurd (congrArg underlying heq) (hu hI), fun _ => hu hI⟩⟩
+  refine ⟨?_, hmod, hk, hn, hm,
+    fun hI => ⟨fun heq => absurd (congrArg underlying heq) (hu hI).1, fun _ => hu hI⟩⟩
   unfold _root_.Perennial.errors.asAssignable
   cases hI : go.isInterfaceType (underlying T)
   · simp only [Bool.false_eq_true, ↓reduceIte, decide_eq_false_iff_not]
-    exact fun heq => hu hI (congrArg underlying heq)
+    exact fun heq => (hu hI).1 (congrArg underlying heq)
   · simpa using hts
-
-theorem errors.asNoMatchLeaf_perennial {T : go.GoType} {e : GoInterface}
-    (h : errors.asNoMatchLeaf T e) : _root_.Perennial.errors.asNoMatchLeaf T e := by
-  rcases h with h | ⟨ii, rfl, hleaf, hts, hu⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨ii, rfl, hleaf, errors.asNoMatch_notAssignable hts hu⟩
 
 end pure
 
@@ -52,8 +53,27 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.errors.Assumptions]
 
-theorem errors.AsNoMatch.wp_proof : errors.AsNoMatch.spec (GF := GF) (hG := hG) := by
-  intro err l T' _ _ T _ v hT
+theorem errors.asNoMatchLeaf_perennial {T : go.GoType} {e : GoInterface}
+    (hk : ∃ k, go.kindOf (underlying T) = some k) (hn : go.isUntypedNil (underlying T) = false)
+    (hm : go.layoutModelled T = false) (h : errors.asNoMatchLeaf (GF := GF) T e) : _root_.Perennial.errors.asNoMatchLeaf T e := by
+  rcases h with h | ⟨ii, rfl, hleaf, hts, hmod, -, hu⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨ii, rfl, hleaf, errors.asNoMatch_notAssignable hmod hk hn hm hts hu⟩
+
+/-- A leaf of `asNoMatchLeaf` has a Lean representation of its type for an interface `T`. -/
+theorem errors.errRepr_of_leaf {T : go.GoType} {e : GoInterface}
+    (h : errors.asNoMatchLeaf (GF := GF) T e) :
+    _root_.Perennial.errors.errRepr (GF := GF) T e := by
+  intro ii he
+  rcases h with h | ⟨ii', h', -, -, -, hp, -⟩
+  · subst h; cases he
+  · rw [h'] at he
+    injection he with he
+    subst he
+    exact hp
+
+theorem errors.AsNoMatch.wp_proof [HasExt reflectExt] : errors.AsNoMatch.spec (GF := GF) (hG := hG) := by
+  intro err l T' _ _ T _ v hT hk hn hm
   iintro %Φ ⟨Hinit, Hl, Hno⟩ HΦ
   wp_apply (_root_.Perennial.errors.wp_As.2.2 1 err l v hT) $$ [Hinit Hl Hno] as Hl
   · iframe
@@ -61,20 +81,20 @@ theorem errors.AsNoMatch.wp_proof : errors.AsNoMatch.spec (GF := GF) (hG := hG) 
     icases Hno with (%Hleaf | ⟨%ii, %Hw, Hun⟩)
     · ileft
       ipureintro
-      exact errors.asNoMatchLeaf_perennial Hleaf
+      exact ⟨errors.asNoMatchLeaf_perennial hk hn hm Hleaf, errors.errRepr_of_leaf Hleaf⟩
     · iright
-      obtain ⟨Herr, Hts, Hu, HAs, HUnwrap⟩ := Hw
-      obtain ⟨Hna, Hdec⟩ := errors.asNoMatch_notAssignable Hts Hu
+      obtain ⟨Herr, Hts, Hmod, Hp, Hu, HAs, HUnwrap⟩ := Hw
+      obtain ⟨Hna, Hdec⟩ := errors.asNoMatch_notAssignable Hmod hk hn hm Hts Hu
       iexists ii
       isplitr
       · ipureintro
-        exact ⟨Herr, Hna, Hdec, HAs, HUnwrap⟩
+        exact ⟨Herr, Hna, Hdec, Hp, HAs, HUnwrap⟩
       iintro %Ψ HΨ
       iapply Hun
       iintro %e %He
       iapply HΨ
       ipureintro
-      exact errors.asNoMatchLeaf_perennial He
+      exact ⟨errors.asNoMatchLeaf_perennial hk hn hm He, errors.errRepr_of_leaf He⟩
   iapply HΦ
   iexact Hl
 

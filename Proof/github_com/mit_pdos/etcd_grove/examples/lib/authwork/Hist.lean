@@ -209,9 +209,9 @@ theorem stateHistOk_of_changes_nil (σ : KVState) (h : ∀ cs ∈ σ.changes, cs
       simp only [Option.getD_some, mvcc.evsOfRevM_nil] at hev; cases hev
 
 /-- A bootstrap log's entries (conf changes) change nothing in the mode-`on` model. -/
-theorem kvModelOn_boot (γk : KVNames) (st₀ : auth.AuthState) (ps : List w64)
+theorem kvModelOn_boot (γk : KVNames) (ps : List w64)
     (bootLog : List EntryM) (hb : srvBootLogOk ps bootLog) :
-    kvModelOn γk st₀ (bootEntries bootLog) = γk.log0 := by
+    kvModel γk (bootEntries bootLog) = γk.log0 := by
   obtain ⟨-, -, he⟩ := hb
   have hconf : ∀ m ∈ bootEntries bootLog, m.typ ≠ W32 0 := by
     intro m hm
@@ -220,15 +220,15 @@ theorem kvModelOn_boot (γk : KVNames) (st₀ : auth.AuthState) (ps : List w64)
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm'
     simp only [EntryModel.ofM]
     rw [(he k _ (List.getElem?_eq_getElem hk)).2.2.1]; decide
-  unfold kvModelOn
+  unfold kvModel kvFold
   rw [kvRaftOfOn_conf _ _ _ _ hconf]
 
 /-- **The boot state is admitted** (`Main` allocates the invariant there, before `SetUp`): the
 bootstrap log changes nothing (`kvModelOn_boot`) from the start's log of empty revisions. -/
-theorem stateHistOk_boot (γk : KVNames) (st₀ : auth.AuthState) (ps : List w64)
+theorem stateHistOk_boot (γk : KVNames) (ps : List w64)
     (bootLog : List EntryM) (hb : srvBootLogOk ps bootLog) (h0 : γk.log0 = [[], []]) :
-    stateHistOk (kvStateOf (kvModelOn γk st₀ (bootEntries bootLog))) := by
-  rw [kvModelOn_boot γk st₀ ps bootLog hb, h0]
+    stateHistOk (kvStateOf (kvModel γk (bootEntries bootLog))) := by
+  rw [kvModelOn_boot γk ps bootLog hb, h0]
   apply stateHistOk_of_changes_nil
   intro cs hcs
   simp [kvStateOf] at hcs

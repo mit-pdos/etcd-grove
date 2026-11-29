@@ -21,7 +21,7 @@ namespace authd
 open Iris Iris.BI Net client go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 section spec
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -40,7 +40,7 @@ nothing). A lease `0`, or the revocable lease mode, as `etcdPutSpecOn`'s filter:
 `kvOpStep`'s (the update's `Q` sees it), its absence `ErrLeaseNotFound` (a refusal, no step).
 No revision lower bound: the in-process `etcdPutSpecMW` gives one only with auth off; the bound was dropped
 while `kvRevLb` read the auth-off model (2026-11-27, `notes/axiom-review/onrevlb-weakening.md`) and is not
-re-added (since N1b-2 `kvRevLb`'s `kvModel` is `kvModelOn γk srvAuthSt0`; re-adding waits for N5).
+re-added (since N1b-2 `kvRevLb`'s `kvModel` is the fold from `srvAuthSt0`; re-adding waits for N5).
 
 An interim trust-boundary axiom (F7, the lead's approval #50 2026-11-26T06:08Z;
 `Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVPutOnDist.lean`). Reviews (`notes/axiom-review/`): `f7-a.md` (`d946f6cbda`) SOUND, `f7-rerev-a.md` (`6d9d9fd662`) SOUND. Unchanged since (`f7-changed-since-review.md`) but for the 2026-11-27 weakening above. -/

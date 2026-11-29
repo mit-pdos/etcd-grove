@@ -279,7 +279,7 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
     iapply Hbw
     ipureintro; exact List.mem_append_right A hm
   have Hρr := Hlgt.1
-  ihave Hkr : iprop(kvAppliedM K.isOn C.γr.raft C.γr.kv srvAuthSt0 (ghostOf rp A) x sa ∗
+  ihave Hkr : iprop(kvAppliedM K.isOn C.γr.raft C.γr.kv (ghostOf rp A) x sa ∗
       ⌜C.γr.kv.c0 = C.c₀ ∧ C.γr.raft.ai0 = C.ai₀⌝) $$ [Hkr]
   · rw [← kvRunM_split]; iexact Hkr
   icases Hkr with ⟨Hka, %Hkc⟩
@@ -355,9 +355,9 @@ theorem run_job_body (hAA : EtcdServer.applyAll.specBatch (GF := GF) (hG := hG))
   ihave Hkr : iprop(kvRunM K.isOn C.γr C.ai₀ C.c₀ (ghostOf rp (A ++ ce)) x' sa') $$ [Hka]
   · rw [kvRunM_split]
     isplitl [Hka]
-    · iapply (show kvAppliedM (GF := GF) K.isOn C.γr.raft C.γr.kv srvAuthSt0
+    · iapply (show kvAppliedM (GF := GF) K.isOn C.γr.raft C.γr.kv
           (ghostOf rp (A ++ unapplied ai ce)) x' sa' ⊢
-        kvAppliedM K.isOn C.γr.raft C.γr.kv srvAuthSt0 (ghostOf rp (A ++ ce)) x' sa' from by rw [hun]) $$ Hka
+        kvAppliedM K.isOn C.γr.raft C.γr.kv (ghostOf rp (A ++ ce)) x' sa' from by rw [hun]) $$ Hka
     ipureintro; exact Hkc
   ihave HRS : iprop(srvRestRM K.isOn E' C.γr rp (A ++ ce)) $$ [HRS]
   · iapply (show srvRestRM (GF := GF) K.isOn E' C.γr rp (A ++ unapplied ai ce) ⊢ srvRestRM K.isOn E' C.γr rp (A ++ ce)
@@ -500,11 +500,11 @@ theorem isServerC_ch0 (K : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     imod (kvInv_ch0_off γr.raft γr.kv) $$ Hkv with %h
     imodintro; ipureintro; exact h
   | on γa =>
-    ihave #Hki := (show srvKVInvsM (GF := GF) (AuthC.on γa).isOn s E γr ⊢ srvKVInvsOn E γr srvAuthSt0
+    ihave #Hki := (show srvKVInvsM (GF := GF) (AuthC.on γa).isOn s E γr ⊢ srvKVInvsOn E γr
       from srvKVInvsM_true s E γr) $$ Hki
     iunfold srvKVInvsOn at Hki
     icases Hki with ⟨#Hkv, -⟩
-    imod (kvInvOn_ch0 γr.raft γr.kv srvAuthSt0) $$ Hkv with %h
+    imod (kvInvOn_ch0 γr.raft γr.kv) $$ Hkv with %h
     imodintro; ipureintro; exact h
 
 end laws
@@ -568,7 +568,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   ihave Hwal : rnWalTokA γn (srvRAddr C.s) (1 : Qp).half $$ [Hwal]
   · rw [← hrn]; iexact Hwal
   obtain ⟨Hloop, Hai0, HJ, Hci, Hlt, Hg0, Hb, Hty, HA0b⟩ := Hpure
-  ihave Hkr : iprop(kvAppliedM K.isOn C.γr.raft C.γr.kv srvAuthSt0 (ghostOf rp A) x sa ∗
+  ihave Hkr : iprop(kvAppliedM K.isOn C.γr.raft C.γr.kv (ghostOf rp A) x sa ∗
       ⌜C.γr.kv.c0 = C.c₀ ∧ C.γr.raft.ai0 = C.ai₀⌝) $$ [Hkr]
   · rw [← kvRunM_split]; iexact Hkr
   icases Hkr with ⟨Hka, %Hkc⟩
@@ -688,9 +688,9 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
     simp only [apply.AEnv.authOn, hMB', AuthC.mode_isOn]
   ihave #Hsrv3 : isServerC K C.s γ' C.ci TM' E' C.ρ C.γr $$ []
   · iapply (isServerM_C K C.s γ' C.ci TM' E' C.ρ C.γr).1; rw [← hon]; iexact Hsrv''
-  ihave HKV : srvApplyKVC K C.s E' C.γw x' (srvAuthAtLog C.γr.kv srvAuthSt0 A'') $$ [HKV]
+  ihave HKV : srvApplyKVC K C.s E' C.γw x' (kvAuth C.γr.kv A'') $$ [HKV]
   · iapply (srvApplyKVM_C K C.s E' C.γw x' _).1; rw [hγw, ← hon]; iexact HKV
-  ihave Hkr : kvRunM K.isOn C.γr C.ai₀ C.c₀ (ghostOf rp A'') x' (srvAuthAtLog C.γr.kv srvAuthSt0 A'')
+  ihave Hkr : kvRunM K.isOn C.γr C.ai₀ C.c₀ (ghostOf rp A'') x' (kvAuth C.γr.kv A'')
     $$ [Hka]
   · rw [kvRunM_split, hgA, ← hon]
     iframe Hka
@@ -712,7 +712,7 @@ theorem run_job_snapC (hAA : EtcdServer.applyAll.specSnapM (GF := GF) (hG := hG)
   · rw [← beSucc_γbe HB]; iexact Hbr
   iunfold applyResR
   iexists ⟨γ', TM', E', b'⟩, st', sv.Metadata'.Index', sv.Metadata'.Term', a, t, cs', x',
-    srvAuthAtLog C.γr.kv srvAuthSt0 A'', sv.Metadata'.Index'
+    kvAuth C.γr.kv A'', sv.Metadata'.Index'
   isplitr
   · ipureintro; exact beSucc_trans HB HB'
   ihave HbootField : epReplayCfg C.ep C.γr.raft rp.A₀.length A''.length $$ [HbootRaw]
@@ -1210,7 +1210,7 @@ theorem EtcdServer.run.wp_proofG
   · iunfold srvRestartAtR at Hstart
     icases Hstart with ⟨%st₀, %a₀, %t₀, %f₀, %g₀, %sa₀, Hst, %Hst0, Hbe, Happ, Hlr', Hbr, Hwr, Hrdk,
       HKV, Hao, Hal, Hkr, HRS, HAR, Hfs, HtokR, Hso⟩
-    ihave Hkr : iprop(kvAppliedM C.isOn γr.raft γr.kv srvAuthSt0 A₀ x₀ sa₀ ∗
+    ihave Hkr : iprop(kvAppliedM C.isOn γr.raft γr.kv A₀ x₀ sa₀ ∗
         ⌜γr.kv.c0 = c₀ ∧ γr.raft.ai0 = ai₀⌝) $$ [Hkr]
     · rw [← kvRunM_split]; iexact Hkr
     icases Hkr with ⟨Hka0, %Hkc0⟩

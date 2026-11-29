@@ -214,7 +214,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   iunfold srvFieldsAtM at HfW
   icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
   ihave HKV' := snap_applyKV s γ ci E ρ γr π0 d.P d' g up' opts' w0 RD0 al ast lp cl x A'
-      (srvIds E (appliedTableM E.authOn γr A').ids) E.authOn (srvAuthAtLog γr.kv srvAuthSt0 A') hxl hnl
+      (srvIds E (appliedTableM E.authOn γr A').ids) E.authOn (kvAuth γr.kv A') hxl hnl
       HenvW.2.2.1 $$
       [Huo' Hua HwSt HcrO HWtn HmO HmB Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl' Hrt Hra Hauar
         Hwok HRD0]

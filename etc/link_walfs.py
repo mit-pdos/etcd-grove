@@ -750,6 +750,9 @@ section laws
     if rejected:
         print(f"gen-link.py {flag}: root proofs with a binder of no known kind (not linked): "
               + ", ".join(sorted(rejected)), file=sys.stderr)
+    # the extensions the imported results need (`etc/link_exts.py`)
+    import link_exts  # noqa: E402
+    text = link_exts.add_ext_binders(text, root, perennial)
     if check:
         cur = open(os.path.join(root, OUT), encoding="utf-8").read() if os.path.exists(
             os.path.join(root, OUT)) else ""

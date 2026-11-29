@@ -38,7 +38,7 @@ theorem dispatchKind_irrAuthenticate (name pre : GoString) (hm : apply.HeaderMod
 
 /-- **The request is admitted**, for a prefix the provider makes. -/
 theorem adminPropOk_authenticate (name pre : GoString) (h : auth.tokPrefixOk pre) :
-    adminPropOk srvAuthSt0 (irrAuthenticate ⟨name, [], pre⟩) :=
+    adminPropOk (irrAuthenticate ⟨name, [], pre⟩) :=
   ⟨by simp only [apply.adminKindOk]
       simp only [apply.dispatchKind, irrAuthenticate, apply.irrEmpty]
       simp only [Option.isSome_none, Option.isSome_some, Bool.false_eq_true, ↓reduceIte]
@@ -62,7 +62,7 @@ step's determinacy at the commit (`adminPropRes`). -/
 theorem reqPropOkM_true_authn (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (name pre : GoString) (h : auth.tokPrefixOk pre) :
     ⊢ reqPropOkM (GF := GF) true γ γk Gb (irrAuthenticate ⟨name, [], pre⟩)
-        (fun hm => adminPropRes γk srvAuthSt0 (apply.withHeader (irrAuthenticate ⟨name, [], pre⟩) hm)) := by
+        (fun hm => adminPropRes γk (apply.withHeader (irrAuthenticate ⟨name, [], pre⟩) hm)) := by
   iunfold reqPropOkM
   isplitl
   rotate_left

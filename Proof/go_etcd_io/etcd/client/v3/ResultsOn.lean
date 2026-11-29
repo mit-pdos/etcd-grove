@@ -55,7 +55,7 @@ lease `0` or at the revocable lease mode (`etcdPutSpecOn`'s filter), the floor `
 update told the put's grant (`clientOpAuOn`), persistent or on a client that sends a write at most
 once; `nil` and the reply with `putReplied` and the put's grant at the token of some attempt's
 metadata, or an error. -/
-theorem client_put_on (api conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+theorem client_put_on [HasExt reflectExt] (api conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (key val : GoString) (sl : GoSlice) (gs : List (OpFull → OpFull)) (Q : KVState → IProp GF)
     (F : mvcc.Log)
@@ -156,7 +156,7 @@ theorem opPutModel_nil_ok (key val : GoString) :
   simp
 
 /-- **`client_put_on` with no option** (`gs := []`, lease `0`). -/
-theorem client_put_on_nil (api conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+theorem client_put_on_nil [HasExt reflectExt] (api conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (key val : GoString) (sl : GoSlice) (Q : KVState → IProp GF) (F : mvcc.Log)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -185,7 +185,7 @@ theorem client_put_on_nil (api conn : Loc) (addr : GoString) (T : IProp GF) [Per
 committed index at least `c`, the floor `F`, a lower bound `n` of the published auth index and the
 caller's read update, persistent; `R` back, and `nil` with the reply's `rangeReplyOk` and the
 read's check at the token of some attempt's metadata, or an error. -/
-theorem client_range_on (api conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+theorem client_range_on [HasExt reflectExt] (api conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid c : w64) (n : Nat) (ci : GoInterfaceOk) (om : GrpcMd)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) (Q : KVState → IProp GF) (F : mvcc.Log)
@@ -259,7 +259,7 @@ theorem client_range_on (api conn : Loc) (addr : GoString) (T : IProp GF) [Persi
 /-- **`kv.Delete(ctx, key)` through a `*kv` over `conn` to a member with auth on** (as
 `client_put_on`; `client_delete_any` at one member): the reply with `deleteReplied` and the delete's grant at the
 token of some attempt's metadata. -/
-theorem client_delete_on (api conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+theorem client_delete_on [HasExt reflectExt] (api conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (cid mid : w64) (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF))
     (key : GoString) (sl : GoSlice) (Q : KVState → IProp GF) (F : mvcc.Log)
     (hsz : opSizeOk (opDeleteModel key [])) :
@@ -362,7 +362,7 @@ floor `F`, a lower bound `n` of the published auth index and the caller's update
 (`txnUpdAtOn`: a writing one's told its grant), persistent or on a builder that sends a write at
 most once; `nil` with the reply's `txnReplied` and the transaction's auth facts at the token of
 some attempt's metadata (`txnAuthOn`), or an error. -/
-theorem client_txn_on (tp api conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
+theorem client_txn_on [HasExt reflectExt] (tp api conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (cid mid c : w64) (n : Nat) (ci : GoInterfaceOk) (om : GrpcMd)
     (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (Q : KVState → IProp GF) (F : mvcc.Log)
     (hin : txn.txnReadonly (txnWireOf b.model) = true → txnModelIn (txnWireOf b.model))
@@ -473,7 +473,7 @@ update told the grant (`clientOpAuOn`, persistent: the call may be retried); `ni
 fields, its lease id not `NoLease`, its revision reached, the lease live in the lessor's history with the
 request's TTL, and at the token of some attempt's metadata the caller's result (`leaseGrantResT`) and
 `requireAuthInfo`'s check relative to `n` (`leaseCheckFrom`); or an error. -/
-theorem client_lease_grant_on (l conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName)
+theorem client_lease_grant_on [HasExt reflectExt] (l conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (γl : GName)
     (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (n : Nat) (ttl : w64)
     (Q : w64 → KVState → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ lessorRemoteAtC l conn [addr] ∗ auth.authPubLbM E.authMode n ∗
@@ -538,7 +538,7 @@ theorem client_lease_grant_on (l conn : Loc) (addr : GoString) (T : IProp GF) [P
 
 /-- **`l.Revoke(ctx, id)` on the client's `*lessor` over `conn` to a member with auth on** (auth-lease
 S4, Freeze §3.2; as `client_lease_grant_on`). -/
-theorem client_lease_revoke_on (l conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
+theorem client_lease_revoke_on [HasExt reflectExt] (l conn : Loc) (addr : GoString) (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (ci : GoInterfaceOk) (om : GrpcMd) (cd : context.ContextDesc (IProp GF)) (n : Nat) (id : w64)
     (Q : KVState → IProp GF) :
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ lessorRemoteAtC l conn [addr] ∗ auth.authPubLbM E.authMode n ∗

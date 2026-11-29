@@ -110,10 +110,10 @@ def authHistFrozenG (γk : KVNames) (γz : GName) (hs : List auth.AuthState) : I
 def authFloorDG (Γ : DistView) (γR : ServerRaftNames) (mid : w64)
     (L₀ : List EntryModel) (m : Nat) : IProp GF :=
   iprop(auth.authPubLbM (.on (Γ.au mid)) m ∗ ∃ (L : List EntryModel) (i : Nat), ⌜L₀ <+: L ∧ i ≤ m⌝ ∗
-    srvReqLogLb γR L ∗ auth.authStateAt (Γ.au mid) i (srvAuthAtLog Γ.kv srvAuthSt0 L) ∗
+    srvReqLogLb γR L ∗ auth.authStateAt (Γ.au mid) i (kvAuth Γ.kv L) ∗
     □ (∀ (E' : CoPset) (j : Nat) (st : auth.AuthState), ⌜authTieReadMask ⊆ E' ∧ i ≤ j⌝ -∗
       auth.authStateAt (Γ.au mid) j st ={E'}=∗
-      ∃ L' : List EntryModel, ⌜L₀ <+: L' ∧ st = srvAuthAtLog Γ.kv srvAuthSt0 L'⌝ ∗ srvReqLogLb γR L'))
+      ∃ L' : List EntryModel, ⌜L₀ <+: L' ∧ st = kvAuth Γ.kv L'⌝ ∗ srvReqLogLb γR L'))
 
 /-- `watchFloorsD`'s body at the global ghost state. -/
 def watchFloorsDG [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
@@ -124,9 +124,9 @@ def watchFloorsDG [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : Serv
 /-- **The principals' environment at the global ghost state** (`akDistEnv`'s body; `akDistEnv_eq_G`). -/
 def akDistEnvG [NetProtoGS] (addrs : List GoString) (Γ : DistView) (γR : ServerRaftNames) : IProp GF :=
   iprop(∃ (γz : GName) (hs : List auth.AuthState) (Lset : List EntryModel) (r : Nat),
-    kvInvOn γR Γ.kv srvAuthSt0 ∗ akHistInvG Γ.kv ∗ authHistFrozenG Γ.kv γz hs ∗
+    kvInvOn γR Γ.kv ∗ akHistInvG Γ.kv ∗ authHistFrozenG Γ.kv γz hs ∗
     srvReqLogLb γR Lset ∗ watchFloorsDG addrs Γ γR Lset ∗
-    ⌜admStates Γ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog Γ.kv srvAuthSt0 Lset = etcd_auth.setupSt r ∧
+    ⌜admStates Γ.kv Lset = hs ∧ kvAuth Γ.kv Lset = etcd_auth.setupSt r ∧
       γR.raft.log = Γ.kv.rlog⌝)
 
 /-- **What a principal machine is given with its name** (see the file header). -/

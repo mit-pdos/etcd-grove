@@ -954,6 +954,83 @@ theorem stTypedErr_of_ty (e : GoInterfaceOk)
     (h3 : ∀ T, e.ty ≠ go.PointerType T) : stTypedErr e :=
   ⟨fun h => absurd h h1, fun h => absurd h h2, fun T h => absurd h (h3 T)⟩
 
+omit package_sem in
+/-- **The model's reflection on an error's dynamic type is defined, and the type has a Lean
+representation** (reflect-ext, 2026-11-28): what `errors.As`'s no-match needs of an error
+(Perennial's `asNoMatchLeaf`, `AsDecided`'s `asModelled`, and `errRepr`, item 1), which
+`status.FromError` checks against grpc's `interface{ GRPCStatus() *Status }`. Go's typing makes the
+representation exist for every dynamic type, and the model's reflection is defined on the types the
+verified programs' errors have (pointer types, `rpctypes.EtcdError`, `deadlineExceededError`); the
+model does not type interface values, so the producers of errors say it, as for `stTypedErr`. -/
+def errReflOk (e : GoInterfaceOk) : Prop :=
+  _root_.Perennial.errors.asModelled e.ty ∧
+    ∃ (W : Type) (_ : ZeroVal W) (_ : TypedPointsto (GF := GF) W),
+      Nonempty (IntoValTyped (GF := GF) W e.ty)
+
+omit package_sem in
+/-- `errReflOk`'s representation is `errors.As`'s at any target (`errors.asTyRepr`). -/
+theorem errReflOk_tyRepr {e : GoInterfaceOk} (h : errReflOk (GF := GF) e) (T : go.GoType) :
+    _root_.Perennial.errors.asTyRepr (GF := GF) T e :=
+  fun _ => h.2
+
+omit package_sem in
+/-- A pointer error is `errReflOk`. -/
+theorem errReflOk_ptr [_root_.Perennial.errors.Assumptions] (X : go.GoType) (v : val) :
+    errReflOk (GF := GF) ⟨go.PointerType X, v⟩ :=
+  ⟨_root_.Perennial.errors.asModelled_pointer X, Loc, inferInstance, inferInstance, ⟨inferInstance⟩⟩
+
+omit package_sem in
+/-- A pointer error (`IsPointerError`) is `errReflOk`. -/
+theorem errReflOk_of_ptr [_root_.Perennial.errors.Assumptions] (e : GoInterfaceOk) (h : _root_.Perennial.errors.IsPointerError e) :
+    errReflOk (GF := GF) e := by
+  obtain ⟨X, l, hT, -⟩ := h
+  rcases e with ⟨ty, v⟩
+  simp only at hT
+  subst hT
+  exact errReflOk_ptr X v
+
+omit package_sem in
+/-- An `rpctypes.EtcdError` (a struct of a `codes.Code` and a `string`) is `errReflOk`. -/
+theorem errReflOk_etcdError [go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Assumptions] (v : val) :
+    errReflOk (GF := GF) ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, v⟩ := by
+  refine ⟨?_, go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError, inferInstance, inferInstance,
+    ⟨inferInstance⟩⟩
+  have hu : underlying go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty =
+      go.GoType.StructType [go.field_decl.FieldDecl go!"code" google_golang_org.grpc.codes.Code.ty,
+        go.field_decl.FieldDecl go!"desc" go.string] := by
+    rw [go.is_underlying (t := go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)]
+    unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.underlying
+      go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.fields
+    rfl
+  haveI : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty ↓u
+      go.GoType.StructType [go.field_decl.FieldDecl go!"code" google_golang_org.grpc.codes.Code.ty,
+        go.field_decl.FieldDecl go!"desc" go.string] := ⟨hu⟩
+  have hm : go.layoutModelled go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty = false := by
+    unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty; decide
+  haveI : go.NotLayoutModelled go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := ⟨hm⟩
+  refine ⟨by rw [hu]; rfl, by rw [hu]; rfl, ⟨25, by rw [hu]; rfl⟩, hm, 2, false, ?_⟩
+  exact reflect.directIfaceN_struct_last (f := go.field_decl.FieldDecl go!"desc" go.string)
+    (u := go.string) (k := 24) 0 (by simp) (by simp)
+    (show underlying go.string = go.string from go.is_underlying) (by decide)
+    (by simp [go.kindOf, List.find?, go.bool, go.int, go.int8, go.int16, go.int32, go.int64, go.uint, go.uint8, go.uint16, go.uint32, go.uint64, go.uintptr, go.float32, go.float64, go.complex64, go.complex128, go.string, «unsafe».Pointer])
+    (by omega) (by omega) (by decide)
+
+omit package_sem in
+/-- A `context.deadlineExceededError` (an empty struct) is `errReflOk`. -/
+theorem errReflOk_deadline [_root_.Perennial.context.Assumptions] (v : val) :
+    errReflOk (GF := GF) ⟨_root_.Perennial.context.deadlineExceededError.ty, v⟩ := by
+  refine ⟨?_, _root_.Perennial.context.deadlineExceededError, inferInstance, inferInstance,
+    ⟨inferInstance⟩⟩
+  have hu : underlying _root_.Perennial.context.deadlineExceededError.ty = go.GoType.StructType [] := by
+    rw [go.is_underlying (t := _root_.Perennial.context.deadlineExceededError.ty)]
+    unfold _root_.Perennial.context.deadlineExceededError.underlying
+      _root_.Perennial.context.deadlineExceededError.fields
+    rfl
+  have hm : go.layoutModelled _root_.Perennial.context.deadlineExceededError.ty = false := by
+    unfold _root_.Perennial.context.deadlineExceededError.ty; decide
+  refine ⟨by rw [hu]; rfl, by rw [hu]; rfl, ⟨25, by rw [hu]; rfl⟩, hm, 1, false, ?_⟩
+  simp [reflect.directIfaceN, hu, hm]
+
 /-- **An error grpc's `status` functions accept** (persistent; unit P3a): `nil`, or a leaf error
 (`errors.isLeafError`: no `Unwrap` or `As` method, so `status.FromError`'s and `errors.Is`'s walks
 of its error tree only check it) whose `Error()` returns one fixed string (`errorMsgIs`:
@@ -967,13 +1044,15 @@ them `rpctypes.Error` and the client's retry interceptor, need. No `Format` meth
 fmtarg`). Its `Error` is `Error() string` (`noArgStringSig`; fmt soundness 2, 2026-11-18: what
 `fmt.argOk` asks since; true of every non-nil Go `error` value's dynamic type). (#45, 2026-11-25)
 Its value is of its dynamic type, for the types `errors.Is` compares it with (`stTypedErr`: Go's
-typing, which the model does not have). -/
+typing, which the model does not have). (reflect-ext, 2026-11-28) The model's reflection on its
+dynamic type is defined and the type has a Lean representation (`errReflOk`: what `errors.As`'s
+no-match in `status.FromError` needs; the producers of errors say it, as for `stTypedErr`). -/
 def statusErrOk (err : GoInterface) : IProp GF :=
   iprop(□ ∀ e : GoInterfaceOk, ⌜err = GoInterface.ok e⌝ →
     (∃ m : GoString, errorMsgIs e m) ∗ ⌜errors.isLeafError e⌝ ∗ grpcErrMethodsOk e ∗
     ⌜methodSet e.ty !! go!"Format" = none ∧
       methodSet e.ty !! go!"Error" = some EtcdGrove.noArgStringSig⌝ ∗
-    ⌜stTypedErr e⌝)
+    ⌜stTypedErr e⌝ ∗ ⌜errReflOk (GF := GF) e⌝)
 
 instance statusErrOk_persistent (err : GoInterface) : Persistent (statusErrOk (GF := GF) err) := by
   unfold statusErrOk; infer_instance

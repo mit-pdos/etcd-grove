@@ -13,7 +13,7 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   "fileStat.Name",
   # (2026-11-07) the package-level variable initializers and `init` (what importing `os` runs), as
   # Perennial's os.toml (its fix-semantics Case 33): the `errors.New` errors, `checkWrapErr`,
-  # `dirBufPool`'s `sync.Pool` literal, io/fs's error variables, `lstat = Lstat`, the `var _ fs.X =
+  # `dirBufPool`'s `sync.Pool` literal, io/fs's error variables, the `var _ fs.X =
   # dirFS("")` assertions, `checkPidfdOnce = sync.OnceValue(checkPidfd)`, `Interrupt`/`Kill`,
   # internal/poll's `ErrNoDeadline`/`ErrDeadlineExceeded` and `CopyFileRange`/`Splice` function
   # values, and `init.0` (`Args = runtime_args()` unless `runtime.GOOS` is "windows", a constant goose
@@ -22,7 +22,7 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   "errWriteAtInAppendMode", "errPathEscapes", "errPatternHasSeparator",
   "checkWrapErr", "dirBufPool",
   "ErrInvalid", "ErrPermission", "ErrExist", "ErrNotExist", "ErrClosed",
-  "_", "lstat", "checkPidfdOnce",
+  "_", "checkPidfdOnce",
   "Interrupt", "Kill",
   "ErrNoDeadline", "ErrDeadlineExceeded", "errNoDeadline", "errDeadlineExceeded",
   "pollCopyFileRange", "pollSplice",
@@ -46,11 +46,9 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   "File.writeTo", "getPollFDAndNetwork", "isUnixOrTCP", "tryLimitedReader",
   "File.checkValid", "File.wrapErr", "File.SyscallConn", "newRawConn",
   "wrapSyscallError", "NewSyscallError", "SyscallError.Error", "SyscallError.Unwrap",
-  # (2026-11-22, `io.CopyFiles.spec`'s proof) the promoted methods the dispatch calls on its wrapper
-  # structs (method-set wrappers: `MethodUnfold`s that resolve through the embedded `*File`):
-  # `genericReadFrom`'s loop reads `fileWithoutWriteTo` and writes `fileWithoutReadFrom`, and
-  # `spliceToFile`'s `getPollFDAndNetwork` calls `fileWithoutWriteTo`'s `SyscallConn`
-  "fileWithoutWriteTo.Read", "fileWithoutWriteTo.SyscallConn", "fileWithoutReadFrom.Write",
+  # (The promoted methods the dispatch calls on its wrapper structs, `fileWithoutWriteTo.Read`/
+  # `.SyscallConn` and `fileWithoutReadFrom.Write`, follow the declaring `File` method's entry: goose
+  # de121c028; the translate check refuses an entry that names no declaration.)
   # (2026-11-24, S5) Go's code over the model (the [model] table below)
   "fileStat", "File.Fd", "File.fd", "File.readFrom", "File.spliceToFile",
   # (2026-11-25, perennial#692 decision (b), etcd-grove#8 7166757537) `rawConn.Control`/`Read`/`Write`
@@ -65,7 +63,17 @@ translate = ["!*", "O_RDONLY", "O_WRONLY", "O_RDWR", "O_APPEND", "O_CREATE", "O_
   # (zap-z2, 2026-11-23, as Perennial's os.toml since `ca6df841b`) `Exit` (zap's `internal/exit`,
   # `zap.Logger.Fatal`), over the trusted `syscall.Exit` (`AngelicExit`) and `runtime_beforeExit`
   # (below); it reads `internal/testlog`'s flag (Perennial's translation)
-  "Exit"]
+  "Exit",
+  # the model's own declarations (its Go, translated)
+  "modelCloseFd", "modelCopyFileRangeRound", "modelErrno", "modelGcErrno",
+  "modelHandleCopyFileRangeErr", "modelMaxRW", "modelMode", "modelOffMax", "modelOpenFlags",
+  "modelOpenLoop", "modelOtherBits", "modelPathError", "modelPathErrorPtr",
+  "modelPollCopyFileRange", "modelPrefixPath", "modelRemoveAllFrom", "modelRmdirLoop",
+  "modelSeekMax", "modelStat", "modelStatAbove", "modelUnlinkLoop", "modelWrapErrno",
+  # the declarations the model replaces (its Go, translated)
+  "file", "OpenFile", "File.Close", "File.ReadAt", "File.WriteAt", "File.Seek", "File.Write",
+  "File.Read", "File.Stat", "File.Truncate", "File.Sync", "Rename", "File.Readdirnames", "Stat",
+  "Lstat", "RemoveAll", "File.copyFileRange"]
 # what the models use: errors.New, io.EOF, fs.PathError and FileInfo, syscall.Errno
 imports = ["!*", "errors", "io", "io/fs", "syscall", "sync", "internal/poll", "sync/atomic", "time",
   "internal/filepathlite", "internal/gomodel",
