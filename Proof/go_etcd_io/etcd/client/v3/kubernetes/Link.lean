@@ -13,7 +13,9 @@ public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__GetV
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__List
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__ListV
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__OptimisticDelete
+public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__OptimisticDeleteV
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__OptimisticPut
+public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__OptimisticPutV
 public import Proof.go_etcd_io.etcd.client.v3.Cmp__Clone
 public import Proof.go_etcd_io.etcd.client.v3.Cmp__ensureCompare
 public import Proof.go_etcd_io.etcd.client.v3.GetPrefixRangeEnd
@@ -178,13 +180,21 @@ theorem wp_kvFromTxnResponse :
     EtcdGrove.kubernetes.kvFromTxnResponse.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.kvFromTxnResponse.wp_proof ResponseOp.wp_GetResponseRange
 
+theorem Client.wp_OptimisticDeleteV :
+    EtcdGrove.kubernetes.Client.OptimisticDelete.specV (GF := GF) (hG := hG) :=
+  EtcdGrove.kubernetes.Client.OptimisticDelete.wp_proofV v3.wp_OpDelete v3.wp_OpGet v3.wp_ModRevision v3.wp_Compare wp_kvFromTxnResponse
+
 theorem Client.wp_OptimisticDelete [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.OptimisticDelete.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.kubernetes.Client.OptimisticDelete.wp_proof v3.wp_OpDelete v3.wp_OpGet v3.wp_ModRevision v3.wp_Compare wp_kvFromTxnResponse client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else etcd_txnlin.txn_Commit_st_law_holds
+  EtcdGrove.kubernetes.Client.OptimisticDelete.wp_proof Client.wp_OptimisticDeleteV client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else etcd_txnlin.txn_Commit_st_law_holds
+
+theorem Client.wp_OptimisticPutV :
+    EtcdGrove.kubernetes.Client.OptimisticPut.specV (GF := GF) (hG := hG) :=
+  EtcdGrove.kubernetes.Client.OptimisticPut.wp_proofV v3.wp_WithLease v3.wp_OpPut v3.wp_OpGet v3.wp_ModRevision v3.wp_Compare wp_kvFromTxnResponse
 
 theorem Client.wp_OptimisticPut [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.OptimisticPut.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.kubernetes.Client.OptimisticPut.wp_proof v3.wp_WithLease v3.wp_OpPut v3.wp_OpGet v3.wp_ModRevision v3.wp_Compare wp_kvFromTxnResponse client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else etcd_txnlin.txn_Commit_st_law_holds
+  EtcdGrove.kubernetes.Client.OptimisticPut.wp_proof Client.wp_OptimisticPutV client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else etcd_txnlin.txn_Commit_st_law_holds
 
 theorem wp_New [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.kubernetes.New.spec (GF := GF) (hG := hG) :=
