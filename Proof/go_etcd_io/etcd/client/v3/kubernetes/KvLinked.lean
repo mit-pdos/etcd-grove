@@ -35,25 +35,25 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.kubernetes.Assumptions]
 
 /-- GAP-1's `kvGetFuture.law`, from the client's linked `kv.Get.specG` (K8-51). -/
-theorem kvGetFuture_law_holds : kvGetFuture.law (GF := GF) (hG := hG) :=
+theorem kvGetFuture_law_holds [HasExt reflectExt] : kvGetFuture.law (GF := GF) (hG := hG) :=
   kvGetFuture.law_of_specG client.v3.kv.wp_GetG
 
-theorem Client.wp_GetKv :
+theorem Client.wp_GetKv [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.Get.specKv (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.Get.wp_proofKv v3.wp_WithRev v3.wp_WithLimit kvGetFuture_law_holds
 
-theorem Client.wp_ListKv :
+theorem Client.wp_ListKv [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.List.specKv (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.List.wp_proofKv v3.wp_WithRev v3.wp_WithLimit v3.wp_WithRange
     v3.wp_GetPrefixRangeEnd kvGetFuture_law_holds
 
-theorem Client.wp_OptimisticDeleteKv :
+theorem Client.wp_OptimisticDeleteKv [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.OptimisticDelete.specKv (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.OptimisticDelete.wp_proofKv v3.wp_OpDelete v3.wp_OpGet v3.wp_ModRevision
     v3.wp_Compare wp_kvFromTxnResponse client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then
     client.v3.txn.wp_Else client.v3.txn.wp_Commit
 
-theorem Client.wp_OptimisticPutKv :
+theorem Client.wp_OptimisticPutKv [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.OptimisticPut.specKv (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.OptimisticPut.wp_proofKv v3.wp_WithLease v3.wp_OpPut v3.wp_OpGet
     v3.wp_ModRevision v3.wp_Compare wp_kvFromTxnResponse client.v3.kv.wp_Txn client.v3.txn.wp_If

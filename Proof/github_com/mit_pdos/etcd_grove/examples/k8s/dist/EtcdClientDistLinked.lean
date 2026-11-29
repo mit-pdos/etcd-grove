@@ -32,7 +32,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-theorem distEtcd_laws_law_holds : distEtcd_laws.law (GF := GF) (hG := hG) := by
+theorem distEtcd_laws_law_holds [HasExt reflectExt] : distEtcd_laws.law (GF := GF) (hG := hG) := by
   intro _ _ eps V Γ
   exact distEtcd_laws (fun {_} => kubernetes.Client.wp_GetKv)
     (fun {_} => kubernetes.Client.wp_ListKv)

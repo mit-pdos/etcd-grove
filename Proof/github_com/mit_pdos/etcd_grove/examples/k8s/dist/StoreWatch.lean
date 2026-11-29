@@ -39,6 +39,7 @@ section pure
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
 
 /-- A put under `/registry/` whose revision's other later changes are foreign is in the revision's state. -/
 theorem mem_applyChanges_put (W : w64) (s : List EtcdKv) (hs : s.Pairwise etcdKvLess)
