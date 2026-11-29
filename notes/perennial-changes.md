@@ -29,7 +29,10 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
   is `emp`, the ghost state (none) stays none. Untrusted.
 - **Proposed change.** The same instance in Perennial's `Ext/Reflect/Specs.lean` (or beside
   `CrashAdequacy.lean`), on the reflect-ext branch; then this module goes.
-- **Status.** Open.
+- **Status.** Done (2026-11-29): Perennial `284d1037f` (mit-pdos/perennial#717) has it, in
+  `Perennial/GooseLang/Ext/Reflect/CrashInterp.lean` (not `Specs.lean`, which is in `CrashAdequacy`'s
+  import closure); the local module is gone.
+
 ### Thread ids separate from thread tokens (2026-11-28, Antithesis parity B2; mit-pdos/perennial#716)
 
 - **Limitation.** `sync.tokJoin` bounds a WaitGroup's `int32` counter by the thread tokens in its slots. A goroutine

@@ -16,7 +16,7 @@ Go's reflection (`[osFsExt, reflectExt]`, `osFsExts`; `reflectExt` is stateless)
 -/
 module
 
-public import GooseLang.Ext.Reflect.CrashInterp
+public import Perennial.GooseLang.Ext.Reflect.CrashInterp
 public import GooseLang.Ext.OsFs.Crash
 
 @[expose] public section

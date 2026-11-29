@@ -16,7 +16,7 @@ connection and no machine a listener (`Net.NetGlobal.init`, `Net.NetLocal.init`:
 -/
 module
 
-public import GooseLang.Ext.Reflect.CrashInterp
+public import Perennial.GooseLang.Ext.Reflect.CrashInterp
 public import GooseLang.Ext.Net.Adequacy
 public import GooseLang.Ext.Fs.Adequacy
 public import Perennial.GooseLang.InitAdequacy

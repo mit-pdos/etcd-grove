@@ -18,7 +18,7 @@ Go's reflection (`[fsExt, reflectExt]`, `fsExts`; `reflectExt` is stateless). Un
 -/
 module
 
-public import GooseLang.Ext.Reflect.CrashInterp
+public import Perennial.GooseLang.Ext.Reflect.CrashInterp
 public import GooseLang.Ext.Fs.CrashTok
 public import GooseLang.Ext.Fs.TreeSharedRes
 public import GooseLang.Ext.Fs.SemCongr

@@ -14,7 +14,7 @@ node's listeners (none, for a node that starts with none).
 -/
 module
 
-public import GooseLang.Ext.Reflect.CrashInterp
+public import Perennial.GooseLang.Ext.Reflect.CrashInterp
 public import Perennial.GooseLang.DistAdequacy
 public import GooseLang.Ext.Net.Specs
 

@@ -12,7 +12,7 @@ specs see only their own part (`HasExt`). The UDP extension's initial state: no 
 -/
 module
 
-public import GooseLang.Ext.Reflect.CrashInterp
+public import Perennial.GooseLang.Ext.Reflect.CrashInterp
 public import GooseLang.Ext.NetFs.Adequacy
 public import GooseLang.Ext.Udp.Adequacy
 
