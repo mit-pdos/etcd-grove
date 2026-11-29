@@ -332,3 +332,40 @@ side: `TruncWalTail`, `TailFdatasync*`, `WAL__sync` (`specCut`), `TailMetaPw` (w
 (5) `TailShape.pos` without `∉ rz`, `WinCrash`/`WinCrashW` via `crashTo_tailW` + `tailShape_win`,
 `drop_rz` and `RzW1`'s window lemmas deleted; (6) `TailStepW`'s resize-window write lemmas deleted
 (what `walAbsD_announceW` needs of a truncate window goes). Then W1 step 1 (§6).
+
+## 9. W1-H (2026-11-29): `NoRzW`'s form needs a decision; START HERE for the next agent
+
+**Nothing changed in Lean** (a draft of step (1)'s definitions, not built: `/shared/tmp/w1-h/handle-norzw-draft.patch`,
+`Handle.lean` only). Host (fk-lean2) bundle-synced to `25d79bd0e0`, nothing built.
+
+**Finding: the decided stamp-agnostic `NoRzW` is not expressible over `(m, bs)`.** `walTailW`'s meta predicate
+`tm : OsMeta → List ByteG → Prop` sees neither the write position nor the stream. What the commit needs of the
+tail is "no candidate in `[|S|, |S| + |X|)` is a positive-stamped zero other than the stream's byte"; over
+`(m, bs)` alone, an inductive rz-free form would be "positive-stamped candidates lie below the written end",
+and writes keep it only knowing the written range carried no positive candidate: the written end again.
+The forms that are expressible fail: "every positive candidate below `m.size`" (preallocation: the size is
+64 MB, a resize zero below it is not excluded); "a positive candidate equals its byte's value" (an unwritten
+preallocated byte with a positive zero passes, and the next write breaks it).
+
+**What does work, with `rz` (recommended): `NoRzW m := m.rz = []`.** `OsMeta.synced` sets `rz := []`
+(`Fs/Specs.lean:531`), a write keeps `rz` (`announce_rz`, `pwPostK` is `pwPost` with another `tc`), only a
+resize landing with its candidates known adds a stamp (`withTc tc rz`, the truncate's post). So it is
+inductive with one-line proofs, it voids `WinShape`'s resize case for the committed tail outright (commit (2),
+the strict `PastZ`, follows: its `q.2 ∈ m.rz` disjunct is void), and `walAbsD_snoc` needs only `g.om.rz = []`
+of the last segment. It goes when `rz` goes (§6 step 3), where the invariant's resize case must be
+restated anyway (that restatement then needs the write position in the invariant, not in `tm`: the
+invariant's `wr`). Alternative: generalize `tm` to take the write position (every `walTailW`/`walHandleIn`
+user, ~45 files), only worth it if `NoRzW` must survive step 3.
+
+**`TailMeta` needs it too**: `HandleLaws.lean:106` (`walHandleIn_mono … hm.win`) turns every exact handle into
+a `TailMetaW` one, so `TailMeta` gains the conjunct (or `TailMeta.win` a premise its users discharge). Its
+producers (each `rz = []`, to check in Lean): `CreateHandle` (a fresh `OsMeta`, `rz` defaulted), `CloseHandle`,
+`CutFin`, `FdatasyncPend`, `TailFdatasync` (synced), `ReadAllReg`/`WAL__ReadAll` (the tail after `ZeroToEnd`'s
+fdatasync), `TailWriter`/`SaveHandle`/`HandleAppend` (writes), `bbolt/Commit/TailPub`.
+
+**The draft** (in the patch): `NoRzW`, `NoRzW.synced`; `TailMetaW` = the old body `∧ NoRzW m` (7th conjunct,
+so `⟨…, hpz⟩` patterns bind `PastZ ∧ NoRzW`: use `hpz.1`); `TailMetaT` = the old `TailMetaW`;
+`TailMeta.win` takes `NoRzW`; `TailMetaW.winT`, `.noRz`, `TailMetaT.pastZ`. Then, as §8: `TruncWalTail`'s post
+and `WAL.sync.specCut`'s pre (`Spec/…/WAL__cutTail.lean:55-69`, its proof `WAL__sync.lean:468`, which goes
+through `sync.spec` today: give it its own route, `TailMetaW.synced` needs only `TailMetaT`'s conjuncts) to
+`TailMetaT`; `cut`'s own pre stays `TailMetaW` (`Save` cuts in a write window).
