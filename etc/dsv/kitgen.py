@@ -244,11 +244,12 @@ def spec_file(kit, kg):
     o.append(lines(st.get('imports')))
     o.append('\n@[expose] public section\n\nnoncomputable section\n\n'
              'set_option linter.iris.style.nameCheck false\n\nnamespace Perennial\n\n'
-             'open Iris Iris.BI Net\n\n')
+             + st.get('open', 'open Iris Iris.BI Net') + '\n\n')
     o.append(f'namespace {pkg}\n\n')
     if st.get('opens'):
         o.append(lines(st['opens']) + '\n')
-    o.append(INSTANCES + '\n')
+    # the extension list's instances (another list than `netExts`: swiftpaxos's `netShaExts`)
+    o.append(lines(st.get('instances', INSTANCES)) + '\n')
     if st.get('heap_at') == 'spec':
         o.append(heap_at(st['heap_at_doc']) + '\n')
     o.append(f'/-- See the file header. -/\ndef {st["theorem"]}.spec : Prop :=\n')
@@ -843,7 +844,7 @@ namespace Perennial
 
 namespace {pkg}
 
-attribute [local instance] Net.netExts Net.netExtsSemantics Net.netExtsInterp Net.netExts_hasNet
+attribute [local instance] {instances}
 
 /-- The non-vacuity instance: `KitLibs` holds at every machine's heap. -/
 theorem kitLibs_nonvacuity : kitLibs.premise := by
@@ -865,7 +866,10 @@ def kitlibs_fixed_name(kit):
 def kitlibs_conf(kit, kg, head):
     """etc/dsv/<kit>-kitlibs-check.conf (keys: etc/kitlibs-check.py's docstring). KITGEN's optional
     `kitlibs_check` dict overrides `system`, `driver`, `model` (lists) and `global_addr`; the
-    defaults are the open questions' current answers (notes/dsv-kitlibs-check.md): `model=net`
+    defaults are the open questions' current answers. Its `gf` (default `remoteGF`: the machines' ghost
+    state in the variant's `KitLibs gf`), `heap_at` (default True: the variant defines `heapAt`; False:
+    the statement's definitions have it) and `stub_instances` (the non-vacuity stub's extension-list
+    instances) shape the statement variant (notes/dsv-kitlibs-check.md): `model=net`
     only, the narrow `globalAddr` exception (`negative`)."""
     pkg, thm = kg['lean_pkg'], kg['statement']['theorem']
     kc = kg.get('kitlibs_check', {})
@@ -1358,7 +1362,9 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     nvf = os.path.join(dest, mod_path(kitlibs_instance_module(kg)))
     os.makedirs(os.path.dirname(nvf), exist_ok=True)
     open(nvf, 'w').write(KITLIBS_STUB.format(kitlibs=mod_path(kitlibs_module(kg)), conf=kitlibs_conf_name(kit),
-                                             stmt=stmt, pkg=pkg))
+                                             stmt=stmt, pkg=pkg, instances=kg.get('kitlibs_check', {}).get(
+                                                 'stub_instances', 'Net.netExts Net.netExtsSemantics '
+                                                 'Net.netExtsInterp Net.netExts_hasNet')))
     # the fixed files: the statement, TopLevelDefs, the statement's other kit modules
     fixed = [f'Dsverify/Spec/{pp}/TopLevelRobustness.lean', f'Dsverify/Proof/{pp}/TopLevelDefs.lean']
     fixed += sorted(mod_path(m) for m, why in allow.items() if why == 'statement' and mod_path(m) not in fixed)

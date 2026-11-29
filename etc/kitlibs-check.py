@@ -164,6 +164,13 @@ def variant_text(t, src, kitlibs_module, heap_at=True):
     if not any('counter.Shared' in l for l in imports):
         imports.append('public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared')
     imports.append(f'public import {kitlibs_module}')
+    # the statement's opens (outer, and inside its namespace), its instances and its `σ` binders
+    outer_open = re.search(r'^namespace Perennial\n\n(open [^\n]*)\n', t, re.M).group(1)
+    ns_body = t[t.index(f'namespace {pkg}\n'):t.index('/-- See the file header. -/')]
+    inner_opens = [l for l in ns_body.split('\n') if l.startswith('open ')]
+    inst = re.search(r'^attribute \[local instance\][^\n]*(?:\n  [^\n]*)*', t, re.M).group(0)
+    sigma = next(line for line in rest if '(σ : Nat → state)' in line).strip()
+    sigma = '    ' + (sigma if sigma.startswith('∀') else '∀ ' + sigma)
     doc = t[t.index('/-'):t.index('-/') + 2]
     head = doc.split('\n\n')[0].rstrip()
     if head.endswith('-/'):
@@ -179,7 +186,7 @@ def variant_text(t, src, kitlibs_module, heap_at=True):
     o += [l + '\n' for l in imports]
     o.append('\n@[expose] public section\n\nnoncomputable section\n\n'
              'set_option linter.iris.style.nameCheck false\n\nnamespace Perennial\n\n'
-             'open Iris Iris.BI Net\n\n')
+             + outer_open + '\n\n')
     o.append(f'namespace {pkg}\n\n')
     o.append('open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)\n\n')
     o.append('attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet\n\n')
@@ -189,7 +196,7 @@ def variant_text(t, src, kitlibs_module, heap_at=True):
     o.append('def kitLibs.premise : Prop :=\n')
     o += [b + '\n' for b in binders[:-1]]
     o.append(binders[-1] + ',\n')
-    o.append('    ∀ G L, letI := heapAt G L; KitLibs remoteGF\n\n')
+    o.append(f'    ∀ G L, letI := heapAt G L; KitLibs {gf}\n\n')
     o.append('/-- See the file header. -/\n')
     o.append(f'def {thm}.spec : Prop :=\n')
     o += [b + '\n' for b in binders[:-1]]

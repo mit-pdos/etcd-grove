@@ -274,6 +274,26 @@ version, same checks): a planted `KitProof.lean` fails (1) and (4); a `sorry` ad
   bridge are not the `plain`/`gostate` variants), the server boots (`_gryff_boot.py` kept: its
   `wp_gryff_own` allocations and three excluded-set chains are not the generic `boot` section's), and
   the net/rpc codec (not listed under `codecs`).
+- swiftpaxos (2026-11-29, branch `dsv-kitgen-swiftpaxos/2026-11-29`): done. The statement from
+  KITGEN `statement`, byte-identical but the header line (new generic keys: `import_list`, the whole
+  import list in its order; `open`, the outer open line; `instances`, the extension list's attribute
+  line, here `netShaExts`, whose SHA-256 extension excludes collisions; `binders`, the lines from
+  `[go.BasicIntoValInj]` to the `σ` binders as written; `threads`, a term for `Robust`'s thread bound,
+  here `rpcThreadBound`). No proph-patch (none exists for dsv-swiftpaxos). Its statement's closure held
+  the kit's vocabulary and the whole swift model (452 modules) through `TopLevelDefs`'s import of
+  `Start.lean`; now 349 and no kit spec: the addresses (`orchAddr` .. `plainAddrs` of the Spec's
+  `swiftnet/Base.lean`, `swStartAddrs`/`swAddrs` of `Start.lean`) moved, names, namespace and bodies
+  unchanged, into the generated `examples/swiftnet/Addrs.lean` (`addrs_module`), the extension list
+  and `netDistGF` (the `Dsv` section of `Proof/.../swiftpaxos/Base.lean`) into `Exts.lean`, and
+  `libsAt` (no statement names it) from `TopLevelDefs` to `Start.lean`. `challenge_allow`: the
+  statement, `TopLevelDefs`, `Addrs`, `Exts`, the package facts (`Base`) and the `Init`s/`PkgTable`s:
+  62 modules. kitgen's export now requires only the kit's own generated files on the list (gods' and
+  uuid's `Init`, gen-init outputs of swiftpaxos's `PKGS` outside its tree, are the shared tree's).
+  The KitLibs variant (etc/kitlibs-check.py) keeps the statement's outer open, its inner opens, its
+  instances line and its `σ` binders instead of paxos's fixed ones (paxos's, rabia's, vr's and
+  quepaxa's variants unchanged; craq's, gryff's, epaxos's, hraft's change: their thread-bound binder,
+  extra opens/instances); KITGEN `kitlibs_check`'s `gf` (`netDistGF`), `heap_at=False` (TopLevelDefs's
+  `heapAt`) and `stub_instances` (the non-vacuity stub's) shape it.
 - rabia, quepaxa, epaxos: the paxos parts (statement premises as `statement.premises`: rabia's are all
   heap premises; quepaxa's include raw ones; epaxos's `heapAt` is in `TopLevelDefs`, `defs.heap_at`
   is not implemented yet), Mains and the proof's `have` lines (`proof.have`).
