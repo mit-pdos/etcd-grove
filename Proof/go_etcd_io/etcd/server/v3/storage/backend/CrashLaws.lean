@@ -13,9 +13,10 @@ loss, the inode holds `Dl` or `Dn`, every byte durable and its crash bookkeeping
 `bbolt.fileHoldsMDurC`, what the crash-mode `Open` takes); also `fileHoldsMDurC_crash` (a settled file
 not yet taken, settled again at the new generation).
 
-**The one remaining premise**: `BoltCrashWhole` (`dbCrash`'s `hQ`; `Spec/go_etcd_io/bbolt/CrashPremise.lean`:
-a torn meta page that validates is one change's, FNV-64a collision aside), never vacuous at a crash
-(`boltCrashWhole_exists`). `dbOpts` comes from the axiom `storage.OpenBackend` (`DbOpts.lean`). A record
+**The one remaining premise**: `BoltCrashDb` (C★, 2026-11-29; `dbCrash`'s `hQ`, the run's crash premise
+`etcdCQ`; `Spec/go_etcd_io/bbolt/CrashPremise.lean`: for the files the crash's tree names `db`, a torn meta page
+that validates is one change's, FNV-64a collision aside; `dbCrash`'s file is named `db`, `hN`), never vacuous at a
+crash (`boltCrashDb_exists`). `dbOpts` comes from the axiom `storage.OpenBackend` (`DbOpts.lean`). A record
 exists only for a database past `Open` (`issues/bbolt-init-not-crash-safe.md`).
 
 **Evidence.** Reviews: `notes/axiom-review/c-i1-bbolt-crash.md`, `c-i1-takeput.md`, `c-i1-nopath.md`,

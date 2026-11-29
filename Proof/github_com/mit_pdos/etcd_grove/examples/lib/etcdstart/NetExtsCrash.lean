@@ -4,7 +4,7 @@
 
 `etcdNetExts` (`NetExts.lean`: `[idIssueExt, fsExt at etcdFsSem, netExt]`) with a crash interpretation,
 for deployments whose machines crash and restart (`notes/etcd-dist-plan.md` §12): the file extension's
-at `etcdFsSem` (`Fs.fs_crash_interpS etcdSQ etcdCQ`: `etcdFsSem`'s crash is `OsCrash ∧ etcdCQ`, `etcdCQ` unrestricted), the net
+at `etcdFsSem` (`Fs.fs_crash_interpS etcdSQ etcdCQ`: `etcdFsSem`'s crash is `OsCrash ∧ etcdCQ`, `etcdCQ` bbolt's `BoltCrashDb` since C★, 2026-11-29), the net
 extension's (`Net.net_crash_interp`: nothing), and **any** crash interpretation `C` of the issue record
 (D4b designs the one the proofs will use: the record keyed by incarnation). Over it, `DistCrashAdequacy.lean`'s
 general corollary with `Robust`'s thread bound applies (`robust_of_dist_crash_adequacy_etcdNet`, over

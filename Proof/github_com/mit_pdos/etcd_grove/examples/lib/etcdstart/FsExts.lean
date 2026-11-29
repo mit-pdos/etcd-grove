@@ -62,7 +62,10 @@ abbrev etcdSQ : Fs.StepPrem := Fs.StepPrem.and (Fs.NoIoErr allIo) (Fs.NoMapLockE
 (`bbolt.BoltCrashDb`: a meta page of such a file that validates after a crash is not torn; trusted, a property of
 etcd's programs, see its docstring and `notes/axiom-review/cstar-independent.md`). Until then none (`True`). The
 WAL's `W1` joins it as a conjunct once its restatement lands (D6 Q2; branch `etcd-safe-crash-w1/2026-11-27`).
-Satisfiable at every crash (`etcdCQ_exists`). -/
+Satisfiable at every crash (`etcdCQ_exists`). **Guard (C★ review F4):** `BoltCrashDb`'s scope is a property of
+the programs run under `etcdFsSem`: a program run under it must name no file `db` but bbolt's database opened
+writable and syncing, or a file synced before it is renamed onto `db`. True of every program under it today
+(`mvccfull`'s files are `*-N.db`); a new program under `etcdFsSem` must be checked against it. -/
 abbrev etcdCQ : Fs.OsState → Fs.OsState → Prop := fun st st' => bbolt.BoltCrashDb st st'
 
 /-- **`etcdCQ` is never vacuous at a crash** (C★'s F3): from every reachable state with a machine crash, some

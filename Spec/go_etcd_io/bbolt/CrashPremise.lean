@@ -4,7 +4,8 @@
 
 **Trusted** (a premise on the run's crash relation: C-I1's `dbCrash` takes it as `hQ`; bbolt's crash
 proof, `Proof/go_etcd_io/bbolt/Crash/`, rests on it). One definition: C-I1's `backend.BoltCrashWhole`
-abbreviates this one.
+abbreviates this one. (C★, 2026-11-29) The run's crash premise is its scoped form `BoltCrashDb` (below), for the
+files the crash's tree names `db`: `etcdCQ`, `etcdFsSem`'s (`FsExts.lean`).
 
 **The statement.** For the files of `I` (the database's inode) whose size has not changed since their
 last sync and which have no change in flight past their end, at a crash: if meta page `j < 2` of the
@@ -112,9 +113,13 @@ def DbNamed (m : Fs.Tree) (i : Fs.Ino) : Prop := ∃ j : Fs.Ino, m.entry j go!"d
 crash's durable tree names `db` (`DbNamed`). **Trusted, and a property of the program** (F1 of
 `notes/axiom-review/cstar-independent.md`): it holds of etcd's programs, where the only file named `db` is the
 member's `member/snap/db` (`storage/datadir`), written only by bbolt opened writable and syncing, or renamed onto
-`db` only after all its bytes were synced (the snapshot install's `<idx>.snap.db`, defrag's `db.tmp.*`), so that
-every candidate of its bytes is stamped 0 and the premise holds trivially; it is false of a generic program that
-names a file `db` and writes its own bytes there. -/
+`db` only after all its bytes were synced (the snapshot install's `<idx>.snap.db`, defrag's `db.tmp.*`), after
+which only bbolt, opened writable and syncing, writes it (until then every candidate of its bytes is stamped 0
+and the premise holds trivially; from bbolt's reopen on, by the header's argument); it is false of a generic
+program that names a file `db` and writes its own bytes there. The argument also rests on the environment's
+restart model: a process restart is a machine crash (`GooseLang/Ext/Fs/Impl.lean`'s header), so after a restart
+no meta write of the previous process is still under writeback when `Open`'s poison write reaches the slot
+(review `notes/axiom-review/cstar-impl.md`, F3). -/
 def BoltCrashDb (st st' : Fs.OsState) : Prop := BoltCrashWhole (DbNamed st'.fs.treeDur) st st'
 
 /-- `BoltCrashWhole` is antitone in the files it is about. -/
