@@ -16,6 +16,8 @@ whose client committed with no answer while the server has not fired them), rela
 - ghost: `pendD_alloc`, and the same steps on the invariant's contents (`pendD_fire_commit`,
   `pendDBody_intro` for L2, `pendD_fire_land`, `pendD_commitW`, `pendD_commitR`), each closing `pendDBody`;
 - masks: `pendDE` (`drvED ∪ pendDN`, the `E` of `RunStore.spec`), `lintestN_pendDE`, `pendDE_sub`.
+- the store's slot update `storeUpdD` (DESIGN §2's `storeSvc.upd`: no commit, landing, commit) over
+  lintest's update `linAUD`, and the client's choice `pendD_choice` (`Do.spec_svc`'s choice form).
 
 The statement is the design's, with the history halves kept inside `kStateD` and `pendDLib` (each holds its
 history and run) instead of spelled out.
@@ -385,6 +387,140 @@ theorem pendD_commitR (γ : KNames) (γl γp : GName) (g0 : HSt) {Sf Sl S0 : lin
   · iexact H0
   iapply pendDBody_intro γ γl γp g0 Sf _ M nx hOk'
   iframe
+
+/-! ## The store's slot update and the client's choice (DESIGN-K10-0 §2, "`storeSvc.upd` sketch") -/
+
+/-- lintest's linearization point for the input `x` over `pendDLib` (its atomic triple's update, the `▷`
+stripped), with mask `pendDE`; `K o` is what committing with `o` gives (as `remote`'s `linAU`). -/
+def linAUD (γl : GName) (g0 : HSt) (x : GoInterface) (K : GoInterface → IProp GF) : IProp GF :=
+  iprop(|={⊤ \ pendDE, ∅}=> ∃ S, pendDLib γl g0 S ∗ ∀ S' o,
+    (pendDLib γl g0 S' ∗ ⌜(pMF g0 decOp).step S (x, o) = some S'⌝) -∗ |={∅, ⊤ \ pendDE}=> K o)
+
+theorem pendDE_subN : ⊤ \ pendDE ⊆ ⊤ \ (↑pendDN : CoPset) := by
+  intro p hp
+  have h := pendDE_sub p hp
+  simp only [Std.LawfulSet.mem_diff] at h ⊢
+  exact ⟨CoPset.mem_full, h.2⟩
+
+variable {O : Type}
+
+/-- **The store's slot update** (`storeSvc.upd`, DESIGN-K10-0 §2), over the invariant's names: the
+invariant, and one of
+- no commit (a read's other attempt, or a read whose client committed with no answer): persistent, `Φ` of
+  any output from its facts (`factsOf i o`);
+- landing (a write whose client committed with no answer): its token `pendTokD γp n i`, and `Φ` from the facts;
+- commit (the answered attempt): lintest's update for `i`, and `Φ o` of the output `o` the far side returns
+  from its post at the committed answer `o_c` (`srvOk i o_c o`: Serve's post at `o_c` and the wire's
+  description of its answer) and what committing lintest with `o_c` gave.
+The names are explicit here; the service fixes them through a once-value when its wire is assembled. -/
+def storeUpdD (γ : KNames) (γl γp : GName) (g0 : HSt) (factsOf : Input → O → IProp GF)
+    (srvOk : Input → GoInterface → O → IProp GF) (i : Input) (Φ : O → IProp GF) : IProp GF :=
+  iprop(pendCtxD γ γl γp g0 ∗
+    ((⌜isWriteL i = false⌝ ∗ □ (∀ o, factsOf i o -∗ Φ o)) ∨
+     (∃ n, pendTokD γp n i ∗ (∀ o, factsOf i o -∗ Φ o)) ∨
+     (∃ K : GoInterface → IProp GF, ▷ linAUD γl g0 (boxIn i) K ∗
+       (∀ o_c o, srvOk i o_c o -∗ K o_c -∗ Φ o))))
+
+/-- A read's update with no result is persistent (`Do`'s `□ S.upd i Fu`). -/
+theorem storeUpdD_read (γ : KNames) (γl γp : GName) (g0 : HSt) (factsOf : Input → O → IProp GF)
+    (srvOk : Input → GoInterface → O → IProp GF) (i : Input) (hr : isWriteL i = false) :
+    pendCtxD (GF := GF) γ γl γp g0 ⊢ □ storeUpdD γ γl γp g0 factsOf srvOk i (factsOf i) := by
+  iintro #Hinv
+  imodintro
+  iunfold storeUpdD
+  isplitr
+  · iexact Hinv
+  ileft
+  isplitr
+  · ipureintro; exact hr
+  imodintro
+  iintro %o H
+  iexact H
+
+/-- **The client's choice** (`pendD_choice`, the analog of `remote`'s `pend_choice`), in `Do.spec_svc`'s
+choice form over `storeUpdD`: from lintest's update for `i` and a later credit, if an answer will come, the
+commit branch (lintest commits at the answered firing; `Φb o` is the far side's post with what the commit
+gave); if none will, lintest commits now with the unknown answer `ou` (a write's: an error, minting its
+pending token, the landing branch; a read's: a step that keeps every configuration, the no-commit branch). -/
+theorem pendD_choice (γ : KNames) (γl γp : GName) (g0 : HSt) (factsOf : Input → O → IProp GF)
+    (srvOk : Input → GoInterface → O → IProp GF) (Pk : List w8 → O → Prop) (i : Input)
+    (ou : GoInterface) (K : GoInterface → IProp GF)
+    (hW : isWriteL i = true → decOp (boxIn i, ou) = some (i, .err))
+    (hR : isWriteL i = false → ∃ a, decOp (boxIn i, ou) = some (i, a) ∧
+      ∀ c, linkv.PStep (kSpec g0) c i a c) :
+    ⊢ pendCtxD (GF := GF) γ γl γp g0 -∗ £ 1 -∗ ▷ linAUD γl g0 (boxIn i) K -∗
+      ∀ (known : Bool) (bs : List w8), |={⊤}=> if known then
+        (∃ Φb : O → IProp GF, storeUpdD γ γl γp g0 factsOf srvOk i Φb ∗
+          (∀ o, ⌜Pk bs o⌝ -∗ Φb o -∗ £ 1 ={⊤}=∗ ∃ o_c, srvOk i o_c o ∗ K o_c))
+        else (K ou ∗ storeUpdD γ γl γp g0 factsOf srvOk i (factsOf i)) := by
+  iintro #Hinv Hlc HU %known %bs
+  cases known with
+  | true =>
+    simp only [↓reduceIte]
+    imodintro
+    iexists (fun o => iprop(∃ o_c, srvOk i o_c o ∗ K o_c))
+    isplitl [HU]
+    · iunfold storeUpdD
+      isplitr
+      · iexact Hinv
+      iright; iright
+      iexists K
+      iframe HU
+      iintro %o_c %o Hs HK
+      iexists o_c
+      iframe
+    · iintro %o %_ H _
+      imodintro
+      iexact H
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    imod (lc_fupd_elim_later (GF := GF) (E := ⊤) (P := linAUD γl g0 (boxIn i) K)) $$ Hlc HU with HU
+    iunfold pendCtxD at Hinv
+    iinv Hinv with >Hi Hclose
+    iunfold pendDBody at Hi
+    icases Hi with ⟨%Sf, %Sl, %M, %nx, Hf, Hl, HM, %Hok⟩
+    imod (fupd_mask_subseteq pendDE_subN) with Hclose1
+    iunfold linAUD at HU
+    imod HU with ⟨%S0, H0, HK⟩
+    cases hw : isWriteL i with
+    | true =>
+      imod (pendD_commitW γ γl γp g0 Hok hw (hW hw)) $$ [Hf Hl HM H0] with ⟨%S', %Hs, H0, Htok, Hb⟩
+      · iframe
+      imod HK $$ [H0] with HK
+      · iframe H0; ipureintro; exact Hs
+      imod Hclose1 with -
+      imod Hclose $$ [Hb] with -
+      · inext; iexact Hb
+      imodintro
+      iframe HK
+      iunfold storeUpdD
+      isplitr
+      · iunfold pendCtxD; iexact Hinv
+      iright; ileft
+      iexists nx
+      iframe Htok
+      iintro %o H
+      iexact H
+    | false =>
+      obtain ⟨a, hd, hx⟩ := hR hw
+      imod (pendD_commitR γ γl γp g0 Hok hx hd) $$ [Hf Hl HM H0] with ⟨%S', %Hs, H0, Hb⟩
+      · iframe
+      imod HK $$ [H0] with HK
+      · iframe H0; ipureintro; exact Hs
+      imod Hclose1 with -
+      imod Hclose $$ [Hb] with -
+      · inext; iexact Hb
+      imodintro
+      iframe HK
+      iunfold storeUpdD
+      isplitr
+      · iunfold pendCtxD; iexact Hinv
+      ileft
+      isplitr
+      · ipureintro; exact hw
+      imodintro
+      iintro %o H
+      iexact H
 
 end defs
 
