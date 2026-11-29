@@ -365,7 +365,8 @@ theorem roOk_reachP {c : CfgM} {id : w64} {net : List Msg} {xnet : List XMsg} {v
 node but a forwarded read request (which keeps its source's `From`); a heartbeat response's
 context the cause's; without reads a heartbeat's none (`c` the cause). -/
 def MShape (md : RnMode) (id : w64) (c : Option Msg) (q : Msg) : Prop :=
-  (q.ty ≠ .readIndex → q.src = id) ∧ (NetTy md q.ty ∨ q.ty = .propose) ∧ EntsNormal q.entries ∧
+  (q.ty ≠ .readIndex → q.ty ≠ .propose → q.src = id) ∧ (NetTy md q.ty ∨ q.ty = .propose) ∧
+  EntsNormal q.entries ∧
   (q.ty = .heartbeatResp → ∃ m, c = some m ∧ m.ty = .heartbeat ∧ q.ctx = m.ctx) ∧
   (md.reads = false → q.ty = .heartbeat → q.ctx = []) ∧ (q.ty = .readIndex → MsgNums (2 ^ 61) q)
 
@@ -405,26 +406,26 @@ theorem outShape_one {id : w64} {c : Option Msg} {X : PState} {q : Msg} (hX : Ou
 theorem mshape_plain {id d t : w64} {c : Option Msg} {ty : MsgType} {rj : Bool} (hty : NetTy md ty)
     (hne : ty ≠ .heartbeatResp) (hne' : ty ≠ .heartbeat) (hri : ty ≠ .readIndex) :
     MShape md id c (Msg.plain ty id d t rj) :=
-  ⟨fun _ => rfl, .inl hty, (fun e he => by simp [Msg.plain] at he), (fun h => absurd h hne),
+  ⟨fun _ _ => rfl, .inl hty, (fun e he => by simp [Msg.plain] at he), (fun h => absurd h hne),
     (fun _ h => absurd h hne'), fun h => absurd h hri⟩
 
 theorem mshape_mk {id d t ix lt cm rh : w64} {c : Option Msg} {ty : MsgType} {rj : Bool}
     (hty : NetTy md ty) (hne : ty ≠ .heartbeatResp) (hne' : ty ≠ .heartbeat) (hri : ty ≠ .readIndex) :
     MShape md id c (Msg.mk ty id d t rj ix lt cm rh []) :=
-  ⟨fun _ => rfl, .inl hty, entsNormal_nil, fun h => absurd h hne, fun _ h => absurd h hne',
+  ⟨fun _ _ => rfl, .inl hty, entsNormal_nil, fun h => absurd h hne, fun _ h => absurd h hne',
     fun h => absurd h hri⟩
 
 /-- An append of the log (`AppOk`). -/
 theorem mshape_app {id : w64} {c : Option Msg} {X : PState} {q : Msg} (hl : EntsNormal X.log)
     (h : AppOk id X q) : MShape md id c q :=
-  ⟨fun _ => h.2.1, .inl (.inl h.1), fun e he => hl e (h.2.2.2.2.2.2.1 e he),
+  ⟨fun _ _ => h.2.1, .inl (.inl h.1), fun e he => hl e (h.2.2.2.2.2.2.1 e he),
     (fun h' => by rw [h.1] at h'; cases h'), (fun _ h' => by rw [h.1] at h'; cases h'),
     (fun h' => by rw [h.1] at h'; cases h')⟩
 
 /-- A leader's heartbeat (`HbSendOk`), with no context without reads. -/
 theorem mshape_hb {c : CfgM} {id : w64} {cm : Option Msg} {s : PState} {q : Msg}
     (h : HbSendOk c id s q) (hctx : md.reads = false → q.ctx = []) : MShape md id cm q :=
-  ⟨fun _ => h.1.2.1, .inl (by simp [NetTy, h.1.1]), by rw [h.2.2.2.1]; exact entsNormal_nil,
+  ⟨fun _ _ => h.1.2.1, .inl (by simp [NetTy, h.1.1]), by rw [h.2.2.2.1]; exact entsNormal_nil,
     (fun h' => by rw [h.1.1] at h'; cases h'), fun hr _ => hctx hr, (fun h' => by rw [h.1.1] at h'; cases h')⟩
 
 /-- A read request's answer (`RespMsg`) of requests with normal entries; there are some only with
@@ -437,7 +438,7 @@ theorem mshape_resp {id T : w64} {cm : Option Msg} {qs : List ReadReq} {q : Msg}
     cases h' : md.reads
     · rw [hrd h'] at hr; cases hr
     · rfl
-  exact ⟨fun _ => h2, .inl (by simp [NetTy, hrd', h1]), by rw [he]; exact hq r hr,
+  exact ⟨fun _ _ => h2, .inl (by simp [NetTy, hrd', h1]), by rw [he]; exact hq r hr,
     (fun h' => by rw [h1] at h'; cases h'), (fun _ h' => by rw [h1] at h'; cases h'),
     (fun h' => by rw [h1] at h'; cases h')⟩
 
@@ -472,7 +473,7 @@ theorem outShape_propose {id : w64} {c : Option Msg} {X s' : PState} {m : Msg}
       · exact (hms x hx).1
   · split at h
     · subst h
-      exact outShape_one hX ⟨fun _ => rfl, .inr rfl, hent, (fun h => by cases h), (fun _ h => by cases h),
+      exact outShape_one hX ⟨fun _ h => absurd rfl h, .inr rfl, hent, (fun h => by cases h), (fun _ h => by cases h),
         (fun h => by cases h)⟩
     · subst h; exact hX
 
@@ -555,7 +556,7 @@ theorem outShape_handle {c : CfgM} {id : w64} {cm : Option Msg} {s s' : PState} 
   · split at h
     · subst h; exact hX
     · subst h
-      exact outShape_one hX ⟨fun _ => rfl, .inl (by simp [NetTy, Msg.plain]),
+      exact outShape_one hX ⟨fun _ _ => rfl, .inl (by simp [NetTy, Msg.plain]),
         (fun e he => by simp [Msg.plain] at he), (fun _ => ⟨m, hca hty, hty, rfl⟩),
         (fun _ h => by simp [Msg.plain] at h), (fun h => by simp [Msg.plain] at h)⟩
   · split at h
@@ -642,7 +643,7 @@ theorem outShape_campaignSends {c : CfgM} {id : w64} {cm : Option Msg} {X s' : P
   rcases List.mem_append.mp (mem_psend hX hq) with hq | hq
   · rw [List.mem_singleton.mp hq] at hne; exact absurd rfl hne
   · obtain ⟨d, -, rfl⟩ := List.mem_map.mp hq
-    exact ⟨fun _ => rfl, .inl (by simp [NetTy, pvoteReq]), (fun e he => by simp [pvoteReq] at he),
+    exact ⟨fun _ _ => rfl, .inl (by simp [NetTy, pvoteReq]), (fun e he => by simp [pvoteReq] at he),
       (fun h => by simp [pvoteReq] at h), (fun _ h => by simp [pvoteReq] at h),
       (fun h => by simp [pvoteReq] at h)⟩
 
@@ -677,11 +678,11 @@ theorem outShape_tick {c : CfgM} {id : w64} {cm : Option Msg} {s s' : PState}
     rcases List.mem_append.mp (mem_psend hX hq) with hq | hq
     · rw [List.mem_singleton.mp hq] at hne; exact absurd rfl hne
     · obtain ⟨d, -, rfl⟩ := List.mem_map.mp hq
-      exact ⟨fun _ => rfl, .inl (by simp [NetTy, hpv hk]), (fun e he => by simp [pvoteReq] at he),
+      exact ⟨fun _ _ => rfl, .inl (by simp [NetTy, hpv hk]), (fun e he => by simp [pvoteReq] at he),
         (fun h => by simp at h), (fun _ h => by simp at h), (fun h => by simp at h)⟩
   · intro q hq _
     obtain ⟨hh, -, -, he, hc, -⟩ := hms q (mem_psend hX hq)
-    exact ⟨fun _ => hh.2.1, .inl (by simp [NetTy, hh.1]), (by rw [he]; exact entsNormal_nil),
+    exact ⟨fun _ _ => hh.2.1, .inl (by simp [NetTy, hh.1]), (by rw [he]; exact entsNormal_nil),
       (fun h => by rw [hh.1] at h; cases h), fun h0 _ => by rw [hc]; simp [hbCtx, hro h0 hr],
       (fun h => by rw [hh.1] at h; cases h)⟩
   · exact outShape_nil (s := pbecomeFollower s _ _) hX

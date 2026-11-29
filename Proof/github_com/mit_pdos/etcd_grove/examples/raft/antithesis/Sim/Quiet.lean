@@ -747,7 +747,8 @@ theorem quiet_reachP {S : State} {net : List Msg} {xnet : List XMsg} {n : Fin R.
   cases hr with
   | stay _ => exact QKeep.refl
   | recv m _ _ _ _ hmn hmd hm0 hty h =>
-    exact quiet_recv hc hnet hmn hmd (hnet.2.2.1 m hmn).2.1 hm0 hct hty h hro ht hl
+    exact quiet_recv hc hnet hmn hmd (fun hri => (hnet.2.2.1 m hmn).2.1 hri fun hp =>
+      hm0 hri ((hnet.2.2.1 m hmn).2.2 (.inl hp))) hm0 hct hty h hro ht hl
   | recvP m _ _ _ _ _ _ _ hpt _ h => exact quiet_recvP ht hpt h
   | tick _ _ _ h => exact quiet_tick h ht
   | propose d _ _ _ hh => exact quiet_propose hh hl
@@ -789,7 +790,7 @@ leader hint); a pre-campaign queues its self pre-vote; `Advance` queues a self-a
 at a candidate's win. -/
 theorem selfPre_reachP {net : List Msg} {xnet : List XMsg} {n : Fin R.N} {v : NodeView} {ps₁ : PState}
     (hX : v.ps.outbox = []) (hlo : LeadHint R.N (nodeId n) v.ps)
-    (hsd : ∀ m ∈ net, m.dst = nodeId n → m.ty ≠ .readIndex → m.src ≠ nodeId n)
+    (hsd : ∀ m ∈ net, m.dst = nodeId n → m.ty ≠ .readIndex → m.ty ≠ .propose → m.src ≠ nodeId n)
     (hnp : ∀ m ∈ net, m.ty = .propose → m.term = W64 0)
     (hqs : ∀ q ∈ v.qs, q.ty ≠ .preVoteResp → q.ty = .appResp ∨ q.ty = .voteResp)
     (hr : ReachP kk cf (nodeId n) net xnet v ps₁)
@@ -799,12 +800,15 @@ theorem selfPre_reachP {net : List Msg} {xnet : List XMsg} {n : Fin R.N} {v : No
   cases hr with
   | stay _ => exact hXf.pre
   | recv m _ _ _ _ hmn hmd hm0 hty h =>
-    exact (selfFree_recv hXf hty (fun hp => hm0 (by rw [hp]; decide) (hnp m hmn hp)) (hsd m hmn hmd)
+    have hnp' : m.ty ≠ .propose := fun hp => hm0 (by rw [hp]; decide) (hnp m hmn hp)
+    exact (selfFree_recv hXf hty hnp' (fun hri => hsd m hmn hmd hri hnp')
       hlo.1 hro ht h).pre
   | recvP m _ _ _ _ hmn hmd _ hpt _ h =>
     have hri : m.ty ≠ .readIndex := by
       intro he; rcases hpt with h1 | h1 <;> rw [he] at h1 <;> cases h1
-    exact (selfFree_recvP hXf (hsd m hmn hmd hri) ht hpt h).pre
+    have hnp' : m.ty ≠ .propose := by
+      intro he; rcases hpt with h1 | h1 <;> rw [he] at h1 <;> cases h1
+    exact (selfFree_recvP hXf (hsd m hmn hmd hri hnp') ht hpt h).pre
   | tick _ _ _ h => exact selfPre_tick hX ht h
   | propose d _ _ _ hh => exact (selfFree_propose hXf hlo (by simp [propMsg]) hl hh).pre
   | read d _ _ _ hh => exact (selfFree_readIdx hXf hlo.1 hh).pre
@@ -837,7 +841,7 @@ theorem reach_selfPre {msk : SimMask} (hmsk : msk ≤ mskB1) {dec : CCDec}
   obtain ⟨hmd, hbt, hpar, hspl, -⟩ := hin.b1 hmsk
   have hdur : v.dur = durOf v.r := (hv.sync (by rw [hmd]) hbt hspl hpar).2.1
   have hct : S.currentTerm[n.val]! = uint.Z v.ps.term := by rw [hv.disk.1, hdur]; rfl
-  exact selfPre_reachP hv.facts.outbox hv.leadOk (fun m hmn hmd hne => hmd ▸ (hnet.2.2.1 m hmn).2.1 hne)
+  exact selfPre_reachP hv.facts.outbox hv.leadOk (fun m hmn hmd hne hp => hmd ▸ (hnet.2.2.1 m hmn).2.1 hne hp)
     (fun m hmn hp => (hnet.2.2.1 m hmn).2.2 (.inl hp)) (fun q hq hne => ((hv.qs q hq).self hne).2.2.2.2)
     (ReachIn.toP hmsk hin hnet hv hr) hro ht hl
 

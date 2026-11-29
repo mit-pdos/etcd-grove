@@ -332,8 +332,8 @@ theorem scAsync_false {sc : Option RnMode} (h : ∀ md, sc = some md → md.asyn
 /-- The same from the absSpecs' scope premise (no snapshots, conf changes, forwarding or async
 writes). -/
 theorem scAsync_of4 {sc : Option RnMode} (h : ∀ md, sc = some md → md.snapshots = false ∧
-    md.confChanges = false ∧ md.forwarding = false ∧ md.async = false) : scAsync sc = false :=
-  scAsync_false fun md hm => (h md hm).2.2.2
+    md.confChanges = false ∧ md.async = false) : scAsync sc = false :=
+  scAsync_false fun md hm => (h md hm).2.2
 
 /-- **A `RawNode` at its protocol state** (see the file header): `ownRawNode`'s body, conjunct for
 conjunct, but `"Hpend"` with the queued states named (`pendAt`), and three conjuncts more: the

@@ -251,7 +251,8 @@ def AppRespEnd (c : CfgM) (id : w64) (s : PState) (m : Msg) (s' : PState) : Prop
 (`stepLeader`, `raft.go:1294-1340`) drops it (a transfer in progress, or `appendEntry` refusing the
 batch) or appends the conf-change loop's batch (`PropRepl`) stamped at its term and index
 (`StepC.propose`), queues the self-acknowledgement and broadcasts (`AppSendOk`); a follower with a
-leader forwards it to the leader re-addressed, its term left `0` (`stepFollower`,
+leader forwards it to the leader re-addressed, with its sender kept (`From`, or the node's id if
+unset), its term left `0` (`stepFollower`,
 `StepC.propForward`); otherwise (a candidate, a follower with no leader) it is dropped. -/
 def ProposeEnd (c : CfgM) (id : w64) (s : PState) (m : Msg) (s' : PState) : Prop :=
   if s.role = .leader then
@@ -261,8 +262,9 @@ def ProposeEnd (c : CfgM) (id : w64) (s : PState) (m : Msg) (s' : PState) : Prop
       s' = psendMsgs (pappend s (es.mapIdx (stamp s.term (plastIndex s))))
         ([pselfAck id (pappend s (es.mapIdx (stamp s.term (plastIndex s))))] ++ ms)
   else if s.role = .follower ∧ s.lead ≠ W64 0 then
-    s' = psendMsgs s [Msg.mkV .propose id s.lead (W64 0) m.reject m.index m.logterm m.commit
-                        m.rejecthint m.entries [] m.ctx]
+    -- (#44, antithesis forwarding) the sender kept (`send` stamps `From` only when unset)
+    s' = psendMsgs s [Msg.mkV .propose (if m.src = W64 0 then id else m.src) s.lead (W64 0) m.reject
+                        m.index m.logterm m.commit m.rejecthint m.entries [] m.ctx]
   else s' = s
 
 /-- (antithesis parity, design §1.2, `PreVoteEnd` there; renamed: `LemmasStepGates.lean`'s

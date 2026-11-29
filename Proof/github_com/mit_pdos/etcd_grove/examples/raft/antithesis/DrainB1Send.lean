@@ -190,6 +190,7 @@ theorem pend_shape {R : AntSim.RunCfg} {j : Fin R.N} {v : AntSim.NodeView} {q : 
   split at hp
   all_goals first
     | exact ⟨j, hp.1⟩
+    | exact hp.1
     | exact hp.2
     | exact ⟨j, hp.2.2.1⟩
     | exact ⟨j, hp.2.1.2.1⟩

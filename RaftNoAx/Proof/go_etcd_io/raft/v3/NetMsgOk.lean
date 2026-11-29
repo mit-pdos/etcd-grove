@@ -69,6 +69,17 @@ def NetMsgOk (id : w64) (st : MsgSt) : Prop :=
   -- (2026-10-22, D38a) no responses (what raft forwards must have none, `raft.Step`'s `Hnors`)
   st.resps = []
 
+/-- (#44, antithesis forwarding) **A proposal from the network**, as `RawNode.Step` takes one a
+follower forwarded: unstamped (`send` stamps no `MsgProp`, raft.go:540), from any sender (`send` stamps
+only an unset `From`, raft.go:515-517) and to any node (`stepFollower` re-addresses it; a leader
+ignores `To`); a non-empty batch short enough for `appendEntry`'s indices (`stepLeader`'s `Panicf` on an
+empty one); normal entries (a conf change's bytes decode, `ccEntsOk`, which a later stage may admit);
+no responses (`send`'s premise). Not a clause of `NetMsgOk`, which etcd's `node.Step` takes of the
+network with no tickets. -/
+def NetPropOk (st : MsgSt) : Prop :=
+  st.msg.Type' = MsgProp ∧ st.msg.Term' = W64 0 ∧ st.ents ≠ [] ∧ (st.ents.length : Int) < 2 ^ 61 ∧
+    (∀ e ∈ st.ents, e.Type' = EntryNormal) ∧ st.resps = []
+
 /-- (2026-10-22, D38a) A network message has no responses. -/
 theorem NetMsgOk.resps {id : w64} {st : MsgSt} (h : NetMsgOk id st) : st.resps = [] := by
   unfold NetMsgOk at h; exact h.2.2.2.2.2.2.2.2

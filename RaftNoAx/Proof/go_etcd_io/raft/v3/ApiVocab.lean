@@ -551,6 +551,39 @@ theorem mtypeOf_MsgReadIndex : mtypeOf MsgReadIndex = some .readIndex := rfl
 def stTks (γ : RaftNames) (st : MsgSt) : IProp GF :=
   if st.msg.Type' = MsgProp then iprop([∗list] e ∈ st.ents, entTk γ e) else iprop(emp)
 
+/-- (2026-10-29, S1) In a `dup` cluster a proposal's tickets are persistent (`propTk_persist`).
+(#44, antithesis forwarding: moved here from `InvApiView.lean`'s `entTks_persist_impl`, for
+`stTks_persist`.) -/
+theorem entTks_persist (γ : RaftNames) (h : γ.dup = true) :
+    ∀ es : List EntryM, ([∗list] e ∈ es, entTk (GF := GF) γ e) ⊢ □ [∗list] e ∈ es, entTk γ e
+  | [] => by
+    iintro -
+    imodintro
+    iapply (BigSepL.bigSepL_nil (Φ := fun _ e => entTk (GF := GF) γ e)).2
+    iempintro
+  | e :: es => by
+    iintro H
+    icases (BigSepL.bigSepL_cons (Φ := fun _ e => entTk (GF := GF) γ e)).1 $$ H with ⟨He, Hs⟩
+    ihave #Hs := entTks_persist γ h es $$ Hs
+    ihave He : □ entTk (GF := GF) γ e $$ [He]
+    · unfold entTk
+      split
+      · iclear He; imodintro; iempintro
+      · iapply propTk_persist γ _ h $$ He
+    icases He with #He
+    imodintro
+    iapply (BigSepL.bigSepL_cons (Φ := fun _ e => entTk (GF := GF) γ e)).2
+    iframe He Hs
+
+/-- (#44, antithesis forwarding) **In a `dup` cluster a message's tickets are persistent**
+(`propTk_persist`): a network may step every copy of a forwarded proposal. -/
+theorem stTks_persist (γ : RaftNames) (st : MsgSt) (h : γ.dup = true) :
+    stTks (GF := GF) γ st ⊢ □ stTks γ st := by
+  unfold stTks
+  split
+  · exact entTks_persist γ h st.ents
+  · iintro -; imodintro; iempintro
+
 
 end
 

@@ -196,7 +196,7 @@ theorem node.drain.wp_proofB2
   icases loopRestB2_dead γ j n v₀ n₀ x₀ rs x g D hsl $$ Hrest with ⟨Hdead, Hrest⟩
   wp_auto
   ihave Hrest := Hrest $$ Hdead
-  wp_apply wp_HasReady γ.R.md hs hcc hfw hasR γ.raft.raftNames rn (AntSim.nodeId j) rs r [] ip
+  wp_apply wp_HasReady γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j) rs r [] ip
     $$ [$Hrpkg $Hraw] as %b ⟨Hraw, %Hb⟩
   cases b with
   | false =>
@@ -229,9 +229,9 @@ theorem node.drain.wp_proofB2
     icases nodeMemB2_mems_nil γ j n v₀ x g rs.phs rs.dur rs.dur has hbt $$ Hmem with ⟨%Hmn, Hmem⟩
     obtain ⟨hphs, hdents, hunp, hdterm⟩ := hrv.2.2.2.2 has
     obtain ⟨hhn, hdkv, hparts⟩ := Hpv.2.2.2.2 has
-    icases h_wf γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hwf, Hraw⟩
-    icases h_ns γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hns, Hraw⟩
-    icases h_recs γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨#Hrrec, Hraw⟩
+    icases h_wf γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hwf, Hraw⟩
+    icases h_ns γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hns, Hraw⟩
+    icases h_recs γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨#Hrrec, Hraw⟩
     imod rawNode_stateNums_b1 h_wf h_ns h_recs h_lt h_ttc h_rb h_bp h_tlp γ.R.md hs hcc hfw hasR γ.raft rn
       (AntSim.nodeId j) rs r [] ip (by rw [Hγ.2.2.2.1]; exact bootLog_length_le _) Hfits
       $$ Hbud Htlb Hraw with ⟨%Hsn, Hbud, Htlb, Hraw⟩
@@ -242,11 +242,11 @@ theorem node.drain.wp_proofB2
       with ⟨%Hpk, #Hvrec, %Hvidx, Hv, Hl⟩
     ihave %Hag := recs_pair γ.raft.raftNames v₀.r.full r.p.log $$ [Hvrec Hrrec]
     · iframe Hvrec Hrrec; ipureintro; exact logIdx_of_wf Hwf.1
-    wp_apply wp_Ready γ.R.md hs hcc hfw hasR γ.raft.raftNames rn (AntSim.nodeId j) x rs r [] ip 1 g
+    wp_apply wp_Ready γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j) x rs r [] ip 1 g
       hrv.2.1 hunp Hγ.2.2.2.2.2.1 $$ [$Hrpkg $Hraw $Hgv $Hfree]
       as %rd %ce %es %rms %sts %h %steps %L %ss %W %r' %qs' %ip' Hpost
     icases Hpost with ⟨Hraw, Hlive, Henter, #Hlead, #HearlyX, #Hsnapto, #Hsrcs, #Hss, #Hce, #Hcommitted,
-      #Hents, Hmsgs, Hmsgs_cap, Hmsgs_own, Hmsgs_cred, %Hmsgs_term, Hsnapz, %Hpsn, #Hrs, #Hrs_ok,
+      #Hents, Hmsgs, Hmsgs_cap, Hmsgs_own, Hmsgs_cred, -, %Hmsgs_term, Hsnapz, %Hpsn, #Hrs, #Hrs_ok,
       #Hhard, #Hhsw, Happ, #Hfrz, #Hdk, %Hout⟩
     obtain ⟨hr', hqs', hro, hfirst, hip', hhne, habs, hxok, htr, hxz, hpk, hsts⟩ := Hout γ.R.md rfl
     have hL : L = none := hro.2.2.2.2.2.2.2.2
