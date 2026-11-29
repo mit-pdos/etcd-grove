@@ -1028,3 +1028,24 @@ reader text; no `sorry` added.
   on fk-lean2: `WalTester/Code/.../examples/etcd/wal.lean` only). The tester's Lean model
   (`WalTester/.../wal/Defs.lean`: `tReadEnt` over the pair, `tSnapDisc`, `tFoldChkFrom … (d := false)`) changed the
   same way, NOT yet checked (it imports `SimFold`, which does not build).
+
+**Differential runs (coordinator-E's condition 3).** Against the pinned fixed fork (`fff4e9f06`, `examples/go.mod`),
+`ref.go` changed: `TestDirOk`, `TestMainCheck`, `TestDebugImage` pass. `TestRobust` batch (`/shared/tmp/r315runs.sh`,
+output `/shared/tmp/r315runs.out`; posix -fz -fn -purgeok, the same -target, kill -target, ordered, posix -killpl 0.3
+-killtarget; 30-50 chains each) still running at the handoff: the next session reads the output and records
+violations/harness errors (expected 0) here.
+
+### Next session (R3-16)
+
+1. Read `/shared/tmp/r315runs.out`; record the results above (rerun the script if it was cut short).
+2. WalTester's Lean port, in import order: `SimFold` (first errors `:102`, `:121-139`: main-tree `readEnt` now
+   takes `(ents, d)`; port as R3-14 did `WalHistLemmas`/`WalLinkPure`, the fold lemmas over `d`; `walFoldChkFrom_mono`
+   is in `InvWalCrashPure` if needed, move it down to `WalHistLemmas` rather than importing), then `Defs` (changed,
+   unchecked), `MemberSim`, `ReadsBack`, `RefLemmas` (45 mentions of `tReadEnt`/`tFoldChkFrom`/`tSaveSnap`),
+   `RestartPure`/`RestartOk`/`RestartLive`, `walFold`, `walSaveSnap`; specs and proofs `readEnt` (Go now returns
+   `(ents, d, ok)`: `entsRes` over `Option (List TEnt × Bool)`), `walFoldChk`, `walReadFrom`, and a NEW
+   `walSnapDisc` spec+proof (then `etc/gen-link.py --durable`).
+3. Task 5: `etc/importers.py --leaves` lake build on fk-lean2 (build lock, `systemd-run --scope -p MemoryMax=55G`,
+   `--packages`). The host worktree is not a git checkout of HEAD: sync with `git diff --name-only 2062e832de HEAD`
+   plus the working changes (R3-15 did, through `3b1e5d54ae`); a truncated
+   `.lake/build/ir/.../apply/AuthDerive.setup.json` (from a disk-full) was removed there.
