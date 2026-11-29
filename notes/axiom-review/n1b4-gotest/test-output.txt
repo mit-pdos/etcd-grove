@@ -1,0 +1,32 @@
+=== RUN   TestRoundTrip
+    roundtrip_test.go:127: DeleteRange end=nil    ends=1: decoded "" (nil: true)
+    roundtrip_test.go:127: TxnCompare  end=nil    ends=1: decoded "" (nil: true)
+    roundtrip_test.go:127: TxnOps      end=nil    ends=3: decoded "" (nil: true)
+    roundtrip_test.go:127: TxnNested   end=nil    ends=3: decoded "" (nil: true)
+    roundtrip_test.go:127: Range       end=nil    ends=1: decoded "" (nil: true)
+    roundtrip_test.go:127: Range       end=empty  ends=1: decoded "" (nil: true)
+    roundtrip_test.go:127: DeleteRange end=empty  ends=1: decoded "" (nil: true)
+    roundtrip_test.go:127: TxnCompare  end=empty  ends=1: decoded "" (nil: true)
+    roundtrip_test.go:127: TxnOps      end=empty  ends=3: decoded "" (nil: true)
+    roundtrip_test.go:127: TxnNested   end=empty  ends=3: decoded "" (nil: true)
+    roundtrip_test.go:127: Range       end=zero   ends=1: decoded "\x00" (nil: false)
+    roundtrip_test.go:127: DeleteRange end=zero   ends=1: decoded "\x00" (nil: false)
+    roundtrip_test.go:127: TxnCompare  end=zero   ends=1: decoded "\x00" (nil: false)
+    roundtrip_test.go:127: TxnOps      end=zero   ends=3: decoded "\x00" (nil: false)
+    roundtrip_test.go:127: TxnNested   end=zero   ends=3: decoded "\x00" (nil: false)
+    roundtrip_test.go:127: Range       end=a-zero ends=1: decoded "a\x00" (nil: false)
+    roundtrip_test.go:127: DeleteRange end=a-zero ends=1: decoded "a\x00" (nil: false)
+    roundtrip_test.go:127: TxnCompare  end=a-zero ends=1: decoded "a\x00" (nil: false)
+    roundtrip_test.go:127: TxnOps      end=a-zero ends=3: decoded "a\x00" (nil: false)
+    roundtrip_test.go:127: TxnNested   end=a-zero ends=3: decoded "a\x00" (nil: false)
+    roundtrip_test.go:127: Range       end=z      ends=1: decoded "z" (nil: false)
+    roundtrip_test.go:127: DeleteRange end=z      ends=1: decoded "z" (nil: false)
+    roundtrip_test.go:127: TxnCompare  end=z      ends=1: decoded "z" (nil: false)
+    roundtrip_test.go:127: TxnOps      end=z      ends=3: decoded "z" (nil: false)
+    roundtrip_test.go:127: TxnNested   end=z      ends=3: decoded "z" (nil: false)
+--- PASS: TestRoundTrip (0.00s)
+=== RUN   TestExplicitEmptyField
+    roundtrip_test.go:159: explicit zero-length range_end: decoded nil in RangeRequest, DeleteRangeRequest, Compare, IRR.Range
+--- PASS: TestExplicitEmptyField (0.00s)
+PASS
+ok  	n1b4review	0.006s

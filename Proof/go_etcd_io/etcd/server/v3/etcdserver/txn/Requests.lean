@@ -25,7 +25,14 @@ no upper bound (`treeIndex.Range`/`unsafeVisit`'s `len(end) > 0`; mvcc's `rangeA
 `nil`, `[0]` if it is empty but not `nil` (no upper bound, as mvcc reads it), its contents
 otherwise; on a request decoded from the wire (protobuf-go decodes an empty proto3 `bytes`
 field as `nil`) the denotation is the client's. A comparison's range end is read the same way
-(`applyCompare` also calls `mkGteRange`).
+(`applyCompare` also calls `mkGteRange`). **The predicates hold of a `nil` or non-empty `RangeEnd`
+only** (`⌜esl = slice.nil ∨ e ≠ []⌝`, the last conjunct; nomode N1b-4, SpecPlan's `endsOk`): what
+protobuf-go decodes (an empty proto3 `bytes` field is `nil`), so the denotation is the contents
+(`rangeEndOf_ok`), the one byte `"\x00"` is `[0]` (every key from the key on, as `mkGteRange`, the
+auth store's `isOpenEnded` and the watch read it), and the wire keeps it
+(`notes/axiom-review/n1b4-gotest/`). A non-`nil` empty end, which only a request built in the
+process can have and which Go itself reads two ways (mvcc: no upper bound; the auth checks: the key
+alone), is outside them.
 
 **Sort** (`rangeOpOf`): `sortSet` iff the order or the target is not zero (the client sends both
 zero when it sets no sort); `OpFull.effSortOrder` then is the server's: no order and a target
@@ -87,6 +94,19 @@ client model's `inRange`: the key alone (`[]`) if `sl` is `nil`; every key from 
 otherwise (`[0]` itself included: `mkGteRange` makes it the empty non-nil slice). -/
 def rangeEndOf (sl : GoSlice) (e : GoString) : GoString :=
   if sl = slice.nil then [] else if e = [] then [W8 0] else e
+
+/-- **The range end of a decoded request is its contents** (the predicates' last conjunct, see the
+file header): a `nil` slice has none, a non-empty one is read as it is. -/
+theorem rangeEndOf_ok (sl : GoSlice) (e : GoString) (hl : e.length = sint.nat sl.len)
+    (h : sl = slice.nil ∨ e ≠ []) : rangeEndOf sl e = e := by
+  unfold rangeEndOf
+  by_cases h1 : sl = slice.nil
+  · subst h1
+    simp only [↓reduceIte]
+    have : e.length = 0 := by rw [hl]; rfl
+    exact (List.length_eq_zero_iff.1 this).symm
+  · have h2 : e ≠ [] := h.resolve_left h1
+    simp [h1, h2]
 
 /-- The get a `*pb.RangeRequest` with these fields denotes (`re`: its `rangeEndOf`). -/
 def rangeOpOf (key re : GoString) (rev limit : w64) (order target : w32)
@@ -174,7 +194,8 @@ variable [sem : go.Semantics]
 
 /-! ## The requests in the heap -/
 
-/-- The `*pb.RangeRequest` `r` (not nil) denotes the get `o`: its fields, read-only. -/
+/-- The `*pb.RangeRequest` `r` (not nil) denotes the get `o`: its fields, read-only; its range end
+`nil` or not empty (see the file header). -/
 def rangeRequestIs (r : Loc) (o : OpFull) : IProp GF :=
   iprop(⌜r ≠ null⌝ ∗ ∃ (ksl esl : GoSlice) (k e : GoString) (rev limit : w64)
       (order target : w32) (ser ko co : Bool) (minM maxM minC maxC : w64),
@@ -192,7 +213,7 @@ def rangeRequestIs (r : Loc) (o : OpFull) : IProp GF :=
     structFieldRef etcdserverpb.RangeRequest go!"MinCreateRevision" r ↦□ minC ∗
     structFieldRef etcdserverpb.RangeRequest go!"MaxCreateRevision" r ↦□ maxC ∗
     ⌜o = rangeOpOf k (rangeEndOf esl e) rev limit order target ser ko co minM maxM minC maxC⌝ ∗
-    ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝)
+    ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝ ∗ ⌜esl = slice.nil ∨ e ≠ []⌝)
 
 instance rangeRequestIs_persistent (r : Loc) (o : OpFull) :
     Persistent (rangeRequestIs (GF := GF) r o) := by
@@ -224,7 +245,8 @@ def deleteRangeRequestIs (d : Loc) (o : OpFull) : IProp GF :=
     structFieldRef etcdserverpb.DeleteRangeRequest go!"Key" d ↦□ ksl ∗ ksl ↦*□ k ∗
     structFieldRef etcdserverpb.DeleteRangeRequest go!"RangeEnd" d ↦□ esl ∗ esl ↦*□ e ∗
     structFieldRef etcdserverpb.DeleteRangeRequest go!"PrevKv" d ↦□ pk ∗
-    ⌜o = deleteOpOf k (rangeEndOf esl e) pk⌝ ∗ ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝)
+    ⌜o = deleteOpOf k (rangeEndOf esl e) pk⌝ ∗ ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝ ∗
+    ⌜esl = slice.nil ∨ e ≠ []⌝)
 
 instance deleteRangeRequestIs_persistent (d : Loc) (o : OpFull) :
     Persistent (deleteRangeRequestIs (GF := GF) d o) := by
@@ -244,7 +266,7 @@ def compareIs (c : Loc) (cm : CmpModel) : IProp GF :=
     ⌜cm.rangeEnd = rangeEndOf esl e⌝ ∗
     structFieldRef etcdserverpb.Compare go!"TargetUnion" c ↦□ u ∗ compareUnionAt u cm ∗
     ⌜∀ (t : go.GoType) (w : Loc), u = interface.mkOk t #w → w ≠ null⌝ ∗
-    ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝)
+    ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝ ∗ ⌜esl = slice.nil ∨ e ≠ []⌝)
 
 instance compareIs_persistent (c : Loc) (cm : CmpModel) :
     Persistent (compareIs (GF := GF) c cm) := by

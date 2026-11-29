@@ -263,10 +263,9 @@ theorem putPermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp
     simp only [irrPut, Option.some.injEq] at hop'
     subst hop'
     exact Hl
-  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_, ?_,
+  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
     rqShape_of_plain _ hpl (by rw [hk]; decide), rfl⟩
-  · unfold reqKVOp; rw [hk]; rfl
-  · refine ⟨?_, ?_, ?_⟩ <;> intro _ h <;> simp [irrPut, apply.irrEmpty] at h
+  unfold reqKVOp; rw [hk]; rfl
 
 /-- **A delete's permission is its proposal's** (2026-10-15, unit T2). -/
 theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF)
@@ -275,7 +274,7 @@ theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IP
       reqPropOk γk (irrDeleteRange op) (fun L => kvRes γc Q (kvStateOf (kvModel γk L))) := by
   unfold deletePermit
   iintro H; iapply reqPropOk_of_W; iunfold reqPropOkW; irevert H
-  iintro ⟨%Hz, Hau⟩
+  iintro Hau
   iright; iright
   iexists .deleteRange op, Q, γc
   iframe Hau
@@ -287,13 +286,9 @@ theorem deletePermit_reqPropOk (γk : KVNames) (op : OpFull) (Q : KVState → IP
     rw [hk]
     exact ⟨by simp [apply.noSideEffect, irrDeleteRange, apply.irrEmpty],
       by simp [apply.needAdminPermission, irrDeleteRange, apply.irrEmpty]⟩
-  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_, ?_,
+  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
     rqShape_of_plain _ hpl (by rw [hk]; decide), rfl⟩
-  · unfold reqKVOp; rw [hk]; rfl
-  · refine ⟨?_, ?_, ?_⟩
-    · intro _ h; simp [irrDeleteRange, apply.irrEmpty] at h
-    · intro o h; simp only [irrDeleteRange, Option.some.injEq] at h; subst h; exact Hz
-    · intro _ h; simp [irrDeleteRange, apply.irrEmpty] at h
+  unfold reqKVOp; rw [hk]; rfl
 
 /-- **A writing transaction's permission is its proposal's** (2026-10-15, unit T2). -/
 theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState → IProp GF)
@@ -315,15 +310,11 @@ theorem txnPermit_reqPropOk (γk : KVNames) (tw : txn.TxnModelW) (Q : KVState �
     refine ⟨by simp [apply.noSideEffect, irrTxn, apply.irrEmpty],
       by simp [apply.needAdminPermission, irrTxn, apply.irrEmpty], ?_⟩
     intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.1
-  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_, ?_,
+  refine ⟨⟨hpl, putgetKind_kv _ (by simp only [hk]; simp)⟩, ?_,
     rqShape_of_txn _ hpl hk ?_ ?_, rfl⟩
   · unfold reqKVOp; rw [hk]; rfl
-  · refine ⟨?_, ?_, ?_⟩
-    · intro _ h; simp [irrTxn, apply.irrEmpty] at h
-    · intro _ h; simp [irrTxn, apply.irrEmpty] at h
-    · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.1
-  · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.2.1
-  · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.2.2
+  · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.1
+  · intro t' h; simp only [irrTxn_txn, Option.some.injEq] at h; subst h; exact Ht.2.2
 
 end defs
 
@@ -545,7 +536,7 @@ documented behavior for a timeout). -/
 def srvMaybeDeposited (ρ : ReqNames) (rq : apply.IRRModel) : IProp GF :=
   iprop(∃ proposed : Bool, if proposed then iprop(∃ (d : List w8) (hm : apply.HeaderModel)
       (rq' : apply.IRRModel), srvDeposited ρ.raft d ∗
-      ⌜apply.irrDecode d = some rq' ∧ irrWireOf (apply.withHeader rq hm) rq'⌝)
+      ⌜apply.irrDecode d = some rq' ∧ rq' = apply.withHeader rq hm⌝)
     else iprop(True))
 
 /-- **The apply thread's answer to `rq'` was a success** with the response `resp`: it dispatched

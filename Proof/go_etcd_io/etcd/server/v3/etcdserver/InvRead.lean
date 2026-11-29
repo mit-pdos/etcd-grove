@@ -234,8 +234,7 @@ def txnReadOk (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (t 
     txn.respHdrOwn (structFieldRef etcdserverpb.TxnResponse go!"Header" resp))
 
 /-- **A successful writing `Txn` of `t`** (as `Put`'s and `DeleteRange`'s): the request the
-proposed data decode to (`rq'`, whose transaction `t'` is `t` unless a range end is `[0]`,
-`irrWireOf`; the request proposed is of the wire transaction `tw` whose model `t` is, E3e) was dispatched by the apply thread at the KV state `x` to `x'` and applied
+proposed data decode to (`rq'`, the stamped request, whose transaction `t'` is `t`; the request proposed is of the wire transaction `tw` whose model `t` is, E3e) was dispatched by the apply thread at the KV state `x` to `x'` and applied
 (`applied l false`), possibly with header-only ranges (`skip`: `SkipRangeExecution`; the apply
 loops call `IsRegistered` knowing nothing of the id's registration, so the model admits it; at a
 known registration `request_delivered` excludes it unless the registration is gone), the response the
@@ -251,8 +250,8 @@ def txnAppliedOk (E : apply.AEnv GF) (γw : ReadNames) (F : mvcc.Log) (t : TxnMo
     (Q : KVState → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (rq' : apply.IRRModel) (t' : TxnModel)
       (x x' : apply.ApplyKV) (l : mvcc.Log) (skip : Bool),
-    ⌜tw.toModel = t ∧ irrWireOf (apply.withHeader (irrTxn tw) hm) rq' ∧ rq'.txn = some t' ∧
-      (irrNoZeroEnd (irrTxn tw) → t' = t) ∧
+    ⌜tw.toModel = t ∧ rq' = apply.withHeader (irrTxn tw) hm ∧ rq'.txn = some t' ∧
+      t' = t ∧
       apply.applyStep rq' true x x' (.dispatched (.applied l false) skip) ∧ F <+: x.log ∧
       skip = false⌝ ∗
     apply.txnOutcomeIs x.log t' skip resp GoInterface.nil (.applied l false) ∗
@@ -270,7 +269,7 @@ def txnErrOk (E : apply.AEnv GF) (ρ : ReqNames) (F : mvcc.Log) (t : TxnModel) (
     IProp GF :=
   iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
     ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-      ⌜irrWireOf (apply.withHeader (irrTxn tw) hm) rq'⌝ ∗ appliedErr E rq' F err) ∨
+      ⌜rq' = apply.withHeader (irrTxn tw) hm⌝ ∗ appliedErr E rq' F err) ∨
     srvMaybeDeposited ρ (irrTxn tw)))
 
 /-- The future revision at the log `log` (`txn.rangeResult`'s first case): the request's revision

@@ -98,7 +98,7 @@ theorem Compare.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
       · ipureintro; exact Hnn
       iexists ksl, esl, interface.mkOk etcdserverpb.Compare_Value.ty.PointerType #w
       iframe #
-      ipureintro; exact Or.inr rfl
+      ipureintro; exact ⟨rfl, Or.inr rfl⟩
     case version =>
       obtain ⟨n, hv, rfl⟩ := Harg
       try wp_auto
@@ -129,7 +129,7 @@ theorem Compare.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
       · ipureintro; exact Hnn
       iexists ksl, esl, interface.mkOk etcdserverpb.Compare_Version.ty.PointerType #w
       iframe #
-      ipureintro; exact Or.inr rfl
+      ipureintro; exact ⟨rfl, Or.inr rfl⟩
     case create =>
       obtain ⟨n, hv, rfl⟩ := Harg
       try wp_auto
@@ -160,7 +160,7 @@ theorem Compare.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
       · ipureintro; exact Hnn
       iexists ksl, esl, interface.mkOk etcdserverpb.Compare_CreateRevision.ty.PointerType #w
       iframe #
-      ipureintro; exact Or.inr rfl
+      ipureintro; exact ⟨rfl, Or.inr rfl⟩
     case mod =>
       obtain ⟨n, hv, rfl⟩ := Harg
       try wp_auto
@@ -191,7 +191,7 @@ theorem Compare.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
       · ipureintro; exact Hnn
       iexists ksl, esl, interface.mkOk etcdserverpb.Compare_ModRevision.ty.PointerType #w
       iframe #
-      ipureintro; exact Or.inr rfl
+      ipureintro; exact ⟨rfl, Or.inr rfl⟩
     case lease =>
       obtain ⟨n, hv, rfl⟩ := Harg
       try wp_auto
@@ -222,7 +222,7 @@ theorem Compare.wp_proof (wp_Clone : Cmp.Clone.spec (GF := GF) (hG := hG))
       · ipureintro; exact Hnn
       iexists ksl, esl, interface.mkOk etcdserverpb.Compare_Lease.ty.PointerType #w
       iframe #
-      ipureintro; exact Or.inr rfl)
+      ipureintro; exact ⟨rfl, Or.inr rfl⟩)
 
 
 end proof

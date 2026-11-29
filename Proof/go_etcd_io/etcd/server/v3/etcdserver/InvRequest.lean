@@ -82,6 +82,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVKeys
 public import Proof.go_etcd_io.etcd.server.v3.auth.WhyDefs
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.RestoreChunks
 public import Spec.google_golang_org.protobuf.proto.MarshalIRR
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.DistWireDefs
 public import Perennial.Std.Word.LittleEndian
 public import Proof.context.LibKeys
 public import Perennial.Ghost.SavedProp
@@ -128,12 +129,10 @@ variable [GooseExts]
 
 /-- **An attribute request names a member of `S`** (the cluster-rows stage): a request `dispatch`
 sends to `ClusterMemberAttrSet` has its member in `S` (raft's configuration, the server's static
-membership), and it has no range end `[0]` (`irrNoZeroEnd`: the wire then decodes the request
-itself, `attrIdOk_wire`; a cluster kind wins `dispatchKind` over a range's). Any other request:
-nothing. -/
+membership). Any other request: nothing. -/
 def attrIdOk (S : GSet w64) (rq : apply.IRRModel) : Prop :=
   apply.dispatchKind rq = .clusterMemberAttrSet →
-    irrNoZeroEnd rq ∧ ∀ a, rq.clusterMemberAttrSet = some a → a.memberID ∈ S
+    ∀ a, rq.clusterMemberAttrSet = some a → a.memberID ∈ S
 
 theorem attrIdOk_of_kind (S : GSet w64) (rq : apply.IRRModel)
     (h : apply.dispatchKind rq ≠ .clusterMemberAttrSet) : attrIdOk S rq := fun hk => absurd hk h
@@ -1452,44 +1451,38 @@ lease): the lease `0`, and its client's update; since 2026-10-19 (D21 M6) fired 
 def putPermit (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜op.leaseID = W64 0⌝ ∗ kvOpAu1 γk (.put op) Q)
 
-/-- **What a delete of `op` needs** (2026-10-15, unit T2): its range end not `[0]` (the wire
-keeps it: `irrWireOf`), and its client's update, fired at most once (`kvOpAu1`, as a put's
-since D21 M6; 2026-10-20, linkv-txn stage A). -/
+/-- **What a delete of `op` needs** (2026-10-15, unit T2): its client's update, fired at most once
+(`kvOpAu1`, as a put's since D21 M6; 2026-10-20, linkv-txn stage A). (Until N1b-4 also its range
+end not `[0]`.) -/
 def deletePermit (γk : KVNames) (op : OpFull) (Q : KVState → IProp GF) : IProp GF :=
-  iprop(⌜op.base.rangeEnd ≠ [W8 0]⌝ ∗ kvOpAu1 γk (.deleteRange op) Q)
-
-/-- No range end of a transaction's comparisons and operations is `[0]` (`irrNoZeroEnd` of its
-request: the wire keeps it). -/
-def txnNoZeroEnd (t : TxnModel) : Prop :=
-  (∀ c ∈ t.cmps, c.rangeEnd ≠ [W8 0]) ∧ txnOpsNoZeroEnd t.thenOps ∧ txnOpsNoZeroEnd t.elseOps
+  iprop(kvOpAu1 γk (.deleteRange op) Q)
 
 /-- **What a writing transaction `t` needs** (2026-10-15, unit T2): plain (`txn.txnPlain`: its
-gets at revision `0`, its puts with no lease and no `IgnoreLease`), no range end `[0]`, and its
-client's update; since D19c (2026-10-18) its shape (`txn.txnShape`: the apply's premise but for
+gets at revision `0`, its puts with no lease and no `IgnoreLease`; until N1b-4 also no range end
+`[0]`), and its client's update; since D19c (2026-10-18) its shape (`txn.txnShape`: the apply's premise but for
 its size clauses, which the gRPC layer's checks give, `v3rpc.txnShape_of_check`). Since
 2026-10-20 (linkv-txn stage A) the update is fired at most once (`kvOpAu1`, as a put's). -/
 def txnPermit (γk : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
-  iprop(⌜txn.txnPlain t ∧ txnNoZeroEnd t ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗ kvOpAu1 γk (.txn t) Q)
+  iprop(⌜txn.txnPlain t ∧ txn.txnShape t ∧ txn.txnKeysNodup t⌝ ∗ kvOpAu1 γk (.txn t) Q)
 
 /-- **What a proposal of `rq` needs** (2026-10-14, unit T1; 2026-10-15, unit T2: every plain
 write), with the result `Qr` its update gives: a plain request with no KV write (no put, no
 delete, no transaction: `Qr` trivial); or a plain request of the KV operation `op` (`reqKVOp`),
-no range end of it `[0]` (so the wire keeps it, `irrWireOf`), with its client's update (`Qr L`
-the client's `□ Q` at the state of `L`'s model). Since D19c (2026-10-18) either of a good shape
-(`rqShape`: the apply's premise at every log but for its size clauses) and, the first, with no
-range end `[0]` either. Since D19q (2026-10-18) plain (`plainReq`). (M2's apply side, item 6: the
+with its client's update (`Qr L` the client's `□ Q` at the state of `L`'s model). Since D19c
+(2026-10-18) either of a good shape (`rqShape`: the apply's premise at every log but for its size
+clauses). (Until N1b-4 also no range end `[0]`.) Since D19q (2026-10-18) plain (`plainReq`). (M2's apply side, item 6: the
 write forms, `reqPropOk`'s first disjunct.) -/
 def reqPropOkW (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
     IProp GF :=
-  iprop((⌜plainReq rq ∧ ¬ writeKind (apply.dispatchKind rq) ∧ irrNoZeroEnd rq ∧ rqShape γk.lm rq ∧
+  iprop((⌜plainReq rq ∧ ¬ writeKind (apply.dispatchKind rq) ∧ rqShape γk.lm rq ∧
       Qr = fun _ => iprop(True)⌝) ∨
     (∃ (op : KVOp) (Q : KVState → IProp GF), ⌜plainReq rq ∧ reqKVOp rq = some op ∧
-        irrNoZeroEnd rq ∧ rqShape γk.lm rq ∧ Qr = fun L => iprop(□ Q (kvStateOf (kvModel γk L)))⌝ ∗
+        rqShape γk.lm rq ∧ Qr = fun L => iprop(□ Q (kvStateOf (kvModel γk L)))⌝ ∗
       kvOpAu γk op Q) ∨
     -- (2026-10-19, D21 M6) its client's update fired at most once, the result left at the
     -- token `γc` (`kvRes`)
     (∃ (op : KVOp) (Q : KVState → IProp GF) (γc : GName), ⌜plainReq rq ∧
-        reqKVOp rq = some op ∧ irrNoZeroEnd rq ∧ rqShape γk.lm rq ∧
+        reqKVOp rq = some op ∧ rqShape γk.lm rq ∧
         Qr = fun L => kvRes γc Q (kvStateOf (kvModel γk L))⌝ ∗
       kvOpAu1 γk op Q))
 
@@ -1756,10 +1749,10 @@ KV invariant (`kvGrantIds`). -/
 def reqPropOk (γk : KVNames) (rq : apply.IRRModel) (Qr : List EntryModel → IProp GF) :
     IProp GF :=
   iprop(reqPropOkW γk rq Qr ∨
-    (⌜γk.cmp = true ∧ compactPropOk rq ∧ rqShape γk.lm rq ∧ irrNoZeroEnd rq ∧
+    (⌜γk.cmp = true ∧ compactPropOk rq ∧ rqShape γk.lm rq ∧
         Qr = fun _ => iprop(True)⌝ ∗
       ∃ r : w64, ⌜rq.compaction = some r⌝ ∗ kvRevLbZ γk (sint.Z r + γk.cret)) ∨
-    ⌜(grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq) ∧ rqShape γk.lm rq ∧ irrNoZeroEnd rq ∧
+    ⌜(grantPropOk γk.lm rq ∨ revokePropOk γk.lm rq) ∧ rqShape γk.lm rq ∧
       Qr = fun _ => iprop(True)⌝ ∗ grantIdOwn γk rq)
 
 /-- The write forms are proposals. -/
@@ -2779,7 +2772,7 @@ def raftPropose (γ : ServerRaftNames) (n : GoInterface) : IProp GF :=
         (data : List w8) (Q : List EntryModel → IProp GF),
       -- (2026-10-16, stage R7b, B3) non-empty data: raft's `node.Propose` wants it (D6: an empty
       -- proposal would be a leader's own entry); the server's request marshals to a non-empty
-      -- string (`irrWireOf`, `processInternalRaftRequestOnce`); (raft-entsize §3, 2026-11-10) at
+      -- string (`processInternalRaftRequestOnce`); (raft-entsize §3, 2026-11-10) at
       -- most `2^27` bytes (`processInternalRaftRequestOnce`'s `MaxRequestBytes` check, under
       -- `etcdMaxRequestBytesOk`): within the cluster's bound on proposed data (`maxData = 2^30`)
       {{ mvcc.txnCtx ctx cd ∗ data_sl ↦*□ data ∗ ⌜data ≠ []⌝ ∗ ⌜data.length ≤ 2 ^ 27⌝ ∗

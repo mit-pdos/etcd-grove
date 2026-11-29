@@ -72,13 +72,11 @@ theorem isServerRead_kvInvs (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   iintro ⟨%v, ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #H, -⟩⟩
   iexact H
 
-/-- **`Compact`'s request is a compaction of a good shape** with no range end `[0]`. -/
-theorem irrCompaction_shape (rev : w64) :
-    rqShape .none (irrCompaction rev) ∧ irrNoZeroEnd (irrCompaction rev) := by
+/-- **`Compact`'s request is a compaction of a good shape**. -/
+theorem irrCompaction_shape (rev : w64) : rqShape .none (irrCompaction rev) := by
   have hk : apply.dispatchKind (irrCompaction rev) = .compaction := by
     simp [apply.dispatchKind, irrCompaction, apply.irrEmpty]
-  refine ⟨⟨fun on => ⟨by rw [hk]; decide, fun h => by rw [hk] at h; cases h⟩, fun log _ => ?_⟩,
-    by refine ⟨?_, ?_, ?_⟩ <;> intro _ h <;> simp_all [irrCompaction, apply.irrEmpty]⟩
+  refine ⟨fun on => ⟨by rw [hk]; decide, fun h => by rw [hk] at h; cases h⟩, fun log _ => ?_⟩
   unfold apply.rqOk; rw [hk]; trivial
 
 /-- **The result of a compaction the request path reports** (`compactResultIs`, item 2's answer): a
@@ -86,10 +84,9 @@ compaction in M2's scope is neither skipped nor rejected, so `Apply` dispatched 
 the response, owned, or an error with no trace; the trace, on success, the result's. -/
 theorem compactResultIs_of (E : apply.AEnv GF) (γr : ReadNames) (rq rq' : apply.IRRModel)
     (hm : apply.HeaderModel) (F : mvcc.Log) (res : Loc) (lb : mvcc.Log) (hc : compactPropOk rq)
-    (hz : irrNoZeroEnd rq) (hw : irrWireOf (apply.withHeader rq hm) rq') :
+    (hw : rq' = apply.withHeader rq hm) :
     apply.resTrace (GF := GF) res ∗ resultIsW E γr rq' F res lb ⊢ compactResultIs res := by
-  have he := irrWireOf_eq rq rq' hm hw hz
-  subst he
+  subst hw
   have hk : apply.dispatchKind (apply.withHeader rq hm) = .compaction := hc.1.1
   have hna : apply.needAdminPermission (apply.withHeader rq hm) = false := hc.2.2
   iintro ⟨Htr, Hres⟩
@@ -384,7 +381,7 @@ theorem EtcdServer.Compact.wp_proof
     · iunfold reqPropOk
       iright; ileft
       isplitr
-      · ipureintro; exact ⟨Hkcmp.trans Hcmp, hcp, rqShape_mono _ _ hsh.1, hsh.2, rfl⟩
+      · ipureintro; exact ⟨Hkcmp.trans Hcmp, hcp, rqShape_mono _ _ hsh, rfl⟩
       iexists rv.Revision'
       isplitr
       · ipureintro; rfl
@@ -394,7 +391,7 @@ theorem EtcdServer.Compact.wp_proof
   icases Hres with (⟨%Herr, %hm, %rq', %Hw, Htrr0, %lb, Hres0, -⟩ | ⟨⟨%Hrn, %Hne⟩, #HaE, -⟩)
   · -- proposed: the apply thread's result, with its trace
     subst Herr
-    ihave Hcr := compactResultIs_of E ρ.rd (irrCompaction rv.Revision') rq' hm [] res lb hcp hsh.2 Hw
+    ihave Hcr := compactResultIs_of E ρ.rd (irrCompaction rv.Revision') rq' hm [] res lb hcp Hw
       $$ [$Htrr0 $Hres0]
     iunfold compactResultIs at Hcr
     icases Hcr with ⟨%Hresnn, %av, #Hav, Htrr, Hbr⟩

@@ -201,9 +201,8 @@ theorem client_Delete_dist_law_holds (hDel : kv.Delete.spec (GF := GF) (hG := hG
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl, ?_⟩
-      · simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
-      · simp [op_simps, deleteWireOf, txn.deleteOpOf]
+      refine ⟨?_, rfl⟩
+      simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
     isplitl [Hau]
     · iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
@@ -282,7 +281,7 @@ theorem txn_Commit_dist_law_holds (hCommit : txn.Commit.spec (GF := GF) (hG := h
       simp only [↓reduceIte]
       iright; iright
       isplitl []
-      · ipureintro; exact ⟨hro, linkv.txnPlain_txnOf cs t e, txnNoZeroEnd_txnOf cs t e⟩
+      · ipureintro; exact ⟨hro, linkv.txnPlain_txnOf cs t e⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iExactEq Hau; rfl

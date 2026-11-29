@@ -45,7 +45,9 @@ theorem authClient.RoleGrantPermission.wp_proof
   · iframe «$r0» Hksl Hrsl
     isplitr
     · ipureintro; exact ⟨Hpn, Hkl⟩
-    iapply ownSlice_nil
+    isplitl
+    · iapply ownSlice_nil
+    ipureintro; exact ufWire_nil _
   ihave Hsend : (pbAuthRoleGrantPermissionRequest (GF := GF)).send «$a1_ptr»
       (name, ⟨permType, key, rangeEnd⟩) $$ [«$a1»]
   · simp only [pbAuthRoleGrantPermissionRequest]

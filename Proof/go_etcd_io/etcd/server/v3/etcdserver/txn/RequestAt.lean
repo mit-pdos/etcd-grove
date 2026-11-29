@@ -51,7 +51,7 @@ def rangeRequestAt (r : Loc) (dq : DFrac) (o : OpFull) : IProp GF :=
     structFieldRef etcdserverpb.RangeRequest go!"MinCreateRevision" r ↦□ minC ∗
     structFieldRef etcdserverpb.RangeRequest go!"MaxCreateRevision" r ↦□ maxC ∗
     ⌜o = rangeOpOf k (rangeEndOf esl e) rev limit order target ser ko co minM maxM minC maxC⌝ ∗
-    ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝)
+    ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝ ∗ ⌜esl = slice.nil ∨ e ≠ []⌝)
 
 /-- `rangeRequestIs` is `rangeRequestAt` at `DFrac.discard`. -/
 theorem rangeRequestIs_at (r : Loc) (o : OpFull) :
