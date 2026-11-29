@@ -6,10 +6,13 @@ the budget laws (pure, namespace `WOps`).
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Within.Helpers
+public import Lean
+public meta import Lean.Elab.Tactic.ElabTerm
 
 @[expose] public section
 
 set_option autoImplicit false
+set_option linter.iris.style.nameCheck false
 
 namespace Perennial
 namespace EtcdGrove
@@ -49,6 +52,12 @@ theorem OkP.map {α β : Type} {m : EvalM α} {f : α → β} {P : β → Prop}
 
 theorem OkP.of {α : Type} {m : EvalM α} {P : α → Prop} {x : α} (h : OkP m P) (hm : m = .ok x) : P x :=
   h x hm
+
+theorem OkP.ite {α : Type} {c : Prop} [Decidable c] {a b : EvalM α} {P : α → Prop}
+    (h1 : c → OkP a P) (h2 : ¬c → OkP b P) : OkP (if c then a else b) P := by
+  by_cases hc : c
+  · rw [ite_eq_left hc]; exact h1 hc
+  · rw [ite_eq_right hc]; exact h2 hc
 
 theorem OkP.bind_P {α β : Type} {m : EvalM α} {f : α → EvalM β} {Q : α → Prop} {P : β → Prop}
     (hm : OkP m Q) (hf : ∀ x, Q x → OkP (f x) P) : OkP (m >>= f) P :=
@@ -112,6 +121,223 @@ theorem Scalar.int__eq {v : Scalar} {x : Int} (h : v.int_ = .ok x) : x = v.int :
   · exact absurd h (evalError_ne_ok _ _)
   · cases h; rfl
 
+/-! ## Facts built from a request -/
+
+theorem preGrantFact_eq {src dst : Str} {r : Req} {f : Fact} (h : preGrantFact src dst r = .ok f) :
+    f = { type := go!"pregrant", src, dst, term := r.term } := by
+  unfold preGrantFact at h
+  obtain ⟨t, ht, h⟩ := bind_ok h
+  rw [Req.term__eq ht] at h; cases h; rfl
+
+theorem ackFact_eq {src dst : Str} {r : Req} {f : Fact} (h : ackFact src dst r = .ok f) :
+    f = { type := go!"ack", src, dst, term := r.term, index := r.prevLogIndex + r.entries.length } := by
+  unfold ackFact at h
+  obtain ⟨t, ht, h⟩ := bind_ok h
+  obtain ⟨p, hp, h⟩ := bind_ok h
+  obtain ⟨es, hes, h⟩ := bind_ok h
+  rw [Req.term__eq ht, Req.prevLogIndex__eq hp, Req.entries__eq hes] at h; cases h; rfl
+
+theorem appendFact_eq {src dst : Str} {r : Req} {f : Fact} (h : appendFact src dst r = .ok f) :
+    f = { type := go!"append", src, dst, term := r.term, prevLogIndex := r.prevLogIndex,
+          prevLogTerm := r.prevLogTerm, entries := r.entries, commit := r.commit } := by
+  unfold appendFact at h
+  obtain ⟨t, ht, h⟩ := bind_ok h
+  obtain ⟨p, hp, h⟩ := bind_ok h
+  obtain ⟨pt, hpt, h⟩ := bind_ok h
+  obtain ⟨es, hes, h⟩ := bind_ok h
+  obtain ⟨c, hc, h⟩ := bind_ok h
+  rw [Req.term__eq ht, Req.prevLogIndex__eq hp, Req.prevLogTerm__eq hpt, Req.entries__eq hes,
+    Req.commit__eq hc] at h
+  cases h; rfl
+
+
+/-! ## Accessors as equations (`ev_subst`) -/
+
+theorem Event.e__iff {ev : Event} {x : Str} : ev.e_ = .ok x ↔ (ev.need fE = .ok () ∧ x = ev.e) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.e_; rw [h1]; rfl
+theorem Event.node__iff {ev : Event} {x : Str} : ev.node_ = .ok x ↔ (ev.need fNode = .ok () ∧ x = ev.node) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.node_; rw [h1]; rfl
+theorem Event.term__iff {ev : Event} {x : Int} : ev.term_ = .ok x ↔ (ev.need fTerm = .ok () ∧ x = ev.term) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.term_; rw [h1]; rfl
+theorem Event.voteTerm__iff {ev : Event} {x : Int} : ev.voteTerm_ = .ok x ↔ (ev.need fVoteTerm = .ok () ∧ x = ev.voteTerm) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.voteTerm_; rw [h1]; rfl
+theorem Event.voteFor__iff {ev : Event} {x : Str} : ev.voteFor_ = .ok x ↔ (ev.need fVoteFor = .ok () ∧ x = ev.voteFor) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.voteFor_; rw [h1]; rfl
+theorem Event.lastIndex__iff {ev : Event} {x : Int} : ev.lastIndex_ = .ok x ↔ (ev.need fLastIndex = .ok () ∧ x = ev.lastIndex) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.lastIndex_; rw [h1]; rfl
+theorem Event.lastTerm__iff {ev : Event} {x : Int} : ev.lastTerm_ = .ok x ↔ (ev.need fLastTerm = .ok () ∧ x = ev.lastTerm) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.lastTerm_; rw [h1]; rfl
+theorem Event.snapIndex__iff {ev : Event} {x : Int} : ev.snapIndex_ = .ok x ↔ (ev.need fSnapIndex = .ok () ∧ x = ev.snapIndex) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.snapIndex_; rw [h1]; rfl
+theorem Event.snapTerm__iff {ev : Event} {x : Int} : ev.snapTerm_ = .ok x ↔ (ev.need fSnapTerm = .ok () ∧ x = ev.snapTerm) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.snapTerm_; rw [h1]; rfl
+theorem Event.firstIndex__iff {ev : Event} {x : Int} : ev.firstIndex_ = .ok x ↔ (ev.need fFirstIndex = .ok () ∧ x = ev.firstIndex) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.firstIndex_; rw [h1]; rfl
+theorem Event.key__iff {ev : Event} {x : Str} : ev.key_ = .ok x ↔ (ev.need fKey = .ok () ∧ x = ev.key) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.key_; rw [h1]; rfl
+theorem Event.value__iff {ev : Event} {x : Scalar} : ev.value_ = .ok x ↔ (ev.need fValue = .ok () ∧ x = ev.value) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.value_; rw [h1]; rfl
+theorem Event.first__iff {ev : Event} {x : Int} : ev.first_ = .ok x ↔ (ev.need fFirst = .ok () ∧ x = ev.first) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.first_; rw [h1]; rfl
+theorem Event.entries__iff {ev : Event} {x : List Entry} : ev.entries_ = .ok x ↔ (ev.need fEntries = .ok () ∧ x = ev.entries) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.entries_; rw [h1]; rfl
+theorem Event.to__iff {ev : Event} {x : Int} : ev.to_ = .ok x ↔ (ev.need fTo = .ok () ∧ x = ev.to) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.to_; rw [h1]; rfl
+theorem Event.role__iff {ev : Event} {x : Str} : ev.role_ = .ok x ↔ (ev.need fRole = .ok () ∧ x = ev.role) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.role_; rw [h1]; rfl
+theorem Event.kind__iff {ev : Event} {x : Str} : ev.kind_ = .ok x ↔ (ev.need fKind = .ok () ∧ x = ev.kind) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.kind_; rw [h1]; rfl
+theorem Event.peer__iff {ev : Event} {x : Str} : ev.peer_ = .ok x ↔ (ev.need fPeer = .ok () ∧ x = ev.peer) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.peer_; rw [h1]; rfl
+theorem Event.src__iff {ev : Event} {x : Str} : ev.src_ = .ok x ↔ (ev.need fSrc = .ok () ∧ x = ev.src) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.src_; rw [h1]; rfl
+theorem Event.req__iff {ev : Event} {x : Req} : ev.req_ = .ok x ↔ (ev.need fReq = .ok () ∧ x = ev.req) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.req_; rw [h1]; rfl
+theorem Event.resp__iff {ev : Event} {x : Resp} : ev.resp_ = .ok x ↔ (ev.need fResp = .ok () ∧ x = ev.resp) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.resp_; rw [h1]; rfl
+theorem Event.commit__iff {ev : Event} {x : Int} : ev.commit_ = .ok x ↔ (ev.need fCommit = .ok () ∧ x = ev.commit) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.commit_; rw [h1]; rfl
+theorem Event.index__iff {ev : Event} {x : Int} : ev.index_ = .ok x ↔ (ev.need fIndex = .ok () ∧ x = ev.index) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.index_; rw [h1]; rfl
+theorem Event.entry__iff {ev : Event} {x : Entry} : ev.entry_ = .ok x ↔ (ev.need fEntry = .ok () ∧ x = ev.entry) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.entry_; rw [h1]; rfl
+theorem Event.from__iff {ev : Event} {x : Int} : ev.from_ = .ok x ↔ (ev.need fFrom = .ok () ∧ x = ev.frm) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Event.from_; rw [h1]; rfl
+theorem Req.term__iff {r : Req} {x : Int} : r.term_ = .ok x ↔ (r.need qTerm = .ok () ∧ x = r.term) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Req.term_; rw [h1]; rfl
+theorem Req.lastLogIndex__iff {r : Req} {x : Int} : r.lastLogIndex_ = .ok x ↔ (r.need qLastLogIndex = .ok () ∧ x = r.lastLogIndex) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Req.lastLogIndex_; rw [h1]; rfl
+theorem Req.lastLogTerm__iff {r : Req} {x : Int} : r.lastLogTerm_ = .ok x ↔ (r.need qLastLogTerm = .ok () ∧ x = r.lastLogTerm) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Req.lastLogTerm_; rw [h1]; rfl
+theorem Req.prevLogIndex__iff {r : Req} {x : Int} : r.prevLogIndex_ = .ok x ↔ (r.need qPrevLogIndex = .ok () ∧ x = r.prevLogIndex) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Req.prevLogIndex_; rw [h1]; rfl
+theorem Req.prevLogTerm__iff {r : Req} {x : Int} : r.prevLogTerm_ = .ok x ↔ (r.need qPrevLogTerm = .ok () ∧ x = r.prevLogTerm) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Req.prevLogTerm_; rw [h1]; rfl
+theorem Req.entries__iff {r : Req} {x : List Entry} : r.entries_ = .ok x ↔ (r.need qEntries = .ok () ∧ x = r.entries) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Req.entries_; rw [h1]; rfl
+theorem Req.commit__iff {r : Req} {x : Int} : r.commit_ = .ok x ↔ (r.need qCommit = .ok () ∧ x = r.commit) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Req.commit_; rw [h1]; rfl
+theorem Req.index__iff {r : Req} {x : Int} : r.index_ = .ok x ↔ (r.need qIndex = .ok () ∧ x = r.index) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Req.index_; rw [h1]; rfl
+theorem Req.lastTerm__iff {r : Req} {x : Int} : r.lastTerm_ = .ok x ↔ (r.need qLastTerm = .ok () ∧ x = r.lastTerm) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Req.lastTerm_; rw [h1]; rfl
+theorem Resp.granted__iff {r : Resp} {x : Bool} : r.granted_ = .ok x ↔ (r.need rGranted = .ok () ∧ x = r.granted) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Resp.granted_; rw [h1]; rfl
+theorem Resp.success__iff {r : Resp} {x : Bool} : r.success_ = .ok x ↔ (r.need rSuccess = .ok () ∧ x = r.success) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Resp.success_; rw [h1]; rfl
+theorem Resp.term__iff {r : Resp} {x : Int} : r.term_ = .ok x ↔ (r.need rTerm = .ok () ∧ x = r.term) := by
+  constructor
+  · intro h; obtain ⟨u, hu, h⟩ := bind_ok h; cases u; cases h; exact ⟨hu, rfl⟩
+  · rintro ⟨h1, rfl⟩; unfold Resp.term_; rw [h1]; rfl
+
+
+open Lean Elab Tactic Meta in
+/-- The accessor laws `ev_subst` uses. -/
+meta def evSubstLemmas : List Name := [``preGrantFact_eq, ``ackFact_eq, ``appendFact_eq, ``Event.e__eq, ``Event.node__eq, ``Event.term__eq, ``Event.voteTerm__eq, ``Event.voteFor__eq, ``Event.lastIndex__eq, ``Event.lastTerm__eq, ``Event.snapIndex__eq, ``Event.snapTerm__eq, ``Event.firstIndex__eq, ``Event.key__eq, ``Event.value__eq, ``Event.first__eq, ``Event.entries__eq, ``Event.to__eq, ``Event.role__eq, ``Event.kind__eq, ``Event.peer__eq, ``Event.src__eq, ``Event.req__eq, ``Event.resp__eq, ``Event.commit__eq, ``Event.index__eq, ``Event.entry__eq, ``Event.from__eq, ``Req.term__eq, ``Req.lastLogIndex__eq, ``Req.lastLogTerm__eq, ``Req.prevLogIndex__eq, ``Req.prevLogTerm__eq, ``Req.entries__eq, ``Req.commit__eq, ``Req.index__eq, ``Req.lastTerm__eq, ``Resp.granted__eq, ``Resp.success__eq, ``Resp.term__eq, ``Scalar.int__eq]
+
+open Lean Elab Tactic Meta in
+/-- One accessor hypothesis `h : ev.f_ = .ok x` (`x` a local) replaced: `x := ev.f`, `h` cleared. -/
+meta def evSubstOne (g : MVarId) : MetaM (Option MVarId) := g.withContext do
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    for L in evSubstLemmas do
+      let r ← observing? do
+        let pf ← mkAppM L #[d.toExpr]
+        let ty ← inferType pf
+        let some (_, lhs, _) := ty.eq? | throwError "not an equation"
+        unless lhs.isFVar do throwError "not a local"
+        let g1 ← g.assert `h_ev ty pf
+        let g1 ← g1.tryClear d.fvarId
+        let (fv, g2) ← g1.intro1P
+        let g3 ← Lean.Meta.subst g2 fv
+        return g3
+      if let some g' := r then return some g'
+  return none
+
+open Lean Elab Tactic Meta in
+/-- `ev_subst`: every evaluated accessor of the context (`h : ev.req_ = .ok r`, `h : r.term_ = .ok
+t`) turned into the field it reads (`r := ev.req`, `t := ev.req.term`). -/
+elab "ev_subst" : tactic => do
+  let mut g ← getMainGoal
+  let mut n := 0
+  repeat
+    match ← evSubstOne g with
+    | some g' => g := g'; n := n + 1
+    | none => break
+  replaceMainGoal [g]
+
 /-- One step of taking a `do` block apart from the goal `OkP m P`. -/
 macro "okp_step" : tactic => `(tactic| first
   | (with_reducible_and_instances apply OkP.pure)
@@ -120,6 +346,7 @@ macro "okp_step" : tactic => `(tactic| first
   | (with_reducible_and_instances exact OkP.nondet)
   | (with_reducible_and_instances exact OkP.error)
   | (with_reducible_and_instances apply OkP.bind; intro _ _)
+  | (with_reducible_and_instances apply OkP.ite <;> intro _)
   | (with_reducible_and_instances apply OkP.map; intro _ _)
   | split
   | (dsimp only))
