@@ -176,7 +176,8 @@ theorem backend.newBackend.wp_core
       threadTok }}
     (App (Val (@! newBackend)) (Val #cfg))
   {{ (r : val), RET r; (∃ (b : Loc) (γ : BNames), ⌜r = #b⌝ ∗ newPostKM γ P W Pk K b D md.tagOf ∗
-        hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ bPath γ.db cfg.Path' ∗ threadTok ∗ Y) ∨
+        hooksAt b cfg.Hooks' ∗ bFile γ cfg.Path' ∗ bPath γ.db cfg.Path' ∗ threadTok ∗
+        cmtInvM γ P (W γ) (Pk γ) md ∗ Y) ∨
       ⌜¬ dbOpenOk ∧ ∃ p : val, r = PanicV p⌝ }} := by
   wp_start as ⟨#Hzl, Hfile, %HP, #Hhk, #Hvoff, Hmk, Htok⟩
   -- `boltOpenOptions`: the backend's package fact (item 8)
@@ -326,7 +327,7 @@ theorem backend.newBackend.wp_core
     (fun γ hγ => by rw [← hγ]; exact hmk γ) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
       Hhalf Hwtx Hst Hrtoks rtx Hlive rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
       cbuf cbufVersion Hsco Hdco Hsr1]
-    with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0⟩
+    with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0, #Hcmt⟩
   · rw [HP.2.1]
     iframe
     iframe #
@@ -352,7 +353,7 @@ theorem backend.newBackend.wp_core
   · unfold newPostKM
     iframe Hb
     iexact Hpost
-  iframe Hbfile Htok HY
+  iframe Hbfile Htok HY Hcmt
   isplitr [Hbp]
   · unfold hooksAt
     iexact hooks
@@ -409,7 +410,7 @@ theorem backend.newBackend.wp_proof
   inext
   iintro %r Hr
   iapply HΦ
-  icases Hr with (⟨%b, %γ, %Hr, Hpost, Hh, Hbf, Hbp, Ht, -⟩ | Hbad)
+  icases Hr with (⟨%b, %γ, %Hr, Hpost, Hh, Hbf, Hbp, Ht, -, -⟩ | Hbad)
   · ileft
     iexists b, γ
     iframe Hh Hbf Hbp Ht
@@ -418,6 +419,165 @@ theorem backend.newBackend.wp_proof
     rw [newPostK_eq]
     simp only [BMode.tagOf]
     iexact Hpost
+  · iright; iexact Hbad
+
+open Iris Iris.BI Iris.ProofMode go_etcd_io.bbolt backend Fs in
+/-- (G1 (β)) bbolt's crash-mode `Open.specC` (W6) in the core's form: the caller's claim on the name and its
+atomic update over the durable file; the handoff's token allocated first, and at bbolt's commit point the
+record, with the client's payload, put in the handoff invariant (`recInv`) and the caller's update committed. -/
+private theorem bbolt.kvGlue_OpenC
+    (h : bbolt.Open.specC (GF := GF) (hG := hG))
+    [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (path : GoString) (u : Bool) (hu : u = false)
+    (D : backend.Data) (i0 : Fs.Ino) (KB : backend.Data → backend.Data → IProp GF)
+    (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB) (Qc : IProp GF) :
+  ∀ (mode : w32) (opts : Loc) (dq : DFrac) (o : backend.OptsM),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗
+      (onFs (nameAtF path i0) ∗
+        AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ ⊤ \ ↑(dbNs path), ∅ <{ ⌜True⌝, COMM Qc }> ∗ KB D D) ∗
+      backend.optsAtS opts dq o u u ∗ ⌜o.ok ∧ o.noErr⌝ ∗
+      (⌜o.logger = GoInterface.nil⌝ ∨ backend.boltLogger o.logger) }}
+    (App (App (App (Val (@! go_etcd_io.bbolt.Open)) (Val #path)) (Val #mode)) (Val #opts))
+  {{ (db : Loc) (err : GoInterface), RET (PairV #db #err);
+      (∃ x : w64, backend.optsAt opts dq { o with initialMmapSize := x }) ∗
+      ⌜err = GoInterface.nil⌝ ∗ ∃ γ : DBNames, ownDB db γ D ∗
+        (∃ gh : GName, recInv γ i0 D KB gh ∗ ghostVar gh 1 ()) ∗
+        tagIno γ (BMode.crash i0 KB rfl hKBt hKB : BMode HasLC.hasLC GF).tagOf ∗ wrTok γ ∗
+        isDB db γ ∗ dbFile db γ path ∗ bPath γ path ∗ Qc }} := by
+  intro mode opts dq o
+  subst hu
+  rcases hfs : theFs GF with _ | ⟨Sx, okx, hasx, nex⟩
+  · simp only [onFs_none hfs]
+    iintro %Φ ⟨-, ⟨H, -⟩, -⟩ HΦ
+    iexfalso; iexact H
+  · have h' := h
+    simp only [backend.ownDB, backend.isDB, backend.boltLogger, backend.bPath, tagIno, BMode.tagOf,
+      hfs, onFs_some hfs]
+    obtain ⟨Sio, hino, hpath, hs1, hs2⟩ := nex.ok
+    have hne : Fs.FsNoErr := Fs.fsNoErr_of Sio hino hpath
+    iintro %Φ ⟨#Hpkg, ⟨Hnm, Hau, HKB⟩, Hbo, %Hok, #Hlog⟩ HΦ
+    unfold nameAtF
+    icases Hnm with ⟨%R, %d, %b, %dqp, %j, %qc, %hn, %hpb, #Hinv, #Hsh, Hpath, Hcp, Hnm⟩
+    obtain ⟨hp, hb, hcur, hfit⟩ := hpb
+    subst hp
+    icases optsAtS_bolt opts dq o Hok.1 Hok.2 $$ Hbo with ⟨%f, %Hok', Hbo, Hback⟩
+    ihave #Hlog' : ⌜(o.toBolt false f).logger = GoInterface.nil⌝ ∨
+        bbolt.boltLogger (o.toBolt false f).logger $$ []
+    · icases Hlog with (%Hl | #Hl)
+      · ileft; ipureintro; exact Hl
+      · iright
+        rw [show (o.toBolt false f).logger = o.logger from rfl]
+        iexact Hl
+    -- the handoff's token, then the update bbolt's `Open` takes
+    imod ghostVar_alloc (GF := GF) () with ⟨%gh, Hgh⟩
+    ihave Hau' : AU <{ bbolt.fileHoldsMDurC i0 D }> @ ⊤ \ ↑(dbNs (child d b)), ∅
+        <{ ∀∀ (γ : bbolt.BoltName), ⌜γ.ns = dbNs (child d b)⌝ ∗ bbolt.boltCrashRec γ i0 D D,
+           COMM iprop(recInv γ i0 D KB gh ∗ Qc) }> $$ [Hau HKB]
+    · iauintro
+      ihave Hacc := aupd_aacc $$ Hau
+      unfold atomic_acc
+      imod Hacc with Hacc
+      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hacc
+      isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+      icases Hacc with ⟨Hα, Hcl⟩
+      imodintro
+      iframe Hα
+      isplit
+      · -- abort: the caller's update back
+        iintro Hα
+        icases Hcl with ⟨Habort, -⟩
+        imod Habort $$ Hα with Hau
+        imodintro
+        iframe Hau HKB
+      · -- commit: the record and the payload into the handoff invariant, the caller's update committed
+        iintro %γ ⟨%hns, Hrec⟩
+        icases Hcl with ⟨-, Hcommit⟩
+        imod inv_alloc (bN.@"rec") ∅ iprop((dbCrashKeep γ i0 D D ∗ KB D D) ∨ ghostVar gh 1 ())
+          $$ [Hrec HKB] with #Hri
+        · inext
+          ileft
+          iframe HKB
+          isimp only [dbCrashKeep, onFs_some hfs]
+          iexact Hrec
+        imod Hcommit $$ [] with HQc
+        · ipureintro; trivial
+        imodintro
+        iframe HQc
+        unfold recInv
+        iexact Hri
+    wp_apply (h' (dbNs (child d b)) R d b dqp j qc hn i0 mode opts dq (o.toBolt false f) D
+        (fun γ => iprop(recInv γ i0 D KB gh ∗ Qc)) hb hcur hne)
+      $$ [$Hpkg $Hinv $Hsh $Hpath $Hcp $Hnm $Hbo $Hlog' $Hau']
+      as %db %err ⟨Hbo, Hpath, Hcp, Hnm, Hres⟩
+    · iframe %Hok'
+      ipureintro; exact dbNs_osN _
+    icases Hres with (⟨%He, %γ, %hns, #Hdb, #Hino, Hst, Hcl, #Hri, HQc⟩ | %Hbad)
+    rotate_left
+    · exact absurd hfit Hbad.2
+    ihave Hbo := Hback $$ Hbo
+    iapply HΦ
+    iframe Hbo
+    isplitr
+    · ipureintro; exact He
+    iexists γ
+    iframe Hdb Hst HQc Hino
+    isplitl [Hcl]
+    · unfold dbRestF
+      iexists i0
+      iframe Hino Hcl
+    isplitl [Hgh]
+    · iexists gh
+      iframe Hri Hgh
+    unfold wrTok dbFile
+    isplitr
+    · itrivial
+    isplitr
+    · ipureintro; exact hns
+    iexists R, d, b, dqp, j, qc, hn
+    iframe Hinv Hsh Hpath Hcp Hnm
+    ipureintro; exact ⟨rfl, hb, hcur, hfit⟩
+
+/-- (G1 (β), 2026-11-29) **`newBackend` in crash mode**: the core at the crash mode, its `Open` bbolt's
+`Open.specC` (`kvGlue_OpenC`), its commit invariant from the handoff (`cmt_alloc_crash`). -/
+theorem backend.newBackend.wp_proofK
+    (hLog : backend.newBoltLoggerZap.spec (GF := GF) (hG := hG))
+    (hMmap : backend.BackendConfig.mmapSize.spec (GF := GF) (hG := hG))
+    (hNop : zap.NewNop.spec (GF := GF) (hG := hG))
+    (hStr : zap.String.spec (GF := GF) (hG := hG))
+    (hErr : zap.Error.spec (GF := GF) (hG := hG))
+    (hPanic : zap.Logger.Panic.spec (GF := GF) (hG := hG))
+    (hNew : backend.newBatchTxBuffered.spec (GF := GF) (hG := hG))
+    (hRun : backend.backend.run.spec (GF := GF) (hG := hG))
+    (hOpenC :
+      bbolt.Open.specC (GF := GF) (hG := hG)) :
+    backend.newBackend.specK (GF := GF) (hG := hG) := by
+  intro _ _ cfg P D W Pk K i0 KB hKBt hKB Qc hu
+  iintro %Φ ⟨#Hpkg, #Hzl, Hnm, Hau, HKB, %HP, #Hhk, #Hvoff, Hmk, Htok⟩ HΦ
+  iapply (backend.newBackend.wp_core hLog hMmap hNop hStr hErr hPanic hNew hRun cfg P D W Pk K
+    (BMode.crash i0 KB rfl hKBt hKB)
+    iprop(onFs (nameAtF cfg.Path' i0) ∗
+      AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ ⊤ \ ↑(dbNs cfg.Path'), ∅ <{ ⌜True⌝, COMM Qc }> ∗ KB D D)
+    Qc (fun γd => iprop(∃ gh : GName, recInv γd i0 D KB gh ∗ ghostVar gh 1 ()))
+    (bbolt.kvGlue_OpenC hOpenC cfg.Path' cfg.UnsafeNoFsync' hu D i0 KB hKBt hKB Qc)
+    (fun γ => by
+      iintro ⟨⟨%gh, #Hri, Hgh⟩, Hf⟩
+      iapply cmt_alloc_crash γ P (W γ) (Pk γ) D i0 KB hKBt hKB gh
+      iframe Hri Hgh Hf)) $$ [Hnm Hau HKB Hmk Htok]
+  · iframe Hpkg Hzl Hnm Hau HKB Hhk Hvoff Hmk Htok
+    ipureintro; exact HP
+  inext
+  iintro %r Hr
+  iapply HΦ
+  icases Hr with (⟨%b, %γ, %Hr, Hpost, Hh, Hbf, Hbp, Ht, #Hcm, HQc⟩ | Hbad)
+  · ileft
+    iexists b, γ
+    iframe Hh Hbf Hbp Ht HQc
+    isplitr
+    · ipureintro; exact Hr
+    simp only [BMode.tagOf]
+    iframe Hpost
+    -- the commit invariant: the backend's, in the crash mode
+    iunfold cmtInvM at Hcm
+    iexact Hcm
   · iright; iexact Hbad
 
 end proof

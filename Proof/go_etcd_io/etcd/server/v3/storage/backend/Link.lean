@@ -644,6 +644,14 @@ theorem wp_New :
     EtcdGrove.backend.New.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.New.wp_proof wp_newBackend
 
+theorem wp_newBackendK :
+    EtcdGrove.backend.newBackend.specK (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.newBackend.wp_proofK wp_newBoltLoggerZap BackendConfig.wp_mmapSize zap.wp_NewNop zap.wp_String zap.wp_Error zap.Logger.wp_Panic wp_newBatchTxBuffered backend.wp_run bbolt.wp_OpenC
+
+theorem wp_NewK :
+    EtcdGrove.backend.New.specK (GF := GF) (hG := hG) :=
+  EtcdGrove.backend.New.wp_proofK wp_newBackendK
+
 theorem backend.wp_Close :
     EtcdGrove.backend.backend.Close.spec (GF := GF) (hG := hG) :=
   EtcdGrove.backend.backend.Close.wp_proof bbolt.DB.wp_Close bbolt.DB.wp_CloseC

@@ -644,7 +644,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
       isStopChansAtM γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf ∗
       ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
       dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half 0 ∗
-      bModeTag γ md.tagOf := by
+      bModeTag γ md.tagOf ∗ cmtInvM γ P (W γ) (Pk γ) md := by
   iintro ⟨#Hti, #Hvoff, #Hhk, Hmk, #Ht, #Hrt, #Hlim, #Hlg, #Hzl, #Hh, #Hbe, #Htm, #Hsc, #Hdc, #Hmi, #Hmug, Hmus, Hbmus,
     #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hcs, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive,
     Hrwg, Hwg, Hrb1, Hrb2, Hm, Hcm, Hcmm, Htmz, Hcmu, Hcbuf, Hcver, #Hscc, Hsco,
@@ -970,7 +970,7 @@ theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterf
         iexact Hdlsc
     iframe Hsr Htoks
   unfold runTok
-  iframe Hstop Hdcp Hstk Hopnr Husedr HbT
+  iframe Hstop Hdcp Hstk Hopnr Husedr HbT Hcmt
 
 end alloc2
 

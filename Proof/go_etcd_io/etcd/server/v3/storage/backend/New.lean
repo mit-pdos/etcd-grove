@@ -49,6 +49,31 @@ theorem backend.New.wp_proof
     iright
     ipureintro; exact ⟨Hno, _, rfl⟩
 
+/-- (G1 (β), 2026-11-29) **`New` in crash mode**, over `newBackend`'s (`newBackend.specK`). -/
+theorem backend.New.wp_proofK
+    (hNB : backend.newBackend.specK (GF := GF) (hG := hG)) :
+    backend.New.specK (GF := GF) (hG := hG) := by
+  intro _ _ cfg P D W Pk K i0 KB hKBt hKB Qc hu
+  wp_start as ⟨#Hzl, Hnm, Hau, HKB, %HP, #Hhk, #Hvoff, Hmk, Htok⟩
+  wp_auto
+  wp_apply (hNB cfg P D W Pk K i0 KB hKBt hKB Qc hu) $$ [Hnm Hau HKB Hmk Htok] as %r Hr
+  · iframe
+    iframe #
+    ipureintro; exact HP
+  icases Hr with (⟨%b, %γ, %Hr, Hp, #Hcm, #Hhka, #Hbf, Hbp, Htok, HQc⟩ | %Hpan)
+  · subst Hr
+    wp_auto
+    iapply HΦ
+    ileft
+    iexists b, γ
+    iframe Hp Hcm Hhka Hbf Hbp Htok HQc
+    ipureintro; rfl
+  · obtain ⟨Hno, pv, rfl⟩ := Hpan
+    wp_auto
+    iapply HΦ
+    iright
+    ipureintro; exact ⟨Hno, _, rfl⟩
+
 end proof
 
 end EtcdGrove

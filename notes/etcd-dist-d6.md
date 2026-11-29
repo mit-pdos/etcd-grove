@@ -4035,3 +4035,10 @@ run's keep `KeepB`, i.e. the opener's `cmtInvK`, never from `isBackend`). **Plan
 - **Left:**
   1. The crash-mode `New`, over W6's `Open.specC`: the record from the AU's `COMM`, `cmtInvK` allocated, the tag `some i0` with `tagIno`, and `recTok` put into the invariant.
   2. Then, if T7 needs it, the opener-side law that takes the payload `KB` back after `Close`.
+
+**The crash-mode `New` (2026-11-29, kaashoek's approval #50 00:35Z):** `backend.New.specK` /
+`newBackend.specK` are proved (`wp_NewK`, `wp_newBackendK`).
+- **One proof with the plain constructor.** `newBackend.wp_core` is generic in the mode `md`, in bbolt's `Open` in backend vocabulary (`hOpen`), and in how the commit invariant is made (`hmk` over `cmtFresh`). `backend_initG` is generic the same way: `stop_init` at the tag, and `newPostKM`.
+- **The record's handoff.** At bbolt's `Open.specC` commit point (`kvGlue_OpenC`), the record and the payload go into `recInv` (allocated inside the `COMM`). `New` later moves them into `cmtInvK` in one ghost step (`cmt_alloc_crash`), so the record is never in a local frame.
+- **`optsAtS`.** The options with `NoSync`/`NoGrowSync` known, for `Open.specC`'s `optsAtSyncs`.
+- **The axiom packet** for `OpenBackend`'s crash variant: `notes/axiom-review/openbackend-crash.md` (not in the code).
