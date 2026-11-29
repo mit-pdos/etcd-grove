@@ -330,6 +330,96 @@ theorem commit_view {C P : CommitSt} {Xc Xp : List w8} {s : CSt} {f : OsFile} (h
       exact ⟨Or.inl ⟨hok, hb1, hb2⟩, txidLe_of f C hm (Nat.le_refl _)⟩
   · exact (fun h => ⟨Or.inr h.1, h.2⟩) (hgoodP (fun h => absurd h hv))
 
+/-! ## Poisoning -/
+
+/-- **A poisoning state's crash image is an image of `cur`'s data**, of whole pages: the slot being
+poisoned is a per-byte mix of its two pages, which holds no valid meta, so `cur`'s `metaOk` holds of
+the image's metas. -/
+theorem poison_view {C : CommitSt} {X Xn : List w8} {s : CSt} {f : OsFile} (hW : BWf s)
+    (hP : PoisonOk C X Xn s) (hV : BView s f) :
+    bGoodU (treeData C) f ∧ f.size % 4096 = 0 ∧ txidLe f C.txid := by
+  obtain ⟨hR, hXn, hagX, hmix, hslot, ⟨N, hfl⟩, hd, hh, hal, hvlo, hvhi, -⟩ := hP
+  have h3 := refImg_hwm hR
+  have hXl := hR.len
+  have hlo := vmeta_lo_of s hW
+  have hfsz : f.size = s.m.lo := by have := hV.lo; have := hV.hi; omega
+  have hyl := contents_length' f
+  have hc2 : C.txid % 2 < 2 := Nat.mod_lt _ (by omega)
+  have hj2 : pzSlot C < 2 := Nat.mod_lt _ (by omega)
+  have hag : ∀ b, protData X C b → f.contents[b]? = X[b]? := by
+    intro b hb
+    obtain ⟨-, hb2⟩ := protData_range hR hb
+    rw [view_psync hW hV (hd b hb) (by omega), xb_some X b (by omega)]
+  have hags : ∀ k < 4096, f.contents[4096 * (C.txid % 2) + k]? =
+      X[4096 * (C.txid % 2) + k]? := by
+    intro k hk
+    rw [view_psync hW hV (hslot k hk) (by omega), xb_some X (4096 * (C.txid % 2) + k) (by omega)]
+  have hpgj : ∀ k < 4096, pageIn f.size (4096 * pzSlot C + k) = true := by
+    intro k hk; simp only [pageIn, decide_eq_true_eq]
+    have := Nat.mul_div_le (4096 * pzSlot C + k) 4096; omega
+  have hsj : ∀ k < 4096, f.cache (4096 * pzSlot C + k) = xb X (4096 * pzSlot C + k) ∨
+      f.cache (4096 * pzSlot C + k) = xb Xn (4096 * pzSlot C + k) := by
+    intro k hk
+    obtain ⟨c, hc, hov⟩ := hfl k hk
+    rcases hV.byte _ c (hpgj k hk) hc with ⟨q, hq⟩ | ⟨h1, -⟩
+    · exact candOV_mem hov hq
+    · omega
+  -- the meta tails
+  have htz : metaTailsZero f.contents := by
+    intro j hj k hk1 hk2 v hv
+    have hb : 4096 * j + k < f.size := by omega
+    rw [contents_getElem? f _ hb, Option.some.injEq] at hv
+    subst hv
+    have hcase : j = C.txid % 2 ∨ j = pzSlot C := by unfold pzSlot; omega
+    rcases hcase with rfl | rfl
+    · have e := hags k hk2
+      rw [contents_getElem? f (4096 * (C.txid % 2) + k) (by omega),
+        ← xb_some X (4096 * (C.txid % 2) + k) (by omega),
+        refImg_tail hR hc2 hk1 hk2, Option.some.injEq] at e
+      exact e
+    · rcases hsj k hk2 with e | e
+      · rw [refImg_tail hR hj2 hk1 hk2] at e; exact e
+      · rw [hagX _ (by omega), refImg_tail hR hj2 hk1 hk2] at e; exact e
+  obtain ⟨hb1, hb2⟩ := maxBytes_bounds _ hV.max
+  have hal' : f.size % 4096 = 0 := by rw [hfsz, ← hlo, hvlo]; exact hal
+  -- the current slot holds `cur`'s current meta
+  have hslc : bytesAt f.contents (4096 * (C.txid % 2)) 4096 = C.slot C.txid := by
+    rw [refImg_slot hR]
+    exact bytesAt_congr X _ _ 4096 (by omega) (by omega) (fun b h1 h2 => by
+      have := hags (b - 4096 * (C.txid % 2)) (by omega)
+      rwa [show 4096 * (C.txid % 2) + (b - 4096 * (C.txid % 2)) = b by omega] at this)
+  -- the poisoned slot holds no valid meta
+  have hinv : ¬ metaValid (metaOf (bytesAt f.contents (4096 * pzSlot C) 4096)) := by
+    apply hmix _ (bytesAt_length' _ _ _ (by omega))
+    intro k hk
+    have e : xb (bytesAt f.contents (4096 * pzSlot C) 4096) k = f.cache (4096 * pzSlot C + k) := by
+      show (bytesAt f.contents (4096 * pzSlot C) 4096).getD k 0 = _
+      rw [bytesAt_getD _ _ _ hk (by rw [hyl]; omega)]
+      show f.contents.getD _ 0 = _
+      rw [List.getD_eq_getElem?_getD, contents_getElem? f _ (by omega)]; rfl
+    rw [e]; exact hsj k hk
+  have hlen0 : (bytesAt f.contents 0 4096).length = 4096 := bytesAt_length' _ _ _ (by omega)
+  have hlen1 : (bytesAt f.contents 4096 4096).length = 4096 := bytesAt_length' _ _ _ (by omega)
+  obtain ⟨-, -, hCps, -, -, hCv, hCis, -⟩ := hR.mok
+  have hm : ({ C with m0 := bytesAt f.contents 0 4096, m1 := bytesAt f.contents 4096 4096 } :
+      CommitSt).metaOk := by
+    apply metaOk_mk _ hlen0 hlen1
+    · rw [slot_with]; show metaValid (metaOf (bytesAt f.contents (4096 * (C.txid % 2)) 4096))
+      rw [hslc]; exact hCv
+    · rw [slot_with]
+      show (metaOf (bytesAt f.contents (4096 * (C.txid % 2)) 4096)).pageSize'.toNat = 4096
+      rw [hslc]; exact hCps _ hCv
+    · rw [slot_with]; show C.isMeta (metaOf (bytesAt f.contents (4096 * (C.txid % 2)) 4096))
+      rw [hslc]; exact hCis
+    · rw [slot_with]
+      show metaValid (metaOf (bytesAt f.contents (4096 * ((C.txid + 1) % 2)) 4096)) → _
+      intro h; exact absurd h hinv
+    · exact metaTailsZero_slot _ htz 0 (by omega)
+    · exact metaTailsZero_slot _ htz 1 (by omega)
+  have hok := fileOK_transfer X f.contents C hR (by rw [hyl, hfsz]; exact hh) hag hm
+  rw [hyl] at hok
+  exact ⟨⟨hok, hb1, hb2⟩, hal', txidLe_of f C hm (Nat.le_refl _)⟩
+
 /-! ## Init -/
 
 /-- **`init`'s image has zero meta tails** (its metas' zero tails, `initC_metaOk`). -/
@@ -381,6 +471,7 @@ theorem bDur_view {a : BAbs} {s : CSt} {f : OsFile} (h : BDur a s) (hV : BView s
   · exact (idle_view hW hP hV).1
   · exact (commit_view hW hP hV).1
   · exact init_view hP hV
+  · exact (poison_view hW hP hV).1
 
 /-- **Every crash image of a `BDur` state is good, of whole pages**, its size one the ghost state
 knows a crash may leave (`CSt.CrashSize`). -/
@@ -397,6 +488,8 @@ theorem bDur_view_al {a : BAbs} {s : CSt} {f : OsFile} (h : BDur a s)
     · exact .inl (bGoodU_bGood h1 h2)
     · exact .inr (bGoodU_bGood h1 h2)
   · exact init_view hP hV
+  · obtain ⟨h1, h2, -⟩ := poison_view hW hP hV
+    exact bGoodU_bGood h1 h2
 
 /-- **bbolt's crash obligation**: a `BDur` state meets `FileOkS` under `BoltCrashWhole` of its
 inode, with the good images of its phase, of whole pages (`crashSeen_crashSize`). -/
@@ -423,6 +516,7 @@ theorem bDur_view_txid {a : BAbs} {s : CSt} {f : OsFile} (h : BDur a s) (hni : a
   · exact (idle_view hW hP hV).2.2
   · exact (commit_view hW hP hV).2.2
   · exact absurd rfl hni
+  · exact (poison_view hW hP hV).2.2
 
 /-- `bOk` with the crash images' txid bound (outside `init`). -/
 def bOkT (a : BAbs) (fo : Option OsFile) : Prop :=
@@ -444,6 +538,9 @@ theorem bDur_view_pos {a : BAbs} {s : CSt} {f : OsFile} (h : BDur a s) (hni : a.
     have h4 := hP.2.2.2.2.2.2.2.2.1
     omega
   · exact absurd rfl hni
+  · have h3 := refImg_hwm hP.1
+    have h4 := hP.2.2.2.2.2.2.2.1
+    omega
 
 /-- **bbolt's crash obligation with the txid bound** (`bDur_okS`, and `bDur_view_txid`). -/
 theorem bDur_okST (i : Ino) (a : BAbs) (s : CSt) (h : BDur a s) :
