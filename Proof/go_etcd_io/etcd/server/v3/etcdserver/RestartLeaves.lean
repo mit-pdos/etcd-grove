@@ -1,11 +1,14 @@
 /-
 (bootstrap restart S1, 2026-11-29, #34's plan) **The restart branch's leaves: their vocabulary.** `bootstrap`'s
 `haveWAL` branch (`bootstrap.go`) reads the WAL's valid snapshot records and opens the WAL at the one of the
-highest index (`newestSnapshotEntry`), its result a pure function of the records' indexes. Lean-first; defs tier.
+highest index (`newestSnapshotEntry`), its result a pure function of the records' indexes; with no WAL snapshot it
+rebuilds the configuration from the backend's members (`buildConfStateFromV3store`, `membership.learnerOfBk`).
+Lean-first; defs tier.
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.walpb.PbSnapshot
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvRest
 
 @[expose] public section
 
@@ -63,6 +66,12 @@ theorem newestSnapIdx_max (snaps : List (w64 × w64)) (h : snaps ≠ []) :
   have hl : 0 < snaps.length := List.length_pos_iff.2 h
   obtain ⟨h1, h2⟩ := newestSnap_fold_max snaps snaps.length
   exact ⟨by unfold newestSnapIdx; omega, h2⟩
+
+/-- **The learner flag of the member `k`** the backend's read gives at the tracked buckets `bk`
+(`membership.membersOfBk`; `false` for no member): how `buildConfStateFromV3store` splits the members' IDs
+between voters and learners. -/
+def membership.learnerOfBk [GooseExts] (bk : GMap GoString backend.BktData) (k : w64) : Bool :=
+  (((membership.membersOfBk bk).1 !! k).map (·.2)).getD false
 
 end EtcdGrove
 end Perennial

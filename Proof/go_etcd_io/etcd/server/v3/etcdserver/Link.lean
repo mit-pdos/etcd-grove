@@ -256,6 +256,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedServer__Clo
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedStorage__Close
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__MemoryStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedWAL__MemoryStorageFresh
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.buildConfStateFromV3store
 public import Proof.github_com.jonboulle.clockwork.NewRealClock
 public import Proof.github_com.jonboulle.clockwork.realClock__After
 public import Proof.github_com.jonboulle.clockwork.realClock__Now
@@ -3548,6 +3549,10 @@ theorem bootstrappedServer.wp_Close :
 theorem bootstrappedWAL.wp_MemoryStorage :
     bootstrappedWAL.MemoryStorage.spec (GF := GF) (hG := hG) :=
   bootstrappedWAL.MemoryStorage.wp_proof srvApi_wp_NewMemoryStorage MemoryStorage.wp_ApplySnapshot srvApi_wp_MemSetHardState srvApi_wp_MemAppend
+
+theorem wp_buildConfStateFromV3store :
+    buildConfStateFromV3store.spec (GF := GF) (hG := hG) :=
+  buildConfStateFromV3store.wp_proof schema.wp_NewMembershipBackend schema.membershipBackend.wp_MustReadMembersFromBackend
 
 theorem clockwork.realClock.wp_Now :
     clockwork.realClock.Now.spec (GF := GF) (hG := hG) :=

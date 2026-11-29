@@ -969,6 +969,7 @@ zap_Logger__Panic: pool_Pool__Get
 bootstrapNewWAL: pbutil_MustMarshalMessage+Meta membership_RaftCluster__ID+Frac config_ServerConfig__WALDir wal_Create+Srv zap_Logger__Panic zap_Error
 bootstrapStorage: bootstrapNewWAL
 # (bootstrap restart S1, 2026-11-29) the haveWAL branch's leaves
+buildConfStateFromV3store: schema_NewMembershipBackend schema_membershipBackend__MustReadMembersFromBackend
 newestSnapshotEntry: =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
 bootstrappedCluster__databaseFileMissing: semver_v3_New v3_Version__LessThan
 zap_Logger__Named: ?
