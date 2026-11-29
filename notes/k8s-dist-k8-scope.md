@@ -2308,7 +2308,7 @@ passes. No axiom, top-level statement, trusted text or Go changed (rule #8).
   | its `libState` at `(pMF (seedSharedL r1 r2) decOp).init` | **K10/K12** (the linearization ghost state allocated at the start) |
   | its `StoreCodec` triple giving `storeDoOk c g0 libState E addrsL cd`, i.e. for each `remote.Do` at an API server: the linearization step into `libState`; `ioOk (k8setcd3S g0)`; `OutRevsBelow storeRevBound` (incl. decoded items and the error message); the watch `≤ 200` events (the driver's cap, via `Serve`/`consume`); `Compacted → pastReadPubL ∨ pinnedReadL`; `cachedObjOk` of a named success; `threadTok` returned | **K10** (the `remote.Do` instance for the store, from `Serve`'s spec; its `Compacted` arm is GAP-1's compacted half, its `Get`/`List` through `kvGetFuture.law`, below) |
   | `storeObsOk obs` (`Ready` runs; `History` nil or keeps the slice) | **K12** (the driver's `Main` passes the observer) |
-  | `kvGetFuture.law` (`rangeErrSound`; not `RunStore.spec`'s, the dist `K`'s, `EtcdClientDist.lean`) | open, inside K10: "Handoff K8-50", task 4 |
+  | `kvGetFuture.law` (`rangeErrSound`; not `RunStore.spec`'s, the dist `K`'s, `EtcdClientDist.lean`) | **discharged** (K8-52, `e2cea1ee28`): `kvGetFuture_law_holds` in `KvLinked.lean` from `client.v3.kv.wp_GetG` via `kvGetFuture.law_of_specG` (`KvGetFuture.lean`), no axiom, no `sorry`; `Client.wp_{Get,List}Kv` and `distEtcd_laws.law` no longer take it |
 - **Not premises** (callers' obligations inside `storeDoOk`, not owed by a discharger): `GenInA x ∧ FloorOk`,
   `cachedIn c x`, `threadTok` (the client's, given back).
 - **Statement packet change lines**: `WellFormed` gains the bound `Clients·Ops + Watchers·WOps < 2^48`; the 200-event
@@ -2407,3 +2407,26 @@ Stopped at the context limit (coordinator). No axiom, top-level statement, trust
   tier; `KvLinked` linking imports `LinkMembers`), vocab diff of `k8s_robust_single_process`/`k8s_authz_robust`
   against `/shared/tmp/k8-27/tcb-after/` (expect empty: no statement reaches the changed defs), land. Then the premise
   table's last row ("`kvGetFuture.law` … open") becomes closed.
+
+## Handoff K8-52 (2026-11-29)
+
+Branch `k8s-dist-k8/2026-11-28` @ this handoff; build of record `e2cea1ee28` (fk-lean1: the four targets
+`k8s.{all.TopLevelRobustness, dist.RunStoreLinked, etcd3.Results, etcd3.SeedSharedLinked}` plus
+`k8s.dist.EtcdClientDistLinked`, full module names, exit 0). No axiom, top-level statement, trusted text or Go change
+(rule #8).
+
+- **K8-51's patches applied** (`3d44d47615`, with the ledger entry); built with the 68 `--leaves` of their importers
+  (`etc/importers.py --leaves --git HEAD`, less one `notes.` module that is no Lake target) plus the targets: exit 0,
+  14939 jobs, nothing to fix. `kvGetFuture.law` is discharged (premise table above).
+- **Merged `lean` @ `80859392a7`** (`636b1826e6`, the `MarshalIRR` soundness fix; same Perennial pin `4b18a8f4b`,
+  clean merge). It broke two proofs of this branch that passed `txnNoZeroEnd_txnOf` (the conjunct is gone):
+  `KvCommit.lean:97`, `EtcdClientDist.lean:331` now pass `txnPlain`'s two halves (`e2cea1ee28`; proofs only).
+- **`etc/tier-check.py --check`**: ok (207 known), before and after the merge.
+- **Vocab diff** (`etc/theorem-tcb.py`): before the merge (`/shared/tmp/k8-52/tcb-after/`) identical to K8-50's
+  (`/shared/tmp/k8-50/tcb-after/`); against `/shared/tmp/k8-27/tcb-after/` only the three `ApiVocab.lean` line shifts
+  K8-50 named (lean's). After the merge (`/shared/tmp/k8-52/tcb-merged/`): `k8s_authz_robust` empty;
+  `k8s_robust_single_process` only line shifts of premises from `lean` (`auth/Buckets.lean` 78→82,
+  `etcdserver/txn/Requests.lean` 126→146, 137→157), text identical. The `MarshalIRR` fix changes no vocabulary the
+  k8s statements reach.
+- **Next**: land (`etc/land.sh`), per the coordinator.
+
