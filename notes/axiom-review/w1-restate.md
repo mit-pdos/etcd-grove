@@ -191,3 +191,44 @@ def AsOfOne (f f' : OsFile) (o len : Nat) : Prop := AsOfW f.cand f'.cache (W1Byt
 **`OsFile.announce`, before:** `{ f with cand := …, rzs := if c.kind.isResize then n :: f.rzs else f.rzs }`;
 **after:** `{ f with cand := … }`. **The pin, before:** `fff4e9f06`; **after:** `7de60dd3c` (diff: `cut` calls
 `w.encoder.flush()` before `Seek(0, Current)`; `cut_flush_test.go` added).
+
+## 6. W1-E (2026-11-29): `cut`'s proof done; START HERE for the next agent
+
+**Done:** `5c6bd62003`: `WAL.cut.wp_proof` for the fork's flush-before-truncate. Step 0 is
+`encoder.flush.specPNE` over the new `wal.tailWriterWE` (`TailWriterWNE.lean`): the tail writer whose
+failed write leaves `tailWBE o0 … := tailWB … ∗ ⌜¬ FsNoErrIno ∨ maxBytes < o0 + |out ++ xs|⌝`
+(proved by cases: under `FsNoErrIno` and the bound, `wal.tailWriterWNE` at that `IoSet`, whose `B` is
+`False`; otherwise `wal.tailWriterW` plus the pure fact). So the flush's error arm is refuted under
+`walCov Sio` exactly like the truncate's (`hrefIno`, and the spec's `h.o0 + |out| + |pend| ≤ maxBytes`):
+**`cut.spec` is unchanged, no ledger entry, no caller touched** (etcd-grove-03's first option worked).
+Steps 1-2 run over the flushed handle `{ h with out := h.out ++ h.pend, pend := [], sz := h.o0 + |out ++ pend| }`
+(`hsplit'`: its `Split`). Link regenerated on fk-lean2 (`etc/gen-link.py --walfs`, run there: the local
+worktree has no `.lake`; one line, `wp_flushPNE`). Build: `…storage.wal.Link` green, 4166 jobs,
+`~/eg/logs/w1e-1.log`. No axiom or `sorry` added.
+
+**Next: the trusted texts and the `rz` users.** The users are many more than §5 lists (the Truncate supply's
+ghost knowledge `TcFrom`/`withTc`/`rsPostK` carries the resize stamps too). Every file mentioning
+`rz`/`rzs`/`isResize`/`tok_rz`/`rzOf`/`TcFrom`/`withTc` (some hits are local names, e.g. `RblMat`):
+- Fs: `Impl` (the patch), `Ghost` (`OsMeta.rz`, `touch_rz`, `announce_rz`, the countable tuple, `MetaOk.rz`,
+  `OsCoh.tok_rz`), `Truncate` (`rsPostK`'s `n :: m.rz`, 778, 1126, 1321), `Write`, `Facts`, `Specs`, `ClearCut`,
+  `CrashTakeFiles`, `World`, `TreeStepLemmas` (mostly the `MetaOk` anonymous tuples' `h.rz` and the `tok_rz` cases).
+- os/fileutil/syscall: `Spec/os/File__TruncateAu.lean` (`∃ tc rz, … TcFrom … ∗ (….withTc tc rz)`: an internal,
+  proved spec), `Proof/os/{File__TruncateAu,ResizeAu,TcKnows,PcKeep,Base}`, `Proof/syscall/FallocateAu`,
+  `fileutil/{DefsAu,ZeroToEndAu,preallocExtendTruncAu}`. `TcFrom`'s `q.1 = 0 ∧ (q.2 = 0 ∨ q.2 ∈ rz)` becomes `q.1 = 0`.
+- WAL: `W1`, `Abs` (`rzOf`, 46 hits), `CrashTakeSeg`, `CrashPure`, `CutCrash`, `GrowSup`, `TruncSup`, `Handle`, `Inv`,
+  `PurgeW1`, `RepairTruncate`, `RzGrow`, `RzRep`, `RzStepPure`, `RzW1`, `SaveAbs`, `TailCrash{,Pure,Rep,W}`,
+  `TailFinW`, `TailStepW`, `TailWriter{,W,WNE}`, `TruncWalTail`, `WinCrash{,W}`.
+
+**Recommended order, each commit building** (removing `OsFile.rzs` first breaks everything at once; removing
+top-down keeps each step checkable): (1) `W1.lean`: drop `rz` from `AsOfW` (still over `[o, o + len)`), its
+header to the approved text, `not_rz_window` deleted; repair the WAL consumers (they prove less: the `∉ rz`
+conjuncts and the `rzOf`/`∀ s ∈ g.om.rz, s ∈ f.rzs` facts go). (2) os/fileutil: `TcFrom`/`withTc` without `rz`.
+(3) Fs `Ghost`/`Truncate`/… without `OsMeta.rz`, `MetaOk.rz`, `tok_rz`. (4) the `Impl.lean` patch,
+`data_resize_stamps.go` and its `doc.go:63` line. (5) `W1Bytes` (bytes 8-9 out) with the wire lemma, §3.
+**Watch (hard stop if it bites):** with `rz` gone, W1 allows a frame as of its first `pwrite` whose rest reads
+a *positive-stamped zero* (a resize's or `fallocate`'s, not yet synced). §3 argues such bytes are always synced
+(stamp 0) under fresh frames now that `cut` truncates only at a frame's end; the consumers in (1) are where
+this is checked (`TailCrash*`/`WinCrash`/`RzW1`/`RepairTruncate`). If one needs to tell a resize's zero from a
+write's, stop.
+
+Host: fk-lean2's worktree is at `5c6bd62003` (bundle-synced).
