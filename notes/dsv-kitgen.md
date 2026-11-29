@@ -264,7 +264,7 @@ version, same checks): a planted `KitProof.lean` fails (1) and (4); a `sorry` ad
   three address lists from `Kit.lean` to a generated `Addrs.lean` (names, namespace, bodies
   unchanged), so `TopLevelDefs` imports no kit spec (it imported `Kit`, whose closure holds
   `Craq/Protocol`, `Wire`, `ModelSet`). `kitlibs-check.py`'s variant keeps `Dsverify.Proof.Bounds`
-  (no variant imported it, and neither the template `KitLibs` nor `TopLevelDefs` reaches it) and the statement's own
+  (no variant imported it, and neither the template `KitLibs` nor `TopLevelDefs` reaches it; the same line as `dsv-export-fixes/2026-11-29`'s) and the statement's own
   conclusion binders (no unused `threads` for a constant bound). No proof or `Proof/` TopLevel file.
 
 - rabia, quepaxa, epaxos: the paxos parts (statement premises as `statement.premises`: rabia's are all
