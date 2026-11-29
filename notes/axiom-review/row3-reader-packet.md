@@ -1261,3 +1261,42 @@ No Lean edited. Checked against `SimFold.lean` (`gStep`, `snap_rel_right`, `gFol
   callers (3) adjusted. Needs a decision (it changes the guide's definition and adds a `TDisc` obligation) before Lean.
 
 **Next (R3-20):** decide (c) or a variant; then R3-17's "Not done" list from item (1).
+
+## R3-20 (2026-11-29): option (c)'s `TDisc` lemma is false; stopped before any Lean
+
+Coordinator's decision: (c) approved provided the new obligation is a lemma from the existing `TDisc`. It is not
+provable: a history `TDisc` reaches has a skipped record inside the junk, and on it the restart's guide
+`tRestartG I` fails (`gSnapOk` on that record) though `walRead I` succeeds. So `tSim_restart`'s conclusion fails
+for any guide that checks `gSnapOk` on unmarked records. No Lean was edited (fk-lean2's worktree matches HEAD's
+`.lean` files).
+
+**The history** (every step checked by hand against `TDisc`, `tDSave`, `GoodImg`'s torn form and `walRead`):
+- Round 1 from `walFresh`: `recv` snapshot 5 + `Save(hs c5, [6,7])` (last 0 < 5; commit 5 ≤ 7), then `recv` 10 +
+  `Save(hs c10, [11,12])` (last 7 < 10), the last `Save` torn: image `I1 = [snap 5, save(c5,[6,7]), snap 10,
+  save(0,[11,12])]`. `walRead I1` (c = 5): snap 5 applied above commit 0 (flag on), `[6,7]`, snap 10 filtered,
+  11 and 12 past the end and dropped by the flag: base 5, `[6,7]`, commit 5. Guide: the same (10 unmarked, `gSnapOk`
+  at last 7; the drop step on `[11,12]`).
+- Round 2 from it: `recv` 11 (7 < 11) + `Save(hs c11, [12])`, torn: `A = I1 ++ [snap 11, save(0,[12])]`. `walRead A`
+  is the same σ (11 filtered, 12 dropped by the flag); guide the same.
+- Round 3: `Save(hs c10, [8,9,10])` (contiguous from 8, commit 10 ≤ 10). `I = A ++ [that]`, c = 10.
+- `walRead I` (c = 10): 5 applied, `[6,7]`; 10 applied above commit 5 (base 10, `[]`, flag on); `[11,12]` in range,
+  appended (the junk); 11 filtered; 12 → `[11,12]`; then 8, 9, 10 ≤ base clear it: **base 10, `[]`, commit 10:
+  succeeds** (and it is right for etcd).
+- `tRestartG I` (remask 10): R after `[11,12]` is base 10, commit 5, last 12; record 11 is unmarked (11 > 10) and
+  `gSnapOk 11 R` = (11 < 10 ∨ 11 ≤ 5 ∨ 12 ≤ 11) = false: **`none`**.
+`hJ`'s "`recv`'s `Save` carries a commit ≥ the record" fails here because record 11's `Save` was torn. Only its
+entries reached the WAL, and the junk came from another torn `Save`, record 10's.
+
+**What this means for the design.** The read never checks records. The guide's check on unmarked records is what
+fails, and `snap_rel_right` needs that check whenever the guide itself holds junk. A guide that has applied a
+record above its commit is exactly the state `commit < b`. Candidates for R3-21, decide on paper first:
+(d) relax the unmarked check to `gSnapOk m G ∨ G.commit < G.b` (or drop it), and give `SRel` a symmetric junk mode
+(either side may hold entries above `max` base while `commit < b`). The open point is whether a guide `Save`
+can append at the end of the guide's own junk where `R` has cleared it (`R` then fails: a nonzero-hs `Save` past
+its end). The argument that it can't: a final restart read is never junk-moded (`c ≥` every applied record ≥ its
+base), so `LB`'s `Save`s start from a junk-free σA. A junk-moded G inside `A`, though, comes from an older round's
+`Save`s, disciplined against an older guide. (e) make `tSimAt` start from `walRead` instead of a guide (R3-19's
+(b), the `tSim` redesign).
+Also for whichever design: the drop step needs the dropped `es` contiguous among themselves (e.g. `es` folds from
+`(e₁ - 1, [])` with every index above `e₁ - 1`): then a related `R` either applies the `Save` (`R.last + 1 ≥ e₁`)
+or meets the drop condition itself (lemma on paper: the invariant `R.b + |R.ents| ≥ b₀ + |g|` through the fold).
