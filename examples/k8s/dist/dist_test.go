@@ -43,6 +43,9 @@ type procArgs struct {
 // Orchestrator but for the observer and the line) or a client machine (NodeDeployment, which
 // never returns).
 func runProcess(args []string) error {
+	if len(args) > 0 && args[0] == roleNV {
+		return runNVProcess(args)
+	}
 	if len(args) == 0 || args[0] != roleK8s {
 		return etcddist.RunProcess(args)
 	}

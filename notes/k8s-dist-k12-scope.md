@@ -475,3 +475,25 @@ Previous handoff (K12a-1):
   - The compactor machine's share `cN` must carry `kvInv γr Γ.kv` (for the read-side law).
 - K12a-7's suggestion (drop `AwaitCluster.spec`'s unused `kvReadAu`, and with it from `clusterShare`): accepted, to be done at S8. It only weakens what the spec asks.
 - K12a phase status: everything that does not need K10/K11 is done. Remaining: S1 (start design, after K10-0/K11-0), S6 `StoreNode` (K10), S7 `CompactorNode`/`RunCompactor` (K11), S8 assembly.
+
+### K12-NV (2026-11-29): the checks' non-vacuity, and FsInit (report only)
+
+**Go run** (`examples/k8s/dist/nonvacuity_test.go`, `TestNonVacuity`, `DIST_NV=1`; test code only, plus the
+`roleNV` dispatch line in `dist_test.go`'s `runProcess`). Real orchestrators (`MainDeployment`, the store's
+history counted by an Observer); store API servers are `nvStoreNode` (StoreNode plus a log of each answer's
+`RawOK`/`Compacted`). 3 members, no crash, network faults on (netns). Logs `/shared/tmp/k12nv/{full30,short30}.log`.
+
+| sizes (30 seeds each) | porcupine/SharedModel | compacted check | compacted answers | Kubernetes' checker | RawOK false | CheckLog |
+|---|---|---|---|---|---|---|
+| full (4x200 + 2x20 watches, 20 compactor rounds) | 24800 ops, Ok every seed | 24800 answers | 516 (4-30/seed) | **0 of 30 seeds** | 0 | 3000 logs |
+| short (3x30 + 1x5, 2 rounds) | 2805 ops, Ok every seed | 2805 answers | 28 | 10 of 30 seeds, 920 ops | 0 | 300 logs |
+
+- Full sizes: every seed skips Kubernetes' checker for foreign revisions (152-2290 per seed) **and** a compacted
+  error (and so a failed call: the compacted Lists' EOther are the only failed calls). It never runs.
+- Short sizes: it runs exactly when the store finished before the compactor's writer wrote (foreign 0); 15 seeds
+  skip for compacted+foreign, 5 for foreign alone.
+- `RawOK` skip: 0 answers lost of 27,605; never the skip reason (removing it changes no observed run).
+
+**FsInit** is *not* redundant today: `etcdFsSem = Fs.fsSemWithS etcdSQ (fun _ _ => True)`, and `fsSemWithS`
+(`GooseLang/Ext/Fs/Premises.lean`) sets no `initLocal`, so it keeps `ExtSemantics`'s default `True`
+(Perennial `Lang.lean`); only `Fs.fs_semantics` has `initLocal := FsInit`. `NetExts.lean`'s header says so.
