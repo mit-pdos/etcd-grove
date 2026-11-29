@@ -39,6 +39,7 @@ by more than a substitution (paxos's servers 1..3 are acceptors, 4..5 learners).
 | `go_consts` | optional `kit_gen.go`: constants (name, type, value, doc) and address functions (`ClientAddrs()`: a scheme host + base port + count, or a list). Not used by the landed kits (their addresses are in `kit.go`, translated; moving them would change the translation) |
 | `codecs` | the codec generators to call: `('rpc'|'json'|'pb', toml, outdir, pkg, extra flags)`; `models/net/rpc/rpcgen.py`, `models/json/jsongen.py`, `models/protobuf/pbgen.py`, never re-implemented |
 | `statement` | the top-level statement: theorem name, doc, extra imports and opens, the premises (a class name gives `(∀ G L, letI := heapAt G L; <class> remoteGF) →`; a raw string is copied), the addresses (`DistDeploy`'s list), the step bound (`2 ^ 63`), and where `heapAt` is defined; for the landed variants: `bounds_first` (`Bounds` imported before `TopLevelDefs`), `binders` (instance binders after `[go.BasicIntoValInj]`), `forall` (the `∀ (σ ...)` form with no premise), `threads` (a fixed thread bound, `rpcThreadBound`, in place of the bound `threads`) |
+| `statement` | the top-level statement: theorem name, doc, extra imports and opens, the premises (a class name gives `(∀ G L, letI := heapAt G L; <class> remoteGF) →`; a raw string is copied), the addresses (`DistDeploy`'s list), the step bound (`2 ^ 63`), `Robust`'s thread bound (`threads`: a constant such as `rpcThreadBound`, else any, a binder), and where `heapAt` is defined; `default_imports: False` takes `imports` as the whole list in its order, `instances_more` adds local instances |
 | `defs` | `TopLevelDefs.lean`: doc, extra imports, `system`'s doc and layout, the addresses' definition |
 | `proof` | `TopLevelRobustness.lean` (the proof): doc, imports, opens, the boot lemma's variant (`plain`: paxos's `wp_boot`; `gostate`: rabia's, handing `main` the package state), the theorem's head and tail, the bridge (`robust_of_distProtoRB` ...), the start (a call of a hand-written `kit_start` lemma, or, for the retrofits, the kit's lines verbatim), and per role: its share, intro pattern, `wp_main` term, framed hypotheses, the final split's hypotheses and extra steps |
 | `mains` | `Mains.lean`: doc, imports, opens, the section's variables, per role its `wp_main` text |
@@ -294,6 +295,19 @@ version, same checks): a planted `KitProof.lean` fails (1) and (4); a `sorry` ad
   quepaxa's variants unchanged; craq's, gryff's, epaxos's, hraft's change: their thread-bound binder,
   extra opens/instances); KITGEN `kitlibs_check`'s `gf` (`netDistGF`), `heap_at=False` (TopLevelDefs's
   `heapAt`) and `stub_instances` (the non-vacuity stub's) shape it.
+- craq (branch `dsv-kitgen-craq/2026-11-29`): `statement`, `challenge_allow`, `addrs_module`, `defs`,
+  `go_module_dir`/`go_pkg_dir`, `prompt`, `proof_roots`. The statement and `TopLevelDefs` generated
+  byte-identical but the header line (`craq_remote_robust.spec`'s text unchanged); its one premise
+  (`RpcHttpServe` under `∀ π : NetProtoGS`) raw; new statement keys `default_imports` (craq's import
+  order), `instances_more` (`GooseGlobalGS.gooseInvGS`), `threads='rpcThreadBound'` (no binder; the
+  other kits' output unchanged). The roles gain `orch` (the statement's twelve machines); the boot keeps
+  its eleven commands (`boot.cmds`, BootCmdsLinked unchanged). The address move, as paxos's: the
+  three address lists from `Kit.lean` to a generated `Addrs.lean` (names, namespace, bodies
+  unchanged), so `TopLevelDefs` imports no kit spec (it imported `Kit`, whose closure holds
+  `Craq/Protocol`, `Wire`, `ModelSet`). `kitlibs-check.py`'s variant keeps `Dsverify.Proof.Bounds`
+  (no variant imported it, and neither the template `KitLibs` nor `TopLevelDefs` reaches it; the same line as `dsv-export-fixes/2026-11-29`'s) and the statement's own
+  conclusion binders (no unused `threads` for a constant bound). No proof or `Proof/` TopLevel file.
+
 - rabia, quepaxa, epaxos: the paxos parts (statement premises as `statement.premises`: rabia's are all
   heap premises; quepaxa's include raw ones; epaxos's `heapAt` is in `TopLevelDefs`, `defs.heap_at`
   is not implemented yet), Mains and the proof's `have` lines (`proof.have`).

@@ -150,6 +150,10 @@ def variant_text(t, src, kitlibs_module, heap_at=True):
         if '[go.BasicIntoValInj]' in line:
             break
     rest = [line for line in lines[i:] if line.strip()]
+    # the conclusion's binders as the statement has them (`(threads : Nat)` only when `Robust`'s thread
+    # bound is one: craq's is the constant `rpcThreadBound`)
+    quant = next(line for line in rest if '(σ : Nat → state)' in line).strip()
+    quant = quant[2:] if quant.startswith('∀ ') else quant
     deploy = next(line for line in rest if 'DistDeploy ' in line)
     robust = next(line for line in rest if 'Robustness.Robust ' in line)
     # the binder block's last line, without its trailer (`,` or the `(σ ...)` binders); the instance
