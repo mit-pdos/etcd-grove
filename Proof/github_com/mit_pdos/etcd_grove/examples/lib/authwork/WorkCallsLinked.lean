@@ -190,7 +190,7 @@ theorem work_commit [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString)
     (hp : TxnModel.plain (txnWireOf b.model)) (hin : txnModelIn (txnWireOf b.model))
     (hsz : txnSizeOk (txnWireOf b.model))
     (hro : txn.txnReadonly (txnWireOf b.model) = false)
-    (hpl : txn.txnPlain (txnWireOf b.model) ∧ txnNoZeroEnd (txnWireOf b.model))
+    (hpl : txn.txnPlain (txnWireOf b.model))
     (hop : akOpGranted who (.txn (txnWireOf b.model)) → opHistOk (.txn (txnWireOf b.model))) :
     {{ levelTok 0 ∗ akCallEnv cl api conn addr s E ρ cid mid γa Lset n who ∗ txnObjAt tp [addr] ci cd b ∗
           metadata.outMD ci (akOut who) ∗
@@ -234,12 +234,12 @@ theorem work_commit [HasExt reflectExt] (cl api conn tp : Loc) (addr : GoString)
     iright
     iright
     isplitl []
-    · ipureintro; exact ⟨hro, Or.inl hpl.1, hpl.2, txnNestOk_of_plain _ hp hin⟩
+    · ipureintro; exact ⟨hro, Or.inl hpl, txnNestOk_of_plain _ hp hin⟩
     iexact Hau
   iapply HΦ
   iframe Hlt
   icases Hout with (⟨%Herr, %m, #Hm, Hr, -⟩ | ⟨%Herr, -⟩)
-  · ihave %Hq := txnReplied_facts _ _ _ _ _ _ _ _ _ _ hro hpl.2 $$ Hr
+  · ihave %Hq := txnReplied_facts _ _ _ _ _ _ _ _ _ _ hro $$ Hr
     isplitl []
     · ipureintro; intro _; exact Hq.1
     iright
@@ -339,7 +339,7 @@ theorem then_commit_nested_refused [HasExt reflectExt] (cl api conn tp : Loc) (a
     iright
     isplitl []
     · ipureintro
-      exact ⟨hro, Or.inl hupd.1, hupd.2⟩
+      exact ⟨hro, Or.inl hupd.1, hupd.2.2⟩
     iexact Hau
   icases Hout with (⟨%Herr, %m, #Hm, Hr, -⟩ | ⟨%Herr, -⟩)
   · ihave %Hq := txnReplied_Q _ _ _ _ _ _ _ _ _ _ hro $$ Hr

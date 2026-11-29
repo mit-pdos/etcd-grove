@@ -190,21 +190,21 @@ theorem chainStep_quota_not_auth (rq : apply.IRRModel) (log : mvcc.Log) (o : app
 
 /-- **The auth layer's verdict is the model's** (`authTie`, for the waiter): a request of a kind the
 auth layer checks (`authKVKind`: a KV request or a revocation), dispatched to an outcome decided at the
-latest state `st` of `hs` (`kvOutL`, `apply.Apply.kvSpecL`'s post), on its own permissions
-(`noZeroEnds`): the auth layer's rejection exactly when `st` does not grant it at the log's lease items
+latest state `st` of `hs` (`kvOutL`, `apply.Apply.kvSpecL`'s post), on its own permissions: the
+auth layer's rejection exactly when `st` does not grant it at the log's lease items
 (`kvGrantedL`; auth-lease S3a2 §4a (b): no `plainCover`); (auth-lease S3b) and the outcome lease-exact
 at the model's table `lt`, or the request without a lease part (`hex`: the KV arm's `kvOn_after_kv`
 premise, a revocation's by `leaseExactL`'s `True`). -/
 theorem authTie_of_kvOutL (γa : auth.AuthNames) (hs : List auth.AuthState) (st : auth.AuthState)
     (hl : hs.getLast? = some st) (rq : apply.IRRModel) (log : mvcc.Log) (lt : LeaseTable)
-    (out : apply.ApplyOut) (hz : noZeroEnds rq)
+    (out : apply.ApplyOut)
     (h : ∀ o b, out = .dispatched o b →
       apply.kvOutL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq log o)
     (hex : ∀ o b, out = .dispatched o b → plainCover rq ∨ apply.leaseExactL lt.ids rq log o) :
     authTie st log lt rq out := by
   intro _ o skip hout
   refine ⟨?_, hex o skip hout⟩
-  rcases kvGrantedL_of_kvOutL γa hs st hl _ rq log o hz (h o skip hout) with ⟨rfl, hr⟩ | ⟨hc, hg⟩
+  rcases kvGrantedL_of_kvOutL γa hs st hl _ rq log o (h o skip hout) with ⟨rfl, hr⟩ | ⟨hc, hg⟩
   · exact ⟨fun _ => hr, fun _ => rfl⟩
   · exact ⟨fun hr => absurd hr (chainStep_quota_not_auth rq log o hc), fun hn => absurd hg hn⟩
 
@@ -438,7 +438,7 @@ theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel
   · simp only [List.length_append, List.length_singleton]
     push_cast
     omega
-  · rw [kvModelM_true]
+  · rw [← kvModelOn_srv]
     unfold kvModelOn
     rw [← Hl]
 

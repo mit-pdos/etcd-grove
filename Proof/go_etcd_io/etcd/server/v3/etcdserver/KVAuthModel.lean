@@ -37,8 +37,8 @@ stated). The apply thread's actual outcome is then
 the model's (`adminNext_of_det`, `kvEntryOn_of_granted`, `kvEntryOn_of_refused`).
 
 **The range end.** `reqPerms` takes a request's range end as the model has it (`OpFull`'s
-`base.rangeEnd`); the checks see the request's bytes, which differ from the model's only for a
-non-`nil` empty `RangeEnd`, which no wire request has (`apply.authEndOf`, A1).
+`base.rangeEnd`); the checks see the request's bytes, which are the model's end: the request
+predicates hold of a `nil` or non-empty `RangeEnd` only (`apply.authEnd_eq`, nomode N1b-4).
 
 **Additive.** Nothing here changes `kvInv`, `kvModel`, `plainLog` or `kvWork`: the mode `on` has its
 own (`kvInvOn`, `kvModelOn`, `plainLogOn`, `kvWorkOn`), and `kvInvM on` is `kvInv` at `on = false`
@@ -183,14 +183,14 @@ theorem plainReqL_revocable (lm : lease.Mode) (rq : apply.IRRModel) (h : plainRe
   · exact Or.inr ⟨rfl, h⟩
 
 /-- **An entry of the mode-`on` log at the lease mode `lm`** (auth-lease S3a): a normal entry with data
-decodes to a request of the auth-on log (`plainReqL lm`), with (E3o) no range end `"\x00"`
-(`noZeroEnds`; N1b-1: no shape of its checks, Go's verdict being exact for every request), or to a grant
+decodes to a request of the auth-on log (`plainReqL lm`; N1b-1: no shape of its checks, N1b-4: no
+condition on its range ends, Go's verdict being exact for every request), or to a grant
 or a revocation the mode admits
 (`grantPropOk`, `revokePropOk`), or to an admitted admin request (`apply.adminKindOk`) without a read
 field (`noSideEffect` false, E3o). -/
 def plainEntryOn (lm : lease.Mode) (m : EntryModel) : Prop :=
   m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-    ((plainReqL lm rq ∧ noZeroEnds rq) ∨ grantPropOk lm rq ∨ revokePropOk lm rq) ∨
+    (plainReqL lm rq ∨ grantPropOk lm rq ∨ revokePropOk lm rq) ∨
       (apply.adminKindOk rq ∧ apply.noSideEffect rq = false)
 
 /-- Every entry of the mode-`on` log at the lease mode `lm`. -/
@@ -517,11 +517,11 @@ theorem keysLeasesLive_kvRaftOfOn (c₀ : w64) (ch : apply.Chain) (st₀ : auth.
 /-- At the lease mode `none`, an entry of the mode-`on` log is what it was (no lease request). -/
 theorem plainEntryOn_none (m : EntryModel) (h : plainEntryOn .none m) :
     m.typ = W32 0 → m.data ≠ [] → ∀ rq, apply.irrDecode m.data = some rq →
-      (plainReq rq ∧ noZeroEnds rq) ∨
+      plainReq rq ∨
         (apply.adminKindOk rq ∧ apply.noSideEffect rq = false) := by
   intro ht hd rq hrq
-  rcases h ht hd rq hrq with ((⟨h1, h2⟩ | h | h) | h)
-  · exact Or.inl ⟨(plainReqL_none rq).1 h1, h2⟩
+  rcases h ht hd rq hrq with ((h1 | h | h) | h)
+  · exact Or.inl ((plainReqL_none rq).1 h1)
   · exact absurd h (grantPropOk_false rq)
   · exact absurd h (revokePropOk_none rq)
   · exact Or.inr h
@@ -572,7 +572,7 @@ theorem kvTable_plainOn_none (c₀ : w64) (ch : apply.Chain) (lt : LeaseTable) (
         split
         · rfl
         · rcases plainEntryOn_none m hp ht hd rq hdec with h | h
-          · exact chainTable_plain rq lt h.1.1 ch
+          · exact chainTable_plain rq lt h.1 ch
           · have hw : ¬ writeKind (apply.dispatchKind rq) := by
               have hk := h.1
               unfold apply.adminKindOk at hk

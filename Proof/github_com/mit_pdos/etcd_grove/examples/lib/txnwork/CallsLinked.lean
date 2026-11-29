@@ -210,7 +210,7 @@ theorem txn_Commit_st [HasExt reflectExt] (tp : Loc)
         isplitr
         · ipureintro
           rw [hw]
-          exact ⟨hro, linkv.txnPlain_txnOf cs t e, txnNoZeroEnd_txnOf cs t e⟩
+          exact ⟨hro, linkv.txnPlain_txnOf cs t e⟩
         rw [hw]
         iExactEq H; rfl
     ihave Hau' := (BigAndL.bigAndL_mono hm) $$ Hau
@@ -233,7 +233,7 @@ theorem txn_Commit_st [HasExt reflectExt] (tp : Loc)
       simp only [hro, Bool.false_eq_true, ↓reduceIte]
       icases Hr with ⟨%tw, %hm, %rq', %t', %y, %y', %l, %skip, %Hp, -, -, -, %Hlk, ⟨%ltq, -, HQ⟩⟩
       obtain ⟨Htw, -, -, Hz, hap, hrev, -, -, -, hlen, hb4, hok, hrel, hsk⟩ := Hp
-      have ht : t' = linkv.txnOf cs t e := Hz (irrNoZeroEnd_txnOf cs t e tw Htw)
+      have ht : t' = linkv.txnOf cs t e := Hz
       subst ht hsk
       have hr : ((kvStateOf y.log ltq).rev + 1 : Nat) = y.log.length := client.kvStateOf_rev_succ _ hlen
       have hs : (kvStateOf y.log ltq).kvs = mvcc.stateAfter y.log := kvStateOf_kvs _

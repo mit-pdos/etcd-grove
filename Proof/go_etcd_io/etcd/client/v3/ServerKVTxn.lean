@@ -240,7 +240,7 @@ theorem srvOps_notWrote_noRev (s0 : List EtcdKv) (r : w64) :
       | putIgnVal _ _ => simp [txn.srvOp, TxnOpResult.wrote] at h0
     · exact ih o ho
 
-/-! ## The wire's request has no `[0]` range end; the transaction's log -/
+/-! ## The transaction's log -/
 
 theorem opIsGet_opWire (op : TxnOp) : txn.opIsGet (opWire op) = TxnOp.isGet op := by
   cases op <;> simp [opWire, txn.opIsGet, TxnOp.isGet]
@@ -272,51 +272,6 @@ theorem linearizable_of_write (t : TxnModel) (h : txn.txnReadonly (txnWireOf t) 
   obtain ⟨op, hop, hng⟩ := h
   exact List.any_eq_true.2 ⟨op, hop, by cases op <;> simp_all [TxnOp.isGet, TxnOp.linearizable]⟩
 
-theorem txnNoZeroEnd_wire0 (t : TxnModel) (hp : TxnModel.plain t)
-    (hng : ∀ o : OpFull, TxnOp.get o ∉ t.thenOps ++ t.elseOps)
-    (hc : ∀ c ∈ t.cmps, c.rangeEnd ≠ [W8 0])
-    (hd : ∀ o : OpFull, TxnOp.delete o ∈ t.thenOps ++ t.elseOps → o.base.rangeEnd ≠ [W8 0]) :
-    txnNoZeroEnd (txnWireOf t) := by
-  have hops : ∀ ops : List TxnOp, (∀ op ∈ ops, TxnOp.plain op) →
-      (∀ o, TxnOp.get o ∉ ops) → (∀ o, TxnOp.delete o ∈ ops → o.base.rangeEnd ≠ [W8 0]) →
-      txnOpsNoZeroEnd (ops.map opWire) := by
-    intro ops
-    induction ops with
-    | nil => intros; trivial
-    | cons op ops ih =>
-      intro hp' hg hd'
-      simp only [List.map_cons, txnOpsNoZeroEnd]
-      refine ⟨?_, ih (fun o ho => hp' o (List.mem_cons_of_mem _ ho))
-        (fun o ho => hg o (List.mem_cons_of_mem _ ho))
-        (fun o ho => hd' o (List.mem_cons_of_mem _ ho))⟩
-      cases op with
-      | get o => exact absurd List.mem_cons_self (hg o)
-      | delete o =>
-        simp only [opWire, txnOpNoZeroEnd]
-        rw [(deleteWire_key o).2]
-        exact hd' o List.mem_cons_self
-      | txn _ _ _ => exact (hp' _ List.mem_cons_self).elim
-      | put _ _ _ => simp [opWire, txnOpNoZeroEnd]
-      | putKeep _ _ => simp [opWire, txnOpNoZeroEnd]
-      | putIgnVal _ _ => simp [opWire, txnOpNoZeroEnd]
-  refine ⟨hc, hops _ hp.1 (fun o ho => hng o (List.mem_append_left _ ho))
-    (fun o ho => hd o (List.mem_append_left _ ho)),
-    hops _ hp.2 (fun o ho => hng o (List.mem_append_right _ ho))
-    (fun o ho => hd o (List.mem_append_right _ ho))⟩
-
-theorem noZeroEnd_wire (t : TxnModel) (hp : TxnModel.plain t)
-    (hng : ∀ o : OpFull, TxnOp.get o ∉ t.thenOps ++ t.elseOps)
-    (hc : ∀ c ∈ t.cmps, c.rangeEnd ≠ [W8 0])
-    (hd : ∀ o : OpFull, TxnOp.delete o ∈ t.thenOps ++ t.elseOps → o.base.rangeEnd ≠ [W8 0]) :
-    ∀ tw : txn.TxnModelW, tw.toModel = txnWireOf t → irrNoZeroEnd (irrTxn tw) := by
-  intro tw htw
-  refine ⟨fun o h => by simp [irrTxn, apply.irrEmpty] at h,
-    fun o h => by simp [irrTxn, apply.irrEmpty] at h, fun t' h => ?_⟩
-  simp only [irrTxn_txn, Option.some.injEq] at h
-  subst h
-  rw [htw]
-  exact txnNoZeroEnd_wire0 t hp hng hc hd
-
 section applied
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -325,12 +280,12 @@ variable [go_gctx : GoGlobalContext]
 committed if there are none). -/
 theorem txn_applied_exact (tw : txn.TxnModelW) (t' : TxnModel) (hm : apply.HeaderModel) (rq' : apply.IRRModel)
     (x x' : apply.ApplyKV) (l : mvcc.Log) (skip : Bool)
-    (hw : irrWireOf (apply.withHeader (irrTxn tw) hm) rq') (ht : rq'.txn = some t')
+    (hw : rq' = apply.withHeader (irrTxn tw) hm) (ht : rq'.txn = some t')
     (h : apply.applyStep rq' true x x' (.dispatched (.applied l false) skip)) :
     x'.log = mvcc.commitLog x.log
       (txn.srvRunTxn (W64 (x.log.length : Int)) (mvcc.stateAfter x.log) t').2.1 := by
   have hk : apply.dispatchKind rq' = .txn := by
-    rw [hw.2.2.1]
+    rw [hw]
     simp [apply.dispatchKind, apply.withHeader, irrTxn, apply.irrEmpty]
   obtain ⟨-, hd, hl, -⟩ := h
   rw [hl]
@@ -713,7 +668,7 @@ theorem txnCommitResultTok_of_reply (E : apply.AEnv GF) (γw γr : ReadNames) (c
   | false =>
     simp only [Bool.false_eq_true, ↓reduceIte]
     obtain ⟨hgx, hwx⟩ := hx
-    obtain ⟨hng, hcz, hdz⟩ := hwx hro
+    obtain ⟨hng, -, -⟩ := hwx hro
     icases Hrep with ⟨%tw, %hm, %rq', %t', %x, %x', %l, %skip, %Hp, #Hcert, HMint, -, %Hk, ⟨%ltq, -, HQ⟩⟩
     ihave %Hlok := srvLogCert_logOk E x'.log hrb $$ Hcert
     ihave #Hkn := srvLogCert_kvNx E γr x'.log hNx $$ Hcert
@@ -721,7 +676,7 @@ theorem txnCommitResultTok_of_reply (E : apply.AEnv GF) (γw γr : ReadNames) (c
     have hlin : t.linearizable = true :=
       linearizable_of_write t (by rw [txnReadonly_wire]; exact hro)
     ihave %Hfl := Himp $$ %hlin %(kvStateOf x.log ltq) HQ
-    have ht' : t' = txnWireOf t := Hz (noZeroEnd_wire t hp hng hcz hdz tw Htw)
+    have ht' : t' = txnWireOf t := Hz
     subst ht'
     have hlog := txn_applied_exact tw (txnWireOf t) hm rq' x x' l skip Hw Ht' Hst
     have hw := srvRunTxn_wire (W64 (x.log.length : Int)) (mvcc.stateAfter x.log) t hp
@@ -876,13 +831,6 @@ theorem txnPlain_wire (t : TxnModel) (hp : TxnModel.plain t) (hx : t.exactGets)
   exact ⟨opsPlain_wire _ (fun op h' => h op (List.mem_append_left _ h')),
     opsPlain_wire _ (fun op h' => h op (List.mem_append_right _ h'))⟩
 
-/-- **A writing transaction with exact gets has no range end `[0]`** on the wire. -/
-theorem txnNoZeroEnd_wire (t : TxnModel) (hp : TxnModel.plain t) (hx : t.exactGets)
-    (hw : txn.txnReadonly (txnWireOf t) = false) : txnNoZeroEnd (txnWireOf t) := by
-  rw [txnReadonly_wire] at hw
-  obtain ⟨hng, hc, hd⟩ := hx.2 hw
-  exact txnNoZeroEnd_wire0 t hp hng hc hd
-
 /-! ## The builder -/
 
 theorem txnModelIn_wire (t : TxnModel) (hx : t.exactGets) : txnModelIn (txnWireOf t) := by
@@ -983,8 +931,8 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
       (⌜txn.txnReadonly (txnWireOf b.model) = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly (txnWireOf b.model) = true ∧
           txn.txnSerializable (txnWireOf b.model) = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model) ∧
-          txnNoZeroEnd (txnWireOf b.model)⌝ ∗ □ kvOpAu1 γr.kv (.txn (txnWireOf b.model)) Q)) ∗
+        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
+          □ kvOpAu1 γr.kv (.txn (txnWireOf b.model)) Q)) ∗
       □ (⌜b.model.linearizable = true⌝ -∗ ∀ σ, Q σ -∗ ⌜lf.length ≤ σ.rev + 1⌝)) $$ [Hcl]
   · cases hro : txn.txnReadonly (txnWireOf b.model)
     · have hl : TxnModel.leaseFree b.model := by
@@ -999,7 +947,7 @@ theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E :
       isplitl
       · iright; iright
         isplitr
-        · ipureintro; exact ⟨rfl, txnPlain_wire _ hp hx hl, txnNoZeroEnd_wire _ hp hx hro⟩
+        · ipureintro; exact ⟨rfl, txnPlain_wire _ hp hx hl⟩
         iintro !>
         iapply kvOpAu_one $$ Hau
       · iintro !> - %σ #H; iexact H

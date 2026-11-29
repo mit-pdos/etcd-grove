@@ -266,84 +266,12 @@ theorem kvGranted_of_nil (st : auth.AuthState) (rq : apply.IRRModel) (h : reqPer
     kvGranted st rq := by
   intro x hx; rw [h] at hx; cases hx
 
-/-- **No range end of the request is `"\x00"`** (a premise of the workload; since E3o kept by the
-mode-`on` log, `plainEntryOn`): the one end at which a check can see another range than the
-model's (`authEndOf`: a non-`nil` empty `RangeEnd` on the wire, which the model reads as `"\x00"`). -/
-def noZeroEnds (rq : apply.IRRModel) : Prop := ∀ x ∈ reqPerms rq, x.2.1 ≠ [W8 0]
-
 /-- **Every permission the request needs is of the shape `auth.reqShape`** (the cache's answer is the
 coverage `auth.covers` there). No longer part of the model or the log (N1b-1: `kvGranted` is Go's
 verdict for every request); kept as the vocabulary of the dist axioms that still take it as a premise
 (`KVDeleteOnDist`, `TxnCommitOnDist`). -/
 def kvShapeAll (rq : apply.IRRModel) : Prop :=
   ∀ x ∈ reqPerms rq, auth.reqShape x.1 x.2.1
-
-theorem putPerms_noZero (o : OpFull) : ∀ x ∈ apply.putPerms o, x.2.1 ≠ [W8 0] := by
-  intro x hx
-  unfold apply.putPerms at hx
-  split at hx <;> simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hx <;>
-    rcases hx with rfl | rfl <;> simp
-
-mutual
-theorem opPerms_noZero : ∀ op : txn.TxnOpW, txnOpNoZeroEnd op.toOp →
-    ∀ x ∈ opPerms op, x.2.1 ≠ [W8 0]
-  | .get o, h, x, hx => by
-    simp only [opPerms, List.mem_cons, List.not_mem_nil, _root_.or_false] at hx
-    subst hx; exact h
-  | .put o, _, x, hx => putPerms_noZero o x hx
-  | .delete o, h, x, hx => by
-    simp only [opPerms] at hx
-    split at hx <;> simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hx <;>
-      rcases hx with rfl | rfl <;> exact h
-  | .txn cs ts es, h, x, hx => by
-    obtain ⟨hc, ht, he⟩ := h
-    simp only [opPerms, List.mem_append, List.mem_map] at hx
-    rcases hx with (⟨cm, hcm, rfl⟩ | hx) | hx
-    · exact hc cm hcm
-    · exact opsPerms_noZero ts ht x hx
-    · exact opsPerms_noZero es he x hx
-
-theorem opsPerms_noZero : ∀ ops : List txn.TxnOpW, txnOpsNoZeroEnd (txn.TxnOpW.toOps ops) →
-    ∀ x ∈ opsPerms ops, x.2.1 ≠ [W8 0]
-  | [], _, x, hx => by simp [opsPerms] at hx
-  | op :: ops, h, x, hx => by
-    obtain ⟨h1, h2⟩ := h
-    simp only [opsPerms, List.mem_append] at hx
-    rcases hx with hx | hx
-    · exact opPerms_noZero op h1 x hx
-    · exact opsPerms_noZero ops h2 x hx
-end
-
-/-- **The wire's `irrNoZeroEnd` (the proposers') gives `noZeroEnds`** (E3o). -/
-theorem noZeroEnds_of_irr (rq : apply.IRRModel) (h : irrNoZeroEnd rq) : noZeroEnds rq := by
-  obtain ⟨hr, hd, ht⟩ := h
-  intro x hx
-  unfold reqPerms at hx
-  split at hx
-  · split at hx
-    · exact putPerms_noZero _ x hx
-    · cases hx
-  · split at hx
-    · rename_i o ho
-      split at hx <;> simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hx <;>
-        rcases hx with rfl | rfl <;> exact hd o ho
-    · cases hx
-  · split at hx
-    · rename_i o ho
-      simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hx
-      subst hx; exact hr o ho
-    · cases hx
-  · split at hx
-    · rename_i t ht'
-      have h' := ht t.toModel (by simp [apply.IRRModel.txn, ht'])
-      obtain ⟨hc, hth, hel⟩ := h'
-      simp only [List.mem_append, List.mem_map] at hx
-      rcases hx with ((⟨cm, hcm, rfl⟩ | hx) | hx)
-      · exact hc cm hcm
-      · exact opsPerms_noZero _ hth x hx
-      · exact opsPerms_noZero _ hel x hx
-    · cases hx
-  · cases hx
 
 /-! ## The model -/
 

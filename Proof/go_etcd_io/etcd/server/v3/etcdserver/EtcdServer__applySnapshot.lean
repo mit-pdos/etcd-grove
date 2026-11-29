@@ -128,15 +128,15 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       iunfold srvAtomicsM at Hat3
       icases Hat3 with ⟨-, -, #HkM⟩
       have hnlW : ∀ (k : GoString) (id : w64),
-          mvcc.leaseItemsOf (mvcc.stateAfter (kvModelM E.authOn γr.kv A')) !! ⟨k⟩ = some id →
+          mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
           id ∈ (appliedTableM E.authOn γr A').ids := by
         intro k id h
         cases hon : E.authOn
-        · rw [hon] at hnl h
+        · rw [hon] at hnl
           simp only [Bool.false_eq_true, ↓reduceIte] at hnl
           rw [mvcc.leaseItemsOf_zero _ (mvcc.stateAfter_leaseZero _ hnl)] at h
           simp at h
-        · rw [hon] at hnl h
+        · rw [hon] at hnl
           simp only [↓reduceIte] at hnl
           exact hnl k id h
       ihave Hpl0 : |={⊤}=> ⌜(E.lm = .mono →
@@ -311,7 +311,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
     iunfold srvAtomicsM at Hat4
     icases Hat4 with ⟨-, -, #HkM⟩
     ihave Hnil : |={⊤}=> ⌜(appliedTable γr A').ids = [] ∧ (appliedTableM E.authOn γr A').ids = [] ∧
-        mvcc.LogNoLease (kvModelM E.authOn γr.kv A')⌝ $$ []
+        mvcc.LogNoLease (kvModel γr.kv A')⌝ $$ []
     · by_cases hon : E.authOn = true
       · have ekv : srvKVInvsM (GF := GF) E.authOn s E γr =
             iprop(srvKVInvsOn E γr srvAuthSt0 ∗ srvUberOn s) := by rw [hon]; rfl
@@ -328,7 +328,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         · unfold appliedTable
           rw [hpre0, List.nil_append, kvTableOf_plainOn _ _ A' (hlm0 ▸ Hpl)]; rfl
         · rw [hon, appliedTableM_true, hpre0, List.nil_append, kvLeasesOn_none _ _ A' (hlm0 ▸ Hpl)]; rfl
-        · rw [hon, kvModelM_true]; unfold kvModelOn
+        · rw [← kvModelOn_srv]; unfold kvModelOn
           exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) A' (hlm0 ▸ Hpl) Hl0).1
       · have ekv : srvKVInvsM (GF := GF) E.authOn s E γr = srvKVInvs E γr := by
           rw [show E.authOn = false by simpa using hon]; rfl
@@ -344,7 +344,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
           rw [hpre0, List.nil_append, kvTableOf_plainM _ _ _ A' Hpl']; rfl
         have hoff : E.authOn = false := by simpa using hon
         refine ⟨h1, by rw [hoff, appliedTableM_false]; exact h1, ?_⟩
-        have := hnl; rw [hoff] at this ⊢; simpa using this
+        have := hnl; rw [hoff] at this; simpa using this
     imod Hnil with %Hnil3
     obtain ⟨hTnil, hTnilM, hnl⟩ := Hnil3
     have hleaseI : imageLeasesAt γr d.P D A' := by
@@ -367,7 +367,7 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
       exact List.eq_nil_of_length_eq_zero ((mvcc.bktEnts_length ∅).trans GMap.map_size_empty)
     have hids : srvIds E (appliedTableM E.authOn γr A').ids = [] := by simp [srvIds, hlgE]
     have hLr : ([] : List w64) = srvIds E (appliedTableM E.authOn γr A').ids := hids.symm
-    have hnlE : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModelM E.authOn γr.kv A'))
+    have hnlE : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))
         !! ⟨k⟩ = some id → id ∈ ([] : List w64) := by
       intro k id h
       rw [mvcc.leaseItemsOf_zero _ (mvcc.stateAfter_leaseZero _ hnl)] at h; simp at h

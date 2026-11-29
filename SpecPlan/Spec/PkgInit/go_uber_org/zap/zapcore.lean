@@ -11,6 +11,7 @@ public import SpecPlan.Spec.PkgInit.go_uber_org.zap.internal.pool
 public import Perennial.Proof.io.Base
 public import Perennial.Proof.runtime.Base
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap.internal.exit
+public import Perennial.Proof.bytes.Base
 public import Perennial.Proof.errors.Base
 public import SpecPlan.Spec.PkgInit.go_uber_org.zap.internal.color
 

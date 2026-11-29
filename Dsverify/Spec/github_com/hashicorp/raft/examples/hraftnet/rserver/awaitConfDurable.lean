@@ -3,7 +3,7 @@
 persists the first configuration's size before acknowledging it. Both of `ServerR`'s uses, as a disjunction:
 * a restart (`known ≠ 0`, the marker's size): nothing but the configuration address's protocols (`ch` and
   `persisted` unused);
-* a first start (`known = 0`): `ch` a future with the caller's promise of `confOk γc` (as `awaitConf.spec`), and
+* a first start (`known = 0`): `ch` a future with the caller's promise of `confOk γc ns` (as `awaitConf.spec`), and
   `persisted` a broadcast channel (`ownBroadcastChan … iprop(True)`, Perennial's idiom, at `.Unknown`) that the
   caller closes once the marker is written (`persisted_alloc`, `persisted_close` in the proof file).
 An acknowledgment needs nothing (`ackProto` is `True`), so every connection whose byte is `n0` is acknowledged,
@@ -33,19 +33,19 @@ variable [π : NetProtoGS]
 
 open github_com.hashicorp.raft.examples.hraftnet
 
-/-- `awaitConfDurable(addr, known, ch, persisted)`: listens on `addr`, accepts forever; on a first start
-(`known = 0`) the first size read (`1..NS`, the drawn one: `conf_learn`) fulfills the future, then it waits for
+/-- `awaitConfDurable(addr, ns, known, ch, persisted)`, for `ns` servers: listens on `addr`, accepts forever; on a
+first start (`known = 0`) the first size read (`1..ns`, the drawn one: `conf_learn`) fulfills the future, then it waits for
 `persisted`'s close; every connection whose byte is the size is acknowledged. It never returns. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rserver.awaitConfDurable.spec : Prop :=
-  ∀ (γc : GName) (addr : GoString) (known : w64) (ch persisted : Loc),
+  ∀ (γc : GName) (addr : GoString) (ns : Nat) (known : w64) (ch persisted : Loc), ns < 256 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rserver ∗
-        addrProto (Gg := hG.goose_globalGS) addr (confProto γc) ackProto ∗
+        addrProto (Gg := hG.goose_globalGS) addr (confProto γc ns) ackProto ∗
         (⌜known ≠ W64 0⌝ ∨
           ∃ (γf : FutureNames) (γp : ChanNames), ⌜known = W64 0⌝ ∗ isFuture w64 γf ch ∗
-            Fulfill γf (confOk (G := hG.goose_globalGS) γc) ∗
+            Fulfill γf (confOk (G := hG.goose_globalGS) γc ns) ∗
             ownBroadcastChan persisted γp iprop(True) .Unknown) }}
-      (App (App (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.rserver.awaitConfDurable))
-        (Val #addr)) (Val #known)) (Val #ch)) (Val #persisted))
+      (App (App (App (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.rserver.awaitConfDurable))
+        (Val #addr)) (Val #(W64 (ns : Int)))) (Val #known)) (Val #ch)) (Val #persisted))
     {{ RET #(); True }}
 
 end spec

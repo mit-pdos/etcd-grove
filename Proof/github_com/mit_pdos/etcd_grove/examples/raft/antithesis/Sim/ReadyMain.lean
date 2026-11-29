@@ -11,7 +11,7 @@ write no entry and move no commit, `readyOk_fol` for a follower's store or commi
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.Ready
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.LdCtx
 
 @[expose] public section
 
@@ -48,36 +48,38 @@ theorem roleS_leader {v : NodeView} (h : roleS v = leader) : v.ps.role = .leader
 /-! ## A follower's commit on a leader's message -/
 
 /-- **A follower's commit on a leader's message** (an append or heartbeat sent to node `n`, whose
-term `n` has not passed): its term is led, and its commit is within every leader's of its term
-(election safety, C4's `LeadCommitMsgOk`). -/
-theorem fol_led {S : State} {V : Fin R.N → NodeView} {net : List Msg} {G : RaftFacts} {n : Fin R.N}
-    {m : Msg} (hs : AntSim R dec S V net xnet) (hgo : GlobalOk R S net G) (hl : RaftLaws G)
-    (hdk : ∀ k : Fin R.N, (V k).dur = durOf (V k).r) (hm : m ∈ net)
+term `n` has not passed): its term is led, and its commit is within every leader's announced one
+at its term (election safety, C4's `LeadCommitMsgOkD`; the network read at `liftC S`, the leaders'
+own records). -/
+theorem fol_led {S : State} {net : List Msg} {G : RaftFacts} {n : Fin R.N}
+    {m : Msg} (hnet : NetOk R (liftC S) net) (hgo : GlobalOk R S net G) (hl : RaftLaws G)
+    (hlk : ∀ k : Fin R.N, S.role[k.val]! = leader →
+      S.leaders.contains { server := nameOf (nodeId k), term := S.currentTerm[k.val]! } = true)
+    (hlc : LeadCommitMsgOkD R.N S net) (hm : m ∈ net)
     (hty : m.ty = .app ∨ m.ty = .heartbeat) (hdst : m.dst = nodeId n)
     (hle : S.currentTerm[n.val]! ≤ uint.Z m.term) :
     (∃ l ∈ S.leaders, l.term = uint.Z m.term) ∧
     ∀ k : Fin R.N, S.role[k.val]! = leader → S.currentTerm[k.val]! = uint.Z m.term →
-      uint.Z m.commit ≤ S.commitIndex[k.val]! := by
-  obtain ⟨-, -, hn, -, hno⟩ := hs
-  obtain ⟨-, -, j, hj, hjk⟩ := hn.1 m hm
+      ∃ c, S.memCommit k.val = .ok c ∧ uint.Z m.commit ≤ c := by
+  obtain ⟨-, -, j, hj, hjk⟩ := hnet.1 m hm
   have hjn : j = n := nodeId_inj (hj.symm.trans hdst)
   subst hjn
   have hsd := (hjk hle).1 hty
   rw [toAppendFact_msgOf, eok_bind] at hsd
-  have hlm := List.contains_iff_mem.mp (sendable_led hsd)
+  have hlm : _ ∈ S.leaders := List.contains_iff_mem.mp (sendable_led (S := S) hsd)
   refine ⟨⟨_, hlm, rfl⟩, fun k hk hkt => ?_⟩
-  have hvk : (V k).ps.role = .leader := (roleOf_leader_iff _).mp (by rw [← (hno k).mem.1]; exact hk)
-  have hkm := List.contains_iff_mem.mp ((hno k).leader hvk).1
-  have hct : S.currentTerm[k.val]! = uint.Z (V k).ps.term := by rw [(hno k).disk.1, hdk k]; rfl
-  have hik : m.src = nodeId k := nameOf_inj (hgo.leader_server hl hlm hkm (by
-    show uint.Z m.term = uint.Z (V k).ps.term; rw [← hct, hkt]))
-  exact hn.2.2.2.1 m hm hty k hik (by rw [hk]; decide) hkt
+  have hkm := List.contains_iff_mem.mp (hlk k hk)
+  have hik : m.src = nodeId k := nameOf_inj (hgo.leader_server hl hlm hkm hkt.symm)
+  exact hlc m hm hty k hik (by rw [hk]; decide) hkt
 
 /-- `termLen` after a follower's commit `cc` on a leader's message at term `T` (`OnDisk`'s `adv`):
-it only grows, at `T`, which is led, within every leader's commit at `T`. -/
-theorem fol_tl {S : State} {V : Fin R.N → NodeView} {net : List Msg} {G : RaftFacts} {n : Fin R.N}
-    {m : Msg} {T cc : w64} (hs : AntSim R dec S V net xnet) (hgo : GlobalOk R S net G) (hl : RaftLaws G)
-    (hdk : ∀ k : Fin R.N, (V k).dur = durOf (V k).r) (hm : m ∈ net)
+it only grows, at `T`, which is led, within every leader's announced commit at `T`. -/
+theorem fol_tl {S : State} {net : List Msg} {G : RaftFacts} {n : Fin R.N}
+    {m : Msg} {T cc : w64} (hnet : NetOk R (liftC S) net) (hgo : GlobalOk R S net G) (hl : RaftLaws G)
+    (hb : BindingOkM R dec S)
+    (hlk : ∀ k : Fin R.N, S.role[k.val]! = leader →
+      S.leaders.contains { server := nameOf (nodeId k), term := S.currentTerm[k.val]! } = true)
+    (hlc : LeadCommitMsgOkD R.N S net) (hm : m ∈ net)
     (hty : m.ty = .app ∨ m.ty = .heartbeat) (hdst : m.dst = nodeId n)
     (hle : S.currentTerm[n.val]! ≤ uint.Z m.term) (hT : T = m.term) (hcc : uint.Z cc ≤ uint.Z m.commit) :
     (∀ T', tlOld S.termLen T' ≤ tlOld (S.termLen.with (uint.Z T) (imax (tlOld S.termLen (uint.Z T)) (uint.Z cc))) T') ∧
@@ -85,11 +87,11 @@ theorem fol_tl {S : State} {V : Fin R.N → NodeView} {net : List Msg} {G : Raft
         tlOld (S.termLen.with (uint.Z T) (imax (tlOld S.termLen (uint.Z T)) (uint.Z cc))) T' →
       T' = uint.Z T ∧ (∃ l ∈ S.leaders, l.term = uint.Z T) ∧
       ∀ k : Fin R.N, k ≠ n → S.role[k.val]! = leader → S.currentTerm[k.val]! = uint.Z T →
-        tlOld (S.termLen.with (uint.Z T) (imax (tlOld S.termLen (uint.Z T)) (uint.Z cc))) (uint.Z T) ≤
-          S.commitIndex[k.val]!) := by
+        ∃ c0, S.memCommit k.val = .ok c0 ∧
+          tlOld (S.termLen.with (uint.Z T) (imax (tlOld S.termLen (uint.Z T)) (uint.Z cc))) (uint.Z T) ≤ c0) := by
   subst hT
-  obtain ⟨hld, hk⟩ := fol_led hs hgo hl hdk hm hty hdst hle
-  have hb17 := hs.2.1.termLenOk
+  obtain ⟨hld, hk⟩ := fol_led hnet hgo hl hlk hlc hm hty hdst hle
+  have hb17 := hb.termLenOkM
   refine ⟨fun T' => ?_, fun T' hlt => ?_⟩
   · rw [tlOld_with]; unfold imax
     by_cases h1 : T' = uint.Z m.term
@@ -102,9 +104,11 @@ theorem fol_tl {S : State} {V : Fin R.N → NodeView} {net : List Msg} {G : Raft
       · rw [if_neg h] at hlt; omega
     subst hT'
     refine ⟨rfl, hld, fun k _ hkl hkt => ?_⟩
-    have h1 := hk k hkl hkt
-    have h2 := (hb17.2 k hkl).2
+    obtain ⟨c, hc, h1⟩ := hk k hkl hkt
+    obtain ⟨c', hc', -, h2⟩ := hb17.2 k hkl
+    rw [hc] at hc'; cases hc'
     rw [hkt] at h2
+    refine ⟨c, hc, ?_⟩
     rw [tlOld_with, if_pos rfl]; unfold imax; split <;> omega
 
 /-! ## Small facts of the kinds -/
@@ -165,16 +169,16 @@ section ctx
 variable {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs : List Event} {G : RaftFacts}
   {n : Fin R.N} {r₁ : RState} {rd : ReadyD} {S1 : State}
 
-theorem RdCtx.rlen (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1) : S1.role.length = R.N :=
-  hx.hs1.1.2.2.2.2.2.2.1
+theorem RdCtx.rlen (hx : RdCtx R dec V net xnet G n r₁ rd S1) : S1.role.length = R.N :=
+  hx.hsh.2.2.2.2.2.2.1
 
 
-theorem RdCtx.logG (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1) : r₁.p.log ∈ G.logs := by
+theorem RdCtx.logG (hx : RdCtx R dec V net xnet G n r₁ rd S1) : r₁.p.log ∈ G.logs := by
   rw [← hx.hfl]; exact hx.hrf.1
 
 /-- A follower's `Ready` queues only its self pre-votes (`qs_pre`): `QsOk`'s pre-vote arm at the
 new view. -/
-theorem RdCtx.qs_fol (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1) (hpr : r₁.p.role = .follower)
+theorem RdCtx.qs_fol (hx : RdCtx R dec V net xnet G n r₁ rd S1) (hpr : r₁.p.role = .follower)
     {S' : State} : ∀ q ∈ rd.qs, QsOk R S' n ((V n).afterReady r₁ rd) q := by
   intro q hq
   obtain ⟨rfl, hvo, hk⟩ := qs_pre hx.hro hx.hso hpr q hq
@@ -186,7 +190,7 @@ theorem RdCtx.qs_fol (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1) (hpr : r
 (`camp`, `grant`, `adopt`, `demote`): `InMemory`'s `memNL`, `OnDisk`'s log, commit, confirmation,
 leaders, leader logs, `chain`, `termLen` as they were; the facts `M` and votes `Vs` only the
 campaign's vote request and the node's own vote. -/
-theorem readyOk_plain (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
+theorem readyOk_plain (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     {vo : Option Str} {M : List Fact} {Vs : List VoteRec} {p : Pre}
     (hnl : r₁.p.role ≠ .leader) (hlog : r₁.p.log = (V n).ps.log) (hcm : r₁.p.commit = (V n).ps.commit)
     (htge : uint.Z (V n).ps.term ≤ uint.Z r₁.p.term)
@@ -210,11 +214,16 @@ theorem readyOk_plain (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
     (hqs : ∀ q ∈ rd.qs, QsOk R (readyS S1 n.val (uint.Z r₁.p.term) vo (S1.log[n.val]!) (uint.Z r₁.p.commit)
       (S1.role.set n.val (roleOf r₁.p.role)) (S1.confirmed[n.val]!) M Vs S1.leaders S1.ledLog p S1.chain
       S1.termLen S1.viol (memNL S1 n.val (roleOf r₁.p.role))) n ((V n).afterReady r₁ rd) q)
-    (hrnf : r₁.p.role ≠ .follower → r₁.p.term = (V n).ps.term → (V n).ps.role ≠ .follower) :
+    (hrnf : r₁.p.role ≠ .follower → r₁.p.term = (V n).ps.term → (V n).ps.role ≠ .follower)
+    (hpcf : p.confirmed = S1.confirmed[n.val]!) (hpms : ∀ a, a ∈ p.msgs ↔ a ∈ M ∧ a ∉ S1.msgs)
+    (hpvs : ∀ y, y ∈ p.votes ↔ y ∈ Vs ∧ y ∉ S1.votes)
+    (hmv : ∀ f ∈ M, f ∉ S1.msgs → f.src = nameOf (nodeId n) ∧ S1.currentTerm[n.val]! < f.term)
+    (hvcz : ∀ y ∈ Vs, y ∉ S1.votes → y.voter ≠ y.cand →
+      ∃ m ∈ net, m.ty = .vote ∧ nameOf m.src = y.cand ∧ uint.Z m.term = y.term) :
     ReadyOk R dec S1 V net G n ((V n).afterReady r₁ rd) (uint.Z r₁.p.term) vo (S1.log[n.val]!)
       (uint.Z r₁.p.commit) (S1.role.set n.val (roleOf r₁.p.role)) (S1.confirmed[n.val]!) M Vs
       S1.leaders S1.ledLog p S1.chain S1.termLen S1.viol (memNL S1 n.val (roleOf r₁.p.role)) := by
-  have hb := hx.hs1.2.1
+  have hb := hx.hb
   have hgo := hx.hgo1
   have ha := hx.ha
   have hrl : S1.role.length = R.N := hx.rlen
@@ -253,13 +262,19 @@ theorem readyOk_plain (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
     hmem := ⟨rfl, rfl⟩
     hviol := hb.1
     pre := hpm
+    pconf := hpcf
+    pmsgs := hpms
+    pvotes := hpvs
+    mvote := fun f hf hn _ => hmv f hf hn
+    vcause := hvcz
     msub := hmsub
     mnew := fun f hf hn => .inl (hmnew f hf hn)
     vsub := hvsub
-    vnew := fun y hy hn => ⟨(hvnew y hy hn).1, hx.hrf.2.2.2.2.2 (hvnew y hy hn).2⟩
+    vnew := fun y hy hn => ⟨(hvnew y hy hn).1, (hvnew y hy hn).2, hx.hrf.2.2.2.2.2 (hvnew y hy hn).2⟩
     vin := hvin
     lsub := fun l hl => hl
     lnew := fun l hl hn => absurd hl hn
+    lterm := fun l hl hn => absurd hl hn
     glead := by
       intro h
       rw [get!_set_self _ hn3, roleOf_leader_iff] at h
@@ -307,7 +322,7 @@ theorem readyOk_plain (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
 /-- **`ReadyOk` of a follower's `Ready` on a request** (`store`, `hb`): the term the request's (kept
 or adopted, `FolTerm`), the vote kept or reset; the log `L1`, commit, confirmation `cf`, facts `M`
 (the node's ack), `chain` and `termLen` as the kind's `OnDisk` gives them, with their fields. -/
-theorem readyOk_fol (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
+theorem readyOk_fol (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     {m : Msg} {L1 : List Entry} {cf : Confirmed}
     {M : List Fact} {p : Pre} {ch : List Entry} {tl : TermFn Int}
     (hpr : r₁.p.role = .follower) (hft : FolTerm (V n).ps m r₁.p) (hpt : r₁.p.term = m.term)
@@ -333,12 +348,14 @@ theorem readyOk_fol (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
     (htlN : ∀ T, tlOld S1.termLen T < tlOld tl T → T = uint.Z r₁.p.term ∧
       (∃ l ∈ S1.leaders, l.term = uint.Z r₁.p.term) ∧
       ∀ k : Fin R.N, k ≠ n → S1.role[k.val]! = leader → S1.currentTerm[k.val]! = uint.Z r₁.p.term →
-        tlOld tl (uint.Z r₁.p.term) ≤ S1.commitIndex[k.val]!)
-    (htlS : tl.Pairwise (fun a b => a.1 < b.1)) :
+        ∃ c0, S1.memCommit k.val = .ok c0 ∧ tlOld tl (uint.Z r₁.p.term) ≤ c0)
+    (htlS : tl.Pairwise (fun a b => a.1 < b.1))
+    (hpcf : p.confirmed = S1.confirmed[n.val]!) (hpms : ∀ a, a ∈ p.msgs ↔ a ∈ M ∧ a ∉ S1.msgs)
+    (hpvs : ∀ y, y ∈ p.votes ↔ y ∈ S1.votes ∧ y ∉ S1.votes) :
     ReadyOk R dec S1 V net G n ((V n).afterReady r₁ rd) (uint.Z r₁.p.term) none L1
       (uint.Z r₁.p.commit) (S1.role.set n.val (roleOf r₁.p.role)) cf M S1.votes
       S1.leaders S1.ledLog p ch tl S1.viol (memNL S1 n.val (roleOf r₁.p.role)) := by
-  have hb := hx.hs1.2.1
+  have hb := hx.hb
   have ha := hx.ha
   have hrl : S1.role.length = R.N := hx.rlen
   have hn3 := hx.hn3
@@ -373,6 +390,11 @@ theorem readyOk_fol (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
     hmem := ⟨rfl, rfl⟩
     hviol := hb.1
     pre := hpm
+    pconf := hpcf
+    pmsgs := hpms
+    pvotes := hpvs
+    mvote := fun f hf hn ht => absurd ((hmnew f hf hn).1.symm.trans ht) (by decide)
+    vcause := fun y hy hn => absurd hy hn
     msub := hmsub
     mnew := fun f hf hn => .inr (hmnew f hf hn)
     vsub := fun y hy => hy
@@ -380,6 +402,7 @@ theorem readyOk_fol (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
     vin := fun h => absurd rfl h
     lsub := fun l hl => hl
     lnew := fun l hl hn => absurd hl hn
+    lterm := fun l hl hn => absurd hl hn
     glead := by
       intro h
       rw [get!_set_self _ hn3, roleOf_leader_iff] at h
@@ -468,9 +491,9 @@ theorem prevOk_of_match {S : State} {n : Fin R.N} {l : List EntryM} {m : Msg}
 
 set_option maxHeartbeats 2000000 in
 /-- **`antSim_ready` from the context**, a store from a conflict and the leader kinds as premises. -/
-theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs : List Event}
+theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
     {G : RaftFacts} {n : Fin R.N} {r₁ : RState} {rd : ReadyD} {S1 : State}
-    (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
+    (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     (hstoreB : ∀ m : Msg, RecvAt (nodeId n) net (V n) m → m.ty = .app → FolTerm (V n).ps m r₁.p →
       r₁.p.term = m.term → r₁.p.role = .follower → uint.Z (V n).ps.commit ≤ uint.Z m.index →
       PlogMatches base0 (V n).ps.log (entryID.mk m.logterm m.index) →
@@ -484,7 +507,7 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
       (r₁.p.commit = (V n).ps.commit ∨ (uint.Z (V n).ps.commit < uint.Z r₁.p.commit ∧
         uint.Z r₁.p.commit ≤ uint.Z m.commit ∧
         uint.Z r₁.p.commit ≤ uint.Z m.index + (m.entries.length : Int))) →
-      ReadyGoal R dec V net xnet evs G n r₁ rd)
+      ReadyGoal R dec V net G n r₁ rd S1)
     (hwin : ∀ (src : w64) (rej : Bool) (mt : GMap w64 w64), (V n).ps.role = .candidate →
       ((∃ m, RecvAt (nodeId n) net (V n) m ∧ m.ty = .voteResp ∧ m.term = (V n).ps.term ∧ m.src = src ∧
           m.reject = rej) ∨
@@ -494,22 +517,20 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
       LeadC (CfgM.simple R.voters0 ∅) (nodeId n)
         (pwinState (nodeId n) { (V n).ps with votes := recordVote (V n).ps.votes src (!rej) } mt) r₁.p →
       rd.ents = [pleaderEntry (V n).ps] → r₁.p.commit = (V n).ps.commit →
-      ReadyGoal R dec V net xnet evs G n r₁ rd)
+      ReadyGoal R dec V net G n r₁ rd S1)
     (hprop : ∀ es : List EntryM, (V n).byE = go!"propose" → (V n).ps.role = .leader → es ≠ [] →
       rd.ents = es.mapIdx (stamp (V n).ps.term (plastIndex (V n).ps)) → r₁.p.log = (V n).ps.log ++ rd.ents →
       r₁.p.role = .leader → r₁.p.term = (V n).ps.term → r₁.p.vote = (V n).ps.vote →
-      r₁.p.commit = (V n).ps.commit → ReadyGoal R dec V net xnet evs G n r₁ rd)
+      r₁.p.commit = (V n).ps.commit → ReadyGoal R dec V net G n r₁ rd S1)
     (hcmt : (V n).ps.role = .leader → r₁.p.role = .leader → r₁.p.term = (V n).ps.term →
       r₁.p.vote = (V n).ps.vote → r₁.p.log = (V n).ps.log → rd.ents = [] →
       uint.Z (V n).ps.commit < uint.Z r₁.p.commit → CmtOk (CfgM.simple R.voters0 ∅) r₁.p r₁.p.commit →
-      NoSelf (nodeId n) r₁.p → ReadyGoal R dec V net xnet evs G n r₁ rd) :
-    ReadyGoal R dec V net xnet evs G n r₁ rd := by
-  have hs1 := hx.hs1
+      NoSelf (nodeId n) r₁.p → ReadyGoal R dec V net G n r₁ rd S1) :
+    ReadyGoal R dec V net G n r₁ rd S1 := by
   have hgo1 := hx.hgo1
   have hl := hx.hl
-  have hb := hs1.2.1
-  have hnet := hs1.2.2.1
-  have hno := hs1.2.2.2.2
+  have hb := hx.hb
+  have hnet := hx.hnet
   have hc := hx.hc
   have hn3 := hx.hn3
   have hct3 := hx.hct3
@@ -545,7 +566,7 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
     rw [hen, hpr]
     have hm := inMemory_nl_eq n hc (V n).byE hbyE .follower (by decide) r₁.p.term r₁.p.vote r₁.p.commit []
       (fun h => by cases h)
-    obtain ⟨p, hpm, hod⟩ := onDisk_same n hc (V n).byE .follower r₁.p.term r₁.p.vote r₁.p.commit
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_same n hc (V n).byE .follower r₁.p.term r₁.p.vote r₁.p.commit
       (if (V n).byE = go!"recv" then S1.pending[n.val]! else []) (S1.role.set n.val (roleOf .follower))
       S1.leaders S1.ledLog S1.chain S1.termLen S1.viol (by decide) (by rw [hpt, d1]) (by rw [hpv, d2])
       (by rw [hpc, d4]) (get!_set_self _ hn3)
@@ -554,7 +575,7 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
       (fun h => by rw [hpr] at h; cases h) (.inl ⟨hpt, hpv⟩) (fun f hf => hf)
       (fun f hf hn => absurd hf hn) (fun y hy => hy) (fun y hy hn => absurd hy hn)
       (fun h => absurd rfl h) hpm (fun h => absurd (h.symm.trans hpr) (by decide))
-      (hx.qs_fol hpr) (fun h _ => absurd hpr h)
+      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem) (fun f hf hn => absurd hf hn) (fun y hy hn => absurd hy hn)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm rfl (queued_ready ..) hod) hok
   | camp hpt hpv hpr hpl hpc hen hvot hvo0 =>
@@ -570,7 +591,7 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
       · exact absurd h (GMap.not_elem_of_empty _)
     have hm := inMemory_nl_eq n hc (V n).byE hbyE .candidate (by decide) r₁.p.term (nodeId n)
       r₁.p.commit [] (fun _ => by rw [hx.hconf]; exact cin_has_voter n hvo hx.hcf)
-    obtain ⟨p, hpm, hod⟩ := onDisk_camp n hc (V n).byE r₁.p.term r₁.p.commit
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_camp n hc (V n).byE r₁.p.term r₁.p.commit
       (if (V n).byE = go!"recv" then S1.pending[n.val]! else []) (S1.role.set n.val (roleOf .candidate))
       S1.leaders S1.ledLog S1.chain S1.termLen S1.viol (by rw [htz, d1]) (by rw [hpc, d4])
       (get!_set_self _ hn3)
@@ -605,18 +626,30 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
         · rw [hpr] at h; cases h
         · refine ⟨h1, h2, h4, .inl ⟨h3, .inr ⟨rfl, ?_⟩⟩⟩
           rw [rS_votes]; exact mem_lset_add.mpr (.inr rfl))
-      (fun h ht => by rw [ht] at htz; omega)
+      (fun h ht => by rw [ht] at htz; omega) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem)
+      (fun f hf hn => by
+        rcases mem_lset_add.mp hf with h | h
+        · exact absurd h hn
+        · subst h
+          refine ⟨server_of hc n, ?_⟩
+          show S1.currentTerm[n.val]! < uint.Z r₁.p.term
+          have := (show uint.Z r₁.p.term = S1.currentTerm[n.val]! + 1 by rw [htz, d1])
+          omega)
+      (fun y hy hn hne => by
+        rcases mem_lset_add.mp hy with h | h
+        · exact absurd h hn
+        · subst h; exact absurd rfl hne)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm rfl (queued_ready ..) hod) hok
   | adopt m hm hlt hpt hpv hpr hpl hpc hen hnp =>
     rw [hen, hm.1, hpv, hpr]
-    have hpend := pending_of (hno n) (htold hm.1) hm.2.1
+    have hpend := pending_of hx.hv (htold hm.1) hm.2.1
     obtain ⟨i, hin', hsi, hti⟩ := hsender m hm hnp (fun hri => by
       have h0 := (hnet.2.2.1 m hm.2.2.1).2.2 (.inr hri)
       rw [h0] at hlt; have := uint_Z_nonneg (V n).ps.term; simp at hlt; try omega)
     have hm' := inMemory_nl_eq n hc go!"recv" (hm.1 ▸ hbyE) .follower (by decide) r₁.p.term (W64 0)
       r₁.p.commit [] (fun h => by cases h)
-    obtain ⟨p, hpm, hod⟩ := onDisk_adopt n hc r₁.p.term r₁.p.commit m (S1.role.set n.val (roleOf .follower))
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_adopt n hc r₁.p.term r₁.p.commit m (S1.role.set n.val (roleOf .follower))
       S1.leaders S1.ledLog S1.chain S1.termLen S1.viol hpt.symm (by rw [d1, hpt]; exact hlt)
       ⟨i, hin', by rw [hpt]; exact hti⟩ (by rw [hpc, d4]) (get!_set_self _ hn3)
     have hok := readyOk_plain hx (vo := none) (M := S1.msgs) (Vs := S1.votes) (p := p)
@@ -625,12 +658,12 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
       (.inr ⟨by rw [hpt]; exact hlt, hpv⟩) (fun f hf => hf)
       (fun f hf hn => absurd hf hn) (fun y hy => hy) (fun y hy hn => absurd hy hn)
       (fun h => absurd rfl h) hpm (fun h => absurd (h.symm.trans hpr) (by decide))
-      (hx.qs_fol hpr) (fun h _ => absurd hpr h)
+      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem) (fun f hf hn => absurd hf hn) (fun y hy hn => absurd hy hn)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
   | grant m hm hty hTT hutd hpt hpv hpr hpl hpc hen =>
     rw [hen, hm.1, hpv, hpr]
-    have hpend := pending_of (hno n) (htold hm.1) hm.2.1
+    have hpend := pending_of hx.hv (htold hm.1) hm.2.1
     obtain ⟨i, hin', hsi, hti⟩ := hsender m hm (notPre_ty hty (by decide) (by decide)) (by rw [hty]; decide)
     have hle : S1.currentTerm[n.val]! ≤ uint.Z m.term := by
       rw [d1]; rcases hTT with h | ⟨h, -⟩
@@ -645,7 +678,7 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
       exact List.contains_iff_mem.mpr hfm
     have hm' := inMemory_nl_eq n hc go!"recv" (hm.1 ▸ hbyE) .follower (by decide) r₁.p.term m.src
       r₁.p.commit [] (fun h => by cases h)
-    obtain ⟨p, hpm, hod⟩ := onDisk_grant n hc r₁.p.term r₁.p.commit m (S1.role.set n.val (roleOf .follower))
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_grant n hc r₁.p.term r₁.p.commit m (S1.role.set n.val (roleOf .follower))
       S1.leaders S1.ledLog S1.chain S1.termLen S1.viol hty hpt.symm
       (by rw [hsi]; exact nameOf_ne_nil i)
       (by
@@ -667,12 +700,16 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
         · rw [hpv]; exact ⟨h, by rw [hsi]; exact nodeId_ne_zero i⟩)
       (fun _ => by rw [hpv]; exact mem_lset_add.mpr (.inr rfl)) hpm
       (fun h => absurd (h.symm.trans hpr) (by decide))
-      (hx.qs_fol hpr) (fun h _ => absurd hpr h)
+      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem) (fun f hf hn => absurd hf hn)
+      (fun y hy hn _ => by
+        rcases mem_lset_add.mp hy with h | h
+        · exact absurd h hn
+        · subst h; exact ⟨m, hm.2.2.1, hty, rfl, by rw [hpt]⟩)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
   | hb m hm hty hft hpt hpr hpl hlt hpc hen =>
     rw [hen, hm.1, hpr]
-    have hpend := pending_of (hno n) (htold hm.1) hm.2.1
+    have hpend := pending_of hx.hv (htold hm.1) hm.2.1
     obtain ⟨i, hin', hsi, hti⟩ := hsender m hm (notPre_ty hty (by decide) (by decide)) (by rw [hty]; decide)
     have hle : S1.currentTerm[n.val]! ≤ uint.Z m.term := by
       rw [d1]; rcases hft with ⟨h, -⟩ | ⟨h, -, -⟩
@@ -692,7 +729,7 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
         uint.Z r₁.p.commit ≤ (S1.confirmed[n.val]!).index := by
       rcases hnet.2.1 m hm.2.2.1 hty n hm.2.2.2.1 hle with ⟨h1, h2⟩ | h
       · rw [hpt, hpc]; exact ⟨h1, h2⟩
-      · rw [← hpc] at h; omega
+      · rw [liftC_nil hq0, ← hpc] at h; omega
     have hv : (nameOf r₁.p.vote != (if uint.Z r₁.p.term != S1.currentTerm[n.val]! then [] else S1.vote n.val))
         = false := by
       rcases hft with ⟨h1, h2⟩ | ⟨h1, -, h2⟩
@@ -706,7 +743,7 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
       r₁.p.commit [] (fun h => by cases h)
     have hcG : r₁.p.log.take (uint.nat r₁.p.commit) = G.committed.take (uint.nat r₁.p.commit) := by
       have := hrf.2.2.1; rwa [hx.hfl] at this
-    obtain ⟨p, hpm, hod⟩ := onDisk_fhb n hc r₁.p.term r₁.p.vote r₁.p.commit m
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_fhb n hc r₁.p.term r₁.p.vote r₁.p.commit m
       (S1.role.set n.val (roleOf .follower)) S1.leaders S1.ledLog S1.chain S1.termLen S1.viol hty hpt.symm
       (by rw [hpt]; exact hle) ⟨i, hin', by rw [hpt]; exact hti⟩ hv (get!_set_self _ hn3) hsd hold
       (by rw [hlogn, logOf_length]; exact hcL) (by rw [hpc]; exact Int.le_refl _) hcbc
@@ -719,13 +756,13 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
     have hok := readyOk_fol hx (M := S1.msgs) (cf := S1.confirmed[n.val]!) hpr hft hpt
       rfl (Int.le_of_lt hlt) (fun f hf => hf) (fun f hf hn => absurd hf hn) hpm f1 f2 f3 f4 f5 f6 f7
       (.inl rfl) (fun l hl => by rw [← hlogn]; exact hb.2.2.2.2.1 n l hl)
-      (fol_tl hs1 hgo1 hl hx.hdk hm.2.2.1 (.inr hty) hm.2.2.2.1 hle hpt (by rw [hpc]; exact Int.le_refl _)).1
-      (fol_tl hs1 hgo1 hl hx.hdk hm.2.2.1 (.inr hty) hm.2.2.2.1 hle hpt (by rw [hpc]; exact Int.le_refl _)).2
-      (with_sorted _ _ hb.tlSorted)
+      (fol_tl hnet hgo1 hl hb hx.hlk hx.hlc hm.2.2.1 (.inr hty) hm.2.2.2.1 hle hpt (by rw [hpc]; exact Int.le_refl _)).1
+      (fol_tl hnet hgo1 hl hb hx.hlk hx.hlc hm.2.2.1 (.inr hty) hm.2.2.2.1 hle hpt (by rw [hpc]; exact Int.le_refl _)).2
+      (with_sorted _ _ hb.tlSorted) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
   | store m hm hty hft hpt hpr hpc0 hprv hsl hcmv hchg =>
-    have hpend := pending_of (hno n) (htold hm.1) hm.2.1
+    have hpend := pending_of hx.hv (htold hm.1) hm.2.1
     obtain ⟨i, hin', hsi, hti⟩ := hsender m hm (notPre_ty hty (by decide) (by decide)) (by rw [hty]; decide)
     have hpay : AppPayloadOk m := (hnet.2.2.1 m hm.2.2.1).1 hty
     have hle : S1.currentTerm[n.val]! ≤ uint.Z m.term := by
@@ -772,7 +809,7 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
       have hold : S1.commitIndex[n.val]! < uint.Z r₁.p.commit := by rw [d4]; exact hlt
       have hfirst := hasFirst_of_match hlogv hpay m.entries.length (Nat.le_refl _)
         (fun k e _ he => hall k e he)
-      obtain ⟨p, hpm, hod⟩ := onDisk_fcommit n hc r₁.p.term r₁.p.vote r₁.p.commit m
+      obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_fcommit n hc r₁.p.term r₁.p.vote r₁.p.commit m
         (S1.role.set n.val (roleOf .follower)) S1.leaders S1.ledLog S1.chain S1.termLen S1.viol hty
         hpt.symm (by rw [hpt]; exact hle) ⟨i, hin', by rw [hpt]; exact hti⟩ hv (get!_set_self _ hn3) hsd
         hold (by rw [hlogn, logOf_length]; exact hcL) hcc hcl hprev hfirst
@@ -831,9 +868,9 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
               have hb' : ((S1.confirmed[n.val]!).term == uint.Z m.term) = false := by simpa using ht
               unfold ackConf; simp only [hb', Bool.false_eq_true, ite_false]
             rw [e]; exact ⟨m1, m2, m3⟩)
-        (fol_tl hs1 hgo1 hl hx.hdk hm.2.2.1 (.inl hty) hm.2.2.2.1 hle hpt hcc).1
-        (fol_tl hs1 hgo1 hl hx.hdk hm.2.2.1 (.inl hty) hm.2.2.2.1 hle hpt hcc).2
-        (with_sorted _ _ hb.tlSorted)
+        (fol_tl hnet hgo1 hl hb hx.hlk hx.hlc hm.2.2.1 (.inl hty) hm.2.2.2.1 hle hpt hcc).1
+        (fol_tl hnet hgo1 hl hb hx.hlk hx.hlc hm.2.2.1 (.inl hty) hm.2.2.2.1 hle hpt hcc).2
+        (with_sorted _ _ hb.tlSorted) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem)
       rw [hpr] at hok
       exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
     · exact hstoreB m hm hty hft hpt hpr hpc0 hprv ⟨d, e, hed, hen, hncf, hbef, hidx, hile, hpl⟩ hcmv
@@ -842,12 +879,12 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
   | cmt h1 h2 h3 h4 h5 h6 h7 h8 h9 => exact hcmt h1 h2 h3 h4 h5 h6 h7 h8 h9
   | adoptX x hbe hxc hxn hxd hlt hpt hpv hpr hpl hpc hen =>
     rw [hen, hbe, hpv, hpr]
-    have hpend := pendingX_of (hno n) (htold hbe) hxc
-    obtain ⟨i, hti⟩ := hs1.2.2.2.1 x hxn
+    have hpend := pendingX_of hx.hv (htold hbe) hxc
+    obtain ⟨i, hti⟩ := hx.hxn x hxn
     have hin' : i ≠ n := fun h => by subst h; rw [d1] at hti; omega
     have hm' := inMemory_nl_eq n hc go!"recv" (hbe ▸ hbyE) .follower (by decide) r₁.p.term (W64 0)
       r₁.p.commit [] (fun h => by cases h)
-    obtain ⟨p, hpm, hod⟩ := onDisk_adoptX n hc r₁.p.term r₁.p.commit x (S1.role.set n.val (roleOf .follower))
+    obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_adoptX n hc r₁.p.term r₁.p.commit x (S1.role.set n.val (roleOf .follower))
       S1.leaders S1.ledLog S1.chain S1.termLen S1.viol hpt.symm (by rw [d1, hpt]; exact hlt)
       ⟨i, hin', by rw [hpt]; exact hti⟩ (by rw [hpc, d4]) (get!_set_self _ hn3)
     have hok := readyOk_plain hx (vo := none) (M := S1.msgs) (Vs := S1.votes) (p := p)
@@ -856,15 +893,15 @@ theorem ready_main {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs 
       (.inr ⟨by rw [hpt]; exact hlt, hpv⟩) (fun f hf => hf)
       (fun f hf hn => absurd hf hn) (fun y hy => hy) (fun y hy hn => absurd hy hn)
       (fun h => absurd rfl h) hpm (fun h => absurd (h.symm.trans hpr) (by decide))
-      (hx.qs_fol hpr) (fun h _ => absurd hpr h)
+      (hx.qs_fol hpr) (fun h _ => absurd hpr h) hpcf (fun a => by rw [hpms]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem) (fun f hf hn => absurd hf hn) (fun y hy hn => absurd hy hn)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recvX _ _ _ _ _ _ _ _ _ hpend) hod) hok
 
 set_option maxHeartbeats 2000000 in
 /-- **A follower's store** (`store` with entries from the first conflict): `onDisk_fstore`. -/
-theorem ready_storeB {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs : List Event}
+theorem ready_storeB {V : Fin R.N → NodeView} {net : List Msg}
     {G : RaftFacts} {n : Fin R.N} {r₁ : RState} {rd : ReadyD} {S1 : State}
-    (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
+    (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     (m : Msg) (hm : RecvAt (nodeId n) net (V n) m) (hty : m.ty = .app)
     (hft : FolTerm (V n).ps m r₁.p) (hpt : r₁.p.term = m.term) (hpr : r₁.p.role = .follower)
     (hpc0 : uint.Z (V n).ps.commit ≤ uint.Z m.index)
@@ -879,15 +916,13 @@ theorem ready_storeB {S : State} {V : Fin R.N → NodeView} {net : List Msg} {ev
     (hcmv : r₁.p.commit = (V n).ps.commit ∨ (uint.Z (V n).ps.commit < uint.Z r₁.p.commit ∧
         uint.Z r₁.p.commit ≤ uint.Z m.commit ∧
         uint.Z r₁.p.commit ≤ uint.Z m.index + (m.entries.length : Int))) :
-    ReadyGoal R dec V net xnet evs G n r₁ rd := by
+    ReadyGoal R dec V net G n r₁ rd S1 := by
   obtain ⟨d, e, hed, hen, hncf, hbef, hidx, hile, hpl⟩ := hsl
-  have hs1 := hx.hs1
   have hgo1 := hx.hgo1
   have hl := hx.hl
-  have hsh := hs1.1
-  have hb := hs1.2.1
-  have hnet := hs1.2.2.1
-  have hno := hs1.2.2.2.2
+  have hsh := hx.hsh
+  have hb := hx.hb
+  have hnet := hx.hnet
   have hc := hx.hc
   have hn3 := hx.hn3
   have hlg3 := hx.hlg3
@@ -901,7 +936,7 @@ theorem ready_storeB {S : State} {V : Fin R.N → NodeView} {net : List Msg} {ev
   have hbyE := reach_byE hx.hr
   unfold ReadyGoal
   rw [hm.1]
-  have hpend := pending_of (hno n) (htold hm.1) hm.2.1
+  have hpend := pending_of hx.hv (htold hm.1) hm.2.1
   obtain ⟨i, hin', hsi, hti⟩ : ∃ i : Fin R.N, i ≠ n ∧ m.src = nodeId i ∧
       uint.Z m.term ≤ S1.currentTerm[i.val]! := by
     obtain ⟨-, ⟨i, hi, hti⟩, -⟩ := hnet.1 m hm.2.2.1
@@ -955,7 +990,7 @@ theorem ready_storeB {S : State} {V : Fin R.N → NodeView} {net : List Msg} {ev
     rw [d4]; rcases hcmv with h | h
     · rw [h]; exact Int.le_refl _
     · exact Int.le_of_lt h.1
-  obtain ⟨p, hpm, hod⟩ := onDisk_fstore n hc r₁.p.term r₁.p.vote r₁.p.commit m e (m.entries.drop (d + 1))
+  obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_fstore n hc r₁.p.term r₁.p.vote r₁.p.commit m e (m.entries.drop (d + 1))
     (S1.role.set n.val (roleOf .follower)) S1.leaders S1.ledLog S1.chain S1.termLen S1.viol eqb hty
     hpt.symm (by rw [hpt]; exact hle) ⟨i, hin', by rw [hpt]; exact hti⟩ hv (get!_set_self _ hn3) hsd hprev
     (by omega) (by omega)
@@ -1078,7 +1113,7 @@ theorem ready_storeB {S : State} {V : Fin R.N → NodeView} {net : List Msg} {ev
   rw [hpr, hents]
   by_cases hlt : S1.commitIndex[n.val]! < uint.Z r₁.p.commit
   · rw [if_pos hlt, if_pos hlt] at hod
-    have hFT := fol_tl (cc := r₁.p.commit) hs1 hgo1 hl hx.hdk hm.2.2.1 (.inl hty) hm.2.2.2.1 hle hpt (by
+    have hFT := fol_tl (cc := r₁.p.commit) hnet hgo1 hl hb hx.hlk hx.hlc hm.2.2.1 (.inl hty) hm.2.2.2.1 hle hpt (by
       rcases hcmv with h | h
       · rw [d4, h] at hlt; exact absurd hlt (Int.lt_irrefl _)
       · exact h.2.1)
@@ -1095,7 +1130,7 @@ theorem ready_storeB {S : State} {V : Fin R.N → NodeView} {net : List Msg} {ev
         · exact absurd h hn
         · subst h
           exact ⟨rfl, rfl, ⟨i, by show nameOf m.src = _; rw [hsi]⟩, rfl, .inl ⟨rfl, Int.le_refl _⟩⟩)
-      hpm f1 f2 f3 f4 f5 f6 f7 (.inr ⟨rfl, hhas, hcmono⟩) hconf hFT.1 hFT.2 (with_sorted _ _ hb.tlSorted)
+      hpm f1 f2 f3 f4 f5 f6 f7 (.inr ⟨rfl, hhas, hcmono⟩) hconf hFT.1 hFT.2 (with_sorted _ _ hb.tlSorted) hpcf (fun a => by rw [hpms, if_pos hlt]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
   · rw [if_neg hlt, if_neg (fun h => hlt h.1), if_neg hlt] at hod
@@ -1115,15 +1150,15 @@ theorem ready_storeB {S : State} {V : Fin R.N → NodeView} {net : List Msg} {ev
           have := hle; rw [← hpt] at this; omega)
       (fun q hq => ⟨q, hq, rfl, Int.le_refl _⟩) hgo1.2.2.2.2.1 hgo1.2.2.2.2.2.1
       (.inr ⟨rfl, hhas, hcmono⟩) hconf (fun _ => Int.le_refl _) (fun _ h => absurd h (Int.lt_irrefl _))
-      hb.tlSorted
+      hb.tlSorted hpcf (fun a => by rw [hpms, if_neg hlt]; exact lset_minus_mem) (fun y => by rw [hpvs]; exact lset_minus_mem)
     rw [hpr] at hok
     exact hx.finish hpr (ready_of hq0 hm' rfl (queued_recv _ _ _ _ _ _ _ _ _ hpend) hod) hok
 
 /-- **`antSim_ready` for every kind but a leader's** from the context (`win`, `prop`, `cmt` as
 premises). -/
-theorem ready_nonleader {S : State} {V : Fin R.N → NodeView} {net : List Msg} {evs : List Event}
+theorem ready_nonleader {V : Fin R.N → NodeView} {net : List Msg}
     {G : RaftFacts} {n : Fin R.N} {r₁ : RState} {rd : ReadyD} {S1 : State}
-    (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
+    (hx : RdCtx R dec V net xnet G n r₁ rd S1)
     (hwin : ∀ (src : w64) (rej : Bool) (mt : GMap w64 w64), (V n).ps.role = .candidate →
       ((∃ m, RecvAt (nodeId n) net (V n) m ∧ m.ty = .voteResp ∧ m.term = (V n).ps.term ∧ m.src = src ∧
           m.reject = rej) ∨
@@ -1133,16 +1168,16 @@ theorem ready_nonleader {S : State} {V : Fin R.N → NodeView} {net : List Msg} 
       LeadC (CfgM.simple R.voters0 ∅) (nodeId n)
         (pwinState (nodeId n) { (V n).ps with votes := recordVote (V n).ps.votes src (!rej) } mt) r₁.p →
       rd.ents = [pleaderEntry (V n).ps] → r₁.p.commit = (V n).ps.commit →
-      ReadyGoal R dec V net xnet evs G n r₁ rd)
+      ReadyGoal R dec V net G n r₁ rd S1)
     (hprop : ∀ es : List EntryM, (V n).byE = go!"propose" → (V n).ps.role = .leader → es ≠ [] →
       rd.ents = es.mapIdx (stamp (V n).ps.term (plastIndex (V n).ps)) → r₁.p.log = (V n).ps.log ++ rd.ents →
       r₁.p.role = .leader → r₁.p.term = (V n).ps.term → r₁.p.vote = (V n).ps.vote →
-      r₁.p.commit = (V n).ps.commit → ReadyGoal R dec V net xnet evs G n r₁ rd)
+      r₁.p.commit = (V n).ps.commit → ReadyGoal R dec V net G n r₁ rd S1)
     (hcmt : (V n).ps.role = .leader → r₁.p.role = .leader → r₁.p.term = (V n).ps.term →
       r₁.p.vote = (V n).ps.vote → r₁.p.log = (V n).ps.log → rd.ents = [] →
       uint.Z (V n).ps.commit < uint.Z r₁.p.commit → CmtOk (CfgM.simple R.voters0 ∅) r₁.p r₁.p.commit →
-      NoSelf (nodeId n) r₁.p → ReadyGoal R dec V net xnet evs G n r₁ rd) :
-    ReadyGoal R dec V net xnet evs G n r₁ rd :=
+      NoSelf (nodeId n) r₁.p → ReadyGoal R dec V net G n r₁ rd S1) :
+    ReadyGoal R dec V net G n r₁ rd S1 :=
   ready_main hx (fun m hm hty hft hpt hpr hpc0 hprv hsl hcmv =>
       ready_storeB hx m hm hty hft hpt hpr hpc0 hprv hsl hcmv) hwin hprop hcmt
 

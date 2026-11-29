@@ -80,7 +80,7 @@ theorem evalCmp.wp_proof (hcmp64 : compareInt64.spec (GF := GF) (hG := hG))
     cases ht : m.target
     case version =>
       simp only [CmpTarget.code]
-      icases HUa with (%Hn | ⟨%w, %Hu, #Hw⟩)
+      icases HUa with ⟨-, (%Hn | ⟨%w, %Hu, #Hw⟩)⟩
       · exact absurd Hn.1 Hunn
       wp_auto
       wp_apply hTU $$ [$HU]
@@ -102,7 +102,7 @@ theorem evalCmp.wp_proof (hcmp64 : compareInt64.spec (GF := GF) (hG := hG))
       simp [LeaseEntry.kv, hc, leaseCmpSign, ht, sint_compareInt64M]
     case create =>
       simp only [CmpTarget.code]
-      icases HUa with (%Hn | ⟨%w, %Hu, #Hw⟩)
+      icases HUa with ⟨-, (%Hn | ⟨%w, %Hu, #Hw⟩)⟩
       · exact absurd Hn.1 Hunn
       wp_auto
       wp_apply hTU $$ [$HU]
@@ -124,7 +124,7 @@ theorem evalCmp.wp_proof (hcmp64 : compareInt64.spec (GF := GF) (hG := hG))
       simp [LeaseEntry.kv, hc, leaseCmpSign, ht, sint_compareInt64M]
     case mod =>
       simp only [CmpTarget.code]
-      icases HUa with (%Hn | ⟨%w, %Hu, #Hw⟩)
+      icases HUa with ⟨-, (%Hn | ⟨%w, %Hu, #Hw⟩)⟩
       · exact absurd Hn.1 Hunn
       wp_auto
       wp_apply hTU $$ [$HU]
@@ -146,7 +146,7 @@ theorem evalCmp.wp_proof (hcmp64 : compareInt64.spec (GF := GF) (hG := hG))
       simp [LeaseEntry.kv, hc, leaseCmpSign, ht, sint_compareInt64M]
     case value =>
       simp only [CmpTarget.code]
-      icases HUa with (%Hn | ⟨%w, %vsl, %Hu, #Hw, #Hvs⟩)
+      icases HUa with ⟨-, (%Hn | ⟨%w, %vsl, %Hu, #Hw, #Hvs⟩)⟩
       · exact absurd Hn.1 Hunn
       wp_auto
       wp_apply hTU $$ [$HU]

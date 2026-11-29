@@ -4,8 +4,8 @@ blocker 3). Lean-first (no Rocq counterpart).
 
 The applied index's invariant (`srvAppliedInv`) records every applied log as the KV model of the
 committed raft log through its index (`kvLogsOk`, `kvLogAt`): the mode-`off` model (`kvModel`). In
-the mode `on` the model is the auth-aware one (`kvModelOn` from the server's start state, `kvModelM
-true`), so the invariant, its lower bounds and the apply thread's deposit (`applied_predeposit`)
+the mode `on` the model is the auth-aware one (`kvModelOn` from the server's start state; since
+N2, 2026-11-29, that is `kvModel` itself), so the invariant, its lower bounds and the apply thread's deposit (`applied_predeposit`)
 get mode-indexed counterparts, each today's at `false` by definition (`…M_false`, `rfl`): what the
 apply thread, the readers and the proposers in the mode `on` read.
 

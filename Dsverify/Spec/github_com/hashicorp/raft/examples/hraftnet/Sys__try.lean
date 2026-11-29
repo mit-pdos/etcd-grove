@@ -26,13 +26,13 @@ variable [net.rpc.Assumptions] [net.Assumptions]
 
 open github_com.hashicorp.raft.examples.hraftnet
 
-/-- `s.try(j, cmd, x)`, `1 ≤ j ≤ 6`, the command `cmd` of the operation on `x` (input `i`): one attempt
+/-- `s.try(j, cmd, x)`, `1 ≤ j ≤ n` for the deployment's `n` servers, the command `cmd` of the operation on `x` (input `i`): one attempt
 at server `j`. Final: an output with `Φ` of it, or the unknown output; not final: the operation's state
 back (no effect, or not sent). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.Sys.try.spec : Prop :=
   ∀ (K : HK GF) (s : Loc) (sv : Sys) (j : w64) (cmd : GoSlice) (d : List w8) (i : HIn)
     (Φ : HOut → IProp GF),
-    1 ≤ uint.nat j → uint.nat j ≤ 6 → datumOf i d → d.length ≤ 1000 →
+    1 ≤ uint.nat j → uint.nat j ≤ K.D.ns → datumOf i d → d.length ≤ 1000 →
     {{ cliEnv K ∗ s ↦ sv ∗ sysConns K sv.conns' ∗ cmd ↦*□ d ∗ opSt K d i Φ ∗ readUpd K i Φ }}
       (App (App (App (Val (s @!! go.GoType.PointerType Sys.ty @!! go!"try")) (Val #j)) (Val #cmd))
         (Val #(inS i)))

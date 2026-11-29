@@ -777,16 +777,19 @@ EXTRA_IMPORTS["--antithesis"] = ["Perennial.Proof.sync.Link", "Perennial.Proof.t
                                  # (2026-11-24) raft's `RawNode` API (its `wp_apiProof`s and laws)
                                  # and its start, `proto.Clone` at the message type
                                  "Proof.go_etcd_io.raft.v3.RawNodeApiLinked",
-                                 # (parity B1) the harness's laws and the simulation's statements at
-                                 # B1's mask, proved
+                                 # the harness's laws (`view_update`)
                                  "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessLaws",
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RunInMaskB1",
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.Quiet",
-                                 # (parity B1) node.drain's phases and the simulation's lemmas it takes
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.ReadyAll",
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1ReadStates",
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1SendWp",
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1AdvWp"]
+                                 # (parity B2) node.drain's and node.parallel's B2 phases, the
+                                 # simulation's lemmas they take and raft's `MemoryStorage` instance
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2SyncWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2SendWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2AdvWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2ParReqWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2ParWriteWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.SendXD",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.QuietD",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.MemP",
+                                 "Proof.go_etcd_io.raft.v3.MemstorageInstance"]
 EXTRA_IMPORTS["--authkv"] += ["Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.ClientOn",
                               "Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkCallsLinked"]
 # The modes whose specs are stated over the clients' model of etcd (the class `EtcdModel`,

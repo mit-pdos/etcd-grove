@@ -99,7 +99,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     -- the auth mode), the image recording an unfinished compaction iff `u`. Until then the store's
     -- internals: the watch flag, `watchableStore.Restore` over the backend's own specs, the restored
     -- log `R`, its key image at the records `r`.
-    (u : Bool) (hxA : x.log = kvModelM E.authOn γr.kv A ∧ x.crev = crevOf γr.kv A)
+    (u : Bool) (hxA : x.log = kvModel γr.kv A ∧ x.crev = crevOf γr.kv A)
     (hbr : mvcc.bridgeParams d.P)
     (hGTP : EtcdServer.getTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
     (hSTP : backend.backend.SetTxPostLockInsideApplyHook.spec (GF := GF) (hG := hG))
@@ -120,11 +120,11 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     (A' : List EntryModel) (hauthI : snapAuthImgM E.authMode γr d.P D A A') (hAA' : A <+: A')
     -- (strict M1, 2026-11-06) the image's state reachable and short (`dbImage`'s `imageStOk`; the
     -- mvcc merge: the model by the mode)
-    (hst : imageStOk (kvModelM E.authOn γr.kv A') (crevOf γr.kv A'))
+    (hst : imageStOk (kvModel γr.kv A') (crevOf γr.kv A'))
     -- (strict M1's, kept by R4; auth-lease S3a, Draft rev 5 §5) the image's history attaches a key
     -- only to a lease `Recover` restores (`specSnapM`'s `hnl` with the image's records)
     (hnl : ∀ (k : GoString) (id : w64),
-      mvcc.leaseItemsOf (mvcc.stateAfter (kvModelM E.authOn γr.kv A')) !! ⟨k⟩ = some id → id ∈ Lr)
+      mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id → id ∈ Lr)
     (hNMB : schema.NewMembershipBackend.spec (GF := GF) (hG := hG))
     (hCSB : membership.RaftCluster.SetBackend.spec (GF := GF) (hG := hG))
     (hmemb : ((backend.rbData d.P D).lookup go!"members").isSome ∧
@@ -191,7 +191,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
        -- compaction revision's permit (until then the KV's closer, its close right now `mvccOpen E.γ`; the
        -- watchable store, `certOk`, the restored log's receipt, the permits at the records)
        srvKVAddr s ↦□ E.kv ∗
-       mvcc.api.mvccImage D (kvModelM E.authOn γr.kv A') (crevOf γr.kv A') u ∗
+       mvcc.api.mvccImage D (kvModel γr.kv A') (crevOf γr.kv A') u ∗
        E.Cp (crevOf γr.kv A') ∗
        □ (∀ (γB : backend.BNames) (b : Loc), mvcc.keySized γB d.P b) ∗ srvWTPool E γp ∗
        rnStorageAddr (srvRAddr s) ↦□ (interface.mkOk (go.GoType.PointerType
@@ -430,7 +430,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave #HkSz' : □ (∀ (γ' : backend.BNames) (b' : Loc), mvcc.keySized (GF := GF) γ' d'.P b') $$ []
   · rw [hP']; iexact HkSz
   imod (hOpen d' (fun γB => batchLockInv (γ.withPh (futPhys π0 γB)) (metaTM γB d.P))
-      (fun _ => iprop(True)) D (kvModelM E.authOn γr.kv A') (crevOf γr.kv A') u hbr' (by rw [hP']; exact hlpw) hcm')
+      (fun _ => iprop(True)) D (kvModel γr.kv A') (crevOf γr.kv A') u hbr' (by rw [hP']; exact hlpw) hcm')
     $$ [Hnew Hws1 Hws2 HwReg HnOs] with ⟨HsF, Hrest, Hrt1, Hrt2⟩
   · rw [hP']
     iframe HkSz Him Hnew HwReg HnOs HnSup
@@ -644,17 +644,17 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (`hnl`: each lease among `Recover`'s live set `Lr`), each short (the log's puts', `Hkey`): its
   -- `leaseOwn` at `Lr` and those items; the model by the mode
   imod (srvKVInvsM_keysA E.authOn s E γr A') $$ Hkvi HA' with %Hkey
-  have hpi : mvcc.pendItems (kvModelM E.authOn γr.kv A') [] =
-      mvcc.leaseItemsOf (mvcc.stateAfter (kvModelM E.authOn γr.kv A')) := mvcc.api.pendItems_nil _
-  have hit : ∀ it lid, (mvcc.pendItems (srvApi.stAt (kvModelM E.authOn γr.kv A')
+  have hpi : mvcc.pendItems (kvModel γr.kv A') [] =
+      mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) := mvcc.api.pendItems_nil _
+  have hit : ∀ it lid, (mvcc.pendItems (srvApi.stAt (kvModel γr.kv A')
       (crevOf γr.kv A')).log []).lookup it = some lid →
       lid ∈ Lr ∧ (it.Key'.length : Int) < 2 ^ 63 - 1 := by
     intro it lid h
     rw [srvApi.stAt_log, hpi] at h
     refine ⟨hnl it.Key' lid h, ?_⟩
-    have h' : ((mvcc.findKey it.Key' (mvcc.stateAfter (kvModelM E.authOn γr.kv A'))).bind
+    have h' : ((mvcc.findKey it.Key' (mvcc.stateAfter (kvModel γr.kv A'))).bind
         mvcc.kvLease) = some lid := h
-    cases hf : mvcc.findKey it.Key' (mvcc.stateAfter (kvModelM E.authOn γr.kv A')) with
+    cases hf : mvcc.findKey it.Key' (mvcc.stateAfter (kvModel γr.kv A')) with
     | none => rw [hf] at h'; cases h'
     | some kv =>
       have hk : kv.key = it.Key' := by unfold mvcc.findKey at hf; simpa using List.find?_some hf
@@ -674,30 +674,30 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   -- (item 7b K1, F4) the apply thread's share is a quarter (`srvEnvOk`), the tie holding the other
   have hstq : E.stq = (1 : Qp).half.half := HenvW.2.2.1.2
   -- (item 7b F4) the restore at the apply thread's quarter, in the freed window (`au_restore_tie`)
-  have hlA : x.log <+: kvModelM E.authOn γr.kv A' := by
-    rw [hxA.1]; exact srvApi.kvModelM_prefix E.authOn γr.kv A A' hAA'
+  have hlA : x.log <+: kvModel γr.kv A' := by
+    rw [hxA.1]; exact kvModel_prefix γr.kv A A' hAA'
   have hcA : x.crev ≤ crevOf γr.kv A' := by rw [hxA.2]; exact crevOf_mono γr.kv A A' hAA'
   ihave Hrp : srvApi.restorePreA (GF := GF) E.kv E.γ d d' (E.Pk d)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTM d'.γB d.P))
-      (srvApi.stAt (kvModelM E.authOn γr.kv A') (crevOf γr.kv A')) u Lr (DFrac.own (1 : Qp).half)
+      (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')) u Lr (DFrac.own (1 : Qp).half)
       func.nil iprop(True) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTM d'.γB d.P))
       iprop(True) iprop(True) iprop(True)
       (fun σ => iprop(⌜σ = srvApi.stAt x.log x.crev⌝ ∗
-        srvApi.wStQ E.γs E.stq (srvApi.stAt (kvModelM E.authOn γr.kv A') (crevOf γr.kv A')).log
-          (srvApi.stAt (kvModelM E.authOn γr.kv A') (crevOf γr.kv A')).crev ∗
-        srvApi.crOwn E.γs (srvApi.stAt (kvModelM E.authOn γr.kv A') (crevOf γr.kv A')).crev ∗ E.Wt none))
+        srvApi.wStQ E.γs E.stq (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).log
+          (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).crev ∗
+        srvApi.crOwn E.γs (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).crev ∗ E.Wt none))
       $$ [HwSt HcrO HCp HmO HmB HsF HnH Hrun Hpost HlOwn HlWt]
   · iunfold srvApi.winTieRes at HwTie
     icases HwTie with ⟨%γtw, %HWt, #Hti, -⟩
     rw [hstq, HWt, Hkm.2]
-    ihave #Hnx : srvApi.kvNx (GF := GF) γr E.authOn (kvModelM E.authOn γr.kv A') $$ []
+    ihave #Hnx : srvApi.kvNx (GF := GF) γr E.authOn (kvModel γr.kv A') $$ []
     · iunfold srvApi.kvNx; iexists A'; iframe HA'; ipureintro; exact ⟨rfl, Hkey⟩
     ihave HAU := srvApi.au_restore_tie (srvApi.kvNx γr E.authOn) (srvApi.crevOk γr) Hp E.kv E.γ E.γs _
-      (mvccLeases E.γ) γtw x.log (kvModelM E.authOn γr.kv A') x.crev (crevOf γr.kv A') hlA hcA
+      (mvccLeases E.γ) γtw x.log (kvModel γr.kv A') x.crev (crevOf γr.kv A') hlA hcA
       $$ HkS Hti HwSt HcrO HlWt Hnx HCp
     iapply (srvApi.restorePreA_of_au Hp E.kv E.γ (srvApi.kvNx γr E.authOn) (srvApi.crevOk γr) E.γs d d' (E.Pk d)
       (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTM d'.γB d.P))
-      (srvApi.stAt (kvModelM E.authOn γr.kv A') (crevOf γr.kv A')) u Lr (DFrac.own (1 : Qp).half)
+      (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')) u Lr (DFrac.own (1 : Qp).half)
       func.nil iprop(True) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTM d'.γB d.P))
       iprop(True) _ hst.1 rfl hit)
     simp only [srvApi.stAt_log, srvApi.stAt_crev]
@@ -713,13 +713,13 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   simp only [interface.mkOk]
   (try wp_auto)
   have hR := (hRestC E.γ d d' (E.Pk d) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTM d'.γB d.P))
-      (srvApi.stAt (kvModelM E.authOn γr.kv A') (crevOf γr.kv A')) u Lr (DFrac.own (1 : Qp).half)
+      (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')) u Lr (DFrac.own (1 : Qp).half)
       func.nil iprop(True) (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTM d'.γB d.P))
       iprop(True) iprop(True) iprop(True)
       (fun σ => iprop(⌜σ = srvApi.stAt x.log x.crev⌝ ∗
-        srvApi.wStQ E.γs E.stq (srvApi.stAt (kvModelM E.authOn γr.kv A') (crevOf γr.kv A')).log
-          (srvApi.stAt (kvModelM E.authOn γr.kv A') (crevOf γr.kv A')).crev ∗
-        srvApi.crOwn E.γs (srvApi.stAt (kvModelM E.authOn γr.kv A') (crevOf γr.kv A')).crev ∗ E.Wt none)))
+        srvApi.wStQ E.γs E.stq (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).log
+          (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).crev ∗
+        srvApi.crOwn E.γs (srvApi.stAt (kvModel γr.kv A') (crevOf γr.kv A')).crev ∗ E.Wt none)))
   rw [mvcc.api.etcdStorage_val] at hR
   simp only [interface.mkOk] at hR
   wp_apply hR

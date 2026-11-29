@@ -26,7 +26,7 @@ public import Proof.github_com.prometheus.client_golang.prometheus.Init
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InitLinked
 public import Proof.go_etcd_io.etcd.api.v3.version.InitLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.InitLinked
-public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.Init
+public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.InitLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.Init
 public import Proof.go_etcd_io.etcd.pkg.v3.contention.Init
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.InitLinked

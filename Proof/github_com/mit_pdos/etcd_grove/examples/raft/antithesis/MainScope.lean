@@ -27,7 +27,7 @@ variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.ch
 theorem MainScope.wp_proof : MainScope.spec (GF := GF) (hG := hG) := by
   wp_start
   wp_auto
-  ihave H : Φ #mainScope $$ [HΦ]
+  ihave H : Φ #b2Scope $$ [HΦ]
   · iapply HΦ
     ipureintro; trivial
   iExactEq H

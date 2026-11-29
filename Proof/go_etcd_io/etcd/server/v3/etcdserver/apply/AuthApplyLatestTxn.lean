@@ -8,7 +8,9 @@ The permissions a transaction's checks see (`txnChecked`), of its wire transacti
 E3e: until then of its `TxnModel`, where a put's `PrevKv` read could only be "either"): its
 comparisons' reads, then each operation's (`opChecked`): a get's read, a put's write and, with its
 `PrevKv`, read (`putPerms`), a delete's `PrevKv` read then write, a nested transaction's
-recursively; each range end as the check saw it (`authEndOf`). A pass is every checked permission
+recursively; each range end the model's (the check sees the request's contents, which are the
+model's end: `authEnd_eq`, nomode N1b-4; the weak forms `*CheckedW`, up to `authEndOf`, are kept for
+`txnClassFrom`). A pass is every checked permission
 granted at the latest state; a refusal one that may be checked (`txnMay`) refused there.
 -/
 module
@@ -38,14 +40,14 @@ variable [GooseExts]
 /-- The comparisons' reads as the check saw them. -/
 def cmpsChecked : List CmpModel → List Perm3 → Prop
   | [], L => L = []
-  | cm :: cs, L => ∃ e L', authEndOf cm.rangeEnd e ∧ cmpsChecked cs L' ∧ L = (cm.key, e, .read) :: L'
+  | cm :: cs, L => ∃ e L', e = cm.rangeEnd ∧ cmpsChecked cs L' ∧ L = (cm.key, e, .read) :: L'
 
 mutual
 /-- **The permissions a wire operation's checks see**, in order (see the file header). -/
 def opChecked : txn.TxnOpW → List Perm3 → Prop
-  | .get o, L => ∃ e, authEndOf o.base.rangeEnd e ∧ L = [(o.key, e, .read)]
+  | .get o, L => ∃ e, e = o.base.rangeEnd ∧ L = [(o.key, e, .read)]
   | .put o, L => L = putPerms o
-  | .delete o, L => ∃ e, authEndOf o.base.rangeEnd e ∧
+  | .delete o, L => ∃ e, e = o.base.rangeEnd ∧
       L = (if o.base.prevKV then [(o.key, e, .read)] else []) ++ [(o.key, e, .write)]
   | .txn cs ts es, L => ∃ L1 L2 L3, cmpsChecked cs L1 ∧ opsChecked ts L2 ∧ opsChecked es L3 ∧
       L = L1 ++ (L2 ++ L3)
@@ -62,16 +64,74 @@ def txnChecked (t : txn.TxnModelW) (L : List Perm3) : Prop :=
   ∃ L1 L2 L3, cmpsChecked t.cmps L1 ∧ opsChecked t.thenOps L2 ∧ opsChecked t.elseOps L3 ∧
     L = L1 ++ (L2 ++ L3)
 
+/-- The comparisons' reads, each range end up to `authEndOf` (inlined: the weak form of `cmpsChecked`, kept
+for `txnClassFrom`, which the etcd_safe lead's `KV_GetOn_dist` names through `txnReadCheckedD`; nomode
+N1b-4: the checks see the model's end, `txnCheckedW_of`). -/
+def cmpsCheckedW : List CmpModel → List Perm3 → Prop
+  | [], L => L = []
+  | cm :: cs, L => ∃ e L', (e = cm.rangeEnd ∨ (e = [] ∧ cm.rangeEnd = [W8 0])) ∧ cmpsCheckedW cs L' ∧ L = (cm.key, e, .read) :: L'
+
+mutual
+/-- `opChecked`, each range end up to `authEndOf` (see `cmpsCheckedW`). -/
+def opCheckedW : txn.TxnOpW → List Perm3 → Prop
+  | .get o, L => ∃ e, (e = o.base.rangeEnd ∨ (e = [] ∧ o.base.rangeEnd = [W8 0])) ∧ L = [(o.key, e, .read)]
+  | .put o, L => L = putPerms o
+  | .delete o, L => ∃ e, (e = o.base.rangeEnd ∨ (e = [] ∧ o.base.rangeEnd = [W8 0])) ∧
+      L = (if o.base.prevKV then [(o.key, e, .read)] else []) ++ [(o.key, e, .write)]
+  | .txn cs ts es, L => ∃ L1 L2 L3, cmpsCheckedW cs L1 ∧ opsCheckedW ts L2 ∧ opsCheckedW es L3 ∧
+      L = L1 ++ (L2 ++ L3)
+
+/-- `opsChecked`, each range end up to `authEndOf` (see `cmpsCheckedW`). -/
+def opsCheckedW : List txn.TxnOpW → List Perm3 → Prop
+  | [], L => L = []
+  | op :: ops, L => ∃ L1 L2, opCheckedW op L1 ∧ opsCheckedW ops L2 ∧ L = L1 ++ L2
+end
+
+/-- `txnChecked`, each range end up to `authEndOf` (see `cmpsCheckedW`). -/
+def txnCheckedW (t : txn.TxnModelW) (L : List Perm3) : Prop :=
+  ∃ L1 L2 L3, cmpsCheckedW t.cmps L1 ∧ opsCheckedW t.thenOps L2 ∧ opsCheckedW t.elseOps L3 ∧
+    L = L1 ++ (L2 ++ L3)
+
+theorem cmpsCheckedW_of : ∀ (cs : List CmpModel) (L : List Perm3), cmpsChecked cs L →
+    cmpsCheckedW cs L
+  | [], _, h => h
+  | _ :: cs, _, h => by
+    obtain ⟨e, L', he, hL, rfl⟩ := h
+    exact ⟨e, L', Or.inl he, cmpsCheckedW_of cs L' hL, rfl⟩
+
+mutual
+theorem opCheckedW_of : ∀ (op : txn.TxnOpW) (L : List Perm3), opChecked op L → opCheckedW op L
+  | .get _, _, h => by obtain ⟨e, he, h⟩ := h; exact ⟨e, Or.inl he, h⟩
+  | .put _, _, h => h
+  | .delete _, _, h => by obtain ⟨e, he, h⟩ := h; exact ⟨e, Or.inl he, h⟩
+  | .txn cs ts es, _, h => by
+    obtain ⟨L1, L2, L3, h1, h2, h3, h⟩ := h
+    exact ⟨L1, L2, L3, cmpsCheckedW_of cs L1 h1, opsCheckedW_of ts L2 h2, opsCheckedW_of es L3 h3, h⟩
+
+theorem opsCheckedW_of : ∀ (ops : List txn.TxnOpW) (L : List Perm3), opsChecked ops L →
+    opsCheckedW ops L
+  | [], _, h => h
+  | op :: ops, _, h => by
+    obtain ⟨L1, L2, h1, h2, h⟩ := h
+    exact ⟨L1, L2, opCheckedW_of op L1 h1, opsCheckedW_of ops L2 h2, h⟩
+end
+
+/-- **The checks see the model's ends, so the weak form holds.** -/
+theorem txnCheckedW_of (t : txn.TxnModelW) (L : List Perm3) (h : txnChecked t L) :
+    txnCheckedW t L := by
+  obtain ⟨L1, L2, L3, h1, h2, h3, h⟩ := h
+  exact ⟨L1, L2, L3, cmpsCheckedW_of _ _ h1, opsCheckedW_of _ _ h2, opsCheckedW_of _ _ h3, h⟩
+
 /-- A comparison's read the check may see. -/
 def cmpsMay (cs : List CmpModel) (x : Perm3) : Prop :=
-  ∃ cm ∈ cs, ∃ e, authEndOf cm.rangeEnd e ∧ x = (cm.key, e, .read)
+  ∃ cm ∈ cs, ∃ e, e = cm.rangeEnd ∧ x = (cm.key, e, .read)
 
 mutual
 /-- **A permission a wire operation's checks may see** (a delete's read only with its `PrevKv`). -/
 def opMay : txn.TxnOpW → Perm3 → Prop
-  | .get o, x => ∃ e, authEndOf o.base.rangeEnd e ∧ x = (o.key, e, .read)
+  | .get o, x => ∃ e, e = o.base.rangeEnd ∧ x = (o.key, e, .read)
   | .put o, x => x ∈ putPerms o
-  | .delete o, x => ∃ e, authEndOf o.base.rangeEnd e ∧
+  | .delete o, x => ∃ e, e = o.base.rangeEnd ∧
       (x = (o.key, e, .write) ∨ (o.base.prevKV = true ∧ x = (o.key, e, .read)))
   | .txn cs ts es, x => cmpsMay cs x ∨ opsMay ts x ∨ opsMay es x
 
@@ -178,7 +238,7 @@ theorem refusedMay_of_list (M : auth.AuthMode) (hs : List auth.AuthState) (ai : 
   | any => trivial
 
 theorem cmpsChecked_snoc (l : List CmpModel) (cm : CmpModel) (L : List Perm3) (e : GoString)
-    (hl : cmpsChecked l L) (he : authEndOf cm.rangeEnd e) :
+    (hl : cmpsChecked l L) (he : e = cm.rangeEnd) :
     cmpsChecked (l ++ [cm]) (L ++ [(cm.key, e, .read)]) := by
   induction l generalizing L with
   | nil =>
@@ -217,7 +277,7 @@ theorem opsMay_of_getElem (ops : List txn.TxnOpW) (i : Nat) (op : txn.TxnOpW) (x
       exact Or.inr (ih j hi)
 
 theorem cmpsMay_of_getElem (cs : List CmpModel) (i : Nat) (cm : CmpModel) (e : GoString)
-    (hi : cs[i]? = some cm) (he : authEndOf cm.rangeEnd e) : cmpsMay cs (cm.key, e, .read) :=
+    (hi : cs[i]? = some cm) (he : e = cm.rangeEnd) : cmpsMay cs (cm.key, e, .read) :=
   ⟨cm, List.mem_of_getElem? hi, e, he, rfl⟩
 
 end pure
@@ -419,10 +479,10 @@ theorem apply.checkTxnReqs_latest
       icases Hop with ⟨%Hpn, %w, %r, #HR, #Hw, #Hr⟩
       iunfold txn.rangeRequestIs at Hr
       icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %x1, %x2, %x3, %x4, %x5, %x6, %x7, %x8, %x9, %x10,
-        %x11, #HK, #Hk, #HE, #He, -, -, -, -, -, -, -, -, -, -, -, %Ho, %Hkb⟩
+        %x11, #HK, #Hk, #HE, #He, -, -, -, -, -, -, -, -, -, -, -, %Ho, %Hkb, %Hend⟩
       ihave %Hel := ownSlice_len _ _ _ $$ He
-      have hend : apply.authEndOf o.base.rangeEnd e := by
-        rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+      have hend : e = o.base.rangeEnd := by
+        rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
       have hko : o.key = k := by rw [Ho]; simp only [txn.rangeOpOf.proj_key]
       have hmay : apply.opsMay ops (k, e, .read) :=
         apply.opsMay_of_getElem ops _ _ _ hop' (by rw [← hko]; exact ⟨e, hend, rfl⟩)
@@ -547,10 +607,10 @@ theorem apply.checkTxnReqs_latest
       iunfold txn.requestOpIsW at Hop
       icases Hop with ⟨%Hpn, %w, %r, #HR, #Hw, #Hr⟩
       iunfold txn.deleteRangeRequestIs at Hr
-      icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %pk, #HK, #Hk, #HE, #He, #HPK, %Ho, %Hkb⟩
+      icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %pk, #HK, #Hk, #HE, #He, #HPK, %Ho, %Hkb, %Hend⟩
       ihave %Hel := ownSlice_len _ _ _ $$ He
-      have hend : apply.authEndOf o.base.rangeEnd e := by
-        rw [Ho]; simp only [txn.deleteOpOf.proj_base]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+      have hend : e = o.base.rangeEnd := by
+        rw [Ho]; simp only [txn.deleteOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
       have hko : o.key = k := by rw [Ho]; simp only [txn.deleteOpOf.proj_key]
       have hpk : o.base.prevKV = pk := by rw [Ho]; simp only [txn.deleteOpOf.proj_base]
       have hmayw : apply.opsMay ops (k, e, .write) :=
@@ -834,9 +894,9 @@ theorem apply.checkTxnPermission.wp_latest
     · ipureintro; exact hp
     · ipureintro; exact hcm
     iunfold txn.compareIs at Hp
-    icases Hp with ⟨%Hpn, %ksl, %esl, %e, %u, -, -, #HK, #Hk, #HE, #He, %Hce, -, -, -, %Hkb⟩
+    icases Hp with ⟨%Hpn, %ksl, %esl, %e, %u, -, -, #HK, #Hk, #HE, #He, %Hce, -, -, -, %Hkb, %Hend⟩
     ihave %Hel := ownSlice_len _ _ _ $$ He
-    have hend : apply.authEndOf cm.rangeEnd e := by rw [Hce]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+    have hend : e = cm.rangeEnd := by rw [Hce]; exact apply.authEnd_eq esl e Hel.1 Hend
     have hmay : apply.txnMay t (cm.key, e, .read) :=
       Or.inl (apply.cmpsMay_of_getElem _ _ cm e hcm hend)
     obtain ⟨Lp, hLp, hLpass⟩ := Hpass

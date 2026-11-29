@@ -24,9 +24,11 @@ open github_com.hashicorp.raft.examples.hraftnet.service github_com.hashicorp.ra
   github_com.hashicorp.raft.proto github_com.hashicorp.raft.gprot
 
 theorem github_com.hashicorp.raft.examples.hraftnet.service.encodeState.wp_proof : github_com.hashicorp.raft.examples.hraftnet.service.encodeState.spec (GF := GF) (hG := hG) := by
-  intro present value
+  intro log
   wp_start
-  cases present <;> wp_auto <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> iapply HΦ <;> itrivial
+  wp_auto
+  iapply HΦ
+  itrivial
 
 end proof
 

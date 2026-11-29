@@ -36,10 +36,11 @@ point: unit 1's specs take the request off the wire.
 **What the check is for** (`intervalsOkCheckStmt`, proved by unit 1): a branch that passes
 `checkRequestOp` (non-empty keys) and `checkIntervals` (`intervalsOk`), run by the server
 (`txn.srvOps`), writes each key at most once (the txn package's `keys_nodup_iff_check`
-condition, hence `NoDupKeysPerRev`), provided it has no from-key delete (`noFromKeyDel`) and no
-nested transaction puts a key a later sibling nested transaction deletes (`siblingSafe`): `checkIntervals` checks a nested transaction's puts against
+condition, hence `NoDupKeysPerRev`), provided no nested transaction puts a key a later sibling
+nested transaction deletes (`siblingSafe`): `checkIntervals` checks a nested transaction's puts against
 the deletes of its level and of the siblings *before* it, not after
-(`issues/etcd-txn-check-intervals-sibling.md`). Both gaps are the code's.
+(`issues/etcd-txn-check-intervals-sibling.md`), a gap of the code. (A from-key delete was the other,
+`issues/etcd-txn-delete-then-ignore-put.md`, until the fork carried etcd-io/etcd#22395.)
 -/
 module
 
@@ -281,18 +282,6 @@ def ivCheck (ops : List ReqOp) : Option (List GoString × List adt.IvlS) :=
 def intervalsOk (ops : List ReqOp) : Prop := (ivCheck ops).isSome
 
 /-! ## What the check is for (stated; unit 1) -/
-
-mutual
-/-- No delete has the range end `"\x00"` (a from-key delete), at any depth. -/
-def ReqOp.noFromKeyDel : ReqOp → Prop
-  | .delete o => o.base.rangeEnd ≠ [W8 0]
-  | .txn _ ts es => ReqOp.noFromKeyDelL ts ∧ ReqOp.noFromKeyDelL es
-  | _ => True
-
-def ReqOp.noFromKeyDelL : List ReqOp → Prop
-  | [] => True
-  | u :: us => ReqOp.noFromKeyDel u ∧ ReqOp.noFromKeyDelL us
-end
 
 mutual
 /-- The put keys of an operation, at any depth, both branches. -/

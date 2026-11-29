@@ -142,12 +142,12 @@ theorem put_applied_exact (o : OpFull) (hm : apply.HeaderModel) (x x' : apply.Ap
 was empty). -/
 theorem delete_applied_exact (op op' : OpFull) (hm : apply.HeaderModel) (rq' : apply.IRRModel)
     (x x' : apply.ApplyKV) (l : Log) (skip : Bool)
-    (hw : irrWireOf (apply.withHeader (irrDeleteRange op) hm) rq')
+    (hw : rq' = apply.withHeader (irrDeleteRange op) hm)
     (hop : rq'.deleteRange = some op')
     (h : apply.applyStep rq' true x x' (.dispatched (.applied l false) skip)) :
     x'.log = commitLog x.log (delChanges (stateAfter x.log) op') := by
   have hk : apply.dispatchKind rq' = .deleteRange := by
-    rw [hw.2.2.1]
+    rw [hw]
     simp [apply.dispatchKind, apply.withHeader, irrDeleteRange, apply.irrEmpty]
   obtain ⟨-, hd, hl, -⟩ := h
   rw [hl]
@@ -394,11 +394,11 @@ theorem isEtcdPutKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoStr
 /-! ## The delete -/
 
 /-- **What a delete's reply gives the clients' model** (`deleteReplied` with its update's floor,
-as `putResult_of_reply`, unit W-M3; for a delete of a range under `pfx` whose end is not `[0]`):
+as `putResult_of_reply`, unit W-M3; for a delete of a range under `pfx`):
 `deleteResult`, its revision the log's next if it deleted a key, the last otherwise. -/
 theorem deleteResult_of_reply (E : apply.AEnv GF) (γw : ReadNames) (F : Log) (lo : w64)
     (pfx : GoString) (o : OpFull) (cid mid : w64) (m : DelRespM)
-    (hu : KeyRangeUnder pfx o.key o.base.rangeEnd) (hz : o.base.rangeEnd ≠ [W8 0])
+    (hu : KeyRangeUnder pfx o.key o.base.rangeEnd)
     (lf : Log) (hlo : sint.Z lo ≤ 0 ∨ sint.Z lo < lf.length) (hrb : receiptBound GF ≤ 2 ^ 62)
     (hNx : E.Nx = kvNxOff γw.raft γw.kv) :
     deleteReplied E γw F (deleteWireOf o) (fun σ => iprop(⌜lf.length ≤ σ.rev + 1⌝)) cid mid m ⊢
@@ -409,13 +409,7 @@ theorem deleteResult_of_reply (E : apply.AEnv GF) (γw : ReadNames) (F : Log) (l
   ihave %Hlok := srvLogCert_logOk E x'.log hrb $$ Hcert
   ihave #Hkn := srvLogCert_kvNx E γw x'.log hNx $$ Hcert
   obtain ⟨Hw, Hop, Hz, Hst, -, -, -, -, -, -, H2, H4⟩ := Hp
-  have hnz : irrNoZeroEnd (irrDeleteRange (deleteWireOf o)) := by
-    refine ⟨fun o' h => by simp [irrDeleteRange, apply.irrEmpty] at h, fun o' h => ?_,
-      fun t h => by simp [irrDeleteRange, apply.irrEmpty] at h⟩
-    simp only [irrDeleteRange, Option.some.injEq] at h
-    subst h
-    simpa [deleteWireOf, txn.deleteOpOf] using hz
-  have hop' : op' = deleteWireOf o := Hz hnz
+  have hop' : op' = deleteWireOf o := Hz
   subst hop'
   have hlog := delete_applied_exact _ _ hm rq' x x' l skip Hw Hop Hst
   have hFl : lf.length ≤ x.log.length := by simp only [kvStateOf_rev, kvStateOf_kvs] at Hfl; omega
@@ -503,7 +497,7 @@ theorem kv_delete_result [HasExt reflectExt] (api : Loc) (addr : List GoString) 
     (key : GoString) (sl : GoSlice) (gs : List (OpFull → OpFull)) (lo : w64) (pfx : GoString)
     (h : ¬ opDeletePanics key gs ∧
       KeyRangeUnder pfx (opDeleteModel key gs).key (opDeleteModel key gs).base.rangeEnd ∧
-      (opDeleteModel key gs).base.rangeEnd ≠ [W8 0] ∧ (opDeleteModel key gs).t = W64 3 ∧
+      (opDeleteModel key gs).t = W64 3 ∧
       opSizeOk (opDeleteModel key gs))
     (hrb : receiptBound GF ≤ 2 ^ 62) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ isServerRead s E γr ∗
@@ -514,7 +508,7 @@ theorem kv_delete_result [HasExt reflectExt] (api : Loc) (addr : List GoString) 
         (Val #(GoInterface.ok ci))) (Val #key)) (Val #sl))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
         deleteResult (EM := v3rpc.etcdModelOfServer E γr false) pfx lo (opDeleteModel key gs) err) }} := by
-  obtain ⟨hpan, hu, hz, ht, hsz⟩ := h
+  obtain ⟨hpan, hu, ht, hsz⟩ := h
   iintro %Φ ⟨#Pc, Hlt, #Hsrd, #Hkv, #Hrpc, #Hctx, #Hce, #Hopts, #Hlo, #Hnp⟩ HΦ
   ihave #Hinvs := srvKVInvs_of_read s E γr $$ Hsrd
   ihave %HNx := srvKVInvs_nx E γr $$ Hinvs
@@ -534,7 +528,7 @@ theorem kv_delete_result [HasExt reflectExt] (api : Loc) (addr : List GoString) 
     isplitl []
     · iapply isKV_srvsAt $$ [Hkv Hrpc]; iframe #
     isplitl []
-    · ipureintro; exact ⟨hpan, ht, by simpa [deleteWireOf, txn.deleteOpOf] using hz⟩
+    · ipureintro; exact ⟨hpan, ht⟩
     isplitl []
     · iapply floorsAt_srvsAt $$ HF
     isplitl []; rotate_left
@@ -553,7 +547,7 @@ theorem kv_delete_result [HasExt reflectExt] (api : Loc) (addr : List GoString) 
     ihave Hq := delAns_srvsAt addr E γr cid mid F _ _ m $$ Hq
     ihave Hq := deleteReplied_mono E γr F _ (fun σ => iprop(□ ⌜lf.length ≤ σ.rev + 1⌝))
       (fun σ => iprop(⌜lf.length ≤ σ.rev + 1⌝)) cid mid m (fun _ => intuitionistically_elim) $$ Hq
-    iapply deleteResult_of_reply E γr F lo pfx _ cid mid m hu hz lf Hll hrb HNx $$ Hq
+    iapply deleteResult_of_reply E γr F lo pfx _ cid mid m hu lf Hll hrb HNx $$ Hq
   · unfold deleteResult
     ileft
     ipureintro; exact Herr.1
@@ -572,7 +566,9 @@ theorem isEtcdDeleteKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List Go
   unfold isEtcdDeleteKVTodo
   iintro !> %key %sl %gs %lo %Φ !> ⟨Hlt, #Hopts, #Hlo, %Hp⟩ HΦ
   imod (todo_ctx (GF := GF) hAs) with ⟨%cd, #Hctx, #Hce⟩
-  iapply (kv_delete_result api addr s E γr cid mid todoCtxVal cd key sl gs lo pfx Hp hrb) $$ [Hlt]
+  -- (N1b-4) the recipes' contract still names the range end not `[0]`; the delete no longer needs it
+  iapply (kv_delete_result api addr s E γr cid mid todoCtxVal cd key sl gs lo pfx
+    ⟨Hp.1, Hp.2.1, Hp.2.2.2⟩ hrb) $$ [Hlt]
   · (try iframe Hlt)
     iframe #
   iexact HΦ

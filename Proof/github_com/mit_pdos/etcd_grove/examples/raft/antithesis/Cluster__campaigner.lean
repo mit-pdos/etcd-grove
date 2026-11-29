@@ -4,11 +4,13 @@ Lean-first (no Rocq counterpart). #33 parity B1: the proof of
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__campaigner
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__running
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__pick
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__deliver
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessPersist
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__campaigner
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__deliver
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__pick
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__running
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 
 @[expose] public section
 
@@ -29,14 +31,16 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-theorem Cluster.campaigner.wp_proof (wp_running : Cluster.running.spec (GF := GF) (hG := hG))
-    (wp_pick : Cluster.pick.spec (GF := GF) (hG := hG))
-    (wp_deliver : Cluster.deliver.spec (GF := GF) (hG := hG)) :
-    Cluster.campaigner.spec (GF := GF) (hG := hG) := by
+/-- (#33 parity B2, harness round 32) **Under B2** (`Cluster.campaigner.specB2`): `Cluster.campaigner.wp_proof` over
+the B2 callees (`running`, `pick`, `deliver`), its inputs `inputOkB2`'s B1 arm. -/
+theorem Cluster.campaigner.wp_proofB2 (wp_running : Cluster.running.specB2 (GF := GF) (hG := hG))
+    (wp_pick : Cluster.pick.specB2 (GF := GF) (hG := hG))
+    (wp_deliver : Cluster.deliver.specB2 (GF := GF) (hG := hG)) :
+    Cluster.campaigner.specB2 (GF := GF) (hG := hG) := by
   intro c γ
   wp_start as ⟨#Hc, Htok⟩
   ihave #Hc' := Hc
-  iunfold antCluster at Hc'
+  iunfold antClusterB2 at Hc'
   icases Hc' with ⟨%cfg, %r, %ns, %stop, #Hcfg, %Hcok, %Hmode, #Hr, #Hrec, #Hro, #Hnodes, #Hstop, #Hbc,
     #Hnj, #Hmu, #Hinv, %Hfits, #Hpm⟩
   ihave Hcf := Hcfg
@@ -51,7 +55,9 @@ theorem Cluster.campaigner.wp_proof (wp_running : Cluster.running.spec (GF := GF
     wp_apply wp_pick c γ $$ [$Hpkg $Hc] as %n ⟨%j, #Hn⟩
     try wp_auto
     wp_apply wp_deliver c γ n j _ $$ [$Hpkg $Hc $Hn]
-    · iunfold inputOk
+    · iunfold inputOkB2
+      ileft
+      iunfold inputOk
       iright; iright; iright; iright; ileft
       ipureintro; rfl
     try wp_auto

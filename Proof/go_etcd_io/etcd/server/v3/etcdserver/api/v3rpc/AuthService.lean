@@ -63,7 +63,7 @@ header). -/
 def adminReplied (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel) (L : List EntryModel),
-    ⌜irrWireOf (apply.withHeader rq hm) rq' ∧ adminDoneM true ρ.kv rq' L⌝ ∗
+    ⌜rq' = apply.withHeader rq hm ∧ adminDoneM true ρ.kv rq' L⌝ ∗
     srvRLogLb ρ.raft L ∗ pubAfterM true E ρ rq' L ∗ adminQh ρ.kv rq Q hm L ∗
     hdrBoundT T E.authMode tok hm)
 
@@ -347,7 +347,7 @@ theorem adminOutOn_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Optio
   icases H with (⟨-, %hm, %rq', %L, %Hw, -, Hap, -⟩ | ⟨%He, -⟩)
   · iunfold appliedOkM at Hap
     icases Hap with ⟨%x, %x', %o, %skip, -, Hans, -⟩
-    have hT' : adminRespTy (apply.dispatchKind rq') = some T := by rw [Hw.2.2.1]; exact hT
+    have hT' : adminRespTy (apply.dispatchKind rq') = some T := by rw [Hw]; exact hT
     iapply (dispatchAnswer_admin_nn rq' x.log skip null o T l hT') $$ Hans
   · exact absurd rfl He
 

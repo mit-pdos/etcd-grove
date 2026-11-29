@@ -366,7 +366,8 @@ made, the node's term, vote record and commit before it, and the new log's kept 
 suffix it replaced the log before it. -/
 def PreOk (S : State) (n : Nat) (L1 : List Entry) (p : Pre) : Prop :=
   p.made = false ∧ p.term = S.currentTerm[n]! ∧ p.voteTerm = S.voteTerm[n]! ∧ p.voteFor = S.voteFor[n]! ∧
-    p.commit = S.commitIndex[n]! ∧ L1.take p.keep.toNat ++ p.suffix = S.log[n]!
+    p.commit = S.commitIndex[n]! ∧ L1.take p.keep.toNat ++ p.suffix = S.log[n]! ∧
+    p.keep ≤ (L1.length : Int)
 
 /-- `OnDisk`'s successor (B 534-560, more false): at node `n` the term `t1`, a vote written `vo`
 (at `t1`), the log `L1`, the commit `c`, the confirmation `cf`; the roles `ro`, the facts `msgs`,
@@ -465,6 +466,7 @@ theorem onDisk_camp {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg) 
     (ht : uint.Z t = S.currentTerm[n.val]! + 1) (hcm : uint.Z c = S.commitIndex[n.val]!)
     (hro : ro[n.val]! = candidate) :
     ∃ p : Pre, PreOk S n.val (S.log[n.val]!) p ∧
+      p.confirmed = S.confirmed[n.val]! ∧ p.msgs = lset.minus (lset.add S.msgs (S.voteRequest n.val (uint.Z t))) S.msgs ∧ p.votes = lset.minus (lset.add S.votes { voter := nameOf (nodeId n), term := uint.Z t, cand := nameOf (nodeId n) }) S.votes ∧
       S.onDisk n.val ⟨evReady (nodeId n) b (roleOf .candidate) t (nodeId n) c [], M⟩ false ro ld ll ch tl vi
         = .ok (some (odS S n.val (uint.Z t) (some (nameOf (nodeId n))) (S.log[n.val]!) (uint.Z c) ro
             (S.confirmed[n.val]!) (lset.add S.msgs (S.voteRequest n.val (uint.Z t)))
@@ -479,7 +481,7 @@ theorem onDisk_camp {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg) 
   have hst : (uint.Z t == S.currentTerm[n.val]! + 1) = true := by rw [ht]; exact beq_self_eq_true _
   od_run [ox_L1_nil hX, ox_acks_nil hX hcm', ox_conf1_nil hX hcm', ox_ch1_noadv hX hadv, hst, hne, hge,
     hcm', hadv, hvn, hro]
-  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp⟩, rfl⟩
+  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp, by simp⟩, rfl, rfl, rfl, rfl⟩
 
 /-- **A vote granted** (`HandleEnd`'s grant, after the preamble): the vote for the request's sender
 written at the request's term, which is the node's (`hT`: the same, `V1` then empty, or adopted from
@@ -493,6 +495,7 @@ theorem onDisk_grant {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg)
     (hcm : uint.Z c = S.commitIndex[n.val]!) (hro : ro[n.val]! = follower)
     (hf1 : S.msgs.contains (vfOf m) = true) (hf2 : S.upToDate (vfOf m) n.val = true) :
     ∃ p : Pre, PreOk S n.val (S.log[n.val]!) p ∧
+      p.confirmed = S.confirmed[n.val]! ∧ p.msgs = lset.minus S.msgs S.msgs ∧ p.votes = lset.minus (lset.add S.votes { voter := nameOf (nodeId n), term := uint.Z t, cand := nameOf m.src }) S.votes ∧
       S.onDisk n.val ⟨evReady (nodeId n) go!"recv" (roleOf .follower) t m.src c [], [msgOf m (nodeId n)]⟩ false ro ld
           ll ch tl vi
         = .ok (some (odS S n.val (uint.Z t) (some (nameOf m.src)) (S.log[n.val]!) (uint.Z c) ro
@@ -508,7 +511,7 @@ theorem onDisk_grant {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg)
     have hge : decide (uint.Z m.term ≥ S.currentTerm[n.val]!) = true := decide_eq_true (by omega)
     od_run [ox_L1_nil hX, ox_acks_nil hX hcm', ox_conf1_nil hX hcm', ox_ch1_noadv hX hadv, hne, hge,
       hcm', hadv, hsrc', hro, hv, hty, hf1, hf2]
-    exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp⟩, rfl⟩
+    exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp, by simp⟩, rfl, rfl, rfl, rfl⟩
   · have hne : (uint.Z m.term != S.currentTerm[n.val]!) = true := by rw [bne_iff_ne]; omega
     have hge : decide (uint.Z m.term ≥ S.currentTerm[n.val]!) = true := decide_eq_true (by omega)
     have hany : ((List.range (List.length S.cfg.server)).any fun k =>
@@ -520,7 +523,7 @@ theorem onDisk_grant {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg)
         exact ⟨fun h => hj (Fin.ext h), htj⟩
     od_run [ox_L1_nil hX, ox_acks_nil hX hcm', ox_conf1_nil hX hcm', ox_ch1_noadv hX hadv, hne, hge,
       hcm', hadv, hsrc', hro, hty, hf1, hf2, hany]
-    exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp⟩, rfl⟩
+    exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp, by simp⟩, rfl, rfl, rfl, rfl⟩
 
 /-- **A role change only** (`HandleEnd`'s loss, `padoptLeader` at the node's term with nothing
 stored or committed): the term, vote, log and commit as they were. -/
@@ -530,6 +533,7 @@ theorem onDisk_same {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg) 
     (ht : uint.Z t = S.currentTerm[n.val]!) (hv : nameOf v = S.vote n.val)
     (hcm : uint.Z c = S.commitIndex[n.val]!) (hro : ro[n.val]! = roleOf r) :
     ∃ p : Pre, PreOk S n.val (S.log[n.val]!) p ∧
+      p.confirmed = S.confirmed[n.val]! ∧ p.msgs = lset.minus S.msgs S.msgs ∧ p.votes = lset.minus S.votes S.votes ∧
       S.onDisk n.val ⟨evReady (nodeId n) b (roleOf r) t v c [], M⟩ false ro ld ll ch tl vi
         = .ok (some (odS S n.val (uint.Z t) none (S.log[n.val]!) (uint.Z c) ro (S.confirmed[n.val]!)
             S.msgs S.votes ld ll p ch tl vi)) := by
@@ -541,7 +545,7 @@ theorem onDisk_same {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg) 
   have hrl : (roleOf r == leader) = false := by rw [roleOf_beq_leader]; exact decide_eq_false hr
   od_run [ox_L1_nil hX, ox_acks_nil hX hcm', ox_conf1_nil hX hcm', ox_ch1_noadv hX hadv, hne, hge,
     hcm', hadv, hv', hro, hrl]
-  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp⟩, rfl⟩
+  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp, by simp⟩, rfl, rfl, rfl, rfl⟩
 
 /-- **A term adopted only** (`PreEnd`'s `pbecomeFollower` at the handled message's term, no vote,
 nothing stored or committed; a node of that term sent it, `hj`). -/
@@ -551,6 +555,7 @@ theorem onDisk_adopt {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg)
     (ht : S.currentTerm[n.val]! < uint.Z t) (hj : ∃ j : Fin R.N, j ≠ n ∧ uint.Z t ≤ S.currentTerm[j.val]!)
     (hcm : uint.Z c = S.commitIndex[n.val]!) (hro : ro[n.val]! = follower) :
     ∃ p : Pre, PreOk S n.val (S.log[n.val]!) p ∧
+      p.confirmed = S.confirmed[n.val]! ∧ p.msgs = lset.minus S.msgs S.msgs ∧ p.votes = lset.minus S.votes S.votes ∧
       S.onDisk n.val ⟨evReady (nodeId n) go!"recv" (roleOf .follower) t (W64 0) c [], [msgOf m (nodeId n)]⟩ false ro ld
           ll ch tl vi
         = .ok (some (odS S n.val (uint.Z t) none (S.log[n.val]!) (uint.Z c) ro (S.confirmed[n.val]!)
@@ -571,7 +576,7 @@ theorem onDisk_adopt {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg)
       exact ⟨fun h => hj (Fin.ext h), htj⟩
   od_run [ox_L1_nil hX, ox_acks_nil hX hcm', ox_conf1_nil hX hcm', ox_ch1_noadv hX hadv, hne, hge,
     hcm', hadv, hro, hany, h0]
-  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp⟩, rfl⟩
+  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp, by simp⟩, rfl, rfl, rfl, rfl⟩
 
 /-- **A transfer message's higher term adopted** (`onDisk_adopt` with the transfer message
 `xmsgOf x` queued): the same check of its term and of a server at it. -/
@@ -581,6 +586,7 @@ theorem onDisk_adoptX {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg
     (ht : S.currentTerm[n.val]! < uint.Z t) (hj : ∃ j : Fin R.N, j ≠ n ∧ uint.Z t ≤ S.currentTerm[j.val]!)
     (hcm : uint.Z c = S.commitIndex[n.val]!) (hro : ro[n.val]! = follower) :
     ∃ p : Pre, PreOk S n.val (S.log[n.val]!) p ∧
+      p.confirmed = S.confirmed[n.val]! ∧ p.msgs = lset.minus S.msgs S.msgs ∧ p.votes = lset.minus S.votes S.votes ∧
       S.onDisk n.val ⟨evReady (nodeId n) go!"recv" (roleOf .follower) t (W64 0) c [], [xmsgOf xm]⟩ false ro ld
           ll ch tl vi
         = .ok (some (odS S n.val (uint.Z t) none (S.log[n.val]!) (uint.Z c) ro (S.confirmed[n.val]!)
@@ -602,7 +608,7 @@ theorem onDisk_adoptX {S : State} {R : RunCfg} (n : Fin R.N) (hc : S.cfg = R.cfg
   od_run [ox_L1_nil hX, ox_acks_nil hX hcm', ox_conf1_nil hX hcm', ox_ch1_noadv hX hadv, hne, hge,
     hcm', hadv, hro, hany, h0, xmo_typ, xmo_from, xmo_to, xmo_term, xmo_index, xmo_logTerm, xmo_entries,
     xmo_commit, xmo_reject]
-  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp⟩, rfl⟩
+  exact ⟨_, ⟨rfl, rfl, rfl, rfl, rfl, by simp, by simp⟩, rfl, rfl, rfl, rfl⟩
 
 end pieces
 

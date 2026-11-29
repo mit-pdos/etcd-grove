@@ -1,13 +1,11 @@
 /-
-Lean-first (no Rocq counterpart). #33 parity B1, specs first (`notes/antithesis-parity-design.md` §3;
-the vocabulary is `HarnessRun.lean`'s).
-`(*node).start()`, a fresh node (`down`): in a bootstrapped run the unreported boot entry written,
-its storage from its disk (`memoryOf`), the `boot` report, `NewRawNode`, the boot drain; it ends
-drained (by `boot`).
+Lean-first (no Rocq counterpart). #33 parity B2 (`notes/antithesis-parity-design.md` §3.5, §4; the
+vocabulary is `HarnessDur.lean`'s): the spec of `(*node).start()`, `node.start.specB2`.
+(Until 2026-11-28 it was in `SpecsB2.lean`, beside B1's spec of this file, removed with B1's proofs.)
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessDur
 
 @[expose] public section
 
@@ -30,14 +28,16 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- See the file header. -/
-abbrev node.start.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNames) (n : Loc) (j : Fin γ.R.N)
-    (v : AntSim.NodeView) (q : Qp),
+/-- **`(*node).start()` under B2**: from `down`, fresh (B1's) or killed: its storage from its disk
+(`memoryOf`), the `boot` report of the disk (term, vote, commit, last index and term; applied `0`;
+the initial voters), `NewRawNode` (a restart: `restartAtApiSpec` at the disk's `StorageHolds`,
+`Applied = 0`), the boot drain, `alone`. Ends drained. -/
+abbrev node.start.specB2 : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (v : AntSim.NodeView) (q : Qp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ ∗ nodeRO c γ n j ∗ nodeOwn c γ j n v .down ∗ netAdder c γ q ∗ threadTok ∗ ⌜DrainB1 γ.scope γ.mode⌝ }}
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2 c γ j n v .down ∗ nodeExitB2 c γ q ∗ threadTok ∗ ⌜DrainB2 γ.scope γ.mode⌝ }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"start")) (Val #()))
-  {{ (v' : AntSim.NodeView), RET #(); nodeOwn c γ j n v' .drained ∗ netAdder c γ q ∗ threadTok ∗
+  {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .drained ∗ nodeExitB2 c γ q ∗ threadTok ∗
       ⌜v'.byE = go!"boot"⌝ }}
 
 end spec

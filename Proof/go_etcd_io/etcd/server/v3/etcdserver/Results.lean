@@ -1903,8 +1903,8 @@ end kvLatest
 `KVOutcomeOn.lean`): the dispatched verdict at the latest state (`kvOutL`, `apply_apply_kv_latest`)
 gives E2t's `outcomeOn`, for a KV request of the auth-on log at the start chain with auth on and no alarm
 (auth-lease S3a2: a leased put or transaction too, at the widest lease mode, its outcome lease-exact at the
-model's table), without `"\x00"` range ends (a transaction's verdict on its own permissions a theorem since
-E3e, `txnVerdictOwn_of`). -/
+model's table) (a transaction's verdict on its own permissions a theorem since E3e, `txnVerdictOwn_of`;
+since N1b-4 for every range end). -/
 theorem kv_outcome_on_latest [GooseExts] (c₀ : w64) (s : OnState)
     (m : EntryModel) (rq : EtcdGrove.apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : EtcdGrove.apply.irrDecode m.data = some rq) (hv : uint.Z c₀ < uint.Z m.index)
@@ -1912,12 +1912,12 @@ theorem kv_outcome_on_latest [GooseExts] (c₀ : w64) (s : OnState)
     (hk : EtcdGrove.apply.isKVKind (EtcdGrove.apply.dispatchKind rq) = true)
     (hp : plainReqL .revocable rq)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some s.1)
-    (hz : noZeroEnds rq) (oc : EtcdGrove.apply.Outcome)
+    (oc : EtcdGrove.apply.Outcome)
     (h : EtcdGrove.apply.kvOutL (.on γa) hs (auth.authInfoM (EtcdGrove.apply.principalOf rq))
       (.quota .backend) rq s.2.1 oc)
     (hex : plainCover rq ∨ EtcdGrove.apply.leaseExactL s.2.2.ids rq s.2.1 oc) :
     outcomeOn c₀ (EtcdGrove.apply.alarmChain true false false) s m (s.1, oc.logAfter s.2.1, s.2.2) :=
-  outcomeOn_of_kvOutLL .revocable c₀ s m rq ht hd hdec hv hna hk hp γa hs hl hz oc h hex
+  outcomeOn_of_kvOutLL .revocable c₀ s m rq ht hd hdec hv hna hk hp γa hs hl oc h hex
 
 #print axioms Perennial.EtcdGrove.auth_user_add_tie_sure
 #print axioms Perennial.EtcdGrove.apply_applier_kv_latest
@@ -2579,8 +2579,7 @@ theorem apply_kv_entry_pre_on (E : EtcdGrove.apply.AEnv GF) (γr : ReadNames) (s
     ⊢ srvKVInvsOn (GF := GF) E γr st₀ -∗ kvAppliedOn γr.raft γr.kv st₀ A x st (kvLeasesOn γr.kv st₀ A) -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainReqL γr.kv.lm rq ∧ EtcdGrove.apply.needAdminPermission rq = false ∧
-        entryDetOn γr.kv.c0 (st, x.log, kvLeasesOn γr.kv st₀ A) m ∧ x.chain = EtcdGrove.apply.alarmChain true false false ∧
-        noZeroEnds rq⌝ ∗
+        entryDetOn γr.kv.c0 (st, x.log, kvLeasesOn γr.kv st₀ A) m ∧ x.chain = EtcdGrove.apply.alarmChain true false false⌝ ∗
       EtcdGrove.apply.certPreVW true E x.chain rq x.log
         (EtcdGrove.apply.kvOutLT (.on γa) E.lg hs (auth.authInfoM (EtcdGrove.apply.principalOf rq))
           (.quota .backend) rq x.log (kvLeasesOn γr.kv st₀ A).ids) ∗
@@ -2597,7 +2596,6 @@ theorem apply_kv_after_on (c₀ : w64) (st : auth.AuthState) (lt : LeaseTable)
     (hk : EtcdGrove.apply.isKVKind (EtcdGrove.apply.dispatchKind rq) = true)
     (hp : plainReqL .revocable rq)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some st)
-    (hz : noZeroEnds rq)
     (hdet : entryDetOn c₀ (st, x.log, lt) m)
     (hch : x.chain = EtcdGrove.apply.alarmChain true false false)
     (hstep : EtcdGrove.apply.applyStep rq true x x' out)
@@ -2605,7 +2603,7 @@ theorem apply_kv_after_on (c₀ : w64) (st : auth.AuthState) (lt : LeaseTable)
       EtcdGrove.apply.kvOutL (.on γa) hs (auth.authInfoM (EtcdGrove.apply.principalOf rq))
         (.quota .backend) rq x.log o ∧ (plainCover rq ∨ EtcdGrove.apply.leaseExactL lt.ids rq x.log o)) :
     x'.chain = x.chain ∧ (st, x'.log, lt) = kvEntryOn c₀ x.chain (st, x.log, lt) m :=
-  kvOn_after_kv .revocable c₀ st lt x x' m rq out ht hd hdec hv hna hk hp γa hs hl hz hdet hch hstep hout
+  kvOn_after_kv .revocable c₀ st lt x x' m rq out ht hd hdec hv hna hk hp γa hs hl hdet hch hstep hout
 
 end applyEntryOn
 

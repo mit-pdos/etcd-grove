@@ -1065,3 +1065,82 @@ the caller), the crash wand `rg_crash` (`diskCrash_nv`, `snapsCrash_nv`, durable
 state `deadCoreH` kept between generations. Raft side for it: the exact-`FirstIndex` flag `RCtx.fx` (every stored key ≥ lo,
 `DurNames.lo`), the delete ranges in `logWin`, `snapWin`'s pending-close record. `#print axioms hraft_robust`: `propext`,
 `Classical.choice`, `Quot.sound`, `net.http.wp_initialize'`, `net.rpc.wp_initialize'` (as `hraft_nocrash_robust`).
+
+## Appends: porcupine over a list (#48, coordinator-E 7243076994; approved by zeldovich, 2026-11-28)
+
+Upamanyu's requirement: a register cannot show a committed command applied twice (two identical puts leave
+the state of one), so the check is over a list of appends, with fresh elements. Plan:
+`/shared/tmp/ps2/hraft/append/PLAN.md`; the before/after posted for Upamanyu on #48 (7243470031).
+
+### The kit's Go changes (A0)
+
+1. **`Model()` is a list with pending appends** (`kit.go`): `State{Log []string; Pend []pend}`, `pend{V; At}`.
+   A known append adds `in.V` at the end of `Log`; an unknown one joins `Pend` at `At = len(Log)`; a read's `o.V`
+   must split into 8-byte elements (`split8`) forming `Log` with some pending appends inserted, each at most once
+   and after `Log`'s first `At` elements (`match`, greedy); after it `Log = r` and the pendings left have
+   `At = len(r)`. `Equal` stays always false.
+2. **`newGen(nc)` replaces `Gen`**: an append's element is `opID(c, k)`, `k` from client `c`'s `atomic.Uint64`
+   counter (`ctr[c % nc]`: lintest's generator spec quantifies over every id), so no two appends carry the same
+   element. The client count is a parameter (#47).
+3. **`Codec()`**: `DecIn` refuses a put whose `V` is not 8 bytes or whose way is not 0; `EncOut`/`DecOut` write
+   `V`'s length in 8 bytes, little-endian (`encLStr`/`decLStr`), not one.
+4. **The state machine keeps the list** (`service/service.go`): `Store{index; log string}`; a put does
+   `log = log + string(Data[9:])`; every read (all three ways) answers `{found: true, value: log}`; the
+   snapshot is `index|L<log>`, `Restore` sets `log = st[1:]`. The reply types are unchanged (the rpc codec too).
+5. **`remote.MaxLen` is `2 ^ 26`** (was `2 ^ 20`; `examples/lib/remote`, posted on #28): a read of the longest
+   list (`5 * 2 ^ 20` elements, 40 MiB) fits a frame, so every read within the workload bound is checked.
+6. **Tests** (`kit_test.go`): `TestModelAppend` (13 hand-made histories through `porcupine.CheckOperations`),
+   `TestControlDup` (a store that applies every append twice is caught), `TestControlStale` (reworked: reads of
+   the list as after the first append), `TestControlHonest` (the controls' fakes with a correct store are never
+   caught); `TestDeployment` requires a read that saw two or more elements (`read-list>1`).
+7. **`Model()`'s `Equal` is exact** (A6): `equal(a, b)` compares the two states' lists and pending appends
+   (element and `At`) index by index, so porcupine merges equal states (the Go state determines the model's set:
+   `Sim` is an equivalence, and a pending put's input is its element's). Proved: `wp_equal` (`ModelGo.lean`),
+   `Model.wp_proof`'s `equalSpec` (`KitProof.lean`, `pendG_list_inj`).
+
+### The proof (A1-A4)
+
+`service.Reg` is the list's bytes (`List w8`, the elements concatenated); `regB` appends a put's element and
+answers a read `(true, st)`; outputs are bounded by `outBound = 2 ^ 62` bytes. `ModelStep.lean`: kit.go's step,
+pure (`goStep`, `goMatch`, `split8P`), and the Go state's invariant `GoInv`; `ModelSet.lean`: the bracket `Sim`
+and the simulation; `ModelDefs.lean`/`KitProof.lean`: the Go model computes `goStep`; `service/`: the list FSM;
+`KitQ.lean`: the list at the frontier, and the bound `|regOf es| ≤ 2 ^ 62` from counting the committed puts'
+distinct ids (for any client count up to 8).
+
+## The deployment value (#47; branch `hraft-deploy/2026-11-28`; statements sent to Upamanyu for review)
+
+etcd/dist's pattern (coordinator-E's proposal, 7243317874): the kit's machines receive the deployment
+as a Go value and check it first, so the top-level statements quantify over every deployment and take
+no premise on it.
+
+- **Go** (`examples/hraftnet/deployment.go`): `Deployment{Servers []Member{RPC, Conf}; Clients []string}`,
+  `Addrs()`, `WellFormed(d)` (1..`MaxServers` = 255 servers: `configure`'s one-byte size and rserver's
+  one-byte marker; 1..`MaxClients` = 8 clients: an element names its client in its top byte and the
+  list's length bound holds for at most 8; every address `AddrOk`, distinct), `AddrOk`/`decimal`
+  (etcd/dist's, copied), `KitDeployment()` (the old six servers and five clients). Entry points
+  `Server(d, i)`, `Client(d, c)`, `Orch(d)`, `rserver.ServerR(d, i, dir)`: each returns at once if `d`
+  is not well formed (or the index is no machine's), else runs the old body over `d` (`server`,
+  `client`, `serverR`; raft server ID `i + 1`). The constants `NS`/`NC` and the address functions are
+  gone, and so are the per-machine commands `cmd/*` (and their Lean packages). `chooseN0(n)` now draws
+  the first configuration's size from 1..n (was 3 or 5), so no lower bound on the servers is needed.
+  Tests: `TestWellFormed` (random deployments of every size, edge sizes, malformed ones),
+  `TestBadDeployment` (every program returns), `TestDeployment` over random deployments (1-7 servers,
+  1-8 clients).
+- **The statements** (`Spec/.../hraftnet/TopLevelRobustness.lean`): `∀ d σ g`, the machines
+  `hraft_dist.machines d σ` (orchestrator `σ 0`, client `c` at `σ (1 + c)`, server `i` at
+  `σ (1 + nc + i)`; `TopLevelDefs.lean`, hand-written, no longer kitgen's), each `pkg.initialize' #() ;;
+  entry(deploymentLit d, i)`; one `Assumptions` per package (`hraftnet`, and `rserver` for the crash
+  theorem). `hraft_nocrash_robust` lost its `DistDeploy` premise (the addresses are the programs'
+  check; the network's start is `Robust`'s own). The corollaries `hraft_nocrash_robust_kit` and
+  `hraft_robust_kit` restate the statements at `kitDeployment`, the twelve machines spelled out at the
+  old indices.
+- **The proof**: `DeployDefs.lean` (`D.srvA`, `D.cfgA`, `D.addrs`, `D.WF`, `deployRepr`); `HK` carries the
+  deployment and its well-formedness (`K.D`, `K.hD`), and every kit definition that named the constants
+  is over `K.D` (`kitSS`, `γsOk`, `drawInv`, `drawPre` over every size `1..ns`, `N0Ok ns`, `confProtos γc D`,
+  `peersUpTo sa n`, `sidsUpTo ns`; `sidOf` injective below `2 ^ 63`, from `strconv`'s round trip); the
+  start allocates one raft protocol per size `1..ns` (`alloc_family`). `WellFormed`'s spec returns
+  `decide D.WF`; the literal `deploymentLit d` evaluates to a value holding `d` (`wp_deploymentLit`, over
+  the generic slice-literal lemmas moved out of etcd/dist into `Proof/SliceLit.lean`). Each machine's
+  program from its share (`ProgsLinked.lean`; rserver's `rsrvPc_crashBoot`); a malformed deployment by
+  the same bridges at no address, every machine returning after its check (`wp_*Prog_bad`,
+  `rserverBad_crashBoot`).

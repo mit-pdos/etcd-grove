@@ -1016,22 +1016,6 @@ theorem nodeOk_quiet {msk : SimMask} (hmsk : msk ≤ mskB1) {dec : CCDec}
       · show q.term = r₁.p.term + W64 1; rw [ht]; exact hterm
       · show nodeId n ∈ r₁.cfg.cfg.voters; rw [hcfg]; exact hvt
 
-/-- **`antSim_quiet` for the runs a mask below `mskB1` admits**: the steps that report nothing keep
-the relation, `S` unchanged. -/
-theorem antSim_quiet_in (msk : SimMask) (hmsk : msk ≤ mskB1) :
-    ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-      (xnet : List XMsg) (G : RaftFacts) (n : Fin R.N) (v' : NodeView)
-      {Adm : List EntryM → CCState → Prop},
-      InMask msk R net xnet → AntSim R dec S V net xnet → RaftLaws G → GlobalOk R S net G →
-      QuietIn msk R dec Adm net xnet n (V n) v' → AntSim R dec S (setV V n v') net xnet := by
-  intro R dec S V net xnet G n v' Adm hin hsim _ _ hq
-  obtain ⟨hsh, hb, hnet, hxn, hall⟩ := hsim
-  refine ⟨hsh, hb, hnet, hxn, fun j => ?_⟩
-  unfold setV
-  by_cases hj : j = n
-  · subst hj; simp only [↓reduceIte]; exact nodeOk_quiet hmsk hin hsh.1 hnet (hall j) hq
-  · simp only [hj, ↓reduceIte]; exact hall j
-
 end quiet
 
 end AntSim

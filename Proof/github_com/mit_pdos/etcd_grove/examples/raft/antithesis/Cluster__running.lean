@@ -4,9 +4,11 @@ Lean-first (no Rocq counterpart). #33 parity B1: the proof of
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__running
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
 public import Perennial.Spec.time.Sleep
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessPersist
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__running
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 
 @[expose] public section
 
@@ -27,13 +29,13 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-theorem Cluster.running.wp_proof (wp_Sleep : time.Sleep.spec (GF := GF) (hG := hG)) :
-    Cluster.running.spec (GF := GF) (hG := hG) := by
+/-- **B2**: sleeps `d`; whether the run goes on, over `antClusterB2`. -/
+theorem Cluster.running.wp_proofB2 (wp_Sleep : time.Sleep.spec (GF := GF) (hG := hG)) :
+    Cluster.running.specB2 (GF := GF) (hG := hG) := by
   intro c γ d
   wp_start as #Hc
-  iunfold antCluster at Hc
-  icases Hc with ⟨%cfg, %r, %ns, %stop, #Hcfg, %Hcok, %Hmode, #Hr, #Hrec, #Hro, #Hnodes, #Hstop, #Hbc,
-    #Hnj, #Hmu, #Hinv, %Hfits, #Hpm⟩
+  iunfold antClusterB2 at Hc
+  icases Hc with ⟨%cfg, %r, %ns, %stop, #Hcfg, %Hcok, %Hmode, #Hr, #Hrec, #Hro, #Hnodes, #Hstop, #Hbc, -⟩
   wp_auto
   wp_apply wp_Sleep
   try wp_auto

@@ -27,13 +27,18 @@ translate = ["!*", "DebugLevel", "InfoLevel", "WarnLevel", "ErrorLevel",
   # runs: `After` (a fresh entry from `_cePool`), its terminal hooks (`CheckWriteAction.OnWrite`)
   "CheckedEntry.Write", "CheckedEntry.After", "CheckedEntry.reset", "getCheckedEntry",
   "putCheckedEntry", "CheckWriteAction.OnWrite",
-  "WriteThenNoop", "WriteThenGoexit", "WriteThenPanic", "WriteThenFatal"]
+  "WriteThenNoop", "WriteThenGoexit", "WriteThenPanic", "WriteThenFatal",
+  # (prove-logutil, 2026-11-28) what logutil's `ConvertToZapLevel` calls (`Level.Set` over
+  # `UnmarshalText`)
+  "Level.Set", "Level.UnmarshalText", "Level.unmarshalText"]
 imports = ["!*", "time", "io", "errors", "fmt", "sync", "go.uber.org/zap/internal/pool",
   "go.uber.org/zap/internal/color",
   # (zap-z2) what `CheckedEntry.Write` and `CheckWriteAction.OnWrite` call: `multierr.Append` (names
   # only, on the cores' errors: no core here), `runtime.Goexit` (`WriteThenGoexit`), zap's
   # `internal/exit` (`WriteThenFatal`)
-  "go.uber.org/multierr", "runtime", "go.uber.org/zap/internal/exit"]
+  "go.uber.org/multierr", "runtime", "go.uber.org/zap/internal/exit",
+  # (prove-logutil) `UnmarshalText`'s retry on the lowered text
+  "bytes"]
 
 # translate the definitions of all type declarations goose supports
 translate_types = true

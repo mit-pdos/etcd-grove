@@ -34,7 +34,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.NewStore.wp_proof : 
   iapply wp_fupd
   wp_auto
   iStructNamed «$r0»
-  imod sync.init_Mutex (storeInv γ fc alb «$r0_ptr») ⊤ (structFieldRef Store go!"mu" «$r0_ptr») $$ [mu] [Halb2 present value index] with #Hmu
+  imod sync.init_Mutex (storeInv γ fc alb «$r0_ptr») ⊤ (structFieldRef Store go!"mu" «$r0_ptr») $$ [mu] [Halb2 log index] with #Hmu
   · iexact mu
   · unfold storeInv
     inext

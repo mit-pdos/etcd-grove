@@ -40,11 +40,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.snapshot.Persist.wp_
   wp_apply wp_Itoa $$ [$Hstr]
   wp_apply wp_encodeState $$ [$Hpkg]
   have hb : _root_.Perennial.internal.strconv.fmtInt (W64 (es.length : Int)) (W64 10) ++ go!"|" ++
-      (if (regOf es).isSome = true then go!"1" ++ (regOf es).getD [] else go!"0") = snapBytes es := by
-    have h2 : (if (regOf es).isSome = true then go!"1" ++ (regOf es).getD [] else go!"0") =
-        encodeReg (regOf es) := by
-      cases regOf es <;> rfl
-    rw [h2]; rfl
+      (go!"L" ++ regOf es) = snapBytes es := rfl
   rw [hb]
   wp_apply (wp_string_to_bytes (snapBytes es)) as %bsl ⟨Hb, -⟩
   unfold isSink

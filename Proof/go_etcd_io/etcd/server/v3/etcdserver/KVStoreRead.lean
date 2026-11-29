@@ -55,7 +55,7 @@ def rangeReadOkA (on : Bool) (E : AEnvA GF) (γr : ReadNames) (c : w64) (F : mvc
     ⧖ (mvcc.logCh log) ∗ ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
     (if o.base.serializable then iprop(True) else
-      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗ □ Q L) ∗
+      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
     txn.rangeResult resp GoInterface.nil log (W64 ((log.length : Int) - 1)) crev o true ∗
     txn.respHdrOwn (structFieldRef go_etcd_io.etcd.api.v3.etcdserverpb.RangeResponse go!"Header" resp))
 
@@ -89,7 +89,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **The compactor's revision lower bound** (`srvRevLb`, restated): raft-only. -/
 def srvRevLbA (γr : ReadNames) (on : Bool) (n : Int) : IProp GF :=
-  iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜n < (kvModelM on γr.kv A).length⌝)
+  iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜n < (kvModel γr.kv A).length⌝)
 
 end serverHF
 

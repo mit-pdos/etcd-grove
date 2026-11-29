@@ -45,6 +45,7 @@ public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.server5.Init
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.server6.PkgTable
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.server6.Init
+public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.orch.InitLinked
 
 @[expose] public section
 

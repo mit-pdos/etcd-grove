@@ -384,7 +384,7 @@ theorem wf_github_com_mit_pdos_etcd_grove_examples_lib_remote {G : GoString → 
 
 theorem wf_github_com_hashicorp_raft_examples_hraftnet {G : GoString → IProp GF} (h : KitG G) :
     GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet G :=
-  And.intro h.e_github_com_hashicorp_raft_examples_hraftnet ⟨wf_io h, wf_net h, wf_strconv h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_hashicorp_raft_examples_hraftnet_rpctransport h, wf_github_com_hashicorp_raft_examples_hraftnet_service h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_errors h, wf_github_com_hashicorp_raft h, wf_net_rpc h, wf_github_com_hashicorp_raft_examples_snapstore h, True.intro⟩
+  And.intro h.e_github_com_hashicorp_raft_examples_hraftnet ⟨wf_io h, wf_net h, wf_sync_atomic h, wf_time h, wf_github_com_anishathalye_porcupine h, wf_github_com_goose_lang_primitive h, wf_github_com_hashicorp_raft_examples_hraftnet_rpctransport h, wf_github_com_hashicorp_raft_examples_hraftnet_service h, wf_github_com_mit_pdos_etcd_grove_examples_lib_remote h, wf_errors h, wf_github_com_hashicorp_raft h, wf_net_rpc h, wf_strconv h, wf_github_com_hashicorp_raft_examples_snapstore h, True.intro⟩
 
 theorem wf_path_filepath {G : GoString → IProp GF} (h : KitG G) :
     GetIsPkgInitProp pkg_id.path.filepath G :=

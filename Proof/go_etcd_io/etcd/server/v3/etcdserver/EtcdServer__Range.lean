@@ -168,7 +168,7 @@ theorem rangeErrOut_of_result (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) 
     srvApi.kvLogLb (GF := GF) E.γs log ⊢ □ E.Nx log -∗ ⧖ (mvcc.logCh log) -∗ □ E.Cp crev -∗
       (if o.base.serializable then iprop(True) else readLogOk γr c log) -∗
       (if o.base.serializable then iprop(True) else
-        ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗ □ Q L) -∗
+        ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) -∗
       txn.rangeResult resp (GoInterface.ok ei) log (W64 ((log.length : Int) - 1)) crev o true -∗
       rangeErrOut on E γr c F o Q (GoInterface.ok ei) := by
   iintro #Hc #Hok #Hrc #Hlb #Hrl #HQ
@@ -324,7 +324,7 @@ local macro "range_tail" : tactic => `(tactic| (
       iexists e
       isplitl []
       · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
-        exact apply.authEndOf_rangeEndOf esl e Hel.1
+        exact apply.authEnd_eq esl e Hel.1 Hend
       · rw [Ho]; simp only [txn.rangeOpOf.proj_key]
         iapply (apply.classRes_of_permVerdict E.authMode info k e .read) $$ Hpv
     isplitr
@@ -406,7 +406,7 @@ local macro "range_tail" : tactic => `(tactic| (
         exact ⟨Hlog.2.2.2.1, by omega, by omega, HFR.trans Hlog.1, Hlog.2.2.2.2⟩
       ihave #HeO := rangeErrOut_of_result false E γr c F o Q respv ei log crev hlL $$
         Hcert Hrok Hrc Hcp HrlL [] Hres
-      · simp only [kvModelM_false]; iexact HQf
+      · iexact HQf
       iapply HΦ
       isplitl [Hsr Hlr Hrr Hard]
       · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
@@ -544,7 +544,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         iexists e
         isplitl []
         · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
-          exact apply.authEndOf_rangeEndOf esl e Hel.1
+          exact apply.authEndOf_of_eq _ _ (apply.authEnd_eq esl e Hel.1 Hend)
         · rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
           iexact Hpv
       · iintro %_
@@ -609,10 +609,10 @@ local macro "range_tailOn" : tactic => `(tactic| (
     rcases errv with ei | _
     · wp_auto_lc 6
       ihave HQf : iprop(|={⊤}=> (if o.base.serializable then iprop(True) else
-          ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelOn γr.kv srvAuthSt0 L = log⌝ ∗ □ Q L)) $$
+          ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L)) $$
           [Hlc1 Hlc2 Hlc3 Hlc4 Hlc5 Hlc6]
       · cases hso : o.base.serializable
-        · simp only [hso, Bool.false_eq_true, ↓reduceIte, ← kvModelM_true]
+        · simp only [hso, Bool.false_eq_true, ↓reduceIte]
           icases HwO with ⟨%g', #Hw'⟩
           ihave #Hw'' := readWitAt_mono γr Q g' logR log Hlog.1 $$ Hw'
           iapply readWit_fireOn s E γr Q g' log $$ Hainv Hkvi Hw'' Hrok
@@ -629,7 +629,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         exact ⟨Hlog.2.2.2.1, by omega, by omega, HFR.trans Hlog.1, Hlog.2.2.2.2⟩
       ihave #HeO := rangeErrOut_of_result true E γr c F o Q respv ei log crev hlL $$
         Hcert Hrok Hrc Hcp HrlL [] Hres
-      · simp only [kvModelM_true]; iexact HQf
+      · iexact HQf
       iapply HΦ
       isplitl [Hsr Hlr Hrr Hard]
       · iunfold srvRdCall; iframe Hsr Hlr Hcal Hrr Hard
@@ -639,7 +639,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ipureintro; exact ⟨Hrn0, by intro h; cases h⟩
     · wp_auto_lc 6
       ihave HQf : iprop(|={⊤}=> (if o.base.serializable then iprop(True) else
-          ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM true γr.kv L = log⌝ ∗ □ Q L)) $$
+          ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L)) $$
           [Hlc1 Hlc2 Hlc3 Hlc4 Hlc5 Hlc6]
       · cases hso : o.base.serializable
         · simp only [hso, Bool.false_eq_true, ↓reduceIte]
@@ -681,7 +681,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       isplitr
       · iapply (readLogOk_if_mono _ γr c logR log Hlog.1) $$ HriO
       isplitr
-      · simp only [kvModelM_true]; iexact HQf
+      · iexact HQf
       iunfold txn.rangeHdr at Hhdr
       iapply Hhdr
       ipureintro; rfl
@@ -689,8 +689,8 @@ local macro "range_tailOn" : tactic => `(tactic| (
     | nil => exact absurd rfl Hs0
     | ok sei =>
       ihave %Hel := ownSlice_len _ _ _ $$ Hes
-      have he : apply.authEndOf o.base.rangeEnd e := by
-        rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+      have he : e = o.base.rangeEnd := by
+        rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
       ihave #HsW1 := rangeWhy_of_serialWhy s E.authMode n nA HnA _ o e he (GoInterface.ok sei)
         (by intro h; cases h) $$ HsW
       ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
@@ -809,7 +809,7 @@ theorem EtcdServer.Range.wp_proof
   ihave #Hr' := Hr
   iunfold txn.rangeRequestIs at Hr'
   icases Hr' with ⟨%Hrn, %ksl, %esl, %k, %e, %rev0, %limit, %order, %target, %ser, %ko, %co, %minM,
-    %maxM, %minC, %maxC, #HK, #Hks, #HE, #Hes, #Hlim, #Hrev, -, -, #Hser, #Hko, #Hco, -, -, -, -, %Ho, %Hkb⟩
+    %maxM, %minC, %maxC, #HK, #Hks, #HE, #Hes, #Hlim, #Hrev, -, -, #Hser, #Hko, #Hco, -, -, -, -, %Ho, %Hkb, %Hend⟩
   (try wp_auto)
   wp_apply hGK r ksl DFrac.discard $$ [] as -
   · iframe #; ipureintro; exact Hrn

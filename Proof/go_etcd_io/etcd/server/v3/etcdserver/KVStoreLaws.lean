@@ -219,14 +219,6 @@ theorem senderImage_holds (Hp : persistent.law (GF := GF))
 
 /-! ## The Restore builder (§3d) -/
 
-/-- **The KV model is monotone in the raft log, in either mode** (off: `kvRaftOf_prefix`; on:
-`kvRaftOfOn_prefix`, `KVAuthModel`). -/
-theorem kvModelM_prefix (on : Bool) (γk : KVNames) (A A' : List EntryModel) (h : A <+: A') :
-    kvModelM on γk A <+: kvModelM on γk A' := by
-  cases on
-  · exact kvModel_prefix _ _ _ h
-  · exact kvRaftOfOn_prefix _ _ _ _ _ h
-
 /-- **The Restore contract's precondition from a restore update** (auth-lease S4 item 7b F4, 2026-11-17: the proof of
 `restoreArgs_holds` generalized over the update `Q`, so that the server's snapshot path builds it from its tie's
 builder `au_restore_tie`): the store's handle from the store invariant, the commit request `True ⇒ True`. -/
@@ -255,7 +247,7 @@ theorem restorePreA_of_au (Hp : persistent.law (GF := GF)) (kv : GoInterface) (�
 
 /-- **The Restore builder, proved** (`restoreArgs.law`): `au_restore` at the raft witness
 `kvNx γr on` of the snapshot's log `A'` and the permit `crevOk γr` of its compaction revision, the
-restored state extending the apply thread's (`kvModelM_prefix`, `crevOf_mono`); the store's handle
+restored state extending the apply thread's (`kvModel_prefix`, `crevOf_mono`); the store's handle
 from the store invariant, the commit request `True ⇒ True` (`backend.commitReq_true`). -/
 theorem restoreArgs_holds (Hp : persistent.law (GF := GF)) : restoreArgs.law (GF := GF) := by
   intro kv γ γr on γs log c A A' B B' Pk Pk' u Ls dq f Pre Q' Post
@@ -265,16 +257,16 @@ theorem restoreArgs_holds (Hp : persistent.law (GF := GF)) : restoreArgs.law (GF
   haveI := kvStoreInvG_persistent Hp kv γ (kvNx γr on) (crevOk γr) γs
   simp only [stAt_log, stAt_crev] at hit ⊢
   iintro ⟨#Hk, Hw, Hc, #Hlb, #Hcp, Ho, HB, HB', Hh, HPre, Hrun, HQ', Hl⟩
-  have hl : log <+: kvModelM on γr.kv A' := by
-    rw [hlog]; exact kvModelM_prefix on γr.kv A A' hAA
+  have hl : log <+: kvModel γr.kv A' := by
+    rw [hlog]; exact kvModel_prefix γr.kv A A' hAA
   have hcc : c ≤ crevOf γr.kv A' := by
     rw [hc]; exact crevOf_mono γr.kv A A' hAA
-  ihave #Hnx : kvNx (GF := GF) γr on (kvModelM on γr.kv A') $$ []
+  ihave #Hnx : kvNx (GF := GF) γr on (kvModel γr.kv A') $$ []
   · iunfold kvNx; iexists A'; iframe Hlb; ipureintro; exact ⟨rfl, hkey⟩
-  ihave HAU := au_restore (kvNx γr on) (crevOk γr) Hp kv γ γs log (kvModelM on γr.kv A') c
+  ihave HAU := au_restore (kvNx γr on) (crevOk γr) Hp kv γ γs log (kvModel γr.kv A') c
     (crevOf γr.kv A') hl hcc $$ Hk Hw Hc Hnx Hcp
   iapply (restorePreA_of_au Hp kv γ (kvNx γr on) (crevOk γr) γs B B' Pk Pk'
-    (stAt (kvModelM on γr.kv A') (crevOf γr.kv A')) u Ls dq f Pre Q' Post _ hre rfl
+    (stAt (kvModel γr.kv A') (crevOf γr.kv A')) u Ls dq f Pre Q' Post _ hre rfl
     (by simp only [stAt_log]; exact hit))
   simp only [stAt_log, stAt_crev]
   iframe Hk Ho HB HB' Hh HPre Hrun HQ' Hl HAU

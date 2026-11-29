@@ -386,7 +386,7 @@ theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoStrin
       simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
       iright; iright
       isplitl []
-      · ipureintro; exact ⟨hro, txnPlain_wire _ hp hx hl, txnNoZeroEnd_wire _ hp hx hro⟩
+      · ipureintro; exact ⟨hro, txnPlain_wire _ hp hx hl⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iexact Hau
@@ -445,8 +445,7 @@ theorem kv_txn_commit_any_km [HasExt reflectExt] (api tp : Loc) (addr : List GoS
           txn.txnSerializable (txnWireOf b.model) = false⌝ ∗
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ.kv σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model) ∧
-          txnNoZeroEnd (txnWireOf b.model)⌝ ∗
+        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
           AU <{ ∃∃ (σ : KVState), etcdKV γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ.kv (kvOpStep (.txn (txnWireOf b.model)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)) $$ []
   · cases hro : txn.txnReadonly (txnWireOf b.model)
@@ -459,7 +458,7 @@ theorem kv_txn_commit_any_km [HasExt reflectExt] (api tp : Loc) (addr : List GoS
       iright; iright
       isplitl []
       · ipureintro
-        exact ⟨rfl, txnPlain_wire _ hp hx (kmFree_leaseFree _ hf), txnNoZeroEnd_wire _ hp hx hro⟩
+        exact ⟨rfl, txnPlain_wire _ hp hx (kmFree_leaseFree _ hf)⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iexact Hau

@@ -112,55 +112,6 @@ theorem antRun_nil_bounds (R : AntSim.RunCfg) :
   simp only [List.length_nil, List.map_nil, List.sum_nil, Nat.mul_zero, Nat.add_zero]
   omega
 
-/-- **The run's invariant, allocated open** (see the file header). -/
-theorem antInv_alloc (γ : AntNames) (V : Fin γ.R.N → AntSim.NodeView) (G : AntSim.RaftFacts)
-    (E : CoPset) (hV : ∀ j, AntSim.FreshView γ.R (V j)) (hB : AntSim.BootFacts γ.R G)
-    (hL : AntSim.RaftLaws G) (hlogs : ∀ j, (V j).r.full ∈ G.logs) :
-    ⊢ ghostVar (GF := GF) γ.strm (1 : Qp).half ([] : List AntCheck.Event) -∗
-      ([∗list] j ∈ List.finRange γ.R.N, ghostVar (γ.view j) (1 : Qp).half (V j)) -∗
-      monoListAuthOwn γ.sent 1 ([] : List Msg) -∗ monoListAuthOwn γ.xsent 1 ([] : List XMsg) -∗
-      raftFactsOwn γ.raft.raftNames G ={E}=∗ inv antN (antInv γ) := by
-  iintro Hs Hv Ha Hxa #Hf
-  obtain ⟨S, hP, hS, hG⟩ := AntSim.antSim_init γ.R γ.dec V hV
-  obtain ⟨hb, hcb, hchg⟩ := antRun_nil_bounds γ.R
-  iapply inv_alloc antN E
-  inext
-  iunfold antInv
-  ileft
-  iunfold antOpen
-  iexists [], S, V, [], [], G
-  iframe Hs Hv Ha Hxa Hf
-  ipureintro
-  exact ⟨⟨hP, hS, hb, hcb, hchg⟩, hL, hG G hB, hlogs⟩
-
-/-- **The run's end** (see the file header). -/
-theorem antInv_close (γ : AntNames) :
-    ⊢ inv antN (antInv (GF := GF) γ) -∗ ([∗list] j ∈ List.finRange γ.R.N, nodeLive γ j) ={⊤}=∗
-      ∃ evs : List AntCheck.Event, recDone γ.strm evs ∗
-        ⌜AntCheck.Accepts γ.R.cfg evs ∧ AntCheck.Stream.Bounded evs ∧
-          AntCheck.Stream.ConfBounded γ.R.cfg evs⌝ := by
-  iintro #Hinv Hls
-  iinv Hinv with >Hi Hclose
-  iunfold antInv at Hi
-  icases Hi with (Hi | Hover)
-  · iunfold antOpen at Hi
-    icases Hi with ⟨%evs, %S, %V, %net, %xnet, %G, Hs, -, -, -, %Hp, -⟩
-    obtain ⟨⟨hP, -, hB, hC, -⟩, -⟩ := Hp
-    imod Hclose $$ [Hls] with -
-    · inext; iunfold antInv; iright; iexact Hls
-    imodintro
-    iexists evs
-    unfold recDone recAuth
-    iframe Hs
-    ipureintro; exact ⟨hP.accepts, hB, hC⟩
-  · have hN : 0 < γ.R.N := by have := γ.R.hK; omega
-    let j0 : Fin γ.R.N := ⟨0, hN⟩
-    icases (BigSepL.bigSepL_lookup_acc_impl (Φ := fun _ k => nodeLive (GF := GF) γ k)
-      (finRange_getElem? j0)) $$ Hls with ⟨Hl, -⟩
-    iexfalso
-    iapply nodeLive_over (GF := GF) γ j0 $$ [Hl Hover]
-    iframe Hl Hover
-
 end ghost
 
 section raftAlloc
