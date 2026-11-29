@@ -105,7 +105,7 @@ theorem Replica.persist.wp_proof
     · iexists qc; iexact Hcpm
     iexists pbTarget S pb, some M, pz'
     iframe Hwr Hcert Hph
-    ipureintro; exact ⟨HMok, fun f hf => by cases hf; exact Nat.le_refl _⟩
+    ipureintro; exact ⟨HMok, fun f hf => by cases hf; exact ⟨Nat.le_refl _, Nat.le_refl _, Nat.le_refl _⟩⟩
   try wp_auto
   iapply HΦ
   iframe Hrun

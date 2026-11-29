@@ -475,8 +475,11 @@ def kdDmuInv (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st ms : Loc) (γs 
     -- with its own claim (three halves of `ph.ph`, with the phase's) (2026-11-01, G6)
     "Hlive" ∷ (∃ (S : RaftState) (o : Option StorFile) (pz : KdPhase),
       kdWriter ph.fl S o ∗ ⌜KdFileOk M⌝ ∗ kdSnapCert γ M.snap ∗
-      -- (2026-11-01, stage II (j), G12) the file's commit index at most the image's
-      ⌜∀ f, o = some f → uint.nat f.hs.Commit' ≤ uint.nat M.hs.Commit'⌝ ∗
+      -- (2026-11-01, stage II (j), G12) the file's commit index at most the image's; (2026-11-29,
+      -- #66) its log's start and snapshot too (the file is an earlier image)
+      ⌜∀ f, o = some f → uint.nat f.hs.Commit' ≤ uint.nat M.hs.Commit' ∧
+        uint.nat f.prev ≤ uint.nat M.prev ∧
+        uint.nat f.snap.Metadata'.Index' ≤ uint.nat M.snap.Metadata'.Index'⌝ ∗
       kdPhaseInv γ id n ph.ph S M pz))
 
 /-- **Incarnation `r` of replica `id`** (persistent; kvreconf's `isReplica`): its id among the
