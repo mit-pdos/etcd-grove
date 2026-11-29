@@ -17,6 +17,7 @@ durable state, its commit only moved).
 -/
 module
 
+public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ImageLemmas
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.RunInv
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.RunImage
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.DefsLaws
@@ -96,6 +97,36 @@ theorem fileVal_commit (o o' : Option StorFile) (h : kdFileVal o = kdFileVal o')
       have := Hfb f rfl
       simp only [kdContents, StorContents.commit]
       rw [← encStor_commit _ _ h]; exact this
+
+/-- (2026-11-29, #66) **A commit-only batch on the file's contents**: the file (an earlier image of
+`M`, `kdDmuInv`'s bound) holds the batch's durable state, the driver's commit index `c` (at least the
+image's start, commit and snapshot, `KdImgC`) at most the new one. -/
+theorem contents_commit_only (S : RaftState) (o : Option StorFile) (M : StorFile) (c h' : HardStateM)
+    (Hfb : ∀ f, o = some f → StorWf f ∧ uint.nat f.hs.Commit' ≤ uint.nat M.hs.Commit' ∧
+      uint.nat f.prev ≤ uint.nat M.prev ∧
+      uint.nat f.snap.Metadata'.Index' ≤ uint.nat M.snap.Metadata'.Index')
+    (HMok : KdFileOk M) (Hmc : KdImgC M c) (Hc : uint.nat c.Commit' ≤ uint.nat h'.Commit')
+    (Ht : h'.Term' = S.term) (Hv : h'.Vote' = S.vote) :
+    StorageHolds S (kdContents o) → StorageHolds (readyDurable S h' none []) (kdContents o) := by
+  intro Hh
+  have Hsc := img_snap_le_c M c HMok Hmc
+  obtain ⟨⟨-, -, Hmc1⟩, Hmc2, -⟩ := Hmc
+  cases o with
+  | none =>
+    refine holds_commit_only S _ h' Hh Ht Hv ?_ ?_ ?_
+    · simp [kdContents, kdEmpty, StorContents.commit]
+    · simp [kdContents, kdEmpty, StorContents.b]
+    · intro sv hsv; simp [kdContents, kdEmpty] at hsv
+  | some f =>
+    obtain ⟨-, h1, h2, h3⟩ := Hfb f rfl
+    refine holds_commit_only S _ h' Hh Ht Hv ?_ ?_ ?_
+    · simp only [kdContents, StorContents.commit]; omega
+    · simp only [kdContents, StorContents.b]; omega
+    · intro sv hsv
+      simp only [kdContents] at hsv
+      split at hsv
+      · cases hsv
+      · cases hsv; omega
 
 end pure
 

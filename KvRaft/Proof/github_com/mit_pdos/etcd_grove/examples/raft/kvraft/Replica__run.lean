@@ -46,17 +46,13 @@ module
 
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__run
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.splitAllowed
-public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.persistEntries
-public import KvRaft.Spec.go_etcd_io.raft.v3.raftpb.HardState__GetCommit
+public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Storage__saveReady
 public import KvRaft.Proof.go_etcd_io.raft.v3.LemmasMiscR
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__applyEntry
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__install
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__answer
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__request
-public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__persist
-public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Storage__Append
-public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Storage__ApplySnapshot
-public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Storage__SetHardState
+public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.PersistLemmas
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Stats__add
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.fits
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.oneIn
@@ -223,18 +219,13 @@ theorem Replica.run.wp_proof
     (wp_install : Replica.install.spec (GF := GF) (hG := hG))
     (wp_answer : Replica.answer.spec (GF := GF) (hG := hG))
     (wp_request : Replica.request.spec (GF := GF) (hG := hG))
-    (wp_persist : Replica.persist.spec (GF := GF) (hG := hG))
-    (wp_persistRun : Replica.persist.specRun (GF := GF) (hG := hG))
     (wp_splitAllowed : splitAllowed.spec (GF := GF) (hG := hG))
-    (wp_persistEntries : persistEntries.spec (GF := GF) (hG := hG))
-    (wp_GetCommit : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
+    (wp_saveReady : Storage.saveReady.spec (GF := GF) (hG := hG))
+    (wp_Write : github_com.mit_pdos.etcd_grove.examples.lib.durable.Write.spec (GF := GF) (hG := hG))
     (wp_add : Stats.add.spec (GF := GF) (hG := hG))
     (wp_fits : fits.spec (GF := GF) (hG := hG))
     (wp_oneIn : oneIn.spec (GF := GF) (hG := hG))
     (wp_decodeState : decodeState.spec (GF := GF) (hG := hG))
-    (wp_SAppend : Storage.Append.spec (GF := GF) (hG := hG))
-    (wp_SApplySnapshot : Storage.ApplySnapshot.spec (GF := GF) (hG := hG))
-    (wp_SSetHardState : Storage.SetHardState.spec (GF := GF) (hG := hG))
     (wp_Ready : node.Ready.spec (GF := GF) (hG := hG))
     (wp_Advance : node.Advance.spec (GF := GF) (hG := hG))
     (wp_IsEmptySnap : IsEmptySnap.spec (GF := GF) (hG := hG))
@@ -371,7 +362,8 @@ theorem Replica.run.wp_proof
             refine ⟨fun h1 => h1 Hlen0, fun h1 => absurd h1 (by simpa using Hif)⟩
           · have Hchg := Hif
             try wp_auto
-            wp_apply wp_MustSync rdv.HardState' hsp h hd (W64 0) $$ [$HrP $Hhs $HhsO]
+            wp_apply wp_MustSync rdv.HardState' hsp h hl (W64 0) $$ [$HrP $Hhs $HhsO]
+            rw [Hhl.1, Hhl.2.1]
             iframe
             ipureintro
             refine ⟨_, rfl, ?_⟩
@@ -389,267 +381,26 @@ theorem Replica.run.wp_proof
           exact ⟨true, rfl, by simp only [true_iff]; exact Or.inl Hif⟩
       obtain ⟨syncb, rfl, Hsync⟩ := Hv
       try wp_auto
-      -- `dmu`: the phase idle at the driver's durable state, the image's hard state the driver's
-      irename Hfz => HfzD
-      wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
-      iunfold kdDmuInv at HI
-      iNamed HI
-      icases Hlive with ⟨%S1, %o, %pz, Hwr, %HMok, #Hcert, %Hfb, Hph⟩
-      ihave ⟨Hclaim, Hph, %Hidle⟩ := kd_claim_idle γ id n ρ.ph.ph S S1 M pz $$ [Hclaim Hph]
-      · iframe Hclaim Hph
-      obtain ⟨rfl, HS1, HSM⟩ := Hidle
-      subst S1
-      ihave %Hcmeq := ghostVar_agree ρ.ph.cm _ _ _ _ $$ Hcm Hcmh
-      ihave %Hfzd := monoNatLbOwn_valid ρ.ph.ic 1 fz D.length $$ Hic Hicl
-      ihave #Hst' : st.[KStorage, go!"img"] ↦□ ip $$ []
-      · iexact Himg
-      try wp_auto
-      -- the hard state (if any): the image's set to the driver's next one (`phsNext`)
-      wp_join iprop(∃ hsp' : Loc, memStorMeta ρ.ms ρ.γs (phsNext hd h) ∗
-          ownImage ip (imgSetHardState M (phsNext hd h)) ∗ hs_ptr ↦ hsp' ∗ hsOpt hsp' (phsNext hd h) ∗
-          rd_ptr ↦ rdv ∗ r_ptr ↦ r) at next with [Hmeta Himage hs rd r] as
-          ⟨%hsp', Hmeta, Himage, hs, #HhsO', rd, r⟩
-      · try wp_auto
-        wp_if_destruct
-        · -- unchanged: `phsNext` keeps the driver's, which the image has
-          have Hpe := phsNext_empty hd h (by simpa using Hif)
-          rw [Hpe, show imgSetHardState M hd = M by rw [← Hcmeq]; cases M; rfl]
-          wp_join_done
-          iexists hsp
-          rw [← Hcmeq]
-          iframe
-          rw [Hcmeq]
-          iexact HhsO
-        · have Hpe := phsNext_ne hd h (by simpa using Hif)
-          rw [Hpe]
-          try wp_auto
-          wp_apply wp_SSetHardState st ρ.ms ρ.γs M.hs ip M rdv.HardState' h
-            $$ [$Hpkg $Hrec $Hmeta $Hst' $Himage $Hhs] as ⟨Hmeta, Himage⟩
-          try wp_auto
-          wp_join_done
-          iexists rdv.HardState'
-          iframe
-          iexact Hhs
-      -- the entries, on the `MemoryStorage` (the range raft lends) and the image
-      icases append_none_pre st ρ.ms ρ.γs es $$ Hrec Happ with ⟨%k, %old, ⟨%Hk, %Hk0⟩, Hrange⟩
-      have h1 : ∀ (j : Nat) (e : EntryM), es[j]? = some e → uint.nat e.Index' = k + j := by
-        intro j e hj
-        cases hes : es with
-        | nil => rw [hes] at hj; cases hj
-        | cons e0 rest =>
-          rw [Hk e0 (by rw [hes]; rfl)]
-          exact Hidx e0 (by rw [hes]; rfl) j e hj
-      have h2 : k + es.length ≤ 2 ^ 61 := by
-        cases hes : es with
-        | nil => rw [Hk0 hes]; simp
-        | cons e0 rest =>
-          have := Hfit' e0 (by rw [hes]; rfl)
-          rw [Hk e0 (by rw [hes]; rfl)]
-          rw [hes] at this
-          word
-      have Hlast := holds_last S M HSM
-      have hk9 : es ≠ [] → k ≤ uint.nat (imgSetHardState M (phsNext hd h)).prev + 1 +
-          (imgSetHardState M (phsNext hd h)).ents.length := by
-        intro hne
-        obtain ⟨e0, he0⟩ : ∃ e0, es.head? = some e0 := by
-          cases es with
-          | nil => exact absurd rfl hne
-          | cons x xs => exact ⟨x, rfl⟩
-        have := G9 e0 he0
-        rw [Hk e0 he0]; simp only [imgSetHardState]; omega
-      have hsz : uint.nat (imgSetHardState M (phsNext hd h)).prev + 1 +
-          (imgSetHardState M (phsNext hd h)).ents.length + es.length < 2 ^ 63 := by
-        obtain ⟨-, Hp61, Hlen, -⟩ := HMok
-        simp only [imgSetHardState]
-        cases hes : es with
-        | nil => simp only [List.length_nil]; word
-        | cons e0 rest =>
-          have := Hfit' e0 (by rw [hes]; rfl)
-          rw [hes] at this
-          simp only [List.length_cons] at this ⊢
-          word
-      ihave #HmsInv' := HmsInv
-      iunfold memStorInvP at HmsInv'
-      icases HmsInv' with ⟨#Hlock, -, -⟩
-      ihave #HrecZ := Hrec
-      iunfold kdStorRec at HrecZ
-      icases HrecZ with ⟨-, -, %HszR⟩
-      have Htrip : {{ iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
-            memStorLock ρ.ms ρ.γs ∗
-            (if es = [] then emp else memLog ρ.γs k (DFrac.own 1) old ∗ memEnd ρ.γs (k + old.length))) ∗
-            entsPts rdv.Entries' DFrac.discard es }}
-          (App (Val (ρ.ms @!! go.GoType.PointerType MemoryStorage.ty @!! go!"Append")) (Val #rdv.Entries'))
-          {{ RET #interface.nil; entsPts rdv.Entries' DFrac.discard es ∗
-            (if es = [] then emp else memLog ρ.γs k (DFrac.own 1) es ∗ memEnd ρ.γs (k + es.length)) }} := by
-        iintro %Φ ⟨⟨#Hr, #Hl, Hb⟩, He⟩ HΦ
-        ihave He : entsPtsZ ρ.γs.sz rdv.Entries' DFrac.discard es $$ [He]
-        · rw [HszR]; iapply entsPts_entsPtsZ $$ He
-        iapply wp_Append ρ.ms ρ.γs k old es rdv.Entries' DFrac.discard h1 h2 $$ [Hb He]
-        · iframe Hr Hl Hb He
-        inext
-        iintro ⟨He, Hm⟩
-        iapply HΦ
-        iframe Hm
-        iapply entsPtsZ_entsPts $$ He
-      wp_apply wp_SAppend st ρ.ms ρ.γs ip (imgSetHardState M (phsNext hd h)) rdv.Entries' DFrac.discard k
-          es _ _ h1 hk9 hsz Htrip $$ [$Hpkg $Hrec $Hst' $Himage $Hes Hrange] as ⟨-, Hb, Himage⟩
-      · iframe Hrange Hlock
-      -- `split := splitAllowed(snap, hs, prev)`: both writes are proved, whatever it is
-      try wp_auto
-      wp_apply wp_splitAllowed _ hsp' hsp (phsNext hd h) hd $$ [$Hpkg $HhsO' $HhsO] as %sb -
-      imod append_none_post st ρ.ms ρ.γs c D ce es k Hsi.2.2.1 Hin Hidx Hk
-        $$ Hrec HfzD Hcef Hb with ⟨#HfzD', Hrcpt⟩
-      -- the image after the batch: its shape, the batch's durable state
-      have Hhead : es ≠ [] → ∃ e0, es.head? = some e0 := by
-        intro hne; cases es with
-        | nil => exact absurd rfl hne
-        | cons x xs => exact ⟨x, rfl⟩
-      have Hc0 : uint.nat M.hs.Commit' ≤ uint.nat (phsNext hd h).Commit' := by rw [Hcmeq]; exact G4
-      have G17' : es ≠ [] → uint.nat M.hs.Commit' < k := by
-        intro hne; obtain ⟨e0, he0⟩ := Hhead hne; rw [Hk e0 he0, Hcmeq]; exact G17 e0 he0
-      have G9' : es ≠ [] → k ≤ S.last + 1 := by
-        intro hne; obtain ⟨e0, he0⟩ := Hhead hne; rw [Hk e0 he0]; exact G9 e0 he0
-      obtain ⟨Hok3, Hh3⟩ := img_ready_ok M S (phsNext hd h) es k HSM HMok Hc0 h1 G20 (fun _ => h2) G8
-        G9' G17'
-      -- the frozen bound raised to the delivered log
-      have HpC : uint.nat M.prev ≤ uint.nat M.hs.Commit' := by have := HMok.2.2.2.2.2.2.1; word
-      have HcL : uint.nat M.hs.Commit' ≤ uint.nat M.prev + M.ents.length := HMok.2.2.2.2.2.2.2.1
-      have Hfz0c : max fz (uint.nat M.prev) ≤ uint.nat M.hs.Commit' := by
-        rcases Hfzc with h' | h' <;> omega
-      have Htk := imgAppend_take (imgSetHardState M (phsNext hd h)) k es
-        (max fz (uint.nat M.prev) - uint.nat M.prev)
-        (fun hne => by have := G17' hne; simp only [imgSetHardState]; omega)
-        (by simp only [imgSetHardState]; omega)
-      have HbS : uint.nat S.base.index' ≤ uint.nat M.prev := by
-        have := HSM.1; simp only [kdContents] at this; word
-      have Hent := img_frozen_facts (imgAppend (imgSetHardState M (phsNext hd h)) k es)
-        (readyDurable S (phsNext hd h) none es) (D ++ ce) (uint.nat M.prev) (max fz (uint.nat M.prev))
-        (max fz (uint.nat M.prev)) Hh3 (by simp [imgSetHardState]) (Nat.le_refl _) (by omega) (by
-          intro i hi1 hi2
-          have hj : i - D.length - 1 < ce.length := by simp only [List.length_append] at hi2; omega
-          obtain ⟨x, hx⟩ : ∃ x, ce[i - D.length - 1]? = some x := ⟨_, List.getElem?_eq_getElem hj⟩
-          refine ⟨x, ?_, ?_⟩
-          · rw [List.getElem?_append_right (by omega), show i - 1 - D.length = i - D.length - 1 by omega]
-            exact hx
-          · have Hg := G14 (i - D.length - 1) x hx (by rw [readyDurable_base_none]; omega)
-            rw [readyDurable_base_none] at Hg ⊢
-            rw [show ((D.length : Int) + 1 + ((i - D.length - 1 : Nat) : Int)) = (i : Int) by omega,
-              show D.length + (i - D.length - 1) - uint.nat S.base.index' =
-                i - 1 - uint.nat S.base.index' by omega] at Hg
-            exact Hg)
-      ihave #Hfzo : memLog ρ.γs (uint.nat M.prev + 1) DFrac.discard
-          (M.ents.take (max fz (uint.nat M.prev) - uint.nat M.prev)) $$ []
-      · rw [show max fz (uint.nat M.prev) - uint.nat M.prev = fz - uint.nat M.prev by omega]
-        iexact Hfz
-      ihave #Hfz3 := frozen_extend ρ.γs (uint.nat M.prev) M.ents
-        (imgAppend (imgSetHardState M (phsNext hd h)) k es).ents c (max fz (uint.nat M.prev)) (D ++ ce)
-        (by omega) (by omega) Htk Hent $$ [Hfzo HfzD']
-      · iframe Hfzo HfzD'
-      -- `dmu`'s invariant at the new image; the batch recorded, or entered at once
-      have HMc3 : uint.nat M.hs.Commit' ≤
-          uint.nat (imgAppend (imgSetHardState M (phsNext hd h)) k es).hs.Commit' := by
-        rw [imgAppend_hs]; exact Hc0
-      have Hfzc3 : max (max fz (uint.nat M.prev)) (D ++ ce).length ≤
-            uint.nat (imgAppend (imgSetHardState M (phsNext hd h)) k es).hs.Commit' ∨
-          max (max fz (uint.nat M.prev)) (D ++ ce).length ≤
-            uint.nat (imgAppend (imgSetHardState M (phsNext hd h)) k es).prev := by
-        left; rw [imgAppend_hs]; simp only [imgSetHardState]; omega
-      have His3 : uint.nat M.snap.Metadata'.Index' ≤
-          uint.nat (imgAppend (imgSetHardState M (phsNext hd h)) k es).snap.Metadata'.Index' := by
-        rw [imgAppend_snap]; exact Nat.le_refl _
-      ihave Hcmh : ghostVar ρ.ph.cm (1 : Qp).half M.hs $$ [Hcmh]
-      · rw [Hcmeq]; iexact Hcmh
-      ihave Hrest : kdDmuRest γ id r ρ.ph S M $$ [Hdh Hcpm Hwr]
-      · iunfold kdDmuRest; iframe Hdh Hcpm; iexists o; iframe Hwr; ipureintro; exact Hfb
-      ihave Hmeta : memStorMeta ρ.ms ρ.γs (imgAppend (imgSetHardState M (phsNext hd h)) k es).hs
-        $$ [Hmeta]
-      · simp only [imgAppend_hs, imgSetHardState]; iexact Hmeta
-      ihave #Hcert3 : kdSnapCert γ (imgAppend (imgSetHardState M (phsNext hd h)) k es).snap $$ []
-      · simp only [imgAppend_snap, imgSetHardState]; iexact Hcert
-      ihave #Hfz3' : memLog ρ.γs (uint.nat (imgAppend (imgSetHardState M (phsNext hd h)) k es).prev + 1)
-          DFrac.discard ((imgAppend (imgSetHardState M (phsNext hd h)) k es).ents.take
-            (max (max fz (uint.nat M.prev)) (D ++ ce).length -
-              uint.nat (imgAppend (imgSetHardState M (phsNext hd h)) k es).prev)) $$ []
-      · simp only [imgAppend_prev, imgSetHardState]; iexact Hfz3
-      wp_join iprop(∃ γb : GName, r_ptr ↦ r ∗ nodeRunning n γ.r.cluster kdRaftN (1 : Qp).half ∗
-          ghostVar ρ.ph.cm (1 : Qp).half (phsNext hd h) ∗
-          monoNatLbOwn ρ.ph.ic (max (max fz (uint.nat M.prev)) (D ++ ce).length) ∗
-          (if syncb then iprop(ghostVar ρ.ph.ph (1 : Qp).half (some γb, readyDurable S (phsNext hd h) none es) ∗
-              savedPropOwn γb DFrac.discard (kdBatchRes γ id n
-                { storage := kdStorIface st, delivered := D ++ ce, hardState := phsNext hd h,
-                  handling := some (es, none), key := ρ.key, durable := readyDurable S (phsNext hd h) none es,
-                  role := roleAfter role ss } ms))
-           else iprop(ghostVar ρ.ph.ph (1 : Qp).half ((none : Option GName), readyDurable S (phsNext hd h) none es) ∗
-              kdBatchRes γ id n
-                { storage := kdStorIface st, delivered := D ++ ce, hardState := phsNext hd h,
-                  handling := some (es, none), key := ρ.key, durable := readyDurable S (phsNext hd h) none es,
-                  role := roleAfter role ss } ms)))
-        at next with [r Hlc1 Hrest Himage Hmeta Hic His Hcm Hph Hclaim Hcmh Henter Hrun Hlocked]
-        as ⟨%γb, r, Hrun, Hcmh, #Hicl', Hphase⟩
-      · try wp_auto
-        cases syncb
-        · -- a commit-only batch: entered at once (its durable state's commit only moves)
-          have Hlen0 : rdv.Entries'.len = W64 0 := by
-            refine Classical.byContradiction fun hne => ?_
-            exact absurd (Hsync.2 (Or.inl hne)) (by simp)
-          have Hes0 : es = [] := by
-            apply List.eq_nil_of_length_eq_zero
-            rw [Hesl.1, Hlen0]; rfl
-          have Htv : (phsNext hd h).Term' = S.term ∧ (phsNext hd h).Vote' = S.vote := by
-            by_cases hE : h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0
-            · rw [phsNext_empty hd h hE]; exact ⟨Htie.1.symm, Htie.2.symm⟩
-            · rw [phsNext_ne hd h hE]
-              have hn : ¬ (h.Vote' ≠ hd.Vote' ∨ h.Term' ≠ hd.Term') := fun hv =>
-                absurd (Hsync.2 (Or.inr ⟨hE, hv⟩)) (by simp)
-              simp only [ne_eq, not_or, Decidable.not_not] at hn
-              exact ⟨hn.2.trans Htie.1.symm, hn.1.trans Htie.2.symm⟩
-          subst Hes0
-          -- (2026-11-21, the crash invariant) *enter* at a step, with the token
-          iapply (wp_ncfupd _ _ (by rfl))
-          unfold ncfupd
-          iintro Hnc
-          imod dmu_close_enter γ id r n st ρ.ms ρ.γs ρ.ph ip M
-            (imgAppend (imgSetHardState M (phsNext hd h)) k []) fz
-            (max (max fz (uint.nat M.prev)) (D ++ ce).length) S
-            { storage := kdStorIface st, delivered := D, hardState := hd, handling := none, key := ρ.key,
-              durable := S, role := role }
-            { storage := kdStorIface st, delivered := D ++ ce, hardState := phsNext hd h,
-              handling := some ([], none), key := ρ.key, durable := readyDurable S (phsNext hd h) none [],
-              role := roleAfter role ss } ms Hok3 Hh3 rfl HMc3 (by omega) Hfzc3 His3
-            (fun σ Hσ Hc => holds_commit_only S σ (phsNext hd h) Hσ Htv.1 Htv.2
-              (by rw [imgAppend_hs] at Hc; simpa [imgSetHardState] using Hc))
-            $$ [Hlc1 Hnc Hrest Himg Himage Hmeta Hic Hfz3' His Hcm Hcert3 Hph Hclaim Hcmh Henter Hrun]
-            with ⟨Hnc, HI, Hclaim, Hres, Hrun, Hcmh, #Hicl'⟩
-          · iframe Hlc1 Hnc HfInv Hrest Himg Himage Hmeta Hic Hfz3' His Hcm Hcert3 Hph Hclaim Hcmh Henter Hrun
-          imodintro
-          iframe Hnc
-          wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked HI]
-          · inext; iexact HI
-          wp_join_done
-          iexists γ.files
-          simp only [imgAppend_hs, imgSetHardState, Bool.false_eq_true, ↓reduceIte]
-          iframe
-          iexact Hicl'
-        · -- a cut batch: recorded, `persist` enters it
-          imod dmu_close_cut γ id r n st ρ.ms ρ.γs ρ.ph ip M
-            (imgAppend (imgSetHardState M (phsNext hd h)) k es) fz
-            (max (max fz (uint.nat M.prev)) (D ++ ce).length) S
-            { storage := kdStorIface st, delivered := D, hardState := hd, handling := none, key := ρ.key,
-              durable := S, role := role }
-            { storage := kdStorIface st, delivered := D ++ ce, hardState := phsNext hd h,
-              handling := some (es, none), key := ρ.key, durable := readyDurable S (phsNext hd h) none es,
-              role := roleAfter role ss } ms Hok3 Hh3 rfl HMc3 (by omega) Hfzc3
-            His3 $$ [Hrest Himg Himage Hmeta Hic Hfz3' His Hcm Hcert3 Hph Hclaim Hcmh Henter]
-            with ⟨%γb, HI, Hclaim, #Hsv, Hcmh, #Hicl'⟩
-          · iframe Hrest Himg Himage Hmeta Hic Hfz3' His Hcm Hcert3 Hph Hclaim Hcmh Henter
-          wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked HI]
-          · inext; iexact HI
-          wp_join_done
-          iexists γb
-          simp only [imgAppend_hs, imgSetHardState, ↓reduceIte]
-          iframe
-          iframe Hicl' Hsv
-      clear Htrip Hhead G17' G9' Htk Hent HMc3 Hfzc3 His3
+      -- `prev := hs`; `hs = rd.HardState` if it changed: `run`'s hard state, below the driver's next
+      wp_join iprop(∃ (hsp' : Loc) (hl' : HardStateM), hs_ptr ↦ hsp' ∗ hsOpt hsp' hl' ∗
+          ⌜KdHsLe hl' (phsNext hd h)⌝ ∗ rd_ptr ↦ rdv) with [hs rd]
+      · -- unchanged
+        have Hpe := phsNext_empty hd h (by simpa using Hif)
+        iexists hsp, hl
+        iframe
+        isplitr
+        · iexact HhsO
+        ipureintro; rw [Hpe]; exact Hhl
+      · have Hpe := phsNext_ne hd h (by simpa using Hif)
+        try wp_auto
+        try wp_join_done
+        iexists rdv.HardState', h
+        iframe
+        isplitr
+        · iexact Hhs
+        ipureintro; rw [Hpe]; exact ⟨rfl, rfl, Nat.le_refl _⟩
+      iintro ⟨%hsp', %hl', hs, #HhsO', %Hhl', rd⟩
+      wp_auto
       -- `write`: the batch's, or a commit-only one one time in two
       wp_join iprop(∃ wb : Bool, write_ptr ↦ wb ∗ ⌜syncb = true → wb = true⌝ ∗
           changed_ptr ↦ !decide (h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0) ∗ r_ptr ↦ r) at next
@@ -674,6 +425,12 @@ theorem Replica.run.wp_proof
         · try wp_auto
           wp_join_done
           iexists true; iframe; ipureintro; intro _; rfl
+      -- `split := splitAllowed(hs, prev)`: the term and vote kept
+      wp_apply wp_splitAllowed hsp' hsp hl' hl $$ [$Hpkg $HhsO' $HhsO] as %sb %Hsb
+      have Hsplit : sb = true → (phsNext hd h).Term' = S.term ∧ (phsNext hd h).Vote' = S.vote := by
+        intro hsb; rw [Hsb] at hsb; simp only [Bool.and_eq_true, decide_eq_true_eq] at hsb
+        exact ⟨by rw [← Hhl'.1, hsb.1, Hhl.1, Htie.1], by rw [← Hhl'.2.1, hsb.2, Hhl.2.1, Htie.2]⟩
+      try wp_auto
       -- `first`: at role leader, a cut batch's messages sent before the write one time in two
       wp_join (Q := fun v => iprop(⌜∃ fb : Bool, v = #fb ∧ (fb = true → syncb = true ∧ lead' = true)⌝ ∗
           lead_ptr ↦ lead' ∗ sync_ptr ↦ syncb)) at (if: _ then _ else _) with [lead sync]
@@ -714,91 +471,303 @@ theorem Replica.run.wp_proof
           wp_join_done
           iframe
           ileft; ipureintro; rfl
-      -- the write: `persist` enters a cut batch; a failed write (crashed) ends the loop
-      wp_join (Q := fun v => iprop((⌜v = executeVal⌝ ∗ nodeRunning n γ.r.cluster kdRaftN (1 : Qp).half ∗
-            ghostVar ρ.ph.ph (1 : Qp).half ((none : Option GName), readyDurable S (phsNext hd h) none es) ∗
-            kdBatchRes γ id n (
-                { storage := kdStorIface st, delivered := D ++ ce, hardState := phsNext hd h, handling := some (es, none), key := ρ.key, durable := readyDurable S (phsNext hd h) none es, role := roleAfter role ss } : NodeDriverState) ms ∗
-            r_ptr ↦ r ∗ rd_ptr ↦ rdv ∗ prev_ptr ↦ hsp ∗ split_ptr ↦ sb) ∨ ⌜v = returnVal #()⌝))
-        at next with [Hrun Hphase r rd prev split]
-      · cases wb
-        · have hs : syncb = false := by
-            cases syncb
-            · rfl
-            · exact absurd (Hwb rfl) (by simp)
-          subst hs
-          simp only [Bool.false_eq_true, ↓reduceIte]
-          icases Hphase with ⟨Hclaim, Hres⟩
-          try wp_auto
-          ileft; iframe; ipureintro; rfl
-        · cases syncb
-          · simp only [Bool.false_eq_true, ↓reduceIte]
-            icases Hphase with ⟨Hclaim, Hres⟩
-            cases sb
-            · -- `!split`: the atomic image
-              try wp_auto
-              wp_apply wp_persist γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half $$ [$Hrep $Hrun]
-                as Hrun
-              try wp_auto
-              ileft; iframe; ipureintro; rfl
-            · -- `split`: the entries (if any) with the commit before the `Ready`, then the image
-              try wp_auto
-              wp_join at next with [Hrun r prev rd] as ⟨Hrun, r, prev, rd⟩
-              · wp_if_destruct
-                · try wp_auto
-                  wp_join_done
-                · try wp_auto
-                  wp_apply wp_hsOpt_GetCommit wp_GetCommit hsp hd $$ [$Hpb $HhsO]
-                  wp_apply wp_persistEntries γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half _
-                    $$ [$Hrep $Hrun] as Hrun
-                  try wp_auto
-                  wp_join_done
-              try wp_auto
-              wp_apply wp_persist γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half $$ [$Hrep $Hrun]
-                as Hrun
-              try wp_auto
-              ileft; iframe; ipureintro; rfl
-          · simp only [↓reduceIte]
-            icases Hphase with ⟨Hclaim, #Hsv⟩
-            cases sb
-            · -- `!split`: the atomic image
-              try wp_auto
-              wp_apply wp_persistRun γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half (
-                  { storage := kdStorIface st, delivered := D ++ ce, hardState := phsNext hd h, handling := some (es, none), key := ρ.key, durable := readyDurable S (phsNext hd h) none es, role := roleAfter role ss } : NodeDriverState) ms γb
-                $$ [$Hrep $Hrun $Hclaim $Hsv] as ⟨Hrun, Hclaim, Hres⟩
-              try wp_auto
-              ileft; iframe; ipureintro; rfl
-            · -- `split`: the entries (if any) with the commit before the `Ready`, then the image
-              try wp_auto
-              wp_join at next with [Hrun r prev rd] as ⟨Hrun, r, prev, rd⟩
-              · wp_if_destruct
-                · try wp_auto
-                  wp_join_done
-                · try wp_auto
-                  wp_apply wp_hsOpt_GetCommit wp_GetCommit hsp hd $$ [$Hpb $HhsO]
-                  wp_apply wp_persistEntries γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half _
-                    $$ [$Hrep $Hrun] as Hrun
-                  try wp_auto
-                  wp_join_done
-              try wp_auto
-              wp_apply wp_persistRun γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half (
-                  { storage := kdStorIface st, delivered := D ++ ce, hardState := phsNext hd h, handling := some (es, none), key := ρ.key, durable := readyDurable S (phsNext hd h) none es, role := roleAfter role ss } : NodeDriverState) ms γb
-                $$ [$Hrep $Hrun $Hclaim $Hsv] as ⟨Hrun, Hclaim, Hres⟩
-              try wp_auto
-              ileft; iframe; ipureintro; rfl
-      iintro Hq
-      icases Hq with (⟨%Hv, Hrun, Hclaim, Hres, r, rd, prev, split⟩ | %Hv)
-      rotate_left
-      · subst Hv
+      try wp_auto
+      -- `dmu`: the phase idle at the driver's durable state, the image's hard state below the driver's
+      irename Hfz => HfzD
+      wp_apply (lc := 2) sync.Mutex.wp_Lock _ _ $$ [$Hdmu] as ⟨Hlocked, HI⟩
+      iunfold kdDmuInv at HI
+      iNamed HI
+      icases Hlive with ⟨%S1, %o, %pz, Hwr, %HMok, #Hcert, %Hfbd, Hph⟩
+      ihave ⟨Hclaim, Hph, %Hidle⟩ := kd_claim_idle γ id n ρ.ph.ph S S1 M pz $$ [Hclaim Hph]
+      · iframe Hclaim Hph
+      obtain ⟨rfl, HS1, HSM⟩ := Hidle
+      subst S1
+      icases Hcm with ⟨%c0, Hcm, %Hmc⟩
+      ihave %Hcmeq := ghostVar_agree ρ.ph.cm _ _ _ _ $$ Hcm Hcmh
+      rw [Hcmeq] at Hmc
+      ihave %Hfzd := monoNatLbOwn_valid ρ.ph.ic 1 fz D.length $$ Hic Hicl
+      ihave #Hst' : st.[KStorage, go!"img"] ↦□ ip $$ []
+      · iexact Himg
+      generalize Hst0 : (NodeDriverState.mk (kdStorIface st) D hd none ρ.key S role) = st0
+      generalize Hst0' : (NodeDriverState.mk (kdStorIface st) (D ++ ce) (phsNext hd h) (some (es, none)) ρ.key (readyDurable S (phsNext hd h) none es) (roleAfter role ss)) = st0'
+      have Hd0 : st0.durable = S := by rw [← Hst0]
+      have Hd0' : st0'.durable = readyDurable S (phsNext hd h) none es := by rw [← Hst0']
+      have Hh0' : st0'.handling = some (es, none) := by rw [← Hst0']
+      have Hhs0' : st0'.hardState = phsNext hd h := by rw [← Hst0']
+      -- the batch: a commit-only one entered at once (its durable state's commit only moves); a cut
+      -- one at its first write point
+      iapply (wp_ncfupd _ _ (by rfl))
+      unfold ncfupd
+      iintro Hnc
+      ihave Hw0 : iprop(|={⊤}=> notCrashed ∗ ∃ w0 : KdWst, kdWstR γ id n st0 st0' ms w0 ∗
+          kdWriter ρ.ph.fl (w0.S st0 st0') o ∗ nodeRunning n γ.r.cluster kdRaftN (1 : Qp).half ∗
+          ⌜w0 = .done ∧ es = [] ∨ w0 = .at WritePt.init ∧ wb = true⌝) $$ [Hlc1 Hnc Hwr Henter Hrun]
+      · cases syncb
+        · have Hlen0 : rdv.Entries'.len = W64 0 := by
+            refine Classical.byContradiction fun hne => ?_
+            exact absurd (Hsync.2 (Or.inl hne)) (by simp)
+          have Hes0 : es = [] := by
+            apply List.eq_nil_of_length_eq_zero
+            rw [Hesl.1, Hlen0]; rfl
+          have Htv : (phsNext hd h).Term' = S.term ∧ (phsNext hd h).Vote' = S.vote := by
+            by_cases hE : h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0
+            · rw [phsNext_empty hd h hE]; exact ⟨Htie.1.symm, Htie.2.symm⟩
+            · rw [phsNext_ne hd h hE]
+              have hn : ¬ (h.Vote' ≠ hd.Vote' ∨ h.Term' ≠ hd.Term') := fun hv =>
+                absurd (Hsync.2 (Or.inr ⟨hE, hv⟩)) (by simp)
+              simp only [ne_eq, not_or, Decidable.not_not] at hn
+              exact ⟨hn.2.trans Htie.1.symm, hn.1.trans Htie.2.symm⟩
+          ihave Henter := readyEnterAt_init n γ.r.cluster kdRaftN id st0 st0' ms $$ Henter
+          imod kd_enter_now γ id n ρ.ph.fl S o st0 st0' ms Hd0 (fun f hf => (Hfbd f hf).1)
+            (by rw [Hd0', Hes0]; exact contents_commit_only S o M hd (phsNext hd h) Hfbd HMok Hmc G4 Htv.1 Htv.2)
+            $$ [$Hlc1 $Hnc $HfInv $Hwr $Henter $Hrun] with ⟨Hnc, Hwr, Hres, Hrun⟩
+          imodintro
+          iframe Hnc Hrun
+          iexists KdWst.done
+          iunfold kdWstR
+          simp only [KdWst.S]
+          iframe Hres Hwr
+          ipureintro; left; exact ⟨trivial, Hes0⟩
+        · imodintro
+          iframe Hnc Hrun
+          iexists KdWst.at WritePt.init
+          iunfold kdWstR
+          iframe Henter
+          simp only [KdWst.S, NodeDriverState.cutState_init, Hd0]
+          iframe Hwr
+          ipureintro
+          first | (right; exact ⟨rfl, Hwb rfl⟩) | (right; exact ⟨trivial, Hwb rfl⟩) | simp [Hwb rfl]
+      imod Hw0 with ⟨Hnc, %w0, Hw, Hwr, Hrun, %Hw0⟩
+      imodintro
+      iframe Hnc
+      -- `saveReady`: the `Ready` applied to the storage and the image, the images to write
+      ihave #Hinit := isInitialized_access $$ HrP
+      iunfold isInitialized at Hinit
+      iNamed Hinit
+      iunfold errorsNewVar at ErrSnapOODNew
+      icases ErrSnapOODNew with ⟨%eood, #Heood, -⟩
+      -- the entries, on the `MemoryStorage` (the range raft lends) and the image
+      icases append_none_pre st ρ.ms ρ.γs es $$ Hrec Happ with ⟨%k, %old, ⟨%Hk, %Hk0⟩, Hrange⟩
+      have h1 : ∀ (j : Nat) (e : EntryM), es[j]? = some e → uint.nat e.Index' = k + j := by
+        intro j e hj
+        cases hes : es with
+        | nil => rw [hes] at hj; cases hj
+        | cons e0 rest =>
+          rw [Hk e0 (by rw [hes]; rfl)]
+          exact Hidx e0 (by rw [hes]; rfl) j e hj
+      have h2 : k + es.length ≤ 2 ^ 61 := by
+        cases hes : es with
+        | nil => rw [Hk0 hes]; simp
+        | cons e0 rest =>
+          have := Hfit' e0 (by rw [hes]; rfl)
+          rw [Hk e0 (by rw [hes]; rfl)]
+          rw [hes] at this
+          word
+      have Hlast := holds_last S M HSM
+      have hk9 : es ≠ [] → k ≤ uint.nat M.prev + 1 +
+          M.ents.length := by
+        intro hne
+        obtain ⟨e0, he0⟩ : ∃ e0, es.head? = some e0 := by
+          cases es with
+          | nil => exact absurd rfl hne
+          | cons x xs => exact ⟨x, rfl⟩
+        have := G9 e0 he0
+        rw [Hk e0 he0]; omega
+      have hsz : uint.nat M.prev + 1 +
+          M.ents.length + es.length < 2 ^ 63 := by
+        obtain ⟨-, Hp61, Hlen, -⟩ := HMok
+        cases hes : es with
+        | nil => simp only [List.length_nil]; word
+        | cons e0 rest =>
+          have := Hfit' e0 (by rw [hes]; rfl)
+          rw [hes] at this
+          simp only [List.length_cons] at this ⊢
+          word
+      ihave #HmsInv' := HmsInv
+      iunfold memStorInvP at HmsInv'
+      icases HmsInv' with ⟨#Hlock, -, -⟩
+      ihave #HrecZ := Hrec
+      iunfold kdStorRec at HrecZ
+      icases HrecZ with ⟨-, -, %HszR⟩
+      have Htrip : {{ iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
+            memStorLock ρ.ms ρ.γs ∗
+            (if es = [] then emp else memLog ρ.γs k (DFrac.own 1) old ∗ memEnd ρ.γs (k + old.length))) ∗
+            entsPts rdv.Entries' DFrac.discard es }}
+          (App (Val (ρ.ms @!! go.GoType.PointerType MemoryStorage.ty @!! go!"Append")) (Val #rdv.Entries'))
+          {{ RET #interface.nil; entsPts rdv.Entries' DFrac.discard es ∗
+            (if es = [] then emp else memLog ρ.γs k (DFrac.own 1) es ∗ memEnd ρ.γs (k + es.length)) }} := by
+        iintro %Φ ⟨⟨#Hr, #Hl, Hb⟩, He⟩ HΦ
+        ihave He : entsPtsZ ρ.γs.sz rdv.Entries' DFrac.discard es $$ [He]
+        · rw [HszR]; iapply entsPts_entsPtsZ $$ He
+        iapply wp_Append ρ.ms ρ.γs k old es rdv.Entries' DFrac.discard h1 h2 $$ [Hb He]
+        · iframe Hr Hl Hb He
+        inext
+        iintro ⟨He, Hm⟩
+        iapply HΦ
+        iframe Hm
+        iapply entsPtsZ_entsPts $$ He
+      try wp_auto
+      simp only [Bool.not_true]
+      wp_apply wp_saveReady st ρ.ms ρ.γs ip M M.hs false rdv.Snapshot' DFrac.discard memSnapEmpty
+          (!decide (h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0)) rdv.HardState' h rdv.Entries'
+          k es wb sb sts _
+          iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ memStorLock ρ.ms ρ.γs ∗
+            (if es = [] then emp else memLog ρ.γs k (DFrac.own 1) old ∗ memEnd ρ.γs (k + old.length)))
+          iprop(emp)
+          iprop(if es = [] then emp else memLog ρ.γs k (DFrac.own 1) es ∗ memEnd ρ.γs (k + es.length))
+          (fun h => by cases h) h1 (by simpa [snapImg] using hk9)
+          (fun h => by cases h) hsz (fun h => by cases h) (fun h => by cases h)
+          (by simp only [Bool.false_eq_true, ↓reduceIte]; exact Htrip)
+        $$ [$Hpkg $Hrec $Hst' $Himage $Hmeta $Hhs $Hes $Hstats $Heood Hrange]
+        as %imgs ⟨%bl, %Is, Hil, Hbig, %HRI, Himage, Hmeta, -, Hb⟩
+      · iframe Hrange Hlock
+      simp only [Bool.false_eq_true, ↓reduceIte] at HRI ⊢
+      -- the images: what each holds (`plan_none`), their snapshot the image's
+      generalize Hch : (!decide (h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0)) = ch at *
+      have Hph1 : ch = true → phsNext hd h = h := fun hc =>
+        phsNext_ne hd h (by intro hE; rw [← Hch] at hc; simp [hE] at hc)
+      have Hph0 : ch = false → phsNext hd h = hd := fun hc =>
+        phsNext_empty hd h (by rw [← Hch] at hc; simpa using hc)
+      have HsA : saveAfter M none ch h k es = imgAppend (imgSetHardState M (if ch then h else M.hs)) k es := by
+        unfold saveAfter snapImg; cases ch <;> simp [imgSetHardState_self]
+      have Hhead : es ≠ [] → ∃ e0, es.head? = some e0 := by
+        intro hne; cases es with
+        | nil => exact absurd rfl hne
+        | cons x xs => exact ⟨x, rfl⟩
+      have G17' : es ≠ [] → uint.nat hd.Commit' < k := by
+        intro hne; obtain ⟨e0, he0⟩ := Hhead hne; rw [Hk e0 he0]; exact G17 e0 he0
+      have G9' : es ≠ [] → k ≤ S.last + 1 := by
+        intro hne; obtain ⟨e0, he0⟩ := Hhead hne; rw [Hk e0 he0]; exact G9 e0 he0
+      have Hsc := img_snap_le_c M hd HMok Hmc
+      have HMc := Hmc
+      obtain ⟨⟨HmT, HmV, HmC⟩, HmP, HmR⟩ := HMc
+      have Hsm7 := HMok.2.2.2.2.2.2.1
+      have HA := img_next_ok M S (if ch then h else M.hs) (phsNext hd h).Term' (phsNext hd h).Vote'
+        (phsNext hd h).Commit' es k HSM HMok
+        (by cases ch
+            · rw [Hph0 rfl]; exact ⟨HmT, HmV⟩
+            · rw [Hph1 rfl]; exact ⟨rfl, rfl⟩)
+        (by cases ch
+            · rw [Hph0 rfl]; exact HmC
+            · rw [Hph1 rfl]; exact Nat.le_refl _)
+        (by omega)
+        (by cases ch
+            · simpa using Hsm7
+            · have := Hph1 rfl; simp only [↓reduceIte]; rw [← this]; omega)
+        h1 G20 (fun _ => h2) G8 G9' (fun hne => by have := G17' hne; omega)
+        (fun hne => by have := G17' hne; omega)
+      rw [← HsA] at HA
+      generalize HAd : saveAfter M none ch h k es = AI at *
+      have HAok : KdFileOk AI ∧ StorageHolds st0'.durable (kdContents (some AI)) := by rw [Hd0']; exact HA
+      have HAprev : AI.prev = M.prev := by rw [HsA, imgAppend_prev]; rfl
+      have HAsnap : AI.snap = M.snap := by rw [HsA, imgAppend_snap]; rfl
+      have HAhs : AI.hs = if ch then h else M.hs := by rw [HsA, imgAppend_hs]; rfl
+      have Hplan : PlanFrom st0 st0' w0 Is := by
+        refine plan_none st0 st0' M ch h k es wb sb Is w0 HRI Hw0
+          (by rw [HAd]; exact HAok) ?_
+        intro hsb _ cs Hcs
+        have Htv := Hsplit hsb
+        rw [HAd]
+        refine split_plan_none st0 st0' M AI ch k es cs Hh0' (by rw [Hhs0', Hd0]; exact Htv)
+          (by rw [Hd0]; exact HSM) HMok h1 G20 (fun _ => h2) (by rw [Hd0]; exact G9')
+          (fun hne => by have := G17' hne; omega) Hcs HAok ?_
+        intro _
+        have H3 := img_next_ok M S M.hs (phsNext hd h).Term' (phsNext hd h).Vote'
+          (phsNext hd h).Commit' es k HSM HMok ⟨by rw [Htv.1]; exact HSM.2.2.2.1, by rw [Htv.2]; exact HSM.2.2.2.2.1⟩
+          (by omega) (by omega) (by simpa using Hsm7)
+          h1 G20 (fun _ => h2) G8 G9' (fun hne => by have := G17' hne; omega)
+          (fun hne => by have := G17' hne; omega)
+        rw [imgSetHardState_self] at H3
+        have Hi3 : imgSetHardState AI M.hs = imgAppend M k es := by
+          rw [HsA, imgSetHardState_imgAppend]
+          congr 1
+        rw [Hi3, Hd0']
+        exact H3
+      have Hsnaps := readyImgs_snap M none ch h k es wb sb Is HRI
+      have HMA : uint.nat M.hs.Commit' ≤ uint.nat AI.hs.Commit' := by
+        rw [HAhs]; cases ch
+        · simp
+        · have := Hph1 rfl; simp only [↓reduceIte]; rw [← this]; omega
+      ihave %Hbl := BigSepL2.bigSepL2_length $$ Hbig
+      ihave %Hill := ownSlice_len $$ Hil
+      icases Hcpm with ⟨%qc, Hcpm⟩
+      ihave #Hdur : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.durable
+        $$ []
+      · iPkgInit
+      -- the writes, in order: each moves the batch as the plan says
+      ihave IH : iprop(∃ (j : w64) (w : KdWst) (o' : Option StorFile) (bv : GoSlice),
+          "i" ∷ i_ptr ↦ j ∗ "b" ∷ b_ptr ↦ bv ∗ "Hil" ∷ imgs ↦* bl ∗
+          "Hbig" ∷ ([∗list] b;I ∈ bl.drop (sint.nat j);Is.drop (sint.nat j), b ↦* encStor I) ∗
+          "Hw" ∷ kdWstR γ id n st0 st0' ms w ∗ "Hwr" ∷ kdWriter ρ.ph.fl (w.S st0 st0') o' ∗
+          "Hrun" ∷ nodeRunning n γ.r.cluster kdRaftN (1 : Qp).half ∗
+          "Hdh" ∷ DurFs.durHandle ρ.ph.fl.γd ρ.ph.fl.df ρ.ph.fl.fR ∗
+          "Hcpm" ∷ Fs.osCallPerm (Fs.callKey ρ.ph.fl.fR ρ.ph.fl.df.d) qc ∗ "r" ∷ r_ptr ↦ r ∗
+          "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.nat j ≤ Is.length ∧ PlanFrom st0 st0' w (Is.drop (sint.nat j)) ∧
+            ∀ f, o' = some f → StorWf f ∧ uint.nat f.hs.Commit' ≤ uint.nat AI.hs.Commit' ∧
+              uint.nat f.prev ≤ uint.nat AI.prev ∧
+              uint.nat f.snap.Metadata'.Index' ≤ uint.nat AI.snap.Metadata'.Index'⌝)
+        $$ [i b Hil Hbig Hw Hwr Hrun Hdh Hcpm r]
+      · iexists W64 0, w0, o, _
+        rw [show sint.nat (W64 0) = 0 from rfl, List.drop_zero, List.drop_zero]
+        iframe
+        ipureintro
+        refine ⟨by decide, by simp, Hplan, ?_⟩
+        intro f hf
+        obtain ⟨h0, h1', h2', h3'⟩ := Hfbd f hf
+        exact ⟨h0, by omega, by rw [HAprev]; exact h2', by rw [HAsnap]; exact h3'⟩
+      wp_for IH
+      wp_if_destruct
+      · -- a write
+        have Hjl : sint.nat j < Is.length := by rw [← Hbl, Hill.1]; word
+        obtain ⟨I, HI⟩ : ∃ I, Is[sint.nat j]? = some I := ⟨_, List.getElem?_eq_getElem Hjl⟩
+        obtain ⟨bI, HbI⟩ : ∃ bI, bl[sint.nat j]? = some bI := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+        have Hdi : Is.drop (sint.nat j) = I :: Is.drop (sint.nat j + 1) := by
+          rw [List.drop_eq_getElem_cons Hjl]; congr; exact (List.getElem?_eq_some_iff.1 HI).2
+        have Hdb : bl.drop (sint.nat j) = bI :: bl.drop (sint.nat j + 1) := by
+          rw [List.drop_eq_getElem_cons (by omega)]; congr; exact (List.getElem?_eq_some_iff.1 HbI).2
+        obtain ⟨Hj0, Hjle, Hpl, Hfo⟩ := Hj
+        rw [Hdi] at Hpl
+        obtain ⟨HIok, mv, w', Hstep, HIS, Hpl'⟩ := Hpl
+        rw [Hdi, Hdb]
+        icases Hbig with ⟨HbI, Hbig⟩
+        try wp_auto
+        rw [ite_eq_left (show 0 ≤ sint.Z j ∧ sint.Z j < sint.Z imgs.len from ⟨Hj0, by omega⟩)]
+        wp_apply wp_load_slice_index imgs (sint.Z j) bl (DFrac.own 1) bI Hj0 $$ [Hil] as Hil
+        · iframe Hil; ipureintro; rw [show (sint.Z j).toNat = sint.nat j by word]; exact HbI
+        try wp_auto
+        ihave %HbIl := ownSlice_len $$ HbI
+        wp_apply (lc := 3) wp_bytes_to_string bI (encStor I) (DFrac.own 1) $$ [$HbI] as -
+        try wp_auto
+        have Hdl : (encStor I).length < 2 ^ 63 := by have := HbIl.1; word
+        rw [← Hdf.2]
+        have HsnI : I.snap = M.snap := Hsnaps I (List.mem_of_getElem? HI)
+        wp_apply wp_kd_write wp_Write γ id n ρ.ph st0 st0' ms w w' mv (1 : Qp).half qc I o' Hstep HIok HIS
+            Hdf.1 Hdl $$ Hdur Hos HosS Hdi Hdh Hcpm HfInv Harm Hwr Hlc1 Hlc2 Hlc3 Hrun [] Hw
+        · rw [HsnI]; iexact Hcert
+        iintro Hdh Hcpm Hwr Hrun Hw
+        try wp_auto
+        wp_apply wp_add sts _ (by decide) (by decide) $$ [$Hpkg $Hstats]
         try wp_auto
         wp_for_post
+        iframe
+        iexists j + W64 1, w', some I, bI
+        have Hj1 : sint.nat (j + W64 1) = sint.nat j + 1 := by word
+        rw [Hj1]
+        iframe
+        ipureintro
+        refine ⟨by word, by omega, Hpl', ?_⟩
+        intro f hf
+        cases hf
+        obtain ⟨HIp, HIh⟩ := readyImgs_shape M none ch h k es wb sb Is HRI I (List.mem_of_getElem? HI)
+        rw [HAd] at HIh
+        refine ⟨HIok.1, ?_, by rw [HIp, HAprev]; exact Nat.le_refl _, by rw [HsnI, HAsnap]; exact Nat.le_refl _⟩
+        rcases HIh with h' | h'
+        · rw [h']; exact HMA
+        · rw [h']; exact Nat.le_refl _
+      · -- the writes done: the batch entered
         try wp_auto
-        iapply HΦ
-        itrivial
-      subst Hv
-      iunfold kdBatchRes at Hres
-      icases Hres with ⟨Hdrv, #Hmsgs⟩
-      try wp_auto
+        trace_state
+        sorry
       -- sent after the write
       wp_join iprop(r_ptr ↦ r ∗ rd_ptr ↦ rdv ∗ send_ptr ↦ f) at next with [Hmq r rd send]
         as ⟨r, rd, send⟩

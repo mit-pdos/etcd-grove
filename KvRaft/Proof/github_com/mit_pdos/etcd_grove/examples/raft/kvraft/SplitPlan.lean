@@ -434,6 +434,49 @@ theorem readyImgs_snap (M : StorFile) (so : Option SnapshotM) (ch : Bool) (h : H
           · cases h1
     · simp at h1; subst h1; exact Hsa
 
+theorem imgSetHardState_imgAppend (I : StorFile) (k : Nat) (es : List EntryM) (hs : HardStateM) :
+    imgSetHardState (imgAppend I k es) hs = imgAppend (imgSetHardState I hs) k es := by
+  unfold imgAppend imgSetHardState; split <;> rfl
+
+/-- The images' log start and hard state: the image's after the snapshot, and its own hard state or
+the image's after the `Ready`. -/
+theorem readyImgs_shape (M : StorFile) (so : Option SnapshotM) (ch : Bool) (h : HardStateM) (k : Nat)
+    (es : List EntryM) (write split : Bool) (Is : List StorFile)
+    (HR : ReadyImgs M so ch h k es write split Is) :
+    ∀ I ∈ Is, I.prev = (snapImg M so).prev ∧
+      (I.hs = M.hs ∨ I.hs = (saveAfter M so ch h k es).hs) := by
+  have Hsa : (saveAfter M so ch h k es).prev = (snapImg M so).prev := by
+    unfold saveAfter; rw [imgAppend_prev]; cases ch <;> rfl
+  have Hsh : (snapImg M so).hs = M.hs := by cases so <;> rfl
+  unfold ReadyImgs at HR
+  cases write
+  · simp only [Bool.false_eq_true, ↓reduceIte] at HR; subst HR; intro I h; cases h
+  · simp only [↓reduceIte] at HR
+    obtain ⟨cs, -, rfl⟩ := HR
+    intro I hI
+    rcases List.mem_append.1 hI with h1 | h1
+    · cases split
+      · cases h1
+      · simp only [↓reduceIte, splitPre, List.mem_append] at h1
+        rcases h1 with (h1 | h1) | h1
+        · split at h1
+          · simp at h1; subst h1; exact ⟨rfl, Or.inl Hsh⟩
+          · cases h1
+        · split at h1
+          · simp only [List.mem_map] at h1
+            obtain ⟨c, -, rfl⟩ := h1
+            rw [imgAppend_prev, imgAppend_hs]
+            unfold chunkBase; split
+            · exact ⟨rfl, Or.inl Hsh⟩
+            · cases so with
+              | none => exact ⟨rfl, Or.inl rfl⟩
+              | some sv => simp_all [chunksB]
+          · cases h1
+        · split at h1
+          · simp at h1; subst h1; exact ⟨Hsa, Or.inl rfl⟩
+          · cases h1
+    · simp at h1; subst h1; exact ⟨Hsa, Or.inr rfl⟩
+
 end pure
 
 end kvraft
