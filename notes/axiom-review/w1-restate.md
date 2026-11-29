@@ -651,3 +651,43 @@ holds as stated: it becomes "`… ++ X`, then possibly a `Type`-0 record and any
 (`RepairFile.stop` :47, the `hendX` at :300-327); then `CrashStart`, `CutCrash`, `PurgeW1`, and the
 `etcdstart` check (`WalAreas.lean:205`, `walBoot0`). This is the wide part §15 warned of; budget a whole
 agent for `ReadAllDecode`+`WAL__ReadAll`.
+
+## 18. W1-Q (2026-11-29): STOPPED, step 2 breaks `ValidSnapshotEntries`' post (and so `ReadAll`'s premise); START HERE for the next agent
+
+**State:** nothing in Lean committed. The WIP is unchanged, `/shared/tmp/w1-q/step2-wip.patch` (byte-identical
+to W1-P's `/shared/tmp/w1-p/step2-wip.patch`; `git apply` on `19da34bbee`). Its `TailCrashRep.lean` edit is now
+checked: lean-check on fk-lean2, whole edited declaration, 0 errors. The worktrees are reverted to `19da34bbee`
+plus this note.
+
+**Why stopped (found reading the consumers of `walDecodeFiles_running`, before editing it).** With `StopAt`, the
+reader accepts a `Type`-0 record at the end of the pending run and **goes on**; what follows in the tail is the
+torn `Save`'s other intended bytes (the tail above the sync: each byte intended or zero), so the reader can
+accept the torn `Save`'s **state record** after it (its CRC chain is the intended one: a `Type`-0 record has the
+intended `Data`). `ReadAll` is fine (its fold stops at the `Type`-0 record, `unexpectedType`; the spec's error
+arm), but `validSnapshotEntries` (S/wal.go, the loop has no `default` arm) folds every record: it takes that
+state's `Commit` (never saved: `PendStop` says the state record was lost) and returns snapshots
+`walValidSnaps (d.H…) d.cut` does not hold. So, false once the internal restatement reaches them:
+- `vseOut_running` (`VsePure.lean:280`) and so the **post of `ValidSnapshotEntries`/`validSnapshotEntries`**
+  (`Spec/…/wal/ValidSnapshotEntries.lean:61`, `validSnapshotEntries.lean:65`: success → `walSnapsAt ps
+  (walValidSnaps …)`);
+- downstream, etcdstart's boot picks the newest of those and calls `ReadAll` with it, whose **atomic
+  precondition requires `some s = walNewestPair (walValidSnaps …)`** (`Spec/…/wal/WAL__ReadAll.lean`): that
+  premise could no longer be discharged (`ReadAll` itself then fails at the `Type`-0 record, an exit at boot);
+- `running_typ` (`UnsavedDefs.lean:185`, `∀ r ∈ recs, WalTypKnown r.typ`), probably `unsaved_blank`
+  (`:117`) and `Unsaved`'s spec; `ReadAllSegment.lean:190`'s exact `recs.map … = … ++ pendDs M es`.
+
+**Options for the coordinator:** (a) weaken `ValidSnapshotEntries`' success post (e.g. "`walValidSnaps`, or the
+WAL's tail holds a `Type`-0 record") and `ReadAll`'s premise to match (so `ReadAll`'s error arm covers it), and
+follow etcdstart's boot (`WalAreas.lean:205`, `walBoot0`) — a spec change of two internal specs and a premise
+change, several more files (est. +10 beyond §15's list); (b) keep bytes 8-9 in W1 (step-1 text with its note;
+English says "length word, CRC field and `Data`"; W1 then also covers `Type`), dropping the WIP; (c) a W1
+middle form: bytes 8-9 exempt from W1 only for frames with nothing intended after them that the reader could
+accept (doubtful: not a byte-local condition). Recommendation: (b) unless the coordinator wants the
+per-byte claim badly; (a) is provable but changes two internal posts and `ReadAll`'s premise.
+
+**The restatement prepared (not written):** `walDecodeFiles_running`'s conclusion `∃ Y, (∀ y ∈ Y.head?, y.typ =
+0#64) ∧ recs = … ++ X ++ Y` (via `lastDec_running` with `X ++ Y`: `LastDec`, `walDecodeFiles_core` and
+`walDecodeFiles_suffix` are generic in `X`); `noCollision_running` likewise; `walReadFiles_running`/`_end` carry
+`Y` to their 9 users (`ReadAllSegment`, `ReadAllLoop` ×2 (fine: `RecDec`/`RecMd` are vacuous at `Type` 0),
+`UnsavedDefs` ×2, `ReadAllPure` (fold success ⇒ `Y = []`), `ReadAllWFPure`, `VsePure`, `ReadAllLoopP`,
+`WAL__ReadAll:609`).
