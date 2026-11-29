@@ -10969,3 +10969,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `RealCheck` (`distS_opsIoOk_k8s` takes the auth at `∅`). Internal to `RunStore.lean`: `RunStore.spec`, `storeDoOk`
   and every exported or trusted text unchanged.
 - **Decision.** Decided by etcd-grove-03, 2026-11-29 (K10-5's proposed tracker). Untrusted; no axiom or sorry.
+
+### 2026-11-29 · T1: the store's wire carries every checked `Raw`; `RawOK` and `rawLost` deleted (`examples/k8s/dist/storecodec.go`, `store.go`; `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStore.lean`; K10-8)
+
+- **Defect.** Supersedes "2026-11-29 · `distS`" above (K10-6's `rawLost` tracker). The API server re-decoded its own
+  encoding and flagged a `Raw` that did not survive it (`RawOK`); the orchestrator then skipped Kubernetes' checker.
+  The flag was a self-check of our own codec, a branch the proof had to carry (a ghost tracker, a disjunctive `distS`)
+  for a case K10-7 showed unreachable on the checked runs: every answer that reaches the checker (not `EOther`, not a
+  failed watch) round-trips (`examples/k8s/dist/rawshapes_test.go`, log `/shared/tmp/k10/k10-7-rawshapes.log`).
+  `EncStoreOut` also panicked on a typed-nil `*StorageError`, `*StatusError` or `*metav1.Status`.
+- **Evidence.** K10-7 (`notes/k8s-dist-k10.md`, "K10-7"): the real store's answers of every kind, in plain and
+  compacting modes and over a closed client, and 34 constructed shapes; the only real answers not carried are the
+  client's own errors, whose driver output is `EOther`.
+- **Proposed change.** Go: delete `StoreOut.RawOK`, `EncStoreOut`'s re-decode and `RunStore`'s `rawLost`/skip; the
+  encoder carries typed-nil pointers of its types exactly (tags `rawNil*`; `compacted` guards them), and sends every
+  error it does not carry (the client's own, `storage.InternalError`, a `NewCorruptObjError` with an inner error, any
+  other) as "another error" (`rawOther`, decoded as `errOtherWire()`); each is the driver's `EOther` (`errOut`), whose
+  `k8setcd3S.ioOk` raw half is `plainOut y = otherL` (no claim on `Raw`; `FailureFree` keeps it from the checker).
+  Lean: K10-6's tracker removed (`rawSet`, `rawLostInv`, `distPlain`, `distS`'s `γr`); `distS`'s `ioOk` is again
+  `k8setcd3S.ioOk ∗ …` unconditionally, `distS_opsIoOk_k8s` unconditional. No trusted clause, no premise on the
+  store's posts; `RunStore.spec`, `storeDoOk` unchanged.
+- **Decision.** Approved by Upamanyu via coordinator-E, 2026-11-29 (#50, 19:23Z). Untrusted; no axiom or sorry.
