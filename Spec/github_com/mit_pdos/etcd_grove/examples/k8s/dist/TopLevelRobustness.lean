@@ -1,0 +1,132 @@
+/- Lean-first (no Rocq counterpart).
+
+# `k8s/dist`: the distributed Kubernetes theorem, stated (DRAFT)
+
+**One statement**, `k8s_robust_nocrash.spec` (`k8s_safe_nocrash`, no machine crashing), over etcd-dist's
+fixed bundle `etcdNetExts` (`[idIssueExt, fsExt at etcdFsSem, netExt, reflectExt]`). Not proved yet.
+
+**For every deployment** of one etcd cluster and the two Kubernetes workloads over it (Go's
+`dist.Deployment`, `examples/k8s/dist`) -- `k ≥ 1` members, each running etcd-dist's
+`examples/etcd/dist/server` on a machine of its own; the **store** workload: an orchestrator machine and
+`Apiservers` API server machines, each Kubernetes' etcd3 storage (`storage/etcd3`) over a kubernetes client of
+its own to the cluster, the orchestrator making the driver's clients' operations at them (`remote.Do`) and
+checking the history; the **compactor** workload: an orchestrator machine and `CompactorMachines` client
+machines (a writer, API servers with a compactor of their own, one process of API servers sharing one),
+the orchestrator checking each API server's compactor log -- all machines **never crashing** -- **in every
+execution** of Perennial's distributed semantics (any interleaving, every fault the net extension allows:
+bytes delayed, a direction cut at any read or write, a dial refused; a partition is such an execution) of
+fewer than `etcdSteps` (`2 ^ 48`) steps along which every machine keeps fewer than `etcdThreads`
+(`2 ^ 28`) live threads, **no thread of any machine is stuck or has an unrecovered panic**.
+
+**What panics** (the properties, stated in Go):
+- the store's orchestrator (`RunStore`): porcupine finding the history not linearizable against the
+  driver's model with foreign revisions (`etcd3.SharedModel`: the compactor workload writes and compacts
+  the same cluster); Kubernetes' own checker rejecting a history it applies to (failure-free, no
+  compacted error, every object's raw bytes kept, no foreign revision: on one shared cluster it seldom
+  applies); a "compacted" error on an operation at no old revision;
+- the compactor's orchestrator (`RunCompactor`, `compactor.CheckLog`): an API server's compactor
+  revision decreasing, or running ahead of the cluster's.
+A porcupine check that times out (`CheckTimeout`) ends without a verdict, a safe run: such a run checks
+nothing. An API server machine whose store cannot be made returns; its clients' calls then fail at the
+orchestrator, as calls to an unreachable machine do.
+
+**The two bounds** are etcd-dist's (`Robust`'s; etcd-dist's `TopLevelDefs.lean`): `etcdThreads = 2 ^ 28`,
+a bound on the execution, which the specs' thread pools are capped by; `etcdSteps = 2 ^ 48`, the cap on
+the proofs' time receipts set by the server's lifetime counters (`idutil`'s 48-bit request ids, the mvcc
+store's changes, the auth store's fuel). The k8s side's own caps (`2 ^ 30` threads, `2 ^ 63` receipts, the
+store's revisions below `2 ^ 61`) are above them; the workload's operation count
+(`Clients·Ops + Watchers·WOps < 2 ^ 48`) is checked in Go.
+
+**The deployment is not a premise.** Every k8s machine's program receives the whole deployment as a Go
+value and checks it first (Go's `dist.WellFormed`: the cluster etcd-dist's well-formed deployment with no
+auth, no etcd compactor and no etcd workload; the workloads' kinds and bounds; every client machine
+address valid, distinct and apart from the members'), the members the cluster (`deployment.WellFormed`),
+returning at once if it fails; `TestWellFormed` and `TestDist` show the check passes on random
+deployments, refuses malformed ones, and the real path runs.
+
+**The premises**, classified (all etcd-dist's, at the deployment's cluster):
+- *start states*: `ServerStart` (a member's files as on disk, its data directory and WAL area empty) and
+  `ClientStart` (`FsInit`) for the orchestrators and the client machines. The rest of the start (fresh
+  processes, no listener, no connection) is `Robust`'s own;
+- *bootstrap's log*, `BootFacts d.cluster boot` (pure): the node API's bootstrap log of the peers and
+  contexts Go computes from the cluster;
+- *environment and workload*, `EtcdEnv d.cluster`: opaque propositions about the run (`backendUnderQuota`,
+  `grpcRepliesFit`, ...); here their workload is the k8s workloads' writes and replies;
+- *`ETCD_VERIFY` off*, `EtcdVerifyOff`; *`GODEBUG` `fips140` off*, `GodebugFips140Off` (`crypto/sha1`, with
+  which the deployment checks compute the member ids, panics in `fips140=only` mode);
+- the instance binders: the Goose translations' `Assumptions` classes of the two programs' packages
+  (`examples/etcd/dist/server`'s and `examples/k8s/dist`'s, which include their imports' classes) and
+  the `log` model.
+
+No function contract is a premise: each is a per-function axiom in the function's own file, or a
+theorem.
+
+**What the semantics assumes** (not premises): the file extension at `etcdFsSem` (no file operation fails
+with an I/O error, no `flock`/`mmap` error); the request ids' issue record of `idIssueExt` (no machine
+crashes here, so no restart's generator is in question); the feature gates' environment assumption
+(`Proof/k8s_io/apiserver/pkg/util/feature/Gate.lean`).
+
+**Not covered**: crashes (members crashing: the statement `k8s_robust.spec`, once etcd-dist's `etcd_safe`
+is provable over a crash-aware `idIssueExt`); auth; etcd's own compactor; a timed-out check.
+
+**Trusted gap**: the test's machine processes (`dist_test.go`'s `k8s FILE.json` entry, etcd-dist's
+`cmd/server`) parse a JSON file the harness writes from the deployment; the parsing is not translated, so the boot programs are the entry
+points applied to the deployment's Go value.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.TopLevelDefs
+public import Proof.runtime.Start
+public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
+public import Net.Statement.DistDeploy
+public import Proof.log.NewModel
+public import GooseLang.Ext.Net.Ghost
+public import GooseLang.Ext.Fs.Ghost
+public import GooseLang.Ext.IdIssue.Specs
+public import Robustness.Statement
+public import Perennial.TrustedCode.crypto.fips140
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace k8s_dist
+
+open Robustness go_etcd_io.raft.v3
+
+attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem
+
+/-- **`k8s_safe_nocrash`** (see the file header): every deployment of an etcd cluster and of the two
+Kubernetes workloads over it (the store's and the compactor's orchestrators and client machines), no
+machine crashing, is robust: no thread of any machine is stuck or has an unrecovered panic. -/
+def k8s_robust_nocrash.spec : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : github_com.mit_pdos.etcd_grove.examples.etcd.dist.server.Assumptions]
+    [k8s_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
+    [log.NewModel]
+    -- the deployment (checked by the programs, not a premise)
+    (d : Deployment)
+    -- bootstrap's log at Go's peers and contexts of the cluster; the environment premises not yet discharged
+    (boot : List LogEntry) (Hbf : etcd_dist.BootFacts d.cluster boot)
+    (Henv : etcd_dist.EtcdEnv d.cluster)
+    -- the machines' start states: members, orchestrators, client machines
+    (σs σo σn : List state) (g : GlobalState)
+    (Hσs : σs.length = d.cluster.members.length ∧
+      ∀ p ∈ d.cluster.members.zip σs, etcd_dist.ServerStart p.1 p.2)
+    (Hσo : σo.length = orchCount ∧ ∀ σ ∈ σo, etcd_dist.ClientStart σ)
+    (Hσn : σn.length = d.nodeCount ∧ ∀ σ ∈ σn, etcd_dist.ClientStart σ)
+    -- `ETCD_VERIFY` off (the deployment's value of the variable enables no check)
+    (HEnv : EtcdVerifyOff)
+    -- the run's `fips140` GODEBUG setting off (`crypto/sha1`, with which the programs' checks of the
+    -- deployment compute the member ids, panics in `fips140=only`)
+    (Hfips : crypto.fips140.GodebugFips140Off),
+    Robust [] (machines d σs σo σn) g (threads := etcd_dist.etcdThreads) (bound := etcd_dist.etcdSteps)
+
+end k8s_dist
+end EtcdGrove
+end Perennial
+
+end
