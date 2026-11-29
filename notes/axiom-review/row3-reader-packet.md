@@ -921,3 +921,35 @@ failed (a past-the-end entry after an intermediate received record); `walCommitL
 has `commit ≤ last`) is what excludes the ones where the result would differ from the Go's, so the review should
 check that `walCommitLe` still holds of every admitted history, and the alternative is `walRead` as the literal
 fixed-base fold from `walNewest` (the Go's own structure), which would move the proofs off the fresh fold.
+
+### Done (R3-13)
+
+- Fork pin `fff4e9f06` now pushed (`upamanyus/etcd` `goose-lean-walsnap-gap/2026-11-28`): `examples/**/go.sum` updated
+  (additions only, `go mod download` per replaced module); `etc/goose.py --check` passes without `--src`. Note: run it
+  with `GOPROXY=direct GONOSUMDB=github.com/upamanyus/etcd` until proxy.golang.org forgets its cached "not found" for
+  the new pseudo-version (it answered "not found" on 2026-11-29).
+- `WalNorm.walFoldChkFrom_normFrom`, `WalDisk.walFoldChkFrom_phantom`: over any flag `d` (both check).
+- `WalHistLemmas` to line ~1475 checks: the invariant lemmas (`walFoldChkFrom_hs`/`_base`/`_snapInv`/`_wf`/
+  `_ents_sub`/`_b_le`/`_last`) take `{d}`; `readEnt_wf`/`_sub`/`_last` and their folds are over the pair state (the drop
+  case keeps the state; `readEnt_last`'s bound holds in it since a drop has `b + len < index`). New (proof-side, not
+  trusted): `walFoldChkD` (the fold returning its final flag), `walFoldChkFrom_eq_D`, and `walFoldChkFrom_append`
+  now `= (walFoldChkD τ A d).bind (fun p => walFoldChkFrom p.1 B p.2)`; `walCommitLeFrom τ L (d := false)` and
+  `walCommitLeFrom_append` takes `walFoldChkD τ A d = some (τ1, d1)`.
+
+### Not done; the next step's design (`readEnt_pair` onward, `WalHistLemmas.lean:1482`)
+
+`readEnt_pair`/`readEnts_sync` (fresh fold at base `b ≤ M` vs the fixed-base fold at `M`) are false with the flag: a
+fresh fold whose flag is on (an intermediate received record `R < M`) drops an entry `M+1` that the fixed fold, its
+`ents'` empty, appends. Restate them as preservation of `walEntsPre` with the fixed fold's flag `false`:
+`walEntsPre M b st.1 st'.1 → st'.2 = false → readEnt b st e = some x → readEnt M st' e = some x' →
+walEntsPre M b x.1 x'.1 ∧ x'.2 = false` (the drop case leaves the fresh entries, `b + len < index`, so case 3 of
+`walEntsPre`, `b + len < M`, holds when `index ≤ M+…`; an entry `≤ M` clears the fixed fold: case 2). Before `M` the
+fixed fold's flag is `false` (packet, task 0: only a record at `M` sets it); `walPairSt` gains `τ'`-flag `= false`.
+At the first record of `M`, `walCommitLe` (commit ≥ M > fresh last) excludes case 3 with a nonempty `ents'`, as
+today; from there both folds are the same fold (same base, same flag: `walSnapDisc` gives `commit < M` on both). So
+`walFoldChk_sim` should go through with the flag in `walPairSt`; `walCommitLeFrom` is at `d = false` for `walRead`
+(fresh from `walFresh`). The rest of the file's errors (1484-1770) are this and `walFoldChkFrom_append`'s new form.
+Then `WalEncFold` (`goOp_sim_ok`, `goOp_sim_complete` with `∃ d'`), `WAL__ReadAll`'s loop invariant, and the other
+~34 files (`etc/importers.py --uses walFoldChkFrom`/`readEnt`). No `sorry` added; no axiom or trusted text changed by
+R3-13. Edit loop: `/shared/tmp/claude-0/-shared-etcd-grove/7b886a2f-34a1-4069-98ad-c4f614dc605c/scratchpad/r13lc.sh FILE -q -a`
+(rsyncs FILE and `$SYNC` to the fk-lean2 worktree and runs `etc/lean-check.py` there).
