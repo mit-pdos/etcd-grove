@@ -1729,3 +1729,44 @@ round-level `tInvG` on MAXI 4 one-round reached states only.
    σ'.last`, extract it from `tInv_step`), `Reach.invG`; N2 from M1 (`walNewestPair` max), M2 (`walNameBound_witness`,
    `walMaxSnap_mem`).
 3. Then R3-26's port list (`walFoldChk.lean`, `walReadFrom.lean`, `MemberSim`, …, `gen-link --durable`, leaves build).
+
+## R3-28 (2026-11-29): `tGRel` and the four per-operation lemmas proved; two corrections to R3-27's tail step
+
+**Lean** (`ReadsBack.lean`, a new section above N2; fk-lean2 `etc/lean-check.py -a`, kernel included: 0 errors, the
+one marked `sorry` N2 `tSim_readOk` unchanged; commit `ab86990202`):
+- `tGEn M Rb Rents dR Gb Gents dG` (merged: same base, entries, flag; or non-risky: `dG = false`, `Rb ≤ M`, `Gb = M`,
+  `G.last ≤ max M R.last`), `tGE M σl …` (`tGEn` ∨ risky: also `dR`, `Rents = []`, `Rb < M`, `σl ≤ Rb`), `tGRel M σ R G
+  dR dG` := `R.hs = G.hs ∧ tGE M σ.last …`. Same content as R3-27's `tGRel`, risky as its own disjunct.
+- Entries / `Save` (op 1): `tGE_readEnt` (an entry `σ` takes flag off: where `R` and `G` take it, non-risky after),
+  `tGE_readEnts`, `tGRel_save` (any `Save` `σ` folds flag off, so also a torn prefix via `tDSave_torn`'s `τ`; `R`'s
+  success comes from `tT_save`).
+- Records: `walSaveSnap_congr` (merged survives any record), `_atBase`, `_hi`, `walSnapDisc_noop`; `tGRel_own` (op 2,
+  `m ≤ σ.commit`, `m ≤ M`, needs `σ.commit ≤ σ.last`), `tGRel_recv` (op 3, `σ.last < m ≤ M`; Fact S at `m = M`).
+- Filtered tail (op 4): `tGE_readEntHi(s)`, `tGRel_tornHi`: torn entries all `> M + 1` and `> σ.last + 1`; where `G`
+  folds them `R` does, `tT` and `tGRel` against the same `σ`.
+
+**Corrections to R3-27's op 4** (statements unchanged; internal only):
+1. The filtered tail's entries need `e > M + 1`, not `e > M`: with `e = M + 1`, `G` empty at `M` takes it while a
+   non-risky `R` with `R.last < M`, flag off, fails. Holds in every image (`e > m > c ≥ M`).
+2. The **kept** tail (record `m ≤ c`, so `m ≤ M` by M1, then torn entries) is false with only `tTailOk`'s `e > m`: a
+   non-risky `R` with `R.b > m > σ1.last`, flag off, fails at an entry `R.last + 1 < e ≤ M` where `G` resets. The torn
+   entries are a prefix of the received snapshot's disciplined `Save` (from `walSaveSnap σ1 m`), so `tBody2` must keep
+   `tDSave_torn`'s `τ` there and use `tGRel_recv` then `tGRel_save` ("as 1" in R3-27). So build `tBody2` from
+   `TDisc`'s shapes as `tBody_img` does (its `recv`/`i = 1` case has `hd`), not from `tTailOk`.
+
+### R3-28 handoff
+
+**State.** Branch `row3-item3-wip/2026-11-28`, HEAD = this commit. `ReadsBack.lean`: N1, `tLemmaA`, `tGRel` with the
+per-op lemmas above; one marked `sorry` (N2). No `TDisc`, `TopLevelDefs`, top-level, axiom or trusted change; no new
+`sorry`. No lean-check server left on fk-lean2 (stopped).
+**Next, in order** (R3-27's plan, with the corrections above):
+1. Split of `TDisc σ0 B σ` at any position `j ≤ |B|`: a step boundary (`B = B1 ++ B2`, `TDisc σ0 B1 σj`, and `B2`
+   disciplined from `σj`: likely a `TDisc`-from-`σj` form, or prove `tBody2` by induction carrying the split), or inside
+   a `recv` after its record (`σj = walSaveSnap σ1 m`, then the `Save` alone).
+2. `tBody2 σ0 I'` (shapes full / torn / tail-filtered / tail-kept): from `tT R σ0` and `tGRel M σ0 R G` (or a fresh `G`
+   at any `j`, `R.b ≤ M`), kept records `≤ M`: where `G`'s fold of the kept records succeeds, `R`'s does, ending
+   `tT R' σ'` and `tGRel M σ' R' G'`. Ops: `tGRel_save` (+`tT_save`), `tGRel_own` (+`tT_own`), `tGRel_recv`
+   (+`tT_hi`), filtered records leave both unchanged (`m > c ≥ M`, `R`/`G` skip it), tails as above.
+3. `tInvG`, `tInvG_step` (risky moved from `σ'` to `σI` by `σI.last = σ'.last`), `Reach.invG`, N2 (M1 from
+   `walNewestPair` max, M2 from `walNameBound_witness`/`walMaxSnap_mem`).
+4. Then R3-26's port list.
