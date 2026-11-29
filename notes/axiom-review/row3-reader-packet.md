@@ -1049,3 +1049,51 @@ violations/harness errors (expected 0) here.
    `--packages`). The host worktree is not a git checkout of HEAD: sync with `git diff --name-only 2062e832de HEAD`
    plus the working changes (R3-15 did, through `3b1e5d54ae`); a truncated
    `.lake/build/ir/.../apply/AuthDerive.setup.json` (from a disk-full) was removed there.
+
+## R3-16 (2026-11-29): SimFold ported; the tester's torn-`Save` argument is false under the fixed reader
+
+Commit `17bcd2290a` (pushed). No axiom, no trusted text changed; two `sorry`s added, on false statements
+(marked in the files, the pre-fix proofs kept in comments).
+
+**Differential runs.** `TestRobust`, `ref.go` changed, against the fixed fork `fff4e9f06` (`/shared/tmp/r315runs.out`): posix -fz -fn -purgeok (50 chains, 345 incarnations), the same -target (50, 341), kill -purgeok -target (50, 350), ordered -fz -fn -purgeok seed 1001 (50, 350), posix -fz -fn -purgeok -killpl 0.3 -killtarget seed 2001 (30, 201): harness errors 0, violations 0 in all five; all PASS. With R3-15's `TestDirOk`/`TestMainCheck`/`TestDebugImage`, coordinator-E's condition 3 is met.
+
+**Done.** `SimFold` (`-a --fast`, 0 errors but the `sorry`): `readEnt_rel`/`readEnts_rel` over the pair (the
+guide's `Save` starts from the flag off, `gStep`'s `walFoldChkFrom G [save]`, so it never runs past the end and
+the related fold `R`'s flag is irrelevant: any `dR`, and the guide's flag stays `false`), `save_rel` (any `dR`),
+new `save_any`, `gFold_remask_filter` and `fold_bound` over any flag, `readEnt_last_ge`/`readEnts_last_ge` from
+the flag off, `save_fail` (flag off). `ReadsBack.tDSave_torn` ported. `ReadsBack` and `Defs` check (`--fast -a`).
+`Defs`' model against `ref.go` point for point: `tReadEnt` = `readEnt` (at or below the base: `([], false)`;
+past the end: kept with the flag while set, else fail; else take `off` and append, flag kept; `e - b - 1` does not
+wrap since `e > b`), `tSnapDisc` = `walSnapDisc` (computed before `tSaveSnap`, as `walFoldChk`/`walReadFrom` do),
+`tFoldChkFrom`/`tReadFrom` thread the flag from `false` as `walFoldChk`/`walReadFrom` do. The `Save`'s hard state
+is updated before its entries in Go, after in Lean: no difference (`readEnt` reads only the base). Matches.
+
+**STOP: `SimFold.readAll_bad` and `ReadsBack.walRead_bad` are false** (so `ReadsBack.tSim_img`'s left disjunct is
+too). They say: after a guide history `L` (to `σ1`), a received snapshot's record `m` above `σ1`'s commit and last
+index, then a torn `Save` (zero hard state, entries above `m`), `ReadAll` fails (and `walRead = none`). With the
+flag, it succeeds whenever the fold's flag is on at the torn `Save`. Counterexample, computed from the approved
+definitions (`readEnt`, `walSnapDisc`, `walSaveSnap`): `L` = `Save(commit 0, ents 1..3)`, `(snap 3, true)` (a
+received snapshot: `3 ≥ last 3`), `Save(commit 3, ents 4,5)`; then `snap 10`, torn `Save(⟨0,0,0⟩, [11])`. `walRead`
+(commit 3): snap 3 is kept, applied at commit 0 < 3, so the entries are cleared, base 3, flag on; entries 4, 5
+append (above the base, flag kept); snap 10 is filtered; entry 11 is past the end (`11-3-1 = 7 > 2`) and dropped
+under the flag. `walRead = some ⟨hs commit 3, base 3, ents [4,5]⟩`, and `ReadAll` from position 0 the same. The
+fixed Go `ReadAll` does this on purpose (entries after a discarded snapshot). Not yet confirmed by a Go run of the
+real WAL (next session: one test writing this WAL with the fork's `wal`, `ReadAll` must succeed with ents 4,5).
+The guide itself (`gFold`, flag off at every `Save`) fails on the torn entry, so neither of `tSim_img`'s
+disjuncts holds: `ReadAll` succeeds and `gFold walFresh (tRestartG I)` is `none`.
+
+**Design needed (before more Lean).** `tSim`'s images now include a third kind: a good guide prefix followed by
+the received record and a torn `Save` whose entries the read drops. Options: (a) a third disjunct of `tSim_img`
+for it, with `walRead I = walRead (prefix)` (the snap record filtered, the zero hard state a no-op, the entries
+dropped), and `tSim_restart` starting the new `tSimAt` from the prefix's guide with the two trailing records as an
+ignored tail (the guide would need a "dropped torn `Save`" step: `gStep` on a `Save` marked `false` that succeeds
+when its entries are all past the end and the flag is on, which means the guide carries the flag); (b) the guide
+carries the flag throughout (`gFold` over `StorContents × Bool`, its `Save` step the flagged fold) and `SRel`
+relates the flags (`dG → dR` fails: `R` clears its flag at an entry at or below its higher base while `G` keeps
+it, then `R` appends where `G` drops; needs a premise or a weaker `SRel`). (a) looks smaller. Either changes
+`tSimAt`/`tSim` (internal definitions of the tester's proof, not trusted text).
+
+**Not done.** `MemberSim`, `RefLemmas`, `RestartPure`/`RestartOk`/`RestartLive`, `walFold`, `walSaveSnap`, the
+`readEnt`/`walFoldChk`/`walReadFrom` specs and proofs, the new `walSnapDisc` spec and proof, `gen-link --durable`;
+the leaves build (task 3) and `tcb-report --check` (the two new `sorry`s would show; the WalTester roots are not
+buildable until the port is done). The host worktree (fk-lean2) is synced to `17bcd2290a`.
