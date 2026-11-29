@@ -354,6 +354,92 @@ theorem send_ok (hs : s.Within b) {ev : Event} (he : ev.NumsOk) (n : Str) :
               ‹s.snapReq _ = Except.ok _›
            exact a2_sawc_succ hs hw hr.1 hfl' hx))
 
+/-! ## `StoreEntries`, `DeleteSuffix` -/
+
+theorem a2_factsHas_of {m : Fact} {c d : Bool} (h : ¬(!(factsHas s.msgs m && c && d)) = true) :
+    factsHas s.msgs m = true := by
+  revert h; cases factsHas s.msgs m <;> simp
+
+theorem a2_notnot {p : Prop} [Decidable p] (h : ¬(!decide p) = true) : p := by simpa using h
+
+theorem a2_bne {α : Type} [BEq α] [LawfulBEq α] {a c : α} (h : ¬(a != c) = true) : a = c := by
+  simpa using h
+
+theorem a2_storeEntries_ok {k : Nat} {m : Fact} {q : Int} (hs : s.Within b) :
+    OkP (s.storeEntries k m q) (SuccIn b) := by
+  unfold State.storeEntries
+  okp2
+  all_goals first
+    | (guard_target =ₛ SuccIn b none; exact SuccIn.none _)
+    | skip
+  all_goals (
+    rename_i hf _ _ _ _ hq _ _ _ hp _ hes
+    have hm := msgs_fact hs (a2_factsHas_of hf)
+    have hq := a2_notnot hq
+    have hp := a2_bne hp
+    have h1 := subSeq_length_le hes
+    have h2 := logWithin_subSeq hm.1.2.2.2.2.2.1 hes
+    have hl := log_in hs k
+    have hlast := fact_last_in hm
+    have hf2 := hm.2
+    refine SuccIn.some ?_
+    within_parts hs
+    · refine setAt_P hs.confirmed ⟨hm.1.1, hlast⟩
+    · refine setAt_P hs.log ⟨?_, ?_⟩
+      · simp only [concat, List.length_append]
+        rw [Int.max_eq_right (by omega)] at h1
+        omega
+      · intro e he; simp only [concat, List.mem_append] at he
+        rcases he with he | he
+        · exact hl.2 e he
+        · exact h2.2 e he)
+
+theorem a2_deleteSuffix_ok {k : Nat} {m : Fact} {q : Int} (hs : s.Within b) :
+    OkP (s.deleteSuffix k m q)
+      (fun o => ∀ s', o = some s' → s'.Within b ∧ m.prevLogIndex + q ≤ (s.log[k]!).length) := by
+  unfold State.deleteSuffix
+  okp2
+  all_goals first
+    | (intro s' h; cases h; done)
+    | skip
+  all_goals (
+    rename_i hf _ _ _ _ hq _ _ _ hp _ _ _ _ _ _ _ hsub
+    have hm := msgs_fact hs (a2_factsHas_of hf)
+    have hq := a2_notnot hq
+    have hp := a2_notnot hp
+    have hl := log_in hs k
+    have h2 := logWithin_subSeq hl hsub
+    have hpi := hm.1.2.2.2.1
+    intro s' h; cases h
+    refine ⟨?_, hp⟩
+    within_parts hs
+    · refine setAt_P hs.confirmed ⟨hm.1.1, ?_⟩
+      dsimp only
+      have := hl.1; unfold numIn numBound at *; omega
+    · exact setAt_P hs.log h2)
+
+/-! ## `LogStore` -/
+
+theorem logStore_ok (hs : s.Within b) {ev : Event} (he : ev.NumsOk) (n : Str) :
+    OkP (s.logStore n ev) (SuccIn (b + ev.weight)) := by
+  have hw : b + 1 ≤ b + ev.weight := by unfold Event.weight; omega
+  have hwe : b + ev.entries.length + 1 ≤ b + ev.weight := by
+    unfold Event.weight Event.size; omega
+  unfold State.logStore
+  okp2
+  all_goals first
+    | (guard_target =ₛ SuccIn (b + ev.weight) none; exact SuccIn.none _)
+    | (refine SuccIn.some ?_
+       within_parts (hs.mono (show b ≤ b + ev.weight by omega))
+       have := setAdd_length s.ready n; have := hs.ready_len; omega)
+    | (rename_i ns heq
+       exact remember_succ (B := b + ev.weight) hs (by omega)
+         ((leaderAppend_within hs he.2.2.2.2.2.2.2.2.2.1 heq).mono hwe))
+    | (rename_i ns hx
+       exact remember_succ (B := b + ev.weight) hs (by omega)
+         ((witnesses_P (P := fun w => w.Within b) hx
+           (fun m _ w hw => a2_storeEntries_ok hs (some w) hw w rfl)).mono (by omega)))
+
 end WOps
 end HraftCheck
 end EtcdGrove
