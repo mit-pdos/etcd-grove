@@ -1770,3 +1770,41 @@ per-op lemmas above; one marked `sorry` (N2). No `TDisc`, `TopLevelDefs`, top-le
 3. `tInvG`, `tInvG_step` (risky moved from `σ'` to `σI` by `σI.last = σ'.last`), `Reach.invG`, N2 (M1 from
    `walNewestPair` max, M2 from `walNameBound_witness`/`walMaxSnap_mem`).
 4. Then R3-26's port list.
+
+## R3-29 (2026-11-29): N2 `tSim_readOk` proved; `ReadsBack.lean` has no `sorry`
+
+**Lean** (`ReadsBack.lean`, three new sections above N2; fk-lean2 `etc/lean-check.py -a`, fresh, kernel included:
+0 errors, no `sorry` in the file; `#print axioms tSim_restart` = `propext, Classical.choice, Quot.sound`; commit
+`61fd4439a4`). R3-27's plan with R3-28's corrections, in this form (statements unchanged; all internal):
+- `tGR M R G dR dG`: `tGRel` with the risky disjunct's `σ.last ≤ R.b` read as `R.last ≤ R.b` (a risky `R` is
+  empty, so equivalent under `tT R σ`: `tGR_of_tGRel`, `tGRel_of_tGR`). The invariant and the body's post carry
+  no discipline state, so the shape-dependent `σ'` question (τ vs σ1 in the tail) disappears.
+- **No split of `TDisc`.** `tPair M c σ0 L σ` states the body from **any position `j` of the unfiltered `L`**:
+  if the records before `j` are kept (`≤ c`), `R`'s fold of `(L.take j).filter c` succeeds, and from any `G` with
+  `tGR` there, where `G`'s fold of `(L.drop j).filter c` succeeds (its records `≤ M`), `R`'s does with `tT _ σ` and
+  `tGR`. Proved by snoc steps: `tStepR`/`tStepG` per operation (`tStep_save`, `_own`, `_recv`, `tStepG_tornHi`),
+  `tPair_snoc` (a kept op; past a dropped record only the `G` step is needed, since no later `j` is asked for),
+  `tPair_snocDrop`. The "records before `j` kept" premise is what excludes a fresh `G` after a dropped record.
+- `tPair_disc`; `tBody2 σ0 I'` (commit ≥ start's, and `∀ c ≥ c_I', ∀ M ≤ c, ∃ σ, tPair M c σ0 I' σ`) for every
+  image: `tBody2_full`, `_torn`, `_tail` (received record kept: `tStep_recv`; dropped: `tPair_snocDrop`),
+  `_tailTorn` (R3-28's correction 2: kept, `tStep_recv` then `tStep_save` on `tDSave_torn`'s `τ`; dropped,
+  `tStepG_tornHi` with `e > M + 1`), `tBody2_img`, `tBody2_imgT`.
+- `tInvG A` (R3-27's, as an implication: where `G` from `tG0 A k s` folds, `F_c(A)` does with `tGR`); M2 is
+  `≤ s.1` (weaker than R3-27's `<`, enough: only `R.b ≤ M` is used). `tGBody`: `k ≤ |A|` by `tInvG A` then `tPair`
+  at 0; `k > |A|` by `tInvG A` at `k = |A|` (so `F_c(A)` succeeds; `tT` from `tInv`), then a fresh `G` at
+  `j = k - |A|` (`tGR_fresh`: `R_j.b ≤ M` by `walFoldChkFrom_b_le`, the hard states by `walHsStep_filter`).
+  `tInvG_step`, `Reach.invG` (`tInvG_nil`).
+- N2: `tReadAt_M1` (`s.1 ≤ c_I`, kept records after `k` `≤ s.1`, from `walNewestPair_mem`/`_max` on
+  `walValidSnaps`), `tReadAt_M2` (`tLemmaA`'s first half), then `tGBody` at `c = c_I` with `G = walReadAt`'s fold.
+- Unused now: `tLemmaA` (N2 does not go through it). Kept; a cleanup candidate.
+
+### R3-29 handoff
+
+**State.** Branch `row3-item3-wip/2026-11-28`, HEAD = this commit. `ReadsBack.lean`: N1 and N2 proved, no `sorry`;
+`tSim_readsBack`, `tSim_restart`, `tSim_restartRead` rest on the standard axioms only (in this file). No `TDisc`,
+`TopLevelDefs`, top-level, axiom or trusted change; no new `sorry`/opaque. No lean-check server left on fk-lean2.
+Not checked: anything importing `ReadsBack` (`RestartOk.lean` still blocked by `RefLemmas.lean:96`, R3-25's note).
+**Next, in order.**
+1. R3-26's port list: `RefLemmas` (unblocks checking `RestartOk.tCandOk_readsBack`, which discharges `hmax`),
+   `walFoldChk.lean`, `walReadFrom.lean`, `MemberSim`, R3-17's files, `etc/gen-link.py --durable`, the leaves build.
+2. Cleanup (optional): `tLemmaA` unused; `tBody` (N1) and `tBody2` overlap (N1 could read `tPair` at `j = 0`).
