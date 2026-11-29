@@ -11,6 +11,7 @@ module
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__Get
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__GetV
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__List
+public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__ListV
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__OptimisticDelete
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Client__OptimisticPut
 public import Proof.go_etcd_io.etcd.client.v3.Cmp__Clone
@@ -165,9 +166,13 @@ theorem Client.wp_Get [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.Get.wp_proof Client.wp_GetV client.client_range_any_law_holds
 
+theorem Client.wp_ListV :
+    EtcdGrove.kubernetes.Client.List.specV (GF := GF) (hG := hG) :=
+  EtcdGrove.kubernetes.Client.List.wp_proofV v3.wp_WithRev v3.wp_WithLimit v3.wp_WithRange v3.wp_GetPrefixRangeEnd
+
 theorem Client.wp_List [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.List.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.kubernetes.Client.List.wp_proof v3.wp_WithRev v3.wp_WithLimit v3.wp_WithRange v3.wp_GetPrefixRangeEnd client.client_range_any_law_holds
+  EtcdGrove.kubernetes.Client.List.wp_proof Client.wp_ListV client.client_range_any_law_holds
 
 theorem wp_kvFromTxnResponse :
     EtcdGrove.kubernetes.kvFromTxnResponse.spec (GF := GF) (hG := hG) :=

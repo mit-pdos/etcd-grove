@@ -41,8 +41,9 @@ kvFromTxnResponse: ResponseOp__GetResponseRange
 # `Client.Get.spec` is its instance at `inProcView` (`inProc_rangeLaw` from `client_range_any`'s law)
 Client__Get: Client__Get+V =client.client_range_any_law_holds
 Client__Get+V: WithRev WithLimit
-# (k8s 7e-1) List: a hypothesis until 7e-1
-Client__List: WithRev WithLimit WithRange GetPrefixRangeEnd =client.client_range_any_law_holds
+# (K8-61) List the same: `Client__List+V` (`Client.List.specV`), the in-process spec its instance
+Client__List: Client__List+V =client.client_range_any_law_holds
+Client__List+V: WithRev WithLimit WithRange GetPrefixRangeEnd
 Client__OptimisticPut: v3_WithLease OpPut OpGet ModRevision v3_Compare kvFromTxnResponse kv__Txn txn__If txn__Then txn__Else =etcd_txnlin.txn_Commit_st_law_holds
 Client__OptimisticDelete: OpDelete OpGet ModRevision v3_Compare kvFromTxnResponse kv__Txn txn__If txn__Then txn__Else =etcd_txnlin.txn_Commit_st_law_holds
 # the constructor (stage 6e): `New(cfg)`, over the client's (`@`)
