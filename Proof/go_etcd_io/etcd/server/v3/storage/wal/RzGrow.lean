@@ -524,7 +524,8 @@ theorem rzGrow_pure {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino}
     (hW : WalsOk C Mr R jr s Ls cl n) (hd : s.wal !! dir = some d) (hl : Ls !! dir = some lay)
     (hs : lay.segs = pre ++ [g0]) (habs : ∃ ents, WalAbsD C Mr d lay ents)
     (hgrow : g0.om.size ≤ tg) (htg : tg ≤ g0.om.hi) (hwr : lay.wr ≤ tg)
-    (hlo : min g0.om.lo tg ≤ lay.wr) (hk : 0 < k) (htcz : g0.om.TcZ) :
+    (hlo : min g0.om.lo tg ≤ lay.wr) (hk : 0 < k) (htcz : g0.om.TcZ)
+    (hS : (segStream C Mr d lay.cuts lay.cuts.length).length = lay.wr) :
     WalsOk C Mr R jr s (<[dir := tailLay lay pre (rzSeg g0 tr tg k) lay.wr]> Ls) cl n ∧
       (∀ K c, DirKeysOk C Mr jr s Ls cl n K c →
         DirKeysOk C Mr jr s (<[dir := tailLay lay pre (rzSeg g0 tr tg k) lay.wr]> Ls) cl n K c) := by
@@ -536,7 +537,7 @@ theorem rzGrow_pure {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino}
       hndF (by simp [hs]) hsz.symm (by omega) hgrow htg hk htcz
   refine ⟨walsOk_tailA hW hd hl hs rfl rfl (by simp [rzSeg, hcut]) (fun ents' h => ?_) hstep,
     fun K c h => dirKeysOk_tailA hW hd hl hstep h⟩
-  exact walAbsD_rzStart h hs hwr hlo htg (segBytesX_rzGrow hk hgrow htg hsz.symm htcz.1)
+  exact walAbsD_rzStart h hs hwr hlo htg (segBytesX_rzGrow hk hgrow htg hsz.symm htcz.1) (Nat.le_of_eq hS)
 
 /-- **A growth's landing**: `WalsOk` and the directory keys of the layout with the tail landed
 (`rzLandG`), from the in-flight one. -/

@@ -267,7 +267,7 @@ theorem walTail_truncSupR (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
             · exact absurd (SegExact.of_os hsz h) hx
             · rw [hwrl']; exact h
           rw [← hwrl']
-          exact rzStart_pureK walCodec_ok hW hd hl hs ⟨ents, habs⟩ hcut0 hZ (fun _ => hS') hB hn.1 hn.2 hlo
+          exact rzStart_pureK walCodec_ok hW hd hl hs ⟨ents, habs⟩ hcut0 hZ hS' hB hn.1 hn.2 hlo
         · exact absurd hZ0 hnZ
       · obtain ⟨h1, h2, h3⟩ := rzStart_pureRT walCodec_ok hW hd hl hs ⟨ents, habs⟩ hcut0 hR0 hS' hn.1 hn.2
           (by rw [hwrl']; exact hwt) htg

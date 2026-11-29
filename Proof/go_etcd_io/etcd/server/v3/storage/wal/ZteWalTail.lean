@@ -310,13 +310,13 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail (Mr : Wa
       (fun m => LoWr m o0) $$ []
   · rw [hT]; unfold growTie
     iapply walTail_truncSup Mr R jr r dir γ (some (k, false)) H md cuts o0 i
-      (fun _ _ => hS) $$ Hinv
+      hS $$ Hinv
   ihave #Hgs : os.truncSup (growTie (W := W) dir γ k H md cuts o0 i) i m.size
       (fun m' => m'.lo ≤ o0 ∧ m'.size ≤ m.size) $$ []
-  · iapply walTail_truncSupG Mr R jr r dir γ k H md cuts o0 i m.size (by omega) $$ Hinv
+  · iapply walTail_truncSupG Mr R jr r dir γ k H md cuts o0 i m.size (by omega) hS $$ Hinv
   ihave #Hfs : fallocSup (growTie (W := W) dir γ k H md cuts o0 i) i m.size
       (fun m' => m'.lo ≤ o0 ∧ m'.size ≤ m.size) $$ []
-  · iapply walTail_fallocSup Mr R jr r dir γ k H md cuts o0 i m.size (by omega) $$ Hinv
+  · iapply walTail_fallocSup Mr R jr r dir γ k H md cuts o0 i m.size (by omega) hS $$ Hinv
   ihave HK : growTie (W := W) dir γ k H md cuts o0 i $$ [Hk Hv]
   · unfold growTie; rw [walTailKeyL_some]; iframe
   ihave Hbd : osBytes i (W64 (o0 : Int)).toNat (DFrac.own (1 : Qp).half) (bs.drop o0) $$ [Hbd]

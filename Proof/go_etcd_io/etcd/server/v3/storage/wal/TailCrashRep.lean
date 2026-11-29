@@ -562,7 +562,7 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         obtain ⟨q', hq', -, hq0, hpr⟩ := h1 p (Nat.le_refl _) (by omega)
         have hpm := (latestAt_mem hq').1
         obtain ⟨-, -, -, -, -, -, -, -, -, hWC⟩ := habs.lastWin g hg
-        rcases hWC p hpw (by omega) q' hpm with h | ⟨-, h⟩ | ⟨h, -⟩
+        rcases hWC p hpw (by omega) q' hpm with h | ⟨-, h, -⟩ | ⟨h, -⟩
         · rw [h] at hq0; exact absurd hq0 (Nat.lt_irrefl 0)
         · exact hpr h
         · omega
@@ -746,19 +746,20 @@ theorem rzStart_pureR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {
     (hcut : g0.om.cut = none)
     (hZR : TailZeros lay ∨ (RepOld lay ∧ (segStream C Mr d lay.cuts lay.cuts.length).length = lay.wr))
     (hB : TailBound C Mr d lay) (hk : 0 < k)
-    (htcz : g0.om.TcZ) (hlo : ¬ SegExact g0 → g0.om.lo ≤ lay.wr) :
+    (htcz : g0.om.TcZ) (hlo : ¬ SegExact g0 → g0.om.lo ≤ lay.wr)
+    (hS0 : (segStream C Mr d lay.cuts lay.cuts.length).length ≤ lay.wr) :
     WalsOk C Mr R jr s (<[dir := tailLay lay pre (rzSeg g0 true lay.wr k) lay.wr]> Ls) cl n ∧
       (∀ K c, DirKeysOk C Mr jr s Ls cl n K c →
         DirKeysOk C Mr jr s (<[dir := tailLay lay pre (rzSeg g0 true lay.wr k) lay.wr]> Ls) cl n K c) := by
   rcases hZR with hZ | ⟨hR, hS⟩
-  · exact rzStart_pure hC hW hd hl hs habs hcut hZ hB hk htcz hlo
+  · exact rzStart_pure hC hW hd hl hs habs hcut hZ hB hk htcz hlo hS0
   obtain ⟨ents, habs⟩ := habs
   obtain ⟨hsz, -, -, hhi, -⟩ := habs.metas g0 (by rw [hs]; simp)
   obtain ⟨-, -, -, hwb, -⟩ := habs.lastWin g0 (by rw [hs]; simp)
   have habs' : ∀ ents', WalAbsD C Mr d lay ents' →
       WalAbsD C Mr d (tailLay lay pre (rzSeg g0 true lay.wr k) lay.wr) ents' := fun ents' h =>
     walAbsD_rzStart h hs (Nat.le_refl _) (Nat.min_le_right _ _) (by omega)
-      (segBytesX_rzSeg hk (by omega) hsz.symm (by omega) htcz.1)
+      (segBytesX_rzSeg hk (by omega) hsz.symm (by omega) htcz.1) (Nat.le_of_eq hS)
   have hstep : TailCrashStepF C Mr d lay pre g0 (rzSeg g0 true lay.wr k) lay.wr cl n := by
     intro e0 hF hndF
     have hF' := walAbsD_full_tail habs hF (habs' ents habs) hs rfl rfl hndF rfl rfl (Nat.le_refl _)
@@ -770,14 +771,15 @@ theorem rzStart_pureR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {
 
 /-- **The truncate's first step at the write position, by the tail's right** (`walTail_truncSup`'s start;
 the W7-W12 log, thirteenth session): F-Z by the key; F-Z or `RepOld` (= `TailPend`) lent or registered, not yet zeroed (`rzStart_pureR`), the last kept for the announced tail
-(`repOld_rzCands`); a lent tail's write position the stream's end (`hS`). -/
+(`repOld_rzCands`); the write position the stream's end (`hS`; W1-K: the key's too, so that the
+truncate's zeros lie past the stream). -/
 theorem rzStart_pureK {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {jr : Ino}
     {s : AbsDiskState} {Ls : GMap GoString WalLay} {cl : List Claim} {n : Nat} {dir : GoString}
     {d : WalDur} {lay : WalLay} {pre : List SegG} {g0 : SegG} {k : Nat} {ok : Option (Nat × Bool)}
     (hW : WalsOk C Mr R jr s Ls cl n) (hd : s.wal !! dir = some d) (hl : Ls !! dir = some lay)
     (hs : lay.segs = pre ++ [g0]) (habs : ∃ ents, WalAbsD C Mr d lay ents)
     (hcut : g0.om.cut = none) (hZ : TailZK ok lay)
-    (hS : ok ≠ none → (segStream C Mr d lay.cuts lay.cuts.length).length = lay.wr)
+    (hS : (segStream C Mr d lay.cuts lay.cuts.length).length = lay.wr)
     (hB : TailBound C Mr d lay) (hk : 0 < k)
     (htcz : g0.om.TcZ) (hlo : ¬ SegExact g0 → g0.om.lo ≤ lay.wr) :
     WalsOk C Mr R jr s (<[dir := tailLay lay pre (rzSeg g0 true lay.wr k) lay.wr]> Ls) cl n ∧
@@ -793,7 +795,7 @@ theorem rzStart_pureK {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {
     have hZR : TailZeros lay ∨
         (RepOld lay ∧ (segStream C Mr d lay.cuts lay.cuts.length).length = lay.wr) :=
       hR.elim Or.inl (fun h => Or.inr ⟨h, hS'⟩)
-    obtain ⟨h1, h2⟩ := rzStart_pureR hC hW hd hl hs habs hcut hZR hB hk htcz hlo
+    obtain ⟨h1, h2⟩ := rzStart_pureR hC hW hd hl hs habs hcut hZR hB hk htcz hlo (Nat.le_of_eq hS')
     refine ⟨h1, h2, ?_⟩
     rcases hR with hR | hR
     · exact Or.inl hR
@@ -803,10 +805,10 @@ theorem rzStart_pureK {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {
       obtain ⟨hXl, hXc⟩ := segBytesX_rzSeg (tg := lay.wr) hk (by omega) hsz.symm (by omega) htcz.1
       exact Or.inr (repOld_rzCands hs rfl hR hXl hXc)
   rcases ok with _ | ⟨kk, _ | _⟩
-  · exact ⟨(rzStart_pure hC hW hd hl hs habs hcut hZ hB hk htcz hlo).1,
-      (rzStart_pure hC hW hd hl hs habs hcut hZ hB hk htcz hlo).2, trivial⟩
-  · exact hRK (hS (by simp)) (hZ : TailZeros lay ∨ TailPend lay)
-  · exact hRK (hS (by simp)) (hZ : TailZ0 lay ∧ (TailZeros lay ∨ RepOld lay)).2
+  · exact ⟨(rzStart_pure hC hW hd hl hs habs hcut hZ hB hk htcz hlo (Nat.le_of_eq hS)).1,
+      (rzStart_pure hC hW hd hl hs habs hcut hZ hB hk htcz hlo (Nat.le_of_eq hS)).2, trivial⟩
+  · exact hRK hS (hZ : TailZeros lay ∨ TailPend lay)
+  · exact hRK hS (hZ : TailZ0 lay ∧ (TailZeros lay ∨ RepOld lay)).2
 
 /-- **`RepOld` across the truncate's landing at `wr`** (`segBytesX_rzLand`: the same candidates). -/
 theorem repOld_rzLand {lay : WalLay} {pre : List SegG} {g0 : SegG} {n : Nat}

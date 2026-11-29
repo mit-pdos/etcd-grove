@@ -321,11 +321,11 @@ crash sizes from `lo` on must be the old window's; a later attempt's state has `
 `os.truncSup`). The tie's right `ok` is the key, a lent token of kind `false` (`wal-tc18`: F-Z, or a
 pending tail whose length word at `wr` is zero, `TailZK.zp`; then `rzStart_pureP`), or the pending token
 (kind `true`, `Repair`'s truncate of a torn frame at `wr`: F-Z or `RepOld`, the lent registry's at every
-attempt, `rzStart_pureR`; the W7-W12 log, thirteenth session), a lent one with `wr` the record's stream
-end (`hS`); `rzStart_pureK`. -/
+attempt, `rzStart_pureR`; the W7-W12 log, thirteenth session); `wr` the record's stream end (`hS`, of
+every right since W1-K: the truncate's zeros lie past the stream); `rzStart_pureK`. -/
 theorem walTail_truncSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
     (γ : GName) (ok : Option (Nat × Bool)) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat) (i : Ino)
-    (hS : ∀ kp, ok = some kp → wr = (tailStream Mr H md cuts).length) :
+    (hS : wr = (tailStream Mr H md cuts).length) :
     ⊢ walInv (W := W) walCodec Mr R jr r -∗
       os.truncSup iprop(walTailKeyL (W := W) dir γ ok ∗ tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG))
         i wr (fun m => LoWr m wr) := by
@@ -408,10 +408,8 @@ theorem walTail_truncSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
       rcases hP0 with h | h
       · exact absurd (SegExact.of_os hsz h) hx
       · rw [hwrl']; exact h
-    have hS' : ok ≠ none → (segStream walCodec Mr d lay.cuts lay.cuts.length).length = lay.wr := by
-      intro hon
-      obtain ⟨kp, hkp⟩ := Option.ne_none_iff_exists'.1 hon
-      rw [hwrl', hS kp hkp, hH, hmd, hcuts, tailStream_eq]
+    have hS' : (segStream walCodec Mr d lay.cuts lay.cuts.length).length = lay.wr := by
+      rw [hwrl', hS, hH, hmd, hcuts, tailStream_eq]
     obtain ⟨hW', hDK', hR'⟩ := rzStart_pureK walCodec_ok hW hd hl hs ⟨ents, habs⟩ hcut0 hZ hS' hB hn.1 hn.2 hlo
     rw [hwrl'] at hW' hDK' hR'
     have hFi : ∀ i, i ≠ g0.ino →

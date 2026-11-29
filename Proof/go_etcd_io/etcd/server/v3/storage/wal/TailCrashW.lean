@@ -194,7 +194,7 @@ theorem tailShape_win {S old : List w8} {wr : Nat} (hso : so ≤ wr) (hz0 : z0 �
       rcases List.mem_cons.1 hq with rfl | hq
       · simp at hq0
       · exact (hex q hq).1
-    · rcases hhi b q (by omega) hq with rfl | ⟨-, h1⟩ | ⟨-, h1, -⟩
+    · rcases hhi b q (by omega) hq with rfl | ⟨-, h1, -⟩ | ⟨-, h1, -⟩
       · simp at hq0
       · exact absurd h1 hqr
       · exact h1

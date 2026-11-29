@@ -404,7 +404,7 @@ def growStartP (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)
 `lo ≤ wr` of the state (and, as `walTail_truncSupG`'s, that it is at most `tg` long). -/
 theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
     (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
-    (i : Ino) (tg : Nat) (htg : tg ≤ k) :
+    (i : Ino) (tg : Nat) (htg : tg ≤ k) (hS : wr = (tailStream Mr H md cuts).length) :
     ⊢ walInv (W := W) walCodec Mr R jr r -∗
       fallocSup (growTie (W := W) dir γ k H md cuts wr i) i tg (fun m => m.lo ≤ wr ∧ m.size ≤ tg) := by
   iintro #Hinv
@@ -475,6 +475,7 @@ theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     imod Hcl'
     obtain ⟨hW', hDK'⟩ := rzGrow_pure (tr := false) (k := n) (tg := tg) hW hd hl hs ⟨ents, habs⟩ hsz0
       (by omega) (by omega) (by omega) hn.1 hn.2
+      (by rw [← hwrl, hS, hH, hmd, hcuts, tailStream_eq])
     have hFi : ∀ i, i ≠ g0.ino →
         (<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (false, tg)⟩ : SegFl)]> F) !! i = F !! i :=
       fun i hi => GMap.lookup_insert_ne _ _ (Ne.symm hi)
@@ -637,7 +638,7 @@ theorem walTail_truncGFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
 header), told `lo ≤ wr` of the state and that it is at most `tg` long. -/
 theorem walTail_truncSupG (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
     (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
-    (i : Ino) (tg : Nat) (htg : tg ≤ k) :
+    (i : Ino) (tg : Nat) (htg : tg ≤ k) (hS : wr = (tailStream Mr H md cuts).length) :
     ⊢ walInv (W := W) walCodec Mr R jr r -∗
       os.truncSup (growTie (W := W) dir γ k H md cuts wr i) i tg (fun m => m.lo ≤ wr ∧ m.size ≤ tg) := by
   iintro #Hinv
@@ -711,6 +712,7 @@ theorem walTail_truncSupG (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     imod Hcl'
     obtain ⟨hW', hDK'⟩ := rzGrow_pure (tr := true) (k := n) (tg := tg) hW hd hl hs ⟨ents, habs⟩ hsz0
       (by omega) (by omega) (by omega) hn.1 hn.2
+      (by rw [← hwrl, hS, hH, hmd, hcuts, tailStream_eq])
     have hFi : ∀ i, i ≠ g0.ino →
         (<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (true, tg)⟩ : SegFl)]> F) !! i = F !! i :=
       fun i hi => GMap.lookup_insert_ne _ _ (Ne.symm hi)

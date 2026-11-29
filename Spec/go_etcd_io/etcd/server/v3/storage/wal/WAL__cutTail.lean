@@ -46,12 +46,13 @@ variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 def cutSynced (h : WalHS) : WalHS :=
   { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + h.out.length + h.pend.length }
 
-/-- **The WAL tail's truncate at its write position** (see the file header). -/
+/-- **The WAL tail's truncate at its write position** (see the file header), the stream's end (W1-K: the
+truncate's zeros lie past the stream). -/
 abbrev os.File.Truncate.specWalTail (Mr : WalMarshal) : Prop :=
   ∀ (R : Roots) (jr : Ino) (r : GoString) (f : Loc) (fd : w64) (name dir : GoString) (γ : GName)
     (i : Ino) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (o0 sz : Nat)
     (out : List w8),
-  o0 + out.length ≤ sz →
+  o0 + out.length ≤ sz → o0 + out.length = (tailStream Mr H md cuts).length →
   {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walTailW (W := W) f fd name dir γ i H md cuts o0 sz out TailMetaW }}
     (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Truncate"))
       (Val #(W64 (o0 + out.length))))

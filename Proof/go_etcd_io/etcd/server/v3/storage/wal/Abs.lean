@@ -269,29 +269,35 @@ def TailLast (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (g : S
 /-- **The shape of a candidate `q` of byte `b` of the last segment, at or past the write position,
 in a resize window** (I3b; `TailWin`, W6 log, seventeenth session): the byte under the stream as of
 the generation's start (`old`'s, stamp 0; zero past `old`), a known resize's zero (its stamp among
-`rz`), or the stream's byte, stamped by a write (inside the stream). -/
+`rz`, W1-K: where the stream's byte is zero, the resize's zeros lying past the stream), or the stream's
+byte, stamped by a write (inside the stream). -/
 def WinShape (S old : List w8) (rz : List Nat) (b : Nat) (q : w8 × Nat) : Prop :=
-  q = (old.getD b 0, 0) ∨ (q.1 = 0 ∧ q.2 ∈ rz) ∨ (b < S.length ∧ q.1 = S.getD b 0 ∧ 0 < q.2)
+  q = (old.getD b 0, 0) ∨ (q.1 = 0 ∧ q.2 ∈ rz ∧ S.getD b 0 = 0) ∨
+    (b < S.length ∧ q.1 = S.getD b 0 ∧ 0 < q.2)
 
 theorem WinShape.mono_rz {S old : List w8} {rz rz' : List Nat} {b : Nat} {q : w8 × Nat}
     (h : WinShape S old rz b q) (hrz : ∀ s ∈ rz, s ∈ rz') : WinShape S old rz' b q := by
   rcases h with h | ⟨h1, h2⟩ | h
   · exact .inl h
-  · exact .inr (.inl ⟨h1, hrz _ h2⟩)
+  · exact .inr (.inl ⟨h1, hrz _ h2.1, h2.2⟩)
   · exact .inr (.inr h)
 
-/-- The stream grows (`Save`'s commit): a candidate keeps its shape. -/
+/-- The stream grows (`Save`'s commit): a candidate keeps its shape, inside the stream or with no
+resize's zero known (`rz = []`, the commit's). -/
 theorem WinShape.snoc {S X old : List w8} {rz : List Nat} {b : Nat} {q : w8 × Nat}
-    (h : WinShape S old rz b q) : WinShape (S ++ X) old rz b q := by
-  rcases h with h | h | ⟨h1, h2, h3⟩
+    (h : WinShape S old rz b q) (hb : b < S.length ∨ rz = []) : WinShape (S ++ X) old rz b q := by
+  rcases h with h | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩
   · exact .inl h
-  · exact .inr (.inl h)
+  · rcases hb with hb | hb
+    · refine .inr (.inl ⟨h1, h2, ?_⟩)
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hb, ← List.getD_eq_getElem?_getD, h3]
+    · subst hb; cases h2
   · refine .inr (.inr ⟨by simp; omega, ?_, h3⟩)
     rw [h2, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left h1]
 
-/-- A known resize's zero has the shape. -/
-theorem winShape_rz {S old : List w8} {rz : List Nat} {b n : Nat} (h : n ∈ rz) :
-    WinShape S old rz b ((0 : w8), n) := .inr (.inl ⟨rfl, h⟩)
+/-- A known resize's zero has the shape, where the stream's byte is zero. -/
+theorem winShape_rz {S old : List w8} {rz : List Nat} {b n : Nat} (h : n ∈ rz) (hS : S.getD b 0 = 0) :
+    WinShape S old rz b ((0 : w8), n) := .inr (.inl ⟨rfl, h, hS⟩)
 
 /-- **The candidates of the last segment `g` past the write position `wr`, in a window** (`TailWin`'s
 last conjunct): every byte `g.om` may leave past its bytes is known (`segBytesX g` reaches `hi`), and
@@ -302,12 +308,10 @@ def WinCands (S old : List w8) (wr : Nat) (g : SegG) : Prop :=
     ∀ q ∈ ((segBytesX g).getD b (0, [])).2, WinShape S old g.om.rz b q
 
 /-- The stream grows (`Save`'s commit) over a tail with no resize since the last sync (`g.om.rz = []`,
-the handle's `NoRzW` at the commit: `walTail_append`). The premise is not used yet: it is what
-`WinShape`'s resize case, once restricted to past the stream (`notes/axiom-review/w1-restate.md` §8
-step (4), §11), needs here. -/
+the handle's `NoRzW` at the commit: `walTail_append`): `WinShape`'s resize case is void. -/
 theorem WinCands.snoc {S X old : List w8} {wr : Nat} {g : SegG} (h : WinCands S old wr g)
-    (_hrz : g.om.rz = []) : WinCands (S ++ X) old wr g :=
-  ⟨h.1, fun b hb1 hb2 q hq => (h.2 b hb1 hb2 q hq).snoc⟩
+    (hrz : g.om.rz = []) : WinCands (S ++ X) old wr g :=
+  ⟨h.1, fun b hb1 hb2 q hq => (h.2 b hb1 hb2 q hq).snoc (.inr hrz)⟩
 
 /-- **The last segment `g` in a resize window** (I3b; `WalAbsD.last`): `TailLast`'s `ByteOk` below the
 least crash size `lo` only (W6 log, twenty-fourth session: was below `wr`; a write past the size from an
@@ -431,7 +435,7 @@ theorem WinW.mono_rz {S old : List w8} {rz rz' : List Nat} {b : Nat} {x : ByteG}
 /-- The stream grows (`Save`'s commit): a byte inside the stream keeps `WinW`. -/
 theorem WinW.snoc {S X old : List w8} {rz : List Nat} {b : Nat} {x : ByteG}
     (h : WinW S old rz b x) (hb : b < S.length) : WinW (S ++ X) old rz b x := by
-  refine ⟨?_, fun q hq => (h.2 q hq).snoc⟩
+  refine ⟨?_, fun q hq => (h.2 q hq).snoc (.inl hb)⟩
   rw [h.1, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left hb]
 
 /-- **The bytes of the last segment written in a resize window** (`WinLast`; W6 log, twenty-fourth

@@ -322,10 +322,10 @@ theorem PastZ.of_tcFrom {m M : Fs.OsMeta} {s : Nat} (h : PastZ m) (hf : Fs.TcFro
 
 /-- **A candidate known at or past `hi` has the window's shape** (W6 log, twenty-third session, task 1):
 with `PastZ` and `old` no longer than `hi` (`WalAbsD.oldHi_any`), a zero stamped 0 there is `old`'s byte
-(zero past `old`), a zero of a known resize `winShape_rz`'s. What the writer past the size needs of the
+(zero past `old`); with no resize known (`m.rz = []`, the handle's `NoRzW`) nothing else. What the writer past the size needs of the
 bytes it grows over (`pwTail`'s `m.pc b`). -/
-theorem PastZ.winShape {m : Fs.OsMeta} (h : PastZ m) {S old : List w8} (hold : old.length ≤ m.hi)
-    {b : Nat} {c : Fs.Cands} (hb : m.hi ≤ b) (hc : m.pc b = some c) :
+theorem PastZ.winShape {m : Fs.OsMeta} (h : PastZ m) (hrz : m.rz = []) {S old : List w8}
+    (hold : old.length ≤ m.hi) {b : Nat} {c : Fs.Cands} (hb : m.hi ≤ b) (hc : m.pc b = some c) :
     ∀ q ∈ c, WinShape S old m.rz b q := by
   intro q hq
   obtain ⟨h1, h2⟩ := h b c hb hc q hq
@@ -334,7 +334,7 @@ theorem PastZ.winShape {m : Fs.OsMeta} (h : PastZ m) {S old : List w8} (hold : o
     have e : old.getD b 0 = 0 := by
       rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; rfl
     rw [e, ← h1, ← h2]
-  · exact .inr (.inl ⟨h1, h2⟩)
+  · rw [hrz] at h2; cases h2
 
 /-- **No resize since the last sync** (W1-H, mechanism A of `notes/axiom-review/w1-restate.md` §8): the
 client knows of no resize's zeros on the tail. True of a handle's tail but between `cut`'s truncate and its

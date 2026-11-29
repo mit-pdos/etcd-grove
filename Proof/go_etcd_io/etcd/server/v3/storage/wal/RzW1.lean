@@ -44,12 +44,14 @@ variable [GooseExts]
 
 /-- **A window's candidates across a step that appends known resizes' zeros** (a resize's first step,
 `segBytesX_rzSeg`/`_rzGrow`): `segBytesX` as long, `hi` no higher, each candidate list the old one or
-with a zero stamped by a resize `g'` knows; `g'` knows `g`'s stamps. -/
+with a zero stamped by a resize `g'` knows; `g'` knows `g`'s stamps; the stream zero from `wr` on (W1-K:
+the resize's zeros past the stream). -/
 theorem WinCands.rz {S old : List w8} {wr : Nat} {g g' : SegG} (h : WinCands S old wr g)
     (hhi : g'.om.hi ≤ g.om.hi) (hlen : (segBytesX g').length = (segBytesX g).length)
     (hcand : ∀ b, b < (segBytesX g).length →
       RzCands g'.om.rz ((segBytesX g).getD b (0, [])).2 ((segBytesX g').getD b (0, [])).2)
-    (hrz : ∀ s ∈ g.om.rz, s ∈ g'.om.rz) : WinCands S old wr g' := by
+    (hrz : ∀ s ∈ g.om.rz, s ∈ g'.om.rz) (hS : ∀ b, wr ≤ b → S.getD b 0 = 0) :
+    WinCands S old wr g' := by
   obtain ⟨h1, h2⟩ := h
   refine ⟨by omega, fun b hb1 hb2 q hq => ?_⟩
   rw [hlen] at hb2
@@ -58,7 +60,7 @@ theorem WinCands.rz {S old : List w8} {wr : Nat} {g g' : SegG} (h : WinCands S o
   · rw [e] at hq
     rcases List.mem_append.1 hq with hq | hq
     · exact (h2 b hb1 hb2 q hq).mono_rz hrz
-    · simp only [List.mem_singleton] at hq; subst hq; exact winShape_rz hn
+    · simp only [List.mem_singleton] at hq; subst hq; exact winShape_rz hn (hS b hb1)
 
 /-- **A window's candidates across a step that keeps `segBytesX`'s candidates** (a resize's landing,
 `segBytesX_rzLand`/`_rzLandG`): the old candidates a prefix of the new ones' (position by position),

@@ -226,7 +226,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   wp_call
   (try wp_auto)
   wp_apply (os.File.Truncate.wp_specWalTail (W := W) Mr wp_Truncate R jr r f fd name dir h.γ h.ino h.H h.md
-    h.cuts h.o0 (max h.sz (h.o0 + (h.out ++ h.pend).length)) (h.out ++ h.pend) (Nat.le_max_right _ _))
+    h.cuts h.o0 (max h.sz (h.o0 + (h.out ++ h.pend).length)) (h.out ++ h.pend) (Nat.le_max_right _ _)
+    (WalHS.split_rest0 hsplit hrest).2)
     $$ [Hf Hfdo Hoff Htk Hm Hbs Hv] as %terr Htr
   · iframe Harea
     iunfold walTailW

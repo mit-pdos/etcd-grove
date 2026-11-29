@@ -41,14 +41,16 @@ theorem walsOk_self {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino} {s :
   exact ⟨hW, fun _ _ h => h⟩
 
 /-- **The truncate's first step at the write position**: `WalsOk` and the directory keys of the
-layout with the tail announced (`rzSeg`), from the old. -/
+layout with the tail announced (`rzSeg`), from the old; the stream ending at `wr` (W1-K: the
+truncate's zeros past it). -/
 theorem rzStart_pure {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {jr : Ino}
     {s : AbsDiskState} {Ls : GMap GoString WalLay} {cl : List Claim} {n : Nat} {dir : GoString}
     {d : WalDur} {lay : WalLay} {pre : List SegG} {g0 : SegG} {k : Nat}
     (hW : WalsOk C Mr R jr s Ls cl n) (hd : s.wal !! dir = some d) (hl : Ls !! dir = some lay)
     (hs : lay.segs = pre ++ [g0]) (habs : ∃ ents, WalAbsD C Mr d lay ents)
     (hcut : g0.om.cut = none) (hZ : TailZeros lay) (hB : TailBound C Mr d lay) (hk : 0 < k)
-    (htcz : g0.om.TcZ) (hlo : ¬ SegExact g0 → g0.om.lo ≤ lay.wr) :
+    (htcz : g0.om.TcZ) (hlo : ¬ SegExact g0 → g0.om.lo ≤ lay.wr)
+    (hS : (segStream C Mr d lay.cuts lay.cuts.length).length ≤ lay.wr) :
     WalsOk C Mr R jr s (<[dir := tailLay lay pre (rzSeg g0 true lay.wr k) lay.wr]> Ls) cl n ∧
       (∀ K c, DirKeysOk C Mr jr s Ls cl n K c →
         DirKeysOk C Mr jr s (<[dir := tailLay lay pre (rzSeg g0 true lay.wr k) lay.wr]> Ls) cl n K c) := by
@@ -60,7 +62,7 @@ theorem rzStart_pure {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
   obtain ⟨hsz, -, -, hhi, -⟩ := h.metas g0 (by rw [hs]; simp)
   obtain ⟨-, -, -, hwb, -⟩ := h.lastWin g0 (by rw [hs]; simp)
   exact walAbsD_rzStart h hs (Nat.le_refl _) (Nat.min_le_right _ _) (by omega)
-    (segBytesX_rzSeg hk (by omega) hsz.symm (by omega) htcz.1)
+    (segBytesX_rzSeg hk (by omega) hsz.symm (by omega) htcz.1) hS
 
 /-- **The truncate's landing at the write position**: `WalsOk` and the directory keys of the layout
 with the tail landed (`rzLand`), from the in-flight one. -/
