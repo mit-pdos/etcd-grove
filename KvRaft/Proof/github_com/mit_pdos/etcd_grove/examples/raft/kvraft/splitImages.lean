@@ -422,14 +422,14 @@ theorem splitImages.wp_proof
   wp_auto
   generalize Hw3 : write3B so ch es = w3
   wp_join iprop(∃ (bl : List GoSlice) (isl : GoSlice),
-      imgs_ptr ↦ isl ∗ isl ↦* bl ∗
+      imgs_ptr ↦ isl ∗ isl ↦* bl ∗ ownSliceCap GoSlice isl (DFrac.own 1) ∗
       ([∗list] b;I ∈ bl;((if ssb then [snapImg M so] else []) ++
         (if cb then cs.map (fun c => imgAppend (chunkBase M so) k (es.take c)) else [])) ++
         (if w3 then [imgSetHardState A M.hs] else []), b ↦* encStor I) ∗
       ownImage bp M ∗ ownImage ap A ∗ before_ptr ↦ bp ∗ after_ptr ↦ ap ∗ st_ptr ↦ sts)
     with [imgs Hil Hilc Hbig HM HA before after st]
   · iexists bl2, isl2
-    iframe imgs Hil HM HA before after st
+    iframe imgs Hil Hilc HM HA before after st
     simp only [Bool.false_eq_true, ↓reduceIte, List.append_nil]
     iframe Hbig
   · icases ownImage_hs bp M $$ HM with ⟨%hsp, Hhs, #HhsO, HMback⟩
@@ -448,15 +448,15 @@ theorem splitImages.wp_proof
     try wp_auto
     wp_join_done
     iexists bl2 ++ [b], isl3
-    iframe imgs Hil HM HA before after st
+    iframe imgs Hil Hilc HM HA before after st
     try simp only [↓reduceIte]
     iapply BigSepL2.bigSepL2_snoc.2
     iframe Hbig Hb
-  iintro ⟨%bl3, %isl3, imgs, Hil, Hbig, HM, HA, before, after, st⟩
+  iintro ⟨%bl3, %isl3, imgs, Hil, Hilc, Hbig, HM, HA, before, after, st⟩
   wp_auto
   iapply HΦ
   iexists bl3, cs
-  iframe Hil HM HA Hsn Hes
+  iframe Hil Hilc HM HA Hsn Hes
   have Hpre : splitPre M so ch A k es cs = ((if ssb then [snapImg M so] else []) ++
       (if cb then cs.map (fun c => imgAppend (chunkBase M so) k (es.take c)) else [])) ++
       (if w3 then [imgSetHardState A M.hs] else []) := by

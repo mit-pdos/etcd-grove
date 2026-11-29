@@ -46,7 +46,8 @@ abbrev splitImages.spec : Prop :=
     (App (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.raft.kvraft.splitImages)) (Val #bp)) (Val #ap)) (Val #sp)) (Val #sl))
       (Val #ch)) (Val #sts))
   {{ (imgs : GoSlice), RET #imgs; ∃ (bl : List GoSlice) (cs : List Nat),
-      imgs ↦* bl ∗ ([∗list] b;I ∈ bl;splitPre M so ch A k es cs, b ↦* encStor I) ∗
+      imgs ↦* bl ∗ ownSliceCap GoSlice imgs (DFrac.own 1) ∗
+      ([∗list] b;I ∈ bl;splitPre M so ch A k es cs, b ↦* encStor I) ∗
       ⌜ChunkCuts es.length cs⌝ ∗
       ownImage bp M ∗ ownImage ap A ∗ snapOpt sp dq so ∗ entsRO sl es }}
 
