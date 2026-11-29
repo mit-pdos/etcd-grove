@@ -32,7 +32,7 @@ theorem EtcdServer.Cleanup.wp_proof
     (Hp : mvcc.api.persistent.law (GF := GF)) (hsh : mvcc.api.shapes.law (GF := GF))
     (hBC : backend.backend.Close.spec (GF := GF) (hG := hG)) :
     EtcdServer.Cleanup.spec (GF := GF) (hG := hG) := by
-  intro s lp kv γ q Pkm stl K γbe d dq W Pk cp X Y
+  intro s lp kv γ q Pkm stl K γbe d dq W Pk cp X Y tg
   haveI := Hp.1
   wp_start as ⟨#Hlf, Hstop, #Hkvf, #Hws, Hmo, Hrds, Hmb, #Hauf, #HaC, Htpa, Hbr, Hbe, Hγbe, #Hb,
     #Hsc, Hopen, HX, #Hreq, #Hcpf, #Hcpok⟩
@@ -73,7 +73,7 @@ theorem EtcdServer.Cleanup.wp_proof
   (try wp_auto)
   ihave #Hbpkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend $$ []
   · iPkgInit
-  wp_apply (hBC d.γB d.P W Pk d.be X Y) $$ [$Hopen $HX] as %berr ⟨HY, %D, Hsv, Hres⟩
+  wp_apply (hBC d.γB d.P W Pk d.be X Y tg) $$ [$Hopen $HX] as %berr ⟨HY, %D, Hsv, Hres⟩
   · iframe #
   (try wp_auto)
   wp_apply sync.RWMutex.wp_Unlock $$ [$Hbl Hbm] as Hbr
@@ -92,7 +92,7 @@ theorem EtcdServer.Cleanup.wp_proof
     iexists D
     iframe Hsv
     icases Hres with (⟨-, Hf⟩ | %Hbad)
-    · ileft; iunfold backend.bClosedM at Hf; iexact Hf
+    · ileft; iexact Hf
     · iright; ipureintro; exact Hbad
   iunfold v3compactor.compactorOk at Hcok
   icases Hcok with ⟨%ci, %Hci, -, #HStop, -, -⟩
@@ -112,7 +112,7 @@ theorem EtcdServer.Cleanup.wp_proof
   iexists D
   iframe Hsv
   icases Hres with (⟨-, Hf⟩ | %Hbad)
-  · ileft; iunfold backend.bClosedM at Hf; iexact Hf
+  · ileft; iexact Hf
   · iright; ipureintro; exact Hbad
 
 end proof
