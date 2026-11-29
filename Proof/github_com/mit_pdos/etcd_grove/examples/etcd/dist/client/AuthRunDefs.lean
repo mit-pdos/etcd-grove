@@ -79,9 +79,9 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **The principals' environment** (see the file header). -/
 def akDistEnv [NetProtoGS] (addrs : List GoString) (Γ : DistView) (γR : ServerRaftNames) : IProp GF :=
   iprop(∃ (γz : GName) (hs : List auth.AuthState) (Lset : List EntryModel) (r : Nat),
-    kvInvOn γR Γ.kv srvAuthSt0 ∗ etcd_auth.akHistInv Γ.kv ∗ authHistFrozen Γ.kv γz hs ∗
+    kvInvOn γR Γ.kv ∗ etcd_auth.akHistInv Γ.kv ∗ authHistFrozen Γ.kv γz hs ∗
     srvReqLogLb γR Lset ∗ watchFloorsD addrs Γ γR Lset ∗
-    ⌜admStates Γ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog Γ.kv srvAuthSt0 Lset = etcd_auth.setupSt r ∧
+    ⌜admStates Γ.kv Lset = hs ∧ kvAuth Γ.kv Lset = etcd_auth.setupSt r ∧
       γR.raft.log = Γ.kv.rlog⌝)
 
 instance akDistEnv_persistent [NetProtoGS] (addrs : List GoString) (Γ : DistView) (γR : ServerRaftNames) :

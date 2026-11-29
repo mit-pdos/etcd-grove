@@ -38,7 +38,7 @@ next endpoint on `Unavailable`), its success the member's check (`txnReadChecked
 operations included). The error arm claims nothing. No revision lower bound for a writing transaction: the
 in-process `etcdTxnSpecMW` gives one only with auth off; the bound was dropped while `kvRevLb` read the
 auth-off model (2026-11-27, `notes/axiom-review/onrevlb-weakening.md`) and is not re-added (since N1b-2
-`kvRevLb`'s `kvModel` is `kvModelOn γk srvAuthSt0`; re-adding waits for N5).
+`kvRevLb`'s `kvModel` is the fold from `srvAuthSt0`; re-adding waits for N5).
 
 **Widened before approval** (F7 S5, 2026-11-26, the lead's approval #50 07:36Z; reviewed SOUND,
 `notes/axiom-review/f7-txn-review.md`, with Go tests in `notes/axiom-review/f7-txn-gotest/`): the write

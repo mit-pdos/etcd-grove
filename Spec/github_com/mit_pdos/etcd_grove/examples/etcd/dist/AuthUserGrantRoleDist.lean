@@ -46,7 +46,7 @@ abbrev Auth_UserGrantRole_dist.spec : Prop :=
       authClientAt cl ap eps V Γ cfg ∗ metadata.outMD ctx om ∗
       ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗
       ⌜strsSizeOk [user, role] ∧ user.length ≤ backend.maxKeySize⌝ ∗
-      histAu γR Γ.kv srvAuthSt0 (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
+      histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
         (irrUserGrantRole user role) Q }}
     (App (App (App (Val (ap @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!!
         go!"UserGrantRole")) (Val #(GoInterface.ok ctx))) (Val #user)) (Val #role))

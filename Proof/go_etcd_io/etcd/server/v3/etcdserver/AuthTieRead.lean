@@ -73,10 +73,10 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 /-- **A frozen history is the KV invariant's**: `hs` is the admin states of the KV invariant's log
 `L` (the view and the invariant's halves agree), whose start's consistent index is at most the
 start's applied index. -/
-theorem authHistFrozen_adm (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState) (γz : GName)
+theorem authHistFrozen_adm (γ : ServerRaftNames) (γk : KVNames) (γz : GName)
     (hs : List auth.AuthState) (E : CoPset) (hE1 : ↑kvN ⊆ E) (hE2 : ↑authHistN ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γ γk st₀ -∗ authHistFrozen γk γz hs ={E}=∗
-      ⌜∃ L, hs = admStates γk st₀ L ∧ uint.Z γk.c0 ≤ uint.Z γ.ai0⌝ := by
+    ⊢ kvInvOn (GF := GF) γ γk -∗ authHistFrozen γk γz hs ={E}=∗
+      ⌜∃ L, hs = admStates γk L ∧ uint.Z γk.c0 ≤ uint.Z γ.ai0⌝ := by
   have h2' : (↑authHistN : CoPset) ⊆ E \ ↑kvN := fun p hp => by
     rw [Iris.Std.LawfulSet.mem_diff]
     exact ⟨hE2 p hp, fun h' => ndot_ne_disjoint nroot (by decide) p ⟨hp, h'⟩⟩
@@ -109,7 +109,7 @@ store's state `last hs` at the index `k`, the store's state at an index `m ≥ k
 theorem authStateAt_setup (E : apply.AEnv GF) (ρ : ReadNames) (γa : auth.AuthNames) (γz : GName)
     (hs : List auth.AuthState) (k m : Nat) (st : auth.AuthState) (E' : CoPset)
     (hγa : E.authMode = .on γa) (hE : authTieReadMask ⊆ E') :
-    srvRaftLogInv ρ.raft ∗ kvInvOn ρ.raft ρ.kv srvAuthSt0 ∗ authHistTie E ρ srvAuthSt0 ∗
+    srvRaftLogInv ρ.raft ∗ kvInvOn ρ.raft ρ.kv ∗ authHistTie E ρ ∗
         authHistFrozen ρ.kv γz hs ∗ auth.authStateAt γa k (hs.getLastD srvAuthSt0) ∗ ⌜k ≤ m⌝ ∗
         auth.authStateAt γa m st ={E'}=∗
       ⌜st = hs.getLastD srvAuthSt0⌝ := by
@@ -132,18 +132,18 @@ theorem authStateAt_setup (E : apply.AEnv GF) (ρ : ReadNames) (γa : auth.AuthN
   imod Hclose $$ [Hcap] with -
   · inext; iexists A₀; iframe HA₀; iexact Hcap
   imod srvReqLogLb_of_rlogLb ρ.raft E' hE0 A₀ $$ Hrl HA₀ with ⟨%L₀, #HL₀, %heqv⟩
-  imod authHistLb_of_reqLogLb ρ.raft ρ.kv srvAuthSt0 L₀ E' hE1 $$ Hkv HL₀ with #Hlb
+  imod authHistLb_of_reqLogLb ρ.raft ρ.kv L₀ E' hE1 $$ Hkv HL₀ with #Hlb
   imod authHistFrozen_prefix ρ.kv γz hs _ E' hE2 $$ Hfz Hlb with %hp
-  imod authHistFrozen_adm ρ.raft ρ.kv srvAuthSt0 γz hs E' hE1 hE2 $$ Hkv Hfz with %Hadm
+  imod authHistFrozen_adm ρ.raft ρ.kv γz hs E' hE1 hE2 $$ Hkv Hfz with %Hadm
   obtain ⟨L, hL, hc⟩ := Hadm
   imodintro
   ipureintro
   -- the history `P` of the KV invariant's log, of which the cap's history is a prefix
-  have he : admStates ρ.kv srvAuthSt0 A₀ = admStates ρ.kv srvAuthSt0 L₀ :=
-    admStates_eqv ρ.raft ρ.kv srvAuthSt0 A₀ L₀ heqv hc
-  have hP : auth.bootState :: admStates ρ.kv srvAuthSt0 A₀ <+: srvHist ρ.kv L := by
+  have he : admStates ρ.kv A₀ = admStates ρ.kv L₀ :=
+    admStates_eqv ρ.raft ρ.kv A₀ L₀ heqv hc
+  have hP : auth.bootState :: admStates ρ.kv A₀ <+: srvHist ρ.kv L := by
     rw [he]; unfold srvHist
-    rw [show auth.bump auth.bootState = srvAuthSt0 from rfl, ← hL]
+    rw [← hL]
     exact (List.prefix_cons_inj _).mpr hp
   have hCP : C <+: srvHist ρ.kv L := p1.trans hP
   have hCP' : C' <+: srvHist ρ.kv L := p2.trans hP
@@ -154,7 +154,7 @@ theorem authStateAt_setup (E : apply.AEnv GF) (ρ : ReadNames) (γa : auth.AuthN
     rw [← ht, List.getElem?_append_left (List.getElem?_eq_some_iff.mp hx).1]
     exact hx
   have hS : srvHist ρ.kv L = auth.bootState :: hs := by rw [hL]; rfl
-  have hne : hs ≠ [] := by rw [hL]; exact admStates_ne_nil _ _ _
+  have hne : hs ≠ [] := by rw [hL]; exact admStates_ne_nil _ _
   have hlast : (srvHist ρ.kv L).getLast? = some (hs.getLastD srvAuthSt0) := by
     rw [hS, List.getLast?_cons, List.getLastD_eq_getLast?]
     cases h : hs.getLast? with

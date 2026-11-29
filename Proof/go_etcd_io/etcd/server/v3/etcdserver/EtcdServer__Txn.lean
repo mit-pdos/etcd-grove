@@ -1253,7 +1253,7 @@ theorem EtcdServer.Txn.wp_proof
           have ht' : t' = tw.toModel := by
             simp [apply.withHeader, irrTxn] at Ht'
             exact Ht'.symm
-          iexists kvLeasesOn ρ.kv srvAuthSt0 Lq; iframe HQ; ipureintro
+          iexists kvLeases ρ.kv Lq; iframe HQ; ipureintro
           refine ⟨?_, fun hne => ?_⟩
           · rintro (h | h)
             · simp_all

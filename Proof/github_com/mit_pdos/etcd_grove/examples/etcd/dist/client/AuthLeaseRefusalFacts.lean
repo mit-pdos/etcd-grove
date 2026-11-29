@@ -239,7 +239,7 @@ theorem grantG_refuted (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ρ 
       leaseGrantedM (setupSt r) I (apply.withHeader rq hm) →
         leaseOk (setupSt r) ⟨hm.username, hm.authRevision⟩ I L) :
     akAuthFixed (GF := GF) γa ρ Lset n ∗ akTokSeen γa who tok ∗ □ (srvTLSId s -∗ False) ∗
-      writeGrantG ρ.kv srvAuthSt0 (v3rpc.hdrBoundT (srvTLSId s) E.authMode tok) rq Lset σ ={cellM}=∗ False := by
+      writeGrantG ρ.kv (v3rpc.hdrBoundT (srvTLSId s) E.authMode tok) rq Lset σ ={cellM}=∗ False := by
   iintro ⟨#Hf, #Hs, #Htls, Hw⟩
   imod (akGrantedL_of_writeGrantG s E γa ρ Lset n who tok rq σ cellM hγa authHistN_cellM) $$ [Hf Hs Htls] Hw
     with %Hg
@@ -253,7 +253,7 @@ def opChecksLease (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (op : KVOp) (L :
     ∃ rq : apply.IRRModel, ⌜∀ r (I : GMap go_etcd_io.etcd.server.v3.lease.LeaseItem w64)
         (hm : apply.HeaderModel), leaseGrantedM (setupSt r) I (apply.withHeader rq hm) →
           leaseOk (setupSt r) ⟨hm.username, hm.authRevision⟩ I L⌝ ∗
-      writeGrantG ρ.kv srvAuthSt0 (v3rpc.hdrBoundT (srvTLSId s) E.authMode tok) rq L₀ σ
+      writeGrantG ρ.kv (v3rpc.hdrBoundT (srvTLSId s) E.authMode tok) rq L₀ σ
 
 /-- A leased put's grant checks its lease. -/
 theorem opChecksLease_put (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (o : OpFull) :

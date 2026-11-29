@@ -70,6 +70,34 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-11-29: the auth-on stack's start auth state `st₀`, always `srvAuthSt0` (nomode N3, milestone 1)
+
+- **Spec.** Every declaration of the auth-on stack with the binder `(st₀ : auth.AuthState)` (140: `kvInvOn`,
+  `kvInvM`, `srvKVInvsOn`, `kvCertInvOn`/`M`, `kvAppliedOn`/`LOn`/`M`, `kvNxOn`, `admStates`, `admRec`, `writeGrantG`,
+  `histAu`, `authHistTie`, `grantedAt`, `grantedRes`, `reqPropOkOn`, `adminPropOk`/`Res`, `adminRecRes`, `dbImageOn`,
+  `imageRestAtOn`, `certMapOkOn`, `kvRunOn`/`AtOn`, their lemmas, ...), and the four auth-on names of the KV fold's
+  components, `kvModelOn`, `kvLeasesOn` (`KVAuthModel.lean`), `srvAuthAtLog` (`ProposeOn.lean`), `kvStOn`; through
+  them the specs that named them (`EtcdServer.apply.specAt`, `applyEntries.specBatchAt`, `applyAll.specBatch`/`specSnapM`,
+  `applyEntryNormal.spec`/`specOn`, `applySnapshot.specSnapM`, `NewServer.specG`/`specGAt`/`specGAtA`/`specR`/`specG_dist`,
+  `EtcdServer.{Put,Txn,DeleteRange}.spec`, the authwork and dist examples' specs and axioms: `notes/nomode-n3.md`). No
+  SpecPlan counterpart names the start state.
+- **Defect.** A parameter with one value: every instance of `st₀` is `srvAuthSt0` (`auth.bump auth.bootState`), which
+  N1b-2 made the fold's start (`kvFold`), so `kvModelOn γk srvAuthSt0` is `kvModel γk` (N2's (a)-2, deferred to N3).
+- **Evidence.** The rewrite is mechanical (`notes/nomode-n3/drop_st0.py`: it deletes an application's argument only
+  when it is `st₀`, `srvAuthSt0`, `(auth.bump auth.bootState)` or `_`, and reported none other); each changed
+  definition is its old body at `st₀ := srvAuthSt0`; the four renamed ones are the fold's components by `rfl`
+  (`kvModelOn_merged`, `kvLeasesOn_merged`, `srvAuthAtLog_merged`, `kvStOn_merged`, `KVAuthModel.lean`).
+- **Change.** `st₀` dropped; `kvModelOn γk st₀` → `kvModel γk`, `kvLeasesOn γk st₀` → `kvLeases γk`, `srvAuthAtLog γk st₀`
+  → `kvAuth γk`, `kvStOn γk st₀` → `kvModelSt γk`. Every statement claims the same (the trusted-visible ones, with the
+  axioms that reach them: `notes/nomode-n3.md`, milestone 1).
+- **Decision.** coordinator-E (2026-11-29, #24): N2's (a)-2 folded into N3; vocabulary `Serve_dist` reaches moves only
+  claim-the-same, with the equivalence stated.
+- **Narrowed statement.** `apply_kv_entry_pre_on` (`etcdserver/Results.lean`, an exported restatement with no callers)
+  was stated `∀ (st₀ : auth.AuthState)`; its vocabulary no longer takes a start state, so it is now stated at
+  `st₀ = srvAuthSt0` only, the one instance anything used. Weaker by the letter; approved by coordinator-E under
+  Upamanyu's delegation (2026-11-29, #24: an exported `Results` lemma, no top-level statement involved, the pattern of
+  the N1b narrowings).
+
 ## 2026-11-29: `kvModelM` -- the auth mode's KV model, two names for one model since N1b-2 (nomode N2)
 
 - **Spec.** `kvModelM` (`KVModelM.lean`) and the definitions written in it: `kvLogsOkM` (`ServerOnDefs.lean`), `kvLogAtM`,

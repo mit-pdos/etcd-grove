@@ -127,18 +127,18 @@ field set (`noSideEffect`: `plainEntryOn`'s). (Until E3z it also excluded `RoleG
 determinate then only at a role with no permission; until C1's A3 it required the admin
 permission, excluding `Authenticate`. For an `Authenticate` the name is wider than the request:
 it needs no admin permission, and its `adminPropRes` holds trivially, the model's state kept.) -/
-def adminPropOk (st₀ : auth.AuthState) (rq : apply.IRRModel) : Prop :=
+def adminPropOk (rq : apply.IRRModel) : Prop :=
   apply.adminKindOk rq ∧ apply.noSideEffect rq = false ∧
-    (∀ m, rq.authUserAdd = some m → m.pwSure) ∧ rolesSorted st₀
+    (∀ m, rq.authUserAdd = some m → m.pwSure) ∧ rolesSorted srvAuthSt0
 
 /-- **The committer's obligation for an admin entry** (`commitOkOn`): admitted, and determinate
 at the state after any log (the users' roles sorted along the model, `rolesSorted_kvRaftOfOn`;
 `authDet_of_sorted`). -/
-theorem commitOkOn_admin (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain) (st₀ : auth.AuthState)
+theorem commitOkOn_admin (lm : lease.Mode) (c₀ : w64) (ch : apply.Chain)
     (log₀ : mvcc.Log)
     (L : List EntryModel) (e : EntryModel) (d : List w8) (rq : apply.IRRModel)
-    (hed : e.data = d) (hdec : apply.irrDecode d = some rq) (ha : adminPropOk st₀ rq) :
-    commitOkOn lm c₀ ch (st₀, log₀, []) L e := by
+    (hed : e.data = d) (hdec : apply.irrDecode d = some rq) (ha : adminPropOk rq) :
+    commitOkOn lm c₀ ch (srvAuthSt0, log₀, []) L e := by
   obtain ⟨hk, hns, hpw, hsort⟩ := ha
   refine ⟨fun _ _ rq' h => ?_, fun _ _ rq' h => ?_⟩
   · rw [hed, hdec] at h; cases h; exact Or.inr ⟨hk, hns⟩
@@ -179,93 +179,88 @@ theorem kvEntryOn_nonwrite (c₀ : w64) (ch : apply.Chain) (s : OnState)
 `L` lets it through (auth-lease S3b D2: the model's whole verdict, `kvGrantedL`, the lease check of a
 leased put's or a revocation's keys at the lease items of `L`'s state included; on a request with no
 lease part it is the permission check, `grantedAt_plain`). -/
-def grantedAt (γk : KVNames) (st₀ : auth.AuthState) (rq : apply.IRRModel) (L : List EntryModel) :
+def grantedAt (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel) :
     Prop :=
-  kvGrantedL (kvRaftOfOn γk.c0 γk.ch0 (st₀, γk.log0, []) L).1
-    (mvcc.leaseItemsOf (mvcc.stateAfter (kvModelOn γk st₀ L))) rq
-
-/-- **The auth state after the committed log `L`** in the server's mode-`on` model (from the
-start's state `st₀`). -/
-def srvAuthAtLog (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel) : auth.AuthState :=
-  (kvRaftOfOn γk.c0 γk.ch0 (st₀, γk.log0, []) L).1
+  kvGrantedL (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1
+    (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γk L))) rq
 
 /-- `grantedAt` is the auth layer's verdict at the auth state after `L` (a law, so a client of
 `writeGrantG` need not unfold the model; the auth-mode merge's step 5; auth-lease S3b: at the lease
 items of `L`'s state). -/
-theorem grantedAt_iff (γk : KVNames) (st₀ : auth.AuthState) (rq : apply.IRRModel)
-    (L : List EntryModel) : grantedAt γk st₀ rq L ↔
-      kvGrantedL (srvAuthAtLog γk st₀ L) (mvcc.leaseItemsOf (mvcc.stateAfter (kvModelOn γk st₀ L))) rq :=
+theorem grantedAt_iff (γk : KVNames) (rq : apply.IRRModel)
+    (L : List EntryModel) : grantedAt γk rq L ↔
+      kvGrantedL (kvAuth γk L) (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γk L))) rq :=
   Iff.rfl
 
 /-- A granted request passes the permission check (`kvGranted`). -/
-theorem grantedAt_kvGranted {γk : KVNames} {st₀ : auth.AuthState} {rq : apply.IRRModel}
-    {L : List EntryModel} (h : grantedAt γk st₀ rq L) : kvGranted (srvAuthAtLog γk st₀ L) rq := h.1
+theorem grantedAt_kvGranted {γk : KVNames} {rq : apply.IRRModel}
+    {L : List EntryModel} (h : grantedAt γk rq L) : kvGranted (kvAuth γk L) rq := h.1
 
 /-- **On a request with no lease part, `grantedAt` is the permission check** (what it was before
 auth-lease S3b). -/
-theorem grantedAt_plain (γk : KVNames) (st₀ : auth.AuthState) (rq : apply.IRRModel)
+theorem grantedAt_plain (γk : KVNames) (rq : apply.IRRModel)
     (L : List EntryModel) (hp : plainCover rq) :
-    grantedAt γk st₀ rq L ↔ kvGranted (srvAuthAtLog γk st₀ L) rq :=
+    grantedAt γk rq L ↔ kvGranted (kvAuth γk L) rq :=
   ⟨fun h => h.1, fun h => ⟨h, leaseGrantedM_of_plainCover _ _ rq hp⟩⟩
 
 /-- **A grant is always granted** (no permission, no lease check). -/
-theorem grantedAt_grant (γk : KVNames) (st₀ : auth.AuthState) (rq : apply.IRRModel)
-    (L : List EntryModel) (hk : apply.dispatchKind rq = .leaseGrant) : grantedAt γk st₀ rq L := by
+theorem grantedAt_grant (γk : KVNames) (rq : apply.IRRModel)
+    (L : List EntryModel) (hk : apply.dispatchKind rq = .leaseGrant) : grantedAt γk rq L := by
   refine ⟨fun x hx => ?_, ?_⟩
   · unfold reqPerms at hx; rw [hk] at hx; simp at hx
   · unfold leaseGrantedM; rw [hk]; trivial
 
-theorem admStates_nil (γk : KVNames) (st₀ : auth.AuthState) : admStates γk st₀ [] = [st₀] := rfl
+theorem admStates_nil (γk : KVNames) : admStates γk [] = [srvAuthSt0] := rfl
 
-theorem admStates_snoc_adm (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel)
-    (m : EntryModel) (h : admEntry γk.c0 (srvAuthAtLog γk st₀ L) m) :
-    admStates γk st₀ (L ++ [m]) = admStates γk st₀ L ++ [srvAuthAtLog γk st₀ (L ++ [m])] :=
+theorem admStates_snoc_adm (γk : KVNames) (L : List EntryModel)
+    (m : EntryModel) (h : admEntry γk.c0 (kvAuth γk L) m) :
+    admStates γk (L ++ [m]) = admStates γk L ++ [kvAuth γk (L ++ [m])] :=
   admStatesR_snoc_adm _ _ _ _ _ h
 
-theorem admStates_snoc_other (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel)
-    (m : EntryModel) (h : ¬ admEntry γk.c0 (srvAuthAtLog γk st₀ L) m) :
-    admStates γk st₀ (L ++ [m]) = admStates γk st₀ L :=
+theorem admStates_snoc_other (γk : KVNames) (L : List EntryModel)
+    (m : EntryModel) (h : ¬ admEntry γk.c0 (kvAuth γk L) m) :
+    admStates γk (L ++ [m]) = admStates γk L :=
   admStatesR_snoc_other _ _ _ _ _ h
 
 /-- The history's last state is the auth state after the log. -/
-theorem admStates_last (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel) :
-    (admStates γk st₀ L).getLast? = some (srvAuthAtLog γk st₀ L) :=
+theorem admStates_last (γk : KVNames) (L : List EntryModel) :
+    (admStates γk L).getLast? = some (kvAuth γk L) :=
   admStatesR_last _ _ _ _
 
-theorem admStates_ne_nil (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel) :
-    admStates γk st₀ L ≠ [] := by
-  intro h; have := admStates_last γk st₀ L; rw [h] at this; cases this
+theorem admStates_ne_nil (γk : KVNames) (L : List EntryModel) :
+    admStates γk L ≠ [] := by
+  intro h; have := admStates_last γk L; rw [h] at this; cases this
 
-theorem admStates_prefix (γk : KVNames) (st₀ : auth.AuthState) (L₁ L₂ : List EntryModel)
-    (h : L₁ <+: L₂) : admStates γk st₀ L₁ <+: admStates γk st₀ L₂ :=
+theorem admStates_prefix (γk : KVNames) (L₁ L₂ : List EntryModel)
+    (h : L₁ <+: L₂) : admStates γk L₁ <+: admStates γk L₂ :=
   admStatesR_prefix _ _ _ _ _ h
 
 /-- **Logs with the same history have the same auth state.** -/
-theorem srvAuthAtLog_of_admStates (γk : KVNames) (st₀ : auth.AuthState) (L₁ L₂ : List EntryModel)
-    (h : admStates γk st₀ L₁ = admStates γk st₀ L₂) :
-    srvAuthAtLog γk st₀ L₁ = srvAuthAtLog γk st₀ L₂ := by
-  have h1 := admStates_last γk st₀ L₁
+theorem srvAuthAtLog_of_admStates (γk : KVNames) (L₁ L₂ : List EntryModel)
+    (h : admStates γk L₁ = admStates γk L₂) :
+    kvAuth γk L₁ = kvAuth γk L₂ := by
+  have h1 := admStates_last γk L₁
   rw [h, admStates_last] at h1
   exact (Option.some.inj h1).symm
 
 /-- The history's last state, with the start's as the default. -/
-theorem admStates_getLastD (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel)
-    (d : auth.AuthState) : (admStates γk st₀ L).getLastD d = srvAuthAtLog γk st₀ L := by
+theorem admStates_getLastD (γk : KVNames) (L : List EntryModel)
+    (d : auth.AuthState) : (admStates γk L).getLastD d = kvAuth γk L := by
   rw [List.getLastD_eq_getLast?, admStates_last]; rfl
 
 /-- **An entry of `rq` after `L` is recorded in the history** (the auth-mode merge's 5b): the
 auth state after `L` admits its principal and its step changes the state. -/
-def admRec (γk : KVNames) (st₀ : auth.AuthState) (rq : apply.IRRModel) (L : List EntryModel) :
+def admRec (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel) :
     Prop :=
-  auth.adminOk (srvAuthAtLog γk st₀ L) (some (auth.authInfoM (apply.principalOf rq))) ∧
-    adminNext rq (srvAuthAtLog γk st₀ L) ≠ srvAuthAtLog γk st₀ L
+  auth.adminOk (kvAuth γk L) (some (auth.authInfoM (apply.principalOf rq))) ∧
+    adminNext rq (kvAuth γk L) ≠ kvAuth γk L
 
 /-- An entry of a request of an admin kind is recorded exactly when `admRec`. -/
-theorem admEntry_iff_admRec (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel)
+theorem admEntry_iff_admRec (γk : KVNames) (L : List EntryModel)
     (e : EntryModel) (rq : apply.IRRModel) (ht : e.typ = W32 0) (hd : e.data ≠ [])
     (hdec : apply.irrDecode e.data = some rq) (hv : uint.Z γk.c0 < uint.Z e.index)
     (ha : adminDispatchKind (apply.dispatchKind rq) = true) :
-    admEntry γk.c0 (srvAuthAtLog γk st₀ L) e ↔ admRec γk st₀ rq L := by
+    admEntry γk.c0 (kvAuth γk L) e ↔ admRec γk rq L := by
   unfold admEntry admRec
   constructor
   · rintro ⟨-, -, rq', hdec', -, -, h1, h2⟩
@@ -273,12 +268,12 @@ theorem admEntry_iff_admRec (γk : KVNames) (st₀ : auth.AuthState) (L : List E
   · rintro ⟨h1, h2⟩; exact ⟨ht, hd, rq, hdec, hv, ha, h1, h2⟩
 
 /-- **An admitted admin entry steps the auth state by the model's step.** -/
-theorem srvAuthAtLog_snoc_adm (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel)
+theorem srvAuthAtLog_snoc_adm (γk : KVNames) (L : List EntryModel)
     (m : EntryModel) (rq : apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : apply.irrDecode m.data = some rq) (hv : uint.Z γk.c0 < uint.Z m.index)
     (ha : adminDispatchKind (apply.dispatchKind rq) = true) :
-    srvAuthAtLog γk st₀ (L ++ [m]) = adminNext rq (srvAuthAtLog γk st₀ L) := by
-  unfold srvAuthAtLog
+    kvAuth γk (L ++ [m]) = adminNext rq (kvAuth γk L) := by
+  unfold kvAuth kvFold
   rw [kvRaftOfOn_snoc, kvEntryOn_admin _ _ _ m rq ht hd hdec hv ha]
 
 end pure
@@ -291,9 +286,9 @@ variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- Logs with the same requested entries have the same history. -/
-theorem admStates_eqv (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem admStates_eqv (γ : ServerRaftNames) (γk : KVNames)
     (A B : List EntryModel) (h : srvEqv γ A B) (hc : uint.Z γk.c0 ≤ uint.Z γ.ai0) :
-    admStates γk st₀ A = admStates γk st₀ B :=
+    admStates γk A = admStates γk B :=
   admStatesR_eqv γ _ _ _ A B h hc
 
 
@@ -301,24 +296,24 @@ theorem admStates_eqv (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
 model's whole verdict, `grantedAt`: auth-lease S3b, a leased put's, a leased transaction's and a
 revocation's lease part included; a grant always), with the client's result at the state after `L`
 (left at the token `γc`, `kvRes`); or refused. -/
-def grantedRes (γk : KVNames) (st₀ : auth.AuthState) (rq : apply.IRRModel) (γc : GName)
+def grantedRes (γk : KVNames) (rq : apply.IRRModel) (γc : GName)
     (Q : KVState → IProp GF) (L : List EntryModel) : IProp GF :=
-  iprop((⌜grantedAt γk st₀ rq L ∧ (γk.lm = .none → kvLeasesOn γk st₀ L = [])⌝ ∗
-      kvRes γc Q (kvStateOf (kvModelOn γk st₀ L) (kvLeasesOn γk st₀ L))) ∨
-    ⌜¬ grantedAt γk st₀ rq L⌝)
+  iprop((⌜grantedAt γk rq L ∧ (γk.lm = .none → kvLeases γk L = [])⌝ ∗
+      kvRes γc Q (kvStateOf (kvModel γk L) (kvLeases γk L))) ∨
+    ⌜¬ grantedAt γk rq L⌝)
 
-instance grantedRes_persistent (γk : KVNames) (st₀ : auth.AuthState) (rq : apply.IRRModel)
+instance grantedRes_persistent (γk : KVNames) (rq : apply.IRRModel)
     (γc : GName) (Q : KVState → IProp GF) (L : List EntryModel) :
-    Persistent (grantedRes (GF := GF) γk st₀ rq γc Q L) := by
+    Persistent (grantedRes (GF := GF) γk rq γc Q L) := by
   unfold grantedRes; infer_instance
 
 /-- **An admin proposal's result in the mode `on`** at the committed log `L` before its entry: the
 users' roles sorted there and the entry determinate, so the auth state after it is the model's step
 `adminNext rq` of the state after `L` (the auth plan's E3m). -/
-def adminPropRes (γk : KVNames) (st₀ : auth.AuthState) (rq : apply.IRRModel) (L : List EntryModel) :
+def adminPropRes (γk : KVNames) (rq : apply.IRRModel) (L : List EntryModel) :
     IProp GF :=
-  iprop(⌜rolesSorted (kvRaftOfOn γk.c0 γk.ch0 (st₀, γk.log0, []) L).1 ∧
-    authDet rq (kvRaftOfOn γk.c0 γk.ch0 (st₀, γk.log0, []) L).1⌝)
+  iprop(⌜rolesSorted (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1 ∧
+    authDet rq (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).1⌝)
 
 end defs
 
@@ -348,12 +343,12 @@ need not), the members' generator prefixes are distinct after the 63-bit mask (`
 nothing of the table (`kvOpStep`'s `leaseGrantOk` checks the current one).
 The margin: stated in the server's model of the log (`grantedAt`), not in a client's vocabulary
 (`grantedAt_iff`). -/
-def writeGrantG (γk : KVNames) (st₀ : auth.AuthState) (Gb : apply.HeaderModel → IProp GF)
+def writeGrantG (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel), Gb hm ∗
-    authHistLb γk (admStates γk st₀ L) ∗
-    ⌜L₀ <+: L ∧ grantedAt γk st₀ (apply.withHeader rq₀ hm) L ∧
-      kvStateOf (kvModelOn γk st₀ L) (kvLeasesOn γk st₀ L) = σ ∧
+    authHistLb γk (admStates γk L) ∗
+    ⌜L₀ <+: L ∧ grantedAt γk (apply.withHeader rq₀ hm) L ∧
+      kvStateOf (kvModel γk L) (kvLeases γk L) = σ ∧
       ∀ g, rqRevGrantId γk.lm rq₀ = some g →
         ∀ r ≤ σ.rev, ∀ kv ∈ (σ.at r).kvs, kv.lease ≠ W64 0 → kv.lease ≠ g⌝)
 
@@ -369,9 +364,9 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- A grant at a binding `Gb'` that gives `Gb` is one at `Gb` (the contexts a server derives from
 a request's bind the same headers, `hdrBoundM_ctx`). -/
-theorem writeGrantG_mono (γk : KVNames) (st₀ : auth.AuthState) (Gb Gb' : apply.HeaderModel → IProp GF)
+theorem writeGrantG_mono (γk : KVNames) (Gb Gb' : apply.HeaderModel → IProp GF)
     (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) (h : ∀ hm, Gb' hm ⊢ Gb hm) :
-    writeGrantG γk st₀ Gb' rq₀ L₀ σ ⊢ writeGrantG γk st₀ Gb rq₀ L₀ σ := by
+    writeGrantG γk Gb' rq₀ L₀ σ ⊢ writeGrantG γk Gb rq₀ L₀ σ := by
   unfold writeGrantG
   iintro ⟨%hm, %L, Hb, #Hh, %Hp⟩
   iexists hm, L
@@ -382,10 +377,10 @@ theorem writeGrantG_mono (γk : KVNames) (st₀ : auth.AuthState) (Gb Gb' : appl
 
 open Iris.ProofMode in
 /-- `writeGrantG_mono` under a persistent hypothesis `P` (O2's monotonicity laws, 2026-11-23). -/
-theorem writeGrantG_mono_with (γk : KVNames) (st₀ : auth.AuthState) (Gb Gb' : apply.HeaderModel → IProp GF)
+theorem writeGrantG_mono_with (γk : KVNames) (Gb Gb' : apply.HeaderModel → IProp GF)
     (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) (P : IProp GF) [Persistent P]
     (h : ∀ hm, P ∗ Gb' hm ⊢ Gb hm) :
-    P ∗ writeGrantG γk st₀ Gb' rq₀ L₀ σ ⊢ writeGrantG γk st₀ Gb rq₀ L₀ σ := by
+    P ∗ writeGrantG γk Gb' rq₀ L₀ σ ⊢ writeGrantG γk Gb rq₀ L₀ σ := by
   unfold writeGrantG
   iintro ⟨#HP, %hm, %L, Hb, #Hh, %Hp⟩
   iexists hm, L
@@ -397,11 +392,11 @@ theorem writeGrantG_mono_with (γk : KVNames) (st₀ : auth.AuthState) (Gb Gb' :
 
 /-- **A write's grant in the client's terms** (auth-lease S3b): the stamped request is granted by
 the auth state after `L`, the lease part at the lease items of the state `σ` the update fires at. -/
-theorem writeGrantG_granted (γk : KVNames) (st₀ : auth.AuthState) (Gb : apply.HeaderModel → IProp GF)
+theorem writeGrantG_granted (γk : KVNames) (Gb : apply.HeaderModel → IProp GF)
     (rq₀ : apply.IRRModel) (L₀ : List EntryModel) (σ : KVState) :
-    writeGrantG γk st₀ Gb rq₀ L₀ σ ⊢ ∃ (hm : apply.HeaderModel) (L : List EntryModel), Gb hm ∗
-      authHistLb γk (admStates γk st₀ L) ∗
-      ⌜L₀ <+: L ∧ kvGrantedL (srvAuthAtLog γk st₀ L) (mvcc.leaseItemsOf σ.kvs) (apply.withHeader rq₀ hm)⌝ := by
+    writeGrantG γk Gb rq₀ L₀ σ ⊢ ∃ (hm : apply.HeaderModel) (L : List EntryModel), Gb hm ∗
+      authHistLb γk (admStates γk L) ∗
+      ⌜L₀ <+: L ∧ kvGrantedL (kvAuth γk L) (mvcc.leaseItemsOf σ.kvs) (apply.withHeader rq₀ hm)⌝ := by
   unfold writeGrantG
   iintro ⟨%hm, %L, Hb, #Hh, %Hp⟩
   iexists hm, L
@@ -428,24 +423,24 @@ auth-mode merge's 5b): fired at the commit of each entry of `rq₀` the model re
 header `hm` the server stamped (one the caller's binding admits, `Gb hm`), the logs `L` before the
 entry and `L ++ [e]` after it, the entry's admission at `hs`'s last state (`auth.adminOk`) and its
 step's determinacy there (`authDet`), and the history after it; `□ Q hs`. -/
-def histAu (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+def histAu (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
     (Q : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(□ AU <{ ∃∃ (hs : List auth.AuthState), authHistView γk hs }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
     <{ ∃ (hm : apply.HeaderModel) (L : List EntryModel) (e : EntryModel),
          Gb hm ∗ srvReqLogLb γ L ∗ srvReqLogLb γ (L ++ [e]) ∗
-         ⌜apply.irrDecode e.data = some (apply.withHeader rq₀ hm) ∧ admStates γk st₀ L = hs ∧
-          auth.adminOk (hs.getLastD st₀)
+         ⌜apply.irrDecode e.data = some (apply.withHeader rq₀ hm) ∧ admStates γk L = hs ∧
+          auth.adminOk (hs.getLastD srvAuthSt0)
             (some (auth.authInfoM (apply.principalOf (apply.withHeader rq₀ hm)))) ∧
-          authDet (apply.withHeader rq₀ hm) (hs.getLastD st₀) ∧
-          admStates γk st₀ (L ++ [e]) =
-            hs ++ [adminNext (apply.withHeader rq₀ hm) (hs.getLastD st₀)]⌝ ∗
-         authHistView γk (hs ++ [adminNext (apply.withHeader rq₀ hm) (hs.getLastD st₀)]),
+          authDet (apply.withHeader rq₀ hm) (hs.getLastD srvAuthSt0) ∧
+          admStates γk (L ++ [e]) =
+            hs ++ [adminNext (apply.withHeader rq₀ hm) (hs.getLastD srvAuthSt0)]⌝ ∗
+         authHistView γk (hs ++ [adminNext (apply.withHeader rq₀ hm) (hs.getLastD srvAuthSt0)]),
        COMM □ Q hs }>)
 
-instance histAu_persistent (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+instance histAu_persistent (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
-    (Q : List auth.AuthState → IProp GF) : Persistent (histAu (GF := GF) γ γk st₀ Gb rq₀ Q) := by
+    (Q : List auth.AuthState → IProp GF) : Persistent (histAu (GF := GF) γ γk Gb rq₀ Q) := by
   unfold histAu; infer_instance
 
 end defsHF
@@ -459,10 +454,10 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 
 /-- An update told a weaker header bound (`Gb ⊢ Gb'`) is one told the stronger. -/
-theorem histAu_mono (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem histAu_mono (γ : ServerRaftNames) (γk : KVNames)
     (Gb Gb' : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
     (Q : List auth.AuthState → IProp GF) (h : ∀ hm, Gb hm ⊢ Gb' hm) :
-    histAu (GF := GF) γ γk st₀ Gb' rq₀ Q ⊢ histAu γ γk st₀ Gb rq₀ Q := by
+    histAu (GF := GF) γ γk Gb' rq₀ Q ⊢ histAu γ γk Gb rq₀ Q := by
   unfold histAu
   refine intuitionistically_mono (aupd_post_mono (fun x y => ?_))
   rcases x with ⟨hs, ⟨⟩⟩
@@ -474,10 +469,10 @@ theorem histAu_mono (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthSta
 
 open Iris.ProofMode in
 /-- `histAu_mono` under a persistent hypothesis `P` (O2's monotonicity laws, 2026-11-23). -/
-theorem histAu_mono_with (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem histAu_mono_with (γ : ServerRaftNames) (γk : KVNames)
     (Gb Gb' : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel)
     (Q : List auth.AuthState → IProp GF) (P : IProp GF) [Persistent P] (h : ∀ hm, P ∗ Gb hm ⊢ Gb' hm) :
-    P ∗ histAu (GF := GF) γ γk st₀ Gb' rq₀ Q ⊢ histAu γ γk st₀ Gb rq₀ Q := by
+    P ∗ histAu (GF := GF) γ γk Gb' rq₀ Q ⊢ histAu γ γk Gb rq₀ Q := by
   unfold histAu
   iintro ⟨#HP, #H⟩
   imodintro
@@ -507,14 +502,14 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 entry (persistent; 5b): a lower bound of the history along `L` (`authHistLb`: what ties a reply's
 state to its client's view), and recorded (`admRec`) with the update's result at the history along
 `L`, or not recorded (the auth state kept). -/
-def adminRecRes (γk : KVNames) (st₀ : auth.AuthState) (rq : apply.IRRModel)
+def adminRecRes (γk : KVNames) (rq : apply.IRRModel)
     (Q : List auth.AuthState → IProp GF) (L : List EntryModel) : IProp GF :=
-  iprop(authHistLb γk (admStates γk st₀ L) ∗
-    ((⌜admRec γk st₀ rq L⌝ ∗ □ Q (admStates γk st₀ L)) ∨ ⌜¬ admRec γk st₀ rq L⌝))
+  iprop(authHistLb γk (admStates γk L) ∗
+    ((⌜admRec γk rq L⌝ ∗ □ Q (admStates γk L)) ∨ ⌜¬ admRec γk rq L⌝))
 
-instance adminRecRes_persistent (γk : KVNames) (st₀ : auth.AuthState) (rq : apply.IRRModel)
+instance adminRecRes_persistent (γk : KVNames) (rq : apply.IRRModel)
     (Q : List auth.AuthState → IProp GF) (L : List EntryModel) :
-    Persistent (adminRecRes (GF := GF) γk st₀ rq Q L) := by
+    Persistent (adminRecRes (GF := GF) γk rq Q L) := by
   unfold adminRecRes; infer_instance
 
 end defsHF
@@ -537,7 +532,7 @@ or a revocation (`writePropOk`), every one carrying its client's update. Or (E3m
 step's determinacy at the commit (`adminPropRes`): one needing no admin permission (C1's
 `Authenticate`) with nothing else; one needing it (5b) with its client's update of the auth
 history (`histAu`), `Qr` also its result if recorded (`adminRecRes`). -/
-def reqPropOkOn (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+def reqPropOkOn (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel) (hm : apply.HeaderModel)
     (Qr : List EntryModel → IProp GF) : IProp GF :=
   iprop((⌜plainReq (apply.withHeader rq₀ hm) ∧ ¬ writeKind (apply.dispatchKind (apply.withHeader rq₀ hm)) ∧
@@ -547,18 +542,18 @@ def reqPropOkOn (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
       ⌜(plainReqL γk.lm (apply.withHeader rq₀ hm) ∨ grantPropOk γk.lm (apply.withHeader rq₀ hm) ∨
           revokePropOk γk.lm (apply.withHeader rq₀ hm)) ∧ reqKVOp (apply.withHeader rq₀ hm) = some op ∧
         rqShape γk.lm (apply.withHeader rq₀ hm) ∧
-        Qr = grantedRes γk st₀ (apply.withHeader rq₀ hm) γc Q⌝ ∗
-      srvReqLogLb γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk st₀ Gb rq₀ L₀) Q ∗
+        Qr = grantedRes γk (apply.withHeader rq₀ hm) γc Q⌝ ∗
+      srvReqLogLb γ L₀ ∗ kvAu1G γk (kvOpStep op) (writeGrantG γk Gb rq₀ L₀) Q ∗
       grantIdOwn γk (apply.withHeader rq₀ hm)) ∨
-    ⌜adminPropOk st₀ (apply.withHeader rq₀ hm) ∧
+    ⌜adminPropOk (apply.withHeader rq₀ hm) ∧
       apply.needAdminPermission (apply.withHeader rq₀ hm) = false ∧
-      Qr = adminPropRes γk st₀ (apply.withHeader rq₀ hm)⌝ ∨
+      Qr = adminPropRes γk (apply.withHeader rq₀ hm)⌝ ∨
     (∃ Q : List auth.AuthState → IProp GF,
-      ⌜adminPropOk st₀ (apply.withHeader rq₀ hm) ∧
+      ⌜adminPropOk (apply.withHeader rq₀ hm) ∧
         apply.needAdminPermission (apply.withHeader rq₀ hm) = true ∧
-        Qr = fun L => iprop(adminPropRes γk st₀ (apply.withHeader rq₀ hm) L ∗
-          adminRecRes γk st₀ (apply.withHeader rq₀ hm) Q L)⌝ ∗
-      histAu γ γk st₀ Gb rq₀ Q))
+        Qr = fun L => iprop(adminPropRes γk (apply.withHeader rq₀ hm) L ∗
+          adminRecRes γk (apply.withHeader rq₀ hm) Q L)⌝ ∗
+      histAu γ γk Gb rq₀ Q))
 
 end defs
 
@@ -569,19 +564,19 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-theorem kvModelOn_snoc_nonwrite (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel)
+theorem kvModelOn_snoc_nonwrite (γk : KVNames) (L : List EntryModel)
     (e : EntryModel) (rq : apply.IRRModel) (hdec : apply.irrDecode e.data = some rq)
     (hna : apply.needAdminPermission rq = false)
     (hnw : ¬ writeKind (apply.dispatchKind rq)) :
-    kvModelOn γk st₀ (L ++ [e]) = kvModelOn γk st₀ L := by
+    kvModel γk (L ++ [e]) = kvModel γk L := by
   rw [kvModelOn_snoc, kvEntryOn_nonwrite _ _ _ e rq hdec hna hnw]
   rfl
 
-theorem kvLeasesOn_snoc_nonwrite (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel)
+theorem kvLeasesOn_snoc_nonwrite (γk : KVNames) (L : List EntryModel)
     (e : EntryModel) (rq : apply.IRRModel) (hdec : apply.irrDecode e.data = some rq)
     (hna : apply.needAdminPermission rq = false)
     (hnw : ¬ writeKind (apply.dispatchKind rq)) :
-    kvLeasesOn γk st₀ (L ++ [e]) = kvLeasesOn γk st₀ L := by
+    kvLeases γk (L ++ [e]) = kvLeases γk L := by
   rw [kvLeasesOn_snoc, kvEntryOn_nonwrite _ _ _ e rq hdec hna hnw]
   rfl
 
@@ -612,15 +607,15 @@ theorem kvWorkOn_snoc (cfg : SrvRaft) (γk : KVNames) (L : List EntryModel) (e :
 
 /-- **A proposal's update in the mode `on`, from the mode-`on` KV invariant** (`kv_prop_au`'s; see
 the header): for data claimed under the request's id. -/
-theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState) (d : List w8)
+theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (d : List w8)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel) (hm : apply.HeaderModel)
     (Qr : List EntryModel → IProp GF) (hd : d ≠ [])
     (hdec : apply.irrDecode d = some (apply.withHeader rq₀ hm))
     (hk : apply.irrPutsLe etcdKeyMax (apply.withHeader rq₀ hm)) (id : w64) (γf : GName)
     (hid : apply.irrId (apply.withHeader rq₀ hm) = some id)
     (ha : attrIdOk γ.raft.cfg (apply.withHeader rq₀ hm)) (E : CoPset) (hE : ↑kvN ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γ γk st₀ -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ □ Gb hm -∗
-      reqPropOkOn γ γk st₀ Gb rq₀ hm Qr ={E}=∗ srvPropAu1 γ d Qr := by
+    ⊢ kvInvOn (GF := GF) γ γk -∗ idClaim γk.ids id d γf -∗ idRegd γk.ids id -∗ □ Gb hm -∗
+      reqPropOkOn γ γk Gb rq₀ hm Qr ={E}=∗ srvPropAu1 γ d Qr := by
   have Hdisj := kvN_raftN
   iintro #Hinv #Hcl #Hreg #Hgb Hok
   have hsh : ∀ e : EntryModel, e.typ = W32 0 → e.data = d → rqShape γk.lm (apply.withHeader rq₀ hm) →
@@ -669,11 +664,11 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
       imod Hmask with -
       obtain ⟨het, hed, hidx, hsz⟩ := He
       have hidx' := srvIdxOkW_snoc γ.ai0 L e Hok.2.2.1 hidx (Or.inl het)
-      have hent : kvModelOn γk st₀ (L ++ [e]) = kvModelOn γk st₀ L :=
-        kvModelOn_snoc_nonwrite γk st₀ L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec)
+      have hent : kvModel γk (L ++ [e]) = kvModel γk L :=
+        kvModelOn_snoc_nonwrite γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec)
           (plainReq_noAdminP (apply.withHeader rq₀ hm) hplain) hnw
-      have hentL : kvLeasesOn γk st₀ (L ++ [e]) = kvLeasesOn γk st₀ L :=
-        kvLeasesOn_snoc_nonwrite γk st₀ L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec)
+      have hentL : kvLeases γk (L ++ [e]) = kvLeases γk L :=
+        kvLeasesOn_snoc_nonwrite γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec)
           (plainReq_noAdminP (apply.withHeader rq₀ hm) hplain) hnw
       ihave #Hw' := kvWorkOn_snoc γ.raft γk L e (hsh e het hed (rqShape_mono _ _ hshape))
         (fun h => absurd het h) (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) $$ Hw (Hecl $$ %e %hed)
@@ -684,11 +679,11 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
       · inext
         iexists L ++ [e]
         rw [hent, hentL]
-        rw [admStates_snoc_noadmin γk st₀ L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec)
+        rw [admStates_snoc_noadmin γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec)
           (plainReq_noAdminP (apply.withHeader rq₀ hm) hplain)]
         iframe HL Hσ Hh Hw' HG
         ipureintro
-        exact kvInvOn_facts_snoc γ γk st₀ L e Hok hidx'
+        exact kvInvOn_facts_snoc γ γk L e Hok hidx'
           (commitOkOn_plain _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain) (by omega)
       imodintro
       iintro !>
@@ -736,9 +731,9 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
       have hdata : e.data ≠ [] := by rw [hed]; exact hd
       ihave #Hw' := kvWorkOn_snoc γ.raft γk L e (hsh e het hed hshape)
         (fun h => absurd het h) (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) $$ Hw (Hecl $$ %e %hed)
-      have hfacts := kvInvOn_facts_snoc γ γk st₀ L e Hok hidx'
+      have hfacts := kvInvOn_facts_snoc γ γk L e Hok hidx'
         (commitOkOn_L _ _ _ _ L e d (apply.withHeader rq₀ hm) hed hdec hplain) (by omega)
-      by_cases hg : grantedAt γk st₀ (apply.withHeader rq₀ hm) L
+      by_cases hg : grantedAt γk (apply.withHeader rq₀ hm) L
       · -- granted: the client's update fires at the commit
         icases Hucl with ⟨-, Hcommit⟩
         isimp only [tforall_cons, tforall_nil, Std.Tele.app, ULift.down] at Hcommit
@@ -763,12 +758,12 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
           have hg' : g ∉ logRevGrantIds γk.lm L := fun hm' =>
             (List.nodup_append.1 Hnd).2.2 g hm' g (by simp) rfl
           rw [← Hag]
-          exact kvStateOf_grant_fresh γk st₀ L Hok.2.2.2.2.2.1.2 Hok.2.2.2.2.2.1.1 hrev g hg'
+          exact kvStateOf_grant_fresh γk L Hok.2.2.2.2.2.1.2 Hok.2.2.2.2.2.1.1 hrev g hg'
         imod Hcommit $$ [Hc] with HQ
         · iunfold etcdKV
           iframe Hc
           isplitr
-          · ipureintro; rw [← Hag]; exact kvRoom_modelOn γk st₀ L Hok.2.2.2.2.2.2.2
+          · ipureintro; rw [← Hag]; exact kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2
           -- (step 5) the update told its grant, and (5b) the history along `L`
           iunfold writeGrantG
           iexists hm, L
@@ -781,15 +776,15 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
         have hidxe : uint.Z γk.c0 < uint.Z e.index := by
           have := Hok.2.2.2.1
           omega
-        have hst : kvStateOf (kvModelOn γk st₀ (L ++ [e])) (kvLeasesOn γk st₀ (L ++ [e])) = kvOpStep op σ := by
-          rw [kvModelOn_snoc_granted γk st₀ L e (apply.withHeader rq₀ hm) Hok.2.2.2.2.1 Hok.2.2.2.2.2.1.1 het hdata
+        have hst : kvStateOf (kvModel γk (L ++ [e])) (kvLeases γk (L ++ [e])) = kvOpStep op σ := by
+          rw [kvModelOn_snoc_granted γk L e (apply.withHeader rq₀ hm) Hok.2.2.2.2.1 Hok.2.2.2.2.2.1.1 het hdata
             (by rw [hed]; exact hdec) hidxe hna (fun _ => hg), Hag]
           unfold kvReqStep; rw [hop]
         imod Hclose $$ [HL Hσ Hh HG] with -
         · inext
           iexists L ++ [e]
           rw [hst]
-          rw [admStates_snoc_noadmin γk st₀ L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna]
+          rw [admStates_snoc_noadmin γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna]
           iframe HL Hσ Hh Hw' HG
           ipureintro
           exact hfacts
@@ -799,26 +794,26 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
         ileft
         rw [Hag]
         iframe HQ
-        ipureintro; exact ⟨hg, fun h => kvLeasesOn_none _ _ _ (h ▸ Hok.1)⟩
+        ipureintro; exact ⟨hg, fun h => kvLeasesOn_none _ _ (h ▸ Hok.1)⟩
       · -- refused: the client's update is put back, nothing fires, the state kept (a grant is
         -- never refused, `grantedAt_grant`)
         have hkv : apply.authKVKind (apply.dispatchKind (apply.withHeader rq₀ hm)) = true :=
-          writePropOk_authKV _ op hop (fun h => hg (grantedAt_grant γk st₀ _ L h))
+          writePropOk_authKV _ op hop (fun h => hg (grantedAt_grant γk _ L h))
         icases Hucl with ⟨Habort, -⟩
         imod Habort $$ [Hc] with -
         · iunfold etcdKV; iexact Hc
-        have hent : kvModelOn γk st₀ (L ++ [e]) = kvModelOn γk st₀ L :=
-          kvModelOn_snoc_refused γk st₀ L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hna
+        have hent : kvModel γk (L ++ [e]) = kvModel γk L :=
+          kvModelOn_snoc_refused γk L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hna
             hkv hg
-        have hentL : kvLeasesOn γk st₀ (L ++ [e]) = kvLeasesOn γk st₀ L :=
-          kvLeasesOn_snoc_refused γk st₀ L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hna
+        have hentL : kvLeases γk (L ++ [e]) = kvLeases γk L :=
+          kvLeasesOn_snoc_refused γk L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hna
             hkv hg
         ihave HG := kvGrantIds_snoc γk L e d (apply.withHeader rq₀ hm) het hed hdec $$ HG Hgo
         imod Hclose $$ [HL Hσ Hh HG] with -
         · inext
           iexists L ++ [e]
           rw [hent, hentL]
-          rw [admStates_snoc_noadmin γk st₀ L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna]
+          rw [admStates_snoc_noadmin γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna]
           iframe HL Hσ Hh Hw' HG
           ipureintro
           exact hfacts
@@ -859,19 +854,19 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
         have hidxe : uint.Z γk.c0 < uint.Z e.index := by
           have := Hok.2.2.2.1
           omega
-        have hent2 : kvModelOn γk st₀ (L ++ [e]) = kvModelOn γk st₀ L ∧
-            kvLeasesOn γk st₀ (L ++ [e]) = kvLeasesOn γk st₀ L := by
+        have hent2 : kvModel γk (L ++ [e]) = kvModel γk L ∧
+            kvLeases γk (L ++ [e]) = kvLeases γk L := by
           cases hna : apply.needAdminPermission (apply.withHeader rq₀ hm)
           · -- (C1's A3) an `Authenticate`: no admin step, no write
             have hw : ¬ writeKind (apply.dispatchKind (apply.withHeader rq₀ hm)) := by
               have hk := hadm.1
               unfold apply.adminKindOk at hk
               split at hk <;> simp_all [writeKind]
-            exact ⟨kvModelOn_snoc_nonwrite γk st₀ L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna hw,
-              kvLeasesOn_snoc_nonwrite γk st₀ L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna hw⟩
-          · exact ⟨kvModelOn_snoc_admin γk st₀ L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hidxe
+            exact ⟨kvModelOn_snoc_nonwrite γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna hw,
+              kvLeasesOn_snoc_nonwrite γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna hw⟩
+          · exact ⟨kvModelOn_snoc_admin γk L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hidxe
               (adminDispatchKind_of_adminKindOk _ hadm.1 hna),
-              kvLeasesOn_snoc_admin γk st₀ L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hidxe
+              kvLeasesOn_snoc_admin γk L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hidxe
               (adminDispatchKind_of_adminKindOk _ hadm.1 hna)⟩
         have hent := hent2.1
         have hentL := hent2.2
@@ -880,23 +875,23 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
             fun h => absurd het h⟩
         ihave #Hw' := kvWorkOn_snoc γ.raft γk L e hshe (fun h => absurd het h)
           (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) $$ Hw (Hecl $$ %e %hed)
-        have hc := commitOkOn_admin γk.lm γk.c0 γk.ch0 st₀ γk.log0 L e d (apply.withHeader rq₀ hm) hed hdec hadm
+        have hc := commitOkOn_admin γk.lm γk.c0 γk.ch0 γk.log0 L e d (apply.withHeader rq₀ hm) hed hdec hadm
         ihave HG := kvGrantIds_snoc_keep γk L e (hng e hed (by first
           | exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)
           | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
         imod Hclose $$ [HL Hσ Hh HG] with -
         · inext
           iexists L ++ [e]
-          rw [hent, hentL, admStates_snoc_noadmin γk st₀ L e (apply.withHeader rq₀ hm)
+          rw [hent, hentL, admStates_snoc_noadmin γk L e (apply.withHeader rq₀ hm)
             (by rw [hed]; exact hdec) hna0]
           iframe HL Hσ Hh Hw' HG
           ipureintro
-          exact kvInvOn_facts_snoc γ γk st₀ L e Hok hidx' hc (by omega)
+          exact kvInvOn_facts_snoc γ γk L e Hok hidx' hc (by omega)
         imodintro
         iintro !>
         iunfold adminPropRes
         ipureintro
-        have hs := rolesSorted_kvRaftOfOn γk.c0 γk.ch0 (st₀, γk.log0, []) L hadm.2.2.2
+        have hs := rolesSorted_kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L hadm.2.2.2
         exact ⟨hs, authDet_of_sorted (apply.withHeader rq₀ hm) _ hs hadm.2.2.1⟩
     · -- (5b) needing the admin permission: recorded in the history, its client's update fires
       obtain ⟨hadm, hna0, hQr⟩ := Had
@@ -928,19 +923,19 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
         have hidxe : uint.Z γk.c0 < uint.Z e.index := by
           have := Hok.2.2.2.1
           omega
-        have hent2 : kvModelOn γk st₀ (L ++ [e]) = kvModelOn γk st₀ L ∧
-            kvLeasesOn γk st₀ (L ++ [e]) = kvLeasesOn γk st₀ L := by
+        have hent2 : kvModel γk (L ++ [e]) = kvModel γk L ∧
+            kvLeases γk (L ++ [e]) = kvLeases γk L := by
           cases hna : apply.needAdminPermission (apply.withHeader rq₀ hm)
           · -- (C1's A3) an `Authenticate`: no admin step, no write
             have hw : ¬ writeKind (apply.dispatchKind (apply.withHeader rq₀ hm)) := by
               have hk := hadm.1
               unfold apply.adminKindOk at hk
               split at hk <;> simp_all [writeKind]
-            exact ⟨kvModelOn_snoc_nonwrite γk st₀ L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna hw,
-              kvLeasesOn_snoc_nonwrite γk st₀ L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna hw⟩
-          · exact ⟨kvModelOn_snoc_admin γk st₀ L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hidxe
+            exact ⟨kvModelOn_snoc_nonwrite γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna hw,
+              kvLeasesOn_snoc_nonwrite γk L e (apply.withHeader rq₀ hm) (by rw [hed]; exact hdec) hna hw⟩
+          · exact ⟨kvModelOn_snoc_admin γk L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hidxe
               (adminDispatchKind_of_adminKindOk _ hadm.1 hna),
-              kvLeasesOn_snoc_admin γk st₀ L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hidxe
+              kvLeasesOn_snoc_admin γk L e (apply.withHeader rq₀ hm) het hdata (by rw [hed]; exact hdec) hidxe
               (adminDispatchKind_of_adminKindOk _ hadm.1 hna)⟩
         have hent := hent2.1
         have hentL := hent2.2
@@ -949,21 +944,21 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
             fun h => absurd het h⟩
         ihave #Hw' := kvWorkOn_snoc γ.raft γk L e hshe (fun h => absurd het h)
           (entryPutsOk_of_data e d _ hed hdec hk) (attrEntryOk_of _ e d _ hed hdec ha) $$ Hw (Hecl $$ %e %hed)
-        have hc := commitOkOn_admin γk.lm γk.c0 γk.ch0 st₀ γk.log0 L e d (apply.withHeader rq₀ hm) hed hdec hadm
+        have hc := commitOkOn_admin γk.lm γk.c0 γk.ch0 γk.log0 L e d (apply.withHeader rq₀ hm) hed hdec hadm
         have hdec' : apply.irrDecode e.data = some (apply.withHeader rq₀ hm) := by
           rw [hed]; exact hdec
-        have hsrt := rolesSorted_kvRaftOfOn γk.c0 γk.ch0 (st₀, γk.log0, []) L hadm.2.2.2
+        have hsrt := rolesSorted_kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L hadm.2.2.2
         have hdet := authDet_of_sorted (apply.withHeader rq₀ hm) _ hsrt hadm.2.2.1
-        have hfacts := kvInvOn_facts_snoc γ γk st₀ L e Hok hidx' hc (by omega)
-        by_cases hr : admRec γk st₀ (apply.withHeader rq₀ hm) L
+        have hfacts := kvInvOn_facts_snoc γ γk L e Hok hidx' hc (by omega)
+        by_cases hr : admRec γk (apply.withHeader rq₀ hm) L
         · -- recorded: the history grows by the state after the entry
-          have hae := (admEntry_iff_admRec γk st₀ L e _ het hdata hdec' hidxe (adminDispatchKind_of_adminKindOk _ hadm.1 hna0)).2 hr
-          have hst := admStates_snoc_adm γk st₀ L e hae
-          have hnext := srvAuthAtLog_snoc_adm γk st₀ L e _ het hdata hdec' hidxe (adminDispatchKind_of_adminKindOk _ hadm.1 hna0)
+          have hae := (admEntry_iff_admRec γk L e _ het hdata hdec' hidxe (adminDispatchKind_of_adminKindOk _ hadm.1 hna0)).2 hr
+          have hst := admStates_snoc_adm γk L e hae
+          have hnext := srvAuthAtLog_snoc_adm γk L e _ het hdata hdec' hidxe (adminDispatchKind_of_adminKindOk _ hadm.1 hna0)
           iunfold srvRLog at HL
           ihave #Hlbe := monoListLbOwn_get γ.raft.log _ (L ++ [e]) $$ HL
           ihave #HlbL := monoListLbOwn_le L (List.prefix_append L [e]) $$ Hlbe
-          ihave #HhL := monoListLbOwn_get γk.hist _ (admStates γk st₀ L) $$ Hh
+          ihave #HhL := monoListLbOwn_get γk.hist _ (admStates γk L) $$ Hh
           iunfold histAu at Hha
           ihave Hacc := aupd_aacc $$ Hha
           unfold atomic_acc
@@ -971,7 +966,7 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
           isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
           icases Hacc with ⟨%hs, Hv, Hucl⟩
           iunfold authHistView at Hv
-          imod authHist_halves_update γk _ _ [srvAuthAtLog γk st₀ (L ++ [e])] $$ Hh Hv
+          imod authHist_halves_update γk _ _ [kvAuth γk (L ++ [e])] $$ Hh Hv
             with ⟨%Heq, Hh, Hv⟩
           subst Heq
           icases Hucl with ⟨-, Hcommit⟩
@@ -1012,16 +1007,16 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
           iframe HQ
           ipureintro; exact hr
         · -- not recorded: the auth state, and so the history, kept
-          have hae : ¬ admEntry γk.c0 (srvAuthAtLog γk st₀ L) e := fun h =>
-            hr ((admEntry_iff_admRec γk st₀ L e _ het hdata hdec' hidxe (adminDispatchKind_of_adminKindOk _ hadm.1 hna0)).1 h)
-          ihave #HhL := monoListLbOwn_get γk.hist _ (admStates γk st₀ L) $$ Hh
+          have hae : ¬ admEntry γk.c0 (kvAuth γk L) e := fun h =>
+            hr ((admEntry_iff_admRec γk L e _ het hdata hdec' hidxe (adminDispatchKind_of_adminKindOk _ hadm.1 hna0)).1 h)
+          ihave #HhL := monoListLbOwn_get γk.hist _ (admStates γk L) $$ Hh
           ihave HG := kvGrantIds_snoc_keep γk L e (hng e hed (by first
             | exact plainReqL_nonGrant _ _ (plainReqL_of_plainReq γk.lm _ hplain)
             | exact adminKindOk_nonGrant _ hadm.1)) $$ HG
           imod Hclose $$ [HL Hσ Hh HG] with -
           · inext
             iexists L ++ [e]
-            rw [hent, hentL, admStates_snoc_other γk st₀ L e hae]
+            rw [hent, hentL, admStates_snoc_other γk L e hae]
             iframe HL Hσ Hh Hw' HG
             ipureintro
             exact hfacts
@@ -1039,10 +1034,10 @@ theorem kv_prop_au_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthS
 /-- **A result predicate of the mode-`on` model of the log is one the server's two logs agree on**
 (2026-10-27; `kv_qinv`'s): the mode-`on` KV invariant keeps the start's consistent index at most
 the start index (`kvRaftOfOn_eqv`), and so the auth history (`admStates_eqv`). -/
-theorem kvOn_qinv (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem kvOn_qinv (γ : ServerRaftNames) (γk : KVNames)
     (Q : OnState → List auth.AuthState → IProp GF) :
-    ⊢ kvInvOn (GF := GF) γ γk st₀ -∗
-      srvQInv γ (fun L => Q (kvRaftOfOn γk.c0 γk.ch0 (st₀, γk.log0, []) L) (admStates γk st₀ L)) := by
+    ⊢ kvInvOn (GF := GF) γ γk -∗
+      srvQInv γ (fun L => Q (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L) (admStates γk L)) := by
   iintro #Hinv
   iunfold srvQInv
   iintro !> %A %B %Hab #HA
@@ -1053,19 +1048,19 @@ theorem kvOn_qinv (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
   imodintro
   inext
-  rw [← kvRaftOfOn_eqv γ _ _ _ A B Hab Hok.2.2.2.1, ← admStates_eqv γ γk st₀ A B Hab Hok.2.2.2.1]
+  rw [← kvRaftOfOn_eqv γ _ _ _ A B Hab Hok.2.2.2.1, ← admStates_eqv γ γk A B Hab Hok.2.2.2.1]
   iexact HA
 
 /-- The result predicates `reqPropOkOn` admits are of the mode-`on` model of the log, so the two
 logs agree on them (2026-10-27). -/
-theorem reqPropOkOn_qinv (γ γl : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem reqPropOkOn_qinv (γ γl : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq₀ : apply.IRRModel) (hm : apply.HeaderModel)
     (Qr : List EntryModel → IProp GF) :
-    reqPropOkOn (GF := GF) γl γk st₀ Gb rq₀ hm Qr ⊢
-      reqPropOkOn γl γk st₀ Gb rq₀ hm Qr ∗ (kvInvOn γ γk st₀ -∗ srvQInv γ Qr) := by
+    reqPropOkOn (GF := GF) γl γk Gb rq₀ hm Qr ⊢
+      reqPropOkOn γl γk Gb rq₀ hm Qr ∗ (kvInvOn γ γk -∗ srvQInv γ Qr) := by
   iintro Hok
   ihave %Hsh : ⌜∃ Q : OnState → List auth.AuthState → IProp GF,
-      Qr = fun L => Q (kvRaftOfOn γk.c0 γk.ch0 (st₀, γk.log0, []) L) (admStates γk st₀ L)⌝ $$ [Hok]
+      Qr = fun L => Q (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L) (admStates γk L)⌝ $$ [Hok]
   · iunfold reqPropOkOn at Hok
     icases Hok with (%Hno | ⟨%op, %Q, %γc, %L₀, %Hop, -⟩ | (%Had | ⟨%Qh, %Had, -⟩))
     · ipureintro; exact ⟨fun _ _ => iprop(True), Hno.2.2.2⟩
@@ -1088,7 +1083,7 @@ theorem reqPropOkOn_qinv (γ γl : ServerRaftNames) (γk : KVNames) (st₀ : aut
   obtain ⟨Q, rfl⟩ := Hsh
   iframe Hok
   iintro #Hinv
-  iapply kvOn_qinv γ γk st₀ Q $$ Hinv
+  iapply kvOn_qinv γ γk Q $$ Hinv
 
 end lemmas
 

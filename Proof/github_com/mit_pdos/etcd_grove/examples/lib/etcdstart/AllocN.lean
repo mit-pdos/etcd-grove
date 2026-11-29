@@ -202,7 +202,7 @@ def clusterFacts (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName) (
   iprop(srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
     idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
     srvPropMint ⟨γ, [], W64 0⟩ γk.ids ∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued ∗
-    kvInvM on ⟨γ, [], W64 0⟩ γk srvAuthSt0)
+    kvInvM on ⟨γ, [], W64 0⟩ γk)
 
 instance clusterFacts_persistent (γ : SrvRaft) (γk : KVNames) (issued cnt wn fs gen : GName)
     (on : Bool) : Persistent (clusterFacts (GF := GF) γ γk issued cnt wn fs gen on) := by
@@ -233,7 +233,7 @@ store names, certificate and revisions' maps and storage registry (`newServerNam
 cluster's resources (`srvClusterBoot_allocG`), returned as the cluster's facts, each member's slice
 (over the members' ids `ids`, in their order) and, in the lease mode `none`, the client's `etcdKV`. In the
 auth mode `on` (#50 F7 S2; `on = true` only without a compactor, `Hon`): the alarm chain's auth bit is `on`,
-the facts' KV invariant `kvInvM on`, and at `on = true` the client's `etcdKV` (at `kvModelOn`, in every lease
+the facts' KV invariant `kvInvM on`, and at `on = true` the client's `etcdKV` (at `kvModel`, in every lease
 mode) comes with the auth history's view (`srvClusterBootOn_allocG`). -/
 theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid0 : id0 ∈ ids)
     (ctxs : List (List w8)) (boot : List LogEntry) (Hbc : BootCore ps ctxs boot)
@@ -256,7 +256,7 @@ theorem clusterAllocN (ids ps : List w64) (hperm : ps.Perm ids) (id0 : w64) (hid
       (if on then
         -- (F7 S13) with the KV names' raft log raft's (what the auth client's `RunAuth` needs)
         iprop(⌜γk.rlog = γ.log⌝ ∗
-          etcdKV γk (kvStateOf (kvModelOn γk srvAuthSt0 (bootEntries (LogEntry.toEntries boot 0)))) ∗
+          etcdKV γk (kvStateOf (kvModel γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
           authHistView γk [srvAuthSt0])
       else if decide (lm ≠ .none) then iprop(True) else
         etcdKV γk (kvModelSt γk (bootEntries (LogEntry.toEntries boot 0)))) := by

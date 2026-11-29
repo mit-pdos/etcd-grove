@@ -275,7 +275,7 @@ uber-applier contracts (`srvUberOn s`). -/
 def srvKVInvsM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   match on with
   | false => srvKVInvs E γr
-  | true => iprop(srvKVInvsOn E γr srvAuthSt0 ∗ srvUberOn s)
+  | true => iprop(srvKVInvsOn E γr ∗ srvUberOn s)
 
 instance srvKVInvsM_persistent (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVInvsM (GF := GF) on s E γr) := by
@@ -296,17 +296,16 @@ theorem srvKVInvsM_keysA (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNa
     iunfold srvKVInvs at Hk
     icases Hk with ⟨#HkI, -, #HrI, -⟩
     iapply (kvInv_keysA γr A) $$ HkI HrI HA
-  · rw [← kvModelOn_srv]
-    iintro #Hk #HA
+  · iintro #Hk #HA
     iunfold srvKVInvsM at Hk
     icases Hk with ⟨#Hk, -⟩
     iunfold srvKVInvsOn at Hk
     icases Hk with ⟨#HkI, -, #HrI, -⟩
-    iapply (kvInvOn_keysA γr srvAuthSt0 A) $$ HkI HrI HA
+    iapply (kvInvOn_keysA γr A) $$ HkI HrI HA
 
 /-- `srvKVInvsM true`'s KV invariants. -/
 theorem srvKVInvsM_true (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) true s E γr ⊢ srvKVInvsOn E γr srvAuthSt0 := by
+    srvKVInvsM (GF := GF) true s E γr ⊢ srvKVInvsOn E γr := by
   unfold srvKVInvsM; iintro ⟨#H, -⟩; iexact H
 
 /-- **`srvKVInvsOn`'s rows** (auth-lease S3a, Draft rev 5 §3): with auth on, the model's lease mode the
@@ -353,14 +352,14 @@ theorem srvUberOn_adm (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (ua :
   iapply Had $$ %stl %bel %T %Pk %Wb %hPk Hc Hf Hsteps
 
 /-- **The certificates' invariant in the auth mode `on`**: `kvCertInv` off, `kvCertInvOn` on. -/
-def kvCertInvM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState) :
+def kvCertInvM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) :
     IProp GF :=
   match on with
   | false => kvCertInv γ γk
-  | true => kvCertInvOn γ γk st₀
+  | true => kvCertInvOn γ γk
 
 instance kvCertInvM_persistent (on : Bool) (γ : ServerRaftNames) (γk : KVNames)
-    (st₀ : auth.AuthState) : Persistent (kvCertInvM (GF := GF) on γ γk st₀) := by
+    : Persistent (kvCertInvM (GF := GF) on γ γk) := by
   cases on <;> unfold kvCertInvM <;> infer_instance
 
 end uber

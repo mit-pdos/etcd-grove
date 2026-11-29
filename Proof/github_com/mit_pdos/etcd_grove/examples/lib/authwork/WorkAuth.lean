@@ -317,7 +317,7 @@ theorem akGranted_of_writeGrantG (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthN
     (rq : apply.IRRModel) (σ : KVState) (Em : CoPset) (hγa : E.authMode = .on γa)
     (hE : ↑authHistN ⊆ Em) :
     akAuthFixed (GF := GF) γa ρ Lset n ∗ akTokSeen γa who tok ∗ □ (srvTLSId s -∗ False) ⊢
-      writeGrantG ρ.kv srvAuthSt0 (v3rpc.hdrBoundT (srvTLSId s) E.authMode tok) rq Lset σ ={Em}=∗
+      writeGrantG ρ.kv (v3rpc.hdrBoundT (srvTLSId s) E.authMode tok) rq Lset σ ={Em}=∗
         ⌜akGranted who rq⌝ := by
   rw [hγa]
   iintro ⟨#Hf, #Hseen, #Htls⟩ Hw

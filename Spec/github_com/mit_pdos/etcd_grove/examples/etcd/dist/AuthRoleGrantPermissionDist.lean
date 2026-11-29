@@ -48,7 +48,7 @@ abbrev Auth_RoleGrantPermission_dist.spec : Prop :=
       ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗
       ⌜strsSizeOk [name, key, rangeEnd] ∧ key.length < 2 ^ 63 - 1 ∧
         name.length ≤ backend.maxKeySize⌝ ∗
-      histAu γR Γ.kv srvAuthSt0 (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
+      histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
         (irrRoleGrantPermission name (some ⟨permType, key, rangeEnd⟩)) Q }}
     (App (App (App (App (App (Val (ap @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!!
         go!"RoleGrantPermission")) (Val #(GoInterface.ok ctx))) (Val #name)) (Val #key))

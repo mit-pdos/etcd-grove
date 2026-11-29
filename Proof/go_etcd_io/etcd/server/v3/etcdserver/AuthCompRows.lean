@@ -52,7 +52,7 @@ def kvNameTiesM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) : Prop :=
 def kvNxM (on : Bool) (γr : ReadNames) : mvcc.Log → IProp GF :=
   match on with
   | false => kvNxOff γr.raft γr.kv
-  | true => kvNxOn γr.raft γr.kv srvAuthSt0
+  | true => kvNxOn γr.raft γr.kv
 
 /-- **The apply thread's KV ghost state at `A`** (a model row): `kvRun` off (the auth state `st`
 unused), `kvRunAtOn` at `st` on. -/
@@ -81,7 +81,7 @@ mvcc's permit invariant `crevPermIs` replaced, as in `srvKVInvs`/`srvKVInvsOn`, 
 invariant at the chain's witness and permit, `envWitOk`, the permit `kvCpOk` and the witness the
 mode's model's, `kvNxM`; `acModesOk` at the KV names' compaction mode, `srvKVInvsOn`'s.) -/
 def srvKVInvsC (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
-  iprop(kvInvM C.isOn γr.raft γr.kv srvAuthSt0 ∗ kvCertInvM C.isOn γr.raft γr.kv srvAuthSt0 ∗
+  iprop(kvInvM C.isOn γr.raft γr.kv ∗ kvCertInvM C.isOn γr.raft γr.kv ∗
     srvRaftLogInv γr.raft ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗
     ⌜envWitOk E ∧ E.Cp = kvCpOk γr.kv⌝ ∗ ⌜E.Nx = kvNxM C.isOn γr⌝ ∗
     ⌜kvNameTiesM C.isOn E γr⌝ ∗ ⌜acModesOk C γr.kv.cmp γr.kv.lg⌝ ∗
@@ -961,7 +961,7 @@ theorem srvApplyKVC_crev (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM 
     iunfold srvAtomicsM at Hat
     icases Hat with ⟨-, -, Hki⟩
     ihave #Hinvs := srvKVInvsM_true s E γr $$ Hki
-    imod srvApplyKVOn_crev s E γr srvAuthSt0 γw x sa $$ Hinvs H with ⟨H, %hc⟩
+    imod srvApplyKVOn_crev s E γr γw x sa $$ Hinvs H with ⟨H, %hc⟩
     imodintro
     isplitl [H]
     · iapply hK.1 $$ H
@@ -979,8 +979,8 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     mergedImgM E.authMode E.lg γr ai A x.log x.crev D ∗
       ⌜∃ r, acImg C sa r ∧ ∀ n, acBkts C n → D.lookup n = r.lookup n⌝ ∗
       isServerM C.isOn s γ ci TM E ρ γr ∗
-      kvAppliedM C.isOn γr.raft γr.kv srvAuthSt0 A x sa ⊢
-      |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv srvAuthSt0 A x sa ∗
+      kvAppliedM C.isOn γr.raft γr.kv A x sa ⊢
+      |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv A x sa ∗
         □ (srvNet (GF := GF) γr.raft.raft).img ai D := by
   cases C with
   | off =>
@@ -1004,7 +1004,7 @@ theorem merged_imageC (C : AuthC) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
 theorem kvRunM_split (on : Bool) (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel)
     (x : apply.ApplyKV) (st : auth.AuthState) :
     kvRunM (GF := GF) on γr ai₀ c₀ A x st =
-      iprop(kvAppliedM on γr.raft γr.kv srvAuthSt0 A x st ∗ ⌜γr.kv.c0 = c₀ ∧ γr.raft.ai0 = ai₀⌝) := by
+      iprop(kvAppliedM on γr.raft γr.kv A x st ∗ ⌜γr.kv.c0 = c₀ ∧ γr.raft.ai0 = ai₀⌝) := by
   cases on <;> rfl
 
 theorem kvRunM_false (γr : ReadNames) (ai₀ c₀ : w64) (A : List EntryModel) (x : apply.ApplyKV)

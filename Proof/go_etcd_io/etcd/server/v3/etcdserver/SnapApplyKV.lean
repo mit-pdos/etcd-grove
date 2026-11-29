@@ -165,7 +165,7 @@ theorem kvAuthM_snap (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) 
       snapAuthRowM E.authMode s E ua ast γr A' d' (batchLockInv (snapγ γ π0 d'.γB) (metaTM d'.γB P)) g ⊢
     kvAuthM E.authOn s (snapE E (snapγ γ π0 d'.γB) (metaTM d'.γB P) ci d' g d'.γB al ast lp cl d'.be)
       (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface)
-      (srvAuthAtLog γr.kv srvAuthSt0 A') := by
+      (kvAuth γr.kv A') := by
   iintro ⟨#Hub, #Hauf, #Hlef, Hrow⟩
   cases hM : E.authMode with
   | any => exact absurd hM hany

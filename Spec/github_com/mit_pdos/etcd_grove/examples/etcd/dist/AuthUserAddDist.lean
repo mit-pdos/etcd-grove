@@ -51,7 +51,7 @@ abbrev Auth_UserAdd_dist.spec : Prop :=
       -- (`issues/etcd-auth-useradd-long-name-fatal.md`)
       ⌜strsSizeOk [name, pw] ∧ name.length ≤ backend.maxKeySize⌝ ∗
       □ (∀ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false⌝ →
-        histAu γR Γ.kv srvAuthSt0 (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
+        histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
           (irrUserAdd um) Q) }}
     (App (App (App (Val (ap @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!!
         go!"UserAdd")) (Val #(GoInterface.ok ctx))) (Val #name)) (Val #pw))

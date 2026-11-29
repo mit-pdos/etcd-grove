@@ -51,8 +51,8 @@ change.
 
 **Re-reviewed** `f7-getOn-n1.md` (2026-11-26): SOUND with N1, given `serializable = false` (keep that
 premise). **Retirement obligation R1** (from that review): a lemma that derives the committed `L` from
-`authHistTie E ρ srvAuthSt0`: from `authStateAt γa i (srvAuthAtLog L')`, `i ≤ j` and `authStateAt γa j st`,
-`∃ L ⊒ L', srvReqLogLb ρ.raft L ∗ ⌜st = srvAuthAtLog L⌝` (generalizing `authStateAt_setup`, `AuthTieRead.lean`,
+`authHistTie E ρ`: from `authStateAt γa i (kvAuth L')`, `i ≤ j` and `authStateAt γa j st`,
+`∃ L ⊒ L', srvReqLogLb ρ.raft L ∗ ⌜st = kvAuth L⌝` (generalizing `authStateAt_setup`, `AuthTieRead.lean`,
 via `srvReqLogLb_of_rlogLb` and `kvRaftOfOn_eqv`). -/
 axiom KV_GetOn_dist.wp_proof : KV_GetOn_dist.spec (GF := GF) (hG := hG)
 

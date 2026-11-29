@@ -45,7 +45,7 @@ abbrev Auth_RoleAdd_dist.spec : Prop :=
       authClientAt cl ap eps V Γ cfg ∗ metadata.outMD ctx om ∗
       ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗
       ⌜strsSizeOk [name] ∧ name.length ≤ backend.maxKeySize⌝ ∗
-      histAu γR Γ.kv srvAuthSt0 (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
+      histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
         (irrRoleAdd name) Q }}
     (App (App (Val (ap @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!!
         go!"RoleAdd")) (Val #(GoInterface.ok ctx))) (Val #name))

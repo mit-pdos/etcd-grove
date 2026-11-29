@@ -36,7 +36,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 theorem akOpGranted_of_grantD (γk : KVNames) (γz : GName) (hs : List auth.AuthState)
     (Lset L₀ : List EntryModel) (r : Nat) (P : Option GoString) (who : GoString) (op : KVOp)
     (σ : KVState) (Em : CoPset) (hE : ↑authHistN ⊆ Em) (hpre : Lset <+: L₀)
-    (hadm : admStates γk srvAuthSt0 Lset = hs) (hst : srvAuthAtLog γk srvAuthSt0 Lset = etcd_auth.setupSt r)
+    (hadm : admStates γk Lset = hs) (hst : kvAuth γk Lset = etcd_auth.setupSt r)
     (hPw : ∀ u, userOk P u → etcd_auth.akUser who u) :
     authHistFrozen (GF := GF) γk γz hs ⊢ opGrantD γk P op L₀ σ ={Em}=∗ ⌜etcd_auth.akOpGranted who op⌝ := by
   have hL : ∀ rq, akGrantedL who σ rq → etcd_auth.akGranted who rq :=
@@ -65,8 +65,8 @@ at `setupSt` (`akOpGranted_of_grantD`); its result, the write granted to `who`. 
 the history admits. -/
 theorem akWriteAuD (γk : KVNames) (γz : GName) (hs : List auth.AuthState)
     (Lset L₀ : List EntryModel) (r : Nat) (P : Option GoString) (who : GoString) (op : KVOp)
-    (hpre : Lset <+: L₀) (hadm : admStates γk srvAuthSt0 Lset = hs)
-    (hst : srvAuthAtLog γk srvAuthSt0 Lset = etcd_auth.setupSt r)
+    (hpre : Lset <+: L₀) (hadm : admStates γk Lset = hs)
+    (hst : kvAuth γk Lset = etcd_auth.setupSt r)
     (hPw : ∀ u, userOk P u → etcd_auth.akUser who u)
     (hop : etcd_auth.akOpGranted who op → etcd_auth.opHistOk op) :
     etcd_auth.akHistInv (GF := GF) γk ∗ authHistFrozen γk γz hs ⊢
