@@ -523,3 +523,23 @@ history counted by an Observer); store API servers are `nvStoreNode` (StoreNode 
 - D2 (the wire without `Raw`) not done: awaits Upamanyu.
 - Bounds: `etc/bounds-allow.txt` entry for `ConnectRetry`/`AwaitCluster` (`newClient`'s `threadBound ≤ 2^30`, passed on,
   as the other client-machine helpers); `etc/bounds-check.py --check` ok.
+
+### START HERE (K12a-8 handoff, 2026-11-29): D2, approved by Upamanyu (coordinator-E, #50 20:38Z)
+
+D1, D3 and the bounds fix are committed (0c62193382; build of record below). D2 is not started. Its steps:
+1. Ledger first (`notes/specs-only/ledger.md`): a new entry "D2: the store wire without `Raw`", decision "approved by
+   Upamanyu via coordinator-E, 2026-11-29", superseding T1's entry ("carry every `Raw` shape exactly").
+2. Go (`examples/k8s/dist/storecodec.go`): stop sending `Raw` (CHECKER-GAP.md §4: `encRaw`/`decRaw`, `encStatus`/
+   `decStatus`/`encObject`/`decObject`/`encErr`/`decErr`/`encOptI64`/`errOtherWire`, the `rawNil*` tags, the nil
+   guards only Raw needed; `compacted(raw)` stays on the API server); header comments; `TestStoreCodec`'s raw cases;
+   `TestRawShapes*` (`rawshapes_test.go`) removed unless it still tests something (say which); `nonvacuity_test.go`'s
+   RawLost column. `go vet`, `go test` (module `examples/k8s/dist`).
+3. Retranslate (`etc/goose.py --project k8s-dist --perennial ~/eg/perennial-284d1037f` on fk-lean1; then
+   `etc/gen-init.py`, `etc/gen-specs-pkginit.py` if the imports change; `--check` each).
+4. Lean: `storeDoOk` (`RunStoreDefs.lean:~98`, `(k8setcd3S g0).ioOk (boxIn x) (boxOut so.Out')`) to the plain half
+   (without `MDefs.lean:414-415`'s `rawOk`/`wrawOk` disjuncts: `GenInA`, `FloorOk`, the watch bounds). Exported text
+   (a premise of `RunStore.spec`): record its exact before/after here for coordinator-E. Then `distS` and
+   `RunStore.lean`'s uses of its `ioOk`. `realCheck_of_shared` takes `opsIoOk (k8setcd3S g0)` itself, unaffected.
+5. `k8s_robust_nocrash.spec`'s header: panic list (no Raw mention left); Lean text unchanged.
+6. One build of record of everything affected (`etc/importers.py --leaves --git 326008a793`), `etc/tier-check.py
+   --check`, `etc/bounds-check.py --check`.
