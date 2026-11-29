@@ -379,13 +379,13 @@ def tHsStep (p : THs) (o : TOp) : THs := if o.snap then p else tPhsNext p o.hs
 theorem tSaveSnap_hs (s : TContents) (idx term : w64) : (tSaveSnap s idx term).hs = s.hs := by
   unfold tSaveSnap; split <;> rfl
 
-theorem tFoldChkFrom_hs : ∀ (L : List TOp) (s s' : TContents), tFoldChkFrom s L = some s' →
+theorem tFoldChkFrom_hs : ∀ (L : List TOp) (s s' : TContents) {d : Bool}, tFoldChkFrom s L d = some s' →
     s'.hs = L.foldl tHsStep s.hs := by
   intro L
   induction L with
-  | nil => intro s s' h; simp [tFoldChkFrom] at h; subst h; rfl
+  | nil => intro s s' d h; simp [tFoldChkFrom] at h; subst h; rfl
   | cons o L ih =>
-    intro s s' h
+    intro s s' d h
     unfold tFoldChkFrom at h
     simp only [List.foldl_cons]
     split at h
