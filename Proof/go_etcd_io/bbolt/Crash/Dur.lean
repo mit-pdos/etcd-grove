@@ -12,6 +12,9 @@ good (`bDur_okS`, through `FileOkS` under the premise `BoltCrashWhole` of the fi
   `fdatasync`; `cur` is the new committed state, `prev` the one before): of `cur`'s or `prev`'s;
 * **init** (`DB.init`'s two writes and syncs): a file `needsInit` accepts, or `init`'s whole
   image (the empty data).
+* **poison** (`Open`'s `poisonInvalidMeta`, from before its `pwrite` of the poisoned meta page to
+  `Open`'s `fdatasync`, T1b): a good image of `cur`'s data (`Crash/Poison.lean`; `xprev` is the
+  poisoned image).
 
 **The facts** (`BDur`), per byte, from the candidates a crash picks from (`crashCands`):
 * idle: both meta pages and `cur`'s protected data bytes (`protData`: its tree pages' and synced
@@ -24,6 +27,9 @@ good (`bDur_okS`, through `FileOkS` under the premise `BoltCrashWhole` of the fi
   the file's
   size has not moved since its last sync (`vmeta`'s bounds the size).
 * init: at most four pages, every candidate of every byte zero or `init`'s byte.
+* poison: idle's, but on the slot `pzSlot cur` (not the current meta's), in flight (`CandOV`) from
+  `xcur`'s page to `xprev`'s, which differ only in its meta bytes and whose per-byte mixes hold no
+  valid meta; the size has not moved since the last sync.
 
 Unprotected bytes may hold anything; the meta pages' tails (bytes 80 to 4096) are zero in both
 reference images, and so in every crash image (`metaOk`'s slot tails).
