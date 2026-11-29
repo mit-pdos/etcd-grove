@@ -87,6 +87,18 @@ theorem ne_nil_of {α : Type} (l : List α) (s : GoSlice)
 
 theorem w1_ne_w0 : (W64 1 : w64) ≠ W64 0 := by decide
 
+/-- A well-formed deployment's store workload meets `wlPureK`. -/
+theorem wlPureK_store {d : Deployment} (hd : d.WellFormed) : wlPureK d.storeW := by
+  have hs := hd.2.2.2.2.1
+  refine ⟨fun _ => hs, fun h => absurd (h.symm.trans hs.1) ?_⟩
+  unfold compactorKind storeKind; exact w1_ne_w0
+
+/-- A well-formed deployment's compactor workload meets `wlPureK`. -/
+theorem wlPureK_comp {d : Deployment} (hd : d.WellFormed) : wlPureK d.compW := by
+  have hc := hd.2.2.2.2.2.1
+  refine ⟨fun h => absurd (hc.1.symm.trans h) ?_, fun _ => hc⟩
+  unfold compactorKind storeKind; exact w1_ne_w0
+
 /-- The members' client endpoints of a well-formed deployment are plain (etcd-dist's `members_plain`). -/
 theorem eps_plain {d : Deployment} (hd : d.WellFormed) : plainEndpoints d.eps := by
   have Hd := hd.1
