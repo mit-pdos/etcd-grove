@@ -1,9 +1,9 @@
 /- Lean-first (no Rocq counterpart).
 
-# `k8s/dist`: the distributed Kubernetes theorem, stated (DRAFT)
+# `k8s/dist`: the distributed Kubernetes theorem
 
 **One statement**, `k8s_robust_nocrash.spec` (`k8s_safe_nocrash`, no machine crashing), over etcd-dist's
-fixed bundle `etcdNetExts` (`[idIssueExt, fsExt at etcdFsSem, netExt, reflectExt]`). Not proved yet.
+fixed bundle `etcdNetExts` (`[idIssueExt, fsExt at etcdFsSem, netExt, reflectExt]`).
 
 **For every deployment** of one etcd cluster and the two Kubernetes workloads over it (Go's
 `dist.Deployment`, `examples/k8s/dist`) -- `k ≥ 1` members, each running etcd-dist's
@@ -66,12 +66,17 @@ with an I/O error, no `flock`/`mmap` error); the request ids' issue record of `i
 crashes here, so no restart's generator is in question); the feature gates' environment assumption
 (`Proof/k8s_io/apiserver/pkg/util/feature/Gate.lean`).
 
-**Not covered**: crashes (members crashing: the statement `k8s_robust.spec`, once etcd-dist's `etcd_safe`
-is provable over a crash-aware `idIssueExt`); auth; etcd's own compactor; a timed-out check.
+**Not covered**: crashes (members crashing); auth; etcd's own compactor; a timed-out check.
 
 **Trusted gap**: the test's machine processes (`dist_test.go`'s `k8s FILE.json` entry, etcd-dist's
-`cmd/server`) parse a JSON file the harness writes from the deployment; the parsing is not translated, so the boot programs are the entry
-points applied to the deployment's Go value.
+`cmd/server`) parse a JSON file the harness writes from the deployment; the parsing is not
+translated, so the boot programs are the entry points applied to the deployment's Go value.
+
+**The orchestrators' observer**: the statement's orchestrator machines run `dist.Orchestrator d j`,
+which is `MainDeployment d j` with the empty observer (`Ready` doing nothing, no `History`). The Go
+test harness (`dist_test.go`, `nonvacuity_test.go`) calls `MainDeployment` with an observer of its
+own, to start the faults once set-up is done and to dump or count the store's history; the observer
+is told things outside what the orchestrator checks, and is not part of the verified program.
 -/
 module
 
