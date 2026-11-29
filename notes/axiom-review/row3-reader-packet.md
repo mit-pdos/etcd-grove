@@ -889,3 +889,35 @@ flag), `WAL__ReadAll.lean`'s loop invariant (the new local), `ref.go` and the di
 
 Fix `WalNorm`, then build `WalEncFold` with `etc/lean-check.py` on the host worktree (incremental), then the
 lemma files in import order; generalize the induction lemmas over `d`. Same host and worktree (`FKLEAN_HOST=fk-lean2`).
+
+## R3-13 (2026-11-29): the flag against the Go; WalNorm onward
+
+### The flag's set and reset points, against `ReadAll` at `fff4e9f06` (task 0)
+
+The Go (`server/storage/wal/wal.go` at `fff4e9f06`): `discarded` starts `false` (`:558`); it is set at a snapshot
+record of the start's index above the commit read so far (`:667`, `:673-675`, with `ents = ents[:0]`); it is reset
+by an entry at or below the start (`:586-588`, with `ents = ents[:0]`); while it is set, an entry past the end of
+`ents` is dropped (`:594-597`), else that is `ErrSliceOutOfRange` (`:598-612`). Records of other indexes are ignored.
+
+The Lean: `readEnt` is `:586-612` point for point (reset at `≤ b`; drop while set; `none` else). `walSnapDisc` at a
+record of the base's index (`m = b`) is `:673-675` exactly (`commit < m` sets it, else it is kept); below the base
+it is a no-op, as the Go ignores such a record. The flagged case, a record above the base within the commit
+(the fresh fold, `walRead`, moving its base up without a clear, flag `false`), **is the Go's**, at the record where
+it matters: `walRead`'s start is the newest kept record `M` (no kept record is above it: `walKeep`, and bootstrap
+picks the newest valid record), and `walFoldChk_sim` relates the fresh fold to the Go's fixed-base fold from the
+first record of index `M` on. At that record the fresh fold's base is below `M` (only a record at `M` puts it at
+`M`; when `M = 0` the base starts there and no record sets the flag, `commit < 0` being false), so `walSnapDisc`
+gives `commit < M`, ignoring the flag before it. The Go's flag at that record is `commit < M` too: before the first
+record of the start's index nothing sets it (`:675` is the only `discarded = true`, and it is under `:667`), so it
+is `false` there, and `:673-675` leaves `commit < M`. From then on both folds see only records at `M` (both: keep
+or set, `:673-675`) and below it (both: no-op), and the same entry steps. So the flag agrees with the Go's from the
+start's first record on, which is all `walRead`'s faithfulness rests on (`walReadAt_zero_eq`: the fixed-base read
+equals `walRead` when both succeed). Before that record the fresh fold's flag, like its entries (since before the
+fix: it clears at a received snapshot record below `M` that the Go ignores), is not the Go's; it is a device of
+the fold, related to the Go by the simulation's premises (`walPairSt`, `walCommitLe`), not trusted meaning. The
+case "above the base" is therefore kept as is; no simpler text gives the Go's value at `M` while also defining
+the intermediate records. For the reviewer (condition 2): the fresh fold now succeeds on some histories where it
+failed (a past-the-end entry after an intermediate received record); `walCommitLe` (every successful prefix fold
+has `commit ≤ last`) is what excludes the ones where the result would differ from the Go's, so the review should
+check that `walCommitLe` still holds of every admitted history, and the alternative is `walRead` as the literal
+fixed-base fold from `walNewest` (the Go's own structure), which would move the proofs off the fresh fold.

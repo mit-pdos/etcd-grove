@@ -194,9 +194,9 @@ theorem normFrom_filter_walKeep (c : Nat) (p : HardStateM) (H : WalHist) :
         simp [normFrom, normOp_snap, List.filter_cons, walKeep, opHS, hk, ih]
 
 /-- **The reader's fold is unchanged by the normalization** (from the running state `σ.hs`). -/
-theorem walFoldChkFrom_normFrom (σ : StorContents) (H : WalHist) :
-    walFoldChkFrom σ (normFrom σ.hs H) = walFoldChkFrom σ H := by
-  induction H generalizing σ with
+theorem walFoldChkFrom_normFrom (σ : StorContents) (H : WalHist) (d : Bool := false) :
+    walFoldChkFrom σ (normFrom σ.hs H) d = walFoldChkFrom σ H d := by
+  induction H generalizing σ d with
   | nil => rfl
   | cons o H ih =>
     cases o with
@@ -208,17 +208,17 @@ theorem walFoldChkFrom_normFrom (σ : StorContents) (H : WalHist) :
       by_cases hc : es ≠ [] ∧ hsEmptyP h
       · simp only [normFrom, opHS, normOp, if_pos hc, walFoldChkFrom, phsNext_self',
           phsNext_of_hsEmptyP hc.2]
-        cases es.foldlM (fun ents e => readEnt σ.b ents e) σ.ents with
+        cases es.foldlM (readEnt σ.b) (σ.ents, d) with
         | none => rfl
-        | some ents =>
+        | some st =>
           simp only [Option.bind_eq_bind, Option.bind_some]
-          exact ih _
+          exact ih _ _
       · simp only [normFrom, opHS, normOp, if_neg hc, walFoldChkFrom]
-        cases es.foldlM (fun ents e => readEnt σ.b ents e) σ.ents with
+        cases es.foldlM (readEnt σ.b) (σ.ents, d) with
         | none => rfl
-        | some ents =>
+        | some st =>
           simp only [Option.bind_eq_bind, Option.bind_some]
-          exact ih _
+          exact ih _ _
 
 theorem walNewest_normFrom (p : HardStateM) (H : WalHist) : walNewest (normFrom p H) = walNewest H := by
   unfold walNewest
