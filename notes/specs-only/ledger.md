@@ -141,14 +141,20 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   `ClientView` (`Proof/.../kubernetes/View.lean`: `kvs`, `live`, `handle`, `kvAt`, `txnAt`) with laws `kvField`,
   `rangeLaw` (`kvGetFuture.law` with `[γ]` generalised to `kvs`, its error clause under `live`; the context-error
   disjunct of `client_range_any`'s outcome is folded in `inProc_rangeLaw`: that error has no `Is` and is no
-  `EtcdError`) and (to come) `txnLaws`; `Client.*.specV` the one spec per method, with the laws as premises;
+  `EtcdError`) and `txnLaws` (K8-61: `K8sEtcd.Laws`' `kvTxn`/`txnIf`/`txnThen`/`txnElse` over the view, and
+  `commit`: linkvtxn's `txn_Commit_st.law` with `txnAt` for the members' builder, registrations and `txnWriteOnce`;
+  `inProc_txnLaws` at the view with `clientWriteOnce`, `kv_txnLaws` from `txnCommitKv_of`); the write specs take
+  `□ W.handle` (the proof reads the `KV` field and then starts the transaction from the handle; both handles are
+  persistent); `Client.*.specV` the one spec per method, with the laws as premises;
   `Client.*.wp_proofV` the one proof (from the `wp_proofKv`); `Client.*.spec` its instance at `inProcView`,
   textually unchanged (the Link's `Client.wp_*` keep their statements; callee lists change: `Client__Get:
   Client__Get+V =client.client_range_any_law_holds`); the dist `K`'s laws from `specV` at its single-KV view
   (`kv_rangeLaw` from `kvGetFuture.law`); `specKv`, their proofs and `KvLinked.lean` deleted. Untrusted; no axiom,
   sorry, exported or top-level statement changes.
-- **Decision.** Approved by the user, 2026-11-29, via etcd-grove-03. Done for `Get` (K8-60); List, OptimisticPut,
-  OptimisticDelete and the dist side next (`notes/k8s-dist-k8-scope.md`, "Handoff K8-60").
+- **Decision.** Approved by the user, 2026-11-29, via etcd-grove-03. Done: `Get` (K8-60); `List`, `OptimisticPut`,
+  `OptimisticDelete` and the dist side (K8-61: `distEtcd_laws` from the four `specV` at `K8sEtcd.view (distEtcd …)`,
+  its `kvField`/`kvTxn`/`txnIf`/`txnThen`/`txnElse` from the view's laws; `kvClientIs` deleted with the `specKv`;
+  `kvGetFuture_law_holds` now in `EtcdClientDistLinked.lean`) (`notes/k8s-dist-k8-scope.md`, "Handoff K8-61").
 
 ## 2026-11-29: `callD.spec` -- a twin of `call.spec`; one general spec `call.specG`, proved once (k8s-dist K8-59)
 
