@@ -24,34 +24,6 @@ namespace k8s_dist
 open Iris Iris.BI Iris.ProofMode Net k8s client etcd_dist
 open github_com.mit_pdos.etcd_grove.examples.k8s
 
-section pure
-variable [GooseExts]
-
-theorem sum_nowrap (a b : w64) (ha : 0 ≤ sint.Z a) (hb : 0 ≤ sint.Z b) (h : sint.Z a + sint.Z b < 2 ^ 31) :
-    sint.Z (a + b) = sint.Z a + sint.Z b := by
-  word
-
-/-- A store workload's address count is its clients, without wrapping. -/
-theorem addrCount_store (w : Workload) (h : w.StoreOk) :
-    sint.Z (distAddrCount w.val) = w.storeClients := by
-  obtain ⟨hk, hc, hw, -, -, -, hlt, -⟩ := h
-  have hk0 : w.kind = W64 0 := hk
-  unfold distAddrCount Workload.val Workload.storeClients
-  simp only [hk0, ↓reduceIte]
-  exact sum_nowrap _ _ hc hw hlt
-
-theorem len_of {α : Type} (l : List α) (s : GoSlice) (x : w64)
-    (h : l.length = sint.nat s.len ∧ 0 ≤ sint.Z s.len) (he : s.len = x) : (l.length : Int) = sint.Z x := by
-  subst he; word
-
-theorem ne_nil_of {α : Type} (l : List α) (s : GoSlice)
-    (h : l.length = sint.nat s.len ∧ 0 ≤ sint.Z s.len) (hne : ¬s.len = W64 0) : l ≠ [] := by
-  intro he; rw [he] at h; apply hne; simp at h; word
-
-theorem w1_ne_w0 : (W64 1 : w64) ≠ W64 0 := by decide
-
-end pure
-
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
 variable [go_gctx : GoGlobalContext]

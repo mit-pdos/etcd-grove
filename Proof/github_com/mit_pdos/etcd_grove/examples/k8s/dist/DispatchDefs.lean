@@ -24,6 +24,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.dist.RunStore
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.DeploymentDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.AddrPlain
 
 @[expose] public section
 
@@ -57,6 +58,47 @@ def Deployment.nodeOf (d : Deployment) (n : w64) : Option (w64 × w64) :=
   else none
 
 end pure
+
+section pureLemmas
+variable [GooseExts]
+
+/-! Pure lemmas of the dispatch proofs (`word` is slow in their large contexts). -/
+
+theorem sum_nowrap (a b : w64) (ha : 0 ≤ sint.Z a) (hb : 0 ≤ sint.Z b) (h : sint.Z a + sint.Z b < 2 ^ 31) :
+    sint.Z (a + b) = sint.Z a + sint.Z b := by
+  word
+
+/-- A store workload's address count is its clients, without wrapping. -/
+theorem addrCount_store (w : Workload) (h : w.StoreOk) :
+    sint.Z (distAddrCount w.val) = w.storeClients := by
+  obtain ⟨hk, hc, hw, -, -, -, hlt, -⟩ := h
+  have hk0 : w.kind = W64 0 := hk
+  unfold distAddrCount Workload.val Workload.storeClients
+  simp only [hk0, ↓reduceIte]
+  exact sum_nowrap _ _ hc hw hlt
+
+theorem len_of {α : Type} (l : List α) (s : GoSlice) (x : w64)
+    (h : l.length = sint.nat s.len ∧ 0 ≤ sint.Z s.len) (he : s.len = x) : (l.length : Int) = sint.Z x := by
+  subst he; word
+
+theorem ne_nil_of {α : Type} (l : List α) (s : GoSlice)
+    (h : l.length = sint.nat s.len ∧ 0 ≤ sint.Z s.len) (hne : ¬s.len = W64 0) : l ≠ [] := by
+  intro he; rw [he] at h; apply hne; simp at h; word
+
+theorem w1_ne_w0 : (W64 1 : w64) ≠ W64 0 := by decide
+
+/-- The members' client endpoints of a well-formed deployment are plain (etcd-dist's `members_plain`). -/
+theorem eps_plain {d : Deployment} (hd : d.WellFormed) : plainEndpoints d.eps := by
+  have Hd := hd.1
+  obtain ⟨hne, -⟩ := Hd.members
+  refine ⟨fun h => hne (List.map_eq_nil_iff.1 h), fun ep hep => ?_⟩
+  obtain ⟨m, hm', rfl⟩ := List.mem_map.1 hep
+  apply addrOk_plainEndpoint
+  apply Hd.addrs.2
+  simp only [etcd_dist.Deployment.addrs]
+  exact List.mem_append_left _ (List.mem_flatMap.2 ⟨m, hm', by simp⟩)
+
+end pureLemmas
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
