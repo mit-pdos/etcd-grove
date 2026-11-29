@@ -50,7 +50,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **`NewServer(cfg)` on a crash image** (`NewServer.specC`), over the restart at one image
-(`NewServer.specRAt`). WIP: the case `σ.commit < i` is `sorry` (see the file header). -/
+(`NewServer.specRAt`). WIP, **unlinked** (no `Link` passes it, so no exported result reaches it:
+checked with `tcb-report --collection` on every collection at row 3's landing, 2026-11-29). Proved: the
+graceful-image case (`bootstrapAtR_of_crash`). `sorry`: the received-snapshot window (`i < σ.b`), a
+backend index inside the bootstrap batch (`i < bootLen`) and the backend ahead of the WAL's commit
+(`σ.commit < i`) (see the file header). Retired by T10 / etcd-dist D6 (`notes/etcd-dist-d6.md` §4, T4),
+scheduled after row 3. -/
 theorem NewServer.wp_proofC (hRAt : NewServer.specRAt (GF := GF) (hG := hG)) :
     NewServer.specC (GF := GF) (hG := hG) := by
   intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
