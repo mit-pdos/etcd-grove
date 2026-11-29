@@ -295,7 +295,38 @@ reachable from it is added and named in the header.
 
 ### K12a-1 (2026-11-29)
 
-START HERE (next agent; K12a-3's handoff, 2026-11-29):
+START HERE (next agent; K12a-4's handoff, 2026-11-29):
+- Done (fk-lean1, `lc.sh -a`, 0 errors): `7d8c470996` S4's specs. `Proof/.../k8s/dist/DispatchDefs.lean`
+  (`wlPureK`, `orchMachinePureK`, `clusterShare Γ epsL` = auth-off `membersAt` + persistent `kvReadAu` for
+  `AwaitCluster`, `storeOrchShare` = **`RunStore.spec`'s precondition** (∃ c Q E), `wlShareK`, `orchShareK cO d j`,
+  `nodeArmK`, `nodeShareK sN cN d n`, `Deployment.nodeOf` = Go's `Node`). Specs (one per function) `MainReady`,
+  `NodeMain`, `MainDeployment`, `Orchestrator`, `NodeDeployment`; drafts `RunCompactor`, `StoreNode`,
+  `CompactorNode` (k8s/dist) and `AwaitCluster` (etcd/dist/client). **Form decided**: the compactor
+  orchestrator's share `cO` and the client machines' `sN`/`cN` are spec PARAMETERS (K10/K11 shapes, S1), said
+  in each docstring; the store orchestrator's is concrete (RunStore's pre), since RunStore.spec exists.
+- `22c629ae9a` `NodeMain.wp_proof` (over `NodeCount`, `AddrCount`, `StoreNode.spec sN`, `CompactorNode.spec cN`
+  as hypotheses; no axiom, no sorry). Pattern: `set_option hygiene false in local macro "ret_exit"` (a bare
+  macro cannot see `HΦ`); post `True` closes with `iapply HΦ; all_goals itrivial`; after `wp_if_destruct` the
+  new hypothesis is the accessible `Hif`, older ones `Hif✝`: `rename_i` names those; `word` fails in a big
+  context (spec hypotheses): pure lemmas (`len_of`, `ne_nil_of`, `sum_nowrap`, `w1_ne_w0`) in a `[GooseExts]`-only section.
+- Build record: `fklean1-check.sh` at `22c629ae9a` of `DispatchDefs`, `NodeMain`, Spec `MainReady`, `MainDeployment`,
+  `Orchestrator`, `NodeDeployment`, `RunCompactor`, `AwaitCluster` (StoreNode/CompactorNode via NodeMain):
+  **Build completed successfully (5541 jobs), exit 0**; log /shared/tmp/k12a/build-22c629ae9a.log.
+- Next (in order): proofs of `MainReady` (over `AwaitCluster.spec`, `AddrCount`, `storeClients`, `RunStore.spec`,
+  `RunCompactor.spec cO`, `ended`; `isClosedchanInit` from `context.isClosedchanInit_of_init; iPkgInit`, as
+  RunStore.lean:667; `threadTok_level0` for `levelTok 0`; `client` pkg init by `iPkgInit`), `MainDeployment`
+  (as etcd-dist's: `WellFormed.spec`, `Deployment.Endpoints.spec`; inline `d.Workload(j)`), `Orchestrator`
+  (`storeObsOk` of `Observer{Ready: func(){}}`), `NodeDeployment` (inline `d.Node(n)` against `Deployment.nodeOf`).
+  Then S5 (`AwaitCluster` proof: `newClient.spec`, a `kv.Get.spec` call as `putget/ClientCalls.lean`'s
+  `wp_pgGet` with the read AU `kvReadAu`, `Close`, `time.Sleep`, the 60-try loop; `ConnectRetry` spec+proof).
+- Q9 (source-level answer, not yet confirmed by a Lean `inferInstance`): `v3rpc.Assumptions` is a field of
+  `etcdstart.Assumptions` (`Code/.../lib/etcdstart.lean`), itself `k8s.dist.Assumptions.import_etcdstart_Assumption`;
+  `cache.v3.Assumptions` is a field of etcd-dist `client.Assumptions` (`import_client_Assumption`). Both are
+  reached from `[k8s.dist.Assumptions]`: no binder to add. Confirm with
+  `example [k8s.dist.Assumptions] : v3rpc.Assumptions := inferInstance` (and cache.v3) at S8.
+- Host sync as before (lc.sh copies only uncommitted files).
+
+Previous handoff (K12a-3):
 - Done (fk-lean1): `933b0e88a8` `WellFormed`'s proof, sorry-free (`lc.sh -a`, kernel on, 0 errors):
   `storeOk_of` (Go's wrapping `+`/`*` harmless under the checks), `seenOk` (the `seen` map: members'
   addresses ++ checked, nodup; members' nodup from `etcd_dist.Deployment.WellFormed.addrs`), the nested
