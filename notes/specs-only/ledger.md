@@ -92,6 +92,11 @@ client-visible ghost state, a trust-boundary spec) says so in **Decision** and w
   axioms that reach them: `notes/nomode-n3.md`, milestone 1).
 - **Decision.** coordinator-E (2026-11-29, #24): N2's (a)-2 folded into N3; vocabulary `Serve_dist` reaches moves only
   claim-the-same, with the equivalence stated.
+- **Narrowed statement.** `apply_kv_entry_pre_on` (`etcdserver/Results.lean`, an exported restatement with no callers)
+  was stated `∀ (st₀ : auth.AuthState)`; its vocabulary no longer takes a start state, so it is now stated at
+  `st₀ = srvAuthSt0` only, the one instance anything used. Weaker by the letter; approved by coordinator-E under
+  Upamanyu's delegation (2026-11-29, #24: an exported `Results` lemma, no top-level statement involved, the pattern of
+  the N1b narrowings).
 
 ## 2026-11-29: `kvModelM` -- the auth mode's KV model, two names for one model since N1b-2 (nomode N2)
 
