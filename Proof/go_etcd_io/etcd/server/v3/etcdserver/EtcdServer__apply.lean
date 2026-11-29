@@ -649,7 +649,7 @@ theorem EtcdServer.apply.wp_proofOff
         · icases Halm with ⟨-, #Hbh⟩; iexact Hbh
         iunfold srvBeHooked at HbhB
         icases HbhB with ⟨%Bh, %bhh, %lghh, %gxh, %Hbhp, -, -, -, #HisBh⟩
-        obtain ⟨HtieB, -, -, HPkB⟩ := Hbhp
+        obtain ⟨HtieB, -, -, HPkB, -⟩ := Hbhp
         have hBh : Bh = dB := (srvBkTie_inj dB Bh (hkbB.symm.trans HtieB)).symm
         subst Bh
         ihave #HisBkE : backend.isBackend dB.γB dB.P (mvcc.api.mvccW gxh) (E.Pk dB) dB.be $$ []
@@ -1735,7 +1735,7 @@ theorem EtcdServer.apply.wp_proofOn
         · icases Halm with ⟨-, #Hbh⟩; iexact Hbh
         iunfold srvBeHooked at HbhB
         icases HbhB with ⟨%Bh, %bhh, %lghh, %gxh, %Hbhp, -, -, -, #HisBh⟩
-        obtain ⟨HtieB, -, -, HPkB⟩ := Hbhp
+        obtain ⟨HtieB, -, -, HPkB, -⟩ := Hbhp
         have hBh : Bh = dB := (srvBkTie_inj dB Bh (hkbB.symm.trans HtieB)).symm
         subst Bh
         ihave #HisBkE : backend.isBackend dB.γB dB.P (mvcc.api.mvccW gxh) (E.Pk dB) dB.be $$ []

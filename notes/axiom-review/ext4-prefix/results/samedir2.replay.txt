@@ -1,0 +1,4 @@
+ops: 1200 B, 51496 A creates, 46896 observed edges A->B (A visible, B not yet)
+trace: 1200 B handle-start events matched, 0 edges with tid(A) > tid(B) (online inversion), in 0 rounds []
+trace: B window (last jbd2_journal_stop on B -> d_delete/d_move), n=1200: median 1.6 us, p90 2.1 us, p99 2.9 us, max 1488.2 us; >100us: 6, >1ms: 6
+samedir: 475 crash points (flush/FUA), 221 distinct images, 0 points with violations; counts {}

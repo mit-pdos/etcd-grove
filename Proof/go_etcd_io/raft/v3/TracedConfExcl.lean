@@ -65,7 +65,7 @@ theorem hupCampaigns_applied_boot [GoGlobalContext] [GoSemanticsFunctions] {c : 
     (boot.length : Int) ≤ uint.Z s.logst.applied := by
   apply Int.not_lt.1
   intro hlt
-  exact h.2.2.2 (bootPrefix_unapplied s.logst boot hprev hpre hconf hcm hcmb hlt)
+  exact h.noUnapplied (bootPrefix_unapplied s.logst boot hprev hpre hconf hcm hcmb hlt)
 
 end lemmaI
 

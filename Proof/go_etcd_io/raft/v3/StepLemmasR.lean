@@ -844,7 +844,7 @@ theorem stepCD_hup {c : CfgM} {id : w64} {m : MessageM} {t : CampaignType} {s s'
     have Hgc : (rOf s g).cfg.cfg = c := hc
     refine StepR.campaign (rOf s g) peers cl Hnl' (by rw [Hgc]; exact Hin)
       (by simp [rOf, Hsn]) ?_ Hnw (by rw [Hgc]; exact Hperm)
-    exact noConfIn_of_unapplied s.logst g.fp hd.2.2.1.1 (Hlog.1 Hsn) Hlog.2.1 Hlog.2.2 Hno
+    exact noConfIn_of_unapplied s.logst g.fp hd.2.2.1.1 (Hlog.1 Hsn) Hlog.2.1 Hlog.2.2 (fun h => Hno (.inl h))
   · -- a pre-election: `abandon`, then the free sends
     show StepR Adm dec id B (rOf s g) []
       { rOf s g with p := toPState (sendMsgs (becomePrecandidate s) _), pci := W64 0 }

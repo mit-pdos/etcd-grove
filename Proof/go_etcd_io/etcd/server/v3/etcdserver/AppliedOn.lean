@@ -272,6 +272,18 @@ instance isServerM_persistent (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
     Persistent (isServerM on s γ ci TM E ρ γr) := by
   unfold isServerM; infer_instance
 
+/-- **The current backend's open-token names are the protocol's** (`srvBeHooked_names`). -/
+theorem isServerM_names (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
+    isServerM (GF := GF) on s γ ci TM E ρ γr ⊢ ∃ B : mvcc.KBReal,
+      ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
+  iintro #H
+  iunfold isServerM at H
+  icases H with ⟨-, -, ⟨%v, #Hf⟩, -⟩
+  iunfold srvFieldsAtM at Hf
+  icases Hf with ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh⟩
+  iapply srvBeHooked_names $$ Hbh
+
 theorem isServerM_false (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
     isServerM (GF := GF) false s γ ci TM E ρ γr = isServer s γ ci TM E ρ γr := rfl

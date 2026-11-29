@@ -43,11 +43,10 @@ keys and payment rights, `snap_create`). -/
 def snapOpenK (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams) (γB : backend.BNames) :
     IProp GF :=
   iprop(ghostVar γB.cls 1 () ∗
-    □ (∀ (W : IProp GF) (b : Loc),
-      backend.isBackend γB P W (batchLockInv (γA.withPh (futPhys π0 γB)) (metaTM γB P)) b -∗
-      isMetaBackend (interface.mkOk (go.GoType.PointerType
-        go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (⊤ \ ↑applyN)
-        (readView (γA.withPh (futPhys π0 γB)))) ∗
+    (∀ (W : IProp GF) (b : Loc),
+      backend.isBackend γB P W (batchLockInv (γA.withPh (futPhys π0 γB)) (metaTM γB P)) b -∗ metaSlot γB P b -∗
+      applyMetaAt (γA.withPh (futPhys π0 γB)) γB P b (interface.mkOk (go.GoType.PointerType
+        go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     ∃ (j : Nat) (γc : GName), token γc ∗ monoListIdxOwn γA.fut j (futPhys π0 γB, γc))
 
 /-- **The creation step of the backend `applySnapshot` opens** (`openPre`'s wand): the fresh
@@ -62,11 +61,10 @@ theorem snap_create (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams) (
       ⌜ciKeys P ∧ metaIs D π.m0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
       backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-      □ ∀ (W : IProp GF) (b : Loc),
-        backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTM γB P)) b -∗
-        isMetaBackend (interface.mkOk (go.GoType.PointerType
-          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (⊤ \ ↑applyN)
-          (readView (γA.withPh π))) ⊢
+      ∀ (W : IProp GF) (b : Loc),
+        backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTM γB P)) b -∗ metaSlot γB P b -∗
+        applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ⊢
     inv applyN (consInv (GF := GF) γA) -∗ token π0.pend -∗ ghostVar π0.mt (1 : Qp).half π0.m0.1 -∗
       W -∗
       ∀ γB : backend.BNames, backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ={⊤}=∗
@@ -75,7 +73,7 @@ theorem snap_create (γA : ApplyNames) (π0 : ApplyPhys) (P : backend.BParams) (
   iintro #HmS #Hinv Hpend Hmt HW %γB ⟨Hk, Hfr⟩
   have hc : ciKeys P ∧ metaIs D (futPhys π0 γB).m0 ∧ (futPhys π0 γB).bwb = γB.wb ∧
       (futPhys π0 γB).bopn = γB.opn := ⟨hP, hm, rfl, rfl⟩
-  icases HmS $$ %(futPhys π0 γB) %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, #HmB⟩
+  icases HmS $$ %(futPhys π0 γB) %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
   ihave HTM : metaTM (GF := GF) γB P π0.m0 $$ [Hk]
   · iunfold metaTM; iexists D; iframe Hk; ipureintro; exact hm
   imod ci_announce γA (futPhys π0 γB) γB (metaTM γB P) π0.m0 rfl rfl rfl $$ Hinv Hfr Hpend Hmt HTM
@@ -102,23 +100,21 @@ theorem boot_create (γA : ApplyNames) (γB : backend.BNames) (P : backend.BPara
       ⌜ciKeys P ∧ metaIs D π.m0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
       backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-      □ ∀ (W : IProp GF) (b : Loc),
-        backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTM γB P)) b -∗
-        isMetaBackend (interface.mkOk (go.GoType.PointerType
-          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (⊤ \ ↑applyN)
-          (readView (γA.withPh π))) ⊢
+      ∀ (W : IProp GF) (b : Loc),
+        backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTM γB P)) b -∗ metaSlot γB P b -∗
+        applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+          go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ⊢
     token γA.pend -∗ ghostVar γA.mt (1 : Qp).half γA.m0.1 -∗ applyRegd γA -∗
       backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
       batchLockInv (GF := GF) γA (metaTM γB P) ∗ backend.bFresh γB ∗
-        □ ∀ (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv γA (metaTM γB P)) b -∗
-          isMetaBackend (interface.mkOk (go.GoType.PointerType
-            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (⊤ \ ↑applyN)
-            (readView γA) := by
+        ∀ (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv γA (metaTM γB P)) b -∗ metaSlot γB P b -∗
+          applyMetaAt γA γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) := by
   iintro #HmS Hpend Hmt #Hreg Hk Hfr
   have hc : ciKeys P ∧ metaIs D γA.ph.m0 ∧ γA.ph.bwb = γB.wb ∧ γA.ph.bopn = γB.opn :=
     ⟨hP, hm, hwb, hopn⟩
-  icases HmS $$ %γA.ph %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, #HmB⟩
+  icases HmS $$ %γA.ph %γB %P %D %hc Hk Hfr with ⟨Hk, Hfr, HmB⟩
   iframe Hfr HmB
   iunfold batchLockInv
   iexists γA.m0

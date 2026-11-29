@@ -2773,7 +2773,14 @@ def readyRest (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready) (st : NodeD
       Lx < (receiptBound GF : Int) + γ.raft.reBoot.length⌝ ∗
     readySnap γ N id rd st ce es L ∗
     -- (2026-11-01, durability stage II (m)) what it is past, and within
-    ⌜ReadyRestFacts st ce es h L⌝)
+    ⌜ReadyRestFacts st ce es h L⌝ ∗
+    -- (2026-11-29) the batch's durable log through its commit index, committed (`pendBatch_committed`)
+    (∃ fp : List EntryM,
+      ⌜FullOk (readyDurable st.durable (phsNext st.hardState h) L es).base fp ∧
+        uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit ≤
+          (fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).length⌝ ∗
+      isCommittedLogLb γ (strip ((fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).take
+        (uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit)))))
 
 
 
@@ -4025,6 +4032,31 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [StorageModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
+/-- (2026-11-29) **A cut batch's durable log is committed through its commit index**: its
+`batchOk`'s `durPers`, read off the queued batch before it is entered. -/
+theorem pendBatch_committed (γ : RaftNames) (id : w64) (g : Nat) (S' : RaftState) (W : DurMaps) :
+    pendBatch (GF := GF) γ id g S' W ⊢ pendBatch γ id g S' W ∗ ∃ fp : List EntryM,
+      ⌜FullOk S'.base fp ∧ uint.nat S'.commit ≤ (fp ++ S'.ents).length⌝ ∗
+      isCommitted γ ((fp ++ S'.ents).take (uint.nat S'.commit)) := by
+  refine (persistent_entails_left ?_).trans .rfl
+  unfold pendBatch pendBatchAt batchOk
+  iintro ⟨%n, ⟨%γs, %E, -, -, %π, -, -, Hd, -⟩, -, -⟩
+  iunfold durPers at Hd
+  icases Hd with ⟨%kd, %fp, %hf, -, -, -, -, -, -, -, -, #Hcommit, -⟩
+  obtain ⟨-, -, -, -, hfull, -, -, -, hmax⟩ := hf
+  have hc : (uint.Z S'.commit).toNat = uint.nat S'.commit := by word
+  isimp only [hc] at Hcommit
+  iexists fp
+  iframe Hcommit
+  ipureintro
+  refine ⟨hfull, ?_⟩
+  have hlen := hfull.1
+  unfold plogLastIndexZ at hmax
+  simp only at hmax hlen
+  simp only [List.length_append]
+  have := uint_nat_eq S'.commit
+  omega
+
 /-- **Receiving a `Ready`, opened**: the node's raft channel and driver token, and the update
 from what raft's receive gives to `readyPost`. -/
 theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id0 : w64)
@@ -4088,6 +4120,11 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
   · rw [← Hγr]; iexact Hmss
   ihave %Hx := dghostVar_agree _ _ _ _ _ $$ Hdur Hdx
   subst Hx
+  -- (2026-11-29) the batch's durable log through its commit index, committed
+  icases pendBatch_committed γn.raft γn.id γn.gen S' W $$ Hpend with ⟨Hpend, %fpc, %Hfpc, #Hcmc⟩
+  imod api_committed_lb γ N ⊤ CoPset.subseteq_top ((fpc ++ S'.ents).take (uint.nat S'.commit))
+    $$ Hci [Hcmc] with ⟨#Hcmc, -⟩
+  · rw [Hγr]; iexact Hcmc
   cases L with
   | none =>
     iunfold readyDataL at Hdata
@@ -4166,8 +4203,13 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
         simp only [List.length_append, strip_length] at this ⊢
         omega
       isplitl; rotate_left
-      · ipureintro
-        exact readyRestFacts_of_none st ds ce es h p' Hp' Hlen Hce Hrf
+      · isplitl []
+        · ipureintro
+          exact readyRestFacts_of_none st ds ce es h p' Hp' Hlen Hce Hrf
+        iexists fpc
+        rw [show readyDurable st.durable (phsNext st.hardState h) none es = S' by rw [HS', Hp']]
+        iframe Hcmc
+        ipureintro; exact Hfpc
       unfold readySnap
       isplitr
       · ipureintro; exact Hnull
@@ -4295,8 +4337,13 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
         simp only [List.length_append, strip_length, List.length_nil] at this ⊢
         omega
       isplitl; rotate_left
-      · ipureintro
-        exact readyRestFacts_of_some st ds es h p' l Hp' Hrf
+      · isplitl []
+        · ipureintro
+          exact readyRestFacts_of_some st ds es h p' l Hp' Hrf
+        iexists fpc
+        rw [show readyDurable st.durable (phsNext st.hardState h) (some l) es = S' by rw [HS', Hp']]
+        iframe Hcmc
+        ipureintro; exact Hfpc
       unfold readySnap
       dsimp only
       iframe Hsnap Hlbd Hcert Hdcl

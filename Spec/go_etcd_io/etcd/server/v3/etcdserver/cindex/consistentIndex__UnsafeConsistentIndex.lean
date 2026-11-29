@@ -26,16 +26,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
 index and term from the backend `b` (`isMetaBackend b E View`: the reads `readCIAU`) and
 stores them (a second linearization point), returning the index.
 Unlike `ConsistentIndex`, the load reads `be` without `mutex` (hence the owner's half) and
-uses `schema.UnsafeReadConsistentIndex`, without `RLock`. -/
+uses `schema.UnsafeReadConsistentIndex`, without `RLock`: its reads hold the backend's `BL` (the
+batch lock holder's resource, given back with `ciOwner`; 2026-11-29, the meta-read fix: until then
+none). -/
 abbrev consistentIndex.UnsafeConsistentIndex.spec : Prop :=
-  ∀ (ci : Loc) (γ : CINames) (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF),
+  ∀ (ci : Loc) (γ : CINames) (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF)
+    (RT BL : IProp GF),
   ⊢ ∀ Φ : val → IProp GF,
-    (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗ isCI ci γ ∗ ciOwner ci b ∗ isMetaBackend b E View) -∗
+    (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗ isCI ci γ ∗ ciOwner ci b ∗
+      isMetaBackend b E View RT BL ∗ BL) -∗
     (|={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ k ∗ (ciIdx γ k ={∅, ⊤ \ ↑ciN}=∗
       if k = W64 0 then
         readCIAU E View (fun m => iprop(|={⊤ \ ↑ciN, ∅}=> ∃ k' : w64, ciIdx γ k' ∗
-          (ciIdx γ m.1 ={∅, ⊤ \ ↑ciN}=∗ (ciOwner ci b -∗ Φ #m.1))))
-      else (ciOwner ci b -∗ Φ #k))) -∗
+          (ciIdx γ m.1 ={∅, ⊤ \ ↑ciN}=∗ (ciOwner ci b -∗ BL -∗ Φ #m.1))))
+      else (ciOwner ci b -∗ BL -∗ Φ #k))) -∗
     WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex")) (Val #())) {{ Φ }}
 
 end spec

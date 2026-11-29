@@ -1,7 +1,7 @@
 /-
 ## `raft.hasUnappliedConfChanges` (internal)
 
-`hup`. Mirrors the code: R3's `scan` of `(applied, committed]` (held by the storage or the unstable log: the compaction point is at most the applied index), paginated; no panic. **Changes.** Over the opened struct (internal layer, `ApiCore.lean`; from `specs-ref`'s
+`hup`. Mirrors the code: R3's `scan` of `(applied, lastIndex]` (until the upstream fix for a stale-configuration campaign, 2026-11-29, ledger: `(applied, committed]`), counting conf entries up to two, (held by the storage or the unstable log: the compaction point is at most the applied index), paginated; no panic. **Changes.** Over the opened struct (internal layer, `ApiCore.lean`; from `specs-ref`'s
 `raft__hasUnappliedConfChanges.lean`, over `NState`); round 1: the result is stated over the state. Verify-round (A4 P3): the premise that no floor is published above `applied` (`hup` has it from `coreIdle_floor`); the scan from `applied + 1` then meets no compaction. `errBreak`'s value is `raft_init`'s. Re-review N2: the premise is `compactFloor ≤ applied` (the published floor and the base at most `applied`): with a restored snapshot pending, `committed = s.index` is past `applied` and the first index is `s.index + 1`, so Go's scan meets `ErrCompacted` and panics. `hup` calls it only after `promotable` (no pending snapshot: the base is then at most `applied`, the invariant's) and has the floor from `coreIdle_floor`.
 Verify-round (RR-raft-core N3, S-e): the premise also takes `us.snap = none`: with a snapshot pending,
 `base ≤ applied < committed` and `lastIndex < committed` (unstable entries empty, `offset = s.index + 1`)
