@@ -1838,3 +1838,61 @@ fork reader and its leaves build; no `TDisc`, `TopLevelDefs`, top-level, axiom o
    `etc/importers.py --leaves --git a2bc156ad3^` gives 664 leaves (6538 modules): a full build, with the main
    `tcb-report --check` (expected: only row 3's existing `sorry wal.restartOk_startRK`).
 3. Cleanup (optional): `tLemmaA` unused; `gFold_last_lt`, `gFold_commitLe` may now be unused outside `ReadsBack`.
+
+## R3-31 (2026-11-29): F1 fixed, `walFilesC` carries the reader's `walCommitLe Hs`
+
+Approved by coordinator-E on #50 (2026-11-29 05:45Z, item 1). Finding: `/shared/tmp/r3-review/review.md` F1, Go test
+`/shared/tmp/r3-review/etcd/server/storage/wal/r3eager_test.go` (`TestR3EagerCommitLe`): with a dangling
+`SaveSnapshot(20@2)` inserted into C1's history, the eager `walCommitLeFrom walFresh Hs` holds, the filtered
+`walCommitLe Hs` fails, and `walRead Hs` differs from Go's `ReadAll` (`[]` against `[5 6]`).
+
+**How the branch diverged from lean** (coordinator, `/shared/tmp/f1-lean/verdict.md`): lean's `walFiles` asks
+`walRead H` and the eager fold to give the same `σ`; with `walReadFacts σ` the filter then drops nothing, so the eager
+and filtered commit conditions coincide there and lean is unaffected. Row 3's `walFilesC` dropped the same-σ
+requirement (false under the fixed reader when a dangling record is filtered) and kept only the eager condition. The
+fix does not restore same-σ; it states the reader's condition.
+
+**Trusted text (direction: a stronger precondition, so the axiom claims less).**
+- `walFilesC` (`storage/WalRecsCrash.lean`), pure row: before `walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧
+  walCommitLeFrom walFresh Hs ∧ walIdxLe (2 ^ 61 - 1) Hs ∧ …`; after `… ∧ walCommitLe Hs ∧ walIdxLe … ∧ …`. Docstring:
+  the reader's fold, the counterexample's failing step, the R3-31 history and lean's difference.
+- `srvFilesCH` (`InvRestart.lean`): text unchanged (wraps `walFilesC`); docstring now names `walCommitLe Hs`.
+- Docstrings: `bootstrap.wp_proofRestart`'s C1 paragraph (`bootstrapRestart.lean`) no longer says C1 is no longer a
+  condition: the pre carries `walCommitLe Hs`, which excludes C1's history and the reviewer's dangling variant
+  (citing the test), and every caller discharges it from `HistReadOk`. `InvRestart.lean`'s walcommitle paragraph
+  (`srvFiles`) and `bootstrapRestartContract`'s F1 sentence, the contract's inline comment, `InvCrashImage.lean`'s.
+- Replace, not both: no consumer reads `walFilesC`'s commit-le (the extraction lemmas are `walFilesC_idxLe`,
+  `walFilesAt_readShape`); the eager condition only fed the axiom's pre.
+
+**Not changed (proved, internal):** `Close`'s precondition (`walClose_spec`, `isWalStorage`, `RnNewStorage`'s
+`hClose`, WalApi ~145/212/568, RnNewStorage 381) and `walFilesAt` keep the eager `walCommitLeFrom`: it is the open
+WAL's `walRecs` invariant (`walHistH_walRecs`, `walOpenedH_walOpened`), not a restart condition. `walFilesAt`'s eager
+conjunct now has no consumer (a possible cleanup).
+
+**Callers' discharges.**
+- Stop: `rnDurK_take.law` (`InvWalCrash.lean`) gives also `walCommitLe Hs`, proved in `rnDurK_take_law_holds` as
+  `HistReadOk` at `j = |Hs|` (`Hhok.2.2.2.1.2 Hs.length Hhok.1 le_refl`, `List.take_length`); `rnWalClosedW`
+  (`InvRaftNode.lean`) carries `⌜walIdxLe … Hs ∧ walCommitLe Hs⌝` (onStop's `Hfh.2.2` unchanged); `walFilesAt_walFilesC`
+  takes `(hcl : walCommitLe Hs)`, which `StopShutdown.lean` passes from `rnWalClosedW`.
+- Crash: `rnDurK_crash.law`'s callback, `walHistH_crash` and `walFilesC_crash` take `walCommitLe (Hs.take j)` in
+  place of the eager form; `rnDurK_crash_law_holds` supplies `HistReadOk`'s `Hhr.2 j hnj hjl` (was
+  `walCommitLeFrom_take (histReadsK_commitLe Hrk) j`).
+- First start: no supplier of `walFilesC` (a first start makes `walOpenedH`/`walRecs`, which keep the eager form);
+  nothing to discharge.
+
+**Checks** (fk-lean2, `etc/lean-check.py -a`, 0 errors): WalRecsCrash, WalRecsH, WalRecsHGen, InvWalCrash,
+InvWalCrashLaws, InvWalCrashSteps (its `sorry` is row 3's existing `wal.restartOk_startRK`), InvRaftNode,
+raftNode__onStop (Spec and Proof), StopShutdown, InvRestart, InvCrashImage, bootstrapRestart, SrvCrash, WalApi,
+NewServerRAt, NewServerR. Importers: 2369 modules (`etc/importers.py --count --git HEAD^`), 49 leaves, the whole etcd
+cone: the full build.
+
+### R3-31 handoff
+
+**State.** Branch `row3-item3-wip/2026-11-28`, HEAD = this commit. F1 fixed as approved; no new axiom, `sorry` or
+opaque; no top-level change. No lean-check server left on fk-lean2.
+**Next, in order.**
+1. The full build (it covers R3-30's step 2 too: the R3-12 cone and this one), then `etc/tcb-report.py --check`
+   (expected: only row 3's existing `sorry wal.restartOk_startRK`) and the WAL tester collections.
+2. Possible: `wal.restartOk_startRK`'s `HistReads σ Hs` sorry might use `walCommitLe Hs`, if the axiom's post passed it
+   on (it does not today; a trusted-text change, not done).
+3. Cleanup (optional): `walFilesAt`'s eager conjunct, and `Close`'s eager premise with it, now feed nothing.

@@ -513,7 +513,9 @@ abbrev rnDurK_ownSnap.law : Prop :=
 image holds it), the loop idle at the view `(v, none)`, with `notCrashed` and a later credit (raft's
 state is under the invariant's later). (Item 2, 2026-11-28) The records with their history named and its
 indices within raft's room (`HistReadOk`'s), for `Close`'s files at that history (`walFilesAt`). (Item 3,
-2026-11-28) Its dangling snapshot records valid (`walDanglingValid`, for the stop image). -/
+2026-11-28) Its dangling snapshot records valid (`walDanglingValid`, for the stop image). (R3-31,
+2026-11-29) And the reader's fold's commit-le of the whole history (`walCommitLe Hs`, `HistReadOk`'s at
+`j = |Hs|`), what the stop image's `walFilesC` takes; the eager one stays for `Close`'s precondition. -/
 abbrev rnDurK_take.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (v : WalView),
     v.pend = none →
@@ -521,7 +523,8 @@ abbrev rnDurK_take.law : Prop :=
       rnWalViewK νk (v, none) ={⊤}=∗
       notCrashed ∗ rnTakenK νk ∗ raftState γn.cl id v.S ∗ ∃ (σ : StorContents) (Hs : WalHist),
         walHistH h Hs true ∗
-        ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ walIdxLe (2 ^ 61 - 1) Hs⌝ ∗
+        ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ walIdxLe (2 ^ 61 - 1) Hs ∧
+          walCommitLe Hs⌝ ∗
         ⌜StorageHolds v.S σ ∧ σ.b ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧ σ.hs = v.hs ∧
           DurAgrees v.S v.l⌝ ∗ walSnapCert γn.cl σ ∗ walDanglingValid γn.cl Hs
 
@@ -585,7 +588,7 @@ abbrev rnDurK_crash.law : Prop :=
         walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
-            ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLeFrom walFresh (Hs.take j)⌝ -∗
+            ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j)⌝ -∗
               Φ (Hs.take j) σ) ={E}=∗
       (∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist), Φ Hc σ ∗
         raftState γn.cl id S ∗ nodeVacant γn.cl id ∗

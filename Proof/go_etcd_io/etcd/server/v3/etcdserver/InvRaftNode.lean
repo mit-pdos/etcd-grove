@@ -2402,11 +2402,12 @@ def rnStopN : Namespace := nroot.@"rnStop"
 the stop image's `srvFiles` is made of (R2b-3c). (out_size C3, MAJ-2) Sized (`walFiles … true`): the
 records the durability invariant holds are (`walAsViewed`), and `Close` keeps the flag. (Item 2,
 2026-11-28) At the history closed (`walFilesAt`), its indices within raft's room (the durability
-invariant's `HistReadOk`, at `Close`): what the stop image's `walFilesC` takes. (Item 3, 2026-11-28) Its
+invariant's `HistReadOk`, at `Close`), and (R3-31, 2026-11-29) its reader's fold's commit-le (`walCommitLe`,
+`HistReadOk`'s at the whole history): what the stop image's `walFilesC` takes. (Item 3, 2026-11-28) Its
 dangling snapshot records valid snapshots of the cluster (`walDanglingValid`, the stop image's). -/
 def rnWalClosedW (γ : RNNames GF) (σ : StorContents) : IProp GF :=
   iprop(∃ (cid : w64) (Hs : WalHist), walFilesAt γ.wal.h.toWalA γ.id cid σ Hs true ∗
-    ⌜walIdxLe (2 ^ 61 - 1) Hs⌝ ∗ walDanglingValid γ.node.cl Hs)
+    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs⌝ ∗ walDanglingValid γ.node.cl Hs)
 
 /-- **The wrapper `r`'s WAL, closed, its records `σ`** (`raftNode.stop.spec`'s): `rnWalClosedW` at
 the WAL of `r`'s storage. -/

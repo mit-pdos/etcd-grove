@@ -84,7 +84,10 @@ the eager fold) cannot hold (`notes/axiom-review/bootstrap-restart-eagerfold.md`
 2026-11-28) Every prefix of that fold has its commit within its last index (`walFiles`' `walCommitLeFrom`,
 raft's `committed ≤ lastIndex`, which every `Save` of the raft loop keeps): without it `srvFiles` admitted a
 WAL with a `Save` whose commit is above its last index, whose `ReadAll` returns entries the fold dropped
-(C1, `notes/axiom-review/bootstrap-restart-commitle.md`).
+(C1, `notes/axiom-review/bootstrap-restart-commitle.md`). (R3-31, 2026-11-29) The crash-or-stop files
+`walFilesC` (row 3: their records the reader's, `walRead`, not the eager fold) carry the reader's form instead,
+`walCommitLe Hs`: the eager form admits a history with a dangling snapshot record on which the reader and
+`ReadAll` part ways (`/shared/tmp/r3-review/review.md` F1).
 
 (out_size C3, 2026-11-12; freeze-c2 §4 MAJ-1, MAJ-2, MIN-3) **The WAL's files are sized**
 (`walFiles … true`). What that asserts (`walFiles`' trusted docstring): every entry record a
@@ -127,7 +130,7 @@ theorem srvFiles_dataDir_len (dd : GoString) (id : w64) (σ : StorContents) (D :
   ipureintro; exact ha
 
 /-- (Row 3, 2026-11-28, approved by coordinator-E on #50 with F1) **`srvFilesC` at the WAL files' history
-`Hs`** (`walFilesC`'s, named: its eager folds' commit-le, F1, included), which `bootstrap`'s restart
+`Hs`** (`walFilesC`'s, named: its reader's fold's commit-le `walCommitLe Hs`, F1, included), which `bootstrap`'s restart
 contract passes through to its post (`bootOkR`'s `wal.restartOk`). -/
 def srvFilesCH (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) : IProp GF :=
   iprop((∃ (a : WalA GF) (cid : w64), ⌜a.dir = srvWalDirOf dd⌝ ∗ walFilesC a id cid σ Hs true) ∗
@@ -777,9 +780,12 @@ history `Hs` (`srvFilesCH`), and the post's `wal.restartOk` holds the WAL open a
 `σ` what Go's `ReadAll` computes (`walRead Hs = some σ`: the snapshot records above the last saved commit
 dropped, `ValidSnapshotEntries`), not the eager fold (`walFoldChkFrom walFresh Hs`), which differs from it on
 a dangling `SaveSnap` (`examples/axiomcx/row3reader/`); the post no longer asserts the history's index bound
-and commit-le (`bootstrap` checks neither; the caller proved them of `Hs`). (F1) The pre keeps the commit-le
-`walCommitLeFrom walFresh Hs` (in `walFilesC`): without it the reader and `ReadAll` part ways (the review's
-counterexample, the same directory). `bootstrap` writes no record on this contract's images: its
+and commit-le (`bootstrap` checks neither; the caller proved them of `Hs`). (F1; R3-31, 2026-11-29) The pre
+keeps the reader's fold's commit-le `walCommitLe Hs` (in `walFilesC`): without it the reader and `ReadAll` part
+ways (the review's counterexample, the same directory). Until R3-31 it was the eager fold's `walCommitLeFrom
+walFresh Hs`, which does not exclude that counterexample once a dangling snapshot record above the final commit
+is inserted (`/shared/tmp/r3-review/review.md` F1, Go test `TestR3EagerCommitLe`); the callers prove the reader's
+form from `HistReadOk`. `bootstrap` writes no record on this contract's images: its
 `catchUpWithBackend` (fork, `bootstrap.go:761`) saves only when the backend's index is above the WAL's commit,
 which `i ≤ σ.commit` excludes. (Hardening) A crash just after the WAL's creation (no state record, commit 0)
 would send Go to the first-start branch (`wal.Unsaved`, `Discard`): `γ.cl.bootLen ≤ i ≤ σ.commit` excludes
@@ -824,7 +830,7 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         bootCfgRO cfg U ∗ memStorRegAuth M ∗
         -- (S5, 2026-11-18: no longer also the opaque `pathOwn` of the backend path, the claim on
         -- its name being `srvFiles`' file's)
-        -- (row 3, 2026-11-28) at the files' history `Hs` (F1: its eager folds' commit-le, in `walFilesC`)
+        -- (row 3, 2026-11-28) at the files' history `Hs` (F1: its reader's fold's commit-le, in `walFilesC`)
         srvFilesCH cfg.DataDir' id σ Hs D }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);

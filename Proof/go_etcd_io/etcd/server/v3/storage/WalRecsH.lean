@@ -160,7 +160,7 @@ theorem walHistH_crash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n : N
     WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n ∗
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
       walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
-        ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLeFrom walFresh (Hs.take j) ∧
+        ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLe (Hs.take j) ∧
             walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
           walFilesC { h.toWalA with W := W' } id cid σ' (Hs.take j) true := by
   letI := h.ext; letI := h.semOk; letI := h.has

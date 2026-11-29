@@ -175,7 +175,7 @@ promise), so a proof of this one (stage 5's `bootstrapRestartContract_holds`, ge
 both.
 
 (Row 3, 2026-11-28, approved by coordinator-E on #50 with F1, F2) Both cases take the files at their history
-`Hs` (`srvFilesCH`; F1, the eager folds' commit-le, in `walFilesC`) and pass it through to `bootOkR`'s
+`Hs` (`srvFilesCH`; F1, the reader's fold's commit-le `walCommitLe`, in `walFilesC`) and pass it through to `bootOkR`'s
 `wal.restartOk` (the reader's records, `walRead Hs = some σ`). (F2) `bootstrap` must then write no record:
 the fork's `catchUpWithBackend` (`bootstrap.go:761-818`) writes one when the backend's index is above the
 WAL's commit, so the first case now asks `i ≤ σ.commit` (the only instance used, `bootstrapAtR_of_crash`,

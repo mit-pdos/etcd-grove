@@ -594,7 +594,10 @@ theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
   iframe Hsc Hr Hdg
   isplitr
   · ipureintro
-    exact ⟨histReadsK_fold Hrk Hpn, histReadsK_commitLe Hrk, Hhok.2.2.2.1.1⟩
+    refine ⟨histReadsK_fold Hrk Hpn, histReadsK_commitLe Hrk, Hhok.2.2.2.1.1, ?_⟩
+    -- (R3-31) the reader's commit-le of the whole history: `HistReadOk` at `j = |Hs|`
+    have h := Hhok.2.2.2.1.2 Hs.length Hhok.1 (Nat.le_refl _)
+    rwa [List.take_length] at h
   ipureintro
   obtain ⟨Hh, Hhs, Hb, Hc, Hag, -⟩ := Hview
   exact ⟨Hh, Hb, Hc, Hhs, Hag⟩
