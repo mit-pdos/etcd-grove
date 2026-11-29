@@ -4,11 +4,11 @@ Request: Upamanyu via coordinator-E (`/shared/tmp/coord-03/szcrash-ask.md`): rep
 `sizeHi` and `szCrash` by one field, the set of sizes a crash may leave the file at. Branch
 `fs-szcrash-evidence/2026-11-28` (based on `feaf2f0790`). Rides with `row3-integ`.
 
-**Status: WIP, not built clean yet. See the handoff at the end.**
+**Status: full build passes, TCB baseline unchanged (handoff at the end); (3) pending.**
 
 ## (1) The trusted text, before and after
 
-The exact diff is `git diff feaf2f0790 -- GooseLang/Ext/Fs/Impl.lean` on this branch (113 lines),
+The exact diff is `git diff feaf2f0790 -- GooseLang/Ext/Fs/Impl.lean` on this branch (170 lines),
 over `OsFile` (field and docstring), `ofDisk`, `land`, `synced`, `CrashFile` and the header
 paragraphs (the crash rule and writeback's zeroing). In short:
 
@@ -39,10 +39,35 @@ paragraphs (the crash rule and writeback's zeroing). In short:
   `MetaOk.lo`/`hi` are `∀ s, f.crashSizes s → m.lo ≤ s` / `→ s ≤ m.hi` (two fields, the request's
   conjunction split, to keep the field names); `OsFile.CrashSz f s := f.crashSizes s`.
 
+### Which TopLevel statements read the changed text, and what the vocabulary diff covered
+
+Every statement whose spec module imports `GooseLang/Ext/Fs/Impl.lean` (`etc/importers.py`): 45 of them
+(36 spec modules), so all of them rest on `OsFile`/`ofDisk`/`land`/`synced`/`CrashFile` through the
+semantics. The vocabulary diff (`etc/theorem-tcb.py` on `feaf2f0790` and on this branch, compared by
+`/shared/tmp/int-2/delta/cmp.py`'s method; output `/shared/tmp/s7d/`) **does not see that change for
+any of them**: theorem-tcb writes out the statement's premises and this repository's axioms, not the
+Fs extension's trusted semantics (`Impl.lean` is base). The six TCBs that name `OsFile` or
+`CrashFile` (`crash_robust` of walfs and of crashlog, `dirswap_crash_robust`,
+`k8s_robust_single_process`, `etcd_kv_safe_nocrash`, `putget_safe`) name them as types without their
+definitions. So, for **all 45**, the change to the trusted text is the before/after of (1), given by
+hand there; the diff covers only what lies outside `Impl.lean`:
+
+- **Covered** (41, both trees, by `--file` for the two `crash_robust`): unchanged but for one
+  docstring, `XsAl` (`bbolt/Crash/Dur.lean`, "mirrors `OsFile.szCrash`" → "`OsFile.crashSizes`"), in
+  `putget_safe`, `etcd_kv_safe_nocrash`, `k8s_robust_single_process`. `crash_robust` (walfs,
+  crashlog): TCBs identical. `BoltCrashWhole` (`CrashPremise.lean`, changed, (2)) is in none of the 41
+  TCBs.
+- **Not covered** (theorem-tcb finds no theorem: statements without a proof yet): `etcd_robust`,
+  `etcd_robust_nocrash` (`etcd/dist`), `putgetK_safe` (`etcd/dist/putgetk`), `hraft_robust`
+  (Dsverify `hraftnet`). The first three import `CrashPremise.lean` and `bbolt/Crash/Dur.lean`; what
+  they can see changed is (1)'s trusted text, `BoltCrashWhole`'s premise and `XsAl`'s docstring
+  ((2)'s list), nothing else (`git diff feaf2f0790` touches no other definition outside the
+  extension that a statement names). `hraft_robust` reaches `Impl.lean` only (net programs, no file).
+
 ## (2) Equivalence
 
-Checked in a standalone Lean model, `szcrash-restate/Equiv.lean` (no imports; **not yet run**:
-check it with `lean Equiv.lean` in the toolchain). It drives the old record (`size`, `sizeLo`,
+Checked in a standalone Lean model, `szcrash-restate/Equiv.lean` (no imports; checked with `lean
+Equiv.lean`, toolchain v4.34.1, `028d22b21f`). It drives the old record (`size`, `sizeLo`,
 `sizeHi`, `szCrash`) and the new one (`size`, `crashSizes`) by the same `ofDisk`/`synced`/`land`
 and proves, on every pair reached from a boot:
 
@@ -62,7 +87,9 @@ and proves, on every pair reached from a boot:
   the ghost's `OsWf.infl_one`). There the old clause could take its lower bound from one change, its
   upper from another and its third disjunct from a third: e.g. sizes all 50, a truncate to 0 and a
   `pwrite` to 100 in flight: old admits all of `[0, 100]`, new admits `0` and `[50, 100]`. So the new
-  form is **tighter there and nowhere looser**.
+  form is **tighter there and nowhere looser**: `admI2_tighter` (two changes in flight, any kinds and
+  targets: every size the new clause admits the old one admits) and `admI2_strict` (that example:
+  size 25 admitted by the old clause only).
 - **The truncate rule** is not new in this restatement (it came with `szCrash`, `37a88a324f`); against
   the rule before it (any size in `[sizeLo, sizeHi]`), a landed or in-flight `ftruncate` no longer
   admits the sizes strictly between its old size and its target. Example and evidence:
@@ -148,3 +175,17 @@ lines; `bDur_okS` not yet reached/confirmed); (b) full build on fk-lean2, `etc/t
 the TopLevelRobustness vocab diff vs lean (`/shared/tmp/int-2/delta/`); (c) `gofmt -l` on the edited Go
 examples (list in S7b's handoff); (d) sections (1) and (2) final text (add `admI2_tighter`/`admI2_strict`
 to (2)); (e) the fresh review (3).
+
+## Handoff (S7d, 2026-11-29)
+
+**Done:** `CrashTakeSeg.lean:168` fixed (`da4a974d42`: `hl` is now `∃ s, f.crashSizes s ∧ s ≤ b`, so
+`hok.lo s hs`). The importers of `Impl.lean` are essentially the whole build (3418 leaves), so step 1's
+rebuild was the full build: **full build passes** (fk-lean2, every default target, 31211 jobs, 0 errors,
+log `/shared/tmp/s7d-build4.log`). `bDur_okS` goes through unchanged (`Crash/Ok.lean` untouched;
+`Crash/Dur.lean` changed in one docstring only). `etc/tcb-report.py --check`: **matches the baseline**
+(364 axioms, 0 sorries, 90 opaques). `etc/gen-raft-tla.py --check` and `etc/copy-part.py --check`
+(with the pinned Perennial): pass (0 differ). `gofmt -l` on the edited Go examples
+(`examples/osfs/semantics/*`, `truncgrow/main.go`): clean. Vocabulary diff and its coverage: (1),
+"Which TopLevel statements read the changed text". Sections (1), (2) final.
+
+**Left:** (3) the fresh review; the post to Upamanyu is drafted in `/shared/tmp/s7/post.md` (not posted).
