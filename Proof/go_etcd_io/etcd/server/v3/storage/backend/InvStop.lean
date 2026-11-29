@@ -118,14 +118,6 @@ instance isStopChansAt_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) 
     Persistent (isStopChansAt (GF := GF) γ P W Pk b sc dc γsc γdc) := by
   unfold isStopChansAt stopInv; infer_instance
 
-/-- The stop channels of the backend `b` (persistent; `New` gives it with `isBackend γ P W Pk b`). -/
-def isStopChans (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IProp GF :=
-  iprop(∃ (sc dc : GoChan) (γsc γdc : ChanNames), isStopChansAt γ P W Pk b sc dc γsc γdc)
-
-instance isStopChans_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    Persistent (isStopChans (GF := GF) γ P W Pk b) := by
-  unfold isStopChans; infer_instance
-
 /-- (G1 (β)) **The stop channels at the mode tag `t`, with the tag** (what `run`, generic in the tag, takes; the
 plain `isStopChansAt` is the same at `none` without the tag). -/
 def isStopChansAtM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc dc : GoChan)
@@ -166,6 +158,18 @@ def isStopChansM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Op
 instance isStopChansM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) :
     Persistent (isStopChansM (GF := GF) γ P W Pk b t) := by
   unfold isStopChansM; infer_instance
+
+/-- The stop channels of the backend `b` (persistent; `New` gives it with `isBackend γ P W Pk b`): (G1 (β)) a
+plain backend's, at the tag `none`, so that `Close` gives back the plain file (`bClosedM … none`, `bClosed`). -/
+abbrev isStopChans (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IProp GF :=
+  isStopChansM γ P W Pk b none
+
+/-- (G1 (β)) **What `Close` gives back at the mode tag `t`**: the plain file (`bClosed`: its inode holds a
+database with the data `D`), or in crash mode the file `i0` durable (bbolt's `fileHoldsMDurC`, W5: every byte
+durable, its size settled, what the crash-mode `Open` takes). -/
+def bClosedM (γ : DBNames) : Option Fs.Ino → Data → IProp GF
+  | none, D => bClosed γ D
+  | some i0, D => onFs iprop(bbolt.boltIno γ i0 ∗ bbolt.fileHoldsMDurC i0 D)
 
 /-- (2026-11-04, R2b-3c part 2) **The backend `b` with its stop channels, at some client resources**
 (persistent): what `Close` takes besides the open token, the batch lock's resources `W ∗ Pk`

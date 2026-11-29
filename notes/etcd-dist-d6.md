@@ -4009,3 +4009,29 @@ run's keep `KeepB`, i.e. the opener's `cmtInvK`, never from `isBackend`). **Plan
 5. **Trust listing at landing:** the axioms whose posts state `isBackend` (`storage.OpenBackend`, `newPostK`'s users,
    `NewServer_dist`, ...) keep their text but its definition changes (an existential inside): list them for coordinator-E
    as changed vocabulary.
+
+**G1 (β) state at 2026-11-29 ~00:30Z** (`etcd-safe-g1/2026-11-28`):
+- **Step 1** (`e523ed81c3`): the tag's name in the registry (`cmtNames`: `(gm, gc, gt)`), `bModeTag`, `bModeTag_agree`.
+- **Step 2** (`a64e1d7169`; full build green, tcb 364/0/90):
+  - `isBackend := isBackendX … (∃ md, cmtInvM md ∗ bModeTag γ md.tagOf)`;
+  - every `specM`/`wp_proofM` collapsed: one spec and one proof each;
+  - the stop's posts are by the tag (`∃ t, bModeTag γ t ∗ stopOutM γ t S`), with `bDBOutGM`/`bDBOutM`/`bDoneEscM`/`isStopChansAtM` at `t`;
+  - `run` takes the tag, and `New` allocates `none`.
+- **Step 3** (the next commit): the crash-mode `Close` over W5.
+  - **`recTok γ`.** It is exclusive, and its name `gk` is in the tag's value `(t, gk)`.
+    - `cmtBodyK`'s running branch holds it.
+    - The stopping commit hands it out through the escrow (`stopOutM γ (some _) := recTok γ`).
+    - The stopped branch is `bStopped ∗ ((record ∗ KB) ∨ (recTok ∗ ∃ Dl Dn, KB Dl Dn))`. `Close`, holding the token, finds the record there. It leaves the token, and the payload for the opener's keep, in its place.
+  - **`tagIno γ t`.** In crash mode the tag carries `onFs (boltIno γ.db i0)`, so the record's file is the database's inode.
+  - **`isStopChans := isStopChansM … none`** (an abbrev). The plain tag is inside it, which meets kaashoek's condition 4: a graceful opener holds `bModeTag γ none` through it.
+  - **`backend.Close.spec`** binds the tag `t` (`isStopChansM … t`) and gives `bClosedM γ.db t D`: at `none` that is `bClosed`; at `some i0` it is the durable file, `fileHoldsMDurC`. There is one proof, which cases on the tag.
+  - **W5 changed** (bbolt's `DB.Close.specC`). Its update takes `▷ boltCrashRec`. The record holds an `inv`, so it is not timeless, and a caller keeping it in its own invariant could not hand it over un-latered on every opening. The proof needs only the record's half and its registration at the commit point, both timeless, so it spends no credit (bbolt is generic in `hlc`).
+- **Vocabulary whose meaning changed** (for the trust listing):
+  - `isBackend`: an existential mode and its tag inside;
+  - `isStopChans`: the plain tag inside;
+  - `bDoneEsc`/`bDBOut`: unchanged text, now `…M none` by `rfl`;
+  - `backend.Close.spec`: the tag binder, and `bClosedM`;
+  - `DB.Close.specC`: the `▷`.
+- **Left:**
+  1. The crash-mode `New`, over W6's `Open.specC`: the record from the AU's `COMM`, `cmtInvK` allocated, the tag `some i0` with `tagIno`, and `recTok` put into the invariant.
+  2. Then, if T7 needs it, the opener-side law that takes the payload `KB` back after `Close`.

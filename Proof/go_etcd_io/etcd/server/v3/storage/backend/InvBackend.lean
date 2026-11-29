@@ -1747,12 +1747,27 @@ instance cmtNames_persistent (γ : BNames) (gm gc : GName) :
     Persistent (cmtNames (GF := GF) γ gm gc) := by
   unfold cmtNames; infer_instance
 
+/-- (G1 (β)) **What the tag says of the database's file**: nothing (plain), or that the crash record's file
+`i0` is the database's inode (`boltIno`), so `Close` hands bbolt's `DB.Close.specC` the record at the inode it
+holds. -/
+def tagIno (γ : BNames) : Option Fs.Ino → IProp GF
+  | none => iprop(True)
+  | some i0 => onFs iprop(bbolt.boltIno γ.db i0)
+
+instance tagIno_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (tagIno (GF := GF) γ t) := by
+  cases t <;> unfold tagIno
+  · infer_instance
+  · rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
+    · simp only [onFs_none hfs]; infer_instance
+    · simp only [onFs_some hfs]; infer_instance
+
 /-- (G1 (β)) **The backend's mode tag** (persistent): `none` for a plain backend, `some i0` for one in crash mode
-over the file `i0`; read-only under the name `γ.txb` names. Whoever opens the backend learns it (`isBackend`
-holds it beside its mode's commit invariant), and two tags of one backend agree (`bModeTag_agree`). -/
+over the file `i0`; read-only under the name `γ.txb` names, beside the name `gk` of the crash record's token
+(`recTok`). Whoever opens the backend learns it (`isBackend` holds it beside its mode's commit invariant), and two
+tags of one backend agree (`bModeTag_agree`). -/
 def bModeTag (γ : BNames) (t : Option Fs.Ino) : IProp GF :=
-  iprop(∃ gm gc gt : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
-    dghostVar gt DFrac.discard t)
+  iprop(∃ gm gc gt gk : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
+    dghostVar gt DFrac.discard ((t, gk) : Option Fs.Ino × GName) ∗ tagIno γ t)
 
 instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bModeTag (GF := GF) γ t) := by
   unfold bModeTag; infer_instance
@@ -1761,12 +1776,40 @@ instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bMo
 theorem bModeTag_agree (γ : BNames) (t t' : Option Fs.Ino) :
     bModeTag (GF := GF) γ t ∗ bModeTag γ t' ⊢ ⌜t = t'⌝ := by
   unfold bModeTag
-  iintro ⟨⟨%gm, %gc, %gt, #Hn, #Ht⟩, ⟨%gm', %gc', %gt', #Hn', #Ht'⟩⟩
+  iintro ⟨⟨%gm, %gc, %gt, %gk, #Hn, #Ht, -⟩, ⟨%gm', %gc', %gt', %gk', #Hn', #Ht', -⟩⟩
   icombine Hn Hn' gives %Hag
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨-, rfl, rfl, rfl⟩ := Hag
   icombine Ht Ht' gives %Hag'
-  ipureintro; exact Hag'.2
+  simp only [Prod.mk.injEq] at Hag'
+  ipureintro; exact Hag'.2.1
+
+/-- (G1 (β)) **The crash record's token** (exclusive; the name in the tag's value): in crash mode the commit
+invariant holds it while the backend runs, the stopping commit hands it out (`stopOutM`), and `Close`, holding it,
+finds the record still in the invariant (the closed branch holds the token back). -/
+def recTok (γ : BNames) : IProp GF :=
+  iprop(∃ (gm gc gt : GName) (t : Option Fs.Ino) (gk : GName),
+    dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
+    dghostVar gt DFrac.discard ((t, gk) : Option Fs.Ino × GName) ∗ ghostVar gk 1 ())
+
+instance recTok_timeless (γ : BNames) : Timeless (recTok (GF := GF) γ) := by
+  unfold recTok; infer_instance
+
+/-- The token is exclusive. -/
+theorem recTok_excl (γ : BNames) : recTok (GF := GF) γ ∗ recTok γ ⊢ False := by
+  unfold recTok
+  iintro ⟨⟨%gm, %gc, %gt, %t, %gk, #Hn, #Ht, Hk⟩, ⟨%gm', %gc', %gt', %t', %gk', #Hn', #Ht', Hk'⟩⟩
+  icombine Hn Hn' gives %Hag
+  simp only [Prod.mk.injEq] at Hag
+  obtain ⟨-, rfl, rfl, rfl⟩ := Hag
+  icombine Ht Ht' gives %Hag'
+  simp only [Prod.mk.injEq] at Hag'
+  obtain ⟨-, -, rfl⟩ := Hag'
+  ihave %Hv := ghostVar_valid_2 gk () 1 () 1 $$ Hk Hk'
+  exfalso
+  have : ((1 : Qp) : Rat) + 1 ≤ 1 := Hv.1
+  have : (0 : Rat) < (1 : Qp) := (1 : Qp).2
+  grind
 
 /-- **A registration's entry** at the commit count `c` and the committed data `Dc`, of the
 registration `e = (γR, γΨ, n)` (the saved `R`, the saved observation, the count it was made at): the
@@ -1879,12 +1922,13 @@ inductive BMode (hlc : HasLC) (GF : BundledGFunctors) where
 
 /-- **The commit invariant's content in crash mode**: the record at the committed data `Dc` (fallback `Dl`) with
 the payload, the readers' lower bound and the registrations, as `cmtBody`'s; or the backend stopped, the record
-kept (for `Close`). -/
+kept (for `Close`), and once `Close` took the record (bbolt's W5), the token back with the payload. -/
 def cmtBodyK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF) :
     IProp GF :=
   iprop((∃ Dc Dl : Data, dbCrashKeep γ.db i0 Dl Dc ∗ KB Dl Dc ∗ fkRd γ P (Dc, ⟨∅, W64 0⟩) ∗
-      cmtRegs γ P W Pk Dc) ∨
-    (bStopped γ ∗ ∃ Dl Dn : Data, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn))
+      cmtRegs γ P W Pk Dc ∗ recTok γ) ∨
+    (bStopped γ ∗ ((∃ Dl Dn : Data, dbCrashKeep γ.db i0 Dl Dn ∗ KB Dl Dn) ∨
+      (recTok γ ∗ ∃ Dl Dn : Data, KB Dl Dn))))
 
 /-- **The commit invariant in crash mode**. -/
 def cmtInvK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF) :
@@ -1910,11 +1954,11 @@ def BMode.tagOf : BMode hlc GF → Option Fs.Ino
   | .crash i0 _ _ _ _ => some i0
 
 /-- **What a stopping commit hands out at the mode tag `t`** (G1 (β): the tag, not the mode): the commit invariant's half at the closed data
-(plain: `Close` closes bbolt with it), or nothing (crash: the record stays in the invariant, `Close` reaches it
-there). -/
+(plain: `Close` closes bbolt with it), or the record's token (crash: the record stays in the invariant, `Close`
+reaches it there with the token, `recTok`). -/
 def stopOutM (γ : BNames) : Option Fs.Ino → Data → IProp GF
   | none, S => dbHalf γ.db S
-  | some _, _ => iprop(True)
+  | some _, _ => recTok γ
 
 /-- (G1) **What the stopped batch transaction gives up, in the mode `md`** (`bDBOutG` at `plain`). -/
 def bDBOutGM (γ : BNames) (P : BParams) (t : Option Fs.Ino) : IProp GF :=

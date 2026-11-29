@@ -333,14 +333,14 @@ private theorem bbolt.kvGlue_Tx__Commit_kvM (h : ∀ [ExtSemantics Fs.fsExt] [Fs
       · -- the stop's commit: the backend stopped there, the record kept in the invariant
         simp only [↓reduceIte]
         ihave Hau := cmtK_stopAU nex hfs γ P W Pk i0 KB hKBt hKB D S hE $$ [$Hinv $Hs $Hopn $Hsp]
-        have h' := h tx γ.db (wView D S G) (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ))
+        have h' := h tx γ.db (wView D S G) (iprop(bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ))
         try simp only [wView.proj_rw, wView.proj_base, wView.proj_cur, wView.proj_gen, TxView.ro.proj_rw, TxView.ro.proj_base, TxView.ro.proj_cur, TxView.ro.proj_gen, wView_setBkt, wView_dropBkt] at h'
         wp_apply h' $$ [$Hl $Hau] as %err ⟨#Hdn, Hr⟩
         all_goals try (ipureintro; first | trivial | rfl)
         iapply HΦ; iframe Hdn
-        icases Hr with (⟨%He, Hs, #Hbs⟩ | ⟨%He, -⟩)
+        icases Hr with (⟨%He, Hs, #Hbs, Hct⟩ | ⟨%He, -⟩)
         · ileft; isplitr; · ipureintro; exact He
-          iframe Hs Hdb Hrest Hbs
+          iframe Hs Hdb Hrest Hbs Hct
           unfold wrTok; itrivial
         · iright; ipureintro; exact He
 

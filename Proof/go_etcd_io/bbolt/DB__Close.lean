@@ -192,7 +192,7 @@ private theorem boltCrashRec_half (γ : BoltName) (i0 : Ino) (Dl Dn : Data) :
 /-- `DB.Close.specC`'s commit point: the atomic update opened (from `⊤`, the mask inside the
 database's namespace), its record's half and registration; committed with the durable file. -/
 theorem closeCommit_au (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) :
-    AU <{ ∃∃ (Dl Dn : Data), boltCrashRec (GF := GF) γ i Dl Dn }> @ ⊤ \ ↑γ.ns, ∅
+    AU <{ ∃∃ (Dl Dn : Data), ▷ boltCrashRec (GF := GF) γ i Dl Dn }> @ ⊤ \ ↑γ.ns, ∅
       <{ ⌜Dn = D⌝ ∗ fileHoldsMDurC i D, COMM Q }> ⊢ closeCommit γ i D Q := by
   iintro Hau
   unfold closeCommit
@@ -202,7 +202,11 @@ theorem closeCommit_au (γ : BoltName) (i : Ino) (D : Data) (Q : IProp GF) :
   imod Hacc with Hacc
   isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
   icases Hacc with ⟨%Dl, %Dn, Hrec, Hucl⟩
-  icases boltCrashRec_half γ i Dl Dn $$ Hrec with ⟨Hs, Hev⟩
+  -- the record under a later: its half and registration, both timeless
+  ihave Hrec := later_mono (boltCrashRec_half γ i Dl Dn) $$ Hrec
+  haveI : ∀ g : CsG, Timeless (cnReg (GF := GF) (bnsOf γ.gs) (some g)) := fun g => by
+    unfold cnReg; infer_instance
+  icases Hrec with ⟨>Hs, >Hev⟩
   imodintro
   iexists true, Dn
   simp only [closeEv, closeOut]

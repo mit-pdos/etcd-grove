@@ -66,12 +66,15 @@ its size settled, no sync cut and its crash sizes known (`fileHoldsMDurC i D`, W
 record whole (C-I1's `dbCrash`), one after it the durable file (`backend.fileHoldsMDur_crash`).
 Outcomes: `nil` and the update's `Q`; or `¬ FsNoErr` (as `DB.Close.spec`'s; the update then may not
 have fired, and the record stays with the caller). Outside crash mode no record exists: an opened
-update's record contradicts the mode, so the spec takes no premise on it. -/
+update's record contradicts the mode, so the spec takes no premise on it. (G1, 2026-11-28) The update gives the
+record under a later (`▷ boltCrashRec`): the record holds an invariant, so it is not timeless, and a caller
+keeping it in an invariant of its own (the backend's crash commit invariant) could otherwise not give it back
+on each opening; `Close` needs only the record's half and registration, both timeless. -/
 abbrev DB.Close.specC : Prop :=
   ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt] (db : Loc) (γ : BoltName) (i : Ino) (D : Data)
     (Q : IProp GF),
   {{ isBolt (GF := GF) db γ ∗ boltIno γ i ∗ boltState γ (1 : Qp).half D ∗ boltCloser γ ∗
-      AU <{ ∃∃ (Dl Dn : Data), boltCrashRec γ i Dl Dn }> @ ⊤ \ ↑γ.ns, ∅
+      AU <{ ∃∃ (Dl Dn : Data), ▷ boltCrashRec γ i Dl Dn }> @ ⊤ \ ↑γ.ns, ∅
         <{ ⌜Dn = D⌝ ∗ fileHoldsMDurC i D, COMM Q }> }}
     (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"Close")) (Val #()))
   {{ (err : GoInterface), RET #err; (⌜err = GoInterface.nil⌝ ∗ Q) ∨ ⌜¬ FsNoErr⌝ }}

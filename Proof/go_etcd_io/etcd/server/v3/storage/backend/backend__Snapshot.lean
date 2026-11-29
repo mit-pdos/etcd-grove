@@ -180,7 +180,7 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
       iinv Hinv with Hb Hclose
       try exact hE
       iunfold cmtBodyK at Hb
-      icases Hb with (⟨%Dc, %Dl, Hk, HK, >#Hfk, Hregs⟩ | ⟨>#Hst, -⟩)
+      icases Hb with (⟨%Dc, %Dl, Hk, HK, >#Hfk, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
       rotate_left
       · iexfalso
         iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
@@ -206,12 +206,12 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
         obtain ⟨-, rfl⟩ := HD
         ihave Hh := (hq Dc ν').2 $$ [Hq1 Hq2]
         · iframe Hq1 Hq2
-        imod Hclose $$ [Hh Hhole HK Hregs] with -
+        imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
         · inext
           iunfold cmtBodyK
           ileft
           iexists Dc, Dl
-          iframe HK Hregs Hfk
+          iframe HK Hregs Hfk Hct
           iapply dbCrashKeep_putSame γ.db i0 Dl Dc ν'
           iframe Hhole
           isimp only [backend.dbHalfV, onFs_some hfs]
@@ -227,12 +227,12 @@ private theorem bbolt.snapGlue_DBBeginK (h : ∀ [ExtSemantics Fs.fsExt] [Fs.FsS
         ihave Hh := (hq Dc ν').2 $$ [Hq1 Hq2]
         · iframe Hq1 Hq2
         imod (reg_take γ P W Pk i n R Q Dc _) $$ [$Hrg $Hlb $Hlc1 $Hlc2 $Hregs] with ⟨Hregs, HR, %HQ⟩
-        imod Hclose $$ [Hh Hhole HK Hregs] with -
+        imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
         · inext
           iunfold cmtBodyK
           ileft
           iexists Dc, Dl
-          iframe HK Hregs Hfk
+          iframe HK Hregs Hfk Hct
           iapply dbCrashKeep_putSame γ.db i0 Dl Dc ν'
           iframe Hhole
           isimp only [backend.dbHalfV, onFs_some hfs]

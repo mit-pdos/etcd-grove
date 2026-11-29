@@ -55,7 +55,7 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
   iunfold cmtInvK at Hinv
   iinv Hinv with Hb Hclose <;> try exact hE
   iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
@@ -87,12 +87,12 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     iintro Hw
     imod Hcl with -
     icases (hfr D ν').1 $$ Hw with ⟨Hs, Hh⟩
-    imod Hclose $$ [Hh Hhole HK Hregs] with -
+    imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
     · inext
       iunfold cmtBodyK
       ileft
       iexists D, Dl
-      iframe HK Hregs
+      iframe HK Hregs Hct
       iframe #
       iapply dbCrashKeep_putSame γ.db i0 Dl D ν'
       iframe Hhole
@@ -110,12 +110,12 @@ theorem cmtK_commitAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     imod (hA D) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
     icases (hfr S (ν' + 1)).1 $$ Hw with ⟨Hs, Hh⟩
     imod (hKB Dl D S) $$ HK with HK
-    imod Hclose $$ [Hh Hhole HK Hregs] with -
+    imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
     · inext
       iunfold cmtBodyK
       ileft
       iexists S, (if S = D then Dl else D)
-      iframe HK Hregs
+      iframe HK Hregs Hct
       iframe #
       iapply dbCrashKeep_putStep γ.db i0 Dl D S ν'
       iframe Hhole
@@ -143,7 +143,7 @@ theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
   iunfold cmtInvK at Hinv
   iinv Hinv with Hb Hclose
   iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
@@ -162,12 +162,12 @@ theorem cmtK_arm_noop [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt f
     rw [Iris.Std.LawfulSet.mem_diff] at hx ⊢
     exact ⟨CoPset.mem_full, hx.2⟩
   imod ((hA C).trans (fupd_mask_mono hsub)) $$ [$Hi $Hregs $Hlb] with ⟨Hi, Hregs, #Hlb'⟩
-  imod Hclose $$ [Hh Hhole HK Hregs] with -
+  imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
   · inext
     iunfold cmtBodyK
     ileft
     iexists C, Dl
-    iframe HK Hregs
+    iframe HK Hregs Hct
     iframe #
     iapply dbCrashKeep_putSame γ.db i0 Dl C ν'
     iframe Hhole
@@ -183,7 +183,7 @@ open Classical in
 /-- **A stopping commit point in crash mode** (G1): as `cmtK_commitAU`, paid with the rest of the open flag
 (`stopPay`): the backend stops there (`opn_stop_cmt`) and the record, stepped to `S`, stays in the invariant beside
 `bStopped` (for `Close`, which reaches it there: bbolt's W5), where the plain stop takes the invariant's half out.
-The batch lock's half at `S` is given back. -/
+The batch lock's half at `S` is given back, with the record's token (`recTok`, for `Close`). -/
 theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsExt] (nex : FsNoErrAll)
     (hfs : theFs GF = some ⟨Sx, okx, hasx, nex⟩)
     (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
@@ -193,14 +193,14 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
         dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ stopPay γ ⊢
       AU <{ ∃∃ (D' : Data) (ν : Nat), bbolt.boltStateV γ.db 1 D' ν }> @ ⊤ \ ↑γ.db.ns, ∅
         <{ ⌜D' = D⌝ ∗ bbolt.boltStateV γ.db 1 S (ν + 1),
-           COMM bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ }> := by
+           COMM bbolt.boltState γ.db (1 : Qp).half S ∗ bStopped γ ∗ recTok γ }> := by
   iintro ⟨#Hinv, Hs, Hopn, Hsp⟩
   iauintro
   unfold atomic_acc
   iunfold cmtInvK at Hinv
   iinv Hinv with Hb Hclose <;> try exact hE
   iunfold cmtBodyK at Hb
-  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs⟩ | ⟨>#Hst, -⟩)
+  icases Hb with (⟨%Dc, %Dl, Hk, HK, #Hfk0, Hregs, >Hct⟩ | ⟨>#Hst, -⟩)
   rotate_left
   · unfold bStopped
     icombine Hopn Hst gives %Hcb
@@ -232,12 +232,12 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
     iintro Hw
     imod Hcl with -
     icases (hfr D ν').1 $$ Hw with ⟨Hs, Hh⟩
-    imod Hclose $$ [Hh Hhole HK Hregs] with -
+    imod Hclose $$ [Hh Hhole HK Hregs Hct] with -
     · inext
       iunfold cmtBodyK
       ileft
       iexists D, Dl
-      iframe HK Hregs
+      iframe HK Hregs Hct
       iframe #
       iapply dbCrashKeep_putSame γ.db i0 Dl D ν'
       iframe Hhole
@@ -259,6 +259,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
       iunfold cmtBodyK
       iright
       iframe Hbs
+      ileft
       iexists (if S = D then Dl else D), S
       iframe HK
       iapply dbCrashKeep_putStep γ.db i0 Dl D S ν'
@@ -266,7 +267,7 @@ theorem cmtK_stopAU [Sx : ExtSemantics fsExt] [okx : FsSemOk] [hasx : HasExt fsE
       isimp only [backend.dbHalfV, onFs_some hfs]
       iexact Hh
     imodintro
-    iframe Hbs
+    iframe Hbs Hct
     iapply (bbolt.boltState_eq_V γ.db (1 : Qp).half S).2
     iexists (ν' + 1)
     iexact Hs

@@ -92,7 +92,7 @@ theorem EtcdServer.Cleanup.wp_proof
     iexists D
     iframe Hsv
     icases Hres with (⟨-, Hf⟩ | %Hbad)
-    · ileft; iexact Hf
+    · ileft; iunfold backend.bClosedM at Hf; iexact Hf
     · iright; ipureintro; exact Hbad
   iunfold v3compactor.compactorOk at Hcok
   icases Hcok with ⟨%ci, %Hci, -, #HStop, -, -⟩
@@ -112,7 +112,7 @@ theorem EtcdServer.Cleanup.wp_proof
   iexists D
   iframe Hsv
   icases Hres with (⟨-, Hf⟩ | %Hbad)
-  · ileft; iexact Hf
+  · ileft; iunfold backend.bClosedM at Hf; iexact Hf
   · iright; ipureintro; exact Hbad
 
 end proof

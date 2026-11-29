@@ -580,8 +580,9 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
   imod ghost_map_alloc_empty (K := Nat) (V := GName × GName × Nat) with ⟨%gregm, Hregm⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%gregc, Hregc, -⟩
   -- (G1 (β)) the mode tag, `none` (a plain backend)
-  imod dghostVar_alloc (none : Option Fs.Ino) with ⟨%gtag, Hgtag⟩
-  imod dghostVar_persist gtag 1 (none : Option Fs.Ino) $$ Hgtag with #Hgtag
+  imod ghostVar_alloc (GF := GF) () with ⟨%gkt, -⟩
+  imod dghostVar_alloc ((none, gkt) : Option Fs.Ino × GName) with ⟨%gtag, Hgtag⟩
+  imod dghostVar_persist gtag 1 ((none, gkt) : Option Fs.Ino × GName) $$ Hgtag with #Hgtag
   imod dghostVar_alloc ((gregm, gregc, gtag) : GName × GName × GName) with ⟨%gtxb, Hgtxb⟩
   imod dghostVar_persist gtxb 1 ((gregm, gregc, gtag) : GName × GName × GName) $$ Hgtxb with #Hgtxb
   imod ghostVar_alloc ((rv0 D, false) : RView × Bool) with ⟨%grvs, Hrvs⟩
@@ -816,11 +817,9 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     iexists (BMode.plain : BMode _ GF)
     isplitr
     · unfold cmtInvM cmtInv; iexact Hcmt
-    unfold bModeTag BMode.tagOf
-    iexists gregm, gregc, gtag
-    isplitl []
-    · iexact Hgtxb
-    iexact Hgtag
+    unfold bModeTag BMode.tagOf tagIno
+    iexists gregm, gregc, gtag, gkt
+    iframe Hgtxb Hgtag
   ihave #Hb : isBackend γ P (W γ) (Pk γ) b $$ []
   · iapply isBackend_of_hooks γ P (W γ) (Pk γ) b h
     iframe #
@@ -859,9 +858,13 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     isplitr
     · iexact Hb
     isplitr
-    · unfold isStopChans
+    · unfold isStopChans isStopChansM
       iexists sc, dc, γsc, γdc
-      iexact Hstop
+      iapply isStopChansAtM_none
+      iframe Hstop
+      unfold bModeTag tagIno
+      iexists gregm, gregc, gtag, gkt
+      iframe Hgtxb Hgtag
     isplitl [HK]
     · iexact HK
     isplitl [Hviewc Hcvwc Hclnc]
@@ -890,8 +893,8 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
   unfold runTok
   iframe Hstop Hdcp Hstk Hopnr Husedr
   -- (G1 (β)) the tag: plain
-  unfold bModeTag
-  iexists gregm, gregc, gtag
+  unfold bModeTag tagIno
+  iexists gregm, gregc, gtag, gkt
   iframe Hgtxb Hgtag
 
 end alloc2

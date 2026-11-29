@@ -59,7 +59,7 @@ BackendConfig__mmapSize:
 backend_New: backend_newBackend
 NewHooks: hooks__OnPreCommitUnsafe
 backend__BatchTx: 
-backend__Close: bbolt_DB__Close
+backend__Close: bbolt_DB__Close =bbolt.DB.wp_CloseC
 backend__Commits: 
 backend__ConcurrentReadTx: txReadBuffer__unsafeCopy
 backend__ForceCommit: batchTxBuffered__Commit
