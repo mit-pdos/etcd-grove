@@ -60,6 +60,7 @@ inductive BPhase where
   | idle
   | committing
   | init
+  | poison
   deriving DecidableEq
 
 /-- **bbolt's abstract crash state**: the committed state `cur`, the previous one `prev`, their
@@ -139,13 +140,34 @@ def InitOk (s : CSt) : Prop :=
   (∀ b < 16384, ∃ c, crashCands s b = some c ∧ ∀ q ∈ c, q.1 = 0 ∨ q.1 = initByte b) ∧
     (∀ b x, s.bs[b]? = some x → x.1 = 0 ∨ x.1 = initByte b) ∧ s.vmeta.hi ≤ 16384
 
-/-- **The durability predicate** (see the file header). -/
+/-- The slot `Open` poisons while `C` is committed: the one not `C`'s current meta's. -/
+abbrev pzSlot (C : CommitSt) : Nat := (C.txid + 1) % 2
+
+/-- **The poison facts** (`Open`'s `poisonInvalidMeta`, between the poisoned page's `pwrite` and
+`Open`'s `fdatasync`): the idle facts of `C` (image `X`) but on the slot `j = pzSlot C`, whose bytes
+are in flight from `X`'s to `Xn`'s (`CandOV`, as `CommitOk`'s); `Xn` is `X` but on that slot's meta
+bytes (`[16, 80)`), and no per-byte mix of the slot's two pages holds a valid meta (the poisoned
+page and the invalid one it replaces); the size has not moved since the last sync. -/
+def PoisonOk (C : CommitSt) (X Xn : List w8) (s : CSt) : Prop :=
+  RefImg X C ∧ Xn.length = X.length ∧
+    (∀ b, ¬ (4096 * pzSlot C + 16 ≤ b ∧ b < 4096 * pzSlot C + 80) → xb Xn b = xb X b) ∧
+    (∀ pg : List w8, pg.length = 4096 → (∀ k < 4096, xb pg k = xb X (4096 * pzSlot C + k) ∨
+      xb pg k = xb Xn (4096 * pzSlot C + k)) → ¬ metaValid (metaOf pg)) ∧
+    (∀ k < 4096, PSync s (4096 * (C.txid % 2) + k) (xb X (4096 * (C.txid % 2) + k))) ∧
+    (∃ N : Option Nat, ∀ k < 4096, ∃ c, crashCands s (4096 * pzSlot C + k) = some c ∧
+      CandOV c (xb X (4096 * pzSlot C + k)) (xb Xn (4096 * pzSlot C + k)) N) ∧
+    (∀ b, protData X C b → PSync s b (xb X b)) ∧
+    C.hwm * 4096 ≤ s.m.lo ∧ s.m.size % 4096 = 0 ∧
+    s.vmeta.lo = s.m.size ∧ s.vmeta.hi = s.m.size ∧ WrIn s
+
+/-- **The durability predicate** (see the file header; `poison`: `xprev` is the poisoned image). -/
 def BDur (a : BAbs) (s : CSt) : Prop :=
   BWf s ∧
     match a.phase with
     | .idle => IdleOk a.cur a.xcur s
     | .committing => CommitOk a.cur a.prev a.xcur a.xprev s
     | .init => InitOk s
+    | .poison => PoisonOk a.cur a.xcur a.xprev s
 
 /-- **What every crash image of a state is**, by phase (whole pages). -/
 def bCrash (a : BAbs) (f : OsFile) : Prop :=
@@ -153,6 +175,7 @@ def bCrash (a : BAbs) (f : OsFile) : Prop :=
   | .idle => bGood (treeData a.cur) f
   | .committing => bGood (treeData a.cur) f ∨ bGood (treeData a.prev) f
   | .init => bGoodInit f ∨ bGood ∅ f
+  | .poison => bGood (treeData a.cur) f
 
 /-- `bCrash` without whole pages for the idle and committing phases. -/
 def bCrashU (a : BAbs) (f : OsFile) : Prop :=
@@ -160,6 +183,7 @@ def bCrashU (a : BAbs) (f : OsFile) : Prop :=
   | .idle => bGoodU (treeData a.cur) f
   | .committing => bGoodU (treeData a.cur) f ∨ bGoodU (treeData a.prev) f
   | .init => bGoodInit f ∨ bGood ∅ f
+  | .poison => bGoodU (treeData a.cur) f
 
 /-- The `Good` of the crash invariant at `a`. -/
 def bOk (a : BAbs) (fo : Option OsFile) : Prop := ∀ f, fo = some f → bCrash a f

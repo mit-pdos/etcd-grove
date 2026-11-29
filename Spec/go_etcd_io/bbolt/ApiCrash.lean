@@ -359,6 +359,7 @@ theorem boltCrashRec_crash (Q : OsState → OsState → Prop) (L L' : GooseLocal
       · exact ⟨Dn, .inr rfl, hdc ▸ h⟩
       · exact ⟨treeData a.prev, hdp, h⟩
     · exact absurd rfl hdi
+    · exact ⟨Dn, .inr rfl, hdc ▸ hbc⟩
   imodintro
   iexists D'
   iframe Hr
