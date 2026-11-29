@@ -203,3 +203,20 @@ compared by message).
    file: remote's `Link`/`Run`, counter, kvremote, etcd-dist rebuild): next agent, `etc/importers.py --leaves` over
    the three files, then `fklean1-check.sh`.
 3. Not started: DESIGN §2's `PendD`. T1 still waits for Upamanyu.
+
+## K10-4 (2026-11-29)
+
+1. Build of record for K10-3 (`Do.spec_svc`, `DoSvc`, `PendRel`): `etc/importers.py --leaves` over the four files
+   (12 lake targets: the dsverify net `TopLevelRobustness`es, counter, etcd-dist, kvremote, `PendRel`), fk-lean1,
+   `lake build` exit 0 (17024 jobs, 187s; log `/shared/tmp/k10/k104-build1.log`). No fix needed.
+   `etc/tier-check.py --check`: ok (207 known).
+2. DESIGN §2 done: `Proof/.../k8s/dist/PendD.lean` (defs tier), `lean-check -a` 0 errors:
+   - pure: `pendInsD` (+ insert/delete perms), `FRel.perm`, `runF_closed`, `PendDOk Sf Sl M nx` (rel `FRel (pendInsD M)`,
+     live far config, fresh, writes), `PendDOk.init`, and one lemma per table row: `fire` (L1), `read_far` (L2),
+     `land` (L3), `commitW` (L4a,c), `commitR` (L4b,c);
+   - ghost: `pendDN` (`nroot.@"k8sdist_pend"`), `pendDE := drvED ∪ pendDN`, `lintestN_pendDE`, `pendDE_sub`,
+     `pendDLib γl g0 S`, `pendDBody` (halves kept inside `kStateD`/`pendDLib`: an equivalent form of the
+     design's), `pendCtxD`, `pendTokD`, `pendD_alloc`, `pendDLib_step`, `pendDBody_intro` (L2), `pendD_fire_commit`
+     (L1), `pendD_fire_land` (L3), `pendD_commitW`, `pendD_commitR`.
+   - Lean note: `⊢ A -∗ B -∗ |==> C` made `imod` of a `==∗` lemma fail ("is not a modality"); `A -∗ B ==∗ C` works.
+3. Next: `storeSvc.upd` (DESIGN §2's sketch) and `pendD_choice` over these; T1 still waits for Upamanyu.
