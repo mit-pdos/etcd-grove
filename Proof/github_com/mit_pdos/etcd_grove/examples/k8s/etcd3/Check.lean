@@ -5,7 +5,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Check
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Model
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Gen
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Apply
-public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2Chk
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.CounterClock
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.failureFree
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.realCheck
@@ -58,7 +58,7 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
 theorem Check.wp_proof
-    (wp_Run : lintest.RunLin2.spec (GF := GF) (hG := hG))
+    (wp_RunChk : lintest.RunLin2.specChk (GF := GF) (hG := hG))
     (wp_CounterClock : lintest.CounterClock.spec (GF := GF) (hG := hG))
     (wp_Model : Model.spec (GF := GF) (hG := hG))
     (wp_newCache : newWCache.spec (GF := GF) (hG := hG))
@@ -67,6 +67,7 @@ theorem Check.wp_proof
     (wp_failureFree : failureFree.spec (GF := GF) (hG := hG))
     (wp_realCheck : realCheck.spec (GF := GF) (hG := hG)) :
     Check.spec (GF := GF) (hG := hG) := by
+  have wp_Run := lintest.RunLin2.spec_of_specChk wp_RunChk
   intro _ _ γ sp c g0 γk s0 hsl hs clients ops watchers wops dur hc hpfx hrp hdi hvi hAs hse htb
     hnr hne Hrb H0 Hw0 H31 Hops Hwops Hmul Hg0 Hrv0 hrun0
   wp_start as ⟨#Hcc, #Hst, #Hrs, #Hinvs, Hks, #HinvK, #Hsw, #Hwl, #Hs0, #Hsl, #Hhs⟩

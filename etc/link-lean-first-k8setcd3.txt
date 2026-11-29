@@ -201,9 +201,9 @@ genFrom: workloadKeys workloadVals workloadNodes workloadApps pick uidOf withPre
 genWatchFrom: pick rvBytes rvString workloadKeys splitKey workloadNodes storeKey workloadApps parseRV floored
 genWatch: genWatchFrom
 etcd3_Gen: cache__get cache__getW genFrom genWatch
-RunLin2: @
+RunLin2+Chk: @
 CounterClock: @
-etcd3_Check: RunLin2 CounterClock etcd3_Model newWCache etcd3_Gen etcd3_Apply failureFree realCheck
+etcd3_Check: RunLin2+Chk CounterClock etcd3_Model newWCache etcd3_Gen etcd3_Apply failureFree realCheck
 #
 # the seeding and `Main` (over the shared start's, the clients' and the store's, `@`)
 # (the import tiers, 2026-11-18) the laws of linked lemmas the proof takes as hypotheses (`=`)

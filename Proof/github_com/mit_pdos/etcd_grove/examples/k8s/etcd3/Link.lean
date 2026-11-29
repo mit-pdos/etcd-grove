@@ -1304,7 +1304,7 @@ theorem wp_Gen :
 
 theorem wp_Check [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.Check.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.Check.wp_proof lintest.wp_RunLin2 lintest.wp_CounterClock wp_Model wp_newWCache wp_Gen wp_Apply wp_failureFree wp_realCheck
+  EtcdGrove.k8s_etcd3.Check.wp_proof lintest.wp_RunLin2Chk lintest.wp_CounterClock wp_Model wp_newWCache wp_Gen wp_Apply wp_failureFree wp_realCheck
 
 theorem wp_seedOne [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.seedOne.spec (GF := GF) (hG := hG) :=

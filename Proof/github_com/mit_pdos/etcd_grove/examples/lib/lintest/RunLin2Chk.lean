@@ -1,10 +1,13 @@
 /-
 Lean-first (no Rocq counterpart).
 
-`RunLin2.wp_proofChk`: `RunLin2`'s proof (`RunLin2.lean`) for `RunLin2.specChk`, with porcupine called on the
-checker's model `Sc`: the clients' `S.ioOk` facts become `Sc`'s, the history's `S`-linearizability (`Hlin`)
-becomes `Sc`'s, and on `Ok` the history in porcupine's order is `S`-linearizable by reindexing `Hlin`
-(`isLinearization_reindex`: linearizability does not depend on the order the history is listed in).
+`RunLin2.wp_proofChk`: **the one proof of `RunLin2`** (`RunLin2.spec` follows from it, `RunLin2.spec_of_specChk`;
+until 2026-11-29 a second proof in `RunLin2.lean`). The clients of both groups and porcupine's check, on the checker's
+model `Sc`, then the linearization porcupine returned (`linInfoOk`), reordered by `orderByLinearization`
+(`isLinearization_order`: porcupine's order linearizes the history for `Sc`); client `c` runs `groupOps clients ops
+ops2 c` operations (`ClientsOk`'s per-client count). The clients' `S.ioOk` facts become `Sc`'s, the history's
+`S`-linearizability (`Hlin`) becomes `Sc`'s, and on `Ok` the history in porcupine's order is `S`-linearizable by
+reindexing `Hlin` (`isLinearization_reindex`: linearizability does not depend on the order the history is listed in).
 -/
 module
 
@@ -410,7 +413,7 @@ theorem RunLin2.wp_proofChk
           have he : (([] : List Operation).length : Int) =
               sint.Z clients * sint.Z ops + sint.Z clients2 * sint.Z ops2 := by
             rw [← Hflen, hh0]
-          exact ⟨fun _ => he, Int.le_of_eq he, ⟨_, isLinearization_nil S.M⟩, by simp [HistOk]⟩
+          exact ⟨fun _ => ⟨he, isLinearization_nil Sc.M⟩, Int.le_of_eq he, ⟨_, isLinearization_nil S.M⟩, by simp [HistOk]⟩
         · obtain ⟨lsl0, lrest, rfl⟩ : ∃ a t, lsls = a :: t := by
             cases lsls with
             | nil => exfalso; apply Hif; have := Hll.1; simp at this; word
@@ -418,7 +421,7 @@ theorem RunLin2.wp_proofChk
           icases BigSepL.bigSepL_cons.1 $$ Hlins with ⟨Hlin0, -⟩
           iunfold linSlice at Hlin0
           icases Hlin0 with ⟨%xs, #Hxs, %Hxl⟩
-          obtain ⟨hval, hlen, -⟩ := isLinearization_order Hxl.1 Hxl.2
+          obtain ⟨hval, hlen, hlinc⟩ := isLinearization_order Hxl.1 Hxl.2
           have hlin := linearizable_order Hxl.2 Hlin
           have hb1 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z psl.len := by
             have := Hll.1; have := Hll.2; simp at this ⊢; word
@@ -444,7 +447,7 @@ theorem RunLin2.wp_proofChk
               exact List.mem_of_getElem? hx)
             iexact Hio
           ipureintro
-          refine ⟨fun _ => ?_, Int.le_of_eq ?_, hlin, ⟨by rw [hlen]; exact HhistOk.1, fun o ho => HhistOk.2 o (by
+          refine ⟨fun _ => ⟨?_, hlinc⟩, Int.le_of_eq ?_, hlin, ⟨by rw [hlen]; exact HhistOk.1, fun o ho => HhistOk.2 o (by
             obtain ⟨x, -, hx⟩ := List.mem_filterMap.1 ho
             exact List.mem_of_getElem? hx)⟩⟩
           · rw [hlen, Hflen]

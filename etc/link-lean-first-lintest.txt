@@ -9,8 +9,8 @@ LinearizationInfo__PartialLinearizations: @
 runClient:
 orderByLinearization:
 groupOps:
-RunLin2: runClient CheckOperationsVerbose LinearizationInfo__PartialLinearizations orderByLinearization groupOps
+# RunLin2's one proof is RunLin2+Chk's; RunLin2.spec is its corollary (RunLin2.spec_of_specChk), applied by the callers
 RunLin2+Chk: runClient CheckOperationsVerbose LinearizationInfo__PartialLinearizations orderByLinearization groupOps
-RunLin: RunLin2
+RunLin: RunLin2+Chk
 Run: RunLin
 CounterClock:

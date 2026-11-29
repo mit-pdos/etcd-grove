@@ -25,7 +25,8 @@ One entry per defect, newest first, in this format:
   Sc.ioOk i o`; post on `Ok`: `opsIoOk S lops`, the length, `Linearizable S.M (histOf lops)` (any order: `lops`
   is in porcupine's order for `Sc`, which says nothing of `S`) and `HistOk lops`. `RunLin2.spec` is unchanged, so
   its users neither change nor rebuild.
-- **Decision.** Approved, etcd-grove-03, 2026-11-28.
+- **Decision.** Approved, etcd-grove-03, 2026-11-28. Superseded by etcd-grove-03, 2026-11-29: twin collapsed (the
+  2026-11-29 entry "`RunLin2.specChk` -- a twin").
 
 ## 2026-11-28: `storeDoOk` -- states `remote.Do` of the wrong last argument (k8s-dist K8-44)
 
@@ -129,6 +130,25 @@ One entry per defect, newest first, in this format:
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-11-29: `RunLin2.specChk` -- a twin of `RunLin2.spec`; collapsed to one proof (k8s-dist K8-58)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/RunLin2Chk.lean`, `RunLin2.specChk`, and
+  `RunLin2.lean`, `RunLin2.spec` (no SpecPlan counterpart).
+- **Defect.** Against the rule "One spec per function; special cases are instances" (`.claude/skills/spec/
+  PRINCIPLES.md`): the 2026-11-28 entry (K8-28 finding (a)) added `specChk` with a second proof
+  `RunLin2.wp_proofChk` beside `RunLin2.wp_proof` (two copies of the clients' and porcupine's proof). And
+  `specChk`'s post, at `Sc := S`, did not give `RunLin2.spec`'s: it said only `Linearizable S.M (histOf lops)`,
+  losing that porcupine's order linearizes the history (`IsLinearization S.M (histOf lops) (List.range _)`).
+- **Evidence.** `RunLin2.wp_proofChk` dropped `isLinearization_order`'s third conjunct (porcupine's order, for `Sc`).
+- **Change.** `specChk`'s post on `Ok` also gives `IsLinearization Sc.M (histOf lops) (List.range lops.length)`
+  (a stronger post; `RunStore`, its only direct user, reads the other conjuncts only). `RunLin2.wp_proofChk` is the
+  one proof; `RunLin2.spec` is unchanged and is its corollary at `Sc := S`, `RunLin2.spec_of_specChk` (in
+  `RunLin2Chk.lean`); the old `RunLin2.wp_proof` (`Proof/.../lintest/RunLin2.lean`) is deleted. `RunLin.wp_proof`
+  and `k8s_etcd3.Check.wp_proof` take `RunLin2.specChk` and apply the corollary (their statements unchanged); the
+  Links link `RunLin2+Chk` only (`etc/link-lean-first-{lintest,k8setcd3}.txt`).
+- **Decision.** Supersedes the 2026-11-28 decision on `RunLin2.specChk` (superseded by etcd-grove-03, 2026-11-29:
+  twin collapsed); done by K8-58 on the coordinator's instruction.
 
 ## 2026-11-29: the examples' server configurations' token provider, the simple one only with auth (nomode N3, milestone 2)
 
