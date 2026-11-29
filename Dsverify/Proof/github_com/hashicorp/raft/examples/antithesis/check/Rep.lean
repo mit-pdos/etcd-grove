@@ -25,7 +25,7 @@ configuration changes; `done` counts, `termLen`, `srvLen`, `junk`, snapshots).
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Base
-public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tla.Types
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tla.Check
 
 @[expose] public section
 
@@ -156,12 +156,13 @@ def termIntsWithin (b : Nat) (f : TermFn Int) : Prop :=
   f.length ≤ b ∧ ∀ p ∈ f, numIn b p.1 ∧ numIn b p.2
 
 /-- An announced write within budget `b`: its numbers `numIn b`, its suffix and snapshot logs within
-it, the log it restores (`SubSeq(log, 1, keep) \o suffix`) no longer than `b`, its facts within it
+it, the log it restores (`SubSeq(log, 1, keep) \o suffix`, at most `keep` entries of the log, none for
+`keep < 1`, then the suffix) no longer than `b`, its facts within it
 (at most `2 * b`), its votes at most `b`. -/
 def Undo.Within (b : Nat) (u : Undo) : Prop :=
   numIn b u.term ∧ numIn b u.voteTerm ∧ numIn b u.keep ∧ numIn b u.confirmed.term ∧
   numIn b u.confirmed.index ∧ numIn b u.base ∧ logWithin b u.suffix ∧ logWithin b u.snap ∧
-  u.keep + u.suffix.length ≤ b ∧ u.msgs.length ≤ 2 * b ∧ (∀ f ∈ u.msgs, f.Within b) ∧
+  u.keep.toNat + u.suffix.length ≤ b ∧ u.msgs.length ≤ 2 * b ∧ (∀ f ∈ u.msgs, f.Within b) ∧
   u.votes.length ≤ b ∧ (∀ v ∈ u.votes, numIn b v.term)
 
 /-- **A state within budget `b`** (`Run`'s invariant: the section comment above). `viol.length ≤ b`:
@@ -193,6 +194,77 @@ def State.Bounded (s : State) : Prop :=
 `b + ev.weight` below `numBound`. -/
 def State.BoundedFor (s : State) (ev : Event) : Prop :=
   ∃ b : Nat, s.Within b ∧ ev.NumsOk ∧ ((b + ev.weight : Nat) : Int) < numBound
+
+/-! ### The budget's laws (statements; each proved by the one who proves the function, in
+`Within/<Name>.lean`, a defs module importing `Rep`, `Within/Laws`)
+
+`Run`'s invariant is `State.Within` (with `checkerOwn`'s count of `GC` steps, below); each action of
+`Bind` keeps it, its budget raised by the report's weight (an action never writes `viol`, which only
+`Track` does, so no premise on it), and so does `Step`, unless the step breaks an invariant (`viol`
+not empty: `Run` stops there, and `viol` is the one list the budget does not bound by the reports). -/
+
+/-- **An action of `Bind` keeps the state within budget** (`State.<act>_within : ActionWithin
+State.<act>`, for `boot`, `stableSet`, `logStore`, `logDelete`, `role_`, `send`, `reply`, `fsmApply`,
+`snapStore`). -/
+abbrev ActionWithin (act : State → Str → Event → EvalM (Option State)) : Prop :=
+  ∀ (s : State) (n : Str) (ev : Event) (b : Nat) (s' : State),
+    s.Within b → ev.NumsOk → ((b + ev.weight : Nat) : Int) < numBound →
+    act s n ev = .ok (some s') → s'.Within (b + ev.weight)
+
+/-- **`Return` keeps the state within budget** (`State.return_within`). -/
+abbrev ReturnWithin : Prop :=
+  ∀ (s : State) (ev : Event) (b : Nat) (s' : State),
+    s.Within b → ev.NumsOk → ((b + ev.weight : Nat) : Int) < numBound →
+    s.return_ ev = .ok (some s') → s'.Within (b + ev.weight)
+
+/-- **`Bind` keeps the state within budget** (`State.bind_within`, from the actions'). -/
+abbrev BindWithin : Prop :=
+  ∀ (s : State) (ev : Event) (b : Nat) (s' : State),
+    s.Within b → ev.NumsOk → ((b + ev.weight : Nat) : Int) < numBound →
+    s.bind ev = .ok (some s') → s'.Within (b + ev.weight)
+
+/-- **`Replied` keeps the successor within budget** (`State.replied_within`): `done'` one item or
+count more than `s`'s, `pending'` a fact of the report or of `s`. -/
+abbrev RepliedWithin : Prop :=
+  ∀ (s ns : State) (ev : Event) (b : Nat) (out : State),
+    s.Within b → ns.Within (b + ev.weight) → ev.NumsOk → ((b + ev.weight : Nat) : Int) < numBound →
+    s.replied ns ev = .ok out → out.Within (b + ev.weight)
+
+/-- **`Track` keeps the successor within budget** (`State.track_within`), where it breaks no
+property: `chain'` a prefix of a successor's log, `termLen'` one term more than `s`'s. -/
+abbrev TrackWithin : Prop :=
+  ∀ (s ns : State) (n : Str) (ev : Event) (b : Nat) (out : State),
+    s.Within b → ns.Within (b + ev.weight) → ev.NumsOk → ((b + ev.weight : Nat) : Int) < numBound →
+    s.track ns n ev = .ok out → out.viol = [] → out.Within (b + ev.weight)
+
+/-- **`Step` keeps the state within budget** (`State.step_within`, from `bind_within`,
+`replied_within`, `track_within`): `tn` one name more, `I` one more. -/
+abbrev StepWithin : Prop :=
+  ∀ (s : State) (ev : Event) (b : Nat) (s' : State) (notes : SSet),
+    s.Within b → ev.NumsOk → ((b + ev.weight : Nat) : Int) < numBound →
+    s.step ev = .ok (some (s', notes)) → s'.viol = [] → s'.Within (b + ev.weight)
+
+/-- **`GC` keeps the state within budget** (`State.gc_within`): it only removes. -/
+abbrev GCWithin : Prop :=
+  ∀ (s s' : State) (b : Nat), s.Within b → s.gc = .ok s' → s'.Within b
+
+/-- **`Init0` is within budget one** (`init0_within`). -/
+abbrev Init0Within : Prop :=
+  ∀ (cfg : Config), Config.Bounded cfg → (init0 cfg).Within 1
+
+/-- **A due `GC` removes a fact or a term** (`State.gc_shrinks`): `Checker`'s count of `GC` steps
+(`c.GCs++`, which `checkerOwn` bounds by `2 * s.i` less the facts and terms held) stays within the
+Go `int`; also why `gcFuel` suffices. -/
+abbrev GCShrinks : Prop :=
+  ∀ (s s' : State), s.gcDue = .ok true → s.gc = .ok s' →
+    s'.msgs.length + s'.ledLog.length < s.msgs.length + s.ledLog.length
+
+/-- **A step adds at most two facts and terms** (`State.step_growth`: one fact of `msgs`, one term
+of `ledLog`, at most), for `checkerOwn`'s count of `GC` steps. -/
+abbrev StepGrowth : Prop :=
+  ∀ (s : State) (ev : Event) (s' : State) (notes : SSet),
+    s.step ev = .ok (some (s', notes)) →
+    s'.msgs.length + s'.ledLog.length ≤ s.msgs.length + s.ledLog.length + 2
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -410,6 +482,69 @@ def succOwn (q : Loc) (ok : Bool) : Option State → IProp GF
   | none => iprop(⌜ok = false⌝)
   | some s => iprop(⌜ok = true⌝ ∗ stateOwn q s)
 
+/-! ## Actions -/
+
+/-- **The spec of an action of `Bind`** (`binding.go`'s `Boot`, `StableSet`, `LogStore`,
+`LogDelete`, `Role_`, `Send`, `Reply`, `FsmApply`, `SnapStore`: `s.<name>(n, ev)`) on a read-only
+state, a node name and a report, where the Lean action `act` evaluates (to `o`): `act`'s successor,
+owned (`Step` then sets `Tn`, `Junk`, `I` on what `Replied` and `Track` build from it), or
+`ok = false` where `act` gives `none`. Where `act` errs the Go panics (an `EvalError` or a
+`NondetError`), which the premise excludes; `State.BoundedFor s ev` keeps its arithmetic from
+overflowing (one premise for every action, so that `Bind` dispatches to each with its own). `n` is
+any string (`Bind` passes `ev.node()`; an action applies `idx` to it where the TLA+ applies a
+function to it). -/
+abbrev ActionSpec (name : GoString) (act : State → Str → Event → EvalM (Option State)) : Prop :=
+  ∀ (p : Loc) (s : State) (n : Str) (e : Loc) (ev : Event) (o : Option State),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗
+      stateRO p s ∗ eventRO e ev ∗ ⌜s.BoundedFor ev ∧ act s n ev = .ok o⌝ }}
+    (App (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty
+      @!! name)) (Val #n)) (Val #e))
+  {{ (q : Loc) (ok : Bool), RET (PairV #q #ok); succOwn q ok o }}
+
+/-- **The spec of a node action of `raft.go`** (`s.<name>(k)` returning `(*State, bool)`:
+`SendPreVote`, `TimeoutNow`, `StartElection`, `SetVoteTerm`, `BecomeLeader`): on a read-only state
+within some budget below `numBound` (`CurrentTerm[k]+1`) and a server's position `k`, `act`'s
+successor, owned, or `ok = false`. The node actions with more arguments (`AdoptTerm`, `SetVoteFor`,
+`SendTimeoutNow`, `LeaderAppend`, `DeleteSuffix`, `StoreEntries`, `CompactLog`, `InstallSnapshot`)
+have specs of their own, of the same shape. -/
+abbrev NodeActionSpec (name : GoString) (act : State → Nat → Option State) : Prop :=
+  ∀ (p : Loc) (s : State) (k : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗
+      stateRO p s ∗ ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length ∧ s.Bounded⌝ }}
+    (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty
+      @!! name)) (Val #k))
+  {{ (q : Loc) (ok : Bool), RET (PairV #q #ok); succOwn q ok (act s (sint.nat k)) }}
+
+/-- **The spec of a node step of `raft.go`** (`s.<name>(k)` returning `*State`: `BecomeCandidate`,
+`BecomeFollower`, `Restart`): `step`'s successor, owned. -/
+abbrev NodeStepSpec (name : GoString) (step : State → Nat → State) : Prop :=
+  ∀ (p : Loc) (s : State) (k : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗
+      stateRO p s ∗ ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length⌝ }}
+    (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty
+      @!! name)) (Val #k))
+  {{ (q : Loc), RET #q; stateOwn q (step s (sint.nat k)) }}
+
+/-! ## Verdicts and the checker (`check.go`) -/
+
+/-- The Go `Kind` of a verdict's kind (`Accepted` .. `Error`, `iota`'s). -/
+def kindW : Kind → w64
+  | .accepted => W64 0 | .rejected => W64 1 | .violated => W64 2 | .error => W64 3
+
+/-- A Go `Verdict` holding `v` (`Err` empty: `Run` never sets it). -/
+def verdictRO (r : G.Verdict) (v : Verdict) : IProp GF :=
+  iprop(⌜r.Kind' = kindW v.kind ∧ sint.Z r.K' = v.k ∧ r.Err' = []⌝ ∗ strsRO r.Names' v.names)
+
+/-- A Go `*Checker` holding `c`, owned (`Next` writes it): its state read-only, its verdict, no
+notes kept (`Run`'s checker), and its count of `GC` steps (bookkeeping the Lean `Checker` leaves
+out) bounded: with the facts and terms its state holds, at most `2 * s.i` (each step adds at most
+two, `StepGrowth`, and `I` one; each `GC` step removes one, `GCShrinks`), so that `c.GCs++` stays
+within the Go `int`. -/
+def checkerOwn (p : Loc) (c : Checker) : IProp GF :=
+  iprop(∃ g : G.Checker, p ↦ g ∗ stateRO g.State' c.state ∗ verdictRO g.Verdict' c.verdict ∗
+    ⌜g.Done' = c.done ∧ g.KeepNotes' = false ∧ 0 ≤ sint.Z g.GCs' ∧
+      sint.Z g.GCs' + c.state.msgs.length + c.state.ledLog.length ≤ 2 * c.state.i⌝)
+
 /-! ## Persistence -/
 
 instance strsRO_persistent (sl : GoSlice) (xs : List Str) : Persistent (strsRO (GF := GF) sl xs) := by
@@ -489,6 +624,9 @@ instance stateFields_persistent (g : G.State) (st : State) : Persistent (stateFi
 
 instance stateRO_persistent (p : Loc) (st : State) : Persistent (stateRO (GF := GF) p st) := by
   unfold stateRO; infer_instance
+
+instance verdictRO_persistent (r : G.Verdict) (v : Verdict) : Persistent (verdictRO (GF := GF) r v) := by
+  unfold verdictRO; infer_instance
 
 /-! ## Sub-slices -/
 
