@@ -50,7 +50,7 @@ theorem kvCrevEntry_plainOn [GooseExts] {lm : lease.Mode} (c₀ : w64) (ch : app
       split
       · rename_i rq hrq
         apply apply.dispatchCrev_nonCmp
-        rcases h ht hd rq hrq with ((⟨hp, -⟩ | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩)
+        rcases h ht hd rq hrq with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩)
         · exact plainReqL_nonCmp _ rq hp
         · rw [hg]; decide
         · rw [hr]; decide
@@ -94,7 +94,7 @@ theorem kvEntry_growsOkOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : Leas
         · exact growsOk_refl _
         · split
           · rcases plainEntryOn_none m hm ht hd rq hdec with hp | ⟨ha, -⟩
-            · exact chainLog_growsOk rq lt log hp.1.1 hl ch
+            · exact chainLog_growsOk rq lt log hp.1 hl ch
             · rw [chainLog_nonwrite rq lt log (adminKindOk_kind rq ha).1 ch]
               exact growsOk_refl _
           · exact growsOk_refl _
@@ -428,7 +428,7 @@ theorem kvTable_plainOn [GooseExts] (c₀ : w64) (ch : apply.Chain) (lt : LeaseT
         split
         · rfl
         · rcases plainEntryOn_none m hp ht hd rq hdec with h | ⟨hk, -⟩
-          · exact chainTable_plain rq lt h.1.1 ch
+          · exact chainTable_plain rq lt h.1 ch
           · refine chainTable_nonwrite rq lt (fun hw => ?_) ch
             unfold apply.adminKindOk at hk
             rcases hw with hw | hw | hw | hw | hw <;> simp [hw] at hk

@@ -44,7 +44,8 @@ open go_etcd_io.raft.v3
 tick, a proposal's data (`Propose`), a conf change's entry (`ProposeConfChange`: the type and the
 bytes it marshals; parity B3), a read context (`ReadIndex`), `Campaign`, `TransferLeader(to)`,
 `ReportSnapshot` (B3), `ReportUnreachable`, `ApplyConfChange` of the entry at position `k` (B3), a
-storage write's or apply's responses stepped back (async, B2). -/
+storage write's or apply's acknowledgement with its responses stepped back (async, B2: `apply` for an
+apply's, `doneApply`'s drain and note by `"apply"`; a write's by `"write"`). -/
 inductive Input where
   | recv (m : Msg)
   | recvX (x : XMsg)
@@ -57,7 +58,7 @@ inductive Input where
   | snapStatus (to : w64) (ok : Bool)
   | unreachable (to : w64)
   | applyConf (k : Nat)
-  | storeAck (resp : List Msg)
+  | storeAck (resp : List Msg) (apply : Bool)
 
 /-- The `by` of the input's drain (`n.input(by, …)`). -/
 def Input.byE : Input → AntCheck.Str
@@ -69,7 +70,8 @@ def Input.byE : Input → AntCheck.Str
   | .transfer _ => go!"transfer"
   | .snapStatus _ _ => go!"snapstatus"
   | .applyConf _ => go!"apply"
-  | .storeAck _ => go!"write"
+  | .storeAck _ true => go!"apply"
+  | .storeAck _ false => go!"write"
 
 /-- The protocol message the input's drain handles (`n.cause`). -/
 def Input.cause : Input → Option Msg
@@ -116,7 +118,7 @@ def InputStep (R : RunCfg) (dec : CCDec) (Adm : List EntryM → CCState → Prop
   | .snapStatus to ok, r' => SnapStatusEndR (nodeId n) r r'
   | .unreachable _, r' => r' = r
   | .applyConf _, _ => False
-  | .storeAck resp, r' => StoreAckEndR Adm dec (R.k n) (nodeId n) r resp r'
+  | .storeAck resp _, r' => StoreAckEndR Adm dec (R.k n) (nodeId n) r resp r'
 
 /-- The view once the node has taken an input (before any report): the drain's `by` and cause; its
 `recv` not reported yet. -/
@@ -138,6 +140,15 @@ inductive AdvanceNoSnap (Adm : List EntryM → CCState → Prop) (dec : CCDec) (
 
 /-- The `by`s of the harness's drains (`n.input`'s, and `boot`'s right after the `boot` report). -/
 def DrainBy (b : AntCheck.Str) : Prop := b = go!"boot" ∨ ∃ inp : Input, b = inp.byE
+
+/-- The `by`s of the harness's drains, listed. -/
+theorem drainBy_cases {b : AntCheck.Str} (h : DrainBy b) :
+    b = go!"boot" ∨ b = go!"recv" ∨ b = go!"tick" ∨ b = go!"propose" ∨ b = go!"read" ∨
+      b = go!"campaign" ∨ b = go!"transfer" ∨ b = go!"snapstatus" ∨ b = go!"apply" ∨
+      b = go!"write" := by
+  rcases h with rfl | ⟨inp, rfl⟩
+  · exact .inl rfl
+  · rcases inp with _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | _ | ⟨_, _ | _⟩ <;> simp [Input.byE]
 
 /-- **How node `n` reached the state `r₁` a `Ready` (or `HasReady`) is taken at**, from its view `v`: no input taken (a drain's, at the view's own
 state), an input taken between inputs (`v` noted it; a message received was sent to it; a protocol
@@ -297,41 +308,30 @@ abbrev antSim_boot.stmt : Prop :=
     SimStep R dec evs G (evBoot R (nodeId n)) (setV V n { V n with alive := true }) net xnet
 
 /-- Restart (parity B2, `restartAtSpec`'s post): the state raft restarts at from the disk `d` with
-`a` entries applied, at the configuration `cs` they make (no snapshot: B3 adds the stored one). -/
+`a` entries applied, at the configuration `cs` they make (no snapshot: B3 adds the stored one), with
+no read state, read-only queue or deferred read request (design §7 Q8: `newRaft`'s fresh `readOnly`). -/
 def RestartR (dec : CCDec) (R : RunCfg) (d : DurW) (a : Nat) (cs : CCState) (r0 : RState) : Prop :=
   r0.p.term = d.term ∧ r0.p.vote = d.vote ∧ r0.p.commit = d.commit ∧ r0.p.log = d.log ∧
   r0.p.base = base0 ∧ r0.fp = [] ∧ r0.p.lead = W64 0 ∧ r0.p.role = .follower ∧ r0.p.votes = ∅ ∧
   r0.p.outbox = [] ∧ r0.p.matched = ∅ ∧ uint.nat r0.applied = a ∧ r0.pci = W64 0 ∧
   r0.snap = false ∧ r0.cidx = a ∧ r0.cfg = cs ∧ cfgFold dec R.c0 (d.log.take a) = some cs ∧
-  a ≤ uint.nat d.commit
+  a ≤ uint.nat d.commit ∧ r0.p.rd = {}
 
 /-- The view of a restarted node at its `boot` (the binding's `Boot` clears `pending`, `queue`,
-`reads` and `undo`, and sets `role := follower`, B 162-166). -/
+`reads` and `undo`, and sets `role := follower`, B 162-166); its drain is `boot`'s (`drain("boot")`
+hands the committed entries out again); nothing of the stopped process's drain is left (a restarted
+node is a fresh process: `node.start` resets the fields; #33 parity B2, Sim round 27, lead-approved). -/
 def NodeView.boot (v : NodeView) (r0 : RState) (d : DurW) (a : Nat) (cs : CCState) : NodeView :=
   { r := r0, delivered := d.log.take a, dur := d, undo := none, made := true, mems := [],
     conf := cs, confAt := lastConfIdx d.log a, pre := false, reads := [], alive := true,
-    byE := v.byE }
+    qs := [], pend := [], xpend := [], ce := [], rpend := [], byE := go!"boot", cause := none,
+    xcause := none, told := false, jobs := [], ajobs := [], parts := [] }
 
 /-- The last index and term of a full log (the `boot` report's `lastIndex`, `lastTerm`). -/
 def lastIT (l : List EntryM) : Int × Int :=
   match l.getLast? with
   | some e => ((l.length : Int), uint.Z e.Term')
   | none => (0, 0)
-
-/-- **`boot` after a restart** (parity B2, B 162-194): a stopped node restarts from its disk, or from
-the disk before an unmade write; it reports what it recovered and the applied index (within the
-committed log). -/
-abbrev antSim_bootR.stmt : Prop :=
-  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (d : DurW)
-    (a : Nat) (cs : CCState) (r0 : RState),
-    SimPre R dec S V net xnet evs G → (V n).alive = false →
-    (d = (V n).dur ∨ ((V n).undo = some d ∧ (V n).made = false)) → RestartR dec R d a cs r0 →
-    d.log.take a <+: G.committed →
-    SimStep R dec evs G
-      (evBootR (nodeId n) d.term d.vote d.commit (lastIT d.log).1 (lastIT d.log).2 a
-        (confView R.N cs))
-      (setV V n ((V n).boot r0 d a cs)) net xnet
 
 /-- **`recv`** (`reportCause`, B 199-204): the message a node handles, sent to it, is reported (at its
 drain's first report); the binding's `pending[n]` is then it. -/
@@ -437,20 +437,7 @@ abbrev antSim_read.stmt : Prop :=
 /-- An announced in-memory state of a `Ready` (async), as its `mem` report says it. -/
 def ReadyD.memRec (rd : ReadyD) (v : NodeView) : MemRec :=
   { role := rd.role, pre := rd.pre, term := rd.term, vote := rd.vote, commit := rd.commit,
-    ents := rd.ents, snap := rd.snap, cause := v.cause, byE := v.byE }
-
-/-- **`mem`** (async, B 450-459): a reported `Ready` whose write the storage goroutine makes later;
-its in-memory state is queued. -/
-abbrev antSim_mem.stmt : Prop :=
-  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (r₁ : RState)
-    (rd : ReadyD),
-    SimPre R dec S V net xnet evs G → R.md.async = true →
-    Reach R dec (admOf G) net xnet n (V n) r₁ → ReadyOutP R n (V n) r₁ rd → Reported (V n) rd →
-    Told (V n) → ReadyFacts G (nodeId n) r₁ → TermRoom (V n) →
-    SimStep R dec evs G
-      (evMem (nodeId n) (V n).byE (roleStr rd.pre rd.role) rd.term rd.vote rd.commit rd.ents rd.snap)
-      (setV V n { (V n).drainOf r₁ rd with mems := (V n).mems ++ [rd.memRec (V n)] }) net xnet
+    ents := rd.ents, snap := rd.snap, cause := v.cause, byE := v.byE, xcause := v.xcause }
 
 /-- A disk after a queued state's write: its hard state, its entries from their first index. -/
 def DurW.write (d : DurW) (m : MemRec) : DurW :=
@@ -459,54 +446,8 @@ def DurW.write (d : DurW) (m : MemRec) : DurW :=
       | none => d.log
       | some e0 => d.log.take (uint.nat e0.Index' - 1) ++ m.ents }
 
-/-- **`write`** (async, B 462-470): the storage goroutine announces the oldest queued state's write. -/
-abbrev antSim_write.stmt : Prop :=
-  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (m : MemRec)
-    (rest : List MemRec),
-    SimPre R dec S V net xnet evs G → R.md.async = true → (V n).mems = m :: rest →
-    SimStep R dec evs G (evWrite (nodeId n) m.term m.vote m.commit m.ents m.snap)
-      (setV V n { V n with dur := (V n).dur.write m, undo := some (V n).dur, made := false,
-                           mems := rest }) net xnet
-
-/-- **`wrote`** (B 502-504): the announced write is made; the messages after it may go. -/
-abbrev antSim_wrote.stmt : Prop :=
-  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N),
-    SimPre R dec S V net xnet evs G → R.md.async = true → (V n).undo ≠ none →
-    SimStep R dec evs G (evWrote (nodeId n)) (setV V n { V n with undo := none, made := true }) net xnet
-
-/-- **`flush`** (batch, B 474-478): the oldest queued `mem` joins the next batch write (`more` for
-every one after the first of a flush). -/
-abbrev antSim_flush.stmt : Prop :=
-  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (m : MemRec)
-    (rest : List MemRec) (more : Bool),
-    SimPre R dec S V net xnet evs G → R.drv.batch = true → (V n).mems = m :: rest →
-    (more = true → (V n).undo ≠ none) →
-    SimStep R dec evs G (evFlush (nodeId n) more)
-      (setV V n { V n with dur := (V n).dur.write m, mems := rest,
-                           undo := if more then (V n).undo else some (V n).dur,
-                           made := if more then (V n).made else false }) net xnet
-
-/-- **`net`** (batch, B 483-492): the batch's write, the union of the flushed states, is announced:
-the disk's hard state and its entries from the lowest conflict (`first`). -/
-abbrev antSim_net.stmt : Prop :=
-  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (d0 : DurW)
-    (es : List EntryM),
-    SimPre R dec S V net xnet evs G → R.drv.batch = true → (V n).undo = some d0 →
-    (∀ e0 ∈ es.head?, (V n).dur.log = (V n).dur.log.take (uint.nat e0.Index' - 1) ++ es ∧
-      ∀ e ∈ d0.log[uint.nat e0.Index' - 1]?, e.Term' ≠ e0.Term') →
-    (es = [] → (V n).dur.log = d0.log) →
-    SimStep R dec evs G (evNet (nodeId n) (V n).dur.term (V n).dur.vote (V n).dur.commit es) V net xnet
-
-/-- **`made`** (batch, B 496-499): the batch's write is on disk. -/
-abbrev antSim_made.stmt : Prop :=
-  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N),
-    SimPre R dec S V net xnet evs G → R.drv.batch = true → (V n).undo ≠ none →
-    SimStep R dec evs G (evMade (nodeId n)) (setV V n { V n with made := true }) net xnet
+/-! The async and batch reports (`mem`, `write`, `wrote`, `flush`, `net`, `made`) and `boot` after a
+restart are stated over the parity-B2 relation, in `StmtsB2.lean`. -/
 
 /-! ## The statements: snapshots and conf changes (parity B3) -/
 

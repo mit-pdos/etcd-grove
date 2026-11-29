@@ -42,7 +42,7 @@ theorem v3rpc.checkRangeRequest.wp_proof :
   iunfold txn.rangeRequestAt at Hr
   icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co,
     %minM, %maxM, %minC, %maxC, Hk, #Hks, #He, #Hes, Hlim, Hrev, #Ho, #Ht, #Hser, #Hko, #Hco, #HminM,
-    #HmaxM, #HminC, #HmaxC, %Hop, %Hkb⟩
+    #HmaxM, #HminC, #HmaxC, %Hop, %Hkb, %Hend⟩
   ihave %Hkl := ownSlice_len _ _ _ $$ Hks
   wp_auto
   -- (auth-mediation M3) past the key's load, the request back together
@@ -53,7 +53,7 @@ theorem v3rpc.checkRangeRequest.wp_proof :
     iexists ksl, esl, k, e, rev, limit, order, target, ser, ko, co, minM, maxM, minC, maxC
     iframe Hk Hlim Hrev
     iframe #
-    ipureintro; exact ⟨Hop, Hkb⟩
+    ipureintro; exact ⟨Hop, Hkb, Hend⟩
   subst Hop
   wp_if_destruct
   · iapply HΦ

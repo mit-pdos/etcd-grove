@@ -274,7 +274,7 @@ theorem revokeOn_after (c₀ : w64) (st : auth.AuthState) (lt : LeaseTable) (x x
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv : uint.Z c₀ < uint.Z m.index) (hr : apply.revokeKindOk rq)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some st)
-    (hz : noZeroEnds rq) (hlive : liveSt lt.ids (mvcc.stateAfter x.log)) (h0 : W64 0 ∉ lt.ids)
+    (hlive : liveSt lt.ids (mvcc.stateAfter x.log)) (h0 : W64 0 ∉ lt.ids)
     (hdet : entryDetOn c₀ (st, x.log, lt) m) (hch : x.chain = apply.alarmChain true false false)
     (hstep : apply.applyStep rq true x x' out)
     (hout : ∀ o b, out = .dispatched o b →
@@ -292,7 +292,7 @@ theorem revokeOn_after (c₀ : w64) (st : auth.AuthState) (lt : LeaseTable) (x x
       · exact h
       · rw [hr.1] at hka; cases hka
     have ho := outcomeOn_of_kvOutL_revoke c₀ (st, x.log, lt) m rq ht hd hdec hv hr.2.1 hr.1 γa hs hl
-      hz hlive h0 o (hout o b rfl)
+      hlive h0 o (hout o b rfl)
     have he := outcomeOn_eq c₀ _ (st, x.log, lt) _ m hdet ho
     rw [kvTable_revoke_on c₀ lt m rq ht hd hdec hv hr.1] at he
     have hdisp' := hdisp
@@ -351,11 +351,6 @@ theorem revokeA_tableT (rq : apply.IRRModel) (out : apply.ApplyOut) (f : w64 →
       rw [List.filter_eq_self.2 (fun a ha => by
         simp only [bne_iff_ne, ne_eq, decide_eq_true_eq]
         intro e; subst e; exact hm ha)]
-
-/-- A revocation needs no KV permission (`reqPerms` is empty). -/
-theorem noZeroEnds_revoke (rq : apply.IRRModel) (hk : apply.dispatchKind rq = .leaseRevoke) :
-    noZeroEnds rq := by
-  intro x hx; simp [reqPerms, hk] at hx
 
 end leasePure
 
@@ -429,7 +424,7 @@ theorem kv_certPreVW_revoke_on (E : apply.AEnv GF) (γ : ServerRaftNames) (γk :
   iunfold apply.certPreW
   iintro !> %oc %h
   have ho := outcomeOn_of_kvOutL_revoke c₀ s m rq ht hd hdec hv hr.2.1 hr.1 γa hs hl
-    (noZeroEnds_revoke rq hr.1) hlive h0 oc h.2
+    hlive h0 oc h.2
   have he := outcomeOn_eq c₀ _ s _ m hdet ho
   have hlog : oc.logAfter s.2.1 = (kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1 := by
     rw [← he]

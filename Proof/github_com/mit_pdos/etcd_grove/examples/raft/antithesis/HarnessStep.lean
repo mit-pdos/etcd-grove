@@ -33,14 +33,14 @@ theorem lcpLen_self : ∀ (l : List EntryM), lcpLen l l = l.length
     unfold lcpLen
     simp only [List.length_cons, lcpLen_self l, ite_true]
 
-/-- **The run's mode without B1's off features** (`ModeRun`: `γ.R.md = scopeMd γ.scope`; `DrainB1`'s
+/-- **The run's mode without B1's off features** (`ModeRun`: `γ.R.md = scopeMd γ.scope γ.mode`; `DrainB1`'s
 scope bits): no snapshots, no conf changes, no forwarding, no async storage. -/
 theorem rMd_flags {s : H.Scope} {m : H.Mode} {R : AntSim.RunCfg} (hmr : ModeRun s m R)
     (hb1 : DrainB1 s m) :
     R.md.snapshots = false ∧ R.md.confChanges = false ∧ R.md.forwarding = false ∧
       R.md.async = false := by
   rw [hmr.2.2.2.2.1]
-  obtain ⟨-, -, -, -, -, -, h1, h2, h3, h4⟩ := hb1
+  obtain ⟨-, h4, -, -, -, -, h1, h2, h3, -⟩ := hb1
   exact ⟨h1, h2, h3, h4⟩
 
 /-- A transfer request keeps the log (`TransferEndR`: kept, or a leader's sends). -/
@@ -70,11 +70,11 @@ theorem netTypes_sub_stepTypes {md : RnMode} {t : w32} (h : t ∈ netTypes md) :
   unfold stepTypes
   simp only [List.mem_append] at h ⊢
   rcases h with (((h | h) | h) | h) | h
-  · exact .inl (.inl (.inl (.inl (.inl (.inl h)))))
-  · exact .inl (.inl (.inl (.inl (.inl (.inr h)))))
+  · exact .inl (.inl (.inl (.inl (.inl h))))
   · exact .inl (.inl (.inl (.inl (.inr h))))
+  · exact .inl (.inl (.inl (.inr h)))
+  · exact .inr h
   · exact .inl (.inr h)
-  · exact .inl (.inl (.inr h))
 
 /-- **An in-flight protocol message read at its type** (`absMsgOf`, no snapshot): `absMsg`. -/
 theorem netFacts_absMsg {R : AntSim.RunCfg} {st : MsgSt} {m : Msg} (h : NetFacts R st m)

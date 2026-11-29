@@ -132,7 +132,7 @@ attribute [irreducible] part.ty
   #true
 
 @[reducible] noncomputable def scopeRestarts [GooseExts] [GoGlobalContext] : val :=
-  #false
+  #true
 
 @[reducible] noncomputable def scopeAsync [GooseExts] [GoGlobalContext] : val :=
   #false
@@ -141,7 +141,7 @@ attribute [irreducible] part.ty
   #false
 
 @[reducible] noncomputable def scopeParallel [GooseExts] [GoGlobalContext] : val :=
-  #false
+  #true
 
 @[reducible] noncomputable def scopeSplit [GooseExts] [GoGlobalContext] : val :=
   #false
@@ -326,7 +326,7 @@ noncomputable def isRequest [GooseExts] [GoGlobalContext] : GoString :=
 
 /-- MainScope is Main's scope, from the constants above.
 
-    go: driver.go:58:6 -/
+    go: driver.go:60:6 -/
 noncomputable def MainScope.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Scope.ty))) (App (Val (GoInstruction (GoZeroVal Scope.ty))) (Val #())))
@@ -355,7 +355,7 @@ noncomputable def MainScope.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Scope.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad Scope.ty))) (Var "$res0")))))
 
-/-- go: driver.go:117:6 -/
+/-- go: driver.go:119:6 -/
 noncomputable def coin.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -371,7 +371,7 @@ noncomputable def coin.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- may is a feature the scope allows (on), drawn at random.
 
-    go: driver.go:120:6 -/
+    go: driver.go:122:6 -/
 noncomputable def may.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "on"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -391,7 +391,7 @@ noncomputable def may.impl [GooseExts] [GoGlobalContext] : val :=
     MaxSizePerMsg are drawn from the simulator's values (inflight: 1, 2 or raft's usual 256; size:
     one entry per message, 64 bytes, or 1 MiB).
 
-    go: driver.go:127:6 -/
+    go: driver.go:129:6 -/
 noncomputable def DrawMode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Mode.ty))) (App (Val (GoInstruction (GoZeroVal Mode.ty))) (Val #())))
@@ -554,7 +554,7 @@ noncomputable def DrawMode.impl [GooseExts] [GoGlobalContext] : val :=
     without a leader), a behaviour every millisecond, an election or a transfer every 20ms, a
     restart every 40ms, for 150ms.
 
-    go: driver.go:181:6 -/
+    go: driver.go:183:6 -/
 noncomputable def DefaultConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Config.ty))) (App (Val (GoInstruction (GoZeroVal Config.ty))) (Val #())))
@@ -572,7 +572,7 @@ noncomputable def DefaultConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Config.ty))) (Pair (Var "$res0") (Var "$r0")))))))
   (App (Val (GoInstruction (GoLoad Config.ty))) (Var "$res0")))))
 
-/-- go: driver.go:236:19 -/
+/-- go: driver.go:238:19 -/
 noncomputable def Cluster.node.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "id"
@@ -601,7 +601,7 @@ noncomputable def Cluster.node.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- pick is a random node.
 
-    go: driver.go:244:19 -/
+    go: driver.go:246:19 -/
 noncomputable def Cluster.pick.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -619,7 +619,7 @@ noncomputable def Cluster.pick.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Events is the stream.
 
-    go: driver.go:247:19 -/
+    go: driver.go:249:19 -/
 noncomputable def Cluster.Events.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -636,7 +636,7 @@ noncomputable def Cluster.Events.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- CheckConfig is the binding's constants for the run: Server, InitVoters, Bootstrapped.
 
-    go: driver.go:250:19 -/
+    go: driver.go:252:19 -/
 noncomputable def Cluster.CheckConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -661,7 +661,7 @@ noncomputable def Cluster.CheckConfig.impl [GooseExts] [GoGlobalContext] : val :
 /-- RunCluster runs a cluster in mode: it starts the nodes and the behaviours, lets them run for
     Settle, stops them, and returns the cluster (its stream is Events).
 
-    go: driver.go:257:6 -/
+    go: driver.go:259:6 -/
 noncomputable def RunCluster.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cfg"
   (Lam "mode"
@@ -834,7 +834,7 @@ noncomputable def RunCluster.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Cluster.ty)))) (Pair (Var "c") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Cluster.ty)))) (Var "$res0"))))))
 
-/-- go: driver.go:303:19 -/
+/-- go: driver.go:305:19 -/
 noncomputable def Cluster.spawn.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "f"
@@ -860,7 +860,7 @@ noncomputable def Cluster.spawn.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- running waits for d and says whether the run goes on.
 
-    go: driver.go:312:19 -/
+    go: driver.go:314:19 -/
 noncomputable def Cluster.running.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "d"
@@ -890,7 +890,7 @@ noncomputable def Cluster.running.impl [GooseExts] [GoGlobalContext] : val :=
 /-- deliver hands inp to n, unless the run stops first. A node that is down takes nothing until it
     is restarted.
 
-    go: driver.go:324:19 -/
+    go: driver.go:326:19 -/
 noncomputable def Cluster.deliver.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "n"
@@ -913,7 +913,7 @@ noncomputable def Cluster.deliver.impl [GooseExts] [GoGlobalContext] : val :=
     each followed by its Readies, until the run stops or the node dies (a kill: its memory is
     dropped with the goroutine; what is on its disk stays, for the restarter).
 
-    go: driver.go:337:19 -/
+    go: driver.go:339:19 -/
 noncomputable def Cluster.run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "n"
@@ -976,7 +976,7 @@ noncomputable def Cluster.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType node.ty) go!"start"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))) (Val #())))))))
   (Val #()))))
 
-/-- go: driver.go:359:19 -/
+/-- go: driver.go:361:19 -/
 noncomputable def Cluster.handle.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "n"
@@ -1048,7 +1048,7 @@ noncomputable def Cluster.handle.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- restart starts a new goroutine for node n, if it is down.
 
-    go: driver.go:395:19 -/
+    go: driver.go:397:19 -/
 noncomputable def Cluster.restart.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "n"
@@ -1086,7 +1086,7 @@ noncomputable def Cluster.restart.impl [GooseExts] [GoGlobalContext] : val :=
     proposal (MsgProp) is dropped unless Mode.Forward (the first harness's choice,
     notes/antithesis-s4-design.md §7).
 
-    go: driver.go:414:19 -/
+    go: driver.go:416:19 -/
 noncomputable def Cluster.send.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "m"
@@ -1176,7 +1176,7 @@ noncomputable def Cluster.send.impl [GooseExts] [GoGlobalContext] : val :=
 /-- The proposer: proposals "v1", "v2", ... (Propose) to random nodes; a follower forwards one to
     its leader. Exercises: every committed entry is the same on every node (the binding's chain).
 
-    go: driver.go:443:19 -/
+    go: driver.go:445:19 -/
 noncomputable def Cluster.proposer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1206,7 +1206,7 @@ noncomputable def Cluster.proposer.impl [GooseExts] [GoGlobalContext] : val :=
 /-- The campaigner: Campaign on random nodes. Exercises: at most one leader per term
     (ElectionSafety), whoever starts an election and whenever.
 
-    go: driver.go:451:19 -/
+    go: driver.go:453:19 -/
 noncomputable def Cluster.campaigner.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1227,7 +1227,7 @@ noncomputable def Cluster.campaigner.impl [GooseExts] [GoGlobalContext] : val :=
 /-- The reader: ReadIndex with contexts "r1", "r2", ... on random nodes. Exercises: a read index
     covers every entry committed before the read was asked (ReadIndexStale).
 
-    go: driver.go:459:19 -/
+    go: driver.go:461:19 -/
 noncomputable def Cluster.reader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1257,7 +1257,7 @@ noncomputable def Cluster.reader.impl [GooseExts] [GoGlobalContext] : val :=
 /-- The transferer: TransferLeader to a random node, on random nodes. Exercises: a handed-over
     leadership keeps every committed entry (the chain) and one leader per term.
 
-    go: driver.go:467:19 -/
+    go: driver.go:469:19 -/
 noncomputable def Cluster.transferer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1282,7 +1282,7 @@ noncomputable def Cluster.transferer.impl [GooseExts] [GoGlobalContext] : val :=
     Exercises: elections and commits stay safe while the voters change (joint configurations,
     learners, V1 and V2 changes).
 
-    go: driver.go:477:19 -/
+    go: driver.go:479:19 -/
 noncomputable def Cluster.confChanger.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1304,7 +1304,7 @@ noncomputable def Cluster.confChanger.impl [GooseExts] [GoGlobalContext] : val :
     (CreateSnapshot and Compact at the applied index), so leaders send snapshots (MsgSnap) to
     nodes behind. Exercises: a restored snapshot is the chain's prefix.
 
-    go: driver.go:486:19 -/
+    go: driver.go:488:19 -/
 noncomputable def Cluster.snapshotter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1326,7 +1326,7 @@ noncomputable def Cluster.snapshotter.impl [GooseExts] [GoGlobalContext] : val :
     write's announcement and the write), and restarts every node that is down from what is on its
     disk. Exercises: a node recovers its durable state, and loses only what it never wrote.
 
-    go: driver.go:495:19 -/
+    go: driver.go:497:19 -/
 noncomputable def Cluster.restarter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1368,7 +1368,7 @@ noncomputable def Cluster.restarter.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- The flusher (Mode.Batch): each node takes its Ready, for every input since the last one.
 
-    go: driver.go:508:19 -/
+    go: driver.go:510:19 -/
 noncomputable def Cluster.flusher.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1399,7 +1399,7 @@ noncomputable def Cluster.flusher.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- The storage (Mode.Async): each node takes one step of its queued storage work (work).
 
-    go: driver.go:517:19 -/
+    go: driver.go:519:19 -/
 noncomputable def Cluster.storage.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam BAnon
@@ -1434,7 +1434,7 @@ noncomputable def Cluster.storage.impl [GooseExts] [GoGlobalContext] : val :=
     E4), a V1 change of one node, a V2 change of one node, or a joint change of 1 to 3 nodes with
     any Transition. A node is added, removed, or made a learner; never the anchor removed.
 
-    go: driver.go:530:19 -/
+    go: driver.go:532:19 -/
 noncomputable def Cluster.change.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "n"
@@ -1557,7 +1557,7 @@ noncomputable def Cluster.change.impl [GooseExts] [GoGlobalContext] : val :=
 /-- changeOne is one node's change, of a node not yet in used: a voter is removed or made a learner
     (or re-added), a node that is not a voter is added, made a learner or removed (sim's `one`).
 
-    go: driver.go:557:19 -/
+    go: driver.go:559:19 -/
 noncomputable def Cluster.changeOne.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "cs"
@@ -2914,7 +2914,7 @@ noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType Cluster.ty)))) (Pair (Var "c") (Var "$r0"))))))))
   (Val #())))
 
-/-- go: node.go:104:22 -/
+/-- go: node.go:105:22 -/
 noncomputable def nodeLogger.Infof.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "l"
   (Lam "format"
@@ -2932,7 +2932,7 @@ noncomputable def nodeLogger.Infof.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #())))))
 
-/-- go: node.go:110:6 -/
+/-- go: node.go:111:6 -/
 noncomputable def u64p.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "x"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType go.uint64)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType go.uint64)))) (Val #())))
@@ -2946,7 +2946,7 @@ noncomputable def u64p.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType go.uint64)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType go.uint64)))) (Var "$res0")))))
 
-/-- go: node.go:112:6 -/
+/-- go: node.go:113:6 -/
 noncomputable def b2i.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -2970,7 +2970,7 @@ noncomputable def b2i.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")))))
 
-/-- go: node.go:119:6 -/
+/-- go: node.go:120:6 -/
 noncomputable def firstIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ents"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -2997,7 +2997,7 @@ noncomputable def firstIndex.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- emit records ev, unless the node is dead or dies now (its fuse burns down before a report).
 
-    go: node.go:130:16 -/
+    go: node.go:131:16 -/
 noncomputable def node.emit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "ev"
@@ -3054,7 +3054,7 @@ noncomputable def node.emit.impl [GooseExts] [GoGlobalContext] : val :=
 /-- announce records a write's announcement (`ready`, `write`, `net`); a kill due at the next
     report may also land between it and the write.
 
-    go: node.go:148:16 -/
+    go: node.go:149:16 -/
 noncomputable def node.announce.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "ev"
@@ -3100,7 +3100,7 @@ noncomputable def node.announce.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: node.go:160:16 -/
+/-- go: node.go:161:16 -/
 noncomputable def node.saveDisk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "hs"
@@ -3118,7 +3118,7 @@ noncomputable def node.saveDisk.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #())))))
 
-/-- go: node.go:166:16 -/
+/-- go: node.go:167:16 -/
 noncomputable def node.saveSnapshotDisk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "snap"
@@ -3141,7 +3141,7 @@ noncomputable def node.saveSnapshotDisk.impl [GooseExts] [GoGlobalContext] : val
 
 /-- sendMsg hands m to the network (Config.Send).
 
-    go: node.go:173:16 -/
+    go: node.go:174:16 -/
 noncomputable def node.sendMsg.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "m"
@@ -3157,7 +3157,7 @@ noncomputable def node.sendMsg.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Val #()))))
 
-/-- go: node.go:179:16 -/
+/-- go: node.go:180:16 -/
 noncomputable def node.entries.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "es"
@@ -3175,7 +3175,7 @@ noncomputable def node.entries.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Entry.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Entry.ty)))) (Var "$res0"))))))
 
-/-- go: node.go:181:16 -/
+/-- go: node.go:182:16 -/
 noncomputable def node.msg.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "m"
@@ -3197,7 +3197,7 @@ noncomputable def node.msg.impl [GooseExts] [GoGlobalContext] : val :=
 /-- stateEv is a report of kind e with rawnode's `state` fields: what raft has in memory, or what is
     on disk after a write.
 
-    go: node.go:185:16 -/
+    go: node.go:186:16 -/
 noncomputable def node.stateEv.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "e"
@@ -3227,7 +3227,7 @@ noncomputable def node.stateEv.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Var "$res0"))))))))
 
-/-- go: node.go:191:6 -/
+/-- go: node.go:192:6 -/
 noncomputable def withByRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ev"
   (Lam "by"
@@ -3257,7 +3257,7 @@ noncomputable def withByRole.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint32))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty go!"Has"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Var "ev"))) (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Var "$res0")))))))
 
-/-- go: node.go:198:6 -/
+/-- go: node.go:199:6 -/
 noncomputable def snapRef.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.SnapRef.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.SnapRef.ty))) (Val #())))
@@ -3273,7 +3273,7 @@ noncomputable def snapRef.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.SnapRef.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.SnapRef.ty))) (Var "$res0")))))
 
-/-- go: node.go:202:6 -/
+/-- go: node.go:203:6 -/
 noncomputable def withSnap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ev"
   (Lam "s"
@@ -3298,7 +3298,7 @@ noncomputable def withSnap.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint32))) (Pair (App (Val (GoInstruction (StructFieldRef _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty go!"Has"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Var "ev"))) (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Var "$res0"))))))
 
-/-- go: node.go:208:16 -/
+/-- go: node.go:209:16 -/
 noncomputable def node.sendEv.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "by"
@@ -3321,7 +3321,7 @@ noncomputable def node.sendEv.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Var "$res0")))))))
 
-/-- go: node.go:212:16 -/
+/-- go: node.go:213:16 -/
 noncomputable def node.batchSendEv.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "by"
@@ -3350,7 +3350,7 @@ noncomputable def node.batchSendEv.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Pair (Var "ev") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Var "$res0")))))))
 
-/-- go: node.go:218:16 -/
+/-- go: node.go:219:16 -/
 noncomputable def node.causeSendEv.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "by"
@@ -3393,7 +3393,7 @@ noncomputable def node.causeSendEv.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Pair (Var "ev") (Var "$r0"))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Var "$res0"))))))))
 
-/-- go: node.go:228:16 -/
+/-- go: node.go:229:16 -/
 noncomputable def node.confEv.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "e"
@@ -3420,7 +3420,7 @@ noncomputable def node.confEv.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Var "$res0"))))))))
 
-/-- go: node.go:233:6 -/
+/-- go: node.go:234:6 -/
 noncomputable def idNames.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ids"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.string)))) (Val #())))
@@ -3462,7 +3462,7 @@ noncomputable def idNames.impl [GooseExts] [GoGlobalContext] : val :=
 /-- reportCause records the message being handled, once, before the first report that follows
     from it.
 
-    go: node.go:243:16 -/
+    go: node.go:244:16 -/
 noncomputable def node.reportCause.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -3488,7 +3488,7 @@ noncomputable def node.reportCause.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))
   (Val #()))))
 
-/-- go: node.go:254:16 -/
+/-- go: node.go:255:16 -/
 noncomputable def node.storeSave.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "hs"
@@ -3531,7 +3531,7 @@ noncomputable def node.storeSave.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (Val #())))))
 
-/-- go: node.go:267:16 -/
+/-- go: node.go:268:16 -/
 noncomputable def node.storeRestore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "snap"
@@ -3554,7 +3554,7 @@ noncomputable def node.storeRestore.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- storeConf is the configuration of the snapshot in store, or the initial voters.
 
-    go: node.go:274:16 -/
+    go: node.go:275:16 -/
 noncomputable def node.storeConf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -3593,7 +3593,7 @@ noncomputable def node.storeConf.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Pair (Var "snap") (Var "$r0"))))))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.ty)))) (Var "$res0"))))))
 
-/-- go: node.go:282:16 -/
+/-- go: node.go:283:16 -/
 noncomputable def node.storeBase.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -3634,7 +3634,7 @@ noncomputable def node.storeBase.impl [GooseExts] [GoGlobalContext] : val :=
 /-- start is rawnode's Start: it reports what is on the disk (`boot`) and starts raft on it. A
     bootstrapped run's node first writes the entry every node's log starts with, unreported.
 
-    go: node.go:295:16 -/
+    go: node.go:296:16 -/
 noncomputable def node.start.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -3870,7 +3870,7 @@ noncomputable def node.start.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- step hands raft a message from another node.
 
-    go: node.go:352:16 -/
+    go: node.go:353:16 -/
 noncomputable def node.step.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "m"
@@ -3953,7 +3953,7 @@ noncomputable def node.step.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- input follows an input: the Readies, or (batching) the report of what raft has in memory.
 
-    go: node.go:377:16 -/
+    go: node.go:378:16 -/
 noncomputable def node.input.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "by"
@@ -3980,7 +3980,7 @@ noncomputable def node.input.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- alone follows a Ready a batching node took as one that does not batch.
 
-    go: node.go:386:16 -/
+    go: node.go:387:16 -/
 noncomputable def node.alone.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -4009,7 +4009,7 @@ noncomputable def node.alone.impl [GooseExts] [GoGlobalContext] : val :=
     changed it or was a request to append. ents is what the input asked a leader to append, if raft
     did not refuse.
 
-    go: node.go:399:16 -/
+    go: node.go:400:16 -/
 noncomputable def node.note.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "by"
@@ -4178,7 +4178,7 @@ noncomputable def node.note.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- flushes reports that the oldest k `mem` reports not yet written are part of the next write.
 
-    go: node.go:447:16 -/
+    go: node.go:448:16 -/
 noncomputable def node.flushes.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "k"
@@ -4207,7 +4207,7 @@ noncomputable def node.flushes.impl [GooseExts] [GoGlobalContext] : val :=
 /-- flush takes raft's Ready in a batching node: everything that followed from the inputs since the
     last one.
 
-    go: node.go:455:16 -/
+    go: node.go:456:16 -/
 noncomputable def node.flush.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -4249,7 +4249,7 @@ noncomputable def node.flush.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #())))))
   (App (App (App (Val doFor) (Lam BAnon
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty) go!"HasReady"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"rn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (Val #())))) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef node.ty go!"dead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty) go!"HasReady"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"rn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (Val #())) (Val #false)))) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty) go!"Ready"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"rn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (Val #()))
   (Let "rd" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.Ready.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.raft.v3.Ready.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4266,6 +4266,7 @@ noncomputable def node.flush.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "k" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(W64 0))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -4331,6 +4332,11 @@ noncomputable def node.flush.impl [GooseExts] [GoGlobalContext] : val :=
   (Var "$key")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Pair (Var "m") (Var "$value")))))))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef node.ty go!"dead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (If (App (Val (GoInstruction (GoOp GoGt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "k")) (Val #(W64 0)))) (Val #true) (App (Val (GoInstruction (GoLoad go.bool))) (Var "write")))
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty))) (Let "$v0" (Val #(go!"made"))
@@ -4441,7 +4447,7 @@ noncomputable def node.flush.impl [GooseExts] [GoGlobalContext] : val :=
 /-- applyCommitted hands committed entries to the state machine (`apply`), telling raft of each
     change of membership among them.
 
-    go: node.go:525:16 -/
+    go: node.go:529:16 -/
 noncomputable def node.applyCommitted.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "by"
@@ -4491,7 +4497,7 @@ noncomputable def node.applyCommitted.impl [GooseExts] [GoGlobalContext] : val :
   (Val #()))))))))
   (Val #())))))
 
-/-- go: node.go:538:16 -/
+/-- go: node.go:542:16 -/
 noncomputable def node.tick.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -4506,7 +4512,7 @@ noncomputable def node.tick.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty) go!"Tick"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"rn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (Val #()))))))
   (Val #()))))
 
-/-- go: node.go:543:16 -/
+/-- go: node.go:547:16 -/
 noncomputable def node.campaign.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon
@@ -4524,7 +4530,7 @@ noncomputable def node.campaign.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- propose: an error means raft did not append it; a follower passes it on to its leader.
 
-    go: node.go:549:16 -/
+    go: node.go:553:16 -/
 noncomputable def node.propose.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "data"
@@ -4556,7 +4562,7 @@ noncomputable def node.propose.impl [GooseExts] [GoGlobalContext] : val :=
     RawNode.ProposeConfChange does (marshal, then Step a local proposal) with the message kept, as
     rawnode does: raft puts the entry it appends instead, if it refuses the change, in the message.
 
-    go: node.go:561:16 -/
+    go: node.go:565:16 -/
 noncomputable def node.proposeConfChange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "cc"
@@ -4638,7 +4644,7 @@ noncomputable def node.proposeConfChange.impl [GooseExts] [GoGlobalContext] : va
 /-- switchConf tells raft that a change of membership is applied, if e is one, and reports the
     configuration raft counts with from here on (`conf`).
 
-    go: node.go:583:16 -/
+    go: node.go:587:16 -/
 noncomputable def node.switchConf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "e"
@@ -4715,7 +4721,7 @@ noncomputable def node.switchConf.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- confState is the configuration as of an index the node has applied.
 
-    go: node.go:609:16 -/
+    go: node.go:613:16 -/
 noncomputable def node.confState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "index"
@@ -4757,7 +4763,7 @@ noncomputable def node.confState.impl [GooseExts] [GoGlobalContext] : val :=
 /-- readIndex asks raft for a read index (`readreq`); raft's answer is a ReadState of a later Ready
     (`read`, reads).
 
-    go: node.go:621:16 -/
+    go: node.go:625:16 -/
 noncomputable def node.readIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "ctx"
@@ -4781,7 +4787,7 @@ noncomputable def node.readIndex.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType node.ty) go!"emit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: node.go:627:16 -/
+/-- go: node.go:631:16 -/
 noncomputable def node.reads.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "rd"
@@ -4813,7 +4819,7 @@ noncomputable def node.reads.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- unreachable tells raft that a message to a peer was not delivered.
 
-    go: node.go:636:16 -/
+    go: node.go:640:16 -/
 noncomputable def node.unreachable.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "id"
@@ -4830,7 +4836,7 @@ noncomputable def node.unreachable.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty) go!"ReportUnreachable"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"rn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: node.go:641:16 -/
+/-- go: node.go:645:16 -/
 noncomputable def node.transferLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "to"
@@ -4849,7 +4855,7 @@ noncomputable def node.transferLeader.impl [GooseExts] [GoGlobalContext] : val :
 
 /-- snapshotStatus tells raft whether a snapshot it sent to `to` was delivered.
 
-    go: node.go:647:16 -/
+    go: node.go:651:16 -/
 noncomputable def node.snapshotStatus.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "to"
@@ -4886,7 +4892,7 @@ noncomputable def node.snapshotStatus.impl [GooseExts] [GoGlobalContext] : val :
     (raft does not start on a snapshot beyond it), nothing being applied, and no leader's snapshot
     waiting to be written (it could reach the disk after this one).
 
-    go: node.go:660:16 -/
+    go: node.go:664:16 -/
 noncomputable def node.snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "index"
@@ -5005,7 +5011,7 @@ noncomputable def node.snapshot.impl [GooseExts] [GoGlobalContext] : val :=
 /-- sent follows every message handed to the network: unless the program reports how snapshots
     fare (Mode.SnapStatus), raft is told at once that a snapshot it sent arrived.
 
-    go: node.go:687:16 -/
+    go: node.go:691:16 -/
 noncomputable def node.sent.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "m"
@@ -5025,7 +5031,7 @@ noncomputable def node.sent.impl [GooseExts] [GoGlobalContext] : val :=
     then made, as one step, or in Mode.Split's parts), the messages, the read states, the committed
     entries, Advance. A leader's snapshot replaces the log (one write) and then the state machine.
 
-    go: node.go:699:16 -/
+    go: node.go:703:16 -/
 noncomputable def node.drain.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "by"
@@ -5034,7 +5040,7 @@ noncomputable def node.drain.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "by" (App (Val (GoInstruction (GoAlloc go.string))) (Var "by"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty) go!"HasReady"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"rn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (Val #())))) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef node.ty go!"dead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty) go!"HasReady"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"rn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (Val #())) (Val #false)))) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty) go!"Ready"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"rn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (Val #()))
   (Let "rd" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.Ready.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.raft.v3.Ready.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5052,6 +5058,7 @@ noncomputable def node.drain.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef Mode.ty go!"Parallel"))) (App (Val (GoInstruction (StructFieldRef Cluster.ty go!"mode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Cluster.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "role")) (Val #(go!"leader")))) (Val #false))
   (Let "early" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5111,6 +5118,11 @@ noncomputable def node.drain.impl [GooseExts] [GoGlobalContext] : val :=
   (Var "$key")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Pair (Var "m") (Var "$value")))))))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef node.ty go!"dead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"Snapshot"))) (Var "rd")))
   (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.go_etcd_io.raft.v3.IsEmptySnap []))) (Val #())) (Var "$a0"))))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5289,7 +5301,7 @@ noncomputable def node.drain.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- restored replaces the state machine by a snapshot (`restore`; later: with Async, a = 1).
 
-    go: node.go:770:16 -/
+    go: node.go:777:16 -/
 noncomputable def node.restored.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "snap"
@@ -5318,7 +5330,7 @@ noncomputable def node.restored.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Event.ty)))) (Pair (Var "ev") (Var "$r0")))))))))))
   (Val #())))))
 
-/-- go: node.go:778:6 -/
+/-- go: node.go:785:6 -/
 noncomputable def isRequest.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -5335,7 +5347,7 @@ noncomputable def isRequest.impl [GooseExts] [GoGlobalContext] : val :=
 /-- parallel is a leader's Ready with Mode.Parallel, up to its write: the report of what raft did
     (`mem`), the requests to append and heartbeats, and then the write (`write`, `wrote`).
 
-    go: node.go:784:16 -/
+    go: node.go:791:16 -/
 noncomputable def node.parallel.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "by"
@@ -5456,7 +5468,7 @@ noncomputable def node.parallel.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- parts is the writes a Ready's state is made in: one, or several in Mode.Split's order.
 
-    go: node.go:822:16 -/
+    go: node.go:829:16 -/
 noncomputable def node.parts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "hs"
@@ -5652,7 +5664,7 @@ noncomputable def node.parts.impl [GooseExts] [GoGlobalContext] : val :=
     rawnode sends it: it changes no term and asks for nothing durable. Config.NoHoldVote (tests
     only: TestE1Reproducer, E1=1) turns the hold off.
 
-    go: node.go:877:16 -/
+    go: node.go:884:16 -/
 noncomputable def node.drainAsync.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "by"
@@ -5663,7 +5675,7 @@ noncomputable def node.drainAsync.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "batch" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (App (Val doFor) (Lam BAnon
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty) go!"HasReady"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"rn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (Val #())))) (Lam BAnon
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef node.ty go!"dead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty) go!"HasReady"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"rn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (Val #())) (Val #false)))) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty) go!"Ready"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.RawNode.ty)))) (App (Val (GoInstruction (StructFieldRef node.ty go!"rn"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))) (Val #()))
   (Let "rd" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.Ready.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.go_etcd_io.raft.v3.Ready.ty))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -5948,7 +5960,7 @@ noncomputable def node.drainAsync.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- runWrite announces the oldest queued write and makes it (rawnode's NextWrite and RunWrite).
 
-    go: node.go:972:16 -/
+    go: node.go:979:16 -/
 noncomputable def node.runWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "w"
@@ -6038,15 +6050,16 @@ noncomputable def node.runWrite.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- doneWrite sends the messages that waited for the write and tells raft it is made.
 
-    go: node.go:1001:16 -/
+    go: node.go:1008:16 -/
 noncomputable def node.doneWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "w"
   (Seq (App (Val exceptionDo)
   (Let "n" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType node.ty)))) (Var "n"))
   (Let "w" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType writeJob.ty)))) (Var "w"))
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6122,8 +6135,6 @@ noncomputable def node.doneWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (Var "$key")))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty)))) (Pair (Var "m") (Var "$value")))))))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef node.ty go!"inflight"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef writeJob.ty go!"writes"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType writeJob.ty)))) (Var "w"))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6157,13 +6168,20 @@ noncomputable def node.doneWrite.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))
   (App (Val doExecute)
-  (Val #())))))))
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef node.ty go!"dead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef node.ty go!"inflight"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))) (Var "$r0")))))))))
   (Val #()))))
 
 /-- runApply hands the entries to the state machine (`apply` with a = 1), or replaces it by a
     leader's snapshot (`restore`).
 
-    go: node.go:1043:16 -/
+    go: node.go:1053:16 -/
 noncomputable def node.runApply.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "a"
@@ -6202,7 +6220,7 @@ noncomputable def node.runApply.impl [GooseExts] [GoGlobalContext] : val :=
 /-- doneApply tells raft the entries are applied, after telling it of each change of membership
     among them.
 
-    go: node.go:1057:16 -/
+    go: node.go:1067:16 -/
 noncomputable def node.doneApply.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "a"
@@ -6210,6 +6228,7 @@ noncomputable def node.doneApply.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "n" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType node.ty)))) (Var "n"))
   (Let "a" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType applyJob.ty)))) (Var "a"))
   (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6269,6 +6288,11 @@ noncomputable def node.doneApply.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef node.ty go!"applied"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))) (Var "$r0"))))))
   (App (Val doExecute)
   (Val #())))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef node.ty go!"dead"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))))
+  (App (Val doReturn)
+  (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef node.ty go!"applying"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType node.ty)))) (Var "n"))) (Var "$r0")))))))))
   (Val #()))))
@@ -6277,7 +6301,7 @@ noncomputable def node.doneApply.impl [GooseExts] [GoGlobalContext] : val :=
     can come next (rawnode's simulator's `work`): the next write is made; the messages that waited
     for the made one leave; the next committed entries are applied; raft is told they are.
 
-    go: node.go:1080:16 -/
+    go: node.go:1093:16 -/
 noncomputable def node.work.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam BAnon

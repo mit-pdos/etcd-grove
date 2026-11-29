@@ -37,16 +37,17 @@ theorem antSim_ready_in [GooseExts] (msk : SimMask) (hmsk : msk ≤ mskB1) :
         (evReady (nodeId n) (V n).byE (roleStr rd.pre rd.role) rd.term rd.vote rd.commit rd.ents rd.snap)
         (setV V n ((V n).afterReady r₁ rd)) net xnet := by
   intro R dec S V net xnet evs G n r₁ rd Adm hin hpre _ hr hro hrep htold hrf htb
-  obtain ⟨S1, hx⟩ := rdCtx_of hmsk hin hpre hr hro hrep htold hrf htb
+  obtain ⟨S1, hp, hgc, hs1, hgo1, hl, hqa, hx⟩ := rdCtx_of hmsk hin hpre hr hro hrep htold hrf htb
   obtain ⟨hR, -, hT, hVt, hC, -⟩ := hx.hro
   rw [hx.hsn, hR, hT, hVt, hC]
-  exact ready_nonleader hx
+  obtain ⟨t1, vo, L1, c1, ro, cf, M, Vs, ld, ll, p, ch, tl, vi, r, hev, hok⟩ := ready_nonleader hx
     (fun src rej mt hvc hsrc hq hlm hL hents hpc =>
       ready_win hx src rej mt hvc hsrc hq hlm hL hents hpc)
     (fun es hby hvl hne hents hplog hpl hpt hpv hpc =>
       ready_prop hx es hby hvl hne hents hplog hpl hpt hpv hpc)
     (fun hvl hpl hpt hpv hplog hents hlt hcm hns =>
       ready_cmt hx hvl hpl hpt hpv hplog hents hlt hcm hns)
+  exact ready_finish hp hgc hs1 hgo1 hl hev hok hqa
 
 end AntSim
 end EtcdGrove

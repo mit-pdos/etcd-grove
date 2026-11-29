@@ -786,7 +786,20 @@ EXTRA_IMPORTS["--antithesis"] = ["Perennial.Proof.sync.Link", "Perennial.Proof.t
                                  "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.ReadyAll",
                                  "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1ReadStates",
                                  "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1SendWp",
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1AdvWp"]
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1AdvWp",
+                                 # (parity B2) node.drain's and node.parallel's B2 phases, the
+                                 # simulation's lemmas they take, RunCluster's B2 proof (a file of its
+                                 # own) and raft's `MemoryStorage` instance
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2SyncWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2SendWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2AdvWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2ParReqWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2ParWriteWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.SendXD",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.QuietD",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.MemP",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RunClusterB2",
+                                 "Proof.go_etcd_io.raft.v3.MemstorageInstance"]
 EXTRA_IMPORTS["--authkv"] += ["Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.ClientOn",
                               "Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkCallsLinked"]
 # The modes whose specs are stated over the clients' model of etcd (the class `EtcdModel`,

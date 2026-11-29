@@ -314,8 +314,6 @@ theorem client_delete_on (api conn : Loc) (addr : GoString) (T : IProp GF) [Pers
       iexists F
       iframe HF
       iexists Q
-      isplitr
-      · ipureintro; simp [txn.deleteOpOf]
       isplitl [Hau]
       · iapply clientOpAuOn_attempt T E ρ conn om md _ Q $$ Hmd Hau
       iintro %m Hm Hg

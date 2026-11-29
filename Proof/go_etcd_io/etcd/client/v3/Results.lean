@@ -1368,7 +1368,7 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdDeleteSpecM, etcdDeleteSpecMW at Hspec
-  icases Hspec with ⟨#HΨe, %F, #HF, %Q, %Hz, Hau, Hk⟩
+  icases Hspec with ⟨#HΨe, %F, #HF, %Q, Hau, Hk⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none)
     (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) F (.op1 (.deleteRange o) Q) 0 (auth.mdTokenOf md)) cid mid n rfl]
   iunfold etcdRunSlot at Hslot
@@ -1401,7 +1401,7 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
       ipureintro; rfl
     iframe
     iframe HcA
-    ipureintro; exact ⟨⟨Q, rfl⟩, Hz⟩
+    ipureintro; exact ⟨Q, rfl⟩
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   cases hc : v3rpc.deleteCheck o with
@@ -1750,8 +1750,8 @@ theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
       cases ht'
       right
       have hfl := v3rpc.txnModelOf_ops Hmod
-      obtain ⟨-, hpl, hnz, hn1, hn2, hs1, hs2⟩ := Hw
-      exact ⟨⟨Q, rfl⟩, hpl.imp id (fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩), hnz,
+      obtain ⟨-, hpl, hn1, hn2, hs1, hs2⟩ := Hw
+      exact ⟨⟨Q, rfl⟩, hpl.imp id (fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩),
         siblingSafeL_of_model ts t.thenOps hfl.1 hs1,
         siblingSafeL_of_model es t.elseOps hfl.2 hs2, hn1, hn2⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none)
@@ -2901,9 +2901,8 @@ theorem client_delete_any (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk
     · unfold isKV kvRegs; iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl, ?_⟩
-      · simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
-      · simp [op_simps, deleteWireOf, txn.deleteOpOf]
+      refine ⟨?_, rfl⟩
+      simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
     isplitl []
     · iunfold floorsAt; iframe #
     isplitl [Hau]; rotate_left
@@ -3271,7 +3270,7 @@ the server at `addr`, then `If`/`Then`/`Else`), whose operations are plain (as `
 `c` and has the floor `F`: `nil` and the reply's message `m` with `txnReplied` at `c` and `F` for
 the transaction the server decodes (`txnWireOf b.model`), with (2026-10-15, unit T2) `Q` of the
 state at which the caller's update over the whole state, `kvOpAu1 (.txn (txnWireOf b.model)) Q`,
-linearized a writing transaction (plain in the KV model, `txn.txnPlain`, no range end `[0]`; a
+linearized a writing transaction (plain in the KV model, `txn.txnPlain`; a
 read-only one takes no update, `Q` trivial; unit W-M3: in `txnReplied`, the state of the log the
 transaction met); or an error and no reply. A writing transaction's update is `txnAuOk`:
 persistent; a linearizable read-only one may take a read update (`kvReadAu`), whose `□ Q` at the
@@ -3289,8 +3288,8 @@ theorem client_txn_end_to_end (tp : Loc) (addr : List GoString) (E : apply.AEnv 
           -- (2026-10-20, linkv-txn stage B2) a linearizable read-only one's read update
           (⌜txn.txnReadonly (txnWireOf b.model) = true ∧
             txn.txnSerializable (txnWireOf b.model) = false⌝ ∗ kvReadAu γr.kv Q) ∨
-          (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model) ∧
-            txnNoZeroEnd (txnWireOf b.model)⌝ ∗ txnAuOk tp addr γr.kv (.txn (txnWireOf b.model)) Q)) }}
+          (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
+            txnAuOk tp addr γr.kv (.txn (txnWireOf b.model)) Q)) }}
       (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
         (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (

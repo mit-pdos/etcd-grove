@@ -33,7 +33,8 @@ func runs(t *testing.T) int {
 
 // FullScope is every feature on (the plain theorem's scope); B1Scope is batch B1's (messages and N
 // servers: no forwarded proposals, restarts, AsyncStorageWrites, batching, parallel or split writes,
-// snapshots or membership changes), main.go's constants (b1Scope in the proofs).
+// snapshots or membership changes), b1Scope in the proofs; main.go's constants are batch B2's
+// (MainScope: B1Scope with restarts and parallel writes, b2Scope in the proofs).
 func FullScope() Scope {
 	return Scope{PreVote: true, CheckQuorum: true, Reads: true, Transfer: true, Forwarding: true, Dup: true,
 		NonVoters: true, Boot: true, Limits: true, Restarts: true, Async: true, Batch: true, Parallel: true,
@@ -67,6 +68,8 @@ func syncOnly(m *Mode) {
 var families = []family{
 	{name: "b1", scope: B1Scope(), fix: func(m *Mode) {},
 		need: []string{"apply", "leaderChange", "read"}},
+	{name: "b2", scope: MainScope(), fix: func(m *Mode) {}, // main.go's scope: batch B2's
+		need: []string{"apply", "leaderChange", "read", "restart", "parallel"}},
 	{name: "full", scope: FullScope(), fix: func(m *Mode) {},
 		need: []string{"apply", "leaderChange", "read", "restart", "conf", "restore", "async", "batch"}},
 	{name: "durable", scope: FullScope(), // B2's: restarts, async, batching, parallel, split orders
@@ -262,6 +265,9 @@ func summarize(evs []*check.Event, m Mode) summary {
 	}
 	if m.Batch && s.paths["apply"] > 0 {
 		s.paths["batch"] = 1
+	}
+	if m.Parallel && s.paths["apply"] > 0 {
+		s.paths["parallel"] = 1
 	}
 	return s
 }

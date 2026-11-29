@@ -30,7 +30,7 @@ theorem txn.Count.wp_proof
     (hRange : txn.Range.spec (GF := GF) (hG := hG)) :
     txn.Count.spec (GF := GF) (hG := hG) := by
   intro ctx cd lg kv γ key rangeEnd k e revision ot te Q
-  wp_start as ⟨Hkv, Hrd, #Hk, #He, #Hctx, #Hct, Hto, #Hlg, %Hklen, Hau⟩
+  wp_start as ⟨Hkv, Hrd, #Hk, #He, #Hctx, #Hct, Hto, #Hlg, %Hklen, %Hend, Hau⟩
   wp_auto
   ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$a3»
   iStructNamed «$a3»
@@ -44,7 +44,7 @@ theorem txn.Count.wp_proof
     iexists key, rangeEnd, k, e, revision, (0 : w64), (0 : w32), (0 : w32), false, false, true,
       (0 : w64), (0 : w64), (0 : w64), (0 : w64)
     iframe #
-    ipureintro; exact ⟨rfl, Hklen⟩
+    ipureintro; exact ⟨rfl, Hklen, Hend⟩
   have heff : (txn.countOp k (txn.rangeEndOf rangeEnd e) revision).effSortOrder = W64 0 := by
     simp [txn.countOp, txn.rangeOpOf, OpFull.effSortOrder]
   wp_apply (hRange ctx cd false lg kv γ «$a3_ptr» _ false ot te Q)

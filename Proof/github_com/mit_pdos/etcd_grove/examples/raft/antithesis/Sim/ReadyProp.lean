@@ -12,7 +12,7 @@ another voter's `Match` (which then reaches past the old log).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.Ready
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.LdCtx
 
 @[expose] public section
 
@@ -143,26 +143,35 @@ variable {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → NodeView} {net 
   {S1 : State}
 
 set_option maxHeartbeats 4000000 in
-/-- **`antSim_ready` for a leader's proposal** (`ReadyKind.prop`). -/
-theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
+/-- **A leader's proposal in memory** over the node-local context (`ReadyKind.prop`): its entries,
+raft's tally kept, the term's leader log raft's old one, and `InMemory` of its report evaluated
+(`inMemory_lprop`). -/
+theorem prop_mem (hx : LdCtx R dec V net xnet G n r₁ rd S1)
     (es : List EntryM) (hby : (V n).byE = go!"propose") (hvl : (V n).ps.role = .leader) (hne : es ≠ [])
     (hents : rd.ents = es.mapIdx (stamp (V n).ps.term (plastIndex (V n).ps)))
     (hplog : r₁.p.log = (V n).ps.log ++ rd.ents) (hpl : r₁.p.role = .leader)
     (hpt : r₁.p.term = (V n).ps.term) (hpv : r₁.p.vote = (V n).ps.vote)
     (hpc : r₁.p.commit = (V n).ps.commit) :
-    ReadyGoal R dec V net xnet evs G n r₁ rd := by
-  have hb := hx.hs1.2.1
+    ∃ e es', rd.ents = e :: es' ∧ r₁.p.matched = (V n).ps.matched ∧
+      S1.ledLog.get (uint.Z r₁.p.term) = .ok (logOf (V n).ps.log) ∧
+      termAt (logOf r₁.p.log) (uint.Z r₁.p.commit) = termAt (logOf (V n).ps.log) (uint.Z r₁.p.commit) ∧
+      S1.inMemory n.val (evReady (nodeId n) go!"propose" (roleOf .leader) r₁.p.term r₁.p.vote r₁.p.commit
+          (e :: es')) =
+        .ok { ok := true, role := S1.role.set n.val leader, leaders := S1.leaders,
+              ledLog := S1.ledLog.with (uint.Z r₁.p.term) (logOf r₁.p.log),
+              ledConf := S1.ledConf, config := S1.config, confAt := S1.confAt, ledAt := S1.ledAt,
+              elAt := S1.elAt, chain := S1.chain, termLen := S1.termLen, viol := S1.viol } := by
+  have hb := hx.hb
   have hgo1 := hx.hgo1
-  have hv := hx.hs1.2.2.2.2 n
-  have ha := hx.ha
+  have hv := hx.hv
   have hc : S1.cfg = R.cfg := hx.hc
-  have hrl : S1.role.length = R.N := hx.hs1.1.2.2.2.2.2.2.1
+  have hrl : S1.role.length = R.N := hx.hsh.2.2.2.2.2.2.1
   have hn3 := hx.hn3
   have hrf := hx.hrf
   have hfl := hx.hfl
   have hlogG : r₁.p.log ∈ G.logs := by rw [← hfl]; exact hrf.1
   have hfullL : logOf (V n).r.full = logOf (V n).ps.log := by
-    rw [← hx.d3, hv.disk.2.2.1, hx.hdk n]; rfl
+    rw [← hx.d3, hv.disk.2.2.1, hx.hdn]; rfl
   obtain ⟨lp1, lp2, lp3, lp4, -⟩ := hv.leader hvl
   rw [hfullL] at lp2
   rw [hx.d8] at lp3
@@ -205,7 +214,7 @@ theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
   have htermc : termAt (logOf r₁.p.log) (uint.Z r₁.p.commit) =
       termAt (logOf (V n).ps.log) (uint.Z r₁.p.commit) := by
     rw [← hLeq]; exact rr_termAt_append _ _ _ (by rw [logOf_length]; exact hcmL)
-  have hTL := (hb.termLenOk.2 n hrole)
+  have hTL := (hb.termLenOkM.lead_nil hx.hq0 hrole)
   rw [hlogn, hcmi, hT] at hTL
   have hcm : (decide (uint.Z r₁.p.commit > tlOld S1.termLen (uint.Z r₁.p.term)) &&
       (termAt (logOf (V n).ps.log ++ logOf (e :: es')) (uint.Z r₁.p.commit) == uint.Z r₁.p.term)) = false := by
@@ -217,7 +226,7 @@ theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
   have hcnZ : ((uint.nat r₁.p.commit : Nat) : Int) = uint.Z r₁.p.commit := by word
   have hrec : uint.Z r₁.p.commit = 0 ∨ recordedIn S1.chain S1.termLen (logOf (V n).ps.log ++ logOf (e :: es'))
       (uint.Z r₁.p.commit) (uint.Z r₁.p.term) = .ok true := by
-    rcases commit_recorded (c := uint.nat r₁.p.commit) hb hlogn (by rw [hcnZ, hcmi]; exact Int.le_refl _)
+    rcases commit_recordedM (c := uint.nat r₁.p.commit) hb hlogn (by rw [hcnZ, hcmi]; exact Int.le_refl _)
       with h0 | ⟨h1, h2, ⟨x, hx1, hx2, hx3⟩, h4⟩
     · left; omega
     · right
@@ -228,6 +237,49 @@ theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
   have hm' := inMemory_lprop n hc go!"propose" hdb r₁.p.term r₁.p.vote r₁.p.commit e es'
     (logOf (V n).ps.log) hrole hT hll hfirst hterms (by rw [hLeq, logOf_length]; exact hcL0) hcm hrec
   rw [hLeq] at hm'
+  exact ⟨e, es', hE, hmt, hll, htermc, hm'⟩
+
+set_option maxHeartbeats 4000000 in
+/-- **`antSim_ready` for a leader's proposal** (`ReadyKind.prop`). -/
+theorem ready_prop (hx : RdCtx R dec V net xnet G n r₁ rd S1)
+    (es : List EntryM) (hby : (V n).byE = go!"propose") (hvl : (V n).ps.role = .leader) (hne : es ≠ [])
+    (hents : rd.ents = es.mapIdx (stamp (V n).ps.term (plastIndex (V n).ps)))
+    (hplog : r₁.p.log = (V n).ps.log ++ rd.ents) (hpl : r₁.p.role = .leader)
+    (hpt : r₁.p.term = (V n).ps.term) (hpv : r₁.p.vote = (V n).ps.vote)
+    (hpc : r₁.p.commit = (V n).ps.commit) :
+    ReadyGoal R dec V net G n r₁ rd S1 := by
+  have hb := hx.hb
+  have hgo1 := hx.hgo1
+  have hv := hx.hv
+  have ha := hx.ha
+  have hc : S1.cfg = R.cfg := hx.hc
+  have hrl : S1.role.length = R.N := hx.hsh.2.2.2.2.2.2.1
+  have hn3 := hx.hn3
+  have hrf := hx.hrf
+  have hfl := hx.hfl
+  have hlogG : r₁.p.log ∈ G.logs := by rw [← hfl]; exact hrf.1
+  have hfullL : logOf (V n).r.full = logOf (V n).ps.log := by
+    rw [← hx.d3, hv.disk.2.2.1, hx.hdn]; rfl
+  obtain ⟨lp1, lp2, lp3, lp4, -⟩ := hv.leader hvl
+  rw [hfullL] at lp2
+  rw [hx.d8] at lp3
+  have hbase := hx.base1
+  have hidx := hx.logIdx1
+  -- the proposal in memory
+  obtain ⟨e, es', hE, hmt, hll, htermc, hm'⟩ :=
+    prop_mem hx.toLd es hby hvl hne hents hplog hpl hpt hpv hpc
+  have hT : S1.currentTerm[n.val]! = uint.Z r₁.p.term := by rw [hx.d1, hpt]
+  have hlogn : S1.log[n.val]! = logOf (V n).ps.log := hx.d3
+  have hrole : S1.role[n.val]! = leader := by rw [hx.d5, hvl]; rfl
+  have hLeq : logOf (V n).ps.log ++ logOf (e :: es') = logOf r₁.p.log := by
+    rw [hplog, hE]; unfold logOf; rw [List.map_append]
+  have hfirst0 : uint.Z e.Index' = ((V n).ps.log.length : Int) + 1 := by
+    have h := hidx (V n).ps.log.length e (by rw [hplog, hE, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]; rfl)
+    exact h
+  have hfirst : uint.Z e.Index' = ((logOf (V n).ps.log).length : Int) + 1 := by rw [logOf_length]; exact hfirst0
+  have hcmi : S1.commitIndex[n.val]! = uint.Z r₁.p.commit := by rw [hx.d4, hpc]
+  have hTL := (hb.termLenOkM.lead_nil hx.hq0 hrole)
+  rw [hlogn, hcmi, hT] at hTL
   -- `OnDisk`
   have hL1eq : (S1.log[n.val]!).take (uint.Z e.Index' - 1).toNat ++ logOf (e :: es') = logOf r₁.p.log := by
     rw [hlogn, hfirst, List.take_of_length_le (by omega), hLeq]
@@ -245,12 +297,12 @@ theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
       (by rw [hplog]; simp) (by rw [hplog, ← hE]; simp) (.inl rfl)
     have e1 : (((V n).ps.log.length : Nat) : Int) = uint.Z e.Index' - 1 := by omega
     rw [e1] at h; exact h
-  obtain ⟨p, hpm, hod⟩ := onDisk_lstore n hc go!"propose" r₁.p.term r₁.p.vote r₁.p.commit e es'
+  obtain ⟨p, hpm, hpcf, hpms, hpvs, hod⟩ := onDisk_lstore n hc go!"propose" r₁.p.term r₁.p.vote r₁.p.commit e es'
     (if go!"propose" = go!"recv" then S1.pending[n.val]! else []) (S1.role.set n.val leader) S1.leaders
     (S1.ledLog.with (uint.Z r₁.p.term) (logOf r₁.p.log)) S1.chain S1.termLen S1.viol (logOf r₁.p.log) eqb
     hT.symm (by rw [hx.d2, hpv]) (get!_set_self _ hn3) (by rw [hlogn, logOf_length]; exact hfirst0)
     (TermFn.get_with_self _ _ _) hsend hcmi.symm (by rw [hL1eq, hlogn]; exact heqb)
-    (by rw [hL1eq]; exact lm_ok hx.hl hlogG hgo1.2.2.1 hx.hs1.1.2.2.2.2.1) hcch
+    (by rw [hL1eq]; exact lm_ok hx.hl hlogG hgo1.2.2.1 hx.hsh.2.2.2.2.1) hcch
     (by rw [hL1eq]; exact ch_ok hgo1.2.2.2.2.1 hcG hcch)
   have hlast : uint.Z e.Index' - 1 + ((es'.length + 1 : Nat) : Int) = (r₁.p.log.length : Int) := by
     rw [hplog, hE, List.length_append, List.length_cons]; push_cast; omega
@@ -260,7 +312,7 @@ theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
   rw [hpl, hE]
   have hcf : (S1.confirmed.set n.val (Confirmed.mk (uint.Z r₁.p.term) (r₁.p.log.length : Int)))[n.val]! =
       Confirmed.mk (uint.Z r₁.p.term) (r₁.p.log.length : Int) :=
-    get!_set_self _ (by rw [hx.hs1.1.2.2.2.2.2.2.2.2.2.2.1]; exact n.isLt)
+    get!_set_self _ (by rw [hx.hsh.2.2.2.2.2.2.2.2.2.2.1]; exact n.isLt)
   have hmsub : ∀ f ∈ S1.msgs, f ∈ lset.add S1.msgs (ackFact (nameOf (nodeId n)) (nameOf (nodeId n))
       (uint.Z r₁.p.term) (r₁.p.log.length : Int)) := fun f hf => mem_lset_add.mpr (.inl hf)
   have hackN : ackFact (nameOf (nodeId n)) (nameOf (nodeId n)) (uint.Z r₁.p.term) (r₁.p.log.length : Int) ∈
@@ -299,6 +351,15 @@ theorem ready_prop (hx : RdCtx R dec S V net xnet evs G n r₁ rd S1)
     hmem := ⟨rfl, rfl⟩
     hviol := hb.1
     pre := hpm
+    pconf := hpcf
+    pmsgs := fun a => by rw [hpms, hlast]; exact lset_minus_mem
+    pvotes := fun y => by rw [hpvs]; exact lset_minus_mem
+    mvote := fun f hf hn ht => by
+      rcases mem_lset_add.mp hf with h | h
+      · exact absurd h hn
+      · subst h; exact absurd ht.symm rr_vote_ne_ack
+    lterm := fun l hl hn => absurd hl hn
+    vcause := fun y hy hn => absurd hy hn
     msub := hmsub
     mnew := fun f hf hn => by
       rcases mem_lset_add.mp hf with h | h

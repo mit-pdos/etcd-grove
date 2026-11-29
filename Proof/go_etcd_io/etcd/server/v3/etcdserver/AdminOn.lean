@@ -106,11 +106,6 @@ theorem adminPropOk_roleGrantPermission (name : GoString) (w : Option auth.PermW
    by simp [irrRoleGrantPermission, apply.irrEmpty],
    rolesSorted_srvAuthSt0⟩
 
-/-- An admin request (no KV field) has no range end `[0]`. -/
-theorem irrNoZeroEnd_admin (rq : apply.IRRModel) (h1 : rq.range = none)
-    (h2 : rq.deleteRange = none) (h3 : rq.txn = none) : irrNoZeroEnd rq := by
-  refine ⟨?_, ?_, ?_⟩ <;> intro _ h <;> simp_all
-
 end pure
 
 section defs
@@ -196,12 +191,12 @@ def adminOutOn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoStr
   iprop(srvLeadTimeReader s ∗ E.RD ∗
     ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel)
         (L : List EntryModel),
-        ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ srvRLogLb ρ.raft L ∗
+        ⌜rq' = apply.withHeader rq hm⌝ ∗ srvRLogLb ρ.raft L ∗
         appliedOkM true E ρ rq' F (interface.mkOk (go.GoType.PointerType T) #l) L ∗
         pubAfterM true E ρ rq' L ∗ □ Qh hm L ∗ hdrBoundM true s E tok hm) ∨
      (⌜err ≠ GoInterface.nil⌝ ∗
        ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-          ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ appliedErrM E.authOn E ρ rq' F err) ∨
+          ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM E.authOn E ρ rq' F err) ∨
         srvMaybeDeposited ρ rq))))
 
 end defs
@@ -218,7 +213,7 @@ permission, at any header, with its client's update of the auth history (`histAu
 the step's determinacy at the commit and the update's result (`adminQh`). -/
 theorem reqPropOkM_true_admin (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF)
-    (ha : adminPropOk srvAuthSt0 rq) (hz : irrNoZeroEnd rq)
+    (ha : adminPropOk srvAuthSt0 rq)
     (hna : apply.needAdminPermission rq = true) (hat : attrIdOk γ.raft.cfg rq) :
     histAu (GF := GF) γ γk srvAuthSt0 Gb rq Q ⊢ reqPropOkM true γ γk Gb rq (adminQh γk rq Q) := by
   iintro #Hha
@@ -234,7 +229,7 @@ theorem reqPropOkM_true_admin (γ : ServerRaftNames) (γk : KVNames)
   iexists Q
   iframe Hha
   ipureintro
-  exact ⟨ha, hz, hna, rfl⟩
+  exact ⟨ha, hna, rfl⟩
 
 /-- **`dispatch`'s answer to an admitted admin request is a response of its type.** -/
 theorem dispatchAnswer_admin (rq : apply.IRRModel) (log : mvcc.Log) (skip : Bool)
@@ -273,7 +268,7 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     (cd : context.ContextDesc (IProp GF)) (rq : apply.IRRModel) (F : mvcc.Log) (T : go.GoType)
     (Hh : IProp GF) (Qa : List auth.AuthState → IProp GF) (Q : Loc → GoInterface → IProp GF)
     (hid : rq.id = W64 0) (hT : adminRespTy (apply.dispatchKind rq) = some T)
-    (ha : adminPropOk srvAuthSt0 rq) (hz : irrNoZeroEnd rq)
+    (ha : adminPropOk srvAuthSt0 rq)
     (hna : apply.needAdminPermission rq = true)
     (hh : Hh ⊢ adminHistAu s E ρ tok rq Qa)
     (hQ : ∀ l err, adminOutOn s E ρ tok rq F (adminQh ρ.kv rq Qa) T l err ⊢ Q l err) :
@@ -289,7 +284,7 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   rw [hon] at hRR
   ihave Hperm : reqPropOkM true ρ.raft ρ.kv (hdrBoundM true s E tok) rq
       (adminQh ρ.kv rq Qa) $$ []
-  · iapply reqPropOkM_true_admin (GF := GF) ρ.raft ρ.kv _ rq Qa ha hz hna
+  · iapply reqPropOkM_true_admin (GF := GF) ρ.raft ρ.kv _ rq Qa ha hna
       (attrIdOk_of_kind _ _ (fun h => by rw [h] at hT; simp [adminRespTy] at hT))
     ihave Hau := hh $$ Hhh
     iunfold adminHistAu at Hau
@@ -301,7 +296,7 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   · subst Herr
     iunfold appliedOkM at Hok
     icases Hok with ⟨%x, %x', %o, %skip, %Hstep, Hans, Hok⟩
-    have hT' : adminRespTy (apply.dispatchKind rq') = some T := by rw [Hwire.2.2.1]; exact hT
+    have hT' : adminRespTy (apply.dispatchKind rq') = some T := by rw [Hwire]; exact hT
     ihave ⟨Hans, %Hty⟩ := dispatchAnswer_admin rq' x.log skip resp GoInterface.nil null o T hT' $$ Hans
     obtain ⟨l, rfl⟩ := Hty
     iapply HΦ

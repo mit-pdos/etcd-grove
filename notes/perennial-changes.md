@@ -17,6 +17,22 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### Thread ids separate from thread tokens (2026-11-28, Antithesis parity B2; mit-pdos/perennial#716)
+
+- **Limitation.** `sync.tokJoin` bounds a WaitGroup's `int32` counter by the thread tokens in its slots. A goroutine
+  that keeps a whole `threadTok` of its own (it forks) runs on a lent slot, and the `Add` law (`lendLawCtr`) bounds
+  `n` deposited tokens plus `b` receipts knowing only `n < threadBound`: a client with K lent slots needs
+  `threadBound + K ≤ 2^31`, although in Go the counter is at most the live threads (each running lent-slot goroutine
+  is charged twice, its token and its slot). No sound `tokJoin`-only fix: tokens and receipts are both created at
+  every fork; `tokJoinL` halves the bound for clients that fork further.
+- **Who needs it.** `raft_antithesis_robust_durable` (etcd-grove#33, B2): `antThreadBound = 2^31 - 5` for the
+  harness's (at most 5) node goroutines on lent `nodesWg` slots (`RunClusterLendB2.lean`, `slotLendLaw`).
+- **Workaround here.** The lowered bound, stated in the theorem's docstring (approved by Upamanyu 2026-11-28).
+- **Proposed fix.** A `threadId` per thread, separate from its token: minted at `fork` from a stock of
+  `threadBound - 1`, returned at exit (`threadIds b ⊢ b < threadBound`); a join variant whose slots hold ids (the
+  adder swaps its id for the child's at `go`). Core program logic (fork/exit rules, thread fuel, adequacy; proved,
+  not trusted); the old rules as corollaries. Upamanyu's call; nobody on it.
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`

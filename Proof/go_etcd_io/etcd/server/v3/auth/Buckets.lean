@@ -45,6 +45,10 @@ open Iris Iris.BI go_etcd_io.etcd.api.v3
 /-- `authpb.UserAddOptions`'s schema (`ufWire`): field 1, `no_password`, a `bool` (varint). -/
 def userOptsSchema : FieldSchema := [(1, [0])]
 
+/-- `authpb.Permission`'s schema (`ufWire`): field 1, `permType`, an enum (varint); fields 2 and 3,
+`key` and `range_end`, `bytes` (length-delimited). -/
+def permSchema : FieldSchema := [(1, [0]), (2, [2]), (3, [2])]
+
 /-- The `Options` of a user record as far as its encoding goes beyond `NoPassword`: `none`, no
 `Options` message (nil: field 4 absent); `some u`, a message whose unknown fields are the bytes `u`,
 valid wire format for it (`ufWire userOptsSchema u`: what protobuf-go's decoder leaves). -/
@@ -169,9 +173,12 @@ def ownUser (p : Loc) (u : UserRec) : IProp GF :=
 with room for one more byte (`NewBytesAffinePoint` appends `"\x00"` to it: a key of `2^63 - 1` bytes
 cannot be unmarshalled; the auth plan's S2): its wire fields read-only, its size cache in an
 invariant and its `state` not held, as `userOptsIs` (auth-schema-srv A3). The permission of a
-request (`roleGrantPermissionReqIs`): its unknown fields are any bytes `ub`, read-only (a client's
+request (`roleGrantPermissionReqIs`): its unknown fields are bytes `ub`, read-only (a client's
 newer fields, which `proto.MarshalIRR` copies into the request's encoding; etcd never stores this
-message, `ownPermS`). -/
+message, `ownPermS`), valid wire format for the message (`ufWire permSchema ub`: what protobuf-go's
+decoder leaves; a client builds its message without any). Until N1b-4's axiom review (C1,
+`notes/axiom-review/n1b4-marshalirr.md`) any bytes: a record of a declared field there re-decodes as
+that field, and invalid bytes fail the decode `proto.MarshalIRR` promised. -/
 def ownPermW (p : Loc) (w : PermW) : IProp GF :=
   iprop(⌜p ≠ null ∧ w.key.length < 2 ^ 63 - 1⌝ ∗ ∃ (k re uf : GoSlice) (ub : GoString),
     structFieldRef authpb.Permission go!"PermType" p ↦□ w.ty ∗
@@ -179,7 +186,7 @@ def ownPermW (p : Loc) (w : PermW) : IProp GF :=
     structFieldRef authpb.Permission go!"RangeEnd" p ↦□ re ∗
     structFieldRef authpb.Permission go!"unknownFields" p ↦□ uf ∗ uf ↦*□ ub ∗
     inv pbSizeCacheN (∃ sc : w32, structFieldRef authpb.Permission go!"sizeCache" p ↦ sc) ∗
-    k ↦*□ w.key ∗ re ↦*□ w.rangeEnd)
+    k ↦*□ w.key ∗ re ↦*□ w.rangeEnd ∗ ⌜ufWire permSchema ub⌝)
 
 instance ownPermW_persistent (p : Loc) (w : PermW) : Persistent (ownPermW (GF := GF) p w) := by
   unfold ownPermW; infer_instance
@@ -210,7 +217,9 @@ theorem ownPermS_W (p : Loc) (w : PermW) : ownPermS (GF := GF) p w ⊢ ownPermW 
   · ipureintro; exact Hp
   iexists k, re, slice.nil, []
   iframe Ht Hk Hre Huf Hi Hkb Hrb
-  iapply (ownSlice_nil (V := w8) DFrac.discard)
+  isplitl
+  · iapply (ownSlice_nil (V := w8) DFrac.discard)
+  ipureintro; exact ufWire_nil _
 
 /-- The `*authpb.Role` at `p` (owned) holds the record `r`: its name a read-only slice, its
 `KeyPermission` a read-only slice of read-only permission messages (`ownPermS`: no unknown fields either), and no unknown fields
@@ -308,9 +317,10 @@ theorem ownPermW_freeze (E : CoPset) (p : Loc) (w : PermW)
     p ↦ ({
       state' := st, PermType' := w.ty, Key' := k, RangeEnd' := re, unknownFields' := uf,
       sizeCache' := sc } : authpb.Permission) ∗
-    uf ↦*□ ub ∗ k ↦*□ w.key ∗ re ↦*□ w.rangeEnd ⊢ |={E}=> ownPermW (GF := GF) p w := by
+    uf ↦*□ ub ∗ k ↦*□ w.key ∗ re ↦*□ w.rangeEnd ∗ ⌜ufWire permSchema ub⌝ ⊢
+      |={E}=> ownPermW (GF := GF) p w := by
   unfold ownPermW
-  iintro ⟨%Hp, Hm, #Hub, #Hk, #Hre⟩
+  iintro ⟨%Hp, Hm, #Hub, #Hk, #Hre, %Hw⟩
   iStructNamed Hm
   ipersist PermType
   ipersist Key
@@ -322,6 +332,7 @@ theorem ownPermW_freeze (E : CoPset) (p : Loc) (w : PermW)
   · ipureintro; exact Hp
   iexists k, re, uf, ub
   iframe PermType Key RangeEnd unknownFields Hub Hi Hk Hre
+  ipureintro; exact Hw
 
 /-- A fresh `Options` message, frozen (`userOptsIs`; gRPC's decoder, a client's literal): its wire
 fields read-only, its size cache into its invariant. -/

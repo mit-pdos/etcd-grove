@@ -35,7 +35,7 @@ theorem rMd_flags_d {s : H.Scope} {m : H.Mode} {R : AntSim.RunCfg} (hmr : ModeRu
     R.md.snapshots = false ∧ R.md.confChanges = false ∧ R.md.forwarding = false ∧
       R.md.async = false := by
   rw [hmr.2.2.2.2.1]
-  obtain ⟨-, -, -, -, -, -, h1, h2, h3, h4⟩ := hb1
+  obtain ⟨-, h4, -, -, -, -, h1, h2, h3, -⟩ := hb1
   exact ⟨h1, h2, h3, h4⟩
 
 /-- The Sim's reported role string determines the pre-candidate flag and the protocol role (a
@@ -207,6 +207,32 @@ theorem nodeOwn_loop_open (c : Loc) (γ : AntNames) (j : Fin γ.R.N) (n : Loc) (
   iframe Hd Hmem Hms Hrole Hhs Hcause Happ Hconf Hv Hl Hdisk Hstor Hnr Hhsro Hcs Hrq Hlb Hxlb Hco
   ipureintro
   exact ⟨Hsto, ⟨Hrv.2.1, Hrv.2.2.1, Hrv.2.2.2.1⟩, Hc0⟩
+
+/-- (#33 parity B2) **The kill flag of B1's bookkeeping** (`emitOk`'s `n.dead`, never set under B1's
+mask): read out and put back (`drain`'s `!n.dead` loop guard and its check after the write). -/
+theorem nodeMemB1_dead (n : Loc) :
+    nodeMemB1 (GF := GF) n ⊢
+      n.[H.node, go!"dead"] ↦ false ∗ (n.[H.node, go!"dead"] ↦ false -∗ nodeMemB1 n) := by
+  unfold nodeMemB1 emitOk
+  iintro ⟨%mhs, %rhs, H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hdead, Hfuse⟩
+  iframe Hdead
+  iintro Hdead
+  iexists mhs, rhs
+  iframe H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 Hdead Hfuse
+
+/-- (#33 parity B2) `nodeMemB1_dead` through `loopRest`. -/
+theorem loopRest_dead (γ : AntNames) (j : Fin γ.R.N) (n : Loc) (v : AntSim.NodeView) (net₀ : List Msg)
+    (xnet₀ : List XMsg) (rs : RNState) :
+    loopRest (GF := GF) γ j n v net₀ xnet₀ rs ⊢
+      n.[H.node, go!"dead"] ↦ false ∗ (n.[H.node, go!"dead"] ↦ false -∗ loopRest γ j n v net₀ xnet₀ rs) := by
+  iunfold loopRest
+  iintro ⟨%d, %ms, %hsl, %cl, %csl, %role, %applied, %si, #Hd, Hmem, Hrest⟩
+  icases nodeMemB1_dead n $$ Hmem with ⟨Hdead, Hmem⟩
+  iframe Hdead
+  iintro Hdead
+  ihave Hmem := Hmem $$ Hdead
+  iexists d, ms, hsl, cl, csl, role, applied, si
+  iframe Hd Hmem Hrest
 
 /-- **The loop's exit** (`HasReady` false at the loop head, no read state): the view moved to the
 node's state (`QuietIn.noReady`, `view_quiet`), the node drained; the view's `by` kept. -/

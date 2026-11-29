@@ -15,6 +15,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.SendRel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.ReadyOD
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.LiftC
 
 @[expose] public section
 
@@ -277,6 +278,17 @@ structure ReadyOk (R : RunCfg) (dec : CCDec) (S : State) (V : Fin R.N → NodeVi
   hmem : r.config = S.config ∧ r.confAt = S.confAt
   hviol : vi = []
   pre : PreOk S n.val L1 p
+  pconf : p.confirmed = S.confirmed[n.val]!
+  pmsgs : ∀ a, a ∈ p.msgs ↔ a ∈ M ∧ a ∉ S.msgs
+  /-- the announced write's votes are the new ones (`OnDisk`'s `pre`; #33 parity B2, Sim round 27) -/
+  pvotes : ∀ y, y ∈ p.votes ↔ y ∈ Vs ∧ y ∉ S.votes
+  /-- a new vote request is the node's, above its old term (`elect`, B 312, 409) -/
+  mvote : ∀ f ∈ M, f ∉ S.msgs → f.type = go!"vote" → f.src = nameOf (nodeId n) ∧ S.currentTerm[n.val]! < f.term
+  /-- a new leader record is at the node's old term (`OnDisk`, B 300; a win keeps the term) -/
+  lterm : ∀ l ∈ ld, l ∉ S.leaders → t1 = S.currentTerm[n.val]!
+  /-- a new vote for another node answers its vote request (`OnDisk`'s `voted`, B 318-326) -/
+  vcause : ∀ y ∈ Vs, y ∉ S.votes → y.voter ≠ y.cand →
+    ∃ m ∈ net, m.ty = .vote ∧ nameOf m.src = y.cand ∧ uint.Z m.term = y.term
   -- facts, votes, leaders
   msub : ∀ f ∈ S.msgs, f ∈ M
   mnew : ∀ f ∈ M, f ∉ S.msgs → (f.type = go!"vote" ∧ S.bootTerm < f.term) ∨
@@ -284,7 +296,7 @@ structure ReadyOk (R : RunCfg) (dec : CCDec) (S : State) (V : Fin R.N → NodeVi
       f.term = t1 ∧ ((cf.term = f.term ∧ f.index ≤ cf.index) ∨ f.index ≤ c))
   vsub : ∀ y ∈ S.votes, y ∈ Vs
   vnew : ∀ y ∈ Vs, y ∉ S.votes →
-    y = { voter := nameOf (nodeId n), term := t1, cand := nameOf w.ps.vote } ∧
+    y = { voter := nameOf (nodeId n), term := t1, cand := nameOf w.ps.vote } ∧ w.ps.vote ≠ W64 0 ∧
       (nodeId n, w.ps.term, w.ps.vote) ∈ G.votes
   vin : vo ≠ none → { voter := nameOf (nodeId n), term := t1, cand := nameOf w.ps.vote } ∈ Vs
   lsub : ∀ l ∈ S.leaders, l ∈ ld
@@ -326,7 +338,7 @@ structure ReadyOk (R : RunCfg) (dec : CCDec) (S : State) (V : Fin R.N → NodeVi
   tlMono : ∀ T, tlOld S.termLen T ≤ tlOld tl T
   tlNew : ∀ T, tlOld S.termLen T < tlOld tl T → T = t1 ∧ (∃ l ∈ ld, l.term = t1) ∧
     ∀ k : Fin R.N, k ≠ n → S.role[k.val]! = leader → S.currentTerm[k.val]! = t1 →
-      tlOld tl t1 ≤ S.commitIndex[k.val]!
+      ∃ c0, S.memCommit k.val = .ok c0 ∧ tlOld tl t1 ≤ c0
   tlSelf : ro[n.val]! = leader → (termAt L1 c = t1 → c ≤ tlOld tl t1) ∧ tlOld tl t1 ≤ c
   -- C3's leader configurations
   lconf : ∀ T, ll.has T = true → ∃ (l : List EntryM) (a : Nat) (cs : CCState),
@@ -453,7 +465,8 @@ theorem rr_ct_ge (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V net G
 theorem rr_vote_ne_ack : (go!"vote" : Str) ≠ go!"ack" := by decide
 
 /-- C3 at the new state. -/
-theorem rr_binding (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) :
+theorem rr_binding (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r)
+    (hq : ∀ k : Fin R.N, S.queue[k.val]! = []) :
     BindingOk R dec (S₂) := by
   have hv := rr_vote hs hok
   have hge := rr_ct_ge hs hok
@@ -616,7 +629,10 @@ theorem rr_binding (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V net
         refine ⟨fun h => Int.le_trans (o1 h) (hok.tlMono _), ?_⟩
         by_cases hlt : tlOld S.termLen (S.currentTerm[k.val]!) < tlOld tl (S.currentTerm[k.val]!)
         · obtain ⟨e1, -, e3⟩ := hok.tlNew _ hlt
-          rw [e1]; exact e3 k hkn hk' e1
+          obtain ⟨c0, hc0, hle⟩ := e3 k hkn hk' e1
+          rw [memCommit_nil (hq k)] at hc0
+          cases hc0
+          rw [e1]; exact hle
         · omega
   · -- LedConfOk
     exact hok.lconf
@@ -747,7 +763,7 @@ theorem rr_node_self (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V n
     hok.hlead, hok.hvself⟩
   · rw [hu] at hq
     obtain rfl := Option.some.inj hq
-    obtain ⟨pm, pt, pvt, pvf, pc, plog⟩ := hok.pre
+    obtain ⟨pm, pt, pvt, pvf, pc, plog, pkeep⟩ := hok.pre
     refine ⟨pm.trans hok.hmade.symm, (V n).dur, hok.hundo, by rw [pt]; exact d1.1, ?_,
       by rw [pc]; exact d1.2.2.2, ?_⟩
     · rw [pt, pvt, pvf]; exact d1.2.1
@@ -779,7 +795,7 @@ theorem rr_global (hs : AntSim R dec S V net xnet) (hgo : GlobalOk R S net G)
   · change y ∈ Vs at hy
     by_cases hm : y ∈ S.votes
     · exact g2 y hm
-    · obtain ⟨rfl, hg⟩ := hok.vnew y hy hm
+    · obtain ⟨rfl, -, hg⟩ := hok.vnew y hy hm
       exact ⟨nodeId n, w.ps.term, w.ps.vote, hg, rfl, hok.hterm, rfl⟩
   · by_cases hk : k = n
     · rw [hk, rr_log_n sh4]; exact ⟨w.ps.log, hok.logG, hok.hlog⟩
@@ -817,13 +833,14 @@ theorem ready_rel {R : RunCfg} {dec : CCDec} {xnet : List XMsg} {S : State} {V :
     {ll : TermFn (List Entry)} {p : Pre} {ch : List Entry} {tl : TermFn Int} {vi : SSet}
     {r : MemResult}
     (hs : AntSim R dec S V net xnet) (hgo : GlobalOk R S net G) (hl : RaftLaws G)
-    (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) :
+    (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r)
+    (hq : ∀ k : Fin R.N, S.queue[k.val]! = []) :
     AntSim R dec (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) (setV V n w) net xnet ∧
       GlobalOk R (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) net G ∧
       violated (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) = [] := by
   have hg := rr_global hs hgo hok
   have hge := rr_ct_ge hs hok
-  refine ⟨⟨rr_shape hs hok, rr_binding hs hok, rr_net hs hok, fun x hx => ?_, fun k => ?_⟩, hg,
+  refine ⟨⟨rr_shape hs hok, rr_binding hs hok hq, rr_net hs hok, fun x hx => ?_, fun k => ?_⟩, hg,
     violated_nil hok.hviol hl hg⟩
   · obtain ⟨i, h2⟩ := hs.2.2.2.1 x hx
     exact ⟨i, Int.le_trans h2 (hge i)⟩

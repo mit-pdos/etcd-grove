@@ -324,7 +324,7 @@ local macro "range_tail" : tactic => `(tactic| (
       iexists e
       isplitl []
       · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
-        exact apply.authEndOf_rangeEndOf esl e Hel.1
+        exact apply.authEnd_eq esl e Hel.1 Hend
       · rw [Ho]; simp only [txn.rangeOpOf.proj_key]
         iapply (apply.classRes_of_permVerdict E.authMode info k e .read) $$ Hpv
     isplitr
@@ -544,7 +544,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
         iexists e
         isplitl []
         · ipureintro; rw [Ho]; simp only [txn.rangeOpOf.proj_base]
-          exact apply.authEndOf_rangeEndOf esl e Hel.1
+          exact apply.authEndOf_of_eq _ _ (apply.authEnd_eq esl e Hel.1 Hend)
         · rw [Ho, hM]; simp only [txn.rangeOpOf.proj_key]
           iexact Hpv
       · iintro %_
@@ -689,8 +689,8 @@ local macro "range_tailOn" : tactic => `(tactic| (
     | nil => exact absurd rfl Hs0
     | ok sei =>
       ihave %Hel := ownSlice_len _ _ _ $$ Hes
-      have he : apply.authEndOf o.base.rangeEnd e := by
-        rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+      have he : e = o.base.rangeEnd := by
+        rw [Ho]; simp only [txn.rangeOpOf.proj_base]; exact apply.authEnd_eq esl e Hel.1 Hend
       ihave #HsW1 := rangeWhy_of_serialWhy s E.authMode n nA HnA _ o e he (GoInterface.ok sei)
         (by intro h; cases h) $$ HsW
       ihave #HsW : rangeWhyOut (GF := GF) s E.authMode n tok o (GoInterface.ok sei) $$ []
@@ -809,7 +809,7 @@ theorem EtcdServer.Range.wp_proof
   ihave #Hr' := Hr
   iunfold txn.rangeRequestIs at Hr'
   icases Hr' with ⟨%Hrn, %ksl, %esl, %k, %e, %rev0, %limit, %order, %target, %ser, %ko, %co, %minM,
-    %maxM, %minC, %maxC, #HK, #Hks, #HE, #Hes, #Hlim, #Hrev, -, -, #Hser, #Hko, #Hco, -, -, -, -, %Ho, %Hkb⟩
+    %maxM, %minC, %maxC, #HK, #Hks, #HE, #Hes, #Hlim, #Hrev, -, -, #Hser, #Hko, #Hco, -, -, -, -, %Ho, %Hkb, %Hend⟩
   (try wp_auto)
   wp_apply hGK r ksl DFrac.discard $$ [] as -
   · iframe #; ipureintro; exact Hrn

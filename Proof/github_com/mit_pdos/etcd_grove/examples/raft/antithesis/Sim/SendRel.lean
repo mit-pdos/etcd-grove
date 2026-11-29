@@ -97,6 +97,10 @@ structure SendOk (R : RunCfg) (S : State) (n : Fin R.N) (q : Msg) (M : List Fact
       uint.Z q.commit ≤ S.commitIndex[j.val]!
   lcm : (q.ty = .app ∨ q.ty = .heartbeat) → S.role[n.val]! ≠ follower →
     S.currentTerm[n.val]! = uint.Z q.term → uint.Z q.commit ≤ S.commitIndex[n.val]!
+  /-- a new grant fact's vote is recorded (B 540; #33 parity B2, Sim round 27: the grants' `EffTerm`
+  bound, `UndoRevD`) -/
+  grantV : ∀ f ∈ M, f ∉ S.msgs → f.type = go!"grant" →
+    ({ voter := f.src, term := f.term, cand := f.dst } : VoteRec) ∈ S.votes
 
 /-- A leader's confirmation after a `send` (`SendOk.cmono`: it stays, or moves up at the node's term). -/
 theorem SendOk.leaderConf {R : RunCfg} {S : State} {n k : Fin R.N} {q : Msg} {M : List Fact}

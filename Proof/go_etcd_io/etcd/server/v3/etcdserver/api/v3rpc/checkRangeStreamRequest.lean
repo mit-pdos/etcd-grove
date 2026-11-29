@@ -62,7 +62,7 @@ theorem v3rpc.checkRangeStreamRequest.wp_proof
   iunfold txn.rangeRequestAt at Hr
   icases Hr with ⟨%Hrn, %ksl, %esl, %k, %e, %rev, %limit, %order, %target, %ser, %ko, %co,
     %minM, %maxM, %minC, %maxC, Hk, #Hks, #He, #Hes, Hlim, Hrev, #Ho, #Ht, #Hser, #Hko, #Hco, #HminM,
-    #HmaxM, #HminC, #HmaxC, %Hop, %Hkb⟩
+    #HmaxM, #HminC, #HmaxC, %Hop, %Hkb, %Hend⟩
   ihave Hr : txn.rangeRequestAt r dq o $$ [Hk Hlim Hrev]
   · iunfold txn.rangeRequestAt
     isplitr
@@ -70,7 +70,7 @@ theorem v3rpc.checkRangeStreamRequest.wp_proof
     iexists ksl, esl, k, e, rev, limit, order, target, ser, ko, co, minM, maxM, minC, maxC
     iframe Hk Hlim Hrev
     iframe #
-    ipureintro; exact ⟨Hop, Hkb⟩
+    ipureintro; exact ⟨Hop, Hkb, Hend⟩
   cases hc : v3rpc.rangeCheck o with
   | some ce =>
     simp only [v3rpc.checkRes]

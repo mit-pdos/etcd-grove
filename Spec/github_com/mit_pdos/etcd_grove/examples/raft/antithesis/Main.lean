@@ -4,7 +4,8 @@ the vocabulary is `HarnessRun.lean`'s).
 `Main()`, the closed program: `RunCluster(DefaultConfig(), DrawMode(MainScope()))`, then
 `check.Run` of its stream at `c.CheckConfig()`, panicking unless ACCEPTED. It returns (never
 panics), under the thread and receipt bounds `RunCluster` takes. (Its proof needs `MainScope()`
-within B1's mask: B1's program has `main.go`'s constants at `b1Scope`.)
+within B2's mask: B2's program has `driver.go`'s constants at `b2Scope`. B1's `Main.spec`, at
+`2 ^ 31` threads, went with B1's constants: `RunCluster`'s B1 spec covers only B1's modes.)
 -/
 module
 
@@ -30,9 +31,13 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- See the file header. -/
-abbrev Main.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 31)], antRunFits GF →
+/-- **`Main()` at B2's scope** (see the file header). The thread bound is `2 ^ 31 - 5`, as
+`RunCluster.specB2`'s: `RunCluster` lends its initial node goroutines (up to five slots, the most
+servers a mode draws) places in
+the node goroutines' `int32` `WaitGroup` counter (`nodesWg`, a `sync.tokJoin`: its lending law,
+Perennial#715), which must stay below `2 ^ 31` with every running goroutine counted too. -/
+abbrev Main.specB2 : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 31 - 5)], antRunFits GF →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
       threadTok }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Main)) (Val #()))

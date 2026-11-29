@@ -103,7 +103,7 @@ def etcdDeleteSpecOnW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mi
     GrpcMd → OpFull → (DelRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (o : OpFull) (Φ : DelRespM → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
-      ∃ Q : KVState → IProp GF, ⌜o.base.rangeEnd ≠ [W8 0]⌝ ∗
+      ∃ Q : KVState → IProp GF,
         v3rpc.kvOpAuOn T E ρ (auth.mdTokenOf md) (.deleteRange o) Q ∗
         ∀ m : DelRespM, deleteReplied E ρ.rd F o Q cid mid m -∗
           v3rpc.writeGrantOn T E ρ (auth.mdTokenOf md) (irrDeleteRange o) -∗ Φ m)
@@ -220,7 +220,7 @@ def txnSibSafeL : List TxnOp → Prop
 end
 
 /-- **A writing transaction's nested shape** (a premise; what the server's handler needs of a
-writing transaction beyond `txn.txnPlain` and `txnNoZeroEnd`, inherited from its `kvDepPre`, D19c):
+writing transaction beyond `txn.txnPlain`, inherited from its `kvDepPre`, D19c):
 no get at any depth a sort cut early by a limit (`txn.OpsNoCut`,
 `issues/etcd-range-sort-none-limit.md`), and no nested transaction putting a key a later sibling
 deletes (`txnSibSafeL`). A transaction of plain operations within the model has it
@@ -431,7 +431,7 @@ def etcdTxnSpecOnW (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : Rea
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+            txnNestOk t⌝ ∗
           v3rpc.kvOpAuOn T E ρ (auth.mdTokenOf md) (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log) (n : Nat), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
@@ -521,7 +521,7 @@ def etcdDeleteSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNam
     GrpcMd → OpFull → (DelRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun md (o : OpFull) (Φ : DelRespM → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((□ ∀ d, Ψe d) ∗ ∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
-      ∃ Q : KVState → IProp GF, ⌜o.base.rangeEnd ≠ [W8 0]⌝ ∗
+      ∃ Q : KVState → IProp GF,
         v3rpc.kvOpAuM on T E ρ (auth.mdTokenOf md) (.deleteRange o) Q ∗
         ∀ m : DelRespM, deleteReplied E ρ.rd F o Q cid mid m -∗
           (⌜on = true⌝ → v3rpc.writeGrantOn T E ρ (auth.mdTokenOf md) (irrDeleteRange o)) -∗ Φ m)
@@ -613,7 +613,7 @@ def etcdTxnSpecMW (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames)
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
             (txn.txnPlain t ∨ (on = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+            txnNestOk t⌝ ∗
           v3rpc.kvOpAuM on T E ρ (auth.mdTokenOf md) (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log) (n : Nat), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗ auth.authPubLbM E.authMode n ∗
@@ -731,13 +731,11 @@ theorem etcdDeleteSpecM_true (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       etcdDeleteSpecM true T E ρ cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   unfold etcdDeleteSpecOn etcdDeleteSpecOnW etcdDeleteSpecM etcdDeleteSpecMW
-  iintro ⟨#HΨe, %F, #HF, %Q, %Hz, Hau, Hk⟩
+  iintro ⟨#HΨe, %F, #HF, %Q, Hau, Hk⟩
   iframe HΨe
   iexists F
   iframe HF
   iexists Q
-  isplitr
-  · ipureintro; exact Hz
   isplitl [Hau]
   · iapply (kvOpAuM_of_on T E ρ _ _ Q) $$ Hau
   iintro %m Hm Hg
@@ -820,15 +818,13 @@ theorem etcdDeleteSpecM_false (T : IProp GF) [Persistent T] (E : apply.AEnv GF)
       |==> etcdDeleteSpecM false T E ρ cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   unfold GrpcSpec.md etcdDeleteSpec etcdDeleteSpecW etcdDeleteSpecM etcdDeleteSpecMW
-  iintro ⟨⟨%F, #HF, %Q, %Hz, Hau, Hk⟩, #HΨe⟩
+  iintro ⟨⟨%F, #HF, %Q, Hau, Hk⟩, #HΨe⟩
   imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.deleteRange o) Q) $$ Hau with Hau
   imodintro
   iframe HΨe
   iexists F
   iframe HF
   iexists Q
-  isplitr
-  · ipureintro; exact Hz
   isplitl [Hau]
   · iexact Hau
   iintro %m Hm -
@@ -882,7 +878,7 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
         (⌜txn.txnReadonly t = false ∧
             (txn.txnPlain t ∨ (false = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-            txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+            txnNestOk t⌝ ∗
           v3rpc.kvOpAuM false T E ρ (auth.mdTokenOf md) (.txn t) Q)))) $$ [Hd]
   · icases Hd with (%H | ⟨%H, Ha⟩ | ⟨%H, Ha⟩)
     · imodintro; ileft; ipureintro; exact H
@@ -891,7 +887,7 @@ theorem etcdTxnSpecM_false [go_etcd_io.etcd.server.v3.etcdserver.Assumptions] (T
       iexact Ha
     · imod (kvOpAuM_of_au1 _ T E ρ (auth.mdTokenOf md) (.txn t) Q) $$ Ha with Ha
       imodintro; iright; iright; isplitr
-      · ipureintro; exact ⟨H.1, Or.inl H.2.1, H.2.2, txnNestOk_of_plain t Hpl.1 Hpl.2⟩
+      · ipureintro; exact ⟨H.1, Or.inl H.2, txnNestOk_of_plain t Hpl.1 Hpl.2⟩
       iexact Ha
   imod Hd with Hd
   imodintro
@@ -977,20 +973,20 @@ def txnUpdAtOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc) (
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
     (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
     (⌜txn.txnReadonly t = false ∧ (txn.txnPlain t ∨ (ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-        txnNoZeroEnd t ∧ txnNestOk t⌝ ∗
+        txnNestOk t⌝ ∗
       clientOpAuOn T E ρ conn om (.txn t) Q))
 
 /-- A writing transaction's update, from its shape and its update (L13). -/
 theorem txnUpdAtOn_write (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc)
     (om : GrpcMd) (γr : ReadNames) (t : TxnModel) (Q : KVState → IProp GF)
-    (h1 : txn.txnReadonly t = false) (h2 : txn.txnPlain t) (h3 : txnNoZeroEnd t)
+    (h1 : txn.txnReadonly t = false) (h2 : txn.txnPlain t)
     (h4 : txnNestOk t) :
     clientOpAuOn (GF := GF) T E ρ conn om (.txn t) Q ⊢ txnUpdAtOn T E ρ conn om γr t Q := by
   iintro H
   unfold txnUpdAtOn
   iright; iright
   isplitl []
-  · ipureintro; exact ⟨h1, Or.inl h2, h3, h4⟩
+  · ipureintro; exact ⟨h1, Or.inl h2, h4⟩
   iexact H
 
 section monoT
@@ -1047,13 +1043,11 @@ theorem etcdDeleteSpecOnW_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqN
     iprop(□ (T1 -∗ T2)) ∗ etcdDeleteSpecOnW T2 E ρ cid mid md o Φ Ψe ⊢
       etcdDeleteSpecOnW T1 E ρ cid mid md o Φ Ψe := by
   unfold etcdDeleteSpecOnW
-  iintro ⟨#HT, He, %F, HF, %Q, %hl, Hau, Hk⟩
+  iintro ⟨#HT, He, %F, HF, %Q, Hau, Hk⟩
   iframe He
   iexists F
   iframe HF
   iexists Q
-  isplitr
-  · ipureintro; exact hl
   isplitl [Hau]
   · iapply v3rpc.kvOpAuOn_mono T1 T2
     iframe HT Hau
@@ -1133,13 +1127,11 @@ theorem etcdDeleteSpecMW_mono (on : Bool) (T1 T2 : IProp GF) (E : apply.AEnv GF)
     iprop(□ (T1 -∗ T2)) ∗ etcdDeleteSpecMW on T2 E ρ cid mid md o Φ Ψe ⊢
       etcdDeleteSpecMW on T1 E ρ cid mid md o Φ Ψe := by
   unfold etcdDeleteSpecMW
-  iintro ⟨#HT, He, %F, HF, %Q, %hl, Hau, Hk⟩
+  iintro ⟨#HT, He, %F, HF, %Q, Hau, Hk⟩
   iframe He
   iexists F
   iframe HF
   iexists Q
-  isplitr
-  · ipureintro; exact hl
   isplitl [Hau]
   · iapply v3rpc.kvOpAuM_mono on T1 T2
     iframe HT Hau
