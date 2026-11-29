@@ -2567,3 +2567,24 @@ START HERE:
   and their instances (`H := clientWriteOnce`); then the dist `K` (`EtcdClientDist{,Linked}.lean`) from `specV` at
   `K8sEtcd.view`-like data, delete `Client__*Kv.lean` (Spec and Proof), `KvLinked.lean` (move `kvGetFuture_law_holds`
   to a linking module that survives); `etc/importers.py --leaves`, build on fk-lean1, gates.
+
+## Handoff K8-61 (2026-11-29)
+
+The Client collapse (`/shared/tmp/k8-59/client-design.md`; ledger 2026-11-29 "`Client.*.specKv`") is finished in Lean.
+START HERE:
+- One spec per method: `Spec/.../client/v3/kubernetes/Client__{Get,List,OptimisticPut,OptimisticDelete}V.lean`
+  (`Client.*.specV` over a `ClientView`), one proof each (`Proof/.../Client__*V.lean`, `wp_proofV`); lean's
+  `Client.*.spec` (files untouched) are their instances at `inProcView` (`Proof/.../Client__*.lean`, ~12 lines each).
+- `View.lean`: `ClientView.txnLaws` (structure: `kvTxn`/`txnIf`/`txnThen`/`txnElse` as `K8sEtcd.Laws`', `commit` as
+  linkvtxn's `txn_Commit_st.law` with `W.txnAt`), `inProc_txnLaws` (view with `clientWriteOnce`), `kv_txnLaws`
+  (single-KV view, builder `txnKvIs`, from `txnCommitKv_of`).
+- Forms decided: the write `specV` take `□ W.handle kc.Client'` (kvField consumes the handle, kvTxn needs it again;
+  both instances' handles are persistent); the commit law's update is `callUpd` (as both lower laws), not `kvOpAu1`;
+  `K8sEtcd.view` is defined in `EtcdClientDist.lean`, not `EtcdClient.lean` (no rebuild of the k8s store stack).
+- Dist: `distEtcd_laws` takes the four `specV` and `kvGetFuture.law`; get/list are `exact specV …`, put/delete box the
+  handle; `kvField`, `kvTxn`..`txnElse` come from `distEtcd_kvField`/`distEtcd_txnLaws`. `casCommit` unchanged.
+- Deleted: the four `specKv` specs and proofs, `KvLinked.lean`, `kvClientIs` (+ its instance, `kvClientIs_of_dist`).
+  `kvGetFuture_law_holds` is in `EtcdClientDistLinked.lean` (namespace `kubernetes`).
+- Lists: `etc/link-lean-first-k8s.txt` `Client__*+V` entries; Link regenerated (`etc/gen-link.py --k8s > Link.lean`).
+- Checked: every changed file `lean-check -a` on fk-lean1, 0 errors. Net since K8-59's head: -610 lines.
+- Builds: see the K8-61 report (leaves on fk-lean1, then gates).
