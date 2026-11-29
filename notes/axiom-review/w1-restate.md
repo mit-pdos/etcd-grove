@@ -271,3 +271,64 @@ case only past the stream (`S.length ≤ b`), with `snoc` getting the new bytes'
 `WinCrash`/`WinCrashW` decode the window directly (`crashTo_tailW` with `tailShape_win`, `pos` from (ii)
 and `X b = 0` past the stream: to check) instead of `drop_rz` to the exact layout; (iv) the window-write
 lemmas for `cut`'s old flush-after-truncate go. Then step 1 proper (W1 without `rz`) as §6 says.
+
+## 8. W1-G (2026-11-29): the repair's crux is `snoc`; START HERE for the next agent
+
+**Nothing changed in Lean** (context budget: the repair spans the handle, the invariant and the commit;
+this session mapped it and stops before an edit that would leave the branch unbuildable). Head unchanged
+in Lean: `b3148cbcc7`. Host (fk-lean2) not touched.
+
+**Checked, holds:**
+- (iii)'s `X b = 0` past the stream: `tailShape_win` builds `TailShape` with `X = fun b => S.getD b 0`
+  (`TailCrashW.lean:135`), `0` for `b ≥ S.length` by `getD`. So with (ii), a resize case gives
+  `q.1 = 0 = X b` and `TailShape.pos` loses its `q.2 ∉ rz` premise.
+- (i) suffices for the writer past the size (`TailStepW.lean:335`, `hPZ.winShape`): with `PastZ`
+  strict (`∀ q ∈ c, q = (0, 0)` past `hi`) every candidate it grows over is `(old.getD b 0, 0)`
+  (`old.length ≤ hi`), WinShape's first case; no resize case.
+- No Go history contradicts (i)/(ii) (W1-F's reading of `7de60dd3c`, not re-read here; in the proof, `cut` holds the
+  handle from its truncate to its `w.sync()`, and only the handle's owner commits).
+
+**The crux (not in §7): (ii)'s `WinShape.snoc` cannot get its premise from (i).** `cut` truncates a
+preallocated segment at `wr` far below its size, so the truncate's zeros (stamped `n ∈ rz`) lie in
+`[wr, pageEnd wr)`, *below* the window's `hi` (= the old size, `rsPost true m tg tg`): (i), which speaks
+of `b ≥ hi`, says nothing of them. With (ii), `WinCands.snoc` (`Abs.lean:304`, used by `walAbsD_snoc`,
+`SaveAbs.lean:202`, the commit) must show no resize-zero candidate in `[S.length, S.length + |X|)`, i.e.
+that no truncate window is open at a commit. True in the Go (only the handle's owner commits, and `cut`
+syncs before it returns), but the commit (`walInvBody_append`, `Append.lean:114`, its one caller
+`walTail_append`, `Append.lean:186`) sees only the invariant, the tail key and `tailVar` (`TailG = (H, md,
+cuts, wr, ino, Option SegFl)`: no layout `om`), and the invariant has no toggle for "a truncate window is
+open" (`walCutFrag` turns `some` only at the rename, step 6 of `cut`, after the sync; `ZerosOk`/`TailZ0`
+are lifetime facts).
+
+**Two carriers; pick one (an internal change either way, no trusted text):**
+- **A (recommended): the commit takes the handle's knowledge.** `TailMetaW m bs` gains `NoRzW m bs`:
+  no candidate of `bs` or of `m.pc` past `|bs|` is a positive-stamped zero beyond the stream... stated
+  without `rz` so that step 3 does not touch it again: "every positive-stamped candidate lies below
+  `m.size`, and below `m.size` comes from a write" is the stamp-agnostic form; with `rz` still present the
+  quick form is `∀ q, q.2 ∉ m.rz` over all of `m`'s candidates (`0 ∉ rz` and fresh write stamps: check that
+  `MetaOk.rz`/the write's post give these). `walTail_append`/`walInvBody_append` take the handle's
+  `osMeta i m` (and bytes) fragment, agree it with the layout's last segment (`g.om = m`, `g.bs = bs`:
+  find the agreement lemma the write supplies use), and pass `walAbsD_snoc` the pure premise.
+  The truncate's post (`TruncWalTail.lean:126-150`) moves to a new `TailMetaT` (today's `TailMetaW`
+  with the old `PastZ` and no `NoRzW`), which only `WAL.sync.specCut`'s pre takes (its fdatasync gives
+  `TailMeta`, via `.synced`). Callers of the commit: `encoder`/`saveEntry`/`saveState` paths that call
+  `walTail_append` (grep).
+- **B: a ghost flag.** A "resize window open" bit in the invariant's per-tail state, set by the truncate's
+  supply (`walTail_truncSup`), cleared by the window's fdatasync, required off by the commit; WinShape's
+  resize case only when set. Cleaner statement, but `TailG` is a tuple used everywhere.
+
+**Also to check in (ii):** at `cut`'s truncate, `wr = S.length` (the truncate's zeros must be past the
+stream): after the flush `pend = []`, so it needs the handle's "stream = written ++ out ++ pend" at
+`o0 + |out|`. `ZeroToEnd`'s and `Repair`'s truncates are at the found frames' end (`z0 ≤ S.length`?
+the reopened tail's stream starts as `old.take z0`): check before relying on (ii) there, or keep their
+windows' zeros under the old disjunct (their windows are synced before any commit too).
+
+**Order (each commit building):** (1) `TailMetaT` + `NoRzW` and their producers/consumers (handle
+side: `TruncWalTail`, `TailFdatasync*`, `WAL__sync` (`specCut`), `TailMetaPw` (writes keep `NoRzW`),
+`CreateHandle`/`CloseHandle`/`CutFin`/`FdatasyncPend` (synced)); (2) `PastZ` strict in `TailMeta`/
+`TailMetaW` (`PastZ.of_tcFrom` only for `TailMetaT`); (3) the commit premise (`walAbsD_snoc`,
+`walInvBody_append`, `walTail_append` and callers); (4) `WinShape` (ii), its producers
+(`ByteOk.winShape`, `PastZ.winShape`, the truncate's `TailWin` establishment) and `snoc` from (3);
+(5) `TailShape.pos` without `∉ rz`, `WinCrash`/`WinCrashW` via `crashTo_tailW` + `tailShape_win`,
+`drop_rz` and `RzW1`'s window lemmas deleted; (6) `TailStepW`'s resize-window write lemmas deleted
+(what `walAbsD_announceW` needs of a truncate window goes). Then W1 step 1 (§6).
