@@ -1532,3 +1532,33 @@ Base: `Inv([], walFresh)` (`F_c([]) = walFresh`).
 strong `J` against the discipline in place of `J*` (the risky own-record step needed `R` in drop mode, which `T` never
 uses) plus Lemma A and Fact S. `T` per op along the body checked too (`/shared/tmp/r3-24/searchT.py`, R3-23's search with JB added to
 the JSW check: MAXI 5, 2 rounds, 3 steps, non-contiguous `Save`s, 400 round-2 starts, 75.7M images: 0).
+
+**The extra search** (R3-23's recommendation; `/shared/tmp/r3-24/run-6-3-3-nc.log`: `search.py 6 3 3 3 1 800 3`, MAXI 6,
+3 rounds, **3** `TDisc` steps per round, **non-contiguous** `Save` entries, round 2 from 800 of 370,541 restarts, round
+3 from 800 of the 2,399 collected): 332.9M histories, 345.6M images, **N1 0, N2 0**, JL1 0, JSW/JSS (strong `J` along the body) 0, BFAIL 0; 15 min wall. (JL2 is R3-23's harmless literal reading.)
+
+**Lean** (`09044a183a`, `etc/lean-check.py -a`, kernel included, on fk-lean2: 0 errors, the two marked `sorry`s only):
+`tJ` (`T` on bases and lasts) and `tJ_readEnt`/`tJ_readEnts`: an entry (resp. a `Save`'s entries) `σ` folds with the
+flag off keeps `T` and never fails on `R`, whatever `R`'s flag (step 1's entry case).
+
+### R3-24 handoff
+
+**State.** HEAD = this commit. `ReadsBack.lean`: the two marked `sorry`s (N1 `tSim_commitLe`, N2 `tSim_readOk`)
+unchanged; new `tJ`, `tJ_readEnt`, `tJ_readEnts` above them. No statement, `TDisc`, `TopLevelDefs`, axiom or trusted
+change; `¬ walHasMaxIdx I` not added yet (decided, see R3-23). No lean-check server left on fk-lean2.
+**The plan changed** (above, "R3-24"): the invariant is one-sided, `Inv(A, σA)` = strong `J` + JB against `σA` at
+every `c ≥ c_A` (or a failure after a record seen in `(c_A, c]`), plus CL; no pairwise clause. R3-22's `J*`/drop-mode
+case does not arise (`T` never uses the flag). Each clause checked by the tools (jb.py, invcheck3.py, searchT.py).
+**Next, in order** (all in `ReadsBack.lean` or a new `ReadsBackInv.lean` beside it):
+1. `T` for records: own (`walSaveSnap` with `m ≤ σ.commit`) and received (`m > σ.last`) on `R` and `σ`, then `T`
+   through one `TDisc` step (`walFoldChkFrom R [op]` from `tJ_readEnts`, hard state via `phsNext` both sides), then
+   through `TDisc` (induction), with `R.hs = σ.hs`.
+2. G1 (`F_c(H).b ≤ c`, `F_{c1}.b ≤ F_c.b`: an induction on `walFoldChkFrom` with `walSaveSnap`'s base) and G2 (no
+   record in `(c1, c]` ⇒ `H.filter (walKeep c) = H.filter (walKeep c1)`; the prefix form "up to the first seen
+   record" as a `List.span`/split lemma).
+3. `Inv` as a def; `Reach A σA → Inv A σA` by induction (step 4 of the paper; the torn tail via `tDSave_torn`, the
+   filtered tail record by G2).
+4. N1 = CL at `c_I` from step 3's body/tail lemmas (images need not be reached). N2: Lemma A, Fact S, `H` (R3-22
+   item 4 with `T` for `J*`), the premise `¬ walHasMaxIdx I` on `tSim_readOk`/`tSim_readsBack`, discharged in
+   `RestartOk.tCandOk_readsBack` as `tRead_of_readAll` does (RestartOk.lean:144-146).
+5. R3-21's list (`MemberSim`, R3-17's files, `gen-link --durable`, leaves build).
