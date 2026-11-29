@@ -403,7 +403,7 @@ theorem walClose_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized : B
   · exact absurd h.cov Hbad.2
 
 /-- (etcd_safe P5, 2026-11-26) **The crash-aware `Close`'s law** from the storage's `Close`: the caller's identity
-update over the history turned into layer 1's (`walHistH_closeAU`); no error under `h.cov`. -/
+update over the history turned into layer 1's (`walHistH_closeAUK`); no error under `h.cov`. -/
 theorem walCloseK_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (Q : IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ storage.storageOver p h.w ss ⊢
       {{ storage.walOpen h 1 ∗ walPurgeRight h ∗
@@ -419,7 +419,7 @@ theorem walCloseK_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (Q : IPro
   iunfold storage.walOpen at Ho
   icases Ho with ⟨Hws, #Harea, -⟩
   iunfold walPurgeRight at Hpr
-  ihave HAU := walHistH_closeAU h Q $$ HAU
+  ihave HAU := walHistH_closeAUK h Q $$ HAU
   wp_apply (hClose p ss h.R h.jr h.r h.w h.dir h.γ (fun _ => Q)) $$ [Hws Hpr HAU] as %err Hpost
   · iframe Hover Harea Hws Hpr HAU
   icases Hpost with (⟨%he, %d, HQ, -, -, -⟩ | %Hbad)

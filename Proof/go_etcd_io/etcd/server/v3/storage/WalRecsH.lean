@@ -393,7 +393,7 @@ theorem walHistH_releaseAU (h : WalH GF) (i : Nat) (m : SnapshotMetadataM) (Q : 
 identity update over the history turned into `Close`'s** (layer 1's update over the WAL's durable state, which
 `Close` reads and leaves unchanged): what the crash-aware `Close` (`walCloseK`, the WAL contract) fires inside the
 caller's invariant, so that the history stays there. -/
-theorem walHistH_closeAU (h : WalH GF) (Q : IProp GF) :
+theorem walHistH_closeAUK (h : WalH GF) (Q : IProp GF) :
     (AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
       <{ walHistH h Hs s, COMM Q }>) ⊢
       AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d }> @ WalFs.walAuMask, ∅
