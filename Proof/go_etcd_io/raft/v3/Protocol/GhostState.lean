@@ -3038,9 +3038,9 @@ facts (`batchOk`, carried by `pendBatch`) are relative to. -/
 abbrev RaftBatch := RaftState × DurMaps × DurMaps
 
 instance RaftState_countable : Pos.Countable RaftState :=
-  .ofInjective (fun S => Pos.Countable.encode (S.term, S.vote, S.base, S.ents, S.commit, S.wcommit))
+  .ofInjective (fun S => Pos.Countable.encode (S.term, S.vote, S.base, S.ents, S.commit))
     (by
-      rintro ⟨_, _, _, _, _, _⟩ ⟨_, _, _, _, _, _⟩ h
+      rintro ⟨_, _, _, _, _⟩ ⟨_, _, _, _, _⟩ h
       have h := Pos.encode_inj h
       simp_all)
 

@@ -359,16 +359,16 @@ instance logEntry_countable_wal [GooseExts] : Pos.Countable LogEntry :=
 
 instance walView_countable : Pos.Countable WalView :=
   .ofInjective (fun v => Pos.Countable.encode
-      ((v.S.term, v.S.vote, v.S.base, v.S.ents, v.S.commit, v.S.wcommit), v.hs,
+      ((v.S.term, v.S.vote, v.S.base, v.S.ents, v.S.commit), v.hs,
         v.pend.map (SnapshotM.mk []), v.l.map (fun e => (e.term, e.type, e.data))))
     (by
-      rintro ⟨⟨_, _, _, _, _, _⟩, _, p1, l1⟩ ⟨⟨_, _, _, _, _, _⟩, _, p2, l2⟩ h
+      rintro ⟨⟨_, _, _, _, _⟩, _, p1, l1⟩ ⟨⟨_, _, _, _, _⟩, _, p2, l2⟩ h
       have h := Pos.encode_inj h
       simp only [Prod.mk.injEq] at h
-      obtain ⟨⟨h1, h2, h3, h4, h5, h6⟩, h7, h8, h9⟩ := h
+      obtain ⟨⟨h1, h2, h3, h4, h5⟩, h7, h8, h9⟩ := h
       have h8' : p1 = p2 := by
         cases p1 <;> cases p2 <;> simp_all
-      subst h1 h2 h3 h4 h5 h6 h7 h8'; rw [logEntries_enc_inj h9])
+      subst h1 h2 h3 h4 h5 h7 h8'; rw [logEntries_enc_inj h9])
 
 /-- (R2b-1, round 4; round 3 review H2: a prefix, not a length, so that the apply thread
 learns the handed log's terms) **The handed log extends `l`** (persistent): a lower bound of the

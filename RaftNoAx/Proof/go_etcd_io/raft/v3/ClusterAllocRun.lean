@@ -39,7 +39,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
 /-- **The durable state a client's bootstrap write leaves**: term `1`, no vote, the bootstrap log
 `L` from `base0`, commit `0`. -/
-def bootDurState [GooseExts] (L : List EntryM) : RaftState := ⟨W64 1, W64 0, base0, L, W64 0, W64 0⟩
+def bootDurState [GooseExts] (L : List EntryM) : RaftState := ⟨W64 1, W64 0, base0, L, W64 0⟩
 
 section dur
 variable [GooseExts]
