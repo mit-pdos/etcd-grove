@@ -1166,6 +1166,14 @@ theorem readyEnterAt_init (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
   unfold readyEnterAt
   exact ApiImpl.readyEnterAtI_init n γ N id st st' ms
 
+/-- (#66 landing point A) The batch at `wp` is *enter* from the durable state cut there. -/
+theorem readyEnterAt_from (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp : WritePt) :
+    readyEnterAt (GF := GF) n γ N id st st' ms wp ⊢
+      readyEnter n γ N id { st with durable := st.cutState st' wp } st' ms := by
+  unfold readyEnterAt
+  exact ApiImpl.readyEnterAtI_from n γ N id st st' ms wp
+
 /-- (#66 landing point A) **Entering the batch from a cut** (the write that completes it):
 `readyEnterLive` from the durable state cut at `wp`. -/
 theorem readyEnterAt_live (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
@@ -1177,9 +1185,10 @@ theorem readyEnterAt_live (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
       readyMsgs γ N id ms := by
   intro HE
   iintro Hent Hnc Hrs
-  unfold readyEnterAt
-  icases ApiImpl.readyEnterAtI_from n γ N id st st' ms wp $$ Hent with ⟨Hent, -⟩
-  unfold ApiImpl.readyEnterLiveFrom
+  ihave Hent := readyEnterAt_from n γ N id st st' ms wp $$ Hent
+  iunfold readyEnter at Hent
+  icases Hent with ⟨Hent, -⟩
+  iunfold readyEnterLive at Hent
   iapply Hent $$ %E %q %HE Hnc Hrs
 
 /-- (#66 landing point A) **Entering the batch from a cut at a crash**: `readyEnterCrash` from the
@@ -1193,9 +1202,10 @@ theorem readyEnterAt_crash (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
         raftState γ id st'.durable ∗ nodeVacant γ id := by
   intro HE
   iintro #Hc Htok #Harm Hrun Hent Hrs
-  unfold readyEnterAt
-  icases ApiImpl.readyEnterAtI_from n γ N id st st' ms wp $$ Hent with ⟨-, Hent⟩
-  unfold ApiImpl.readyEnterCrashFrom
+  ihave Hent := readyEnterAt_from n γ N id st st' ms wp $$ Hent
+  iunfold readyEnter at Hent
+  icases Hent with ⟨-, Hent⟩
+  iunfold readyEnterCrash at Hent
   iapply Hent $$ %E %x %q %HE Hc Htok Harm Hrun Hrs
 
 /-- (#66 landing point A) **The cut law**: at a durable write that stops short of the batch, the
