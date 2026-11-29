@@ -72,12 +72,14 @@ func newKubeClient(eps []string) *kubernetes.Client {
 // StoreNode is API server machine a of the store workload w: its store (the driver's, without the
 // seeds: etcd3.NewStoreOnly) over a kubernetes client of eps from member a on, then, for every
 // client c with c mod A = a, remote.Serve at addrs[c] whose operation is the driver's call (or
-// runWatch) through that store. It never returns.
+// runWatch) through that store. It never returns once its store is made; if the store cannot be
+// made (NewStoreOnly fails: a feature not set, or etcd3.New's error), it returns, as k8s_all does when
+// newStore fails, and its clients' calls fail at the orchestrator (remote.Do's error, handled).
 func StoreNode(w Workload, a int, addrs []string, eps []string) {
 	kc := newKubeClient(client.Rotate(eps, a))
 	s, ok := k8s.NewStoreOnly(kc)
 	if !ok {
-		panic("k8sdist: the API server's store could not be made")
+		return
 	}
 	op := func(sys any, in any) any {
 		return k8s.Serve(s, in.(k8s.Input))

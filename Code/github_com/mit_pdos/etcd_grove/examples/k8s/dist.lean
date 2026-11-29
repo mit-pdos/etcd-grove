@@ -1727,9 +1727,11 @@ noncomputable def newKubeClient.impl [GooseExts] [GoGlobalContext] : val :=
 /-- StoreNode is API server machine a of the store workload w: its store (the driver's, without the
     seeds: etcd3.NewStoreOnly) over a kubernetes client of eps from member a on, then, for every
     client c with c mod A = a, remote.Serve at addrs[c] whose operation is the driver's call (or
-    runWatch) through that store. It never returns.
+    runWatch) through that store. It never returns once its store is made; if the store cannot be
+    made (NewStoreOnly fails: a feature not set, or etcd3.New's error), it returns, as k8s_all does when
+    newStore fails, and its clients' calls fail at the orchestrator (remote.Do's error, handled).
 
-    go: store.go:76:6 -/
+    go: store.go:78:6 -/
 noncomputable def StoreNode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "a"
@@ -1803,9 +1805,8 @@ noncomputable def StoreNode.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.FunctionType (go.signature.Signature [go.any, go.any] false [go.any]))))) (Pair (Var "op") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"k8sdist: the API server's store could not be made")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
+  (App (Val doReturn)
+  (Val #()))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -1838,7 +1839,7 @@ noncomputable def StoreNode.impl [GooseExts] [GoGlobalContext] : val :=
     events before it are checked as always). Kubernetes' checker is defined on histories without a
     failed call, and is skipped in a run with a "compacted" error.
 
-    go: store.go:114:6 -/
+    go: store.go:116:6 -/
 noncomputable def RunStore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "eps"
@@ -2225,7 +2226,7 @@ noncomputable def RunStore.impl [GooseExts] [GoGlobalContext] : val :=
     (each mode complete where the one before is not); each with the timeout timeout. It returns the
     verdict and the mode that gave it.
 
-    go: store.go:205:6 -/
+    go: store.go:207:6 -/
 noncomputable def CheckShared.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "seeded"
   (Lam "revs"
