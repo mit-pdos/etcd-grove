@@ -46,7 +46,7 @@ theorem store.Create.wp_proof
     (fun x => k8sAu1 x c (fun s => (s.create (E := Empty) (c.pathPrefix ++ k) o 0).1) Ψ) hk hkl hosz hrv
     (fun v x _ hdv => by
       iintro HAU
-      unfold kvOpAu1
+      unfold kvOpAu1 rdFacts
       iapply (k8sAu1_kvAu1 x c _ _ Ψ (stepOk_create c _ v o hpfx hdv) trivial
         (fun σ hw => keysIn_optPut _ _ _ _ _ hpfx σ hw.1)
         (fun σ _ => kvOne_optPut _ _ _ _ σ)) $$ HAU)

@@ -115,6 +115,15 @@ spec-thread ^Spec/k8s_io/apiserver/pkg/storage/etcd3/(New|store__GetList|store__
 # `GetList` (`Main` takes it from the adequacy theorem's constants, as before); they go once the store's
 # `isStore` holds it (the follow-up above).
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/(call|Apply|Check|watchEvents|runWatch)\.lean$  # the driver passes the store's list-path bound on (7e-4; follow-up above; and `store.Watch`'s, 7f-6 D)
+# (k8s-dist K8, 2026-11-29) The dist driver's copies of the same: `callD`/`runWatchD` (of `call`/`runWatch`), `Serve`
+# (the dist server's loop over them) and `newStore`/`NewStoreOnly` (the store's construction, as the store's `New`
+# above) pass the store's list-path bound on, as the in-process driver does (follow-up above).
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/(callD|runWatchD|Serve|newStore|NewStoreOnly)\.lean$
+# (k8s-dist K8, 2026-11-29) The k8s dist deployment's driver, `RunStore` (as `examples/k8s/etcd3`'s `Main`): it fixes
+# the thread and receipt bounds of the deployment it starts (servers, store, clients and watchers) from the adequacy
+# theorem's constants, the owner of both.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStore\.lean$
+spec-receipt ^Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStore\.lean$
 
 # The receive loop's levels (per-type stage B3, 2026-11-11): `watchServer.Watch`'s goroutine splits its
 # thread token into levels and borrows the inner pool `I` (level 2) and the gRPC run pool (level 3),

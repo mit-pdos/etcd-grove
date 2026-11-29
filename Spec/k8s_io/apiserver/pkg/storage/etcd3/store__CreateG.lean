@@ -2,7 +2,7 @@
 `(*store).Create(ctx, key, obj, out, 0)` over any update family (k8s-dist K8-18b): `store.Create.spec` with the
 caller's update at each member an abstract `U γv`, given the law the store needs of it: for every encoding `v`
 of the object, `U γv` gives the client's one-shot update of etcd at the store's transaction (`optPutTxn` of the
-key and `v`, no lease), answering the caller's `Φ σ` and the store's facts at `σ` (`kvWf`, room for two
+key and `v`, no lease), answering the caller's `Φ σ` and the store's facts at `σ` (`rdFacts`: `kvWf`, room for two
 revisions, `kvSeen`). In process `U` is `k8sAu1` and the law is `k8sAu1_kvAu1` (`store.Create.wp_proof`); on
 the shared KV it is `k8s_dist.k8sAu1D` (`Proof/.../k8s/dist/CallD.lean`). Lean-first (no Rocq counterpart).
 -/
@@ -43,7 +43,7 @@ abbrev store.CreateG.spec : Prop :=
   c.S.parseRV rv = some (W64 0) →
   (∀ (v : GoString) (γv : KVNames), γv ∈ c.K.kvs → c.S.dec v = some (o, true) →
     U γv ⊢ kvOpAu1 γv (.txn (kubernetes.optPutTxn (c.pathPrefix ++ k) v (W64 0) false))
-      (fun σ => iprop(Φ σ ∗ ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ))) →
+      (fun σ => iprop(Φ σ ∗ rdFacts c σ))) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ levelTok 0 ∗ (isStore sp c ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ k8sctx.k8sCtxOk ci ∗ c.S.objAt obj o rv ∗ c.S.objAt out o0 rv0 ∗
       ([∧list] γv ∈ c.K.kvs, U γv)) }}
