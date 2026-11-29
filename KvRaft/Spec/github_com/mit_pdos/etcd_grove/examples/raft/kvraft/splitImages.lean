@@ -37,7 +37,7 @@ abbrev splitImages.spec : Prop :=
     (sl : GoSlice) (k : Nat) (es : List EntryM) (ch : Bool) (sts : Loc) (eood : GoInterface),
   (∀ sv, so = some sv → ¬ imgSnapStale M sv) →
   (∀ (j : Nat) (e : EntryM), es[j]? = some e → uint.nat e.Index' = k + j) →
-  (es ≠ [] → k ≤ uint.nat M.prev + 1 + M.ents.length) →
+  (so = none → es ≠ [] → k ≤ uint.nat M.prev + 1 + M.ents.length) →
   (∀ sv, so = some sv → es ≠ [] → k = uint.nat sv.Metadata'.Index' + 1) →
   uint.nat M.prev + 1 + M.ents.length + es.length < 2 ^ 63 →
   (∀ sv, so = some sv → uint.nat sv.Metadata'.Index' + 1 + es.length < 2 ^ 63) →

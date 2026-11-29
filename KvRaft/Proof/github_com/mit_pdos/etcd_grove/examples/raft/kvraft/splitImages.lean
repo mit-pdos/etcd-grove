@@ -219,7 +219,177 @@ theorem splitImages.wp_proof
       intro h; subst h
       have h0 : decide (EntsSplitP M ([] : List EntryM)) = false := rfl
       simp [chunksB, h0] at Hcb
-    sorry
+    try wp_auto
+    have Hsln : uint.nat sl.len = es.length := by have := HesL; word
+    wp_apply wp_below (W64 4) $$ [$Hpkg] as %kk %Hkk
+    try wp_auto
+    ihave IH : iprop(∃ (j c : w64) (cs : List Nat) (bl : List GoSlice) (isl : GoSlice),
+        "j" ∷ j_ptr ↦ j ∗ "c" ∷ c_ptr ↦ c ∗ "imgs" ∷ imgs_ptr ↦ isl ∗ "Hil" ∷ isl ↦* bl ∗
+        "Hilc" ∷ ownSliceCap GoSlice isl (DFrac.own 1) ∗
+        "Hbig" ∷ ([∗list] b;I ∈ bl;(if ssb then [snapImg M so] else []) ++
+          cs.map (fun c => imgAppend (chunkBase M so) k (es.take c)), b ↦* encStor I) ∗
+        "%Hcs" ∷ ⌜cs.Pairwise (· < ·) ∧ (∀ x ∈ cs, 1 ≤ x ∧ x ≤ uint.nat c) ∧ uint.nat c < es.length⌝ ∗
+        "base" ∷ base_ptr ↦ basep ∗
+        "Hbase" ∷ (if ssb then ownImage basep (snapImg M so) else ⌜basep = bp⌝) ∗ "HM" ∷ ownImage bp M ∗
+        "before" ∷ before_ptr ↦ bp ∗ "ents" ∷ ents_ptr ↦ sl ∗ "st" ∷ st_ptr ↦ sts ∗ "n" ∷ n_ptr ↦ sl.len ∗
+        "k" ∷ k_ptr ↦ kk)
+      $$ [j c imgs Hil Hilc Hbig base Hbase HM before ents st n k]
+    · iexists W64 0, W64 0, [], bl, isl
+      iframe
+      simp only [List.map_nil, List.append_nil]
+      iframe Hbig
+      ipureintro
+      refine ⟨List.Pairwise.nil, fun _ h => absurd h List.not_mem_nil, ?_⟩
+      have : es.length ≠ 0 := fun h => Hne (List.eq_nil_of_length_eq_zero h)
+      simp only [show uint.nat (W64 0) = 0 from rfl]; omega
+    wp_for IH
+    wp_if_destruct
+    · try wp_auto
+      wp_if_destruct
+      · -- a chunk, cut at `c' = c + 1 + below(n - 1 - c)`
+        have Hc1 : uint.nat c + 1 < es.length := by rw [← Hsln]; word
+        wp_apply wp_below (sl.len - W64 1 - c) $$ [$Hpkg] as %r %Hr
+        have Hn1 : uint.nat (sl.len - W64 1 - c) = es.length - 1 - uint.nat c := by
+          rw [← Hsln]; word
+        have Hnz : sl.len - W64 1 - c ≠ W64 0 := by
+          intro h; rw [h] at Hn1; simp at Hn1; omega
+        have Hr' : uint.nat r < es.length - 1 - uint.nat c := by
+          have := Hr.2 Hnz; rw [← Hn1]; word
+        have Hc'n : uint.nat (c + W64 1 + r) = uint.nat c + 1 + uint.nat r := by word
+        try wp_auto
+        -- `m := *base`
+        ihave ⟨%v, Hbp, #Hv, Hclose⟩ : iprop(∃ v : KImage, basep ↦ v ∗ imgValOk v (chunkBase M so) ∗
+            (basep ↦ v -∗ (if ssb then ownImage basep (snapImg M so) else ⌜basep = bp⌝) ∗ ownImage bp M))
+          $$ [Hbase HM]
+        · cases ssb
+          · iunfold chunkBase
+            rw [Hssb]
+            simp only [Bool.false_eq_true, ↓reduceIte]
+            icases Hbase with %Hbp
+            subst Hbp
+            icases ownImage_to_pt basep M $$ HM with ⟨%v, Hp, #Hv⟩
+            iexists v
+            simp only [Bool.false_eq_true, ↓reduceIte]
+            iframe Hp Hv
+            iintro Hp
+            isplitr
+            · ipureintro; trivial
+            iapply ownImage_of_pt $$ [$Hp $Hv]
+          · iunfold chunkBase
+            rw [Hssb]
+            simp only [↓reduceIte]
+            icases ownImage_to_pt basep (snapImg M so) $$ Hbase with ⟨%v, Hp, #Hv⟩
+            iexists v
+            iframe Hp Hv HM
+            iintro Hp
+            iapply ownImage_of_pt $$ [$Hp $Hv]
+        try wp_auto
+        ihave ⟨Hbase, HM⟩ := Hclose $$ Hbp
+        ihave Hm := ownImage_of_pt m_ptr v (chunkBase M so) $$ [$m $Hv]
+        -- `m.append(ents[:c'])`
+        ihave #Hes' := Hes
+        iunfold entsRO at Hes'; iunfold entsPts at Hes'
+        icases Hes' with ⟨%ls, #Hls, -⟩
+        ihave %Hwfs := ownSlice_wf $$ Hls
+        have HsZ : sint.Z (c + W64 1 + r) ≤ sint.Z sl.len := by
+          have : uint.nat sl.len < 2 ^ 63 := by rw [Hsln]; omega
+          word
+        rw [if_pos (show 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (c + W64 1 + r) ∧
+          sint.Z (c + W64 1 + r) ≤ sint.Z sl.cap from ⟨by decide, by word, by word⟩)]
+        have Hsn' : sint.nat (c + W64 1 + r) = uint.nat c + 1 + uint.nat r := by
+          rw [← Hc'n]; have : uint.nat sl.len < 2 ^ 63 := by rw [Hsln]; omega
+          word
+        ihave #Htk : entsRO (slice.slice sl Loc (W64 0) (c + W64 1 + r))
+            (es.take (uint.nat c + 1 + uint.nat r)) $$ []
+        · rw [← Hsn']; iapply entsRO_take sl es (c + W64 1 + r) HsZ (by word) $$ Hes
+        have HB : (chunkBase M so).ents ≠ [] ∨ True := Or.inr trivial
+        have Hkb : es.take (uint.nat c + 1 + uint.nat r) ≠ [] →
+            k ≤ uint.nat (chunkBase M so).prev + 1 + (chunkBase M so).ents.length := by
+          intro _
+          unfold chunkBase
+          cases hso : so with
+          | none => simp [snapSplitB]; exact Hk hso Hne
+          | some sv =>
+            by_cases hs : snapSplitB M (some sv) = true
+            · simp only [hs, ↓reduceIte, snapImg, imgApplySnapshot, List.length_nil]
+              have := Hks sv hso Hne; omega
+            · simp only [Bool.not_eq_true] at hs
+              exfalso; subst hso; simp [chunksB, hs] at Hcb
+        have Hbb : uint.nat (chunkBase M so).prev + 1 + (chunkBase M so).ents.length +
+            (es.take (uint.nat c + 1 + uint.nat r)).length < 2 ^ 63 := by
+          have h1 := List.length_take_le (uint.nat c + 1 + uint.nat r) es
+          unfold chunkBase
+          cases hso : so with
+          | none => simp [snapSplitB]; omega
+          | some sv =>
+            by_cases hs : snapSplitB M (some sv) = true
+            · simp only [hs, ↓reduceIte, snapImg, imgApplySnapshot, List.length_nil]
+              have := Hbs sv hso; omega
+            · simp only [Bool.not_eq_true] at hs; simp only [hs, Bool.false_eq_true, ↓reduceIte]; omega
+        wp_apply wp_append m_ptr (chunkBase M so) _ DFrac.discard k (es.take (uint.nat c + 1 + uint.nat r))
+            (fun j e he => Hidx j e (List.mem_of_getElem? he |> fun _ => by
+              rw [List.getElem?_take] at he; split at he
+              · exact he
+              · cases he)) Hkb Hbb
+          $$ [$Hpkg $Hm $Htk] as ⟨Hm, -⟩
+        icases ownImage_hs bp M $$ HM with ⟨%hsp, Hhs, #HhsO, HMback⟩
+        try wp_auto
+        ihave HM := HMback $$ Hhs
+        wp_apply wp_encodeWith m_ptr hsp _ M.hs $$ [$Hpkg $Hm $HhsO] as %b ⟨Hb, -, Hm⟩
+        try wp_auto
+        wp_apply wp_slice_literal (V := GoSlice) [b]
+        isplitr
+        · ipureintro; rfl
+        iintro %lsl ⟨Hl, -⟩
+        try wp_auto
+        wp_apply wp_slice_append isl bl _ [b] (DFrac.own 1) $$ [$Hil $Hilc $Hl] as %isl' ⟨Hil, Hilc, -⟩
+        try wp_auto
+        wp_apply wp_add sts _ (by decide) (by decide) $$ [$Hpkg $Hstats]
+        try wp_auto
+        wp_for_post
+        iframe
+        iexists j + W64 1, c + W64 1 + r, cs ++ [uint.nat c + 1 + uint.nat r], bl ++ [b], isl'
+        iframe
+        have Hhs' : (chunkBase M so).hs = M.hs := by
+          unfold chunkBase; cases so <;> simp [snapImg, imgApplySnapshot] <;> split <;> rfl
+        simp only [named]
+        isplitl [Hbig Hb]
+        · rw [List.map_append, ← List.append_assoc]
+          simp only [List.map_cons, List.map_nil]
+          iapply BigSepL2.bigSepL2_snoc.2
+          iframe Hbig
+          rw [show imgSetHardState (imgAppend (chunkBase M so) k (es.take (uint.nat c + 1 + uint.nat r)))
+              M.hs = imgAppend (chunkBase M so) k (es.take (uint.nat c + 1 + uint.nat r)) by
+            rw [← Hhs', ← imgAppend_hs (chunkBase M so) k]; generalize imgAppend _ _ _ = I; cases I; rfl]
+          iexact Hb
+        ipureintro
+        obtain ⟨Hp, Hle, Hlt⟩ := Hcs
+        refine ⟨?_, ?_, ?_⟩
+        · rw [List.pairwise_append]
+          refine ⟨Hp, List.pairwise_singleton _ _, ?_⟩
+          intro a ha b hb
+          simp at hb; subst hb; have := (Hle a ha).2; omega
+        · intro x hx
+          rcases List.mem_append.1 hx with h | h
+          · have := Hle x h; rw [Hc'n]; omega
+          · simp at h; subst h; rw [Hc'n]; omega
+        · rw [Hc'n]; omega
+      · try wp_auto
+        wp_join_done
+        iexists bl, isl, cs
+        try simp only [↓reduceIte]
+        iframe
+        ipureintro
+        obtain ⟨Hp, Hle, Hlt⟩ := Hcs
+        exact ⟨Hp, fun x hx => ⟨(Hle x hx).1, by have := (Hle x hx).2; omega⟩⟩
+    · try wp_auto
+      wp_join_done
+      iexists bl, isl, cs
+      try simp only [↓reduceIte]
+      iframe
+      ipureintro
+      obtain ⟨Hp, Hle, Hlt⟩ := Hcs
+      exact ⟨Hp, fun x hx => ⟨(Hle x hx).1, by have := (Hle x hx).2; omega⟩⟩
   iintro ⟨%bl2, %isl2, %cs, imgs, Hil, Hilc, Hbig, %Hcs, base, Hbase, HM, before, ents, st⟩
   wp_auto
   -- write 3: all the entries, the hard state before
