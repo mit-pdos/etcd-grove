@@ -2529,3 +2529,19 @@ Branch `k8s-dist-k8/2026-11-28`: one spec per function (the coordinator's instru
   `runWatch.spec`. Twins left (large, for decision): `callD` beside `call`; `Client.{Get,List,OptimisticPut,
   OptimisticDelete}.wp_proofKv` beside lean's in-process proofs.
 - Gates at `c26a316742`: all passed (fk-lean1, `/home/ubuntu/eg/logs/k8s-dist-k8_2026-11-28-gates-20261129-054931.log`); land request draft `/shared/tmp/k8-58/queue.md`.
+
+## Handoff K8-59 (2026-11-29)
+
+Branch `k8s-dist-k8/2026-11-28` (the user, 2026-11-29: the twins collapse before landing; ledger entry 2026-11-29).
+- `e7560e4a83`: `call`'s twin collapsed (there is no Go `callD`: both specs are of `call`). `call.specG`
+  (`Spec/.../etcd3/callG.lean`) is the one spec: `call.spec` with the write updates abstract families
+  (`callPreG` in `Calls.lean`: `UC`, persistent `UD`, `UU`) and the laws the store's `…G` writes need. `call.wp_proofG`
+  (`Proof/.../etcd3/callG.lean`, the former `callD.lean` proof) is the one proof; `call.wp_proof` (`callPre_eq`,
+  `k8sAu1_kvAu1`, `k8sAuRW_laws`) and `callD.wp_proof` (`k8s_dist.callPreD_eq`, `k8sAu1D_optPut`, `k8sAuRWD_laws`) are
+  ~50-line instances. `call.spec`, `callD.spec` textually unchanged; list entry `etcd3_call+G`, Link regenerated.
+  Checked (`lean-check -a`, fk-lean1: 0 errors); build of record fk-lean1, the three `--leaves`
+  (`k8s.all.TopLevelRobustness`, `k8s.dist.RunStoreLinked`, `k8s.etcd3.Results`): exit 0
+  (`/home/ubuntu/eg/logs/k8s-dist-k8_2026-11-28-20261129-121526.log`). `etc/tier-check.py --check`: ok. Gates not rerun.
+- Design of the second collapse (`Client.{Get,List,OptimisticPut,OptimisticDelete}` in-process vs `…Kv`):
+  `/shared/tmp/k8-59/client-design.md` (one `specV` per method over a `ClientView` with `kvField`/`rangeLaw`/`txnLaws`
+  premises; lean's `Client.*.spec` corollaries, textually unchanged; `specKv` deleted). Awaiting the user; no Lean yet.
