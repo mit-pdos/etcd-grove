@@ -737,3 +737,24 @@ needed none of it, so the ghost `OsMeta.rz` (and `NoRzW`, `TcFrom`/`withTc`/`rsP
 next constructor sites the build finds (lean-check each Fs file: `w1lc.sh`), build the three targets, commit; (2) the other Fs importers (`etc/importers.py --count` on `Ghost.lean`: 10233 modules, effectively
 a full build): bbolt's Fs leaves, os/syscall/fileutil links, RaftNoAx/KvNet copies — not built; (3) optional:
 remove ghost `OsMeta.rz` per §6 (1)-(3) with §9's `NoRzW` over `wr`.
+
+## 20. W1-S (2026-11-29): step 3 committed and built; START HERE for the next agent
+
+**Done:** `c9c5a49bc3` (W1-R's `/shared/tmp/w1-r/step3.patch`, notes excluded, plus the three anonymous
+constructors that still filled `MetaOk.rz`/`OsCoh.tok_rz`: Ghost's `metaOk_ofDisk` and `osInit_wf_coh`, Specs'
+sync post) and `c54adb8b29` (`Proof/os/FsyncMask.lean`: the same sync-post slot, a copy of Specs'). No proof
+needed the removed facts; trusted text as W1-R's patch (Impl.lean's removals and docstrings only); no axiom,
+sorry or opaque; no statement changed. `git grep` finds no `rzs`/`isResize`/`tok_rz` left anywhere.
+**Built on fk-lean2** (worktree `~/eg/wt/w1-restate/2026-11-29`, detached at `c54adb8b29`, clean, synced by bundle):
+`~/eg/logs/w1s-2.log` (4587 jobs: WAL `Link`, WalTester `TopLevelRobustness`/`TopLevelWitness`);
+`w1s-4.log` (3931 jobs: every module of `Proof/os`, `Proof/syscall`, fileutil's proofs, `GooseLang/Ext/Fs`
+incl. `TestsInit`, osfs crashlog/walfs `TopLevelRobustness`/`TopLevelWitness`; target list
+`/shared/tmp/w1-s/batch3.txt`); `w1s-5.log` (5862 jobs: bboltfs `TopLevelRobustness`/`TopLevelWitness`, bbolt
+`Crash.Link`, `Results`, `internal.common.Results`, `Commit.FreepagesLink`, etcdserver `BootFsLaws`, Net echo
+`NetFsCrashLinked`, Fs `TreeSharedTest`; `/shared/tmp/w1-s/batch5.txt`).
+**Not built** (of `etc/importers.py --leaves GooseLang/Ext/Fs/Impl.lean`, 3453 leaves,
+`/shared/tmp/w1-s/leaves.txt`): the rest: the etcd examples' `InitLinked`/`TopLevel*` (putget*, lease*, auth*,
+txnlin*, watch, restart, cache, ...), etcdstart, `raft.v3.TracedLinked`, Dsverify, KvRaft, KvNet, RaftNoAx,
+the rest of Net, SpecPlan. Risk is low: no part copies of the edited files exist, and the only break pattern
+(anonymous `MetaOk`/`OsCoh`/`OsFile` constructors) has no other match by `git grep`; a full build settles it.
+**Left:** a full build (gates) before landing; step 2 stays paused for the fork change; optional §19 (3).
