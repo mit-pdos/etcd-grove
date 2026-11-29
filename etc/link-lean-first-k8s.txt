@@ -37,7 +37,10 @@ txn__Else: @
 #
 # client/v3/kubernetes (`client.go`)
 kvFromTxnResponse: ResponseOp__GetResponseRange
-Client__Get: WithRev WithLimit =client.client_range_any_law_holds
+# (K8-60) Get's one proof is `Client__Get+V`'s (`Client.Get.specV`, over a client view); the in-process
+# `Client.Get.spec` is its instance at `inProcView` (`inProc_rangeLaw` from `client_range_any`'s law)
+Client__Get: Client__Get+V =client.client_range_any_law_holds
+Client__Get+V: WithRev WithLimit
 # (k8s 7e-1) List: a hypothesis until 7e-1
 Client__List: WithRev WithLimit WithRange GetPrefixRangeEnd =client.client_range_any_law_holds
 Client__OptimisticPut: v3_WithLease OpPut OpGet ModRevision v3_Compare kvFromTxnResponse kv__Txn txn__If txn__Then txn__Else =etcd_txnlin.txn_Commit_st_law_holds

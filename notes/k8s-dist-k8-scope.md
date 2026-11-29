@@ -2545,3 +2545,25 @@ Branch `k8s-dist-k8/2026-11-28` (the user, 2026-11-29: the twins collapse before
 - Design of the second collapse (`Client.{Get,List,OptimisticPut,OptimisticDelete}` in-process vs `…Kv`):
   `/shared/tmp/k8-59/client-design.md` (one `specV` per method over a `ClientView` with `kvField`/`rangeLaw`/`txnLaws`
   premises; lean's `Client.*.spec` corollaries, textually unchanged; `specKv` deleted). Awaiting the user; no Lean yet.
+
+## Handoff K8-60 (2026-11-29)
+
+Building the approved Client design (`/shared/tmp/k8-59/client-design.md`; ledger 2026-11-29 "`Client.*.specKv`").
+START HERE:
+- Done (risk 1 settled): `Proof/.../client/v3/kubernetes/View.lean`: `ClientView` (the design's five fields), `kvField`,
+  `rangeLaw` (stated over any `gs` with a `serializable = false` premise; the ok arm `rangeRespMsgO ∗ □ Q σ ∗` the
+  six facts both lower calls give, readRev form; error arm under `rangeCheck = none ∧ W.live`), `inProcView ms V H`
+  (`H`: the handle's extra, `emp` for Get/List, `clientWriteOnce` for the writes), `inProc_kvField`,
+  `inProc_rangeLaw` (from `client_range_any.law`, the context-error disjunct folded as the old Get proof did),
+  `kv_rangeLaw` (any view with `kvs = [γ]`, `kvAt = isKv · γ false`, from `kvGetFuture.law`).
+- Get done: `Spec/.../Client__GetV.lean` (`Client.Get.specV`), `Proof/.../Client__GetV.lean` (`wp_proofV`, from
+  `wp_proofKv`), `Proof/.../Client__Get.lean` now the 12-line instance (`Client.Get.spec` untouched); list entry
+  `Client__Get: Client__Get+V =client.client_range_any_law_holds`, `Client__Get+V: WithRev WithLimit`; Link
+  regenerated (`etc/gen-link.py --k8s > Link.lean`: it prints to stdout). All checked `lean-check -a` on fk-lean1
+  (`/shared/tmp/k819-lc.sh`), 0 errors, Link included. Not built; gates not run.
+- Next, in order: List the same way (its range law is `rangeLaw`; copy Get's pattern); `ClientView.txnLaws` (the
+  design §2.1: `kv.Txn`, `If`/`Then`/`Else` over `txnAt`, `Commit` with `[∧list] γ ∈ kvs, kvOpAu1 …` fired at most
+  once; template `inProcEtcd_laws`'s `casCommit`), `inProc_txnLaws`, `kv_txnLaws`, then Put/Delete `specV`/`wp_proofV`
+  and their instances (`H := clientWriteOnce`); then the dist `K` (`EtcdClientDist{,Linked}.lean`) from `specV` at
+  `K8sEtcd.view`-like data, delete `Client__*Kv.lean` (Spec and Proof), `KvLinked.lean` (move `kvGetFuture_law_holds`
+  to a linking module that survives); `etc/importers.py --leaves`, build on fk-lean1, gates.

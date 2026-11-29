@@ -131,6 +131,25 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-11-29: `Client.*.specKv` -- twins of `Client.*.spec`; one spec per method `Client.*.specV` over a client view (k8s-dist K8-60)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/v3/kubernetes/Client__{Get,List,OptimisticPut,OptimisticDelete}Kv.lean`
+  (K8-24), beside the in-process `Client__*.lean` (on lean): the same Go methods, the same post, only the client
+  handle, the KV names of the update and the error-soundness premise differ.
+- **Defect.** Two proofs of each method (in process vs single-KV, ~same text), against "One spec per function".
+- **Change** (the design `/shared/tmp/k8-59/client-design.md`, approved by the user 2026-11-29 via etcd-grove-03).
+  `ClientView` (`Proof/.../kubernetes/View.lean`: `kvs`, `live`, `handle`, `kvAt`, `txnAt`) with laws `kvField`,
+  `rangeLaw` (`kvGetFuture.law` with `[γ]` generalised to `kvs`, its error clause under `live`; the context-error
+  disjunct of `client_range_any`'s outcome is folded in `inProc_rangeLaw`: that error has no `Is` and is no
+  `EtcdError`) and (to come) `txnLaws`; `Client.*.specV` the one spec per method, with the laws as premises;
+  `Client.*.wp_proofV` the one proof (from the `wp_proofKv`); `Client.*.spec` its instance at `inProcView`,
+  textually unchanged (the Link's `Client.wp_*` keep their statements; callee lists change: `Client__Get:
+  Client__Get+V =client.client_range_any_law_holds`); the dist `K`'s laws from `specV` at its single-KV view
+  (`kv_rangeLaw` from `kvGetFuture.law`); `specKv`, their proofs and `KvLinked.lean` deleted. Untrusted; no axiom,
+  sorry, exported or top-level statement changes.
+- **Decision.** Approved by the user, 2026-11-29, via etcd-grove-03. Done for `Get` (K8-60); List, OptimisticPut,
+  OptimisticDelete and the dist side next (`notes/k8s-dist-k8-scope.md`, "Handoff K8-60").
+
 ## 2026-11-29: `callD.spec` -- a twin of `call.spec`; one general spec `call.specG`, proved once (k8s-dist K8-59)
 
 - **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/callD.lean`, `callD.spec` (K8-17), beside
