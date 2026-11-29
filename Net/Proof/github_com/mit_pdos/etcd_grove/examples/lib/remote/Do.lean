@@ -1,5 +1,5 @@
 /-
-The proof of `Do` (`Net/Spec/.../lib/remote/Do.lean`). After `EncIn` (a request longer than
+The proof of `Do` (`Net/Spec/.../lib/remote/Do.lean`), over a service `S : DoSvc` (`Do.wp_proof_svc`; `Do.wp_proof`, at the end, is its instance at a store, `RBase.doSvc`). Below, `R.…` of the RBase version reads `S.…`; a decoded output with `S.isUnk o` is returned as unknown with `Fu o`. After `EncIn` (a request longer than
 `maxLen` goes to `hang`), `tries` is `T` (1 for a write, `ReadTries` = 3 for a read: the `if` is
 closed by `wp_wand_l`, so the rest is one proof). `NewProph` gives the typed prophecies `xs`
 (txnlin's `typedProph`) and `ys`; `known` says whether `xs`'s head is some attempt `kt < T`, and the
@@ -73,37 +73,37 @@ theorem byteLoop_len {L : Nat} {n : w64} (hL : L < 2 ^ 63)
   obtain ⟨rfl, h2⟩ := hn
   word
 
-theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O := O))
+theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O := O))
     (wp_hang : hang.spec (GF := GF) (hG := hG))
     (wp_NewProph : github_com.goose_lang.primitive.NewProph.spec (GF := GF) (hG := hG))
     (wp_ResolveU64 : github_com.goose_lang.primitive.ProphId.ResolveU64.spec (GF := GF) (hG := hG)) :
-    Do.spec (GF := GF) (hG := hG) (St := St) (I := I) (O := O) := by
-  intro J R a i Φo Ψ cd d
-  wp_start as ⟨#Hm, #Ha, #Hcd, Hbu, Hrd, Hch⟩
-  iunfold codecOk at Hcd
-  icases Hcd with ⟨#HEncIn, #HDecIn, #HEncOut, #HDecOut, #HIsRead, #HUnk, #HIsUnkO, #HIsUnkU⟩
+    Do.spec_svc (GF := GF) (hG := hG) (I := I) (O := O) := by
+  intro S a x i Φo Ψ Fu cd d
+  wp_start as ⟨#Hm, #Ha, #Hcd, #Hx, Hbu, Hrd, Hch⟩
+  iunfold doCodecOk at Hcd
+  icases Hcd with ⟨#Hw, #HIsRead, #HUnk, #HIsUnkO, #HIsUnkU⟩
+  iunfold wireOk at Hw
+  icases Hw with ⟨#HEncIn, #HDecIn, #HEncOut, #HDecOut, #HEncUnk, #HDecUnk⟩
   wp_auto
-  wp_apply HEncIn $$ %i [] as %req Hreq
+  wp_apply HEncIn $$ %x %i Hx as %req Hreq
   ihave %Hrl := ownSlice_len $$ Hreq
   wp_if_destruct
   · wp_apply wp_hang as HF
     iexfalso
     iexact HF
-  have Hlen : (R.encIn i).length ≤ maxLen := by
+  have Hlen : (S.encIn i).length ≤ maxLen := by
     have h1 := Hrl.1
     have : sint.nat req.len = uint.nat req.len := by word
     simp only [maxLen]; word
-  wp_apply HIsRead $$ %i []
-  obtain ⟨T, hT⟩ : ∃ T : Nat, T = if R.B.isWrite (R.mi i) = true then 1 else 3 := ⟨_, rfl⟩
+  wp_apply HIsRead $$ %x %i Hx
+  obtain ⟨T, hT⟩ : ∃ T : Nat, T = if S.isWrite i = true then 1 else 3 := ⟨_, rfl⟩
   have hT1 : 1 ≤ T ∧ T ≤ 3 := by split at hT <;> omega
-  ihave #Hrlin : iprop(□ (⌜1 < T⌝ -∗ slotUpd (Gg := hG.goose_globalGS) R i (fun _ => iprop(True)))) $$ [Hrd]
-  · cases hw : R.B.isWrite (R.mi i)
+  ihave #Hrlin : iprop(□ (⌜1 < T⌝ -∗ S.upd i Fu)) $$ [Hrd]
+  · cases hw : S.isWrite i
     · simp only [Bool.false_eq_true, ↓reduceIte]
       icases Hrd with #Hrd
       imodintro
       iintro -
-      rw [slotUpd_read R hw]
-      imodintro
       iexact Hrd
     · imodintro
       iintro %h
@@ -113,7 +113,7 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
   iapply (wp_wand_l (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ tries_ptr ↦ W64 T)))
   isplitr [tries]
   rotate_left
-  · cases hw : R.B.isWrite (R.mi i)
+  · cases hw : S.isWrite i
     · wp_auto
       have h3 : T = 3 := by simp [hT, hw]
       subst h3
@@ -140,25 +140,24 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
   iapply fupd_wp
   imod Hch $$ %known %(prophBytes ys) with Hk
   imodintro
-  ihave ⟨%Φb, HX, HL, Hfin⟩ : iprop(∃ Φb : O → IProp GF, (if known then iprop(True) else Ψ) ∗
-      slotUpd (Gg := hG.goose_globalGS) R i Φb ∗
-      (⌜known = true⌝ -∗ ∀ o, ⌜R.encOut (R.ov o) = prophBytes ys⌝ -∗ Φb o -∗ £ 1 ={⊤}=∗ Φo o)) $$ [Hk]
+  ihave ⟨%Φb, HX, HL, %hΦb, Hfin⟩ : iprop(∃ Φb : O → IProp GF, (if known then iprop(True) else Ψ) ∗
+      S.upd i Φb ∗ ⌜known = false → Φb = Fu⌝ ∗
+      (⌜known = true⌝ -∗ ∀ o, ⌜S.encOut o = prophBytes ys ∧ S.isUnk o = false⌝ -∗ Φb o -∗ £ 1 ={⊤}=∗
+        Φo o)) $$ [Hk]
   · cases known
     · simp only [Bool.false_eq_true, ↓reduceIte]
       icases Hk with ⟨HΨ, HL⟩
-      iexists (fun _ => iprop(True))
-      iframe HΨ
-      cases hw : R.B.isWrite (R.mi i)
-      · ihave HL' := Hrlin $$ %(by simp [hT, hw])
-        iframe HL'
-        iintro %h; cases h
-      · rw [slotUpd_write R hw]
-        iframe HL
-        iintro %h; cases h
+      iexists Fu
+      iframe HΨ HL
+      isplitr
+      · ipureintro; intro _; rfl
+      iintro %h; cases h
     · simp only [↓reduceIte]
       icases Hk with ⟨%Φb, HL, Hf⟩
       iexists Φb
       iframe HL
+      isplitr
+      · ipureintro; intro h; cases h
       iintro -
       iexact Hf
   ihave Hbu := budUnits_le (Gg := hG.goose_globalGS) a (m := T) (n := readTries)
@@ -166,7 +165,7 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
   ihave HI : iprop(∃ kv : w64, "k" ∷ k_ptr ↦ kv ∗ "%Hkv" ∷ ⌜0 ≤ sint.Z kv ∧ sint.Z kv ≤ T⌝ ∗
       "Hbu" ∷ budUnits (Gg := hG.goose_globalGS) a (T - uint.nat kv) ∗
       "HL" ∷ ((⌜uint.nat kv ≤ kt⌝ ∗
-        slotUpd (Gg := hG.goose_globalGS) R i Φb) ∨
+        S.upd i Φb) ∨
         ⌜kt < uint.nat kv⌝)) $$ [k HL Hbu]
   · iexists W64 0
     iframe k
@@ -189,24 +188,24 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
       have h0 := Hkv.1
       have : uint.nat kv = (sint.Z kv).toNat := by word
       omega
-    ihave ⟨%Φa, HLa, %hΦa, HL⟩ : iprop(∃ Φa : O → IProp GF, slotUpd (Gg := hG.goose_globalGS) R i Φa ∗
-        ⌜known = true → uint.nat kv = kt → Φa = Φb⌝ ∗
+    ihave ⟨%Φa, HLa, %hΦa, HL⟩ : iprop(∃ Φa : O → IProp GF, S.upd i Φa ∗
+        ⌜(known = true → uint.nat kv = kt → Φa = Φb) ∧ (known = false → Φa = Fu)⌝ ∗
         ((⌜uint.nat (kv + W64 1) ≤ kt⌝ ∗
-          slotUpd (Gg := hG.goose_globalGS) R i Φb) ∨
+          S.upd i Φb) ∨
           ⌜kt < uint.nat (kv + W64 1)⌝)) $$ [HL]
     · by_cases hk : uint.nat kv = kt
       · icases HL with (⟨-, HL⟩ | %h)
         · iexists _
           iframe HL
           isplit
-          · ipureintro; intro hkn' _; simp [hkn']
+          · ipureintro; exact ⟨fun _ _ => rfl, hΦb⟩
           iright; ipureintro; word
         · exfalso; omega
       · ihave HLa := Hrlin $$ %(by omega)
-        iexists (fun _ => iprop(True))
+        iexists Fu
         iframe HLa
         isplit
-        · ipureintro; intro _ h; exact absurd h hk
+        · ipureintro; exact ⟨fun _ h => absurd h hk, fun _ => rfl⟩
         icases HL with (⟨%h, HL⟩ | %h)
         · ileft; iframe HL; ipureintro; word
         · iright; ipureintro; word
@@ -216,7 +215,7 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
     rw [show T - uint.nat kv = (T - uint.nat (kv + W64 1)) + 1 by omega]
     rw [budUnits_succ]
     icases Hbu with ⟨Hu, Hbu⟩
-    wp_apply wp_attempt (RBase.svc (Gg := hG.goose_globalGS) R) a i Φa req (DFrac.own 1) d Hlen
+    wp_apply wp_attempt S.toRSvc a i Φa req (DFrac.own 1) d Hlen
       $$ [Hreq HLa Hu] as %rep %ok ⟨Hreq, Hres⟩
     · iframe Hm Ha Hreq HLa Hu
     icases Hres with (%Hf | ⟨%Hok, Hv⟩)
@@ -230,8 +229,8 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
     subst Hok
     wp_auto
     icases Hv with (⟨%o, Hrep, HΦa⟩ | ⟨%v, Hrep, %Hu⟩)
-    · imod (ownSlice_persist (V := w8) rep (DFrac.own 1) (R.encOut (R.ov o))) $$ Hrep with #Hrep
-      wp_apply HDecOut $$ %(R.ov o) %rep %DFrac.discard %(Or.inl ⟨o, rfl⟩) [Hrep] as %x %good %Hx
+    · imod (ownSlice_persist (V := w8) rep (DFrac.own 1) (S.encOut o)) $$ Hrep with #Hrep
+      wp_apply HDecOut $$ %o %rep %DFrac.discard [Hrep] as %xd %good Hxd
       · iexact Hrep
       cases good
       · wp_auto
@@ -240,10 +239,39 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
         iexists kv + W64 1
         iframe
         ipureintro; word
-      rw [Hx rfl]
+      ihave #Hov := Hxd $$ %rfl
       wp_auto_lc 1
       irename Hlc1 => Hlcf
-      wp_apply HIsUnkO $$ %o []
+      wp_apply HIsUnkO $$ %xd %o Hov
+      cases hu : S.isUnk o
+      case true =>
+        -- an output that is an unknown one: returned as unknown
+        wp_auto
+        wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 p_ptr _ p xs _) $$ [p Hp]
+          as %xs' ⟨%Hxs, -, -⟩
+        · iframe
+        cases known
+        · have he := hΦa.2 rfl
+          subst he
+          wp_for_post
+          iapply HΦ
+          iright
+          simp only [Bool.false_eq_true, ↓reduceIte]
+          iframe HX
+          iright
+          iexists o
+          iframe Hov HΦa
+          ipureintro; exact hu
+        · exfalso
+          have h := hkn rfl
+          rw [Hxs] at h; simp at h
+          have : T = kt := by
+            have := congrArg BitVec.toNat h
+            simp at this
+            rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
+            exact this
+          omega
+      wp_auto
       wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 p_ptr _ p xs _) $$ [p Hp]
         as %xs' ⟨%Hxs, -, -⟩
       · iframe
@@ -255,7 +283,7 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
           have h := hkn rfl
           rw [Hxs] at h; simp at h
           subst h; word
-        obtain rfl := hΦa rfl hk
+        obtain rfl := hΦa.1 rfl hk
         -- the answer's bytes: the second prophecy; the choice's update is eliminated at the end
         iapply wp_fupd
         ihave %Hrl := ownSlice_len $$ Hrep
@@ -264,26 +292,26 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
         · iframe
         ihave HJ : (∃ (j : w64) (ysj : List w64), "j" ∷ j_ptr ↦ j ∗ "q" ∷ q_ptr ↦ q ∗
             "Hq" ∷ EtcdGrove.linkv.typedProph w64 q ysj ∗
-            "%Hj" ∷ ⌜uint.nat j ≤ (R.encOut (R.ov o)).length ∧
-              ys0 = ((R.encOut (R.ov o)).take (uint.nat j)).map (fun b => W64 (uint.Z b)) ++ ysj⌝
+            "%Hj" ∷ ⌜uint.nat j ≤ (S.encOut o).length ∧
+              ys0 = ((S.encOut o).take (uint.nat j)).map (fun b => W64 (uint.Z b)) ++ ysj⌝
             : IProp GF) $$ [j q Hq]
         · iexists W64 0, ys0
           iframe
           ipureintro; simp
         wp_for HJ
         wp_if_destruct
-        · have hj : uint.nat j < (R.encOut (R.ov o)).length :=
-            byteLoop_lt (R.encOut_len _) Hj.1 Hrl Hif
-          obtain ⟨b, hb⟩ : ∃ b, (R.encOut (R.ov o))[uint.nat j]? = some b :=
+        · have hj : uint.nat j < (S.encOut o).length :=
+            byteLoop_lt (S.encOut_len _) Hj.1 Hrl Hif
+          obtain ⟨b, hb⟩ : ∃ b, (S.encOut o)[uint.nat j]? = some b :=
             ⟨_, List.getElem?_eq_getElem hj⟩
           have hs : 0 ≤ sint.Z j ∧ sint.Z j < sint.Z rep.len :=
-            byteLoop_in (R.encOut_len _) Hj.1 Hrl Hif
+            byteLoop_in (S.encOut_len _) Hj.1 Hrl Hif
           rw [ite_eq_left hs]
-          wp_apply wp_load_slice_index rep (sint.Z j) (R.encOut (R.ov o)) DFrac.discard b
+          wp_apply wp_load_slice_index rep (sint.Z j) (S.encOut o) DFrac.discard b
             (by word) $$ [Hrep] as -
           · iframe Hrep
             ipureintro
-            rw [byteLoop_toNat (R.encOut_len _) Hj.1 Hrl]; exact hb
+            rw [byteLoop_toNat (S.encOut_len _) Hj.1 Hrl]; exact hb
           wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 q_ptr _ q ysj _) $$ [q Hq]
             as %ysj' ⟨%Hysj, q, Hq⟩
           · iframe
@@ -292,30 +320,28 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
           iexists j + W64 1, ysj'
           iframe
           ipureintro
-          have hsucc := byteLoop_succ (R.encOut_len _) hj
+          have hsucc := byteLoop_succ (S.encOut_len _) hj
           refine ⟨by omega, ?_⟩
           rw [Hj.2, Hysj, hsucc,
             List.take_add_one, hb]
           simp
-        · have hjl : uint.nat j = (R.encOut (R.ov o)).length :=
-            byteLoop_end (R.encOut_len _) Hj.1 Hrl Hif
-          have hbs : prophBytes ys = R.encOut (R.ov o) := by
+        · have hjl : uint.nat j = (S.encOut o).length :=
+            byteLoop_end (S.encOut_len _) Hj.1 Hrl Hif
+          have hbs : prophBytes ys = S.encOut o := by
             rw [Hys, Hj.2, hjl, List.take_of_length_le (Nat.le_refl _)]
             apply prophBytes_eq
-            exact byteLoop_len (R.encOut_len _) Hrl
+            exact byteLoop_len (S.encOut_len _) Hrl
           wp_for_post
-          imod Hfin $$ %(by trivial) %o %hbs.symm HΦa Hlcf with HΦo
+          imod Hfin $$ %(by trivial) %o %(And.intro hbs.symm hu) HΦa Hlcf with HΦo
           imodintro
           wp_auto
           iapply HΦ
           ileft
           iexists o
-          iframe HΦo
-          ipureintro; rfl
-    · have Hu : v = R.unk i := Hu
-      subst Hu
-      imod (ownSlice_persist (V := w8) rep (DFrac.own 1) (R.encOut (R.unk i))) $$ Hrep with #Hrep
-      wp_apply HDecOut $$ %(R.unk i) %rep %DFrac.discard %(Or.inr ⟨i, rfl⟩) [Hrep] as %x %good %Hx
+          iframe HΦo Hov
+          ipureintro; exact hu
+    · imod (ownSlice_persist (V := w8) rep (DFrac.own 1) (S.encUnk v)) $$ Hrep with #Hrep
+      wp_apply HDecUnk $$ %i %v %rep %DFrac.discard %Hu [Hrep] as %xd %good %Hxd
       · iexact Hrep
       cases good
       · wp_auto
@@ -324,9 +350,10 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
         iexists kv + W64 1
         iframe
         ipureintro; word
-      rw [Hx rfl]
+      have hxd := Hxd rfl
+      subst hxd
       wp_auto
-      wp_apply HIsUnkU $$ %i []
+      wp_apply HIsUnkU $$ %i %xd %Hu
       wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 p_ptr _ p xs _) $$ [p Hp]
         as %xs' ⟨%Hxs, -, -⟩
       · iframe
@@ -336,6 +363,8 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
         iright
         simp only [Bool.false_eq_true, ↓reduceIte]
         iframe HX
+        ileft
+        ipureintro; exact Hu
       · exfalso
         have h := hkn rfl
         rw [Hxs] at h; simp at h
@@ -350,11 +379,13 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
       as %xs' ⟨%Hxs, -, -⟩
     · iframe
     cases known
-    · wp_apply HUnk $$ %i []
+    · wp_apply HUnk $$ %x %i Hx as %v %Hv
       iapply HΦ
       iright
       simp only [Bool.false_eq_true, ↓reduceIte]
       iframe HX
+      ileft
+      ipureintro; exact Hv
     · exfalso
       have h := hkn rfl
       rw [Hxs] at h; simp at h
@@ -364,6 +395,71 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
         rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
         exact this
       omega
+
+/-- **`Do.spec`, the instance at a store's service** (`RBase.doSvc`, `Fu` trivial): a read's persistent
+`lin` is its slot update, and so is a write's `lin`; no output is an unknown one. -/
+theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O := O))
+    (wp_hang : hang.spec (GF := GF) (hG := hG))
+    (wp_NewProph : github_com.goose_lang.primitive.NewProph.spec (GF := GF) (hG := hG))
+    (wp_ResolveU64 : github_com.goose_lang.primitive.ProphId.ResolveU64.spec (GF := GF) (hG := hG)) :
+    Do.spec (GF := GF) (hG := hG) (St := St) (I := I) (O := O) := by
+  intro J R a i Φo Ψ cd d
+  have H := Do.wp_proof_svc (GF := GF) (hG := hG) (I := I) (O := O) wp_attempt wp_hang wp_NewProph
+    wp_ResolveU64
+  iintro %Φ ⟨#Hinit, #Hm, #Ha, #Hcd, Hbu, Hrd, Hch⟩ HΦ
+  ihave #Hdc := codecOk_doCodecOk R cd $$ Hcd
+  ihave #Hrd' : iprop(□ (⌜R.B.isWrite (R.mi i) = false⌝ -∗ slotUpd (Gg := hG.goose_globalGS) R i
+      (fun _ => iprop(True)))) $$ [Hrd]
+  · cases hw : R.B.isWrite (R.mi i)
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      icases Hrd with #Hrd
+      imodintro
+      iintro -
+      rw [slotUpd_read R hw]
+      imodintro
+      iexact Hrd
+    · imodintro
+      iintro %h; cases h
+  wp_apply (H (RBase.doSvc (Gg := hG.goose_globalGS) R) a (R.iv i) i Φo Ψ (fun _ => iprop(True)) cd d)
+    $$ [Hbu Hch] as %v Hv
+  · iframe Hm Ha Hdc Hbu
+    isplitr
+    · ipureintro; rfl
+    isplitr
+    · cases hw : R.B.isWrite (R.mi i)
+      · simp only [RBase.doSvc, hw, Bool.false_eq_true, ↓reduceIte]
+        ihave HL := Hrd' $$ %trivial
+        imodintro
+        iexact HL
+      · simp only [RBase.doSvc, hw, ↓reduceIte]
+        ipureintro; trivial
+    iintro %known %bs
+    imod Hch $$ %known %bs with Hk
+    imodintro
+    cases known
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      icases Hk with ⟨HΨ, HL⟩
+      iframe HΨ
+      cases hw : R.B.isWrite (R.mi i)
+      · iapply Hrd' $$ %rfl
+      · rw [slotUpd_write R hw]
+        iexact HL
+    · simp only [↓reduceIte]
+      icases Hk with ⟨%Φb, HL, Hf⟩
+      iexists Φb
+      iframe HL
+      iintro %o ⟨%he, -⟩ HΦb Hlc
+      iapply Hf $$ %o %he HΦb Hlc
+  iapply HΦ
+  icases Hv with (⟨%o, %he, -, HΦo⟩ | ⟨HΨ, (%he | ⟨%o, -, %hu, -⟩)⟩)
+  · ileft
+    iexists o
+    iframe HΦo
+    ipureintro; exact he
+  · iright
+    iframe HΨ
+    ipureintro; exact he
+  · cases hu
 
 end proof
 

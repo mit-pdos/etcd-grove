@@ -18,7 +18,7 @@ returns). Proved in `Net/Proof/.../lib/remote/Do.lean`.
 -/
 module
 
-public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Defs
+public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.DoSvc
 
 @[expose] public section
 
@@ -37,6 +37,25 @@ variable [sem : go.Semantics]
 variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions]
 variable [π : NetProtoGS] [ρ : RemoteGS]
 variable {St I O : Type} [Pos.Countable I] [Pos.Countable O]
+
+/-- **`Do` over a service** (`DoSvc`, K10-0 §3): the file header's spec, with the input a Go value `x`
+describing `i` (`S.ivAt x i`), and an answered output described by the returned value (`S.ovAt v o`). An
+output that is an unknown one (`S.isUnk o`) is returned as unknown: with `Ψ` and the update with no result's
+facts of it (`Fu o`), as the unknown answer is (the slot's update with no result is `S.upd i Fu`). `Do.spec`
+is its instance at a store's fixed-value service (`RBase.doSvc`, `Fu` trivial). -/
+abbrev Do.spec_svc : Prop :=
+  ∀ (S : DoSvc GF I O) (a : GoString) (x : GoInterface) (i : I) (Φ : O → IProp GF) (Ψ : IProp GF)
+    (Fu : O → IProp GF) (cd : remote.Codec) (d : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote ∗ mapCtx (Gg := hG.goose_globalGS) (I := I) ∗ svcAddr (Gg := hG.goose_globalGS) S.toRSvc a ∗
+      doCodecOk S cd ∗ S.ivAt x i ∗ budUnits (Gg := hG.goose_globalGS) a readTries ∗
+      (if S.isWrite i then iprop(True) else □ S.upd i Fu) ∗
+      (∀ (known : Bool) (bs : List w8), |={⊤}=> if known then
+        (∃ Φb : O → IProp GF, S.upd i Φb ∗
+          (∀ o, ⌜S.encOut o = bs ∧ S.isUnk o = false⌝ -∗ Φb o -∗ £ 1 ={⊤}=∗ Φ o))
+        else (Ψ ∗ S.upd i Fu)) }}
+    (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.remote.Do)) (Val #a)) (Val #x)) (Val #cd)) (Val #d))
+  {{ (v : GoInterface), RET #v; (∃ o, S.ovAt v o ∗ ⌜S.isUnk o = false⌝ ∗ Φ o) ∨
+      (Ψ ∗ (⌜S.unkAns i v⌝ ∨ ∃ o, S.ovAt v o ∗ ⌜S.isUnk o = true⌝ ∗ Fu o)) }}
 
 /-- See the file header. -/
 abbrev Do.spec : Prop :=

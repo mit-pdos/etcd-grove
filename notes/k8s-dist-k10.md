@@ -187,3 +187,19 @@ compared by message).
   772 s (log `/shared/tmp/k10/k10-2-build1.log`).
 - Next: (1) fix and commit `PendRel.lean` (§2); (2) T1 waits for Upamanyu (patch drafted, §3); (3) K10-6 (R-a
   threading) can now rely on `casOk`'s `⧗ 1`; K11's `casOk_of_cinvD` passes it to `kvPfxP_au1H`.
+
+## K10-3 (2026-11-29)
+
+1. `PendRel.lean` (L0-L4) fixed and committed: K10-2's three mechanical kinds; `FRel.fpost` renamed
+   `FRel.fpost_both`, `PStep.lift` renamed `pstep_lift`. `etc/lean-check.py -a`: 0 errors.
+2. DESIGN-K10-0 §3, `Do` over a service: new defs module `Net/Proof/.../lib/remote/DoSvc.lean` (`DoSvc extends RSvc`
+   with `isWrite`, `isUnk`; `RBase.doSvc`; `doCodecOk S cd` = `wireOk S.toRSvc cd` ∗ `IsRead`/`Unknown`/`IsUnknown`
+   triples; `codecOk_doCodecOk`). `Net/Spec/.../remote/Do.lean`: `Do.spec_svc` added (the DESIGN's statement, with
+   `svcAddr S.toRSvc a`); `Do.spec`'s text unchanged (the file now imports `DoSvc`, which imports `Defs`).
+   `Net/Proof/.../remote/Do.lean`: `Do.wp_proof_svc : Do.spec_svc` (the old proof lifted: `Fu` replaces `True` as the
+   update with no result; a decoded output is classified by `IsUnknown`, `isUnk o` returning it as unknown with
+   `Fu o`); `Do.wp_proof` (same callee arguments, so `Link.lean` unchanged) is the corollary at `RBase.doSvc`.
+   All three files: `lean-check -a`, 0 errors, 0 warnings. Not yet built with `lake build` (importers of the Spec
+   file: remote's `Link`/`Run`, counter, kvremote, etcd-dist rebuild): next agent, `etc/importers.py --leaves` over
+   the three files, then `fklean1-check.sh`.
+3. Not started: DESIGN §2's `PendD`. T1 still waits for Upamanyu.
