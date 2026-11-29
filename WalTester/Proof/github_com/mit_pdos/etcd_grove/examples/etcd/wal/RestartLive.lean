@@ -49,13 +49,13 @@ theorem foldl_tHsStep_term : ∀ (l : List TOp) (p : THs), uint.nat p.term' < 2 
 theorem tLastHS_term {h : List TOp} (hw : tHistWf h) : uint.nat (tLastHS h).term' < 2 ^ 63 :=
   foldl_tHsStep_term h tHs0 (by simp [tHs0]) hw
 
-theorem tFoldChkFrom_baseTerm : ∀ (L : List TOp) (s s' : TContents), tFoldChkFrom s L = some s' →
+theorem tFoldChkFrom_baseTerm : ∀ (L : List TOp) (s s' : TContents) {d : Bool}, tFoldChkFrom s L d = some s' →
     uint.nat s.baseTerm < 2 ^ 63 → (∀ o ∈ L, tOpWf o) → uint.nat s'.baseTerm < 2 ^ 63 := by
   intro L
   induction L with
-  | nil => intro s s' h hs _; simp [tFoldChkFrom] at h; subst h; exact hs
+  | nil => intro s s' d h hs _; simp [tFoldChkFrom] at h; subst h; exact hs
   | cons o L ih =>
-    intro s s' h hs hL
+    intro s s' d h hs hL
     unfold tFoldChkFrom at h
     split at h
     · rename_i hsn
