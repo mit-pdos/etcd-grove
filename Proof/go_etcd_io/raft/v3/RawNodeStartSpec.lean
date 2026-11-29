@@ -219,7 +219,9 @@ entries (`confAt`), which the storage's `ConfState` reports, and the storage hol
 (`γ.bootLen ≤ σ.last`; 2026-11-26, #33 parity B1: a bootstrapped node starts at commit `0`; until
 then, as `RestartNode.spec`, within the stored commit). The post: `err` nil; the `RawNode` at
 `rawNodeRestarted` (its committed log `l` handed out: committed, as long as the applied index it
-starts at, the stored entries from the base); the id's generation `g` whole with its free queue;
+starts at, the stored entries from the base; (2026-11-29) its hard state `σ.rhs`, the stored one at
+the restart commit `σ.rcommit`, which with `Applied` and `a` replaces the stored commit, as in
+`RestartNode.spec`); the id's generation `g` whole with its free queue;
 the durable state back; the storage's frame. -/
 abbrev NewRawNode.restartSpec : Prop :=
   ∀ (γ : Cluster) (N : Namespace) (c : Loc) (cv : Config) (lok si : GoInterfaceOk)
@@ -237,8 +239,9 @@ abbrev NewRawNode.restartSpec : Prop :=
   (cv.MaxCommittedSizePerReady' ≠ W64 0 ∨ cv.MaxSizePerMsg' ≠ W64 0) →
   cv.AsyncStorageWrites' = false →
   (γ.maxData ≠ none → uint.Z cv.MaxSizePerMsg' ≤ entsCutMax) →
-  (uint.nat cv.Applied' = 0 ∨ σ.b ≤ uint.nat cv.Applied' ∧ uint.nat cv.Applied' ≤ σ.commit) →
-  max σ.b (uint.nat cv.Applied') ≤ a → a ≤ σ.commit →
+  -- ((2026-11-29) the restart commit `σ.rcommit`, as `RestartNode.spec`'s)
+  (uint.nat cv.Applied' = 0 ∨ σ.b ≤ uint.nat cv.Applied' ∧ uint.nat cv.Applied' ≤ σ.rcommit) →
+  max σ.b (uint.nat cv.Applied') ≤ a → a ≤ σ.rcommit →
   γ.bootLen ≤ σ.last →
   confStateIs csm m →
   ¬ clusterNoSnap γ →
@@ -256,7 +259,7 @@ abbrev NewRawNode.restartSpec : Prop :=
   {{ (rn : Loc) (err : GoInterface), RET (PairV #rn #err);
       ⌜err = interface.nil⌝ ∗
       ∃ (l : List EntryM) (sn : StorNames) (g : Nat) (K : GName),
-        ownRawNode γ.raftNames rn cv.ID' (rawNodeRestarted γ l (interface.ok si) sn σ.hs S m a) ∗
+        ownRawNode γ.raftNames rn cv.ID' (rawNodeRestarted γ l (interface.ok si) sn σ.rhs S m a) ∗
         isCommitted γ.raftNames l ∗
         ⌜l.length = max σ.b (uint.nat cv.Applied') ∧ l.drop σ.b = σ.ents.take (l.length - σ.b)⌝ ∗
         genView γ.raftNames cv.ID' x 1 g ∗ slotFree γ.raftNames cv.ID' g ∗
