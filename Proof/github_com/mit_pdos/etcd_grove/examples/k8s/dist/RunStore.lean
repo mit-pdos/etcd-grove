@@ -88,8 +88,8 @@ abbrev k8sdistClockN : Namespace := nroot.@"k8sdistClock"
 theorem lintestN_k8sdistClockN : (↑lintest.lintestN : CoPset) ⊆ ⊤ \ ↑k8sdistClockN :=
   mask_ndot_ne' nroot "lintest" "k8sdistClock" (by decide)
 
-/-- The invariant holding `RunStore`'s three counters (`past`, `pinned`, `rawLost`): plain ownership, their
-values unused by the proof. -/
+/-- The invariants holding `RunStore`'s three counters (`past`, `pinned`, `rawLost`): the two counters' plain
+ownership, their values unused by the proof, and `rawLost`'s ghost tracker (`rawLostInv`). -/
 abbrev k8sdistAtomN : Namespace := nroot.@"k8sdistAtom"
 
 /-- A zero `atomic.Int64` is owned at `0` (as `mvccfull`'s `ownInt64_of_zero`). -/
@@ -149,47 +149,106 @@ theorem wp_Int64_Load_inv (N : Namespace) (u : Loc) :
   imodintro
   iapply HΦ; ipureintro; trivial
 
-/-- `atomic.Bool.Store` to a flag kept in an invariant. -/
-theorem wp_Bool_Store_inv (N : Namespace) (u : Loc) (b : Bool) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ inv N (∃ v, sync.atomic.ownBool (GF := GF) u (DFrac.own 1) v) }}
-      (App (Val (u @!! go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Store")) (Val #b))
-    {{ RET #(); True }} := by
+/-- (K10-6, C1) **A witness that `rawLost` was set**: some answer's `Raw` did not cross the wire (`RawOK = false`).
+Persistent; `rawLostInv` refutes it while the flag is `false`. -/
+def rawSet (γr : GName) : IProp GF := ghostMapElem γr (0 : Nat) DFrac.discard (0 : Nat)
+
+instance rawSet_persistent (γr : GName) : Persistent (rawSet (GF := GF) γr) := by
+  unfold rawSet; infer_instance
+
+instance rawSet_timeless (γr : GName) : Timeless (rawSet (GF := GF) γr) := by
+  unfold rawSet; infer_instance
+
+/-- (K10-6, C1) **`rawLost`'s invariant**: the flag, and a ghost map that is empty while the flag is `false`; once it
+is not, it keeps a witness, so a later `Store(true)` hands one out again. -/
+def rawLostInv (γr : GName) (u : Loc) : IProp GF :=
+  iprop(∃ (v : Bool) (M : GMap Nat Nat), sync.atomic.ownBool u (DFrac.own 1) v ∗ ghostMapAuth γr 1 M ∗
+    ⌜v = false → M = ∅⌝ ∗ (⌜M = ∅⌝ ∨ rawSet γr))
+
+theorem rawSet_mint (γr : GName) (M : GMap Nat Nat) :
+    (ghostMapAuth γr 1 M ∗ (⌜M = ∅⌝ ∨ rawSet γr) : IProp GF) ⊢
+      |==> ∃ M' : GMap Nat Nat, ghostMapAuth γr 1 M' ∗ rawSet γr := by
+  iintro ⟨Hm, Hw⟩
+  icases Hw with (%HM | #Hr)
+  · subst HM
+    imod ghost_map_insert_persist (GF := GF) (γ := γr) (0 : Nat) (0 : Nat) (by rfl) $$ Hm with ⟨Hm, #Hr⟩
+    imodintro
+    iexists _
+    iframe Hm
+    iunfold rawSet
+    iexact Hr
+  · imodintro
+    iexists M
+    iframe Hm Hr
+
+theorem rawSet_refute (γr : GName) :
+    (ghostMapAuth γr 1 (∅ : GMap Nat Nat) ∗ rawSet γr : IProp GF) ⊢ False := by
+  iintro ⟨Hm, Hr⟩
+  iunfold rawSet at Hr
+  ihave %H := ghost_map_lookup (GF := GF) $$ Hm Hr
+  exact absurd H (by simp)
+
+/-- (K10-6) `atomic.Bool.Store(true)` to `rawLost`: gives the witness. -/
+theorem wp_Bool_Store_raw (N : Namespace) (γr : GName) (u : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ inv N (rawLostInv γr u) }}
+      (App (Val (u @!! go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Store")) (Val #true))
+    {{ RET #(); rawSet γr }} := by
   iintro %Φ ⟨#Hp, #Hi⟩ HΦ
-  wp_apply_core sync.atomic.Bool.wp_Store u b $$ [] [HΦ]
+  wp_apply_core sync.atomic.Bool.wp_Store u true $$ [] [HΦ]
   · iexact Hp
-  iinv Hi with ⟨%av, >Ha⟩ Hclose
+  iinv Hi with HI Hclose
+  iunfold rawLostInv at HI
+  icases HI with ⟨%av, %M, >Ha, >Hm, >%Hv, >Hw⟩
+  imod rawSet_mint γr M $$ [Hm Hw] with ⟨%M', Hm, #Hr⟩
+  · iframe Hm Hw
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑N from Std.LawfulSet.empty_subset)
   iintro Hcl3
   inext
   iexists av
-  iframe
+  iframe Ha
   iintro Ha
   imod Hcl3 with -
-  imod Hclose $$ [Ha] with -
-  · inext; iexists _; iframe
+  imod Hclose $$ [Ha Hm] with -
+  · inext; iunfold rawLostInv; iexists true, M'; iframe Ha Hm; isplitr
+    · ipureintro; intro h; cases h
+    · iright; iexact Hr
   imodintro
-  iapply HΦ; ipureintro; trivial
+  iapply HΦ; iexact Hr
 
-/-- `atomic.Bool.Load` of a flag kept in an invariant. -/
-theorem wp_Bool_Load_inv (N : Namespace) (u : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ inv N (∃ v, sync.atomic.ownBool (GF := GF) u (DFrac.own 1) v) }}
+/-- (K10-6) `atomic.Bool.Load` of `rawLost`: `false` refutes every witness held at the `Load`
+(here, those of a history's `opsIoOk`). -/
+theorem wp_Bool_Load_raw (N : Namespace) (γr : GName) (u : Loc) (R : IProp GF) [Persistent R] :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ inv N (rawLostInv γr u) ∗ (R ∨ rawSet γr) }}
       (App (Val (u @!! go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Load")) (Val #()))
-    {{ (v : Bool), RET #v; True }} := by
-  iintro %Φ ⟨#Hp, #Hi⟩ HΦ
+    {{ (v : Bool), RET #v; ⌜v = false⌝ -∗ R }} := by
+  iintro %Φ ⟨#Hp, #Hi, #HR⟩ HΦ
   wp_apply_core sync.atomic.Bool.wp_Load u (DFrac.own 1) $$ [] [HΦ]
   · iexact Hp
-  iinv Hi with ⟨%av, >Ha⟩ Hclose
+  iinv Hi with HI Hclose
+  iunfold rawLostInv at HI
+  icases HI with ⟨%av, %M, >Ha, >Hm, >%Hv, >Hw⟩
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑N from Std.LawfulSet.empty_subset)
   iintro Hcl3
   inext
   iexists av
-  iframe
+  iframe Ha
   iintro Ha
   imod Hcl3 with -
-  imod Hclose $$ [Ha] with -
-  · inext; iexists _; iframe
-  imodintro
-  iapply HΦ; ipureintro; trivial
+  cases av
+  · have hM := Hv rfl
+    subst hM
+    icases HR with (#HR | #Hr)
+    · imod Hclose $$ [Ha Hm Hw] with -
+      · inext; iunfold rawLostInv; iexists false, ∅; iframe Ha Hm Hw; ipureintro; intro; rfl
+      imodintro
+      iapply HΦ; iintro -; iexact HR
+    · iexfalso
+      iapply rawSet_refute γr $$ [Hm]
+      iframe Hm Hr
+  · imod Hclose $$ [Ha Hm Hw] with -
+    · inext; iunfold rawLostInv; iexists true, M; iframe Ha Hm Hw; ipureintro; exact Hv
+    imodintro
+    iapply HΦ; iintro %h; cases h
 
 /-- `AcceptAll`'s model allows every history (`RunLin2.specChk`'s first premise). -/
 theorem acceptS_lin {σ : Type} (M : github_com.anishathalye.porcupine.Theory.SeqModel σ github_com.anishathalye.porcupine.OpV)
@@ -204,13 +263,31 @@ theorem acceptS_lin {σ : Type} (M : github_com.anishathalye.porcupine.Theory.Se
   | nil => rfl
   | cons a t ih => exact ih
 
+/-- (K10-6) The plain part of `k8setcd3S g0`'s `ioOk`, which `distS` keeps for every answer. -/
+def distPlain (g0 : HSt) (i o : GoInterface) : IProp GF :=
+  iprop(∃ x y, ⌜i = boxIn x ∧ o = boxOut y ∧
+    (x.Kind' = W64 5 → y.Err' ≠ W64 4 ∧ ∀ n, parseRVD x.MinRV' = some n → uint.Z n < 2 ^ 63) ∧
+    GenInA x ∧ FloorOk g0.st.rv x⌝)
+
+instance distPlain_persistent (g0 : HSt) (i o : GoInterface) : Persistent (distPlain (GF := GF) g0 i o) := by
+  unfold distPlain; infer_instance
+
+theorem distPlain_of (g0 : HSt) (i o : GoInterface) :
+    (k8setcd3S (GF := GF) g0).ioOk i o ⊢ distPlain g0 i o := by
+  dsimp only [k8setcd3S, distPlain]
+  iintro ⟨%x, %y, %h, -, -⟩
+  iexists x, y
+  ipureintro
+  exact h
+
 /-- **The clients' model spec of `RunStore`** (K8-43): the store's model with foreign revisions (`pMF g0 decOp`,
-`storeDoOk`'s), its answers' `ioOk` at `k8setcd3S g0`, and what `HistoryRevs` and `CheckShared` need of each
+`storeDoOk`'s), its answers' `ioOk` at `k8setcd3S g0`: its plain part always, its whole unless `rawLost`'s
+tracker `γr` holds a witness (`rawSet`, K10-6: `RealCheck` runs only when no answer lost its `Raw`), and what `HistoryRevs` and `CheckShared` need of each
 operation: `RevsBelow`, `Gen`'s short `PreRV`, and at most 200 events in an unfailed watch's answer. -/
-def distS (g0 : HSt) : github_com.anishathalye.porcupine.ModelSpec GF (linkv.PSet HSt Input) where
+def distS (g0 : HSt) (γr : GName) : github_com.anishathalye.porcupine.ModelSpec GF (linkv.PSet HSt Input) where
   M := pMF g0 decOp
   rep := (k8setcd3S (GF := GF) g0).rep
-  ioOk i o := iprop((k8setcd3S (GF := GF) g0).ioOk i o ∗ ⌜∃ x y, i = boxIn x ∧ o = boxOut y ∧ RevsBelow x y ∧
+  ioOk i o := iprop(distPlain g0 i o ∗ ((k8setcd3S (GF := GF) g0).ioOk i o ∨ rawSet γr) ∗ ⌜∃ x y, i = boxIn x ∧ o = boxOut y ∧ RevsBelow x y ∧
     x.PreRV'.length ≤ 8 ∧ (x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200) ∧
     RecBelow (2 ^ 62) x y⌝)
   ioOk_pers _ _ := by infer_instance
@@ -229,16 +306,16 @@ def DistOpOk (x : Input) (y : Output) : Prop :=
     (x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200) ∧ GenInA x ∧
     RecBelow (2 ^ 62) x y
 
-theorem distS_opsIoOk_pure (g0 : HSt) (lops : List github_com.anishathalye.porcupine.Operation) :
-    github_com.anishathalye.porcupine.opsIoOk (distS (GF := GF) g0) lops ⊢
+theorem distS_opsIoOk_pure (g0 : HSt) (γr : GName) (lops : List github_com.anishathalye.porcupine.Operation) :
+    github_com.anishathalye.porcupine.opsIoOk (distS (GF := GF) g0 γr) lops ⊢
       ⌜∀ o ∈ lops, ∃ x y, o.Input' = boxIn x ∧ o.Output' = boxOut y ∧ DistOpOk x y⌝ := by
   unfold github_com.anishathalye.porcupine.opsIoOk
   refine (BigSepL.bigSepL_mono (Ψ := fun _ o =>
     iprop(⌜∃ x y, o.Input' = boxIn x ∧ o.Output' = boxOut y ∧ DistOpOk x y⌝ : IProp GF)) ?_).trans
     (BigSepL.bigSepL_pure_intro.trans (pure_mono fun h o ho => ?_))
   · intro k o _
-    dsimp only [distS, k8setcd3S]
-    iintro ⟨⟨%x, %y, %h1, -, -⟩, %h2⟩
+    dsimp only [distS, distPlain]
+    iintro ⟨⟨%x, %y, %h1⟩, -, %h2⟩
     ipureintro
     obtain ⟨x', y', hi, ho, hr, hp, hw, hrc⟩ := h2
     obtain ⟨hi1, -, -, hga, -⟩ := h1
@@ -249,15 +326,25 @@ theorem distS_opsIoOk_pure (g0 : HSt) (lops : List github_com.anishathalye.porcu
   · obtain ⟨k, hk, rfl⟩ := List.mem_iff_getElem.mp ho
     exact h k _ (List.getElem?_eq_getElem hk)
 
-theorem distS_opsIoOk_k8s (g0 : HSt) (lops : List github_com.anishathalye.porcupine.Operation) :
-    github_com.anishathalye.porcupine.opsIoOk (distS (GF := GF) g0) lops ⊢
-      github_com.anishathalye.porcupine.opsIoOk (k8setcd3S (GF := GF) g0) lops := by
+/-- (K10-6) A history's `distS` facts give its `k8setcd3S` ones, unless some answer lost its `Raw`. -/
+theorem distS_opsIoOk_k8s (g0 : HSt) (γr : GName) (lops : List github_com.anishathalye.porcupine.Operation) :
+    github_com.anishathalye.porcupine.opsIoOk (distS (GF := GF) g0 γr) lops ⊢
+      github_com.anishathalye.porcupine.opsIoOk (k8setcd3S (GF := GF) g0) lops ∨ rawSet γr := by
   unfold github_com.anishathalye.porcupine.opsIoOk
-  refine BigSepL.bigSepL_mono ?_
-  intro k o _
-  dsimp only [distS]
-  iintro ⟨H, -⟩
-  iexact H
+  induction lops with
+  | nil =>
+    exact BigSepL.bigSepL_nil_intro.trans BI.or_intro_l
+  | cons o t ih =>
+    refine BigSepL.bigSepL_cons.1.trans ?_
+    iintro ⟨Ho, Ht⟩
+    ihave Ht := ih $$ Ht
+    dsimp only [distS]
+    icases Ho with ⟨-, Ho, -⟩
+    icases Ho with (Ho | #Hr)
+    · icases Ht with (Ht | #Hr)
+      · ileft; iapply BigSepL.bigSepL_cons.2; iframe Ho Ht
+      · iright; iexact Hr
+    · iright; iexact Hr
 
 theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} {l1 : List α} {l2 : List β}
     (h : List.Forall₂ R l1 l2) : ∀ b ∈ l2, ∃ a ∈ l1, R a b := by
@@ -433,11 +520,13 @@ theorem RunStore.wp_proof
   imod inv_alloc (k8sdistAtomN.@"pinned") ⊤ (∃ v, sync.atomic.ownInt64 (GF := GF) pinned_ptr (DFrac.own 1) v)
     $$ [Hpinned] with #Ipinned
   · inext; iexists _; iexact Hpinned
-  imod inv_alloc (k8sdistAtomN.@"rawLost") ⊤ (∃ v, sync.atomic.ownBool (GF := GF) rawLost_ptr (DFrac.own 1) v)
-    $$ [HrawLost] with #IrawLost
-  · inext; iexists _; iexact HrawLost
+  imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Nat) with ⟨%γr, Hγr⟩
+  imod inv_alloc (k8sdistAtomN.@"rawLost") ⊤ (rawLostInv γr rawLost_ptr) $$ [HrawLost Hγr] with #IrawLost
+  · inext; iunfold rawLostInv; iexists false, ∅; iframe HrawLost Hγr; isplitr
+    · ipureintro; intro; rfl
+    · ileft; ipureintro; rfl
   have h60' : sint.Z w.Clients' * sint.Z w.Ops' + sint.Z w.Watchers' * sint.Z w.WOps' < 2 ^ 60 := by omega
-  wp_apply wp_Run _ (distS (seedSharedL r1 r2)) _ acceptS m _ _ clk
+  wp_apply wp_Run _ (distS (seedSharedL r1 r2) γr) _ acceptS m _ _ clk
     (inOkD c (seedSharedL r1 r2) addrsL.length) libState clockVal (W64 0) E (↑k8sdistClockN) _ _ _ _ _
     (acceptS_lin _) (fun _ _ => by dsimp only [acceptS]; iintro -; ipureintro; trivial) hE lintestN_k8sdistClockN hC hW h31 hO hWO h60'
     $$ [Hcc Hlib Ht0] as %rr %lsl ⟨%Hrr, %lops, Hlops, #Hio, %Hl⟩
@@ -491,7 +580,7 @@ theorem RunStore.wp_proof
         (try wp_auto)
         cases hrk : so.RawOK'
         · wp_auto
-          wp_apply wp_Bool_Store_inv (k8sdistAtomN.@"rawLost") rawLost_ptr true
+          wp_apply wp_Bool_Store_raw (k8sdistAtomN.@"rawLost") γr rawLost_ptr as #Hraw
           · iframe #
           (try wp_auto)
           iapply HQ
@@ -499,7 +588,10 @@ theorem RunStore.wp_proof
           isplitr
           · ipureintro; exact Hst
           dsimp only [distS]
-          iframe Hio3
+          isplitr
+          · iapply distPlain_of; iexact Hio3
+          isplitr
+          · iright; iexact Hraw
           ipureintro
           exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
             recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
@@ -509,7 +601,10 @@ theorem RunStore.wp_proof
           isplitr
           · ipureintro; exact Hst
           dsimp only [distS]
-          iframe Hio3
+          isplitr
+          · iapply distPlain_of; iexact Hio3
+          isplitr
+          · ileft; iexact Hio3
           ipureintro
           exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
             recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
@@ -530,7 +625,7 @@ theorem RunStore.wp_proof
           (try wp_auto)
           cases hrk : so.RawOK'
           · wp_auto
-            wp_apply wp_Bool_Store_inv (k8sdistAtomN.@"rawLost") rawLost_ptr true
+            wp_apply wp_Bool_Store_raw (k8sdistAtomN.@"rawLost") γr rawLost_ptr as #Hraw
             · iframe #
             (try wp_auto)
             iapply HQ
@@ -538,7 +633,10 @@ theorem RunStore.wp_proof
             isplitr
             · ipureintro; exact Hst
             dsimp only [distS]
-            iframe Hio3
+            isplitr
+            · iapply distPlain_of; iexact Hio3
+            isplitr
+            · iright; iexact Hraw
             ipureintro
             exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
             recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
@@ -548,7 +646,10 @@ theorem RunStore.wp_proof
             isplitr
             · ipureintro; exact Hst
             dsimp only [distS]
-            iframe Hio3
+            isplitr
+            · iapply distPlain_of; iexact Hio3
+            isplitr
+            · ileft; iexact Hio3
             ipureintro
             exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
             recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
@@ -561,7 +662,7 @@ theorem RunStore.wp_proof
           (try wp_auto)
           cases hrk : so.RawOK'
           · wp_auto
-            wp_apply wp_Bool_Store_inv (k8sdistAtomN.@"rawLost") rawLost_ptr true
+            wp_apply wp_Bool_Store_raw (k8sdistAtomN.@"rawLost") γr rawLost_ptr as #Hraw
             · iframe #
             (try wp_auto)
             iapply HQ
@@ -569,7 +670,10 @@ theorem RunStore.wp_proof
             isplitr
             · ipureintro; exact Hst
             dsimp only [distS]
-            iframe Hio3
+            isplitr
+            · iapply distPlain_of; iexact Hio3
+            isplitr
+            · iright; iexact Hraw
             ipureintro
             exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
             recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
@@ -579,7 +683,10 @@ theorem RunStore.wp_proof
             isplitr
             · ipureintro; exact Hst
             dsimp only [distS]
-            iframe Hio3
+            isplitr
+            · iapply distPlain_of; iexact Hio3
+            isplitr
+            · ileft; iexact Hio3
             ipureintro
             exact ⟨x, so.Out', rfl, rfl, revsBelow_of x so.Out' Hob (hin so.Out'), hpre, Hw200,
             recBelow_of x so.Out' Hob (hin so.Out') hcb⟩
@@ -611,7 +718,7 @@ theorem RunStore.wp_proof
           simp only [storeRevBound]; omega
         exact ⟨fun h r hr => Nat.lt_of_lt_of_le (ha h r hr) hm, fun r h1 h2 => Nat.lt_of_lt_of_le (hb r h1 h2) hm⟩
     iframe Hclk Ht0; dsimp only [distS]; iexact Hlib
-  ihave %Hops := distS_opsIoOk_pure (GF := GF) (sem := sem) (package_sem := package_sem) (seedSharedL r1 r2) lops $$ Hio
+  ihave %Hops := distS_opsIoOk_pure (GF := GF) (sem := sem) (package_sem := package_sem) (seedSharedL r1 r2) γr lops $$ Hio
   obtain ⟨xs, Hfa, Hxs⟩ := exists_boxed_xs lops _ Hops
   obtain ⟨Hin, Hfit⟩ := opsInFit_of_boxed (hG := hG) (sem := sem) (package_sem := package_sem) lops (fun o ho => by
     obtain ⟨x, y, h1, h2, h⟩ := Hops o ho; exact ⟨x, y, h1, h2, h.2.2.2.1⟩)
@@ -726,7 +833,9 @@ theorem RunStore.wp_proof
     iapply HΦ; iexact Hlt
   have Hffl := Hff.1 rfl
   (try wp_auto)
-  wp_apply wp_Bool_Load_inv (k8sdistAtomN.@"rawLost") rawLost_ptr as %rl -
+  ihave #Hio2 := distS_opsIoOk_k8s (GF := GF) (sem := sem) (package_sem := package_sem) _ γr lops $$ Hio
+  wp_apply wp_Bool_Load_raw (k8sdistAtomN.@"rawLost") γr rawLost_ptr
+    (github_com.anishathalye.porcupine.opsIoOk (k8setcd3S (GF := GF) (seedSharedL r1 r2)) lops) as %rl Hrl
   · iframe #
   cases rl
   rotate_left
@@ -749,7 +858,7 @@ theorem RunStore.wp_proof
       (by rw [← Hs0rv]; exact Hm) (fun p hp => ?_) hπ⟩
     obtain ⟨o, ho, h1, h2⟩ := forall₂_mem_right Hfa p hp
     exact Hffl o ho p.1 p.2 h1 h2
-  ihave #Hio' := distS_opsIoOk_k8s (GF := GF) (sem := sem) (package_sem := package_sem) _ lops $$ Hio
+  ihave #Hio' := Hrl $$ %rfl
   (try wp_auto)
   wp_method_call; wp_call
   (try wp_auto)
