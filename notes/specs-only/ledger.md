@@ -11011,3 +11011,28 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `k8setcd3S.ioOk ∗ …` unconditionally, `distS_opsIoOk_k8s` unconditional. No trusted clause, no premise on the
   store's posts; `RunStore.spec`, `storeDoOk` unchanged.
 - **Decision.** Approved by Upamanyu via coordinator-E, 2026-11-29 (#50, 19:23Z). Untrusted; no axiom or sorry.
+
+### 2026-11-29 · D2: the store wire without `Raw`; `storeDoOk` without the raw half (`examples/k8s/dist/storecodec.go`; `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStoreDefs.lean`, `RunStore.lean`; K12a-9)
+
+- **Defect.** Supersedes "2026-11-29 · T1" above ("carry every `Raw` shape exactly"). Since D1 the distributed
+  driver no longer runs Kubernetes' checker (`realCheck`, its acceptance kept as the corollary
+  `realCheck_of_shared`, D3), and `Raw` (what the store returned) has no other reader. The wire still carried it
+  (about 280 lines of trusted program: `encRaw`/`decRaw` and their helpers, the `rawNil*` tags), and `storeDoOk`, a
+  premise of `RunStore.spec`, still asked `(k8setcd3S g0).ioOk`, whose `rawOk`/`wrawOk` disjuncts
+  (`MDefs.lean:414-415`) exist only for `realCheck`: K10 step 3 would have had to prove that the deep values of
+  `*StorageError`, `*StatusError`, `metav1.Status` events and typed nils survive the wire.
+- **Evidence.** `/shared/tmp/k12/CHECKER-GAP.md` §4-5 (K12-CK); D1/D3 (`notes/k8s-dist-k12-scope.md`). Nothing in the
+  dist proofs reads the raw half (`distS_opsIoOk_pure` takes only `GenInA`); `realCheck_of_shared` takes
+  `opsIoOk (k8setcd3S g0)` as its own premise.
+- **Proposed change.** Go: `storecodec.go` sends the Output without its `Raw` (decoded as the empty `Raw`); `encRaw`,
+  `decRaw`, `encObject`/`decObject`, `encErr`/`decErr`, `encStatus`/`decStatus`, `encOptI64`/`decOptI64`,
+  `errOtherWire` and the `raw*` tags deleted; `compacted(raw)` stays on the API server, its typed-nil guards kept.
+  Tests: `TestStoreCodec` checks every output decodes to itself without its `Raw`, plus the `Compacted` cases (typed
+  nils included); `rawshapes_test.go` (`TestRawShapes*`) deleted: it tested only the `Raw` round trip; `TestNonVacuity`
+  loses its RawLost column. Lean: `storeIoOk g0 x y` (`RunStoreDefs.lean`), the plain half of `k8setcd3S.ioOk`
+  (the watch bounds, `GenInA`, `FloorOk`), replaces `(k8setcd3S g0).ioOk (boxIn x) (boxOut so.Out')` in `storeDoOk`
+  and in `distS`'s `ioOk`; `storeIoOk_of_k8s` derives it from the old conjunct. `RunStore.spec`'s own text and
+  `k8s_robust_nocrash.spec` unchanged (its docstring's panic list updated); `k8setcd3S` (shared with
+  `k8s_robust_single_process`) unchanged.
+- **Decision.** Approved by Upamanyu via coordinator-E, 2026-11-29 (#50, 20:38Z). The trusted program shrinks; no
+  axiom or sorry. `storeDoOk`'s exact before/after: `notes/k8s-dist-k12-scope.md`, "K12a-9".

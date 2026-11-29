@@ -1,28 +1,17 @@
 package dist
 
 // The store workload's wire: the driver's Input and Output (examples/k8s/etcd3, through its
-// export.go) as bytes, every field in order through examples/etcd/dist/enc, and the Output's Raw
-// (what the store returned, which only the maintainers' checker reads) in an encoding of the
-// values the store returns: an *Obj or *ObjList, a *storage.StorageError, the callbacks' own
-// errors, a *apierrors.StatusError (its Status), and watch events of those objects or of a
-// *metav1.Status, typed-nil pointers of those types included. Kubernetes' checker compares
-// responses with reflect.DeepEqual, so every value the store answers with outside a failed call
-// decodes to one DeepEqual to it (TestRawShapes* pin this). The errors the encoding does not carry
-// (the client's own, a storage.InternalError, a corrupt object's error with its inner error, any
-// other) are sent as "another error" (rawOther), which decodes to errOtherWire: the driver's
-// output of each is EOther (errOut), a failed call, on which Kubernetes' checker never runs
-// (FailureFree). So does an object of another type (never returned). The API server also says
-// whether the store answered etcd's "compacted" (Compacted), read off the store's own answer.
-// (Until K10-8, 2026-11-29: the API server re-decoded its encoding, flagged a Raw that did not
-// survive it (RawOK), and the orchestrator then skipped Kubernetes' checker.)
+// export.go) as bytes, every field in order through examples/etcd/dist/enc, but the Output's Raw
+// (what the store returned, which only Kubernetes' own checker reads, and the orchestrator does not
+// run it: realCheck_of_shared), which is not sent: the orchestrator's Outputs have an empty Raw. The
+// API server also says whether the store answered etcd's "compacted" (Compacted), read off the
+// store's own answer. (Until D2, 2026-11-29: the Raw was sent in an encoding of the values the
+// store returns, typed-nil pointers included, each decoding to one reflect.DeepEqual to it (T1,
+// K10-8); before K10-8, the API server re-decoded it and flagged a Raw that did not survive (RawOK).)
 
 import (
-	"errors"
-
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/apiserver/pkg/storage"
 
@@ -162,310 +151,7 @@ func DecInput(b []byte) (k8s.Input, bool) {
 	return in, d.Done()
 }
 
-// The tags of a Raw's objects and errors. rawNil*: a typed-nil pointer of that type. rawOther: a
-// value the encoding does not carry (decoded as nil, or as errOtherWire).
-const (
-	rawNone = iota
-	rawObj
-	rawList
-	rawStatus
-	rawStorageErr
-	rawDeleteRejected
-	rawUpdateRejected
-	rawStatusErr
-	rawOther
-	rawNilObj
-	rawNilList
-	rawNilStatus
-	rawNilStorageErr
-	rawNilStatusErr
-)
-
-// errOtherWire is what an error the encoding does not carry decodes to.
-func errOtherWire() error {
-	return errors.New("k8sdist: an error the store workload's wire does not carry")
-}
-
-// encOptI64 appends an *int64: whether it is not nil, then its value.
-func encOptI64(e *enc.Enc, p *int64) {
-	e.Bool(p != nil)
-	if p != nil {
-		e.I64(*p)
-	}
-}
-
-func decOptI64(d *enc.Dec) *int64 {
-	if !d.Bool() {
-		return nil
-	}
-	x := d.I64()
-	return &x
-}
-
-// encStatus appends a metav1.Status (a watch's Error event's object, a StatusError's status), every
-// field in order, nil pointers and slices as such (until 2026-11-27, G5: as JSON).
-func encStatus(e *enc.Enc, st metav1.Status) {
-	e.Str(st.Kind)
-	e.Str(st.APIVersion)
-	e.Str(st.SelfLink)
-	e.Str(st.ResourceVersion)
-	e.Str(st.Continue)
-	encOptI64(e, st.RemainingItemCount)
-	e.Bool(st.ShardInfo != nil)
-	if st.ShardInfo != nil {
-		e.Str(st.ShardInfo.Selector)
-	}
-	e.Str(st.Status)
-	e.Str(st.Message)
-	e.Str(string(st.Reason))
-	e.Bool(st.Details != nil)
-	if dt := st.Details; dt != nil {
-		e.Str(dt.Name)
-		e.Str(dt.Group)
-		e.Str(dt.Kind)
-		e.Str(string(dt.UID))
-		e.Bool(dt.Causes == nil)
-		e.Int(len(dt.Causes))
-		for _, c := range dt.Causes {
-			e.Str(string(c.Type))
-			e.Str(c.Message)
-			e.Str(c.Field)
-		}
-		e.I64(int64(dt.RetryAfterSeconds))
-	}
-	e.I64(int64(st.Code))
-}
-
-func decStatus(d *enc.Dec) metav1.Status {
-	var st metav1.Status
-	st.Kind = d.Str()
-	st.APIVersion = d.Str()
-	st.SelfLink = d.Str()
-	st.ResourceVersion = d.Str()
-	st.Continue = d.Str()
-	st.RemainingItemCount = decOptI64(d)
-	if d.Bool() {
-		st.ShardInfo = &metav1.ShardInfo{Selector: d.Str()}
-	}
-	st.Status = d.Str()
-	st.Message = d.Str()
-	st.Reason = metav1.StatusReason(d.Str())
-	if d.Bool() {
-		dt := &metav1.StatusDetails{}
-		dt.Name = d.Str()
-		dt.Group = d.Str()
-		dt.Kind = d.Str()
-		dt.UID = types.UID(d.Str())
-		isNil := d.Bool()
-		n := d.Int()
-		if !isNil {
-			dt.Causes = []metav1.StatusCause{}
-		}
-		for i := 0; d.Ok && i < n; i++ {
-			var c metav1.StatusCause
-			c.Type = metav1.CauseType(d.Str())
-			c.Message = d.Str()
-			c.Field = d.Str()
-			dt.Causes = append(dt.Causes, c)
-		}
-		dt.RetryAfterSeconds = int32(d.I64())
-		st.Details = dt
-	}
-	st.Code = int32(d.I64())
-	return st
-}
-
-// encObject appends a returned object (nil, *Obj, *ObjList, *metav1.Status; another as rawOther).
-func encObject(e *enc.Enc, o runtime.Object) {
-	switch v := o.(type) {
-	case nil:
-		e.Int(rawNone)
-	case *k8s.Obj:
-		if v == nil {
-			e.Int(rawNilObj)
-			return
-		}
-		e.Int(rawObj)
-		encObj(e, *v)
-	case *k8s.ObjList:
-		if v == nil {
-			e.Int(rawNilList)
-			return
-		}
-		e.Int(rawList)
-		e.Bool(v.Items == nil)
-		e.Int(len(v.Items))
-		for _, it := range v.Items {
-			encObj(e, it)
-		}
-		e.U64(v.ResourceVersion)
-		e.Str(v.Continue)
-		e.Bool(v.RemainingItemCount != nil)
-		if v.RemainingItemCount != nil {
-			e.I64(*v.RemainingItemCount)
-		}
-	case *metav1.Status:
-		if v == nil {
-			e.Int(rawNilStatus)
-			return
-		}
-		e.Int(rawStatus)
-		encStatus(e, *v)
-	default:
-		e.Int(rawOther)
-	}
-}
-
-func decObject(d *enc.Dec) runtime.Object {
-	switch d.Int() {
-	case rawNone:
-		return nil
-	case rawObj:
-		o := decObj(d)
-		return &o
-	case rawList:
-		l := &k8s.ObjList{}
-		isNil := d.Bool()
-		n := d.Int()
-		if !isNil {
-			l.Items = []k8s.Obj{}
-		}
-		for i := 0; d.Ok && i < n; i++ {
-			l.Items = append(l.Items, decObj(d))
-		}
-		l.ResourceVersion = d.U64()
-		l.Continue = d.Str()
-		if d.Bool() {
-			r := d.I64()
-			l.RemainingItemCount = &r
-		}
-		return l
-	case rawStatus:
-		st := decStatus(d)
-		return &st
-	case rawNilObj:
-		return (*k8s.Obj)(nil)
-	case rawNilList:
-		return (*k8s.ObjList)(nil)
-	case rawNilStatus:
-		return (*metav1.Status)(nil)
-	case rawOther:
-		// not carried (never returned)
-		return nil
-	}
-	d.Ok = false
-	return nil
-}
-
-// encErr appends a returned error: nil, a *StorageError (its inner error as errors.New of its
-// message: what every constructor but NewCorruptObjError sets), a *StatusError, a callback's
-// rejection; another error, or a corrupt object's error with an inner error, as rawOther (the
-// driver's EOther, errOut).
-func encErr(e *enc.Enc, err error) {
-	del, upd := k8s.Rejections()
-	switch v := err.(type) {
-	case nil:
-		e.Int(rawNone)
-		return
-	case *storage.StorageError:
-		if v == nil {
-			e.Int(rawNilStorageErr)
-			return
-		}
-		inner := v.Unwrap()
-		if v.Code == storage.ErrCodeCorruptObj && inner != nil {
-			e.Int(rawOther)
-			return
-		}
-		e.Int(rawStorageErr)
-		e.Int(v.Code)
-		e.Str(v.Key)
-		e.I64(v.ResourceVersion)
-		e.Bool(inner != nil)
-		if inner != nil {
-			e.Str(inner.Error())
-		}
-		return
-	case *apierrors.StatusError:
-		if v == nil {
-			e.Int(rawNilStatusErr)
-			return
-		}
-		e.Int(rawStatusErr)
-		encStatus(e, v.ErrStatus)
-		return
-	}
-	if err == del {
-		e.Int(rawDeleteRejected)
-		return
-	}
-	if err == upd {
-		e.Int(rawUpdateRejected)
-		return
-	}
-	e.Int(rawOther)
-}
-
-func decErr(d *enc.Dec) error {
-	del, upd := k8s.Rejections()
-	switch d.Int() {
-	case rawNone:
-		return nil
-	case rawStorageErr:
-		code, key, rv := d.Int(), d.Str(), d.I64()
-		if d.Bool() {
-			// the constructors that set an inner error make it errors.New(msg)
-			se := storage.NewInvalidObjError(key, d.Str())
-			se.Code, se.ResourceVersion = code, rv
-			return se
-		}
-		return &storage.StorageError{Code: code, Key: key, ResourceVersion: rv}
-	case rawStatusErr:
-		return &apierrors.StatusError{ErrStatus: decStatus(d)}
-	case rawDeleteRejected:
-		return del
-	case rawUpdateRejected:
-		return upd
-	case rawNilStorageErr:
-		return (*storage.StorageError)(nil)
-	case rawNilStatusErr:
-		return (*apierrors.StatusError)(nil)
-	case rawOther:
-		return errOtherWire()
-	}
-	d.Ok = false
-	return nil
-}
-
-// encRaw appends r.
-func encRaw(e *enc.Enc, r k8s.Raw) {
-	encObject(e, r.Object)
-	encErr(e, r.Err)
-	e.Bool(r.Events == nil)
-	e.Int(len(r.Events))
-	for _, ev := range r.Events {
-		e.Str(string(ev.Type))
-		encObject(e, ev.Object)
-	}
-}
-
-func decRaw(d *enc.Dec) k8s.Raw {
-	var r k8s.Raw
-	r.Object = decObject(d)
-	r.Err = decErr(d)
-	isNil := d.Bool()
-	n := d.Int()
-	if !isNil {
-		r.Events = []watch.Event{}
-	}
-	for i := 0; d.Ok && i < n; i++ {
-		t := watch.EventType(d.Str())
-		r.Events = append(r.Events, watch.Event{Type: t, Object: decObject(d)})
-	}
-	return r
-}
-
-// encOutput is o's encoding, Raw and Compacted last.
+// encOutput is o's encoding, Compacted last (the Output's Raw is not sent: D2).
 func encOutput(o StoreOut) []byte {
 	e := &enc.Enc{}
 	out := o.Out
@@ -487,7 +173,6 @@ func encOutput(o StoreOut) []byte {
 	e.I64(out.Remaining)
 	e.Str(out.WEvents)
 	e.Bool(out.WFailed)
-	encRaw(e, out.Raw)
 	e.Bool(o.Compacted)
 	return e.B
 }
@@ -514,7 +199,6 @@ func DecOutput(b []byte) (StoreOut, bool) {
 	out.Remaining = d.I64()
 	out.WEvents = d.Str()
 	out.WFailed = d.Bool()
-	out.Raw = decRaw(d)
 	comp := d.Bool()
 	return StoreOut{Out: out, Compacted: comp}, d.Done()
 }

@@ -9,14 +9,13 @@ package dist
 //     watch), and the foreign revisions it shows (above the seeds, not written by the store);
 //   - porcupine on SharedModel (CheckShared): its verdict, the operations it checked;
 //   - the compacted-error check: the answers it inspected (every answer), the compacted ones;
-//   - the raw answers that did not cross the wire (RawOK false; informational: Kubernetes' checker,
-//     their only user, is no longer run by RunStore);
 //   - the compactor's CheckLog: the logs checked.
 //
 // The orchestrators are the program's (MainDeployment, the store's history given to an Observer
 // that counts); the store's API server machines run nvStoreNode, StoreNode with each answer's
-// RawOK and Compacted flags (as EncStoreOut computes them) logged to a file, nothing else changed,
-// since RunStore keeps them to itself. The compactor's client machines are NodeDeployment's.
+// Compacted flag (as EncStoreOut computes it) logged to a file, nothing else changed, since
+// RunStore keeps it to itself. (Until D2, 2026-11-29, a column counted the answers whose Raw did
+// not cross the wire; the wire no longer sends Raw.) The compactor's client machines are NodeDeployment's.
 //
 // DIST_NV=1 runs it (root, for network namespaces); DIST_NV_ROUNDS deployments (default 6),
 // DIST_NV_SIZES=short|full (default short), DIST_NV_FAULTS=net|none (default net). It fails if a
@@ -28,7 +27,6 @@ import (
 	"math/rand/v2"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -122,9 +120,8 @@ func runNVProcess(args []string) error {
 	return nil
 }
 
-// nvStoreNode is StoreNode, each answer's round trip (whether its Raw decodes to one DeepEqual to
-// it, which RawOK said until K10-8) and Compacted (EncStoreOut's) appended to the file log as a
-// line "<roundtrip> <compacted> <unknown>".
+// nvStoreNode is StoreNode, each answer's Compacted (EncStoreOut's) appended to the file log as a
+// line "<compacted>".
 func nvStoreNode(w Workload, a int, addrs []string, eps []string, log string) {
 	kc := newKubeClient(client.Rotate(eps, a))
 	s, ok := k8s.NewStoreOnly(kc)
@@ -140,8 +137,7 @@ func nvStoreNode(w Workload, a int, addrs []string, eps []string, log string) {
 		out := k8s.Serve(s, in.(k8s.Input))
 		so, _ := DecOutput(EncStoreOut(out))
 		mu.Lock()
-		// (K10-8: RawOK is gone; the first column says whether the Raw round-trips, what RawOK said)
-		fmt.Fprintf(f, "%v %v %v\n", reflect.DeepEqual(so.Out.Raw, out.Raw), so.Compacted, StoreCodec().IsUnknown(so))
+		fmt.Fprintf(f, "%v\n", so.Compacted)
 		mu.Unlock()
 		return out
 	}
@@ -158,7 +154,7 @@ type nvRound struct {
 	Deploy, Store, Comp string
 	H                   nvHist
 	HistOK              bool
-	Answers, RawLost    int // the API servers' answers (every one the compacted check inspects), RawOK false
+	Answers             int // the API servers' answers (every one the compacted check inspects)
 	Compacted           int
 	PorcupineOK         bool
 	Logs                int
@@ -236,14 +232,11 @@ func nvDeploy(t *testing.T, round int, netns bool, faults bool, sz Sizes, deadli
 		b, _ := os.ReadFile(l)
 		for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
 			f := strings.Fields(line)
-			if len(f) != 3 {
+			if len(f) != 1 {
 				continue
 			}
 			res.Answers++
-			if f[0] == "false" && f[2] == "false" {
-				res.RawLost++
-			}
-			if f[1] == "true" {
+			if f[0] == "true" {
 				res.Compacted++
 			}
 		}
@@ -318,18 +311,17 @@ func TestNonVacuity(t *testing.T) {
 			porc = r.H.Ops
 		}
 		t.Logf("NV round %d: %s\n  store: %s\n  compactor: %s", i, r.Deploy, r.Store, r.Comp)
-		t.Logf("NV row %d: ops %d (unary %d, watch %d) failed %d foreign %d | porcupine %d | answers %d compacted %d rawlost %d | checklog %d",
-			i, r.H.Ops, r.H.Unary, r.H.Watches, r.H.Failed, r.H.Foreign, porc, r.Answers, r.Compacted, r.RawLost,
+		t.Logf("NV row %d: ops %d (unary %d, watch %d) failed %d foreign %d | porcupine %d | answers %d compacted %d | checklog %d",
+			i, r.H.Ops, r.H.Unary, r.H.Watches, r.H.Failed, r.H.Foreign, porc, r.Answers, r.Compacted,
 			r.Logs)
 		total.H.Ops += porc
 		total.Answers += r.Answers
 		total.Compacted += r.Compacted
-		total.RawLost += r.RawLost
 		total.Logs += r.Logs
 	}
 	t.Logf("NV total over %d rounds: porcupine checked %d ops; compacted check inspected %d answers (%d compacted); "+
-		"RawOK false on %d answers; CheckLog %d logs",
-		rounds, total.H.Ops, total.Answers, total.Compacted, total.RawLost, total.Logs)
+		"CheckLog %d logs",
+		rounds, total.H.Ops, total.Answers, total.Compacted, total.Logs)
 	if total.H.Ops == 0 {
 		t.Error("porcupine checked no operation")
 	}
