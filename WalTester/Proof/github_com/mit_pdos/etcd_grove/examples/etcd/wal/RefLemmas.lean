@@ -92,30 +92,35 @@ theorem tAgree_ents {s : TContents} {σ : StorContents} (h : tAgree s σ) :
     s.ents.map absEnt = σ.ents := by
   have := congrArg (fun x => x.2.2.2) h; simpa [absC, projC] using this
 
-theorem tReadEnt_abs (b : w64) (ents : List TEnt) (e : TEnt) :
-    (tReadEnt b ents e).map (List.map absEnt) = readEnt (uint.nat b) (ents.map absEnt) (absEnt e) := by
+/-- A flagged state of the tester's entries as the model's. -/
+def absSt (st : List TEnt × Bool) : List EntryM × Bool := (st.1.map absEnt, st.2)
+
+theorem tReadEnt_abs (b : w64) (st : List TEnt × Bool) (e : TEnt) :
+    (tReadEnt b st e).map absSt = readEnt (uint.nat b) (absSt st) (absEnt e) := by
+  obtain ⟨l, d⟩ := st
   unfold tReadEnt readEnt
-  simp only [absEnt, List.length_map]
+  simp only [absSt, absEnt, List.length_map]
   by_cases h1 : uint.nat e.index' ≤ uint.nat b
-  · simp [h1]
+  · simp [h1, absSt]
   · have hsub : uint.nat (e.index' - b - W64 1) = uint.nat e.index' - uint.nat b - 1 := by word
     simp only [h1, ite_false, hsub]
-    by_cases h2 : ents.length < uint.nat e.index' - uint.nat b - 1
-    · simp [h2, Nat.not_le.mpr h2]
-    · simp [h2, Nat.le_of_not_lt h2, List.map_take, absEnt]
+    by_cases h2 : l.length < uint.nat e.index' - uint.nat b - 1
+    · simp only [h2, ite_true, Nat.not_le.mpr h2, ite_false]
+      cases d <;> simp [absSt]
+    · simp [h2, Nat.le_of_not_lt h2, List.map_take, absEnt, absSt]
 
-theorem tReadEnts_abs (b : w64) (es : List TEnt) : ∀ (ents : List TEnt),
-    (es.foldlM (fun ents e => tReadEnt b ents e) ents).map (List.map absEnt) =
-      (es.map absEnt).foldlM (fun ents e => readEnt (uint.nat b) ents e) (ents.map absEnt) := by
+theorem tReadEnts_abs (b : w64) (es : List TEnt) : ∀ (st : List TEnt × Bool),
+    (es.foldlM (tReadEnt b) st).map absSt =
+      (es.map absEnt).foldlM (readEnt (uint.nat b)) (absSt st) := by
   induction es with
-  | nil => intro ents; rfl
+  | nil => intro st; rfl
   | cons e es ih =>
-    intro ents
+    intro st
     simp only [List.foldlM_cons, List.map_cons]
     rw [← tReadEnt_abs]
-    cases tReadEnt b ents e with
+    cases tReadEnt b st e with
     | none => rfl
-    | some x => simp only [Option.bind_some, Option.map_some]; exact ih x
+    | some x => simp only [Option.map_some]; exact ih x
 
 theorem tSaveSnap_agree {s : TContents} {σ : StorContents} (h : tAgree s σ) (idx term : w64) :
     tAgree (tSaveSnap s idx term) (walSaveSnap σ (absSnapMd idx term)) := by
@@ -140,24 +145,40 @@ theorem tSaveSnap_agree {s : TContents} {σ : StorContents} (h : tAgree s σ) (i
       unfold tAgree absC projC
       simp only [hhs, hI, hT, List.map_nil]
 
-theorem tFoldChkFrom_abs : ∀ (h : List TOp) (s : TContents) (σ : StorContents), tAgree s σ →
-    (tFoldChkFrom s h).map absC = (walFoldChkFrom σ (h.map absOp)).map projC := by
+theorem tSnapDisc_agree {s : TContents} {σ : StorContents} (h : tAgree s σ) (d : Bool) (idx term : w64) :
+    tSnapDisc s d idx = walSnapDisc σ d (absSnapMd idx term) := by
+  have hb := tAgree_b h
+  have hc := tAgree_commit h
+  have hI : (absSnapMd idx term).Index' = idx := rfl
+  unfold tSnapDisc walSnapDisc
+  rw [hI, ← hb, ← hc]
+  have he : decide (idx = s.baseIdx) = decide (uint.nat idx = uint.nat s.baseIdx) := by
+    by_cases hx : idx = s.baseIdx
+    · simp [hx]
+    · have : uint.nat idx ≠ uint.nat s.baseIdx := fun h' => hx (by word)
+      simp [hx, this]
+  rw [he]
+
+theorem tFoldChkFrom_abs : ∀ (h : List TOp) (s : TContents) (σ : StorContents) {d : Bool}, tAgree s σ →
+    (tFoldChkFrom s h d).map absC = (walFoldChkFrom σ (h.map absOp) d).map projC := by
   intro h
   induction h with
-  | nil => intro s σ hs; exact congrArg some hs
+  | nil => intro s σ d hs; exact congrArg some hs
   | cons o h ih =>
-    intro s σ hs
+    intro s σ d hs
     cases ho : o.snap with
     | true =>
       have hop : absOp o = .snap (absSnapMd o.idx o.term) true := by simp [absOp, ho]
       simp only [tFoldChkFrom, ho, ite_true, List.map_cons, hop, walFoldChkFrom]
+      rw [tSnapDisc_agree hs d o.idx o.term]
       exact ih _ _ (tSaveSnap_agree hs o.idx o.term)
     | false =>
       have hop : absOp o = .save (absHs o.hs) (o.ents.map absEnt) := by simp [absOp, ho]
       simp only [tFoldChkFrom, ho, Bool.false_eq_true, ite_false, List.map_cons, hop, walFoldChkFrom]
-      have hR := tReadEnts_abs s.baseIdx o.ents s.ents
-      rw [tAgree_b hs, tAgree_ents hs] at hR
-      cases hx : o.ents.foldlM (fun ents e => tReadEnt s.baseIdx ents e) s.ents with
+      have hR := tReadEnts_abs s.baseIdx o.ents (s.ents, d)
+      have hst : absSt (s.ents, d) = (σ.ents, d) := by simp only [absSt, tAgree_ents hs]
+      rw [hst, tAgree_b hs] at hR
+      cases hx : o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d) with
       | none =>
         rw [hx] at hR
         simp only [Option.map_none] at hR
@@ -174,7 +195,7 @@ theorem tFoldChkFrom_abs : ∀ (h : List TOp) (s : TContents) (σ : StorContents
         have hbi := congrArg (fun x => x.2.1) hs
         have hbt := congrArg (fun x => x.2.2.1) hs
         simp only [absC, projC] at hbi hbt
-        simp only [absHs_phsNext, hhs, hbi, hbt]
+        simp only [absHs_phsNext, hhs, hbi, hbt, absSt]
 
 /-! ## The reads -/
 
@@ -529,56 +550,85 @@ theorem tNameBound_eq {h : List TOp} (hw : tHistWf h) (hl : h.length < 2 ^ 64) (
 
 /-! ## The fold, step by step (for the loops of `walFoldChk` and `walReadFrom`) -/
 
-theorem tFoldChkFrom_append : ∀ (l1 l2 : List TOp) (s : TContents),
-    tFoldChkFrom s (l1 ++ l2) = (tFoldChkFrom s l1).bind (fun s' => tFoldChkFrom s' l2) := by
-  intro l1
-  induction l1 with
-  | nil => intro l2 s; rfl
-  | cons o l1 ih =>
-    intro l2 s
-    simp only [List.cons_append, tFoldChkFrom]
+/-- The tester's fold with its final flag (`walFoldChkD`). -/
+def tFoldChkD : TContents → List TOp → Bool → Option (TContents × Bool)
+  | s, [], d => some (s, d)
+  | s, o :: h, d =>
+    if o.snap then tFoldChkD (tSaveSnap s o.idx o.term) h (tSnapDisc s d o.idx)
+    else (o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d)).bind fun st =>
+      tFoldChkD { s with hs := tPhsNext s.hs o.hs, ents := st.1 } h st.2
+
+theorem tFoldChkFrom_eq_D : ∀ (h : List TOp) (s : TContents) (d : Bool),
+    tFoldChkFrom s h d = (tFoldChkD s h d).map Prod.fst := by
+  intro h
+  induction h with
+  | nil => intro s d; rfl
+  | cons o h ih =>
+    intro s d
+    simp only [tFoldChkFrom, tFoldChkD]
     split
     · exact ih _ _
-    · cases o.ents.foldlM (fun ents e => tReadEnt s.baseIdx ents e) s.ents with
+    · cases o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d) with
       | none => rfl
       | some x => exact ih _ _
 
+theorem tFoldChkD_append : ∀ (l1 l2 : List TOp) (s : TContents) (d : Bool),
+    tFoldChkD s (l1 ++ l2) d = (tFoldChkD s l1 d).bind (fun p => tFoldChkD p.1 l2 p.2) := by
+  intro l1
+  induction l1 with
+  | nil => intro l2 s d; rfl
+  | cons o l1 ih =>
+    intro l2 s d
+    simp only [List.cons_append, tFoldChkD]
+    split
+    · exact ih _ _ _
+    · cases o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d) with
+      | none => rfl
+      | some x => exact ih _ _ _
+
+theorem tFoldChkFrom_append (l1 l2 : List TOp) (s : TContents) (d : Bool) :
+    tFoldChkFrom s (l1 ++ l2) d = (tFoldChkD s l1 d).bind (fun p => tFoldChkFrom p.1 l2 p.2) := by
+  rw [tFoldChkFrom_eq_D, tFoldChkD_append]
+  cases tFoldChkD s l1 d with
+  | none => rfl
+  | some p => simp only [Option.bind_some]; exact (tFoldChkFrom_eq_D _ _ _).symm
+
 /-- The fold of one more operation. -/
-theorem tFoldChkFrom_take_succ (s : TContents) (h : List TOp) (i : Nat) (o : TOp) (ho : h[i]? = some o) :
-    tFoldChkFrom s (h.take (i + 1)) = (tFoldChkFrom s (h.take i)).bind (fun s' => tFoldChkFrom s' [o]) := by
-  rw [List.take_add_one, ho, Option.toList_some, tFoldChkFrom_append]
+theorem tFoldChkD_take_succ (s : TContents) (d : Bool) (h : List TOp) (i : Nat) (o : TOp)
+    (ho : h[i]? = some o) :
+    tFoldChkD s (h.take (i + 1)) d = (tFoldChkD s (h.take i) d).bind (fun p => tFoldChkD p.1 [o] p.2) := by
+  rw [List.take_add_one, ho, Option.toList_some, tFoldChkD_append]
 
-theorem tFoldChkFrom_snap (s : TContents) (o : TOp) (hs : o.snap = true) :
-    tFoldChkFrom s [o] = some (tSaveSnap s o.idx o.term) := by
-  simp [tFoldChkFrom, hs]
+theorem tFoldChkD_snap (s : TContents) (d : Bool) (o : TOp) (hs : o.snap = true) :
+    tFoldChkD s [o] d = some (tSaveSnap s o.idx o.term, tSnapDisc s d o.idx) := by
+  simp [tFoldChkD, hs]
 
-theorem tFoldChkFrom_save (s : TContents) (o : TOp) (hs : o.snap = false) :
-    tFoldChkFrom s [o] = (o.ents.foldlM (fun ents e => tReadEnt s.baseIdx ents e) s.ents).map
-      (fun x => { s with hs := tPhsNext s.hs o.hs, ents := x }) := by
-  simp only [tFoldChkFrom, hs, Bool.false_eq_true, ↓reduceIte]
-  cases o.ents.foldlM (fun ents e => tReadEnt s.baseIdx ents e) s.ents <;> rfl
+theorem tFoldChkD_save (s : TContents) (d : Bool) (o : TOp) (hs : o.snap = false) :
+    tFoldChkD s [o] d = (o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d)).map
+      (fun x => ({ s with hs := tPhsNext s.hs o.hs, ents := x.1 }, x.2)) := by
+  simp only [tFoldChkD, hs, Bool.false_eq_true, ↓reduceIte]
+  cases o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d) <;> rfl
 
 /-- The entry fold, one more entry. -/
 theorem tReadEnts_take_succ (b : w64) (es : List TEnt) (j : Nat) (e : TEnt) (he : es[j]? = some e)
-    (ents : List TEnt) :
-    (es.take (j + 1)).foldlM (fun ents e => tReadEnt b ents e) ents =
-      ((es.take j).foldlM (fun ents e => tReadEnt b ents e) ents).bind (fun x => tReadEnt b x e) := by
+    (st : List TEnt × Bool) :
+    (es.take (j + 1)).foldlM (tReadEnt b) st =
+      ((es.take j).foldlM (tReadEnt b) st).bind (fun x => tReadEnt b x e) := by
   rw [List.take_add_one, he, Option.toList_some, List.foldlM_append]
   simp only [List.foldlM_cons, List.foldlM_nil]
-  cases (es.take j).foldlM (fun ents e => tReadEnt b ents e) ents with
+  cases (es.take j).foldlM (tReadEnt b) st with
   | none => rfl
   | some x =>
     show (tReadEnt b x e).bind (fun y => some y) = (tReadEnt b x e)
     cases tReadEnt b x e <;> rfl
 
-theorem tFoldChkFrom_prefix_none (s : TContents) (h : List TOp) (n : Nat)
-    (hn : tFoldChkFrom s (h.take n) = none) : tFoldChkFrom s h = none := by
+theorem tFoldChkD_prefix_none (s : TContents) (d : Bool) (h : List TOp) (n : Nat)
+    (hn : tFoldChkD s (h.take n) d = none) : tFoldChkFrom s h d = none := by
   rw [← List.take_append_drop n h, tFoldChkFrom_append, hn]; rfl
 
-
-theorem tReadEnts_prefix_none (b : w64) (es : List TEnt) (n : Nat) (ents : List TEnt)
-    (hn : (es.take n).foldlM (fun ents e => tReadEnt b ents e) ents = none) :
-    es.foldlM (fun ents e => tReadEnt b ents e) ents = none := by
+theorem tReadEnts_prefix_none (b : w64) (es : List TEnt) (n : Nat) (st : List TEnt × Bool)
+    (hn : (es.take n).foldlM (tReadEnt b) st = none) :
+    es.foldlM (tReadEnt b) st = none := by
   rw [← List.take_append_drop n es, List.foldlM_append, hn]; rfl
 
 theorem tKeep_filter_take_succ (c : w64) (h : List TOp) (i : Nat) (o : TOp) (ho : h[i]? = some o) :
