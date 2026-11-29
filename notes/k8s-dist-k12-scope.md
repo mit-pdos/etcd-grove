@@ -497,3 +497,9 @@ history counted by an Observer); store API servers are `nvStoreNode` (StoreNode 
 **FsInit** is *not* redundant today: `etcdFsSem = Fs.fsSemWithS etcdSQ (fun _ _ => True)`, and `fsSemWithS`
 (`GooseLang/Ext/Fs/Premises.lean`) sets no `initLocal`, so it keeps `ExtSemantics`'s default `True`
 (Perennial `Lang.lean`); only `Fs.fs_semantics` has `initLocal := FsInit`. `NetExts.lean`'s header says so.
+
+## Coordinator note (etcd-grove-03, 2026-11-29, after K10-8)
+
+- **`etc/bounds-check.py --check` fails on `examples/etcd/dist/client`** (spec-thread 2 against a baseline of 0), introduced by K12a-7's `ConnectRetry`/`AwaitCluster` specs (`517f4f09dc`). Before landing, fix per `notes/bounds-plan.md`: take the owner's handle or `threadTok` instead of the bound, or add a justified `etc/bounds-allow.txt` entry. Don't raise the baseline without a reason.
+- **Kubernetes' checker:** K12-NV found it runs in 0/30 seeds at TestDist's sizes. The user (2026-11-29) asked to drop it and use our own checker; a gap analysis (`/shared/tmp/k12/CHECKER-GAP.md`) is in progress. The program change (`TopLevelDefs.lean`) needs coordinator-E's re-review for Upamanyu.
+- **K10-8** edited `nonvacuity_test.go`'s first log column, because `RawOK` is gone.
