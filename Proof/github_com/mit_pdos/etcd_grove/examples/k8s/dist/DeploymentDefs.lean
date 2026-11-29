@@ -38,6 +38,16 @@ variable [GooseExts]
 def Workload.val (w : Workload) : dist.Workload :=
   ⟨w.kind, w.clients, w.ops, w.watchers, w.wops, w.apiservers, w.rounds⟩
 
+/-- Go's `NodeCount(w)` (`dist.go`): the store's API server machines, the compactor's `CompactorMachines`,
+`0` for another kind. -/
+def distNodeCount (w : dist.Workload) : w64 :=
+  if w.Kind' = W64 0 then w.Apiservers' else if w.Kind' = W64 1 then W64 5 else W64 0
+
+/-- Go's `AddrCount(w)` (`dist.go`): the store's clients (`storeClients`, `Clients + Watchers` in Go's
+wrapping arithmetic), otherwise `NodeCount(w)`. -/
+def distAddrCount (w : dist.Workload) : w64 :=
+  if w.Kind' = W64 0 then w.Clients' + w.Watchers' else distNodeCount w
+
 end vals
 
 section repr

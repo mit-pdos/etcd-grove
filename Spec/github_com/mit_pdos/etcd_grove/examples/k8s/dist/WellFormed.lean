@@ -32,10 +32,11 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [reg : EtcdGrove.k8s.CompactorRegistry]
+variable [package_sem : dist.Assumptions]
 
 /-- See the file header. -/
 abbrev WellFormed.spec : Prop :=
-  ∀ [dist.Assumptions] (v : dist.Deployment) (d : Deployment),
+  ∀ (v : dist.Deployment) (d : Deployment),
   crypto.fips140.GodebugFips140Off →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist ∗
       deploymentRepr v d }}
