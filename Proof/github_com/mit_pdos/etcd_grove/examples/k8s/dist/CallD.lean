@@ -101,6 +101,14 @@ def callPreD (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop) (eD eU : GoInte
   else iprop(∀ R m, |==> □ [∧list] sv ∈ c.K.kvs,
     ⌜Q R m = fun _ => iprop(True)⌝ ∨ kvReadAu sv (Q R m))
 
+/-- `callPreD` is `callPreG` at the dist families. -/
+theorem callPreD_eq (c : StoreCfg GF DObj) (okS : mvcc.Change → Prop) (eD eU : GoInterface) (x : Input)
+    (W : IProp GF) (Φ : KVState → IProp GF) (Q : w64 → w64 → KVState → IProp GF) :
+    callPreD c okS eD eU x W Φ Q = callPreG c x W Q (fun sv => k8sAu1D sv c okS (createStep x) Φ)
+      (fun sv => k8sAuRWD sv c okS (delStep (mkeyL x.Key') (preD x) (rejD eD x.HasReject' x.Reject')) W Φ)
+      (fun sv => k8sAuRWD sv c okS
+        (updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD eU x)) W Φ) := rfl
+
 /-- **`store.CreateG.spec`'s law for the family** (K8-18b): at the store's transaction (`OptimisticPut` of a
 key under `/registry/` and an encoding of the object), `k8sAu1D` is the client's update of etcd there, given
 that the share admits every change (`hokS`: the share of `/registry/` has no discipline, `etcd_dist.pfxOk`). -/

@@ -152,9 +152,6 @@ identity__TransformToStorage:
 newObj:
 #
 # the calls to the store (`call`, over the store's, `@`), `Apply`, the generator and `Check`
-etcd3_store__Create: @
-etcd3_store__Delete: @
-etcd3_store__GuaranteedUpdate: @
 etcd3_store__CreateG: @
 etcd3_store__DeleteG: @
 etcd3_store__GuaranteedUpdateG: @
@@ -173,9 +170,11 @@ errOut: IsTooLargeResourceVersion
 listOut: encodeItems
 preconditions:
 cachedObj:
-etcd3_call: errOut objOut storeKey splitKey preconditions validateFor cachedObj tryUpdateFor etcd3_store__Create etcd3_store__Delete etcd3_store__GuaranteedUpdate etcd3_store__Get listOptions listOut etcd3_store__GetList SelectionPredicate__Matches SelectionPredicate__Empty labelSel__Matches labelSel__Empty fieldSel__Matches fieldSel__Empty getAttrs meta_GetItemsPtr reflect_MakeSlice reflect_Copy reflect_Append decoder__DecodeListItem versioner__UpdateList
-# (K8-21) `call` on the shared KV, over the store's generic writes at the dist families
-etcd3_callD: errOut objOut storeKey splitKey preconditions validateFor cachedObj tryUpdateFor etcd3_store__CreateG etcd3_store__DeleteG etcd3_store__GuaranteedUpdateG etcd3_store__Get listOptions listOut etcd3_store__GetList SelectionPredicate__Matches SelectionPredicate__Empty labelSel__Matches labelSel__Empty fieldSel__Matches fieldSel__Empty getAttrs meta_GetItemsPtr reflect_MakeSlice reflect_Copy reflect_Append decoder__DecodeListItem versioner__UpdateList
+# (K8-59) `call`'s one proof is `call+G`'s (`call.specG`, over any update families); `call.spec` (in process)
+# and `callD.spec` (the shared KV) are its instances (`call.wp_proof`, `callD.wp_proof`)
+etcd3_call: etcd3_call+G
+etcd3_call+G: errOut objOut storeKey splitKey preconditions validateFor cachedObj tryUpdateFor etcd3_store__CreateG etcd3_store__DeleteG etcd3_store__GuaranteedUpdateG etcd3_store__Get listOptions listOut etcd3_store__GetList SelectionPredicate__Matches SelectionPredicate__Empty labelSel__Matches labelSel__Empty fieldSel__Matches fieldSel__Empty getAttrs meta_GetItemsPtr reflect_MakeSlice reflect_Copy reflect_Append decoder__DecodeListItem versioner__UpdateList
+etcd3_callD: etcd3_call+G
 newCache:
 # (7f-6 stage E) the cache with the watchers' map, the watchers' cache reads and writes
 newWCache:

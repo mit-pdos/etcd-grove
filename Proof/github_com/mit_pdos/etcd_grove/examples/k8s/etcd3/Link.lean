@@ -123,6 +123,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Main
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Model
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Serve
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.call
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.callG
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.callD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.orderByLinearization
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.runWatchD
@@ -1226,9 +1227,13 @@ theorem apimeta.wp_GetItemsPtr :
     EtcdGrove.apimeta.GetItemsPtr.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apimeta.GetItemsPtr.wp_proof
 
+theorem wp_callG [HasExt reflectExt] :
+    EtcdGrove.k8s_etcd3.call.specG (GF := GF) (hG := hG) :=
+  EtcdGrove.k8s_etcd3.call.wp_proofG wp_errOut wp_objOut wp_storeKey wp_splitKey wp_preconditions wp_validateFor wp_cachedObj wp_tryUpdateFor k8s.store.wp_CreateG k8s.store.wp_DeleteG k8s.store.wp_GuaranteedUpdateG k8s.store.wp_Get wp_listOptions wp_listOut k8s.store.wp_GetList k8s.storage.SelectionPredicate.wp_Matches k8s.storage.SelectionPredicate.wp_Empty labelSel.wp_Matches labelSel.wp_Empty fieldSel.wp_Matches fieldSel.wp_Empty wp_getAttrs apimeta.wp_GetItemsPtr reflect.wp_MakeSlice reflect.wp_Copy reflect.wp_Append decoder.wp_DecodeListItem versioner.wp_UpdateList
+
 theorem wp_call [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.call.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.call.wp_proof wp_errOut wp_objOut wp_storeKey wp_splitKey wp_preconditions wp_validateFor wp_cachedObj wp_tryUpdateFor k8s.store.wp_Create k8s.store.wp_Delete k8s.store.wp_GuaranteedUpdate k8s.store.wp_Get wp_listOptions wp_listOut k8s.store.wp_GetList k8s.storage.SelectionPredicate.wp_Matches k8s.storage.SelectionPredicate.wp_Empty labelSel.wp_Matches labelSel.wp_Empty fieldSel.wp_Matches fieldSel.wp_Empty wp_getAttrs apimeta.wp_GetItemsPtr reflect.wp_MakeSlice reflect.wp_Copy reflect.wp_Append decoder.wp_DecodeListItem versioner.wp_UpdateList
+  EtcdGrove.k8s_etcd3.call.wp_proof wp_callG
 
 theorem wp_watchEvents [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.watchEvents.spec (GF := GF) (hG := hG) :=
@@ -1324,7 +1329,7 @@ theorem wp_Main [HasExt reflectExt] :
 
 theorem wp_callD [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.callD.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.k8s_etcd3.callD.wp_proof wp_errOut wp_objOut wp_storeKey wp_splitKey wp_preconditions wp_validateFor wp_cachedObj wp_tryUpdateFor k8s.store.wp_CreateG k8s.store.wp_DeleteG k8s.store.wp_GuaranteedUpdateG k8s.store.wp_Get wp_listOptions wp_listOut k8s.store.wp_GetList k8s.storage.SelectionPredicate.wp_Matches k8s.storage.SelectionPredicate.wp_Empty labelSel.wp_Matches labelSel.wp_Empty fieldSel.wp_Matches fieldSel.wp_Empty wp_getAttrs apimeta.wp_GetItemsPtr reflect.wp_MakeSlice reflect.wp_Copy reflect.wp_Append decoder.wp_DecodeListItem versioner.wp_UpdateList
+  EtcdGrove.k8s_etcd3.callD.wp_proof wp_callG
 
 theorem wp_runWatchD [HasExt reflectExt] :
     EtcdGrove.k8s_etcd3.runWatchD.spec (GF := GF) (hG := hG) :=

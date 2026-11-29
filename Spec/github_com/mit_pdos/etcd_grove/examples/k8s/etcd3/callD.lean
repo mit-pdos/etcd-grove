@@ -4,8 +4,8 @@
 (`callPreD`, `Proof/.../k8s/dist/CallD.lean`: `k8sAu1D`, `k8sAuRWD`, the client's update of etcd at the store's
 transaction, for every transaction the share `okS` takes) in place of the in-process ones (`k8sAu1`, `k8sAuRW`,
 whose atomic precondition hands the store `kvWf`/`kvSeen` at etcd's state, which only the store's catch-up
-gives on the shared KV). A `Get`'s and a list's updates are `call.spec`'s. Its proof needs the store's write specs
-over the families (K8-7's next step); `Serve`'s dist proof takes it as its callee. The share admits every
+gives on the shared KV). A `Get`'s and a list's updates are `call.spec`'s. An instance of `call`'s one spec,
+`call.specG` (K8-59: `callD.wp_proof`, `Proof/.../etcd3/callD.lean`); `Serve`'s dist proof takes it as its callee. The share admits every
 change (`∀ ch, okS ch`, K8-19): `OpOkD` asks it of each transaction the store fires, and the deployment's
 `/registry/` share has `okS = etcd_dist.pfxOk regP`, which holds of every change.
 -/

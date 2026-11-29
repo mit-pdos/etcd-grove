@@ -131,6 +131,25 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-11-29: `callD.spec` -- a twin of `call.spec`; one general spec `call.specG`, proved once (k8s-dist K8-59)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/callD.lean`, `callD.spec` (K8-17), beside
+  `call.lean`'s `call.spec`: the same Go function `call` (`k8setcd3.go`; there is no Go `callD`), the same premises
+  and post, only the write updates differ (`callPreD`'s dist families `k8sAu1D`/`k8sAuRWD` for `callPre`'s
+  `k8sAu1`/`k8sAuRW`).
+- **Defect.** Two proofs of one function (`call.wp_proof` 1071 lines, `callD.wp_proof` 1086, identical up to the
+  families and their laws), against "One spec per function".
+- **Change.** New `call.specG` (`Spec/.../etcd3/callG.lean`, as the `store.*G` specs): the write updates abstract
+  families `UC` (one-shot), `UD`, `UU` (persistent) in `callPreG` (`Calls.lean`), given the laws the store's
+  generic writes need (`store.CreateG.spec`'s at the driver's key and object, `RWLaws` at its delete and update
+  steps); premises and post otherwise `call.spec`'s. `call.wp_proofG` (`Proof/.../callG.lean`, the former
+  `callD.lean` proof with the families abstract) is the one proof; `call.wp_proof` (in process: `callPre_eq`,
+  `k8sAu1_kvAu1`, `k8sAuRW_laws`) and `callD.wp_proof` (`k8s_dist.callPreD_eq`, `k8sAu1D_optPut`, `k8sAuRWD_laws`)
+  are its instances, each taking `call.specG` as its one callee. `call.spec` and `callD.spec` unchanged
+  (textually); `Link` (`etc/gen-link.py --k8setcd3`): `wp_call := call.wp_proof wp_callG`, `wp_callD := callD.wp_proof
+  wp_callG`. Net about -1000 lines.
+- **Decision.** The user (2026-11-29, via etcd-grove-03): the K8 branch's twins collapse before it lands.
+
 ## 2026-11-29: `kv.Get.specO` -- a twin of `kv.Get.spec`; collapsed to one proof (k8s-dist K8-58)
 
 - **Spec.** `Spec/go_etcd_io/etcd/client/v3/kv__GetO.lean`, `kv.Get.specO` (K8-25), beside `kv__Get.lean`'s

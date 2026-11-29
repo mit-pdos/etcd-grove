@@ -533,6 +533,26 @@ def callPre (c : StoreCfg GF DObj) (eD eU : GoInterface) (x : Input) (W : IProp 
   else iprop(∀ R m, |==> □ [∧list] sv ∈ c.K.kvs,
     ⌜Q R m = fun _ => iprop(True)⌝ ∨ kvReadAu sv (Q R m))
 
+/-- **What `call` needs for the input `x`, over any update families** (`call.specG`): `callPre`'s shape,
+with the caller's update at each member an abstract `UC γv` (a `Create`'s, one-shot), `UD γv` (a
+`Delete`'s) or `UU γv` (a `GuaranteedUpdate`'s); a `Get`'s maker of read updates as `callPre`'s. In process
+the families are `k8sAu1`/`k8sAuRW` (`callPre_eq`); on the shared KV `k8s_dist.k8sAu1D`/`k8sAuRWD`. -/
+def callPreG (c : StoreCfg GF DObj) (x : Input) (W : IProp GF) (Q : w64 → w64 → KVState → IProp GF)
+    (UC UD UU : KVNames → IProp GF) : IProp GF :=
+  if x.Kind' = W64 0 then iprop([∧list] sv ∈ c.K.kvs, UC sv)
+  else if x.Kind' = W64 1 then iprop(W ∗ [∗list] sv ∈ c.K.kvs, UD sv)
+  else if x.Kind' = W64 2 then iprop(W ∗ [∗list] sv ∈ c.K.kvs, UU sv)
+  else iprop(∀ R m, |==> □ [∧list] sv ∈ c.K.kvs,
+    ⌜Q R m = fun _ => iprop(True)⌝ ∨ kvReadAu sv (Q R m))
+
+/-- `callPre` is `callPreG` at the in-process families. -/
+theorem callPre_eq (c : StoreCfg GF DObj) (eD eU : GoInterface) (x : Input) (W : IProp GF)
+    (Φ : KVState → IProp GF) (Q : w64 → w64 → KVState → IProp GF) :
+    callPre c eD eU x W Φ Q = callPreG c x W Q (fun sv => k8sAu1 sv c (createStep x) Φ)
+      (fun sv => k8sAuRW sv c (delStep (mkeyL x.Key') (preD x) (rejD eD x.HasReject' x.Reject')) W Φ)
+      (fun sv => k8sAuRW sv c
+        (updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD eU x)) W Φ) := rfl
+
 /-- **What the caller learns at the state `σ` the answer comes from**: its update's result (a
 write), or the read's (a `Get`, at `σ`'s revision and the key's mod revision). -/
 def callAt (x : Input) (Φ : KVState → IProp GF) (Q : w64 → w64 → KVState → IProp GF)
