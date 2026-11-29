@@ -41,7 +41,7 @@ def neg (s : Int) : Int := -s
 partial def pol (rs : NameSet) (target : Name) (e : Expr) (s : Int) (fuel : Nat) (path : List Name := []) : MetaM Pols := do
   let e ← instantiateMVars e
   if !(e.getUsedConstants.any rs.contains) then return #[]
-  if fuel == 0 then return #[(0, path)]
+  if fuel == 0 then return #[(2, path)]
   let fuel := fuel - 1
   match e with
   | .mdata _ b => pol rs target b s fuel path
@@ -80,6 +80,16 @@ partial def pol (rs : NameSet) (target : Name) (e : Expr) (s : Int) (fuel : Nat)
     if c == `Not then
       return ← pol rs target args[0]! (neg s) fuel path
     if sn.endsWith "Wp.wp" then return ← mono 1
+    if c == `ite || c == `dite then return ← mono 2
+    if (← Meta.isMatcher c) then
+      if let some info ← Meta.getMatcherInfo? c then
+        return ← mono info.numAlts
+    if c == `Iff || c == `Eq || c == `Ne then
+      let mut out := #[]
+      for a in args do
+        let p ← pol rs target a s fuel path
+        out := out ++ p.map (fun (_, q) => ((0 : Int), `Iff :: q))
+      return out
     if (sn.splitOn "bigSep").length > 1 || (sn.splitOn "bigOp").length > 1 then return ← mono 2
     if let some e' ← unfoldDefinition? e then
       return ← pol rs target (← whnfCore e') s fuel (c :: path)
@@ -117,11 +127,11 @@ def main (args : List String) : IO UInt32 := do
       let st : Core.State := { env }
       try
         let (ps, _) ← (MetaM.run' (pol rs target a.type 1 400)).toIO ctx st
-        let plus := ps.any (·.1 == 1); let minus := ps.any (·.1 == -1); let unk := ps.any (·.1 == 0)
-        IO.println s!"POL {n} [{m}] {if plus then "+" else ""}{if minus then "-" else ""}{if unk then "?" else ""}"
+        let plus := ps.any (·.1 == 1); let minus := ps.any (·.1 == -1); let unk := ps.any (·.1 == 0); let fuelOut := ps.any (·.1 == 2)
+        IO.println s!"POL {n} [{m}] {if plus then "+" else ""}{if minus then "-" else ""}{if unk then "?" else ""}{if fuelOut then "F" else ""}"
         let mut seen : Std.HashSet String := {}
         for (sg, q) in ps do
-          let line := s!"  {if sg == 1 then "+" else if sg == -1 then "-" else "?"} {" < ".intercalate ((q.reverse.map toString).filter (fun _ => true))}"
+          let line := s!"  {if sg == 1 then "+" else if sg == -1 then "-" else if sg == 2 then "F" else "?"} {" < ".intercalate ((q.reverse.map toString).filter (fun _ => true))}"
           unless seen.contains line do
             seen := seen.insert line
             IO.println line
