@@ -875,6 +875,17 @@ optional trailing argument keeps every `walFoldChkFrom σ L` in statements as is
 compose folds (`walCommitLeFrom_append`, the `take n` prefixes) need the flag after the prefix and are false at
 `false` in general, so they must take it explicitly.
 
+Go citations (`server/storage/wal/wal.go` at `fff4e9f06`, merged from R3-13's task 0): `discarded` starts
+`false` (`:558`); set only at a snapshot record of the start's index above the commit read so far (`:667`,
+`:673-675`, with `ents = ents[:0]`); reset by a pending entry at or below the start (`:586-588`, with
+`ents = ents[:0]`); while set, a pending entry past the end of `ents` is dropped, `w.enti` still set (`:594-597`),
+else `ErrSliceOutOfRange` (`:598-612`); records of other indexes are ignored. `readEnt` is `:586-612` point for
+point; `walSnapDisc` at `m = b` is `:673-675`, below the base a no-op. The case "above the base within the commit"
+(flag off) has no Go step: it is the fresh fold's (`walRead`'s) device before the start's first record, where the
+Go's flag is `false` and `walSnapDisc` gives `commit < M` on both folds; from that record on the two flags agree.
+Decision (coordinator, 2026-11-29): this text stays; before the start's first record faithfulness rests on
+`walCommitLe`, as the entries' already did, and the axiom review checks `walCommitLe` on every admitted history.
+
 ### Build (fk-lean2, target `…storage.WalEncFold`)
 
 `WalHist` and everything up to `WalNorm` build; 7 errors in `WalNorm.lean:206-221` (the `readEnt` fold's
@@ -953,3 +964,38 @@ Then `WalEncFold` (`goOp_sim_ok`, `goOp_sim_complete` with `∃ d'`), `WAL__Read
 ~34 files (`etc/importers.py --uses walFoldChkFrom`/`readEnt`). No `sorry` added; no axiom or trusted text changed by
 R3-13. Edit loop: `/shared/tmp/claude-0/-shared-etcd-grove/7b886a2f-34a1-4069-98ad-c4f614dc605c/scratchpad/r13lc.sh FILE -q -a`
 (rsyncs FILE and `$SYNC` to the fk-lean2 worktree and runs `etc/lean-check.py` there).
+
+## R3-14 (2026-11-29): the proof port through the pure layer; `WAL__ReadAll` started
+
+Commits `18ea873a52`, `7befdca77d` and the WIP after them (pushed). No axiom, no trusted text changed; no `sorry` added.
+
+**Done (each file `etc/lean-check.py -a --fast` clean on fk-lean2).**
+- `WalHistLemmas`: `readEnt_pair` restated (fresh at `b`, fixed at `M` flag `false`: `walEntsPre` in, `x'.1 = x.1.drop (M-b) ∨
+  b + |x.1| < M` and `x'.2 = false` out; the drop case lands in the second disjunct); `readEnts_sync` its fold;
+  `readEnt_false`/`readEnts_false` (a fold from flag `false` stays `false`); `walPairSt M τ τ' L d d'` = the old
+  disjunction `∧ d' = false ∧ (τ.b = M → d = false)`; `walSaveSnap_pairSt`, `walFoldChk_sim` over `d d'` (at the
+  first record of `M` the flags agree by `walSnapDisc`); `walReadFrom_eq` (prefix via `walFoldChkD`).
+  New: `walFoldChkD_append`, `walFoldChkD_from`, `walFoldChkD_of_from`.
+- `WalEncFold`: `goOp_sim_ok` concludes `walFoldChkD σ (L.filter _) st.disc = some (σ', st'.disc)` (the loop's
+  `discarded` is the fold's flag exactly); `goOp_sim_complete` takes `walFoldChkD … = some (σ', d')` and gives the
+  loop's state with `disc := d'`; `raStep_segs_ok`/`_complete`, `readAllFold_from(_complete)`, `readAllFold_zero`,
+  `walFoldChkFrom_nosnap` (over `d`), `walReadAt_zero_eq`, `walSaveSnap_at` fixed.
+- `WalLinkPure` (`readEnt_map`/`foldlM_readEnt_map` over the pair, `walFoldChkFrom_map`/`_b_ge`/`_prefix`/
+  `_filter_keep` over `d`; `_prefix` now gives `∃ d'` for the rest, its 3 callers adjusted), `WalReadAllPost`
+  (`walFoldChkFrom_congr` over `d`; `walReadsBack_save`'s `hent` now for every flag: no caller),
+  `WalEncFoldPend` (`flushP` over `(ents, disc)`), `wal/ReadAllPure`, `ReadAllOk`, `ReadAllLoopP`
+  (`rdLoopP_flushStep` with the pair), `WalRecs`, `WalRecsH`, `ReadAllLoop` check.
+
+**`WAL__ReadAll` (in progress).** The outer invariant has `"Hdisc" ∷ discarded_ptr ↦ st.disc`; the flush loop's
+`HF` has `(dsc : Bool)`, `"Hdisc" ∷ discarded_ptr ↦ dsc` and the fold at `{ st with ents := ents, disc := dsc }`.
+The "at or below the start" case checks (to line ~1550). Next error: `:1552` (`simp` made no progress), the
+offset branch: the Go now tests `offset > len(ents) && discarded` first (`:594-597`: `w.enti = e.Index`,
+`continue`). Add a `wp_if_destruct` for it before the `ErrSliceOutOfRange` one: in the drop case `readEnt` gives
+`some (ents, true)` (`hre` with `dsc = true`), `rdLoopP_flushStep` gives the step, `iexists jf + 1, el, ents, entsv,
+esL, e.Index', true`; in the other case `dsc = false` or `offset ≤ len`, then the old proof (its `hre` with `dsc`).
+Then the snapshot arm (set `disc` with `ents`), the rest of the file, and the remaining importers:
+`etcdserver/{InvRestart,InvWalCrash,InvWalCrashLaws,InvWalCrashPure,RnNewStorage,SrvCrash,WalApi}` and WalTester's
+`Defs`, `MemberSim`, `ReadsBack`, `RefLemmas`, `SimFold`, `readEnt`, `walFoldChk`, `walReadFrom` (spec and proof
+files `readEnt`/`walFoldChk` are WalTester's ref model: its `readEnt` must take the pair state, a `ref.go` change).
+Edit loop as before (`r13lc.sh FILE -q -a --fast`, `SYNC=` for changed imports).
+
