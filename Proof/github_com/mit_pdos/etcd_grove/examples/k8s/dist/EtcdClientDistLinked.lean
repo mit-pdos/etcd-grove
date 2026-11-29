@@ -10,7 +10,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.EtcdClientDist
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.KvLinked
-public import Proof.go_etcd_io.etcd.client.v3.kv__GetO
+public import Proof.go_etcd_io.etcd.client.v3.kv__Get
 public import Proof.go_etcd_io.etcd.client.v3.Link
 
 @[expose] public section

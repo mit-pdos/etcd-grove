@@ -1,9 +1,9 @@
 /-
 `(*clientv3.kv).Get(ctx, key, opts...)` with the reply owned (K8-25): `kv.Get.spec` with `rangeRespMsgO`
 in place of `rangeRespMsg`, what `kv.Do.spec` gives (`kv.Get.spec` persists it, which a caller that
-takes the reply's key-value slice, `kubernetes.Client.Get`/`List` over `listRespIs`, cannot use). A
-variant of `kv__Get.lean`'s spec, proved from the same callees (`kv.Get.wp_proofO`), not linked by
-`etc/gen-link.py`. Lean-first (no Rocq counterpart).
+takes the reply's key-value slice, `kubernetes.Client.Get`/`List` over `listRespIs`, cannot use). The one
+proved spec of `kv.Get` (`kv.Get.wp_proofO`, in `Proof/.../kv__Get.lean`); `kv.Get.spec` is its corollary
+(`kv.Get.spec_of_specO`: `rangeRespMsgO_persist`). Not linked by `etc/gen-link.py`. Lean-first (no Rocq counterpart).
 -/
 module
 
@@ -16,7 +16,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI go_etcd_io.etcd.api.v3 client
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 client
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -47,6 +47,31 @@ abbrev kv.Get.specO : Prop :=
             m.count = txn.srvCount (rangeWireOf (opGetModel key opts)) (σ.at (σ.readRev (rangeWireOf (opGetModel key opts)).base.rev)).kvs true ∧
             m.hdr.revision = W64 (σ.rev : Int) ∧ kvRevFits σ.rev ∧ kvLogOk σ⌝) ∨
         (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ kvErr err))) }}
+
+/-- **`kv.Get.spec` is a corollary**: the reply's message persisted (`rangeRespMsgO_persist`). -/
+theorem kv.Get.spec_of_specO (h : kv.Get.specO (GF := GF) (hG := hG)) : kv.Get.spec (GF := GF) (hG := hG) := by
+  intro api γ dup ci cd key sl gs R Q
+  iintro %Φ Hpre HΦ
+  iapply wp_fupd
+  iapply (h api γ dup ci cd key sl gs R Q) $$ Hpre
+  inext
+  iintro %resp %err ⟨Hlt, HR, Hout⟩
+  icases Hout with (⟨%He, %m, %σ, Hm, HQ, %Hs⟩ | Herr)
+  · imod rangeRespMsgO_persist _ _ $$ Hm with #Hm
+    imodintro
+    iapply HΦ
+    iframe Hlt HR
+    ileft
+    isplitl []
+    · ipureintro; exact He
+    iexists m, σ
+    iframe Hm HQ
+    ipureintro; exact Hs
+  · imodintro
+    iapply HΦ
+    iframe Hlt HR
+    iright
+    iexact Herr
 
 end spec
 

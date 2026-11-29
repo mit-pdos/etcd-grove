@@ -131,6 +131,17 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-11-29: `kv.Get.specO` -- a twin of `kv.Get.spec`; collapsed to one proof (k8s-dist K8-58)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/v3/kv__GetO.lean`, `kv.Get.specO` (K8-25), beside `kv__Get.lean`'s
+  `kv.Get.spec`.
+- **Defect.** A second proof `kv.Get.wp_proofO` (`Proof/.../kv__GetO.lean`) beside `kv.Get.wp_proof`, against "One
+  spec per function". `specO` is the stronger (the reply owned, `rangeRespMsgO`; `spec` persists it).
+- **Change.** No statement changes. `kv.Get.wp_proofO` (moved into `Proof/.../kv__Get.lean`) is the one proof;
+  `kv.Get.wp_proof` is `kv.Get.spec_of_specO (kv.Get.wp_proofO ...)`, the corollary (`Spec/.../kv__GetO.lean`:
+  `rangeRespMsgO_persist` under `wp_fupd`), same callees, so `Link`s are unchanged; `Proof/.../kv__GetO.lean` deleted.
+- **Decision.** K8-58 on the coordinator's instruction (twin audit).
+
 ## 2026-11-29: `RunLin2.specChk` -- a twin of `RunLin2.spec`; collapsed to one proof (k8s-dist K8-58)
 
 - **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/RunLin2Chk.lean`, `RunLin2.specChk`, and
