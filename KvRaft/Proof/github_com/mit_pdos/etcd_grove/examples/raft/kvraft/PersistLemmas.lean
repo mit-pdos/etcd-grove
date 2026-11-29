@@ -9,9 +9,12 @@ takes, over the replica's file invariant (`kdFileInvK`), for the image `M`, with
   The old contents hold `S`. The new ones hold `S` too (`pb = none`) or the batch's state `S2`, whose
   *enter* (`readyEnter`, with its saved results) moves into the invariant;
 * at the directory's sync (`durWriteSync`, with the crash token and a later credit), the window
-  closes. A batch in the invariant is entered there with the caller's `nodeRunning`: the durable
-  state moves to `S2`, and its results are left at `γb` (`kdPendOut`, what `dmu`'s `fired` phase holds).
-  The writer then holds `kdWriter ph.fl S' (some M)`.
+  closes. A batch in the invariant moves there with the caller's `nodeRunning`: the durable state
+  moves to `S2`, the batch entered (`readyEnterAt_live`) or cut further (`readyEnterAt_cut`), and the
+  move's results are left at `γb` (`kdPendOut`). The writer then holds `kdWriter ph.fl S' (some M)`.
+
+(2026-11-29, #66) The pending batch is at a write point (`readyEnterAt`), and the write completes it
+or cuts it (`KdMove`): `run` writes a `Ready` as several images (`saveReady`), each a write here.
 -/
 module
 
@@ -58,15 +61,17 @@ def pbW (γr : GName) : Option (GName × RaftState × Qp) → Option (GName × R
   | none => none
   | some (γb, S2, q') => some (γb, S2, q', γr)
 
-/-- **The pending batch a write takes**: nothing, or a batch from `S` to `S2`, its *enter*, the share
-`q'` of `nodeRunning` that waits with it (raft's `readyCrashEnter` needs it), and its results' saved
-proposition at `γb`. -/
+/-- **The pending batch a write takes**: nothing, or a batch at a write point `wp` whose cut is `S`,
+moved by the write to `S2` (`KdMove`), the share `q'` of `nodeRunning` that waits with it (raft's
+crash laws need it), and the move's results' saved proposition at `γb`. -/
 def kdPendIn (γ : KdNames) (id : w64) (n : NodeH) (S : RaftState) :
     Option (GName × RaftState × Qp) → IProp GF
   | none => iprop(emp)
-  | some (γb, S2, q') => iprop(∃ (st st' : NodeDriverState) (ms : List QMsg),
-      readyEnter n γ.r.cluster kdRaftN id st st' ms ∗ nodeRunning n γ.r.cluster kdRaftN q' ∗
-      savedPropOwn γb DFrac.discard (kdBatchRes γ id n st' ms) ∗ ⌜st.durable = S ∧ st'.durable = S2⌝)
+  | some (γb, S2, q') => iprop(∃ (st st' : NodeDriverState) (ms : List QMsg) (wp : WritePt)
+        (mv : KdMove),
+      readyEnterAt n γ.r.cluster kdRaftN id st st' ms wp ∗ nodeRunning n γ.r.cluster kdRaftN q' ∗
+      savedPropOwn γb DFrac.discard (kdMoveRes γ id n st st' ms mv) ∗
+      ⌜st.cutState st' wp = S ∧ kdMoveTo st st' mv = S2 ∧ kdMoveOk st st' wp mv⌝)
 
 /-- The record a pending batch leaves in the file's invariant (`kdBatchRec`), at the writer's node. -/
 def kdPendRec (γ : KdNames) (id : w64) (x : CrashNames) (n : NodeH) (S : RaftState) :
@@ -177,11 +182,11 @@ theorem kd_writeAU (γ : KdNames) (id : w64) (n : NodeH) (ph : KdDmuNames) (q : 
         simp only [pbW]
         rw [show pbTarget S (some (γb, S2, q')) = S2 from rfl] at hS
         iunfold kdPendIn at Hpend
-        icases Hpend with ⟨%st, %st', %ms, Henter, Hrun', #Hsv, %Hst⟩
+        icases Hpend with ⟨%st, %st', %ms, %wp, %mv, Henter, Hrun', #Hsv, %Hst⟩
         iexists n
         isplitl [Henter Hrun']
         · iunfold kdBatchRec
-          iexists st, st', ms
+          iexists st, st', ms, wp, mv
           iframe Harm Henter Hrun' Hsv
           ipureintro; exact Hst
         isplitr
@@ -280,22 +285,41 @@ theorem kd_writeAU (γ : KdNames) (id : w64) (n : NodeH) (ph : KdDmuNames) (q : 
       iapply Hiff $$ Hrec
     imod lc_fupd_elim_later $$ Hlc' Hrec' with Hrec
     iunfold kdBatchRec at Hrec
-    icases Hrec with ⟨%st, %st', %ms, -, Henter, Hrun', #Hsv, %Hst⟩
-    obtain ⟨Hst1, Hst2⟩ := Hst
-    ihave HrS : raftState γ.r.cluster id st.durable $$ [HrS]
+    icases Hrec with ⟨%st, %st', %ms, %wp, %mv, -, Henter, Hrun', #Hsv, %Hst⟩
+    obtain ⟨Hst1, Hst2, Hmv⟩ := Hst
+    ihave HrS : raftState γ.r.cluster id (st.cutState st' wp) $$ [HrS]
     · rw [Hst1]; iexact HrS
-    iunfold readyEnter at Henter
-    icases Henter with ⟨Henter, -⟩
-    iunfold readyEnterLive at Henter
-    imod Henter $$ %(DurFs.durAuMask \ ↑(kdRepN .@ uint.nat id)) %q' %(kdRaftN_sub_durAu id) Hnc
-      [$HrS $Hrun'] with ⟨Hnc, HrS, Hrun', Hdrv, Hmsgs⟩
+    -- the move: the batch entered, or cut further
+    ihave Hmove : iprop(|={DurFs.durAuMask \ ↑(kdRepN .@ uint.nat id)}=> notCrashed ∗
+        raftState γ.r.cluster id S2 ∗ nodeRunning n γ.r.cluster kdRaftN q' ∗
+        kdMoveRes γ id n st st' ms mv) $$ [Henter Hnc HrS Hrun']
+    · cases mv with
+      | live =>
+        imod readyEnterAt_live n γ.r.cluster kdRaftN id st st' ms wp _ q' (kdRaftN_sub_durAu id)
+          $$ Henter Hnc [$HrS $Hrun'] with ⟨Hnc, HrS, Hrun', Hdrv, Hmsgs⟩
+        imodintro
+        simp only [kdMoveTo] at Hst2
+        rw [← Hst2]
+        iframe Hnc HrS Hrun'
+        simp only [kdMoveRes, kdBatchRes]
+        iframe Hdrv Hmsgs
+      | cut wp' =>
+        obtain ⟨Hc, Hle⟩ := Hmv
+        imod readyEnterAt_cut n γ.r.cluster kdRaftN id st st' ms wp wp' _ q' (kdRaftN_sub_durAu id)
+          Hc Hle $$ Henter Hnc [$HrS $Hrun'] with ⟨Hnc, Hent', HrS, Hrun'⟩
+        imodintro
+        simp only [kdMoveTo] at Hst2
+        rw [← Hst2]
+        iframe Hnc HrS Hrun'
+        simp only [kdMoveRes]
+        iexact Hent'
+    imod Hmove with ⟨Hnc, HrS, Hrun', Hres⟩
     imod ghostVar_update_halves ((S2, ⟨some (encStor M), none⟩, none) : KdWv) ph.fl.wr _ _
       $$ Hwr Hwv with ⟨Hwr, Hwv⟩
     imod Hclose $$ [HrS Hds Hwv Hfh] with -
     · inext
       iunfold kdFileBody
       iexists S2, ⟨some (encStor M), none⟩, none
-      rw [Hst2]
       iframe Hds Hwv
       ileft
       iframe HrS
@@ -306,16 +330,14 @@ theorem kd_writeAU (γ : KdNames) (id : w64) (n : NodeH) (ph : KdDmuNames) (q : 
     imodintro
     iframe Hnc
     rw [show pbQ q (some (γb, S2, q')) = q' from rfl]
-    iapply HK $$ [Hwr] Hrun' [Hdrv Hmsgs]
+    iapply HK $$ [Hwr] Hrun' [Hres]
     · iunfold kdWriter
       rw [show kdFileVal (some M) = some (encStor M) from rfl,
         show pbTarget S (some (γb, S2, q')) = S2 from rfl]
       iexact Hwr
     · iunfold kdPendOut
-      iexists kdBatchRes γ id n st' ms
-      iframe Hsv
-      iunfold kdBatchRes
-      iframe
+      iexists kdMoveRes γ id n st st' ms mv
+      iframe Hsv Hres
 
 end lemmas
 

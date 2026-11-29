@@ -48,8 +48,9 @@ theorem create_ok (M : StorFile) (i : w64) (co : Option ConfStateM) (bs : List w
   obtain ⟨⟨Hsw, Hew, Hel⟩, Hp61, Hlen, Hidx, Hps, Hsl, Hpc, Hcl, Htie⟩ := Hok
   have Hi0 : i ≠ W64 0 := by intro h; subst h; word
   have Hpi : uint.nat M.prev ≤ uint.nat i := by word
-  refine ⟨⟨⟨⟨Hcw, Hbs⟩, Hew, Hel⟩, Hp61, Hlen, Hidx, ?_, ?_, Hpc, Hcl, ?_⟩, ?_⟩
+  refine ⟨⟨⟨⟨Hcw, Hbs⟩, Hew, Hel⟩, Hp61, Hlen, Hidx, ?_, ?_, ?_, Hcl, ?_⟩, ?_⟩
   · simp only [imgCreateSnapshot, memSnapMade]; word
+  · simp only [imgCreateSnapshot, memSnapMade]; omega
   · simp only [imgCreateSnapshot, memSnapMade]; omega
   · exact ⟨Htie.1, rfl⟩
   · intro S Hh
@@ -59,7 +60,7 @@ theorem create_ok (M : StorFile) (i : w64) (co : Option ConfStateM) (bs : List w
     · intro sv hsv
       simp only [Hi0, ↓reduceIte, Option.some.injEq] at hsv
       rw [← hsv]
-      exact ⟨Hpi, Hc⟩
+      exact ⟨Hpi, by simp only [memSnapMade]; omega⟩
     · intro _; simp only [Hi0, ↓reduceIte, Option.isSome_some]
 
 /-- The term `imgTermAt` reads past the log's start is the entry's there. -/
@@ -92,7 +93,7 @@ theorem compact_ok (M : StorFile) (x : w64)
     simp only [imgCompact]; omega
   · simp only [imgCompact]; word
   · simp only [imgCompact, List.length_drop]; omega
-  · simp only [imgCompact]; word
+  · simp only [imgCompact]; omega
   · simp only [imgCompact, List.length_drop]; omega
   · refine ⟨fun h => by simp only [imgCompact] at h; rw [h] at Hpx; word, ?_⟩
     simp only [imgCompact]
@@ -110,7 +111,7 @@ theorem compact_ok (M : StorFile) (x : w64)
     simp only [kdContents, StorContents.b, StorContents.commit, Hs0, ↓reduceIte] at H1 H2 H3 H4 H5 H6 H7 H8 H9
     obtain ⟨H8a, H8b⟩ := H8 _ rfl
     simp only [kdContents, imgCompact, Hs0, ↓reduceIte]
-    refine ⟨by word, ?_, ?_, H4, H5, Hxc, H7, ?_, ?_⟩
+    refine ⟨by word, ?_, ?_, H4, H5, Nat.le_trans Hxc H7, H7, ?_, ?_⟩
     · -- the term at `x`: `S`'s entry there, which the image's entries are
       have HSb : uint.Z S.base.index' ≤ uint.Z M.prev := H1
       obtain ⟨e, he⟩ : ∃ e, M.ents[uint.nat x - uint.nat M.prev - 1]? = some e :=
@@ -134,13 +135,25 @@ theorem compact_ok (M : StorFile) (x : w64)
       exact ⟨Hx, H8b⟩
     · intro _; rfl
 
-/-- A stored snapshot is at most the stored commit index. -/
-theorem holds_snap_commit (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdContents (some M)))
-    (h0 : M.snap.Metadata'.Index' ≠ W64 0) :
-    uint.nat M.snap.Metadata'.Index' ≤ uint.nat M.hs.Commit' := by
-  have H8 := Hh.2.2.2.2.2.2.2.1
-  simp only [kdContents, h0, ↓reduceIte] at H8
-  exact (H8 _ rfl).2
+/-- (2026-11-29, #66: until then `holds_snap_commit`, at most the stored commit index) The image's
+snapshot is at most the driver's commit index. -/
+theorem img_snap_le_c (M : StorFile) (c : HardStateM) (Hok : KdFileOk M) (Hc : KdImgC M c) :
+    uint.nat M.snap.Metadata'.Index' ≤ uint.nat c.Commit' := by
+  have H7 := Hok.2.2.2.2.2.2.1
+  obtain ⟨⟨-, -, h1⟩, h2⟩ := Hc
+  omega
+
+/-- (2026-11-29, #66) The image's record of the driver's hard state over a change of the image that
+keeps its hard state and does not raise its log's start past its commit index. -/
+theorem kdImgC_transport (M M' : StorFile) (c : HardStateM) (Hc : KdImgC M c) (hh : M'.hs = M.hs)
+    (hp : uint.nat M'.prev ≤ uint.nat M.prev ∨ uint.nat M'.prev ≤ uint.nat M.hs.Commit') :
+    KdImgC M' c := by
+  obtain ⟨⟨h1, h2, h3⟩, h4⟩ := Hc
+  refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
+  · rw [hh]; exact h1
+  · rw [hh]; exact h2
+  · rw [hh]; exact h3
+  · omega
 
 end pure
 
@@ -165,18 +178,6 @@ theorem kdPhaseInv_transport (γ : KdNames) (id : w64) (n : NodeH) (ph : GName) 
     iintro ⟨Hph, %Hh⟩
     iframe Hph
     ipureintro; exact H _ Hh
-  | waiting st st' ms γb =>
-    simp only [kdPhaseInv]
-    iintro ⟨Hph, Hsv, Hen, %Hh⟩
-    iframe Hph Hsv Hen
-    ipureintro; exact ⟨Hh.1, H _ Hh.2⟩
-  | fired γb =>
-    simp only [kdPhaseInv]
-    iintro ⟨Hph, HR, %Hh⟩
-    iframe Hph
-    isplitl [HR]
-    · iexact HR
-    ipureintro; exact H _ Hh
 
 /-- **The phase holds some durable state** in the image. -/
 theorem kdPhaseInv_holds (γ : KdNames) (id : w64) (n : NodeH) (ph : GName) (S : RaftState)
@@ -189,20 +190,6 @@ theorem kdPhaseInv_holds (γ : KdNames) (id : w64) (n : NodeH) (ph : GName) (S :
     iintro ⟨Hph, %Hh⟩
     iframe Hph
     ipureintro; exact ⟨⟨_, Hh⟩, Hh⟩
-  | waiting st st' ms γb =>
-    simp only [kdPhaseInv]
-    iintro ⟨Hph, Hsv, Hen, %Hh⟩
-    iframe Hph Hsv Hen
-    ipureintro; exact ⟨⟨_, Hh.2⟩, Hh⟩
-  | fired γb =>
-    simp only [kdPhaseInv]
-    iintro ⟨Hph, HR, %Hh⟩
-    iframe Hph
-    isplitr
-    · ipureintro; exact ⟨_, Hh⟩
-    isplitl [HR]
-    · iexact HR
-    ipureintro; exact Hh
 
 /-- **The image's term at a frozen index** (2026-11-01, stage II (h)): past the log's start, at most
 the frozen bound `fz` and the last index, the image's entry is the `MemoryStorage`'s frozen one. -/
