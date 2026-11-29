@@ -429,3 +429,27 @@ holds there or the restriction must be `S.getD b 0 = 0` instead (enough for `Tai
 (c) `RzRep.walAbsD_rzStartT` (Repair); (d) `RzGrow.rzGrow_pure` (`ZeroToEnd`'s growth back). Also
 `PastZ.winShape` (`Handle.lean`; give it `NoRzW`, its one user `TailStepW.lean:335` is the writer past the
 size) and `TailFinW.lean:246`. Then §10 (3)-(5) as before.
+
+## 12. W1-K (2026-11-29): §11 committed, `WinShape` restricted; START HERE for the next agent
+
+**Done (two commits, each builds `…storage.wal.Link` on fk-lean2: `~/eg/logs/w1k-3.log`, `w1k-6.log`).**
+Internal only: no trusted text, no axiom/sorry/opaque, no top-level statement.
+- `6eae0c6633`: W1-J's edits (§11) finished: `walsOk_append`'s `getLast?` of `unpurge` proved by cases;
+  `laysResF_meta` (`Append.lean`) wraps `segsResF_meta` over `laysResF` (iframe does not unfold it).
+- `271f45d3b1`: `WinShape`'s resize case is `q.1 = 0 ∧ q.2 ∈ rz ∧ S.getD b 0 = 0` (decided by etcd-grove-03:
+  the weaker form, all `tailShape_win`'s `pos` needs). `WinShape.snoc` takes `b < |S| ∨ rz = []`
+  (`WinCands.snoc` passes the commit's `rz = []`, `WinW.snoc` its `b < |S|`); `winShape_rz` and
+  `WinCands.rz` take the stream's zero; `PastZ.winShape` and `walAbsD_announceW` take `NoRzW`
+  (`TailWriterW` passes `TailMetaL`'s 7th conjunct). The creators all get `|S| ≤ wr` through
+  `walAbsD_rzStartH`'s new premise `hS` (so `S.getD b 0 = 0` past `wr`), none needed the weaker form:
+  (a)+(b) `cut`'s truncate: `os.File.Truncate.specWalTail` (Spec, internal) gains
+  `o0 + |out| = |tailStream|` (`WAL__cut` passes `(WalHS.split_rest0 hsplit hrest).2`), so
+  `walTail_truncSup`'s `hS` holds for every right and `rzStart_pureK`'s `hS` is unconditional: the
+  `ok = none` (`TailZeros`) branch passes it to `rzStart_pure` (new premise); `rzStart_pureR` takes `hS0`;
+  (c) Repair: `rzStart_pureRT`'s own `hS` to `walAbsD_rzStartT`; (d) ZeroToEnd's growth:
+  `walTail_fallocSup`/`walTail_truncSupG` take `hS` (`ZteWalTail` has it), `rzGrow_pure` takes it.
+
+**Not done:** the WAL tester's leaves (`WalTester/`) not rebuilt; `TailShape.pos` still carries `∉ rz`.
+**Next:** §10's steps (3)-(5): `TailShape.pos` without `∉ rz`, `WinCrash`/`WinCrashW` by direct decoding
+(`crashTo_tailW` + `tailShape_win`), `drop_rz` and `RzW1`'s window lemmas and `TailStepW`'s resize-window
+write lemmas deleted; then W1 step 1 (§6). Build `Link` and the WAL tester's leaves at the end.
