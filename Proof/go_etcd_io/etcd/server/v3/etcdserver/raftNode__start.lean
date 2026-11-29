@@ -248,7 +248,7 @@ theorem raftNode.start.wp_proof
         obtain ⟨HbA, HbPre, HbD, HbPos, Hb61, Hbwa⟩ := Hbs
         icases rnReadySnap_bootLen E γ _ _ _ _ _ _ _ $$ Henv Hdata with ⟨Hdata, %Hbb⟩
         iunfold rnReadySnap at Hdata
-        icases Hdata with ⟨%ceL, %esL, %msL, %hs, ⟨%S1, %r1, HrSn⟩, %HwSteps, #Hce, #Hcea, %HA', #HC, #HsvV, #Hinstalled, #Hes, #Hesa, #Hesz,
+        icases Hdata with ⟨%ceL, %esL, %msL, %hs, ⟨%S1, %r1, HrSn⟩, %HwSteps, #Hdc, #Hce, #Hcea, %HA', #HC, #HsvV, #Hinstalled, #Hes, #Hesa, #Hesz,
           #Hmsl, %HmsL, Hraw, ⟨%ss, #Hss, %Hr'⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩⟩
         subst HmsL
         obtain ⟨-, HLA, Hfit, Hlast, Horder⟩ := HA'
@@ -718,7 +718,7 @@ theorem raftNode.start.wp_proof
           · rw [HbA]; iexact HcL
           ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
               HwSave HσvOk.2.2.2.2.1 (walSaveOk_idx HsOk Hfit) HScl (by rw [← Hp']; exact Hcm)
-              $$ Hdur Hwv HcLS Hsp Hrec
+              $$ Hdur Hwv HcLS Hdc Hsp Hrec
           -- (R2b-1 stage 4) the `Save` as the WAL contract's atomic update (`walSaveRn_spec`)
           ihave #HSave := walSaveRn_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ _ _ $$ Hsti
           wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
@@ -1123,7 +1123,7 @@ theorem raftNode.start.wp_proof
       icases Hbusy with ⟨Hpend, Hcv⟩
       iunfold rnReadyData at Hdata
       icases Hdata with ⟨%ceL, %esL, %msL, %hs, #Hce, #Hcea, #HC, #Hes, #Hesa, #Hesz, Happ, #Hms, %HmsL, Hraw,
-        ⟨%ss, #Hss, %Hr'⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩, %Hentries, %Hsnapnil, #Hcfz, %HwStep2⟩
+        ⟨%ss, #Hss, %Hr'⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩, %Hentries, %Hsnapnil, #Hdc, #Hcfz, %HwStep2⟩
       subst HmsL
       wp_auto
       -- the `SoftState`: the leader, the gauges, the ready handler
@@ -1554,7 +1554,7 @@ theorem raftNode.start.wp_proof
         · iapply deliveredLogLb_committed $$ Hdlb
         ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
             HwStep HσvOk.2.2.2.2.1 (rnFits_idx HappF.1 HappF.2) HScl (by rw [← Hp']; exact Hcm)
-            $$ Hdur Hwv HcLv' Hsp Hrec
+            $$ Hdur Hwv HcLv' Hdc Hsp Hrec
         -- (R2b-1 stage 4) the `Save` as the WAL contract's atomic update; (P5) over the records with their
         -- history, the sync's lower bound when the batch must sync (`walSaveRn_spec`)
         ihave #HSave := walSaveRn_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ _

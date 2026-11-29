@@ -170,7 +170,7 @@ theorem rnRestartWal_snapDurTriv (cl : Cluster) (sl : Option GName) (h : WalH GF
 theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
   intro γn id νk h v v' hs es γb nd st st' ms q Hst Hda Hidx Hcl Hcmono
   obtain ⟨Hpn, Hpfx, Hstep⟩ := Hst
-  iintro #Hinv Hvw #Hl' #Hsp Hrec
+  iintro #Hinv Hvw #Hl' #Hdc #Hsp Hrec
   iunfold rnWalViewK at Hvw
   icases Hvw with ⟨Hv, Hok⟩
   iauintro

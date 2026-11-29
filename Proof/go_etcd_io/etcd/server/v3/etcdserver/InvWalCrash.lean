@@ -344,6 +344,19 @@ instance walHistCertsK_persistent (cl : Cluster) (sl : Option GName) (sd : w64 �
     (n : Nat) : Persistent (walHistCertsK (GF := GF) cl sl sd Hs n) := by
   unfold walHistCertsK; infer_instance
 
+/-- (R3-38, 2026-11-29; R3-33 (a)) **Raft's durable log `S` is committed through its commit index**
+(persistent): its full log (`fp`, the compacted prefix below its base) up to `S.commit`, committed. Raft's
+`readyRest_durCommitted` of a batch's durable state, before *enter*, as `raftState_logView` gives it of a
+`raftState`; what the loop's `Save` takes of the state it moves to (`rnDurK_save.law`), so that a commit
+covering a revived dangling snapshot record finds the record's term in raft's log. -/
+def durCommitted (cl : Cluster) (S : RaftState) : IProp GF :=
+  iprop(∃ fp : List EntryM, ⌜FullOk S.base fp ∧ uint.nat S.commit ≤ (fp ++ S.ents).length⌝ ∗
+    isCommittedLogLb cl (strip ((fp ++ S.ents).take (uint.nat S.commit))))
+
+instance durCommitted_persistent (cl : Cluster) (S : RaftState) :
+    Persistent (durCommitted (GF := GF) cl S) := by
+  unfold durCommitted; infer_instance
+
 /-- The handed logs a crash image may be within, committed: the view's, and the pending batch's
 starting one. -/
 def rnLogLbsK (cl : Cluster) (vk : WalViewK) : IProp GF :=
@@ -600,6 +613,8 @@ abbrev rnDurK_save.law : Prop :=
     (∀ e ∈ es, uint.nat e.Index' ≤ 2 ^ 61 - 1) → uint.nat v'.S.commit ≤ v'.S.last →
     uint.nat v.hs.Commit' ≤ uint.nat (phsNext v.hs hs).Commit' →
     ⊢ rnDurInvK γn id νk h -∗ rnWalViewK νk (v, none) -∗ isCommittedLogLb γn.cl v'.l -∗
+      -- (R3-38) the batch's durable log committed through its commit (raft's `readyRest_durCommitted`)
+      durCommitted γn.cl v'.S -∗
       savedPropOwn γb DFrac.discard (rnPendRec γn id νk.x v.S v'.S n st st' ms q) -∗
       rnPendRec γn id νk.x v.S v'.S n st st' ms q -∗
       AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }>

@@ -515,6 +515,9 @@ def rnReadyData (E : RNEnv GF) (γ : RNNames GF) (rd : Ready) (d ce es : List En
     ⌜es.Pairwise (fun a b => uint.nat a.term ≤ uint.nat b.term ∧ uint.nat a.index < uint.nat b.index) ∧
       (∀ e, es.head? = some e → uint.nat p.Commit' < uint.nat e.index)⌝ ∗
     ⌜rd.Snapshot' = null⌝ ∗
+    -- (R3-38) the entered durable log committed through its commit (raft's `readyRest_durCommitted`;
+    -- `rnDurK_save.law`'s premise)
+    durCommitted γ.node.cl S' ∗
     -- (2026-10-30, the repair, stage P) the committed entries as the node API freezes them
     rnCeFrozen γ d ce es ∗
     -- (2026-11-03, R2b-1 stage 4) the batch a WAL `Save` step, from the loop's view at the driver's
@@ -873,6 +876,8 @@ def rnReadySnap (E : RNEnv GF) (γ : RNNames GF) (rd : Ready) (d es A' : List En
         hs.toM (es.map EntryModel.toM) ∧
       -- (P5) the entered state raft's, its commit within its log (`rnDurK_save.law`'s premise)
       S' = readyDurable S p' (some l) (es.map EntryModel.toM) ∧ uint.nat S'.commit ≤ S'.last⌝ ∗
+    -- (R3-38) the entered durable log committed through its commit (raft's `readyRest_durCommitted`)
+    durCommitted γ.node.cl S' ∗
     -- (2026-10-31, #3) no committed entries
     rd.CommittedEntries' ↦*□ ceL ∗ entriesAt ceL [] ∗
     ⌜srvLE γ.srv A' = strip l.dlv ∧ d.length < A'.length ∧
@@ -1353,7 +1358,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
     · iframe Hfits Hrest
     simp only [readyRest, readySnap]
     icases Hrest with ⟨#HesO, Hmsgs, Hmo, -, #Hhs, #Hss, -, ⟨%Hsp, Hown, #Hcom2, #Hcert, Hold,
-      Hgiv⟩, %Hrrf, -⟩
+      Hgiv⟩, %Hrrf, #Hdc⟩
     icases readyEnts_rn _ _ _ _ Hmd' $$ HesO with ⟨%esL, #HesL, #Hesz, #Hesro⟩
     obtain ⟨Hdlv, Hptr, Hce0, Hpfx, Hlt, Hdl, Hpos, H61, Hfl, Hli⟩ := Hsp
     subst Hce0
@@ -1492,6 +1497,8 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
             | some m => rw [h1] at hlastA; exact ⟨m, rfl, Option.some.inj hlastA⟩
           simp [hm, ht, EntryModel.toLE]
       isplitr
+      · iunfold durCommitted; iexact Hdc
+      isplitr
       · have h0 : (LogEntry.toEntries [] (srvLE γ.srv L).length).map EntryModel.ofM = [] := by
           simp [LogEntry.toEntries]
         rw [← h0]
@@ -1550,7 +1557,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
     with ⟨Hrest, %Hfit61⟩
   · iframe Hfits Hrest
   simp only [readyRest, readySnap]
-  icases Hrest with ⟨#HesO, Hmsgs, Hmo, -, #Hhs, #Hss, %Hbnd, ⟨%Hsnap, Happ, #Hcf, %Hidx⟩, %Hrrf, -⟩
+  icases Hrest with ⟨#HesO, Hmsgs, Hmo, -, #Hhs, #Hss, %Hbnd, ⟨%Hsnap, Happ, #Hcf, %Hidx⟩, %Hrrf, #Hdc⟩
   icases readyEnts_rn _ _ _ _ Hmd' $$ HesO with ⟨%esL, #HesL, #Hesz, #Hesro⟩
   obtain ⟨Lx, HLx, Hes0, Hdl, -⟩ := Hbnd
   obtain ⟨ce', Hce'def⟩ : ∃ ce', ce' = rnCe (srvLE γ.srv L).length ce := ⟨_, rfl⟩
@@ -1679,6 +1686,8 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
         exact Hrrf.2.2.2.2.2.1 x hx
     isplitr
     · ipureintro; exact Hsnap
+    isplitr
+    · iunfold durCommitted; iexact Hdc
     iunfold rnCeFrozen
     rw [EntryModel.map_toM_ofM, Hce'LE]
     iframe Hcf
