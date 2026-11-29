@@ -1609,3 +1609,48 @@ flag). N2 = "`walReadAt I k s` succeeds ⇒ `F_{c_I}(I)` succeeds".
 3. N2 from 1-2 along `I.drop k` (`walReadAt`'s fold) with `tSim`'s cases as in `tSim_commitLe`.
 4. R3-21's list: `RefLemmas` (blocks checking `RestartOk`), `MemberSim`, R3-17's files, `gen-link --durable`,
    the leaves build.
+
+## R3-26 (2026-11-29): Lemma A in its true form; RefLemmas and RestartPure ported; N2 harder than planned
+
+**Lean** (fk-lean2, `etc/lean-check.py -a`, kernel included, 0 errors each):
+- `ReadsBack.tLemmaA` (+ `tG0`, `walReadAt`'s start). **R3-22's Lemma A is false as stated**:
+  `walLastIdx (I.take k) + 1 ≤ s.1` does not follow from `k ≤ walOpenPos I s.1` (the name bound's witness `b0 ≥ k`
+  bounds `walLastIdx (I.take b0)`, and the last entry is not monotone: a `Save` with lower entries between `k` and
+  `b0` truncates). The true form is C2's `walPairSt s.1 τ (tG0 I k s) ((I.drop k).filter …) d false`, where `τ, d`
+  is the read's fold of the records before `k` **if it succeeds**: synced, or the fixed fold empty with a `Save`
+  with entries ahead (`walNEBefore`); hard states equal; `τ.b < s.1` (for `k > 0`). Proof = `walReadFrom_eq`'s.
+  Plan statements unchanged (no stop).
+- `RefLemmas.lean` ported to the flagged reader: `absSt`, `tReadEnt_abs`/`tReadEnts_abs` over `List TEnt × Bool`,
+  `tSnapDisc_agree`, `tFoldChkFrom_abs` (any flag), and the step lemmas now over a new `tFoldChkD` (the tester's
+  `walFoldChkD`): `tFoldChkFrom_eq_D`, `tFoldChkD_append`, `tFoldChkFrom_append` (flagged), `tFoldChkD_take_succ`,
+  `tFoldChkD_snap`, `tFoldChkD_save`, `tReadEnts_take_succ`, `tFoldChkD_prefix_none`, `tReadEnts_prefix_none`
+  (renamed from `tFoldChkFrom_*`; their users `walFoldChk.lean`, `walReadFrom.lean` are R3-17's unported files).
+- `RestartPure.lean`: `tReadEnt_sub`, `tReadEnts_sub`, `tFoldChkFrom_ents_sub` over the flagged state.
+- `RestartOk.lean` checks (`tFoldChkFrom_hs` over any flag): **R3-25's `hmax` discharge in `tCandOk_readsBack` is
+  now checked**. Fact S, `H`, N2 not started in Lean.
+
+**N2: what the plan misses (on paper, for the next session).**
+1. `tBody` states `tT` only at the end of a body, where the fold succeeds. The `R`-vs-`G` step (`H`, R3-22 item 4)
+   needs `R` against the discipline at every intermediate point (to rule out the own-record step in on/drop mode,
+   and to know where `R` can fail): with only `walPairSt` and `walCommitLe`, case 2 of `walPairSt` (`R.last < M`,
+   `dR` off after an entry `≤ R.b`) lets an entry `R.last+1 < e ≤ M` fail `R` while `G` resets. So N2 is an
+   induction over `TDisc` carrying `(R, G, σ)` jointly (`tBody_img`'s shape, a `tBody2` with `tT R σ ∧ H R G` at each
+   step boundary), not a corollary of `tBody`.
+2. The read position `k` may lie inside the round's start `A` (`k ≥ cut` only). Over `A` there is no discipline,
+   only `tInv`. Then `G` starts inside `A`, and `tInv` must carry the `G`-relation too (for every `k`, `s` of an image
+   of `A`'s own round) — or show `k ≥ |A|` does not lose generality. Decide this first; it may be the real gap.
+3. Useful and cheap: `walCommitLe` of every `tSim` image at its commit holds without `hr` (`tInv`'s first conjunct
+   plus `walCommitLeFrom_appendN` when `A`'s fold fails, `tBody` otherwise): `tBody_commitLe` minus `tBody_at`.
+
+### R3-26 handoff
+
+**State.** Branch `row3-item3-wip/2026-11-28`, HEAD = this commit. `ReadsBack.lean`: N1 proved, `tLemmaA` proved, one
+marked `sorry` (N2 `tSim_readOk`). `RefLemmas`, `RestartPure`, `RestartOk` check (`-a`, fk-lean2). No `TDisc`,
+`TopLevelDefs`, top-level, axiom or trusted change; no new `sorry`. No lean-check server left on fk-lean2.
+**Next, in order.**
+1. N2 design (paper, before Lean): points 1-2 above. Search tools in /shared/tmp/r3-23/, r3-24/ can test "N2 with
+   `k < |A|`" on 2-round histories quickly; do that first.
+2. Then Lean: `H`'s step lemmas against `walPairSt` (`walSaveSnap_pairSt` is the model), Fact S, `tBody2`, N2.
+3. Port (R3-17's list): `walFoldChk.lean`, `walReadFrom.lean` (use the new `tFoldChkD_*` lemmas; loop
+   invariants gain `d_ptr ↦ d`), `MemberSim`, `walFold`, `walSaveSnap`; `etc/gen-link.py --durable`; leaves build;
+   `tcb-report --check`.
