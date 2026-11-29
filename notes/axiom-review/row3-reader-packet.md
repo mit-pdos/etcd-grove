@@ -1654,3 +1654,78 @@ marked `sorry` (N2 `tSim_readOk`). `RefLemmas`, `RestartPure`, `RestartOk` check
 3. Port (R3-17's list): `walFoldChk.lean`, `walReadFrom.lean` (use the new `tFoldChkD_*` lemmas; loop
    invariants gain `d_ptr ↦ d`), `MemberSim`, `walFold`, `walSaveSnap`; `etc/gen-link.py --durable`; leaves build;
    `tcb-report --check`.
+
+## R3-27 (2026-11-29): search clean for `k` inside `A`; N2 designed as a G-invariant (`tGRel`); no Lean
+
+**Search** (`/shared/tmp/r3-27/`: `search27.py` = R3-23's enumerator with every `ReadAll` candidate `(k, s)`,
+`k ≤ walOpenPos I s.1`, checked pointwise; `search27g.py` adds the `tGRel` checks below; `qa.py` checks the round-level
+invariant `tInvG` on reached states; logs `run-*.log`). Coverage of N2 with **`k < |A|`** (`candNA`: candidates on images
+whose read fails): almost every N2 case has `k` inside `A` (MAXI 7: 2,044,372 of 2,044,634), so `k ≥ |A|` would lose
+generality. Results, all **0 violations**:
+- MAXI 7, 2 rounds, 2 steps, non-contiguous `Save`s (exhaustive): 137.2M images, 237.6M candidates (221.0M with
+  `k < |A|`), 2.04M N2 cases: N2 0.
+- MAXI 8, 3 rounds, 2 steps, 600 sampled starts per round: 5.7M images, 11.8M candidates, 70,572 N2 cases
+  (70,380 with `k < |A|`): N2 0.
+- MAXI 6, 3 steps per round, non-contiguous, round 2 from 400 sampled starts: 122.7M images, 220.0M candidates,
+  1,645,268 N2 cases (1,639,177 with `k < |A|`): N2 0. Its round 3 was stopped unfinished (coordinator's context stop).
+Intermediate claims checked on the same runs: **CF** (where `F_c(I)` fails, `c ≥ c_I`, its first failure is at an entry
+`e > c+1` after a record `c < m < e`): 0; **TAUFAIL** (the read's fold of `I.take k` fails while `G` succeeds): 0;
+**PTFAIL** (from `k`, `R` fails at an op where `G` does not): 0; **C1** (`dR` off ⇒ `G.last ≤ max(M, R.last)`): 0; G's
+flag is never on before the record `M` (`gflag` 0); the record `M` merges them when above the commit (`factS` 0). The
+unconditional `G.last ≤ max(M, R.last)` is false (on-mode `R` reset by a received record below `M`: `A = [s1, v(c1,[]),
+s2, v(-,[3,4])]`, body `s2, v(c2,[]), s3, v(c3,[])`, `k = 0`, `M = 3`), so is `walPairSt` as a step invariant (its case
+3 holds there, but case 2 does not bound `G`), and so is `G.last ≤ max(M, σA.last)` at `A`'s end (same example).
+
+**The invariant** (`M = s.1`, `G` the fixed-base fold from `k`, `R` the read's fold at `c`, `σ` the discipline):
+`tGRel M σ R G dR dG` := merged (`hs`, `b`, `ents`, flag equal) ∨ (`dG = false ∧ R.hs = G.hs ∧ R.b ≤ M ∧ G.b = M ∧`
+(`G.last ≤ max M R.last` ∨ **risky**: `dR ∧ R.ents = [] ∧ R.b < M ∧ σ.last ≤ R.b`)). Checked: at `A`'s end (EA,
+σ = σA) and at every body step (GSIG, σ = the step's), 0 at MAXI 4 (3.7M body points, 1.9M ends); `qa.py` below.
+A fresh `G` (`hs` the prefix's, base `M`, `[]`, flag off) is `tGRel M σ R G` for any `σ` once `R.b ≤ M`.
+
+**Per-op argument in the body** (`tT R σ` throughout, so `R` takes every disciplined entry in range, never by its flag;
+kept records `≤ M` by `M1`):
+1. Entry `e` (σ's range, `e ≤ σ.last+1 ≤ R.last+1`): `e ≤ R.b` resets both (`R.b ≤ M = G.b`): `G.last = M`. `e > R.b`:
+   `R.last' = e`; `G` resets (`e ≤ M`), takes `e` (`G.last' = e`) or fails. Non-risky after, from either disjunct.
+2. Own record `m ≤ σ.commit`: `R.last` unchanged (`m ≤ R.commit ≤ R.last`), `R.b' ≤ M`; `G` ignores `m < M`, keeps
+   ents and flag off at `m = M ≤ G.commit`. Risky: `m ≤ σ.last ≤ R.b`, `R` unchanged or (`m = R.b`) flag kept.
+3. Received record `m > σ.last`, kept: `m = M` merges (Fact S: `R.commit < M`, both `(hs, M, [])`, flag on); `m < R.b`
+   changes nothing (`σ.last = m < R.b`); `R.b ≤ m < M` gives risky (`R = (hs, m, [])`, on; `σ.last = m`).
+4. Tail, record `m > σ1.last` filtered (`m > c ≥ M`), torn entries `e > m`: `R` fails only flag off with `e > R.last+1`;
+   non-risky gives `G.last ≤ max(M, R.last) < e-1`, so `G` fails (flag off); risky `R` drops (flag on), stays risky.
+   Kept tail record: as 3, then the torn entries as 1 (`R` may drop by flag: then `G` resets or fails, or risky stays).
+So: **where `R` fails in a body, `G` fails** (or was merged and fails with it), and at the end `tGRel M σ' R' G'`.
+
+**Round level** `tInvG A σA` := ∀ `c ≥ c_A`, `k ≤ |A|`, `M ≤ c` with (M1) kept-at-`c` records of `A.drop k` `≤ M` and
+(M2) records of `A.take k` `< M`, and `G0` (`hs = walLastHS (A.take k)`, base `M`, `[]`): the fold of `G0` over
+`(A.drop k).filter c` fails, or `F_c(A)` succeeds with `tGRel M σA R G`. Checked on the MAXI 4 one-round reached states only
+(`qa.py`, every `c, k, M` allowed: 37,831 checks, 0); the larger `qa.py`/`search27g.py` runs (`runs2.sh`) were not run. Step `tInvG (A ++ I')`: `k ≤ |A|`: `tInvG A` then the body (j = 0); `k > |A|`:
+`tInvG A` at `k = |A|` (`G0` over `[]` survives, so `F_c(A)` succeeds), then the body with a fresh `G` at `j = k - |A|`.
+The risky disjunct moves from `σ'` to `σI` by `σI.last = σ'.last` (tInv_step's step 4). `k = |A|` is CF's consequence
+for the round (no separate CF lemma). **N2** = the same step for an image (no `Reach I`): `walReadAllOk` gives `M = s.1
+≤ c_I`, M1 (`walNewestPair` max), M2 (`walNameBound_witness`, `walMaxSnap_mem`; `k = 0` vacuous); `G` succeeds, so `R`
+does. Lemma A (`tLemmaA`) is not needed on this route (it is a consequence for the synced case).
+
+**Lean plan** (statements unchanged; all internal): `tGRel`; per-op lemmas 1-4 (`tGRel_readEnt(s)`, `_own`, `_recv`,
+`_tail`); a position split of `TDisc` (`TDisc σ0 B σ → j ≤ |B| →` a split at a step boundary, or inside a `recv` after
+its record, with `σj = walSaveSnap σ1 m`) so a fresh `G` can start at any `j`; `tBody2` (shapes full/torn/tail as
+`tBody_*`); `tInvG` def, `tInvG_step`, `Reach.invG`; N2.
+
+### R3-27 handoff
+
+**State.** Branch `row3-item3-wip/2026-11-28`, HEAD = this commit (notes only). No Lean edited: `ReadsBack.lean` has N1
+proved, `tLemmaA`, one marked `sorry` (N2 `tSim_readOk`). No statement, `TDisc`, `TopLevelDefs`, axiom or trusted change.
+No lean-check server started on fk-lean2 this session. Stopped at the coordinator's context stop.
+**Search result.** N2 with `k < |A|` clean on every run above (≈4.8M N2 cases, nearly all with `k` inside `A`), and the
+intermediate claims CF, TAUFAIL, PTFAIL, C1 clean. `tGRel` checked along bodies and at round ends (MAXI 4) and as the
+round-level `tInvG` on MAXI 4 one-round reached states only.
+**Next, in order.**
+1. Cheap confidence first: `/shared/tmp/r3-27/runs2.sh` (`qa.py` on `reach-4-2-2.pkl`, `reach-7-2-2.pkl`; `search27g.py
+   6 2 2 3 1`); a violation of `tInvG`/EA/GSIG changes the design, not N2 (N2 itself is clean).
+2. Lean, in `ReadsBack.lean` (internal only): `tGRel` (merged as equal `hs`/`b`/`ents`/flag, not `StorContents`
+   equality: `snap` and the base's term differ); per-op lemmas 1-4 of "R3-27" over `tT` (entries via `tJ_readEnt`'s
+   cases; own; received with Fact S at `m = M`; the tail as `tBody_tail`); a split of `TDisc` at any position (a step
+   boundary, or after a `recv`'s record with `σj = walSaveSnap σ1 m`); `tBody2` (shapes `full`/`torn`/`tail`, `G`
+   related at `j = 0` or fresh at any `j`, `R.b ≤ M`); `tInvG`, `tInvG_step` (risky disjunct moved by `σI.last =
+   σ'.last`, extract it from `tInv_step`), `Reach.invG`; N2 from M1 (`walNewestPair` max), M2 (`walNameBound_witness`,
+   `walMaxSnap_mem`).
+3. Then R3-26's port list (`walFoldChk.lean`, `walReadFrom.lean`, `MemberSim`, …, `gen-link --durable`, leaves build).
