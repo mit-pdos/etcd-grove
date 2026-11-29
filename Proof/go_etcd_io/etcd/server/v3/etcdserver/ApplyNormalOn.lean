@@ -438,7 +438,7 @@ theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel
   · simp only [List.length_append, List.length_singleton]
     push_cast
     omega
-  · rw [kvModelM_true]
+  · rw [← kvModelOn_srv]
     unfold kvModelOn
     rw [← Hl]
 

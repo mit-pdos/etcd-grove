@@ -225,14 +225,14 @@ theorem srvAuthLb_revision (s : Loc) (E : apply.AEnv GF) (ai : GoInterfaceOk) (n
     unfold auth.revisionVerdictFrom; itrivial
 
 /-- **A successful `Range` in the auth mode `on`** (`rangeReadOk` with the deposit's committed log
-`L` at the mode's model, `kvModelM on`; `rangeReadOk` at `on = false`, by definition). -/
+`L` at the mode's model, `kvModel`; `rangeReadOk` at `on = false`, by definition). -/
 def rangeReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (resp : Loc) (Q : List EntryModel → IProp GF) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
     (if o.base.serializable then iprop(True) else
-      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗ □ Q L) ∗
+      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
     (∃ crev : Int, txn.rangeResult resp GoInterface.nil log (W64 ((log.length : Int) - 1)) crev o true) ∗
     txn.respHdrOwn (structFieldRef etcdserverpb.RangeResponse go!"Header" resp))
 
@@ -257,7 +257,7 @@ def rangeErrAt (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : 
       P log crev⌝ ∗
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
     (if o.base.serializable then iprop(True) else
-      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗ □ Q L))
+      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L))
 
 instance rangeErrAt_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (P : mvcc.Log → Int → Prop) :
@@ -308,14 +308,14 @@ instance rangeErrDesc_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadName
   unfold rangeErrDesc; infer_instance
 
 /-- **A successful read-only `Txn` in the auth mode `on`** (`txnReadOk` with the deposit's committed
-log `L` at the mode's model, `kvModelM on`; `txnReadOk` at `on = false`, by definition; E3v). -/
+log `L` at the mode's model, `kvModel`; `txnReadOk` at `on = false`, by definition; E3v). -/
 def txnReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
     (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
     (if txn.txnSerializable t then iprop(True) else
-      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗ □ Q L) ∗
+      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
@@ -545,9 +545,9 @@ theorem depQ_leases_none (on b : Bool) (E : apply.AEnv GF) (γr : ReadNames) (lo
     (Q : List EntryModel → IProp GF) :
     ⊢ srvKVCoreM on E γr -∗
       (if b then iprop(True) else
-        ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗ □ Q L) ={⊤}=∗
+        ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ={⊤}=∗
       (if b then iprop(True) else
-        ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗
+        ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
           ⌜on = true → γr.kv.lm = .none → kvLeasesOn γr.kv srvAuthSt0 L = []⌝ ∗ □ Q L) := by
   cases b
   · simp only [Bool.false_eq_true, ite_false]
@@ -684,14 +684,14 @@ theorem srvKVCoreM_fire (on : Bool)
 what the witness's producers prove it with). -/
 theorem srvKVCoreM_keysA (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     ⊢ srvKVCoreM on E γr -∗ srvRLogLb γr.raft A ={⊤}=∗
-      ⌜mvcc.LogPutsLe etcdKeyMax (kvModelM on γr.kv A)⌝ := by
+      ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
   cases on
-  · rw [srvKVCoreM_false, kvModelM_false]
+  · rw [srvKVCoreM_false]
     iintro #Hinvs #HA
     iunfold srvKVInvs at Hinvs
     icases Hinvs with ⟨#HkI, -, #HrI, -⟩
     iapply (kvInv_keysA γr A) $$ HkI HrI HA
-  · rw [srvKVCoreM_true, kvModelM_true]
+  · rw [srvKVCoreM_true, ← kvModelOn_srv]
     iintro #Hinvs #HA
     icases Hinvs with ⟨#HkI, -, #HrI, -⟩
     iapply (kvInvOn_keysA γr srvAuthSt0 A) $$ HkI HrI HA
@@ -1056,7 +1056,7 @@ a committed raft log through an index at least `i`. (Strict M1, 2026-11-06: over
 theorem kv_read_logOn (γr : ReadNames) (E : CoPset) (i : w64) (L₀ l : mvcc.Log) (hp : L₀ <+: l) :
     ⊢ kvLogAtM (GF := GF) true γr i L₀ -∗ kvNxOn γr.raft γr.kv srvAuthSt0 l ={E}=∗
       ∃ A, srvRLogLb γr.raft A ∗
-        ⌜kvModelM true γr.kv A = l ∧ uint.Z i ≤ uint.Z γr.raft.ai0 + A.length⌝ := by
+        ⌜kvModel γr.kv A = l ∧ uint.Z i ≤ uint.Z γr.raft.ai0 + A.length⌝ := by
   iintro #Hat #Hc
   iunfold kvLogAtM at Hat
   icases Hat with ⟨%AR, #HAR, %HR⟩
@@ -1089,7 +1089,7 @@ theorem readWit_fireOn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (Q : List EntryModel → IProp GF) (g : GName) (l : mvcc.Log) :
     ⊢ srvAppliedInvM (GF := GF) true s E γr -∗ srvKVInvsM true s E γr -∗ readWitAt γr Q g l -∗
       E.Nx l -∗ £ 6
-      ={⊤}=∗ ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM true γr.kv L = l⌝ ∗ □ Q L := by
+      ={⊤}=∗ ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = l⌝ ∗ □ Q L := by
   iintro #Hainv #Hkvi Hw Hc Hlc
   ihave #Hkvi := srvKVInvsM_true s E γr $$ Hkvi
   iunfold srvKVInvsOn at Hkvi

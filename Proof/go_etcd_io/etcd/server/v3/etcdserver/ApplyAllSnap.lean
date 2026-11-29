@@ -194,7 +194,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     have hS := (hASnap s ep ap sn sv γ ci TM E ρ γr ai at0 sd0 nc
         { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
         hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega)
-        al ast lp cl x A r0 hRO A' u (by rw [Hoff]; exact HxA) (by rw [Hoff]; exact Hif.hst)
+        al ast lp cl x A r0 hRO A' u HxA Hif.hst
         (by rw [Hoff]; exact Hif.nolease) hbr hlp γp
         hrb stp γd γt
         (srvImage γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm halbi hmbP
@@ -203,7 +203,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         Hif.pre (by rw [Hoff]; exact Hif.hA') (by rw [Hoff, imageLeasesAtM_false]; exact Hif.hlease)
         (by rw [hraft]) Hmo (by rw [hoff]; simp) (by rw [hoff]; exact Hif.hauthb) γnc γn q hns)
     rw [Hoff] at hS
-    simp only [srvApplyKVM_false, isServerM_false, srvSnapAppliedM, kvModelM_false, srvRestRpM_false] at hS
+    simp only [srvApplyKVM_false, isServerM_false, srvSnapAppliedM, srvRestRpM_false] at hS
     wp_apply hS
       $$ [Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr Hfile Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
         Hbo HthT HwalT]
@@ -701,7 +701,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   have hS := hASnap s ep ap sn sv γ ci TM E ρ γr ai at0 sd0 nc
       { cfg with SnapshotCount' := sc, SnapshotCatchUpEntries' := scu } ss hk hai hcsz d D lgh hkb
       hdbo hsop ⟨hwf, hlim, hci, hhk⟩ hmm hdd tI hmeta st b (by omega)
-      al ast lp cl x A r0 hRO A' u (by rw [hon]; exact HxA) (by rw [hon]; exact Hif.hst)
+      al ast lp cl x A r0 hRO A' u HxA Hif.hst
       (by rw [hon]; exact Hif.nolease) hbr hlp γp hrb stp γd γt
       (srvImageOn γr.raft.raft) (uint.nat sv.Metadata'.Index' + 1) (Nat.le_refl _) Hif.halarm
       halbi hmbP Hif.hmemb _ Hif.himg γN tl c prs γN.dir ps' _ rfl Hdk.1 Hdk.2.1 Hcl sm0 cs
@@ -711,7 +711,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         by have := Hif.len; omega⟩)
       γnc γn q hns
   rw [hon] at hS
-  simp only [srvApplyKVM_true, kvModelM_true] at hS
+  simp only [srvApplyKVM_true, ← kvModelOn_srv] at hS
   wp_apply hS
     $$ [Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr Hfile Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
       Hbo HthT HwalT]

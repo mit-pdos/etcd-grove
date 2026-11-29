@@ -214,7 +214,7 @@ mode (`snapAuthRowM`), the apply thread's share of the new backend's open token 
 (`srvOpenQ`); (the restart plan's R2b-3d/R2d) the stop channels at the store's write invariant and
 the batch lock, the hooks' contract (`hooksOk`), the backend's file at `bp`. (The mvcc merge,
 2026-11-06: `lean`'s walk post with the store's part over the API; the KV model by the mode,
-`kvModelM E.authOn`.) -/
+`kvModel`.) -/
 def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF)
     (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (D : backend.Data) (A A' : List EntryModel)
     (x : apply.ApplyKV) (ss : Loc) (bp : GoString) (hk : Loc) (γt : GName) (γn : NetNames GF)
@@ -262,7 +262,7 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d'.be ∗
     monoNatAuthOwn γt 1 (uint.nat sv.Metadata'.Index' + 1) ∗
     authBeOn ast d'.be ∗ clusterBeOn cl d'.be ∗ lease.lessorBeOn lp d'.be ∗
-    lease.leaseOwn (mvccLeases E.γ) Lr (mvcc.leaseItemsOf (mvcc.stateAfter (kvModelM E.authOn γr.kv A'))) ∗
+    lease.leaseOwn (mvccLeases E.γ) Lr (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
       lease.lessorRdOf (mvccLeases E.γ) ∗
     lease.leaseRevokers (mvccLeases E.γ) Lr ∗
     apply.ltHalf E Lr ∗ apply.ltHalf E Lr ∗ apply.everOwn E (U ++ recs.map (·.1)) ∗
@@ -289,10 +289,10 @@ def snapWalkPost (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E :
     -- (2026-11-02, the backend-auth-split stage) the new backend's pool of readers
     backend.bkRPool d'.γB d'.P d'.be ∗
     -- (strict M1) the store, restored: its open token, its backend's whole share, the apply thread's
-    -- halves at the image's committed log (the mvcc merge: its model by the mode, `kvModelM`)
+    -- halves at the image's committed log (the mvcc merge: its model, `kvModel`)
     mvcc.api.mvccOpen E.γ ∗
     mvcc.api.mvccBackend E.γ 1 d' (batchLockInv (γ.withPh (futPhys π0 d'.γB)) (metaTM d'.γB d.P)) ∗
-    srvApi.wStQ E.γs E.stq (kvModelM E.authOn γr.kv A') (crevOf γr.kv A') ∗ srvApi.crOwn E.γs (crevOf γr.kv A') ∗
+    srvApi.wStQ E.γs E.stq (kvModel γr.kv A') (crevOf γr.kv A') ∗ srvApi.crOwn E.γs (crevOf γr.kv A') ∗
     -- (item 7b F4) the apply thread's window token at no window (the walk freed it)
     E.Wt none ∗
     trLive γn t c L ∗ srvLgReader s ∗
@@ -321,7 +321,7 @@ and the applier row in the mode (`isServerM`, `srvApplyKVM` at the image's auth 
 after its log `A'`), the apply thread's share of the new backend's open token by the mode
 (`srvOpenQ`); off, `srvSnapApplied` (`srvSnapAppliedG_off`). (The mvcc merge, 2026-11-06: as
 `SnapRO`'s `srvSnapApplied`, over mvcc's API: the backend by the tie, the KV at the image's model by
-the mode, `kvModelM on γr.kv A'`, and its compaction revision, no closer, the KV `□ isMvcc`.) -/
+the mode, `kvModel γr.kv A'`, and its compaction revision, no closer, the KV `□ isMvcc`.) -/
 def srvSnapAppliedG (on : Bool) (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (d : mvcc.KBReal) (A' : List EntryModel) (ss : Loc) (bp : GoString) (γt : GName)
     (γn : NetNames GF) (t : Loc) (c : TrN GF) (rs : trIds) (idm : w64) (lp al ast cl : Loc) :
@@ -331,7 +331,7 @@ def srvSnapAppliedG (on : Bool) (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) 
     ⌜beSucc γ E γ' E' ∧ E'.BkTie = srvBkTie d' ∧ d'.P = d.P ∧
       E'.RO = srvRestOwnH E'.authMode d'.γB cl (srvObjsOn al ast lp cl d'.be) ∧
       loopOk γ' st' sv.Metadata'.Index' ∧ ciEff γ' st'.k = sv.Metadata'.Index' ∧
-      x'.log = kvModelM on γr.kv A' ∧ x'.crev = crevOf γr.kv A' ∧
+      x'.log = kvModel γr.kv A' ∧ x'.crev = crevOf γr.kv A' ∧
       x'.chain = apply.alarmChain E.authOn false false ∧
       (∀ f, (netRh γn).member f → f ≠ idm → f ∈ L)⌝ ∗
     isServerM on s γ' ci TM' E' ρ γr ∗

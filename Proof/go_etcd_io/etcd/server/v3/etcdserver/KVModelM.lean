@@ -1,6 +1,7 @@
 /-
-**The KV model in either auth mode** (`kvModelM`, `logShapeM`; moved out of `ServerOn.lean`,
-strict M1, 2026-11-05, so that the server's store invariant over mvcc's API, `KVStoreApi.lean`,
+**The committed log's shapes and the apply thread's rest buckets in either auth mode** (`logShapeM`,
+`appliedTableM`, `srvRestM`; moved out of `ServerOn.lean`, strict M1, 2026-11-05; the mode's KV model
+`kvModelM` merged into `kvModel` in N2, 2026-11-29: `kvModelM_merged`, so that the server's store invariant over mvcc's API, `KVStoreApi.lean`,
 imports the model without the server's proofs). Lean-first (no Rocq counterpart).
 -/
 module
@@ -69,18 +70,28 @@ theorem appliedTableM_eq_model (γr : ReadNames) (A : List EntryModel) (h : γr.
       (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).2.2.ids := by
   rw [appliedTableM_true, h, List.nil_append]; rfl
 
-/-- **The KV model of the committed log `L` in the auth mode `on`**: `kvModel` off, the mode-`on`
-model from the server's start state (`kvModelOn … srvAuthSt0`) on. -/
-def kvModelM (on : Bool) (γk : KVNames) (L : List EntryModel) : mvcc.Log :=
-  match on with
-  | false => kvModel γk L
-  | true => kvModelOn γk srvAuthSt0 L
+/-- **`kvModelM` merged into `kvModel`** (the no-mode plan's N2, 2026-11-29): the KV model of the
+committed log `L` in the auth mode `on` was `kvModelM on γk L := match on with | false => kvModel γk L
+| true => kvModelOn γk srvAuthSt0 L`; both cases are `kvModel γk L` by definition (`kvModel` is the fold
+from `srvAuthSt0` since N1b-2), so every use now names `kvModel` and `kvModelM` is gone. The old
+definition's body, inlined, is `kvModel` in both modes: -/
+theorem kvModelM_merged (on : Bool) (γk : KVNames) (L : List EntryModel) :
+    (match on with
+      | false => kvModel γk L
+      | true => kvModelOn γk srvAuthSt0 L) = kvModel γk L := by
+  cases on <;> rfl
 
-theorem kvModelM_false (γk : KVNames) (L : List EntryModel) :
-    kvModelM false γk L = kvModel γk L := rfl
+/-- The old `kvModelM false γk L` (`kvModel γk L`) is `kvModel γk L`. -/
+theorem kvModelM_merged_false (γk : KVNames) (L : List EntryModel) :
+    (match false with
+      | false => kvModel γk L
+      | true => kvModelOn γk srvAuthSt0 L) = kvModel γk L := rfl
 
-theorem kvModelM_true (γk : KVNames) (L : List EntryModel) :
-    kvModelM true γk L = kvModelOn γk srvAuthSt0 L := rfl
+/-- The old `kvModelM true γk L` (`kvModelOn γk srvAuthSt0 L`) is `kvModel γk L`. -/
+theorem kvModelM_merged_true (γk : KVNames) (L : List EntryModel) :
+    (match true with
+      | false => kvModel γk L
+      | true => kvModelOn γk srvAuthSt0 L) = kvModel γk L := rfl
 
 end pure
 

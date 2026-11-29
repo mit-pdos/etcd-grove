@@ -594,7 +594,7 @@ local macro "txn_tailOnR" : tactic => `(tactic| (
         ihave #Hrd := txn.roTxnRespRd_of _ _ _ t _ _ hro $$ Hr
         -- the read deposit's result at the log read (unit W-M3, as `Range`'s)
         ihave HQf : iprop(|={⊤}=> (if txn.txnSerializable t then iprop(True) else
-            ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM true γr.kv L = log⌝ ∗ □ Qr L)) $$
+            ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Qr L)) $$
             [Hlc1 Hlc2 Hlc3 Hlc4 Hlc5 Hlc6]
         · cases hso : txn.txnSerializable t
           · simp only [hso, Bool.false_eq_true, ↓reduceIte]

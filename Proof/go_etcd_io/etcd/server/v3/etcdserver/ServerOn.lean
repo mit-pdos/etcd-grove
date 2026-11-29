@@ -294,7 +294,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **The indices' invariants at index `0`, the applied index's in the auth mode `on`**
 (`srvIndices_alloc` with `srvAppliedInvM on`, E3k): the start log is the mode's model of the empty
-log either way (`kvModelM on γk [] = γk.log0`), so the allocation is `srvIndices_alloc`'s. -/
+log either way (`kvModel γk [] = γk.log0`), so the allocation is `srvIndices_alloc`'s. -/
 theorem srvIndices_allocM (on : Bool) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : CoPset)
     (hai : γr.raft.ai0 = W64 0) :
     ⊢ sync.atomic.ownUint64 (srvAppliedIndexAddr s) (DFrac.own 1) (W64 0) -∗
