@@ -203,6 +203,54 @@ theorem segsOf_flatten (H : WalHist) (cuts : List Nat) (hcuts : cuts.Pairwise (�
     (by intro c hc; rcases List.mem_cons.1 hc with rfl | hc; exact Nat.zero_le _; exact hle c hc)]
   rfl
 
+theorem dsTyp_cutHdrDs (M : WalMarshal) (md : List w8) (hs : HardStateM) :
+    DsTyp (cutHdrDs M md hs) := by
+  intro p hp
+  simp only [cutHdrDs, List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with (rfl | rfl) | hp
+  · typ_dec
+  · typ_dec
+  · split at hp
+    · simp at hp
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+      subst hp; typ_dec
+
+theorem dsTyp_segsDs (M : WalMarshal) (md : List w8) :
+    ∀ (first : Bool) (P : WalHist) (Ss : List WalHist), ∀ D ∈ segsDs M md first P Ss, DsTyp D
+  | _, _, [] => by simp [segsDs]
+  | first, P, S :: Ss => by
+    intro D hD
+    simp only [segsDs, List.mem_cons] at hD
+    rcases hD with rfl | hD
+    · refine DsTyp.append ?_ (DsTyp.flatMap fun o _ => dsTyp_opDs M o)
+      unfold segHdrDs; split
+      · exact dsTyp_hdrDs M md
+      · exact dsTyp_cutHdrDs M md _
+    · exact dsTyp_segsDs M md false (P ++ S) Ss D hD
+
+theorem dsTyp_segsDs_flatten (M : WalMarshal) (md : List w8) (first : Bool) (P : WalHist)
+    (Ss : List WalHist) : DsTyp (segsDs M md first P Ss).flatten := by
+  intro p hp
+  obtain ⟨D, hD, hp⟩ := List.mem_flatten.1 hp
+  exact dsTyp_segsDs M md first P Ss D hD p hp
+
+/-- **Every record of the WAL's files has one of the five types.** -/
+theorem typOk_recsOfSegs (C : WalCodec) (M : WalMarshal) (md : List w8) (Ss : List WalHist) :
+    ∀ r ∈ recsOfSegs C M md Ss, TypOk r :=
+  typOk_chainRecs C _ _ (dsTyp_segsDs_flatten M md true [] Ss)
+
+/-- **Every record of every file the encoder wrote has one of the five types.** -/
+theorem typOk_chainSegs (C : WalCodec) :
+    ∀ (c : w32) (Ds : List (List (w64 × List w8))), (∀ D ∈ Ds, DsTyp D) →
+    ∀ rs ∈ chainSegs C c Ds, ∀ r ∈ rs, TypOk r
+  | _, [], _ => by simp [chainSegs]
+  | c, D :: Ds, h => by
+    intro rs hrs
+    simp only [chainSegs, List.mem_cons] at hrs
+    rcases hrs with rfl | hrs
+    · exact typOk_chainRecs C c D (h D List.mem_cons_self)
+    · exact typOk_chainSegs C _ Ds (fun E hE => h E (List.mem_cons_of_mem _ hE)) rs hrs
+
 end segs
 
 end WalEnc

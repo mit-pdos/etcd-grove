@@ -289,6 +289,69 @@ theorem walImgS_histCut (M : WalMarshal) (H : WalHist) (m n : Nat) (hm : m ≤ H
       subst hm0
       exact ⟨0, Nat.le_refl _, Nat.zero_le _, rfl⟩
 
+/-! ## The record types the writer uses (`TypOk`) -/
+
+/-- Closes `1 ≤ t.toNat ∧ t.toNat ≤ 5` for a literal type constant (after the pair's projection). -/
+macro "typ_dec" : tactic => `(tactic| first | decide | (simp only; decide))
+
+/-- **Every (type, data) pair has one of the WAL's five types** (`TypOk`'s condition on the type). -/
+def DsTyp (ds : List (w64 × List w8)) : Prop := ∀ p ∈ ds, 1 ≤ p.1.toNat ∧ p.1.toNat ≤ 5
+
+theorem DsTyp.append {ds es : List (w64 × List w8)} (h1 : DsTyp ds) (h2 : DsTyp es) :
+    DsTyp (ds ++ es) := by
+  intro p hp
+  rcases List.mem_append.1 hp with hp | hp
+  · exact h1 p hp
+  · exact h2 p hp
+
+theorem DsTyp.flatMap {α : Type} {l : List α} {f : α → List (w64 × List w8)}
+    (h : ∀ a ∈ l, DsTyp (f a)) : DsTyp (l.flatMap f) := by
+  intro p hp
+  obtain ⟨a, ha, hp⟩ := List.mem_flatMap.1 hp
+  exact h a ha p hp
+
+/-- **The encoder's records keep the types** (`chainRecs` only computes the CRCs). -/
+theorem typOk_chainRecs (C : WalCodec) :
+    ∀ (c : w32) (ds : List (w64 × List w8)), DsTyp ds → ∀ r ∈ chainRecs C c ds, TypOk r
+  | _, [], _ => by simp [chainRecs]
+  | c, (t, d) :: ds, h => by
+    intro r hr
+    simp only [chainRecs, List.mem_cons] at hr
+    rcases hr with rfl | hr
+    · exact h (t, d) List.mem_cons_self
+    · exact typOk_chainRecs C _ ds (fun p hp => h p (List.mem_cons_of_mem _ hp)) r hr
+
+theorem dsTyp_hdrDs (M : WalMarshal) (md : List w8) : DsTyp (hdrDs M md) := by
+  intro p hp
+  simp only [hdrDs, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl <;> typ_dec
+
+theorem dsTyp_opDs (M : WalMarshal) (o : WalOp) : DsTyp (opDs M o) := by
+  intro p hp
+  cases o with
+  | save h es =>
+    simp only [opDs, List.mem_append, List.mem_map] at hp
+    rcases hp with ⟨e, -, rfl⟩ | hp
+    · typ_dec
+    · split at hp
+      · simp at hp
+      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+        subst hp; typ_dec
+  | snap m al =>
+    simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at hp
+    subst hp; typ_dec
+
+theorem dsTyp_pendDs (M : WalMarshal) (es : List EntryM) : DsTyp (pendDs M es) := by
+  intro p hp
+  simp only [pendDs, List.mem_map] at hp
+  obtain ⟨e, -, rfl⟩ := hp
+  typ_dec
+
+/-- **Every record of a one-file WAL has one of the five types.** -/
+theorem typOk_recsOf (C : WalCodec) (M : WalMarshal) (md : List w8) (H : WalHist) :
+    ∀ r ∈ recsOf C M md H, TypOk r :=
+  typOk_chainRecs C _ _ ((dsTyp_hdrDs M md).append (DsTyp.flatMap fun o _ => dsTyp_opDs M o))
+
 end recs
 
 end WalEnc

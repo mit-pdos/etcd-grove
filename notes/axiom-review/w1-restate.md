@@ -617,3 +617,37 @@ of them (only `walCrashTok`); etcdstart reaches `CrashTo` only through `WalFs.wa
    use in etcdstart and the WalTester leaves.
 4. Last, `W1.lean`: `W1Bytes o len b := o ≤ b ∧ b < o + len ∧ b ≠ o + 8 ∧ b ≠ o + 9`, `AsOfW` over
    `W1Bytes`, the header's "(Until W1's next step …)" note dropped; then record W1's before/after in §5.
+
+## 17. W1-P (2026-11-29): `TypOk` from the writer committed; step 2's `TailCrashPure`/`PendStop` edits as a patch; START HERE for the next agent
+
+**Committed (building: fk-lean2 `~/eg/logs/w1p-2.log`, the three targets, "Build completed successfully (4587 jobs)"):** §16 item 1, `TypOk` from the writer,
+pure and proved: `WalEncRecs.lean`: `DsTyp ds` (every pair's type in 1..5), `DsTyp.append`/`.flatMap`,
+`typOk_chainRecs` (`chainRecs` keeps the types), `dsTyp_hdrDs`/`dsTyp_opDs`/`dsTyp_pendDs`,
+`typOk_recsOf`; `WalEncSegs.lean`: `dsTyp_cutHdrDs`, `dsTyp_segsDs`(`_flatten`), `typOk_recsOfSegs`,
+`typOk_chainSegs`. A last-segment `R` gets it as `htyp := fun r hr => typOk_recsOfSegs C Mr d.metadata _ r
+(by rw [allRecs_split, hR]; exact List.mem_append_right _ hr)` (as `hfit` from `habs.fit`).
+
+**Not committed (does not build yet): `/shared/tmp/w1-p/step2-wip.patch`** (`git apply` on this commit; the
+files under `storage/wal/`). Checked with lean-check: `TailCrashPure.lean` (whole file, 0 errors), `Abs.lean`.
+- `TailCrashPure.lean` (§16 item 2, done): `TailAsOf` excludes `o + 8`, `o + 9` in both disjuncts;
+  `TailCands.tailAsOf` weakens; new `two_le_encRec` (a `TypOk` record's encoding has ≥ 2 bytes, from
+  `dec_enc`+`dec_typ0`), `take_ext`, `frame_getD_core`, `frame_set01` (`frame ((d.set 0 b8).set 1 b9) =
+  ((frame d).set 8 b8).set 9 b9`), `set_getD_self`; `tail_frame_matchV` takes `hC`, `htyp : ∀ y ∈ R, TypOk y`,
+  `hr : r.typ ≠ 0#64` (conclusion unchanged: bytes 8/9 from `TailVals`, a zero one contradicts `hr` by
+  `decStep_frame_torn_stopAt`); `tail_decodeV`/`tail_decode` take `htyp` and conclude `StopAt` (an accepted
+  `Type`-0 record at `xs.length` stops there; `hbelow`: below `jE` the intended frame is accepted, `TypOk`).
+- `TailCrashW.lean`/`TailCrash.lean`: `htyp` as above, passed to `tail_decodeV`/`tail_decode`;
+  `TailShape.asOf` takes the two extra binders. Their last conjunct (`hrej`, now `StopAt`) feeds `PendStop`.
+- `Abs.lean`: `PendStop`'s last conjunct is `StopAt`; new `pendStop_stopAt`; `pendStop_nil` (strong
+  hypothesis kept, via `StopAt.of_ne`) and `pendStop_congr` unchanged in statement.
+- `TailCrashRep.lean`: `pendStop_transfer`'s `hst` is `StopAt` (`[]` case by `pendStop_stopAt`).
+- Build of the three targets with the patch (except the `TailCrashRep` edit), fk-lean2 `~/eg/logs/w1p-1.log`: everything built up to `TailCrashW`/`TailCrash` included; failed only `ReadAllFiles.lean:168` (`walDecodeFiles_running`'s `hend` from `PendStop`'s `hrE`, the first consumer below) and `TailCrashRep.lean:575` (the edit not yet synced then).
+
+**What is left, in order (found reading):** the consumers of `PendStop`'s last conjunct: `ReadAllDecode.lean`
+(`noCollision_running`, `lastDec_running`, `walDecodeFiles_running`: `hend` is "≠ accept"; with `StopAt` the
+decoder can accept a `Type`-0 record and go on, so `walDecodeFiles_running`'s `recs = … ++ X` no longer
+holds as stated: it becomes "`… ++ X`, then possibly a `Type`-0 record and anything": the fold
+(`WalEncFold.lean:62`) stops at it with `unexpectedType`, `WAL__ReadAll.lean:2266`); `RepairDecode.lean`
+(`RepairFile.stop` :47, the `hendX` at :300-327); then `CrashStart`, `CutCrash`, `PurgeW1`, and the
+`etcdstart` check (`WalAreas.lean:205`, `walBoot0`). This is the wide part §15 warned of; budget a whole
+agent for `ReadAllDecode`+`WAL__ReadAll`.
