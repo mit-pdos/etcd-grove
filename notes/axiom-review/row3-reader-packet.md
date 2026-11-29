@@ -1143,3 +1143,20 @@ either fails or keeps `(ents, d)`. So a read through such a `Save` is the read b
    `Save` together, the guide applying the record when kept) moves the same problem into `TDisc.img` (`B` is
    disciplined from `σ1`, not from `walSaveSnap σ1 m`).
 `tSimAt`'s shape is unchanged (`A` may now end in such a `T`); `TDisc`, `GoodImg` (first form only) as before.
+
+### R3-17 handoff (stopped at the context budget)
+
+**Done** (`etc/lean-check.py -a` on fk-lean2, 0 errors): `Rep.entsRes` over `Option (List TEnt × Bool)` with the
+returned flag (`⌜ok = true ∧ d = x.2⌝ ∗ s ↦*□ x.1`); `readEnt.spec` (Go `readEnt(b, ents, d, e) (ents, d, ok)`,
+`RET (PairV (PairV #r #d') #ok)`, `entsRes (tReadEnt b (es, d) e)`) and its proof; the new `walSnapDisc.spec`
+(`RET #(tSnapDisc c d idx)` from `contentsRep v c`) and `walSnapDisc.wp_proof`. No axiom, no `sorry` added; trusted
+text unchanged. fk-lean2's host worktree has these files.
+
+**Not done, in order.** (1) The design above, in Lean: `gStep`'s drop case, `gFold_remask_filter`/`gFold_readsBack`
+weakened to `none ∨ related`, `SRel`'s junk mode through `save_rel`/the snapshot steps, `tSim_img` without its first
+disjunct, `readAll_bad`/`walRead_bad`/GoodImg's second form deleted (the two `sorry`s go with them). Point 3 (the
+junk mode) is the real work; check it on paper against `TDisc.recv` (`es` folding from base `m`) before the Lean.
+(2) `walFoldChk`/`walReadFrom` proofs (call `readEnt` with the flag, `walSnapDisc` before `walSaveSnap`; their
+loop invariants gain `d_ptr ↦ d` and the fold `tFoldChkFrom … d`), then `MemberSim`, `RefLemmas`, the Restart files,
+`walFold`, `walSaveSnap` (check each; most may only need the `(es, d)` pair). (3) `etc/gen-link.py --durable`
+(adds `walSnapDisc` to `walFoldChk`'s/`walReadFrom`'s callees), the leaves build, `tcb-report --check`.
