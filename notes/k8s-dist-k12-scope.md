@@ -1,0 +1,319 @@
+# K12: the distributed k8s deployment's top-level theorem (Scope and handoffs)
+
+## The Scope package (K12-S, 2026-11-29), as reviewed
+
+
+Agent K12-S for etcd-grove-03, 2026-11-29. Read-only scope: no Lean, Go, commit or build. Sources:
+`/shared/etcd-grove-k8k8` (branch `k8s-dist-k8/2026-11-28` @ `756391c046`): `notes/k8s-dist-k8-scope.md` ("K8
+complete" premise table, Handoffs K8-32..59), `notes/k8s-dist-lean-plan.md` (§1, §4 row K12), `notes/k8s-dist.md`,
+`notes/k8s-dist-k9.md` ("What K10 and K12 need"), `examples/k8s/dist/*.go`, `Spec/.../k8s/dist/RunStore.lean`,
+`RunStoreLinked.lean`, `RunStoreDefs.lean`. Also the K1 statement packet (`k8s-dist-stmt/2026-11-28:notes/k8s-dist-statement-packet.md`
+and `notes/k8s-dist-statement/TopLevelDefs.lean`), the etcd-dist template (`Spec|Proof/.../etcd/dist/TopLevelRobustness.lean`,
+`TopLevelDefs.lean`, `Start.lean`, `notes/etcd-dist-plan.md` §27), the single-process `k8s/all/TopLevelRobustness.lean`,
+`Robustness/Statement.lean`, the `robustness` skill, spec `PRINCIPLES.md` (§ shape), and #50 (coordinator-E, 2026-11-28 02:39Z:
+**K1's sign-off waits for Upamanyu; write the Lean now, landing waits for his OK**).
+
+**Bottom line.** The K1 packet already has the statement, and it passes the skill's checklist. K12 adds **no new statement
+premise**: every premise K8 deferred is discharged inside the proof. K12 is bigger than the plan's 3-4 sessions. It owns three
+machine programs nobody has specified yet (`StoreNode`, `CompactorNode`, `RunCompactor`), plus `AwaitCluster` and `ConnectRetry`,
+and a start that etcd-dist never needed: two remote protocols with per-address budgets, three prefix shares, and a store
+protocol bound after the seeds. My estimate is **8-11 sessions**. About 4 of them can start before K8 lands.
+
+---
+
+### 1. The statement
+
+### 1.1 Program, machines, deployment
+
+| Machines (`Robust`'s stable list; none crashes) | Program | What panics |
+|---|---|---|
+| member `i < k` (`k = d.Cluster.Members.length`, any `k ≥ 1`) | etcd-dist's `server.MainDeployment(d.Cluster, i)`, unchanged: `etcd_dist.serverProg d.cluster i` | nothing of its own (etcd_safe's server) |
+| orchestrator 0 (store) | `dist.initialize'; dist.Orchestrator(d, 0)` → `MainDeployment(d, 0, Observer{Ready: no-op})` → `WellFormed`, `MainReady` → `AwaitCluster`, `RunStore` | `RunStore`: a compacted error outside `PastRead ∨ PinnedRead`; porcupine `Illegal` on `SharedModel` (full mode) via `CheckShared`; Kubernetes' checker rejecting a history it applies to (`FailureFree`, no compacted error, every Raw kept, `NoForeign`) |
+| orchestrator 1 (compactor) | `dist.Orchestrator(d, 1)` → `RunCompactor` | `comp.CheckLog`: an API server's compactor revision decreased or ran ahead of the cluster |
+| client machine `n < Apiservers` | `dist.NodeDeployment(d, n)` → `NodeMain` → `StoreNode` (its store, then `remote.Serve` of `k8s.Serve` per client `c ≡ n mod A`) | "the API server's store could not be made" (`NewStoreOnly` false; see Q3) |
+| client machine `Apiservers + m`, `m < CompactorMachines` (= 1 + `comp.Servers` + 1) | `NodeDeployment` → `CompactorNode` (writer / own compactor / shared compactor, one `remote.Serve`) | nothing of its own |
+
+- **Deployment.** The Go `dist.Deployment{Cluster, StoreW, CompW, StoreAddrs, CompAddrs}` is a value every orchestrator and client
+  machine receives and checks with `dist.WellFormed`, returning on failure. The members check etcd-dist's `WellFormed(d.Cluster)`.
+  `d` is not a premise.
+- **Extensions.** `etcdNetExts` (`idIssueExt`, `fsExt` at `etcdFsSem`, `netExt`, plus `reflectExt` last since reflect-ext). This
+  is etcd_safe's environment, as prose.
+- **Timeouts.** porcupine's timeout and `CheckTimeout` return without a panic, so a timed-out check proves nothing. The header must
+  say so (K1 packet).
+
+### 1.2 Crash or no crash: recommend **no-crash first** (`Robust []`)
+
+- `etcd_safe` itself (members crashing) cannot be proved over today's `idIssueExt` (D4b, in etcd-dist's header). `k8s_safe` with
+  crashing members is a one-line statement change once `etcd_safe` lands, and its proof would reuse etcd_safe's member boot.
+- Client machines never crash, as in etcd_safe. They carry state the checks rely on: the history, the caches, and the compactor's
+  per-round runs. `examples/k8s/dist`'s Go test kills members only.
+- So: theorem `k8s_safe_nocrash` now, with spec `k8s_robust_nocrash.spec`. Crashing members (`k8s_safe`) follow `etcd_safe`.
+
+### 1.3 Bounds
+
+- `threads := etcdThreads` (`2^28`) and `bound := etcdSteps` (`2^48`), etcd-dist's named constants. The cap `2^48` comes from the
+  server's specs: idutil's 48-bit suffix, mvcc's change count, auth's fuel.
+- The k8s side needs nothing lower:
+  - `RunStore` needs `threadBound ≤ 2^30` and `receiptBound ≤ 2^63`;
+  - `NewStoreOnly` needs `threadBound ≤ 2^30 − 1`;
+  - `storeRevBound = 2^61` is K10's revision law, from time receipts under `2^48`.
+- The workload's own sizes (`Clients·Ops + Watchers·WOps < 2^48`) are checked in Go by `WellFormed`, not bounded by the statement.
+- Both bounds are named constants; there is no bare literal.
+
+### 1.4 Draft statement (K1's text; changes from K12 marked)
+
+```lean
+-- Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/TopLevelRobustness.lean, namespace k8s_dist
+def k8s_robust_nocrash.spec : Prop :=
+  ∀ [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+    [server_sem : examples.etcd.dist.server.Assumptions]   -- the members (as etcd_robust_nocrash)
+    [k8s_sem : examples.k8s.dist.Assumptions]               -- the program's package; bundles its imports'
+                                                            -- classes (etcd.dist.client, k8s.etcd3, ...) [K12: D5]
+    [log.NewModel]
+    (d : Deployment)                                        -- Go's dist.Deployment, checked in Go
+    (boot : List LogEntry) (Hbf : etcd_dist.BootFacts d.cluster boot)
+    (Henv : etcd_dist.EtcdEnv d.cluster)
+    (σs σo σn : List state) (g : GlobalState)
+    (Hσs : σs.length = d.cluster.members.length ∧ ∀ p ∈ d.cluster.members.zip σs, etcd_dist.ServerStart p.1 p.2)
+    (Hσo : σo.length = orchCount ∧ ∀ σ ∈ σo, etcd_dist.ClientStart σ)
+    (Hσn : σn.length = d.nodeCount ∧ ∀ σ ∈ σn, etcd_dist.ClientStart σ)
+    (HEnv : EtcdVerifyOff) (Hfips : crypto.fips140.GodebugFips140Off),
+    Robust [] (machines d σs σo σn) g (threads := etcd_dist.etcdThreads) (bound := etcd_dist.etcdSteps)
+```
+
+K12 changes against K1: the binder list shrinks to what the proof needs (Upamanyu's standing rule, coordinator-E on D5). K1
+lists `errors`, `fmt`, `rpctypes`, `cache.v3` and `etcd.dist.client` separately. K8-50 found that `k8s.dist.Assumptions` already
+carries `import_client_Assumption`. K12 checks which of `RunStoreLinked`'s section classes (`k8s.etcd3`, `v3rpc`, `etcdserver`,
+`cache.v3`, `client.v3`, `etcd.dist.client`) are fields of `k8s.dist.Assumptions` transitively, and binds only the rest.
+`[CompactorRegistry]`, `[NetProtoGS]`, `[RemoteGS]`, `[PromRegGS]` and `[NaInvG]` are **not** binders: the start or each machine's
+boot allocates them.
+
+### 1.5 Every definition the statement names
+
+| Name | New/existing | Kind | Where |
+|---|---|---|---|
+| `Robust`, `DistCrashNstepsBelow` | existing | framework | `Robustness/Statement.lean` |
+| `etcdNetExts` (+ instances) | existing | extensions | etcd-dist `TopLevelDefs`/`FsExts` |
+| `etcd_dist.BootFacts`, `EtcdEnv`, `ServerStart`, `ClientStart`, `etcdThreads`, `etcdSteps`, `serverProg`, `deploymentLit` | existing (audited with etcd_safe) | premises / programs | `Proof/.../etcd/dist/TopLevelDefs.lean` |
+| `EtcdVerifyOff`, `GodebugFips140Off`, `log.NewModel` | existing | environment / model | as etcd_safe |
+| `examples.etcd.dist.server.Assumptions`, `examples.k8s.dist.Assumptions` | existing (generated) | package assumptions | `GeneratedProof/...` |
+| `k8s_dist.Workload`, `k8s_dist.Deployment` (Lean records of the Go structs) | **new** | data | `Proof/.../k8s/dist/TopLevelDefs.lean` |
+| `k8s_dist.deploymentLit d : Expr` (the Go value, field for field, over `etcd_dist.deploymentLit`) | **new** | program text | same |
+| `orchProg d j`, `nodeProg d n`, `machines d σs σo σn` | **new** | program text | same |
+| `Deployment.nodeCount d` (`NodeCount(StoreW) + NodeCount(CompW)`, as a Nat; extra machines return at once) | **new** | count | same |
+| `orchCount := 2` | **new** | named constant | same |
+
+The new trusted text is the records, the literal, three program expressions and a count, about 150-250 lines. There is no new
+premise predicate.
+
+---
+
+### 2. Premise ledger: what K8 deferred to K12, and how each is discharged
+
+Rows from "K8 complete" (K8-49/50) and K8-32..38. **None becomes a statement premise.**
+
+| # | Premise (of `RunStore.spec` unless noted) | K12 discharges it by | Kind |
+|---|---|---|---|
+| 1 | `[NetProtoGS]` | `netProto_alloc ⊤` at the start (etcd-dist step 0) | start allocation |
+| 2 | `[k8s.dist.Assumptions]` | the statement's binder (§1.4) | binder |
+| 3 | `errors.AsTarget rpctypes.EtcdError.ty` | lemma `rpctypesEtcdError_asTarget` (etcd-dist §27.2, k8s_all's) | lemma |
+| 4 | `Nonempty (WEnv GF)` | `wenv_nonempty` | lemma |
+| 5 | `Γ.auth = false` | `WellFormed`'s `!c.Cfg.Auth` ⇒ `authOf d.cluster = false` at the start's `clusterStartDA` | WellFormed spec + start |
+| 6 | `membersAt epsL Γ`, `eps ↦*□ epsL` | `membersAt_of_members` (start step 3); `Deployment.Endpoints` spec (exists, etcd-dist) | start + spec |
+| 7 | `plainEndpoints epsL` | `addrOk_plainEndpoint` (unrotated eps) | lemma |
+| 8 | `threadBound GF ≤ 2^30`, `receiptBound GF ≤ 2^63` | the adequacy's `hT`/`hb` at `etcdThreads`/`etcdSteps` (etcd-dist's `EtcdBootNCAt` shape) | adequacy constants |
+| 9 | `↑lintestN ⊆ ⊤ \ E` | the choice of `E`, `storeDoOk`'s mask (K10's `drvED` side), fixed in the store protocol | definition choice |
+| 10 | `0 ≤` each count; `C + W < 2^31`; **`C·Ops + W·WOps < 2^48`** | **`WellFormed`'s new Lean spec** (post on `err = nil`), in `MainDeployment`'s proof | WellFormed spec |
+| 11 | `C + W ≤ addrsL.length`, `addrs ↦*□ addrsL` | `WellFormed`: `len(StoreAddrs) = AddrCount(StoreW) = storeClients = C + W`; `Deployment.Workload` spec | WellFormed spec |
+| 12 | `isPkgInit k8s.dist`, `context.isClosedchanInit` | `dist.initialize'` in `orchProg`/`nodeProg`, from `etc/gen-init.py` entries for the dist package (`Init`/`InitLinked`; today only `Base.lean`, K9-19) | gen-init |
+| 13 | `levelTok 0` | `threadTok_level0` at the orchestrator's boot (etcd-dist's `orchBoot`) | boot |
+| 14 | `[∗list] a ∈ addrsL, ∃ P Q, addrProto a P Q` | start: every `StoreAddrs` address set to the store service (K10's `svcAddr`) | start allocation |
+| 15 | the two seed AUs on `etcdKV Γ.kv` (`seedOp kA/kB`, `kvRoom`) | start step 4: `kvPfx_alloc` (the `kvPfxHP` form, K8-2) of `/registry/` for the store orchestrator, from the cluster's client `etcdKV` (lease mode `none`) | start allocation |
+| 16 | the contract's `libState` at `(pMF (seedSharedL r1 r2) decOp).init` | the store protocol's **late binding**: the start allocates an unset once-cell for `(g0, γ)`. The orchestrator sets it in the contract wand (`={⊤}=∗`, after the seeds), and API servers read it per call. Shared with K10 | start + K10 |
+| 17 | `StoreCodec` triple ⇒ `storeDoOk` (incl. `OutRevsBelow`, `Compacted →`, `cachedObjOk`, ≤ 200 events) and `r2 < storeRevBound` | **K10** (the `remote.Do` instance from `Serve.spec`, the revision law). K12 only feeds K10's protocol at the start | K10 |
+| 18 | `storeObsOk obs` | `Orchestrator`'s proof: `Ready` is `func(){}` (a trivial triple), `History` is nil | Orchestrator spec |
+| 19 | `Henv` and K1 D6: `backendUnderQuota`, `grpcRepliesFit` with the k8s workload | carried as etcd_safe's opaque Props at `d.cluster`. Their eventual discharge must cover k8s writes/replies | existing premise (meaning: Q5) |
+| 20 | the cluster in "clients compacting" mode (`cmp = true`, `cret` per K11) | the start passes K11's `(cmp, cret)` to `clusterStartDA` instead of `cmpOf` (`bootCfg_off` admits any at `Retention = 0`). `member_boot_dist` is generic in it | start parameter (K11 decides `cret`: Q6) |
+| 21 | compactor machines' protocols, compactor prefix shares (`/k8sdist-compactor/`, `compact_rev_key`), `compactShare`-like facts | start step 4, from K11's definitions | start + K11 |
+| 22 | `[CompactorRegistry]` (`γreg`, in every k8s `isPkgInit`) | **per machine**: each k8s machine's boot allocates its own `γreg` and instantiates the class locally. It is never a statement binder, since a single global `γreg` would make two machines' package states collide | boot |
+| 23 | `[PromRegGS GF]` (k8s `get_isPkgInit_wf`) | as etcd-dist's machines do (per-machine allocation). Check it fits `etcdDistGF`'s universal camera | boot |
+
+**New statement premises: none expected.** Two places could force one, and both are flagged:
+- **Q3, `NewStoreOnly`'s failure arm.** If the user wants the "store could be made" panic kept, the alternative to a Go change is
+  strengthening the featuregate `Set` and `etcd3.New` trust-boundary specs. That is an axiom change, not a premise.
+- **Q6, a `Rounds` fallback.** It is a Go change (`WellFormed` fixes `Rounds = 1`), not a premise.
+
+Rule #8 applies to both.
+
+---
+
+### 3. The work
+
+### 3.1 Go changes
+
+| # | Change | Why | Approval |
+|---|---|---|---|
+| G-K12a | `StoreNode`: on `!ok`, `return` (or hold) instead of `panic` | `NewStoreOnly.spec` allows `ok = false` (featuregate `Set` may fail per its trust boundary; `etcd3.New` may err). As written, the panic cannot be proved unreachable. k8s_all's `newStore` failing is a return too. See Q3 | coordinator (program change) |
+| G-K12b | (optional, D4) a Go non-vacuity test showing Kubernetes' checker reached on one cluster | coordinator-E asked for it with K1. Check whether it was added (`TestRealCheckShifted` is pure, not a deployment run) | test only |
+| — | `etc/featuregate-check.py`, `etc/exit-check.py`: add the dist programs' closures | the featuregate environment assumption (`Proof/k8s_io/apiserver/pkg/util/feature/Gate.lean`) must be claimed of `NodeDeployment`/`Orchestrator` too | script config |
+
+### 3.2 Lean, in order (riskiest first), with sizes (1 session ≈ 150k context)
+
+| Step | What | Size | Risk | Needs |
+|---|---|---|---|---|
+| **S1** | **Start design + remote generalization.** `Net/.../remote`: `mapCtx_alloc` with a per-address budget `N : GoString → Nat`. The store needs `Ops` for clients and `WOps` for watchers; the compactor writer needs `Rounds` and each API server `Rounds`. Then **two protocols under one `RemoteGS`**: one slot-info type `I` covering both (a sum, or a common record), or `mapN` parameterized so that two `RemoteGS` can coexist. Then `addrs_set_proto` for two address sets. Write `k8s_start` step 4's statement: three prefix shares, the store's once-cell, and K10/K11's protocol hooks as parameters | 1.5-2 | **high**: etcd-dist never had two client-machine workloads (§27.1: "one `RemoteGS ρ`"); touches remote's users (kvremote, writers, principals) if `I` changes | K10/K11 agree the protocol shapes (late-bound store state, compactor log wire) |
+| S2 | `WellFormed` spec + proof (K8-33's plan): pre `isPkgInit ∗ deploymentRepr d.Cluster dc ∗ StoreAddrs ↦*□ sa ∗ CompAddrs ↦*□ ca` (+ fips140 as `deployment.WellFormed`'s); post `err = nil →` the store bounds (rows 10-11), `CompW.Kind = Compactor ∧ Rounds ≥ 1`, address facts (`AddrOk`, distinct, apart from members), cluster no-auth/`Retention = 0`/no workloads. Callees: `deployment.WellFormed`, `AddrOk` (exist), new `AddrCount`, `NodeCount`, `storeClients`, the `seen` map loops | 1 | low-medium (map loops; etcd-dist's `Addrs.lean` is the pattern) | none (can start now) |
+| S3 | Deployment plumbing: `Deployment.Workload`/`.Node` specs; `k8s_dist.deploymentRepr`, `deploymentLit` + `wp_deploymentLit` (`Proof/SliceLit.lean`); `TopLevelDefs.lean`; the Spec `TopLevelRobustness.lean` from K1 (header per skill); `TopLevelWitness.lean` (`premisesSat`, reusing etcd-dist's `PremiseWitness` at a workload-free cluster, auth off, `Retention = 0`); gen-init entries for `k8s.dist` (the closure joins etcd-dist client's and k8s etcd3/compactor's inits) | 1-1.5 | medium (the `Init` closure is the union of two large ones; `features.init_0_ok`) | none (can start now) |
+| S4 | Dispatch specs + proofs, spec-first, over callee specs as hypotheses: `MainDeployment`, `Orchestrator`, `MainReady`, `NodeDeployment`, `NodeMain` (etcd-dist's `client/{MainReady,…}` pattern, ~1000 lines there). Shares `orchShareK d j`, `nodeShareK d n`. Draft Spec files for the callees K12 owns: `StoreNode`, `CompactorNode`, `RunCompactor` (+ `AwaitCluster`, `ConnectRetry` in `etcd/dist/client`) | 1-1.5 | low-medium | `RunStore.spec` (K8, exists); drafts of K10/K11 shares |
+| S5 | `AwaitCluster`, `ConnectRetry` proofs (over `newClient`, `KV_Get_dist`/view, `Close`, `time.Sleep`) | 0.5 | low | etcd-dist client specs (lean) |
+| S6 | `StoreNode` proof: `newKubeClient` (`kubernetes.New` over K7's dist instance, `Rotate`), `NewStoreOnly` (after G-K12a), the `go remote.Serve` loop with `op = Serve` at `StoreCodec`, `holdForever`. Uses K10's `Serve` ⇒ `remote.Serve` op spec and the late-bound protocol | 1 | medium (per-machine `isStore`/`kInvD` access; `CompactorRegistry` per machine) | K10 |
+| S7 | `CompactorNode` + `RunCompactor` proofs (`ConnectRetry`, the three arms, `remote.Serve`/`Report` at `compactorCodec`, `CallAll`, `CheckLog` loop over rounds) | 1-1.5 | medium (Rounds and the shared compactor's restart are K11's risk, inherited) | K11 (+ K7's `compact` law, K1 D3) |
+| S8 | The start `k8s_start` (etcd-dist's `etcd_start` steps 0-3 reused at `lm = none`, `auth = false`, K11's `cmp/cret`; step 4 from S1), `BootBad` analog (a malformed `d` with a well-formed cluster: members boot as class E, k8s machines return), `orchBoot`/`nodeBoot`, `k8sBootNC_holds`, `k8s_safe_nocrash` (Proof `TopLevelRobustness.lean`), linking modules (`DispatchLinked`, `etc/gen-link.py` entry or a hand Link as `RunStoreLinked`), `etc/tcb-collections/k8s-dist.txt`, tier-check/bounds baselines | 1.5-2 | medium (assembly; `member_boot_dist` reused unchanged at `etcdDistGF`) | everything above, K10, K11 |
+| **Total** | | **8.5-11** | | |
+
+### 3.3 Dependencies
+
+- **On K8 landing:** `RunStore` (linked, no hypothesis), `KVPfxDist`'s `kvPfxHP`, `StoreInv`/`kInvD`, `callD`/`Serve` specs. S2,
+  S3, S5 and the S1 design need none of it; S4 needs only `RunStore.spec`'s text, which is stable.
+- **On K10** (not started): the store protocol (`svcAddr`, the late binding), `StoreCodec` ⇒ `storeDoOk`, the revision law. S1
+  needs its *shape*; S6 and S8 need its proofs.
+- **On K11** (not started) and K7's `compact` law: the compactor's protocol, invariant, prefix shares and `(cmp, cret)`. S1
+  needs the shape; S7 and S8 need the proofs.
+- **On lean:** `etcd_safe_nocrash` is proved (F8; auth classes discharged), so its start, member boot, `BootBad` and witness are
+  reusable. The net extension and remote are in `Net/` (this repo, not Perennial), so the remote generalization is a local
+  change. The K6 interim axioms (`KV_GetE_dist`, error arms) still have their `axiom` review pending (coordinator-E's gate).
+- **On Upamanyu:** K1's statement sign-off before landing.
+- **Can start before K8 lands:** S2, S3, S5, the S1 design (and the remote `mapCtx_alloc` generalization), and S4's Spec drafts.
+  That is about 4-5 sessions.
+
+---
+
+### 4. Risks and open questions (each with a recommendation)
+
+**Q1. Crashes (what the theorem means).** Recommend no-crash first, then members crashing (`k8s_safe`) once `etcd_safe`'s idIssue
+crash interpretation (D4b) lands. Client machines never crash, as in etcd_safe.
+
+**Q2. Kubernetes' checker is mostly vacuous on one cluster (D4).** It applies only without foreign revisions, so the claim that
+always runs is porcupine on `SharedModel`. Recommend keeping the header caveat and adding the Go non-vacuity run. This is the
+user's/Upamanyu's call on meaning, already queued with K1.
+
+**Q3. `StoreNode`'s panic on `NewStoreOnly` failure.** It is unprovable under today's specs: featuregate `Set` may fail by its
+trust boundary, and `etcd3.New` may err. Options:
+- (a) Go `return` on `!ok` (G-K12a). The machine then answers no call, so the orchestrator's `remote.Do`s fail, which is handled.
+- (b) Strengthen `Set` (success for the table's values) and `etcd3.New`'s spec (no error with these arguments). This is a
+  trust-boundary change under rule #8, plus an `axiom` review.
+
+**Recommend (a).** It matches k8s_all, where `newStore` failing returns, and loses no property the store check states.
+
+**Q4. Two remote protocols and per-address budgets.** This is a `Net/` remote change, not Perennial. Recommend one `RemoteGS`
+with `bud : GoString → Option Nat` already general: generalize `mapCtx_alloc` to a per-address `N`, and give one slot-info type
+for both services, so that there is one map invariant. The alternative is namespace-parameterized `mapN` with two `RemoteGS`.
+Decide in S1's first hour with K10/K11's owners. If `I` must change, every remote user is touched (kvremote, writers,
+principals), so prefer an `I` that keeps theirs as an instance.
+
+**Q5. `EtcdEnv`'s opaque workload premises (D6).** `backendUnderQuota` and `grpcRepliesFit` now also cover the k8s workload's
+writes and replies. No text changes, but the meaning widens. Recommend saying so in the header, and treating their eventual
+discharge (etcd_safe's open items) as covering both.
+
+**Q6. `(cmp, cret)` and `Rounds`.** Both are K11's call:
+- `cret`: the K1 packet says `cret = 0`, but etcd-dist's `compact` needs `cret = 1` for `KV_Compact_dist`, which K11 must check.
+- If the shared compactor's per-round restart defeats K11, the fallback is a Go `WellFormed` with `Rounds = 1` (program change).
+
+K12 takes whatever K11 fixes; no statement text changes either way.
+
+**Q7. Per-machine package ghost (`CompactorRegistry`, `PromRegGS`).** These are classes, fixed once per proof context. Each
+k8s machine has its own `endpointsMap`/registry, so the boot of each machine must allocate and instantiate its own; check
+that `isPkgInit`'s `get_isPkgInit_wf` lets the instance be chosen after allocation. Low risk (etcd-dist's per-machine package
+state works the same way), but verify in S3.
+
+**Q8. Size.** The plan's 3-4 sessions predate the finding that `StoreNode`, `CompactorNode` and `RunCompactor` are unspecified,
+and that two protocols are new. Recommend budgeting 8-11 and splitting K12 in two:
+- K12a (S1-S5, before K10/K11);
+- K12b (S6-S8, after them).
+
+**Q9. Binder list.** Recommend the minimal list (§1.4), checked against `k8s.dist.Assumptions`'s fields. Any class not
+reachable from it is added and named in the header.
+
+---
+
+### 5. k8s_all vs K12
+
+| | `k8s_robust_single_process` (landed) | `k8s_robust_nocrash` / `k8s_safe_nocrash` (K12) |
+|---|---|---|
+| Machines | one process, never crashes | `k ≥ 1` members (etcd-dist's server), 2 orchestrators, `Apiservers` store API server machines, `CompactorMachines` compactor machines; none crashes |
+| Clusters | two (store's `k₁ ≤ 1000`, compactor's `k₂ ≤ 600`), in-process | **one**, shared by both workloads, any `k` `WellFormed` admits |
+| Network / faults | in-process partitions from schedules the program draws | every fault of the net extension (delay, cut direction, refused dial; partitions) between real machines |
+| Store check | porcupine on `Model` (no foreign revision, no compaction), then Kubernetes' checker | porcupine on `SharedModel` (foreign revisions, compacted reads, pending writes), Kubernetes' checker where it applies (rarely), plus the new compacted-error-provenance panic |
+| Compaction | the compactor on its own cluster; the store's cluster never compacted | the compactor compacts the store's cluster while it serves |
+| Compactor | 5 API servers + writer, one round | the same split across machines, `Rounds ≥ 1` (fresh compactors per round) |
+| API servers | one store in-process | `Apiservers` machines, each with its own etcd client and store; clients spread `c mod A` |
+| Configuration | program args, `ParamsOk` in Go | `d : Deployment`, `WellFormed` in Go (`C·Ops + W·WOps < 2^48`, versus `2^60`) |
+| Premises | `BootFacts` ×2, `Hlow`, 4 opaque env Props, `HAs`, `HDs`, `HWal`, `Hfs`, `EtcdVerifyOff`, **`Hprem₁`/`Hprem₂` (Iris premise bundles)** | etcd_safe_nocrash's: `BootFacts`, `EtcdEnv`, `ServerStart`, `ClientStart`, `EtcdVerifyOff`, fips140 off. **No Iris or function-contract premise** |
+| Client trust | in-process etcd client proved | the `_dist` client axioms (etcd_safe's + K6's error arms, axiom review pending) until #24 S2 |
+| Bounds | `2^28` threads, `2^48` steps (literals) | `etcdThreads = 2^28`, `etcdSteps = 2^48` (named) |
+| Not covered | crashes; timed-out checks | crashes; auth; etcd's own compactor; DaemonSet/authz; timed-out checks; the binaries' JSON parsing (as etcd_safe) |
+
+## Decisions (approved by the user, 2026-11-29, via etcd-grove-03)
+
+- Start K12a now: `WellFormed`'s Lean spec, the deployment literal, the statement's Defs/Spec trio and
+  witness, the dispatch specs, `AwaitCluster`/`ConnectRetry`, the start design. K12b (machine proofs,
+  start, assembly) waits for K10/K11.
+- First theorem: no machine crashes (network faults allowed): `k8s_safe_nocrash` / `k8s_robust_nocrash.spec`;
+  crashes later.
+- Go change (Q3 (a)): `StoreNode` returns when `NewStoreOnly` fails, as k8s_all does when `newStore` fails.
+  Property checks keep panicking.
+- Q2, Q4-Q7, Q9: the Scope's recommendation (below, "Forms decided").
+
+## Forms decided (K12a-1)
+
+- **Q2** (Kubernetes' checker mostly vacuous on one cluster): the header says so ("on one shared cluster it
+  seldom applies"); the Go non-vacuity run (G-K12b) is still to add.
+- **Q4** (two remote protocols): one `RemoteGS` with a per-address budget and one slot-info type; decided
+  in S1 (not started).
+- **Q5** (`EtcdEnv`'s workload premises): no text change; the header says their workload is the k8s
+  workloads' writes and replies.
+- **Q6** (`(cmp, cret)`, `Rounds`): K11's; no statement text depends on them.
+- **Q7** (per-machine `CompactorRegistry`, `PromRegGS`): per machine at boot, never statement binders (to
+  verify in S3/S8).
+- **Q9** (binders): `[server.Assumptions]`, `[k8s.dist.Assumptions]`, `[log.NewModel]` only.
+  `k8s.dist.Assumptions` has the fields `import_client_Assumption` (etcd-dist's client),
+  `import_etcd3_Assumption`, `import_clientv3_Assumption`, `import_kubernetes_Assumption`, ...;
+  `server.Assumptions` has `import_etcdserver_Assumption`. Still to confirm at assembly (S8): that
+  `v3rpc`'s and `cache.v3`'s classes, which `RunStoreLinked` takes as section variables, are reached from
+  these (else a binder is added and named in the header, a hard stop).
+- **No Proof `TopLevelRobustness.lean` yet**: a `sorry` theorem would add to the trust baseline; as for
+  etcd-dist's crash statement, the Spec file states it ("DRAFT ... Not proved yet") and the witness
+  (`TopLevelWitness.lean`) checks its premises are satisfiable.
+- **`Deployment.nodeCount`**: `(NodeCount(StoreW) + NodeCount(CompW)).toNat` over `Workload.nodeCountZ`
+  (Go's `NodeCount` as an integer); `compactorMachines := 1 + 3 + 1` (Go's `CompactorMachines`);
+  `storeKind`/`compactorKind` named.
+- **`WellFormed.spec`**: soundness only (`err = nil → d.WellFormed`), as etcd-dist's; `Deployment.WellFormed`
+  states the members' and client addresses jointly `Nodup` (derivable: the cluster's `WellFormed` gives the
+  members' addresses distinct, and `nodes = []`).
+
+## Handoffs
+
+### K12a-1 (2026-11-29)
+
+START HERE (next agent):
+- Done: `afffcc569c` the Go change (`StoreNode` returns when `NewStoreOnly` fails; retranslated with
+  `etc/goose.py --project k8s-dist`; `go test -short` of `examples/k8s/dist` ok). Then the statement:
+  `Spec/.../examples/k8s/dist/TopLevelRobustness.lean` (`k8s_robust_nocrash.spec`, header per the
+  robustness skill), `Proof/.../k8s/dist/TopLevelDefs.lean` (records, `deploymentLit`, `orchProg`,
+  `nodeProg`, `machines`, `nodeCount`, `orchCount`), `TopLevelWitness.lean` (`premisesSat` at etcd-dist's
+  witness cluster; `etc/premise-witness-baseline.txt` lists `Henv`, `HEnv`, `Hfips` as etcd-dist's),
+  `DeploymentDefs.lean` (`deploymentRepr`, `Deployment.WellFormed`) and `Spec/.../k8s/dist/WellFormed.lean`.
+- **Nothing of it is built yet.** The first build (targets `...k8s.dist.TopLevelWitness`,
+  `Spec...k8s.dist.WellFormed`) waited on fk-lean1's machine lock and its local client was stopped; the
+  remote waiter (`remote-check.sh` for `k12a/2026-11-29` at `a50a06459f`) may still run it when the lock
+  frees: read the host log, or rerun the command below. Expect first-build errors to fix (names in the
+  witness: `etcd_dist.mem_mapIdx_snd`, `start_state`, `initGlobal_init`; `deploymentLit`'s field types).
+- `etc/premise-witness.py --check` and `etc/tier-check.py --check` pass (source-level).
+- Hard stop: the statement goes to the user (via etcd-grove-03) and Upamanyu before more is built on it.
+- Next, in order: `WellFormed`'s proof (S2: callees etcd-dist's `deployment.WellFormed`, `AddrOk`, and
+  `AddrCount`/`NodeCount`/`storeClients` specs to write; the `seen` map loops as etcd-dist's `Addrs.lean`);
+  `wp_deploymentLit` (`Proof/SliceLit.lean`, as etcd-dist's `DeploymentLit.lean`); gen-init entries for
+  `k8s.dist` (S3); dispatch specs (S4); `AwaitCluster`/`ConnectRetry` (S5: the read of `dist/ready` needs a
+  read spec of the `_dist` client: see `putget/ClientCalls.lean`'s `KV_Get_dist`); the S1 start design.
+- Builds: `/shared/tmp/fklean1-check.sh /shared/etcd-grove-k12a k12a/2026-11-29 <targets>`; edit loop
+  `/shared/tmp/k12a/lc.sh <lean-check args>` once a build has made the host's imports current.
