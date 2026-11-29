@@ -413,6 +413,269 @@ def bump : List DoneItem → Fact → Int → List DoneItem
   | [], m, d => [{ m := m, c := d }]
   | p :: ps, m, d => if p.m.equal m then { m := p.m, c := p.c + d } :: ps else p :: bump ps m d
 
+/-! ## Operations of `event.go`
+
+An accessor of the Go (`ev.term()`) is the field's name with `_` (`Event.term_`), the field itself
+being the structure's. -/
+
+/-- The fields a report may have, as bits of `Event.has` (and `Event.bad`) (Go: `FE`, ...). -/
+def fE : Nat := 1 <<< 0
+def fNode : Nat := 1 <<< 1
+def fTerm : Nat := 1 <<< 2
+def fVoteTerm : Nat := 1 <<< 3
+def fVoteFor : Nat := 1 <<< 4
+def fLastIndex : Nat := 1 <<< 5
+def fLastTerm : Nat := 1 <<< 6
+def fSnapIndex : Nat := 1 <<< 7
+def fSnapTerm : Nat := 1 <<< 8
+def fFirstIndex : Nat := 1 <<< 9
+def fKey : Nat := 1 <<< 10
+def fValue : Nat := 1 <<< 11
+def fFirst : Nat := 1 <<< 12
+def fEntries : Nat := 1 <<< 13
+def fFrom : Nat := 1 <<< 14
+def fTo : Nat := 1 <<< 15
+def fRole : Nat := 1 <<< 16
+def fKind : Nat := 1 <<< 17
+def fPeer : Nat := 1 <<< 18
+def fSrc : Nat := 1 <<< 19
+def fReq : Nat := 1 <<< 20
+def fResp : Nat := 1 <<< 21
+def fCommit : Nat := 1 <<< 22
+def fIndex : Nat := 1 <<< 23
+def fEntry : Nat := 1 <<< 24
+
+/-- The fields of a reported request, as bits of `Req.has` (Go: `QTerm`, ...). -/
+def qTerm : Nat := 1 <<< 0
+def qLastLogIndex : Nat := 1 <<< 1
+def qLastLogTerm : Nat := 1 <<< 2
+def qPrevLogIndex : Nat := 1 <<< 3
+def qPrevLogTerm : Nat := 1 <<< 4
+def qEntries : Nat := 1 <<< 5
+def qCommit : Nat := 1 <<< 6
+def qIndex : Nat := 1 <<< 7
+def qLastTerm : Nat := 1 <<< 8
+
+/-- The fields of a reported response, as bits of `Resp.has` (Go: `RGranted`, ...). -/
+def rGranted : Nat := 1 <<< 0
+def rSuccess : Nat := 1 <<< 1
+def rTerm : Nat := 1 <<< 2
+
+/-- The value read as a number: comparing a string with a number is an error (Go: `Scalar.int`). -/
+def Scalar.int_ (v : Scalar) : EvalM Int :=
+  if v.isStr then evalError "a string compared with a number (stable.set's value)" else pure v.int
+
+/-- The value read as a server name (Go: `Scalar.str`). -/
+def Scalar.str_ (v : Scalar) : EvalM Str :=
+  if !v.isStr then evalError "a number compared with a string (stable.set's value)" else pure v.str
+
+/-- A field of the request: an error if absent or of the wrong kind (Go: `Req.need`). -/
+def Req.need (r : Req) (f : Nat) : EvalM Unit :=
+  if r.has &&& f = 0 then evalError "a field the request does not have"
+  else if r.bad &&& f ≠ 0 then evalError "a field of the request of the wrong kind"
+  else pure ()
+
+/-- Go: `Req.term`. -/
+def Req.term_ (r : Req) : EvalM Int := do r.need qTerm; pure r.term
+
+/-- Go: `Req.lastLogIndex`. -/
+def Req.lastLogIndex_ (r : Req) : EvalM Int := do r.need qLastLogIndex; pure r.lastLogIndex
+
+/-- Go: `Req.lastLogTerm`. -/
+def Req.lastLogTerm_ (r : Req) : EvalM Int := do r.need qLastLogTerm; pure r.lastLogTerm
+
+/-- Go: `Req.prevLogIndex`. -/
+def Req.prevLogIndex_ (r : Req) : EvalM Int := do r.need qPrevLogIndex; pure r.prevLogIndex
+
+/-- Go: `Req.prevLogTerm`. -/
+def Req.prevLogTerm_ (r : Req) : EvalM Int := do r.need qPrevLogTerm; pure r.prevLogTerm
+
+/-- Go: `Req.entries`. -/
+def Req.entries_ (r : Req) : EvalM (List Entry) := do r.need qEntries; pure r.entries
+
+/-- Go: `Req.commit`. -/
+def Req.commit_ (r : Req) : EvalM Int := do r.need qCommit; pure r.commit
+
+/-- Go: `Req.index`. -/
+def Req.index_ (r : Req) : EvalM Int := do r.need qIndex; pure r.index
+
+/-- Go: `Req.lastTerm`. -/
+def Req.lastTerm_ (r : Req) : EvalM Int := do r.need qLastTerm; pure r.lastTerm
+
+/-- A field of the response: an error if absent or of the wrong kind (Go: `Resp.need`). -/
+def Resp.need (r : Resp) (f : Nat) : EvalM Unit :=
+  if r.has &&& f = 0 then evalError "a field the response does not have"
+  else if r.bad &&& f ≠ 0 then evalError "a field of the response of the wrong kind"
+  else pure ()
+
+/-- Go: `Resp.granted`. -/
+def Resp.granted_ (r : Resp) : EvalM Bool := do r.need rGranted; pure r.granted
+
+/-- Go: `Resp.success`. -/
+def Resp.success_ (r : Resp) : EvalM Bool := do r.need rSuccess; pure r.success
+
+/-- Go: `Resp.term`. -/
+def Resp.term_ (r : Resp) : EvalM Int := do r.need rTerm; pure r.term
+
+/-- TK 49 `Has(ev, f)`: the field is in the record, whatever its value (Go: `Event.has`). -/
+def Event.has_ (ev : Event) (f : Nat) : Bool := ev.has &&& f != 0
+
+/-- A field of the report: an error if absent or of the wrong kind (Go: `Event.need`). -/
+def Event.need (ev : Event) (f : Nat) : EvalM Unit :=
+  if ev.has &&& f = 0 then evalError "a field the report does not have"
+  else if ev.bad &&& f ≠ 0 then evalError "a field of the report of the wrong kind"
+  else pure ()
+
+/-- Go: `Event.e`. -/
+def Event.e_ (ev : Event) : EvalM Str := do ev.need fE; pure ev.e
+
+/-- Go: `Event.node`. -/
+def Event.node_ (ev : Event) : EvalM Str := do ev.need fNode; pure ev.node
+
+/-- Go: `Event.term`. -/
+def Event.term_ (ev : Event) : EvalM Int := do ev.need fTerm; pure ev.term
+
+/-- Go: `Event.voteTerm`. -/
+def Event.voteTerm_ (ev : Event) : EvalM Int := do ev.need fVoteTerm; pure ev.voteTerm
+
+/-- Go: `Event.voteFor`. -/
+def Event.voteFor_ (ev : Event) : EvalM Str := do ev.need fVoteFor; pure ev.voteFor
+
+/-- Go: `Event.lastIndex`. -/
+def Event.lastIndex_ (ev : Event) : EvalM Int := do ev.need fLastIndex; pure ev.lastIndex
+
+/-- Go: `Event.lastTerm`. -/
+def Event.lastTerm_ (ev : Event) : EvalM Int := do ev.need fLastTerm; pure ev.lastTerm
+
+/-- Go: `Event.snapIndex`. -/
+def Event.snapIndex_ (ev : Event) : EvalM Int := do ev.need fSnapIndex; pure ev.snapIndex
+
+/-- Go: `Event.snapTerm`. -/
+def Event.snapTerm_ (ev : Event) : EvalM Int := do ev.need fSnapTerm; pure ev.snapTerm
+
+/-- Go: `Event.firstIndex`. -/
+def Event.firstIndex_ (ev : Event) : EvalM Int := do ev.need fFirstIndex; pure ev.firstIndex
+
+/-- Go: `Event.key`. -/
+def Event.key_ (ev : Event) : EvalM Str := do ev.need fKey; pure ev.key
+
+/-- Go: `Event.value`. -/
+def Event.value_ (ev : Event) : EvalM Scalar := do ev.need fValue; pure ev.value
+
+/-- Go: `Event.first`. -/
+def Event.first_ (ev : Event) : EvalM Int := do ev.need fFirst; pure ev.first
+
+/-- Go: `Event.entries`. -/
+def Event.entries_ (ev : Event) : EvalM (List Entry) := do ev.need fEntries; pure ev.entries
+
+/-- Go: `Event.from` (the field `frm`). -/
+def Event.from_ (ev : Event) : EvalM Int := do ev.need fFrom; pure ev.frm
+
+/-- Go: `Event.to`. -/
+def Event.to_ (ev : Event) : EvalM Int := do ev.need fTo; pure ev.to
+
+/-- Go: `Event.role`. -/
+def Event.role_ (ev : Event) : EvalM Str := do ev.need fRole; pure ev.role
+
+/-- Go: `Event.kind`. -/
+def Event.kind_ (ev : Event) : EvalM Str := do ev.need fKind; pure ev.kind
+
+/-- Go: `Event.peer`. -/
+def Event.peer_ (ev : Event) : EvalM Str := do ev.need fPeer; pure ev.peer
+
+/-- Go: `Event.src`. -/
+def Event.src_ (ev : Event) : EvalM Str := do ev.need fSrc; pure ev.src
+
+/-- Go: `Event.req`. -/
+def Event.req_ (ev : Event) : EvalM Req := do ev.need fReq; pure ev.req
+
+/-- Go: `Event.resp`. -/
+def Event.resp_ (ev : Event) : EvalM Resp := do ev.need fResp; pure ev.resp
+
+/-- Go: `Event.commit`. -/
+def Event.commit_ (ev : Event) : EvalM Int := do ev.need fCommit; pure ev.commit
+
+/-- Go: `Event.index`. -/
+def Event.index_ (ev : Event) : EvalM Int := do ev.need fIndex; pure ev.index
+
+/-- Go: `Event.entry`. -/
+def Event.entry_ (ev : Event) : EvalM Entry := do ev.need fEntry; pure ev.entry
+
+/-! ## Operations of `state.go` -/
+
+/-- The role names (M 35-37; Go: `Follower`, `Candidate`, `Leader`). -/
+def follower : Str := go!"follower"
+def candidate : Str := go!"candidate"
+def leader : Str := go!"leader"
+
+/-- The configuration with the given servers (in any order), `Nil`, `PreVote` and `Snapshots`
+(Go: `NewConfig`). -/
+def newConfig (servers : List Str) (nilID : Str) (preVote snapshots : Bool) : Config :=
+  { server := setOf servers, nil := nilID, preVote := preVote, snapshots := snapshots }
+
+/-- The configuration of one of the binding's `.cfg` files, `none` for another name (Go:
+`ConfigByName`). -/
+def configByName (name : Str) : Option Config :=
+  let three := [go!"raft1", go!"raft2", go!"raft3"]
+  let five := [go!"raft1", go!"raft2", go!"raft3", go!"raft4", go!"raft5"]
+  if name = go!"RaftBinding.cfg" then some (newConfig three [] true true)
+  else if name = go!"RaftBinding5.cfg" then some (newConfig five [] true true)
+  else if name = go!"RaftBindingNoPV.cfg" then some (newConfig three [] false true)
+  else if name = go!"RaftBindingNoPV5.cfg" then some (newConfig five [] false true)
+  else none
+
+/-- The position of server `n` in `cfg.server`, `-1` if it is not a server (Go: `State.pos`). -/
+def State.pos (s : State) (n : Str) : Int :=
+  match s.cfg.server.idxOf? n with
+  | some k => k
+  | none => -1
+
+/-- `pos` for an application `f[n]`: an error at a name that is not a server (Go: `State.idx`). -/
+def State.idx (s : State) (n : Str) : EvalM Nat :=
+  let k := s.pos n
+  if k < 0 then evalError "a function on Server applied to a name that is not a server"
+  else pure k.toNat
+
+/-- Go: `State.clone`, a copy: the identity on values. -/
+def State.clone (s : State) : State := s
+
+/-- `[a EXCEPT ![k] = v]`, `a` itself for `k < 0` (a name that is not a server) (Go: `setInt`, ...). -/
+def setAt {α : Type} (a : List α) (k : Int) (v : α) : List α := if k < 0 then a else a.set k.toNat v
+
+/-- Go: `setInt`. -/
+def setInt (a : List Int) (k : Int) (v : Int) : List Int := setAt a k v
+/-- Go: `setBool`. -/
+def setBool (a : List Bool) (k : Int) (v : Bool) : List Bool := setAt a k v
+/-- Go: `setStr`. -/
+def setStr (a : List Str) (k : Int) (v : Str) : List Str := setAt a k v
+/-- Go: `setLog`. -/
+def setLog (a : List (List Entry)) (k : Int) (v : List Entry) : List (List Entry) := setAt a k v
+/-- Go: `setConfirmed`. -/
+def setConfirmed (a : List Confirmed) (k : Int) (v : Confirmed) : List Confirmed := setAt a k v
+/-- Go: `setUndo`. -/
+def setUndo (a : List (Option Undo)) (k : Int) (v : Option Undo) : List (Option Undo) := setAt a k v
+/-- Go: `setDone`. -/
+def setDone (a : List (List DoneItem)) (k : Int) (v : List DoneItem) : List (List DoneItem) :=
+  setAt a k v
+/-- Go: `setPending`. -/
+def setPending (a : List (Option Fact)) (k : Int) (v : Option Fact) : List (Option Fact) :=
+  setAt a k v
+
+/-- B 715-727 with M 77-95 `Init` (Go: `Init0`): every server a follower at term 1 with the
+bootstrap configuration entry (M 82), no vote, nothing else. -/
+def init0 (cfg : Config) : State :=
+  let n := cfg.server.length
+  let boot : List Entry := [{ term := 1, type := go!"config", value := cfg.nil }]
+  { cfg, currentTerm := List.replicate n 1, voteTerm := List.replicate n 0,
+    voteFor := List.replicate n cfg.nil, log := List.replicate n boot,
+    snap := List.replicate n [], base := List.replicate n 0, role := List.replicate n follower,
+    commitIndex := List.replicate n 0, lastApplied := List.replicate n 0,
+    transfer := List.replicate n false, confirmed := List.replicate n {},
+    msgs := [], votes := [], leaders := [], ledLog := [],
+    i := 1, ready := [], undo := List.replicate n none, done := List.replicate n [],
+    pending := List.replicate n none, chain := [], termLen := [], srvLen := List.replicate n 0,
+    viol := [], tn := [], junk := List.replicate n 0 }
+
 end HraftCheck
 end EtcdGrove
 end Perennial
