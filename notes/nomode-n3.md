@@ -104,15 +104,76 @@ coordinator-E's condition asks; the equivalence is the definitions' own (each af
 
 Mode check: 445 → 445 (no mode was involved: `st₀` is not a mode).
 
+## Milestone 2: the examples' server configurations use etcd's default token provider
+
+N3 plan decision (1) (coordinator-E, 2026-11-28): the examples' Go configurations set `AuthToken: "simple"` and
+`TokenTTL: 300` whether or not the deployment enables auth, so that the one `NewServer.spec` of milestone 5 can take
+"the simple provider, a TTL in range" as a premise every caller discharges from its configuration, with no top-level
+statement gaining one. Branch `nomode-n3-2/2026-11-29`.
+
+**etcd's defaults at the pin** (the examples' etcd, `18ab647b0`, branch `goose-lean-permsort`): `server/embed/config.go`
+`DefaultAuthToken = "simple"` (line 73) and `NewConfig`'s `AuthToken: DefaultAuthToken`, `AuthTokenTTL: 300` (lines
+538-540), i.e. `etcd --auth-token=simple --auth-token-ttl=300`, what every `etcd` binary runs with unless told otherwise.
+`etcdserver.NewServer` passes them to `auth.NewTokenProvider(lg, cfg.AuthToken, …, time.Duration(cfg.TokenTTL)*time.Second)`
+(`server/etcdserver/server.go:352`); the options `""` (what the examples' auth-off configurations had, the zero value)
+give the no-op provider (`server/auth/store.go:1166`).
+
+**The program diff** (Go; the translations regenerated with `etc/goose.py --project common --project putget-dist`).
+
+`examples/lib/etcdstart/common.go`, `newServerMode`'s literal. Before: no `AuthToken`/`TokenTTL` (zero: `""`, `0`). After:
+
+```go
+		AutoCompactionMode:      mode,
+		AutoCompactionRetention: time.Duration(retention),
+		AuthToken: "simple",
+		TokenTTL:  300,
+```
+
+`examples/etcd/dist/server/server.go`, `serverConfig`. Before: the literal, then `if c.Auth { cfg.AuthToken = "simple";
+cfg.TokenTTL = 300 }`. After: both fields in the literal, unconditionally (the `if` gone; `Config.Auth` still says the
+deployment runs with auth, read by its clients and by the Lean side's mode, no longer by the server's configuration).
+
+Programs of top-level statements that change (text of no statement changes): `etcd_restart_robust_single_process`
+(`examples/etcd/all`), `k8s_robust_single_process` (`examples/k8s/all`), `etcd_robust`, `etcd_robust_nocrash`
+(`examples/etcd/dist`), `putget_safe`, `putgetK_safe` (`examples/etcd/dist/{putget,putgetk}`), `etcd_kv_safe_nocrash`
+(`examples/etcd/dist/kvremote`): each reaches `newServerMode` or `serverConfig` (`go list -deps` of its program's
+package).
+
+**Why it changes no behaviour while auth is disabled** (every start in the examples is a fresh boot; a fresh store is
+disabled), by the code: the simple provider's constructor only allocates (`newTokenProviderSimple`,
+`simple_token.go:248`); its TTL keeper goroutine starts in `enable()` (`simple_token.go:160`), called only by
+`AuthEnable` (`store.go:295`), `Recover` of an enabled store (`store.go:415`) and `NewAuthStore` of an enabled store
+(`store.go:995`); every read of the provider is behind `IsAuthEnabled()` (`Authenticate` :338, `AuthInfoFromCtx` :1079,
+`WithRoot` :1182; the server's `Authenticate` calls `CheckPassword`, refused while disabled, before `GenTokenPrefix`,
+`v3_server.go:886-898`), but `invalidateUser` (`UserDelete`, `UserChangePassword`), which on the simple provider deletes
+from its empty token map. One difference outside the store: `NewTokenProvider` logs the warning "simple token is not
+cryptographically signed" (`store.go:1159`) on the server's logger at the start.
+
+**The Go witness**: `examples/premisefix/simpletoken/simpletoken_test.go` (run by `etc/gates.sh`'s premisefix
+section), at the examples' etcd pin: an auth store over a fresh backend made as `NewServer` makes it, with `""`/`0` and
+with `"simple"`/`300`. `TestSimpleTokenDisabledNoGoroutine`: making the store, and every request below, starts no
+goroutine with either provider; `TestSimpleTokenDisabledSameBehaviour`: `AuthInfoFromCtx` with a token, `Authenticate`,
+`CheckPassword`, `WithRoot`, `UserAdd`, `RoleAdd`, `RoleGrantPermission`, `UserGrantRole`, `IsPutPermitted`,
+`IsRangePermitted`, `UserChangePassword`, `RoleRevokePermission`, `UserDelete`, `RoleDelete` give the same results and
+auth revisions (1 to 9) with both; `TestSimpleTokenEnabledControl`: the count does see the keeper (one goroutine once
+auth is enabled with the simple provider, none with the no-op one), so the first test can fail. The examples' own tests
+(`etcdstart`, `etcd/dist/server`, `etcd/putget`, `etcd/all`, `etcd/lease`) pass on the new configurations.
+
+**Lean.** `memberCfg` (`Proof/.../etcd/dist/server/MemberDefs.lean`, the value `serverConfig.spec`'s post names): before
+`let base := { …literal… }; if c.Auth' then { base with AuthToken' := go!"simple", TokenTTL' := W64 300 } else base`;
+after the literal with `AuthToken' := go!"simple"`, `TokenTTL' := W64 300`. So `serverConfig.spec`'s post (text unchanged)
+claims more of an auth-off member's configuration (the simple provider); proved (`serverConfig.wp_proof`: the `if`
+step gone). `memberCfg_tokenOk` keeps its auth-on premise for its callers (now unused, `_h`); `memberCfg_bootRes` no
+longer cases on `Auth'`. No axiom and no `Results`/`*Linked`/`TopLevel*` statement reaches `memberCfg` (the reach script
+over the dist group); `newServerMode`'s spec and proof are unchanged (the literal's two new fields are read by no
+premise of `NewServer.specM false`, whose token provider premise is generic: `auth.NewTokenProvider.spec`). The etcdstart
+translation's `newServerMode.impl` and the dist `serverConfig.impl` are the regenerated `Code/`.
+
 ## The remaining milestones (plan, 2026-11-29)
 
 Each its own branch off `lean`; the stop points are coordinator-E's conditions (#24, 2026-11-29).
 
-2. **The examples' Go configurations set `AuthToken: "simple"`, `TokenTTL: 300` unconditionally** (decided, N3 plan
-   (1)): `examples/lib/etcdstart/common.go`'s `newServerMode`, `examples/etcd/dist/server/server.go` (today only with
-   auth), with the Go witness that a simple token provider with auth disabled starts no goroutine and changes no
-   behaviour, and the citation of embed's defaults at the pin; retranslation; the proofs that read the configuration.
-   Program text of top-level statements changes (behaviour-neutral): before/after in the packet.
+2. (Done: milestone 2 above.)
 3. **The auth-on apply stack takes the auth-off logs**: the compaction arm ported into `apply.wp_proofOn` /
    `applyEntryNormal.wp_proofOn` (the off proof's only unique content, ~350 lines; compaction with auth never proved),
    `plainLogOn` the union (admin and compaction entries), the ~10 sites of `noAuthEnable_of_plainLogM` given

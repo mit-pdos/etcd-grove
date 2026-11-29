@@ -70,6 +70,23 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-11-29: the examples' server configurations' token provider, the simple one only with auth (nomode N3, milestone 2)
+
+- **Spec.** `memberCfg` (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/server/MemberDefs.lean`), the value
+  `etcd_dist.server.serverConfig.spec`'s post names; the programs `examples/lib/etcdstart`'s `newServerMode` and
+  `examples/etcd/dist/server`'s `serverConfig`. No SpecPlan counterpart.
+- **Defect.** Not a false statement: the examples configured etcd's simple token provider only when the deployment
+  enabled auth (`""`, the no-op provider, otherwise), so a single `NewServer.spec` (N3's milestone 5) would have to keep
+  a mode-split token premise, or give auth-off callers a premise their configuration does not meet.
+- **Evidence.** etcd's defaults at the pin (`server/embed/config.go:73,538-540`: `simple`, 300 s); the Go witness
+  `examples/premisefix/simpletoken` (no goroutine, the same results and auth revisions with either provider while auth
+  is disabled; a control that sees the keeper once enabled).
+- **Change.** Both configurations set `AuthToken: "simple"`, `TokenTTL: 300` unconditionally; `memberCfg` the literal with
+  them (its `if c.Auth'` gone): `serverConfig.spec`'s post claims more (proved). No axiom or exported statement reaches
+  `memberCfg`; the programs of seven top-level statements change, their texts do not (`notes/nomode-n3.md`, milestone 2).
+- **Decision.** coordinator-E (2026-11-28, N3 plan (1)): AuthToken simple and TTL 300 in the examples' configurations,
+  with the embed citation, the Go witness and the program diff.
+
 ## 2026-11-29: the auth-on stack's start auth state `st₀`, always `srvAuthSt0` (nomode N3, milestone 1)
 
 - **Spec.** Every declaration of the auth-on stack with the binder `(st₀ : auth.AuthState)` (140: `kvInvOn`,
