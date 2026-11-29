@@ -1,7 +1,7 @@
 /-
 `e.Timeout()` on an `*OpError` `pe` (Go's `OpError.Timeout`, translated since the Go-model
 overlays, S6; D14), whose `Err` is one of net's own errors (`opErrOk`, the precondition approved by
-Upamanyu, D2):
+the project lead, D2):
 `false` if its `Err` is `poll.ErrNetClosing`'s type (`net.ErrClosed`), `true` if it is
 `*poll.DeadlineExceededError` (`os.ErrDeadlineExceeded`) or `*timeoutError` (`errTimeout`), any
 answer otherwise (`ErrFlag`; an `*os.SyscallError` answers its `Errno`'s, true for `ETIMEDOUT`).

@@ -95,7 +95,7 @@ class RpcHttpAddr (GF : BundledGFunctors) [Gg : GooseGlobalGS HasLC.hasLC GF] [S
   worldHs : RpcWorld GF → GoString → List w8
   worldHsAns : RpcWorld GF → GoString → List w8
   /-- The world `W` over HTTP at `DefaultRPCPath`: models-rpc-http's `{ W with hs := fun _ =>
-  connectReq defaultRPCPath, hsAns := fun _ => connectAns }` (Upamanyu's EPaxos review, 1: a law
+  connectReq defaultRPCPath, hsAns := fun _ => connectAns }` (the project lead's EPaxos review, 1: a law
   fixing `worldHs` for every world had no true instance). The kit's world is `httpW` of the raw
   world the start allocates. -/
   httpW : RpcWorld GF → RpcWorld GF

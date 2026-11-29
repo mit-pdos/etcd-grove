@@ -140,7 +140,11 @@ exclusions, not a closure. etc/dsv/README.md, "Exporting a proving challenge", l
    `TopLevelDefs.lean`, each premise class's file (`--audit`'s lookup) and the non-vacuity module;
    `CODE_CHANGES` from `--code-changes` (default `allowed`, the skill's default); `SOURCE` the commit.
 3. Done: dirty refused unless `--allow-dirty` (then `source: <commit> (dirty)`); `claude-md: sha256 ...`;
-   plus `omitted:` lines (kitgen's generated files the challenge leaves out; `kitgen --check` reads them).
+   plus `omitted:` lines (kitgen's generated files the challenge leaves out; `kitgen --check` reads them)
+   and `left-gen-init:` lines (gen-init's outputs the export leaves out, the other kits' `InitLinked`:
+   their proofs; gen-init skips them while absent: 2026-11-29, `dsv-export-fixes`; dropping the other
+   kits from gen-init's inputs instead would change `PkgInitDsv.lean` and the shared inits, which every
+   kit's generation feeds).
 4. Done, plus: other kits' Lean is kept only where this kit's landed proof uses it or gen-init's
    generated files import it (gen-init `--check` compares every kit's generated files); a module
    importing a left-out one is left out (iterated; for paxos 29 modules, swiftpaxos's gob and

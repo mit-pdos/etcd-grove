@@ -15,7 +15,7 @@ kind (`resErr`, D14): fewer bytes than asked only with an error, and an error wi
 written only for an empty `b` (whose one step may fail). Proved in
 `Net/Proof/net/Conn__Write.lean`.
 
-(2026-11-24, Go-model overlays S6: decided overnight by the lead, for Upamanyu's review) It takes
+(2026-11-24, Go-model overlays S6: decided overnight by the lead, for the project lead's review) It takes
 `isPkgInit internal/poll`: Go's `conn.Write` wraps the error only `if err != nil`, and a timeout's
 error is `poll.ErrDeadlineExceeded`'s value `ed`, which poll's package fact makes an
 `*DeadlineExceededError` (not nil).
