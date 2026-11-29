@@ -15,10 +15,19 @@ client's `*kv` needs `kvAt`, what a transaction builder needs `txnAt`); the laws
   It is `kvGetFuture.law` (`KvDefs.lean`) with the one KV generalised to `kvs` and its error clause
   conditioned on `live`.
 
+- `txnLaws` (K8-61): the `*kv`'s `Txn` from the handle to `txnAt` of the empty builder, the builder's
+  `If`/`Then`/`Else` over `txnAt` (`K8sEtcd.Laws.kvTxn`/`txnIf`/`txnThen`/`txnElse`'s statements), and
+  `Commit` of a builder holding a linkv transaction `clientTxn cs t e` with its update (`callUpd`: fired at
+  most once for a write) at each of `kvs`: linkvtxn's `txn_Commit_st.law` with `txnAt` in place of the
+  members' builder, registrations and `txnWriteOnce`.
+
 `inProc_rangeLaw` proves `rangeLaw` of the in-process view from `client.client_range_any.law` (the
 context's own error, which `client_range_any`'s outcome also allows, has no `Is` method and is no
 `EtcdError`, so `rangeErrSound`'s premise excludes it); `kv_rangeLaw` of a single-KV view from
-`kvGetFuture.law`.
+`kvGetFuture.law`. `inProc_txnLaws` proves `txnLaws` of the in-process view of a client sending a write at
+most once (`clientWriteOnce`) from the builder's specs and `txn_Commit_st.law`; `kv_txnLaws` of a single-KV
+view whose builder is over its `*kv` (`txnKvIs`) from the builder's specs and `txn.Commit.spec`
+(`txnCommitKv_of`).
 -/
 module
 
@@ -26,6 +35,11 @@ public import Proof.go_etcd_io.etcd.client.v3.kubernetes.KvGetFuture
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Defs
 public import Proof.go_etcd_io.etcd.client.v3.ClientCallLaws
 public import Proof.go_etcd_io.etcd.client.v3.InvTxnBuilder
+public import Proof.go_etcd_io.etcd.client.v3.TxnPlainSpec
+public import Proof.go_etcd_io.etcd.client.v3.kubernetes.KvCommit
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.CallsLaws
+public import Spec.go_etcd_io.etcd.client.v3.kv__Txn
+public import Spec.go_etcd_io.etcd.client.v3.txn__If
 
 @[expose] public section
 
@@ -37,7 +51,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace kubernetes
 
-open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver client
+open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver client etcd_txnlin
 
 /-- **A client view** (see the file header). -/
 structure ClientView (GF : BundledGFunctors) [GooseExts] where
@@ -87,6 +101,60 @@ def ClientView.rangeLaw (W : ClientView GF) : Prop :=
         (⌜err ≠ GoInterface.nil ∧ resp = null⌝ ∗ EtcdGrove.kvErr err ∗
           (⌜v3rpc.rangeCheck (rangeWireOf (opGetModel key opts)) = none ∧ W.live⌝ →
             k8s.rangeErrSound (rangeWireOf (opGetModel key opts)).base.rev (fun _ σ => Q σ) err)))) }}
+
+/-- **The transaction laws** (see the file header). -/
+structure ClientView.txnLaws (W : ClientView GF) : Prop where
+  kvTxn : ∀ (cl api : Loc) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ W.handle cl ∗
+        EtcdGrove.clientF cl go!"KV" ↦□
+          interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api ∗
+        W.kvAt api ∗ ctxOk ci cd ∗ ctxErrClient ci cd }}
+      (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!! go!"Txn"))
+        (Val #(GoInterface.ok ci)))
+    {{ (t : GoInterface), RET #t; ∃ tp : Loc,
+        ⌜t = interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty) #tp⌝ ∗
+        W.txnAt tp ci cd TxnBuild.empty }}
+  txnIf : ∀ (tp : Loc) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+    (b : TxnBuild) (sl : GoSlice) (cs : List CmpModel),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ W.txnAt tp ci cd b ∗
+        cmpsAt sl cs ∗ ⌜b.cif = false ∧ b.cthen = false ∧ b.celse = false⌝ }}
+      (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"If")) (Val #sl))
+    {{ RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty) #tp : GoInterface);
+        W.txnAt tp ci cd { b with model := { b.model with cmps := b.model.cmps ++ cs }, cif := true } }}
+  txnThen : ∀ (tp : Loc) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+    (b : TxnBuild) (sl : GoSlice) (os : List OpFull) (ops : List TxnOp),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ W.txnAt tp ci cd b ∗
+        opsAt sl os ∗ ⌜os.map txnOpOf = ops.map some ∧ b.cthen = false ∧ b.celse = false⌝ }}
+      (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Then")) (Val #sl))
+    {{ RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty) #tp : GoInterface);
+        W.txnAt tp ci cd { b with model := { b.model with thenOps := b.model.thenOps ++ ops }, cthen := true } }}
+  txnElse : ∀ (tp : Loc) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
+    (b : TxnBuild) (sl : GoSlice) (os : List OpFull) (ops : List TxnOp),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ W.txnAt tp ci cd b ∗
+        opsAt sl os ∗ ⌜os.map txnOpOf = ops.map some ∧ b.celse = false⌝ }}
+      (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Else")) (Val #sl))
+    {{ RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty) #tp : GoInterface);
+        W.txnAt tp ci cd { b with model := { b.model with elseOps := b.model.elseOps ++ ops }, celse := true } }}
+  commit : ∀ (tp : Loc) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
+      (Q : KVState → IProp GF) (cs : List (linkv.MCmp GoString GoString))
+      (t e : List (linkv.MOp GoString GoString)), b.model = etcd_txnlin.clientTxn cs t e →
+      t ++ e ≠ [] → txnSizeOk (txnWireOf b.model) →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ (W.txnAt tp ci cd b ∗
+          ([∧list] γ ∈ W.kvs, etcd_txnlin.callUpd γ (.txn cs t e) Q)) }}
+        (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
+          (Val #()))
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗
+          ((⌜err = GoInterface.nil⌝ ∗ ∃ (m : TxnRespM) (σ : KVState), txnRespMsg resp m ∗
+            etcd_txnlin.callRes (.txn cs t e) Q σ ∗
+            ⌜m.succeeded = (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
+                (linkv.txnOf cs t e)).1 ∧
+              client.opRespsRel false ((linkv.txnOf cs t e).branch m.succeeded)
+                (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (linkv.txnOf cs t e)).2.2
+                m.resps ∧
+              m.hdr.revision = W64 ((if (linkv.MIn.txn cs t e).isWrite then
+                (kvOpStep (opIn (.txn cs t e)) σ).rev else σ.rev : Nat) : Int) ∧
+              kvRevFits σ.rev ∧ ∀ v ∈ σ.kvs, v.value.length ≤ etcdKeyMax⌝) ∨
+            (⌜err ≠ GoInterface.nil⌝ ∗ EtcdGrove.kvErr err)) }}
 
 end laws
 
@@ -196,6 +264,80 @@ theorem inProc_rangeLaw [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumpti
   unfold sint.nat
   word
 
+/-- **The in-process transaction laws** of a client sending a write at most once (see the file header):
+`inProcEtcd_laws`' `kvTxn`/`txnIf`/`txnThen`/`txnElse` over the view, and `Commit` by `txn_Commit_st`. -/
+theorem inProc_txnLaws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    (wp_Txn : EtcdGrove.kv.Txn.spec (GF := GF) (hG := hG))
+    (wp_If : EtcdGrove.txn.If.spec (GF := GF) (hG := hG))
+    (wp_Then : EtcdGrove.txn.Then.spec (GF := GF) (hG := hG))
+    (wp_Else : EtcdGrove.txn.Else.spec (GF := GF) (hG := hG))
+    (h_txn_Commit_st : etcd_txnlin.txn_Commit_st.law (GF := GF) (hG := hG))
+    (ms : List (SrvAt GF)) (V : WEnv GF) :
+    (inProcView ms V (fun cl => clientWriteOnce cl (ms.map SrvAt.addr))).txnLaws where
+  kvTxn := by
+    intro cl api ci cd
+    simp only [inProcView]
+    iintro %Φ ⟨#Pc, ⟨#Hnc, #Hone, #Hregs⟩, #Hkvf, ⟨#Hkv, -⟩, #Hctx, #Hce⟩ HΦ
+    ihave #Hwo : writeOnce (GF := GF) api (ms.map SrvAt.addr) $$ [Hone]
+    · iunfold clientWriteOnce at Hone
+      iunfold writeOnce
+      iexact Hone
+    wp_apply (wp_Txn api (ms.map SrvAt.addr) ci cd) as %t ⟨%tp, %Ht, Hobj, -⟩
+    · iframe #
+    iapply HΦ
+    iexists tp
+    isplitr
+    · ipureintro; exact Ht
+    iframe Hobj
+    isplitl []
+    · iunfold txnWriteOnce
+      iunfold writeOnce at Hwo
+      iexact Hwo
+    iexact Hregs
+  txnIf := by
+    intro tp ci cd b sl cs
+    simp only [inProcView]
+    iintro %Φ ⟨#Pc, ⟨Hobj, Htwo, #Hregs⟩, #Hcs, %Hb⟩ HΦ
+    wp_apply (wp_If tp (ms.map SrvAt.addr) ci cd b sl cs) $$ [Hobj] as Hobj
+    · iframe #
+      iframe Hobj
+      ipureintro; exact Hb
+    iapply HΦ
+    iframe Hobj Htwo
+    iexact Hregs
+  txnThen := by
+    intro tp ci cd b sl os ops
+    simp only [inProcView]
+    iintro %Φ ⟨#Pc, ⟨Hobj, Htwo, #Hregs⟩, #Hos, %Hb⟩ HΦ
+    wp_apply ((EtcdGrove.txn.Then.spec_plain wp_Then) tp (ms.map SrvAt.addr) ci cd b sl os ops)
+      $$ [Hobj] as Hobj
+    · iframe #
+      iframe Hobj
+      ipureintro; exact Hb
+    iapply HΦ
+    iframe Hobj Htwo
+    iexact Hregs
+  txnElse := by
+    intro tp ci cd b sl os ops
+    simp only [inProcView]
+    iintro %Φ ⟨#Pc, ⟨Hobj, Htwo, #Hregs⟩, #Hos, %Hb⟩ HΦ
+    wp_apply ((EtcdGrove.txn.Else.spec_plain wp_Else) tp (ms.map SrvAt.addr) ci cd b sl os ops)
+      $$ [Hobj] as Hobj
+    · iframe #
+      iframe Hobj
+      ipureintro; exact Hb
+    iapply HΦ
+    iframe Hobj Htwo
+    iexact Hregs
+  commit := by
+    intro tp ci cd b Q cs t e hb hne hsz
+    simp only [inProcView, BigAndL.bigAndL_map]
+    iintro %Φ ⟨#Pc, Hlt, ⟨Hobj, Htwo, #Hregs⟩, Hau⟩ HΦ
+    imod (srvStart_alloc (GF := GF) ms) with #Hst
+    iapply (h_txn_Commit_st tp ms ci cd b Q cs t e hb hne hsz) $$ [Hlt Hobj Htwo Hau] HΦ
+    iframe Hlt Hobj Htwo Hau
+    iframe #
+
 end inproc
 
 section kv
@@ -253,6 +395,79 @@ theorem kv_rangeLaw (h_get : kvGetFuture.law (GF := GF) (hG := hG)) (W : ClientV
   rw [hr]
   iapply Heo
   ipureintro; exact ⟨Hg2.1, hs⟩
+
+/-- **The transaction laws of a single-KV view** whose builder is over its `*kv` (see the file header):
+`distEtcd_laws`' `kvTxn`/`txnIf`/`txnThen`/`txnElse` over the view, and `Commit` by `txnCommitKv_of`. -/
+theorem kv_txnLaws (wp_Txn : EtcdGrove.kv.Txn.spec (GF := GF) (hG := hG))
+    (wp_If : EtcdGrove.txn.If.spec (GF := GF) (hG := hG))
+    (wp_Then : EtcdGrove.txn.Then.spec (GF := GF) (hG := hG))
+    (wp_Else : EtcdGrove.txn.Else.spec (GF := GF) (hG := hG))
+    (wp_Commit : EtcdGrove.txn.Commit.spec (GF := GF) (hG := hG)) (W : ClientView GF)
+    (γ : KVNames) (hkvs : W.kvs = [γ]) (hkv : ∀ api, W.kvAt api = client.isKv api γ false)
+    (htxn : ∀ tp ci cd b, W.txnAt tp ci cd b = iprop(∃ (addrs : List GoString) (api : Loc),
+      txnObjAt tp addrs ci cd b ∗ txnKvIs tp api ∗ client.isKv api γ false)) :
+    W.txnLaws where
+  kvTxn := by
+    intro cl api ci cd
+    simp only [hkv, htxn]
+    iintro %Φ ⟨#Pc, -, #Hkvf, #Hkv, #Hctx, #Hce⟩ HΦ
+    ihave #Hkv' := Hkv
+    iunfold client.isKv at Hkv'
+    icases Hkv' with ⟨%addrs, #Hobj, -⟩
+    wp_apply (wp_Txn api addrs ci cd) as %t ⟨%tp, %Ht, Hto, #Hkt⟩
+    · iframe #
+    iapply HΦ
+    iexists tp
+    isplitr
+    · ipureintro; exact Ht
+    iexists addrs, api
+    iframe Hto
+    iframe #
+  txnIf := by
+    intro tp ci cd b sl cs
+    simp only [htxn]
+    iintro %Φ ⟨#Pc, ⟨%addrs, %api, Hobj, #Hkt, #Hkv⟩, #Hcs, %Hb⟩ HΦ
+    wp_apply (wp_If tp addrs ci cd b sl cs) $$ [Hobj] as Hobj
+    · iframe #
+      iframe Hobj
+      ipureintro; exact Hb
+    iapply HΦ
+    iexists addrs, api
+    iframe Hobj
+    iframe #
+  txnThen := by
+    intro tp ci cd b sl os ops
+    simp only [htxn]
+    iintro %Φ ⟨#Pc, ⟨%addrs, %api, Hobj, #Hkt, #Hkv⟩, #Hos, %Hb⟩ HΦ
+    wp_apply ((EtcdGrove.txn.Then.spec_plain wp_Then) tp addrs ci cd b sl os ops) $$ [Hobj] as Hobj
+    · iframe #
+      iframe Hobj
+      ipureintro; exact Hb
+    iapply HΦ
+    iexists addrs, api
+    iframe Hobj
+    iframe #
+  txnElse := by
+    intro tp ci cd b sl os ops
+    simp only [htxn]
+    iintro %Φ ⟨#Pc, ⟨%addrs, %api, Hobj, #Hkt, #Hkv⟩, #Hos, %Hb⟩ HΦ
+    wp_apply ((EtcdGrove.txn.Else.spec_plain wp_Else) tp addrs ci cd b sl os ops) $$ [Hobj] as Hobj
+    · iframe #
+      iframe Hobj
+      ipureintro; exact Hb
+    iapply HΦ
+    iexists addrs, api
+    iframe Hobj
+    iframe #
+  commit := by
+    intro tp ci cd b Q cs t e hb hne hsz
+    simp only [hkvs, htxn]
+    iintro %Φ ⟨#Pc, Hlt, ⟨%addrs, %api, Hobj, #Hkt, #Hkv⟩, Hau⟩ HΦ
+    ihave Hau1 := (BigAndL.bigAndL_singleton).1 $$ Hau
+    iapply (txnCommitKv_of wp_Commit tp api addrs γ ci cd b Q cs t e hb hne hsz)
+      $$ [Hlt Hobj Hau1] HΦ
+    iframe Hlt Hobj Hau1
+    iframe #
 
 end kv
 
