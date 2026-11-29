@@ -254,7 +254,10 @@ PROJECTS = [
         # Then (W6) 2c660ee (branch `goose-lean-needsinit-valid`): `needsInit` keeps a file a valid meta of
         # which names pages in it with their flags (`validMetaOverPages`); a #567 file
         # (data pages lost) still re-initializes.
-        rev="2c660eec26add7a69e6c97381c12558fe068a706",
+        # Then (T1b / C★, 2026-11-28) c7bf5a9 (branch `goose-lean-poison-meta`): a writable, syncing `Open`
+        # whose file has exactly one valid meta poisons the other (its checksum set to `^sum`, written
+        # before Open's early `fdatasync`), so that a crash can never revive a stale meta slot.
+        rev="c7bf5a98691519fc5860c1e46ca9473ecc1763b5",
         lean_roots=["go.etcd.io/bbolt=", "golang.org/x/sys=", "syscall=", "hash/fnv=",
                     "encoding/hex=", "os=", "io/fs="],
         packages=[
