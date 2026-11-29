@@ -234,16 +234,21 @@ def spec_file(kit, kg):
     st, pkg = kg['statement'], kg['lean_pkg']
     ms = machines(kg)
     o = [lean_header(kit), doc(st['doc']), 'module\n\n']
-    o.append(f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n')
-    o.append('public import Dsverify.Proof.Bounds\n')  # remoteStepBound (fix 5a)
-    o.append(lines(st.get('imports')))
+    if 'import_list' in st:
+        # the whole import list, in its order (in place of the two defaults and `imports`)
+        o.append(lines(st['import_list']))
+    else:
+        o.append(f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n')
+        o.append('public import Dsverify.Proof.Bounds\n')  # remoteStepBound (fix 5a)
+        o.append(lines(st.get('imports')))
     o.append('\n@[expose] public section\n\nnoncomputable section\n\n'
              'set_option linter.iris.style.nameCheck false\n\nnamespace Perennial\n\n'
-             'open Iris Iris.BI Net\n\n')
+             + st.get('open', 'open Iris Iris.BI Net') + '\n\n')
     o.append(f'namespace {pkg}\n\n')
     if st.get('opens'):
         o.append(lines(st['opens']) + '\n')
-    o.append(INSTANCES + '\n')
+    # the extension list's instances (another list than `netExts`: swiftpaxos's `netShaExts`)
+    o.append(lines(st.get('instances', INSTANCES)) + '\n')
     if st.get('heap_at') == 'spec':
         o.append(heap_at(st['heap_at_doc']) + '\n')
     o.append(f'/-- See the file header. -/\ndef {st["theorem"]}.spec : Prop :=\n')
@@ -251,7 +256,10 @@ def spec_file(kit, kg):
     for m in ms:
         o.append(f'    [{m.n}_sem : cmd.{m.n}.Assumptions]\n')
     ps = premises(st)
-    if ps:
+    if 'binders' in st:
+        # the lines from `[go.BasicIntoValInj]` to the `σ` binders, as written
+        o.append(lines(st['binders']))
+    elif ps:
         o.append('    [go.BasicIntoValInj],\n')
         o.extend(t for _, t, _ in ps)
         o.append('    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
@@ -259,7 +267,7 @@ def spec_file(kit, kg):
         o.append('    [go.BasicIntoValInj]\n')
         o.append('    (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
     o.append(f'    DistDeploy {st["addrs"]} (system σ) g →\n')
-    o.append(f'    Robustness.Robust [] (system σ) g threads {st["steps"]}\n\n')
+    o.append(f'    Robustness.Robust [] (system σ) g {st.get("threads", "threads")} {st["steps"]}\n\n')
     o.append(f'end {pkg}\nend Perennial\n')
     return ''.join(o)
 
@@ -785,7 +793,9 @@ def kitlibs_spec_file(kit, kg):
     """The challenge's statement: the landed statement (`spec_file`, from KITGEN) with its premises
     replaced by the one `KitLibs` premise, `kitLibs.premise` beside it: etc/kitlibs-check.py
     --variant's text, kitgen's header as its first line."""
-    text, _, _ = _kitlibs_check().variant_text(spec_file(kit, kg), f'etc/dsv/{kit}.py', kitlibs_module(kg))
+    kc = kg.get('kitlibs_check', {})
+    text, _, _ = _kitlibs_check().variant_text(spec_file(kit, kg), f'etc/dsv/{kit}.py', kitlibs_module(kg),
+                                               gf=kc.get('gf', 'remoteGF'), heap_at=kc.get('heap_at', True))
     return lean_header(kit).rstrip('\n') + ' (the challenge\'s KitLibs variant of the statement)\n' + \
         text.split('\n', 1)[1]
 
@@ -828,7 +838,7 @@ namespace Perennial
 
 namespace {pkg}
 
-attribute [local instance] Net.netExts Net.netExtsSemantics Net.netExtsInterp Net.netExts_hasNet
+attribute [local instance] {instances}
 
 /-- The non-vacuity instance: `KitLibs` holds at every machine's heap. -/
 theorem kitLibs_nonvacuity : kitLibs.premise := by
@@ -850,7 +860,10 @@ def kitlibs_fixed_name(kit):
 def kitlibs_conf(kit, kg, head):
     """etc/dsv/<kit>-kitlibs-check.conf (keys: etc/kitlibs-check.py's docstring). KITGEN's optional
     `kitlibs_check` dict overrides `system`, `driver`, `model` (lists) and `global_addr`; the
-    defaults are the open questions' current answers (notes/dsv-kitlibs-check.md): `model=net`
+    defaults are the open questions' current answers. Its `gf` (default `remoteGF`: the machines' ghost
+    state in the variant's `KitLibs gf`), `heap_at` (default True: the variant defines `heapAt`; False:
+    the statement's definitions have it) and `stub_instances` (the non-vacuity stub's extension-list
+    instances) shape the statement variant (notes/dsv-kitlibs-check.md): `model=net`
     only, the narrow `globalAddr` exception (`negative`)."""
     pkg, thm = kg['lean_pkg'], kg['statement']['theorem']
     kc = kg.get('kitlibs_check', {})
@@ -1099,7 +1112,8 @@ def challenge_plan(kit, kg):
     gen_all = set()
     for k, m in kits.items():
         gen_all |= {g for g in gen_outputs(m) if g in imports}
-    missing = sorted(g for g in gen_outputs(kits[kit]) if g in imports and g not in allow)
+    # (the kit's generated files outside its trees, swiftpaxos's gods and uuid, are the shared tree's)
+    missing = sorted(g for g in gen_outputs(kits[kit]) if g in imports and in_roots(g, roots) and g not in allow)
     if missing:
         sys.exit('kitgen: gen-init\'s generated files of the kit are not on challenge_allow:\n  ' + '\n  '.join(missing))
     # other kits' trees: what this kit's landed proof uses of them, and every kit's generated
@@ -1319,7 +1333,9 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     nvf = os.path.join(dest, mod_path(kitlibs_instance_module(kg)))
     os.makedirs(os.path.dirname(nvf), exist_ok=True)
     open(nvf, 'w').write(KITLIBS_STUB.format(kitlibs=mod_path(kitlibs_module(kg)), conf=kitlibs_conf_name(kit),
-                                             stmt=stmt, pkg=pkg))
+                                             stmt=stmt, pkg=pkg, instances=kg.get('kitlibs_check', {}).get(
+                                                 'stub_instances', 'Net.netExts Net.netExtsSemantics '
+                                                 'Net.netExtsInterp Net.netExts_hasNet')))
     # the fixed files: the statement, TopLevelDefs, the statement's other kit modules
     fixed = [f'Dsverify/Spec/{pp}/TopLevelRobustness.lean', f'Dsverify/Proof/{pp}/TopLevelDefs.lean']
     fixed += sorted(mod_path(m) for m, why in allow.items() if why == 'statement' and mod_path(m) not in fixed)

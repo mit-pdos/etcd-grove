@@ -45,13 +45,6 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
 
 /-! ## The deployment's addresses and listeners -/
 
-/-- The addresses the start takes, unset: the plain addresses and the replicas' rpc ports. -/
-def swStartAddrs : List GoString := plainAddrs ++ replicaRpcAddrs
-
-/-- The deployment's exact addresses (`DistDeploy`'s): the start's and the client machines'
-request addresses (remote's). -/
-def swAddrs : List GoString := swStartAddrs ++ clientAddrs
-
 /-- The master's wildcard rpc listener (`master.Run`'s `net.Listen("tcp", ":7001")`). -/
 def masterLis : GoString := go!":7001"
 
@@ -287,5 +280,14 @@ theorem sw_start [RA : RpcHttpAddr netDistGF] :
     | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ => decide
 
 end ghost
+
+namespace examples.swiftnet
+
+/-- The libraries' representation choice `l` (a premise of the statement) at the start's net
+protocol names `π` (which `SwiftLibs` extends): `l`'s fields with `π` in place of its own. -/
+abbrev libsAt (l : SwiftNetPkgState netDistGF) (π : NetProtoGS) : SwiftNetPkgState netDistGF :=
+  { toSwiftLibs := { l.toSwiftLibs with toNetProtoGS := π } }
+
+end examples.swiftnet
 
 end Perennial.github_com.imdea_software.swiftpaxos
