@@ -4,7 +4,9 @@
 # terms of the durable-state extension (GooseLang/Ext/Durable;
 # TrustedCode/github_com/mit_pdos/etcd_grove/examples/lib/durable.lean). Until then `Read` and `Write`
 # themselves were trusted, with the same models.
-translate = ["!*"]
+translate = ["!*",
+  # the declarations the model replaces (its Go, translated)
+  "Read", "Write"]
 imports = ["!*"]
 trusted = ["durableRead", "durableWrite"]
 

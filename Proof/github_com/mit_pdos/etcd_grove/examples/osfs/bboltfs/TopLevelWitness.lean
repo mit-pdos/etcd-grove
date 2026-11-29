@@ -30,16 +30,17 @@ local instance : GooseSemantics := fsExtsSemanticsWithS AnyStep P1
 local instance : ExtSemantics fsExt := fsSemWithS AnyStep P1
 
 local instance : HasExt fsExt := fsExtsWithS_hasFs AnyStep P1
+local instance : HasExt reflectExt := fsExtsWithS_hasReflect AnyStep P1
 
 open Robustness
 
 theorem bootCrashRobust.premisesSat : premise_sat% bootCrashRobust.spec := by
   intros
   have hr : RootForm (slashB :: go!"w") := rootForm_one _ (by decide)
-  exact ⟨slashB :: go!"w", freshState (fsOneRoot (slashB :: go!"w"), ()), ⟨((), ()), ∅⟩,
+  exact ⟨slashB :: go!"w", freshState (fsOneRoot (slashB :: go!"w"), ((), ())), ⟨((), ((), ())), ∅⟩,
     fsInit_fsOneRoot _ hr, ⟨0, List.mem_singleton.2 rfl⟩,
     fsOneRoot_lookup_append _ _ (by decide),
-    (robustStart_one (σ := freshState (fsOneRoot (slashB :: go!"w"), ())) (g := ⟨((), ()), ∅⟩)
+    (robustStart_one (σ := freshState (fsOneRoot (slashB :: go!"w"), ((), ()))) (g := ⟨((), ((), ())), ∅⟩)
       (fresh_freshState _) (by exts_init) (by exts_init)).2⟩
 
 end osfs_bboltfs

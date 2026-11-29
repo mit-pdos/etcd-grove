@@ -144,14 +144,14 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
           (E.lm = .revocable → (srvGrantLog A').Nodup)⌝ $$ []
       · by_cases hon : E.authOn = true
         · have ekv : srvKVInvsM (GF := GF) E.authOn s E γr =
-              iprop(srvKVInvsOn E γr srvAuthSt0 ∗ srvUberOn s) := by rw [hon]; rfl
-          ihave #HkO : iprop(srvKVInvsOn E γr srvAuthSt0 ∗ srvUberOn s) $$ []
+              iprop(srvKVInvsOn E γr ∗ srvUberOn s) := by rw [hon]; rfl
+          ihave #HkO : iprop(srvKVInvsOn E γr ∗ srvUberOn s) $$ []
           · rw [← ekv]; iexact HkM
           icases HkO with ⟨#HkO, -⟩
           iunfold srvKVInvsOn at HkO
           icases HkO with ⟨#HkI, -, #HrI, -⟩
-          imod kv_log_plainOn γr.raft γr.kv srvAuthSt0 A' $$ HkI HrI HAlb with %Hpl
-          imod kv_grantLog_nodup_on γr.raft γr.kv srvAuthSt0 A' $$ HkI HrI HAlb with %Hnd
+          imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl
+          imod kv_grantLog_nodup_on γr.raft γr.kv A' $$ HkI HrI HAlb with %Hnd
           imodintro; ipureintro
           refine ⟨fun h => ?_, fun h => Hnd (by rw [← hlmk]; exact h)⟩
           simp only [hon, ↓reduceIte]
@@ -314,21 +314,21 @@ theorem EtcdServer.applySnapshot.wp_proof_snapM
         mvcc.LogNoLease (kvModel γr.kv A')⌝ $$ []
     · by_cases hon : E.authOn = true
       · have ekv : srvKVInvsM (GF := GF) E.authOn s E γr =
-            iprop(srvKVInvsOn E γr srvAuthSt0 ∗ srvUberOn s) := by rw [hon]; rfl
-        ihave #HkO : iprop(srvKVInvsOn E γr srvAuthSt0 ∗ srvUberOn s) $$ []
+            iprop(srvKVInvsOn E γr ∗ srvUberOn s) := by rw [hon]; rfl
+        ihave #HkO : iprop(srvKVInvsOn E γr ∗ srvUberOn s) $$ []
         · rw [← ekv]; iexact HkM
         icases HkO with ⟨#HkO, -⟩
         iunfold srvKVInvsOn at HkO
         icases HkO with ⟨#HkI, -, #HrI, -⟩
-        imod kv_log_plainOn γr.raft γr.kv srvAuthSt0 A' $$ HkI HrI HAlb with %Hpl
+        imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HAlb with %Hpl
         -- (auth-lease S3a) the lease mode `none` (`E.lg = false`): no leased key
-        imod (kvInvOn_log0 γr.raft γr.kv srvAuthSt0) $$ HkI with %Hl0
+        imod (kvInvOn_log0 γr.raft γr.kv) $$ HkI with %Hl0
         imodintro; ipureintro
         refine ⟨?_, ?_, ?_⟩
         · unfold appliedTable
           rw [hpre0, List.nil_append, kvTableOf_plainOn _ _ A' (hlm0 ▸ Hpl)]; rfl
-        · rw [hon, appliedTableM_true, hpre0, List.nil_append, kvLeasesOn_none _ _ A' (hlm0 ▸ Hpl)]; rfl
-        · rw [← kvModelOn_srv]; unfold kvModelOn
+        · rw [hon, appliedTableM_true, hpre0, List.nil_append, kvLeasesOn_none _ A' (hlm0 ▸ Hpl)]; rfl
+        · unfold kvModel kvFold
           exact (kvRaftOfOn_restorable _ _ (srvAuthSt0, γr.kv.log0, []) A' (hlm0 ▸ Hpl) Hl0).1
       · have ekv : srvKVInvsM (GF := GF) E.authOn s E γr = srvKVInvs E γr := by
           rw [show E.authOn = false by simpa using hon]; rfl

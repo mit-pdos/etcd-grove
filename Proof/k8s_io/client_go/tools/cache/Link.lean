@@ -388,15 +388,15 @@ theorem cache.retryWithDeadlineImpl.wp_ShouldRetry :
     EtcdGrove.cache.retryWithDeadlineImpl.ShouldRetry.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cache.retryWithDeadlineImpl.ShouldRetry.wp_proof cache.retryWithDeadlineImpl.wp_reset clock.RealClock.wp_Now _root_.Perennial.time.Time.wp_Sub
 
-theorem errors.wp_AsNoMatch :
+theorem errors.wp_AsNoMatch [HasExt reflectExt] :
     EtcdGrove.errors.AsNoMatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.errors.AsNoMatch.wp_proof
 
-theorem apierrors.wp_reasonAndCodeForError :
+theorem apierrors.wp_reasonAndCodeForError [HasExt reflectExt] :
     EtcdGrove.apierrors.reasonAndCodeForError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.reasonAndCodeForError.wp_proof errors.wp_AsNoMatch
 
-theorem apierrors.wp_IsTooManyRequests :
+theorem apierrors.wp_IsTooManyRequests [HasExt reflectExt] :
     EtcdGrove.apierrors.IsTooManyRequests.spec (GF := GF) (hG := hG) :=
   EtcdGrove.apierrors.IsTooManyRequests.wp_proof apierrors.wp_reasonAndCodeForError
 
@@ -709,11 +709,11 @@ theorem cache.wp_handleWatch :
     EtcdGrove.cache.handleWatch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cache.handleWatch.wp_proof h_handleAnyWatch
 
-theorem cache.wp_isWatchErrorRetriable :
+theorem cache.wp_isWatchErrorRetriable [HasExt reflectExt] :
     EtcdGrove.cache.isWatchErrorRetriable.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cache.isWatchErrorRetriable.wp_proof h_net_IsConnectionRefused apierrors.wp_IsTooManyRequests
 
-theorem cache.Reflector.wp_watch :
+theorem cache.Reflector.wp_watch [HasExt reflectExt] :
     EtcdGrove.cache.Reflector.watch.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cache.Reflector.watch.wp_proof (cache.wp_handleWatch h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_errors_IsResourceExpired h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) cache.Reflector.wp_LastSyncResourceVersion cache.Reflector.wp_setLastSyncResourceVersion cache.wp_NewRetryWithDeadline h_retryWithDeadlineImpl__After cache.retryWithDeadlineImpl.wp_ShouldRetry (cache.wp_isExpiredError h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_errors_IsResourceExpired h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) (cache.wp_isWatchErrorRetriable h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_errors_IsResourceExpired h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) h_v2_FromContext h_logr_Logger__V_ptr h_logr_Logger__Info h_logr_Logger__Info_ptr clock.RealClock.wp_Now clock.RealClock.wp_After h_rand_Float64 time.Duration.wp_Seconds_ptr apierrors.wp_IsTooManyRequests h_errors_IsInternalError
 
@@ -721,11 +721,11 @@ theorem cache.Reflector.wp_startResync :
     EtcdGrove.cache.Reflector.startResync.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cache.Reflector.startResync.wp_proof cache.Reflector.wp_resyncChan h_v2_FromContext
 
-theorem cache.Reflector.wp_watchWithResync :
+theorem cache.Reflector.wp_watchWithResync [HasExt reflectExt] :
     EtcdGrove.cache.Reflector.watchWithResync.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cache.Reflector.watchWithResync.wp_proof (cache.Reflector.wp_watch h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_errors_IsResourceExpired h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) (cache.Reflector.wp_startResync h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_errors_IsResourceExpired h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) h_wait_Group__Start
 
-theorem cache.Reflector.wp_ListAndWatchWithContext :
+theorem cache.Reflector.wp_ListAndWatchWithContext [HasExt reflectExt] :
     EtcdGrove.cache.Reflector.ListAndWatchWithContext.spec (GF := GF) (hG := hG) :=
   EtcdGrove.cache.Reflector.ListAndWatchWithContext.wp_proof (cache.Reflector.wp_list h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_errors_IsResourceExpired h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) (cache.Reflector.wp_watchWithResync h_RealFIFO__PopBatch h_TypedRingGrowing__ReadOne h_TypedRingGrowing__WriteOne h_errors_IsGone h_errors_IsInternalError h_errors_IsResourceExpired h_handleAnyWatch h_isTooLargeResourceVersionError h_logr_Logger__Info h_logr_Logger__Info_ptr h_logr_Logger__V_ptr h_meta_ExtractListWithAlloc h_meta_LenList h_net_IsConnectionRefused h_rand_Float64 h_retryWithDeadlineImpl__After h_threadSafeMap__Transaction h_trace_Trace__Step h_typedListMeta h_v2_FromContext h_wait_Group__Start) h_v2_FromContext h_logr_Logger__V_ptr h_logr_Logger__Info
 

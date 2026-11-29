@@ -76,7 +76,7 @@ def watchCheckedD [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : Serv
   iprop(∃ (mid : w64) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo) (L : List EntryModel),
     servedBy eps Γ mid ∗ srvReqLogLb γR L ∗
     ⌜userOk P info.Username' ∧ L₀ <+: L ∧
-      auth.permitted (srvAuthAtLog Γ.kv srvAuthSt0 L) (auth.authInfoM info) (apply.watchKey key)
+      auth.permitted (kvAuth Γ.kv L) (auth.authInfoM info) (apply.watchKey key)
         rangeEnd .read⌝)
 
 instance watchCheckedD_persistent [NetProtoGS] (eps : List GoString) (Γ : DistView)

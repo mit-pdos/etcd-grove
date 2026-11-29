@@ -29,10 +29,10 @@ open Robustness
 
 theorem vr_remote_robust.premisesSat : premise_sat% vr_remote_robust.spec := by
   intros
-  have hs : ∀ m, m ∈ [] ++ system (fun _ => freshState ((default : Net.NetLocal), ())) →
-      m.2 = freshState ((default : Net.NetLocal), ()) := by simp [system]
-  refine ⟨fun _ => freshState ((default : Net.NetLocal), ()),
-    (⟨((default : Net.NetGlobal), ()), ∅⟩ : GlobalState), 0,
+  have hs : ∀ m, m ∈ [] ++ system (fun _ => freshState ((default : Net.NetLocal), ((), ()))) →
+      m.2 = freshState ((default : Net.NetLocal), ((), ())) := by simp [system]
+  refine ⟨fun _ => freshState ((default : Net.NetLocal), ((), ())),
+    (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState), 0,
     ⟨by unfold vrKitAddrs VsrWire.addrs cfgAddrs clientAddrs; decide,
      by unfold vrKitAddrs VsrWire.addrs cfgAddrs clientAddrs; decide, rfl,
      fun m hm => by rw [hs m (by simpa using hm)]; rfl⟩,

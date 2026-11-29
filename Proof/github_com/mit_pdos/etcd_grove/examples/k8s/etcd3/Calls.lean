@@ -155,6 +155,60 @@ theorem drvInit_sents :
   · iexact CD'
   · iexact CU'
 
+/-- The model's reflection on an `rpctypes.EtcdError` is defined (as `k8s.asModelled_etcdError`). -/
+private theorem asModelled_etcdError' :
+    _root_.Perennial.errors.asModelled go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := by
+  have hu : underlying go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty =
+      go.GoType.StructType [go.field_decl.FieldDecl go!"code" google_golang_org.grpc.codes.Code.ty,
+        go.field_decl.FieldDecl go!"desc" go.string] := by
+    rw [go.is_underlying (t := go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)]
+    unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.underlying
+      go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.fields
+    rfl
+  haveI : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty ↓u
+      go.GoType.StructType [go.field_decl.FieldDecl go!"code" google_golang_org.grpc.codes.Code.ty,
+        go.field_decl.FieldDecl go!"desc" go.string] := ⟨hu⟩
+  have hm : go.layoutModelled go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty = false := by
+    unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty; decide
+  haveI : go.NotLayoutModelled go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := ⟨hm⟩
+  refine ⟨by rw [hu]; rfl, by rw [hu]; rfl, ⟨25, by rw [hu]; rfl⟩, hm, 2, false, ?_⟩
+  exact reflect.directIfaceN_struct_last (f := go.field_decl.FieldDecl go!"desc" go.string)
+    (u := go.string) (k := 24) 0 (by simp) (by simp)
+    (show underlying go.string = go.string from go.is_underlying) (by decide)
+    (by simp [go.kindOf, List.find?, go.bool, go.int, go.int8, go.int16, go.int32, go.int64, go.uint, go.uint8, go.uint16, go.uint32, go.uint64, go.uintptr, go.float32, go.float64, go.complex64, go.complex128, go.string, «unsafe».Pointer])
+    (by omega) (by omega) (by decide)
+
+/-- The model's reflection on a `context.deadlineExceededError` (an empty struct) is defined. -/
+private theorem asModelled_deadlineExceeded' :
+    _root_.Perennial.errors.asModelled _root_.Perennial.context.deadlineExceededError.ty := by
+  have hu : underlying _root_.Perennial.context.deadlineExceededError.ty = go.GoType.StructType [] := by
+    rw [go.is_underlying (t := _root_.Perennial.context.deadlineExceededError.ty)]
+    unfold _root_.Perennial.context.deadlineExceededError.underlying
+      _root_.Perennial.context.deadlineExceededError.fields
+    rfl
+  have hm : go.layoutModelled _root_.Perennial.context.deadlineExceededError.ty = false := by
+    unfold _root_.Perennial.context.deadlineExceededError.ty; decide
+  refine ⟨by rw [hu]; rfl, by rw [hu]; rfl, ⟨25, by rw [hu]; rfl⟩, hm, 1, false, ?_⟩
+  simp [reflect.directIfaceN, hu, hm]
+
+/-- The model's reflection on a client error's dynamic type (one of `clientErrTys`) is defined, and
+the type has a Lean representation (`*status.Error`, `*errorString`: `Loc`; `EtcdError` and
+`deadlineExceededError`: their structs). -/
+theorem clientErrTy_modelled (ii : GoInterfaceOk) (ht : ii.ty ∈ clientErrTys) :
+    _root_.Perennial.errors.asModelled ii.ty ∧
+    _root_.Perennial.errors.asTyRepr (GF := GF) k8s_io.apimachinery.pkg.api.errors.APIStatus.ty ii := by
+  obtain ⟨ty, v⟩ := ii
+  simp only [clientErrTys, List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with ht | ht | ht | ht <;> (try simp only at ht) <;> subst ht
+  · exact ⟨_root_.Perennial.errors.asModelled_pointer (GF := GF) (hG := hG) _,
+      _root_.Perennial.errors.asTyRepr_pointer _ _ _⟩
+  · exact ⟨asModelled_etcdError',
+      _root_.Perennial.errors.asTyRepr_of (W := go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError) _ _⟩
+  · exact ⟨_root_.Perennial.errors.asModelled_pointer (GF := GF) (hG := hG) _,
+      _root_.Perennial.errors.asTyRepr_pointer _ _ _⟩
+  · exact ⟨asModelled_deadlineExceeded',
+      _root_.Perennial.errors.asTyRepr_of (W := _root_.Perennial.context.deadlineExceededError) _ _⟩
+
 /-- A client error is no too-large one (`clientErrPlain`, and `clientErr`'s leaf). -/
 theorem clientErr_notTooLarge (err : GoInterface)
     (hn : err ≠ GoInterface.nil) (hc : clientErr err) : ⊢ notTooLarge (GF := GF) err := by
@@ -167,7 +221,8 @@ theorem clientErr_notTooLarge (err : GoInterface)
   unfold apierrors.apiErrAt
   isplitl
   · ileft; ipureintro
-    exact Or.inr ⟨ii, rfl, clientErrPlain_holds ii hc, hl.2.1, hl.2.2, hl.1⟩
+    have hm := clientErrTy_modelled (GF := GF) ii ((hc.2 ii rfl).2.2)
+    exact Or.inr ⟨ii, rfl, clientErrPlain_holds ii hc, ⟨hl.2.1, hl.2.2, hl.1⟩, hm.1, hm.2⟩
   · ipureintro; rfl
 
 /-- **An error of the store whose outcome is unknown is `EOther`** (see the file header): the
@@ -257,7 +312,8 @@ theorem sentV_plain [_root_.Perennial.errors.Assumptions]
   simp only [go.methodSetLookup_cons, go.methodSetLookup_nil, gooseReduceIteDecide] at hU hA
   unfold apierrors.apiErrAt
   ileft; ipureintro
-  refine Or.inr ⟨_, rfl, ?_, ?_, ?_, ?_⟩
+  refine Or.inr ⟨_, rfl, ?_, ⟨?_, ?_, ?_⟩, _root_.Perennial.errors.asModelled_pointer (GF := GF) (hG := hG) _,
+    _root_.Perennial.errors.asTyRepr_pointer _ _ _⟩
   · simp only
     go_type_set
   all_goals simp only [hU, hA, ne_eq, reduceCtorEq, not_false_eq_true]

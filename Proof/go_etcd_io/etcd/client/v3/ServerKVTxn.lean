@@ -903,7 +903,7 @@ or a client error. 2026-10-15 (unit T2): with the caller's update `kvAnyAu` (etc
 the whole state). Unit W-M3: the update's result is the floor of a certified log `lf` (`kvAnyAu`):
 a writing transaction's at the write names, a linearizable read-only one's read update at the
 read names, none for a serializable one (which is not linearizable). -/
-theorem kv_txn_commit (tp : Loc) (addr : List GoString) (E : apply.AEnv GF)
+theorem kv_txn_commit [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (b : TxnBuild) (F lf : mvcc.Log) (hp : TxnModel.plain b.model) (hx : b.model.exactGets)
     (hk : txn.txnReadonly (txnWireOf b.model) = true ∨ TxnModel.leaseFree b.model)
@@ -1011,7 +1011,7 @@ theorem kv_txn_commit (tp : Loc) (addr : List GoString) (E : apply.AEnv GF)
 model (see the file header). Premises: the registration of etcd's `Txn` at `addr`, the server's
 read side (`isServerRead`), that `errors.As` can take `*rpctypes.EtcdError` (`hAs`), and that the
 client's errors are client errors as `errors.Is` sees them (`clientErrsIs`). -/
-theorem isEtcdTxnKVTodo_of_kv (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem isEtcdTxnKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (hrb : receiptBound GF ≤ 2 ^ 62) :

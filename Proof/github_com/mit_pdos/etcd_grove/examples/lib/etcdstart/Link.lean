@@ -171,7 +171,7 @@ theorem wp_BuildServerRestart :
     EtcdGrove.etcdstart.BuildServer.specRestart (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.BuildServer.wp_proofRestart wp_newServerRestart
 
-theorem wp_Collect :
+theorem wp_Collect [HasExt reflectExt] :
     EtcdGrove.etcdstart.Collect.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.Collect.wp_proof client.v3.WatchResponse.wp_Err
 
@@ -187,11 +187,11 @@ theorem grpc.wp_WithNoProxy :
     EtcdGrove.grpc.WithNoProxy.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.WithNoProxy.wp_proof
 
-theorem wp_NewClients :
+theorem wp_NewClients [HasExt reflectExt] :
     EtcdGrove.etcdstart.NewClients.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.NewClients.wp_proof client.v3.clientv3.wp_New grpc.wp_WithNoProxy
 
-theorem wp_NewClient :
+theorem wp_NewClient [HasExt reflectExt] :
     EtcdGrove.etcdstart.NewClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.NewClient.wp_proof wp_NewClients
 
@@ -199,7 +199,7 @@ theorem net.wp_ListenHttp :
     EtcdGrove.net.Listen.specHttp (GF := GF) (hG := hG) :=
   EtcdGrove.net.Listen.wp_proofHttp _root_.Perennial.net.Listen.wp_proof
 
-theorem wp_NewMember :
+theorem wp_NewMember [HasExt reflectExt] :
     EtcdGrove.etcdstart.NewMember.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.NewMember.wp_proof wp_newServer net.wp_ListenHttp EtcdServer.wp_RaftHandler
 
@@ -215,7 +215,7 @@ theorem grpc.Server.wp_Serve :
     EtcdGrove.grpc.Server.Serve.spec (GF := GF) (hG := hG) :=
   EtcdGrove.grpc.Server.Serve.wp_proof
 
-theorem wp_Serve :
+theorem wp_Serve [HasExt reflectExt] :
     EtcdGrove.etcdstart.Serve.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.Serve.wp_proof grpc.wp_KeepaliveEnforcementPolicy v3rpc.wp_Server net.wp_Listen grpc.Server.wp_Serve client.grpcCfgOk_of_startedM_law_holds client.raftKV_serverM_law_holds
 
@@ -223,11 +223,11 @@ theorem wp_StartCompactingServer :
     EtcdGrove.etcdstart.StartCompactingServer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartCompactingServer.wp_proof wp_newServerMode EtcdServer.wp_Start
 
-theorem wp_StartMember :
+theorem wp_StartMember [HasExt reflectExt] :
     EtcdGrove.etcdstart.StartMember.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartMember.wp_proof wp_NewMember EtcdServer.wp_Start
 
-theorem wp_StartMembers :
+theorem wp_StartMembers [HasExt reflectExt] :
     EtcdGrove.etcdstart.StartMembers.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartMembers.wp_proof wp_NewMember EtcdServer.wp_Start
 
@@ -251,7 +251,7 @@ theorem wp_StartServerAt :
     EtcdGrove.etcdstart.StartServer.specAt (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.StartServer.wp_proofAt wp_newServerAt EtcdServer.wp_Start
 
-theorem wp_Writer :
+theorem wp_Writer [HasExt reflectExt] :
     EtcdGrove.etcdstart.Writer.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcdstart.Writer.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny client.client_Put_kv_law_holds
 

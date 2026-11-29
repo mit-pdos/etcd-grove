@@ -128,7 +128,7 @@ theorem leaseCache_clearOldRevokes : leaseCache.clearOldRevokes.spec (GF := GF) 
 client's answer (linearizable unless serializable), the cache's (`getCached`: an entry with its
 facts), an acquisition's (`getAcquired`: etcd's record at a revision `≥ lo`), or a failed
 acquisition's (`getNotAcquired`: etcd's answer to `OpGet(key)`, the options ignored, a finding). -/
-theorem leasing_get : leasingKV.Get.spec (GF := GF) (hG := hG) :=
+theorem leasing_get [HasExt reflectExt] : leasingKV.Get.spec (GF := GF) (hG := hG) :=
   leasingKV.wp_Get
 
 /-- **Theorem 2 and 3 for puts**: `lkv.Put(ctx, key, val, opts...)` returns an error or the put
@@ -149,7 +149,7 @@ theorem leasing_Txn_Commit : txnLeasing.Commit.spec (GF := GF) (hG := hG) :=
   txnLeasing.wp_Commit
 
 /-- `lkv.Do(ctx, op)`, by the operation's kind. -/
-theorem leasing_Do : leasingKV.Do.spec (GF := GF) (hG := hG) :=
+theorem leasing_Do [HasExt reflectExt] : leasingKV.Do.spec (GF := GF) (hG := hG) :=
   leasingKV.wp_Do
 
 /-- **Unit 5, the leasing KV's constructor**: `NewKV(cl, pfx, opts...)` returns the `KV` interface

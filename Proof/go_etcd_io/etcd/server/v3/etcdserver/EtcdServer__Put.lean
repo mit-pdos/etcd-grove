@@ -317,7 +317,7 @@ theorem EtcdServer.Put.wp_proof
       isplitr
       · ipureintro; exact Hwf
       isplitl [HQ]
-      · iexists kvLeasesOn ρ.kv srvAuthSt0 Lq; iframe HQ; ipureintro
+      · iexists kvLeases ρ.kv Lq; iframe HQ; ipureintro
         refine ⟨?_, Hlive⟩
         rintro (h | h)
         · cases h

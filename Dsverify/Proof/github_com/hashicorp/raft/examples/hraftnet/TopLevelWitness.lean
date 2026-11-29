@@ -35,33 +35,33 @@ open Robustness
 theorem hraft_nocrash_robust.premisesSat : premise_sat% hraft_nocrash_robust.spec := by
   intros
   have hs : ∀ m, m ∈ [] ++ hraft_dist.machines hraft_dist.kitDeployment
-      (fun _ => freshState ((default : Net.NetLocal), ())) →
-      m.2 = freshState ((default : Net.NetLocal), ()) := by
+      (fun _ => freshState ((default : Net.NetLocal), ((), ()))) →
+      m.2 = freshState ((default : Net.NetLocal), ((), ())) := by
     simp [hraft_dist.machines]
     rintro a b (⟨_, _, _, rfl⟩ | ⟨_, _, _, rfl⟩) <;> rfl
-  exact ⟨hraft_dist.kitDeployment, fun _ => freshState ((default : Net.NetLocal), ()),
-    (⟨((default : Net.NetGlobal), ()), ∅⟩ : GlobalState),
+  exact ⟨hraft_dist.kitDeployment, fun _ => freshState ((default : Net.NetLocal), ((), ())),
+    (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
     robustStart_same hs (fresh_freshState _) (by exts_init) (by exts_init)⟩
 
 theorem hraft_nocrash_robust_kit.premisesSat : premise_sat% hraft_nocrash_robust_kit.spec := by
   intros
   have hs : ∀ m, m ∈ ([] : List (Expr × state)) ++
-      [(hraft_dist.orchProg hraft_dist.kitDeployment, freshState ((default : Net.NetLocal), ())),
-       (hraft_dist.clientProg hraft_dist.kitDeployment 0, freshState ((default : Net.NetLocal), ())),
-       (hraft_dist.clientProg hraft_dist.kitDeployment 1, freshState ((default : Net.NetLocal), ())),
-       (hraft_dist.clientProg hraft_dist.kitDeployment 2, freshState ((default : Net.NetLocal), ())),
-       (hraft_dist.clientProg hraft_dist.kitDeployment 3, freshState ((default : Net.NetLocal), ())),
-       (hraft_dist.clientProg hraft_dist.kitDeployment 4, freshState ((default : Net.NetLocal), ())),
-       (hraft_dist.serverProg hraft_dist.kitDeployment 0, freshState ((default : Net.NetLocal), ())),
-       (hraft_dist.serverProg hraft_dist.kitDeployment 1, freshState ((default : Net.NetLocal), ())),
-       (hraft_dist.serverProg hraft_dist.kitDeployment 2, freshState ((default : Net.NetLocal), ())),
-       (hraft_dist.serverProg hraft_dist.kitDeployment 3, freshState ((default : Net.NetLocal), ())),
-       (hraft_dist.serverProg hraft_dist.kitDeployment 4, freshState ((default : Net.NetLocal), ())),
-       (hraft_dist.serverProg hraft_dist.kitDeployment 5, freshState ((default : Net.NetLocal), ()))] →
-      m.2 = freshState ((default : Net.NetLocal), ()) := by
+      [(hraft_dist.orchProg hraft_dist.kitDeployment, freshState ((default : Net.NetLocal), ((), ()))),
+       (hraft_dist.clientProg hraft_dist.kitDeployment 0, freshState ((default : Net.NetLocal), ((), ()))),
+       (hraft_dist.clientProg hraft_dist.kitDeployment 1, freshState ((default : Net.NetLocal), ((), ()))),
+       (hraft_dist.clientProg hraft_dist.kitDeployment 2, freshState ((default : Net.NetLocal), ((), ()))),
+       (hraft_dist.clientProg hraft_dist.kitDeployment 3, freshState ((default : Net.NetLocal), ((), ()))),
+       (hraft_dist.clientProg hraft_dist.kitDeployment 4, freshState ((default : Net.NetLocal), ((), ()))),
+       (hraft_dist.serverProg hraft_dist.kitDeployment 0, freshState ((default : Net.NetLocal), ((), ()))),
+       (hraft_dist.serverProg hraft_dist.kitDeployment 1, freshState ((default : Net.NetLocal), ((), ()))),
+       (hraft_dist.serverProg hraft_dist.kitDeployment 2, freshState ((default : Net.NetLocal), ((), ()))),
+       (hraft_dist.serverProg hraft_dist.kitDeployment 3, freshState ((default : Net.NetLocal), ((), ()))),
+       (hraft_dist.serverProg hraft_dist.kitDeployment 4, freshState ((default : Net.NetLocal), ((), ()))),
+       (hraft_dist.serverProg hraft_dist.kitDeployment 5, freshState ((default : Net.NetLocal), ((), ())))] →
+      m.2 = freshState ((default : Net.NetLocal), ((), ())) := by
     simp
-  exact ⟨fun _ => freshState ((default : Net.NetLocal), ()),
-    (⟨((default : Net.NetGlobal), ()), ∅⟩ : GlobalState),
+  exact ⟨fun _ => freshState ((default : Net.NetLocal), ((), ())),
+    (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
     robustStart_same hs (fresh_freshState _) (by exts_init) (by exts_init)⟩
 
 end nocrash
@@ -77,27 +77,27 @@ theorem hraftDataDir_rootForm : RootForm hraftDataDir :=
 theorem hraft_robust.premisesSat : premise_sat% hraft_robust.spec := by
   intros
   have hs : ∀ m, m ∈ hraft_dist.crashServers hraft_dist.kitDeployment
-        (fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())))
+        (fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ()))))
       ++ hraft_dist.stableMachines hraft_dist.kitDeployment
-        (fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))) →
-      m.2 = freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())) := by
+        (fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))) →
+      m.2 = freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ()))) := by
     simp [hraft_dist.crashServers, hraft_dist.stableMachines]
     rintro a b (⟨_, _, _, rfl⟩ | ⟨_, rfl⟩ | ⟨_, _, _, rfl⟩) <;> rfl
-  exact ⟨hraft_dist.kitDeployment, fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())),
-    (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
+  exact ⟨hraft_dist.kitDeployment, fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ()))),
+    (⟨((default : Net.NetGlobal), ((), ((), ()))), ∅⟩ : GlobalState),
     fun _ _ => ⟨fsOneRoot_root_mem _, fun c => fsOneRoot_lookup_joinPath _ _ (List.cons_ne_nil _ _)⟩,
-    robustStart_same hs (fresh_freshState _) (by exts_init) ⟨rfl, fsInit_fsOneRoot _ hraftDataDir_rootForm, trivial⟩⟩
+    robustStart_same hs (fresh_freshState _) (by exts_init) ⟨rfl, fsInit_fsOneRoot _ hraftDataDir_rootForm, trivial, trivial⟩⟩
 
 theorem hraft_robust_kit.premisesSat : premise_sat% hraft_robust_kit.spec := by
   intros
-  have hs : ∀ m, m ∈ [(hraft_dist.rserverProg hraft_dist.kitDeployment 0, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))), (hraft_dist.rserverProg hraft_dist.kitDeployment 1, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))), (hraft_dist.rserverProg hraft_dist.kitDeployment 2, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))), (hraft_dist.rserverProg hraft_dist.kitDeployment 3, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))), (hraft_dist.rserverProg hraft_dist.kitDeployment 4, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))), (hraft_dist.rserverProg hraft_dist.kitDeployment 5, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())))] ++
-      [(hraft_dist.orchProg hraft_dist.kitDeployment, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))), (hraft_dist.clientProg hraft_dist.kitDeployment 0, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))), (hraft_dist.clientProg hraft_dist.kitDeployment 1, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))), (hraft_dist.clientProg hraft_dist.kitDeployment 2, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))), (hraft_dist.clientProg hraft_dist.kitDeployment 3, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ()))), (hraft_dist.clientProg hraft_dist.kitDeployment 4, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())))] →
-      m.2 = freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())) := by
+  have hs : ∀ m, m ∈ [(hraft_dist.rserverProg hraft_dist.kitDeployment 0, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))), (hraft_dist.rserverProg hraft_dist.kitDeployment 1, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))), (hraft_dist.rserverProg hraft_dist.kitDeployment 2, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))), (hraft_dist.rserverProg hraft_dist.kitDeployment 3, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))), (hraft_dist.rserverProg hraft_dist.kitDeployment 4, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))), (hraft_dist.rserverProg hraft_dist.kitDeployment 5, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ()))))] ++
+      [(hraft_dist.orchProg hraft_dist.kitDeployment, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))), (hraft_dist.clientProg hraft_dist.kitDeployment 0, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))), (hraft_dist.clientProg hraft_dist.kitDeployment 1, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))), (hraft_dist.clientProg hraft_dist.kitDeployment 2, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))), (hraft_dist.clientProg hraft_dist.kitDeployment 3, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ())))), (hraft_dist.clientProg hraft_dist.kitDeployment 4, freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ()))))] →
+      m.2 = freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ()))) := by
     simp
-  exact ⟨fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ())),
-    (⟨((default : Net.NetGlobal), ((), ())), ∅⟩ : GlobalState),
+  exact ⟨fun _ => freshState ((default : Net.NetLocal), (fsOneRoot hraftDataDir, ((), ()))),
+    (⟨((default : Net.NetGlobal), ((), ((), ()))), ∅⟩ : GlobalState),
     fun _ _ _ => ⟨fsOneRoot_root_mem _, fun c => fsOneRoot_lookup_joinPath _ _ (List.cons_ne_nil _ _)⟩,
-    robustStart_same hs (fresh_freshState _) (by exts_init) ⟨rfl, fsInit_fsOneRoot _ hraftDataDir_rootForm, trivial⟩⟩
+    robustStart_same hs (fresh_freshState _) (by exts_init) ⟨rfl, fsInit_fsOneRoot _ hraftDataDir_rootForm, trivial, trivial⟩⟩
 
 end crash
 

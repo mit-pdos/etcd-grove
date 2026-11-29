@@ -35,7 +35,7 @@ bound to the token of some attempt of the call on `conn` with a context of outgo
 (errdesc stage 1, 2026-11-20: until then indexed by the context). -/
 def clientHistAu (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (conn : Loc) (om : GrpcMd)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  histAu ρ.raft ρ.kv srvAuthSt0
+  histAu ρ.raft ρ.kv
     (fun hm => iprop(∃ md, clientAttemptMd conn om md ∗
       v3rpc.hdrBoundT T E.authMode (auth.mdTokenOf md) hm)) rq Q
 
@@ -57,7 +57,7 @@ theorem clientHistAu_attempt (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (
     iexists md
     iframe Hb Hmd
   iintro #Hmd H
-  iapply (histAu_mono_with _ _ _ _ _ _ _ (clientAttemptMd conn om md) h) $$ [Hmd H]
+  iapply (histAu_mono_with _ _ _ _ _ _ (clientAttemptMd conn om md) h) $$ [Hmd H]
   iframe Hmd H
 
 end defs

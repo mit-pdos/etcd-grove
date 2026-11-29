@@ -123,7 +123,7 @@ committed log and the uber-applier's latest-state contracts. -/
 @[no_expose] def acInv (C : AuthC) (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   match C with
   | .off => iprop(True)
-  | .on _ => iprop(authHistTie E γr srvAuthSt0 ∗ srvUberOn s)
+  | .on _ => iprop(authHistTie E γr ∗ srvUberOn s)
 
 /-- **The rights to issue tokens at the consistent index `k`**: nothing off; on, the rights'
 authority below an index at most `k`. -/
@@ -254,7 +254,7 @@ theorem acRes_on (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) (s : Loc)
 
 theorem acInv_on (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) (s : Loc)
     (E : apply.AEnv GF) (γr : ReadNames) :
-    acInv C s E γr ⊣⊢ authHistTie E γr srvAuthSt0 ∗ srvUberOn s := by
+    acInv C s E γr ⊣⊢ authHistTie E γr ∗ srvUberOn s := by
   subst hM; exact .rfl
 
 theorem acCost_on (C : AuthC) (γa : auth.AuthNames) (hM : C = .on γa) :

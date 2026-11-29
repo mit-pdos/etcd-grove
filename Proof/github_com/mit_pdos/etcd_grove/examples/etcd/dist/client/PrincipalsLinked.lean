@@ -89,7 +89,7 @@ variable [rem_sem : github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptio
 variable [NaInvG GF]
 
 /-- `newClient`, linked (as `WatchLinked`'s). -/
-theorem wp_newClientA : newClient.spec (GF := GF) (hG := hG) :=
+theorem wp_newClientA [HasExt reflectExt] : newClient.spec (GF := GF) (hG := hG) :=
   newClient.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.wp_NewClients
 
 /-- A principal's user client, linked over `New_user_dist` (interim). -/
@@ -97,7 +97,7 @@ theorem wp_newUserClient : newUserClient.spec (GF := GF) (hG := hG) :=
   newUserClient.wp_proof zap.NewNop.wp_proof EtcdGrove.etcdstart.grpc.wp_WithNoProxy etcd_dist.authd.New_user_dist.wp_proof
 
 /-- A principal's client, linked. -/
-theorem wp_principalClient : principalClient.spec (GF := GF) (hG := hG) :=
+theorem wp_principalClient [HasExt reflectExt] : principalClient.spec (GF := GF) (hG := hG) :=
   principalClient.wp_proof wp_newClientA wp_newUserClient
 
 /-- **`Work` at the cluster view, linked** over the auth-on interim contracts (`KV_PutOn_dist`, `KV_DeleteOn_dist`,
@@ -114,11 +114,11 @@ theorem wp_Work_dist : etcd_auth.Work.spec_dist (GF := GF) (hG := hG) :=
     etcd_dist.authd.WatchOn_dist.wp_proof
 
 /-- **The principal machine's op, linked** (`principalClient`, `Work`'s dist proof, `Close`). -/
-theorem wp_principalOp : principalOp.spec (GF := GF) (hG := hG) :=
+theorem wp_principalOp [HasExt reflectExt] : principalOp.spec (GF := GF) (hG := hG) :=
   principalOp.wp_proof wp_principalClient wp_Work_dist client.v3.Client.wp_Close
 
 /-- **A principal machine, linked**: `NodeMain`'s auth arm, `remote.ServeClient` with `principalOp`. -/
-theorem wp_NodeMainAuth : NodeMainAuth.spec (GF := GF) (hG := hG) :=
+theorem wp_NodeMainAuth [HasExt reflectExt] : NodeMainAuth.spec (GF := GF) (hG := hG) :=
   NodeMainAuth.wp_proof wp_NodeCount wp_principalCodec wp_principalOp (fun {_ _} => EtcdGrove.remote.wp_ServeClient)
 
 end links_op

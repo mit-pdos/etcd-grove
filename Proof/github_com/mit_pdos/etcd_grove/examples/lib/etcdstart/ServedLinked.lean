@@ -33,7 +33,7 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 /-- **`kv_served_tbl`, with the `GoAttach` resources given back** (decision 1b, 2026-11-24): its post
 and the member's `srvGoRes` (the thread token it holds), which the serving thread splits again for
 its own client calls (as `kv_lease_served_go`). -/
-theorem kv_served_tbl_go (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_served_tbl_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
@@ -81,7 +81,7 @@ theorem kv_served_tbl_go (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
 /-- **etcd's KV calls registered at every address serving the member's table** (see the file
 header; phase 7's switch, SW1, 2026-11-24: relative to the table, `tableAt`, so that a bridge set to
 it serves them too, `StartBridge`); under `grpcRepliesFit` (`grpc.start'`'s). -/
-theorem kv_served_tbl (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_served_tbl [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
@@ -98,7 +98,7 @@ theorem kv_served_tbl (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
 
 /-- **etcd's KV calls registered at the address** (see the file header); under `grpcRepliesFit`
 (`grpc.start'`'s). -/
-theorem kv_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_served [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :
@@ -115,7 +115,7 @@ theorem kv_served (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
 
 /-- **`kv_served`, with the `GoAttach` resources given back** (decision 1b, 2026-11-24): `kv_served`'s
 post and the member's `srvGoRes` (`kv_served_tbl_go`). -/
-theorem kv_served_go (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
+theorem kv_served_go [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames)
     (γr : ReadNames) (gs : Loc) (lis : GoInterface) (addr : GoString) (cid mid : w64)
     (R : v3rpc.WSrv GF) (Hrb : receiptBound GF ≤ 2 ^ 48) (Hrf : grpcRepliesFit) (hρ : ρ.rd = γr)
     (HL : srvLevels (GF := GF)) :

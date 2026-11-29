@@ -166,7 +166,7 @@ theorem srvKVCoreM_someNx (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
     icases Hi with ⟨%C, %hi, %Lb, >HC, >Hhi', >#HLb, >%Hok⟩
     imod Hclose $$ [HC Hhi'] with -
     · inext; iexists C, hi, Lb; iframe HC Hhi' HLb; ipureintro; exact Hok
-    imod (kvInvOn_keysA γr srvAuthSt0 Lb) $$ HkI HrI HLb with %Hk
+    imod (kvInvOn_keysA γr Lb) $$ HkI HrI HLb with %Hk
     imodintro
     iexists kvModel γr.kv Lb
     iunfold srvApi.kvNx

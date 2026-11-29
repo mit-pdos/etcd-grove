@@ -1627,5 +1627,10 @@ variable [sem : go.Semantics]
                     if per_fn else "") + emit_cache(fn) for fn in later)
         out.append("end links_pending\n")
     out.append((f"end {nsd}\n" if nsd else "") + "end EtcdGrove\nend Perennial")
-    print("\n".join(out))
+    # the extensions the imported results need (`etc/link_exts.py`)
+    sys.dont_write_bytecode = True  # no etc/__pycache__
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import link_exts  # noqa: E402
+    import proof_roots  # noqa: E402
+    print(link_exts.add_ext_binders("\n".join(out), root, proof_roots.PERENNIAL))
     sys.exit(0)

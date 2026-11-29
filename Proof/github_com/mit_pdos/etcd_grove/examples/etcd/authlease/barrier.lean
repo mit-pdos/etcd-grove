@@ -57,7 +57,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.authlease.Assumptions]
 
 set_option maxHeartbeats 800000 in
-theorem barrier.wp_proof
+theorem barrier.wp_proof [HasExt reflectExt]
     (wp_newUserClient : newUserClient.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
     (wp_WithTimeout : context.WithTimeoutBackground.spec (GF := GF) (hG := hG)) :

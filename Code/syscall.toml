@@ -26,7 +26,11 @@ translate = ["!*", "Errno", "LOCK_SH", "LOCK_EX", "LOCK_NB", "LOCK_UN", "PROT_RE
   "ECONNABORTED",
   # (2026-11-24, fmt stage 1) `Errno.Error` with its body (the `errors` table, else
   # `"errno " + strconv.Itoa`): its message is bounded (`Proof/syscall/ErrorOk.lean`)
-  "Errno.Error"]
+  "Errno.Error",
+  # the model's own declarations (its Go, translated)
+  "modelGcErrno",
+  # the declarations the model replaces (its Go, translated)
+  "errnoErr", "init.0", "Fdatasync", "Flock", "Fallocate", "FcntlFlock", "Mkdir", "Unlink", "Rmdir"]
 imports = ["!*", "sync", "errors", "internal/oserror", "internal/strconv", "internal/gomodel"]
 # (2026-11-24, Go-model overlays S5, perennial#692) The functions minibolt, the WAL, fileutil and
 # os's Go code call are the Go model of the [model] table below (models/syscall/model.go, each

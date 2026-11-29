@@ -62,7 +62,7 @@ abbrev SetUp.spec_dist : Prop :=
   {{ (ok : Bool), RET #ok; levelTok 0 ∗ (if ok then
         iprop(∃ (γz : GName) (hs : List auth.AuthState) (Lset : List EntryModel) (r : Nat),
           authHistFrozen Γ.kv γz hs ∗ srvReqLogLb γR Lset ∗
-          ⌜admStates Γ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog Γ.kv srvAuthSt0 Lset = setupSt r⌝)
+          ⌜admStates Γ.kv Lset = hs ∧ kvAuth Γ.kv Lset = setupSt r⌝)
       else iprop(True)) }}
 
 end spec

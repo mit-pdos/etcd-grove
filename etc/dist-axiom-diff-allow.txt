@@ -92,7 +92,7 @@ dev Auth_AuthEnable_dist.wp_proof <<< Unit ||| List auth.AuthState >>> binders: 
 dev Auth_AuthEnable_dist.wp_proof <<<  ||| Γ.auth = true → γR.raft.log = Γ.kv.rlog → outTokOk ( principalOf cfg ) om → >>> auth on, the raft names the view's, and `outTokOk`: the caller adds no token of its own (the principal is `cfg`'s); more premises: a weaker axiom
 dev Auth_AuthEnable_dist.wp_proof <<< ( authObjAtC api conn addr ||| authClientAt cl ap eps V Γ cfg ∗ metadata.outMD ctx om >>> `authObjAtC` replaced by `authClientAt` at `Γ` (the address facts of the view); `metadata.outMD` moved up; the in-process group's parenthesis dropped (layout)
 dev Auth_AuthEnable_dist.wp_proof <<< ci cd ||| ctx ctx_desc >>> the context's names (renamed)
-dev Auth_AuthEnable_dist.wp_proof <<< isGrpcRpcsMd addr go!"/etcdserverpb.Auth/AuthEnable" Spec ∗ metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec ||| histAu γR Γ.kv srvAuthSt0 >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view, and `etcdAuthEnableSpecW`'s update (`authHistAuT` at the token) as the caller's `histAu` at the cluster's names
+dev Auth_AuthEnable_dist.wp_proof <<< isGrpcRpcsMd addr go!"/etcdserverpb.Auth/AuthEnable" Spec ∗ metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec ||| histAu γR Γ.kv >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view, and `etcdAuthEnableSpecW`'s update (`authHistAuT` at the token) as the caller's `histAu` at the cluster's names
 dev Auth_AuthEnable_dist.wp_proof <<<  ||| fun hm => iprop ( ⌜ userOk ( principalOf cfg >>> the update's header binding: `userOk` of `cfg`'s principal in place of the token's
 dev Auth_AuthEnable_dist.wp_proof <<<  ||| hm.username ⌝ ) ) irrAuthEnable >>> the rest of the update (`irrAuthEnable`)
 dev Auth_AuthEnable_dist.wp_proof <<< ) |||  >>> layout: a parenthesis of the in-process grouping
@@ -115,7 +115,7 @@ dev Auth_RoleAdd_dist.wp_proof <<<  ||| Γ.auth = true → γR.raft.log = Γ.kv.
 dev Auth_RoleAdd_dist.wp_proof <<< ( authObjAtC api conn addr ||| authClientAt cl ap eps V Γ cfg ∗ metadata.outMD ctx om >>> `authObjAtC` replaced by `authClientAt` at `Γ` (the address facts of the view); `metadata.outMD` moved up; the in-process group's parenthesis dropped (layout)
 dev Auth_RoleAdd_dist.wp_proof <<< ci cd ||| ctx ctx_desc >>> the context's names (renamed)
 dev Auth_RoleAdd_dist.wp_proof <<< ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/RoleAdd" Spec ∗ metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec name Q ||| ctx ctx_desc >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view; `outMD` moved up
-dev Auth_RoleAdd_dist.wp_proof <<<  ||| ∧ name.length ≤ backend.maxKeySize ⌝ ∗ histAu γR Γ.kv srvAuthSt0 ( fun hm => iprop ( ⌜ userOk ( principalOf cfg ) hm.username >>> the server's name bound (`etcdRoleAddSpecW`'s premise; one more premise: a weaker axiom), and `etcdRoleAddSpecW`'s update (`authHistAuT` at the token) as the caller's `histAu` at the cluster's names, the binding `userOk` of `cfg`'s principal
+dev Auth_RoleAdd_dist.wp_proof <<<  ||| ∧ name.length ≤ backend.maxKeySize ⌝ ∗ histAu γR Γ.kv ( fun hm => iprop ( ⌜ userOk ( principalOf cfg ) hm.username >>> the server's name bound (`etcdRoleAddSpecW`'s premise; one more premise: a weaker axiom), and `etcdRoleAddSpecW`'s update (`authHistAuT` at the token) as the caller's `histAu` at the cluster's names, the binding `userOk` of `cfg`'s principal
 dev Auth_RoleAdd_dist.wp_proof <<<  ||| ) ( irrRoleAdd name ) Q >>> the rest of the update (`irrRoleAdd`)
 dev Auth_RoleAdd_dist.wp_proof <<< api ||| ap >>> the receiver: the `*authClient` `ap`
 dev Auth_RoleAdd_dist.wp_proof <<< ci ||| ctx >>> the context's name (renamed)
@@ -136,7 +136,7 @@ dev Auth_RoleGrantPermission_dist.wp_proof <<<  ||| Γ.auth = true → γR.raft.
 dev Auth_RoleGrantPermission_dist.wp_proof <<< ( authObjAtC api conn addr ||| authClientAt cl ap eps V Γ cfg ∗ metadata.outMD ctx om >>> `authObjAtC` replaced by `authClientAt` at `Γ` (the address facts of the view); `metadata.outMD` moved up; the in-process group's parenthesis dropped (layout)
 dev Auth_RoleGrantPermission_dist.wp_proof <<< ci cd ||| ctx ctx_desc >>> the context's names (renamed)
 dev Auth_RoleGrantPermission_dist.wp_proof <<< ci cd ∗ ⌜ key.length < 2 ^ 63 - 1 ⌝ ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/RoleGrantPermission" Spec ∗ metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec ( name , ( ⟨permType , key , rangeEnd⟩ : auth.PermW ) ) Q ||| ctx ctx_desc >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view; `outMD` moved up; the client's key bound kept (below, in one pure premise)
-dev Auth_RoleGrantPermission_dist.wp_proof <<<  ||| ∧ key.length < 2 ^ 63 - 1 ∧ name.length ≤ backend.maxKeySize ⌝ ∗ histAu γR Γ.kv srvAuthSt0 ( fun hm => iprop ( ⌜ userOk ( principalOf cfg ) hm.username >>> the client's key bound (the in-process premise, moved) and the server's name bound (`etcdRoleGrantPermissionSpecW`'s premise; one more premise: a weaker axiom), and its update (`authHistAuT` at the token) as the caller's `histAu` at the cluster's names, the binding `userOk` of `cfg`'s principal
+dev Auth_RoleGrantPermission_dist.wp_proof <<<  ||| ∧ key.length < 2 ^ 63 - 1 ∧ name.length ≤ backend.maxKeySize ⌝ ∗ histAu γR Γ.kv ( fun hm => iprop ( ⌜ userOk ( principalOf cfg ) hm.username >>> the client's key bound (the in-process premise, moved) and the server's name bound (`etcdRoleGrantPermissionSpecW`'s premise; one more premise: a weaker axiom), and its update (`authHistAuT` at the token) as the caller's `histAu` at the cluster's names, the binding `userOk` of `cfg`'s principal
 dev Auth_RoleGrantPermission_dist.wp_proof <<<  ||| ) ( irrRoleGrantPermission name ( some ⟨permType , key , rangeEnd⟩ ) ) Q >>> the rest of the update (`irrRoleGrantPermission`)
 dev Auth_RoleGrantPermission_dist.wp_proof <<< api ||| ap >>> the receiver: the `*authClient` `ap`
 dev Auth_RoleGrantPermission_dist.wp_proof <<< ci ||| ctx >>> the context's name (renamed)
@@ -158,7 +158,7 @@ dev Auth_UserAdd_dist.wp_proof <<< ( authObjAtC api conn addr ||| authClientAt c
 dev Auth_UserAdd_dist.wp_proof <<< ci cd ||| ctx ctx_desc >>> the context's names (renamed)
 dev Auth_UserAdd_dist.wp_proof <<< ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/UserAdd" Spec ∗ metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec ( ⟨name , pw⟩ : UserAddW ) Q ||| ctx ctx_desc >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view; `outMD` moved up
 dev Auth_UserAdd_dist.wp_proof <<<  ||| ∧ name.length ≤ backend.maxKeySize >>> (F7 review B) the server's name bound, `etcdUserAddSpecW`'s premise (an over-long name is `lg.Fatal`); a weaker axiom: one more premise
-dev Auth_UserAdd_dist.wp_proof <<<  ||| ∗ □ ( ∀ um : apply.UserAddModel , ⌜ um.name = name ∧ um.noPassword = false ⌝ → histAu γR Γ.kv srvAuthSt0 ( fun hm => iprop ( ⌜ userOk ( principalOf cfg ) hm.username ⌝ ) ) ( irrUserAdd um ) Q >>> `etcdUserAddSpecW`'s update (`authHistAuT` at the token) as the caller's persistent `histAu` at the cluster's names, the token's binding replaced by `userOk` of `cfg`'s principal; required of every model, not only `pwSure` ones (a stronger premise: a weaker axiom)
+dev Auth_UserAdd_dist.wp_proof <<<  ||| ∗ □ ( ∀ um : apply.UserAddModel , ⌜ um.name = name ∧ um.noPassword = false ⌝ → histAu γR Γ.kv ( fun hm => iprop ( ⌜ userOk ( principalOf cfg ) hm.username ⌝ ) ) ( irrUserAdd um ) Q >>> `etcdUserAddSpecW`'s update (`authHistAuT` at the token) as the caller's persistent `histAu` at the cluster's names, the token's binding replaced by `userOk` of `cfg`'s principal; required of every model, not only `pwSure` ones (a stronger premise: a weaker axiom)
 dev Auth_UserAdd_dist.wp_proof <<< api ||| ap >>> the receiver: the `*authClient` `ap`
 dev Auth_UserAdd_dist.wp_proof <<< ci ||| ctx >>> the context's name (renamed)
 dev Auth_UserAdd_dist.wp_proof <<< authCallOut ||| ( ⌜ err = GoInterface.nil ⌝ ∗ ∃ um : apply.UserAddModel , ⌜ um.name = name ∧ um.noPassword = false ∧ um.pwSure ⌝ ∗ adminRepliedD eps Γ γR ( principalOf cfg ) ( irrUserAdd um ) >>> `authCallOut` unfolded at `etcdUserAddSpecW`'s reply `userAddReplied`, cluster-level: `adminRepliedD` (`adminReplied` with the member's publication and the token binding dropped, the member `servedBy` and `userOk` of the principal added)
@@ -178,7 +178,7 @@ dev Auth_UserGrantRole_dist.wp_proof <<<  ||| Γ.auth = true → γR.raft.log = 
 dev Auth_UserGrantRole_dist.wp_proof <<< ( authObjAtC api conn addr ||| authClientAt cl ap eps V Γ cfg ∗ metadata.outMD ctx om >>> `authObjAtC` replaced by `authClientAt` at `Γ` (the address facts of the view); `metadata.outMD` moved up; the in-process group's parenthesis dropped (layout)
 dev Auth_UserGrantRole_dist.wp_proof <<< ci cd ||| ctx ctx_desc >>> the context's names (renamed)
 dev Auth_UserGrantRole_dist.wp_proof <<< ci cd ∗ isGrpcRpcsMd addr go!"/etcdserverpb.Auth/UserGrantRole" Spec ∗ metadata.outMD ci om ∗ □ ▷ attemptPre conn om Spec ( user , role ) Q ||| ctx ctx_desc >>> the registration (`isGrpcRpcsMd` of etcd's service spec at `addr`, `attemptPre`) replaced by the address facts of the view; `outMD` moved up
-dev Auth_UserGrantRole_dist.wp_proof <<<  ||| ∧ user.length ≤ backend.maxKeySize ⌝ ∗ histAu γR Γ.kv srvAuthSt0 ( fun hm => iprop ( ⌜ userOk ( principalOf cfg ) hm.username >>> the server's name bound `user.length ≤ maxKeySize` (`etcdUserGrantRoleSpecW`'s premise; one more premise: a weaker axiom), and its update (`authHistAuT` at the token) as the caller's `histAu` at the cluster's names, the binding `userOk` of `cfg`'s principal
+dev Auth_UserGrantRole_dist.wp_proof <<<  ||| ∧ user.length ≤ backend.maxKeySize ⌝ ∗ histAu γR Γ.kv ( fun hm => iprop ( ⌜ userOk ( principalOf cfg ) hm.username >>> the server's name bound `user.length ≤ maxKeySize` (`etcdUserGrantRoleSpecW`'s premise; one more premise: a weaker axiom), and its update (`authHistAuT` at the token) as the caller's `histAu` at the cluster's names, the binding `userOk` of `cfg`'s principal
 dev Auth_UserGrantRole_dist.wp_proof <<<  ||| ) ( irrUserGrantRole user role ) Q >>> the rest of the update (`irrUserGrantRole`)
 dev Auth_UserGrantRole_dist.wp_proof <<< api ||| ap >>> the receiver: the `*authClient` `ap`
 dev Auth_UserGrantRole_dist.wp_proof <<< ci ||| ctx >>> the context's name (renamed)
@@ -190,7 +190,8 @@ dev Auth_UserGrantRole_dist.wp_proof <<< err ||| = null ⌝ >>> the error arm: `
 # theorem `client.client_delete_on` (`ResultsOn.lean`), not the auth-off spec (onrevlb-weakening.md's blind spot).
 # The pairing surfaced the dropped `reqShape` premise (key ≠ [] and a well-formed range), added to the axiom 2026-11-27.
 pair KV_DeleteOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVDeleteOnDist.lean KV_DeleteOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_delete_on
-dev KV_DeleteOn_dist.wp_proof <<<  ||| : Prop := ∀ [ NetProtoGS ] >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
+dev KV_DeleteOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
+dev KV_DeleteOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev KV_DeleteOn_dist.wp_proof <<<  ||| cl >>> binders: the client `cl` (its `KV` field's `*kv` is `api`, `userClientAt`)
 dev KV_DeleteOn_dist.wp_proof <<< conn |||  >>> binders: no connection `conn`: the call goes through `userClientAt`'s client, not a registered connection
 dev KV_DeleteOn_dist.wp_proof <<< addr ||| eps >>> binders: the endpoints `eps` in place of the one registered address `addr`
@@ -229,7 +230,7 @@ dev KV_DeleteOn_dist.wp_proof <<< ) Q ) ) ||| ⌝ >>> the end of the `writeOnce`
 dev KV_DeleteOn_dist.wp_proof <<< ci ||| ctx >>> the context (renamed)
 dev KV_DeleteOn_dist.wp_proof <<< #sl ||| #opts_sl >>> the options' slice (renamed)
 dev KV_DeleteOn_dist.wp_proof <<<  ||| ( >>> layout: a parenthesis of the in-process grouping
-dev KV_DeleteOn_dist.wp_proof <<<  ||| ) ( σ : KVState ) >>> the post's state `σ` (the state of the log the request met, `kvStateOf x.log lt`; at auth on `kvModelOn`'s: `kvInvOn`)
+dev KV_DeleteOn_dist.wp_proof <<<  ||| ) ( σ : KVState ) >>> the post's state `σ` (the state of the log the request met, `kvStateOf x.log lt`; at auth on the fold's (`kvModel`, `kvInvOn`))
 dev KV_DeleteOn_dist.wp_proof <<< deleteReplied E ρ.rd F ||| Q σ ∗ ⌜ m.deleted = W64 >>> `deleteReplied E ρ.rd F …` replaced by what it gives (`delAns_st`, mode-agnostic, with the premise `rangeEnd ≠ [0]`): `Q σ`, the count, the previous pairs, the revision, `kvRevFits`, both `kvLogOk`s; no revision lower bound
 dev KV_DeleteOn_dist.wp_proof <<< txn.deleteOpOf ||| ( rangeIn σ.kvs ( deleteWireOf ( opDeleteModel >>> (the same: the count `rangeIn σ.kvs …`)
 dev KV_DeleteOn_dist.wp_proof <<<  ||| opts ) ) ) .length : Int ) ∧ m.prevs = ( if ( deleteWireOf ( opDeleteModel key opts ) ) .base.prevKV then rangeIn σ.kvs ( deleteWireOf ( opDeleteModel key opts ) ) else >>> (the same: the count and the previous pairs)
@@ -247,7 +248,8 @@ dev KV_DeleteOn_dist.wp_proof <<< ( hsz : opSizeOk ( opDeleteModel key [ ] ) ) :
 # (2026-11-27, notes/axiom-review/onpairs-deleteon.md) paired with its in-process AUTH-ON contract, the proved
 # theorem `client.client_range_on` (`ResultsOn.lean`), not the auth-off spec (onrevlb-weakening.md's blind spot).
 pair KV_GetOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVGetOnDist.lean KV_GetOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_range_on
-dev KV_GetOn_dist.wp_proof <<<  ||| : Prop := ∀ [ NetProtoGS ] >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
+dev KV_GetOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
+dev KV_GetOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev KV_GetOn_dist.wp_proof <<<  ||| cl >>> binders: the client `cl` (its `KV` field's `*kv` is `api`, `userClientAt`)
 dev KV_GetOn_dist.wp_proof <<< conn |||  >>> binders: no connection `conn`: the call goes through `userClientAt`'s client, not a registered connection
 dev KV_GetOn_dist.wp_proof <<< addr ||| eps >>> binders: the endpoints `eps` in place of the one registered address `addr`
@@ -285,7 +287,7 @@ dev KV_GetOn_dist.wp_proof <<< ) .base.serializable = false |||  >>> the `serial
 dev KV_GetOn_dist.wp_proof <<< ∗ kvReadAu γr.kv Q ) ) |||  >>> (the same: `kvReadAu`, unfolded above)
 dev KV_GetOn_dist.wp_proof <<< #sl ||| #opts_sl >>> the options' slice (renamed)
 dev KV_GetOn_dist.wp_proof <<<  ||| ( >>> layout: a parenthesis of the in-process grouping
-dev KV_GetOn_dist.wp_proof <<<  ||| ) ( σ : KVState ) >>> the post's state `σ` (the state of the log the request met, `kvStateOf x.log lt`; at auth on `kvModelOn`'s: `kvInvOn`)
+dev KV_GetOn_dist.wp_proof <<<  ||| ) ( σ : KVState ) >>> the post's state `σ` (the state of the log the request met, `kvStateOf x.log lt`; at auth on the fold's (`kvModel`, `kvInvOn`))
 dev KV_GetOn_dist.wp_proof <<< rangeReplyOk E γr c F ||| □ Q σ ∗ ⌜ sint.Z >>> `rangeReplyOk E γr c F …` replaced by what it gives (`rangeAns_st`'s `rangeStOk`, mode-agnostic): `□ Q σ` (serializable is false), the read revision, the selection, the reply's revision `σ.rev`, `kvRevFits`, `kvLogOk σ`; not `m.count` (a weaker post)
 dev KV_GetOn_dist.wp_proof <<< cid mid Q m ∗ ∃ md , clientAttemptMd conn om md ∗ v3rpc.rangeAuthed T E γr c n ||| .base.rev ≤ >>> (the same); the read's check at some attempt's token (`v3rpc.rangeAuthed`) replaced by `readCheckedD` (below)
 dev KV_GetOn_dist.wp_proof <<< auth.mdTokenOf md ||| σ.rev : Int >>> (the same: the read revision at most `σ.rev`)
@@ -298,7 +300,8 @@ dev KV_GetOn_dist.wp_proof <<< ∗ kvErr err ) |||  >>> the error arm without `k
 # theorem `client.client_put_on` (`ResultsOn.lean`), not the auth-off `kv.Put.spec`: that pairing hid a `kvRevLb` the auth-on
 # contract gives only with auth off (false at auth on; now dropped).
 pair KV_PutOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/KVPutOnDist.lean KV_PutOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_put_on
-dev KV_PutOn_dist.wp_proof <<<  ||| : Prop := ∀ [ NetProtoGS ] >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
+dev KV_PutOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
+dev KV_PutOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev KV_PutOn_dist.wp_proof <<<  ||| cl >>> binders: the client `cl` (its `KV` field's `*kv` is `api`, `userClientAt`)
 dev KV_PutOn_dist.wp_proof <<< conn |||  >>> binders: no connection `conn`: the call goes through `userClientAt`'s client, not a registered connection
 dev KV_PutOn_dist.wp_proof <<< addr ||| eps >>> binders: the endpoints `eps` in place of the one registered address `addr`
@@ -331,7 +334,7 @@ dev KV_PutOn_dist.wp_proof <<< clientOpAuOn T E ρ conn om ( .put ( putWireOf ||
 dev KV_PutOn_dist.wp_proof <<< ) ) Q ) ) ||| ⌝ >>> the end of the `writeOnce` arm and `opSizeOk`'s `⌝`
 dev KV_PutOn_dist.wp_proof <<< #sl ||| #opts_sl >>> the options' slice (renamed)
 dev KV_PutOn_dist.wp_proof <<<  ||| ( >>> layout: a parenthesis of the in-process grouping
-dev KV_PutOn_dist.wp_proof <<<  ||| ) ( σ : KVState ) >>> the post's state `σ`: `putReplied`'s (the state of the log the put met, `kvStateOf x.log lt`, at auth on `kvModelOn`'s: `kvInvOn`)
+dev KV_PutOn_dist.wp_proof <<<  ||| ) ( σ : KVState ) >>> the post's state `σ`: `putReplied`'s (the state of the log the put met, `kvStateOf x.log lt`, at auth on the fold's (`kvModel`, `kvInvOn`))
 dev KV_PutOn_dist.wp_proof <<< putReplied E ρ.rd F ||| Q σ ∗ ⌜ m.hdr.revision = W64 >>> `putReplied E ρ.rd F …` replaced by what it gives (`putAns_st`'s argument, mode-agnostic): `Q σ`, the reply's revision `σ`'s next, `kvRevFits`, `kvLogOk σ`; NO `kvRevLb` (`etcdPutSpecMW` gives it only with auth off)
 dev KV_PutOn_dist.wp_proof <<< putWireOf |||  >>> (the same: `putReplied`'s request)
 dev KV_PutOn_dist.wp_proof <<< opPutModel key val gs ||| σ.rev + 1 : Nat >>> (the same: the revision `σ.rev + 1`)
@@ -357,7 +360,8 @@ dev New_user_dist.wp_proof <<<  ||| ∗ ∃ ( mid : w64 ) ( rev : w64 ) , served
 # theorem `client.client_txn_on` (`ResultsOn.lean`), not the auth-off `txn.Commit.spec`: that pairing hid a `client.txnRevLb` the auth-on
 # contract gives only with auth off (false at auth on; now dropped).
 pair Txn_CommitOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/TxnCommitOnDist.lean Txn_CommitOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_txn_on
-dev Txn_CommitOn_dist.wp_proof <<<  ||| : Prop := ∀ [ NetProtoGS ] >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state
+dev Txn_CommitOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state
+dev Txn_CommitOn_dist.wp_proof <<< HasExt reflectExt ||| NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev Txn_CommitOn_dist.wp_proof <<< tp ||| cl >>> binders: the client `cl` in place of the builder `tp` (now `txn_ptr`)
 dev Txn_CommitOn_dist.wp_proof <<< conn ||| txn_ptr >>> binders: the builder `txn_ptr` in place of the connection `conn` (none: `userClientAt`'s client)
 dev Txn_CommitOn_dist.wp_proof <<< addr ||| eps >>> binders: the endpoints `eps` in place of the one registered address `addr`
@@ -380,7 +384,7 @@ dev Txn_CommitOn_dist.wp_proof <<< F ||| ∀ a b >>> no floor binder `F`; (F7 re
 dev Txn_CommitOn_dist.wp_proof <<< mvcc.Log ||| w64 , Γ.au a = Γ.au b → a = b >>> (the same premise)
 dev Txn_CommitOn_dist.wp_proof <<< tp ||| txn_ptr >>> the builder (renamed)
 dev Txn_CommitOn_dist.wp_proof <<<  ||| ( >>> layout: a parenthesis of the in-process grouping
-dev Txn_CommitOn_dist.wp_proof <<<  ||| ) ( σ : KVState ) >>> the post's state `σ`: `txnReplied`'s (the log the transaction met, at auth on `kvModelOn`'s: `kvInvOn`)
+dev Txn_CommitOn_dist.wp_proof <<<  ||| ) ( σ : KVState ) >>> the post's state `σ`: `txnReplied`'s (the log the transaction met, at auth on the fold's (`kvModel`, `kvInvOn`))
 dev Txn_CommitOn_dist.wp_proof <<< txnReplied E ρ.rd γr c F ||| ( if txn.txnReadonly >>> `txnReplied E ρ.rd γr c F …` replaced by what it gives (`txnAns_st`'s argument, mode-agnostic): `Q σ` (`□` read-only), …
 dev Txn_CommitOn_dist.wp_proof <<<  ||| then iprop ( □ >>> (the same: read-only `□ Q σ`)
 dev Txn_CommitOn_dist.wp_proof <<< cid mid m ||| σ ) else Q σ ) >>> (the same: `Q σ` writing)
@@ -471,7 +475,8 @@ dev Lease_GrantLive_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk e
 # (2026-11-27, notes/axiom-review/onpairs-deleteon.md) paired with its in-process AUTH-ON contract, the proved
 # theorem `client.client_lease_grant_on` (`ResultsOn.lean`), not the auth-off spec (onrevlb-weakening.md's blind spot).
 pair Lease_GrantOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseGrantOnDist.lean Lease_GrantOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_lease_grant_on
-dev Lease_GrantOn_dist.wp_proof <<<  ||| : Prop := ∀ [ π : NetProtoGS ] >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
+dev Lease_GrantOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
+dev Lease_GrantOn_dist.wp_proof <<< HasExt reflectExt ||| π : NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev Lease_GrantOn_dist.wp_proof <<< l conn ||| cl lp >>> binders: the client `cl` and its `*lessor` `lp` (`leaseUserAt`) in place of the lessor `l` over `conn`
 dev Lease_GrantOn_dist.wp_proof <<< addr ||| ep >>> binders: the member's endpoint `ep` in place of the registered address `addr`
 dev Lease_GrantOn_dist.wp_proof <<< T ||| V >>> binders: the client's environment `V` in place of the server's TLS identity `T`
@@ -499,7 +504,7 @@ dev Lease_GrantOn_dist.wp_proof <<< etcdReached ( EM := v3rpc.etcdModelOfServer 
 dev Lease_GrantOn_dist.wp_proof <<< lo ||| l >>> the lease's location (renamed)
 dev Lease_GrantOn_dist.wp_proof <<< γl ||| ( Γ.ls mid ) >>> the lessor names `γl` are member `mid`'s, `Γ.ls mid`
 dev Lease_GrantOn_dist.wp_proof <<<  ||| ( >>> layout: a parenthesis of the in-process grouping
-dev Lease_GrantOn_dist.wp_proof <<< md ||| σ : KVState >>> `leaseGrantResT` (at `E.authOn = true`) gives `Q m.id` at the `kvModelOn` state after its `L`: here `∃ σ, Q m.id σ` (its `hdrBoundT`, `pubAfterM` dropped: a weaker post)
+dev Lease_GrantOn_dist.wp_proof <<< md ||| σ : KVState >>> `leaseGrantResT` (at `E.authOn = true`) gives `Q m.id` at the `kvModel` state after its `L`: here `∃ σ, Q m.id σ` (its `hdrBoundT`, `pubAfterM` dropped: a weaker post)
 dev Lease_GrantOn_dist.wp_proof <<< clientAttemptMd conn om md ||| Q m.id σ ) >>> (the same)
 dev Lease_GrantOn_dist.wp_proof <<< v3rpc.leaseGrantResT E.authOn T E ρ ||| ∃ n : Nat , ⌜ n₀ ≤ n ⌝ ∗ auth.authPubLbM >>> (the same); `leaseCheckFrom … n` at some `n ≥ n₀` with its `authPubLbM` (at `n = n₀`, the pre's)
 dev Lease_GrantOn_dist.wp_proof <<< auth.mdTokenOf md ||| .on ( Γ.au mid >>> (the same: member `mid`'s auth names)
@@ -615,7 +620,8 @@ dev Lease_LeasesOn_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk er
 # (2026-11-27, notes/axiom-review/onpairs-deleteon.md) paired with its in-process AUTH-ON contract, the proved
 # theorem `client.client_lease_revoke_on` (`ResultsOn.lean`), not the auth-off spec (onrevlb-weakening.md's blind spot).
 pair Lease_RevokeOn_dist.wp_proof Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/LeaseRevokeOnDist.lean Lease_RevokeOn_dist.spec Proof/go_etcd_io/etcd/client/v3/ResultsOn.lean client_lease_revoke_on
-dev Lease_RevokeOn_dist.wp_proof <<<  ||| : Prop := ∀ [ π : NetProtoGS ] >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
+dev Lease_RevokeOn_dist.wp_proof <<<  ||| : Prop := ∀ >>> the abbrev's head: the theorem's binders as the ∀'s; the net extension's protocol ghost state (the address facts are over it)
+dev Lease_RevokeOn_dist.wp_proof <<< HasExt reflectExt ||| π : NetProtoGS >>> (reflect-ext, 2026-11-28) the source takes Go's reflection extension (`[HasExt reflectExt]`: its proof reaches `errors`' reflection, now an extension); the interim axiom takes it as its file's section variable (`[HasExt reflectExt]`), not in the abbrev's binder list
 dev Lease_RevokeOn_dist.wp_proof <<< l conn ||| cl lp >>> binders: the client `cl` and its `*lessor` `lp` (`leaseUserAt`) in place of the lessor `l` over `conn`
 dev Lease_RevokeOn_dist.wp_proof <<< addr ||| ep >>> binders: the member's endpoint `ep` in place of the registered address `addr`
 dev Lease_RevokeOn_dist.wp_proof <<< T ||| V >>> binders: the client's environment `V` in place of the server's TLS identity `T`
@@ -634,7 +640,7 @@ dev Lease_RevokeOn_dist.wp_proof <<< □ clientOpAuOn T E ρ conn om ||| srvReqL
 dev Lease_RevokeOn_dist.wp_proof <<<  ||| L₀ >>> `writeAuD`'s prefix `L₀`
 dev Lease_RevokeOn_dist.wp_proof <<< l ||| lp >>> the receiver: the `*lessor` `lp`
 dev Lease_RevokeOn_dist.wp_proof <<< etcdReached |||  >>> no `etcdReached` of the reply's revision (a weaker post; no revision fact claimed)
-dev Lease_RevokeOn_dist.wp_proof <<< EM := v3rpc.etcdModelOfServer E ρ.rd E.authOn ||| ∃ σ : KVState , Q σ >>> (the same); `leaseRevokeResT` (at `E.authOn = true`) gives `Q` at the `kvModelOn` state after its `L`: here `∃ σ, Q σ`
+dev Lease_RevokeOn_dist.wp_proof <<< EM := v3rpc.etcdModelOfServer E ρ.rd E.authOn ||| ∃ σ : KVState , Q σ >>> (the same); `leaseRevokeResT` (at `E.authOn = true`) gives `Q` at the `kvModel` state after its `L`: here `∃ σ, Q σ`
 dev Lease_RevokeOn_dist.wp_proof <<< m.hdr.revision ||| ∗ writeCheckedD [ ep ] Γ γR ( principalOf cfg ) ( irrLeaseRevoke id ) L₀ >>> `leaseRevokeResT`'s grant (`grantedAt`, `hdrBoundT`, `pubAfterM`: `writeGrantOn`'s three, at `irrLeaseRevoke id`) at the cluster: `writeCheckedD`, as `KV_PutOn_dist`'s `writeGrantOn` → `writeCheckedD`
 dev Lease_RevokeOn_dist.wp_proof <<< md ||| n : Nat >>> `leaseCheckFrom … n` at some `n ≥ n₀` with its `authPubLbM` (at `n = n₀`, the pre's)
 dev Lease_RevokeOn_dist.wp_proof <<< clientAttemptMd conn om md ||| ⌜ n₀ ≤ n ⌝ >>> (the same; no attempt's metadata: the principal is `cfg`'s)

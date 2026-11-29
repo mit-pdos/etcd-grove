@@ -59,7 +59,7 @@ abbrev EtcdServer.DeleteRange.spec : Prop :=
           E.Nx x'.log ∗
           ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
           (∃ lt, ⌜E.authOn = false ∨ ρ.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)) ∗ hdrBoundM E.authOn s E tok hm ∗
-          □ (⌜E.authOn = true⌝ → ∃ L, ⌜grantedAt ρ.kv srvAuthSt0 rq' L⌝ ∗ pubAfterM true E ρ rq' L)) ∨
+          □ (⌜E.authOn = true⌝ → ∃ L, ⌜grantedAt ρ.kv rq' L⌝ ∗ pubAfterM true E ρ rq' L)) ∨
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
             ⌜rq' = apply.withHeader (irrDeleteRange op) hm⌝ ∗ appliedErr E rq' F err ∗

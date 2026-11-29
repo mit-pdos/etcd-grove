@@ -326,7 +326,7 @@ variable [NaInvG GF]
 
 /-- **`Call` across machines**: `Call_dist.spec` from the laws above at the client's linked specs
 (`kv.Get.spec` serves both the get and the list), and txnlin's and the client's linked helpers. -/
-theorem Call_dist_holds : Call_dist.spec (GF := GF) (hG := hG) :=
+theorem Call_dist_holds [HasExt reflectExt] : Call_dist.spec (GF := GF) (hG := hG) :=
   Call_dist.wp_proof context.wp_WithTimeoutBackground context.wp_ErrAny wp_vrOf wp_kvsFrom
     wp_withKVs v3.wp_WithRange wp_cmpsFor wp_opsOf wp_thenOf wp_elseOf wp_txnRes wp_withRes
     client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else

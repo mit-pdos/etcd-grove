@@ -58,7 +58,7 @@ theorem etcd_kv_safe_nocrash.premisesSat :
   intros
   refine ⟨kvDeployment, kvDeployment_scope, etcd_putget_dist.pgBoot, bootFacts_witness kvDeployment rfl rfl,
     [witnessMemberσ], [witnessClientσ], [witnessClientσ],
-    ⟨((), (), (default : Net.NetGlobal), ()), ∅⟩,
+    ⟨((), (), (default : Net.NetGlobal), ((), ())), ∅⟩,
     ⟨rfl, fun p hp => ?_⟩, ⟨rfl, fun σ hσ => ?_⟩,
     ⟨rfl, fun σ hσ => ?_⟩, ?_, by exts_init, ?_⟩
   · simp only [kvDeployment, List.zip_cons_cons, List.zip_nil_right, List.mem_cons,

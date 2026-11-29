@@ -49,9 +49,9 @@ namespace etcd_wal
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.raft.v3 Fs WalEnc WalFs
 
-attribute [local instance] fsExts fsExtsInterp
+attribute [local instance] fsExts fsExtsInterp fsExts_hasReflect
 
-attribute [local instance] tExtsSem tFsSem tFsSemOk tHasFs tSat tSatL
+attribute [local instance] tExtsSem tFsSem tFsSemOk tHasFs tHasReflect tSat tSatL
 
 /-- **The WAL's no-failure premise** (`tWalFsOk`) from the semantics and the paths' fit. -/
 theorem tWalFsOk_of (area : GoString)

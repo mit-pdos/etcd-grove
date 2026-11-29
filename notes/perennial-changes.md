@@ -17,6 +17,22 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `reflectExt` has no crash interpretation (2026-11-28, reflect-ext, branch `reflect-ext/2026-11-27`)
+
+- **Limitation.** Perennial's reflection extension (`GooseLang/Ext/Reflect/{Impl,Specs}.lean`, on its
+  branch `reflect-ext/2026-11-27`) gives `reflect_semantics`, `reflect_interp` and
+  `reflect_init_compat`, but no `ExtCrashInterp reflectExt`, which every closed list of extensions run
+  with crashes needs (`GooseCrashInterp`'s tuple).
+- **Who needs it.** Every crash-adequacy list here (`fsExts`, `osFsExts`, `netExts`, `kvraftExts`,
+  `kvraftUdpExts` and their `...With Q` variants), now that each has `reflectExt`.
+- **Workaround here.** `GooseLang/Ext/Reflect/CrashInterp.lean`'s `reflect_crash_interp`: `crashStart`
+  is `emp`, the ghost state (none) stays none. Untrusted.
+- **Proposed change.** The same instance in Perennial's `Ext/Reflect/Specs.lean` (or beside
+  `CrashAdequacy.lean`), on the reflect-ext branch; then this module goes.
+- **Status.** Done (2026-11-29): Perennial `284d1037f` (mit-pdos/perennial#717) has it, in
+  `Perennial/GooseLang/Ext/Reflect/CrashInterp.lean` (not `Specs.lean`, which is in `CrashAdequacy`'s
+  import closure); the local module is gone.
+
 ### Thread ids separate from thread tokens (2026-11-28, Antithesis parity B2; mit-pdos/perennial#716)
 
 - **Limitation.** `sync.tokJoin` bounds a WaitGroup's `int32` counter by the thread tokens in its slots. A goroutine
@@ -635,7 +651,10 @@ trusted-model change, for the user). Proposed: `time.Until.spec` beside `Since`'
 - **Workaround here.** The axioms above.
 - **Proposed.** Not designed. A semantics of unsafe and reflect is adequate for etcd only if
   every snippet is provably panic-free from it.
-- **Status.** Requirements only.
+- **Status.** Requirements only. (2026-11-24, branch `specreq-reflect-cov/2026-11-24`) The reflect
+  snippets now cover every reflection use pattern of the verified code and the libraries it reaches
+  (22 files, `examples/specreq/reflect/doc.go`'s table; the unsafe-dependent ones in `unsafedep.go`),
+  translated by goose project `specreq-reflect`, for the reflection semantics being designed.
 
 ### Adequacy's thread bound is about every execution, so it caps the step count: landed, in the pin since `c44b74871` (2026-11-19, the closed theorems' step bounds; the distributed form since `1b144292b`, 2026-11-20)
 

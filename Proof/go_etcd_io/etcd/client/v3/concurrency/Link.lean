@@ -258,15 +258,15 @@ theorem rpctypes.EtcdError.wp_Error :
     EtcdGrove.rpctypes.EtcdError.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.EtcdError.Error.wp_proof
 
-theorem status.wp_FromError :
+theorem status.wp_FromError [HasExt reflectExt] :
     EtcdGrove.status.FromError.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.FromError.wp_proof rpctypes.EtcdError.wp_Error
 
-theorem rpctypes.wp_ErrorDesc :
+theorem rpctypes.wp_ErrorDesc [HasExt reflectExt] :
     EtcdGrove.rpctypes.ErrorDesc.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.ErrorDesc.wp_proof status.wp_FromError
 
-theorem rpctypes.wp_Error :
+theorem rpctypes.wp_Error [HasExt reflectExt] :
     EtcdGrove.rpctypes.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.rpctypes.Error.wp_proof rpctypes.wp_ErrorDesc status.wp_FromError rpctypes.EtcdError.wp_Error
 
@@ -282,7 +282,7 @@ theorem status.wp_Error :
     EtcdGrove.status.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.status.Error.wp_proof _root_.Perennial.fmt.wp_Sprintf codes.Code.wp_String proto.wp_EqualStatus
 
-theorem v3.WatchResponse.wp_Err :
+theorem v3.WatchResponse.wp_Err [HasExt reflectExt] :
     EtcdGrove.WatchResponse.Err.spec (GF := GF) (hG := hG) :=
   EtcdGrove.WatchResponse.Err.wp_proof rpctypes.wp_Error status.wp_Error rpctypes.EtcdError.wp_Error
 
@@ -362,15 +362,15 @@ theorem Election.wp_Resign :
     EtcdGrove.concurrency.Election.Resign.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Election.Resign.wp_proof Session.wp_Client v3.wp_CreateRevision v3.wp_Compare v3.wp_OpDelete
 
-theorem wp_waitDelete :
+theorem wp_waitDelete [HasExt reflectExt] :
     EtcdGrove.concurrency.waitDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.waitDelete.wp_proof v3.wp_WithRev v3.WatchResponse.wp_Err
 
-theorem wp_waitDeletes :
+theorem wp_waitDeletes [HasExt reflectExt] :
     EtcdGrove.concurrency.waitDeletes.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.waitDeletes.wp_proof v3.wp_WithLastCreate v3.wp_WithMaxCreateRev wp_waitDelete
 
-theorem Election.wp_Campaign :
+theorem Election.wp_Campaign [HasExt reflectExt] :
     EtcdGrove.concurrency.Election.Campaign.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Election.Campaign.wp_proof Session.wp_Client Session.wp_Lease v3.wp_CreateRevision v3.wp_Compare v3.wp_WithLease v3.wp_OpPut v3.wp_OpGet ResponseOp.wp_GetResponseRange Election.wp_Proclaim Election.wp_Resign wp_waitDeletes v3.Client.wp_Ctx
 
@@ -386,11 +386,11 @@ theorem Election.wp_Leader :
     EtcdGrove.concurrency.Election.Leader.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Election.Leader.wp_proof Session.wp_Client v3.wp_WithFirstCreate
 
-theorem Election.wp_observe :
+theorem Election.wp_observe [HasExt reflectExt] :
     EtcdGrove.concurrency.Election.observe.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Election.observe.wp_proof Session.wp_Client v3.wp_WithFirstCreate v3.wp_WithRev v3.wp_WithPrefix v3.WatchResponse.wp_Err
 
-theorem Election.wp_Observe :
+theorem Election.wp_Observe [HasExt reflectExt] :
     EtcdGrove.concurrency.Election.Observe.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Election.Observe.wp_proof Election.wp_observe
 
@@ -418,7 +418,7 @@ theorem Mutex.wp_Unlock :
     EtcdGrove.concurrency.Mutex.Unlock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Mutex.Unlock.wp_proof Session.wp_Client
 
-theorem Mutex.wp_Lock :
+theorem Mutex.wp_Lock [HasExt reflectExt] :
     EtcdGrove.concurrency.Mutex.Lock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.Mutex.Lock.wp_proof Mutex.wp_tryAcquire ResponseOp.wp_GetResponseRange Session.wp_Client wp_waitDeletes v3.Client.wp_Ctx Mutex.wp_Unlock
 
@@ -586,7 +586,7 @@ theorem wp_WithTTL :
     EtcdGrove.concurrency.WithTTL.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.WithTTL.wp_proof zap.wp_Int64 zap.Logger.wp_Warn
 
-theorem lockerMutex.wp_Lock :
+theorem lockerMutex.wp_Lock [HasExt reflectExt] :
     EtcdGrove.concurrency.lockerMutex.Lock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.concurrency.lockerMutex.Lock.wp_proof Session.wp_Client v3.Client.wp_Ctx Mutex.wp_Lock
 

@@ -56,7 +56,6 @@ public import Proof.google_golang_org.protobuf.proto.Size
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.pruneKVs
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.put
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.rangeLimit
-public import Proof.reflect.ValueOf
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.sortRangeResults
 public import Proof.sort.Reverse
 public import Proof.sort.Sort
@@ -265,13 +264,9 @@ theorem zap.Logger.wp_Error :
     EtcdGrove.zap.Logger.Error.spec (GF := GF) (hG := hG) :=
   EtcdGrove.zap.Logger.Error.wp_proof zap.Logger.wp_check zapcore.CheckedEntry.wp_Write
 
-theorem reflect.wp_ValueOf :
-    EtcdGrove.reflect.ValueOf.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.reflect.ValueOf.wp_proof
-
-theorem wp_isNil :
+theorem wp_isNil [HasExt reflectExt] :
     EtcdGrove.txn.isNil.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.txn.isNil.wp_proof reflect.wp_ValueOf
+  EtcdGrove.txn.isNil.wp_proof
 
 theorem zap.wp_Duration :
     EtcdGrove.zap.Duration.spec (GF := GF) (hG := hG) :=
@@ -289,7 +284,7 @@ theorem wp_warnOfExpensiveGenericRequest :
     EtcdGrove.txn.warnOfExpensiveGenericRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.warnOfExpensiveGenericRequest.wp_proof zap.wp_Duration zap.wp_String zap.wp_Error zap.Logger.wp_Warn
 
-theorem wp_WarnOfExpensiveReadOnlyRangeRequest :
+theorem wp_WarnOfExpensiveReadOnlyRangeRequest [HasExt reflectExt] :
     EtcdGrove.txn.WarnOfExpensiveReadOnlyRangeRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.WarnOfExpensiveReadOnlyRangeRequest.wp_proof wp_isNil wp_warnOfExpensiveGenericRequest
 
@@ -305,7 +300,7 @@ theorem RangeResponse.wp_GetKvs :
     EtcdGrove.RangeResponse.GetKvs.spec (GF := GF) (hG := hG) :=
   EtcdGrove.RangeResponse.GetKvs.wp_proof
 
-theorem wp_WarnOfExpensiveReadOnlyTxnRequest :
+theorem wp_WarnOfExpensiveReadOnlyTxnRequest [HasExt reflectExt] :
     EtcdGrove.txn.WarnOfExpensiveReadOnlyTxnRequest.spec (GF := GF) (hG := hG) :=
   EtcdGrove.txn.WarnOfExpensiveReadOnlyTxnRequest.wp_proof wp_NewLoggableTxnRequest wp_isNil ResponseOp.wp_GetResponseRange RangeResponse.wp_GetKvs wp_warnOfExpensiveGenericRequest
 

@@ -98,7 +98,7 @@ theorem kitPs_split [ρ : RemoteGS] (K : HK GF) (γp : PendNames) (d : hraft_dis
 end shares
 
 section nocrash
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
   GooseGlobalGS.gooseInvGS
 
 /-- **The hraft kit, closed, over every deployment** (see the statement's file). -/
@@ -200,7 +200,7 @@ after its check (`rserver.rserverBad_crashBoot`, `wp_*Prog_bad`). -/
 section crash
 open NetFs
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExtsCrashInterp
-  kvraftExts_hasNet kvraftExts_hasFs GooseGlobalGS.gooseInvGS
+  kvraftExts_hasNet kvraftExts_hasFs kvraftExts_hasReflect GooseGlobalGS.gooseInvGS
 
 /-- **hraft with servers that crash and restart, over every deployment** (the statement's file,
 `hraft_robust`). -/

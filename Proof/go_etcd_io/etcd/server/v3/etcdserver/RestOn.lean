@@ -31,7 +31,7 @@ theorem appliedTableM_true_snoc (γr : ReadNames) (A : List EntryModel) (m : Ent
     appliedTableM true γr (A ++ [m]) =
       (kvEntryOn γr.kv.c0 γr.kv.ch0
         (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A)) m).2.2 := by
-  rw [appliedTableM_true]; unfold kvLeasesOn
+  rw [appliedTableM_true]; unfold kvLeases kvFold
   rw [← List.append_assoc, kvRaftOfOn_snoc]
 
 theorem appliedTableM_true_eq (γr : ReadNames) (A : List EntryModel) :
@@ -364,9 +364,9 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 open Iris.ProofMode in
 /-- **A committed entry's grant id is new, auth on** (`kv_entry_grantFresh`'s, from `kvInvOn`'s
 `kvGrantIds`). -/
-theorem kv_entry_grantFresh_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem kv_entry_grantFresh_on (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (m : EntryModel) :
-    ⊢ kvInvOn (GF := GF) γ γk st₀ -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
+    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ (A ++ [m]) ={⊤}=∗
       ⌜m.data ≠ [] → ∀ gid, entryRevGrantId γk.lm m = some gid →
         gid ∉ logRevGrantIds γk.lm (A.filter fun m => decide (m.data ≠ []))⌝ := by
   iintro #Hinv #Hr #HB
@@ -393,10 +393,10 @@ open Iris.ProofMode in
 /-- **A grant's outcomes keep the log** (`chainStep_grant_logAfter`): its certificate is the
 log's witness. -/
 theorem kv_certPre_grantOn (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
-    (st₀ : auth.AuthState) (hNx : E.Nx = kvNxOn γ γk st₀)
+    (hNx : E.Nx = kvNxOn γ γk)
     (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log)
     (hk : apply.dispatchKind rq = .leaseGrant) :
-    kvNxOn (GF := GF) γ γk st₀ log ⊢ apply.certPre E c rq log := by
+    kvNxOn (GF := GF) γ γk log ⊢ apply.certPre E c rq log := by
   iintro #Hc
   unfold apply.certPre
   imodintro
@@ -408,14 +408,14 @@ open Iris.ProofMode in
 /-- **The certificates a revocation's latest-state outcomes need, in the mode `on`**
 (`kv_certPreVW_on`'s counterpart, by `outcomeOn_of_kvOutL_revoke`). -/
 theorem kv_certPreVW_revoke_on (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
-    (st₀ : auth.AuthState) (hNx : E.Nx = kvNxOn γ γk st₀) (c₀ : w64)
+    (hNx : E.Nx = kvNxOn γ γk) (c₀ : w64)
     (s : OnState) (m : EntryModel) (rq : apply.IRRModel)
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv : uint.Z c₀ < uint.Z m.index) (hr : apply.revokeKindOk rq)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some s.1)
     (hlive : liveSt s.2.2.ids (mvcc.stateAfter s.2.1)) (h0 : W64 0 ∉ s.2.2.ids)
     (hdet : entryDetOn c₀ s m) :
-    kvNxOn (GF := GF) γ γk st₀ (kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1 ⊢
+    kvNxOn (GF := GF) γ γk (kvEntryOn c₀ (apply.alarmChain true false false) s m).2.1 ⊢
       apply.certPreVW true E (apply.alarmChain true false false) rq s.2.1
         (apply.kvOutL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq
           s.2.1) := by

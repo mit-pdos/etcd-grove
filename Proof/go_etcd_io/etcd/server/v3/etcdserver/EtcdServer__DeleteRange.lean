@@ -287,7 +287,7 @@ theorem EtcdServer.DeleteRange.wp_proof
       · isplitr
         · ipureintro; exact Hwf
         isplitl [HQ]
-        · iexists kvLeasesOn ρ.kv srvAuthSt0 Lq; iframe HQ; ipureintro
+        · iexists kvLeases ρ.kv Lq; iframe HQ; ipureintro
           rintro (h | h)
           · cases h
           · exact Hlt h

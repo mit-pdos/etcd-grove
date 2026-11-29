@@ -4,7 +4,7 @@ blocker 3). Lean-first (no Rocq counterpart).
 
 The applied index's invariant (`srvAppliedInv`) records every applied log as the KV model of the
 committed raft log through its index (`kvLogsOk`, `kvLogAt`): the mode-`off` model (`kvModel`). In
-the mode `on` the model is the auth-aware one (`kvModelOn` from the server's start state; since
+the mode `on` the model is the auth-aware one (`kvModel` from the server's start state; since
 N2, 2026-11-29, that is `kvModel` itself), so the invariant, its lower bounds and the apply thread's deposit (`applied_predeposit`)
 get mode-indexed counterparts, each today's at `false` by definition (`…M_false`, `rfl`): what the
 apply thread, the readers and the proposers in the mode `on` read.
@@ -321,19 +321,19 @@ theorem srvApplyKVM_true (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.
 
 /-- **The KV model's applied state in the mode `on`** (step 1): `kvApplied` off (the start's auth
 state `st₀` and the latest `st` unused), `kvAppliedOn` on, at the model's table (auth-lease S3a). -/
-def kvAppliedM (on : Bool) (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+def kvAppliedM (on : Bool) (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (x : apply.ApplyKV) (st : auth.AuthState) : IProp GF :=
   match on with
   | false => kvApplied γ γk A x
-  | true => kvAppliedOn γ γk st₀ A x st (kvLeasesOn γk st₀ A)
+  | true => kvAppliedOn γ γk A x st (kvLeases γk A)
 
-theorem kvAppliedM_false (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem kvAppliedM_false (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (x : apply.ApplyKV) (st : auth.AuthState) :
-    kvAppliedM (GF := GF) false γ γk st₀ A x st = kvApplied γ γk A x := rfl
+    kvAppliedM (GF := GF) false γ γk A x st = kvApplied γ γk A x := rfl
 
-theorem kvAppliedM_true (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem kvAppliedM_true (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (x : apply.ApplyKV) (st : auth.AuthState) :
-    kvAppliedM (GF := GF) true γ γk st₀ A x st = kvAppliedOn γ γk st₀ A x st (kvLeasesOn γk st₀ A) :=
+    kvAppliedM (GF := GF) true γ γk A x st = kvAppliedOn γ γk A x st (kvLeases γk A) :=
   rfl
 
 end server

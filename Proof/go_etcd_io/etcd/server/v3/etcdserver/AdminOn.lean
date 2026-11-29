@@ -66,14 +66,14 @@ theorem rolesSorted_srvAuthSt0 : rolesSorted srvAuthSt0 :=
 /-! The five admitted admin requests of the entry points: admitted (`adminPropOk`), with no range
 end `[0]` and the id `0` (the server stamps the id). -/
 
-theorem adminPropOk_authEnable : adminPropOk srvAuthSt0 irrAuthEnable :=
+theorem adminPropOk_authEnable : adminPropOk irrAuthEnable :=
   ⟨by simp [apply.adminKindOk, apply.dispatchKind, irrAuthEnable, apply.irrEmpty],
    by simp [apply.noSideEffect, irrAuthEnable, apply.irrEmpty],
    by simp [irrAuthEnable, apply.irrEmpty],
    rolesSorted_srvAuthSt0⟩
 
 theorem adminPropOk_userAdd (m : apply.UserAddModel) (hn : m.name.length ≤ backend.maxKeySize)
-    (hpw : m.pwSure) : adminPropOk srvAuthSt0 (irrUserAdd m) :=
+    (hpw : m.pwSure) : adminPropOk (irrUserAdd m) :=
   ⟨by simp only [apply.adminKindOk]
       simp only [apply.dispatchKind, irrUserAdd, apply.irrEmpty]
       simp only [Option.isSome_none, Option.isSome_some, Bool.false_eq_true, ↓reduceIte]
@@ -83,7 +83,7 @@ theorem adminPropOk_userAdd (m : apply.UserAddModel) (hn : m.name.length ≤ bac
    rolesSorted_srvAuthSt0⟩
 
 theorem adminPropOk_roleAdd (name : GoString) (hn : name.length ≤ backend.maxKeySize) :
-    adminPropOk srvAuthSt0 (irrRoleAdd name) :=
+    adminPropOk (irrRoleAdd name) :=
   ⟨by simp only [apply.adminKindOk]
       simp only [apply.dispatchKind, irrRoleAdd, apply.irrEmpty]
       simp only [Option.isSome_none, Option.isSome_some, Bool.false_eq_true, ↓reduceIte]
@@ -93,14 +93,14 @@ theorem adminPropOk_roleAdd (name : GoString) (hn : name.length ≤ backend.maxK
    rolesSorted_srvAuthSt0⟩
 
 theorem adminPropOk_userGrantRole (user role : GoString) :
-    adminPropOk srvAuthSt0 (irrUserGrantRole user role) :=
+    adminPropOk (irrUserGrantRole user role) :=
   ⟨by simp [apply.adminKindOk, apply.dispatchKind, irrUserGrantRole, apply.irrEmpty],
    by simp [apply.noSideEffect, irrUserGrantRole, apply.irrEmpty],
    by simp [irrUserGrantRole, apply.irrEmpty],
    rolesSorted_srvAuthSt0⟩
 
 theorem adminPropOk_roleGrantPermission (name : GoString) (w : Option auth.PermW) :
-    adminPropOk srvAuthSt0 (irrRoleGrantPermission name w) :=
+    adminPropOk (irrRoleGrantPermission name w) :=
   ⟨by simp [apply.adminKindOk, apply.dispatchKind, irrRoleGrantPermission, apply.irrEmpty],
    by simp [apply.noSideEffect, irrRoleGrantPermission, apply.irrEmpty],
    by simp [irrRoleGrantPermission, apply.irrEmpty],
@@ -138,7 +138,7 @@ token `tok`** (persistent; 5b): `histAu` with `Gb` the bound the server stamps a
 (`hdrBoundM true`). -/
 def adminHistAu (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  histAu ρ.raft ρ.kv srvAuthSt0 (hdrBoundM true s E tok) rq Q
+  histAu ρ.raft ρ.kv (hdrBoundM true s E tok) rq Q
 
 instance adminHistAu_persistent (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
@@ -161,8 +161,8 @@ prefix `L` before its entry: its step determinate at the model's auth state ther
 (`adminRecRes`). -/
 def adminQh (γk : KVNames) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF)
     (hm : apply.HeaderModel) (L : List EntryModel) : IProp GF :=
-  iprop(adminPropRes γk srvAuthSt0 (apply.withHeader rq hm) L ∗
-    adminRecRes γk srvAuthSt0 (apply.withHeader rq hm) Q L)
+  iprop(adminPropRes γk (apply.withHeader rq hm) L ∗
+    adminRecRes γk (apply.withHeader rq hm) Q L)
 
 end defsHF
 
@@ -213,9 +213,9 @@ permission, at any header, with its client's update of the auth history (`histAu
 the step's determinacy at the commit and the update's result (`adminQh`). -/
 theorem reqPropOkM_true_admin (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF)
-    (ha : adminPropOk srvAuthSt0 rq)
+    (ha : adminPropOk rq)
     (hna : apply.needAdminPermission rq = true) (hat : attrIdOk γ.raft.cfg rq) :
-    histAu (GF := GF) γ γk srvAuthSt0 Gb rq Q ⊢ reqPropOkM true γ γk Gb rq (adminQh γk rq Q) := by
+    histAu (GF := GF) γ γk Gb rq Q ⊢ reqPropOkM true γ γk Gb rq (adminQh γk rq Q) := by
   iintro #Hha
   iunfold reqPropOkM
   isplitl
@@ -268,7 +268,7 @@ theorem authRaftOk_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
     (cd : context.ContextDesc (IProp GF)) (rq : apply.IRRModel) (F : mvcc.Log) (T : go.GoType)
     (Hh : IProp GF) (Qa : List auth.AuthState → IProp GF) (Q : Loc → GoInterface → IProp GF)
     (hid : rq.id = W64 0) (hT : adminRespTy (apply.dispatchKind rq) = some T)
-    (ha : adminPropOk srvAuthSt0 rq)
+    (ha : adminPropOk rq)
     (hna : apply.needAdminPermission rq = true)
     (hh : Hh ⊢ adminHistAu s E ρ tok rq Qa)
     (hQ : ∀ l err, adminOutOn s E ρ tok rq F (adminQh ρ.kv rq Qa) T l err ⊢ Q l err) :

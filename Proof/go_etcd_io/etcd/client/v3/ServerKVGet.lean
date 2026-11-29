@@ -70,7 +70,7 @@ an exact get and a non-empty prefix (see the file header). Premises: the registr
 `etcdserverpb`'s sort enumerations if the get sorts (`sortNamesIf`, 2026-10-20), and (unit W-M3)
 the client's updates at the read names at the ranges (`kvRangeAu E γr`, 2026-10-20: a linearizable get's floor is its read
 update's result, at the state of the log read). -/
-theorem kv_get_server_r (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem kv_get_server_r [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString) (hpfx : pfx ≠ [])
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) (lo : w64)
@@ -293,7 +293,7 @@ an exact get and a non-empty prefix (see the file header). Premises: the registr
 `etcdserverpb`'s sort enumerations (`sortNamesOk`), and (unit W-M3) the client's updates at the
 read names (`kvAnyAu E γr`: a linearizable get's floor is its read update's result, at the state
 of the log read). -/
-theorem kv_get_server (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem kv_get_server [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString) (hpfx : pfx ≠ [])
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) (lo : w64)
@@ -320,7 +320,7 @@ theorem kv_get_server (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AE
 /-- **A real `*kv` meets the recipes' get contract** (`isEtcdKVTodo`) at the server's model, for a
 non-empty prefix (see the file header): `kv_get_server` at `context.TODO()` (`todo_ctx`, given
 that `errors.As` can take `*rpctypes.EtcdError`, `hAs`). -/
-theorem isEtcdKVTodo_of_kv (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem isEtcdKVTodo_of_kv [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString) (hpfx : pfx ≠ [])
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)
     (hrb : receiptBound GF ≤ 2 ^ 62) :
@@ -348,7 +348,7 @@ theorem isEtcdKVTodo_of_kv (api : Loc) (addr : List GoString) (s : Loc) (E : app
 non-empty prefix: `kv_get_server` at any context (`ctxErrClientAll`: its `Err()` returns client
 errors), with no resource for the options; with the ranges' updates (`kvRangeAu`, 2026-10-20) and
 no sort enumerations (the cache's gets do not sort, `isEtcdKVE`). -/
-theorem isEtcdKVE_of_kv_r (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
+theorem isEtcdKVE_of_kv_r [HasExt reflectExt] (api : Loc) (addr : List GoString) (s : Loc) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (pfx : GoString) (hpfx : pfx ≠ [])
     (hrb : receiptBound GF ≤ 2 ^ 62) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isServerRead s E γr ∗
