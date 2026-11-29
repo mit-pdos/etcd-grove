@@ -161,7 +161,8 @@ theorem open_commit (N : Namespace) (path : GoString) (i : Ino) (D : Data)
       <{ ∀∀ (γ : BoltName), ⌜γ.ns = N⌝ ∗ boltCrashRec γ i D D, COMM Q γ }> ⊢
     |={⊤}=> ∃ (B : BNs) (c : CsN) (C : CommitSt) (m : OsMeta) (xs : List ByteG),
       ⌜c.gc = B.bq ∧ c.N = crashN N ∧ openOK C D m xs ∧ m.maps = ∅ ∧ xs.length = m.size ∧
-        8192 ≤ m.size ∧ m.size < 2 ^ 62 ∧ m.size % 4096 = 0 ∧ m.size ≤ 0xFFFFFFFFFFFF⌝ ∗
+        8192 ≤ m.size ∧ m.size < 2 ^ 62 ∧ m.size % 4096 = 0 ∧ m.size ≤ 0xFFFFFFFFFFFF ∧
+        m.lo = m.size ∧ m.hi = m.size⌝ ∗
       bCsInv (GF := GF) { path := path, ino := i, cs := some c } ∗ cnReg B (some c.cg) ∗
       bMeta { path := path, ino := i, cs := some c } C [] m ∗
       bBytes { path := path, ino := i, cs := some c } 0 (DFrac.own 1) xs ∗
@@ -262,7 +263,8 @@ theorem open_commit (N : Namespace) (path : GoString) (i : Ino) (D : Data)
   iexists B, c, C, m, bs.map durB
   isplitr
   · ipureintro
-    refine ⟨hcgc, hc.2, hok, hmaps, hxl, h8, by rw [hsz]; exact hlt, by rw [hsz]; exact hal, ?_⟩
+    refine ⟨hcgc, hc.2, hok, hmaps, hxl, h8, by rw [hsz]; exact hlt, by rw [hsz]; exact hal, ?_,
+      by rw [hlo, hsz], by rw [hhi, hsz]⟩
     unfold boltMaxMapSize at hlen
     rw [hsz]; exact hlen
   iframe Hci Hm Hb HrcC Hnames HQ
