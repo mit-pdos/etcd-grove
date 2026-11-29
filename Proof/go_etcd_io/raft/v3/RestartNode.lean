@@ -430,11 +430,11 @@ private theorem wp_RestartNode_impl
     (fun S => iprop(Q S ∗ termLB γ.bud S.term ∗ inv budgetN (budgetInv γ.bud)))
     CoPset.subseteq_top Hmdb
     (fun S HS => by
-      obtain ⟨Hb1, Hb2, Hb3, -, -, Hbc, Hwc, Hcc, -, -⟩ := HS
-      simp only [StorContents.b, StorContents.commit] at Hbc Hwc Hcc
+      obtain ⟨Hb1, Hb2, Hb3, -, -, Hbc, Hcc, -, -⟩ := HS
+      simp only [StorContents.b, StorContents.commit] at Hbc Hcc
       have := uint_nat_eq σ.hs.Commit'; have := uint_nat_eq σ.base.index'
       have := uint_nat_eq S.commit
-      exact ⟨Hb1, by omega, by omega, Hb2, Hwc, Or.inl HbootZ⟩) (fun _ => HbootZ)
+      exact ⟨Hb1, by omega, by omega, Hb2, Or.inl HbootZ⟩) (fun _ => HbootZ)
     $$ Hnc Hvac [HAU Hlc1]
     with ⟨Hnc, %S, %HS, ⟨HQ, #HtS, #Hbinv⟩, Hg, %gen, Hgen, Hfree, #HI1r⟩
   · have HEo : (⊤ \ ↑N : CoPset) ⊆ ⊤ \ ↑(slotN γ.raft cv.ID') := by
@@ -484,9 +484,9 @@ private theorem wp_RestartNode_impl
   icases (entails_wand (persistent_entails_left (wand_entails
     (ownRaftGhost_lastRec γ.raft cv.ID' _)))) $$ Hg with ⟨Hg, #Hlr, %Hl64⟩
   ihave %HFI := HI1r $$ %fp %Hfp Hfr
-  obtain ⟨HDF, HI1⟩ := HFI
+  have HDF := HFI
   have HS' := HS
-  obtain ⟨Hsb, Hst, Hse, HsT, HsV, Hbc, Hwc, Hcc, Hsnap, Hsb2⟩ := HS'
+  obtain ⟨Hsb, Hst, Hse, HsT, HsV, Hbc, Hcc, Hsnap, Hsb2⟩ := HS'
   -- the last index fits a word with room: its receipt (`readyFits`)
   imod lastRec_receipt γ.raft _ $$ Hlr with Hrc
   ihave %Hrcl := preceipt_lt _ $$ Hrc
@@ -795,7 +795,7 @@ private theorem wp_RestartNode_impl
   have HtoP1 : toPState s1 = restartP S σ.base σ.hs.Commit' := HtoP
   have Hrole1 : (restartP S σ.base σ.hs.Commit').role = .follower := rfl
   have HRI : RInv (effDec noDec MA) (stOf c0m) (rOf s1 g) := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · show FullOk (toPState s1).base fp; rw [HtoP1]; exact Hfp'
     · show uint.Z (toPState s1).base.index' ≤ uint.Z (toPState s1).commit; rw [HtoP1]; exact HbcZ
     · show uint.Z (toPState s1).commit ≤ plogLastIndexZ (toPState s1).base (toPState s1).log
@@ -810,8 +810,6 @@ private theorem wp_RestartNode_impl
     · intro h; change (toPState s1).role = .leader at h; rw [HtoP1, Hrole1] at h; cases h
     · show cfgFold (effDec noDec MA) (stOf c0m) ((fp ++ (toPState s1).log).take a) = some (stOf m)
       rw [HtoP1]; simp only [restartP]; rw [← Hse]; exact HfoldA
-    · show ConfI1 (fp ++ (toPState s1).log) (uint.nat (toPState s1).commit)
-      rw [HtoP1]; simp only [restartP]; exact HI1 rfl
     · intro h; change (toPState s1).role = .leader at h; rw [HtoP1, Hrole1] at h; cases h
     · intro h; change (toPState s1).role = .candidate at h; rw [HtoP1, Hrole1] at h; cases h
   have Hns : γ.raft.reNoSnap = false := by
@@ -869,7 +867,7 @@ private theorem wp_RestartNode_impl
     ipureintro
     refine ⟨?_, ?_⟩
     · show DurFull S (fp' ++ s.logst.stored)
-      rw [Hsd]; show DurFull S (fp' ++ σ.ents); rw [Hse]; exact H.1
+      rw [Hsd]; show DurFull S (fp' ++ σ.ents); rw [Hse]; exact H
     · show uint.Z S.base.index' ≤ uint.Z s.logst.prev.index'
       rw [Hlp]; exact Hsb
   -- (2026-11-02, stage II (t): stage II (m)'s `PhsOk`) `prevHardSt`'s record the node's hard state

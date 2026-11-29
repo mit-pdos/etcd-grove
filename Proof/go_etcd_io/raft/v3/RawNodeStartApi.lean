@@ -121,11 +121,10 @@ def durContents (S : RaftState) : StorContents :=
   { hs := HardStateM.mk S.term S.vote S.commit, snap := none, base := S.base, ents := S.ents }
 
 /-- (antithesis parity B2; a statement, proved in round 2) **A durable state's own contents hold it**
-(`StorageHolds`, the restart's premise), given its base and the commit of its last log-writing batch
-at most its commit. -/
+(`StorageHolds`, the restart's premise), given its base at most its commit. (2026-11-29, #64: until
+then also the commit of its last log-writing batch at most its commit, `S.wcommit`.) -/
 abbrev StorageHolds_durContents.law : Prop :=
-  ∀ S : RaftState, uint.nat S.base.index' ≤ uint.nat S.commit →
-    uint.nat S.wcommit ≤ uint.nat S.commit → StorageHolds S (durContents S)
+  ∀ S : RaftState, uint.nat S.base.index' ≤ uint.nat S.commit → StorageHolds S (durContents S)
 
 /-- (antithesis parity B2, design §4 "The vacate law"; a statement, proved in round 2 from
 `raft_stop`) **Dropping a `RawNode` gives its id's vacancy back** (`node.Stop`'s counterpart for an

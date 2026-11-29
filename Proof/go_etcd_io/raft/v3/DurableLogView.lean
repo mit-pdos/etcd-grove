@@ -31,7 +31,7 @@ theorem raftState_logView (γ : Cluster) (id : w64) (S : RaftState) (N : Namespa
   iunfold ApiImpl.raftStateU at Hstate
   icases Hstate with ⟨Hdur, #Hterm, #Hbudget⟩
   iunfold ownDurGhost at Hdur
-  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot, Hi1⟩
+  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot⟩
   ihave #Hfacts := Hpers
   iunfold durPers at Hfacts
   icases Hfacts with ⟨%kd, %fp, %hf, #Hents, -, #Hpre, -, -, -, -, -, #Hcommit, -⟩
@@ -44,13 +44,13 @@ theorem raftState_logView (γ : Cluster) (id : w64) (S : RaftState) (N : Namespa
   imod ApiImpl.api_committed_lb γ N ⊤ CoPset.subseteq_top
       ((fp ++ S.ents).take (uint.nat S.commit)) $$ Hci Hcommit with ⟨Hlb, -⟩
   imodintro
-  isplitl [Hshares Hslot Hi1]
+  isplitl [Hshares Hslot]
   · iunfold raftState
     iunfold ApiImpl.raftStateU
     iframe Hterm Hbudget
     iunfold ownDurGhost
     iexists E
-    iframe Hshares Hpers Hslot Hi1
+    iframe Hshares Hpers Hslot
   iexists fp
   iunfold isCommittedLogLb
   iframe Hlb
