@@ -520,55 +520,28 @@ theorem cut_durPers (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (
   iframe Hinv Hai
   rw [Hc, ← HF]; iunfold cprefix at Hcmt; iexact Hcmt
 
-/-- (2026-11-02, stage II (p)) `durI1` reads only the state's base and entries, and the commit. -/
-theorem durI1_congr (γ : RaftNames) {S S' : RaftState} {c c' : w64} (hb : S'.base = S.base)
-    (he : S'.ents = S.ents) (hc : c' = c) : durI1 (GF := GF) γ S c ⊢ durI1 γ S' c' := by
-  unfold durI1; rw [hb, he, hc]
-
 /-- (2026-11-02, stage II (p)) `ConfI1` is monotone in the commit. -/
 theorem ConfI1.mono {l : List EntryM} {c c' : Nat} (H : ConfI1 l c) (h : c ≤ c') : ConfI1 l c' :=
   fun k1 k2 e1 e2 hlt h1 h2 c1 c2 => Nat.lt_of_lt_of_le (H k1 k2 e1 e2 hlt h1 h2 c1 c2) h
 
-/-- (2026-11-02, stage II (p)) **`durI1` of a state whose full log is `F`** (`DurFull`), from I1 of
-`F` and `F`'s records: every full prefix of the state's base with records is `F`'s
-(`FullOk_unique`). -/
-theorem durI1_of_full (γ : RaftNames) (S : RaftState) (F : List EntryM) (c : w64) :
-    DurFull S F → (γ.reDyn.isSome = true → ConfI1 F (uint.nat c)) →
-    ⊢ logRecs (GF := GF) γ base0 F -∗ durI1 γ S c := by
-  intro Hdf HI
-  iintro #HrF
-  unfold durI1
-  iintro !> %fp %Hfp #Hr
-  obtain ⟨He, Hfo⟩ := Hdf
-  ihave #Ht := logRecs_take γ F (uint.nat S.base.index') $$ HrF
-  icases FullOk_unique γ S.base fp _ Hfp Hfo $$ Hr Ht with %Hfe
-  ipureintro
-  rw [Hfe, He, List.take_append_drop]
-  exact HI
-
 variable [CrashGS GF] in
-/-- (2026-11-02, stage II (p)) **I1 at a restart**: the durable half's I1 at `S.wcommit`
-(`durI1`), re-based at a base `b` within `S`'s log, at a commit `c ≥ S.wcommit` (`ConfI1.mono`);
-and the re-based log is `S`'s full log (`DurFull`). -/
-theorem durI1_rebase (γ : RaftNames) (id : w64) (S : RaftState) (Ed : DurMaps) (b : entryID)
-    (c : w64) :
+/-- (2026-11-02, stage II (p)) **The restarted log is `S`'s full log** (`DurFull`), re-based at a base
+`b` within `S`'s log. (2026-11-29, #64: until then `durI1_rebase`, also I1 at the restart's commit,
+from the durable half's at `S.wcommit`; a restart needs no I1 since the campaign guard of the
+upstream stale-configuration fix.) -/
+theorem durFull_rebase (γ : RaftNames) (id : w64) (S : RaftState) (Ed : DurMaps) (b : entryID) :
     uint.Z S.base.index' ≤ uint.Z b.index' → plogTermAt S.base S.ents b.index' = some b.term' →
-    uint.nat S.wcommit ≤ uint.nat c →
-    ⊢ durPers (GF := GF) γ id S Ed -∗ durI1 γ S S.wcommit -∗
-      □ ∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗
-        ⌜DurFull S (fp ++ S.entsFrom b) ∧
-          (γ.reDyn.isSome = true → ConfI1 (fp ++ S.entsFrom b) (uint.nat c))⌝ := by
-  intro Hb1 Hbt Hwc
-  iintro #Hd #HI
+    ⊢ durPers (GF := GF) γ id S Ed -∗
+      □ ∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗ ⌜DurFull S (fp ++ S.entsFrom b)⌝ := by
+  intro Hb1 Hbt
+  iintro #Hd
   unfold durPers
   icases Hd with ⟨%kd, %fp0, %Hp, #HrS, -, #Hfp0, -⟩
   obtain ⟨-, -, -, -, HfullS, HwfS, -⟩ := Hp
   have HwfF : PlogWf base0 (fp0 ++ S.ents) := full_wf _ _ _ HfullS HwfS
-  iunfold durI1 at HI
-  ihave %HI0 := HI $$ %fp0 %HfullS Hfp0
   have Hbt' : plogTermAt base0 (fp0 ++ S.ents) b.index' = some b.term' := by
     rw [full_term_at _ _ _ _ HfullS Hb1]; exact Hbt
-  generalize HF : fp0 ++ S.ents = F at HwfF Hbt' HI0
+  generalize HF : fp0 ++ S.ents = F at HwfF Hbt'
   ihave #HrF : logRecs γ base0 F $$ []
   · rw [← HF]; iapply logRecs_full γ S.base fp0 S.ents HfullS $$ Hfp0 HrS
   have HbZ := uint_Z_nonneg b.index'
@@ -589,7 +562,7 @@ theorem durI1_rebase (γ : RaftNames) (id : w64) (S : RaftState) (Ed : DurMaps) 
   rw [Hfe, ← Hdrop, List.take_append_drop]
   have hbn := uint_nat_eq S.base.index'
   have Hn0 : uint.nat S.base.index' = fp0.length := by omega
-  refine ⟨⟨?_, ?_⟩, fun hd => (HI0 hd).mono Hwc⟩
+  refine ⟨?_, ?_⟩
   · rw [← HF, Hn0, List.drop_left]
   · rw [← HF, Hn0, List.take_left]
     exact HfullS
@@ -612,15 +585,13 @@ theorem ownRaftGhost_cutQ (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) 
     -- `Advance`)
     uint.Z S'.base.index' ≤ uint.Z s.commit → (∀ m ∈ o', m.dst = id) →
     ⊢ (□ ∀ fp, ⌜FullOk s.base fp⌝ -∗ logRecs (GF := GF) γ base0 fp -∗ ⌜DurFull S' (fp ++ s.log)⌝) -∗
-      -- (2026-11-02, stage II (p)) I1 of the batch's log at its commit
-      durI1 γ S' S'.commit -∗
       notCrashed -∗ genView γ id x q g -∗ slotTail γ id g n -∗ ownRaftGhost γ id s md ={E}=∗
       notCrashed ∗ genView γ id x q g ∗ ∃ W, pendBatchAt γ id g n S' W ∗ slotTail γ id g (n + 1) ∗
         ownRaftGhost γ id { s with outbox := o' } md ∗
         ([∗list] m ∈ out, □ (durFrags γ id W -∗ isMessage γ m)) ∗
         rdCred γ (rdCount s.outbox - rdCount o') ∗ msgsTks γ out := by
   intro HE HC Hp Ht Hv Hc Hbc Hself
-  iintro #Hdf #HI1 Hnc Hlive Hfree Hown
+  iintro #Hdf Hnc Hlive Hfree Hown
   iunfold ownRaftGhost at Hown
   icases Hown with ⟨%γs, %V, %πc, %kl, H⟩
   iNamed H
@@ -707,7 +678,7 @@ theorem ownRaftGhost_cutQ (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) 
     isplitr; · ipureintro; exact Hsname
     unfold batchOk
     iexists πc
-    iframe Hpend Hdp HI1
+    iframe Hpend Hdp
     ipureintro; exact ⟨rfl, Hfresh⟩
   isplitl [Htl]
   · unfold slotTail; iexists γs; iframe Htl; ipureintro; exact Hsname
@@ -740,18 +711,17 @@ theorem ownRaftGhost_cut (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {
     S'.term = s.term → S'.vote = s.vote → S'.commit = s.commit →
     uint.Z S'.base.index' ≤ uint.Z s.commit → (∀ m ∈ o', m.dst = id) →
     ⊢ (□ ∀ fp, ⌜FullOk s.base fp⌝ -∗ logRecs (GF := GF) γ base0 fp -∗ ⌜DurFull S' (fp ++ s.log)⌝) -∗
-      durI1 γ S' S'.commit -∗
       notCrashed -∗ genView γ id x q g -∗ slotFree γ id g -∗ ownRaftGhost γ id s md ={E}=∗
       notCrashed ∗ genView γ id x q g ∗ ∃ W, pendBatch γ id g S' W ∗
         ownRaftGhost γ id { s with outbox := o' } md ∗
         ([∗list] m ∈ out, □ (durFrags γ id W -∗ isMessage γ m)) ∗
         rdCred γ (rdCount s.outbox - rdCount o') ∗ msgsTks γ out := by
   intro HE HC Hp Ht Hv Hc Hbc Hself
-  iintro #Hdf #HI1 Hnc Hlive Hfree Hown
+  iintro #Hdf Hnc Hlive Hfree Hown
   unfold slotFree
   icases Hfree with ⟨%n, Htl, #Hhd⟩
   imod ownRaftGhost_cutQ E γ id s x q g n S' o' out HE HC Hp Ht Hv Hc Hbc Hself
-    $$ Hdf HI1 Hnc Hlive Htl Hown with ⟨Hnc, Hlive, %W, Hpb, Htl, Hown, Hout, Hcr, Htk⟩
+    $$ Hdf Hnc Hlive Htl Hown with ⟨Hnc, Hlive, %W, Hpb, Htl, Hown, Hout, Hcr, Htk⟩
   imodintro
   iframe Hnc Hlive
   iexists W
@@ -1017,13 +987,12 @@ theorem raft_enter_core (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState)
     (HsE : (↑(slotN γ id) : CoPset) ⊆ E) (HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id))
     (Hag : ∀ (γs : SlotNames) (g0 : Nat), γ.reSlot !! id = some γs →
       ⊢ R -∗ ghostVar γs.2.2 (1 : Qp).half g0 ={E \ ↑(slotN γ id)}=∗
-        R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝)
-    (HwS : S'.wcommit = S'.commit ∨ (S'.wcommit = S.wcommit ∧ S'.base = S.base ∧ S'.ents = S.ents)) :
+        R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝) :
     ⊢ R -∗ ownDurGhost (GF := GF) γ id S -∗ pendBatchAt γ id g n S' W -∗ slotHeadW γ id g n ={E}=∗
       R ∗ ownDurGhost γ id S' ∗ slotHeadW γ id g (n + 1) ∗ durFrags γ id W := by
   iintro HR Hdur Hpend #Hhd
   unfold ownDurGhost
-  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv, #HI1⟩
+  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv⟩
   iunfold pendBatchAt at Hpend
   icases Hpend with ⟨%γs, %Ep, %Hγs, Hpf, #Hbo⟩
   ihave #Hsi := Hsinv
@@ -1046,7 +1015,7 @@ theorem raft_enter_core (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState)
   obtain ⟨HEp, -, HchQ⟩ := Hch'
   subst Ep
   iunfold batchOk at Hbo
-  icases Hbo with ⟨%π, %Hπ, #Hj, #Hdp', #HI1'⟩
+  icases Hbo with ⟨%π, %Hπ, #Hj, #Hdp'⟩
   obtain ⟨HW, Hfresh⟩ := Hπ
   simp only at HW Hfresh
   icases durShares_agree γ id _ _ E0 E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
@@ -1080,9 +1049,6 @@ theorem raft_enter_core (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState)
   iframe HR
   isplitl [Hsh1]
   · iexists W; iframe Hsh1 Hdp' Hsinv
-    rcases HwS with hw | ⟨hw, hb, he⟩
-    · iapply durI1_congr γ rfl rfl hw $$ HI1'
-    · iapply durI1_congr γ hb he hw $$ HI1
   isplitr
   · unfold slotHeadW; iright; iexists γs; rw [Nat.add_sub_cancel]; iframe Hent; ipureintro; exact Hγs
   iexact HfrW
@@ -1097,14 +1063,11 @@ messages' wands; the receipt that it is entered. -/
 theorem raft_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames) (q : Qp)
     (g n : Nat) (S' : RaftState) (W : DurMaps) :
     ↑(raftN γ) ⊆ E →
-    -- (2026-11-02, stage II (p)) the batch moves `wcommit` to its commit, or writes nothing
-    -- (`RaftState.next_wcommit`)
-    (S'.wcommit = S'.commit ∨ (S'.wcommit = S.wcommit ∧ S'.base = S.base ∧ S'.ents = S.ents)) →
     ⊢ notCrashed -∗ ownDurGhost (GF := GF) γ id S -∗ genView γ id x q g -∗ pendBatchAt γ id g n S' W -∗
       slotHeadW γ id g n ={E}=∗
       notCrashed ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotHeadW γ id g (n + 1) ∗
         durFrags γ id W := by
-  intro HE HwS
+  intro HE
   have HsE : (↑(slotN γ id) : CoPset) ⊆ E := fun p hp => HE p (slotN_raftN γ id p hp)
   have HC : (↑(crashNs γ id) : CoPset) ⊆ E := fun p hp => HE p (crashNs_raftN γ id p hp)
   have HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id) := by
@@ -1121,7 +1084,7 @@ theorem raft_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x 
           (crashNs_diff_slot E γ id HC) $$ Hnc Hlive Hg0 with ⟨Hnc, Hlive, Hg0, %Hgg⟩
         imodintro
         iframe Hnc Hlive Hg0
-        ipureintro; exact Hgg) HwS
+        ipureintro; exact Hgg)
     $$ [Hnc Hlive] Hdur Hpend Hhd with ⟨⟨Hnc, Hlive⟩, Hdur, #Hhd', #Hfr⟩
   · iframe Hnc Hlive
   imodintro
@@ -1133,16 +1096,13 @@ batch; the generation's queue free again. -/
 theorem raft_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames) (q : Qp)
     (g : Nat) (S' : RaftState) (W : DurMaps) :
     ↑(raftN γ) ⊆ E →
-    -- (2026-11-02, stage II (p)) the batch moves `wcommit` to its commit, or writes nothing
-    -- (`RaftState.next_wcommit`)
-    (S'.wcommit = S'.commit ∨ (S'.wcommit = S.wcommit ∧ S'.base = S.base ∧ S'.ents = S.ents)) →
     ⊢ notCrashed -∗ ownDurGhost (GF := GF) γ id S -∗ genView γ id x q g -∗ pendBatch γ id g S' W ={E}=∗
       notCrashed ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotFree γ id g ∗ durFrags γ id W := by
-  intro HE HwS
+  intro HE
   iintro Hnc Hdur Hlive Hpend
   unfold pendBatch
   icases Hpend with ⟨%n, Hpa, #Hhd, Htl⟩
-  imod raft_enterQ E γ id S x q g n S' W HE HwS $$ Hnc Hdur Hlive Hpa Hhd
+  imod raft_enterQ E γ id S x q g n S' W HE $$ Hnc Hdur Hlive Hpa Hhd
     with ⟨Hnc, Hdur, Hlive, #Hhd', #Hfr⟩
   imodintro
   iframe Hnc Hdur Hlive Hfr
@@ -1536,8 +1496,6 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     γ.reDyn.isSome = md →
     (∀ S, Φ S → uint.Z S.base.index' ≤ uint.Z b.index' ∧ uint.Z b.index' ≤ uint.Z c ∧
       uint.Z c ≤ uint.Z S.commit ∧ plogTermAt S.base S.ents b.index' = some b.term' ∧
-      -- (2026-11-02, stage II (p)) at or above the commit of the last batch that wrote the log
-      uint.nat S.wcommit ≤ uint.nat c ∧
       -- (2026-11-26, #33 parity B1) the durable log reaches the bootstrap log's end (or, as
       -- until then, the commit `c` is past it, which the durable log reaches)
       ((γ.reBoot.length : Int) ≤ uint.Z c ∨ γ.reBoot.length ≤ S.last)) →
@@ -1547,10 +1505,9 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
         (ownDurGhost γ id S ={∅, E \ ↑(slotN γ id)}=∗ notCrashed ∗ R S)) ={E}=∗
       notCrashed ∗ ∃ S, ⌜Φ S⌝ ∗ R S ∗ ownRaftGhost γ id (restartP S b c) md ∗
         ∃ g, genView γ id x 1 g ∗ slotFree γ id g ∗
-        -- (2026-11-02, stage II (p)) the restarted log is `S`'s full log, with I1 at the commit
-        -- (`durI1_rebase`)
-        □ (∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗
-          ⌜DurFull S (fp ++ S.entsFrom b) ∧ (md = true → ConfI1 (fp ++ S.entsFrom b) (uint.nat c))⌝) := by
+        -- (2026-11-02, stage II (p)) the restarted log is `S`'s full log (`durFull_rebase`;
+        -- 2026-11-29, #64: until then with I1 at the commit, from `S.wcommit ≤ c`)
+        □ (∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗ ⌜DurFull S (fp ++ S.entsFrom b)⌝) := by
   intro HE Hmd HΦ Hboot
   have HC : (↑(crashNs γ id) : CoPset) ⊆ E := fun p hp => HE p (crashNs_raftN γ id p hp)
   iintro Hnc Hslot Hacc
@@ -1598,9 +1555,9 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   -- the durable half, through the accessor (the client's update: `RestartNode`'s), while the slot
   -- is open
   imod Hacc $$ Hnc with ⟨%S, Hdur, %HS, Hcl⟩
-  obtain ⟨Hb1, Hb2, Hb3, Hbt, Hwc, HbL⟩ := HΦ S HS
+  obtain ⟨Hb1, Hb2, Hb3, Hbt, HbL⟩ := HΦ S HS
   unfold ownDurGhost
-  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1, #HI1⟩
+  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
   icases durShares_agree γ id _ _ V E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
   subst HE1
   -- the leader-side keys: entered campaigns' terms
@@ -1612,9 +1569,9 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     with ⟨Hsh1, %Kln⟩
   icases keys_camps γ id _ V (fun t (x : GName) => iprop(t ↪[γq]□ x)) rqm $$ [$Hsh1 $Hqf]
     with ⟨Hsh1, %Kqn⟩
-  ihave #HI1r := durI1_rebase γ id S V b c Hb1 Hbt Hwc $$ Hdp HI1
+  ihave #HI1r := durFull_rebase γ id S V b Hb1 Hbt $$ Hdp
   imod Hcl $$ [Hsh1] with ⟨Hnc, HR⟩
-  · iexists V; iframe Hsh1 Hdp Hsinv1 HI1
+  · iexists V; iframe Hsh1 Hdp Hsinv1
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
@@ -1661,7 +1618,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     · unfold genView; iframe Hinv Hxg
     isplitl [Hfr]
     · unfold slotFree slotTail; iexists n; iframe Hhd; iexists γs; iframe Hfr; ipureintro; exact Hγs
-    rw [← Hmd]; iexact HI1r
+    iexact HI1r
   unfold ownRaftGhost
   iexists γs, V, [], kd
   simp only [virt_nil]
@@ -1936,7 +1893,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   -- is open
   imod Hacc with ⟨Hdur, Hcl⟩
   unfold ownDurGhost
-  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1, #HI1⟩
+  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
   icases durShares_agree γ id _ _ V E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
   subst HE1
   -- the leader-side keys: entered campaigns' terms
@@ -1949,7 +1906,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   icases keys_camps γ id _ V (fun t (x : GName) => iprop(t ↪[γq]□ x)) rqm $$ [$Hsh1 $Hqf]
     with ⟨Hsh1, %Kqn⟩
   imod Hcl $$ [Hsh1] with HR
-  · iexists V; iframe Hsh1 Hdp Hsinv1 HI1
+  · iexists V; iframe Hsh1 Hdp Hsinv1
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
@@ -2373,11 +2330,10 @@ whose storage kept a prefix of the queue enters it batch by batch, then `raft_cr
 theorem raft_crash_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames)
     (q : Qp) (g n : Nat) (S' : RaftState) (W : DurMaps) :
     ↑(raftN γ) ⊆ E →
-    (S'.wcommit = S'.commit ∨ (S'.wcommit = S.wcommit ∧ S'.base = S.base ∧ S'.ents = S.ents)) →
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatchAt γ id g n S' W -∗ slotHeadW γ id g n ={E}=∗
       raftCrashTok γ id x ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotHeadW γ id g (n + 1) := by
-  intro HE HwS
+  intro HE
   have HC : (↑(crashN γ id x) : CoPset) ⊆ E :=
     fun p hp => HE p (crashNs_raftN γ id p (crashN_sub γ id x p hp))
   -- the slot's and the log's namespaces are outside the crash invariant's
@@ -2425,7 +2381,7 @@ theorem raft_crash_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftStat
         iframe Hg0
         isplitl [Hl]
         · iexists γs'; iframe Hl; ipureintro; exact Hγs'
-        ipureintro; exact Hgg) HwS
+        ipureintro; exact Hgg)
     $$ Hl1 Hdur Hpend Hhd with ⟨Hl1, Hdur, #Hhd', -⟩
   imod Hclose $$ [Hxv Hsv Hxg Hl1 Hlt Hlw Hll Hlq] with -
   · inext; ileft
@@ -2448,14 +2404,13 @@ storage kept the batch's state after the crash restarts from it. -/
 theorem raft_crash_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames)
     (q : Qp) (g : Nat) (S' : RaftState) (W : DurMaps) :
     ↑(raftN γ) ⊆ E →
-    (S'.wcommit = S'.commit ∨ (S'.wcommit = S.wcommit ∧ S'.base = S.base ∧ S'.ents = S.ents)) →
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatch γ id g S' W ={E}=∗ ownDurGhost γ id S' ∗ raftIdSlot γ id := by
-  intro HE HwS
+  intro HE
   iintro #Hc Htok Hdur Hgv Hpend
   unfold pendBatch
   icases Hpend with ⟨%n, Hpa, #Hhd, -⟩
-  imod raft_crash_enterQ E γ id S x q g n S' W HE HwS $$ Hc Htok Hdur Hgv Hpa Hhd
+  imod raft_crash_enterQ E γ id S x q g n S' W HE $$ Hc Htok Hdur Hgv Hpa Hhd
     with ⟨Htok, Hdur, -, -⟩
   imod raft_crash E γ id x HE $$ Hc Htok with Hslot'
   imodintro

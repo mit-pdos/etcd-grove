@@ -59,9 +59,9 @@ theorem evRangeL_some (l : List WEv) (h : l ≠ []) : evRangeL l = some (evRange
 theorem evRange.wp_proof : evRange.spec (GF := GF) (hG := hG) := by
   intro s evs Hevs
   have hmin : (#(functions go.min [go.uint64, go.uint64]) : val) = min.impl go.uint64 2 :=
-    FuncUnfold.func_unfold (f := go.min) (type_args := List.replicate 2 go.uint64)
+    FuncUnfold.func_unfold (f := go.min) (type_args := [go.uint64, go.uint64])
   have hmax : (#(functions go.max [go.uint64, go.uint64]) : val) = max.impl go.uint64 2 :=
-    FuncUnfold.func_unfold (f := go.max) (type_args := List.replicate 2 go.uint64)
+    FuncUnfold.func_unfold (f := go.max) (type_args := [go.uint64, go.uint64])
   wp_start as #Hs
   unfold wevsOwn
   icases Hs with ⟨%ws, #Hk, %He⟩

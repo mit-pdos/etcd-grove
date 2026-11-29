@@ -91,11 +91,10 @@ variable [GooseExts]
 
 theorem walFresh_holds : walFresh_holds_stmt := by
   unfold walFresh_holds_stmt StorageHolds walFresh
-  refine ⟨Int.le_refl _, ?_, ?_, rfl, rfl, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨Int.le_refl _, ?_, ?_, rfl, rfl, ?_, ?_, ?_, ?_⟩
   · simp [plogTermAt, RaftState.init]
   · rfl
   · simp [StorContents.b, StorContents.commit]
-  · simp [StorContents.commit, RaftState.init]
   · simp [StorContents.commit, RaftState.init]
   · intro sv h; cases h
   · intro h; exact absurd rfl h
@@ -171,7 +170,7 @@ theorem walSaveCommitLe_of_holds {σ : StorContents} {S' : RaftState} {st : Node
 theorem walSave_holds : walSave_holds_stmt := by
   intro st σ ce es h Hh Hhs Hr Hcons
   unfold StorageHolds at Hh
-  obtain ⟨H1, H2, H3, H4, H5, H6, Hw, H7, H8, H9⟩ := Hh
+  obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩ := Hh
   simp only [ReadyRestFacts] at Hr
   obtain ⟨R1, R2, R3, R4, R5, R6, R7⟩ := Hr
   have Hc : σ.commit = uint.nat st.hardState.Commit' := by
@@ -184,7 +183,7 @@ theorem walSave_holds : walSave_holds_stmt := by
     simp only [walSave, appendEnts_nil, readyDurable, RaftState.next, Option.map_none,
       Option.isSome_none, List.isEmpty_nil, Bool.not_true, Bool.or_false, Bool.false_eq_true,
       ↓reduceIte, StorContents.b, StorContents.commit, Hhs] at *
-    refine ⟨H1, H2, H3, trivial, trivial, by omega, by omega, Nat.le_refl _, ?_, H9⟩
+    refine ⟨H1, H2, H3, trivial, trivial, by omega, Nat.le_refl _, ?_, H9⟩
     intro sv hsv
     have := H8 sv hsv
     omega
@@ -212,7 +211,7 @@ theorem walSave_holds : walSave_holds_stmt := by
         List.isEmpty_cons, Bool.not_false, Bool.or_true, ↓reduceIte, StorContents.b,
         StorContents.commit, Hhs]
       rw [appendEnts_cons _ _ _ _ hσe, appendEnts_cons _ _ _ _ hSe]
-      refine ⟨H1, ?_, ?_, trivial, trivial, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨H1, ?_, ?_, trivial, trivial, ?_, ?_, ?_, ?_⟩
       · rw [plogTermAt_take_append _ _ _ _ _ hlen hσe]; exact H2
       · unfold RaftState.entsFrom
         simp only
@@ -221,7 +220,6 @@ theorem walSave_holds : walSave_holds_stmt := by
         omega
       · simp only [StorContents.b, StorContents.commit] at H6 Hc ⊢
         omega
-      · exact Nat.le_refl _
       · exact Nat.le_refl _
       · intro sv hsv
         have := H8 sv hsv
@@ -238,10 +236,10 @@ theorem walOwnSnap_holds : walOwnSnap_holds_stmt := by
     have Ht' := Ht hk
     have hc : uint.nat m.Index' ≤ σ.commit := Hk
     unfold StorageHolds at Hh ⊢
-    obtain ⟨H1, H2, H3, H4, H5, H6, Hw, H7, H8, H9⟩ := Hh
+    obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩ := Hh
     unfold RaftState.entsFrom at H3 ⊢
     simp only [StorContents.b, StorContents.commit] at *
-    refine ⟨by word, Ht', ?_, H4, H5, by omega, Hw, H7, ?_, fun _ => rfl⟩
+    refine ⟨by word, Ht', ?_, H4, H5, by omega, H7, ?_, fun _ => rfl⟩
     · rw [H3, List.drop_drop]
       congr 1
       word
@@ -254,7 +252,7 @@ theorem walOwnSnap_holds : walOwnSnap_holds_stmt := by
 theorem walSnapSave_holds : walSnapSave_holds_stmt := by
   intro st σ ce es h l Hh Hhs Hr Hcons
   unfold StorageHolds at Hh
-  obtain ⟨H1, H2, H3, H4, H5, H6, Hw, H7, H8, H9⟩ := Hh
+  obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩ := Hh
   simp only [ReadyRestFacts] at Hr
   obtain ⟨R1, R2, R3, R4, R5⟩ := Hr
   have h6 := H6
@@ -289,7 +287,7 @@ theorem walSnapSave_holds : walSnapSave_holds_stmt := by
     simp only [walSave, readyDurable, RaftState.next, Option.map_some, Option.isSome_some,
       Bool.true_or, ↓reduceIte, StorContents.b, StorContents.commit, Hhs]
     rw [hA]
-    refine ⟨Int.le_refl _, ?_, ?_, trivial, trivial, ?_, Nat.le_refl _, Nat.le_refl _, ?_, ?_⟩
+    refine ⟨Int.le_refl _, ?_, ?_, trivial, trivial, ?_, Nat.le_refl _, ?_, ?_⟩
     · unfold plogTermAt; simp
     · unfold RaftState.entsFrom; simp
     · exact R4
@@ -361,16 +359,16 @@ instance logEntry_countable_wal [GooseExts] : Pos.Countable LogEntry :=
 
 instance walView_countable : Pos.Countable WalView :=
   .ofInjective (fun v => Pos.Countable.encode
-      ((v.S.term, v.S.vote, v.S.base, v.S.ents, v.S.commit, v.S.wcommit), v.hs,
+      ((v.S.term, v.S.vote, v.S.base, v.S.ents, v.S.commit), v.hs,
         v.pend.map (SnapshotM.mk []), v.l.map (fun e => (e.term, e.type, e.data))))
     (by
-      rintro ⟨⟨_, _, _, _, _, _⟩, _, p1, l1⟩ ⟨⟨_, _, _, _, _, _⟩, _, p2, l2⟩ h
+      rintro ⟨⟨_, _, _, _, _⟩, _, p1, l1⟩ ⟨⟨_, _, _, _, _⟩, _, p2, l2⟩ h
       have h := Pos.encode_inj h
       simp only [Prod.mk.injEq] at h
-      obtain ⟨⟨h1, h2, h3, h4, h5, h6⟩, h7, h8, h9⟩ := h
+      obtain ⟨⟨h1, h2, h3, h4, h5⟩, h7, h8, h9⟩ := h
       have h8' : p1 = p2 := by
         cases p1 <;> cases p2 <;> simp_all
-      subst h1 h2 h3 h4 h5 h6 h7 h8'; rw [logEntries_enc_inj h9])
+      subst h1 h2 h3 h4 h5 h7 h8'; rw [logEntries_enc_inj h9])
 
 /-- (R2b-1, round 4; round 3 review H2: a prefix, not a length, so that the apply thread
 learns the handed log's terms) **The handed log extends `l`** (persistent): a lower bound of the

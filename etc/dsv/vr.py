@@ -57,6 +57,13 @@ PROGRAMS = {f'{VR}.examples.vsrnet.cmd.{n}':
 MAIN = ['encoding.json']
 MAIN_GEN = ['encoding.json']
 HYP_INITS = []
+# (#47, 2026-11-29) `vsrwire`'s `init()` calls `events.SetFrameDecoder`: its generated `Init.lean`,
+# and those of the packages above it, take that call's spec as the class `SetFrameDecoderHyp`
+# (`examples/vsrwire/Base.lean`; etc/gen-init.py's `dsv_class_hyps`), not its proof
+# (`pkg/events/SetFrameDecoder.lean`, the class's instance), so that a challenge's initializers
+# need no kit proof
+INIT_CLASS_HYPS = {f'{VR}.examples.vsrwire':
+                   f'_root_.Perennial.{VR}.examples.vsrwire.SetFrameDecoderHyp (GF := GF)'}
 
 
 def special(g):
@@ -81,9 +88,9 @@ initializes its imports.''',
     SPECIAL[f'{DSV_VR}.examples.vsrwire'] = dict(
         doc='''Its fact (`events.frameDecoderSet`, `Base.lean`): the hook set for good. Its
 initializer initializes its imports and runs its `init()`, which sets `events`' frame-decoder hook
-to `decodeFrame` (`events.wp_SetFrameDecoder`).''',
-        imports=[f'Dsverify.Proof.{DSV_VR}.pkg.events.SetFrameDecoder'],
-        after={'init.«0»': [f'wp_apply _root_.Perennial.{DSV_VR}.pkg.events.wp_SetFrameDecoder as #Hset',
+to `decodeFrame`: the class `SetFrameDecoderHyp` (`Base.lean`; `INIT_CLASS_HYPS`), the call's
+spec, whose instance is the kit's proof (`pkg/events/SetFrameDecoder.lean`).''',
+        after={'init.«0»': [f'wp_apply (_root_.Perennial.{DSV_VR}.examples.vsrwire.SetFrameDecoderHyp.wp (GF := GF)) as #Hset',
                             'try wp_auto']},
         finish=FIN_PRE[:6],
     )
@@ -122,13 +129,67 @@ the two variables, initializes its imports and runs their translated initializer
 KITGEN = dict(
     name='vr',
     go_mains=False,
+    go_module_dir=os.path.join('examples', 'dsverify', 'vr'),
+    go_pkg_dir=os.path.join('examples', 'vsrnet'),
+    go_import='github.com/tangledbytes/go-vsr/examples/vsrnet',
+    go_pkg='vsrnet',
     lean_pkg=f'{VR}.examples.vsrnet',
+    # the opening prompt's sentences about the system (etc/dsv/challenge-prompt.txt)
+    prompt=dict(system="a key-value store over go-vsr (Viewstamped Replication) over Go's net",
+                check="whose driver runs a linearizability check of the clients' history"),
     proof_roots=[VR],  # the kit's own Lean trees (kitgen --export-challenge)
     # the encoding/json model's registered codec (models/json/jsongen.py; vsrnet/json.toml)
     codecs=[('json', 'examples/dsverify/vr/examples/vsrnet/json.toml',
              'examples/dsverify/vr/examples/vsrnet', 'vsrnet')],
     roles=[dict(cmd='orch'), dict(cmd='client{id}', ids=list(range(6))),
            dict(cmd='server{id}', ids=list(range(1, 6)))],
+    statement=dict(
+        theorem='vr_remote_robust',
+        doc='''**The vr kit** (dsverify-lab's vr kit, run vsr-bump-1, on examples/lib/remote; notes/dsv-vr.md):
+twelve machines, none of which crashes -- the orchestrator (`Configure`: it chooses and sends the
+configuration (3 or 5 replicas, the timeouts) to every other machine; then `remote.Check` of six
+clients' operations, 8 each, against the key-value store with pending puts, porcupine over kit.go's
+`Model()`), six client machines (each `remote.ServeClient`, an operation a request of its go-vsr
+client to the replicas, `Op`) and five servers (each a go-vsr replica if the configuration has it,
+the key-value store `vsrkv`) -- deployed at `vrKitAddrs` (`DistDeploy`: the addresses distinct and
+valid, no connection, no listener). In every execution of fewer than `remoteStepBound` (`2 ^ 63`) steps, with any
+number of threads, no thread of any machine is stuck and none has a top-level panic (`Robust`,
+`Robustness/Statement.lean`). Since the orchestrator panics unless porcupine accepts the history,
+this says porcupine accepts every history, under every fault the net extension allows.
+
+**No premise** beyond the deployment: every package initializer is proved (`encoding/json`'s the
+main tree's, and its first run on a machine, the registry fresh,
+`BootLinked.lean`; `log/slog`'s from the model's code), and so is every library spec the proof uses:
+`Unmarshal`, `SetCodec`, `NewEncoder`/`Encoder.Encode` on a connection at the model's encoder
+(`encRepModel`) and `NewDecoder`/`Decoder.Decode` of a frame on a connection at the model's decoder
+(`decRepModel`) (the main tree's proofs, and `Proof/events/DecodeFrame.lean` over them), the
+kit's registered codec and its named types' own generated methods (`vsrnet.TypeMethods`), a
+connection as an `io.Reader` (Net's `net.conn_readerOk` with Perennial's `io.ReadFull`, which asks
+the reader's precondition only of the reads it makes), `log/slog`'s specs
+(from the model).
+Proved in `Dsverify/Proof/github_com/tangledbytes/go_vsr/examples/vsrnet/TopLevelRobustness.lean`.''',
+        addrs='vrKitAddrs', steps='remoteStepBound',
+        premises=[],  # none: the statement rests on Lean's three axioms
+        # the landed text's layout: Bounds imported first, the `∀ (σ ...)` form with no premise
+        import_list=['public import Dsverify.Proof.Bounds',
+                     f'public import Dsverify.Proof.{VR}.examples.vsrnet.TopLevelDefs'],
+        binders=['    [go.BasicIntoValInj],',
+                 '    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),'],
+        # `heapAt` is TopLevelDefs's: the challenge's KitLibs variant uses it
+        heap_at='defs',
+        opens=['open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)'],
+    ),
+    # what a challenge (kitgen --export-challenge) gives of the kit's Lean, as paxos's: the statement,
+    # its definitions, the addresses, the package facts and gen-init's generated files; never the
+    # kit's specs (`Kit.lean`: the client spec), the protocol's specs, invariants or proofs
+    challenge_allow=['Dsverify.Spec.{pkg}.TopLevelRobustness', 'Dsverify.Proof.{pkg}.TopLevelDefs',
+                     f'Dsverify.Proof.{VR}.Wire.Addrs',
+                     f'Dsverify.Proof.{VR}.pkg.*.Base', f'Dsverify.Proof.{VR}.pkg.*.Init',
+                     f'Dsverify.Proof.{VR}.examples.*.Base', f'Dsverify.Proof.{VR}.examples.*.Init',
+                     'Dsverify.Proof.{pkg}.cmd.*.Base', 'Dsverify.Proof.{pkg}.cmd.*.Init',
+                     'Dsverify.Proof.{pkg}.cmd.*.PkgTable'],
+    # (no kit proof: vsrwire's generated `Init.lean` takes `SetFrameDecoder`'s spec as the class
+    # `SetFrameDecoderHyp`, `INIT_CLASS_HYPS`; its instance, the proof, is the challenger's to give)
     boot=dict(
         # the table: server1's chain (etc/gen-init.py's cmd/server1/PkgTable.lean)
         table='server1',

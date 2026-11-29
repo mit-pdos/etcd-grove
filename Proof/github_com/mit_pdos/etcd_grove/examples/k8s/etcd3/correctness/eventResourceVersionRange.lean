@@ -81,9 +81,9 @@ theorem eventResourceVersionRange.wp_proof
     eventResourceVersionRange.spec (GF := GF) (hG := hG) := by
   intro sl rs o hok
   have hmin : (#(functions go.min [go.uint64, go.uint64]) : val) = min.impl go.uint64 2 :=
-    FuncUnfold.func_unfold (f := go.min) (type_args := List.replicate 2 go.uint64)
+    FuncUnfold.func_unfold (f := go.min) (type_args := [go.uint64, go.uint64])
   have hmax : (#(functions go.max [go.uint64, go.uint64]) : val) = max.impl go.uint64 2 :=
-    FuncUnfold.func_unfold (f := go.max) (type_args := List.replicate 2 go.uint64)
+    FuncUnfold.func_unfold (f := go.max) (type_args := [go.uint64, go.uint64])
   wp_start as #Hs
   iunfold evsRO at Hs
   icases Hs with ⟨%vs, #Hsl, #Hvs⟩

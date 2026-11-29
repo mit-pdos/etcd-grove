@@ -809,7 +809,8 @@ Perennial 7b2259a12):** the work the blockers do not block.
   `frameDecoderSet`; `pkg/network/Base.lean`'s is `errors.newVar ErrNoConn noConnMsg`. Their
   generated `Init.lean`s prove them (`etc/dsv/vr.py`: events' init allocates the flag with
   `mono_list_own_alloc`; vsrwire's init calls `pkg/events/SetFrameDecoder.lean`'s
-  `wp_SetFrameDecoder`, no hypothesis; network's keeps `errors.New`'s field). **Design change
+  `wp_SetFrameDecoder`, no hypothesis (since 2026-11-29 its spec as the class
+  `SetFrameDecoderHyp`, whose instance that proof is: `notes/dsv-kitgen.md`, "No kit proof in a challenge"); network's keeps `errors.New`'s field). **Design change
   against the brief:** the lock invariant names the function (`f = kitFrameDecoder`) instead of
   storing its spec (`frameDecOk f`, the lab's): `frameDecOk` mentions `DecoderRep`, `JsonCodec`,
   `NetProtoGS` and the json/net `Assumptions`, which as package-fact parameters would have had to

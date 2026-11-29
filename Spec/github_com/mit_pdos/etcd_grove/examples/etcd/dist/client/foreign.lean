@@ -11,7 +11,7 @@ single-process `etcd_authlease.foreign.spec`, the caller refutes what would pani
 granting the principal the key `forbidden` at a published index `n ≥ n₀` (what `TimeToLive`'s post says of each
 returned key). Lean-first (no Rocq counterpart); F7 stage S5, the TimeToLive check F7 (fork).
 
-**The property** (rule 41, Upamanyu's option (a), 2026-11-27): no reply discloses a key the caller cannot read:
+**The property** (rule 41, the project lead's option (a), 2026-11-27): no reply discloses a key the caller cannot read:
 `TimeToLive` with keys is refused or carries no forbidden key, and `Leases` returns lease IDs only. Refusal itself
 is not demanded of `TimeToLive` or `Leases`: the single-process `etcd_authlease.foreign` tests etcd's all-or-nothing
 policy (`checkLeaseTimeToLive`, `checkLeaseLeases`: refused when the lease holds any key the user may not read),

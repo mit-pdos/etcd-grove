@@ -7,6 +7,13 @@ at once), the address map built (replica `i` at the `i`-th address), then `Run`.
 is allowed: the resources `Run` needs, the protocols of `id`'s address (`Run`'s, whose seams `rep`,
 `cf` are passed through) and the start resources `S` (at the id, the directory, the options built and
 every address map holding exactly the addresses: `addrMapOk`), are needed only if the check passes.
+
+Its file is written as `Replica.run` says (2026-11-29, #64; `examples/raft/kvraft/split.go`): a
+`Ready` with no snapshot whose term and vote are unchanged is always split, in raft's README order (its
+entries with the previous HardState, then the new HardState: two durable writes); one that changes
+the term or the vote, or installs a snapshot, atomically (one write). Not covered: a torn prefix of a
+`Ready`'s entries, a term or vote change torn from its entries, a snapshot written apart from its
+HardState. (The spec is unchanged: the write order is `Replica.run`'s proof's.)
 -/
 module
 

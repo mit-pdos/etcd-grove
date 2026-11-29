@@ -3018,7 +3018,7 @@ theorem RnTrBoot.step {γ : RaftNames} {s s' : NState} (h : RnTrBoot γ s)
     rw [hlog] at hprev hpre hcm ⊢
     apply Int.not_lt.1
     intro hlt
-    exact hno (bootPrefix_unapplied s0.logst γ.reBoot hprev hpre h.1 hcm hcmb hlt)
+    exact hno (.inl <| bootPrefix_unapplied s0.logst γ.reBoot hprev hpre h.1 hcm hcmb hlt)
   · exact Int.le_trans (h.2 hf) ha
 
 /-- `RoleUp`'s form of `RnTrBoot.step`'s premise. -/

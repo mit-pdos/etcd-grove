@@ -59,7 +59,6 @@ theorem mvcc.watcherSetByKey.add.wp_proof
   | none =>
     simp only [Option.getD_none]
     wp_auto
-    rw [go.make1_underlying, go.is_underlying (t := watcherSet.ty)]
     wp_apply (wp_map_make1 (K := Loc) (V := Unit)) as %mn Hmn
     wp_apply wp_bytes_to_string ks r.key DFrac.discard $$ [$Hks] as -
     wp_apply wp_mapInsert $$ Hkm as Hkm

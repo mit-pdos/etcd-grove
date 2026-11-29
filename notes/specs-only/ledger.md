@@ -8,6 +8,55 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-29: `kvraft_robust` -- its program now writes a `Ready` split; the contract driver and its theorem retired (#64)
+
+- **Spec.** `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/TopLevelRobustness.lean`,
+  `kvraft_robust.spec` (no SpecPlan counterpart), through `kvraftReplicaProgram` (`RunNode`, `Replica.run`); and the
+  retired `kvraft_contract_robust.spec` (`.../kvraft/cmd/kvraft_contract/TopLevelRobustness.lean`, with
+  `RunNodeContract`).
+- **Defect.** Two drivers and two theorems for one store: `kvraft_robust`'s program wrote every `Ready` atomically,
+  and the contract driver chose at random, per eligible `Ready`, between the atomic image and the split. The choice
+  added no behaviour: per `Ready` the split's crash states ({before, after, the entries with the old HardState})
+  contain the atomic image's ({before, after}).
+- **Evidence.** The project lead's decision relayed on #64 (two posts, 2026-11-29); `Replica.run`'s proof
+  (`KvRaft/Proof/.../kvraft/Replica__run.lean`) proves both writes of the split, as `runContract`'s did.
+- **Proposed change.** `RunNode` (`Replica.run`) takes the split for every `Ready` with no snapshot whose term and
+  vote are unchanged (its entries with the previous HardState, then the new HardState: two durable writes), and
+  writes a term/vote change or a snapshot atomically; the commit-only "one time in two" and the skip of the first
+  write without entries unchanged. `RunNodeContract`, `runContract`, `cmd/kvraft_contract`, `kvraft_contract_robust`
+  and `etc/tcb-collections/kvraft-contract.txt` deleted. `kvraft_robust`'s statement text unchanged (the program
+  changes, not the text): it now verifies the split-write program, and **the always-atomic program is no longer
+  separately verified** (accepted by the project lead). `kvraft_udp_robust` (`RunNodeUDP`, the same `Replica.run`)
+  likewise. Not covered, as before: torn entry prefixes, a term/vote change torn from its entries, a snapshot apart
+  from its HardState (the entry below).
+- **Decision.** Applied (#64, the project lead's decision, 2026-11-29).
+
+## 2026-11-29: raft's restart contract -- the stored commit may lag below `wcommit`; the WAL crash law's term/vote lag is specs-only (#64)
+
+- **Spec.** `Spec/`: `StorageHolds` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`, the premise of `RestartNode.spec`'s
+  AU) and `StorageHolds_durContents.law` (`RawNodeStartApi.lean`). Plan: `SpecPlan/Spec/go_etcd_io/raft/v3/Model.lean`
+  (`Durable.wcommit`, `StorageHolds`'s bound `D.wcommit ≤ σ.hs.commit`), `SpecPlan/Spec/go_etcd_io/raft/v3/Api.lean`
+  (`Durable.crashOk`), `SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/wal/Api.lean` (`Recs.crashedMid`).
+- **Defect.** `StorageHolds` bounded the stored commit below by `S.wcommit`, the commit of the last batch that wrote
+  the log, because a restart rebuilt raft's I1 at its commit from it. Raft's README (step 1) allows a client to keep a
+  `Ready`'s entries and lose its hard state, so a client that writes them separately cannot meet the bound (kvraft's
+  contract driver, #64). Since the campaign guard of the upstream stale-configuration fix (#63: no two conf entries
+  past `applied`) the proof needs no I1 at a follower, so the bound is not needed.
+- **Evidence.** The Spec/Proof change of #64 (branch `kvraft-contract/2026-11-29`): `RInv` without `i1`, the
+  candidate's guard conjunct, `durI1` and `wcommit`'s reads gone; raft and its clients build.
+- **Proposed change.** `Spec/`: drop the conjunct `uint.nat S.wcommit ≤ σ.commit` (done). The plan's `StorageHolds`
+  and `Durable.crashOk` can drop their `wcommit` lower bounds alike (a weaker premise, converging on `Spec/`); left to
+  the plan's next pass. **Specs-only, not proved:** the plan's crash laws still claim more than `Spec/`/`Proof/` prove.
+  `Durable.crashOk`'s first case and `Recs.crashedMid` let a crash keep **a prefix of a batch's entries with the old
+  state record**, i.e. the old term and vote while entries of the batch survive (raft's second tier: a `Ready` that
+  raises the term torn from its entries; and torn entry prefixes). `Spec/`'s `StorageHolds` keeps `σ.hs.Term' = S.term ∧
+  σ.hs.Vote' = S.vote`, so the term/vote lag and partial batches are proved nowhere. They stay specs-only until the
+  second tier is done; no `Spec/` statement may cite these laws for that case meanwhile. (A Go test shows the tier-2
+  case can make raft panic: a first `Ready` raising the term 0 to 1 with entry 1@1, torn, then a rejected `MsgPreVote`;
+  `notes/kvraft-contract-gotest/discipline_test.go` on `kvraft-contract-design/2026-11-29`.)
+- **Decision.** `Spec/` applied (#64, approved by coordinator-E on #64 as the first stage, the `StorageHolds` text to
+  Upamanyu in the #64 packet). The plan's laws: marked specs-only here, unchanged.
+
 ## 2026-11-28: `RunLin2`'s spec -- one model for porcupine's checker and the ghost linearization (k8s-dist K8-28 finding (a))
 
 - **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/RunLin2.lean`, `RunLin2.spec` (no SpecPlan

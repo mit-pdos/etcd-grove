@@ -21,7 +21,10 @@ The rules are `StepC`'s at `cfg.cfg`, with Go's guards and side effects on the n
 four new rules:
 
 * `campaign` has `hup`'s guard: `promotable` (`id` a voter, no pending snapshot) and no conf
-  entry in `(applied, commit]` (`hasUnappliedConfChanges`), and `reset` clears `pci`. (Go
+  entry in `(applied, commit]` nor two past `applied` (`hasUnappliedConfChanges`, since the
+  upstream fix for a stale-configuration campaign after losing the commit index; the second
+  conjunct is I1 at the campaign, which a restart at a lost commit index no longer keeps, #64),
+  and `reset` clears `pci`. (Go
   checks the guard at `hup`; the campaign after a pre-vote win, `stepCandidate`, checks
   nothing, but the guard still holds there: notes/reconfiguration-safety.md 4.1, review 10.)
 * `win` sets `pci` to the last index before the leader's empty entry (`becomeLeader`).
@@ -157,6 +160,7 @@ inductive StepR : RState → List Msg → RState → Prop where
       id ∈ r.cfg.cfg.voters →
       r.snap = false →
       NoConfIn r.full (uint.nat r.applied) (uint.nat r.p.commit) →
+      confCount (r.full.drop (uint.nat r.applied)) ≤ 1 →
       uint.Z r.p.term + 1 < 2 ^ 64 →
       peers ≡ₚ elements (r.cfg.cfg.voters \ {[id]}) →
       StepR r [] { r with

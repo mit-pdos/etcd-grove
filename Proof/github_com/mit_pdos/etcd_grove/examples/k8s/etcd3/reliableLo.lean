@@ -26,7 +26,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 theorem reliableLo.wp_proof : reliableLo.spec (GF := GF) (hG := hG) := by
   intro x req lo Hreq
   have hmax : (#(functions go.max [go.uint64, go.uint64]) : val) = max.impl go.uint64 2 :=
-    FuncUnfold.func_unfold (f := go.max) (type_args := List.replicate 2 go.uint64)
+    FuncUnfold.func_unfold (f := go.max) (type_args := [go.uint64, go.uint64])
   wp_start as -
   wp_auto
   iterate 4

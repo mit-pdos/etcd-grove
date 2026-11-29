@@ -151,13 +151,14 @@ theorem stepR_prevoteRespResult {Adm : List EntryM → CCState → Prop} {dec : 
     (Hnw : uint.Z s.term + 1 < 2 ^ 64)
     (Hperm : won = true → peers ≡ₚ elements (c.voters \ {[id]})) (g : RGh) (hc : g.cfg.cfg = c)
     (Hg : s.logst.snap = none ∧ NoConfIn (g.fp ++ (s.logst.sents ++ s.logst.uents))
-      (uint.nat s.logst.applied) (uint.nat s.logst.committed)) :
+      (uint.nat s.logst.applied) (uint.nat s.logst.committed) ∧
+      confCount ((g.fp ++ (s.logst.sents ++ s.logst.uents)).drop (uint.nat s.logst.applied)) ≤ 1) :
     StepR Adm dec id B (rOf s g) []
       (rOf { prevoteRespResult id s src reject won lost peers with prvals := pvs } g) := by
   have Hnl : s.role ≠ .leader := by rw [Hpre]; decide
   have Hnl' : (rOf s g).p.role ≠ .leader := by
     simp only [rOf, toPState_role]; exact proleRole_not_leader _ Hnl
-  obtain ⟨Hsn, Hno⟩ := Hg
+  obtain ⟨Hsn, Hno, Hno2⟩ := Hg
   cases won <;> cases lost
   · -- waiting: the tally only, which the model does not see at a pre-candidate
     have e : rOf { prevoteRespResult id s src reject false false peers with prvals := pvs } g =
@@ -195,7 +196,7 @@ theorem stepR_prevoteRespResult {Adm : List EntryM → CCState → Prop} {dec : 
       { rOf s g with p := toPState (sendMsgs (becomeCandidate id s) _), pci := W64 0 }
     rw [toPState_sendMsgs, toPState_becomeCandidate]
     exact StepR.campaign (rOf s g) peers [] Hnl' (by show id ∈ g.cfg.cfg.voters; rw [hc]; exact Hin)
-      (by simp [rOf, Hsn]) Hno Hnw (by show peers ≡ₚ elements (g.cfg.cfg.voters \ {[id]}); rw [hc]; exact Hperm rfl)
+      (by simp [rOf, Hsn]) Hno Hno2 Hnw (by show peers ≡ₚ elements (g.cfg.cfg.voters \ {[id]}); rw [hc]; exact Hperm rfl)
 
 /-- `stepCandidate` on a `MsgPreVoteResp`: nothing at a candidate; at a pre-candidate,
 the tally and then win / lose / wait, which is `stepC_prevoteRespResult`. -/

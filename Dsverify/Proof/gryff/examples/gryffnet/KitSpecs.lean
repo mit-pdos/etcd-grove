@@ -14,6 +14,7 @@
 module
 
 public import Dsverify.Proof.gryff.examples.gryffnet.Kit
+public import Dsverify.Proof.gryff.examples.gryffnet.Addrs
 public import Dsverify.Proof.gryff.Client.Defs
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Pend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Defs
@@ -37,11 +38,6 @@ open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote
 instance In.countable [GooseExts] : Pos.Countable In :=
   .ofInjective (fun x => Pos.Countable.encode (x.Op', x.A', x.B'))
     (by rintro ⟨a, b, c⟩ ⟨d, e, f⟩ h; have h := Pos.encode_inj h; simp_all)
-
-/-- The client machines' addresses (`ClientAddrs()`). -/
-def clientAddrs : List GoString :=
-  [go!"127.0.0.1:7511", go!"127.0.0.1:7512", go!"127.0.0.1:7513", go!"127.0.0.1:7514",
-   go!"127.0.0.1:7515", go!"127.0.0.1:7516"]
 
 section specs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]

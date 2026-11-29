@@ -350,7 +350,6 @@ theorem mvcc.watchableStore.moveVictims.wp_proof
             [newVictim Hnvm] as ⟨%nm, newVictim, Hnm⟩
         · icases Hnvm with (⟨%Hnil1, %Hnil2⟩ | Hnvm)
           · subst Hnil2
-            rw [go.make1_underlying, go.is_underlying (t := watcherBatch.ty)]
             wp_apply (wp_map_make1 (K := Loc) (V := Loc)) as %nm Hnm
             (try wp_auto)
             wp_join_done

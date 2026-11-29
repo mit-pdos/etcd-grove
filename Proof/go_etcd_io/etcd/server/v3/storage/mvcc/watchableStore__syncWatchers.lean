@@ -413,7 +413,6 @@ theorem mvcc.watchableStore.syncWatchers.wp_proof
   generalize hevm : mvcc.entsEvents W' ((mvcc.logEnts C (sint.nat minRev) C.length).filter P)
     = evm at Hpslen ⊢
   (try wp_auto)
-  rw [go.make1_underlying, go.is_underlying (t := watcherBatch.ty)]
   wp_apply (wp_map_make1 (K := Loc) (V := Loc)) as %vm Hvm
   (try wp_auto)
   wp_apply (hNWB g W' STu' evs (DFrac.own 1) ps evm) $$ [$Hg Hstu $Hevs $HevIs]

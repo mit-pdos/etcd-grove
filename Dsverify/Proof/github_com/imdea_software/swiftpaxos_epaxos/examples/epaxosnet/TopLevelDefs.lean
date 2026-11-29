@@ -1,6 +1,6 @@
 /-
 The EPaxos kit's deployment (notes/dsv-epaxos.md): its seventeen machines' boot programs, its
-addresses (`Start.lean`'s `epAddrs`) and the machines' heaps (`heapAt`): the definitions its
+addresses (`Addrs.lean`'s `epAddrs`) and the machines' heaps (`heapAt`): the definitions its
 top-level statement
 (`Spec/github_com/imdea_software/swiftpaxos_epaxos/examples/epaxosnet/TopLevelRobustness.lean`) names
 (as craq's and paxos's `TopLevelDefs.lean`).
@@ -26,7 +26,7 @@ public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.example
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.cmd.server4.Base
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.cmd.server5.Base
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.cmd.server6.Base
-public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Start
+public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Addrs
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared
 
 @[expose] public section

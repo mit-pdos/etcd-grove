@@ -20,6 +20,7 @@ module
 
 public import Dsverify.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.BootTable
 public import Dsverify.Proof.github_com.tangledbytes.go_vsr.examples.vsrnet.Init
+public import Dsverify.Proof.github_com.tangledbytes.go_vsr.pkg.events.SetFrameDecoder
 public import Dsverify.Proof.github_com.tangledbytes.go_vsr.Spec.jsonlib
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.InitFirst
 

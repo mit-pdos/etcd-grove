@@ -17,6 +17,44 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `convert_underlying` lifted conversions to interface types (2026-11-29, #638 item 2b; etcd-grove#65)
+
+- **Limitation.** `CoreSemantics.convert_underlying` lifted any `under`-tagged `Convert` step at the underlying
+  types to a named type, including `convert_to_interface`'s at `U`, whose own rule at the named `N` keeps `N` as
+  the dynamic type: `any(N(x))` was both `mkOk N x` and `mkOk U x`, so `[go.Semantics]` proved `False` (at
+  `channel.Channel T`).
+- **Change.** Perennial `fix-2b/2026-11-30` (`f5be43244`, on `fc87579a1`; approved by Upamanyu): `convert_underlying`
+  takes `[NotInterface to_under]`, with `NotInterface` instances for the predeclared types
+  (`Theory/PostLifting.lean`); regression test `Perennial/Tests/NamedToInterface.lean`. Here: four proofs follow the
+  global instances (`AlarmType__String`, `Event_EventType__StringPtr`, `EtcdServer__adjustTicks`: a local instance
+  and the `wp_auto` it enabled removed; `healthNotifier__startServe`: `notInterface_int32` off in its section).
+- **Tags are not a semantic restriction.** `IsGoStepPureDetTagged` (`⤳[t]`) only directs instance search, and
+  anyone may tag a step (`EtcdErrorCmp`, uuid's `slice_array_step_under` do). So every step rule must be valid
+  when a lifting rule (`*_underlying`) applies it at a named type; the #65 audit checked this, and
+  `convert_to_interface` was the one exception, now excluded by `NotInterface`. A new step rule must keep it so.
+- **Status.** Prepared and gated; coordinator-E lands the Perennial side.
+
+### `go.Semantics` proved `False`: `min`/`max` at every arity, builtins' `_underlying` equations (2026-11-29, mit-pdos/perennial#718, #719; etcd-grove#65)
+
+- **Limitation.** At Perennial `284d1037f`, `PredeclaredSemantics.min_unfold`/`max_unfold` held at every
+  arity although `min.impl t n`/`max.impl t n` are `LitPoison` unless `n = 2` (#718), and
+  `append_underlying`/`copy_underlying`/`clear_underlying`/`make{1,2}_underlying` equated a builtin at a
+  named slice (channel) type with the one at its underlying type although the slice rules' closures name
+  the type (#719). Each made the semantics classes prove `False`, so every theorem with a `[go.Semantics]`
+  premise held vacuously.
+- **Who needs it.** Every result here.
+- **Workaround here.** None (a soundness fix cannot be worked around).
+- **Proposed change.** Perennial branch `fix-718-719/2026-11-30` (`fc87579a1`; approved by Upamanyu):
+  `min_unfold`/`max_unfold` at two arguments only (`FuncUnfold min [t, t] (min.impl t 2)`); the
+  `append`/`copy`/`clear`/`make1`/`make2` `_underlying` equations deleted, `make1_map`/`make2_map` (and
+  `wp_map_make1`/`wp_map_make2`) at any `t` with `[t ↓u go.MapType k v]`; regression tests
+  `Perennial/Tests/{MinMaxArity,NamedSliceBuiltins}.lean` (the issues' proofs of `False` under
+  `fail_if_success`). This repository's uses rewritten on branch `perennial-718-719/2026-11-30`:
+  `type_args := [go.uint64, go.uint64]` (9 lines, k8s etcd3); the 19 `rw [go.make{1,2}_underlying, go.is_underlying …]`
+  lines deleted (`wp_map_make*` applies at the named map type).
+- **Status.** Prepared and gated, not landed. (`len`/`cap`/`delete`/`make3_underlying` remain; every rule
+  they lead to already takes `[t ↓u …]`, so they are candidates for deletion.)
+
 ### `reflectExt` has no crash interpretation (2026-11-28, reflect-ext, branch `reflect-ext/2026-11-27`)
 
 - **Limitation.** Perennial's reflection extension (`GooseLang/Ext/Reflect/{Impl,Specs}.lean`, on its
