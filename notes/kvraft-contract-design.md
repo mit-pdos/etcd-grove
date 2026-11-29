@@ -247,7 +247,12 @@ replica and its proofs are shared, and `kvraft_robust`'s program keeps its behav
 always the image). Workload, cluster configuration, kvcheck and porcupine are unchanged. Retranslate
 project `kvraft` (`etc/goose.py --project kvraft`).
 
-**Superseded in implementation (2026-11-29, M4/M5): one file, two writes.** The two-file scheme below
+**Superseded in implementation (2026-11-29, M4/M5; accepted by coordinator-E): one file, two writes.**
+Precisely: per Ready, either one atomic image, or two durable writes in README order (first the
+entries with the previous HardState, then the new HardState), each written as a whole image; a crash
+between them keeps the entries and loses the HardState. This storage cannot produce a torn entry
+prefix or a term/vote lag; both are specs-only (`notes/specs-only/ledger.md`, 2026-11-29, #64). A
+driver with a WAL-like log file would be a follow-up on the same proof. The two-file scheme below
 (an image plus a sequence-stamped `.hs` file, combined at recovery) is replaced by writing **the same
 image file twice**, each with `durable.Write`. The first write holds the entries with the previous
 commit (`hsE`: the current term and vote, the commit `max(prevCommit, the image's snapshot index, its
