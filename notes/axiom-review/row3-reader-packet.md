@@ -810,3 +810,82 @@ at `s`) are appended as before and go the same way. Not upstream-relevant: upstr
 
 **Estimate:** fork push + pin bump + retranslation and `ReadAll`'s proof: 1 session; the trusted reader's flag,
 `ref.go` and the lemma churn: 1–2 sessions; row 3's step 3 after it: 1. About 3–4 sessions in all.
+
+## R3-12 (2026-11-29): pin bump, retranslation, the reader's flag (stopped at the context budget)
+
+Branch `row3-item3-wip/2026-11-28`, worktree `/shared/etcd-grove-row3-item3`; fk-lean2 worktree
+`/home/ubuntu/eg/wt/row3-item3-wip/2026-11-28` (its `.lake/build` seeded with `cp -a --parents` from the row3-integ
+worktree's artifacts of only the 1718 modules in the import cone of the files mentioning `walFoldChkFrom`/`readEnt`:
+3.2 GB; a full seed, 67 GB, did not fit in the 33 GB free).
+
+**Done.**
+1. Pin: `etc/goose.py` etcd `rev` = `fff4e9f0605621bf4e02c53e2c9ae66107c46ace` (R3-11's fix, not yet pushed;
+   translated with `--src etcd=/shared/tmp/r3-12/etcd`, a clone checked out at it). `examples/**/go.mod` replace lines
+   moved to `v3.0.0-20261128235034-fff4e9f06056`; **go.sum not updated** (needs the pushed branch:
+   `notes/wal-fsext-fork/bump-go-mod.sh` with OLD/NEW set), so `etc/goose.py --check` fails until then.
+   Retranslation (`--project etcd`): only `Code/.../storage/wal.lean` changes, only `WAL.readAll.impl` (the
+   `discarded` local, its two stores, the drop branch) plus one `go:` line-number comment. Commit `a2bc156ad3`.
+2. The reader's trusted text (`WalHist.lean`; built: it compiles) and the Go fold's state (`WalEncFold.lean`,
+   `RAState.disc`, `raStep`, `goOp`, `raStep_entries`, `raStep_opDs`, `goOp_sim_ok`, new `walSnapDisc_at`/`_below`;
+   not yet compiled, the build stopped before it).
+
+### Reader trusted text: before/after
+
+Before (`WalHist.lean`):
+```lean
+def readEnt (b : Nat) (ents : List EntryM) (e : EntryM) : Option (List EntryM) :=
+  if uint.nat e.Index' ≤ b then some []
+  else if uint.nat e.Index' - b - 1 ≤ ents.length then some (ents.take (uint.nat e.Index' - b - 1) ++ [e])
+  else none
+def walFoldChkFrom (σ : StorContents) : WalHist → Option StorContents
+  | [] => some σ
+  | .snap m _ :: H => walFoldChkFrom (walSaveSnap σ m) H
+  | .save h es :: H => do
+      let ents ← es.foldlM (fun ents e => readEnt σ.b ents e) σ.ents
+      walFoldChkFrom { σ with hs := phsNext σ.hs h, ents := ents } H
+```
+After:
+```lean
+def readEnt (b : Nat) (st : List EntryM × Bool) (e : EntryM) : Option (List EntryM × Bool) :=
+  if uint.nat e.Index' ≤ b then some ([], false)
+  else if uint.nat e.Index' - b - 1 ≤ st.1.length then
+    some (st.1.take (uint.nat e.Index' - b - 1) ++ [e], st.2)
+  else if st.2 then some st
+  else none
+def walSnapDisc (σ : StorContents) (d : Bool) (m : SnapshotMetadataM) : Bool :=
+  if uint.nat m.Index' < σ.b then d
+  else decide (σ.commit < uint.nat m.Index') || (decide (uint.nat m.Index' = σ.b) && d)
+def walFoldChkFrom (σ : StorContents) (H : WalHist) (d : Bool := false) : Option StorContents :=
+  match H with
+  | [] => some σ
+  | .snap m _ :: H => walFoldChkFrom (walSaveSnap σ m) H (walSnapDisc σ d m)
+  | .save h es :: H => do
+      let st ← es.foldlM (readEnt σ.b) (σ.ents, d)
+      walFoldChkFrom { σ with hs := phsNext σ.hs h, ents := st.1 } H st.2
+```
+`walRead`, `walReadFrom`, `walReadAt` unchanged in text (the flag defaults to `false`, `ReadAll`'s initial value).
+Against the Go: `readEnt` is the fixed loop's entry case (`<= start`: clear, `discarded = false`; offset past the end:
+`continue` while `discarded`, else `ErrSliceOutOfRange`). `walSnapDisc` at a record of the base's index is the Go
+exactly (`snap.Index > state.Commit` sets it, else it is kept); below the base it is a no-op (the Go ignores records
+other than the start's). The one case with no Go counterpart is the fresh fold's (`walRead`'s) base moving up
+without a clear (a record above the base, within the commit): the flag goes off, because the Go reader whose start
+is that record begins with `discarded = false` and the entries above it are the old ones; this is what
+`walFoldChk_sim` (fresh fold = fixed-base fold once the newest record is reached) needs. Choice to review: the
+optional trailing argument keeps every `walFoldChkFrom σ L` in statements as is (meaning flag `false`); lemmas that
+compose folds (`walCommitLeFrom_append`, the `take n` prefixes) need the flag after the prefix and are false at
+`false` in general, so they must take it explicitly.
+
+### Build (fk-lean2, target `…storage.WalEncFold`)
+
+`WalHist` and everything up to `WalNorm` build; 7 errors in `WalNorm.lean:206-221` (the `readEnt` fold's
+new pair state), unfixed; `WalEncFold` and the rest of the cone not reached. Not started: `WalNorm` onward (the
+lemma port: `WalHistLemmas` 66 mentions, `WalLinkPure` 51, `InvWalCrashPure` 27, `WalReadAllPost`, `ReadAllPure`,
+`WalRecs*`, `WalDisk`, `WalApi`, `InvWalCrash*`, WalTester's `SimFold`/`MemberSim`/`ReadsBack`/`RefLemmas` and its
+`readEnt`/`walFoldChk` specs, about 36 files), `goOp_sim_complete` (its conclusion needs `∃ d'` for the final
+flag), `WAL__ReadAll.lean`'s loop invariant (the new local), `ref.go` and the differential runs, and the
+`axiom`-skill review of condition 2. No `sorry` added; no axiom changed.
+
+### Next session
+
+Fix `WalNorm`, then build `WalEncFold` with `etc/lean-check.py` on the host worktree (incremental), then the
+lemma files in import order; generalize the induction lemmas over `d`. Same host and worktree (`FKLEAN_HOST=fk-lean2`).
