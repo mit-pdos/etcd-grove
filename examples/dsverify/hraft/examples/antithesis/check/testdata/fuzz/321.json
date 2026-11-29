@@ -1,0 +1,1 @@
+{"src": "traces/chaos.ndjson.gz", "a": 1434, "mid": ["{\"boot\":\"1794544431153160842\",\"e\":\"rpc.send\",\"k\":1435,\"kind\":\"vote\",\"node\":\"raft3\",\"peer\":\"raft2\",\"req\":{\"lastLogIndex\":77,\"lastLogTerm\":3,\"term\":5},\"seq\":387}"], "b": 1435, "c": 1734, "n": 1734, "op": "perturb"}

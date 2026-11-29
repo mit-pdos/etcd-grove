@@ -1,0 +1,1 @@
+{"src": "traces/happy.ndjson.gz", "a": 1713, "mid": ["{\"boot\":\"1794544154513914289\",\"e\":\"log.store\",\"entries\":[{\"term\":2,\"type\":\"barrier\",\"value\":\"\"}],\"k\":1714,\"node\":\"raft2\",\"seq\":471}"], "b": 1714, "c": 2013, "n": 2013, "op": "perturb"}

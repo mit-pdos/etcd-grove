@@ -1,0 +1,1 @@
+{"src": "traces/chaos.ndjson.gz", "a": 5071, "mid": ["{\"boot\":\"1794544481595456761\",\"e\":\"rpc.send\",\"k\":5072,\"node\":\"raft3\",\"peer\":\"raft2\",\"req\":{\"commit\":0,\"entries\":[],\"prevLogIndex\":0,\"prevLogTerm\":0,\"term\":10},\"seq\":423}"], "b": 5072, "c": 5371, "n": 5371, "op": "perturb"}
