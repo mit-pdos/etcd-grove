@@ -41,11 +41,13 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 variable [MemStorReg GF]
 
 /-- **`bootstrap`'s restart contract at one image** (`bootstrapRestartContract`'s body at the image's
-witnesses `σ i L D M`). -/
+witnesses `σ i L D M`). (R3-34 S2, 2026-11-29) With its second case at `σ i D M`, every snapshot file
+`j Ls Ds`: the `.snap.db` recovery, which both the graceful contract (since R3-35) and the crash contract
+state in the same words. -/
 def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) : IProp GF :=
-  iprop(□ ∀ Hs : WalHist, (⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
+  iprop((□ ∀ Hs : WalHist, (⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
       storage.dbOpensOk ∧
       N + 7 + bootWB ≤ backend.wbInit ∧
@@ -66,7 +68,31 @@ def bootstrapAtR (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : Boot
         srvFilesCH cfg.DataDir' id σ Hs D }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }}))
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }})) ∗
+  (□ ∀ (Hs : WalHist) (j : w64) (Ls : List EntryModel) (Ds : backend.Data),
+    ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
+      backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
+      walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
+      storage.dbOpensOk ∧
+      N + 7 + bootWB ≤ backend.wbInit ∧
+      (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
+        ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      clusterVerLogOk Ls ∧
+      (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
+    (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
+    (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
+    {{ zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff⌝ ∗
+        bootCfgRO cfg U ∗ memStorRegAuth M ∗
+        srvFilesCH cfg.DataDir' id σ Hs D ∗
+        backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds }}
+      (App (Val (@! bootstrap)) (Val #cfg))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b }}))
 
 instance bootstrapAtR_persistent (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) (σ : StorContents) (i : w64)
@@ -93,13 +119,20 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) :
     bootstrapRestartContract (GF := GF) cfg U γ id N dir ⊢ bootstrapAtR cfg U γ id N dir σ i L D M := by
   unfold bootstrapRestartContract bootstrapAtR
-  iintro ⟨#H, -⟩
-  imodintro
-  iintro %Hs %Hp Hst Hpr
-  ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
-  · ipureintro; exact Hp
-  · iexact Hst
-  iapply Hc $$ Hpr
+  iintro ⟨#H, #H2⟩
+  isplitl
+  · imodintro
+    iintro %Hs %Hp Hst Hpr
+    ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
+    · ipureintro; exact Hp
+    · iexact Hst
+    iapply Hc $$ Hpr
+  · imodintro
+    iintro %Hs %j %Ls %Ds %Hp Hst Hpr
+    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M [] [Hst]
+    · ipureintro; exact Hp
+    · iexact Hst
+    iapply Hc $$ Hpr
 
 /-- The crash contract at an image whose records meet the WAL's read facts (the restart contract's
 `i ≤ σ.commit` puts the bootstrap log, below the index, below the commit: the crash contract's
@@ -109,15 +142,22 @@ theorem bootstrapAtR_of_crash (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) (hw : walReadFacts σ) :
     bootstrapCrashContract (GF := GF) cfg U γ id N dir ⊢ bootstrapAtR cfg U γ id N dir σ i L D M := by
   unfold bootstrapCrashContract bootstrapAtR
-  iintro ⟨#H, -⟩
-  imodintro
-  iintro %Hs %Hp Hst Hpr
-  ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
-  · ipureintro
-    obtain ⟨a1, a2, a3, a4, a5, a6, a7, -, a9⟩ := Hp.2.2.2
-    exact ⟨Hp.1, Hp.2.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, a1, a2, a3, a4, a5, a6, a7, a9⟩
-  · iexact Hst
-  iapply Hc $$ Hpr
+  iintro ⟨#H, #H2⟩
+  isplitl
+  · imodintro
+    iintro %Hs %Hp Hst Hpr
+    ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
+    · ipureintro
+      obtain ⟨a1, a2, a3, a4, a5, a6, a7, -, a9⟩ := Hp.2.2.2
+      exact ⟨Hp.1, Hp.2.1, hw, Nat.le_trans Hp.2.2.1 Hp.2.1, a1, a2, a3, a4, a5, a6, a7, a9⟩
+    · iexact Hst
+    iapply Hc $$ Hpr
+  · imodintro
+    iintro %Hs %j %Ls %Ds %Hp Hst Hpr
+    ihave Hc := H2 $$ %σ %Hs %i %D %j %Ls %Ds %M [] [Hst]
+    · ipureintro; exact Hp
+    · iexact Hst
+    iapply Hc $$ Hpr
 
 end boot
 
@@ -293,15 +333,20 @@ abbrev NewServer.specRAt : Prop :=
       (⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
-          (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64),
-          ⌜envAgree E E₀ ∧ E.authOn = false⌝ ∗
+          (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
+          (A' : List EntryModel) (D' : backend.Data),
+          -- (R3-34 S2, 2026-11-29) the restarted apply state and backend data: the image's, or, after the
+          -- `.snap.db` recovery (a revived WAL snapshot above the image's index), the snapshot file's, a
+          -- longer committed log
+          ⌜envAgree E E₀ ∧ E.authOn = false ∧
+            ((A', D') = (A, D) ∨ (A <+: A' ∧ A.length < A'.length))⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- the built part's restart form, at the restart's apply state (the KV model of `A`)
           srvBuiltR srv γA ci TM E ρ ρ.rd
-            (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
+            (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk))
-            γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A) N ∗
+            γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N ∗
           srvServeBuilt srv E cfg ∗
           srvSVRes srv E ∗
           srvMonitorCfg srv cfg ∗
@@ -311,7 +356,7 @@ abbrev NewServer.specRAt : Prop :=
           -- the lease subsystem's part, its lessor's history from the snapshot `NewLessor` recovers
           -- of the image's `lease` bucket (CP2 review finding 2: a first start's is empty)
           (∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
-            ⌜backend.bktEnts ((D.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
+            ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
               ls.length = recs.length⌝ ∗
             lease.srvInvAt false srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗

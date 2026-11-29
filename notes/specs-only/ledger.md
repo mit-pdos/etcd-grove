@@ -8,6 +8,24 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-29: `NewServer.specR` -- the `.snap.db` recovery restarts at the snapshot file's state, not the image's (row 3, R3-34 S2)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean` (`NewServer.specR`), word for word in
+  `NewServer.specRAt` (`Proof/.../NewServerRAt.lean`) and `NewServer.specC` (`Spec/.../NewServerCrash.lean`); no plan spec
+  (`SpecPlan/` has no restart `NewServer`).
+- **Defect.** The post fixed the restarted apply state to the image's `restartKV ρ.rd.kv A` and the lessor's records to the
+  image's backend data `D`. Since R3-35 the image admits a WAL snapshot above the backend's index (a revived dangling
+  record, `snapRowB2`'s second case), and then `bootstrap` opens its `.snap.db` (`RecoverSnapshotBackend`): the
+  restarted state is the snapshot file's committed log `A'` and data `Ds`, so the post is false of Go there.
+- **Evidence.** R3-34's trace (`notes/axiom-review/row3-reader-packet.md`, R3-34/R3-35 (S2)); review rev-12 (A), its Go
+  harness `r334_test.go`: gen 3's restart opens `.snap.db` 10 with the backend at 6 (`newCI=10`).
+- **Proposed change.** The post quantifies the state: `∃ A' D', ⌜envAgree E E₀ ∧ E.authOn = false ∧ ((A', D') = (A, D) ∨
+  (A <+: A' ∧ A.length < A'.length))⌝ ∗ srvBuiltR … (restartKV ρ.rd.kv A') … ∗ (lease records of D')`. Its user
+  (`newServerMode.wp_proofRestart`) takes `A'` as `memberBuiltR`'s applied log, which is already existential, and drops
+  the records' fact as before. `bootstrapAtR` (the contract at one image) gains the contract's second case at the image.
+- **Decision.** Approved as an internal spec change by worker 3ed02d4d under coordinator-E's approval of options 1+2
+  (#50 7258221404/7258317491). Untrusted; no axiom, `sorry` or top-level statement changes.
+
 ## 2026-11-29: `raft.hasUnappliedConfChanges` -- the code changed: two conf entries past `applied` also block a campaign (#63)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raft__hasUnappliedConfChanges.lean` and its plan,

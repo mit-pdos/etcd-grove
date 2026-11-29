@@ -2120,3 +2120,17 @@ snapSaved γd M`). It is kept by `walHistCertsK_snoc` through `walRecvSaved_snoc
 `snapSaved` of a dangling record after the base: the record sits at position `k + i` and is above the prefix `j`'s
 commit, which is the witness. Its `sorry` is gone. No trusted text changed.
 
+### R3-35 S2 retired (2026-11-29): the `.snap.db` restart in `NewServer.wp_proofRG`
+
+`NewServer.specR`'s post (and, word for word, `specRAt`'s and `specC`'s) quantifies the restarted state: `∃ A' D',
+⌜… ∧ ((A', D') = (A, D) ∨ (A <+: A' ∧ A.length < A'.length))⌝ ∗ srvBuiltR … (restartKV ρ.rd.kv A') … ∗ (lease records of
+D')` (ledger entry of 2026-11-29; `newServerMode.wp_proofRestart` takes `A'` as `memberBuiltR`'s log). `bootstrapAtR`
+gains the contract's second case at the image (both contracts give it). In `wp_proofRG` the `bootstrap` call is one
+non-persistent triple whose post is the restarted image at its witnesses (`i A D mb ct u`; the image's are now
+`i₀ A₀ D₀ mb₀ ct₀ u₀`), proved in both cases of `snapRowB2`; the tail is unchanged. The second case: the file from the
+directory (`snapDir_take` with the counter raised to `j + 1`, `snapRmM_take`; a later credit from the prologue's
+`wp_auto_lc 1`) or from the row (`c = σ.b + 1`); the certificate `srvImage` (auth off, `kvInv_authOn`) at the image's KV
+names (`dbImage_kv_congr`); the configuration point by `stop_imageConf`; `A <+: A'` by `srvRLogLb_prefix`; then
+`bootstrapAtR`'s second case. New law `storage.snapHeld_restart` (the take's token opened for `bootstrap`; untrusted).
+The `sorry` is gone; no trusted text changed.
+

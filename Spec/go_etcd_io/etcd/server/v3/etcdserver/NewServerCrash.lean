@@ -128,15 +128,20 @@ abbrev NewServer.specC : Prop :=
       ((⌜srv = null ∧ err ≠ GoInterface.nil⌝ ∗ threadTok) ∨
       ⌜err = GoInterface.nil⌝ ∗ threadTok ∗
         ∃ (γA : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF)
-          (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64),
-          ⌜envAgree E E₀ ∧ E.authOn = false⌝ ∗
+          (γrn : RNNames GF) (b : GoInterface) (γk : GName) (τ : SrvTr GF) (at₀ : w64)
+          (A' : List EntryModel) (D' : backend.Data),
+          -- (R3-34 S2, 2026-11-29) the restarted apply state and backend data: the image's, or, after the
+          -- `.snap.db` recovery (a revived WAL snapshot above the image's index), the snapshot file's, a
+          -- longer committed log
+          ⌜envAgree E E₀ ∧ E.authOn = false ∧
+            ((A', D') = (A, D) ∨ (A <+: A' ∧ A.length < A'.length))⌝ ∗
           srvServeStock srv E ∗
           srvWatchBuilt srv E ∗
           -- the built part's restart form, at the restart's apply state (the KV model of `A`)
           srvBuiltR srv γA ci TM E ρ ρ.rd
-            (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
+            (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A') id (srvTrKey γn γk)
               (srvTrStopK γk))
-            γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A) N ∗
+            γrn b (W64 0) at₀ (W64 0) (restartKV ρ.rd.kv A') N ∗
           srvServeBuilt srv E cfg ∗
           srvSVRes srv E ∗
           srvMonitorCfg srv cfg ∗
@@ -146,7 +151,7 @@ abbrev NewServer.specC : Prop :=
           -- the lease subsystem's part, its lessor's history from the snapshot `NewLessor` recovers
           -- of the image's `lease` bucket (CP2 review finding 2: a first start's is empty)
           (∃ (recs : List (w64 × w64 × w64)) (ls : List Loc) (mt : w64),
-            ⌜backend.bktEnts ((D.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
+            ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = recs.map lease.leaseRecEnc ∧
               ls.length = recs.length⌝ ∗
             lease.srvInvAt false srv E m (lease.recMap (recs.zip ls), ∅, lease.recTTLs mt recs)) ∗
           srvCfgFieldAddr srv go!"ClientCertAuthEnabled" ↦□ cfg.ClientCertAuthEnabled' ∗
