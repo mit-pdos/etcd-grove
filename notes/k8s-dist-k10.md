@@ -374,3 +374,44 @@ unchanged in meaning):
 - The store then sets `unkAns := False` (`k8s.Serve` always answers an `Output`), `ovAt` = the server form
   (`Output` with plain fields `o`'s and `compacted`'s result `o.compacted`), `ovRcv` = the client form.
 Estimate: ~0.5 session (Defs/DoSvc/Do/Report/serveConn proofs; builds of remote's importers).
+
+## K10-10 (2026-11-29): K10-9's fix applied (decided by etcd-grove-03); the store's wire started
+
+### Spec texts, before / after (Net/ and etcd-dist's `reportAll`; `Do.spec` (RBase) unchanged)
+
+- `RWire` (Defs.lean): new fields `ovRcv : GoInterface → O → IProp GF := ovAt` and
+  `ovRcv_persistent : ∀ v o, Persistent (ovRcv v o) := by intros; infer_instance` (instance `RWire.ovRcv_pers`).
+- `wireOk`'s `DecOut` clause: before `{{ b ↦*{dq} S.encOut o }} DecOut b {{ x ok, ⌜ok = true⌝ -∗ S.ovAt x o }}`;
+  after `... -∗ S.ovRcv x o }}`.
+- `DoSvc` (DoSvc.lean): new fields `unkOut : I → GoInterface → Prop := unkAns` and
+  `unkAns_out : ∀ i v, unkAns i v → unkOut i v := by intros; assumption`; `RBase.doSvc` sets `unkOut := unkAns`.
+- `doCodecOk`: `Unknown`'s post before `⌜S.unkAns i v⌝`, after `⌜S.unkOut i v⌝`; `IsUnknown` of an output before
+  `{{ S.ovAt v o }}`, after `{{ S.ovRcv v o }}`; `IsUnknown` of an unknown answer before `⌜S.unkAns i v⌝ -∗`, after
+  `⌜S.unkOut i v⌝ -∗`.
+- `Do.spec_svc`'s post: before `(∃ o, S.ovAt v o ∗ ⌜S.isUnk o = false⌝ ∗ Φ o) ∨ (Ψ ∗ (⌜S.unkAns i v⌝ ∨ ∃ o, S.ovAt v o
+  ∗ ⌜S.isUnk o = true⌝ ∗ Fu o))`; after the same with `S.ovRcv` for both `S.ovAt` and `S.unkOut i v` for `S.unkAns i v`.
+- `Report.spec`'s post: before `⌜ok = false⌝ ∨ (⌜ok = true⌝ ∗ ((∃ o, S.ovAt v o ∗ Φ o) ∨ ⌜S.unkAns i v⌝))`; after
+  `S.ovRcv` for `S.ovAt`.
+- `reportAll.spec` (etcd-dist client, generic over `S : RSvc`, mirrors `Report`): post before `(∃ o, S.ovAt v o ∗ Φ c
+  o)`, after `(∃ o, S.ovRcv v o ∗ Φ c o)` (and its proof's loop invariant, line 49). Mechanical: every instance
+  (`writerSvc`, the principal report) has the default `ovRcv = ovAt`; its callers built unchanged.
+
+Proof changes: `Do.lean` (a decoded `unkAns` answer goes to `unkOut` by `S.unkAns_out`), `RBase.doSvc`'s literal.
+
+### The store's wire (step 2, started)
+
+`Proof/.../k8s/dist/StoreWire.lean` (checks with `-a`; imported by nothing yet): `objBytes`, `inBytes`, `SOut` (18 plain fields +
+`Compacted`, `Pos.Countable`), `SOut.bytes`, `SOut.ofOut`, `Input.countable`, `cap63`, `SOut.isUnk`, `unkSO`,
+`storeSvc upd` (`ovAt`: a `k8s.Output` `y` with `SOut.ofOut y o.Compacted = o` and `{{ True }} compacted y.Raw
+{{ RET o.Compacted }}`; `ovRcv`: a decoded `StoreOut` with `SOut.ofOut so.Out so.Compacted = o`; `unkAns := False`;
+`unkOut i v := v = mkOk StoreOut #(unkSO i)`). `upd` is a parameter: the codec's proofs do not read it.
+
+### Handoff K10-10 (START HERE)
+
+1. Next: the codec's Spec/Proof pairs on kvremote's template (`Proof/.../etcd/dist/kvremote/{EncOutput,DecOutput,
+   EncInput,DecInput,encKV,decKV}.lean`): `encObj`/`decObj` (`objBytes`), `EncInput`/`DecInput` (`inBytes`),
+   `encOutput`/`DecOutput` (`SOut.bytes (SOut.ofOut so.Out' so.Compacted')`); then `StoreCodec`'s
+   `doCodecOk (storeSvc upd) StoreCodec()` (EncOut: `EncStoreOut` calls `compacted`, whose triple `ovAt` carries;
+   DecOut: `cap63` bytes, `[]` refused since `SOut.bytes` is nonempty; injectivity from enc's `*_append_inj`).
+   `/shared/tmp/k10/gen.py` generates the byte definitions (field lists in Go order); reuse it for the proofs.
+2. Then `storeDo_post_known`/`storeDo_post_unk` (K10-9's chain, item 4) at `storeSvc (storeUpdD ...)`.
