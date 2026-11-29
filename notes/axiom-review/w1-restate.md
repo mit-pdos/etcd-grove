@@ -142,7 +142,12 @@ Build log: `~/eg/logs/w1d-1.log` (target `Proof.go_etcd_io.etcd.server.v3.storag
    writer, as `WAL.sync.wp_core` does (`WAL__sync.lean:242`, `wp_flush … (wal.fileWi f)`), which takes the
    handle to the flushed one (`o0 + out.length`, `out = []`); then steps 1-8 unchanged over that handle
    (`Truncate.wp_specWalTail` with nothing buffered, `specCut` with nothing pending). A new callee
-   (`encoder.flush.specP`) goes through `etc/gen-link.py --walfs`.
+   (`encoder.flush.specP`) goes through `etc/gen-link.py --walfs`. **Open point:** `cut`'s spec's error
+   post is pure and carries a witness that the file system can fail (refuted under `walCov Sio`), but
+   `flush.specP`'s error case gives only `errOkOrNil err ∗ B out pend`. Either a flush over the tail writer
+   that yields such a witness (as `Truncate.wp_specWalTail`'s `¬ FsNoErrIno`; `specPNE`/`io.writerStreamPNE`
+   is the no-error writer variant `WAL__syncIdleF.lean` uses), or `WAL.cut.spec`'s error post weakened
+   for this case (an internal spec change; check its callers, `WAL.Save`'s cut arm).
 2. The trusted texts, all in one commit with their users repaired:
    - `GooseLang/Ext/Fs/Impl.lean`: the patch `/shared/tmp/w1-d/impl-rzs-removal.patch` (drafted, not applied):
      drops the header's `rzs` sentences, the field `OsFile.rzs`, `OsChangeKind.isResize` (used only by
