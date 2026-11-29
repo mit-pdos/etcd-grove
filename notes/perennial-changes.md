@@ -17,6 +17,27 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `go.Semantics` proved `False`: `min`/`max` at every arity, builtins' `_underlying` equations (2026-11-29, mit-pdos/perennial#718, #719; etcd-grove#65)
+
+- **Limitation.** At Perennial `284d1037f`, `PredeclaredSemantics.min_unfold`/`max_unfold` held at every
+  arity although `min.impl t n`/`max.impl t n` are `LitPoison` unless `n = 2` (#718), and
+  `append_underlying`/`copy_underlying`/`clear_underlying`/`make{1,2}_underlying` equated a builtin at a
+  named slice (channel) type with the one at its underlying type although the slice rules' closures name
+  the type (#719). Each made the semantics classes prove `False`, so every theorem with a `[go.Semantics]`
+  premise held vacuously.
+- **Who needs it.** Every result here.
+- **Workaround here.** None (a soundness fix cannot be worked around).
+- **Proposed change.** Perennial branch `fix-718-719/2026-11-30` (`fc87579a1`; approved by Upamanyu):
+  `min_unfold`/`max_unfold` at two arguments only (`FuncUnfold min [t, t] (min.impl t 2)`); the
+  `append`/`copy`/`clear`/`make1`/`make2` `_underlying` equations deleted, `make1_map`/`make2_map` (and
+  `wp_map_make1`/`wp_map_make2`) at any `t` with `[t ↓u go.MapType k v]`; regression tests
+  `Perennial/Tests/{MinMaxArity,NamedSliceBuiltins}.lean` (the issues' proofs of `False` under
+  `fail_if_success`). This repository's uses rewritten on branch `perennial-718-719/2026-11-30`:
+  `type_args := [go.uint64, go.uint64]` (9 lines, k8s etcd3); the 19 `rw [go.make{1,2}_underlying, go.is_underlying …]`
+  lines deleted (`wp_map_make*` applies at the named map type).
+- **Status.** Prepared and gated, not landed. (`len`/`cap`/`delete`/`make3_underlying` remain; every rule
+  they lead to already takes `[t ↓u …]`, so they are candidates for deletion.)
+
 ### `reflectExt` has no crash interpretation (2026-11-28, reflect-ext, branch `reflect-ext/2026-11-27`)
 
 - **Limitation.** Perennial's reflection extension (`GooseLang/Ext/Reflect/{Impl,Specs}.lean`, on its

@@ -937,7 +937,6 @@ theorem mvcc.watchableStore.notify.wp_proof
   have hok_live : ∀ w, (σ.Ws !! w).isSome → (σ.ST !! w).isSome :=
     fun w h => Hok.live_st w (Or.inl h)
   wp_auto
-  rw [go.make1_underlying, go.is_underlying (t := watcherBatch.ty)]
   wp_apply (wp_map_make1 (K := Loc) (V := Loc)) as %vm Hvm
   (try wp_auto)
   wp_apply (hNWB (syncedAddr s) σ.Ws σ.ST evs dq es evm) $$ [$Hsynced Hst $Hevs $HevIs]

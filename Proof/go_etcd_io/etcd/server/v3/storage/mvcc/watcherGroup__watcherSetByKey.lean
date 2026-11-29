@@ -204,7 +204,6 @@ theorem mvcc.watcherGroup.watcherSetByKey.wp_proof
   -- the copy case: a fresh set, the union of the key's set and the ranges' sets
   rw [_root_.decide_eq_false hB]
   wp_auto
-  rw [go.make1_underlying, go.is_underlying (t := watcherSet.ty)]
   wp_apply (wp_map_make1 (K := Loc) (V := Unit)) as %mret Hret
   simp only
   wp_apply wp_map_lookup1 $$ Hkm as Hkm

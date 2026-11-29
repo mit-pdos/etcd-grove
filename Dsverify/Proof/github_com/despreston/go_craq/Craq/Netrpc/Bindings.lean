@@ -828,7 +828,6 @@ theorem newArg_FwdPropagate (L : SrvCodecLaws (GF := GF)) (I : ArgFacts) (Hlen :
   wp_func_call
   wp_call
   wp_auto
-  rw [go.make1_underlying, go.is_underlying (t := transport.PropagateResponse.ty)]
   wp_apply (wp_map_make1 (K := GoString) (V := GoSlice) _ _) as %mp0 Hmp0
   (try wp_auto)
   iexists _
@@ -956,7 +955,6 @@ theorem newArg_BackPropagate (L : SrvCodecLaws (GF := GF)) (I : ArgFacts) (Hlen 
   wp_func_call
   wp_call
   wp_auto
-  rw [go.make1_underlying, go.is_underlying (t := transport.PropagateResponse.ty)]
   wp_apply (wp_map_make1 (K := GoString) (V := GoSlice) _ _) as %mp0 Hmp0
   (try wp_auto)
   iexists _
