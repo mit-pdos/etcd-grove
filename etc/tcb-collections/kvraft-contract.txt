@@ -1,0 +1,11 @@
+# kvraft-contract (examples/raft/kvraft in contract mode, RunNodeContract, nodecontract.go; #64 M5,
+# notes/kvraft-contract-design.md section 4; the part KvRaft/): the top-level robustness theorem
+# `kvraft_contract_robust` (KvRaft/Proof/.../raft/kvraft/cmd/kvraft_contract/TopLevelRobustness.lean),
+# kvraft's statement with RunNodeContract for RunNode, over kvraft's extensions [netExt, fsExt]. Until
+# runContract's proof lands (with persistEntries' and splitAllowed's), it takes `runContract_pending`
+# (kvraft's Link: `h_kvraft_runContract`, section links_pending). The baseline is filled after the merge.
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/kvraft-contract.txt            what it rests on
+#   etc/tcb-report.py --collection etc/tcb-collections/kvraft-contract.txt --check    against the lines below
+#   etc/tcb-report.py --collection etc/tcb-collections/kvraft-contract.txt --check --update
+roots ^KvRaft/Proof/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/cmd/kvraft_contract/TopLevelRobustness\.lean$
