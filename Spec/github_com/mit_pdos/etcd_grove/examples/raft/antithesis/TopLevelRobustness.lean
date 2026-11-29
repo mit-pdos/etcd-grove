@@ -94,7 +94,7 @@ goroutines), so its `nodesWg` slot is lent (`sync.tokJoin`) and the proof charge
 for its token and once for its slot, for up to 5 node goroutines (the most servers a mode draws).
 The bound returns to `2 ^ 31` once Perennial has thread ids separate from thread tokens
 (mit-pdos/perennial#716; `notes/perennial-changes.md`, "Thread ids separate from thread tokens";
-approved by Upamanyu 2026-11-28, mit-pdos/etcd-grove#33).
+approved by the project lead 2026-11-28, mit-pdos/etcd-grove#33).
 
 **Trust.** The Goose translations of the harness, `check`, raft and the standard library; the
 package assumptions above; the axioms the proof reaches (`etc/tcb-collections/antithesis.txt`):

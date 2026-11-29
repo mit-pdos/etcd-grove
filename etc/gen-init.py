@@ -39,6 +39,12 @@ translation, and `Closures.lean`, the func literals its package fact names (`DAG
   etc/gen-init.py            regenerate every file
   etc/gen-init.py --check    exit 1 if a file differs from what would be generated
   etc/gen-init.py PKG...     regenerate these packages (Lean names, `go_etcd_io.etcd.pkg.v3.wait`)
+  etc/gen-init.py --list     print the paths of every file it generates (writes nothing)
+
+In an exported proving challenge (`etc/dsv/kitgen.py --export-challenge`), the generated files the
+export leaves out (the other kits' linking modules, `InitLinked.lean`: their proofs), which its
+`CHALLENGE.txt` lists as `left-gen-init: PATH`, are neither written nor checked while absent; every
+other generated file is, as here.
 """
 import glob, json, os, re, sys, types
 
@@ -7055,6 +7061,14 @@ def main(argv):
             for path, txt in outs]
     outs += [part_copy(path, txt, root) for root, (inits, _) in PARTS.items()
              for path, txt in outs if path in part_paths(inits)]
+    if '--list' in argv:
+        for path, _ in outs:
+            print(path)
+        return
+    # an exported challenge's left-out generated files (the module docstring): skipped while absent
+    if os.path.exists('CHALLENGE.txt'):
+        left = set(re.findall(r'(?m)^left-gen-init: (\S+)$', open('CHALLENGE.txt').read()))
+        outs = [(path, txt) for path, txt in outs if not (path in left and not os.path.exists(path))]
     # the files of the parts' that are now the main tree's (`shared_inits`), and the parts' former
     # copies of `PkgInitExt` (L1, 2026-11-24): stale, to delete
     if full:

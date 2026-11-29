@@ -7,7 +7,7 @@
 net extension, rafthttp across machines; #24/#18) is to prove, stated as `StartMember.spec` with the
 single-process network replaced by S5's names (`dist/S5Draft.lean`). Its exact form is to be agreed with
 proving session 2 with S5Draft's other member-side fields; until then nothing outside the member boots'
-internal lemmas takes it, and no top-level statement does (Upamanyu, 2026-11-24).
+internal lemmas takes it, and no top-level statement does (the project lead, 2026-11-24).
 
 **What changes from `StartMember.spec`** (`Spec/.../examples/lib/etcdstart/StartMember.lean`):
 * no network names `γn` in the premises (`γn.N = srvNet γ`, `γn.dir = dir` dropped): the network across

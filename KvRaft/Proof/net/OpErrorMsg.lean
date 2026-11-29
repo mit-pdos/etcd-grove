@@ -1,7 +1,7 @@
 -- The copy for the part `KvRaft/` of `Net/Proof/net/OpErrorMsg.lean` (etc/copy-part.py; rerun it, do not edit).
 /-
 `(*OpError).Error()` over Go's own code (`OpError.Error.impl`, `net.go`), under `opErrOk` (D2,
-precondition approved by Upamanyu): a message of Go's form, its operation, some string (the network
+precondition approved by the project lead): a message of Go's form, its operation, some string (the network
 and the addresses), `": "`, the error's message (`opErrMsg`, `wp_OpError_Error`). The callees are
 translated Go but for `TCPAddr.String` (the model's arbitrary string) and `syscall.Errno.Error`
 (translated: some string, given `syscall`'s package fact, `errno_stringMethodSpecLe`; so

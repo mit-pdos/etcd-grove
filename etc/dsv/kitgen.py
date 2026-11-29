@@ -1297,6 +1297,29 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
         shutil.copy2(s, d)
         if f == 'etc/dsv/README.md':
             open(d, 'w').write(strip_experiment_section(open(s).read()))
+    # the checks' data in the challenge's terms: tier-check's lists without the left-out modules (it
+    # refuses a listed module the tree lacks), and gen-init's outputs the export left out (another
+    # kit's `InitLinked`: a linking module, its proof), which CHALLENGE.txt lists for gen-init to skip
+    exported = {f[:-5].replace('/', '.') for f in files if f.endswith('.lean') and f not in left} | \
+        {proof_module(kg), kitlibs_module(kg), kitlibs_instance_module(kg)}
+    tier_left = []
+    for tf in ('etc/tier-linking.txt', 'etc/tier-baseline.txt'):
+        d = os.path.join(dest, tf)
+        if not os.path.exists(d):
+            continue
+        keep = []
+        for line in open(d):
+            mods = line.split('#', 1)[0].split()
+            if line.startswith('#') or all(x in exported for x in mods):
+                keep.append(line)
+            else:
+                tier_left.append(f'{tf}: {line.split("#", 1)[0].strip()}')
+        open(d, 'w').write(''.join(keep))
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'etc', 'gen-init.py'), '--list'], cwd=ROOT,
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f'kitgen: etc/gen-init.py --list failed:\n{r.stderr}')
+    gen_left = sorted(p_ for p_ in r.stdout.split() if p_ in left)
     # the skill from another revision
     skill_tree = 'none'
     if skill:
@@ -1350,6 +1373,8 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
                  f'statement: kitlibs\n')
         for f in omitted:
             fh.write(f'omitted: {f}\n')
+        for f in gen_left:
+            fh.write(f'left-gen-init: {f}\n')
     # the lab's files (outside the agent's tree): the comparator's, and the manifest
     c = os.path.join(lab, 'comparator')
     os.makedirs(c, exist_ok=True)
@@ -1400,6 +1425,8 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
             fh.write(f'other {m} {why} {tiers[m]}\n')
         for f, why in sorted(left.items()):
             fh.write(f'left {f} ({why})\n')
+        for x in tier_left:
+            fh.write(f'left {x} (names a left-out module)\n')
         fh.write(f'left etc/dsv/README.md#{EXPERIMENT_SECTION[3:]} (the section on the experiment scripts: '
                  f'stripped from the exported README)\n')
     return allow, others, left, omitted

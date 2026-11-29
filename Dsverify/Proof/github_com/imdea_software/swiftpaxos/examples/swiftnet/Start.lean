@@ -10,7 +10,7 @@ the replicas' peer wildcards `replicaLis`), allocate
   link invariant), the SwiftPaxos names, invariant, client and replica shares and prediction
   tokens (`sp.alloc`);
 * the net/rpc world: the raw world `W₀ = ⟨services γc γm, γw⟩`, the kit's world its HTTP form
-  `RpcHttpAddr.httpW W₀` (Upamanyu's EPaxos review, 1), the latter's connection registry
+  `RpcHttpAddr.httpW W₀` (the project lead's EPaxos review, 1), the latter's connection registry
   (`regInv`, at `W₀`'s name: `httpW_reg`);
 * remote's store's ghost variable `γk` at the model's initial state (half `sysK γk`, which the
   top level hands to remote's pending library, half to the link invariant `linkInv γ γk`);

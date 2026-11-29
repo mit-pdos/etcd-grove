@@ -30,7 +30,7 @@ at a fixed slot of its `netDistGF`).
 * `replicaSvc`: `"Ping"` and `"BeTheLeader"`, whose answers carry nothing.
 Both accept error answers (`withErr`): `Net/`'s server answers a request it cannot dispatch or
 decode with its own error, and `srvServes` asks `errOk` (today: every non-empty message) of every
-service. When upamanyus lands `errOk`'s restriction to the server's own messages (`srvErrMsg`,
+service. When the project lead lands `errOk`'s restriction to the server's own messages (`srvErrMsg`,
 answer A2/C3 on #24), `withErr`'s second half shrinks to those.
 
 **Addresses** (the kit's, `kit.go`): the master's net/rpc at `127.0.0.1:7501` (listener `":7501"`),
