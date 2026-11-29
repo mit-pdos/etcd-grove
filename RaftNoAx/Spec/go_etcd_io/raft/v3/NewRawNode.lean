@@ -117,7 +117,7 @@ abbrev NewRawNode.spec : Prop :=
     (max (uint.nat σ.prev.index') (uint.nat cv.Applied')) →
   -- (2026-11-29) `newRaft`'s: a stored commit below the base is raised to it (`committedAfter`)
   (HsEmpty hs ∨ uint.Z hs.Commit' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int)) →
-  -- (2026-11-29) `newRaft`'s term raise (`termAfter`) does not fire: the last entry's term is at
+  -- (2026-11-29) `newRaft`'s term raise (`raisedTerm`) does not fire: the last entry's term is at
   -- most the stored one (a restart's, from `durPers`; a fresh storage's, `0`)
   uint.Z (plogLast σ.prev σ.ents).term' ≤ uint.Z hs.Term' →
   (cv.Applied' = W64 0 ∨ uint.Z σ.prev.index' ≤ uint.Z cv.Applied' ∧

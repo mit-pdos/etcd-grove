@@ -1008,20 +1008,20 @@ theorem newRaft.wp_proof
     -- `if lastID.term > r.Term { r.Term, r.Vote = lastID.term, None }` (2026-11-29, the fork's step
     -- 1): both arms at the raised term and vote
     subst HlID
-    wp_join iprop(«$r0_ptr».[raft, go!"Term"] ↦ termAfter (plogLast σ.prev σ.ents) hs ∗
-        «$r0_ptr».[raft, go!"Vote"] ↦ voteAfter (plogLast σ.prev σ.ents) hs ∗ r_ptr ↦ «$r0_ptr» ∗
+    wp_join iprop(«$r0_ptr».[raft, go!"Term"] ↦ raisedTerm (plogLast σ.prev σ.ents) hs ∗
+        «$r0_ptr».[raft, go!"Vote"] ↦ raisedVote (plogLast σ.prev σ.ents) hs ∗ r_ptr ↦ «$r0_ptr» ∗
         lastID_ptr ↦ plogLast σ.prev σ.ents)
       with [H_Term H_Vote r lastID] as ⟨H_Term, H_Vote, r, lastID⟩
     · have Hif' : uint.Z hs.Term' < uint.Z (plogLast σ.prev σ.ents).term' := Hif
-      rw [show termAfter (plogLast σ.prev σ.ents) hs = (plogLast σ.prev σ.ents).term' by
-          unfold termAfter; rw [if_pos Hif'],
-        show voteAfter (plogLast σ.prev σ.ents) hs = W64 0 by unfold voteAfter; rw [if_pos Hif']]
+      rw [show raisedTerm (plogLast σ.prev σ.ents) hs = (plogLast σ.prev σ.ents).term' by
+          unfold raisedTerm; rw [if_pos Hif'],
+        show raisedVote (plogLast σ.prev σ.ents) hs = W64 0 by unfold raisedVote; rw [if_pos Hif']]
       simp only [None']
       wp_auto
       iframe
       ipureintro; rfl
     · have Hif' : ¬ uint.Z hs.Term' < uint.Z (plogLast σ.prev σ.ents).term' := Hif
-      rw [termAfter_noop _ _ (by omega), voteAfter_noop _ _ (by omega)]
+      rw [raisedTerm_noop _ _ (by omega), raisedVote_noop _ _ (by omega)]
       try wp_auto
       iframe
     -- `if c.Applied > 0 { raftlog.appliedTo(c.Applied, 0) }`: both arms at the applied index `ap`
@@ -1087,8 +1087,8 @@ theorem newRaft.wp_proof
     ihave #Hsc0 : qSrcs (GF := GF) sn ([] ++ []) (· ∈ ([] : List SnapTrip)) $$ []
     · rw [List.append_nil]; iapply qSrcs_nil
     let rv2 : raft :=
-      { id' := cv'.ID', Term' := termAfter (plogLast σ.prev σ.ents) hs,
-        Vote' := voteAfter (plogLast σ.prev σ.ents) hs, readStates' := slice.nil, raftLog' := l,
+      { id' := cv'.ID', Term' := raisedTerm (plogLast σ.prev σ.ents) hs,
+        Vote' := raisedVote (plogLast σ.prev σ.ents) hs, readStates' := slice.nil, raftLog' := l,
         maxMsgSize' := cv'.MaxSizePerMsg', maxUncommittedSize' := cv'.MaxUncommittedEntriesSize',
         trk' := { tv0 with Config' := cfgv, Progress' := prsm }, state' := StateFollower,
         isLearner' := bl, msgs' := slice.nil, msgsAfterAppend' := slice.nil, lead' := W64 0,
@@ -1126,7 +1126,7 @@ theorem newRaft.wp_proof
         storage := interface.ok si, ksn := [], sn := sn, fl := σ1.fl, sg := σ.sg,
         dtk := uint.nat (committedAfter σ.prev hs) }
     let s2 : NState :=
-      { term := termAfter (plogLast σ.prev σ.ents) hs, vote := voteAfter (plogLast σ.prev σ.ents) hs,
+      { term := raisedTerm (plogLast σ.prev σ.ents) hs, vote := raisedVote (plogLast σ.prev σ.ents) hs,
         lead := W64 0, role := .follower, votes := ∅,
         outbox := [], stepfn := func.nil, ticking := false, progress := prs, log := l, logst := ls2,
         prvals := pvs, prevote := cv.PreVote', gh := { sn := sn }, isLearner := bl,
@@ -1190,7 +1190,7 @@ theorem newRaft.wp_proof
     ipureintro
     refine ⟨⟨rfl, rfl⟩, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl,
       rfl, rfl, rfl, rfl, rfl, rfl, HpSDR, ?_, rfl, rfl⟩
-    · show (if s2.term = s2.term then s2.vote else W64 0) = voteAfter (plogLast σ.prev σ.ents) hs
+    · show (if s2.term = s2.term then s2.vote else W64 0) = raisedVote (plogLast σ.prev σ.ents) hs
       simp only [↓reduceIte]
       rfl
     · show ap = w64Max σ.prev.index' ap
@@ -1665,7 +1665,7 @@ theorem newRaft.wp_proof
     have HlT0 : uint.Z (plogLast σ.prev σ.ents).term' ≤ uint.Z hs.Term' := by
       rw [Hp0, He0]; show uint.Z (W64 0) ≤ _; have := word.unsigned_range hs.Term'
       have : uint.Z (W64 0) = 0 := rfl; omega
-    rw [termAfter_noop _ _ HlT0, voteAfter_noop _ _ HlT0]
+    rw [raisedTerm_noop _ _ HlT0, raisedVote_noop _ _ HlT0]
     refine ⟨⟨rfl, rfl⟩, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl,
       rfl, rfl, rfl, rfl, rfl, rfl, HpSDR, ?_, rfl, rfl⟩
     · show (if s2.term = s2.term then s2.vote else W64 0) = hs.Vote'

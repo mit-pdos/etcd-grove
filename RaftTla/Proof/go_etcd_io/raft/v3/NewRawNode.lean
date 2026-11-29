@@ -72,7 +72,7 @@ theorem NewRawNode.wp_proof
   wp_apply wp_hardState r cv.ID' s $$ Hcore as %hp ⟨#Hhp, Hcore⟩
   ihave #Hhp := hsROC_hsRO _ _ $$ Hhp
   ihave Hphys := Hpb $$ Hcore
-  rw [termAfter_noop _ _ HlT, voteAfter_noop _ _ HlT] at Hpost
+  rw [raisedTerm_noop _ _ HlT, raisedVote_noop _ _ HlT] at Hpost
   obtain ⟨Hwf, Ht, Hv, Hl, Hr, Hvs, Ho, Hpv, Hcq, Hp, Hse, Hue, Hsd, Hcm, Hap, Happ', Hun, Hsn, Hsg', Hlsn, Hgh,
     Hrst, Hrpd, Hsdr', Hdom, Hdtk, Hksn⟩ := Hpost
   have Hrel : NStateRel s (restartPState hs σ) :=

@@ -57,9 +57,9 @@ are, in order:
 `ownRaftPhys` over the voter set, at a state that is `NStateWf` (ready for `Step`), a
 follower with no leader, an empty tally and an empty outbox, whose `term` and `vote` are
 the persisted `HardState`'s, raised to the last entry's term with no vote when that is above it
-(`termAfter`, `voteAfter`: the fork's step 1, 2026-11-29); its commit the stored one raised to the
+(`raisedTerm`, `raisedVote`: the fork's step 1, 2026-11-29); its commit the stored one raised to the
 base (`committedAfter`). A caller that knows the raises do not fire rewrites with
-`termAfter_noop`, `voteAfter_noop`, `committedAfter_noop`. For a fresh storage (`hs` empty) that is
+`raisedTerm_noop`, `raisedVote_noop`, `committedAfter_noop`. For a fresh storage (`hs` empty) that is
 `NStateRel s initPState` (`newRaft_post_init`, Rocq `election.v`): the struct `newRaft`
 builds refines the protocol state `ownRaftGhost_alloc` starts every node in.
 
@@ -120,23 +120,23 @@ def committedAfter (prev : entryID) (hs : HardStateM) : w64 :=
 /-- (2026-11-29, the fork's step 1) The term `newRaft` restarts at: the persisted `HardState`'s,
 raised to the last entry's term `last.term` (`lastEntryID()`, the base's on an empty log) when
 below it (entries written, the `HardState` of their term lost). -/
-def termAfter (last : entryID) (hs : HardStateM) : w64 :=
+def raisedTerm (last : entryID) (hs : HardStateM) : w64 :=
   if uint.Z hs.Term' < uint.Z last.term' then last.term' else hs.Term'
 
 /-- (2026-11-29) The vote `newRaft` restarts with: none (`0`) when the term is raised
-(`termAfter`), else the persisted `HardState`'s. -/
-def voteAfter (last : entryID) (hs : HardStateM) : w64 :=
+(`raisedTerm`), else the persisted `HardState`'s. -/
+def raisedVote (last : entryID) (hs : HardStateM) : w64 :=
   if uint.Z hs.Term' < uint.Z last.term' then W64 0 else hs.Vote'
 
 /-- The term raise does not fire when the last entry's term is at most the stored one. -/
-theorem termAfter_noop (last : entryID) (hs : HardStateM)
-    (h : uint.Z last.term' ≤ uint.Z hs.Term') : termAfter last hs = hs.Term' := by
-  unfold termAfter; rw [if_neg (by omega)]
+theorem raisedTerm_noop (last : entryID) (hs : HardStateM)
+    (h : uint.Z last.term' ≤ uint.Z hs.Term') : raisedTerm last hs = hs.Term' := by
+  unfold raisedTerm; rw [if_neg (by omega)]
 
 /-- The vote is kept when the term raise does not fire. -/
-theorem voteAfter_noop (last : entryID) (hs : HardStateM)
-    (h : uint.Z last.term' ≤ uint.Z hs.Term') : voteAfter last hs = hs.Vote' := by
-  unfold voteAfter; rw [if_neg (by omega)]
+theorem raisedVote_noop (last : entryID) (hs : HardStateM)
+    (h : uint.Z last.term' ≤ uint.Z hs.Term') : raisedVote last hs = hs.Vote' := by
+  unfold raisedVote; rw [if_neg (by omega)]
 
 /-- The commit raise does not fire for a stored commit at or above the base. -/
 theorem committedAfter_noop (prev : entryID) (hs : HardStateM) (hn : ¬ HsEmpty hs)
@@ -230,9 +230,9 @@ abbrev newRaft.spec : Prop :=
       R' ∗ ownRaftPhysC cs'.cfg r cv.ID' s ∗
       c ↦ cv' ∗ ⌜cv'.AsyncStorageWrites' = cv.AsyncStorageWrites'⌝ ∗
       ⌜NStateWf s ∧
-        -- (2026-11-29) the stored term and vote, raised to the last entry's term (`termAfter`)
-        s.term = termAfter (plogLast σ.prev σ.ents) hs ∧
-        s.vote = voteAfter (plogLast σ.prev σ.ents) hs ∧
+        -- (2026-11-29) the stored term and vote, raised to the last entry's term (`raisedTerm`)
+        s.term = raisedTerm (plogLast σ.prev σ.ents) hs ∧
+        s.vote = raisedVote (plogLast σ.prev σ.ents) hs ∧
         s.lead = W64 0 ∧ s.role = .follower ∧
         s.votes = ∅ ∧ s.outbox = [] ∧
         s.prevote = cv.PreVote' ∧
