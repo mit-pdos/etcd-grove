@@ -643,6 +643,46 @@ noncomputable instance Status_access_store_Stats (l : Loc) (v : github_com.mit_p
 end def_
 end Status
 
+namespace ContractNode
+section def_
+
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Assumptions]
+
+noncomputable instance ContractNode_typed_pointsto :
+    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ContractNode where
+  typedPointstoDef l v dq := iprop(
+    "n" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ContractNode go!"n" l) v.n' dq ∗
+    "_" ∷ True)
+  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
+  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
+  typedPointsto_agree := by solve_typed_pointsto_agree
+
+noncomputable instance ContractNode_into_val_typed :
+    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ContractNode github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ContractNode.underlying := by
+  solve_into_val_typed_struct
+
+noncomputable instance ContractNode_access_load_n (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ContractNode) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ContractNode go!"n" l) v.n' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ContractNode go!"n" l) v.n' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance ContractNode_access_store_n (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ContractNode) (n' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ContractNode go!"n" l) v.n' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ContractNode go!"n" l) n' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with n' := n' } : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ContractNode) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+end def_
+end ContractNode
+
 namespace received
 section def_
 
