@@ -392,3 +392,40 @@ through `sync.spec` today: give it its own route, `TailMetaW.synced` needs only 
 **Next:** §8's steps (2)-(6) (strict `PastZ`; `WinShape`'s resize case past the stream, `snoc` from `g.om.rz = []`
 via the handle at the commit, `HandleAppend`/`WAL__SaveSnapshot`'s `walTail_append`; `WinCrash`/`WinCrashW`; delete
 the old-order lemmas), then W1 step 1. Build `…storage.wal.Link` and the WAL tester's leaves at the end.
+
+## 11. W1-J (2026-11-29): the commit's `rz = []` threaded; START HERE for the next agent
+
+**UNCOMMITTED, does not build yet** (session hit its context stop; the Lean edits are left in the worktree
+`/shared/etcd-grove-w1b`, and synced to fk-lean2's worktree, both uncommitted; `git diff` shows them, 8 files).
+Build `~/eg/logs/w1j-1.log` (targets `WAL__Save`, `WAL__SaveSnapshot`): `Handle`, `Abs`, `SaveAbs` compile; the
+first failure is `AppendPure.lean:104`: `List.getLast?_append_of_ne_nil` does not exist (in `walsOk_append`'s
+`hrzF`: `(pg ++ segs).getLast? = segs.getLast?` for `segs ≠ []`; use `List.getLast?_append` and
+`List.getLast?_eq_some_getLast`/`Option.or`, or prove it by `cases segs.getLast?`). `Append`, `HandleAppend`,
+`WAL__Save`, `WAL__SaveSnapshot` are not yet checked past it (watch: `mem_segsAll` (CrashPure) and
+`parked_osMeta_agree` (Parked) may not be imported by `Append.lean`). Internal only: no trusted text, no
+axiom/sorry/opaque. What the edits do:
+- §10 step (1), strict `PastZ` on the written tail: `PastZ.strict` (with `NoRzW`, only `(0, 0)` past `hi`) and
+  `TailMetaW.pastZ0` (`Handle.lean`). No new conjunct: `PastZ ∧ NoRzW` already is the strict form.
+- §10 step (2), the commit half: the commit learns `g0.om.rz = []` of the layout's tail from the handle.
+  `segResF_meta`/`segsResF_meta` (`Append.lean`: an idle segment's invariant half agrees with a held
+  `osMeta`); `walInvBody_append`/`walTail_append` take the handle's `osMeta ino (½) m` (given back), `tg`'s
+  inode `= ino`, its flight `= none` and `m.rz = []`; `walsOk_append` and `walAbsD_snoc` take
+  `∀ g, lay.segs.getLast? = some g → g.om.rz = []` (`walsOk_append` passes it to the `unpurge` layout too);
+  `WinCands.snoc` takes `g.om.rz = []` (named `_hrz`: unused until `WinShape` is restricted).
+  `walHandleIn_append` takes `htm : ∀ m bs, tm m bs → NoRzW m` (`WAL__Save`: `TailMetaW.noRz`);
+  `WAL__SaveSnapshot` passes `TailMeta.noRz`.
+- Checked (W1-I's reading): `cut`'s own fdatasync makes no commit: `walTail_append`'s only callers are
+  `walHandleIn_append` (`Save`, under `TailMetaW`) and `WAL__SaveSnapshot` (under `TailMeta`); `WAL__syncCut`
+  calls none. So no commit runs under `TailMetaT`.
+
+**Not done: `WinShape`'s resize case restricted to past the stream (`S.length ≤ b`).** `WinShape.snoc` then
+needs `rz = []` (`WinCands.snoc` has it now); `WinW.snoc` needs nothing (`b < S.length`). The producers of the
+resize case must then show the zeros lie past the stream: `WinCands.rz` (`RzW1.lean`, premise `S.length ≤ wr`
+suffices since its bytes are `≥ wr`) through `walAbsD_rzStartH`'s four callers:
+(a) `rzStart_pureK` (`TailCrashRep.lean:774`, `cut`'s truncate via `TruncSup`): has `S.length = lay.wr` only
+under `ok ≠ none`; (b) `rzStart_pure`'s `TailZeros` branch (`ok = none`, and `TailCrashRep:745`'s first arm):
+**no stream fact** — check what `ok = none` is (`ReadAll`'s registration? `TailZK`) and whether `S.length ≤ wr`
+holds there or the restriction must be `S.getD b 0 = 0` instead (enough for `TailShape.pos`: `X b = S.getD b 0`);
+(c) `RzRep.walAbsD_rzStartT` (Repair); (d) `RzGrow.rzGrow_pure` (`ZeroToEnd`'s growth back). Also
+`PastZ.winShape` (`Handle.lean`; give it `NoRzW`, its one user `TailStepW.lean:335` is the writer past the
+size) and `TailFinW.lean:246`. Then §10 (3)-(5) as before.
