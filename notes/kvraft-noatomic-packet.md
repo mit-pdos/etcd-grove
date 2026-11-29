@@ -111,3 +111,12 @@ prefixes of a `Ready`'s entries; with #64's, the entries apart from the HardStat
 
 **Not covered:** a term or vote change torn from its entries (tier 2: the lag disjunct, the message fact); a cut
 whose `CutOk` fails (written whole); a torn record within an entry (out of scope, as decided).
+
+## 5. kvraft's own invariants (internal; for review)
+
+`KdFileOk`'s `prev ≤ commit` became `snap ≤ max prev commit` (a file left after write 1 has its commit below the log's
+start); `dmu`'s hard-state ghost holds the driver's hard state with the image's below it (after a restart raft's is
+`σ.rhs`, the image keeps the stored commit); the file record of a write's window holds `readyEnterAt … wp` and the
+write's move (cut further or enter), which the boot after a crash applies (`readyEnterAt_crash`/`_crashCut`) or
+discards (`nodeCrash`); the `dmu` phase is `idle` only. Proofs: `SplitDefs`/`SplitPlan` (each image's durable state),
+`splitImages`, `Storage.saveReady`, `Replica.run`; `persistEntries`/`entriesHardState`/`ContractLemmas` deleted.
