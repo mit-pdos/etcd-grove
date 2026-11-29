@@ -192,6 +192,41 @@ def AsOfOne (f f' : OsFile) (o len : Nat) : Prop := AsOfW f.cand f'.cache (W1Byt
 **after:** `{ f with cand := … }`. **The pin, before:** `fff4e9f06`; **after:** `7de60dd3c` (diff: `cut` calls
 `w.encoder.flush()` before `Seek(0, Current)`; `cut_flush_test.go` added).
 
+**W1 step 1 (W1-M, 2026-11-29): W1 without the resize stamps.** `W1.lean`'s trusted text, before/after
+(the header rewritten to the approved English, with a note that until step 2 the core still includes the
+`Type` field, bytes 8-9; `AsOfW.not_rz_window` deleted; `of_last`/`split_zero` without their `∉ rz` premises).
+Before (saved: `/shared/tmp/w1-m/before/W1.lean`):
+```lean
+def AsOfW (cs : Nat → Cands) (rz : List Nat) (v : Nat → w8) (o len : Nat) : Prop :=
+  (∀ b, o ≤ b → b < o + len → v b = valAt (cs b) 0) ∨
+  ∃ n, 0 < n ∧ ∀ b, o ≤ b → b < o + len →
+    ∃ p, latestAt (cs b) n = some p ∧ v b = p.1 ∧ 0 < p.2 ∧ p.2 ∉ rz
+
+def AsOfOne (f f' : OsFile) (o len : Nat) : Prop := AsOfW f.cand f.rzs f'.cache o len
+```
+After:
+```lean
+def AsOfW (cs : Nat → Cands) (v : Nat → w8) (o len : Nat) : Prop :=
+  (∀ b, o ≤ b → b < o + len → v b = valAt (cs b) 0) ∨
+  ∃ n, 0 < n ∧ ∀ b, o ≤ b → b < o + len →
+    ∃ p, latestAt (cs b) n = some p ∧ v b = p.1 ∧ 0 < p.2
+
+def AsOfOne (f f' : OsFile) (o len : Nat) : Prop := AsOfW f.cand f'.cache o len
+```
+`W1` itself is unchanged in text (`∀ … p ∈ acceptsFiles C fs 0#32, … AsOfOne f f' p.2 (frameCore …)`); it
+no longer reads `OsFile.rzs`. W1 is weaker (it allows more crashes: a frame as of a resize). The one top-level
+statement whose closure holds W1 is the WAL tester's (`WalTester/Spec/.../etcd/wal/TopLevelRobustness.lean`,
+through `tQ := W1 walCodec`, `TopLevelDefs.lean:44`); its text is unchanged and it now reads with the weaker W1
+(so it says more). etcd's server statements do not take W1 yet (`CrashInterim.lean:126`).
+Users repaired: `AsOfOneG`/`W1G` lose `rz`/`rzOf`; `segRzOf` (+ `_mem`, `_prefix`, `_of_mem`), `W1G.mono_rz`,
+`W1G.weak_rz` deleted; `w1G_of_W1` loses `rzOf` and its `f.rzs` premise; `TailShape` loses its (unused) `rz`;
+`crashOkA_same` loses `hrz`. The one use of the excluded resize stamp, `TailCrashRep` (`Repair`'s truncate at
+`wr`): a frame at `wr` as of a change has every core byte a resize's zero (`WinShape`, nothing written past
+the stream), so its length word is zero and `decStep_zeroWord` rejects it. `crashGood_exists`' `hfiles` still
+carries `∀ s ∈ g.om.rz, s ∈ f.rzs`, now unused: it goes with `OsFile.rzs` (step 3).
+`examples/osfs/semantics/data_resize_stamps.go`'s comment ("the client premise that reads it: W1") is stale until
+that step removes the example.
+
 ## 6. W1-E (2026-11-29): `cut`'s proof done; START HERE for the next agent
 
 **Done:** `5c6bd62003`: `WAL.cut.wp_proof` for the fork's flush-before-truncate. Step 0 is
@@ -481,3 +516,19 @@ AsOfW f.cand f'.cache o len`; `AsOfOneG`, `W1G` drop `rzOf`), `AsOfW.not_rz_wind
 Then (d): `etc/importers.py --leaves` on the changed files (WalTester/ ones) and build them with `Link`.
 Host: fk-lean2's worktree has both commits' files (rsync); bundle-sync its HEAD to `e0b92717fa` first
 (as at the start of W1-L: `git fetch <bundle>`, `git reset refs/…`, the working tree already matches).
+
+## 14. W1-M (2026-11-29): W1 step 1 edited, NOT committed; START HERE for the next agent
+
+**State:** W1 step 1 (§5, "W1 step 1 (W1-M)": the before/after Lean text, the users repaired, the one top-level
+statement reaching W1) is edited but uncommitted (the session hit its context stop): 18 files under
+`Proof/.../storage/wal/` plus this note, in `/shared/etcd-grove-w1b` (uncommitted) and rsynced to fk-lean2's
+worktree (also uncommitted, HEAD `5852a4a5cc`). No new axiom/sorry/opaque; the only trusted text changed is
+`W1.lean` (the approved restatement).
+**Build** (`~/eg/logs/w1m-1.log`: `…storage.wal.Link` + the two WalTester leaves): one failure,
+`CutCrash.lean:326`: `w1G_durable C _ _ _ _ (fun i bs hb => …)` passes one `_` too many (its `rzOf` argument is
+gone): make it `w1G_durable C _ _ _ (fun i bs hb => …)`. Every other module compiled up to there; the modules
+above `CutCrash` were not reached.
+**Next:** (1) that fix, rebuild the same three targets, commit; (2) the other 59 leaves of
+`etc/importers.py --leaves --git 5852a4a5cc` (`/shared/tmp/w1-m/leaves.txt`; they import W1 only through the WAL
+cone); (3) step 2: `W1Bytes` + the wire lemma (§5 "Next" 4); (4) step 3: `OsFile.rzs`/`isResize` out of Impl.lean
+with their users (§5 "Next" 2-3, incl. `crashGood_exists`' unused `f.rzs` conjunct and `data_resize_stamps.go`).

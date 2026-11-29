@@ -123,8 +123,7 @@ theorem crashOk_syncIdle {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : Wa
     rcases hg' with hg' | rfl
     · exact hnmd g' (by simp [syncLay, hg']) hnd'
     · exact hnmd (syncTail g') (by simp [syncLay]) hnd'
-  have hw0 : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)
-      (segRzOf lay) := by
+  have hw0 : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay) := by
     apply w1G_durable
     intro i bs hbs
     obtain ⟨g', hg', rfl, rfl⟩ := segBytesOf_some_ex

@@ -375,11 +375,10 @@ theorem crashOkA_rzLandG {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
   have hbs := rzSeg_bs_of_le (tr := tr) (n := n) hlen (show g0.om.size ≤ tg by omega)
   obtain ⟨t, ht⟩ := segBytesX_rzLandG (tr := tr) (n := n) hlen hgrow hw hzl hzf hzs
   refine crashOkA_same hnd hs rfl rfl rfl rfl rfl rfl rfl (fun fo h => ?_) ?_ (fun b hb => ?_)
-    (fun s hs => ?_) hok
+    hok
   · rw [hbs]; exact fileCrashedR_rzLandG hlen hgrow hw hzl hzs h
   · rw [← ht, List.length_append]; omega
   · rw [← ht, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left hb]
-  · simpa [rzLandG, rzSeg, rzMeta] using hs
 
 /-- **A growth's landing is a crash step** (`crashOkA_rzLandG`), from the in-flight layout. -/
 theorem tailCrashStep_rzLandG {C : WalCodec} {Mr : WalMarshal} {d : WalDur}

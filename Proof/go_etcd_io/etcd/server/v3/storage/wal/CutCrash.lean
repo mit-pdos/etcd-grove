@@ -198,10 +198,10 @@ theorem valAt_durB (x : w8) : valAt (durB x).2 0 = x := by
 /-- **W1 over segments whose every byte is durable** holds by itself: each image is its bytes (or
 empty), so every accepted frame is as of the last sync. -/
 theorem w1G_durable (C : WalCodec) (js : List Ino) (img : Ino → List w8)
-    (bsOf : Ino → Option (List ByteG)) (rzOf : Ino → List Nat)
+    (bsOf : Ino → Option (List ByteG))
     (h : ∀ i bs, bsOf i = some bs → (∀ y ∈ bs, y = durB y.1) ∧
       (img i = bs.map (·.1) ∨ img i = [])) :
-    W1G C js img bsOf rzOf := by
+    W1G C js img bsOf := by
   intro k p hp i bs hi hbs _
   obtain ⟨hdur, himg⟩ := h i bs hbs
   obtain ⟨x, hx, hb⟩ := acceptsFiles_bound C _ _ p hp
@@ -233,8 +233,8 @@ theorem segBytesOf_prefix {lay lay' : WalLay} (h : lay.segs <+: lay'.segs) (i : 
   | some g => rw [hf] at hb; simpa using hb
 
 theorem w1G_prefix {C : WalCodec} {js : List Ino} {img : Ino → List w8} {lay lay' : WalLay}
-    {rzOf : Ino → List Nat} (h : lay.segs <+: lay'.segs) (hw : W1G C js img (segBytesOf lay') rzOf) :
-    W1G C js img (segBytesOf lay) rzOf :=
+    (h : lay.segs <+: lay'.segs) (hw : W1G C js img (segBytesOf lay')) :
+    W1G C js img (segBytesOf lay) :=
   fun k p hp i bs hi hbs => hw k p hp i bs hi (segBytesOf_prefix h i bs hbs)
 
 /-! ## The rename -/
@@ -323,7 +323,7 @@ theorem crashOkA_rename (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay lay' 
     · -- where the WAL directory is: the old crash condition, over the tree without `bt`
       have hct := hok (treeDel m' lay.j bt) fo ((regionCrashed_iff _ _ _).2 ⟨K, hK'⟩) hfo
         (fun g hg hin => hn g (hpre.subset hg) (by rw [hj']; exact mem_walInos_treeDel hin))
-        (w1G_durable C _ _ _ _ (fun i bs hb => by
+        (w1G_durable C _ _ _ (fun i bs hb => by
           obtain ⟨g, hg, rfl, rfl⟩ := segBytesOf_some_ex
             (fun g1 hg1 => Nat.le_of_eq (habs.metasEx hex g1 hg1).2.2.2) hb
           refine ⟨hdur g hg, ?_⟩
@@ -354,7 +354,7 @@ theorem crashOkA_rename (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay lay' 
       lay.j _ h x e c hK hx⟩) hfo
       (fun g hg hin => hn g (hpre.subset hg) (by rw [hj']; exact hin)) ?_⟩
     rw [hj'] at hw
-    exact w1G_prefix hpre (hw.mono_rz (segRzOf_prefix hpre))
+    exact w1G_prefix hpre hw
 
 /-! ## The directory's fsync -/
 

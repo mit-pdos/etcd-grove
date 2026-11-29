@@ -486,14 +486,10 @@ theorem crashGood_exists (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
   obtain ⟨lay, nm, hj, hLs, hin, hjr, hnm, -, -, ⟨ents0, habs⟩, ⟨alt, halt, hcok⟩, -⟩ := hok.1 dir d hd
   -- the crash condition is the full layout's (the segments removed since the last directory sync back)
   have hf : ∀ g ∈ (unpurge lay.pg lay).segs, _ := fun g hg => hfiles g (mem_segsAll_all hLs hg)
-  have hw1G := w1G_of_W1 C st st' m' (unpurge lay.pg lay) (segRzOf (unpurge lay.pg lay)) hw1 htree
+  have hw1G := w1G_of_W1 C st st' m' (unpurge lay.pg lay) hw1 htree
     (fun g hg => by
       obtain ⟨-, -, f, hf1, hc, -, hpc⟩ := hf g hg
-      refine ⟨f, hf1, segBytesX_cand (habs.metas g hg).1 hc hpc, fun s hs => ?_⟩
-      obtain ⟨g', hg', hino, hs'⟩ := segRzOf_mem hs
-      obtain ⟨-, -, f', hf1', -, hrz, -⟩ := hf g' hg'
-      rw [hino, hf1] at hf1'; cases hf1'
-      exact hrz s hs')
+      exact ⟨f, hf1, segBytesX_cand (habs.metas g hg).1 hc hpc⟩)
   have hct := hcok m' (fun i => st'.fs.files !! i) hreg (fun g hg => (hf g hg).1)
     (fun g hg hin => (hf g hg).2.1 (named_of_mem_walInos hin)) hw1G
   -- the layout whose `CrashTo` the crash gives: the full one, or the one before a pending cut's rename

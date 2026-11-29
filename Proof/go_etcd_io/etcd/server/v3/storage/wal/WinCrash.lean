@@ -12,9 +12,6 @@ candidates: below `wr` the bytes are unchanged; from `wr` on a byte is one of `g
 zero, and zero is one of them there (`TailLast`'s `ByteOk` with the byte neither synced nor written
 gives `(old b, 0)` first; `old b = 0` by F-Z, `z0 ≤ wr`).
 
-* `crashOkA_win`: `CrashOkA` of the exact layout `lay0` gives `CrashOkA` of the window layout `lay`
-  (the `crashOkA_tail` pattern: the old condition at images as of the last sync, then
-  `crashTo_tailL` on `lay0` with `W1G.drop_rz`).
 * `crashOkA_same`: across a step that allows no new crash and keeps the candidates (the truncate's
   landing: the invariant keeps only the current layout's condition, so the finish goes from the
   in-flight layout, not from the exact one).
@@ -37,21 +34,6 @@ open Iris Fs WalEnc go_etcd_io.raft.v3
 section win
 variable [GooseExts]
 
-/-- A segment of distinct inodes is the one `segRzOf` finds. -/
-theorem segRzOf_of_mem {lay : WalLay} {g : SegG} (hnd : (lay.segs.map (·.ino)).Nodup)
-    (hg : g ∈ lay.segs) : segRzOf lay g.ino = g.om.rz := by
-  unfold segRzOf
-  cases hf : lay.segs.find? (fun g' => decide (g'.ino = g.ino)) with
-  | none =>
-    exfalso
-    have := List.find?_eq_none.1 hf g hg
-    simp at this
-  | some g' =>
-    have hg' := List.mem_of_find?_eq_some hf
-    have hi : g'.ino = g.ino := by simpa using List.find?_some hf
-    have : g' = g := Fs.eq_of_nodup_map hnd hg' hg hi
-    subst this; rfl
-
 /-- Zero is a candidate, stamped 0, of each byte of the exact tail from the write position on. -/
 theorem tail_zero_cand {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {g : SegG}
     (hT : TailLast C Mr d lay g) (hZ : TailZeros lay) {b : Nat} (hwb : lay.wr ≤ b)
@@ -71,8 +53,7 @@ theorem tail_zero_cand {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalL
 /-- **The crash condition across a step on the tail that allows no new crash** (a truncate's landing,
 I3b): the layouts differ only in the tail's ghost (`g1` to `g2`, same inode); every crash `g2`'s
 `OsMeta` and bytes allow, `g1`'s allow (`fileCrashedR_rsPostK_rz` for a landing); `segBytesX g2` is at
-least as long as `segBytesX g1`, with the same candidates over it; `g2` knows the resize stamps `g1`
-knows. -/
+least as long as `segBytesX g1`, with the same candidates over it. -/
 theorem crashOkA_same {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
     {lay1 lay2 : WalLay} {alt : Option WalLay} {cl : List Claim} {n : Nat}
     {pre : List SegG} {g1 g2 : SegG}
@@ -85,7 +66,6 @@ theorem crashOkA_same {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
     (hlen : (segBytesX g1).length ≤ (segBytesX g2).length)
     (hcand : ∀ b, b < (segBytesX g1).length →
       ((segBytesX g2).getD b (0, [])).2 = ((segBytesX g1).getD b (0, [])).2)
-    (hrz : ∀ s ∈ g1.om.rz, s ∈ g2.om.rz)
     (hok : CrashOkA C Mr d lay1 alt cl n) : CrashOkA C Mr d lay2 alt cl n := by
   intro m' fo hr hf hnmd hw
   have hg1 : g1 ∈ lay1.segs := by rw [hs1]; simp
@@ -106,20 +86,14 @@ theorem crashOkA_same {C : WalCodec} {Mr : WalMarshal} {d : WalDur}
     rcases hpre1 g' hg' with hp | rfl
     · exact hnmd g' (by rw [hs2]; simp [hp]) (by rw [hj]; exact hin)
     · rw [← hino]; exact hnmd g2 hg2 (by rw [hj, hino]; exact hin)
-  have hw1 : W1G C (walInos (entsOf m' lay1.j)) (fun i => imgOf (fo i)) (segBytesOf lay1)
-      (segRzOf lay1) := by
+  have hw1 : W1G C (walInos (entsOf m' lay1.j)) (fun i => imgOf (fo i)) (segBytesOf lay1) := by
     rw [← hj]
-    refine (W1G.prefix hw (fun i bs hbs => ?_)).mono_rz (fun i s hs => ?_)
-    · obtain ⟨g', hg', rfl, rfl⟩ := segBytesOf_some hbs
-      rcases hpre1 g' hg' with hp | rfl
-      · exact ⟨segBytesX g', segBytesOf_mem hnd2 (by rw [hs2]; simp [hp]), Nat.le_refl _,
-          fun b _ => rfl⟩
-      · exact ⟨segBytesX g2, by rw [← hino]; exact segBytesOf_mem hnd2 hg2, hlen, hcand⟩
-    · obtain ⟨g', hg', hi, hs'⟩ := segRzOf_mem hs
-      subst hi
-      rcases hpre1 g' hg' with hp | rfl
-      · rw [segRzOf_of_mem hnd2 (by rw [hs2]; simp [hp])]; exact hs'
-      · rw [← hino, segRzOf_of_mem hnd2 hg2]; exact hrz s hs'
+    refine W1G.prefix hw (fun i bs hbs => ?_)
+    obtain ⟨g', hg', rfl, rfl⟩ := segBytesOf_some hbs
+    rcases hpre1 g' hg' with hp | rfl
+    · exact ⟨segBytesX g', segBytesOf_mem hnd2 (by rw [hs2]; simp [hp]), Nat.le_refl _,
+        fun b _ => rfl⟩
+    · exact ⟨segBytesX g2, by rw [← hino]; exact segBytesOf_mem hnd2 hg2, hlen, hcand⟩
   rcases hok m' fo hr hf1 hn1 hw1 with h | ⟨la, hla, h⟩
   · left; exact crashTo_congr_lay hjr hnm hj hcuts hfirst hinos h
   · right; exact ⟨la, hla, h⟩

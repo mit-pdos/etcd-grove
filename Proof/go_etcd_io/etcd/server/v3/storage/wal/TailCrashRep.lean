@@ -15,8 +15,9 @@ frame at `wr` only if
   at `wr` (`RepOld`: the stamp-0 values from `wr` on are `old`'s, the segment no longer than `old`),
   which the reader rejects (`WalAbsD.tailStop`: nothing appended, `z0 = wr = |S|`; the decoder reads only
   the core and the length, `decStep_congr`); or
-* every byte's candidate as of some change `n > 0` is stamped by a change that is no resize: impossible
-  at `wr`, whose candidates are stamped 0 or by a resize.
+* every byte's candidate as of some change `n > 0` is positive-stamped: from `wr` on such a candidate
+  is a resize's zero, so the frame's length word is zero, which the reader does not accept
+  (`decStep_zeroWord`).
 
 So the reader stops at `wr` in every crash image, whatever mix of the durable bytes and the zeros it keeps.
 No decoder evidence from the program is needed: `tailStop` is the invariant's (a crash's `wr = z0 =
@@ -441,8 +442,7 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
       (∀ b, b < lay.wr → f.cache b = (segStream C Mr d lay.cuts lay.cuts.length).getD b 0) ∧
       ∀ b, lay.wr ≤ b → b < f.size → f.cache b = lay.old.getD b 0 ∨ f.cache b = 0)
     (hn : g.ino ∈ walInos (entsOf m' lay.j) → (fo g.ino).isSome)
-    (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)
-      (segRzOf lay)) :
+    (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)) :
     CrashTo C Mr d lay m' fo := by
   rcases h0 with hl | ⟨q, I0, hent, hq, hinos, hI0, hLI0, hpur, hmid, -⟩
   · exact Or.inl hl
@@ -548,7 +548,6 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
       have h1 := hw _ _ hp' g.ino (segBytesX g) (by rw [hjs]; rfl) (segBytesOf_mem hnd hgm) (by
         show p + frameCore (imgOf (fo g.ino)) p ≤ _
         rw [himgf]; omega)
-      rw [segRzOf_of_mem hnd hgm] at h1
       simp only [himgf] at h1
       unfold AsOfOneG at h1
       rcases h1 with h1 | ⟨n, hn0, h1⟩
@@ -557,14 +556,18 @@ theorem crashTo_tailR {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
         have e := h1 b hb1 hb2
         simp only at e
         rw [e]; exact (hR.2 g hg b (by omega) (by omega)).2
-      · -- as of a change: the candidate at `p` stamped by a write, but none is
+      · -- as of a change: each byte from `wr` on positive-stamped is a resize's zero, so the length
+        -- word is zero, which the reader does not accept
         exfalso
-        obtain ⟨q', hq', -, hq0, hpr⟩ := h1 p (Nat.le_refl _) (by omega)
-        have hpm := (latestAt_mem hq').1
         obtain ⟨-, -, -, -, -, -, -, -, -, hWC⟩ := habs.lastWin g hg
-        rcases hWC p hpw (by omega) q' hpm with h | ⟨-, h, -⟩ | ⟨h, -⟩
+        refine decStep_zeroWord C true (fun j hj => ?_) r len c' hd
+        obtain ⟨q', hq', hv, hq0⟩ := h1 (p + j) (by omega) (by omega)
+        have hpm := (latestAt_mem hq').1
+        simp only at hv
+        rw [hv]
+        rcases hWC (p + j) (by omega) (by omega) q' hpm with h | ⟨h, -⟩ | ⟨h, -⟩
         · rw [h] at hq0; exact absurd hq0 (Nat.lt_irrefl 0)
-        · exact hpr h
+        · exact h
         · omega
     have hP := habs.tailStop (by rw [← hR.1, hS])
     rw [← hR.1, ← hS, hSR, chainEnd_allRecs_split, hR'] at hP
@@ -631,8 +634,7 @@ theorem crashOkA_tailRep {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDu
     rcases hg' with hg' | rfl
     · rw [hfo _ (hpre g' hg')]; exact hnmd g' (by rw [hs]; simp [hg']) (by rw [hj]; exact hnd')
     · rw [← hino, hfo0g, Option.isSome_map]; exact hnmd g hgm (by rw [hino, hj]; exact hnd')
-  have hw0 : W1G C (walInos (entsOf m' lay0.j)) (fun i => imgOf (fo0 i)) (segBytesOf lay0)
-      (segRzOf lay0) := by
+  have hw0 : W1G C (walInos (entsOf m' lay0.j)) (fun i => imgOf (fo0 i)) (segBytesOf lay0) := by
     apply w1G_sync
     intro i bs hbs b hb
     obtain ⟨g', hg', rfl, rfl⟩ := segBytesOf_some hbs

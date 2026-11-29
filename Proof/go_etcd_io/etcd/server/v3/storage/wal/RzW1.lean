@@ -3,14 +3,11 @@
 # W1 across a resize's zeros (I3b, `wal-tc5`; pure)
 
 A truncate announces the bytes it cuts off with the zero stamped by its change number `n`
-(`rsAnn`), and `n` is among the resize stamps the layout's `OsMeta` knows (`rzMeta`, `rsPostK true`;
-`segRzOf`). W1's change disjunct (`AsOfW`) excludes a candidate of a known resize stamp, so W1 over
-the bytes with the zero appended gives W1 over the bytes without it: a frame as of a change at or
-after `n` would read the truncate's zero (excluded), one as of a change before `n` reads what the
-bytes had before (`latestAt_append_lt`), and as of the last sync the zero stamped `n > 0` is not
-read (`valAt_append_pos`).
+(`rsAnn`), and `n` is among the resize stamps the layout's `OsMeta` knows (`rzMeta`, `rsPostK true`).
+W1 does not tell a resize's zeros from a write's (W1-M), so W1 over the bytes with the zero appended
+does not give W1 over the bytes without it (W1-L deleted `drop_rz`); what is left:
 
-* `W1G.prefix`: W1 over bytes with the same candidates, no longer (W1-L: `drop_rz` deleted).
+* `W1G.prefix`: W1 over bytes with the same candidates, no longer.
 -/
 module
 
@@ -77,14 +74,14 @@ end wc
 shorter bytes `W1G` says nothing; a landing's crash step, `crashOkA_same`). W1-L: in place of the
 transport `W1G.drop_rz` over appended resize zeros, which W1 without `rz` does not allow. -/
 theorem W1G.prefix {C : WalCodec} {js : List Ino} {img : Ino → List w8}
-    {bsOf bsOf' : Ino → Option (List ByteG)} {rzOf : Ino → List Nat}
-    (h : W1G C js img bsOf' rzOf)
+    {bsOf bsOf' : Ino → Option (List ByteG)}
+    (h : W1G C js img bsOf')
     (hb : ∀ i bs, bsOf i = some bs → ∃ bs', bsOf' i = some bs' ∧ bs.length ≤ bs'.length ∧
       ∀ b, b < bs.length → (bs'.getD b (0, [])).2 = (bs.getD b (0, [])).2) :
-    W1G C js img bsOf rzOf := by
+    W1G C js img bsOf := by
   intro k p hp i bs hi hbs hsz
   obtain ⟨bs', hbs', hl, hc⟩ := hb i bs hbs
-  exact AsOfW.congr (fun b _ h2 => hc b (by omega)) (fun _ _ _ => rfl) (fun _ h => h)
+  exact AsOfW.congr (fun b _ h2 => hc b (by omega)) (fun _ _ _ => rfl)
     (h k p hp i bs' hi hbs' (by omega))
 
 end WalFs

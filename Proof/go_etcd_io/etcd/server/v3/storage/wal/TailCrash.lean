@@ -405,8 +405,7 @@ theorem crashTo_tailL {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     (himg0 : ∀ f, fo g.ino = some f → max lay.so lay.z0 ≤ f.size ∧ f.size ≤ g.bs.length ∧
       ∀ b, b < f.size → ∃ s, (f.cache b, s) ∈ (g.bs.getD b (0, [])).2)
     (hn : g.ino ∈ walInos (entsOf m' lay.j) → (fo g.ino).isSome)
-    {rzOf : Ino → List Nat}
-    (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay) rzOf) :
+    (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)) :
     CrashTo C Mr d lay m' fo := by
   rcases h0 with hl | ⟨q, I0, hent, hq, hinos, hI0, hLI0, hpur, hmid, -⟩
   · exact Or.inl hl
@@ -600,8 +599,7 @@ theorem crashTo_tailM {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     (h0 : CrashTo C Mr { d with m := m0 } lay m' fo0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
     (hfc : FileCrashedR g.om [(0, DFrac.own (1 : Qp).half, g.bs)] (fo g.ino))
     (hn : g.ino ∈ walInos (entsOf m' lay.j) → (fo g.ino).isSome)
-    {rzOf : Ino → List Nat}
-    (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay) rzOf) :
+    (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)) :
     CrashTo C Mr d lay m' fo := by
   refine crashTo_tailL hC habs hZ hB hnd hg hex m0 hm0 h0 hfo (fun f hf => ?_) hn hw
   obtain ⟨-, hlo, hhi, hrun, -⟩ := hfc f hf
@@ -627,8 +625,7 @@ theorem crashTo_tail {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {
     (h0 : CrashTo C Mr d lay m' fo0) (hfo : ∀ i, i ≠ g.ino → fo0 i = fo i)
     (hfc : FileCrashedR g.om [(0, DFrac.own (1 : Qp).half, g.bs)] (fo g.ino))
     (hn : g.ino ∈ walInos (entsOf m' lay.j) → (fo g.ino).isSome)
-    {rzOf : Ino → List Nat}
-    (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay) rzOf) :
+    (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)) :
     CrashTo C Mr d lay m' fo :=
   crashTo_tailM hC habs hZ hB hnd hg hex d.m habs.lastSynced h0 hfo hfc hn hw
 
@@ -699,10 +696,10 @@ theorem syncImg_length (bs : List ByteG) (sz : Nat) : (syncImg bs sz).contents.l
 
 /-- **W1 over images as of the last sync** holds by itself. -/
 theorem w1G_sync (C : WalCodec) (js : List Ino) (img : Ino → List w8)
-    (bsOf : Ino → Option (List ByteG)) (rzOf : Ino → List Nat)
+    (bsOf : Ino → Option (List ByteG))
     (h : ∀ i bs, bsOf i = some bs → ∀ b, b < (img i).length →
       (img i).getD b 0 = valAt (bs.getD b (0, [])).2 0) :
-    W1G C js img bsOf rzOf := by
+    W1G C js img bsOf := by
   intro k p hp i bs hi hbs _
   obtain ⟨x, hx, hb⟩ := acceptsFiles_bound C _ _ p hp
   rw [List.getElem?_map, hi] at hx
@@ -817,8 +814,7 @@ theorem crashOkA_tail {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur}
     rcases hg' with hg' | rfl
     · rw [hfo _ (hpre g' hg')]; exact hnmd g' (by rw [hs]; simp [hg']) (by rw [hj]; exact hnd')
     · rw [← hino, hfo0g, Option.isSome_map]; exact hnmd g hgm (by rw [hino, hj]; exact hnd')
-  have hw0 : W1G C (walInos (entsOf m' lay0.j)) (fun i => imgOf (fo0 i)) (segBytesOf lay0)
-      (segRzOf lay0) := by
+  have hw0 : W1G C (walInos (entsOf m' lay0.j)) (fun i => imgOf (fo0 i)) (segBytesOf lay0) := by
     apply w1G_sync
     intro i bs hbs b hb
     obtain ⟨g', hg', rfl, rfl⟩ := segBytesOf_some_ex (fun g1 hg1 => Nat.le_of_eq (habs0.metasEx (fun g2 hg2 => by
