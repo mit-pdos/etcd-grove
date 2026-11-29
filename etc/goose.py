@@ -468,7 +468,7 @@ PROJECTS = [
         # and keepfix's (251a430ce..b1512efdd) cherry-picked onto it.
         # Rebased onto lean's 18ab647b0 (keepfix (c) integration, 2026-11-28, agreed on #50): be2e2542f,
         # branch `goose-lean-crashsync2/2026-11-28`: 780d689f6's commits on 18ab647b0 (permsort).
-        rev="be2e2542fe8916ac89c33b9fff051d70ee9de390",
+        rev="fff4e9f0605621bf4e02c53e2c9ae66107c46ace",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
