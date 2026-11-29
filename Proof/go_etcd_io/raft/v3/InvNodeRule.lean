@@ -1230,8 +1230,7 @@ conf state `csm`, after which -- given the fresh key `K` raft names the storage 
 bounds at the attach (compacting up to the applied index it starts at, `max σ.b A`, is safe; it
 committed up to the stored commit) -- the client makes the storage contract (`isStorage γ K st`)
 and gives the storage's log (`storHolds`; (2026-11-01, durability stage II (k)) the entries up to a
-freeze point `f` of the client's choice, `σ.b ≤ f ≤ σ.rcommit` (until 2026-11-29 `σ.commit`), frozen,
-the rest owned; (2026-11-29) raft committed up to the restart commit `σ.rcommit`), keeping its
+freeze point `f` of the client's choice, `σ.b ≤ f ≤ σ.commit`, frozen, the rest owned), keeping its
 frame `F K`, which `RestartNode`'s post returns
 at the driver's key. (2026-11-01, stage-I fix G1-frame: the frame depends on the key, so that a
 client allocating its storage's invariant at `K` in the continuation has it at the driver's key.)
@@ -1245,7 +1244,7 @@ def restartStorage (γ : Cluster) (st : Storage) (σ : StorContents) (csm : Conf
   iprop(∃ (i : GoInterfaceOk) (R : IProp GF) (f : Nat), ⌜st = interface.ok i⌝ ∗
     -- (2026-11-01, durability stage II (k)) the freeze point: the stored entries up to `f`, committed,
     -- frozen (`storHolds`), so that the client may have made a snapshot among them before the attach
-    -- ((2026-11-29, #66) up to the restart commit `σ.rcommit`: a stored commit below the base is raised)
+    -- ((2026-11-29) up to the restart commit `σ.rcommit`: the stored commit may be below the base)
     ⌜σ.b ≤ f ∧ f ≤ σ.rcommit⌝ ∗ R ∗
     ({{ R }} (App (Val #(methods i.ty go!"FirstIndex" i.v)) (Val #()))
        {{ RET (PairV #(W64 (σ.b + 1)) #interface.nil); R }}) ∗

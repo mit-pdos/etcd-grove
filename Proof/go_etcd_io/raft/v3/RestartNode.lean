@@ -625,7 +625,7 @@ private theorem wp_RestartNode_impl
       change γ.raft.maxData.isSome = true at h
       have h2 := Hmx (by intro hn; change γ.raft.maxData = none at hn; rw [hn] at h; cases h)
       word)
-    (by show LogIndicesOk σ.base σ.ents; rw [Hse]; exact Hwf) rfl Hf.1 (by rw [Hca, HrcN]; exact Nat.le_trans Hf.2 Hrcc) (Int.le_refl _) (Nat.le_refl _)
+    (by show LogIndicesOk σ.base σ.ents; rw [Hse]; exact Hwf) rfl Hf.1 (by rw [Hca, HrcN]; exact Hf.2) (Int.le_refl _) (Nat.le_refl _)
     rfl Hlast HAR (.inr HcL') HlT Happ' Hrestore Hcsl HcsOk (fun h => absurd HtrG h)
     $$ [Hc HRb HA]
     as %rn %err ⟨⟨%K, #HKn, HFK⟩, -, %s, %r, Hrn, %Herr, %Hsn2, -⟩
@@ -666,9 +666,7 @@ private theorem wp_RestartNode_impl
     imod dghostVar_persist K 1 _ $$ HK with #HK
     ihave #HKn : storKeyNames (GF := GF) K sn $$ []
     · unfold storKeyNames; iexact HK
-    ihave #HcmtC : isCommitted γ.raft ((fp ++ σ.ents).take σ.commit) $$ []
-    · iapply isCommitted_mono γ.raft _ _ (List.take_prefix_take_left Hrcc) $$ HcmtF
-    imod api_committed_lb γ N ⊤ CoPset.subseteq_top ((fp ++ σ.ents).take σ.commit) $$ Hci HcmtC
+    imod api_committed_lb γ N ⊤ CoPset.subseteq_top ((fp ++ σ.ents).take σ.rcommit) $$ Hci HcmtF
       with ⟨HlbC, %HidxC⟩
     imod Hk $$ %K [] [HlbC] with ⟨Hst, Hsh, HFK⟩
     · iunfold EtcdGrove.nodeAppliedLb
@@ -681,7 +679,7 @@ private theorem wp_RestartNode_impl
     · iunfold EtcdGrove.nodeCommitLb
       unfold nodeCommitLbU
       iright
-      iexists sn, strip ((fp ++ σ.ents).take σ.commit)
+      iexists sn, strip ((fp ++ σ.ents).take σ.rcommit)
       iframe HKn HlbC
       isplitr
       · ipureintro; rw [strip, List.length_map, List.length_take]; omega
@@ -743,8 +741,8 @@ private theorem wp_RestartNode_impl
       ipureintro
       refine ⟨He0, Hf.1, ?_, by simp [σv, StorState.kOut], Nat.le_refl _⟩
       simp only [σv, StorState.kOut, List.head?_nil]
-      unfold StorContents.commit StorContents.b at Hf
-      have := uint_nat_eq σ.base.index'; have := uint_nat_eq σ.hs.Commit'
+      unfold StorContents.b at Hf
+      have := uint_nat_eq σ.base.index'
       omega
     iexists K
     iframe HKn HFK

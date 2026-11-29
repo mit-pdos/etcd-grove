@@ -615,13 +615,19 @@ theorem NewRawNode.wp_proofRestartAtApi
     Ha1 Ha2 Hboot Hcs Hnsm Htlk HtrC HSh Hsc x
   wp_start_folded as ⟨Hc, Hlg, Hcl, Hvac, Hfits, HrS, Hconf, Hrs, #Hcap⟩
   wp_apply (ApiImpl.RawNodeStart.NewRawNode_restartAt_impl (some md) wp_NewRawNode γ N c cv lok si
-      σ csm a m S F SV hSV H1 H2 H3 H4 H5 H6 H7 H8 Hmx Happ Ha1 Ha2 Hboot Hcs Hnsm Htlk HtrC HSh
+      σ csm a m S F SV hSV H1 H2 H3 H4 H5 H6 H7 H8 Hmx
+      (Happ.imp_right fun h => ⟨h.1, Nat.le_trans h.2 σ.commit_le_rcommit⟩) Ha1
+      (Nat.le_trans Ha2 σ.commit_le_rcommit) Hboot Hcs Hnsm Htlk HtrC HSh
       (fun md' h => by cases h; exact Hsc) H9 x)
     $$ [Hc Hlg Hcl Hvac Hfits HrS Hconf Hrs]
     as %rn %err ⟨%Herr, %l, %sn, %g, %K, %fp, Hrn, %Hfp, #Hcm, %Hl, Hgen, Hfree, HrS, HF⟩
   · iframe Hc Hlg Hcl Hvac Hfits HrS Hconf Hrs
     iintro !> %md' %h %hs; iexact Hcap
   obtain rfl : fp = [] := Hfp (Hsc.2.2.2.2 Hsn)
+  -- (2026-11-29) at the boundary `base0` the restart commit is the stored one: `σ.rhs = σ.hs`
+  have Hrhs : σ.rhs = σ.hs := σ.rhs_of_le (by
+    unfold StorContents.b; rw [Hsc.2.2.2.2 Hsn]; exact Nat.zero_le _)
+  rw [Hrhs] at *
   iapply HΦ
   isplitr; · ipureintro; exact Herr
   iexists l, sn, g, K
