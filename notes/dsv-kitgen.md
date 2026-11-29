@@ -254,9 +254,25 @@ version, same checks): a planted `KitProof.lean` fails (1) and (4); a `sorry` ad
 
 ### Migration, next
 
-- rabia, quepaxa, epaxos: the paxos parts (statement premises as `statement.premises`: rabia's are all
-  heap premises; quepaxa's include raw ones; epaxos's `heapAt` is in `TopLevelDefs`, `defs.heap_at`
-  is not implemented yet), Mains and the proof's `have` lines (`proof.have`).
+- rabia, quepaxa: the paxos parts (statement premises as `statement.premises`: rabia's are all
+  heap premises; quepaxa's include raw ones), Mains and the proof's `have` lines (`proof.have`).
+- epaxos (2026-11-29, branch `dsv-kitgen-epaxos/2026-11-29`): done for the export: KITGEN's
+  `statement` (the landed text unchanged: the file gains only kitgen's header line, as paxos's did),
+  `addrs_module`, `challenge_allow`, `prompt`, `proof_roots`. Generic kitgen options it needed (no other
+  kit's output changes): `statement.import_list` (every import, in the kit's order), `statement.binders`
+  (the binder lines from `[go.BasicIntoValInj]` to the `σ`/`g` line, as written: epaxos's have a
+  five-space `[go.BasicIntoValInj],` and no `threads` binder), `statement.threads` (a named bound,
+  `rpcThreadBound`), `statement.heap_at='defs'` (`heapAt` is `TopLevelDefs`'s: the KitLibs variant
+  does not declare it again; `defs.heap_at` is still not implemented, `TopLevelDefs` stays
+  hand-written); gen-init's files outside the kit's trees (gods') need no `challenge_allow`. kitlibs-check's
+  variant keeps the statement's own `σ`/`g` line (with or without `threads`). The address move, as
+  paxos's: `epAddrs` and what it joins (`serverAddrs`, `replicaAddrs`, `replicaNodes`, `replicaIp`,
+  `rpcAddrOf`, `replicaRpcAddrs`, `epClientAddrs`, `epStartAddrs`) into the generated `Addrs.lean`,
+  names, namespaces, docs and bodies unchanged, so that `TopLevelDefs` imports `Addrs`, not `Start`
+  (whose closure is the kit's whole proof). The roles are now all seventeen machines; the boot's
+  commands are named (`boot.cmds`, the six servers), so its files are unchanged. Not generated:
+  `TopLevelDefs`, the proof, Mains (the proof's shape is `robust_of_distProtoLisRBTT`'s, not the
+  template's).
 - dsv-vr, when it lands: replace `_vr_boot.py` by this `boot` section (tested):
   `table='server1'`, `owned=[vsrnet, pkg.replica, pkg.network, 'encoding.json']`,
   `opens` its three lines, `variables` (generic `GF`), `q='encoding.json.codecFresh (GF := GF)'`,
@@ -284,9 +300,8 @@ version, same checks): a planted `KitProof.lean` fails (1) and (4); a `sorry` ad
 
 ## What remains
 
-- rabia, quepaxa, epaxos, swiftpaxos: `challenge_allow` (and likely each kit's address move, as
-  paxos's), then their exports; quepaxa and epaxos KITGEN retrofits (statement premises of raw form,
-  `heapAt` in `TopLevelDefs`: `defs.heap_at` not implemented).
+- rabia, quepaxa, swiftpaxos: `challenge_allow` (and likely each kit's address move, as
+  paxos's), then their exports; the quepaxa KITGEN retrofit (statement premises of raw form).
 - epaxos's `go.mod` lacks the `models.lab` requirement, so its codec can't be checked by rpcgen.
 - The lab side (not touched): comparator-check.sh's `tree=` mode; sandbox.sh `--challenge DIR`.
 - The non-vacuity scaffold is untested against Lean (no kit with premises has a NonVacuityLinked yet).
