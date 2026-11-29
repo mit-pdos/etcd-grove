@@ -34,20 +34,6 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Fs WalEnc
 section pure
 variable [GooseExts]
 
-/-- **Any tail step whose new static relation is proved is a crash step** (`crashOkA_tailAny`). -/
-theorem tailCrashStep_any {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
-    {ents0 ents : Ents} {pre : List SegG} {g0 g : SegG} {wr' : Nat} {cl : List Claim} {n : Nat}
-    (habs0 : WalAbsD C Mr d lay ents0) (habs : WalAbsD C Mr d (tailLay lay pre g wr') ents)
-    (hZ : TailZeros lay) (hB : TailBound C Mr d lay) (hnd : (lay.segs.map (·.ino)).Nodup)
-    (hs : lay.segs = pre ++ [g0]) (hino : g.ino = g0.ino)
-    (hzf0 : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z) (hzf : ∀ z, g.om.zf = some z → g.bs.length ≤ z) :
-    TailCrashStep C Mr d lay pre g0 g wr' cl n := by
-  intro alt halt hok
-  have hnd' : ((tailLay lay pre g wr').segs.map (·.ino)).Nodup := by
-    rw [hs] at hnd; simpa [tailLay, hino] using hnd
-  exact crashOkA_tailAny hC habs0 habs hZ hB hnd' hs rfl hino rfl rfl rfl rfl rfl hzf0 hzf
-    (fun la h g' hg' => by rw [hino]; exact halt la h g' hg') hok
-
 /-- The announced tail's bytes, from the write in flight (`SegFl.Ok`). -/
 theorem SegFl.Ok.getElem? {fl : SegFl} {g0 : SegG} (hok : fl.Ok g0) (b : Nat) :
     g0.bs[b]? = if fl.off ≤ b ∧ b < fl.off + fl.data.length then

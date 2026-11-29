@@ -55,14 +55,19 @@ theorem rzStart_pure {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {R : Roots} {j
       (∀ K c, DirKeysOk C Mr jr s Ls cl n K c →
         DirKeysOk C Mr jr s (<[dir := tailLay lay pre (rzSeg g0 true lay.wr k) lay.wr]> Ls) cl n K c) := by
   obtain ⟨ents, habs⟩ := habs
-  have hstep : TailCrashStepF C Mr d lay pre g0 (rzSeg g0 true lay.wr k) lay.wr cl n :=
-    fun e0 hF hndF => tailCrashStep_rzStart (cl := cl) (k := n) hC hF hZ hB hndF (by simp [hs]) hk htcz hlo
-  refine ⟨walsOk_tailA hW hd hl hs rfl rfl (by simp [rzSeg, hcut]) (fun ents' h => ?_) hstep,
+  obtain ⟨hsz, -, -, hhi, -⟩ := habs.metas g0 (by rw [hs]; simp)
+  obtain ⟨-, -, -, hwb, -⟩ := habs.lastWin g0 (by rw [hs]; simp)
+  have habs' : ∀ ents', WalAbsD C Mr d lay ents' →
+      WalAbsD C Mr d (tailLay lay pre (rzSeg g0 true lay.wr k) lay.wr) ents' := fun ents' h =>
+    walAbsD_rzStart h hs (Nat.le_refl _) (Nat.min_le_right _ _) (by omega)
+      (segBytesX_rzSeg hk (by omega) hsz.symm (by omega) htcz.1) hS
+  have hstep : TailCrashStepF C Mr d lay pre g0 (rzSeg g0 true lay.wr k) lay.wr cl n := by
+    intro e0 hF hndF
+    have hF' := walAbsD_full_tail habs hF (habs' ents habs) hs rfl rfl hndF rfl rfl (Nat.le_refl _)
+    rw [← tailLay_unpurge] at hF'
+    exact tailCrashStep_rzStart (cl := cl) (k := n) hC hF hF' hZ hB hndF (by simp [hs]) hsz.symm htcz
+  exact ⟨walsOk_tailA hW hd hl hs rfl rfl (by simp [rzSeg, hcut]) habs' hstep,
     fun K c h => dirKeysOk_tailA hW hd hl hstep h⟩
-  obtain ⟨hsz, -, -, hhi, -⟩ := h.metas g0 (by rw [hs]; simp)
-  obtain ⟨-, -, -, hwb, -⟩ := h.lastWin g0 (by rw [hs]; simp)
-  exact walAbsD_rzStart h hs (Nat.le_refl _) (Nat.min_le_right _ _) (by omega)
-    (segBytesX_rzSeg hk (by omega) hsz.symm (by omega) htcz.1) hS
 
 /-- **The truncate's landing at the write position**: `WalsOk` and the directory keys of the layout
 with the tail landed (`rzLand`), from the in-flight one. -/
