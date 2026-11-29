@@ -40,7 +40,7 @@ theorem watchRevisionRange.wp_proof
     (wp_PRV : k8s_etcd3.versioner.ParseResourceVersion.spec (GF := GF) (hG := hG)) :
     watchRevisionRange.spec (GF := GF) (hG := hG) := by
   have hmax : (#(functions go.max [go.uint64, go.uint64]) : val) = max.impl go.uint64 2 :=
-    FuncUnfold.func_unfold (f := go.max) (type_args := List.replicate 2 go.uint64)
+    FuncUnfold.func_unfold (f := go.max) (type_args := [go.uint64, go.uint64])
   intro req x sl rs o hok
   wp_start as ⟨#Hreq, #Hs⟩
   unfold wreqRep

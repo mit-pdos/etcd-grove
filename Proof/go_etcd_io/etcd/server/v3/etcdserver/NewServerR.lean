@@ -306,7 +306,7 @@ theorem NewServer.wp_proofRG
     by_cases hi : uint.nat k = 0
     · exact Or.inl hi
     · right
-      obtain ⟨-, -, -, hT, -, -, -, hSc, -⟩ := Hsw.1
+      obtain ⟨-, -, -, hT, -, -, hSc, -⟩ := Hsw.1
       have h1 := Htp (by word)
       rw [hT]; intro h0; rw [h0] at h1; revert h1; word
   -- (R3-34 S2) the cluster's auth mode off (the KV invariant's), for the snapshot file's certificate

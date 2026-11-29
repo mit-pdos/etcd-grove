@@ -131,6 +131,15 @@ func (r *Replica) persist() {
 // handing the messages to the transport (send), which writes them to the network from other
 // goroutines: a message may reach its target after a later write of this replica, or never.
 //
+// How a Ready is written (split.go): a Ready that installs no snapshot and keeps the term and the
+// vote (splitAllowed) is always written split, as raft's README orders it: first its entries with
+// the hard state before it (persistEntries, skipped when it has none), then the image with its hard
+// state (persist), two durable writes of the file; a crash between them keeps the entries and loses
+// the new commit. A Ready that changes the term or the vote, or installs a snapshot, is written
+// atomically, as the one image (persist). Not exercised: a prefix of a Ready's entries made durable
+// without the rest, a term or vote change torn from its entries (which can make raft panic after
+// the restart), and a snapshot written apart from its hard state.
+//
 // Snapshots and compaction are asked of the snapshot goroutine (request), as in kvdurable. It
 // returns when the incarnation stops (stop), between two Readys.
 func (r *Replica) run(send func([]*pb.Message), snapIndex uint64, hs *pb.HardState, rafted uint64) {
@@ -163,6 +172,7 @@ func (r *Replica) run(send func([]*pb.Message), snapIndex uint64, hs *pb.HardSta
 		}
 		changed := !raft.IsEmptyHardState(rd.HardState)
 		sync := snap || len(rd.Entries) != 0 || (changed && raft.MustSync(rd.HardState, hs, 0))
+		prev := hs
 		r.dmu.Lock()
 		if snap {
 			r.storage.ApplySnapshot(rd.Snapshot)
@@ -172,6 +182,7 @@ func (r *Replica) run(send func([]*pb.Message), snapIndex uint64, hs *pb.HardSta
 			hs = rd.HardState
 		}
 		r.storage.Append(rd.Entries)
+		split := splitAllowed(snap, hs, prev)
 		r.dmu.Unlock()
 		if snap {
 			r.install(rd.Snapshot.GetMetadata(), kv, ops)
@@ -192,7 +203,19 @@ func (r *Replica) run(send func([]*pb.Message), snapIndex uint64, hs *pb.HardSta
 			send(rd.Messages)
 		}
 		if write {
-			r.persist()
+			if !split {
+				// the atomic image (entries, hard state and snapshot in one write): a Ready that
+				// installs a snapshot or changes the term or the vote
+				r.persist()
+			} else {
+				// the split, in the README's order: the entries first (the image, with the commit
+				// before the Ready), then the image with the Ready's hard state, a second durable
+				// write
+				if len(rd.Entries) != 0 {
+					persistEntries(r, prev.GetCommit())
+				}
+				r.persist()
+			}
 		}
 		if !first {
 			send(rd.Messages)

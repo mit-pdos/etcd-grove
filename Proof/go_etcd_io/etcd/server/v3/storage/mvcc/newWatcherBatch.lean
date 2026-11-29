@@ -56,7 +56,6 @@ theorem mvcc.newWatcherBatch.wp_proof
     word
   rw [_root_.decide_eq_false hW0]
   wp_auto
-  rw [go.make1_underlying, go.is_underlying (t := watcherBatch.ty)]
   wp_apply (wp_map_make1 (K := Loc) (V := Loc)) as %wbm Hwbm
   (try wp_auto)
   ihave Hwb0 : mvcc.ownWatcherBatch wbm (mvcc.batchOf W ST (evm.take (sint.nat (W64 0)))) $$ [Hwbm]

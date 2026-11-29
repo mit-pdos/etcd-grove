@@ -369,7 +369,7 @@ theorem watchChan.syncPaginated.wp_proof
        ((wr = W64 0 ∧ σ0.rev = σ.rev) ∨
          (wr = W64 (σ0.rev : Int) ∧ ir = W64 (σ0.rev : Int) ∧ recur = true ∧ 0 < σ0.rev)) ∧
        (∀ v ∈ (σ0.at σ0.rev).kvs, 0 < uint.nat v.modRev ∧ uint.nat v.modRev ≤ σ0.rev ∧
-         v.key.length < opKeyMax)⌝ : IProp GF) $$ []
+         (kp <+: v.key → v.key.length < opKeyMax))⌝ : IProp GF) $$ []
   · icases Hph with (⟨%Hw, -⟩ | ⟨%lb0', %σ0, #HQ0, %Hp⟩)
     · obtain ⟨hw0, hpk0, hI0⟩ := Hw
       subst hw0 hpk0 hI0
@@ -386,7 +386,7 @@ theorem watchChan.syncPaginated.wp_proof
       have hst' : kStartOk m σ σ.rev := by
         unfold kStartOk; rw [if_pos hf]; exact ⟨rfl, by omega⟩
       have hwh' : ∀ v ∈ (σ.at σ.rev).kvs, 0 < uint.nat v.modRev ∧ uint.nat v.modRev ≤ σ.rev ∧
-          v.key.length < opKeyMax := fun v hv =>
+          (pk <+: v.key → v.key.length < opKeyMax) := fun v hv =>
         ⟨(hwh σ.rev (Nat.le_refl _) v hv).2.1, (hwh σ.rev (Nat.le_refl _) v hv).2.2,
           (hks σ.rev (Nat.le_refl _)).2 v hv⟩
       cases recur
@@ -660,7 +660,7 @@ theorem watchChan.syncPaginated.wp_proof
   rw [hjl, hlen10] at hkvl
   have hkvlm : kvl ∈ mm.kvs := List.mem_of_getElem? hkvl
   have hσpos : 0 < σ0.rev := by
-    have := hwh0 kvl (hmemF kvl hkvlm); omega
+    obtain ⟨h1, h2, -⟩ := hwh0 kvl (hmemF kvl hkvlm); omega
   have hfit0' := hfit0.lt
   have hσne : W64 (σ0.rev : Int) ≠ W64 0 := by intro h; apply Nat.ne_of_gt hσpos; word
   (try wp_auto)
@@ -709,11 +709,11 @@ theorem watchChan.syncPaginated.wp_proof
     rw [← hkvs, List.getLast?_eq_getElem?, hlen10] at hlast
     rw [hlast] at hkvl; cases hkvl; rfl
   subst hkv'
-  have hkey := hwh0 kv' (hmemF kv' hkvlm)
   have hpref : kp <+: kv'.key := by
     have := (List.mem_filter.1 (hpre.subset hkvlm)).2
     simp only [kInScope, ↓reduceIte, Bool.and_eq_true, decide_eq_true_eq] at this
     exact this.1
+  have hkey := (hwh0 kv' (hmemF kv' hkvlm)).2.2 hpref
   iframe
   iexists kv'.key ++ [W8 0], W64 (σ0.rev : Int), lkv, resp, GoInterface.nil, W64 (σ0.rev : Int), osl',
     I ++ mm.kvs.map KRaw.kv

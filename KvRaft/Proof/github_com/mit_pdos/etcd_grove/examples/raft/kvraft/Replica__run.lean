@@ -30,10 +30,25 @@ invariant at the snapshot's log, compacted and frozen at its index.
 raft's facts on a `Ready` are its `readyRest` laws (G4, G7-G10, G14, G17, G20, G21; G7's in the hard
 state's commit index, the image's: `img_snap_fresh_hs`). (G23: `MemoryStorage.ApplySnapshot`'s
 `memSnapLb γs 0` is `isReplicaR`'s `#HsnLb`.)
+
+`run`'s write (2026-11-29, #64): when `split := splitAllowed(snap, hs, prev)` (computed under `dmu`,
+after `Append`; `prev := hs` before `dmu` is the driver's hard state `hd`, `runInv`'s `hsOpt hsp hd`),
+a `Ready` that must be written is written in two: `persistEntries(r, prev.GetCommit())` if it has
+entries, as `persist.spec` (no claim: a batch pending in `dmu` is entered and left `fired`, `run`'s half
+of the phase untouched), with `run`'s half of `nodeRunning`; then `persist`, as for the atomic image
+(`persist.specRun`, which takes the results back from `fired`, for a cut batch; `persist.spec` for a
+commit-only one). In a `Ready` without a snapshot both branches are proved whatever `split` is; in one
+with a snapshot `split` is `false` (`splitAllowed.spec` gives it exactly), so the write is the atomic
+image. (Until 2026-11-29 this was `runContract`'s proof, the contract driver's copy of this one, whose
+split was also chosen at random.)
 -/
 module
 
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__run
+public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.splitAllowed
+public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.persistEntries
+public import KvRaft.Spec.go_etcd_io.raft.v3.raftpb.HardState__GetCommit
+public import KvRaft.Proof.go_etcd_io.raft.v3.LemmasMiscR
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__applyEntry
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__install
 public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Replica__answer
@@ -210,6 +225,9 @@ theorem Replica.run.wp_proof
     (wp_request : Replica.request.spec (GF := GF) (hG := hG))
     (wp_persist : Replica.persist.spec (GF := GF) (hG := hG))
     (wp_persistRun : Replica.persist.specRun (GF := GF) (hG := hG))
+    (wp_splitAllowed : splitAllowed.spec (GF := GF) (hG := hG))
+    (wp_persistEntries : persistEntries.spec (GF := GF) (hG := hG))
+    (wp_GetCommit : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG))
     (wp_add : Stats.add.spec (GF := GF) (hG := hG))
     (wp_fits : fits.spec (GF := GF) (hG := hG))
     (wp_oneIn : oneIn.spec (GF := GF) (hG := hG))
@@ -476,6 +494,9 @@ theorem Replica.run.wp_proof
       wp_apply wp_SAppend st ρ.ms ρ.γs ip (imgSetHardState M (phsNext hd h)) rdv.Entries' DFrac.discard k
           es _ _ h1 hk9 hsz Htrip $$ [$Hpkg $Hrec $Hst' $Himage $Hes Hrange] as ⟨-, Hb, Himage⟩
       · iframe Hrange Hlock
+      -- `split := splitAllowed(snap, hs, prev)`: both writes are proved, whatever it is
+      try wp_auto
+      wp_apply wp_splitAllowed _ hsp' hsp (phsNext hd h) hd $$ [$Hpkg $HhsO' $HhsO] as %sb -
       imod append_none_post st ρ.ms ρ.γs c D ce es k Hsi.2.2.1 Hin Hidx Hk
         $$ Hrec HfzD Hcef Hb with ⟨#HfzD', Hrcpt⟩
       -- the image after the batch: its shape, the batch's durable state
@@ -698,8 +719,8 @@ theorem Replica.run.wp_proof
             ghostVar ρ.ph.ph (1 : Qp).half ((none : Option GName), readyDurable S (phsNext hd h) none es) ∗
             kdBatchRes γ id n (
                 { storage := kdStorIface st, delivered := D ++ ce, hardState := phsNext hd h, handling := some (es, none), key := ρ.key, durable := readyDurable S (phsNext hd h) none es, role := roleAfter role ss } : NodeDriverState) ms ∗
-            r_ptr ↦ r) ∨ ⌜v = returnVal #()⌝))
-        at next with [Hrun Hphase r]
+            r_ptr ↦ r ∗ rd_ptr ↦ rdv ∗ prev_ptr ↦ hsp ∗ split_ptr ↦ sb) ∨ ⌜v = returnVal #()⌝))
+        at next with [Hrun Hphase r rd prev split]
       · cases wb
         · have hs : syncb = false := by
             cases syncb
@@ -713,21 +734,60 @@ theorem Replica.run.wp_proof
         · cases syncb
           · simp only [Bool.false_eq_true, ↓reduceIte]
             icases Hphase with ⟨Hclaim, Hres⟩
-            try wp_auto
-            wp_apply wp_persist γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half $$ [$Hrep $Hrun]
-              as Hrun
-            try wp_auto
-            ileft; iframe; ipureintro; rfl
+            cases sb
+            · -- `!split`: the atomic image
+              try wp_auto
+              wp_apply wp_persist γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half $$ [$Hrep $Hrun]
+                as Hrun
+              try wp_auto
+              ileft; iframe; ipureintro; rfl
+            · -- `split`: the entries (if any) with the commit before the `Ready`, then the image
+              try wp_auto
+              wp_join at next with [Hrun r prev rd] as ⟨Hrun, r, prev, rd⟩
+              · wp_if_destruct
+                · try wp_auto
+                  wp_join_done
+                · try wp_auto
+                  wp_apply wp_hsOpt_GetCommit wp_GetCommit hsp hd $$ [$Hpb $HhsO]
+                  wp_apply wp_persistEntries γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half _
+                    $$ [$Hrep $Hrun] as Hrun
+                  try wp_auto
+                  wp_join_done
+              try wp_auto
+              wp_apply wp_persist γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half $$ [$Hrep $Hrun]
+                as Hrun
+              try wp_auto
+              ileft; iframe; ipureintro; rfl
           · simp only [↓reduceIte]
             icases Hphase with ⟨Hclaim, #Hsv⟩
-            try wp_auto
-            wp_apply wp_persistRun γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half (
-                { storage := kdStorIface st, delivered := D ++ ce, hardState := phsNext hd h, handling := some (es, none), key := ρ.key, durable := readyDurable S (phsNext hd h) none es, role := roleAfter role ss } : NodeDriverState) ms γb
-              $$ [$Hrep $Hrun $Hclaim $Hsv] as ⟨Hrun, Hclaim, Hres⟩
-            try wp_auto
-            ileft; iframe; ipureintro; rfl
+            cases sb
+            · -- `!split`: the atomic image
+              try wp_auto
+              wp_apply wp_persistRun γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half (
+                  { storage := kdStorIface st, delivered := D ++ ce, hardState := phsNext hd h, handling := some (es, none), key := ρ.key, durable := readyDurable S (phsNext hd h) none es, role := roleAfter role ss } : NodeDriverState) ms γb
+                $$ [$Hrep $Hrun $Hclaim $Hsv] as ⟨Hrun, Hclaim, Hres⟩
+              try wp_auto
+              ileft; iframe; ipureintro; rfl
+            · -- `split`: the entries (if any) with the commit before the `Ready`, then the image
+              try wp_auto
+              wp_join at next with [Hrun r prev rd] as ⟨Hrun, r, prev, rd⟩
+              · wp_if_destruct
+                · try wp_auto
+                  wp_join_done
+                · try wp_auto
+                  wp_apply wp_hsOpt_GetCommit wp_GetCommit hsp hd $$ [$Hpb $HhsO]
+                  wp_apply wp_persistEntries γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half _
+                    $$ [$Hrep $Hrun] as Hrun
+                  try wp_auto
+                  wp_join_done
+              try wp_auto
+              wp_apply wp_persistRun γ vs dir id r n st sts sq ρ.ms ρ.γs ρ.ph (1 : Qp).half (
+                  { storage := kdStorIface st, delivered := D ++ ce, hardState := phsNext hd h, handling := some (es, none), key := ρ.key, durable := readyDurable S (phsNext hd h) none es, role := roleAfter role ss } : NodeDriverState) ms γb
+                $$ [$Hrep $Hrun $Hclaim $Hsv] as ⟨Hrun, Hclaim, Hres⟩
+              try wp_auto
+              ileft; iframe; ipureintro; rfl
       iintro Hq
-      icases Hq with (⟨%Hv, Hrun, Hclaim, Hres, r⟩ | %Hv)
+      icases Hq with (⟨%Hv, Hrun, Hclaim, Hres, r, rd, prev, split⟩ | %Hv)
       rotate_left
       · subst Hv
         try wp_auto
@@ -1265,13 +1325,18 @@ theorem Replica.run.wp_proof
           (by simp only [imgSetHardState, imgApplySnapshot, List.length_nil, Nat.add_zero]; omega) Htrip2
         $$ [$Hpkg $Hrec $Hst' $Himage $Hes Hrange] as ⟨-, Hb, Himage⟩
       · iframe Hrange Hlock
+      -- `split := splitAllowed(snap, hs, prev)`: `false`, a snapshot is written whole
+      try wp_auto
+      wp_apply wp_splitAllowed _ hsp' hsp (phsNext hd h) hd $$ [$Hpkg $HhsO' $HhsO] as %sb %Hsb
+      simp only [Bool.not_true, Bool.false_and] at Hsb
+      subst Hsb
       ihave ⟨Hb, HendB⟩ := snapAppend_post ρ.γs _ es $$ [Hb Hkeep]
       · iframe Hb Hkeep
       -- the image after the batch: its shape, the batch's durable state
       obtain ⟨Hok3, Hh3⟩ := img_ready_snap_ok M S (phsNext hd h) lo.snap lo es rfl Hsw Hpos H61 h1 G20 h2
         G7.2 G8
       have HMS : uint.nat M.hs.Commit' ≤ uint.nat S.commit := by
-        have H7 := HSM.2.2.2.2.2.2.2.1
+        have H7 := HSM.2.2.2.2.2.2.1
         simp only [kdContents, StorContents.commit] at H7
         exact H7
       have HpC : uint.nat M.prev ≤ uint.nat M.hs.Commit' := by have := HMok.2.2.2.2.2.2.1; word

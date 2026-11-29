@@ -435,7 +435,7 @@ def nodeMemB1 (n : Loc) : IProp GF :=
 run, the state `node.start`'s write leaves in its storage (term `1`, no vote, the boot log from
 `base0`, commit `0`); otherwise a node that stored nothing (`RaftState.init`). -/
 def downDur (R : AntSim.RunCfg) : RaftState :=
-  if R.boot then ⟨W64 1, W64 0, base0, AntSim.bootLog R, W64 0, W64 0⟩ else RaftState.init
+  if R.boot then ⟨W64 1, W64 0, base0, AntSim.bootLog R, W64 0⟩ else RaftState.init
 
 /-- (#33 parity B1) **Node `j`'s raft resources before `start`** (what the cluster's allocation
 gives each node, `RunCluster`; what `node.start`'s `NewRawNode` takes): the id's slot vacant, its

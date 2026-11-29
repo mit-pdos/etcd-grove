@@ -35,7 +35,7 @@ theorem raftState_logViewE (γ : Cluster) (id : w64) (S : RaftState) (N : Namesp
   iunfold ApiImpl.raftStateU at Hstate
   icases Hstate with ⟨Hdur, #Hterm, #Hbudget⟩
   iunfold ownDurGhost at Hdur
-  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot, Hi1⟩
+  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot⟩
   ihave #Hfacts := Hpers
   iunfold durPers at Hfacts
   icases Hfacts with ⟨%kd, %fp, %hf, #Hents, -, #Hpre, -, -, -, -, -, #Hcommit, -⟩
@@ -48,13 +48,13 @@ theorem raftState_logViewE (γ : Cluster) (id : w64) (S : RaftState) (N : Namesp
   imod ApiImpl.api_committed_lb γ N Em hEm
       ((fp ++ S.ents).take (uint.nat S.commit)) $$ Hci Hcommit with ⟨Hlb, -⟩
   imodintro
-  isplitl [Hshares Hslot Hi1]
+  isplitl [Hshares Hslot]
   · iunfold raftState
     iunfold ApiImpl.raftStateU
     iframe Hterm Hbudget
     iunfold ownDurGhost
     iexists E
-    iframe Hshares Hpers Hslot Hi1
+    iframe Hshares Hpers Hslot
   iexists fp
   iunfold isCommittedLogLb
   iframe Hlb
@@ -85,7 +85,7 @@ theorem raftState_committedAtTerm (γ : Cluster) (id : w64) (S : RaftState) (N :
   iunfold ApiImpl.raftStateU at Hstate
   icases Hstate with ⟨Hdur, #Hterm, #Hbudget⟩
   iunfold ownDurGhost at Hdur
-  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot, Hi1⟩
+  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot⟩
   ihave #Hfacts := Hpers
   iunfold durPers at Hfacts
   icases Hfacts with ⟨%kd, %fp, %hf, #Hents, -, #Hpre, -, -, -, -, #HcIn, #Hcommit, -⟩
@@ -99,13 +99,13 @@ theorem raftState_committedAtTerm (γ : Cluster) (id : w64) (S : RaftState) (N :
     ipureintro; exact hfw
   imod ApiImpl.committedAtTerm_of_raft γ N Em hEm S.term S.commit $$ Hci Hw Hterm with Hcat
   imodintro
-  isplitl [Hshares Hslot Hi1]
+  isplitl [Hshares Hslot]
   · iunfold raftState
     iunfold ApiImpl.raftStateU
     iframe Hterm Hbudget
     iunfold ownDurGhost
     iexists E
-    iframe Hshares Hpers Hslot Hi1
+    iframe Hshares Hpers Hslot
   iunfold committedAtTerm
   iexact Hcat
 
@@ -123,7 +123,7 @@ theorem raftState_termPos (γ : Cluster) (id : w64) (S : RaftState) (hb : 0 < γ
   iunfold ApiImpl.raftStateU at Hstate
   icases Hstate with ⟨Hdur, #Hterm, #Hbudget⟩
   iunfold ownDurGhost at Hdur
-  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot, Hi1⟩
+  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot⟩
   ihave #Hfacts := Hpers
   iunfold durPers at Hfacts
   icases Hfacts with ⟨%kd, %fp, %hf, #Hents, -, #Hpre, -⟩
@@ -131,13 +131,13 @@ theorem raftState_termPos (γ : Cluster) (id : w64) (S : RaftState) (hb : 0 < γ
   ihave #Hlog := logRecs_full (ApiImpl.Cluster.raft γ) S.base fp S.ents hfull $$ Hpre Hents
   icases termPos_of_full (ApiImpl.Cluster.raft γ) (fp ++ S.ents) S.commit S.term
     (by rw [full_last_index _ _ _ hfull]; exact hc) hT $$ Hlog with %Hp
-  isplitl [Hshares Hslot Hi1]
+  isplitl [Hshares Hslot]
   · iunfold raftState
     iunfold ApiImpl.raftStateU
     iframe Hterm Hbudget
     iunfold ownDurGhost
     iexists E
-    iframe Hshares Hpers Hslot Hi1
+    iframe Hshares Hpers Hslot
   ipureintro; exact Hp hb'
 
 omit [StorageModel GF] in

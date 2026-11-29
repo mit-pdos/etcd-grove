@@ -478,7 +478,7 @@ their last index (`StorageHolds`: the records' entries are the state's from thei
 commit at most the state's). -/
 theorem storageHolds_commit_le_last {S : RaftState} {σ : StorContents} (h : StorageHolds S σ)
     (hS : uint.nat S.commit ≤ S.last) : σ.commit ≤ σ.last := by
-  obtain ⟨hb, -, he, -, -, hbc, -, hc, -⟩ := h
+  obtain ⟨hb, -, he, -, -, hbc, hc, -⟩ := h
   have hbn : uint.nat S.base.index' ≤ uint.nat σ.base.index' := by word
   unfold StorContents.last
   unfold StorContents.b at hbc ⊢
@@ -796,8 +796,8 @@ theorem imgOk_commitOnly {S : RaftState} {p h : HardStateM} {l l' : List LogEntr
       constructor
       · exact Classical.byContradiction fun hT => hns (Or.inr ⟨hne, Or.inr hT⟩)
       · exact Classical.byContradiction fun hV => hns (Or.inr ⟨hne, Or.inl hV⟩)
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, -, h9, h10⟩ := hh
-  refine ⟨h1, h2, h3, ?_, ?_, h6, h7, hc, h9, h10⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, -, h9, h10⟩ := hh
+  refine ⟨h1, h2, h3, ?_, ?_, h6, hc, h9, h10⟩
   · simp only [readyDurable, RaftState.next]; rw [htv.1, ← ht]; exact h4
   · simp only [readyDurable, RaftState.next]; rw [htv.2, ← hv]; exact h5
 

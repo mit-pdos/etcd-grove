@@ -1,0 +1,1 @@
+{"src": "traces/kills.ndjson.gz", "a": 2778, "mid": ["{\"boot\":\"1794544866020619888\",\"e\":\"log.store\",\"entries\":[{\"term\":5,\"type\":\"command\",\"value\":\"00000000000000a6000000000000001f\"}],\"first\":137,\"k\":2779,\"node\":\"raft3\",\"seq\":283}"], "b": 2779, "c": 3078, "n": 2779, "op": "perturb"}

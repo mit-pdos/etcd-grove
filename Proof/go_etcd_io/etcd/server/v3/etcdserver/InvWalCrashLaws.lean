@@ -252,7 +252,7 @@ theorem raftState_commitLog [StorageModel GF] (cl : Cluster) (id : w64) (S : Raf
   refine ⟨?_, replayDurAgrees S fp _ hf.1 hf.2.1 (List.prefix_refl _)⟩
   rw [hlen]
   have h1 := hS.2.2.2.2.2.1
-  have h2 := hS.2.2.2.2.2.2.2.1
+  have h2 := hS.2.2.2.2.2.2.1
   omega
 
 /-- **The crash** (`rnDurK_crash.law`; see its statement). -/

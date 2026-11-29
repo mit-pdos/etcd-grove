@@ -13,7 +13,7 @@ answers to the requests clients send (`muxNoRoute P L`). The request's fields th
 `matches`: `reqMuxFields`) are in `servePre`. The patterns are literal paths (`litPattern`, as
 `HandleFunc` registers) and clean (`pathClean`: no empty segment but the last, so no `//`; Go's
 routing tree keys an empty segment like a single wildcard, `routing_tree.go`, so `//` routes like
-`/{x}/`; zeldovich-proving-2's re-review, N1). The machine's thread bound (`threadBound GF ≤ 2 ^ 30`): the mux's `RWMutex`
+`/{x}/`; a proving session's re-review, N1). The machine's thread bound (`threadBound GF ≤ 2 ^ 30`): the mux's `RWMutex`
 reader slots. httpdriver (2026-11-25); S5's `mux_handlerOk`, as the function's spec. Lean-first.
 -/
 module

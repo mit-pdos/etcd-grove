@@ -1,0 +1,1 @@
+{"src": "traces/cuts.ndjson.gz", "a": 2554, "mid": ["{\"boot\":\"1794758439319481928\",\"e\":\"rpc.return\",\"k\":2555,\"kind\":\"append\",\"node\":\"raft2\",\"peer\":\"raft1\",\"resp\":{\"lastLog\":139,\"success\":true,\"term\":6},\"seq\":889}"], "b": 2555, "c": 2854, "n": 2854, "op": "perturb"}

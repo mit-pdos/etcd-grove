@@ -10,7 +10,7 @@ the replicas' peer wildcards `replicaLis`), allocate
   link invariant), the SwiftPaxos names, invariant, client and replica shares and prediction
   tokens (`sp.alloc`);
 * the net/rpc world: the raw world `W₀ = ⟨services γc γm, γw⟩`, the kit's world its HTTP form
-  `RpcHttpAddr.httpW W₀` (Upamanyu's EPaxos review, 1), the latter's connection registry
+  `RpcHttpAddr.httpW W₀` (the project lead's EPaxos review, 1), the latter's connection registry
   (`regInv`, at `W₀`'s name: `httpW_reg`);
 * remote's store's ghost variable `γk` at the model's initial state (half `sysK γk`, which the
   top level hands to remote's pending library, half to the link invariant `linkInv γ γk`);
@@ -44,13 +44,6 @@ attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 /-! ## The deployment's addresses and listeners -/
-
-/-- The addresses the start takes, unset: the plain addresses and the replicas' rpc ports. -/
-def swStartAddrs : List GoString := plainAddrs ++ replicaRpcAddrs
-
-/-- The deployment's exact addresses (`DistDeploy`'s): the start's and the client machines'
-request addresses (remote's). -/
-def swAddrs : List GoString := swStartAddrs ++ clientAddrs
 
 /-- The master's wildcard rpc listener (`master.Run`'s `net.Listen("tcp", ":7001")`). -/
 def masterLis : GoString := go!":7001"
@@ -287,5 +280,14 @@ theorem sw_start [RA : RpcHttpAddr netDistGF] :
     | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ => decide
 
 end ghost
+
+namespace examples.swiftnet
+
+/-- The libraries' representation choice `l` (a premise of the statement) at the start's net
+protocol names `π` (which `SwiftLibs` extends): `l`'s fields with `π` in place of its own. -/
+abbrev libsAt (l : SwiftNetPkgState netDistGF) (π : NetProtoGS) : SwiftNetPkgState netDistGF :=
+  { toSwiftLibs := { l.toSwiftLibs with toNetProtoGS := π } }
+
+end examples.swiftnet
 
 end Perennial.github_com.imdea_software.swiftpaxos

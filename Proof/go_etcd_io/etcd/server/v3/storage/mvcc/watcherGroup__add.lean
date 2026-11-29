@@ -145,7 +145,6 @@ theorem mvcc.watcherGroup.add.wp_proof
         rw [mvcc.ivlMembers_empty_iff, ← HL.2]; exact Hnotin
       rw [_root_.decide_eq_true rfl, Bool.not_true]
       wp_auto
-      rw [go.make1_underlying, go.is_underlying (t := watcherSet.ty)]
       wp_apply (wp_map_make1 (K := Loc) (V := Unit)) as %mn Hmn
       wp_method_call
       wp_call

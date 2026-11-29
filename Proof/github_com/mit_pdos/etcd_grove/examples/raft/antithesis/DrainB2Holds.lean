@@ -3,7 +3,7 @@ Lean-first (no Rocq counterpart). #33 parity B2, driver group E: **raft's durabl
 after a synchronous write** (`StorageHolds`, `loopRestB2`'s, `restartRaft`'s): from the disk at the
 loop head's durable state, a `Ready`'s write without a snapshot (`saveW`, from `base0`) leaves the disk
 at the `Ready`'s durable state (`readyDurable`); the write's commit at least the disk's (commits only
-grow: `AntSim.commit_reachD`) keeps the lowest restart commit (`wcommit`) below the disk's. The
+grow: `AntSim.commit_reachD`; until 2026-11-29, #64, for the lowest restart commit `wcommit`). The
 etcdserver WAL's `walSave_holds`, without snapshots.
 -/
 module
@@ -39,8 +39,8 @@ theorem storageHolds_saveW (D : RaftState) (dk : AntSim.DurW) (H : HardStateM)
     (hok : SaveOk dk es)
     (hc : uint.Z dk.commit ≤ uint.Z H.Commit') :
     StorageHolds (readyDurable D H none es) (diskContents (saveW dk oh es)) := by
-  obtain ⟨hb, ht, he, hT, hV, -, hw, -, -, -⟩ := h0
-  simp only [diskContents, base0, StorContents.commit] at hb ht he hT hV hw
+  obtain ⟨hb, ht, he, hT, hV, -, -, -, -⟩ := h0
+  simp only [diskContents, base0, StorContents.commit] at hb ht he hT hV
   have hbz : uint.Z D.base.index' = 0 := by
     have : uint.Z (W64 0) = 0 := rfl
     have : 0 ≤ uint.Z D.base.index' := Int.natCast_nonneg _
@@ -71,14 +71,8 @@ theorem storageHolds_saveW (D : RaftState) (dk : AntSim.DurW) (H : HardStateM)
     simp only [Option.map_none, diskContents, StorContents.b, StorContents.commit,
       Option.isSome_none, Bool.false_or, List.isEmpty_nil, Bool.not_true, Bool.false_eq_true, ite_false]
     refine ⟨by unfold base0; omega, by unfold base0; rw [hterm, hbt], ?_, trivial, trivial,
-      by show uint.nat (W64 0) ≤ _; omega, ?_, Nat.le_refl _, by simp, ?_⟩
+      by show uint.nat (W64 0) ≤ _; omega, Nat.le_refl _, by simp, ?_⟩
     · rw [hfrom]; simpa [appendEnts] using hents
-    · have : uint.nat D.wcommit ≤ uint.nat dk.commit := hw
-      have : uint.nat dk.commit ≤ uint.nat H.Commit' := by
-        have h1 : uint.Z dk.commit = (uint.nat dk.commit : Int) := rfl
-        have h2 : uint.Z H.Commit' = (uint.nat H.Commit' : Int) := rfl
-        omega
-      omega
     · exact fun h => h hbi
   | cons e0 t =>
     have hsave : saveW dk oh (e0 :: t) =
@@ -92,7 +86,7 @@ theorem storageHolds_saveW (D : RaftState) (dk : AntSim.DurW) (H : HardStateM)
     simp only [Option.map_none, diskContents, StorContents.b, StorContents.commit,
       Option.isSome_none, Bool.false_or, List.isEmpty_cons, Bool.not_false, ite_true]
     refine ⟨by unfold base0; omega, by unfold base0; rw [hterm, hbt], ?_, trivial, trivial,
-      by show uint.nat (W64 0) ≤ _; omega, Nat.le_refl _, Nat.le_refl _, by simp, fun h => absurd hbi h⟩
+      by show uint.nat (W64 0) ≤ _; omega, Nat.le_refl _, by simp, fun h => absurd hbi h⟩
     rw [hfrom]
     simp only [appendEnts, plogTruncateAppend, hbz]
     have hd : ((0 : Int) + 1 - uint.Z e0.Index').toNat = 0 := by omega

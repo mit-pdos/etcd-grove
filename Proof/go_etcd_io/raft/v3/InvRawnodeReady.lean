@@ -2564,8 +2564,6 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
       rcases Hdisj with h | ⟨e0, he0, h⟩
       · left; exact h
       · right; refine ⟨e0, by rw [Hes]; exact he0, by rw [Hdl]; exact h⟩
-  -- (2026-11-02, stage II (p)) I1 at the commit, for the batch's `durI1`
-  icases ownStepGhost_i1 γ _ c id s $$ Hghost with ⟨#HI1n, Hghost⟩
   iunfold ownStepGhost at Hghost
   icases Hghost with ⟨Hghost, Hrest⟩
   ihave ⟨#Hlr, %HL⟩ := ownRaftGhost_lastRec γ id (toPState s) $$ Hghost
@@ -2679,21 +2677,8 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   have Hp' := congrArg HardStateM.Term' Hhseq
   have Hv' := congrArg HardStateM.Vote' Hhseq
   have Hc' := congrArg HardStateM.Commit' Hhseq
-  -- (2026-11-02, stage II (p)) the batch's log has I1 at its commit: the node's (`ownStepGhost_i1`)
-  icases (entails_wand (persistent_entails_left (wand_entails
-    (ownRaftGhost_logRecs γ id (toPState s) _)))) $$ Hghost with ⟨Hghost, -, #Hlrs⟩
-  have HcS : (readyDurable rs.dur (phsNext rs.phs hrd0) L es).commit = (toPState s).commit := by
-    rw [show (readyDurable rs.dur (phsNext rs.phs hrd0) L es).commit = (phsNext rs.phs hrd0).Commit'
-      from by unfold readyDurable RaftState.next; cases L <;> rfl]
-    exact Hc'
-  ihave #HI1b : durI1 γ (readyDurable rs.dur (phsNext rs.phs hrd0) L es)
-      (readyDurable rs.dur (phsNext rs.phs hrd0) L es).commit $$ []
-  · ihave %Hdf0 := Hdf $$ %fp0 %Hfp0 Hfr0
-    ihave %Hi1 := HI1n $$ %fp0 %Hfp0 Hfr0
-    ihave #HrF := logRecs_full γ (toPState s).base fp0 (toPState s).log Hfp0 $$ Hfr0 Hlrs
-    iapply durI1_of_full γ _ _ _ Hdf0 (by rw [HcS]; exact Hi1) $$ HrF
   imod ownRaftGhost_cut E γ id (toPState s) x qf g (readyDurable rs.dur (phsNext rs.phs hrd0) L es)
-    [] (toPState s).outbox HE HC (by simp) Hp' Hv' Hc' Hbc (by simp) $$ Hdf HI1b Hnc Hlive Hfree Hghost
+    [] (toPState s).outbox HE HC (by simp) Hp' Hv' Hc' Hbc (by simp) $$ Hdf Hnc Hlive Hfree Hghost
     with ⟨Hnc, Hlive, %W, Hpb, Hghost, #Hout', Hcr, Htk⟩
   -- the messages handed out: behind the batch's fragments, and at role leader at once
   ihave #Hmw : iprop([∗list] q ∈ ms, □ (durFrags γ id W -∗ isRaftMsg γ id q.st)) $$ []

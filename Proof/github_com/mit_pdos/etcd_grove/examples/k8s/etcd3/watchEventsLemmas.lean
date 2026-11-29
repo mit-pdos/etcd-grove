@@ -31,7 +31,7 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
 /-- **Every context's `Err()` returns client errors**, from the store's watcher (its client's
-watcher's connection facts; as `WatchCons.clientWatchOk_ctxErr`). -/
+watcher's `ctxErrClientAllW`; as `WatchCons.clientWatchOk_ctxErr`). -/
 theorem storeWatchOk_ctxErr [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (sp : Loc) (c : StoreCfg GF DObj) (W : WatchSpec GF DObj) (γk : KVNames) (ctx : GoInterfaceOk)
     (cs : context.ContextDesc (IProp GF)) :
@@ -40,13 +40,7 @@ theorem storeWatchOk_ctxErr [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assu
   iunfold storeWatchOk at Hsw
   icases Hsw with ⟨%wp, %nf, %crv, %rse, -, -, -, -, -, -, -, -, -, -, -, -, #Hcw, -⟩
   iunfold clientWatchOk at Hcw
-  icases Hcw with ⟨%w, %V, -, #Hw, -⟩
-  iunfold client.isClientWatcher at Hw
-  icases Hw with ⟨%cs', %vs, -, -, -, -, -, -, -, Hsf, -⟩
-  iunfold client.watchSrvFacts at Hsf
-  icases Hsf with ⟨-, Hcf⟩
-  iunfold client.watchConnFacts at Hcf
-  icases Hcf with ⟨-, -, -, -, -, -, #Hca, -, -⟩
+  icases Hcw with ⟨%w, -, -, #Hca⟩
   iunfold client.ctxErrClientAllW at Hca
   iapply Hca $$ Hctx
 

@@ -236,6 +236,11 @@ func TestWellFormed(t *testing.T) {
 		t.Error("more API servers than clients passed")
 	}
 	bad = d
+	bad.StoreW.Clients, bad.StoreW.Ops, bad.StoreW.Watchers, bad.StoreW.WOps = 1<<20, 1<<28, 0, 0
+	if err := WellFormed(bad); err == nil || err.Error() != "store workload bounds" {
+		t.Errorf("2^48 operations passed the store workload bounds: %v", err)
+	}
+	bad = d
 	bad.CompW.Rounds = 0
 	if WellFormed(bad) == nil {
 		t.Error("no compactor round passed")

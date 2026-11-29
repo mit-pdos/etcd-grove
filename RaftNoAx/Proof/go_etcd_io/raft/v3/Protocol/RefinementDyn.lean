@@ -189,7 +189,8 @@ def ownRaftGhostR (γ : RaftNames) (dec : CCDec) (c0 : CCState) (id : w64) (r : 
   iprop(ownRaftGhost γ id r.p true ∗ ⌜RInv dec c0 r⌝ ∗ logRecs γ base0 r.fp)
 
 variable [CrashGS GF] in
-/-- The step environment, from `RInv`: the full prefix, I1, the configuration index (the
+/-- The step environment, from `RInv`: the full prefix, I1 at a candidate (its campaign guard) or a
+leader (I3; 2026-11-29, #64: until then `RInv.i1`, at every role), the configuration index (the
 commit index at a candidate, `RInv.cand_cfg`), I3 at a leader. (2026-10-28, stage U0: with no
 snapshot pending; since stage U3 the configuration is the fold of the full log's prefix also with
 one pending, `RInv.cfg`.) -/
@@ -210,7 +211,8 @@ theorem ownRaftGhostR_env (γ : RaftNames) (dec : CCDec) (M : DecMap) (c0 : CCSt
     iframe Hfr HM
     ipureintro
     refine ⟨HI.full, ?_, Int.le_refl _, ?_, ?_, fun _ => rfl⟩
-    · rw [toNat_uZ]; exact HI.i1
+    · intro _; rw [toNat_uZ]
+      exact ConfI1_of_drop_le (HI.cand hc).2.2 (Nat.le_trans HI.applied_cidx HI.cidx_commit)
     · rw [toNat_uZ]; exact cfgAt_of_fold HD (HI.cand_cfg hc).1
     · intro hl; rw [hc] at hl; cases hl
   · iexists r.fp, (W64 (r.cidx : Int)), M
@@ -219,11 +221,31 @@ theorem ownRaftGhostR_env (γ : RaftNames) (dec : CCDec) (M : DecMap) (c0 : CCSt
     iframe Hfr HM
     ipureintro
     refine ⟨HI.full, ?_, ?_, ?_, ?_, fun h => absurd h hc⟩
-    · rw [toNat_uZ]; exact HI.i1
+    · intro hnf; rw [toNat_uZ]
+      have hl : r.p.role = .leader := by
+        cases h : r.p.role <;> simp_all
+      exact ConfI1_of_drop_le (HI.i3 hl).2 (Nat.le_trans HI.applied_cidx HI.cidx_commit)
     · rw [uint_Z_W64 _ (by omega) (by omega)]
       have := HI.cidx_commit; have := rUnat_eq r.p.commit; omega
     · rw [Hw]; exact cfgAt_of_fold HD HI.cfg
     · intro hl; rw [Hw]; exact HI.leader_drop_cidx hl
+
+variable [CrashGS GF] in
+/-- (2026-11-29, #64) **A campaign's I1** (`campI1`), from the campaign guard's second conjunct (at
+most one conf entry past `applied`, `StepR.campaign`): `RInv` no longer has I1 at a follower. -/
+theorem ownRaftGhostR_campI1 (γ : RaftNames) (dec : CCDec) (M : DecMap) (c0 : CCState) (h0 : CfgOk c0)
+    (HD : γ.dyn = some (DynCfg.ofFold dec c0 h0)) (id : w64) (r : RState)
+    (HI : RInv (effDec dec M) c0 r) (hg : confCount (r.full.drop (uint.nat r.applied)) ≤ 1) :
+    ⊢ logRecs (GF := GF) γ base0 r.fp -∗ campI1 γ r.p := by
+  iintro #Hfr
+  unfold campI1
+  iright
+  iexists r.fp
+  iframe Hfr
+  ipureintro
+  refine ⟨HI.full, ?_⟩
+  rw [toNat_uZ]
+  exact ConfI1_of_drop_le hg (Nat.le_trans HI.applied_cidx HI.cidx_commit)
 
 variable [CrashGS GF] in
 /-- A node's log is well formed, with records (a persistent accessor). -/
@@ -692,7 +714,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iunfold ownRaftGhostR
     iframe Hg Hfr
     ipureintro; exact (RInv_stepR (Adm := AdmS (effDec decB M) c0 S) (id := id) (B := B) (fun _ _ h => h.1) (StepR.readReleaseSingle r h1 h2 h3) HB noApp0 HI)
-  | campaign r peers cl h1 h2 h3 h4 h5 h6 =>
+  | campaign r peers cl h1 h2 h3 h4 h4' h5 h6 =>
     iintro Hnc #Hrc #HM Hregs #HS Hrecv Hcr Htk Hown
     iapply fupd_frame_left
     iframe Hregs
@@ -701,13 +723,14 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
     ihave #Henv := ownRaftGhostR_env γ decB M c0 h0 HD id r HI $$ HM Hfr
-    imod ownRaftGhost_step_campaign γ r.cfg.cfg id r.p peers cl h1 h2 h5 h6 $$ Henv Hrecv Hcr Hg
+    ihave #HcI1 := ownRaftGhostR_campI1 γ decB M c0 h0 HD id r HI h4' $$ Hfr
+    imod ownRaftGhost_step_campaign γ r.cfg.cfg id r.p peers cl h1 h2 h5 h6 $$ Henv HcI1 Hrecv Hcr Hg
       with Hg
     imodintro
     unfold ownRaftGhostR
     iframe Hg Hfr
     ipureintro
-    exact RInv_stepR (Adm := AdmS (effDec decB M) c0 S) (id := id) (B := B) (fun _ _ h => h.1) (StepR.campaign r peers cl h1 h2 h3 h4 h5 h6) HB noApp0 HI
+    exact RInv_stepR (Adm := AdmS (effDec decB M) c0 S) (id := id) (B := B) (fun _ _ h => h.1) (StepR.campaign r peers cl h1 h2 h3 h4 h4' h5 h6) HB noApp0 HI
   | propose m r cs h1 h2 h3 h4 h5 =>
     iintro Hnc #Hrc #HM Hregs #HS Hrecv Hcr Htk Hown
     iapply fupd_frame_left

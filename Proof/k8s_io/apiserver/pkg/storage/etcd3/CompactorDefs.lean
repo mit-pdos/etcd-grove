@@ -42,6 +42,7 @@ public import Proof.go_etcd_io.etcd.client.v3.InvWatch
 public import Spec.fmt.Errorf
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.RegistryDefs
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.Base
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.KvWatcherDefs
 
 @[expose] public section
 
@@ -155,19 +156,6 @@ def keyReadOk (γk : KVNames) (recorded : w64 → IProp GF) : IProp GF :=
 instance keyReadOk_persistent (γk : KVNames) (recorded : w64 → IProp GF) :
     Persistent (keyReadOk (GF := GF) γk recorded) := by
   unfold keyReadOk; infer_instance
-
-/-- **The client's watcher handle** (persistent): the client's `Watcher` field holds a `*watcher`
-of a watch environment over the cluster's KV state `γk` (`isClientWatcher`, what the client's
-`Watch` takes). -/
-def clientWatchOk [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] (cl : Loc)
-    (γk : KVNames) : IProp GF :=
-  iprop(∃ (w : Loc) (V : client.WEnv GF),
-    structFieldRef go_etcd_io.etcd.client.v3.Client go!"Watcher" cl ↦□
-      GoInterface.ok (client.watcherIfaceOf w) ∗ client.isClientWatcher V w ∗ ⌜V.kst = γk.st⌝)
-
-instance clientWatchOk_persistent [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-    (cl : Loc) (γk : KVNames) : Persistent (clientWatchOk (GF := GF) cl γk) := by
-  unfold clientWatchOk; infer_instance
 
 /-- **A watch response of the key, as `fromWatchResponse` reads it** (persistent): its close error
 is a status error (what `Err()` takes), it is modelled by `r` (`respAt`), and, unless it is an

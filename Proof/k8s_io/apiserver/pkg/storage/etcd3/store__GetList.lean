@@ -584,7 +584,8 @@ theorem store.GetList.wp_proof
     have hscl : (scopeL (σ.at (uint.nat R)) (c.pathPrefix ++ k) opts.Recursive').length < 2 ^ 41 := by
       have h1 := (hks (uint.nat R) hRle).1
       have h2 : (scopeL (σ.at (uint.nat R)) (c.pathPrefix ++ k) opts.Recursive').length ≤
-          (σ.at (uint.nat R)).kvs.length := List.length_filter_le _ _
+          ((σ.at (uint.nat R)).kvs.filter fun kv => decide ((c.pathPrefix ++ k) <+: kv.key)).length :=
+        filter_le_pfx _ _ _ (fun _ hv => kInScope_prefix hv)
       omega
     have hmp : m + pg.1.length + rest.length =
         (scopeL (σ.at (uint.nat R)) (c.pathPrefix ++ k) opts.Recursive').length := by
@@ -1105,7 +1106,8 @@ theorem store.GetList.wp_proof
             2 ^ 41 := by
           have h1 := (Hwf.2.2 (uint.nat R) hRle).1
           have h2 : (scopeL (σ.at (uint.nat R)) (c.pathPrefix ++ k) opts.Recursive').length ≤
-              (σ.at (uint.nat R)).kvs.length := List.length_filter_le _ _
+              ((σ.at (uint.nat R)).kvs.filter fun kv => decide ((c.pathPrefix ++ k) <+: kv.key)).length :=
+            filter_le_pfx _ _ _ (fun _ hv => kInScope_prefix hv)
           omega
         ipureintro
         exact ⟨by word, hnev⟩

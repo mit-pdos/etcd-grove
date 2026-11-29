@@ -1,0 +1,1 @@
+{"src": "traces/five.ndjson.gz", "a": 5565, "mid": ["{\"boot\":\"1794758367285858159\",\"e\":\"rpc.return\",\"k\":5566,\"node\":\"raft2\",\"peer\":\"raft3\",\"req\":{\"commit\":0,\"entries\":[],\"prevLogIndex\":0,\"prevLogTerm\":0,\"term\":4},\"resp\":{\"lastLog\":163,\"success\":true,\"term\":4},\"seq\":1075}"], "b": 5566, "c": 5865, "n": 5865, "op": "perturb"}

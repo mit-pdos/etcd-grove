@@ -5,8 +5,9 @@ Lean-first (no Rocq counterpart).
 history shows no foreign revision above the seeded store's (`s.st0.rv`): the revisions its successful
 writes answer with above it are exactly the next ones up to some `m`, and no revision any operation
 shows is above `m` (`NoForeignOk`). Its premises are `HistoryRevs`', which it calls: boxed `Input`s and
-`Output`s meeting `HistOpOk`, and at most `2^62` revisions to record (`histCost`, the run-size bound
-`RunSizeOk` of `notes/k8s-dist-k9.md`, a hypothesis until time receipts discharge it).
+`Output`s meeting `HistOpOk`, at most `2^62` revisions to record (`histCost`, the run-size bound
+`RunSizeOk` of `notes/k8s-dist-k9.md`, a hypothesis until time receipts discharge it), and every revision
+it records below `2^62` (`RecBelow`, K8-47: ledger 2026-11-28, "`HistoryRevs` / `CheckShared`: `RevsLBelow`").
 -/
 module
 
@@ -38,6 +39,7 @@ abbrev Seeded.NoForeign.spec : Prop :=
   List.Forall₂ (fun o p => o.Input' = boxIn p.1 ∧ o.Output' = boxOut p.2) ops xs →
   (∀ p ∈ xs, HistOpOk p.1 p.2) →
   histCost xs ≤ 2 ^ 62 →
+  (∀ p ∈ xs, RecBelow (2 ^ 62) p.1 p.2) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗
       sl ↦*{dq} ops }}
     (App (Val #(methods Seeded.ty go!"NoForeign" #s)) (Val #sl))

@@ -68,7 +68,7 @@ theorem watchChan.run.wp_proof
   icases dghostVar_split alive false (DFrac.own (1 : Qp).half) (DFrac.own (1 : Qp).half) $$ [Hal]
     with ⟨Hal1, Hal2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hal
-  have HQ4 : ∀ lb σ, Q lb σ ⊢ ⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShort σ⌝ := by
+  have HQ4 : ∀ lb σ, Q lb σ ⊢ ⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP kp σ⌝ := by
     intro lb σ
     refine (HQok lb σ).trans (BI.pure_mono ?_)
     intro h; exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩

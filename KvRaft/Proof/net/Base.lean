@@ -18,7 +18,7 @@ model under it, `models/net/model.go`, over the net extension `GooseLang/Ext/Net
   `ed` = `poll.ErrDeadlineExceeded`'s value, or `sysErr nm e`, an `*os.SyscallError`), `resErr res
   ...` (a result's error), `ErrFlag` (what `OpError.Timeout`/`Temporary` answer); `netErr err` (a
   non-nil `*OpError`), with `resErr_netErr`; `opErrOk v` (the precondition of `OpError`'s
-  `Error`/`Timeout`/`Temporary`, approved by Upamanyu, D2: `Err` one of net's own errors,
+  `Error`/`Timeout`/`Temporary`, approved by the project lead, D2: `Err` one of net's own errors,
   `netOwnErr`, and `Source`/`Addr` nil or a `netAddr`).
 -/
 module
@@ -354,7 +354,7 @@ theorem resErr_netErr (res : Option NetErr) (op : GoString) (src addr : GoInterf
   · unfold resErr opErr; iintro ⟨%e, ⟨%pe, %nw, %h, -⟩, -⟩
     ipureintro; exact ⟨fun h => (by cases h), fun _ => ⟨pe, h.1⟩⟩
 
-/-! ### `OpError`'s methods: the precondition (D2, approved by Upamanyu) -/
+/-! ### `OpError`'s methods: the precondition (D2, approved by the project lead) -/
 
 /-- `e` is one of the errors net's model makes (D14): `poll.ErrNetClosing` (`closedErr`), an
 `*poll.DeadlineExceededError` (`poll.ErrDeadlineExceeded`'s value), an `*timeoutError`
@@ -368,7 +368,7 @@ def netOwnErr (e : GoInterface) : IProp GF :=
 instance netOwnErr_persistent (e : GoInterface) : Persistent (netOwnErr (GF := GF) e) := by
   unfold netOwnErr; infer_instance
 
-/-- The precondition of `OpError`'s `Error`, `Timeout` and `Temporary` (Upamanyu's D2: Go's code
+/-- The precondition of `OpError`'s `Error`, `Timeout` and `Temporary` (the project lead's D2: Go's code
 calls the `Err`'s and the addresses' methods, which only net's own make defined): `Err` is one of
 net's own errors and `Source`, `Addr` are `nil` or `*TCPAddr`s. -/
 def opErrOk (v : net.OpError) : IProp GF :=

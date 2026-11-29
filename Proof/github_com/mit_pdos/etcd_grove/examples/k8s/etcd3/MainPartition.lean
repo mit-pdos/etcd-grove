@@ -52,6 +52,7 @@ theorem MainPartition.wp_proof
     (wp_Partitioner : cluster3.Partitioner.spec (GF := GF) (hG := hG))
     (wp_newStore : newStore.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
+    (wp_Watch : EtcdGrove.watcher.Watch.spec (GF := GF) (hG := hG))
     (wp_Check : Check.spec (GF := GF) (hG := hG)) :
     MainPartition.spec (GF := GF) (hG := hG) := by
   intro EK RT SC ST VA k N ids ps ctxs boot clients ops watchers wops sched steps ThB RcB RcN HLv hk1 hk
@@ -154,7 +155,7 @@ theorem MainPartition.wp_proof
   · iapply (client.eofOk_of_init hAs) $$ Pio
   ihave #Pctx : isPkgInit (PROP := IProp GF) pkg_id.context $$ []
   · iPkgInit
-  ihave #Hcw := k8s_etcd3N.clientWatchOk_of_regs wp_ErrAny hAs cl V ms ws γrc m0 γk hV
+  ihave #Hcw := k8s_etcd3N.clientWatchOk_of_regs wp_ErrAny wp_Watch hAs cl V ms ws γrc m0 γk hV
     (by rw [Hsva]; exact k8s_etcd3N.bridges_nodup k hk) hmsne hmem (fun x hx => (Hsv x hx).1)
     hsrc hlogc (by omega) $$ [Pcli Ppb Pctx Heo Hnc Hwregs Hone1]
   · rw [Hsva]

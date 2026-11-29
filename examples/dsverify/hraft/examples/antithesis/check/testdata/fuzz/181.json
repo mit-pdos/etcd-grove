@@ -1,0 +1,1 @@
+{"src": "traces/snap.ndjson.gz", "a": 4408, "mid": ["{\"boot\":\"1794853563469248329\",\"e\":\"rpc.recv\",\"k\":4409,\"kind\":\"append\",\"node\":\"raft2\",\"req\":{\"commit\":255,\"entries\":[{\"term\":5,\"type\":\"barrier\",\"value\":\"\"}],\"prevLogIndex\":256,\"prevLogTerm\":5,\"term\":5},\"seq\":1659,\"src\":\"raft1\"}"], "b": 4409, "c": 4708, "n": 4411, "op": "perturb"}

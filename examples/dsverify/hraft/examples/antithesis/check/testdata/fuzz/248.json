@@ -1,0 +1,1 @@
+{"src": "traces/snap.ndjson.gz", "a": 7974, "mid": ["{\"boot\":\"1794853563469248329\",\"commit\":457,\"e\":\"rpc.reply\",\"k\":7974,\"kind\":\"vote\",\"node\":\"raft2\",\"req\":{\"lastLogIndex\":457,\"lastLogTerm\":9,\"term\":10,\"transfer\":true},\"resp\":{\"granted\":true,\"term\":10},\"seq\":3174,\"src\":\"raft1\"}"], "b": 7974, "c": 8273, "n": 8274, "op": "dup"}

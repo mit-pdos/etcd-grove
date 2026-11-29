@@ -26,28 +26,30 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 
 theorem cache.put.wp_proof :
     cache.put.spec (GF := GF) (hG := hG) := by
-  intro c tbl id o
+  intro c tbl B id o ho
   wp_start as ⟨#Hc, #Ho⟩
   ihave #Psync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
-  iunfold isCache at Hc
+  iunfold isCacheB at Hc
   icases Hc with ⟨#Hc, -, -⟩
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Lock _ (cacheInv c tbl)) $$ [] as ⟨Hlocked, HR⟩
+  wp_apply (sync.Mutex.wp_Lock _ (cacheInv c tbl B)) $$ [] as ⟨Hlocked, HR⟩
   · iframe #
   iunfold cacheInv at HR
-  icases HR with ⟨%mp, %m, %mpw, %mw, Hobjs, Hm, #Hall, Hw, Hwm⟩
+  icases HR with ⟨%mp, %m, %mpw, %mw, Hobjs, Hm, #Hall, Hw, Hwm, %Hb⟩
   (try wp_auto)
   wp_apply wp_mapInsert $$ Hm as Hm
   (try wp_auto)
-  wp_apply (sync.Mutex.wp_Unlock _ (cacheInv c tbl)) $$ [Hlocked Hobjs Hm Hw Hwm]
+  wp_apply (sync.Mutex.wp_Unlock _ (cacheInv c tbl B)) $$ [Hlocked Hobjs Hm Hw Hwm]
   · iframe #
     iframe Hlocked
     inext
     iunfold cacheInv
     iexists mp, _, mpw, mw
     iframe
-    iapply (BigSepM.bigSepM_insert_elim (Φ := fun _ ob => cachedObjOk c ob)) $$ Ho Hall
+    isplitl
+    · iapply (BigSepM.bigSepM_insert_elim (Φ := fun _ ob => cachedObjOk c ob)) $$ Ho Hall
+    · ipureintro; exact ⟨mapRVsBelow_insert _ _ Hb.1 ho, Hb.2⟩
   (try wp_auto)
   iapply HΦ
   itrivial

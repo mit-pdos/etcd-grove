@@ -267,10 +267,13 @@ def PreKeep [GooseExts] (s s' : NState) : Prop :=
   uint.Z s.logst.applied ≤ uint.Z s'.logst.applied
 
 /-- (2026-10-25, T-M M2b) What `hup` checked when it made the node a pre-candidate (`HupGuard`):
-the log unchanged, no snapshot pending, no conf entry committed and not applied, and the log
-facts that make that check `StepR.campaign`'s guard on the full log (`noConfIn_of_unapplied`). -/
+the log unchanged, no snapshot pending, no conf entry committed and not applied nor two past
+`applied` (`ConfUnapplied`, since the upstream fix for a stale-configuration campaign; 2026-11-29,
+#64: until then only the first, the second being I1, which a restart at a lost commit index no
+longer keeps), and the log facts that make that check `StepR.campaign`'s guard on the full log
+(`noConfIn_of_unapplied`, `confCount_of_unappliedLogEnts`). -/
 def HupFact [GooseExts] (s s' : NState) : Prop :=
-  s'.logst = s.logst ∧ s.logst.snap = none ∧ (¬ ∃ e ∈ unappliedEnts s.logst, IsConfEnt e) ∧
+  s'.logst = s.logst ∧ s.logst.snap = none ∧ ¬ ConfUnapplied s.logst ∧
   uint.Z s.logst.prev.index' ≤ uint.Z s.logst.applied ∧
   uint.Z s.logst.applied ≤ uint.Z s.logst.committed ∧ uint.Z s.logst.committed + 1 < 2 ^ 64
 
@@ -344,21 +347,25 @@ theorem TermStep.of_local [GooseExts] {m : MessageM} {s s' : NState}
 /-- (2026-10-25, T-M M2b) **A step keeps a pre-candidate's campaign guard** (`PreGuardF`: over a
 full prefix of the log's boundary's length): a pre-candidate that stays one kept its boundary, log,
 commit index and pending snapshot, and `applied` did not move back (`PreKeep`); one that a `MsgHup`
-made one has `hup`'s check (`HupFact`), which is the guard on the full log (`noConfIn_of_unapplied`). -/
+made one has `hup`'s check (`HupFact`), which is the guard on the full log (`noConfIn_of_unapplied`,
+and, 2026-11-29, #64, `confCount_of_unappliedLogEnts`). -/
 theorem PreGuardF.pc [GooseExts] [GoGlobalContext] [GoSemanticsFunctions] {m : MessageM}
     {s s' : NState} (h : PreCandStep m s s') {fp : List EntryM} (hg : PreGuardF fp s) :
     PreGuardF fp s' := by
   intro hl hp
   obtain ⟨-, ⟨hr, hpr, hlog, hc, hsn, ha⟩ | ⟨-, hls, hsn, hno, h1, h2, h3⟩⟩ := h.1 hp
-  · obtain ⟨hsn0, hno0⟩ := hg (by rw [← hpr]; exact hl) hr
-    refine ⟨hsn hsn0, ?_⟩
-    rw [hlog, hc]
-    intro k e hk1 hk2 he
+  · obtain ⟨hsn0, hno0, hcc0⟩ := hg (by rw [← hpr]; exact hl) hr
     have := uint_nat_eq s.logst.applied
     have := uint_nat_eq s'.logst.applied
-    exact hno0 k e (by omega) hk2 he
+    refine ⟨hsn hsn0, ?_, ?_⟩
+    · rw [hlog, hc]
+      intro k e hk1 hk2 he
+      exact hno0 k e (by omega) hk2 he
+    · rw [hlog]
+      exact Nat.le_trans (confCount_drop_le _ (by omega)) hcc0
   · rw [hls] at hl ⊢
-    exact ⟨hsn, noConfIn_of_unapplied s.logst fp hl h1 h2 h3 hno⟩
+    exact ⟨hsn, noConfIn_of_unapplied s.logst fp hl h1 h2 h3 (fun h => hno (.inl h)),
+      confCount_of_unappliedLogEnts s.logst fp hl h1 (fun h => hno (.inr h))⟩
 
 /-- `PreGuardF.pc` for a `TermStep`. -/
 theorem PreGuardF.step [GooseExts] [GoGlobalContext] [GoSemanticsFunctions] {m : MessageM}

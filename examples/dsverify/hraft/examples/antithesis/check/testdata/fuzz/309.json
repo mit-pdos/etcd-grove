@@ -1,0 +1,1 @@
+{"src": "traces/chaos.ndjson.gz", "a": 996, "mid": ["{\"boot\":\"1794544431153160842\",\"e\":\"log.store\",\"entries\":[{\"term\":3,\"type\":\"command\",\"value\":\"ff\"}],\"first\":55,\"k\":997,\"node\":\"raft3\",\"seq\":261}"], "b": 997, "c": 1296, "n": 997, "op": "perturb"}

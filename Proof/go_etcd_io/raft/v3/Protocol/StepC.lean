@@ -281,6 +281,15 @@ theorem confCount_take_agree {l l' : List EntryM} {m k : Nat} (h : l'.take m = l
   simp only [List.take_take, Nat.min_eq_left hk] at this
   rw [this]
 
+/-- (moved from `StepRInv.lean`, 2026-11-29, #64) Dropping more entries leaves no more conf entries. -/
+theorem confCount_drop_le (l : List EntryM) {a b : Nat} (h : a ≤ b) :
+    confCount (l.drop b) ≤ confCount (l.drop a) := by
+  have : l.drop a = (l.drop a).take (b - a) ++ l.drop b := by
+    have h2 := List.take_append_drop (b - a) (l.drop a)
+    rw [List.drop_drop, Nat.add_sub_cancel' h] at h2
+    exact h2.symm
+  rw [this, confCount_append]; omega
+
 /-- At most one conf entry at or past `a` is I1 at `a`. -/
 theorem ConfI1_of_drop {l : List EntryM} {a : Nat} (h : confCount (l.drop a) ≤ 1) :
     ConfI1 l a := by

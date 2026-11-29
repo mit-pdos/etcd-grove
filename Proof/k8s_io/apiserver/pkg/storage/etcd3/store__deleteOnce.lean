@@ -52,7 +52,7 @@ theorem store.deleteOnce.wp_proof
     (wp_V : klog.V.spec (GF := GF) (hG := hG))
     (wp_Infof : klog.Verbose.Infof.spec (GF := GF) (hG := hG)) :
     store.deleteOnce.spec (GF := GF) (hG := hG) := by
-  intro _ Obj _ E _ sp c ci cd key out o0 rv0 st s v p pre validate W Φu hk hkl hr hpre hval
+  intro _ Obj _ E _ sp c ci cd key out o0 rv0 st s v p pre validate W Φu U _ hk hkl hU hr hpre hval
   wp_start as ⟨Hlt, #Hst, #Hctx, #Hce, Hos, #Hfrom, Hout, %Hv, HW, #Hau⟩
   ihave Hst' := Hst
   iunfold isStore at Hst'
@@ -83,17 +83,17 @@ theorem store.deleteOnce.wp_proof
   (try wp_auto)
   wp_apply _root_.Perennial.time.wp_Now as %t0 -
   (try wp_auto)
-  ihave Hau' := (k8sAusRW_kvAu1 c.K.kvs c (delStep key pre validate) W Φu
-    (.txn (kubernetes.optDelTxn key s.rev true)) trivial
+  ihave Hau' := (rwLaws_kvAus c key (delStep key pre validate) W Φu U hU
+    (.txn (kubernetes.optDelTxn key s.rev true)) (Or.inl ⟨_, rfl⟩)
     (fun σ => (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
       (kubernetes.optDelTxn key s.rev true)).1)
     (stepHand c (delStep key pre validate))
     (itemAt c key s)
-    (fun σ hw hb hA => ⟨(delStepOk_item c key s hr pre validate hpre hval σ hw hb hA).1,
+    ⟨(fun σ hw hb hA => ⟨(delStepOk_item c key s hr pre validate hpre hval σ hw hb hA).1,
       fun hf => ⟨(delStepOk_item c key s hr pre validate hpre hval σ hw hb hA).2 hf,
-        fun hh => by simpa [stepHand] using hh⟩⟩)
-    (fun σ hw => keysIn_optDel _ _ _ _ hk σ hw.1)
-    (fun σ _ => kvOne_optDel _ _ _ σ)) $$ [HW Hau]
+        fun hh => by simpa [stepHand] using hh⟩⟩),
+    (fun σ hw => keysIn_optDel _ _ _ _ hk σ hw.1),
+    (fun σ _ => kvOne_optDel _ _ _ σ)⟩) $$ [HW Hau]
   · iframe HW HA Hau
   rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
     (m := go!"OptimisticDelete")]

@@ -152,14 +152,16 @@ instance campDyn_timeless (γ : RaftNames) (c T : w64) (F : List EntryM) :
 /-- What the rules that read the configuration need of the node's reconfiguration state
 (2026-10-14, stage B5), at the configuration `c` of the step: static, `c` is the ghost state's;
 dynamic, the full log's prefix `fpR` (with records, so the ghost state's), I1 of the full log at the
-commit index, a configuration index `a ≤ commit` whose prefix's configuration is `c` (`CfgAt`), at
+commit index at a candidate or a leader (2026-11-29, #64: until then at every role; a follower
+restarted at a lost commit index may hold two conf entries above it, and the campaign takes I1 from
+its guard instead, `campI1`), a configuration index `a ≤ commit` whose prefix's configuration is `c` (`CfgAt`), at
 a leader at most one conf entry at or past `a` (I3), at a candidate `a` is the commit index (I2).
 (2026-10-31, durability R5: no longer a candidate's campaign record, which may be pending; `win`
 takes it from its quorum's votes.) The dynamic refinement
 (`RefinementDyn.lean`) supplies it from `RInv`. -/
 def dynEnv (γ : RaftNames) (id : w64) (c : CfgM) (s : PState) : IProp GF :=
   iprop(⌜CfgStatic γ c⌝ ∨ (⌜γ.reDyn ≠ none⌝ ∗ ∃ (fpR : List EntryM) (a : w64) (M : DecMap),
-    ⌜FullOk s.base fpR ∧ ConfI1 (fpR ++ s.log) (uint.Z s.commit).toNat ∧
+    ⌜FullOk s.base fpR ∧ (s.role ≠ .follower → ConfI1 (fpR ++ s.log) (uint.Z s.commit).toNat) ∧
       uint.Z a ≤ uint.Z s.commit ∧ CfgAt γ M ((fpR ++ s.log).take (uint.Z a).toNat) c ∧
       (s.role = .leader → confCount ((fpR ++ s.log).drop (uint.Z a).toNat) ≤ 1) ∧
       (s.role = .candidate → a = s.commit)⌝ ∗
@@ -173,6 +175,22 @@ instance dynEnv_persistent (γ : RaftNames) (id : w64) (c : CfgM) (s : PState) :
 theorem dynEnv_static (γ : RaftNames) (id : w64) (c : CfgM) (s : PState) (HC : CfgStatic γ c) :
     ⊢ dynEnv (GF := GF) γ id c s := by
   unfold dynEnv; ileft; ipureintro; exact HC
+
+/-- (2026-11-29, #64) **I1 at a campaign**, which `dynEnv` no longer gives a follower: statically
+nothing; dynamically, I1 of the full log at the commit index, over the full prefix with records. The
+dynamic refinement supplies it from the campaign guard (`StepR.campaign`: at most one conf entry past
+`applied`, the upstream stale-configuration fix's), where a follower restarted at a lost commit
+index has no I1 of its own. -/
+def campI1 (γ : RaftNames) (s : PState) : IProp GF :=
+  iprop(⌜γ.reDyn = none⌝ ∨ ∃ (fpR : List EntryM),
+    ⌜FullOk s.base fpR ∧ ConfI1 (fpR ++ s.log) (uint.Z s.commit).toNat⌝ ∗ logRecs γ base0 fpR)
+
+instance campI1_persistent (γ : RaftNames) (s : PState) : Persistent (campI1 (GF := GF) γ s) := by
+  unfold campI1; infer_instance
+
+theorem campI1_static (γ : RaftNames) (s : PState) (h : γ.reDyn = none) :
+    ⊢ campI1 (GF := GF) γ s := by
+  unfold campI1; ileft; ipureintro; exact h
 
 /-! ### Messages -/
 
@@ -3102,9 +3120,9 @@ facts (`batchOk`, carried by `pendBatch`) are relative to. -/
 abbrev RaftBatch := RaftState × DurMaps × DurMaps
 
 instance RaftState_countable : Pos.Countable RaftState :=
-  .ofInjective (fun S => Pos.Countable.encode (S.term, S.vote, S.base, S.ents, S.commit, S.wcommit))
+  .ofInjective (fun S => Pos.Countable.encode (S.term, S.vote, S.base, S.ents, S.commit))
     (by
-      rintro ⟨_, _, _, _, _, _⟩ ⟨_, _, _, _, _, _⟩ h
+      rintro ⟨_, _, _, _, _⟩ ⟨_, _, _, _, _⟩ h
       have h := Pos.encode_inj h
       simp_all)
 
@@ -3367,38 +3385,13 @@ theorem slotN_sub_reg_log {γ : RaftNames} {id : w64} :
   exact ⟨slotN_sub_reg p hp,
     fun h => ndot_ne_disjoint (raftN γ) (show "slot" ≠ "log" by decide) p ⟨hs, h⟩⟩
 
-/-- (2026-11-02, durability stage II (p)) **I1 of a durable state's full log at `c`**: in the
-dynamic mode, of two conf-change entries of `S`'s full log (`fp ++ S.ents`, `fp` its compacted
-prefix, which its records pin: `FullOk_unique`), the first is below `c` (`ConfI1`). A batch's state
-has it at its commit (raft's I1 at the cut, `RInv.i1`); the durable half at `S.wcommit`, the commit
-of the last batch that wrote the log (`RaftState.wcommit`), which is what a restart reads
-(`raft_restart`). -/
-def durI1 (γ : RaftNames) (S : RaftState) (c : w64) : IProp GF :=
-  iprop(□ ∀ fp, ⌜FullOk S.base fp⌝ -∗ logRecs γ base0 fp -∗
-    ⌜γ.reDyn.isSome = true → ConfI1 (fp ++ S.ents) (uint.nat c)⌝)
-
-instance durI1_persistent (γ : RaftNames) (S : RaftState) (c : w64) :
-    Persistent (durI1 (GF := GF) γ S c) := by
-  unfold durI1; infer_instance
-
-/-- A node that has stored nothing has no conf-change entry. -/
-theorem durI1_init (γ : RaftNames) : ⊢ durI1 (GF := GF) γ RaftState.init RaftState.init.wcommit := by
-  unfold durI1
-  iintro !> %fp %Hfp -
-  ipureintro; intro _
-  have h0 : uint.Z (W64 0) = 0 := rfl
-  have : fp = [] := List.eq_nil_of_length_eq_zero (by
-    have := Hfp.1; simp only [RaftState.init, h0] at this; omega)
-  subst this
-  intro k1 k2 e1 e2 _ h1
-  simp [RaftState.init] at h1
-
 /-- What the slot holds of a queued batch `b` cut from the entered maps `E`: the pending list it
 applies, fresh, with its justifications, and the durable invariants of the batch's state over its
-maps; (2026-11-02, stage II (p)) and I1 of its log at its commit (`durI1`). -/
+maps. (2026-11-02 to 2026-11-29, #64: also I1 of its log at its commit, `durI1`, for a restart's I1,
+which since the campaign guard of the upstream stale-configuration fix a restart does not need.) -/
 def batchOk (γ : RaftNames) (id : w64) (b : RaftBatch) : IProp GF :=
   iprop(∃ π, ⌜b.2.1 = virt b.2.2 π ∧ PromsFresh b.2.2 π⌝ ∗ promsJust γ id b.2.2 π ∗
-    durPers γ id b.1 b.2.1 ∗ durI1 γ b.1 b.1.commit)
+    durPers γ id b.1 b.2.1)
 
 instance batchOk_persistent (γ : RaftNames) (id : w64) (b : RaftBatch) :
     Persistent (batchOk (GF := GF) γ id b) := by
@@ -3508,9 +3501,8 @@ entered maps, and the durable invariants of `S` over them. -/
 def ownDurGhost (γ : RaftNames) (id : w64) (S : RaftState) : IProp GF :=
   iprop(∃ E : DurMaps, durShares γ id (1 : Qp).half E ∗ durPers γ id S E ∗
     -- (2026-11-01, stage II(d), approved stage-I repair) the slot invariant, for *enter*
-    slotInv γ id ∗
-    -- (2026-11-02, stage II (p)) I1 of the log at the commit of the last batch that wrote it
-    durI1 γ S S.wcommit)
+    -- (2026-11-02 to 2026-11-29, #64: also `durI1`, I1 of the log at `S.wcommit`)
+    slotInv γ id)
 
 /-- **No node of `id` runs** (I-1, R2, R6, R8; the protocol part of `nodeVacant`): the half of
 its virtual maps (the entered ones: its generation's queue is free), its whole generation with

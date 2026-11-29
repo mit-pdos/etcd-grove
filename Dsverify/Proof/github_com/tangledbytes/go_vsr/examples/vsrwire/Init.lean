@@ -4,7 +4,8 @@ Package initialization of `github_com.tangledbytes.go_vsr.examples.vsrwire`
 
 Its fact (`events.frameDecoderSet`, `Base.lean`): the hook set for good. Its
 initializer initializes its imports and runs its `init()`, which sets `events`' frame-decoder hook
-to `decodeFrame` (`events.wp_SetFrameDecoder`).
+to `decodeFrame`: the class `SetFrameDecoderHyp` (`Base.lean`; `INIT_CLASS_HYPS`), the call's
+spec, whose instance is the kit's proof (`pkg/events/SetFrameDecoder.lean`).
 -/
 module
 
@@ -12,7 +13,6 @@ public import Dsverify.Proof.github_com.tangledbytes.go_vsr.examples.vsrwire.Bas
 public import Proof.encoding.json.Init
 public import Dsverify.Proof.github_com.tangledbytes.go_vsr.pkg.events.Init
 public import Proof.models_lab.jsoncodec.Init
-public import Dsverify.Proof.github_com.tangledbytes.go_vsr.pkg.events.SetFrameDecoder
 public import Proof.runtime.PkgInitExt
 
 @[expose] public section
@@ -37,6 +37,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.github_com.tangledbytes.go_vsr.examples.vsrwire.Assumptions]
+variable [_root_.Perennial.github_com.tangledbytes.go_vsr.examples.vsrwire.SetFrameDecoderHyp (GF := GF)]
 
 namespace github_com.tangledbytes.go_vsr.examples.vsrwire
 
@@ -59,7 +60,7 @@ theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IP
   wp_func_call
   wp_call
   try wp_auto
-  wp_apply _root_.Perennial.github_com.tangledbytes.go_vsr.pkg.events.wp_SetFrameDecoder as #Hset
+  wp_apply (_root_.Perennial.github_com.tangledbytes.go_vsr.examples.vsrwire.SetFrameDecoderHyp.wp (GF := GF)) as #Hset
   try wp_auto
   iframe Hown
   imodintro
