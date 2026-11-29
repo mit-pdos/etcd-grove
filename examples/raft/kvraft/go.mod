@@ -2,7 +2,7 @@ module github.com/mit-pdos/etcd-grove/examples/raft/kvraft
 
 go 1.27
 
-// raft: the fork's branch raft37-goose-lean-noax (notes/raft-noax-part.md), as
+// raft: the fork's branch raft37-goose-lean-noax-wire-core-stalecc (notes/raft-noax-part.md), as
 // examples/raft/kvdurablenoax: the axiom-free raft kvraft's top-level theorem rests on
 // (notes/kvraft-proof-plan.md, decision D).
 replace go.etcd.io/raft/v3 => github.com/upamanyus/etcd/v3 v3.0.0-20261129083635-8f8a8e6f3b82

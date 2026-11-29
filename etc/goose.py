@@ -85,7 +85,8 @@ RAFT_REV = "fab00c062c52d63cfd8ef1caf920136db6c14b19"
 # The part RaftNoAx (raft without hand-written axioms, notes/raft-noax-part.md): project raft-noax's
 # pin (the fork's branch raft37-goose-lean-noax-wire-core, notes/raft-noax.md, plus, 2026-11-29, #63,
 # the upstream raft fix for campaigning in a stale configuration after losing the commit index,
-# cherry-picked as on project raft's branch: 8f8a8e6f3 on e98d79586).
+# cherry-picked as on project raft's branch: branch raft37-goose-lean-noax-wire-core-stalecc,
+# 8f8a8e6f3 on e98d79586).
 RAFT_NOAX_REV = "8f8a8e6f3b82cab08c033256389fef2a38ddd95e"
 
 
@@ -194,7 +195,8 @@ PROJECTS = [
         # compared unknown fields: nonissues/raft-confstate-unknown-fields-panic.md), d2c16c5 on
         # a2; and (2026-11-29, #63) a fifth, the upstream raft fix for campaigning in a stale
         # configuration after losing the commit index (its test and fix cherry-picked from
-        # upstream: `hasUnappliedConfChanges` scans to the end of the log), fab00c062 on d2c16c5.
+        # upstream: `hasUnappliedConfChanges` scans to the end of the log): branch
+        # raft37-goose-lean-a2-stalecc, fab00c062 on d2c16c5.
         # (The raft proof was ported to it in a parallel tree, the module root Raft37,
         # stages R0-R5 of notes/raft-retarget-plan.md; stage R6 made it the raft tree, 2026-10-16.)
         # Modules Code.go_etcd_io.raft.v3*, GeneratedProof.go_etcd_io.raft.v3*.

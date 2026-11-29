@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-29: `raft.hasUnappliedConfChanges` -- the code changed: two conf entries past `applied` also block a campaign (#63)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__hasUnappliedConfChanges.lean` and its plan,
+  `SpecPlan/Spec/go_etcd_io/raft/v3/raft__hasUnappliedConfChanges.lean` (`CoreOpen.unappliedConf`, `ApiCore.lean`);
+  `hup`'s guard `HupCampaigns` (`SpecResults.lean`) and the plan's `CampaignGuard` follow.
+- **Defect.** Not a spec defect: the verified code changed. The upstream raft fix for campaigning in a stale
+  configuration after losing the commit index (cherry-picked onto both raft forks, #63) makes `hasUnappliedConfChanges`
+  scan `(applied, lastIndex]` rather than `(applied, committed]` and answer `count > 1 || count == 1 && first <=
+  committed`: a leader appends a conf entry only after applying the earlier ones, so of two conf entries the first is
+  committed even when the node's `committed` was set back by a crash. The old post, `b ↔ ∃ e ∈ unappliedEnts, IsConfEnt
+  e`, is false of the new code.
+- **Evidence.** The fork's new Go test `TestCampaignWithUnappliedConfChangesAboveCommit` (fails before the fix);
+  the retranslated body.
+- **Proposed change.** The post is `b ↔ UnappliedConf s.logst`: the old answer, or `2 ≤` the count of conf entries in
+  `unappliedLogEnts` (the log from `applied + 1` to its end); the `DisableConfChangeValidation` branch is dead
+  (`ownRaftPhysCV`'s `HnoCCV`). `HupCampaigns`' last conjunct is `¬ UnappliedConf`, stronger than before, so the
+  model's campaign guard (`NoConfIn` at `[applied, committed)`) still follows (`HupCampaigns.noUnapplied`). The plan's
+  `unappliedConf` takes the same second disjunct over `range (applied + 1) (lastIndex + 1)`.
+- **Decision.** Applied with the fix (#63, raft-stalecc/2026-11-29). Untrusted; no axiom, `sorry` or statement of a
+  top-level result changes.
+
 ## 2026-11-27: the interval tree's specs -- the tree's shape hidden, `visit` under a query premise (nomode X-a2)
 
 - **Spec.** `Spec/go_etcd_io/etcd/pkg/v3/adt/`: `intervalTree.insertFixup.spec`, `intervalTree.Insert_gen.spec`,
