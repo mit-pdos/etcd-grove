@@ -55,8 +55,11 @@ def EntsSplitP (M : StorFile) (es : List EntryM) : Prop :=
   | [] => False
   | e0 :: _ => uint.nat M.prev < uint.nat e0.Index' ∧ ¬ imgHoldsAt M e0.Index' e0.Term'
 
-instance (M : StorFile) (es : List EntryM) : Decidable (EntsSplitP M es) := by
-  unfold EntsSplitP; split <;> infer_instance
+instance (M : StorFile) (es : List EntryM) : Decidable (EntsSplitP M es) :=
+  match es with
+  | [] => isFalse id
+  | e0 :: _ => (inferInstance : Decidable (uint.nat M.prev < uint.nat e0.Index' ∧
+      ¬ imgHoldsAt M e0.Index' e0.Term'))
 
 /-- The cut points of the entry chunks: increasing, each past `0` and below the number of entries. -/
 def ChunkCuts (n : Nat) (cs : List Nat) : Prop :=

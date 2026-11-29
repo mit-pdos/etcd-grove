@@ -197,8 +197,103 @@ theorem splitImages.wp_proof
   iintro ⟨%Hv, HM, before, ents, hasSnap, ss⟩
   subst Hv
   wp_auto
-  trace_state
-  sorry
+  -- write 2: the chunks
+  have Hesl : es.length < 2 ^ 63 := by omega
+  ihave %HesL := entsPts_len $$ Hes
+  generalize Hcb : chunksB M so es = cb
+  wp_join iprop(∃ (bl : List GoSlice) (isl : GoSlice) (cs : List Nat),
+      imgs_ptr ↦ isl ∗ isl ↦* bl ∗ ownSliceCap GoSlice isl (DFrac.own 1) ∗
+      ([∗list] b;I ∈ bl;(if ssb then [snapImg M so] else []) ++
+        (if cb then cs.map (fun c => imgAppend (chunkBase M so) k (es.take c)) else []),
+        b ↦* encStor I) ∗
+      ⌜ChunkCuts es.length cs⌝ ∗ base_ptr ↦ basep ∗
+      (if ssb then ownImage basep (snapImg M so) else ⌜basep = bp⌝) ∗ ownImage bp M ∗
+      before_ptr ↦ bp ∗ ents_ptr ↦ sl ∗ st_ptr ↦ sts)
+    with [imgs Hil Hilc Hbig base Hbase HM before ents st]
+  · iexists bl, isl, []
+    iframe imgs Hil Hilc base Hbase HM before ents st
+    simp only [Bool.false_eq_true, ↓reduceIte, List.append_nil]
+    iframe Hbig
+    ipureintro; exact ⟨List.Pairwise.nil, fun _ h => absurd h List.not_mem_nil⟩
+  · have Hne : es ≠ [] := by
+      intro h; subst h
+      have h0 : decide (EntsSplitP M ([] : List EntryM)) = false := rfl
+      simp [chunksB, h0] at Hcb
+    sorry
+  iintro ⟨%bl2, %isl2, %cs, imgs, Hil, Hilc, Hbig, %Hcs, base, Hbase, HM, before, ents, st⟩
+  wp_auto
+  -- write 3: all the entries, the hard state before
+  wp_join (Q := fun v => iprop(⌜v = #(write3B so ch es)⌝ ∗ hasSnap_ptr ↦ (!decide (sp = null)) ∗
+      ents_ptr ↦ sl)) at (if: _ then _ else #false) with [hasSnap ents]
+  · cases ch
+    · try wp_auto
+      iframe; ipureintro; simp [write3B]
+    · try wp_auto
+      wp_if_destruct
+      · -- no snapshot (`sp` is `nil`)
+        have hn : so.isSome = false := by simpa using Hhs.symm
+        try wp_auto
+        iframe; ipureintro
+        have hl : (sl.len = W64 0) ↔ es = [] := by
+          constructor
+          · intro h; apply List.eq_nil_of_length_eq_zero; rw [HesL.1, h]; rfl
+          · intro h; subst h; have := HesL; simp at this; word
+        by_cases he : es = []
+        · have h1 : sl.len = W64 0 := hl.2 he
+          rw [h1]; simp [write3B, hn, he]
+        · have h1 : ¬ sl.len = W64 0 := fun h => he (hl.1 h)
+          have h2 : es.isEmpty = false := by cases es <;> simp_all
+          rw [decide_eq_false h1]; simp [write3B, hn, h2]
+      · have hn : so.isSome = true := by rw [← Hhs]; simp [Hif]
+        try wp_auto
+        iframe; ipureintro; simp [write3B, hn]
+  iintro ⟨%Hv, hasSnap, ents⟩
+  subst Hv
+  wp_auto
+  generalize Hw3 : write3B so ch es = w3
+  wp_join iprop(∃ (bl : List GoSlice) (isl : GoSlice),
+      imgs_ptr ↦ isl ∗ isl ↦* bl ∗
+      ([∗list] b;I ∈ bl;((if ssb then [snapImg M so] else []) ++
+        (if cb then cs.map (fun c => imgAppend (chunkBase M so) k (es.take c)) else [])) ++
+        (if w3 then [imgSetHardState A M.hs] else []), b ↦* encStor I) ∗
+      ownImage bp M ∗ ownImage ap A ∗ before_ptr ↦ bp ∗ after_ptr ↦ ap ∗ st_ptr ↦ sts)
+    with [imgs Hil Hilc Hbig HM HA before after st]
+  · iexists bl2, isl2
+    iframe imgs Hil HM HA before after st
+    simp only [Bool.false_eq_true, ↓reduceIte, List.append_nil]
+    iframe Hbig
+  · icases ownImage_hs bp M $$ HM with ⟨%hsp, Hhs, #HhsO, HMback⟩
+    try wp_auto
+    ihave HM := HMback $$ Hhs
+    wp_apply wp_encodeWith ap hsp A M.hs $$ [$Hpkg $HA $HhsO] as %b ⟨Hb, -, HA⟩
+    try wp_auto
+    wp_apply wp_slice_literal (V := GoSlice) [b]
+    isplitr
+    · ipureintro; rfl
+    iintro %lsl ⟨Hl, -⟩
+    try wp_auto
+    wp_apply wp_slice_append isl2 bl2 _ [b] (DFrac.own 1) $$ [$Hil $Hilc $Hl] as %isl3 ⟨Hil, Hilc, -⟩
+    try wp_auto
+    wp_apply wp_add sts _ (by decide) (by decide) $$ [$Hpkg $Hstats]
+    try wp_auto
+    wp_join_done
+    iexists bl2 ++ [b], isl3
+    iframe imgs Hil HM HA before after st
+    try simp only [↓reduceIte]
+    iapply BigSepL2.bigSepL2_snoc.2
+    iframe Hbig Hb
+  iintro ⟨%bl3, %isl3, imgs, Hil, Hbig, HM, HA, before, after, st⟩
+  wp_auto
+  iapply HΦ
+  iexists bl3, cs
+  iframe Hil HM HA Hsn Hes
+  have Hpre : splitPre M so ch A k es cs = ((if ssb then [snapImg M so] else []) ++
+      (if cb then cs.map (fun c => imgAppend (chunkBase M so) k (es.take c)) else [])) ++
+      (if w3 then [imgSetHardState A M.hs] else []) := by
+    rw [← Hssb, ← Hcb, ← Hw3]; simp [splitPre, List.append_assoc]
+  rw [Hpre]
+  iframe Hbig
+  ipureintro; exact Hcs
 
 end proof
 
