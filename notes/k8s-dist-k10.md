@@ -220,3 +220,30 @@ compared by message).
      (L1), `pendD_fire_land` (L3), `pendD_commitW`, `pendD_commitR`.
    - Lean note: `⊢ A -∗ B -∗ |==> C` made `imod` of a `==∗` lemma fail ("is not a modality"); `A -∗ B ==∗ C` works.
 3. Next: `storeSvc.upd` (DESIGN §2's sketch) and `pendD_choice` over these; T1 still waits for Upamanyu.
+
+## K10-5 (2026-11-29)
+
+1. DESIGN §2's `storeSvc.upd` and `pendD_choice`, in `PendD.lean` (commit d03fc5e454; `lean-check -a` 0 errors):
+   `linAUD γl g0 x K` (lintest's update over `pendDLib`, mask `⊤ \ pendDE`, as `remote`'s `linAU`), `pendDE_subN`,
+   `storeUpdD γ γl γp g0 factsOf srvOk i Φ` (`pendCtxD` and one of: no commit `⌜isWriteL i = false⌝ ∗ □ (∀ o,
+   factsOf i o -∗ Φ o)`; landing `∃ n, pendTokD γp n i ∗ …`; commit `∃ K, ▷ linAUD … (boxIn i) K ∗ (∀ o_c o,
+   srvOk i o_c o -∗ K o_c -∗ Φ o)`), `storeUpdD_read` (`pendCtxD ⊢ □ storeUpdD … i (factsOf i)` for a read), and
+   `pendD_choice` (`Do.spec_svc`'s choice form; the known branch keeps `▷ linAUD` in the commit branch, `Φb o :=
+   ∃ o_c, srvOk i o_c o ∗ K o_c`; the unknown branch spends the credit and commits now through `pendD_commitW`/`R`).
+   Forms decided: the names are explicit parameters (the `onceVal` wrapper comes with the store's wire, which
+   needs T1); `srvOk`/`factsOf` (Serve's post plus the wire's description; the persistent facts) and the
+   known-branch premise `Pk bs o` are parameters; the unknown answer `ou` comes with its `decOp` facts as
+   hypotheses (`hW`: a write's decodes to `(i, .err)`; `hR`: a read's to a step keeping every configuration),
+   which the wire layer will discharge.
+2. C1 finding (HARD STOP, not edited; no ledger entry yet): `RunStore` (`examples/k8s/dist/store.go`) does NOT
+   filter: it sets `rawLost` when any answer lacks `RawOK` and then skips `RealCheck` entirely ("model only: a
+   raw answer did not cross the wire"). So the gate is "all `RawOK`". But `RunStore.lean` ignores `rawLost`'s
+   value (`k8sdistAtomN.@"rawLost"` holds plain ownership, "values unused by the proof"), and `distS.ioOk i o`
+   cannot name `RawOK` (it is `StoreOut`'s, not in `(i, o)`). Making the gate work needs a ghost tracker: e.g.
+   `distS g0 γr` with `ioOk := plain ∗ (k8setcd3S.ioOk i o ∨ rawSet γr)`, `rawSet γr` a persistent witness (a
+   discarded `ghostMapElem γr 0 ()`), the `rawLost` invariant `∃ v M, ownBool v ∗ ghostMapAuth γr 1 M ∗ ⌜v =
+   false → M = ∅⌝`, the three `RawOK = false` arms minting the witness at their `Store(true)`, and the `Load`'s
+   `false` case refuting every witness to give `opsIoOk k8setcd3S` for `RealCheck` (`distS_opsIoOk_k8s` becomes
+   conditional). Estimate ~0.5 session plus a `RunStore`/`RunStoreLinked` rebuild. Needs the coordinator's go.
+3. Next: the coordinator's decision on C1 (the tracker above, with the ledger text amended to say so); then
+   step (3), `storeDoOk`'s post from `PendD` + `Do.spec_svc` (needs the store's wire, T1).
