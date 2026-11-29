@@ -532,3 +532,44 @@ above `CutCrash` were not reached.
 `etc/importers.py --leaves --git 5852a4a5cc` (`/shared/tmp/w1-m/leaves.txt`; they import W1 only through the WAL
 cone); (3) step 2: `W1Bytes` + the wire lemma (§5 "Next" 4); (4) step 3: `OsFile.rzs`/`isResize` out of Impl.lean
 with their users (§5 "Next" 2-3, incl. `crashGood_exists`' unused `f.rzs` conjunct and `data_resize_stamps.go`).
+
+## 15. W1-N (2026-11-29): step 2 scoped, nothing in Lean changed; START HERE for the next agent
+
+**State:** fk-lean2's worktree is at `310b2931ba` (bundle-synced from `5852a4a5cc`; its working tree was
+byte-identical to `310b2931ba`, so `git reset --hard` to the fetched head; clean). No Lean edited, no build run.
+W1's text is still step 1's (with the "until W1's next step" note).
+
+**Why step 2 is wide (found reading the proof).** The wire lemma itself is small, but the `Type`-0 case does
+not stay local: a `Type`-0 record **passes `decStep`** (it is not `crcType`; its CRC check is the intended
+one's: the same `Data`; an intended CRC record has empty `Data` and `crc = c`, so `crc32c c [] = c` passes
+too) and the reader **goes on** past it, accepting the intended frames after it. So every statement that ends
+a decoding at "the reader accepts nothing here" is false once bytes 8-9 leave W1:
+- `tail_decodeV`/`tail_decode` (`TailCrashPure.lean:388/493`) and their caller chain; `tail_frame_matchV`
+  (`:269`) must return "the intended frame, or it with byte 9 zero (`Type` 0)";
+- `PendStop` (`Abs.lean:345`: its last conjunct) and so `CrashTo` (`Abs.lean:921`), the WAL's crash
+  condition: 22 files under `storage/wal/` mention `CrashTo`, 12 `PendStop`;
+- `RepairFile`/`RepairAt` (`RepairDecode.lean`): `Repair` treats a `Type`-0 record as any record and goes on;
+  its truncation is then not at "the end of the frames" in the image's sense.
+- `WalCodec.Ok` (`WalEncDecode.lean:54`) is abstract: the wire facts need new laws (every `encRec r` starts
+  `0x08, r.typ` with `1 ≤ r.typ < 128`; `decRec` of it with byte 0 zeroed is `none`; with byte 1 zeroed is
+  `some {r with typ := 0}`), proved for `walCodec` from `WalPbWire.lean`, and a premise that every record
+  the WAL writes has `typ ∈ 1..5` (a `RecsFit`-style conjunct).
+
+**It is provable (no hard stop found):** `ReadAll`'s fold stops at a `Type`-0 record with `unexpectedType`
+(`WalEncFold.lean:62`, the proved arm `WAL__ReadAll.lean:2266`); the WAL tester's `restartRead` returns
+`readFail` on it (after a `Repair` that keeps the `Type`-0 record, which is before any stop), and
+`restart()` false is `StatusDown`, not a panic (`examples/etcd/wal/wal.go:647`). So the top-level statement
+stays as is. **Proposed form** (internal; decide before editing): a stop predicate
+`StopAt C last img off c := ∀ r len c', decStep C last img off c = .accept r len c' → r.typ = 0#32` replacing
+"≠ .accept" in `tail_decodeV`, `PendStop`, `RepairFile`; `ReadAll`'s proof then takes the `typ = 0` branch
+into `unexpectedType`; `Repair`'s L2 becomes "every stop (or truncation) is at or past the first `Type`-0
+record, or at the end of the frames". Also check etcdstart (`WalAreas.lean:205`, `walBoot0`): its boot spec
+reads `CrashTo`, so a weaker `CrashTo` must still give what etcdstart's read needs (a failed `ReadAll` there
+is a `Fatal`, an exit).
+
+**Next:** (1) the coordinator decides whether step 2 goes ahead at this width (est. 15-25 files of the WAL
+cone) or W1 keeps bytes 8-9 (the step-1 text with its note, which the approved English then over-claims
+slightly: it says "length word, CRC field and `Data`", W1 also covers `Type`); (2) if ahead: `W1Bytes` in
+`W1.lean` (§5's after text), the codec laws + `walCodec_ok`'s proof, `StopAt`, then the files above bottom-up
+(`TailCrashPure` → `TailCrashW`/`TailCrash`/`TailCrashRep`/`CutCrash`/`PurgeW1` → `Abs` (`PendStop`,
+`CrashTo`) → `RepairDecode` → `ReadAllDecode`/`WAL__ReadAll` → `CrashStart`), building the three targets.
