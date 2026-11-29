@@ -303,7 +303,7 @@ theorem raftNode_of_RestartNode
     simp [srvLE]
   iapply wp_fupd
   imod replaySeed_facts γr.cl cv.ID' srvClusterN S σ (A₀.map EntryModel.toLE)
-      Hhold (by simp; exact Nat.le_trans Hac Hhold.2.2.2.2.2.2.2.1) $$ [$Hclu $HrS $Himage]
+      Hhold (by simp; exact Nat.le_trans Hac Hhold.2.2.2.2.2.2.1) $$ [$Hclu $HrS $Himage]
     with ⟨HrS, %hseed⟩
   ihave Hrest : memStorRestarted bv.storage' γs σ cs $$ [Hfresh Hmeta Hsn Hents Hend]
   · iunfold memStorRestarted

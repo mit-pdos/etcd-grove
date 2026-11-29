@@ -101,9 +101,10 @@ theorem readyNstate_guard {fp : List EntryM} {s : NState} {L : Option SnapLoan} 
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := e
   intro hl hp
   rw [h1] at hl
-  obtain ⟨hs, hn⟩ := h hl hp
-  refine ⟨by rw [h6]; exact hs, ?_⟩
-  rw [h2, h3, h4, h5]; exact hn
+  obtain ⟨hs, hn, hc⟩ := h hl hp
+  refine ⟨by rw [h6]; exact hs, ?_, ?_⟩
+  · rw [h2, h3, h4, h5]; exact hn
+  · rw [h2, h3, h5]; exact hc
 
 /-- (2026-10-28, stage U0) A `Ready` keeps the role and the pending snapshot (`SnapFol`). -/
 private theorem readyNstate_snapFol {s : NState} {L : Option SnapLoan} {ce : List EntryM}

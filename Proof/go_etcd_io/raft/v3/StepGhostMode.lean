@@ -861,47 +861,6 @@ theorem ownStepGhost_nsLink (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) 
   iframe Hg Hr
 
 variable [CrashGS GF] in
-/-- (2026-11-02, durability stage II (p)) **I1 at the node's commit** over any full prefix with
-records (`RInv.i1` in the dynamic mode; vacuous in the static one, `ownRaftGhost_mode`): what the
-cut gives the batch's state (`durI1`). -/
-theorem ownStepGhost_i1 (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState) :
-    ownStepGhost (GF := GF) γ md c id s ⊢
-      (□ ∀ fp, ⌜FullOk (toPState s).base fp⌝ -∗ logRecs γ base0 fp -∗
-        ⌜γ.reDyn.isSome = true → ConfI1 (fp ++ (toPState s).log) (uint.nat (toPState s).commit)⌝) ∗
-      ownStepGhost γ md c id s := by
-  iintro H
-  iunfold ownStepGhost at H
-  icases H with ⟨Hg, Hr⟩
-  ihave %Hm := ownRaftGhost_mode (md := md.isDyn) γ id (toPState s) $$ Hg
-  cases md with
-  | static =>
-    isplitr
-    · iintro !> %fp %_ #_
-      ipureintro; intro h
-      simp only [GMode.isDyn] at Hm; rw [Hm] at h; cases h
-    iunfold ownStepGhost; iframe Hg Hr
-  | dyn dec c0 h0 g =>
-    iunfold ghostRest at Hr
-    icases Hr with ⟨%Hn, Hm', #Hl, Hw, Hx⟩
-    simp only [ghostRestM]
-    icases Hm' with ⟨%Hp, #Hd, #Hfr⟩
-    obtain ⟨Hp1, Hp2, HI⟩ := Hp
-    isplitr
-    · iintro !> %fp %Hfp #Hrc
-      icases FullOk_unique γ _ fp g.fp Hfp HI.full $$ Hrc Hfr with %He
-      subst He
-      ipureintro; intro _
-      exact HI.i1
-    iunfold ownStepGhost
-    iframe Hg
-    iunfold ghostRest
-    iframe Hl Hw Hx
-    isplitr; · ipureintro; exact Hn
-    simp only [ghostRestM]
-    iframe Hd Hfr
-    ipureintro; exact ⟨Hp1, Hp2, HI⟩
-
-variable [CrashGS GF] in
 /-- `LeadOk` and the leader's own witness, read out of `ownRaftGhost`. -/
 private theorem ownRaftGhost_leadInfo (γ : RaftNames) (id : w64) (ps : PState) (md : Bool) :
     ownRaftGhost (GF := GF) γ id ps md ⊢

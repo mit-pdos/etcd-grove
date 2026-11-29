@@ -47,7 +47,7 @@ theorem walReadFacts_of_stop (S : RaftState) (σ : StorContents) (fp : List Entr
     (hcommit : uint.nat S.commit ≤ (fp ++ S.ents).length)
     (hlast : S.last ≤ 2 ^ 61 - 1) :
     walReadFacts σ := by
-  obtain ⟨hb, -, hents, -, -, hbc, -, hcS, -, -⟩ := hS
+  obtain ⟨hb, -, hents, -, -, hbc, hcS, -, -⟩ := hS
   have e1 := uint_nat_eq S.base.index'
   have e2 := uint_nat_eq σ.base.index'
   have e3 := uint_nat_eq S.commit

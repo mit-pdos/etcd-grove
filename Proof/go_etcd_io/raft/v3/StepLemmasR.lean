@@ -540,11 +540,15 @@ theorem rOf_frame (s s' : NState) (g : RGh) (hf : RFrame s s') :
 /-- (2026-10-25, T-M M2b) **A pre-candidate's campaign guard**, over the full prefix `fp`: no
 snapshot pending, and no conf entry at the full log's positions `[applied, committed)`
 (`StepR.campaign`'s, on `rOf s g` when `fp = g.fp`). `hup` checks it before a pre-campaign, and
-it holds until the campaign a won pre-vote runs (4.1 of `notes/reconfiguration-safety.md`). -/
+it holds until the campaign a won pre-vote runs (4.1 of `notes/reconfiguration-safety.md`).
+(2026-11-29, #64) With the guard's second conjunct, at most one conf entry past `applied` (the
+upstream stale-configuration fix's), which a pre-candidate keeps too: its log does not change and
+`applied` only grows. -/
 def PreGuard (fp : List EntryM) (s : NState) : Prop :=
   s.role = .preCandidate → s.logst.snap = none ∧
     NoConfIn (fp ++ (s.logst.sents ++ s.logst.uents)) (uint.nat s.logst.applied)
-      (uint.nat s.logst.committed)
+      (uint.nat s.logst.committed) ∧
+    confCount ((fp ++ (s.logst.sents ++ s.logst.uents)).drop (uint.nat s.logst.applied)) ≤ 1
 
 /-- `PreGuard` at a full prefix of the log boundary's length (`FullOk`'s first conjunct): what the
 `RawNode` predicate keeps, without the ghost part's `FullOk` at hand. -/
@@ -803,6 +807,26 @@ theorem noConfIn_of_unapplied (ls : LogState) (fp : List EntryM)
   have := uint_nat_eq ls.applied
   omega
 
+/-- (2026-11-29, #64) `hasUnappliedConfChanges`' second answer (no two conf entries past `applied`,
+since the upstream fix for a stale-configuration campaign) as `StepR.campaign`'s second guard: with
+the full prefix below the log's boundary and no snapshot pending (`prev ≤ applied`), at most one
+conf entry at the full log's positions from `applied` on. -/
+theorem confCount_of_unappliedLogEnts (ls : LogState) (fp : List EntryM)
+    (Hfp : (fp.length : Int) = uint.Z ls.prev.index')
+    (H1 : uint.Z ls.prev.index' ≤ uint.Z ls.applied)
+    (Hno : ¬ 2 ≤ (unappliedLogEnts ls).countP (fun e => decide (IsConfEnt e))) :
+    confCount ((fp ++ (ls.sents ++ ls.uents)).drop (uint.nat ls.applied)) ≤ 1 := by
+  unfold unappliedLogEnts plogFrom at Hno
+  have hA := uint_nat_eq ls.applied
+  -- `applied + 1` may wrap, to the whole log: no fewer conf entries
+  have hle : uint.Z (ls.applied + W64 1) ≤ uint.Z ls.applied + 1 := by word
+  have hfl : fp.length ≤ uint.nat ls.applied := by omega
+  rw [List.drop_append, List.drop_eq_nil_of_le hfl, List.nil_append]
+  have hd : (uint.Z (ls.applied + W64 1) - uint.Z ls.prev.index' - 1).toNat ≤
+      uint.nat ls.applied - fp.length := by omega
+  have := confCount_drop_le (ls.sents ++ ls.uents) hd
+  unfold confCount at this ⊢
+  omega
 
 /-- A step to a non-leader that keeps `applied` and the pending snapshot: `rOf` with `pci`
 cleared. -/
@@ -843,8 +867,9 @@ theorem stepCD_hup {c : CfgM} {id : w64} {m : MessageM} {t : CampaignType} {s s'
     rw [toPState_sendMsgs, toPState_becomeCandidate]
     have Hgc : (rOf s g).cfg.cfg = c := hc
     refine StepR.campaign (rOf s g) peers cl Hnl' (by rw [Hgc]; exact Hin)
-      (by simp [rOf, Hsn]) ?_ Hnw (by rw [Hgc]; exact Hperm)
-    exact noConfIn_of_unapplied s.logst g.fp hd.2.2.1.1 (Hlog.1 Hsn) Hlog.2.1 Hlog.2.2 (fun h => Hno (.inl h))
+      (by simp [rOf, Hsn]) ?_ ?_ Hnw (by rw [Hgc]; exact Hperm)
+    · exact noConfIn_of_unapplied s.logst g.fp hd.2.2.1.1 (Hlog.1 Hsn) Hlog.2.1 Hlog.2.2 (fun h => Hno (.inl h))
+    · exact confCount_of_unappliedLogEnts s.logst g.fp hd.2.2.1.1 (Hlog.1 Hsn) (fun h => Hno (.inr h))
   · -- a pre-election: `abandon`, then the free sends
     show StepR Adm dec id B (rOf s g) []
       { rOf s g with p := toPState (sendMsgs (becomePrecandidate s) _), pci := W64 0 }

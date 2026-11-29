@@ -38,7 +38,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
 /-- **The durable state a client's bootstrap write leaves**: term `1`, no vote, the bootstrap log
 `L` from `base0`, commit `0`. -/
-def bootDurState [GooseExts] (L : List EntryM) : RaftState := ⟨W64 1, W64 0, base0, L, W64 0, W64 0⟩
+def bootDurState [GooseExts] (L : List EntryM) : RaftState := ⟨W64 1, W64 0, base0, L, W64 0⟩
 
 section dur
 variable [GooseExts]
@@ -77,10 +77,10 @@ theorem ownDurGhost_boot (γ : RaftNames) (id : w64) :
     (∀ e ∈ γ.reBoot, ¬ IsConfEnt e) →
     ⊢ logRecs (GF := GF) γ base0 γ.reBoot -∗ ownDurGhost γ id RaftState.init -∗
       ownDurGhost γ id (bootDurState γ.reBoot) := by
-  intro Hwf Hones Hnc
+  intro Hwf Hones _Hnc
   iintro #Hrecs Hd
   unfold ownDurGhost
-  icases Hd with ⟨%E, Hsh, #Hp, #Hsi, -⟩
+  icases Hd with ⟨%E, Hsh, #Hp, #Hsi⟩
   iexists E
   iframe Hsh Hsi
   have Hb : RaftState.init.base = base0 := rfl
@@ -98,7 +98,6 @@ theorem ownDurGhost_boot (γ : RaftNames) (id : w64) :
   subst Hfp0
   have h0 : uint.Z (W64 0) = 0 := rfl
   have h1 : uint.Z (W64 1) = 1 := rfl
-  isplitr
   · unfold bootDurState
     iexists none, []
     isplitr
@@ -168,15 +167,6 @@ theorem ownDurGhost_boot (γ : RaftNames) (id : w64) :
       simp only [List.nil_append, h0]
       rfl
     · iexact Hfr
-  · unfold durI1 bootDurState
-    iintro !> %fp %Hfp -
-    ipureintro; intro _
-    have : fp = [] := List.eq_nil_of_length_eq_zero (by
-      have := Hfp.1; rw [base0_index] at this; omega)
-    subst this
-    intro k1 k2 e1 e2 _ H1 _ Hc1 _
-    rw [List.nil_append] at H1
-    exact absurd Hc1 (Hnc e1 (List.mem_of_getElem? H1))
 
 end dur
 

@@ -301,7 +301,7 @@ theorem start.wp_proof
       have Hsc : uint.nat f.snap.Metadata'.Index' ≤ uint.nat f.hs.Commit' := by
         by_cases h0 : f.snap.Metadata'.Index' = W64 0
         · rw [h0]; simp
-        · have := (HSHo.2.2.2.2.2.2.2.2.1 f.snap (by simp only [kdContents]; rw [if_neg h0])).2
+        · have := (HSHo.2.2.2.2.2.2.2.1 f.snap (by simp only [kdContents]; rw [if_neg h0])).2
           exact this
       wp_apply wp_openStorage bp (raft_kvreconf.bootCS vs) sl f HfOk Hsc
         $$ [$Hpkg $HstorInv $HbootO $Hsl] as %s %good ⟨%Hgood, %ms, %ip, %γs, %e0, #Hrec, #Hsb,
@@ -544,7 +544,7 @@ theorem start.wp_proof
   have Hsc : uint.nat F.snap.Metadata'.Index' ≤ uint.nat F.hs.Commit' := by
     by_cases h0 : F.snap.Metadata'.Index' = W64 0
     · rw [h0]; simp
-    · exact (HFSH.2.2.2.2.2.2.2.2.1 F.snap (by simp only [kdContents]; rw [if_neg h0])).2
+    · exact (HFSH.2.2.2.2.2.2.2.1 F.snap (by simp only [kdContents]; rw [if_neg h0])).2
   ihave %Htr := kdCluster_untraced γ vs $$ Hcl
   have Hns : ¬ clusterNoSnap γ.r.cluster := fun h => by
     have := clusterNoSnap_boot _ h; omega

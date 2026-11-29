@@ -498,8 +498,8 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     CoPset.subseteq_top Hmdb
     (fun S' HS' => by
       subst HS'
-      obtain ⟨Hb1, Hb2, Hb3, -, -, Hbc, Hwc, Hcc, -, -⟩ := HSh
-      simp only [StorContents.b, StorContents.commit] at Hbc Hwc Hcc
+      obtain ⟨Hb1, Hb2, Hb3, -, -, Hbc, Hcc, -, -⟩ := HSh
+      simp only [StorContents.b, StorContents.commit] at Hbc Hcc
       have := uint_nat_eq σ.hs.Commit'; have := uint_nat_eq σ.base.index'
       have := uint_nat_eq S'.commit
       -- (2026-11-26, #33 parity B1) the durable log is the stored one, past the bootstrap log
@@ -513,7 +513,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
         unfold RaftState.last
         have := uint_nat_eq S'.base.index'
         omega
-      exact ⟨Hb1, by omega, by omega, Hb2, Hwc, Or.inr HbL⟩) (fun h => absurd HtrG h)
+      exact ⟨Hb1, by omega, by omega, Hb2, Or.inr HbL⟩) (fun h => absurd HtrG h)
     $$ Hnc Hvac [Hdur]
     with ⟨Hnc, %S', %HSS, Hdur, Hg, %gen, Hgen, Hfree, #HI1r⟩
   · iintro Hnc1
@@ -543,9 +543,9 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   icases (entails_wand (persistent_entails_left (wand_entails
     (ownRaftGhost_lastRec γ.raft cv.ID' _)))) $$ Hg with ⟨Hg, #Hlr, %Hl64⟩
   ihave %HFI := HI1r $$ %fp %Hfp Hfr
-  obtain ⟨HDF, HI1⟩ := HFI
+  have HDF := HFI
   have HS' := HS
-  obtain ⟨Hsb, Hst, Hse, HsT, HsV, Hbc, Hwc, Hcc, Hsnap, Hsb2⟩ := HS'
+  obtain ⟨Hsb, Hst, Hse, HsT, HsV, Hbc, Hcc, Hsnap, Hsb2⟩ := HS'
   -- the last index fits a word with room: its receipt (`readyFits`)
   imod lastRec_receipt γ.raft _ $$ Hlr with Hrc
   ihave %Hrcl := preceipt_lt _ $$ Hrc
@@ -855,7 +855,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   have HtoP1 : toPState s1 = restartP S σ.base σ.hs.Commit' := HtoP
   have Hrole1 : (restartP S σ.base σ.hs.Commit').role = .follower := rfl
   have HRI : RInv (effDec noDec MA) (stOf c0m) (rOf s1 g) := by
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · show FullOk (toPState s1).base fp; rw [HtoP1]; exact Hfp'
     · show uint.Z (toPState s1).base.index' ≤ uint.Z (toPState s1).commit; rw [HtoP1]; exact HbcZ
     · show uint.Z (toPState s1).commit ≤ plogLastIndexZ (toPState s1).base (toPState s1).log
@@ -870,8 +870,6 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     · intro h; change (toPState s1).role = .leader at h; rw [HtoP1, Hrole1] at h; cases h
     · show cfgFold (effDec noDec MA) (stOf c0m) ((fp ++ (toPState s1).log).take a) = some (stOf m)
       rw [HtoP1]; simp only [restartP]; rw [← Hse]; exact HfoldA
-    · show ConfI1 (fp ++ (toPState s1).log) (uint.nat (toPState s1).commit)
-      rw [HtoP1]; simp only [restartP]; exact HI1 rfl
     · intro h; change (toPState s1).role = .leader at h; rw [HtoP1, Hrole1] at h; cases h
     · intro h; change (toPState s1).role = .candidate at h; rw [HtoP1, Hrole1] at h; cases h
   have Hns : γ.raft.reNoSnap = false := by
@@ -929,7 +927,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     ipureintro
     refine ⟨?_, ?_⟩
     · show DurFull S (fp' ++ s.logst.stored)
-      rw [Hsd]; show DurFull S (fp' ++ σ.ents); rw [Hse]; exact H.1
+      rw [Hsd]; show DurFull S (fp' ++ σ.ents); rw [Hse]; exact H
     · show uint.Z S.base.index' ≤ uint.Z s.logst.prev.index'
       rw [Hlp]; exact Hsb
   -- (2026-11-02, stage II (t): stage II (m)'s `PhsOk`) `prevHardSt`'s record the node's hard state
@@ -1119,11 +1117,10 @@ variable [GooseExts]
 /-- An empty storage holds the initial durable state. -/
 theorem emptyStorContents_holds : StorageHolds RaftState.init emptyStorContents := by
   unfold StorageHolds
-  refine ⟨Int.le_refl _, ?_, ?_, rfl, rfl, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨Int.le_refl _, ?_, ?_, rfl, rfl, ?_, ?_, ?_, ?_⟩
   · simp [plogTermAt, RaftState.init]
   · rfl
   · simp [StorContents.b, StorContents.commit]
-  · simp [StorContents.commit, RaftState.init]
   · simp [StorContents.commit, RaftState.init]
   · intro sv h; cases h
   · intro h; exact absurd rfl h
