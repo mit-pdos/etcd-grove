@@ -1,9 +1,9 @@
 /-
-Lean-first (no Rocq counterpart). #68 H1 (2026-11-29): `setStr(a, k, v)`: `setStr`.
+Lean-first (no Rocq counterpart). #68 H1 W0 (2026-11-29): `[a EXCEPT ![k] = v]`: `setStr` (a new slice; `a` itself for `k < 0`).
 -/
 module
 
-public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Rep
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.SpecVocab
 
 @[expose] public section
 
@@ -22,11 +22,12 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.check.Assumptions]
 
-/-- `setStr(a, k, v)`: `a` itself for `k < 0`, else a new slice, `a` with element `k` replaced
-(`setStr`, `setAt`). -/
+/-- `[a EXCEPT ![k] = v]`: `setStr` (a new slice; `a` itself for `k < 0`). -/
 abbrev setStr.spec : Prop :=
   ∀ (a : GoSlice) (xs : List Str) (k : w64) (v : Str),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗ strsRO a xs ∗ ⌜sint.Z k < xs.length⌝ }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗
+      strsRO a xs ∗
+      ⌜sint.Z k < xs.length⌝ }}
     (App (App (App (Val (@! github_com.hashicorp.raft.examples.antithesis.check.setStr)) (Val #a)) (Val #k)) (Val #v))
   {{ (out : GoSlice), RET #out; strsRO out (setStr xs (sint.Z k) v) }}
 

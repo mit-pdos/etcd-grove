@@ -1,9 +1,9 @@
 /-
-Lean-first (no Rocq counterpart). #68 H1 (2026-11-29): `s.BecomeFollower(k)` (M 104-107): `State.becomeFollower`.
+Lean-first (no Rocq counterpart). #68 H1 W0 (2026-11-29): M 104-107 `BecomeFollower(i)`: `State.becomeFollower`'s successor, owned.
 -/
 module
 
-public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Rep
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.SpecVocab
 
 @[expose] public section
 
@@ -22,8 +22,14 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.check.Assumptions]
 
-/-- `s.BecomeFollower(k)` (M 104-107): the successor `State.becomeFollower s k`, owned. -/
-abbrev State.BecomeFollower.spec : Prop := NodeStepSpec (GF := GF) go!"BecomeFollower" State.becomeFollower
+/-- M 104-107 `BecomeFollower(i)`: `State.becomeFollower`'s successor, owned. -/
+abbrev State.BecomeFollower.spec : Prop :=
+  ∀ (p : Loc) (s : State) (k : w64),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗
+      stateRO p s ∗
+      ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length⌝ }}
+    (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty @!! go!"BecomeFollower")) (Val #k))
+  {{ (q : Loc), RET #q; stateOwn q (s.becomeFollower (sint.nat k)) }}
 
 end spec
 
