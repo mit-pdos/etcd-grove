@@ -573,3 +573,47 @@ slightly: it says "length word, CRC field and `Data`", W1 also covers `Type`); (
 `W1.lean` (§5's after text), the codec laws + `walCodec_ok`'s proof, `StopAt`, then the files above bottom-up
 (`TailCrashPure` → `TailCrashW`/`TailCrash`/`TailCrashRep`/`CutCrash`/`PurgeW1` → `Abs` (`PendStop`,
 `CrashTo`) → `RepairDecode` → `ReadAllDecode`/`WAL__ReadAll` → `CrashStart`), building the three targets.
+
+## 16. W1-O (2026-11-29): step 2 started, the codec laws and the wire lemma; START HERE for the next agent
+
+**Decided (etcd-grove-03):** step 2 goes ahead at §15's width; `Type` is proved, not assumed; the internal
+predicates weaken to `StopAt`. **Internal-ness checked:** `CrashTo`, `PendStop`, `RepairFile`/`RepairAt`,
+`tail_decodeV`, `tail_frame_matchV` are all in `Proof/…/storage/wal/` or internal specs
+(`Spec/…/wal/FdatasyncLentE.lean`, `ReadAllTailCallees.lean`: proved specs, no axiom); none is in
+`W1.lean`, `Impl.lean`, a `TopLevelRobustness`/`TopLevelDefs`, or an axiom of
+`etc/tcb-collections/wal-fsext.txt` (proto/fmt/codec-registration axioms only). WalTester mentions none
+of them (only `walCrashTok`); etcdstart reaches `CrashTo` only through `WalFs.walBoot0`'s spec
+(`WalAreas.lean:205`), not its own text. `GooseLang/Ext/Fs/TreeGhost.lean`'s `DirG.CrashTo` is unrelated.
+
+**Done (commit after §15's `cbeb2a4087`, one commit, building: fk-lean2 `~/eg/logs/w1o-1.log`, the three targets (`…storage.wal.Link`, WalTester's
+`TopLevelRobustness`/`TopLevelWitness`), "Build completed successfully (4587 jobs)"):**
+- `WalEncDecode.lean`: `TypOk r` (`1 ≤ r.typ ≤ 5`: the WAL's five record types); two new laws of
+  `WalCodec.Ok`: `dec_zero` (`decRec (0 :: bs) = none`: a zero tag) and `dec_typ0` (`TypOk r` → fits →
+  `decRec ((encRec r).set 1 0) = some {r with typ := 0}`); `StopAt C last bs off c := ∀ r len c',
+  decStep … = .accept r len c' → r.typ = 0#64` (`typ` is `w64`, not `w32` as §15 wrote) with
+  `StopAt.of_ne`; `decStep_frame_dec` (a frame around record bytes `x` is accepted only as `decRec x`);
+  **the wire lemma** `decStep_frame_torn_stopAt`: the encoder's frame of a `TypOk` record with byte 8 zero,
+  or byte 8 intended and byte 9 zero, gives `StopAt` (any byte 9 when byte 8 is zero).
+- `wal/Codec.lean`: `walCodec_ok` proves both laws from `WalPbWire` (`dec_zero` by unfolding
+  `Wire.readTag`; `dec_typ0`: the zeroed encoding is `recEnc` of `{recOf r with typ := some 0}`, then
+  `recDecodeRaw_enc`).
+
+**The plan for the rest (found reading; not started):**
+1. `TypOk` from the writer is **pure**: every record is `chainRecs C c ds` with `ds` built by `hdrDs`,
+   `opDs`, `segsDs`, `pendDs` (`WalEncRecs.lean:51-70,219`, `WalEncSegs.lean:44`) from the literal type
+   constants; prove `∀ r ∈ chainRecs C c ds, TypOk r` from `∀ td ∈ ds, 1 ≤ td.1.toNat ≤ 5` and that for
+   each builder (no invariant field needed; `Abs.lean:562`'s `fit` is where `RecsFit` sits if one is).
+2. `TailCrashPure.lean`: `TailAsOf` (`:164`) excludes `o + 8`, `o + 9` in both disjuncts (as `W1Bytes`);
+   bytes 8-9 then come from `TailVals` (`:158`: each byte intended, or zero above the sync), so they are
+   in {intended, 0}. `tail_frame_matchV` (`:269`) takes `hr : r.typ ≠ 0#64` and `∀ y ∈ R, TypOk y`, its
+   conclusion unchanged: in the torn cases `decStep_frame_torn_stopAt` contradicts `hr`.
+   `tail_decodeV`/`tail_decode` (`:388/493`): conclusion `≠ .accept` → `StopAt` at the same `j` (the
+   first frame that stops or is torn; the prefix `recFrames C (R.take j) <+: img` stays true, since a torn
+   frame is never below the sync); where the proof applies `tail_frame_matchV`, `r.typ ≠ 0` is the
+   negation of the `StopAt` case being proved.
+3. Then §15's order: `TailCrashW`/`TailCrash`/`TailCrashRep`/`CutCrash`/`PurgeW1` → `Abs` (`PendStop`'s
+   last conjunct and so `CrashTo` to `StopAt`) → `RepairDecode` → `ReadAllDecode`/`WAL__ReadAll` (the
+   `typ = 0` branch into `unexpectedType`, `WAL__ReadAll.lean:2266`) → `CrashStart`; check `walBoot0`'s
+   use in etcdstart and the WalTester leaves.
+4. Last, `W1.lean`: `W1Bytes o len b := o ≤ b ∧ b < o + len ∧ b ≠ o + 8 ∧ b ≠ o + 9`, `AsOfW` over
+   `W1Bytes`, the header's "(Until W1's next step …)" note dropped; then record W1's before/after in §5.

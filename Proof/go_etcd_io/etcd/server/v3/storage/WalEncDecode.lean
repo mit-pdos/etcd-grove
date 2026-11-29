@@ -47,6 +47,11 @@ structure WalCodec where
   encRec : WalRec → List w8
   decRec : List w8 → Option WalRec
 
+/-- **A record type the WAL writes**: `metadataType` 1, `entryType` 2, `stateType` 3, `crcType` 4,
+`snapshotType` 5 (wal.go:41-45). Its encoding's `Type` field is then one byte, the record bytes'
+second (`WalCodec.Ok.dec_typ0`). -/
+def TypOk (r : WalRec) : Prop := 1 ≤ r.typ.toNat ∧ r.typ.toNat ≤ 5
+
 /-- **The codec's laws** (all the layer uses). `dec_enc`: `Unmarshal ∘ Marshal = id` on records whose encoding fits a frame (below `2^56`
 bytes, the frame length word's 56 bits: an unbounded record has no Go encoding);
 `enc_ne`: a record's encoding is not empty (its type is always set: `encode` refuses a nil type,
@@ -55,6 +60,12 @@ structure WalCodec.Ok (C : WalCodec) : Prop where
   dec_enc : ∀ r, (C.encRec r).length < 2 ^ 56 → C.decRec (C.encRec r) = some r
   enc_ne : ∀ r, C.encRec r ≠ []
   crc_nil : ∀ c, C.crc32c c [] = c
+  /-- Record bytes starting with a zero byte (a zero tag, field number 0) are refused. -/
+  dec_zero : ∀ bs, C.decRec (0#8 :: bs) = none
+  /-- A record of a type the WAL writes (`TypOk`) with its encoding's second byte (the `Type`
+  field's value; the first is its tag) zeroed reads as the same record of `Type` 0. -/
+  dec_typ0 : ∀ r, TypOk r → (C.encRec r).length < 2 ^ 56 →
+    C.decRec ((C.encRec r).set 1 0#8) = some { r with typ := 0#64 }
 
 /-- **Why the reader stops** (the error `Decode`, or the reader's CRC-record check, returns).
 `unexpectedEOF` says which of them `errors.Is(err, io.ErrUnexpectedEOF)`. -/
@@ -259,6 +270,87 @@ theorem decStep_frame {C : WalCodec} (hC : C.Ok) (last : Bool) {bs : List w8} {o
   by_cases ht : r.typ ≠ crcType
   · rw [ite_eq_left ht] at hcrc ⊢; rw [ite_eq_left hcrc, ite_eq_left ht]
   · rw [ite_eq_right ht] at hcrc ⊢; rw [ite_eq_right ht, ite_eq_right (by intro ⟨h1, h2⟩; rcases hcrc with h | h <;> contradiction)]
+
+/-- **The reader accepts no record of a type the WAL writes at `off`** (W1 step 2,
+`notes/axiom-review/w1-restate.md` §15): it stops there, or accepts a record of `Type` 0 (a frame whose
+`Type` byte, byte 9, came back zero: `ReadAll` then stops with `unexpectedType`). -/
+def StopAt (C : WalCodec) (last : Bool) (bs : List w8) (off : Nat) (c : w32) : Prop :=
+  ∀ r len c', decStep C last bs off c = .accept r len c' → r.typ = 0#64
+
+theorem StopAt.of_ne {C : WalCodec} {last : Bool} {bs : List w8} {off : Nat} {c : w32}
+    (h : ∀ r len c', decStep C last bs off c ≠ .accept r len c') : StopAt C last bs off c :=
+  fun r len c' ha => absurd ha (h r len c')
+
+/-- **A frame around record bytes `x` is accepted only as `decRec x`.** -/
+theorem decStep_frame_dec {C : WalCodec} {last : Bool} {bs : List w8} {off : Nat} {c : w32}
+    {x rest : List w8} (hfit : x.length < 2 ^ 56) (hn0 : x.length ≠ 0)
+    (hbs : bs.drop off = frame x ++ rest) :
+    ∀ r len c', decStep C last bs off c = .accept r len c' → C.decRec x = some r := by
+  intro r len c' ha
+  have hp := framePad_lt x.length
+  have hlen : (bs.drop off).length = 8 + x.length + framePad x.length + rest.length := by
+    rw [hbs, List.length_append, frame_length]
+  have hbsl := List.length_drop (l := bs) (i := off)
+  have htake : (bs.drop off).take 8 = u64Le (encodeFrameSize x.length).1 := by
+    rw [hbs]; simp only [frame, List.append_assoc]
+    exact List.take_left' (u64Le_length _)
+  have hdrop : (bs.drop off).drop 8 = x ++ List.replicate (framePad x.length) (0#8) ++ rest := by
+    rw [hbs]; simp only [frame, List.append_assoc]
+    exact List.drop_left' (u64Le_length _)
+  have hdata : ((bs.drop off).drop 8).take (x.length + framePad x.length) =
+      x ++ List.replicate (framePad x.length) (0#8) := by
+    rw [hdrop]; exact List.take_left' (by simp)
+  have hdata' : (x ++ List.replicate (framePad x.length) (0#8)).take x.length = x :=
+    List.take_left' rfl
+  have hfs := decodeFrameSize_encode _ hfit
+  have hne := encodeFrameSize_ne_zero _ hfit hn0
+  unfold decStep at ha
+  simp only [htake, u64Le_to_word, hfs, hdata, hdata'] at ha
+  rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right hne, ite_eq_right (by omega),
+    ite_eq_right (by omega)] at ha
+  revert ha
+  cases C.decRec x with
+  | none => intro ha; cases ha
+  | some r' =>
+    intro ha
+    simp only at ha
+    split at ha
+    · split at ha
+      · cases ha; rfl
+      · cases ha
+    · split at ha
+      · cases ha
+      · cases ha; rfl
+
+/-- **The wire lemma** (W1 step 2): a frame the encoder wrote for a record of a type the WAL writes,
+with its `Type` byte (byte 9) zeroed or its tag byte (byte 8) zeroed, is not accepted as a record of a
+type the WAL writes: the tag zeroed, `decRec` refuses it (`dec_zero`); the `Type` byte zeroed, it reads
+as `Type` 0 (`dec_typ0`). -/
+theorem decStep_frame_torn_stopAt {C : WalCodec} (hC : C.Ok) (last : Bool) {bs : List w8}
+    {off : Nat} {c : w32} {r : WalRec} {rest : List w8} (ht : TypOk r)
+    (hfit : (C.encRec r).length < 2 ^ 56) (b8 b9 : w8)
+    (h89 : b8 = 0#8 ∨ (b8 = (C.encRec r).getD 0 0#8 ∧ b9 = 0#8))
+    (hbs : bs.drop off = frame (((C.encRec r).set 0 b8).set 1 b9) ++ rest) :
+    StopAt C last bs off c := by
+  have hn0 : (C.encRec r).length ≠ 0 := by
+    intro h; exact hC.enc_ne r (List.length_eq_zero_iff.mp h)
+  intro r' len c' ha
+  have hd := decStep_frame_dec (by simpa using hfit) (by simpa using hn0) hbs r' len c' ha
+  obtain ⟨y, t, hy⟩ : ∃ y t, C.encRec r = y :: t := by
+    cases h : C.encRec r with
+    | nil => exact absurd h (hC.enc_ne r)
+    | cons y t => exact ⟨y, t, rfl⟩
+  rcases h89 with h0 | ⟨h8, h9⟩
+  · subst h0
+    rw [hy] at hd
+    cases t with
+    | nil => simp [hC.dec_zero] at hd
+    | cons z t => simp [hC.dec_zero] at hd
+  · subst h9
+    have hx : ((C.encRec r).set 0 b8).set 1 0#8 = (C.encRec r).set 1 0#8 := by
+      rw [hy] at h8 ⊢; simp at h8; subst h8; simp
+    rw [hx, hC.dec_typ0 r ht hfit] at hd
+    cases hd; rfl
 
 /-- **The encoder's frames decode to its records**, then the reader goes on after them. -/
 theorem walDecodeFrom_frames {C : WalCodec} (hC : C.Ok) {last : Bool} {bs : List w8} (rs : List WalRec) :
