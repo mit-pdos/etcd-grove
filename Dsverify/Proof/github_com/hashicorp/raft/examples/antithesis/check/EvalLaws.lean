@@ -115,20 +115,29 @@ theorem decide_has_bit {a f : w32} {has : Nat} (h : uint.nat a = has) :
 theorem Event.need_ok_iff (ev : Event) (f : Nat) :
     ev.need f = .ok () ↔ (ev.has &&& f ≠ 0 ∧ ev.bad &&& f = 0) := by
   unfold Event.need
-  by_cases h1 : ev.has &&& f = 0 <;> by_cases h2 : ev.bad &&& f ≠ 0 <;> simp [h1, h2, evalError] <;>
-    first | rfl | (intro h; cases h) | omega
+  split
+  · rename_i h1; simp [h1, evalError]
+  · split
+    · rename_i h1 h2; simp [h1, h2, evalError]
+    · rename_i h1 h2; exact ⟨fun _ => ⟨h1, Classical.not_not.1 h2⟩, fun _ => rfl⟩
 
 theorem Req.need_ok_iff (r : Req) (f : Nat) :
     r.need f = .ok () ↔ (r.has &&& f ≠ 0 ∧ r.bad &&& f = 0) := by
   unfold Req.need
-  by_cases h1 : r.has &&& f = 0 <;> by_cases h2 : r.bad &&& f ≠ 0 <;> simp [h1, h2, evalError] <;>
-    first | rfl | (intro h; cases h) | omega
+  split
+  · rename_i h1; simp [h1, evalError]
+  · split
+    · rename_i h1 h2; simp [h1, h2, evalError]
+    · rename_i h1 h2; exact ⟨fun _ => ⟨h1, Classical.not_not.1 h2⟩, fun _ => rfl⟩
 
 theorem Resp.need_ok_iff (r : Resp) (f : Nat) :
     r.need f = .ok () ↔ (r.has &&& f ≠ 0 ∧ r.bad &&& f = 0) := by
   unfold Resp.need
-  by_cases h1 : r.has &&& f = 0 <;> by_cases h2 : r.bad &&& f ≠ 0 <;> simp [h1, h2, evalError] <;>
-    first | rfl | (intro h; cases h) | omega
+  split
+  · rename_i h1; simp [h1, evalError]
+  · split
+    · rename_i h1 h2; simp [h1, h2, evalError]
+    · rename_i h1 h2; exact ⟨fun _ => ⟨h1, Classical.not_not.1 h2⟩, fun _ => rfl⟩
 
 /-- An accessor (`ev.term_`, `r.prevLogIndex_`, ...: `do x.need f; pure v`) evaluated: its `need`
 did, and its value is the field's. -/
