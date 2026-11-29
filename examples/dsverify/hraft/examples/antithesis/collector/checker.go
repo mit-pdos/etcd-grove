@@ -1,9 +1,6 @@
-//go:build antithesischeck
-
 package collector
 
-// The live checker (package check, the Go transcription of HashicorpRaft.tla + RaftBinding.tla),
-// once it is in the tree: build with -tags antithesischeck.
+// The live checker: package check, the Go transcription of HashicorpRaft.tla + RaftBinding.tla.
 
 import (
 	"fmt"
