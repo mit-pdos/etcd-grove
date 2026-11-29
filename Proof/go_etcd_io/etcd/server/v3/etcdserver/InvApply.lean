@@ -111,10 +111,15 @@ structure ApplyPhys where
   bwb : GName
   /-- (S8b) the backend's open token's name (`γB.opn`), likewise -/
   bopn : GName
+  /-- (2026-11-29, the meta-read fix) the backend's close right's name (`γB.cls`): with `bopn`, the
+  names of the backend's open token (`backend.bOpen`), so that a `Close` of the backend finds the
+  open share of the apply thread's meta reader (`applyMeta`) at its own names -/
+  bcls : GName
 
 instance ApplyPhys.countable : Pos.Countable ApplyPhys :=
-  .ofInjective (fun π => Pos.Countable.encode (π.mt, π.wr, π.pend, π.m0, π.bwb, π.bopn))
-    (by rintro ⟨a, b, c, d, e, f⟩ ⟨a', b', c', d', e', f'⟩ h; have h := Pos.encode_inj h; simp_all)
+  .ofInjective (fun π => Pos.Countable.encode (π.mt, π.wr, π.pend, π.m0, π.bwb, π.bopn, π.bcls))
+    (by rintro ⟨a, b, c, d, e, f, g⟩ ⟨a', b', c', d', e', f', g'⟩ h; have h := Pos.encode_inj h;
+        simp_all)
 
 /-- The ghost names of the protocol: the logical ones (`ci`, `st`, `fz`, `cur`, `reg`), fixed for
 the server's life, and the current backend's physical ones (`ph`; D22 receiver epochs, S7f,
@@ -1527,7 +1532,7 @@ the backend does): over a consistent index holding 0 (`NewConsistentIndex`'s), f
 at the meta keys `m0`, fresh names with the registry holding them alone; the apply thread at
 `ci = 0`, processed through the stored index; the batch lock's half of the mirror, its token and
 its registration. -/
-theorem consInv_alloc (γci : CINames) (m0 : MetaCI) (bwb bopn : GName) (Ms : CoPset) :
+theorem consInv_alloc (γci : CINames) (m0 : MetaCI) (bwb bopn bcls : GName) (Ms : CoPset) :
     ciIdx (GF := GF) γci (W64 0) ⊢ |={Ms}=> ∃ γ : ApplyNames, ⌜γ.ci = γci ∧ γ.m0 = m0⌝ ∗
       inv applyN (consInv γ) ∗ applyThread γ ⟨W64 0, m0.1, W64 0, false⟩ ∗
       ghostVar γ.mt (1 : Qp).half m0.1 ∗ token γ.pend ∗ applyRegd γ := by
@@ -1537,24 +1542,24 @@ theorem consInv_alloc (γci : CINames) (m0 : MetaCI) (bwb bopn : GName) (Ms : Co
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr, Hwr⟩
   imod token_alloc with ⟨%γpend, Hpend⟩
   imod token_alloc with ⟨%γfz, Hfz⟩
-  imod (ghostVar_alloc (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn⟩ : ApplyPhys)) with ⟨%γcur, Hcur⟩
-  imod (mono_list_own_alloc (GF := GF) [(⟨γmt, γwr, γpend, m0, bwb, bopn⟩ : ApplyPhys)])
+  imod (ghostVar_alloc (GF := GF) (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls⟩ : ApplyPhys)) with ⟨%γcur, Hcur⟩
+  imod (mono_list_own_alloc (GF := GF) [(⟨γmt, γwr, γpend, m0, bwb, bopn, bcls⟩ : ApplyPhys)])
     with ⟨%γreg, Ha, #Hlb⟩
   imod (mono_list_own_alloc (GF := GF) ([] : List (ApplyPhys × GName))) with ⟨%γfut, Haf, -⟩
-  ihave #Hidx := monoListIdxOwn_get (γ := γreg) 0 (⟨γmt, γwr, γpend, m0, bwb, bopn⟩ : ApplyPhys) rfl $$ Hlb
+  ihave #Hidx := monoListIdxOwn_get (γ := γreg) 0 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls⟩ : ApplyPhys) rfl $$ Hlb
   icases (ghostVar_split_half γst 1 (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState)).1 $$ Hst
     with ⟨Hst1, Hst2⟩
   icases (ghostVar_split_half γmt 1 m0.1).1 $$ Hmt with ⟨Hmt1, Hmt2⟩
-  icases (ghostVar_split_half γcur 1 (⟨γmt, γwr, γpend, m0, bwb, bopn⟩ : ApplyPhys)).1 $$ Hcur
+  icases (ghostVar_split_half γcur 1 (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls⟩ : ApplyPhys)).1 $$ Hcur
     with ⟨Hcur1, Hcur2⟩
-  iexists (⟨γci, γst, γfz, γcur, γreg, γfut, ⟨γmt, γwr, γpend, m0, bwb, bopn⟩⟩ : ApplyNames)
+  iexists (⟨γci, γst, γfz, γcur, γreg, γfut, ⟨γmt, γwr, γpend, m0, bwb, bopn, bcls⟩⟩ : ApplyNames)
   isplitr
   · ipureintro; exact ⟨rfl, rfl⟩
   isplitl [Hk Hst1 Hmt1 Hwr Hfz Hcur1 Ha Haf]
   · iapply inv_alloc applyN Ms
     inext
     iunfold consInv
-    iexists (⟨γmt, γwr, γpend, m0, bwb, bopn⟩ : ApplyPhys), ([] : List ApplyPhys),
+    iexists (⟨γmt, γwr, γpend, m0, bwb, bopn, bcls⟩ : ApplyPhys), ([] : List ApplyPhys),
       (⟨W64 0, m0.1, W64 0, false⟩ : ApplyState), m0.1, false
     iframe Hcur1
     isplitl [Hk Hst1 Hmt1 Hwr Hfz]

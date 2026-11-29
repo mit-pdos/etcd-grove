@@ -135,7 +135,7 @@ theorem bootBackend_of_bootLeft
   iintro ⟨#HnB, #HnSC, ⟨HnWb, Ho⟩, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
   icases (backend.bOpen_one_pool γ).1 $$ Ho with ⟨Ho, Hop, Hos⟩
   imod backend.rdToks_pool hT E γ P b $$ HnRd with ⟨HnPool, HnRA, HnRT⟩
-  ihave HbkP := backend.bkRPool_intro γ P b $$ [$HnPool $Hop]
+  ihave ⟨HbkP, -⟩ := backend.bkRPool_intro γ P b $$ [$HnPool $Hop]
   imodintro
   iframe HnB HnSC HnH HnRB HnDl HnSr HbkP HnRA HnWb HnTok
   ihave ⟨Hnc, Hfv⟩ := mvcc.bkNoCmp_fkV_of_fkCl γ _ hnc $$ HnFk
