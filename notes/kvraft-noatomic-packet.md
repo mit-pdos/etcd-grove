@@ -17,7 +17,19 @@ storage's first index − 1 to it), each with its tests. Only `newRaft`'s transl
 `committedAfter prev hs` (`prev.index` for an empty hs, else `hs.Commit`), under the premise
 `prev.index ≤ hs.Commit ≤ last`.
 
-**With this change.** RESTART-NEWRAFT-TEXT
+**With this change.**
+
+    committedAfter prev hs := if HsEmpty hs then prev.index'
+      else if uint.Z hs.Commit' < uint.Z prev.index' then prev.index' else hs.Commit'
+    raisedTerm last hs := if uint.Z hs.Term' < uint.Z last.term' then last.term' else hs.Term'
+    raisedVote last hs := if uint.Z hs.Term' < uint.Z last.term' then W64 0 else hs.Vote'
+    -- premise: (HsEmpty hs ∨ uint.Z hs.Commit' ≤ prev.index + |ents|)   (the `prev ≤ hs.Commit` half dropped)
+    -- post: s.term = raisedTerm (plogLast σ.prev σ.ents) hs ∧ s.vote = raisedVote (plogLast σ.prev σ.ents) hs
+
+`NewRawNode.spec` (raft-internal: only raft's own proofs call it) gains the premise
+`(plogLast σ.prev σ.ents).term ≤ hs.Term` (the term raise does not fire), proved by each caller: from the fresh
+storage (`setupNode`), and at a restart from the restarted ghost's term bound (`ownRaftGhost_terms_le`) and
+`σ.hs.Term = S.term`; `restartSpec`, `RestartNode.spec` and the `emptyStart*` specs take no new premise.
 
 **Why.** The code does this (step 1, fix 2).
 
@@ -48,7 +60,12 @@ leaves a stored commit below the log's start, which raft now raises (fix 2). The
 because the base is a committed snapshot or a compaction at or below the applied index.
 
 **Risk.** A premise of `RestartNode`'s update, so weaker is easier for clients (KvRaft, Antithesis, the server's
-WAL proved the old conjuncts, from which the new ones follow). On raft's side the restart starts at commit
+WAL proved the old conjuncts, from which the new ones follow). Some clients also *read* the dropped conjuncts out
+of their own `StorageHolds` invariants (the server's WAL laws; kvraft's image lemmas): the server keeps the old
+form as `StorageHoldsHF` (the hard-state-first form, implying `StorageHolds`) in its internal invariants (its
+statements' text changes, not their meaning, e.g. `Spec/.../etcdserver/raftNode__stop.lean`); kvraft no longer
+has it (its snapshot write leaves the commit below the base) and its invariants say what it keeps instead.
+`restartStorage`'s freeze point is now at most `σ.rcommit`, and it gives `nodeCommitLb γ K σ.rcommit`. On raft's side the restart starts at commit
 `σ.rcommit`, within `[base, S.commit]`, which `raft_restart` already handled for any commit in that range.
 
 ## 3. The node API's *enter* (`Proof/go_etcd_io/raft/v3/InvNode.lean`)
