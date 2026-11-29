@@ -74,7 +74,7 @@ theorem bDur_congr {a : BAbs} {s s' : CSt} (h : BDur a s) (hbs : s'.bs = s.bs)
     (hhi : s'.m.hi = s.m.hi) (hcc : crashCands s' = crashCands s)
     (hvlo : s'.vmeta.lo = s.vmeta.lo) (hvhi : s'.vmeta.hi = s.vmeta.hi) (hxs : s'.m.xs = s.m.xs) :
     BDur a s' := by
-  unfold BDur BWf BusyIn IdleOk CommitOk InitOk PSync WrIn XsAl at *
+  unfold BDur BWf BusyIn IdleOk CommitOk InitOk PoisonOk PSync WrIn XsAl at *
   simp only [hbs, hb, hsz, hlo, hhi, hcc, hvlo, hvhi, hxs]
   exact h
 

@@ -49,6 +49,8 @@ public import Proof.ReceiptTactics
 public import Proof.go_etcd_io.bbolt.Open.Congr
 public import Proof.go_etcd_io.bbolt.Open.Mode
 public import Proof.go_etcd_io.bbolt.Open.Commit
+public import Proof.go_etcd_io.bbolt.Open.PoisonNames
+public import Spec.go_etcd_io.bbolt.DB__poisonInvalidMetaC
 import all Spec.go_etcd_io.bbolt.Api
 
 @[expose] public section
@@ -1222,6 +1224,8 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     (hMmapB : DB.mmapUnlocked.spec_ownB (GF := GF) (hG := hG))
     (hLoad : DB.loadFreelist.spec_open (GF := GF) (hG := hG))
     (hFdsR : fdatasync.specR (GF := GF) (hG := hG))
+    (hPzC : DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG))
+    (hFdsPz : fdatasync.specPz (GF := GF) (hG := hG))
     (hclose : DB.close.spec_owned (GF := GF) (hG := hG))
     (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hOptStr : Options.String.spec (GF := GF) (hG := hG))
@@ -1483,7 +1487,7 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   obtain ⟨rfl, hfd0⟩ := Hfd
   imod open_commit (GF := GF) N path i D Q hfs $$ Hau with
     ⟨%B, %c, %C, %m, %xs, %Hcm, #Hci, #Hreg, Hm, Hb, #HrcC, Hnames, Hcst, HQ⟩
-  obtain ⟨hcgc, hcN, hok, hmaps, hxl, h8, hlt, hal, hmx⟩ := Hcm
+  obtain ⟨hcgc, hcN, hok, hmaps, hxl, h8, hlt, hal, hmx, hmlo, hmhi⟩ := Hcm
   generalize hp : ({ path := path, ino := i, cs := some c } : BFile) = p
   obtain ⟨hpp, hpi, hpc⟩ : p.path = path ∧ p.ino = i ∧ p.cs = some c := by
     subst hp; exact ⟨rfl, rfl, rfl⟩
@@ -1588,29 +1592,91 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   try wp_auto
   ipersist pageSize
   try wp_auto
-  -- T1b crash-mode poison: TODO (crash phase). `db.poisonInvalidMeta()` (the fork's c7bf5a9) in
-  -- crash mode: a stand-in that returns `nil` and changes nothing, until the crash invariant covers
-  -- the poisoning write (`Open/PoisonPure`: `poison_mix_invalid`, `openOK_poison`; the plain proof
-  -- is `DB.poisonInvalidMeta.wp_proof`).
-  have hPoisonC : ∀ db : Loc,
-      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt }}
-        (App (Val (db @!! go.GoType.PointerType DB.ty @!! go!"poisonInvalidMeta")) (Val #()))
-      {{ RET #GoInterface.nil; True }} := sorry
-  wp_apply hPoisonC dbl
-  try wp_auto
-  -- `fdatasync` (`NoSync` off): nothing written since the last sync (`L = []`), no slot
-  wp_apply hFdsR dbl f fd p C [] m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hns
-      (fun _ => ⟨List.nodup_nil, (fun s hs => by cases hs), (fun r hr => by cases hr)⟩)
-    $$ [file Hf Hfdo Hm] as %serr ⟨file, Hf, Hfdo, -, Hsr⟩
-  · iframe; iframe #
-    try (iapply BigSepL.bigSepL_nil.2; iempintro)
-  icases Hsr with (⟨%Hse, %m2, Hm, %Hm2⟩ | ⟨%Hse, -, -⟩)
-  rotate_left
-  · exact absurd hfs Hse.2
-  subst Hse
-  obtain ⟨hsz2, hmp2, -⟩ := Hm2
-  have hxl2 : xs.length = m2.size := hxl.trans hsz2.symm
-  have hmaps2 : m2.maps = ∅ := hmp2.trans hmaps
+  -- `poisonInvalidMeta` (bbolt `c7bf5a9`, T1b), then `fdatasync` (`NoSync` off): either nothing
+  -- was written since the last sync (`fdatasync.specR`, `L = []`), or the poisoned slot's page alone
+  -- (`fdatasync.specPz`); either way idle at a committed state `C2` of the same data and txid
+  wp_join (Q := fun v => iprop(⌜v = executeVal⌝ ∗
+      ∃ (C2 : CommitSt) (m2 : OsMeta) (xs2 : List ByteG),
+        bMeta p C2 [] m2 ∗ bBytes p 0 (DFrac.own 1) xs2 ∗ openNames B C2 ∗ ⧖ C2.txid ∗
+        ⌜openOK C2 D m2 xs2 ∧ xs2.length = m2.size ∧ m2.size = m.size ∧ m2.maps = ∅⌝ ∗
+        dbl.[DB, go!"file"] ↦ f ∗
+        (dbl.[DB, go!"ops"]).[dbOps, go!"writeAt"] ↦
+          methods (go.GoType.PointerType os.File.ty) go!"WriteAt" #f ∗
+        fileOwn f fd p.path (DFrac.own 1) ∗ osFd fd (DFrac.own 1) (dbFd p.ino) ∗
+        err_ptr ↦ GoInterface.nil ∗ db_ptr ↦ dbl)) at next 2
+    with [file writeAt Hf Hfdo Hm Hb Hnames err db]
+  · try wp_auto
+    wp_apply hPzC dbl f fd p c C m xs hpc hns hfs hok.1 hok.2.1 hxl (openOK_size C D m xs hok) hlt
+      hmaps hmlo hmhi $$ [file writeAt Hf Hfdo Hm Hb] as %perr ⟨%hpe, file, writeAt, Hf, Hfdo, Hr⟩
+    · iframe; iframe #
+    subst hpe
+    try wp_auto
+    icases Hr with (⟨Hm, Hb⟩ | ⟨%pg, %m', %ys, %Hpz, Hm, Hys, Hb0, Hb2⟩)
+    · -- both metas valid, nothing written: nothing to sync but what was (`L = []`)
+      wp_apply hFdsR dbl f fd p C [] m [] (fun _ => []) (DFrac.own 1) (DFrac.own 1) hns
+          (fun _ => ⟨List.nodup_nil, (fun s hs => by cases hs), (fun r hr => by cases hr)⟩)
+        $$ [file Hf Hfdo Hm] as %serr ⟨file, Hf, Hfdo, -, Hsr⟩
+      · iframe; iframe #
+        try (iapply BigSepL.bigSepL_nil.2; iempintro)
+      icases Hsr with (⟨%Hse, %m2, Hm, %Hm2⟩ | ⟨%Hse, -, -⟩)
+      rotate_left
+      · exact absurd hfs Hse.2
+      subst Hse
+      obtain ⟨hsz2, hmp2, -⟩ := Hm2
+      try wp_auto
+      wp_join_done
+      iexists C, m2, xs
+      iframe
+      iframe #
+      ipureintro
+      exact ⟨openOK_congr hok hsz2, hxl.trans hsz2.symm, hsz2, hmp2.trans hmaps⟩
+    · -- slot `pzSlot C` poisoned: `Open`'s sync after it, to `C.setSlot (pzSlot C) pg`
+      obtain ⟨hpgz, hsz', hmp', hys⟩ := Hpz
+      imod openNames_cur B C (C.setSlot (pzSlot C) pg) (treeData_setSlot _ _ _) (setSlot_txid _ _ _)
+        $$ Hnames with Hnames
+      wp_apply hFdsPz dbl f fd p c C pg m' (4096 * pzSlot C) ys (DFrac.own 1) (DFrac.own 1) hpc hns
+        rfl hys $$ [file Hf Hfdo Hm Hys] as %serr ⟨file, Hf, Hfdo, %hse, %m2, %ys', Hm, Hys, %Hm2⟩
+      · iframe; iframe #
+      subst hse
+      obtain ⟨hsz2, hmp2, hys'⟩ := Hm2
+      try wp_auto
+      -- the file's bytes, whole again
+      have h12 := openOK_size C D m xs hok
+      have hj2 : pzSlot C < 2 := Nat.mod_lt _ (by omega)
+      have hyl : ys'.length = 4096 := by
+        have e := congrArg List.length hys'
+        simp only [List.length_map] at e
+        rw [e, ← List.length_map (f := Prod.fst), hys, hpgz.1]
+      have htl : (xs.take (4096 * pzSlot C)).length = 4096 * pzSlot C := by
+        simp only [List.length_take]; omega
+      ihave Hb2' : bBytes p (4096 * pzSlot C + ys'.length) (DFrac.own 1)
+          (xs.drop (4096 * pzSlot C + 4096)) $$ [Hb2]
+      · rw [hyl]; iexact Hb2
+      ihave Hb1 := (bBytes_append p (4096 * pzSlot C) (DFrac.own 1) ys' _).2 $$ [Hys Hb2']
+      · iframe
+      ihave Hb1' : bBytes p (0 + (xs.take (4096 * pzSlot C)).length) (DFrac.own 1)
+          (ys' ++ xs.drop (4096 * pzSlot C + 4096)) $$ [Hb1]
+      · rw [htl, Nat.zero_add]; iexact Hb1
+      ihave Hb := (bBytes_append p 0 (DFrac.own 1) _ _).2 $$ [Hb0 Hb1']
+      · iframe
+      have hx : (xs.take (4096 * pzSlot C) ++ (ys' ++ xs.drop (4096 * pzSlot C + 4096))).map
+          Prod.fst = replaceBytes (xs.map Prod.fst) (4096 * pzSlot C) pg := by
+        simp only [List.map_append, replaceBytes, List.map_take, List.map_drop, hys', hys,
+          hpgz.1, List.append_assoc]
+      wp_join_done
+      iexists C.setSlot (pzSlot C) pg, m2,
+        xs.take (4096 * pzSlot C) ++ (ys' ++ xs.drop (4096 * pzSlot C + 4096))
+      iframe
+      isplitr
+      · rw [setSlot_txid]; iexact HrcC
+      ipureintro
+      refine ⟨openOK_setSlot hok hxl hpgz hx (hsz2.trans hsz'), ?_, hsz2.trans hsz',
+        hmp2.trans (hmp'.trans hmaps)⟩
+      simp only [List.length_append, List.length_drop, htl, hyl]
+      omega
+  iintro ⟨%Hv, %C2, %m2, %xs2, Hm, Hb, Hnames, #HrcC, %Hj, file, writeAt, Hf, Hfdo, err, db⟩
+  subst Hv
+  obtain ⟨hok2, hxl2, hsz2, hmaps2⟩ := Hj
   try wp_auto
   rw [recv_eq_func_mk BAnon BAnon]
   try wp_auto
@@ -1629,8 +1695,8 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     rcases hmf0 with h | h
     · left; apply BitVec.eq_of_toNat_eq; simpa using h
     · right; apply BitVec.eq_of_toNat_eq; simpa using h
-  wp_apply hMmapB dbl f fd p (.ok li) o.mmapFlags _ (DFrac.own 1) C m2 xs minsz Hdbnn hmaps2 hxl2
-    (by omega) hns hmf' (fun _ => openOK_meta C D m xs hok) $$
+  wp_apply hMmapB dbl f fd p (.ok li) o.mmapFlags _ (DFrac.own 1) C2 m2 xs2 minsz Hdbnn hmaps2 hxl2
+    (by omega) hns hmf' (fun _ => openOK_meta C2 D m2 xs2 hok2) $$
     [MaxSize rwtx file Hf Hfdo Hm Hb Hmf datasz] as %merr ⟨Hfix, file, Hf, Hfdo, Hb, Hmr⟩
   · unfold mmapOwnFix; iframe; iframe #
   unfold mmapOwnFix
@@ -1726,8 +1792,8 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
   ihave #Hmode : bMode (GF := GF) B.bq B.cn N dbl p $$ []
   · iapply bMode_of_some B N dbl hpc hcgc hcN hfs; iframe #
   -- the freelist, the core and the writer phase (`DB.loadFreelist.spec_open`)
-  wp_apply hLoad B N dbl sp f fd p C base L { m2 with maps := GMap.singleton base L } xs
-    (openOK_lfOK N dbl C D m2 xs base L (openOK_congr hok hsz2) hxl2
+  wp_apply hLoad B N dbl sp f fd p C2 base L { m2 with maps := GMap.singleton base L } xs2
+    (openOK_lfOK N dbl C2 D m2 xs2 base L hok2 hxl2
       ⟨by omega, by rw [hsz2]; exact hal⟩ HL.2.1 HL.2.2.2.2 HN Hdbnn) hfd0 $$
     [metalock mmaplock statlock opened freelist writeAt rwtx file path datasz Hmf Hm Hf Hfdo Hps
       Hb Hbp Hcells freelistLoad Hnames HrcC Hmode] as Hlf
@@ -1737,11 +1803,11 @@ private theorem Open.wp_proofGC [sync.Assumptions] [ExtSemantics fsExt] [FsSemOk
     done
   iunfold lfPost at Hlf
   icases Hlf with ⟨%fl, %fli, #Hcore, #Hpl, Hw, Hst, Hflo, Hsp, Hcls, Hopn, Hclo, %Hwok⟩
-  have hWC : (lfW C base L { m2 with maps := GMap.singleton base L } xs f fd fl fli).C = C := rfl
-  have hWfl : (lfW C base L { m2 with maps := GMap.singleton base L } xs f fd fl fli).fl = fl := rfl
-  have hWfli : (lfW C base L { m2 with maps := GMap.singleton base L } xs f fd fl fli).fli = fli :=
+  have hWC : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).C = C2 := rfl
+  have hWfl : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).fl = fl := rfl
+  have hWfli : (lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli).fli = fli :=
     rfl
-  generalize lfW C base L { m2 with maps := GMap.singleton base L } xs f fd fl fli = W
+  generalize lfW C2 base L { m2 with maps := GMap.singleton base L } xs2 f fd fl fli = W
     at Hwok hWC hWfl hWfli ⊢
   try wp_auto
   cases nfs
@@ -2129,6 +2195,9 @@ theorem Open.wp_proofC [sync.Assumptions]
       DB.mmapUnlocked.spec_ownB (GF := GF) (hG := hG))
     (hLoad : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.loadFreelist.spec_open (GF := GF) (hG := hG))
     (hFdsR : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specR (GF := GF) (hG := hG))
+    (hPzC : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt],
+      DB.poisonInvalidMeta.spec_ownC (GF := GF) (hG := hG))
+    (hFdsPz : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], fdatasync.specPz (GF := GF) (hG := hG))
     (hclose : ∀ [ExtSemantics fsExt] [FsSemOk] [HasExt fsExt], DB.close.spec_owned (GF := GF) (hG := hG))
     (hLogger : DB.Logger.spec (GF := GF) (hG := hG))
     (hOptStr : Options.String.spec (GF := GF) (hG := hG))
@@ -2138,7 +2207,8 @@ theorem Open.wp_proofC [sync.Assumptions]
   iintro %Φ ⟨#Hpkg, #Hos, %HN, #Hsi, Hp, Hperm, Hn, Hopts, %Hok, Hlgr, Hau⟩ HΦ
   icases optsAtSyncs_elim' opts dqo o $$ Hopts with ⟨%v, Hv, %hv⟩
   icases pt_split_half opts v dqo $$ Hv with ⟨Hv1, Hv2⟩
-  iapply Open.wp_proofGC hName hFlock hStat hSize hNI hGPS hMmapB hLoad hFdsR hclose hLogger hOptStr
+  iapply Open.wp_proofGC hName hFlock hStat hSize hNI hGPS hMmapB hLoad hFdsR hPzC hFdsPz hclose
+    hLogger hOptStr
     hModeStr _ _ N (child d b) mode opts (dfHalf dqo) o D i Q (¬ PathFits (child d b))
     (opts ↦{dfHalf dqo} v) hfs
     (optsW_timeout False opts (dfHalf dqo) v hv.2.1)
