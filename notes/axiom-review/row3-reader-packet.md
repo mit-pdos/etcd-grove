@@ -1048,6 +1048,38 @@ chains), the same with -target (50), kill -purgeok -target (50), ordered -fz -fn
    plus the working changes (R3-15 did, through `3b1e5d54ae`); a truncated
    `.lake/build/ir/.../apply/AuthDerive.setup.json` (from a disk-full) was removed there.
 
+**For the axiom reviewer: one place the reader text is stricter than the Go (R3-17's finding; R3-18).**
+The function is `readEnt` (through `walFoldChkFrom`, so `walRead`, `walReadFrom`, `walReadAt`, `walReadCut`):
+on an entry past the end of the entries while the flag is off it returns `none`. The fixed Go never reaches its
+`ErrSliceOutOfRange` on such an entry when it is the last record of the WAL: since `2bd3048d7` `ReadAll` holds
+entry records in `pending` and applies them only when a later record arrives, so the entry records of a `Save`
+a crash interrupted (no state record after them) are dropped, whatever their indexes. Concrete image: a fresh
+WAL, `Save(hs{term 1, commit 3}, ents 1..3)`, `SaveSnapshot(10)` (a received snapshot: 10 > last 3), then a
+torn `Save` of which only entry 11's record reached the disk; bootstrap reads from snapshot 0 (10 > commit 3).
+The Go: `err = nil`, commit 3, ents `[1 2 3]` (the record at 10 is not the start's, 11 is pending and dropped).
+The Lean reader on the history `[save hs 1..3, snap 10, save ⟨0,0,0⟩ [11]]`: the record at 10 is filtered
+(10 > commit 3), the flag stays off, `readEnt` at 11 (`11 - 0 - 1 = 10 > 3`) gives `none`, so `walRead = none`.
+(With the flag on, as in `examples/axiomcx/walreadallgap/tornsave_test.go`'s history, they agree: both drop 11.)
+
+`WAL__ReadAll`'s proved post relates the Go's result to the reader in one direction only: error, or success with
+exactly the reader's result. The error arm (`err ≠ nil ∗ walReadFailedF …`) has no pure fact, so a Go failure is
+always allowed; the success arm is `walReadAllOk H cut s σ`, i.e. `walReadAt H k s = some σ` with `σ.hs`/`σ.ents`
+the state and entries the Go returned, equal. So where the reader says `none`, the post says the Go FAILED: it
+would be false of the image above if that image could be `ReadAll`'s history. It cannot, at the WAL layer: since
+the torn-`Save` fix the WAL's crash images are `walImgS` (`WalNorm.lean`: the first `j` operations, the interrupted
+`Save` not in the history, its entry records bytes past the history's encoding that `readAllFoldP_append`,
+`WalEncFoldPend.lean`, proves `ReadAll` drops). The WAL-layer image here is `[save hs 1..3, snap 10]`, and
+`walRead` of it is `⟨commit 3, ents 1..3⟩`, the Go's result exactly. The torn history appears only in the trusted
+`walImg` (`GooseLang/Ext/AbsDisk/Impl.lean`, which still admits a torn `Save`, `walImgS_walImg`: `walImgS ⊆ walImg`),
+over which the WAL tester's proof (`tSim_img`) quantifies, and in the tester's Go reference `ref.go`, where a
+reference failure on a candidate image is not a violation. Judgement asked: that the stricter `readEnt` is sound
+because no history `WAL__ReadAll`'s post is instantiated at ends in entry records (the `walImgS` images and every
+`Save` ends in a state record: the fork's `Save`, `wal.go:1369-1379`, writes the current hard state after its
+entries when `st` is empty). For a completed history the two agree: `[save hs 1..3, snap 10, save ⟨0,0,0⟩ [11]]`
+with the `Save` complete (entry 11, then the state record) fails in the Go too (`ErrSliceOutOfRange` at 11, flag
+off). The tester's proof must cover the
+stricter case (R3-17's `tSim` design: the guide's dropped-torn-`Save` step).
+
 ## R3-16 (2026-11-29): SimFold ported; the tester's torn-`Save` argument is false under the fixed reader
 
 Commit `17bcd2290a` (pushed). No axiom, no trusted text changed; two `sorry`s added, on false statements

@@ -104,6 +104,8 @@ func TestMain(m *testing.M) {
 		es := append(ents(10, 10, 2), ents(11, 15, 3)...)
 		must(w.Save(&raftpb.HardState{Term: u(3), Commit: u(10)}, es))
 		os.Exit(0)
+	case "t":
+		tornChild() // tornsave_test.go
 	case "3b":
 		w := restart(lg, wd, 14)
 		// the variant: L_new (its log compacted past 10) sends MsgSnap(10) again; raftNode's SaveSnap,
@@ -115,9 +117,12 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-func child(t *testing.T, wd, phase string) {
+func child(t *testing.T, wd, phase string) { childEnv(t, wd, phase, "") }
+
+// childEnv is child with GAP_TORN set to torn (tornsave_test.go).
+func childEnv(t *testing.T, wd, phase, torn string) {
 	cmd := exec.Command(os.Args[0])
-	cmd.Env = append(os.Environ(), "GAP_DIR="+wd, "GAP_PHASE="+phase)
+	cmd.Env = append(os.Environ(), "GAP_DIR="+wd, "GAP_PHASE="+phase, "GAP_TORN="+torn)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("phase %s: %v\n%s", phase, err, out)
 	}
