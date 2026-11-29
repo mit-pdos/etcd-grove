@@ -256,6 +256,7 @@ theorem isBackendNH_of_hooksAt (γ : backend.BNames) (P : backend.BParams) (W Pk
       backend.isBackendNH γ P W Pk b h := by
   iintro ⟨#Hb, #Hh⟩
   iunfold backend.isBackend at Hb
+  iunfold backend.isBackendX at Hb
   iunfold backend.hooksAt at Hh
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h', #Ht, #Hrt, #Hlim, #Hlg, #Hlg0, #Hh', #Hbe, #Htm, -,
     #Hmu, #Hrmu, #Htmu, #Hcmu, #Hci, #Hmet, #Hdbmu, #Hdb, %Hwf, #Hdbf⟩

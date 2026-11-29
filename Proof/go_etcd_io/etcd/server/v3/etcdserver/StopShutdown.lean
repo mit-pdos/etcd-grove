@@ -717,6 +717,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hfile with (Hcd | %hbad)
   rotate_left
   · exact absurd hdisk.2.2.2 hbad
+  iunfold backend.bClosedM at Hcd
   -- (S5) the closed backend's inode, at the claim on the backend path: the file there
   ihave Hfh := backend.bPath_join d.γB.db (config.backendPathOf dd) D $$ [Hpath Hcd]
   · iframe Hpath Hcd

@@ -144,7 +144,14 @@ snapshotter to the storage, `isWalStorage_ss_agree`, as `rnStorageOf` did until 
       {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
           ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ σ.b ≤ σ.commit⌝ }}
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }}))
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }}) ∗
+    -- (etcd_safe P5, 2026-11-26) the crash-aware `Close`: the records stay where the caller keeps them
+    □ (∀ (Q : IProp GF),
+      {{ storage.walOpen h 1 ∗ walPurgeRight h ∗
+          AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+            <{ walHistH h Hs s, COMM Q }> }}
+        (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q }}))
 
 instance isWalStorage_persistent (st : GoInterface) (h : WalH GF) (ss : Loc) :
     Persistent (isWalStorage (GF := GF) st h ss) := by
@@ -211,7 +218,13 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
       {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
           ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ σ.b ≤ σ.commit⌝ }}
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }}) :
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }})
+    (hCloseK : ∀ (Q : IProp GF), R ⊢
+      {{ storage.walOpen h 1 ∗ walPurgeRight h ∗
+          AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+            <{ walHistH h Hs s, COMM Q }> }}
+        (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q }}) :
     R ⊢ isWalStorage st h ss := by
   unfold isWalStorage
   iintro #HR
@@ -243,9 +256,14 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
     iintro %q %sn %mp %dq %dq' %md %sd %γd %img %Rm %i %m %Q
     iapply (hRel q sn mp dq dq' md sd γd img Rm i m Q)
     iexact HR
+  isplitr
+  · iintro !>
+    iintro %sized %σ %id %cid %Hs
+    iapply (hClose sized σ id cid Hs)
+    iexact HR
   iintro !>
-  iintro %sized %σ %id %cid %Hs
-  iapply (hClose sized σ id cid Hs)
+  iintro %Q
+  iapply (hCloseK Q)
   iexact HR
 
 /-- The storage is an interface value (spec review 2: what the laws' `si` is). -/
@@ -569,10 +587,28 @@ theorem walClose_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInterf
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }} := by
   unfold isWalStorage
-  iintro ⟨-, %si', %Heq, -, -, -, -, #HC⟩
+  iintro ⟨-, %si', %Heq, -, -, -, -, #HC, -⟩
   rw [hst] at Heq; cases Heq
   ispecialize HC $$ %sized %σ %id %cid %Hs
   iexact HC
+
+/-- (etcd_safe P5, 2026-11-26; `notes/etcd-dist-p5s.md` §2.3) **The crash-aware `Close`** (the contract's law):
+`Close` reads the WAL's durable state and leaves it unchanged, through an identity update over the records with
+their history, which the caller keeps in its invariant (the crash-aware durability `rnDurInvK`'s live body), so
+that a crash during or after the stop still finds them there. No error arm (`h.cov`). -/
+theorem walCloseK_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInterfaceOk)
+    (hst : st = GoInterface.ok si) (Q : IProp GF) :
+    isWalStorage (GF := GF) st h ss ⊢
+      {{ storage.walOpen h 1 ∗ walPurgeRight h ∗
+          AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+            <{ walHistH h Hs s, COMM Q }> }}
+        (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q }} := by
+  unfold isWalStorage
+  iintro ⟨-, %si', %Heq, -, -, -, -, -, #HK⟩
+  rw [hst] at Heq; cases Heq
+  ispecialize HK $$ %Q
+  iexact HK
 
 /-- **`serverstorage.NewStorage(lg, w, ss)`** (translated, wal-link L2): over the open WAL `h` at `w = h.w`
 (the WAL `bootstrap` opened and read: `wal.bootOk`'s, `wal.restartOk`'s) and the snapshotter `ss`, the storage

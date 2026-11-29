@@ -131,6 +131,71 @@ theorem reg_register (γ : BNames) (P : BParams) (W Pk : IProp GF) (qo : Qp) (R 
   iexists gm, gc
   iframe Hn Hlb
 
+/-- (G1) **Registering an observation, in crash mode** (`reg_register`'s, the record and the payload untouched).
+**Registering an observation** (see the file header): with the backend open (so not stopped), `R`
+and its observation's wand go into the commit invariant under a fresh key, at the current count `n`;
+the registrant keeps the key's element and its halves of the saved `R` and observation
+(`regTok`), and a lower bound `n` of the counter. -/
+theorem reg_registerK (γ : BNames) (P : BParams) (W Pk : IProp GF) (i0 : Fs.Ino) (KB : Data → Data → IProp GF)
+    (qo : Qp) (R : IProp GF) (Q : ObsQ) :
+    cmtInvK γ P W Pk i0 KB ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
+      |={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
+  iintro ⟨#Hinv, Hopen, HR, #Hw⟩
+  iunfold cmtInvK at Hinv
+  iinv Hinv with Hb Hclose
+  iunfold cmtBodyK at Hb
+  icases Hb with (⟨%Dc, %Dl, Hh, HK, #Hfk0, Hregs, Hct⟩ | ⟨>#Hst, -⟩)
+  rotate_left
+  · iexfalso
+    iapply bOpen_stopped γ qo $$ [$Hopen $Hst]
+  iunfold cmtRegs at Hregs
+  icases Hregs with ⟨%gm, %gc, %c, %M, >#Hn, >Hc, >Hm, Hes⟩
+  obtain ⟨i, hi⟩ := nat_key_fresh M
+  imod saved_prop_alloc R (DFrac.own 1) DFrac.valid_own_one with ⟨%γR, HsR⟩
+  imod saved_pred_alloc (fun D : Data => iprop(⌜obsAt P Q D⌝ : IProp GF)) (DFrac.own 1)
+    DFrac.valid_own_one with ⟨%γΨ, HsQ⟩
+  icases savedProp_halves γR R $$ HsR with ⟨HsR1, HsR2⟩
+  icases savedPred_halves γΨ _ $$ HsQ with ⟨HsQ1, HsQ2⟩
+  imod ghost_map_insert i ((γR, γΨ, c) : GName × GName × Nat) hi $$ Hm with ⟨Hm, Hel⟩
+  ihave #Hlb := monoNatLbOwn_get gc 1 c $$ Hc
+  imod Hclose $$ [Hh HK Hc Hm Hes HR HsR2 HsQ2 Hct] with -
+  · inext
+    iunfold cmtBodyK
+    ileft
+    iexists Dc, Dl
+    iframe Hh HK Hfk0 Hct
+    iunfold cmtRegs
+    iexists gm, gc, c, M.insert i (γR, γΨ, c)
+    iframe Hn Hc Hm
+    iapply (BigSepM.bigSepM_insert hi).2
+    iframe Hes
+    iunfold regEntry
+    iexists R, Q
+    iframe HsR2 HsQ2 HR Hw
+    ipureintro
+    intro h
+    exact absurd h (Nat.lt_irrefl c)
+  imodintro
+  iframe Hopen
+  iexists i, c
+  isplitl [Hel HsR1 HsQ1]
+  · iunfold regTok
+    iexists gm, gc, γR, γΨ
+    iframe Hn Hel HsR1 HsQ1
+  iunfold cntLb
+  iright
+  iexists gm, gc
+  iframe Hn Hlb
+
+/-- (G1) **Registering an observation in the backend's mode**. -/
+theorem reg_registerM (γ : BNames) (P : BParams) (W Pk : IProp GF) {md : BMode HasLC.hasLC GF} (qo : Qp) (R : IProp GF)
+    (Q : ObsQ) :
+    cmtInvM γ P W Pk md ∗ bOpen γ qo ∗ R ∗ obsWand γ P W Pk R Q ⊢
+      |={⊤}=> bOpen γ qo ∗ ∃ i n : Nat, regTok γ P i n R Q ∗ cntLb γ n := by
+  cases md with
+  | plain => exact reg_register γ P W Pk qo R Q
+  | crash i0 KB _ _ _ => exact reg_registerK γ P W Pk i0 KB qo R Q
+
 /-- **Taking an armed registration out** (see the file header), at any mask, from the registry at the
 committed data `Dc` (under the commit invariant's later): with the registrant's element and a lower
 bound past its count (a commit point came after it), the entry goes, `R` comes back with `Q` of `Dc`
@@ -145,20 +210,23 @@ theorem reg_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (i n : Nat) (R : 
   iunfold cmtRegs at Hregs
   icases Hregs with ⟨%gm, %gc, %c, %M, >#Hn, >Hc, >Hm, Hes⟩
   iunfold cmtNames at Hn Hn'
-  ihave %Hg := dghostVar_agree γ.txb ((gm, gc) : GName × GName) _ ((gm', gc') : GName × GName) _
-    $$ Hn Hn'
+  icases Hn with ⟨%gt, #Hn⟩
+  icases Hn' with ⟨%gt', #Hn'⟩
+  ihave %Hg := dghostVar_agree γ.txb ((gm, gc, gt) : GName × GName × GName) _
+    ((gm', gc', gt') : GName × GName × GName) _ $$ Hn Hn'
   simp only [Prod.mk.injEq] at Hg
-  obtain ⟨rfl, rfl⟩ := Hg
+  obtain ⟨rfl, rfl, rfl⟩ := Hg
   ihave %Hlk := ghost_map_lookup $$ Hm Hel
   -- a commit point came after the registration: `n < c`
   iunfold cntLb at Hlb
   icases Hlb with (%h0 | ⟨%gm2, %gc2, #Hn2, #Hl⟩)
   · omega
   iunfold cmtNames at Hn2
-  ihave %Hg2 := dghostVar_agree γ.txb ((gm, gc) : GName × GName) _ ((gm2, gc2) : GName × GName) _
-    $$ Hn Hn2
+  icases Hn2 with ⟨%gt2, #Hn2⟩
+  ihave %Hg2 := dghostVar_agree γ.txb ((gm, gc, gt) : GName × GName × GName) _
+    ((gm2, gc2, gt2) : GName × GName × GName) _ $$ Hn Hn2
   simp only [Prod.mk.injEq] at Hg2
-  obtain ⟨rfl, rfl⟩ := Hg2
+  obtain ⟨rfl, rfl, rfl⟩ := Hg2
   icases monoNat_lb_le gc c (n + 1) $$ [$Hc $Hl] with ⟨Hc, %Hle⟩
   have hnc : n < c := Hle
   -- the entry out
@@ -198,7 +266,9 @@ theorem reg_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (i n : Nat) (R : 
     iunfold cmtRegs
     iexists gm, gc, c, M.delete i
     iunfold cmtNames
-    iframe Hn Hc Hm Hes
+    iframe Hc Hm Hes
+    iexists gt
+    iexact Hn
   ipureintro; exact HQ
 
 end lemmas

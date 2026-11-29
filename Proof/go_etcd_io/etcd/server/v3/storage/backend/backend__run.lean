@@ -38,12 +38,12 @@ theorem backend.backend.run.wp_proof
     (hBU : backend.batchTx.Unlock.spec (GF := GF) (hG := hG))
     (hCS : backend.batchTxBuffered.CommitAndStop.spec (GF := GF) (hG := hG)) :
     backend.backend.run.spec (GF := GF) (hG := hG) := by
-  intro γ P W Pk b sc dc γsc γdc u d
+  intro γ P W Pk b sc dc γsc γdc u d tg
   wp_start as ⟨#Hb, #Hsc, #Hbi, Hdcp, Hrt, Hq, Hus⟩
   icases isBackend_b γ P W Pk b $$ Hb with
     ⟨%t, %rt, %db, %lg, #Ht, #Hrt, #Hlg, #Hlgn, #Hmi, #Hbe, #Hm, #Hrg, #Hmug, #Hisdb, #Hci, %HP⟩
-  unfold isStopChansAt
-  icases Hsc with ⟨#Hscf, #Hdcf, #Hscb, #Hdcb, #Hinv⟩
+  unfold isStopChansAtM
+  icases Hsc with ⟨#Hscf, #Hdcf, #Hscb, #Hdcb, #Hinv, #Htg0⟩
   ihave #Hscc := ownBroadcastChan_is_chan _ _ _ _ $$ Hscb
   wp_apply wp_with_defer as %defer defer
   try wp_auto
@@ -163,21 +163,26 @@ theorem backend.backend.run.wp_proof
     -- (2026-11-04, R2b-3d stage 3) `Close`'s caller's request, served by the stop's commit
     iunfold stopReq at Hrq
     icases Hrq with ⟨%X, %Y, HX, #Hreq, Hrq⟩
-    wp_apply (hCS γ P W Pk b t X Y) $$ [$Hhalf $Hq $HX] as ⟨#Hbs, Hout, HY, Htok⟩
+    wp_apply (hCS γ P W Pk b t X Y) $$ [$Hhalf $Hq $HX] as ⟨#Hbs, ⟨%tg', #Htg', Hout⟩, HY, Htok⟩
     · iframe #
+    -- (G1 (β)) the stop's tag is the stop channels'
+    ihave %Htgeq := bModeTag_agree γ tg' tg $$ [Htg' Htg0]
+    · iframe #
+    subst tg'
     wp_for_post
     wp_apply (_root_.Perennial.time.Timer.wp_Stop tm) $$ [] as %bb -
     · ileft; iexists tch, γt; iexact Htm
     -- (2026-11-04, R2b-3c) the stop's escrow, with bbolt's database, announced by `donec`
-    imod inv_alloc (bN.@"dbesc") ⊤ iprop((bDBOut γ P W Pk ∗
+    imod inv_alloc (bN.@"dbesc") ⊤ iprop((bDBOutM γ P W Pk tg ∗
         ∃ Y : IProp GF, savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y ∗ Y) ∨
       ghostVar γ.cls (1 : Qp).half ()) $$ [Hout Hrq HY]
       with #Hesc
     · inext; ileft; iframe Hout; iexists Y; iframe Hrq HY
     wp_apply (wp_broadcast_chan_close (ty := go.GoType.ChannelType go.ChanDir.sendrecv (go.GoType.StructType []))
-      dc γdc (bDoneEsc γ P W Pk)) $$ [$Hdcp] as -
+      dc γdc (bDoneEscM γ P W Pk tg)) $$ [$Hdcp] as -
     · imodintro
-      iunfold bDoneEsc
+      iunfold bDoneEscM
+      iunfold bDoneEscX
       iexact Hesc
     iapply HΦ
     iexact Htok

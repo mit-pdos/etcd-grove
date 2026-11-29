@@ -11,6 +11,7 @@ public import Spec.fmt.Errorf
 public import Spec.os.Rename
 public import Spec.go_etcd_io.etcd.server.v3.config.ServerConfig__BackendPath
 public import Spec.go_etcd_io.etcd.server.v3.storage.OpenBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.OpenBackendPlain
 public import Spec.go_etcd_io.etcd.server.v3.storage.syncDir
 public import Spec.path.filepath.Dir
 public import GooseLang.Ext.Fs.NoErrSpecsOpenDir
@@ -117,7 +118,7 @@ theorem storage.OpenSnapshotBackend.wp_proof
       iframe Hinv Hsh Hp Hcp Hn
       ipureintro; exact ⟨hpath, hb, hi, hfit⟩
     ihave Hf := backend.fileAt_fileHolds _ _ $$ Hf
-    wp_apply wp_OpenBackend cfg _ P D W Pk K $$ [$Hpkg $Hf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hpo, -⟩
+    wp_apply (storage.OpenBackend.spec_plain wp_OpenBackend cfg _ P D W Pk K) $$ [$Hpkg $Hf $Hpre] as %b %γ ⟨Hnew, #Hhka, #Hbf, Hpo, -⟩
     iapply HΦ
     iframe Hmdp Hsm
     ileft

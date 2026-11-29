@@ -75,6 +75,7 @@ theorem runner.shut.wp_proof
   rotate_left
   · exact absurd hdbc Hbad
   subst Herr
+  iunfold backend.bClosedM at Hcd
   -- (S5) the closed file's inode, at the name the writer kept: the file at `path`
   ihave Hfile := backend.bPath_join bk.γB.db path D $$ [Hbp Hcd]
   · iframe

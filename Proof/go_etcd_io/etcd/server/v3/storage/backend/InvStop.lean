@@ -79,15 +79,31 @@ instance stopInv_persistent (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc
 `True`): bbolt's database as the stopped batch transaction left it, with the lock's ghost shares
 and client resources `W ∗ Pk` (`bDBOut`, R2b-3c part 2), or `Close`'s half of the close right once
 it took them. `run` allocates it as it closes `donec`. -/
-def bDoneEsc (γ : BNames) (P : BParams) (W Pk : IProp GF) : IProp GF :=
-  inv (bN.@"dbesc") iprop((bDBOut γ P W Pk ∗
+def bDoneEscX (γ : BNames) (O : IProp GF) : IProp GF :=
+  inv (bN.@"dbesc") iprop((O ∗
       -- (2026-11-04, R2b-3d stage 3) the request's result, under its saved proposition's half
       ∃ Y : IProp GF, savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y ∗ Y) ∨
     ghostVar γ.cls (1 : Qp).half ())
 
+instance bDoneEscX_persistent (γ : BNames) (O : IProp GF) : Persistent (bDoneEscX (GF := GF) γ O) := by
+  unfold bDoneEscX; infer_instance
+
+/-- The stop's escrow (plain): `bDoneEscX` at `bDBOut`. (G1, 2026-11-28: the body moved to `bDoneEscX`, over its
+content, so that the crash mode's `bDoneEscM` is the same invariant at `bDBOutM`.) -/
+def bDoneEsc (γ : BNames) (P : BParams) (W Pk : IProp GF) : IProp GF :=
+  bDoneEscX γ (bDBOut γ P W Pk)
+
 instance bDoneEsc_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) :
     Persistent (bDoneEsc (GF := GF) γ P W Pk) := by
   unfold bDoneEsc; infer_instance
+
+/-- (G1 (β)) **The stop's escrow at the mode tag `t`** (`bDoneEsc` at `none`: `bDBOutM_none`). -/
+def bDoneEscM (γ : BNames) (P : BParams) (W Pk : IProp GF) (t : Option Fs.Ino) : IProp GF :=
+  bDoneEscX γ (bDBOutM γ P W Pk t)
+
+instance bDoneEscM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (t : Option Fs.Ino) :
+    Persistent (bDoneEscM (GF := GF) γ P W Pk t) := by
+  unfold bDoneEscM; infer_instance
 
 /-- The stop channels of the backend `b`, with their ghost names (R2b-3c part 2: at the parameters
 and the batch lock's client resources of `isBackend`, which `donec`'s escrow returns). -/
@@ -102,13 +118,58 @@ instance isStopChansAt_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) 
     Persistent (isStopChansAt (GF := GF) γ P W Pk b sc dc γsc γdc) := by
   unfold isStopChansAt stopInv; infer_instance
 
-/-- The stop channels of the backend `b` (persistent; `New` gives it with `isBackend γ P W Pk b`). -/
-def isStopChans (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IProp GF :=
-  iprop(∃ (sc dc : GoChan) (γsc γdc : ChanNames), isStopChansAt γ P W Pk b sc dc γsc γdc)
+/-- (G1 (β)) **The stop channels at the mode tag `t`, with the tag** (what `run`, generic in the tag, takes; the
+plain `isStopChansAt` is the same at `none` without the tag). -/
+def isStopChansAtM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc dc : GoChan)
+    (γsc γdc : ChanNames) (t : Option Fs.Ino) : IProp GF :=
+  iprop(bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗
+    ownBroadcastChan sc γsc (stopQ γ) .Unknown ∗ ownBroadcastChan dc γdc (bDoneEscM γ P W Pk t) .Unknown ∗
+    stopInv γ P Pk b sc γsc ∗ bModeTag γ t)
 
-instance isStopChans_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
-    Persistent (isStopChans (GF := GF) γ P W Pk b) := by
-  unfold isStopChans; infer_instance
+instance isStopChansAtM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
+    (sc dc : GoChan) (γsc γdc : ChanNames) (t : Option Fs.Ino) :
+    Persistent (isStopChansAtM (GF := GF) γ P W Pk b sc dc γsc γdc t) := by
+  unfold isStopChansAtM stopInv; infer_instance
+
+/-- (G1 (β)) The plain stop escrow is the one at the tag `none` (`bDBOutM_none`). -/
+theorem bDoneEsc_eq_none (γ : BNames) (P : BParams) (W Pk : IProp GF) :
+    bDoneEsc (GF := GF) γ P W Pk = bDoneEscM γ P W Pk none := rfl
+
+/-- (G1 (β)) A plain backend's stop channels, with its tag `none`, are its tagged ones at `none`. -/
+theorem isStopChansAtM_none (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc dc : GoChan)
+    (γsc γdc : ChanNames) :
+    isStopChansAt (GF := GF) γ P W Pk b sc dc γsc γdc ∗ bModeTag γ none ⊢
+      isStopChansAtM γ P W Pk b sc dc γsc γdc none := by
+  unfold isStopChansAt isStopChansAtM
+  rw [bDoneEsc_eq_none]
+  iintro ⟨⟨#H1, #H2, #H3, #H4, #H5⟩, #Ht⟩
+  iframe H1 H2 H3 H4 H5 Ht
+
+/-- (G1 (β)) The pending end of a plain backend's `donec`, at the tag `none`. -/
+theorem ownDonePending_none (γ : BNames) (P : BParams) (W Pk : IProp GF) (dc : GoChan) (γdc : ChanNames) :
+    ownBroadcastChan (GF := GF) dc γdc (bDoneEsc γ P W Pk) .Pending ⊢
+      ownBroadcastChan dc γdc (bDoneEscM γ P W Pk none) .Pending := by
+  rw [bDoneEsc_eq_none]
+
+/-- (G1 (β)) **The stop channels of the backend `b` at the mode tag `t`**. -/
+def isStopChansM (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) : IProp GF :=
+  iprop(∃ (sc dc : GoChan) (γsc γdc : ChanNames), isStopChansAtM γ P W Pk b sc dc γsc γdc t)
+
+instance isStopChansM_persistent (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (t : Option Fs.Ino) :
+    Persistent (isStopChansM (GF := GF) γ P W Pk b t) := by
+  unfold isStopChansM; infer_instance
+
+/-- The stop channels of the backend `b` (persistent; `New` gives it with `isBackend γ P W Pk b`): (G1 (β)) a
+plain backend's, at the tag `none`, so that `Close` gives back the plain file (`bClosedM … none`, `bClosed`). -/
+abbrev isStopChans (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) : IProp GF :=
+  isStopChansM γ P W Pk b none
+
+/-- (G1 (β)) **What `Close` gives back at the mode tag `t`**: the plain file (`bClosed`: its inode holds a
+database with the data `D`), or in crash mode the file `i0` durable (bbolt's `fileHoldsMDurC`, W5: every byte
+durable, its size settled, what the crash-mode `Open` takes). -/
+def bClosedM (γ : DBNames) : Option Fs.Ino → Data → IProp GF
+  | none, D => bClosed γ D
+  | some i0, D => onFs iprop(bbolt.boltIno γ i0 ∗ bbolt.fileHoldsMDurC i0 D)
 
 /-- (2026-11-04, R2b-3c part 2) **The backend `b` with its stop channels, at some client resources**
 (persistent): what `Close` takes besides the open token, the batch lock's resources `W ∗ Pk`
@@ -245,13 +306,13 @@ theorem stop_get (γ : BNames) (P : BParams) (Pk : IProp GF) (b : Loc) (sc : GoC
 /-- (2026-11-04, R2b-3c) **`Close` takes bbolt's database out of `donec`'s escrow**, with its half
 of the close right (`stop_take`'s): the other alternative would make three halves, the stop
 invariant keeping one once `stopc` closed (`stopQ`). -/
-theorem bDoneEsc_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc : GoChan)
+theorem bDoneEscX_take (γ : BNames) (P : BParams) (Pk : IProp GF) (O : IProp GF) (b : Loc) (sc : GoChan)
     (γsc : ChanNames) :
-    ⊢ bDoneEsc (GF := GF) γ P W Pk -∗ stopInv γ P Pk b sc γsc -∗ stopQ γ -∗
+    ⊢ bDoneEscX (GF := GF) γ O -∗ stopInv γ P Pk b sc γsc -∗ stopQ γ -∗
       ghostVar γ.cls (1 : Qp).half () -∗ £ 1 -∗ £ 1 ={⊤}=∗
-      bDBOut γ P W Pk ∗ ∃ Y : IProp GF, savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y ∗ Y := by
+      O ∗ ∃ Y : IProp GF, savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y ∗ Y := by
   iintro #Hesc #Hinv #Hq Hclaim Hlc1 Hlc2
-  iunfold bDoneEsc at Hesc
+  iunfold bDoneEscX at Hesc
   iinv Hesc with Hi Hclose
   imod lc_fupd_elim_later (E := ⊤ \ ↑(bN.@"dbesc")) $$ Hlc1 Hi with Hi
   icases Hi with (Hout | Hcl2)
@@ -272,6 +333,16 @@ theorem bDoneEsc_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (s
   · inext; iright; iexact Hclaim
   imodintro
   iexact Hout
+
+/-- (2026-11-04, R2b-3c) **`Close` takes bbolt's database out of `donec`'s escrow**, with its half
+of the close right (`stop_take`'s): the other alternative would make three halves, the stop
+invariant keeping one once `stopc` closed (`stopQ`). -/
+theorem bDoneEsc_take (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (sc : GoChan)
+    (γsc : ChanNames) :
+    ⊢ bDoneEsc (GF := GF) γ P W Pk -∗ stopInv γ P Pk b sc γsc -∗ stopQ γ -∗
+      ghostVar γ.cls (1 : Qp).half () -∗ £ 1 -∗ £ 1 ={⊤}=∗
+      bDBOut γ P W Pk ∗ ∃ Y : IProp GF, savedPropOwn γ.rq (DFrac.own (1 : Qp).half) Y ∗ Y :=
+  bDoneEscX_take γ P Pk (bDBOut γ P W Pk) b sc γsc
 
 end preds
 

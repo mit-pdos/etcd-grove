@@ -389,6 +389,44 @@ theorem walHistH_releaseAU (h : WalH GF) (i : Nat) (m : SnapshotMetadataM) (Q : 
     iframe Hd Ha Hn
     ipureintro; exact hf
 
+/-- (etcd_safe P5s, 2026-11-28; was `walRecsH_closeAU` on `etcd-safe-crash-p5s`, ported to `walHistH`) **An
+identity update over the history turned into `Close`'s** (layer 1's update over the WAL's durable state, which
+`Close` reads and leaves unchanged): what the crash-aware `Close` (`walCloseK`, the WAL contract) fires inside the
+caller's invariant, so that the history stays there. -/
+theorem walHistH_closeAU (h : WalH GF) (Q : IProp GF) :
+    (AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+      <{ walHistH h Hs s, COMM Q }>) ⊢
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d, COMM Q }> := by
+  iintro Hau
+  iauintro
+  unfold atomic_acc
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨%Hs, %s, Hr, Hcl⟩
+  unfold walHistH
+  icases Hr with ⟨%d, Hd, Ha, #Hn, %hf⟩
+  imodintro
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists d
+  iframe Hd
+  isplit
+  · iintro Hd
+    icases Hcl with ⟨Habort, -⟩
+    iapply Habort
+    iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact hf
+  · iintro Hd
+    icases Hcl with ⟨-, Hcommit⟩
+    isimp only [tforall_nil, Std.Tele.app] at Hcommit
+    iapply Hcommit
+    iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact hf
+
 /-- The server's history has the raw history's length. -/
 theorem walSrvHist_length (H : List (WalOpG WalEnt)) : (walSrvHist H).length = H.length := by
   unfold walSrvHist; simp

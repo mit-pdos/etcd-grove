@@ -249,7 +249,12 @@ PROJECTS = [
         # unless it is that whole image (the etcd fork's 19e0771; issues/bbolt-init-not-crash-safe.md).
         # Then (P13b) 2f6fcff (branch `goose-lean-open-sync-early`): `Open`'s `fdatasync` (c5a6065) runs before
         # the file is mapped, right after `init` or `getPageSize`, so the file is whole and synced at one point.
-        rev="2f6fcfff7e4bdafc900114428d7657bacbfa41b4",
+        # Then (W5) 1710e5c (branch `goose-lean-close-sync`): `DB.Close` `fdatasync`s a writable, syncing
+        # database before `close` unmaps and closes it (a commit failed at `maxBytes` can leave unsynced pages).
+        # Then (W6) 2c660ee (branch `goose-lean-needsinit-valid`): `needsInit` keeps a file a valid meta of
+        # which names pages in it with their flags (`validMetaOverPages`); a #567 file
+        # (data pages lost) still re-initializes.
+        rev="2c660eec26add7a69e6c97381c12558fe068a706",
         lean_roots=["go.etcd.io/bbolt=", "golang.org/x/sys=", "syscall=", "hash/fnv=",
                     "encoding/hex=", "os=", "io/fs="],
         packages=[
