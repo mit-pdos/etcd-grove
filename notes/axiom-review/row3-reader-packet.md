@@ -1808,3 +1808,33 @@ Not checked: anything importing `ReadsBack` (`RestartOk.lean` still blocked by `
 1. R3-26's port list: `RefLemmas` (unblocks checking `RestartOk.tCandOk_readsBack`, which discharges `hmax`),
    `walFoldChk.lean`, `walReadFrom.lean`, `MemberSim`, R3-17's files, `etc/gen-link.py --durable`, the leaves build.
 2. Cleanup (optional): `tLemmaA` unused; `tBody` (N1) and `tBody2` overlap (N1 could read `tPair` at `j = 0`).
+
+## R3-30 (2026-11-29): the port finished; the WAL tester's leaves build green, no `sorry`
+
+**Done** (each `etc/lean-check.py -a` fresh on fk-lean2, 0 errors; one commit each): `walFoldChk.lean` and
+`walReadFrom.lean` (loop invariants over `tFoldChkD … false = some (cur, dv)` with `d_ptr ↦ dv`; the entry loop over
+`foldlM (tReadEnt b) (cur.ents, dv) = some (x, dd)`; `walSnapDisc` called before `walSaveSnap`, a new callee
+`wp_walSnapDisc`); `MemberSim` (`tSimAt_commitLe` from `Reach.inv`; `tSimAt_last_lt` from a new
+`walFoldChkFrom_last_lt` over the read `Reach.read`; `save_last_lt` and the local `readEnts_consec` over any flag);
+`RestartLive` (`tFoldChkFrom_baseTerm` over any flag). `walFold`, `walSaveSnap`, `RestartAu` checked unchanged.
+`etc/gen-link.py --wal-tester` (the tester's Link is `--wal-tester`, not `--durable`; `--durable`'s output is
+unchanged) regenerated `WalTester/.../etcd/wal/Link.lean`: `walSnapDisc` linked.
+
+**Build** (fk-lean2, flock + MemoryMax=55G, `--packages=.lake/package-overrides.json`): `lake build
+WalTester…wal.TopLevelRobustness WalTester…wal.TopLevelWitness`: **Build completed successfully (4426 jobs)**, log
+`fk-lean2:~/eg/r330-build1.log`. `etcd_wal_safe`'s `#print axioms` (in that log): exactly the axioms of
+`etc/tcb-collections/wal-safe.txt`'s baseline, no `sorryAx`. `etc/tcb-report.py --check` (collection or main) not
+run (coordinator's stop); the main `--check` needs the whole tree built.
+
+### R3-30 handoff
+
+**State.** Branch `row3-item3-wip/2026-11-28`, HEAD = this commit. The WAL tester's proof is ported to the fixed
+fork reader and its leaves build; no `TDisc`, `TopLevelDefs`, top-level, axiom or trusted change; no new
+`sorry`/opaque. No lean-check server left on fk-lean2.
+**Next, in order.**
+1. `etc/tcb-report.py --collection etc/tcb-collections/wal-tester.txt --check` and `wal-safe.txt --check` on
+   fk-lean2 (both need only the WalTester build above; `LAKE_OPTS=--packages=...`). Expected: no diff.
+2. The main-tree importers of the R3-12 changes (`WalHist`, `WalLinkPure`, the WAL reader files) beyond the part:
+   `etc/importers.py --leaves --git a2bc156ad3^` gives 664 leaves (6538 modules): a full build, with the main
+   `tcb-report --check` (expected: only row 3's existing `sorry wal.restartOk_startRK`).
+3. Cleanup (optional): `tLemmaA` unused; `gFold_last_lt`, `gFold_commitLe` may now be unused outside `ReadsBack`.
