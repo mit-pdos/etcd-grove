@@ -151,9 +151,12 @@ def variant_text(t, src, kitlibs_module):
     rest = [line for line in lines[i:] if line.strip()]
     deploy = next(line for line in rest if 'DistDeploy ' in line)
     robust = next(line for line in rest if 'Robustness.Robust ' in line)
-    # the binder block's last line, without its trailer (`,` or the `(σ ...)` binders)
+    # the binder block's last line, without its trailer (`,` or the `(σ ...)` binders); the instance
+    # binders after `[go.BasicIntoValInj]` stay (gryff's `[rpc_sem : net.rpc.Assumptions]`)
     last = binders[-1]
-    last = last[:last.index('[go.BasicIntoValInj]') + len('[go.BasicIntoValInj]')]
+    if '(σ' in last:
+        last = last[:last.index('(σ')]
+    last = last.rstrip().rstrip(',').rstrip()
     binders = binders[:-1] + [last]
     imports = [l for l in t.split('\n') if l.startswith('public import ')
                and any(k in l for k in KEEP_IMPORTS)]
@@ -190,7 +193,9 @@ def variant_text(t, src, kitlibs_module):
     o += [b + '\n' for b in binders[:-1]]
     o.append(binders[-1] + ',\n')
     o.append('    (∀ G L, letI := heapAt G L; KitLibs remoteGF) →\n')
-    o.append('    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
+    # `threads` bound only when the conclusion names it (not with a fixed bound, `rpcThreadBound`)
+    thr = ' (threads : Nat)' if re.search(r'\bthreads\b', robust) else ''
+    o.append(f'    ∀ (σ : Nat → state) (g : GlobalState){thr},\n')
     o.append(deploy.rstrip() + '\n')
     o.append(robust.rstrip() + '\n\n')
     o.append(f'end {pkg}\nend Perennial\n')
