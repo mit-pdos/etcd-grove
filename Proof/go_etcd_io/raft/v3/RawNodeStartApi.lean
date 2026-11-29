@@ -34,11 +34,12 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- (antithesis parity B1) **The `RState` a node restarts at**: the restarted protocol state
-`restartP`, the applied index `ap`, no pending conf index, no snapshot, the configuration `cs` at the
+`restartP` (at the restart commit `σ.rhs.Commit'`, since 2026-11-29; until then the stored one), the
+applied index `ap`, no pending conf index, no snapshot, the configuration `cs` at the
 configuration index `a`, the ghost prefix `fp`. -/
 def restartR (S : RaftState) (σ : StorContents) (ap a : Nat) (cs : CCState) (fp : List EntryM) :
     RState :=
-  { p := restartP S σ.base σ.hs.Commit', applied := W64 ap, pci := W64 0, snap := false, cidx := a,
+  { p := restartP S σ.base σ.rhs.Commit', applied := W64 ap, pci := W64 0, snap := false, cidx := a,
     cfg := cs, fp := fp }
 
 /-- (antithesis parity B1) **The restart's scope premises at the mode `md`**, one per flag: pre-vote

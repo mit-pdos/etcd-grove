@@ -75,7 +75,10 @@ theorem setupNode.wp_proof
     iprop((⌜γ.reNoSnap = false⌝ ∨ storCapF (GF := GF) (interface.ok si) 1) ∗ R') (cfgState ∅ ∅) γ ps
     P1 P2 P3 P4 P5 P6 P7 P8
     (fun h => by rw [Hsnz] at h; have h2 := Hmx (by intro hn; rw [hn] at h; cases h); word)
-    A1 S3 A2 A3 A4 A5 S6 A7 HAR (.inl Hhs) (.inl P10) A8 A9 A10
+    A1 S3 A2 A3 A4 A5 S6 A7 HAR (.inl Hhs)
+    (by rw [S1, S2]; show uint.Z (W64 0) ≤ uint.Z hs.Term'
+        have := word.unsigned_range hs.Term'; have : uint.Z (W64 0) = 0 := rfl; omega)
+    (.inl P10) A8 A9 A10
     (fun _ => ⟨Hhs, S1, S2, Q1, Q2, Q3, Q4, Q5⟩)
     $$ [Hc HR Hcs]
     as %rn %err ⟨⟨#Hnscap, HR'⟩, #Hnc, %s, %r, Hfresh, %Herr, %Hsn2, Hcap⟩

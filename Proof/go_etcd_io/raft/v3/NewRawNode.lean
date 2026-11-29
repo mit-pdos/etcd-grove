@@ -56,7 +56,7 @@ theorem NewRawNode.wp_proof
     (wp_hardState : raft.hardState.spec (GF := GF) (hG := hG)) :
     NewRawNode.spec (GF := GF) (hG := hG) := by
   intro c cv lok si sn σ hs csm R R' cs' γ vs Hvalid Hlok Hsto Hmi Hdpf Hros Hdccv Hmcs Hmms
-    Hidx Hpend Hfr1 Hfr2 Hfl Hsg Hdt Hwrap Hrec Hhs Happ Hres Hlen Hcsok Hfresh
+    Hidx Hpend Hfr1 Hfr2 Hfl Hsg Hdt Hwrap Hrec Hhs HlT Happ Hres Hlen Hcsok Hfresh
   wp_start as ⟨Hc, #Hlg, HR, HFI, HLI, HInit, Hcs0⟩
   wp_auto
   wp_apply wp_newRaft c cv lok si sn σ hs csm R R' cs' γ vs Hvalid Hlok Hsto Hmi Hdpf Hros Hdccv Hmcs Hmms
@@ -71,6 +71,7 @@ theorem NewRawNode.wp_proof
   wp_apply wp_hardState r cv.ID' s $$ Hcore as %hp ⟨#Hhp, Hcore⟩
   ihave #Hhp := hsROC_hsRO _ _ $$ Hhp
   ihave Hphys := Hpb $$ Hcore
+  rw [termAfter_noop _ _ HlT, voteAfter_noop _ _ HlT] at Hpost
   obtain ⟨Hwf, Ht, Hv, Hl, Hr, Hvs, Ho, Hpv, Hcq, Hp, Hse, Hue, Hsd, Hcm, Hap, Happ', Hun, Hsn, Hsg', Hlsn, Hgh,
     Hrst, Hrpd, Hsdr', Hdom, Hdtk, Hksn⟩ := Hpost
   have Hrel : NStateRel s (restartPState hs σ) :=

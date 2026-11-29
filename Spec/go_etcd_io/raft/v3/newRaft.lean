@@ -36,9 +36,10 @@ are, in order:
   expose it). This is a
   premise, not a clause of `isStorageD`: it is a fact about one storage at one moment,
   and nothing else calls the method.
-- `hs.Commit` lies in `[prev.index, lastIndex]` unless `hs` is empty (else `loadState`
-  panics), and `Applied` is `0` or lies in `[prev.index, committed]` (else `appliedTo`
-  panics).
+- `hs.Commit` is at most `lastIndex` unless `hs` is empty (else `loadState` panics), and
+  `Applied` is `0` or lies in `[prev.index, committed]` (else `appliedTo` panics). (Until
+  2026-11-29 also `prev.index ≤ hs.Commit`: the fork's fix 2 raises a stored commit below the
+  base to it before `loadState`, `committedAfter`.)
 - the `ConfState` is **voters-only**, with a list of **distinct, non-zero** voters. Each
   clause is needed: learners/joint configurations are out of scope; `Restore` skips a zero
   id and de-duplicates, after which `assertConfStatesEquivalent` panics. (Until 2026-10-16,
@@ -54,7 +55,10 @@ are, in order:
 
 `ownRaftPhys` over the voter set, at a state that is `NStateWf` (ready for `Step`), a
 follower with no leader, an empty tally and an empty outbox, whose `term` and `vote` are
-the persisted `HardState`'s. For a fresh storage (`hs` empty) that is
+the persisted `HardState`'s, raised to the last entry's term with no vote when that is above it
+(`termAfter`, `voteAfter`: the fork's step 1, 2026-11-29); its commit the stored one raised to the
+base (`committedAfter`). A caller that knows the raises do not fire rewrites with
+`termAfter_noop`, `voteAfter_noop`, `committedAfter_noop`. For a fresh storage (`hs` empty) that is
 `NStateRel s initPState` (`newRaft_post_init`, Rocq `election.v`): the struct `newRaft`
 builds refines the protocol state `ownRaftGhost_alloc` starts every node in.
 
@@ -105,9 +109,45 @@ instance HsEmpty.decidable (hs : HardStateM) : Decidable (HsEmpty hs) := by
   unfold HsEmpty; infer_instance
 
 /-- `raftLog.committed` after `newRaft`'s `loadState` (skipped for an empty
-`HardState`). -/
+`HardState`): the stored commit, raised to the storage's base `prev.index` (= `FirstIndex() - 1`)
+when below it (2026-11-29, the fork's fix 2: a snapshot written before the `HardState` that covers
+it; until then a premise excluded a stored commit below the base). -/
 def committedAfter (prev : entryID) (hs : HardStateM) : w64 :=
-  if HsEmpty hs then prev.index' else hs.Commit'
+  if HsEmpty hs then prev.index'
+  else if uint.Z hs.Commit' < uint.Z prev.index' then prev.index' else hs.Commit'
+
+/-- (2026-11-29, the fork's step 1) The term `newRaft` restarts at: the persisted `HardState`'s,
+raised to the last entry's term `last.term` (`lastEntryID()`, the base's on an empty log) when
+below it (entries written, the `HardState` of their term lost). -/
+def termAfter (last : entryID) (hs : HardStateM) : w64 :=
+  if uint.Z hs.Term' < uint.Z last.term' then last.term' else hs.Term'
+
+/-- (2026-11-29) The vote `newRaft` restarts with: none (`0`) when the term is raised
+(`termAfter`), else the persisted `HardState`'s. -/
+def voteAfter (last : entryID) (hs : HardStateM) : w64 :=
+  if uint.Z hs.Term' < uint.Z last.term' then W64 0 else hs.Vote'
+
+/-- The term raise does not fire when the last entry's term is at most the stored one. -/
+theorem termAfter_noop (last : entryID) (hs : HardStateM)
+    (h : uint.Z last.term' ≤ uint.Z hs.Term') : termAfter last hs = hs.Term' := by
+  unfold termAfter; rw [if_neg (by omega)]
+
+/-- The vote is kept when the term raise does not fire. -/
+theorem voteAfter_noop (last : entryID) (hs : HardStateM)
+    (h : uint.Z last.term' ≤ uint.Z hs.Term') : voteAfter last hs = hs.Vote' := by
+  unfold voteAfter; rw [if_neg (by omega)]
+
+/-- The commit raise does not fire for a stored commit at or above the base. -/
+theorem committedAfter_noop (prev : entryID) (hs : HardStateM) (hn : ¬ HsEmpty hs)
+    (h : uint.Z prev.index' ≤ uint.Z hs.Commit') : committedAfter prev hs = hs.Commit' := by
+  unfold committedAfter; rw [if_neg hn, if_neg (by omega)]
+
+/-- The restored commit is at least the base. -/
+theorem committedAfter_ge (prev : entryID) (hs : HardStateM) :
+    uint.Z prev.index' ≤ uint.Z (committedAfter prev hs) := by
+  unfold committedAfter; split
+  · omega
+  · split <;> omega
 
 -- (2026-11-02) `AttachRec` moved to `Proof.go_etcd_io.raft.v3.InvStorage`, `ConfStateOk` to
 -- `Proof.go_etcd_io.raft.v3.InvRestore` (a spec file exposes only its `newRaft.spec`).
@@ -160,8 +200,8 @@ abbrev newRaft.spec : Prop :=
   uint.Z σ.prev.index' + (σ.ents.length : Int) + 1 < 2 ^ 64 →
   AttachRec sn σ.prev σ.ents (uint.nat (committedAfter σ.prev hs))
     (max (uint.nat σ.prev.index') (uint.nat cv.Applied')) →
-  (HsEmpty hs ∨ uint.Z σ.prev.index' ≤ uint.Z hs.Commit' ∧
-    uint.Z hs.Commit' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int)) →
+  -- (2026-11-29) the stored commit within the log; below the base it is raised (`committedAfter`)
+  (HsEmpty hs ∨ uint.Z hs.Commit' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int)) →
   (cv.Applied' = W64 0 ∨ uint.Z σ.prev.index' ≤ uint.Z cv.Applied' ∧
     uint.Z cv.Applied' ≤ uint.Z (committedAfter σ.prev hs)) →
   restoreM csm.VotersOutgoing' csm.Voters' csm.Learners' csm.LearnersNext' csm.AutoLeave' =
@@ -189,8 +229,9 @@ abbrev newRaft.spec : Prop :=
       R' ∗ ownRaftPhysC cs'.cfg r cv.ID' s ∗
       c ↦ cv' ∗ ⌜cv'.AsyncStorageWrites' = cv.AsyncStorageWrites'⌝ ∗
       ⌜NStateWf s ∧
-        s.term = hs.Term' ∧
-        s.vote = hs.Vote' ∧
+        -- (2026-11-29) the stored term and vote, raised to the last entry's term (`termAfter`)
+        s.term = termAfter (plogLast σ.prev σ.ents) hs ∧
+        s.vote = voteAfter (plogLast σ.prev σ.ents) hs ∧
         s.lead = W64 0 ∧ s.role = .follower ∧
         s.votes = ∅ ∧ s.outbox = [] ∧
         s.prevote = cv.PreVote' ∧
