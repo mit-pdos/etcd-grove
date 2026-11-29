@@ -25,7 +25,7 @@ namespace etcd_dist
 open Iris Iris.BI Net go_etcd_io.etcd.server.v3.etcdserver
 
 section spec
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
