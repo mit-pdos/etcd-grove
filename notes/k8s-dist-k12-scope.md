@@ -295,7 +295,33 @@ reachable from it is added and named in the header.
 
 ### K12a-1 (2026-11-29)
 
-START HERE (next agent):
+START HERE (next agent; K12a-2's handoff, 2026-11-29):
+- Built (etc/lean-check.py -a on fk-lean1, 0 errors, at `c61886d2cb`): the Spec `TopLevelRobustness`
+  (statement text unchanged; the only first-build error was TopLevelDefs' local binder `as`, a keyword,
+  renamed `addrs`), `TopLevelDefs`, `TopLevelWitness` (premisesSat), `DeploymentDefs`, `WellFormed`'s
+  spec, and new: `storeClients`/`NodeCount`/`AddrCount` specs and proofs (`distNodeCount`,
+  `distAddrCount` in DeploymentDefs), `DeploymentLit.lean` (`wp_deploymentLit`; the struct literal is
+  evaluated left to right, each `LiteralValue` takes a pure step first: bind the `LiteralValueV` form).
+- Form decided: these specs take `[package_sem : dist.Assumptions]` as a section variable, not `∀ [..]`
+  inside the triple, so that callee hypotheses (`etcd_dist.WellFormed.spec`, `AddrOk.spec`, which need
+  `deployment.Assumptions`) elaborate (dist.Assumptions provides its imports' classes as instances).
+- `Proof/.../k8s/dist/WellFormed.lean`: skeleton only (`sorry` after `wp_start`; callee hypotheses
+  stated). Next: the proof, as etcd-dist's `deployment/WellFormed.lean` (`err_exit` macro, `addrsOk`
+  invariant, `addr_call`); the loops are `slice.forRange` (`unfold slice.forRange`, as
+  `server/ConfigOf.lean`); the address loop is nested over the 2-element `[][]string{StoreAddrs,
+  CompAddrs}`. The `seen` invariant: `mp !! k = if k ∈ memberAddrs ++ checked then some true else none`,
+  `checked` nodup, apart from memberAddrs, each addrOk and ≤ maxLen; memberAddrs nodup from the cluster's
+  WellFormed (`Deployment.WellFormed.addrs` with `workloads = [] → nodes = []`). Go's wrapping `+`/`*` are
+  harmless: `n ∈ [1, 2^31)` and the per-field bounds fix the true sums (checked by hand).
+- `etc/gen-init.py`: `k8s.dist` added to ROOTS and PROGRAMS (`PkgTable.lean`), files NOT generated: run
+  it on fk-lean1 (`PERENNIAL_DIR=~/eg/perennial-284d1037f`, full run for the PkgTable), there is no full
+  local Perennial checkout at the pin (a copy of `Perennial/Code` alone gives wrong `[HasExt reflectExt]`).
+- Then S4 (dispatch specs), S5 (`AwaitCluster`/`ConnectRetry`, from `putget/ClientCalls.lean`'s
+  `KV_Get_dist`), Q9; S1 design.
+- Builds: `/shared/tmp/fklean1-check.sh /shared/etcd-grove-k12a k12a/2026-11-29 <targets>`; edit loop
+  `/shared/tmp/k12a/lc.sh -q -a <files>` (the host's imports are current for these modules).
+
+Previous handoff (K12a-1):
 - Done: `afffcc569c` the Go change (`StoreNode` returns when `NewStoreOnly` fails; retranslated with
   `etc/goose.py --project k8s-dist`; `go test -short` of `examples/k8s/dist` ok). Then the statement:
   `Spec/.../examples/k8s/dist/TopLevelRobustness.lean` (`k8s_robust_nocrash.spec`, header per the
