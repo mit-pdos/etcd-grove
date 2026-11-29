@@ -163,8 +163,13 @@ the reader's precondition only of the reads it makes), `log/slog`'s specs
 Proved in `Dsverify/Proof/github_com/tangledbytes/go_vsr/examples/vsrnet/TopLevelRobustness.lean`.''',
         addrs='vrKitAddrs', steps='remoteStepBound',
         premises=[],  # none: the statement rests on Lean's three axioms
-        # the landed text's layout (kitgen's options: Bounds imported first, the `∀ (σ ...)` form)
-        bounds_first=True, forall_binders=True,
+        # the landed text's layout: Bounds imported first, the `∀ (σ ...)` form with no premise
+        import_list=['public import Dsverify.Proof.Bounds',
+                     f'public import Dsverify.Proof.{VR}.examples.vsrnet.TopLevelDefs'],
+        binders=['    [go.BasicIntoValInj],',
+                 '    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),'],
+        # `heapAt` is TopLevelDefs's: the challenge's KitLibs variant uses it
+        heap_at='defs',
         opens=['open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)'],
     ),
     # what a challenge (kitgen --export-challenge) gives of the kit's Lean, as paxos's: the statement,

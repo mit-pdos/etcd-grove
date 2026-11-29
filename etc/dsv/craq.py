@@ -132,7 +132,7 @@ variable [Threads30 (GF := GF)]''',
                      'Dsverify.Proof.{pkg}.cmd.*.Base', 'Dsverify.Proof.{pkg}.cmd.*.Init',
                      'Dsverify.Proof.{pkg}.cmd.*.PkgTable'],
     # the statement (etc/dsv/kitgen.py's `spec_file`): its text as landed (dsv-fix6); its imports in
-    # their landed order (`default_imports: False`), `Robust`'s thread bound the constant `rpcThreadBound`
+    # their landed order (`import_list`), `Robust`'s thread bound the constant `rpcThreadBound`
     statement=dict(
         theorem='craq_remote_robust',
         doc='''**The craq kit, closed** (dsverify-lab's craq-bump-1 on examples/lib/remote; notes/dsv-craq.md):
@@ -168,15 +168,16 @@ net/rpc's and net/http's package variables) and the allocation of the net/rpc wo
 addresses are proved, over `Net/`'s specs. The trust-boundary axioms the proof rests on are listed
 in `etc/tcb-collections/dsv-craq.txt`.
 Proved in `Dsverify/Proof/github_com/despreston/go_craq/examples/craqnet/TopLevelRobustness.lean`.''',
-        default_imports=False,
-        imports=['public import Dsverify.Proof.Bounds',
-                 f'public import Dsverify.Proof.{CRAQ}.examples.craqnet.TopLevelDefs',
-                 f'public import Dsverify.Proof.{CRAQ}.Craq.HttpRpc',
-                 'public import Net.Statement.DistDeploy', 'public import Robustness.Statement',
-                 'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared'],
+        import_list=['public import Dsverify.Proof.Bounds',
+                     f'public import Dsverify.Proof.{CRAQ}.examples.craqnet.TopLevelDefs',
+                     f'public import Dsverify.Proof.{CRAQ}.Craq.HttpRpc',
+                     'public import Net.Statement.DistDeploy', 'public import Robustness.Statement',
+                     'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared'],
         opens=[f'open {CRAQ}',
                'open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)'],
-        instances_more=['GooseGlobalGS.gooseInvGS'],
+        # the extension list's instances, and the invariant ghost state's
+        instances=['attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet',
+                   '  GooseGlobalGS.gooseInvGS'],
         heap_at='spec',
         heap_at_doc="A machine's heap over `remoteGF` at the deployment's Go local context `lctx` (rabia's).",
         addrs='craqKitAddrs', steps='remoteStepBound', threads='rpcThreadBound',

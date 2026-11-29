@@ -203,9 +203,11 @@ Proved in `Dsverify/Proof/github_com/imdea_software/swiftpaxos/examples/swiftnet
                      'public import Net.Statement.DistDeploy', 'public import Robustness.Statement'],
         open='open Iris Iris.BI Net Dsv',
         opens=[f'open {SWIFT}'],
-        instances='attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has',
+        instances=['attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_has'],
         binders=['     [go.BasicIntoValInj],', '    ∀ (σ : Nat → state) (g : GlobalState),'],
         addrs='swAddrs', steps='remoteStepBound', threads='rpcThreadBound',
+        # `heapAt` (over `netDistGF`) is the statement's definitions': the KitLibs variant uses it
+        heap_at='defs',
     ),
     # the deployment's addresses, in a module importing no kit spec (the statement's definitions then
     # say only what runs where; names, namespace and bodies as they were in the Spec's `swiftnet/Base.lean`
@@ -284,10 +286,10 @@ def swStartAddrs : List GoString := plainAddrs ++ replicaRpcAddrs
 request addresses (remote's). -/
 def swAddrs : List GoString := swStartAddrs ++ clientAddrs''')],
     ),
-    # the challenge's KitLibs variant (kitgen --export-challenge): the machines' ghost state
-    # `netDistGF` and its `heapAt`, TopLevelDefs's; the extension list `netShaExts`
+    # the challenge's KitLibs variant and stub (kitgen --export-challenge): the machines' ghost state
+    # `netDistGF` (its `heapAt`: `statement.heap_at`); the stub's extension list `netShaExts`
     kitlibs_check=dict(
-        gf='netDistGF', heap_at=False,
+        gf='netDistGF',
         stub_instances='Dsv.netShaExts Dsv.netShaExtsSemantics Dsv.netShaExtsInterp Dsv.netShaExts_has'),
     # what a challenge (kitgen --export-challenge) gives of the kit's Lean: the statement, its
     # definitions (`TopLevelDefs`), the addresses, the extension list (`Exts`), the package facts

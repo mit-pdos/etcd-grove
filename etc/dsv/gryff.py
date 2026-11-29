@@ -108,7 +108,6 @@ _KP = '''  ihave #Hkp : (isPkgInit (PROP := IProp GF) pkg_id.{pkg}) $$ []
 KITGEN = dict(
     name='gryff',
     title='Gryff',
-    header=False,
     go_module_dir=os.path.join('examples', 'dsverify', 'gryff'),
     go_pkg_dir=os.path.join('examples', 'gryffnet'),
     go_import='gryff/examples/gryffnet',
@@ -217,12 +216,16 @@ are per-function trust-boundary axioms, not premises: `math/rand.Seed` (`math.ra
 trust-boundary axioms (their first-run initializers, net/http's `Handle` and `Serve`); every axiom
 the result rests on is listed in `etc/tcb-collections/dsv-gryff.txt`. `encoding/binary`'s varint
 functions are Perennial's.''',
-        bounds_first=True,
-        imports=['public import Net.Statement.DistDeploy', 'public import Robustness.Statement',
-                 'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared'],
+        # the landed statement's imports, in its order (Bounds first)
+        import_list=['public import Dsverify.Proof.Bounds',
+                     f'public import Dsverify.Proof.{GRYFF}.examples.gryffnet.TopLevelDefs',
+                     'public import Net.Statement.DistDeploy', 'public import Robustness.Statement',
+                     'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared'],
         opens=['open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)'],
-        # net/rpc's semantics as an instance binder; the `∀ (σ ...)` form; the thread bound fixed
-        binders='[rpc_sem : net.rpc.Assumptions]', forall=True, threads='rpcThreadBound',
+        # net/rpc's semantics as an instance binder, the `∀ (σ ...)` form; the thread bound fixed
+        binders=['    [go.BasicIntoValInj] [rpc_sem : net.rpc.Assumptions],',
+                 '    ∀ (σ : Nat → state) (g : GlobalState),'],
+        threads='rpcThreadBound',
         addrs='gryffKitAddrs', steps='remoteStepBound',
         premises=[],  # none: the statement rests on Lean's three axioms
     ),
