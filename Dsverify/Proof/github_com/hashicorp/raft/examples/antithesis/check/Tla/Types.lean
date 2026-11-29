@@ -249,6 +249,170 @@ structure State where
   junk : List Int := []
   deriving DecidableEq, Repr, Inhabited
 
+/-! ## Operations of `types.go` -/
+
+/-- Go: `strLess`, `a < b` on strings. -/
+def strLess (a b : Str) : Bool := decide (go.GoStringLt a b)
+
+/-- `s \cup {x}` (Go: `SetAdd`): `x` inserted before the first element not below it. -/
+def setAdd (s : SSet) (x : Str) : SSet :=
+  let k := (s.takeWhile (fun y => strLess y x)).length
+  if s[k]? = some x then s else s.take k ++ x :: s.drop k
+
+/-- `x \in s` (Go: `Set.Has`). -/
+def SSet.has (s : SSet) (x : Str) : Bool := s.contains x
+
+/-- `s \ {x}` (Go: `SetRemove`). -/
+def setRemove (s : SSet) (x : Str) : SSet :=
+  if !s.has x then s else s.filter (fun y => y != x)
+
+/-- The set of the elements of a list (Go: `SetOf`). -/
+def setOf (xs : List Str) : SSet := xs.foldl setAdd []
+
+/-- `s \cup t` (Go: `Set.Union`). -/
+def SSet.union (s t : SSet) : SSet := t.foldl setAdd s
+
+/-- `s \ t` (Go: `Set.Minus`). -/
+def SSet.minus (s t : SSet) : SSet := s.filter (fun x => !t.has x)
+
+/-- `s = t` (Go: `Set.Equal`): same length, then elementwise. -/
+def SSet.equal (s t : SSet) : Bool := if s.length ≠ t.length then false else s == t
+
+/-- `a = b` on sequences of entries (Go: `EntriesEqual`): same length, then elementwise. -/
+def entriesEqual (a b : List Entry) : Bool := if a.length ≠ b.length then false else a == b
+
+/-- `l[k]`, an error outside `1..Len(l)` (Go: `At`). -/
+def atE (l : List Entry) (k : Int) : EvalM Entry :=
+  if k < 1 ∨ k > l.length then evalError "a sequence of entries applied outside its domain"
+  else pure (l[(k - 1).toNat]!)
+
+/-- `SubSeq(s, m, n)` (Go: `SubSeq`): `<<>>` when `m > n`, else `s[m..n]`, an error outside
+`1..Len(s)`. -/
+def subSeq (s : List Entry) (m n : Int) : EvalM (List Entry) :=
+  if m > n then pure []
+  else if m < 1 ∨ n > s.length then evalError "SubSeq outside the sequence"
+  else pure ((s.drop (m - 1).toNat).take (n - m + 1).toNat)
+
+/-- `a \o b` (Go: `Concat`). -/
+def concat (a b : List Entry) : List Entry := a ++ b
+
+/-- M 72 `IsPrefix(a, b) == Len(a) <= Len(b) /\ a = SubSeq(b, 1, Len(a))` (Go: `IsPrefix`). -/
+def isPrefix (a b : List Entry) : EvalM Bool :=
+  if a.length ≤ b.length then do pure (entriesEqual a (← subSeq b 1 a.length)) else pure false
+
+/-- M 73 `TermAt(l, k) == IF k > 0 /\ k <= Len(l) THEN l[k].term ELSE 0` (Go: `TermAt`). -/
+def termAt (l : List Entry) (k : Int) : Int :=
+  if k > 0 ∧ k ≤ l.length then (l[(k - 1).toNat]!).term else 0
+
+/-- M 69 `Min` (Go: `Min`). -/
+def imin (a b : Int) : Int := if a ≤ b then a else b
+
+/-- M 70 `Max` (Go: `Max`). -/
+def imax (a b : Int) : Int := if a ≥ b then a else b
+
+/-- TLC's order of numbers, `-1`, `0` or `1` (Go: `cmpInt`). -/
+def cmpInt (a b : Int) : Int := if a < b then -1 else if a > b then 1 else 0
+
+/-- TLC's order of strings, the byte order (Go: `cmpStr`). -/
+def cmpStr (a b : Str) : Int := if strLess a b then -1 else if strLess b a then 1 else 0
+
+/-- The loop of `compareEntries`: entry by entry, an entry field by field (term, type, value),
+the first difference deciding. -/
+def compareEntriesAux : List Entry → List Entry → Int
+  | x :: xs, y :: ys =>
+    let c := cmpInt x.term y.term
+    if c ≠ 0 then c else
+    let c := cmpStr x.type y.type
+    if c ≠ 0 then c else
+    let c := cmpStr x.value y.value
+    if c ≠ 0 then c else compareEntriesAux xs ys
+  | _, _ => 0
+
+/-- TLC's order of two sequences of entries (Go: `compareEntries`): by length, then entry by
+entry. -/
+def compareEntries (a b : List Entry) : Int :=
+  if a.length ≠ b.length then cmpInt a.length b.length else compareEntriesAux a b
+
+/-- `f = g` (Go: `Fact.Equal`), field by field in the Go's order. -/
+def Fact.equal (f g : Fact) : Bool :=
+  f.type == g.type && f.src == g.src && f.dst == g.dst && f.term == g.term &&
+    f.lastLogIndex == g.lastLogIndex && f.lastLogTerm == g.lastLogTerm &&
+    f.prevLogIndex == g.prevLogIndex && f.prevLogTerm == g.prevLogTerm && f.commit == g.commit &&
+    f.index == g.index && entriesEqual f.entries g.entries
+
+/-- TLC's order of two append requests, field by field in the order of their names: commit, dst,
+entries, prevLogIndex, prevLogTerm, src, term, type (Go: `compareAppend`). -/
+def compareAppend (a b : Fact) : Int :=
+  let c := cmpInt a.commit b.commit
+  if c ≠ 0 then c else
+  let c := cmpStr a.dst b.dst
+  if c ≠ 0 then c else
+  let c := compareEntries a.entries b.entries
+  if c ≠ 0 then c else
+  let c := cmpInt a.prevLogIndex b.prevLogIndex
+  if c ≠ 0 then c else
+  let c := cmpInt a.prevLogTerm b.prevLogTerm
+  if c ≠ 0 then c else
+  let c := cmpStr a.src b.src
+  if c ≠ 0 then c else
+  let c := cmpInt a.term b.term
+  if c ≠ 0 then c else cmpStr a.type b.type
+
+/-- `f \in s` (Go: `factsHas`). -/
+def factsHas (s : List Fact) (f : Fact) : Bool := s.any (fun g => g.equal f)
+
+/-- `s \cup {f}`, `f` appended if new (Go: `factsAdd`). -/
+def factsAdd (s : List Fact) (f : Fact) : List Fact := if factsHas s f then s else s ++ [f]
+
+/-- `s \ t` (Go: `factsMinus`). -/
+def factsMinus (s t : List Fact) : List Fact := s.filter (fun f => !factsHas t f)
+
+/-- `v \in s` (Go: `votesHas`). -/
+def votesHas (s : List VoteRec) (v : VoteRec) : Bool := s.any (fun w => w == v)
+
+/-- `s \cup {v}`, `v` appended if new (Go: `votesAdd`). -/
+def votesAdd (s : List VoteRec) (v : VoteRec) : List VoteRec := if votesHas s v then s else s ++ [v]
+
+/-- `s \ t` (Go: `votesMinus`). -/
+def votesMinus (s t : List VoteRec) : List VoteRec := s.filter (fun v => !votesHas t v)
+
+/-- `l \in s` (Go: `leadersHas`). -/
+def leadersHas (s : List LeaderRec) (l : LeaderRec) : Bool := s.any (fun m => m == l)
+
+/-- `s \cup {l}`, `l` appended if new (Go: `leadersAdd`). -/
+def leadersAdd (s : List LeaderRec) (l : LeaderRec) : List LeaderRec :=
+  if leadersHas s l then s else s ++ [l]
+
+/-- `t \in DOMAIN f` (Go: `TermLogs.Has`, `TermInts.Has`). -/
+def TermFn.has {α : Type} (f : TermFn α) (t : Int) : Bool := f.any (fun p => p.1 == t)
+
+/-- `f[t]`, an error outside the domain (Go: `TermLogs.Get`, `TermInts.Get`: the first point at
+`t`). -/
+def TermFn.get {α : Type} (f : TermFn α) (t : Int) : EvalM α :=
+  match f.find? (fun p => p.1 == t) with
+  | some p => pure p.2
+  | none => evalError "a function on terms applied outside its domain"
+
+/-- `[u \in DOMAIN f \cup {t} |-> IF u = t THEN v ELSE f[u]]` (M 221 `WithLed`; Go:
+`TermLogs.With`, `TermInts.With`): `(t, v)` before the first point at or above `t`, which it
+replaces if at `t`. -/
+def TermFn.with {α : Type} : TermFn α → Int → α → TermFn α
+  | [], t, v => [(t, v)]
+  | p :: ps, t, v =>
+    if t ≤ p.1 then (t, v) :: (if p.1 = t then ps else p :: ps) else p :: TermFn.with ps t v
+
+/-- B 577 `Count(f, m) == IF m \in DOMAIN f THEN f[m] ELSE 0` (Go: `Count`). -/
+def count (f : List DoneItem) (m : Fact) : Int :=
+  match f.find? (fun p => p.m.equal m) with
+  | some p => p.c
+  | none => 0
+
+/-- B 578 `Bump(f, m, d) == [x \in DOMAIN f \cup {m} |-> IF x = m THEN Count(f, m) + d ELSE
+f[x]]` (Go: `Bump`): the first point at `m` bumped, else `(m, d)` appended. -/
+def bump : List DoneItem → Fact → Int → List DoneItem
+  | [], m, d => [{ m := m, c := d }]
+  | p :: ps, m, d => if p.m.equal m then { m := p.m, c := p.c + d } :: ps else p :: bump ps m d
+
 end HraftCheck
 end EtcdGrove
 end Perennial
