@@ -1,8 +1,9 @@
 /- Lean-first (no Rocq counterpart).
 
-`encodeWith(s, hs)` (`examples/raft/kvraft/split.go`, #64): `s.encode()` (`Storage.encode.spec`)
-with the hard state `hs` in place of the image's: the bytes of the image `M` with `hs` as its hard state
-(`encStor (imgSetHardState M hs)`). The caller holds the replica's `dmu`, which holds the image.
+`encodeWith(m, hs)` (`examples/raft/kvraft/split.go`, #64): `encode` (`Storage.encode.spec`) of the
+image `m` holding `M`, with the hard state `hs` in place of its own: the bytes of `M` with `hs` as its
+hard state (`encStor (imgSetHardState M hs)`). (2026-11-29, #66: of an image, not of a storage's: a
+split `Ready`'s images are copies.)
 -/
 module
 
@@ -28,10 +29,10 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- See the file header. -/
 abbrev encodeWith.spec : Prop :=
-  ∀ (s ip hsp : Loc) (M : StorFile) (hs : HardStateM),
+  ∀ (ip hsp : Loc) (M : StorFile) (hs : HardStateM),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvraft ∗
-      s.[KStorage, go!"img"] ↦□ ip ∗ ownImage ip M ∗ hsOpt hsp hs }}
-    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.raft.kvraft.encodeWith)) (Val #s))
+      ownImage ip M ∗ hsOpt hsp hs }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.raft.kvraft.encodeWith)) (Val #ip))
       (Val #hsp))
   {{ (sl : GoSlice), RET #sl; sl ↦* encStor (imgSetHardState M hs) ∗ ownSliceCap w8 sl (DFrac.own 1) ∗
       ownImage ip M }}

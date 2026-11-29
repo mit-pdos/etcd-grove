@@ -298,11 +298,8 @@ theorem start.wp_proof
       try wp_auto
       wp_apply wp_string_to_bytes (encStor f) as %sl ⟨Hsl, -⟩
       have HfOk := Hoko f rfl
-      have Hsc : uint.nat f.snap.Metadata'.Index' ≤ uint.nat f.hs.Commit' := by
-        by_cases h0 : f.snap.Metadata'.Index' = W64 0
-        · rw [h0]; simp
-        · have := (HSHo.2.2.2.2.2.2.2.1 f.snap (by simp only [kdContents]; rw [if_neg h0])).2
-          exact this
+      have Hsc : uint.nat f.snap.Metadata'.Index' ≤ max (uint.nat f.prev) (uint.nat f.hs.Commit') :=
+        HfOk.2.2.2.2.2.2.1
       wp_apply wp_openStorage bp (raft_kvreconf.bootCS vs) sl f HfOk Hsc
         $$ [$Hpkg $HstorInv $HbootO $Hsl] as %s %good ⟨%Hgood, %ms, %ip, %γs, %e0, #Hrec, #Hsb,
           #Hl, Hfresh, Hmeta, #Himg, Himage, %He0, #Hd0, #Hfro, Hents, Hend, #Hcmp, #Hslb⟩
@@ -541,10 +538,8 @@ theorem start.wp_proof
   icases Hcv with ⟨%cv, Hcv, %Hcfg⟩
   obtain ⟨HcID, HcSt, HcLg, HcV, HcM, HcDP, HcRO, HcDC, HcSz, HcAS, HcAp, HcTL⟩ := Hcfg
   -- the node restarted
-  have Hsc : uint.nat F.snap.Metadata'.Index' ≤ uint.nat F.hs.Commit' := by
-    by_cases h0 : F.snap.Metadata'.Index' = W64 0
-    · rw [h0]; simp
-    · exact (HFSH.2.2.2.2.2.2.2.1 F.snap (by simp only [kdContents]; rw [if_neg h0])).2
+  have Hsc : uint.nat F.snap.Metadata'.Index' ≤ max (uint.nat F.prev) (uint.nat F.hs.Commit') :=
+    HFok.2.2.2.2.2.2.1
   ihave %Htr := kdCluster_untraced γ vs $$ Hcl
   have Hns : ¬ clusterNoSnap γ.r.cluster := fun h => by
     have := clusterNoSnap_boot _ h; omega
@@ -571,7 +566,7 @@ theorem start.wp_proof
       (fun K => iprop(memStorMeta ms γs F.hs ∗ memStorInvP ms γs (kdJ γ.r.cluster K)))
       (snapshotValid γ.r.cluster) (fun _ => by iintro H; iexact H)
       HcV HcLg HcSt HcM HcDP HcRO HcDC HcSz HcAS (fun h => absurd Hmd h)
-      (by rw [HA]; simp only [kdContents_some_b, kdContents_some_commit]
+      (by rw [HA]; simp only [kdContents_some_b, kdContents_some_rcommit]
           rcases Hap0 with ⟨h1, -⟩ | ⟨h1, h2, -⟩
           · left; rw [h1]; rfl
           · right; omega)
@@ -579,8 +574,8 @@ theorem start.wp_proof
           rcases Hap0 with ⟨h1, -⟩ | ⟨h1, h2, -⟩
           · rw [h1]; simp; word
           · omega)
-      (by simp only [kdContents_some_commit]; exact Hsc)
-      (by rw [Hbl0]; omega) Hinit Hns HcTL Htr0 fl.x)
+      (by simp only [kdContents_some_rcommit]; exact Hsc)
+      (by simp only [kdContents_some_rcommit]; rw [Hbl0]; omega) Hinit Hns HcTL Htr0 fl.x)
     $$ [$Hraft $Hcv $Hlogger $HisC $Hfits Hvac Hau Hrs]
     as %nd ⟨%n, %S', %l, %K, %Hnd, #HisNode, #Hl', %Hllen, %HS1b, Hdrv, Hncfg, Hrun, -, Harm, ⟨Hwr, %HS'⟩,
       ⟨Hmeta, #HmsInv⟩⟩
@@ -630,7 +625,8 @@ theorem start.wp_proof
   have Htk := tick_pos rt Hrt'
   rw [Hdfn]
   wp_apply (wp_newReplica γ vs cfg.Dir' cfg.ID' n s sp ms γs K mK mA csp Kv A ap l m
-      ccs ip F.hs S' o' F rf _ _ fl qc Htk rfl HFok HFSH Hap61 Hrafted HFof (by omega) Hl0' (by omega)
+      ccs ip F.hs (kdContents (some F)).rhs S' o' F rf _ _ fl qc Htk rfl HFok HFSH (kdImgC_rhs F) Hap61
+      Hrafted HFof (by omega) Hl0' (by omega)
       Hid1 Hidm Hmsz Haplen HKfit HAfit HdfOk Hdfn)
     $$ [$Hpkg $Hcci $Hcl $Hstats' $Hos $HosS $Hdi $HfInv $Hdh $Hcpm $Harm $HisNode' $Hdrv $Hncfg $Hrun
       $Hrec $HmsInv $Hmeta $Himg $Himage $Hcert $Hwr $Hcmp $Hfz $Hfzt $Hslb $HK $HA $Hcso $Hap $Hcap

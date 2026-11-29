@@ -46,7 +46,7 @@ theorem image.compact.wp_proof (wp_GetTerm : raftpb.Entry.GetTerm.spec (GF := GF
     iunfold ownImage
     iexists hsp, sp, es
     iframe # ∗
-    ipureintro; exact Hwf
+    ipureintro; exact ⟨Hwf, Hnn⟩
   -- past it, at most the last index
   have Hst : ¬ imgCompactStale I i := by unfold imgCompactStale; word
   have Hgt : uint.nat I.prev < uint.nat i := by word
@@ -99,6 +99,7 @@ theorem image.compact.wp_proof (wp_GetTerm : raftpb.Entry.GetTerm.spec (GF := GF
     rw [← HE]
     iframe Hrest Hb2
   ipureintro
+  refine ⟨?_, Hnn⟩
   simp only [List.length_drop]
   omega
 

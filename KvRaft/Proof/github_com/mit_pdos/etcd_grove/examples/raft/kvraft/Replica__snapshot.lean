@@ -196,6 +196,11 @@ theorem Replica.snapshot.wp_proof
         iframe Hsl
         inext
         iunfold kdDmuInv
+        ihave Hcm : iprop(∃ c : HardStateM, ghostVar ρ.ph.cm (1 : Qp).half c ∗
+            ⌜KdImgC (imgCreateSnapshot M q.index' (some cc) bs) c⌝) $$ [Hcm]
+        · icases Hcm with ⟨%c, Hcm, %Hc⟩
+          iexists c; iframe Hcm; ipureintro
+          exact kdImgC_transport M _ c Hc rfl (Or.inl (Nat.le_refl _)) (Nat.le_refl _)
         iexists ip, imgCreateSnapshot M q.index' (some cc) bs, fz
         rw [show (imgCreateSnapshot M q.index' (some cc) bs).hs = M.hs from rfl,
           show (imgCreateSnapshot M q.index' (some cc) bs).prev = M.prev from rfl,
@@ -211,7 +216,9 @@ theorem Replica.snapshot.wp_proof
         isplitr
         · simp only [imgCreateSnapshot, Option.getD_some, Hti]; iexact Hcert
         isplitr
-        · ipureintro; exact Hfb
+        · ipureintro; intro f hf; obtain ⟨h0, h1, h2, h3⟩ := Hfb f hf
+          refine ⟨h0, h1, h2, ?_⟩; try simp only [imgCreateSnapshot, memSnapMade]
+          word
         iapply kdPhaseInv_transport γ id n ρ.ph.ph S M _ pz Hok'.2 $$ Hph
     imod Hblk with ⟨%Herr, HI, #Hilb⟩
     wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked $HI]
@@ -268,7 +275,6 @@ theorem Replica.snapshot.wp_proof
       obtain ⟨S0, HhS⟩ := HhS
       have Hxs : uint.nat (fi + rb) ≤ uint.nat M.snap.Metadata'.Index' := by have := Hkg.2; word
       have Hs0 : M.snap.Metadata'.Index' ≠ W64 0 := by intro h; rw [h] at Hxs; word
-      have Hsc := holds_snap_commit S0 M HhS Hs0
       have Hxl : uint.nat (fi + rb) ≤ uint.nat M.prev + M.ents.length := by
         obtain ⟨-, -, -, -, -, Hsl, -, -⟩ := HMok; omega
       -- the `MemoryStorage`'s call, as `Storage.Compact` takes it
@@ -319,10 +325,16 @@ theorem Replica.snapshot.wp_proof
           ipureintro; exact ⟨HMok, Hfb⟩
         · simp only [Hst, ↓reduceIte]
           icases Hres with ⟨%Herr, Himage⟩
+          have Hxc : uint.nat (fi + rb) ≤ uint.nat M.hs.Commit' := by
+            have Hns0 := Hst
+            unfold imgCompactStale at Hns0
+            have Hp7 := HMok.2.2.2.2.2.2.1
+            have : uint.nat M.prev < uint.nat (fi + rb) := by word
+            omega
           have Hok' := compact_ok M (fi + rb) HMok Hst Hxs (by
             rcases Hx61 with h | h
             · cases h
-            · simp only [List.length_singleton] at h; word) (by omega)
+            · simp only [List.length_singleton] at h; word) Hxc
           isplitr
           · ipureintro; left; exact Herr
           inext
@@ -330,6 +342,11 @@ theorem Replica.snapshot.wp_proof
           have Hns := Hst
           unfold imgCompactStale at Hns
           ihave #Hfz' := frozen_compact ρ.γs M fz (fi + rb) (by word) Hxl $$ Hfz
+          ihave Hcm : iprop(∃ c : HardStateM, ghostVar ρ.ph.cm (1 : Qp).half c ∗
+              ⌜KdImgC (imgCompact M (fi + rb)) c⌝) $$ [Hcm]
+          · icases Hcm with ⟨%c, Hcm, %Hc⟩
+            iexists c; iframe Hcm; ipureintro
+            exact kdImgC_transport M _ c Hc rfl (Or.inr Hxc) (by simp only [imgCompact]; word)
           iexists ip, imgCompact M (fi + rb), fz
           rw [show (imgCompact M (fi + rb)).hs = M.hs from rfl,
             show (imgCompact M (fi + rb)).snap = M.snap from rfl,
@@ -345,7 +362,9 @@ theorem Replica.snapshot.wp_proof
           isplitr
           · ipureintro; exact Hok'.1
           isplitr
-          · ipureintro; exact Hfb
+          · ipureintro; intro f hf; obtain ⟨h0, h1, h3, h2⟩ := Hfb f hf
+            refine ⟨h0, h1, ?_, h2⟩; try simp only [imgCompact]
+            word
           iapply kdPhaseInv_transport γ id n ρ.ph.ph S M _ pz Hok'.2 $$ Hph
       wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked $HI]
       try wp_auto
