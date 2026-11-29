@@ -544,6 +544,60 @@ theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data)
   iapply BigSepM.bigSepM_empty.2
   iempintro
 
+/-- (G1 (β), the crash-mode `New`) **The record's handoff** from bbolt's `Open` to the backend's commit
+invariant: bbolt's crash record of the new database `γd`, file `i0`, at `(D, D)`, with the client's payload,
+from `Open`'s commit point (where its update allocates this invariant, inside `Open.specC`'s `COMM`) until
+`New` moves both into its commit invariant (`cmt_alloc_crash`); then the handoff's token `gh`, which `New`
+holds until that move. So the record is never in a local frame. -/
+def recInv (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (gh : GName) : IProp GF :=
+  inv (bN.@"rec") iprop((dbCrashKeep γd i0 D D ∗ KB D D) ∨ ghostVar gh 1 ())
+
+instance recInv_persistent (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
+    (gh : GName) : Persistent (recInv (GF := GF) γd i0 D KB gh) := by
+  unfold recInv; infer_instance
+
+/-- (G1 (β)) **The crash-mode commit invariant** from the record's handoff (with its token) and the fresh
+parts, in one ghost step: the record and the payload move from `recInv` (the token in their place) into
+`cmtInvK`'s running branch, at the committed data `D` with the fallback `D`. -/
+theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB) (gh : GName) :
+    (recInv γ.db i0 D KB gh ∗ ghostVar gh 1 ()) ∗ cmtFresh γ P D ⊢
+      |={⊤}=> cmtInvM γ P W Pk (BMode.crash i0 KB rfl hKBt hKB : BMode HasLC.hasLC GF) := by
+  iintro ⟨⟨#Hri, Htok⟩, Hf⟩
+  iunfold cmtFresh at Hf
+  icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, Hrt⟩
+  iunfold recInv at Hri
+  iinv Hri with Hb Hclose
+  icases Hb with (Hb | >Htok')
+  rotate_left
+  · ihave %Hv := ghostVar_valid_2 gh () 1 () 1 $$ Htok Htok'
+    exfalso
+    have : ((1 : Qp) : Rat) + 1 ≤ 1 := Hv.1
+    have : (0 : Rat) < (1 : Qp) := (1 : Qp).2
+    grind
+  imod Hclose $$ [Htok] with -
+  · inext; iright; iexact Htok
+  unfold cmtInvM cmtInvK
+  iapply inv_alloc cmtN ⊤ (cmtBodyK γ P W Pk i0 KB)
+  inext
+  icases Hb with ⟨Hrec, HK⟩
+  unfold cmtBodyK
+  ileft
+  iexists D, D
+  iframe Hrec HK
+  isplitr
+  · rw [show ((D, (⟨∅, W64 0⟩ : RBuf)) : RView) = rv0 D from rfl]
+    iexact Hfkr
+  isplitl [Hregm Hregc]
+  · unfold cmtRegs
+    iexists gm, gc, 0, ∅
+    iframe Hregc Hregm
+    isplitr
+    · iexact Hn
+    iapply BigSepM.bigSepM_empty.2
+    iempintro
+  iexact Hrt
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
 /-- **The backend's invariants and tokens**, allocated by `newBackend` once `newBatchTxBuffered`
