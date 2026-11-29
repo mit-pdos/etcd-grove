@@ -324,25 +324,8 @@ theorem committedAtTerm_committed_impl (γ : Cluster) (N : Namespace) (t c : w64
 
 /-- (2026-10-29, S1) In a `dup` cluster a proposal's tickets are persistent. -/
 theorem entTks_persist_impl (γ : RaftNames) (h : γ.dup = true) :
-    ∀ es : List EntryM, ([∗list] e ∈ es, entTk (GF := GF) γ e) ⊢ □ [∗list] e ∈ es, entTk γ e
-  | [] => by
-    iintro -
-    imodintro
-    iapply (BigSepL.bigSepL_nil (Φ := fun _ e => entTk (GF := GF) γ e)).2
-    iempintro
-  | e :: es => by
-    iintro H
-    icases (BigSepL.bigSepL_cons (Φ := fun _ e => entTk (GF := GF) γ e)).1 $$ H with ⟨He, Hs⟩
-    ihave #Hs := entTks_persist_impl γ h es $$ Hs
-    ihave He : □ entTk (GF := GF) γ e $$ [He]
-    · unfold entTk
-      split
-      · iclear He; imodintro; iempintro
-      · iapply propTk_persist γ _ h $$ He
-    icases He with #He
-    imodintro
-    iapply (BigSepL.bigSepL_cons (Φ := fun _ e => entTk (GF := GF) γ e)).2
-    iframe He Hs
+    ∀ es : List EntryM, ([∗list] e ∈ es, entTk (GF := GF) γ e) ⊢ □ [∗list] e ∈ es, entTk γ e :=
+  entTks_persist γ h
 
 /-- (2026-10-29, S1) In a `dup` cluster a `MsgProp`'s credits are persistent: no read credit, its
 tickets persistent. -/

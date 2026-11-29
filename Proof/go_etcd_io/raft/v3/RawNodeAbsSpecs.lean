@@ -294,11 +294,12 @@ abbrev RawNode.Step.form (R : RaftNames → Loc → w64 → RNState → RState �
         ip' = min ip (lcpLen r.p.log r'.p.log))⌝ }}
 
 /-- **`RawNode.Step`, strengthened** (design §2.2's table), at every scope `sc` (antithesis parity B1,
-step C1: at a mode without snapshots, configuration changes, forwarding or asynchronous storage, the
-features B1 does not turn on; `none` the old spec's content). -/
+step C1: at a mode without snapshots, configuration changes or asynchronous storage, the
+features B1 does not turn on; `none` the old spec's content). (#44, antithesis forwarding: until then
+also without forwarding; a proposal from the network is not yet admitted, `NetMsgOk`.) -/
 abbrev RawNode.Step.absSpec : Prop :=
   ∀ sc : Option RnMode, (∀ md, sc = some md → md.snapshots = false ∧ md.confChanges = false ∧
-      md.forwarding = false ∧ md.async = false) →
+      md.async = false) →
     RawNode.Step.form
       (fun γ rn id rs r qs ip => ownRawNodeAt (GF := GF) γ rn id rs r qs ip sc)
       (fun md => sc = some md)
@@ -331,7 +332,7 @@ abbrev RawNode.Tick.form (R : RaftNames → Loc → w64 → RNState → RState �
 /-- **`RawNode.Tick`, strengthened**. -/
 abbrev RawNode.Tick.absSpec : Prop :=
   ∀ sc : Option RnMode, (∀ md, sc = some md → md.snapshots = false ∧ md.confChanges = false ∧
-      md.forwarding = false ∧ md.async = false) →
+      md.async = false) →
     RawNode.Tick.form
       (fun γ rn id rs r qs ip => ownRawNodeAt (GF := GF) γ rn id rs r qs ip sc)
       (fun md => sc = some md)
@@ -362,7 +363,7 @@ abbrev RawNode.Campaign.form (R : RaftNames → Loc → w64 → RNState → RSta
 /-- **`RawNode.Campaign`, strengthened**. -/
 abbrev RawNode.Campaign.absSpec : Prop :=
   ∀ sc : Option RnMode, (∀ md, sc = some md → md.snapshots = false ∧ md.confChanges = false ∧
-      md.forwarding = false ∧ md.async = false) →
+      md.async = false) →
     RawNode.Campaign.form
       (fun γ rn id rs r qs ip => ownRawNodeAt (GF := GF) γ rn id rs r qs ip sc)
       (fun md => sc = some md)
@@ -394,7 +395,7 @@ abbrev RawNode.Propose.form (R : RaftNames → Loc → w64 → RNState → RStat
 /-- **`RawNode.Propose`, strengthened**. -/
 abbrev RawNode.Propose.absSpec : Prop :=
   ∀ sc : Option RnMode, (∀ md, sc = some md → md.snapshots = false ∧ md.confChanges = false ∧
-      md.forwarding = false ∧ md.async = false) →
+      md.async = false) →
     RawNode.Propose.form
       (fun γ rn id rs r qs ip => ownRawNodeAt (GF := GF) γ rn id rs r qs ip sc)
       (fun md => sc = some md)
@@ -495,7 +496,7 @@ and both views of the node: the old spec's
 `ownRawNodeIdle` and `ownRawNodeAt` (an Iris conjunction: either, of the same resources). -/
 abbrev RawNode.HasReady.absSpec : Prop :=
   ∀ (sc : Option RnMode), (∀ md, sc = some md → md.snapshots = false ∧ md.confChanges = false ∧
-      md.forwarding = false ∧ md.async = false) →
+      md.async = false) →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg)
     (ip : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
@@ -559,6 +560,9 @@ abbrev RawNode.Ready.form (R : RaftNames → Loc → w64 → RNState → RState 
       "Hmsgs_own" ∷ ([∗list] q ∈ ms, msgOwnZ γ.maxData.isSome q.loc (readyDq q.st) q.st) ∗
       "Hmsgs_cred" ∷ ([∗list] q ∈ ms,
         rdCred γ (if q.st.msg.Type' = MsgReadIndex then 1 else 0)) ∗
+      -- (#44, antithesis forwarding) each proposal's tickets (`stTks`: a forwarded `MsgProp`'s, which
+      -- its receiver's `Step` takes; `ownRawNodeReady_handout`'s, until then dropped)
+      "Hmsgs_tks" ∷ ([∗list] q ∈ ms, stTks γ q.st) ∗
       "%Hmsgs_term" ∷ ⌜∀ q ∈ ms, uint.Z q.st.msg.Term' ≤ uint.Z rs.tc⌝ ∗
       "Hsnapz" ∷ rdSnapOut γ rs rd ce es L ∗
       "%Hpsn" ∷ ⌜rs.psnap = false → L = none⌝ ∗
@@ -598,7 +602,7 @@ abbrev RawNode.Ready.form (R : RaftNames → Loc → w64 → RNState → RState 
 /-- **`RawNode.Ready`, strengthened**. -/
 abbrev RawNode.Ready.absSpec : Prop :=
   ∀ sc : Option RnMode, (∀ md, sc = some md → md.snapshots = false ∧ md.confChanges = false ∧
-      md.forwarding = false ∧ md.async = false) →
+      md.async = false) →
     RawNode.Ready.form
       (fun γ rn id rs r qs ip => ownRawNodeAt (GF := GF) γ rn id rs r qs ip sc)
       (fun md => sc = some md)
@@ -817,7 +821,7 @@ abbrev RawNode.Advance.form (R : RaftNames → Loc → w64 → RNState → RStat
 /-- **`RawNode.Advance`, strengthened**. -/
 abbrev RawNode.Advance.absSpec : Prop :=
   ∀ sc : Option RnMode, (∀ md, sc = some md → md.snapshots = false ∧ md.confChanges = false ∧
-      md.forwarding = false ∧ md.async = false) →
+      md.async = false) →
     RawNode.Advance.form
       (fun γ rn id rs r qs ip => ownRawNodeAt (GF := GF) γ rn id rs r qs ip sc)
       (fun md => sc = some md)

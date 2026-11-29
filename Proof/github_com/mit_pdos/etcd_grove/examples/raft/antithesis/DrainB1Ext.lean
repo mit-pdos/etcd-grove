@@ -791,12 +791,12 @@ theorem readyExt_b1 (h_wf : rawNode_wf.law (GF := GF) (hG := hG))
         ownDurGhost γ.raft.raftNames (AntSim.nodeId j) S := by
   iintro ⟨Hrn, HD⟩
   iapply fupd_mask_mono (E1 := ↑(raftN γ.raft.raftNames)) CoPset.subseteq_top
-  ihave ⟨%Hwf, Hrn⟩ := h_wf md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn
-  ihave ⟨#HrL, Hrn⟩ := h_recs md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn
-  ihave ⟨#Hld, Hrn⟩ := h_ld md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn
-  ihave ⟨#Hcm, Hrn⟩ := h_cm md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn
-  ihave ⟨#Hinv, Hrn⟩ := h_inv md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn
-  imod h_cmd md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn with ⟨#Hcd, Hrn⟩
+  ihave ⟨%Hwf, Hrn⟩ := h_wf md hsn hcc has _ rn _ rs r qs ip $$ Hrn
+  ihave ⟨#HrL, Hrn⟩ := h_recs md hsn hcc has _ rn _ rs r qs ip $$ Hrn
+  ihave ⟨#Hld, Hrn⟩ := h_ld md hsn hcc has _ rn _ rs r qs ip $$ Hrn
+  ihave ⟨#Hcm, Hrn⟩ := h_cm md hsn hcc has _ rn _ rs r qs ip $$ Hrn
+  ihave ⟨#Hinv, Hrn⟩ := h_inv md hsn hcc has _ rn _ rs r qs ip $$ Hrn
+  imod h_cmd md hsn hcc has _ rn _ rs r qs ip $$ Hrn with ⟨#Hcd, Hrn⟩
   imod h_vote _ _ S $$ HD with ⟨#Hv, HD⟩
   obtain ⟨hwf, hcle, -⟩ := Hwf
   have hcle' : uint.Z r.p.commit ≤ (r.p.log.length : Int) := by

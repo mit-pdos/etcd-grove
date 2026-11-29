@@ -91,8 +91,8 @@ theorem node.step.wp_proofB2
     icases nodeOwnB2_idle_open h_bp c γ j n v has Hbatch $$ Hown with
       ⟨%rn, %rs, Hrnf, Hraw, Htc, #Hb, Hcause, Hv, %Hpr, Hclose⟩
     obtain ⟨hrv, hI, hP, hN, hk, hmems, hparts⟩ := Hpr
-    icases h_wf γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hwf, Hraw⟩
-    icases h_tc γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Htcle, Hraw⟩
+    icases h_wf γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hwf, Hraw⟩
+    icases h_tc γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Htcle, Hraw⟩
     have hns := netFacts_ne_snap Hnf hs hfw
     have hnp := netFacts_ne_prop Hnf hs hfw
     have hnt := netFacts_ne_timeoutNow Hnf hs hfw
@@ -116,7 +116,7 @@ theorem node.step.wp_proofB2
     have htt : uint.Z rs.term ≤ uint.Z rs.tc := by rw [← Hwf.2.2]; exact Htcle
     have hle1 : uint.Z rs.tc ≤ uint.Z tb := by split at Hle <;> omega
     have hle2 : uint.Z st.msg.Term' ≤ uint.Z tb := by split at Hle <;> omega
-    ihave Hraw := h_raise γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ tb hle1 $$ Hraw
+    ihave Hraw := h_raise γ.R.md hs hcc hasR _ _ _ _ _ _ _ tb hle1 $$ Hraw
     imod rdCred_of_receipt (GF := GF) γ.toAntNames st $$ Hrdm Hr3 with Hcr
     ihave Hm' : (∃ c : MsgC, msgPtsCC ml (DFrac.own 1) DFrac.discard (needsCap st.msg) c ∗
         ⌜c.model = st ∧ c.csUfNil ∧ (∀ b, γ.raft.raftNames.maxData = some b →
@@ -131,7 +131,7 @@ theorem node.step.wp_proofB2
     · imodintro; iintro %ty %hty' %-
       rw [huniq ty hty', hm0]; iexact Hism
     have hnok : NetMsgOk (AntSim.nodeId j) st := hto ▸ Hnf.1
-    wp_apply +noauto wp_Step γ.R.md hs hcc hfw hasR γ.raft.raftNames rn (AntSim.nodeId j)
+    wp_apply +noauto wp_Step γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j)
         { rs with tc := tb } v.r [] v.r.p.log.length ml st hnok
         (fun md' hmd => by
           subst hmd
@@ -221,8 +221,8 @@ theorem node.step.wp_proofB2
     icases nodeOwnB2_idle_open h_bp c γ j n v has Hbatch $$ Hown with
       ⟨%rn, %rs, Hrnf, Hraw, Htc, #Hb, Hcause, Hv, %Hpr, Hclose⟩
     obtain ⟨hrv, hI, hP, hN, hk, hmems, hparts⟩ := Hpr
-    icases h_wf γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hwf, Hraw⟩
-    icases h_tc γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Htcle, Hraw⟩
+    icases h_wf γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hwf, Hraw⟩
+    icases h_tc γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Htcle, Hraw⟩
     have hnorm : AllNormal st.ents := by rw [hents]; intro e he; cases he
     wp_take_receipt as Hr1
     wp_apply +noauto wp_GetType.1 ml _ _ _ st $$ [$Hpb $Hmh] as Hmh
@@ -246,7 +246,7 @@ theorem node.step.wp_proofB2
         max (uint.Z ({ rs with tc := tb } : RNState).term) (uint.Z st.msg.Term') + 1 ≤
           uint.Z ({ rs with tc := tb } : RNState).tc := fun h => by
       rw [if_pos h] at Hle; simp only; omega
-    ihave Hraw := h_raise γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ tb hle1 $$ Hraw
+    ihave Hraw := h_raise γ.R.md hs hcc hasR _ _ _ _ _ _ _ tb hle1 $$ Hraw
     imod rdCred_of_receipt (GF := GF) γ.toAntNames st $$ Hrdm Hr3 with Hcr
     ihave Hm' : (∃ c : MsgC, msgPtsCC ml (DFrac.own 1) DFrac.discard (needsCap st.msg) c ∗
         ⌜c.model = st ∧ c.csUfNil ∧ (∀ b, γ.raft.raftNames.maxData = some b →
@@ -262,7 +262,7 @@ theorem node.step.wp_proofB2
       rw [hmt] at hty'; cases hty'
     have hnok : NetMsgOk (AntSim.nodeId j) st := hto ▸ Hxf.2.1
     obtain ⟨hstt, hnhb⟩ := xnetFacts_stepTypes Hxf
-    wp_apply +noauto wp_Step γ.R.md hs hcc hfw hasR γ.raft.raftNames rn (AntSim.nodeId j)
+    wp_apply +noauto wp_Step γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j)
         { rs with tc := tb } v.r [] v.r.p.log.length ml st hnok
         (fun md' hmd => by
           subst hmd

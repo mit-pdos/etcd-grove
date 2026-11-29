@@ -56,7 +56,7 @@ theorem node.transferLeader.wp_proofB2
     obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hTr', -⟩ := Hmode.1
     rw [Hmode.2.2.2.2.2.1]; exact hTr' Htr.1
   try wp_auto
-  wp_apply wp_TL γ.R.md hs hcc hfw hasR γ.raft.raftNames rn (AntSim.nodeId j) rs v.r [] v.r.p.log.length to
+  wp_apply wp_TL γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j) rs v.r [] v.r.p.log.length to
       (fun md h => h ▸ htmd)
       (fun _ _ => Htr.2.elim fun i hi => hi ▸ Hγ.2.2.1 i) hTr $$ [$Hrpkg $Hraw] as %r' ⟨Hraw, %Hend⟩
   have hTE := Hend γ.R.md rfl

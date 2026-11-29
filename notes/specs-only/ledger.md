@@ -10504,3 +10504,29 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `TestControlHonest`; every proof re-proved, both top-level theorems' Lean text unchanged.
 - **Decision.** The hraft append lead (zeldovich's approval for hraft; the porcupine premise is a strengthening for every
   instance and is proved by the checker).
+
+## 2026-11-29: the `RawNode` API without `md.forwarding = false`; `Ready.form` hands out the proposals' tickets; `stTks_persist` (#44 joint step, raft part 1)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/RawNodeAbsSpecs.lean` (the seven absSpecs' scope premise: `Step`, `Tick`,
+  `Campaign`, `Propose`, `HasReady`, `Ready`, `Advance`; `RawNode.Ready.form`'s post), `RawNodeApi.lean` (every
+  apiSpec and law), `Spec/go_etcd_io/raft/v3/RawNode__readyWithoutAccept.lean`, `RawNode__acceptReady.lean`;
+  `ApiVocab.lean` (the new law `stTks_persist`, and `entTks_persist`, moved there from `InvApiView.lean`'s
+  `entTks_persist_impl`, which is now it).
+- **Defect.** (1) Every `RawNode` spec and law took `md.forwarding = false`, so none applied to a run of the Antithesis
+  harness with `Mode.Forward` on (its `md` has `forwarding = true`); only `RawNode.Step`'s proof read it
+  (`stepTypes_sub`), and there `NetMsgOk`'s types already exclude `MsgProp`. (2) `RawNode.Ready.form` dropped the
+  handed-out messages' tickets (`stTks`, `ownRawNodeReady_handout_at`'s post), which a forwarded `MsgProp` needs at its
+  receiver's `Step`. (3) No API module let a client copy them in a `dup` cluster (`propTk_persist` is `Ghost.lean`'s).
+- **Evidence.** `notes/antithesis-forwarding-design.md` §1.2b-d; `RawNode__ReadyAbs.lean` (the `-` the hand-out's
+  tickets were bound to).
+- **Change.** The scope premises without `md.forwarding = false` (strengthenings: the premises weaker);
+  `stepTypes_sub` takes `t ≠ MsgProp` (from `NetMsgOk`, `netStepTypes_ne_prop`) for the flag. `RawNode.Ready.form`'s
+  post gains `"Hmsgs_tks" ∷ ([∗list] q ∈ ms, stTks γ q.st)`. New law
+  `stTks_persist (γ : RaftNames) (st : MsgSt) (h : γ.dup = true) : stTks γ st ⊢ □ stTks γ st`. Clients: the
+  antithesis harness's calls drop the flag (the harness's own lemmas keep their `hfw` parameters), `node.drain`'s
+  `Ready` pattern binds the tickets with `-`. Not yet: `RawNode.Step.form`'s forwarded `MsgProp` (`NetPropOk`) and
+  `ProposeEnd`'s forward arm (`if m.src = 0 then id else m.src`), which make the Sim's `PendOk`/`MShape` (`src = id`
+  of a forward) and then `ReadyMsgShape`/`MsgShape` false at a received proposal (the lead's decision pending, see the
+  raft helper's report); `RawNode.Ready.asyncForm` keeps dropping the tickets (async is B2.5's).
+- **Decision.** coordinator-E, 2026-11-29 (#44 7248665426; untrusted); implemented for the Antithesis lead
+  (zeldovich-proving-3, track b2), 2026-11-29.
