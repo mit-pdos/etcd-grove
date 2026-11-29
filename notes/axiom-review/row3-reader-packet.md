@@ -1095,3 +1095,51 @@ it, then `R` appends where `G` drops; needs a premise or a weaker `SRel`). (a) l
 `readEnt`/`walFoldChk`/`walReadFrom` specs and proofs, the new `walSnapDisc` spec and proof, `gen-link --durable`;
 the leaves build (task 3) and `tcb-report --check` (the two new `sorry`s would show; the WalTester roots are not
 buildable until the port is done). The host worktree (fk-lean2) is synced to `17bcd2290a`.
+
+## R3-17 (2026-11-29): the counterexample confirmed in Go; the `tSim` redesign
+
+**Go run (task 1).** A test against the real fixed WAL (fork `fff4e9f06`, clone `/shared/tmp/r3-11/etcd-fixtest`,
+`server/storage/wal/r317_test.go`, not committed anywhere): `Save(hs{term 1, commit 0}, ents 1..3)`,
+`SaveSnapshot(3)`, `Save(hs{commit 3}, ents 4,5)`, `SaveSnapshot(10)`, then entry 11's record alone (mode 0:
+`Save(empty hs, [11])`, the state record lost; mode 1: the same with the second half of entry 11's frame zeroed,
+a torn frame). `Open`/`OpenForRead` at snapshot 3, `ReadAll`: in all four runs `err = nil`, state term 1 commit 3,
+ents `[4 5]`. `ref.go` on the same history (`walRead`, `walReadFrom(h, 1)`, `walReadCut(h, 1)`): `ok`, hs commit 3,
+base 3, ents `[4 5]`. They agree.
+
+Note: in the Go, entry 11 goes by the `pending` rule (entry records no record follows are a Save a crash
+interrupted), not by the flag; `ref.go` (the approved text) drops it by the flag, the snapshot 10 record being
+filtered (10 > commit 3). Same result here; where the flag is off, `ref.go` fails where the Go succeeds (`ref.go`
+is the stricter, the direction the tester tolerates: a read failure is not a violation, `tSim_img`'s first disjunct).
+
+**Safe for etcd.** Returned: 4, 5, written by a `Save` that completed (fsync, commit 3): durable. Dropped: 11, from
+a `Save` that never returned, so never acknowledged (raft acknowledges after the `Save`). Snapshot 10: its record
+is above every saved commit, so etcd's `ValidSnapshotEntries` excludes it and the member opens at 3; the member
+restarts as before it received 10, which it had not acknowledged (the `MsgAppResp` follows the `Save` of the hard
+state with commit 10). Once a later commit reaches 10, the record is valid and a restart from 10 reads base 10: the
+snapshot's data and the log up to 10 agree (committed entries). Dropping 11 is right.
+
+**Design (task 2): the guide drops a torn `Save` past its end; `SRel` gets a junk mode.** R3-16's (a) and (b) both
+carry the flag; neither needs to, because an entry past the end never changes the entries: `readEnt` past the end
+either fails or keeps `(ents, d)`. So a read through such a `Save` is the read before it, or `none`.
+1. `gStep G (.save h es, true)`: as now when `walFoldChkFrom G [.save h es]` succeeds; when it fails, `some G` if
+   `h` is the zero hard state, `es ≠ []` and every `e ∈ es` has `G.last + 1 < e.Index` ("a dropped torn `Save`"),
+   else `none`. `remask` unchanged (marks only snapshot records). `tRestartG I` of an image ending in a received
+   record filtered by `I`'s commit and its torn `Save` then succeeds, at the prefix's state.
+2. `gFold_remask_filter`/`gFold_readsBack` weaken to: guide `some σ` ⇒ the read is `none`, or `some R` with the old
+   relation. Consumers need the read's success anyway: `tSim_readsBack`/`tSim_restart` from `walReadAllOk` (which
+   gives `walRead I ≠ none`, as `readAll_bad`'s old proof used), `tSim_restartRead` from `walRead I = some`.
+   `tSim_img` loses its first disjunct (`readAll_bad`, `walRead_bad`, GoodImg's second form all go: the torn image
+   is a guide with the drop step).
+3. The catch: a later image of `P ++ T ++ B` (`T` = the record `m` and the torn `es`, `B` disciplined from the
+   restart's read `σ1`) whose commit reaches `m` keeps the record: the remasked fold `R` applies `walSaveSnap _ m`
+   (`m > last`: entries cleared, base `m`) and appends `es` (they fold from base `m`: the torn prefix of a `recv`
+   step's `Save`), while the guide (at `σ1`) dropped them. `SRel R G` (`R.ents = G.ents.drop (R.b - G.b)`) fails:
+   `R` holds `es` above `G.last`. `SRel` needs a junk mode: `R.hs = G.hs`, `G.last < R.b`, `R.ents` = the junk
+   (any list folding from base `R.b`), cleared at the next entry at or below `R.b`. `B`'s first entry is `≤ σ1.last
+   + 1 ≤ m` (`tDSave`: entries contiguous from at most `last + 1`), so `R` leaves the junk mode there (`readEnt` at
+   or below the base: `([], false)`, then `SRel` with `R.ents = []`, `G.last ≤ R.b`). `save_rel`, `snap_rel`
+   (`own`: `≤ commit < m`, below `R.b`: no effect; `recv` above `G.last`: both bases move) and the final read
+   (`walReadsBack` only needs `some`) must carry the junk mode. A guide-level alternative (mark the record and its
+   `Save` together, the guide applying the record when kept) moves the same problem into `TDisc.img` (`B` is
+   disciplined from `σ1`, not from `walSaveSnap σ1 m`).
+`tSimAt`'s shape is unchanged (`A` may now end in such a `T`); `TDisc`, `GoodImg` (first form only) as before.
