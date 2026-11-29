@@ -247,3 +247,23 @@ compared by message).
    conditional). Estimate ~0.5 session plus a `RunStore`/`RunStoreLinked` rebuild. Needs the coordinator's go.
 3. Next: the coordinator's decision on C1 (the tracker above, with the ledger text amended to say so); then
    step (3), `storeDoOk`'s post from `PendD` + `Do.spec_svc` (needs the store's wire, T1).
+
+## K10-6 (2026-11-29)
+
+1. C1 decided by etcd-grove-03 (K10-5's tracker). Ledger entry `notes/specs-only/ledger.md` "2026-11-29 · `distS`"
+   (commit 7ca1b2cf80, before the edit); DESIGN §6 amended (`/shared/tmp/k10/DESIGN-K10-0.md`, scratch).
+2. Implemented in `RunStore.lean` (commit 8e0603a1e2; `lean-check -a` 0 errors): `rawSet γr` (`0 ↪[γr]□ 0`),
+   `rawLostInv γr u` (`∃ v M, ownBool u v ∗ ghostMapAuth γr 1 M ∗ ⌜v = false → M = ∅⌝ ∗ (⌜M = ∅⌝ ∨ rawSet γr)`;
+   the last conjunct, a form decided, lets a second `Store(true)` hand out the witness again), `rawSet_mint`,
+   `rawSet_refute`, `wp_Bool_Store_raw` (post `rawSet γr`), `wp_Bool_Load_raw` (pre `R ∨ rawSet γr`, `R`
+   persistent; post `⌜v = false⌝ -∗ R`), `distPlain` (`k8setcd3S`'s pure part) with `distPlain_of`; `distS g0 γr`'s
+   `ioOk := distPlain ∗ (k8setcd3S.ioOk ∨ rawSet γr) ∗ ⌜…⌝`; `distS_opsIoOk_k8s` now gives `opsIoOk k8setcd3S ∨
+   rawSet γr`. The three `RawOK = false` arms take the right disjunct with the minted witness, the `true` arms the left.
+   The old `wp_Bool_Store_inv`/`wp_Bool_Load_inv` (unused) removed. `RunStore.wp_proof`'s signature, `RunStore.spec`,
+   `storeDoOk` unchanged; `RunStoreLinked` untouched (it is the only leaf above `RunStore`).
+3. Build of record (fk-lean1, `fklean1-check.sh`, at 8e0603a1e2): `RunStoreLinked` (the only leaf above `RunStore`;
+   no TopLevel/Results imports it yet), "Build completed successfully (12575 jobs)", log `/shared/tmp/k10/k10-6-build.log`.
+   No statement text outside `RunStore.lean` changed (`git diff --stat e1caa8581d`: RunStore.lean, ledger.md, this file).
+4. **K10 paused for T1: next is `storeDoOk`'s post via the store's wire** (DESIGN §3/§6 step 3: the raw half becomes
+   `⌜so.RawOK' = false⌝ ∨ k8setcd3S.ioOk …`; `RunStore`'s `RawOK = false` arms then get `distPlain` from the new
+   post instead of `distPlain_of Hio3`, nothing else).
