@@ -21,11 +21,8 @@ public import SpecPlan.Spec.PkgInit.go_uber_org.zap
 public import SpecPlan.Spec.PkgInit.google_golang_org.grpc
 public import SpecPlan.Spec.PkgInit.go_etcd_io.etcd.client.v3.kubernetes
 public import SpecPlan.Spec.PkgInit.github_com.mit_pdos.etcd_grove.examples.lib.lintest
-public import Perennial.Proof.errors.Base
 public import SpecPlan.Spec.PkgInit.k8s_io.apimachinery.pkg.api.errors
 public import SpecPlan.Spec.PkgInit.k8s_io.apimachinery.pkg.apis.«meta».v1
-public import SpecPlan.Spec.PkgInit.k8s_io.apimachinery.pkg.runtime
-public import SpecPlan.Spec.PkgInit.k8s_io.apimachinery.pkg.types
 public import SpecPlan.Spec.PkgInit.k8s_io.apimachinery.pkg.watch
 public import SpecPlan.Spec.PkgInit.k8s_io.apiserver.pkg.storage
 

@@ -524,7 +524,7 @@ history counted by an Observer); store API servers are `nvStoreNode` (StoreNode 
 - Bounds: `etc/bounds-allow.txt` entry for `ConnectRetry`/`AwaitCluster` (`newClient`'s `threadBound ≤ 2^30`, passed on,
   as the other client-machine helpers); `etc/bounds-check.py --check` ok.
 
-### START HERE (K12a-8 handoff, 2026-11-29): D2, approved by Upamanyu (coordinator-E, #50 20:38Z)
+### (Done by K12a-9) K12a-8 handoff, 2026-11-29: D2, approved by Upamanyu (coordinator-E, #50 20:38Z)
 
 D1, D3 and the bounds fix are committed (0c62193382; build of record below). D2 is not started. Its steps:
 1. Ledger first (`notes/specs-only/ledger.md`): a new entry "D2: the store wire without `Raw`", decision "approved by
@@ -543,3 +543,47 @@ D1, D3 and the bounds fix are committed (0c62193382; build of record below). D2 
 5. `k8s_robust_nocrash.spec`'s header: panic list (no Raw mention left); Lean text unchanged.
 6. One build of record of everything affected (`etc/importers.py --leaves --git 326008a793`), `etc/tier-check.py
    --check`, `etc/bounds-check.py --check`.
+
+### K12a-9 (2026-11-29): D2, the store wire without `Raw`
+
+Approved by Upamanyu via coordinator-E (#50, 20:38Z); ledger "2026-11-29 · D2" supersedes T1's.
+
+1. Go (commit 775925c78c): `storecodec.go` sends the driver's `Output` without its `Raw` (the orchestrator's
+   `StoreOut.Out.Raw` is the empty `Raw`); deleted: `encRaw`/`decRaw`, `encObject`/`decObject`, `encErr`/`decErr`,
+   `encStatus`/`decStatus`, `encOptI64`/`decOptI64`, `errOtherWire`, the `raw*` tags (the encoder's typed-nil guards
+   go with them); imports `errors`, `runtime`, `types` gone. `compacted(raw)` stays on the API server
+   (`EncStoreOut`) with its typed-nil guards (it reads the store's real answer). Tests: `TestStoreCodec` checks 200
+   random outputs (all fields, a non-empty `Raw`) decode to themselves without `Raw`, not `Compacted`, and an extended
+   encoding is refused, plus the `Compacted` cases (now with the three typed nils, `false`); `rawshapes_test.go`
+   (`TestRawShapesReal`/`Constructed`) deleted: it tested only the `Raw` round trip (its `driverEOther` check was a
+   claim about which errors the wire did not carry, moot now); `TestNonVacuity` loses its RawLost column (node logs
+   now one field, `Compacted`). `go vet`, `go test ./` pass (`/shared/tmp/k12a/gotest.log`).
+2. Retranslated on fk-lean1 (`etc/goose.py --project k8s-dist --perennial ~/eg/perennial-284d1037f`), then
+   `etc/gen-init.py` (dist `Init`, `InitLinked`, `PkgTable`) and `etc/gen-specs-pkginit.py` (the dist PkgInit);
+   `--check` of all three clean.
+3. Lean. `storeDoOk` (`RunStoreDefs.lean`, a premise of `RunStore.spec`: exported text), one conjunct of the
+   triple's post changes. **Before:**
+   ```
+           (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut so.Out') ∗
+   ```
+   **After:**
+   ```
+           ⌜storeIoOk g0 x so.Out'⌝ ∗
+   ```
+   with the new definition (same file):
+   ```
+   def storeIoOk (g0 : HSt) (x : Input) (y : Output) : Prop :=
+     (x.Kind' = W64 5 → y.Err' ≠ W64 4 ∧ ∀ n, parseRVD x.MinRV' = some n → uint.Z n < 2 ^ 63) ∧
+       GenInA x ∧ FloorOk g0.st.rv x
+   ```
+   i.e. `k8setcd3S.ioOk`'s pure conjunct (`MDefs.lean:411-413`) at `i = boxIn x`, `o = boxOut so.Out'`, without
+   its two separating conjuncts `(⌜x.Kind' = W64 5 ∨ plainOut y = otherL⌝ ∨ k8s_correctness.rawOk x y) ∗
+   (⌜x.Kind' ≠ W64 5⌝ ∨ k8s_correctness.wrawOk g0.st.rv x y)` (`MDefs.lean:414-415`). The post asked of the API
+   servers is weaker, so `RunStore.spec` is stronger. `storeIoOk_of_k8s` (`k8setcd3S.ioOk (boxIn x) (boxOut y) ⊢
+   ⌜storeIoOk g0 x y⌝`) is there for K10 step 3. `k8setcd3S` itself (shared with `k8s_robust_single_process`) is
+   unchanged. `RunStore.lean`: `distS`'s `ioOk` is now `⌜∃ x y, i = boxIn x ∧ o = boxOut y ∧ storeIoOk g0 x y ∧
+   RevsBelow x y ∧ …⌝` (no `k8setcd3S.ioOk` half); `distS_opsIoOk_pure` and the apply closure's three exits follow.
+   `RunStore.spec`'s own text, `RunStoreLinked.lean`, `StoreFire`'s `linUD` (still `k8setcd3S.ioOk`, which gives
+   `storeIoOk`) unchanged; `realCheck_of_shared` takes `opsIoOk (k8setcd3S g0)` itself: unaffected.
+4. `k8s_robust_nocrash.spec`: Lean text and docstring unchanged (D1 already left the panic list without any `Raw`
+   or wire mention: porcupine on `SharedModel` and the compacted check; the compactor's `CheckLog`).

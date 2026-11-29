@@ -10,7 +10,6 @@ variable).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.Base
-public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
 public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.sync.Link
@@ -31,8 +30,6 @@ public import Proof.go_uber_org.zap.Init
 public import Proof.google_golang_org.grpc.Init
 public import Proof.k8s_io.apimachinery.pkg.api.errors.Init
 public import Proof.k8s_io.apimachinery.pkg.apis.meta.v1.Init
-public import Proof.k8s_io.apimachinery.pkg.runtime.Init
-public import Proof.k8s_io.apimachinery.pkg.types.Init
 public import Proof.k8s_io.apimachinery.pkg.watch.Init
 public import Proof.k8s_io.apiserver.pkg.storage.Init
 public import Proof.github_com.prometheus.client_golang.prometheus.Registry

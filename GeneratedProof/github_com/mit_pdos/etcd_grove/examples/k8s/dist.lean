@@ -2,7 +2,6 @@
 module
 
 public import Perennial.Proof.ProofPrelude
-public import Perennial.GeneratedProof.errors
 public import Perennial.GeneratedProof.fmt
 public import GeneratedProof.github_com.anishathalye.porcupine
 public import GeneratedProof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client
@@ -19,8 +18,6 @@ public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.google_golang_org.grpc
 public import GeneratedProof.k8s_io.apimachinery.pkg.api.errors
 public import GeneratedProof.k8s_io.apimachinery.pkg.apis.«meta».v1
-public import GeneratedProof.k8s_io.apimachinery.pkg.runtime
-public import GeneratedProof.k8s_io.apimachinery.pkg.types
 public import GeneratedProof.k8s_io.apimachinery.pkg.watch
 public import GeneratedProof.k8s_io.apiserver.pkg.storage
 public import Perennial.GeneratedProof.strconv
