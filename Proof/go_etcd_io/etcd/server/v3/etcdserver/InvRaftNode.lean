@@ -2359,7 +2359,7 @@ def rnStopImage (γ : RNNames GF) : IProp GF :=
     ∃ (S : RaftState) (σ : StorContents) (sent : List toApply) (L : List EntryModel),
       raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
       sspscProducer γ.ap sent ∗ monoListIdxOwn γ.cum sent.length L ∗
-      ⌜StorageHolds S σ ∧ σ.b ≤ (γ.pre ++ L).length ∧ (γ.pre ++ L).length ≤ σ.commit ∧
+      ⌜StorageHoldsHF S σ ∧ σ.b ≤ (γ.pre ++ L).length ∧ (γ.pre ++ L).length ≤ σ.commit ∧
         -- (S1) the restart point's backend log at or below the records' commit (`rnRestartOk_a0_le`)
         γ.a0.length ≤ σ.commit⌝ ∗
       -- (R2d, Q14 (a), DRAFT) the records' snapshot certificate (`rnDur_take`'s)
@@ -2454,7 +2454,7 @@ theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryMo
     ⊢ isRNApplyc E γ c -∗ rnDoneEsc γ -∗ rnStopClaim γ -∗ rnApplyTok γ A -∗ £ 1 -∗ £ 1 ={⊤}=∗
       (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ ∃ (S : RaftState) (σ : StorContents),
         raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
-        ⌜StorageHolds S σ ∧ σ.b ≤ (γ.pre ++ A).length ∧ (γ.pre ++ A).length ≤ σ.commit ∧
+        ⌜StorageHoldsHF S σ ∧ σ.b ≤ (γ.pre ++ A).length ∧ (γ.pre ++ A).length ≤ σ.commit ∧
           γ.a0.length ≤ σ.commit⌝ ∗
         walSnapCert γ.node.cl σ ∗
         (∃ l', isCommittedLogLb γ.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝) := by

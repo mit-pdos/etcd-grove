@@ -123,6 +123,12 @@ theorem stOf_c0 (R : AntSim.RunCfg) : ApiImpl.stOf (Membership.simple R.voters0)
   show cfgStateC (CfgM.simple R.voters0 ∅) = _
   rw [cfgStateC_simple]; rfl
 
+/-- (2026-11-29) A disk's contents restart at their own hard state (`StorContents.rhs`): the base is
+`base0`, below any commit. -/
+theorem diskContents_rhs (dk : AntSim.DurW) : (diskContents dk).rhs = (diskContents dk).hs :=
+  StorContents.rhs_of_le _ (by
+    show uint.nat base0.index' ≤ _; have : uint.nat base0.index' = 0 := rfl; omega)
+
 /-- **The restart state is the Sim's `RestartR`** at the disk `dk`, nothing applied, the initial
 configuration. -/
 theorem startR_restart (dec : CCDec) (R : AntSim.RunCfg) {D : RaftState} {dk : AntSim.DurW}
@@ -130,7 +136,8 @@ theorem startR_restart (dec : CCDec) (R : AntSim.RunCfg) {D : RaftState} {dk : A
   obtain ⟨-, -, ht, hv⟩ := storageHolds_disk h
   have h3 := h.2.2.1
   simp only [diskContents] at h3
-  refine ⟨ht, hv, rfl, h3.symm, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, stOf_c0 R,
+  refine ⟨ht, hv, by simp only [startR, restartR, restartP, diskContents_rhs]; rfl, h3.symm, rfl, rfl,
+    rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, stOf_c0 R,
     by simp [cfgFold, cfgFoldFrom], Nat.zero_le _, rfl⟩
 
 /-- The restart state's log terms are at most its term, when the disk's are. -/
