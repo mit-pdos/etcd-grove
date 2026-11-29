@@ -317,6 +317,128 @@ theorem optsAt_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.noE
   iexists v'; iframe Hv'; ipureintro
   exact ⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩
 
+
+/-! ### (G1 (β), the crash-mode `New`) The options with their sync fields known -/
+
+/-- **`optsAt` with `NoSync` and `NoGrowSync` known** (`ns`, `ngs`): what bbolt's crash-mode `Open`
+(`Open.specC`, its `optsAtSyncs`) needs, which `optsAt` forgets. -/
+def optsAtS (l : Loc) (dq : DFrac) (o : OptsM) (ns ngs : Bool) : IProp GF :=
+  iprop(∃ v : go_etcd_io.bbolt.Options, l ↦{dq} v ∗ ⌜optsVal v o ∧ v.NoSync' = ns ∧ v.NoGrowSync' = ngs⌝)
+
+theorem optsAtS_optsAt (l : Loc) (dq : DFrac) (o : OptsM) (ns ngs : Bool) :
+    optsAtS (GF := GF) l dq o ns ngs ⊢ optsAt l dq o := by
+  unfold optsAtS optsAt
+  iintro ⟨%v, Hv, %hv⟩
+  iexists v; iframe Hv; ipureintro; exact hv.1
+
+/-- The `NoSync` field, from `optsAt`: storing `y` records it (`NoGrowSync` as it was). -/
+theorem optsAt_noSyncS (l : Loc) (o : OptsM) :
+  optsAt (GF := GF) l (DFrac.own 1) o ⊢
+    ∃ x : Bool, structFieldRef go_etcd_io.bbolt.Options go!"NoSync" l ↦ x ∗
+      (∀ y : Bool, structFieldRef go_etcd_io.bbolt.Options go!"NoSync" l ↦ y -∗
+        ∃ g : Bool, optsAtS l (DFrac.own 1) o y g) := by
+  unfold optsAt optsAtS
+  iintro ⟨%v, Hv, %hv⟩
+  obtain ⟨fl, hfl, hb, h1, h2, h3⟩ := hv
+  icases (bbolt.optsPt_eq l v _).1 $$ Hv with
+    ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, -⟩, %Hnn⟩
+  iexists _; iframe H11; iintro %y H11; iexists v.NoGrowSync', { v with NoSync' := y }
+  isplitl; · iapply (bbolt.optsPt_eq l _ _).2; iframe; ipureintro; exact Hnn
+  ipureintro; exact ⟨⟨fl, hfl, hb, h1, h2, h3⟩, rfl, rfl⟩
+
+/-- The `NoGrowSync` field: storing `y` records it. -/
+theorem optsAtS_noGrowSync (l : Loc) (o : OptsM) (ns g : Bool) :
+  optsAtS (GF := GF) l (DFrac.own 1) o ns g ⊢
+    ∃ x : Bool, structFieldRef go_etcd_io.bbolt.Options go!"NoGrowSync" l ↦ x ∗
+      (∀ y : Bool, structFieldRef go_etcd_io.bbolt.Options go!"NoGrowSync" l ↦ y -∗
+        optsAtS l (DFrac.own 1) o ns y) := by
+  unfold optsAtS
+  iintro ⟨%v, Hv, %hv⟩
+  obtain ⟨⟨fl, hfl, hb, h1, h2, h3⟩, hns, -⟩ := hv
+  icases (bbolt.optsPt_eq l v _).1 $$ Hv with
+    ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, -⟩, %Hnn⟩
+  iexists _; iframe H2; iintro %y H2; iexists { v with NoGrowSync' := y }
+  isplitl; · iapply (bbolt.optsPt_eq l _ _).2; iframe; ipureintro; exact Hnn
+  ipureintro; exact ⟨⟨fl, hfl, hb, h1, h2, h3⟩, hns, rfl⟩
+
+/-- The `Mlock` field (`optsAt_mlock`), keeping the sync fields. -/
+theorem optsAtS_mlock (l : Loc) (o : OptsM) (ns ngs : Bool) :
+  optsAtS (GF := GF) l (DFrac.own 1) o ns ngs ⊢
+    ∃ x : Bool, structFieldRef go_etcd_io.bbolt.Options go!"Mlock" l ↦ x ∗
+      (structFieldRef go_etcd_io.bbolt.Options go!"Mlock" l ↦ false -∗
+        optsAtS l (DFrac.own 1) o ns ngs) := by
+  unfold optsAtS
+  iintro ⟨%v, Hv, %hv⟩
+  obtain ⟨⟨fl, hfl, hb, h1, h2, h3⟩, hns, hngs⟩ := hv
+  icases (bbolt.optsPt_eq l v _).1 $$ Hv with
+    ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, -⟩, %Hnn⟩
+  iexists _; iframe H13; iintro H13; iexists { v with Mlock' := false }
+  isplitl; · iapply (bbolt.optsPt_eq l _ _).2; iframe; ipureintro; exact Hnn
+  ipureintro
+  obtain ⟨b1, b2, b3, b4, -, b6⟩ := hb
+  exact ⟨⟨fl, hfl, ⟨b1, b2, b3, b4, rfl, b6⟩, h1, h2, h3⟩, hns, hngs⟩
+
+/-- The `Timeout` field (`optsAt_timeout`), keeping the sync fields. -/
+theorem optsAtS_timeout (l : Loc) (o : OptsM) (ns ngs : Bool) :
+  optsAtS (GF := GF) l (DFrac.own 1) o ns ngs ⊢
+    ∃ x : time.Duration, structFieldRef go_etcd_io.bbolt.Options go!"Timeout" l ↦ x ∗
+      (∀ y : time.Duration, structFieldRef go_etcd_io.bbolt.Options go!"Timeout" l ↦ y -∗
+        optsAtS l (DFrac.own 1) { o with timeout := y } ns ngs) := by
+  unfold optsAtS
+  iintro ⟨%v, Hv, %hv⟩
+  obtain ⟨⟨fl, hfl, hb, h1, h2, h3⟩, hns, hngs⟩ := hv
+  icases (bbolt.optsPt_eq l v _).1 $$ Hv with
+    ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, -⟩, %Hnn⟩
+  iexists _; iframe H1; iintro %y H1; iexists { v with Timeout' := y }
+  isplitl; · iapply (bbolt.optsPt_eq l _ _).2; iframe; ipureintro; exact Hnn
+  ipureintro; exact ⟨⟨fl, hfl, hb, rfl, h2, h3⟩, hns, hngs⟩
+
+/-- The `Logger` field (`optsAt_logger`), keeping the sync fields. -/
+theorem optsAtS_logger (l : Loc) (o : OptsM) (ns ngs : Bool) :
+  optsAtS (GF := GF) l (DFrac.own 1) o ns ngs ⊢
+    structFieldRef go_etcd_io.bbolt.Options go!"Logger" l ↦ (o.logger : go_etcd_io.bbolt.Logger) ∗
+      (∀ y : go_etcd_io.bbolt.Logger, structFieldRef go_etcd_io.bbolt.Options go!"Logger" l ↦ y -∗
+        optsAtS l (DFrac.own 1) { o with logger := y } ns ngs) := by
+  unfold optsAtS
+  iintro ⟨%v, Hv, %hv⟩
+  obtain ⟨⟨fl, hfl, hb, h1, h2, h3⟩, hns, hngs⟩ := hv
+  icases (bbolt.optsPt_eq l v _).1 $$ Hv with
+    ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, H13, H14, H15, -⟩, %Hnn⟩
+  obtain ⟨b1, b2, b3, b4, b5, b6⟩ := hb
+  rw [show (o.logger : go_etcd_io.bbolt.Logger) = v.Logger' from b4.symm]
+  iframe H14; iintro %y H14; iexists { v with Logger' := y }
+  isplitl; · iapply (bbolt.optsPt_eq l _ _).2; iframe; ipureintro; exact Hnn
+  ipureintro; exact ⟨⟨fl, hfl, ⟨b1, b2, b3, rfl, b5, b6⟩, h1, h2, h3⟩, hns, hngs⟩
+
+/-- **The options of a syncing `Open`, as bbolt's** (`optsAt_bolt` with the sync fields off): bbolt's
+`optsAtSyncs`, for its crash-mode `Open.specC`. -/
+theorem optsAtS_bolt (l : Loc) (dq : DFrac) (o : OptsM) (hok : o.ok) (hne : o.noErr) :
+    optsAtS (GF := GF) l dq o false false ⊢ ∃ f : w64, ⌜(o.toBolt false f).ok⌝ ∗
+      bbolt.optsAtSyncs l dq (o.toBolt false f) ∗
+      (bbolt.optsAtSyncs l dq (o.toBolt false f) -∗
+        ∃ x : w64, optsAt l dq { o with initialMmapSize := x }) := by
+  unfold optsAtS bbolt.optsAtSyncs
+  iintro ⟨%v, Hv, %hv⟩
+  obtain ⟨⟨f, hf, hb, h1, h2, h3⟩, hns, hngs⟩ := hv
+  iexists f
+  isplitr
+  · ipureintro
+    obtain ⟨k1, k2, k3, k4⟩ := hok
+    exact ⟨k1, k2, k3, rfl, hf, k4⟩
+  isplitl [Hv]
+  · iexists v; iframe Hv; ipureintro
+    obtain ⟨n1, n2, n3⟩ := hne
+    refine ⟨hb, ⟨?_, ?_, ?_⟩, hns, hngs⟩
+    · rw [h1]; exact n1
+    · rw [h2]; exact n2
+    · rw [h3]; exact n3
+  iintro ⟨%v', Hv', %hv'⟩
+  obtain ⟨hb', ⟨n1', n2', -⟩, -⟩ := hv'
+  iexists v'.InitialMmapSize'
+  unfold optsAt
+  iexists v'; iframe Hv'; ipureintro
+  exact ⟨f, hf, hb', by rw [n1', hne.1], by rw [n2', hne.2.1], rfl⟩
+
 end preds
 
 

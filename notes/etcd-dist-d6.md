@@ -1849,7 +1849,7 @@ srvCrashImage γ' ρo id dd` (`InvCrashImage.lean`).
 | T5 the WAL's files | `walFilesC` at `L'` from `walCrashWal`, the old `walDiskAtI`/`walSyncedLb`/`walNamed` | `walFilesC_crash` (`storage/WalRecsCrash.lean`); `walInv_crash` (`storage/wal/Crash.lean`, premise `Q → W1`); `walBootCrash` (`BootCrash.lean`) | **proved** |
 | T5 read facts | `walReadFacts σ` | `walReadFacts_of_take`; T2's post already carries it | **proved** |
 | T6 snapshot directory | `snapDirKeep` at `L'` | `snapDir_crash.law` / `snapDir_crash_law_holds` (`SnapDirCrash.lean`) | **proved**, with two premises owed by T7: `lookupH R V' sd = some (.dir J)` and `snapDirKept R V' sd` (item 2 below) |
-| A1 bbolt after a power loss | `bbolt.fileHoldsM i0 D'`, `D' ∈ {Dl, Dn, pd}` | `backend.dbCrash` (C-I1, `storage/backend/CrashInterim.lean`) | **interim axiom** (reviewed six times), premise `Q → BoltCrashWhole (· = i0)`; its record `dbCrashKeep` is made by `dbCrashKeep_new` at boot, used by no run yet |
+| A1 bbolt after a power loss | `bbolt.fileHoldsM i0 D'`, `D' ∈ {Dl, Dn, pd}` | `backend.dbCrash` (C-I1, `storage/backend/CrashLaws.lean`) | **proved** (2026-11-26, the C-I1 swap: the six interim axioms are theorems of bbolt's crash proof; `dbCrash` now concludes `fileHoldsMDur`, which `fileHoldsMDur_holds` weakens to `fileHoldsM`), premise `Q → BoltCrashWhole (· = i0)`; its record `dbCrashKeep` is made by `dbCrashKeep_new` at boot, used by no run yet |
 | `Q`'s premise | `Q → W1 walCodec` and `Q → BoltCrashWhole I` | `etcdCQ` (`etcdstart/FsExts.lean`) has `W1` only | **open**: `BoltCrashWhole` accepted for the packet, not yet in `etcdCQ`; T7's theorem takes `hQ` |
 | the backend's image across a crash | for each of `Dl`, `Dn`, `pd`: a committed prefix `A` with `i = ai0 + |A|`, `imageRestAt`, `imageStOk`, `mvccImage`, `confAt i m`, `srvRLogLb A`, `σ.b ≤ i`, `bootLen ≤ i` (all of `srvCrashImageAt`'s backend rows) | none: the apply thread's commits must deposit them beside `dbCrashKeep` (an invariant of the run, "D6.4") | **open, no task owns it** (proposed T10 below) |
 | the backend file's name after the crash | `Named V'.now i0` and `config.backendPathOf dd` naming `i0` in `V'` (`backend.fileHolds`) | the name's commit (`dbOpts`, the WAL's first directory sync, the fork's syncs after the renames; `renamedDur` from `OpenSnapshotBackend`, not persistent as stated: add the instance) | **open** (C-I1's note: "the caller derives which inode `path` names from the file extension's crash facts") |
@@ -3929,3 +3929,116 @@ mechanical fallout. Not committed: gen-init's output (so `gen-init --check` fail
 Not done: build, gates, tcb, vocabulary diff. Options: (1) the lead merges this branch into `etcd-safe-keepfix` (whose (c)
 step 1 fixes both) and builds there; (2) a fork commit without fix (c) (`d26dd5da6` + crash line + `251a430ce..01b0497d0`,
 t10s3b-a's level), whose retranslation should leave `Code/` unchanged, built here as the mechanical sync.
+
+## G1: the crash-mode backend (2026-11-28, branch `etcd-safe-g1/2026-11-28`; the etcd_safe owner)
+
+**Decision 4a (i)** (coordinator-E, #50 2026-11-28 18:01Z, on 7243464126): bbolt's crash record `dbCrashKeep γ.db i0 Dl Dc`
+(C-I1) lives **inside the backend's own commit invariant**, in place of `dbHalf`, with the client payload `KB Dl Dc`
+beside it; not in the slot's `Kb` (P5s §2.4 / B4 §9's text, superseded). Why: commits stay backend-internal, so the
+apply path's specs are instances; under (ii) every commit spec would thread an atomic update to an outside invariant.
+Consequences for P5s: `Close` (W5's `DB.Close.specC`) reaches the record in the invariant (a stopping commit keeps it
+there beside `bStopped`); `kbClose.law` moves the slot's phase from `Close`'s post.
+
+**The shape** (`storage/backend/InvBackend.lean`, "The crash mode"):
+- `BMode hlc GF`: `plain` or `crash i0 KB hlc_eq hKBt hKB` (the crash laws' `hlc = hasLC`, the payload timeless,
+  its step law `kbStepK`: T10's `kbStep.law` without the batch lock's view; a payload reading the committed data
+  will add it).
+- `cmtBodyK`/`cmtInvK`: the record at the committed data with the payload, the readers' bound and the
+  registrations, or `bStopped` with the record kept. `cmtInvM md` dispatches.
+- **One body**: `isBackendX γ P W Pk b C` (the old text, the commit invariant `C` its last conjunct);
+  `isBackend γ P W Pk b (md := .plain) := isBackendX … (cmtInvM … md)`. Every spec stating `isBackend γ P W Pk b`
+  is the plain one; the projection lemmas take any mode.
+- Stop: `stopOutM md S` (plain `dbHalf`, crash nothing), `bDBOutGM`/`bDBOutM` (`bDBOutG`/`bDBOut` at `plain`).
+
+**The pattern for specs**: `X.specM (md)` is `X.spec`'s text at `isBackend … md` (and `bDBOutGM`/`stopOutM`
+where the stop hands the half out); `X.wp_proofM md` the one proof, over its callees' `specM md`; `X.spec` keeps
+its text and `X.wp_proof` is derived at `.plain` (`simpa` over the unfolded abbrevs), so `Link.lean` is unchanged.
+The edit is mechanical (one per spec: copy the abbrev and the theorem, add `md`, convert the callee hypotheses).
+
+**Done (VM builds, through the backend's and the server's Links)**:
+- `CommitK.lean`: `cmtK_commitAU` (bbolt's versioned commit update through the record: `_take`, `Tx.Commit` at
+  ν+1, `_putStep`, `_putSame` on abort, the payload stepped), `cmtK_stopAU`, `cmtK_arm_noop`.
+- In either mode: `batchTx.commit` (its glue by cases on the mode), `batchTxBuffered.unsafeCommit`, `.commit`,
+  `.Unlock` (`unlock_coreC`), `.Commit` (+`specCnt`), `.CommitAndStop`, `backend.ForceCommit`, the lock and
+  unsafe-operation specs and wrappers (35 specs in all).
+
+**Left** (in order): `backend.Snapshot` and `RegSnap` (they read or register in the invariant: a crash branch
+like the commit's); the stop path (`bDoneEsc`/`isStopChans` over `bDBOutM`, `backend.run`, `backend.Close` over W5,
+whose branch is not on this line yet); the crash-mode open (`dbCrashKeep_new`; D-B4-5 (b) first: derive the write
+transaction and inode without changing `OpenBackend`'s axiom post); the specs above the backend that name
+`isBackend` (schema, lease, etcdserver). **Retire the default** once every user is in crash mode (coordinator-E):
+the opens then choose the mode.
+
+**G1 state at 2026-11-28 ~19:35Z** (`etcd-safe-g1/2026-11-28` @ `74be5093f9`; full build 31211 jobs, `tcb-report
+--check` 364/0/90 unchanged). Generic in the mode, with crash-mode proofs: the commit chain (`batchTx.commit`,
+`batchTxBuffered.unsafeCommit`/`commit`/`Unlock`/`Commit`(+`specCnt`)/`CommitAndStop`, `backend.ForceCommit`),
+the lock and unsafe-operation specs and wrappers, the readers, `backend.Snapshot` (crash read through a quarter of
+the record's half: `snapGlue_DBBeginK`; `reg_registerK`), the stop escrow (`bDoneEscX`/`M`, `isStopChansAtM`/`M`)
+and `backend.run`. 50 backend specs carry a `specM`.
+
+**Blocked:**
+- `backend.Close`'s crash case: bbolt's W5 (`DB.Close.specC`, `bbolt-crash-w5/2026-11-26` @ `192e4d1b1c`) moves the
+  bbolt fork pin; not on this line (asked kaashoek, #50 7244325543).
+- The crash-mode open: `dbCrashKeep_new` needs `dbOpts γ` = `boltSyncs γ`, which no proved spec gives (bbolt's
+  `Open.spec` post lacks it; `dbFixed` keeps `∃ x, db.NoSync ↦□ x`). Proposal (#50 7244576244): bbolt's `Open` post
+  gains `⌜o.NoSync' = false ∧ o.NoGrowSync' = false⌝ -∗ boltSyncs γ`; then a crash-mode `New` allocates `cmtInvK`;
+  then `OpenBackend`'s axiom post gets its crash variant (packet + review), its `dbOpts` conjunct becoming `New`'s.
+
+**Open design question, above the backend.** `mvcc.mvccBackend` embeds `backend.isBackend d.γB d.P (lateW d.gx) Pk
+d.be` (plain), and the mvcc and apply layers state `mvccBackend`. The binder pattern (`specM md`) would reach
+hundreds of specs there. Two cheaper routes, to decide before going up:
+- (α) the mode as a field of mvcc's storage record `KBReal` (`d.md`), `mvccBackend`'s `isBackend … d.be d.md`: no
+  mvcc spec changes; `KBReal`'s uses that compare records need checking (an `IProp`-valued field).
+- (β) `isBackend` holds `∃ md, cmtInvM md` plus a persistent ghost tag of the mode (`Option Ino`, data), so no spec
+  anywhere names the mode; only the proofs that open the commit invariant case on it (done above), and the stop's
+  posts become `bDBOutGM` under the tag. The backend layer's `specM` would then collapse back to one spec each.
+(β) is the smaller end state (no second view at all, the clean-end-state rule); (α) keeps today's work as is.
+
+**Decided (β)** (kaashoek, #50 2026-11-28 19:32Z, on 7244589632; T7's `memberBackend.law` takes the payload from the
+run's keep `KeepB`, i.e. the opener's `cmtInvK`, never from `isBackend`). **Plan for the rework** (next session):
+1. **The tag:** a persistent ghost `bModeTag γ (t : Option Fs.Ino)` (`none` plain, `some i0` crash). Candidate name: extend the
+   registry's discarded `cmtNames γ gm gc` (`γ.txb`) to a triple with the tag's name, so `BNames` is unchanged.
+2. **`isBackend γ P W Pk b := isBackendX … (∃ md, cmtInvM md ∗ bModeTag γ (tagOf md))`**: no mode argument; drop
+   every `specM`/`wp_proofM` (each spec back to one text, its proof the generic one, which already cases on the
+   mode inside the glue lemmas: `kvGlue_Tx__Commit_kvM`, `cmt_arm_noopM`, `snapGlue_DBBeginM`, `reg_registerM`).
+3. **The stop's posts:** `stopOut γ S := ∃ t, bModeTag γ t ∗ (if t = none then dbHalf γ.db S else True)` in place of
+   `dbHalf`/`stopOutM` (`batchTx.commit`'s stop arm, `bDBOutG`, `bDoneEsc`, `CommitAndStop`, `run`).
+4. **Checks before the rework (kaashoek's conditions):** every graceful opener (the no-crash server, mvccfull,
+   tests) keeps its `bModeTag γ none` from the open, so that a graceful `Close` takes `dbHalf` back; `HardStop.specG`'s
+   escrow; `Close` cases on the tag (plain: today's proof; crash: W5).
+5. **Trust listing at landing:** the axioms whose posts state `isBackend` (`storage.OpenBackend`, `newPostK`'s users,
+   `NewServer_dist`, ...) keep their text but its definition changes (an existential inside): list them for coordinator-E
+   as changed vocabulary.
+
+**G1 (β) state at 2026-11-29 ~00:30Z** (`etcd-safe-g1/2026-11-28`):
+- **Step 1** (`e523ed81c3`): the tag's name in the registry (`cmtNames`: `(gm, gc, gt)`), `bModeTag`, `bModeTag_agree`.
+- **Step 2** (`a64e1d7169`; full build green, tcb 364/0/90):
+  - `isBackend := isBackendX … (∃ md, cmtInvM md ∗ bModeTag γ md.tagOf)`;
+  - every `specM`/`wp_proofM` collapsed: one spec and one proof each;
+  - the stop's posts are by the tag (`∃ t, bModeTag γ t ∗ stopOutM γ t S`), with `bDBOutGM`/`bDBOutM`/`bDoneEscM`/`isStopChansAtM` at `t`;
+  - `run` takes the tag, and `New` allocates `none`.
+- **Step 3** (the next commit): the crash-mode `Close` over W5.
+  - **`recTok γ`.** It is exclusive, and its name `gk` is in the tag's value `(t, gk)`.
+    - `cmtBodyK`'s running branch holds it.
+    - The stopping commit hands it out through the escrow (`stopOutM γ (some _) := recTok γ`).
+    - The stopped branch is `bStopped ∗ ((record ∗ KB) ∨ (recTok ∗ ∃ Dl Dn, KB Dl Dn))`. `Close`, holding the token, finds the record there. It leaves the token, and the payload for the opener's keep, in its place.
+  - **`tagIno γ t`.** In crash mode the tag carries `onFs (boltIno γ.db i0)`, so the record's file is the database's inode.
+  - **`isStopChans := isStopChansM … none`** (an abbrev). The plain tag is inside it, which meets kaashoek's condition 4: a graceful opener holds `bModeTag γ none` through it.
+  - **`backend.Close.spec`** binds the tag `t` (`isStopChansM … t`) and gives `bClosedM γ.db t D`: at `none` that is `bClosed`; at `some i0` it is the durable file, `fileHoldsMDurC`. There is one proof, which cases on the tag.
+  - **W5 changed** (bbolt's `DB.Close.specC`). Its update takes `▷ boltCrashRec`. The record holds an `inv`, so it is not timeless, and a caller keeping it in its own invariant could not hand it over un-latered on every opening. The proof needs only the record's half and its registration at the commit point, both timeless, so it spends no credit (bbolt is generic in `hlc`).
+- **Vocabulary whose meaning changed** (for the trust listing):
+  - `isBackend`: an existential mode and its tag inside;
+  - `isStopChans`: the plain tag inside;
+  - `bDoneEsc`/`bDBOut`: unchanged text, now `…M none` by `rfl`;
+  - `backend.Close.spec`: the tag binder, and `bClosedM`;
+  - `DB.Close.specC`: the `▷`.
+- **Left:**
+  1. The crash-mode `New`, over W6's `Open.specC`: the record from the AU's `COMM`, `cmtInvK` allocated, the tag `some i0` with `tagIno`, and `recTok` put into the invariant.
+  2. Then, if T7 needs it, the opener-side law that takes the payload `KB` back after `Close`.
+
+**The crash-mode `New` (2026-11-29, kaashoek's approval #50 00:35Z):** `backend.New.specK` /
+`newBackend.specK` are proved (`wp_NewK`, `wp_newBackendK`).
+- **One proof with the plain constructor.** `newBackend.wp_core` is generic in the mode `md`, in bbolt's `Open` in backend vocabulary (`hOpen`), and in how the commit invariant is made (`hmk` over `cmtFresh`). `backend_initG` is generic the same way: `stop_init` at the tag, and `newPostKM`.
+- **The record's handoff.** At bbolt's `Open.specC` commit point (`kvGlue_OpenC`), the record and the payload go into `recInv` (allocated inside the `COMM`). `New` later moves them into `cmtInvK` in one ghost step (`cmt_alloc_crash`), so the record is never in a local frame.
+- **`optsAtS`.** The options with `NoSync`/`NoGrowSync` known, for `Open.specC`'s `optsAtSyncs`.
+- **The axiom packet** for `OpenBackend`'s crash variant: `notes/axiom-review/openbackend-crash.md` (not in the code).

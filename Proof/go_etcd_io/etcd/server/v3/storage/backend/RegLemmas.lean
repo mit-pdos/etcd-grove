@@ -84,7 +84,7 @@ theorem regs_arm (γ : BNames) (P : BParams) (W Pk : IProp GF) (Dc S : Data) (n 
   icases Hr with ⟨%gm, %gc, %c, %M, Hn, Hc, Hm, Hs⟩
   iapply except0_bupd
   iunfold cmtNames at Hn
-  imod Hn with #Hn
+  imod Hn with ⟨%gt, #Hn⟩
   imod Hc with Hc
   imod Hm with Hm
   -- the lower bound before: `n ≤ c`
@@ -93,9 +93,10 @@ theorem regs_arm (γ : BNames) (P : BParams) (W Pk : IProp GF) (Dc S : Data) (n 
     icases Hlb with (%H0 | ⟨%gm', %gc', #Hn', #Hl⟩)
     · ipureintro; omega
     unfold cmtNames
+    icases Hn' with ⟨%gt', #Hn'⟩
     icombine Hn Hn' gives %Hag
     simp only [Prod.mk.injEq] at Hag
-    obtain ⟨-, rfl, rfl⟩ := Hag
+    obtain ⟨-, rfl, rfl, -⟩ := Hag
     ihave %Hv := monoNatLbOwn_valid gc 1 c n $$ Hc Hl
     ipureintro; exact Hv.2
   imod entries_arm γ P W Pk c Dc S M F hF $$ [$Hi $Hs] with ⟨Hi, Hs⟩
@@ -108,12 +109,13 @@ theorem regs_arm (γ : BNames) (P : BParams) (W Pk : IProp GF) (Dc S : Data) (n 
     iunfold cmtRegs
     iexists gm, gc, c + 1, M
     iframe Hc Hm Hs
-    unfold cmtNames; iexact Hn
+    unfold cmtNames; iexists gt; iexact Hn
   iunfold cntLb
   iright
   iexists gm, gc
   unfold cmtNames
-  iframe Hn
+  isplitr
+  · iexists gt; iexact Hn
   iapply monoNatLbOwn_le (n + 1) (by omega) $$ Hl'
 
 /-- **The batch lock's inputs from its own pieces**, out of an `Unlock`'s window (the deleted
