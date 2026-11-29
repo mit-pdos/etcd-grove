@@ -277,10 +277,31 @@ version, same checks): a planted `KitProof.lean` fails (1) and (4); a `sorry` ad
 - rabia, quepaxa, epaxos: the paxos parts (statement premises as `statement.premises`: rabia's are all
   heap premises; quepaxa's include raw ones; epaxos's `heapAt` is in `TopLevelDefs`, `defs.heap_at`
   is not implemented yet), Mains and the proof's `have` lines (`proof.have`).
-- dsv-vr, when it lands: replace `_vr_boot.py` by this `boot` section (tested):
-  `table='server1'`, `owned=[vsrnet, pkg.replica, pkg.network, 'encoding.json']`,
-  `opens` its three lines, `variables` (generic `GF`), `q='encoding.json.codecFresh (GF := GF)'`,
-  `q_sep='\n    '`, `post` its two lines, `returns` its sentence, the two docs.
+- vr (done 2026-11-29, branch `dsv-kitgen-vr/2026-11-29`): its boot was already the `boot` section;
+  KITGEN now has `statement` (the landed text **byte for byte but kitgen's header line**: the landed
+  layout through two new generic statement options, `bounds_first` (Bounds imported before
+  TopLevelDefs) and `forall_binders` (the `[go.BasicIntoValInj],` then `∀ (σ ...)` form without
+  premises), and `opens` for its `remoteGF` line), `challenge_allow`, `prompt` and the Go paths
+  (`go_module_dir`, `go_pkg_dir`, ...). Not taken over: `TopLevelDefs` (its `heapAt` would need
+  `defs.heap_at`), the proof, `Mains` (`go_mains=False`; the commands' mains stay hand-written).
+  kitgen changes, generic: a kit's gen-init output outside its Lean trees (vr's `log.slog` model's
+  `Init`) is shared Lean, not checked against `challenge_allow`; the KitLibs variant
+  (`kitlibs-check.py`'s `variant_text`, new `heap_at=False`) omits `heapAt` when the kit's
+  `TopLevelDefs` declares one (vr's; the variant's would be a duplicate declaration).
+  `challenge_allow` (64 modules): the statement, `TopLevelDefs`, `Wire.Addrs` (the address lists,
+  importing only `Perennial.Golang.Defn`: no address move needed), the package facts (`Base`) and
+  gen-init's `Init`/`PkgTable` of every vr package and command, and **`pkg.events.SetFrameDecoder`**
+  (100 lines, the hook's `wp_SetFrameDecoder`): vsrwire's generated `Init.lean` runs its `init()`
+  through it, so the shipped initializers need it (a decision for the reviewer: it is a proof of a
+  kit function, given as initializer plumbing). The statement's closure: 165 modules, sorry-free but
+  Goose's 140 axiomatized-type instances; `BootTable`/`BootCmdsLinked` omitted (the kit's proofs).
+  Export test (VM, this branch with `dsv-export-fixes/2026-11-29` merged in a test copy): the export
+  exits 0, leak check ok (6 handle warnings); in the tree goose `--check --project dsv-vr`, gen-init
+  `--check` (298 files), `kitgen --check --no-codecs vr`, `tier-check --check` pass, the statement's
+  module builds (2,870 jobs), the goal's stub builds with its one `sorry`, and kitlibs-check refuses
+  only the template's `sorry` instance. Without the fixes branch the leak check fails only on the
+  shared person-name lines and the statement on the variant's missing `Bounds` import (both the
+  fixes branch's). Not done: the lab's `sandbox.sh --challenge` pretest.
 
 ### Builds and axioms
 
