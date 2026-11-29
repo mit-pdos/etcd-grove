@@ -26,6 +26,9 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver.api
   go_etcd_io.etcd.server.v3.etcdserver go_etcd_io.etcd.api.v3
 
 section proof
+-- `hSS` is stated at the unresolved `MethodResolve` of the status's `String`; with `int32`'s
+-- `NotInterface` instance `wp_auto` would resolve it first
+attribute [-instance] Perennial.notInterface_int32
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]

@@ -43,10 +43,6 @@ theorem mvccpb.Event_EventType.StringPtr.wp_proof
   have hnm : (go_etcd_io.etcd.api.v3.mvccpb.model.Event_EventType_name : GoString) =
       go_etcd_io.etcd.api.v3.mvccpb.Event_EventType_name := by with_unfolding_all rfl
   wp_auto
-  -- the value method's resolution (`go.int32` is not an interface: a local instance, as in
-  -- `kvdurable/getEntry.lean`)
-  haveI : go.NotInterface go.int32 := ⟨by unfold go.int32; trivial⟩
-  wp_auto
   wp_method_call
   wp_call
   unfold go_etcd_io.etcd.api.v3.mvccpb.Event_EventType.String.impl
