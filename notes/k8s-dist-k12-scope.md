@@ -466,3 +466,12 @@ Previous handoff (K12a-1):
   read spec of the `_dist` client: see `putget/ClientCalls.lean`'s `KV_Get_dist`); the S1 start design.
 - Builds: `/shared/tmp/fklean1-check.sh /shared/etcd-grove-k12a k12a/2026-11-29 <targets>`; edit loop
   `/shared/tmp/k12a/lc.sh <lean-check args>` once a build has made the host's imports current.
+
+## Coordinator note (etcd-grove-03, 2026-11-29, after K12a-7)
+
+- **S1's remote design is revised by the K10/K11 scope** (`/shared/tmp/k10/SCOPE.md`, and `DESIGN-K11-0.md`): use **two `RemoteGS`, one per workload**, each hidden inside its workload's shares, with **no per-address budgets** (every budget unbounded), not "one `RemoteGS` with a per-address budget for `mapCtx_alloc`". Neither service needs a call count, and one `RemoteGS` would force a common slot type. So S1 does not need to generalize `mapCtx_alloc`, and no dispatch spec needs a `[RemoteGS]` binder.
+- From K11-0 for the draft specs:
+  - `RunCompactor.spec` and `CompactorNode`'s shared arm need `threadBound GF ≤ 2^30` (for `CallAll` and the wait group).
+  - The compactor machine's share `cN` must carry `kvInv γr Γ.kv` (for the read-side law).
+- K12a-7's suggestion (drop `AwaitCluster.spec`'s unused `kvReadAu`, and with it from `clusterShare`): accepted, to be done at S8. It only weakens what the spec asks.
+- K12a phase status: everything that does not need K10/K11 is done. Remaining: S1 (start design, after K10-0/K11-0), S6 `StoreNode` (K10), S7 `CompactorNode`/`RunCompactor` (K11), S8 assembly.
