@@ -2515,3 +2515,17 @@ top-level statement, trusted text or Go change (rule #8).
   synthesized (from `client.v3.kv.wp_Put`). Not fixed (coordinator stop at 80k). Next: `theorem wp_SeedShared
   [HasExt reflectExt] :` (same pattern; check its users take it), rebuild the targets (`RunStoreLinked`,
   `etcd3.Results` not yet built), then gates, then `/shared/tmp/k8-57/queue.md` from `/shared/tmp/k8-53/queue.md`.
+
+## Handoff K8-58 (2026-11-29)
+
+Branch `k8s-dist-k8/2026-11-28`: one spec per function (the coordinator's instruction; ledger 2026-11-29 entries).
+- `aeeb55ea12`: `RunLin2`'s twin collapsed. `RunLin2.wp_proofChk` is the one proof; `specChk`'s post on `Ok` also gives
+  `IsLinearization Sc.M (histOf lops) (List.range _)`; `RunLin2.spec` (unchanged) = `RunLin2.spec_of_specChk` at
+  `Sc := S` (`Spec/.../lintest/RunLin2Chk.lean`); `Proof/.../lintest/RunLin2.lean` deleted; `RunLin`, `k8s_etcd3.Check`
+  take `specChk`; Links (`--lintest`, `--k8setcd3`) link `RunLin2+Chk` only.
+- `c26a316742`: `kv.Get`'s twin collapsed. `kv.Get.wp_proofO` (in `Proof/.../client/v3/kv__Get.lean`) is the one proof,
+  `kv.Get.wp_proof` = `kv.Get.spec_of_specO` of it; `Proof/.../kv__GetO.lean` deleted.
+- Audit: corollaries already: `store.{Create,Delete,GuaranteedUpdate}` from the `…G` specs, `runWatchD` from
+  `runWatch.spec`. Twins left (large, for decision): `callD` beside `call`; `Client.{Get,List,OptimisticPut,
+  OptimisticDelete}.wp_proofKv` beside lean's in-process proofs.
+- Gates at `c26a316742`: all passed (fk-lean1, `/home/ubuntu/eg/logs/k8s-dist-k8_2026-11-28-gates-20261129-054931.log`); land request draft `/shared/tmp/k8-58/queue.md`.
