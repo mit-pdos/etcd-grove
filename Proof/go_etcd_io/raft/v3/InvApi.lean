@@ -33,7 +33,7 @@ public import Proof.go_etcd_io.raft.v3.InvNodeChan
 public import Proof.go_etcd_io.raft.v3.ApiVocab
 import all Proof.go_etcd_io.raft.v3.InvNodeChan
 import Proof.go_etcd_io.raft.v3.Protocol.Enter
-import Proof.go_etcd_io.raft.v3.Protocol.EnterCutLaws
+public import Proof.go_etcd_io.raft.v3.Protocol.EnterCutLaws
 import Proof.go_etcd_io.raft.v3.MsgOutIns
 
 @[expose] public section
@@ -2990,7 +2990,6 @@ def storGivenOpt (γn : NodeNames) (L : Option SnapLoan) : IProp GF :=
   | none => iprop(True)
   | some l => storGiven γn.sn (uint.nat l.snap.Metadata'.Index')
 
-variable [CrashGS GF] in
 /-- (2026-11-29, #66 landing point A) **The batch of a `Ready`, at write point `wp`** (the API's
 `readyEnterAt`): what *enter* takes (`api_enter`'s resources: the node's records, the queued batch
 with the entered maps it was cut from, `E0`), and, once the durable state was cut
@@ -4022,7 +4021,6 @@ theorem api_enter (n : NodeH) (γ : Cluster) (N : Namespace) (γn : NodeNames)
 
 
 
-variable [CrashGS GF] in
 /-- (#66 landing point A) **The batch at `WritePt.init`**, from `api_enter`'s resources (the receive). -/
 theorem readyEnterAtI_intro (n : NodeH) (γ : Cluster) (N : Namespace) (γn : NodeNames)
     (st st' : NodeDriverState) (ds' es : List EntryM) (L : Option SnapLoan) (ms : List QMsg)
@@ -4060,7 +4058,6 @@ theorem readyEnterAtI_intro (n : NodeH) (γ : Cluster) (N : Namespace) (γn : No
   · unfold storGivenOpt; cases L <;> iexact Hgv
   ileft; ipureintro; rfl
 
-variable [CrashGS GF] in
 /-- (#66 landing point A) **The batch at a write point enters** (live or at a crash) from the
 durable state cut there: `api_enter` at the cut state. -/
 theorem readyEnterAtI_from (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
@@ -4083,7 +4080,6 @@ theorem readyEnterAtI_from (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
     iapply (pendBatchAt_E γn.raft γn.id γn.gen nb st'.durable W).2
     iexists E0; iexact Hpend
 
-variable [CrashGS GF] in
 /-- (#66 landing point A) At `WritePt.init`, the batch's *enter* (`readyEnter`). -/
 theorem readyEnterAtI_init (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
     (st st' : NodeDriverState) (ms : List QMsg) :
@@ -4109,7 +4105,6 @@ theorem cutOkAt_states (st st' : NodeDriverState) (wp : WritePt) (es : List Entr
     cases L <;> simp_all
   · rw [HS]; unfold readyDurable; rw [Ht, Hv]
 
-variable [CrashGS GF] in
 /-- (#66 landing point A) **The cut law** (the API's `readyEnterAt_cut`): the durable state moves
 from the cut at `wp` to the cut at a later point `wp'` that `CutOkAt` allows, the batch staying
 queued (`raft_cutQ`), with a share of the node's liveness (the batch is its generation's). -/
@@ -4187,7 +4182,6 @@ theorem readyEnterAtI_cut (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
   rw [Hr1, Hg1, Hgen]
   iexact Hsl
 
-variable [CrashGS GF] in
 /-- (#66 landing point A) **The cut law at a crash** (the API's `readyEnterAt_crashCut`): after the
 crash of the generation, the arm's token moves the durable state to the cut at `wp'` (what the
 storage kept) and gives the vacancy back, the batch dead with its generation (`raft_crash_cutQ`,
