@@ -64,28 +64,24 @@ theorem splitAllowed.wp_proof
     (wp_GetVote : raftpb.HardState.GetVote.spec (GF := GF) (hG := hG))
     (wp_GetCommit : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG)) :
     splitAllowed.spec (GF := GF) (hG := hG) := by
-  intro snap hsp prevp hs prev
+  intro hsp prevp hs prev
   wp_start as ⟨#Hh, #Hp⟩
   have Hg := wp_hsOpt_get wp_GetTerm wp_GetVote wp_GetCommit
   ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
   · iPkgInit
-  cases snap
-  · try wp_auto
-    wp_apply (Hg hsp hs).1 $$ [$Hpb $Hh]
-    wp_apply (Hg prevp prev).1 $$ [$Hpb $Hp]
+  try wp_auto
+  wp_apply (Hg hsp hs).1 $$ [$Hpb $Hh]
+  wp_apply (Hg prevp prev).1 $$ [$Hpb $Hp]
+  try wp_auto
+  wp_if_destruct
+  · wp_apply (Hg hsp hs).2.1 $$ [$Hpb $Hh]
+    wp_apply (Hg prevp prev).2.1 $$ [$Hpb $Hp]
     try wp_auto
-    wp_if_destruct
-    · wp_apply (Hg hsp hs).2.1 $$ [$Hpb $Hh]
-      wp_apply (Hg prevp prev).2.1 $$ [$Hpb $Hp]
-      try wp_auto
-      iapply HΦ
-      ipureintro; simp
-    · try wp_auto
-      iapply HΦ
-      ipureintro; simp
+    iapply HΦ
+    ipureintro; simp
   · try wp_auto
     iapply HΦ
-    ipureintro; rfl
+    ipureintro; simp_all
 
 end proof
 

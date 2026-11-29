@@ -75,8 +75,8 @@ theorem encodeWith.wp_proof
     (wp_GetVote : raftpb.HardState.GetVote.spec (GF := GF) (hG := hG))
     (wp_GetCommit : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG)) :
     encodeWith.spec (GF := GF) (hG := hG) := by
-  intro s ip hsq M hs
-  wp_start as ⟨#Himg, HM, #Hhq⟩
+  intro ip hsq M hs
+  wp_start as ⟨HM, #Hhq⟩
   have Hhs := wp_hsOpt_get wp_GetTerm wp_GetVote wp_GetCommit
   iunfold ownImage at HM
   icases HM with ⟨%hsp, %sp, %es, HM⟩
