@@ -295,7 +295,7 @@ theorem restartStore_holds (Hp : mvcc.api.persistent.law (GF := GF)) (kv : GoInt
   · iunfold kvNx
     iexists A
     iframe Hlb
-    ipureintro; rw [kvModelM_false]; exact ⟨rfl, hk⟩
+    ipureintro; exact ⟨rfl, hk⟩
   imod inv_alloc kvsN ⊤ iprop(∃ σ : MvccState, mvccState γ σ ∗
     ghostVar γs.st (1 : Qp).half (σ.log, σ.pending) ∗ ghostVar γs.cr (1 : Qp).half σ.crev ∗
     monoListAuthOwn γs.slog 1 σ.log ∗ monoListAuthOwn γs.nlog 1 σ.notifiedLog ∗
@@ -540,7 +540,7 @@ theorem srvIndices_allocR (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (Ec : 
       intro k L' hk
       rw [GMap.lookup_insert_Some] at hk
       rcases hk with ⟨rfl, rfl⟩ | ⟨-, hk⟩
-      · refine ⟨A, List.prefix_refl _, ?_, by rw [kvModelM_false]⟩
+      · refine ⟨A, List.prefix_refl _, ?_, rfl⟩
         rw [hai, hi]; word
       · simp at hk
     iunfold appliedPubM; itrivial

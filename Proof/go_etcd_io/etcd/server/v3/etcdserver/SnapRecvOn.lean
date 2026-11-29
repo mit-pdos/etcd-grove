@@ -391,7 +391,7 @@ structure SnapImageFactsOn [GooseExts] (γr : ReadNames) (d : mvcc.KBReal) (D : 
   /-- (auth-lease S3a, Draft rev 5 §5) a key the image's history attaches to a lease attaches it to a live
   one of the mode's table (`keysLeasesLive`; until then no key had a lease, `kvRaftOfOn_restorable`) -/
   nolease : ∀ (k : GoString) (id : w64),
-    mvcc.leaseItemsOf (mvcc.stateAfter (kvModelM true γr.kv A')) !! ⟨k⟩ = some id →
+    mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
       id ∈ (appliedTableM true γr A').ids
   hmetaI : ∃ t : w64, metaIs D (i, t)
   /-- (the lease-expiry plan's S2–S4, 2026-11-05: until then the bucket empty; auth-lease S3a, Draft rev 5

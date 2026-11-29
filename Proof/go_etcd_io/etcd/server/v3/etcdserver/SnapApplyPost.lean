@@ -102,7 +102,7 @@ resources and the rest buckets at the snapshot's backend. The names `γ'`, `TM'`
 the lemmas `snap_isServer`, `snap_backendOptsOk`, `snap_applyKV`, `snap_srvRest`; step 7 (the rest
 of the post) is framed here. (R4, 2026-11-07: over mvcc's API, the store restored in place by
 `KV.Restore.contract`, its handle `E.kv` and name `E.γ` kept, the KV at the image's model by the
-mode, `kvModelM E.authOn γr.kv A'`; until then the watchable store's sole writer at the restored
+mode, `kvModel γr.kv A'`; until then the watchable store's sole writer at the restored
 physical names, the restored log `[[], []] ++ R`, its records `r`, the KV's closer
 (`snap_kvCloserW`, `SnapApplyCloser.lean`, deleted with the closer).) -/
 theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
@@ -136,8 +136,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     -- (strict M1) the KV at the applied `A`'s model, the image's committed log extending it, its
     -- history attaching a key only to a lease of the snapshot's table (`specSnapM`'s `hxA`, `hAA'`,
     -- `hnl`; auth-lease S3a §5: the mode's table, `appliedTableM E.authOn`)
-    (hxA : x.log = kvModelM E.authOn γr.kv A) (hAA' : A <+: A')
-    (hnl : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModelM E.authOn γr.kv A'))
+    (hxA : x.log = kvModel γr.kv A) (hAA' : A <+: A')
+    (hnl : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))
       !! ⟨k⟩ = some id → id ∈ srvIds E (appliedTableM E.authOn γr A').ids)
     -- (P6.2, 2026-11-03, F9) the rest model's members the image's
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
@@ -205,8 +205,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   ihave Hauar := kvAuthM_snap s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany
     ⟨ho4, ho5⟩ $$ [Hauar]
   · iframe #; iframe Hauar
-  have hxl : x.log.length ≤ (kvModelM E.authOn γr.kv A').length := by
-    rw [hxA]; exact (srvApi.kvModelM_prefix E.authOn γr.kv A A' hAA').length_le
+  have hxl : x.log.length ≤ (kvModel γr.kv A').length := by
+    rw [hxA]; exact (kvModel_prefix γr.kv A A' hAA').length_le
   -- (auth-lease S4 item 7b) no lessor window, the default window token (`srvEnvOk`)
   ihave #HsrvW := Hsrv
   iunfold isServerM at HsrvW

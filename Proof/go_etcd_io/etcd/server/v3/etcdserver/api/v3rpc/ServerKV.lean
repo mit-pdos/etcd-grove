@@ -209,7 +209,7 @@ def txnInModel (cs : List CmpModel) (ts es : List ReqOp) : Prop :=
 log of at least two revisions, the header's revision `r` its last, after the read index unless
 serializable, the log extending the log applied through an index at least `c` (`readLogOk`,
 2026-10-13, unit 4b), the log extending the floor `F` (the vertical slice's unit V2), and
-(2026-10-14, unit T1) a linearizable read's log the mode's KV model (`kvModelM on`; the auth
+(2026-10-14, unit T1) a linearizable read's log the mode's KV model (`kvModel`; the auth
 component's stage 4) of a committed raft log at which the read's update gave `□ Q`; (auth-lease S3a, rev 6) with auth on at the
 lease mode `none`, that raft log's lease table empty (the read side of rev 6's guard). -/
 def rangeAnsOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
@@ -219,7 +219,7 @@ def rangeAnsOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F :
       F <+: log⌝ ∗
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
     (if o.base.serializable then iprop(True) else
-      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗
+      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
         ⌜on = true → γr.kv.lm = .none → kvLeasesOn γr.kv srvAuthSt0 L = []⌝ ∗ □ Q L) ∗
     (∃ crev : Int, txn.rangeResult resp GoInterface.nil log (W64 ((log.length : Int) - 1)) crev o true))
 
@@ -233,7 +233,7 @@ def txnReadAnsM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F :
       F <+: log⌝ ∗
     (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
     (if txn.txnSerializable t then iprop(True) else
-      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗
+      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
         ⌜on = true → γr.kv.lm = .none → kvLeasesOn γr.kv srvAuthSt0 L = []⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1

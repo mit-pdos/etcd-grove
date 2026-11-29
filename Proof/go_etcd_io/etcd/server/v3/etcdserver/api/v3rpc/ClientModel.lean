@@ -27,7 +27,7 @@ invariant's logs carry). Strict M1 (2026-11-05): over the server's witness, with
   event under `pfx` strictly between `r0` and `r1` (`txn.revEvs`), and `evs` are `r1`'s.
 
 Two logs of the history are in prefix order (`srvLog_two`: the committed raft logs are, and the
-model grows with them, `kvModelM_prefix`), which is all the laws need of the logs. Every law is a
+model grows with them, `kvModel_prefix`), which is all the laws need of the logs. Every law is a
 theorem (`txn/HistoryLaws.lean`, `txn/ClientLaws.lean`).
 -/
 module
@@ -113,17 +113,6 @@ theorem kvRaftOfOn_extends (c₀ : w64) (ch : apply.Chain) (B : List EntryModel)
   | cons m B ih =>
     intro st
     exact (kvEntryOn_extends c₀ ch st m).trans (ih (kvEntryOn c₀ ch st m))
-
-/-- **The KV model (either mode) grows with the raft log.** -/
-theorem kvModelM_prefix (on : Bool) (γk : KVNames) (A B : List EntryModel) (h : A <+: B) :
-    kvModelM on γk A <+: kvModelM on γk B := by
-  cases on
-  · exact kvModel_prefix _ _ _ h
-  · obtain ⟨D, rfl⟩ := h
-    show (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A).2.1 <+:
-      (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) (A ++ D)).2.1
-    rw [kvRaftOfOn_append]
-    exact kvRaftOfOn_extends _ _ D _
 
 
 /-! ## The predicates -/
@@ -213,8 +202,8 @@ theorem srvLog_two (γr : ReadNames) (on : Bool) (L1 L2 : Log) :
   have hM : M1 <+: M2 ∨ M2 <+: M1 := by
     subst hA1 hA2
     rcases Hp with h | h
-    · exact Or.inl (kvModelM_prefix on γr.kv _ _ h)
-    · exact Or.inr (kvModelM_prefix on γr.kv _ _ h)
+    · exact Or.inl (kvModel_prefix γr.kv _ _ h)
+    · exact Or.inr (kvModel_prefix γr.kv _ _ h)
   have hc : L1 <+: L2 ∨ L2 <+: L1 := by
     rcases hM with h | h
     · exact List.prefix_or_prefix_of_prefix (p1.trans h) p2

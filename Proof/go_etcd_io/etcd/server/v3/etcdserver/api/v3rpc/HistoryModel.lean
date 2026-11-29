@@ -401,7 +401,6 @@ theorem histLog_of_srv (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNames)
   obtain ⟨hp, hw, hl, hs, hk⟩ := h
   refine ⟨?_, hw, hl, hs, hk⟩
   rw [← kvModel_congr γk γr.kv hc0 hch hlog]
-  rw [kvModelM_false] at hA
   rw [hA]; exact hp
 
 /-- **A member's step is the history's.** -/
@@ -432,7 +431,7 @@ theorem histReached_of_srv (γ : ServerRaftNames) (γk : KVNames) (γr : ReadNam
   iframe HA'
   ipureintro
   rw [← kvModel_congr γk γr.kv hc0 hch hlog]
-  rw [kvModelM_false] at hA; exact hA
+  exact hA
 
 /-- **A member's witnessed revision is the history's**: a revision of the KV model of a
 committed raft log (the member's witness `kvNx`, a read's or a write's `E.Nx log`) is reached in
