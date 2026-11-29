@@ -1031,7 +1031,15 @@ def readyRest (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready) (st : NodeD
     readySnap γ N id rd st ce es L ∗
     -- (2026-11-01, durability stage II (m)) what it is past, and within (`ReadyRestFacts`; the
     -- laws `readyRest_commit_mono` ... below)
-    ⌜ReadyRestFacts st ce es h L⌝)
+    ⌜ReadyRestFacts st ce es h L⌝ ∗
+    -- (2026-11-29) the batch's durable log through its commit index, committed (the law
+    -- `readyRest_durCommitted`)
+    (∃ fp : List EntryM,
+      ⌜FullOk (readyDurable st.durable (phsNext st.hardState h) L es).base fp ∧
+        uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit ≤
+          (fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).length⌝ ∗
+      isCommittedLogLb γ (strip ((fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).take
+        (uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit)))))
 
 /-- The implementation's rest of a `Ready` is the draft's. -/
 private theorem readyRest_of_impl (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready)
@@ -1276,8 +1284,28 @@ theorem readyRest_facts (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready) (
       ⌜ReadyRestFacts st ce es h L⌝ := by
   refine (persistent_entails_left ?_).trans .rfl
   unfold readyRest
-  iintro ⟨-, -, -, -, -, -, -, -, %H⟩
+  iintro ⟨-, -, -, -, -, -, -, -, %H, -⟩
   ipureintro; exact H
+
+/-- (2026-11-29) **The batch's durable log is committed through its new commit index**: once the
+client has persisted this `Ready` (its entries `es`, its snapshot `L`, its hard state after `h`), every
+entry of its durable log (`readyDurable`: the full log, `fp` below its base) at an index up to the
+hard state's commit index is in the committed log. As `raftState_logView` gives it of a `raftState`,
+but of the batch, before *enter*: from the batch raft cut (its durable invariants). -/
+theorem readyRest_durCommitted (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready)
+    (st : NodeDriverState) (ce : List LogEntry) (es : List EntryM) (h : HardStateM)
+    (L : Option SnapLoan) (ms : List QMsg) (ss : Option (w64 × StateType)) :
+    readyRest (GF := GF) γ N id rd st ce es h L ms ss ⊢ readyRest γ N id rd st ce es h L ms ss ∗
+      ∃ fp : List EntryM,
+        ⌜FullOk (readyDurable st.durable (phsNext st.hardState h) L es).base fp ∧
+          uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit ≤
+            (fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).length⌝ ∗
+        isCommittedLogLb γ (strip ((fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).take
+          (uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit))) := by
+  refine (persistent_entails_left ?_).trans .rfl
+  unfold readyRest
+  iintro ⟨-, -, -, -, -, -, -, -, -, #H⟩
+  iexact H
 
 /-- (restart S7.3, 2026-11-14; `notes/restart-s7-p2a.md`) **A `Ready`'s messages' `MsgSnap` facts**
 (`snapToOk`), at its receive, before the batch is durable: each `MsgSnap` is not to the node `id`
@@ -1842,10 +1870,10 @@ theorem readyRest_fits [StorageModel GF] [go.Semantics] (γ : Cluster) (N : Name
       readyRest γ N id rd st ce es h L ms ss ∗
         ⌜∀ e0, es.head? = some e0 → uint.Z e0.Index' + (es.length : Int) ≤ 2 ^ 61⌝ := by
   unfold readyFits readyRest
-  iintro ⟨%Hf, Hes, Hm, Hms, #Hst, Hh, Hss, %Hx, Hsn, %Hrf⟩
+  iintro ⟨%Hf, Hes, Hm, Hms, #Hst, Hh, Hss, %Hx, Hsn, %Hrf, #Hdc⟩
   obtain ⟨Lx, H1, Hhd, H3, HLx⟩ := Hx
   isplitl
-  · iframe Hes Hm Hms Hst Hh Hss Hsn
+  · iframe Hes Hm Hms Hst Hh Hss Hsn Hdc
     ipureintro; exact ⟨⟨Lx, H1, Hhd, H3, HLx⟩, Hrf⟩
   · ipureintro
     intro e0 he0
