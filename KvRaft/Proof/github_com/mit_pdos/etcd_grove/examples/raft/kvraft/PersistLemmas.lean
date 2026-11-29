@@ -19,6 +19,7 @@ or cuts it (`KdMove`): `run` writes a `Ready` as several images (`saveReady`), e
 module
 
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.DefsLaws
+public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.SplitPlan
 
 @[expose] public section
 
@@ -338,6 +339,77 @@ theorem kd_writeAU (γ : KdNames) (id : w64) (n : NodeH) (ph : KdDmuNames) (q : 
     · iunfold kdPendOut
       iexists kdMoveRes γ id n st st' ms mv
       iframe Hsv Hres
+
+/-- (2026-11-29, #66) **What `run` holds of its `Ready`'s batch between its writes** (`KdWst`): the batch
+at its write point, or, past its enter, its results. -/
+def kdWstR (γ : KdNames) (id : w64) (n : NodeH) (st st' : NodeDriverState) (ms : List QMsg) :
+    KdWst → IProp GF
+  | .at wp => readyEnterAt n γ.r.cluster kdRaftN id st st' ms wp
+  | .done => kdBatchRes γ id n st' ms
+
+/-- (2026-11-29, #66) **A write's pending batch, from `run`'s state `w` and the write's move to `w'`**
+(`KdStepOk`): what `kd_writeAU` takes, and how `run` gets its state at `w'` back from what the write
+leaves (the move's results, by the saved proposition's agreement, with a later credit). -/
+theorem kd_pend_prep (γ : KdNames) (id : w64) (n : NodeH) (st st' : NodeDriverState) (ms : List QMsg)
+    (w w' : KdWst) (mv : Option KdMove) (q : Qp) (E : CoPset) (Hstep : KdStepOk st st' w mv w') :
+    ⊢ kdWstR (GF := GF) γ id n st st' ms w -∗ nodeRunning n γ.r.cluster kdRaftN q ==∗
+      ∃ pb : Option (GName × RaftState × Qp), kdRunKeep γ n q pb ∗
+        ⌜pbQ q pb = q ∧ pbTarget (w.S st st') pb = w'.S st st'⌝ ∗ kdPendIn γ id n (w.S st st') pb ∗
+        (kdPendOut pb -∗ £ 1 ={E}=∗ kdWstR γ id n st st' ms w') := by
+  iintro Hw Hrun
+  cases mv with
+  | none =>
+    cases Hstep
+    imodintro
+    iexists none
+    isplitl [Hrun]
+    · iunfold kdRunKeep; iexact Hrun
+    isplitr
+    · ipureintro; exact ⟨rfl, rfl⟩
+    isplitr
+    · iunfold kdPendIn; iempintro
+    iintro - -
+    imodintro; iexact Hw
+  | some mv =>
+    cases w with
+    | done => cases mv <;> exact (Hstep : False).elim
+    | «at» wp =>
+      imod saved_prop_alloc (GF := GF) (kdMoveRes γ id n st st' ms mv) DFrac.discard DFrac.valid_discard
+        with ⟨%γb, #Hsv⟩
+      have Hto : kdMoveTo st st' mv = w'.S st st' := by
+        cases mv with
+        | live => cases Hstep; rfl
+        | cut wp' => obtain ⟨-, -, rfl⟩ := Hstep; rfl
+      have Hok : kdMoveOk st st' wp mv := by
+        cases mv with
+        | live => trivial
+        | cut wp' => obtain ⟨h1, h2, -⟩ := Hstep; exact ⟨h1, h2⟩
+      imodintro
+      iexists some (γb, w'.S st st', q)
+      isplitr
+      · iunfold kdRunKeep; iempintro
+      isplitr
+      · ipureintro; exact ⟨rfl, rfl⟩
+      isplitl [Hw Hrun]
+      · iunfold kdPendIn
+        iexists st, st', ms, wp, mv
+        iunfold kdWstR at Hw
+        iframe Hw Hrun Hsv
+        ipureintro; exact ⟨rfl, Hto, Hok⟩
+      iintro Hout Hlc
+      iunfold kdPendOut at Hout
+      icases Hout with ⟨%R, #HsvR, HR⟩
+      ihave #Heq := saved_prop_agree γb DFrac.discard DFrac.discard _ _ $$ HsvR Hsv
+      ihave HA : ▷ kdMoveRes γ id n st st' ms mv $$ [HR]
+      · inext
+        ihave Hiff := internalEq_iff _ _ $$ Heq
+        icases Hiff with ⟨Hiff, -⟩
+        iapply Hiff $$ HR
+      imod lc_fupd_elim_later $$ Hlc HA with HA
+      imodintro
+      cases mv with
+      | live => cases Hstep; iunfold kdWstR; iunfold kdMoveRes at HA; iexact HA
+      | cut wp' => obtain ⟨-, -, rfl⟩ := Hstep; iunfold kdWstR; iunfold kdMoveRes at HA; iexact HA
 
 end lemmas
 
