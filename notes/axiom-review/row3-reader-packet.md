@@ -2103,3 +2103,20 @@ the fixes are applied. `specR` is patched; retiring it in favour of `specC` is a
 - Drop the handed-log condition from `ViewOk`/`ImgOk`/the take law; the crash law takes its log from
   `raftState_logView`.
 - R3-33 (a)–(d).
+
+### R3-35 S1 retired (2026-11-29): the generation's received snapshots' `.snap.db`
+
+`walHistCertsK` gains `walRecvSaved sl Hs k` (defs, `InvWalCrash.lean`): every snapshot record at a position
+`p ≥ k` that is above the last saved commit of some later prefix has its `.snap.db` saved (`∀ γd, ⌜sl = some γd⌝ -∗
+snapSaved γd M`). It is kept by `walHistCertsK_snoc` through `walRecvSaved_snoc`, given what the appended record owes
+(`walRecvSavedOp`):
+- a `Save` owes nothing;
+- the apply thread's own snapshot is at or below the commit, so its obligation is vacuous;
+- a received snapshot owes its `.snap.db`, which `rnDurK_saveSnap.law` now takes as a premise. `raftNode.start`
+  supplies it from the node API's `nodeSnapLocal` (`readySnap`) and `srvClusterOk`'s `snapLoc` agreement, as
+  `ApplyAllSnap` does.
+
+`walHistCertsK_alloc` gets it vacuously, since nothing follows the base. `walHistCertsK_dangling` now proves the
+`snapSaved` of a dangling record after the base: the record sits at position `k + i` and is above the prefix `j`'s
+commit, which is the witness. Its `sorry` is gone. No trusted text changed.
+

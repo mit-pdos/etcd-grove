@@ -45,22 +45,66 @@ theorem walHistCerts_snoc (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) 
   · iexact Hc
   · iexact Ho
 
+/-- (R3-35, S1) **`walRecvSaved` across an appended record** that keeps or raises the last saved commit,
+given what the record owes (`walRecvSavedOp`). -/
+theorem walRecvSaved_snoc (sl : Option GName) (Hs : WalHist) (k : Nat) (o : WalOp)
+    (hle : uint.nat (walLastHS Hs).Commit' ≤ uint.nat (walLastHS (Hs ++ [o])).Commit') :
+    walRecvSaved (GF := GF) sl Hs k ∗ walRecvSavedOp sl Hs o ⊢ walRecvSaved sl (Hs ++ [o]) k := by
+  iintro ⟨#Hr, #Ho⟩
+  iunfold walRecvSaved at Hr
+  iunfold walRecvSaved
+  imodintro
+  iintro %p %m %al %j %h
+  obtain ⟨hkp, hp, hpj, hj, hlt⟩ := h
+  simp only [List.length_append, List.length_singleton] at hj
+  by_cases hpl : p < Hs.length
+  · have hp' : Hs[p]? = some (WalOpG.snap m al) := by
+      rw [List.getElem?_append_left hpl] at hp; exact hp
+    by_cases hjl : j ≤ Hs.length
+    · rw [List.take_append_of_le_length hjl] at hlt
+      ihave H := Hr $$ %p %m %al %j []
+      · ipureintro; exact ⟨hkp, hp', hpj, hjl, hlt⟩
+      iexact H
+    · have hj' : j = Hs.length + 1 := by omega
+      subst hj'
+      rw [List.take_of_length_le (by simp)] at hlt
+      ihave H := Hr $$ %p %m %al %Hs.length []
+      · ipureintro
+        rw [List.take_length]
+        exact ⟨hkp, hp', hpl, Nat.le_refl _, by omega⟩
+      iexact H
+  · have hpe : p = Hs.length := by omega
+    subst hpe
+    have ho : o = WalOpG.snap m al := by
+      rw [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self] at hp
+      simpa using hp
+    subst ho
+    have hj' : j = Hs.length + 1 := by omega
+    subst hj'
+    rw [List.take_of_length_le (by simp), walLastHS_snoc_snapP] at hlt
+    iunfold walRecvSavedOp at Ho
+    iapply Ho
+    ipureintro; exact hlt
+
 /-- (P5-RESTART, option (B)) **A record that keeps or raises the last saved commit extends the body's
-certificates**, given its own (`walOpCert`). -/
+certificates**, given its own (`walOpCert`) and (R3-35, S1) what it owes `walRecvSaved`. -/
 theorem walHistCertsK_snoc (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat) (o : WalOp)
     (hle : uint.nat (walLastHS Hs).Commit' ≤ uint.nat (walLastHS (Hs ++ [o])).Commit') :
-    walHistCertsK (GF := GF) cl sl sd Hs n ∗ walOpCert cl sd o ⊢ walHistCertsK cl sl sd (Hs ++ [o]) n := by
-  iintro ⟨#Hk, #Ho⟩
+    walHistCertsK (GF := GF) cl sl sd Hs n ∗ walOpCert cl sd o ∗ walRecvSavedOp sl Hs o ⊢
+      walHistCertsK cl sl sd (Hs ++ [o]) n := by
+  iintro ⟨#Hk, #Ho, #Hro⟩
   iunfold walHistCertsK at Hk
-  icases Hk with ⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc, #Hdk⟩
+  icases Hk with ⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc, #Hdk, #Hrs⟩
   obtain ⟨hkn, hb⟩ := Hb
   have hk : k ≤ Hs.length := hb.1
   ihave #Hc' := walHistCerts_snoc cl sd (Hs.drop k) o $$ [Hc Ho]
   · iframe Hc Ho
+  ihave #Hrs' := walRecvSaved_snoc sl Hs k o hle $$ [Hrs Hro]
+  · iframe Hrs Hro
   iunfold walHistCertsK
   iexists σ0, k
   rw [List.drop_append_of_le_length hk, List.take_append_of_le_length hk]
-  iframe Hc0 Hd0 Hc' Hdk
+  iframe Hc0 Hd0 Hc' Hdk Hrs'
   ipureintro
   exact ⟨hkn, certBaseK_snoc o hb hle⟩
 
@@ -69,10 +113,10 @@ theorem walHistCertsK_mono (cl : Cluster) (sl : Option GName) (sd : w64 → IPro
     (hn : n ≤ n') : walHistCertsK (GF := GF) cl sl sd Hs n ⊢ walHistCertsK cl sl sd Hs n' := by
   iintro #Hk
   iunfold walHistCertsK at Hk
-  icases Hk with ⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc, #Hdk⟩
+  icases Hk with ⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc, #Hdk, #Hrs⟩
   iunfold walHistCertsK
   iexists σ0, k
-  iframe Hc0 Hd0 Hc Hdk
+  iframe Hc0 Hd0 Hc Hdk Hrs
   ipureintro
   exact ⟨Nat.le_trans Hb.1 hn, Hb.2⟩
 
@@ -90,7 +134,15 @@ theorem walHistCertsK_alloc (cl : Cluster) (sl : Option GName) (sd : w64 → IPr
   iframe Hc0 Hd0 Hdg
   isplitr
   · ipureintro; exact ⟨Nat.le_refl _, certBaseK_restart hr⟩
-  iunfold walHistCerts; iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
+  isplitr
+  · iunfold walHistCerts; iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
+  -- (R3-35, S1) no record at or after the history's end
+  iunfold walRecvSaved
+  imodintro
+  iintro %p %m %al %j %h
+  obtain ⟨h1, h2, -⟩ := h
+  rw [List.getElem?_eq_none (by omega)] at h2
+  cases h2
 
 /-- (P5-RESTART, option (B)) **A restart's records have the snapshot of no data, or none** (their read's,
 `walRead_snapSrc`): so with a trivial durability (`bootstrappedRaft.newRaftNode`'s `sd`) their snapshot is
@@ -175,7 +227,10 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
     · inext; ileft; iunfold rnDurBodyK
       ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.save hs es)
           (by rw [walLastHS_snoc_saveP, hlast]; exact Hcmono) $$ [Hhc]
-      · iframe Hhc; simp only [walOpCert]; itrivial
+      · iframe Hhc
+        isplit
+        · simp only [walOpCert]; itrivial
+        · simp only [walRecvSavedOp]; itrivial
       iexists vk', walSave (recsOf v σ) hs es, Hs ++ [WalOpG.save hs es], n
       rw [hr', walSnapCert_save]
       iframe Hv0 Hcm Htn Hr Hsc Hsy Hhc'
@@ -293,7 +348,7 @@ theorem srvClusterN_rnDurKN : (↑srvClusterN : CoPset) ⊆ ⊤ \ ↑rnDurKN :=
 theorem rnDurK_saveSnap_law_holds : rnDurK_saveSnap.law (GF := GF) := by
   intro γn id νk h v m al Hst Hm61
   obtain ⟨Hpn, Hstep⟩ := Hst
-  iintro #Hinv Hvw #Hsv #Hsd
+  iintro #Hinv Hvw #Hsv #Hsd #Hss
   iunfold rnWalViewK at Hvw
   icases Hvw with ⟨Hv, Hok⟩
   iauintro
@@ -349,7 +404,10 @@ theorem rnDurK_saveSnap_law_holds : rnDurK_saveSnap.law (GF := GF) := by
     · inext; ileft; iunfold rnDurBodyK
       ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.snap m al)
           (by rw [walLastHS_snoc_snapP]; exact Nat.le_refl _) $$ [Hhc]
-      · iframe Hhc; simp only [walOpCert]; iframe Hsv Hsd
+      · iframe Hhc
+        isplit
+        · simp only [walOpCert]; iframe Hsv Hsd
+        · simp only [walRecvSavedOp]; iintro !> %_; iexact Hss
       ihave #Hsc' := walSnapCert_saveSnap γn.cl σ m $$ [Hsc]
       · iframe Hsc Hsv
       iexists (v2, none), σ, Hs ++ [WalOpG.snap m al], n
@@ -456,7 +514,10 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
     · inext; ileft; iunfold rnDurBodyK
       ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.snap md al)
           (by rw [walLastHS_snoc_snapP]; exact Nat.le_refl _) $$ [Hhc]
-      · iframe Hhc; simp only [walOpCert]; iframe Hsv Hsd
+      · iframe Hhc
+        isplit
+        · simp only [walOpCert]; iframe Hsv Hsd
+        · simp only [walRecvSavedOp]; iintro !> %hlt; exfalso; omega
       ihave #Hsc' := walSnapCert_saveSnap γn.cl _ md $$ [Hsc]
       · iframe Hsc Hsv
       iexists vk, walSaveSnap σ md, Hs ++ [WalOpG.snap md al], n

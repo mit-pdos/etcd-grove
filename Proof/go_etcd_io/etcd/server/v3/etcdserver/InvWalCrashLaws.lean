@@ -170,7 +170,7 @@ theorem walHistCertsK_dangling (cl : Cluster) (sl : Option GName) (sd : w64 → 
     walHistCertsK (GF := GF) cl sl sd Hs n ⊢ walDanglingValid cl sl (Hs.take j) := by
   iintro #Hk
   iunfold walHistCertsK at Hk
-  icases Hk with ⟨%σ0, %k, %Hb, -, -, #Hc, #Hdk⟩
+  icases Hk with ⟨%σ0, %k, %Hb, -, -, #Hc, #Hdk, #Hrs⟩
   obtain ⟨hkn, hb⟩ := Hb
   have hmono := hb.2.2 j (by omega) hj
   iunfold walDanglingValid at Hdk
@@ -186,13 +186,24 @@ theorem walHistCertsK_dangling (cl : Cluster) (sl : Option GName) (sd : w64 → 
   · iapply Hdk
     ipureintro
     exact ⟨h1, by omega⟩
-  · obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 (List.mem_of_mem_take h2)
+  · obtain ⟨i, hi0⟩ := List.mem_iff_getElem?.1 h2
+    have hid : i < d := by
+      have := (List.getElem?_eq_some_iff.1 hi0).1
+      simp only [List.length_take] at this
+      omega
+    have hi : (Hs.drop k)[i]? = some (WalOpG.snap m al) := by
+      rw [List.getElem?_take_of_lt hid] at hi0; exact hi0
     ihave #Hv := BigSepL.bigSepL_lookup (Φ := fun _ (o : WalOp) => walOpCert (GF := GF) cl sd o) hi $$ Hc
     iunfold walOpCert at Hv
     icases Hv with ⟨#Hv, -⟩
     iframe Hv
-    -- (R3-34 WIP) the generation's own received snapshots' `.snap.db`: wired from the transport next
-    sorry
+    -- (R3-35, S1) a record after the base above the prefix's commit: its `.snap.db` saved (`walRecvSaved`)
+    iunfold walRecvSaved at Hrs
+    ihave H := Hrs $$ %(k + i) %m %al %j []
+    · ipureintro
+      refine ⟨by omega, ?_, by omega, hj, hlt⟩
+      rw [← List.getElem?_drop]; exact hi
+    iexact H
 
 /-- (Item 3) `walHistCertsK_dangling` at the whole history (the stop's). -/
 theorem walHistCertsK_dangling_all (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat)

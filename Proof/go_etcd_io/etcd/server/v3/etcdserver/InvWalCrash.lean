@@ -298,6 +298,31 @@ instance walSnapDur_persistent (sd : w64 → IProp GF) (σ : StorContents) :
     Persistent (walSnapDur (GF := GF) sd σ) := by
   unfold walSnapDur; infer_instance
 
+/-- (R3-35, S1) **The generation's received snapshot records have their `.snap.db` saved**: a snapshot
+record at a position `p` at or after the base `k`, above the last saved commit of some later prefix (so above
+the commit when it was saved: a received snapshot, not the apply thread's own), has its `.snap.db` saved in the
+member's directory `sl` (`snapSaved`, the transport's), for `walDanglingValid` of every crash prefix. -/
+def walRecvSaved (sl : Option GName) (Hs : WalHist) (k : Nat) : IProp GF :=
+  iprop(□ ∀ (p : Nat) (m : SnapshotMetadataM) (al : Bool) (j : Nat),
+    ⌜k ≤ p ∧ Hs[p]? = some (WalOpG.snap m al) ∧ p < j ∧ j ≤ Hs.length ∧
+      uint.nat (walLastHS (Hs.take j)).Commit' < uint.nat m.Index'⌝ -∗
+    ∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd m.Index')
+
+instance walRecvSaved_persistent (sl : Option GName) (Hs : WalHist) (k : Nat) :
+    Persistent (walRecvSaved (GF := GF) sl Hs k) := by
+  unfold walRecvSaved; infer_instance
+
+/-- (R3-35, S1) **What a record appended after `Hs` owes `walRecvSaved`**: a snapshot record above the last
+saved commit, its `.snap.db` saved. -/
+def walRecvSavedOp (sl : Option GName) (Hs : WalHist) : WalOp → IProp GF
+  | .snap m _ => iprop(□ (⌜uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
+      ∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd m.Index'))
+  | .save _ _ => iprop(True)
+
+instance walRecvSavedOp_persistent (sl : Option GName) (Hs : WalHist) (o : WalOp) :
+    Persistent (walRecvSavedOp (GF := GF) sl Hs o) := by
+  cases o <;> unfold walRecvSavedOp <;> infer_instance
+
 /-- (P5-RESTART, option (B), 2026-11-26) **The history's certificates, from a base** (the body's; until
 then `walHistCerts` of the whole history): some records `σ0` read at a position `k` at or below the synced
 lower bound `n` (`CertBaseK`), certified (`walSnapCert`, `walSnapDur`), and every snapshot record after
@@ -309,7 +334,8 @@ so that every prefix's dangling records are (`walHistCertsK_dangling`). -/
 def walHistCertsK (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat) :
     IProp GF :=
   iprop(∃ (σ0 : StorContents) (k : Nat), ⌜k ≤ n ∧ CertBaseK σ0 k Hs⌝ ∗ walSnapCert cl σ0 ∗
-    walSnapDur sd σ0 ∗ walHistCerts cl sd (Hs.drop k) ∗ walDanglingValid cl sl (Hs.take k))
+    walSnapDur sd σ0 ∗ walHistCerts cl sd (Hs.drop k) ∗ walDanglingValid cl sl (Hs.take k) ∗
+    walRecvSaved sl Hs k)
 
 instance walHistCertsK_persistent (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist)
     (n : Nat) : Persistent (walHistCertsK (GF := GF) cl sl sd Hs n) := by
@@ -479,6 +505,8 @@ abbrev rnDurK_saveSnap.law : Prop :=
     WalSnapStep v m → uint.nat m.Index' ≤ 2 ^ 61 - 1 →
     ⊢ rnDurInvK γn id νk h -∗ rnWalViewK νk (v, none) -∗ snapshotValid γn.cl (SnapshotM.mk [] m) -∗
       □ νk.sd m.Index' -∗
+      -- (R3-35, S1) its `.snap.db` saved in the member's directory (the transport's, `nodeSnapLocal`)
+      □ (∀ γd, ⌜γn.snapLoc id = some γd⌝ -∗ snapSaved γd m.Index') -∗
       AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }> @ WalFs.walAuMask, ∅
         <{ walHistH h (Hs ++ [WalOpG.snap m al]) true,
           COMM rnWalViewK νk ({ v with pend := some m }, none) }>
