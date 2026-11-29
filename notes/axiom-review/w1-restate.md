@@ -136,6 +136,9 @@ by which each of those bytes had been changed." Landing waits for Upamanyu's Eng
 from fk-lean1 to `~/eg/perennial-284d1037f` (its `.git` names fk-lean1's worktree; Lean does not care);
 `.lake/package-overrides.json` points at it (the old one: `~/eg/tmp/w1d-overrides-e2e.json`).
 Build log: `~/eg/logs/w1d-1.log` (target `Proof.go_etcd_io.etcd.server.v3.storage.wal.Link`).
+Result (at `a7321636b7`): 4165 of 4166 jobs; the one failure is `WAL__cut.lean:163` (the first `wp_apply`
+after the new flush: the retranslated `cut`), as expected; every other module of the WAL cone builds on the
+merged base with Perennial `284d1037f`.
 
 **Next, in order:**
 1. **`WAL__cut.lean`** (broken by the retranslation): a step 0 before `Seek`: `encoder.flush` over the tail
